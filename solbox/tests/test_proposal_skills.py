@@ -334,3 +334,18 @@ def test_deck_has_no_skill_text(user_client, db, settings):
         texts += [s.notes_slide.notes_text_frame.text for s in prs.slides if s.has_notes_slide]
         blob = "\n".join(texts)
         assert "실증우선지침" not in blob and "이유문장표지" not in blob and "poc-first" not in blob
+
+
+# ---------------------------------------------------------------- 최종 검토 고침
+
+
+def test_required_rules_keep_why_us_guard():
+    from app.ai.tasks import load_prompt  # noqa: F401
+
+    text = (Path(pt.__file__).parent / "prompts" / "proposal_outline.md").read_text(encoding="utf-8")
+    section = text[text.index("## 작성 지침"):text.index("## 구성")]
+    assert "실적·차별점이 없으면" in section and "만들지 말고" in section  # 지침이 "왜 우리인가" 장을 권해도 자료 없이 만들지 않는다
+    assert "투자" in section and "sources" in section and "needs_check" in section
+    for s in skills.load_skills()[0]:
+        if "왜 우리인가" in s.body:
+            assert "만들지 말고" in s.body.split("왜 우리인가", 1)[1].split("\n", 1)[0], s.id
