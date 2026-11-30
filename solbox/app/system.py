@@ -362,6 +362,8 @@ CHECK_INFO: dict[str, tuple[str, str]] = {
                 "문서 보안(DRM)·백신이 데이터 폴더의 .pptx 파일을 바꾸거나 막지 않도록 데이터 폴더를 예외로 등록해 달라고 전산 담당에게 요청하세요."),
     "PDF 만들기": ("제안서 PPT 를 PDF(미리보기·고객 전달용)로 바꿀 프로그램을 봅니다. 없어도 다른 기능에는 영향이 없고 PDF 버튼만 보이지 않습니다.",
                  "쓰려면 서버 PC 에 PowerPoint 또는 LibreOffice 를 설치하세요. 서비스 계정에서 PowerPoint 가 열리지 않으면 config.toml 에 pdf_converter = \"libreoffice\" 를 적으세요."),
+    "작성 지침(스킬)": ("제안서 구성안을 만들 때 AI 가 고르는 작성 지침 파일(app/ai/skills/*.md)을 읽을 수 있는지 봅니다. 틀린 파일은 그 지침만 쓰지 않습니다.",
+                   "읽지 못한 파일의 머리말(name·kind·when)과 본문 길이를 고치거나, 저장소의 원래 파일로 되돌리세요 (시스템 업데이트)."),
     "인증서": ("HTTPS 접속에 쓰는 인증서와 키 파일을 읽을 수 있는지 봅니다.", "python -m app.cli make-cert 로 다시 만들거나 config.toml 의 ssl_certfile·ssl_keyfile 경로를 고치세요."),
     "포트": ("서버가 접속을 받을 주소와 포트를 쓸 수 있는지 봅니다.", "다른 프로그램이 같은 포트를 쓰고 있으면 config.toml 의 port 를 바꾸거나 그 프로그램을 끄세요."),
 }

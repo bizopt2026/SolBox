@@ -284,3 +284,53 @@ def test_prompt_markers_intact(db, settings):
     p = refining_proposal(db, settings)
     materials, rules = pt.slide_prompt_parts(pt._outline_prompt(db, p, p.directions[0], "", "", skills_text="### X\n\n본문"))
     assert "슬라이드 종류" in rules and "## 대상과 자료" in materials
+
+
+# ---------------------------------------------------------------- Task 4: 화면 카드·PPT 에 새지 않음
+
+
+def _with_record(db, settings, record):
+    p = outlined_proposal(db, settings)
+    p.outline = {**p.outline, "skills": record} if record is not None else {k: v for k, v in p.outline.items() if k != "skills"}
+    db.commit()
+    return p
+
+
+def test_detail_shows_applied_skills(user_client, db, settings):
+    p = _with_record(db, settings, {"status": "applied", "items": [{"id": "poc-first", "name": "실증 우선", "reason": "고객이 처음 검토합니다"}]})
+    page = user_client.get(f"/proposals/{p.id}").text
+    assert 'class="card stack ctx-skills"' in page and "적용한 작성 지침" in page
+    assert "실증 우선" in page and "고객이 처음 검토합니다" in page
+
+
+@pytest.mark.parametrize("status, text", [
+    ("failed", "지침을 고르지 못해 기본 구성으로 만들었습니다"),
+    ("none", "맞는 지침이 없어 기본 구성으로 만들었습니다"),
+])
+def test_detail_failed_and_none_text(user_client, db, settings, status, text):
+    p = _with_record(db, settings, {"status": status, "items": []})
+    assert text in user_client.get(f"/proposals/{p.id}").text
+
+
+@pytest.mark.parametrize("record", [None, {"status": "off", "items": []}])
+def test_old_outline_without_skills(user_client, db, settings, record):
+    p = _with_record(db, settings, record)
+    r = user_client.get(f"/proposals/{p.id}")
+    assert r.status_code == 200 and "ctx-skills" not in r.text
+
+
+def test_deck_has_no_skill_text(user_client, db, settings):
+    import io
+
+    from pptx import Presentation
+
+    p = _with_record(db, settings, {"status": "applied", "items": [{"id": "poc-first", "name": "실증우선지침", "reason": "이유문장표지"}]})
+    user_client.post(f"/proposals/{p.id}/deck")
+    for version in ("", "?version=internal"):
+        r = user_client.get(f"/proposals/{p.id}/deck{version}")
+        assert r.status_code == 200
+        prs = Presentation(io.BytesIO(r.content))
+        texts = [sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame]
+        texts += [s.notes_slide.notes_text_frame.text for s in prs.slides if s.has_notes_slide]
+        blob = "\n".join(texts)
+        assert "실증우선지침" not in blob and "이유문장표지" not in blob and "poc-first" not in blob
