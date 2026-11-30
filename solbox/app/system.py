@@ -255,6 +255,16 @@ def _check_pdf(settings: Settings) -> Check:
     return ("PDF 만들기", None, pdf_export.describe(settings))
 
 
+def _check_skills() -> Check:
+    """제안서 작성 지침(스킬) 파일: 읽은 개수와 건너뛴 파일. 틀린 파일은 그 지침만 쓰지 않는다 (제안서 만들기는 된다)."""
+    from app.ai import skills
+
+    found, problems = skills.load_skills()
+    if problems:
+        return ("작성 지침(스킬)", "읽지 못한 파일: " + "; ".join(problems), f"{len(found)}개 읽음")
+    return ("작성 지침(스킬)", None, f"{len(found)}개")
+
+
 def _check_pptx(settings: Settings) -> Check:
     """PPT 만들기: 빈 서식으로 한 장짜리 파일을 데이터 폴더에 써 보고 다시 읽는다 (베타 AC).
     문서 보안(DRM)·백신이 .pptx 를 바꾸거나 막으면 여기서 드러난다."""
@@ -393,6 +403,7 @@ def run_checks(load: Callable[[], Settings], skip_port: bool = False, claude_tim
     results.append(_check_transcriber(settings))
     results.append(_check_pptx(settings))
     results.append(_check_pdf(settings))
+    results.append(_check_skills())
     cert = _check_cert(settings)
     if cert is not None:
         results.append(cert)
