@@ -19,7 +19,7 @@ from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
 from app.config import Settings
 from app.korean import josa
 from app.models import AIJob, Proposal, ProposalMessage
-from app.proposals import (accept_review, candidate_solutions, clean_directions, clean_outline, is_group, keep_checked, priority_groups, reset_for_new_direction,
+from app.proposals import (accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, keep_checked, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
 
 
@@ -406,7 +406,7 @@ def _material(text: str) -> str:
     return text.replace(OUTLINE_CLOSE, "MATERIAL> >>").replace(OUTLINE_OPEN, "<<< MATERIAL")
 
 
-def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str) -> str:
+def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, skills_text: str = "(없음)") -> str:
     """구성안 프롬프트 (구성안 만들기와 한 장 다시 쓰기가 같은 글을 쓴다: 한 장 다시 쓰기는 이 글에서 자료·규칙 구역을 잘라 쓴다)."""
     return load_prompt(
         "proposal_outline",
@@ -419,6 +419,7 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
         conversation=conversation if conversation else "(없음)",
         instruction=_material(instruction) if instruction else "(없음)",
         subtitle_example="대상 그룹 이름 · 날짜" if is_group(p) else "고객명 · 날짜",
+        skills_section=skills_text,
     )
 
 
@@ -499,7 +500,8 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
         return "deleted"
     if p.active_job_id != job_id:
         return "superseded"
-    prompt = _outline_prompt(db, p, direction, conversation, instruction)
+    skills_text = skill_files.skills_section(skill_files.skills_by_id([x["id"] for x in skills_record["items"]]))
+    prompt = _outline_prompt(db, p, direction, conversation, instruction, skills_text)
     out = run_json(db, runner, prompt, Outline, settings)  # 읽기 트랜잭션은 여기서 끝난다
     p = db.get(Proposal, pid)
     if p is None:
@@ -510,12 +512,13 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     if not OUTLINE_MIN_SLIDES <= len(outline["slides"]) <= OUTLINE_MAX_SLIDES:
         raise ClaudeError("bad_output", "슬라이드 수가 범위를 벗어났습니다.")
     if settings.proposal_review:
-        outline = _review_outline(db, runner, settings, direction, outline, job_id)
+        outline = _review_outline(db, runner, settings, direction, outline, job_id, skills_text)
         p = db.get(Proposal, pid)
         if p is None:
             return "deleted"
         if p.active_job_id != job_id:
             return "superseded"
+    outline = flag_skill_leaks(outline, skills_record["items"])
     p.outline = {**outline, "skills": skills_record}  # 검토(`accept_review`)는 이 키를 모르므로 검토 뒤에 붙인다
     p.outline_updated_at = datetime.now()
     p.status = "outlined"
@@ -529,7 +532,7 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
 HANDLERS["proposal_outline"] = _outline
 
 
-def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id) -> dict:
+def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)") -> dict:
     """구성안 초안을 두 번째 AI 가 검토해 고친다 (이야기 흐름·핵심 요약 장·결론 제목·장 종류·문구). 도구 없이 초안 글만 본다.
     검토가 실패하거나(시간 초과·형식 오류 …) 규칙을 어기면(`proposals.accept_review`) 초안을 그대로 쓴다: 검토는 덧붙이는 단계라 작업을 실패시키지 않는다.
     결과 구성안의 `review` 에 검토 상태(`applied`·`rejected`·`failed`)와 고친 점을 적는다 (구성안 화면이 보여 준다)."""
@@ -537,6 +540,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
         "proposal_outline_review",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         draft=_material(json.dumps({"title": draft["title"], "slides": draft["slides"]}, ensure_ascii=False, indent=1)),
+        skills_section=skills_text,
     )
     try:
         out = run_json(db, runner, prompt, ReviewedOutline, settings, allowed_tools=())
@@ -588,6 +592,8 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     direction = directions[i]
     materials, rules = slide_prompt_parts(_outline_prompt(db, p, direction, "", ""))
+    skill_items = [x for x in ((p.outline or {}).get("skills") or {}).get("items") or [] if isinstance(x, dict) and x.get("id")]
+    skills_text = skill_files.skills_section(skill_files.skills_by_id([x["id"] for x in skill_items]))  # 다시 고르지 않는다: 구성안을 만들 때 고른 것
     titles = "\n".join(f"{'>> ' if k == index else ''}{k + 1}. [{s.get('kind', '')}] {s.get('title') or '(제목 없음)'}" for k, s in enumerate(slides))
     closing = base.get("kind") == "closing"
     instruction = str(input.get("instruction") or "").strip()
@@ -598,6 +604,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         materials=materials, rules=rules, titles=_material(titles),
         slide=_material(json.dumps({k: v for k, v in base.items() if k != "checked"}, ensure_ascii=False, indent=1)),
         instruction=_material(instruction) if instruction else "(없음)",
+        skills_section=skills_text,
         kind_rule=("이 장은 마무리 장입니다. `kind` 는 `closing` 그대로 쓰세요." if closing else
                    "`kind` 는 `cover`·`closing` 이 아닌 종류로 쓰세요 (표지와 마무리는 이 장이 아닙니다)."),
     )
@@ -612,6 +619,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     if not index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
+    new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI 가 이 장을 다른 자리의 종류(마무리)로 썼습니다. 다시 시도하세요." if not closing else "마무리 장을 다른 종류로 썼습니다. 다시 시도하세요.")
     slides[index] = keep_checked(base, new)

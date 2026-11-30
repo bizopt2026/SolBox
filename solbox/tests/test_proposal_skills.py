@@ -193,3 +193,94 @@ def test_config_proposal_skills(tmp_path):
     cfg = tmp_path / "config.toml"
     cfg.write_text(f'data_dir = "{(tmp_path / "d").as_posix()}"\nsecret_key = "kkkkkkkkkkkkkkkkkkkk"\nproposal_skills = false\n', encoding="utf-8")
     assert load_settings(cfg).proposal_skills is False
+
+
+# ---------------------------------------------------------------- Task 3: 세 프롬프트 적용·새는 것 검사
+
+from app.proposals import SKILL_LEAK_CHECK, flag_skill_leaks  # noqa: E402
+from tests.conftest import outlined_proposal  # noqa: E402
+
+SLIDE_NEW = {"kind": "table", "title": "두 솔루션의 역할이 나뉩니다", "key_message": "역할을 나눠 효과를 키웁니다.",
+             "columns": ["솔루션", "역할"], "rows": [["에너지 관리", "절감"], ["조명 제어", "교체"]], "sources": [], "needs_check": []}
+
+
+def _rewrite(app, user_client, db, settings, fake_claude, saved_ids):
+    p = outlined_proposal(db, settings)
+    p.outline = {**p.outline, "skills": {"status": "applied", "items": [{"id": i, "name": i, "reason": ""} for i in saved_ids]}}
+    db.commit()
+    fake_claude.set(mode="ok", result=json.dumps(SLIDE_NEW, ensure_ascii=False))
+    r = user_client.post(f"/proposals/{p.id}/outline/slides/3/ai", data={"instruction": ""}, follow_redirects=False)
+    assert r.status_code == 303
+    process_next(app.state.session_factory, app.state.runner, settings)
+    db.refresh(p)
+    return p, fake_claude.calls()
+
+
+def test_outline_prompt_has_skill_body(app, user_client, db, settings, fake_claude, skill_dir):
+    p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
+    stdin = calls[1]["stdin"]
+    assert "ALPHA-BODY-MARK" in stdin and "### 알파 지침" in stdin and "BETA-BODY-MARK" not in stdin
+    assert "지침이 없을 때의 기본 목차" in stdin
+
+
+def test_outline_prompt_without_skills_is_default(app, user_client, db, settings, fake_claude, skill_dir):
+    settings.proposal_skills = False
+    p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
+    stdin = calls[0]["stdin"]
+    assert "## 작성 지침\n\n(없음)" in stdin and "ALPHA-BODY-MARK" not in stdin and "지침이 없을 때의 기본 목차" in stdin
+
+
+def test_review_prompt_has_skill_body(app, user_client, db, settings, fake_claude, skill_dir):
+    settings.proposal_review = True
+    p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
+    review = [c for c in calls if "검토자입니다" in c["stdin"]]
+    assert len(review) == 1 and "ALPHA-BODY-MARK" in review[0]["stdin"]
+    assert "지침이 정한 장 순서를 기본 흐름으로 되돌리지 마세요" in review[0]["stdin"]
+
+
+def test_slide_rewrite_uses_saved_skills(app, user_client, db, settings, fake_claude, skill_dir):
+    p, calls = _rewrite(app, user_client, db, settings, fake_claude, ["alpha"])
+    assert len(calls) == 1 and SELECT_MARK not in calls[0]["stdin"]
+    assert "ALPHA-BODY-MARK" in calls[0]["stdin"] and "BETA-BODY-MARK" not in calls[0]["stdin"]
+    assert p.outline["slides"][3]["title"] == SLIDE_NEW["title"]
+
+
+def test_slide_rewrite_missing_skill_file(app, user_client, db, settings, fake_claude, skill_dir):
+    (skill_dir / "alpha.md").unlink()
+    p, calls = _rewrite(app, user_client, db, settings, fake_claude, ["alpha"])
+    assert "## 작성 지침\n\n(없음)" in calls[0]["stdin"]
+    assert p.outline["slides"][3]["title"] == SLIDE_NEW["title"] and p.active_job_id is None
+
+
+def test_flag_skill_leaks():
+    outline = {"title": "t", "slides": [
+        {"kind": "cover", "title": "제안"},
+        {"kind": "bullets", "title": "요약", "key_message": "알파 지침에 따라 정리했습니다", "bullets": [], "needs_check": ["기존"]},
+        {"kind": "bullets", "title": "출처만", "bullets": ["내용"], "sources": ["ALPHA/x.md"], "needs_check": []},
+        {"kind": "bullets", "title": "id 도", "bullets": ["Alpha 방식"], "needs_check": []},
+    ]}
+    items = [{"id": "alpha", "name": "알파 지침", "reason": ""}]
+    once = flag_skill_leaks(outline, items)
+    twice = flag_skill_leaks(once, items)
+    assert twice["slides"][1]["needs_check"] == ["기존", SKILL_LEAK_CHECK]
+    assert twice["slides"][2]["needs_check"] == []
+    assert twice["slides"][3]["needs_check"] == [SKILL_LEAK_CHECK]
+    assert outline["slides"][1]["needs_check"] == ["기존"]  # 새 dict 를 돌려준다
+    assert flag_skill_leaks(outline, []) == outline
+
+
+def test_outline_flags_leak(app, user_client, db, settings, fake_claude, skill_dir):
+    leaked = sample_outline(8)
+    leaked["slides"][1]["key_message"] = "알파 지침대로 씁니다."
+    p, _ = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
+    fake_claude.set(mode="ok", result=json.dumps(leaked, ensure_ascii=False), by_prompt=[[SELECT_MARK, _pick("alpha")]])
+    user_client.post(f"/proposals/{p.id}/outline", data={"instruction": ""})
+    process_next(app.state.session_factory, app.state.runner, settings)
+    db.refresh(p)
+    assert SKILL_LEAK_CHECK in p.outline["slides"][1]["needs_check"]
+
+
+def test_prompt_markers_intact(db, settings):
+    p = refining_proposal(db, settings)
+    materials, rules = pt.slide_prompt_parts(pt._outline_prompt(db, p, p.directions[0], "", "", skills_text="### X\n\n본문"))
+    assert "슬라이드 종류" in rules and "## 대상과 자료" in materials

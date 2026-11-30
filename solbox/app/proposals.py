@@ -1128,6 +1128,25 @@ def review_changes(raw) -> list[str]:
     return _unique(items)[:REVIEW_CHANGES_MAX]
 
 
+SKILL_LEAK_CHECK = "작성 지침 이름이 슬라이드에 들어 있습니다"
+
+
+def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
+    """고른 작성 지침의 이름이나 id 가 고객에게 보이는 글에 들어간 장의 확인할 점에 `SKILL_LEAK_CHECK` 를 한 번 더한다 (제안서 스킬 1).
+    줄은 지우지 않는다: 고객 글일 수도 있다. 새 dict 를 돌려준다."""
+    words = [w.casefold() for it in items for w in (it.get("name"), it.get("id")) if w and str(w).strip()]
+    if not words:
+        return outline
+    slides = []
+    for s in outline.get("slides") or []:
+        text = "\n".join(_visible_texts(s)).casefold()
+        checks = list(s.get("needs_check") or [])
+        if any(w in text for w in words) and SKILL_LEAK_CHECK not in checks:
+            s = {**s, "needs_check": checks + [SKILL_LEAK_CHECK]}
+        slides.append(s)
+    return {**outline, "slides": slides}
+
+
 def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     """AI 검토가 고친 구성안을 받아들일지 정한다. 받으면 (구성안, ""), 버리면 (None, 이유).
 
