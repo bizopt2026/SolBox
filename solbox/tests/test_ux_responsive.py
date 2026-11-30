@@ -44,5 +44,5 @@ def test_narrow_menu_cue_and_tap_target_rules():
     narrow = css[css.index("@media (max-width: 1099px)"):]
     assert ".side-nav::after" in narrow and "linear-gradient" in narrow and ".side-nav.at-end::after" in narrow
     assert "min-height: 40px" in css.split("좁은 화면: 누르는 곳은")[1]
-    menu_js = js.split("좁은 화면 위쪽 메뉴")[1].split("체크 상자 목록")[0]
-    assert "topNav.scrollLeft" in menu_js and "scrollIntoView" not in menu_js.split("전체 검색")[0]
+    menu_js = js.split("사이드 메뉴: 현재 항목이 보이게")[1].split("체크 상자 목록")[0]
+    assert "topNav.scrollLeft" in menu_js and "topNav.scrollTop" in menu_js and "scrollIntoView" not in menu_js.split("전체 검색")[0]

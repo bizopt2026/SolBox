@@ -30,15 +30,15 @@
     big.focus();
   }, true);
 
-  // 휴대폰 "메뉴" 펼침·위쪽 줄 "관리" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
-  document.querySelectorAll("details.m-menu, details.top-admin").forEach(function (box) {
+  // 휴대폰 "메뉴" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
+  document.querySelectorAll("details.m-menu").forEach(function (box) {
     document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && box.open) { box.open = false; box.querySelector("summary").focus(); }
     });
   });
 
-  // 좁은 화면 위쪽 메뉴: 현재 항목이 보이게 메뉴 안에서만 가로로 옮기고, 끝에 닿으면 끝 표시를 감춘다
+  // 사이드 메뉴: 현재 항목이 보이게 메뉴 안에서만 옮긴다 (좁은 화면은 가로 줄, 넓은 화면은 키가 모자라 세로로 밀릴 때). 가로 줄 끝에 닿으면 끝 표시를 감춘다
   var topNav = document.querySelector(".side-nav");
   if (topNav) {
     var syncNav = function () { topNav.classList.toggle("at-end", topNav.scrollLeft + topNav.clientWidth >= topNav.scrollWidth - 2); };
@@ -46,6 +46,10 @@
       var curItem = topNav.querySelector('[aria-current="page"]');
       if (curItem && topNav.scrollWidth > topNav.clientWidth) {
         topNav.scrollLeft += curItem.getBoundingClientRect().left - topNav.getBoundingClientRect().left - (topNav.clientWidth - curItem.offsetWidth) / 2;
+      }
+      if (curItem && topNav.scrollHeight > topNav.clientHeight) {
+        var top = curItem.getBoundingClientRect().top - topNav.getBoundingClientRect().top;
+        if (top < 0 || top + curItem.offsetHeight > topNav.clientHeight) topNav.scrollTop += top - (topNav.clientHeight - curItem.offsetHeight) / 2;
       }
     };
     placeNav();
