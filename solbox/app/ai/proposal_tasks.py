@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import business_types as bts, ontology
+from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
 from app.config import Settings
@@ -421,6 +422,64 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
     )
 
 
+# ---------------------------------------------------------------- 작성 지침 고르기 (제안서 스킬 1)
+
+SKILL_SELECT_TIMEOUT_S = 90
+MAX_SKILLS = 3
+SKILL_REASON_MAX = 200
+
+
+class SkillPick(BaseModel):
+    id: str
+    reason: str = ""
+
+
+class SkillPicks(BaseModel):
+    skills: list[SkillPick] = []
+
+
+def clean_skill_picks(picks: SkillPicks, available: list) -> list[dict]:
+    """AI 가 고른 지침을 정리한다: 목록에 있는 내용(`content`) 지침만, 중복 없이, 앞에서 `MAX_SKILLS` 개. 이유는 공백을 줄여 200자까지."""
+    by_id = {s.id: s for s in available if s.kind == "content"}
+    out: list[dict] = []
+    for pick in picks.skills:
+        s = by_id.get(pick.id.strip())
+        if s is None or any(x["id"] == s.id for x in out):
+            continue
+        out.append({"id": s.id, "name": s.name, "reason": " ".join(pick.reason.split())[:SKILL_REASON_MAX]})
+        if len(out) == MAX_SKILLS:
+            break
+    return out
+
+
+def _select_skills(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, runner: ClaudeRunner, settings: Settings) -> dict:
+    """구성안을 만들기 전에 이 제안에 맞는 작성 지침을 AI 가 고른다. 기록 `{"status", "items"}` 를 돌려준다.
+    고르기는 덧붙이는 단계라 실패해도(`failed`) 구성안 만들기를 멈추지 않는다. 도구 없이 짧게 돈다.
+    AI 를 부르면 `run_json` 이 DB 읽기 트랜잭션을 끝내므로 호출자는 그 뒤 제안 건을 다시 읽어야 한다."""
+    if not settings.proposal_skills:
+        return {"status": "off", "items": []}
+    available = [s for s in skill_files.load_skills()[0] if s.kind == "content"]
+    if not available:
+        return {"status": "none", "items": []}
+    prompt = load_prompt(
+        "proposal_skills",
+        direction=json.dumps(direction, ensure_ascii=False, indent=2),
+        target_line=_target_line(p),
+        project_line=_project_line(p),
+        business_type_section=_business_type_section(p, direction),
+        conversation=conversation if conversation else "(없음)",
+        instruction=_material(instruction) if instruction else "(없음)",
+        skill_list="\n".join(f"- id: {s.id} / 이름: {s.name} / 언제: {s.when}" for s in available),
+    )
+    try:
+        out = run_json(db, runner, prompt, SkillPicks, settings, allowed_tools=(), timeout_s=SKILL_SELECT_TIMEOUT_S)
+    except ClaudeError as e:
+        log.warning("작성 지침 고르기 실패, 지침 없이 만듭니다 (제안 %s, %s): %s", p.id, e.kind, e.message)
+        return {"status": "failed", "items": []}
+    items = clean_skill_picks(out, available)
+    return {"status": "applied" if items else "none", "items": items}
+
+
 def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
     p = db.get(Proposal, input.get("proposal_id"))
     if p is None:
@@ -433,8 +492,14 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     recent = _recent_messages(db, p)
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_material(m.content or '')}" for m in recent)
     instruction = str(input.get("instruction") or "").strip()
-    prompt = _outline_prompt(db, p, direction, conversation, instruction)
     pid, job_id = p.id, input.get("_job_id")
+    skills_record = _select_skills(db, p, direction, conversation, instruction, runner, settings)
+    p = db.get(Proposal, pid)
+    if p is None:
+        return "deleted"
+    if p.active_job_id != job_id:
+        return "superseded"
+    prompt = _outline_prompt(db, p, direction, conversation, instruction)
     out = run_json(db, runner, prompt, Outline, settings)  # 읽기 트랜잭션은 여기서 끝난다
     p = db.get(Proposal, pid)
     if p is None:
@@ -451,7 +516,7 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
             return "deleted"
         if p.active_job_id != job_id:
             return "superseded"
-    p.outline = outline
+    p.outline = {**outline, "skills": skills_record}  # 검토(`accept_review`)는 이 키를 모르므로 검토 뒤에 붙인다
     p.outline_updated_at = datetime.now()
     p.status = "outlined"
     if not p.title:
