@@ -88,9 +88,9 @@ def test_unknown_address_keeps_the_menu_for_a_logged_in_user(user_client, client
     """없는 주소: 로그인한 사람에게는 메뉴가 있는 한국어 404 화면 (베타 점검 2026-11-27: 메뉴가 사라지고 영어 "Not Found"가 떴다)."""
     r = user_client.get("/no-such-page")
     assert r.status_code == 404 and "Not Found" not in r.text and "항목을 찾을 수 없습니다" in r.text
-    assert 'class="top-tabs"' in r.text and 'action="/logout"' in r.text
+    assert 'class="side-nav"' in r.text and 'action="/logout"' in r.text
     anon = client.get("/no-such-page")
-    assert anon.status_code == 404 and 'class="top-tabs"' not in anon.text and "Not Found" not in anon.text
+    assert anon.status_code == 404 and 'class="side-nav"' not in anon.text and "Not Found" not in anon.text
 
 
 def test_huge_amount_is_a_form_error_not_a_server_error(user_client, db):
