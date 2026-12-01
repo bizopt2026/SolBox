@@ -53,6 +53,8 @@ backup_keep_days = 14
 # deck_logo = "C:/solbox/brand/kteng-logo.png"
 # 본문 장 머리용 작은 로고 (슬로건 없는 로고가 있으면 이것을 쓴다).
 # deck_logo_small = "C:/solbox/brand/kteng-logo-small.png"
+# 짙은 표지에 쓰는 흰색 로고. 적지 않으면 deck_logo 에서 자동으로 만든다 (흰 바탕은 투명, 글자는 흰색, 빨간 막대는 그대로).
+# deck_logo_white = "C:/solbox/brand/kteng-logo-white.png"
 # 표지 "제안" 칸에 팀 이름 앞에 붙는 회사 이름. 팀은 PPT 를 만든 사람의 팀(관리 › 팀)이다.
 # deck_company = "kt engineering"
 

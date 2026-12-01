@@ -35,6 +35,7 @@ class Settings:
     deck_background: Path | None = None  # 제안서 PPT 본문 장에 까는 배경 그림 (없으면 옅은 회색 바탕, 표지에는 깔지 않는다)
     deck_logo: Path | None = None  # 제안서 표지(와 deck_logo_small 이 없으면 본문 장 머리)의 회사 로고 그림. 저장소에 올리지 않는다
     deck_logo_small: Path | None = None  # 본문 장 머리의 작은 로고 (슬로건 없는 로고). 없으면 deck_logo 를 작게 쓴다
+    deck_logo_white: Path | None = None  # 짙은 표지에 쓰는 흰색 로고. 없으면 deck_logo 에서 자동으로 만든다 (흰 바탕 투명, 글자 흰색, 빨강 유지)
     deck_company: str = ""  # 표지 "제안" 칸에서 팀 이름 앞에 붙는 회사 이름 (예: kt engineering)
     proposal_review: bool = True  # 구성안을 만든 뒤 AI 가 한 번 더 검토해 고친다 (AI 호출이 한 번 늘어 1분쯤 더 걸린다)
     proposal_skills: bool = True  # 구성안을 만들기 전에 AI 가 작성 지침(app/ai/skills/*.md)을 골라 적용한다 (짧은 AI 호출이 한 번 는다)
@@ -164,7 +165,7 @@ def load_settings(path: Path | None = None) -> Settings:
     raw["instance_label"] = label.strip() if isinstance(label, str) else ""
     if raw.get("pdf_converter", "auto") not in ("auto", "powerpoint", "libreoffice", "none"):
         raise _bad("pdf_converter", "auto, powerpoint, libreoffice, none 가운데 하나여야 합니다")
-    for key in ("deck_background", "deck_logo", "deck_logo_small"):  # 그림 파일: 상대 경로는 이 설정 파일 기준, 빈 값은 설정 없음
+    for key in ("deck_background", "deck_logo", "deck_logo_small", "deck_logo_white"):  # 그림 파일: 상대 경로는 이 설정 파일 기준, 빈 값은 설정 없음
         if raw.get(key):
             value = Path(str(raw[key]))
             raw[key] = value if value.is_absolute() else path.resolve().parent / value

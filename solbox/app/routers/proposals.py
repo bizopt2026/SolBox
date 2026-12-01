@@ -558,7 +558,8 @@ def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settin
     line = f"{target_name(p)} 귀중" + (f" · {p.project.name}" if p.project is not None and p.project.name else "")
     common = dict(customer_name=target_name(p), today=date.today(), contact=contact_lines(user), team=team, customer_line=line,
                   background=getattr(settings, "deck_background", None), logo=getattr(settings, "deck_logo", None),
-                  logo_small=getattr(settings, "deck_logo_small", None), company=getattr(settings, "deck_company", ""))
+                  logo_small=getattr(settings, "deck_logo_small", None), logo_white=getattr(settings, "deck_logo_white", None),
+                  company=getattr(settings, "deck_company", ""))
     stats: dict = {}
     build_deck(p.outline, customer_path, audience="customer", stats=stats, **common)
     build_deck(p.outline, internal_deck_path(customer_path), audience="internal", source_labels=SourceLookup(db).labels(paths), **common)

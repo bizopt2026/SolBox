@@ -1,8 +1,8 @@
 """제안서 표지 그림 (제안서 스킬 2): 표지 오른쪽 면에 넣는 주제별 도면 그림 19종의 목록.
 
-그림은 `app/static/deck_art/<id>.svg`(원본)와 `<id>.png`(PPT 에 넣는 1640×2160 그림)로 함께 담는다. PNG 는 개발용
-`node scripts/render_deck_art.js` 가 SVG 에서 만든다 (앱은 SVG 를 읽지 않는다). 화풍은 모두 같다: 짙은 면 + 모눈, 흰·회색 도면선,
-빨간 점·점선, 위쪽 작은 영문 라벨, 아래쪽 작은 도표. 그림에 한국어 글자는 넣지 않는다.
+그림은 `app/static/deck_art/<id>.jpg`(표지 전체 16:9, 2400×1350)이고, 개발용 `node scripts/render_deck_art.js` 가
+`scripts/deck_art/kv.html`(캔버스 그리기)로 만든다 (앱은 그리지 않고 파일만 읽는다). 화풍은 모두 같다(2026-12-02 개정): 짙은 남색 바탕 하나,
+빛·입자·원근의 추상 형태(오른쪽), 왼쪽 글 자리의 짙은 그라데이션, 아래쪽 우상향 음영. 그림에 글자는 넣지 않는다.
 AI 는 구성안을 만들 때 표지 장의 `cover_art` 로 하나를 고르고(`prompt_lines`), 모르는 값은 `DEFAULT_ART` 가 된다.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ART_DIR = Path(__file__).parent / "static" / "deck_art"
 DEFAULT_ART = "engineering"
-ART_PX = (1640, 2160)  # PNG 크기 (표지 오른쪽 면 5.7×7.5 인치 비율의 두 배 해상도)
+ART_PX = (2400, 1350)  # JPEG 크기 (표지 전체 16:9)
 
 
 @dataclass(frozen=True)
@@ -61,10 +61,10 @@ def art_name(art_id: str) -> str:
 
 
 def art_path(art_id: str, art_dir: Path | None = None) -> Path | None:
-    """그림 PNG 경로 (목록에 없거나 파일이 없으면 None)."""
+    """그림 파일 경로 (목록에 없거나 파일이 없으면 None)."""
     if art_id not in _BY_ID:
         return None
-    path = (ART_DIR if art_dir is None else art_dir) / f"{art_id}.png"
+    path = (ART_DIR if art_dir is None else art_dir) / f"{art_id}.jpg"
     return path if path.is_file() else None
 
 

@@ -25,7 +25,7 @@ def design_rules() -> list[str]:
     """덱 디자인 규칙 (색·글꼴·글자 크기 체계). `deck.py` 의 토큰 한 곳에서 만든다."""
     return [
         f"- 화면 16:9 ({deck.SLIDE_W:g} × {deck.SLIDE_H:g} 인치), 글꼴은 `{deck.FONT}` 하나 (굵게는 `{deck.FONT_B}`). 없으면 비슷한 고딕 하나만 쓰세요.",
-        f"- 색: 회사 짙은 회색 #{deck.BRAND}(결론 띠·번호 원), 회사 회색 #{deck.COMPANY_GREY}, 강조 빨강 #{deck.ACCENT}(작은 라벨·막대·점에만, 큰 글자·넓은 면에는 쓰지 않음), "
+        f"- 색: 미스트 슬레이트 #{deck.BRAND}(결론 띠·번호 원), 슬레이트 회색 #{deck.COMPANY_GREY}, 강조 청록 #{deck.ACCENT}(작은 라벨·막대·점에만, 큰 글자·넓은 면에는 쓰지 않음), "
         f"글자 #{deck.INK}·#{deck.TEXT}, 바탕 #{deck.PAGE_BG}, 카드 흰색. 이 밖의 색은 쓰지 마세요.",
         f"- **글자 크기는 아래 단계만 쓰고, 같은 역할은 모든 장에서 같은 크기로 맞추세요**: 핵심 수치 {deck.T_KPI} · 표지 제목 {deck.T_DISPLAY} · 장 제목 {deck.T_H1} · "
         f"항목 제목 {deck.T_H2} · 본문 {deck.T_BODY} · 보조(표·설명) {deck.T_SMALL} · 캡션(단위·주석) {deck.T_CAPTION} · 쪽 번호 {deck.T_STRIP} (pt). "

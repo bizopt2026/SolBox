@@ -32,8 +32,8 @@ def test_deck_uses_company_palette(tmp_path):
     prs, _ = _build(tmp_path)
     used = _colors(prs)
     assert used <= deck_gates.PALETTE, sorted(used - deck_gates.PALETTE)
-    assert not [c for c in used if deck_gates._is_blue(c)]
-    assert "C00000" in used and "2B2B2D" in used
+    assert not used & deck_gates.PALETTE_RETIRED  # 옛 파랑·오렌지·회색빨강 팔레트는 나오지 않는다 (P1 은 일부러 푸른 슬레이트)
+    assert "6FA3B3" in used and "4A6580" in used and not used & {"C00000", "2B2B2D", "706F6F"}  # P1 미스트 슬레이트 (개정 2026-12-02)
 
 
 def test_quality_gate_has_no_palette_warning(tmp_path):
@@ -46,8 +46,8 @@ def test_export_rules_name_company_colors():
     from app.outline_export import design_rules
 
     text = "\n".join(design_rules())
-    assert "블루" not in text and "오렌지" not in text
-    assert "C00000" in text and "706F6F" in text
+    assert "블루" not in text and "오렌지" not in text and "빨강" not in text
+    assert "6FA3B3" in text and "4A6580" in text
 
 
 # ---------------------------------------------------------------- Task 2: 로고·회사 이름 설정
@@ -131,12 +131,15 @@ def test_art_files_exist():
     from app import deck_art
 
     for art_id in ART_IDS:
-        svg = deck_art.ART_DIR / f"{art_id}.svg"
-        png = deck_art.art_path(art_id)
-        assert svg.is_file() and png is not None and png.is_file(), art_id
-        assert not re.search("[가-힣]", svg.read_text(encoding="utf-8")), art_id  # 그림에 한국어 글자를 굽지 않는다
-        with Image.open(png) as im:
-            assert im.size == (1640, 2160), art_id
+        jpg = deck_art.art_path(art_id)
+        assert jpg is not None and jpg.suffix == ".jpg", art_id
+        with Image.open(jpg) as im:
+            assert im.size == deck_art.ART_PX == (2400, 1350), art_id
+            left = im.crop((0, 0, 600, 1350)).convert("L").resize((1, 1)).getpixel((0, 0))
+            assert left < 40, art_id  # 왼쪽 글 자리는 짙다 (흰 글자가 읽힌다)
+    assert not list(deck_art.ART_DIR.glob("*.svg")) and not list(deck_art.ART_DIR.glob("*.png"))  # 옛 선 그림은 없다
+    script = (deck_art.ART_DIR.parents[2] / "scripts" / "render_deck_art.js").read_text(encoding="utf-8")
+    assert all(f"{a}" in script for a in ART_IDS) and not re.search("[가-힣]", (deck_art.ART_DIR.parents[2] / "scripts" / "deck_art" / "kv.html").read_text(encoding="utf-8").split("<script>")[1].split("//")[0])
 
 
 def test_clean_art():
@@ -183,7 +186,7 @@ def test_cover_layout(tmp_path):
     o = _cover_outline(cover_art="solar", cover_facts=[{"value": "2곳", "label": "실증 청사"}, {"value": "2주", "label": "설치 기간"}, {"value": "6월 전", "label": "결과 보고"}])
     prs, stats = _build(tmp_path, o, logo=logo, company="kt engineering", team="에너지팀", customer_line="한빛시청 귀중 · 공공청사 에너지 효율화")
     cover = prs.slides[0]
-    assert len(_named(cover, "로고")) == 1 and len(_named(cover, "표지 그림")) == 1 and _named(cover, "표지 카드")
+    assert len(_named(cover, "로고")) == 1 and len(_named(cover, "표지 그림")) == 1
     assert _text(cover, "고객 줄") == "한빛시청 귀중 · 공공청사 에너지 효율화"
     assert _text(cover, "표지 제목") == "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감"
     assert _text(cover, "표지 요약") == "예산 편성 전에 효과를 확인합니다"
@@ -191,7 +194,10 @@ def test_cover_layout(tmp_path):
     assert [sh.text_frame.text for sh in _named(cover, "세 마디 이름")] == ["실증 청사", "설치 기간", "결과 보고"]
     assert _text(cover, "날짜") == "제안일  2026. 12. 1." and _text(cover, "제안 부서") == "제안  kt engineering 에너지팀"
     art = _named(cover, "표지 그림")[0]
-    assert abs((art.left + art.width) / EMU - 13.333) < 0.01 and art.top == 0 and abs(art.height / EMU - 7.5) < 0.01
+    assert art.left == 0 and art.top == 0 and abs(art.width / EMU - 13.333) < 0.01 and abs(art.height / EMU - 7.5) < 0.01  # 장 전체 ("나" 구조)
+    assert cover.shapes[0].name == "표지 그림"  # 그림이 맨 아래, 글이 그 위
+    title_run = _named(cover, "표지 제목")[0].text_frame.paragraphs[0].runs[0]
+    assert str(title_run.font.color.rgb) == "FFFFFF"
     assert all(_inside(sh) for sh in cover.shapes)
     assert not [f for f in stats["quality"] if f["slide"] == 1 and f["level"] == "error"], stats["quality"]
 
@@ -406,3 +412,58 @@ def test_skill_select_timeout_allows_real_cli():
     from app.ai import proposal_tasks
 
     assert proposal_tasks.SKILL_SELECT_TIMEOUT_S >= 180  # 실제 CLI 로 90초에 끝나지 않은 일이 있었다 (2026-12-01 시범)
+
+
+# ---------------------------------------------------------------- 개정 2026-12-02: 흰색 로고
+
+
+def _logo_like(path: Path) -> Path:
+    """흰 바탕 + 회색 글자 + 빨간 막대 (회사 로고 모양)."""
+    from PIL import Image, ImageDraw
+
+    im = Image.new("RGB", (220, 71), (255, 255, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle((10, 10, 120, 30), fill=(112, 111, 111))
+    d.rectangle((10, 45, 13, 60), fill=(192, 0, 0))
+    im.save(path)
+    return path
+
+
+def test_white_logo_conversion(tmp_path):
+    from PIL import Image
+
+    data = deck.white_logo(_logo_like(tmp_path / "l.png").read_bytes())
+    im = Image.open(io.BytesIO(data)).convert("RGBA")
+    assert im.getpixel((2, 2))[3] == 0  # 흰 바탕은 투명
+    assert im.getpixel((50, 20))[:3] == (255, 255, 255) and im.getpixel((50, 20))[3] > 200  # 회색 글자는 흰색
+    assert im.getpixel((11, 50))[:3] == (192, 0, 0)  # 빨간 막대는 그대로
+    assert deck.white_logo(b"not an image") is None and deck.white_logo(None) is None
+
+
+def test_cover_uses_white_logo_and_override(tmp_path):
+    logo = _logo_like(tmp_path / "l.png")
+    prs, _ = _build(tmp_path, _cover_outline(), logo=logo)
+    from PIL import Image
+
+    pic = _named(prs.slides[0], "로고")[0]
+    im = Image.open(io.BytesIO(pic.image.blob)).convert("RGBA")
+    assert im.getpixel((2, 2))[3] == 0 and im.getpixel((50, 20))[:3] == (255, 255, 255)  # 표지는 흰색판
+    body = _named(prs.slides[1], "로고")[0]
+    assert Image.open(io.BytesIO(body.image.blob)).convert("RGB").getpixel((50, 20)) == (112, 111, 111)  # 본문 장은 원래 로고
+    white = _png(tmp_path / "w.png", (300, 100), (255, 255, 255))
+    prs, _ = _build(tmp_path, _cover_outline(), name="o.pptx", logo=logo, logo_white=white)
+    assert _named(prs.slides[0], "로고")[0].image.sha1 == __import__("hashlib").sha1(white.read_bytes()).hexdigest()
+
+
+def test_config_logo_white(tmp_path):
+    from app.config import load_settings
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('data_dir = "data"\nsecret_key = "' + "k" * 20 + '"\ndeck_logo_white = "brand/w.png"\n', encoding="utf-8")
+    assert load_settings(cfg).deck_logo_white == tmp_path.resolve() / "brand" / "w.png"
+
+
+def test_wide_logo_not_squashed(tmp_path):
+    prs, _ = _build(tmp_path, _cover_outline(), logo=_png(tmp_path / "wide.png", (3000, 100)))
+    pic = _named(prs.slides[0], "로고")[0]
+    assert abs(pic.width / pic.height - 30) < 0.5 and pic.width / EMU <= 6.21

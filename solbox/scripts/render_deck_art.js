@@ -1,23 +1,24 @@
-// 표지 그림 SVG → PNG (개발용, 제안서 스킬 2). 앱은 이 스크립트를 부르지 않는다.
-//   node scripts/render_deck_art.js     # app/static/deck_art/*.svg 를 모두 1640×2160 PNG 로
-// Playwright(Chromium)가 있는 개발 환경에서만 돌린다. SVG 를 고치면 PNG 를 다시 만들어 함께 커밋한다.
-const fs = require("fs");
+// 표지 그림 그리기 (개발용, 제안서 스킬 2). 앱은 이 스크립트를 부르지 않는다.
+//   node scripts/render_deck_art.js            # 19종 모두 app/static/deck_art/<id>.jpg (2400×1350)
+//   node scripts/render_deck_art.js solar ess  # 고른 것만
+// Playwright(Chromium)가 있는 개발 환경에서만 돌린다. 그림 목록은 app/deck_art.py 의 ARTS 와 같아야 한다 (시험이 본다).
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { chromium } = require("playwright");
-
-const ART_DIR = path.resolve(__dirname, "..", "app", "static", "deck_art");
-
+const IDS = ("building-energy hvac solar ess power-grid metering-iot telecom-5g fiber datacenter ai-platform " +
+  "streetlight smart-city cctv-control road-its railway safety-disaster smart-factory water engineering").split(" ");
+const OUT = path.resolve(__dirname, "..", "app", "static", "deck_art");
+const PAGE = pathToFileURL(path.join(__dirname, "deck_art", "kv.html")).href;
+const W = 2400, H = 1350;
 (async () => {
-  const files = fs.readdirSync(ART_DIR).filter((f) => f.endsWith(".svg")).sort();
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 820, height: 1080 }, deviceScaleFactor: 2 });
-  for (const f of files) {
-    const svg = path.join(ART_DIR, f);
-    await page.goto(pathToFileURL(svg).href);
-    const png = svg.replace(/\.svg$/, ".png");
-    await page.screenshot({ path: png, clip: { x: 0, y: 0, width: 820, height: 1080 } });
-    console.log(path.basename(png));
+  const ids = process.argv.slice(2).length ? process.argv.slice(2) : IDS;
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+  for (const id of ids) {
+    await p.goto(`${PAGE}?k=${id}&w=${W}&h=${H}`);
+    await p.waitForFunction(() => document.title === "done");
+    await p.screenshot({ path: path.join(OUT, `${id}.jpg`), type: "jpeg", quality: 86, clip: { x: 0, y: 0, width: W, height: H } });
+    console.log(id);
   }
-  await browser.close();
+  await b.close();
 })();

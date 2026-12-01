@@ -17,8 +17,8 @@ from tests.conftest import outlined_proposal, sample_outline
 
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 FACES = {"나눔스퀘어_ac", "나눔스퀘어_ac Bold"}
-PALETTE = {"2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF", "FFFFFF", "000000", "3A3A3C", "6E6E73", "8A8A8E",
-           "F0F0F1", "DADADC", "EFEFF0", "BDBDC0", "F7F7F8"}  # 회사 팔레트 (제안서 스킬 2)
+PALETTE = {"4A6580", "2E4359", "1E2B38", "6FA3B3", "5E7B94", "9DB2C3", "7F98AD", "AFC2D1", "D6E1EA", "EAF0F5", "FFFFFF", "000000", "34404D", "66717D", "8A949E",
+           "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA", "0B1626", "B8C4D0", "9AA8B6", "3A4A5C"}  # P1 미스트 슬레이트 + 표지 글자색 (제안서 스킬 2 개정)
 EMU = 914400
 TOL = 0.011
 
@@ -70,7 +70,7 @@ def test_faces_no_bold_palette_and_outline(tmp_path):
             faces = {rpr.find(f"{A}{tag}").get("typeface") for tag in ("latin", "ea", "cs")}
             assert len(faces) == 1 and faces <= FACES
             color = rpr.find(f"{A}solidFill/{A}srgbClr").get("val")
-            if color == "C00000":  # 강조 빨강 글자는 라벨 크기 이하만 (제안서 스킬 2)
+            if color == "6FA3B3":  # 강조색 글자는 라벨 크기 이하만 (제안서 스킬 2)
                 assert int(rpr.get("sz")) <= deck.T_SMALL * 100
             ln = rpr.find(f"{A}ln")
             if color == "FFFFFF":
@@ -89,7 +89,7 @@ def test_faces_no_bold_palette_and_outline(tmp_path):
 def test_tokens_match_design_system():
     assert (deck.FONT, deck.FONT_B) == ("나눔스퀘어_ac", "나눔스퀘어_ac Bold")
     assert [str(c) for c in (deck.BRAND, deck.BRAND_DEEP, deck.ACCENT, deck.INK, deck.TEXT, deck.MUTE, deck.CAPTION, deck.SOURCE, deck.SURFACE2)] == [
-        "2B2B2D", "1D1D1F", "C00000", "1D1D1F", "3A3A3C", "6E6E73", "8A8A8E", "6E6E73", "F0F0F1"]
+        "4A6580", "2E4359", "6FA3B3", "1E2B38", "34404D", "66717D", "8A949E", "66717D", "EEF3F6"]
     assert (deck.SLIDE_W, deck.SLIDE_H, deck.MARGIN, deck.CONTENT_W) == (13.333, 7.5, 0.422, 12.49)
     assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.306, 0.851, 1.472, 2.20, 6.05, 6.20, 0.50, 6.85)
     assert deck.BODY_Y_TIGHT == 1.75  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (2026-11-26)
@@ -270,7 +270,7 @@ def test_background_setting_on_and_off(tmp_path):
     plain, stats, _ = _build(tmp_path, o, name="plain.pptx")
     for slide in plain.slides:
         assert not [sh for sh in slide.shapes if sh.shape_type == 13 and sh.name != "표지 그림"]  # 표지 주제 그림 빼고 (제안서 스킬 2)
-        assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F7F7F8"  # 그림이 없으면 옅은 회색 바탕
+        assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F6F8FA"  # 그림이 없으면 옅은 회색 바탕
     with_bg, stats_bg, _ = _build(tmp_path, o, name="bg.pptx", background=_picture(tmp_path / "bg.png"))
     assert not [sh for sh in with_bg.slides[0].shapes if sh.name == "배경"]  # 표지에는 깔지 않는다 (제안서 스킬 2)
     for slide in list(with_bg.slides)[1:]:
@@ -373,11 +373,11 @@ def test_gates_catch_design_violations_in_a_hand_made_deck(tmp_path):
     run = box.text_frame.paragraphs[0].add_run()
     run.text = "맑은 고딕 굵게"
     run.font.name, run.font.bold, run.font.size = "맑은 고딕", True, Pt(6)
-    run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
-    red = box.text_frame.paragraphs[0].add_run()  # 강조 빨강을 라벨보다 큰 글자에 (제안서 스킬 2)
+    run.font.color.rgb = RGBColor(0x6F, 0xA3, 0xB3)
+    red = box.text_frame.paragraphs[0].add_run()  # 강조색을 보조 글자보다 큰 글자에 (제안서 스킬 2)
     red.text = "큰 빨강"
     red.font.size = Pt(18)
-    red.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
+    red.font.color.rgb = RGBColor(0x6F, 0xA3, 0xB3)
     shape = slide.shapes.add_shape(1, Inches(12), Inches(3), Inches(2), Inches(1))  # 슬라이드 밖 + 팔레트 밖 파랑 + 테두리
     shape.fill.solid()
     shape.fill.fore_color.rgb = RGBColor(0x3B, 0x5B, 0xA9)

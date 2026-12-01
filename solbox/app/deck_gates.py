@@ -28,19 +28,20 @@ _EMU = 914400
 MAX_FINDINGS = 60        # 저장·표시하는 항목 수 한도
 HEADLINE_MAX_CHARS = 30  # 대제목은 30자 안쪽 (DESIGN-SYSTEM §3)
 
-# 승인 팔레트 (GATES §7, 제안서 스킬 2 에서 회사 팔레트로): 회사 짙은 면·회색·빨강 + 무채색 중립
-PALETTE_BRAND = {"2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF", "4F4F52"}
+# 승인 팔레트 (GATES §7, 제안서 스킬 2 개정 2026-12-02: 본문 P1 미스트 슬레이트 + 표지 남색 글자색)
+PALETTE_BRAND = {"4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5"}
 PALETTE_NEUTRAL = {
-    "FFFFFF", "000000", "1D1D1F", "3A3A3C", "6E6E73", "8A8A8E", "F0F0F1", "DADADC", "EFEFF0", "BDBDC0", "F7F7F8",
-    "222222", "404040", "8E8E93", "5F5F5F", "F0F0F0", "EEEEEE", "D9D9D9", "8F8F93", "3A3A3D",
+    "FFFFFF", "000000", "1E2B38", "34404D", "66717D", "8A949E", "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA",
+    "0B1626", "B8C4D0", "9AA8B6", "3A4A5C",
 }
 PALETTE = PALETTE_BRAND | PALETTE_NEUTRAL
-ACCENT_HEX = "C00000"
-# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루, 제안서 스킬 2 의 옛 파란 팔레트·오렌지)
+ACCENT_HEX = "6FA3B3"
+# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루, 제안서 스킬 2 의 옛 파란 팔레트·오렌지, 옛 회사 회색·빨강 팔레트)
 PALETTE_RETIRED = {
     "D97757", "292524", "6B6862", "F4F2EE", "8A8378", "DAD6CE", "E7E2DE", "F4EEE8", "D9A38D", "A8A29E", "8B857D", "C8BEB4",
     "4F6EF1", "0014D3", "7E94F5", "A8B7F8", "DDE3FB", "F8F9FF", "1C6DD0", "0B2E4F", "5B9BD5", "A9C9E8", "DBE9F6", "F1F6FB",
     "002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00",
+    "2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF", "4F4F52",
 }
 FACES = {deck.FONT, deck.FONT_B}
 
@@ -382,7 +383,7 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         root = slide._element
         tree = root.find("p:cSld/p:spTree", _NS)
         shapes = [_Shape(el) for el in tree if el.tag.split("}")[1] in ("sp", "pic", "graphicFrame", "cxnSp")]
-        is_cover = any(s.name == "표지 카드" for s in shapes)
+        is_cover = any(s.name in ("표지 카드", "표지 그림", "표지 그림 면") for s in shapes)
         for p in root.iter(f"{{{_A}}}p"):
             if p.find("a:fld", _NS) is not None:
                 continue

@@ -42,29 +42,34 @@ log = logging.getLogger(__name__)
 FONT = "나눔스퀘어_ac"
 FONT_B = "나눔스퀘어_ac Bold"
 
-# --- 디자인 토큰: 색 (회사 팔레트, 제안서 스킬 2. 이 밖의 색을 즉석으로 만들지 않는다) ---
-# 이름은 옛 파란 팔레트 때의 것을 그대로 쓴다 (역할 이름). 값은 kt engineering 회사 색: 회색 706F6F, 빨강 C00000, 짙은 면 2B2B2D.
-BRAND = RGBColor(0x2B, 0x2B, 0x2D)       # 짙은 면: 결론 띠, 번호 원, 표지 그림 면
-BRAND_DEEP = RGBColor(0x1D, 0x1D, 0x1F)  # 큰 숫자
-ACCENT = RGBColor(0xC0, 0x00, 0x00)      # 강조 빨강 1색. 막대·점, 글자는 보조 크기(T_SMALL) 이하의 라벨·고객 줄만
-COMPANY_GREY = RGBColor(0x70, 0x6F, 0x6F)  # 회사 회색
-BRAND_T2 = COMPANY_GREY                  # 여러 계열 그래프의 둘째 단
-SERIES_MID = RGBColor(0x4F, 0x4F, 0x52)  # 도넛 조각 둘째 (흰 글자가 읽히는 어두운 회색 사다리)
-SERIES_LIGHT = RGBColor(0x8E, 0x8E, 0x93)  # 도넛 조각 넷째
-BRAND_T3 = RGBColor(0xA7, 0xA6, 0xA6)
-BRAND_T4 = RGBColor(0xD9, 0xD9, 0xDA)
-BRAND_PALE = RGBColor(0xEE, 0xEE, 0xEF)
-INK = RGBColor(0x1D, 0x1D, 0x1F)         # 대제목, 본문 핵심 글자
-TEXT = RGBColor(0x3A, 0x3A, 0x3C)        # 부제, 보조 본문
-MUTE = RGBColor(0x6E, 0x6E, 0x73)        # 설명문, 비교군
-CAPTION = RGBColor(0x8A, 0x8A, 0x8E)     # 쪽 번호
-SOURCE = RGBColor(0x6E, 0x6E, 0x73)      # 출처 줄
+# --- 디자인 토큰: 색 (제안서 스킬 2 개정 2026-12-02: 본문 P1 미스트 슬레이트, 표지 짙은 남색. 이 밖의 색을 즉석으로 만들지 않는다) ---
+# 이름은 옛 파란 팔레트 때의 역할 이름을 그대로 쓴다. 회사 빨강은 로고 그림 안에만 남는다.
+BRAND = RGBColor(0x4A, 0x65, 0x80)       # 결론 띠, 번호 원, 도식 머리 (흰 글자가 읽히는 중간 슬레이트)
+BRAND_DEEP = RGBColor(0x2E, 0x43, 0x59)  # 큰 숫자
+ACCENT = RGBColor(0x6F, 0xA3, 0xB3)      # 강조 청록 1색. 막대·점, 글자는 보조 크기(T_SMALL) 이하의 라벨·고객 줄만
+COMPANY_GREY = RGBColor(0x7F, 0x98, 0xAD)  # 옛 회사 회색 자리: 그래프 둘째 단 등
+BRAND_T2 = COMPANY_GREY
+SERIES_MID = RGBColor(0x5E, 0x7B, 0x94)  # 도넛 조각 둘째 (흰 글자가 읽히는 사다리)
+SERIES_LIGHT = RGBColor(0x9D, 0xB2, 0xC3)  # 도넛 조각 넷째
+BRAND_T3 = RGBColor(0xAF, 0xC2, 0xD1)
+BRAND_T4 = RGBColor(0xD6, 0xE1, 0xEA)
+BRAND_PALE = RGBColor(0xEA, 0xF0, 0xF5)
+INK = RGBColor(0x1E, 0x2B, 0x38)         # 대제목, 본문 핵심 글자
+TEXT = RGBColor(0x34, 0x40, 0x4D)        # 부제, 보조 본문
+MUTE = RGBColor(0x66, 0x71, 0x7D)        # 설명문, 비교군
+CAPTION = RGBColor(0x8A, 0x94, 0x9E)     # 쪽 번호
+SOURCE = RGBColor(0x66, 0x71, 0x7D)      # 출처 줄
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)       # 카드 면
-SURFACE2 = RGBColor(0xF0, 0xF0, 0xF1)    # 표 머리글
-GRID_GREY = RGBColor(0xDA, 0xDA, 0xDC)   # 표 가로줄, 구분선
-HAIRLINE = RGBColor(0xEF, 0xEF, 0xF0)    # 카드 안 얇은 구분선
-AXIS_GREY = RGBColor(0xBD, 0xBD, 0xC0)   # 그래프 축 선
-PAGE_BG = RGBColor(0xF7, 0xF7, 0xF8)     # 배경 그림이 없을 때의 본문 바탕 (푸른 기 없는 옅은 회색)
+SURFACE2 = RGBColor(0xEE, 0xF3, 0xF6)    # 표 머리글
+GRID_GREY = RGBColor(0xD6, 0xDD, 0xE3)   # 표 가로줄, 구분선
+HAIRLINE = RGBColor(0xEB, 0xEF, 0xF2)    # 카드 안 얇은 구분선
+AXIS_GREY = RGBColor(0xB9, 0xC3, 0xCC)   # 그래프 축 선
+PAGE_BG = RGBColor(0xF6, 0xF8, 0xFA)     # 배경 그림이 없을 때의 본문 바탕
+# 표지 (짙은 남색 그림 위의 글)
+COVER_BG = RGBColor(0x0B, 0x16, 0x26)    # 그림 파일이 없을 때의 표지 면
+COVER_SUB = RGBColor(0xB8, 0xC4, 0xD0)   # 한 줄 요약
+COVER_LABEL = RGBColor(0x9A, 0xA8, 0xB6)  # 세 마디 이름·아래 줄 이름표
+COVER_RULE = RGBColor(0x3A, 0x4A, 0x5C)  # 세 마디 사이 세로선
 
 # --- 좌표 (인치). 16:9, 세로 띠는 고정이다 ---
 SLIDE_W, SLIDE_H = 13.333, 7.5
@@ -791,6 +796,32 @@ def load_logo(path) -> bytes | None:
     return load_background(path, what="로고")
 
 
+def white_logo(data: bytes | None) -> bytes | None:
+    """짙은 표지용 흰색 로고를 만든다: 밝은 바탕은 투명으로, 회색·검정 글자는 흰색으로, 빨간 부분(회사 막대)은 그대로.
+    밝기로 투명도를 정해 글자 가장자리가 부드럽다. 그림을 다루지 못하면 None (표지에 로고 없이)."""
+    if not data:
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as src:
+            im = src.convert("RGBA")
+        px = im.load()
+        for y in range(im.height):
+            for x in range(im.width):
+                r, g, b, a = px[x, y]
+                if r > 150 and g < 100 and b < 100:
+                    continue  # 빨강은 그대로
+                lum = (r + g + b) / 3
+                px[x, y] = (255, 255, 255, int(max(0.0, min(1.0, (255 - lum) / 155)) * a))
+        out = io.BytesIO()
+        im.save(out, format="PNG")
+        return out.getvalue()
+    except Exception:  # noqa: BLE001  (로고는 꾸밈: 제안서 만들기를 막지 않는다)
+        log.warning("흰색 로고를 만들지 못해 표지에 로고 없이 만듭니다", exc_info=True)
+        return None
+
+
 def _picture_size(data: bytes) -> tuple[int, int]:
     from PIL import Image
 
@@ -827,15 +858,13 @@ def load_background(path, what: str = "배경 그림") -> bytes | None:
 # ---------------------------------------------------------------- 그리기: 종류별
 
 # --- 표지 (제안서 스킬 2): 왼쪽 흰 면(회사·제안 글) + 오른쪽 주제 그림 면 + 아래 빨간 띠 ---
-COVER_ART_X = 7.63                   # 오른쪽 그림 면 왼쪽 끝 (면 폭 5.703 = 그림 1640×2160 비율)
-COVER_X, COVER_W = 0.8, 6.35         # 왼쪽 글 칸
+COVER_X, COVER_W = 0.8, 6.2          # 왼쪽 글 칸 (그림 왼쪽의 짙은 그라데이션 위)
 COVER_LOGO_Y, COVER_LOGO_H = 0.64, 0.52
 COVER_LINE_Y = 2.12                  # 고객 줄
 COVER_TITLE_Y, COVER_TITLE_H = 2.5, 1.5
 COVER_SUM_Y, COVER_SUM_H = 4.1, 0.7
 COVER_FACT_Y, COVER_FACT_W = 5.0, 1.95
 COVER_FOOT_Y = 6.55
-COVER_BAND_H = 0.07
 COVER_FACTS_MAX = 3
 
 
@@ -880,49 +909,49 @@ def _fit_box(slide, x, y, w, h, text, sizes, *, name, bold=False, color=INK, ls=
 
 def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_line: str = "", logo: bytes | None = None,
                 company: str = "", team: str = "", art_dir: Path | None = None) -> bool:
-    """표지 (제안서 스킬 2, 사용자가 승인한 시안). 그림을 넣었으면 True (그림 파일이 없으면 짙은 면만 그리고 False)."""
+    """표지 (제안서 스킬 2 개정 2026-12-02, 사용자 결정 "나" 구조): 주제 그림이 장 전체를 덮고, 그림 왼쪽에 구운 짙은 그라데이션 위에
+    흰 글자로 흰색 로고·고객 줄·결론 제목·한 줄 요약·핵심 세 마디·제안일·제안 부서를 쓴다. `logo` 는 이미 흰색인 로고 그림.
+    그림을 넣었으면 True (그림 파일이 없으면 짙은 남색 면만 그리고 False)."""
     from app import deck_art
 
-    _rect(slide, 0, 0, COVER_ART_X, SLIDE_H, WHITE, name="표지 카드")
     path = deck_art.art_path(deck_art.clean_art(data.get("cover_art")), art_dir)
-    art_w = SLIDE_W - COVER_ART_X
     drawn = False
     if path is not None:
-        pic = slide.shapes.add_picture(str(path), Inches(COVER_ART_X), 0, Inches(art_w), Inches(SLIDE_H))
+        pic = slide.shapes.add_picture(str(path), 0, 0, Inches(SLIDE_W), Inches(SLIDE_H))
         pic.name = "표지 그림"
         drawn = True
     else:
-        _rect(slide, COVER_ART_X, 0, art_w, SLIDE_H, BRAND, name="표지 그림 면")
-    _rect(slide, 0, SLIDE_H - COVER_BAND_H, COVER_ART_X, COVER_BAND_H, ACCENT, name="강조 띠")
+        _rect(slide, 0, 0, SLIDE_W, SLIDE_H, COVER_BG, name="표지 그림 면")
     if logo:
         w, h = _picture_size(logo)
-        pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(COVER_X), Inches(COVER_LOGO_Y),
-                                       Inches(min(COVER_W, COVER_LOGO_H * w / h)), Inches(COVER_LOGO_H))
+        width = COVER_LOGO_H * w / h
+        height = COVER_LOGO_H if width <= COVER_W else COVER_W * h / w  # 아주 넓은 로고는 폭에 맞춰 높이를 줄인다 (찌그러뜨리지 않는다)
+        pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(COVER_X), Inches(COVER_LOGO_Y), Inches(min(width, COVER_W)), Inches(height))
         pic.name = "로고"
     name = _clean(customer_name).strip()
     line = _clean(customer_line).strip() or (f"{name} 귀중" if name else "")
     if line:
         _rect(slide, COVER_X, COVER_LINE_Y + 0.14, 0.27, 0.03, ACCENT, name="강조 막대")
         _fit_box(slide, COVER_X + 0.4, COVER_LINE_Y, COVER_W - 0.4, 0.3, line, (T_SMALL, T_CAPTION), name="고객 줄", bold=True, color=ACCENT)
-    _fit_box(slide, COVER_X, COVER_TITLE_Y, COVER_W, COVER_TITLE_H, _headline_text(data.get("title")), COVER_SIZES, name="표지 제목", bold=True)
+    _fit_box(slide, COVER_X, COVER_TITLE_Y, COVER_W, COVER_TITLE_H, _headline_text(data.get("title")), COVER_SIZES, name="표지 제목", bold=True, color=WHITE)
     summary = _clean(data.get("subtitle")).strip()
     if summary and not _old_subtitle(summary, name):  # 옛 구성안의 "고객명 · 날짜" 부제는 그리지 않는다 (고객 줄과 겹친다)
-        _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_W, COVER_SUM_H, summary, (T_H2, T_BODY, T_SMALL), name="표지 요약", color=MUTE, ls=1.15)
+        _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_W, COVER_SUM_H, summary, (T_H2, T_BODY, T_SMALL), name="표지 요약", color=COVER_SUB, ls=1.15)
     for k, (value, label) in enumerate(cover_facts(data)):
         x = COVER_X + k * COVER_FACT_W
         if k:
-            _line(slide, x - 0.22, COVER_FACT_Y + 0.05, x - 0.22, COVER_FACT_Y + 0.8, GRID_GREY, 0.75, name="구분선")
-        _fit_box(slide, x, COVER_FACT_Y, COVER_FACT_W - 0.35, 0.5, value, (T_H1, T_H2), name="세 마디 값", bold=True)
+            _line(slide, x - 0.22, COVER_FACT_Y + 0.05, x - 0.22, COVER_FACT_Y + 0.8, COVER_RULE, 0.75, name="구분선")
+        _fit_box(slide, x, COVER_FACT_Y, COVER_FACT_W - 0.35, 0.5, value, (T_H1, T_H2), name="세 마디 값", bold=True, color=WHITE)
         if label:
-            _fit_box(slide, x, COVER_FACT_Y + 0.52, COVER_FACT_W - 0.35, 0.28, label, (T_CAPTION,), name="세 마디 이름", color=CAPTION)
+            _fit_box(slide, x, COVER_FACT_Y + 0.52, COVER_FACT_W - 0.35, 0.28, label, (T_CAPTION,), name="세 마디 이름", color=COVER_LABEL)
     who = " ".join(v for v in (_clean(company).strip(), _clean(team).strip()) if v)
     cells = [("날짜", "제안일", f"{today.year}. {today.month}. {today.day}.", 2.4)] + ([("제안 부서", "제안", who, COVER_W - 2.4)] if who else [])
     x = COVER_X
     for shape_name, label, value, cw in cells:
         box = _textbox(slide, x, COVER_FOOT_Y, cw, 0.32, name=shape_name)
         par = box.text_frame.paragraphs[0]
-        _write(par, label + "  ", T_SMALL, color=MUTE)
-        _write(par, value, T_SMALL, bold=True, color=INK)
+        _write(par, label + "  ", T_SMALL, color=COVER_LABEL)
+        _write(par, value, T_SMALL, bold=True, color=WHITE)
         if _est_lines(label + "  " + value, T_SMALL, cw) > 1:
             _shrink(box.text_frame, 1 / _est_lines(label + "  " + value, T_SMALL, cw))
         x += cw
@@ -1387,7 +1416,7 @@ def _series_colors(count: int) -> list:
 
 def _doughnut_colors(count: int) -> list:
     """도넛 조각 색: 둘이면 회색 + 브랜드, 셋·넷이면 진한 블루부터. 조각 위 흰 글자가 읽히도록 옅은 틴트는 쓰지 않는다."""
-    return [MUTE, BRAND] if count == 2 else [BRAND, SERIES_MID, BRAND_T2, SERIES_LIGHT][:max(count, 1)]
+    return [MUTE, BRAND] if count == 2 else [BRAND_DEEP, BRAND, BRAND_T2, SERIES_LIGHT][:max(count, 1)]
 
 
 def _chart_font(font, size: float, face: str, color):
@@ -2310,7 +2339,7 @@ def _chapter_title(outline: dict, audience: str) -> str:
 def build_deck(
     outline: dict, out_path: Path, *, customer_name: str = "", today: date | None = None,
     source_labels: dict[str, str] | None = None, audience: str = "internal", contact: list[str] | None = None, stats: dict | None = None,
-    background: Path | str | None = None, logo: Path | str | None = None, logo_small: Path | str | None = None,
+    background: Path | str | None = None, logo: Path | str | None = None, logo_small: Path | str | None = None, logo_white: Path | str | None = None,
     company: str = "", team: str = "", customer_line: str = "", art_dir: Path | None = None,
 ) -> int:
     """구성안으로 .pptx 를 쓰고 만든 슬라이드 수를 돌려준다.
@@ -2339,6 +2368,8 @@ def build_deck(
     logo_data = load_logo(logo)
     small_data = load_logo(logo_small) if logo_small else None
     body_logo = small_data or logo_data
+    white_data = load_logo(logo_white) if logo_white else None
+    cover_logo = white_data or white_logo(logo_data)
     art_missing = False
     deck_title = _chapter_title(outline, audience)
     prs = blank_presentation()  # 설치 폴더의 default.pptx 를 읽지 않는다 (베타 AC)
@@ -2348,7 +2379,7 @@ def build_deck(
         slide = prs.slides.add_slide(blank)
         if data.get("kind") == "cover":
             _background(slide, prs, None)  # 표지는 장 전체를 덮으므로 배경 그림을 깔지 않는다 (제안서 스킬 2)
-            art_missing |= not _draw_cover(slide, data, customer_name, today, customer_line=customer_line, logo=logo_data,
+            art_missing |= not _draw_cover(slide, data, customer_name, today, customer_line=customer_line, logo=cover_logo,
                                            company=company, team=team, art_dir=art_dir)
         else:
             _background(slide, prs, image)
@@ -2363,7 +2394,7 @@ def build_deck(
         from app import deck_gates
 
         stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
-                                                         logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None),
+                                                         logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None) or (bool(logo_white) and white_data is None),
                                                          art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")

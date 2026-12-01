@@ -31,12 +31,12 @@ def _named(slide, name):
 
 
 def test_cover_motif_stays_in_card_and_info_row(tmp_path):
-    """제안서 스킬 2 가 표지를 다시 그렸다: 추상 장식(원 셋) 대신 오른쪽 주제 그림, 아래 정보 줄은 "제안일" (+ 회사·팀이 있으면 "제안")."""
+    """제안서 스킬 2 가 표지를 다시 그렸다: 추상 장식(원 셋) 대신 장 전체를 덮는 주제 그림, 아래 정보 줄은 "제안일" (+ 회사·팀이 있으면 "제안")."""
     prs, stats = _build(tmp_path, [])
     cover = prs.slides[0]
     assert not _named(cover, "표지 장식") and len(_named(cover, "표지 그림")) == 1
-    card, title = _named(cover, "표지 카드")[0], _named(cover, "표지 제목")[0]
-    assert title.left + title.width <= card.left + card.width  # 제목 글은 흰 면 안에
+    title = _named(cover, "표지 제목")[0]
+    assert title.left + title.width <= int(7.1 * EMU)  # 제목 글은 그림 왼쪽의 짙은 그라데이션 위에 (제안서 스킬 2 개정: 그림이 장 전체를 덮는다)
     assert _named(cover, "고객 줄")[0].text_frame.text == "OO제조 귀중" and _named(cover, "날짜")[0].text_frame.text == "제안일  2026. 11. 26."
     assert _layout(stats) == []
 
@@ -69,7 +69,7 @@ def test_matrix_highlight_and_axis_ends(tmp_path):
     prs, stats = _build(tmp_path, [slide])
     s = prs.slides[1]
     cells = _named(s, "칸")
-    assert [str(c.fill.fore_color.rgb) for c in cells] == ["2B2B2D", "F7F7F8", "F7F7F8", "F7F7F8"]
+    assert [str(c.fill.fore_color.rgb) for c in cells] == ["4A6580", "F6F8FA", "F6F8FA", "F6F8FA"]
     boxes = sorted(_named(s, "칸 글"), key=lambda b: (b.top, b.left))
     ours = boxes[0].text_frame.paragraphs
     assert ours[0].runs[0].text == "이번 제안" and str(ours[0].runs[0].font.color.rgb) == "FFFFFF" and ours[1].runs[0].text == "적은 투자로 큰 절감"

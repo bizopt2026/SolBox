@@ -1,0 +1,165 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c"></canvas>
+<script>
+// 제안서 표지 그림 (제안서 스킬 2 개정). ?k=<그림 id>&w=&h= 로 한 장을 그린다. 앱은 이 파일을 쓰지 않는다 (개발용).
+// 화풍: 짙은 남색 바탕 하나 + 빛·입자·원근의 추상 형태(오른쪽) + 왼쪽 글 자리의 짙은 그라데이션 + 아래 우상향 음영.
+const q = new URLSearchParams(location.search);
+const W = +q.get("w") || 2400, H = +q.get("h") || 1350, kind = q.get("k") || "engineering";
+const cv = document.getElementById("c"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+let seed = 0; for (const ch of kind) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647; seed = seed || 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const S = H / 1000;
+const GLOW = {  // 주제별 빛 색 (저채도). 바탕은 모두 같은 남색
+  "building-energy": [[120, 196, 176], [170, 210, 190]], hvac: [[130, 190, 210], [170, 205, 225]], solar: [[214, 190, 140], [130, 185, 205]],
+  ess: [[120, 200, 190], [150, 180, 220]], "power-grid": [[140, 175, 225], [200, 190, 150]], "metering-iot": [[120, 190, 205], [150, 170, 225]],
+  "telecom-5g": [[125, 165, 230], [120, 200, 215]], fiber: [[120, 180, 230], [170, 150, 225]], datacenter: [[110, 185, 210], [150, 170, 225]],
+  "ai-platform": [[140, 160, 230], [110, 195, 215]], streetlight: [[215, 195, 150], [130, 180, 215]], "smart-city": [[120, 165, 225], [120, 200, 205]],
+  "cctv-control": [[120, 185, 215], [190, 160, 150]], "road-its": [[130, 175, 225], [215, 175, 140]], railway: [[130, 180, 225], [170, 200, 215]],
+  "safety-disaster": [[130, 195, 205], [215, 165, 140]], "smart-factory": [[125, 190, 205], [175, 165, 225]], water: [[115, 190, 215], [140, 210, 200]],
+  engineering: [[111, 180, 205], [140, 160, 220]],
+}[kind] || [[111, 180, 205], [140, 160, 220]];
+const [G1, G2] = GLOW, WHITE = [232, 244, 252];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const CX = W * .68, CY = H * .46, R = H * .33;  // 큰 형태의 자리: 오른쪽
+function glow(x, y, r, c, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(c, a)); gr.addColorStop(1, rgba(c, 0)); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function dot(x, y, r, c, a) { g.fillStyle = rgba(c, a); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function line(pts, c, a, w) { g.strokeStyle = rgba(c, a); g.lineWidth = w * S; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+function add(fn) { g.globalCompositeOperation = "lighter"; fn(); g.globalCompositeOperation = "source-over"; }
+function background() {
+  const gr = g.createLinearGradient(0, 0, W * .2, H); gr.addColorStop(0, "#142A45"); gr.addColorStop(1, "#08121F"); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  add(() => { glow(CX, CY, H * .9, G1, .13); for (let i = 0; i < 1400; i++) dot(rnd() * W, rnd() * H, rnd() * 1.5 * S, G1, .45 * rnd()); });
+}
+function trendShade() {  // 우상향 음영 세 겹 (옛 Project Progress 도표 대신)
+  for (let L = 0; L < 3; L++) { g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += W / 60) { const t = x / W; g.lineTo(x, H * (.90 - .20 * Math.pow(t, 1.6) - L * .06) + Math.sin(t * 15 + L * 2) * 7 * S); }
+    g.lineTo(W, H); g.closePath(); const gr = g.createLinearGradient(0, H * .6, 0, H); gr.addColorStop(0, rgba(G1, .06 + L * .02)); gr.addColorStop(1, rgba(G1, 0)); g.fillStyle = gr; g.fill(); }
+}
+function finish() {  // 왼쪽 글 자리 그라데이션 + 가장자리 어둡게
+  const lg = g.createLinearGradient(0, 0, W, 0); lg.addColorStop(0, "rgba(6,14,24,.90)"); lg.addColorStop(.38, "rgba(6,14,24,.72)"); lg.addColorStop(.62, "rgba(6,14,24,0)"); g.fillStyle = lg; g.fillRect(0, 0, W, H);
+  const vg = g.createRadialGradient(W * .6, H * .5, H * .4, W * .6, H * .5, W * .75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.40)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+// ---------------------------------------------------------------- 모티프 19종
+const M = {};
+M.engineering = () => add(() => {  // AI/CT: 입자 구 + 궤도 + 아래 층(인프라→AI)과 빛 기둥
+  for (let k = 0; k < 4; k++) { const y = CY + R * (.6 + k * .3), rx = R * (1.1 + k * .32), ry = rx * .17;
+    g.strokeStyle = rgba(G2, .24 - k * .04); g.lineWidth = 1.3 * S; g.beginPath(); g.ellipse(CX, y, rx, ry, 0, 0, 7); g.stroke();
+    for (let i = 0; i < 80; i++) { const a = rnd() * 6.283, rr = Math.sqrt(rnd()); dot(CX + Math.cos(a) * rx * rr, y + Math.sin(a) * ry * rr, 1.5 * S, G1, .35 * rnd()); } }
+  const pts = []; for (let i = 0; i < 1000; i++) { const u = rnd() * 2 - 1, th = rnd() * 6.283, s = Math.sqrt(1 - u * u); pts.push([CX + R * s * Math.cos(th), CY + R * u * .95, s * Math.sin(th)]); }
+  for (const [x, y, z] of pts) { const d = (z + 1) / 2; dot(x, y, (0.8 + 2.3 * d) * S, G1, .15 + .7 * d); }
+  for (let i = 0; i < 320; i++) { const p = pts[(rnd() * pts.length) | 0], o = pts[(rnd() * pts.length) | 0]; if (p[2] > 0 && Math.hypot(p[0] - o[0], p[1] - o[1]) < R * .3) line([p, o], G1, .22, .7); }
+  for (const [rx, ry, rot, a] of [[1.5, .30, -.35, .5], [1.75, .24, .28, .3]]) { g.strokeStyle = rgba(G2, a); g.lineWidth = 1.7 * S; g.beginPath(); g.ellipse(CX, CY, R * rx, R * ry, rot, 0, 7); g.stroke(); }
+  glow(CX, CY, R * .9, G1, .22); glow(CX, CY, R * .17, WHITE, .65); line([[CX, CY], [CX, CY + R * 1.55]], G1, .5, 2);
+});
+M["building-energy"] = () => add(() => {  // 비단 물결
+  for (let k = 0; k < 130; k++) { const t = k / 130, base = H * (.30 + .45 * t), amp = H * (.06 + .05 * Math.sin(t * 3)); const pts = [];
+    for (let x = -20; x <= W + 20; x += 10) { const u = x / W; pts.push([x, base + amp * Math.sin(u * 6 + t * 4) + amp * .5 * Math.sin(u * 12 - t * 6)]); }
+    line(pts, k % 9 ? G1 : G2, .05 + .26 * Math.pow(Math.sin(t * Math.PI), 2), .6 + 1.2 * Math.sin(t * Math.PI)); }
+  glow(CX, CY, R * 1.3, G1, .14); for (let i = 0; i < 40; i++) glow(W * (.4 + .58 * rnd()), H * (.3 + .45 * rnd()), (4 + rnd() * 10) * S, G2, .55);
+});
+M.hvac = () => add(() => {  // 공기 흐름: 소용돌이 유선
+  for (let k = 0; k < 70; k++) { let r0 = R * (.12 + 1.4 * k / 70), a0 = rnd() * 6.283; const pts = [];
+    for (let s = 0; s < 120; s++) { const a = a0 + s * .045, r = r0 * (1 - s * .0035); pts.push([CX + Math.cos(a) * r * 1.35, CY + Math.sin(a) * r * .8]); }
+    line(pts, k % 6 ? G1 : G2, .08 + .3 * (1 - k / 70), 1.1); }
+  glow(CX, CY, R * .6, G1, .3); glow(CX, CY, R * .1, WHITE, .6);
+});
+M.solar = () => add(() => {  // 빛살 + 원근 패널 격자
+  const sx = W * .80, sy = H * .18; glow(sx, sy, R * .9, G1, .35); glow(sx, sy, R * .12, WHITE, .8);
+  for (let i = 0; i < 46; i++) { const a = Math.PI * (.55 + .7 * i / 46); line([[sx, sy], [sx + Math.cos(a) * W, sy + Math.sin(a) * W]], G1, .05 + .06 * rnd(), 1.2); }
+  const hy = H * .58; for (let r = 0; r <= 18; r++) { const z = r / 18, y = hy + Math.pow(z, 1.8) * H * .4; line([[W * .38 - z * W * .2, y], [W + z * W * .1, y]], G1, .18 + .45 * z, .9 + z); }
+  for (let c = 0; c <= 22; c++) { const x0 = W * (.40 + .6 * c / 22); line([[x0, hy], [W * .5 + (x0 - W * .5) * 2.2, H]], G1, .32, 1); }
+});
+M.ess = () => add(() => {  // 층층 빛 막대(셀) + 위로 오르는 충전 입자
+  for (let c = 0; c < 6; c++) { const x = W * (.48 + c * .075); const lvl = .45 + .5 * rnd();
+    for (let k = 0; k < 14; k++) { const y = H * (.78 - k * .042); const on = k / 14 < lvl;
+      g.fillStyle = rgba(on ? G1 : [70, 90, 115], on ? .55 - k * .02 : .25); g.fillRect(x, y, W * .05, H * .028); }
+    for (let i = 0; i < 30; i++) dot(x + W * .025 + (rnd() - .5) * W * .03, H * (.2 + .55 * rnd()), 1.6 * S, G2, .6 * rnd()); }
+  glow(W * .70, H * .5, R * 1.2, G1, .14);
+});
+M["power-grid"] = () => add(() => {  // 원근으로 이어지는 송전탑 줄 + 늘어진 전선 + 빛 마디
+  const vx = W * .80, vy = H * .36, N = 9; const tw = [];
+  for (let i = 0; i < N; i++) { const z = .12 + .88 * Math.pow((i + 1) / N, 1.4); tw.push([vx - W * .50 * z, vy + H * .58 * z, H * .62 * z]); }
+  for (const [x, yb, h] of tw) { line([[x - h * .05, yb], [x, yb - h], [x + h * .05, yb]], G1, .45, 1.4); line([[x - h * .14, yb - h * .82], [x + h * .14, yb - h * .82]], G1, .5, 1.4); line([[x - h * .1, yb - h * .62], [x + h * .1, yb - h * .62]], G1, .35, 1.1); }
+  for (let w = 0; w < 4; w++) for (let i = 0; i < N - 1; i++) { const a = tw[i + 1], b = tw[i]; const ya = a[1] - a[2] * (.82 + w * .05), yb2 = b[1] - b[2] * (.82 + w * .05), xa = a[0] + (w % 2 ? 1 : -1) * a[2] * .12, xb = b[0] + (w % 2 ? 1 : -1) * b[2] * .12;
+    const pts = []; for (let t = 0; t <= 1; t += .05) pts.push([xa + (xb - xa) * t, ya + (yb2 - ya) * t + Math.sin(t * Math.PI) * a[2] * .10]); line(pts, w < 2 ? G1 : G2, .45, 1.1);
+    dot(xa, ya, 2.6 * S, WHITE, .8); }
+  glow(vx, vy, R * .8, G2, .25); glow(vx, vy, R * .08, WHITE, .7);
+});
+M["metering-iot"] = () => add(() => {  // 육각 점 격자 + 신호 고리
+  for (let r = 0; r < 18; r++) for (let c = 0; c < 26; c++) { const x = W * .36 + c * W * .025 + (r % 2) * W * .0125, y = H * .12 + r * H * .042; const d = Math.hypot(x - CX, y - CY) / (R * 1.7); if (d < 1) dot(x, y, (1 + 2.4 * (1 - d)) * S, G1, .2 + .6 * (1 - d)); }
+  for (const [x, y] of [[CX, CY], [W * .53, H * .30], [W * .86, H * .66]]) { for (let k = 1; k <= 4; k++) { g.strokeStyle = rgba(G2, .4 / k); g.lineWidth = 1.4 * S; g.beginPath(); g.arc(x, y, k * R * .13, 0, 7); g.stroke(); } glow(x, y, R * .12, WHITE, .6); }
+});
+M["telecom-5g"] = () => add(() => {  // 퍼지는 전파 호
+  const ox = W * .74, oy = H * .70; for (let k = 1; k <= 16; k++) { g.strokeStyle = rgba(k % 3 ? G1 : G2, .45 * (1 - k / 17)); g.lineWidth = (2.2 - k * .08) * S; g.beginPath(); g.arc(ox, oy, k * R * .17, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); }
+  for (let i = 0; i < 160; i++) { const a = Math.PI * (1.1 + .8 * rnd()), r = R * 2.7 * rnd(); dot(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 1.6 * S, G1, .6 * rnd()); }
+  glow(ox, oy, R * .35, G1, .5); glow(ox, oy, R * .07, WHITE, .8); line([[ox, oy], [ox, H]], G1, .4, 2);
+});
+M.fiber = () => add(() => {  // 원근으로 모이는 빛 줄기 다발
+  const vx = W * .80, vy = H * .42; for (let i = 0; i < 160; i++) { const t = rnd(), sx = W * (.3 + .2 * rnd()), sy = H * (-.1 + 1.2 * t);
+    const pts = []; for (let s = 0; s <= 30; s++) { const u = s / 30; pts.push([sx + (vx - sx) * u, sy + (vy - sy) * Math.pow(u, .8) + Math.sin(u * 6 + i) * 6 * S]); } line(pts, i % 7 ? G1 : G2, .06 + .2 * rnd(), .8 + 1.4 * rnd()); }
+  glow(vx, vy, R * .8, G1, .35); glow(vx, vy, R * .1, WHITE, .8);
+});
+M.datacenter = () => {  // 원근 랙 복도
+  const vx = W * .72, vy = H * .45;
+  for (const side of [-1, 1]) for (let i = 12; i >= 0; i--) { const z0 = Math.pow(i / 13, 1.6), z1 = Math.pow((i + .82) / 13, 1.6), span = side < 0 ? W * .36 : W * .30;
+    const x0 = vx + side * (W * .03 + span * z0), x1 = vx + side * (W * .03 + span * z1), t0 = vy - H * (.03 + .44 * z0), b0 = vy + H * (.02 + .34 * z0), t1 = vy - H * (.03 + .44 * z1), b1 = vy + H * (.02 + .34 * z1);
+    const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, "#152740"); gr.addColorStop(1, "#0D1A2C"); g.fillStyle = gr; g.beginPath(); g.moveTo(x0, t0); g.lineTo(x1, t1); g.lineTo(x1, b1); g.lineTo(x0, b0); g.closePath(); g.fill();
+    g.strokeStyle = rgba(G1, .1 + .2 * z1); g.lineWidth = .8 * S; g.stroke();
+    add(() => { for (let k = 0; k < 22; k++) { const f = (k + .5) / 22; if (rnd() < .55) { const ya = t0 + (b0 - t0) * f, yb = t1 + (b1 - t1) * f, u0 = .15 + .3 * rnd(), u1 = u0 + .1 + .25 * rnd();
+      line([[x0 + (x1 - x0) * u0, ya + (yb - ya) * u0], [x0 + (x1 - x0) * u1, ya + (yb - ya) * u1]], rnd() < .08 ? G2 : G1, .25 + .6 * rnd(), .6 + 1.6 * z1); } } }); }
+  add(() => { glow(vx, vy, R * .9, G1, .30); glow(vx, vy, R * .14, WHITE, .75); });
+};
+M["ai-platform"] = () => add(() => {  // 신경망 층: 세로 노드 열 + 빛 연결
+  const cols = [5, 8, 10, 8, 4], xs = cols.map((_, i) => W * (.46 + i * .11)); const nodes = cols.map((n, i) => Array.from({ length: n }, (_, k) => [xs[i], CY + (k - (n - 1) / 2) * H * .075]));
+  for (let i = 0; i < nodes.length - 1; i++) for (const a of nodes[i]) for (const b of nodes[i + 1]) if (rnd() < .55) line([a, b], rnd() < .1 ? G2 : G1, .08 + .14 * rnd(), .8);
+  for (const col of nodes) for (const [x, y] of col) { glow(x, y, 14 * S, G1, .5); dot(x, y, 3 * S, WHITE, .9); }
+  glow(xs[2], CY, R * 1.1, G1, .16);
+});
+M.streetlight = () => add(() => {  // 원근 길 + 줄지은 빛 점·빛 원뿔
+  const vx = W * .74, vy = H * .42; line([[vx, vy], [W * .35, H]], G2, .25, 1.2); line([[vx, vy], [W * 1.1, H]], G2, .25, 1.2);
+  for (const side of [-1, 1]) for (let i = 0; i < 10; i++) { const z = Math.pow((i + 1) / 10, 1.7); const x = vx + side * W * .45 * z, y = vy + H * .55 * z - H * .38 * z;
+    const gr = g.createLinearGradient(x, y, x, y + H * .5 * z); gr.addColorStop(0, rgba(G1, .22)); gr.addColorStop(1, rgba(G1, 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 60 * z * S, y + H * .5 * z); g.lineTo(x + 60 * z * S, y + H * .5 * z); g.closePath(); g.fill();
+    glow(x, y, 30 * z * S + 6 * S, G1, .7); dot(x, y, (1.5 + 3 * z) * S, WHITE, .9); }
+  glow(vx, vy, R * .6, G2, .2);
+});
+M["smart-city"] = () => add(() => {  // 점으로 된 도시 실루엣 + 잇는 호
+  const base = H * .74; const tops = []; for (let b = 0; b < 26; b++) { const x = W * (.40 + b * .023), h = H * (.08 + .38 * Math.pow(rnd(), 1.4)); tops.push([x, base - h]);
+    for (let y = base; y > base - h; y -= 9 * S) for (let dx = 0; dx < W * .016; dx += 9 * S) if (rnd() < .5) dot(x + dx, y, 1.3 * S, G1, .25 + .5 * rnd()); }
+  for (let i = 0; i < 14; i++) { const a = tops[(rnd() * tops.length) | 0], b = tops[(rnd() * tops.length) | 0]; if (a === b) continue; const pts = [];
+    for (let t = 0; t <= 1; t += .04) pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * Math.abs(b[0] - a[0]) * .5]); line(pts, G2, .5, 1.3); glow(a[0], a[1], 14 * S, G2, .7); }
+  glow(W * .7, base, R * 1.2, G1, .15);
+});
+M["cctv-control"] = () => add(() => {  // 원근 영상 벽(타일) + 스캔 빛
+  const vx = W * .86, vy = H * .48; for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) { const z = .35 + .65 * (c / 8); const x = W * .44 + c * W * .052 * (1 - c * .03), y = vy + (r - 2.5) * H * .11 * z, w = W * .045 * z, h = H * .085 * z;
+    g.strokeStyle = rgba(G1, .2 + .35 * z); g.lineWidth = 1 * S; g.strokeRect(x, y, w, h); if (rnd() < .3) { g.fillStyle = rgba(rnd() < .2 ? G2 : G1, .12 + .18 * rnd()); g.fillRect(x, y, w, h); } }
+  for (let k = 0; k < 3; k++) { const y = H * (.28 + k * .2); const gr = g.createLinearGradient(W * .4, 0, W, 0); gr.addColorStop(0, rgba(G2, 0)); gr.addColorStop(.6, rgba(G2, .4)); gr.addColorStop(1, rgba(G2, 0)); g.fillStyle = gr; g.fillRect(W * .4, y, W * .6, 2 * S); }
+  glow(vx, vy, R * .8, G1, .18);
+});
+M["road-its"] = () => add(() => {  // 원근 도로 + 빛 궤적
+  const vx = W * .76, vy = H * .40; for (let l = -3; l <= 3; l++) line([[vx, vy], [vx + l * W * .17, H]], G2, l % 3 === 0 ? .35 : .14, 1);
+  for (let i = 0; i < 40; i++) { const l = (rnd() - .5) * 5.6, c = rnd() < .5 ? G1 : G2; const pts = []; for (let t = .05 + .3 * rnd(); t <= 1; t += .02) pts.push([vx + l * W * .17 * t, vy + (H - vy) * t]); line(pts, c, .12 + .3 * rnd(), 1 + 2 * rnd()); }
+  glow(vx, vy, R * .5, WHITE, .4);
+});
+M.railway = () => add(() => {  // 모이는 선로 + 속도 줄
+  const vx = W * .78, vy = H * .44; for (const o of [-.06, -.02, .02, .06]) line([[vx, vy], [vx + o * W * 6, H]], G1, .45, 1.6);
+  for (let k = 1; k < 22; k++) { const t = Math.pow(k / 22, 1.8), y = vy + (H - vy) * t, hw = W * .06 * 6 * t; line([[vx - hw * 1.1, y], [vx + hw * 1.1, y]], G2, .1 + .25 * t, .8 + 2 * t); }
+  for (let i = 0; i < 70; i++) { const y = H * (.15 + .5 * rnd()), x = W * (.45 + .5 * rnd()); line([[x, y], [x + W * (.05 + .12 * rnd()), y]], G1, .1 + .3 * rnd(), 1); }
+  glow(vx, vy, R * .7, G1, .3); glow(vx, vy, R * .08, WHITE, .8);
+});
+M["safety-disaster"] = () => add(() => {  // 등고선 + 경보 파동
+  for (let k = 0; k < 26; k++) { const pts = []; const r0 = R * (.1 + k * .07); for (let a = 0; a <= 6.3; a += .05) { const r = r0 * (1 + .18 * Math.sin(a * 3 + k * .3) + .08 * Math.sin(a * 7)); pts.push([CX + Math.cos(a) * r * 1.4, CY + Math.sin(a) * r * .85]); } line(pts, G1, .32 * (1 - k / 27), 1); }
+  const px = CX + R * .55, py = CY - R * .2; for (let k = 1; k <= 5; k++) { g.strokeStyle = rgba(G2, .5 / k); g.lineWidth = 1.6 * S; g.beginPath(); g.arc(px, py, k * R * .12, 0, 7); g.stroke(); } glow(px, py, R * .2, G2, .6); dot(px, py, 4 * S, WHITE, .9);
+});
+M["smart-factory"] = () => add(() => {  // 맞물린 점선 원(톱니) + 흐르는 생산선
+  for (const [x, y, r] of [[CX - R * .45, CY, R * .58], [CX + R * .50, CY - R * .28, R * .42], [CX + R * .58, CY + R * .52, R * .32]]) {
+    for (let k = 0; k < 4; k++) { g.setLineDash([4 * S, 6 * S]); g.strokeStyle = rgba(k % 2 ? G1 : G2, .75 - k * .15); g.lineWidth = (2.4 - k * .4) * S; g.beginPath(); g.arc(x, y, r * (1 - k * .16), 0, 7); g.stroke(); }
+    g.setLineDash([]); glow(x, y, r * .7, G1, .28); glow(x, y, r * .12, WHITE, .7); }
+  for (let k = 0; k < 30; k++) { const y = H * (.70 + k * .007); line([[W * .30, y], [W, y - H * .03]], G1, .06 + .012 * k, 1); }
+  for (let i = 0; i < 120; i++) { const t = rnd(); dot(W * (.30 + .7 * t), H * (.72 + .2 * rnd()) - H * .03 * t, 1.8 * S, G2, .7 * rnd()); }
+});
+M.water = () => add(() => {  // 물방울 파문 + 흐르는 입자
+  for (let k = 1; k <= 22; k++) { g.strokeStyle = rgba(k % 4 ? G1 : G2, .45 * (1 - k / 23)); g.lineWidth = 1.2 * S; g.beginPath(); g.ellipse(CX, CY + R * .5, k * R * .09 * 1.6, k * R * .09 * .45, 0, 0, 7); g.stroke(); }
+  for (let i = 0; i < 260; i++) { const t = rnd(), x = W * (.38 + .62 * t), y = CY + R * .5 + Math.sin(t * 9 + i) * H * .05 + (rnd() - .5) * H * .12; dot(x, y, 1.6 * S, G2, .55 * rnd()); }
+  glow(CX, CY + R * .5, R * .5, G1, .35); line([[CX, H * .05], [CX, CY + R * .45]], G1, .35, 1.6); glow(CX, CY + R * .5, R * .07, WHITE, .8);
+});
+background(); trendShade(); (M[kind] || M.engineering)(); finish();
+document.title = "done";
+</script></body></html>
