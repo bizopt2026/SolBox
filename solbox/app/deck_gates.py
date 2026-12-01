@@ -190,7 +190,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
             alpha = ln.find("a:solidFill/a:srgbClr/a:alpha", _NS)
             bad_outline += ln.get("w") != "12700" or alpha is None or alpha.get("val") != "0"
         big = not rpr.get("sz") or int(rpr.get("sz")) > deck.T_SMALL * 100
-        orange += big and color is not None and color.get("val", "").upper() == ACCENT_HEX  # 강조 빨강 글자는 라벨 크기 이하만
+        orange += big and color is not None and color.get("val", "").upper() == ACCENT_HEX  # 강조색 글자는 보조 크기 이하만
     if faces:
         out.append(_finding("error", "#5b-1 승인 외 폰트", slide_no, "승인 글꼴(나눔스퀘어_ac, 나눔스퀘어_ac Bold) 밖의 글꼴이 있습니다: " + ", ".join(sorted(faces))))
     if bold:
@@ -207,7 +207,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         out.append(_finding("warn", "글자 크기 체계", slide_no, "글자 크기 체계(" + "·".join(f"{x:g}" for x in deck.TYPE_SCALE) + "pt) 밖의 크기가 있습니다: "
                             + ", ".join(f"{x:g}pt" for x in sorted(off_scale))))
     if orange:
-        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조 빨강을 보조 글자(12pt)보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 빨강 글자는 작은 라벨에만 씁니다"))
+        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조색을 보조 글자(12pt)보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 강조색 글자는 작은 라벨에만 씁니다"))
 
 
 def _check_colors(slide_no: int, root, out: list[dict]):
@@ -300,9 +300,9 @@ def _check_header(slide_no: int, shapes: list[_Shape], root, out: list[dict], ba
     if root.find(f".//{{{_A}}}fld[@type='slidenum']") is None:
         out.append(_finding("error", "#4 자동 슬라이드번호", slide_no, "쪽 번호가 자동 번호 필드가 아닙니다"))
     head = next((s for s in shapes if s.name == "대제목"), None)
-    chapter = next((s for s in shapes if s.name == "챕터"), None)
-    if chapter is not None and not re.match(r"\d{2}(\s*·|$)", chapter.text):
-        out.append(_finding("warn", "#12 헤더 챕터 형식", slide_no, "챕터 라벨이 'NN · 이름' 꼴이 아닙니다"))
+    chapter = next((s for s in shapes if s.name == "챕터" and s.text.strip()), None)  # 섹션 이름표는 색 띠(글 없음) + 글 상자 (제안서 스킬 3)
+    if chapter is not None and not re.match(r"(\d{2}(\s*·|\s{2}\S|$)|핵심 요약$)", chapter.text):
+        out.append(_finding("warn", "#12 헤더 챕터 형식", slide_no, "챕터 라벨이 'NN · 이름' 또는 섹션 이름표('NN  섹션') 꼴이 아닙니다"))
     if head is None or not head.text.strip():
         out.append(_finding("warn", "#10 헤드라인", slide_no, "대제목이 없습니다"))
         return
@@ -341,7 +341,7 @@ def _check_charts(slide_no: int, slide, out: list[dict]):
         if used - PALETTE - PALETTE_RETIRED:
             out.append(_finding("warn", "차트 색 위계", slide_no, "그래프에 승인 팔레트 밖의 색이 있습니다 (계열은 같은 회색의 명도로 가릅니다): " + ", ".join(sorted(used - PALETTE - PALETTE_RETIRED))))
         if ACCENT_HEX in used and any(c.get("val", "").upper() == ACCENT_HEX for r in root.iter(f"{{{_A}}}defRPr") for c in r.iter(f"{{{_A}}}srgbClr")):
-            out.append(_finding("error", "#8f 강조색 글자", slide_no, "그래프 글자에 강조 빨강을 썼습니다. 빨강은 도형에만 씁니다"))
+            out.append(_finding("error", "#8f 강조색 글자", slide_no, "그래프 글자에 강조색을 썼습니다. 강조색은 도형에만 씁니다"))
         cat_grid = any(ax.find(f"{{{_C}}}majorGridlines") is not None for ax in root.iter(f"{{{_C}}}catAx"))
         ticks = [t.get("val") for name in ("majorTickMark", "minorTickMark") for t in root.iter(f"{{{_C}}}{name}")]
         if cat_grid or any(t != "none" for t in ticks):
@@ -357,7 +357,7 @@ def _check_charts(slide_no: int, slide, out: list[dict]):
 
 def _check_visual_ratio(kinds: list | None, out: list[dict]):
     """시각 자료 비율 (#17 시각화 0 의 뜻. 사용자 요청 2026-11-24: 고객 제안 자료는 글보다 도식·표·그래프가 먼저다)."""
-    body = [k for k in kinds or [] if k not in ("cover", "closing")]
+    body = [k for k in kinds or [] if k not in ("cover", "closing") and not str(k).startswith("_")]  # 목차·간지(서버가 만든 장)는 세지 않는다
     visual = [k for k in body if k in ontology.VISUAL_SLIDE_KINDS]
     if body and len(visual) * 2 < len(body):
         out.append(_finding("warn", "시각 자료 비율", None,

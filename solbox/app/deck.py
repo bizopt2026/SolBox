@@ -690,11 +690,26 @@ def _headline_text(title: str) -> str:
     return _clean(title).strip().rstrip(".。．").rstrip()
 
 
+def _section_tag(slide, label: str) -> None:
+    """섹션 이름표 (제안서 스킬 3): 왼쪽 끝에 붙은 색 띠 + 흰 글자 ("03  실행"). 품질 검사가 헤더로 보도록 둘 다 이름이 "챕터"."""
+    w = MARGIN + 0.25 + _est_width(label, LABEL_PT) + 0.25
+    _rect(slide, 0, CHAPTER_Y - 0.03, w, CHAPTER_H + 0.06, BRAND, name="챕터")
+    box = _textbox(slide, MARGIN, CHAPTER_Y, w - MARGIN, CHAPTER_H, name="챕터")
+    _write(box.text_frame.paragraphs[0], label, LABEL_PT, bold=True, color=WHITE, spacing=_spacing_for(label, 1))
+
+
+def _est_width(text: str, pt: float) -> float:
+    return sum(_char_em(ch) for ch in _clean(text)) * pt / 72
+
+
 def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
-    """헤더 3요소: 챕터 라벨(`NN · 제안서 제목`) + 대제목(26pt) + 부제(12pt, 있을 때만). 자리는 장마다 같다."""
-    label = f"{number:02d}" + (f" · {deck_title}" if deck_title else "")
-    box = _textbox(slide, MARGIN, CHAPTER_Y, CHAPTER_W, CHAPTER_H, name="챕터")
-    _write(box.text_frame.paragraphs[0], label, LABEL_PT, bold=True, color=ACCENT, spacing=_spacing_for(label, 2))
+    """헤더 3요소: 챕터 라벨(`NN · 제안서 제목`, 섹션이 있으면 섹션 이름표) + 대제목(26pt) + 부제(12pt, 있을 때만). 자리는 장마다 같다."""
+    if data.get("_section_label"):
+        _section_tag(slide, data["_section_label"])
+    else:
+        label = f"{number:02d}" + (f" · {deck_title}" if deck_title else "")
+        box = _textbox(slide, MARGIN, CHAPTER_Y, CHAPTER_W, CHAPTER_H, name="챕터")
+        _write(box.text_frame.paragraphs[0], label, LABEL_PT, bold=True, color=ACCENT, spacing=_spacing_for(label, 2))
     title = _headline_text(_clean(data.get("title")))
     subtitle = _clean(data.get("subtitle")).strip() if data.get("kind") != "cover" else ""
     if title:
@@ -2264,6 +2279,150 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- 덱 뼈대 (제안서 스킬 3): 섹션 이름표·목차·간지·짙은 마무리
+
+DIVIDER_MIN_BODY = 12      # 본문 장(표지·마무리 제외)이 이만큼 이상이면 섹션 간지를 넣는다
+DIVIDER_ARTS = ("smart-city", "datacenter", "road-its", "building-energy", "ai-platform", "fiber", "safety-disaster", "water")
+AGENDA_LADDER = None       # 목차 번호 타일 색 (그릴 때 정한다: 아래 _agenda_colors)
+
+
+def _agenda_colors() -> list:
+    return [BRAND_DEEP, BRAND, SERIES_MID, ACCENT, COMPANY_GREY, BRAND_T3, BRAND_T4]
+
+
+def deck_sections(outline: dict, slides: list[dict]) -> list[dict]:
+    """덱의 섹션 목록 [{name, summary}]: 구성안 맨 위 `sections`, 없으면 장의 섹션이 처음 나온 순서. 핵심 요약은 넣지 않는다."""
+    from app.ontology import SUMMARY_SECTION
+
+    named = [x for x in (outline or {}).get("sections") or [] if isinstance(x, dict) and _clean(x.get("name")).strip()]
+    out = [{"name": _clean(x["name"]).strip(), "summary": _clean(x.get("summary")).strip()} for x in named]
+    seen = {x["name"] for x in out}
+    for s in slides:
+        name = _clean(s.get("section")).strip()
+        if name and name != SUMMARY_SECTION and name not in seen and s.get("kind") not in ("cover", "closing"):
+            out.append({"name": name, "summary": ""})
+            seen.add(name)
+    return out
+
+
+def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cover_art: str) -> list[dict]:
+    """섹션이 있는 덱: 장마다 이름표 글을 달고, 표지 바로 뒤에 목차를, 본문이 길면 섹션 첫 장 앞에 간지를 끼운다."""
+    from app.ontology import SUMMARY_SECTION
+
+    if not sections:
+        return pages
+    index = {s["name"]: i for i, s in enumerate(sections)}
+    out: list[dict] = []
+    agenda = {"kind": "_agenda", "sections": sections}
+    placed, last = False, None
+    with_dividers = body_count >= DIVIDER_MIN_BODY
+    for page in pages:
+        name = _clean(page.get("section")).strip()
+        if not placed and page.get("kind") != "cover":  # 목차는 표지 바로 뒤 (시안: 표지 → 목차 → 핵심 요약)
+            out.append(agenda)
+            placed = True
+        if name in index:
+            page = {**page, "_section_label": f"{index[name] + 1:02d}  {name}"}
+            if with_dividers and name != last:
+                arts = [a for a in DIVIDER_ARTS if a != cover_art] or list(DIVIDER_ARTS)
+                out.append({"kind": "_divider", "no": index[name] + 1, "section": name, "summary": sections[index[name]]["summary"], "art": arts[index[name] % len(arts)]})
+            last = name
+        elif name == SUMMARY_SECTION:
+            page = {**page, "_section_label": SUMMARY_SECTION}
+        out.append(page)
+    if not placed:
+        out.append(agenda)
+    return out
+
+
+def _draw_agenda(slide, data: dict, deck_title: str):
+    """목차 (시안 2번): 왼쪽 짙은 면(CONTENTS·목차·제안서 이름) + 오른쪽 번호 타일 줄. 왼쪽 면 이름은 "표지 카드" (품질 검사가 표지처럼 본다)."""
+    left_w = 3.4
+    _rect(slide, 0, 0, left_w, SLIDE_H, BRAND_DEEP, name="표지 카드")
+    box = _textbox(slide, 0.6, 1.2, left_w - 1.0, 0.3, name="목차 라벨")
+    _write(box.text_frame.paragraphs[0], "CONTENTS", LABEL_PT, bold=True, color=ACCENT, spacing=3)
+    box = _textbox(slide, 0.6, 1.55, left_w - 1.0, 0.9, name="목차")
+    _write(box.text_frame.paragraphs[0], "목차", T_DISPLAY, bold=True, color=WHITE)
+    if deck_title:
+        _fit_box(slide, 0.6, 2.6, left_w - 1.0, 1.0, deck_title, (T_BODY, T_SMALL), name="목차 제안서", color=COVER_SUB, ls=1.2)
+    items = data.get("sections") or []
+    n = max(1, len(items))
+    top, bottom = 0.9, SLIDE_H - 0.9
+    gap = 0.16
+    row_h = min(0.95, (bottom - top - gap * (n - 1)) / n)
+    y0 = top + ((bottom - top) - (row_h * n + gap * (n - 1))) / 2
+    x0, w = left_w + 0.7, SLIDE_W - left_w - 1.4
+    colors = _agenda_colors()
+    for i, sec in enumerate(items):
+        y = y0 + i * (row_h + gap)
+        _card(slide, x0, y, w, row_h, name="목차 줄")
+        tile = _rect(slide, x0, y, 1.0, row_h, colors[i % len(colors)], name="목차 번호")
+        tf = _frame(tile.text_frame)
+        p = tf.paragraphs[0]
+        p.alignment = PP_ALIGN.CENTER
+        _write(p, f"{i + 1:02d}", T_H1, bold=True, color=WHITE)
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        _fit_box(slide, x0 + 1.3, y + row_h * 0.16, w - 1.6, row_h * 0.38, sec["name"], (T_H2, T_BODY), name="목차 섹션", bold=True)
+        if sec.get("summary"):
+            _fit_box(slide, x0 + 1.3, y + row_h * 0.54, w - 1.6, row_h * 0.34, sec["summary"], (T_SMALL, T_CAPTION), name="목차 요약", color=MUTE)
+
+
+def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
+    """섹션 간지 (시안 4번): 표지 그림 + "PART 0N" + 섹션 이름 + 한 줄 요약 + 강조 막대. 그림이 없으면 짙은 남색 면."""
+    from app import deck_art
+
+    path = deck_art.art_path(data.get("art") or deck_art.DEFAULT_ART, art_dir)
+    if path is not None:
+        pic = slide.shapes.add_picture(str(path), 0, 0, Inches(SLIDE_W), Inches(SLIDE_H))
+        pic.name = "표지 그림"
+    else:
+        _rect(slide, 0, 0, SLIDE_W, SLIDE_H, COVER_BG, name="표지 그림 면")
+    box = _textbox(slide, COVER_X, 2.45, 6.0, 0.3, name="간지 번호")
+    _write(box.text_frame.paragraphs[0], f"PART {data.get('no', 1):02d}", LABEL_PT, bold=True, color=ACCENT, spacing=4)
+    _fit_box(slide, COVER_X, 2.8, 6.4, 1.2, data.get("section"), (T_DISPLAY + 12, T_DISPLAY, T_H1), name="간지 제목", bold=True, color=WHITE)
+    if data.get("summary"):
+        _fit_box(slide, COVER_X, 4.1, 6.0, 0.8, data["summary"], (T_H2, T_BODY), name="간지 요약", color=COVER_SUB, ls=1.2)
+    _rect(slide, COVER_X, 5.05, 0.75, 0.04, ACCENT, name="강조 막대")
+    return path is not None
+
+
+def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[str], cover_art: str, art_dir: Path | None = None) -> bool:
+    """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "NEXT STEPS" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
+    from app import deck_art
+
+    path = deck_art.art_path(deck_art.clean_art(cover_art), art_dir)
+    if path is not None:
+        pic = slide.shapes.add_picture(str(path), 0, 0, Inches(SLIDE_W), Inches(SLIDE_H))
+        pic.name = "표지 그림"
+    else:
+        _rect(slide, 0, 0, SLIDE_W, SLIDE_H, COVER_BG, name="표지 그림 면")
+    if logo:
+        w, h = _picture_size(logo)
+        pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(COVER_X), Inches(COVER_LOGO_Y), Inches(min(COVER_W, 0.45 * w / h)), Inches(0.45 if 0.45 * w / h <= COVER_W else COVER_W * h / w))
+        pic.name = "로고"
+    box = _textbox(slide, COVER_X, 1.75, 6.0, 0.3, name="마무리 라벨")
+    _write(box.text_frame.paragraphs[0], "NEXT STEPS", LABEL_PT, bold=True, color=ACCENT, spacing=4)
+    _fit_box(slide, COVER_X, 2.1, 6.4, 1.3, _headline_text(data.get("title")), (T_DISPLAY, T_H1), name="대제목", bold=True, color=WHITE)
+    y = 3.65
+    for k, item in enumerate(_list(data, "bullets")[:5]):
+        text, _, when = _clean(item).partition(":")
+        num = _textbox(slide, COVER_X, y, 0.55, 0.38, name="다음 단계 번호")
+        _write(num.text_frame.paragraphs[0], f"{k + 1:02d}", T_SMALL, bold=True, color=ACCENT)
+        _fit_box(slide, COVER_X + 0.6, y + 0.02, 4.6, 0.36, text.strip(), (T_BODY, T_SMALL), name="다음 단계", color=WHITE)
+        if when.strip():
+            pill = _rect(slide, COVER_X + 5.3, y + 0.05, 0.9, 0.28, COVER_BG, shape=MSO_SHAPE.ROUNDED_RECTANGLE, name="다음 단계 시기")
+            pill.line.color.rgb = COVER_RULE
+            pill.line.width = Pt(0.75)
+            tf = _frame(pill.text_frame)
+            tf.paragraphs[0].alignment = PP_ALIGN.CENTER
+            _write(tf.paragraphs[0], when.strip(), T_CAPTION, color=COVER_LABEL)
+        y += 0.5
+    lines = [_clean(c).strip() for c in contact or [] if _clean(c).strip()]
+    if lines:
+        _fit_box(slide, COVER_X, 6.55, 6.4, 0.32, " · ".join(lines), (T_SMALL, T_CAPTION), name="연락처", color=COVER_LABEL)
+    return path is not None
+
+
 def _with_contact(slide: dict, contact: list[str] | None) -> dict:
     """마무리 장 글머리 끝에 연락처 줄을 붙인다 (구성안에는 저장하지 않는다)."""
     lines = [_clean(c).strip() for c in contact or [] if _clean(c).strip()]
@@ -2358,12 +2517,14 @@ def build_deck(
     stats = stats if stats is not None else {}
     stats["removed"] = 0
     stats["quality"] = None
-    slides = [_with_contact(s, contact) for s in source if isinstance(s, dict)]
+    slides = [s if s.get("variant") == "dark" else _with_contact(s, contact) for s in source if isinstance(s, dict)]  # 짙은 마무리는 연락처를 따로 그린다
     if audience == "customer":
         slides = [_scrub_customer(s, stats) for s in slides]  # 쪽을 나누기 전에 한 번: 줄 수가 쪽마다 겹쳐 세어지지 않는다
     pages = [page for s in slides for page in paginate(s)]
     if not pages:
         raise ValueError("구성안에 슬라이드가 없습니다.")
+    cover_art = next((s.get("cover_art") for s in slides if s.get("kind") == "cover"), "") or ""
+    pages = _arrange_pages(pages, deck_sections(outline, slides), sum(1 for s in slides if s.get("kind") not in ("cover", "closing")), cover_art)
     image = load_background(background)
     logo_data = load_logo(logo)
     small_data = load_logo(logo_small) if logo_small else None
@@ -2381,6 +2542,16 @@ def build_deck(
             _background(slide, prs, None)  # 표지는 장 전체를 덮으므로 배경 그림을 깔지 않는다 (제안서 스킬 2)
             art_missing |= not _draw_cover(slide, data, customer_name, today, customer_line=customer_line, logo=cover_logo,
                                            company=company, team=team, art_dir=art_dir)
+        elif data.get("kind") == "_divider":
+            _background(slide, prs, None)
+            art_missing |= not _draw_divider(slide, data, art_dir)
+        elif data.get("kind") == "closing" and data.get("variant") == "dark":
+            _background(slide, prs, None)
+            art_missing |= not _draw_dark_closing(slide, data, logo=cover_logo, contact=contact or [], cover_art=cover_art, art_dir=art_dir)
+        elif data.get("kind") == "_agenda":
+            _background(slide, prs, None)
+            _draw_agenda(slide, data, deck_title)
+            _page_number(slide, number)
         else:
             _background(slide, prs, image)
             _draw_body(slide, data, number, deck_title)

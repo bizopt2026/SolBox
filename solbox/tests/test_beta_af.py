@@ -310,7 +310,7 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     db.refresh(p)
     path = settings.decks_dir / str(p.id) / p.deck_name
     for f in (path, path.with_name(path.stem + "-internal.pptx")):
-        assert all(s.shapes[0].name == "배경" for s in list(Presentation(f).slides)[1:])  # 표지 빼고 (제안서 스킬 2)
+        assert all(s.shapes[0].name == "배경" for s in list(Presentation(f).slides)[1:-1])  # 표지와 짙은 마무리 빼고 (제안서 스킬 2·3)
     gates = [f["gate"] for f in p.deck_quality]
     assert "#1 줄표" in gates and "#2 원형숫자" in gates
     page = user_client.get(f"/proposals/{p.id}").text

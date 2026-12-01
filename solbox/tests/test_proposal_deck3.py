@@ -151,3 +151,74 @@ def test_outline_prompt_teaches_sections_variants_icons(app, user_client, db, se
     from app.ai.proposal_tasks import SLIDE_RULES_START, slide_prompt_parts, _outline_prompt  # 한 장 다시 쓰기의 규칙 구역에도 모양·아이콘 안내가 든다
     _, rules = slide_prompt_parts(_outline_prompt(db, p, p.directions[0], "", ""))
     assert rules.startswith(SLIDE_RULES_START) and "### 장 모양" in rules and "zap(" in rules
+
+
+# ---------------------------------------------------------------- Task 4: 덱 뼈대 (이름표·목차·간지·짙은 마무리)
+
+
+def _named(slide, name):
+    return [sh for sh in slide.shapes if sh.name == name]
+
+
+def _texts(slide):
+    return "\n".join(sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
+
+
+def _sectioned(n_body, sections=("과제", "제안", "실행")):
+    o = sample_outline(8)
+    body = [dict(o["slides"][1], title=f"본문 {i}", section=sections[min(i * len(sections) // n_body, len(sections) - 1)]) for i in range(n_body)]
+    summary = {"kind": "bullets", "section": "핵심 요약", "variant": "summary_flow", "title": "요약", "key_message": "결론", "bullets": ["과제: 가", "제안: 나", "효과: 다"]}
+    closing = {"kind": "closing", "title": "함께 시작하겠습니다", "variant": "dark", "bullets": ["진단 일정 협의: 협의", "범위 확정: 1월"]}
+    return {"title": "통합 제안", "sections": [{"name": s, "summary": f"{s} 요약"} for s in sections], "slides": [o["slides"][0], summary, *body, closing]}
+
+
+def _build(tmp_path, outline, name="d.pptx", **kw):
+    stats: dict = {}
+    build_deck(outline, tmp_path / name, audience=kw.pop("audience", "customer"), customer_name="대한물류", today=date(2026, 12, 2), stats=stats,
+               contact=kw.pop("contact", ["담당 홍길동"]), **kw)
+    return Presentation(str(tmp_path / name)), stats
+
+
+def test_agenda_and_dividers(tmp_path):
+    prs, stats = _build(tmp_path, _sectioned(6))  # 본문 7장(요약 포함) < 12 → 간지 없음
+    slides = list(prs.slides)
+    assert _named(slides[1], "목차") and "01" in _texts(slides[1]) and "과제" in _texts(slides[1]) and "제안 요약" in _texts(slides[1])
+    assert not [s for s in slides if _named(s, "간지 제목")]
+    assert len(slides) == 1 + 1 + 1 + 6 + 1
+    prs, _ = _build(tmp_path, _sectioned(12), name="big.pptx")  # 본문 13장 ≥ 12 → 섹션마다 간지
+    slides = list(prs.slides)
+    divs = [i for i, s in enumerate(slides) if _named(s, "간지 제목")]
+    assert len(divs) == 3 and [_named(slides[i], "간지 제목")[0].text_frame.text for i in divs] == ["과제", "제안", "실행"]
+    assert all(_named(slides[i], "표지 그림") for i in divs) and "PART 01" in _texts(slides[divs[0]])
+    assert slides[divs[0] + 1].shapes and "본문 0" in _texts(slides[divs[0] + 1])
+
+
+def test_section_tag_header(tmp_path):
+    prs, stats = _build(tmp_path, _sectioned(6))
+    body = list(prs.slides)[3]
+    tag = _named(body, "챕터")
+    assert tag and any(sh.has_text_frame and sh.text_frame.text == "01  과제" for sh in tag)
+    summary = list(prs.slides)[2]
+    assert any(sh.has_text_frame and sh.text_frame.text == "핵심 요약" for sh in _named(summary, "챕터"))
+    assert not [f for f in stats["quality"] if f["level"] == "error"], stats["quality"]
+
+
+def test_dark_closing(tmp_path):
+    o = _sectioned(6)
+    o["slides"][0] = {**o["slides"][0], "cover_art": "datacenter"}
+    prs, _ = _build(tmp_path, o)
+    last = list(prs.slides)[-1]
+    import hashlib
+    from app import deck_art
+    assert _named(last, "표지 그림")[0].image.sha1 == hashlib.sha1(deck_art.art_path("datacenter").read_bytes()).hexdigest()
+    t = _texts(last)
+    assert "NEXT STEPS" in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
+    assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["협의", "1월"]
+
+
+def test_old_outline_unchanged(tmp_path):
+    prs, stats = _build(tmp_path, sample_outline(8))
+    slides = list(prs.slides)
+    assert len(slides) == 8 and not _named(slides[1], "목차") and not [s for s in slides if _named(s, "간지 제목")]
+    assert any(sh.has_text_frame and sh.text_frame.text.startswith("02") for sh in _named(slides[1], "챕터"))  # 옛 챕터 라벨
+    assert not _named(slides[-1], "표지 그림")  # 옛 마무리 모양
