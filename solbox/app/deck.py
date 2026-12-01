@@ -465,6 +465,12 @@ def paginate(slide: dict) -> list[dict]:
     개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05)에 들어가는 만큼만 한 장에 담는다.
     """
     kind = slide.get("kind")
+    if slide.get("variant") and kind != "closing":  # 모양 (제안서 스킬 3): 한도 안이면 한 장 그대로, 넘으면 기본 모양으로 나눈다
+        from app import deck_layouts
+
+        if deck_layouts.fits(slide):
+            return [slide]
+        slide = {**slide, "variant": ""}
     shift = _message_shift(slide)
     if kind == "table":
         weights = _col_weights(_list(slide, "columns"), _list(slide, "rows"))
@@ -2449,8 +2455,13 @@ def _notes(slide, data: dict, source_labels: dict[str, str] | None = None):
 
 
 def _draw_body(slide, data: dict, number: int = 1, deck_title: str = ""):
-    """종류별로 그린다. 그릴 내용이 없는 장은 헤더 + 결론 띠만 남는다."""
+    """종류별로 그린다. 그릴 내용이 없는 장은 헤더 + 결론 띠만 남는다. 모양(`variant`)이 있고 한도 안이면 `deck_layouts` 가 그린다 (제안서 스킬 3)."""
     kind = data.get("kind")
+    if data.get("variant") and kind != "closing":
+        from app import deck_layouts
+
+        if deck_layouts.draw(slide, data, number, deck_title):
+            return
     if kind == "two_column":
         _draw_two_column(slide, data, number, deck_title)
     elif kind == "table" and _list(data, "columns") and _list(data, "rows"):
@@ -2524,6 +2535,8 @@ def build_deck(
     if not pages:
         raise ValueError("구성안에 슬라이드가 없습니다.")
     cover_art = next((s.get("cover_art") for s in slides if s.get("kind") == "cover"), "") or ""
+    facts = next((cover_facts(s) for s in slides if s.get("kind") == "cover"), [])
+    pages = [{**pg, "_facts": facts} if pg.get("variant") == "summary_flow" else pg for pg in pages]  # 핵심 요약 흐름의 숫자 띠 = 표지 세 마디
     pages = _arrange_pages(pages, deck_sections(outline, slides), sum(1 for s in slides if s.get("kind") not in ("cover", "closing")), cover_art)
     image = load_background(background)
     logo_data = load_logo(logo)

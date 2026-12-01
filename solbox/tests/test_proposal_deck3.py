@@ -222,3 +222,78 @@ def test_old_outline_unchanged(tmp_path):
     assert len(slides) == 8 and not _named(slides[1], "목차") and not [s for s in slides if _named(s, "간지 제목")]
     assert any(sh.has_text_frame and sh.text_frame.text.startswith("02") for sh in _named(slides[1], "챕터"))  # 옛 챕터 라벨
     assert not _named(slides[-1], "표지 그림")  # 옛 마무리 모양
+
+
+# ---------------------------------------------------------------- Task 5: 새 모양 7종
+
+VARIANT_SLIDES = {
+    "icon_cards": {"kind": "bullets", "section": "과제", "variant": "icon_cards", "title": "노후 설비가 출고를 멈춥니다", "key_message": "정비가 먼저입니다",
+                   "bullets": ["노후 전산실: 15년 사용 설비", "장애 전파: 코어·센터 구간", "출고 지연: 2025년 4회", "흩어진 관제: 설비·망 따로"], "icons": ["server", "network", "truck", "monitor"]},
+    "summary_flow": {"kind": "bullets", "section": "핵심 요약", "variant": "summary_flow", "title": "인프라부터 정비합니다", "key_message": "한 번에 해결합니다",
+                     "bullets": ["과제: 노후 전산실로 출고 지연", "제안: 무중단 통합 정비", "효과: 장애에도 출고 유지"], "icons": ["triangle-alert", "layers", "bot"]},
+    "risk_cards": {"kind": "two_column", "section": "실행", "variant": "risk_cards", "title": "위험마다 대응을 정했습니다", "key_message": "출고는 멈추지 않습니다",
+                   "left_title": "위험", "left": ["이전 중 장애", "출고 성수기", "회선 전환 지연"], "right_title": "대응", "right": ["단계별 이전·원복 시험", "성수기 피해 일정", "센터 1곳씩 순차"], "icons": ["triangle-alert", "truck", "network"]},
+    "comparison": {"kind": "table", "section": "왜 우리인가", "variant": "comparison", "title": "통합 수행으로 위험을 줄입니다", "key_message": "한 팀이 책임집니다",
+                   "columns": ["항목", "이번 제안", "개별 발주", "장비 교체만"], "rows": [["무중단 이전 실적", "2곳", "–", "-"], ["한 팀 수행", "✓", "✗", "✗"], ["원복 계획", "✓", "✓", "✗"]]},
+    "roadmap": {"kind": "steps", "section": "실행", "variant": "roadmap", "title": "다섯 단계로 마칩니다", "key_message": "출고 영향이 없습니다",
+                "steps": [{"name": "진단·설계", "detail": "현황 조사"}, {"name": "1단계 이전", "detail": "신규 모듈"}, {"name": "2단계 이전", "detail": "남은 시스템"}, {"name": "망 이중화", "detail": "센터 3곳"}],
+                "icons": ["search-check", "server", "refresh-cw", "network"]},
+    "hex": {"kind": "kpi", "section": "효과", "variant": "hex", "title": "출고가 이어집니다", "key_message": "AI 준비가 끝납니다",
+            "kpis": [{"value": "0", "unit": "시간", "label": "운영 중단 목표", "note": "무중단 이전"}, {"value": "3", "unit": "곳", "label": "센터 이중화", "note": "순차 전환"}, {"value": "1", "unit": "화면", "label": "통합 관제", "note": "설비·망·IT"}],
+            "icons": ["timer", "network", "monitor"], "sources": ["solutions/1/card.md"]},
+    "ring": {"kind": "diagram", "section": "제안", "variant": "ring", "diagram_type": "hub", "title": "네 영역을 함께 정비합니다", "key_message": "연결 공백이 없습니다", "center": "통합 고도화",
+             "nodes": [{"label": "모듈형 DC", "detail": "랙·UPS·항온항습"}, {"label": "백본 이중화", "detail": "자동 절체"}, {"label": "통합 관제", "detail": "DCIM·NMS"}, {"label": "AI 기반", "detail": "수집 계층"}],
+             "icons": ["database", "network", "monitor", "bot"]},
+}
+
+
+def _variant_deck(tmp_path, *slides, name="v.pptx", facts=None):
+    cover = {"kind": "cover", "title": "통합 정비", "cover_facts": facts or [{"value": "4회", "label": "출고 지연"}, {"value": "3곳", "label": "센터"}]}
+    o = {"title": "t", "sections": [{"name": n, "summary": ""} for n in ("과제", "제안", "실행", "효과", "왜 우리인가")],
+         "slides": [cover, *slides, {"kind": "closing", "title": "끝", "variant": "dark", "bullets": ["협의: 협의"]}]}
+    return _build(tmp_path, o, name=name)
+
+
+def _inside(sh):
+    return sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= int(13.334 * EMU) and sh.top + sh.height <= int(7.501 * EMU)
+
+
+@pytest.mark.parametrize("variant", list(VARIANT_SLIDES))
+def test_variant_drawn(tmp_path, variant):
+    prs, stats = _variant_deck(tmp_path, VARIANT_SLIDES[variant])
+    slide = list(prs.slides)[2]  # 표지 → 목차 → 이 장
+    assert _named(slide, f"모양 {variant}"), [sh.name for sh in slide.shapes]
+    assert all(_inside(sh) for sh in slide.shapes)
+    if variant in ("icon_cards", "risk_cards", "roadmap", "hex", "ring", "summary_flow"):
+        assert len([sh for sh in slide.shapes if sh.name == "아이콘"]) >= 3
+    assert not [f for f in stats["quality"] if f["level"] == "error" and f["slide"] == 3], stats["quality"]
+
+
+def test_summary_flow_strip_uses_cover_facts(tmp_path):
+    prs, _ = _variant_deck(tmp_path, VARIANT_SLIDES["summary_flow"])
+    slide = list(prs.slides)[2]
+    assert [sh.text_frame.text for sh in _named(slide, "숫자 띠 값")] == ["4회", "3곳"]
+
+
+def test_comparison_fills_body_and_marks(tmp_path):
+    prs, _ = _variant_deck(tmp_path, VARIANT_SLIDES["comparison"])
+    slide = list(prs.slides)[2]
+    table = [sh for sh in slide.shapes if sh.has_table][0]
+    assert abs(table.width / EMU - deck.CONTENT_W) < 0.02 and table.height / EMU > 2.5  # 본문 폭·높이를 채운다
+    assert len(_named(slide, "비교 표시")) == 6  # ✓·✗ 6칸 (나머지는 글)
+
+
+def test_variant_overflow_falls_back(tmp_path):
+    many = {**VARIANT_SLIDES["icon_cards"], "bullets": [f"항목 {i}: 설명" for i in range(7)], "icons": ["zap"] * 7}
+    ring3 = {**VARIANT_SLIDES["ring"], "nodes": VARIANT_SLIDES["ring"]["nodes"][:3]}
+    prs, _ = _variant_deck(tmp_path, many, ring3)
+    slides = list(prs.slides)
+    assert not [s for s in slides if _named(s, "모양 icon_cards") or _named(s, "모양 ring")]
+    assert deck.paginate(many)[0].get("variant") == ""
+
+
+def test_variant_missing_icon_uses_number(tmp_path):
+    s = {**VARIANT_SLIDES["icon_cards"], "icons": ["server", "", "없음"]}
+    prs, _ = _variant_deck(tmp_path, s)
+    slide = list(prs.slides)[2]
+    assert len(_named(slide, "아이콘")) == 1 and len(_named(slide, "아이콘 번호")) == 3
