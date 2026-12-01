@@ -78,6 +78,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 제안
     "direction_selected": ("ok", "방향을 골랐습니다."),
     "deck_built": ("ok", "PPT 파일을 만들었습니다."),
+    "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중입니다. 끝나면 'PPT 만들기'를 다시 눌러 주세요."),
     "deck_old": ("warn", "이 PPT 파일은 고객용·내부 검토용으로 나누기 전에 만든 것이라 내려받을 수 없습니다. 아래에서 '다시 만들기'를 눌러 주세요."),
     "target_saved": ("ok", "제안 대상을 저장했습니다."),
     "slide_saved": ("ok", "슬라이드를 저장했습니다."),

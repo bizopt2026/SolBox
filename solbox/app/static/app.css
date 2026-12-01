@@ -46,7 +46,7 @@
   --gap: var(--s4);
   --card-pad: 20px;
   /* 틀 */
-  --side-w: 232px; --top-h: 56px; --page-w: 1240px;
+  --side-w: 232px; --top-h: 60px; --page-w: 1240px;
   --tab-h: 0px; /* 휴대폰 아래 고정 탭(.tabbar)의 높이. 탭이 보이는 폭에서만 값이 있고, 아래에 붙는 저장 막대가 탭 위로 올라선다 */
 }
 
@@ -132,7 +132,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .logout button { padding: 4px 10px; min-height: 30px; font-size: var(--fs-note); }
 
 /* 위쪽 줄: 전체 검색, AI 상태 */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--s3); min-height: var(--top-h); padding: 10px var(--s5); background: var(--surface); border-bottom: 1px solid var(--line); }
+.top { position: sticky; top: 0; z-index: 20; box-sizing: border-box; display: flex; align-items: center; gap: var(--s3); height: var(--top-h); padding: 10px var(--s5); background: var(--surface); border-bottom: 1px solid var(--line); }
 .search { flex: 1; max-width: 460px; display: flex; align-items: center; gap: var(--s2); margin: 0; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 14px; }
 .search:focus-within { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-soft); }
 .search input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; background: transparent; border-radius: 0; box-shadow: none; outline: none; }
@@ -216,7 +216,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .navg-title { padding: 0 6px 0 0; font-size: 11px; white-space: nowrap; }
   .navg a { flex: none; white-space: nowrap; min-height: 40px; padding: 0 var(--s3); }
   .ni { display: none; }
-  .top { position: static; padding: 8px var(--s4); flex-wrap: nowrap; min-height: 0; }
+  .top { position: static; padding: 8px var(--s4); flex-wrap: nowrap; height: auto; }
   .search { flex: 1 1 0; min-width: 0; max-width: none; }
   .search input { min-height: 38px; font-size: 16px; }
   .search kbd { display: none; }
@@ -229,7 +229,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
 .m-menu, .m-mark { display: none; }
 @media (max-width: 759px) {
   .side:not([data-locked]) { display: none; }
-  .top { position: sticky; top: 0; gap: var(--s2); padding: 8px var(--s3); }
+  .top { gap: var(--s2); padding: 8px var(--s3); }  /* 좁은 화면의 위쪽 줄은 따라오지 않는다: 아래 단계 막대(.stepbar)·구성안 막대가 맨 위(--top-h 0)에 붙으므로 따라오면 가려진다 */
   .m-mark { display: flex; flex: none; }
   .m-mark:hover { text-decoration: none; }
   .jobtray { margin-right: 0; }
@@ -1759,7 +1759,6 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .ai-dock { display: flex; flex-direction: column; gap: var(--gap, 16px); padding: 10px 10px 12px; border-radius: var(--r-md, 10px); background: #f5f6ff; border: 1px solid #dfe3fb; }
 .ai-dock-head { margin: 0 4px; display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-note, 13px); color: var(--ink-3); }
 .ai-dock-head b { color: var(--brand-deep, #1d3bb8); letter-spacing: .04em; }
-.top { position: relative; }
 .top-status { display: contents; }
 .jobtray { position: relative; margin-left: auto; margin-right: 12px; font-size: var(--fs-note, 13px); }
 .jobtray > summary { white-space: nowrap; cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--ink-2); }
