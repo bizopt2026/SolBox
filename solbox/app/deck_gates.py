@@ -364,6 +364,21 @@ def _check_visual_ratio(kinds: list | None, out: list[dict]):
                             f"본문 {len(body)}장 가운데 도식·표·그래프·핵심 수치 장이 {len(visual)}장입니다. 글머리 장을 도식·표·그래프로 바꿔 절반 이상을 시각 자료로 채우세요"))
 
 
+TEXT_AMOUNT_MAX = 150  # 장마다 고객에게 보이는 본문 글자 수 (제목·이름표·결론 띠·쪽 번호·출처 제외, 공백 제외). 제안서 스킬 3
+_TEXT_AMOUNT_SKIP = {"대제목", "부제", "챕터", "결론 띠", "쪽 번호", "출처", "주석"}
+
+
+def _check_text_amount(slide_no: int, shapes: list, out: list[dict]):
+    """글 분량: 본문 글이 150자를 넘으면 경고 (발표 자료는 읽는 문서가 아니다). 자르지 않는다."""
+    count = 0
+    for sh in shapes:
+        if sh.name in _TEXT_AMOUNT_SKIP:
+            continue
+        count += sum(len("".join((t.text or "").split())) for t in sh.el.iter(f"{{{_A}}}t"))
+    if count > TEXT_AMOUNT_MAX:
+        out.append(_finding("warn", "글 분량", slide_no, f"본문 글이 {count}자입니다. {TEXT_AMOUNT_MAX}자 안쪽으로 줄이면 발표에 더 좋습니다 (넘치는 설명은 노트나 다음 장으로)"))
+
+
 def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,
                        cover_numbers_missing: list | None = None) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
@@ -403,6 +418,7 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         if not is_cover:
             closing = bool(kinds) and slide_no <= len(kinds) and kinds[slide_no - 1] == "closing"
             _check_header(slide_no, shapes, root, out, band_optional=closing)
+            _check_text_amount(slide_no, shapes, out)
     _check_visual_ratio(kinds, out)
     whole = "\n".join(all_text)
     contrast = len(_CONTRAST.findall(whole))

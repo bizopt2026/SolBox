@@ -5,7 +5,7 @@
 사내 한국어 웹 앱. 솔루션 발굴(접수→태핑→수요조사→박스 등록), 고객·파트너·프로젝트·활동 기록, AI 제안서(PPT), 주간 웹 리서치를 한곳에서 다룬다. FastAPI + SQLAlchemy 2 + SQLite + Jinja2/HTMX. AI는 Claude CLI(`claude -p`)를 호출한다.
 
 ## 폴더
-- `app/` 코드. `routers/` 화면·API, `ai/` AI 작업(대기열 `queue.py`, 실행기 `runner.py`, 처리기, `prompts/`, 제안서 작성 지침 `skills/*.md` 와 읽기 모듈 `skills.py`), `templates/`, `static/` (`app.css` 하나, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 라이선스 글과 함께 담았다. 바깥 주소·CDN 을 부르지 않는다)
+- `app/` 코드. `routers/` 화면·API, `ai/` AI 작업(대기열 `queue.py`, 실행기 `runner.py`, 처리기, `prompts/`, 제안서 작성 지침 `skills/*.md` 와 읽기 모듈 `skills.py`), 제안서 PPT 는 `deck.py`(뼈대·기본 모양)·`deck_layouts.py`(장 모양 7종)·`deck_art.py`(표지 그림)·`deck_icons.py`(아이콘), `templates/`, `static/` (`app.css` 하나, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 라이선스 글과 함께 담았다. 바깥 주소·CDN 을 부르지 않는다)
 - `app/research.py` 리서치, `scheduler.py` 주간 조사·일일 작업, `backup.py` 백업, `certs.py` 인증서, `system.py` 점검, `cli.py` 명령줄, `migrate.py` 컬럼 자동 추가, `guards.py` 고침 표시·폼 표·고친 사람
 - `tests/` pytest (가짜 CLI `tests/fake_claude.py`), `scripts/` Windows PowerShell 스크립트, `docs/` 문서
 - 운영 데이터는 `data_dir` (기본은 `solbox/data`이며 커밋하지 않는다. `config.toml` 로 다른 경로를 정할 수 있다): `app.db`, `uploads/`, `knowledge/`, `decks/`, `reports/`(업무 보고 파일), `logs/`, `research_work/`, `intake_work/`(올리기 묶음별 작업 폴더), `models/`(음성 받아쓰기 모델, 백업하지 않음)

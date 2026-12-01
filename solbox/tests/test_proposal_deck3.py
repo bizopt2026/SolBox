@@ -297,3 +297,14 @@ def test_variant_missing_icon_uses_number(tmp_path):
     prs, _ = _variant_deck(tmp_path, s)
     slide = list(prs.slides)[2]
     assert len(_named(slide, "아이콘")) == 1 and len(_named(slide, "아이콘 번호")) == 3
+
+
+# ---------------------------------------------------------------- Task 6: 글 분량 검사
+
+
+def test_gate_text_amount(tmp_path):
+    long = {"kind": "bullets", "title": "긴 장", "key_message": "결론", "bullets": [("가나다라마바사아자차" * 4) + f" {i}" for i in range(5)]}
+    short = {"kind": "bullets", "title": "짧은 장", "key_message": "결론", "bullets": ["항목: 짧은 설명", "항목: 짧은 설명"]}
+    prs, stats = _build(tmp_path, {"title": "t", "slides": [{"kind": "cover", "title": "x"}, long, short]})
+    found = [f for f in stats["quality"] if f["gate"] == "글 분량"]
+    assert [f["slide"] for f in found] == [2] and "자입니다" in found[0]["text"]

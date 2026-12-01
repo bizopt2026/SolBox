@@ -144,9 +144,10 @@ def test_page_numbers_skip_cover(tmp_path):
     build_deck(outline(8, tmp_path), out)
     prs = Presentation(out)
     assert not any(sh.has_text_frame and sh.text_frame.text.strip() == "1" for sh in prs.slides[0].shapes)
-    for i in range(1, 8):
+    for i in range(1, 7):
         nums = [sh.text_frame.text for sh in prs.slides[i].shapes if sh.has_text_frame and sh.text_frame.text.strip() == str(i + 1)]
         assert nums == [str(i + 1)]
+    assert not [sh for sh in prs.slides[7].shapes if sh.name == "쪽 번호"]  # 짙은 마무리는 표지처럼 쪽 번호가 없다 (제안서 스킬 3)
 
 
 def test_empty_outline_raises(tmp_path):
