@@ -435,7 +435,7 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
 
 # ---------------------------------------------------------------- 작성 지침 고르기 (제안서 스킬 1)
 
-SKILL_SELECT_TIMEOUT_S = 90
+SKILL_SELECT_TIMEOUT_S = 180  # 실제 CLI 시범에서 90초를 넘긴 일이 있었다 (2026-12-01)
 MAX_SKILLS = 3
 SKILL_REASON_MAX = 200
 

@@ -367,3 +367,42 @@ def test_gate_cover_fact_numbers(tmp_path):
     _, stats = _build(tmp_path, o)
     found = [f for f in stats["quality"] if f["gate"] == "표지 세 마디"]
     assert len(found) == 1 and "99" in found[0]["text"] and "2" not in found[0]["text"].split(":")[-1].replace("99", "")
+
+
+# ---------------------------------------------------------------- 최종 검토 고침
+
+
+def test_customer_deck_scrubs_cover_facts(tmp_path):
+    o = _cover_outline(cover_facts=[{"value": "bms/1", "label": "projects/3"}, {"value": "2곳", "label": "실증 청사"}])
+    prs, stats = _build(tmp_path, o)
+    texts = [sh.text_frame.text for sh in prs.slides[0].shapes if sh.has_text_frame]
+    assert not [t for t in texts if "bms/1" in t or "projects/3" in t] and stats["removed"] >= 1
+    assert "2곳" in texts
+
+
+def _lum(hex6: str) -> float:
+    r, g, b = (int(hex6[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@pytest.mark.parametrize("count", [3, 4])
+def test_series_colors_distinguishable(count):
+    for colors in (deck._series_colors(count), deck._doughnut_colors(count)):
+        lums = sorted(_lum(str(c)) for c in colors)
+        assert len(colors) == count and min(b - a for a, b in zip(lums, lums[1:])) >= 25, [str(c) for c in colors]
+        assert {str(c) for c in colors} <= deck_gates.PALETTE
+
+
+def test_summary_with_customer_name_kept(tmp_path):
+    o = _cover_outline(subtitle="한빛시청 청사 전력비를 실증으로 먼저 줄입니다")
+    prs, _ = _build(tmp_path, o)
+    assert _text(prs.slides[0], "표지 요약") == "한빛시청 청사 전력비를 실증으로 먼저 줄입니다"
+    for old in ("한빛시청", "한빛시청 · 2026.11", "한빛시청 · 2026. 11. 30.", "한빛시청 · 2026-11-30"):
+        prs, _ = _build(tmp_path, _cover_outline(subtitle=old), name="o.pptx")
+        assert not _named(prs.slides[0], "표지 요약"), old
+
+
+def test_skill_select_timeout_allows_real_cli():
+    from app.ai import proposal_tasks
+
+    assert proposal_tasks.SKILL_SELECT_TIMEOUT_S >= 180  # 실제 CLI 로 90초에 끝나지 않은 일이 있었다 (2026-12-01 시범)

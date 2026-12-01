@@ -49,6 +49,8 @@ BRAND_DEEP = RGBColor(0x1D, 0x1D, 0x1F)  # 큰 숫자
 ACCENT = RGBColor(0xC0, 0x00, 0x00)      # 강조 빨강 1색. 막대·점, 글자는 보조 크기(T_SMALL) 이하의 라벨·고객 줄만
 COMPANY_GREY = RGBColor(0x70, 0x6F, 0x6F)  # 회사 회색
 BRAND_T2 = COMPANY_GREY                  # 여러 계열 그래프의 둘째 단
+SERIES_MID = RGBColor(0x4F, 0x4F, 0x52)  # 도넛 조각 둘째 (흰 글자가 읽히는 어두운 회색 사다리)
+SERIES_LIGHT = RGBColor(0x8E, 0x8E, 0x93)  # 도넛 조각 넷째
 BRAND_T3 = RGBColor(0xA7, 0xA6, 0xA6)
 BRAND_T4 = RGBColor(0xD9, 0xD9, 0xDA)
 BRAND_PALE = RGBColor(0xEE, 0xEE, 0xEF)
@@ -837,6 +839,17 @@ COVER_BAND_H = 0.07
 COVER_FACTS_MAX = 3
 
 
+def _old_subtitle(text: str, name: str) -> bool:
+    """옛 구성안의 표지 부제(`고객명` 또는 `고객명 · 날짜`)인가. 고객 이름이 든 한 줄 요약은 그대로 그린다."""
+    if not name:
+        return False
+    rest = text.strip()
+    if not rest.startswith(name):
+        return False
+    rest = rest[len(name):].strip(" ·|-,/")
+    return not rest or bool(re.fullmatch(r"[0-9]{2,4}[-./년 ]*[0-9]{0,2}[-./월 ]*[0-9]{0,2}[.일 ]*", rest))
+
+
 def _cover_numbers_missing(slides: list[dict]) -> list[str]:
     from app.proposals import cover_fact_numbers_missing  # 순환 참조를 피해 늦게 불러온다
 
@@ -893,7 +906,7 @@ def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_
         _fit_box(slide, COVER_X + 0.4, COVER_LINE_Y, COVER_W - 0.4, 0.3, line, (T_SMALL, T_CAPTION), name="고객 줄", bold=True, color=ACCENT)
     _fit_box(slide, COVER_X, COVER_TITLE_Y, COVER_W, COVER_TITLE_H, _headline_text(data.get("title")), COVER_SIZES, name="표지 제목", bold=True)
     summary = _clean(data.get("subtitle")).strip()
-    if summary and not (name and name in summary):  # 옛 구성안의 "고객명 · 날짜" 부제는 그리지 않는다 (고객 줄과 겹친다)
+    if summary and not _old_subtitle(summary, name):  # 옛 구성안의 "고객명 · 날짜" 부제는 그리지 않는다 (고객 줄과 겹친다)
         _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_W, COVER_SUM_H, summary, (T_H2, T_BODY, T_SMALL), name="표지 요약", color=MUTE, ls=1.15)
     for k, (value, label) in enumerate(cover_facts(data)):
         x = COVER_X + k * COVER_FACT_W
@@ -1369,12 +1382,12 @@ def _series_colors(count: int) -> list:
         return [BRAND]
     if count == 2:
         return [MUTE, BRAND]
-    return [BRAND_DEEP, BRAND, BRAND_T2, BRAND_T3][:count]
+    return [BRAND, BRAND_T2, BRAND_T3, BRAND_T4][:count]  # 회사 회색 명도 사다리 (진 → 연, 서로 잘 갈리게)
 
 
 def _doughnut_colors(count: int) -> list:
     """도넛 조각 색: 둘이면 회색 + 브랜드, 셋·넷이면 진한 블루부터. 조각 위 흰 글자가 읽히도록 옅은 틴트는 쓰지 않는다."""
-    return [MUTE, BRAND] if count == 2 else [BRAND_DEEP, BRAND, BRAND_T2, MUTE][:max(count, 1)]
+    return [MUTE, BRAND] if count == 2 else [BRAND, SERIES_MID, BRAND_T2, SERIES_LIGHT][:max(count, 1)]
 
 
 def _chart_font(font, size: float, face: str, color):
@@ -2194,7 +2207,7 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     out["steps"] = [st for st in steps if isinstance(st, dict) and not has_internal_mark(st.get("name")) and not has_internal_mark(st.get("detail"))]
     removed += len(steps) - len(out["steps"])
     # 시각 자료 장 (베타 AG): 내부 경로가 든 항목은 통째로 뺀다. 그래프의 항목 이름이면 그 자리의 값도 함께 뺀다
-    for key, fields in (("kpis", ("value", "unit", "label", "note")), ("nodes", ("label", "detail", "group"))):
+    for key, fields in (("kpis", ("value", "unit", "label", "note")), ("nodes", ("label", "detail", "group")), ("cover_facts", ("value", "label"))):
         items = _list(out, key)
         out[key] = [i for i in items if isinstance(i, dict) and not any(has_internal_mark(i.get(f)) for f in fields)]
         removed += len(items) - len(out[key])
