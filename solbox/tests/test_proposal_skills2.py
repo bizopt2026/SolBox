@@ -108,3 +108,47 @@ def test_no_logo_no_text_logo(tmp_path):
     for s in list(prs.slides)[1:]:
         assert not _logos(s)
         assert not [sh for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip().lower() in ("kt", "kt engineering")]
+
+
+# ---------------------------------------------------------------- Task 3: 표지 그림 19종
+
+ART_IDS = ("building-energy hvac solar ess power-grid metering-iot telecom-5g fiber datacenter ai-platform "
+           "streetlight smart-city cctv-control road-its railway safety-disaster smart-factory water engineering").split()
+
+
+def test_art_registry():
+    from app import deck_art
+
+    assert deck_art.art_ids() == ART_IDS and deck_art.DEFAULT_ART == "engineering"
+    assert all(a.name.strip() and a.when.strip() for a in deck_art.ARTS)
+
+
+def test_art_files_exist():
+    import re
+
+    from PIL import Image
+
+    from app import deck_art
+
+    for art_id in ART_IDS:
+        svg = deck_art.ART_DIR / f"{art_id}.svg"
+        png = deck_art.art_path(art_id)
+        assert svg.is_file() and png is not None and png.is_file(), art_id
+        assert not re.search("[가-힣]", svg.read_text(encoding="utf-8")), art_id  # 그림에 한국어 글자를 굽지 않는다
+        with Image.open(png) as im:
+            assert im.size == (1640, 2160), art_id
+
+
+def test_clean_art():
+    from app import deck_art
+
+    assert deck_art.clean_art(" Solar ") == "solar"
+    assert deck_art.clean_art("없음") == deck_art.clean_art(None) == deck_art.clean_art("") == "engineering"
+    assert deck_art.art_path("nope") is None
+
+
+def test_prompt_lines():
+    from app import deck_art
+
+    lines = deck_art.prompt_lines().splitlines()
+    assert len(lines) == 19 and lines[0].startswith("- building-energy: ")
