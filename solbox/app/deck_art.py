@@ -1,7 +1,7 @@
 """제안서 표지 그림 (제안서 스킬 2): 표지 오른쪽 면에 넣는 주제별 도면 그림 19종의 목록.
 
 그림은 `app/static/deck_art/<id>.svg`(원본)와 `<id>.png`(PPT 에 넣는 1640×2160 그림)로 함께 담는다. PNG 는 개발용
-`scripts/render_deck_art.py` 가 SVG 에서 만든다 (앱은 SVG 를 읽지 않는다). 화풍은 모두 같다: 짙은 면 + 모눈, 흰·회색 도면선,
+`node scripts/render_deck_art.js` 가 SVG 에서 만든다 (앱은 SVG 를 읽지 않는다). 화풍은 모두 같다: 짙은 면 + 모눈, 흰·회색 도면선,
 빨간 점·점선, 위쪽 작은 영문 라벨, 아래쪽 작은 도표. 그림에 한국어 글자는 넣지 않는다.
 AI 는 구성안을 만들 때 표지 장의 `cover_art` 로 하나를 고르고(`prompt_lines`), 모르는 값은 `DEFAULT_ART` 가 된다.
 """
@@ -41,7 +41,7 @@ ARTS: tuple[Art, ...] = (
     Art("safety-disaster", "안전·재난 감지", "시설물 안전 감시·재난 감지·조기 경보 제안"),
     Art("smart-factory", "스마트팩토리·생산 설비", "공장 생산 설비·스마트팩토리·설비 예지 보전 제안"),
     Art("water", "상하수도·수처리", "상수도·하수도·정수·수처리 설비 제안"),
-    Art("engineering", "엔지니어링 도면 (기본)", "위의 어느 주제에도 딱 맞지 않을 때"),
+    Art("engineering", "엔지니어링·시스템 통합 (기본)", "NW·NI·데이터센터·MEP·SI·플랫폼을 함께 다루는 통합 제안, 또는 위의 어느 주제에도 딱 맞지 않을 때"),
 )
 _BY_ID = {a.id: a for a in ARTS}
 

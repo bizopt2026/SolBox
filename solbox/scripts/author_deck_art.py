@@ -275,14 +275,45 @@ b += [line("M90 760H760", G, 1.5), line("M150 760V690M600 760V690", W, 4)]
 b += [dash("M290 640H340"), dash("M380 700H440"), dash("M600 680H620"), dot(360, 640, 7)]
 ARTS["water"] = frame("WATER · TREATMENT", "".join(b), "RESERVOIR LEVEL", chart_wave(16, 980, 160))
 
-# 19 engineering
-b = [rect(160, 380, 420, 330), line("M160 500H400V710M400 580H580", W, 2), rect(440, 610, 90, 100, G, 1.5)]
-b += [line("M160 350H580", G, 1.5), line("M160 340V360M580 340V360", G, 1.5), word(370, 340, "12 000", 15, G, "middle", 600)]
-b += [line("M610 380V710", G, 1.5), line("M600 380H620M600 710H620", G, 1.5)]
-b += [ring(650, 300, 50, W, 2), line("M650 245V355M595 300H705", G, 1.2), line("M650 300L680 270", R, 2.5)]
-b += [dot(400, 500, 8), dot(160, 380, 6), dash("M400 500L650 300")]
-b += [line("M120 760H700", G, 1.5, 'stroke-dasharray="2 10"')]
-ARTS["engineering"] = frame("ENGINEERING · DESIGN", "".join(b), "PROJECT PROGRESS", chart_rise())
+# 19 engineering — 기본 그림: NW·NI·데이터센터·MEP·SI·플랫폼을 한데 묶는 통합 구성도 (건축 평면도가 아니다)
+def tag(x, y, s):
+    return word(x, y, s, 14, G, "middle", 600)
+b = []
+# 가운데: SI 통합 허브 (두 겹 고리)
+b += [ring(410, 560, 62, R, 3), ring(410, 560, 44, W, 2), word(410, 568, "SI", 26)]
+# 위: 플랫폼 (대시보드 창)
+b += [rect(300, 250, 220, 140), line("M300 280H520", W, 2), dot(318, 265, 4, G), dot(334, 265, 4, G), dot(350, 265, 4, G)]
+b += [f'<rect x="{x}" y="{380 - h}" width="18" height="{h}" fill="{c}"/>' for x, h, c in ((322, 40, M), (352, 62, M), (382, 50, M), (412, 80, R))]
+b += [line("M450 360L475 330L500 342L510 310", W, 2), tag(410, 410, "PLATFORM")]
+# 왼쪽 위: 데이터센터 (랙 두 대)
+for x in (110, 175):
+    b.append(rect(x, 300, 52, 170))
+    b += [line(f"M{x + 8} {y}H{x + 36}", G, 1.5) for y in range(322, 460, 22)]
+    b += [dot(x + 43, y, 3.5, R if (y // 22) % 3 == 0 else "#5A5A5E") for y in range(322, 460, 22)]
+b.append(tag(168, 495, "DATA CENTER"))
+# 오른쪽 위: 네트워크 장비 (스위치 두 단 + 포트)
+for y in (300, 360):
+    b.append(rect(600, y, 140, 40))
+    b += [rect(612 + k * 20, y + 12, 12, 16, G, 1.2) for k in range(5)]
+    b.append(dot(724, y + 20, 5))
+b.append(tag(670, 425, "NETWORK"))
+# 오른쪽 아래: NI (노드 망)
+nodes = [(600, 640), (680, 600), (740, 680), (660, 720), (720, 760)]
+for (x1, y1), (x2, y2) in ((nodes[0], nodes[1]), (nodes[1], nodes[2]), (nodes[0], nodes[3]), (nodes[3], nodes[2]), (nodes[3], nodes[4]), (nodes[2], nodes[4]), (nodes[1], nodes[3])):
+    b.append(line(f"M{x1} {y1}L{x2} {y2}", G, 1.5))
+b += [ring(x, y, 11, W, 2) for x, y in nodes] + [dot(680, 600, 5)]
+b.append(tag(670, 800, "NI"))
+# 왼쪽 아래: MEP (배관·밸브 + 전기 패널 + 팬)
+b += [line("M100 700H260", W, 6), line("M180 700V780", W, 6), f'<path d="M168 688L192 712M192 688L168 712" stroke="{W}" stroke-width="2.5"/>']
+b += [rect(110, 600, 70, 70), f'<path d="M150 610L136 638H150L142 662L164 630H150L158 610Z" fill="{R}"/>']
+b += [ring(230, 630, 28, W, 2)]
+for a in (0, 120, 240):
+    r = math.radians(a)
+    b.append(line(f"M230 630L{230 + 22 * math.cos(r):.1f} {630 + 22 * math.sin(r):.1f}", W, 2))
+b.append(tag(180, 800, "MEP"))
+# 허브로 모이는 연결 (점선 = 통합)
+b += [dash("M410 420V498"), dash("M227 470L360 520"), dash("M600 360L465 525"), dash("M600 640L470 585"), dash("M260 650L350 585")]
+ARTS["engineering"] = frame("ENGINEERING · SYSTEM INTEGRATION", "".join(b), "PROJECT PROGRESS", chart_rise(), ground=False)
 
 OUT.mkdir(parents=True, exist_ok=True)
 for k, svg in ARTS.items():
