@@ -837,6 +837,12 @@ COVER_BAND_H = 0.07
 COVER_FACTS_MAX = 3
 
 
+def _cover_numbers_missing(slides: list[dict]) -> list[str]:
+    from app.proposals import cover_fact_numbers_missing  # 순환 참조를 피해 늦게 불러온다
+
+    return cover_fact_numbers_missing(slides)
+
+
 def cover_facts(data: dict) -> list[tuple[str, str]]:
     """표지 장의 핵심 세 마디 (값, 이름). 빈 값은 빼고 앞에서 3개."""
     out = []
@@ -2345,7 +2351,7 @@ def build_deck(
 
         stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
                                                          logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None),
-                                                         art_missing=art_missing)
+                                                         art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)

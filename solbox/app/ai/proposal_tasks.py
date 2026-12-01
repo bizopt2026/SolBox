@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, ontology
+from app import business_types as bts, deck_art, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
@@ -234,6 +234,13 @@ class Node(BaseModel):
     group: str = ""
 
 
+class CoverFact(BaseModel):
+    """표지 핵심 세 마디 하나: 짧은 값(`2곳`)과 그 이름(`실증 청사`). 제안서 스킬 2."""
+
+    value: str = ""
+    label: str = ""
+
+
 class AISlide(BaseModel):
     """AI 가 채우는 장. 확인을 끝낸 표시는 사용자 몫이라 여기에 없다."""
 
@@ -260,6 +267,8 @@ class AISlide(BaseModel):
     center: str = ""               # hub·cycle 의 가운데 이름
     axis_x: str = ""               # matrix 의 가로축·세로축 이름
     axis_y: str = ""
+    cover_art: str = ""            # kind="cover": 표지 그림 id (`app/deck_art.py`)
+    cover_facts: list[CoverFact] = []  # kind="cover": 핵심 세 마디 (0~3개)
     sources: list[str] = []
     needs_check: list[str] = []
 
@@ -418,7 +427,8 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
         invest_rule=(INVEST_SLIDE_RULE if ontology.BUSINESS_TYPE_INVEST in _types_of(p) or direction.get("business_type") == ontology.BUSINESS_TYPE_INVEST else f"(해당 없음: {josa(_INVEST, '을/를')} 검토하지 않습니다)"),
         conversation=conversation if conversation else "(없음)",
         instruction=_material(instruction) if instruction else "(없음)",
-        subtitle_example="대상 그룹 이름 · 날짜" if is_group(p) else "고객명 · 날짜",
+        subtitle_example="이 제안을 한 문장으로 (예: 예산 편성 전에 효과를 확인하고 전 청사로 넓힙니다)",
+        cover_art_list=deck_art.prompt_lines(),
         skills_section=skills_text,
     )
 

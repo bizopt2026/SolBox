@@ -19,7 +19,12 @@
   </div>
   <div class="fld"><label for="s{{ i }}-title">제목</label><input id="s{{ i }}-title" type="text" name="title" value="{{ f.title }}"></div>
   <div class="fld wide"><label for="s{{ i }}-km">핵심 메시지</label><input id="s{{ i }}-km" type="text" name="key_message" value="{{ f.key_message }}"></div>
-  <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-sub">부제</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
+  <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-sub">한 줄 요약</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
+  <div class="fld" data-kinds="cover"><label for="s{{ i }}-art">표지 그림</label>
+    <select id="s{{ i }}-art" name="cover_art">{% for k, name in cover_arts %}<option value="{{ k }}"{% if k == (f.cover_art or "engineering") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <p class="help">표지 오른쪽에 들어가는 주제 그림입니다.</p></div>
+  <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-facts">핵심 세 마디 (한 줄에 <code>값 | 이름</code>, 3줄까지)</label><textarea id="s{{ i }}-facts" name="cover_facts" rows="3">{{ f.cover_facts }}</textarea>
+    <p class="help">예: <code>2곳 | 실증 청사</code>. 값은 8자, 이름은 10자 안쪽. 본문에 없는 숫자를 쓰면 제안서를 만들 때 품질 검사가 알려 줍니다.</p></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-bul">글머리 (한 줄에 하나)</label><textarea id="s{{ i }}-bul" name="bullets" rows="4">{{ f.bullets }}</textarea></div>
   {% set cur_dtype = f.diagram_type or "layers" %}
   <div data-kinds="kpi" class="fgrid wide">

@@ -1702,6 +1702,7 @@ SLIDE_FORM_LABELS = {
     "columns": "표의 열", "rows": "표의 줄", "steps": "단계", "needs_check": "확인할 점",
     "kpis": "핵심 수치", "chart_type": "그래프 종류", "chart_data": "그래프 값", "unit": "단위", "note": "덧붙이는 말",
     "diagram_type": "도식 종류", "nodes": "도식 항목", "center": "가운데 이름", "axis_x": "가로축", "axis_y": "세로축",
+    "cover_art": "표지 그림", "cover_facts": "핵심 세 마디",
 }
 # 충돌 비교에서 값을 코드 이름으로 바꿀 칸: (대상 유형, 칸) -> 코드 목록
 CONFLICT_CODE_FIELDS = {("solution", "stage"): "stage", ("opportunity", "stage"): "opportunity_stage", ("activity", "kind"): "activity_kind",

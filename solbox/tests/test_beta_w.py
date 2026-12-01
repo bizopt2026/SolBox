@@ -439,7 +439,7 @@ def test_chat_and_outline_prompts_for_group(app, user_client, db, settings, fake
     _run(app, settings)
     prompt = fake_claude.calls()[-1]["stdin"]
     _assert_group_prompt(prompt, c1, c2, bm)
-    assert '"subtitle": "대상 그룹 이름 · 날짜"' in prompt and "고객명 · 날짜" not in prompt
+    assert '"subtitle": "이 제안을 한 문장으로' in prompt and "고객명 · 날짜" not in prompt  # 제안서 스킬 2: 부제는 한 줄 요약 (고객·그룹 이름은 서버가 표지에 넣는다)
 
 
 def test_outline_prompt_for_customer_keeps_customer_subtitle(app, user_client, db, settings, fake_claude):
@@ -449,7 +449,7 @@ def test_outline_prompt_for_customer_keeps_customer_subtitle(app, user_client, d
     fake_claude.set(mode="ok", result=json.dumps(sample_outline(8), ensure_ascii=False))
     user_client.post(f"/proposals/{p.id}/outline")
     _run(app, settings)
-    assert '"subtitle": "고객명 · 날짜"' in fake_claude.calls()[0]["stdin"]
+    assert '"subtitle": "이 제안을 한 문장으로' in fake_claude.calls()[0]["stdin"]  # 제안서 스킬 2: 고객 이름은 서버가 표지 고객 줄에 넣는다
 
 
 # ---- 제안서 (공통 한 벌) ----

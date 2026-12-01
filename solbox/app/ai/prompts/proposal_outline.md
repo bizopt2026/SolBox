@@ -56,7 +56,11 @@ MATERIAL>>>
 
 슬라이드 종류(`kind`)는 아래 아홉 가지만 쓰고, 종류별로 채울 필드는 다음과 같습니다.
 
-- `cover` (표지): `title`, `subtitle`. 맨 앞 한 장만 씁니다.
+- `cover` (표지): `title`, `subtitle`, `cover_art`, `cover_facts`. 맨 앞 한 장만 씁니다.
+  - `title` 은 이 제안의 결론 한 문장(두 줄 안쪽, 마침표 없음), `subtitle` 은 그 결론을 풀어 쓴 한 문장입니다. 고객 이름·날짜는 쓰지 마세요 (서버가 표지에 따로 넣습니다).
+  - `cover_art` 는 표지 오른쪽 그림입니다. 아래 목록에서 이 제안의 주제에 가장 맞는 id 하나를 그대로 쓰세요. 맞는 것이 없으면 `engineering`.
+{{cover_art_list}}
+  - `cover_facts` 는 표지에 크게 보일 핵심 세 마디(0~3개)입니다. `value` 는 8자 안쪽(예: `2곳`, `2주`, `6월 전`), `label` 은 10자 안쪽 이름(예: `실증 청사`). **뒤의 장에 실제로 나오는 내용만** 쓰고, 숫자는 뒤 장에 그대로 있는 값만 쓰세요. 마땅한 것이 없으면 빈 목록.
 - `bullets` (글머리): `title`, `key_message`, `bullets`
 - `two_column` (2단 비교): `title`, `key_message`, `left_title`, `left`, `right_title`, `right`
 - `table` (표): `title`, `key_message`, `columns`, `rows`
@@ -97,7 +101,7 @@ MATERIAL>>>
 ```
 {"title": "제안서 제목",
  "slides": [
-  {"kind": "cover", "title": "제안서 제목", "subtitle": "{{subtitle_example}}"},
+  {"kind": "cover", "title": "결론형 제목", "subtitle": "{{subtitle_example}}", "cover_art": "engineering", "cover_facts": [{"value": "2곳", "label": "실증 청사"}]},
   {"kind": "bullets", "title": "장 제목", "key_message": "결론 한 문장", "bullets": ["내용"], "sources": [], "needs_check": []},
   {"kind": "two_column", "title": "", "key_message": "", "left_title": "", "left": [], "right_title": "", "right": []},
   {"kind": "table", "title": "", "key_message": "", "columns": ["항목", "값"], "rows": [["a", "b"]]},

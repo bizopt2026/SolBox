@@ -634,6 +634,39 @@ def _drop_empty_visual(s: dict) -> None:
             s[key] = ""
 
 
+COVER_FACT_VALUE_MAX, COVER_FACT_LABEL_MAX, COVER_FACTS_MAX = 8, 10, 3
+
+
+def _fact_rows(facts) -> list[dict]:
+    rows = []
+    for f in facts or []:
+        if hasattr(f, "model_dump"):
+            f = f.model_dump()
+        if not isinstance(f, dict):
+            continue
+        value = " ".join(str(f.get("value") or "").split())[:COVER_FACT_VALUE_MAX].strip()
+        label = " ".join(str(f.get("label") or "").split())[:COVER_FACT_LABEL_MAX].strip()
+        if value:
+            rows.append({"value": value, "label": label})
+    return rows
+
+
+def clean_cover_facts(facts, other_slides: list[dict]) -> list[dict]:
+    """AI 가 쓴 표지 핵심 세 마디 정리 (제안서 스킬 2): 공백 정리, 빈 값 버림, 값 8자·이름 10자, 값의 숫자가 다른 장의 고객 글에
+    모두 있어야 남김(자료에 없는 숫자를 표지에 크게 쓰지 않는다), 앞에서 3개. 사람이 폼에서 넣은 값은 이 검사를 거치지 않는다."""
+    allowed = _numbers([t for s in other_slides for t in _visible_texts(s)])
+    return [f for f in _fact_rows(facts) if _numbers([f["value"], f["label"]]) <= allowed][:COVER_FACTS_MAX]
+
+
+def cover_fact_numbers_missing(slides: list[dict]) -> list[str]:
+    """표지 세 마디의 숫자 중 다른 장 글에 없는 것 (품질 검사 경고용)."""
+    if not slides or not isinstance(slides[0], dict) or slides[0].get("kind") != "cover":
+        return []
+    facts = _fact_rows(slides[0].get("cover_facts"))
+    allowed = _numbers([t for s in slides[1:] if isinstance(s, dict) for t in _visible_texts(s)])
+    return sorted(_numbers([t for f in facts for t in (f["value"], f["label"])]) - allowed)
+
+
 def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
     """AI 구성안을 저장용 dict 로 바꾼다. 종류·표·단계·출처를 규칙에 맞게 고치고 빈 항목을 버린다."""
     slides: list[dict] = []
@@ -685,6 +718,14 @@ def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
     if not slides or slides[0]["kind"] != "cover":
         from app.ai.proposal_tasks import Slide  # 순환 참조를 피해 늦게 불러온다
         slides.insert(0, Slide(kind="cover", title=title).model_dump())
+    from app import deck_art
+
+    for k, s in enumerate(slides):  # 표지 칸은 표지에만 (제안서 스킬 2)
+        if k == 0:
+            s["cover_art"] = deck_art.clean_art(s.get("cover_art"))
+            s["cover_facts"] = clean_cover_facts(s.get("cover_facts"), slides[1:])
+        else:
+            s["cover_art"], s["cover_facts"] = "", []
     return {"title": title, "slides": slides}
 
 
@@ -709,7 +750,11 @@ def slide_from_form(kind: str, form) -> dict:
     s["title"], s["key_message"] = text("title"), text("key_message")
     s["sources"], s["needs_check"] = _lines(form.get("sources")), _unique(_lines(form.get("needs_check")))
     if kind == "cover":
+        from app import deck_art
+
         s["subtitle"] = text("subtitle")
+        s["cover_art"] = deck_art.clean_art(text("cover_art"))
+        s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
     elif kind == "bullets":
         s["bullets"] = _lines(form.get("bullets"))
     elif kind == "two_column":
@@ -851,6 +896,8 @@ def slide_to_form(slide: dict) -> dict:
     for r, category in enumerate(slide.get("categories") or []):
         lines.append(" | ".join([str(category), *(number_text((x.get("values") or [])[r]) if r < len(x.get("values") or []) else "" for x in series)]))
     out["chart_data"] = "\n".join(lines)
+    out["cover_art"] = slide.get("cover_art") or ""
+    out["cover_facts"] = "\n".join(_join_cells([str(f.get("value") or ""), str(f.get("label") or "")]) for f in slide.get("cover_facts") or [] if isinstance(f, dict))
     return out
 
 
@@ -1096,6 +1143,7 @@ _COUNT_WORD = re.compile(r"([1-9])\s*(?:단계|가지)")  # "4단계", "3가지"
 def _visible_texts(slide: dict) -> list[str]:
     """고객에게 보이는 글 (출처·확인 항목은 뺀다)."""
     out = [str(slide.get(k) or "") for k in ("title", "key_message", "subtitle", "left_title", "right_title", "unit", "note", "center", "axis_x", "axis_y")]
+    out += [str(f.get(k) or "") for f in slide.get("cover_facts") or [] if isinstance(f, dict) for k in ("value", "label")]  # 표지 세 마디 (제안서 스킬 2)
     for key in ("bullets", "left", "right", "columns", "categories"):
         out += [str(v) for v in slide.get(key) or []]
     out += [str(c) for row in slide.get("rows") or [] for c in row]

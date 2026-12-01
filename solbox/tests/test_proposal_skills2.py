@@ -283,3 +283,87 @@ def test_route_passes_team_and_company(user_client, db, settings, tmp_path):
     prs = Presentation(str(settings.decks_dir / str(p.id) / p.deck_name))
     assert _text(prs.slides[0], "제안 부서") == "제안  kt engineering 에너지사업팀"
     assert _text(prs.slides[0], "고객 줄").startswith(p.customer.name + " 귀중 · ")
+
+
+# ---------------------------------------------------------------- Task 5: AI 가 채우는 표지 칸·편집 폼·검사
+
+import json  # noqa: E402
+
+from app.ai.queue import process_next  # noqa: E402
+from app.proposals import clean_cover_facts  # noqa: E402
+from tests.conftest import refining_proposal  # noqa: E402
+
+BODY = [{"kind": "bullets", "title": "범위", "bullets": ["청사 2곳 실증", "설치 2주"]}]
+
+
+def test_clean_cover_facts():
+    facts = [{"value": " 2곳 ", "label": "실증 청사"}, {"value": "30%", "label": "절감"}, {"value": "6월 전", "label": "결과 보고"},
+             {"value": "", "label": "빈 값"}, {"value": "조달 등록", "label": "구매 방식이 아주 긴 이름입니다"}, {"value": "2주", "label": "설치"}]
+    out = clean_cover_facts(facts, BODY)
+    assert out == [{"value": "2곳", "label": "실증 청사"}, {"value": "조달 등록", "label": "구매 방식이 아주"}, {"value": "2주", "label": "설치"}]
+
+
+def test_clean_cover_facts_value_cut():
+    assert clean_cover_facts([{"value": "가나다라마바사아자차", "label": "이름"}], BODY)[0]["value"] == "가나다라마바사아"
+
+
+def test_clean_outline_cover_fields(tmp_path):
+    from app.ai.proposal_tasks import Outline
+    from app.proposals import clean_outline
+
+    o = sample_outline(8)
+    o["slides"][0] = {"kind": "cover", "title": "제목", "cover_art": "UNKNOWN", "cover_facts": [{"value": "99%", "label": "절감"}]}
+    o["slides"][2] = {**o["slides"][2], "cover_art": "solar", "cover_facts": [{"value": "1", "label": "x"}]}
+    out = clean_outline(Outline.model_validate(o), tmp_path)
+    assert out["slides"][0]["cover_art"] == "engineering" and out["slides"][0]["cover_facts"] == []
+    assert out["slides"][2]["cover_art"] == "" and out["slides"][2]["cover_facts"] == []
+
+
+def test_outline_prompt_lists_art(app, user_client, db, settings, fake_claude):
+    p = refining_proposal(db, settings)
+    fake_claude.set(mode="ok", result=json.dumps(sample_outline(8), ensure_ascii=False))
+    user_client.post(f"/proposals/{p.id}/outline", data={"instruction": ""})
+    process_next(app.state.session_factory, app.state.runner, settings)
+    stdin = fake_claude.calls()[0]["stdin"]
+    assert all(f"- {a}: " in stdin for a in ART_IDS) and "cover_facts" in stdin and "고객명 · 날짜" not in stdin
+
+
+def test_review_counts_cover_facts():
+    from app.proposals import accept_review
+
+    draft = sample_outline(8)
+    reviewed = json.loads(json.dumps(draft))
+    reviewed["slides"][0]["cover_facts"] = [{"value": "77%", "label": "절감"}]
+    accepted, why = accept_review(draft, reviewed)
+    assert accepted is None and "77" in why
+
+
+def test_form_cover_facts_parsing():
+    from app.proposals import slide_from_form, slide_to_form
+
+    s = slide_from_form("cover", {"title": "t", "cover_art": "water", "cover_facts": "2곳 | 실증 청사\n\n6월 전\nA|B\nC|D"})
+    assert s["cover_art"] == "water"
+    assert s["cover_facts"] == [{"value": "2곳", "label": "실증 청사"}, {"value": "6월 전", "label": ""}, {"value": "A", "label": "B"}]
+    form = slide_to_form(s)
+    assert form["cover_art"] == "water" and form["cover_facts"] == "2곳 | 실증 청사\n6월 전\nA | B"
+    assert slide_from_form("cover", {"title": "t", "cover_art": "nope"})["cover_art"] == "engineering"
+
+
+def test_form_cover_art_saved(user_client, db, settings):
+    p = outlined_proposal(db, settings)
+    page = user_client.get(f"/proposals/{p.id}/outline?open=0").text
+    assert 'name="cover_art"' in page and "태양광 발전" in page and 'name="cover_facts"' in page
+    r = user_client.post(f"/proposals/{p.id}/outline/slides/0", data={"kind": "cover", "title": "새 제목", "cover_art": "solar", "cover_facts": "99% | 절감"},
+                         follow_redirects=False)
+    assert r.status_code == 303
+    db.refresh(p)
+    assert p.outline["slides"][0]["cover_art"] == "solar" and p.outline["slides"][0]["cover_facts"] == [{"value": "99%", "label": "절감"}]
+    page = user_client.get(f"/proposals/{p.id}/outline?open=0").text
+    assert '<option value="solar" selected>' in page
+
+
+def test_gate_cover_fact_numbers(tmp_path):
+    o = _cover_outline(cover_facts=[{"value": "99%", "label": "절감"}, {"value": "2곳", "label": "실증"}])
+    _, stats = _build(tmp_path, o)
+    found = [f for f in stats["quality"] if f["gate"] == "표지 세 마디"]
+    assert len(found) == 1 and "99" in found[0]["text"] and "2" not in found[0]["text"].split(":")[-1].replace("99", "")

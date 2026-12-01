@@ -71,6 +71,7 @@ def test_form_round_trip():
     full = [Slide.model_validate(x).model_dump() for x in slides]
     full[1].update(key_message="핵심", sources=["solutions/1/card.md", "a/b.md"], needs_check=["확인1", "확인2"])
     full[2].update(left=["a", "b"], right=["c"])
+    full[0].update(cover_art="solar", cover_facts=[{"value": "2곳", "label": "실증 청사"}])  # 표지 칸 (제안서 스킬 2)
     kinds = {s["kind"] for s in full}
     assert kinds == {"cover", "bullets", "two_column", "table", "steps", "closing"}
     for s in full:
