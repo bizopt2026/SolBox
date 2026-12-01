@@ -224,6 +224,10 @@ def _check_colors(slide_no: int, root, out: list[dict]):
         out.append(_finding("warn", "#14-W 팔레트 밖 중립색", slide_no, "승인 팔레트 밖의 색이 있습니다: " + ", ".join(other)))
 
 
+DESIGNED_LINES = {"다음 단계 시기", "아이콘 원"}  # 테두리가 디자인인 도형 (짙은 마무리의 시기 칸, 흰 원 + 테두리 아이콘): #9 에서 뺀다
+DESIGNED_BARS = {"카드 머리 선"}  # 위험 카드 왼쪽 강조 선 (시안 8번): #15 에서 뺀다
+
+
 def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list[dict]):
     slide_w, slide_h, tol = deck.SLIDE_W, deck.SLIDE_H, 0.01
     ids = [s.id for s in shapes]
@@ -279,19 +283,20 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
                     out.append(_finding("error", "#28-b 세로 가운데 아님", slide_no, "세로 가운데 정렬이 아닌 표 칸이 있습니다"))
                     break
     # 카드 라인 (#9): 카드는 선 없이 그림자만
-    lined = [s for s in shapes if s.tag == "sp" and s.el.find("p:spPr/a:ln/a:solidFill", _NS) is not None]
+    lined = [s for s in shapes if s.tag == "sp" and s.name not in DESIGNED_LINES and s.el.find("p:spPr/a:ln/a:solidFill", _NS) is not None]
     if lined:
         out.append(_finding("warn", "#9 카드 라인", slide_no, f"테두리 선이 있는 도형이 {len(lined)}개 있습니다. 카드는 선 없이 그림자만 씁니다"))
     # 세로 컬러바 (#15): 폭 0.15 미만, 높이 1 이상인 면 도형
-    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1]
+    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1 and s.name not in DESIGNED_BARS]
     if bars:
         out.append(_finding("warn", "#15 세로 컬러바", slide_no, "카드 옆 세로 색 띠로 보이는 도형이 있습니다"))
     # 좌우 라인 정렬 (#21): 큰 카드의 좌우 끝은 공통 마진(0.422 / 12.912)에 맞춘다
+    agenda = any(s.name == "목차" for s in shapes)  # 목차는 왼쪽 짙은 면 + 번호 타일 색 사다리로 그린 장 (시안 2번)
     cards = [s for s in shapes if s.tag == "sp" and s.geom == "roundRect" and s.w >= 2.5]
-    if cards and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
+    if cards and not agenda and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
         out.append(_finding("warn", "#21 좌우 라인 정렬", slide_no, "카드의 좌우 끝이 공통 마진과 어긋납니다"))
     fills = {c.get("val") for s in shapes if s.tag == "sp" for c in s.el.findall("p:spPr/a:solidFill/a:srgbClr", _NS)}
-    if len(fills) > 5:
+    if len(fills) > 5 and not agenda:
         out.append(_finding("warn", "면 색 5종 초과", slide_no, f"한 장에 면 색이 {len(fills)}종입니다 (5종까지)"))
 
 

@@ -2289,15 +2289,15 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
 
 DIVIDER_MIN_BODY = 12      # 본문 장(표지·마무리 제외)이 이만큼 이상이면 섹션 간지를 넣는다
 DIVIDER_ARTS = ("smart-city", "datacenter", "road-its", "building-energy", "ai-platform", "fiber", "safety-disaster", "water")
-AGENDA_LADDER = None       # 목차 번호 타일 색 (그릴 때 정한다: 아래 _agenda_colors)
 
 
 def _agenda_colors() -> list:
     return [BRAND_DEEP, BRAND, SERIES_MID, ACCENT, COMPANY_GREY, BRAND_T3, BRAND_T4]
 
 
-def deck_sections(outline: dict, slides: list[dict]) -> list[dict]:
-    """덱의 섹션 목록 [{name, summary}]: 구성안 맨 위 `sections`, 없으면 장의 섹션이 처음 나온 순서. 핵심 요약은 넣지 않는다."""
+def deck_sections(outline: dict, slides: list[dict], audience: str = "internal") -> list[dict]:
+    """덱의 섹션 목록 [{name, summary}]: 구성안 맨 위 `sections` 순서에 장에만 있는 섹션을 처음 나온 순서로 더한다.
+    핵심 요약과 본문 장이 하나도 없는 섹션은 넣지 않는다. 고객용은 내부 경로가 든 이름·요약을 뺀다 (목차·간지에 보인다)."""
     from app.ontology import SUMMARY_SECTION
 
     named = [x for x in (outline or {}).get("sections") or [] if isinstance(x, dict) and _clean(x.get("name")).strip()]
@@ -2308,6 +2308,10 @@ def deck_sections(outline: dict, slides: list[dict]) -> list[dict]:
         if name and name != SUMMARY_SECTION and name not in seen and s.get("kind") not in ("cover", "closing"):
             out.append({"name": name, "summary": ""})
             seen.add(name)
+    used = {_clean(s.get("section")).strip() for s in slides if s.get("kind") not in ("cover", "closing")}
+    out = [x for x in out if x["name"] in used]
+    if audience == "customer":
+        out = [{**x, "summary": "" if has_internal_mark(x["summary"]) else x["summary"]} for x in out if not has_internal_mark(x["name"])]
     return out
 
 
@@ -2320,7 +2324,7 @@ def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cov
     index = {s["name"]: i for i, s in enumerate(sections)}
     out: list[dict] = []
     agenda = {"kind": "_agenda", "sections": sections}
-    placed, last = False, None
+    placed, shown = False, set()
     with_dividers = body_count >= DIVIDER_MIN_BODY
     for page in pages:
         name = _clean(page.get("section")).strip()
@@ -2329,10 +2333,10 @@ def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cov
             placed = True
         if name in index:
             page = {**page, "_section_label": f"{index[name] + 1:02d}  {name}"}
-            if with_dividers and name != last:
+            if with_dividers and name not in shown:  # 장을 옮겨 섹션이 다시 나와도 간지는 섹션마다 한 번
                 arts = [a for a in DIVIDER_ARTS if a != cover_art] or list(DIVIDER_ARTS)
                 out.append({"kind": "_divider", "no": index[name] + 1, "section": name, "summary": sections[index[name]]["summary"], "art": arts[index[name] % len(arts)]})
-            last = name
+            shown.add(name)
         elif name == SUMMARY_SECTION:
             page = {**page, "_section_label": SUMMARY_SECTION}
         out.append(page)
@@ -2392,6 +2396,9 @@ def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
     return path is not None
 
 
+CLOSING_PILL_CHARS = 8  # 둥근 칸(0.9인치)에 들어가는 시기 글자 수
+
+
 def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[str], cover_art: str, art_dir: Path | None = None) -> bool:
     """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "NEXT STEPS" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
     from app import deck_art
@@ -2411,10 +2418,16 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
     _fit_box(slide, COVER_X, 2.1, 6.4, 1.3, _headline_text(data.get("title")), (T_DISPLAY, T_H1), name="대제목", bold=True, color=WHITE)
     y = 3.65
     for k, item in enumerate(_list(data, "bullets")[:5]):
+        if y + 0.4 > 6.45:  # 연락처 줄(6.55)과 겹치지 않게
+            break
         text, _, when = _clean(item).partition(":")
         num = _textbox(slide, COVER_X, y, 0.55, 0.38, name="다음 단계 번호")
         _write(num.text_frame.paragraphs[0], f"{k + 1:02d}", T_SMALL, bold=True, color=ACCENT)
         _fit_box(slide, COVER_X + 0.6, y + 0.02, 4.6, 0.36, text.strip(), (T_BODY, T_SMALL), name="다음 단계", color=WHITE)
+        if len(when.strip()) > CLOSING_PILL_CHARS:  # 시기가 아니라 설명: 둥근 칸 대신 할 일 아래 작은 글
+            _fit_box(slide, COVER_X + 0.6, y + 0.36, 5.6, 0.28, when.strip(), (T_CAPTION,), name="다음 단계 설명", color=COVER_LABEL)
+            y += 0.68
+            continue
         if when.strip():
             pill = _rect(slide, COVER_X + 5.3, y + 0.05, 0.9, 0.28, COVER_BG, shape=MSO_SHAPE.ROUNDED_RECTANGLE, name="다음 단계 시기")
             pill.line.color.rgb = COVER_RULE
@@ -2537,7 +2550,7 @@ def build_deck(
     cover_art = next((s.get("cover_art") for s in slides if s.get("kind") == "cover"), "") or ""
     facts = next((cover_facts(s) for s in slides if s.get("kind") == "cover"), [])
     pages = [{**pg, "_facts": facts} if pg.get("variant") == "summary_flow" else pg for pg in pages]  # 핵심 요약 흐름의 숫자 띠 = 표지 세 마디
-    pages = _arrange_pages(pages, deck_sections(outline, slides), sum(1 for s in slides if s.get("kind") not in ("cover", "closing")), cover_art)
+    pages = _arrange_pages(pages, deck_sections(outline, slides, audience), sum(1 for s in slides if s.get("kind") not in ("cover", "closing")), cover_art)
     image = load_background(background)
     logo_data = load_logo(logo)
     small_data = load_logo(logo_small) if logo_small else None

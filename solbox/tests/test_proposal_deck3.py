@@ -254,6 +254,11 @@ def _variant_deck(tmp_path, *slides, name="v.pptx", facts=None):
     return _build(tmp_path, o, name=name)
 
 
+def _by_title(prs, title):
+    """제목으로 장을 찾는다 (쓰인 섹션이 없으면 목차가 빠져 장 번호가 달라진다)."""
+    return next(s for s in prs.slides if title in _texts(s))
+
+
 def _inside(sh):
     return sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= int(13.334 * EMU) and sh.top + sh.height <= int(7.501 * EMU)
 
@@ -261,17 +266,18 @@ def _inside(sh):
 @pytest.mark.parametrize("variant", list(VARIANT_SLIDES))
 def test_variant_drawn(tmp_path, variant):
     prs, stats = _variant_deck(tmp_path, VARIANT_SLIDES[variant])
-    slide = list(prs.slides)[2]  # 표지 → 목차 → 이 장
+    slide = _by_title(prs, VARIANT_SLIDES[variant]["title"])  # 표지 → (목차) → 이 장
     assert _named(slide, f"모양 {variant}"), [sh.name for sh in slide.shapes]
     assert all(_inside(sh) for sh in slide.shapes)
     if variant in ("icon_cards", "risk_cards", "roadmap", "hex", "ring", "summary_flow"):
         assert len([sh for sh in slide.shapes if sh.name == "아이콘"]) >= 3
-    assert not [f for f in stats["quality"] if f["level"] == "error" and f["slide"] == 3], stats["quality"]
+    number = list(prs.slides).index(slide) + 1
+    assert not [f for f in stats["quality"] if f["level"] == "error" and f["slide"] == number], stats["quality"]
 
 
 def test_summary_flow_strip_uses_cover_facts(tmp_path):
     prs, _ = _variant_deck(tmp_path, VARIANT_SLIDES["summary_flow"])
-    slide = list(prs.slides)[2]
+    slide = _by_title(prs, VARIANT_SLIDES["summary_flow"]["title"])
     assert [sh.text_frame.text for sh in _named(slide, "숫자 띠 값")] == ["4회", "3곳"]
 
 
@@ -308,3 +314,13 @@ def test_gate_text_amount(tmp_path):
     prs, stats = _build(tmp_path, {"title": "t", "slides": [{"kind": "cover", "title": "x"}, long, short]})
     found = [f for f in stats["quality"] if f["gate"] == "글 분량"]
     assert [f["slide"] for f in found] == [2] and "자입니다" in found[0]["text"]
+
+
+def test_dark_closing_long_detail_not_pill(tmp_path):
+    """콜론 뒤가 시기가 아니라 긴 설명이면 둥근 칸에 넣지 않고 할 일 아래 작은 글로 쓴다 (실제 AI 출력: 칸 밖으로 넘쳐 그림 위에 겹침)."""
+    o = _sectioned(6)
+    o["slides"][-1] = {**o["slides"][-1], "bullets": ["범위 결정: 추진 범위와 사업방식 협의", "진단 착수: 1월"]}
+    prs, _ = _build(tmp_path, o)
+    last = list(prs.slides)[-1]
+    assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["1월"]
+    assert [sh.text_frame.text for sh in _named(last, "다음 단계 설명")] == ["추진 범위와 사업방식 협의"]

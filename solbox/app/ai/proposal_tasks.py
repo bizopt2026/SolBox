@@ -653,8 +653,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
     new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
-    if not new.get("section"):
-        new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (AI 가 비우면 원래 섹션)
+    new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI 가 이 장을 다른 자리의 종류(마무리)로 썼습니다. 다시 시도하세요." if not closing else "마무리 장을 다른 종류로 썼습니다. 다시 시도하세요.")
     slides[index] = keep_checked(base, new)

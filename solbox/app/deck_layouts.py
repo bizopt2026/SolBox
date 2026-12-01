@@ -40,13 +40,32 @@ def fits(slide: dict) -> bool:
         return False
     if v == "comparison":
         cols, rows = D._list(slide, "columns"), D._list(slide, "rows")
-        return 3 <= len(cols) <= 4 and 2 <= len(rows) <= 7
+        if not (3 <= len(cols) <= 4 and 2 <= len(rows) <= 7):
+            return False
+        avail = D.BODY_BOTTOM - D._body_top(slide) - COMPARISON_HEAD_H  # 결론 띠가 자라면 조금 더 좁지만 어림으로 충분하다
+        return _comparison_row_need(slide) <= min(COMPARISON_ROW_MAX, avail / len(rows))
     if v == "ring" and slide.get("diagram_type") != "hub":
         return False
     if v == "risk_cards" and len(D._list(slide, "right")) < len(D._list(slide, "left")):
         return False
     lo, hi = LIMITS[v]
     return lo <= len(_items(slide)) <= hi
+
+
+COMPARISON_HEAD_H = 0.5   # 비교표 머리 행 높이
+COMPARISON_ROW_MAX = 1.0  # 비교표 행 높이 상한 (본문을 채우되 이보다 늘리지 않는다)
+
+
+def _comparison_widths(n_c: int) -> list[float]:
+    first_w = min(3.2, D.CONTENT_W * 0.3)
+    return [first_w] + [(D.CONTENT_W - first_w) / (n_c - 1)] * (n_c - 1)
+
+
+def _comparison_row_need(slide: dict) -> float:
+    """비교표 본문 행 하나에 필요한 높이 (가장 긴 칸 기준, 칸 여백 0.15 양쪽)."""
+    widths = _comparison_widths(len(D._list(slide, "columns")))
+    lines = max((D._est_lines(c, D.T_BODY, w - 0.3) for r in D._list(slide, "rows") for c, w in zip(r, widths)), default=1)
+    return lines * D._line_h(D.T_BODY, 1.0) + 0.2
 
 
 def _split(item: str) -> tuple[str, str]:
@@ -178,16 +197,14 @@ def _draw_comparison(slide, data, top, bottom):
     rows = [[D._clean(c).replace("–", "-").replace("—", "-") for c in r] for r in D._list(data, "rows")]  # 줄표 대신 하이픈 (문구 규칙 #1)
     n_c, n_r = len(cols), len(rows) + 1
     _marker(slide, "comparison", D.MARGIN, top, D.CONTENT_W, bottom - top)
-    height = min(bottom - top, 0.5 + 1.0 * len(rows))  # 본문 높이를 채우되 행 높이는 1in 까지
+    height = min(bottom - top, COMPARISON_HEAD_H + COMPARISON_ROW_MAX * len(rows))  # 본문 높이를 채우되 행 높이는 1in 까지 (넘치는 글은 fits 가 막는다)
     shape = slide.shapes.add_table(n_r, n_c, Inches(D.MARGIN), Inches(top), Inches(D.CONTENT_W), Inches(height))
     shape.name = "비교표"
     table = shape.table
-    first_w = min(3.2, D.CONTENT_W * 0.3)
-    rest_w = (D.CONTENT_W - first_w) / (n_c - 1)
-    widths = [first_w] + [rest_w] * (n_c - 1)
+    widths = _comparison_widths(n_c)
     for c, w in enumerate(widths):
         table.columns[c].width = Inches(w)
-    head_h = 0.5
+    head_h = COMPARISON_HEAD_H
     row_h = (height - head_h) / len(rows)
     table.rows[0].height = Inches(head_h)
     for r in range(1, n_r):
@@ -280,17 +297,17 @@ def _draw_hex(slide, data, top, bottom):
             tf.paragraphs[0].alignment = PP_ALIGN.CENTER
             D._write(tf.paragraphs[0], str(i + 1), D.T_H2, bold=True, color=D.WHITE)
         vy = hy + hh + 0.25
-        box = D._textbox(slide, cx - w / 2 + 0.15, vy, w - 0.3, 0.6, name="배지 값")
+        box = D._textbox(slide, cx - w / 2 + 0.15, vy, w - 0.3, 0.72, name="배지 값")  # T_DISPLAY 한 줄 높이
         p = box.text_frame.paragraphs[0]
         p.alignment = PP_ALIGN.CENTER
         D._write(p, D._clean(k.get("value")), D.T_DISPLAY if len(D._clean(k.get("value"))) <= 5 else D.T_H1, bold=True, color=D.BRAND_DEEP)
         unit = D._clean(k.get("unit")).strip()
         if unit:
             D._write(p, " " + unit, D.T_H2, bold=True, color=D.BRAND_DEEP)
-        lb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 0.7, w - 0.3, 0.36, k.get("label"), (D.T_H2, D.T_BODY), name="배지 이름", bold=True)
+        lb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 0.78, w - 0.3, 0.36, k.get("label"), (D.T_H2, D.T_BODY), name="배지 이름", bold=True)
         lb.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
         if D._clean(k.get("note")).strip():
-            nb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 1.08, w - 0.3, max(0.3, bottom - (vy + 1.12)), k.get("note"), (D.T_SMALL, D.T_CAPTION), name="배지 설명", color=D.MUTE)
+            nb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 1.16, w - 0.3, max(0.3, bottom - (vy + 1.2)), k.get("note"), (D.T_SMALL, D.T_CAPTION), name="배지 설명", color=D.MUTE)
             nb.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
 
 

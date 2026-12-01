@@ -137,9 +137,12 @@ def save_slide(
     if (index == 0) != (kind == "cover"):
         raise HTTPException(status_code=400, detail="표지는 첫 장만 쓸 수 있고, 첫 장은 표지여야 합니다.")
     try:
-        slides[index] = keep_checked(slides[index], slide_from_form(kind, {name: values[name] for name in FIELDS}))
+        new = slide_from_form(kind, {name: values[name] for name in FIELDS})
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from None
+    if kind == "closing" and slides[index].get("kind") == "closing":
+        new["variant"] = slides[index].get("variant") or ""  # 마무리 모양(짙은 마무리)은 폼에 칸이 없다: 옛 장의 모양을 지킨다
+    slides[index] = keep_checked(slides[index], new)
     save_outline(db, p, slides)
     return _back(p, index, notice="slide_saved")
 

@@ -799,7 +799,7 @@ def slide_from_form(kind: str, form) -> dict:
 
     s = Slide(kind=kind).model_dump()
     s["title"], s["key_message"] = text("title"), text("key_message")
-    s["section"] = " ".join(text("section").split())[:20]
+    s["section"] = " ".join(text("section").split())[:20] if kind not in ("cover", "closing") else ""  # 표지·마무리는 섹션이 없다
     s["variant"] = clean_variant(kind, form.get(f"variant_{kind}")) if kind != "closing" else ""
     s["icons"] = clean_icons(str(form.get("icons") or "").splitlines())
     s["sources"], s["needs_check"] = _lines(form.get("sources")), _unique(_lines(form.get("needs_check")))
@@ -1198,6 +1198,11 @@ _REVIEW_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _COUNT_WORD = re.compile(r"([1-9])\s*(?:단계|가지)")  # "4단계", "3가지": 초안의 항목 수를 센 말이라 새 수치로 보지 않는다
 
 
+def _section_texts(outline: dict) -> list[str]:
+    """목차·간지에 보이는 섹션 이름과 요약 (제안서 스킬 3)."""
+    return [str(x.get(k) or "") for x in outline.get("sections") or [] if isinstance(x, dict) for k in ("name", "summary")]
+
+
 def _visible_texts(slide: dict) -> list[str]:
     """고객에게 보이는 글 (출처·확인 항목은 뺀다)."""
     out = [str(slide.get(k) or "") for k in ("title", "key_message", "subtitle", "left_title", "right_title", "unit", "note", "center", "axis_x", "axis_y")]
@@ -1263,8 +1268,8 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     if not slides:
         return None, "검토본에 슬라이드가 없습니다"
     draft_slides = draft.get("slides") or []
-    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)])
-    new = sorted(_numbers([t for s in slides for t in _visible_texts(s)]) - allowed)
+    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)] + _section_texts(draft))
+    new = sorted(_numbers([t for s in slides for t in _visible_texts(s)] + _section_texts(reviewed)) - allowed)
     if new:
         return None, "초안에 없는 숫자가 들어갔습니다: " + ", ".join(new[:5])
     draft_sources = {src for s in draft_slides for src in s.get("sources") or []}
