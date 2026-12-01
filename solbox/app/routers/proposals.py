@@ -28,7 +28,7 @@ from app.knowledge import KnowledgeMirror, get_mirror, safe_name
 from app.main import render
 from app.models import BM, Customer, Opportunity, Project, Proposal, ProposalMessage, Solution, User
 from app.proposals import (
-    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, is_group, normalize_group_name, open_section, reset_for_new_direction,
+    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, resync_objects, search_by_name, submitted_fields, sort_rows
@@ -516,6 +516,12 @@ def build(
         raise HTTPException(status_code=400, detail="구성안이 없습니다.")
     if _is_busy(p):
         raise HTTPException(status_code=400, detail=DECK_BUSY)
+    if outline_is_legacy(p.outline) and request.app.state.settings.ai_worker_enabled:
+        # 새 양식(목차·섹션·장 모양·아이콘)은 구성안에 적힌 값으로 그려진다. 옛 구성안으로 PPT 만 다시 만들면 옛 모양 그대로이므로 구성안부터 새 양식으로 다시 만든다 (끝나면 "PPT 만들기"를 다시 누른다)
+        instruction = "이전 구성안의 주제와 흐름을 이어서, 새 양식(섹션·장 모양·아이콘)으로 다시 구성합니다."
+        if start_job(db, p, "proposal_outline", user, {"instruction": instruction}) is None:
+            return notices.redirect(f"/proposals/{p.id}", "busy")
+        return notices.redirect(f"/proposals/{p.id}#outline", "deck_restyle")
     folder = request.app.state.settings.decks_dir / str(p.id)
     now = datetime.now()
     name = f"deck-{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}.pptx"

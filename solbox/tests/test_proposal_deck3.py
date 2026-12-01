@@ -324,3 +324,40 @@ def test_dark_closing_long_detail_not_pill(tmp_path):
     last = list(prs.slides)[-1]
     assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["1월"]
     assert [sh.text_frame.text for sh in _named(last, "다음 단계 설명")] == ["추진 범위와 사업방식 협의"]
+
+
+# ---------------------------------------------------------------- 옛 구성안으로 PPT 를 다시 만들 때 새 양식 적용
+
+
+def test_outline_is_legacy_detects_pre_deck3_outline():
+    from app.proposals import outline_is_legacy
+
+    slides = [{"kind": "cover", "title": "t"}, {"kind": "bullets", "title": "b", "section": "", "variant": ""}]
+    assert outline_is_legacy({"slides": slides})
+    assert outline_is_legacy({"slides": slides + [{"kind": "closing", "title": "c", "variant": "dark"}]})  # 정리가 늘 다는 마무리 모양은 보지 않는다
+    assert not outline_is_legacy({"slides": slides, "sections": [{"name": "과제", "summary": ""}]})
+    assert not outline_is_legacy({"slides": [slides[0], {**slides[1], "section": "과제"}]})
+    assert not outline_is_legacy({"slides": [slides[0], {**slides[1], "variant": "icon_cards"}]})
+    assert not outline_is_legacy(None) and not outline_is_legacy({"slides": []})
+
+
+def test_rebuild_of_legacy_outline_restarts_outline_with_new_style(user_client, db, settings, worker_on):
+    from app.models import AIJob
+
+    p = outlined_proposal(db, settings)
+    assert all(not s.get("section") and (not s.get("variant") or s["kind"] == "closing") for s in p.outline["slides"])
+    r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
+    assert r.status_code == 303 and "notice=deck_restyle" in r.headers["location"]
+    db.refresh(p)
+    assert not p.deck_name  # 옛 모양 PPT 를 만들지 않았다
+    job = db.query(AIJob).filter_by(kind="proposal_outline").one()
+    assert p.active_job_id == job.id
+
+
+def test_rebuild_of_new_style_outline_builds_deck(user_client, db, settings, worker_on):
+    p = outlined_proposal(db, settings)
+    p.outline = {**p.outline, "sections": [{"name": "과제", "summary": ""}]}
+    p.outline["slides"][1]["section"] = "과제"
+    db.commit()
+    r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
+    assert "notice=deck_built" in r.headers["location"]

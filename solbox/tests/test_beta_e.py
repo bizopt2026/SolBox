@@ -184,7 +184,7 @@ AI_POSTS = {
     "/bms/{bm_id}/ideas",  # 사업기획 (2026-11-27): 신규 사업 AI 안 다시 만들기
 }
 # 처리기가 꺼져 있으면 일은 하되 작업을 넣지 않는 라우트 (알림으로 알린다)
-AI_KEEPS = {"/intake", "/proposals", "/reports/{report_id}/confirm", "/bm-lab"}  # /bm-lab: 꺼져 있으면 신규 사업만 등록  # 업무 보고 확정: 꺼져 있으면 AI 보고 문구를 넣지 않고 기본 문장 그대로
+AI_KEEPS = {"/intake", "/proposals", "/reports/{report_id}/confirm", "/bm-lab", "/proposals/{proposal_id}/deck"}  # /deck: 옛 형식 구성안이면 구성안을 새 양식으로 다시 만들고, 꺼져 있으면 옛 모양 PPT 를 그대로 만든다  # /bm-lab: 꺼져 있으면 신규 사업만 등록  # 업무 보고 확정: 꺼져 있으면 AI 보고 문구를 넣지 않고 기본 문장 그대로
 JOB_MAKERS = ("enqueue(", "start_job(", "start_analysis(", "start_run(", "AIJob(", "_start(")
 
 

@@ -174,7 +174,7 @@ POST_NOTICES = {
     "/admin/system/update/check": "update_checked", "/admin/system/update/apply": "(진행 화면 /admin/system/update/progress 으로 이동)",
     "/proposals": "created, created_ai_off", "/proposals/{proposal_id}/directions": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/select": "direction_selected, busy",
     "/proposals/{proposal_id}/chat": "ai_off, (대화창에 내 글이 바로 보임)", "/proposals/{proposal_id}/chat/retry": "ai_off, (대화창에 진행이 보임)",
-    "/proposals/{proposal_id}/outline": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/deck": "deck_built", "/proposals/{proposal_id}/target": "target_saved",
+    "/proposals/{proposal_id}/outline": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/deck": "deck_built, deck_restyle", "/proposals/{proposal_id}/target": "target_saved",
     "/proposals/{proposal_id}/delete": "deleted",
     "/proposals/{proposal_id}/outline/slides/{index}": "slide_saved", "/proposals/{proposal_id}/outline/slides/{index}/check": "(칸 하나만 바뀌는 확인 표시: 알림 없음)",
     "/proposals/{proposal_id}/outline/slides/{index}/check-all": "(칸 하나만 바뀌는 확인 표시: 알림 없음)", "/proposals/{proposal_id}/outline/slides/{index}/delete": "slide_deleted",

@@ -1082,6 +1082,15 @@ def reset_for_new_direction(p: Proposal, decks_dir: Path) -> None:
         deck.unlink(missing_ok=True)
 
 
+def outline_is_legacy(outline: dict | None) -> bool:
+    """제안서 스킬 3(섹션·장 모양·아이콘) 전에 만든 구성안인가: 섹션 목록도, 본문 장의 섹션·모양도 하나도 없다 (마무리의 `dark` 는 정리가 늘 붙이므로 보지 않는다).
+    덱의 새 양식(목차·섹션 이름표·간지·장 모양·아이콘)은 AI 가 구성안에 적은 값으로 그려지므로, 이런 구성안으로 PPT 만 다시 만들면 옛 모양 그대로다."""
+    slides = [s for s in (outline or {}).get("slides") or [] if isinstance(s, dict)]
+    if not slides or (outline or {}).get("sections"):
+        return False
+    return not any(s.get("section") or (s.get("variant") and s.get("kind") != "closing") for s in slides)
+
+
 def deck_is_stale(p: Proposal) -> bool:
     """만든 PPT 보다 구성안이 나중에 바뀌었으면 True."""
     return p.deck_built_at is not None and p.outline_updated_at is not None and p.outline_updated_at > p.deck_built_at
