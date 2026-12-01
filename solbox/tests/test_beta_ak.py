@@ -74,7 +74,7 @@ def test_matrix_highlight_and_axis_ends(tmp_path):
     prs, stats = _build(tmp_path, [slide])
     s = prs.slides[1]
     cells = _named(s, "칸")
-    assert [str(c.fill.fore_color.rgb) for c in cells] == ["002FA7", "F6F7FB", "F6F7FB", "F6F7FB"]
+    assert [str(c.fill.fore_color.rgb) for c in cells] == ["2B2B2D", "F7F7F8", "F7F7F8", "F7F7F8"]
     boxes = sorted(_named(s, "칸 글"), key=lambda b: (b.top, b.left))
     ours = boxes[0].text_frame.paragraphs
     assert ours[0].runs[0].text == "이번 제안" and str(ours[0].runs[0].font.color.rgb) == "FFFFFF" and ours[1].runs[0].text == "적은 투자로 큰 절감"

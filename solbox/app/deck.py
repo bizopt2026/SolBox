@@ -42,25 +42,27 @@ log = logging.getLogger(__name__)
 FONT = "나눔스퀘어_ac"
 FONT_B = "나눔스퀘어_ac Bold"
 
-# --- 디자인 토큰: 색 (승인 팔레트. 이 밖의 색을 즉석으로 만들지 않는다) ---
-BRAND = RGBColor(0x00, 0x2F, 0xA7)       # 메인 잉크: 챕터 라벨, 결론 띠 라벨, 번호 원
-BRAND_DEEP = RGBColor(0x00, 0x1C, 0x64)  # 큰 숫자
-ACCENT = RGBColor(0xFF, 0x7A, 0x00)      # 강조 1색. 글자에는 쓰지 않는다 (도형에만)
-BRAND_T2 = RGBColor(0x4D, 0x6D, 0xC1)    # 여러 계열 그래프의 둘째 단
-BRAND_T3 = RGBColor(0x99, 0xAC, 0xDB)
-BRAND_T4 = RGBColor(0xD9, 0xE0, 0xF2)
-BRAND_PALE = RGBColor(0xEA, 0xEE, 0xF8)
-INK = RGBColor(0x22, 0x22, 0x22)         # 대제목, 본문 핵심 글자
-TEXT = RGBColor(0x3A, 0x46, 0x54)        # 부제, 보조 본문
-MUTE = RGBColor(0x5A, 0x66, 0x78)        # 설명문, 비교군
-CAPTION = RGBColor(0x8A, 0x94, 0xA2)     # 쪽 번호
-SOURCE = RGBColor(0x5F, 0x6B, 0x78)      # 출처 줄
+# --- 디자인 토큰: 색 (회사 팔레트, 제안서 스킬 2. 이 밖의 색을 즉석으로 만들지 않는다) ---
+# 이름은 옛 파란 팔레트 때의 것을 그대로 쓴다 (역할 이름). 값은 kt engineering 회사 색: 회색 706F6F, 빨강 C00000, 짙은 면 2B2B2D.
+BRAND = RGBColor(0x2B, 0x2B, 0x2D)       # 짙은 면: 결론 띠, 번호 원, 표지 그림 면
+BRAND_DEEP = RGBColor(0x1D, 0x1D, 0x1F)  # 큰 숫자
+ACCENT = RGBColor(0xC0, 0x00, 0x00)      # 강조 빨강 1색. 막대·점, 글자는 라벨 크기(LABEL_PT) 이하만
+COMPANY_GREY = RGBColor(0x70, 0x6F, 0x6F)  # 회사 회색
+BRAND_T2 = COMPANY_GREY                  # 여러 계열 그래프의 둘째 단
+BRAND_T3 = RGBColor(0xA7, 0xA6, 0xA6)
+BRAND_T4 = RGBColor(0xD9, 0xD9, 0xDA)
+BRAND_PALE = RGBColor(0xEE, 0xEE, 0xEF)
+INK = RGBColor(0x1D, 0x1D, 0x1F)         # 대제목, 본문 핵심 글자
+TEXT = RGBColor(0x3A, 0x3A, 0x3C)        # 부제, 보조 본문
+MUTE = RGBColor(0x6E, 0x6E, 0x73)        # 설명문, 비교군
+CAPTION = RGBColor(0x8A, 0x8A, 0x8E)     # 쪽 번호
+SOURCE = RGBColor(0x6E, 0x6E, 0x73)      # 출처 줄
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)       # 카드 면
-SURFACE2 = RGBColor(0xEF, 0xF2, 0xF6)    # 결론 띠, 표 머리글
-GRID_GREY = RGBColor(0xD5, 0xDA, 0xE3)   # 표 가로줄, 구분선
-HAIRLINE = RGBColor(0xEE, 0xF0, 0xF4)    # 카드 안 얇은 구분선
-AXIS_GREY = RGBColor(0xB7, 0xBD, 0xC8)   # 그래프 축 선
-PAGE_BG = RGBColor(0xF6, 0xF7, 0xFB)     # 배경 그림이 없을 때의 바탕 (흰 카드가 묻히지 않는 가장 옅은 승인 회색)
+SURFACE2 = RGBColor(0xF0, 0xF0, 0xF1)    # 표 머리글
+GRID_GREY = RGBColor(0xDA, 0xDA, 0xDC)   # 표 가로줄, 구분선
+HAIRLINE = RGBColor(0xEF, 0xEF, 0xF0)    # 카드 안 얇은 구분선
+AXIS_GREY = RGBColor(0xBD, 0xBD, 0xC0)   # 그래프 축 선
+PAGE_BG = RGBColor(0xF7, 0xF7, 0xF8)     # 배경 그림이 없을 때의 본문 바탕 (푸른 기 없는 옅은 회색)
 
 # --- 좌표 (인치). 16:9, 세로 띠는 고정이다 ---
 SLIDE_W, SLIDE_H = 13.333, 7.5
@@ -685,7 +687,7 @@ def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
     """헤더 3요소: 챕터 라벨(`NN · 제안서 제목`) + 대제목(26pt) + 부제(12pt, 있을 때만). 자리는 장마다 같다."""
     label = f"{number:02d}" + (f" · {deck_title}" if deck_title else "")
     box = _textbox(slide, MARGIN, CHAPTER_Y, CHAPTER_W, CHAPTER_H, name="챕터")
-    _write(box.text_frame.paragraphs[0], label, LABEL_PT, bold=True, color=BRAND, spacing=_spacing_for(label, 2))
+    _write(box.text_frame.paragraphs[0], label, LABEL_PT, bold=True, color=ACCENT, spacing=_spacing_for(label, 2))
     title = _headline_text(_clean(data.get("title")))
     subtitle = _clean(data.get("subtitle")).strip() if data.get("kind") != "cover" else ""
     if title:

@@ -288,7 +288,7 @@ def test_kpi_slide(tmp_path):
     boxes = [sh for sh in slide.shapes if sh.name == "핵심 수치"]
     assert len(boxes) == 3 and len([sh for sh in slide.shapes if sh.name == "카드"]) == 3 and len([sh for sh in slide.shapes if sh.name == "강조 막대"]) == 3
     first = boxes[0].text_frame.paragraphs[0].runs
-    assert first[0].text == "10" and first[0].font.size.pt >= 40 and str(first[0].font.color.rgb) == "001C64" and first[0].font.name == "나눔스퀘어_ac Bold"
+    assert first[0].text == "10" and first[0].font.size.pt >= 40 and str(first[0].font.color.rgb) == "1D1D1F" and first[0].font.name == "나눔스퀘어_ac Bold"
     assert first[1].text.strip() == "분" and first[1].font.size.pt < first[0].font.size.pt
     assert "이름 1" in _texts(slide) and "설명" in _texts(slide) and any(sh.name == "결론 띠" for sh in slide.shapes)
     assert _layout(stats["quality"]) == []
@@ -314,7 +314,7 @@ def test_native_chart_with_data_labels(tmp_path, ctype, cats, series):
     assert faces and faces <= {"나눔스퀘어_ac", "나눔스퀘어_ac Bold"}
     assert not [r for r in root.iter(f"{A}defRPr") if r.get("b") == "1"]
     colors = {c.get("val") for c in root.iter(f"{A}srgbClr")}
-    assert colors <= deck_gates.PALETTE and "FF7A00" not in colors
+    assert colors <= deck_gates.PALETTE and "C00000" not in colors  # 그래프에는 강조 빨강을 쓰지 않는다
     if ctype != "doughnut":
         assert root.find(f".//{C}catAx/{C}majorGridlines") is None and root.find(f".//{C}valAx/{C}majorGridlines") is not None
         assert {t.get("val") for t in root.iter(f"{C}majorTickMark")} == {"none"}
@@ -406,7 +406,7 @@ def test_matrix_places_items_and_highlights_first(tmp_path):
     prs, stats, _ = _build(tmp_path, [data])
     cells = [sh for sh in prs.slides[1].shapes if sh.name == "칸"]
     fills = [str(sh.fill.fore_color.rgb) for sh in cells]
-    assert fills == ["F6F7FB", "F6F7FB", "F6F7FB", "002FA7"]  # 첫 항목이 든 칸(오른쪽 아래)만 강조 (베타 AK: 브랜드 면·흰 글자)
+    assert fills == ["F7F7F8", "F7F7F8", "F7F7F8", "2B2B2D"]  # 첫 항목이 든 칸(오른쪽 아래)만 강조 (베타 AK: 브랜드 면·흰 글자)
     boxes = sorted((sh for sh in prs.slides[1].shapes if sh.name == "칸 글"), key=lambda sh: (sh.top, sh.left))
     assert [b.text_frame.text for b in boxes] == ["다른 것", "자리 없음", "우리 제안"]  # 자리 없는 셋째 항목은 순서대로 셋째 칸(왼쪽 아래)
     assert _layout(stats["quality"]) == []

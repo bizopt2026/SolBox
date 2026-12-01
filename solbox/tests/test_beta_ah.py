@@ -46,7 +46,7 @@ def test_split_head(text, expected):
 def test_so_what_band_is_brand_with_white_bold_text(tmp_path):
     prs, stats = _build(tmp_path, [{"kind": "bullets", "title": "효과", "key_message": KM, "bullets": ["가", "나"]}])
     band = _shape(prs.slides[1], "결론 띠")
-    assert str(band.fill.fore_color.rgb) == "002FA7"
+    assert str(band.fill.fore_color.rgb) == "2B2B2D"
     assert band.text_frame.text == "SO WHAT     " + KM
     label, _, message = band.text_frame.paragraphs[0].runs
     assert str(label.font.color.rgb) == "FFFFFF" and label.font.name == deck.FONT_B
@@ -63,8 +63,8 @@ def test_grid_cards_with_heads(tmp_path):
         "01  사용량 파악\n설비별 전력 사용량을 실시간으로 봅니다", "02  피크 대응\n가동 계획을 자동으로 조정합니다", "03\n그냥 문장 한 줄입니다", "04  보고 업무\n보고서를 자동으로 만듭니다"]
     num, head = boxes[0].text_frame.paragraphs[0].runs
     detail = boxes[0].text_frame.paragraphs[1].runs[0]
-    assert num.font.name == head.font.name == deck.FONT_B and str(head.font.color.rgb) == "222222"
-    assert detail.font.name == deck.FONT and str(detail.font.color.rgb) == "3A4654" and head.font.size.pt == detail.font.size.pt + 4
+    assert num.font.name == head.font.name == deck.FONT_B and str(head.font.color.rgb) == "1D1D1F"
+    assert detail.font.name == deck.FONT and str(detail.font.color.rgb) == "3A3A3C" and head.font.size.pt == detail.font.size.pt + 4
     assert detail.font.size.pt == 14 and head.font.size.pt == 18  # 베타 AL: 본문 14, 머리말 18 (고정)
     assert _layout(stats) == []
 

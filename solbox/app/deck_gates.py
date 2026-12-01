@@ -28,17 +28,19 @@ _EMU = 914400
 MAX_FINDINGS = 60        # 저장·표시하는 항목 수 한도
 HEADLINE_MAX_CHARS = 30  # 대제목은 30자 안쪽 (DESIGN-SYSTEM §3)
 
-# 승인 팔레트 (GATES §7): 블루 6 + 강조 오렌지 1 + 중립 24
-PALETTE_BLUE = {"002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00"}
+# 승인 팔레트 (GATES §7, 제안서 스킬 2 에서 회사 팔레트로): 회사 짙은 면·회색·빨강 + 무채색 중립
+PALETTE_BRAND = {"2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF"}
 PALETTE_NEUTRAL = {
-    "FFFFFF", "000000", "222222", "3A4654", "5A6678", "8A94A2", "5F6B78", "EFF2F6", "F4F6F9", "B7BDC8", "D5DAE3", "F0F0F0",
-    "404040", "45515E", "8E8E93", "5F5F5F", "F2F3F5", "DDE1E8", "EEF0F4", "F6F7FB", "EEEEEE", "DCE3EC", "ECEEF2", "D0D5DD",
+    "FFFFFF", "000000", "1D1D1F", "3A3A3C", "6E6E73", "8A8A8E", "F0F0F1", "DADADC", "EFEFF0", "BDBDC0", "F7F7F8",
+    "222222", "404040", "8E8E93", "5F5F5F", "F0F0F0", "EEEEEE", "D9D9D9", "8F8F93", "3A3A3D",
 }
-PALETTE = PALETTE_BLUE | PALETTE_NEUTRAL
-# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루)
+PALETTE = PALETTE_BRAND | PALETTE_NEUTRAL
+ACCENT_HEX = "C00000"
+# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루, 제안서 스킬 2 의 옛 파란 팔레트·오렌지)
 PALETTE_RETIRED = {
     "D97757", "292524", "6B6862", "F4F2EE", "8A8378", "DAD6CE", "E7E2DE", "F4EEE8", "D9A38D", "A8A29E", "8B857D", "C8BEB4",
     "4F6EF1", "0014D3", "7E94F5", "A8B7F8", "DDE3FB", "F8F9FF", "1C6DD0", "0B2E4F", "5B9BD5", "A9C9E8", "DBE9F6", "F1F6FB",
+    "002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00",
 }
 FACES = {deck.FONT, deck.FONT_B}
 
@@ -186,7 +188,8 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         else:
             alpha = ln.find("a:solidFill/a:srgbClr/a:alpha", _NS)
             bad_outline += ln.get("w") != "12700" or alpha is None or alpha.get("val") != "0"
-        orange += color is not None and color.get("val", "").upper() == "FF7A00"
+        big = not rpr.get("sz") or int(rpr.get("sz")) > deck.LABEL_PT * 100
+        orange += big and color is not None and color.get("val", "").upper() == ACCENT_HEX  # 강조 빨강 글자는 라벨 크기 이하만
     if faces:
         out.append(_finding("error", "#5b-1 승인 외 폰트", slide_no, "승인 글꼴(나눔스퀘어_ac, 나눔스퀘어_ac Bold) 밖의 글꼴이 있습니다: " + ", ".join(sorted(faces))))
     if bold:
@@ -203,7 +206,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         out.append(_finding("warn", "글자 크기 체계", slide_no, "글자 크기 체계(" + "·".join(f"{x:g}" for x in deck.TYPE_SCALE) + "pt) 밖의 크기가 있습니다: "
                             + ", ".join(f"{x:g}pt" for x in sorted(off_scale))))
     if orange:
-        out.append(_finding("error", "#8f 오렌지 글자색", slide_no, f"강조 오렌지를 글자색으로 쓴 곳이 {orange}곳 있습니다. 오렌지는 도형에만 씁니다"))
+        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조 빨강을 라벨보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 빨강 글자는 작은 라벨에만 씁니다"))
 
 
 def _check_colors(slide_no: int, root, out: list[dict]):
@@ -335,9 +338,9 @@ def _check_charts(slide_no: int, slide, out: list[dict]):
         if used & PALETTE_RETIRED:
             out.append(_finding("error", "#6b-2·#8b 폐기 팔레트", slide_no, "그래프에 폐기한 색이 있습니다: " + ", ".join(sorted(used & PALETTE_RETIRED))))
         if used - PALETTE - PALETTE_RETIRED:
-            out.append(_finding("warn", "차트 색 위계", slide_no, "그래프에 승인 팔레트 밖의 색이 있습니다 (계열은 같은 블루의 명도로 가릅니다): " + ", ".join(sorted(used - PALETTE - PALETTE_RETIRED))))
-        if "FF7A00" in used and any(c.get("val", "").upper() == "FF7A00" for r in root.iter(f"{{{_A}}}defRPr") for c in r.iter(f"{{{_A}}}srgbClr")):
-            out.append(_finding("error", "#8f 오렌지 글자색", slide_no, "그래프 글자에 강조 오렌지를 썼습니다. 오렌지는 도형에만 씁니다"))
+            out.append(_finding("warn", "차트 색 위계", slide_no, "그래프에 승인 팔레트 밖의 색이 있습니다 (계열은 같은 회색의 명도로 가릅니다): " + ", ".join(sorted(used - PALETTE - PALETTE_RETIRED))))
+        if ACCENT_HEX in used and any(c.get("val", "").upper() == ACCENT_HEX for r in root.iter(f"{{{_A}}}defRPr") for c in r.iter(f"{{{_A}}}srgbClr")):
+            out.append(_finding("error", "#8f 강조색 글자", slide_no, "그래프 글자에 강조 빨강을 썼습니다. 빨강은 도형에만 씁니다"))
         cat_grid = any(ax.find(f"{{{_C}}}majorGridlines") is not None for ax in root.iter(f"{{{_C}}}catAx"))
         ticks = [t.get("val") for name in ("majorTickMark", "minorTickMark") for t in root.iter(f"{{{_C}}}{name}")]
         if cat_grid or any(t != "none" for t in ticks):

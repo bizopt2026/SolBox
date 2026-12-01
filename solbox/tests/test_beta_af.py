@@ -17,8 +17,8 @@ from tests.conftest import outlined_proposal, sample_outline
 
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 FACES = {"나눔스퀘어_ac", "나눔스퀘어_ac Bold"}
-PALETTE = {"002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00", "FFFFFF", "000000", "222222", "3A4654", "5A6678", "8A94A2",
-           "5F6B78", "EFF2F6", "F4F6F9", "B7BDC8", "D5DAE3", "EEF0F4", "F6F7FB"}
+PALETTE = {"2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF", "FFFFFF", "000000", "3A3A3C", "6E6E73", "8A8A8E",
+           "F0F0F1", "DADADC", "EFEFF0", "BDBDC0", "F7F7F8"}  # 회사 팔레트 (제안서 스킬 2)
 EMU = 914400
 TOL = 0.011
 
@@ -70,7 +70,8 @@ def test_faces_no_bold_palette_and_outline(tmp_path):
             faces = {rpr.find(f"{A}{tag}").get("typeface") for tag in ("latin", "ea", "cs")}
             assert len(faces) == 1 and faces <= FACES
             color = rpr.find(f"{A}solidFill/{A}srgbClr").get("val")
-            assert color != "FF7A00"  # 강조 오렌지는 글자에 쓰지 않는다
+            if color == "C00000":  # 강조 빨강 글자는 라벨 크기 이하만 (제안서 스킬 2)
+                assert int(rpr.get("sz")) <= deck.LABEL_PT * 100
             ln = rpr.find(f"{A}ln")
             if color == "FFFFFF":
                 assert ln is None  # 흰 글자만 윤곽선 없음 (LibreOffice 계열이 흰 글자를 지운다)
@@ -88,7 +89,7 @@ def test_faces_no_bold_palette_and_outline(tmp_path):
 def test_tokens_match_design_system():
     assert (deck.FONT, deck.FONT_B) == ("나눔스퀘어_ac", "나눔스퀘어_ac Bold")
     assert [str(c) for c in (deck.BRAND, deck.BRAND_DEEP, deck.ACCENT, deck.INK, deck.TEXT, deck.MUTE, deck.CAPTION, deck.SOURCE, deck.SURFACE2)] == [
-        "002FA7", "001C64", "FF7A00", "222222", "3A4654", "5A6678", "8A94A2", "5F6B78", "EFF2F6"]
+        "2B2B2D", "1D1D1F", "C00000", "1D1D1F", "3A3A3C", "6E6E73", "8A8A8E", "6E6E73", "F0F0F1"]
     assert (deck.SLIDE_W, deck.SLIDE_H, deck.MARGIN, deck.CONTENT_W) == (13.333, 7.5, 0.422, 12.49)
     assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.306, 0.851, 1.472, 2.20, 6.05, 6.20, 0.50, 6.85)
     assert deck.BODY_Y_TIGHT == 1.75  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (2026-11-26)
@@ -269,7 +270,7 @@ def test_background_setting_on_and_off(tmp_path):
     plain, stats, _ = _build(tmp_path, o, name="plain.pptx")
     for slide in plain.slides:
         assert not [sh for sh in slide.shapes if sh.shape_type == 13]
-        assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F6F7FB"  # 그림이 없으면 옅은 회색 바탕
+        assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F7F7F8"  # 그림이 없으면 옅은 회색 바탕
     with_bg, stats_bg, _ = _build(tmp_path, o, name="bg.pptx", background=_picture(tmp_path / "bg.png"))
     for slide in with_bg.slides:
         first = slide.shapes[0]
@@ -371,12 +372,16 @@ def test_gates_catch_design_violations_in_a_hand_made_deck(tmp_path):
     run = box.text_frame.paragraphs[0].add_run()
     run.text = "맑은 고딕 굵게"
     run.font.name, run.font.bold, run.font.size = "맑은 고딕", True, Pt(6)
-    run.font.color.rgb = RGBColor(0xFF, 0x7A, 0x00)
+    run.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
+    red = box.text_frame.paragraphs[0].add_run()  # 강조 빨강을 라벨보다 큰 글자에 (제안서 스킬 2)
+    red.text = "큰 빨강"
+    red.font.size = Pt(18)
+    red.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
     shape = slide.shapes.add_shape(1, Inches(12), Inches(3), Inches(2), Inches(1))  # 슬라이드 밖 + 팔레트 밖 파랑 + 테두리
     shape.fill.solid()
     shape.fill.fore_color.rgb = RGBColor(0x3B, 0x5B, 0xA9)
     gates = {f["gate"] for f in deck_gates.check_presentation(prs)}
-    assert gates >= {"#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5c-2 윤곽선 없는 텍스트 런", "최소 글자 8pt", "#8f 오렌지 글자색", "#14 팔레트 밖 파란 계열",
+    assert gates >= {"#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5c-2 윤곽선 없는 텍스트 런", "최소 글자 8pt", "#8f 강조색 글자", "#14 팔레트 밖 파란 계열",
                      "슬라이드 밖 도형", "본문 최대 y 6.05", "#28-b 세로 가운데 아님", "#4 자동 슬라이드번호"}
     prs.slide_width = Inches(10)
     assert "슬라이드 크기" in {f["gate"] for f in deck_gates.check_presentation(prs)}
