@@ -81,3 +81,31 @@ def test_new_slides_no_false_warnings(tmp_path):
     noisy = {"#21 좌우 라인 정렬", "면 색 5종 초과", "#15 세로 컬러바", "#28-W 글자 넘침", "#9 카드 라인"}
     found = [(f["gate"], f["slide"]) for f in stats["quality"] if f["gate"] in noisy]
     assert not found, found
+
+
+def test_customer_scrub_keeps_risk_pairs_and_icons():
+    from app.deck import _scrub_customer
+
+    risk = {**VARIANT_SLIDES["risk_cards"], "right": ["단계별 이전·원복 시험", "solutions/3/card.md 참고", "센터 1곳씩 순차"]}
+    out = _scrub_customer(risk)
+    assert out["left"] == ["이전 중 장애", "회선 전환 지연"] and out["right"] == ["단계별 이전·원복 시험", "센터 1곳씩 순차"]
+    assert out["icons"] == ["triangle-alert", "network"]
+    cards = {**VARIANT_SLIDES["icon_cards"], "bullets": ["노후 전산실: 15년", "출처: solutions/1/card.md", "출고 지연: 4회", "흩어진 관제: 따로"]}
+    out = _scrub_customer(cards)
+    assert out["icons"] == ["server", "truck", "monitor"] and len(out["bullets"]) == 3
+    road = {**VARIANT_SLIDES["roadmap"], "steps": [*VARIANT_SLIDES["roadmap"]["steps"][:1], {"name": "x", "detail": "solutions/2/card.md"}, *VARIANT_SLIDES["roadmap"]["steps"][2:]]}
+    assert _scrub_customer(road)["icons"] == ["search-check", "refresh-cw", "network"]
+    plain = {"kind": "two_column", "left": ["a", "solutions/1/card.md"], "right": ["b", "c"]}  # 기본 두 단은 짝이 아니다: 그대로
+    assert _scrub_customer(plain)["right"] == ["b", "c"]
+
+
+def test_arrange_flags_moved_slides(tmp_path):
+    from app.proposals import SECTION_MOVE_CHECK
+    from tests.test_proposal_deck3 import BODY, _clean
+
+    out = _clean([{"kind": "cover", "title": "표지"}, BODY(title="실행 장", section="실행"), BODY(title="과제 1", section="과제"), BODY(title="과제 2", section="과제"),
+                  {"kind": "closing", "title": "끝"}], sections=["과제", "실행"], tmp_path=tmp_path)
+    flagged = [s["title"] for s in out["slides"] if SECTION_MOVE_CHECK in s["needs_check"]]
+    assert [s["title"] for s in out["slides"][1:-1]] == ["과제 1", "과제 2", "실행 장"] and flagged == ["실행 장"]
+    same = _clean([{"kind": "cover", "title": "표지"}, BODY(section="과제"), BODY(section="실행"), {"kind": "closing", "title": "끝"}], sections=["과제", "실행"], tmp_path=tmp_path)
+    assert not [s for s in same["slides"] if SECTION_MOVE_CHECK in s["needs_check"]]

@@ -685,6 +685,27 @@ def clean_icons(values) -> list[str]:
     return out
 
 
+SECTION_MOVE_CHECK = "섹션 순서에 맞춰 이 장의 자리를 옮겼습니다. 이야기 흐름을 확인하세요"
+
+
+def _longest_rising(seq: list[int]) -> set[int]:
+    """가장 긴 증가 부분 수열의 값들 (장 16개 안쪽이라 O(n²) 로 충분하다)."""
+    if not seq:
+        return set()
+    best = [1] * len(seq)
+    prev = [-1] * len(seq)
+    for j in range(len(seq)):
+        for i in range(j):
+            if seq[i] < seq[j] and best[i] + 1 > best[j]:
+                best[j], prev[j] = best[i] + 1, i
+    k = max(range(len(seq)), key=best.__getitem__)
+    out = set()
+    while k != -1:
+        out.add(seq[k])
+        k = prev[k]
+    return out
+
+
 def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections: list):
     """섹션 정리와 안정 정렬 (제안서 스킬 3): 표지는 맨 앞, 핵심 요약 장은 표지 뒤, 마무리는 맨 뒤. 본문 장의 섹션이 목록에 없으면 앞 장의 섹션
     (첫 장이면 첫 섹션). 본문은 섹션 순서대로 묶되 같은 섹션 안의 순서는 그대로 둔다. 섹션 요약은 AI 가 쓴 것 중 이름이 맞는 것만."""
@@ -699,7 +720,12 @@ def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections
         if s.get("section") not in allowed:
             s["section"] = prev
         prev = s["section"]
-    body = sorted(body, key=lambda s: allowed.index(s["section"]))
+    order = sorted(range(len(body)), key=lambda i: allowed.index(body[i]["section"]))
+    stay = _longest_rising(order)  # 가장 많은 장이 제자리에 있다고 보고, 나머지를 "옮긴 장"으로 센다
+    for i in order:
+        if i not in stay and SECTION_MOVE_CHECK not in (body[i].get("needs_check") or []):
+            body[i]["needs_check"] = [*(body[i].get("needs_check") or []), SECTION_MOVE_CHECK]
+    body = [body[i] for i in order]
     for s in cover + closing:
         s["section"] = ""
     used = [n for n in allowed if any(s["section"] == n for s in body)]

@@ -2236,14 +2236,22 @@ def has_internal_mark(text) -> bool:
     return False
 
 
+ICON_ITEMS = {"icon_cards": "bullets", "summary_flow": "bullets", "risk_cards": "left", "roadmap": "steps", "hex": "kpis", "ring": "nodes"}  # 모양마다 아이콘이 짝짓는 목록
+
+
 def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     """고객용 장에서 내부 경로가 든 줄을 뺀다 (구성안 정리가 이미 막지만, 손으로 넣은 글까지 한 번 더 막는 마지막 안전망).
     뺀 줄 수는 `stats["removed"]` 에 더한다."""
     removed = 0
     out = copy.deepcopy(slide)
+    dropped: dict[str, set[int]] = {}  # 목록마다 뺀 자리 (아이콘을 같은 자리에서 함께 빼려고)
+    bad_lines = {key: {i for i, x in enumerate(_list(out, key)) if has_internal_mark(x)} for key in ("bullets", "left", "right")}
+    if out.get("variant") == "risk_cards":  # 위험 카드는 left[i]·right[i] 가 한 짝: 한쪽만 빼면 짝이 밀린다
+        bad_lines["left"] = bad_lines["right"] = bad_lines["left"] | bad_lines["right"]
     for key in ("bullets", "left", "right"):
         items = _list(out, key)
-        out[key] = [i for i in items if not has_internal_mark(i)]
+        out[key] = [x for i, x in enumerate(items) if i not in bad_lines[key]]
+        dropped[key] = {i for i in bad_lines[key] if i < len(items)}
         removed += len(items) - len(out[key])
     columns = _list(out, "columns") if out.get("kind") == "table" else []  # 그리지 않는 장의 columns 는 세지도 않는다
     if columns:  # 표 머리글도 고객 눈에 보인다: 사본 경로가 든 머리글 칸은 비운다 (칸 수는 그대로 둬 열이 어긋나지 않게)
@@ -2255,11 +2263,13 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     removed += len(rows) - len(out["rows"])
     steps = _list(out, "steps")
     out["steps"] = [st for st in steps if isinstance(st, dict) and not has_internal_mark(st.get("name")) and not has_internal_mark(st.get("detail"))]
+    dropped["steps"] = {i for i, st in enumerate(steps) if isinstance(st, dict) and (has_internal_mark(st.get("name")) or has_internal_mark(st.get("detail")))}
     removed += len(steps) - len(out["steps"])
     # 시각 자료 장 (베타 AG): 내부 경로가 든 항목은 통째로 뺀다. 그래프의 항목 이름이면 그 자리의 값도 함께 뺀다
     for key, fields in (("kpis", ("value", "unit", "label", "note")), ("nodes", ("label", "detail", "group")), ("cover_facts", ("value", "label"))):
         items = _list(out, key)
         out[key] = [i for i in items if isinstance(i, dict) and not any(has_internal_mark(i.get(f)) for f in fields)]
+        dropped[key] = {n for n, i in enumerate(items) if isinstance(i, dict) and any(has_internal_mark(i.get(f)) for f in fields)}
         removed += len(items) - len(out[key])
     categories = _list(out, "categories")
     bad = {i for i, c in enumerate(categories) if has_internal_mark(c)}
@@ -2280,6 +2290,9 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
         if has_internal_mark(out.get(key)):
             out[key] = ""
             removed += 1
+    gone = dropped.get(ICON_ITEMS.get(out.get("variant") or "", ""), set())
+    if gone and _list(out, "icons"):  # 아이콘은 항목과 같은 순서: 뺀 항목 자리의 아이콘도 빼야 뒤 항목의 아이콘이 밀리지 않는다
+        out["icons"] = [ic for i, ic in enumerate(_list(out, "icons")) if i not in gone]
     if stats is not None:
         stats["removed"] = stats.get("removed", 0) + removed
     return out
