@@ -100,6 +100,19 @@
     </div>
   </section>
   {% endif %}
+  {% set sk = (proposal.outline.get("skills") if has_outline else None) or {} %}
+  {% if sk.get("status") in ("applied", "none", "failed") %}
+  <section class="card stack ctx-skills" aria-label="적용한 작성 지침">
+    <div class="card-head"><h2>적용한 작성 지침</h2>{% if sk.get("items") %}<span class="count">{{ sk["items"] | length }}</span>{% endif %}</div>
+    {% if sk.get("status") == "applied" and sk.get("items") %}
+    <ul class="skill-rows">{% for it in sk["items"] %}<li><strong>{{ it.name }}</strong>{% if it.reason %}<small class="muted">{{ it.reason }}</small>{% endif %}</li>{% endfor %}</ul>
+    {% elif sk.get("status") == "failed" %}
+    <p class="muted">지침을 고르지 못해 기본 구성으로 만들었습니다.</p>
+    {% else %}
+    <p class="muted">맞는 지침이 없어 기본 구성으로 만들었습니다.</p>
+    {% endif %}
+  </section>
+  {% endif %}
   {% set ns = namespace(paths=[]) %}
   {% if has_outline and open_key in ("outline", "deck") %}
     {% for s in proposal.outline.slides %}{% for p in (s.sources or []) %}{% if p not in ns.paths %}{% set ns.paths = ns.paths + [p] %}{% endif %}{% endfor %}{% endfor %}

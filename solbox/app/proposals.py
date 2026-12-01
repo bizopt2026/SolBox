@@ -24,7 +24,7 @@ MAX_DIRECTIONS = 3
 SLIDE_KINDS = tuple(ontology.SLIDE_KINDS)  # 정의는 ontology
 CK = ontology.CHECK_KINDS
 MAX_STEPS = 5
-MAX_SLIDES = 14
+MAX_SLIDES = 16  # 구성안 장 수 상한 (목차·간지는 서버가 더하므로 세지 않는다, 제안서 스킬 3)
 NO_COLUMNS = "표의 열 이름을 입력하세요."
 VISUAL_TEXT_FIELDS = ("chart_type", "unit", "note", "diagram_type", "center", "axis_x", "axis_y")  # 시각 자료 장의 한 줄 칸 (베타 AG)
 _NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
@@ -634,7 +634,84 @@ def _drop_empty_visual(s: dict) -> None:
             s[key] = ""
 
 
-def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
+COVER_FACT_VALUE_MAX, COVER_FACT_LABEL_MAX, COVER_FACTS_MAX = 8, 10, 3
+
+
+def _fact_rows(facts) -> list[dict]:
+    rows = []
+    for f in facts or []:
+        if hasattr(f, "model_dump"):
+            f = f.model_dump()
+        if not isinstance(f, dict):
+            continue
+        value = " ".join(str(f.get("value") or "").split())[:COVER_FACT_VALUE_MAX].strip()
+        label = " ".join(str(f.get("label") or "").split())[:COVER_FACT_LABEL_MAX].strip()
+        if value:
+            rows.append({"value": value, "label": label})
+    return rows
+
+
+def clean_cover_facts(facts, other_slides: list[dict]) -> list[dict]:
+    """AI 가 쓴 표지 핵심 세 마디 정리 (제안서 스킬 2): 공백 정리, 빈 값 버림, 값 8자·이름 10자, 값의 숫자가 다른 장의 고객 글에
+    모두 있어야 남김(자료에 없는 숫자를 표지에 크게 쓰지 않는다), 앞에서 3개. 사람이 폼에서 넣은 값은 이 검사를 거치지 않는다."""
+    allowed = _numbers([t for s in other_slides for t in _visible_texts(s)])
+    return [f for f in _fact_rows(facts) if _numbers([f["value"], f["label"]]) <= allowed][:COVER_FACTS_MAX]
+
+
+def cover_fact_numbers_missing(slides: list[dict]) -> list[str]:
+    """표지 세 마디의 숫자 중 다른 장 글에 없는 것 (품질 검사 경고용)."""
+    if not slides or not isinstance(slides[0], dict) or slides[0].get("kind") != "cover":
+        return []
+    facts = _fact_rows(slides[0].get("cover_facts"))
+    allowed = _numbers([t for s in slides[1:] if isinstance(s, dict) for t in _visible_texts(s)])
+    return sorted(_numbers([t for f in facts for t in (f["value"], f["label"])]) - allowed)
+
+
+def clean_variant(kind: str, value) -> str:
+    """장 모양 정리 (제안서 스킬 3): 그 종류에 있는 모양이면 그대로, 아니면 빈 값(기본). 마무리는 늘 `dark`."""
+    if kind == "closing":
+        return "dark"
+    v = str(value or "").strip().lower()
+    return v if v and v in ontology.SLIDE_VARIANTS.get(kind, {}) else ""
+
+
+def clean_icons(values) -> list[str]:
+    """아이콘 이름 목록 정리: 목록에 없는 이름은 빈 값으로 자리만 남기고, 끝의 빈 값은 뗀다 (최대 20)."""
+    from app import deck_icons
+
+    out = [deck_icons.clean_icon(v) for v in list(values or [])[:20]]
+    while out and not out[-1]:
+        out.pop()
+    return out
+
+
+def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections: list):
+    """섹션 정리와 안정 정렬 (제안서 스킬 3): 표지는 맨 앞, 핵심 요약 장은 표지 뒤, 마무리는 맨 뒤. 본문 장의 섹션이 목록에 없으면 앞 장의 섹션
+    (첫 장이면 첫 섹션). 본문은 섹션 순서대로 묶되 같은 섹션 안의 순서는 그대로 둔다. 섹션 요약은 AI 가 쓴 것 중 이름이 맞는 것만."""
+    allowed = list(sections)
+    cover = [s for s in slides if s["kind"] == "cover"]
+    closing = [s for s in slides if s["kind"] == "closing"]
+    rest = [s for s in slides if s["kind"] not in ("cover", "closing")]
+    summary = [s for s in rest if s.get("section") == ontology.SUMMARY_SECTION]
+    body = [s for s in rest if s.get("section") != ontology.SUMMARY_SECTION]
+    prev = allowed[0] if allowed else ""
+    for s in body:
+        if s.get("section") not in allowed:
+            s["section"] = prev
+        prev = s["section"]
+    body = sorted(body, key=lambda s: allowed.index(s["section"]))
+    for s in cover + closing:
+        s["section"] = ""
+    used = [n for n in allowed if any(s["section"] == n for s in body)]
+    summaries: dict = {}
+    for x in ai_sections or []:
+        d = x.model_dump() if hasattr(x, "model_dump") else x
+        if isinstance(d, dict) and d.get("name") in allowed:
+            summaries.setdefault(d["name"], " ".join(str(d.get("summary") or "").split())[:60])
+    return cover + summary + body + closing, [{"name": n, "summary": summaries.get(n, "")} for n in used]
+
+
+def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...] | None = None) -> dict:
     """AI 구성안을 저장용 dict 로 바꾼다. 종류·표·단계·출처를 규칙에 맞게 고치고 빈 항목을 버린다."""
     slides: list[dict] = []
     moved_total = dropped_contacts = 0
@@ -643,6 +720,7 @@ def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
         for key in ("kind", "title", "key_message", "subtitle", "left_title", "right_title"):
             s[key] = s[key].strip()
         s["kind"] = s["kind"].lower()
+        s["section"] = " ".join(str(s.get("section") or "").split())[:20]
         for key in ("bullets", "left", "right", "needs_check"):
             s[key] = _strip_list(s[key])
         if s["kind"] not in SLIDE_KINDS:
@@ -685,7 +763,21 @@ def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
     if not slides or slides[0]["kind"] != "cover":
         from app.ai.proposal_tasks import Slide  # 순환 참조를 피해 늦게 불러온다
         slides.insert(0, Slide(kind="cover", title=title).model_dump())
-    return {"title": title, "slides": slides}
+    from app import deck_art
+
+    for s in slides:  # 모양·아이콘 (제안서 스킬 3)
+        s["variant"] = clean_variant(s["kind"], s.get("variant"))
+        s["icons"] = clean_icons(s.get("icons"))
+    result_sections: list = []
+    if sections:
+        slides, result_sections = _arrange_sections(slides, tuple(sections), getattr(out, "sections", []))
+    for k, s in enumerate(slides):  # 표지 칸은 표지에만 (제안서 스킬 2)
+        if k == 0:
+            s["cover_art"] = deck_art.clean_art(s.get("cover_art"))
+            s["cover_facts"] = clean_cover_facts(s.get("cover_facts"), slides[1:])
+        else:
+            s["cover_art"], s["cover_facts"] = "", []
+    return {"title": title, "slides": slides, **({"sections": result_sections} if sections else {})}
 
 
 def _lines(text: str) -> list[str]:
@@ -707,9 +799,16 @@ def slide_from_form(kind: str, form) -> dict:
 
     s = Slide(kind=kind).model_dump()
     s["title"], s["key_message"] = text("title"), text("key_message")
+    s["section"] = " ".join(text("section").split())[:20] if kind not in ("cover", "closing") else ""  # 표지·마무리는 섹션이 없다
+    s["variant"] = clean_variant(kind, form.get(f"variant_{kind}")) if kind != "closing" else ""
+    s["icons"] = clean_icons(str(form.get("icons") or "").splitlines())
     s["sources"], s["needs_check"] = _lines(form.get("sources")), _unique(_lines(form.get("needs_check")))
     if kind == "cover":
+        from app import deck_art
+
         s["subtitle"] = text("subtitle")
+        s["cover_art"] = deck_art.clean_art(text("cover_art"))
+        s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
     elif kind == "bullets":
         s["bullets"] = _lines(form.get("bullets"))
     elif kind == "two_column":
@@ -851,6 +950,12 @@ def slide_to_form(slide: dict) -> dict:
     for r, category in enumerate(slide.get("categories") or []):
         lines.append(" | ".join([str(category), *(number_text((x.get("values") or [])[r]) if r < len(x.get("values") or []) else "" for x in series)]))
     out["chart_data"] = "\n".join(lines)
+    out["section"] = slide.get("section") or ""
+    out["icons"] = "\n".join(slide.get("icons") or [])
+    for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram"):
+        out[f"variant_{k}"] = (slide.get("variant") or "") if slide.get("kind") == k else ""
+    out["cover_art"] = slide.get("cover_art") or ""
+    out["cover_facts"] = "\n".join(_join_cells([str(f.get("value") or ""), str(f.get("label") or "")]) for f in slide.get("cover_facts") or [] if isinstance(f, dict))
     return out
 
 
@@ -1093,9 +1198,15 @@ _REVIEW_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 _COUNT_WORD = re.compile(r"([1-9])\s*(?:단계|가지)")  # "4단계", "3가지": 초안의 항목 수를 센 말이라 새 수치로 보지 않는다
 
 
+def _section_texts(outline: dict) -> list[str]:
+    """목차·간지에 보이는 섹션 이름과 요약 (제안서 스킬 3)."""
+    return [str(x.get(k) or "") for x in outline.get("sections") or [] if isinstance(x, dict) for k in ("name", "summary")]
+
+
 def _visible_texts(slide: dict) -> list[str]:
     """고객에게 보이는 글 (출처·확인 항목은 뺀다)."""
     out = [str(slide.get(k) or "") for k in ("title", "key_message", "subtitle", "left_title", "right_title", "unit", "note", "center", "axis_x", "axis_y")]
+    out += [str(f.get(k) or "") for f in slide.get("cover_facts") or [] if isinstance(f, dict) for k in ("value", "label")]  # 표지 세 마디 (제안서 스킬 2)
     for key in ("bullets", "left", "right", "columns", "categories"):
         out += [str(v) for v in slide.get(key) or []]
     out += [str(c) for row in slide.get("rows") or [] for c in row]
@@ -1128,6 +1239,25 @@ def review_changes(raw) -> list[str]:
     return _unique(items)[:REVIEW_CHANGES_MAX]
 
 
+SKILL_LEAK_CHECK = "작성 지침 이름이 슬라이드에 들어 있습니다"
+
+
+def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
+    """고른 작성 지침의 이름이나 id 가 고객에게 보이는 글에 들어간 장의 확인할 점에 `SKILL_LEAK_CHECK` 를 한 번 더한다 (제안서 스킬 1).
+    줄은 지우지 않는다: 고객 글일 수도 있다. 새 dict 를 돌려준다."""
+    words = [w.casefold() for it in items for w in (it.get("name"), it.get("id")) if w and str(w).strip()]
+    if not words:
+        return outline
+    slides = []
+    for s in outline.get("slides") or []:
+        text = "\n".join(_visible_texts(s)).casefold()
+        checks = list(s.get("needs_check") or [])
+        if any(w in text for w in words) and SKILL_LEAK_CHECK not in checks:
+            s = {**s, "needs_check": checks + [SKILL_LEAK_CHECK]}
+        slides.append(s)
+    return {**outline, "slides": slides}
+
+
 def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     """AI 검토가 고친 구성안을 받아들일지 정한다. 받으면 (구성안, ""), 버리면 (None, 이유).
 
@@ -1138,8 +1268,8 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     if not slides:
         return None, "검토본에 슬라이드가 없습니다"
     draft_slides = draft.get("slides") or []
-    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)])
-    new = sorted(_numbers([t for s in slides for t in _visible_texts(s)]) - allowed)
+    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)] + _section_texts(draft))
+    new = sorted(_numbers([t for s in slides for t in _visible_texts(s)] + _section_texts(reviewed)) - allowed)
     if new:
         return None, "초안에 없는 숫자가 들어갔습니다: " + ", ".join(new[:5])
     draft_sources = {src for s in draft_slides for src in s.get("sources") or []}

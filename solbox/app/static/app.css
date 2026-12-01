@@ -897,6 +897,9 @@ dd .button + .muted { margin-left: var(--s2); }
 .src-rows li > a, .src-rows .src-row { display: flex; align-items: baseline; gap: var(--s2); padding: 8px 0; color: var(--ink); }
 .src-rows li > a::before, .src-rows .src-row::before { content: counter(src) " ·"; flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .src-rows li > a:hover { color: var(--brand); text-decoration: none; }
+.skill-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
+.skill-rows li { display: flex; flex-direction: column; gap: 2px; }
+.skill-rows small { font-size: var(--fs-note); }
 .src-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .src-rows small { flex: none; font-size: var(--fs-small); }
 .ctx-sources .card-head .count { margin-left: 0; }

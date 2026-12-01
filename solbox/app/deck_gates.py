@@ -28,17 +28,20 @@ _EMU = 914400
 MAX_FINDINGS = 60        # 저장·표시하는 항목 수 한도
 HEADLINE_MAX_CHARS = 30  # 대제목은 30자 안쪽 (DESIGN-SYSTEM §3)
 
-# 승인 팔레트 (GATES §7): 블루 6 + 강조 오렌지 1 + 중립 24
-PALETTE_BLUE = {"002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00"}
+# 승인 팔레트 (GATES §7, 제안서 스킬 2 개정 2026-12-02: 본문 P1 미스트 슬레이트 + 표지 남색 글자색)
+PALETTE_BRAND = {"4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5"}
 PALETTE_NEUTRAL = {
-    "FFFFFF", "000000", "222222", "3A4654", "5A6678", "8A94A2", "5F6B78", "EFF2F6", "F4F6F9", "B7BDC8", "D5DAE3", "F0F0F0",
-    "404040", "45515E", "8E8E93", "5F5F5F", "F2F3F5", "DDE1E8", "EEF0F4", "F6F7FB", "EEEEEE", "DCE3EC", "ECEEF2", "D0D5DD",
+    "FFFFFF", "000000", "1E2B38", "34404D", "66717D", "8A949E", "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA",
+    "0B1626", "B8C4D0", "9AA8B6", "3A4A5C",
 }
-PALETTE = PALETTE_BLUE | PALETTE_NEUTRAL
-# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루)
+PALETTE = PALETTE_BRAND | PALETTE_NEUTRAL
+ACCENT_HEX = "6FA3B3"
+# 폐기 색 (GATES §7-4: #6b-2 코랄·차콜·웜그레이, #8b 옛 블루, 제안서 스킬 2 의 옛 파란 팔레트·오렌지, 옛 회사 회색·빨강 팔레트)
 PALETTE_RETIRED = {
     "D97757", "292524", "6B6862", "F4F2EE", "8A8378", "DAD6CE", "E7E2DE", "F4EEE8", "D9A38D", "A8A29E", "8B857D", "C8BEB4",
     "4F6EF1", "0014D3", "7E94F5", "A8B7F8", "DDE3FB", "F8F9FF", "1C6DD0", "0B2E4F", "5B9BD5", "A9C9E8", "DBE9F6", "F1F6FB",
+    "002FA7", "001C64", "4D6DC1", "99ACDB", "D9E0F2", "EAEEF8", "FF7A00",
+    "2B2B2D", "1D1D1F", "C00000", "706F6F", "A7A6A6", "D9D9DA", "EEEEEF", "4F4F52",
 }
 FACES = {deck.FONT, deck.FONT_B}
 
@@ -186,7 +189,8 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         else:
             alpha = ln.find("a:solidFill/a:srgbClr/a:alpha", _NS)
             bad_outline += ln.get("w") != "12700" or alpha is None or alpha.get("val") != "0"
-        orange += color is not None and color.get("val", "").upper() == "FF7A00"
+        big = not rpr.get("sz") or int(rpr.get("sz")) > deck.T_SMALL * 100
+        orange += big and color is not None and color.get("val", "").upper() == ACCENT_HEX  # 강조색 글자는 보조 크기 이하만
     if faces:
         out.append(_finding("error", "#5b-1 승인 외 폰트", slide_no, "승인 글꼴(나눔스퀘어_ac, 나눔스퀘어_ac Bold) 밖의 글꼴이 있습니다: " + ", ".join(sorted(faces))))
     if bold:
@@ -203,7 +207,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         out.append(_finding("warn", "글자 크기 체계", slide_no, "글자 크기 체계(" + "·".join(f"{x:g}" for x in deck.TYPE_SCALE) + "pt) 밖의 크기가 있습니다: "
                             + ", ".join(f"{x:g}pt" for x in sorted(off_scale))))
     if orange:
-        out.append(_finding("error", "#8f 오렌지 글자색", slide_no, f"강조 오렌지를 글자색으로 쓴 곳이 {orange}곳 있습니다. 오렌지는 도형에만 씁니다"))
+        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조색을 보조 글자(12pt)보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 강조색 글자는 작은 라벨에만 씁니다"))
 
 
 def _check_colors(slide_no: int, root, out: list[dict]):
@@ -218,6 +222,10 @@ def _check_colors(slide_no: int, root, out: list[dict]):
         out.append(_finding("error", "#14 팔레트 밖 파란 계열", slide_no, "승인 팔레트 밖의 파란 색이 있습니다: " + ", ".join(blue)))
     if other:
         out.append(_finding("warn", "#14-W 팔레트 밖 중립색", slide_no, "승인 팔레트 밖의 색이 있습니다: " + ", ".join(other)))
+
+
+DESIGNED_LINES = {"다음 단계 시기", "아이콘 원"}  # 테두리가 디자인인 도형 (짙은 마무리의 시기 칸, 흰 원 + 테두리 아이콘): #9 에서 뺀다
+DESIGNED_BARS = {"카드 머리 선"}  # 위험 카드 왼쪽 강조 선 (시안 8번): #15 에서 뺀다
 
 
 def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list[dict]):
@@ -239,7 +247,7 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
         low = [s for s in shapes if s is not band and s.name != "배경" and s.y < deck.BAND_Y and s.bottom > limit + tol and s.y >= top - tol]
         if low:
             out.append(_finding("error", "본문 최대 y 6.05", slide_no, f"본문이 아래 한계({limit:.2f}in)를 넘습니다: {low[0].name} 아래 끝 {max(s.bottom for s in low):.2f}in"))
-        high = [s for s in shapes if s.name not in ("배경", "챕터", "대제목", "부제") and s.y < top - tol and s.bottom > deck.CHAPTER_Y]
+        high = [s for s in shapes if s.name not in ("배경", "챕터", "대제목", "부제", "로고") and s.y < top - tol and s.bottom > deck.CHAPTER_Y]
         if high and any(s.name == "대제목" for s in shapes if s.y < 1.0):
             out.append(_finding("error", "헤더 띠 침범", slide_no, f"본문 도형이 헤더 자리로 올라왔습니다: {high[0].name}"))
         if band is not None and (abs(band.x - deck.MARGIN) > 0.01 or abs(band.w - deck.CONTENT_W) > 0.01 or abs(band.bottom - (deck.BAND_Y + deck.BAND_H)) > 0.01):
@@ -275,19 +283,20 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
                     out.append(_finding("error", "#28-b 세로 가운데 아님", slide_no, "세로 가운데 정렬이 아닌 표 칸이 있습니다"))
                     break
     # 카드 라인 (#9): 카드는 선 없이 그림자만
-    lined = [s for s in shapes if s.tag == "sp" and s.el.find("p:spPr/a:ln/a:solidFill", _NS) is not None]
+    lined = [s for s in shapes if s.tag == "sp" and s.name not in DESIGNED_LINES and s.el.find("p:spPr/a:ln/a:solidFill", _NS) is not None]
     if lined:
         out.append(_finding("warn", "#9 카드 라인", slide_no, f"테두리 선이 있는 도형이 {len(lined)}개 있습니다. 카드는 선 없이 그림자만 씁니다"))
     # 세로 컬러바 (#15): 폭 0.15 미만, 높이 1 이상인 면 도형
-    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1]
+    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1 and s.name not in DESIGNED_BARS]
     if bars:
         out.append(_finding("warn", "#15 세로 컬러바", slide_no, "카드 옆 세로 색 띠로 보이는 도형이 있습니다"))
     # 좌우 라인 정렬 (#21): 큰 카드의 좌우 끝은 공통 마진(0.422 / 12.912)에 맞춘다
+    agenda = any(s.name == "목차" for s in shapes)  # 목차는 왼쪽 짙은 면 + 번호 타일 색 사다리로 그린 장 (시안 2번)
     cards = [s for s in shapes if s.tag == "sp" and s.geom == "roundRect" and s.w >= 2.5]
-    if cards and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
+    if cards and not agenda and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
         out.append(_finding("warn", "#21 좌우 라인 정렬", slide_no, "카드의 좌우 끝이 공통 마진과 어긋납니다"))
     fills = {c.get("val") for s in shapes if s.tag == "sp" for c in s.el.findall("p:spPr/a:solidFill/a:srgbClr", _NS)}
-    if len(fills) > 5:
+    if len(fills) > 5 and not agenda:
         out.append(_finding("warn", "면 색 5종 초과", slide_no, f"한 장에 면 색이 {len(fills)}종입니다 (5종까지)"))
 
 
@@ -296,9 +305,9 @@ def _check_header(slide_no: int, shapes: list[_Shape], root, out: list[dict], ba
     if root.find(f".//{{{_A}}}fld[@type='slidenum']") is None:
         out.append(_finding("error", "#4 자동 슬라이드번호", slide_no, "쪽 번호가 자동 번호 필드가 아닙니다"))
     head = next((s for s in shapes if s.name == "대제목"), None)
-    chapter = next((s for s in shapes if s.name == "챕터"), None)
-    if chapter is not None and not re.match(r"\d{2}(\s*·|$)", chapter.text):
-        out.append(_finding("warn", "#12 헤더 챕터 형식", slide_no, "챕터 라벨이 'NN · 이름' 꼴이 아닙니다"))
+    chapter = next((s for s in shapes if s.name == "챕터" and s.text.strip()), None)  # 섹션 이름표는 색 띠(글 없음) + 글 상자 (제안서 스킬 3)
+    if chapter is not None and not re.match(r"(\d{2}(\s*·|\s{2}\S|$)|핵심 요약$)", chapter.text):
+        out.append(_finding("warn", "#12 헤더 챕터 형식", slide_no, "챕터 라벨이 'NN · 이름' 또는 섹션 이름표('NN  섹션') 꼴이 아닙니다"))
     if head is None or not head.text.strip():
         out.append(_finding("warn", "#10 헤드라인", slide_no, "대제목이 없습니다"))
         return
@@ -335,9 +344,9 @@ def _check_charts(slide_no: int, slide, out: list[dict]):
         if used & PALETTE_RETIRED:
             out.append(_finding("error", "#6b-2·#8b 폐기 팔레트", slide_no, "그래프에 폐기한 색이 있습니다: " + ", ".join(sorted(used & PALETTE_RETIRED))))
         if used - PALETTE - PALETTE_RETIRED:
-            out.append(_finding("warn", "차트 색 위계", slide_no, "그래프에 승인 팔레트 밖의 색이 있습니다 (계열은 같은 블루의 명도로 가릅니다): " + ", ".join(sorted(used - PALETTE - PALETTE_RETIRED))))
-        if "FF7A00" in used and any(c.get("val", "").upper() == "FF7A00" for r in root.iter(f"{{{_A}}}defRPr") for c in r.iter(f"{{{_A}}}srgbClr")):
-            out.append(_finding("error", "#8f 오렌지 글자색", slide_no, "그래프 글자에 강조 오렌지를 썼습니다. 오렌지는 도형에만 씁니다"))
+            out.append(_finding("warn", "차트 색 위계", slide_no, "그래프에 승인 팔레트 밖의 색이 있습니다 (계열은 같은 회색의 명도로 가릅니다): " + ", ".join(sorted(used - PALETTE - PALETTE_RETIRED))))
+        if ACCENT_HEX in used and any(c.get("val", "").upper() == ACCENT_HEX for r in root.iter(f"{{{_A}}}defRPr") for c in r.iter(f"{{{_A}}}srgbClr")):
+            out.append(_finding("error", "#8f 강조색 글자", slide_no, "그래프 글자에 강조색을 썼습니다. 강조색은 도형에만 씁니다"))
         cat_grid = any(ax.find(f"{{{_C}}}majorGridlines") is not None for ax in root.iter(f"{{{_C}}}catAx"))
         ticks = [t.get("val") for name in ("majorTickMark", "minorTickMark") for t in root.iter(f"{{{_C}}}{name}")]
         if cat_grid or any(t != "none" for t in ticks):
@@ -353,18 +362,40 @@ def _check_charts(slide_no: int, slide, out: list[dict]):
 
 def _check_visual_ratio(kinds: list | None, out: list[dict]):
     """시각 자료 비율 (#17 시각화 0 의 뜻. 사용자 요청 2026-11-24: 고객 제안 자료는 글보다 도식·표·그래프가 먼저다)."""
-    body = [k for k in kinds or [] if k not in ("cover", "closing")]
+    body = [k for k in kinds or [] if k not in ("cover", "closing") and not str(k).startswith("_")]  # 목차·간지(서버가 만든 장)는 세지 않는다
     visual = [k for k in body if k in ontology.VISUAL_SLIDE_KINDS]
     if body and len(visual) * 2 < len(body):
         out.append(_finding("warn", "시각 자료 비율", None,
                             f"본문 {len(body)}장 가운데 도식·표·그래프·핵심 수치 장이 {len(visual)}장입니다. 글머리 장을 도식·표·그래프로 바꿔 절반 이상을 시각 자료로 채우세요"))
 
 
-def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False) -> list[dict]:
+TEXT_AMOUNT_MAX = 150  # 장마다 고객에게 보이는 본문 글자 수 (제목·이름표·결론 띠·쪽 번호·출처 제외, 공백 제외). 제안서 스킬 3
+_TEXT_AMOUNT_SKIP = {"대제목", "부제", "챕터", "결론 띠", "쪽 번호", "출처", "주석"}
+
+
+def _check_text_amount(slide_no: int, shapes: list, out: list[dict]):
+    """글 분량: 본문 글이 150자를 넘으면 경고 (발표 자료는 읽는 문서가 아니다). 자르지 않는다."""
+    count = 0
+    for sh in shapes:
+        if sh.name in _TEXT_AMOUNT_SKIP:
+            continue
+        count += sum(len("".join((t.text or "").split())) for t in sh.el.iter(f"{{{_A}}}t"))
+    if count > TEXT_AMOUNT_MAX:
+        out.append(_finding("warn", "글 분량", slide_no, f"본문 글이 {count}자입니다. {TEXT_AMOUNT_MAX}자 안쪽으로 줄이면 발표에 더 좋습니다 (넘치는 설명은 노트나 다음 장으로)"))
+
+
+def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,
+                       cover_numbers_missing: list | None = None) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
     out: list[dict] = []
     if background_missing:
         out.append(_finding("warn", "#6 배경 이미지", None, "설정한 배경 그림(deck_background)을 읽지 못해 그림 없이 만들었습니다"))
+    if logo_missing:
+        out.append(_finding("warn", "#6 로고", None, "설정한 로고(deck_logo·deck_logo_small)를 읽지 못해 로고 없이 만들었습니다"))
+    if art_missing:
+        out.append(_finding("warn", "#6 표지 그림", None, "표지 그림 파일이 없어 그림 없이 만들었습니다"))
+    if cover_numbers_missing:
+        out.append(_finding("warn", "표지 세 마디", 1, "표지 핵심 세 마디의 숫자가 본문에 없습니다: " + ", ".join(cover_numbers_missing)))
     if (prs.slide_width, prs.slide_height) != (Inches(13.333), Inches(7.5)):
         out.append(_finding("error", "슬라이드 크기", None, "슬라이드가 13.333 × 7.5 인치(16:9)가 아닙니다"))
     all_text = []
@@ -372,7 +403,7 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         root = slide._element
         tree = root.find("p:cSld/p:spTree", _NS)
         shapes = [_Shape(el) for el in tree if el.tag.split("}")[1] in ("sp", "pic", "graphicFrame", "cxnSp")]
-        is_cover = any(s.name == "표지 카드" for s in shapes)
+        is_cover = any(s.name in ("표지 카드", "표지 그림", "표지 그림 면") for s in shapes)
         for p in root.iter(f"{{{_A}}}p"):
             if p.find("a:fld", _NS) is not None:
                 continue
@@ -392,6 +423,7 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         if not is_cover:
             closing = bool(kinds) and slide_no <= len(kinds) and kinds[slide_no - 1] == "closing"
             _check_header(slide_no, shapes, root, out, band_optional=closing)
+            _check_text_amount(slide_no, shapes, out)
     _check_visual_ratio(kinds, out)
     whole = "\n".join(all_text)
     contrast = len(_CONTRAST.findall(whole))

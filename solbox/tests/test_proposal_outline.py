@@ -40,7 +40,7 @@ def test_stored_slides_have_every_field(app, user_client, db, settings, fake_cla
     assert set(p.outline["slides"][1]) == set(Slide.model_fields)
 
 
-@pytest.mark.parametrize("n", [5, 15])
+@pytest.mark.parametrize("n", [5, 17])  # 제안서 스킬 3: 6~16장
 def test_slide_count_out_of_range_fails(app, user_client, db, settings, fake_claude, n):
     p = refining_proposal(db, settings)
     fake_claude.set(mode="ok", result=json.dumps(sample_outline(n), ensure_ascii=False))
