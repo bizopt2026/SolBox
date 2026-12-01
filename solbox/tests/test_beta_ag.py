@@ -561,7 +561,7 @@ def test_docs_describe_beta_ag():
     for needle in ("핵심 수치", "도식 종류", "그래프 종류", "시각 자료가 먼저"):
         assert needle in onto, needle
     guide = (ROOT / "docs" / "운영가이드.md").read_text(encoding="utf-8")
-    assert "로고가 없는" in guide and "핵심 수치" in guide
+    assert "deck_logo" in guide and "핵심 수치" in guide  # 2026-12-01 사용자 결정으로 "로고가 없는 그림" 안내는 회사 로고 설정 안내로 바뀌었다
     for doc in (rules, (ROOT / "CLAUDE.md").read_text(encoding="utf-8"), onto, guide, (ROOT / "config.example.toml").read_text(encoding="utf-8"), (ROOT / "README.md").read_text(encoding="utf-8")):
         assert "Background_paperlogy" not in doc and "로고는 그림 오른쪽 위" not in doc
     helps = (ROOT / "app" / "templates" / "help.html").read_text(encoding="utf-8")
