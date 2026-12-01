@@ -130,3 +130,24 @@ def test_outline_sections_from_skill(app, user_client, db, settings, fake_claude
     secs = [s["section"] for s in p.outline["slides"][1:-1]]
     assert secs == sorted(secs, key=["결론", "근거"].index) and [x["name"] for x in p.outline["sections"]] == ["결론", "근거"]
     assert "결론 → 근거" in fake_claude.calls()[1]["stdin"]
+
+
+# ---------------------------------------------------------------- Task 3: 프롬프트
+
+
+def test_outline_prompt_teaches_sections_variants_icons(app, user_client, db, settings, fake_claude):
+    from app.ai.queue import process_next
+    from tests.conftest import refining_proposal
+
+    p = refining_proposal(db, settings)
+    fake_claude.set(mode="ok", result=json.dumps(sample_outline(8), ensure_ascii=False))
+    user_client.post(f"/proposals/{p.id}/outline", data={"instruction": ""})
+    process_next(app.state.session_factory, app.state.runner, settings)
+    stdin = fake_claude.calls()[0]["stdin"]
+    assert "과제 → 제안 → 실행 → 효과 → 왜 우리인가" in stdin and "`section` 은 `핵심 요약`" in stdin
+    for v in ("icon_cards", "summary_flow", "risk_cards", "comparison", "roadmap", "hex", "ring"):
+        assert f"`{v}`" in stdin, v
+    assert "zap(전력·에너지)" in stdin and "150자 안쪽" in stdin and '"sections": [{"name"' in stdin
+    from app.ai.proposal_tasks import SLIDE_RULES_START, slide_prompt_parts, _outline_prompt  # 한 장 다시 쓰기의 규칙 구역에도 모양·아이콘 안내가 든다
+    _, rules = slide_prompt_parts(_outline_prompt(db, p, p.directions[0], "", ""))
+    assert rules.startswith(SLIDE_RULES_START) and "### 장 모양" in rules and "zap(" in rules

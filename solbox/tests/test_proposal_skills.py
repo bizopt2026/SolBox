@@ -220,14 +220,14 @@ def test_outline_prompt_has_skill_body(app, user_client, db, settings, fake_clau
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
     stdin = calls[1]["stdin"]
     assert "ALPHA-BODY-MARK" in stdin and "### 알파 지침" in stdin and "BETA-BODY-MARK" not in stdin
-    assert "지침이 없을 때의 기본 목차" in stdin
+    assert "지침이 없을 때의 기본 구성" in stdin
 
 
 def test_outline_prompt_without_skills_is_default(app, user_client, db, settings, fake_claude, skill_dir):
     settings.proposal_skills = False
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
     stdin = calls[0]["stdin"]
-    assert "## 작성 지침\n\n(없음)" in stdin and "ALPHA-BODY-MARK" not in stdin and "지침이 없을 때의 기본 목차" in stdin
+    assert "## 작성 지침\n\n(없음)" in stdin and "ALPHA-BODY-MARK" not in stdin and "지침이 없을 때의 기본 구성" in stdin
 
 
 def test_review_prompt_has_skill_body(app, user_client, db, settings, fake_claude, skill_dir):

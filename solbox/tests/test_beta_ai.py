@@ -161,7 +161,7 @@ def test_review_notes_survive_slide_edit_save(app, user_client, db, settings, fa
 
 def test_outline_prompt_has_summary_and_why_us():
     prompt = (ROOT / "app" / "ai" / "prompts" / "proposal_outline.md").read_text(encoding="utf-8")
-    assert "표지 → **핵심 요약** →" in prompt and "**왜 우리인가**" in prompt
+    assert "표지 → **핵심 요약**" in prompt and "[왜 우리인가]" in prompt and "**위험과 대응**" in prompt  # 제안서 스킬 3: 섹션별 기본 구성
     assert "`과제: …`, `제안: …`, `효과: …`" in prompt and "\"글머리 장 2장까지\" 제한에 세지 않습니다" in prompt
     assert "차별점·실적 자료 확인" in prompt
 

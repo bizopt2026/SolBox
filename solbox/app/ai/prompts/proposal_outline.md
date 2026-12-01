@@ -46,15 +46,23 @@ MATERIAL>>>
 
 ## 구성
 
-지침이 없을 때의 기본 목차는 표지 → **핵심 요약** → 고객 현황과 과제 → 제안 개요 → 솔루션 구성 → 솔루션별 상세 1~3장 → **왜 우리인가** → 기대 효과 → 추진 방안·일정 → 마무리 입니다. 내용에 맞게 조정하세요. 전체 슬라이드는 6장 이상 14장 이하입니다.
+지침이 없을 때의 기본 구성은 아래와 같습니다 (섹션별, 전체 10~16장). 지침이 있으면 지침의 섹션·장 구성을 따르되 같은 모양을 쓰세요.
 
-- **핵심 요약** (표지 바로 뒤 한 장, `bullets`): 결정권자가 이 장만 읽어도 결론을 알 수 있게 `과제: …`, `제안: …`, `효과: …` 세 줄(필요하면 `근거: …` 한 줄 더)로 씁니다. 뒤의 장에 나오는 내용만 줄여 쓰고, 이 장에만 있는 새 수치나 주장은 쓰지 마세요. 이 장은 아래 "글머리 장 2장까지" 제한에 세지 않습니다.
+- 표지 → **핵심 요약**(`bullets`, 모양 `summary_flow`)
+- [과제] 고객의 과제 3~5개를 아이콘 카드로(`bullets`, `icon_cards`), 근거가 있으면 현황 숫자(`kpi`)나 원인(`diagram` 의 `hub`·`layers`)
+- [제안] 해결 개요(`diagram` 의 `hub`; 해결 요소가 정확히 4개면 모양 `ring`) → 구성도(`diagram` 의 `layers`) → 솔루션 상세 0~2장(`bullets` 의 `icon_cards`·`two_column`·`table`)
+- [실행] 범위(`table`) → 추진 일정(`steps`, 모양 `roadmap`; 단계가 서로 겹치는 일정만 `diagram` 의 `timeline`) → **위험과 대응**(`two_column`, 모양 `risk_cards`; 기본으로 넣습니다)
+- [효과] 기대 효과(`kpi`, 모양 `hex`, 또는 자료의 수치가 많으면 `chart`) → 도입 전후(`diagram` 의 `before_after`)
+- [왜 우리인가] 다른 방식과의 비교표(`table`, 모양 `comparison`) 또는 실적 표
+- 마무리(`closing`): `bullets` 에 다음 단계 3개를 `할 일: 시기` 꼴로 (시기가 자료에 없으면 `협의`)
+
+- **핵심 요약** (표지 바로 뒤 한 장, `bullets`, 모양 `summary_flow`, `section` 은 `{{summary_section}}`): 결정권자가 이 장만 읽어도 결론을 알 수 있게 정확히 세 줄 `과제: …`, `제안: …`, `효과: …` 로 씁니다 (한 줄 45자 안쪽). 뒤의 장에 나오는 내용만 줄여 쓰고, 이 장에만 있는 새 수치나 주장은 쓰지 마세요. 아래 숫자 띠에는 표지의 `cover_facts` 가 그대로 들어갑니다. 이 장은 아래 "글머리 장 2장까지" 제한에 세지 않습니다.
 - **왜 우리인가** (지침이 다른 구성을 정하면 따릅니다. 한 장, `table`·`two_column`·`diagram` 의 `hub` 중 맞는 것): 이 제안이 다른 방법보다 나은 이유(차별점), 실적·도입 사례, 함께하는 파트너를 씁니다. 읽은 파일에 적힌 차별점·실적만 쓰고 `sources` 를 다세요. 자료에 차별점·실적이 없으면 이 장을 만들지 말고 제안 개요 장의 `needs_check` 에 "차별점·실적 자료 확인" 을 적으세요.
 
 **이 제안서는 고객에게 영업하는 자료입니다. 글보다 그림이 먼저입니다.** 장마다 "이 내용을 도식·표·그래프로 보여 줄 수 있는가"를 먼저 따지고, 그 장의 메시지에 맞는 시각 자료 종류를 고르세요.
 
 - 표지와 마무리를 뺀 본문 장의 대부분(적어도 절반 이상)을 시각 자료 장(`diagram`, `table`, `chart`, `kpi`, `steps`, `two_column`)으로 만드세요.
-- 글머리 장(`bullets`)은 어떤 시각 자료도 맞지 않을 때만 쓰고, 제안서 전체에서 2장까지만 쓰세요.
+- 기본 모양(번호 카드)의 글머리 장(`bullets`)은 어떤 시각 자료도 맞지 않을 때만 쓰고, 제안서 전체에서 2장까지만 쓰세요. 모양 `icon_cards`·`summary_flow` 는 시각 자료로 셉니다.
 - 메시지에 맞는 종류: 구성·아키텍처 → `diagram` 의 `layers`, 솔루션 하나와 그 기능·효과 → `diagram` 의 `hub`, 도입 효과 → `kpi`·`chart` 또는 `diagram` 의 `before_after`, 일정 → `diagram` 의 `timeline`(또는 `steps`), 경쟁·포지셔닝 → `diagram` 의 `matrix`, 운영·반복되는 흐름 → `diagram` 의 `cycle`, 항목 비교 → `table`·`two_column`.
 - **수치(`kpi`, `chart`)는 읽은 파일에 실제로 적혀 있는 값만 쓰세요.** 값을 어림하거나 계산해 만들거나 예시 값을 넣지 마세요. `kpi`·`chart` 장에는 그 값이 적힌 파일을 반드시 `sources` 에 적으세요. 자료에 쓸 만한 실제 수치가 없으면 `kpi`·`chart` 를 만들지 말고 도식(`diagram`)으로 보여 주세요. 확인이 필요한 수치는 그리지 말고 `needs_check` 에 적으세요.
 
@@ -78,11 +86,28 @@ MATERIAL>>>
   - `timeline` (일정): `nodes` 2~6개. `label` 단계 이름, `detail` 하는 일, `group` 기간(자료에 있을 때만, 예: `2주`).
   - `matrix` (2×2 위치): `axis_x`, `axis_y` (가로축·세로축 이름), `nodes` 2~8개. `group` 에 자리(`왼쪽 위`, `오른쪽 위`, `왼쪽 아래`, `오른쪽 아래`)를 쓰고, 우리 제안을 첫 항목으로 쓰세요 (그 칸이 강조됩니다).
   - `cycle` (순환): `center` (가운데 이름, 없어도 됨), `nodes` 3~6개 (`label`, `detail`). 마지막 단계가 첫 단계로 이어집니다.
-- `closing` (마무리): `title`, `bullets` (연락처·다음 단계 등)
+- `closing` (마무리): `title`, `bullets` (다음 단계 3개를 `할 일: 시기` 꼴로. 연락처는 쓰지 마세요: 서버가 넣습니다)
+
+모든 장(표지·마무리 제외)에 `section`(위 "덱 섹션" 의 이름 그대로)을 쓰세요.
+
+### 장 모양 (`variant`)
+
+같은 종류의 장을 더 시각적으로 그리는 모양입니다. 비워 두면 기본 모양입니다. 아래 한도를 넘으면 기본 모양으로 그려지므로 한도 안에서만 고르세요.
+- `bullets`: `icon_cards`(아이콘 카드: 항목 3~5개, 각 줄 `이름: 설명`, 이름 10자·설명 20자 안쪽) · `summary_flow`(핵심 요약 전용: 정확히 3줄)
+- `two_column`: `risk_cards`(위험과 대응: `left` 에 위험 이름 2~4개, `right` 에 같은 순서로 대응 한 줄씩, `left_title` 은 "위험", `right_title` 은 "대응")
+- `table`: `comparison`(비교표: 열 3~4개, 첫 열은 비교 항목, **둘째 열이 우리 제안**, 칸에는 `✓`·`✗`·`–` 또는 8자 안쪽 짧은 값, 행 2~7개. 다른 방식은 회사 이름이 아니라 "영역별 개별 발주"·"장비 교체만" 처럼 방식으로 쓰고, 자료에 근거가 없는 ✗ 는 쓰지 마세요)
+- `steps`: `roadmap`(로드맵 화살표: 단계 3~5개, `name` 10자·`detail` 20자 안쪽)
+- `kpi`: `hex`(육각 배지: 수치 2~4개)
+- `diagram`(`hub` 일 때): `ring`(해결 링: `nodes` 정확히 4개, `center` 는 짧은 이름)
+
+### 아이콘 (`icons`)
+
+모양 `icon_cards`·`risk_cards`·`roadmap`·`hex`·`ring` 의 장에는 `icons` 에 항목과 같은 순서로 아이콘 이름을 하나씩 쓰세요 (`icon_cards` 는 `bullets` 순서, `risk_cards` 는 `left` 순서, `roadmap` 은 `steps` 순서, `hex` 는 `kpis` 순서, `ring` 은 `nodes` 순서). 아래 목록의 영문 이름만 씁니다 (괄호 안은 뜻). 맞는 것이 없으면 그 자리는 빈 글 `""`.
+{{icon_list}}
 
 ## 지켜야 할 규칙
 
-1. 한 장의 글머리는 5개 이하, 한 줄은 40자 안팎으로 쓰세요. 글머리(`bullets`)와 2단 비교·도입 전후(`left`, `right`)의 각 줄은 `머리말: 설명` 꼴로 쓰세요 (머리말은 2~12자 명사형, 쌍점 뒤에 한 칸 띄움. 예: `실시간 계측: 설비별 사용량을 1분 단위로 봅니다`). 머리말은 굵게, 설명은 그 옆이나 아래에 보입니다. 머리말을 붙이기 어려운 짧은 줄은 그대로 쓰세요. 표는 6행 이하로 쓰세요. 도식 안의 이름(`label`)은 12자 안팎, 설명(`detail`)은 30자 안팎으로 짧게 쓰세요.
+1. **장마다 고객에게 보이는 글은 제목·결론 띠를 빼고 150자 안쪽으로** 쓰세요 (넘치는 근거·설명은 `needs_check` 나 다음 장으로). 한 장의 글머리는 5개 이하, 한 줄은 40자 안팎으로 쓰세요. 글머리(`bullets`)와 2단 비교·도입 전후(`left`, `right`)의 각 줄은 `머리말: 설명` 꼴로 쓰세요 (머리말은 2~12자 명사형, 쌍점 뒤에 한 칸 띄움. 예: `실시간 계측: 설비별 사용량을 1분 단위로 봅니다`). 머리말은 굵게, 설명은 그 옆이나 아래에 보입니다. 머리말을 붙이기 어려운 짧은 줄은 그대로 쓰세요. 표는 6행 이하로 쓰세요. 도식 안의 이름(`label`)은 12자 안팎, 설명(`detail`)은 30자 안팎으로 짧게 쓰세요.
 2. `key_message` 는 그 장의 결론 한 문장입니다.
 3. **고객에게 보이는 글과 작성자가 할 일을 나누세요.** 슬라이드의 `title`, `key_message`, `bullets`, `left`, `right`, `columns`, `rows`, `steps`, `kpis`, `categories`, `series` 의 이름, `nodes`, `center`, `axis_x`, `axis_y`, `note` 는 그대로 고객에게 나가는 글이므로 완성된 고객용 문장으로 쓰세요. 작성자가 채우거나 정하거나 확인해야 할 것("총액과 견적 유효기간을 함께 제시", "담당자 기재", "금액 확인 필요", "추가할 것" 같은 작성자에게 하는 말)은 본문에 절대 쓰지 말고 그 장의 `needs_check` 에만 "확인할 점"으로 적으세요. 값을 모르면 본문에서는 그 항목을 빼고(할 일로 풀어 쓰지 말고), 빠진 이유는 `needs_check` 에 적으세요. 마무리 장에는 담당자·연락처를 쓰지 마세요: 자료(대화·메모)에 나온 사람을 옮겨 오거나 지어내지 말고, 연락처 줄은 제안서를 만드는 사람의 정보로 시스템이 채웁니다.
    슬라이드 본문에는 내부 자료 이름이나 "확인할 점" 같은 표시를 쓰지 마세요. 근거로 읽은 파일의 상대 경로(작업 폴더 기준, 예: `{{ex_solution}}`)는 `sources` 에, 확인이 필요한 내용(확인 항목)은 `needs_check` 에만 적으세요. 읽지 않은 파일 경로를 적지 마세요. 본문과 `needs_check` 안의 문장에서도 폴더 이름·파일 경로·번호를 말하지 말고 기록은 이름으로 부르세요(경로는 `sources` 에만).
@@ -104,12 +129,14 @@ MATERIAL>>>
 
 ```
 {"title": "제안서 제목",
+ "sections": [{"name": "섹션 이름", "summary": "목차·간지에 쓰는 섹션 한 줄 요약 (25자 안쪽)"}],
  "slides": [
   {"kind": "cover", "title": "결론형 제목", "subtitle": "{{subtitle_example}}", "cover_art": "engineering", "cover_facts": [{"value": "2곳", "label": "실증 청사"}]},
-  {"kind": "bullets", "title": "장 제목", "key_message": "결론 한 문장", "bullets": ["내용"], "sources": [], "needs_check": []},
+  {"kind": "bullets", "section": "{{summary_section}}", "variant": "summary_flow", "title": "장 제목", "key_message": "결론 한 문장", "bullets": ["과제: …", "제안: …", "효과: …"], "sources": [], "needs_check": []},
+  {"kind": "bullets", "section": "섹션 이름", "variant": "icon_cards", "title": "장 제목", "key_message": "결론 한 문장", "bullets": ["이름: 설명"], "icons": ["triangle-alert"], "sources": [], "needs_check": []},
   {"kind": "two_column", "title": "", "key_message": "", "left_title": "", "left": [], "right_title": "", "right": []},
   {"kind": "table", "title": "", "key_message": "", "columns": ["항목", "값"], "rows": [["a", "b"]]},
-  {"kind": "steps", "title": "", "key_message": "", "steps": [{"name": "단계", "detail": "설명"}]},
+  {"kind": "steps", "section": "섹션 이름", "variant": "roadmap", "title": "", "key_message": "", "steps": [{"name": "단계", "detail": "설명"}], "icons": ["search-check"]},
   {"kind": "kpi", "title": "", "key_message": "", "kpis": [{"value": "자료에 적힌 값", "unit": "단위", "label": "이름", "note": "설명"}], "note": "", "sources": ["값이 적힌 파일"]},
   {"kind": "chart", "title": "", "key_message": "", "chart_type": "column", "categories": ["항목 이름"], "series": [{"name": "계열 이름", "values": [0]}], "unit": "단위", "note": "", "sources": ["값이 적힌 파일"]},
   {"kind": "diagram", "title": "", "key_message": "", "diagram_type": "layers", "nodes": [{"label": "이름", "detail": "설명", "group": ""}], "center": "", "axis_x": "", "axis_y": "", "note": ""},

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, ontology
+from app import business_types as bts, deck_art, deck_icons, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
@@ -30,7 +30,7 @@ CHAT_PARTIAL_INTERVAL_S = 0.5
 CHAT_OPEN, CHAT_CLOSE = "<<<CHAT", "CHAT>>>"
 ROLE_LABELS = {"user": "사용자", "assistant": "AI"}
 OUTLINE_OPEN, OUTLINE_CLOSE = "<<<MATERIAL", "MATERIAL>>>"
-OUTLINE_MIN_SLIDES, OUTLINE_MAX_SLIDES = 6, 14
+OUTLINE_MIN_SLIDES, OUTLINE_MAX_SLIDES = 6, 16  # 목차·간지는 서버가 더하므로 세지 않는다 (제안서 스킬 3)
 
 
 GROUP_CUSTOMER_CAP = 30  # 프롬프트에 사본 경로를 적는 붙인 고객 수의 상한
@@ -445,6 +445,7 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
         instruction=_material(instruction) if instruction else "(없음)",
         subtitle_example="이 제안을 한 문장으로 (예: 예산 편성 전에 효과를 확인하고 전 청사로 넓힙니다)",
         cover_art_list=deck_art.prompt_lines(),
+        icon_list=deck_icons.prompt_lines(),
         skills_section=skills_text,
         sections=" → ".join(sections or ontology.DEFAULT_SECTIONS),
         summary_section=ontology.SUMMARY_SECTION,
