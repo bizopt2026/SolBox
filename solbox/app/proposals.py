@@ -667,7 +667,51 @@ def cover_fact_numbers_missing(slides: list[dict]) -> list[str]:
     return sorted(_numbers([t for f in facts for t in (f["value"], f["label"])]) - allowed)
 
 
-def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
+def clean_variant(kind: str, value) -> str:
+    """장 모양 정리 (제안서 스킬 3): 그 종류에 있는 모양이면 그대로, 아니면 빈 값(기본). 마무리는 늘 `dark`."""
+    if kind == "closing":
+        return "dark"
+    v = str(value or "").strip().lower()
+    return v if v and v in ontology.SLIDE_VARIANTS.get(kind, {}) else ""
+
+
+def clean_icons(values) -> list[str]:
+    """아이콘 이름 목록 정리: 목록에 없는 이름은 빈 값으로 자리만 남기고, 끝의 빈 값은 뗀다 (최대 20)."""
+    from app import deck_icons
+
+    out = [deck_icons.clean_icon(v) for v in list(values or [])[:20]]
+    while out and not out[-1]:
+        out.pop()
+    return out
+
+
+def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections: list):
+    """섹션 정리와 안정 정렬 (제안서 스킬 3): 표지는 맨 앞, 핵심 요약 장은 표지 뒤, 마무리는 맨 뒤. 본문 장의 섹션이 목록에 없으면 앞 장의 섹션
+    (첫 장이면 첫 섹션). 본문은 섹션 순서대로 묶되 같은 섹션 안의 순서는 그대로 둔다. 섹션 요약은 AI 가 쓴 것 중 이름이 맞는 것만."""
+    allowed = list(sections)
+    cover = [s for s in slides if s["kind"] == "cover"]
+    closing = [s for s in slides if s["kind"] == "closing"]
+    rest = [s for s in slides if s["kind"] not in ("cover", "closing")]
+    summary = [s for s in rest if s.get("section") == ontology.SUMMARY_SECTION]
+    body = [s for s in rest if s.get("section") != ontology.SUMMARY_SECTION]
+    prev = allowed[0] if allowed else ""
+    for s in body:
+        if s.get("section") not in allowed:
+            s["section"] = prev
+        prev = s["section"]
+    body = sorted(body, key=lambda s: allowed.index(s["section"]))
+    for s in cover + closing:
+        s["section"] = ""
+    used = [n for n in allowed if any(s["section"] == n for s in body)]
+    summaries: dict = {}
+    for x in ai_sections or []:
+        d = x.model_dump() if hasattr(x, "model_dump") else x
+        if isinstance(d, dict) and d.get("name") in allowed:
+            summaries.setdefault(d["name"], " ".join(str(d.get("summary") or "").split())[:60])
+    return cover + summary + body + closing, [{"name": n, "summary": summaries.get(n, "")} for n in used]
+
+
+def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...] | None = None) -> dict:
     """AI 구성안을 저장용 dict 로 바꾼다. 종류·표·단계·출처를 규칙에 맞게 고치고 빈 항목을 버린다."""
     slides: list[dict] = []
     moved_total = dropped_contacts = 0
@@ -676,6 +720,7 @@ def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
         for key in ("kind", "title", "key_message", "subtitle", "left_title", "right_title"):
             s[key] = s[key].strip()
         s["kind"] = s["kind"].lower()
+        s["section"] = " ".join(str(s.get("section") or "").split())[:20]
         for key in ("bullets", "left", "right", "needs_check"):
             s[key] = _strip_list(s[key])
         if s["kind"] not in SLIDE_KINDS:
@@ -720,13 +765,19 @@ def clean_outline(out: "Outline", knowledge_dir: Path) -> dict:
         slides.insert(0, Slide(kind="cover", title=title).model_dump())
     from app import deck_art
 
+    for s in slides:  # 모양·아이콘 (제안서 스킬 3)
+        s["variant"] = clean_variant(s["kind"], s.get("variant"))
+        s["icons"] = clean_icons(s.get("icons"))
+    result_sections: list = []
+    if sections:
+        slides, result_sections = _arrange_sections(slides, tuple(sections), getattr(out, "sections", []))
     for k, s in enumerate(slides):  # 표지 칸은 표지에만 (제안서 스킬 2)
         if k == 0:
             s["cover_art"] = deck_art.clean_art(s.get("cover_art"))
             s["cover_facts"] = clean_cover_facts(s.get("cover_facts"), slides[1:])
         else:
             s["cover_art"], s["cover_facts"] = "", []
-    return {"title": title, "slides": slides}
+    return {"title": title, "slides": slides, **({"sections": result_sections} if sections else {})}
 
 
 def _lines(text: str) -> list[str]:
@@ -748,6 +799,9 @@ def slide_from_form(kind: str, form) -> dict:
 
     s = Slide(kind=kind).model_dump()
     s["title"], s["key_message"] = text("title"), text("key_message")
+    s["section"] = " ".join(text("section").split())[:20]
+    s["variant"] = clean_variant(kind, form.get(f"variant_{kind}")) if kind != "closing" else ""
+    s["icons"] = clean_icons(str(form.get("icons") or "").splitlines())
     s["sources"], s["needs_check"] = _lines(form.get("sources")), _unique(_lines(form.get("needs_check")))
     if kind == "cover":
         from app import deck_art
@@ -896,6 +950,10 @@ def slide_to_form(slide: dict) -> dict:
     for r, category in enumerate(slide.get("categories") or []):
         lines.append(" | ".join([str(category), *(number_text((x.get("values") or [])[r]) if r < len(x.get("values") or []) else "" for x in series)]))
     out["chart_data"] = "\n".join(lines)
+    out["section"] = slide.get("section") or ""
+    out["icons"] = "\n".join(slide.get("icons") or [])
+    for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram"):
+        out[f"variant_{k}"] = (slide.get("variant") or "") if slide.get("kind") == k else ""
     out["cover_art"] = slide.get("cover_art") or ""
     out["cover_facts"] = "\n".join(_join_cells([str(f.get("value") or ""), str(f.get("label") or "")]) for f in slide.get("cover_facts") or [] if isinstance(f, dict))
     return out

@@ -27,6 +27,7 @@ class Skill:
     kind: str
     when: str
     body: str
+    sections: tuple[str, ...] = ()  # 이 지침이 정한 덱 섹션 (머리말 `sections: A|B|C`, 제안서 스킬 3). 비면 기본 섹션
 
 
 def _parse(path: Path) -> Skill:
@@ -58,7 +59,8 @@ def _parse(path: Path) -> Skill:
         raise ValueError("본문이 비었습니다")
     if len(body) > MAX_BODY:
         raise ValueError(f"본문이 {MAX_BODY}자를 넘습니다")
-    return Skill(id=path.stem, name=head["name"], kind=head["kind"], when=head["when"], body=body)
+    sections = tuple(x.strip() for x in head.get("sections", "").split("|") if x.strip())
+    return Skill(id=path.stem, name=head["name"], kind=head["kind"], when=head["when"], body=body, sections=sections)
 
 
 def load_skills(skill_dir: Path | None = None) -> tuple[list[Skill], list[str]]:

@@ -18,6 +18,17 @@
     </select>
   </div>
   <div class="fld"><label for="s{{ i }}-title">제목</label><input id="s{{ i }}-title" type="text" name="title" value="{{ f.title }}"></div>
+  {% if cur_kind not in ("cover", "closing") %}
+  <div class="fld"><label for="s{{ i }}-sec">섹션</label><input id="s{{ i }}-sec" type="text" name="section" value="{{ f.section }}" list="s{{ i }}-secs" maxlength="20">
+    <datalist id="s{{ i }}-secs">{% for n in deck_sections %}<option value="{{ n }}">{% endfor %}<option value="핵심 요약"></datalist></div>
+  {% endif %}
+  {% for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram") %}
+  <div class="fld" data-kinds="{{ k }}"><label for="s{{ i }}-v{{ k }}">모양</label>
+    <select id="s{{ i }}-v{{ k }}" name="variant_{{ k }}">{% for v, name in slide_variants[k].items() %}<option value="{{ v }}"{% if v == f["variant_" ~ k] %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+    <p class="help">{% for v, name in slide_variants[k].items() if v %}<strong>{{ name }}</strong>: {{ variant_help[v] }}{% if not loop.last %} · {% endif %}{% endfor %}</p></div>
+  {% endfor %}
+  <div class="fld wide" data-kinds="bullets two_column steps kpi diagram"><label for="s{{ i }}-icons">아이콘 (항목 순서대로 한 줄에 하나, 비우면 번호)</label><textarea id="s{{ i }}-icons" name="icons" rows="2">{{ f.icons }}</textarea>
+    <p class="help">아이콘 카드·위험 카드·로드맵·육각 배지·해결 링 모양에서 씁니다. 이름은 영문(예: <code>zap</code>, <code>truck</code>, <code>shield-check</code>).</p></div>
   <div class="fld wide"><label for="s{{ i }}-km">핵심 메시지</label><input id="s{{ i }}-km" type="text" name="key_message" value="{{ f.key_message }}"></div>
   <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-sub">한 줄 요약</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
   <div class="fld" data-kinds="cover"><label for="s{{ i }}-art">표지 그림</label>

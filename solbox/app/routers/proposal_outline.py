@@ -32,6 +32,7 @@ FIELDS = (
     "columns", "rows", "steps", "sources", "needs_check",
     "kpis", "chart_type", "chart_data", "unit", "note", "diagram_type", "nodes", "center", "axis_x", "axis_y",  # 시각 자료 장 (베타 AG)
     "cover_art", "cover_facts",  # 표지 그림·핵심 세 마디 (제안서 스킬 2)
+    "section", "icons", "variant_bullets", "variant_two_column", "variant_table", "variant_steps", "variant_kpi", "variant_diagram",  # 제안서 스킬 3
 )
 
 
@@ -90,7 +91,8 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
         position=queue_position(db, p.active_job) if busy else 0,
         export_text=_export_text(p, request.state.user) if getattr(request.state, "user", None) is not None else "",
         summary=outline_check_summary(p.outline), src=SourceLookup(db), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
-        cover_arts=[(a.id, a.name) for a in deck_art.ARTS], chart_types=ontology.CHART_TYPES, diagram_types=ontology.DIAGRAM_TYPES, diagram_help=ontology.DIAGRAM_TYPE_DESCRIPTIONS, quadrants=list(ontology.MATRIX_QUADRANTS),
+        cover_arts=[(a.id, a.name) for a in deck_art.ARTS], chart_types=ontology.CHART_TYPES, slide_variants=ontology.SLIDE_VARIANTS,
+        variant_help=ontology.SLIDE_VARIANT_HELP, deck_sections=[x.get("name") for x in (p.outline or {}).get("sections") or [] if isinstance(x, dict)] or list(ontology.DEFAULT_SECTIONS), diagram_types=ontology.DIAGRAM_TYPES, diagram_help=ontology.DIAGRAM_TYPE_DESCRIPTIONS, quadrants=list(ontology.MATRIX_QUADRANTS),
     )
 
 
@@ -115,6 +117,8 @@ def save_slide(
     kpis: str = Form(""), chart_type: str = Form(""), chart_data: str = Form(""), unit: str = Form(""), note: str = Form(""),
     diagram_type: str = Form(""), nodes: str = Form(""), center: str = Form(""), axis_x: str = Form(""), axis_y: str = Form(""),
     cover_art: str = Form(""), cover_facts: str = Form(""),
+    section: str = Form(""), icons: str = Form(""), variant_bullets: str = Form(""), variant_two_column: str = Form(""), variant_table: str = Form(""),
+    variant_steps: str = Form(""), variant_kpi: str = Form(""), variant_diagram: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form),
 ):
     p, slides = _load_for_edit(db, proposal_id, index)

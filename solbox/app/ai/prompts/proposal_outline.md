@@ -34,6 +34,10 @@ MATERIAL>>>
 {{instruction}}
 MATERIAL>>>
 
+## 덱 섹션
+
+이 제안서의 섹션은 {{sections}} 순서입니다. 표지와 마무리를 뺀 모든 장의 `section` 에 이 가운데 하나를 그대로 쓰고, 표지 바로 뒤 핵심 요약 장은 `{{summary_section}}` 으로 씁니다. 같은 섹션의 장은 이어서 두고, 섹션 순서를 지키세요.
+
 ## 작성 지침
 
 {{skills_section}}
