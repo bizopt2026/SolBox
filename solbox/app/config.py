@@ -32,7 +32,10 @@ class Settings:
     transcribe_threads: int = 0
     transcribe_max_minutes: int = 120
     transcribe_chunk_minutes: int = 10
-    deck_background: Path | None = None  # 제안서 PPT 모든 장에 까는 배경 그림 (없으면 옅은 회색 바탕)
+    deck_background: Path | None = None  # 제안서 PPT 본문 장에 까는 배경 그림 (없으면 옅은 회색 바탕, 표지에는 깔지 않는다)
+    deck_logo: Path | None = None  # 제안서 표지(와 deck_logo_small 이 없으면 본문 장 머리)의 회사 로고 그림. 저장소에 올리지 않는다
+    deck_logo_small: Path | None = None  # 본문 장 머리의 작은 로고 (슬로건 없는 로고). 없으면 deck_logo 를 작게 쓴다
+    deck_company: str = ""  # 표지 "제안" 칸에서 팀 이름 앞에 붙는 회사 이름 (예: kt engineering)
     proposal_review: bool = True  # 구성안을 만든 뒤 AI 가 한 번 더 검토해 고친다 (AI 호출이 한 번 늘어 1분쯤 더 걸린다)
     proposal_skills: bool = True  # 구성안을 만들기 전에 AI 가 작성 지침(app/ai/skills/*.md)을 골라 적용한다 (짧은 AI 호출이 한 번 는다)
     pdf_converter: str = "auto"  # 제안서 PDF: auto | powerpoint | libreoffice | none (app/pdf_export.py)
@@ -161,11 +164,16 @@ def load_settings(path: Path | None = None) -> Settings:
     raw["instance_label"] = label.strip() if isinstance(label, str) else ""
     if raw.get("pdf_converter", "auto") not in ("auto", "powerpoint", "libreoffice", "none"):
         raise _bad("pdf_converter", "auto, powerpoint, libreoffice, none 가운데 하나여야 합니다")
-    if raw.get("deck_background"):
-        deck_background = Path(str(raw["deck_background"]))
-        raw["deck_background"] = deck_background if deck_background.is_absolute() else path.resolve().parent / deck_background
-    else:
-        raw.pop("deck_background", None)
+    for key in ("deck_background", "deck_logo", "deck_logo_small"):  # 그림 파일: 상대 경로는 이 설정 파일 기준, 빈 값은 설정 없음
+        if raw.get(key):
+            value = Path(str(raw[key]))
+            raw[key] = value if value.is_absolute() else path.resolve().parent / value
+        else:
+            raw.pop(key, None)
+    if "deck_company" in raw:
+        if not isinstance(raw["deck_company"], str) or len(raw["deck_company"].strip()) > 40:
+            raise _bad("deck_company", f"{raw['deck_company']!r} (40자까지의 글)")
+        raw["deck_company"] = raw["deck_company"].strip()
     if "backup_dir" in raw:
         backup_dir = Path(raw["backup_dir"])
         if not backup_dir.is_absolute():

@@ -363,11 +363,15 @@ def _check_visual_ratio(kinds: list | None, out: list[dict]):
                             f"본문 {len(body)}장 가운데 도식·표·그래프·핵심 수치 장이 {len(visual)}장입니다. 글머리 장을 도식·표·그래프로 바꿔 절반 이상을 시각 자료로 채우세요"))
 
 
-def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False) -> list[dict]:
+def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
     out: list[dict] = []
     if background_missing:
         out.append(_finding("warn", "#6 배경 이미지", None, "설정한 배경 그림(deck_background)을 읽지 못해 그림 없이 만들었습니다"))
+    if logo_missing:
+        out.append(_finding("warn", "#6 로고", None, "설정한 로고(deck_logo·deck_logo_small)를 읽지 못해 로고 없이 만들었습니다"))
+    if art_missing:
+        out.append(_finding("warn", "#6 표지 그림", None, "표지 그림 파일이 없어 그림 없이 만들었습니다"))
     if (prs.slide_width, prs.slide_height) != (Inches(13.333), Inches(7.5)):
         out.append(_finding("error", "슬라이드 크기", None, "슬라이드가 13.333 × 7.5 인치(16:9)가 아닙니다"))
     all_text = []

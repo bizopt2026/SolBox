@@ -524,7 +524,7 @@ def build(
     old_name = p.deck_name
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        removed, quality = _write_deck_pair(db, p, temp, user, background=request.app.state.settings.deck_background)
+        removed, quality = _write_deck_pair(db, p, temp, user, settings=request.app.state.settings)
         replace_retry(temp, final)
         replace_retry(internal_temp, internal_deck_path(final))
         p.deck_name, p.deck_built_at, p.status, p.deck_removed, p.deck_quality = name, now, "deck", removed, quality
@@ -550,11 +550,14 @@ def build(
     return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built")
 
 
-def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, background=None) -> tuple[int, list | None]:
+def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settings=None) -> tuple[int, list | None]:
     """같은 구성안으로 고객용(`customer_path`)과 내부 검토용(그 옆 `-internal`) 파일을 쓴다 (각각 임시 파일에 쓴 뒤 바꿔치기: `build_deck`).
-    (고객용에서 뺀 줄 수, 고객용 파일의 품질 검사 결과)를 돌려준다. `background` 는 설정 `deck_background`(배경 그림)."""
+    (고객용에서 뺀 줄 수, 고객용 파일의 품질 검사 결과)를 돌려준다. `settings` 의 배경 그림·로고·회사 이름을 쓴다 (없으면 꾸밈 없이)."""
     paths = [src for s in p.outline["slides"] if isinstance(s, dict) for src in s.get("sources") or [] if isinstance(src, str)]
-    common = dict(customer_name=target_name(p), today=date.today(), contact=contact_lines(user), background=background)
+    team = user.team.name if getattr(user, "team", None) is not None else ""
+    common = dict(customer_name=target_name(p), today=date.today(), contact=contact_lines(user), team=team,
+                  background=getattr(settings, "deck_background", None), logo=getattr(settings, "deck_logo", None),
+                  logo_small=getattr(settings, "deck_logo_small", None), company=getattr(settings, "deck_company", ""))
     stats: dict = {}
     build_deck(p.outline, customer_path, audience="customer", stats=stats, **common)
     build_deck(p.outline, internal_deck_path(customer_path), audience="internal", source_labels=SourceLookup(db).labels(paths), **common)

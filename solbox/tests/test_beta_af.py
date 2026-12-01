@@ -272,7 +272,8 @@ def test_background_setting_on_and_off(tmp_path):
         assert not [sh for sh in slide.shapes if sh.shape_type == 13]
         assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F7F7F8"  # 그림이 없으면 옅은 회색 바탕
     with_bg, stats_bg, _ = _build(tmp_path, o, name="bg.pptx", background=_picture(tmp_path / "bg.png"))
-    for slide in with_bg.slides:
+    assert not [sh for sh in with_bg.slides[0].shapes if sh.name == "배경"]  # 표지에는 깔지 않는다 (제안서 스킬 2)
+    for slide in list(with_bg.slides)[1:]:
         first = slide.shapes[0]
         assert first.name == "배경" and first.shape_type == 13 and (first.left, first.top, first.width, first.height) == (0, 0, with_bg.slide_width, with_bg.slide_height)
     assert len({sh.image.sha1 for s in with_bg.slides for sh in s.shapes if sh.shape_type == 13}) == 1
@@ -309,7 +310,7 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     db.refresh(p)
     path = settings.decks_dir / str(p.id) / p.deck_name
     for f in (path, path.with_name(path.stem + "-internal.pptx")):
-        assert all(s.shapes[0].name == "배경" for s in Presentation(f).slides)
+        assert all(s.shapes[0].name == "배경" for s in list(Presentation(f).slides)[1:])  # 표지 빼고 (제안서 스킬 2)
     gates = [f["gate"] for f in p.deck_quality]
     assert "#1 줄표" in gates and "#2 원형숫자" in gates
     page = user_client.get(f"/proposals/{p.id}").text

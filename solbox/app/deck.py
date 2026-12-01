@@ -781,7 +781,33 @@ def _background(slide, prs, image: bytes | None):
     fill.fore_color.rgb = PAGE_BG
 
 
-def load_background(path) -> bytes | None:
+LOGO_BODY_H = 0.28  # 본문 장 머리 오른쪽 위 로고 높이 (인치)
+
+
+def load_logo(path) -> bytes | None:
+    """회사 로고 그림을 읽는다 (설정 `deck_logo`·`deck_logo_small`). 없거나 그림이 아니면 None: 로고 없이 만든다 (글자 로고를 대신 그리지 않는다)."""
+    return load_background(path, what="로고")
+
+
+def _picture_size(data: bytes) -> tuple[int, int]:
+    from PIL import Image
+
+    with Image.open(io.BytesIO(data)) as im:
+        return im.size
+
+
+def _body_logo(slide, logo: bytes | None) -> None:
+    """본문 장 머리 오른쪽 위(챕터 줄 높이)에 작은 로고. 오른쪽 끝은 본문 오른쪽 끝(`RIGHT`)에 맞춘다."""
+    if not logo:
+        return
+    w, h = _picture_size(logo)
+    width = LOGO_BODY_H * w / h
+    top = CHAPTER_Y + (CHAPTER_H - LOGO_BODY_H) / 2
+    pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(RIGHT - width), Inches(top), Inches(width), Inches(LOGO_BODY_H))
+    pic.name = "로고"
+
+
+def load_background(path, what: str = "배경 그림") -> bytes | None:
     """배경 그림 파일을 읽는다. 설정이 없거나 파일이 없거나 그림으로 읽을 수 없으면 None (제안서는 그림 없이 만든다)."""
     if not path:
         return None
@@ -792,7 +818,7 @@ def load_background(path) -> bytes | None:
         Image.from_blob(data).content_type  # 그림이 아니면 여기서 오류
         return data
     except Exception:  # noqa: BLE001  (배경은 꾸밈이다: 어떤 오류든 제안서 만들기를 막지 않는다)
-        log.warning("제안서 배경 그림을 읽지 못해 그림 없이 만듭니다: %s", path, exc_info=True)
+        log.warning("제안서 %s 파일을 읽지 못해 그 그림 없이 만듭니다: %s", what, path, exc_info=True)
         return None
 
 
@@ -2234,7 +2260,8 @@ def _chapter_title(outline: dict, audience: str) -> str:
 def build_deck(
     outline: dict, out_path: Path, *, customer_name: str = "", today: date | None = None,
     source_labels: dict[str, str] | None = None, audience: str = "internal", contact: list[str] | None = None, stats: dict | None = None,
-    background: Path | str | None = None,
+    background: Path | str | None = None, logo: Path | str | None = None, logo_small: Path | str | None = None,
+    company: str = "", team: str = "", customer_line: str = "", art_dir: Path | None = None,
 ) -> int:
     """구성안으로 .pptx 를 쓰고 만든 슬라이드 수를 돌려준다.
 
@@ -2259,17 +2286,22 @@ def build_deck(
     if not pages:
         raise ValueError("구성안에 슬라이드가 없습니다.")
     image = load_background(background)
+    logo_data = load_logo(logo)
+    small_data = load_logo(logo_small) if logo_small else None
+    body_logo = small_data or logo_data
     deck_title = _chapter_title(outline, audience)
     prs = blank_presentation()  # 설치 폴더의 default.pptx 를 읽지 않는다 (베타 AC)
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     blank = prs.slide_layouts[6]
     for number, data in enumerate(pages, start=1):
         slide = prs.slides.add_slide(blank)
-        _background(slide, prs, image)
         if data.get("kind") == "cover":
+            _background(slide, prs, None)  # 표지는 장 전체를 덮으므로 배경 그림을 깔지 않는다 (제안서 스킬 2)
             _draw_cover(slide, data, customer_name, today)
         else:
+            _background(slide, prs, image)
             _draw_body(slide, data, number, deck_title)
+            _body_logo(slide, body_logo)
             if audience == "internal":
                 _source_line(slide, data, source_labels)
             _page_number(slide, number)
@@ -2278,7 +2310,8 @@ def build_deck(
     try:  # 품질 검사는 결과만 돌려준다: 검사가 실패해도 파일은 만든다
         from app import deck_gates
 
-        stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None)
+        stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
+                                                         logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)
