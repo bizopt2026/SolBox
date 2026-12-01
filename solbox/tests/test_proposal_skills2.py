@@ -152,3 +152,134 @@ def test_prompt_lines():
 
     lines = deck_art.prompt_lines().splitlines()
     assert len(lines) == 19 and lines[0].startswith("- building-energy: ")
+
+
+# ---------------------------------------------------------------- Task 4: 새 표지
+
+EMU = 914400
+
+
+def _named(slide, name):
+    return [sh for sh in slide.shapes if sh.name == name]
+
+
+def _text(slide, name):
+    return "\n".join(sh.text_frame.text for sh in _named(slide, name))
+
+
+def _cover_outline(**cover):
+    o = sample_outline(8)
+    o["slides"][0] = {"kind": "cover", "title": "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감", "subtitle": "예산 편성 전에 효과를 확인합니다", **cover}
+    o["slides"][1] = {**o["slides"][1], "bullets": ["청사 2곳 실증", "설치 2주"]}
+    return o
+
+
+def _inside(sh):
+    return sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= int(13.334 * EMU) and sh.top + sh.height <= int(7.501 * EMU)
+
+
+def test_cover_layout(tmp_path):
+    logo = _png(tmp_path / "logo.png")
+    o = _cover_outline(cover_art="solar", cover_facts=[{"value": "2곳", "label": "실증 청사"}, {"value": "2주", "label": "설치 기간"}, {"value": "6월 전", "label": "결과 보고"}])
+    prs, stats = _build(tmp_path, o, logo=logo, company="kt engineering", team="에너지팀", customer_line="한빛시청 귀중 · 공공청사 에너지 효율화")
+    cover = prs.slides[0]
+    assert len(_named(cover, "로고")) == 1 and len(_named(cover, "표지 그림")) == 1 and _named(cover, "표지 카드")
+    assert _text(cover, "고객 줄") == "한빛시청 귀중 · 공공청사 에너지 효율화"
+    assert _text(cover, "표지 제목") == "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감"
+    assert _text(cover, "표지 요약") == "예산 편성 전에 효과를 확인합니다"
+    assert [sh.text_frame.text for sh in _named(cover, "세 마디 값")] == ["2곳", "2주", "6월 전"]
+    assert [sh.text_frame.text for sh in _named(cover, "세 마디 이름")] == ["실증 청사", "설치 기간", "결과 보고"]
+    assert _text(cover, "날짜") == "제안일  2026. 12. 1." and _text(cover, "제안 부서") == "제안  kt engineering 에너지팀"
+    art = _named(cover, "표지 그림")[0]
+    assert abs((art.left + art.width) / EMU - 13.333) < 0.01 and art.top == 0 and abs(art.height / EMU - 7.5) < 0.01
+    assert all(_inside(sh) for sh in cover.shapes)
+    assert not [f for f in stats["quality"] if f["slide"] == 1 and f["level"] == "error"], stats["quality"]
+
+
+def test_cover_long_texts_fit(tmp_path):
+    o = _cover_outline(title="가" * 80, subtitle="나" * 120)
+    prs, _ = _build(tmp_path, o, customer_line="다" * 40 + " 귀중")
+    cover = prs.slides[0]
+    for name, pt_min in (("표지 제목", deck.T_H1), ("표지 요약", deck.T_SMALL), ("고객 줄", deck.T_CAPTION)):
+        sh = _named(cover, name)[0]
+        size = sh.text_frame.paragraphs[0].runs[0].font.size.pt
+        fit = sh.text_frame._txBody.find(f"{_A}bodyPr/{_A}normAutofit")
+        scale = int(fit.get("fontScale", "100000")) / 100000 if fit is not None else 1.0
+        lines = deck._est_lines(sh.text_frame.text, size * scale, sh.width / EMU)
+        assert lines * deck._line_h(size * scale, 1.0) <= sh.height / EMU + 0.05, name
+        assert size >= pt_min and _inside(sh)
+
+
+def test_old_cover_outline(tmp_path):
+    o = sample_outline(8)
+    o["slides"][0] = {"kind": "cover", "title": "전력비 절감 제안", "subtitle": "한빛시청 · 2026.11"}
+    prs, _ = _build(tmp_path, o)
+    cover = prs.slides[0]
+    assert not _named(cover, "표지 요약") and not _named(cover, "세 마디 값")
+    assert _named(cover, "표지 그림")[0].image.sha1 == _art_sha("engineering")
+    assert _text(cover, "고객 줄") == "한빛시청 귀중"
+
+
+def _art_sha(art_id):
+    import hashlib
+
+    from app import deck_art
+
+    return hashlib.sha1(deck_art.art_path(art_id).read_bytes()).hexdigest()
+
+
+def test_cover_group_line(tmp_path):
+    prs, _ = _build(tmp_path, _cover_outline(), customer_name="전국 지자체", customer_line="전국 지자체 귀중")
+    assert _text(prs.slides[0], "고객 줄") == "전국 지자체 귀중"
+
+
+def test_cover_without_logo_and_team(tmp_path):
+    prs, _ = _build(tmp_path, _cover_outline())
+    cover = prs.slides[0]
+    assert not _named(cover, "로고") and not _named(cover, "제안 부서") and _text(cover, "날짜").startswith("제안일")
+    prs, _ = _build(tmp_path, _cover_outline(), name="t.pptx", team="에너지팀")
+    assert _text(prs.slides[0], "제안 부서") == "제안  에너지팀"
+
+
+def test_cover_every_art(tmp_path):
+    for art_id in ART_IDS:
+        prs, stats = _build(tmp_path, _cover_outline(cover_art=art_id), name=f"{art_id}.pptx")
+        assert _named(prs.slides[0], "표지 그림")[0].image.sha1 == _art_sha(art_id)
+        assert not [f for f in stats["quality"] if f["gate"] == "#6 표지 그림"]
+    prs, _ = _build(tmp_path, _cover_outline(cover_art="unknown"), name="u.pptx")
+    assert _named(prs.slides[0], "표지 그림")[0].image.sha1 == _art_sha("engineering")
+
+
+def test_cover_missing_art_file(tmp_path):
+    prs, stats = _build(tmp_path, _cover_outline(cover_art="solar"), art_dir=tmp_path / "없는 폴더")
+    assert not _named(prs.slides[0], "표지 그림") and _named(prs.slides[0], "표지 그림 면")
+    assert "#6 표지 그림" in [f["gate"] for f in stats["quality"]]
+
+
+def test_cover_no_background_image(tmp_path):
+    bg = _png(tmp_path / "bg.png", (160, 90), (240, 240, 240))
+    prs, _ = _build(tmp_path, _cover_outline(), background=bg)
+    assert not _named(prs.slides[0], "배경") and _named(prs.slides[1], "배경")
+
+
+def test_internal_deck_same_cover(tmp_path):
+    prs, _ = _build(tmp_path, _cover_outline(cover_art="water"), audience="internal")
+    assert _named(prs.slides[0], "표지 그림")[0].image.sha1 == _art_sha("water")
+
+
+def test_route_passes_team_and_company(user_client, db, settings, tmp_path):
+    from app.models import Team, User
+
+    p = outlined_proposal(db, settings)
+    team = Team(name="에너지사업팀")
+    db.add(team)
+    db.flush()
+    for u in db.query(User).all():
+        u.team_id = team.id
+    db.commit()
+    settings.deck_company = "kt engineering"
+    assert user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False).status_code == 303
+    db.refresh(p)
+    prs = Presentation(str(settings.decks_dir / str(p.id) / p.deck_name))
+    assert _text(prs.slides[0], "제안 부서") == "제안  kt engineering 에너지사업팀"
+    assert _text(prs.slides[0], "고객 줄").startswith(p.customer.name + " 귀중 · ")

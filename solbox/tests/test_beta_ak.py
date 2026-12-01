@@ -31,24 +31,19 @@ def _named(slide, name):
 
 
 def test_cover_motif_stays_in_card_and_info_row(tmp_path):
+    """제안서 스킬 2 가 표지를 다시 그렸다: 추상 장식(원 셋) 대신 오른쪽 주제 그림, 아래 정보 줄은 "제안일" (+ 회사·팀이 있으면 "제안")."""
     prs, stats = _build(tmp_path, [])
     cover = prs.slides[0]
-    card = _named(cover, "표지 카드")[0]
-    motif = _named(cover, "표지 장식")
-    assert len(motif) == 3
-    for sh in motif:
-        assert sh.left >= card.left and sh.top >= card.top and sh.left + sh.width <= card.left + card.width and sh.top + sh.height <= card.top + card.height
-    title = _named(cover, "표지 제목")[0]
-    assert title.width / EMU <= deck.CONTENT_W - 1.2 - deck.COVER_MOTIF_W + 0.001  # 제목 글 폭은 장식 앞까지
-    labels = [sh.text_frame.text for sh in _named(cover, "표지 라벨")]
-    assert labels == ["제안 대상", "제안일"]
-    assert _named(cover, "고객 이름")[0].text_frame.text == "OO제조" and _named(cover, "날짜")[0].text_frame.text == "2026. 11. 26."
+    assert not _named(cover, "표지 장식") and len(_named(cover, "표지 그림")) == 1
+    card, title = _named(cover, "표지 카드")[0], _named(cover, "표지 제목")[0]
+    assert title.left + title.width <= card.left + card.width  # 제목 글은 흰 면 안에
+    assert _named(cover, "고객 줄")[0].text_frame.text == "OO제조 귀중" and _named(cover, "날짜")[0].text_frame.text == "제안일  2026. 11. 26."
     assert _layout(stats) == []
 
 
 def test_cover_without_customer_has_date_only(tmp_path):
     prs, stats = _build(tmp_path, [], customer_name="")
-    assert [sh.text_frame.text for sh in _named(prs.slides[0], "표지 라벨")] == ["제안일"] and not _named(prs.slides[0], "고객 이름")
+    assert not _named(prs.slides[0], "고객 줄") and _named(prs.slides[0], "날짜")
 
 
 def test_chart_unit_once(tmp_path):

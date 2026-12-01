@@ -555,7 +555,8 @@ def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settin
     (고객용에서 뺀 줄 수, 고객용 파일의 품질 검사 결과)를 돌려준다. `settings` 의 배경 그림·로고·회사 이름을 쓴다 (없으면 꾸밈 없이)."""
     paths = [src for s in p.outline["slides"] if isinstance(s, dict) for src in s.get("sources") or [] if isinstance(src, str)]
     team = user.team.name if getattr(user, "team", None) is not None else ""
-    common = dict(customer_name=target_name(p), today=date.today(), contact=contact_lines(user), team=team,
+    line = f"{target_name(p)} 귀중" + (f" · {p.project.name}" if p.project is not None and p.project.name else "")
+    common = dict(customer_name=target_name(p), today=date.today(), contact=contact_lines(user), team=team, customer_line=line,
                   background=getattr(settings, "deck_background", None), logo=getattr(settings, "deck_logo", None),
                   logo_small=getattr(settings, "deck_logo_small", None), company=getattr(settings, "deck_company", ""))
     stats: dict = {}

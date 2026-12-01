@@ -275,7 +275,7 @@ def test_no_background_image_by_default(tmp_path, settings):
     assert settings.deck_background is None
     prs, stats, _ = _build(tmp_path, [_kpi(), _chart(), _diagram("hub")])
     for slide in prs.slides:
-        assert not [sh for sh in slide.shapes if sh.shape_type == 13 or sh.name == "배경"]  # 그림 없음 (13 = PICTURE)
+        assert not [sh for sh in slide.shapes if (sh.shape_type == 13 or sh.name == "배경") and sh.name != "표지 그림"]  # 그림 없음 (13 = PICTURE; 표지 주제 그림은 제안서 스킬 2)
         assert slide.background.fill.fore_color.rgb == deck.PAGE_BG
     assert not [f for f in stats["quality"] if f["gate"].startswith("#6 ")]
     example = (ROOT / "config.example.toml").read_text(encoding="utf-8")

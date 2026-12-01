@@ -71,7 +71,7 @@ def test_faces_no_bold_palette_and_outline(tmp_path):
             assert len(faces) == 1 and faces <= FACES
             color = rpr.find(f"{A}solidFill/{A}srgbClr").get("val")
             if color == "C00000":  # 강조 빨강 글자는 라벨 크기 이하만 (제안서 스킬 2)
-                assert int(rpr.get("sz")) <= deck.LABEL_PT * 100
+                assert int(rpr.get("sz")) <= deck.T_SMALL * 100
             ln = rpr.find(f"{A}ln")
             if color == "FFFFFF":
                 assert ln is None  # 흰 글자만 윤곽선 없음 (LibreOffice 계열이 흰 글자를 지운다)
@@ -269,20 +269,20 @@ def test_background_setting_on_and_off(tmp_path):
     o = sample_outline(6)
     plain, stats, _ = _build(tmp_path, o, name="plain.pptx")
     for slide in plain.slides:
-        assert not [sh for sh in slide.shapes if sh.shape_type == 13]
+        assert not [sh for sh in slide.shapes if sh.shape_type == 13 and sh.name != "표지 그림"]  # 표지 주제 그림 빼고 (제안서 스킬 2)
         assert slide._element.find(f".//{A}solidFill/{A}srgbClr").get("val") == "F7F7F8"  # 그림이 없으면 옅은 회색 바탕
     with_bg, stats_bg, _ = _build(tmp_path, o, name="bg.pptx", background=_picture(tmp_path / "bg.png"))
     assert not [sh for sh in with_bg.slides[0].shapes if sh.name == "배경"]  # 표지에는 깔지 않는다 (제안서 스킬 2)
     for slide in list(with_bg.slides)[1:]:
         first = slide.shapes[0]
         assert first.name == "배경" and first.shape_type == 13 and (first.left, first.top, first.width, first.height) == (0, 0, with_bg.slide_width, with_bg.slide_height)
-    assert len({sh.image.sha1 for s in with_bg.slides for sh in s.shapes if sh.shape_type == 13}) == 1
+    assert len({sh.image.sha1 for s in with_bg.slides for sh in s.shapes if sh.name == "배경"}) == 1
     assert not [f for f in stats_bg["quality"] if f["gate"].startswith("#6")] and not _layout_gates(stats_bg["quality"])
     # 없는 파일·그림이 아닌 파일: 만들기는 그대로 되고 검사 결과에 한 줄
     (tmp_path / "not-image.jpg").write_text("그림이 아님", encoding="utf-8")
     for bad in (tmp_path / "missing.jpg", tmp_path / "not-image.jpg"):
         prs, st, n = _build(tmp_path, o, name="bad.pptx", background=bad)
-        assert n == 6 and not [sh for s in prs.slides for sh in s.shapes if sh.shape_type == 13]
+        assert n == 6 and not [sh for s in prs.slides for sh in s.shapes if sh.name == "배경"]
         assert [f["gate"] for f in st["quality"] if f["slide"] is None] == ["#6 배경 이미지"]
 
 

@@ -188,7 +188,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         else:
             alpha = ln.find("a:solidFill/a:srgbClr/a:alpha", _NS)
             bad_outline += ln.get("w") != "12700" or alpha is None or alpha.get("val") != "0"
-        big = not rpr.get("sz") or int(rpr.get("sz")) > deck.LABEL_PT * 100
+        big = not rpr.get("sz") or int(rpr.get("sz")) > deck.T_SMALL * 100
         orange += big and color is not None and color.get("val", "").upper() == ACCENT_HEX  # 강조 빨강 글자는 라벨 크기 이하만
     if faces:
         out.append(_finding("error", "#5b-1 승인 외 폰트", slide_no, "승인 글꼴(나눔스퀘어_ac, 나눔스퀘어_ac Bold) 밖의 글꼴이 있습니다: " + ", ".join(sorted(faces))))
@@ -206,7 +206,7 @@ def _check_runs(slide_no: int, root, out: list[dict]):
         out.append(_finding("warn", "글자 크기 체계", slide_no, "글자 크기 체계(" + "·".join(f"{x:g}" for x in deck.TYPE_SCALE) + "pt) 밖의 크기가 있습니다: "
                             + ", ".join(f"{x:g}pt" for x in sorted(off_scale))))
     if orange:
-        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조 빨강을 라벨보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 빨강 글자는 작은 라벨에만 씁니다"))
+        out.append(_finding("error", "#8f 강조색 글자", slide_no, f"강조 빨강을 보조 글자(12pt)보다 큰 글자에 쓴 곳이 {orange}곳 있습니다. 빨강 글자는 작은 라벨에만 씁니다"))
 
 
 def _check_colors(slide_no: int, root, out: list[dict]):
@@ -242,7 +242,7 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
         low = [s for s in shapes if s is not band and s.name != "배경" and s.y < deck.BAND_Y and s.bottom > limit + tol and s.y >= top - tol]
         if low:
             out.append(_finding("error", "본문 최대 y 6.05", slide_no, f"본문이 아래 한계({limit:.2f}in)를 넘습니다: {low[0].name} 아래 끝 {max(s.bottom for s in low):.2f}in"))
-        high = [s for s in shapes if s.name not in ("배경", "챕터", "대제목", "부제") and s.y < top - tol and s.bottom > deck.CHAPTER_Y]
+        high = [s for s in shapes if s.name not in ("배경", "챕터", "대제목", "부제", "로고") and s.y < top - tol and s.bottom > deck.CHAPTER_Y]
         if high and any(s.name == "대제목" for s in shapes if s.y < 1.0):
             out.append(_finding("error", "헤더 띠 침범", slide_no, f"본문 도형이 헤더 자리로 올라왔습니다: {high[0].name}"))
         if band is not None and (abs(band.x - deck.MARGIN) > 0.01 or abs(band.w - deck.CONTENT_W) > 0.01 or abs(band.bottom - (deck.BAND_Y + deck.BAND_H)) > 0.01):

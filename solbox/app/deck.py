@@ -46,7 +46,7 @@ FONT_B = "나눔스퀘어_ac Bold"
 # 이름은 옛 파란 팔레트 때의 것을 그대로 쓴다 (역할 이름). 값은 kt engineering 회사 색: 회색 706F6F, 빨강 C00000, 짙은 면 2B2B2D.
 BRAND = RGBColor(0x2B, 0x2B, 0x2D)       # 짙은 면: 결론 띠, 번호 원, 표지 그림 면
 BRAND_DEEP = RGBColor(0x1D, 0x1D, 0x1F)  # 큰 숫자
-ACCENT = RGBColor(0xC0, 0x00, 0x00)      # 강조 빨강 1색. 막대·점, 글자는 라벨 크기(LABEL_PT) 이하만
+ACCENT = RGBColor(0xC0, 0x00, 0x00)      # 강조 빨강 1색. 막대·점, 글자는 보조 크기(T_SMALL) 이하의 라벨·고객 줄만
 COMPANY_GREY = RGBColor(0x70, 0x6F, 0x6F)  # 회사 회색
 BRAND_T2 = COMPANY_GREY                  # 여러 계열 그래프의 둘째 단
 BRAND_T3 = RGBColor(0xA7, 0xA6, 0xA6)
@@ -824,59 +824,90 @@ def load_background(path, what: str = "배경 그림") -> bytes | None:
 
 # ---------------------------------------------------------------- 그리기: 종류별
 
-COVER_MOTIF_W = 3.4  # 표지 카드 오른쪽 장식이 쓰는 폭 (제목 글은 그 왼쪽까지)
+# --- 표지 (제안서 스킬 2): 왼쪽 흰 면(회사·제안 글) + 오른쪽 주제 그림 면 + 아래 빨간 띠 ---
+COVER_ART_X = 7.63                   # 오른쪽 그림 면 왼쪽 끝 (면 폭 5.703 = 그림 1640×2160 비율)
+COVER_X, COVER_W = 0.8, 6.35         # 왼쪽 글 칸
+COVER_LOGO_Y, COVER_LOGO_H = 0.64, 0.52
+COVER_LINE_Y = 2.12                  # 고객 줄
+COVER_TITLE_Y, COVER_TITLE_H = 2.5, 1.5
+COVER_SUM_Y, COVER_SUM_H = 4.1, 0.7
+COVER_FACT_Y, COVER_FACT_W = 5.0, 1.95
+COVER_FOOT_Y = 6.55
+COVER_BAND_H = 0.07
+COVER_FACTS_MAX = 3
 
 
-def _cover_motif(slide, x: float, y: float, w: float, h: float):
-    """표지 카드 오른쪽의 추상 장식 (베타 AK: 카드 오른쪽이 비어 있었다). 승인 팔레트의 블루 명도 원 셋만 쓰고 그림·로고는 쓰지 않는다.
-    모두 카드 안에 머문다 (슬라이드 밖·카드 밖으로 나가지 않는다)."""
-    right, mid = x + w - 0.45, y + h / 2
-    big = h - 0.9
-    _rect(slide, right - big, mid - big / 2, big, big, BRAND_DEEP, shape=MSO_SHAPE.OVAL, name="표지 장식")
-    small = big * 0.52
-    _rect(slide, right - big - small * 0.45, mid + big / 2 - small * 0.95, small, small, BRAND_T2, shape=MSO_SHAPE.OVAL, name="표지 장식")
-    dot = 0.34
-    _rect(slide, right - big * 0.32, mid - big / 2 + 0.25, dot, dot, ACCENT, shape=MSO_SHAPE.OVAL, name="표지 장식")
+def cover_facts(data: dict) -> list[tuple[str, str]]:
+    """표지 장의 핵심 세 마디 (값, 이름). 빈 값은 빼고 앞에서 3개."""
+    out = []
+    for f in data.get("cover_facts") or []:
+        if isinstance(f, dict):
+            value, label = _clean(f.get("value")).strip(), _clean(f.get("label")).strip()
+            if value:
+                out.append((value, label))
+    return out[:COVER_FACTS_MAX]
 
 
-def _draw_cover(slide, data: dict, customer_name: str, today: date):
-    label = _textbox(slide, MARGIN, CHAPTER_Y, CHAPTER_W, CHAPTER_H, name="챕터")
-    _write(label.text_frame.paragraphs[0], "PROPOSAL", LABEL_PT, bold=True, color=BRAND, spacing=2)
-    x, y, w, h = MARGIN, 1.45, CONTENT_W, 3.85
-    _card(slide, x, y, w, h, fill=BRAND, name="표지 카드")
-    _cover_motif(slide, x, y, w, h)
-    _rect(slide, x + 0.6, y + 0.5, 0.46, 0.055, ACCENT, name="강조 막대")
-    title = _headline_text(data.get("title"))
-    subtitle = _clean(data.get("subtitle"))
-    text_w, text_h = w - 1.2 - COVER_MOTIF_W, h - 1.25
-    sub_pt = T_H2
-    sub_h = (_est_lines(subtitle, sub_pt, text_w) * _line_h(sub_pt, 1.0) + 0.2) if subtitle else 0.0
-    size = next((pt for pt in COVER_SIZES if _est_lines(title, pt, text_w) * _line_h(pt, 1.0) + sub_h <= text_h), COVER_SIZES[-1])
-    need = _est_lines(title, size, text_w) * _line_h(size, 1.0) + sub_h
-    box = _textbox(slide, x + 0.6, y + 0.75, text_w, text_h, name="표지 제목")
-    tf = box.text_frame
-    p = tf.paragraphs[0]
-    _write(p, title, size, bold=True, color=WHITE)
-    if subtitle:
-        p = tf.add_paragraph()
-        p.space_before = Pt(14)
-        _write(p, subtitle, sub_pt, color=WHITE)
-    if need > text_h:
-        _shrink(tf, text_h / need)
-    # 아래 정보 줄 (베타 AK): "제안 대상 | 이름" · "제안일 | 날짜" 를 이름표와 값 두 줄로, 얇은 세로선으로 나눈다
+def _fit_box(slide, x, y, w, h, text, sizes, *, name, bold=False, color=INK, ls=1.0):
+    """글 상자 하나: `sizes` 중 칸에 들어가는 가장 큰 글자, 그래도 넘치면 비율로 줄인다."""
+    size = next((pt for pt in sizes if _est_lines(text, pt, w) * _line_h(pt, ls) <= h), sizes[-1])
+    box = _textbox(slide, x, y, w, h, name=name)
+    _write(box.text_frame.paragraphs[0], text, size, bold=bold, color=color)
+    need = _est_lines(text, size, w) * _line_h(size, ls)
+    if need > h:
+        _shrink(box.text_frame, h / need)
+    return box
+
+
+def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_line: str = "", logo: bytes | None = None,
+                company: str = "", team: str = "", art_dir: Path | None = None) -> bool:
+    """표지 (제안서 스킬 2, 사용자가 승인한 시안). 그림을 넣었으면 True (그림 파일이 없으면 짙은 면만 그리고 False)."""
+    from app import deck_art
+
+    _rect(slide, 0, 0, COVER_ART_X, SLIDE_H, WHITE, name="표지 카드")
+    path = deck_art.art_path(deck_art.clean_art(data.get("cover_art")), art_dir)
+    art_w = SLIDE_W - COVER_ART_X
+    drawn = False
+    if path is not None:
+        pic = slide.shapes.add_picture(str(path), Inches(COVER_ART_X), 0, Inches(art_w), Inches(SLIDE_H))
+        pic.name = "표지 그림"
+        drawn = True
+    else:
+        _rect(slide, COVER_ART_X, 0, art_w, SLIDE_H, BRAND, name="표지 그림 면")
+    _rect(slide, 0, SLIDE_H - COVER_BAND_H, COVER_ART_X, COVER_BAND_H, ACCENT, name="강조 띠")
+    if logo:
+        w, h = _picture_size(logo)
+        pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(COVER_X), Inches(COVER_LOGO_Y),
+                                       Inches(min(COVER_W, COVER_LOGO_H * w / h)), Inches(COVER_LOGO_H))
+        pic.name = "로고"
     name = _clean(customer_name).strip()
-    cells = ([("제안 대상", name, "고객 이름", 8.6)] if name else []) + [("제안일", f"{today.year}. {today.month}. {today.day}.", "날짜", 3.0)]
-    cx = MARGIN
-    for k, (label, value, shape_name, cw) in enumerate(cells):
+    line = _clean(customer_line).strip() or (f"{name} 귀중" if name else "")
+    if line:
+        _rect(slide, COVER_X, COVER_LINE_Y + 0.14, 0.27, 0.03, ACCENT, name="강조 막대")
+        _fit_box(slide, COVER_X + 0.4, COVER_LINE_Y, COVER_W - 0.4, 0.3, line, (T_SMALL, T_CAPTION), name="고객 줄", bold=True, color=ACCENT)
+    _fit_box(slide, COVER_X, COVER_TITLE_Y, COVER_W, COVER_TITLE_H, _headline_text(data.get("title")), COVER_SIZES, name="표지 제목", bold=True)
+    summary = _clean(data.get("subtitle")).strip()
+    if summary and not (name and name in summary):  # 옛 구성안의 "고객명 · 날짜" 부제는 그리지 않는다 (고객 줄과 겹친다)
+        _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_W, COVER_SUM_H, summary, (T_H2, T_BODY, T_SMALL), name="표지 요약", color=MUTE, ls=1.15)
+    for k, (value, label) in enumerate(cover_facts(data)):
+        x = COVER_X + k * COVER_FACT_W
         if k:
-            _line(slide, cx - 0.25, 5.62, cx - 0.25, 6.38, GRID_GREY, 0.75, name="구분선")
-        box = _textbox(slide, cx, 5.55, cw, 0.3, name="표지 라벨")
-        _write(box.text_frame.paragraphs[0], label, T_CAPTION, bold=True, color=MUTE)
-        box = _textbox(slide, cx, 5.88, cw, 0.5, name=shape_name)
-        _write(box.text_frame.paragraphs[0], value, T_H2, bold=True, color=INK)
-        if _est_lines(value, T_H2, cw) > 1:
-            _shrink(box.text_frame, 1 / _est_lines(value, T_H2, cw))
-        cx += cw + 0.5
+            _line(slide, x - 0.22, COVER_FACT_Y + 0.05, x - 0.22, COVER_FACT_Y + 0.8, GRID_GREY, 0.75, name="구분선")
+        _fit_box(slide, x, COVER_FACT_Y, COVER_FACT_W - 0.35, 0.5, value, (T_H1, T_H2), name="세 마디 값", bold=True)
+        if label:
+            _fit_box(slide, x, COVER_FACT_Y + 0.52, COVER_FACT_W - 0.35, 0.28, label, (T_CAPTION,), name="세 마디 이름", color=CAPTION)
+    who = " ".join(v for v in (_clean(company).strip(), _clean(team).strip()) if v)
+    cells = [("날짜", "제안일", f"{today.year}. {today.month}. {today.day}.", 2.4)] + ([("제안 부서", "제안", who, COVER_W - 2.4)] if who else [])
+    x = COVER_X
+    for shape_name, label, value, cw in cells:
+        box = _textbox(slide, x, COVER_FOOT_Y, cw, 0.32, name=shape_name)
+        par = box.text_frame.paragraphs[0]
+        _write(par, label + "  ", T_SMALL, color=MUTE)
+        _write(par, value, T_SMALL, bold=True, color=INK)
+        if _est_lines(label + "  " + value, T_SMALL, cw) > 1:
+            _shrink(box.text_frame, 1 / _est_lines(label + "  " + value, T_SMALL, cw))
+        x += cw
+    return drawn
 
 
 def _list_card(slide, x, y, w, h, items: list, *, columns: int = 1, name: str = "목록"):
@@ -2289,6 +2320,7 @@ def build_deck(
     logo_data = load_logo(logo)
     small_data = load_logo(logo_small) if logo_small else None
     body_logo = small_data or logo_data
+    art_missing = False
     deck_title = _chapter_title(outline, audience)
     prs = blank_presentation()  # 설치 폴더의 default.pptx 를 읽지 않는다 (베타 AC)
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
@@ -2297,7 +2329,8 @@ def build_deck(
         slide = prs.slides.add_slide(blank)
         if data.get("kind") == "cover":
             _background(slide, prs, None)  # 표지는 장 전체를 덮으므로 배경 그림을 깔지 않는다 (제안서 스킬 2)
-            _draw_cover(slide, data, customer_name, today)
+            art_missing |= not _draw_cover(slide, data, customer_name, today, customer_line=customer_line, logo=logo_data,
+                                           company=company, team=team, art_dir=art_dir)
         else:
             _background(slide, prs, image)
             _draw_body(slide, data, number, deck_title)
@@ -2311,7 +2344,8 @@ def build_deck(
         from app import deck_gates
 
         stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
-                                                         logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None))
+                                                         logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None),
+                                                         art_missing=art_missing)
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)
