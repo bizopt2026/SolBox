@@ -453,7 +453,7 @@ class Solution(Stamped, Origin, Base):
     summary: Mapped[str] = mapped_column(String, default="")
     description: Mapped[str] = mapped_column(String, default="")
     partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.id"), nullable=True)
-    stage: Mapped[str] = mapped_column(String, default=ontology.STAGE_DEFAULT)
+    stage: Mapped[str] = mapped_column(String, default=ontology.STAGE_DEFAULT, active_history=True)
     usage_direction: Mapped[str] = mapped_column(String, default="")
     applicable_types: Mapped[str] = mapped_column(String, default="")
     tags: Mapped[str] = mapped_column(String, default="")  # 쉼표 구분
@@ -478,6 +478,8 @@ class Solution(Stamped, Origin, Base):
     files: Mapped[list[SolutionFile]] = relationship(
         back_populates="solution", cascade="all, delete-orphan"
     )
+    changes: Mapped[list[SolutionChange]] = relationship(  # 발굴 단계 이력 (2026-12-02)
+        back_populates="solution", cascade="all, delete-orphan", passive_deletes=True, order_by="SolutionChange.id")
     activities: Mapped[list[Activity]] = relationship(
         secondary=activity_solutions, back_populates="solutions"
     )
@@ -600,15 +602,45 @@ class CustomerNeed(Stamped, Base):
     content: Mapped[str] = mapped_column(Text)
     # 이 니즈가 묶인 영업기회 (R26). 단위 2 에서 만든 외래 키 제약 없는 번호 열을 그대로 쓴다 (SQLite 는 열에 제약을 나중에 붙일 수 없다):
     # 한 니즈는 영업기회 하나에만, 같은 고객의 니즈만 묶는 규칙과 영업기회를 지울 때 비우는 일은 app/opportunities.py 가 지킨다
-    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True, active_history=True)
     # 저장하는 상태 (ontology.NEED_STATUSES 중 사람이 고르는 넷). 보이는 상태는 영업기회에 묶였으면 "영업기회로" (needs.effective_status)
-    status: Mapped[str] = mapped_column(String, default="new", server_default="new")
+    status: Mapped[str] = mapped_column(String, default="new", server_default="new", active_history=True)
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id", ondelete="SET NULL"), nullable=True, index=True)  # 분야 (솔루션 분야를 같이 쓴다)
     memo: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     activity: Mapped[Activity | None] = relationship(back_populates="needs")
     field: Mapped[SolutionField | None] = relationship()
     customer: Mapped[Customer | None] = relationship()
+    changes: Mapped[list[CustomerNeedChange]] = relationship(  # 상태·영업기회 이력 (2026-12-02)
+        back_populates="need", cascade="all, delete-orphan", passive_deletes=True, order_by="CustomerNeedChange.id")
+
+
+class _FieldChange:
+    """칸 이력 한 줄의 공통 칸 (BM·솔루션·고객 니즈 이력, 2026-12-02). 값은 코드 그대로 글로 (빈 글 = 없음). guards 가 flush 때 남긴다."""
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
+
+
+class SolutionChange(_FieldChange, Base):
+    """솔루션 발굴 단계(ontology.HISTORY_FIELDS["solution"])가 바뀐 기록. 솔루션을 지우면 함께 지워진다."""
+
+    __tablename__ = "solution_changes"
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)
+    solution: Mapped[Solution] = relationship(back_populates="changes")
+
+
+class CustomerNeedChange(_FieldChange, Base):
+    """고객 니즈의 상태·묶인 영업기회(ontology.HISTORY_FIELDS["customer_need"])가 바뀐 기록. 니즈를 지우면 함께 지워진다."""
+
+    __tablename__ = "customer_need_changes"
+    need_id: Mapped[int] = mapped_column(ForeignKey("customer_needs.id", ondelete="CASCADE"), index=True)
+    need: Mapped[CustomerNeed] = relationship(back_populates="changes")
 
 
 class AIJob(Base):

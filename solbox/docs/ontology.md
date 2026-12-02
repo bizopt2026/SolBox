@@ -703,3 +703,17 @@ R1~R55 은 `app/ontology.py` 의 `RELATIONS` 와 같은 키다. 저장 방식이
 - 명함·올리기는 기존 담당자를 직접 고치지 않고 제안(`contact_suggestions`)으로 올린다. 이름만 같고 번호·이메일이 모두 다르면 같은 사람인지 묻는다.
 - 연락처 메모 일괄 정리는 관리자 한 번 확인, 메모 글은 바꾸지 않고 화면에서 접는다.
 - 의사결정자 접촉 공백은 코드 숫자로 브리핑에 한 줄 (기준 `OPPORTUNITY_QUIET_DAYS`).
+
+## 칸 이력 (2026-12-02)
+
+| 대상 | 남는 칸 | 표 |
+|---|---|---|
+| 사업 방향 | 상태·합의 내용 | `workspace_changes` |
+| 과제 | 상태·종류·담당·기한·사업 방향 | `workspace_changes` |
+| 영업기회 | 단계 / 예상 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 | `opportunity_stage_changes`·`opportunity_field_changes` |
+| BM | 구분·개발 단계·운영 상태 | `bm_changes` |
+| 솔루션 | 발굴 단계 | `solution_changes` |
+| 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
+
+BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳에서 남기고 읽는다. 그 밖의 칸(이름·메모 같은 자유 글)과 N:M 연결, 지운 기록은 이력이 없다 (마지막 수정 시각·사람만).
+

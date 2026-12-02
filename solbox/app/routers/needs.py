@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import guards, needs as needs_lib, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
+from app import guards, history, needs as needs_lib, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -172,7 +172,8 @@ def detail(need_id: int, request: Request, user: User = Depends(require_user), d
     customer = db.get(Customer, need.customer_id) if need.customer_id is not None else None
     return render(request, "needs/detail.html", need=need, opp=opp, customer=customer, title=title_of(need),
                   status=needs_lib.effective_status(need), source=needs_lib.source_label(need),
-                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user))
+                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user),
+                  changes=history.change_rows(db, need))  # 상태·영업기회 이력 (2026-12-02)
 
 
 @router.get("/{need_id}/edit")

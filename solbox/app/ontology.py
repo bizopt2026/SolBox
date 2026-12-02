@@ -355,6 +355,11 @@ BM_DEV_FLOW = ("idea", "review", "pilot", "launch")
 BM_TRACKED_FIELDS = ("kind", "dev_stage", "op_status")  # 바뀌면 bm_changes 에 남는 칸 (2026-12-02): 사업화·사업 모델로 옮긴 때를 되짚는다
 BM_FIELD_LABELS = {"kind": "구분", "dev_stage": "개발 단계", "op_status": "운영 상태"}
 BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_OP_STATUSES}  # 이력 값 -> 화면 이름
+# 칸 이력 (2026-12-02): 대상 유형 -> 바뀌면 한 줄씩 남는 칸. 표는 bm_changes·solution_changes·customer_need_changes (app/history.py 가 읽는다).
+# 사업 방향·과제(workspace_changes)·영업기회(opportunity_*_changes)는 따로 있던 이력이라 여기 넣지 않는다.
+HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage",), "customer_need": ("status", "opportunity_id")}
+HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
+HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
 
 BUSINESS_TYPE_INVEST = "invest"  # 투자형: 제안서 구성안에 투자·회수 구조 장을 넣게 하는 값
 BUSINESS_TYPE_MEMO_MAX = 300  # 솔루션의 사업방식별 메모 길이 (예: "투자형은 100kW 이상만")
@@ -1616,7 +1621,7 @@ OPPORTUNITY_RULES = {
 REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워집니다 (항목 글은 남습니다)."
 # ---- 삭제 확인 화면의 "지우면 이렇게 됩니다" (각 삭제 라우터의 규칙을 그대로 옮겨 적은 것. 확인 화면 `routers/confirm.py` 가 읽는다) ----
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
-    "solution": ("올린 자료 파일과 지식 사본이 함께 지워집니다.",
+    "solution": ("올린 자료 파일과 지식 사본, 발굴 단계 이력이 함께 지워집니다.",
                  "이 솔루션이 적힌 활동 기록·BM·영업기회·제안 건의 연결이 풀립니다 (그 기록들은 남습니다)."),
     "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워집니다.",
                 "같은 회사로 이은 고객 연결이 풀립니다 (고객 기록은 남습니다).",
@@ -1627,7 +1632,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워집니다.", "활동 기록과의 연결이 풀립니다 (활동 기록은 남습니다).", REPORT_PLAN_LINK_EFFECT),
     "bm": ("솔루션과의 연결이 풀립니다 (솔루션은 남습니다).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워집니다."),
-    "customer_need": ("이 니즈 한 줄이 지워집니다. 묶여 있던 영업기회에서도 빠집니다 (영업기회는 남습니다).",
+    "customer_need": ("이 니즈 한 줄과 상태 이력이 지워집니다. 묶여 있던 영업기회에서도 빠집니다 (영업기회는 남습니다).",
                       "나온 활동 기록과 고객 기록은 그대로입니다."),
     "opportunity": (OPPORTUNITY_RULES["delete"] + ".", REPORT_PLAN_LINK_EFFECT),
     "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남습니다.",

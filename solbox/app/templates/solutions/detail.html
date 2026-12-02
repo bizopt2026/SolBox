@@ -47,6 +47,7 @@
     {% set al, al_obj = alignment_view(solution), solution %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj, compact = "solution", solution, true %}{% include "cowork/_panel.html" %}
     </div>
+    {% include "_workspace_changes.html" %}{# 발굴 단계 이력 (2026-12-02, history.change_rows) #}
     {{ meta_card(meta, origin) }}
   </aside>
 </div>
