@@ -27,8 +27,8 @@ LINKS = {  # 폼 칸 -> (모델, 과제의 관계 이름)
     "solution_ids": (Solution, "solutions"), "partner_ids": (Partner, "partners"), "customer_ids": (Customer, "customers"),
     "opportunity_ids": (Opportunity, "opportunities"), "project_ids": (Project, "projects"), "bm_ids": (BM, "bms"),
 }
-BAD_OWNER = ui.FieldError("담당은 목록의 사용자여야 합니다.", "owner_user_id")
-BAD_STRATEGY = ui.FieldError("없는 사업 방향입니다.", "strategy_id")
+BAD_OWNER = ui.FieldError("담당은 목록의 사용자여야 해요.", "owner_user_id")
+BAD_STRATEGY = ui.FieldError("없는 사업 방향이에요.", "strategy_id")
 
 
 def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=()) -> dict:

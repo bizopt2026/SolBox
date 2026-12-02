@@ -16,7 +16,7 @@ from app.proposals import NO_SOURCE_NOTE, accept_review, review_changes
 from tests.conftest import refining_proposal, sample_outline
 
 ROOT = Path(__file__).resolve().parents[1]
-REVIEW_MARK = "검토자입니다"
+REVIEW_MARK = "검토자예요"
 
 
 def _draft():
@@ -99,9 +99,9 @@ def test_review_applied(app, user_client, db, settings, fake_claude):
     p = refining_proposal(db, settings)
     _start(user_client, p)
     reviewed = sample_outline(8)
-    reviewed["slides"].insert(1, {"kind": "bullets", "title": "핵심 요약", "key_message": "전력비를 줄입니다.", "bullets": ["과제: 전력비 증가", "제안: 자동 제어"]})
+    reviewed["slides"].insert(1, {"kind": "bullets", "title": "핵심 요약", "key_message": "전력비를 줄이에요.", "bullets": ["과제: 전력비 증가", "제안: 자동 제어"]})
     reviewed["slides"].pop(-2)
-    reviewed["changes"] = ["핵심 요약 장을 표지 뒤에 더했습니다.", ""]
+    reviewed["changes"] = ["핵심 요약 장을 표지 뒤에 더했어요.", ""]
     calls = _run(app, settings, db, p, fake_claude, json.dumps(reviewed, ensure_ascii=False))
     assert len(calls) == 2 and REVIEW_MARK not in calls[0]["stdin"] and REVIEW_MARK in calls[1]["stdin"]
     argv = calls[1]["argv"]
@@ -109,9 +109,9 @@ def test_review_applied(app, user_client, db, settings, fake_claude):
     assert '"title": "고객 현황과 과제"' in calls[1]["stdin"] and "<<<MATERIAL" in calls[1]["stdin"]
     assert p.status == "outlined" and p.active_job_id is None
     assert p.outline["slides"][1]["title"] == "핵심 요약" and len(p.outline["slides"]) == 8
-    assert p.outline["review"] == {"status": "applied", "changes": ["핵심 요약 장을 표지 뒤에 더했습니다."]}
+    assert p.outline["review"] == {"status": "applied", "changes": ["핵심 요약 장을 표지 뒤에 더했어요."]}
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "AI 검토에서 고친 점 1가지" in page and "핵심 요약 장을 표지 뒤에 더했습니다." in page
+    assert "AI 검토에서 고친 점 1가지" in page and "핵심 요약 장을 표지 뒤에 더했어요." in page
 
 
 def test_review_with_new_number_falls_back_to_draft(app, user_client, db, settings, fake_claude):
@@ -119,11 +119,11 @@ def test_review_with_new_number_falls_back_to_draft(app, user_client, db, settin
     _start(user_client, p)
     reviewed = sample_outline(8)
     reviewed["slides"][1]["bullets"] = ["전력비 25% 증가", "노후 설비"]
-    reviewed["changes"] = ["수치를 더했습니다."]
+    reviewed["changes"] = ["수치를 더했어요."]
     _run(app, settings, db, p, fake_claude, json.dumps(reviewed, ensure_ascii=False))
     assert p.status == "outlined" and p.outline["slides"][1]["bullets"] == ["전력비 증가", "노후 설비"]
     assert p.outline["review"] == {"status": "rejected", "changes": []}
-    assert "초안을 그대로 두었습니다 (검토가 규칙을 어겼습니다)" in user_client.get(f"/proposals/{p.id}").text
+    assert "초안을 그대로 두었어요 (검토가 규칙을 어겼어요)" in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_broken_review_does_not_fail_the_job(app, user_client, db, settings, fake_claude):
@@ -132,7 +132,7 @@ def test_broken_review_does_not_fail_the_job(app, user_client, db, settings, fak
     calls = _run(app, settings, db, p, fake_claude, "JSON 이 아닌 답")
     assert len(calls) == 3  # 구성안 1 + 검토 2 (형식 오류는 한 번 다시)
     assert p.status == "outlined" and len(p.outline["slides"]) == 8 and p.outline["review"] == {"status": "failed", "changes": []}
-    assert "초안을 그대로 두었습니다." in user_client.get(f"/proposals/{p.id}").text
+    assert "초안을 그대로 두었어요." in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_review_off_makes_one_call(app, user_client, db, settings, fake_claude):
@@ -149,12 +149,12 @@ def test_review_notes_survive_slide_edit_save(app, user_client, db, settings, fa
     p = refining_proposal(db, settings)
     _start(user_client, p)
     reviewed = sample_outline(8)
-    reviewed["changes"] = ["제목을 결론으로 바꿨습니다."]
+    reviewed["changes"] = ["제목을 결론으로 바꿨어요."]
     _run(app, settings, db, p, fake_claude, json.dumps(reviewed, ensure_ascii=False))
     from app.proposals import save_outline  # noqa: PLC0415
     save_outline(db, p, p.outline["slides"][:-1])
     db.refresh(p)
-    assert p.outline["review"]["changes"] == ["제목을 결론으로 바꿨습니다."]
+    assert p.outline["review"]["changes"] == ["제목을 결론으로 바꿨어요."]
 
 
 # ---------------------------------------------------------------- 프롬프트·설정
@@ -162,13 +162,13 @@ def test_review_notes_survive_slide_edit_save(app, user_client, db, settings, fa
 def test_outline_prompt_has_summary_and_why_us():
     prompt = (ROOT / "app" / "ai" / "prompts" / "proposal_outline.md").read_text(encoding="utf-8")
     assert "표지 → **핵심 요약**" in prompt and "[왜 우리인가]" in prompt and "**위험과 대응**" in prompt  # 제안서 스킬 3: 섹션별 기본 구성
-    assert "`과제: …`, `제안: …`, `효과: …`" in prompt and "\"글머리 장 2장까지\" 제한에 세지 않습니다" in prompt
+    assert "`과제: …`, `제안: …`, `효과: …`" in prompt and "\"글머리 장 2장까지\" 제한에 세지 않아요" in prompt
     assert "차별점·실적 자료 확인" in prompt
 
 
 def test_review_prompt_rules():
     prompt = (ROOT / "app" / "ai" / "prompts" / "proposal_outline_review.md").read_text(encoding="utf-8")
-    for needle in ("새 사실을 더하지 마세요", "초안에 없는 숫자가 하나라도 들어가면 이 검토는 버려집니다", "`sources` 와 `needs_check` 는 지우지 마세요",
+    for needle in ("새 사실을 더하지 마세요", "초안에 없는 숫자가 하나라도 들어가면 이 검토는 버려져요", "`sources` 와 `needs_check` 는 지우지 마세요",
                    "핵심 요약 장", "제목은 결론", "<<<MATERIAL", "{{draft}}", "{{direction}}", "\"changes\"", "담당자·연락처를 쓰지 마세요"):
         assert needle in prompt, needle
 

@@ -120,7 +120,7 @@ def test_ai_failure_and_retry(app, user_client, db, settings, fake_claude):
     fake_claude.set(mode="ok", result=json.dumps({"ideas": [{"name": "x", "solution_ids": [99999]}]}))
     _run(app, settings)
     page = user_client.get(f"/bms/{b.id}").text
-    assert "AI 안을 만들지 못했습니다" in page
+    assert "AI 안을 만들지 못했어요" in page
     r = user_client.post(f"/bms/{b.id}/ideas", follow_redirects=False)
     assert "notice=bm_ideas_started" in nloc(r)
     r = user_client.post(f"/bms/{b.id}/ideas", follow_redirects=False)
@@ -200,7 +200,7 @@ def test_failed_job_keeps_showing_earlier_ideas(user_client, db):
     job = AIJob(kind="bm_ideas", input={}, status="failed", error="시간 초과"); db.add(job); db.flush()
     b = BM(name="실패 뒤", kind="new", dev_stage="idea", ideas=[idea], active_job_id=job.id); db.add(b); db.commit()
     page = user_client.get(f"/bms/{b.id}").text
-    assert "AI 안을 만들지 못했습니다" in page and "전의 안" in page and "이 안 쓰기" in page
+    assert "AI 안을 만들지 못했어요" in page and "전의 안" in page and "이 안 쓰기" in page
 
 
 def test_bm_copy_tells_kind_and_stage(db, settings):

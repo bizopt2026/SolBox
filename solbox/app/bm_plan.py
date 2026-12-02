@@ -18,11 +18,11 @@ MAX_IDEAS = 3
 MEMO_MAX = 2000
 STRATEGY_MAX = 3000  # AI 재료에 싣는 사업 방향 합의 내용 (방향당)
 INITIATIVE_MAX = 2000  # AI 재료에 싣는 과제 설명 (과제당)
-NO_CANDIDATES = "안에 쓸 솔루션이 없습니다. 보류가 아닌 솔루션이 있어야 합니다."
-TOO_FEW_IDEAS = "BM 안을 만들지 못했습니다. 다시 만들어 보세요."
-BAD_IDEA = "없는 안입니다. 화면을 새로 고친 뒤 다시 골라 주세요."
-NOT_NEW = "신규 사업에서만 할 수 있습니다."
-NOT_LAUNCH = "개발 단계가 사업화일 때만 사업 모델로 옮길 수 있습니다."
+NO_CANDIDATES = "안에 쓸 솔루션이 없어요. 보류가 아닌 솔루션이 있어야 해요."
+TOO_FEW_IDEAS = "BM 안을 만들지 못했어요. 다시 만들어 보세요."
+BAD_IDEA = "없는 안이에요. 화면을 새로 고친 뒤 다시 골라 주세요."
+NOT_NEW = "신규 사업에서만 할 수 있어요."
+NOT_LAUNCH = "개발 단계가 사업화일 때만 사업 모델로 옮길 수 있어요."
 
 
 def is_new(bm: BM) -> bool:
@@ -152,9 +152,9 @@ def prompt_values(db: Session, bm: BM) -> dict:
         f"### {_one_line(i.title, 120)}" + (f" (사업 방향: {_one_line(i.strategy.title, 80)})" if i.strategy else "")
         + f"\n{safe((i.description or '').strip()[:INITIATIVE_MAX]) or '(설명 없음)'}" for i in bm.initiatives)
     return {
-        "strategies": strategy_text or "(합의된 사업 방향이 없습니다)", "initiatives": ini_text or "(이 기획을 낸 과제가 없습니다)",
+        "strategies": strategy_text or "(합의된 사업 방향이 없어요)", "initiatives": ini_text or "(이 기획을 낸 과제가 없어요)",
         "title": _one_line(bm.name, 120), "request_memo": safe(plan.get("memo") or "") or "(없음)",
-        "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았습니다.",
+        "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았어요.",
         "needs": need_lines, "solutions": sol_lines, "business_type_hint": hint,
         "existing_bms": "\n".join(f"- {_one_line(n, 80)}" for n in others) or "(없음)",
     }
@@ -199,8 +199,8 @@ def start_ideas(db: Session, bm: BM, user: User):
     return job
 
 
-IDEA_CHANGED = "그 사이 AI 안이 바뀌었습니다. 화면을 새로 고친 뒤 다시 골라 주세요."
-IDEAS_RUNNING = "새 AI 안을 만드는 중입니다. 끝난 뒤 다시 골라 주세요."
+IDEA_CHANGED = "그 사이 AI 안이 바뀌었어요. 화면을 새로 고친 뒤 다시 골라 주세요."
+IDEAS_RUNNING = "새 AI 안을 만드는 중이에요. 끝난 뒤 다시 골라 주세요."
 
 
 def idea_sig(idea: dict) -> str:

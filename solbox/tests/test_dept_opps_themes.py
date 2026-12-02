@@ -124,7 +124,7 @@ def test_theme_empty_result_fails_and_page_shows_retry(app, user_client, db, set
     db.expire_all()
     assert db.get(AIJob, run.job_id).status == "failed" and db.get(DeptOppThemeRun, run.id).themes == []
     page = user_client.get("/dept-opportunities/themes").text
-    assert "테마를 찾지 못했습니다" in page and "테마 다시 찾기" in page
+    assert "테마를 찾지 못했어요" in page and "테마 다시 찾기" in page
 
 
 def test_theme_list_filter(app, user_client, db, settings, fake_claude):

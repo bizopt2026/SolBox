@@ -19,9 +19,9 @@ router = APIRouter(prefix="/jobs")
 def _job_for(db: Session, job_id: int, user: User) -> AIJob:
     job = db.get(AIJob, job_id)
     if job is None:
-        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없어요.")
     if user.role != "admin" and job.requester_id != user.id:
-        raise HTTPException(status_code=403, detail="본인이 요청한 작업만 볼 수 있습니다.")
+        raise HTTPException(status_code=403, detail="본인이 요청한 작업만 볼 수 있어요.")
     return job
 
 
@@ -47,6 +47,6 @@ def status(job_id: int, request: Request, next: str | None = None,
 def retry(job_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     job = _job_for(db, job_id, user)
     if job.status != "failed":
-        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있습니다.")
+        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있어요.")
     new = enqueue(db, job.kind, dict(job.input or {}), job.requester_id, job.priority)
     return {"job_id": new.id}

@@ -3,7 +3,7 @@
 {% block title %}사업부 영업기회 가져오기{% endblock %}
 {% block content %}
 {% set dept_tab = "import" %}
-{{ page_header("사업부 영업기회 가져오기", crumbs=[(ont.TYPES["dept_opportunity"].nav, "/dept-opportunities/list"), ("가져오기", none)], sub="주간 SAP 영업기회 엑셀을 올리면 바로 저장해요. 있던 건은 엑셀 값으로 맞추고, 엑셀에 없는 건은 '빠짐'으로 표시해요. 솔박스에서 단 메모·후보·검토 상태는 그대로 둡니다") }}
+{{ page_header("사업부 영업기회 가져오기", crumbs=[(ont.TYPES["dept_opportunity"].nav, "/dept-opportunities/list"), ("가져오기", none)], sub="주간 SAP 영업기회 엑셀을 올리면 바로 저장해요. 있던 건은 엑셀 값으로 맞추고, 엑셀에 없는 건은 '빠짐'으로 표시해요. 솔박스에서 단 메모·후보·검토 상태는 그대로 둬요") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <section class="card stack">
   <form method="post" action="/dept-opportunities/import" enctype="multipart/form-data" class="form-page">

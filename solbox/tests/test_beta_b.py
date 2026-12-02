@@ -28,7 +28,7 @@ LEAKY = {"title": "제안", "slides": [
     {"kind": "cover", "title": "제안", "subtitle": "고객사"},
     {"kind": "bullets", "title": "효과", "key_message": "절감", "bullets": ["전력비 절감", "4천만원 축소안"],
      "sources": ["opportunities/2.md"], "needs_check": ["4천만원 축소안은 고객 쪽에서 바뀐 숫자인지", "근거 자료 없음: 내용 확인 필요"]},
-    {"kind": "closing", "title": "감사합니다", "bullets": ["다음 단계 협의"]},
+    {"kind": "closing", "title": "감사해요", "bullets": ["다음 단계 협의"]},
 ]}
 
 
@@ -109,8 +109,8 @@ def test_author_instruction_lines_detected(line):
 
 
 @pytest.mark.parametrize("line", [
-    "단계별 로드맵 제시", "견적을 제시합니다", "도입 효과를 확인할 수 있습니다", "필요한 자원을 확인합니다",
-    "월 4천만원 수준의 운영비", "총액은 1억원이며 견적 유효기간은 30일입니다", "문의 주세요", "제안서 작성 일정",
+    "단계별 로드맵 제시", "견적을 제시해요", "도입 효과를 확인할 수 있어요", "필요한 자원을 확인해요",
+    "월 4천만원 수준의 운영비", "총액은 1억원이며 견적 유효기간은 30일이에요", "문의 주세요", "제안서 작성 일정",
 ])
 def test_normal_customer_sentences_are_kept(line):
     assert not is_author_instruction(line)
@@ -119,7 +119,7 @@ def test_normal_customer_sentences_are_kept(line):
 def test_clean_outline_moves_instructions_to_needs_check(tmp_path, caplog):
     raw = {"title": "제안", "slides": [
         {"kind": "cover", "title": "제안"},
-        {"kind": "bullets", "title": "비용", "key_message": "합리적인 비용입니다.", "bullets": ["총액과 견적 유효기간을 함께 제시", "월 운영비는 300만원입니다"],
+        {"kind": "bullets", "title": "비용", "key_message": "합리적인 비용이에요.", "bullets": ["총액과 견적 유효기간을 함께 제시", "월 운영비는 300만원이에요"],
          "sources": [], "needs_check": []},
         {"kind": "table", "title": "표", "columns": ["항목", "값"], "rows": [["총액", "금액 확인 필요"], ["기간", "3개월"]]},
         {"kind": "steps", "title": "단계", "steps": [{"name": "착수", "detail": "일정을 작성할 것"}]},
@@ -128,7 +128,7 @@ def test_clean_outline_moves_instructions_to_needs_check(tmp_path, caplog):
     with caplog.at_level("INFO", logger="app.proposals"):
         out = clean_outline(Outline.model_validate(raw), tmp_path)
     s = out["slides"]
-    assert s[1]["bullets"] == ["월 운영비는 300만원입니다"]
+    assert s[1]["bullets"] == ["월 운영비는 300만원이에요"]
     assert "총액과 견적 유효기간을 함께 제시" in s[1]["needs_check"]
     assert s[2]["rows"] == [["총액", ""], ["기간", "3개월"]] and "금액 확인 필요" in s[2]["needs_check"]
     assert s[3]["steps"][0]["detail"] == "" and "일정을 작성할 것" in s[3]["needs_check"]
@@ -265,8 +265,8 @@ def test_origin_column_shown(user_client, db):
 
 
 def test_intake_list_for_non_admin_says_own_only(user_client, admin_client):
-    assert "내가 올린 묶음만 보입니다" in user_client.get("/intake").text
-    assert "내가 올린 묶음만 보입니다" not in admin_client.get("/intake").text
+    assert "내가 올린 묶음만 보여요" in user_client.get("/intake").text
+    assert "내가 올린 묶음만 보여요" not in admin_client.get("/intake").text
 
 
 # ---- B5 ----
@@ -395,7 +395,7 @@ def test_delete_impact_counts_for_solution(user_client, db):
 
     me = db.query(User).filter_by(username="kim").one()
     s, _ = _impact_world(db, me)
-    expect = "영업기회 1건, BM 1건, 활동 기록 3건과의 연결이 끊깁니다. 제안 건 1건의 방향에 이 솔루션이 들어 있습니다."
+    expect = "영업기회 1건, BM 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 건 1건의 방향에 이 솔루션이 들어 있어요."
     page = user_client.get(f"/solutions/{s.id}").text  # JS 가 있을 때 그 자리에서 묻는 글
     assert expect in page.split("data-ask=")[1].split(" data-ok")[0]
     confirm = user_client.get(f"/solutions/{s.id}/delete").text  # JS 없이 서버가 그린 확인 화면
@@ -417,7 +417,7 @@ def test_delete_impact_exists_for_every_deletable_core_type(user_client, db):
     assert set(ontology.DELETE_IMPACT) == {"solution", "partner", "customer", "project", "bm", "opportunity", "activity", "proposal", "strategy", "initiative"}
     empty = user_client.post("/partners", data={"name": "새 파트너"}, follow_redirects=False)
     pid = empty.headers["location"].split("/partners/")[1].split("?")[0]
-    assert "다른 기록에는 영향이 없습니다" in user_client.get(f"/partners/{pid}/delete").text
+    assert "다른 기록에는 영향이 없어요" in user_client.get(f"/partners/{pid}/delete").text
 
 
 # ---- B6 ----
@@ -549,12 +549,12 @@ def test_intake_files_get_hash_and_review_shows_earlier_copy_note(app, user_clie
     assert r.status_code == 303 and db.query(Activity).count() == 1
     second = ready_bundle(db, settings, [("녹취 사본.txt", "한빛병원 통화 내용".encode())], **plan)
     page = user_client.get(f"/intake/{second.id}").text
-    assert f"같은 파일을" in page and f"묶음 {first.id}" in page and "에 올려 저장했습니다" in page
+    assert f"같은 파일을" in page and f"묶음 {first.id}" in page and "에 올려 저장했어요" in page
     assert 'name="skip_act1" value="on" checked' in page  # 이 항목 제외가 미리 켜져 있다
     form = form_from_page(user_client, second)
     assert "skip_act1" in form
     r = user_client.post(f"/intake/{second.id}/apply", data=form, follow_redirects=False)  # 그대로 저장하려 해도 활동 기록은 늘지 않는다 (저장할 항목이 없다)
-    assert r.status_code == 400 and "저장할 항목이 없습니다" in r.text and db.query(Activity).count() == 1
+    assert r.status_code == 400 and "저장할 항목이 없어요" in r.text and db.query(Activity).count() == 1
     # 사용자가 제외를 풀면 저장된다
     third = ready_bundle(db, settings, [("녹취 3.txt", "한빛병원 통화 내용".encode())], **plan)
     form = form_from_page(user_client, third)
@@ -574,7 +574,7 @@ def test_review_note_only_for_bundles_the_viewer_may_see(app, user_client, db, s
     db.commit()
     mine = ready_bundle(db, settings, [("회의.txt", b"shared text")], owner="kim", **plan)
     page = user_client.get(f"/intake/{mine.id}").text
-    assert "에 올려 저장했습니다" not in page  # 남이 올린 묶음은 볼 수 없으니 알리지 않는다
+    assert "에 올려 저장했어요" not in page  # 남이 올린 묶음은 볼 수 없으니 알리지 않는다
     assert 'name="skip_act1" value="on" checked' not in page
 
 
@@ -603,7 +603,7 @@ def test_every_stage_and_check_kind_has_a_description():
         cl = ontology.CODE_LISTS[key]
         assert set(cl.descriptions) == set(cl.items), key
         assert all(d.endswith(".") and len(d) < 120 for d in cl.descriptions.values())
-    assert ontology.code_help("stage", "boxed") == "검토를 마쳐 제안에 바로 쓸 수 있는 상태입니다."
+    assert ontology.code_help("stage", "boxed") == "검토를 마쳐 제안에 바로 쓸 수 있는 상태예요."
 
 
 def test_stage_tooltips_legend_and_help_blocks(user_client, db):
@@ -617,7 +617,7 @@ def test_stage_tooltips_legend_and_help_blocks(user_client, db):
     db.add(o)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert 'title="기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계입니다."' in page
+    assert 'title="기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요."' in page
     assert '<details class="stage-legend" data-legend="stage">' in page and "<summary>단계 설명</summary>" in page and "박스 등록" in page
     assert 'data-legend="opportunity_stage"' in user_client.get(f"/opportunities/{o.id}").text
     h = user_client.get("/help").text
@@ -642,9 +642,9 @@ def _all_unopened_run(db, settings, others=False):
 def test_research_run_shows_one_banner_when_every_trend_is_unopened(user_client, db, settings):
     run = _all_unopened_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert "이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했습니다" in page
+    assert "이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요" in page
     assert 'data-code="unopened"' not in page and page.count("본문을 열어 확인하지 못함") == 0  # 줄마다 배지를 달지 않는다
-    assert "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목입니다. 링크를 열어 직접 확인하세요." in page  # 범례
+    assert "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인하세요." in page  # 범례
 
 
 def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):
@@ -736,7 +736,7 @@ def _text_world(db):
     p = Partner(name="루미텍", contact="영업 이영희 lee@lumi.example", description="조명 제어 전문 기업", memo="수입 필라멘트 취급")
     db.add_all([c, p])
     db.flush()
-    s = Solution(name="스마트 조명", summary="재실 감지로 전력 절감", description="센서 기반 자동 디밍을 제공합니다", tags="조명,센서", partner_id=p.id)
+    s = Solution(name="스마트 조명", summary="재실 감지로 전력 절감", description="센서 기반 자동 디밍을 제공해요", tags="조명,센서", partner_id=p.id)
     db.add_all([s, BM(name="구독 모델", summary="월 구독 과금"), Project(name="한빛 사업", customer_id=c.id, description="설비 교체 공사 일정 관리"),
                 Opportunity(name="한빛 기회", customer_id=c.id, memo="예산은 하반기 확정")])
     a = Activity(title="킥오프", raw_text="회의에서 <b>보일러</b> 교체 이야기", summary_md="## 논의\n- 급탕 배관 점검")
@@ -756,7 +756,7 @@ def _text_world(db):
 def test_search_finds_text_fields_with_excerpt(user_client, db, q, field, shown):
     _text_world(db)
     page = user_client.get("/search", params={"q": q}).text
-    assert "결과가 없습니다" not in page, q
+    assert "결과가 없어요" not in page, q
     if field:
         assert f'<span class="hit-field">{field}' in page, (q, page[page.find("result-list"):][:600])
     if shown:
@@ -777,7 +777,7 @@ def test_search_excerpts_are_escaped_and_wildcards_stay_literal(user_client, db)
     page = user_client.get("/search", params={"q": "<b>"}).text
     assert "<mark>&lt;b&gt;</mark>" in page
     assert "<b>보일러</b>" not in page
-    assert "결과가 없습니다" in user_client.get("/search", params={"q": "100%"}).text
+    assert "결과가 없어요" in user_client.get("/search", params={"q": "100%"}).text
 
 
 def test_search_query_count_is_constant_on_a_larger_fixture(user_client, db, app):
@@ -824,7 +824,7 @@ def test_create_admin_applies_the_web_password_rule(app, db, capsys):
     for bad, why in (("short1", "8자 이상"), ("rootroot", "아이디와 같은"), ("aaaaaaaaaa", "같은 글자")):
         with pytest.raises(SystemExit) as e:
             create_admin(app.state.session_factory, "rootroot" if bad == "rootroot" else "boss", "관리자", bad)
-        assert "규칙에 맞지 않아 계정을 만들지 않았습니다" in str(e.value) and why in str(e.value)
+        assert "규칙에 맞지 않아 계정을 만들지 않았어요" in str(e.value) and why in str(e.value)
     from app.models import User
 
     assert db.query(User).filter(User.role == "admin").count() == 0
@@ -906,15 +906,15 @@ def test_retry_button_posts_to_the_existing_retry_route(admin_client, db):
 
 
 def test_research_settings_shows_next_scheduled_run(admin_client, db, settings):
-    settings.scheduler_enabled = True  # 예약 작업이 도는 서버로 본다 (꺼진 서버는 "자동 조사가 돌지 않습니다", 베타 점검 4차)
+    settings.scheduler_enabled = True  # 예약 작업이 도는 서버로 본다 (꺼진 서버는 "자동 조사가 돌지 않아요", 베타 점검 4차)
     admin_client.post("/admin/research/schedule", data={"weekday": "0", "hour": "9", "minute": "0"})  # 자동 실행 끔
     page = admin_client.get("/admin/research").text
-    assert "자동 실행이 꺼져 있어 예약된 조사가 없습니다" in page
+    assert "자동 실행이 꺼져 있어 예약된 조사가 없어요" in page
     admin_client.post("/admin/research/schedule", data={"enabled": "on", "weekday": "0", "hour": "9", "minute": "0"})
     page = admin_client.get("/admin/research").text
     assert "다음 자동 조사" in page and "월요일" in page
     settings.scheduler_enabled = False
-    assert "자동 조사가 돌지 않습니다" in admin_client.get("/admin/research").text
+    assert "자동 조사가 돌지 않아요" in admin_client.get("/admin/research").text
 
 
 def test_backup_notice_says_where_it_was_written(admin_client, settings):
@@ -950,7 +950,7 @@ def ontology_starters():
 # ---- B13 batch ----
 def test_empty_file_upload_message_names_the_file(user_client, db):
     r = user_client.post("/intake", files=[("files", ("빈 메모.txt", b"", "text/plain"))])
-    assert r.status_code == 400 and "빈 파일은 올릴 수 없습니다: 빈 메모.txt" in r.text and "파일을 고르거나 글을 붙여넣어 주세요" not in r.text
+    assert r.status_code == 400 and "빈 파일은 올릴 수 없어요: 빈 메모.txt" in r.text and "파일을 고르거나 글을 붙여넣어 주세요" not in r.text
     r = user_client.post("/intake", files=[("files", ("빈.txt", b"", "text/plain")), ("files", ("실제.txt", b"x", "text/plain"))], follow_redirects=False)
     assert r.status_code in (200, 303)  # 일부만 비었으면 받은 파일은 올라가고 빈 파일은 안내
 

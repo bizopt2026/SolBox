@@ -51,5 +51,5 @@
   </tbody>
 </table></div>
 {% if not grouped %}{{ pager(pg, request) }}{% endif %}
-{% else %}{{ empty_list(searching, "아직 가져온 사업부 영업기회가 없습니다." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보입니다."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", clear_url="/dept-opportunities/list") }}{% endif %}
+{% else %}{{ empty_list(searching, "아직 가져온 사업부 영업기회가 없어요." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보여요."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", clear_url="/dept-opportunities/list") }}{% endif %}
 {% endblock %}

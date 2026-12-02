@@ -35,6 +35,6 @@
   {% endfor %}
   </tbody>
 </table></div>
-{% if total > shown and not status and not kind %}<p class="muted list-note">최근 {{ shown }}건만 보입니다.</p>{% endif %}
-{% else %}{{ empty_list(status or kind, "작업이 없습니다.", clear_url="/admin/jobs") }}{% endif %}
+{% if total > shown and not status and not kind %}<p class="muted list-note">최근 {{ shown }}건만 보여요.</p>{% endif %}
+{% else %}{{ empty_list(status or kind, "작업이 없어요.", clear_url="/admin/jobs") }}{% endif %}
 {% endblock %}

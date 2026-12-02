@@ -64,7 +64,7 @@ def test_apply_stage_reports_leftovers_and_check(user_client, db):
     o, ins = _world(db)
     r = _post(user_client, o, ins, 4)
     assert nloc(r) == f"/opportunities/{o.id}?notice=ai_stage_open.proposing.negotiating.4"
-    assert notices.lookup("ai_stage_open.proposing.negotiating.4").text.startswith("AI 제안대로 단계를 '협상'으로 바꿨습니다.")
+    assert notices.lookup("ai_stage_open.proposing.negotiating.4").text.startswith("AI 제안대로 단계를 '협상'으로 바꿨어요.")
     r = _post(user_client, o, ins, 5)
     assert nloc(r) == f"/opportunities/{o.id}?notice=ai_applied"
     db.expire_all()

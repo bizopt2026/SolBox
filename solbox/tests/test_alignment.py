@@ -35,7 +35,7 @@ def test_no_auto_check_without_agreed_strategy(user_client, db, worker_on):
     user_client.post("/initiatives", data={"title": "실증", "_tok": _tok(user_client, "/initiatives/new")})
     assert _jobs(db) == []
     page = user_client.get("/initiatives/1").text
-    assert "합의된 사업 방향이 없어 점검하지 않습니다" in page
+    assert "합의된 사업 방향이 없어 점검하지 않아요" in page
 
 
 def test_save_queues_one_low_priority_check_and_job_saves_note(app, user_client, db, settings, fake_claude, worker_on):
@@ -47,7 +47,7 @@ def test_save_queues_one_low_priority_check_and_job_saves_note(app, user_client,
     jobs = _jobs(db)
     assert len(jobs) == 1 and jobs[0].priority == 20 and jobs[0].input == {"target_type": "initiative", "target_id": item.id}
     assert "점검 대기 중" in user_client.get(f"/initiatives/{item.id}").text
-    fake_claude.set(result=json.dumps({"verdict": "misaligned", "strategy_id": s.id, "reason": "방향은 민간 제조를 기존 고객만으로 둡니다.",
+    fake_claude.set(result=json.dumps({"verdict": "misaligned", "strategy_id": s.id, "reason": "방향은 민간 제조를 기존 고객만으로 둬요.",
                                        "evidence": "민간 제조사 신규 고객 개척"}, ensure_ascii=False))
     _run(app, settings)
     call = fake_claude.calls()[0]

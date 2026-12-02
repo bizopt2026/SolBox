@@ -98,9 +98,9 @@ F4_MOVE = [
     "작성 예정", "금액 미정", "여기에 도입 사례를 넣으세요", "확인 바람", "[TBD] 비용", "가격 TBD",
 ]
 F4_KEEP = [
-    "제안 내용을 검토해 주시기 바랍니다", "귀사의 검토 바랍니다", "점검 결과를 앱에서 확인하세요", "QR 코드로 설치 현황을 확인해 주세요",
+    "제안 내용을 검토해 주시기 바라요", "귀사의 검토 바라요", "점검 결과를 앱에서 확인하세요", "QR 코드로 설치 현황을 확인해 주세요",
     "네트워크 구성 확인 필요", "사전 현장 확인 필요", "기존 설비 보완 필요", "현장 여건 검토 요망", "ROI 분석 결과를 함께 제시",
-    "TODO 앱 연동", "서비스명: TBD Cloud", "담당: OOO 팀", "많은 관심 바랍니다", "설치·교육 함께 포함", "운영 인력 2명 추가 필요",
+    "TODO 앱 연동", "서비스명: TBD Cloud", "담당: OOO 팀", "많은 관심 바라요", "설치·교육 함께 포함", "운영 인력 2명 추가 필요",
     "운영 매뉴얼과 교육 자료를 함께 제시", "서버실 온도 관리 필요",
 ]
 
@@ -145,7 +145,7 @@ def test_f5_startup_with_worker_off_makes_no_dead_job(app, db, admin_client):
     assert db.query(ResearchReport).filter_by(run_id=run_id, kind="suggest").count() == 0
     assert db.get(ResearchRun, run_id).status == "running"
     page = admin_client.get(f"/research/runs/{run_id}/status").text
-    assert "처리기가 꺼져 있어" in page and "이어서 진행해요" in page and "계속 진행됩니다" not in page
+    assert "처리기가 꺼져 있어" in page and "이어서 진행해요" in page and "계속 진행돼요" not in page
 
 
 def test_f5_run_resumes_when_server_starts_with_worker_on(app, db):
@@ -370,7 +370,7 @@ def test_f6_activity_draft_while_off_rerenders_form_with_memo(app, user_client, 
     memo = "긴 메모 첫 줄\n두 번째 줄 " * 20
     tok = _tok(user_client, f"/activities/new?customer_id={c.id}")
     r = user_client.post("/activities/draft", data={"raw_text": memo, "_tok": tok, "customer_id": str(c.id)}, follow_redirects=False)
-    assert r.status_code == 409 and "AI 작업 처리기가 꺼져 있어 시작하지 못했습니다" in r.text
+    assert r.status_code == 409 and "AI 작업 처리기가 꺼져 있어 시작하지 못했어요" in r.text
     assert memo.strip() in unescape(r.text) and 'name="customer_id" value="%d"' % c.id in r.text  # 메모와 연결 칩이 그대로
     db.expire_all()
     assert db.query(AIJob).count() == 0 and db.query(FormToken).count() == 0  # 폼 표를 쓰지 않았다

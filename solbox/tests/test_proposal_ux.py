@@ -60,7 +60,7 @@ def test_section_summaries(db, settings):
     s = section_summaries(p, candidate_solutions(db, p))
     assert s["target"] == "한빛병원 · 설비 유지보수 — 후보 솔루션 2개"
     assert s["directions"] == "아직 만들지 않음"
-    assert s["chat"] == "방향을 선택하면 시작할 수 있습니다"
+    assert s["chat"] == "방향을 선택하면 시작할 수 있어요"
     assert s["outline"] == s["deck"] == "아직 만들지 않음"
     p = refining_proposal(db, settings)
     s = section_summaries(p, candidate_solutions(db, p))
@@ -148,7 +148,7 @@ def test_running_job_opens_its_section(user_client, db, settings):
 def test_changing_direction_still_asks_for_confirmation(user_client, db, settings):
     p = outlined_proposal(db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    assert html.count("방향을 바꾸면 만들어 둔 구성안과 제안서가 지워집니다") >= 2  # 다른 방향 선택 + 방향 다시 만들기
+    assert html.count("방향을 바꾸면 만들어 둔 구성안과 제안서가 지워져요") >= 2  # 다른 방향 선택 + 방향 다시 만들기
 
 
 def test_step_bar_marks_running_later_step(db, settings):

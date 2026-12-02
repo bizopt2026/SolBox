@@ -28,5 +28,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or origin_now or quiet_on, "아직 등록된 고객이 없습니다.", "/customers/new", clear_url="/customers") }}{% endif %}
+{% else %}{{ empty_list(q or origin_now or quiet_on, "아직 등록된 고객이 없어요.", "/customers/new", clear_url="/customers") }}{% endif %}
 {% endblock %}

@@ -15,7 +15,7 @@
     {% endif %}
     <section class="card stack" aria-labelledby="h-progress">
       <header class="card-head"><h2 id="h-progress">{{ ont.prop("initiative", "progress") }}</h2><a class="button small ghost" href="/initiatives/{{ item.id }}/edit">고치기</a></header>
-      {% if item.progress %}<div class="md">{{ item.progress | md }}</div>{% else %}<p class="muted">아직 진행 메모가 없습니다. 오른쪽 "상태 바꾸기"에서 한 줄씩 덧붙일 수 있어요. 첫 줄이 업무 보고에 실립니다.</p>{% endif %}
+      {% if item.progress %}<div class="md">{{ item.progress | md }}</div>{% else %}<p class="muted">아직 진행 메모가 없어요. 오른쪽 "상태 바꾸기"에서 한 줄씩 덧붙일 수 있어요. 첫 줄이 업무 보고에 실려요.</p>{% endif %}
     </section>
     {{ main_cards(main) }}
   </div>

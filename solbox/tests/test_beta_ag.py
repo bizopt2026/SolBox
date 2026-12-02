@@ -20,7 +20,7 @@ A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 EMU = 914400
 ROOT = Path(__file__).resolve().parents[1]
-KM = "별관에서 먼저 확인합니다."
+KM = "별관에서 먼저 확인해요."
 
 
 def _build(tmp_path, slides, name="d.pptx", **kw):
@@ -213,7 +213,7 @@ def test_form_parses_line_formats():
     ("chart", {"chart_data": "항목 | 기간\n조사 | 2주"}, "숫자가 아닌 값"),
     ("chart", {"chart_data": "항목 | 기간\n조사 | 2 | 3"}, "값이 1개여야"),
     ("chart", {"chart_data": "항목 | 기간\n | 2"}, "항목 이름"),
-    ("chart", {"chart_data": "항목 | 기간"}, "그래프 값이 없습니다"),
+    ("chart", {"chart_data": "항목 | 기간"}, "그래프 값이 없어요"),
     ("chart", {"chart_data": "항목 | a | b | c | d | e\n조사 | 1 | 2 | 3 | 4 | 5"}, "4개까지"),
     ("chart", {"chart_type": "pie", "chart_data": "항목 | 기간\n조사 | 2"}, "그래프 종류"),
     ("diagram", {"diagram_type": "pyramid", "nodes": "가"}, "도식 종류"),
@@ -254,19 +254,19 @@ def test_outline_editor_saves_new_kinds(user_client, db, settings):
 # ---------------------------------------------------------------- 그리기
 
 def test_titles_never_end_with_a_period(tmp_path):
-    outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지 제목입니다."}, {"kind": "bullets", "title": "전력비를 줄입니다.", "key_message": KM, "bullets": ["가"]},
-                                        _diagram("layers") | {"title": "구성은 네 층입니다。"}, {"kind": "steps", "title": "끝이 물음표인가?", "key_message": KM, "steps": [{"name": "가", "detail": ""}]},
-                                        {"kind": "closing", "title": "감사합니다."}]}
+    outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지 제목이에요."}, {"kind": "bullets", "title": "전력비를 줄이에요.", "key_message": KM, "bullets": ["가"]},
+                                        _diagram("layers") | {"title": "구성은 네 층이에요。"}, {"kind": "steps", "title": "끝이 물음표인가?", "key_message": KM, "steps": [{"name": "가", "detail": ""}]},
+                                        {"kind": "closing", "title": "감사해요."}]}
     stats = {}
     build_deck(outline, tmp_path / "d.pptx", stats=stats, today=date(2026, 11, 24))
     prs = Presentation(tmp_path / "d.pptx")
     titles = [next(sh.text_frame.paragraphs[0].text for sh in s.shapes if sh.name in ("대제목", "표지 제목")) for s in prs.slides]
-    assert titles == ["표지 제목입니다", "전력비를 줄입니다", "구성은 네 층입니다", "끝이 물음표인가?", "감사합니다"]
+    assert titles == ["표지 제목이에요", "전력비를 줄이에요", "구성은 네 층이에요", "끝이 물음표인가?", "감사해요"]
     assert not [f for f in stats["quality"] if f["gate"] == "#11 대제목 마침표"]
     assert deck._headline_text("가. ") == "가" and deck._headline_text("v1.2") == "v1.2" and deck._headline_text("...") == ""
     # 손으로 마침표를 넣은 파일은 검사가 알린다 (경고)
     head = next(sh for sh in prs.slides[1].shapes if sh.name == "대제목")
-    head.text_frame.paragraphs[0].runs[0].text = "전력비를 줄입니다."
+    head.text_frame.paragraphs[0].runs[0].text = "전력비를 줄이에요."
     found = [f for f in deck_gates.check_presentation(prs) if f["gate"] == "#11 대제목 마침표"]
     assert [(f["slide"], f["level"]) for f in found] == [(2, "warn")]
 
@@ -422,7 +422,7 @@ def test_random_sizes_stay_inside_the_slide(tmp_path):
 
     slides = []
     for _ in range(40):
-        km = text(2, 40) + "입니다" if rnd.random() < 0.8 else ""
+        km = text(2, 40) + "예요" if rnd.random() < 0.8 else ""
         note = text(1, 30) if rnd.random() < 0.4 else ""
         pick = rnd.choice(["kpi", "chart", "layers", "hub", "timeline", "matrix", "cycle", "before_after"])
         base = {"title": text(1, 8), "key_message": km, "note": note}
@@ -543,9 +543,9 @@ def test_prompt_plans_the_deck_visually():
     prompt = (ROOT / "app" / "ai" / "prompts" / "proposal_outline.md").read_text(encoding="utf-8")
     for needle in ("글보다 그림이 먼저", "`kpi` (핵심 수치)", "`chart` (그래프)", "`diagram` (도식)", "`layers`", "`hub`", "`before_after`", "`timeline`", "`matrix`", "`cycle`",
                    "2장까지만", "절반 이상", "읽은 파일에 실제로 적혀 있는 값만", "도식(`diagram`)으로 보여 주세요", "`needs_check` 에 적으세요", "반드시 `sources`",
-                   "제목은 마침표로 끝내지 않습니다", "아홉 가지", "자료에 없는 수치, 스펙, 실적을 쓰지 마세요", "작성자에게 하는 말"):
+                   "제목은 마침표로 끝내지 않아요", "아홉 가지", "자료에 없는 수치, 스펙, 실적을 쓰지 마세요", "작성자에게 하는 말"):
         assert needle in prompt, needle
-    assert "자동으로 붙습니다" not in prompt and "여섯 가지" not in prompt
+    assert "자동으로 붙어요" not in prompt and "여섯 가지" not in prompt
     for kind in ontology.SLIDE_KINDS:
         assert f'"kind": "{kind}"' in prompt
     assert not re.search(r'"values": \[[1-9]', prompt)  # 예시에 진짜처럼 보이는 수치를 넣지 않는다

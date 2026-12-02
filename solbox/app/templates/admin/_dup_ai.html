@@ -5,11 +5,11 @@
   {% if dup_ai.active %}
     <p class="job-status" role="status">
       {% if ai_off and dup_ai.active.status == "pending" %}<span class="error">{{ labels.AI_OFF_NOTICE }}</span>
-      {% elif dup_ai.active.status == "pending" %}AI 대기 중입니다 (앞 작업이 끝나면 시작합니다).
-      {% else %}<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> AI 가 이름을 살펴보고 있습니다…{% endif %}
+      {% elif dup_ai.active.status == "pending" %}AI 대기 중이에요 (앞 작업이 끝나면 시작해요).
+      {% else %}<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> AI 가 이름을 살펴보고 있어요…{% endif %}
     </p>
   {% else %}
-    {% if dup_ai.failed %}<p class="error" role="alert">AI 확인을 마치지 못했습니다. {{ dup_ai.failed_text }}{% if dup_ai.failed.finished_at %} ({{ kdatetime(dup_ai.failed.finished_at) }}){% endif %}</p>{% endif %}
+    {% if dup_ai.failed %}<p class="error" role="alert">AI 확인을 마치지 못했어요. {{ dup_ai.failed_text }}{% if dup_ai.failed.finished_at %} ({{ kdatetime(dup_ai.failed.finished_at) }}){% endif %}</p>{% endif %}
     {% call ai_note(aig, id="ai-note-dup") %}{% endcall %}
     <form method="post" action="/admin/duplicates/ai/{{ kind }}">
       <button type="submit" class="{{ '' if dup_ai.failed or dup_ai.done else 'primary' }}"{{ ai_attrs(aig, "ai-note-dup") }}>{{ "다시 시도" if dup_ai.failed else ("다시 찾기" if dup_ai.done else "AI 로 더 찾기") }}</button>

@@ -27,5 +27,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or kind or flt or origin_now, "아직 등록된 활동 기록이 없습니다. 녹취록·사진을 올리면 AI가 정리해 드려요.", "/intake/new", "올리기", "/activities/new", clear_url="/activities") }}{% endif %}
+{% else %}{{ empty_list(q or kind or flt or origin_now, "아직 등록된 활동 기록이 없어요. 녹취록·사진을 올리면 AI가 정리해 드려요.", "/intake/new", "올리기", "/activities/new", clear_url="/activities") }}{% endif %}
 {% endblock %}

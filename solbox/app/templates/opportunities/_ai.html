@@ -3,7 +3,7 @@
 {% if ai_rows %}
 <section class="ai-band" id="ai-band" aria-labelledby="h-ai-band">
   <header class="ai-band-head"><h2 id="h-ai-band">AI 제안 {{ ai_rows | length }}건</h2>
-    <span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀝니다</span></header>
+    <span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀌어요</span></header>
   <ul class="ai-sugs">
     {% for r in ai_rows %}
     <li class="ai-sug">

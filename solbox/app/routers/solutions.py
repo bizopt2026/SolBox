@@ -29,8 +29,8 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/solutions")
 FIELDS = ("name", "summary", "description", "partner_id", "stage", "usage_direction", "applicable_types", "tags")
-BAD_STAGE = ui.FieldError("알 수 없는 단계입니다.", "stage")
-BAD_PARTNER = ui.FieldError("존재하지 않는 파트너입니다.", "partner_id")
+BAD_STAGE = ui.FieldError("알 수 없는 단계예요.", "stage")
+BAD_PARTNER = ui.FieldError("존재하지 않는 파트너예요.", "partner_id")
 PREFILL_NAME_MAX, PREFILL_SUMMARY_MAX = 100, 300  # 주소로 미리 채우는 이름·한 줄 소개 상한
 
 
@@ -179,7 +179,7 @@ def detail(solution_id: int, request: Request, user: User = Depends(require_user
 
 
 DRAFT_KIND = "solution_draft"
-BAD_DRAFT_JOB = "이 솔루션의 AI 초안 작업이 아닙니다."
+BAD_DRAFT_JOB = "이 솔루션의 AI 초안 작업이 아니에요."
 
 
 def _draft_job(db: Session, solution: Solution, raw: str, user: User) -> AIJob:

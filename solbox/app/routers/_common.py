@@ -17,7 +17,7 @@ from app.security import ensure_can_delete
 
 T = TypeVar("T")
 
-NOT_FOUND = "항목을 찾을 수 없습니다."
+NOT_FOUND = "항목을 찾을 수 없어요."
 NAME_REQUIRED = ui.FieldError("이름을 입력하세요.", "name")
 
 

@@ -25,7 +25,7 @@ def run_job(app, settings):
 
 def suggestion(**kw):
     base = {"area": "tech", "name": "건물 에너지 AI 제어", "keywords": ["BEMS", "AI 공조"],
-            "reason": "AI 공조 최적제어와 한빛병원 전기요금 니즈에 근거합니다.", "sources": ["solutions/1/card.md"]}
+            "reason": "AI 공조 최적제어와 한빛병원 전기요금 니즈에 근거해요.", "sources": ["solutions/1/card.md"]}
     return {**base, **kw}
 
 
@@ -194,7 +194,7 @@ def test_v2_same_name_hint(app, admin_client, db, settings, fake_claude):
 
 def test_v2_bad_json_shows_bad_output_error_and_retry(app, admin_client, db, settings, fake_claude):
     make_research_world(db, settings)
-    fake_claude.set(mode="ok", result="이건 JSON 이 아닙니다")
+    fake_claude.set(mode="ok", result="이건 JSON 이 아니에요")
     admin_client.post("/admin/research/keywords")
     run_job(app, settings)
     db.expire_all()
@@ -202,7 +202,7 @@ def test_v2_bad_json_shows_bad_output_error_and_retry(app, admin_client, db, set
     assert job.status == "failed" and job.error_kind == "bad_output"
     html = admin_client.get("/admin/research").text
     card = html.split('id="kw-card"')[1].split("</section>")[0]
-    assert "추천을 만들지 못했습니다" in card and "AI 응답 형식이 올바르지 않습니다" in card and "다시 시도" in card
+    assert "추천을 만들지 못했어요" in card and "AI 응답 형식이 올바르지 않아요" in card and "다시 시도" in card
     # 다시 시도 = 같은 시작 주소
     fake_claude.set(mode="ok", result=kw_result())
     admin_client.post("/admin/research/keywords")
@@ -218,11 +218,11 @@ def test_v2_all_items_rejected_is_bad_output(app, admin_client, db, settings, fa
 
 def test_v2_failed_after_success_keeps_previous_result_visible(app, admin_client, db, settings, fake_claude):
     run_with(app, admin_client, db, settings, fake_claude, kw_result())
-    fake_claude.set(mode="ok", result="이건 JSON 이 아닙니다")
+    fake_claude.set(mode="ok", result="이건 JSON 이 아니에요")
     admin_client.post("/admin/research/keywords")
     run_job(app, settings)
     card = admin_client.get("/admin/research").text.split('id="kw-card"')[1].split("</section>")[0]
-    assert "추천을 만들지 못했습니다" in card and "이전 추천" in card and "건물 에너지 AI 제어" in card
+    assert "추천을 만들지 못했어요" in card and "이전 추천" in card and "건물 에너지 AI 제어" in card
 
 
 # ---- V2: 프롬프트 ----

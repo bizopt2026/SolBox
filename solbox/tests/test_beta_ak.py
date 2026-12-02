@@ -10,7 +10,7 @@ from app.deck import build_deck
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 C = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
 EMU = 914400
-KM = "현장 진단부터 바로 시작할 수 있습니다."
+KM = "현장 진단부터 바로 시작할 수 있어요."
 LAYOUT = ("슬라이드 밖", "본문 최대 y", "헤더 띠", "#25-b", "#28-b", "#28-c", "#0b", "#14", "#21", "#9", "#15", "#5", "#8", "최소 글자", "면 색", "차트")
 
 
@@ -47,7 +47,7 @@ def test_cover_without_customer_has_date_only(tmp_path):
 
 
 def test_chart_unit_once(tmp_path):
-    slide = {"kind": "chart", "title": "요금이 낮아졌습니다", "key_message": KM, "chart_type": "column", "unit": "백만원",
+    slide = {"kind": "chart", "title": "요금이 낮아졌어요", "key_message": KM, "chart_type": "column", "unit": "백만원",
              "categories": ["1월", "2월", "3월"], "series": [{"name": "도입 전", "values": [420, 410, 430]}, {"name": "도입 후", "values": [400, 380, 370]}]}
     prs, stats = _build(tmp_path, [slide])
     s = prs.slides[1]
@@ -62,7 +62,7 @@ def test_chart_unit_once(tmp_path):
 
 
 def test_matrix_highlight_and_axis_ends(tmp_path):
-    slide = {"kind": "diagram", "diagram_type": "matrix", "title": "비용 대비 효과가 큽니다", "key_message": KM, "axis_x": "도입 비용", "axis_y": "절감 효과",
+    slide = {"kind": "diagram", "diagram_type": "matrix", "title": "비용 대비 효과가 커요", "key_message": KM, "axis_x": "도입 비용", "axis_y": "절감 효과",
              "nodes": [{"label": "이번 제안", "detail": "적은 투자로 큰 절감", "group": "왼쪽 위"}, {"label": "설비 교체", "detail": "", "group": "오른쪽 위"},
                        {"label": "수동 관리", "detail": "", "group": "왼쪽 아래"}, {"label": "외부 컨설팅", "detail": "", "group": "오른쪽 아래"},
                        {"label": "조명 교체", "detail": "효과 작음", "group": "오른쪽 아래"}]}
@@ -81,7 +81,7 @@ def test_matrix_highlight_and_axis_ends(tmp_path):
 
 def test_half_cards_and_steps_use_the_type_scale(tmp_path):
     prs, stats = _build(tmp_path, [
-        {"kind": "two_column", "title": "비교", "key_message": KM, "left_title": "전", "left": ["손으로 모읍니다"], "right_title": "후", "right": ["자동으로 모읍니다"]},
+        {"kind": "two_column", "title": "비교", "key_message": KM, "left_title": "전", "left": ["손으로 모아요"], "right_title": "후", "right": ["자동으로 모아요"]},
         {"kind": "steps", "title": "절차", "key_message": KM, "steps": [{"name": "진단", "detail": "설비 확인"}, {"name": "적용", "detail": "한 라인"}, {"name": "확대", "detail": "전 공장"}]},
     ])
     sizes = {r.font.size.pt for sh in _named(prs.slides[1], "목록") for p in sh.text_frame.paragraphs for r in p.runs}

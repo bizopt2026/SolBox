@@ -101,20 +101,20 @@ def test_tokens_match_design_system():
 def test_header_band_and_page_number(tmp_path):
     o = {"title": "전력비 절감 제안", "slides": [
         {"kind": "cover", "title": "전력비 절감 제안", "subtitle": "고객사 귀중"},
-        {"kind": "bullets", "title": "전력비를 연 12% 줄입니다", "key_message": "설비를 바꾸지 않고 줄입니다.", "bullets": ["가", "나", "다"]},
+        {"kind": "bullets", "title": "전력비를 연 12% 줄이에요", "key_message": "설비를 바꾸지 않고 줄이에요.", "bullets": ["가", "나", "다"]},
         {"kind": "bullets", "title": "끝이 물음표인가?", "bullets": ["가"]}]}
     prs, stats, _ = _build(tmp_path, o)
     cover, s2, s3 = prs.slides
     by = {sh.name: sh for sh in s2.shapes}
     assert by["챕터"].text_frame.text == "02 · 전력비 절감 제안"
-    assert by["대제목"].text_frame.text == "전력비를 연 12% 줄입니다"  # 제목은 마침표로 끝내지 않는다 (베타 AG, 사용자 결정 2026-11-24)
+    assert by["대제목"].text_frame.text == "전력비를 연 12% 줄이에요"  # 제목은 마침표로 끝내지 않는다 (베타 AG, 사용자 결정 2026-11-24)
     assert next(sh for sh in s3.shapes if sh.name == "대제목").text_frame.text == "끝이 물음표인가?"
     for name, (x, y, w, h) in {"챕터": (0.422, 0.306, 8.0, 0.3), "대제목": (0.422, 0.851, 12.262, 0.55), "결론 띠": (0.422, 6.20, 12.49, 0.50),
                                "쪽 번호": (12.45, 6.85, 0.5, 0.3)}.items():
         sh = by[name]
         got = (sh.left / EMU, sh.top / EMU, sh.width / EMU, sh.height / EMU)
         assert all(abs(a - b) < 0.001 for a, b in zip(got, (x, y, w, h))), (name, got)
-    assert by["결론 띠"].text_frame.text == "SO WHAT     설비를 바꾸지 않고 줄입니다."
+    assert by["결론 띠"].text_frame.text == "SO WHAT     설비를 바꾸지 않고 줄이에요."
     label = by["결론 띠"].text_frame.paragraphs[0].runs[0]
     assert label._r.find(f"{A}rPr").get("spc") == "200"  # 영문 대문자 라벨만 자간 +2
     assert by["챕터"].text_frame.paragraphs[0].runs[0]._r.find(f"{A}rPr").get("spc") is None  # 한글이 섞이면 0
@@ -138,7 +138,7 @@ def test_header_band_and_page_number(tmp_path):
 
 def test_long_headline_and_key_message_stay_in_their_bands(tmp_path):
     title = "별관에서 먼저 검증하고 성과를 확인한 다음 본관으로 단계적으로 넓혀 가는 통합 제안의 전체 그림"
-    message = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다 " * 3
+    message = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있어요 " * 3
     prs, stats, _ = _build(tmp_path, {"title": "t", "slides": [{"kind": "bullets", "title": title, "key_message": message, "bullets": ["가", "나"]}]})
     by = {sh.name: sh for sh in prs.slides[0].shapes}
     head, band = by["대제목"], by["결론 띠"]
@@ -151,8 +151,8 @@ def test_long_headline_and_key_message_stay_in_their_bands(tmp_path):
 
 # ---------------------------------------------------------------- 배치: 무작위 구성안이 띠를 넘지 않는다
 
-WORDS = ["전력비", "절감", "공조", "최적제어", "예지보전", "센서", "24시간", "상주", "운영", "BAS", "연동", "검증합니다", "확대합니다", "고장", "징후를", "미리",
-         "알립니다", "수술실", "냉방", "중단", "예방", "ROI", "3개월", "KT", "AI", "설비", "기준을", "합의한", "뒤", "진행합니다"]
+WORDS = ["전력비", "절감", "공조", "최적제어", "예지보전", "센서", "24시간", "상주", "운영", "BAS", "연동", "검증해요", "확대해요", "고장", "징후를", "미리",
+         "알려요", "수술실", "냉방", "중단", "예방", "ROI", "3개월", "KT", "AI", "설비", "기준을", "합의한", "뒤", "진행해요"]
 
 
 def _sentence(rng, lo, hi):
@@ -207,7 +207,7 @@ def test_random_outlines_stay_inside_slide_and_body(tmp_path):
 
 
 def test_pagination_by_height_keeps_every_item(tmp_path):
-    long = "설비를 멈추지 않고 별관 냉동기와 펌프 모터에 바로 달아 고장 징후를 미리 잡고 관리자 앱으로 알립니다 " * 4
+    long = "설비를 멈추지 않고 별관 냉동기와 펌프 모터에 바로 달아 고장 징후를 미리 잡고 관리자 앱으로 알려요 " * 4
     cases = [
         {"kind": "bullets", "title": "t", "key_message": "m", "bullets": [f"{i} {long}" for i in range(9)]},
         {"kind": "two_column", "title": "t", "left": [f"L{i} {long}" for i in range(7)], "right": [f"R{i} 짧음" for i in range(3)]},
@@ -228,7 +228,7 @@ def test_pagination_by_height_keeps_every_item(tmp_path):
 
 
 def test_layout_by_bullet_count(tmp_path):
-    slides = [{"kind": "bullets", "title": f"글머리 {n}개", "key_message": "핵심입니다.", "bullets": [f"항목 {i}" for i in range(n)]} for n in (1, 2, 3, 4, 5, 6, 7, 8)]  # 베타 AL: 한 장에 드는 것은 8개까지
+    slides = [{"kind": "bullets", "title": f"글머리 {n}개", "key_message": "핵심이에요.", "bullets": [f"항목 {i}" for i in range(n)]} for n in (1, 2, 3, 4, 5, 6, 7, 8)]  # 베타 AL: 한 장에 드는 것은 8개까지
     prs, _, _ = _build(tmp_path, {"title": "t", "slides": slides})
     cards = [len([sh for sh in s.shapes if sh.name == "카드"]) for s in prs.slides]
     assert cards == [1, 2, 3, 4, 5, 6, 1, 1]  # 6개까지는 번호 카드, 그보다 많으면 목록 카드 하나
@@ -243,18 +243,18 @@ def test_layout_by_bullet_count(tmp_path):
 def test_steps_and_closing_shapes(tmp_path):
     o = {"title": "t", "slides": [
         {"kind": "steps", "title": "일정", "key_message": "m", "steps": [{"name": "착수", "detail": "1개월"}, {"name": "구축", "detail": "3개월"}, {"name": "운영", "detail": ""}]},
-        {"kind": "closing", "title": "다음 단계", "key_message": "별관에서 먼저 확인합니다.", "bullets": ["일정 확정"]},
-        {"kind": "closing", "title": "감사합니다"}]}
+        {"kind": "closing", "title": "다음 단계", "key_message": "별관에서 먼저 확인해요.", "bullets": ["일정 확정"]},
+        {"kind": "closing", "title": "감사해요"}]}
     prs, stats, _ = _build(tmp_path, o, contact=["담당: 김대리"])
     steps, closing, thanks = prs.slides
     dots = [sh for sh in steps.shapes if sh.name == "번호 원"]
     assert [d.text_frame.text for d in dots] == ["1", "2", "3"] and len([sh for sh in steps.shapes if sh.name == "흐름 화살표"]) == 2
     assert steps._element.findall(f".//{A}tailEnd")[0].get("type") == "triangle"
     names = {sh.name for sh in closing.shapes}
-    assert "강조 카드" in names and "결론 띠" not in names and "담당: 김대리" in _texts(closing) and "별관에서 먼저 확인합니다." in _texts(closing)
-    assert "감사합니다" in _texts(thanks) and "감사합니다." not in _texts(thanks) and "담당: 김대리" in _texts(thanks)  # 연락처가 붙으면 보통의 마무리 장
+    assert "강조 카드" in names and "결론 띠" not in names and "담당: 김대리" in _texts(closing) and "별관에서 먼저 확인해요." in _texts(closing)
+    assert "감사해요" in _texts(thanks) and "감사해요." not in _texts(thanks) and "담당: 김대리" in _texts(thanks)  # 연락처가 붙으면 보통의 마무리 장
     bare, _, _ = _build(tmp_path, {"title": "t", "slides": [o["slides"][2]]}, name="bare.pptx")
-    assert "감사합니다" in _texts(bare.slides[0]) and {sh.name for sh in bare.slides[0].shapes} == {"강조 막대", "대제목", "쪽 번호"}
+    assert "감사해요" in _texts(bare.slides[0]) and {sh.name for sh in bare.slides[0].shapes} == {"강조 막대", "대제목", "쪽 번호"}
     assert not [f for f in stats["quality"] if f["gate"].startswith("#13")]  # 마무리 장은 결론 띠가 없어도 된다
 
 
@@ -314,7 +314,7 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     gates = [f["gate"] for f in p.deck_quality]
     assert "#1 줄표" in gates and "#2 원형숫자" in gates
     page = user_client.get(f"/proposals/{p.id}").text
-    assert f"품질 검사: 경고 {len(p.deck_quality)}건" in page and "줄표(— –)가 있습니다" in page and "2쪽 · " in page
+    assert f"품질 검사: 경고 {len(p.deck_quality)}건" in page and "줄표(— –)가 있어요" in page and "2쪽 · " in page
     # 고치고 다시 만들면 사라진다
     slides[1] = {**slides[1], "title": "현황과 과제"}
     p.outline = {**p.outline, "slides": slides}
@@ -337,8 +337,8 @@ def test_gates_report_a_bad_outline_without_blocking(tmp_path):
     bad = {"title": "나쁜 예", "slides": [
         {"kind": "cover", "title": "나쁜 예"},
         {"kind": "bullets", "title": "솔직히 말하면 — 이건 정말 너무너무 길게 늘여 쓴 대제목이라서 서른 자를 훌쩍 넘습니다", "key_message": "",
-         "bullets": ["① 첫째 항목", "둘째 😀 항목", "근본적으로 되어지는 구조", "「낫표」 쓰기", "정말입니다!!"]},
-        {"kind": "bullets", "title": "대조", "key_message": "비용이 아니라 투자입니다.", "bullets": ["단순 교체가 아니라 전환입니다", "지출이 아니라 절감입니다", "사실은 그렇습니다"]},
+         "bullets": ["① 첫째 항목", "둘째 😀 항목", "근본적으로 되어지는 구조", "「낫표」 쓰기", "정말이에요!!"]},
+        {"kind": "bullets", "title": "대조", "key_message": "비용이 아니라 투자예요.", "bullets": ["단순 교체가 아니라 전환이에요", "지출이 아니라 절감이에요", "사실은 그렇습니다"]},
         {"kind": "bullets", "title": "넘침", "key_message": "m", "bullets": ["가나다라 " * 1500]},
     ]}
     prs, stats, n = _build(tmp_path, bad)
@@ -352,10 +352,10 @@ def test_gates_report_a_bad_outline_without_blocking(tmp_path):
     assert deck_gates.counts(stats["quality"])["total"] == len(stats["quality"]) and deck_gates.counts(None) == {"total": 0, "errors": 0, "warns": 0}
     good, good_stats, _ = _build(tmp_path, {"title": "좋은 예", "slides": [
         {"kind": "cover", "title": "좋은 예"},
-        {"kind": "bullets", "title": "전력비를 줄입니다", "key_message": "설비 교체 없이 전력비를 줄입니다.", "bullets": ["운전 최적화", "고장 예방"], "sources": [], "needs_check": []},
+        {"kind": "bullets", "title": "전력비를 줄이에요", "key_message": "설비 교체 없이 전력비를 줄이에요.", "bullets": ["운전 최적화", "고장 예방"], "sources": [], "needs_check": []},
         # 베타 AG: 본문 장의 절반 이상이 시각 자료 장이어야 "시각 자료 비율" 경고가 없다
-        {"kind": "steps", "title": "두 단계로 도입합니다", "key_message": "별관에서 먼저 확인합니다.", "steps": [{"name": "시범", "detail": "별관"}, {"name": "확대", "detail": "본관"}]},
-        {"kind": "closing", "title": "감사합니다"}]}, name="good.pptx")
+        {"kind": "steps", "title": "두 단계로 도입해요", "key_message": "별관에서 먼저 확인해요.", "steps": [{"name": "시범", "detail": "별관"}, {"name": "확대", "detail": "본관"}]},
+        {"kind": "closing", "title": "감사해요"}]}, name="good.pptx")
     assert good_stats["quality"] == []
 
 
@@ -402,7 +402,7 @@ def test_gate_failure_never_blocks_the_file(tmp_path, monkeypatch):
 def test_customer_deck_has_no_notes_or_internal_paths_and_internal_keeps_notes(tmp_path):
     o = {"title": "제안", "slides": [
         {"kind": "cover", "title": "제안"},
-        {"kind": "bullets", "title": "효과", "key_message": "전력비를 줄입니다.", "bullets": ["전력비 절감", "근거: solutions/1/card.md 참고", "data/app.db 백업"],
+        {"kind": "bullets", "title": "효과", "key_message": "전력비를 줄이에요.", "bullets": ["전력비 절감", "근거: solutions/1/card.md 참고", "data/app.db 백업"],
          "sources": ["solutions/1/card.md", "activities/2026/1.md"], "needs_check": ["절감률 수치", "확인한 것"], "checked": ["확인한 것"]},
         {"kind": "table", "title": "표", "key_message": "m", "columns": ["항목", "knowledge/solutions/3/card.md"], "rows": [["가", "나"], ["opportunities/2.md", "다"]]},
         {"kind": "closing", "title": "다음 단계", "bullets": ["일정 확정"]}]}

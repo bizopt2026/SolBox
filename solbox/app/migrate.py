@@ -83,7 +83,7 @@ def _column_ddl(table: str, column: Column) -> str:
             if isinstance(value, datetime):
                 default_sql = "'" + value.strftime("%Y-%m-%d %H:%M:%S.%f") + "'"
         if default_sql is None:
-            raise RuntimeError(f"자동으로 추가할 수 없는 칸입니다: {table}.{column.name}")
+            raise RuntimeError(f"자동으로 추가할 수 없는 칸이에요: {table}.{column.name}")
     # 외래 키 제약은 붙이지 않는다 (ALTER 로 기본값과 함께 추가할 수 없는 경우가 있다).
     parts = [_quote(column.name), column.type.compile(dialect=_DIALECT)]
     if not column.nullable:
@@ -158,13 +158,13 @@ def _json_rows(raw: object, activity_id: int, column: str, stats: dict) -> list:
         try:
             raw = json.loads(raw)
         except ValueError:
-            log.warning("활동 기록 %s 의 %s 를 읽을 수 없어 건너뜁니다 (JSON 형식 오류)", activity_id, column)
+            log.warning("활동 기록 %s 의 %s 를 읽을 수 없어 건너뛰어요 (JSON 형식 오류)", activity_id, column)
             stats["skipped"] += 1
             return []
     if raw in (None, [], ""):
         return []
     if not isinstance(raw, list):
-        log.warning("활동 기록 %s 의 %s 가 목록이 아니어서 건너뜁니다", activity_id, column)
+        log.warning("활동 기록 %s 의 %s 가 목록이 아니어서 건너뛰어요", activity_id, column)
         stats["skipped"] += 1
         return []
     return raw
@@ -224,7 +224,7 @@ def copy_activity_json(engine: Engine, db_path: Path, backup: MigrationBackup | 
         for entry in _json_rows(raw_fu, activity_id, "follow_ups", stats):
             task = entry.get("task") if isinstance(entry, dict) else None
             if not isinstance(task, str) or not task.strip():
-                log.warning("활동 기록 %s 의 후속 조치 한 줄을 건너뜁니다 (형식 오류 또는 할 일 없음): %r", activity_id, entry)
+                log.warning("활동 기록 %s 의 후속 조치 한 줄을 건너뛰어요 (형식 오류 또는 할 일 없음): %r", activity_id, entry)
                 stats["skipped"] += 1
                 continue
             owner = entry.get("owner") if isinstance(entry.get("owner"), str) else ""
@@ -232,7 +232,7 @@ def copy_activity_json(engine: Engine, db_path: Path, backup: MigrationBackup | 
             due = _legacy_due(raw_due)
             if due is None and raw_due is not None and str(raw_due).strip():
                 stats["bad_due"] += 1  # 받지 않은 기한: 글은 옛 JSON 에 그대로 남는다
-                log.warning("활동 기록 %s 의 후속 조치 기한을 옮기지 않습니다 (YYYY-MM-DD 형식이 아님, 옛 JSON 에는 남아 있음): %r", activity_id, raw_due)
+                log.warning("활동 기록 %s 의 후속 조치 기한을 옮기지 않아요 (YYYY-MM-DD 형식이 아님, 옛 JSON 에는 남아 있음): %r", activity_id, raw_due)
             user_id = index.user_id(owner)
             if owner.strip():
                 stats["owner_linked" if user_id else "owner_unlinked"] += 1
@@ -243,7 +243,7 @@ def copy_activity_json(engine: Engine, db_path: Path, backup: MigrationBackup | 
         for entry in _json_rows(raw_ds, activity_id, "demand_signals", stats):
             content = entry.get("content") if isinstance(entry, dict) else None
             if not isinstance(content, str) or not content.strip():
-                log.warning("활동 기록 %s 의 고객 니즈 한 줄을 건너뜁니다 (형식 오류 또는 내용 없음): %r", activity_id, entry)
+                log.warning("활동 기록 %s 의 고객 니즈 한 줄을 건너뛰어요 (형식 오류 또는 내용 없음): %r", activity_id, entry)
                 stats["skipped"] += 1
                 continue
             name = entry.get("customer") if isinstance(entry.get("customer"), str) else ""
@@ -296,7 +296,7 @@ def add_unique_indexes(engine: Engine) -> list[str]:
                     made.append(index.name)
                     log.info("색인 추가: %s", index.name)
                 except Exception:  # noqa: BLE001
-                    log.warning("유일 색인 %s: 만들지 못했습니다 (중복 값). 응용 코드가 중복을 막습니다.", index.name, exc_info=True)
+                    log.warning("유일 색인 %s: 만들지 못했어요 (중복 값). 응용 코드가 중복을 막아요.", index.name, exc_info=True)
     return made
 
 
@@ -340,7 +340,7 @@ def backfill_origins(engine: Engine, db_path: Path, backup: MigrationBackup | No
         except ValueError:
             result = None
         if not isinstance(result, list):
-            log.warning("올리기 묶음 %s 의 결과를 읽을 수 없어 건너뜁니다", intake_id)
+            log.warning("올리기 묶음 %s 의 결과를 읽을 수 없어 건너뛰어요", intake_id)
             continue
         for entry in result:
             kind = entry.get("type") if isinstance(entry, dict) else None
@@ -407,7 +407,7 @@ def _nullable_customer_sql(create_sql: str) -> str:
     named, n_name = _CREATE_NAME.subn(lambda m: m.group(1) + PROPOSALS_TABLE + "_new", create_sql, count=1)
     relaxed, n_col = _CUSTOMER_NOT_NULL.subn(lambda m: m.group("col"), named)
     if n_name != 1 or n_col != 1:
-        raise RuntimeError(f"proposals 표의 CREATE 글을 자동으로 고칠 수 없습니다 (표 이름 {n_name}곳, customer_id {n_col}곳): {create_sql!r}")
+        raise RuntimeError(f"proposals 표의 CREATE 글을 자동으로 고칠 수 없어요 (표 이름 {n_name}곳, customer_id {n_col}곳): {create_sql!r}")
     return relaxed
 
 
@@ -432,7 +432,7 @@ def rebuild_proposals_nullable_customer(engine: Engine, db_path: Path, backup: M
     try:
         con.execute("PRAGMA foreign_keys=OFF")
         if con.execute("PRAGMA foreign_keys").fetchone()[0] != 0:
-            raise RuntimeError("PRAGMA foreign_keys=OFF 가 듣지 않아 표를 다시 만들지 않습니다")
+            raise RuntimeError("PRAGMA foreign_keys=OFF 가 듣지 않아 표를 다시 만들지 않아요")
         create_sql = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (PROPOSALS_TABLE,)).fetchone()[0]
         extras = con.execute(
             "SELECT type, name, sql FROM sqlite_master WHERE tbl_name=? AND type IN ('index', 'trigger') AND sql IS NOT NULL ORDER BY type DESC, name", (PROPOSALS_TABLE,)).fetchall()
@@ -445,13 +445,13 @@ def rebuild_proposals_nullable_customer(engine: Engine, db_path: Path, backup: M
             con.execute(statements[0])
             con.execute(f"INSERT INTO {PROPOSALS_TABLE}_new ({columns}) SELECT {columns} FROM {PROPOSALS_TABLE}")
             if con.execute(f"SELECT COUNT(*) FROM {PROPOSALS_TABLE}_new").fetchone()[0] != rows:
-                raise RuntimeError("옮긴 줄 수가 맞지 않습니다")
+                raise RuntimeError("옮긴 줄 수가 맞지 않아요")
             con.execute(f"DROP TABLE {PROPOSALS_TABLE}")
             con.execute(f"ALTER TABLE {PROPOSALS_TABLE}_new RENAME TO {PROPOSALS_TABLE}")
             for _kind, _name, sql in extras:
                 con.execute(sql)
             if new := _proposal_fk_violations(con) - before:
-                raise RuntimeError(f"외래 키 검사가 새 위반을 냈습니다: {sorted(new)[:5]}")
+                raise RuntimeError(f"외래 키 검사가 새 위반을 냈어요: {sorted(new)[:5]}")
             con.execute("COMMIT")
         except BaseException:
             con.execute("ROLLBACK")
@@ -462,7 +462,7 @@ def rebuild_proposals_nullable_customer(engine: Engine, db_path: Path, backup: M
         finally:
             con.close()
     stats = {"rows": rows, "indexes": [n for k, n, _ in extras if k == "index"], "triggers": [n for k, n, _ in extras if k == "trigger"], "backup": str(copy)}
-    log.info("proposals 표를 customer_id 가 비어도 되는 모양으로 다시 만들었습니다: 줄 %(rows)d, 색인 %(indexes)s, 트리거 %(triggers)s", stats)
+    log.info("proposals 표를 customer_id 가 비어도 되는 모양으로 다시 만들었어요: 줄 %(rows)d, 색인 %(indexes)s, 트리거 %(triggers)s", stats)
     return stats
 
 
@@ -497,7 +497,7 @@ def rebuild_customer_needs(engine: Engine, db_path: Path, backup: MigrationBacku
     create_sql = str(CreateTable(table).compile(dialect=dialect)).strip()
     named, n = re.subn(r'^(\s*CREATE\s+TABLE\s+)"?customer_needs"?', lambda m: m.group(1) + NEEDS_TABLE + "_new", create_sql, count=1)
     if n != 1:
-        raise RuntimeError(f"customer_needs 표의 CREATE 글을 만들 수 없습니다: {create_sql!r}")
+        raise RuntimeError(f"customer_needs 표의 CREATE 글을 만들 수 없어요: {create_sql!r}")
     index_sql = [str(CreateIndex(ix).compile(dialect=dialect)) for ix in sorted(table.indexes, key=lambda ix: ix.name or "")]
     copy = (backup or MigrationBackup(db_path)).take()
     log.info("customer_needs 표 다시 만들기 전 DB 복사본: %s", copy)
@@ -505,7 +505,7 @@ def rebuild_customer_needs(engine: Engine, db_path: Path, backup: MigrationBacku
     try:
         con.execute("PRAGMA foreign_keys=OFF")
         if con.execute("PRAGMA foreign_keys").fetchone()[0] != 0:
-            raise RuntimeError("PRAGMA foreign_keys=OFF 가 듣지 않아 표를 다시 만들지 않습니다")
+            raise RuntimeError("PRAGMA foreign_keys=OFF 가 듣지 않아 표를 다시 만들지 않아요")
         old_cols = [r[1] for r in con.execute(f"PRAGMA table_info({NEEDS_TABLE})")]
         common = ", ".join(_quote(c) for c in old_cols if c in table.c)
         triggers = [r[0] for r in con.execute(
@@ -517,13 +517,13 @@ def rebuild_customer_needs(engine: Engine, db_path: Path, backup: MigrationBacku
             con.execute(named)
             con.execute(f"INSERT INTO {NEEDS_TABLE}_new ({common}) SELECT {common} FROM {NEEDS_TABLE}")
             if con.execute(f"SELECT COUNT(*) FROM {NEEDS_TABLE}_new").fetchone()[0] != rows:
-                raise RuntimeError("옮긴 줄 수가 맞지 않습니다")
+                raise RuntimeError("옮긴 줄 수가 맞지 않아요")
             con.execute(f"DROP TABLE {NEEDS_TABLE}")  # 옛 색인도 함께 사라진다
             con.execute(f"ALTER TABLE {NEEDS_TABLE}_new RENAME TO {NEEDS_TABLE}")
             for sql in index_sql + triggers:
                 con.execute(sql)
             if new := _needs_fk_violations(con) - before:
-                raise RuntimeError(f"외래 키 검사가 새 위반을 냈습니다: {sorted(new)[:5]}")
+                raise RuntimeError(f"외래 키 검사가 새 위반을 냈어요: {sorted(new)[:5]}")
             con.execute("COMMIT")
         except BaseException:
             con.execute("ROLLBACK")
@@ -534,7 +534,7 @@ def rebuild_customer_needs(engine: Engine, db_path: Path, backup: MigrationBacku
         finally:
             con.close()
     stats = {"rows": rows, "backup": str(copy)}
-    log.info("customer_needs 표를 활동 기록 없이도 둘 수 있는 모양으로 다시 만들었습니다: 줄 %(rows)d", stats)
+    log.info("customer_needs 표를 활동 기록 없이도 둘 수 있는 모양으로 다시 만들었어요: 줄 %(rows)d", stats)
     return stats
 
 

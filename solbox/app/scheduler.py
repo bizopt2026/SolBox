@@ -103,7 +103,7 @@ def _run_research(app, now: datetime) -> bool:
             db.rollback()
             if slot not in _WARNED_SLOTS:
                 _WARNED_SLOTS.add(slot)
-                log.warning("예약 리서치를 건너뜁니다: 사용 중인 주제가 없습니다 (예정 %s).", slot)
+                log.warning("예약 리서치를 건너뛰어요: 사용 중인 주제가 없어요 (예정 %s).", slot)
             return False
         return run is not None
 

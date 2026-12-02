@@ -34,5 +34,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or stage or flt or type_now or who or stale_on or ai_on, "아직 등록된 " ~ ont.label("opportunity") ~ "가 없습니다. 활동 기록의 고객 니즈에서 만들거나 직접 등록하세요.", "/opportunities/new", clear_url="/opportunities") }}{% endif %}
+{% else %}{{ empty_list(q or stage or flt or type_now or who or stale_on or ai_on, "아직 등록된 " ~ ont.label("opportunity") ~ "가 없어요. 활동 기록의 고객 니즈에서 만들거나 직접 등록하세요.", "/opportunities/new", clear_url="/opportunities") }}{% endif %}
 {% endblock %}

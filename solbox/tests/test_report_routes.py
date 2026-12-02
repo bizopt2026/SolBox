@@ -144,14 +144,14 @@ def test_summary_conflict_409(user_client, db):
 def test_notes_save_as_lines(user_client, db):
     rep = _report(db, W2)
     rev = _rev(user_client, f"/reports/{rep.id}")
-    r = user_client.post(f"/reports/{rep.id}/notes", data={"_rev": rev, "step": "result", "sn_kpi": "활동 7건입니다.\n\n  수주 0건입니다. "}, follow_redirects=False)
+    r = user_client.post(f"/reports/{rep.id}/notes", data={"_rev": rev, "step": "result", "sn_kpi": "활동 7건이에요.\n\n  수주 0건이에요. "}, follow_redirects=False)
     assert r.status_code == 303 and "notice=saved" in r.headers["location"]
     db.refresh(rep)
-    assert rep.section_notes == {"kpi": ["활동 7건입니다.", "수주 0건입니다."]}
+    assert rep.section_notes == {"kpi": ["활동 7건이에요.", "수주 0건이에요."]}
     rev = _rev(user_client, f"/reports/{rep.id}")
     user_client.post(f"/reports/{rep.id}/notes", data={"_rev": rev, "step": "check", "sn_check": "점검 1건"}, follow_redirects=False)
     db.refresh(rep)
-    assert rep.section_notes == {"kpi": ["활동 7건입니다.", "수주 0건입니다."], "check": ["점검 1건"]}  # 보낸 구역만 바뀐다
+    assert rep.section_notes == {"kpi": ["활동 7건이에요.", "수주 0건이에요."], "check": ["점검 1건"]}  # 보낸 구역만 바뀐다
 
 
 def test_check_saves_and_carries(user_client, db):
@@ -346,8 +346,8 @@ def test_confirmed_plan_is_locked(user_client, db):
 
 
 def test_detail_heading_and_reload_links_keep_step(user_client, db):
-    """제목은 "<단위> 업무 보고", 기간은 부제목에. 구역 문구·요약 글 폼의 "현재 내용" 주소는 지금 단계를 지킨다. 화면 문구는 합니다체."""
-    rep = _report(db, W2, section_notes={"kpi": ["활동 0건입니다."]})
+    """제목은 "<단위> 업무 보고", 기간은 부제목에. 구역 문구·요약 글 폼의 "현재 내용" 주소는 지금 단계를 지킨다. 화면 문구는 해요체."""
+    rep = _report(db, W2, section_notes={"kpi": ["활동 0건이에요."]})
     html = user_client.get(f"/reports/{rep.id}?step=result").text
     assert re.search(r"<h1[^>]*>\s*주간 업무 보고", html) and "2026-11-23(월) ~ 11-29(일)" in html
     assert "<title>주간 2026-11-23 ~ 11-29" in html  # 탭 이름은 보고마다 다르다
@@ -387,7 +387,7 @@ def test_create_third_period_does_not_carry_twice(user_client, db, unit, periods
     assert [i.carried_from_id for i in c.plan_items] == []
     carried = db.scalars(select(ReportPlanItem.carried_from_id).where(ReportPlanItem.carried_from_id.is_not(None))).all()
     assert len(carried) == len(set(carried)) == 2
-    assert "처음 보고입니다" in user_client.get(f"/reports/{c.id}?step=check").text
+    assert "처음 보고예요" in user_client.get(f"/reports/{c.id}?step=check").text
 
 
 def test_confirmed_check_is_locked(user_client, db):

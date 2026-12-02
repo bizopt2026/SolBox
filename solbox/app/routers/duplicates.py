@@ -31,7 +31,7 @@ CONFIRM_NEEDED = "합치기는 되돌릴 수 없어요. 아래 확인 칸에 체
 def _kind_of(raw: str) -> str:
     """주소의 종류 글자. 모르는 값은 없는 주소로 404 (예전에는 파트너로 읽었다)."""
     if raw not in merge.KINDS:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return raw
 
 
@@ -72,7 +72,7 @@ def page(request: Request, tab: str = "partner", admin_user: User = Depends(requ
 def start_ai(kind: str, admin_user: User = Depends(require_admin), db: Session = Depends(get_db)):
     """AI 로 더 찾기: 이름 목록만 보낸다. 같은 종류의 작업이 진행 중이면 새로 만들지 않는다."""
     if kind not in merge.KINDS:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     active = [j for j in db.scalars(select(AIJob).where(AIJob.kind == duplicates.JOB_KIND, AIJob.status.in_(ontology.JOB_ACTIVE)))
               if (j.input or {}).get("type") == kind]
     if not active:

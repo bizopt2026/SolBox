@@ -241,7 +241,7 @@ def _ai_off_handler(request: Request, exc: AIOff) -> Response:
         try:
             response = view(request, exc)
         except Exception:  # noqa: BLE001  (글을 되돌리지 못해도 보통의 돌려보내기로)
-            logging.getLogger("app").exception("AI 꺼짐 화면을 그리지 못했습니다 %s", request.url.path)
+            logging.getLogger("app").exception("AI 꺼짐 화면을 그리지 못했어요 %s", request.url.path)
             response = None
         if response is not None:
             return response
@@ -270,7 +270,7 @@ def _duplicate_submit_handler(request: Request, exc: guards.DuplicateSubmit) -> 
 
 
 async def _validation_error_handler(request: Request, exc: RequestValidationError) -> Response:
-    """주소 번호 자리에 글자·소수가 온 GET 화면(/customers/abc)은 다른 없는 주소처럼 "찾을 수 없습니다" 화면으로.
+    """주소 번호 자리에 글자·소수가 온 GET 화면(/customers/abc)은 다른 없는 주소처럼 "찾을 수 없어요" 화면으로.
     그 밖의 검증 오류(POST 폼, HTMX 요청)는 FastAPI 기본 응답 그대로다."""
     path_only = bool(exc.errors()) and all(e.get("loc", ())[:1] == ("path",) for e in exc.errors())
     if request.method == "GET" and path_only and not request.headers.get("HX-Request"):
@@ -280,7 +280,7 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
     return await request_validation_exception_handler(request, exc)
 
 
-NOT_FOUND_TEXT = "항목을 찾을 수 없습니다."
+NOT_FOUND_TEXT = "항목을 찾을 수 없어요."
 GET_FALLBACKS = {"/activities/raw": "/activities/new", "/activities/draft": "/activities/new"}
 
 
@@ -307,19 +307,19 @@ def _get_fallback(request: Request) -> str | None:
     return "/"
 
 
-TOO_LONG_FIELD = "붙여넣은 글이 너무 깁니다 (한 칸에 한글 약 30만 자까지). 글을 나누어 저장하거나 .txt 파일로 올려 주세요. 뒤로 가면 쓴 글이 남아 있을 수 있어요."
-ERROR_TITLES = {404: "항목을 찾을 수 없습니다", 403: "권한이 없습니다", 400: "요청을 확인해 주세요", 500: "문제가 생겼어요", 409: "저장하지 않았습니다", 503: "잠시 후 다시 시도해 주세요"}
+TOO_LONG_FIELD = "붙여넣은 글이 너무 길어요 (한 칸에 한글 약 30만 자까지). 글을 나누어 저장하거나 .txt 파일로 올려 주세요. 뒤로 가면 쓴 글이 남아 있을 수 있어요."
+ERROR_TITLES = {404: "항목을 찾을 수 없어요", 403: "권한이 없어요", 400: "요청을 확인해 주세요", 500: "문제가 생겼어요", 409: "저장하지 않았어요", 503: "잠시 후 다시 시도해 주세요"}
 
 
 def error_title(status_code: int) -> str:
     """오류 화면 제목. 상태 코드에 맞추고, 모르는 코드는 일반 문구."""
-    return ERROR_TITLES.get(status_code, "요청을 처리하지 못했습니다")
+    return ERROR_TITLES.get(status_code, "요청을 처리하지 못했어요")
 
 
 def _server_error_handler(request: Request, exc: Exception) -> Response:
     """처리하지 못한 오류: 예외 내용은 로그에만 남기고, 화면에는 친절한 문구만 보인다 (HTMX 요청에는 짧은 글)."""
     logging.getLogger("app").error("처리하지 못한 오류 %s %s", request.method, request.url.path, exc_info=exc)
-    message = "서버에서 문제가 생겨 요청을 마치지 못했습니다."
+    message = "서버에서 문제가 생겨 요청을 마치지 못했어요."
     if request.headers.get("HX-Request"):
         return PlainTextResponse(message, status_code=500)
     try:
@@ -356,7 +356,7 @@ def _load_viewer(request: Request) -> None:
 
 def _http_error_handler(request: Request, exc: StarletteHTTPException) -> Response:
     """HTTPException 을 브라우저에는 한국어 오류 화면으로, HTMX 요청에는 짧은 글로 돌려준다."""
-    message = exc.detail if isinstance(exc.detail, str) and exc.detail else "요청을 처리하지 못했습니다."
+    message = exc.detail if isinstance(exc.detail, str) and exc.detail else "요청을 처리하지 못했어요."
     try:
         default_phrase = HTTPStatus(exc.status_code).phrase
     except ValueError:
@@ -492,7 +492,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["is_unopened"] = _is_unopened
     from app import impact as _impact
 
-    app.state.templates.env.globals["delete_impact"] = _impact.text_for  # 상세 화면 삭제 버튼의 "연결이 끊깁니다" 안내
+    app.state.templates.env.globals["delete_impact"] = _impact.text_for  # 상세 화면 삭제 버튼의 "연결이 끊겨요" 안내
     from app.intake import is_archived as _intake_archived
 
     app.state.templates.env.globals["intake_archived"] = _intake_archived

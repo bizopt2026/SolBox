@@ -19,8 +19,8 @@ HISTORY_LIMIT = 20  # 프롬프트에 넣는 최근 메시지 수
 FILE_CAP = 12000  # 자료 한 개에서 넣는 글자 수
 FILES_CAP = 36000  # 자료 합계
 EMPTY_MESSAGE = "메시지를 입력하세요."
-TOO_LONG = f"메시지는 {MAX_MESSAGE:,}자까지 보낼 수 있습니다."
-BUSY = "AI 가 이 대화에 답하는 중입니다. 답이 끝나면 이어서 물어보세요."
+TOO_LONG = f"메시지는 {MAX_MESSAGE:,}자까지 보낼 수 있어요."
+BUSY = "AI 가 이 대화에 답하는 중이에요. 답이 끝나면 이어서 물어보세요."
 NOT_FOUND_EVIDENCE = "원문에서 근거를 찾지 못했어요"
 FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
@@ -139,18 +139,18 @@ def build_context(db: Session, mirror, obj, today: date | None = None) -> Contex
     for f in _space_files(obj):
         path = mirror.path_for(f)
         if f.extract_status != "ok" or not path.is_file():
-            parts.append(f"### {f.original_name}\n(글을 뽑지 못한 자료라 읽지 못했습니다)")
+            parts.append(f"### {f.original_name}\n(글을 뽑지 못한 자료라 읽지 못했어요)")
             continue
         text = path.read_text(encoding="utf-8")
         room = min(FILE_CAP, FILES_CAP - used)
         if room <= 0:
-            parts.append(f"### {f.original_name}\n(자료가 많아 이 파일은 넣지 못했습니다)")
+            parts.append(f"### {f.original_name}\n(자료가 많아 이 파일은 넣지 못했어요)")
             continue
         cut = text[:room]
         used += len(cut)
-        parts.append(f"### {f.original_name}\n{cut}" + ("\n(…길어서 뒷부분은 잘렸습니다)" if len(text) > room else ""))
+        parts.append(f"### {f.original_name}\n{cut}" + ("\n(…길어서 뒷부분은 잘렸어요)" if len(text) > room else ""))
     files = "\n\n".join(parts)
-    return Context("\n".join(instructions) or "(없음)", strategies or "(합의된 사업 방향이 없습니다)", record, files or "(올린 자료 없음)",
+    return Context("\n".join(instructions) or "(없음)", strategies or "(합의된 사업 방향이 없어요)", record, files or "(올린 자료 없음)",
                    record + "\n" + "\n".join(parts))
 
 

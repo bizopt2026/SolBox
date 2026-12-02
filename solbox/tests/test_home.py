@@ -82,7 +82,7 @@ def test_home_latest_research(user_client, db, settings):
     from tests.conftest import finished_run
 
     assert latest_research(db) is None
-    assert "아직 리서치 결과가 없습니다." in user_client.get("/").text
+    assert "아직 리서치 결과가 없어요." in user_client.get("/").text
     db.add(ResearchRun(trigger="manual", status="running")); db.commit()
     assert latest_research(db) is None  # 진행 중인 실행은 건너뛴다
     run = finished_run(db, settings)

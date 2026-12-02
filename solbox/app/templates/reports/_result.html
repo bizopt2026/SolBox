@@ -29,7 +29,7 @@
   {% with kinds=("report_summary",) %}{% include "reports/_job_here.html" %}{% endwith %}
   {% if report.summary_md %}<div class="md">{{ report.summary_md | md }}</div>
   {% if summary_job %}<p class="muted small" data-summary-origin>AI 초안 · {{ kdatetime(summary_job.finished_at) if summary_job.finished_at else "" }}{% if report.summary_md.strip() != (summary_job.result or "").strip() %} · 직접 고침{% endif %}</p>{% endif %}
-  {% else %}<p class="muted">아직 요약 글이 없습니다. "AI 요약 쓰기"로 초안을 받거나 아래 "직접 고치기"에서 이번 기간의 주요 성과·이슈를 적어 주세요.</p>{% endif %}
+  {% else %}<p class="muted">아직 요약 글이 없어요. "AI 요약 쓰기"로 초안을 받거나 아래 "직접 고치기"에서 이번 기간의 주요 성과·이슈를 적어 주세요.</p>{% endif %}
   {% if report.highlights_md %}<h3>{{ ont.prop("report", "highlights_md") }}</h3><div class="md">{{ report.highlights_md | md }}</div>{% endif %}
   <details class="edit-summary"{% if sf is not none %} open{% endif %}>
     <summary>직접 고치기</summary>
@@ -37,7 +37,7 @@
       {{ rev_fields(report, form.conflict if sf is not none else none, "/reports/" ~ report.id ~ "?step=result") }}
       <label for="f-summary_md">{{ ont.prop("report", "summary_md") }}</label>
       <textarea id="f-summary_md" name="summary_md" rows="6" aria-describedby="h-summary_md">{{ sf.summary_md if sf is not none else report.summary_md }}</textarea>
-      <p class="help" id="h-summary_md">마크다운으로 적을 수 있습니다 (- 목록, **굵게**). 자료에 없는 실적은 쓰지 않습니다.</p>
+      <p class="help" id="h-summary_md">마크다운으로 적을 수 있어요 (- 목록, **굵게**). 자료에 없는 실적은 쓰지 않아요.</p>
       <label for="f-highlights_md">{{ ont.prop("report", "highlights_md") }} (선택)</label>
       <textarea id="f-highlights_md" name="highlights_md" rows="3">{{ sf.highlights_md if sf is not none else report.highlights_md }}</textarea>
       <div><button type="submit" class="primary">저장</button></div>
@@ -56,7 +56,7 @@
         <td>{% if o.from_stage %}{{ pill("opportunity_stage", o.from_stage) }} → {% elif o.new %}<span class="badge tone-violet" data-code="new">새로 생김</span> {% endif %}{{ pill("opportunity_stage", o.to_stage) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="muted">단계가 바뀌거나 새로 생긴 {{ ont.label("opportunity") }}가 없습니다.</p>{% endif %}
+  {% else %}<p class="muted">단계가 바뀌거나 새로 생긴 {{ ont.label("opportunity") }}가 없어요.</p>{% endif %}
   {{ notes_box("opps", ont.label("opportunity") ~ " 단계 변화") }}
 </section>
 
@@ -69,7 +69,7 @@
       <tr><td><a href="/proposals/{{ p.id }}">{{ p.title or "(제목 없음)" }}</a></td><td>{{ p.customer }}</td><td>{{ pill("proposal_status", p.status) }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  {% else %}<p class="muted">이 기간에 만들거나 진행한 제안이 없습니다.</p>{% endif %}
+  {% else %}<p class="muted">이 기간에 만들거나 진행한 제안이 없어요.</p>{% endif %}
   {{ notes_box("proposals", "제안 진행") }}
 </section>
 
@@ -99,7 +99,7 @@
   {% if al.checked or al.unchecked %}
   <h3>방향과의 정렬</h3>
   <p class="muted small">이번 기간에 움직인 진행 중 영업기회·과제 중 AI 점검 {{ al.checked }}건, 점검 전 {{ al.unchecked }}건 (AI 판단이니 참고로만 보세요).</p>
-  {% if al.misaligned %}<ul>{% for m in al.misaligned %}<li><span class="badge tone-bad">방향 밖</span> <a href="{{ ont.TYPES[m.type].url(m.id) }}">{{ m.title }}</a> <span class="muted">{{ m.reason }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">방향 밖으로 본 기록이 없습니다.</p>{% endif %}
+  {% if al.misaligned %}<ul>{% for m in al.misaligned %}<li><span class="badge tone-bad">방향 밖</span> <a href="{{ ont.TYPES[m.type].url(m.id) }}">{{ m.title }}</a> <span class="muted">{{ m.reason }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">방향 밖으로 본 기록이 없어요.</p>{% endif %}
   {% endif %}
   {% if wsd.initiatives_changed %}
   <h3>과제 진행</h3>
@@ -124,5 +124,5 @@
     {% endfor %}</tbody>
   </table></div>
   {% if data.activities | length > activity_preview %}<p class="card-foot"><a href="/activities">{{ data.activities | length }}건 모두 보기</a></p>{% endif %}
-  {% else %}<p class="muted">이 기간의 활동 기록이 없습니다.</p>{% endif %}
+  {% else %}<p class="muted">이 기간의 활동 기록이 없어요.</p>{% endif %}
 </section>

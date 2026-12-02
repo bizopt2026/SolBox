@@ -50,7 +50,7 @@ def test_import_admin_only(user_client, admin_client, db, tmp_path):
 def test_import_bad_file_shows_error(admin_client, db, tmp_path):
     bad = make_xlsx(tmp_path / "x.xlsx", [["a", "b"]], ["이름", "값"])
     r = _upload(admin_client, bad)
-    assert r.status_code == 400 and "이 파일은 영업기회 엑셀이 아닙니다" in r.text and 'type="file"' in r.text
+    assert r.status_code == 400 and "이 파일은 영업기회 엑셀이 아니에요" in r.text and 'type="file"' in r.text
     assert db.scalar(select(func.count()).select_from(DeptOpportunityImport)) == 0
     up = admin_client.app.state.settings.uploads_dir / "dept_opportunities"
     assert not up.exists() or not list(up.iterdir())
@@ -59,7 +59,7 @@ def test_import_bad_file_shows_error(admin_client, db, tmp_path):
 def test_import_notice_text(admin_client, tmp_path):
     p = make_xlsx(tmp_path / "a.xlsx", [row("A")])
     r = admin_client.get(_upload(admin_client, p).headers["location"])
-    assert "엑셀을 가져왔습니다." in r.text
+    assert "엑셀을 가져왔어요." in r.text
 
 
 def test_list_default_open_amount_desc(user_client, db):
@@ -258,4 +258,4 @@ def test_old_xls_gets_its_own_message(admin_client, db, tmp_path):
     xls = tmp_path / "old.xls"
     xls.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 200)
     r = _upload(admin_client, xls, name="영업기회.XLS")
-    assert r.status_code == 400 and "옛 엑셀(.xls) 파일입니다" in r.text and "문서보안을 푼 뒤" not in r.text
+    assert r.status_code == 400 and "옛 엑셀(.xls) 파일이에요" in r.text and "문서보안을 푼 뒤" not in r.text

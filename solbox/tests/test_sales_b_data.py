@@ -60,12 +60,12 @@ def test_check_rows_write_history_and_touch_opportunity(db):
 
 def test_ai_source_and_evidence_go_into_history(db):
     kim, o = _opp(db)
-    db.info["change_source"], db.info["change_evidence"] = "ai", "총 12억 정도로 보고 있습니다"
+    db.info["change_source"], db.info["change_evidence"] = "ai", "총 12억 정도로 보고 있어요"
     o.amount = 1_200_000_000
     db.add(OpportunityCheck(opportunity_id=o.id, item="proposing.sent", source="ai", evidence="제안서 송부"))
     db.commit()
     rows = _hist(db, o)
-    assert ("amount", "", "1200000000", "ai", "총 12억 정도로 보고 있습니다") in rows
+    assert ("amount", "", "1200000000", "ai", "총 12억 정도로 보고 있어요") in rows
     assert ("check", "", "proposing.sent", "ai", "제안서 송부") in rows
 
 

@@ -139,7 +139,7 @@ def test_second_run_while_running_is_refused(admin_client, db):
     assert nloc(r) == "/admin/research?notice=research_busy"
     assert db.query(ResearchRun).count() == 1 and db.query(AIJob).count() == 2
     page = admin_client.get(notices.with_notice("/admin/research", "research_busy")).text
-    assert "이미 조사가 진행 중입니다." in page
+    assert "이미 조사가 진행 중이에요." in page
 
 
 def test_start_run_is_atomic_under_threads(app, db):
@@ -164,11 +164,11 @@ def test_no_active_topics(admin_client, db):
     r = admin_client.post("/research/run", follow_redirects=False)
     assert nloc(r) == "/admin/research?notice=no_topics"
     assert db.query(ResearchRun).count() == 0
-    assert "사용 중인 리서치 주제가 없습니다." in admin_client.get(notices.with_notice("/admin/research", "no_topics")).text
+    assert "사용 중인 리서치 주제가 없어요." in admin_client.get(notices.with_notice("/admin/research", "no_topics")).text
 
 
 def test_start_run_without_topics_raises(db):
-    with pytest.raises(ValueError, match="사용 중인 리서치 주제가 없습니다."):
+    with pytest.raises(ValueError, match="사용 중인 리서치 주제가 없어요."):
         start_run(db, "manual", None)
 
 
@@ -209,7 +209,7 @@ def test_empty_trends_fails(app, admin_client, db, settings, fake_claude):
     fake_claude.set(mode="ok", result=json.dumps({"trends": []}))
     run = _run_all(app, admin_client, db, settings)
     assert run.status == "failed"
-    assert all(r.status == "failed" and r.error == "조사 결과가 비어 있습니다." for r in run.reports)
+    assert all(r.status == "failed" and r.error == "조사 결과가 비어 있어요." for r in run.reports)
 
 
 def test_after_job_hook_runs_on_failure_and_swallows_errors(app, db, settings, monkeypatch, fake_claude):

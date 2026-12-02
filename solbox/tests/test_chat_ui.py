@@ -24,7 +24,7 @@ def _worker_on(app):
 def _live(html: str) -> str:
     """대화 구역의 살아 있는 부분(`#chat-live`)만 잘라 낸다."""
     m = re.search(r'<div id="chat-live".*?<!--/chat-live-->', html, re.S)
-    assert m, "chat-live 구역이 없습니다"
+    assert m, "chat-live 구역이 없어요"
     return m.group(0)
 
 
@@ -191,7 +191,7 @@ def test_failed_other_job_does_not_show_chat_failure(user_client, db, settings):
 def test_failed_chat_after_assistant_answer_is_not_shown(user_client, db, settings):
     p = refining_proposal(db, settings)
     _chat_job(db, p, "failed", error_kind="auth")
-    db.add(ProposalMessage(proposal_id=p.id, role="assistant", content="이미 답했습니다"))
+    db.add(ProposalMessage(proposal_id=p.id, role="assistant", content="이미 답했어요"))
     db.commit()
     live = _live(_page(user_client, p))
     assert "chat/retry" not in live
@@ -275,7 +275,7 @@ def test_generic_wait_text_names_what_is_ahead_after_a_few_seconds(user_client, 
     j.created_at = datetime.now() - timedelta(seconds=30)
     db.commit()
     html = user_client.get(f"/jobs/{j.id}/status").text
-    assert "AI 대기 1번째 (앞 작업이 끝나면 시작합니다)" in html
+    assert "AI 대기 1번째 (앞 작업이 끝나면 시작해요)" in html
     assert re.search(r"리서치 분야 조사 진행 중 \(1분 \d+초 경과\)", html)
     j.created_at = datetime.now()  # 방금 넣은 작업에는 아직 덧붙이지 않는다
     db.commit()
@@ -299,7 +299,7 @@ def test_stream_with_only_unparseable_output_is_a_clear_failure(settings, fake_c
     fake_claude.set(mode="garbage")
     with pytest.raises(ClaudeError) as e:
         _runner(settings).run_stream("x", on_text=lambda t: None)
-    assert e.value.kind == "bad_output" and "읽지 못했습니다" in e.value.message
+    assert e.value.kind == "bad_output" and "읽지 못했어요" in e.value.message
 
 
 def test_nonzero_exit_without_output_names_the_exit_code(settings, fake_claude):

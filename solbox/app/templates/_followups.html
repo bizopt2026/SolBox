@@ -3,7 +3,7 @@
 {# 방금 완료 표시를 바꾼 뒤 한 줄 안내: 되돌리기는 같은 토글 경로로 보낸다 (스크립트 없이 동작). toggled = follow_ups.toggled_notice 의 결과 #}
 {% macro fu_notice(toggled) %}{% if toggled %}
 <div class="notice fu-notice" role="status">
-  <span>{{ "완료로 표시했습니다" if toggled.done else "다시 남은 일로 표시했습니다" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
+  <span>{{ "완료로 표시했어요" if toggled.done else "다시 남은 일로 표시했어요" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
   <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form"><button type="submit" class="linklike">되돌리기</button></form>
 </div>{% endif %}{% endmacro %}
 
@@ -16,7 +16,7 @@
     <span class="fu-task">{{ f.task }}</span>
     <small class="fu-src"><a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% if f.owner %} · 담당 {{ f.owner }}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>
   </div>
-  {% if not f.done and f.owner_user_id is none and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣습니다">내 할 일로</button></form>{% endif %}
+  {% if not f.done and f.owner_user_id is none and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 할 일로</button></form>{% endif %}
   <span class="due{{ ' late' if f.rel.tone == 'bad' }}{{ ' today' if f.rel.tone == 'today' }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.rel.text }}</span>
 </li>
 {% endmacro %}

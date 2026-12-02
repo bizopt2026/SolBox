@@ -73,13 +73,13 @@ def test_apply_twice_creates_once(app, user_client, db, settings):
     assert nloc(_apply(user_client, it, form)) == f"/intake/{it.id}?notice=intake_applied"
     r = _apply(user_client, it, form)  # 같은 폼 표로 다시 온 제출(연타): 성공 결과로 돌려보낸다 (실패처럼 읽히지 않게)
     assert r.status_code == 303 and nloc(r) == f"/intake/{it.id}?notice=intake_applied"
-    assert "정리안을 저장했습니다." in user_client.get(r.headers["location"]).text
+    assert "정리안을 저장했어요." in user_client.get(r.headers["location"]).text
     # 폼 표가 다른 (나중에 연) 화면에서 이미 저장된 묶음을 저장하려 하면 중립 문구
     it.applied_at = datetime.now() - timedelta(minutes=10)
     db.commit()
     later = _apply(user_client, it, {k: v for k, v in form.items() if k != "_tok"})
     assert nloc(later) == f"/intake/{it.id}?notice=already_applied"
-    assert "이미 저장된 묶음입니다." in user_client.get(later.headers["location"]).text
+    assert "이미 저장된 묶음이에요." in user_client.get(later.headers["location"]).text
     assert db.query(Solution).filter_by(name="스마트 조명 제어").count() == 1 and db.query(Activity).count() == 1
     assert db.query(Partner).count() == 1 and db.query(SolutionFile).count() == 2
 
@@ -128,15 +128,15 @@ def test_apply_failure_rolls_back(app, user_client, db, settings, monkeypatch):
 
     monkeypatch.setattr(records, "apply_activity_fields", boom)
     r = _apply(user_client, it, form)
-    assert r.status_code == 500 and "저장하지 못했습니다" in r.text
+    assert r.status_code == 500 and "저장하지 못했어요" in r.text
     db.expire_all()
-    assert it.status == "ready" and "저장하지 못했습니다" in it.error and it.result == [] and it.applied_at is None
+    assert it.status == "ready" and "저장하지 못했어요" in it.error and it.result == [] and it.applied_at is None
     assert db.query(Solution).filter_by(name="스마트 조명 제어").count() == 0 and db.query(Partner).count() == 0
     assert db.query(SolutionFile).count() == 0 and db.query(Activity).count() == 0
     assert not any(p.is_file() for p in (settings.uploads_dir / "solutions").rglob("*"))  # 복사한 파일을 지웠다
     assert [f.target_type for f in it.files] == ["", "", ""]
     assert (settings.intake_work_dir / str(it.id)).exists() and not list(settings.knowledge_dir.rglob("스마트*"))
-    assert "저장하지 못했습니다" in user_client.get(f"/intake/{it.id}").text  # 다시 확인 화면에 오류가 보인다
+    assert "저장하지 못했어요" in user_client.get(f"/intake/{it.id}").text  # 다시 확인 화면에 오류가 보인다
     monkeypatch.setattr(records, "apply_activity_fields", real)
     r = _apply(user_client, it, form)
     assert r.status_code == 303
@@ -291,10 +291,10 @@ def test_nothing_selected(app, user_client, db, settings):
     for key in ("s1", "a1", "act1"):
         form[f"skip_{key}"] = ["on"]
     r = _apply(user_client, it, form)
-    assert r.status_code == 400 and "저장할 항목이 없습니다." in r.text
+    assert r.status_code == 400 and "저장할 항목이 없어요." in r.text
     db.expire_all()
     assert it.status == "ready" and db.query(Activity).count() == 0
-    with pytest.raises(ValueError, match="저장할 항목이 없습니다."):
+    with pytest.raises(ValueError, match="저장할 항목이 없어요."):
         intake_lib.apply(db, settings, app.state.mirror, it, db.query(User).filter_by(username="kim").one(),
                          {"skip_s1": "on", "skip_a1": "on", "skip_act1": "on"})
     db.expire_all()
@@ -409,7 +409,7 @@ def test_review_page_unplaced_guidance(app, user_client, db, settings):
     assert 'name="skip_u1"' not in page
     only_unplaced = ready_bundle(db, settings, [("c.txt", "다".encode())])
     r = _apply(user_client, only_unplaced, form_from_page_or_empty(user_client, only_unplaced))
-    assert r.status_code == 400 and "저장할 항목이 없습니다." in r.text
+    assert r.status_code == 400 and "저장할 항목이 없어요." in r.text
 
 
 def form_from_page_or_empty(client, it):

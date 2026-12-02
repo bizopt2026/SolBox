@@ -20,7 +20,7 @@
         (ont.prop("customer_need", "opportunity"), opp_html | trim),
         (ont.prop("customer_need", "memo"), need.memo),
       ], "/needs/" ~ need.id ~ "/edit") }}
-    {% if opp %}<p class="muted help">영업기회에 묶인 동안 상태는 "{{ ont.NEED_STATUSES.opportunity }}"로 보입니다. 영업기회에서 풀면 "{{ ont.NEED_STATUSES.reviewing }}"으로 돌아갑니다.</p>{% endif %}
+    {% if opp %}<p class="muted help">영업기회에 묶인 동안 상태는 "{{ ont.NEED_STATUSES.opportunity }}"로 보여요. 영업기회에서 풀면 "{{ ont.NEED_STATUSES.reviewing }}"으로 돌아가요.</p>{% endif %}
     {{ main_cards(main) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">

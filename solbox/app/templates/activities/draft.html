@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_header("활동 기록 AI 초안", crumbs=ui.crumbs("activity", last="AI 초안")) }}
 {% if f is none %}
-<p class="muted">AI가 메모를 정리하는 중입니다. 이 화면을 열어 두면 끝나는 대로 초안이 나타납니다.</p>
+<p class="muted">AI가 메모를 정리하는 중이에요. 이 화면을 열어 두면 끝나는 대로 초안이 나타나요.</p>
 {% include "jobs/_status.html" %}
 <div class="card stack">
   <strong>원문 메모</strong>
@@ -20,10 +20,10 @@
 <div class="card stack" role="alert">
   <p class="error">{{ labels.ERROR_KINDS.get(error_kind, labels.ERROR_KINDS["unknown"]) }}</p>
   <form method="post" action="/activities/draft/{{ job.id }}/retry"><button type="submit"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>
-  <p class="muted">직접 정리해서 저장할 수도 있습니다. 원문은 아래에 채워져 있습니다.</p>
+  <p class="muted">직접 정리해서 저장할 수도 있어요. 원문은 아래에 채워져 있어요.</p>
 </div>
 {% else %}
-<p class="muted">AI가 만든 초안입니다. 내용을 확인하고 고친 뒤 저장하세요. 저장하기 전에는 아무것도 기록되지 않습니다. 새로 등록할 이름은 직접 체크하세요.</p>
+<p class="muted">AI가 만든 초안이에요. 내용을 확인하고 고친 뒤 저장하세요. 저장하기 전에는 아무것도 기록되지 않아요. 새로 등록할 이름은 직접 체크하세요.</p>
 {% endif %}
 <form method="post" action="/activities" class="form-page">
   {{ form_token() }}

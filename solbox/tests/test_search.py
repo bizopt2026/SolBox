@@ -77,7 +77,7 @@ def test_short_and_empty_queries(user_client, db):
 
 def test_no_results_state(user_client, db):
     html = user_client.get("/search?q=없는이름").text
-    assert "결과가 없습니다" in html and "없는이름" in html
+    assert "결과가 없어요" in html and "없는이름" in html
 
 
 def test_query_is_escaped(user_client):
@@ -89,7 +89,7 @@ def test_intakes_are_not_searched(user_client, db):
     db.add(Intake(note="비밀스러운묶음", status="ready", created_by_id=1))
     db.commit()
     html = user_client.get("/search?q=비밀스러운").text
-    assert "결과가 없습니다" in html and "올리기 묶음" not in html.split("<main")[1]
+    assert "결과가 없어요" in html and "올리기 묶음" not in html.split("<main")[1]
 
 
 def test_topbar_search_box_is_a_plain_get_form(user_client):

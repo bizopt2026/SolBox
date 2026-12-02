@@ -57,7 +57,7 @@ def test_inbox_lists_both_sources_and_returns_after_decisions(user_client, db):
     assert nloc(r).startswith("/ai/inbox")
     r = user_client.post(f"/opportunities/{o.id}/ai/{ins.id}/1/dismiss", data={"back": "https://evil.example/"}, follow_redirects=False)
     assert nloc(r).startswith(f"/opportunities/{o.id}")
-    assert "반영을 기다리는 AI 제안이 없습니다" in user_client.get("/ai/inbox").text
+    assert "반영을 기다리는 AI 제안이 없어요" in user_client.get("/ai/inbox").text
 
 
 def test_admin_menu_folded_unless_on_admin_page(admin_client):

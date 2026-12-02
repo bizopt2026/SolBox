@@ -25,10 +25,10 @@ router = APIRouter(prefix="/cowork")
 
 def _target_or_404(db: Session, code: str, target_id: int):
     if code not in ontology.COWORK_TARGETS:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     obj = cowork.get_target(db, code, target_id)
     if obj is None:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return obj
 
 
@@ -107,7 +107,7 @@ def _thread_and_target(db: Session, thread_id: int):
     t = get_or_404(db, AIThread, thread_id)
     obj = cowork.get_target(db, t.target_type, t.target_id)
     if obj is None:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return t, obj
 
 
@@ -133,7 +133,7 @@ def retry(thread_id: int, user: User = Depends(require_user), db: Session = Depe
     job = t.active_job
     last = t.messages[-1] if t.messages else None
     if job is None or job.status != ontology.JOB_FAILED or last is None or last.role != "user":
-        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없습니다.")
+        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없어요.")
     code, oid, tid = t.target_type, obj.id, t.id
     if cowork.start_job(db, t, user) is None:
         return notices.redirect(_thread_url(code, oid, tid), "busy")
@@ -162,11 +162,11 @@ def _decide(db: Session, thread_id: int, message_id: int, sid: int):
     db.execute(update(AIMessage).where(AIMessage.id == message_id).values(role=AIMessage.role))  # 쓰기 잠금
     m = db.get(AIMessage, message_id)
     if m is None or m.thread_id != t.id:
-        raise HTTPException(status_code=404, detail="제안을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="제안을 찾을 수 없어요.")
     db.refresh(m)
     s = next((x for x in m.suggestions or [] if x.get("id") == sid), None)
     if s is None:
-        raise HTTPException(status_code=404, detail="제안을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="제안을 찾을 수 없어요.")
     return t, obj, m, s
 
 
@@ -222,7 +222,7 @@ def move(thread_id: int, initiative_id: str = Form(""), user: User = Depends(req
     """솔루션·파트너·영업기회 화면에서 연 대화를 과제 공간으로 옮긴다. 처음 대상은 과제의 연결에 더한다."""
     t, obj = _thread_and_target(db, thread_id)
     if t.target_type in ontology.COWORK_SPACES:
-        raise HTTPException(status_code=400, detail="이미 공간에 있는 대화입니다.")
+        raise HTTPException(status_code=400, detail="이미 공간에 있는 대화예요.")
     iid = parse_id(initiative_id)
     item = db.get(Initiative, iid) if iid is not None else None
     if item is None:

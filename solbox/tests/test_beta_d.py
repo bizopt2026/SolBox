@@ -164,7 +164,7 @@ def test_stage_legend_is_collapsed_details(user_client, db):
     page = user_client.get(f"/solutions/{s.id}").text
     assert '<details class="stage-legend" data-legend="stage">' in page and "<summary>단계 설명</summary>" in page
     assert "<details class=\"stage-legend\" data-legend=\"stage\" open" not in page
-    assert "단계는 이렇게 쓰입니다" not in page
+    assert "단계는 이렇게 쓰여요" not in page
     assert 'title="기존 고객에게' in page  # 말풍선은 그대로
 
 
@@ -252,7 +252,7 @@ def test_admin_jobs_error_cell_is_disclosure(admin_client, db):
     db.commit()
     html = admin_client.get("/admin/jobs").text
     assert 'class="err-cell"' in html and '<details class="err-more">' in html
-    assert "Claude CLI가 설치되어 있지 않습니다. 서버에 설치되어 있는지 확인해 주세요." in html
+    assert "Claude CLI가 설치되어 있지 않아요. 서버에 설치되어 있는지 확인해 주세요." in html
 
 
 # ---- D6 날짜 모양 ----

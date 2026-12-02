@@ -26,7 +26,7 @@
       note.setAttribute("role", "alert");
       big.insertAdjacentElement("afterend", note);
     }
-    note.textContent = "글이 너무 깁니다 (한 칸에 한글 약 30만 자까지). 나누어 저장하거나 .txt 파일로 올려 주세요. 쓴 글은 그대로 있어요.";
+    note.textContent = "글이 너무 길어요 (한 칸에 한글 약 30만 자까지). 나누어 저장하거나 .txt 파일로 올려 주세요. 쓴 글은 그대로 있어요.";
     big.focus();
   }, true);
 

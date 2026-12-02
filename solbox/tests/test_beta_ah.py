@@ -12,7 +12,7 @@ from app.deck import build_deck
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 EMU = 914400
 ROOT = Path(__file__).resolve().parents[1]
-KM = "현장 진단부터 바로 시작할 수 있습니다."
+KM = "현장 진단부터 바로 시작할 수 있어요."
 LAYOUT = ("슬라이드 밖", "본문 최대 y", "헤더 띠", "#25-b", "#28-b", "#28-c", "#13", "#28-W")
 
 
@@ -32,12 +32,12 @@ def _layout(stats):
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("실시간 계측: 설비별 사용량을 1분 단위로 봅니다", ("실시간 계측", "설비별 사용량을 1분 단위로 봅니다")),
+    ("실시간 계측: 설비별 사용량을 1분 단위로 봐요", ("실시간 계측", "설비별 사용량을 1분 단위로 봐요")),
     ("연락처：010-0000-0000", ("", "연락처：010-0000-0000")),  # 쌍점 뒤 빈칸이 없으면 나누지 않는다
-    ("회의는 10:30 에 시작합니다", ("", "회의는 10:30 에 시작합니다")),
+    ("회의는 10:30 에 시작해요", ("", "회의는 10:30 에 시작해요")),
     ("2026: 시작", ("", "2026: 시작")),  # 머리말이 숫자로 끝나면 나누지 않는다
     ("머리말이 열여섯 자를 훌쩍 넘어가는 긴 줄: 설명", ("", "머리말이 열여섯 자를 훌쩍 넘어가는 긴 줄: 설명")),
-    ("쌍점 없는 그냥 문장입니다", ("", "쌍점 없는 그냥 문장입니다")),
+    ("쌍점 없는 그냥 문장이에요", ("", "쌍점 없는 그냥 문장이에요")),
 ])
 def test_split_head(text, expected):
     assert deck._split_head(text) == expected
@@ -56,11 +56,11 @@ def test_so_what_band_is_brand_with_white_bold_text(tmp_path):
 
 
 def test_grid_cards_with_heads(tmp_path):
-    items = ["사용량 파악: 설비별 전력 사용량을 실시간으로 봅니다", "피크 대응: 가동 계획을 자동으로 조정합니다", "그냥 문장 한 줄입니다", "보고 업무: 보고서를 자동으로 만듭니다"]
+    items = ["사용량 파악: 설비별 전력 사용량을 실시간으로 봐요", "피크 대응: 가동 계획을 자동으로 조정해요", "그냥 문장 한 줄이에요", "보고 업무: 보고서를 자동으로 만들어요"]
     prs, stats = _build(tmp_path, [{"kind": "bullets", "title": "과제", "key_message": KM, "bullets": items}])
     boxes = [sh for sh in prs.slides[1].shapes if sh.name == "번호 카드 글"]
     assert [b.text_frame.text for b in boxes] == [
-        "01  사용량 파악\n설비별 전력 사용량을 실시간으로 봅니다", "02  피크 대응\n가동 계획을 자동으로 조정합니다", "03\n그냥 문장 한 줄입니다", "04  보고 업무\n보고서를 자동으로 만듭니다"]
+        "01  사용량 파악\n설비별 전력 사용량을 실시간으로 봐요", "02  피크 대응\n가동 계획을 자동으로 조정해요", "03\n그냥 문장 한 줄이에요", "04  보고 업무\n보고서를 자동으로 만들어요"]
     num, head = boxes[0].text_frame.paragraphs[0].runs
     detail = boxes[0].text_frame.paragraphs[1].runs[0]
     assert num.font.name == head.font.name == deck.FONT_B and str(head.font.color.rgb) == "1E2B38"
@@ -73,10 +73,10 @@ def test_list_cards_keep_colon_and_bold_head(tmp_path):
     items = [f"항목 {i}: 설명 글 {i}" for i in range(7)] + ["머리말 없는 줄"]  # 한 장에 드는 8개 (베타 AL)
     prs, stats = _build(tmp_path, [
         {"kind": "bullets", "title": "목록", "key_message": KM, "bullets": items},
-        {"kind": "two_column", "title": "비교", "key_message": KM, "left_title": "전", "left": ["수집: 손으로 모읍니다"], "right_title": "후", "right": ["수집: 자동으로 모읍니다"]},
+        {"kind": "two_column", "title": "비교", "key_message": KM, "left_title": "전", "left": ["수집: 손으로 모아요"], "right_title": "후", "right": ["수집: 자동으로 모아요"]},
         {"kind": "closing", "title": "다음 단계", "bullets": ["일정 협의"]}], contact=["담당: 김대리"])
     text = "\n".join(sh.text_frame.text for s in list(prs.slides)[1:] for sh in s.shapes if sh.has_text_frame)
-    for line in items + ["수집: 손으로 모읍니다", "수집: 자동으로 모읍니다", "담당: 김대리"]:
+    for line in items + ["수집: 손으로 모아요", "수집: 자동으로 모아요", "담당: 김대리"]:
         assert line in text  # 쓴 글은 그대로 남는다
     runs = [p.runs for sh in prs.slides[2].shapes if sh.name == "목록" for p in sh.text_frame.paragraphs]
     assert all(r[0].text == "수집:" and r[0].font.name == deck.FONT_B and r[1].font.name == deck.FONT for r in runs)
@@ -86,7 +86,7 @@ def test_list_cards_keep_colon_and_bold_head(tmp_path):
 def test_body_rises_only_without_subtitle_and_with_one_line_title(tmp_path):
     long_title = "별관에서 먼저 검증하고 성과를 확인한 다음 본관으로 넓혀 가는 단계적 통합 제안"
     slides = [{"kind": kind, "title": title, "subtitle": sub, "key_message": KM, **extra}
-              for title, sub in (("짧은 제목", ""), ("짧은 제목", "부제가 있습니다"), (long_title, ""))
+              for title, sub in (("짧은 제목", ""), ("짧은 제목", "부제가 있어요"), (long_title, ""))
               for kind, extra in (("bullets", {"bullets": ["가: 나", "다: 라"]}), ("table", {"columns": ["a", "b"], "rows": [["1", "2"]]}),
                                   ("kpi", {"kpis": [{"value": "1", "unit": "개", "label": "이름", "note": ""}]}))]
     prs, stats = _build(tmp_path, slides)

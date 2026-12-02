@@ -22,7 +22,7 @@
 <p class="muted" role="status">테마를 찾는 중이에요 (보통 1~2분). 끝나면 이 화면에 보여요.</p>
 {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
 {% elif failed %}
-<p class="error" role="alert"><b>테마를 찾지 못했습니다.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "테마 다시 찾기"로 다시 시도하세요.</p>
+<p class="error" role="alert"><b>테마를 찾지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "테마 다시 찾기"로 다시 시도하세요.</p>
 {% else %}
 <p class="muted theme-meta">AI 초안 · {{ run.created_at.strftime("%Y-%m-%d") }}에 영업중 {{ run.sent }}건 이름으로 찾음{% if run.dropped %} ({{ run.dropped }}건은 보내지 못했어요: 금액 큰 순 {{ run.sent }}건만 보냈어요){% endif %} · 그 뒤 가져오기 {{ later }}번 · 건수·금액은 솔박스가 직접 셈</p>
 {% if cards %}

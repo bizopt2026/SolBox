@@ -31,7 +31,7 @@ def _check_host(host: str) -> None:
     except ValueError:
         pass
     if not _DNS_NAME.match(host) or host.startswith(("-", ".")):
-        raise ValueError(f"접속 주소가 올바르지 않습니다: {host!r} (IP 주소 또는 영문·숫자·점·하이픈으로 된 이름만 쓸 수 있습니다. 포트나 http:// 는 빼세요.)")
+        raise ValueError(f"접속 주소가 올바르지 않아요: {host!r} (IP 주소 또는 영문·숫자·점·하이픈으로 된 이름만 쓸 수 있어요. 포트나 http:// 는 빼세요.)")
 
 
 def _write_private(path: Path, data: bytes) -> None:
@@ -79,7 +79,7 @@ def make_self_signed(
     (2026-11-27 휴대폰 접속 준비: 전에는 10년짜리 자체 서명 인증서 하나였다)."""
     hosts = [h.strip() for h in hosts if h and h.strip()]
     if not hosts:
-        raise ValueError("접속 주소(IP 또는 이름)가 하나 이상 필요합니다.")
+        raise ValueError("접속 주소(IP 또는 이름)가 하나 이상 필요해요.")
     for h in hosts:
         _check_host(h)
     days = min(days, SERVER_DAYS)
@@ -140,7 +140,7 @@ def make_self_signed(
             except OSError:
                 key_path.unlink(missing_ok=True)
                 crt_path.unlink(missing_ok=True)
-                raise OSError("인증서를 바꾸지 못했고 옛 키도 되돌리지 못해 두 파일을 모두 지웠습니다. 다시 만드세요.") from None
+                raise OSError("인증서를 바꾸지 못했고 옛 키도 되돌리지 못해 두 파일을 모두 지웠어요. 다시 만드세요.") from None
             raise
     finally:
         for tmp in (tmp_crt, tmp_key):

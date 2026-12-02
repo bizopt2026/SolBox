@@ -24,20 +24,20 @@ L_OPP, L_BM, L_PROJECT, L_NEED = (ontology.label("opportunity"), ontology.label(
 
 NAME_REQUIRED = FieldError("이름을 입력하세요.", "name")
 CUSTOMER_REQUIRED = FieldError("고객을 선택하세요.", "customer_id")
-BAD_STAGE = FieldError("알 수 없는 단계입니다.", "stage")
+BAD_STAGE = FieldError("알 수 없는 단계예요.", "stage")
 BAD_BM = FieldError(f"존재하지 않는 {L_BM}입니다.", "bm_id")
-NEED_NOT_BUNDLABLE = f"묶을 수 없는 {josa(L_NEED, '이/가')} 있습니다. 이 고객에 연결된 {L_NEED} 중 다른 {L_OPP}에 묶이지 않은 것만 고를 수 있습니다."
-CHANGE_HAS_NEEDS = f"묶은 {josa(L_NEED, '이/가')} 있으면 고객을 바꿀 수 없습니다. {L_NEED} 선택을 먼저 풀어 주세요."
-CHANGE_HAS_LINKS = f"{josa(L_PROJECT, '이나/나')} 제안 건이 이어진 {josa(L_OPP, '은/는')} 고객을 바꿀 수 없습니다."
-NOT_WON = f"{josa(L_PROJECT, '으로/로')} 전환은 수주 단계에서만 할 수 있습니다."
+NEED_NOT_BUNDLABLE = f"묶을 수 없는 {josa(L_NEED, '이/가')} 있어요. 이 고객에 연결된 {L_NEED} 중 다른 {L_OPP}에 묶이지 않은 것만 고를 수 있어요."
+CHANGE_HAS_NEEDS = f"묶은 {josa(L_NEED, '이/가')} 있으면 고객을 바꿀 수 없어요. {L_NEED} 선택을 먼저 풀어 주세요."
+CHANGE_HAS_LINKS = f"{josa(L_PROJECT, '이나/나')} 제안 건이 이어진 {josa(L_OPP, '은/는')} 고객을 바꿀 수 없어요."
+NOT_WON = f"{josa(L_PROJECT, '으로/로')} 전환은 수주 단계에서만 할 수 있어요."
 NO_PROJECT = f"존재하지 않는 {L_PROJECT}입니다."
-PROJECT_OTHER_CUSTOMER = f"선택한 고객의 {josa(L_PROJECT, '이/가')} 아닙니다."
+PROJECT_OTHER_CUSTOMER = f"선택한 고객의 {josa(L_PROJECT, '이/가')} 아니에요."
 PROJECT_TAKEN = f"이미 다른 {josa(L_OPP, '와/과')} 이어진 {L_PROJECT}입니다."
-PROJECT_HAS_OPPORTUNITY = f"이 {josa(L_PROJECT, '은/는')} {josa(L_OPP, '와/과')} 이어져 있어 고객을 바꿀 수 없습니다."
-HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 삭제할 수 없습니다. {josa(L_OPP, '을/를')} 먼저 삭제해 주세요."
-BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 삭제할 수 없습니다. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
-BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 다수 고객 제안 건이 있어 삭제할 수 없습니다. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
-OPPORTUNITY_MISMATCH = f"선택한 고객의 {josa(L_OPP, '이/가')} 아닙니다."
+PROJECT_HAS_OPPORTUNITY = f"이 {josa(L_PROJECT, '은/는')} {josa(L_OPP, '와/과')} 이어져 있어 고객을 바꿀 수 없어요."
+HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 삭제할 수 없어요. {josa(L_OPP, '을/를')} 먼저 삭제해 주세요."
+BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 삭제할 수 없어요. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 다수 고객 제안 건이 있어 삭제할 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+OPPORTUNITY_MISMATCH = f"선택한 고객의 {josa(L_OPP, '이/가')} 아니에요."
 NO_OPPORTUNITY = f"존재하지 않는 {L_OPP}입니다."
 
 
@@ -186,7 +186,7 @@ def stage_problem(stage: str) -> str | None:
 def convert_problem(opp: Opportunity) -> str | None:
     """프로젝트로 전환(만들기·잇기)할 수 없는 이유. 수주 단계이고 아직 프로젝트가 없을 때만 할 수 있다."""
     if opp.project_id is not None:
-        return f"이미 {josa(L_PROJECT, '이/가')} 있습니다."
+        return f"이미 {josa(L_PROJECT, '이/가')} 있어요."
     if opp.stage != ontology.OPPORTUNITY_STAGE_WON:
         return NOT_WON
     return None
@@ -246,7 +246,7 @@ def link_project(db: Session, opp: Opportunity, project: Project) -> str | None:
     try:
         if not claim_project(db, opp, project.id):
             db.rollback()
-            return f"이미 {josa(L_PROJECT, '이/가')} 있습니다."
+            return f"이미 {josa(L_PROJECT, '이/가')} 있어요."
     except IntegrityError:
         db.rollback()
         return PROJECT_TAKEN
@@ -409,7 +409,7 @@ def progress_form(opp: Opportunity | None, default_owner_id: int | None = None) 
 # ---- 영업 A 단계: 수주·실패 사유 ----
 
 REASON_REQUIRED = FieldError("사유를 고르세요.", "reason")
-NOT_CLOSING = "수주나 실패로 바꿀 때만 사유를 받습니다."
+NOT_CLOSING = "수주나 실패로 바꿀 때만 사유를 받아요."
 NOTE_MAX = 500
 
 

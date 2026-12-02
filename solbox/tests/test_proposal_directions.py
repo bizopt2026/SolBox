@@ -79,9 +79,9 @@ def test_unknown_solution_id_is_dropped(app, user_client, db, settings, fake_cla
     user_client.post(f"/proposals/{p.id}/directions")
     _run(app, settings)
     db.refresh(p)
-    assert p.active_job.status == "failed" and p.active_job.error == "제안 방향을 충분히 만들지 못했습니다."
+    assert p.active_job.status == "failed" and p.active_job.error == "제안 방향을 충분히 만들지 못했어요."
     assert len(p.directions) == 2  # 이전 결과는 그대로
-    assert "제안 방향을 충분히 만들지 못했습니다." in user_client.get(f"/proposals/{p.id}").text
+    assert "제안 방향을 충분히 만들지 못했어요." in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_more_than_three_directions_trimmed(app, user_client, db, settings, fake_claude):
@@ -102,7 +102,7 @@ def test_no_candidate_solutions_fails_without_cli(app, user_client, db, settings
     user_client.post(f"/proposals/{p.id}/directions")
     _run(app, settings)
     db.refresh(p)
-    assert p.active_job.status == "failed" and p.active_job.error.startswith("제안 후보가 될 솔루션이 없습니다")
+    assert p.active_job.status == "failed" and p.active_job.error.startswith("제안 후보가 될 솔루션이 없어요")
     assert fake_claude.calls() == []
 
 
@@ -135,7 +135,7 @@ def test_second_request_while_running_is_ignored(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/directions", follow_redirects=False)
     assert "notice=busy" in nloc(r)
     assert db.query(AIJob).filter_by(kind="proposal_directions").count() == 1
-    assert "이미 AI 작업이 진행 중입니다." in user_client.get(r.headers["location"]).text
+    assert "이미 AI 작업이 진행 중이에요." in user_client.get(r.headers["location"]).text
 
 
 def test_create_starts_directions_job(user_client, db, settings):
@@ -296,7 +296,7 @@ def test_select_with_vanished_solutions(user_client, db, settings):
     p.directions = [{**p.directions[0], "solutions": [{"solution_id": 9999, "name": "x", "role": ""}]}] + p.directions[1:]
     db.commit()
     r = user_client.post(f"/proposals/{p.id}/select", data={"index": "0"})
-    assert r.status_code == 400 and "솔루션이 더 이상 없습니다" in r.text
+    assert r.status_code == 400 and "솔루션이 더 이상 없어요" in r.text
     db.refresh(p)
     assert p.selected_index is None
 

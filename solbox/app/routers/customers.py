@@ -23,10 +23,10 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/customers")
 FIELDS = ("name", "aliases", "industry", "contact", "memo")
-HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 삭제할 수 없습니다. 프로젝트를 먼저 삭제해 주세요."
+HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 삭제할 수 없어요. 프로젝트를 먼저 삭제해 주세요."
 
 
-HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없습니다."
+HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없어요."
 HAS_OPPORTUNITIES = opps.HAS_OPPORTUNITIES
 
 

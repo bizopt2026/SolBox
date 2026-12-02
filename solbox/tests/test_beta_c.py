@@ -78,13 +78,13 @@ def test_form_digest_ignores_token_and_uses_file_names_and_sizes():
 
 MOVE = [
     "총액과 견적 유효기간을 함께 제시", "담당자 이름을 함께 기재", "보안 정책을 반드시 명시", "연락처를 추가할 것", "수치를 입력하세요",
-    "금액 확인 필요", "도입 전 네트워크 환경 확인 필요", "절감률 보완 필요", "세부 일정 수정 필요", "자료를 확인하시기 바랍니다", "검토 요망",
+    "금액 확인 필요", "도입 전 네트워크 환경 확인 필요", "절감률 보완 필요", "세부 일정 수정 필요", "자료를 확인하시기 바라요", "검토 요망",
     "[TBD] 비용", "○○", "(○○)", "OOO", "담당자: ○○○", "비용: ○○원", "수치를 기재해 주세요.",
 ]
 KEEP = [
     "AI가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력", "월간 운영 보고서를 제시", "기존 시스템의 한계를 보완",
     "계약서에 책임 범위를 명시", "○○시청 도입 사례", "구축 후 3개월간 개선 방안을 제시.", "단계별 로드맵 제시", "현장 사진을 삽입",
-    "견적을 제시합니다", "지금 바로 문의하세요", "반드시 지켜야 할 3가지 약속", "도입 효과를 확인할 수 있습니다",
+    "견적을 제시해요", "지금 바로 문의하세요", "반드시 지켜야 할 3가지 약속", "도입 효과를 확인할 수 있어요",
 ]
 
 
@@ -111,16 +111,16 @@ def test_clean_outline_keeps_ordinary_bullets_and_moves_markers(tmp_path):
 # ---- C10: 마무리 장 연락처 줄 ----
 
 def _closing(tmp_path, bullets):
-    out = Outline.model_validate({"title": "제안", "slides": [{"kind": "cover", "title": "제안"}, {"kind": "closing", "title": "감사합니다", "bullets": bullets}]})
+    out = Outline.model_validate({"title": "제안", "slides": [{"kind": "cover", "title": "제안"}, {"kind": "closing", "title": "감사해요", "bullets": bullets}]})
     return clean_outline(out, tmp_path)["slides"][1]["bullets"]
 
 
 def test_closing_drops_only_real_contact_lines(tmp_path):
     kept = _closing(tmp_path, [
         "담당 김민수 대리 010-1234-5678", "kim@example.com 으로 연락 주세요", "담당: 홍길동", "연락처:", "Tel: 02-123-4567", "문의: 홍길동 과장",
-        "문의 환영", "문의 사항은 언제든 말씀해 주세요", "담당자 배정 후 일정을 협의합니다", "다음 단계 협의",
+        "문의 환영", "문의 사항은 언제든 말씀해 주세요", "담당자 배정 후 일정을 협의해요", "다음 단계 협의",
     ])
-    assert kept == ["문의 환영", "문의 사항은 언제든 말씀해 주세요", "담당자 배정 후 일정을 협의합니다", "다음 단계 협의"]
+    assert kept == ["문의 환영", "문의 사항은 언제든 말씀해 주세요", "담당자 배정 후 일정을 협의해요", "다음 단계 협의"]
 
 
 # ---- C3: 고객용 파일의 사본 경로 거르기 ----
@@ -170,13 +170,13 @@ def test_deck_box_shows_removed_line_count(user_client, db, settings):
     db.refresh(p)
     assert p.deck_removed == 2
     box = user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
-    assert "내부 경로가 든 2줄을 뺐습니다" in box
+    assert "내부 경로가 든 2줄을 뺐어요" in box
     # 뺀 줄이 없으면 안내가 없다
     p.outline["slides"][1]["bullets"] = ["전력비 절감"]
     flag_modified(p, "outline")
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
-    assert "을 뺐습니다" not in user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
+    assert "을 뺐어요" not in user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
 
 
 # ---- C4 ----

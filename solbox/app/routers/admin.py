@@ -30,7 +30,7 @@ from app.system import app_version, describe, folder_size, human_size, run_check
 router = APIRouter(prefix="/admin")
 
 ROLES = ontology.USER_ROLES  # 정의는 ontology
-USER_CHANGED = "이 사용자 정보가 다른 곳에서 바뀌었거나 다른 계정으로 바뀌었습니다. 저장하지 않았습니다. 아래 목록에서 현재 내용을 확인한 뒤 다시 고쳐 주세요."
+USER_CHANGED = "이 사용자 정보가 다른 곳에서 바뀌었거나 다른 계정으로 바뀌었어요. 저장하지 않았어요. 아래 목록에서 현재 내용을 확인한 뒤 다시 고쳐 주세요."
 
 
 def _page(request: Request, db: Session, error: str | None = None, status_code: int = 200, team_error_id: int | None = None, typed: str = ""):
@@ -67,9 +67,9 @@ def create_user(
     if not username or not password:
         return _page(request, db, "아이디와 비밀번호를 입력해 주세요.", 400)
     if role not in ROLES:
-        return _page(request, db, "권한 값이 올바르지 않습니다.", 400)
+        return _page(request, db, "권한 값이 올바르지 않아요.", 400)
     if db.query(User).filter_by(username=username).first():
-        return _page(request, db, "이미 사용 중인 아이디입니다.", 400)
+        return _page(request, db, "이미 사용 중인 아이디예요.", 400)
     if problem := password_problem(password, username):
         return _page(request, db, problem, 400)
     # 관리자가 정해 준 비밀번호: 이 사용자는 처음 로그인한 뒤 새 비밀번호로 바꿔야 다른 화면을 쓸 수 있다
@@ -95,14 +95,14 @@ def update_user(
 ):
     target = db.get(User, user_id)
     if target is None:
-        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="사용자를 찾을 수 없어요.")
     if guards.check_rev(target, rev) is not None:  # 사용자 줄은 "그래도 저장" 없이 새로 고쳐 다시 고치게 한다
         return _page(request, db, USER_CHANGED, 409)
     if role not in ROLES:
-        return _page(request, db, "권한 값이 올바르지 않습니다.", 400)
+        return _page(request, db, "권한 값이 올바르지 않아요.", 400)
     active = is_active is not None
     if target.id == admin.id and (not active or role != "admin"):
-        return _page(request, db, "자기 자신을 비활성화하거나 관리자 권한을 내릴 수 없습니다.", 400)
+        return _page(request, db, "자기 자신을 비활성화하거나 관리자 권한을 내릴 수 없어요.", 400)
     shown_before = (target.name, target.team_id)  # 영업기회 사본에 보이는 이름·팀
     if team_field:  # 팀 칸이 있는 화면만 (숨은 칸 team_field). 팀 칸이 없는 옛 화면은 팀을 그대로 둔다. 빈 값은 "팀 없음"
         tid, problem = teams.parse_team_id(db, team_id)
@@ -130,13 +130,13 @@ def update_user(
 
 # ---- 팀 (영업 A 단계) ----
 
-TEAM_CHANGED = "이 팀 이름이 다른 곳에서 바뀌었습니다. 저장하지 않았습니다. 아래에서 지금 이름을 확인한 뒤 다시 고쳐 주세요."
+TEAM_CHANGED = "이 팀 이름이 다른 곳에서 바뀌었어요. 저장하지 않았어요. 아래에서 지금 이름을 확인한 뒤 다시 고쳐 주세요."
 
 
 def _team_or_404(db: Session, team_id: int) -> Team:
     team = db.get(Team, team_id)
     if team is None:
-        raise HTTPException(status_code=404, detail="팀을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="팀을 찾을 수 없어요.")
     return team
 
 
@@ -317,7 +317,7 @@ def _topic_error(name: str, keywords: str, area: str) -> str | None:
     if len(keywords) > KEYWORDS_MAX:
         return f"키워드는 {KEYWORDS_MAX}자 이내로 입력해 주세요."
     if area not in RESEARCH_AREAS:
-        return "분야 값이 올바르지 않습니다."
+        return "분야 값이 올바르지 않아요."
     return None
 
 
@@ -353,7 +353,7 @@ def create_topic(
     if not areas and not any(a not in RESEARCH_AREAS for a in area):
         return _research_page(request, db, NO_AREA, 400, form)
     if any(a not in RESEARCH_AREAS for a in area):
-        return _research_page(request, db, "분야 값이 올바르지 않습니다.", 400, form)
+        return _research_page(request, db, "분야 값이 올바르지 않아요.", 400, form)
     error = _topic_error(name, keywords, areas[0])
     if error:
         return _research_page(request, db, error, 400, form)
@@ -394,7 +394,7 @@ def update_topic(
 ):
     topic = db.get(ResearchTopic, topic_id)
     if topic is None:
-        raise HTTPException(status_code=404, detail="주제를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="주제를 찾을 수 없어요.")
     name, keywords = name.strip(), keywords.strip()
     error = _topic_error(name, keywords, area)
     if error:
@@ -411,7 +411,7 @@ def update_topic(
 def delete_topic(topic_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     topic = db.get(ResearchTopic, topic_id)
     if topic is None:
-        raise HTTPException(status_code=404, detail="주제를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="주제를 찾을 수 없어요.")
     db.delete(topic)
     db.commit()
     return notices.redirect("/admin/research", "deleted")
@@ -554,7 +554,7 @@ def manual_backup(request: Request, admin: User = Depends(require_admin), db: Se
     try:
         backup.run_backup(request.app.state.settings)
     except (OSError, ValueError, sqlite3.Error) as e:
-        return _system_page(request, db, f"백업하지 못했습니다: {e}")
+        return _system_page(request, db, f"백업하지 못했어요: {e}")
     return notices.redirect("/admin/system", "backup_done")
 
 

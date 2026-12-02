@@ -10,7 +10,7 @@ from app.models import Intake, IntakeFile
 
 
 class FakeTranscriber(transcribe.Transcriber):
-    def __init__(self, text="안녕하세요 통화 내용입니다", error=None):
+    def __init__(self, text="안녕하세요 통화 내용이에요", error=None):
         self.text, self.error, self.paths = text, error, []
 
     def available(self) -> bool:

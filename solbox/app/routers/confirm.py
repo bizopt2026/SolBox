@@ -1,7 +1,7 @@
 """삭제 확인 단계 (스크립트 없이도): 지우기 버튼이 가리키는 주소(`…/delete`, `…/discard`)를 GET 하면 "정말 지울까요?" 화면이 나오고,
 화면의 버튼이 같은 주소로 POST 한다 (기존 POST 라우터는 그대로). 대상마다 따로 만들지 않고 아래 표(`SPECS`) 한 줄씩이다.
 - 이름·권한·막는 조건은 각 삭제 라우터의 규칙을 그대로 쓴다 (본인이 만든 것 또는 관리자 / 관리자 전용).
-- "지우면 이렇게 됩니다" 글은 `ontology.DELETE_EFFECTS`. 스크립트가 있으면 버튼이 이 화면 대신 그 자리에서 되묻는다 (app.js)."""
+- "지우면 이렇게 돼요" 글은 `ontology.DELETE_EFFECTS`. 스크립트가 있으면 버튼이 이 화면 대신 그 자리에서 되묻는다 (app.js)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -38,7 +38,7 @@ def _num(raw) -> int:
     """주소의 번호 글자를 정수로. 숫자가 아니면(/customers/abc/delete) 없는 항목으로 404."""
     text = str(raw)
     if not (text.isascii() and text.isdecimal() and len(text) <= 18):
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return int(text)
 
 
@@ -99,7 +99,7 @@ def _load_intake(db, user, p):
 def _load_admin(model, message):
     def load(db, user, p):
         if user.role != "admin":
-            raise HTTPException(status_code=403, detail="관리자만 할 수 있습니다.")
+            raise HTTPException(status_code=403, detail="관리자만 할 수 있어요.")
         obj = db.get(model, _num(p["obj_id"]))
         if obj is None:
             raise HTTPException(status_code=404, detail=message)
@@ -112,7 +112,7 @@ def _load_slide(db, user, p):
     index = _num(p["index"])
     slides = (proposal.outline or {}).get("slides") or []
     if not 0 <= index < len(slides):
-        raise HTTPException(status_code=404, detail="없는 슬라이드입니다.")
+        raise HTTPException(status_code=404, detail="없는 슬라이드예요.")
     return proposal, index, slides[index]
 
 
@@ -124,12 +124,12 @@ def _load_dept_suggestion(db, user, p):
     sid = _num(p["sid"])
     item = next((x for x in dept_opps.shown_suggestions(db, d) if x["solution_id"] == sid), None)
     if item is None:
-        raise HTTPException(status_code=404, detail="없는 AI 추천입니다.")
+        raise HTTPException(status_code=404, detail="없는 AI 추천이에요.")
     return d, item
 
 
 def _slide_blocker(db, obj):
-    return "표지는 지울 수 없습니다." if obj[1] == 0 else None
+    return "표지는 지울 수 없어요." if obj[1] == 0 else None
 
 
 def _run_blocker(db, run):
@@ -139,7 +139,7 @@ def _run_blocker(db, run):
 
 
 def _intake_blocker(db, intake):
-    return "저장 중이거나 저장이 끝난 묶음은 버릴 수 없습니다." if intake.status in ("applying", "applied") else None
+    return "저장 중이거나 저장이 끝난 묶음은 버릴 수 없어요." if intake.status in ("applying", "applied") else None
 
 
 SPECS: tuple[Spec, ...] = (
@@ -171,14 +171,14 @@ SPECS: tuple[Spec, ...] = (
     Spec("/dept-opportunities/{obj_id}/suggestions/{sid}/discard", "dept_suggestion", _load_dept_suggestion, lambda o: o[1]["solution"].name,
          lambda o: f"/dept-opportunities/{o[0].id}#ai", lambda o, name: ui.crumbs("dept_opportunity", o[0].name or o[0].code, f"/dept-opportunities/{o[0].id}", "AI 추천 버리기"),
          "AI 추천", verb="버리기"),
-    Spec("/research/runs/{obj_id}/delete", "research_run", _load_admin(ResearchRun, "조사 실행을 찾을 수 없습니다."),
+    Spec("/research/runs/{obj_id}/delete", "research_run", _load_admin(ResearchRun, "조사 실행을 찾을 수 없어요."),
          lambda o: f"{ui.short_date(o.started_at, date.today())} 조사 결과", lambda o: f"/research/runs/{o.id}",
          lambda o, name: ui.crumbs("research_run", name, f"/research/runs/{o.id}", "삭제"), "조사 결과", blocker=_run_blocker),
-    Spec("/admin/research/topics/{obj_id}/delete", "research_topic", _load_admin(ResearchTopic, "주제를 찾을 수 없습니다."),
+    Spec("/admin/research/topics/{obj_id}/delete", "research_topic", _load_admin(ResearchTopic, "주제를 찾을 수 없어요."),
          lambda o: o.name, lambda o: "/admin/research", lambda o, name: [("소스", None), ("리서치", "/research"), ("설정", "/admin/research"), (name, None), ("삭제", None)], "리서치 주제"),
-    Spec("/admin/teams/{obj_id}/delete", "team", _load_admin(Team, "팀을 찾을 수 없습니다."),
+    Spec("/admin/teams/{obj_id}/delete", "team", _load_admin(Team, "팀을 찾을 수 없어요."),
          lambda o: o.name, lambda o: "/admin/users", lambda o, name: [("관리", None), ("사용자", "/admin/users"), (name, None), ("삭제", None)], "팀"),
-    Spec("/admin/solution-fields/{obj_id}/delete", "solution_field", _load_admin(SolutionField, "분야를 찾을 수 없습니다."),
+    Spec("/admin/solution-fields/{obj_id}/delete", "solution_field", _load_admin(SolutionField, "분야를 찾을 수 없어요."),
          lambda o: o.name, lambda o: "/admin/solution-fields", lambda o, name: [("소스", None), ("솔루션", "/solutions"), ("분야 관리", "/admin/solution-fields"), (name, None), ("삭제", None)],
          "솔루션 분야", blocker=lambda db, o: sfields.delete_problem(db, o)),
     Spec("/proposals/{obj_id}/outline/slides/{index}/delete", "outline_slide", _load_slide,

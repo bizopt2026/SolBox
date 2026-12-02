@@ -16,17 +16,17 @@ def nloc_s(url: str) -> str:
 # ---- 알림 코드 표 ----
 
 def test_known_codes_have_korean_text_and_tone():
-    assert notices.lookup("saved").text == "저장했습니다."
-    assert notices.lookup("deleted").text == "삭제했습니다."
+    assert notices.lookup("saved").text == "저장했어요."
+    assert notices.lookup("deleted").text == "삭제했어요."
     for code, n in notices.NOTICES.items():
         assert n.tone in ("ok", "warn", "error") and n.text, code
 
 
 def test_valued_codes_use_the_ontology_labels():
-    assert notices.lookup("stage.tapping").text == "발굴 단계를 '사전 태핑'으로 바꿨습니다."
-    assert notices.lookup("stage.boxed").text == "발굴 단계를 '박스 등록'으로 바꿨습니다."
-    assert notices.lookup("opportunity_stage.won").text == "영업기회 단계를 '수주'로 바꿨습니다."
-    assert notices.lookup("opportunity_stage.negotiating").text == "영업기회 단계를 '협상'으로 바꿨습니다."
+    assert notices.lookup("stage.tapping").text == "발굴 단계를 '사전 태핑'으로 바꿨어요."
+    assert notices.lookup("stage.boxed").text == "발굴 단계를 '박스 등록'으로 바꿨어요."
+    assert notices.lookup("opportunity_stage.won").text == "영업기회 단계를 '수주'로 바꿨어요."
+    assert notices.lookup("opportunity_stage.negotiating").text == "영업기회 단계를 '협상'으로 바꿨어요."
 
 
 @pytest.mark.parametrize("bad", ["", "nope", "stage.", "stage.nope", "unknown.x", "stage.tapping.x", "x" * 100, "<script>", "stage.<b>"])
@@ -45,7 +45,7 @@ def test_page_shows_notice_with_dismiss_link_and_ignores_garbage(user_client, db
     db.add(c)
     db.commit()
     page = user_client.get(notices.with_notice(f"/customers/{c.id}", "saved")).text
-    assert 'class="flash ok"' in page and "저장했습니다." in page
+    assert 'class="flash ok"' in page and "저장했어요." in page
     assert re.search(r'<a class="flash-x" href="/customers/%d" aria-label="알림 닫기">' % c.id, page)
     for bad in ("nope", "%3Cscript%3Ealert(1)%3C/script%3E", "stage.%3Cb%3E"):
         html = user_client.get(f"/customers/{c.id}?notice={bad}&nt={int(time.time())}").text
@@ -82,13 +82,13 @@ def _follow(client, r):
 def test_create_update_delete_show_notices(user_client, db):
     r = user_client.post("/customers", data={"name": "신규 고객"}, follow_redirects=False)
     assert "notice=created" in nloc(r)
-    assert "등록했습니다." in _follow(user_client, r)
+    assert "등록했어요." in _follow(user_client, r)
     cid = db.query(Customer).one().id
     r = user_client.post(f"/customers/{cid}", data={"name": "신규 고객 2"}, follow_redirects=False)
-    assert "저장했습니다." in _follow(user_client, r)
+    assert "저장했어요." in _follow(user_client, r)
     r = user_client.post(f"/customers/{cid}/delete", follow_redirects=False)
     assert nloc(r) == "/customers?notice=deleted"
-    assert "삭제했습니다." in _follow(user_client, r)
+    assert "삭제했어요." in _follow(user_client, r)
 
 
 def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
@@ -100,9 +100,9 @@ def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
     db.add(o)
     db.commit()
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "tapping"}, follow_redirects=False)
-    assert "발굴 단계를 &#39;사전 태핑&#39;으로 바꿨습니다." in _follow(user_client, r)
+    assert "발굴 단계를 &#39;사전 태핑&#39;으로 바꿨어요." in _follow(user_client, r)
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"}, follow_redirects=False)
-    assert "영업기회 단계를 &#39;수주&#39;로 바꿨습니다." in _follow(user_client, r)
+    assert "영업기회 단계를 &#39;수주&#39;로 바꿨어요." in _follow(user_client, r)
 
 
 def test_every_post_route_is_triaged_in_the_notice_table(app):

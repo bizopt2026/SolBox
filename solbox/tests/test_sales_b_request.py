@@ -25,7 +25,7 @@ def _jobs(db):
 
 
 def _save_activity(client, o, **extra):
-    data = {"kind": "meeting", "date": "2026-11-20", "title": "2차 미팅", "raw_text": "총 12억 정도로 보고 있습니다", "summary_md": "",
+    data = {"kind": "meeting", "date": "2026-11-20", "title": "2차 미팅", "raw_text": "총 12억 정도로 보고 있어요", "summary_md": "",
             "opportunity_ids": [str(o.id)], **extra}
     r = client.post("/activities", data=data, follow_redirects=False)
     assert r.status_code == 303, r.text

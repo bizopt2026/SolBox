@@ -21,5 +21,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or status, "아직 등록된 " ~ ont.label("strategy") ~ "이 없습니다. 팀이 합의한 방향을 적어 두면 과제와 AI 가 그 방향을 기준으로 일합니다.", "/strategies/new", clear_url="/strategies") }}{% endif %}
+{% else %}{{ empty_list(q or status, "아직 등록된 " ~ ont.label("strategy") ~ "이 없어요. 팀이 합의한 방향을 적어 두면 과제와 AI 가 그 방향을 기준으로 일해요.", "/strategies/new", clear_url="/strategies") }}{% endif %}
 {% endblock %}

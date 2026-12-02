@@ -51,4 +51,4 @@ def test_rebuild_cli(settings, tmp_path, monkeypatch, capsys):
     cli.main(["rebuild-knowledge"])
     engine.dispose()
     assert (settings.knowledge_dir / "customers/1.md").is_file()
-    assert "다시 만들었습니다" in capsys.readouterr().out
+    assert "다시 만들었어요" in capsys.readouterr().out

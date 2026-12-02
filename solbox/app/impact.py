@@ -1,4 +1,4 @@
-"""지우기 전에 알려 주는 영향: "영업기회 2건, BM 1건, 활동 기록 3건과의 연결이 끊깁니다. 제안 건 1건의 방향에 이 솔루션이 들어 있습니다."
+"""지우기 전에 알려 주는 영향: "영업기회 2건, BM 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 건 1건의 방향에 이 솔루션이 들어 있어요."
 
 건수는 관계 엔진(`relations.link_counts`)으로 세고, 무엇을 셀지는 `ontology.DELETE_IMPACT` 한 곳이다. 지우는 규칙은 바꾸지 않는다 (알려 주기만 한다)."""
 from __future__ import annotations
@@ -33,11 +33,11 @@ def sentences(db: Session, code: str, obj) -> list[str]:
     c = counts(db, code, obj)
     lines = []
     if c["cut"]:
-        lines.append(", ".join(f"{label} {n}건" for label, n in c["cut"]) + "과의 연결이 끊깁니다.")
+        lines.append(", ".join(f"{label} {n}건" for label, n in c["cut"]) + "과의 연결이 끊겨요.")
     if c["gone"]:
-        lines.append(", ".join(f"{label} {n}건" for label, n in c["gone"]) + "이 함께 지워집니다.")
+        lines.append(", ".join(f"{label} {n}건" for label, n in c["gone"]) + "이 함께 지워져요.")
     lines += [template.format(n=n) for template, n in c["inside"]]
-    return lines or ["연결된 다른 기록이 없어 다른 기록에는 영향이 없습니다."]
+    return lines or ["연결된 다른 기록이 없어 다른 기록에는 영향이 없어요."]
 
 
 def text_for(obj) -> str:

@@ -60,7 +60,7 @@ VCF21 = (
     f"TITLE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:{qp('팀장')}\r\n"
     "TEL;CELL:010-0000-0001\r\nTEL;WORK;VOICE:02-000-0002\r\nTEL;WORK;FAX:02-000-0003\r\nTEL;HOME:02-000-0004\r\n"
     "EMAIL;INTERNET:gildong@example.com\r\n"
-    + "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:" + qp("긴메모입니다 ")[:36] + "=\r\n" + qp("긴메모입니다 ")[36:] + qp("끝") + "\r\n"
+    + "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:" + qp("긴메모여요 ")[:36] + "=\r\n" + qp("긴메모여요 ")[36:] + qp("끝") + "\r\n"
     "END:VCARD\r\n"
 ).encode("ascii")
 
@@ -83,7 +83,7 @@ def test_vcf21_quoted_printable_utf8_with_soft_break():
     c = cards[0]
     assert (c.person, c.company, c.department, c.role) == ("홍길동", "한빛센서", "영업팀", "팀장")
     assert c.mobiles == ["010-0000-0001"] and c.phones == ["02-000-0002"] and c.faxes == ["02-000-0003"]
-    assert c.emails == ["gildong@example.com"] and "집 02-000-0004" in c.note and c.note.startswith("긴메모입니다 끝")
+    assert c.emails == ["gildong@example.com"] and "집 02-000-0004" in c.note and c.note.startswith("긴메모여요 끝")
 
 
 def test_vcf30_multiple_cards_folding_escapes_and_versions():

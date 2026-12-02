@@ -48,7 +48,7 @@ def test_slide_count_out_of_range_fails(app, user_client, db, settings, fake_cla
     _run(app, settings)
     db.refresh(p)
     assert p.outline is None and p.status == "refining"
-    assert p.active_job.status == "failed" and p.active_job.error == "슬라이드 수가 범위를 벗어났습니다."
+    assert p.active_job.status == "failed" and p.active_job.error == "슬라이드 수가 범위를 벗어났어요."
 
 
 def test_clean_outline_rules(tmp_path):
@@ -125,7 +125,7 @@ def test_unsourced_content_slide_gets_needs_check(tmp_path):
         Slide(kind="bullets", title="출처 있음", bullets=["a"], sources=["solutions/card.md"]),
         Slide(kind="bullets", title="확인 필요만", bullets=["a"], needs_check=["수치"]),
         Slide(kind="bullets", title="없는 출처", bullets=["a"], sources=["nope.md"]),
-        Slide(kind="closing", title="감사합니다")])
+        Slide(kind="closing", title="감사해요")])
     out = clean_outline(raw, tmp_path)["slides"]
     assert out[0]["needs_check"] == [] and out[5]["needs_check"] == []
     assert out[1]["needs_check"] == ["근거 자료 없음: 내용 확인 필요"]

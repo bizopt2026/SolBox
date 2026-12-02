@@ -117,7 +117,7 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
     assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
     assert "남은 장만 보기" in page and "고객에게 보내기 전에" in page
-    assert "근거 문제가 남은 장이 1장 있습니다. 고객에게 보내기 전에 확인하세요." in page
+    assert "근거 문제가 남은 장이 1장 있어요. 고객에게 보내기 전에 확인하세요." in page
     assert "확인할 항목이 남은 장: 근거 문제 1장 · 확인할 점 2장" in text
     assert section_summaries(p, [])["outline"] == "8장 · 근거 문제 1장 · 확인할 점 2장"
 
@@ -230,7 +230,7 @@ def test_outline_page_shows_names_with_links(user_client, db, settings):
     page = user_client.get(f"/proposals/{p.id}/outline").text
     assert 'href="/solutions/1"' in page and "AI 에너지 절감" in page
     assert not re.search(r"<code[^>]*>solutions/1/card.md", page)
-    assert "자료 이름은 저장 후 자동으로 표시됩니다" in page
+    assert "자료 이름은 저장 후 자동으로 표시돼요" in page
     assert "solutions/1/card.md</textarea>" in page  # 편집칸은 경로 그대로
 
 

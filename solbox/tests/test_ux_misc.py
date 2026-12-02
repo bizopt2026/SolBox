@@ -25,8 +25,8 @@ def test_customer_and_activity_empty_values(user_client, db):
 
 
 @pytest.mark.parametrize("url, title", [
-    ("/solutions/9999", "항목을 찾을 수 없습니다"),
-    ("/admin/users", "권한이 없습니다"),
+    ("/solutions/9999", "항목을 찾을 수 없어요"),
+    ("/admin/users", "권한이 없어요"),
 ])
 def test_error_title_follows_status(user_client, url, title):
     r = user_client.get(url)
@@ -36,12 +36,12 @@ def test_error_title_follows_status(user_client, url, title):
 
 def test_error_title_400_and_other(user_client, admin_client):
     r = user_client.post("/solutions/9999/stage", data={"stage": "nope"})
-    assert "<h1>항목을 찾을 수 없습니다</h1>" in r.text  # 404 가 먼저
+    assert "<h1>항목을 찾을 수 없어요</h1>" in r.text  # 404 가 먼저
     from app.main import error_title
     assert error_title(400) == "요청을 확인해 주세요"
     assert error_title(500) == "문제가 생겼어요"
-    assert error_title(502) == "요청을 처리하지 못했습니다"
-    assert error_title(403) == "권한이 없습니다"
+    assert error_title(502) == "요청을 처리하지 못했어요"
+    assert error_title(403) == "권한이 없어요"
 
 
 def test_system_shows_long_paths_in_a_wrapping_code_block(admin_client):

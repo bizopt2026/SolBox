@@ -169,8 +169,8 @@ def test_default_notes_texts(db):
     notes = reports.default_notes(data, reports.items_to_check(db, cur), cur.plan_items)
     assert set(notes) == {"kpi", "opps", "proposals", "check", "plan", "issues"}
     assert all(isinstance(v, list) and v and all(isinstance(s, str) and s for s in v) for v in notes.values())
-    assert notes["kpi"] == ["활동 기록 14건(지난 기간 대비 +3), 수주 1건, 새 영업기회 2건입니다."]
-    assert notes["check"] == ["지난 계획 6건 중 4건을 완료했습니다(67%). 미완료 2건은 다음 계획으로 넘깁니다."]
+    assert notes["kpi"] == ["활동 기록 14건(지난 기간 대비 +3), 수주 1건, 새 영업기회 2건이에요."]
+    assert notes["check"] == ["지난 계획 6건 중 4건을 완료했어요(67%). 미완료 2건은 다음 계획으로 넘겨요."]
     assert "3건" in notes["opps"][0] and "2건" in notes["opps"][0]
     assert "4건" in notes["proposals"][0]
     assert "2건" in notes["plan"][0]

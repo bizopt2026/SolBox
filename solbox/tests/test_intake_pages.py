@@ -25,12 +25,12 @@ def test_empty_list_suggests_upload_first(user_client, url, manual):
 
 def test_searching_empty_list_has_no_upload_prompt(user_client):
     page = user_client.get("/solutions?q=없는이름").text
-    assert "조건에 맞는 항목이 없습니다." in page and 'class="empty"' not in page
+    assert "조건에 맞는 항목이 없어요." in page and 'class="empty"' not in page
 
 
 def test_activity_new_points_to_upload(user_client):
     page = user_client.get("/activities/new").text
-    assert "녹취록·사진·자료는 올리기에서 한 번에 정리할 수 있습니다" in page
+    assert "녹취록·사진·자료는 올리기에서 한 번에 정리할 수 있어요" in page
     assert page.index('href="/intake/new"') < page.index('action="/activities/raw"')
     card = re.search(r'<form[^>]*class="(?:card stack|form-page)".*?</form>', page, re.S).group(0)
     assert card.count('class="primary"') == 1 and 'name="raw_text"' in card  # 메모 붙여 넣기 흐름 그대로

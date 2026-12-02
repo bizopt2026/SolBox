@@ -245,7 +245,7 @@ def outlined_proposal(db, settings):
 def sample_outline(n=8):
     """AI 가 돌려주는 모양의 구성안 dict (Outline 으로 검증된다). 첫 장 cover, 마지막 장 closing, n >= 6 이면 여섯 종류를 모두 쓴다."""
     middle = [
-        {"kind": "bullets", "title": "고객 현황과 과제", "key_message": "전력비가 부담입니다.", "bullets": ["전력비 증가", "노후 설비"]},
+        {"kind": "bullets", "title": "고객 현황과 과제", "key_message": "전력비가 부담이에요.", "bullets": ["전력비 증가", "노후 설비"]},
         {"kind": "two_column", "title": "제안 개요", "left_title": "현재", "left": ["수동 운영"], "right_title": "제안", "right": ["자동 제어"]},
         {"kind": "table", "title": "솔루션 구성", "columns": ["솔루션", "역할"], "rows": [["에너지 관리", "절감"], ["조명 제어", "교체"]]},
         {"kind": "steps", "title": "추진 일정", "steps": [{"name": "착수", "detail": "1개월"}, {"name": "구축", "detail": "3개월"}]},
@@ -253,8 +253,8 @@ def sample_outline(n=8):
     k = 0
     while len(middle) < n - 2:
         k += 1
-        middle.append({"kind": "bullets", "title": f"상세 {k}", "key_message": "핵심입니다.", "bullets": [f"내용 {k}"]})
-    slides = [{"kind": "cover", "title": "전력비 절감 제안", "subtitle": "고객사 귀중"}] + middle[: max(n - 2, 0)] + [{"kind": "closing", "title": "감사합니다"}]
+        middle.append({"kind": "bullets", "title": f"상세 {k}", "key_message": "핵심이에요.", "bullets": [f"내용 {k}"]})
+    slides = [{"kind": "cover", "title": "전력비 절감 제안", "subtitle": "고객사 귀중"}] + middle[: max(n - 2, 0)] + [{"kind": "closing", "title": "감사해요"}]
     return {"title": "전력비 절감 제안", "slides": slides[:n]}
 
 
@@ -315,7 +315,7 @@ def finished_run(db, settings):
         ],
         insights=["설비 운영 고객에 제안 기회"],
     )
-    policy = ResearchReport(run_id=run.id, kind="area", area="policy", status="failed", error="조사 결과가 비어 있습니다.")
+    policy = ResearchReport(run_id=run.id, kind="area", area="policy", status="failed", error="조사 결과가 비어 있어요.")
     suggest = ResearchReport(
         run_id=run.id, kind="suggest", status="done", title="발굴 방향 제안",
         suggestions=[
@@ -397,7 +397,7 @@ def form_from_page(client, intake) -> dict[str, list[str]]:
     assert r.status_code == 200
     parser = _PageForm(f"/intake/{intake.id}/apply")
     parser.feed(r.text)
-    assert parser.fields, "저장 폼을 찾지 못했습니다"
+    assert parser.fields, "저장 폼을 찾지 못했어요"
     return parser.fields
 
 

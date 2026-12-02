@@ -104,7 +104,7 @@ def test_delete_move_add_rules(user_client, db, settings):
     while len(_slides(db, p)) < 16:  # 제안서 스킬 3: 16장까지
         assert user_client.post(f"{base}", data={"after": "1"}).status_code == 200
     r = user_client.post(f"{base}", data={"after": "1"})
-    assert r.status_code == 400 and "슬라이드는 16장까지 만들 수 있습니다." in r.text
+    assert r.status_code == 400 and "슬라이드는 16장까지 만들 수 있어요." in r.text
 
 
 def test_updated_at_strictly_increases(user_client, db, settings):

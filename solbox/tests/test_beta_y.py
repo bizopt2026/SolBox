@@ -182,7 +182,7 @@ def test_solution_guard_detects_concurrent_type_change(user_client, db):
     assert r.status_code == 303
     # 처음 폼을 열어 둔 사람이 저장하면 덮어쓰지 않고 충돌로 돌려준다
     r = user_client.post(f"/solutions/{s.id}", data={**_solution_form(types=["invest"]), "_rev": rev})
-    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었습니다" in r.text
+    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었어요" in r.text
     assert _rows(db, s) == [("build", ""), ("lease", "")]
     assert "가능한 사업방식" in r.text and 'value="invest" checked' in r.text  # 쓴 값은 그대로 남아 있다
     # 메모만 바뀌어도 같다
@@ -215,7 +215,7 @@ def test_solution_draft_suggests_types_as_prechecked_but_does_not_save(app, user
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
     page = user_client.get(url).text
-    assert "AI 초안입니다" in page
+    assert "AI 초안이에요" in page
     assert 'value="invest" checked' in page and 'value="lease" checked' in page and 'value="build" checked' in page  # 제안 + 이미 있던 선택
     assert page.count("AI 제안</span>") == 2 and "IPP 방식 언급" in page and "bogus" not in page
     assert 'value="기존 메모"' in page  # 있던 메모는 지우지 않는다
@@ -237,7 +237,7 @@ def test_draft_without_types_or_with_garbage_keeps_form_working(app, user_client
         url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
         _run(app, settings)
         page = user_client.get(url).text
-        assert "AI 초안입니다" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
+        assert "AI 초안이에요" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
 
 
 # ---- 올리기 (정리안): 제안만 ----
@@ -428,7 +428,7 @@ def test_edit_target_types_keeps_directions_and_outline(user_client, db, setting
     p.selected_index = 0
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "검토 사업방식" in page and "지정하지 않았습니다" in page and 'name="business_types"' in page and "다음 방향 만들기" in page
+    assert "검토 사업방식" in page and "지정하지 않았어요" in page and 'name="business_types"' in page and "다음 방향 만들기" in page
     r = user_client.post(f"/proposals/{p.id}/target", data={"request_memo": "메모", "business_types_present": "1", "business_types": ["invest", "build"]}, follow_redirects=False)
     assert r.status_code == 303 and nloc(r).endswith("?notice=target_saved")
     db.expire_all()
@@ -454,7 +454,7 @@ def test_proposal_guard_detects_concurrent_type_change(user_client, db, settings
     rev = re.search(r'name="_rev" value="([^"]+)"', page).group(1)
     user_client.post(f"/proposals/{p.id}/target", data={"request_memo": p.request_memo, "business_types_present": "1", "business_types": ["lease"]}, follow_redirects=False)
     r = user_client.post(f"/proposals/{p.id}/target", data={"request_memo": p.request_memo, "business_types_present": "1", "business_types": ["invest"], "_rev": rev})
-    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었습니다" in r.text
+    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었어요" in r.text
     db.expire_all()
     assert db.get(Proposal, p.id).business_types == "lease"
 
@@ -497,7 +497,7 @@ def test_directions_prompt_has_types_descriptions_and_per_solution_types(db, set
 def test_directions_prompt_without_selection_lets_ai_propose_and_marks_unknown_solution_types(db, settings):
     p, c, b, s1, s2, s3 = _typed_world(db, settings)
     prompt = directions_prompt(db, p)
-    assert "이 제안 건이 검토하는 사업방식: 지정되지 않음" in prompt and "어울리는 사업방식을 방향마다 제안해도 됩니다" in prompt
+    assert "이 제안 건이 검토하는 사업방식: 지정되지 않음" in prompt and "어울리는 사업방식을 방향마다 제안해도 돼요" in prompt
     bare = Solution(name="사업방식 미기재", stage="boxed")
     db.add(bare)
     db.commit()
@@ -516,7 +516,7 @@ def test_chat_and_outline_prompts_carry_types_and_invest_slide_rule(app, user_cl
     p.business_types = "invest,lease"
     p.directions = [{**p.directions[0], "business_type": "invest"}, p.directions[1]]
     db.commit()
-    fake_claude.set(mode="ok", result="답변입니다")
+    fake_claude.set(mode="ok", result="답변이에요")
     user_client.post(f"/proposals/{p.id}/chat", data={"message": "투자형으로 가면?"})
     _run(app, settings)
     chat = fake_claude.calls()[0]["stdin"]
@@ -538,7 +538,7 @@ def test_chat_and_outline_prompts_carry_types_and_invest_slide_rule(app, user_cl
 
     user_client.post(f"/proposals/{p.id}/outline")
     _run(app, settings)
-    assert INVEST_SLIDE_RULE not in fake_claude.calls()[-1]["stdin"] and "투자형을 검토하지 않습니다" in fake_claude.calls()[-1]["stdin"]
+    assert INVEST_SLIDE_RULE not in fake_claude.calls()[-1]["stdin"] and "투자형을 검토하지 않아요" in fake_claude.calls()[-1]["stdin"]
 
 
 def test_outline_includes_invest_rule_when_only_the_direction_assumes_invest(app, user_client, db, settings, fake_claude, worker_on):

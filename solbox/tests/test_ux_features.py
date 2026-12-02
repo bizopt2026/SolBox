@@ -98,14 +98,14 @@ def test_manual_activity_form_preselects_the_link(user_client, world, param, fie
     assert _selected(page, field) == [obj.id]
     # 메모 화면은 같은 연결을 칩으로 보이고 숨은 칸으로 이어 보낸다
     memo = user_client.get(f"/activities/new?{param}={obj.id}").text
-    assert f'<input type="hidden" name="{param}" value="{obj.id}">' in memo and "에 연결해 저장합니다" in memo
+    assert f'<input type="hidden" name="{param}" value="{obj.id}">' in memo and "에 연결해 저장해요" in memo
 
 
 def test_invalid_prefill_is_ignored(user_client, world):
     for bad in ("abc", "99999", "-1", "1;2", ""):
         page = user_client.get(f"/activities/new?manual=1&customer_id={bad}&solution_id={bad}").text
         assert _selected(page, "customer_ids") == [] and _selected(page, "solution_ids") == []
-        assert "에 연결해 저장합니다" not in user_client.get(f"/activities/new?customer_id={bad}").text
+        assert "에 연결해 저장해요" not in user_client.get(f"/activities/new?customer_id={bad}").text
 
 
 def test_save_raw_keeps_the_prefilled_link(user_client, db, world):
@@ -132,14 +132,14 @@ def test_proposal_new_prefill_for_a_solution_on_hold_checks_the_extra_picker(use
     db.commit()
     page = user_client.get(f"/proposals/new?customer_id={world.c_hanbit.id}&solution_id={world.s_sensor.id}").text
     assert _selected(page, "extra_solution_ids") == [world.s_sensor.id]
-    assert "아래 &#34;직접 추가&#34; 칸에서 미리 골라 두었습니다" in page or "직접 추가" in page
+    assert "아래 &#34;직접 추가&#34; 칸에서 미리 골라 두었어요" in page or "직접 추가" in page
     assert "설비 예지보전 센서 중심으로 제안" in page and '<details class="wide extra-pick" open>' in page
     assert f'<option value="{world.c_hanbit.id}" selected>' in page
 
 
 def test_proposal_new_prefill_for_a_candidate_solution_writes_the_request_memo(user_client, world):
     page = user_client.get(f"/proposals/new?solution_id={world.s_hvac.id}").text
-    assert "이 솔루션을 우선 검토하도록 요청 메모에 적었습니다" in page and "AI 공조 최적제어 중심으로 제안</textarea>" in page
+    assert "이 솔루션을 우선 검토하도록 요청 메모에 적었어요" in page and "AI 공조 최적제어 중심으로 제안</textarea>" in page
     assert _selected(page, "extra_solution_ids") == []
 
 
@@ -235,7 +235,7 @@ def test_home_my_follow_ups_empty_state_explains_how_to_become_mine(user_client,
     db.add(a)
     db.commit()
     mine = _home_fu(user_client.get("/?fu=mine").text)
-    assert "내 담당 후속 조치가 없습니다" in mine and "담당" in mine and "내 이름(kim)" in mine and "14일 이내 전체에는 1건" in mine
+    assert "내 담당 후속 조치가 없어요" in mine and "담당" in mine and "내 이름(kim)" in mine and "14일 이내 전체에는 1건" in mine
     assert "남의 일" not in mine
 
 
@@ -264,9 +264,9 @@ def test_plan_summary_is_built_from_the_stored_plan(db):
     db.commit()
     db.refresh(it)
     text = intake_lib.plan_summary(it)
-    assert text == "파일 7개에서 6건을 제안했습니다 · 솔루션에 자료 추가 2 · 연락처 추가 1 · 활동 기록 2 · 새 고객 1 · 정리하지 못한 파일 1"
+    assert text == "파일 7개에서 6건을 제안했어요 · 솔루션에 자료 추가 2 · 연락처 추가 1 · 활동 기록 2 · 새 고객 1 · 정리하지 못한 파일 1"
     it.plan = {"items": [{"key": "a", "kind": "activity"}]}
-    assert intake_lib.plan_summary(it) == "파일 7개에서 1건을 제안했습니다 · 활동 기록 1"  # 0 건인 종류는 뺀다
+    assert intake_lib.plan_summary(it) == "파일 7개에서 1건을 제안했어요 · 활동 기록 1"  # 0 건인 종류는 뺀다
     assert intake_lib.outcome_text(it) == ""  # 옛 묶음·저장 전
     it.plan = {"items": [], "outcome": {"proposed": 6, "saved": 5, "excluded": 1}}
     assert intake_lib.outcome_text(it) == "6건 중 5건 저장 · 1건 제외"

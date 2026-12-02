@@ -19,5 +19,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(unit, "아직 만든 " ~ ont.label("report") ~ "가 없습니다.", "/reports/new", "+ 보고 만들기", clear_url="/reports") }}{% endif %}
+{% else %}{{ empty_list(unit, "아직 만든 " ~ ont.label("report") ~ "가 없어요.", "/reports/new", "+ 보고 만들기", clear_url="/reports") }}{% endif %}
 {% endblock %}

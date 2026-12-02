@@ -131,7 +131,7 @@ def test_cli_check_reports_missing_cli_and_busy_port(tmp_path, monkeypatch, caps
     cli_line = next(line for line in lines if "Claude CLI" in line)
     assert "문제" in cli_line
     port_line = next(line for line in lines if "포트" in line)
-    assert f"포트 {port}을 다른 프로그램이 쓰고 있습니다" in port_line
+    assert f"포트 {port}을 다른 프로그램이 쓰고 있어요" in port_line
     assert any("Python" in line and "정상" in line for line in lines)
     assert any("지식" in line for line in lines)
 
@@ -247,7 +247,7 @@ def test_cli_check_port_permission_error(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         cli.main(["check"])
     out = capsys.readouterr().out
-    assert "포트 443을 열 수 없습니다 (다른 프로그램이 쓰고 있거나 권한이 없습니다)" in out
+    assert "포트 443을 열 수 없어요 (다른 프로그램이 쓰고 있거나 권한이 없어요)" in out
 
 
 def test_reissue_keeps_the_ca_unless_asked(tmp_path):

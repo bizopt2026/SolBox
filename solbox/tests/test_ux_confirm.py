@@ -34,7 +34,7 @@ def test_confirm_page_names_the_object_and_posts_to_the_same_address(user_client
     page = user_client.get(f"/customers/{cid}/delete").text
     assert "한빛병원" in page and "삭제할까요?" in page
     assert re.search(r'<form method="post" action="/customers/%d/delete"' % cid, page)
-    assert "같은 회사로 이은 파트너 연결이 풀립니다" in page and f'href="/customers/{cid}"' in page  # 지울 때의 규칙과 취소 링크
+    assert "같은 회사로 이은 파트너 연결이 풀려요" in page and f'href="/customers/{cid}"' in page  # 지울 때의 규칙과 취소 링크
     # 확인 화면을 열어 본다고 지워지지 않는다
     assert db.get(Customer, cid) is not None
     assert user_client.post(f"/customers/{cid}/delete", follow_redirects=False).status_code == 303
@@ -50,7 +50,7 @@ def test_blocked_delete_shows_the_reason_without_a_delete_button(user_client, db
     db.add(Project(name="프로젝트", customer_id=c.id))
     db.commit()
     page = user_client.get(f"/customers/{c.id}/delete").text
-    assert "프로젝트가 있어 삭제할 수 없습니다" in page and "<form method=\"post\" action=\"/customers" not in page
+    assert "프로젝트가 있어 삭제할 수 없어요" in page and "<form method=\"post\" action=\"/customers" not in page
 
 
 def test_confirm_respects_permissions_and_missing_objects(app, user_client, db):
@@ -73,11 +73,11 @@ def test_admin_only_confirms(user_client, admin_client, db):
     assert user_client.get(f"/admin/research/topics/{t.id}/delete").status_code == 403
     assert user_client.get(f"/research/runs/{run.id}/delete").status_code == 403
     page = admin_client.get(f"/admin/research/topics/{t.id}/delete").text
-    assert "주제" in page and "다음 조사부터 빠집니다" in page
+    assert "주제" in page and "다음 조사부터 빠져요" in page
     assert "보고서" in admin_client.get(f"/research/runs/{run.id}/delete").text
     run.status = "running"
     db.commit()
-    assert "진행 중인 조사는 삭제할 수 없습니다" in admin_client.get(f"/research/runs/{run.id}/delete").text
+    assert "진행 중인 조사는 삭제할 수 없어요" in admin_client.get(f"/research/runs/{run.id}/delete").text
 
 
 def test_other_object_confirms(user_client, db):
@@ -99,14 +99,14 @@ def test_other_object_confirms(user_client, db):
     db.commit()
     assert "소개서.pdf" in user_client.get(f"/files/{f.id}/delete").text
     page = user_client.get(f"/intake/{it.id}/discard").text
-    assert "버릴까요?" in page and "올린 원본 파일은 남습니다" in page and f'action="/intake/{it.id}/discard"' in page
+    assert "버릴까요?" in page and "올린 원본 파일은 남아요" in page and f'action="/intake/{it.id}/discard"' in page
     assert "회의" in user_client.get(f"/activities/{a.id}/delete").text
     assert "파트너" in user_client.get(f"/partners/{p.id}/delete").text
     assert "모델" in user_client.get(f"/bms/{bm.id}/delete").text
     assert "묶은 니즈는 풀리고" in user_client.get(f"/opportunities/{o.id}/delete").text
-    assert "만든 제안서 파일이 함께 지워집니다" in user_client.get(f"/proposals/{pr.id}/delete").text
+    assert "만든 제안서 파일이 함께 지워져요" in user_client.get(f"/proposals/{pr.id}/delete").text
     assert "범위" in user_client.get(f"/proposals/{pr.id}/outline/slides/1/delete").text
-    assert "표지는 지울 수 없습니다" in user_client.get(f"/proposals/{pr.id}/outline/slides/0/delete").text
+    assert "표지는 지울 수 없어요" in user_client.get(f"/proposals/{pr.id}/outline/slides/0/delete").text
     assert user_client.get(f"/proposals/{pr.id}/outline/slides/9/delete").status_code == 404
 
 
@@ -116,5 +116,5 @@ def test_delete_buttons_are_links_to_the_confirm_page(user_client, db):
     db.add(c)
     db.commit()
     page = user_client.get(f"/customers/{c.id}").text
-    assert re.search(r'<a class="button ghost danger" href="/customers/%d/delete" data-confirm-post="/customers/%d/delete" data-ask="연결된 다른 기록이 없어 다른 기록에는 영향이 없습니다\. 정말 삭제할까요\?" data-ok="삭제">삭제</a>' % (c.id, c.id), page)  # 지우기 전 영향 안내가 함께 붙는다
+    assert re.search(r'<a class="button ghost danger" href="/customers/%d/delete" data-confirm-post="/customers/%d/delete" data-ask="연결된 다른 기록이 없어 다른 기록에는 영향이 없어요\. 정말 삭제할까요\?" data-ok="삭제">삭제</a>' % (c.id, c.id), page)  # 지우기 전 영향 안내가 함께 붙는다
     assert "onsubmit" not in page.split('<div class="dgrid">')[0]

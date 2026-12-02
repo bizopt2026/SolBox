@@ -11,9 +11,9 @@ from app.deck import build_deck
 from tests.test_beta_af import _random_outline
 
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-KM = "현장 진단부터 바로 시작할 수 있습니다."
+KM = "현장 진단부터 바로 시작할 수 있어요."
 ALL_KINDS = [
-    {"kind": "bullets", "title": "과제", "key_message": KM, "bullets": ["사용량 파악: 실시간으로 보지 못합니다", "피크 대응: 수동으로 조정합니다", "원가 부담: 요금이 그대로 반영됩니다"]},
+    {"kind": "bullets", "title": "과제", "key_message": KM, "bullets": ["사용량 파악: 실시간으로 보지 못해요", "피크 대응: 수동으로 조정해요", "원가 부담: 요금이 그대로 반영돼요"]},
     {"kind": "bullets", "title": "과제 많음", "key_message": KM, "bullets": [f"항목 {i}: 설명 {i}" for i in range(7)]},
     {"kind": "two_column", "title": "비교", "key_message": KM, "left_title": "전", "left": ["수집: 손으로"], "right_title": "후", "right": ["수집: 자동", "보고: 자동"]},
     {"kind": "table", "title": "표", "key_message": KM, "columns": ["구분", "구축형", "임대형"], "rows": [["초기 비용", "있음", "없음"], ["소유", "고객", "공급사"]]},
@@ -24,7 +24,7 @@ ALL_KINDS = [
        "nodes": [{"label": f"항목 {i}", "detail": "설명 글", "group": g} for i, g in enumerate(["2주", "오른쪽 위", "", "왼쪽 아래"])]}
       for t in ("layers", "hub", "timeline", "matrix", "cycle")],
     {"kind": "diagram", "diagram_type": "before_after", "title": "전후", "key_message": KM, "left_title": "전", "left": ["손으로"], "right_title": "후", "right": ["자동"]},
-    {"kind": "closing", "title": "마무리", "key_message": "함께 시작하겠습니다.", "bullets": ["일정 협의"]},
+    {"kind": "closing", "title": "마무리", "key_message": "함께 시작하겠어요.", "bullets": ["일정 협의"]},
 ]
 
 

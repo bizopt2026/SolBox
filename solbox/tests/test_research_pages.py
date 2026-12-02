@@ -13,8 +13,8 @@ def test_run_page_shows_everything(user_client, db, settings):
     page = user_client.get(f"/research/runs/{run.id}").text
     assert page.index("발굴 방향 제안") < page.index("AI 공조 제어 확산")
     assert 'href="https://example.com/a"' in page and 'rel="noopener noreferrer"' in page and "example.com" in page
-    assert "출처 링크 없음, 확인 필요" in page and "AI가 웹에서 수집한 내용입니다" in page
-    assert "설비 운영 고객에 제안 기회" in page and "조사 결과가 비어 있습니다." in page
+    assert "출처 링크 없음, 확인 필요" in page and "AI가 웹에서 수집한 내용이에요" in page
+    assert "설비 운영 고객에 제안 기회" in page and "조사 결과가 비어 있어요." in page
     assert "다시 조사" not in page  # 일반 사용자
 
 
@@ -113,11 +113,11 @@ def test_list_search_and_area_filter(user_client, db, settings):
     assert f'href="/research/runs/{run.id}"' in page and f'href="/research/runs/{old.id}"' not in page
     page = user_client.get("/research?area=market").text
     assert f'href="/research/runs/{old.id}"' in page and f'href="/research/runs/{run.id}"' not in page
-    assert "조건에 맞는 항목이 없습니다." in user_client.get("/research?q=없는말").text
+    assert "조건에 맞는 항목이 없어요." in user_client.get("/research?q=없는말").text
 
 
 def test_list_empty_and_running(user_client, db, settings):
-    assert "아직 리서치 결과가 없습니다." in user_client.get("/research").text
+    assert "아직 리서치 결과가 없어요." in user_client.get("/research").text
     run = ResearchRun(trigger="manual", status="running")
     db.add(run); db.flush()
     db.add(ResearchReport(run_id=run.id, kind="area", area="tech", status="pending"))
@@ -158,7 +158,7 @@ def test_delete_running_run_is_400(admin_client, db):
     run = ResearchRun(trigger="manual", status="running")
     db.add(run); db.commit()
     r = admin_client.post(f"/research/runs/{run.id}/delete")
-    assert r.status_code == 400 and "진행 중인 조사는 삭제할 수 없습니다." in r.text
+    assert r.status_code == 400 and "진행 중인 조사는 삭제할 수 없어요." in r.text
     assert db.get(ResearchRun, run.id) is not None
     assert admin_client.post("/research/runs/999/delete").status_code == 404
 

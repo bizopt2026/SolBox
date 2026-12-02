@@ -172,9 +172,9 @@ def test_select_empty_folder(app, user_client, db, settings, fake_claude, skill_
 def test_skills_survive_review(app, user_client, db, settings, fake_claude, skill_dir):
     settings.proposal_review = True
     reviewed = sample_outline(8)
-    reviewed["changes"] = ["고쳤습니다."]
+    reviewed["changes"] = ["고쳤어요."]
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"),
-                             by_prompt=[["검토자입니다", json.dumps(reviewed, ensure_ascii=False)]])
+                             by_prompt=[["검토자예요", json.dumps(reviewed, ensure_ascii=False)]])
     assert p.outline["review"]["status"] == "applied"
     assert p.outline["skills"]["status"] == "applied"
 
@@ -233,7 +233,7 @@ def test_outline_prompt_without_skills_is_default(app, user_client, db, settings
 def test_review_prompt_has_skill_body(app, user_client, db, settings, fake_claude, skill_dir):
     settings.proposal_review = True
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
-    review = [c for c in calls if "검토자입니다" in c["stdin"]]
+    review = [c for c in calls if "검토자예요" in c["stdin"]]
     assert len(review) == 1 and "ALPHA-BODY-MARK" in review[0]["stdin"]
     assert "지침이 정한 장 순서를 기본 흐름으로 되돌리지 마세요" in review[0]["stdin"]
 
@@ -255,7 +255,7 @@ def test_slide_rewrite_missing_skill_file(app, user_client, db, settings, fake_c
 def test_flag_skill_leaks():
     outline = {"title": "t", "slides": [
         {"kind": "cover", "title": "제안"},
-        {"kind": "bullets", "title": "요약", "key_message": "알파 지침에 따라 정리했습니다", "bullets": [], "needs_check": ["기존"]},
+        {"kind": "bullets", "title": "요약", "key_message": "알파 지침에 따라 정리했어요", "bullets": [], "needs_check": ["기존"]},
         {"kind": "bullets", "title": "출처만", "bullets": ["내용"], "sources": ["ALPHA/x.md"], "needs_check": []},
         {"kind": "bullets", "title": "id 도", "bullets": ["Alpha 방식"], "needs_check": []},
     ]}
@@ -271,7 +271,7 @@ def test_flag_skill_leaks():
 
 def test_outline_flags_leak(app, user_client, db, settings, fake_claude, skill_dir):
     leaked = sample_outline(8)
-    leaked["slides"][1]["key_message"] = "알파 지침대로 씁니다."
+    leaked["slides"][1]["key_message"] = "알파 지침대로 써요."
     p, _ = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
     fake_claude.set(mode="ok", result=json.dumps(leaked, ensure_ascii=False), by_prompt=[[SELECT_MARK, _pick("alpha")]])
     user_client.post(f"/proposals/{p.id}/outline", data={"instruction": ""})
@@ -297,15 +297,15 @@ def _with_record(db, settings, record):
 
 
 def test_detail_shows_applied_skills(user_client, db, settings):
-    p = _with_record(db, settings, {"status": "applied", "items": [{"id": "poc-first", "name": "실증 우선", "reason": "고객이 처음 검토합니다"}]})
+    p = _with_record(db, settings, {"status": "applied", "items": [{"id": "poc-first", "name": "실증 우선", "reason": "고객이 처음 검토해요"}]})
     page = user_client.get(f"/proposals/{p.id}").text
     assert 'class="card stack ctx-skills"' in page and "적용한 작성 지침" in page
-    assert "실증 우선" in page and "고객이 처음 검토합니다" in page
+    assert "실증 우선" in page and "고객이 처음 검토해요" in page
 
 
 @pytest.mark.parametrize("status, text", [
-    ("failed", "지침을 고르지 못해 기본 구성으로 만들었습니다"),
-    ("none", "맞는 지침이 없어 기본 구성으로 만들었습니다"),
+    ("failed", "지침을 고르지 못해 기본 구성으로 만들었어요"),
+    ("none", "맞는 지침이 없어 기본 구성으로 만들었어요"),
 ])
 def test_detail_failed_and_none_text(user_client, db, settings, status, text):
     p = _with_record(db, settings, {"status": status, "items": []})

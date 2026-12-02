@@ -86,11 +86,11 @@ def test_titles_have_secondary_text_and_tags(user_client, world, db):
 
 
 def test_empty_states_variants(user_client, db):
-    for url, text in (("/customers", "아직 등록된 고객이 없습니다."), ("/solutions", "아직 등록된 솔루션이 없습니다.")):
+    for url, text in (("/customers", "아직 등록된 고객이 없어요."), ("/solutions", "아직 등록된 솔루션이 없어요.")):
         html = user_client.get(url).text
         assert text in html and 'class="empty"' in html and "조건 지우기" not in html
         filtered = user_client.get(url + "?q=없는말").text
-        assert "조건에 맞는 항목이 없습니다." in filtered and "조건 지우기" in filtered and 'class="empty"' not in filtered and text not in filtered
+        assert "조건에 맞는 항목이 없어요." in filtered and "조건 지우기" in filtered and 'class="empty"' not in filtered and text not in filtered
     html = user_client.get("/solutions?stage=boxed").text
     assert "조건 지우기" in html and 'href="/solutions"' in html
 

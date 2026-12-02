@@ -17,13 +17,13 @@ REV = re.compile(r'name="_rev" value="([^"]+)"')
 
 def rev_of_page(client, url):
     m = REV.search(client.get(url).text)
-    assert m, f"{url} 에 고침 표시가 없습니다"
+    assert m, f"{url} 에 고침 표시가 없어요"
     return m.group(1)
 
 
 def token_of_page(client, url):
     m = re.search(r'name="_tok" value="([^"]+)"', client.get(url).text)
-    assert m, f"{url} 에 폼 표가 없습니다"
+    assert m, f"{url} 에 폼 표가 없어요"
     return m.group(1)
 
 
@@ -90,7 +90,7 @@ def test_stale_edit_is_not_saved_and_keeps_input(user_client, db, kind):
     _other_tab_changes(db, kind, obj)
     r = user_client.post(base, data={**_data(kind, obj), "_rev": stamp}, follow_redirects=False)
     assert r.status_code == 409
-    assert "다른 곳에서 이 기록이 바뀌었습니다" in r.text
+    assert "다른 곳에서 이 기록이 바뀌었어요" in r.text
     assert f'href="{base}" target="_blank"' in r.text  # 현재 버전을 새 탭으로
     assert 'name="_force" value="1"' in r.text and "그래도 내 내용으로 저장" in r.text
     assert "내 " in r.text and ("내 활동 제목" if kind == "activity" else f"내 {dict(customer='고객', partner='파트너', solution='솔루션', bm='BM', project='프로젝트', opportunity='영업기회')[kind]} 이름") in r.text  # 쓴 내용이 그대로
@@ -137,7 +137,7 @@ def test_reused_id_is_a_different_record_and_cannot_be_forced(user_client, db, k
     assert new.id == old_id
     r = user_client.post(base, data={**_data(kind, new), "_rev": stamp, "_force": "1"}, follow_redirects=False)  # 강제 저장도 안 된다
     assert r.status_code == 409
-    assert "삭제되고 같은 번호로 새 기록이 만들어졌습니다" in r.text
+    assert "삭제되고 같은 번호로 새 기록이 만들어졌어요" in r.text
     assert 'name="_force"' not in r.text and f'href="{base}" target="_blank"' in r.text
     db.expire_all()
     assert (new.title if kind == "activity" else new.name) != "내 활동 제목" and "내 " not in (new.title if kind == "activity" else new.name)
@@ -198,7 +198,7 @@ def test_proposal_target_form_uses_the_stamp(user_client, db):
     p.request_memo = "다른 탭 메모"
     db.commit()
     r = user_client.post(f"/proposals/{p.id}/target", data={"request_memo": "내 메모", "_rev": stamp}, follow_redirects=False)
-    assert r.status_code == 409 and "내 메모" in r.text and "다른 곳에서 이 기록이 바뀌었습니다" in r.text and "그래도 내 내용으로 저장" in r.text
+    assert r.status_code == 409 and "내 메모" in r.text and "다른 곳에서 이 기록이 바뀌었어요" in r.text and "그래도 내 내용으로 저장" in r.text
     db.expire_all()
     assert p.request_memo == "다른 탭 메모"
     assert user_client.post(f"/proposals/{p.id}/target", data={"request_memo": "내 메모", "_rev": stamp, "_force": "1"}, follow_redirects=False).status_code == 303
@@ -431,12 +431,12 @@ def test_change_password_flow(app, user_client, db):
 
 
 @pytest.mark.parametrize("current, new, confirm, text", [
-    ("틀림", "abcdefgh1", "abcdefgh1", "현재 비밀번호가 맞지 않습니다"),
+    ("틀림", "abcdefgh1", "abcdefgh1", "현재 비밀번호가 맞지 않아요"),
     ("pw1234", "short1", "short1", "8자 이상"),
     ("pw1234", "kim", "kim", "8자 이상"),
     ("pw1234", "KIM", "KIM", "8자 이상"),
     ("pw1234", "aaaaaaaaaa", "aaaaaaaaaa", "같은 글자 하나로만"),
-    ("pw1234", "abcdefgh1", "다르게", "서로 다릅니다"),
+    ("pw1234", "abcdefgh1", "다르게", "서로 달라요"),
 ])
 def test_change_password_validation(user_client, db, current, new, confirm, text):
     r = user_client.post("/account/password", data={"current_password": current, "new_password": new, "confirm_password": confirm})
@@ -531,11 +531,11 @@ def test_login_messages(app, db):
     db.commit()
     c = TestClient(app)
     ok = c.post("/login", data={"username": "gone", "password": "pw123456"})
-    assert ok.status_code == 401 and "사용이 중지된 계정입니다. 관리자에게 문의하세요." in ok.text
+    assert ok.status_code == 401 and "사용이 중지된 계정이에요. 관리자에게 문의하세요." in ok.text
     wrong = c.post("/login", data={"username": "gone", "password": "틀린비밀번호"})
     nobody = c.post("/login", data={"username": "nobody", "password": "아무거나12345"})
     for r in (wrong, nobody):  # 계정이 있는지 드러나지 않는 일반 문구
-        assert r.status_code == 401 and "아이디 또는 비밀번호가 올바르지 않습니다." in r.text and "중지" not in r.text
+        assert r.status_code == 401 and "아이디 또는 비밀번호가 올바르지 않아요." in r.text and "중지" not in r.text
 
 
 def test_help_page_has_a_password_how_to(user_client):
@@ -565,7 +565,7 @@ def test_non_integer_ids_show_the_friendly_404_on_every_detail_route(app, admin_
             if r.status_code in (301, 303, 307):  # 번호 자리가 아닌 글자 경로
                 continue
             assert r.status_code == 404, (url, r.status_code)
-            assert r.headers["content-type"].startswith("text/html") and "항목을 찾을 수 없습니다" in r.text and '{"detail"' not in r.text, url
+            assert r.headers["content-type"].startswith("text/html") and "항목을 찾을 수 없어요" in r.text and '{"detail"' not in r.text, url
             checked += 1
     assert checked >= 40
 
@@ -594,7 +594,7 @@ def test_apply_double_click_ends_on_the_success_notice(app, user_client, db, set
     second = _apply(user_client, it, form)  # 연타로 진 쪽의 요청: 같은 폼 표
     assert nloc(first) == nloc(second) == f"/intake/{it.id}?notice=intake_applied"
     page = user_client.get(second.headers["location"]).text
-    assert "정리안을 저장했습니다." in page and "이미 저장" not in page
+    assert "정리안을 저장했어요." in page and "이미 저장" not in page
 
 
 def test_apply_loser_without_token_right_after_saving_is_still_success(app, user_client, db, settings):
@@ -614,7 +614,7 @@ def test_apply_later_on_an_applied_bundle_says_already_applied_neutrally(app, us
     r = _apply(user_client, it, {k: v for k, v in form.items() if k != "_tok"})
     assert nloc(r) == f"/intake/{it.id}?notice=already_applied"
     text = user_client.get(r.headers["location"]).text
-    assert "이미 저장된 묶음입니다." in text and "저장할 수 없는 상태" not in text
+    assert "이미 저장된 묶음이에요." in text and "저장할 수 없는 상태" not in text
     assert notices.lookup("already_applied").tone == "warn"
 
 
@@ -633,12 +633,12 @@ def test_notice_needs_a_fresh_stamp(user_client, db):
     url = f"/customers/{c.id}"
     assert 'class="flash' not in user_client.get(f"{url}?notice=deleted").text  # 옛 북마크: 시각 표시가 없다
     now = int(__import__("time").time())
-    assert "삭제했습니다." in user_client.get(f"{url}?notice=deleted&nt={now}").text
+    assert "삭제했어요." in user_client.get(f"{url}?notice=deleted&nt={now}").text
     assert 'class="flash' not in user_client.get(f"{url}?notice=deleted&nt={now - 60}").text  # 오래됐다
     for bad in ("abc", "", "-5", "9" * 30, str(now + 3600)):
         assert 'class="flash' not in user_client.get(f"{url}?notice=deleted&nt={bad}").text, bad
     r = user_client.post(f"/customers/{c.id}", data={"name": "고침"}, follow_redirects=True)
-    assert "저장했습니다." in r.text  # 방금 한 일의 알림은 보인다
+    assert "저장했어요." in r.text  # 방금 한 일의 알림은 보인다
     assert re.search(r'class="flash-x" href="/customers/%d"' % c.id, r.text)  # 닫기 링크는 notice 와 nt 를 모두 뺀다
 
 
@@ -652,7 +652,7 @@ def test_with_notice_adds_stamp_and_refresh_restamps():
 
 # ---- A7: 서버 재시작으로 중단된 AI 작업 ----
 
-RESTART = "서버가 다시 시작되어 작업이 중단되었습니다. 다시 시도해 주세요."
+RESTART = "서버가 다시 시작되어 작업이 중단되었어요. 다시 시도해 주세요."
 
 
 def test_stale_running_job_gets_its_own_error_kind(app, user_client, db):
@@ -678,7 +678,7 @@ def test_old_stale_rows_stored_as_unknown_read_the_same(app, admin_client, user_
 
     kim = db.query(User).filter_by(username="kim").one()
     admin = db.query(User).filter_by(username="admin").one()
-    job = AIJob(kind="activity_structure", status="failed", error_kind="unknown", error="서버가 재시작되어 중단되었습니다.", requester_id=kim.id,
+    job = AIJob(kind="activity_structure", status="failed", error_kind="unknown", error="서버가 재시작되어 중단되었어요.", requester_id=kim.id,
                 input={"raw_text": "메모"}, finished_at=datetime.now())
     db.add(job)
     db.commit()
@@ -692,7 +692,7 @@ def test_restart_message_everywhere_job_errors_show(app, db):
     from app import intake as intake_lib
     from app.models import AIJob
 
-    old = AIJob(kind="x", status="failed", error_kind="restart", error="서버가 재시작되어 중단되었습니다.")
+    old = AIJob(kind="x", status="failed", error_kind="restart", error="서버가 재시작되어 중단되었어요.")
     assert intake_lib.job_failure_message(old) == RESTART
     from app.research import ERROR_KINDS
 
@@ -766,7 +766,7 @@ def test_outline_slide_edit_uses_the_stamp(user_client, db, settings):
     other = user_client.post(f"{base}/slides/2", data={"kind": "bullets", "title": "다른 탭 제목", "_rev": stamp}, follow_redirects=False)
     assert other.status_code == 303
     r = user_client.post(f"{base}/slides/2", data={"kind": "bullets", "title": "내 제목", "bullets": "내 글머리", "_rev": stamp}, follow_redirects=False)
-    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었습니다" in r.text and "내 제목" in r.text and "내 글머리" in r.text
+    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었어요" in r.text and "내 제목" in r.text and "내 글머리" in r.text
     assert 'name="_force" value="1"' in r.text
     db.expire_all()
     assert db.get(Proposal, p.id).outline["slides"][2]["title"] == "다른 탭 제목" and title != "다른 탭 제목"

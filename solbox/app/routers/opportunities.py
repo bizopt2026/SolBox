@@ -249,7 +249,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
     period, team_raw = _analysis_params(db, period, team)
     running, _ = pipeline_tasks.find_jobs(db, period, team_raw)
     if running is None:
-        return Response("끝났습니다.", headers={"HX-Refresh": "true"})
+        return Response("끝났어요.", headers={"HX-Refresh": "true"})
     return render(request, "opportunities/_insight_job.html", job=running, period=period, team_raw=team_raw)
 
 
@@ -426,7 +426,7 @@ def decide_suggestion(
 ):
     """AI 제안 하나 [반영] (`apply`) 또는 [무시] (`dismiss`). 반영은 이력에 'AI 제안'과 근거를 남긴다."""
     if what not in ("apply", "dismiss"):
-        raise HTTPException(status_code=404, detail="없는 동작입니다.")
+        raise HTTPException(status_code=404, detail="없는 동작이에요.")
     opp = get_or_404(db, Opportunity, opportunity_id)
     code = oai.decide(db, opp, insight_id, sid, user.id, what == "apply")
     db.commit()
@@ -450,7 +450,7 @@ def review_progress(opportunity_id: int, request: Request, user: User = Depends(
     job = oai.pending_job(db, opp.id)
     if job is not None:
         return render(request, "opportunities/_ai_job.html", opp=opp, job=job)
-    return Response("분석이 끝났습니다.", headers={"HX-Refresh": "true"})
+    return Response("분석이 끝났어요.", headers={"HX-Refresh": "true"})
 
 
 @router.post("/{opportunity_id}/checks")
@@ -467,7 +467,7 @@ def toggle_check(
         if changed:
             db.commit()
     except ValueError:
-        raise HTTPException(status_code=400, detail="알 수 없는 확인 항목입니다.") from None
+        raise HTTPException(status_code=400, detail="알 수 없는 확인 항목이에요.") from None
     except IntegrityError:  # 다른 탭이 같은 항목을 방금 켰다: 이미 켜져 있으니 그대로 보인다
         db.rollback()
         changed = False

@@ -172,7 +172,7 @@ def _text(slide, name):
 
 def _cover_outline(**cover):
     o = sample_outline(8)
-    o["slides"][0] = {"kind": "cover", "title": "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감", "subtitle": "예산 편성 전에 효과를 확인합니다", **cover}
+    o["slides"][0] = {"kind": "cover", "title": "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감", "subtitle": "예산 편성 전에 효과를 확인해요", **cover}
     o["slides"][1] = {**o["slides"][1], "bullets": ["청사 2곳 실증", "설치 2주"]}
     return o
 
@@ -189,7 +189,7 @@ def test_cover_layout(tmp_path):
     assert len(_named(cover, "로고")) == 1 and len(_named(cover, "표지 그림")) == 1
     assert _text(cover, "고객 줄") == "한빛시청 귀중 · 공공청사 에너지 효율화"
     assert _text(cover, "표지 제목") == "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감"
-    assert _text(cover, "표지 요약") == "예산 편성 전에 효과를 확인합니다"
+    assert _text(cover, "표지 요약") == "예산 편성 전에 효과를 확인해요"
     assert [sh.text_frame.text for sh in _named(cover, "세 마디 값")] == ["2곳", "2주", "6월 전"]
     assert [sh.text_frame.text for sh in _named(cover, "세 마디 이름")] == ["실증 청사", "설치 기간", "결과 보고"]
     assert _text(cover, "날짜") == "제안일  2026. 12. 1." and _text(cover, "제안 부서") == "제안  kt engineering 에너지팀"
@@ -304,7 +304,7 @@ BODY = [{"kind": "bullets", "title": "범위", "bullets": ["청사 2곳 실증",
 
 def test_clean_cover_facts():
     facts = [{"value": " 2곳 ", "label": "실증 청사"}, {"value": "30%", "label": "절감"}, {"value": "6월 전", "label": "결과 보고"},
-             {"value": "", "label": "빈 값"}, {"value": "조달 등록", "label": "구매 방식이 아주 긴 이름입니다"}, {"value": "2주", "label": "설치"}]
+             {"value": "", "label": "빈 값"}, {"value": "조달 등록", "label": "구매 방식이 아주 긴 이름이에요"}, {"value": "2주", "label": "설치"}]
     out = clean_cover_facts(facts, BODY)
     assert out == [{"value": "2곳", "label": "실증 청사"}, {"value": "조달 등록", "label": "구매 방식이 아주"}, {"value": "2주", "label": "설치"}]
 
@@ -400,9 +400,9 @@ def test_series_colors_distinguishable(count):
 
 
 def test_summary_with_customer_name_kept(tmp_path):
-    o = _cover_outline(subtitle="한빛시청 청사 전력비를 실증으로 먼저 줄입니다")
+    o = _cover_outline(subtitle="한빛시청 청사 전력비를 실증으로 먼저 줄이에요")
     prs, _ = _build(tmp_path, o)
-    assert _text(prs.slides[0], "표지 요약") == "한빛시청 청사 전력비를 실증으로 먼저 줄입니다"
+    assert _text(prs.slides[0], "표지 요약") == "한빛시청 청사 전력비를 실증으로 먼저 줄이에요"
     for old in ("한빛시청", "한빛시청 · 2026.11", "한빛시청 · 2026. 11. 30.", "한빛시청 · 2026-11-30"):
         prs, _ = _build(tmp_path, _cover_outline(subtitle=old), name="o.pptx")
         assert not _named(prs.slides[0], "표지 요약"), old

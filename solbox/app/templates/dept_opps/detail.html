@@ -60,7 +60,7 @@
           <p class="muted" role="status">AI 추천을 만드는 중이에요 (보통 1분 안에). 끝나면 여기에 초안이 보여요.</p>
           {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
         {% else %}
-          {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 추천을 받지 못했습니다.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "AI 추천"으로 다시 시도하세요.</p>{% endif %}
+          {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 추천을 받지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "AI 추천"으로 다시 시도하세요.</p>{% endif %}
           {% if suggestions %}
           <p class="muted">AI 초안이에요. 이름이 짧아 짐작이니 확인한 뒤 "반영"하면 업셀링 후보로 저장돼요.</p>
           <ul class="rel-list dept-ai-list">

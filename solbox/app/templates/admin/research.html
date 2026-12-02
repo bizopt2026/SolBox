@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, confirm_link %}
 {% block title %}리서치 설정{% endblock %}
 {% block content %}
-{{ page_header("리서치 설정", crumbs=[("소스", none), ("리서치", "/research"), ("설정", none)], sub="매주 자동으로 조사할 주제와 실행 주기를 정합니다.") }}
+{{ page_header("리서치 설정", crumbs=[("소스", none), ("리서치", "/research"), ("설정", none)], sub="매주 자동으로 조사할 주제와 실행 주기를 정해요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 
@@ -11,8 +11,8 @@
 <section class="card stack">
   <h2>실행 주기</h2>
   <p class="next-run" id="next-run">{% if next_run %}<b>다음 자동 조사</b> {{ kdatetime(next_run) }} ({{ weekdays[next_run.weekday()] }}요일)
-    {% elif scheduler_off %}<span class="muted">이 서버는 설정 파일에서 예약 작업을 꺼 두어(scheduler_enabled = false) 자동 조사가 돌지 않습니다. "지금 조사"로 필요할 때 돌리세요.</span>
-    {% else %}<span class="muted">자동 실행이 꺼져 있어 예약된 조사가 없습니다.</span>{% endif %}</p>
+    {% elif scheduler_off %}<span class="muted">이 서버는 설정 파일에서 예약 작업을 꺼 두어(scheduler_enabled = false) 자동 조사가 돌지 않아요. "지금 조사"로 필요할 때 돌리세요.</span>
+    {% else %}<span class="muted">자동 실행이 꺼져 있어 예약된 조사가 없어요.</span>{% endif %}</p>
   <form method="post" action="/admin/research/schedule" class="row compact-form">
     <label class="check"><input type="checkbox" name="enabled" value="on" {% if schedule.enabled %}checked{% endif %}> 자동 실행</label>
     <label>요일
@@ -24,7 +24,7 @@
     <label>분 <input type="number" name="minute" min="0" max="59" value="{{ schedule.minute }}" required></label>
     <button type="submit" class="primary">저장</button>
   </form>
-  <p class="muted help">서버 PC의 현지 시각 기준입니다.</p>
+  <p class="muted help">서버 PC의 현지 시각 기준이에요.</p>
 </section>
 
 <section class="card stack">

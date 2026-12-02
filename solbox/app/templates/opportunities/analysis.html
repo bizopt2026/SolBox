@@ -61,7 +61,7 @@
     <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num">{{ t.won }} / {{ t.lost }}</td><td class="num">{{ pct(t.win_rate) }}</td>
       {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num">{{ t.stale }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="muted small">팀은 지금 담당의 팀으로 셉니다. 사람이 팀을 옮기면 그 사람의 옛 건도 함께 옮겨 갑니다.</p>
+  <p class="muted small">팀은 지금 담당의 팀으로 세요. 사람이 팀을 옮기면 그 사람의 옛 건도 함께 옮겨 가요.</p>
 </section>
 {% endif %}
 
@@ -77,15 +77,15 @@
   <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{{ ai_done.start }} ~ {{ ai_done.end }} 숫자 기준{% if ai_done.numbers_hash != s.numbers_hash %} · <b class="warn-text">그 뒤 숫자가 바뀌었어요. 다시 받기를 눌러 새로 받으세요.</b>{% endif %}</p>
   {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
   {% for key, title in (("highlights", "주목할 점"), ("causes", "원인 추정"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
-  {% elif not ai_job %}<p class="muted">위 숫자를 AI 가 읽고 주목할 점·원인 추정·권하는 행동을 정리합니다. AI 는 이 화면의 숫자만 쓰고, 결과는 초안입니다.</p>{% endif %}
+  {% elif not ai_job %}<p class="muted">위 숫자를 AI 가 읽고 주목할 점·원인 추정·권하는 행동을 정리해요. AI 는 이 화면의 숫자만 쓰고, 결과는 초안이에요.</p>{% endif %}
 </section>
 
-<details class="card stat-defs"><summary>숫자는 이렇게 셉니다</summary>
+<details class="card stat-defs"><summary>숫자는 이렇게 세요</summary>
   <ul>
-    <li><b>수주·실패</b>: 기간 안에 단계를 수주·실패로 바꾼 일의 수입니다. 실패한 건을 다시 열어 수주하면 둘 다 셉니다 (업무 보고와 같은 기준). 사유와 금액은 닫을 때의 값입니다.</li>
-    <li><b>수주율</b>: 기간 안에 닫은 일 중 수주의 비율 (보류는 넣지 않습니다).</li>
-    <li><b>평균 체류</b>: 기간 안에 그 단계를 떠난 건들이 그 단계에 머문 날의 평균(괄호는 중앙값). 단계 이력이 쌓이기 전 구간은 뺍니다.</li>
-    <li><b>다음 단계로 / 실패로</b>: 기간 안에 그 단계를 떠난 건 중 뒤 단계(협상은 수주)로 간 비율 / 실패로 간 비율. 나머지는 보류·되돌림입니다.</li>
+    <li><b>수주·실패</b>: 기간 안에 단계를 수주·실패로 바꾼 일의 수예요. 실패한 건을 다시 열어 수주하면 둘 다 세요 (업무 보고와 같은 기준). 사유와 금액은 닫을 때의 값이에요.</li>
+    <li><b>수주율</b>: 기간 안에 닫은 일 중 수주의 비율 (보류는 넣지 않아요).</li>
+    <li><b>평균 체류</b>: 기간 안에 그 단계를 떠난 건들이 그 단계에 머문 날의 평균(괄호는 중앙값). 단계 이력이 쌓이기 전 구간은 빼요.</li>
+    <li><b>다음 단계로 / 실패로</b>: 기간 안에 그 단계를 떠난 건 중 뒤 단계(협상은 수주)로 간 비율 / 실패로 간 비율. 나머지는 보류·되돌림이에요.</li>
     <li><b>지금 머무는 건</b>: 지금 그 단계에 있는 건이 들어온 지 지난 날의 평균.</li>
     <li><b>평균 수주 기간</b>: 기간 안에 수주한 건의 만든 날부터 수주한 날까지.</li>
     <li><b>팀</b>: 지금 담당의 팀.</li>

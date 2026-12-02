@@ -41,7 +41,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
 MEMO_REQUIRED = ui.FieldError("메모를 입력하세요.", "raw_text")
-BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있습니다."
+BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
 def read_memo(raw_text: str, memo_file: UploadFile | None) -> str:
@@ -345,9 +345,9 @@ DRAFT_KIND = "activity_structure"
 def _draft_job(db: Session, job_id: int, user: User) -> AIJob:
     job = get_or_404(db, AIJob, job_id)
     if job.kind != DRAFT_KIND:
-        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없어요.")
     if job.requester_id != user.id:
-        raise HTTPException(status_code=403, detail="본인이 요청한 초안만 볼 수 있습니다.")
+        raise HTTPException(status_code=403, detail="본인이 요청한 초안만 볼 수 있어요.")
     return job
 
 
@@ -452,7 +452,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
 def retry_draft(job_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     job = _draft_job(db, job_id, user)
     if job.status != "failed":
-        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있습니다.")
+        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있어요.")
     new = enqueue(db, DRAFT_KIND, dict(job.input or {}), user.id, job.priority)
     return RedirectResponse(f"/activities/draft/{new.id}", status_code=303)
 
@@ -563,7 +563,7 @@ def toggle_follow_up_by_index(
     """옛 주소: 열려 있던 화면이 순번으로 보내는 요청. 순번은 그 활동 기록 안의 위치(순서)로 행을 찾는다."""
     a = get_or_404(db, Activity, activity_id)
     if not 0 <= index < len(a.follow_ups):
-        raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없어요.")
     return _toggle(db, mirror, a.follow_ups[index], request)
 
 

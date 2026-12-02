@@ -19,9 +19,9 @@ PRESENT_FIELD = "business_types_present"  # 폼에 사업방식 칸이 실려 �
 AUTO_FIELD = "business_types_auto"  # 제안 만들기 폼: 사용자가 사업방식 칸을 직접 고치지 않았다 (비어 있으면 영업기회·BM 에서 가져온다)
 MEMO_FIELD = "bt_memo_"  # + 코드: 솔루션 폼의 방식별 메모 칸
 
-BAD_TYPE = ui.FieldError("알 수 없는 사업방식입니다. 목록에서 다시 골라 주세요.", "business_types")
-BAD_BM_TYPE = ui.FieldError("알 수 없는 사업방식입니다. 목록에서 다시 골라 주세요.", "business_type")
-MEMO_TOO_LONG = ui.FieldError(f"사업방식 메모는 {ontology.BUSINESS_TYPE_MEMO_MAX}자까지 쓸 수 있습니다.", "business_types")
+BAD_TYPE = ui.FieldError("알 수 없는 사업방식이에요. 목록에서 다시 골라 주세요.", "business_types")
+BAD_BM_TYPE = ui.FieldError("알 수 없는 사업방식이에요. 목록에서 다시 골라 주세요.", "business_type")
+MEMO_TOO_LONG = ui.FieldError(f"사업방식 메모는 {ontology.BUSINESS_TYPE_MEMO_MAX}자까지 쓸 수 있어요.", "business_types")
 
 
 class BTForm(NamedTuple):

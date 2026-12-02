@@ -37,7 +37,7 @@ def test_wait_detail_combines_expected_and_elapsed():
     now = datetime(2026, 11, 18, 12, 0, 0)
     class J:  # noqa: D401
         kind = "proposal_outline"; started_at = now - timedelta(seconds=35)
-    assert labels.wait_detail(J, now) == "(보통 2분 안에 끝납니다 · 35초 경과)"  # 구성안은 AI 검토까지 (베타 AI)
+    assert labels.wait_detail(J, now) == "(보통 2분 안에 끝나요 · 35초 경과)"  # 구성안은 AI 검토까지 (베타 AI)
     J.kind = "research_area"
     assert labels.wait_detail(J, now) == "(분야마다 1~2분 · 35초 경과)"
     J.kind = "nope"
@@ -57,13 +57,13 @@ def test_job_status_fragment_shows_expected_and_elapsed(user_client, db, monkeyp
     monkeypatch.setattr(labels, "datetime", FrozenDatetime)
     j = _job(db, "solution_draft", status="running", started_at=now - timedelta(seconds=35))
     html = user_client.get(f"/jobs/{j.id}/status").text
-    assert "AI가 작성 중입니다… (보통 30초 안에 끝납니다 · 35초 경과)" in html
+    assert "AI가 작성 중이에요… (보통 30초 안에 끝나요 · 35초 경과)" in html
 
 
 def test_pending_job_explains_the_queue(user_client, db):
-    """앞에 아무 작업이 없으면 "곧 시작합니다" (베타 사전 점검 2026-11-27: 앞이 비었는데 "앞 작업이 끝나면"이라고 했다). 앞이 있으면 test_generic_wait_text…"""
+    """앞에 아무 작업이 없으면 "곧 시작해요" (베타 사전 점검 2026-11-27: 앞이 비었는데 "앞 작업이 끝나면"이라고 했다). 앞이 있으면 test_generic_wait_text…"""
     j = _job(db)
-    assert "AI 대기 1번째 (곧 시작합니다)" in user_client.get(f"/jobs/{j.id}/status").text
+    assert "AI 대기 1번째 (곧 시작해요)" in user_client.get(f"/jobs/{j.id}/status").text
 
 
 def test_research_status_keeps_going_note_and_queue_hint(admin_client, user_client, db):
@@ -74,5 +74,5 @@ def test_research_status_keeps_going_note_and_queue_hint(admin_client, user_clie
     admin_client.post("/research/run")
     run = db.query(ResearchRun).one()
     html = user_client.get(f"/research/runs/{run.id}/status").text
-    assert "다른 화면으로 가도 조사는 계속 진행됩니다." in html
-    assert "AI 대기 1번째" in html and "앞 작업이 끝나면 시작합니다" in html
+    assert "다른 화면으로 가도 조사는 계속 진행돼요." in html
+    assert "AI 대기 1번째" in html and "앞 작업이 끝나면 시작해요" in html

@@ -41,8 +41,8 @@ REV_FIELD = "_rev"
 FORCE_FIELD = "_force"
 TOKEN_FIELD = "_tok"
 
-CHANGED_ELSEWHERE = "다른 곳에서 이 기록이 바뀌었습니다. 아래 내용은 저장하지 않았고, 쓰신 내용은 그대로 남겨 두었습니다."
-REPLACED = ("이 기록은 삭제되고 같은 번호로 새 기록이 만들어졌습니다. 다른 기록이므로 저장하지 않았고, 쓰신 내용은 그대로 남겨 두었습니다. "
+CHANGED_ELSEWHERE = "다른 곳에서 이 기록이 바뀌었어요. 아래 내용은 저장하지 않았고, 쓰신 내용은 그대로 남겨 두었어요."
+REPLACED = ("이 기록은 삭제되고 같은 번호로 새 기록이 만들어졌어요. 다른 기록이므로 저장하지 않았고, 쓰신 내용은 그대로 남겨 두었어요. "
             "필요한 내용은 복사해 두고 현재 기록을 확인해 주세요.")
 
 
@@ -118,10 +118,10 @@ class StaleWrite(HTTPException):
     """검사를 통과한 뒤 저장하는 사이에 다른 곳에서 같은 기록이 바뀌었다: 저장하지 않는다."""
 
     def __init__(self):
-        super().__init__(status_code=409, detail="저장하는 사이에 다른 곳에서 이 기록이 바뀌었습니다. 저장하지 않았으니 화면을 새로 열어 다시 고쳐 주세요.")
+        super().__init__(status_code=409, detail="저장하는 사이에 다른 곳에서 이 기록이 바뀌었어요. 저장하지 않았으니 화면을 새로 열어 다시 고쳐 주세요.")
 
 
-LOCK_BUSY_TEXT = "다른 사람이 저장하는 중이라 지금은 저장하지 못했습니다. 잠시 후 다시 시도해 주세요. 저장하지 않았으니 입력한 내용은 브라우저의 뒤로 가기로 다시 볼 수 있습니다."
+LOCK_BUSY_TEXT = "다른 사람이 저장하는 중이라 지금은 저장하지 못했어요. 잠시 후 다시 시도해 주세요. 저장하지 않았으니 입력한 내용은 브라우저의 뒤로 가기로 다시 볼 수 있어요."
 
 
 class WriteBusy(HTTPException):
@@ -574,7 +574,7 @@ class Once:
             if row is not None and url:
                 raise DuplicateSubmit(url)
             if row is not None and time.monotonic() > deadline:
-                raise HTTPException(status_code=409, detail="같은 내용을 처리하는 중입니다. 잠시 뒤 목록에서 확인해 주세요.")
+                raise HTTPException(status_code=409, detail="같은 내용을 처리하는 중이에요. 잠시 뒤 목록에서 확인해 주세요.")
             time.sleep(0.05)  # 처음 제출이 끝나길 기다린다 (실패해 표를 풀면 다음 바퀴에서 내가 차지한다)
 
     def _mine(self, db):
@@ -592,7 +592,7 @@ class Once:
             except OperationalError as e:  # 기록은 저장됐다: 표 글이 잠겨 못 적어도 응답은 보낸다 (표는 `keep` 이 다시 적어 본다)
                 if not is_busy_error(e):
                     raise
-                log.warning("폼 표 결과를 적지 못했습니다 (잠금)")
+                log.warning("폼 표 결과를 적지 못했어요 (잠금)")
         return response
 
     def keep(self) -> None:
@@ -606,7 +606,7 @@ class Once:
             except OperationalError as e:  # 잠겨 있으면 표는 그대로 둔다 (기록이 이미 있으므로 풀지 않는 쪽이 안전하다: 같은 표는 기다린 뒤 409)
                 if not is_busy_error(e):
                     raise
-                log.warning("폼 표를 끝내지 못했습니다 (잠금)")
+                log.warning("폼 표를 끝내지 못했어요 (잠금)")
 
     def release(self) -> None:
         if self.claimed and not self.finished:
@@ -619,7 +619,7 @@ class Once:
                     raise
                 with _ABANDONED_LOCK:
                     _ABANDONED.add((self.user_id, self.token))
-                log.warning("폼 표를 풀지 못했습니다 (잠금): 같은 표로 다시 내면 이어받습니다")
+                log.warning("폼 표를 풀지 못했어요 (잠금): 같은 표로 다시 내면 이어받아요")
             self.claimed = False
 
 

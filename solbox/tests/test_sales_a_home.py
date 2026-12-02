@@ -56,7 +56,7 @@ def test_card_team_and_all_views(user_client, db):
 def test_card_empty_mine_message(user_client, db):
     _world(db, n_mine=0)
     card = _card(user_client.get("/").text)
-    assert "멈춘 내 영업기회가 없습니다" in card
+    assert "멈춘 내 영업기회가 없어요" in card
 
 
 def test_card_shows_at_most_six_and_links_to_list(user_client, db):

@@ -12,8 +12,8 @@ from app.security import PASSWORD_RULE, current_user, hash_password, password_pr
 
 router = APIRouter(prefix="/account")
 
-WRONG_CURRENT = "현재 비밀번호가 맞지 않습니다."
-MISMATCH = "새 비밀번호와 확인이 서로 다릅니다."
+WRONG_CURRENT = "현재 비밀번호가 맞지 않아요."
+MISMATCH = "새 비밀번호와 확인이 서로 달라요."
 SAME_AS_CURRENT = "현재 비밀번호와 다른 비밀번호를 정해 주세요."
 
 
@@ -38,7 +38,7 @@ def save_contact(
     """제안서 마무리 장에 쓰는 연락처 (전화·이메일 등 한 줄). 비우면 이름만 쓴다."""
     value = " ".join(contact.split())
     if len(value) > MAX_CONTACT:
-        return _page(request, user, error=_field(f"연락처는 {MAX_CONTACT}자까지 쓸 수 있습니다.", "contact"), status_code=400)
+        return _page(request, user, error=_field(f"연락처는 {MAX_CONTACT}자까지 쓸 수 있어요.", "contact"), status_code=400)
     user.contact = value or None
     db.commit()
     return notices.redirect("/account", "saved")

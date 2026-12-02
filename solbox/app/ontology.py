@@ -38,11 +38,11 @@ STAGES = {  # 발굴 단계
 }
 # 발굴 단계의 뜻: 이 앱이 단계로 무엇을 하는지만 적는다 (설계 문서 docs/superpowers/specs/2026-11-18-solution-box-design.md 의 말을 따른다)
 STAGE_DESCRIPTIONS = {
-    "intake": "파트너에게서 받은 아이템을 처음 등록한 상태입니다.",
-    "tapping": "기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계입니다.",
-    "survey": "고객들이 실제로 필요로 하는지 조사하는 단계입니다.",
-    "boxed": "검토를 마쳐 제안에 바로 쓸 수 있는 상태입니다.",
-    "hold": "지금은 진행하지 않는 상태입니다. 제안 후보에는 자동으로 들어가지 않고, 제안 건에서 직접 더할 때만 후보가 됩니다.",
+    "intake": "파트너에게서 받은 아이템을 처음 등록한 상태예요.",
+    "tapping": "기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요.",
+    "survey": "고객들이 실제로 필요로 하는지 조사하는 단계예요.",
+    "boxed": "검토를 마쳐 제안에 바로 쓸 수 있는 상태예요.",
+    "hold": "지금은 진행하지 않는 상태예요. 제안 후보에는 자동으로 들어가지 않고, 제안 건에서 직접 더할 때만 후보가 돼요.",
 }
 STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
@@ -229,20 +229,20 @@ JOB_EXPECTED = {
 }
 
 ERROR_KINDS = {
-    "not_installed": "Claude CLI가 설치되어 있지 않습니다. 서버에 설치되어 있는지 확인해 주세요.",
-    "auth": "Claude 로그인이 필요합니다. 서버에서 Claude에 다시 로그인해 주세요.",
-    "limit": "Claude 사용 한도에 도달했습니다. 잠시 뒤에 다시 시도해 주세요.",
-    "network": "네트워크 연결에 문제가 있습니다. 연결을 확인한 뒤 다시 시도해 주세요.",
-    "timeout": "제한 시간 안에 작업이 끝나지 않았습니다. 잠시 뒤에 다시 시도해 주세요.",
-    "bad_output": "AI가 예상하지 못한 형식으로 답했습니다. 다시 시도해 주세요.",
-    "restart": "서버가 다시 시작되어 작업이 중단되었습니다. 다시 시도해 주세요.",
-    "unknown": "알 수 없는 오류가 발생했습니다. 잠시 뒤에 다시 시도해 주세요.",
+    "not_installed": "Claude CLI가 설치되어 있지 않아요. 서버에 설치되어 있는지 확인해 주세요.",
+    "auth": "Claude 로그인이 필요해요. 서버에서 Claude에 다시 로그인해 주세요.",
+    "limit": "Claude 사용 한도에 도달했어요. 잠시 뒤에 다시 시도해 주세요.",
+    "network": "네트워크 연결에 문제가 있어요. 연결을 확인한 뒤 다시 시도해 주세요.",
+    "timeout": "제한 시간 안에 작업이 끝나지 않았어요. 잠시 뒤에 다시 시도해 주세요.",
+    "bad_output": "AI가 예상하지 못한 형식으로 답했어요. 다시 시도해 주세요.",
+    "restart": "서버가 다시 시작되어 작업이 중단되었어요. 다시 시도해 주세요.",
+    "unknown": "알 수 없는 오류가 발생했어요. 잠시 뒤에 다시 시도해 주세요.",
 }
-RESTART_ERROR_TEXT = "서버가 재시작되어 중단되었습니다."  # 옛 중단 작업은 오류 종류 unknown 에 이 글이 적혀 있다 (행은 고쳐 쓰지 않고 화면에서 같은 안내로 읽는다)
+RESTART_ERROR_TEXT = "서버가 재시작되어 중단되었어요."  # 옛 중단 작업은 오류 종류 unknown 에 이 글이 적혀 있다 (행은 고쳐 쓰지 않고 화면에서 같은 안내로 읽는다)
 
 # AI 작업 처리기가 꺼진 서버: 대기 중인 작업은 시작되지 않는다. 화면은 계속 다시 불러오지 않고 이 안내를 보인다.
 AI_OFF_STATUS = "AI 꺼짐"
-AI_OFF_NOTICE = "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않습니다. 관리자에게 문의하세요."
+AI_OFF_NOTICE = "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의하세요."
 # AI 를 쓰는 동작 곁에 보이는 한 줄 (상단 줄의 AI 상태와 같은 값에서 정한다: main.ai_gate). 상태 코드 → (이유, 올리기에서 일어나는 일)
 AI_BLOCK_REASONS = {
     "off": "AI 작업 처리기가 꺼져 있어요",
@@ -258,8 +258,8 @@ AI_BLOCK_UPLOAD = {
 # 확인 항목의 종류: 근거 문제 / 확인할 점 (저장된 값이 아니라 문구에서 가려낸다. app/checks.py)
 CHECK_KINDS = {"evidence": "근거 문제", "decide": "확인할 점"}
 CHECK_KIND_DESCRIPTIONS = {
-    "evidence": "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목입니다. 링크를 열어 직접 확인하세요.",
-    "decide": "수치·범위처럼 사람이 정하거나 맞는지 확인해야 하는 항목입니다.",
+    "evidence": "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인하세요.",
+    "decide": "수치·범위처럼 사람이 정하거나 맞는지 확인해야 하는 항목이에요.",
 }
 
 OPPORTUNITY_STAGES = {  # 영업기회 단계 (순서 강제 없음: 어디서 어디로든 바꿀 수 있다)
@@ -271,12 +271,12 @@ OPPORTUNITY_STAGES = {  # 영업기회 단계 (순서 강제 없음: 어디서 �
     "hold": "보류",
 }
 OPPORTUNITY_STAGE_DESCRIPTIONS = {
-    "discovery": "고객 니즈를 확인하며 영업기회를 찾는 단계입니다.",
-    "proposing": "고객에게 제안을 내고 답을 기다리는 단계입니다.",
-    "negotiating": "금액·범위 같은 조건을 고객과 조율하는 단계입니다.",
-    "won": "수주한 상태입니다. 이어서 프로젝트를 만들거나 기존 프로젝트에 이을 수 있습니다.",
-    "lost": "수주하지 못하고 끝난 상태입니다.",
-    "hold": "지금은 진행하지 않고 멈춘 상태입니다.",
+    "discovery": "고객 니즈를 확인하며 영업기회를 찾는 단계예요.",
+    "proposing": "고객에게 제안을 내고 답을 기다리는 단계예요.",
+    "negotiating": "금액·범위 같은 조건을 고객과 조율하는 단계예요.",
+    "won": "수주한 상태예요. 이어서 프로젝트를 만들거나 기존 프로젝트에 이을 수 있어요.",
+    "lost": "수주하지 못하고 끝난 상태예요.",
+    "hold": "지금은 진행하지 않고 멈춘 상태예요.",
 }
 OPPORTUNITY_STAGE_DEFAULT = "discovery"
 OPPORTUNITY_STAGE_WON = "won"
@@ -353,11 +353,11 @@ BM_OP_STATUSES = {"running": "운영 중", "expanding": "확대", "shrinking": "
 BM_DEV_STAGES = {"idea": "아이디어", "review": "검토", "pilot": "파일럿", "launch": "사업화", "dropped": "중단"}
 BM_DEV_STAGE_DEFAULT = "idea"
 BM_DEV_STAGE_DESCRIPTIONS = {
-    "idea": "AI 안이나 직접 쓴 생각을 모으는 단계입니다.",
-    "review": "솔루션 조합·사업방식·대상 고객을 따져 보는 단계입니다.",
-    "pilot": "고객 한두 곳과 시범으로 해 보는 단계입니다.",
-    "launch": "사업으로 굳힌 상태입니다. 사업 모델로 옮겨 영업에 쓸 수 있습니다.",
-    "dropped": "더 진행하지 않기로 한 상태입니다.",
+    "idea": "AI 안이나 직접 쓴 생각을 모으는 단계예요.",
+    "review": "솔루션 조합·사업방식·대상 고객을 따져 보는 단계예요.",
+    "pilot": "고객 한두 곳과 시범으로 해 보는 단계예요.",
+    "launch": "사업으로 굳힌 상태예요. 사업 모델로 옮겨 영업에 쓸 수 있어요.",
+    "dropped": "더 진행하지 않기로 한 상태예요.",
 }
 BM_DEV_FLOW = ("idea", "review", "pilot", "launch")
 BM_TRACKED_FIELDS = ("kind", "dev_stage", "op_status")  # 바뀌면 bm_changes 에 남는 칸 (2026-12-02): 사업화·사업 모델로 옮긴 때를 되짚는다
@@ -465,7 +465,7 @@ ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화�
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
-AI_GENERATED_HELP = "올리기로 AI 가 정리했거나 리서치 보고서에서 AI 가 제안해 만든 기록입니다. 사람이 확인하기 전의 내용일 수 있습니다"
+AI_GENERATED_HELP = "올리기로 AI 가 정리했거나 리서치 보고서에서 AI 가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
 AI_GENERATED_ORIGINS = (ORIGIN_INTAKE, ORIGIN_RESEARCH)
 
 
@@ -778,7 +778,7 @@ _TYPE_LIST = [
         props={"name": "프로젝트명", "customer": "고객", "description": "설명", "period": "기간", "status": "상태", "memo": "메모",
                "bm": "BM", "opportunity": "영업기회"},
         physical={"fk_column": "business_id", "link_table": "activity_businesses"},
-        description="특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 됩니다",
+        description="특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요",
     ),
     ObjectType(
         "opportunity", "영업기회", "핵심", "Opportunity", "opportunities", "/opportunities", "/opportunities/{id}",
@@ -787,7 +787,7 @@ _TYPE_LIST = [
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자"},
-        description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 됩니다",
+        description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
     ObjectType(
         "dept_opportunity", "사업부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
@@ -796,13 +796,13 @@ _TYPE_LIST = [
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
                "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "업셀링 후보 솔루션", "activities": "활동 기록"},
-        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾습니다",
+        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
     ),
     ObjectType(
         "bm", "BM", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
-        description="사업 모델. 고객에 묶이지 않는 사업의 틀입니다. 사업 모델(소스)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것입니다",
+        description="사업 모델. 고객에 묶이지 않는 사업의 틀이에요. 사업 모델(소스)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것이에요",
     ),
     ObjectType(
         "activity", "활동 기록", "핵심", "Activity", "activities", "/activities", "/activities/{id}",
@@ -830,7 +830,7 @@ _TYPE_LIST = [
         mirror_dir_format="strategies/", nav="사업 방향", nav_group="planning",
         props={"title": "제목", "body": "내용", "consensus": "합의 내용", "instructions": "AI 지침", "period": "기간", "status": "상태",
                "initiatives": "과제", "files": "자료"},
-        description="팀이 합의한 사업개발 방향. 합의 내용이 다른 기록을 재는 잣대가 됩니다",
+        description="팀이 합의한 사업개발 방향. 합의 내용이 다른 기록을 재는 잣대가 돼요",
     ),
     ObjectType(
         "initiative", "과제", "핵심", "Initiative", "initiatives", "/initiatives", "/initiatives/{id}", "initiatives/{id}.md",
@@ -838,19 +838,19 @@ _TYPE_LIST = [
         props={"title": "제목", "kind": "종류", "status": "상태", "owner": "담당", "due": "기한", "strategy": "사업 방향",
                "description": "설명", "instructions": "AI 지침", "progress": "진행 메모", "solutions": "솔루션", "partners": "파트너",
                "customers": "고객", "opportunities": "영업기회", "projects": "프로젝트", "bms": "신규 사업", "files": "자료"},
-        description="이슈나 개별 과제 한 건. 담당·기한·상태를 두고 솔루션·영업기회 같은 기록과 잇습니다",
+        description="이슈나 개별 과제 한 건. 담당·기한·상태를 두고 솔루션·영업기회 같은 기록과 이어요",
     ),
     ObjectType(
         "contact", "담당자", "부속", "Contact", "contacts", None, "/contacts/{id}",
         props={"name": "이름", "title": "직함", "role": "역할", "phone": "휴대폰", "office_phone": "사무실 전화", "email": "이메일", "note": "메모",
                "customer": "고객", "partner": "파트너", "opportunities": "영업기회", "origin": "유래", "activities": "참석한 활동 기록"},
-        description="고객·파트너의 담당자 한 사람. 역할(의사결정자·실무자·영향자)을 두고 영업기회에 잇습니다",
+        description="고객·파트너의 담당자 한 사람. 역할(의사결정자·실무자·영향자)을 두고 영업기회에 이어요",
     ),
     ObjectType(
         "workspace_file", "공간 자료", "부속", "WorkspaceFile", "workspace_files",
         mirror_path="workspaces/{owner}/{owner_id}/files/{id}-{name}.md", mirror_dir_format="workspaces/{owner}/{owner_id}/files/",
         props={"original_name": "파일 이름", "extract_status": "글 추출 상태", "size": "크기"},
-        description="사업 방향·과제 공간에 올린 파일. 글을 뽑아 두어 AI 가 읽을 수 있습니다",
+        description="사업 방향·과제 공간에 올린 파일. 글을 뽑아 두어 AI 가 읽을 수 있어요",
     ),
     ObjectType("report_item", "보고 계획 항목", "부속", "ReportPlanItem", "report_plan_items", parent=("report", "report_id"),
                props={"task": "할 일", "owner": "담당", "due": "기한", "result": "결과"}),
@@ -859,7 +859,7 @@ _TYPE_LIST = [
         mirror_path="solutions/{solution_id}/files/{id}-{name}.md", mirror_dir_format="solutions/{solution_id}/files/",
         parent=("solution", "solution_id"),
         props={"original_name": "파일 이름", "kind": "자료 종류", "extract_status": "글 추출 상태", "size": "크기"},
-        description="솔루션에 붙여 올린 소개·스펙·관련 파일. 글을 뽑아 두어 AI 가 읽을 수 있습니다",
+        description="솔루션에 붙여 올린 소개·스펙·관련 파일. 글을 뽑아 두어 AI 가 읽을 수 있어요",
     ),
     ObjectType("solution_field", "솔루션 분야", "부속", "SolutionField", "solution_fields", "/admin/solution-fields",
                props={"name": "이름", "sort_order": "순서", "active": "사용 여부", "solutions": "솔루션"},
@@ -870,7 +870,7 @@ _TYPE_LIST = [
     ObjectType("customer_need", TERMS["customer_need"], "부속", "CustomerNeed", "customer_needs", "/needs", "/needs/{id}",
                nav="고객니즈", nav_group="source",
                props={"customer": "고객", "content": "내용", "opportunity": "영업기회", "status": "상태", "field": "분야", "memo": "메모", "activity": "나온 곳"},
-               description="고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가하고, 상태와 분야로 챙기며 영업기회로 묶습니다"),
+               description="고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가하고, 상태와 분야로 챙기며 영업기회로 묶어요"),
     ObjectType("direction", "제안 방향", "부속", embedded_in="proposals.directions",
                props={"title": "제목", "summary": "한 줄 소개", "solutions": "솔루션", "rationale": "근거", "effects": "기대 효과", "business_type": "사업방식"}),
     ObjectType("slide", "구성안 장", "부속", embedded_in="proposals.outline",
@@ -1710,61 +1710,61 @@ def proposal_candidate_rule_text() -> str:
 # ---- 영업기회·BM 행위 조건 (조건 코드는 app/opportunities.py, 화면 안내 글은 여기 한 곳) ----
 OPPORTUNITY_RULES = {
     "bundle": "묶을 수 있는 니즈: 이 영업기회의 고객에 연결된 니즈 중 아직 다른 영업기회에 묶이지 않은 것",
-    "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나옵니다",
-    "convert": "프로젝트로 전환: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있습니다",
-    "delete": "삭제하면 묶은 니즈는 풀리고(니즈는 남습니다) 제안 건의 연결은 비워집니다. 프로젝트는 지워지지 않습니다",
-    "bm_delete": "프로젝트·영업기회가 따르거나 다수 고객 제안 건이 신규 사업으로 삼은 BM 은 삭제할 수 없습니다",
+    "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",
+    "convert": "프로젝트로 전환: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
+    "delete": "삭제하면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
+    "bm_delete": "프로젝트·영업기회가 따르거나 다수 고객 제안 건이 신규 사업으로 삼은 BM 은 삭제할 수 없어요",
 }
 
 
-REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워집니다 (항목 글은 남습니다)."
-# ---- 삭제 확인 화면의 "지우면 이렇게 됩니다" (각 삭제 라우터의 규칙을 그대로 옮겨 적은 것. 확인 화면 `routers/confirm.py` 가 읽는다) ----
+REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워져요 (항목 글은 남아요)."
+# ---- 삭제 확인 화면의 "지우면 이렇게 돼요" (각 삭제 라우터의 규칙을 그대로 옮겨 적은 것. 확인 화면 `routers/confirm.py` 가 읽는다) ----
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
-    "solution": ("올린 자료 파일과 지식 사본, 발굴 단계 이력이 함께 지워집니다.",
-                 "이 솔루션이 적힌 활동 기록·BM·영업기회·제안 건의 연결이 풀립니다 (그 기록들은 남습니다)."),
-    "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워집니다.",
-                "같은 회사로 이은 고객 연결이 풀립니다 (고객 기록은 남습니다).",
-                "활동 기록과의 연결이 풀립니다."),
-    "customer": ("고객 니즈 줄은 남고 고객 연결만 풀립니다 (적힌 고객 이름은 그대로).",
-                 "다수 고객 제안 건에 붙은 것이 빠집니다 (제안 건은 남습니다).",
-                 "같은 회사로 이은 파트너 연결이 풀립니다 (파트너 기록은 남습니다).",
+    "solution": ("올린 자료 파일과 지식 사본, 발굴 단계 이력이 함께 지워져요.",
+                 "이 솔루션이 적힌 활동 기록·BM·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
+    "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워져요.",
+                "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
+                "활동 기록과의 연결이 풀려요."),
+    "customer": ("고객 니즈 줄은 남고 고객 연결만 풀려요 (적힌 고객 이름은 그대로).",
+                 "다수 고객 제안 건에 붙은 것이 빠져요 (제안 건은 남아요).",
+                 "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
-    "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워집니다.", "활동 기록과의 연결이 풀립니다 (활동 기록은 남습니다).", REPORT_PLAN_LINK_EFFECT),
-    "bm": ("솔루션과의 연결이 풀립니다 (솔루션은 남습니다).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워집니다."),
-    "customer_need": ("이 니즈 한 줄과 상태 이력이 지워집니다. 묶여 있던 영업기회에서도 빠집니다 (영업기회는 남습니다).",
-                      "나온 활동 기록과 고객 기록은 그대로입니다."),
+    "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
+    "bm": ("솔루션과의 연결이 풀려요 (솔루션은 남아요).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워져요."),
+    "customer_need": ("이 니즈 한 줄과 상태 이력이 지워져요. 묶여 있던 영업기회에서도 빠져요 (영업기회는 남아요).",
+                      "나온 활동 기록과 고객 기록은 그대로예요."),
     "opportunity": (OPPORTUNITY_RULES["delete"] + ".", REPORT_PLAN_LINK_EFFECT),
-    "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남습니다.",
-                 "연결된 솔루션·고객·파트너·프로젝트는 남습니다.",
-                 "이 기록을 만든 올린 원본 파일은 남습니다."),
-    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워집니다.", "대상 고객(붙인 고객)·신규 사업(BM)·솔루션 기록은 남습니다."),
-    "solution_file": ("올린 자료 파일이 지워지고 지식 사본에서도 빠집니다.", "솔루션 기록은 남습니다."),
-    "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 뺍니다.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
-    "intake_discard": ("정리안은 버려지고 저장되지 않습니다 (아무 기록도 만들어지지 않습니다).", "올린 원본 파일은 남습니다."),
-    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워집니다.", "보고서에서 등록한 솔루션은 남고 유래 표시만 비워집니다."),
-    "solution_field": ("이 분야는 목록에서 사라집니다 (쓰는 솔루션이 없을 때만 지울 수 있습니다).",),
-    "research_topic": ("이 주제는 다음 조사부터 빠집니다. 이미 끝난 조사 결과는 남습니다.",),
-    "contact": ("이 담당자와 이어진 영업기회의 연결만 풀립니다 (영업기회는 남습니다).",),
-    "team": ("이 팀 사람은 \"팀 없음\" 이 됩니다 (계정은 그대로입니다).", "영업기회와 담당은 그대로입니다."),
-    "outline_slide": ("이 슬라이드의 내용이 지워집니다.", "이미 만든 제안서 파일은 그대로이고, 다시 만들 때 반영됩니다."),
-    "strategy": ("이 방향의 과제는 남고 \"사업 방향\" 칸만 비워집니다.", "올린 자료 파일과 대화가 함께 지워집니다."),
-    "initiative": ("올린 자료 파일과 대화가 함께 지워집니다.", "연결된 솔루션·파트너·고객·영업기회·프로젝트는 남습니다."),
-    "cowork_thread": ("이 대화의 메시지와 AI 제안이 함께 지워집니다.", "이미 반영한 제안으로 바뀐 기록 값과 변경 이력은 그대로입니다."),
-    "workspace_file": ("올린 자료 파일이 지워지고 지식 사본에서도 빠집니다.", "사업 방향·과제 기록은 남습니다."),
-    "report": ("이 보고의 계획 항목·계획 대화와 만든 보고서 파일이 함께 지워집니다.",
-               "이 보고가 점검한 지난 계획 항목은 남고 점검한 보고 표시만 비워집니다.",
-               "이 보고의 계획에서 다음 보고로 넘어간 줄은 남고 \"지난 계획\" 표시만 비워집니다.",
-               "활동 기록·고객·영업기회 같은 팀 기록은 그대로입니다."),
+    "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남아요.",
+                 "연결된 솔루션·고객·파트너·프로젝트는 남아요.",
+                 "이 기록을 만든 올린 원본 파일은 남아요."),
+    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(붙인 고객)·신규 사업(BM)·솔루션 기록은 남아요."),
+    "solution_file": ("올린 자료 파일이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
+    "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
+    "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
+    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "보고서에서 등록한 솔루션은 남고 유래 표시만 비워져요."),
+    "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),
+    "research_topic": ("이 주제는 다음 조사부터 빠져요. 이미 끝난 조사 결과는 남아요.",),
+    "contact": ("이 담당자와 이어진 영업기회의 연결만 풀려요 (영업기회는 남아요).",),
+    "team": ("이 팀 사람은 \"팀 없음\" 이 돼요 (계정은 그대로예요).", "영업기회와 담당은 그대로예요."),
+    "outline_slide": ("이 슬라이드의 내용이 지워져요.", "이미 만든 제안서 파일은 그대로이고, 다시 만들 때 반영돼요."),
+    "strategy": ("이 방향의 과제는 남고 \"사업 방향\" 칸만 비워져요.", "올린 자료 파일과 대화가 함께 지워져요."),
+    "initiative": ("올린 자료 파일과 대화가 함께 지워져요.", "연결된 솔루션·파트너·고객·영업기회·프로젝트는 남아요."),
+    "cowork_thread": ("이 대화의 메시지와 AI 제안이 함께 지워져요.", "이미 반영한 제안으로 바뀐 기록 값과 변경 이력은 그대로예요."),
+    "workspace_file": ("올린 자료 파일이 지워지고 지식 사본에서도 빠져요.", "사업 방향·과제 기록은 남아요."),
+    "report": ("이 보고의 계획 항목·계획 대화와 만든 보고서 파일이 함께 지워져요.",
+               "이 보고가 점검한 지난 계획 항목은 남고 점검한 보고 표시만 비워져요.",
+               "이 보고의 계획에서 다음 보고로 넘어간 줄은 남고 \"지난 계획\" 표시만 비워져요.",
+               "활동 기록·고객·영업기회 같은 팀 기록은 그대로예요."),
 }
 
 
-# 지우기 확인 화면의 "연결이 끊깁니다" 건수: 유형 -> (끊기는 연결 [(보이는 이름, 관계 키, 도착 유형)], 함께 지워지는 줄 [(이름, 관계 키, 도착 유형)],
+# 지우기 확인 화면의 "연결이 끊겨요" 건수: 유형 -> (끊기는 연결 [(보이는 이름, 관계 키, 도착 유형)], 함께 지워지는 줄 [(이름, 관계 키, 도착 유형)],
 # 제안 건 안에 들어 있는 경우의 문장 [(관계 키, 문장 틀 "{n}")]). 건수는 relations.link_counts 로 센다 (지우는 규칙은 바꾸지 않고 알려 주기만 한다).
 DELETE_IMPACT: dict[str, dict] = {
     "solution": {"cut": (("영업기회", "R28", "opportunity"), ("BM", "R33", "bm"), ("활동 기록", "R4", "activity")),
-                 "inside": (("R14", "제안 건 {n}건의 방향에 이 솔루션이 들어 있습니다."),)},
+                 "inside": (("R14", "제안 건 {n}건의 방향에 이 솔루션이 들어 있어요."),)},
     "partner": {"cut": (("솔루션의 파트너 칸", "R1", "solution"), ("활동 기록", "R7", "activity"), ("같은 회사 고객", "R25", "customer")),
-                "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없습니다" 뒤에 "담당자가 함께 지워집니다"가 나왔다)
+                "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없어요" 뒤에 "담당자가 함께 지워져요"가 나왔다)
     "customer": {"cut": (("활동 기록", "R5", "activity"), ("고객 니즈", "R10", "customer_need"), ("같은 회사 파트너", "R25", "partner"),
                          ("다수 고객 제안 건", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
                  "gone": (("담당자", "R50", "contact"),)},
@@ -1798,9 +1798,9 @@ PROPOSAL_CHAT_STARTERS: tuple[str, ...] = (
 
 # 연결을 이르는 말 (화면의 "이야기된 / 검토한 / 제안된" 이름이 같은 뜻으로 쓰이도록 도움말이 풀어 준다)
 RELATION_WORDS: tuple[tuple[str, str], ...] = (
-    ("이야기된", "활동 기록(미팅·통화 메모)에서 언급된 것입니다."),
-    ("검토한", "영업기회에서 고객 니즈에 맞춰 검토한 것입니다."),
-    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것입니다 (제안 건 화면에서는 \"선택한 방향의 솔루션\"으로 보입니다)."),
+    ("이야기된", "활동 기록(미팅·통화 메모)에서 언급된 것이에요."),
+    ("검토한", "영업기회에서 고객 니즈에 맞춰 검토한 것이에요."),
+    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"선택한 방향의 솔루션\"으로 보여요)."),
 )
 
 
@@ -1830,12 +1830,12 @@ SLIDE_VARIANTS: dict[str, dict[str, str]] = {
     "closing": {"dark": "짙은 마무리"},
 }
 SLIDE_VARIANT_HELP = {
-    "icon_cards": "항목 3~5개, 한 줄에 `이름: 설명`, 아이콘 줄과 순서를 맞춥니다",
+    "icon_cards": "항목 3~5개, 한 줄에 `이름: 설명`, 아이콘 줄과 순서를 맞춰요",
     "summary_flow": "정확히 3줄 (`과제: …`, `제안: …`, `효과: …`), 아래 숫자 띠는 표지 핵심 세 마디",
     "risk_cards": "왼쪽에 위험 이름, 오른쪽에 같은 순서로 대응 (2~4쌍)",
     "comparison": "열 3~4개(첫 열 항목, 둘째 열 우리 제안), 칸에 ✓·✗ 또는 짧은 값, 행 2~7개",
-    "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춥니다",
-    "hex": "핵심 수치 2~4개, 아이콘 줄과 순서를 맞춥니다",
+    "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춰요",
+    "hex": "핵심 수치 2~4개, 아이콘 줄과 순서를 맞춰요",
     "ring": "도식 종류가 중심과 주변(hub)이고 항목이 정확히 4개일 때",
 }
 DEFAULT_SECTIONS = ("과제", "제안", "실행", "효과", "왜 우리인가")

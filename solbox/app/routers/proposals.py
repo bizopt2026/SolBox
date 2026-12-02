@@ -39,21 +39,21 @@ router = APIRouter(prefix="/proposals")
 CUSTOMER_REQUIRED = ui.FieldError("고객을 선택하세요.", "customer_id")
 TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택하세요 (특정 고객 / 다수 고객).", "target_kind")
 GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력하세요 (예: 전국 지자체).", "group_name")
-GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있습니다.", "group_name")
-GROUP_CUSTOMER_INVALID = ui.FieldError("붙일 고객 중 등록되지 않은 고객이 있습니다. 목록에서 다시 골라 주세요.", "group_customer_ids")
-GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없습니다. 목록에서 다시 골라 주세요.", "bm_id")
-PROJECT_MISMATCH = "선택한 고객의 프로젝트가 아닙니다."
+GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
+GROUP_CUSTOMER_INVALID = ui.FieldError("붙일 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
+GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다시 골라 주세요.", "bm_id")
+PROJECT_MISMATCH = "선택한 고객의 프로젝트가 아니에요."
 OPPORTUNITY_MISMATCH = opps.OPPORTUNITY_MISMATCH
 NO_DIRECTION = "먼저 제안 방향을 선택하세요."
 EMPTY_MESSAGE = "메시지를 입력하세요."
 MAX_MESSAGE, MAX_INSTRUCTION, MAX_MEMO = 4000, 500, 2000
-TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있습니다."
-TOO_LONG_INSTRUCTION = f"추가 지시는 {MAX_INSTRUCTION}자까지 쓸 수 있습니다."
-TOO_LONG_MEMO = f"요청 메모는 {MAX_MEMO}자까지 쓸 수 있습니다."
+TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
+TOO_LONG_INSTRUCTION = f"추가 지시는 {MAX_INSTRUCTION}자까지 쓸 수 있어요."
+TOO_LONG_MEMO = f"요청 메모는 {MAX_MEMO}자까지 쓸 수 있어요."
 DECK_BUSY = "AI 작업이 끝난 뒤 생성하세요."
-DECK_FAILED = "PPT 파일을 만들지 못했습니다."
-DECK_FAILED_LOCKED = "PPT 파일을 만들지 못했습니다. 파일이 다른 프로그램(PowerPoint, 백신 검사 등)에 잡혀 있어 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."
-DECK_FAILED_DISK = "PPT 파일을 만들지 못했습니다. 데이터 폴더에 파일을 쓸 수 없어요 (디스크 공간이나 폴더 권한을 확인해 주세요)."
+DECK_FAILED = "PPT 파일을 만들지 못했어요."
+DECK_FAILED_LOCKED = "PPT 파일을 만들지 못했어요. 파일이 다른 프로그램(PowerPoint, 백신 검사 등)에 잡혀 있어 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."
+DECK_FAILED_DISK = "PPT 파일을 만들지 못했어요. 데이터 폴더에 파일을 쓸 수 없어요 (디스크 공간이나 폴더 권한을 확인해 주세요)."
 
 
 def deck_failure_text(exc: BaseException) -> str:
@@ -191,9 +191,9 @@ def new_form(
         form["request_memo"] = f"{focus.name} 중심으로 제안"
         if focus.stage == ontology.STAGE_HOLD:
             form["extra_solution_ids"] = [focus.id]
-            note = f"'{focus.name}' 은 {ontology.STAGES[ontology.STAGE_HOLD]} 단계라 아래 \"직접 추가\" 칸에서 미리 골라 두었습니다. 요청 메모에도 중심으로 적었습니다."
+            note = f"'{focus.name}' 은 {ontology.STAGES[ontology.STAGE_HOLD]} 단계라 아래 \"직접 추가\" 칸에서 미리 골라 두었어요. 요청 메모에도 중심으로 적었어요."
         else:
-            note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었습니다 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI 가 방향을 만들 때 메모를 참고합니다."
+            note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었어요 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI 가 방향을 만들 때 메모를 참고해요."
     oid = _parse_id(opportunity_id)
     opp = db.get(Opportunity, oid) if oid is not None else None
     if opp is not None and (not customer_id.strip() or customer_id.strip() == str(opp.customer_id)):
@@ -333,11 +333,11 @@ def status(
 ):
     proposal = db.get(Proposal, proposal_id)
     if proposal is None:  # 그 사이 지워졌다. 조회를 멈추고 목록으로 보낸다.
-        return Response("제안 건이 없습니다.", headers={"HX-Redirect": "/proposals"})
+        return Response("제안 건이 없어요.", headers={"HX-Redirect": "/proposals"})
     job = proposal.active_job
     if job is not None and job.status in ontology.JOB_ACTIVE:
         return render(request, "proposals/_status.html", proposal=proposal, job=job, position=_position(db, proposal), poll=True)
-    return Response("작업이 끝났습니다.", headers={"HX-Redirect": f"/proposals/{proposal.id}"})
+    return Response("작업이 끝났어요.", headers={"HX-Redirect": f"/proposals/{proposal.id}"})
 
 
 @router.get("/{proposal_id}/progress")
@@ -348,12 +348,12 @@ def progress(
     """구역 안 진행 상자 조각 (`_job_box.html`). 그 구역의 작업이 끝나면 쪽을 새로 고쳐(HX-Refresh) 새 결과를 보인다."""
     proposal = db.get(Proposal, proposal_id)
     if proposal is None:
-        return Response("제안 건이 없습니다.", headers={"HX-Redirect": "/proposals"})
+        return Response("제안 건이 없어요.", headers={"HX-Redirect": "/proposals"})
     section = section if section in ("outline", "directions") else "outline"
     job = proposal.active_job
     if job is not None and job.status in ontology.JOB_ACTIVE and ontology.JOB_KIND_STEP.get(job.kind) == section:
         return render(request, "proposals/_job_box.html", proposal=proposal, section=section, position=_position(db, proposal))
-    return Response("작업이 끝났습니다.", headers={"HX-Refresh": "true"})
+    return Response("작업이 끝났어요.", headers={"HX-Refresh": "true"})
 
 
 @router.get("/{proposal_id}/chat/live")
@@ -406,11 +406,11 @@ def select_direction(
     i = _parse_id(index)
     directions = proposal.directions or []
     if i is None or i >= len(directions):
-        raise HTTPException(status_code=400, detail="없는 방향입니다.")
+        raise HTTPException(status_code=400, detail="없는 방향이에요.")
     chosen = directions[i]
     solutions = [s for sid in (x.get("solution_id") for x in chosen.get("solutions", [])) if (s := db.get(Solution, sid))]
     if not solutions:
-        raise HTTPException(status_code=400, detail="선택한 방향의 솔루션이 더 이상 없습니다. 방향을 다시 만드세요.")
+        raise HTTPException(status_code=400, detail="선택한 방향의 솔루션이 더 이상 없어요. 방향을 다시 만드세요.")
     if proposal.selected_index is not None and proposal.selected_index != i:
         reset_for_new_direction(proposal, request.app.state.settings.decks_dir)
     proposal.selected_index = i
@@ -488,7 +488,7 @@ def chat_retry(
         not _has_selection(proposal) or job is None or job.kind != "proposal_chat" or job.status != "failed"
         or last is None or last.role != "user"
     ):
-        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없습니다.")
+        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없어요.")
     return _start(db, proposal, "proposal_chat", user, anchor="#chat")
 
 
@@ -513,12 +513,12 @@ def build(
 ):
     p = get_or_404(db, Proposal, proposal_id)
     if not p.outline or not p.outline.get("slides"):
-        raise HTTPException(status_code=400, detail="구성안이 없습니다.")
+        raise HTTPException(status_code=400, detail="구성안이 없어요.")
     if _is_busy(p):
         raise HTTPException(status_code=400, detail=DECK_BUSY)
     if outline_is_legacy(p.outline) and request.app.state.settings.ai_worker_enabled:
         # 새 양식(목차·섹션·장 모양·아이콘)은 구성안에 적힌 값으로 그려진다. 옛 구성안으로 PPT 만 다시 만들면 옛 모양 그대로이므로 구성안부터 새 양식으로 다시 만든다 (끝나면 "PPT 만들기"를 다시 누른다)
-        instruction = "이전 구성안의 주제와 흐름을 이어서, 새 양식(섹션·장 모양·아이콘)으로 다시 구성합니다."
+        instruction = "이전 구성안의 주제와 흐름을 이어서, 새 양식(섹션·장 모양·아이콘)으로 다시 구성해요."
         if start_job(db, p, "proposal_outline", user, {"instruction": instruction}) is None:
             return notices.redirect(f"/proposals/{p.id}", "busy")
         return notices.redirect(f"/proposals/{p.id}#outline", "deck_restyle")
@@ -536,13 +536,13 @@ def build(
         p.deck_name, p.deck_built_at, p.status, p.deck_removed, p.deck_quality = name, now, "deck", removed, quality
         db.commit()
     except Exception as exc:
-        log.exception("제안서 %s 파일을 만들지 못했습니다", p.id)  # 원인을 app.log 에 남긴다 (예전에는 남지 않았다)
+        log.exception("제안서 %s 파일을 만들지 못했어요", p.id)  # 원인을 app.log 에 남긴다 (예전에는 남지 않았다)
         db.rollback()
         for f in (temp, internal_temp, final, internal_deck_path(final)):
             try:
                 f.unlink(missing_ok=True)
             except OSError:
-                log.warning("만들다 만 제안서 파일을 지우지 못했습니다: %s", f, exc_info=True)
+                log.warning("만들다 만 제안서 파일을 지우지 못했어요: %s", f, exc_info=True)
         db.refresh(p)
         return _detail_page(request, db, p, user, status_code=400, deck_error=deck_failure_text(exc))
     if old_name and old_name != name:
@@ -551,7 +551,7 @@ def build(
             try:
                 old.unlink(missing_ok=True)
             except OSError:
-                log.warning("이전 제안서 파일을 지우지 못했습니다 (열려 있을 수 있음, 새 파일은 정상): %s", old, exc_info=True)
+                log.warning("이전 제안서 파일을 지우지 못했어요 (열려 있을 수 있음, 새 파일은 정상): %s", old, exc_info=True)
     suffix = "/outline#deck" if back == "outline" else "#deck"
     return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built")
 
@@ -586,7 +586,7 @@ def download(
     version = version if version in DECK_VERSIONS else "customer"
     customer_path = request.app.state.settings.decks_dir / str(p.id) / p.deck_name if p.deck_name else None
     if customer_path is None or not customer_path.is_file():
-        raise HTTPException(status_code=404, detail="만든 PPT 파일이 없습니다.")
+        raise HTTPException(status_code=404, detail="만든 PPT 파일이 없어요.")
     internal_path = internal_deck_path(customer_path)
     if not internal_path.is_file():
         # 두 파일로 나누기 전에 만든 제안서: 그 파일은 노트가 든 것이라 고객용으로도 내부용으로도 내려보내지 않는다.
@@ -625,7 +625,7 @@ def make_pdf(
     try:
         pdf_export.convert(deck, settings)
     except pdf_export.PdfError as e:
-        log.warning("제안서 %s PDF 를 만들지 못했습니다: %s", proposal_id, e)
+        log.warning("제안서 %s PDF 를 만들지 못했어요: %s", proposal_id, e)
         return notices.redirect(f"/proposals/{proposal_id}{suffix}", "pdf_failed")
     return notices.redirect(f"/proposals/{proposal_id}{suffix}", "pdf_built")
 
@@ -640,7 +640,7 @@ def download_pdf(
     deck = _customer_deck(request, p)
     pdf = pdf_export.pdf_path(deck) if deck is not None else None
     if pdf is None or not pdf.is_file():
-        raise HTTPException(status_code=404, detail="만든 PDF 가 없습니다.")
+        raise HTTPException(status_code=404, detail="만든 PDF 가 없어요.")
     mode = "attachment" if download else "inline"
     disposition = f'{mode}; filename="proposal-{p.id}-customer.pdf"; filename*=UTF-8\'\'' + quote(safe_name(display_title(p)) + "_고객용.pdf")
     return FileResponse(pdf, media_type="application/pdf", headers={"Content-Disposition": disposition})

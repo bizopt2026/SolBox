@@ -411,7 +411,7 @@ def confirm(db: Session, report: Report, user) -> None:
     db.flush()
 
 
-NOT_CONFIRMED = "확정된 보고가 아니라서 풀 것이 없습니다."
+NOT_CONFIRMED = "확정된 보고가 아니라서 풀 것이 없어요."
 
 
 def unconfirm_problem(db: Session, report: Report) -> str | None:
@@ -427,7 +427,7 @@ def unconfirm_problem(db: Session, report: Report) -> str | None:
     ).first()
     if nxt is not None:
         when = report_periods.label(nxt.unit, nxt.period_start, nxt.period_end)
-        return f"다음 보고({when})가 이 계획을 이미 점검해서 확정을 풀 수 없습니다. 그 보고의 점검을 먼저 되돌려 주세요."
+        return f"다음 보고({when})가 이 계획을 이미 점검해서 확정을 풀 수 없어요. 그 보고의 점검을 먼저 되돌려 주세요."
     return None
 
 
@@ -456,40 +456,40 @@ def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlan
     n = lambda key: int(k.get(key) or 0)  # noqa: E731
     diff = n("activities") - n("activities_prev")
     versus = "지난 기간과 같음" if diff == 0 else f"지난 기간 대비 {diff:+d}"
-    kpi = f"활동 기록 {n('activities')}건({versus}), 수주 {n('won')}건, 새 영업기회 {n('opportunities_new')}건입니다."
+    kpi = f"활동 기록 {n('activities')}건({versus}), 수주 {n('won')}건, 새 영업기회 {n('opportunities_new')}건이에요."
 
     opps = data.get("opportunities") or []
     if opps:
         new = sum(1 for o in opps if o.get("new"))
-        opps_s = f"영업기회 {len(opps)}건에 움직임이 있었습니다(새로 생김 {new}건, 수주 {n('won')}건)."
+        opps_s = f"영업기회 {len(opps)}건에 움직임이 있었어요(새로 생김 {new}건, 수주 {n('won')}건)."
     else:
-        opps_s = "단계가 바뀌거나 새로 생긴 영업기회는 없습니다."
+        opps_s = "단계가 바뀌거나 새로 생긴 영업기회는 없어요."
 
     props = data.get("proposals") or []
     if props:
-        props_s = f"제안 {len(props)}건을 진행했습니다(새 제안 {n('proposals_new')}건, 제안서 작성 {n('decks_built')}건)."
+        props_s = f"제안 {len(props)}건을 진행했어요(새 제안 {n('proposals_new')}건, 제안서 작성 {n('decks_built')}건)."
     else:
-        props_s = "이 기간에 진행한 제안은 없습니다."
+        props_s = "이 기간에 진행한 제안은 없어요."
 
     if check:
         done = sum(1 for i in check if i.result == "done")
         left = sum(1 for i in check if i.result in ontology.PLAN_CARRY_RESULTS)
-        check_s = f"지난 계획 {len(check)}건 중 {done}건을 완료했습니다({round(done * 100 / len(check))}%)."
+        check_s = f"지난 계획 {len(check)}건 중 {done}건을 완료했어요({round(done * 100 / len(check))}%)."
         if left:
-            check_s += f" 미완료 {left}건은 다음 계획으로 넘깁니다."
+            check_s += f" 미완료 {left}건은 다음 계획으로 넘겨요."
     else:
-        check_s = "처음 보고이거나 지난 계획이 없어 점검할 항목이 없습니다."
+        check_s = "처음 보고이거나 지난 계획이 없어 점검할 항목이 없어요."
 
     if plan:
         carried = sum(1 for i in plan if i.carried_from_id is not None)
-        plan_s = f"다음 계획은 {len(plan)}건입니다(지난 계획에서 넘어온 항목 {carried}건)."
+        plan_s = f"다음 계획은 {len(plan)}건이에요(지난 계획에서 넘어온 항목 {carried}건)."
     else:
-        plan_s = "다음 계획 항목이 아직 없습니다."
+        plan_s = "다음 계획 항목이 아직 없어요."
 
     if n("followups_overdue"):
-        issues_s = f"기한이 지난 후속 조치가 {n('followups_overdue')}건 있습니다(이 기간에 완료한 후속 조치 {n('followups_done')}건)."
+        issues_s = f"기한이 지난 후속 조치가 {n('followups_overdue')}건 있어요(이 기간에 완료한 후속 조치 {n('followups_done')}건)."
     else:
-        issues_s = "기한이 지난 후속 조치는 없습니다."
+        issues_s = "기한이 지난 후속 조치는 없어요."
     return {"kpi": [kpi], "opps": [opps_s], "proposals": [props_s], "check": [check_s], "plan": [plan_s], "issues": [issues_s]}
 
 

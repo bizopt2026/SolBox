@@ -34,7 +34,7 @@
   <label class="sr-only" for="cowork-message">메시지</label>
   <textarea id="cowork-message" name="message" rows="2" required placeholder="{{ '이어서 물어보세요' if thread is not none else '무엇을 함께 할까요? (새 대화)' }}"{% if busy %} disabled{% endif %}>{% if cowork_text is defined and cowork_text %}{{ cowork_text }}{% endif %}</textarea>
   <button type="submit" class="primary"{% if busy %} disabled{% endif %}{{ ai_attrs(aig, "cowork-ai-note") }}>보내기</button>
-  {% if busy %}<p class="composer-note muted">답이 끝나면 이어서 물을 수 있습니다.</p>{% endif %}
+  {% if busy %}<p class="composer-note muted">답이 끝나면 이어서 물을 수 있어요.</p>{% endif %}
 </form>
 {% if thread is none and cw.starters %}
 <form method="post" action="/cowork/{{ cw.code }}/{{ cw.target.id }}/threads" class="starters" aria-label="예시 질문">
@@ -50,7 +50,7 @@
     <select id="cowork-move" name="initiative_id">{% for i in choices %}<option value="{{ i.id }}">{{ i.title }}</option>{% endfor %}</select>
     <button type="submit" class="small">옮기기</button>
   </form>
-  <p class="muted help">옮기면 이 기록이 그 과제의 연결에 더해지고, 대화는 과제 공간에서 이어집니다. 새 과제가 필요하면 먼저 <a href="/initiatives/new">과제를 만드세요</a>.</p>
+  <p class="muted help">옮기면 이 기록이 그 과제의 연결에 더해지고, 대화는 과제 공간에서 이어져요. 새 과제가 필요하면 먼저 <a href="/initiatives/new">과제를 만드세요</a>.</p>
 </details>
 {% endif %}
 </div>

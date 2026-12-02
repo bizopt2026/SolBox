@@ -37,8 +37,8 @@
   </section>
   <section class="card" aria-label="안내">
     <h2>안내</h2>
-    <p class="muted">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있습니다. 확정을 풀면 다시 지금 기록에서 셉니다.{% else %}숫자는 솔박스 기록에서 바로 센 값입니다. 확정하면 이 숫자가 보고서에 고정됩니다.{% endif %}</p>
-    {% if data.legacy_undated %}<p class="muted">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌습니다.</p>{% endif %}
+    <p class="muted">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요. 확정을 풀면 다시 지금 기록에서 세요.{% else %}숫자는 솔박스 기록에서 바로 센 값이에요. 확정하면 이 숫자가 보고서에 고정돼요.{% endif %}</p>
+    {% if data.legacy_undated %}<p class="muted">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
   </section>
   {{ meta_card(meta) }}
 </aside>

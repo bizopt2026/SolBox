@@ -24,7 +24,7 @@ def test_report_confirm_warns_about_an_unapplied_ai_draft(user_client, db):
     page = user_client.get(f"/reports/{r.id}?step=plan").text
     head = page.split('<header class="page-header')[1].split("</header>")[0]
     assert "표에 옮기지 않은 AI 초안이 있어요" in head and "계획 확정" in head
-    assert "\"계획 확정\"은 아래 표대로만 확정합니다" in page
+    assert "\"계획 확정\"은 아래 표대로만 확정해요" in page
     r.plan_draft = None
     db.commit()
     assert "표에 옮기지 않은 AI 초안" not in user_client.get(f"/reports/{r.id}?step=plan").text
@@ -87,7 +87,7 @@ def test_proposal_title_and_subtitle_do_not_repeat_the_customer(user_client, db)
 def test_unknown_address_keeps_the_menu_for_a_logged_in_user(user_client, client):
     """없는 주소: 로그인한 사람에게는 메뉴가 있는 한국어 404 화면 (베타 점검 2026-11-27: 메뉴가 사라지고 영어 "Not Found"가 떴다)."""
     r = user_client.get("/no-such-page")
-    assert r.status_code == 404 and "Not Found" not in r.text and "항목을 찾을 수 없습니다" in r.text
+    assert r.status_code == 404 and "Not Found" not in r.text and "항목을 찾을 수 없어요" in r.text
     assert 'class="side-nav"' in r.text and 'action="/logout"' in r.text
     anon = client.get("/no-such-page")
     assert anon.status_code == 404 and 'class="side-nav"' not in anon.text and "Not Found" not in anon.text
@@ -100,7 +100,7 @@ def test_huge_amount_is_a_form_error_not_a_server_error(user_client, db):
     db.add(c)
     db.commit()
     r = user_client.post("/opportunities", data={"name": "큰 건", "customer_id": str(c.id), "progress": "1", "amount": "9999999999999억"})
-    assert r.status_code == 400 and "금액이 너무 큽니다" in r.text
+    assert r.status_code == 400 and "금액이 너무 커요" in r.text
     assert money.parse_amount("3억") == 300_000_000
 
 
@@ -152,7 +152,7 @@ def test_failed_opportunity_review_is_shown_on_the_briefing(user_client, db):
     db.add(AIJob(kind=oai.REVIEW_KIND, input={"opportunity_id": o.id}, status="failed", error_kind="auth", error="Invalid API key", finished_at=datetime.now()))
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert "AI 분석을 하지 못했습니다." in page and "Invalid API key" not in page
+    assert "AI 분석을 하지 못했어요." in page and "Invalid API key" not in page
 
 
 def test_delete_confirm_counts_contacts_and_does_not_repeat(admin_client, db):
@@ -170,7 +170,7 @@ def test_delete_confirm_counts_contacts_and_does_not_repeat(admin_client, db):
     db.add(FollowUp(activity_id=a.id, task="견적", position=0))
     db.commit()
     page = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", admin_client.get(f"/partners/{p.id}/delete").text))
-    assert "담당자 1" in page and "영향이 없습니다" not in page, page[page.find("삭제"):][:400]
+    assert "담당자 1" in page and "영향이 없어요" not in page, page[page.find("삭제"):][:400]
     act = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", admin_client.get(f"/activities/{a.id}/delete").text))
     assert act.count("후속 조치") == 1, "후속 조치 지움 문장이 두 번 나오지 않는다"
 
@@ -231,7 +231,7 @@ def test_top_status_refreshes_only_while_a_job_runs(user_client, db):
 def test_system_page_backup_text_follows_the_scheduler(admin_client, settings):
     assert "매일 자동 백업이 만들어지지 않으니" in admin_client.get("/admin/system").text  # 시험 서버는 예약 작업 꺼짐 (베타 서버처럼)
     settings.scheduler_enabled = True
-    assert "매일 자동으로도 만들어집니다" in admin_client.get("/admin/system").text
+    assert "매일 자동으로도 만들어져요" in admin_client.get("/admin/system").text
 
 
 def test_dept_opp_jobs_link_to_their_screens(app):

@@ -25,8 +25,8 @@ from app.security import require_user
 router = APIRouter(prefix="/proposals/{proposal_id}/outline")
 BUSY = "AI 작업이 끝난 뒤 수정하세요."
 MAX_SLIDE_INSTRUCTION = 300
-TOO_LONG_SLIDE_INSTRUCTION = f"요청은 {MAX_SLIDE_INSTRUCTION}자까지 쓸 수 있습니다."
-NO_UNDO = "되돌릴 AI 다시 쓰기가 없습니다."
+TOO_LONG_SLIDE_INSTRUCTION = f"요청은 {MAX_SLIDE_INSTRUCTION}자까지 쓸 수 있어요."
+NO_UNDO = "되돌릴 AI 다시 쓰기가 없어요."
 FIELDS = (
     "title", "key_message", "subtitle", "bullets", "left_title", "left", "right_title", "right",
     "columns", "rows", "steps", "sources", "needs_check",
@@ -39,7 +39,7 @@ FIELDS = (
 def _load(db: Session, proposal_id: int) -> Proposal:
     p = get_or_404(db, Proposal, proposal_id)
     if not p.outline or not p.outline.get("slides"):
-        raise HTTPException(status_code=404, detail="구성안이 없습니다.")
+        raise HTTPException(status_code=404, detail="구성안이 없어요.")
     return p
 
 
@@ -54,7 +54,7 @@ def _load_for_edit(db: Session, proposal_id: int, index: int | None = None) -> t
     db.refresh(p)  # 잠금 전에 읽어 둔 값이 있어도 잠금 뒤의 값으로
     slides = [dict(s) for s in p.outline["slides"]]
     if index is not None and not 0 <= index < len(slides):
-        raise HTTPException(status_code=404, detail="없는 슬라이드입니다.")
+        raise HTTPException(status_code=404, detail="없는 슬라이드예요.")
     if p.active_job is not None and p.active_job.status in ontology.JOB_ACTIVE:
         raise HTTPException(status_code=400, detail=BUSY)
     return p, slides
@@ -133,9 +133,9 @@ def save_slide(
         return _outline_page(request, db, p, index, status_code=409, conflict=conflict, submitted=submitted)
     kind = kind.strip() or slides[index]["kind"]
     if kind not in labels.SLIDE_KINDS:
-        raise HTTPException(status_code=400, detail="알 수 없는 슬라이드 종류입니다.")
+        raise HTTPException(status_code=400, detail="알 수 없는 슬라이드 종류예요.")
     if (index == 0) != (kind == "cover"):
-        raise HTTPException(status_code=400, detail="표지는 첫 장만 쓸 수 있고, 첫 장은 표지여야 합니다.")
+        raise HTTPException(status_code=400, detail="표지는 첫 장만 쓸 수 있고, 첫 장은 표지여야 해요.")
     try:
         new = slide_from_form(kind, {name: values[name] for name in FIELDS})
     except ValueError as e:
@@ -155,13 +155,13 @@ def check_item(
     """확인 항목 하나를 확인함으로 표시하거나 되돌린다."""
     p, slides = _load_for_edit(db, proposal_id, index)
     if done not in ("0", "1"):
-        raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않습니다.")
+        raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않아요.")
     slide = slides[index]
     notes = slide.get("needs_check") or []
     n = int(item) if item.isascii() and item.isdigit() and len(item) <= 6 else -1
     # 브라우저는 폼 값의 줄바꿈을 CRLF 로 보내므로 줄바꿈을 맞춰 비교한다
     if not 0 <= n < len(notes) or notes[n].replace("\r\n", "\n") != text.replace("\r\n", "\n"):  # 화면이 낡았으면 엉뚱한 항목을 바꾸지 않는다
-        raise HTTPException(status_code=404, detail="없는 확인 항목입니다.")
+        raise HTTPException(status_code=404, detail="없는 확인 항목이에요.")
     text = notes[n]
     checked = [t for t in slide.get("checked") or [] if t != text]
     slides[index] = {**slide, "checked": checked + [text] if done == "1" else checked}
@@ -177,7 +177,7 @@ def check_all(
     """한 장의 확인 항목을 모두 확인함으로 표시하거나 모두 비운다."""
     p, slides = _load_for_edit(db, proposal_id, index)
     if done not in ("0", "1"):
-        raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않습니다.")
+        raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않아요.")
     slide = slides[index]
     notes = [t for t in slide.get("needs_check") or [] if isinstance(t, str)]
     slides[index] = {**slide, "checked": list(dict.fromkeys(notes)) if done == "1" else []}
@@ -192,7 +192,7 @@ def delete_slide(
 ):
     p, slides = _load_for_edit(db, proposal_id, index)
     if index == 0:
-        raise HTTPException(status_code=400, detail="표지는 지울 수 없습니다.")
+        raise HTTPException(status_code=400, detail="표지는 지울 수 없어요.")
     del slides[index]
     save_outline(db, p, slides)
     return _back(p, min(index, len(slides) - 1), renumber=True, notice="slide_deleted")
@@ -206,9 +206,9 @@ def move_slide(
     p, slides = _load_for_edit(db, proposal_id, index)
     target = index - 1 if dir == "up" else index + 1 if dir == "down" else None
     if target is None:
-        raise HTTPException(status_code=400, detail="방향이 올바르지 않습니다.")
+        raise HTTPException(status_code=400, detail="방향이 올바르지 않아요.")
     if index == 0 or target < 1 or target >= len(slides):
-        raise HTTPException(status_code=400, detail="더 옮길 수 없습니다.")
+        raise HTTPException(status_code=400, detail="더 옮길 수 없어요.")
     slides[index], slides[target] = slides[target], slides[index]
     save_outline(db, p, slides)
     return _back(p, target, renumber=True, notice="slide_moved")
@@ -224,7 +224,7 @@ def add_slide(
     n = int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 9 else None
     p, slides = _load_for_edit(db, proposal_id, n if n is not None else len(p.outline["slides"]))
     if len(slides) >= MAX_SLIDES:
-        raise HTTPException(status_code=400, detail=f"슬라이드는 {MAX_SLIDES}장까지 만들 수 있습니다.")
+        raise HTTPException(status_code=400, detail=f"슬라이드는 {MAX_SLIDES}장까지 만들 수 있어요.")
     slides.insert(n + 1, slide_from_form("bullets", {"title": "새 슬라이드", "needs_check": NO_SOURCE_NOTE}))
     save_outline(db, p, slides)
     return _back(p, n + 1, renumber=True, notice="slide_added")
@@ -239,7 +239,7 @@ def rewrite_slide(
     p = _load(db, proposal_id)
     slides = p.outline["slides"]
     if not 0 < index < len(slides):
-        raise HTTPException(status_code=404, detail="없는 슬라이드입니다.")
+        raise HTTPException(status_code=404, detail="없는 슬라이드예요.")
     if p.selected_index is None or not 0 <= p.selected_index < len(p.directions or []):
         raise HTTPException(status_code=400, detail="먼저 제안 방향을 선택하세요.")
     text = instruction.strip()

@@ -17,20 +17,20 @@ def _roles(p):
 
 def test_chat_round_trip_with_partial_text(app, user_client, db, settings, fake_claude):
     p = refining_proposal(db, settings)
-    fake_claude.set(mode="stream", chunks=["범위를 ", "공조로 ", "좁히겠습니다."])
+    fake_claude.set(mode="stream", chunks=["범위를 ", "공조로 ", "좁히겠어요."])
     r = user_client.post(f"/proposals/{p.id}/chat", data={"message": "공조만 하자"}, follow_redirects=False)
     assert r.headers["location"] == f"/proposals/{p.id}#chat"
     db.refresh(p)
     assert _roles(p) == [("user", "공조만 하자")]
     _run(app, settings)
     db.refresh(p)
-    assert _roles(p) == [("user", "공조만 하자"), ("assistant", "범위를 공조로 좁히겠습니다.")]
+    assert _roles(p) == [("user", "공조만 하자"), ("assistant", "범위를 공조로 좁히겠어요.")]
     assert p.active_job_id is None
     prompt = fake_claude.calls()[0]["stdin"]
     assert "공조만 하자" in prompt and "전력비 절감 패키지" in prompt
     assert f"customers/{p.customer_id}.md" in prompt and f"solutions/{p.solutions[0].id}/" in prompt
     job = db.query(AIJob).one()
-    assert job.status == "done" and job.result == "범위를 공조로 좁히겠습니다."
+    assert job.status == "done" and job.result == "범위를 공조로 좁히겠어요."
 
 
 def test_partial_text_is_written_to_job_result(app, user_client, db, settings, monkeypatch):

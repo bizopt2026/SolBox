@@ -120,7 +120,7 @@ def test_library_errors_are_program_errors_not_damaged_file(tmp_path, monkeypatc
     t = _engine(tmp_path, monkeypatch, model, FakeAudio(_speech(2)))
     with caplog.at_level(logging.ERROR), pytest.raises(transcribe.TranscribeError) as e:
         t.transcribe(_wav(tmp_path))
-    assert str(e.value) == f"받아쓰기 프로그램 오류입니다. 관리자에게 알려 주세요 ({name})"
+    assert str(e.value) == f"받아쓰기 프로그램 오류예요. 관리자에게 알려 주세요 ({name})"
     assert "손상" not in str(e.value)
     assert "Traceback" in caplog.text  # 자세한 내용은 기록에
 
@@ -132,7 +132,7 @@ def test_program_error_during_decode_is_not_damaged_file(tmp_path, monkeypatch):
             yield  # pragma: no cover
 
     t = _engine(tmp_path, monkeypatch, ArrayModel(), Broken(_speech(2)))
-    with pytest.raises(transcribe.TranscribeError, match=r"받아쓰기 프로그램 오류입니다.*\(TypeError\)"):
+    with pytest.raises(transcribe.TranscribeError, match=r"받아쓰기 프로그램 오류예요.*\(TypeError\)"):
         t.transcribe(_wav(tmp_path))
 
 
@@ -156,7 +156,7 @@ def test_av_os_and_memory_errors_are_program_errors(tmp_path, monkeypatch):
                 yield  # pragma: no cover
 
         t = _engine(tmp_path, monkeypatch, ArrayModel(), Bad(_speech(2)))
-        with pytest.raises(transcribe.TranscribeError, match="받아쓰기 프로그램 오류입니다"):
+        with pytest.raises(transcribe.TranscribeError, match="받아쓰기 프로그램 오류예요"):
             t.transcribe(_wav(tmp_path))
 
 
@@ -189,7 +189,7 @@ def test_self_test_disables_vad_so_the_model_really_runs(tmp_path, monkeypatch):
 
 def test_cli_prints_cause_for_setup_and_test(tmp_path, monkeypatch, capsys, stt):
     monkeypatch.setenv("SOLBOX_CONFIG", str(_config(tmp_path, 'transcriber = "faster-whisper"\n')))
-    err = transcribe.TranscribeError("받아쓰기 프로그램 오류입니다. 관리자에게 알려 주세요 (TypeError)", cause="TypeError: 원인글")
+    err = transcribe.TranscribeError("받아쓰기 프로그램 오류예요. 관리자에게 알려 주세요 (TypeError)", cause="TypeError: 원인글")
     monkeypatch.setattr(FakeEngine, "prepare_model", lambda self, say=print: None, raising=False)
     monkeypatch.setattr(FakeEngine, "self_test", lambda self: (_ for _ in ()).throw(err), raising=False)
     with pytest.raises(SystemExit) as e:
@@ -218,7 +218,7 @@ def test_unknown_duration_is_limited_while_decoding(tmp_path, monkeypatch):
     model = ArrayModel()
     t = _engine(tmp_path, monkeypatch, model, FakeAudio(_speech(130), duration=None),
                 transcribe_max_minutes=1, transcribe_chunk_minutes=0.5)
-    with pytest.raises(transcribe.TranscribeError, match="너무 깁니다"):
+    with pytest.raises(transcribe.TranscribeError, match="너무 길어요"):
         t.transcribe(_wav(tmp_path))
 
 
@@ -457,7 +457,7 @@ def test_import_error_in_readiness_has_its_own_message(tmp_path, monkeypatch):
     monkeypatch.setattr(transcribe.FasterWhisperTranscriber, "_import", boom)
     t = transcribe.get(_fw_settings(tmp_path))
     msg = t.problem()
-    assert "불러오지 못했습니다" in msg and "ImportError" in msg and "아직 없습니다" not in msg
+    assert "불러오지 못했어요" in msg and "ImportError" in msg and "아직 없어요" not in msg
     assert 'pip install -e ".[stt]"' in msg and "Visual C++" in msg
     assert not t.available()
 

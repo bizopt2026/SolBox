@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, seg, empty_list, pager %}
 {% block title %}삭제 기록{% endblock %}
 {% block content %}
-{% call page_header("삭제 기록", crumbs=[("관리", none), ("삭제 기록", none)], sub="지운 기록의 이름과 그때의 칸 값입니다. 참고용이며 되살리지는 않습니다 (되살리려면 백업에서 복원).", count=pg.total ~ "건") %}{% endcall %}
+{% call page_header("삭제 기록", crumbs=[("관리", none), ("삭제 기록", none)], sub="지운 기록의 이름과 그때의 칸 값이에요. 참고용이며 되살리지는 않아요 (되살리려면 백업에서 복원).", count=pg.total ~ "건") %}{% endcall %}
 <div class="tools">{{ seg(tabs, "종류") }}
   <form method="get" action="/admin/deletions" role="search" aria-label="이름으로 찾기" class="kind-filter">
     {% if type_now %}<input type="hidden" name="type" value="{{ type_now }}">{% endif %}
@@ -27,5 +27,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or type_now, "지운 기록이 없습니다.", clear_url="/admin/deletions") }}{% endif %}
+{% else %}{{ empty_list(q or type_now, "지운 기록이 없어요.", clear_url="/admin/deletions") }}{% endif %}
 {% endblock %}

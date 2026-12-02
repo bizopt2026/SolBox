@@ -26,7 +26,7 @@ def test_summary_sentence_omits_zero_parts():
     assert summary_sentence(1, 2) == "기한이 지난 후속 조치 1건, 확인 대기 2건"
     assert summary_sentence(0, 2) == "확인 대기 2건"
     assert summary_sentence(3, 0) == "기한이 지난 후속 조치 3건"
-    assert "없습니다" in summary_sentence(0, 0)
+    assert "없어요" in summary_sentence(0, 0)
 
 
 def test_home_numbers_match_direct_counts(user_client, db, world, monkeypatch):
@@ -93,7 +93,7 @@ def test_home_query_count_is_bounded(app, user_client, db, world):
 
 def test_home_empty_database_renders_intentionally(user_client):
     page = user_client.get("/").text
-    assert "급한 일은 없습니다" in page and "처리할 후속 조치가 없습니다." in page and "<b>0</b>" in page
+    assert "급한 일은 없어요" in page and "처리할 후속 조치가 없어요." in page and "<b>0</b>" in page
     assert "소개서·녹취록·사진을 올리면" in page
 
 

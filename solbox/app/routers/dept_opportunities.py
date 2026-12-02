@@ -28,7 +28,7 @@ router = APIRouter(prefix="/dept-opportunities", dependencies=[Depends(require_u
 solution_router = APIRouter(dependencies=[Depends(require_user)])  # 솔루션 상세에서 들어오는 AI ② (솔루션 라우터는 건드리지 않는다)
 
 NO_FILE = "엑셀 파일을 골라 주세요."
-TOO_BIG = "파일이 너무 큽니다 (최대 {mb}MB)."
+TOO_BIG = "파일이 너무 커요 (최대 {mb}MB)."
 HISTORY_SHOWN = 10
 
 

@@ -41,14 +41,14 @@
     </div>
     {% endif %}
   {% endif %}
-  {% if not groups %}<p class="muted rel-empty">아직 연결된 것이 없습니다.</p>{% endif %}
+  {% if not groups %}<p class="muted rel-empty">아직 연결된 것이 없어요.</p>{% endif %}
   {% if actions %}<p class="related-actions">{% for label, url in actions %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</p>{% endif %}
 </section>
 {% endif %}
 {% endmacro %}
 
 {# 왼쪽 내용 칸의 연결 카드들 (정의: ontology.MAIN_GROUPS, 조립: relations.page_related). 카드 머리: 이름 + 건수, 오른쪽에 "모두 보기"·"+ …" 동작.
-   cards = relations.MainCard 목록. 비어 있어도 정의에 show_empty 가 있으면 "아직 없습니다" + 동작을 보인다. #}
+   cards = relations.MainCard 목록. 비어 있어도 정의에 show_empty 가 있으면 "아직 없어요" + 동작을 보인다. #}
 {% macro main_cards(cards) %}
 {# 내용이 있는 카드만 정의 순서대로 그리고, 빈 카드는 맨 밑 한 줄("아직 없는 것")로 모아 "+ …" 동작만 건넨다 (UX 2026-12-02 F8: 0건 카드가 화면을 길게 만들었다).
    내용 있는 카드가 넷 이상이면 위에 구역 바로 가기 (UX 개선 2026-11-26) #}

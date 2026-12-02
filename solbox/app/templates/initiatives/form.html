@@ -15,9 +15,9 @@
       {{ select_field(ont.prop("initiative", "status"), "status", ont.INITIATIVE_STATUSES.items() | list, form.status, error=error) }}
       {{ select_field(ont.prop("initiative", "owner"), "owner_user_id", [("", "없음")] + users, form.owner_user_id, error=error) }}
       {{ text_field(ont.prop("initiative", "due"), "due", form.due, type="date", error=error) }}
-      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, wide=true, help="이 과제가 따르는 사업 방향 (선택). AI 가 대화와 정렬 점검에서 이 방향을 먼저 봅니다.") }}
+      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, wide=true, help="이 과제가 따르는 사업 방향 (선택). AI 가 대화와 정렬 점검에서 이 방향을 먼저 봐요.") }}
       {{ text_field(ont.prop("initiative", "description"), "description", form.description, rows=4) }}
-      {{ text_field(ont.prop("initiative", "progress"), "progress", form.progress, rows=4, help="최근 진행을 위에서부터 적습니다. 첫 줄이 업무 보고에 실립니다.") }}
+      {{ text_field(ont.prop("initiative", "progress"), "progress", form.progress, rows=4, help="최근 진행을 위에서부터 적어요. 첫 줄이 업무 보고에 실려요.") }}
       {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제 공간의 대화에서 AI 가 지킬 것 (예: 보고는 숫자 먼저).") }}
     </div>
   </section>

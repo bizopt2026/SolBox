@@ -7,7 +7,7 @@
 {{ fu_notice(toggled) }}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
 
-{% if work %}{# 0 이 아닌 것만 칩으로 (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 모두 0 이면 제목 줄 문장이 "급한 일은 없습니다"라고 말한다) #}
+{% if work %}{# 0 이 아닌 것만 칩으로 (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 모두 0 이면 제목 줄 문장이 "급한 일은 없어요"라고 말한다) #}
 <nav class="work-chips" aria-label="그 밖에 챙길 것">
   {% for w in work %}<a class="work-chip{{ ' tone-' ~ w.tone if w.tone }}" href="{{ w.href }}" data-work="{{ w.key }}">{{ w.label }} <b>{{ w.n }}</b>{% if w.sub %}<span class="work-sub">{{ w.sub }}</span>{% endif %}</a>{% endfor %}
 </nav>
@@ -36,8 +36,8 @@
       {% for f in follow_ups %}{{ fu_item(f, bulk_mine=true) }}{% endfor %}
     </ul>
     {% if follow_up_more %}<p class="muted card-foot">외 {{ follow_up_more }}건 · <a href="/follow-ups">모두 보기</a></p>{% endif %}
-    {% elif mine_only %}<p class="muted">내 담당 후속 조치가 없습니다. 활동 기록의 후속 조치 <b>담당</b> 칸에 내 이름({{ user.name or user.username }})을 쓰거나(뒤에 직함이 붙어도 됩니다) 그 줄의 "내 할 일로" 버튼을 누르면 내 할 일로 모입니다.{% if fu_tabs[0].count %} 14일 이내 전체에는 {{ fu_tabs[0].count }}건이 있습니다.{% endif %}</p>
-    {% else %}<p class="muted">처리할 후속 조치가 없습니다.</p>{% endif %}
+    {% elif mine_only %}<p class="muted">내 담당 후속 조치가 없어요. 활동 기록의 후속 조치 <b>담당</b> 칸에 내 이름({{ user.name or user.username }})을 쓰거나(뒤에 직함이 붙어도 돼요) 그 줄의 "내 할 일로" 버튼을 누르면 내 할 일로 모여요.{% if fu_tabs[0].count %} 14일 이내 전체에는 {{ fu_tabs[0].count }}건이 있어요.{% endif %}</p>
+    {% else %}<p class="muted">처리할 후속 조치가 없어요.</p>{% endif %}
   </section>
   </div>
   <div class="dash-col dash-side">
@@ -55,8 +55,8 @@
       {% endfor %}
     </ul>
     {% if stale.more %}<p class="muted card-foot">외 {{ stale.more }}건 · <a href="{{ stale_list }}">모두 보기</a></p>{% endif %}
-    {% elif stale.who == "mine" %}<p class="muted">멈춘 내 {{ josa(ont.label("opportunity"), "이/가") }} 없습니다.</p>
-    {% else %}<p class="muted">멈춘 {{ josa(ont.label("opportunity"), "이/가") }} 없습니다.</p>{% endif %}
+    {% elif stale.who == "mine" %}<p class="muted">멈춘 내 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>
+    {% else %}<p class="muted">멈춘 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>{% endif %}
   </section>
 
   {% if intake.ready_count or intake.analyzing_count %}{# 올리기 카드는 확인 대기·정리 중인 묶음이 있을 때만 (할 일이므로 위쪽에 둔다) #}
@@ -94,7 +94,7 @@
       </a>
       {% endfor %}
     </div>
-    {% else %}<p class="muted">등록된 활동 기록이 없습니다.</p>{% endif %}
+    {% else %}<p class="muted">등록된 활동 기록이 없어요.</p>{% endif %}
   </section>
   </div>
   <div class="dash-col dash-side">
@@ -109,7 +109,7 @@
       {% endfor %}
     </div>
     <p class="muted sb-key">막대 길이는 {{ "금액" if opp.by_amount else "건수" }} 기준 · 오른쪽 숫자는 건수</p>
-    {% else %}<p class="muted">아직 등록된 {{ josa(ont.label("opportunity"), "이/가") }} 없습니다.</p>{% endif %}
+    {% else %}<p class="muted">아직 등록된 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>{% endif %}
     <p class="muted open-opps card-foot">진행 중인 {{ ont.label("opportunity") }} <a href="/opportunities?stage={{ ont.OPPORTUNITY_FILTER_OPEN }}">{{ opp.open }}건</a>{% if opp.open_amount %} · 합계 <b class="num">{{ opp.open_amount }}</b>{% endif %}{% if opp.open_missing %} (금액 미입력 {{ opp.open_missing }}건){% endif %}</p>
   </section>
 
@@ -124,7 +124,7 @@
       </a>
       {% endfor %}
     </div>
-    {% else %}<p class="muted">진행 중인 제안 건이 없습니다. <a href="/proposals/new">제안 건 만들기</a></p>{% endif %}
+    {% else %}<p class="muted">진행 중인 제안 건이 없어요. <a href="/proposals/new">제안 건 만들기</a></p>{% endif %}
   </section>
   </div>
   <section class="card o6 dash-wide" aria-labelledby="h-res">
@@ -135,7 +135,7 @@
       {% if research.insights %}<div><h3>시사점</h3><ul>{% for i in research.insights[:2] %}<li>{{ i }}</li>{% endfor %}</ul></div>{% endif %}
       {% if research.suggestions %}<div><h3>발굴 방향 제안</h3><ul>{% for s in research.suggestions[:2] %}<li>{{ s.title }}</li>{% endfor %}</ul></div>{% endif %}
     </div>
-    {% else %}<p class="muted">아직 리서치 결과가 없습니다.</p>{% endif %}
+    {% else %}<p class="muted">아직 리서치 결과가 없어요.</p>{% endif %}
   </section>
 </div>
 <section class="card flow-card" aria-labelledby="h-flow">

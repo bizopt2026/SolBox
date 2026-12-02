@@ -189,7 +189,7 @@ def summary_sentence(overdue: int, ready: int) -> str:
         parts.append(f"기한이 지난 후속 조치 {overdue}건")
     if ready:
         parts.append(f"확인 대기 {ready}건")
-    return ", ".join(parts) if parts else "지금 처리할 급한 일은 없습니다"
+    return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
 
 
 @router.get("/")
