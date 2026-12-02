@@ -98,7 +98,7 @@ def test_report_in_nav_today(app):
     today = next(g for g in ontology.nav_groups() if g.label == "오늘")
     paths = [i.path for i in today.items]
     assert "reports" in paths
-    assert paths.index("reports") == paths.index("activities") + 1
+    assert paths[-1] == "reports"  # 주 1회 보고라 오늘 묶음 맨 끝 (2026-12-02 기록 → 확인 → 보고)
 
 
 def test_report_routes_minimal(user_client, db):
