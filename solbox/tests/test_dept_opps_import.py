@@ -118,3 +118,23 @@ def test_reimport_keeps_human_fields(db, tmp_path):
     db.commit()
     db.refresh(d)
     assert d.active is True and d.first_seen_at == t0 and d.last_seen_at == t0 + timedelta(days=21)
+
+
+def test_parse_progress_percent_format_and_numeric_code(tmp_path):
+    rows = [row("1001.0", **{"영업진척도": 0.8}), row("B", **{"영업진척도": 1}), row("C", **{"영업진척도": 0}), row("D", **{"영업진척도": 0.255})]
+    rows[0][0] = 1001.0  # 숫자 칸으로 들어온 관리코드
+    a, b, c, d = parse_workbook(make_xlsx(tmp_path / "n.xlsx", rows)).rows
+    assert a.code == "1001" and a.progress == 80
+    assert b.progress == 1 and c.progress == 0 and d.progress == 26
+
+
+def test_parse_broken_zip_and_overflow(tmp_path):
+    import zipfile
+
+    p = tmp_path / "broken.xlsx"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("a.txt", "x")
+    with pytest.raises(DeptImportError) as e:
+        parse_workbook(p)
+    assert "이 파일은 영업기회 엑셀이 아닙니다" in e.value.message
+    assert dept_opps._to_int(float("inf")) is None and dept_opps._to_int(float("nan")) is None

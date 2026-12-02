@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block content %}
+{{ page_header(d.name, sub=d.code) }}
+<p class="muted">상세 화면을 준비 중이에요.</p>
+{% endblock %}

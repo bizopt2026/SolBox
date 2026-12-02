@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, filepick, form_token, save_bar %}
+{% block title %}사업부 영업기회 가져오기{% endblock %}
+{% block content %}
+{% set dept_tab = "import" %}
+{{ page_header("사업부 영업기회 가져오기", crumbs=[(ont.TYPES["dept_opportunity"].nav, "/dept-opportunities/list"), ("가져오기", none)], sub="주간 SAP 영업기회 엑셀을 올리면 바로 저장해요. 있던 건은 엑셀 값으로 맞추고, 엑셀에 없는 건은 '빠짐'으로 표시해요. 솔박스에서 단 메모·후보·검토 상태는 그대로 둡니다") }}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<section class="card stack">
+  <form method="post" action="/dept-opportunities/import" enctype="multipart/form-data" class="form-page">
+    {{ form_token() }}
+    <div class="fld wide"><label for="f-file">엑셀 파일</label>{{ filepick("file", id="f-file", accept=".xlsx,.xlsm", required=true, describedby="h-file") }}<p class="help" id="h-file">'영업기회 관리코드'·'영업기회 관리명' 열이 있는 .xlsx 파일이에요. 문서보안(DRM)이 걸려 있으면 풀고 올려 주세요.</p></div>
+    {{ save_bar("/dept-opportunities/list", "가져오기", sticky=false) }}
+  </form>
+</section>
+<section class="card stack">
+  <h2>최근 가져오기</h2>
+  {% if imports %}
+  <div class="tablewrap"><table class="list-table">
+    <thead><tr><th>날짜</th><th class="col-sec">사람</th><th class="col-sec">파일</th><th class="col-sec">결과</th><th class="col-sec">브리핑</th></tr></thead>
+    <tbody>
+    {% for i in imports %}
+      <tr>
+        <td class="num">{{ ui.short_datetime(i.created_at, today) }}</td>
+        <td class="col-sec">{{ people.get(i.created_by_id, "") or "–" }}</td>
+        <td class="col-sec">{{ i.filename }}</td>
+        <td class="col-sec">새 {{ i.created }} · 바뀜 {{ i.updated }} · 빠짐 {{ i.removed }} · 건너뜀 {{ i.skipped }}</td>
+        <td class="col-sec"><a href="/dept-opportunities?imp={{ i.id }}">브리핑 보기</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="muted">아직 가져온 적이 없어요.</p>{% endif %}
+</section>
+{% endblock %}

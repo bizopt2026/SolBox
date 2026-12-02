@@ -181,7 +181,13 @@ def _ai_stage_open_notice(value: str) -> Notice | None:
     return Notice("warn", "AI 제안대로 " + base.text) if base else None
 
 
+def _dept_import_notice(value: str) -> Notice | None:
+    """`dept_import.done`: 건수는 글에 넣지 않는다 (가져오기 화면의 이력과 대시보드가 가져오기 기록에서 읽어 보인다)."""
+    return Notice("ok", "엑셀을 가져왔습니다.") if value == "done" else None
+
+
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
+    "dept_import": _dept_import_notice,
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),

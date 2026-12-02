@@ -1,0 +1,9 @@
+{# 사업부 영업기회 위쪽 탭: 대시보드·목록·업셀링 테마. 화면이 생긴 것만 DEPT_TABS_READY 에 넣어 그린다 (대시보드·테마는 뒤 과제가 더한다). #}
+{% set ready = ("list",) %}
+{% set all_tabs = [("dash", "대시보드", "/dept-opportunities"), ("list", "목록", "/dept-opportunities/list"), ("themes", "업셀링 테마", "/dept-opportunities/themes")] %}
+{% set shown = all_tabs | selectattr(0, "in", ready) | list %}
+{% if shown | length > 1 %}
+<nav class="seg dept-tabs" aria-label="사업부 영업기회 화면">
+  {% for key, label, url in shown %}<a href="{{ url }}"{% if key == dept_tab %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% endif %}

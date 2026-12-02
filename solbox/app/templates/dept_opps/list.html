@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash %}
+{% block title %}{{ ont.TYPES["dept_opportunity"].nav }}{% endblock %}
+{% block content %}
+{% set dept_tab = "list" %}
+{% set import_btn = user.role == "admin" %}
+{{ list_head(ont.TYPES["dept_opportunity"].nav, pg, searching, "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", type="dept_opportunity") }}
+{% include "dept_opps/_tabs.html" %}
+{% set chip_html %}
+{% for g in chip_groups %}<div class="chip-group"><span class="sort-label">{{ g.label }}</span><span class="chips">{% for c in g.chips %}<a class="chip{{ ' on' if c.on }}" href="{{ c.href }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.label }}{% if c.on %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a>{% endfor %}</span></div>{% endfor %}
+{% endset %}
+{% if notes %}<div class="filter-chips">{% for n in notes %}<a class="chip chip-x" href="{{ n.clear }}">{{ n.label }} <span class="chip-close" aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span></a>{% endfor %}</div>{% endif %}
+{{ list_tools(request, tabs, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", extra=chip_html, extra_on=extra_on) }}
+{% if pg.items %}
+<div class="tablewrap"><table class="list-table dept-table">
+  <thead><tr><th>이름</th><th class="col-sec">발주처</th><th class="col-sec">사업분류</th><th class="col-sec">팀</th><th class="col-sec">담당</th><th class="col-sec num">금액</th><th class="col-sec">예상수주월</th><th class="col-sec">업셀링</th></tr></thead>
+  <tbody>
+  {% for d in pg.items %}
+    {% set up = upsell[d.id] %}
+    <tr>
+      {% call title_cell("/dept-opportunities/" ~ d.id, d.name or d.code, sub=d.code ~ (" · 빠짐" if not d.active else ""), tags=(["신규"] if new_at and d.first_seen_at == new_at else none)) %}{% if d.client %}<span>{{ d.client }}</span>{% endif %}{% if d.amount %}<span class="num">{{ money.format_amount(d.amount) }}</span>{% endif %}<span class="badge tone-{{ up.tone }}">{{ up.text }}</span>{% endcall %}
+      <td class="col-sec">{{ d.client or none_dash() }}</td>
+      <td class="col-sec">{{ d.category or none_dash() }}</td>
+      <td class="col-sec">{{ d.team or none_dash() }}</td>
+      <td class="col-sec">{{ d.owner or none_dash() }}</td>
+      <td class="col-sec num">{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{% if d.expected_date %}{{ d.expected_date.strftime("%Y-%m") }}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec"><span class="badge tone-{{ up.tone }}">{{ up.text }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pg, request) }}
+{% else %}{{ empty_list(searching, "아직 가져온 사업부 영업기회가 없습니다." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보입니다."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", clear_url="/dept-opportunities/list") }}{% endif %}
+{% endblock %}

@@ -11,11 +11,12 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
-from sqlalchemy import select
+from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from . import ontology
-from .models import DeptOpportunity, DeptOpportunityImport
+from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport
+from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
 
@@ -73,12 +74,29 @@ def _to_int(v) -> int | None:
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return int(round(v))
+        try:
+            return int(round(v))
+        except (OverflowError, ValueError):  # inf·nan
+            return None
     s = _clean(v).replace(",", "").replace("%", "").replace("원", "").strip()
     try:
         return int(round(float(s)))
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
+
+
+def _to_progress(v) -> int | None:
+    """진행률 %. 엑셀 백분율 서식 칸은 0~1 사이 소수로 오므로(0.8 = 80%) 100 을 곱한다. 1 이상은 이미 % 숫자다."""
+    if isinstance(v, float) and 0 < v < 1:
+        return int(round(v * 100))
+    return _to_int(v)
+
+
+def _to_code(v) -> str:
+    """관리코드. 숫자 칸으로 온 코드(1001.0)는 소수점 없이 "1001"."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return _clean(v)
 
 
 def _to_date(v) -> date | None:
@@ -108,6 +126,8 @@ def parse_workbook(path: Path) -> Parsed:
         wb = load_workbook(path, read_only=True, data_only=True)
     except (zipfile.BadZipFile, InvalidFileException) as e:
         raise DeptImportError(MSG_DRM) from e
+    except (KeyError, OSError) as e:  # 압축은 열리지만 엑셀 모양이 아닌 파일
+        raise DeptImportError(MSG_NOT_PIPELINE) from e
     try:
         ws = wb.worksheets[0]
         it = ws.iter_rows(values_only=True)
@@ -128,8 +148,12 @@ def parse_workbook(path: Path) -> Parsed:
             vals: dict = {}
             for i, key in cols.items():
                 v = raw[i] if i < len(raw) else None
-                if key in TEXT_FIELDS:
+                if key == "code":
+                    vals[key] = _to_code(v)
+                elif key in TEXT_FIELDS:
                     vals[key] = _clean(v)
+                elif key == "progress":
+                    vals[key] = _to_progress(v)
                 elif key in INT_FIELDS:
                     vals[key] = _to_int(v)
                 else:
@@ -141,6 +165,8 @@ def parse_workbook(path: Path) -> Parsed:
             seen.add(code)
             rows.append(ParsedRow(**vals))
         return Parsed(rows=rows, skipped=skipped)
+    except (KeyError, OSError, IndexError) as e:  # 읽는 중에 드러나는 깨진 파일 (시트가 없다 등)
+        raise DeptImportError(MSG_NOT_PIPELINE) from e
     finally:
         wb.close()
 
@@ -189,3 +215,111 @@ def apply_import(db: Session, parsed: Parsed, *, filename: str, user_id: int | N
 
 def _jsonable(v):
     return v.isoformat() if isinstance(v, date) else v
+
+
+# ---- 목록 걸러 보기 ----
+AMT_CHOICES = {"big": "10억 이상", "mid": "1억~10억", "small": "1억 미만"}
+BUCKET_CHOICES = ("open", "won", "dropped", "all")
+SORT_CHOICES = tuple(c for c, _ in ontology.LIST_SORTS["dept_opportunity"])
+_EOK = 100_000_000
+
+
+@dataclass
+class ListParams:
+    """목록·대시보드 링크가 같이 쓰는 걸러 보기. 빈 글자는 "걸지 않음"이다 (bucket 만 기본 `open`)."""
+
+    bucket: str = "open"  # open / won / dropped / all
+    q: str = ""
+    amt: str = ""  # big / mid / small
+    review: str = ""  # ontology.DEPT_OPP_REVIEW 코드
+    ai: bool = False  # AI 추천(ai_suggestions)이 있는 건
+    new: bool = False  # 마지막 가져오기에서 새로 생긴 건
+    dept: str = ""
+    category: str = ""
+    month: str = ""  # YYYY-MM / none(예상수주일 없음) / late(예상수주일이 지난 영업중)
+    solution_id: int | None = None  # 이 솔루션이 후보인 건
+    theme: str = ""  # <실행 번호>:<n> (테마 걸러 보기는 뒤 과제가 채운다: 지금은 받기만 한다)
+    gone: bool = False  # 최근 엑셀에서 빠진 건만
+    sort: str = SORT_CHOICES[0]
+
+    @classmethod
+    def from_query(cls, m) -> "ListParams":
+        """쿼리(`request.query_params` 나 dict)에서 읽는다. 틀린 값은 걸지 않은 것으로 본다."""
+        def text(key: str, limit: int = 100) -> str:
+            v = m.get(key)
+            return v.strip()[:limit] if isinstance(v, str) else ""
+
+        gone = text("gone") == "1"
+        bucket = text("bucket")
+        if bucket not in BUCKET_CHOICES:
+            bucket = "all" if gone else "open"  # 빠진 건은 상태 구분이 어느 쪽이든 모두 본다
+        month = text("month")
+        if not (month in ("none", "late") or re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month)):
+            month = ""
+        sid = text("solution_id")
+        sort = text("sort")
+        return cls(
+            bucket=bucket, q=text("q", 200), amt=text("amt") if text("amt") in AMT_CHOICES else "",
+            review=text("review") if text("review") in ontology.DEPT_OPP_REVIEW else "", ai=text("ai") == "1", new=text("new") == "1",
+            dept=text("dept"), category=text("category"), month=month,
+            solution_id=int(sid) if sid.isascii() and sid.isdecimal() and len(sid) <= 12 else None,
+            theme=text("theme"), gone=gone, sort=sort if sort in SORT_CHOICES else SORT_CHOICES[0],
+        )
+
+
+def latest_import(db: Session) -> DeptOpportunityImport | None:
+    return db.scalar(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(1))
+
+
+def list_query(db: Session, params: ListParams, today: date | None = None, *, ordered: bool = True) -> Select:
+    """`params` 에 맞는 사업부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
+    - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
+      가져온 적이 없으면 아무것도 맞지 않는다.
+    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `theme` 은 아직 걸지 않는다."""
+    if today is None:
+        from .routers.home import today as _today
+
+        today = _today()
+    D = DeptOpportunity
+    stmt = select(D)
+    conds = [D.active.is_(False) if params.gone else D.active.is_(True)]
+    if params.bucket != "all":
+        conds.append(D.status_bucket == params.bucket)
+    q = params.q.strip()
+    if q:
+        like = like_pattern(q)
+        conds.append(or_(*(c.like(like, escape="\\") for c in (D.name, D.client, D.owner, D.team, D.remark, D.code))))
+    if params.amt == "big":
+        conds.append(D.amount >= 10 * _EOK)
+    elif params.amt == "mid":
+        conds.append(and_(D.amount >= _EOK, D.amount < 10 * _EOK))
+    elif params.amt == "small":
+        conds.append(D.amount < _EOK)
+    if params.review:
+        conds.append(D.review_status == params.review)
+    if params.ai:
+        conds.append(func.json_array_length(D.ai_suggestions) > 0)
+    if params.new:
+        imp = latest_import(db)
+        conds.append(D.first_seen_at == imp.created_at if imp is not None else D.id.is_(None))
+    if params.dept:
+        conds.append(D.dept == params.dept)
+    if params.category:
+        conds.append(D.category == params.category)
+    if params.month == "none":
+        conds.append(D.expected_date.is_(None))
+    elif params.month == "late":
+        conds += [D.expected_date < today, D.status_bucket == "open"]
+    elif params.month:
+        y, mo = int(params.month[:4]), int(params.month[5:])
+        conds += [D.expected_date >= date(y, mo, 1), D.expected_date < (date(y + 1, 1, 1) if mo == 12 else date(y, mo + 1, 1))]
+    if params.solution_id is not None:
+        conds.append(exists().where(DeptOppSolution.dept_opportunity_id == D.id, DeptOppSolution.solution_id == params.solution_id))
+    stmt = stmt.where(*conds)
+    if not ordered:
+        return stmt
+    if params.sort == "expected":
+        return stmt.order_by(D.expected_date.is_(None), D.expected_date, D.id)
+    if params.sort == "recent":
+        return stmt.order_by(D.first_seen_at.desc(), D.id.desc())
+    return stmt.order_by(D.amount.is_(None), D.amount.desc(), D.id)
