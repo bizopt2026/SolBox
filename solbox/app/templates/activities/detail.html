@@ -7,7 +7,9 @@
 {% set sub = [kdate(activity.date) if activity.date else none, labels.ACTIVITY_KINDS.get(activity.kind, activity.kind), (activity.customers | map(attribute="name") | join(", ")) or none] | select | join(" · ") %}
 {# 다음 동작 하나: 아직 영업기회로 묶이지 않은 (고객이 이어진) 니즈가 있으면 첫 니즈로 "영업기회 만들기" (UX 다듬기 2026-11-27). 없으면 주 버튼 없음 #}
 {% set open_need = activity.needs | selectattr("customer_id") | rejectattr("opportunity_id") | first %}
-{% set next_step = (ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ open_need.customer_id ~ "&need_id=" ~ open_need.id) if open_need else none %}
+{# 그 고객에게 진행 중인 영업기회가 있으면 "영업기회에 붙이기"가 다음 동작이고 새로 만들기는 니즈 줄의 보조 동작이다 (UX 2026-12-02 F12) #}
+{% set attach_to = attach_opportunities.get(open_need.customer_id) if open_need else none %}
+{% set next_step = ((ont.label("opportunity") ~ "에 붙이기", "/opportunities/" ~ attach_to.id ~ "/edit?need_id=" ~ open_need.id) if attach_to else (ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ open_need.customer_id ~ "&need_id=" ~ open_need.id)) if open_need else none %}
 {{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none, primary=next_step) }}
 <div class="dgrid">
   <div class="dmain">
@@ -47,7 +49,7 @@
         <li class="need-item">
           <div>{% if n.customer_name %}<span class="need-who">{{ n.customer_name }}</span>{% if n.customer_id %} <a class="chip" href="/customers/{{ n.customer_id }}" title="등록된 고객 기록과 연결됨">연결됨</a>{% endif %}<br>{% endif %}{{ n.content }}</div>
           {% if n.opportunity_id and n.opportunity_id in need_opportunities %}<div class="need-act">→ <a class="chip" href="/opportunities/{{ n.opportunity_id }}">{{ ont.label("opportunity") }} · {{ need_opportunities[n.opportunity_id].name }}</a></div>
-          {% elif n.customer_id %}<div class="need-act"><a class="button small" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">{{ ont.label("opportunity") }} 만들기</a></div>{% endif %}
+          {% elif n.customer_id %}{% set to = attach_opportunities.get(n.customer_id) %}<div class="need-act">{% if to %}<a class="button small" href="/opportunities/{{ to.id }}/edit?need_id={{ n.id }}" title="{{ to.name }}에 이 니즈를 묶습니다">{{ to.name | truncate(18) }}에 붙이기</a> <a class="need-new" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">새로 만들기</a>{% else %}<a class="button small" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">{{ ont.label("opportunity") }} 만들기</a>{% endif %}</div>{% endif %}
         </li>{% endfor %}
       </ul>
     </section>

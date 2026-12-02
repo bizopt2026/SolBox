@@ -19,7 +19,7 @@ from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import BM, Customer, Opportunity, Project, Solution, User
+from app.models import BM, Customer, CustomerNeed, Opportunity, Project, Solution, User
 from app.records import pick
 from app.routers._common import (
     list_filter,
@@ -310,10 +310,15 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
 
 
 @router.get("/{opportunity_id}/edit")
-def edit_form(opportunity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, opportunity_id)
     form = {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
             "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp)}
+    # 활동 기록의 "영업기회에 붙이기" (UX 2026-12-02 F12): 같은 고객의 아직 묶이지 않은 니즈면 미리 체크해 둔다 (저장해야 묶인다, 틀린 값은 무시)
+    nid = opps.parse_id(need_id)
+    need = db.get(CustomerNeed, nid) if nid is not None else None
+    if need is not None and need.customer_id == opp.customer_id and need.opportunity_id is None and need.id not in form["need_ids"]:
+        form["need_ids"] = [*form["need_ids"], need.id]
     return _form_page(request, db, form, opp)
 
 

@@ -1428,7 +1428,7 @@ DERIVED_BY_KEY = {d.key: d for d in DERIVED}
 RELATED_EXCLUDE: dict[str, tuple[str, ...]] = {
     "solution": ("R1", "R3", "R19", "R21", "R22"),
     "partner": ("R25", "R21", "R22", "R51"),
-    "customer": ("R25", "R21", "R22", "R50", "R5"),  # R5 는 고객관리의 접촉 이력 카드로 보인다 (app/contact_history.py)
+    "customer": ("R25", "R21", "R22", "R50", "R5", "D1"),  # R5 는 고객관리의 접촉 이력 카드로 보인다 (app/contact_history.py). D1(이야기된 솔루션)은 왼쪽 D14 카드·제안 건과 겹친다 (UX 2026-12-02 F8)
     "project": ("R2", "R31"),
     "opportunity": ("R27", "R30", "R32", "R52"),
     "dept_opportunity": ("R56", "R58"),  # R56 은 상세 왼쪽 후보 카드, R58 고객은 검토 카드의 속성 줄로 보인다
@@ -1453,14 +1453,14 @@ class MainGroup:
 
 # 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
 MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
-    "customer": (
+    "customer": (  # 지금 할 것(남은 후속 조치·영업기회)이 위 (UX 2026-12-02 F8)
+        MainGroup("D6"),
         MainGroup("R27:opportunity", ("+ 영업기회 만들기", "/opportunities/new?customer_id={id}"), True),
         MainGroup("R2:project", ("+ 프로젝트 등록", "/projects/new?customer_id={id}"), True),
         MainGroup("R12:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={id}"), True),
         MainGroup("R34:proposal"),
         MainGroup("D14", None, False, ("제안 만들기", "/proposals/new?customer_id={id}&solution_id={item}")),
         MainGroup("R10:customer_need", ("+ 니즈 추가", "/needs/new?customer_id={id}"), True),
-        MainGroup("D6"),
     ),
     "partner": (
         MainGroup("R1:solution", ("+ 솔루션 등록", "/solutions/new?partner_id={id}"), True),

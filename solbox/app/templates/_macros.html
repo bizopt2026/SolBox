@@ -19,6 +19,9 @@
 {% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none) %}
 {% set new_label = new_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
 {% set alt_label = alt_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
+{# 경로가 없으면 메뉴 묶음 이름 한 마디 (상세·폼과 같은 체계, "오늘" 묶음은 없음. UX 2026-12-02 F23) #}
+{% set ng = ont.TYPES[type].nav_group if type else none %}
+{% set crumbs = crumbs or ([(dict(ont.NAV_GROUPS)[ng], none)] if ng and ng != ont.CRUMBLESS_NAV_GROUP else none) %}
 {% call page_header(title, crumbs=crumbs, sub=(sub or (ont.TYPES[type].description if type else none)), count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
 {% if setting %}<a class="button ghost setting-link" href="{{ setting[1] }}">{{ setting[0] }}</a>{% endif %}
 {% if new_url %}{% if alt_url %}<a class="button" href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}<a class="button primary{{ ' to-intake' if new_url == '/intake/new' }}" href="{{ new_url }}">{{ new_label }}</a>{% endif %}
@@ -31,7 +34,7 @@
 {# 구분 탭 (시안의 .seg): 코드 목록의 값마다 건수. 링크로만 움직이고 현재 것에 aria-current. tabs 는 ui.seg_tabs 의 결과 #}
 {% macro seg(tabs, label="구분") %}
 <nav class="seg" aria-label="{{ label }}">
-  {% for t in tabs %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
+  {% for t in tabs %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% elif t.count == 0 %} class="is-empty"{% endif %}>{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
 </nav>
 {% endmacro %}
 

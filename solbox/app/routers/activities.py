@@ -502,8 +502,15 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
         select(IntakeFile).where(IntakeFile.target_type == "activity", IntakeFile.target_id == a.id).order_by(IntakeFile.id)
     ))
     bundled = {o.id: o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_({n.opportunity_id for n in a.needs if n.opportunity_id})))}
+    # 아직 묶이지 않은 니즈의 고객에게 진행 중인 영업기회가 있으면 "붙이기"를 먼저 권한다 (UX 2026-12-02 F12: 새로 만들기만 권해 중복이 생겼다). 고객마다 최근 고친 것 하나
+    open_customers = {n.customer_id for n in a.needs if n.customer_id and not n.opportunity_id}
+    attach: dict[int, Opportunity] = {}
+    if open_customers:
+        for o in db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(open_customers), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
+                            .order_by(Opportunity.updated_at.desc(), Opportunity.id.desc())):
+            attach.setdefault(o.customer_id, o)
     return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals,
-                  origin=origin.view(db, user, a), need_opportunities=bundled,
+                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 

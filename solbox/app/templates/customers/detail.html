@@ -4,7 +4,7 @@
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
 {% call detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none,
-               primary=("+ " ~ ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ customer.id)) %}{% if user.role == "admin" %}<a class="button" href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a>{% endif %}{% endcall %}
+               primary=("+ " ~ ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ customer.id)) %}{% endcall %}
 {% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
@@ -12,14 +12,14 @@
   <div class="dmain">
     {% set memo_cell %}{% if contact_memo[0] %}<span class="memo-text">{{ contact_memo[0] }}</span>{% endif %}{% if contact_memo[1] %}<details class="memo-moved"><summary class="muted">담당자로 옮긴 {{ contact_memo[1] | length }}줄 보기</summary><span class="memo-text muted">{{ contact_memo[1] | join("\n") }}</span></details>{% endif %}{% endset %}
     {{ props_card("기본 정보", (([("다른 이름", customer.aliases | replace("\n", ", "))] if customer.aliases else []) + [("업종", customer.industry), (ont.prop("customer", "contact"), memo_cell | trim), ("메모", customer.memo)]), "/customers/" ~ customer.id ~ "/edit") }}
+    {{ main_cards(main) }}{# 지금 할 것(남은 후속 조치·영업기회)이 담당자·접촉 이력보다 위 (UX 2026-12-02 F8) #}
     {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
     {% set hrows, htotal = history %}{% set full = false %}{% include "customers/_history.html" %}
-    {{ main_cards(main) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, [("명함·연락처 올리기", "/intake/new")], hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% call meta_card(meta, origin) %}{% if customer.partner %}<dt>같은 회사</dt><dd>파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a></dd>{% endif %}{% endcall %}
+    {% call meta_card(meta, origin) %}{% if customer.partner %}<dt>같은 회사</dt><dd>파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a></dd>{% endif %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}
   </aside>
 </div>
 {% endblock %}
