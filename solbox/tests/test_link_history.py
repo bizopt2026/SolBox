@@ -21,6 +21,9 @@ def test_every_link_relation_is_tracked():
     assoc = {t for t, cols in link_history.ASSOC_COLUMNS.items() if len(cols) == 2}  # 줄 객체로 매핑된 연결 표 (R56 사업부 영업기회 후보)
     assert links <= seen | assoc, "연결 표마다 ORM 관계(또는 줄 객체)가 있어야 바뀜을 볼 수 있다"
     assert assoc == {"dept_opportunity_solutions"}
+    for table in assoc:  # 줄 객체의 두 키 칸이 가리키는 유형 = 그 관계의 양쪽 유형
+        rel = next(r for r in ontology.RELATIONS if r.key == link_history.TABLE_RELATIONS[table])
+        assert {code for _col, code in link_history.ASSOC_COLUMNS[table]} == {*rel.source, *rel.target}, table
 
 
 def test_adds_and_removes_once_in_relation_direction(db):
@@ -176,5 +179,25 @@ def test_dept_opportunity_candidate_activity_and_customer_links_are_recorded(db)
     assert sorted(rows[3:]) == sorted([("R56", "dept_opportunity", d.id, "solution", s.id, "removed"),
                                        ("R58", "dept_opportunity", d.id, "customer", c.id, "removed"), ("R58", "dept_opportunity", d.id, "customer", c2.id, "added")])
     d.candidates.append(DeptOppSolution(solution_id=s.id, reason="", source="ai")); db.commit()
+    assert len(s.dept_candidates) == 1 and len(d.candidates) == 1  # 줄을 세션에 읽어 둔다 (ORM cascade 로 지워지는 길)
     db.delete(s); db.commit()  # 솔루션을 지워 함께 사라진 후보 줄은 연결 이력이 아니다
     assert len(_rows(db)) == 7
+    s2 = Solution(name="s2"); db.add(s2); db.commit()
+    d.candidates.append(DeptOppSolution(solution_id=s2.id, reason="", source="manual")); db.commit()
+    assert len(_rows(db)) == 8
+    assert len(d.candidates) == 1 and len(s2.dept_candidates) == 1
+    db.delete(d); db.commit()  # 사업부 영업기회를 지워 함께 사라진 후보 줄(읽어 둔 것)도 연결 이력이 아니다
+    assert len(_rows(db)) == 8
+
+
+def test_solution_detail_link_history_shows_dept_candidate_added(user_client, db):
+    from app import dept_opps
+    from app.models import DeptOpportunity
+
+    s, d = Solution(name="공조 솔루션"), DeptOpportunity(code="X-9", name="사업부 공조 건")
+    db.add_all([s, d]); db.commit()
+    assert dept_opps.add_candidate(db, d, s.id, "이유", "manual")
+    db.commit()
+    assert _rows(db) == [("R56", "dept_opportunity", d.id, "solution", s.id, "added")]
+    card = user_client.get(f"/solutions/{s.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
+    assert "사업부 영업기회" in card and "사업부 공조 건" in card and f'href="/dept-opportunities/{d.id}"' in card and "이음" in card
