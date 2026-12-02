@@ -1,7 +1,7 @@
 """UX 2순위 (2026-11-27): 화면마다 주 동작 하나와 정보 우선순위.
 
 홈의 주 버튼·올리기 카드는 tests/test_home.py, 목록 머리 버튼은 tests/test_intake_pages.py 가 본다.
-여기서는 ① 홈 "내 할 일" 0 칸 흐리게 ② 활동 기록 목록 "연결" 칸의 고객 이름 ③ 영업기회 목록의 진행 중 먼저·합계 한 줄
+여기서는 ① 홈 "내 할 일" 0 칸 숨기기 ② 활동 기록 목록 "연결" 칸의 고객 이름 ③ 영업기회 목록의 진행 중 먼저·합계 한 줄
 ④ 상세 화면 옆 칸에서 "연결된 것" 이 AI 칸보다 위.
 """
 import re
@@ -12,11 +12,10 @@ from sqlalchemy import event
 from app.models import Activity, Customer, Opportunity, Partner, Solution
 
 
-# ① 홈 0 칸
-def test_home_zero_work_cells_are_dimmed(user_client):
-    strip = user_client.get("/").text.split('aria-label="내 할 일"')[1].split("</nav>")[0]
-    cells = re.findall(r'<a class="work-cell([^"]*)"', strip)
-    assert len(cells) == 6 and all("is-zero" in c for c in cells), "모두 0 이면 모두 흐리게 (칸은 그대로)"
+# ① 홈 0 칸 (UX 2026-12-02 F1: 0 인 칸은 그리지 않는다. 모두 0 이면 칩 줄 자체가 없다)
+def test_home_zero_work_cells_are_hidden(user_client):
+    page = user_client.get("/").text
+    assert 'class="work-chips"' not in page and "work-cell" not in page
 
 
 # ② 활동 기록 목록의 고객 이름

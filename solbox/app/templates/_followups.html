@@ -7,7 +7,7 @@
   <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form"><button type="submit" class="linklike">되돌리기</button></form>
 </div>{% endif %}{% endmacro %}
 
-{% macro fu_item(f, show_customers=false) %}
+{% macro fu_item(f, show_customers=false, bulk_mine=false) %}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
 <li class="fu{{ ' is-done' if f.done }}">
   <form method="post" action="/follow-ups/{{ f.id }}/toggle">
     <button type="submit" class="check{{ ' on' if f.done }}" role="checkbox" aria-checked="{{ 'true' if f.done else 'false' }}" aria-label="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}" title="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}"></button>
@@ -16,7 +16,7 @@
     <span class="fu-task">{{ f.task }}</span>
     <small class="fu-src"><a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% if f.owner %} · 담당 {{ f.owner }}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>
   </div>
-  {% if not f.done and f.owner_user_id is none %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣습니다">내 할 일로</button></form>{% endif %}
+  {% if not f.done and f.owner_user_id is none and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣습니다">내 할 일로</button></form>{% endif %}
   <span class="due{{ ' late' if f.rel.tone == 'bad' }}{{ ' today' if f.rel.tone == 'today' }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.rel.text }}</span>
 </li>
 {% endmacro %}

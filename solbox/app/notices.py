@@ -108,6 +108,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "pdf_failed": ("error", "PDF 를 만들지 못했습니다. PPT 는 그대로 쓸 수 있습니다 (관리자는 logs\\app.log 에서 원인을 볼 수 있습니다)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없습니다."),
     "fu_mine": ("ok", "내 할 일로 바꿨습니다."),
+    "fu_mine_all": ("ok", "담당 없는 후속 조치를 모두 내 할 일로 바꿨습니다."),
+    "fu_mine_none": ("warn", "바꿀 후속 조치가 없습니다. 이미 담당이 정해졌을 수 있습니다."),
     "busy": ("warn", "이미 AI 작업이 진행 중입니다."),
     # AI 동료 칸 (AI 코워크 ②)
     "cowork_applied": ("ok", "AI 제안을 반영했습니다."),

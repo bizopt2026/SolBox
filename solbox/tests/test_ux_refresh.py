@@ -18,10 +18,11 @@ def test_home_work_strip_counts(user_client, db):
     db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제")])
     db.commit()
     page = user_client.get("/").text
-    strip = page.split('aria-label="내 할 일"')[1].split("</nav>")[0]
+    strip = page.split('aria-label="그 밖에 챙길 것"')[1].split("</nav>")[0]
     cell = strip.split('data-work="initiative"')[1].split("</a>")[0]
     assert "<b>1</b>" in cell and "기한 지남 1" in cell
-    assert 'href="/ai/inbox"' in strip and 'href="/initiatives?who=mine"' in strip
+    assert 'href="/initiatives?who=mine"' in strip
+    assert 'data-work="ai"' not in strip, "0 인 칸은 그리지 않는다 (UX 2026-12-02)"
 
 
 def _world(db):

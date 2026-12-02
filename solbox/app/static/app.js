@@ -30,6 +30,13 @@
     big.focus();
   }, true);
 
+  // 펼침 상태 기억 (홈 "그 밖의 현황" 등 details[data-remember]): 이 브라우저에만 남긴다. 저장이 막혀도 기본(접힘)으로 동작한다
+  document.querySelectorAll("details[data-remember]").forEach(function (box) {
+    var key = "solbox.open." + box.dataset.remember;
+    try { if (localStorage.getItem(key) === "1") box.open = true; } catch (e) {}
+    box.addEventListener("toggle", function () { try { localStorage.setItem(key, box.open ? "1" : "0"); } catch (e) {} });
+  });
+
   // 휴대폰 "메뉴" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
   document.querySelectorAll("details.m-menu").forEach(function (box) {
     document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });

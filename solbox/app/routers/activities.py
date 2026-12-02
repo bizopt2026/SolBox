@@ -579,6 +579,27 @@ def take_follow_up(
     return notices.redirect(back, "fu_mine")
 
 
+@follow_up_router.post("/mine-all")
+def take_unowned_follow_ups(
+    request: Request, ids: list[int] = Form(default=[]),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """홈 "담당 없는 n건 모두 내 할 일로" (UX 2026-12-02): 화면에 보이던 줄 중 아직 끝나지 않았고 담당 칸이 빈 것만 내 것으로 한다.
+    담당 글이 있는 줄(다른 사람일 수 있다)은 건드리지 않는다."""
+    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:200]), FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None)))) if ids else []
+    rows = [fu for fu in rows if not (fu.owner or "").strip()]
+    name = (user.name or user.username).strip()
+    for fu in rows:
+        fu.owner, fu.owner_user_id = name, user.id
+    db.commit()
+    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+        mirror.sync(a)
+    referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), 0)
+    back = referer.split("?")[0] if referer else "/"
+    return notices.redirect(back, "fu_mine_all" if rows else "fu_mine_none")
+
+
 @follow_up_router.post("/{follow_up_id}/toggle")
 def toggle_follow_up(
     follow_up_id: int, request: Request,
