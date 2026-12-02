@@ -49,6 +49,7 @@ activity_customers = _link_table("activity_customers", "customer", "customers")
 activity_projects = _link_table("activity_businesses", "business", "businesses")  # 물리 표 이름은 그대로 (프로젝트 = 옛 사업)
 activity_partners = _link_table("activity_partners", "partner", "partners")
 activity_opportunities = _link_table("activity_opportunities", "opportunity", "opportunities")
+activity_dept_opportunities = _link_table("activity_dept_opportunities", "dept_opportunity", "dept_opportunities")  # R56
 
 bm_solutions = Table(
     "bm_solutions",
@@ -353,6 +354,97 @@ class Opportunity(Stamped, Base):
     )
 
 
+class DeptOpportunity(Stamped, Base):
+    """사업부 영업기회: 사업부서가 SAP 로 관리하는 남의 건 (주간 엑셀로 맞춘다). TF 영업기회(`Opportunity`)와 섞지 않는다.
+    솔박스가 더하는 것은 업셀링 후보 솔루션·활동 기록 연결·메모·검토 상태뿐이다."""
+
+    __tablename__ = "dept_opportunities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String, unique=True)  # 영업기회 관리코드 (맞추는 열쇠)
+    name: Mapped[str] = mapped_column(String, default="")
+    dept: Mapped[str] = mapped_column(String, default="", index=True)  # 소관부서 (본부)
+    team: Mapped[str] = mapped_column(String, default="")  # 영업부서명
+    category: Mapped[str] = mapped_column(String, default="", index=True)  # 사업분류
+    status_raw: Mapped[str] = mapped_column(String, default="")  # 상태 원문
+    status_bucket: Mapped[str] = mapped_column(String, default="open", index=True)  # open / won / dropped (ontology.dept_opp_bucket)
+    progress: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 진행률 %
+    amount: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 예상 금액 (원)
+    won_amount: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expected_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    won_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    owner: Mapped[str] = mapped_column(String, default="")  # 담당자 이름 글
+    client: Mapped[str] = mapped_column(String, default="")  # 발주처명 글
+    participation: Mapped[str] = mapped_column(String, default="")
+    remark: Mapped[str] = mapped_column(Text, default="")
+    source_updated: Mapped[date | None] = mapped_column(Date, nullable=True)  # 엑셀의 최종 수정일
+    active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)  # 최근 엑셀에 있는 건
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)  # R57
+    review_status: Mapped[str] = mapped_column(String, default="unreviewed")  # ontology.DEPT_OPP_REVIEW
+    memo: Mapped[str] = mapped_column(Text, default="")
+    ai_suggestions: Mapped[list] = mapped_column(JSON, default=list)  # AI 매칭 초안 (사람이 골라 저장하기 전까지)
+    ai_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ai_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    customer: Mapped[Customer | None] = relationship()
+    candidates: Mapped[list[DeptOppSolution]] = relationship(
+        back_populates="dept_opportunity", cascade="all, delete-orphan", passive_deletes=True, order_by="DeptOppSolution.created_at",
+    )
+    activities: Mapped[list[Activity]] = relationship(secondary=activity_dept_opportunities, back_populates="dept_opportunities")
+
+
+class DeptOppSolution(Base):
+    """업셀링 후보 (R55): 사업부 영업기회에 붙일 우리 솔루션과 이유 한 줄. source 는 ai / manual 같은 만든 곳 글."""
+
+    __tablename__ = "dept_opportunity_solutions"
+
+    dept_opportunity_id: Mapped[int] = mapped_column(ForeignKey("dept_opportunities.id", ondelete="CASCADE"), primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True)
+    reason: Mapped[str] = mapped_column(String, default="")
+    source: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+
+    dept_opportunity: Mapped[DeptOpportunity] = relationship(back_populates="candidates")
+    solution: Mapped[Solution] = relationship(back_populates="dept_candidates")
+
+
+class DeptOpportunityImport(Base):
+    """주간 엑셀 올리기 한 번의 결과 (건수·바뀐 건 목록·자동 브리핑)."""
+
+    __tablename__ = "dept_opportunity_imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    filename: Mapped[str] = mapped_column(String, default="")
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    created: Mapped[int] = mapped_column(Integer, default=0)
+    updated: Mapped[int] = mapped_column(Integer, default=0)
+    removed: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0)
+    changes: Mapped[list] = mapped_column(JSON, default=list)
+    briefing: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    briefing_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    briefing_error: Mapped[str] = mapped_column(String, default="")
+
+
+class DeptOppThemeRun(Base):
+    """업셀링 테마·공백 발굴 AI 실행 한 번."""
+
+    __tablename__ = "dept_opp_theme_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sent: Mapped[int] = mapped_column(Integer, default=0)
+    dropped: Mapped[int] = mapped_column(Integer, default=0)
+    themes: Mapped[list] = mapped_column(JSON, default=list)
+    error: Mapped[str] = mapped_column(String, default="")
+
+
 class OpportunityStageChange(Base):
     """영업기회 단계가 바뀐 기록 한 줄 (만들 때는 from_stage 가 빈 글자). guards._stamp_changes 가 남긴다. 팀 업무 보고가 기간별로 센다."""
 
@@ -465,6 +557,9 @@ class Solution(Stamped, Origin, Base):
     )
     bms: Mapped[list[BM]] = relationship(secondary=bm_solutions, back_populates="solutions")
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=opportunity_solutions, back_populates="solutions")
+    dept_candidates: Mapped[list[DeptOppSolution]] = relationship(
+        back_populates="solution", cascade="all, delete-orphan", passive_deletes=True,
+    )  # 이 솔루션을 업셀링 후보로 붙인 사업부 영업기회 줄 (R55)
 
 
 class SolutionField(Base):
@@ -539,6 +634,7 @@ class Activity(Stamped, Origin, Base):
     projects: Mapped[list[Project]] = relationship(secondary=activity_projects)
     partners: Mapped[list[Partner]] = relationship(secondary=activity_partners)
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=activity_opportunities, back_populates="activities")
+    dept_opportunities: Mapped[list[DeptOpportunity]] = relationship(secondary=activity_dept_opportunities, back_populates="activities")
     contacts: Mapped[list[Contact]] = relationship(secondary=activity_contacts, back_populates="activities", order_by="Contact.id")
 
 

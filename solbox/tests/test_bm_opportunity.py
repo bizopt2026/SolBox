@@ -149,7 +149,8 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
     order = [h for h, _ in names]
     # 사업기획 묶음의 BM 다음에 영업 묶음: 고객관리 → 영업기회 → 제안 → 프로젝트 (메뉴 재편 2026-11-27)
     assert order.index("bms") + 1 == order.index("bm-lab") and order.index("bm-lab") + 1 == order.index("customers")  # 사업기획: 운영 사업 → 신규 사업
-    assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("proposals")
+    assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("dept-opportunities")
+    assert order.index("dept-opportunities") + 1 == order.index("proposals")
     assert order.index("proposals") + 1 == order.index("projects")
     assert ("opportunities", "영업기회") in [(h, n.strip()) for h, n in names] and ("bms", "운영 사업") in [(h, n.strip()) for h, n in names]
 

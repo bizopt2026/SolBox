@@ -193,6 +193,10 @@ JOB_KINDS = {
     "opportunity_review": "영업기회 AI 분석 (제안·브리핑)",
     "pipeline_insight": "영업기회 분석 AI 해석",
     "bm_ideas": "신규 사업 안 만들기",
+    "dept_opp_upsell": "사업부 영업기회 업셀링 후보 찾기",
+    "dept_opp_for_solution": "솔루션을 붙일 사업부 영업기회 찾기",
+    "dept_opp_briefing": "사업부 영업기회 업셀링 브리핑",
+    "dept_opp_themes": "사업부 영업기회 업셀링 테마 발굴",
 }
 
 # AI 작업 종류별 예상 시간 (대기 안내에 쓴다)
@@ -218,6 +222,10 @@ JOB_EXPECTED = {
     "opportunity_review": "보통 30초~1분",
     "pipeline_insight": "보통 30초 안에",
     "bm_ideas": "보통 1분 안에",
+    "dept_opp_upsell": "보통 1분 안에",
+    "dept_opp_for_solution": "보통 1분 안에",
+    "dept_opp_briefing": "보통 1분 안에",
+    "dept_opp_themes": "보통 1~2분 안에",
 }
 
 ERROR_KINDS = {
@@ -493,6 +501,28 @@ def strategy_is_active(strategy, today) -> bool:
 
 WEEKDAYS = {0: "월", 1: "화", 2: "수", 3: "목", 4: "금", 5: "토", 6: "일"}
 
+# ---- 사업부 영업기회 (2026-12-02): SAP 상태 원문 -> 세 묶음. 모르는 값·빈 값은 영업중 ----
+DEPT_OPP_BUCKETS = {"open": "영업중", "won": "수주완료", "dropped": "제외"}
+DEPT_OPP_STATUS_TO_BUCKET = {"영업기회": "open", "수주전": "won", "수주완료": "won", "계약완료": "won", "수주실패": "dropped", "영업기회 Drop": "dropped"}
+DEPT_OPP_REVIEW = {"unreviewed": "미검토", "candidate": "후보 있음", "skip": "해당 없음"}
+DEPT_OPP_REVIEW_DEFAULT = "unreviewed"
+CONFIDENCE = {"high": "높음", "mid": "보통", "low": "낮음"}  # AI 후보의 확신
+DEPT_OPP_DEPT_ORDER = ("NW", "B2B", "MEP")  # 본부 (값은 엑셀 원문 그대로)
+DEPT_OPP_CATEGORY_ORDER = ("무선", "유선", "미디어", "사내망", "B2B(본사)", "B2B(전국)", "ECO", "기업통화", "MEP")  # 사업분류
+
+
+def dept_opp_bucket(status_raw: str | None) -> str:
+    """상태 원문 -> open / won / dropped. 그 밖·빈 값은 open."""
+    return DEPT_OPP_STATUS_TO_BUCKET.get((status_raw or "").strip(), "open")
+
+
+def dept_opp_order_key(kind: str, value: str) -> tuple:
+    """본부(kind="dept")·사업분류(kind="category") 정렬 키: 정한 순서 먼저, 모르는 값은 뒤에 가나다순."""
+    order = DEPT_OPP_DEPT_ORDER if kind == "dept" else DEPT_OPP_CATEGORY_ORDER
+    value = value or ""
+    return (order.index(value), "") if value in order else (len(order), value)
+
+
 CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("stage", "발굴 단계", STAGES, STAGE_DEFAULT, STAGE_DESCRIPTIONS),
     CodeList("activity_kind", "활동 종류", ACTIVITY_KINDS, ACTIVITY_KIND_DEFAULT),
@@ -529,6 +559,9 @@ CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("initiative_status", "과제 상태", INITIATIVE_STATUSES, INITIATIVE_STATUS_DEFAULT),
     CodeList("alignment_verdict", "정렬 판단", ALIGNMENT_VERDICTS),
     CodeList("need_status", "고객니즈 상태", NEED_STATUSES, NEED_STATUS_DEFAULT),
+    CodeList("dept_opp_bucket", "사업부 영업기회 상태 구분", DEPT_OPP_BUCKETS),
+    CodeList("dept_opp_review", "사업부 영업기회 검토 상태", DEPT_OPP_REVIEW, DEPT_OPP_REVIEW_DEFAULT),
+    CodeList("confidence", "AI 후보 확신", CONFIDENCE),
     CodeList("bm_kind", "BM 구분", BM_KINDS, BM_KIND_EXISTING),
     CodeList("bm_op_status", "BM 운영 상태", BM_OP_STATUSES),
     CodeList("bm_dev_stage", "신규 사업 개발 단계", BM_DEV_STAGES, BM_DEV_STAGE_DEFAULT, BM_DEV_STAGE_DESCRIPTIONS),
@@ -566,6 +599,9 @@ CODE_TONES: dict[str, dict[str, str]] = {
     "bm_kind": {"existing": "brand", "new": "violet"},
     "bm_op_status": {"running": "ok", "expanding": "brand", "shrinking": "warn", "stopped": "slate"},
     "bm_dev_stage": {"idea": "violet", "review": "warn", "pilot": "brand", "launch": "ok", "dropped": "slate"},
+    "dept_opp_bucket": {"open": "brand", "won": "ok", "dropped": "slate"},
+    "dept_opp_review": {"unreviewed": "violet", "candidate": "ok", "skip": "slate"},
+    "confidence": {"high": "ok", "mid": "warn", "low": "slate"},
 }
 
 
@@ -709,6 +745,15 @@ _TYPE_LIST = [
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 됩니다",
+    ),
+    ObjectType(
+        "dept_opportunity", "사업부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
+        nav="사업부 영업기회", nav_group="sales",
+        props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
+               "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
+               "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
+               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "업셀링 후보 솔루션", "activities": "활동 기록"},
+        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾습니다",
     ),
     ObjectType(
         "bm", "BM", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="운영 사업", nav_group="planning",
@@ -864,7 +909,9 @@ NAV_ITEMS = (
     _type_nav_item("strategy"), _type_nav_item("initiative"),
     _type_nav_item("customer_need"), _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("research_run"),  # 소스 순서 (2026-11-27 사용자 요청)
     _type_nav_item("bm"), NavItem("bm-lab", "신규 사업", "planning"),
-    _type_nav_item("customer"), _type_nav_item("opportunity"), _type_nav_item("proposal"), _type_nav_item("project"),
+    _type_nav_item("customer"), _type_nav_item("opportunity"),
+    NavItem("dept-opportunities", "사업부 영업기회", "sales"),  # 대시보드가 입구 (목록 주소는 /dept-opportunities/list)
+    _type_nav_item("proposal"), _type_nav_item("project"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in
                         (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리")))
@@ -885,6 +932,7 @@ NAV_ICONS = {
     "needs": '<path d="M12 3a6 6 0 0 1 4 10.5V16H8v-2.5A6 6 0 0 1 12 3z"/><path d="M9 19h6M10 22h4"/>',
     "customers": '<path d="M5 21V5l8-2v18"/><path d="M13 9h6v12"/><path d="M8 8h2M8 12h2M8 16h2M3 21h18"/>',
     "opportunities": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+    "dept-opportunities": '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M8.5 10.5h7M8.5 13.5h7"/>',
     "proposals": '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 14l3-3 3 2 4-5"/><path d="M8 21h8"/>',
     "projects": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "bms": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
@@ -1170,6 +1218,12 @@ RELATIONS: tuple[Relation, ...] = (
     # 고객니즈 관리 (2026-11-27): 니즈도 솔루션 분야를 같이 쓴다
     _r("R54", "묶는다", "solution_field", "customer_need", "1:N", "fk", "customer_needs.field_id",
        "선택 (비면 분야 미지정). 사용 중인 분야만 새로 고른다. 니즈가 쓰는 분야는 지울 수 없다"),
+    # 사업부 영업기회 (2026-12-02): 남의 부서 건. TF 영업기회(R26~R32)와 따로다
+    _r("R55", "후보로 붙는다", "dept_opportunity", "solution", "N:M", "link", "dept_opportunity_solutions",
+       "업셀링 후보 (이유 한 줄·만든 곳). 솔루션이나 사업부 영업기회를 지우면 줄이 사라진다"),
+    _r("R56", "관련된다", "activity", "dept_opportunity", "N:M", "link", "activity_dept_opportunities"),
+    _r("R57", "의 것이다", "dept_opportunity", "customer", "N:1", "fk", "dept_opportunities.customer_id",
+       "선택. 발주처명이 같아도 자동으로 잇지 않고 사람이 고른다. 고객을 지우면 비운다"),
 )
 
 # ======================================================================================
@@ -1190,6 +1244,7 @@ UNTRAVERSED = {
 }
 # 화면의 "연결된 것" 에는 보이지만 지식 사본의 "## 연결" 에는 적지 않는 관계와 그 이유 (knowledge.CARD_EXCLUDE 가 읽는다)
 UNMIRRORED = {key: "업무 보고는 사본을 만들지 않는다 (팀 내부 보고라 AI 가 읽는 지식 폴더에 넣지 않는다)" for key in ("R37", "R38", "R39", "R40")}
+UNMIRRORED.update({key: "다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다" for key in ("R55", "R56", "R57")})
 # 연결 목록에 올리지 않는 관계 (모든 대상에 붙어 소음이 된다). 따라가기(path_query)는 된다.
 QUIET_RELATIONS = {"R24": "작성자는 모든 핵심 대상에 붙어 연결 목록에 올리지 않는다"}
 
@@ -1259,6 +1314,9 @@ for _key, _pairs in {
     "R51": {("contact", "partner"): "파트너", ("partner", "contact"): "담당자"},
     "R52": {("contact", "opportunity"): "영업기회", ("opportunity", "contact"): "담당자"},
     "R53": {("contact", "activity"): "참석한 활동 기록", ("activity", "contact"): "참석한 담당자"},
+    "R55": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 사업부 영업기회"},
+    "R56": {("activity", "dept_opportunity"): "사업부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
+    "R57": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "사업부 영업기회"},
 }.items():
     VIEW_LABELS.update(_vl(_key, _pairs))
 
@@ -1325,6 +1383,7 @@ RELATED_EXCLUDE: dict[str, tuple[str, ...]] = {
     "customer": ("R25", "R21", "R22", "R50", "R5"),  # R5 는 고객관리의 접촉 이력 카드로 보인다 (app/contact_history.py)
     "project": ("R2", "R31"),
     "opportunity": ("R27", "R30", "R32", "R52"),
+    "dept_opportunity": ("R55",),  # 상세 왼쪽 카드로 보인다
     "contact": ("R50", "R51"),
     "customer_need": ("R9", "R10", "R26"),  # 고객니즈 상세의 기본 정보 줄(고객·나온 곳·영업기회)로 보인다
     "bm": (),
@@ -1691,7 +1750,7 @@ RELATION_WORDS: tuple[tuple[str, str], ...] = (
 
 
 # 도움말 화면(`/help`)의 용어 풀이: 대상 유형 코드 순서. 이름·뜻은 위 유형 정의(label·description)에서 읽는다 (여기에 다시 적지 않는다).
-HELP_GLOSSARY: tuple[str, ...] = ("strategy", "initiative", "solution", "partner", "customer", "opportunity", "project", "bm", "activity", "customer_need",
+HELP_GLOSSARY: tuple[str, ...] = ("strategy", "initiative", "solution", "partner", "customer", "opportunity", "dept_opportunity", "project", "bm", "activity", "customer_need",
                                   "follow_up", "proposal", "intake", "solution_file")
 
 

@@ -8,7 +8,7 @@ from datetime import date, datetime
 from types import SimpleNamespace
 
 from app.models import (
-    BM, Activity, Customer, CustomerNeed, FollowUp, Intake, IntakeFile, Opportunity, Partner, Project, Proposal, Report, ReportPlanItem, ResearchReport,
+    BM, Activity, Customer, CustomerNeed, FollowUp, DeptOppSolution, DeptOpportunity, Intake, IntakeFile, Opportunity, Partner, Project, Proposal, Report, ReportPlanItem, ResearchReport,
     ResearchRun, Solution, SolutionFile, User, Strategy, Initiative, WorkspaceFile,
 )
 
@@ -140,5 +140,11 @@ def build(db, owner: User | None = None) -> SimpleNamespace:
     db.add_all([w.ct_choi, w.ct_park])
     w.o_hanbit.contacts = [w.ct_choi]
     w.a_kick.contacts = [w.ct_choi]  # R53: 한빛 킥오프에 참석
+    # 사업부 영업기회 (R55·R56·R57): 남의 부서 건. TF 영업기회와 따로다
+    w.d_hvac = DeptOpportunity(code="D-1", name="한빛병원 BEMS 구축", status_raw="영업기회", customer_id=w.c_hanbit.id)
+    db.add(w.d_hvac)
+    db.flush()
+    w.d_hvac.candidates = [DeptOppSolution(solution_id=w.s_hvac.id, reason="공조 제어", source="manual")]
+    w.a_kick.dept_opportunities = [w.d_hvac]
     db.commit()
     return w

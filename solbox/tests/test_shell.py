@@ -23,7 +23,7 @@ def test_every_nav_item_has_a_known_group():
     for t in ontology.TYPES.values():
         if t.nav:
             assert t.nav_group in groups, f"{t.code}: 메뉴에 있는 대상은 묶음(nav_group)이 있어야 한다"
-            assert any(i.path == t.list_url.strip("/") and i.label == t.nav for i in ontology.NAV_ITEMS), f"{t.code}: 메뉴 정의에 빠졌다"
+            assert any(i.path in (t.list_url.strip("/"), t.list_url.strip("/").removesuffix("/list")) and i.label == t.nav for i in ontology.NAV_ITEMS), f"{t.code}: 메뉴 정의에 빠졌다"
         else:
             assert t.nav_group is None, t.code
 
@@ -35,7 +35,7 @@ def test_nav_groups_order_and_labels():
         ("과제", ["사업 방향", "과제"]),
         ("소스", ["고객니즈", "솔루션", "파트너", "리서치"]),
         ("사업기획", ["운영 사업", "신규 사업"]),
-        ("영업", ["고객관리", "영업기회", "제안서", "프로젝트"]),
+        ("영업", ["고객관리", "영업기회", "사업부 영업기회", "제안서", "프로젝트"]),
     ]
     admin = ontology.nav_groups(is_admin=True)
     assert admin[-1].label == "관리"

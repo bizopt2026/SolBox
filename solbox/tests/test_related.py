@@ -117,6 +117,9 @@ EXPECT = {
     "R51": [("ct_park", "R51", ["p_green"]), ("p_green", "R51", ["ct_park"])],
     "R52": [("ct_choi", "R52", ["o_hanbit"]), ("o_hanbit", "R52", ["ct_choi"])],
     "R53": [("ct_choi", "R53", ["a_kick"]), ("a_kick", "R53", ["ct_choi"])],
+    "R55": [("d_hvac", "R55", ["s_hvac"]), ("s_hvac", "R55", ["d_hvac"])],
+    "R56": [("a_kick", "R56", ["d_hvac"]), ("d_hvac", "R56", ["a_kick"])],
+    "R57": [("d_hvac", "R57", ["c_hanbit"]), ("c_hanbit", "R57", ["d_hvac"])],
 }
 
 
