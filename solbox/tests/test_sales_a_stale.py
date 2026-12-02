@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app import opportunities as opps, ui
@@ -10,6 +11,13 @@ from app.models import Activity, Customer, FollowUp, Opportunity, Team, User
 from tests.conftest import fu_rows, make_user
 
 TODAY = date(2026, 11, 26)
+
+
+@pytest.fixture(autouse=True)
+def _frozen_today(monkeypatch):
+    """화면이 쓰는 오늘(`routers.home.today`)을 TODAY 로 고정한다. 실제 날짜가 흘러도 같은 결과."""
+    from app.routers import home as home_mod
+    monkeypatch.setattr(home_mod, "today", lambda: TODAY)
 
 
 def _o(stage="negotiating", next_step="견적", due=None, close=None):
@@ -134,9 +142,9 @@ def test_detail_shows_summary_alert_history_and_open_follow_ups(user_client, db)
     me, rows = _world(db)
     o = rows["내 건"]
     data = {"name": o.name, "customer_id": str(o.customer_id), "_rev": rev_of(o), "progress": "1", "amount": "15억",
-            "expected_close": "", "owner_user_id": str(me.id), "next_step": "견적", "next_step_due": (date.today() - timedelta(days=400)).isoformat()}
+            "expected_close": "", "owner_user_id": str(me.id), "next_step": "견적", "next_step_due": (TODAY - timedelta(days=400)).isoformat()}
     assert user_client.post(f"/opportunities/{o.id}", data=data, follow_redirects=False).status_code == 303
-    a = Activity(kind="meeting", date=date.today() - timedelta(days=10), title="회의", raw_text="r", follow_ups=fu_rows(("구조 진단 업체 섭외", "", "", False), ("끝난 일", "", "", True)))
+    a = Activity(kind="meeting", date=TODAY - timedelta(days=10), title="회의", raw_text="r", follow_ups=fu_rows(("구조 진단 업체 섭외", "", "", False), ("끝난 일", "", "", True)))
     db.add(a)
     a.opportunities = [o]
     db.commit()
@@ -150,7 +158,7 @@ def test_detail_shows_summary_alert_history_and_open_follow_ups(user_client, db)
 def test_detail_without_problems_has_no_alert(user_client, db):
     me, rows = _world(db)
     o = rows["내 건"]
-    a = Activity(kind="meeting", date=date.today(), title="회의", raw_text="r")
+    a = Activity(kind="meeting", date=TODAY, title="회의", raw_text="r")
     a.opportunities = [o]
     db.add(a)
     db.commit()

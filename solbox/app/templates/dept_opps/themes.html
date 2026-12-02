@@ -31,7 +31,7 @@
   <section class="card theme-card" aria-label="{{ c.name }}">
     <h3>{{ c.name }}{% if c.gap %} <span class="badge">발굴 아이디어</span>{% endif %}</h3>
     {% if c.summary %}<p>{{ c.summary }}</p>{% endif %}
-    <p><a href="{{ c.url }}">{{ c.count }}건 · {{ money.format_amount(c.amount) if c.amount else "0" }}</a></p>
+    {% if c.count %}<p><a href="{{ c.url }}">{{ c.count }}건 · {{ money.format_amount(c.amount) if c.amount else "0" }}</a></p>{% else %}<p class="muted">0건</p>{% endif %}
     {% if c.gap %}
       {% set idea_name = (c.idea.splitlines()[0] if c.idea else c.name)[:100] %}
       {% if c.idea %}<p>{{ c.idea }}</p>{% endif %}
@@ -41,7 +41,7 @@
       </div>
     {% else %}
       <div class="theme-sols">{% for s, have in c.solutions %}<span><a href="/solutions/{{ s.id }}" class="badge">{{ s.name }}</a> <small class="muted">(후보로 붙은 건 {{ have }} / {{ c.count }})</small></span>{% endfor %}</div>
-      {% if c.draftable %}<form method="post" action="/dept-opportunities/themes/{{ run.id }}/{{ c.n }}/draft" class="dept-inline"><button type="submit" class="small" aria-label="{{ c.name }} 이 건들에 AI 추천으로 담기">이 건들에 AI 추천으로 담기 ({{ c.draftable }})</button></form>{% endif %}
+      {% if c.count and c.draftable %}<form method="post" action="/dept-opportunities/themes/{{ run.id }}/{{ c.n }}/draft" class="dept-inline"><button type="submit" class="small" aria-label="{{ c.name }} 이 건들에 AI 추천으로 담기">이 건들에 AI 추천으로 담기 ({{ c.draftable }})</button></form>{% endif %}
     {% endif %}
     {% if c.reps %}<ul class="theme-reps">{% for d in c.reps %}<li><a href="/dept-opportunities/{{ d.id }}">{{ d.name }}</a><span class="muted">{{ d.client or "발주처 없음" }}{% if d.amount %} · {{ money.format_amount(d.amount) }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
   </section>

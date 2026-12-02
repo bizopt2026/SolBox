@@ -137,11 +137,25 @@ def test_theme_list_filter(app, user_client, db, settings, fake_claude):
     assert "1건 · 30억" in page
     href = re.search(r'href="(/dept-opportunities/list\?[^"]*theme=[^"]*)"', page).group(1).replace("&amp;", "&")
     lst = user_client.get(href).text
-    assert "총 1건" in lst or "1건" in lst
+    assert lst.count("<tr>") - lst.count("<thead><tr>") == 1  # 표의 줄은 정확히 한 건 (수주된 C 는 빠진다)
     assert "관제 고도화" in lst and "조명 교체" not in lst and "주차 관제" not in lst
     for bad in ("abc", f"{run.id}:7", "999:0", f"{run.id}:-1", ":"):
         t = user_client.get(f"/dept-opportunities/list?theme={bad}").text
         assert "조명 교체" in t and "관제 고도화" in t  # 틀린 값은 걸지 않는다
+
+
+def test_zero_count_card_hides_draft_button_and_link(app, user_client, db, settings, fake_claude):
+    def themes(x):
+        return [_theme(name="없어진 건", dept_opportunity_ids=[x["b"].id], solution_ids=[x["s2"].id]),
+                _theme(name="살아있는 건", dept_opportunity_ids=[x["a"].id], solution_ids=[x["s1"].id])]
+    run, s1, s2, a, b, c = _themes_run(app, db, settings, fake_claude, themes)
+    b.status_bucket = "won"  # 코드가 세면 이 카드는 0건
+    db.commit()
+    page = user_client.get(f"/dept-opportunities/themes?run={run.id}").text
+    zero = page.split('aria-label="없어진 건"')[1].split("</section>")[0]
+    live = page.split('aria-label="살아있는 건"')[1].split("</section>")[0]
+    assert "0건" in zero and "AI 추천으로 담기" not in zero and "/dept-opportunities/list?" not in zero
+    assert "AI 추천으로 담기" in live and "/dept-opportunities/list?" in live
 
 
 def test_theme_cap_800_and_dropped_notice(app, user_client, db, settings, fake_claude):
@@ -212,7 +226,9 @@ def test_theme_draft_skips_existing_candidates(app, user_client, db, settings, f
 
 def test_solution_new_prefill_and_research_prefill(admin_client, user_client, db):
     page = user_client.get("/solutions/new?name=주차 결제&summary=무인 정산").text
-    assert 'value="주차 결제"' in page and "무인 정산" in page and 'value="intake"' in page.replace("selected", "") or "아이템 접수" in page
+    assert 'value="주차 결제"' in page  # 이름 칸이 미리 채워진다
+    assert "무인 정산" in page  # 소개 글이 미리 채워진다
+    assert "아이템 접수" in page  # 발굴 단계 기본값
     long = user_client.get("/solutions/new?name=" + "가" * 500).text
     assert "가" * 101 not in long
     r = admin_client.get("/admin/research?name=주차 결제&keywords=주차, 정산&area=market").text
