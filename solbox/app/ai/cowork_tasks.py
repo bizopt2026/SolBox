@@ -74,7 +74,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
     answer, raw = split_answer(text)
     if not answer:
-        raise ClaudeError("bad_output", "AI 답변이 비어 있습니다.")
+        raise ClaudeError("bad_output", "AI 답변이 비어 있어요.")
     thread = db.get(AIThread, tid)
     if thread is None:
         return "deleted"

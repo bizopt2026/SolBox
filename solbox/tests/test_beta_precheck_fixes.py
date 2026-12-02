@@ -13,7 +13,7 @@ def test_manual_activity_form_marks_the_raw_memo_field(user_client):
     r = user_client.post("/activities", data={"kind": "meeting", "date": "2026-11-27", "title": "제목만", "summary_md": "정리본만", "raw_text": ""})
     assert r.status_code == 400
     memo = r.text.split('id="raw-memo"')[1].split("</details>")[0]
-    assert memo.startswith(" open") and 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">메모를 입력하세요.' in memo
+    assert memo.startswith(" open") and 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">메모를 쓰거나 .txt 파일을 골라 주세요.' in memo
 
 
 def test_report_confirm_warns_about_an_unapplied_ai_draft(user_client, db):

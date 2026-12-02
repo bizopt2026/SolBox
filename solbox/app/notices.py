@@ -40,7 +40,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "bm_ideas_started": ("ok", "BM 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
     "bm_ideas_ai_off": ("warn", "등록했어요. AI 작업 처리기가 꺼져 있어 BM 안 만들기는 시작하지 않았어요. 처리기가 켜진 뒤 \"AI 안 다시 만들기\"를 눌러 주세요."),
     "bm_idea_applied": ("ok", "AI 안을 이 BM 에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
-    "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 소스 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
+    "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 발굴 자료 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
     "saved": ("ok", "저장했어요."),
     "deleted": ("ok", "삭제했어요."),
     # 연결·자료

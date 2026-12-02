@@ -359,7 +359,7 @@ def test_detail_heading_and_reload_links_keep_step(user_client, db):
     page = user_client.post(f"/reports/{rep.id}/notes", data={"_rev": rev, "step": "check", "sn_check": "x"}).text
     assert f'href="/reports/{rep.id}?step=check"' in page
     from app import reports
-    assert reports.NOT_CONFIRMED.endswith("습니다.")
+    assert reports.NOT_CONFIRMED.endswith("어요.")
 
 
 def test_overdue_kpi_card_has_style(user_client, db):

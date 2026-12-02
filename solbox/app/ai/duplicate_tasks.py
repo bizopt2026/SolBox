@@ -69,12 +69,12 @@ def clean_pairs(out: DuplicatesOut, ids: set[int]) -> list[dict]:
 def _duplicate_names(db: Session, job_input: dict, runner: ClaudeRunner, settings: Settings) -> str:
     kind = job_input.get("type")
     if kind not in KINDS:
-        raise ClaudeError("bad_output", "알 수 없는 종류입니다.")
+        raise ClaudeError("bad_output", "알 수 없는 종류예요.")
     lines, ids = name_lines(db, kind)
     if len(lines) < 2:
         return json.dumps({"pairs": []}, ensure_ascii=False)
     if len(lines) > MAX_RECORDS:
-        raise ClaudeError("bad_output", f"기록이 {MAX_RECORDS}개를 넘어 한 번에 보낼 수 없습니다.")
+        raise ClaudeError("bad_output", f"기록이 {MAX_RECORDS}개를 넘어 한 번에 보낼 수 없어요.")
     prompt = load_prompt("duplicate_names", kind_label=KIND_LABEL[kind], names="\n".join(lines))
     out = run_json(db, runner, prompt, DuplicatesOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
     return json.dumps({"pairs": clean_pairs(out, ids)}, ensure_ascii=False)

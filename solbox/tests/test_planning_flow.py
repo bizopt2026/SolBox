@@ -1,4 +1,4 @@
-"""사업기획 업무 절차 재편 (2026-12-02): 메뉴(사업기획 = 사업 방향 → 과제 → 신규 사업, 소스 › 사업 모델),
+"""사업기획 업무 절차 재편 (2026-12-02): 메뉴(사업기획 = 사업 방향 → 과제 → 신규 사업, 발굴 자료 › 사업 모델),
 과제 ↔ 신규 사업 연결(R55), AI 기획 재료의 사업 방향·과제, 신규 사업의 방향 정렬 점검."""
 import json
 import re
@@ -49,7 +49,7 @@ def test_bm_pages_follow_their_kind_in_crumbs_and_side_menu(user_client, db):
     page = user_client.get(f"/bms/{new.id}").text
     assert _crumbs(page) == "사업기획 › 신규 사업 › 개발 BM" and _current(page) == ["/bm-lab"]
     page = user_client.get(f"/bms/{model.id}").text
-    assert _crumbs(page) == "소스 › 사업 모델 › 운영 BM" and _current(page) == ["/bms"]
+    assert _crumbs(page) == "발굴 자료 › 사업 모델 › 운영 BM" and _current(page) == ["/bms"]
     assert _current(user_client.get(f"/bms/{new.id}/edit").text) == ["/bm-lab"]
     assert _current(user_client.get("/bms/new?kind=new").text) == ["/bm-lab"]
     assert _crumbs(user_client.get("/strategies/new").text).startswith("사업기획 › 사업 방향")

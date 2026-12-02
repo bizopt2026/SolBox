@@ -125,7 +125,7 @@ def test_unsourced_content_slide_gets_needs_check(tmp_path):
         Slide(kind="bullets", title="출처 있음", bullets=["a"], sources=["solutions/card.md"]),
         Slide(kind="bullets", title="확인 필요만", bullets=["a"], needs_check=["수치"]),
         Slide(kind="bullets", title="없는 출처", bullets=["a"], sources=["nope.md"]),
-        Slide(kind="closing", title="감사해요")])
+        Slide(kind="closing", title="감사합니다")])
     out = clean_outline(raw, tmp_path)["slides"]
     assert out[0]["needs_check"] == [] and out[5]["needs_check"] == []
     assert out[1]["needs_check"] == ["근거 자료 없음: 내용 확인 필요"]

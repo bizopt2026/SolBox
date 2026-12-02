@@ -17,8 +17,8 @@ def test_ps1_is_utf8_with_bom_and_clean(path):
     text = data[3:].decode("utf-8")
     assert "﻿" not in text
     bad = [c for c in text if (ord(c) < 32 and c not in "\r\n") or 127 <= ord(c) <= 159]
-    assert not bad, f"탭·제어 문자가 있어요: {bad[:5]!r}"
-    assert "Linux에서 작성되어 실행 검증이 되지 않았어요" in text
+    assert not bad, f"탭·제어 문자가 있습니다: {bad[:5]!r}"
+    assert "Linux에서 작성되어 실행 검증이 되지 않았습니다" in text
     assert "$ErrorActionPreference = \"Stop\"" in text
 
 

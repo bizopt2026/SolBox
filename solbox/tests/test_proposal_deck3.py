@@ -168,7 +168,7 @@ def _sectioned(n_body, sections=("과제", "제안", "실행")):
     o = sample_outline(8)
     body = [dict(o["slides"][1], title=f"본문 {i}", section=sections[min(i * len(sections) // n_body, len(sections) - 1)]) for i in range(n_body)]
     summary = {"kind": "bullets", "section": "핵심 요약", "variant": "summary_flow", "title": "요약", "key_message": "결론", "bullets": ["과제: 가", "제안: 나", "효과: 다"]}
-    closing = {"kind": "closing", "title": "함께 시작하겠어요", "variant": "dark", "bullets": ["진단 일정 협의: 협의", "범위 확정: 1월"]}
+    closing = {"kind": "closing", "title": "함께 시작하겠습니다", "variant": "dark", "bullets": ["진단 일정 협의: 협의", "범위 확정: 1월"]}
     return {"title": "통합 제안", "sections": [{"name": s, "summary": f"{s} 요약"} for s in sections], "slides": [o["slides"][0], summary, *body, closing]}
 
 
@@ -212,7 +212,7 @@ def test_dark_closing(tmp_path):
     from app import deck_art
     assert _named(last, "표지 그림")[0].image.sha1 == hashlib.sha1(deck_art.art_path("datacenter").read_bytes()).hexdigest()
     t = _texts(last)
-    assert "NEXT STEPS" in t and "함께 시작하겠어요" in t and "진단 일정 협의" in t and "담당 홍길동" in t
+    assert "NEXT STEPS" in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
     assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["협의", "1월"]
 
 
@@ -227,21 +227,21 @@ def test_old_outline_unchanged(tmp_path):
 # ---------------------------------------------------------------- Task 5: 새 모양 7종
 
 VARIANT_SLIDES = {
-    "icon_cards": {"kind": "bullets", "section": "과제", "variant": "icon_cards", "title": "노후 설비가 출고를 멈춥니다", "key_message": "정비가 먼저예요",
+    "icon_cards": {"kind": "bullets", "section": "과제", "variant": "icon_cards", "title": "노후 설비가 출고를 멈춥니다", "key_message": "정비가 먼저입니다",
                    "bullets": ["노후 전산실: 15년 사용 설비", "장애 전파: 코어·센터 구간", "출고 지연: 2025년 4회", "흩어진 관제: 설비·망 따로"], "icons": ["server", "network", "truck", "monitor"]},
-    "summary_flow": {"kind": "bullets", "section": "핵심 요약", "variant": "summary_flow", "title": "인프라부터 정비해요", "key_message": "한 번에 해결해요",
+    "summary_flow": {"kind": "bullets", "section": "핵심 요약", "variant": "summary_flow", "title": "인프라부터 정비합니다", "key_message": "한 번에 해결합니다",
                      "bullets": ["과제: 노후 전산실로 출고 지연", "제안: 무중단 통합 정비", "효과: 장애에도 출고 유지"], "icons": ["triangle-alert", "layers", "bot"]},
-    "risk_cards": {"kind": "two_column", "section": "실행", "variant": "risk_cards", "title": "위험마다 대응을 정했어요", "key_message": "출고는 멈추지 않아요",
+    "risk_cards": {"kind": "two_column", "section": "실행", "variant": "risk_cards", "title": "위험마다 대응을 정했습니다", "key_message": "출고는 멈추지 않습니다",
                    "left_title": "위험", "left": ["이전 중 장애", "출고 성수기", "회선 전환 지연"], "right_title": "대응", "right": ["단계별 이전·원복 시험", "성수기 피해 일정", "센터 1곳씩 순차"], "icons": ["triangle-alert", "truck", "network"]},
-    "comparison": {"kind": "table", "section": "왜 우리인가", "variant": "comparison", "title": "통합 수행으로 위험을 줄이에요", "key_message": "한 팀이 책임져요",
+    "comparison": {"kind": "table", "section": "왜 우리인가", "variant": "comparison", "title": "통합 수행으로 위험을 줄입니다", "key_message": "한 팀이 책임집니다",
                    "columns": ["항목", "이번 제안", "개별 발주", "장비 교체만"], "rows": [["무중단 이전 실적", "2곳", "–", "-"], ["한 팀 수행", "✓", "✗", "✗"], ["원복 계획", "✓", "✓", "✗"]]},
-    "roadmap": {"kind": "steps", "section": "실행", "variant": "roadmap", "title": "다섯 단계로 마쳐요", "key_message": "출고 영향이 없어요",
+    "roadmap": {"kind": "steps", "section": "실행", "variant": "roadmap", "title": "다섯 단계로 마칩니다", "key_message": "출고 영향이 없습니다",
                 "steps": [{"name": "진단·설계", "detail": "현황 조사"}, {"name": "1단계 이전", "detail": "신규 모듈"}, {"name": "2단계 이전", "detail": "남은 시스템"}, {"name": "망 이중화", "detail": "센터 3곳"}],
                 "icons": ["search-check", "server", "refresh-cw", "network"]},
-    "hex": {"kind": "kpi", "section": "효과", "variant": "hex", "title": "출고가 이어져요", "key_message": "AI 준비가 끝나요",
+    "hex": {"kind": "kpi", "section": "효과", "variant": "hex", "title": "출고가 이어집니다", "key_message": "AI 준비가 끝납니다",
             "kpis": [{"value": "0", "unit": "시간", "label": "운영 중단 목표", "note": "무중단 이전"}, {"value": "3", "unit": "곳", "label": "센터 이중화", "note": "순차 전환"}, {"value": "1", "unit": "화면", "label": "통합 관제", "note": "설비·망·IT"}],
             "icons": ["timer", "network", "monitor"], "sources": ["solutions/1/card.md"]},
-    "ring": {"kind": "diagram", "section": "제안", "variant": "ring", "diagram_type": "hub", "title": "네 영역을 함께 정비해요", "key_message": "연결 공백이 없어요", "center": "통합 고도화",
+    "ring": {"kind": "diagram", "section": "제안", "variant": "ring", "diagram_type": "hub", "title": "네 영역을 함께 정비합니다", "key_message": "연결 공백이 없습니다", "center": "통합 고도화",
              "nodes": [{"label": "모듈형 DC", "detail": "랙·UPS·항온항습"}, {"label": "백본 이중화", "detail": "자동 절체"}, {"label": "통합 관제", "detail": "DCIM·NMS"}, {"label": "AI 기반", "detail": "수집 계층"}],
              "icons": ["database", "network", "monitor", "bot"]},
 }
@@ -313,7 +313,7 @@ def test_gate_text_amount(tmp_path):
     short = {"kind": "bullets", "title": "짧은 장", "key_message": "결론", "bullets": ["항목: 짧은 설명", "항목: 짧은 설명"]}
     prs, stats = _build(tmp_path, {"title": "t", "slides": [{"kind": "cover", "title": "x"}, long, short]})
     found = [f for f in stats["quality"] if f["gate"] == "글 분량"]
-    assert [f["slide"] for f in found] == [2] and "자예요" in found[0]["text"]
+    assert [f["slide"] for f in found] == [2] and "자입니다" in found[0]["text"]
 
 
 def test_dark_closing_long_detail_not_pill(tmp_path):

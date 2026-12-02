@@ -174,7 +174,7 @@ def test_skills_survive_review(app, user_client, db, settings, fake_claude, skil
     reviewed = sample_outline(8)
     reviewed["changes"] = ["고쳤어요."]
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"),
-                             by_prompt=[["검토자예요", json.dumps(reviewed, ensure_ascii=False)]])
+                             by_prompt=[["검토자입니다", json.dumps(reviewed, ensure_ascii=False)]])
     assert p.outline["review"]["status"] == "applied"
     assert p.outline["skills"]["status"] == "applied"
 
@@ -233,7 +233,7 @@ def test_outline_prompt_without_skills_is_default(app, user_client, db, settings
 def test_review_prompt_has_skill_body(app, user_client, db, settings, fake_claude, skill_dir):
     settings.proposal_review = True
     p, calls = _make_outline(app, user_client, db, settings, fake_claude, _pick("alpha"))
-    review = [c for c in calls if "검토자예요" in c["stdin"]]
+    review = [c for c in calls if "검토자입니다" in c["stdin"]]
     assert len(review) == 1 and "ALPHA-BODY-MARK" in review[0]["stdin"]
     assert "지침이 정한 장 순서를 기본 흐름으로 되돌리지 마세요" in review[0]["stdin"]
 

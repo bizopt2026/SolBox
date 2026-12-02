@@ -153,7 +153,7 @@ def test_draft_page_forbidden_for_other_user(app, user_client, admin_client, db,
 
 def test_draft_requires_memo(user_client):
     r = user_client.post("/activities/draft", data={"raw_text": "  "})
-    assert r.status_code == 400 and "메모를 입력하세요." in r.text
+    assert r.status_code == 400 and "메모를 쓰거나 .txt 파일을 골라 주세요." in r.text
 
 
 def test_non_draft_job_not_viewable(app, user_client, db):

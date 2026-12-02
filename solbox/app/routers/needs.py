@@ -1,4 +1,4 @@
-"""소스 › 고객니즈 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-customer-needs-design.md).
+"""발굴 자료 › 고객니즈 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-customer-needs-design.md).
 니즈 한 줄을 상태·분야·메모와 함께 고객별·분야별로 본다. 활동 기록 없이 직접 추가할 수 있다. 행위 규칙은 `app/needs.py`."""
 from __future__ import annotations
 

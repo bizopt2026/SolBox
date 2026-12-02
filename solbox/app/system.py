@@ -16,7 +16,7 @@ from collections.abc import Callable
 from importlib import metadata
 from pathlib import Path
 
-from app import transcribe
+from app import ontology, transcribe
 from app.korean import josa
 from app.config import Settings
 
@@ -242,7 +242,7 @@ def _check_claude(settings: Settings, timeout: float = 30) -> Check:
 def _check_transcriber(settings: Settings) -> Check:
     t = transcribe.get(settings)
     if settings.transcriber == "none":
-        return ("음성 받아쓰기", None, "사용 안 함")
+        return ("음성 받아쓰기", None, ontology.CHECK_OFF)
     if not t.available():
         return ("음성 받아쓰기", t.label(), "")
     return ("음성 받아쓰기", None, t.label())

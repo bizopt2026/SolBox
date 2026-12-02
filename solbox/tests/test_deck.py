@@ -49,7 +49,7 @@ def test_builds_all_six_kinds(tmp_path):
     assert "전력비 절감 제안" in texts(prs.slides[0])
     assert "솔루션 구성" in texts(prs.slides[3]) and tables(prs.slides[3])
     assert "착수" in texts(prs.slides[4]) and "3개월" in texts(prs.slides[4])
-    assert "감사해요" in texts(prs.slides[7])
+    assert "감사합니다" in texts(prs.slides[7])
 
 
 def test_sources_and_needs_check_only_in_notes(tmp_path):
@@ -225,8 +225,8 @@ def _body_top(slide, needle):
 
 def test_body_bottom_higher_when_key_message_wraps(tmp_path):
     """베타 AF: 세로 띠는 고정이다. 본문은 2.20(부제가 없고 제목이 한 줄이면 1.75)에서 시작하고, 핵심 메시지(결론 띠)가 여러 줄이면 띠가 위로 자라 본문 아래 끝이 올라간다."""
-    short = "짧은 핵심 메시지예요"
-    long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있어요 " * 2
+    short = "짧은 핵심 메시지입니다"
+    long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다 " * 2
     slides = []
     for kind, extra in (("bullets", {"bullets": ["본문항목"]}), ("two_column", {"left_title": "L", "left": ["본문항목"], "right_title": "R", "right": ["x"]}),
                         ("table", {"columns": ["a", "b"], "rows": [["본문항목", "y"]]}), ("steps", {"steps": [{"name": "본문항목", "detail": "d"}]})):
@@ -252,7 +252,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
 
 def test_two_column_boxes_have_equal_height(tmp_path):
     o = {"kind": "two_column", "title": "비교", "key_message": "m", "left_title": "L", "right_title": "R",
-         "left": ["긴 항목이에요 " * 8] * 5, "right": ["짧음"]}
+         "left": ["긴 항목입니다 " * 8] * 5, "right": ["짧음"]}
     build_deck({"title": "t", "slides": [o]}, tmp_path / "e.pptx")
     prs = Presentation(tmp_path / "e.pptx")
     boxes = [sh for sh in prs.slides[0].shapes if sh.shape_type == 1 and sh.width > Inches(5) and sh.height > Inches(1)]
@@ -263,7 +263,7 @@ def test_two_column_boxes_have_equal_height(tmp_path):
 
 def test_table_stays_in_body_with_long_key_message(tmp_path):
     from app.deck import BODY_BOTTOM, TABLE_H as BODY_H, _table_row_heights  # 베타 AF: 표 높이 한도는 카드 안쪽(TABLE_H), 가장 작은 글자 9pt
-    long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있어요"
+    long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다"
     rows, n = [], 0
     while True:  # 핵심 메시지 없이는 9pt 로 꼭 들어가는 가장 큰 표
         cand = rows + [["가나다 " * 40, "x"]]

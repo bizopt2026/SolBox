@@ -28,7 +28,7 @@ LEAKY = {"title": "제안", "slides": [
     {"kind": "cover", "title": "제안", "subtitle": "고객사"},
     {"kind": "bullets", "title": "효과", "key_message": "절감", "bullets": ["전력비 절감", "4천만원 축소안"],
      "sources": ["opportunities/2.md"], "needs_check": ["4천만원 축소안은 고객 쪽에서 바뀐 숫자인지", "근거 자료 없음: 내용 확인 필요"]},
-    {"kind": "closing", "title": "감사해요", "bullets": ["다음 단계 협의"]},
+    {"kind": "closing", "title": "감사합니다", "bullets": ["다음 단계 협의"]},
 ]}
 
 

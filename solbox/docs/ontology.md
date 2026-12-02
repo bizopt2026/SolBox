@@ -99,7 +99,7 @@
 | 부속 | **자료** | 솔루션에 붙은 문서 파일 | `SolutionFile` / `solution_files` |
 | 부속 | **솔루션 분야** (구현됨, 2026-11-24 베타 AD) | 솔루션을 묶어 보는 분야 하나(에너지 효율 …). 값 목록은 관리자가 고치는 데이터다 | `SolutionField` / `solution_fields` (표). 화면 `/admin/solution-fields` (관리 메뉴) |
 | 부속 | **후속 조치** | 활동에서 나온 할 일 | `FollowUp` / `follow_ups` (표). 옛 JSON 열 `activities.follow_ups` 는 복사만 하고 읽지 않는다 |
-| 부속 | **고객 니즈** (옛 이름 "수요 단서", JSON 키는 `demand_signals` 그대로. 메뉴 소스 › 고객니즈 `/needs`, 2026-11-27) | 고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가한다 | `CustomerNeed` / `customer_needs` (표). 옛 JSON 열 `activities.demand_signals` 는 복사만 하고 읽지 않는다. 영업기회에 묶이면 `opportunity_id` 가 채워진다 (단위 4) |
+| 부속 | **고객 니즈** (옛 이름 "수요 단서", JSON 키는 `demand_signals` 그대로. 메뉴 발굴 자료 › 고객니즈 `/needs`, 2026-11-27) | 고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가한다 | `CustomerNeed` / `customer_needs` (표). 옛 JSON 열 `activities.demand_signals` 는 복사만 하고 읽지 않는다. 영업기회에 묶이면 `opportunity_id` 가 채워진다 (단위 4) |
 | 부속 | **제안 방향** | 제안 건에 대해 AI가 낸 솔루션 조합안 (최대 3개). 방향마다 전제하는 사업방식 코드(`business_type`, 없을 수 있다) | `Proposal.directions` (JSON) |
 | 부속 | **구성안 장** | 제안서의 한 장 | `Proposal.outline.slides` (JSON) |
 | 부속 | **확인 항목** | 방향·장·동향에 붙은 "확인할 것". 근거 문제 / 정할 값 두 종류 | `needs_check`, `checked` (JSON), `checks.py` |
@@ -153,7 +153,7 @@
 
 **영업기회** (단위 4): 이름 ●(`name`), 고객 ●(`customer_id`), 단계 ●(`stage`: 발굴 / 제안 중 / 협상 / 수주 / 실패 / 보류, 기본 발굴, 순서 강제 없음), BM ○(`bm_id`), 프로젝트 ○(`project_id`, 수주 뒤 전환·연결로만 채워짐), 검토 사업방식 ○(`business_types`, 0..3개를 정의된 순서로 쉼표로 이은 코드, 베타 Y), 메모 ○(`memo`). 예상 금액·시기 같은 속성은 두지 않는다 (범위 밖)
 
-**BM** (단위 4): 이름 ●(`name`), 한 줄 설명 ○(`summary`), 대상 고객 유형 ○(`target_customers`), 수익 구조 ○(`revenue_model`), 대표 사업방식 ○(`business_type`, 코드 값 하나: 구축형 / 임대형 / 투자형, 베타 Y), 메모 ○. 사업기획(2026-11-27): 구분 ●(`kind`: 사업 모델 `existing`(2026-12-02 전 이름 "운영 사업", 소스 묶음) / 신규 사업 `new`(사업기획 묶음), 옛 BM 은 기존), 담당 부서 ○(`dept`, 기존), 운영 상태 ○(`op_status`: 운영 중·확대·축소·중단, 기존), 개발 단계 ○(`dev_stage`: 아이디어·검토·파일럿·사업화·중단, 신규), AI 기획 입력(`plan_input`)·AI 안(`ideas`, 초안)·진행 중 작업(`active_job_id`). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 기획한 과제와는 R55 로 잇는다. 구분·개발 단계·운영 상태가 바뀌면 `bm_changes` 에 한 줄씩 남는다 (2026-12-02). 작성자·생성·수정 시각은 붙고 유래 열은 없다
+**BM** (단위 4): 이름 ●(`name`), 한 줄 설명 ○(`summary`), 대상 고객 유형 ○(`target_customers`), 수익 구조 ○(`revenue_model`), 대표 사업방식 ○(`business_type`, 코드 값 하나: 구축형 / 임대형 / 투자형, 베타 Y), 메모 ○. 사업기획(2026-11-27): 구분 ●(`kind`: 사업 모델 `existing`(2026-12-02 전 이름 "운영 사업", 발굴 자료 묶음) / 신규 사업 `new`(사업기획 묶음), 옛 BM 은 기존), 담당 부서 ○(`dept`, 기존), 운영 상태 ○(`op_status`: 운영 중·확대·축소·중단, 기존), 개발 단계 ○(`dev_stage`: 아이디어·검토·파일럿·사업화·중단, 신규), AI 기획 입력(`plan_input`)·AI 안(`ideas`, 초안)·진행 중 작업(`active_job_id`). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 기획한 과제와는 R55 로 잇는다. 구분·개발 단계·운영 상태가 바뀌면 `bm_changes` 에 한 줄씩 남는다 (2026-12-02). 작성자·생성·수정 시각은 붙고 유래 열은 없다
 
 **올리기 묶음**: 메모 ○, 상태 ●(`status`: 올림 / 정리 중 / 확인 대기 / 저장 중 / 저장 완료 / 실패 / 버림)
 

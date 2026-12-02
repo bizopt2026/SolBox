@@ -73,7 +73,7 @@ def _bm(db, name="에너지 절감 BM", solutions=()):
 def test_types_defined_with_labels_urls_and_mirror_paths():
     bm, op = ontology.TYPES["bm"], ontology.TYPES["opportunity"]
     assert (bm.label, bm.table, bm.model_name, bm.list_url, bm.detail_url, bm.mirror_path, bm.nav) == (
-        "BM", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "사업 모델")  # 2026-12-02: 소스 › 사업 모델, 신규 사업은 사업기획
+        "BM", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "사업 모델")  # 2026-12-02: 발굴 자료 › 사업 모델, 신규 사업은 사업기획
     assert (op.label, op.table, op.model_name, op.list_url, op.detail_url, op.mirror_path, op.nav) == (
         "영업기회", "opportunities", "Opportunity", "/opportunities", "/opportunities/{id}", "opportunities/{id}.md", "영업기회")
     assert ontology.prop("bm", "revenue_model") == "수익 구조" and ontology.prop("bm", "target_customers") == "대상 고객 유형"

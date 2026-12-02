@@ -172,7 +172,7 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
         {"key": "initiative", "label": "내 열린 과제", "n": len(mine), "sub": f"기한 지남 {late}" if late else "", "href": "/initiatives?who=mine", "tone": "bad" if late else ""},
         {"key": "stale", "label": "멈춘 내 영업기회", "n": stale["counts"]["mine"], "href": "/opportunities?stale=1&who=mine", "tone": "warn" if stale["counts"]["mine"] else ""},
         {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db), "href": "/ai/inbox", "tone": "brand"},
-        {"key": "align", "label": "방향 밖 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
+        {"key": "align", "label": "사업 방향과 안 맞는 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
         {"key": "intake", "label": "올리기 정리 확인", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
     ]
 

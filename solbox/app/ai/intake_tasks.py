@@ -27,8 +27,8 @@ log = logging.getLogger(__name__)
 PROGRESS_INTERVAL_S = 2.0  # 받아쓰기 진행을 DB 에 적는 최소 간격
 WRITE_RETRIES = 4  # 파일 한 줄 쓰기가 DB 잠금 등으로 실패했을 때 시도 횟수
 WRITE_RETRY_SLEEP_S = 1.0
-TRANSCRIBE_UNEXPECTED = "받아쓰는 중 오류가 났습니다. 다시 정리를 눌러 보시고, 계속 안 되면 관리자에게 알려 주세요."
-TRANSCRIBE_EMPTY = "음성에서 글을 찾지 못했습니다 (소리가 없거나 알아들을 수 없습니다)."
+TRANSCRIBE_UNEXPECTED = "받아쓰는 중 오류가 났어요. 다시 정리를 눌러 보시고, 계속 안 되면 관리자에게 알려 주세요."
+TRANSCRIBE_EMPTY = "음성에서 글을 찾지 못했어요 (소리가 없거나 알아들을 수 없어요)."
 
 
 def _text(v) -> str:
@@ -227,7 +227,7 @@ def _progress_writer(engine, file_id: int, intake_id: int, job_id: int):
                 s.commit()
                 row = s.execute(select(Intake.status, Intake.job_id).where(Intake.id == intake_id)).first()
         except Exception:  # noqa: BLE001 - 진행 표시는 없어도 받아쓰기는 계속한다
-            log.warning("받아쓰기 진행을 기록하지 못했습니다", exc_info=True)
+            log.warning("받아쓰기 진행을 기록하지 못했어요", exc_info=True)
             return
         if row is None or row.status != "analyzing" or row.job_id != job_id:
             raise transcribe.TranscribeCancelled()
@@ -294,8 +294,8 @@ def _transcribe_pending(db: Session, settings: Settings, intake_id: int, job_id:
                 folder.mkdir(parents=True, exist_ok=True)
                 intake_lib.write_audio_copy(folder, number, f, text)
             except OSError:
-                log.exception("받아쓴 글 사본을 쓰지 못했습니다 (파일 %s)", file_id)
-                error = "받아쓴 글을 작업 폴더에 쓰지 못했습니다. 디스크 여유 공간을 확인하세요."
+                log.exception("받아쓴 글 사본을 쓰지 못했어요 (파일 %s)", file_id)
+                error = "받아쓴 글을 작업 폴더에 쓰지 못했어요. 디스크 여유 공간을 확인하세요."
         if error:
             log.warning("음성 받아쓰기 실패 (파일 %s): %s", file_id, error)
             errors.append(f"{name}: {error}")
@@ -308,7 +308,7 @@ def _transcribe_pending(db: Session, settings: Settings, intake_id: int, job_id:
     folder.mkdir(parents=True, exist_ok=True)
     intake_lib.write_file_list(settings, intake)
     if not any(f.read_status == "ok" for f in intake.files):
-        message = f"{intake_lib.NO_READABLE} 음성을 받아쓰지 못했습니다. " + " / ".join(errors)
+        message = f"{intake_lib.NO_READABLE} 음성을 받아쓰지 못했어요. " + " / ".join(errors)
         db.rollback()
         intake_lib._fail_analysis(db, intake_id, job_id, message[:500])
         return "failed"

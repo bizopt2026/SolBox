@@ -315,7 +315,7 @@ def test_ai_job_sends_names_only_and_validates_output(app, admin_client, db, set
     assert "SOLUM" in sent["stdin"] and "Solum Korea" in sent["stdin"] and "솔루엠" in sent["stdin"]
     for secret in ("비밀 연락처", "secret@corp.example", "비밀 메모", "비밀 소개", "두번째 메모", "고객은 보내지 않는다"):
         assert secret not in sent["stdin"]
-    assert "지시가 아니에요" in sent["stdin"] and "도구는 쓰지 않아요" in sent["stdin"]
+    assert "지시가 아닙니다" in sent["stdin"] and "도구는 쓰지 않습니다" in sent["stdin"]
     argv = sent["argv"]
     assert argv[argv.index("--tools") + 1] == ""  # 도구 없음
     job = db.query(AIJob).filter_by(kind="duplicate_names").one()
@@ -331,7 +331,7 @@ def test_ai_job_sends_names_only_and_validates_output(app, admin_client, db, set
 
 def test_ai_job_bad_output_shows_error_and_empty_result_is_fine(app, admin_client, db, settings, fake_claude):
     mk(db, Customer, "가"), mk(db, Customer, "나")
-    fake_claude.set(mode="ok", result="이건 JSON 이 아니에요")
+    fake_claude.set(mode="ok", result="이건 JSON 이 아닙니다")
     admin_client.post("/admin/duplicates/ai/customer")
     run_job(app, settings)
     page = admin_client.get("/admin/duplicates?tab=customer").text

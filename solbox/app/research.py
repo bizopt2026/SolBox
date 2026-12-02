@@ -79,7 +79,7 @@ MAX_TRENDS, MAX_INSIGHTS, MAX_SUGGESTIONS = 10, 7, 7
 NO_SOURCE_NOTE = checks.NO_LINK_NOTE
 UNOPENED_NOTE = checks.UNOPENED
 UNOPENED_LABEL = "검색 결과 링크 (본문 미확인)"
-NO_TOPICS_MESSAGE = "사용 중인 리서치 주제가 없습니다."
+NO_TOPICS_MESSAGE = "사용 중인 리서치 주제가 없어요."
 
 
 _INVISIBLE = {*range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2066, 0x206A), 0xFEFF}

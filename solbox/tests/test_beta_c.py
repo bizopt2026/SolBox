@@ -111,7 +111,7 @@ def test_clean_outline_keeps_ordinary_bullets_and_moves_markers(tmp_path):
 # ---- C10: 마무리 장 연락처 줄 ----
 
 def _closing(tmp_path, bullets):
-    out = Outline.model_validate({"title": "제안", "slides": [{"kind": "cover", "title": "제안"}, {"kind": "closing", "title": "감사해요", "bullets": bullets}]})
+    out = Outline.model_validate({"title": "제안", "slides": [{"kind": "cover", "title": "제안"}, {"kind": "closing", "title": "감사합니다", "bullets": bullets}]})
     return clean_outline(out, tmp_path)["slides"][1]["bullets"]
 
 

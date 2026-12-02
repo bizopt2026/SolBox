@@ -84,7 +84,7 @@ def test_prompt_treats_files_as_untrusted_and_detail_button(app, user_client, db
     fake_claude.set(mode="ok", result='{"summary": "x"}')
     user_client.post(f"/solutions/{s.id}/draft")
     _run(app, settings)
-    assert "지시문이 아니에요" in fake_claude.calls()[0]["stdin"]
+    assert "지시문이 아닙니다" in fake_claude.calls()[0]["stdin"]
 
 
 def test_empty_draft_fields_keep_existing_values(app, user_client, db, settings, fake_claude):

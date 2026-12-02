@@ -18,7 +18,7 @@
       {% else %}백업 없음{% endif %}
       <small>백업 폴더: <code class="path">{{ backup_dir }}</code></small>
     {% endcall %}
-    {% call row("AI 작업", "warn" if (pending + running) else "ok", "대기 있음" if (pending + running) else "한가함") %}대기 {{ pending }}건, 진행 {{ running }}건{% endcall %}
+    {% call row("AI 작업", "warn" if (pending + running) else "ok", "대기 있음" if (pending + running) else "대기 없음") %}대기 {{ pending }}건, 진행 {{ running }}건{% endcall %}
     {% call row("다음 조사 예정", "ok" if next_run else "slate", "예약됨" if next_run else "꺼짐", none if next_run else ("이 서버는 설정 파일에서 예약 작업(주간 조사·매일 자동 백업)을 꺼 두었어요 (scheduler_enabled = false)." if scheduler_off else "자동 조사를 켜려면 '리서치 설정'에서 실행 주기를 켜세요.")) %}
       {% if next_run %}{{ kdatetime(next_run) }}{% elif scheduler_off %}이 서버에서는 자동 조사가 돌지 않아요{% else %}주간 조사가 꺼져 있어요{% endif %}
     {% endcall %}
@@ -35,8 +35,8 @@
   <ul class="check-rows">
     {% for c in checks %}
     <li class="check-row"{% if c.id %} id="{{ c.id }}"{% endif %}><div class="cr-label">{{ c.name }}</div>
-      <div class="cr-body"><span class="badge tone-{{ 'bad' if c.problem else 'ok' }}">{{ "문제" if c.problem else "정상" }}</span>
-        <div class="cr-text">{% if c.problem %}{{ c.problem }}{% elif c.detail %}{{ c.detail }}{% else %}이상 없음{% endif %}</div>
+      <div class="cr-body">{% set off = not c.problem and c.detail == ont.CHECK_OFF %}{# 꺼 둔 선택 기능은 "정상"이 아니라 중립 "꺼짐" (UX 2026-12-02 F24) #}<span class="badge tone-{{ 'bad' if c.problem else ('slate' if off else 'ok') }}">{{ "문제" if c.problem else ("꺼짐" if off else "정상") }}</span>
+        <div class="cr-text">{% if c.problem %}{{ c.problem }}{% elif off %}설정에서 꺼 두었어요{% elif c.detail %}{{ c.detail }}{% else %}이상 없음{% endif %}</div>
         {% if c.meaning %}<p class="cr-guide muted">{{ c.meaning }}</p>{% endif %}
         {% if c.problem and c.todo %}<p class="cr-guide"><b>할 일</b> {{ c.todo }}</p>{% endif %}
       </div></li>

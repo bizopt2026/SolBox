@@ -29,7 +29,7 @@ def test_rewrite_one_slide_and_undo(app, user_client, db, settings, fake_claude)
     r = _start(user_client, p)
     assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?open=3#slide-3"
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert 'id="job-box-outline"' in page and "AI 작업이 진행 중이에요" not in page  # 구성안 화면에도 진행 상자 (시험은 처리기가 꺼져 있어 꺼짐 글)
+    assert 'id="job-box-outline"' in page and "AI 작업이 진행 중입니다" not in page  # 구성안 화면에도 진행 상자 (시험은 처리기가 꺼져 있어 꺼짐 글)
     db.refresh(p)
     job = db.get(AIJob, p.active_job_id)
     job.status = "running"
@@ -89,16 +89,16 @@ def test_changed_outline_is_not_overwritten(app, user_client, db, settings, fake
 def test_closing_must_stay_closing(app, user_client, db, settings, fake_claude):
     p = outlined_proposal(db, settings)
     _start(user_client, p, index=3)
-    fake_claude.set(mode="ok", result=json.dumps({"kind": "closing", "title": "감사해요", "bullets": ["다음 단계"]}, ensure_ascii=False))
+    fake_claude.set(mode="ok", result=json.dumps({"kind": "closing", "title": "감사합니다", "bullets": ["다음 단계"]}, ensure_ascii=False))
     _run(app, settings)
     db.refresh(p)
     assert db.get(AIJob, p.active_job_id).status == "failed" and p.outline["slides"][3]["kind"] == "table"
     last = len(p.outline["slides"]) - 1
     _start(user_client, p, index=last, instruction="")
-    fake_claude.set(mode="ok", result=json.dumps({"kind": "closing", "title": "함께 시작하겠어요", "bullets": ["현장 진단 일정 협의"]}, ensure_ascii=False))
+    fake_claude.set(mode="ok", result=json.dumps({"kind": "closing", "title": "함께 시작하겠습니다", "bullets": ["현장 진단 일정 협의"]}, ensure_ascii=False))
     _run(app, settings)
     db.refresh(p)
-    assert p.outline["slides"][last]["title"] == "함께 시작하겠어요"
+    assert p.outline["slides"][last]["title"] == "함께 시작하겠습니다"
     stdin = fake_claude.calls()[-1]["stdin"]
     assert "`kind` 는 `closing` 그대로" in stdin and "작성자의 요청\n\n<<<MATERIAL\n(없음)" in stdin
 
@@ -122,7 +122,7 @@ def test_slide_prompt_reuses_outline_rules():
     assert materials.startswith("## 대상과 자료") and "Glob, Grep, Read" in materials and "대화 내역" not in materials
     assert rules.startswith("슬라이드 종류(`kind`)는") and "`diagram` (도식)" in rules and "8. 슬라이드 문구 규칙" in rules and "9. 출력은" not in rules
     slide = (ROOT / "app" / "ai" / "prompts" / "proposal_slide.md").read_text(encoding="utf-8")
-    for needle in ("{{materials}}", "{{rules}}", "{{titles}}", "{{slide}}", "{{instruction}}", "{{kind_rule}}", "<<<MATERIAL", "다른 장은 바꾸지 않아요"):
+    for needle in ("{{materials}}", "{{rules}}", "{{titles}}", "{{slide}}", "{{instruction}}", "{{kind_rule}}", "<<<MATERIAL", "다른 장은 바꾸지 않습니다"):
         assert needle in slide, needle
 
 
@@ -195,7 +195,7 @@ def test_pdf_needs_current_deck(app, user_client, db, settings, monkeypatch):
 def test_pdf_methods_follow_setting(settings, monkeypatch, tmp_path):
     monkeypatch.setattr(pdf_export.shutil, "which", lambda name: None)
     monkeypatch.setattr(pdf_export, "_WINDOWS_SOFFICE", ())
-    assert pdf_export.methods(settings) == [] and "PDF 버튼이 보이지 않아요" in pdf_export.describe(settings)
+    assert pdf_export.methods(settings) == [] and "PDF 버튼이 보이지 않습니다" in pdf_export.describe(settings)
     soffice = tmp_path / "soffice"
     soffice.write_text("", encoding="utf-8")
     settings.soffice_path = str(soffice)

@@ -79,7 +79,9 @@ def test_audio_with_transcriber_is_pending_not_transcribed_in_request(db, settin
 
 def test_system_page_and_check_show_transcriber(admin_client, tmp_path, monkeypatch, capsys):
     assert "음성 받아쓰기" in admin_client.get("/admin/system").text
-    assert "사용 안 함" in admin_client.get("/admin/system").text
+    page = admin_client.get("/admin/system").text
+    row = page.split("음성 받아쓰기</div>")[1].split("</li>")[0]
+    assert "꺼짐" in row and "설정에서 꺼 두었어요" in row and "정상" not in row  # 꺼 둔 선택 기능은 중립 "꺼짐" (UX 2026-12-02 F24)
     monkeypatch.setenv("SOLBOX_CONFIG", str(_config(tmp_path)))
     try:
         cli.main(["check"])

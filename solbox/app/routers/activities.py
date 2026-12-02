@@ -40,7 +40,7 @@ from app.security import can_delete, require_user
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
-MEMO_REQUIRED = ui.FieldError("메모를 입력하세요.", "raw_text")
+MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 .txt 파일을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
