@@ -16,7 +16,7 @@ def world(db, user_client):
 
 def seg(html):
     nav = re.search(r'<nav class="seg".*?</nav>', html, re.S).group(0)
-    return re.findall(r'<a href="([^"]*)"( aria-current="page")?>([^<]*)<b>(\d+)</b>', nav)
+    return re.findall(r'<a href="([^"]*)"( aria-current="page")?(?: class="is-empty")?>([^<]*)<b>(\d+)</b>', nav)
 
 
 def rows(html):

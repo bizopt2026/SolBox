@@ -125,6 +125,10 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
     head = page.split('<header class="page-header')[1].split("</header>")[0]
-    assert f'class="button primary" href="/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}">영업기회 만들기</a>' in head
+    # UX 2026-12-02 F12: 그 고객에게 진행 중인 영업기회가 있으면 "붙이기"가 다음 동작, 새로 만들기는 니즈 줄의 보조 링크
+    assert f'class="button primary" href="/opportunities/{o.id}/edit?need_id={open_need.id}">영업기회에 붙이기</a>' in head
+    assert f'/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}' in page
+    form = user_client.get(f"/opportunities/{o.id}/edit?need_id={open_need.id}").text
+    assert re.search(rf'value="{open_need.id}"[^>]*checked', form), "붙이기: 그 니즈를 미리 체크"
     card = page.split('id="h-attendees"')[1].split("</section>")[0]
     assert "홍길동" in card and "부장" in card and "1명" in card

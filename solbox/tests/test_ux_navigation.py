@@ -60,8 +60,11 @@ def test_breadcrumb_escapes_names(user_client, db):
     assert "<b>x</b>" not in _crumbs(html) and "&lt;b&gt;" in html
 
 
-def test_list_pages_have_no_breadcrumb(user_client):
-    assert "breadcrumb" not in user_client.get("/solutions").text
+def test_list_pages_show_only_the_menu_group(user_client):
+    # UX 2026-12-02 F23: 목록도 메뉴 묶음 한 마디 (상세·폼과 같은 체계). "오늘" 묶음 목록은 경로 없음
+    crumbs = _crumbs(user_client.get("/solutions").text)
+    assert "소스" in crumbs and "<a " not in crumbs
+    assert "breadcrumb" not in user_client.get("/activities").text
 
 
 def test_proposal_outline_research_and_admin_breadcrumbs(admin_client, db):
