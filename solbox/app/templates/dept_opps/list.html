@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, ai_attrs, ai_note %}
 {% block title %}{{ ont.TYPES["dept_opportunity"].nav }}{% endblock %}
 {% block content %}
 {% set dept_tab = "list" %}
@@ -12,6 +12,12 @@
 {% if notes %}<div class="filter-chips">{% for n in notes %}<a class="chip chip-x" href="{{ n.clear }}">{{ n.label }} <span class="chip-close" aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span></a>{% endfor %}</div>{% endif %}
 <p class="chips dept-view" role="group" aria-label="보기">{% for label, href, on in view_links %}<a class="chip{{ ' on' if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</p>
 {{ list_tools(request, tabs, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", extra=chip_html, extra_on=extra_on) }}
+{% set aig = ai_gate() %}
+<div class="dept-ai-batch row">
+  <form method="post" action="/dept-opportunities/ai-batch"><button type="submit" class="small"{% if not batch_count %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-batch-note") }}{% endif %}>미검토 건 AI 추천{% if batch_count %} ({{ batch_count }}건){% else %} · 대상 없음{% endif %}</button></form>
+  <small class="muted">영업중·미검토·후보 없음·AI 초안 없음인 건을 최근 생긴 순으로 한 번에 {{ batch_max }}건까지 받아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
+</div>
+{% call ai_note(aig, id="dept-batch-note") %}후보는 각 건 상세에서 직접 붙일 수 있어요.{% endcall %}
 {% macro head(cat) %}<thead><tr><th>이름</th><th class="col-sec">발주처</th>{% if cat %}<th class="col-sec">사업분류</th>{% endif %}<th class="col-sec">팀</th><th class="col-sec">담당</th><th class="col-sec num">금액</th><th class="col-sec">예상수주월</th><th class="col-sec">업셀링</th></tr></thead>{% endmacro %}
 {% macro row(d, cat) %}
     {% set up = upsell[d.id] %}

@@ -13,6 +13,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import dept_opp_stats, dept_opps, guards, money, notices, ontology, relations, ui
+from app.ai.gate import require_ai_on
+from app.ai.queue import queue_position
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -186,6 +188,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         upsell={d.id: _upsell(d) for d in shown}, grouped=grouped, group_list=group_list,
         view_links=[("표", _href(request, view=None), not grouped), ("사업분류로 묶기", _href(request, view="group"), grouped)],
         today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
+        batch_count=len(dept_opps.batch_targets(db)), batch_max=dept_opps.BATCH_MAX,
     )
 
 
@@ -209,8 +212,13 @@ def _solution_choices(db: Session, d: DeptOpportunity) -> list[Solution]:
 
 
 def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, error=None, form: dict | None = None):
+    job = dept_opps.job_of(db, d)
+    running = job is not None and job.status in ontology.JOB_ACTIVE
     return render(
         request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
+        job=job, ai_running=running, position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/{d.id}#ai",
+        can_watch=running and (user.role == "admin" or job.requester_id == user.id),  # 진행 조각(/jobs/…/status)은 요청한 사람·관리자만 볼 수 있다
+        suggestions=dept_opps.shown_suggestions(db, d),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
     )
@@ -302,3 +310,47 @@ def link_customer(
     d.customer_id = customer.id if customer else None
     db.commit()
     return notices.redirect(f"/dept-opportunities/{d.id}", "dept_customer_linked" if customer else "saved")
+
+
+# ---- AI ① 건별 솔루션 매칭: 초안 → 반영·버리기 ----
+def _running(db: Session, d: DeptOpportunity) -> bool:
+    job = dept_opps.job_of(db, d)
+    return job is not None and job.status in ontology.JOB_ACTIVE
+
+
+@router.post("/ai-batch", dependencies=[Depends(require_ai_on)])
+def ai_batch(db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """목록의 "미검토 건 AI 추천": 영업중·미검토·후보 없음·AI 초안 없음인 건을 최근 생긴 순으로 30건까지 한 작업에 담는다."""
+    rows = dept_opps.batch_targets(db)
+    if not rows:
+        return notices.redirect("/dept-opportunities/list", "dept_ai_none")
+    dept_opps.start_upsell(db, rows, user.id)
+    return notices.redirect("/dept-opportunities/list", "dept_ai_started")
+
+
+@router.post("/{dept_id}/ai", dependencies=[Depends(require_ai_on)])
+def ai_one(dept_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """상세의 "AI 추천"(한 건): 결과가 오면 그 건의 초안을 통째로 바꾼다. 진행 중이면 새 작업을 넣지 않는다."""
+    d = _get(db, dept_id)
+    if _running(db, d):
+        return notices.redirect(f"/dept-opportunities/{d.id}", "busy")
+    dept_opps.start_upsell(db, [d], user.id)
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_ai_started")
+
+
+@router.post("/{dept_id}/suggestions/{solution_id}/apply")
+def apply_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
+    """초안 "반영": `source="ai"` 로 업셀링 후보가 된다. 이미 없는 항목·지워졌거나 보류가 된 솔루션이면 저장하지 않고 알린다."""
+    d = _get(db, dept_id)
+    ok = dept_opps.apply_suggestion(db, d, solution_id)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_applied" if ok else "dept_suggestion_gone")
+
+
+@router.post("/{dept_id}/suggestions/{solution_id}/discard")
+def discard_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
+    """초안 "버리기" (스크립트가 없으면 확인 화면 `routers/confirm.py` 를 거친다). 이미 없어도 같은 알림."""
+    d = _get(db, dept_id)
+    dept_opps.discard_suggestion(d, solution_id)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_discarded")

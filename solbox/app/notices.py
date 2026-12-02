@@ -67,6 +67,11 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였습니다."),
     "dept_candidate_removed": ("ok", "업셀링 후보에서 뺐습니다. 다시 붙일 수 있어요."),
     "dept_customer_linked": ("ok", "고객과 이었습니다."),
+    "dept_ai_started": ("ok", "AI 추천을 시작했습니다. 보통 1분 안에 끝나고, 결과는 건마다 'AI 추천' 구역에 초안으로 보입니다."),
+    "dept_ai_none": ("warn", "AI 추천을 받을 건이 없습니다 (영업중·미검토·후보 없음·AI 초안 없음인 건이 대상이에요)."),
+    "dept_suggestion_applied": ("ok", "AI 추천을 업셀링 후보로 저장했습니다."),
+    "dept_suggestion_discarded": ("ok", "AI 추천을 버렸습니다."),
+    "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했습니다."),
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸습니다."),

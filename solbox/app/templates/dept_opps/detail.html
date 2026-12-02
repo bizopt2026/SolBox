@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, pill, meta_card, select_field, text_field, form_error %}
+{% from "_macros.html" import detail_head, pill, meta_card, select_field, text_field, form_error, ai_attrs, ai_note, confirm_link %}
 {% from "_related.html" import related_card %}
 {% block title %}{{ d.name or d.code }}{% endblock %}
 {% block content %}
@@ -50,8 +50,33 @@
         {% endfor %}
       </ul>
       {% else %}<p class="muted">아직 업셀링 후보 솔루션이 없어요. 아래에서 붙여 보세요.</p>{% endif %}
-      {# AI 추천 자리: 건별 AI 매칭(초안)이 이 구역에 들어온다 #}
-      <div class="dept-ai-slot" id="ai" aria-label="AI 추천"></div>
+      {# AI 추천 (초안): 반영하면 source="ai" 후보가 되고, 버리면 초안에서만 빠진다 #}
+      {% set aig = ai_gate() %}
+      <div class="dept-ai-slot stack" id="ai" aria-labelledby="h-ai">
+        <div class="card-head"><h3 id="h-ai">AI 추천{% if suggestions %} <span class="count">{{ suggestions | length }}</span>{% endif %}</h3>
+          <form method="post" action="{{ base }}/ai" class="head-actions"><button type="submit" class="small"{% if ai_running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-ai-note") }}{% endif %}>{{ "AI 추천 다시 받기" if d.ai_checked_at else "AI 추천" }}</button></form></div>
+        {% call ai_note(aig, id="dept-ai-note") %}후보는 위 "+ 후보 추가"로 직접 붙일 수 있어요.{% endcall %}
+        {% if ai_running %}
+          <p class="muted" role="status">AI 추천을 만드는 중이에요 (보통 1분 안에). 끝나면 여기에 초안이 보여요.</p>
+          {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
+        {% else %}
+          {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 추천을 받지 못했습니다.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "AI 추천"으로 다시 시도하세요.</p>{% endif %}
+          {% if suggestions %}
+          <p class="muted">AI 초안이에요. 이름이 짧아 짐작이니 확인한 뒤 "반영"하면 업셀링 후보로 저장돼요.</p>
+          <ul class="rel-list dept-ai-list">
+            {% for x in suggestions %}
+            <li><span class="rel-main"><a href="/solutions/{{ x.solution.id }}">{{ x.solution.name }}</a></span>
+              {% if x.reason %}<small class="muted rel-note">“{{ x.reason }}”</small>{% endif %}
+              <span class="sr-only">확신</span>{{ pill("confidence", x.confidence) }}
+              <form method="post" action="{{ base }}/suggestions/{{ x.solution.id }}/apply" class="dept-inline"><button type="submit" class="small" aria-label="{{ x.solution.name }} 반영">반영</button></form>
+              {{ confirm_link(base ~ "/suggestions/" ~ x.solution.id ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=x.solution.name ~ " AI 추천 버리기") }}
+            </li>
+            {% endfor %}
+          </ul>
+          {% elif d.ai_checked_at and not (job and job.status == "failed") %}<p class="muted">남은 AI 추천이 없어요. 모두 반영·버렸거나 맞는 솔루션을 찾지 못했어요 (마지막 확인 {{ d.ai_checked_at.strftime("%Y-%m-%d %H:%M") }}).</p>
+          {% elif not d.ai_checked_at and not job %}<p class="muted">"AI 추천"을 누르면 우리 솔루션 중 붙여 볼 만한 것을 근거와 함께 초안으로 받아요.</p>{% endif %}
+        {% endif %}
+      </div>
       <form method="post" action="{{ base }}/candidates" class="dept-cand-add">
         {% set sopts = [("", "솔루션 고르기")] %}{% for s in solutions %}{% set _ = sopts.append((s.id, s.name)) %}{% endfor %}
         <div class="fgrid">

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import impact as impact_lib, ontology, opportunities as opps, solution_fields as sfields, ui
 from app.db import get_db
 from app.main import render
-from app.models import BM, Activity, Contact, Customer, Intake, Opportunity, Partner, Project, Proposal, Report, ResearchRun, ResearchTopic, Solution, SolutionField, SolutionFile, Team, User, Strategy, Initiative, WorkspaceFile, AIThread
+from app.models import BM, Activity, DeptOpportunity, Contact, Customer, Intake, Opportunity, Partner, Project, Proposal, Report, ResearchRun, ResearchTopic, Solution, SolutionField, SolutionFile, Team, User, Strategy, Initiative, WorkspaceFile, AIThread
 from app.routers._common import get_deletable_or_404, get_or_404
 from app.security import ensure_can_delete, require_admin, require_user
 
@@ -116,6 +116,18 @@ def _load_slide(db, user, p):
     return proposal, index, slides[index]
 
 
+def _load_dept_suggestion(db, user, p):
+    """사업부 영업기회의 AI 추천 초안 한 항목 (보이는 항목만: 솔루션이 지워졌거나 보류면 없는 것으로 본다)."""
+    from app import dept_opps
+
+    d = get_or_404(db, DeptOpportunity, _num(p["obj_id"]))
+    sid = _num(p["sid"])
+    item = next((x for x in dept_opps.shown_suggestions(db, d) if x["solution_id"] == sid), None)
+    if item is None:
+        raise HTTPException(status_code=404, detail="없는 AI 추천입니다.")
+    return d, item
+
+
 def _slide_blocker(db, obj):
     return "표지는 지울 수 없습니다." if obj[1] == 0 else None
 
@@ -156,6 +168,9 @@ SPECS: tuple[Spec, ...] = (
     Spec("/workspace-files/{obj_id}/delete", "workspace_file", _load_workspace_file, lambda o: o.original_name, _workspace_back, _workspace_crumbs, "자료"),
     Spec("/intake/{obj_id}/discard", "intake_discard", _load_intake, lambda o: f"올리기 묶음 {o.id}번", lambda o: f"/intake/{o.id}",
          lambda o, name: [(ontology.nav_group_label("intake"), None), (ontology.label("intake"), "/intake"), (name, f"/intake/{o.id}"), ("버리기", None)], "올리기 묶음", verb="버리기", blocker=_intake_blocker),
+    Spec("/dept-opportunities/{obj_id}/suggestions/{sid}/discard", "dept_suggestion", _load_dept_suggestion, lambda o: o[1]["solution"].name,
+         lambda o: f"/dept-opportunities/{o[0].id}#ai", lambda o, name: ui.crumbs("dept_opportunity", o[0].name or o[0].code, f"/dept-opportunities/{o[0].id}", "AI 추천 버리기"),
+         "AI 추천", verb="버리기"),
     Spec("/research/runs/{obj_id}/delete", "research_run", _load_admin(ResearchRun, "조사 실행을 찾을 수 없습니다."),
          lambda o: f"{ui.short_date(o.started_at, date.today())} 조사 결과", lambda o: f"/research/runs/{o.id}",
          lambda o, name: ui.crumbs("research_run", name, f"/research/runs/{o.id}", "삭제"), "조사 결과", blocker=_run_blocker),

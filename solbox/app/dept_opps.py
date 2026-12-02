@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import aliases, guards, ontology
 from .ai.tasks import normalize_name
-from .models import Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport, activity_dept_opportunities
+from .models import AIJob, Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, activity_dept_opportunities
 from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
@@ -424,3 +424,156 @@ def customer_hints(db: Session, opp: DeptOpportunity, limit: int = 3) -> list[Cu
         elif any(k in key or key in k for k in names):
             partial.append(c)
     return (exact + partial)[:limit]
+
+
+# ---- AI ① 건별 솔루션 매칭 (`dept_opp_upsell`): 초안(`ai_suggestions`) → 사람이 반영·버리기 ----
+MATERIAL_MAX = 80  # 솔루션 재료 상한 (보류가 아닌 것, 넘으면 최근 고친 순)
+BATCH_MAX = 30  # 목록 "미검토 건 AI 추천" 한 번의 상한
+SUGGEST_MAX = 3  # 건마다 추천 수 상한
+UPSELL_KIND = "dept_opp_upsell"
+NO_SOLUTIONS = "추천할 솔루션이 없습니다 (보류가 아닌 솔루션이 하나도 없어요)."
+
+
+def solution_material(db: Session) -> list[Solution]:
+    """AI 에 보낼 솔루션: 보류가 아닌 것 최대 80개, 최근 고친 순."""
+    stmt = select(Solution).where(Solution.stage != ontology.STAGE_HOLD)
+    return list(db.scalars(stmt.order_by(Solution.updated_at.desc(), Solution.id.desc()).limit(MATERIAL_MAX)))
+
+
+def _line(text: str, limit: int) -> str:
+    return " ".join((text or "").split())[:limit]
+
+
+def material_text(solutions) -> str:
+    """솔루션 재료 글: 줄마다 "번호 N: 이름 — 소개 / 분야 / 사업방식"."""
+    lines = []
+    for s in solutions:
+        types = ", ".join(ontology.BUSINESS_TYPES[c] for c in s.business_type_codes if c in ontology.BUSINESS_TYPES) or "사업방식 미정"
+        lines.append(f"번호 {s.id}: {_line(s.name, 80)} — {_line(s.summary, 160) or '(소개 없음)'} / {s.field.name if s.field else '분야 미지정'} / {types}")
+    return "\n".join(lines)
+
+
+def opportunity_text(rows) -> str:
+    """사업부 영업기회 재료 글: 줄마다 "번호 N: 이름 / 발주처 / 사업분류 / 소관부서 / 비고"."""
+    return "\n".join(
+        f"번호 {d.id}: {_line(d.name, 120) or '(이름 없음)'} / 발주처 {_line(d.client, 60) or '-'} / 사업분류 {_line(d.category, 30) or '-'}"
+        f" / 소관부서 {_line(d.dept, 30) or '-'} / 비고 {_line(d.remark, 200) or '-'}"
+        for d in rows
+    )
+
+
+def fence(text: str) -> str:
+    """신뢰할 수 없는 글을 `<<<DATA … DATA>>>` 구역에 넣는다. 글 안의 울타리 표시는 깨뜨린다 (다른 AI 작업의 MEMO 방식과 같다)."""
+    safe = (text or "").replace("<<<", "< < <").replace(">>>", "> > >")
+    return f"<<<DATA\n{safe}\nDATA>>>"
+
+
+def _as_id(v) -> int | None:
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return v
+    if isinstance(v, str) and v.strip().isascii() and v.strip().isdecimal() and len(v.strip()) <= 12:
+        return int(v.strip())
+    return None
+
+
+def clean_suggestions(db: Session, raw: list, *, opp_ids: set[int], solution_ids: set[int]) -> dict[int, list[dict]]:
+    """AI 결과를 다듬는다: 보낸 영업기회·보낸 솔루션(지금도 보류가 아닌 것) 번호만, 이미 후보인 솔루션·중복은 빼고, 건마다 최대 3개.
+    확신을 모르면 `low`. 보낸 건은 모두 키가 있다 (맞는 것이 없으면 빈 목록)."""
+    ok = set(db.scalars(select(Solution.id).where(Solution.id.in_(solution_ids), Solution.stage != ontology.STAGE_HOLD))) if solution_ids else set()
+    taken: set[tuple[int, int]] = set()
+    if opp_ids:
+        taken = {(a, b) for a, b in db.execute(select(DeptOppSolution.dept_opportunity_id, DeptOppSolution.solution_id).where(
+            DeptOppSolution.dept_opportunity_id.in_(opp_ids)))}
+    out: dict[int, list[dict]] = {i: [] for i in opp_ids}
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        oid = _as_id(item.get("dept_opportunity_id"))
+        if oid not in out:
+            continue
+        items = out[oid]
+        for sug in item.get("suggestions") or []:
+            if len(items) >= SUGGEST_MAX:
+                break
+            if not isinstance(sug, dict):
+                continue
+            sid = _as_id(sug.get("solution_id"))
+            if sid not in ok or (oid, sid) in taken or any(x["solution_id"] == sid for x in items):
+                continue
+            conf = sug.get("confidence")
+            items.append({"solution_id": sid, "reason": _line(str(sug.get("reason") or ""), 300),
+                          "confidence": conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low"})
+    return out
+
+
+def set_suggestions(opp: DeptOpportunity, items: list[dict], now: datetime) -> None:
+    """초안을 통째로 바꾼다 (새 list 대입) + AI 가 확인한 때."""
+    opp.ai_suggestions = [dict(x) for x in items]
+    opp.ai_checked_at = now
+
+
+def discard_suggestion(opp: DeptOpportunity, solution_id: int) -> bool:
+    """초안에서 그 솔루션 항목을 뺀다 (새 list 대입). 없으면 False."""
+    items = list(opp.ai_suggestions or [])
+    rest = [x for x in items if x.get("solution_id") != solution_id]
+    if len(rest) == len(items):
+        return False
+    opp.ai_suggestions = rest
+    return True
+
+
+def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> bool:
+    """초안 항목을 업셀링 후보로 저장한다(`source="ai"`, 커밋은 부른 쪽). 항목은 초안에서 지운다.
+    항목이 없거나 솔루션이 지워졌거나 보류가 되었으면 False (그런 항목도 초안에서 지운다)."""
+    item = next((x for x in (opp.ai_suggestions or []) if x.get("solution_id") == solution_id), None)
+    if item is None:
+        return False
+    discard_suggestion(opp, solution_id)
+    sol = db.get(Solution, solution_id)
+    if sol is None or sol.stage == ontology.STAGE_HOLD:
+        return False
+    add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai")
+    return True
+
+
+def shown_suggestions(db: Session, opp: DeptOpportunity) -> list[dict]:
+    """화면에 보일 초안: 솔루션이 지워졌거나 보류가 된 항목은 뺀다. 항목마다 `solution` 을 붙인다."""
+    items = [x for x in (opp.ai_suggestions or []) if isinstance(x, dict)]
+    ids = {x.get("solution_id") for x in items}
+    sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(ids), Solution.stage != ontology.STAGE_HOLD))} if ids else {}
+    return [{**x, "solution": sols[x["solution_id"]]} for x in items if x.get("solution_id") in sols]
+
+
+def _active_job_ids():
+    return select(AIJob.id).where(AIJob.status.in_(ontology.JOB_ACTIVE))
+
+
+def job_of(db: Session, opp: DeptOpportunity) -> AIJob | None:
+    """그 건에 걸린 AI 작업 (끝난 작업도 돌려준다: 실패 안내용). 없으면 None."""
+    return db.get(AIJob, opp.ai_job_id) if opp.ai_job_id else None
+
+
+def batch_targets(db: Session, limit: int = BATCH_MAX) -> list[DeptOpportunity]:
+    """일괄 추천 대상: 영업중·엑셀에 있음·미검토·후보 없음·AI 초안 없음·AI 확인 전, 최근 생긴 순 최대 30건.
+    이미 진행 중인 AI 작업이 걸린 건은 빼서 두 번 누르면 다음 건으로 넘어간다."""
+    D = DeptOpportunity
+    stmt = select(D).where(
+        D.status_bucket == "open", D.active.is_(True), D.review_status == "unreviewed", D.ai_checked_at.is_(None),
+        or_(D.ai_suggestions.is_(None), func.json_array_length(D.ai_suggestions) == 0),
+        ~exists().where(DeptOppSolution.dept_opportunity_id == D.id),
+        or_(D.ai_job_id.is_(None), D.ai_job_id.not_in(_active_job_ids())),
+    )
+    return list(db.scalars(stmt.order_by(D.first_seen_at.desc(), D.id.desc()).limit(limit)))
+
+
+def start_upsell(db: Session, rows: list[DeptOpportunity], user_id: int | None) -> AIJob:
+    """AI 매칭 작업 하나를 넣고 대상마다 `ai_job_id` 를 같은 커밋에서 정한다 (처리기는 이 번호가 그대로인 건에만 쓴다)."""
+    job = AIJob(kind=UPSELL_KIND, input={"ids": [d.id for d in rows]}, requester_id=user_id, priority=0, status="pending")
+    db.add(job)
+    db.flush()
+    for d in rows:
+        d.ai_job_id = job.id
+    db.commit()
+    return job
