@@ -38,7 +38,7 @@ def _new(bm: BM | None, kind: str) -> bool:
 
 
 def crumbs(bm: BM | None, kind: str, *tail) -> list[tuple[str, str | None]]:
-    """경로 줄: 사업기획 › 신규 사업 › … 또는 발굴 자료 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
+    """경로 줄: 사업기획 › 신규 사업 › … 또는 소스 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
     if _new(bm, kind):
         out = [(ontology.nav_group_label("bm-lab"), None), (ontology.BM_KINDS["new"], "/bm-lab")]
     else:

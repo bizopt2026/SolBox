@@ -807,7 +807,7 @@ _TYPE_LIST = [
         "bm", "BM", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
-        description="사업 모델. 고객에 묶이지 않는 사업의 틀이에요. 사업 모델(발굴 자료)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것이에요",
+        description="사업 모델. 고객에 묶이지 않는 사업의 틀이에요. 사업 모델(소스)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것이에요",
     ),
     ObjectType(
         "activity", "활동 기록", "핵심", "Activity", "activities", "/activities", "/activities/{id}",
@@ -917,7 +917,7 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 # 메뉴: 묶음(NAV_GROUPS) 안의 항목. 대상 유형의 `nav`·`nav_group` 에서 만들고, 대상이 아닌 항목(홈·올리기 묶음)과 관리 항목만 여기서 적는다.
 # 사이드 메뉴(base.html)는 이 정의만 그린다: 새 항목은 묶음이 없으면 안 된다 (tests/test_shell.py).
 # 메뉴 재편 (2026-11-27): 발굴 → 소스, BM 은 새 묶음 사업기획으로, 영업의 고객은 메뉴 이름만 "고객관리" (대상 이름은 "고객")
-NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "발굴 자료"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로
+NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "소스"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
