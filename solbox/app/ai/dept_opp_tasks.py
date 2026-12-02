@@ -61,7 +61,7 @@ def _upsell(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) 
 
 HANDLERS[dept_opps.UPSELL_KIND] = _upsell
 
-NO_SOLUTION = "솔루션을 찾을 수 없거나 보류 상태라 사업부 건을 찾지 않습니다."
+NO_SOLUTION = "솔루션을 찾을 수 없거나 보류 상태라 사업부 건을 찾지 않아요."
 
 
 def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
@@ -103,7 +103,7 @@ class BriefingOut(BaseModel):
     watch: list[Any] = []
 
 
-NO_BRIEFING_SUMMARY = "AI 브리핑 요약이 비어 있습니다."
+NO_BRIEFING_SUMMARY = "AI 브리핑 요약이 비어 있어요."
 
 
 def _briefing(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:

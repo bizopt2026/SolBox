@@ -112,7 +112,7 @@ def _is_diagnostic(value: str, after: str, op: str | None) -> bool:
     if _LOWER_WORD.fullmatch(word) and _NEXT_WORD.match(after):
         return True  # 소문자 낱말로 이어진 문장: `header is required`
     if op == ":" and "가" <= word[0] <= "힣":
-        return True  # `API_KEY: 설정되지 않았습니다`
+        return True  # `API_KEY: 설정되지 않았어요`
     return False
 
 
@@ -168,7 +168,7 @@ def _name_says_not_secret(name: str, value: str, sep: str) -> bool:
     if _ALGO_VALUE.fullmatch(word):
         return True
     if name.endswith(("토큰", "비밀번호", "패스워드")) and name != "" and _COUNT_VALUE.fullmatch(word) and (word[0].isdigit() and (name.endswith("토큰") or not word.isdigit())):
-        return True  # `입력 토큰: 210000`·`비밀번호: 8자 이상이어야 합니다` (비밀번호는 숫자만이면 비밀일 수 있어 단위가 붙은 때만)
+        return True  # `입력 토큰: 210000`·`비밀번호: 8자 이상이어야 해요` (비밀번호는 숫자만이면 비밀일 수 있어 단위가 붙은 때만)
     tail = _TAIL.search(name)
     if not tail:
         return False
@@ -300,12 +300,12 @@ class ClaudeError(Exception):
 def assert_tool_separation(allowed_tools: tuple[str, ...] | list[str]) -> None:
     """도구 이름은 FILE_TOOLS 또는 WEB_TOOLS 와 정확히 같아야 하고, 두 종류를 섞을 수 없다."""
     if not isinstance(allowed_tools, (tuple, list)) or not all(isinstance(t, str) for t in allowed_tools):
-        raise TypeError("allowed_tools 는 문자열의 tuple 또는 list 여야 합니다.")
+        raise TypeError("allowed_tools 는 문자열의 tuple 또는 list 여야 해요.")
     for name in allowed_tools:
         if name not in FILE_TOOLS and name not in WEB_TOOLS:
-            raise ValueError(f"허용되지 않은 도구입니다: {name}")
+            raise ValueError(f"허용되지 않은 도구예요: {name}")
     if any(t in WEB_TOOLS for t in allowed_tools) and any(t in FILE_TOOLS for t in allowed_tools):
-        raise ValueError("웹 도구와 파일 도구를 함께 쓸 수 없습니다.")
+        raise ValueError("웹 도구와 파일 도구를 함께 쓸 수 없어요.")
 
 
 MAX_TEXT = 200_000  # 분류·가리기에 쓰는 글의 최대 길이 (앞 절반 + 뒤 절반: 상태 줄은 보통 처음이나 끝에 있다)
@@ -488,12 +488,12 @@ class ClaudeRunner:
         어느 경로든 미리 허용하는 것이라 `../` 나 절대 경로로 다른 파일을 읽을 수 있다. 파일 도구만 쓸 수 있다."""
         assert_tool_separation(allowed_tools)
         if file_scope and any(t not in FILE_TOOLS for t in allowed_tools):
-            raise ValueError("파일 범위 제한은 파일 도구에만 쓸 수 있습니다.")
+            raise ValueError("파일 범위 제한은 파일 도구에만 쓸 수 있어요.")
         approved = [f"{t}(./**)" for t in allowed_tools] if file_scope else list(allowed_tools)
         work_dir = Path(cwd) if cwd is not None else self.cwd
         exe = shutil.which(self.cmd[0])
         if exe is None:
-            raise ClaudeError("not_installed", f"Claude CLI를 찾을 수 없습니다: {self.cmd[0]}")
+            raise ClaudeError("not_installed", f"Claude CLI를 찾을 수 없어요: {self.cmd[0]}")
         argv = [exe, *self.cmd[1:], "-p", *output_args,
                 "--allowedTools", ",".join(approved),
                 "--tools", ",".join(allowed_tools), "--strict-mcp-config"]
@@ -530,7 +530,7 @@ class ClaudeRunner:
         except subprocess.TimeoutExpired:
             _kill_tree(proc)
             _reap(proc)
-            raise ClaudeError("timeout", f"{timeout_s}초 안에 끝나지 않았습니다.") from None
+            raise ClaudeError("timeout", f"{timeout_s}초 안에 끝나지 않았어요.") from None
         except BaseException:
             _kill_tree(proc)
             _reap(proc)
@@ -683,7 +683,7 @@ class ClaudeRunner:
                 _wait_after_readers(proc)
 
         if timed_out:
-            raise ClaudeError("timeout", f"{timeout_s}초 안에 끝나지 않았습니다.")
+            raise ClaudeError("timeout", f"{timeout_s}초 안에 끝나지 않았어요.")
 
         stderr = "".join(stderr_parts)
         result = result_line.get("result") if result_line is not None else None
@@ -699,9 +699,9 @@ class ClaudeRunner:
             raise ClaudeError(classify_error(shown), redact(raw)[-500:])
         # 아무 글도 없이 끝났다. 조용히 빈 답으로 넘기지 않고 이유를 분명히 적는다.
         if result_line is not None:
-            raise ClaudeError("bad_output", "Claude 가 결과 글 없이 끝났습니다.")
+            raise ClaudeError("bad_output", "Claude 가 결과 글 없이 끝났어요.")
         if proc.returncode == 0:
             if parsed_events == 0:
-                raise ClaudeError("bad_output", "Claude 의 스트리밍 결과를 읽지 못했습니다 (알아볼 수 있는 이벤트가 없습니다).")
-            raise ClaudeError("bad_output", "Claude 가 최종 결과를 보내지 않고 끝났습니다.")
-        raise ClaudeError("unknown", f"Claude 가 결과 없이 끝났습니다 (종료 코드 {proc.returncode}).")
+                raise ClaudeError("bad_output", "Claude 의 스트리밍 결과를 읽지 못했어요 (알아볼 수 있는 이벤트가 없어요).")
+            raise ClaudeError("bad_output", "Claude 가 최종 결과를 보내지 않고 끝났어요.")
+        raise ClaudeError("unknown", f"Claude 가 결과 없이 끝났어요 (종료 코드 {proc.returncode}).")

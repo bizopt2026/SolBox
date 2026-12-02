@@ -213,7 +213,7 @@ def test_form_parses_line_formats():
     ("chart", {"chart_data": "항목 | 기간\n조사 | 2주"}, "숫자가 아닌 값"),
     ("chart", {"chart_data": "항목 | 기간\n조사 | 2 | 3"}, "값이 1개여야"),
     ("chart", {"chart_data": "항목 | 기간\n | 2"}, "항목 이름"),
-    ("chart", {"chart_data": "항목 | 기간"}, "그래프 값이 없습니다"),
+    ("chart", {"chart_data": "항목 | 기간"}, "그래프 값이 없어요"),
     ("chart", {"chart_data": "항목 | a | b | c | d | e\n조사 | 1 | 2 | 3 | 4 | 5"}, "4개까지"),
     ("chart", {"chart_type": "pie", "chart_data": "항목 | 기간\n조사 | 2"}, "그래프 종류"),
     ("diagram", {"diagram_type": "pyramid", "nodes": "가"}, "도식 종류"),

@@ -25,7 +25,7 @@ SLIDE_KINDS = tuple(ontology.SLIDE_KINDS)  # 정의는 ontology
 CK = ontology.CHECK_KINDS
 MAX_STEPS = 5
 MAX_SLIDES = 16  # 구성안 장 수 상한 (목차·간지는 서버가 더하므로 세지 않는다, 제안서 스킬 3)
-NO_COLUMNS = "표의 열 이름을 입력하세요."
+NO_COLUMNS = "표의 열 이름을 입력해 주세요."
 VISUAL_TEXT_FIELDS = ("chart_type", "unit", "note", "diagram_type", "center", "axis_x", "axis_y")  # 시각 자료 장의 한 줄 칸 (베타 AG)
 _NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
 _QUADRANT_ALIASES = {
@@ -251,7 +251,7 @@ def _unique(items: list[str]) -> list[str]:
 # 고객에게 보이는 글에 섞인 "작성자에게 하는 말"을 알아보는 작고 보수적인 규칙: 줄에 분명한 지시 표지가 있을 때만 본다.
 # "AI가 초안을 작성", "한계를 보완", "책임 범위를 명시", "○○시청 도입 사례" 같은 보통 문구는 동사만으로는 건드리지 않는다.
 # 이 규칙은 어림이다. 한 줄을 분명한 규칙으로 가를 수 없으면 슬라이드에 둔다 (내부 검토용 PPT 와 확인할 점 상자가 안전망).
-# 고객 쪽 일이 대상이면("네트워크 구성 확인 필요", "현장 여건 검토 요망", "제안 내용을 검토해 주시기 바랍니다") 고객 문장이다.
+# 고객 쪽 일이 대상이면("네트워크 구성 확인 필요", "현장 여건 검토 요망", "제안 내용을 검토해 주시기 바라요") 고객 문장이다.
 #
 # 베타 I: `…필요`·`…요망`·`…예정`(`_TAIL`)은 줄 끝의 `<동사> 필요|요망|예정` 앞말(`lead`)로 가른다.
 #  - 앞말이 없고 동사가 `확인|작성|기재 …` 뿐이면 작성자 말투("확인 필요", "작성 예정").
@@ -264,8 +264,8 @@ def _unique(items: list[str]) -> list[str]:
 #  - "이 슬라이드(장·페이지·쪽) 삭제" 는 `슬라이드|장|페이지|쪽` 바로 뒤에 조사만 오고 띄어 쓸 때만 본다 ("해당 장비는", "이 장치는" 은 고객 문장). 사이에 고객·관리자·사용자·직접·`…에서` 가 끼면 고객 문장이다.
 # 줄이 아주 길어도 느려지지 않는다: 문서 값 낱말 뒤 `.*` 로 줄 끝을 찾는 규칙(`_DOC_THEN`)은 첫 문서 값 낱말 뒤에서 한 번만 찾고, 나머지는 낱말 단위로 센다.
 _V_CORE = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인)"
-_V_ASK = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인|추가|첨부)"  # "…바랍니다": 검토는 뺀다 ("귀사의 검토 바랍니다")
-_V_WRITE = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|추가|첨부)"  # "…하세요"·"…할 것": 확인·검토는 뺀다 ("성과를 확인할 것", "앱에서 확인하세요")
+_V_ASK = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인|추가|첨부)"  # "…바라요": 검토는 뺀다 ("귀사의 검토 바라요")
+_V_WRITE = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|추가|첨부)"  # "…하세요"·"…할 것": 확인·검토는 뺀다 ("성과를 확인할 것", "앱에서 확인해 주세요")
 _V_FILL = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인|추가|첨부|보강|업데이트|교체|포함|제시|검토)"  # 문서 값이 대상일 때
 _V_FILL_NR = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인|추가|첨부|보강|업데이트|교체|포함|제시)"  # `_V_FILL` 에서 "검토" 를 뺀 것 (하세요·할 것 꼴)
 _DOC = r"(?:총액|금액|수치|절감률|가격표?|단가|견적|예산|일정|기간|날짜|비율|건수|수량|통계|실적|사례|레퍼런스|근거|내용|출처|고객사명|고객명|담당자|시기|규모)"
@@ -273,7 +273,7 @@ _DOC_NEAR = r"(?:총액|금액|수치|절감률|가격표?|단가|견적|예산|
 _VISUAL = r"(?:로고|그림|도표|스크린샷|이미지|사진|차트|그래프|도면|아이콘)"
 _NOTE_VERB = r"(?:기재|작성|명시|기입|입력|삽입|보완|수정|확인|재확인|검증|추가|첨부|보강|업데이트|교체|포함|제시|검토)"
 _PLAN_VERBS = frozenset({"작성", "기재", "기입", "삽입", "추가", "업데이트", "보완", "교체", "수정"})
-_TAIL = re.compile(rf"(?<!\S)(?P<verb>{_NOTE_VERB})\s*(?P<end>(?:이\s*)?필요(?:함|합니다)?|요망|요|예정)$")
+_TAIL = re.compile(rf"(?<!\S)(?P<verb>{_NOTE_VERB})\s*(?P<end>(?:이\s*)?필요(?:함|해요)?|요망|요|예정)$")
 _DOC_NEAR_WORD = re.compile(rf"{_DOC_NEAR}\S{{0,2}}$")
 _VISUAL_WORD = re.compile(rf"{_VISUAL}\S{{0,2}}$")
 # 도면·사진·이미지 같은 그림 낱말은 현장·설치·건물 같은 장소 낱말이 앞에 있으면("현장 도면 확인 필요", "CCTV 이미지 확인 필요") 고객 쪽 일이라 센 그림 자리로 보지 않는다.
@@ -292,13 +292,13 @@ _COMPUTED = re.compile(r"(?<!\S)\S*산출\S*\s")
 _SOURCE_NEED = re.compile(r"^(?:(?P<lead>\S+(?:\s+\S+)?)\s+)?(?P<core>출처|근거)(?:\s*자료)?\s*필요$")
 _REAL_EXTRA = re.compile(r"(?:데이터|자료|화면|캡처)\S{0,2}$")
 _SLIDE_WORD = re.compile(r"(?:슬라이드|장|페이지|쪽)(?:은|는|을|를|에)?$")
-_DELETE_TAIL = re.compile(r"(?:삭제|제거)(?:\s*(?:할\s*것|하세요|해\s*주세요|바랍니다|요망|예정|요))?$")
+_DELETE_TAIL = re.compile(r"(?:삭제|제거)(?:\s*(?:할\s*것|하세요|해\s*주세요|바라요|요망|예정|요))?$")
 _CUSTOMER_SIDE = re.compile(r"고객|관리자|사용자|직접|에서")
 # 문서 값 낱말 뒤에 `.*` 로 줄 끝 꼴이 오는 규칙: 첫 문서 값 낱말이 끝난 자리부터 한 번만 찾는다 (선형).
 _DOC_THEN = tuple(re.compile(p) for p in (
     r"(?:함께|반드시)\s*제시(?:\s*(?:하세요|해\s*주세요|할\s*것))?$",   # "총액과 견적 유효기간을 함께 제시" ("ROI 분석 결과를 함께 제시" 는 고객 문장)
     rf"{_V_FILL_NR}\s*할\s*것$",                                      # "근거를 제시할 것", "가격표를 포함할 것", "근거 자료 보강할 것"
-    rf"(?:{_V_FILL_NR}\s*(?:하세요|해\s*주세요)|(?:넣으세요|넣어\s*주세요|포함하세요))$",  # "레퍼런스를 포함하세요", "여기에 도입 사례를 넣으세요"
+    rf"(?:{_V_FILL_NR}\s*(?:하세요|해\s*주세요)|(?:넣어 주세요|넣어\s*주세요|포함하세요))$",  # "레퍼런스를 포함하세요", "여기에 도입 사례를 넣어 주세요"
 ))
 _DOC_FIRST = re.compile(_DOC)
 _PLACEHOLDER = r"(?:○{2,}|O{3,}|△{2,}|□{2,})"
@@ -308,10 +308,10 @@ AUTHOR_INSTRUCTION_PATTERNS = tuple(re.compile(p) for p in (
     rf"{_V_WRITE}\s*할\s*것$",                                          # "담당자 연락처를 추가할 것"
     r"^(?:확인|검토)\s*(?:하실\s*|할\s*)?것$",                           # 줄 전체가 "확인할 것"
     r"(?:적을|넣을|쓸)\s*것$",                                           # "도입 사례를 구체적으로 적을 것"
-    rf"{_V_ASK}\s*(?:(?:하시기|해\s*주시기)\s*)?바랍니다$",               # "자료를 확인하시기 바랍니다"
+    rf"{_V_ASK}\s*(?:(?:하시기|해\s*주시기)\s*)?바라요$",               # "자료를 확인하시기 바라요"
     r"(?:확인|수정|보완|기재|작성)\s*바람$",                              # "확인 바람"
     rf"^{_V_ASK}\s*요망$|^(?:검토)\s*요망$",                             # "검토 요망" ("현장 여건 검토 요망" 은 고객 문장)
-    rf"{_V_WRITE}\s*(?:하세요|해\s*주세요)$",                             # "수치를 입력하세요"
+    rf"{_V_WRITE}\s*(?:하세요|해\s*주세요)$",                             # "수치를 입력해 주세요"
     rf"^{_V_CORE}\s*필요$",                                              # 줄 전체가 "확인 필요"
     rf"^(?:도입|구축|계약|착수)\s*전\b(?!.*귀사).*{_V_CORE}\s*필요$",         # "도입 전 네트워크 환경 확인 필요" (앞 묶음이 정한 것; `귀사` 가 든 줄은 고객 쪽 조건이다)
     rf"{_V_CORE}\s*필요\s*[-–—:：(（\[\]]|\[\s*{_V_CORE}\s*필요$",         # "확인 필요: 절감률", "금액 확인 필요 - 견적팀", "확인 필요(영업팀)", 끝의 "[확인 필요]"
@@ -574,7 +574,7 @@ def _clean_visuals(s: dict) -> None:
     if kind == "kpi":
         if kpis:
             if len(kpis) > ontology.MAX_KPIS:
-                s["needs_check"].append(f"핵심 수치가 많아 앞의 {ontology.MAX_KPIS}개만 담았습니다. 빠진 수치: " + ", ".join(i["label"] or i["value"] for i in kpis[ontology.MAX_KPIS:]))
+                s["needs_check"].append(f"핵심 수치가 많아 앞의 {ontology.MAX_KPIS}개만 담았어요. 빠진 수치: " + ", ".join(i["label"] or i["value"] for i in kpis[ontology.MAX_KPIS:]))
             s["kpis"] = kpis[:ontology.MAX_KPIS]
         else:
             _to_bullets(s, [])
@@ -608,7 +608,7 @@ def _clean_visuals(s: dict) -> None:
         else:
             limit = ontology.DIAGRAM_MAX_NODES[dtype]
             if len(nodes) > limit:
-                s["needs_check"].append(f"도식 항목이 많아 앞의 {limit}개만 담았습니다. 빠진 항목: " + ", ".join(n["label"] for n in nodes[limit:]))
+                s["needs_check"].append(f"도식 항목이 많아 앞의 {limit}개만 담았어요. 빠진 항목: " + ", ".join(n["label"] for n in nodes[limit:]))
             s["nodes"] = nodes[:limit]
             if dtype == "matrix":
                 for node in s["nodes"]:
@@ -685,7 +685,7 @@ def clean_icons(values) -> list[str]:
     return out
 
 
-SECTION_MOVE_CHECK = "섹션 순서에 맞춰 이 장의 자리를 옮겼습니다. 이야기 흐름을 확인하세요"
+SECTION_MOVE_CHECK = "섹션 순서에 맞춰 이 장의 자리를 옮겼어요. 이야기 흐름을 확인해 주세요"
 
 
 def _longest_rising(seq: list[int]) -> set[int]:
@@ -860,13 +860,13 @@ def slide_from_form(kind: str, form) -> dict:
     elif kind == "chart":
         chart_type = text("chart_type") or ontology.CHART_TYPE_DEFAULT
         if chart_type not in ontology.CHART_TYPES:
-            raise ValueError("알 수 없는 그래프 종류입니다.")
+            raise ValueError("알 수 없는 그래프 종류예요.")
         s["chart_type"], s["unit"], s["note"] = chart_type, text("unit"), text("note")
         s["categories"], s["series"] = _chart_from_form(form.get("chart_data"))
     elif kind == "diagram":
         dtype = text("diagram_type") or ontology.DIAGRAM_TYPE_DEFAULT
         if dtype not in ontology.DIAGRAM_TYPES:
-            raise ValueError("알 수 없는 도식 종류입니다.")
+            raise ValueError("알 수 없는 도식 종류예요.")
         s["diagram_type"], s["note"] = dtype, text("note")
         if dtype == "before_after":
             s["left_title"], s["right_title"] = text("left_title"), text("right_title")
@@ -886,13 +886,13 @@ def _kpis_from_form(raw) -> list[dict]:
     for n, line in enumerate(_lines(raw), start=1):
         cells = _cells(line)
         if len(cells) > 4:
-            raise ValueError(f"핵심 수치 {n}번째 줄: 칸은 '값 | 단위 | 이름 | 설명' 네 개까지 씁니다.")
+            raise ValueError(f"핵심 수치 {n}번째 줄: 칸은 '값 | 단위 | 이름 | 설명' 네 개까지 써요.")
         value, unit, label, note = (cells + [""] * 4)[:4]
         if not value:
             raise ValueError(f"핵심 수치 {n}번째 줄: 맨 앞 칸에 값을 쓰세요.")
         items.append({"value": value, "unit": unit, "label": label, "note": note})
     if len(items) > ontology.MAX_KPIS:
-        raise ValueError(f"핵심 수치는 한 장에 {ontology.MAX_KPIS}개까지 씁니다. 장을 나누세요.")
+        raise ValueError(f"핵심 수치는 한 장에 {ontology.MAX_KPIS}개까지 써요. 장을 나누세요.")
     return items
 
 
@@ -905,27 +905,27 @@ def _chart_from_form(raw) -> tuple[list[str], list[dict]]:
     if len(head) < 2:
         raise ValueError("그래프 값의 첫 줄에는 '항목 | 계열 이름' 처럼 계열 이름을 쓰세요.")
     if all(parse_number(c) is not None for c in head[1:]):
-        raise ValueError("그래프 값의 첫 줄은 값이 아니라 이름 줄입니다. '항목 | 계열 이름' 을 첫 줄에 쓰세요.")
+        raise ValueError("그래프 값의 첫 줄은 값이 아니라 이름 줄이에요. '항목 | 계열 이름' 을 첫 줄에 쓰세요.")
     names = head[1:]
     if len(names) > ontology.MAX_CHART_SERIES:
-        raise ValueError(f"그래프의 계열은 {ontology.MAX_CHART_SERIES}개까지 씁니다.")
+        raise ValueError(f"그래프의 계열은 {ontology.MAX_CHART_SERIES}개까지 써요.")
     if len(lines) - 1 > ontology.MAX_CHART_POINTS:
-        raise ValueError(f"그래프의 항목은 {ontology.MAX_CHART_POINTS}개까지 씁니다.")
+        raise ValueError(f"그래프의 항목은 {ontology.MAX_CHART_POINTS}개까지 써요.")
     categories, columns = [], [[] for _ in names]
     for n, line in enumerate(lines[1:], start=2):
         cells = _cells(line)
         if not cells[0]:
             raise ValueError(f"그래프 값 {n}번째 줄: 맨 앞 칸에 항목 이름을 쓰세요.")
         if len(cells) != len(names) + 1:
-            raise ValueError(f"그래프 값 {n}번째 줄: 값이 {len(names)}개여야 합니다 (첫 줄의 계열 수와 같게).")
+            raise ValueError(f"그래프 값 {n}번째 줄: 값이 {len(names)}개여야 해요 (첫 줄의 계열 수와 같게).")
         for c, cell in enumerate(cells[1:]):
             number = parse_number(cell)
             if number is None:
-                raise ValueError(f"그래프 값 {n}번째 줄: 숫자가 아닌 값이 있습니다 ('{cell[:20]}'). 값에는 숫자만 쓰고 단위는 단위 칸에 쓰세요.")
+                raise ValueError(f"그래프 값 {n}번째 줄: 숫자가 아닌 값이 있어요 ('{cell[:20]}'). 값에는 숫자만 쓰고 단위는 단위 칸에 쓰세요.")
             columns[c].append(number)
         categories.append(cells[0])
     if not categories:
-        raise ValueError("그래프 값이 없습니다. 둘째 줄부터 '항목 이름 | 값' 을 쓰세요.")
+        raise ValueError("그래프 값이 없어요. 둘째 줄부터 '항목 이름 | 값' 을 쓰세요.")
     return categories, [{"name": name, "values": values} for name, values in zip(names, columns)]
 
 
@@ -935,7 +935,7 @@ def _nodes_from_form(raw, dtype: str) -> list[dict]:
     for n, line in enumerate(_lines(raw), start=1):
         cells = _cells(line)
         if len(cells) > 3:
-            raise ValueError(f"도식 항목 {n}번째 줄: 칸은 '이름 | 설명 | 묶음' 세 개까지 씁니다.")
+            raise ValueError(f"도식 항목 {n}번째 줄: 칸은 '이름 | 설명 | 묶음' 세 개까지 써요.")
         label, detail, group = (cells + [""] * 3)[:3]
         if not label:
             raise ValueError(f"도식 항목 {n}번째 줄: 맨 앞 칸에 이름을 쓰세요.")
@@ -947,7 +947,7 @@ def _nodes_from_form(raw, dtype: str) -> list[dict]:
         nodes.append({"label": label, "detail": detail, "group": group})
     limit = ontology.DIAGRAM_MAX_NODES[dtype]
     if len(nodes) > limit:
-        raise ValueError(f"{ontology.DIAGRAM_TYPES[dtype]} 도식의 항목은 한 장에 {limit}개까지 씁니다. 장을 나누세요.")
+        raise ValueError(f"{ontology.DIAGRAM_TYPES[dtype]} 도식의 항목은 한 장에 {limit}개까지 써요. 장을 나누세요.")
     return nodes
 
 
@@ -1211,7 +1211,7 @@ def section_summaries(p: Proposal, candidates: list[Solution]) -> dict[str, str]
     else:
         direction = f"방향 {len(directions)}개" if directions else "아직 만들지 않음"
     if not _has_selection(p):
-        chat = "방향을 선택하면 시작할 수 있습니다"
+        chat = "방향을 선택하면 시작할 수 있어요"
     elif p.messages:
         chat = f"대화 {len(p.messages)}개 · 마지막 메시지 {ui.short_datetime(p.messages[-1].created_at, date.today())}"
     else:
@@ -1274,7 +1274,7 @@ def review_changes(raw) -> list[str]:
     return _unique(items)[:REVIEW_CHANGES_MAX]
 
 
-SKILL_LEAK_CHECK = "작성 지침 이름이 슬라이드에 들어 있습니다"
+SKILL_LEAK_CHECK = "작성 지침 이름이 슬라이드에 들어 있어요"
 
 
 def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
@@ -1301,12 +1301,12 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     확인 항목은 근거 문제를 알리는 장치라 검토가 지울 수 없다. 확인한 표시(`checked`)는 새 구성안이라 비어 있다."""
     slides = [dict(s) for s in reviewed.get("slides") or []]
     if not slides:
-        return None, "검토본에 슬라이드가 없습니다"
+        return None, "검토본에 슬라이드가 없어요"
     draft_slides = draft.get("slides") or []
     allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)] + _section_texts(draft))
     new = sorted(_numbers([t for s in slides for t in _visible_texts(s)] + _section_texts(reviewed)) - allowed)
     if new:
-        return None, "초안에 없는 숫자가 들어갔습니다: " + ", ".join(new[:5])
+        return None, "초안에 없는 숫자가 들어갔어요: " + ", ".join(new[:5])
     draft_sources = {src for s in draft_slides for src in s.get("sources") or []}
     for s in slides:
         s["sources"] = [src for src in s.get("sources") or [] if src in draft_sources]

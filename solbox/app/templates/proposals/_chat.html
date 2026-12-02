@@ -4,7 +4,7 @@
 {% set job = cs.job %}{% set active = cs.active %}{% set chat_job = cs.chat_job %}{% set state = cs.state %}
 {% macro msg(m, first) %}
   {% if first and proposal.chat_from_id is not none and m.id <= proposal.chat_from_id %}
-  <p class="chat-divider muted">이전 방향에서 나눈 대화 (새 방향에는 반영되지 않습니다)</p>
+  <p class="chat-divider muted">이전 방향에서 나눈 대화 (새 방향에는 반영되지 않아요)</p>
   {% endif %}
   <div class="chat-msg {{ m.role }}{% if proposal.chat_from_id is not none and m.id <= proposal.chat_from_id %} old{% endif %}"><span class="chat-who">{{ "나" if m.role == "user" else "AI" }}{% if m.created_at %} · {{ kdatetime(m.created_at) }}{% endif %}</span>{% if m.role == "user" %}{{ m.content }}{% else %}<div class="md">{{ m.content | md }}</div>{% endif %}</div>
 {% endmacro %}
@@ -45,7 +45,7 @@
   <label class="sr-only" for="chat-message">메시지</label>
   <textarea id="chat-message" name="message" rows="2" required placeholder="범위, 강조점, 솔루션 추가·제외를 말해 보세요"{% if active %} disabled aria-describedby="chat-wait"{% endif %}>{% if chat_text is defined and chat_text %}{{ chat_text }}{% endif %}</textarea>
   <button type="submit"{% if proposal.outline %} class="primary"{% endif %}{% if active %} disabled{% endif %}{{ ai_attrs(aig) }}>보내기</button>
-  <p class="composer-hint muted" id="chat-hint">Enter 는 줄바꿈, Ctrl+Enter(Mac 은 ⌘+Enter)로 보냅니다.</p>
+  <p class="composer-hint muted" id="chat-hint">Enter 는 줄바꿈, Ctrl+Enter(Mac 은 ⌘+Enter)로 보내요.</p>
   {% if active %}<p id="chat-wait" class="composer-note muted">{{ "답변이 끝나면 이어서 물을 수 있어요" if chat_job else "AI 작업이 끝나면 이어서 물을 수 있어요" }}</p>{% endif %}
 </form>
 <form method="post" action="/proposals/{{ proposal.id }}/outline" class="chat-next">
@@ -54,5 +54,5 @@
 </form>
 </div><!--/chat-live-->
 {% else %}
-<p class="muted">제안 방향을 선택하면 대화로 구체화할 수 있습니다.</p>
+<p class="muted">제안 방향을 선택하면 대화로 구체화할 수 있어요.</p>
 {% endif %}

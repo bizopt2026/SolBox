@@ -96,7 +96,7 @@ def create(
     company = _company(db, customer_id, partner_id)
     values = ct.clean(dict(name=name, title=title, role=role, phone=phone, office_phone=office_phone, email=email, note=note))
     if not values["name"]:
-        return _form_page(request, company, values, error="이름을 입력하세요.")
+        return _form_page(request, company, values, error="이름을 입력해 주세요.")
     if confirm_dup != "1" and (same := ct.same_person(company.contacts, values["name"], values["phone"], values["email"])):
         return _form_page(request, company, values, same=same)
     person = Contact(**values, created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL)
@@ -138,7 +138,7 @@ def update(
     if conflict := guards.check_rev(person, rev, values=values):
         return _form_page(request, company, values, person, conflict=conflict)
     if not values["name"]:
-        return _form_page(request, company, values, person, error="이름을 입력하세요.")
+        return _form_page(request, company, values, person, error="이름을 입력해 주세요.")
     changed_keys = (ct.digits(values["phone"]) != ct.digits(person.phone) or values["email"].lower() != (person.email or "").lower()
                     or (not values["phone"] and not values["email"] and values["name"] != person.name))
     if confirm_dup != "1" and changed_keys and (same := ct.same_person([c for c in company.contacts if c is not person], values["name"], values["phone"], values["email"])):

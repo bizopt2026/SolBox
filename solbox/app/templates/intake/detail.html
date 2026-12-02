@@ -8,7 +8,7 @@
 {% set is_cards = intake.source == "cards" %}{% set ci = cards_info | default({}) %}
 {% set flow = [] %}{% for c in (("uploaded", "ready", "applied") if is_cards else ("uploaded", "analyzing", "ready", "applied")) %}{% set _ = flow.append((c, ont.INTAKE_STATUSES[c])) %}{% endfor %}
 {% set at = ({"uploaded": 0, "ready": 1, "applying": 2, "applied": 3, "discarded": -1} if is_cards else {"uploaded": 0, "analyzing": 1, "failed": 1, "ready": 2, "applying": 3, "applied": 4, "discarded": -1}).get(st, 0) %}
-{% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.nav_group_label("intake"), none), (ont.label("intake"), "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
+{% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.TERMS["intake_nav"], "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
   {% if archived %}
   {% if can_transcribe %}<form method="post" action="/intake/{{ intake.id }}/analyze"><button type="submit" class="button primary"{{ ai_attrs(aig) }}>다시 정리</button></form>
   {% else %}<a class="button primary" href="/intake/new">글자로 풀어 올리기</a>{% endif %}
@@ -24,10 +24,10 @@
   {% set state = "failed" if (st == "failed" and not archived and loop.index0 == 1) else "done" if loop.index0 < at else "current" if loop.index0 == at else "todo" %}
   <li class="tl {{ state }}"{% if state in ("current", "failed") %} aria-current="step"{% endif %}><span class="tl-dot" aria-hidden="true">{{ "✓" if state == "done" else loop.index }}</span><span class="tl-name">{{ ont.INTAKE_STATUSES["applying"] if (code == "applied" and st == "applying") else (ont.INTAKE_STATUSES["failed"] if state == "failed" else name) }}</span></li>
   {% endfor %}
-  {% if st == "discarded" %}<li class="tl note"><span class="tl-name">버린 묶음입니다</span></li>{% endif %}
-  {% if archived %}<li class="tl note"><span class="tl-name">{{ ont.INTAKE_ARCHIVED_LABEL }} · 받아쓰기를 기다립니다</span></li>{% endif %}
+  {% if st == "discarded" %}<li class="tl note"><span class="tl-name">버린 묶음이에요</span></li>{% endif %}
+  {% if archived %}<li class="tl note"><span class="tl-name">{{ ont.INTAKE_ARCHIVED_LABEL }} · 받아쓰기를 기다려요</span></li>{% endif %}
 </ol>
-{% if st in ("uploaded", "failed", "ready") and not is_cards or archived %}{% call ai_note(aig, down="파일은 그대로 보관돼 있어요.") %}파일은 그대로 보관돼 있어요. 정리를 다시 시작하는 버튼은 AI 작업 처리기가 켜진 뒤에 누르세요.{% endcall %}{% endif %}
+{% if st in ("uploaded", "failed", "ready") and not is_cards or archived %}{% call ai_note(aig, down="파일은 그대로 보관돼 있어요.") %}파일은 그대로 보관돼 있어요. 정리를 다시 시작하는 버튼은 AI 작업 처리기가 켜진 뒤에 눌러 주세요.{% endcall %}{% endif %}
 {% if skipped %}
 <div class="error" role="alert">
   <p>받지 못한 파일이 있어요.</p>
@@ -53,7 +53,7 @@
       {% set pct = f.progress if status_text.startswith("받아쓰는 중") else none %}
       {% set redo = active and intake.status != "analyzing" %}
       {% set fail_note = f.kind == "audio" and f.read_status == "failed" and (f.read_error or redo) %}
-      {% set note_html %}{% if audio_note and can_transcribe %}<span class="file-note">이제 음성을 받아쓸 수 있어요. 다시 정리를 눌러 주세요.</span>{% elif audio_note %}<span class="file-note">받아쓰기 필요 · 글자로 풀어 올려 주세요</span>{% elif fail_note %}<span class="file-note">{{ f.read_error or "" }}{% if f.read_error and redo %} · {% endif %}{% if redo %}다시 정리를 누르면 다시 받아씁니다.{% endif %}</span>{% endif %}{% endset %}
+      {% set note_html %}{% if audio_note and can_transcribe %}<span class="file-note">이제 음성을 받아쓸 수 있어요. 다시 정리를 눌러 주세요.</span>{% elif audio_note %}<span class="file-note">받아쓰기 필요 · 글자로 풀어 올려 주세요</span>{% elif fail_note %}<span class="file-note">{{ f.read_error or "" }}{% if f.read_error and redo %} · {% endif %}{% if redo %}다시 정리를 누르면 다시 받아써요.{% endif %}</span>{% endif %}{% endset %}
       <tr>
         <td class="col-num">{{ loop.index }}</td>
         <td>{{ f.original_name }}
@@ -73,7 +73,7 @@
   <h2>AI가 파일을 정리하고 있어요</h2>
   {% set job = intake.job %}
   {% include "intake/_status.html" %}
-  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 정리 중인 작업 결과는 저장되지 않고 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 정리 중인 작업 결과는 저장되지 않고 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif is_cards and st == "uploaded" %}
 <section class="card state-card stack" id="cards-map">
@@ -96,7 +96,7 @@
     {% for field, label in m.fields.items() %}
       <label>{{ label }}{{ " (꼭 필요)" if field in m.required else "" }}
         <select name="map_{{ field }}"{% if field in m.required %} required{% endif %}>
-          <option value="">{{ "— 열을 고르세요 —" if field in m.required else "— 쓰지 않음 —" }}</option>
+          <option value="">{{ "— 열을 골라 주세요 —" if field in m.required else "— 쓰지 않음 —" }}</option>
           {% for h in m.headers %}<option value="{{ loop.index0 }}"{% if m.current.get(field) == loop.index0 %} selected{% endif %}>{{ loop.index }}열 · {{ h or "(이름 없음)" }}</option>{% endfor %}
         </select>
       </label>
@@ -109,28 +109,28 @@
     <div class="row"><button type="submit" class="primary" data-busy-label="읽는 중…">이 열로 읽기</button></div>
   </form>
   {% endif %}
-  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif archived %}
 <section class="card state-card archived stack" id="archived">
   <h2>음성 파일을 보관했어요</h2>
-  <p>이 묶음에는 글자로 읽을 수 있는 파일이 없고, 음성 파일은 받아쓰기가 꺼져 있어 정리하지 않았습니다. 실패한 것이 아닙니다. 올린 원본은 그대로 보관되어 있고 위 표에서 내려받을 수 있어요.</p>
+  <p>이 묶음에는 글자로 읽을 수 있는 파일이 없고, 음성 파일은 받아쓰기가 꺼져 있어 정리하지 않았어요. 실패한 것이 아니에요. 올린 원본은 그대로 보관되어 있고 위 표에서 내려받을 수 있어요.</p>
   {% if can_transcribe %}
-  <p><b>지금은 받아쓰기를 쓸 수 있어요.</b> 아래 "다시 정리"를 누르면 음성을 받아써서 정리합니다.</p>
+  <p><b>지금은 받아쓰기를 쓸 수 있어요.</b> 아래 "다시 정리"를 누르면 음성을 받아써서 정리해요.</p>
   <form method="post" action="/intake/{{ intake.id }}/analyze" class="stack"><div class="row"><button type="submit" class="primary"{{ ai_attrs(aig) }}>다시 정리</button></div></form>
   {% endif %}
   <h3>이렇게 할 수 있어요</h3>
   <ol class="next-steps">
-    <li><b>글자로 풀어 다시 올리기</b> — 회의 내용을 메모나 문서로 옮겨 올리면 바로 정리합니다. <a class="button small" href="/intake/new">올리기</a></li>
-    <li><b>관리자에게 받아쓰기 켜기를 요청</b> — {% if user.role == "admin" %}<a href="/admin/system#transcriber">시스템 화면의 음성 받아쓰기 항목</a>에서 켜는 방법을 볼 수 있어요.{% else %}받아쓰기가 켜지면 이 화면에서 정리를 다시 시작할 수 있습니다.{% endif %}</li>
+    <li><b>글자로 풀어 다시 올리기</b> — 회의 내용을 메모나 문서로 옮겨 올리면 바로 정리해요. <a class="button small" href="/intake/new">올리기</a></li>
+    <li><b>관리자에게 받아쓰기 켜기를 요청</b> — {% if user.role == "admin" %}<a href="/admin/system#transcriber">시스템 화면의 음성 받아쓰기 항목</a>에서 켜는 방법을 볼 수 있어요.{% else %}받아쓰기가 켜지면 이 화면에서 정리를 다시 시작할 수 있어요.{% endif %}</li>
   </ol>
-  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "uploaded" and not is_cards %}
 <section class="card state-card stack">
   <h2>아직 정리를 시작하지 않았어요</h2>
-  <p class="muted">위의 "정리 시작"을 누르면 AI가 파일을 읽고 정리안을 만듭니다. 저장하기 전에는 아무것도 등록되지 않아요.</p>
-  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+  <p class="muted">위의 "정리 시작"을 누르면 AI가 파일을 읽고 정리안을 만들어요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
+  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "failed" and not archived %}
 <section class="card state-card failed stack" id="retry">
@@ -142,7 +142,7 @@
     </label>
     <div class="row"><button type="submit" class="primary"{{ ai_attrs(aig) }}>다시 정리</button></div>
   </form>
-  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+  {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "ready" %}
 {% if intake.error %}<p class="error" role="alert">{{ intake.error }}</p>{% endif %}
@@ -155,7 +155,7 @@
   {% if plan.format == "vcf" %}
   <p>vCard 파일이라 이름(FN·N)·회사와 부서(ORG)·직함(TITLE)·전화(TEL)·이메일(EMAIL)·주소(ADR)·메모(NOTE)를 읽었어요.</p>
   {% else %}
-  <p>열 이름은 {{ plan.header_row }}번째 줄이에요. 읽은 열이 맞는지 확인하세요.</p>
+  <p>열 이름은 {{ plan.header_row }}번째 줄이에요. 읽은 열이 맞는지 확인해 주세요.</p>
   <ul class="chips cards-mapping">{% for m in plan.mapping or [] %}<li class="chip"><b>{{ m.label }}</b> ← {{ m.column or "(이름 없는 열)" }}</li>{% endfor %}</ul>
   {% if plan.ignored %}<p class="muted">쓰지 않은 열: {{ plan.ignored | join(", ") }}</p>{% endif %}
   {% endif %}
@@ -167,7 +167,7 @@
 </section>
 {% endif %}
 {% if saveable %}
-<p class="muted">{% if is_cards %}명함 파일을 읽어 만든 정리안입니다 (AI 를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요. {% else %}AI가 제안한 정리안입니다. {% endif %}저장하기 전에는 아무것도 등록되지 않아요. 고칠 곳은 "고치기", 뺄 항목은 "이 항목 제외"를 쓰세요.</p>
+<p class="muted">{% if is_cards %}명함 파일을 읽어 만든 정리안이에요 (AI 를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요. {% else %}AI가 제안한 정리안이에요. {% endif %}저장하기 전에는 아무것도 등록되지 않아요. 고칠 곳은 "고치기", 뺄 항목은 "이 항목 제외"를 쓰세요.</p>
 {% set save_count = saveable | rejectattr("v.skip") | list | length %}
 {% set skip_count = saveable | length - save_count %}
 <span class="toggle-all plan-toggle" data-target="plan-cards" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>
@@ -188,7 +188,7 @@
   </div>
 </form>
 {% else %}
-<section class="card state-card stack"><h2>정리안</h2><p class="muted">정리할 내용을 찾지 못했습니다. 파일을 더 올리거나, 아래에서 다시 정리해 보세요.</p></section>
+<section class="card state-card stack"><h2>정리안</h2><p class="muted">정리할 내용을 찾지 못했어요. 파일을 더 올리거나, 아래에서 다시 정리해 보세요.</p></section>
 {% for card in cards %}{% include "intake/_item_unplaced.html" %}{% endfor %}
 {% endif %}
 <details class="card redo-box">
@@ -200,8 +200,8 @@
       </label>
       <button type="submit"{{ ai_attrs(aig) }}>다시 정리</button>
     </form>{% endif %}
-    {% if not is_cards and intake.plan %}<p class="help redo-warn">다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고 새로 만듭니다. 다시 정리가 실패하면 정리안 없이 "다시 정리"부터 해야 해요.</p>{% endif %}{# 베타 점검 2026-11-27: 경고 없이 정리안이 사라졌다 #}
-    {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남습니다.", ok="버리기", cls="danger") }}
+    {% if not is_cards and intake.plan %}<p class="help redo-warn">다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고 새로 만들어요. 다시 정리가 실패하면 정리안 없이 "다시 정리"부터 해야 해요.</p>{% endif %}{# 베타 점검 2026-11-27: 경고 없이 정리안이 사라졌다 #}
+    {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
   </div>
 </details>
 {# 저장 막대는 맨 끝(폼 밖, form= 으로 plan-form 에 연결): 떠 있는 동안 흐름 안의 자리가 비어 보이는 틈이 "다시 정리하거나 버리기" 위가 아니라 쪽 맨 끝에 놓이게 한다 #}
@@ -213,9 +213,9 @@
 </div>
 {% endif %}
 {% elif intake.status == "applying" %}
-<section class="card" aria-label="저장 중"><h2>저장하고 있어요</h2><p class="muted">저장이 끝나면 이 화면에 만들어진 기록이 나타납니다. 잠시 뒤 새로 고침하세요.</p>
+<section class="card" aria-label="저장 중"><h2>저장하고 있어요</h2><p class="muted">저장이 끝나면 이 화면에 만들어진 기록이 나타나요. 잠시 뒤 새로 고침하세요.</p>
   {% if stale_applying %}
-  <p class="error" role="alert">저장이 오래 끝나지 않고 있습니다. 서버가 멈췄을 수 있습니다.</p>
+  <p class="error" role="alert">저장이 오래 끝나지 않고 있어요. 서버가 멈췄을 수 있어요.</p>
   <form method="post" action="/intake/{{ intake.id }}/recheck"><button type="submit">다시 확인</button></form>
   {% endif %}
 </section>
@@ -226,19 +226,19 @@
     {% for e in saved %}
     <li><span class="badge tone-brand">{{ ont.TYPES[e.type].label if e.type in ont.TYPES else e.type }}</span>
       <a href="{{ ont.detail_url(e.type, e.id) if e.type in ont.TYPES and ont.TYPES[e.type].detail_url else "#" }}">{{ e.label }}</a></li>
-    {% else %}<li class="muted">만들어진 기록이 없습니다.</li>{% endfor %}
+    {% else %}<li class="muted">만들어진 기록이 없어요.</li>{% endfor %}
   </ul>
   {% if not_saved %}
   <h3>저장하지 못한 항목</h3>
   <ul>{% for e in not_saved %}<li class="error">{{ e.label }}
     {% for f in e.files or [] %}<span class="muted">— {{ f.name }} <a href="/intake/files/{{ f.id }}/download">내려받기</a></span>{% endfor %}</li>{% endfor %}</ul>
   {% endif %}
-  <p class="muted">{% if intake.applied_at %}{{ kdatetime(intake.applied_at) }}에 저장했습니다. {% endif %}올린 원본 파일은 위 표에서 내려받을 수 있습니다.</p>
+  <p class="muted">{% if intake.applied_at %}{{ kdatetime(intake.applied_at) }}에 저장했어요. {% endif %}올린 원본 파일은 위 표에서 내려받을 수 있어요.</p>
 </section>
 {% if unsaved_files %}
 <section class="card stack" id="unsaved-files">
   <h2>저장하지 않은 파일</h2>
-  <p class="muted">아래 파일은 기록으로 저장되지 않았습니다. 올린 원본은 남아 있어요. 필요하면 직접 등록에 쓰세요.</p>
+  <p class="muted">아래 파일은 기록으로 저장되지 않았어요. 올린 원본은 남아 있어요. 필요하면 직접 등록에 쓰세요.</p>
   <ul>
     {% for e in unsaved_files %}
     <li>{{ e.label }} <span class="muted">— {{ e.reason }}</span><br>
@@ -248,7 +248,7 @@
 </section>
 {% endif %}
 {% elif intake.status == "discarded" %}
-<section class="card state-card stack"><h2>버린 묶음입니다</h2><p class="muted">정리 결과는 저장하지 않았습니다. 올린 원본 파일은 남아 있어 위 표에서 내려받을 수 있습니다.</p></section>
+<section class="card state-card stack"><h2>버린 묶음이에요</h2><p class="muted">정리 결과는 저장하지 않았어요. 올린 원본 파일은 남아 있어 위 표에서 내려받을 수 있어요.</p></section>
 {% endif %}
 {% if st not in ("applied", "discarded", "ready") %}<p><a class="button" href="/intake/new">+ 더 올리기</a></p>{% endif %}
 {% endblock %}

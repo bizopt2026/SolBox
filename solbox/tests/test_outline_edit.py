@@ -104,7 +104,7 @@ def test_delete_move_add_rules(user_client, db, settings):
     while len(_slides(db, p)) < 16:  # 제안서 스킬 3: 16장까지
         assert user_client.post(f"{base}", data={"after": "1"}).status_code == 200
     r = user_client.post(f"{base}", data={"after": "1"})
-    assert r.status_code == 400 and "슬라이드는 16장까지 만들 수 있습니다." in r.text
+    assert r.status_code == 400 and "슬라이드는 16장까지 만들 수 있어요." in r.text
 
 
 def test_updated_at_strictly_increases(user_client, db, settings):
@@ -144,7 +144,7 @@ def test_edit_blocked_while_job_running(user_client, db, settings):
     for path, data in [("/slides/1", {"kind": "bullets", "title": "x"}), ("/slides/1/delete", {}),
                        ("/slides/2/move", {"dir": "up"}), ("/slides", {"after": "1"})]:
         r = user_client.post(base + path, data=data)
-        assert r.status_code == 400 and "AI 작업이 끝난 뒤 수정하세요." in r.text
+        assert r.status_code == 400 and "AI 작업이 끝난 뒤 수정해 주세요." in r.text
     assert [s["title"] for s in _slides(db, p)] == before
     assert user_client.get(base).status_code == 200
 
@@ -235,4 +235,4 @@ def test_check_all_blocked_while_busy(user_client, db, settings):
     job = AIJob(kind="proposal_outline", status="running", input={"proposal_id": p.id})
     db.add(job); db.flush(); p.active_job_id = job.id; db.commit()
     r = user_client.post(f"/proposals/{p.id}/outline/slides/2/check-all", data={"done": "1"})
-    assert r.status_code == 400 and "AI 작업이 끝난 뒤 수정하세요." in r.text
+    assert r.status_code == 400 and "AI 작업이 끝난 뒤 수정해 주세요." in r.text

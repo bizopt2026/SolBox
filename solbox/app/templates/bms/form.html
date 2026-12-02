@@ -17,12 +17,12 @@
       {% set dopts = [] %}{% for code, name in ont.BM_DEV_STAGES.items() %}{% set _ = dopts.append((code, name)) %}{% endfor %}
       {{ select_field(ont.prop("bm", "dev_stage"), "dev_stage", dopts, form.dev_stage, error=error) }}
       {% else %}
-      {{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 BM 을 운영하는 사업부서입니다.") }}
+      {{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 BM 을 운영하는 사업부서예요.") }}
       {% set oopts = [("", "선택 안 함")] %}{% for code, name in ont.BM_OP_STATUSES.items() %}{% set _ = oopts.append((code, name)) %}{% endfor %}
       {{ select_field(ont.prop("bm", "op_status"), "op_status", oopts, form.op_status, error=error) }}
       {% endif %}
       {% set topts = [("", "선택 안 함")] %}{% for code, name in ont.BUSINESS_TYPES.items() %}{% set _ = topts.append((code, name ~ " – " ~ ont.BUSINESS_TYPE_DESCRIPTIONS[code])) %}{% endfor %}
-      {{ select_field(ont.prop("bm", "business_type"), "business_type", topts, form.business_type, wide=true, error=error, help="이 사업 모델이 주로 쓰는 사업방식 하나입니다 (선택 사항). 제안 건을 만들 때 기본값으로 쓰입니다.") }}
+      {{ select_field(ont.prop("bm", "business_type"), "business_type", topts, form.business_type, wide=true, error=error, help="이 사업 모델이 주로 쓰는 사업방식 하나예요 (선택 사항). 제안 건을 만들 때 기본값으로 쓰여요.") }}
       {{ text_field(ont.prop("bm", "target_customers"), "target_customers", form.target_customers, rows=3) }}
       {{ text_field(ont.prop("bm", "revenue_model"), "revenue_model", form.revenue_model, rows=3) }}
       {{ text_field(ont.prop("bm", "memo"), "memo", form.memo, rows=3) }}

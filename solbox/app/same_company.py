@@ -11,8 +11,8 @@ from app.idparse import parse_id
 from app import aliases
 from app.models import Customer, Partner
 
-NO_CUSTOMER = "존재하지 않는 고객입니다."
-NO_PARTNER = "존재하지 않는 파트너입니다."
+NO_CUSTOMER = "존재하지 않는 고객이에요."
+NO_PARTNER = "존재하지 않는 파트너예요."
 
 
 def _id(raw) -> int | None:
@@ -20,7 +20,7 @@ def _id(raw) -> int | None:
 
 
 def conflict(partner: Partner, customer: Customer) -> str:
-    return f"같은 회사로 연결할 수 없습니다. 이미 연결되어 있습니다: 고객 '{customer.name}' ↔ 파트너 '{partner.name}'"
+    return f"같은 회사로 연결할 수 없어요. 이미 연결되어 있어요: 고객 '{customer.name}' ↔ 파트너 '{partner.name}'"
 
 
 def partner_of(db: Session, customer: Customer) -> Partner | None:

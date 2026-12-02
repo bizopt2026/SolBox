@@ -136,7 +136,7 @@ def test_concurrent_convert_creates_exactly_one_project(app, user_client, db):
     db.expire_all()
     assert db.query(Project).count() == 1
     assert o.project_id == db.query(Project).one().id
-    # 이긴 요청은 "전환했습니다" 알림과 함께, 진 요청은 이미 이어진 프로젝트로 (알림 없이) 간다
+    # 이긴 요청은 "전환했어요" 알림과 함께, 진 요청은 이미 이어진 프로젝트로 (알림 없이) 간다
     assert {r.headers["location"].split("?")[0] for r in res} == {f"/projects/{o.project_id}"}
     assert sum("notice=converted" in nloc(r) for r in res) == 1
 
@@ -384,7 +384,7 @@ def test_copy_done_and_due_rules(settings, caplog):
         ("t6", 1, None), ("t7", 0, None), ("t8", 0, None), ("t9", 0, None), ("t10", 0, None), ("t11", 0, "2026-11-25"), ("t12", 0, "2026-11-26"),
     ]
     assert legacy[0][1] == before[0]  # 옛 JSON 은 그대로
-    dropped = [r.getMessage() for r in caplog.records if "기한을 옮기지 않습니다" in r.getMessage()]
+    dropped = [r.getMessage() for r in caplog.records if "기한을 옮기지 않아요" in r.getMessage()]
     assert len(dropped) == 6 and all("활동 기록 7" in m for m in dropped)  # 20261123, W47, 31일, 2026-1-5, 5, T10:00
 
 

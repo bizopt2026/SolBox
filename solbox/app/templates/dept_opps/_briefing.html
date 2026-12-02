@@ -9,7 +9,7 @@
 <p class="muted" role="status">브리핑을 만드는 중이에요 (보통 1분 안에). 끝나면 이 카드에 보여요.</p>
 {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
 {% elif job and job.status == "failed" %}
-<p class="error" role="alert"><b>브리핑을 만들지 못했습니다.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "다시 만들기"로 다시 시도하세요.</p>
+<p class="error" role="alert"><b>브리핑을 만들지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "다시 만들기"로 다시 시도해 주세요.</p>
 {% elif brief %}
 <p class="dept-brief-summary">{{ brief.summary }}</p>
 {% if brief.picks %}

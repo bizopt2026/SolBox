@@ -191,7 +191,7 @@ def test_applied_without_unsaved_has_no_section(app, user_client, db, settings):
 def test_old_applied_bundle_without_unsaved_data_renders(app, user_client, db, settings):
     it, s1, c1 = ready_intake(db, settings)
     it.status, it.result = "applied", [{"type": "solution", "id": s1.id, "label": "AI 공조 최적제어"},
-                                       {"type": "skipped", "id": None, "label": "솔루션에 추가: 대상 솔루션이 삭제되어 자료를 추가하지 못했습니다."}]
+                                       {"type": "skipped", "id": None, "label": "솔루션에 추가: 대상 솔루션이 삭제되어 자료를 추가하지 못했어요."}]
     db.commit()
     page = user_client.get(f"/intake/{it.id}").text
     assert page.count("AI 공조 최적제어") >= 1 and "저장하지 못한 항목" in page and "저장하지 않은 파일" not in page
@@ -265,9 +265,9 @@ def test_review_card_shows_dup_note_and_summary(app, user_client, db, settings):
     page = user_client.get(f"/intake/{it.id}").text
     head1, edit1 = _split(_card(page, "act1"))
     head2, edit2 = _split(_card(page, "act2"))
-    assert "비슷한 할 일" not in head1 and "항목에도 비슷한 할 일이 있습니다" not in edit1
+    assert "비슷한 할 일" not in head1 and "항목에도 비슷한 할 일이 있어요" not in edit1
     assert "비슷한 할 일 1건 확인" in head2 and "후속 조치 2" in head2
-    assert edit2.count("「1차」 항목에도 비슷한 할 일이 있습니다") == 1
+    assert edit2.count("「1차」 항목에도 비슷한 할 일이 있어요") == 1
     assert 'name="act2__fu_task" value="견적서를 재송부"' in edit2  # 저절로 지우지 않는다
     # 칸을 비우고 다시 보내면 안내가 사라진다
     form = form_from_page(user_client, it)

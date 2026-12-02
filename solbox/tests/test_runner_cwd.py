@@ -45,7 +45,7 @@ def test_empty_tools_argv(settings, fake_claude, tmp_path):
 
 def test_mixed_tools_rejected(settings):
     r = ClaudeRunner(settings.claude_cmd, settings.knowledge_dir)
-    with pytest.raises(ValueError, match="웹 도구와 파일 도구를 함께 쓸 수 없습니다."):
+    with pytest.raises(ValueError, match="웹 도구와 파일 도구를 함께 쓸 수 없어요."):
         r.run("x", allowed_tools=("Read", "WebFetch"))
     with pytest.raises(ValueError):
         r.run_stream("x", on_text=lambda t: None, allowed_tools=("Grep", "WebSearch"))
@@ -87,12 +87,12 @@ def test_settings_defaults(tmp_path):
 def test_guard_rejects_unknown_or_malformed_tools(settings, tools):
     with pytest.raises(ValueError):
         assert_tool_separation(tools)
-    with pytest.raises(ValueError, match="허용되지 않은 도구입니다|함께"):
+    with pytest.raises(ValueError, match="허용되지 않은 도구예요|함께"):
         ClaudeRunner(settings.claude_cmd, settings.knowledge_dir).run("x", allowed_tools=tools)
 
 
 def test_guard_message_names_tool():
-    with pytest.raises(ValueError, match="허용되지 않은 도구입니다: Bash"):
+    with pytest.raises(ValueError, match="허용되지 않은 도구예요: Bash"):
         assert_tool_separation(("Bash",))
 
 

@@ -13,7 +13,7 @@ from tests.conftest import make_user, ready_bundle
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
 AUDIO_NOTE = "받아쓰기 필요 · 글자로 풀어 올려 주세요"
-DROP_NOTE = "음성 파일은 보관만 됩니다 (받아쓰기 준비 중)"
+DROP_NOTE = "음성 파일은 보관만 돼요 (받아쓰기 준비 중)"
 
 
 def _upload(client, files):
@@ -52,7 +52,7 @@ def test_dropzone_audio_note_only_when_transcriber_missing(user_client, monkeypa
 def test_bundle_page_has_no_top_banner_but_note_on_audio_row(user_client, db):
     r = _upload(user_client, [("회의.m4a", b"\x00\x01", "audio/mp4"), ("메모.txt", "내용".encode(), "text/plain")])
     page = user_client.get(r.headers["location"]).text
-    assert 'class="notice"' not in page and "아직 받아쓰기를 지원하지 않습니다" not in page
+    assert 'class="notice"' not in page and "아직 받아쓰기를 지원하지 않아요" not in page
     rows = re.findall(r"<tr>.*?</tr>", page, re.S)
     audio = next(x for x in rows if "회의.m4a" in x)
     text_row = next(x for x in rows if "메모.txt" in x)
@@ -103,7 +103,7 @@ def test_nav_badge_counts_own_ready_bundles(user_client, admin_client, db):
     assert _nav_badge(user_client.get("/solutions").text) == ("확인 대기 2건", "2")
     assert _nav_badge(admin_client.get("/").text) == ("확인 대기 1건", "1")  # 관리자도 내 것만
     page = user_client.get("/solutions").text
-    assert re.search(r'<a href="/intake"[^>]*><svg class="ni".*?</svg>올리기 묶음\s*<span class="nav-badge"', page, re.S)
+    assert re.search(r'<a href="/intake"[^>]*><svg class="ni".*?</svg>올린 파일\s*<span class="nav-badge"', page, re.S)
 
 
 def test_nav_badge_is_one_cheap_count_and_login_page_is_safe(app, user_client, db):

@@ -20,10 +20,10 @@ from app.models import AppSetting, Solution, SolutionField
 SEEDED_KEY = "solution_fields_seeded"  # AppSetting 표시: 처음 채우기를 이미 했다
 
 NAME_REQUIRED = ui.FieldError("분야 이름을 입력해 주세요.", "name")
-NAME_TOO_LONG = ui.FieldError(f"분야 이름은 {ontology.SOLUTION_FIELD_NAME_MAX}자까지 쓸 수 있습니다.", "name")
-NAME_TAKEN = ui.FieldError("이미 있는 분야 이름입니다.", "name")
-BAD_FIELD = ui.FieldError("알 수 없는 분야입니다. 목록에서 다시 골라 주세요.", "field_id")
-INACTIVE_FIELD = ui.FieldError("사용 중이 아닌 분야는 새로 고를 수 없습니다. 목록에서 다시 골라 주세요.", "field_id")
+NAME_TOO_LONG = ui.FieldError(f"분야 이름은 {ontology.SOLUTION_FIELD_NAME_MAX}자까지 쓸 수 있어요.", "name")
+NAME_TAKEN = ui.FieldError("이미 있는 분야 이름이에요.", "name")
+BAD_FIELD = ui.FieldError("알 수 없는 분야예요. 목록에서 다시 골라 주세요.", "field_id")
+INACTIVE_FIELD = ui.FieldError("사용 중이 아닌 분야는 새로 고를 수 없어요. 목록에서 다시 골라 주세요.", "field_id")
 
 
 def seed_once(engine: Engine) -> bool:
@@ -153,7 +153,7 @@ def delete_problem(db: Session, field: SolutionField) -> str | None:
     if not (n or m):
         return None
     used = " · ".join(x for x in (f"솔루션 {n}건" if n else "", f"고객 니즈 {m}건" if m else "") if x)
-    return f"이 분야를 쓰는 {used}이 있어 지울 수 없습니다. 사용을 끄면 새로 고를 수 없고 이미 붙은 기록은 그대로 둘 수 있습니다."
+    return f"이 분야를 쓰는 {used}이 있어 지울 수 없어요. 사용을 끄면 새로 고를 수 없고 이미 붙은 기록은 그대로 둘 수 있어요."
 
 
 def solutions_of(db: Session, field: SolutionField) -> list[Solution]:

@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, seg, pill, confirm_link %}
 {% block title %}사용자 관리{% endblock %}
 {% block content %}
-{{ page_header("사용자 관리", crumbs=[("관리", none), ("사용자", none)], sub=ont.TYPES["user"].description ~ "을 추가하고 권한과 사용 여부를 바꿉니다", count=tabs[0].count ~ "명") }}
+{{ page_header("사용자 관리", crumbs=[("관리", none), ("사용자", none)], sub=ont.TYPES["user"].description ~ "을 추가하고 권한과 사용 여부를 바꿔요", count=tabs[0].count ~ "명") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 <section class="card stack">
@@ -19,7 +19,7 @@
     </label>
     <button type="submit" class="primary">추가</button>
   </form>
-  <p class="help muted" id="pw-rule">비밀번호는 {{ password_rule }} 정해 준 비밀번호는 그 사용자가 처음 로그인한 뒤 새 비밀번호로 바꿔야 쓸 수 있습니다.</p>
+  <p class="help muted" id="pw-rule">비밀번호는 {{ password_rule }} 정해 준 비밀번호는 그 사용자가 처음 로그인한 뒤 새 비밀번호로 바꿔야 쓸 수 있어요.</p>
 </section>
 
 <div class="tools">{{ seg(tabs, "권한") }}</div>
@@ -29,7 +29,7 @@
   {% for u in users %}
     {% set f = "u" ~ u.id %}
     <tr>
-      <td><form id="{{ f }}" method="post" action="/admin/users/{{ u.id }}"></form><input form="{{ f }}" type="hidden" name="_rev" value="{{ rev_of(u) }}">{{ u.username }}{% if u.must_change_password %} <span class="badge" title="관리자가 정해 준 비밀번호를 아직 바꾸지 않았습니다">변경 대기</span>{% endif %}</td>
+      <td><form id="{{ f }}" method="post" action="/admin/users/{{ u.id }}"></form><input form="{{ f }}" type="hidden" name="_rev" value="{{ rev_of(u) }}">{{ u.username }}{% if u.must_change_password %} <span class="badge" title="관리자가 정해 준 비밀번호를 아직 바꾸지 않았어요">변경 대기</span>{% endif %}</td>
       <td><input form="{{ f }}" name="name" value="{{ u.name }}" aria-label="{{ u.username }} 이름"></td>
       <td>
         <input form="{{ f }}" type="hidden" name="team_field" value="1">
@@ -53,7 +53,7 @@
 
 <section class="card stack team-card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀</h2>
-  <p class="help muted">영업기회 담당을 팀으로 묶어 영업기회 목록과 홈에서 "우리 팀" 으로 모아 봅니다. 한 사람은 팀 하나에만 속하고, 사람의 팀은 위 표의 "팀" 칸에서 고릅니다.</p>
+  <p class="help muted">영업기회 담당을 팀으로 묶어 영업기회 목록과 홈에서 "우리 팀" 으로 모아 봐요. 한 사람은 팀 하나에만 속하고, 사람의 팀은 위 표의 "팀" 칸에서 골라요.</p>
   {% if teams %}
   <div class="tablewrap"><table class="inline-table">
     <thead><tr><th>이름</th><th>사람</th><th>관리</th></tr></thead>
@@ -70,7 +70,7 @@
     {% endfor %}
     </tbody>
   </table></div>
-  {% else %}<p class="muted">아직 팀이 없습니다.</p>{% endif %}
+  {% else %}<p class="muted">아직 팀이 없어요.</p>{% endif %}
   <form method="post" action="/admin/teams" class="row compact-form">
     <input type="hidden" name="_tok" value="{{ new_token() }}">
     <label>새 팀 이름 <input name="name" maxlength="{{ team_name_max }}" required value="{{ typed if error and team_error_id is none and typed else '' }}"></label>

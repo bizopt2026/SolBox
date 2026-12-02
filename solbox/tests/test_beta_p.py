@@ -65,13 +65,13 @@ def test_create_and_edit_with_each_value(user_client, db, cust, status):
 @pytest.mark.parametrize("bad", ["진행중", "아무거나", "준비 ", "<b>", "ㅇ" * 500])
 def test_invalid_value_is_a_form_error_not_500(user_client, db, cust, bad):
     r = user_client.post("/projects", data={"name": "틀림", "customer_id": str(cust.id), "status": bad})
-    assert r.status_code == 400 and "알 수 없는 상태입니다" in r.text or bad == "준비 "
+    assert r.status_code == 400 and "알 수 없는 상태예요" in r.text or bad == "준비 "
     if bad != "준비 ":  # 앞뒤 공백만 다른 목록 값은 다듬어 받는다
         assert db.query(Project).filter_by(name="틀림").count() == 0
     assert 'aria-invalid="true"' in r.text or bad == "준비 "
     p = _legacy(db, cust, "준비", "고칠 것")
     r = user_client.post(f"/projects/{p.id}", data={"name": "고칠 것", "customer_id": str(cust.id), "status": "없는 값"})
-    assert r.status_code == 400 and "알 수 없는 상태입니다" in r.text
+    assert r.status_code == 400 and "알 수 없는 상태예요" in r.text
     assert _stored(db, p.id) == "준비"
 
 
@@ -102,7 +102,7 @@ def test_legacy_can_change_to_list_value_or_empty_and_is_not_accepted_for_other_
     assert r.status_code == 303 and _stored(db, q.id) == ""
     # 다른 기록의 옛 글을 새로 쓰려 하면 거절
     r = user_client.post("/projects", data={"name": "새것", "customer_id": str(cust.id), "status": LEGACY})
-    assert r.status_code == 400 and "알 수 없는 상태입니다" in r.text
+    assert r.status_code == 400 and "알 수 없는 상태예요" in r.text
 
 
 def test_error_rerender_of_legacy_record_keeps_legacy_option(user_client, db, cust):

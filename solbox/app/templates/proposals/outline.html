@@ -2,12 +2,12 @@
 {% from "_macros.html" import page_header, source_chip, check_badge, pill, confirm_link, ai_attrs, ai_note %}
 {% block title %}구성안 · {{ title }}{% endblock %}
 {% block content %}
-{{ page_header("구성안 검토·수정", crumbs=ui.crumbs("proposal", title, "/proposals/" ~ proposal.id, "구성안"), sub="슬라이드를 열어 고치고, 확인할 점을 하나씩 체크하세요.", status=pill("proposal_status", proposal.status)) }}
+{{ page_header("구성안 검토·수정", crumbs=ui.crumbs("proposal", title, "/proposals/" ~ proposal.id, "구성안"), sub="슬라이드를 열어 고치고, 확인할 점을 하나씩 체크해 주세요.", status=pill("proposal_status", proposal.status)) }}
 {% set job = proposal.active_job %}
 {% if busy and job.kind == "proposal_slide" %}{% with section="outline" %}{% include "proposals/_job_box.html" %}{% endwith %}
-{% elif busy %}<p class="error" role="alert">AI 작업이 진행 중입니다. 끝난 뒤에 수정하세요.</p>
+{% elif busy %}<p class="error" role="alert">AI 작업이 진행 중이에요. 끝난 뒤에 수정해 주세요.</p>
 {% elif job is not none and job.status == "failed" and job.kind == "proposal_slide" %}{% set failed_slide = job %}
-<div class="error job-failed" role="alert"><p><b>AI가 {{ (job.input or {}).get("index", 0) + 1 }}번 장을 다시 쓰지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 장은 그대로입니다.</p><form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ (job.input or {}).get("index", 0) }}/ai"><input type="hidden" name="instruction" value="{{ (job.input or {}).get("instruction", "") }}"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="보내는 중…">다시 시도</button></form></div>
+<div class="error job-failed" role="alert"><p><b>AI가 {{ (job.input or {}).get("index", 0) + 1 }}번 장을 다시 쓰지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 장은 그대로예요.</p><form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ (job.input or {}).get("index", 0) }}/ai"><input type="hidden" name="instruction" value="{{ (job.input or {}).get("instruction", "") }}"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="보내는 중…">다시 시도</button></form></div>
 {% endif %}
 {% set aig = ai_gate() %}{% if not busy %}{{ ai_note(aig, id="slide-ai-note") }}{% endif %}
 {% set undo = proposal.outline.get("slide_undo") or {} %}
@@ -33,9 +33,9 @@
 {% if export_text %}
 <section class="card stack" id="export">
   <div class="card-head"><h2>Claude 로 디자인하기</h2></div>
-  <p class="help muted">이 구성안을 Claude(데스크톱 앱·claude.ai)에 붙여 넣으면 PPT 스킬로 디자인된 제안서를 만들 수 있습니다. 글에는 내용과 디자인 규칙(색·글꼴·글자 크기)이 함께 들어 있고, 내부 경로와 출처는 빠져 있습니다. 확인하지 않은 항목은 맨 아래 "작성자 확인 사항"으로 따로 붙습니다.</p>
+  <p class="help muted">이 구성안을 Claude(데스크톱 앱·claude.ai)에 붙여 넣으면 PPT 스킬로 디자인된 제안서를 만들 수 있어요. 글에는 내용과 디자인 규칙(색·글꼴·글자 크기)이 함께 들어 있고, 내부 경로와 출처는 빠져 있어요. 확인하지 않은 항목은 맨 아래 "작성자 확인 사항"으로 따로 붙어요.</p>
   <div class="export-actions">
-    <button type="button" class="primary" data-copy="#export-text" data-copied="복사했습니다" hidden>글 복사</button>
+    <button type="button" class="primary" data-copy="#export-text" data-copied="복사했어요" hidden>글 복사</button>
     <a class="button" href="/proposals/{{ proposal.id }}/outline/export">파일로 받기 (.md)</a>
   </div>
   <details class="export-preview">
@@ -135,7 +135,7 @@
   {% if not busy and card.index > 0 %}
   {% if undo.get("index") == card.index %}
   <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/undo" class="slide-undo">
-    <span class="muted">AI 가 다시 쓴 장입니다.</span> <button type="submit" class="small">다시 쓰기 전으로 되돌리기</button>
+    <span class="muted">AI 가 다시 쓴 장이에요.</span> <button type="submit" class="small">다시 쓰기 전으로 되돌리기</button>
   </form>
   {% endif %}
   <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/ai" class="slide-ai">
@@ -158,5 +158,5 @@
 </details>
 {% endfor %}
 </div>
-{% if not can_add %}<p class="muted">슬라이드는 16장까지 만들 수 있습니다.</p>{% endif %}
+{% if not can_add %}<p class="muted">슬라이드는 16장까지 만들 수 있어요.</p>{% endif %}
 {% endblock %}

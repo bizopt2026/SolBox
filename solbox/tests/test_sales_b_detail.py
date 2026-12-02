@@ -25,7 +25,7 @@ def _world(db, suggestions=True):
     ] if suggestions else []
     for s in sugs:
         s.update(state="pending", decided_by=None, decided_at=None)
-    brief = {"situation": "규모 확대에 합의했습니다.", "risks": ["A사 경쟁"], "next_actions": ["단가 회신"], "outlook": ""}
+    brief = {"situation": "규모 확대에 합의했어요.", "risks": ["A사 경쟁"], "next_actions": ["단가 회신"], "outlook": ""}
     ins = oai.save_insight(db, o, None, brief, sugs, oai.basis_of(o, {a.id: "r"}))
     db.commit()
     return o, ins, a
@@ -46,14 +46,14 @@ def test_band_disappears_when_all_decided(user_client, db):
     for sid in (1, 2, 3):
         user_client.post(f"/opportunities/{o.id}/ai/{ins.id}/{sid}/dismiss")
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert 'id="ai-band"' not in page and "규모 확대에 합의했습니다." in page
+    assert 'id="ai-band"' not in page and "규모 확대에 합의했어요." in page
 
 
 def test_briefing_card(user_client, db):
     o, ins, a = _world(db, suggestions=False)
     page = user_client.get(f"/opportunities/{o.id}").text
     card = page.split('id="brief"')[1].split("</section>")[0]
-    assert "규모 확대에 합의했습니다." in card and "A사 경쟁" in card and "단가 회신" in card and "AI 초안" in card and "다시 분석" in card
+    assert "규모 확대에 합의했어요." in card and "A사 경쟁" in card and "단가 회신" in card and "AI 초안" in card and "다시 분석" in card
     assert 'id="ai-band"' not in page
 
 

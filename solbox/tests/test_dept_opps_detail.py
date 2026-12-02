@@ -64,7 +64,7 @@ def test_edit_rev_conflict(user_client, db):
     old = rev_of(d)
     assert user_client.post(f"/dept-opportunities/{d.id}/edit", data={"_rev": old, "review_status": "skip", "memo": "첫 저장"}, follow_redirects=False).status_code == 303
     r = user_client.post(f"/dept-opportunities/{d.id}/edit", data={"_rev": old, "review_status": "unreviewed", "memo": "옛 화면"}, follow_redirects=False)
-    assert r.status_code == 409 and "옛 화면" in r.text and "저장하지 않았습니다" in r.text
+    assert r.status_code == 409 and "옛 화면" in r.text and "저장하지 않았어요" in r.text
     db.expire_all()
     assert db.get(DeptOpportunity, d.id).memo == "첫 저장"
     bad = user_client.post(f"/dept-opportunities/{d.id}/edit", data={"_rev": rev_of(db.get(DeptOpportunity, d.id)), "review_status": "zzz", "memo": ""}, follow_redirects=False)
@@ -146,7 +146,7 @@ def test_activity_prefill(user_client, db):
     assert _selected(page, "dept_opportunity_ids") == [d.id]
     assert _selected(page, "solution_ids") == [s.id] and _selected(page, "customer_ids") == [c.id]
     memo = user_client.get(f"/activities/new?dept_opportunity_id={d.id}").text
-    assert f'<input type="hidden" name="dept_opportunity_id" value="{d.id}">' in memo and "에 연결해 저장합니다" in memo
+    assert f'<input type="hidden" name="dept_opportunity_id" value="{d.id}">' in memo and "에 연결해 저장해요" in memo
     # 원문만 저장: 셋 다 이어받는다
     r = user_client.post("/activities/raw", data={"raw_text": "통화 메모", "dept_opportunity_id": str(d.id), "solution_id": str(s.id),
                                                   "customer_id": str(c.id), "_tok": "t-raw"}, follow_redirects=False)

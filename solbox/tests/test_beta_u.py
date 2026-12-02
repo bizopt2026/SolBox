@@ -43,7 +43,7 @@ def test_u1_running_outline_shows_elapsed_and_hint(app, user_client, db, setting
     p = refining_proposal(db, settings)
     _outline_job(user_client, db, p, "running")
     sec = _section(user_client.get(f"/proposals/{p.id}").text, "outline")
-    assert "AI가 슬라이드 구성안을 만드는 중" in sec and "35초 경과" in sec and "보통 2분 안에 끝납니다" in sec
+    assert "AI가 슬라이드 구성안을 만드는 중" in sec and "35초 경과" in sec and "보통 2분 안에 끝나요" in sec
 
 
 def test_u1_regenerate_hides_form_and_shows_box(app, user_client, db, settings):
@@ -107,9 +107,9 @@ def test_u2_success_line_inside_deck_box(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
     page = user_client.get(r.headers["location"])
     sec = _section(page.text, "deck")
-    assert 'class="deck-done"' in sec and "PPT 파일을 만들었습니다" in sec and "고객용 PPT 내려받기" in sec
+    assert 'class="deck-done"' in sec and "PPT 파일을 만들었어요" in sec and "고객용 PPT 내려받기" in sec
     # 알림 없이 다시 열면 성공 줄은 없다
-    assert "PPT 파일을 만들었습니다" not in _section(user_client.get(f"/proposals/{p.id}").text, "deck")
+    assert "PPT 파일을 만들었어요" not in _section(user_client.get(f"/proposals/{p.id}").text, "deck")
 
 
 def test_u2_success_line_on_outline_page(user_client, db, settings):
@@ -137,7 +137,7 @@ def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, mo
     assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=deck_built#deck"
     db.refresh(p)
     assert p.deck_name != first and (settings.decks_dir / str(p.id) / p.deck_name).is_file()
-    assert "이전 제안서 파일을 지우지 못했습니다" in caplog.text
+    assert "이전 제안서 파일을 지우지 못했어요" in caplog.text
     monkeypatch.undo()
     assert user_client.get(f"/proposals/{p.id}/deck").content[:2] == b"PK"
 
@@ -145,7 +145,7 @@ def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, mo
 def test_u2_warning_links_to_slides_with_open_checks(user_client, db, settings):
     p = outlined_proposal(db, settings)  # 2번 장(색인 2)에만 확인할 점 하나
     html = user_client.get(f"/proposals/{p.id}").text
-    assert "확인하지 않은 항목이 1개 남아 있습니다" in html
+    assert "확인하지 않은 항목이 1개 남아 있어요" in html
     assert f'href="/proposals/{p.id}/outline?open=2#slide-2"' in html and "3장(1개)" in html
     page = user_client.get(f"/proposals/{p.id}/outline?open=2")
     assert 'id="slide-2"' in page.text

@@ -71,7 +71,7 @@ def _run(cmd: list[str], timeout: float) -> tuple[int, str, str]:
     except subprocess.TimeoutExpired:
         raise GitError(f"{timeout:g}초 안에 끝나지 않아 멈췄어요.") from None
     except FileNotFoundError:
-        raise GitError(f"'{cmd[0]}' 을 찾을 수 없어요. 설치되어 있고 PATH 에 있는지 확인하세요.") from None
+        raise GitError(f"'{cmd[0]}' 을 찾을 수 없어요. 설치되어 있고 PATH 에 있는지 확인해 주세요.") from None
     except (OSError, subprocess.SubprocessError) as e:
         raise GitError(f"실행하지 못했어요 ({_short_err(str(e))}).") from None
 
@@ -241,7 +241,7 @@ def check(session_factory) -> dict:
     try:
         res["ai_active"] = active_ai_jobs(session_factory)
     except Exception:  # noqa: BLE001 - DB 를 못 읽어도 확인 화면은 보여 준다 (적용은 막는다)
-        log.exception("업데이트 확인: AI 작업 수를 읽지 못했습니다")
+        log.exception("업데이트 확인: AI 작업 수를 읽지 못했어요")
         blockers.append("AI 작업 수를 읽지 못해 막았어요.")
     if res["ai_active"]:
         blockers.append(f"AI 작업이 {res['ai_active']}건 진행·대기 중이에요. 끝난 뒤에 하세요 (다시 시작하면 진행 중인 작업이 끊겨요).")
@@ -327,7 +327,7 @@ def _write_record(session_factory, record: dict) -> None:
                 row.value = record
             db.commit()
     except Exception:  # noqa: BLE001 - 기록을 못 남겨도 결과는 화면에 보인다
-        log.exception("업데이트 기록을 저장하지 못했습니다")
+        log.exception("업데이트 기록을 저장하지 못했어요")
 
 
 def read_record(session_factory) -> dict | None:
@@ -443,15 +443,15 @@ def _rollback(root: Path, old: str, record: dict) -> None:
         record["reset"] = True
     except GitError as e:
         record["reset"] = False
-        record["error"] = (record.get("error") or "") + f" 이전 버전으로 되돌리지도 못했어요 ({e}). 운영가이드를 보고 직접 확인하세요."
+        record["error"] = (record.get("error") or "") + f" 이전 버전으로 되돌리지도 못했어요 ({e}). 운영가이드를 보고 직접 확인해 주세요."
 
 
 def _worker(app, who: str) -> None:
     try:
         _apply(app, who)
     except Exception:  # noqa: BLE001
-        log.exception("시스템 업데이트 스레드가 멈췄습니다")
-        _set(state="failed", error="알 수 없는 오류로 멈췄어요. 로그를 확인하세요.")
+        log.exception("시스템 업데이트 스레드가 멈췄어요")
+        _set(state="failed", error="알 수 없는 오류로 멈췄어요. 로그를 확인해 주세요.")
     finally:
         _APPLY_LOCK.release()
 
@@ -485,13 +485,13 @@ def hard_exit() -> None:
 
 def _restart_worker(delay: float, hard_after: float) -> None:
     time.sleep(delay)
-    log.info("시스템 업데이트: 서버를 다시 시작하려고 종료합니다")
+    log.info("시스템 업데이트: 서버를 다시 시작하려고 종료해요")
     try:
         request_shutdown()
     except Exception:  # noqa: BLE001
-        log.exception("얌전한 종료를 부르지 못했습니다")
+        log.exception("얌전한 종료를 부르지 못했어요")
     time.sleep(hard_after)
-    log.warning("시스템 업데이트: %g초 안에 끝나지 않아 강제로 끝냅니다", hard_after)
+    log.warning("시스템 업데이트: %g초 안에 끝나지 않아 강제로 끝내요", hard_after)
     hard_exit()
 
 

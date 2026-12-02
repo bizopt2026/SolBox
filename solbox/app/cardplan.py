@@ -17,7 +17,7 @@ from app.models import Customer, Intake, Partner
 SOURCE = "cards"
 MAX_UNPLACED_LINES = 500
 KIND_CHOICES = ("customer", "partner")
-SAME_AS_PARTNER = "같은 이름의 파트너에도 있어요. 파트너에 넣으려면 이 항목의 \"이 항목 제외\"를 풀고 고객 쪽을 제외하세요."
+SAME_AS_PARTNER = "같은 이름의 파트너에도 있어요. 파트너에 넣으려면 이 항목의 \"이 항목 제외\"를 풀고 고객 쪽을 제외해 주세요."
 
 
 def is_cards(intake: Intake) -> bool:

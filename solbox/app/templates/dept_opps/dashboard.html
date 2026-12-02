@@ -11,7 +11,7 @@
 {% endcall %}
 {% include "dept_opps/_tabs.html" %}
 {% if dash.empty %}
-{{ empty_list(false, "아직 가져온 사업부 영업기회가 없습니다." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보입니다."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기") }}
+{{ empty_list(false, "아직 가져온 사업부 영업기회가 없어요." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보여요."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기") }}
 {% else %}
 {% set t = dash.tiles %}
 {% macro amt(v) %}{{ money.format_amount(v) if v else "0" }}{% endmacro %}

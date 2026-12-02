@@ -110,7 +110,7 @@ def test_empty_states(app, db):
     empty = re.search(r'<div class="empty">.*?</div>', c.get("/follow-ups").text, re.S).group(0)
     assert "후속 조치" in empty
     html = c.get("/follow-ups?status=overdue").text
-    assert "조건에 맞는 항목이 없습니다." in html and "조건 지우기" in html and 'class="empty"' not in html
+    assert "조건에 맞는 항목이 없어요." in html and "조건 지우기" in html and 'class="empty"' not in html
 
 
 def test_toggle_returns_to_filtered_list(app, fus):

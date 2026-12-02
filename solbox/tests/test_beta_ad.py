@@ -180,7 +180,7 @@ def test_delete_blocked_while_in_use_and_allowed_when_unused(admin_client, db):
     assert r.status_code == 400 and "2건" in r.text and "사용을 끄" in r.text
     assert "환경" in [f[0] for f in _fields(db)]
     page = admin_client.get(f"/admin/solution-fields/{fid}/delete").text  # 확인 화면도 이유를 보인다
-    assert "2건" in page and "지울 수 없습니다" in page
+    assert "2건" in page and "지울 수 없어요" in page
     unused = _fid(db, "안전·방재")
     assert "정말" in admin_client.get(f"/admin/solution-fields/{unused}/delete").text or "삭제" in admin_client.get(f"/admin/solution-fields/{unused}/delete").text
     r = admin_client.post(f"/admin/solution-fields/{unused}/delete", follow_redirects=False)
@@ -241,7 +241,7 @@ def test_concurrent_edit_guard_includes_field(user_client, db):
     s2.field_id = _fid(db, "에너지 효율")  # 다른 곳에서 분야를 바꿨다
     db.commit()
     r = user_client.post(f"/solutions/{s.id}", data={**_form("A", field_id=str(_fid(db, "시설 관리"))), "_rev": rev})
-    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었습니다" in r.text
+    assert r.status_code == 409 and "다른 곳에서 이 기록이 바뀌었어요" in r.text
     assert "분야" in r.text and "에너지 효율" in r.text  # 저장된 값(발췌)과 함께 어느 칸이 다른지 보인다
     db.expire_all()
     assert db.get(Solution, s.id).field_id == _fid(db, "에너지 효율")
@@ -327,12 +327,12 @@ def test_draft_unknown_or_bad_field_is_ignored_and_inactive_not_offered(app, adm
         url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
         _run(app, settings)
         page = user_client.get(url).text
-        assert "AI 초안입니다" in page and not re.search(r'<option value="\d+" selected', re.search(r'<select id="f-field_id".*?</select>', page, re.S).group(0)), bad
+        assert "AI 초안이에요" in page and not re.search(r'<option value="\d+" selected', re.search(r'<select id="f-field_id".*?</select>', page, re.S).group(0)), bad
     assert "- 환경" not in fake_claude.calls()[-1]["stdin"]  # 사용 안 하는 분야는 목록에 주지 않는다
     fake_claude.set(mode="ok", result=json.dumps({"summary": "한 줄"}))  # field 칸이 아예 없어도 된다
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
-    assert "AI 초안입니다" in user_client.get(url).text
+    assert "AI 초안이에요" in user_client.get(url).text
 
 
 def test_draft_does_not_override_existing_field(app, user_client, db, settings, fake_claude, worker_on):
@@ -478,7 +478,7 @@ def test_group_with_filters_search_and_sort(user_client, db):
     g = _groups(user_client.get("/solutions?group=field&sort=name").text)  # 정렬은 묶음 안에서
     assert g[0][2] == ["에너지B", "에너지C"]
     assert _groups(user_client.get("/solutions?group=field&origin=research").text) == []  # 맞는 것이 없으면 묶음도 없다
-    assert "조건에 맞는 항목이 없습니다" in user_client.get("/solutions?group=field&origin=research").text
+    assert "조건에 맞는 항목이 없어요" in user_client.get("/solutions?group=field&origin=research").text
 
 
 def test_group_control_links_keep_other_conditions(user_client, db):
@@ -553,7 +553,7 @@ def test_group_headings_and_list_escape_html(user_client, admin_client, db):
 
 def test_empty_solution_list_with_group_still_ok(user_client):
     r = user_client.get("/solutions?group=field")
-    assert r.status_code == 200 and "아직 등록된 솔루션이 없습니다" in r.text
+    assert r.status_code == 200 and "아직 등록된 솔루션이 없어요" in r.text
 
 
 def test_list_shows_field_column(user_client, db):

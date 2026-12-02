@@ -15,7 +15,7 @@ from app.routers._common import resync_objects
 from app.security import require_admin
 
 router = APIRouter(prefix="/admin/solution-fields")
-NOT_FOUND = "분야를 찾을 수 없습니다."
+NOT_FOUND = "분야를 찾을 수 없어요."
 
 
 def _page(request: Request, db: Session, error: str | None = None, error_id: int | None = None, typed: str = "", status_code: int = 200):
@@ -79,7 +79,7 @@ def move(
 ):
     field = _get(db, field_id)
     if direction not in ("up", "down"):
-        raise HTTPException(status_code=400, detail="움직일 방향이 올바르지 않습니다.")
+        raise HTTPException(status_code=400, detail="움직일 방향이 올바르지 않아요.")
     if sfields.move(db, field, -1 if direction == "up" else 1):
         db.commit()
     return notices.redirect("/admin/solution-fields", "field_moved")
@@ -92,7 +92,7 @@ def set_active(
 ):
     field = _get(db, field_id)
     if active not in ("1", "0"):
-        raise HTTPException(status_code=400, detail="사용 여부 값이 올바르지 않습니다.")
+        raise HTTPException(status_code=400, detail="사용 여부 값이 올바르지 않아요.")
     want = active == "1"
     if field.active != want:
         field.active = want
@@ -114,5 +114,5 @@ def delete(
         db.commit()
     except IntegrityError:  # 확인과 지우기 사이에 다른 곳에서 이 분야를 고른 경우
         db.rollback()
-        return _page(request, db, sfields.delete_problem(db, field) or "다른 곳에서 이 분야를 쓰기 시작해 지우지 못했습니다.", field_id, field.name, 400)
+        return _page(request, db, sfields.delete_problem(db, field) or "다른 곳에서 이 분야를 쓰기 시작해 지우지 못했어요.", field_id, field.name, 400)
     return notices.redirect("/admin/solution-fields", "field_deleted")

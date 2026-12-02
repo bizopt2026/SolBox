@@ -167,7 +167,7 @@ def test_h6_multi_file_upload_busy_midway_says_what_was_saved(user_client, db):
         r = user_client.post(f"/solutions/{s.id}/files", files=files, follow_redirects=False)
     finally:
         event.remove(Session, "before_flush", before_flush)
-    assert r.status_code == 200 and "저장하지 못한 파일: b.txt" in r.text and "앞의 파일은 저장했습니다" in r.text
+    assert r.status_code == 200 and "저장하지 못한 파일: b.txt" in r.text and "앞의 파일은 저장했어요" in r.text
     db.expire_all()
     assert [f.original_name for f in db.query(SolutionFile)] == ["a.txt"]
 
@@ -175,7 +175,7 @@ def test_h6_multi_file_upload_busy_midway_says_what_was_saved(user_client, db):
 # ---- H7: 작성자 말투 ----
 
 @pytest.mark.parametrize("text", [
-    "해당 장비는 철거 후 제거 바랍니다", "이 장치는 설치 후 보호 필름을 제거하세요", "현장 담당자 확인 필요", "귀사 담당자 확인 필요",
+    "해당 장비는 철거 후 제거 바라요", "이 장치는 설치 후 보호 필름을 제거하세요", "현장 담당자 확인 필요", "귀사 담당자 확인 필요",
     "도입 규모 검토 필요", "규모 확대 검토 필요",
 ])
 def test_h7_customer_lines_stay(text):
@@ -186,7 +186,7 @@ def test_h7_customer_lines_stay(text):
 @pytest.mark.parametrize("text", [
     "실제 고객사 수치로 교체 필요", "최신 통계 수치로 업데이트 필요", "절감률 산출 근거 자료 추가 필요", "도입 사례 사진 추가 예정",
     "금액은 견적 확정 후 기입 예정", "상세 일정은 추후 기재 예정", "담당자 확인 필요", "규모 확인 요망", "이 슬라이드는 삭제할 것",
-    "이 장은 삭제하세요", "이 페이지 삭제 바랍니다",
+    "이 장은 삭제하세요", "이 페이지 삭제 바라요",
 ])
 def test_h7_author_notes_move(text):
     from app.proposals import is_author_instruction
@@ -217,7 +217,7 @@ def test_h9_redact_hides_secret(text):
 
 @pytest.mark.parametrize("text", [
     "ANTHROPIC_API_KEY: not set", "ANTHROPIC_API_KEY is not set", "x-api-key: header is required", "Authorization: required",
-    "Bearer authentication failed", "risk-" "ant-colony", "MY_API_KEY_COUNT=3", "API_KEY: 설정되지 않았습니다", "Authorization: Bearer token expired",
+    "Bearer authentication failed", "risk-" "ant-colony", "MY_API_KEY_COUNT=3", "API_KEY: 설정되지 않았어요", "Authorization: Bearer token expired",
     "API_KEYS: 3 configured", "task-management sk-learn-model-selection-pipeline failed", "http://example.com:8080/path@x",
 ])
 def test_h9_redact_keeps_diagnostics(text):
@@ -262,7 +262,7 @@ def _run_with_failed_area(db, status="running"):
     run = ResearchRun(trigger="manual", status=status, requester_id=1)
     db.add(run)
     db.flush()
-    db.add(ResearchReport(run_id=run.id, kind="area", area="tech", status="failed", error="조사 결과가 비어 있습니다."))
+    db.add(ResearchReport(run_id=run.id, kind="area", area="tech", status="failed", error="조사 결과가 비어 있어요."))
     rep = ResearchReport(run_id=run.id, kind="area", area="policy", status="pending")
     db.add(rep)
     db.flush()

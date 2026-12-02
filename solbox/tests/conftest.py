@@ -315,7 +315,7 @@ def finished_run(db, settings):
         ],
         insights=["설비 운영 고객에 제안 기회"],
     )
-    policy = ResearchReport(run_id=run.id, kind="area", area="policy", status="failed", error="조사 결과가 비어 있습니다.")
+    policy = ResearchReport(run_id=run.id, kind="area", area="policy", status="failed", error="조사 결과가 비어 있어요.")
     suggest = ResearchReport(
         run_id=run.id, kind="suggest", status="done", title="발굴 방향 제안",
         suggestions=[
@@ -397,7 +397,7 @@ def form_from_page(client, intake) -> dict[str, list[str]]:
     assert r.status_code == 200
     parser = _PageForm(f"/intake/{intake.id}/apply")
     parser.feed(r.text)
-    assert parser.fields, "저장 폼을 찾지 못했습니다"
+    assert parser.fields, "저장 폼을 찾지 못했어요"
     return parser.fields
 
 

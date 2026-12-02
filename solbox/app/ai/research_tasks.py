@@ -22,10 +22,10 @@ from app.research import advance_run, clean_area, clean_keyword_suggestions, cle
 log = logging.getLogger(__name__)
 
 TOPICS_OPEN, TOPICS_CLOSE = "<<<TOPICS", "TOPICS>>>"
-EMPTY_RESULT = "조사 결과가 비어 있습니다."
+EMPTY_RESULT = "조사 결과가 비어 있어요."
 RECENT_DAYS, MAX_DAYS = 7, 30
 ACTIVITY_DAYS, MAX_ACTIVITIES = 60, 100
-EMPTY_SUGGEST = "발굴 방향 제안이 비어 있습니다."
+EMPTY_SUGGEST = "발굴 방향 제안이 비어 있어요."
 
 
 class SourceLink(BaseModel):
@@ -72,7 +72,7 @@ class KeywordsOut(BaseModel):
     suggestions: list[KeywordSuggestion]
 
 
-EMPTY_KEYWORDS = "추천할 주제를 만들지 못했습니다."
+EMPTY_KEYWORDS = "추천할 주제를 만들지 못했어요."
 MAX_LISTED = 200  # 프롬프트에 적는 솔루션·파트너·제안 건의 최대 개수
 
 
@@ -98,7 +98,7 @@ def _research_area(db: Session, input: dict, runner: ClaudeRunner, settings: Set
     report_id, area = report.id, report.area
     topics = db.query(ResearchTopic).filter_by(area=area, is_active=True).order_by(ResearchTopic.id).all()
     if not topics:
-        raise ClaudeError("bad_output", "이 분야에 사용 중인 주제가 없습니다.")
+        raise ClaudeError("bad_output", "이 분야에 사용 중인 주제가 없어요.")
     lines = [f"- {_safe(t.name)}" + (f" (키워드: {_safe(t.keywords)})" if t.keywords.strip() else "") for t in topics]
     today = date.today()
     prompt = load_prompt(
@@ -142,7 +142,7 @@ def _research_suggest(db: Session, input: dict, runner: ClaudeRunner, settings: 
     mirror = KnowledgeMirror(settings.knowledge_dir)
     areas = [r for r in report.run.reports if r.kind == "area" and r.status == "done"]
     if not areas:
-        raise ClaudeError("bad_output", "제안할 분야 보고서가 없습니다.")
+        raise ClaudeError("bad_output", "제안할 분야 보고서가 없어요.")
     copies = []
     for r in areas:
         if not mirror.path_for(r).is_file():

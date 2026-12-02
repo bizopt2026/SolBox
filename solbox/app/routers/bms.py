@@ -22,8 +22,8 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/bms")
 FIELDS = ("name", "summary", "target_customers", "revenue_model", "memo", "business_type", "dept", "op_status", "dev_stage")
-BAD_OP_STATUS = "알 수 없는 운영 상태입니다. 목록에서 다시 골라 주세요."
-BAD_DEV_STAGE = "알 수 없는 개발 단계입니다. 목록에서 다시 골라 주세요."
+BAD_OP_STATUS = "알 수 없는 운영 상태예요. 목록에서 다시 골라 주세요."
+BAD_DEV_STAGE = "알 수 없는 개발 단계예요. 목록에서 다시 골라 주세요."
 
 
 def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, error: str | None = None, conflict=None, duplicate=None):

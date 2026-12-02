@@ -29,8 +29,8 @@ MARKER_EVERY_S = 60
 SAMPLE_RATE = 16000  # 받아쓰기 모델이 받는 표본 수
 CUT_WINDOW_S = 10.0  # 조각을 자를 때 조각 끝 이만큼 안에서 가장 조용한 곳을 찾는다
 _CUT_FRAME = 800  # 조용한 곳을 찾는 칸 (50 ms)
-DAMAGED = "음성을 받아쓰지 못했습니다. 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다."
-PROGRAM_ERROR = "받아쓰기 프로그램 오류입니다. 관리자에게 알려 주세요"
+DAMAGED = "음성을 받아쓰지 못했어요. 파일이 손상되었거나 지원하지 않는 형식일 수 있어요."
+PROGRAM_ERROR = "받아쓰기 프로그램 오류예요. 관리자에게 알려 주세요"
 BUILTIN_LANGUAGES = (
     "af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw he hi hr ht hu hy id is it "
     "ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so "
@@ -83,10 +83,10 @@ class Transcriber:
         return "사용 중" if self.available() else "사용 안 함"
 
     def prepare_model(self, say: Callable[[str], None] = print) -> None:
-        raise TranscribeError("이 엔진은 모델 준비가 필요 없습니다.")
+        raise TranscribeError("이 엔진은 모델 준비가 필요 없어요.")
 
     def self_test(self) -> str:
-        raise TranscribeError("이 엔진은 자체 점검을 지원하지 않습니다.")
+        raise TranscribeError("이 엔진은 자체 점검을 지원하지 않아요.")
 
 
 class NoneTranscriber(Transcriber):
@@ -94,7 +94,7 @@ class NoneTranscriber(Transcriber):
         return False
 
     def transcribe(self, path: Path, *, hints: str = "", on_progress: ProgressCallback | None = None) -> str:
-        raise TranscribeError("음성 받아쓰기를 사용하지 않도록 설정되어 있습니다.")
+        raise TranscribeError("음성 받아쓰기를 사용하지 않도록 설정되어 있어요.")
 
 
 # ---- 글 만들기 ----
@@ -141,7 +141,7 @@ def whisper_languages(models_dir: Path | None = None) -> list[str]:
             from faster_whisper.tokenizer import _LANGUAGE_CODES
             return list(_LANGUAGE_CODES)
         except Exception:  # noqa: BLE001 - 가져오지 못하면 내장 목록
-            log.warning("faster-whisper 의 언어 목록을 읽지 못해 내장 목록을 씁니다", exc_info=True)
+            log.warning("faster-whisper 의 언어 목록을 읽지 못해 내장 목록을 써요", exc_info=True)
     return list(BUILTIN_LANGUAGES)
 
 
@@ -316,9 +316,9 @@ class FasterWhisperTranscriber(Transcriber):
         key = _cause(e)
         if key not in _LOGGED:
             _LOGGED.add(key)
-            log.warning("faster-whisper 를 가져오지 못했습니다", exc_info=e)
-        return (f"받아쓰기 프로그램(faster-whisper)을 불러오지 못했습니다 ({type(e).__name__}). 설치가 깨졌거나 "
-                f"Windows 에서는 Visual C++ 재배포 가능 패키지가 없을 수 있습니다. pip install -e \".[stt]\" 를 다시 실행해 보고, "
+            log.warning("faster-whisper 를 가져오지 못했어요", exc_info=e)
+        return (f"받아쓰기 프로그램(faster-whisper)을 불러오지 못했어요 ({type(e).__name__}). 설치가 깨졌거나 "
+                f"Windows 에서는 Visual C++ 재배포 가능 패키지가 없을 수 있어요. pip install -e \".[stt]\" 를 다시 실행해 보고, "
                 "계속 안 되면 관리자에게 알려 주세요.")
 
     def problem(self) -> str:
@@ -337,7 +337,7 @@ class FasterWhisperTranscriber(Transcriber):
             return self._broken(e)
         if folder is None:
             quoted = "'" + self.model_label() + "'"
-            return f"모델 {josa(quoted, '이/가')} 아직 없습니다. 서버 PC에서 {SETUP_HINT} 를 실행해 받으세요."
+            return f"모델 {josa(quoted, '이/가')} 아직 없어요. 서버 PC에서 {SETUP_HINT} 를 실행해 받으세요."
         _READY[key] = folder
         return ""
 
@@ -368,10 +368,10 @@ class FasterWhisperTranscriber(Transcriber):
                 try:
                     _MODELS[key] = self._load_model()
                 except Exception as e:  # noqa: BLE001
-                    log.exception("받아쓰기 모델을 불러오지 못했습니다")
+                    log.exception("받아쓰기 모델을 불러오지 못했어요")
                     _READY.pop(key[:2], None)  # 준비됐다는 판단이 틀렸을 수 있으니 다음에 다시 확인한다
                     raise TranscribeError(
-                        f"받아쓰기 모델을 불러오지 못했습니다. {SETUP_HINT} 를 다시 실행해 보거나 관리자에게 알려 주세요.",
+                        f"받아쓰기 모델을 불러오지 못했어요. {SETUP_HINT} 를 다시 실행해 보거나 관리자에게 알려 주세요.",
                         cause=_cause(e),
                     ) from None
             return _MODELS[key]
@@ -381,8 +381,8 @@ class FasterWhisperTranscriber(Transcriber):
 
     def _too_long(self, duration: float | None) -> TranscribeError:
         limit = self.settings.transcribe_max_minutes
-        how = f"이 파일은 약 {int(duration // 60)}분" if duration else "이 파일은 그보다 깁니다"
-        return TranscribeError(f"음성이 너무 깁니다 (최대 {limit}분, {how}). 나눠서 올려 주세요.")
+        how = f"이 파일은 약 {int(duration // 60)}분" if duration else "이 파일은 그보다 길어요"
+        return TranscribeError(f"음성이 너무 길어요 (최대 {limit}분, {how}). 나눠서 올려 주세요.")
 
     def _transcribe(self, path: Path, hints: str, on_progress: ProgressCallback | None, vad: bool) -> str:
         """파일을 PyAV 로 조금씩 읽어 `transcribe_chunk_minutes` 길이의 조각으로 나눠 받아쓴다. 한 번에 한 조각만
@@ -437,7 +437,7 @@ class FasterWhisperTranscriber(Transcriber):
                     start = end
                     report(start / SAMPLE_RATE)
                 if start == 0:
-                    raise TranscribeError(DAMAGED, cause="읽은 음성이 없습니다")
+                    raise TranscribeError(DAMAGED, cause="읽은 음성이 없어요")
                 if not duration:
                     self.last_audio_seconds = start / SAMPLE_RATE
             return format_segments(done)
@@ -459,8 +459,8 @@ class FasterWhisperTranscriber(Transcriber):
         _READY.pop(key, None)
         if not _is_named(m):
             if not model_files_ok(Path(m)):
-                raise TranscribeError(f"모델 폴더에 model.bin·tokenizer.json·vocabulary.* 가 모두 있어야 합니다: {m}")
-            say(f"로컬 모델 폴더를 쓰므로 받을 것이 없습니다: {m}")
+                raise TranscribeError(f"모델 폴더에 model.bin·tokenizer.json·vocabulary.* 가 모두 있어야 해요: {m}")
+            say(f"로컬 모델 폴더를 쓰므로 받을 것이 없어요: {m}")
             return
         self._models_dir().mkdir(parents=True, exist_ok=True)
         try:
@@ -469,17 +469,17 @@ class FasterWhisperTranscriber(Transcriber):
         except (ImportError, OSError) as e:
             raise TranscribeError(self._broken(e), cause=_cause(e)) from None
         quoted = "'" + m + "'"
-        say(f"모델 {josa(quoted, '을/를')} {self._models_dir()} 에 받습니다 (처음 한 번만, 크기에 따라 수 분 걸립니다)…")
+        say(f"모델 {josa(quoted, '을/를')} {self._models_dir()} 에 받아요 (처음 한 번만, 크기에 따라 수 분 걸려요)…")
         try:
             folder = Path(download_model(m, cache_dir=str(self._models_dir())))
         except Exception as e:  # noqa: BLE001
             log.exception("모델 내려받기 실패")
             raise TranscribeError(
-                "모델을 내려받지 못했습니다. 인터넷 연결(모델 저장소 접속)과 디스크 여유 공간을 확인하세요. "
+                "모델을 내려받지 못했어요. 인터넷 연결(모델 저장소 접속)과 디스크 여유 공간을 확인해 주세요. "
                 f"({type(e).__name__})", cause=_cause(e),
             ) from None
         if not model_files_ok(folder):
-            raise TranscribeError(f"내려받은 모델 폴더에 필요한 파일(model.bin, tokenizer.json, vocabulary.*)이 빠져 있습니다: {folder}")
+            raise TranscribeError(f"내려받은 모델 폴더에 필요한 파일(model.bin, tokenizer.json, vocabulary.*)이 빠져 있어요: {folder}")
         _READY.pop(key, None)  # 다음 확인에서 새 폴더를 읽는다
 
     def self_test(self) -> str:
@@ -500,7 +500,7 @@ class FasterWhisperTranscriber(Transcriber):
                 if e.cause and e.cause not in str(e):
                     raise TranscribeError(f"{e} 원인: {e.cause}", cause=e.cause) from None
                 raise
-        return "자체 점검 통과 (무음 1초, 음성 구간 검출 끔: " + ("모델이 돌았고 글이 없는 것이 정상입니다)" if not text else f"받아쓴 글 {text!r})")
+        return "자체 점검 통과 (무음 1초, 음성 구간 검출 끔: " + ("모델이 돌았고 글이 없는 것이 정상이에요)" if not text else f"받아쓴 글 {text!r})")
 
 
 TRANSCRIBERS: dict[str, type[Transcriber]] = {"none": NoneTranscriber, "faster-whisper": FasterWhisperTranscriber}

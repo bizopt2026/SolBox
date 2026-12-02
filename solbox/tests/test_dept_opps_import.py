@@ -57,7 +57,7 @@ def test_not_pipeline_file(tmp_path):
     p = make_xlsx(tmp_path / "x.xlsx", [["a", "b"]], ["이름", "값"])
     with pytest.raises(DeptImportError) as e:
         parse_workbook(p)
-    assert "이 파일은 영업기회 엑셀이 아닙니다" in e.value.message
+    assert "이 파일은 영업기회 엑셀이 아니에요" in e.value.message
     drm = tmp_path / "drm.xlsx"
     drm.write_bytes(b"SCDSA002" + b"\x00" * 100)
     with pytest.raises(DeptImportError) as e:
@@ -150,5 +150,5 @@ def test_parse_broken_zip_and_overflow(tmp_path):
         z.writestr("a.txt", "x")
     with pytest.raises(DeptImportError) as e:
         parse_workbook(p)
-    assert "이 파일은 영업기회 엑셀이 아닙니다" in e.value.message
+    assert "이 파일은 영업기회 엑셀이 아니에요" in e.value.message
     assert dept_opps._to_int(float("inf")) is None and dept_opps._to_int(float("nan")) is None

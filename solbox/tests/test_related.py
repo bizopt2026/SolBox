@@ -401,8 +401,8 @@ def test_related_query_count_does_not_grow_with_links(app, db, world):
 def test_customer_page_shows_shared_related_card(admin_client, world):
     html = admin_client.get(f"/customers/{world.c_hanbit.id}").text
     assert 'class="card related stack"' in html
-    for text in ("이야기된 솔루션", "제안된 솔루션", "남은 후속 조치", "고객 니즈", "건너서 연결된 것", "견적 보내기", "AI 공조 최적제어", "전기요금 절감 방안이 필요하다",
-                 "한빛 전력 절감", "한빛 에너지 절감 제안", "한빛 킥오프", "한빛병원 설비 유지보수", "활동 기록 2건을 거쳐"):
+    for text in ("이야기했지만 아직 제안하지 않은 솔루션", "제안된 솔루션", "남은 후속 조치", "고객 니즈", "건너서 연결된 것", "견적 보내기", "AI 공조 최적제어", "전기요금 절감 방안이 필요하다",
+                 "한빛 전력 절감", "한빛 에너지 절감 제안", "한빛 킥오프", "한빛병원 설비 유지보수"):  # "이야기된 솔루션"(활동 기록 n건을 거쳐)은 옆 칸에서 뺐다 (UX 2026-12-02 F8)
         assert text in html, text
     assert "자료 공유" not in html  # 완료한 후속 조치는 남은 것이 아니다
     html = admin_client.get(f"/customers/{world.c_green.id}").text

@@ -3,12 +3,12 @@
    글 붙여넣기(`pasted_text`, 제목 `pasted_title`)는 파일과 함께나 파일 없이 올릴 수 있다: 서버가 붙여넣은 글을 올린 .txt 파일 하나로 다룬다. 파일 입력칸에 required 를 달지 않는다(서버가 "파일이나 글 중 하나"를 본다). #}
 <div class="dropzone{% if zone_id == 'home' %} dropzone-compact{% endif %}" data-dropzone data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
   <label class="dropzone-area" for="{{ zone_id }}-files">
-    <span class="dropzone-main">파일을 여기에 끌어다 놓거나 눌러서 선택</span>
+    <span class="dropzone-main"><span class="for-mouse">파일을 여기에 끌어다 놓거나 눌러서 선택</span><span class="for-touch">눌러서 파일·사진 고르기</span></span>
     <span class="dropzone-types">문서(pptx, pdf, docx, xlsx, txt, md, csv) · 사진 · 음성</span>
-    <span class="dropzone-types">{% if transcriber_ready %}음성 파일은 받아써서 정리합니다 (길면 오래 걸려요){% else %}음성 파일은 보관만 됩니다 (받아쓰기 준비 중){% endif %}</span>
+    <span class="dropzone-types">{% if transcriber_ready %}음성 파일은 받아써서 정리해요 (길면 오래 걸려요){% else %}음성 파일은 보관만 돼요 (받아쓰기 준비 중){% endif %}</span>
     <input id="{{ zone_id }}-files" type="file" name="files" multiple>
   </label>
-  <p class="dropzone-hint muted" data-dropzone-hint hidden>사진을 복사(Ctrl+C)한 뒤 여기에서 붙여넣기(Ctrl+V)해도 돼요.</p>
+  <p class="dropzone-hint muted" data-dropzone-hint hidden><span class="for-mouse">사진을 복사(Ctrl+C)한 뒤 여기에서 붙여넣기(Ctrl+V)해도 돼요.</span><span class="for-touch">복사한 사진은 여기를 길게 눌러 붙여넣을 수 있어요.</span></p>
   <p class="dropzone-summary" aria-live="polite" hidden></p>
   <ul class="dropzone-list"></ul>
   <p class="error dropzone-warn" role="alert" hidden></p>
@@ -20,7 +20,7 @@
   <summary>글 붙여넣기</summary>
   <div class="stack">
     <label class="paste-field"><span class="sr-only">붙여넣을 글 (회의 메모, 메일, 웹페이지 글)</span>
-      <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="5" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣으세요" data-paste-text>{{ paste_val }}</textarea>
+      <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="5" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
     </label>
     {{ paste_counter() }}
   </div>
@@ -33,7 +33,7 @@
     <input type="text" name="pasted_title" value="{{ pasted_title | default('') }}" maxlength="{{ max_paste_title }}" placeholder="예: 한빛병원 미팅 메모">
   </label>
   <label for="{{ zone_id }}-paste"><span>붙여넣은 글</span></label>
-  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣으세요" data-paste-text>{{ paste_val }}</textarea>
+  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
   {{ paste_counter() }}
 </section>
 {% endif %}

@@ -34,9 +34,9 @@ RECENT_APPLY_S = 60  # 방금 저장이 끝난 묶음으로 보는 시간 (표 �
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/intake")
 
-NOT_YOURS = "올린 사람과 관리자만 볼 수 있습니다."
-NOTE_TOO_LONG = f"메모는 {intake_lib.MAX_NOTE}자까지 쓸 수 있습니다."
-CANNOT_DISCARD = "저장 중이거나 저장이 끝난 묶음은 버릴 수 없습니다."
+NOT_YOURS = "올린 사람과 관리자만 볼 수 있어요."
+NOTE_TOO_LONG = f"메모는 {intake_lib.MAX_NOTE}자까지 쓸 수 있어요."
+CANNOT_DISCARD = "저장 중이거나 저장이 끝난 묶음은 버릴 수 없어요."
 _ASCII_UNSAFE = re.compile(r'[^\x20-\x7e]|["\\%]')
 
 
@@ -226,7 +226,7 @@ def cards_map(
         header = form.get("header_row", "")
         hdr = int(header) - 1 if str(header).isascii() and str(header).isdecimal() else 0
         if not 0 <= hdr < min(len(rows), cardfile.HEADER_SCAN_ROWS):
-            return again("머리글 줄 번호가 올바르지 않습니다.")
+            return again("머리글 줄 번호가 올바르지 않아요.")
         mapping = cardfile.build_mapping(rows[hdr], {k[len("map_"):]: v for k, v in form.items() if k.startswith("map_") and isinstance(v, str)})
         missing = [cardfile.FIELDS[k] for k in cardfile.REQUIRED if k not in mapping]
         if missing:
@@ -325,7 +325,7 @@ def download(file_id: int, request: Request, user: User = Depends(require_user),
             raise HTTPException(status_code=403, detail=NOT_YOURS)
     path = intake_lib.stored_path(request.app.state.settings, f)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없어요.")
     fallback = _ASCII_UNSAFE.sub("_", f.original_name) or "file"
     return FileResponse(
         path, media_type="application/octet-stream",
@@ -346,12 +346,12 @@ def status(intake_id: int, request: Request, user: User = Depends(require_user),
     if intake is None:  # 그 사이 지워졌다. 조회를 멈추고 목록으로 보낸다.
         if user.role != "admin":  # 남의 묶음과 없는 묶음을 구별할 수 없게 같은 응답을 준다
             raise HTTPException(status_code=403, detail=NOT_YOURS)
-        return Response("올리기 묶음이 없습니다.", headers={"HX-Redirect": "/intake"})
+        return Response("올리기 묶음이 없어요.", headers={"HX-Redirect": "/intake"})
     _ensure_owner(user, intake)
     if intake.status == "analyzing" and intake_lib.finish_failed_analysis(db, intake.id):
         db.refresh(intake)  # 작업이 끝났는데 기록되지 않은 채 남은 묶음을 바로잡았다
     if intake.status != "analyzing":
-        return Response("정리가 끝났습니다.", headers={"HX-Redirect": f"/intake/{intake.id}"})
+        return Response("정리가 끝났어요.", headers={"HX-Redirect": f"/intake/{intake.id}"})
     return render(request, "intake/_status.html", intake=intake, job=intake.job, position=_position(db, intake),
                   intake_files_transcribing=intake_lib.transcribing_file(intake))
 
@@ -381,9 +381,9 @@ def analyze(
     """메모를 고치고 다시 정리한다."""
     intake = get_intake(db, user, intake_id)
     if cardplan.is_cards(intake):
-        raise HTTPException(status_code=400, detail="명함 파일 묶음은 AI 로 정리하지 않습니다. 열을 다시 고르려면 화면의 \"열 다시 고르기\"를 쓰세요.")
+        raise HTTPException(status_code=400, detail="명함 파일 묶음은 AI 로 정리하지 않아요. 열을 다시 고르려면 화면의 \"열 다시 고르기\"를 쓰세요.")
     if intake.status in ("applied", "discarded"):
-        raise HTTPException(status_code=400, detail="이미 끝난 묶음은 다시 정리할 수 없습니다.")
+        raise HTTPException(status_code=400, detail="이미 끝난 묶음은 다시 정리할 수 없어요.")
     if intake.status != "analyzing":
         if note is not None and len(note.strip()) > intake_lib.MAX_NOTE:
             return detail_page(request, user, intake, db, notice=NOTE_TOO_LONG, status_code=400, note_value=note)

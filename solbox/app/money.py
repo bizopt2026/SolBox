@@ -12,7 +12,7 @@ _EOK, _MAN = 100_000_000, 10_000
 
 
 AMOUNT_MAX = Decimal(10) ** 16  # 1경 원. 이보다 큰 예상 금액은 입력 실수로 본다 (SQLite 정수 한도 약 922경 안)
-AMOUNT_TOO_BIG = "금액이 너무 큽니다. 1경 원보다 작게 적어 주세요 (예: 3억, 5000만)."
+AMOUNT_TOO_BIG = "금액이 너무 커요. 1경 원보다 작게 적어 주세요 (예: 3억, 5000만)."
 
 
 def parse_amount(text: str | None) -> int | None:

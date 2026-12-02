@@ -81,7 +81,7 @@ def test_no_topics_skips_slot_silently_and_catches_up_later(app, db, caplog, mon
     with caplog.at_level("WARNING", logger="app.scheduler"):
         assert tick(app, now) == []
         assert tick(app, now + timedelta(minutes=1)) == []
-    assert len([r for r in caplog.records if "주제가 없습니다" in r.getMessage()]) == 1  # 예정 시각당 한 번
+    assert len([r for r in caplog.records if "주제가 없어요" in r.getMessage()]) == 1  # 예정 시각당 한 번
     assert db.query(ResearchRun).count() == 0  # 빈 실패 실행을 만들지 않는다
     old_topics(db, created=datetime(2026, 11, 15, 9, 0))  # 슬롯 전에 있던 주제가 나중에 보이게 된 경우만 따라잡는다
     assert tick(app, now + timedelta(minutes=2)) == ["research"]

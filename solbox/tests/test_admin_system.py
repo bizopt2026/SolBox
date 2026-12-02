@@ -9,7 +9,7 @@ from app.research import get_schedule
 
 
 def test_system_page(admin_client, user_client, db, settings):
-    assert "이 서버에서는 자동 조사가 돌지 않습니다" in admin_client.get("/admin/system").text, "시험 서버는 scheduler_enabled = false (베타 서버처럼)"
+    assert "이 서버에서는 자동 조사가 돌지 않아요" in admin_client.get("/admin/system").text, "시험 서버는 scheduler_enabled = false (베타 서버처럼)"
     settings.scheduler_enabled = True  # 예약 작업이 도는 서버: 다음 조사 시각 (스레드는 시작할 때만 띄우므로 여기서 켜도 돌지 않는다)
     r = admin_client.get("/admin/system")
     assert r.status_code == 200
@@ -32,7 +32,7 @@ def test_system_page_counts_jobs_and_last_error(admin_client, db):
     db.commit()
     text = admin_client.get("/admin/system").text
     assert "대기 2건" in text and "진행 1건" in text
-    assert "Claude 로그인이 필요합니다" in text
+    assert "Claude 로그인이 필요해요" in text
 
 
 def test_ai_check_job_runs_without_tools(app, admin_client, db, settings, fake_claude):
@@ -51,7 +51,7 @@ def test_ai_check_failure_shows_korean_error(app, admin_client, settings, fake_c
     process_next(app.state.session_factory, app.state.runner, settings)
     text = admin_client.get("/admin/system").text
     assert "AI 연결 정상" not in text
-    assert "Claude 로그인이 필요합니다" in text
+    assert "Claude 로그인이 필요해요" in text
 
 
 def test_ai_check_empty_answer_is_a_failure(app, admin_client, settings, fake_claude):
@@ -91,7 +91,7 @@ def test_manual_backup_database_error_shows_message(admin_client, monkeypatch):
     monkeypatch.setattr(backup, "run_backup", boom)
     r = admin_client.post("/admin/system/backup", follow_redirects=False)
     assert r.status_code != 303 and r.status_code < 500
-    assert "백업하지 못했습니다" in r.text and "database is locked" in r.text
+    assert "백업하지 못했어요" in r.text and "database is locked" in r.text
 
 
 def test_log_file_written(settings):

@@ -24,18 +24,18 @@ def verify_password(pw: str, hashed: str) -> bool:
 
 
 MIN_PASSWORD_LENGTH = 8
-PASSWORD_RULE = f"{MIN_PASSWORD_LENGTH}자 이상이어야 하고, 아이디와 같거나 같은 글자 하나로만 되어 있으면 안 됩니다."
+PASSWORD_RULE = f"{MIN_PASSWORD_LENGTH}자 이상이어야 하고, 아이디와 같거나 같은 글자 하나로만 되어 있으면 안 돼요."
 
 
 def password_problem(password: str, username: str = "") -> str | None:
     """새 비밀번호가 규칙에 맞지 않으면 화면에 보일 한국어 문구, 맞으면 None. 규칙: 8자 이상, 아이디와 같지 않음, 한 글자만 되풀이하지 않음.
     규칙은 새로 정할 때만 본다 (관리자가 만들거나 다시 정할 때, 직원이 바꿀 때). 옛 짧은 비밀번호로도 로그인은 계속 된다."""
     if len(password) < MIN_PASSWORD_LENGTH:
-        return f"비밀번호는 {MIN_PASSWORD_LENGTH}자 이상이어야 합니다."
+        return f"비밀번호는 {MIN_PASSWORD_LENGTH}자 이상이어야 해요."
     if username and password.strip().lower() == username.strip().lower():
-        return "아이디와 같은 비밀번호는 쓸 수 없습니다."
+        return "아이디와 같은 비밀번호는 쓸 수 없어요."
     if len(set(password)) == 1:
-        return "같은 글자 하나로만 된 비밀번호는 쓸 수 없습니다."
+        return "같은 글자 하나로만 된 비밀번호는 쓸 수 없어요."
     return None
 
 
@@ -79,7 +79,7 @@ def require_user(request: Request, user: User = Depends(current_user)) -> User:
 
 def require_admin(user: User = Depends(require_user)) -> User:
     if user.role != "admin":
-        raise HTTPException(status_code=403, detail="관리자만 사용할 수 있습니다.")
+        raise HTTPException(status_code=403, detail="관리자만 사용할 수 있어요.")
     return user
 
 
@@ -89,4 +89,4 @@ def can_delete(user: User, obj) -> bool:
 
 def ensure_can_delete(user: User, obj) -> None:
     if not can_delete(user, obj):
-        raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있습니다.")
+        raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있어요.")

@@ -68,14 +68,14 @@ def _copy_database(src_path: Path, dst_path: Path) -> None:
 def run_backup(settings: Settings, now: datetime | None = None) -> Path:
     now = now or datetime.now()
     if not settings.db_path.is_file():
-        raise FileNotFoundError(f"데이터베이스 파일이 없습니다: {settings.db_path}")
+        raise FileNotFoundError(f"데이터베이스 파일이 없어요: {settings.db_path}")
     backup_dir = settings.backup_dir
     backup_dir.mkdir(parents=True, exist_ok=True)
     _remove_stale_partials(backup_dir, now)
     name = now.strftime(STAMP_FORMAT)
     final = backup_dir / name
     if final.exists():
-        raise FileExistsError(f"같은 시각의 백업이 이미 있습니다: {final}")
+        raise FileExistsError(f"같은 시각의 백업이 이미 있어요: {final}")
     partial = backup_dir / f"{name}.partial"
     if partial.exists():
         shutil.rmtree(partial)
@@ -101,7 +101,7 @@ def run_backup(settings: Settings, now: datetime | None = None) -> Path:
     try:
         prune(backup_dir, settings.backup_keep_days, now)
     except OSError:
-        log.exception("오래된 백업을 정리하지 못했습니다")  # 백업 자체는 끝났다
+        log.exception("오래된 백업을 정리하지 못했어요")  # 백업 자체는 끝났다
     return final
 
 
@@ -120,7 +120,7 @@ def prune(backup_dir: Path, keep_days: int, now: datetime) -> list[Path]:
             try:
                 shutil.rmtree(p)
             except OSError:
-                log.warning("오래된 백업을 지우지 못했습니다: %s", p, exc_info=True)  # 나머지는 계속 지운다
+                log.warning("오래된 백업을 지우지 못했어요: %s", p, exc_info=True)  # 나머지는 계속 지운다
                 continue
             removed.append(p)
     return removed
@@ -130,11 +130,11 @@ def verify(backup_path: Path) -> list[str]:
     """문제 목록. 없으면 []."""
     backup_path = Path(backup_path)
     if not backup_path.is_dir():
-        return [f"백업 폴더가 없습니다: {backup_path}"]
+        return [f"백업 폴더가 없어요: {backup_path}"]
     problems: list[str] = []
     db_file = backup_path / "app.db"
     if not db_file.is_file():
-        problems.append("app.db 가 없습니다.")
+        problems.append("app.db 가 없어요.")
     else:
         try:
             conn = open_readonly(db_file)
@@ -145,18 +145,18 @@ def verify(backup_path: Path) -> list[str]:
             if result != ["ok"]:
                 problems.append("app.db 점검 실패: " + "; ".join(map(str, result[:3])))
         except sqlite3.Error as e:
-            problems.append(f"app.db 를 열 수 없습니다: {e}")
+            problems.append(f"app.db 를 열 수 없어요: {e}")
     meta_file = backup_path / "backup.json"
     if not meta_file.is_file():
-        problems.append("backup.json 이 없습니다.")
+        problems.append("backup.json 이 없어요.")
     else:
         try:
             expected = json.loads(meta_file.read_text(encoding="utf-8"))["files"]
             actual = sum(_count_files(backup_path / f) for f in _COPIED_FOLDERS if (backup_path / f).is_dir())
             if actual != expected:
-                problems.append(f"파일 수가 맞지 않습니다: 기록 {expected}개, 실제 {actual}개")
+                problems.append(f"파일 수가 맞지 않아요: 기록 {expected}개, 실제 {actual}개")
         except (OSError, ValueError, KeyError, TypeError):
-            problems.append("backup.json 을 읽을 수 없습니다.")
+            problems.append("backup.json 을 읽을 수 없어요.")
     return problems
 
 

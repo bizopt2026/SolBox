@@ -168,7 +168,7 @@ def test_briefing_bad_output_and_failure_card(app, user_client, db, settings, fa
     db.expire_all()
     assert db.get(AIJob, job.id).status == "failed" and db.get(DeptOpportunityImport, imp.id).briefing is None
     page = user_client.get("/dept-opportunities").text
-    assert "브리핑을 만들지 못했습니다" in page and "다시 만들기" in page
+    assert "브리핑을 만들지 못했어요" in page and "다시 만들기" in page
     r = user_client.post(f"/dept-opportunities/imports/{imp.id}/briefing", follow_redirects=False)
     assert "notice=dept_briefing_started" in nloc(r)
     db.expire_all()

@@ -85,7 +85,7 @@ def _upload(request: Request, db: Session, mirror: KnowledgeMirror, user: User, 
     if same:
         notice += f"이미 같은 내용의 자료가 있어 건너뛴 파일: {', '.join(same)}. "
     if busy:
-        notice += f"다른 저장과 겹쳐 저장하지 못한 파일: {', '.join(busy)} (앞의 파일은 저장했습니다. 이 파일만 다시 올려 주세요). "
+        notice += f"다른 저장과 겹쳐 저장하지 못한 파일: {', '.join(busy)} (앞의 파일은 저장했어요. 이 파일만 다시 올려 주세요). "
     if skipped:
         notice += f"크기 제한({max_mb}MB)을 넘어 건너뛴 파일: {', '.join(skipped)}"
     if notice:
@@ -120,7 +120,7 @@ def download(file_id: int, request: Request, user: User = Depends(require_user),
     f = get_or_404(db, WorkspaceFile, file_id)
     path = workspace_file_path(request.app.state.settings, f)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="파일을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="파일을 찾을 수 없어요.")
     return FileResponse(path, media_type="application/octet-stream",
                         headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(f.original_name)})
 

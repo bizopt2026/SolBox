@@ -32,7 +32,7 @@ router = APIRouter(prefix="/dept-opportunities", dependencies=[Depends(require_u
 solution_router = APIRouter(dependencies=[Depends(require_user)])  # 솔루션 상세에서 들어오는 AI ② (솔루션 라우터는 건드리지 않는다)
 
 NO_FILE = "엑셀 파일을 골라 주세요."
-TOO_BIG = "파일이 너무 큽니다 (최대 {mb}MB)."
+TOO_BIG = "파일이 너무 커요 (최대 {mb}MB)."
 HISTORY_SHOWN = 10
 
 
@@ -288,9 +288,9 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
 
 
 # ---- 상세·수정·업셀링 후보·고객 잇기 ----
-NO_SOLUTION = ui.FieldError("업셀링 후보로 붙일 솔루션을 고르세요. 보류 솔루션은 고를 수 없어요.", "solution_id")
+NO_SOLUTION = ui.FieldError("업셀링 후보로 붙일 솔루션을 골라 주세요. 보류 솔루션은 고를 수 없어요.", "solution_id")
 NO_CUSTOMER = "고객을 찾을 수 없어요. 목록에서 다시 골라 주세요."
-BAD_REVIEW = ui.FieldError("검토 상태를 목록에서 고르세요.", "review_status")
+BAD_REVIEW = ui.FieldError("검토 상태를 목록에서 골라 주세요.", "review_status")
 
 
 def _get(db: Session, dept_id: int) -> DeptOpportunity:

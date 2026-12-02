@@ -123,14 +123,14 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{page}"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}")
     html = user_client.get(r.headers["location"]).text
-    assert "완료로 표시했습니다" in html and "견적 보내기" in html
+    assert "완료로 표시했어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
     # 되돌리기는 같은 토글: 다시 남은 일이 된다
     r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert "다시 남은 일로 표시했습니다" in user_client.get(r2.headers["location"]).text
+    assert "다시 남은 일로 표시했어요" in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_has_no_notice_param(user_client, db):
@@ -311,7 +311,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     html = user_client.get(f"/{path}/{obj.id}").text
     main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
     if path in ("customers", "partners", "projects"):
-        assert "card stack main-rel" in main and "head-actions" in main
+        assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in main
     assert "아직 입력하지 않은 항목" not in main or "· <a href" in main
 
@@ -354,7 +354,7 @@ def test_field_error_names_its_field_and_falls_back_to_text():
     from app import ui
 
     assert ui.error_field(ui.FieldError("아무 말이나", "partner_id")) == "partner_id"
-    assert ui.error_field("이름을 입력하세요.") == "name"  # 글에서 짐작하는 옛 방식은 대체 수단으로 남는다
+    assert ui.error_field("이름을 입력해 주세요.") == "name"  # 글에서 짐작하는 옛 방식은 대체 수단으로 남는다
     assert ui.error_field("모르는 글") is None and ui.error_field(None) is None
     assert ui.FieldError("가나", "x") == "가나" and str(ui.FieldError("가나", "x")) == "가나"
 

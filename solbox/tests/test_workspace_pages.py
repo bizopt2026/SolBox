@@ -21,7 +21,7 @@ def _rev(client, url):
 
 def test_strategy_create_detail_edit_delete(user_client, db):
     r = user_client.post("/strategies", data={"title": "", "_tok": _tok(user_client, "/strategies/new")})
-    assert r.status_code == 400 and "제목을 입력하세요" in r.text
+    assert r.status_code == 400 and "제목을 입력해 주세요" in r.text
     r = user_client.post("/strategies", data={"title": "공공 에너지 우선", "consensus": "지자체 우선", "status": "agreed",
                                               "_tok": _tok(user_client, "/strategies/new")}, follow_redirects=False)
     assert r.status_code == 303

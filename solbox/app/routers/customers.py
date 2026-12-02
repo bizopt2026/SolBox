@@ -23,10 +23,10 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/customers")
 FIELDS = ("name", "aliases", "industry", "contact", "memo")
-HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 삭제할 수 없습니다. 프로젝트를 먼저 삭제해 주세요."
+HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 삭제할 수 없어요. 프로젝트를 먼저 삭제해 주세요."
 
 
-HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없습니다."
+HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없어요."
 HAS_OPPORTUNITIES = opps.HAS_OPPORTUNITIES
 
 
@@ -56,7 +56,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
         request, "customers/detail.html", status_code=400 if error else 200,
         customer=customer, **relations.page_related(db, customer, user),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
-        history=contact_history.history(db, customer),
+        history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_line=_contact_line(db, customer, today()), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),
     )
 
@@ -86,8 +86,9 @@ def list_customers(
 
 
 @router.get("/new")
-def new_form(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    return _form_page(request, db, {**{f: "" for f in FIELDS}, "partner_id": ""})
+def new_form(request: Request, name: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    # ?name= 은 검색에서 결과가 없을 때의 "'…'로 새로 만들기" (UX 2026-12-02 F18): 이름 칸만 미리 채운다
+    return _form_page(request, db, {**{f: "" for f in FIELDS}, "partner_id": "", "name": name.strip()[:200]})
 
 
 @router.post("")

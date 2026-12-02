@@ -240,7 +240,7 @@ def test_g9_chat_409_shows_one_note_and_keeps_text(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/chat", data={"message": "공조만 하자"})
     assert r.status_code == 409
     assert r.text.count('class="notice ai-down"') == 1
-    assert "시작하지 못했습니다" not in r.text
+    assert "시작하지 못했어요" not in r.text
     assert "공조만 하자" in r.text
 
 

@@ -48,7 +48,7 @@ def test_switching_direction_clears_outline_and_deck(app, user_client, db, setti
     assert "새 질문" in outline_prompt and "옛날 질문" not in outline_prompt
     # 화면에는 이전 대화가 구분선과 함께 남는다
     html = user_client.get(f"/proposals/{p.id}").text
-    assert "이전 방향에서 나눈 대화 (새 방향에는 반영되지 않습니다)" in html and "옛날 질문" in html
+    assert "이전 방향에서 나눈 대화 (새 방향에는 반영되지 않아요)" in html and "옛날 질문" in html
 
 
 def test_reselecting_same_direction_keeps_everything(user_client, db, settings):
@@ -71,7 +71,7 @@ def test_regeneration_clears_outline_and_deck(app, user_client, db, settings, fa
 def test_confirm_only_when_outline_exists(user_client, db, settings):
     p = outlined_proposal(db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    assert html.count("방향을 바꾸면 만들어 둔 구성안과 제안서가 지워집니다. 계속할까요?") == 2  # 다른 방향 카드 + 다시 만들기
+    assert html.count("방향을 바꾸면 만들어 둔 구성안과 제안서가 지워져요. 계속할까요?") == 2  # 다른 방향 카드 + 다시 만들기
     p.outline = None
     db.commit()
     assert "방향을 바꾸면" not in user_client.get(f"/proposals/{p.id}").text

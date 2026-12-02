@@ -32,9 +32,9 @@ INT_FIELDS = ("progress", "amount", "won_amount")
 DATE_FIELDS = ("expected_date", "won_date", "source_updated")
 SOURCE_FIELDS = tuple(f for f in HEADER_MAP.values() if f != "code") + ("status_bucket",)  # 엑셀이 덮어쓰는 칸
 
-MSG_XLS = "옛 엑셀(.xls) 파일입니다. 엑셀에서 .xlsx 로 저장한 뒤 올려 주세요."
-MSG_DRM = "엑셀을 열 수 없습니다. 문서보안(DRM)이 걸려 있으면 문서보안을 푼 뒤 올려 주세요."
-MSG_NOT_PIPELINE = "이 파일은 영업기회 엑셀이 아닙니다. 'SAP 영업기회' 파일(영업기회 관리코드 열이 있는 것)을 올려 주세요."
+MSG_XLS = "옛 엑셀(.xls) 파일이에요. 엑셀에서 .xlsx 로 저장한 뒤 올려 주세요."
+MSG_DRM = "엑셀을 열 수 없어요. 문서보안(DRM)이 걸려 있으면 문서보안을 푼 뒤 올려 주세요."
+MSG_NOT_PIPELINE = "이 파일은 영업기회 엑셀이 아니에요. 'SAP 영업기회' 파일(영업기회 관리코드 열이 있는 것)을 올려 주세요."
 
 
 class DeptImportError(ValueError):
@@ -437,7 +437,7 @@ MATERIAL_MAX = 80  # 솔루션 재료 상한 (보류가 아닌 것, 넘으면 �
 BATCH_MAX = 30  # 목록 "미검토 건 AI 추천" 한 번의 상한
 SUGGEST_MAX = 3  # 건마다 추천 수 상한
 UPSELL_KIND = "dept_opp_upsell"
-NO_SOLUTIONS = "추천할 솔루션이 없습니다 (보류가 아닌 솔루션이 하나도 없어요)."
+NO_SOLUTIONS = "추천할 솔루션이 없어요 (보류가 아닌 솔루션이 하나도 없어요)."
 
 
 def solution_material(db: Session) -> list[Solution]:
@@ -607,7 +607,7 @@ def start_upsell(db: Session, rows: list[DeptOpportunity], user_id: int | None) 
 REVERSE_KIND = "dept_opp_for_solution"
 REVERSE_MAX = 10  # 결과 상한
 REVERSE_MATERIAL_MAX = 600  # 보내는 영업기회 상한 (금액 큰 순)
-NO_DEPT_OPPS = "찾아볼 사업부 영업기회가 없습니다 (영업중이고 엑셀에 있는 건 중 이 솔루션이 아직 후보가 아닌 건이 하나도 없어요)."
+NO_DEPT_OPPS = "찾아볼 사업부 영업기회가 없어요 (영업중이고 엑셀에 있는 건 중 이 솔루션이 아직 후보가 아닌 건이 하나도 없어요)."
 
 
 def reverse_material(db: Session, solution_id: int) -> list[DeptOpportunity]:
@@ -694,7 +694,7 @@ BRIEFING_MATERIAL_MAX = 150  # 보내는 영업기회 상한 (금액 큰 순)
 BRIEFING_PICKS_MAX = 5
 BRIEFING_WATCH_MAX = 3
 BRIEFING_SOLUTIONS_MAX = 3  # pick 하나의 솔루션 수 상한
-NO_BRIEFING_MATERIAL = "브리핑할 건이 없습니다 (이번 가져오기에서 새로 생기거나 금액·상태·예상수주일이 바뀐 영업중 건이 없어요)."
+NO_BRIEFING_MATERIAL = "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 금액·상태·예상수주일이 바뀐 영업중 건이 없어요)."
 BRIEFING_FIELD_NAMES = {"amount": "금액", "status_bucket": "상태", "expected_date": "예상수주일"}
 
 
@@ -832,8 +832,8 @@ THEME_MAX = 15
 THEME_KEYWORDS_MAX = 5
 THEME_REPS = 3  # 카드의 대표 건 수
 THEME_RUNS_SHOWN = 10
-NO_THEME_MATERIAL = "테마를 찾을 건이 없습니다 (영업중이고 엑셀에 있는 건이 하나도 없어요)."
-NO_THEMES = "AI 가 쓸 수 있는 테마를 내지 못했습니다."
+NO_THEME_MATERIAL = "테마를 찾을 건이 없어요 (영업중이고 엑셀에 있는 건이 하나도 없어요)."
+NO_THEMES = "AI 가 쓸 수 있는 테마를 내지 못했어요."
 
 
 def _open_active():

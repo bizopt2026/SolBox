@@ -48,7 +48,7 @@ def test_slide_count_out_of_range_fails(app, user_client, db, settings, fake_cla
     _run(app, settings)
     db.refresh(p)
     assert p.outline is None and p.status == "refining"
-    assert p.active_job.status == "failed" and p.active_job.error == "슬라이드 수가 범위를 벗어났습니다."
+    assert p.active_job.status == "failed" and p.active_job.error == "슬라이드 수가 범위를 벗어났어요."
 
 
 def test_clean_outline_rules(tmp_path):

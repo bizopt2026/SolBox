@@ -70,7 +70,7 @@ def test_match_mentions_case_insensitive_and_new(db):
 
 
 def test_bad_output_retried_once_then_ok(app, db, settings, fake_claude):
-    fake_claude.set(mode="ok", result=["죄송합니다 JSON이 아닙니다", _good()])
+    fake_claude.set(mode="ok", result=["죄송해요 JSON이 아니에요", _good()])
     job = enqueue(db, "activity_structure", {"raw_text": "x"}, None)
     _run(app, settings)
     db.refresh(job)
@@ -153,7 +153,7 @@ def test_draft_page_forbidden_for_other_user(app, user_client, admin_client, db,
 
 def test_draft_requires_memo(user_client):
     r = user_client.post("/activities/draft", data={"raw_text": "  "})
-    assert r.status_code == 400 and "메모를 입력하세요." in r.text
+    assert r.status_code == 400 and "메모를 쓰거나 .txt 파일을 골라 주세요." in r.text
 
 
 def test_non_draft_job_not_viewable(app, user_client, db):
@@ -235,7 +235,7 @@ def test_draft_page_shows_ambiguous_hint(app, user_client, db, settings, fake_cl
     url = user_client.post("/activities/draft", data={"raw_text": "메모"}, follow_redirects=False).headers["location"]
     _run(app, settings)
     page = user_client.get(url).text
-    assert "여러 항목과 비슷합니다: 한빛병원, 한빛의원" in page
+    assert "여러 항목과 비슷해요: 한빛병원, 한빛의원" in page
     assert f'name="customer_ids" value="{a.id}" checked' not in page and f'name="customer_ids" value="{b.id}" checked' not in page
     assert 'name="new_customers" value="한빛"' not in page
 

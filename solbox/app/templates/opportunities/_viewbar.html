@@ -3,6 +3,6 @@
   <nav class="viewtog" aria-label="보기">
     <a href="/opportunities{{ ('?' ~ view_qs) if view_qs }}"{% if not board %} aria-current="page"{% endif %}>표</a>
     <a href="/opportunities?view=board{{ ('&' ~ view_qs) if view_qs }}"{% if board %} aria-current="page"{% endif %}>보드</a>
+    <a href="/opportunities/analysis"{% if analysis is defined and analysis %} aria-current="page"{% endif %}>분석</a>{# 보기 전환 셋을 한 모양으로 (재비평 F16) #}
   </nav>
-  <a class="button small" href="/opportunities/analysis">분석</a>
 </div>

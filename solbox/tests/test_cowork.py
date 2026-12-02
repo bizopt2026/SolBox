@@ -29,7 +29,7 @@ def _space(db):
 
 def test_new_thread_runs_job_with_context_and_suggestions(app, user_client, db, settings, fake_claude):
     s, item = _space(db)
-    answer = "부지 확정이 먼저입니다. 상태를 진행 중으로 바꾸길 제안해요."
+    answer = "부지 확정이 먼저예요. 상태를 진행 중으로 바꾸길 제안해요."
     sug = [{"kind": "status", "value": "doing", "evidence": "부지 후보 3곳"},
            {"kind": "status", "value": "nope", "evidence": "x"},
            {"kind": "next_step", "value": "과제에는 없는 종류", "evidence": "x"},
@@ -118,7 +118,7 @@ def test_strategy_and_solution_take_no_suggestions():
 def test_empty_and_busy_messages_keep_text(user_client, db):
     s, item = _space(db)
     r = user_client.post(f"/cowork/initiative/{item.id}/threads", data={"message": "  ", "_tok": _tok(user_client, f"/initiatives/{item.id}")})
-    assert r.status_code == 400 and "메시지를 입력하세요" in r.text
+    assert r.status_code == 400 and "메시지를 입력해 주세요" in r.text
     long = "가" * (cowork.MAX_MESSAGE + 1)
     r = user_client.post(f"/cowork/initiative/{item.id}/threads", data={"message": long, "_tok": _tok(user_client, f"/initiatives/{item.id}")})
     assert r.status_code == 400 and long in r.text
@@ -186,7 +186,7 @@ def test_context_caps_files(db, settings):
     db.commit()
     db.refresh(item)
     ctx = cowork.build_context(db, mirror, item)
-    assert len(ctx.files) < cowork.FILES_CAP + 2000 and "잘렸습니다" in ctx.files and "넣지 못했습니다" in ctx.files
+    assert len(ctx.files) < cowork.FILES_CAP + 2000 and "잘렸어요" in ctx.files and "넣지 못했어요" in ctx.files
 
 
 def test_composer_starts_empty(user_client, db):

@@ -15,8 +15,8 @@ from app.security import password_problem, password_version, verify_password
 
 router = APIRouter()
 
-BAD_LOGIN = "아이디 또는 비밀번호가 올바르지 않습니다."
-INACTIVE = "사용이 중지된 계정입니다. 관리자에게 문의하세요."
+BAD_LOGIN = "아이디 또는 비밀번호가 올바르지 않아요."
+INACTIVE = "사용이 중지된 계정이에요. 관리자에게 문의해 주세요."
 
 
 @router.get("/ca.crt")
@@ -27,8 +27,8 @@ def ca_certificate(request: Request):
     ca = Path(certfile).parent / "ca.crt" if certfile else None
     data = ca.read_bytes() if ca is not None and ca.is_file() else b""
     if not data.lstrip().startswith(b"-----BEGIN CERTIFICATE-----") or b"PRIVATE KEY" in data:
-        return render(request, "error.html", status_code=404, message="이 서버에는 내려받을 발급자 인증서(ca.crt)가 없습니다. 관리자가 make-cert 로 인증서를 만들면 생깁니다.",
-                      title="항목을 찾을 수 없습니다", code=404)
+        return render(request, "error.html", status_code=404, message="이 서버에는 내려받을 발급자 인증서(ca.crt)가 없어요. 관리자가 make-cert 로 인증서를 만들면 생겨요.",
+                      title="항목을 찾을 수 없어요", code=404)
     return Response(data, media_type="application/x-x509-ca-cert",
                     headers={"Content-Disposition": 'attachment; filename="solbox-ca.crt"', "Cache-Control": "no-store"})
 

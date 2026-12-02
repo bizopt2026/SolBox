@@ -82,7 +82,7 @@ def test_home_latest_research(user_client, db, settings):
     from tests.conftest import finished_run
 
     assert latest_research(db) is None
-    assert "아직 리서치 결과가 없습니다." in user_client.get("/").text
+    assert "아직 리서치 결과가 없어요." in user_client.get("/").text
     db.add(ResearchRun(trigger="manual", status="running")); db.commit()
     assert latest_research(db) is None  # 진행 중인 실행은 건너뛴다
     run = finished_run(db, settings)
@@ -122,7 +122,9 @@ def test_home_section_order_and_trimmed_research(user_client, db):
     page = user_client.get("/").text
     # UX 개선(2026-11-26): 맨 위 "내 할 일" 띠 → 두 열(왼쪽: 후속 조치·최근 활동, 오른쪽: 올리기·영업기회·제안 건) → 최신 리서치 → 맨 아래 발굴 흐름
     # 올리기 카드(h-up)는 확인 대기·정리 중 묶음이 있을 때만 (UX 2순위 2026-11-27): test_home_upload_card_only_when_bundles_wait
-    heads = [page.index(h) for h in ('aria-label="내 할 일"', 'id="h-fu"', 'id="h-act"', 'id="h-opp"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
+    # UX 2026-12-02 (오늘 할 일 중심): 후속 조치·챙길 영업기회가 위, 나머지(최근 활동·영업기회 단계·제안 건·리서치·발굴 흐름)는 "그 밖의 현황" 접힘 안
+    # 재비평 F2: 영업기회 단계(파이프라인)는 접지 않고 위쪽 옆 칸
+    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-stale"', 'id="h-opp"', 'class="home-more"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
     assert heads == sorted(heads)
     assert "시사점1" in page and "시사점2" not in page
     assert "제안1" in page and "제안2" not in page
@@ -205,3 +207,40 @@ def test_admin_home_lists_only_own_bundles(admin_client, db):
     _bundle(db, make_user(db, "park"), "ready", "남의 묶음")
     page = admin_client.get("/").text
     assert "확인 대기" not in page and "남의 묶음" not in page
+
+
+# UX 2026-12-02: 홈 "오늘 할 일" 중심 — 기한 지남은 카드 머리, 담당 빈 줄은 한 번에 내 할 일로, 영업기회 막대는 금액 기준
+def test_home_overdue_badge_and_bulk_take(user_client, db):
+    a = Activity(raw_text="x", title="회의", date=date.today(), follow_ups=fu_rows(
+        ("자료 보내기", "", (date.today() - timedelta(days=1)).isoformat(), False),
+        ("견적 보내기", "", (date.today() + timedelta(days=1)).isoformat(), False),
+        ("현장 방문", "박과장", (date.today() + timedelta(days=2)).isoformat(), False)))
+    db.add(a); db.commit()
+    page = user_client.get("/").text
+    head = page.split('id="h-fu"')[1].split("</h2>")[0]
+    assert "기한 지남 1" in head
+    bulk = page.split('action="/follow-ups/mine-all"')[1].split("</form>")[0]
+    assert "2건" in bulk and bulk.count('name="ids"') == 2
+    assert page.count('action="/follow-ups/') - page.count("/toggle") == 2, "담당 글이 있는 줄만 줄마다 버튼 + 일괄 버튼 하나"
+    ids = [fu.id for fu in a.follow_ups]
+    r = user_client.post("/follow-ups/mine-all", data={"ids": ids}, headers={"referer": "http://testserver/"}, follow_redirects=False)
+    assert r.status_code == 303 and "notice=fu_mine_all" in r.headers["location"] and r.headers["location"].startswith("/")
+    db.expire_all()
+    owners = {fu.task: (fu.owner, fu.owner_user_id is not None) for fu in a.follow_ups}
+    assert owners["현장 방문"] == ("박과장", False), "담당 글이 있는 줄은 건드리지 않는다"
+    assert owners["자료 보내기"][1] and owners["견적 보내기"][1]
+    r = user_client.post("/follow-ups/mine-all", data={"ids": ids}, follow_redirects=False)
+    assert "notice=fu_mine_none" in r.headers["location"]
+
+
+def test_home_opportunity_bars_follow_amount(user_client, db):
+    from app.models import Customer, Opportunity
+
+    c = Customer(name="한빛")
+    db.add_all([Opportunity(name="큰 건", customer=c, stage="discovery", amount=300_000_000),
+                Opportunity(name="작은 건", customer=c, stage="proposing", amount=100_000_000)])
+    db.commit()
+    page = user_client.get("/").text
+    assert 'width: 100%' in page.split('data-stage="discovery"')[1].split("</a>")[0]
+    assert 'width: 33%' in page.split('data-stage="proposing"')[1].split("</a>")[0]
+    assert "막대는 금액이에요" in page

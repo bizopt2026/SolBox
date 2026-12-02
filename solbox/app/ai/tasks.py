@@ -35,9 +35,9 @@ AFTER_JOB: dict[str, Callable[[Session, dict], None]] = {}
 CLAIM_GUARDS: dict[str, Callable[[Session, dict], bool]] = {}
 
 PROMPT_DIR = Path(__file__).parent / "prompts"
-NO_READABLE_FILES = "텍스트를 읽을 수 있는 자료가 없습니다."
+NO_READABLE_FILES = "텍스트를 읽을 수 있는 자료가 없어요."
 MEMO_OPEN, MEMO_CLOSE = "<<<MEMO", "MEMO>>>"
-BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않습니다. 다시 시도하세요."
+BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않아요. 다시 시도해 주세요."
 
 
 def load_prompt(name: str, **values) -> str:
@@ -261,7 +261,7 @@ class SolutionDraft(BaseModel):
 def _draft_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
     solution = db.get(Solution, input.get("solution_id"))
     if solution is None:
-        raise ClaudeError("unknown", "솔루션을 찾을 수 없습니다.")
+        raise ClaudeError("unknown", "솔루션을 찾을 수 없어요.")
     folder = ontology.mirror_dir("solution_file", solution_id=solution.id)
     texts = settings.knowledge_dir / folder
     if not texts.is_dir() or not any(texts.glob("*.md")):

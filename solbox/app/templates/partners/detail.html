@@ -5,7 +5,7 @@
 {% block content %}
 {% call detail_head(partner.name, "/partners", partner, can_delete, crumbs=ui.crumbs("partner", partner.name),
                sub=((partner.description | first_line(90)) if partner.description else none),
-               primary=("+ " ~ ont.label("solution") ~ " 등록", "/solutions/new?partner_id=" ~ partner.id)) %}{% if user.role == "admin" %}<a class="button" href="/partners/{{ partner.id }}/merge">다른 {{ josa("파트너", "와/과") }} 합치기</a>{% endif %}{% endcall %}
+               primary=("+ " ~ ont.label("solution") ~ " 등록", "/solutions/new?partner_id=" ~ partner.id)) %}{% endcall %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if same_name %}{{ same_name_hint("고객", same_name.name, "/partners/" ~ partner.id ~ "/same-company", "customer_id", same_name.id) }}{% endif %}
 <div class="dgrid">
@@ -18,11 +18,11 @@
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, [("올리기로 " ~ ont.label("solution") ~ " 등록", "/intake/new"), ("명함·연락처 올리기", "/intake/new")], hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    <div class="ai-dock" aria-label="AI">{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
+    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 칸{% if _aig and _aig.blocked %} · {{ _aig.text }} (펼쳐 보기){% endif %}</summary>{# AI 가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
     {% set cw_code, cw_obj, compact = "partner", partner, true %}{% include "cowork/_panel.html" %}
-    </div>
-    {% call meta_card(meta, origin) %}{% if partner.customer %}<dt>같은 회사</dt><dd>고객 <a href="/customers/{{ partner.customer.id }}">{{ partner.customer.name }}</a></dd>{% endif %}{% endcall %}
+    </details>
+    {% call meta_card(meta, origin) %}{% if partner.customer %}<dt>같은 회사</dt><dd>고객 <a href="/customers/{{ partner.customer.id }}">{{ partner.customer.name }}</a></dd>{% endif %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/partners/{{ partner.id }}/merge">다른 {{ josa("파트너", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}
   </aside>
 </div>
 {% endblock %}

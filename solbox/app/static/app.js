@@ -26,9 +26,16 @@
       note.setAttribute("role", "alert");
       big.insertAdjacentElement("afterend", note);
     }
-    note.textContent = "글이 너무 깁니다 (한 칸에 한글 약 30만 자까지). 나누어 저장하거나 .txt 파일로 올려 주세요. 쓴 글은 그대로 있어요.";
+    note.textContent = "글이 너무 길어요 (한 칸에 한글 약 30만 자까지). 나누어 저장하거나 .txt 파일로 올려 주세요. 쓴 글은 그대로 있어요.";
     big.focus();
   }, true);
+
+  // 펼침 상태 기억 (홈 "그 밖의 현황" 등 details[data-remember]): 이 브라우저에만 남긴다. 저장이 막혀도 기본(접힘)으로 동작한다
+  document.querySelectorAll("details[data-remember]").forEach(function (box) {
+    var key = "solbox.open." + box.dataset.remember;
+    try { if (localStorage.getItem(key) === "1") box.open = true; } catch (e) {}
+    box.addEventListener("toggle", function () { try { localStorage.setItem(key, box.open ? "1" : "0"); } catch (e) {} });
+  });
 
   // 휴대폰 "메뉴" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
   document.querySelectorAll("details.m-menu").forEach(function (box) {
@@ -84,6 +91,16 @@
 
   // 전체 검색: "/" 를 누르면 검색칸으로 (입력칸에 글을 쓰는 중에는 그냥 "/" 가 입력된다)
   var globalSearch = document.getElementById("global-search");
+  var suggest = document.getElementById("search-suggest");
+  if (globalSearch && suggest) {  // 미리보기 닫기: Esc, 바깥 누르기, 검색칸 비우기 (UX 2026-12-02 F18)
+    var closeSuggest = function () { suggest.innerHTML = ""; };
+    document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".search")) closeSuggest(); });
+    globalSearch.closest("form").addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && suggest.innerHTML) { e.preventDefault(); closeSuggest(); globalSearch.focus(); }
+      if (e.key === "ArrowDown" && e.target === globalSearch) { var first = suggest.querySelector("a"); if (first) { e.preventDefault(); first.focus(); } }
+    });
+    globalSearch.addEventListener("input", function () { if (!globalSearch.value.trim()) closeSuggest(); });
+  }
   if (globalSearch) {
     document.addEventListener("keydown", function (e) {
       var cmdK = (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K"); // Ctrl+K(⌘K): 입력 중에도 검색칸으로 (UX 개선 2026-11-26)
@@ -97,6 +114,26 @@
       globalSearch.select();
     });
   }
+
+  // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
+  // 줄이 둘 이상일 때만, 첫 열(제목)은 그대로. 스크립트가 없으면 모든 열이 보인다
+  document.querySelectorAll("table.list-table").forEach(function (table) {
+    var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr")).filter(function (tr) { return !tr.closest("details:not([open])") && tr.children.length > 1; });
+    if (rows.length < 2) return;
+    var n = rows[0].children.length;
+    for (var c = 1; c < n; c++) {
+      var empty = rows.every(function (tr) {
+        var td = tr.children[c];
+        return td && td.textContent.trim() === "–" && td.querySelector(".dash-none");
+      });
+      if (!empty) continue;
+      rows.forEach(function (tr) { tr.children[c].hidden = true; });
+      var th = table.querySelectorAll("thead tr > *")[c];
+      if (th) th.hidden = true;
+      var col = table.querySelectorAll("colgroup col")[c];
+      if (col) col.style.display = "none";
+    }
+  });
 
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
   document.querySelectorAll(".picker").forEach(function (box) {
@@ -112,14 +149,64 @@
     filter.addEventListener("keydown", function (e) {
       if (e.key === "Enter") e.preventDefault(); // 걸러 보기에서 Enter 로 폼이 저장되지 않게
     });
-    filter.addEventListener("input", function () {
+    // 항목이 많으면 "찾아서 고르기" (UX 2026-12-02 F11): 빈 검색일 때는 고른 것만 보이고, 이름을 치면 맞는 것이 나온다. "모두 보기"로 전부 펼친다.
+    // 스크립트가 없으면 예전처럼 모든 체크 상자가 보인다
+    var showAll = false;
+    var hint = document.createElement("p");
+    hint.className = "picker-hint muted";
+    var allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "linklike";
+    allBtn.addEventListener("click", function () { showAll = !showAll; apply(); });
+    var list = box.querySelector(".picker-list");
+    list.insertAdjacentElement("afterend", hint);
+    var apply = function () {
       var q = filter.value.trim().toLowerCase();
+      var shown = 0;
       items.forEach(function (l) {
         var name = l.querySelector(".pname");
-        l.hidden = q !== "" && (name ? name.textContent : l.textContent).toLowerCase().indexOf(q) < 0;
+        var input = l.querySelector("input");
+        var hit = (name ? name.textContent : l.textContent).toLowerCase().indexOf(q) >= 0;
+        l.hidden = q !== "" ? !hit : !(showAll || (input && input.checked));
+        if (!l.hidden) shown++;
       });
-    });
+      list.hidden = shown === 0;
+      hint.textContent = q !== "" ? (shown ? "" : "맞는 이름이 없어요. ") : (showAll ? "" : "이름을 입력해 찾아요 (전체 " + items.length + "개). ");
+      allBtn.textContent = showAll ? "고른 것만 보기" : "모두 보기";
+      if (q === "") hint.appendChild(allBtn);
+    };
+    filter.placeholder = "이름을 입력해 찾기";
+    filter.addEventListener("input", apply);
+    box.addEventListener("change", function () { if (filter.value.trim() === "" && !showAll) apply(); });
+    apply();
   });
+
+  // 도움말 (UX 2026-12-02 F21): 주소 조각(#sales 등)의 항목을 펼치고, 찾기 칸은 글이 맞는 항목만 펼쳐 보인다
+  var helpFind = document.getElementById("help-find");
+  if (helpFind) {
+    var howto = Array.prototype.slice.call(document.querySelectorAll(".howto > details"));
+    var openHash = function () {
+      var id = decodeURIComponent((location.hash || "").slice(1));
+      var d = id && document.getElementById(id);
+      if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "start" }); }
+    };
+    openHash();
+    window.addEventListener("hashchange", openHash);
+    helpFind.closest("label").hidden = false;
+    var none = document.getElementById("help-find-none");
+    helpFind.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    helpFind.addEventListener("input", function () {
+      var q = helpFind.value.trim().toLowerCase(), hits = 0;
+      howto.forEach(function (d) {
+        var hit = !q || d.textContent.toLowerCase().indexOf(q) >= 0;
+        d.hidden = !hit;
+        if (q) d.open = hit;
+        if (hit) hits++;
+      });
+      if (none) none.hidden = !(q && hits === 0);
+      if (q && hits) document.getElementById("h-how").scrollIntoView({ block: "start" });
+    });
+  }
 
   // 제안 상세: 주소 조각의 구역을 펼친다
   var bar = document.querySelector(".stepbar ol");

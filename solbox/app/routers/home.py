@@ -68,11 +68,14 @@ def opportunity_bars(db: Session) -> dict:
     amount = {r[0]: r[2] or 0 for r in rows}
     missing = {r[0]: r[1] - r[3] for r in rows}
     codes = (*ontology.OPPORTUNITY_OPEN_STAGES, ontology.OPPORTUNITY_STAGE_WON)
-    top = max((count.get(c, 0) for c in codes), default=0)
-    bars = [{"code": c, "name": ontology.OPPORTUNITY_STAGES[c], "count": count.get(c, 0), "pct": round(100 * count.get(c, 0) / top) if top else 0,
+    # 막대 길이는 금액 기준 (금액이 하나도 없으면 건수 기준). 막대 옆에 금액을 쓰므로 길이가 건수면 "금액이 같다"로 읽힌다 (UX 2026-12-02 F7)
+    by_amount = any(amount.get(c) for c in codes)
+    size = {c: (amount.get(c) or 0) if by_amount else count.get(c, 0) for c in codes}
+    top = max(size.values(), default=0)
+    bars = [{"code": c, "name": ontology.OPPORTUNITY_STAGES[c], "count": count.get(c, 0), "pct": round(100 * size[c] / top) if top else 0,
              "amount": money.format_amount(amount.get(c) or None)} for c in codes]
     open_codes = ontology.OPPORTUNITY_OPEN_STAGES
-    return {"bars": bars, "open": sum(count.get(c, 0) for c in open_codes), "total": sum(count.values()),
+    return {"bars": bars, "by_amount": by_amount, "open": sum(count.get(c, 0) for c in open_codes), "total": sum(count.values()),
             "open_amount": money.format_amount(sum(amount.get(c, 0) for c in open_codes) or None), "open_missing": sum(missing.get(c, 0) for c in open_codes)}
 
 
@@ -154,7 +157,8 @@ def recent_activities(db: Session) -> list[dict]:
 
 
 def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_count: int, now: date) -> list[dict]:
-    """홈 맨 위 "내 할 일" 띠 (UX 개선 2026-11-26): 지금 챙길 것의 건수와 바로 가기. 0 인 칸도 보인다 (할 일이 없다는 것도 정보다).
+    """홈 맨 위 "내 할 일" 띠 (UX 개선 2026-11-26): 지금 챙길 것의 건수와 바로 가기. 화면에는 0 이 아닌 칸만 보인다
+    (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 기한 지난 후속 조치는 후속 조치 카드 머리에도 보인다).
     질의 수는 기록 수와 무관하다 (과제 한 번, AI 제안함, 정렬 판단 두 번)."""
     from app import ai_inbox, alignment
     from app.models import Initiative
@@ -168,7 +172,7 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
         {"key": "initiative", "label": "내 열린 과제", "n": len(mine), "sub": f"기한 지남 {late}" if late else "", "href": "/initiatives?who=mine", "tone": "bad" if late else ""},
         {"key": "stale", "label": "멈춘 내 영업기회", "n": stale["counts"]["mine"], "href": "/opportunities?stale=1&who=mine", "tone": "warn" if stale["counts"]["mine"] else ""},
         {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db), "href": "/ai/inbox", "tone": "brand"},
-        {"key": "align", "label": "방향 밖 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
+        {"key": "align", "label": "사업 방향과 안 맞는 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
         {"key": "intake", "label": "올리기 정리 확인", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
     ]
 
@@ -185,7 +189,7 @@ def summary_sentence(overdue: int, ready: int) -> str:
         parts.append(f"기한이 지난 후속 조치 {overdue}건")
     if ready:
         parts.append(f"확인 대기 {ready}건")
-    return ", ".join(parts) if parts else "지금 처리할 급한 일은 없습니다"
+    return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
 
 
 @router.get("/")
@@ -219,18 +223,25 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
     flow, opp = stage_flow(db, now), opportunity_bars(db)
     recent = recent_activities(db)
     fresh_install = is_fresh_install(db)
+    shown_fu = follow_ups[:FOLLOW_UP_SHOWN]
+    unowned = [f["id"] for f in shown_fu if f["owner_user_id"] is None and not (f["owner"] or "").strip()]
+    from app.activity_rows import owner_matches_name
+
+    # 담당 글이 내 이름인데 계정과 이어지지 않은 줄 (재비평 F3: "담당 김관리"인데 "내 할 일 0"이라 헷갈렸다) — 한 번에 잇기를 권한다
+    same_name = [f["id"] for f in shown_fu if f["owner_user_id"] is None and (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
+    work = my_work(db, user, upcoming_follow_ups(db, now) if mine_only else follow_ups, stale_opportunities(db, user, now, "mine") if view != "mine" else stale,
+                   intake["ready_count"], now)
     return render(
         request, "home.html",
         today=now, date_line=ui.today_line(now), summary=summary_sentence(overdue, intake["ready_count"]), fresh_install=fresh_install,
-        recent=recent, follow_ups=follow_ups[:FOLLOW_UP_SHOWN], fu_tabs=fu_tabs, mine_only=mine_only,
+        recent=recent, follow_ups=shown_fu, fu_tabs=fu_tabs, mine_only=mine_only,
         follow_up_more=max(0, len(follow_ups) - FOLLOW_UP_SHOWN),
         intake=intake, max_files=intake_lib.MAX_FILES,
         max_mb=request.app.state.settings.max_upload_mb, max_note=intake_lib.MAX_NOTE, max_paste=intake_lib.MAX_PASTE,
         transcriber_ready=transcribe.get(request.app.state.settings).available(),
         flow=flow, opp=opp, stale=stale, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
         toggled=fu_lib.toggled_notice(db, fu_toggled) if fu_toggled else None,
-        work=my_work(db, user, upcoming_follow_ups(db, now) if mine_only else follow_ups, stale_opportunities(db, user, now, "mine") if view != "mine" else stale,
-                     intake["ready_count"], now),
+        work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned, same_name=same_name,
     )
 
 

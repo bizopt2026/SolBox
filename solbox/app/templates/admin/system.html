@@ -2,27 +2,32 @@
 {% from "_macros.html" import page_header, ai_attrs, ai_note %}
 {% block title %}시스템{% endblock %}
 {% block content %}
-{{ page_header("시스템", crumbs=[("관리", none), ("시스템", none)], sub="서버 상태와 점검할 것을 한눈에 봅니다. 문제가 있는 줄에는 할 일이 함께 나옵니다.") }}
+{{ page_header("시스템", crumbs=[("관리", none), ("시스템", none)], sub="서버 상태와 점검할 것을 한눈에 봐요. 문제가 있는 줄에는 할 일이 함께 나와요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if fresh_backup and last_backup %}<p class="notice backup-where" role="status">방금 만든 백업은 <code class="path">{{ last_backup.path }}</code> 에 저장되었습니다.</p>{% endif %}
-{% macro row(label, tone, state, guide=none) %}
-<li class="check-row"><div class="cr-label">{{ label }}</div><div class="cr-body"><span class="badge tone-{{ tone }}">{{ state }}</span><div class="cr-text">{{ caller() }}</div>{% if guide %}<p class="cr-guide muted">{{ guide }}</p>{% endif %}</div></li>
+{% if fresh_backup and last_backup %}<p class="notice backup-where" role="status">방금 만든 백업은 <code class="path">{{ last_backup.path }}</code> 에 저장되었어요.</p>{% endif %}
+{% macro row(label, tone, state, guide=none, id=none) %}
+<li class="check-row"{% if id %} id="{{ id }}"{% endif %}><div class="cr-label">{{ label }}</div><div class="cr-body"><span class="badge tone-{{ tone }}">{{ state }}</span><div class="cr-text">{{ caller() }}</div>{% if guide %}<p class="cr-guide muted">{{ guide }}</p>{% endif %}</div></li>
 {% endmacro %}
+{# 맨 위 요약 (재비평 F13): 손볼 것이 몇 개이고 어디 있는지 #}
+{% set _probs = (checks | selectattr("problem") | list) %}
+{% set _n = (_probs | length) + (0 if last_backup else 1) + (1 if last_failed else 0) %}
+<p class="sys-summary {{ 'is-bad' if _n else 'is-ok' }}" role="status">{% if _n %}<b>확인할 것 {{ _n }}개</b> · {% if not last_backup %}<a href="#row-backup">백업 없음</a>{% if _probs or last_failed %} · {% endif %}{% endif %}{% if last_failed %}<a href="#row-ai-error">최근 AI 오류</a>{% if _probs %} · {% endif %}{% endif %}{% for c in _probs %}<a href="#checks">{{ c.name }}</a>{{ " · " if not loop.last }}{% endfor %}{% else %}<b>모두 정상이에요</b>{% endif %}</p>
 <section class="card stack" aria-label="점검 목록">
   <h2>상태 점검</h2>
   <ul class="check-rows">
     {% call row("버전", "slate", "정보") %}{{ version }}{% endcall %}
     {% call row("데이터 폴더", "slate", "정보") %}<code class="path">{{ data_dir }}</code> ({{ data_size }}){% endcall %}
-    {% call row("최근 백업", "ok" if last_backup else "warn", "정상" if last_backup else "확인 필요", none if last_backup else "아직 백업이 없습니다. 아래 '지금 백업'을 눌러 첫 백업을 만들어 두세요.") %}
+    {% call row("최근 백업", "ok" if last_backup else "warn", "정상" if last_backup else "확인 필요", none if last_backup else "아직 백업이 없어요. 이 줄의 '지금 백업'으로 첫 백업을 만들어 두세요.", id="row-backup") %}
       {% if last_backup %}{{ kdatetime(last_backup.created_at) }} — <code class="path">{{ last_backup.path }}</code>
       {% else %}백업 없음{% endif %}
       <small>백업 폴더: <code class="path">{{ backup_dir }}</code></small>
+      <form method="post" action="/admin/system/backup" class="row-act"><button type="submit" class="small">지금 백업</button></form>
     {% endcall %}
-    {% call row("AI 작업", "warn" if (pending + running) else "ok", "대기 있음" if (pending + running) else "한가함") %}대기 {{ pending }}건, 진행 {{ running }}건{% endcall %}
-    {% call row("다음 조사 예정", "ok" if next_run else "slate", "예약됨" if next_run else "꺼짐", none if next_run else ("이 서버는 설정 파일에서 예약 작업(주간 조사·매일 자동 백업)을 꺼 두었습니다 (scheduler_enabled = false)." if scheduler_off else "자동 조사를 켜려면 '리서치 설정'에서 실행 주기를 켜세요.")) %}
-      {% if next_run %}{{ kdatetime(next_run) }}{% elif scheduler_off %}이 서버에서는 자동 조사가 돌지 않습니다{% else %}주간 조사가 꺼져 있습니다{% endif %}
+    {% call row("AI 작업", "warn" if (pending + running) else "ok", "대기 있음" if (pending + running) else "대기 없음") %}대기 {{ pending }}건, 진행 {{ running }}건{% endcall %}
+    {% call row("다음 조사 예정", "ok" if next_run else "slate", "예약됨" if next_run else "꺼짐", none if next_run else ("이 서버는 설정 파일에서 예약 작업(주간 조사·매일 자동 백업)을 꺼 두었어요 (scheduler_enabled = false)." if scheduler_off else "자동 조사를 켜려면 '리서치 설정'에서 실행 주기를 켜 주세요.")) %}
+      {% if next_run %}{{ kdatetime(next_run) }}{% elif scheduler_off %}이 서버에서는 자동 조사가 돌지 않아요{% else %}주간 조사가 꺼져 있어요{% endif %}
     {% endcall %}
-    {% call row("최근 AI 오류", "bad" if last_failed else "ok", "오류 있음" if last_failed else "없음", "아래 'AI 연결 확인'으로 지금 연결이 되는지 확인해 보세요." if last_failed else none) %}
+    {% call row("최근 AI 오류", "bad" if last_failed else "ok", "오류 있음" if last_failed else "없음", "아래 'AI 연결 확인'으로 지금 연결이 되는지 확인해 보세요." if last_failed else none, id="row-ai-error") %}
       {% if last_failed %}{{ kdatetime(last_failed.finished_at) if last_failed.finished_at else "" }} {{ labels.JOB_KINDS.get(last_failed.kind, last_failed.kind) }}: {{ failed_text }}
       {% else %}없음{% endif %}
     {% endcall %}
@@ -31,12 +36,12 @@
 
 <section class="card stack" aria-label="서버 점검" id="checks">
   <h2>서버 점검</h2>
-  <p class="muted help">명령줄 <code>python -m app.cli check</code> 와 같은 항목입니다. 문제가 있는 줄에는 할 일이 함께 나옵니다.</p>
+  <p class="muted help">명령줄 <code>python -m app.cli check</code> 와 같은 항목이에요. 문제가 있는 줄에는 할 일이 함께 나와요.</p>
   <ul class="check-rows">
-    {% for c in checks %}
+    {% for c in (checks | selectattr("problem") | list) + (checks | rejectattr("problem") | list) %}{# 문제 줄이 먼저 (재비평 F13) #}
     <li class="check-row"{% if c.id %} id="{{ c.id }}"{% endif %}><div class="cr-label">{{ c.name }}</div>
-      <div class="cr-body"><span class="badge tone-{{ 'bad' if c.problem else 'ok' }}">{{ "문제" if c.problem else "정상" }}</span>
-        <div class="cr-text">{% if c.problem %}{{ c.problem }}{% elif c.detail %}{{ c.detail }}{% else %}이상 없음{% endif %}</div>
+      <div class="cr-body">{% set off = not c.problem and c.detail == ont.CHECK_OFF %}{# 꺼 둔 선택 기능은 "정상"이 아니라 중립 "꺼짐" (UX 2026-12-02 F24) #}<span class="badge tone-{{ 'bad' if c.problem else ('slate' if off else 'ok') }}">{{ "문제" if c.problem else ("꺼짐" if off else "정상") }}</span>
+        <div class="cr-text">{% if c.problem %}{{ c.problem }}{% elif off %}설정에서 꺼 두었어요{% elif c.detail %}{{ c.detail }}{% else %}이상 없음{% endif %}</div>
         {% if c.meaning %}<p class="cr-guide muted">{{ c.meaning }}</p>{% endif %}
         {% if c.problem and c.todo %}<p class="cr-guide"><b>할 일</b> {{ c.todo }}</p>{% endif %}
       </div></li>
@@ -49,7 +54,7 @@
 <div class="twocol">
 <section class="card stack">
 <h2>AI 연결 확인</h2>
-<p class="muted help">다른 AI 작업이 진행 중이면 그 작업이 끝난 뒤에 확인합니다.</p>
+<p class="muted help">다른 AI 작업이 진행 중이면 그 작업이 끝난 뒤에 확인해요.</p>
 {% call ai_note(ai_gate(), id="ai-note") %}{% endcall %}
 <form method="post" action="/admin/system/ai-check"><button type="submit"{{ ai_attrs(ai_gate(), "ai-note") }}>AI 연결 확인</button></form>
 {% include "admin/_ai_check.html" %}
@@ -57,8 +62,8 @@
 
 <section class="card stack">
 <h2>백업</h2>
-<p class="muted help">데이터 폴더를 백업 폴더에 복사해 둡니다. {% if scheduler_off %}이 서버는 예약 작업을 꺼 두어 매일 자동 백업이 만들어지지 않으니, 필요할 때 "지금 백업"을 누르세요.{% else %}매일 자동으로도 만들어집니다.{% endif %}</p>
-<form method="post" action="/admin/system/backup"><button type="submit">지금 백업</button></form>
+<p class="muted help">데이터 폴더를 백업 폴더에 복사해 둬요. {% if scheduler_off %}이 서버는 예약 작업을 꺼 두어 매일 자동 백업이 만들어지지 않으니, 필요할 때 "지금 백업"을 눌러 주세요.{% else %}매일 자동으로도 만들어져요.{% endif %}</p>
+<p><a href="#row-backup">맨 위 "최근 백업" 줄의 '지금 백업'</a>으로 바로 만들 수 있어요.</p>
 </section>
 </div>
 {% endblock %}

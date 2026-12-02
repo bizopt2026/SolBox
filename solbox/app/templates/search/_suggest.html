@@ -1,0 +1,14 @@
+{# 위쪽 검색칸 미리보기 (UX 2026-12-02 F18). routers/search.search_suggest 가 그린다. 비었으면 아무것도 그리지 않는다 #}
+{% if result.state in ("found", "none") %}
+<div class="suggest-box" role="region" aria-label="검색 미리보기">
+  {% if rows %}
+  <ul class="suggest-list">
+    {% for i in rows %}<li>{% if i.url %}<a href="{{ i.url }}">{% else %}<span>{% endif %}<span class="sg-kind">{{ i.kind }}</span><span class="sg-label">{{ i.label }}</span>{% if i.sub %}<small class="sg-sub">{{ i.sub }}</small>{% endif %}{% if i.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted sg-none">‘{{ result.q }}’에 맞는 것이 없어요.</p>{% endif %}
+  <div class="sg-foot">
+    {% if result.state == "found" %}<a href="/search?q={{ result.q | urlencode }}">모든 결과 보기</a>{% endif %}
+    {% for label, url in quick %}<a href="{{ url }}">{{ label }}</a>{% endfor %}
+  </div>
+</div>
+{% endif %}

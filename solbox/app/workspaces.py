@@ -10,11 +10,11 @@ from app import ontology, ui
 from app.models import Initiative, Strategy, User, WorkspaceChange
 from app.search import like_pattern
 
-TITLE_REQUIRED = ui.FieldError("제목을 입력하세요.", "title")
-BAD_STATUS = ui.FieldError("알 수 없는 상태입니다.", "status")
-BAD_KIND = ui.FieldError("알 수 없는 종류입니다.", "kind")
-BAD_DATE = ui.FieldError("날짜는 YYYY-MM-DD 형식으로 입력하세요.", "due")
-BAD_PERIOD = ui.FieldError("기간의 끝이 시작보다 빠릅니다.", "period_end")
+TITLE_REQUIRED = ui.FieldError("제목을 입력해 주세요.", "title")
+BAD_STATUS = ui.FieldError("알 수 없는 상태예요.", "status")
+BAD_KIND = ui.FieldError("알 수 없는 종류예요.", "kind")
+BAD_DATE = ui.FieldError("날짜는 YYYY-MM-DD 형식으로 입력해 주세요.", "due")
+BAD_PERIOD = ui.FieldError("기간의 끝이 시작보다 빨라요.", "period_end")
 RECENT_CHANGES = 8  # 상세 화면 옆 카드의 최근 이력 줄 수
 
 

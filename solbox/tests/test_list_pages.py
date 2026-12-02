@@ -16,7 +16,7 @@ def world(db, user_client):
 
 def seg(html):
     nav = re.search(r'<nav class="seg".*?</nav>', html, re.S).group(0)
-    return re.findall(r'<a href="([^"]*)"( aria-current="page")?>([^<]*)<b>(\d+)</b>', nav)
+    return re.findall(r'<a href="([^"]*)"( aria-current="page")?(?: class="is-empty")?>([^<]*)<b>(\d+)</b>', nav)
 
 
 def rows(html):
@@ -38,7 +38,10 @@ def test_tab_counts_equal_list_totals(user_client, world, url, param):
 
 def test_opportunity_tabs_open_is_sum_of_open_stages(user_client, world):
     tabs = {t[2]: int(t[3]) for t in seg(user_client.get("/opportunities").text)}
-    assert tabs["진행 중"] == tabs["발굴"] + tabs["제안 중"] + tabs["협상"]
+    assert "발굴" not in tabs and "수주" in tabs  # 진행 중 세부 단계는 탭이 아니다 (재비평 F16)
+    sub = sum(int(t[3]) for code in ("discovery", "proposing", "negotiating")
+              for t in seg(user_client.get(f"/opportunities?stage={code}").text) if t[1])
+    assert tabs["진행 중"] == sub
 
 
 def test_tab_links_keep_search_and_filters(user_client, world):
@@ -86,11 +89,11 @@ def test_titles_have_secondary_text_and_tags(user_client, world, db):
 
 
 def test_empty_states_variants(user_client, db):
-    for url, text in (("/customers", "아직 등록된 고객이 없습니다."), ("/solutions", "아직 등록된 솔루션이 없습니다.")):
+    for url, text in (("/customers", "아직 등록된 고객이 없어요."), ("/solutions", "아직 등록된 솔루션이 없어요.")):
         html = user_client.get(url).text
         assert text in html and 'class="empty"' in html and "조건 지우기" not in html
         filtered = user_client.get(url + "?q=없는말").text
-        assert "조건에 맞는 항목이 없습니다." in filtered and "조건 지우기" in filtered and 'class="empty"' not in filtered and text not in filtered
+        assert "조건에 맞는 항목이 없어요." in filtered and "조건 지우기" in filtered and 'class="empty"' not in filtered and text not in filtered
     html = user_client.get("/solutions?stage=boxed").text
     assert "조건 지우기" in html and 'href="/solutions"' in html
 
@@ -115,7 +118,7 @@ def test_intake_tabs_and_research_tabs(user_client, db):
     tabs = {t[2]: int(t[3]) for t in seg(user_client.get("/intake").text)}
     assert tabs["전체"] == 3 and tabs["확인 대기"] == 2 and tabs["저장 완료"] == 1
     assert rows(user_client.get("/intake?status=ready").text) == 2
-    assert [t[2] for t in seg(user_client.get("/research").text)][:1] == ["전체"]
+    assert 'class="seg"' not in user_client.get("/research").text  # 모든 구분이 0건이면 탭 줄을 그리지 않는다 (재비평 F18)
 
 
 def test_admin_lists(admin_client, db):

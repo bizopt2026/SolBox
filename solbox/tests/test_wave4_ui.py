@@ -195,7 +195,7 @@ def test_research_run_page_failed_area_has_alert(user_client, db, settings):
     make_research_world(db, settings)
     run = finished_run(db, settings)
     html = user_client.get(f"/research/runs/{run.id}").text
-    assert 'role="alert">조사하지 못했습니다' in html
+    assert 'role="alert">조사하지 못했어요' in html
 
 
 # ---- 로그인·오류 ----
@@ -213,4 +213,4 @@ def test_login_and_error_pages(client, user_client):
 
 def test_system_page_check_rows(admin_client):
     html = admin_client.get("/admin/system").text
-    assert 'class="check-rows"' in html and "확인 필요" in html and "아직 백업이 없습니다" in html
+    assert 'class="check-rows"' in html and "확인 필요" in html and "아직 백업이 없어요" in html

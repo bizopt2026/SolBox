@@ -19,10 +19,10 @@ from app.system import folder_size, format_lines, human_size, run_checks
 
 def create_admin(session_factory, username: str, name: str, password: str) -> None:
     if problem := password_problem(password, username):  # 웹과 같은 비밀번호 규칙 (security.password_problem)
-        raise SystemExit(f"비밀번호가 규칙에 맞지 않아 계정을 만들지 않았습니다: {problem}\n규칙: 비밀번호는 {PASSWORD_RULE}")
+        raise SystemExit(f"비밀번호가 규칙에 맞지 않아 계정을 만들지 않았어요: {problem}\n규칙: 비밀번호는 {PASSWORD_RULE}")
     with session_factory() as db:
         if db.query(User).filter_by(username=username).first():
-            raise SystemExit(f"이미 있는 아이디입니다: {username}")
+            raise SystemExit(f"이미 있는 아이디예요: {username}")
         db.add(User(username=username, name=name, password_hash=hash_password(password), role="admin"))
         db.commit()
 
@@ -31,7 +31,7 @@ def _backup_command(verify_folder: str | None) -> None:
     if verify_folder is not None:
         problems = backup.verify(Path(verify_folder))
         if problems:
-            print("백업에 문제가 있습니다:")
+            print("백업에 문제가 있어요:")
             for p in problems:
                 print(f"- {p}")
             raise SystemExit(1)
@@ -41,8 +41,8 @@ def _backup_command(verify_folder: str | None) -> None:
     try:
         path = backup.run_backup(settings)
     except FileNotFoundError:
-        raise SystemExit(f"데이터베이스 파일이 없습니다: {settings.db_path}") from None
-    print(f"백업했습니다: {path} ({human_size(folder_size(path))})")
+        raise SystemExit(f"데이터베이스 파일이 없어요: {settings.db_path}") from None
+    print(f"백업했어요: {path} ({human_size(folder_size(path))})")
 
 
 def _make_cert_command(hosts: list[str], out: str, overwrite: bool, new_ca: bool = False) -> None:
@@ -50,21 +50,21 @@ def _make_cert_command(hosts: list[str], out: str, overwrite: bool, new_ca: bool
     try:
         crt, key = certs.make_self_signed(Path(out), hosts, overwrite=overwrite, new_ca=new_ca)
     except FileExistsError as e:
-        raise SystemExit(f"이미 있는 파일입니다: {e}\n덮어쓰려면 --overwrite 를 붙이세요.") from None
+        raise SystemExit(f"이미 있는 파일이에요: {e}\n덮어쓰려면 --overwrite 를 붙이세요.") from None
     except ValueError as e:
         raise SystemExit(str(e)) from None
-    print(f"인증서를 만들었습니다: {crt}")
-    print("config.toml 에 아래 두 줄을 넣으세요.")
+    print(f"인증서를 만들었어요: {crt}")
+    print("config.toml 에 아래 두 줄을 넣어 주세요.")
     print(f'ssl_certfile = "{crt.resolve().as_posix()}"')
     print(f'ssl_keyfile = "{key.resolve().as_posix()}"')
     ca = (Path(out) / "ca.crt").resolve()
     if had_ca and not new_ca:
-        print(f"발급자 인증서는 전에 만든 것을 그대로 썼습니다: {ca}")
-        print("이미 이 발급자를 신뢰로 설치한 PC·휴대폰은 다시 설치하지 않아도 됩니다.")
+        print(f"발급자 인증서는 전에 만든 것을 그대로 썼어요: {ca}")
+        print("이미 이 발급자를 신뢰로 설치한 PC·휴대폰은 다시 설치하지 않아도 돼요.")
     else:
-        print(f"직원 PC·휴대폰에는 이 발급자 인증서를 한 번 신뢰로 설치하세요: {ca}")
-        print("(서버가 켜져 있으면 https://<접속 주소>:<포트>/ca.crt 에서도 받을 수 있습니다. 운영가이드 4장)")
-    print(f"서버 인증서 유효기간은 {certs.SERVER_DAYS}일입니다. 만료 전에 --overwrite 로 다시 만드세요 (점검 명령이 60일 전부터 알려 줍니다).")
+        print(f"직원 PC·휴대폰에는 이 발급자 인증서를 한 번 신뢰로 설치해 주세요: {ca}")
+        print("(서버가 켜져 있으면 https://<접속 주소>:<포트>/ca.crt 에서도 받을 수 있어요. 운영가이드 4장)")
+    print(f"서버 인증서 유효기간은 {certs.SERVER_DAYS}일이에요. 만료 전에 --overwrite 로 다시 만들어 주세요 (점검 명령이 60일 전부터 알려 줘요).")
 
 
 def _check_command() -> None:
@@ -73,9 +73,9 @@ def _check_command() -> None:
         print(line)
     problems = sum(1 for _, problem, _ in results if problem is not None)
     if problems:
-        print(f"문제가 {problems}개 있습니다.")
+        print(f"문제가 {problems}개 있어요.")
         raise SystemExit(1)
-    print("모두 정상입니다.")
+    print("모두 정상이에요.")
 
 
 def _configure_console() -> None:
@@ -107,16 +107,16 @@ def _stt_setup_command() -> None:
         print(engine.self_test())
     except transcribe.TranscribeError as e:
         raise SystemExit(_error_text(e)) from None
-    print(f"준비가 끝났습니다. 모델은 {settings.models_dir} 에 있습니다.")
+    print(f"준비가 끝났어요. 모델은 {settings.models_dir} 에 있어요.")
     if settings.transcriber != "faster-whisper":
-        print('받아쓰기를 쓰려면 config.toml 에 transcriber = "faster-whisper" 를 적고 서버를 다시 시작하세요.')
+        print('받아쓰기를 쓰려면 config.toml 에 transcriber = "faster-whisper" 를 적고 서버를 다시 시작해 주세요.')
     print("실제 녹음으로 속도를 보려면: python -m app.cli stt-test <음성 파일>")
 
 
 def _stt_test_command(audio: str) -> None:
     path = Path(audio)
     if not path.is_file():
-        raise SystemExit(f"음성 파일을 찾을 수 없습니다: {path}")
+        raise SystemExit(f"음성 파일을 찾을 수 없어요: {path}")
     settings = load_settings()
     engine = _stt_engine(settings)
     if not engine.available():
@@ -135,7 +135,7 @@ def _stt_test_command(audio: str) -> None:
     except transcribe.TranscribeError as e:
         raise SystemExit(_error_text(e)) from None
     elapsed = time.monotonic() - started
-    print(text or "(받아쓴 글이 없습니다)")
+    print(text or "(받아쓴 글이 없어요)")
     print(f"\n모델: {engine.label()}")
     minutes, seconds = divmod(int(elapsed), 60)
     print("걸린 시간: " + (f"{minutes}분 {seconds}초" if minutes else f"{seconds}초"))
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> None:
         if password is None:
             password = getpass.getpass("비밀번호: ")
             if password != getpass.getpass("비밀번호 확인: "):
-                raise SystemExit("비밀번호가 일치하지 않습니다.")
+                raise SystemExit("비밀번호가 일치하지 않아요.")
 
     settings = load_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -199,10 +199,10 @@ def main(argv: list[str] | None = None) -> None:
         if args.cmd == "rebuild-knowledge":
             with session_factory() as db:
                 KnowledgeMirror(settings.knowledge_dir).rebuild_all(db, settings.uploads_dir)
-            print(f"knowledge 폴더를 다시 만들었습니다: {settings.knowledge_dir}")
+            print(f"knowledge 폴더를 다시 만들었어요: {settings.knowledge_dir}")
         else:
             create_admin(session_factory, args.username, args.name, password)
-            print(f"관리자 계정을 만들었습니다: {args.username}")
+            print(f"관리자 계정을 만들었어요: {args.username}")
     finally:
         engine.dispose()
 

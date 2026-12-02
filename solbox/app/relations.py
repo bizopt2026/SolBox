@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass, field
 from functools import lru_cache
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
@@ -431,6 +432,8 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
             it.done = bool(o.done)
             bits = [f"담당 {o.owner}" if o.owner else "", f"기한 {fmt(o.due)}" if o.due else "", o.activity.title or "(제목 없음)"]
             it.note = " · ".join(b for b in bits if b)
+            if o.due and not o.done and o.due < date.today():  # 지난 기한은 어느 화면에서나 같은 빨간 배지 (UX 2026-12-02 F6: 홈에서만 보였다)
+                it.badge = ("tone-bad", f"{(date.today() - o.due).days}일 지남")
         elif code == "intake":
             it.label = f"올리기 묶음 {o.id}번"
             it.note = ontology.INTAKE_STATUSES.get(o.status, o.status)

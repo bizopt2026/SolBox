@@ -35,11 +35,11 @@ def _parse(path: Path) -> Skill:
     text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     lines = text.split("\n")
     if not lines or lines[0].strip() != "---":
-        raise ValueError("머리말(---)이 없습니다")
+        raise ValueError("머리말(---)이 없어요")
     try:
         end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
     except StopIteration:
-        raise ValueError("머리말이 닫히지 않았습니다") from None
+        raise ValueError("머리말이 닫히지 않았어요") from None
     head: dict[str, str] = {}
     for line in lines[1:end]:
         line = line.split("#", 1)[0].strip()
@@ -47,16 +47,16 @@ def _parse(path: Path) -> Skill:
             continue
         key, sep, value = line.partition(":")
         if not sep:
-            raise ValueError(f"머리말 줄을 읽을 수 없습니다: {line[:40]}")
+            raise ValueError(f"머리말 줄을 읽을 수 없어요: {line[:40]}")
         head[key.strip()] = value.strip()
     missing = [k for k in _REQUIRED if not head.get(k)]
     if missing:
         raise ValueError("머리말에 없는 값: " + ", ".join(missing))
     if head["kind"] not in KINDS:
-        raise ValueError(f"kind 는 {'/'.join(KINDS)} 중 하나여야 합니다")
+        raise ValueError(f"kind 는 {'/'.join(KINDS)} 중 하나여야 해요")
     body = "\n".join(lines[end + 1:]).strip()
     if not body:
-        raise ValueError("본문이 비었습니다")
+        raise ValueError("본문이 비었어요")
     if len(body) > MAX_BODY:
         raise ValueError(f"본문이 {MAX_BODY}자를 넘습니다")
     sections = tuple(x.strip() for x in head.get("sections", "").split("|") if x.strip())
@@ -73,11 +73,11 @@ def load_skills(skill_dir: Path | None = None) -> tuple[list[Skill], list[str]]:
     for path in sorted(folder.glob("*.md")):
         try:
             if not _NAME_RE.match(path.name):
-                raise ValueError("파일 이름은 영문 소문자·숫자·- 만 씁니다")
+                raise ValueError("파일 이름은 영문 소문자·숫자·- 만 써요")
             found.append(_parse(path))
         except (ValueError, OSError, UnicodeDecodeError) as e:
             problems.append(f"{path.name}: {e}")
-            log.warning("작성 지침 파일을 건너뜁니다: %s: %s", path.name, e)
+            log.warning("작성 지침 파일을 건너뛰어요: %s: %s", path.name, e)
     return found, problems
 
 

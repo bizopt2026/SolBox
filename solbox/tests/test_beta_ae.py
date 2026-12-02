@@ -335,7 +335,7 @@ def test_ai_job_bad_output_shows_error_and_empty_result_is_fine(app, admin_clien
     admin_client.post("/admin/duplicates/ai/customer")
     run_job(app, settings)
     page = admin_client.get("/admin/duplicates?tab=customer").text
-    assert "AI 확인을 마치지 못했습니다" in page and "다시 시도" in page
+    assert "AI 확인을 마치지 못했어요" in page and "다시 시도" in page
     fake_claude.set(mode="ok", result='{"pairs": []}')
     admin_client.post("/admin/duplicates/ai/customer")
     run_job(app, settings)

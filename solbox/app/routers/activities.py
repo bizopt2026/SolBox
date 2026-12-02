@@ -40,8 +40,8 @@ from app.security import can_delete, require_user
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
-MEMO_REQUIRED = ui.FieldError("메모를 입력하세요.", "raw_text")
-BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있습니다."
+MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 .txt 파일을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
+BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
 def read_memo(raw_text: str, memo_file: UploadFile | None) -> str:
@@ -308,9 +308,25 @@ def new_form(request: Request, user: User = Depends(require_user), db: Session =
         values = blank_values()
         values["selected"].update(selected)
         return _form_page(request, db, values)
+    return _memo_page(request, db, selected)
+
+
+MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 많으면 칸을 직접 채우기에서 찾는다)
+
+
+def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None) -> Response:
+    """메모 화면(`activities/new.html`): 미리 고른 연결 칩 + 고객을 아직 고르지 않았으면 "고객(선택)" 칸 (UX 2026-12-02 F10: 현장 메모가
+    어느 고객에 붙는지 보이게, AI 가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
     chips = prefill_chips(db, selected)
     manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
-    return render(request, "activities/new.html", error=None, raw_text="", chips=chips, manual_url=manual)
+    customer_options = None
+    if not any(c["param"] == "customer_id" for c in chips):
+        rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
+        if rows:
+            customer_options = [("", "고르지 않음")] + [(cid, name) for cid, name in rows]
+    kw = {"flash": flash} if flash is not None else {}
+    return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
+                  customer_options=customer_options, **kw)
 
 
 @router.post("/raw")
@@ -322,7 +338,7 @@ def save_raw(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return render(request, "activities/new.html", status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
     activity = Activity(
         kind=ontology.ACTIVITY_KIND_DEFAULT, date=date.today(), title=first_line(text), raw_text=text, summary_md="",
         created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL,
@@ -345,9 +361,9 @@ DRAFT_KIND = "activity_structure"
 def _draft_job(db: Session, job_id: int, user: User) -> AIJob:
     job = get_or_404(db, AIJob, job_id)
     if job.kind != DRAFT_KIND:
-        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없어요.")
     if job.requester_id != user.id:
-        raise HTTPException(status_code=403, detail="본인이 요청한 초안만 볼 수 있습니다.")
+        raise HTTPException(status_code=403, detail="본인이 요청한 초안만 볼 수 있어요.")
     return job
 
 
@@ -403,10 +419,7 @@ def _draft_ai_off(request: Request, exc) -> Response:
         return None  # 쓴 글이 없으면 보통의 돌려보내기
     pre = {param: exc.first(param) for param in ontology.ACTIVITY_PREFILL}
     with request.app.state.session_factory() as db:
-        chips = prefill_chips(db, prefill_from(db, pre))
-    manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
-    return render(request, "activities/new.html", status_code=409, error=None, raw_text=exc.first("raw_text"), chips=chips, manual_url=manual,
-                  flash=notices.inline("ai_off", "/activities/new"))
+        return _memo_page(request, db, prefill_from(db, pre), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"))
 
 
 @router.post("/draft", dependencies=[Depends(require_ai_on)])
@@ -418,7 +431,7 @@ def start_draft(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return render(request, "activities/new.html", status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
     prefill = prefill_from(db, pre)
     job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {})}, user.id)
     return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
@@ -452,7 +465,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
 def retry_draft(job_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     job = _draft_job(db, job_id, user)
     if job.status != "failed":
-        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있습니다.")
+        raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있어요.")
     new = enqueue(db, DRAFT_KIND, dict(job.input or {}), user.id, job.priority)
     return RedirectResponse(f"/activities/draft/{new.id}", status_code=303)
 
@@ -502,8 +515,16 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
         select(IntakeFile).where(IntakeFile.target_type == "activity", IntakeFile.target_id == a.id).order_by(IntakeFile.id)
     ))
     bundled = {o.id: o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_({n.opportunity_id for n in a.needs if n.opportunity_id})))}
-    return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals,
-                  origin=origin.view(db, user, a), need_opportunities=bundled,
+    # 아직 묶이지 않은 니즈의 고객에게 진행 중인 영업기회가 있으면 "붙이기"를 먼저 권한다 (UX 2026-12-02 F12: 새로 만들기만 권해 중복이 생겼다). 고객마다 최근 고친 것 하나
+    open_customers = {n.customer_id for n in a.needs if n.customer_id and not n.opportunity_id}
+    attach: dict[int, Opportunity] = {}
+    if open_customers:
+        for o in db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(open_customers), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
+                            .order_by(Opportunity.updated_at.desc(), Opportunity.id.desc())):
+            attach.setdefault(o.customer_id, o)
+    fu_rows = fu_lib.rows(db, [(fu, a) for fu in a.follow_ups], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
+    return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
+                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 
@@ -556,7 +577,7 @@ def toggle_follow_up_by_index(
     """옛 주소: 열려 있던 화면이 순번으로 보내는 요청. 순번은 그 활동 기록 안의 위치(순서)로 행을 찾는다."""
     a = get_or_404(db, Activity, activity_id)
     if not 0 <= index < len(a.follow_ups):
-        raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없어요.")
     return _toggle(db, mirror, a.follow_ups[index], request)
 
 
@@ -577,6 +598,58 @@ def take_follow_up(
     referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
     back = referer.split("?")[0] if referer else f"/activities/{fu.activity_id}"
     return notices.redirect(back, "fu_mine")
+
+
+@follow_up_router.post("/bulk")
+def bulk_follow_ups(
+    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """후속 조치 목록의 "여러 개 고르기" (UX 2026-12-02 F15): done = 고른 남은 일을 완료로, mine = 고른 남은 일의 담당을 나로.
+    끝난 줄은 건드리지 않는다. 고른 것이 없거나 모르는 동작이면 바꾸지 않고 알린다."""
+    back = "/follow-ups"
+    referer = request.headers.get("referer") or ""
+    from urllib.parse import urlsplit
+
+    if urlsplit(referer).path == "/":  # 홈의 "내 할 일로 잇기"
+        back = "/"
+    elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
+        back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=")))
+    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine") else []
+    if not rows:
+        return notices.redirect(back, "fu_bulk_none")
+    name = (user.name or user.username).strip()
+    for fu in rows:
+        if action == "done":
+            fu.done = True
+        else:
+            fu.owner, fu.owner_user_id = name, user.id
+    db.commit()
+    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+        mirror.sync(a)
+    return notices.redirect(back, "fu_bulk_done" if action == "done" else "fu_mine_all")
+
+
+@follow_up_router.post("/mine-all")
+def take_unowned_follow_ups(
+    request: Request, ids: list[int] = Form(default=[]),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """홈 "담당 없는 n건 모두 내 할 일로" (UX 2026-12-02): 화면에 보이던 줄 중 아직 끝나지 않았고 담당 칸이 빈 것만 내 것으로 한다.
+    담당 글이 있는 줄(다른 사람일 수 있다)은 건드리지 않는다."""
+    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:200]), FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None)))) if ids else []
+    rows = [fu for fu in rows if not (fu.owner or "").strip()]
+    name = (user.name or user.username).strip()
+    for fu in rows:
+        fu.owner, fu.owner_user_id = name, user.id
+    db.commit()
+    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+        mirror.sync(a)
+    referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), 0)
+    back = referer.split("?")[0] if referer else "/"
+    return notices.redirect(back, "fu_mine_all" if rows else "fu_mine_none")
 
 
 @follow_up_router.post("/{follow_up_id}/toggle")

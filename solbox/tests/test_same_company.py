@@ -78,7 +78,7 @@ def test_counterpart_already_linked_elsewhere_is_rejected_naming_the_link(user_c
     p1.customer_id = c1.id
     db.commit()
     r = user_client.post(f"/partners/{p2.id}", data={"name": "다른 파트너", "customer_id": str(c1.id)})
-    assert r.status_code == 400 and "이미 연결되어 있습니다" in r.text and "루미텍" in r.text and "한빛병원" in r.text
+    assert r.status_code == 400 and "이미 연결되어 있어요" in r.text and "루미텍" in r.text and "한빛병원" in r.text
     r = user_client.post(f"/customers/{c2.id}", data={"name": "다른 고객", "partner_id": str(p1.id)})
     assert r.status_code == 400 and "루미텍" in r.text and "한빛병원" in r.text
     db.expire_all()
@@ -103,8 +103,8 @@ def test_unknown_counterpart_is_rejected(user_client, db):
 def test_same_name_shows_hint_without_auto_link_and_one_click_links(user_client, db):
     p, c = _pair(db, "한빛 병원", "한빛병원")
     page = user_client.get(f"/partners/{p.id}").text
-    assert "이름이 같은 고객 '한빛병원'이 있습니다" in _text(page) and f'action="/partners/{p.id}/same-company"' in page
-    assert "이름이 같은 파트너 '한빛 병원'이 있습니다" in _text(user_client.get(f"/customers/{c.id}").text)
+    assert "이름이 같은 고객 '한빛병원'이 있어요" in _text(page) and f'action="/partners/{p.id}/same-company"' in page
+    assert "이름이 같은 파트너 '한빛 병원'이 있어요" in _text(user_client.get(f"/customers/{c.id}").text)
     db.refresh(p)
     assert p.customer_id is None  # 자동 연결 없음
     r = user_client.post(f"/partners/{p.id}/same-company", data={"customer_id": str(c.id)}, follow_redirects=False)
@@ -134,7 +134,7 @@ def test_no_hint_when_ambiguous_linked_or_different(user_client, db):
     assert "이름이 같은" not in user_client.get(f"/partners/{p.id}").text
     assert "이름이 같은" not in user_client.get(f"/customers/{c.id}").text
     r = user_client.post(f"/partners/{p.id}/same-company", data={"customer_id": str(c.id)})
-    assert r.status_code == 400 and "이미 연결되어 있습니다" in r.text
+    assert r.status_code == 400 and "이미 연결되어 있어요" in r.text
 
 
 def test_partner_linked_elsewhere_cannot_take_second_link_by_hint_route(user_client, db):
@@ -145,7 +145,7 @@ def test_partner_linked_elsewhere_cannot_take_second_link_by_hint_route(user_cli
     p.customer_id = c.id
     db.commit()
     r = user_client.post(f"/partners/{p.id}/same-company", data={"customer_id": str(c2.id)})
-    assert r.status_code == 400 and "이미 연결되어 있습니다" in r.text
+    assert r.status_code == 400 and "이미 연결되어 있어요" in r.text
     db.refresh(p)
     assert p.customer_id == c.id
 
@@ -237,7 +237,7 @@ def test_intake_created_partner_is_not_auto_linked(app, user_client, db, setting
     assert user_client.post(f"/intake/{it.id}/apply", data=form_from_page(user_client, it), follow_redirects=False).status_code == 303
     p = db.query(Partner).one()
     assert p.customer_id is None and db.query(Customer).count() == 1
-    assert "이름이 같은 고객 '한빛병원'이 있습니다" in _text(user_client.get(f"/partners/{p.id}").text)
+    assert "이름이 같은 고객 '한빛병원'이 있어요" in _text(user_client.get(f"/partners/{p.id}").text)
 
 
 # ---- 올린 파일 대상 정리 (R21) ----

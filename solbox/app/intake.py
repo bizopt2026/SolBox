@@ -37,10 +37,10 @@ MAX_IMAGE_PIXELS = 40_000_000  # 이보다 큰 사진은 열지 않고 읽지 �
 MAX_COPY_NAME_BYTES = 150  # 작업 폴더 사본 이름의 UTF-8 바이트 상한 (파일 시스템 이름 길이 제한 대비)
 MAX_RAW_TEXT = 200_000
 MAX_TAGS = 5
-NO_READABLE = "읽을 수 있는 파일이 없습니다."
+NO_READABLE = "읽을 수 있는 파일이 없어요."
 NOT_PLACED = "정리 대상에 포함되지 않음"
 NO_FILES = "파일을 고르거나 글을 붙여넣어 주세요."
-PASTE_TOO_LONG = f"붙여넣은 글은 {MAX_PASTE:,}자까지 올릴 수 있습니다."
+PASTE_TOO_LONG = f"붙여넣은 글은 {MAX_PASTE:,}자까지 올릴 수 있어요."
 FILE_LIST_NAME = "파일목록.md"
 HINT_MAX_CHARS = 200  # 받아쓰기 힌트(초기 프롬프트) 전체 글자 수: 모델이 읽는 창이 작다
 HINT_NOTE_CHARS = 80
@@ -212,8 +212,8 @@ def create_intake(db: Session, settings: Settings, user: User, note: str,
             f.sha256 = _sha256(stored_path(settings, f))
             accepted += 1
         if not accepted:
-            if empties:  # 고른 파일이 모두 빈 파일이면 "파일을 고르세요" 가 아니라 무엇이 문제인지 알린다
-                raise ValueError(f"빈 파일은 올릴 수 없습니다: {', '.join(empties)}")
+            if empties:  # 고른 파일이 모두 빈 파일이면 "파일을 골라 주세요" 가 아니라 무엇이 문제인지 알린다
+                raise ValueError(f"빈 파일은 올릴 수 없어요: {', '.join(empties)}")
             raise ValueError(NO_FILES)
         db.commit()
     except BaseException:
@@ -311,7 +311,7 @@ def write_transcript_cache(settings: Settings, f: IntakeFile, model: str, text: 
         tmp.replace(path)
     except OSError:
         tmp.unlink(missing_ok=True)
-        log.warning("받아쓴 글을 저장해 두지 못했습니다 (파일 %s)", f.id, exc_info=True)
+        log.warning("받아쓴 글을 저장해 두지 못했어요 (파일 %s)", f.id, exc_info=True)
 
 
 def write_audio_copy(folder: Path, number: int, f: IntakeFile, text: str) -> str:
@@ -422,7 +422,7 @@ def prepare_workdir(settings: Settings, intake: Intake) -> None:
         try:
             _prepare_file(settings, f, number, stored_path(settings, f), folder, transcriber)
         except Exception:  # noqa: BLE001 - 파일 하나가 깨져도 묶음 전체의 준비를 멈추지 않는다
-            log.exception("올리기 묶음 %s 의 파일 %s 사본을 만들지 못했습니다", intake.id, f.id)
+            log.exception("올리기 묶음 %s 의 파일 %s 사본을 만들지 못했어요", intake.id, f.id)
             f.read_status = "failed"
     write_file_list(settings, intake)
     session = object_session(intake)
@@ -858,20 +858,20 @@ def recover(db: Session) -> int:
 # ---- 정리안 확인과 저장 ----
 
 SAVEABLE_KINDS = ontology.INTAKE_SAVEABLE_KINDS  # 정의는 ontology
-NOTHING_TO_SAVE = "저장할 항목이 없습니다."
-APPLY_FAILED = "저장하지 못했습니다. 아무것도 저장되지 않았으니 잠시 후 다시 저장해 주세요. 계속 안 되면 관리자에게 알려 주세요."
-APPLY_INTERRUPTED = "저장하는 도중 서버가 멈췄습니다. 아무것도 저장되지 않았으니 다시 저장해 주세요."
-SAVE_SUPERSEDED = "다른 저장이나 다시 정리가 먼저 시작되어 이 저장은 취소했습니다. 화면을 새로 고쳐 확인해 주세요."
-PLAN_CHANGED = "정리안이 그 사이 바뀌었습니다."
-TARGET_GONE = "대상 솔루션이 삭제되어 자료를 추가하지 못했습니다."
-CONTACT_TARGET_GONE = {"partner": "대상 파트너가 삭제되어 연락처를 추가하지 못했습니다.",
-                       "customer": "대상 고객이 삭제되어 연락처를 추가하지 못했습니다."}
-TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 자료를 추가하지 못했습니다. 대상을 다시 고르세요."
-CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 연락처를 추가하지 못했습니다. 대상을 다시 고르세요."
+NOTHING_TO_SAVE = "저장할 항목이 없어요."
+APPLY_FAILED = "저장하지 못했어요. 아무것도 저장되지 않았으니 잠시 후 다시 저장해 주세요. 계속 안 되면 관리자에게 알려 주세요."
+APPLY_INTERRUPTED = "저장하는 도중 서버가 멈췄어요. 아무것도 저장되지 않았으니 다시 저장해 주세요."
+SAVE_SUPERSEDED = "다른 저장이나 다시 정리가 먼저 시작되어 이 저장은 취소했어요. 화면을 새로 고쳐 확인해 주세요."
+PLAN_CHANGED = "정리안이 그 사이 바뀌었어요."
+TARGET_GONE = "대상 솔루션이 삭제되어 자료를 추가하지 못했어요."
+CONTACT_TARGET_GONE = {"partner": "대상 파트너가 삭제되어 연락처를 추가하지 못했어요.",
+                       "customer": "대상 고객이 삭제되어 연락처를 추가하지 못했어요."}
+TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 자료를 추가하지 못했어요. 대상을 다시 골라 주세요."
+CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 연락처를 추가하지 못했어요. 대상을 다시 골라 주세요."
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"
-NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력하세요."
+NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력해 주세요."
 _FILE_KIND_HINTS = (("intro", ("소개", "intro", "brochure", "카탈로그", "catalog")), ("spec", ("스펙", "spec", "사양", "규격", "datasheet")))
 
 
@@ -1036,11 +1036,11 @@ def item_error(item: dict, v: dict) -> str | None:
     """저장할 수 없는 입력이면 화면에 보일 문구."""
     label = labels.INTAKE_ITEM_KINDS.get(item["kind"], item["kind"])
     if item["kind"] in ("new_partner", "new_customer", "new_solution") and not v["name"].strip():
-        return f"{label}: 이름을 입력하세요."
+        return f"{label}: 이름을 입력해 주세요."
     if item["kind"] == "add_contact" and not any(v[f].strip() for f in USABLE_CONTACT_FIELDS):
         return f"{label}: {NO_CONTACT_FIELD}"
     if item["kind"] == "activity" and not v["raw_text"].strip() and not v["summary_md"].strip():
-        return f"{label}: 메모(원문)나 정리본을 입력하세요."
+        return f"{label}: 메모(원문)나 정리본을 입력해 주세요."
     return None
 
 
@@ -1147,7 +1147,7 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
     elif kind == "add_to_solution":
         number = _digits(v["solution"])
         target = db.get(Solution, number) if number is not None else None
-        b["title"] = target.name if target is not None else "(대상 솔루션을 고르세요)"
+        b["title"] = target.name if target is not None else "(대상 솔루션을 골라 주세요)"
     elif kind == "add_contact":
         number = _digits(v["target"])
         target = db.get(CONTACT_MODELS[item["target_type"]], number) if number is not None else None
@@ -1157,7 +1157,7 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
         current = db.get(CONTACT_MODELS[item["target_type"]], item.get("target_id")) if same_id and item.get("target_id") is not None else None
         b["target_changed"] = bool(current is not None and stored and normalize_name(stored) != normalize_name(current.name))
         b["target_current"] = current.name if b["target_changed"] else ""
-        b["title"] = "(대상을 다시 고르세요)" if b["target_changed"] else target.name if target is not None else "(대상을 고르세요)"
+        b["title"] = "(대상을 다시 골라 주세요)" if b["target_changed"] else target.name if target is not None else "(대상을 골라 주세요)"
         b["line"] = contact_line(v, _item_files(intake, item), date.today())
         b["type_label"] = "파트너" if item["target_type"] == "partner" else "고객"
     elif kind in ("new_customer", "new_partner"):
@@ -1171,7 +1171,7 @@ CARD_KIND_LABELS = {"unplaced": "정리하지 못한 것"}  # 명함 가져오�
 
 
 def plan_summary(intake: Intake) -> str:
-    """정리안 확인 화면 맨 위 한 줄 (저장된 정리안 기준): "파일 7개에서 6건을 제안했습니다 · 새 고객 1 · 솔루션에 자료 추가 2 · …".
+    """정리안 확인 화면 맨 위 한 줄 (저장된 정리안 기준): "파일 7개에서 6건을 제안했어요 · 새 고객 1 · 솔루션에 자료 추가 2 · …".
     종류 이름은 ontology.INTAKE_ITEM_KINDS, 0 건인 종류는 뺀다 (정리하지 못한 파일은 건수에 넣지 않고 종류로만 센다)."""
     items = (intake.plan or {}).get("items", [])
     counts = {kind: sum(1 for it in items if it.get("kind") == kind) for kind in ontology.INTAKE_ITEM_KINDS}
@@ -1179,10 +1179,10 @@ def plan_summary(intake: Intake) -> str:
     if intake.source == "cards":
         unplaced_cards = sum(int(it.get("line_count") or 0) for it in items if it.get("kind") == ontology.INTAKE_ITEM_UNPLACED)
         parts = [f"{CARD_KIND_LABELS.get(kind, ontology.INTAKE_ITEM_KINDS[kind])} {unplaced_cards if kind == ontology.INTAKE_ITEM_UNPLACED else n}" for kind, n in counts.items() if n]
-        head = f"명함 {(intake.plan or {}).get('cards', 0)}장을 읽어 {proposed}건으로 정리했습니다"
+        head = f"명함 {(intake.plan or {}).get('cards', 0)}장을 읽어 {proposed}건으로 정리했어요"
         return " · ".join([head, *parts])
     parts = [f"{ontology.INTAKE_ITEM_KINDS[kind]} {n}" for kind, n in counts.items() if n]
-    return " · ".join([f"파일 {len(intake.files)}개에서 {proposed}건을 제안했습니다", *parts])
+    return " · ".join([f"파일 {len(intake.files)}개에서 {proposed}건을 제안했어요", *parts])
 
 
 def outcome_text(intake: Intake) -> str:
@@ -1253,7 +1253,7 @@ def _release(db: Session, intake_id: int, token: str, message: str) -> None:
             return
         except Exception:  # noqa: BLE001
             db.rollback()
-            log.exception("올리기 묶음 %s 를 확인 대기로 되돌리지 못했습니다 (시도 %s)", intake_id, attempt)
+            log.exception("올리기 묶음 %s 를 확인 대기로 되돌리지 못했어요 (시도 %s)", intake_id, attempt)
 
 
 APPLYING_STALE = timedelta(minutes=5)
@@ -1735,7 +1735,7 @@ def apply(db: Session, settings: Settings, mirror: KnowledgeMirror, intake: Inta
     """확인 화면의 폼 값을 반영해 기록을 만든다. `[{"type", "id", "label"}]` (저장하지 못한 항목은 type "skipped").
 
     항목 종류·번호·파일 번호·솔루션 번호는 저장된 정리안(`intake.plan`)에서만 오고, 폼은 고친 글 값, 제외 표시,
-    연결·대상 선택만 준다 (고른 번호는 실제로 있는 기록일 때만 쓴다). 입력 오류와 "저장할 항목이 없습니다." 는 ValueError,
+    연결·대상 선택만 준다 (고른 번호는 실제로 있는 기록일 때만 쓴다). 입력 오류와 "저장할 항목이 없어요." 는 ValueError,
     확인 대기 상태가 아니거나 다른 요청이 먼저 저장하면 NotReady, 저장 도중 오류는 ApplyFailed (아무것도 남기지 않고 ready 로 돌린다)."""
     if intake.status != "ready":
         raise NotReady

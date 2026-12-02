@@ -19,7 +19,7 @@ from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import BM, Customer, Opportunity, Project, Solution, User
+from app.models import BM, Customer, CustomerNeed, Opportunity, Project, Solution, User
 from app.records import pick
 from app.routers._common import (
     list_filter,
@@ -156,7 +156,10 @@ def list_opportunities(
     open_rows = [o for o in found if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
     open_sum = {"n": len(open_rows), "amount": sum(o.amount or 0 for o in open_rows), "unpriced": sum(1 for o in open_rows if not o.amount)}  # 보이는 목록 중 진행 중 건의 합계 (표 위 한 줄)
     pg = paginate(found, page)
-    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"), *ontology.OPPORTUNITY_STAGES.items()]
+    # 탭은 전체·진행 중·닫힌 단계만 (재비평 F16: 단계 탭 8개가 보드와 같은 정보를 다시 보였다). 진행 중의 세부 단계(발굴·제안 중·협상)는
+    # 그 단계를 보고 있을 때만 탭으로 보인다 (홈의 단계 막대·보드가 그 주소로 연다)
+    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"),
+               *((c, n) for c, n in ontology.OPPORTUNITY_STAGES.items() if c not in ontology.OPPORTUNITY_OPEN_STAGES or c == stage)]
     tabs = ui.seg_tabs(request, "stage", choices, counts, stage, total)
     stale_n = sum(1 for o in found if stale_all.get(o.id))
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("stale", "page", "notice", "nt")]
@@ -249,7 +252,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
     period, team_raw = _analysis_params(db, period, team)
     running, _ = pipeline_tasks.find_jobs(db, period, team_raw)
     if running is None:
-        return Response("끝났습니다.", headers={"HX-Refresh": "true"})
+        return Response("끝났어요.", headers={"HX-Refresh": "true"})
     return render(request, "opportunities/_insight_job.html", job=running, period=period, team_raw=team_raw)
 
 
@@ -310,10 +313,15 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
 
 
 @router.get("/{opportunity_id}/edit")
-def edit_form(opportunity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, opportunity_id)
     form = {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
             "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp)}
+    # 활동 기록의 "영업기회에 붙이기" (UX 2026-12-02 F12): 같은 고객의 아직 묶이지 않은 니즈면 미리 체크해 둔다 (저장해야 묶인다, 틀린 값은 무시)
+    nid = opps.parse_id(need_id)
+    need = db.get(CustomerNeed, nid) if nid is not None else None
+    if need is not None and need.customer_id == opp.customer_id and need.opportunity_id is None and need.id not in form["need_ids"]:
+        form["need_ids"] = [*form["need_ids"], need.id]
     return _form_page(request, db, form, opp)
 
 
@@ -421,7 +429,7 @@ def decide_suggestion(
 ):
     """AI 제안 하나 [반영] (`apply`) 또는 [무시] (`dismiss`). 반영은 이력에 'AI 제안'과 근거를 남긴다."""
     if what not in ("apply", "dismiss"):
-        raise HTTPException(status_code=404, detail="없는 동작입니다.")
+        raise HTTPException(status_code=404, detail="없는 동작이에요.")
     opp = get_or_404(db, Opportunity, opportunity_id)
     code = oai.decide(db, opp, insight_id, sid, user.id, what == "apply")
     db.commit()
@@ -445,7 +453,7 @@ def review_progress(opportunity_id: int, request: Request, user: User = Depends(
     job = oai.pending_job(db, opp.id)
     if job is not None:
         return render(request, "opportunities/_ai_job.html", opp=opp, job=job)
-    return Response("분석이 끝났습니다.", headers={"HX-Refresh": "true"})
+    return Response("분석이 끝났어요.", headers={"HX-Refresh": "true"})
 
 
 @router.post("/{opportunity_id}/checks")
@@ -462,7 +470,7 @@ def toggle_check(
         if changed:
             db.commit()
     except ValueError:
-        raise HTTPException(status_code=400, detail="알 수 없는 확인 항목입니다.") from None
+        raise HTTPException(status_code=400, detail="알 수 없는 확인 항목이에요.") from None
     except IntegrityError:  # 다른 탭이 같은 항목을 방금 켰다: 이미 켜져 있으니 그대로 보인다
         db.rollback()
         changed = False

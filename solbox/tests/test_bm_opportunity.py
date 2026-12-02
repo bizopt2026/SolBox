@@ -161,9 +161,9 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
 def test_create_requires_name_and_existing_customer(user_client, db):
     c = _customer(db)
     r = user_client.post("/opportunities", data={"name": " ", "customer_id": str(c.id)})
-    assert r.status_code == 400 and "이름을 입력하세요." in r.text
+    assert r.status_code == 400 and "이름을 입력해 주세요." in r.text
     r = user_client.post("/opportunities", data={"name": "사업", "customer_id": ""})
-    assert r.status_code == 400 and "고객을 선택하세요." in r.text
+    assert r.status_code == 400 and "고객을 선택해 주세요." in r.text
     r = user_client.post("/opportunities", data={"name": "사업", "customer_id": "999"})
     assert r.status_code == 400
     assert db.query(Opportunity).count() == 0
@@ -235,7 +235,7 @@ def test_unlinked_needs_note_shown_for_same_named_customer(user_client, db):
     c = _customer(db)
     _need(db, c, linked=False)  # 이름 글자만 있는 니즈
     page = user_client.get(f"/opportunities/new?customer_id={c.id}").text
-    assert "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나옵니다" in _text(page)
+    assert "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요" in _text(page)
     other = _customer(db, "다른회사")
     assert "고객에 연결되지 않은" not in _text(user_client.get(f"/opportunities/new?customer_id={other.id}").text)
 
@@ -351,7 +351,7 @@ def test_convert_requires_name(user_client, db):
     o = _opp_via_post(user_client, db, c)
     user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"})
     r = user_client.post(f"/opportunities/{o.id}/convert", data={"mode": "create", "name": " "})
-    assert r.status_code == 400 and "이름을 입력하세요." in r.text and db.query(Project).count() == 0
+    assert r.status_code == 400 and "이름을 입력해 주세요." in r.text and db.query(Project).count() == 0
 
 
 def test_link_existing_project_same_customer_only(user_client, db):
@@ -390,7 +390,7 @@ def test_customer_delete_blocked_by_opportunity(user_client, db):
     db.commit()
     admin = _admin(user_client.app, db)
     r = admin.post(f"/customers/{c.id}/delete")
-    assert r.status_code == 400 and "영업기회" in r.text and "삭제할 수 없습니다" in r.text
+    assert r.status_code == 400 and "영업기회" in r.text and "삭제할 수 없어요" in r.text
     assert db.get(Customer, c.id) is not None
     db.delete(o)
     db.commit()
@@ -504,7 +504,7 @@ def test_bm_delete_blocked_while_followed(user_client, db, settings):
     db.add(p)
     db.commit()
     r = admin.post(f"/bms/{bm.id}/delete")
-    assert r.status_code == 400 and "삭제할 수 없습니다" in r.text and "프로젝트" in r.text
+    assert r.status_code == 400 and "삭제할 수 없어요" in r.text and "프로젝트" in r.text
     assert db.get(BM, bm.id) is not None
     p.bm_id = None
     o = Opportunity(name="기회", customer_id=c.id, bm_id=bm.id)

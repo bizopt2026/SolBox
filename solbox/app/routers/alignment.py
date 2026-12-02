@@ -18,7 +18,7 @@ def _target(db: Session, code: str, target_id: int):
     model = alignment.MODELS.get(code)
     obj = db.get(model, target_id) if model is not None else None
     if obj is None:
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return obj
 
 

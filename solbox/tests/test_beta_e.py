@@ -167,7 +167,7 @@ def test_full_proposal_page_shows_stalled_notice_when_off(app, admin_client, db,
     p.active_job_id = job.id
     db.commit()
     page = admin_client.get(f"/proposals/{p.id}").text  # 처리기 꺼짐(시험 서버 기본)
-    assert "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않습니다" in page
+    assert "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않아요" in page
 
 
 # ---- E5 서버가 AI 시작을 모두 거절한다 (꺼짐) ----
@@ -282,7 +282,7 @@ def test_refusal_goes_back_to_same_screen_and_htmx_gets_header(app, admin_client
     r = admin_client.post("/jobs/1/retry", headers={"referer": "http://evil.example/x"}, follow_redirects=False)
     assert r.headers["location"].startswith("/?notice=ai_off")
     page = admin_client.get(r.headers["location"]).text
-    assert "AI 작업 처리기가 꺼져 있어 시작하지 못했습니다" in page
+    assert "AI 작업 처리기가 꺼져 있어 시작하지 못했어요" in page
 
 
 @pytest.mark.ai_gate
@@ -307,7 +307,7 @@ def test_upload_while_off_keeps_files_and_creates_no_job(app, user_client, db):
     assert it.status == "uploaded" and it.job_id is None and len(it.files) == 1
     assert db.query(AIJob).count() == 0
     page = user_client.get(r.headers["location"]).text
-    assert "정리는 시작하지 않았습니다" in page and "정리 시작" in page
+    assert "정리는 시작하지 않았어요" in page and "정리 시작" in page
 
 
 @pytest.mark.ai_gate
@@ -357,7 +357,7 @@ def test_auth_true_positives(text):
 
 
 @pytest.mark.parametrize("text", [
-    "SSO login 화면은 사내망에서만 열립니다", "the certificate has expired last week",
+    "SSO login 화면은 사내망에서만 열려요", "the certificate has expired last week",
     "build 4010 finished", "The sessions expired by design", "blog login page", "https://x.com/login-help",
 ])
 def test_auth_negatives(text):
@@ -366,7 +366,7 @@ def test_auth_negatives(text):
 
 def test_auth_ignores_normal_answers_in_stdout(settings, fake_claude):
     # 종료 코드 0 인데 JSON 이 아닌 정상 글: 답변 속 "SSO login" 은 로그인 문제가 아니다
-    fake_claude.set(mode="garbage", garbage="SSO login 과 certificate has expired 에 대한 설명입니다", exit_code=0)
+    fake_claude.set(mode="garbage", garbage="SSO login 과 certificate has expired 에 대한 설명이에요", exit_code=0)
     with pytest.raises(ClaudeError) as e:
         ClaudeRunner(settings.claude_cmd, settings.knowledge_dir).run("x")
     assert e.value.kind == "unknown"
@@ -412,18 +412,18 @@ def test_urls_and_ordinary_lines_survive(text):
 from app.proposals import is_author_instruction
 
 AUTHOR_LINES = [  # 옮긴다 (이전 묶음의 목록 + 새 목록)
-    "총액과 견적 유효기간을 함께 제시", "담당자 이름을 함께 기재", "보안 정책을 반드시 명시", "연락처를 추가할 것", "수치를 입력하세요",
-    "금액 확인 필요", "도입 전 네트워크 환경 확인 필요", "절감률 보완 필요", "세부 일정 수정 필요", "자료를 확인하시기 바랍니다", "검토 요망",
+    "총액과 견적 유효기간을 함께 제시", "담당자 이름을 함께 기재", "보안 정책을 반드시 명시", "연락처를 추가할 것", "수치를 입력해 주세요",
+    "금액 확인 필요", "도입 전 네트워크 환경 확인 필요", "절감률 보완 필요", "세부 일정 수정 필요", "자료를 확인하시기 바라요", "검토 요망",
     "[TBD] 비용", "○○", "(○○)", "OOO", "담당자: ○○○", "비용: ○○원", "수치를 기재해 주세요.", "담당자 이름을 기재해 주세요", "일정을 작성할 것",
-    "담당자 이름을 기재해 주세요.", "수치를 기입 바랍니다", "근거 자료를 삽입할 것",
+    "담당자 이름을 기재해 주세요.", "수치를 기입 바라요", "근거 자료를 삽입할 것",
 ]
 CUSTOMER_LINES = [  # 고객에게 보이는 줄로 둔다
-    "많은 관심 바랍니다", "긍정적인 검토 부탁드리며 연락 바랍니다.", "설치·교육 함께 포함", "보안 인증은 반드시 필요한 항목으로 기본 포함",
+    "많은 관심 바라요", "긍정적인 검토 부탁드리며 연락 바라요.", "설치·교육 함께 포함", "보안 인증은 반드시 필요한 항목으로 기본 포함",
     "매월 보고서로 성과를 확인할 것", "24시간 장애 대응 요망", "AI가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력",
     "월간 운영 보고서를 제시", "기존 시스템의 한계를 보완", "계약서에 책임 범위를 명시", "○○시청 도입 사례", "구축 후 3개월간 개선 방안을 제시.",
-    "단계별 로드맵 제시", "현장 사진을 삽입", "견적을 제시합니다", "지금 바로 문의하세요", "반드시 지켜야 할 3가지 약속",
-    "도입 효과를 확인할 수 있습니다", "총액은 1억원이며 견적 유효기간은 30일입니다", "문의 주세요", "제안서 작성 일정", "필요한 자원을 확인합니다",
-    "월 4천만원 수준의 운영비", "단계별 로드맵 제시", "도입 효과를 확인할 수 있습니다",
+    "단계별 로드맵 제시", "현장 사진을 삽입", "견적을 제시해요", "지금 바로 문의해 주세요", "반드시 지켜야 할 3가지 약속",
+    "도입 효과를 확인할 수 있어요", "총액은 1억원이며 견적 유효기간은 30일이에요", "문의 주세요", "제안서 작성 일정", "필요한 자원을 확인해요",
+    "월 4천만원 수준의 운영비", "단계별 로드맵 제시", "도입 효과를 확인할 수 있어요",
 ]
 
 
@@ -485,7 +485,7 @@ def test_lock_timeout_gives_try_again_screen_not_conflict(app, user_client, db):
     finally:
         raw.execute("ROLLBACK")
         raw.close()
-    assert r.status_code == 503 and "잠시 후 다시 시도" in r.text and "다른 곳에서 이 기록이 바뀌었습니다" not in r.text
+    assert r.status_code == 503 and "잠시 후 다시 시도" in r.text and "다른 곳에서 이 기록이 바뀌었어요" not in r.text
     assert "저장하지 않았" in r.text and "data-history-back" in r.text
     db.expire_all()
     assert db.get(Customer, cid).name == "한빛병원"
@@ -504,7 +504,7 @@ def test_stale_write_page_says_not_saved_and_offers_back(user_client, db, monkey
 
     monkeypatch.setattr(guards, "_verify_checks", stale)
     r = user_client.post(f"/customers/{c.id}", data={"name": "바뀐 이름", "_rev": stamp}, follow_redirects=False)
-    assert r.status_code == 409 and "저장하지 않았습니다" in r.text
+    assert r.status_code == 409 and "저장하지 않았어요" in r.text
     assert "data-history-back" in r.text and "쓰던 내용이 그대로 남아 있어요" in r.text
 
 

@@ -35,7 +35,7 @@ class Crash(BaseException):
 class FakeEngine(transcribe.Transcriber):
     def __init__(self):
         self.calls: list[tuple[str, str]] = []  # (저장 파일 이름, hints)
-        self.text = "안녕하세요 통화 내용입니다"
+        self.text = "안녕하세요 통화 내용이에요"
         self.errors: dict[str, BaseException] = {}  # 저장 파일 이름 → 던질 예외 (없으면 `error`)
         self.error: BaseException | None = None
         self.steps = (0.2, 0.6, 1.0)
@@ -320,15 +320,15 @@ def test_audio_only_flow_transcribes_then_plans(app, user_client, db, settings, 
     (f,) = _files(db, it)
     assert (f.read_status, f.read_error) == ("ok", None) and f.progress in (None, 100)
     copy = intake_lib.work_dir(settings, it) / "1-회의.m4a.md"
-    assert copy.read_text(encoding="utf-8") == "# 회의.m4a\n\n안녕하세요 통화 내용입니다\n"
+    assert copy.read_text(encoding="utf-8") == "# 회의.m4a\n\n안녕하세요 통화 내용이에요\n"
     cache = _cache(settings, f)
     assert cache.read_text(encoding="utf-8").splitlines()[0] == "#model: small"
-    assert "안녕하세요 통화 내용입니다" in cache.read_text(encoding="utf-8")
+    assert "안녕하세요 통화 내용이에요" in cache.read_text(encoding="utf-8")
     listing = (intake_lib.work_dir(settings, it) / "파일목록.md").read_text(encoding="utf-8")
     assert "음성(받아쓰기)" in listing and "1-회의.m4a.md" in listing and "읽음" in listing
     assert len(fake_claude.calls()) == 1
     # 활동 원문은 받아쓴 글 그대로다
-    assert "안녕하세요 통화 내용입니다" in json.dumps(it.plan, ensure_ascii=False)
+    assert "안녕하세요 통화 내용이에요" in json.dumps(it.plan, ensure_ascii=False)
 
 
 def test_hints_include_registered_names_and_note(app, user_client, db, settings, stt, fake_claude):
@@ -351,16 +351,16 @@ def test_prompt_marks_transcribed_files(app, user_client, db, settings, stt, fak
 
 
 def test_engine_failure_audio_only_fails_bundle_with_reason(app, user_client, db, settings, stt, fake_claude, caplog):
-    stt.error = transcribe.TranscribeError("음성이 너무 깁니다 (최대 180분)")
+    stt.error = transcribe.TranscribeError("음성이 너무 길어요 (최대 180분)")
     _upload(user_client, [AUDIO])
     _run(app, settings)
     it = _latest(db)
     (f,) = _files(db, it)
-    assert it.status == "failed" and "읽을 수 있는 파일이 없습니다" in it.error and "회의.m4a" in it.error
-    assert (f.read_status, f.read_error) == ("failed", "음성이 너무 깁니다 (최대 180분)")
-    assert fake_claude.calls() == [] and "음성이 너무 깁니다" in caplog.text
+    assert it.status == "failed" and "읽을 수 있는 파일이 없어요" in it.error and "회의.m4a" in it.error
+    assert (f.read_status, f.read_error) == ("failed", "음성이 너무 길어요 (최대 180분)")
+    assert fake_claude.calls() == [] and "음성이 너무 길어요" in caplog.text
     page = user_client.get(f"/intake/{it.id}").text
-    assert "음성이 너무 깁니다" in page and "다시 정리" in page
+    assert "음성이 너무 길어요" in page and "다시 정리" in page
     assert not _cache(settings, f).exists()
 
 
@@ -501,8 +501,8 @@ def test_status_fragment_shows_progress_and_hint(app, user_client, db, settings,
     db.commit()
     text = user_client.get(f"/intake/{it.id}/status").text
     assert "음성 받아쓰는 중 · 회의.m4a · 37%" in text
-    assert "보통 1분 안에 끝납니다" not in text
-    assert "녹음 길이에 따라 오래 걸릴 수 있어요. 이 화면을 떠나도 됩니다." in text
+    assert "보통 1분 안에 끝나요" not in text
+    assert "녹음 길이에 따라 오래 걸릴 수 있어요. 이 화면을 떠나도 돼요." in text
     assert 'hx-trigger="every 2s"' in text
     page = user_client.get(f"/intake/{it.id}").text
     assert "받아쓰는 중 37%" in page
@@ -521,7 +521,7 @@ def test_status_fragment_unchanged_for_non_audio(app, user_client, db, settings)
     job.status, job.started_at = "running", __import__("datetime").datetime.now()
     db.commit()
     text = user_client.get(f"/intake/{it.id}/status").text
-    assert "정리 중…" in text and "보통 1분 안에 끝납니다" in text
+    assert "정리 중…" in text and "보통 1분 안에 끝나요" in text
 
 
 @pytest.mark.usefixtures("worker_on")  # 처리기가 켜진 서버의 대기 화면
@@ -790,10 +790,10 @@ def test_system_page_shows_problem_label(admin_client, settings, monkeypatch):
 def test_dropzone_note_depends_on_engine(user_client, settings, stt):
     for url in ("/intake/new",):
         page = user_client.get(url).text
-        assert "음성 파일은 받아써서 정리합니다 (길면 오래 걸려요)" in page and "보관만 됩니다" not in page
+        assert "음성 파일은 받아써서 정리해요 (길면 오래 걸려요)" in page and "보관만 돼요" not in page
     settings.transcriber = "none"
     for url in ("/intake/new",):
-        assert "음성 파일은 보관만 됩니다" in user_client.get(url).text
+        assert "음성 파일은 보관만 돼요" in user_client.get(url).text
 
 
 def test_failed_audio_offers_reanalyze(app, user_client, db, settings, stt, fake_claude):
@@ -803,7 +803,7 @@ def test_failed_audio_offers_reanalyze(app, user_client, db, settings, stt, fake
     _run(app, settings)
     it = _latest(db)
     page = user_client.get(f"/intake/{it.id}").text
-    assert "일시 오류" in page and "다시 정리를 누르면 다시 받아씁니다" in page and ">다시 정리<" in page
+    assert "일시 오류" in page and "다시 정리를 누르면 다시 받아써요" in page and ">다시 정리<" in page
 
 
 # ---- 명령줄 ----
@@ -817,7 +817,7 @@ def test_stt_test_guards(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(transcribe, "_package_installed", lambda: False)
     with pytest.raises(SystemExit) as e:
         cli.main(["stt-test", str(tmp_path / "없음.m4a")])
-    assert "파일을 찾을 수 없습니다" in str(e.value)
+    assert "파일을 찾을 수 없어요" in str(e.value)
     audio = tmp_path / "a.m4a"
     audio.write_bytes(b"x")
     with pytest.raises(SystemExit) as e:
@@ -874,7 +874,7 @@ def test_stt_setup_reports_download_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(transcribe, "_package_installed", lambda: True)
 
     def boom(self, say=print):
-        raise transcribe.TranscribeError("모델을 내려받지 못했습니다. 인터넷 연결을 확인하세요.")
+        raise transcribe.TranscribeError("모델을 내려받지 못했어요. 인터넷 연결을 확인해 주세요.")
 
     monkeypatch.setattr(transcribe.FasterWhisperTranscriber, "prepare_model", boom)
     with pytest.raises(SystemExit) as e:

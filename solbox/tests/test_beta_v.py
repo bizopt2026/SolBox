@@ -25,7 +25,7 @@ def run_job(app, settings):
 
 def suggestion(**kw):
     base = {"area": "tech", "name": "건물 에너지 AI 제어", "keywords": ["BEMS", "AI 공조"],
-            "reason": "AI 공조 최적제어와 한빛병원 전기요금 니즈에 근거합니다.", "sources": ["solutions/1/card.md"]}
+            "reason": "AI 공조 최적제어와 한빛병원 전기요금 니즈에 근거해요.", "sources": ["solutions/1/card.md"]}
     return {**base, **kw}
 
 
@@ -59,7 +59,7 @@ def test_v1_all_three_and_single_area_still_work(admin_client, db):
 def test_v1_none_checked_is_400_and_keeps_inputs(admin_client, db):
     r = admin_client.post("/admin/research/topics", data={"name": "에너지 <b>효율</b>", "keywords": "BEMS, 공조"})
     assert r.status_code == 400
-    assert "분야를 하나 이상 고르세요." in r.text
+    assert "분야를 하나 이상 골라 주세요." in r.text
     assert 'value="BEMS, 공조"' in r.text and "에너지 &lt;b&gt;효율&lt;/b&gt;" in r.text
     add = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]
     assert " checked" not in add  # 아무것도 안 골랐으니 그대로 비어 있다
@@ -194,7 +194,7 @@ def test_v2_same_name_hint(app, admin_client, db, settings, fake_claude):
 
 def test_v2_bad_json_shows_bad_output_error_and_retry(app, admin_client, db, settings, fake_claude):
     make_research_world(db, settings)
-    fake_claude.set(mode="ok", result="이건 JSON 이 아닙니다")
+    fake_claude.set(mode="ok", result="이건 JSON 이 아니에요")
     admin_client.post("/admin/research/keywords")
     run_job(app, settings)
     db.expire_all()
@@ -202,7 +202,7 @@ def test_v2_bad_json_shows_bad_output_error_and_retry(app, admin_client, db, set
     assert job.status == "failed" and job.error_kind == "bad_output"
     html = admin_client.get("/admin/research").text
     card = html.split('id="kw-card"')[1].split("</section>")[0]
-    assert "추천을 만들지 못했습니다" in card and "AI 응답 형식이 올바르지 않습니다" in card and "다시 시도" in card
+    assert "추천을 만들지 못했어요" in card and "AI 응답 형식이 올바르지 않아요" in card and "다시 시도" in card
     # 다시 시도 = 같은 시작 주소
     fake_claude.set(mode="ok", result=kw_result())
     admin_client.post("/admin/research/keywords")
@@ -218,11 +218,11 @@ def test_v2_all_items_rejected_is_bad_output(app, admin_client, db, settings, fa
 
 def test_v2_failed_after_success_keeps_previous_result_visible(app, admin_client, db, settings, fake_claude):
     run_with(app, admin_client, db, settings, fake_claude, kw_result())
-    fake_claude.set(mode="ok", result="이건 JSON 이 아닙니다")
+    fake_claude.set(mode="ok", result="이건 JSON 이 아니에요")
     admin_client.post("/admin/research/keywords")
     run_job(app, settings)
     card = admin_client.get("/admin/research").text.split('id="kw-card"')[1].split("</section>")[0]
-    assert "추천을 만들지 못했습니다" in card and "이전 추천" in card and "건물 에너지 AI 제어" in card
+    assert "추천을 만들지 못했어요" in card and "이전 추천" in card and "건물 에너지 AI 제어" in card
 
 
 # ---- V2: 프롬프트 ----
@@ -308,7 +308,7 @@ def test_v2_add_from_suggestion_creates_topics_with_edits(app, admin_client, db,
 def test_v2_add_from_suggestion_none_checked_keeps_that_form(app, admin_client, db, settings, fake_claude):
     run_with(app, admin_client, db, settings, fake_claude, kw_result())
     r = admin_client.post("/admin/research/topics", data={"src": "0", "name": "내가 고침", "keywords": "k1, k2"})
-    assert r.status_code == 400 and "분야를 하나 이상 고르세요." in r.text
+    assert r.status_code == 400 and "분야를 하나 이상 골라 주세요." in r.text
     item = r.text.split("건물 에너지 AI 제어</strong>")[1].split("</li>")[0]
     assert 'value="내가 고침"' in item and 'value="k1, k2"' in item and " checked" not in item
     top = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]

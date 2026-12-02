@@ -191,8 +191,8 @@ def test_chat_retry_and_failure(app, user_client, db, settings, fake_claude):
 def test_notes_job_and_default_notes(app, user_client, db, settings, fake_claude):
     rep = _report(db, status="planning", section_notes={"plan": ["내가 쓴 계획 문구"]})
     tok = TOK.search(user_client.get(f"/reports/{rep.id}?step=files").text).group(1)
-    notes = {"kpi": ["활동 기록 0건으로 조용한 한 주였습니다."], "opps": ["움직인 영업기회는 없습니다."], "proposals": "진행한 제안은 없습니다.",
-             "check": ["처음 보고입니다."], "plan": ["AI 계획 문구"], "issues": ["특이 사항 없습니다.", "둘째 문장입니다.", "셋째는 버립니다."]}
+    notes = {"kpi": ["활동 기록 0건으로 조용한 한 주였어요."], "opps": ["움직인 영업기회는 없어요."], "proposals": "진행한 제안은 없어요.",
+             "check": ["처음 보고예요."], "plan": ["AI 계획 문구"], "issues": ["특이 사항 없어요.", "둘째 문장이에요.", "셋째는 버려요."]}
     fake_claude.set(result=json.dumps(notes, ensure_ascii=False))
     user_client.post(f"/reports/{rep.id}/confirm", data={"_tok": tok}, follow_redirects=False)
     db.refresh(rep)
@@ -203,9 +203,9 @@ def test_notes_job_and_default_notes(app, user_client, db, settings, fake_claude
     _run(app, settings)
     db.expire_all()
     rep = db.get(Report, rep.id)
-    assert rep.section_notes["kpi"] == ["활동 기록 0건으로 조용한 한 주였습니다."]
-    assert rep.section_notes["proposals"] == ["진행한 제안은 없습니다."]
-    assert rep.section_notes["issues"] == ["특이 사항 없습니다.", "둘째 문장입니다."]  # 1~2문장
+    assert rep.section_notes["kpi"] == ["활동 기록 0건으로 조용한 한 주였어요."]
+    assert rep.section_notes["proposals"] == ["진행한 제안은 없어요."]
+    assert rep.section_notes["issues"] == ["특이 사항 없어요.", "둘째 문장이에요."]  # 1~2문장
     assert rep.section_notes["plan"] == ["내가 쓴 계획 문구"]  # 자동 실행은 사람이 쓴 문구를 덮지 않는다
     assert "--tools" in fake_claude.calls()[0]["argv"]
     # "보고 문구 다시 쓰기" 는 모든 구역을 다시 쓴다
@@ -229,15 +229,15 @@ def test_confirm_with_ai_off_keeps_default_notes(user_client, db, settings):
 
 def test_note_number_warning(db, user_client):
     data = {"kpis": {"activities": 14, "activities_prev": 11, "won": 1, "opportunities_new": 2}, "opportunities": [], "proposals": []}
-    notes = {"kpi": ["활동 기록 15건, 수주 1건입니다.", "11-27 계약 기준 지난 기간 대비 +3입니다."], "opps": ["영업기회 2건이 새로 생겼습니다."]}
+    notes = {"kpi": ["활동 기록 15건, 수주 1건이에요.", "11-27 계약 기준 지난 기간 대비 +3이에요."], "opps": ["영업기회 2건이 새로 생겼어요."]}
     assert reports.note_warnings(notes, data) == {"kpi": ["15"]}  # 날짜(11-27)는 보지 않는다, 경고 없는 구역은 빠진다
-    assert reports.note_warnings({"kpi": ["활동 기록 14건(지난 기간 대비 +3)입니다."]}, data) == {}
+    assert reports.note_warnings({"kpi": ["활동 기록 14건(지난 기간 대비 +3)예요."]}, data) == {}
     item = ReportPlanItem(task="x", result="done")
     other = ReportPlanItem(task="y", result="doing")
-    check_notes = {"check": ["지난 계획 2건 중 1건을 완료했습니다(50%).", "완료율 70%입니다."]}
+    check_notes = {"check": ["지난 계획 2건 중 1건을 완료했어요(50%).", "완료율 70%입니다."]}
     assert reports.note_warnings(check_notes, data, check=[item, other]) == {"check": ["70%"]}
     # 화면: 경고가 있는 문장 옆에 "숫자 확인"
-    rep = _report(db, section_notes={"kpi": ["활동 기록 15건입니다."]})
+    rep = _report(db, section_notes={"kpi": ["활동 기록 15건이에요."]})
     page = user_client.get(f"/reports/{rep.id}").text
     assert "숫자 확인" in page
 
@@ -305,15 +305,15 @@ def test_note_warning_decimals_and_dates():
     """소수는 날짜로 보지 않고 검사한다 (66.7% ≠ 67%, 70.5%, 14.5건). 날짜(12-04, 12/04, 2026.12.04.)는 보지 않는다."""
     done, doing, todo = ReportPlanItem(task="a", result="done"), ReportPlanItem(task="b", result="done"), ReportPlanItem(task="c", result="doing")
     data = {"kpis": {"activities": 14, "activities_prev": 14}, "opportunities": [], "proposals": []}
-    notes = {"check": ["지난 계획 3건 중 2건을 완료했습니다(66.7%).", "완료율은 70.5%입니다.", "다음 점검은 12-04, 12/04, 2026.12.04. 입니다."],
-             "kpi": ["활동 기록 14.5건입니다."]}
+    notes = {"check": ["지난 계획 3건 중 2건을 완료했어요(66.7%).", "완료율은 70.5%입니다.", "다음 점검은 12-04, 12/04, 2026.12.04. 입니다."],
+             "kpi": ["활동 기록 14.5건이에요."]}
     assert reports.note_warnings(notes, data, check=[done, doing, todo]) == {"check": ["66.7%", "70.5%"], "kpi": ["14.5"]}
     assert reports.note_warnings({"check": ["3건 중 2건 완료(67%)."]}, data, check=[done, doing, todo]) == {}
 
 
 def test_note_warning_allows_numbers_from_users_issue_text():
     data = {"kpis": {"followups_overdue": 1}, "opportunities": [], "proposals": []}
-    notes = {"issues": ["고객 예산 심의가 3주 늦어져 견적 2건이 밀렸습니다.", "후속 조치 9건이 밀렸습니다."]}
+    notes = {"issues": ["고객 예산 심의가 3주 늦어져 견적 2건이 밀렸어요.", "후속 조치 9건이 밀렸어요."]}
     assert reports.note_warnings(notes, data, issues_text="예산 심의 지연: 견적 2건 보류") == {"issues": ["9"]}
     assert reports.note_warnings(notes, data) == {"issues": ["2", "9"]}
 

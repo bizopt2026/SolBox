@@ -69,7 +69,7 @@ def reserve_ids(conn: Connection, table: str, count: int = 1) -> list[int]:
     """`table` 에 코어로 직접 넣을 줄을 위한 번호 `count` 개를 받는다 (연속, 이미 쓴 번호보다 크다). 쓰는 트랜잭션 안에서 부른다."""
     col = tracked_tables(conn).get(table)
     if col is None:
-        raise ValueError(f"번호를 직접 정하는 표가 아닙니다: {table}")
+        raise ValueError(f"번호를 직접 정하는 표가 아니에요: {table}")
     mark, top = _lock_and_mark(conn, table, col)
     base = max(mark, top)
     conn.execute(text("UPDATE id_marks SET last_id = :n WHERE table_name = :t"), {"n": base + count, "t": table})

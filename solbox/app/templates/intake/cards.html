@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, filepick %}
 {% block title %}명함 파일 가져오기{% endblock %}
 {% block content %}
-{{ page_header("명함 파일 가져오기", crumbs=[(ont.nav_group_label("intake"), none), (ont.label("intake"), "/intake"), ("명함 파일 가져오기", none)], sub="리멤버 같은 명함 앱에서 내보낸 파일(.xlsx · .csv · .vcf)을 올리면 고객·파트너와 담당자 연락처로 정리해 드려요. AI 를 쓰지 않아요.") }}
+{{ page_header("명함 파일 가져오기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("명함 파일 가져오기", none)], sub="리멤버 같은 명함 앱에서 내보낸 파일(.xlsx · .csv · .vcf)을 올리면 고객·파트너와 담당자 연락처로 정리해 드려요. AI 를 쓰지 않아요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">

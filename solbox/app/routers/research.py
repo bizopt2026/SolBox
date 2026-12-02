@@ -28,7 +28,7 @@ router = APIRouter(prefix="/research")
 
 ADMIN_PAGE = "/admin/research"
 NAME_MAX = 80
-RUNNING_DELETE = "진행 중인 조사는 삭제할 수 없습니다."
+RUNNING_DELETE = "진행 중인 조사는 삭제할 수 없어요."
 
 
 def _link(url: str) -> dict:
@@ -91,7 +91,7 @@ def list_runs(request: Request, q: str = "", area: str = "", page: str = "1", us
 def run_page(run_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     run = db.get(ResearchRun, run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없어요.")
     suggest = next((r for r in run.reports if r.kind == "suggest" and r.status == "done"), None)
     suggestions = []
     for index, s in enumerate(suggest.suggestions if suggest else []):
@@ -128,14 +128,14 @@ def register_candidate(
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     if source not in ("suggestion", "trend"):
-        raise HTTPException(status_code=400, detail="알 수 없는 등록 종류입니다.")
+        raise HTTPException(status_code=400, detail="알 수 없는 등록 종류예요.")
     report = db.get(ResearchReport, report_id)
     wanted_kind = "suggest" if source == "suggestion" else "area"
     if report is None or report.run_id != run_id or report.kind != wanted_kind or report.status != "done":
-        raise HTTPException(status_code=404, detail="보고서를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="보고서를 찾을 수 없어요.")
     items = report.suggestions if source == "suggestion" else report.trends
     if not 0 <= index < len(items or []):
-        raise HTTPException(status_code=404, detail="항목을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     item = items[index]
     item_key = f"{source}:{index}"
     already = db.scalar(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id == report.id,
@@ -171,7 +171,7 @@ def delete_run(run_id: int, admin: User = Depends(require_admin), db: Session = 
                mirror: KnowledgeMirror = Depends(get_mirror)):
     run = db.get(ResearchRun, run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없어요.")
     if run.status == "running":
         raise HTTPException(status_code=400, detail=RUNNING_DELETE)
     for report in list(run.reports):  # 사본 경로는 보고서 행에서 나오므로 지우기 전에 먼저 지운다
@@ -195,7 +195,7 @@ def run_now(admin: User = Depends(require_admin), db: Session = Depends(get_db))
 def run_status(run_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     run = db.get(ResearchRun, run_id)
     if run is None:
-        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없어요.")
     rows = []
     for r in run.reports:
         job = db.get(AIJob, r.job_id) if r.job_id else None
@@ -209,11 +209,11 @@ def run_status(run_id: int, request: Request, user: User = Depends(require_user)
 def retry_report(report_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     report = db.get(ResearchReport, report_id)
     if report is None:
-        raise HTTPException(status_code=404, detail="보고서를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="보고서를 찾을 수 없어요.")
     if report.status == ontology.JOB_PENDING:  # 다른 요청이 먼저 다시 시도했다 (늦게 누른 쪽도 오류 없이 돌아간다).
         return RedirectResponse(ADMIN_PAGE, status_code=303)
     if report.status != "failed":
-        raise HTTPException(status_code=400, detail="실패한 보고서만 다시 시도할 수 있습니다.")
+        raise HTTPException(status_code=400, detail="실패한 보고서만 다시 시도할 수 있어요.")
     run = report.run
     if run.status != "running":
         other = db.query(ResearchRun.id).filter(ResearchRun.status == "running", ResearchRun.id != run.id).first()

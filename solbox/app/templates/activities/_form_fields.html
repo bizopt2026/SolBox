@@ -17,10 +17,68 @@
     <div class="fld grow"><label for="f-title">제목</label><input id="f-title" name="title" value="{{ f.title }}"></div>
   </div>
 </section>
+{# 원문 메모(필수)는 기본 정보 바로 밑 (UX 2026-12-02 F10: 맨 아래라 휴대폰에서 3천 px 아래에 있었다) #}
+{# 원문 메모 칸도 다른 칸처럼 오류를 칸 옆에 보인다 (베타 사전 점검 2026-11-27: 위쪽 알림만 뜨고 접힌 칸에는 표시가 없었다). 오류가 있으면 펼친다 #}
+{% set raw_err = error if (error is defined and error and error_field(error) == "raw_text") else none %}
+<details class="formsec" id="raw-memo"{% if not raw_collapsed or raw_err %} open{% endif %}>
+  <summary><h2>원문 메모 (필수)</h2></summary>
+  {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, rows=10, wide=true, error=raw_err, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
+</details>
+{# 연결(고객·솔루션·영업기회 …)은 원문 메모 바로 밑: 누구와의 기록인지 먼저 정한다 (재비평 F11: 폼 맨 끝에 있었다) #}
+<section class="formsec">
+  <h2>연결</h2>
+  <div class="link-pickers">
+  {% for key, title, field in ont.activity_form_link_fields() %}
+  <div class="link-picker">
+  {{ check_picker(field, title, choices[key], f.selected[key]) }}
+  {% for amb in (f.ambiguous or {}).get(key, []) %}
+  <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>
+  {% endfor %}
+  </div>
+  {% endfor %}
+  </div>
+  {% if f.contacts is not none %}
+  <div class="attendee-picker" id="attendees">
+    <input type="hidden" name="contact_field" value="1">
+    <fieldset class="picker" data-field="contact_ids">
+      <legend>{{ ont.prop("activity", "contacts") }}</legend>
+      <div class="picker-list">
+      {% for o in f.contacts.options %}<label class="check"><input type="checkbox" name="contact_ids" value="{{ o.id }}"{% if o.checked %} checked{% endif %}> <span class="pname">{{ o.label }}</span></label>
+      {% else %}<p class="muted">고른 고객·파트너에 담당자가 없어요.</p>{% endfor %}
+      </div>
+    </fieldset>
+    {% for name in f.contacts.ambiguous %}<p class="muted ambiguous-hint">“{{ name }}”: 같은 이름의 담당자가 여럿이라 미리 고르지 않았어요. 맞는 사람을 직접 골라 주세요.</p>{% endfor %}
+    {% if f.contacts.new_people %}<div class="new-people"><p class="muted">회의에 나왔지만 아직 담당자가 아닌 사람이에요. 체크하면 담당자로 더하고 이어요.</p>
+      {% for p in f.contacts.new_people %}<label class="check"><input type="checkbox" name="new_people" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> + {{ p.label }} <span class="muted">(새 담당자: {{ p.company }})</span></label>{% endfor %}</div>{% endif %}
+    <p class="muted help">{% if f.contacts.draft %}AI 가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>
+  </div>
+  {% endif %}
+  <input type="hidden" name="opportunity_ids" value=""><!-- 영업기회를 모두 풀어도 이 칸은 온다: 칸이 아예 안 오면 (이 칸이 없던 옛 화면) 연결을 그대로 둔다 -->
+  <input type="hidden" name="dept_opportunity_ids" value=""><!-- 사업부 영업기회도 같다 -->
+  {% set _has_new = (f.new_names.values() | select | list) or ((f.new_candidates or {}).values() | select | list) %}
+  <details class="newnames"{% if _has_new %} open{% endif %}>{# 목록에 없는 이름만 새로 만든다: 보통은 위에서 고르므로 접어 둔다 (재비평 F11: 고객을 세 군데에서 정했다) #}
+    <summary><h3>목록에 없나요? 새로 등록</h3></summary>
+    <p class="muted">아직 등록되지 않은 이름은 이름만 가진 항목으로 만들어 연결해요.</p>
+    <div class="link-pickers">
+    {% for rel, title in (("solutions", "솔루션"), ("customers", "고객"), ("partners", "파트너")) %}
+    <div class="stack">
+      <strong>{{ title }}</strong>
+      {% for name in f.new_names[rel] %}
+      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}" checked> {{ name }} 새로 등록</label>
+      {% endfor %}
+      {% for name in (f.new_candidates or {}).get(rel, []) %}
+      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}"> {{ name }} 새로 등록</label>
+      {% endfor %}
+      <label>직접 추가 <input name="new_{{ rel }}" placeholder="새로 등록할 {{ title }} 이름"></label>
+    </div>
+    {% endfor %}
+    </div>
+  </details>
+</section>
 <section class="formsec">
   <h2>{{ ont.prop("activity", "summary_md") }}</h2>
   <textarea name="summary_md" rows="10" aria-label="{{ ont.prop('activity', 'summary_md') }}">{{ f.summary_md }}</textarea>
-  <p class="help muted">마크다운으로 적을 수 있습니다 (## 제목, - 목록).</p>
+  <p class="help muted">마크다운으로 적을 수 있어요 (## 제목, - 목록).</p>
 </section>
 
 <section class="formsec">
@@ -68,60 +126,7 @@
   <div><button type="button" class="small" data-add-row="ds-rows">+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
 </section>
 
-<section class="formsec">
-  <h2>연결</h2>
-  <div class="link-pickers">
-  {% for key, title, field in ont.activity_form_link_fields() %}
-  <div class="link-picker">
-  {{ check_picker(field, title, choices[key], f.selected[key]) }}
-  {% for amb in (f.ambiguous or {}).get(key, []) %}
-  <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷합니다: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택하세요.</p>
-  {% endfor %}
-  </div>
-  {% endfor %}
-  </div>
-  {% if f.contacts is not none %}
-  <div class="attendee-picker" id="attendees">
-    <input type="hidden" name="contact_field" value="1">
-    <fieldset class="picker" data-field="contact_ids">
-      <legend>{{ ont.prop("activity", "contacts") }}</legend>
-      <div class="picker-list">
-      {% for o in f.contacts.options %}<label class="check"><input type="checkbox" name="contact_ids" value="{{ o.id }}"{% if o.checked %} checked{% endif %}> <span class="pname">{{ o.label }}</span></label>
-      {% else %}<p class="muted">고른 고객·파트너에 담당자가 없어요.</p>{% endfor %}
-      </div>
-    </fieldset>
-    {% for name in f.contacts.ambiguous %}<p class="muted ambiguous-hint">“{{ name }}”: 같은 이름의 담당자가 여럿이라 미리 고르지 않았어요. 맞는 사람을 직접 고르세요.</p>{% endfor %}
-    {% if f.contacts.new_people %}<div class="new-people"><p class="muted">회의에 나왔지만 아직 담당자가 아닌 사람이에요. 체크하면 담당자로 더하고 이어요.</p>
-      {% for p in f.contacts.new_people %}<label class="check"><input type="checkbox" name="new_people" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> + {{ p.label }} <span class="muted">(새 담당자: {{ p.company }})</span></label>{% endfor %}</div>{% endif %}
-    <p class="muted help">{% if f.contacts.draft %}AI 가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>
-  </div>
-  {% endif %}
-  <input type="hidden" name="opportunity_ids" value=""><!-- 영업기회를 모두 풀어도 이 칸은 온다: 칸이 아예 안 오면 (이 칸이 없던 옛 화면) 연결을 그대로 둔다 -->
-  <input type="hidden" name="dept_opportunity_ids" value=""><!-- 사업부 영업기회도 같다 -->
-  <div class="newnames">
-    <h3>새로 등록</h3>
-    <p class="muted">아직 등록되지 않은 이름은 이름만 가진 항목으로 만들어 연결합니다.</p>
-    <div class="link-pickers">
-    {% for rel, title in (("solutions", "솔루션"), ("customers", "고객"), ("partners", "파트너")) %}
-    <div class="stack">
-      <strong>{{ title }}</strong>
-      {% for name in f.new_names[rel] %}
-      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}" checked> {{ name }} 새로 등록</label>
-      {% endfor %}
-      {% for name in (f.new_candidates or {}).get(rel, []) %}
-      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}"> {{ name }} 새로 등록</label>
-      {% endfor %}
-      <label>직접 추가 <input name="new_{{ rel }}" placeholder="새로 등록할 {{ title }} 이름"></label>
-    </div>
-    {% endfor %}
-    </div>
-  </div>
-</section>
 
-{# 원문 메모 칸도 다른 칸처럼 오류를 칸 옆에 보인다 (베타 사전 점검 2026-11-27: 위쪽 알림만 뜨고 접힌 칸에는 표시가 없었다). 오류가 있으면 펼친다 #}
-{% set raw_err = error if (error is defined and error and error_field(error) == "raw_text") else none %}
-<details class="formsec" id="raw-memo"{% if not raw_collapsed or raw_err %} open{% endif %}>
-  <summary><h2>원문 메모 (필수)</h2></summary>
-  {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, rows=10, wide=true, error=raw_err, help="미팅·통화에서 적은 메모 그대로입니다. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 씁니다).") }}
-</details>
+
+
 

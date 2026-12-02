@@ -3,7 +3,7 @@
 {% set c = u.check %}
 <section class="card stack" id="update" aria-label="시스템 업데이트">
   <h2>시스템 업데이트</h2>
-  <p class="muted help">GitHub 의 새 버전을 확인하고, 버튼 한 번으로 적용합니다. 적용하면 백업을 만든 뒤 서버가 잠시(약 10~20초) 다시 시작됩니다.</p>
+  <p class="muted help">GitHub 의 새 버전을 확인하고, 버튼 한 번으로 적용해요. 적용하면 백업을 만든 뒤 서버가 잠시(약 10~20초) 다시 시작돼요.</p>
   {% if u.notice %}
     {% if u.notice.ok %}<p class="notice" role="status">업데이트를 마쳤어요. {{ u.notice["from"][:7] }} → {{ u.notice.to[:7] }}{% if u.notice.pip %} (패키지도 설치했어요){% endif %}. 새 버전으로 다시 시작했어요.</p>
     {% else %}<p class="error" role="alert">업데이트하지 못했어요. {{ u.notice.error }}{% if u.notice.reset %} 이전 버전({{ u.notice["from"][:7] }})으로 되돌렸어요.{% endif %} 서버는 다시 시작하지 않았어요.</p>{% endif %}

@@ -36,7 +36,7 @@ def test_page_sections(user_client, db):
     _world(db)
     page = user_client.get("/opportunities/analysis").text
     assert "영업기회 분석" in page and "최근 90일" in page and "이번 분기" in page and "영업1팀" in page
-    for label in ("수주", "실패", "수주율", "평균 수주 기간", "단계별 체류와 전환", "월별 수주 금액", "사유", "팀별 비교", "숫자는 이렇게 셉니다"):
+    for label in ("수주", "실패", "수주율", "평균 수주 기간", "단계별 체류와 전환", "월별 수주 금액", "사유", "팀별 비교", "숫자는 이렇게 세요"):
         assert label in page, label
     assert "<svg" in page and "관계·신뢰" in page and "경쟁사 선택" in page
     assert "50%" in page  # 수주 1 · 실패 1

@@ -64,14 +64,14 @@ def test_business_must_belong_to_customer(user_client, db):
     db.commit()
     r = user_client.post("/proposals", data={"customer_id": other.id, "project_id": b.id})
     assert r.status_code == 400
-    assert "선택한 고객의 프로젝트가 아닙니다." in r.text
+    assert "선택한 고객의 프로젝트가 아니에요." in r.text
     assert db.query(Proposal).count() == 0
 
 
 def test_customer_required(user_client, db):
     r = user_client.post("/proposals", data={"customer_id": "", "request_memo": "x"})
     assert r.status_code == 400
-    assert "고객을 선택하세요." in r.text
+    assert "고객을 선택해 주세요." in r.text
     assert user_client.post("/proposals", data={"customer_id": "999"}).status_code == 400
     assert db.query(Proposal).count() == 0
 
@@ -156,8 +156,8 @@ def test_busy_notice(user_client, db):
     p = Proposal(customer_id=c.id)
     db.add(p)
     db.commit()
-    assert "이미 AI 작업이 진행 중입니다." in user_client.get(notices.with_notice(f"/proposals/{p.id}", "busy")).text
-    assert "이미 AI 작업이 진행 중입니다." not in user_client.get(f"/proposals/{p.id}").text
+    assert "이미 AI 작업이 진행 중이에요." in user_client.get(notices.with_notice(f"/proposals/{p.id}", "busy")).text
+    assert "이미 AI 작업이 진행 중이에요." not in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_active_job_relationship(db):
@@ -260,7 +260,7 @@ def test_customer_with_proposals_cannot_be_deleted(user_client, db):
     db.add(Proposal(customer_id=c.id)); db.commit()
     r = user_client.post(f"/customers/{c.id}/delete")
     assert r.status_code == 400
-    assert "제안 건이 있는 고객은 삭제할 수 없습니다." in r.text
+    assert "제안 건이 있는 고객은 삭제할 수 없어요." in r.text
     assert db.get(Customer, c.id) is not None
 
 

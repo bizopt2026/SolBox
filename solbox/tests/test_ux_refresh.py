@@ -18,10 +18,11 @@ def test_home_work_strip_counts(user_client, db):
     db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제")])
     db.commit()
     page = user_client.get("/").text
-    strip = page.split('aria-label="내 할 일"')[1].split("</nav>")[0]
+    strip = page.split('aria-label="그 밖에 챙길 것"')[1].split("</nav>")[0]
     cell = strip.split('data-work="initiative"')[1].split("</a>")[0]
     assert "<b>1</b>" in cell and "기한 지남 1" in cell
-    assert 'href="/ai/inbox"' in strip and 'href="/initiatives?who=mine"' in strip
+    assert 'href="/initiatives?who=mine"' in strip
+    assert 'data-work="ai"' not in strip, "0 인 칸은 그리지 않는다 (UX 2026-12-02)"
 
 
 def _world(db):
@@ -56,15 +57,15 @@ def test_inbox_lists_both_sources_and_returns_after_decisions(user_client, db):
     assert nloc(r).startswith("/ai/inbox")
     r = user_client.post(f"/opportunities/{o.id}/ai/{ins.id}/1/dismiss", data={"back": "https://evil.example/"}, follow_redirects=False)
     assert nloc(r).startswith(f"/opportunities/{o.id}")
-    assert "반영을 기다리는 AI 제안이 없습니다" in user_client.get("/ai/inbox").text
+    assert "반영을 기다리는 AI 제안이 없어요" in user_client.get("/ai/inbox").text
 
 
 def test_admin_menu_folded_unless_on_admin_page(admin_client):
     home = admin_client.get("/").text
-    fold = home.split('class="navg navg-fold"')[1].split("</nav>")[0]
-    assert "<details>" in fold and "/admin/users" in fold
+    fold = home.split('data-group="admin"')[1].split("</nav>")[0]  # 사업기획도 접힌다 (재비평 F8)
+    assert "<details " in fold and " open" not in fold.split(">")[0] and "/admin/users" in fold
     users = admin_client.get("/admin/users").text
-    assert "<details open>" in users.split('class="navg navg-fold"')[1].split("</nav>")[0]
+    assert "<details open>" in users.split('data-group="admin"')[1].split("</nav>")[0]
 
 
 def test_opportunity_list_filters_live_in_one_disclosure(user_client):
@@ -117,7 +118,9 @@ def test_search_quick_actions_and_ctrl_k(user_client):
     page = user_client.get("/search?q=과제").text
     quick = page.split('aria-label="바로 만들기"')[1].split("</nav>")[0]
     assert 'href="/initiatives/new"' in quick
-    assert 'aria-label="바로 만들기"' not in user_client.get("/search?q=zzzz").text
+    none = user_client.get("/search?q=zzzz").text  # 찾은 것이 없으면 그 이름으로 새로 만들기만 (UX 2026-12-02 F18)
+    acts = none.split('aria-label="바로 만들기"')[1].split("</nav>")[0]
+    assert "‘zzzz’ 새 고객" in acts and "활동 기록 쓰기" not in acts
     js = user_client.get("/static/app.js").text
     assert 'e.key === "k"' in js and "Control+K" in user_client.get("/").text
 
@@ -125,7 +128,7 @@ def test_search_quick_actions_and_ctrl_k(user_client):
 def test_mobile_tabbar_and_new_button_labels(user_client):
     html = user_client.get("/initiatives").text
     bar = html.split('class="tabbar"')[1].split("</nav>")[0]
-    assert 'href="/activities/new"' in bar and 'href="/initiatives" aria-current="page"' in bar
+    assert 'href="/activities/new"' in bar and 'href="/initiatives"' not in bar and 'href="/customers"' in bar  # 과제 → 고객 (UX 2026-12-02 F14)
     assert ">+ 새 과제</a>" in html and ">+ 새 영업기회</a>" in user_client.get("/opportunities").text
     css = user_client.get("/static/app.css").text
     assert ".tabbar { display: none; }" in css and "@media (max-width: 759px)" in css
@@ -136,5 +139,7 @@ def test_long_detail_pages_get_jump_nav_and_compact_empty_cards(user_client, db)
     db.add(c)
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    assert 'class="jumpnav"' in html and 'href="#rel-R27-opportunity"' in html and 'id="rel-R27-opportunity"' in html
-    assert 'main-rel empty-rel' in html
+    # UX 2026-12-02 F8: 빈 카드는 한 장("아직 없는 것")에 줄마다 이름·0건·"+ …", 바로 가기는 내용 있는 카드가 넷 이상일 때만
+    assert 'class="jumpnav"' not in html and 'id="rel-R27-opportunity"' in html
+    empty = html.split('class="card empty-rels"')[1].split("</section>")[0]
+    assert "+ 영업기회 만들기" in empty and "main-rel" not in html

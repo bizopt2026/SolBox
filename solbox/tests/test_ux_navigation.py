@@ -49,7 +49,7 @@ def test_breadcrumbs_on_detail_and_form_pages(user_client, db):
     assert _crumbs(user_client.get("/customers/new").text) == "영업 › 고객관리 › 등록"
     assert _crumbs(user_client.get("/bms/new").text) == "소스 › 사업 모델 › 등록"
     assert _crumbs(user_client.get("/bms/new?kind=new").text) == "사업기획 › 신규 사업 › 등록"
-    assert _crumbs(user_client.get("/activities/new").text) == "활동 기록 › 등록"  # 위쪽 줄 탭 묶음은 묶음 이름 없이
+    assert _crumbs(user_client.get("/activities/new").text) == "활동 기록 › 쓰기"  # 위쪽 줄 탭 묶음은 묶음 이름 없이
 
 
 def test_breadcrumb_escapes_names(user_client, db):
@@ -60,8 +60,10 @@ def test_breadcrumb_escapes_names(user_client, db):
     assert "<b>x</b>" not in _crumbs(html) and "&lt;b&gt;" in html
 
 
-def test_list_pages_have_no_breadcrumb(user_client):
-    assert "breadcrumb" not in user_client.get("/solutions").text
+def test_one_segment_breadcrumbs_are_not_drawn(user_client):
+    # 재비평 F7: 한 마디짜리 경로(링크 아닌 묶음 이름, 제목과 같은 말)는 그리지 않는다
+    for url in ("/solutions", "/activities", "/follow-ups", "/ai/inbox", "/account"):
+        assert "breadcrumb" not in user_client.get(url).text, url
 
 
 def test_proposal_outline_research_and_admin_breadcrumbs(admin_client, db):
@@ -80,7 +82,7 @@ def test_outline_breadcrumb_links_back_to_the_proposal(user_client, db, settings
     p.outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지"}]}
     db.commit()
     html = user_client.get(f"/proposals/{p.id}/outline").text
-    assert _crumbs(html).startswith("영업 › 제안서 › ") and _crumbs(html).endswith("› 구성안")
+    assert _crumbs(html).startswith("영업 › 제안 › ") and _crumbs(html).endswith("› 구성안")
     assert f'<a href="/proposals/{p.id}">' in html
 
 
@@ -120,5 +122,5 @@ def test_breadcrumb_group_comes_from_the_nav_definition(user_client, db):
 
     # "오늘" 묶음은 넓은 화면에서 위쪽 줄 탭이라 경로에 묶음 이름을 쓰지 않는다 (2026-11-27 메뉴 개편). 다른 묶음은 정의의 이름
     assert ontology.nav_group_label("intake") == "" and ontology.nav_group_label("solutions") == "소스"
-    assert _crumbs(user_client.get("/intake/new").text).startswith("올리기 묶음 ›")
-    assert _crumbs(user_client.get("/follow-ups").text) == "후속 조치"
+    assert _crumbs(user_client.get("/intake/new").text).startswith("올린 파일 ›")
+    assert "breadcrumb" not in user_client.get("/follow-ups").text  # 한 마디짜리 경로는 그리지 않는다 (재비평 F7)

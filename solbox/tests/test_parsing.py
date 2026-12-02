@@ -11,7 +11,7 @@ class M(BaseModel):
 
 def test_parse_plain_fenced_and_wrapped():
     assert parse_json_output('{"title":"가"}', M).title == "가"
-    assert parse_json_output('정리했습니다.\n```json\n{"title":"가"}\n```\n끝', M).title == "가"
+    assert parse_json_output('정리했어요.\n```json\n{"title":"가"}\n```\n끝', M).title == "가"
 
 
 def test_parse_failure_is_bad_output():

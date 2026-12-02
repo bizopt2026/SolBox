@@ -24,12 +24,12 @@ def _read(settings, f):
 
 
 def test_paste_only_creates_one_txt_file(user_client, db, settings):
-    r = _post(user_client, "안녕하세요\r\n회의 메모입니다\r\n", title="한빛병원 미팅")
+    r = _post(user_client, "안녕하세요\r\n회의 메모여요\r\n", title="한빛병원 미팅")
     it = db.query(Intake).one()
     assert nloc(r) == f"/intake/{it.id}?notice=intake_uploaded" and it.status == "analyzing"
     assert [(f.original_name, f.kind, f.read_status) for f in it.files] == [("한빛병원 미팅.txt", "document", "ok")]
-    assert _read(settings, it.files[0]) == "안녕하세요\n회의 메모입니다\n".encode("utf-8")  # CRLF 는 LF 로
-    assert "회의 메모입니다" in (settings.intake_work_dir / str(it.id) / "1-한빛병원 미팅.txt.md").read_text(encoding="utf-8")
+    assert _read(settings, it.files[0]) == "안녕하세요\n회의 메모여요\n".encode("utf-8")  # CRLF 는 LF 로
+    assert "회의 메모여요" in (settings.intake_work_dir / str(it.id) / "1-한빛병원 미팅.txt.md").read_text(encoding="utf-8")
 
 
 def test_lone_cr_is_normalised_and_text_is_not_stripped(user_client, db, settings):
@@ -93,7 +93,7 @@ def test_whitespace_text_with_a_file_just_uploads_the_file(user_client, db):
 def test_over_limit_is_rejected_and_nothing_stored(user_client, db, settings):
     text = "가" * (intake_lib.MAX_PASTE + 1)
     r = _post(user_client, text, title="긴 글", files=[("a.txt", b"x", "text/plain")])
-    assert r.status_code == 400 and "붙여넣은 글은 200,000자까지 올릴 수 있습니다." in r.text
+    assert r.status_code == 400 and "붙여넣은 글은 200,000자까지 올릴 수 있어요." in r.text
     assert "긴 글" in r.text and text in r.text  # 쓴 것은 그대로 남는다
     assert db.query(Intake).count() == 0
     assert not (settings.uploads_dir / "intake").exists() or not any((settings.uploads_dir / "intake").iterdir())
@@ -147,7 +147,7 @@ def test_home_card_posts_text(user_client, db, settings):
 
 def test_new_page_has_paste_area_and_no_required_file_input(user_client):
     page = user_client.get("/intake/new").text
-    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "회의 메모, 메일, 웹페이지 글을 붙여넣으세요" in page
+    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" in page
     assert "0</span> / 200,000자" in page and 'for="intake-paste"' in page
     tag = re.search(r'<input[^>]*name="files"[^>]*>', page).group(0)
     assert "multiple" in tag and "required" not in tag

@@ -22,10 +22,10 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/projects")
 FIELDS = ("name", "customer_id", "description", "period", "status", "memo", "bm_id")
-CUSTOMER_REQUIRED = ui.FieldError("고객을 선택하세요.", "customer_id")
+CUSTOMER_REQUIRED = ui.FieldError("고객을 선택해 주세요.", "customer_id")
 
 
-BAD_STATUS = ui.FieldError("알 수 없는 상태입니다. 목록에서 골라 주세요.", "status")
+BAD_STATUS = ui.FieldError("알 수 없는 상태예요. 목록에서 골라 주세요.", "status")
 
 
 def status_options(current: str | None = None) -> list[tuple[str, str]]:

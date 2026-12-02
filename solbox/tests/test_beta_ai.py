@@ -123,7 +123,7 @@ def test_review_with_new_number_falls_back_to_draft(app, user_client, db, settin
     _run(app, settings, db, p, fake_claude, json.dumps(reviewed, ensure_ascii=False))
     assert p.status == "outlined" and p.outline["slides"][1]["bullets"] == ["전력비 증가", "노후 설비"]
     assert p.outline["review"] == {"status": "rejected", "changes": []}
-    assert "초안을 그대로 두었습니다 (검토가 규칙을 어겼습니다)" in user_client.get(f"/proposals/{p.id}").text
+    assert "초안을 그대로 두었어요 (검토가 규칙을 어겼어요)" in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_broken_review_does_not_fail_the_job(app, user_client, db, settings, fake_claude):
@@ -132,7 +132,7 @@ def test_broken_review_does_not_fail_the_job(app, user_client, db, settings, fak
     calls = _run(app, settings, db, p, fake_claude, "JSON 이 아닌 답")
     assert len(calls) == 3  # 구성안 1 + 검토 2 (형식 오류는 한 번 다시)
     assert p.status == "outlined" and len(p.outline["slides"]) == 8 and p.outline["review"] == {"status": "failed", "changes": []}
-    assert "초안을 그대로 두었습니다." in user_client.get(f"/proposals/{p.id}").text
+    assert "초안을 그대로 두었어요." in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_review_off_makes_one_call(app, user_client, db, settings, fake_claude):

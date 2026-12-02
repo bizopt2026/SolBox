@@ -37,13 +37,13 @@ STEP_KEYS = tuple(k for k, _ in ontology.REPORT_STEPS)
 DEFAULT_STEP = {ontology.REPORT_STATUS_DEFAULT: "result", ontology.REPORT_STATUS_PLANNING: "plan", ontology.REPORT_STATUS_CONFIRMED: "files"}
 NOTE_STEP = {"kpi": "result", "opps": "result", "proposals": "result", "issues": "result", "check": "check", "plan": "plan"}  # 구역 문구가 놓인 단계
 ACTIVITY_PREVIEW = 5  # 실적 단계의 "주요 활동" 에 보이는 수 (나머지는 활동 기록 목록에서)
-PLAN_LOCKED = "확정한 계획은 고칠 수 없습니다. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았습니다."
-CHECK_LOCKED = "확정한 보고의 지난 계획 점검은 고칠 수 없습니다. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았습니다."
-EMPTY_MESSAGE = "메시지를 입력하세요."
+PLAN_LOCKED = "확정한 계획은 고칠 수 없어요. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았어요."
+CHECK_LOCKED = "확정한 보고의 지난 계획 점검은 고칠 수 없어요. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았어요."
+EMPTY_MESSAGE = "메시지를 입력해 주세요."
 MAX_MESSAGE = 4000
-TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있습니다."
-CHAT_BUSY = "이미 AI 작업이 진행 중이라 보내지 못했습니다. 쓴 글은 아래에 남겨 두었으니 작업이 끝나면 다시 보내 주세요."
-NO_DRAFT = "옮길 AI 계획 초안이 없습니다."
+TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
+CHAT_BUSY = "이미 AI 작업이 진행 중이라 보내지 못했어요. 쓴 글은 아래에 남겨 두었으니 작업이 끝나면 다시 보내 주세요."
+NO_DRAFT = "옮길 AI 계획 초안이 없어요."
 JOB_PLACE = {"report_summary": ("result", "summary"), "report_plan": ("plan", "plan"), "report_chat": ("plan", "chat"), "report_notes": ("files", "report-notes")}  # 작업 → (단계, 구역 앵커)
 
 
@@ -115,7 +115,7 @@ def create(
 ):
     parsed = _parse_day(day)
     if unit not in ontology.REPORT_UNITS:
-        return _new_page(request, db, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), ui.FieldError("보고 단위를 고르세요.", "unit"), 400)
+        return _new_page(request, db, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), ui.FieldError("보고 단위를 골라 주세요.", "unit"), 400)
     if parsed is None:
         return _new_page(request, db, unit, date.today(), ui.FieldError("기준 날짜를 YYYY-MM-DD 로 넣어 주세요.", "day"), 400)
     start, end = report_periods.period_of(unit, parsed)
@@ -323,7 +323,7 @@ def build_file(report_id: int, request: Request, fmt: str = Form(""), user: User
         path = report_files.write(reports.report_content(db, r), fmt, _folder(request, r), stem)
     except Exception as exc:  # noqa: BLE001 - 파일 만들기 실패는 화면에 알리고 로그에 남긴다
         logging.getLogger(__name__).exception("업무 보고 파일 만들기 실패: %s", exc)
-        return _detail_page(request, db, r, "files", status_code=500, file_error="파일을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+        return _detail_page(request, db, r, "files", status_code=500, file_error="파일을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.")
     r.file_names = {**(r.file_names or {}), fmt: path.name}
     r.files_built_at = datetime.now()
     db.commit()
@@ -338,7 +338,7 @@ def download_file(report_id: int, fmt: str, request: Request, user: User = Depen
     name = (r.file_names or {}).get(fmt) if fmt in report_files.FORMATS else None
     path = _folder(request, r) / name if name else None
     if path is None or not path.is_file():
-        raise HTTPException(status_code=404, detail="만든 보고서 파일이 없습니다.")
+        raise HTTPException(status_code=404, detail="만든 보고서 파일이 없어요.")
     disposition = f"attachment; filename=\"report-{r.id}.{fmt}\"; filename*=UTF-8''" + quote(name)
     return FileResponse(path, media_type=report_files.MEDIA_TYPES[fmt], headers={"Content-Disposition": disposition})
 
@@ -434,7 +434,7 @@ def chat_retry(report_id: int, user: User = Depends(require_user), db: Session =
     job = r.active_job
     last = r.messages[-1] if r.messages else None
     if job is None or job.kind != "report_chat" or job.status != ontology.JOB_FAILED or last is None or last.role != "user":
-        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없습니다.")
+        raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없어요.")
     return _start(db, r, "report_chat", user)
 
 
@@ -462,7 +462,7 @@ def progress(report_id: int, request: Request, user: User = Depends(require_user
         return Response("", headers={"HX-Redirect": "/reports"})
     if _busy(r):
         return render(request, "reports/_job_box.html", report=r, job=r.active_job)
-    return Response("작업이 끝났습니다.", headers={"HX-Refresh": "true"})
+    return Response("작업이 끝났어요.", headers={"HX-Refresh": "true"})
 
 
 @router.post("/{report_id}/plan/apply-draft")

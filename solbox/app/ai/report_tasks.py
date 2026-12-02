@@ -136,7 +136,7 @@ def _summary(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     lines = [line.rstrip() for line in text.splitlines() if not line.strip().startswith("```")]
     text = "\n".join(lines).strip()
     if not text:
-        raise ClaudeError("bad_output", "AI 요약 글이 비어 있습니다.")
+        raise ClaudeError("bad_output", "AI 요약 글이 비어 있어요.")
     text = "\n".join(text.splitlines()[:MAX_SUMMARY_LINES])
     r = _finish(db, rid, job_id)
     if isinstance(r, str):
@@ -210,7 +210,7 @@ def _plan(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         return r
     draft = clean_draft(db, r, out, "plan")
     if not draft["items"]:
-        raise ClaudeError("bad_output", "AI 가 계획 항목을 만들지 못했습니다.")
+        raise ClaudeError("bad_output", "AI 가 계획 항목을 만들지 못했어요.")
     r.plan_draft = draft
     r.active_job_id = None
     db.commit()
@@ -249,7 +249,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
     answer, plan_json = split_answer(text)
     if not answer:
-        raise ClaudeError("bad_output", "AI 답변이 비어 있습니다.")
+        raise ClaudeError("bad_output", "AI 답변이 비어 있어요.")
     r = _finish(db, rid, job_id)
     if isinstance(r, str):
         return r

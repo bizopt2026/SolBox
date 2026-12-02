@@ -63,7 +63,7 @@ def test_forward_move_reports_leftovers(user_client, db):
     db.commit()
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing"}, follow_redirects=False)
     assert nloc(r) == f"/opportunities/{o.id}?notice=opportunity_stage_open.discovery.proposing.3"
-    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨습니다. 발굴 단계의 확인하지 않은 항목 3개가 남았습니다."
+    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요."
     assert notices.lookup("opportunity_stage_open.discovery.nope.3") is None and notices.lookup("opportunity_stage_open.discovery.proposing.x") is None
 
 
