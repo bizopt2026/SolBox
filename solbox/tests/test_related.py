@@ -319,11 +319,13 @@ def test_list_filters_match_group_totals(admin_client, db, world):
         r = admin_client.get(f"{ontology.TYPES[list_type].list_url}?{param}={owner_obj.id}")
         assert r.status_code == 200
         assert _count_rows(r.text) == len(ids), (list_type, param, owner_obj.id)
+        if owner == "dept_opportunity" or list_type == "dept_opportunity":  # 사업부 영업기회 걸러 보기는 0 == 0 으로 지나가지 않게
+            assert ids, (list_type, param)
 
 
 def _owner(w, owner, key):
     return {"customer": w.c_hanbit, "solution": w.s_hvac, "partner": w.p_green, "project": w.pr_hanbit, "opportunity": w.o_hanbit, "bm": w.bm_energy,
-            "strategy": w.st_public}.get(owner)  # 시험 세계에 없는 유형(사업부 영업기회)은 건너뛴다
+            "strategy": w.st_public, "dept_opportunity": w.d_hvac}[owner]
 
 
 def _group_ids(db, owner_obj, key, list_type):

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, pill, meta_card, select_field, text_field %}
+{% from "_macros.html" import detail_head, pill, meta_card, select_field, text_field, form_error %}
 {% from "_related.html" import related_card %}
 {% block title %}{{ d.name or d.code }}{% endblock %}
 {% block content %}
@@ -7,7 +7,7 @@
 {# 삭제 없음 (원본은 SAP: 엑셀에서 빠지면 "빠짐"으로 남는다). 다음 동작은 활동 기록 쓰기 #}
 {{ detail_head(d.name or d.code, "/dept-opportunities", d, false, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), sub=d.code ~ (" · 최근 엑셀에서 빠짐" if not d.active else ""),
                status=pill("dept_opp_bucket", d.status_bucket), primary=("+ 활동 기록", "/activities/new?dept_opportunity_id=" ~ d.id)) }}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{{ form_error(error) }}
 <div class="dgrid">
   <div class="dmain">
     <section class="card stack" aria-labelledby="h-src">

@@ -1384,7 +1384,7 @@ RELATED_EXCLUDE: dict[str, tuple[str, ...]] = {
     "customer": ("R25", "R21", "R22", "R50", "R5"),  # R5 는 고객관리의 접촉 이력 카드로 보인다 (app/contact_history.py)
     "project": ("R2", "R31"),
     "opportunity": ("R27", "R30", "R32", "R52"),
-    "dept_opportunity": ("R55",),  # 상세 왼쪽 카드로 보인다
+    "dept_opportunity": ("R55", "R57"),  # R55 는 상세 왼쪽 후보 카드, R57 고객은 검토 카드의 속성 줄로 보인다
     "contact": ("R50", "R51"),
     "customer_need": ("R9", "R10", "R26"),  # 고객니즈 상세의 기본 정보 줄(고객·나온 곳·영업기회)로 보인다
     "bm": (),
