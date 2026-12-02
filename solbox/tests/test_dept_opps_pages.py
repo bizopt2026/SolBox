@@ -259,3 +259,13 @@ def test_old_xls_gets_its_own_message(admin_client, db, tmp_path):
     xls.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 200)
     r = _upload(admin_client, xls, name="영업기회.XLS")
     assert r.status_code == 400 and "옛 엑셀(.xls) 파일입니다" in r.text and "문서보안을 푼 뒤" not in r.text
+
+
+@pytest.mark.parametrize("qs", ["?closing=1", "?cand=1", "?act=1", "?month=2026-03", "?solution_id=999"])
+def test_filter_note_clear_link(user_client, db, qs):
+    """걸러 보기 칩의 "끄기" 주소가 dict 의 clear 메서드 글자로 그려지지 않는다 (2026-12-02 클로즈 테스트)."""
+    _add(db, "A", "건", amount=100, status_bucket="open")
+    db.commit()
+    t = _names(user_client, qs)
+    assert "built-in method" not in t
+    assert 'class="chip chip-x" href="/dept-opportunities/list' in t
