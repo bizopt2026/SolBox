@@ -302,7 +302,7 @@ def test_intake_backed_groups_respect_viewer(db, world, kim):
 
 def _count_rows(html):
     # 줄 제목 링크만 센다 (고객니즈 목록은 줄마다 나온 활동 기록·영업기회 링크도 있다)
-    return len(re.findall(r'<a href="/(?:activities|proposals|opportunities|projects|solutions|initiatives|needs)/\d+" class="row-title"', html))
+    return len(re.findall(r'<a href="/(?:activities|proposals|opportunities|dept-opportunities|projects|solutions|initiatives|needs)/\d+" class="row-title"', html))
 
 
 def test_list_filters_match_group_totals(admin_client, db, world):
@@ -323,7 +323,7 @@ def test_list_filters_match_group_totals(admin_client, db, world):
 
 def _owner(w, owner, key):
     return {"customer": w.c_hanbit, "solution": w.s_hvac, "partner": w.p_green, "project": w.pr_hanbit, "opportunity": w.o_hanbit, "bm": w.bm_energy,
-            "strategy": w.st_public}[owner]
+            "strategy": w.st_public}.get(owner)  # 시험 세계에 없는 유형(사업부 영업기회)은 건너뛴다
 
 
 def _group_ids(db, owner_obj, key, list_type):

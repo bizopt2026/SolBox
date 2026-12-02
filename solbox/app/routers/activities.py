@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 from pydantic import ValidationError
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.ai.gate import keeps_text, require_ai_on
@@ -28,7 +28,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.extract import decode_text
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import AIJob, Activity, Project, Customer, FollowUp, IntakeFile, Opportunity, Partner, Solution, User, activity_customers
+from app.models import AIJob, Activity, Project, Customer, DeptOpportunity, FollowUp, IntakeFile, Opportunity, Partner, Solution, User, activity_customers
 from app.records import (
     LINK_TYPES, NEW_TYPES, ambiguous_view, apply_activity_fields, auto_link_contacts, first_line, link_contacts, linked, rows, spread_contacts, sync_all,
 )
@@ -64,13 +64,20 @@ def prefill_from(db: Session, params) -> dict[str, list[int]]:
         n = parse_id(params.get(param))
         if n is not None and db.get(ontology.TYPES[code].model, n) is not None:
             out[code] = [n]
+    if "dept_opportunity" in out:  # 사업부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션, 이어진 고객이 있으면 그 고객도 (직접 준 값이 먼저)
+        d = db.get(DeptOpportunity, out["dept_opportunity"][0])
+        if len(d.candidates) == 1:
+            out.setdefault("solution", [d.candidates[0].solution_id])
+        if d.customer_id is not None:
+            out.setdefault("customer", [d.customer_id])
     return out
 
 
 def prefill_form(customer_id: str = Form(""), partner_id: str = Form(""), project_id: str = Form(""), solution_id: str = Form(""),
-                 opportunity_id: str = Form("")) -> dict[str, str]:
+                 opportunity_id: str = Form(""), dept_opportunity_id: str = Form("")) -> dict[str, str]:
     """등록 화면이 숨은 칸으로 다시 보내는 미리 고르기 값."""
-    return {"customer_id": customer_id, "partner_id": partner_id, "project_id": project_id, "solution_id": solution_id, "opportunity_id": opportunity_id}
+    return {"customer_id": customer_id, "partner_id": partner_id, "project_id": project_id, "solution_id": solution_id, "opportunity_id": opportunity_id,
+            "dept_opportunity_id": dept_opportunity_id}
 
 
 def prefill_chips(db: Session, selected: dict[str, list[int]]) -> list[dict]:
@@ -83,8 +90,17 @@ def prefill_chips(db: Session, selected: dict[str, list[int]]) -> list[dict]:
     return chips
 
 
-def _choices(db: Session) -> dict:
+def _dept_choices(db: Session, keep=()) -> list[SimpleNamespace]:
+    """활동 기록에 이을 사업부 영업기회: 최근 엑셀에 있는 영업중 건 + 이미 고른 건 (몇백 건이라 끝난 건은 고른 것만). 발주처를 뒤에 붙인다."""
+    keep = [i for i in keep if isinstance(i, int)]
+    cond = and_(DeptOpportunity.active.is_(True), DeptOpportunity.status_bucket == "open")
+    rows = db.scalars(select(DeptOpportunity).where(or_(cond, DeptOpportunity.id.in_(keep)) if keep else cond).order_by(DeptOpportunity.name, DeptOpportunity.id))
+    return [SimpleNamespace(id=d.id, name=" · ".join(x for x in (d.name or d.code, d.client) if x)) for d in rows]
+
+
+def _choices(db: Session, selected: dict | None = None) -> dict:
     return {
+        "dept_opportunity": _dept_choices(db, (selected or {}).get("dept_opportunity", ())),
         "solution": list(db.scalars(select(Solution).order_by(Solution.name))),
         "customer": list(db.scalars(select(Customer).order_by(Customer.name))),
         "project": list(db.scalars(select(Project).order_by(Project.name))),
@@ -140,7 +156,7 @@ def form_values(a: Activity) -> dict:
 def _form_page(request: Request, db: Session, values: dict, activity: Activity | None = None, error: str | None = None, conflict=None):
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db), error=error, conflict=conflict, need_fields=sfields.active_fields(db),
+        activity=activity, f=values, choices=_choices(db, values["selected"]), error=error, conflict=conflict, need_fields=sfields.active_fields(db),
     )
 
 
@@ -156,10 +172,11 @@ def _pad(ids: list[str], column: list[str]) -> list[str]:
 def _submitted_values(
     kind, date_, title, raw_text, summary_md, fu_task, fu_owner, fu_due, ds_customer, ds_content,
     solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
-    fu_id=(), ds_id=(), fu_done=(), opportunity_ids=(), ds_field=None,
+    fu_id=(), ds_id=(), fu_done=(), opportunity_ids=(), ds_field=None, dept_opportunity_ids=(),
 ) -> dict:
     """제출된 값을 오류 화면에 다시 보여 줄 형태로 모은다."""
-    ids = dict(solution=solution_ids, customer=customer_ids, project=project_ids, partner=partner_ids, opportunity=opportunity_ids)
+    ids = dict(solution=solution_ids, customer=customer_ids, project=project_ids, partner=partner_ids, opportunity=opportunity_ids,
+               dept_opportunity=dept_opportunity_ids)
     return {
         "kind": kind, "date": date_, "title": title, "raw_text": raw_text, "summary_md": summary_md,
         "follow_ups": [{"id": _int_or_none(i), "task": t, "owner": o, "due": d, "done": str(n) in set(fu_done)}
@@ -204,11 +221,12 @@ def review_linked(db: Session, activity: Activity, user: User, request: Request)
 def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_file, kind, date_, title, summary_md,
           fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content, solution_ids, customer_ids, project_ids,
           partner_ids, new_solutions, new_customers, new_partners, fu_id=(), ds_id=(), opportunity_ids=(),
-          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None):
+          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None):
     submitted = _submitted_values(
         kind, date_, title, raw_text, summary_md, fu_task, fu_owner, fu_due, ds_customer, ds_content,
         solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
         fu_id=fu_id, ds_id=ds_id, fu_done=fu_done, opportunity_ids=opportunity_ids or (), ds_field=ds_field,
+        dept_opportunity_ids=dept_opportunity_ids or (),
     )
     if contact_ids is not None:  # 오류로 다시 그려도 참석 칸과 고른 값을 그대로 (푼 사람이 자동 연결로 되살아나지 않게)
         submitted["contacts"] = _resubmitted_contacts(db, customer_ids, partner_ids, contact_ids, new_people)
@@ -230,7 +248,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         ds_customer=ds_customer, ds_content=ds_content, solution_ids=solution_ids, customer_ids=customer_ids,
         project_ids=project_ids, partner_ids=partner_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
-        fu_id=fu_id, ds_id=ds_id, opportunity_ids=opportunity_ids, ds_field=ds_field,
+        fu_id=fu_id, ds_id=ds_id, opportunity_ids=opportunity_ids, ds_field=ds_field, dept_opportunity_ids=dept_opportunity_ids,
     )  # 새 이름으로 만든 기록은 직접 입력 유래 (기본값)
     if contact_ids is not None:  # 참석한 담당자 칸이 있는 폼: 체크가 정본 (푼 사람은 다시 붙지 않는다)
         link_contacts(db, user, activity, contact_ids, new_people)
@@ -283,7 +301,7 @@ def customer_names(db: Session, ids: list[int]) -> dict[int, list[tuple[int, str
 
 @router.get("/new")
 def new_form(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """`?customer_id=`·`?partner_id=`·`?project_id=`·`?solution_id=`·`?opportunity_id=` 는 상세 화면의 "+ 활동 기록 쓰기": 그 연결을 미리 골라 둔다.
+    """`?customer_id=`·`?partner_id=`·`?project_id=`·`?solution_id=`·`?opportunity_id=`·`?dept_opportunity_id=` 는 상세 화면의 "+ 활동 기록 쓰기": 그 연결을 미리 골라 둔다.
     메모 화면에서는 저장·AI 정리가 그 연결을 이어받고, `?manual=1` 은 모든 칸이 있는 직접 입력 폼의 연결 칸에 미리 고른다."""
     selected = prefill_from(db, request.query_params)
     if request.query_params.get("manual") == "1":
@@ -309,10 +327,10 @@ def save_raw(
         kind=ontology.ACTIVITY_KIND_DEFAULT, date=date.today(), title=first_line(text), raw_text=text, summary_md="",
         created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL,
     )
+    db.add(activity)  # 연결을 붙이기 전에 세션에 넣는다 (다음 연결을 읽을 때의 자동 flush 가 세션 밖 기록을 만나지 않게)
     for code, ids in prefill_from(db, pre).items():  # 상세 화면에서 시작했으면 그 연결을 이어받는다
         rel = LINK_TYPES[code][1] if code in LINK_TYPES else ontology.ACTIVITY_MANUAL_LINKS[code]
         getattr(activity, rel).append(db.get(ontology.TYPES[code].model, ids[0]))
-    db.add(activity)
     auto_link_contacts(db, activity)  # 메모 "저장": 확인 화면이 없으니 글에 이름이 정확히 나온 담당자만 잇는다
     spread_contacts(activity)
     db.commit()
@@ -344,7 +362,7 @@ def draft_values(db: Session, d: ActivityDraft, raw_text: str, prefill: dict | N
         demand_signals=[{"customer": s.customer, "content": s.content, "field_id": sfields.suggest_id(db, s.field), "id": None}
                         for s in d.demand_signals if s.content.strip()],
         selected={"solution": found["solutions"]["matched"], "customer": found["customers"]["matched"],
-                  "project": found["projects"]["matched"], "partner": found["partners"]["matched"], "opportunity": []},
+                  "project": found["projects"]["matched"], "partner": found["partners"]["matched"], "opportunity": [], "dept_opportunity": []},
         new_candidates={rel: found[rel]["new"] for rel in NEW_TYPES},
         ambiguous={t: ambiguous_view(db, model, found[rel]["ambiguous"]) for t, (model, rel) in LINK_TYPES.items()},
     )
@@ -419,15 +437,15 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
             draft = ActivityDraft.model_validate_json(job.result)
         except ValidationError:
             draft = None
-    ctx["choices"] = _choices(db)
     if draft is None:
         values = blank_values()
         values["raw_text"] = raw_text
         merge_prefill(values, (job.input or {}).get("prefill"))
         ctx["error_kind"] = job.shown_error_kind if job.status == "failed" else "bad_output"
-        return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=0, f=values, **{k: v for k, v in ctx.items() if k != "f"})
-    return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=0, f=draft_values(db, draft, raw_text, (job.input or {}).get("prefill")),
-                  **{k: v for k, v in ctx.items() if k != "f"})
+    else:
+        values = draft_values(db, draft, raw_text, (job.input or {}).get("prefill"))
+    ctx["choices"] = _choices(db, values["selected"])
+    return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=0, f=values, **{k: v for k, v in ctx.items() if k != "f"})
 
 
 @router.post("/draft/{job_id}/retry", dependencies=[Depends(require_ai_on)])
@@ -447,19 +465,22 @@ def _form_params(
     fu_id: list[str] = Form([]), ds_id: list[str] = Form([]), ds_field: list[str] = Form([]),
     solution_ids: list[str] = Form([]), customer_ids: list[str] = Form([]),
     project_ids: list[str] = Form([]), partner_ids: list[str] = Form([]), opportunity_ids: list[str] = Form([]),
+    dept_opportunity_ids: list[str] = Form([]),
     new_solutions: list[str] = Form([]), new_customers: list[str] = Form([]), new_partners: list[str] = Form([]),
     contact_ids: list[str] = Form([]), new_people: list[str] = Form([]),
     fields: frozenset = Depends(submitted_fields),
 ) -> dict:
     if "opportunity_ids" not in fields:  # 영업기회 칸이 없던 옛 화면에서 온 저장: 영업기회 연결은 그대로 둔다 (칸이 와서 비어 있으면 비운다)
         opportunity_ids = None
+    if "dept_opportunity_ids" not in fields:  # 사업부 영업기회 칸도 같다
+        dept_opportunity_ids = None
     if "ds_field" not in fields:  # 분야 칸이 없던 옛 화면: 니즈의 분야는 그대로 둔다
         ds_field = None
     return dict(ds_field=ds_field,
         kind=kind, date_=date_, title=title, raw_text=raw_text, memo_file=memo_file, summary_md=summary_md,
         fu_task=fu_task, fu_owner=fu_owner, fu_due=fu_due, fu_done=fu_done, fu_id=fu_id, ds_id=ds_id,
         ds_customer=ds_customer, ds_content=ds_content, solution_ids=solution_ids, customer_ids=customer_ids,
-        project_ids=project_ids, partner_ids=partner_ids, opportunity_ids=opportunity_ids,
+        project_ids=project_ids, partner_ids=partner_ids, opportunity_ids=opportunity_ids, dept_opportunity_ids=dept_opportunity_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
         contact_ids=contact_ids if "contact_field" in fields else None, new_people=new_people,
     )

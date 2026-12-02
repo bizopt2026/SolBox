@@ -18,7 +18,7 @@ from app.config import Settings
 from app.extract import ExtractResult, extract_text
 from app.intake import extension
 from app.knowledge import KnowledgeMirror
-from app.models import Activity, Initiative, Opportunity, Solution, SolutionFile, Strategy, User, WorkspaceFile
+from app.models import Activity, DeptOpportunity, Initiative, Opportunity, Solution, SolutionFile, Strategy, User, WorkspaceFile
 
 LINK_TYPES = {  # 연결 종류: (모델, Activity 관계 이름). 정의는 ontology.ACTIVITY_LINKS
     t: (ontology.model_for(t), rel) for t, rel in ontology.ACTIVITY_LINKS.items()
@@ -260,7 +260,7 @@ def apply_activity_fields(
     fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content,
     solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
     fu_id=(), ds_id=(), origin: tuple[str, int | None] = origins.MANUAL, opportunity_ids: list[str] | None = None,
-    ds_field: list[str] | None = None,
+    ds_field: list[str] | None = None, dept_opportunity_ids: list[str] | None = None,
 ) -> None:
     """폼 값을 활동 기록에 반영한다: 필드, 후속 조치, 고객 니즈, 연결, 새로 등록할 이름. 커밋하지 않는다.
     후속 조치·고객 니즈는 `fu_id`·`ds_id`(줄 번호, 새 줄은 빈 글자) 기준으로 표의 행을 맞춘다 (번호 유지·삭제·추가)."""
@@ -274,6 +274,8 @@ def apply_activity_fields(
         setattr(a, rel, pick(db, model, ids[t]))
     if opportunity_ids is not None:  # 활동 기록 화면에서만 직접 고른다 (None 이면 올리기 저장처럼 손대지 않는다)
         a.opportunities = pick(db, Opportunity, opportunity_ids)
+    if dept_opportunity_ids is not None:  # 사업부 영업기회도 같다 (AI 정리·올리기는 이 연결을 만들지 않는다)
+        a.dept_opportunities = pick(db, DeptOpportunity, dept_opportunity_ids)
     for rel, names in (("solutions", new_solutions), ("customers", new_customers), ("partners", new_partners)):
         current = getattr(a, rel)
         for obj in find_or_create(db, NEW_TYPES[rel], names, user, origin):

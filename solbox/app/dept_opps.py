@@ -14,8 +14,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from . import ontology
-from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport
+from . import aliases, guards, ontology
+from .ai.tasks import normalize_name
+from .models import Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport
 from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
@@ -360,3 +361,46 @@ def group_rows(rows) -> list[Group]:
             rows=items[:GROUP_SHOWN], more=max(0, len(items) - GROUP_SHOWN),
         ))
     return out
+
+
+# ---- 업셀링 후보·고객 안내 (상세 화면) ----
+def add_candidate(db: Session, opp: DeptOpportunity, solution_id: int, reason: str, source: str = "") -> bool:
+    """업셀링 후보 솔루션을 잇는다 (커밋은 부른 쪽). 이미 있으면 False(이유는 그대로). 후보가 생기면 미검토 건은 "후보 있음"으로 올린다."""
+    if any(c.solution_id == solution_id for c in opp.candidates):
+        return False
+    opp.candidates.append(DeptOppSolution(solution_id=solution_id, reason=" ".join((reason or "").split())[:300], source=source))
+    if opp.review_status == "unreviewed":
+        opp.review_status = "candidate"
+    guards.touch(opp)
+    return True
+
+
+def remove_candidate(db: Session, opp: DeptOpportunity, solution_id: int) -> bool:
+    """업셀링 후보를 뺀다 (커밋은 부른 쪽). 없으면 False. 검토 상태는 사람이 정한 것이라 그대로 둔다."""
+    for c in list(opp.candidates):
+        if c.solution_id == solution_id:
+            opp.candidates.remove(c)
+            guards.touch(opp)
+            return True
+    return False
+
+
+HINT_MIN = 2  # 포함 비교에 쓰는 이름의 최소 글자 수 (정규형 기준)
+
+
+def customer_hints(db: Session, opp: DeptOpportunity, limit: int = 3) -> list[Customer]:
+    """발주처명과 이름·다른 이름이 같거나 서로 포함하는 고객 (공백·기호·대소문자·㈜·(주)·주식회사 무시, `normalize_name(company=True)`).
+    같은 이름 먼저, 그다음 포함, 각각 이름순. 이미 이어진 고객은 뺀다. 안내만 하고 잇지 않는다."""
+    key = normalize_name(opp.client or "", True)
+    if len(key) < HINT_MIN:
+        return []
+    exact, partial = [], []
+    for c in db.scalars(select(Customer).order_by(Customer.name, Customer.id)):
+        if c.id == opp.customer_id:
+            continue
+        names = [k for k in aliases.keys_of(c, True) if len(k) >= HINT_MIN]
+        if key in names:
+            exact.append(c)
+        elif any(k in key or key in k for k in names):
+            partial.append(c)
+    return (exact + partial)[:limit]

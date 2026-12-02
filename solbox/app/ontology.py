@@ -1040,7 +1040,7 @@ def activity_link_fields() -> list[tuple[str, str, str]]:
 
 
 # 활동 기록 화면에서만 직접 고르는 연결 (AI 가 언급하지 않고, 이름만으로 새로 만들지도 않는다): 유형 -> Activity 관계 이름
-ACTIVITY_MANUAL_LINKS = {"opportunity": "opportunities"}
+ACTIVITY_MANUAL_LINKS = {"opportunity": "opportunities", "dept_opportunity": "dept_opportunities"}
 
 
 def activity_form_link_fields() -> list[tuple[str, str, str]]:
@@ -1049,7 +1049,8 @@ def activity_form_link_fields() -> list[tuple[str, str, str]]:
 
 
 # 활동 기록 등록 화면의 `?<파라미터>=<번호>` 미리 고르기 (다른 화면의 "+ 활동 기록 쓰기"): 파라미터 -> 유형. 있는 기록일 때만 쓰고 아니면 무시한다.
-ACTIVITY_PREFILL = {"customer_id": "customer", "partner_id": "partner", "project_id": "project", "solution_id": "solution", "opportunity_id": "opportunity"}
+ACTIVITY_PREFILL = {"customer_id": "customer", "partner_id": "partner", "project_id": "project", "solution_id": "solution", "opportunity_id": "opportunity",
+                    "dept_opportunity_id": "dept_opportunity"}
 
 
 # 이름만으로 새로 만들 수 있는 대상 (활동 기록 저장·올리기): 관계 이름 -> 유형
@@ -1472,6 +1473,8 @@ LIST_FILTERS: dict[tuple[str, str], tuple[str, str]] = {
     ("activity", "partner_id"): ("partner", "R7"),
     ("activity", "project_id"): ("project", "R6"),
     ("activity", "opportunity_id"): ("opportunity", "R6"),
+    ("activity", "dept_opportunity_id"): ("dept_opportunity", "R56"),
+    ("dept_opportunity", "solution_id"): ("solution", "R55"),
     ("proposal", "customer_id"): ("customer", "R12"),
     ("proposal", "solution_id"): ("solution", "R14"),
     ("proposal", "project_id"): ("project", "R13"),

@@ -1821,3 +1821,5 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .dept-group > summary { padding: 10px 12px; cursor: pointer; }
 .dept-group-meta { color: var(--ink-2); font-size: var(--fs-note); margin-left: 8px; }
 .dept-group-more { margin: 0; padding: 8px 12px; font-size: var(--fs-note); color: var(--ink-2); }
+.dept-inline { display: inline; margin: 0 0 0 6px; }
+.dept-cand-add { margin-top: var(--s2); border-top: 1px solid var(--line-2); padding-top: var(--s2); }

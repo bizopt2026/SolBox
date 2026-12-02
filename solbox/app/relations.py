@@ -291,9 +291,12 @@ def _count_existing(db: Session, code: str, ids) -> int:
 
 
 def _order(code: str):
-    from app.models import Activity, CustomerNeed, FollowUp, Intake, IntakeFile, Proposal, Report, ReportPlanItem, ResearchReport
+    from app.models import Activity, CustomerNeed, DeptOpportunity, FollowUp, Intake, IntakeFile, Proposal, Report, ReportPlanItem, ResearchReport
 
     return {
+        # 사업부 영업기회: 진행 중(최근 엑셀에 있는 영업중)인 것 먼저, 그 안에서 금액 큰 순
+        "dept_opportunity": (~(DeptOpportunity.active.is_(True) & (DeptOpportunity.status_bucket == "open")), DeptOpportunity.amount.is_(None),
+                             DeptOpportunity.amount.desc(), DeptOpportunity.id),
         "report": (Report.period_start.desc(), Report.id.desc()),
         "report_item": (ReportPlanItem.report_id.desc(), ReportPlanItem.position, ReportPlanItem.id),
         "activity": (Activity.date.is_(None), Activity.date.desc(), Activity.id.desc()),
@@ -404,6 +407,11 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
             it.note = o.customer.name if start != "customer" else ""
         elif code == "project":
             it.note = o.customer.name if start != "customer" else ontology.project_status_text(o.status)
+        elif code == "dept_opportunity":
+            it.label = o.name or o.code
+            it.badge = (ontology.tone_class("dept_opp_bucket", o.status_bucket), ontology.DEPT_OPP_BUCKETS.get(o.status_bucket, o.status_bucket))
+            it.note = o.client or ""
+            it.done = not (o.active and o.status_bucket == "open")
         elif code == "proposal":
             it.label = display_title(o)
             it.note = ontology.PROPOSAL_STATUSES.get(o.status, o.status)

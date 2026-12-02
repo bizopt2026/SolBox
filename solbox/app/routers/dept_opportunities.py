@@ -1,4 +1,4 @@
-"""사업부 영업기회 화면: 가져오기·목록 (대시보드·상세는 뒤 과제에서 채운다). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
+"""사업부 영업기회 화면: 가져오기·목록·상세(수정·업셀링 후보·고객 잇기) (대시보드는 뒤 과제에서 채운다). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
 from __future__ import annotations
 
 import uuid
@@ -7,17 +7,18 @@ from dataclasses import replace
 from datetime import date
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import dept_opps, money, notices, ontology, ui
+from app import dept_opps, guards, money, notices, ontology, relations, ui
 from app.db import get_db
-from app.guards import Once, form_once
+from app.guards import Once, Rev, form_once, rev_form
+from app.idparse import parse_id
 from app.intake import clean_name, write_upload
 from app.main import render
-from app.models import DeptOpportunity, DeptOpportunityImport, Solution, User
+from app.models import Customer, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
 
@@ -184,9 +185,116 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     )
 
 
-@router.get("/{dept_id}")
-def detail(dept_id: int, request: Request, db: Session = Depends(get_db)):
+# ---- 상세·수정·업셀링 후보·고객 잇기 ----
+NO_SOLUTION = ui.FieldError("업셀링 후보로 붙일 솔루션을 고르세요. 보류 솔루션은 고를 수 없어요.", "solution_id")
+NO_CUSTOMER = "고객을 찾을 수 없어요. 목록에서 다시 골라 주세요."
+BAD_REVIEW = ui.FieldError("검토 상태를 목록에서 고르세요.", "review_status")
+
+
+def _get(db: Session, dept_id: int) -> DeptOpportunity:
     d = db.get(DeptOpportunity, dept_id)
     if d is None:
         raise HTTPException(404)
-    return render(request, "dept_opps/detail_placeholder.html", d=d)
+    return d
+
+
+def _solution_choices(db: Session, d: DeptOpportunity) -> list[Solution]:
+    """후보로 붙일 수 있는 솔루션: 보류가 아니고 아직 후보가 아닌 것 (이름순)."""
+    taken = {c.solution_id for c in d.candidates}
+    return [s for s in db.scalars(select(Solution).where(Solution.stage != ontology.STAGE_HOLD).order_by(Solution.name, Solution.id)) if s.id not in taken]
+
+
+def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, error=None, form: dict | None = None):
+    return render(
+        request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
+        solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
+        related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
+    )
+
+
+@router.get("/{dept_id}")
+def detail(dept_id: int, request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    return _detail_page(request, db, user, _get(db, dept_id))
+
+
+def _customers(db: Session) -> list[Customer]:
+    return list(db.scalars(select(Customer).order_by(Customer.name, Customer.id)))
+
+
+def _edit_page(request: Request, db: Session, d: DeptOpportunity, form: dict, error=None, conflict=None):
+    return render(
+        request, "dept_opps/edit.html", status_code=409 if conflict else 400 if error else 200,
+        d=d, form=form, error=error, conflict=conflict, customers=_customers(db),
+    )
+
+
+@router.get("/{dept_id}/edit")
+def edit_form(dept_id: int, request: Request, db: Session = Depends(get_db)):
+    d = _get(db, dept_id)
+    return _edit_page(request, db, d, {"review_status": d.review_status, "customer_id": str(d.customer_id or ""), "memo": d.memo or ""})
+
+
+@router.post("/{dept_id}/edit")
+def update(
+    dept_id: int, request: Request, review_status: str = Form(""), customer_id: str = Form(""), memo: str = Form(""),
+    db: Session = Depends(get_db), rev: Rev = Depends(rev_form),
+):
+    """솔박스가 더한 칸(검토 상태·고객·메모)만 고친다. 원본 칸(엑셀)은 이 폼으로 오지 않고, 와도 무시한다."""
+    d = _get(db, dept_id)
+    form = {"review_status": review_status.strip(), "customer_id": customer_id.strip(), "memo": memo.strip()}
+    if conflict := guards.check_rev(d, rev, values={k: form[k] for k in ("review_status", "memo")}):  # 고객 칸은 번호라 다른 칸 표에 넣지 않는다
+        return _edit_page(request, db, d, form, conflict=conflict)
+    if form["review_status"] not in ontology.DEPT_OPP_REVIEW:
+        return _edit_page(request, db, d, form, BAD_REVIEW)
+    customer = None
+    if form["customer_id"]:
+        cid = parse_id(form["customer_id"])
+        customer = db.get(Customer, cid) if cid is not None else None
+        if customer is None:
+            return _edit_page(request, db, d, form, ui.FieldError(NO_CUSTOMER, "customer_id"))
+    d.review_status, d.customer_id, d.memo = form["review_status"], customer.id if customer else None, form["memo"]
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "saved")
+
+
+@router.post("/{dept_id}/candidates")
+def add_candidate(
+    dept_id: int, request: Request, solution_id: str = Form(""), reason: str = Form(""),
+    db: Session = Depends(get_db), user: User = Depends(require_user),
+):
+    """업셀링 후보 추가: 같은 솔루션을 두 번 보내도 하나만 (이미 있으면 이유는 그대로 두고 같은 알림)."""
+    d = _get(db, dept_id)
+    sid = parse_id(solution_id)
+    sol = db.get(Solution, sid) if sid is not None else None
+    if sol is None or sol.stage == ontology.STAGE_HOLD:
+        return _detail_page(request, db, user, d, NO_SOLUTION, {"solution_id": solution_id, "reason": reason})
+    dept_opps.add_candidate(db, d, sol.id, reason)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_candidate_added")
+
+
+@router.post("/{dept_id}/candidates/{solution_id}/remove")
+def remove_candidate(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
+    """업셀링 후보 빼기: 다시 더할 수 있어 확인 화면을 거치지 않는다. 이미 빠졌어도 같은 알림."""
+    d = _get(db, dept_id)
+    dept_opps.remove_candidate(db, d, solution_id)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_candidate_removed")
+
+
+@router.post("/{dept_id}/customer")
+def link_customer(
+    dept_id: int, request: Request, customer_id: str = Form(""),
+    db: Session = Depends(get_db), user: User = Depends(require_user),
+):
+    """고객 안내의 [잇기] (빈 값이면 연결을 푼다). 사람이 누를 때만 잇는다."""
+    d = _get(db, dept_id)
+    customer = None
+    if customer_id.strip():
+        cid = parse_id(customer_id)
+        customer = db.get(Customer, cid) if cid is not None else None
+        if customer is None:
+            return _detail_page(request, db, user, d, NO_CUSTOMER)
+    d.customer_id = customer.id if customer else None
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_customer_linked" if customer else "saved")

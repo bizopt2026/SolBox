@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields %}
+{% block title %}{{ ont.label("dept_opportunity") }} 수정{% endblock %}
+{% block content %}
+{% set url = "/dept-opportunities/" ~ d.id %}
+{{ page_header(ont.label("dept_opportunity") ~ " 수정", crumbs=ui.crumbs("dept_opportunity", d.name or d.code, url, "수정"), sub=d.name or d.code) }}
+{{ form_error(error) }}
+<form method="post" action="{{ url }}/edit" class="form-page">
+  {{ rev_fields(d, conflict, url) }}
+  <section class="card">
+    <h2>검토</h2>
+    <p class="muted">이름·발주처·금액 같은 원본 칸은 주간 엑셀(SAP)에서 오므로 여기서 고치지 않아요.</p>
+    <div class="fgrid">
+      {% set ropts = [] %}{% for code, name in ont.DEPT_OPP_REVIEW.items() %}{% set _ = ropts.append((code, name)) %}{% endfor %}
+      {{ select_field(ont.prop("dept_opportunity", "review_status"), "review_status", ropts, form.review_status, error=error) }}
+      {% set copts = [("", "선택 안 함")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
+      {{ select_field(ont.prop("dept_opportunity", "customer"), "customer_id", copts, form.customer_id, error=error, help="이 건의 발주처에 해당하는 우리 고객입니다 (선택).") }}
+      {{ text_field(ont.prop("dept_opportunity", "memo"), "memo", form.memo, rows=4) }}
+    </div>
+  </section>
+  {{ save_bar(url) }}
+</form>
+{% endblock %}

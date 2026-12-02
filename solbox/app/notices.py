@@ -63,6 +63,10 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "file_kind": ("ok", "자료 종류를 바꿨습니다."),
     "file_deleted": ("ok", "자료를 삭제했습니다."),
     "linked_project": ("ok", "기존 프로젝트에 연결했습니다."),
+    # 사업부 영업기회
+    "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였습니다."),
+    "dept_candidate_removed": ("ok", "업셀링 후보에서 뺐습니다. 다시 붙일 수 있어요."),
+    "dept_customer_linked": ("ok", "고객과 이었습니다."),
     "converted": ("ok", "프로젝트로 전환했습니다."),
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸습니다."),
