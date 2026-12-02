@@ -94,3 +94,59 @@ def test_merge_records_moved_links_as_merge_and_marks_the_deleted_record(admin_c
     assert "합치기" in admin_client.get(f"/customers/{kid}").text.split('id="h-link-hist"')[1].split("</section>")[0]
     assert f"/customers/{kid}" in admin_client.get("/admin/deletions").text
     assert db.info.get("change_source") is None
+
+
+# ---- 단일 키 칸 연결 (2026-12-02) ----
+
+def test_fk_relations_are_tracked_and_defined():
+    keys = {r.key: r for r in ontology.RELATIONS}
+    assert all(keys[k].storage == "fk" for k in ontology.LINK_HISTORY_FK)
+    assert {rel for cols in link_history.FK_COLUMNS.values() for _c, rel, _o in cols} == set(ontology.LINK_HISTORY_FK)
+
+
+def test_fk_change_by_column_or_relationship_records_remove_and_add(db):
+    from app.models import Contact, Partner, Project, Strategy
+
+    c1, c2 = Customer(name="가"), Customer(name="나")
+    db.add_all([c1, c2]); db.flush()
+    pr = Project(name="프로젝트", customer_id=c1.id)
+    db.add(pr); db.commit()
+    assert ("R2", "customer", c1.id, "project", pr.id, "added") in _rows(db)
+    pr.customer = c2; db.commit()
+    pr.customer_id = c1.id; db.commit()
+    assert _rows(db)[-4:] == [("R2", "customer", c1.id, "project", pr.id, "removed"), ("R2", "customer", c2.id, "project", pr.id, "added"),
+                              ("R2", "customer", c2.id, "project", pr.id, "removed"), ("R2", "customer", c1.id, "project", pr.id, "added")]
+    p = Partner(name="파트너"); s = Strategy(title="방향"); i = Initiative(title="과제")
+    db.add_all([p, s, i]); db.commit()
+    person = Contact(name="홍", customer_id=c1.id); db.add(person); db.commit()
+    person.customer_id, person.partner_id = None, p.id
+    i.strategy = s
+    db.commit()
+    tail = _rows(db)[-3:]
+    assert ("R50", "contact", person.id, "customer", c1.id, "removed") in tail and ("R51", "contact", person.id, "partner", p.id, "added") in tail
+    assert ("R41", "initiative", i.id, "strategy", s.id, "added") in tail
+
+
+def test_fk_cleared_because_the_other_record_is_deleted_is_not_a_link_change(admin_client, db):
+    from app.models import Opportunity, Strategy
+
+    c = Customer(name="가"); db.add(c); db.flush()
+    o = Opportunity(name="기회", customer_id=c.id); s = Strategy(title="방향")
+    db.add_all([o, s]); db.flush()
+    i = Initiative(title="과제", strategy_id=s.id); db.add(i); db.commit()
+    before = len(_rows(db))
+    admin_client.post(f"/strategies/{s.id}/delete")
+    assert len(_rows(db)) == before, "방향을 지워 비워진 과제의 방향 칸은 연결 이력이 아니다 (삭제 기록에 남는다)"
+
+
+def test_fk_link_shows_on_both_detail_pages(user_client, db):
+    from app.models import Project
+
+    c1, c2 = Customer(name="첫 고객"), Customer(name="둘째 고객")
+    db.add_all([c1, c2]); db.flush()
+    pr = Project(name="옮길 프로젝트", customer_id=c1.id); db.add(pr); db.commit()
+    pr.customer = c2; db.commit()
+    card = user_client.get(f"/customers/{c1.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
+    assert "옮길 프로젝트" in card and "풂" in card
+    card = user_client.get(f"/projects/{pr.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
+    assert "첫 고객" in card and "둘째 고객" in card
