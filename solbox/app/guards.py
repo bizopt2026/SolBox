@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import idmarks  # noqa: F401  (지운 번호를 다시 쓰지 않는 번호 처리기를 단다)
 from app import ontology
-from app.models import Activity, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
+from app.models import BM, Activity, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
 from app.db import get_db
 from app.security import require_user
 
@@ -283,6 +283,10 @@ def _stamp_report_dates(session: Session, uid, now: datetime) -> None:
                 obj.done_at = None
         elif isinstance(obj, (Strategy, Initiative)):
             _stamp_workspace_changes(session, obj, uid, now)
+        elif isinstance(obj, (BM, Solution, CustomerNeed)):  # 칸 이력 (2026-12-02, app/history.py)
+            from app import history
+
+            history.stamp(session, obj, uid, now)
         elif isinstance(obj, Opportunity):
             _stamp_field_changes(session, obj, uid, now)
             if obj in session.new:
@@ -396,6 +400,12 @@ def _stamp_changes(session: Session, flush_context, instances) -> None:
     now = datetime.now()
     _stamp_report_dates(session, uid, now)
     _stamp_check_changes(session, uid, now)
+    from app import deletions  # 삭제 기록 (2026-12-02): 지우는 기록의 이름·칸 값을 남긴다 (새 줄이라 번호 처리기보다 먼저)
+
+    deletions.record(session, uid, now)
+    from app import history  # 글 이력 (2026-12-02): 자유 글 칸의 옛 글·새 글
+
+    history.stamp_text(session, uid, now)
     parents: set[int] = set()
     solution_parents: set[int] = set()  # 사업방식 줄이 바뀐 솔루션 (베타 Y)
 
@@ -661,3 +671,7 @@ def form_once(request: Request, tok: str = Form("", alias=TOKEN_FIELD), digest: 
                 except Exception:  # noqa: BLE001
                     pass
             once.release()
+
+
+from app import link_history as _link_history  # noqa: E402,F401  연결 이력 처리기 등록 (2026-12-02): guards 를 부르는 곳이면 함께 켜진다
+from app import history as _history  # noqa: E402,F401  글 이력 칸의 옛 값 읽기(active_history)를 시작 때 켠다

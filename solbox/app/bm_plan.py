@@ -1,7 +1,8 @@
 """사업기획의 행위 규칙 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md).
 
-- 운영 사업: 사업부서가 운영 중인 BM. 운영 현황은 이미 있는 프로젝트·영업기회로만 센다 (`op_summary`).
-- 신규 사업: AI 안 만들기(`start_ideas` → 작업 `bm_ideas` → `clean_ideas`)와 "이 안 쓰기"(`apply_idea`), 사업화되면 운영 사업으로 옮긴다(`launch`).
+- 사업 모델(소스, `kind=existing`, 옛 이름 "운영 사업"): 이미 만들어져 영업이 조합해 쓰는 BM. 운영 현황은 이미 있는 프로젝트·영업기회로만 센다 (`op_summary`).
+- 신규 사업(사업기획, `kind=new`): 사업 방향 → 과제 → 신규 사업 절차의 끝. AI 안 만들기(`start_ideas` → 작업 `bm_ideas` → `clean_ideas`)와
+  "이 안 쓰기"(`apply_idea`), 사업화되면 사업 모델로 옮긴다(`launch`). 과제와의 연결(R55)·AI 재료의 사업 방향은 2026-12-02 업무 절차 재편.
 AI 결과는 초안이다: 안은 `BM.ideas` 에만 두고, BM 칸은 사람이 "이 안 쓰기"를 눌러야 바뀐다."""
 from __future__ import annotations
 
@@ -15,11 +16,13 @@ MAX_NEEDS = 40
 MAX_SOLUTIONS = 60
 MAX_IDEAS = 3
 MEMO_MAX = 2000
+STRATEGY_MAX = 3000  # AI 재료에 싣는 사업 방향 합의 내용 (방향당)
+INITIATIVE_MAX = 2000  # AI 재료에 싣는 과제 설명 (과제당)
 NO_CANDIDATES = "안에 쓸 솔루션이 없습니다. 보류가 아닌 솔루션이 있어야 합니다."
 TOO_FEW_IDEAS = "BM 안을 만들지 못했습니다. 다시 만들어 보세요."
 BAD_IDEA = "없는 안입니다. 화면을 새로 고친 뒤 다시 골라 주세요."
 NOT_NEW = "신규 사업에서만 할 수 있습니다."
-NOT_LAUNCH = "개발 단계가 사업화일 때만 운영 사업으로 옮길 수 있습니다."
+NOT_LAUNCH = "개발 단계가 사업화일 때만 사업 모델로 옮길 수 있습니다."
 
 
 def is_new(bm: BM) -> bool:
@@ -30,14 +33,34 @@ def list_url(bm: BM) -> str:
     return "/bm-lab" if is_new(bm) else "/bms"
 
 
+def _new(bm: BM | None, kind: str) -> bool:
+    return (bm is not None and is_new(bm)) or (bm is None and kind == ontology.BM_KIND_NEW)
+
+
 def crumbs(bm: BM | None, kind: str, *tail) -> list[tuple[str, str | None]]:
-    """경로 줄: 사업기획 › 운영 사업|신규 사업 › …"""
-    new = (bm is not None and is_new(bm)) or (bm is None and kind == ontology.BM_KIND_NEW)
-    out = [(ontology.NAV_GROUP_LABELS["planning"], None), ((ontology.BM_KINDS["new"], "/bm-lab") if new else (ontology.BM_KINDS["existing"], "/bms"))]
+    """경로 줄: 사업기획 › 신규 사업 › … 또는 소스 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
+    if _new(bm, kind):
+        out = [(ontology.nav_group_label("bm-lab"), None), (ontology.BM_KINDS["new"], "/bm-lab")]
+    else:
+        out = [(ontology.nav_group_label("bms"), None), (ontology.BM_KINDS["existing"], "/bms")]
     return out + [x for x in tail if x[0]]
 
 
-# ---- 운영 사업: 운영 현황 ----
+def nav_item(bm: BM | None, kind: str = "") -> str:
+    """사이드 메뉴에서 표시할 항목 (`/bms/{번호}` 주소는 같아도 신규 사업이면 사업기획 › 신규 사업)."""
+    return "bm-lab" if _new(bm, kind) else "bms"
+
+
+# ---- 변경 이력 (2026-12-02) ----
+
+def change_rows(db: Session, bm: BM, limit: int = 12) -> list[dict]:
+    """최근 칸 이력 (구분·개발 단계·운영 상태). 규칙은 `app/history.py` 한 곳."""
+    from app import history
+
+    return history.change_rows(db, bm, limit)
+
+
+# ---- 사업 모델: 운영 현황 ----
 
 def op_summary(db: Session, bm: BM) -> dict:
     """따르는 프로젝트 수, 진행 중 영업기회 수·예상 금액 합, 수주한 영업기회 수."""
@@ -119,7 +142,17 @@ def prompt_values(db: Session, bm: BM) -> dict:
     if plan.get("business_types"):
         hint = "사용자가 검토하려는 사업방식: " + ", ".join(f"`{c}`({ontology.BUSINESS_TYPES[c]})" for c in plan["business_types"]) + ". 이 방식들을 먼저 따져 보세요."
     others = [b.name for b in db.scalars(select(BM).where(BM.id != bm.id).order_by(BM.name))]
+    from datetime import date
+
+    from app import workspaces
+
+    strategies = workspaces.active_strategies(db, date.today())
+    strategy_text = "\n\n".join(f"### {_one_line(s.title, 120)}\n{safe((s.consensus or '').strip()[:STRATEGY_MAX]) or '(합의 내용 없음)'}" for s in strategies)
+    ini_text = "\n\n".join(
+        f"### {_one_line(i.title, 120)}" + (f" (사업 방향: {_one_line(i.strategy.title, 80)})" if i.strategy else "")
+        + f"\n{safe((i.description or '').strip()[:INITIATIVE_MAX]) or '(설명 없음)'}" for i in bm.initiatives)
     return {
+        "strategies": strategy_text or "(합의된 사업 방향이 없습니다)", "initiatives": ini_text or "(이 기획을 낸 과제가 없습니다)",
         "title": _one_line(bm.name, 120), "request_memo": safe(plan.get("memo") or "") or "(없음)",
         "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았습니다.",
         "needs": need_lines, "solutions": sol_lines, "business_type_hint": hint,
@@ -210,7 +243,7 @@ def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str |
 
 
 def launch(bm: BM) -> str | None:
-    """사업화된 신규 사업을 운영 사업으로 옮긴다 (운영 상태: 운영 중)."""
+    """사업화된 신규 사업을 사업 모델(소스)로 옮긴다 (운영 상태: 운영 중). 기획한 과제와의 연결(R55)은 남는다."""
     if not is_new(bm):
         return NOT_NEW
     if bm.dev_stage != "launch":

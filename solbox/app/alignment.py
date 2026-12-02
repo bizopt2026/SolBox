@@ -12,17 +12,19 @@ from sqlalchemy import delete, event, select, update
 from sqlalchemy.orm import Session
 
 from app import ontology, workspaces
-from app.models import AIJob, AlignmentNote, Initiative, Opportunity, Solution, Strategy
+from app.models import BM, AIJob, AlignmentNote, Initiative, Opportunity, Solution, Strategy
 
 log = logging.getLogger(__name__)
 KIND = "alignment_check"
-MODELS = {"initiative": Initiative, "opportunity": Opportunity, "solution": Solution}
+MODELS = {"initiative": Initiative, "opportunity": Opportunity, "solution": Solution, "bm": BM}
 MAX_TEXT = 400
 MIN_EVIDENCE = 4
 
 
 def is_target(obj) -> bool:
-    """점검하는 기록: 과제(모두), 진행 중 영업기회, 보류가 아닌 솔루션."""
+    """점검하는 기록: 과제(모두), 진행 중 영업기회, 보류가 아닌 솔루션, 중단하지 않은 신규 사업 (사업 모델로 옮긴 BM 은 점검하지 않는다)."""
+    if isinstance(obj, BM):
+        return obj.kind == ontology.BM_KIND_NEW and obj.dev_stage != "dropped"
     if isinstance(obj, Opportunity):
         return obj.stage in ontology.OPPORTUNITY_OPEN_STAGES
     if isinstance(obj, Solution):

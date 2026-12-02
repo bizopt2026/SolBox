@@ -81,7 +81,7 @@ def link_counts(db: Session, kind: str, obj) -> list[tuple[str, str, int]]:
     return [
         ("프로젝트", "R2", cnt(Project, Project.customer_id == i)),
         ("영업기회", "R27", cnt(Opportunity, Opportunity.customer_id == i)),
-        ("사업부 영업기회", "R57", cnt(DeptOpportunity, DeptOpportunity.customer_id == i)),
+        ("사업부 영업기회", "R58", cnt(DeptOpportunity, DeptOpportunity.customer_id == i)),
         ("제안 건", "R12", cnt(Proposal, Proposal.customer_id == i)),
         ("다수 고객 제안에 붙인 고객", "R34", n(select(func.count()).select_from(proposal_customers).where(proposal_customers.c.customer_id == i))),
         ("활동 기록", "R5", n(select(func.count()).select_from(activity_customers).where(activity_customers.c.customer_id == i))),
@@ -244,6 +244,7 @@ def execute(db: Session, kind: str, keep_id: int, absorb_id: int, user: User, se
     pv = preview(db, kind, keep, absorb, today)
     summary = _moved_summary(pv.counts)
     absorbed_name, absorbed_id = absorb.name, absorb.id
+    db.info["change_source"], db.info["merge_into"] = "merge", f"{kind}:{keep.id}"  # 이력·연결 이력·삭제 기록에 "합치기" 로 (2026-12-02)
     try:
         _move(db, kind, keep, absorb)
         _merge_texts(kind, keep, absorb, today)
@@ -259,6 +260,9 @@ def execute(db: Session, kind: str, keep_id: int, absorb_id: int, user: User, se
     except Exception:
         db.rollback()
         raise
+    finally:
+        db.info.pop("change_source", None)
+        db.info.pop("merge_into", None)
     return {"keep": keep, "absorbed": absorb, "absorbed_id": absorbed_id, "absorbed_name": absorbed_name, "counts": pv.counts,
             "backup": backup_path, "summary": summary, "audit": line}
 
@@ -281,7 +285,8 @@ def _merge_texts(kind: str, keep, absorb, today: date) -> None:
 
 
 def _move(db: Session, kind: str, keep, absorb) -> None:
-    """모든 연결을 남는 기록으로 옮긴다 (관계를 거쳐 바꿔 양쪽 컬렉션과 고침 표시가 맞게). 겹치는 연결 줄은 하나로."""
+    """모든 연결을 남는 기록으로 옮긴다 (관계를 거쳐 바꿔 양쪽 컬렉션과 고침 표시가 맞게). 겹치는 연결 줄은 하나로.
+    옮긴 연결은 연결 이력 처리기(app/link_history.py)가 "합치기" 출처로 "사라진 쪽 풂 + 남는 쪽 이음" 을 남긴다 (2026-12-02)."""
     for person in list(absorb.contacts):  # 담당자 (영업 D): 회사 칸만 남는 쪽으로
         if kind == "partner":
             person.partner = keep
@@ -309,7 +314,7 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
         for o in list(absorb.opportunities):
             o.customer = keep
         for d in list(db.scalars(select(DeptOpportunity).where(DeptOpportunity.customer_id == absorb.id))):
-            d.customer = keep  # 사업부 영업기회의 고객 연결 (R57)
+            d.customer = keep  # 사업부 영업기회의 고객 연결 (R58)
         for p in list(absorb.proposals):
             p.customer = keep
         for p in list(absorb.group_proposals):

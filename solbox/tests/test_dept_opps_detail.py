@@ -153,7 +153,7 @@ def test_activity_prefill(user_client, db):
     assert [x.id for x in a.dept_opportunities] == [d.id] and [x.id for x in a.solutions] == [s.id] and [x.id for x in a.customers] == [c.id]
     detail = user_client.get(f"/dept-opportunities/{d.id}").text
     assert f'href="/activities/{a.id}"' in detail
-    assert f'href="/dept-opportunities/{d.id}"' in user_client.get(f"/activities/{a.id}").text  # 활동 기록 상세 "연결된 것" (R56)
+    assert f'href="/dept-opportunities/{d.id}"' in user_client.get(f"/activities/{a.id}").text  # 활동 기록 상세 "연결된 것" (R57)
     # 직접 입력 폼으로 저장해도 연결된다, 모두 풀면 비운다
     r = user_client.post("/activities", data={"raw_text": "직접", "dept_opportunity_ids": ["", str(d.id)], "_tok": "t-form"}, follow_redirects=False)
     assert r.status_code == 303

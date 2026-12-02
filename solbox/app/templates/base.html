@@ -15,7 +15,7 @@
 {% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><i></i></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b><small>솔루션 사업 워크스페이스</small></span></a>{% endmacro %}
 {% if user %}
 {% set path = request.url.path if request else "/" %}
-{% set cur = ont.nav_current(path) %}
+{% set cur = nav_item if nav_item is defined and nav_item else ont.nav_current(path) %}{# 같은 주소가 구분에 따라 다른 메뉴에 속하면 화면이 nav_item 을 건넨다 (BM: 신규 사업 / 사업 모델) #}
 {% set ready_n = nav_ready_count() if nav_ready_count else 0 %}
 {% set locked = user.must_change_password %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 다른 화면이 열리지 않으므로 메뉴를 숨긴다 #}
 <aside class="side" aria-label="사이드 메뉴"{% if locked %} data-locked{% endif %}>

@@ -1,0 +1,9 @@
+{# 연결 이력 카드 (2026-12-02): 이 기록이 낀 N:M 연결을 누가 언제 잇고 풀었는지. link_history = link_history.rows_for (relations.page_related 가 건넨다) #}
+{% if link_history is defined and link_history %}
+<section class="card hist-card link-hist" aria-labelledby="h-link-hist">
+  <details>
+    <summary><h2 id="h-link-hist">연결 이력</h2> <span class="count">{{ link_history | length }}</span></summary>
+    <ul class="hist">{% for r in link_history %}<li><time>{{ kdatetime(r.when) }}</time><div>{{ r.label }} {% if r.url %}<a href="{{ r.url }}">{{ r.other }}</a>{% else %}<span class="old">{{ r.other }}</span>{% endif %} <b>{{ r.action }}</b>{% if r.by or r.source in ("ai", "merge") %}<small class="by">{{ r.by }}{% if r.source == "ai" %}{{ " · " if r.by }}<span class="ai-tag">AI 제안</span>{% elif r.source == "merge" %}{{ " · " if r.by }}합치기{% endif %}</small>{% endif %}</div></li>{% endfor %}</ul>
+  </details>
+</section>
+{% endif %}

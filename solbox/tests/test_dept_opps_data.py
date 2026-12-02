@@ -38,7 +38,7 @@ def test_ontology_registration():
     assert "dept-opportunities" in ontology.NAV_ICONS
     for k in ("dept_opp_upsell", "dept_opp_for_solution", "dept_opp_briefing", "dept_opp_themes"):
         assert k in ontology.JOB_KINDS and k in ontology.JOB_EXPECTED
-    assert {"R55", "R56", "R57"} <= set(ontology.UNMIRRORED)
+    assert {"R56", "R57", "R58"} <= set(ontology.UNMIRRORED)
 
 
 def _dept(db, code, status="영업기회", **kw):

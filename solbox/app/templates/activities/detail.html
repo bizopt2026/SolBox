@@ -67,6 +67,7 @@
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related) }}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
     {{ meta_card(meta, origin) }}
   </aside>
 </div>

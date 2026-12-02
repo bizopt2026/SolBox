@@ -172,6 +172,7 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 @media (min-width: 1100px) {
   .side-nav { gap: 8px; }
   .navg a { padding-top: 4px; padding-bottom: 4px; }  /* 메뉴 17줄 + 접힌 관리가 900px 높이 화면에서 밀리지 않고 한눈에 들게 */
+  .side-nav .navg + .navg { margin-top: 8px; }  /* 묶음 이름 위 여백: 앞 묶음의 마지막 항목과 붙어 보이지 않게 (묶음 사이 8+8=16px) */
 }
 @media (min-width: 1100px) and (max-width: 1319px) {
   .top .search kbd { display: none; }
@@ -1589,6 +1590,9 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .hist-more { margin-top: var(--s3); font-size: var(--fs-note); }
 .hist-more summary { cursor: pointer; color: var(--brand); }
 .hist-more .hist { margin-top: var(--s3); }
+.link-hist > details > summary { cursor: pointer; }
+.link-hist > details > summary h2 { display: inline; margin: 0; font-size: var(--fs-card); }
+.link-hist > details > .hist { margin-top: var(--s3); } /* 연결 이력 (2026-12-02): 접어 둔다 */
 .fu-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-note); }
 @media (max-width: 860px) {
   .sumband { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1883,3 +1887,5 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .theme-sols, .theme-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .theme-reps { margin: 0; padding-left: 1.2em; font-size: var(--fs-small); }
 .theme-reps .muted { margin-left: 6px; }
+.snap { margin: var(--s2) 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); } .snap div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2); } .snap dt { color: var(--ink-3); } .snap dd { margin: 0; overflow-wrap: anywhere; } /* 삭제 기록의 칸 값 (2026-12-02) */
+.text-hist .text-was, .text-hist .text-now { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow: auto; padding: var(--s2); border-radius: 6px; background: var(--sunken); } .text-hist .text-was { color: var(--ink-3); } /* 글 이력 (2026-12-02) */

@@ -586,3 +586,27 @@ def update_status(admin: User = Depends(require_admin)):
     st = update.state()
     return JSONResponse({"state": st["state"], "steps": [{"text": t, "status": s} for t, s in st["steps"]], "error": st["error"], "to": st["to"], "from": st["from"]},
                         headers={"Cache-Control": "no-store"})
+
+
+# ---- 삭제 기록 (2026-12-02, app/deletions.py) ----
+
+@router.get("/deletions")
+def deletions_page(request: Request, type: str = "", q: str = "", page: str = "1", admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """지운 기록의 흔적: 종류 탭·이름 검색, 최신이 위. 칸 값은 줄마다 접어 둔다."""
+    from app.models import DeletionLog
+    from app.routers._common import paginate
+    from app.search import like_pattern
+
+    stmt = select(DeletionLog)
+    if q.strip():
+        stmt = stmt.where(DeletionLog.name.like(like_pattern(q.strip()), escape="\\"))
+    counts = dict(db.execute(stmt.with_only_columns(DeletionLog.target_type, func.count()).group_by(DeletionLog.target_type)).all())
+    type_now = type if type in ontology.DELETION_TRACKED else ""
+    if type_now:
+        stmt = stmt.where(DeletionLog.target_type == type_now)
+    rows = db.scalars(stmt.order_by(DeletionLog.id.desc())).all()
+    tabs = ui.seg_tabs(request, "type", [(c, ontology.TYPES[c].label) for c in ontology.DELETION_TRACKED if counts.get(c)], counts, type_now, sum(counts.values()))
+    pg = paginate(rows, page)
+    users = {u.id: u.name or u.username for u in db.query(User).all()}
+    return render(request, "admin/deletions.html", pg=pg, tabs=tabs, q=q.strip(), type_now=type_now, users=users)
+

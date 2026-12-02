@@ -14,7 +14,7 @@ from app import business_types as bts, labels, ontology, origin, relations, solu
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES, SolutionDraft
 from app import guards, notices
-from app import alignment
+from app import alignment, history
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
@@ -53,6 +53,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
+        changes=history.change_rows(db, solution),  # 발굴 단계 이력 (2026-12-02)
     )
 
 

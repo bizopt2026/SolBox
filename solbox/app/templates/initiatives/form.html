@@ -23,6 +23,7 @@
   </section>
   <section class="card">
     <h2>연결</h2>
+    {{ check_picker("bm_ids", ont.prop("initiative", "bms"), bms, form.bm_ids) }}
     {{ check_picker("solution_ids", ont.prop("initiative", "solutions"), solutions, form.solution_ids) }}
     {{ check_picker("opportunity_ids", ont.prop("initiative", "opportunities"), opportunities, form.opportunity_ids) }}
     {{ check_picker("customer_ids", ont.prop("initiative", "customers"), customers, form.customer_ids) }}

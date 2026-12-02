@@ -25,7 +25,7 @@ def test_top_bar_holds_tools_only(admin_client):
 def test_side_has_every_group_in_order(user_client):
     side = _side(user_client.get("/activities").text)
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)
-    assert groups == ["today", "work", "source", "planning", "sales"], "직원에게는 관리 묶음이 없다"
+    assert groups == ["today", "planning", "source", "sales"], "직원에게는 관리 묶음이 없다"
     today = side.split('data-group="today"')[1].split("</nav>")[0]
     assert re.findall(r'href="([^"]*)"', today) == ["/", "/activities", "/reports", "/ai/inbox", "/intake"]
     assert side.count('aria-current="page"') == 1 and 'href="/activities" aria-current="page"' in side
@@ -36,7 +36,7 @@ def test_side_has_every_group_in_order(user_client):
 def test_admin_group_is_folded_in_the_side_unless_on_an_admin_page(admin_client):
     home = _side(admin_client.get("/").text)
     box = home.split('data-group="admin"')[1].split("</nav>")[0]
-    assert "<details>" in box and re.findall(r'href="([^"]*)"', box) == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates"]
+    assert "<details>" in box and re.findall(r'href="([^"]*)"', box) == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates", "/admin/deletions"]
     sys_page = _side(admin_client.get("/admin/system").text)
     assert "<details open>" in sys_page.split('data-group="admin"')[1] and 'href="/admin/system" aria-current="page"' in sys_page
 

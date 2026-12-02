@@ -105,8 +105,9 @@ def apply_needs(db: Session, opp: Opportunity, raw_ids: Iterable) -> str | None:
             needs_lib.mark_bound(need)  # 새 니즈 → 검토 중 (2026-11-27)
         need.opportunity_id = opp.id if need.id in wanted else None
     # 불변식: 영업기회에 묶인 니즈는 모두 영업기회와 같은 고객이다. 고객이 어긋나 남은 니즈(이 영업기회를 가리키지만 고른 집합에 없는 것)도 푼다.
-    db.execute(update(CustomerNeed).where(CustomerNeed.opportunity_id == opp.id, CustomerNeed.id.not_in(wanted) if wanted else true())
-               .values(opportunity_id=None))
+    # ORM 으로 푼다: 니즈의 칸 이력(영업기회)과 고친 표시가 남게 (2026-12-02, 코어 UPDATE 는 flush 처리기를 거치지 않는다)
+    for stray in db.scalars(select(CustomerNeed).where(CustomerNeed.opportunity_id == opp.id, CustomerNeed.id.not_in(wanted) if wanted else true())):
+        stray.opportunity_id = None
     return None
 
 
@@ -256,7 +257,8 @@ def link_project(db: Session, opp: Opportunity, project: Project) -> str | None:
 
 def release_opportunity(db: Session, opp: Opportunity) -> None:
     """영업기회를 지우기 전 정리: 묶인 니즈와 제안 건의 연결을 비운다 (프로젝트는 지우지 않는다). 연결 표 행은 지울 때 함께 사라진다."""
-    db.execute(update(CustomerNeed).where(CustomerNeed.opportunity_id == opp.id).values(opportunity_id=None))
+    for need in db.scalars(select(CustomerNeed).where(CustomerNeed.opportunity_id == opp.id)):  # ORM: 니즈 칸 이력에 "영업기회 풀림"이 남게 (2026-12-02)
+        need.opportunity_id = None
     db.execute(update(Proposal).where(Proposal.opportunity_id == opp.id).values(opportunity_id=None))
 
 

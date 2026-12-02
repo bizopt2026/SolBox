@@ -2,6 +2,8 @@
 
 2026-12-02. 사용자 요청: 사내 "영업기회 파이프라인"(10.231.0.5:1000, Next.js 앱, 사업부서들이 SAP ZPSE0001 로 매주 받는 엑셀을 쌓는 시스템)의 영업기회 정보를 솔박스에 이관. 이유: **사업최적화TF 가 발굴한 솔루션의 업셀링 포인트**를 사업부서 영업기회에서 찾기 위해서. 찾은 포인트는 솔루션·활동 기록과 연결까지 한다. 파이프라인 소스(압축본)를 검토해 필요한 기능만 골랐다.
 
+
+> 관계 키 (2026-12-02 main 병합): 처음 R55~R57 로 잡았으나 main 의 R55(과제 → 신규 사업)와 겹쳐 R56(후보 솔루션)·R57(활동 기록)·R58(고객)로 옮겼다. 연결 이력·글 이력(메모만) 등록은 `docs/rules/대상과-데이터.md` 의 "사업부 영업기회" 절.
 ## 왜, 무엇을
 
 - 솔박스의 "영업기회"(`Opportunity`)는 **TF 가 직접 영업하는 건**이다. 사업부서 영업기회는 남의 건이고 솔박스에서 진행 관리하지 않는다. 우리는 그 건을 보고 "우리 솔루션을 같이 제안할 수 있겠다"를 찾아 태핑·대화로 이어 간다.
@@ -57,9 +59,9 @@
 솔박스 쪽 칸: `active`(마지막 가져오기에 있었나), `first_seen_at`·`last_seen_at`(가져오기 날짜), `customer_id`(사람이 고른 고객, 선택, 고객 삭제 시 비움), `review_status`(`unreviewed` 미검토 · `candidate` 업셀링 후보 있음 · `skip` 해당 없음; 사람이 정한다, 후보를 잇면 `candidate` 로 올려 준다), `memo`, 표준 `Stamped`.
 
 연결 표:
-- `dept_opportunity_solutions` (사업부 영업기회 ↔ 솔루션, N:M) + 칸 `reason`(한 줄), `source`(빈 글 = 사람, `ai` = AI 추천을 반영). 관계 R55.
-- `activity_dept_opportunities` (활동 기록 ↔ 사업부 영업기회, N:M, `_link_table`). 관계 R56.
-- `dept_opportunities.customer_id` → 고객 N:1. 관계 R57.
+- `dept_opportunity_solutions` (사업부 영업기회 ↔ 솔루션, N:M) + 칸 `reason`(한 줄), `source`(빈 글 = 사람, `ai` = AI 추천을 반영). 관계 R56.
+- `activity_dept_opportunities` (활동 기록 ↔ 사업부 영업기회, N:M, `_link_table`). 관계 R57.
+- `dept_opportunities.customer_id` → 고객 N:1. 관계 R58.
 
 가져오기 이력 `dept_opportunity_imports`: 언제·누가·파일 이름·전체 줄·새로 생김·바뀜·이번에 빠짐·건너뜀 건수. 관리 화면에 최근 몇 번을 보여 준다 (원본 파일은 `uploads/dept_opportunities/` 에 둔다).
 
@@ -120,9 +122,9 @@
 - "+ 활동 기록": `/activities/new?dept_opportunity_id=N` (`ACTIVITY_PREFILL` 에 더함). 후보 솔루션이 하나뿐이면 그것도 미리 연결, 고객이 이어져 있으면 고객도.
 - 삭제 없음 (원본이 SAP. 빠지면 `active=False`).
 
-**솔루션 상세**: "연결된 것"에 "업셀링 후보 사업부 영업기회"(R55 반대 방향), 진행 중인 것 먼저.
+**솔루션 상세**: "연결된 것"에 "업셀링 후보 사업부 영업기회"(R56 반대 방향), 진행 중인 것 먼저.
 **활동 기록**: 폼·상세에 사업부 영업기회 연결 (활동 기록 → 사업부 영업기회 고르기 칸). AI 정리·올리기는 이 연결을 만들지 않는다 (TF 영업기회와 같은 원칙).
-**고객 상세**: "연결된 것"에 사업부 영업기회 (R57).
+**고객 상세**: "연결된 것"에 사업부 영업기회 (R58).
 
 ## AI (사용자 결정: 넷 모두, 브리핑은 자동)
 
@@ -165,7 +167,7 @@
 
 ## 온톨로지·규칙
 
-- `ontology.py`: 유형 `dept_opportunity`(nav_group `sales`, 메뉴 "사업부 영업기회", `description` 한 줄), 상태 코드·배지 색, 검토 상태 코드, 관계 R55~R57 + `VIEW_LABELS`, `LIST_SORTS`, `LIST_FILTERS`, `ACTIVITY_PREFILL`.
+- `ontology.py`: 유형 `dept_opportunity`(nav_group `sales`, 메뉴 "사업부 영업기회", `description` 한 줄), 상태 코드·배지 색, 검토 상태 코드, 관계 R56~R58 + `VIEW_LABELS`, `LIST_SORTS`, `LIST_FILTERS`, `ACTIVITY_PREFILL`.
 - 지식 사본: 만들지 않는다 (`UNMIRRORED` 에 이유: 다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다). 솔루션 사본의 "## 연결"에도 넣지 않는다.
 - 전체 검색: 넣지 않는다 (설계자 판단; 목록 검색으로 충분. 나중에 필요하면 `search.FIELDS`).
 - TF 영업기회 쪽 코드(`opportunities.py`·`pipeline_stats.py`·`reports.py`·`proposals.priority_groups`·D14)는 건드리지 않는다. 시험으로 사업부 건이 그 숫자에 들어가지 않음을 확인한다.

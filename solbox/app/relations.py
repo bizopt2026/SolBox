@@ -612,7 +612,12 @@ def page_related(db: Session, obj, viewer, **kw) -> dict:
         item_action = (spec.item_action[0], spec.item_action[1].format(item="{item}", **fmt)) if spec.item_action else None
         main.append(MainCard(spec.key, _main_label(code, spec.key), g, (spec.action[0], spec.action[1].format(**fmt)) if spec.action else None, item_action))
     taken = {spec.key for spec in specs}
-    return {"main": main, "related": [g for g in groups if g.key not in taken]}
+    from app import link_history  # 연결 이력 (2026-12-02): 옆 칸 "연결된 것" 밑의 접힌 카드
+
+    from app import history  # 글 이력 (2026-12-02): 연결 이력 밑의 접힌 카드
+
+    return {"main": main, "related": [g for g in groups if g.key not in taken], "link_history": link_history.rows_for(db, obj),
+            "text_history": history.text_rows(db, obj)}
 
 
 # ======================================================================================

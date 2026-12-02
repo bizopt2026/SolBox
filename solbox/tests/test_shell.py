@@ -17,7 +17,7 @@ def _side(html):
 
 def test_every_nav_item_has_a_known_group():
     groups = dict(ontology.NAV_GROUPS)
-    assert list(groups) == ["today", "work", "source", "planning", "sales", "admin"]
+    assert list(groups) == ["today", "planning", "source", "sales", "admin"]
     for item in ontology.NAV_ITEMS + ontology.ADMIN_NAV_ITEMS:
         assert item.group in groups, item
     for t in ontology.TYPES.values():
@@ -32,14 +32,13 @@ def test_nav_groups_order_and_labels():
     out = ontology.nav_groups(is_admin=False)
     assert [(g.label, [i.label for i in g.items]) for g in out] == [
         ("오늘", ["홈", "활동 기록", "업무 보고", "AI 제안함", "올리기 묶음"]),  # 넓은 화면 위쪽 줄 탭 (2026-11-27 메뉴 개편)
-        ("과제", ["사업 방향", "과제"]),
-        ("소스", ["고객니즈", "솔루션", "파트너", "리서치"]),
-        ("사업기획", ["운영 사업", "신규 사업"]),
+        ("사업기획", ["사업 방향", "과제", "신규 사업"]),  # 업무 절차 순서 (2026-12-02)
+        ("소스", ["고객니즈", "솔루션", "파트너", "사업 모델", "리서치"]),
         ("영업", ["고객관리", "영업기회", "사업부 영업기회", "제안서", "프로젝트"]),
     ]
     admin = ontology.nav_groups(is_admin=True)
     assert admin[-1].label == "관리"
-    assert [i.href for i in admin[-1].items] == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates"]
+    assert [i.href for i in admin[-1].items] == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates", "/admin/deletions"]
 
 
 def test_current_nav_item():

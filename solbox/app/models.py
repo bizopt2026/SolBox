@@ -49,7 +49,7 @@ activity_customers = _link_table("activity_customers", "customer", "customers")
 activity_projects = _link_table("activity_businesses", "business", "businesses")  # 물리 표 이름은 그대로 (프로젝트 = 옛 사업)
 activity_partners = _link_table("activity_partners", "partner", "partners")
 activity_opportunities = _link_table("activity_opportunities", "opportunity", "opportunities")
-activity_dept_opportunities = _link_table("activity_dept_opportunities", "dept_opportunity", "dept_opportunities")  # R56
+activity_dept_opportunities = _link_table("activity_dept_opportunities", "dept_opportunity", "dept_opportunities")  # R57
 
 bm_solutions = Table(
     "bm_solutions",
@@ -285,10 +285,10 @@ class BM(Stamped, Base):
     memo: Mapped[str] = mapped_column(Text, default="")
     business_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 대표 사업방식 (선택, 코드 하나: ontology.BUSINESS_TYPES). 베타 Y
     # 사업기획 (2026-11-27): 운영 사업(사업부서가 운영 중) / 신규 사업(개발 중). 옛 BM 은 기존. 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md
-    kind: Mapped[str] = mapped_column(String, default="existing", server_default="existing")
-    dept: Mapped[str] = mapped_column(String, default="", server_default="")  # 담당 부서 (운영 사업)
-    op_status: Mapped[str | None] = mapped_column(String, nullable=True)  # 운영 상태 (운영 사업, ontology.BM_OP_STATUSES)
-    dev_stage: Mapped[str | None] = mapped_column(String, nullable=True)  # 개발 단계 (신규 사업, ontology.BM_DEV_STAGES)
+    kind: Mapped[str] = mapped_column(String, default="existing", server_default="existing", active_history=True)  # 이력 칸 (bm_changes)
+    dept: Mapped[str] = mapped_column(String, default="", server_default="")  # 담당 부서 (사업 모델)
+    op_status: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)  # 운영 상태 (사업 모델, ontology.BM_OP_STATUSES)
+    dev_stage: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)  # 개발 단계 (신규 사업, ontology.BM_DEV_STAGES)
     plan_input: Mapped[dict] = mapped_column(JSON, default=dict)  # AI 기획 입력 (분야·니즈·솔루션·사업방식·요청 메모)
     ideas: Mapped[list] = mapped_column(JSON, default=list)  # AI 안 목록 (app/bm_plan.py 가 다듬어 넣는다)
     active_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 진행 중인 AI 안 만들기 작업 (끝나면 비운다)
@@ -305,6 +305,27 @@ class BM(Stamped, Base):
     projects: Mapped[list[Project]] = relationship(back_populates="bm")
     opportunities: Mapped[list[Opportunity]] = relationship(back_populates="bm")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="bm")  # 신규 사업으로 삼은 다수 고객 제안 건
+    initiatives: Mapped[list[Initiative]] = relationship(secondary="initiative_bms", back_populates="bms", order_by="Initiative.id")  # R55
+    changes: Mapped[list[BMChange]] = relationship(
+        back_populates="bm", cascade="all, delete-orphan", passive_deletes=True, order_by="BMChange.id")
+
+
+class BMChange(Base):
+    """BM 의 구분·개발 단계·운영 상태(ontology.BM_TRACKED_FIELDS)가 바뀐 기록 한 줄 (2026-12-02). guards 가 flush 때 남긴다.
+    값은 코드 그대로(빈 글 = 없음). 신규 사업 → 사업 모델로 옮긴 때는 kind 줄로 남는다. BM 을 지우면 함께 지워진다."""
+
+    __tablename__ = "bm_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bm_id: Mapped[int] = mapped_column(ForeignKey("bms.id", ondelete="CASCADE"), index=True)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람 (다른 이력 표와 같은 칸)
+
+    bm: Mapped[BM] = relationship(back_populates="changes")
 
 
 class Opportunity(Stamped, Base):
@@ -381,7 +402,7 @@ class DeptOpportunity(Stamped, Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)  # 최근 엑셀에 있는 건
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
-    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)  # R57
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)  # R58
     review_status: Mapped[str] = mapped_column(String, default="unreviewed")  # ontology.DEPT_OPP_REVIEW
     memo: Mapped[str] = mapped_column(Text, default="")
     ai_suggestions: Mapped[list] = mapped_column(JSON, default=list)  # AI 매칭 초안 (사람이 골라 저장하기 전까지)
@@ -396,7 +417,7 @@ class DeptOpportunity(Stamped, Base):
 
 
 class DeptOppSolution(Base):
-    """업셀링 후보 (R55): 사업부 영업기회에 붙일 우리 솔루션과 이유 한 줄. source 는 ai / manual 같은 만든 곳 글."""
+    """업셀링 후보 (R56): 사업부 영업기회에 붙일 우리 솔루션과 이유 한 줄. source 는 ai / manual 같은 만든 곳 글."""
 
     __tablename__ = "dept_opportunity_solutions"
 
@@ -524,7 +545,7 @@ class Solution(Stamped, Origin, Base):
     summary: Mapped[str] = mapped_column(String, default="")
     description: Mapped[str] = mapped_column(String, default="")
     partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.id"), nullable=True)
-    stage: Mapped[str] = mapped_column(String, default=ontology.STAGE_DEFAULT)
+    stage: Mapped[str] = mapped_column(String, default=ontology.STAGE_DEFAULT, active_history=True)
     usage_direction: Mapped[str] = mapped_column(String, default="")
     applicable_types: Mapped[str] = mapped_column(String, default="")
     tags: Mapped[str] = mapped_column(String, default="")  # 쉼표 구분
@@ -549,6 +570,8 @@ class Solution(Stamped, Origin, Base):
     files: Mapped[list[SolutionFile]] = relationship(
         back_populates="solution", cascade="all, delete-orphan"
     )
+    changes: Mapped[list[SolutionChange]] = relationship(  # 발굴 단계 이력 (2026-12-02)
+        back_populates="solution", cascade="all, delete-orphan", passive_deletes=True, order_by="SolutionChange.id")
     activities: Mapped[list[Activity]] = relationship(
         secondary=activity_solutions, back_populates="solutions"
     )
@@ -559,7 +582,7 @@ class Solution(Stamped, Origin, Base):
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=opportunity_solutions, back_populates="solutions")
     dept_candidates: Mapped[list[DeptOppSolution]] = relationship(
         back_populates="solution", cascade="all, delete-orphan", passive_deletes=True,
-    )  # 이 솔루션을 업셀링 후보로 붙인 사업부 영업기회 줄 (R55)
+    )  # 이 솔루션을 업셀링 후보로 붙인 사업부 영업기회 줄 (R56)
 
 
 class SolutionField(Base):
@@ -675,15 +698,100 @@ class CustomerNeed(Stamped, Base):
     content: Mapped[str] = mapped_column(Text)
     # 이 니즈가 묶인 영업기회 (R26). 단위 2 에서 만든 외래 키 제약 없는 번호 열을 그대로 쓴다 (SQLite 는 열에 제약을 나중에 붙일 수 없다):
     # 한 니즈는 영업기회 하나에만, 같은 고객의 니즈만 묶는 규칙과 영업기회를 지울 때 비우는 일은 app/opportunities.py 가 지킨다
-    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True, active_history=True)
     # 저장하는 상태 (ontology.NEED_STATUSES 중 사람이 고르는 넷). 보이는 상태는 영업기회에 묶였으면 "영업기회로" (needs.effective_status)
-    status: Mapped[str] = mapped_column(String, default="new", server_default="new")
+    status: Mapped[str] = mapped_column(String, default="new", server_default="new", active_history=True)
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id", ondelete="SET NULL"), nullable=True, index=True)  # 분야 (솔루션 분야를 같이 쓴다)
     memo: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     activity: Mapped[Activity | None] = relationship(back_populates="needs")
     field: Mapped[SolutionField | None] = relationship()
     customer: Mapped[Customer | None] = relationship()
+    changes: Mapped[list[CustomerNeedChange]] = relationship(  # 상태·영업기회 이력 (2026-12-02)
+        back_populates="need", cascade="all, delete-orphan", passive_deletes=True, order_by="CustomerNeedChange.id")
+
+
+class _FieldChange:
+    """칸 이력 한 줄의 공통 칸 (BM·솔루션·고객 니즈 이력, 2026-12-02). 값은 코드 그대로 글로 (빈 글 = 없음). guards 가 flush 때 남긴다."""
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영, "merge" = 합치기
+
+
+class TextChange(Base):
+    """자유 글 칸을 고친 기록 한 줄 (2026-12-02, ontology.TEXT_HISTORY_FIELDS). `app/history.py` 의 `stamp_text` 가 flush 때 남긴다.
+    옛 글과 새 글을 함께 (길면 잘라서). 대상 번호는 제약 없는 응용 수준 키라 기록을 지워도 남는다 (삭제 기록과 함께 본다)."""
+
+    __tablename__ = "text_changes"
+    __table_args__ = (Index("ix_text_changes_target", "target_type", "target_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String)
+    target_id: Mapped[int] = mapped_column(Integer)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영, "merge" = 합치기
+
+
+class DeletionLog(Base):
+    """기록을 지운 흔적 한 줄 (2026-12-02). `app/deletions.py` 가 flush 전에 남긴다 (지운 대상 유형은 ontology.DELETION_TRACKED).
+    지운 때의 이름과 칸 값(긴 글은 잘라서, 비밀 칸은 빼고)을 남긴다. 되살리기는 하지 않는다 (참고·감사용, 관리 › 삭제 기록)."""
+
+    __tablename__ = "deletion_logs"
+    __table_args__ = (Index("ix_deletion_logs_target", "target_type", "target_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String)
+    target_id: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String, default="")
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    deleted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    with_parent: Mapped[str] = mapped_column(String, default="", server_default="")  # 다른 기록을 지울 때 함께 지워졌으면 그 기록 ("solution:3"), 합치기로 사라졌으면 "merged:customer:5"
+
+
+class LinkChange(Base):
+    """N:M 연결을 잇거나 푼 기록 한 줄 (2026-12-02). `app/link_history.py` 가 flush 뒤에 남긴다.
+    a 쪽은 관계 정의(ontology.RELATIONS)의 출발 유형, b 쪽은 도착 유형. 대상 번호는 제약 없는 응용 수준 키라 기록을 지워도 남는다
+    (지운 기록은 화면에서 "(지운 …)"으로 보인다)."""
+
+    __tablename__ = "link_changes"
+    __table_args__ = (Index("ix_link_changes_a", "a_type", "a_id"), Index("ix_link_changes_b", "b_type", "b_id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    relation: Mapped[str] = mapped_column(String)  # R4·R55 …
+    a_type: Mapped[str] = mapped_column(String)
+    a_id: Mapped[int] = mapped_column(Integer)
+    b_type: Mapped[str] = mapped_column(String)
+    b_id: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(String)  # added / removed (ontology.LINK_ACTIONS)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
+
+
+class SolutionChange(_FieldChange, Base):
+    """솔루션 발굴 단계(ontology.HISTORY_FIELDS["solution"])가 바뀐 기록. 솔루션을 지우면 함께 지워진다."""
+
+    __tablename__ = "solution_changes"
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)
+    solution: Mapped[Solution] = relationship(back_populates="changes")
+
+
+class CustomerNeedChange(_FieldChange, Base):
+    """고객 니즈의 상태·묶인 영업기회(ontology.HISTORY_FIELDS["customer_need"])가 바뀐 기록. 니즈를 지우면 함께 지워진다."""
+
+    __tablename__ = "customer_need_changes"
+    need_id: Mapped[int] = mapped_column(ForeignKey("customer_needs.id", ondelete="CASCADE"), index=True)
+    need: Mapped[CustomerNeed] = relationship(back_populates="changes")
 
 
 class AIJob(Base):
@@ -957,6 +1065,7 @@ initiative_partners = _initiative_link("initiative_partners", "partner_id", "par
 initiative_customers = _initiative_link("initiative_customers", "customer_id", "customers")
 initiative_opportunities = _initiative_link("initiative_opportunities", "opportunity_id", "opportunities")
 initiative_projects = _initiative_link("initiative_projects", "business_id", "businesses")  # 프로젝트의 물리 표·열 이름 그대로
+initiative_bms = _initiative_link("initiative_bms", "bm_id", "bms")  # 과제가 기획한 신규 사업 (R55, 2026-12-02 사업기획 업무 절차)
 
 
 class Strategy(Stamped, Base):
@@ -1003,6 +1112,7 @@ class Initiative(Stamped, Base):
     customers: Mapped[list[Customer]] = relationship(secondary=initiative_customers, order_by="Customer.name")
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=initiative_opportunities, order_by="Opportunity.name")
     projects: Mapped[list[Project]] = relationship(secondary=initiative_projects, order_by="Project.name")
+    bms: Mapped[list[BM]] = relationship(secondary=initiative_bms, back_populates="initiatives", order_by="BM.name")
     files: Mapped[list[WorkspaceFile]] = relationship(
         back_populates="initiative", cascade="all, delete-orphan", passive_deletes=True, order_by="WorkspaceFile.id")
     changes: Mapped[list[WorkspaceChange]] = relationship(
@@ -1095,7 +1205,7 @@ class AlignmentNote(Base):
     __table_args__ = (Index("ix_alignment_notes_target", "target_type", "target_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    target_type: Mapped[str] = mapped_column(String)  # initiative / opportunity / solution (ontology.ALIGNMENT_TARGETS)
+    target_type: Mapped[str] = mapped_column(String)  # initiative / opportunity / solution / bm (ontology.ALIGNMENT_TARGETS)
     target_id: Mapped[int] = mapped_column(Integer)
     verdict: Mapped[str] = mapped_column(String, default="")  # ontology.ALIGNMENT_VERDICTS
     strategy_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 가장 가까운 사업 방향 (제약 없는 번호: 방향을 지우면 alignment 의 flush 처리기가 비운다)

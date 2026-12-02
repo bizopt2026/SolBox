@@ -77,7 +77,7 @@ def _world(db):
     db.commit()
     rows = {}
     for name, owner, amount in (("내 건", me, 1_200_000_000), ("팀 건", mate, 350_000_000), ("남의 건", other, None)):
-        o = Opportunity(name=name, customer_id=c.id, owner_user_id=owner.id, amount=amount, next_step="견적", next_step_due=TODAY + timedelta(days=5))
+        o = Opportunity(name=name, customer_id=c.id, owner_user_id=owner.id, amount=amount, next_step="견적", next_step_due=date.today() + timedelta(days=5))  # 화면은 오늘 날짜로 판단한다 (고정 날짜면 날이 지나 깨진다)
         db.add(o)
         rows[name] = o
     db.commit()

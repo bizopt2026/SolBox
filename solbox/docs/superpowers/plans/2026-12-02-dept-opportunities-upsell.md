@@ -14,7 +14,7 @@
 
 - `solbox/CLAUDE.md` 의 모든 규칙: 고침 표시(`rev_fields`·`check_rev`), 폼 표(`form_token`·`form_once`·`once.done`), 알림 코드(`notices.py` + `tests/test_ux_notices.py` 의 `POST_NOTICES`), AI 문(`ai_attrs`·`ai_note`·`Depends(require_ai_on)`·`tests/test_beta_e.py` 의 `AI_POSTS`), 지우기 확인(`routers/confirm.py` `SPECS`), 온톨로지 한 곳, 파이썬 3.11 문법, 화면 글 한국어, 조사 `korean.josa`.
 - 새 표만 더한다: `dept_opportunities`, `dept_opportunity_solutions`, `activity_dept_opportunities`, `dept_opportunity_imports`, `dept_opp_theme_runs`. 기존 표·칸을 바꾸지 않는다. 패키지 변경 없음.
-- 관계 키 R55(사업부 영업기회↔솔루션, link `dept_opportunity_solutions`), R56(활동 기록↔사업부 영업기회, link `activity_dept_opportunities`), R57(사업부 영업기회→고객, fk `dept_opportunities.customer_id`). 지식 사본 없음: R55~R57 은 `UNMIRRORED`.
+- 관계 키 R56(사업부 영업기회↔솔루션, link `dept_opportunity_solutions`), R57(활동 기록↔사업부 영업기회, link `activity_dept_opportunities`), R58(사업부 영업기회→고객, fk `dept_opportunities.customer_id`). 지식 사본 없음: R56~R58 은 `UNMIRRORED`.
 - 상태 버킷: 상태 원문 "영업기회"→`open`; "수주전"·"수주완료"·"계약완료"→`won`; "수주실패"·"영업기회 Drop"→`dropped`; 그 밖·빈 값→`open`. 이름: 영업중·수주완료·제외.
 - 엑셀 헤더(앞뒤 공백·전각 공백 제거 후): 영업기회 관리코드→code, 영업기회 관리명→name, 소관부서→dept, 영업부서명→team, 사업중분류명→category, 상태→status_raw, 영업진척도→progress, 수주(예상)금액→amount, 수주금액→won_amount, 예상수주일→expected_date, 수주확정일→won_date, 담당자→owner, 발주처명→client, 참여형태명→participation, 비고→remark, 최종변경일→source_updated. 필수: 관리코드·관리명.
 - 정렬 순서(값은 원문 그대로): 본부 NW·B2B·MEP, 사업분류 무선·유선·미디어·사내망·B2B(본사)·B2B(전국)·ECO·기업통화·MEP; 모르는 값은 뒤에 가나다순.
@@ -48,7 +48,7 @@
 
 - [ ] **Step 1: 실패하는 시험 작성** — `test_bucket_rules`: `dept_opp_bucket("수주전")=="won"`, `("영업기회 Drop")=="dropped"`, `("")=="open"`, `("이상한값")=="open"`. `test_models_roundtrip`: DeptOpportunity 만들고 DeptOppSolution(reason="관제", source="ai") 붙여 커밋 → 솔루션 쪽 `dept_candidates` 로 보인다; 솔루션 지우면 후보 줄이 사라지고 영업기회는 남는다; 고객 지우면 `customer_id` 비움. `test_tf_pipeline_untouched`: 사업부 건 3개(won 포함)를 만든 뒤 `pipeline_stats` 의 숫자와 `/opportunities` 목록이 만들기 전과 같다. 기존 `tests/test_ontology.py`·`tests/test_related.py`·`tests/test_beta_d.py`(아이콘)·`tests/test_nav_side.py` 도 통과해야 한다.
 - [ ] **Step 2: 실행해 실패 확인** — `python -m pytest -q -W error -x tests/test_dept_opps_data.py` → ImportError.
-- [ ] **Step 3: 모델·온톨로지 구현** — `RELATIONS` 에 R55~R57, `VIEW_LABELS`(R55: dept_opportunity→solution "업셀링 후보 솔루션", solution→dept_opportunity "업셀링 후보 사업부 영업기회"; R56: "활동 기록"/"사업부 영업기회"; R57: "고객"/"사업부 영업기회"), `UNMIRRORED` 에 R55~R57 이유 "다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다", `RELATED_EXCLUDE["dept_opportunity"]` 에 R55(상세 왼쪽 카드로 보임), `CODE_TONES` 에 버킷·검토 상태·확신 색, `HELP_GLOSSARY` 에 유형. `test_related.py` 가 요구하는 나머지(정렬·걸러 보기)는 이 과제에서 함께 채운다.
+- [ ] **Step 3: 모델·온톨로지 구현** — `RELATIONS` 에 R56~R58, `VIEW_LABELS`(R56: dept_opportunity→solution "업셀링 후보 솔루션", solution→dept_opportunity "업셀링 후보 사업부 영업기회"; R57: "활동 기록"/"사업부 영업기회"; R58: "고객"/"사업부 영업기회"), `UNMIRRORED` 에 R56~R58 이유 "다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다", `RELATED_EXCLUDE["dept_opportunity"]` 에 R56(상세 왼쪽 카드로 보임), `CODE_TONES` 에 버킷·검토 상태·확신 색, `HELP_GLOSSARY` 에 유형. `test_related.py` 가 요구하는 나머지(정렬·걸러 보기)는 이 과제에서 함께 채운다.
 - [ ] **Step 4: 통과 확인** — `python -m pytest -q -W error tests/test_dept_opps_data.py tests/test_ontology*.py tests/test_related.py tests/test_beta_d.py tests/test_nav_side.py tests/test_models.py` → PASS.
 - [ ] **Step 5: 커밋** — `feat(solbox): 사업부 영업기회 데이터·온톨로지`
 
@@ -110,7 +110,7 @@
 - Produces: `add_candidate(db, opp, solution_id: int, reason: str, source: str = "") -> bool`(이미 있으면 False; 후보가 생기면 `review_status` 가 `unreviewed` 일 때 `candidate` 로) ; `remove_candidate(db, opp, solution_id) -> bool` ; `customer_hints(db, opp, limit=3) -> list[Customer]`(발주처명·고객 이름·다른 이름을 공백·"(주)"·"㈜"·"주식회사" 떼고 같거나 서로 포함; 이미 이어진 고객 제외) ; 라우트 `GET /dept-opportunities/{id}`, `GET/POST /dept-opportunities/{id}/edit`(review_status·customer_id·memo, 고침 표시), `POST /{id}/candidates`(solution_id, reason; 알림 `dept_candidate_added`), `POST /{id}/candidates/{sid}/remove`(`dept_candidate_removed`, 확인 없이: 되돌릴 수 있음), `POST /{id}/customer`(customer_id; `dept_customer_linked`).
 - 활동 기록: `/activities/new?dept_opportunity_id=N` 이 그 건을 연결하고, 후보가 하나뿐이면 그 솔루션, 고객이 이어져 있으면 그 고객도 미리 연결. 활동 기록 폼에 사업부 영업기회 고르기 칸, 상세 "연결된 것"에 보임. AI 정리·올리기는 이 연결을 만들지 않는다.
 
-- [ ] **Step 1: 실패하는 시험** — `test_detail_shows_source_readonly`(원본 칸은 보이고 수정 폼에 없음), `test_edit_rev_conflict`(옛 `_rev` 로 저장 시 409), `test_candidate_add_remove`(review 가 candidate 로; 같은 솔루션 두 번 → 하나), `test_customer_hint`("(주)한빛물류" 발주처 ↔ 고객 "한빛물류" 안내, 자동 연결 없음; 잇기 POST 후 고객 상세 "연결된 것"에 보임), `test_activity_prefill`(후보 하나·고객 있음 → 셋 다 미리 연결, 저장 후 상세 R56 연결), `test_solution_detail_shows_dept_candidates`(솔루션 상세 "연결된 것"에 "업셀링 후보 사업부 영업기회").
+- [ ] **Step 1: 실패하는 시험** — `test_detail_shows_source_readonly`(원본 칸은 보이고 수정 폼에 없음), `test_edit_rev_conflict`(옛 `_rev` 로 저장 시 409), `test_candidate_add_remove`(review 가 candidate 로; 같은 솔루션 두 번 → 하나), `test_customer_hint`("(주)한빛물류" 발주처 ↔ 고객 "한빛물류" 안내, 자동 연결 없음; 잇기 POST 후 고객 상세 "연결된 것"에 보임), `test_activity_prefill`(후보 하나·고객 있음 → 셋 다 미리 연결, 저장 후 상세 R57 연결), `test_solution_detail_shows_dept_candidates`(솔루션 상세 "연결된 것"에 "업셀링 후보 사업부 영업기회").
 - [ ] **Step 2: 실패 확인** → **Step 3: 구현** → **Step 4: 통과 확인**(+ `tests/test_related.py tests/test_activity*.py tests/test_ux_notices.py tests/test_detail_pages.py`) → **Step 5: 커밋** `feat(solbox): 사업부 영업기회 상세·후보·활동 기록 연결`
 
 ### Task 6: 대시보드
@@ -170,7 +170,7 @@
 
 ### Task 11: 문서·전체 시험
 
-**Files:** Modify `docs/화면구성도.md`, `app/templates/help.html`("이럴 땐 이렇게": 매주 엑셀 올리기·업셀링 포인트 찾기), `docs/ontology.md`(유형·R55~R57·결정), `docs/운영가이드.md`(매주 엑셀 가져오기, 새 표 5개), `docs/rules/대상과-데이터.md`(끝에 "사업부 영업기회" 묶음 제목으로 규칙), `docs/rules/README.md` 목차
+**Files:** Modify `docs/화면구성도.md`, `app/templates/help.html`("이럴 땐 이렇게": 매주 엑셀 올리기·업셀링 포인트 찾기), `docs/ontology.md`(유형·R56~R58·결정), `docs/운영가이드.md`(매주 엑셀 가져오기, 새 표 5개), `docs/rules/대상과-데이터.md`(끝에 "사업부 영업기회" 묶음 제목으로 규칙), `docs/rules/README.md` 목차
 
 - [ ] **Step 1:** 문서 고침 (도움말 글을 검사하는 기존 시험이 있으면 그대로 통과).
 - [ ] **Step 2:** 전체 시험 — `cd solbox && python -m pytest -q -W error -n auto` → 모두 PASS (경고 0).

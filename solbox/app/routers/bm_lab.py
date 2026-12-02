@@ -1,5 +1,5 @@
 """사업기획 › 신규 사업 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md).
-목록과 "AI로 BM 기획" 화면. 상세·수정·AI 안 쓰기는 BM 화면(`/bms/{id}`, routers/bms.py)이 같이 한다. 규칙은 `app/bm_plan.py`."""
+목록과 "AI로 BM 기획" 화면. 과제 상세의 "+ 신규 사업 기획"(`?initiative_id=`)에서 오면 만든 BM 을 그 과제에 잇는다 (R55, 2026-12-02). 상세·수정·AI 안 쓰기는 BM 화면(`/bms/{id}`, routers/bms.py)이 같이 한다. 규칙은 `app/bm_plan.py`."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Form, Query, Request
@@ -11,8 +11,9 @@ from app.ai import gate
 from app.db import get_db
 from app.guards import Once, form_once
 from app.idparse import parse_id
+from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import BM, CustomerNeed, Solution, User
+from app.models import BM, CustomerNeed, Initiative, Solution, User
 from app.routers._common import paginate, row_info, search_by_name, sort_rows
 from app.security import require_user
 
@@ -44,13 +45,16 @@ def _form(request: Request, db: Session, form: dict, error=None):
     needs = [{"id": n.id, "name": f"{ui.first_line(n.content, 70)} · {n.customer_name or '고객 미연결'}"} for n in need_rows]
     keep_sols = set(form.get("solution_ids") or [])
     sols = [s for s in search_by_name(db, Solution) if s.id in keep_sols or (s.stage != ontology.STAGE_HOLD and (fid is None or s.field_id == fid))]
-    return render(request, "bm_lab/new.html", status_code=400 if error else 200, form=form, error=error, needs=needs, solutions=sols,
+    ini_id = parse_id(str(form.get("initiative_id") or "")) if form.get("initiative_id") else None
+    initiative = db.get(Initiative, ini_id) if ini_id is not None else None
+    form["initiative_id"] = str(initiative.id) if initiative is not None else ""  # 없는 과제 번호는 버린다
+    return render(request, "bm_lab/new.html", status_code=400 if error else 200, form=form, error=error, needs=needs, solutions=sols, initiative=initiative,
                   field_opts=sfields.select_options(db, None, form.get("field_id")), crumbs=bm_plan.crumbs(None, ontology.BM_KIND_NEW, ("AI로 BM 기획", None)))
 
 
 @router.get("/new")
 def new_form(
-    request: Request, field_id: str = "", need_id: str = "", name: str = "", memo: str = "",
+    request: Request, field_id: str = "", need_id: str = "", name: str = "", memo: str = "", initiative_id: str = "",
     need_ids: list[str] = Query([]), solution_ids: list[str] = Query([]), business_types: list[str] = Query([]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
@@ -60,23 +64,32 @@ def new_form(
     fid = field_id or (str(need.field_id) if need is not None and need.field_id else "")
     picked = [n for i in need_ids if (n := parse_id(i)) is not None] or ([need.id] if need else [])
     return _form(request, db, {"name": name, "field_id": fid, "need_ids": picked, "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None],
-                               "business_types": [c for c in business_types if c in ontology.BUSINESS_TYPES], "memo": memo})
+                               "business_types": [c for c in business_types if c in ontology.BUSINESS_TYPES], "memo": memo, "initiative_id": initiative_id})
 
 
 @router.post("")
 def create(
     request: Request, name: str = Form(""), field_id: str = Form(""), need_ids: list[str] = Form([]), solution_ids: list[str] = Form([]),
-    business_types: list[str] = Form([]), memo: str = Form(""),
+    business_types: list[str] = Form([]), memo: str = Form(""), initiative_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
+    mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     form = {"name": name, "field_id": field_id, "need_ids": [n for i in need_ids if (n := parse_id(i)) is not None],
-            "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None], "business_types": business_types, "memo": memo}
+            "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None], "business_types": business_types, "memo": memo,
+            "initiative_id": initiative_id}
     if not name.strip():
         return _form(request, db, form, TITLE_REQUIRED)
     plan = bm_plan.clean_plan(db, field_id, need_ids, solution_ids, business_types, memo)
     bm = BM(name=name.strip()[:120], kind=ontology.BM_KIND_NEW, dev_stage=ontology.BM_DEV_STAGE_DEFAULT, plan_input=plan, created_by_id=user.id)
+    ini_id = parse_id(initiative_id) if initiative_id else None
+    initiative = db.get(Initiative, ini_id) if ini_id is not None else None
+    if initiative is not None:  # 과제에서 시작한 기획 (R55). 없는 번호는 무시한다
+        bm.initiatives = [initiative]
     db.add(bm)
     db.commit()
+    if initiative is not None:
+        mirror.sync(bm)
+        mirror.sync(initiative)  # 과제 사본의 "## 연결" 에 새 신규 사업
     if gate.ai_is_off(request):  # 처리기가 꺼져 있으면 등록만 한다 (작업을 넣지 않는다)
         return once.done(notices.redirect(f"/bms/{bm.id}", "bm_ideas_ai_off"))
     bm_plan.start_ideas(db, bm, user)
