@@ -791,7 +791,7 @@ _TYPE_LIST = [
     ),
     ObjectType(
         "dept_opportunity", "사업부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="사업부 영업기회", nav_group="sales",
+        nav="파이프라인", nav_group="source",  # 2026-12-02: 메뉴 이름은 "파이프라인"(소스), 대상 이름은 TF 영업기회와 헷갈리지 않게 그대로
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -944,16 +944,18 @@ def _type_nav_item(code: str) -> NavItem:
 
 
 # 묶음 안의 차례. 오늘 = 홈·활동 기록·업무 보고·AI 제안함·올리기, 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
-# 소스 = 고객니즈·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
+# 소스 = 고객니즈·파이프라인·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
     _type_nav_item("activity"), _type_nav_item("report"),
     NavItem("ai/inbox", "AI 제안함", "today"),
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
     _type_nav_item("strategy"), _type_nav_item("initiative"), NavItem("bm-lab", "신규 사업", "planning"),
-    _type_nav_item("customer_need"), _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),  # 소스 순서
+    # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
+    _type_nav_item("customer_need"),
+    NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "source"),  # 사업부 영업기회. 대시보드가 입구 (목록 주소는 /dept-opportunities/list)
+    _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     _type_nav_item("customer"), _type_nav_item("opportunity"),
-    NavItem("dept-opportunities", "사업부 영업기회", "sales"),  # 대시보드가 입구 (목록 주소는 /dept-opportunities/list)
     _type_nav_item("proposal"), _type_nav_item("project"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in

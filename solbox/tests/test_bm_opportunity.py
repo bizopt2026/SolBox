@@ -147,11 +147,11 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
     nav = re.search(r'<aside class="side".*?</aside>', html, re.S).group(0)
     names = re.findall(r'<a href="/([a-z-]*)"[^>]*><svg class="ni".*?</svg>([^<]+)', nav, re.S)
     order = [h for h, _ in names]
-    # 사업기획: 사업 방향 → 과제 → 신규 사업, 소스: … 파트너 → 사업 모델 → 리서치, 그다음 영업 묶음 (2026-12-02 업무 절차 재편)
+    # 사업기획: 사업 방향 → 과제 → 신규 사업, 소스: 고객니즈 → 파이프라인 → … 파트너 → 사업 모델 → 리서치, 그다음 영업 묶음 (2026-12-02 업무 절차 재편)
     assert order.index("initiatives") + 1 == order.index("bm-lab") and order.index("partners") + 1 == order.index("bms") and order.index("bms") + 1 == order.index("research")
     assert order.index("research") + 1 == order.index("customers")
-    assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("dept-opportunities")
-    assert order.index("dept-opportunities") + 1 == order.index("proposals")
+    assert order.index("needs") + 1 == order.index("dept-opportunities") and order.index("dept-opportunities") + 1 == order.index("solutions")
+    assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("proposals")
     assert order.index("proposals") + 1 == order.index("projects")
     assert ("opportunities", "영업기회") in [(h, n.strip()) for h, n in names] and ("bms", "사업 모델") in [(h, n.strip()) for h, n in names]
 

@@ -39,7 +39,7 @@ def test_menu_groups_follow_the_planning_flow():
     groups = {g.code: [i.path for i in g.items] for g in ontology.nav_groups()}
     assert list(groups) == ["today", "planning", "source", "sales"]
     assert groups["planning"] == ["strategies", "initiatives", "bm-lab"]
-    assert groups["source"] == ["needs", "solutions", "partners", "bms", "research"]
+    assert groups["source"] == ["needs", "dept-opportunities", "solutions", "partners", "bms", "research"]
     assert ontology.TYPES["bm"].nav == "사업 모델" and ontology.BM_KINDS["existing"] == "사업 모델"
 
 

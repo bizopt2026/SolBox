@@ -32,9 +32,10 @@ def test_names_and_order():
 def test_ontology_registration():
     t = ontology.TYPES["dept_opportunity"]
     assert (t.label, t.table, t.list_url, t.detail_url, t.nav_group, t.mirror_path) == (
-        "사업부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
-    paths = [i.path for i in ontology.NAV_ITEMS if i.group == "sales"]
-    assert paths.index("dept-opportunities") == paths.index("opportunities") + 1
+        "사업부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "source", None)
+    assert t.nav == "파이프라인"  # 메뉴 이름 (2026-12-02 소스로 옮김). 대상 이름은 "사업부 영업기회" 그대로
+    paths = [i.path for i in ontology.NAV_ITEMS if i.group == "source"]
+    assert paths.index("dept-opportunities") == paths.index("needs") + 1
     assert "dept-opportunities" in ontology.NAV_ICONS
     for k in ("dept_opp_upsell", "dept_opp_for_solution", "dept_opp_briefing", "dept_opp_themes"):
         assert k in ontology.JOB_KINDS and k in ontology.JOB_EXPECTED
