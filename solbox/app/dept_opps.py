@@ -524,18 +524,20 @@ def discard_suggestion(opp: DeptOpportunity, solution_id: int) -> bool:
     return True
 
 
-def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> bool:
-    """초안 항목을 업셀링 후보로 저장한다(`source="ai"`, 커밋은 부른 쪽). 항목은 초안에서 지운다.
-    항목이 없거나 솔루션이 지워졌거나 보류가 되었으면 False (그런 항목도 초안에서 지운다)."""
+APPLIED, EXISTS, GONE = "applied", "exists", "gone"  # apply_suggestion 의 결과
+
+
+def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> str:
+    """초안 항목을 업셀링 후보로 저장한다(`source="ai"`, 커밋은 부른 쪽). 어떤 경우든 항목은 초안에서 지운다.
+    `applied`: 후보가 생겼다. `exists`: 이미 그 솔루션이 후보라 그대로 둔다. `gone`: 항목이 없거나 솔루션이 지워졌거나 보류가 되었다."""
     item = next((x for x in (opp.ai_suggestions or []) if x.get("solution_id") == solution_id), None)
     if item is None:
-        return False
+        return GONE
     discard_suggestion(opp, solution_id)
     sol = db.get(Solution, solution_id)
     if sol is None or sol.stage == ontology.STAGE_HOLD:
-        return False
-    add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai")
-    return True
+        return GONE
+    return APPLIED if add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai") else EXISTS
 
 
 def shown_suggestions(db: Session, opp: DeptOpportunity) -> list[dict]:
@@ -575,5 +577,90 @@ def start_upsell(db: Session, rows: list[DeptOpportunity], user_id: int | None) 
     db.flush()
     for d in rows:
         d.ai_job_id = job.id
+    db.commit()
+    return job
+
+
+# ---- AI ② 솔루션 기준 역방향 찾기 (`dept_opp_for_solution`): 결과는 각 영업기회의 `ai_suggestions` 에 그 솔루션 항목으로 들어간다 ----
+REVERSE_KIND = "dept_opp_for_solution"
+REVERSE_MAX = 10  # 결과 상한
+REVERSE_MATERIAL_MAX = 600  # 보내는 영업기회 상한 (금액 큰 순)
+NO_DEPT_OPPS = "찾아볼 사업부 영업기회가 없습니다 (영업중이고 엑셀에 있는 건 중 이 솔루션이 아직 후보가 아닌 건이 하나도 없어요)."
+
+
+def reverse_material(db: Session, solution_id: int) -> list[DeptOpportunity]:
+    """AI 에 보낼 영업기회: 영업중·엑셀에 있음·이 솔루션이 아직 후보가 아닌 건, 금액 큰 순(빈 금액은 뒤) 최대 600건."""
+    D = DeptOpportunity
+    stmt = select(D).where(
+        D.status_bucket == "open", D.active.is_(True),
+        ~exists().where(DeptOppSolution.dept_opportunity_id == D.id, DeptOppSolution.solution_id == solution_id),
+    )
+    return list(db.scalars(stmt.order_by(D.amount.is_(None), D.amount.desc(), D.id).limit(REVERSE_MATERIAL_MAX)))
+
+
+def reverse_opportunity_text(rows) -> str:
+    """영업기회 재료 글: 줄마다 "번호 N: 이름 / 발주처 / 사업분류"."""
+    return "\n".join(f"번호 {d.id}: {_line(d.name, 120) or '(이름 없음)'} / 발주처 {_line(d.client, 60) or '-'} / 사업분류 {_line(d.category, 30) or '-'}" for d in rows)
+
+
+def reverse_solution_text(sol: Solution) -> str:
+    """솔루션 한 개의 재료 글: 이름·소개·분야·사업방식·상세 설명 앞부분."""
+    types = ", ".join(ontology.BUSINESS_TYPES[c] for c in sol.business_type_codes if c in ontology.BUSINESS_TYPES) or "사업방식 미정"
+    return "\n".join((
+        f"이름: {_line(sol.name, 80)}", f"소개: {_line(sol.summary, 300) or '(소개 없음)'}",
+        f"분야: {sol.field.name if sol.field else '분야 미지정'}", f"가능한 사업방식: {types}",
+        f"상세 설명 앞부분: {_line(sol.description, 600) or '(없음)'}",
+    ))
+
+
+def clean_reverse(raw: list, *, opp_ids: set[int]) -> list[dict]:
+    """역방향 결과를 다듬는다: 보낸 영업기회 번호만, 중복은 빼고 최대 10개. 확신을 모르면 `low`."""
+    out: list[dict] = []
+    seen: set[int] = set()
+    for item in raw or []:
+        if len(out) >= REVERSE_MAX:
+            break
+        if not isinstance(item, dict):
+            continue
+        oid = _as_id(item.get("dept_opportunity_id"))
+        if oid not in opp_ids or oid in seen:
+            continue
+        seen.add(oid)
+        conf = item.get("confidence")
+        out.append({"dept_opportunity_id": oid, "reason": _line(str(item.get("reason") or ""), 300),
+                    "confidence": conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low"})
+    return out
+
+
+def put_suggestion(opp: DeptOpportunity, solution_id: int, reason: str, confidence: str) -> None:
+    """초안에 그 솔루션 항목을 덧붙이거나(이미 있으면 바꾼다) 한다 (새 list 대입, `ai_checked_at`·`ai_job_id` 는 그대로)."""
+    rest = [x for x in (opp.ai_suggestions or []) if not (isinstance(x, dict) and x.get("solution_id") == solution_id)]
+    opp.ai_suggestions = [*rest, {"solution_id": solution_id, "reason": reason, "confidence": confidence}]
+
+
+def reverse_job(db: Session, solution_id: int) -> AIJob | None:
+    """그 솔루션의 활성(대기·실행 중) 역방향 작업. 작업 표에서 찾는다 (솔루션 표에는 칸을 두지 않는다)."""
+    for job in db.scalars(select(AIJob).where(AIJob.kind == REVERSE_KIND, AIJob.status.in_(ontology.JOB_ACTIVE)).order_by(AIJob.id)):
+        if (job.input or {}).get("solution_id") == solution_id:
+            return job
+    return None
+
+
+def drafts_for_solution(db: Session, solution_id: int) -> list[tuple[DeptOpportunity, dict]]:
+    """그 솔루션 항목이 초안에 든 영업기회와 그 항목 (금액 큰 순). 이미 후보가 된 건은 뺀다."""
+    D = DeptOpportunity
+    stmt = select(D).where(func.json_array_length(D.ai_suggestions) > 0, D.active.is_(True),
+                           ~exists().where(DeptOppSolution.dept_opportunity_id == D.id, DeptOppSolution.solution_id == solution_id))
+    out = []
+    for d in db.scalars(stmt.order_by(D.amount.is_(None), D.amount.desc(), D.id)):
+        item = next((x for x in d.ai_suggestions if isinstance(x, dict) and x.get("solution_id") == solution_id), None)
+        if item is not None:
+            out.append((d, item))
+    return out
+
+
+def start_reverse(db: Session, solution_id: int, user_id: int | None) -> AIJob:
+    job = AIJob(kind=REVERSE_KIND, input={"solution_id": solution_id}, requester_id=user_id, priority=0, status="pending")
+    db.add(job)
     db.commit()
     return job

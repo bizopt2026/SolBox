@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import filepick, detail_head, props_card, stage_badge, stage_stepper, meta_card, ai_note, ai_attrs, pill %}
+{% from "_macros.html" import filepick, detail_head, props_card, stage_badge, stage_stepper, meta_card, ai_note, ai_attrs, pill, confirm_link %}
 {% from "_related.html" import related_card, main_cards %}
 {% block title %}{{ solution.name }}{% endblock %}
 {% block content %}
@@ -38,6 +38,34 @@
       {% call ai_note(ai_gate()) %}소개는 "수정"에서 직접 쓸 수 있어요.{% endcall %}
       {% endif %}
     </section>
+    {% if solution.stage != ontology.STAGE_HOLD %}
+    {# AI ②: 이 솔루션을 붙일 만한 사업부 영업기회 초안 (반영·버리기는 사업부 영업기회 상세와 같은 경로) #}
+    {% set dv = dept_search_view(solution) %}{% set aig = ai_gate() %}{% set job = dv.job %}
+    <section class="card stack" id="dept-ai" aria-labelledby="h-dept-ai">
+      <div class="card-head"><h2 id="h-dept-ai">AI 가 찾은 사업부 건{% if dv.drafts %} <span class="count">{{ dv.drafts | length }}</span>{% endif %}</h2>
+        <form method="post" action="/solutions/{{ solution.id }}/dept-search" class="head-actions"><button type="submit" class="small"{% if job %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-search-note") }}{% endif %}>사업부 건 찾기</button></form></div>
+      {% call ai_note(aig, id="dept-search-note") %}사업부 영업기회 상세에서 후보를 직접 붙일 수도 있어요.{% endcall %}
+      {% if job %}
+        <p class="muted" role="status">사업부 건을 찾는 중이에요 (보통 1분 안에). 끝나면 여기에 초안이 보여요.</p>
+        {% set position, next = dv.position, "/solutions/" ~ solution.id ~ "#dept-ai" %}
+        {% if user.role == "admin" or job.requester_id == user.id %}{% include "jobs/_status.html" %}{% endif %}
+      {% endif %}
+      {% if dv.drafts %}
+      <p class="muted">AI 초안이에요. 이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 사업부 건의 업셀링 후보로 저장돼요.</p>
+      <ul class="rel-list dept-ai-list">
+        {% for d, x in dv.drafts %}
+        <li><span class="rel-main"><a href="/dept-opportunities/{{ d.id }}">{{ d.name or d.code }}</a></span>
+          <small class="muted">{% if d.client %}{{ d.client }}{% endif %}{% if d.amount %}{{ " · " if d.client }}{{ dv.money.format_amount(d.amount) }}{% endif %}</small>
+          {% if x.reason %}<small class="muted rel-note">“{{ x.reason }}”</small>{% endif %}
+          <span class="sr-only">확신</span>{{ pill("confidence", x.confidence) }}
+          <form method="post" action="/dept-opportunities/{{ d.id }}/suggestions/{{ solution.id }}/apply" class="dept-inline"><button type="submit" class="small" aria-label="{{ d.name or d.code }} 반영">반영</button></form>
+          {{ confirm_link("/dept-opportunities/" ~ d.id ~ "/suggestions/" ~ solution.id ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=(d.name or d.code) ~ " AI 추천 버리기") }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif not job %}<p class="muted">아직 찾은 사업부 건이 없어요. "사업부 건 찾기"를 눌러 보세요.</p>{% endif %}
+    </section>
+    {% endif %}
     {{ main_cards(main) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">

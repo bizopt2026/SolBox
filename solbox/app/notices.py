@@ -71,6 +71,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_ai_none": ("warn", "AI 추천을 받을 건이 없습니다 (영업중·미검토·후보 없음·AI 초안 없음인 건이 대상이에요)."),
     "dept_suggestion_applied": ("ok", "AI 추천을 업셀링 후보로 저장했습니다."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸습니다."),
+    "dept_search_started": ("ok", "사업부 건 찾기를 시작했습니다. 보통 1분 안에 끝나고, 결과는 아래 'AI 가 찾은 사업부 건'에 초안으로 보입니다."),
+    "dept_search_hold": ("warn", "보류 솔루션은 사업부 건을 찾지 않습니다."),
+    "dept_suggestion_exists": ("ok", "이미 업셀링 후보입니다. AI 추천은 초안에서 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했습니다."),
     # 올리기

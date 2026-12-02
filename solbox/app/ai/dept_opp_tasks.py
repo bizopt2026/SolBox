@@ -9,11 +9,11 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import dept_opps
+from app import dept_opps, ontology
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
-from app.models import DeptOpportunity
+from app.models import DeptOppSolution, DeptOpportunity, Solution
 
 
 class UpsellOut(BaseModel):
@@ -60,3 +60,38 @@ def _upsell(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) 
 
 
 HANDLERS[dept_opps.UPSELL_KIND] = _upsell
+
+NO_SOLUTION = "솔루션을 찾을 수 없거나 보류 상태라 사업부 건을 찾지 않습니다."
+
+
+def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
+    """AI ② 솔루션 기준 역방향 찾기: 결과를 각 영업기회의 초안(`ai_suggestions`)에 그 솔루션 항목으로 넣는다.
+    `ai_checked_at`·`ai_job_id` 는 ①의 몫이라 건드리지 않는다."""
+    sid = input.get("solution_id")
+    sol = db.get(Solution, sid) if isinstance(sid, int) and not isinstance(sid, bool) else None
+    if sol is None or sol.stage == ontology.STAGE_HOLD:
+        raise ClaudeError("bad_output", NO_SOLUTION)
+    rows = dept_opps.reverse_material(db, sol.id)
+    if not rows:
+        raise ClaudeError("bad_output", dept_opps.NO_DEPT_OPPS)
+    prompt = load_prompt(
+        "dept_opp_for_solution", solution=dept_opps.fence(dept_opps.reverse_solution_text(sol)),
+        opportunities=dept_opps.fence(dept_opps.reverse_opportunity_text(rows)), max_items=str(dept_opps.REVERSE_MAX),
+    )
+    sent = {d.id for d in rows}
+    out = run_json(db, runner, prompt, UpsellOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
+    sol = db.get(Solution, sol.id)  # 실행 중 지워지거나 보류가 되었을 수 있다
+    if sol is None or sol.stage == ontology.STAGE_HOLD:
+        return "superseded"
+    items = dept_opps.clean_reverse(out.items, opp_ids=sent)
+    taken = {oid for (oid,) in db.execute(select(DeptOppSolution.dept_opportunity_id).where(DeptOppSolution.solution_id == sol.id))}
+    by_id = {d.id: d for d in db.scalars(select(DeptOpportunity).where(DeptOpportunity.id.in_([x["dept_opportunity_id"] for x in items])))} if items else {}
+    for x in items:
+        d = by_id.get(x["dept_opportunity_id"])
+        if d is not None and d.id not in taken:  # 그 사이 후보가 된 건은 초안으로 되살리지 않는다
+            dept_opps.put_suggestion(d, sol.id, x["reason"], x["confidence"])
+    db.commit()
+    return "ok"
+
+
+HANDLERS[dept_opps.REVERSE_KIND] = _for_solution

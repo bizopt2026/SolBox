@@ -136,6 +136,15 @@ def job_link(session_factory, job) -> str | None:
     return None
 
 
+def _dept_search_view(db, solution) -> dict:
+    """솔루션 상세 "AI 가 찾은 사업부 건" 카드의 재료: 그 솔루션의 초안들(건·항목)과 진행 중인 역방향 작업·대기 순서."""
+    from app import dept_opps, money
+    from app.ai.queue import queue_position
+
+    job = dept_opps.reverse_job(db, solution.id)
+    return {"drafts": dept_opps.drafts_for_solution(db, solution.id), "job": job, "position": queue_position(db, job) if job else 0, "money": money}
+
+
 def _my_jobs(session_factory, user) -> list[dict]:
     """내가 시작한 최근 AI 작업 (24시간, 6개): 진행 중·대기가 먼저, 그다음 방금 끝난 것 (UX 개선 2026-11-26). 읽지 못하면 빈 목록."""
     if user is None:
@@ -504,6 +513,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
+    app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI 가 찾은 사업부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
     app.state.templates.env.filters["first_line"] = ui.first_line
@@ -534,6 +544,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(contacts_router.router)  # 담당자 (영업 D): /contacts/…, /customers|partners/{id}/contacts/split
     app.include_router(opportunities.router)
     app.include_router(dept_opportunities.router)
+    app.include_router(dept_opportunities.solution_router)
     app.include_router(bms.router)
     app.include_router(bm_lab.router)  # 사업기획 › 신규 사업 (2026-11-27)
     app.include_router(needs_router.router)  # 소스 › 고객니즈 (2026-11-27)

@@ -25,6 +25,7 @@ from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
 
 router = APIRouter(prefix="/dept-opportunities", dependencies=[Depends(require_user)])
+solution_router = APIRouter(dependencies=[Depends(require_user)])  # 솔루션 상세에서 들어오는 AI ② (솔루션 라우터는 건드리지 않는다)
 
 NO_FILE = "엑셀 파일을 골라 주세요."
 TOO_BIG = "파일이 너무 큽니다 (최대 {mb}MB)."
@@ -342,9 +343,10 @@ def ai_one(dept_id: int, db: Session = Depends(get_db), user: User = Depends(req
 def apply_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
     """초안 "반영": `source="ai"` 로 업셀링 후보가 된다. 이미 없는 항목·지워졌거나 보류가 된 솔루션이면 저장하지 않고 알린다."""
     d = _get(db, dept_id)
-    ok = dept_opps.apply_suggestion(db, d, solution_id)
+    outcome = dept_opps.apply_suggestion(db, d, solution_id)
     db.commit()
-    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_applied" if ok else "dept_suggestion_gone")
+    code = {dept_opps.APPLIED: "dept_suggestion_applied", dept_opps.EXISTS: "dept_suggestion_exists"}.get(outcome, "dept_suggestion_gone")
+    return notices.redirect(f"/dept-opportunities/{d.id}", code)
 
 
 @router.post("/{dept_id}/suggestions/{solution_id}/discard")
@@ -354,3 +356,19 @@ def discard_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get
     dept_opps.discard_suggestion(d, solution_id)
     db.commit()
     return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_discarded")
+
+
+# ---- AI ② 솔루션 기준 역방향 찾기 (솔루션 상세의 "사업부 건 찾기") ----
+@solution_router.post("/solutions/{solution_id}/dept-search", dependencies=[Depends(require_ai_on)])
+def dept_search(solution_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """그 솔루션에 맞는 사업부 영업기회를 찾는다 (결과는 각 건의 AI 추천 초안). 보류 솔루션은 안 하고, 진행 중이면 새 작업을 넣지 않는다."""
+    sol = db.get(Solution, solution_id)
+    if sol is None:
+        raise HTTPException(404)
+    url = f"/solutions/{sol.id}"
+    if sol.stage == ontology.STAGE_HOLD:
+        return notices.redirect(url, "dept_search_hold")
+    if dept_opps.reverse_job(db, sol.id) is not None:
+        return notices.redirect(url, "busy")
+    dept_opps.start_reverse(db, sol.id, user.id)
+    return notices.redirect(url, "dept_search_started")
