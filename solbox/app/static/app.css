@@ -1814,3 +1814,10 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .memo-text { white-space: pre-line; }
 .memo-moved summary { cursor: pointer; font-size: 13px; }
 .brief-gap { margin: 0 0 var(--s2); padding: 6px 10px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+
+/* --- 사업부 영업기회 묶어 보기 --- */
+.dept-view { margin: 0 0 var(--s2); }
+.dept-group { margin-bottom: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
+.dept-group > summary { padding: 10px 12px; cursor: pointer; }
+.dept-group-meta { color: var(--ink-2); font-size: var(--fs-note); margin-left: 8px; }
+.dept-group-more { margin: 0; padding: 8px 12px; font-size: var(--fs-note); color: var(--ink-2); }

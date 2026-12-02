@@ -181,3 +181,74 @@ def test_list_pagination_and_redirect(user_client, db):
     assert user_client.get("/dept-opportunities/9999").status_code == 404
     d = db.scalar(select(DeptOpportunity))
     assert user_client.get(f"/dept-opportunities/{d.id}").status_code == 200
+
+
+def test_group_view(user_client, db):
+    sol = Solution(name="관제")
+    db.add(sol)
+    db.flush()
+    for i in range(51):
+        _add(db, f"G{i}", f"큰분류건 {i:02d}", category="신재생", dept="A본부", amount=1000 - i)
+    x = _add(db, "X1", "후보건", category="스마트시티", dept="A본부", amount=7)
+    _add(db, "X2", "검토건", category="스마트시티", dept="B본부", amount=5, review_status="skip")
+    _add(db, "Z1", "분류없음건", category="", amount=1)
+    db.flush()
+    db.add(DeptOppSolution(dept_opportunity_id=x.id, solution_id=sol.id, source="manual"))
+    db.commit()
+    # 기본 보기는 표
+    t = _names(user_client)
+    assert "<details class=\"dept-group" not in t and "<table" in t
+    t = _names(user_client, "?view=group")
+    assert t.count('<details class="dept-group') == 3 and "<table" in t
+    big = t.split("신재생", 2)[-1].split("</details>")[0]
+    assert big.count("<tr>") == 50 + 1  # 머리줄 + 50줄
+    assert "큰분류건 00" in big and "큰분류건 50" not in big
+    assert "category=%EC%8B%A0%EC%9E%AC%EC%83%9D" in t and "view=group" in t and "이 분류만 보기" in t
+    # 머리: 건수·금액·후보·미검토
+    small = next(s for s in t.split('<details class="dept-group')[1:] if "스마트시티" in s.split("</summary>")[0])
+    head = small.split("</summary>")[0]
+    assert "2건" in head and "후보 1" in head and "미검토 1" in head
+    # 걸러 보기·검색·정렬이 먹는다
+    t = _names(user_client, "?view=group&dept=B%EB%B3%B8%EB%B6%80")
+    assert t.count('<details class="dept-group') == 1 and "검토건" in t and "후보건" not in t
+    t = _names(user_client, "?view=group&q=%ED%9B%84%EB%B3%B4%EA%B1%B4")
+    assert "후보건" in t and "검토건" not in t and "큰분류건" not in t
+    t = _names(user_client, "?view=group&category=%EC%8A%A4%EB%A7%88%ED%8A%B8%EC%8B%9C%ED%8B%B0&sort=recent")
+    assert t.count('<details class="dept-group') == 1
+    # 처음 묶음만 open
+    t = _names(user_client, "?view=group")
+    assert t.count('<details class="dept-group" open>') == 1
+
+
+def test_group_view_query_count_constant(user_client, db, app):
+    def fill(n, start):
+        for i in range(start, start + n):
+            d = _add(db, f"Q{i}", f"건 {i}", category=f"분류{i % 5}", amount=i)
+        db.commit()
+
+    def count():
+        n = []
+
+        def hook(conn, cursor, statement, params, context, many):
+            n.append(statement)
+
+        event.listen(app.state.engine, "before_cursor_execute", hook)
+        try:
+            assert user_client.get("/dept-opportunities/list?view=group").status_code == 200
+        finally:
+            event.remove(app.state.engine, "before_cursor_execute", hook)
+        return len(n)
+
+    fill(10, 0)
+    few = count()
+    fill(190, 10)
+    assert count() == few
+
+
+def test_group_rows_unit():
+    mk = lambda cat, dept, amt, cands, rv: type("R", (), dict(category=cat, dept=dept, amount=amt, candidates=cands, review_status=rv))()  # noqa: E731
+    gs = dept_opps.group_rows([mk("b", "X", 5, [1], "unreviewed"), mk("b", "Y", None, [], "skip"), mk("", "X", 1, [], "unreviewed"), mk("a", "X", 2, [], "unreviewed")])
+    assert [g.category for g in gs] == ["a", "b", ""]
+    b = gs[1]
+    assert (b.count, b.amount, b.candidates, b.unreviewed, b.dept, b.more) == (2, 5, 1, 1, "", 0)
+    assert gs[0].dept == "X"

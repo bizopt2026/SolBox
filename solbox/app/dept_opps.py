@@ -323,3 +323,40 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
     if params.sort == "recent":
         return stmt.order_by(D.first_seen_at.desc(), D.id.desc())
     return stmt.order_by(D.amount.is_(None), D.amount.desc(), D.id)
+
+
+# ---- 사업분류로 묶어 보기 ----
+GROUP_SHOWN = 50  # 묶음마다 보이는 줄 수
+
+
+@dataclass
+class Group:
+    """사업분류 한 묶음. `dept` 는 묶음 안 건들의 본부가 하나로 같으면 그 이름, 섞여 있으면 빈 글자.
+    `rows` 는 받은 순서(= 고른 정렬) 그대로 앞 50건, 나머지 수는 `more`."""
+
+    category: str
+    dept: str
+    count: int
+    amount: int
+    candidates: int  # 후보 솔루션이 하나라도 있는 건 수
+    unreviewed: int
+    rows: list
+    more: int
+
+
+def group_rows(rows) -> list[Group]:
+    """이미 걸러 정렬된 건들을 사업분류로 묶는다 (한 번 읽은 목록을 파이썬에서 묶으므로 질의 수는 건수와 무관).
+    묶음 순서는 `ontology.dept_opp_order_key("category")`, 분류가 빈 건은 맨 뒤."""
+    by: dict[str, list] = {}
+    for d in rows:
+        by.setdefault(d.category or "", []).append(d)
+    out = []
+    for cat in sorted(by, key=lambda c: (c == "", ontology.dept_opp_order_key("category", c))):
+        items = by[cat]
+        depts = {d.dept or "" for d in items}
+        out.append(Group(
+            category=cat, dept=depts.pop() if len(depts) == 1 else "", count=len(items), amount=sum(d.amount or 0 for d in items),
+            candidates=sum(1 for d in items if d.candidates), unreviewed=sum(1 for d in items if d.review_status == "unreviewed"),
+            rows=items[:GROUP_SHOWN], more=max(0, len(items) - GROUP_SHOWN),
+        ))
+    return out

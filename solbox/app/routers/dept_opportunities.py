@@ -135,17 +135,27 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     params = dept_opps.ListParams.from_query(request.query_params)
     today = _today()
     stmt = dept_opps.list_query(db, params, today)
-    total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
-    try:
-        number = int(request.query_params.get("page", "1"))
-    except ValueError:
-        number = 1
-    pages = max(1, -(-total // PER_PAGE))
-    number = number if 1 <= number <= pages else 1
-    rows = list(db.scalars(
-        stmt.options(selectinload(DeptOpportunity.candidates).selectinload(dept_opps.DeptOppSolution.solution)).limit(PER_PAGE).offset((number - 1) * PER_PAGE)
-    ))
-    pg = Page(items=rows, page=number, pages=pages, total=total, per_page=PER_PAGE)
+    grouped = request.query_params.get("view") == "group"
+    load = selectinload(DeptOpportunity.candidates).selectinload(dept_opps.DeptOppSolution.solution)
+    if grouped:  # 묶어 보기: 쪽 나누기 없이 한 번에 읽어 파이썬에서 묶는다
+        rows = list(db.scalars(stmt.options(load)))
+        total, number, pages = len(rows), 1, 1
+        group_list = [
+            {"g": g, "href": _href(request, category=g.category, view="group") if g.category else None}
+            for g in dept_opps.group_rows(rows)
+        ]
+        shown = [d for x in group_list for d in x["g"].rows]
+    else:
+        total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+        try:
+            number = int(request.query_params.get("page", "1"))
+        except ValueError:
+            number = 1
+        pages = max(1, -(-total // PER_PAGE))
+        number = number if 1 <= number <= pages else 1
+        rows = list(db.scalars(stmt.options(load).limit(PER_PAGE).offset((number - 1) * PER_PAGE)))
+        group_list, shown = [], rows
+    pg = Page(items=rows if not grouped else shown, page=number, pages=pages, total=total, per_page=PER_PAGE)
     # 상태 탭의 건수: 다른 걸러 보기는 그대로, 상태 구분만 푼 목록 기준
     base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False).subquery()
     counts = dict(db.execute(select(base.c.status_bucket, func.count()).group_by(base.c.status_bucket)).all())
@@ -168,7 +178,9 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     return render(
         request, "dept_opps/list.html", pg=pg, params=params, tabs=tabs, chip_groups=groups, notes=notes,
         extra_on=sum(1 for g in groups for c in g["chips"] if c["on"]),
-        upsell={d.id: _upsell(d) for d in rows}, today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
+        upsell={d.id: _upsell(d) for d in shown}, grouped=grouped, group_list=group_list,
+        view_links=[("표", _href(request, view=None), not grouped), ("사업분류로 묶기", _href(request, view="group"), grouped)],
+        today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
     )
 
 
