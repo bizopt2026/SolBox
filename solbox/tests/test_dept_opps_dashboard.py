@@ -154,7 +154,7 @@ def test_dashboard_query_count_constant(user_client, db, app):
     few = count()
     sol = db.query(Solution).first()
     for k in range(150):
-        d = _add(db, f"K{k}", dept="NW" if k % 2 else "B2B", category=f"분류{k % 7}", amount=k * EOK // 10, expected_date=TODAY + timedelta(days=k * 3), ai_suggestions=[{"x": 1}] if k % 3 else [])
+        d = _add(db, f"K{k}", dept="NW" if k % 2 else "B2B", category=f"분류{k % 7}", amount=k * EOK // 10, expected_date=TODAY + timedelta(days=k * 3), ai_suggestions=[{"solution_id": sol.id}] if k % 3 else [])
         if k % 4 == 0:
             db.add(DeptOppSolution(dept_opportunity_id=d.id, solution_id=sol.id))
     db.commit()

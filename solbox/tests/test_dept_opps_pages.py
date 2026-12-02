@@ -252,3 +252,10 @@ def test_group_rows_unit():
     b = gs[1]
     assert (b.count, b.amount, b.candidates, b.unreviewed, b.dept, b.more) == (2, 5, 1, 1, "", 0)
     assert gs[0].dept == "X"
+
+
+def test_old_xls_gets_its_own_message(admin_client, db, tmp_path):
+    xls = tmp_path / "old.xls"
+    xls.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 200)
+    r = _upload(admin_client, xls, name="영업기회.XLS")
+    assert r.status_code == 400 and "옛 엑셀(.xls) 파일입니다" in r.text and "문서보안을 푼 뒤" not in r.text

@@ -232,3 +232,14 @@ def test_system_page_backup_text_follows_the_scheduler(admin_client, settings):
     assert "매일 자동 백업이 만들어지지 않으니" in admin_client.get("/admin/system").text  # 시험 서버는 예약 작업 꺼짐 (베타 서버처럼)
     settings.scheduler_enabled = True
     assert "매일 자동으로도 만들어집니다" in admin_client.get("/admin/system").text
+
+
+def test_dept_opp_jobs_link_to_their_screens(app):
+    from app.main import job_link
+    from app.models import AIJob
+
+    f = app.state.session_factory
+    assert job_link(f, AIJob(kind="dept_opp_upsell", input={"ids": [7]}, status="done")) == "/dept-opportunities/7"
+    assert job_link(f, AIJob(kind="dept_opp_upsell", input={"ids": [7, 8]}, status="done")) == "/dept-opportunities/list?ai=1"
+    assert job_link(f, AIJob(kind="dept_opp_briefing", input={"import_id": 3}, status="done")) == "/dept-opportunities?imp=3"
+    assert job_link(f, AIJob(kind="dept_opp_themes", input={"run_id": 4}, status="done")) == "/dept-opportunities/themes?run=4"

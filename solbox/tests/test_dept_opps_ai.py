@@ -401,3 +401,27 @@ def test_reverse_ai_off(user_client, db):
     r = user_client.post(f"/solutions/{s.id}/dept-search", headers={"referer": f"http://testserver/solutions/{s.id}"}, follow_redirects=False)
     assert nloc(r).startswith(f"/solutions/{s.id}?notice=ai_off")
     assert db.query(AIJob).count() == 0
+
+
+def test_dead_draft_items_are_not_counted_anywhere(app, user_client, db, settings):
+    """초안 항목의 솔루션이 보류·삭제면 상세에서 숨기듯 배지·`ai=1`·대시보드·일괄 대상에서도 센다 (최종 검토 2026-12-02)."""
+    from datetime import date
+
+    from app import dept_opp_stats
+
+    live = _sol(db, "살아있는 솔루션")
+    hold = _sol(db, "보류 솔루션", stage="hold")
+    mixed = _opp(db, code="M1", name="섞인 건", ai_suggestions=[{"solution_id": live.id}, {"solution_id": hold.id}, {"solution_id": 99999}])
+    dead = _opp(db, code="D1", name="죽은 건", ai_suggestions=[{"solution_id": hold.id}])
+    db.commit()
+    html = user_client.get("/dept-opportunities/list").text
+    assert "AI 추천 1" in html and "AI 추천 2" not in html and "AI 추천 3" not in html
+    ai_list = user_client.get("/dept-opportunities/list?ai=1").text
+    assert "섞인 건" in ai_list and "죽은 건" not in ai_list
+    dash = dept_opp_stats.dashboard(db, date(2026, 12, 2))
+    assert dash.tiles.ai_waiting.count == 1
+    ids = {x.id for x in dept_opps.batch_targets(db)}
+    assert dead.id in ids and mixed.id not in ids
+    checked = _opp(db, code="D2", ai_suggestions=[{"solution_id": hold.id}], ai_checked_at=T0)
+    db.commit()
+    assert checked.id not in {x.id for x in dept_opps.batch_targets(db)}

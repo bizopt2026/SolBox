@@ -55,7 +55,7 @@
       <div class="dept-ai-slot stack" id="ai" aria-labelledby="h-ai">
         <div class="card-head"><h3 id="h-ai">AI 추천{% if suggestions %} <span class="count">{{ suggestions | length }}</span>{% endif %}</h3>
           <form method="post" action="{{ base }}/ai" class="head-actions"><button type="submit" class="small"{% if ai_running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-ai-note") }}{% endif %}>{{ "AI 추천 다시 받기" if d.ai_checked_at else "AI 추천" }}</button></form></div>
-        {% call ai_note(aig, id="dept-ai-note") %}후보는 위 "+ 후보 추가"로 직접 붙일 수 있어요.{% endcall %}
+        {% call ai_note(aig, id="dept-ai-note") %}후보는 아래 "+ 후보 추가"로 직접 붙일 수 있어요.{% endcall %}
         {% if ai_running %}
           <p class="muted" role="status">AI 추천을 만드는 중이에요 (보통 1분 안에). 끝나면 여기에 초안이 보여요.</p>
           {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}

@@ -157,7 +157,8 @@ def dashboard(db: Session, today: date) -> Dashboard:
 
     new = [d for d in rows if latest is not None and d.first_seen_at == latest.created_at]
     unreviewed = [d for d in rows if d.review_status == "unreviewed"]
-    ai_waiting = [d for d in unreviewed if d.ai_suggestions]
+    usable = dept_opps.usable_solution_ids(db)
+    ai_waiting = [d for d in unreviewed if dept_opps.live_draft_count(d, usable)]
     with_cand = [d for d in rows if d.id in cands]
     tiles = Tiles(
         open=_count(rows, list_url()), new=_count(new, list_url(new=True)), unreviewed=_count(unreviewed, list_url(review="unreviewed")),

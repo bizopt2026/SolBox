@@ -156,7 +156,7 @@ def import_excel(
         if write_upload(file, tmp, limit_mb * 1024 * 1024) is None:
             return _import_page(request, db, TOO_BIG.format(mb=limit_mb), 400)
         try:
-            parsed = dept_opps.parse_workbook(tmp)
+            parsed = dept_opps.parse_workbook(tmp, name)
         except dept_opps.DeptImportError as e:
             return _import_page(request, db, e.message, 400)
         imp = dept_opps.apply_import(db, parsed, filename=name, user_id=admin.id)
@@ -166,7 +166,10 @@ def import_excel(
         except OSError:
             pass
     finally:
-        tmp.unlink(missing_ok=True)
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:  # 윈도우에서 파일이 아직 잡혀 있으면 지우지 못한다 (다음 가져오기에 영향 없음)
+            pass
     job = dept_opps.start_briefing(db, imp, admin.id)  # 가져오기가 끝난 뒤에 넣는다 (AI 꺼짐·재료 없음이면 None)
     return once.done(notices.redirect("/dept-opportunities", "dept_import.done" if job else "dept_import.done_noai"))
 
@@ -199,13 +202,14 @@ def _chip_groups(request: Request, params: dept_opps.ListParams, depts: list[str
     return groups
 
 
-def _upsell(d: DeptOpportunity) -> dict:
+def _upsell(d: DeptOpportunity, usable: set[int]) -> dict:
     """업셀링 칸: 후보 있으면 "첫 후보 외 N", 없고 AI 추천이 있으면 "AI 추천 N", 아니면 검토 상태 이름."""
     if d.candidates:
         extra = len(d.candidates) - 1
         return {"text": d.candidates[0].solution.name + (f" 외 {extra}" if extra else ""), "tone": "ok"}
-    if d.ai_suggestions:
-        return {"text": f"AI 추천 {len(d.ai_suggestions)}", "tone": "brand"}
+    n = dept_opps.live_draft_count(d, usable)
+    if n:
+        return {"text": f"AI 추천 {n}", "tone": "brand"}
     return {"text": ontology.DEPT_OPP_REVIEW.get(d.review_status, ontology.DEPT_OPP_REVIEW[ontology.DEPT_OPP_REVIEW_DEFAULT]),
             "tone": ontology.CODE_TONES["dept_opp_review"].get(d.review_status, "violet")}
 
@@ -240,6 +244,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         number = number if 1 <= number <= pages else 1
         rows = list(db.scalars(stmt.options(load).limit(PER_PAGE).offset((number - 1) * PER_PAGE)))
         group_list, shown = [], rows
+    usable = dept_opps.usable_solution_ids(db)
     pg = Page(items=rows if not grouped else shown, page=number, pages=pages, total=total, per_page=PER_PAGE)
     # 상태 탭의 건수: 다른 걸러 보기는 그대로, 상태 구분만 푼 목록 기준
     base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False).subquery()
@@ -266,7 +271,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     return render(
         request, "dept_opps/list.html", pg=pg, params=params, tabs=tabs, chip_groups=groups, notes=notes,
         extra_on=sum(1 for g in groups for c in g["chips"] if c["on"]),
-        upsell={d.id: _upsell(d) for d in shown}, grouped=grouped, group_list=group_list,
+        upsell={d.id: _upsell(d, usable) for d in shown}, grouped=grouped, group_list=group_list,
         view_links=[("표", _href(request, view=None), not grouped), ("사업분류로 묶기", _href(request, view="group"), grouped)],
         today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
         batch_count=len(dept_opps.batch_targets(db)), batch_max=dept_opps.BATCH_MAX,

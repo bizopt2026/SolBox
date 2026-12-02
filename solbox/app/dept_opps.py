@@ -32,6 +32,7 @@ INT_FIELDS = ("progress", "amount", "won_amount")
 DATE_FIELDS = ("expected_date", "won_date", "source_updated")
 SOURCE_FIELDS = tuple(f for f in HEADER_MAP.values() if f != "code") + ("status_bucket",)  # 엑셀이 덮어쓰는 칸
 
+MSG_XLS = "옛 엑셀(.xls) 파일입니다. 엑셀에서 .xlsx 로 저장한 뒤 올려 주세요."
 MSG_DRM = "엑셀을 열 수 없습니다. 문서보안(DRM)이 걸려 있으면 문서보안을 푼 뒤 올려 주세요."
 MSG_NOT_PIPELINE = "이 파일은 영업기회 엑셀이 아닙니다. 'SAP 영업기회' 파일(영업기회 관리코드 열이 있는 것)을 올려 주세요."
 
@@ -126,10 +127,12 @@ def _to_date(v) -> date | None:
         return None
 
 
-def parse_workbook(path: Path) -> Parsed:
+def parse_workbook(path: Path, old_format_name: str = "") -> Parsed:
     try:
         wb = load_workbook(path, read_only=True, data_only=True)
     except (zipfile.BadZipFile, InvalidFileException) as e:
+        if old_format_name and old_format_name.lower().endswith(".xls"):
+            raise DeptImportError(MSG_XLS) from e
         raise DeptImportError(MSG_DRM) from e
     except (KeyError, OSError) as e:  # 압축은 열리지만 엑셀 모양이 아닌 파일
         raise DeptImportError(MSG_NOT_PIPELINE) from e
@@ -314,7 +317,7 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
     if params.review:
         conds.append(D.review_status == params.review)
     if params.ai:
-        conds.append(func.json_array_length(D.ai_suggestions) > 0)
+        conds.append(live_draft_exists())
     if params.new:
         imp = latest_import(db)
         conds.append(D.first_seen_at == imp.created_at if imp is not None else D.id.is_(None))
@@ -543,6 +546,22 @@ def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> str
     return APPLIED if add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai") else EXISTS
 
 
+def live_draft_exists():
+    """초안에 지금도 쓸 수 있는(지워지거나 보류가 되지 않은) 솔루션 항목이 하나라도 있다 (`shown_suggestions` 와 같은 규칙, SQL 쪽)."""
+    je = func.json_each(DeptOpportunity.ai_suggestions).table_valued("value")
+    return exists().select_from(je).where(
+        Solution.id == func.json_extract(je.c.value, "$.solution_id"), Solution.stage != ontology.STAGE_HOLD)
+
+
+def usable_solution_ids(db: Session) -> set[int]:
+    """초안 항목으로 보일 수 있는 솔루션 번호 (보류가 아닌 것)."""
+    return set(db.scalars(select(Solution.id).where(Solution.stage != ontology.STAGE_HOLD)))
+
+
+def live_draft_count(opp: DeptOpportunity, usable: set[int]) -> int:
+    return sum(1 for x in (opp.ai_suggestions or []) if isinstance(x, dict) and x.get("solution_id") in usable)
+
+
 def shown_suggestions(db: Session, opp: DeptOpportunity) -> list[dict]:
     """화면에 보일 초안: 솔루션이 지워졌거나 보류가 된 항목은 뺀다. 항목마다 `solution` 을 붙인다."""
     items = [x for x in (opp.ai_suggestions or []) if isinstance(x, dict)]
@@ -566,7 +585,7 @@ def batch_targets(db: Session, limit: int = BATCH_MAX) -> list[DeptOpportunity]:
     D = DeptOpportunity
     stmt = select(D).where(
         D.status_bucket == "open", D.active.is_(True), D.review_status == "unreviewed", D.ai_checked_at.is_(None),
-        or_(D.ai_suggestions.is_(None), func.json_array_length(D.ai_suggestions) == 0),
+        ~live_draft_exists(),
         ~exists().where(DeptOppSolution.dept_opportunity_id == D.id),
         or_(D.ai_job_id.is_(None), D.ai_job_id.not_in(_active_job_ids())),
     )
