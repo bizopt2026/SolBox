@@ -65,6 +65,7 @@ code, pre, dd { overflow-wrap: anywhere; }
 code, pre, code.path { font-family: var(--mono); }
 pre { overflow-x: auto; max-width: 100%; }
 code.path { font-size: var(--fs-small); line-height: 1.4; word-break: break-all; }
+small { font-size: var(--fs-small); }  /* 크기를 정하지 않은 <small> 이 브라우저 기본(약 11.7px)으로 작아지지 않게 (UX 2026-12-02 F25, 하한 12px) */
 hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
 ::selection { background: var(--brand-soft); color: var(--brand-deep); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
@@ -100,7 +101,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .mark i { display: block; width: 14px; height: 11px; border: 2px solid var(--brand-ink); border-top-width: 4px; border-radius: 2px; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
 .brand b { font-size: 17px; font-weight: var(--fw-display); letter-spacing: -.01em; }
-.brand small { color: var(--ink-3); font-size: 11px; margin-top: 1px; }
+.brand small { color: var(--ink-3); font-size: var(--fs-small); margin-top: 1px; }
 /* 올리기는 어디서나 닿는 보조 동작: 꽉 찬 브랜드색은 화면 제목 줄의 다음 동작 하나만 쓴다 (디자인컨셉 원칙 2, UX 2026-12-02 F2) */
 .cta { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 38px; background: var(--surface); color: var(--brand); border: 1px solid var(--brand-line); border-radius: var(--r); padding: 0 var(--s3); font-weight: var(--fw-strong); }
 .cta:hover { background: var(--brand-soft); border-color: var(--brand); text-decoration: none; }
@@ -109,7 +110,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .side-nav { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -4px; padding: 0 4px;
   background: linear-gradient(var(--surface) 30%, transparent) center top / 100% 28px no-repeat local, linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 28px no-repeat local,
     radial-gradient(farthest-side at 50% 0, var(--line-2), transparent) center top / 100% 8px no-repeat scroll, radial-gradient(farthest-side at 50% 100%, var(--line-2), transparent) center bottom / 100% 8px no-repeat scroll; }
-.navg-title { margin: 0; padding: 0 10px 2px; font-size: 11px; font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: .06em; }
+.navg-title { margin: 0; padding: 0 10px 2px; font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: .06em; }
 .navg a { display: flex; align-items: center; gap: 10px; padding: 5px 10px; line-height: 1.45; border-radius: var(--r-sm); color: var(--ink-2); font-weight: 500; }
 .navg a:hover { background: var(--sunken); text-decoration: none; }
 .navg a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-display); }
@@ -128,7 +129,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .who-link:hover .who-name span, .who-link[aria-current="page"] .who-name span { color: var(--brand-deep); }
 .who-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; font-weight: var(--fw-strong); }
 .who-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-name small { color: var(--ink-3); font-size: 11px; font-weight: 400; }
+.who-name small { color: var(--ink-3); font-size: var(--fs-small); font-weight: 400; }
 .logout { margin: 0 0 0 auto; }
 .logout button { padding: 4px 10px; min-height: 30px; font-size: var(--fs-note); }
 
@@ -147,6 +148,7 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 .aistat.warn { color: var(--warn); }
 .aistat.warn .pulse { background: var(--warn); }
 .aistat.off .pulse { background: var(--ink-3); }
+.aistat-short { display: none; }
 .aistat-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }  /* "마지막 AI 작업 실패 …" 같은 긴 상태 글이 위쪽 줄을 밀지 않게 (전체 글은 title, 베타 점검 4차) */
 @keyframes pulse { 50% { opacity: .35; } }
 
@@ -222,7 +224,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .side-nav.at-end::after { display: none; }
   .navg { flex: none; flex-direction: row; align-items: center; gap: 2px; padding-left: var(--s3); border-left: 1px solid var(--line); }
   .navg:first-child { padding-left: 0; border-left: 0; }
-  .navg-title { padding: 0 6px 0 0; font-size: 11px; white-space: nowrap; }
+  .navg-title { padding: 0 6px 0 0; font-size: var(--fs-small); white-space: nowrap; }
   .navg a { flex: none; white-space: nowrap; min-height: 40px; padding: 0 var(--s3); }
   .ni { display: none; }
   .top { position: static; padding: 8px var(--s4); flex-wrap: nowrap; height: auto; }
@@ -267,6 +269,8 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   /* 위쪽 줄은 한 줄: 검색칸 + AI 상태 점 (글은 title·화면 읽기용으로 남는다) */
   .aistat { margin-left: 0; flex: none; justify-content: center; min-width: 36px; min-height: 36px; }
   .aistat-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .aistat-short { display: inline; font-size: var(--fs-small); }
+  .aistat:has(.aistat-short) { padding: 0 10px; gap: 6px; }  /* 휴대폰: 점만으로는 뜻을 알 수 없어 짧은 글을 함께 (UX 2026-12-02 F13) */
   /* 정상이 아닐 때(꺼짐·사용 불가·작업 중·실패)는 점 옆에 짧은 글을 보인다. 정상일 때는 점 하나 (글은 화면 읽기용) */
   .aistat:not(.ok) { min-width: 36px; padding: 0; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); }
   /* 휴대폰은 상태 글을 숨기고 점 색과 테두리 색으로만 알린다 (글은 title·화면 읽기용). 글이 메뉴 단추·검색칸을 밀어냈다 (베타 점검 4차) */
@@ -531,7 +535,7 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .chat-list .chat-list { margin-bottom: 0; }
 .chat-msg.user { align-self: flex-end; background: var(--brand); border-color: var(--brand); color: var(--brand-ink); white-space: pre-wrap; border-bottom-right-radius: 4px; }
 .chat-msg.assistant { align-self: flex-start; border-bottom-left-radius: 4px; }
-.chat-who { display: block; margin-bottom: 2px; font-size: 11px; color: var(--ink-3); }
+.chat-who { display: block; margin-bottom: 2px; font-size: var(--fs-small); color: var(--ink-3); }
 .chat-msg.user .chat-who { color: var(--brand-ink); opacity: .8; }
 .chat-msg.old { opacity: .55; }
 .chat-msg.live { border-style: dashed; background: var(--surface); }
@@ -622,7 +626,7 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 .stage-legend ul { margin: 0 0 4px; padding: 8px 14px 8px 28px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .stage-legend li { margin: 2px 0; }
 .row-hit { display: block; margin-top: 2px; color: var(--ink-2); }
-.row-hit .hit-field { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; background: var(--sunken); color: var(--ink-3); font-size: 11px; }
+.row-hit .hit-field { display: inline-block; margin-right: 4px; padding: 0 6px; border-radius: 999px; background: var(--sunken); color: var(--ink-3); font-size: var(--fs-small); }
 .row-hit mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radius: 2px; }
 .starters-more { margin: 6px 0; }
 .starters-more > summary { cursor: pointer; color: var(--ink-3); font-size: var(--fs-note); }
@@ -802,7 +806,7 @@ button.check:hover { border-color: var(--brand); background: var(--brand-soft); 
 /* 남은 일은 빈 상자, 끝낸 일에만 체크 표시 (손을 올리면 테두리만 진해진다) */
 button.check.on { border-color: var(--ok); background: var(--ok); }
 button.check.on::before { content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid var(--brand-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-button.check::after { content: ""; position: absolute; inset: -8px; }
+button.check::after { content: ""; position: absolute; inset: -12px; }  /* 누르는 영역 44px (UX 2026-12-02 F22) */
 /* 올리기 카드의 묶음 줄, 제안 건 줄 */
 .intake-pending { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
 .queue-sum { margin: 0 0 var(--s2); font-size: var(--fs-note); }
@@ -1277,7 +1281,7 @@ html:has(.plan-savebar) { scroll-padding-bottom: calc(88px + var(--tab-h)); }
   summary:not(.slide-summary) { padding-top: 7px; padding-bottom: 7px; }
   .checklist li, .fu { min-height: 36px; }
   button.tick, button.check { position: relative; }
-  button.tick::after, button.check::after { content: ""; position: absolute; inset: -8px; }
+  button.tick::after, button.check::after { content: ""; position: absolute; inset: -12px; }
   .stepbar { top: 0; position: static; }
   .section, .chat-msg { scroll-margin-top: var(--s4); }
   .slide-card { scroll-margin-top: var(--s4); }
@@ -1622,7 +1626,7 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .team-card .team-name-cell input { max-width: 280px; }
 
 /* ---- 영업 B 단계: 확인 항목 ---- */
-.step-note { display: block; font-size: 11px; font-weight: 500; opacity: .85; }
+.step-note { display: block; font-size: var(--fs-small); font-weight: 500; opacity: .85; }
 .opp-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .opp-checks form { display: inline; }
 .check-btn { display: inline-flex; align-items: flex-start; gap: var(--s2); border: 0; background: none; padding: 2px 0; text-align: left; font-size: var(--fs-body); color: var(--ink); cursor: pointer; min-height: 0; }
@@ -1633,7 +1637,7 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .check-earlier { margin-top: var(--s3); font-size: var(--fs-note); }
 .check-earlier summary { cursor: pointer; color: var(--ink-2); }
 .check-earlier .opp-checks { margin-top: var(--s2); }
-.ai-tag { font-size: 11px; font-weight: 700; color: var(--violet); background: var(--violet-soft); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.ai-tag { font-size: var(--fs-small); font-weight: 700; color: var(--violet); background: var(--violet-soft); border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
 .brief-card .card-head form.inline { margin: 0; }
 
 /* ---- 영업 B 단계: AI 제안 띠·브리핑 ---- */
@@ -1807,7 +1811,7 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .tabbar { display: none; }
 @media (max-width: 759px) {
   .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--surface); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
-  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; font-size: 11px; color: var(--ink-3); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; font-size: var(--fs-small); color: var(--ink-3); }
   .tabbar a:hover { text-decoration: none; }
   .tabbar a[aria-current="page"] { color: var(--brand-deep); font-weight: var(--fw-strong); }
   .tabbar .ni { display: block; width: 20px; height: 20px; }

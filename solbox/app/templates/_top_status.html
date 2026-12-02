@@ -11,8 +11,8 @@
       <ul>{% for j in mj %}<li>{% if j.href %}<a href="{{ j.href }}" data-tray>{{ j.kind }}</a>{% else %}{{ j.kind }}{% endif %}<span class="badge {{ ont.tone_class('job_status', j.status) }}">{{ ont.JOB_STATUSES.get(j.status, j.status) }}</span>{% if j.finished_at %} <small class="muted">{{ kdatetime(j.finished_at) }}</small>{% endif %}</li>{% endfor %}</ul>
     </details>
     {% endif %}
-    {% if ai %}
-    {% if user.role == "admin" %}<a class="aistat {{ ai.state }}" href="/admin/jobs" title="{{ ai.text }} · AI 작업 보기"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span></a>
-    {% else %}<span class="aistat {{ ai.state }}" title="{{ ai.text }}"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span></span>{% endif %}
+    {% if ai %}{% set short = {"off": "AI 꺼짐", "down": "AI 불가", "busy": "AI 작업 중", "warn": "AI 실패", "ok": "AI"}.get(ai.state, "AI") %}
+    {% if user.role == "admin" %}<a class="aistat {{ ai.state }}" href="/admin/jobs" title="{{ ai.text }} · AI 작업 보기"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></a>
+    {% else %}<span class="aistat {{ ai.state }}" title="{{ ai.text }}"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></span>{% endif %}
     {% endif %}
 </span>

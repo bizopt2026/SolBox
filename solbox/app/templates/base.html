@@ -89,7 +89,7 @@
     <a href="/activities"{% if cur == 'activities' %} aria-current="page"{% endif %}>{{ ont.nav_icon("activities") }}<span>활동</span></a>
     <a class="tab-add" href="/activities/new" aria-label="활동 기록 쓰기"><span aria-hidden="true">＋</span></a>
     <a href="/opportunities"{% if cur == 'opportunities' %} aria-current="page"{% endif %}>{{ ont.nav_icon("opportunities") }}<span>영업기회</span></a>
-    <a href="/initiatives"{% if cur == 'initiatives' %} aria-current="page"{% endif %}>{{ ont.nav_icon("initiatives") }}<span>과제</span></a>
+    <a href="/customers"{% if cur == 'customers' %} aria-current="page"{% endif %}>{{ ont.nav_icon("customers") }}<span>고객</span></a>{# 현장 영업이 가장 자주 찾는 곳 (UX 2026-12-02 F14: 과제 → 고객, 과제는 메뉴에) #}
   </nav>
   {% endif %}
   <main id="main" class="page" tabindex="-1">

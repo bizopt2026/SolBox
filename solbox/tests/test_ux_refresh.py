@@ -126,7 +126,7 @@ def test_search_quick_actions_and_ctrl_k(user_client):
 def test_mobile_tabbar_and_new_button_labels(user_client):
     html = user_client.get("/initiatives").text
     bar = html.split('class="tabbar"')[1].split("</nav>")[0]
-    assert 'href="/activities/new"' in bar and 'href="/initiatives" aria-current="page"' in bar
+    assert 'href="/activities/new"' in bar and 'href="/initiatives"' not in bar and 'href="/customers"' in bar  # 과제 → 고객 (UX 2026-12-02 F14)
     assert ">+ 새 과제</a>" in html and ">+ 새 영업기회</a>" in user_client.get("/opportunities").text
     css = user_client.get("/static/app.css").text
     assert ".tabbar { display: none; }" in css and "@media (max-width: 759px)" in css
