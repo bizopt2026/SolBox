@@ -1,6 +1,7 @@
 """사업부 영업기회 화면: 대시보드·가져오기·목록·상세(수정·업셀링 후보·고객 잇기). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
 from __future__ import annotations
 
+import logging
 import uuid
 from pathlib import Path
 from dataclasses import replace
@@ -10,6 +11,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
 from app import dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
@@ -23,6 +25,8 @@ from app.main import render
 from app.models import AIJob, Customer, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dept-opportunities", dependencies=[Depends(require_user)])
 solution_router = APIRouter(dependencies=[Depends(require_user)])  # 솔루션 상세에서 들어오는 AI ② (솔루션 라우터는 건드리지 않는다)
@@ -170,7 +174,12 @@ def import_excel(
             tmp.unlink(missing_ok=True)
         except OSError:  # 윈도우에서 파일이 아직 잡혀 있으면 지우지 못한다 (다음 가져오기에 영향 없음)
             pass
-    job = dept_opps.start_briefing(db, imp, admin.id)  # 가져오기가 끝난 뒤에 넣는다 (AI 꺼짐·재료 없음이면 None)
+    try:
+        job = dept_opps.start_briefing(db, imp, admin.id)  # 가져오기가 끝난 뒤에 넣는다 (AI 꺼짐·재료 없음이면 None)
+    except (OperationalError, guards.WriteBusy):  # 가져오기는 이미 저장됐다: 잠금에 막힌 브리핑만 버린다 (대시보드 [만들기]로 다시 할 수 있다)
+        db.rollback()
+        log.warning("사업부 영업기회 브리핑 작업이 쓰기 잠금에 막혀 건너뜀 (가져오기 %s)", imp.id)
+        job = None
     return once.done(notices.redirect("/dept-opportunities", "dept_import.done" if job else "dept_import.done_noai"))
 
 

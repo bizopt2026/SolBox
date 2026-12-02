@@ -197,3 +197,40 @@ def test_bm_history_goes_with_the_bm(admin_client, db):
     admin_client.post(f"/bms/{bid}/delete")
     db.expire_all()
     assert db.scalars(select(BMChange)).all() == []
+
+
+def _plan_from(user_client, ini, name):
+    tok = _tok(user_client.get(f"/bm-lab/new?initiative_id={ini.id}").text)
+    r = user_client.post("/bm-lab", data={"_tok": tok, "name": name, "initiative_id": str(ini.id)}, follow_redirects=False)
+    assert r.status_code == 303
+    return int(r.headers["location"].split("/bms/")[1].split("?")[0])
+
+
+def test_planning_from_initiative_changes_its_rev_so_stale_edit_keeps_link(user_client, db):
+    """과제 수정 폼을 열어 둔 사이 과제에서 신규 사업을 만들면, 옛 폼 저장이 새 연결을 말없이 지우지 않는다 (클로즈 테스트 2026-12-02)."""
+    from app.guards import rev_of
+    ini = Initiative(title="과제1")
+    db.add(ini)
+    db.commit()
+    stale = rev_of(ini)
+    _plan_from(user_client, ini, "새 BM")
+    db.expire_all()
+    ini = db.get(Initiative, ini.id)
+    assert rev_of(ini) != stale
+    r = user_client.post(f"/initiatives/{ini.id}", data={"_rev": stale, "title": "과제1"}, follow_redirects=False)
+    assert r.status_code == 409
+    db.expire_all()
+    assert [b.name for b in db.get(Initiative, ini.id).bms] == ["새 BM"]
+
+
+def test_bm_write_resyncs_linked_initiative_copy(user_client, admin_client, db, settings):
+    """신규 사업 이름을 바꾸거나 지우면 이어진 과제 사본의 "## 연결" 도 따라간다 (클로즈 테스트 2026-12-02)."""
+    ini = Initiative(title="과제1")
+    db.add(ini)
+    db.commit()
+    bm_id = _plan_from(user_client, ini, "고유한신규사업")
+    copy = next(p for p in settings.knowledge_dir.rglob("*.md") if "과제1" in p.read_text(encoding="utf-8") and "initiative" in str(p))
+    assert "고유한신규사업" in copy.read_text(encoding="utf-8")
+    r = admin_client.post(f"/bms/{bm_id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+    assert "고유한신규사업" not in copy.read_text(encoding="utf-8")

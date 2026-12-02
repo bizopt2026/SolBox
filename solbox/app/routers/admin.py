@@ -598,7 +598,7 @@ def deletions_page(request: Request, type: str = "", q: str = "", page: str = "1
 def deletions_view(request: Request, db: Session, type: str, q: str, page: str, mine: User | None = None):
     """지운 기록의 흔적: 종류 탭·이름 검색, 최신이 위. 칸 값은 줄마다 접어 둔다. `mine` 이면 그 사람이 지운 것만 (내 정보 › 내가 지운 기록, UX 2026-12-02 F20)."""
     from app.models import DeletionLog
-    from app.routers._common import paginate
+    from app.routers._common import Page, paginate
     from app.search import like_pattern
 
     stmt = select(DeletionLog)
@@ -610,9 +610,11 @@ def deletions_view(request: Request, db: Session, type: str, q: str, page: str, 
     type_now = type if type in ontology.DELETION_TRACKED else ""
     if type_now:
         stmt = stmt.where(DeletionLog.target_type == type_now)
-    rows = db.scalars(stmt.order_by(DeletionLog.id.desc())).all()
     tabs = ui.seg_tabs(request, "type", [(c, ontology.TYPES[c].label) for c in ontology.DELETION_TRACKED if counts.get(c)], counts, type_now, sum(counts.values()))
-    pg = paginate(rows, page)
+    total = counts.get(type_now, 0) if type_now else sum(counts.values())  # 칸 값 사본이 큰 줄을 모두 읽지 않고 이 쪽만 읽는다
+    shape = paginate(range(total), page)
+    rows = db.scalars(stmt.order_by(DeletionLog.id.desc()).limit(shape.per_page).offset((shape.page - 1) * shape.per_page)).all()
+    pg = Page(items=list(rows), page=shape.page, pages=shape.pages, total=total, per_page=shape.per_page)
     users = {u.id: u.name or u.username for u in db.query(User).all()}
     return render(request, "admin/deletions.html", pg=pg, tabs=tabs, q=q.strip(), type_now=type_now, users=users, mine=mine is not None,
                   base_url="/account/deletions" if mine is not None else "/admin/deletions")
