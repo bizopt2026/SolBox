@@ -169,7 +169,7 @@ def test_list_query_count_constant(user_client, db, app):
     assert count() == few
 
 
-def test_list_pagination_and_redirect(user_client, db):
+def test_list_pagination_and_dashboard_entry(user_client, db):
     for i in range(60):
         _add(db, f"P{i}", f"건 {i:02d}", amount=1000 - i)
     db.commit()
@@ -177,7 +177,7 @@ def test_list_pagination_and_redirect(user_client, db):
     assert "건 00" in t and "건 59" not in t and "다음" in t
     assert "건 59" in _names(user_client, "?page=2")
     r = user_client.get("/dept-opportunities", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/dept-opportunities/list"
+    assert r.status_code == 200 and "먼저 볼 건" in r.text  # 대시보드가 입구
     assert user_client.get("/dept-opportunities/9999").status_code == 404
     d = db.scalar(select(DeptOpportunity))
     assert user_client.get(f"/dept-opportunities/{d.id}").status_code == 200

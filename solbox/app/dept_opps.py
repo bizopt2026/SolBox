@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import aliases, guards, ontology
 from .ai.tasks import normalize_name
-from .models import Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport
+from .models import Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport, activity_dept_opportunities
 from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
@@ -245,6 +245,9 @@ class ListParams:
     solution_id: int | None = None  # 이 솔루션이 후보인 건
     theme: str = ""  # <실행 번호>:<n> (테마 걸러 보기는 뒤 과제가 채운다: 지금은 받기만 한다)
     gone: bool = False  # 최근 엑셀에서 빠진 건만
+    closing: bool = False  # 예상수주일이 오늘~3개월 안인 건 (대시보드 "곧 마감")
+    cand: bool = False  # 업셀링 후보 솔루션이 하나라도 붙은 건
+    act: bool = False  # 활동 기록이 하나라도 연결된 건
     sort: str = SORT_CHOICES[0]
 
     @classmethod
@@ -268,8 +271,19 @@ class ListParams:
             review=text("review") if text("review") in ontology.DEPT_OPP_REVIEW else "", ai=text("ai") == "1", new=text("new") == "1",
             dept=text("dept"), category=text("category"), month=month,
             solution_id=int(sid) if sid.isascii() and sid.isdecimal() and len(sid) <= 12 else None,
-            theme=text("theme"), gone=gone, sort=sort if sort in SORT_CHOICES else SORT_CHOICES[0],
+            theme=text("theme"), gone=gone, closing=text("closing") == "1", cand=text("cand") == "1", act=text("act") == "1", sort=sort if sort in SORT_CHOICES else SORT_CHOICES[0],
         )
+
+
+def add_months(d: date, n: int) -> date:
+    """`d` 에서 n 달 뒤 같은 날 (없는 날이면 그 달 마지막 날)."""
+    y, m = divmod(d.year * 12 + d.month - 1 + n, 12)
+    m += 1
+    nxt = date(y + (m == 12), m % 12 + 1, 1)
+    return min(d.replace(year=y, month=m, day=1) + timedelta(days=d.day - 1), nxt - timedelta(days=1))
+
+
+CLOSING_MONTHS = 3  # "곧 마감" 범위
 
 
 def latest_import(db: Session) -> DeptOpportunityImport | None:
@@ -280,7 +294,7 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
     """`params` 에 맞는 사업부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
-    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `theme` 은 아직 걸지 않는다."""
+    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme` 은 아직 걸지 않는다."""
     D = DeptOpportunity
     stmt = select(D)
     conds = [D.active.is_(False) if params.gone else D.active.is_(True)]
@@ -316,6 +330,12 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
         conds += [D.expected_date >= date(y, mo, 1), D.expected_date < (date(y + 1, 1, 1) if mo == 12 else date(y, mo + 1, 1))]
     if params.solution_id is not None:
         conds.append(exists().where(DeptOppSolution.dept_opportunity_id == D.id, DeptOppSolution.solution_id == params.solution_id))
+    if params.closing:
+        conds += [D.expected_date >= today, D.expected_date <= add_months(today, CLOSING_MONTHS)]
+    if params.cand:
+        conds.append(exists().where(DeptOppSolution.dept_opportunity_id == D.id))
+    if params.act:
+        conds.append(exists().where(activity_dept_opportunities.c.dept_opportunity_id == D.id))
     stmt = stmt.where(*conds)
     if not ordered:
         return stmt

@@ -1,4 +1,4 @@
-"""사업부 영업기회 화면: 가져오기·목록·상세(수정·업셀링 후보·고객 잇기) (대시보드는 뒤 과제에서 채운다). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
+"""사업부 영업기회 화면: 대시보드·가져오기·목록·상세(수정·업셀링 후보·고객 잇기). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
 from __future__ import annotations
 
 import uuid
@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import dept_opps, guards, money, notices, ontology, relations, ui
+from app import dept_opp_stats, dept_opps, guards, money, notices, ontology, relations, ui
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -36,10 +36,11 @@ def _today() -> date:
 
 
 @router.get("")
-def dashboard(request: Request):
-    """대시보드는 뒤 과제: 그때까지 목록으로 보낸다 (가져오기 알림 같은 질의는 그대로 넘긴다)."""
-    query = request.url.query
-    return RedirectResponse("/dept-opportunities/list" + (f"?{query}" if query else ""), status_code=303)
+def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """대시보드 (입구). 영업중·엑셀에 있는 건만 한 번 읽어 묶는다 (`app/dept_opp_stats.py`).
+    `?imp=<가져오기 번호>` 는 그 가져오기의 브리핑을 보려는 값이다 (브리핑 카드는 뒤 과제가 채운다: 지금은 받기만 한다)."""
+    imp_id = parse_id(request.query_params.get("imp", ""))
+    return render(request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today()), imp_id=imp_id, money=money)
 
 
 # ---- 가져오기 ----
@@ -169,12 +170,15 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         notes.append({"label": f"후보 솔루션 '{sol.name}'" if sol else "후보 솔루션 (없는 항목)", "clear": _href(request, solution_id=None)})
     if params.month not in ("", "late", "none"):
         notes.append({"label": f"예상수주월 {params.month}", "clear": _href(request, month=None)})
+    for on, label, key in ((params.closing, "곧 마감 (3개월 안)", "closing"), (params.cand, "업셀링 후보 있음", "cand"), (params.act, "활동 기록 있음", "act")):
+        if on:
+            notes.append({"label": label, "clear": _href(request, **{key: None})})
     if params.theme:
         notes.append({"label": "업셀링 테마", "clear": _href(request, theme=None)})
     latest = dept_opps.latest_import(db)
     default = (params.bucket == "all") if params.gone else (params.bucket == "open")
     searching = not default or any((params.q, params.amt, params.review, params.ai, params.new, params.dept, params.category, params.month,
-                                    params.solution_id is not None, params.theme, params.gone))
+                                    params.solution_id is not None, params.theme, params.gone, params.closing, params.cand, params.act))
     groups = _chip_groups(request, params, depts, cats)
     return render(
         request, "dept_opps/list.html", pg=pg, params=params, tabs=tabs, chip_groups=groups, notes=notes,

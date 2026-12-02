@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, empty_list, none_dash %}
+{% block title %}{{ ont.TYPES["dept_opportunity"].nav }}{% endblock %}
+{% block content %}
+{% set dept_tab = "dash" %}
+{% set import_btn = user.role == "admin" %}
+{% set lat = dash.latest %}
+{% set sub = (lat.created_at.strftime("%Y-%m-%d") ~ " 가져옴 · 새 " ~ lat.created ~ " · 바뀜 " ~ lat.updated ~ " · 빠짐 " ~ lat.removed ~ " · 건너뜀 " ~ lat.skipped) if lat else "아직 가져온 엑셀이 없어요." %}
+{% call page_header(ont.TYPES["dept_opportunity"].nav, sub=sub) %}
+<a class="button" href="/dept-opportunities/list">목록 보기</a>{% if import_btn %}<a class="button primary" href="/dept-opportunities/import">엑셀 가져오기</a>{% endif %}
+{% endcall %}
+{% include "dept_opps/_tabs.html" %}
+{% if dash.empty %}
+{{ empty_list(false, "아직 가져온 사업부 영업기회가 없습니다." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보입니다."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기") }}
+{% else %}
+{% set t = dash.tiles %}
+{% macro amt(v) %}{{ money.format_amount(v) if v else "0" }}{% endmacro %}
+
+{# AI 브리핑 카드 자리: 뒤 과제(AI 업셀링 브리핑)가 이 자리를 채운다. #}
+<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑"></section>
+
+<div class="stat-tiles dept-tiles">
+  <a class="stat-tile" href="{{ t.open.url }}"><small>영업중</small><strong>{{ t.open.count }}건</strong><span class="muted">{{ amt(t.open.amount) }}</span></a>
+  <a class="stat-tile" href="{{ t.new.url }}"><small>이번 가져오기 신규</small><strong>{{ t.new.count }}건</strong><span class="muted">{{ amt(t.new.amount) }}</span></a>
+  <a class="stat-tile" href="{{ t.unreviewed.url }}"><small>미검토</small><strong>{{ t.unreviewed.count }}건</strong><span class="muted">{{ amt(t.unreviewed.amount) }}{% if t.ai_waiting.count %} · AI 초안 대기 {{ t.ai_waiting.count }}{% endif %}</span></a>
+  <a class="stat-tile" href="{{ t.candidate.url }}"><small>업셀링 후보 있음</small><strong>{{ t.candidate.count }}건</strong><span class="muted">{{ amt(t.candidate.amount) }} · 솔루션 {{ t.candidate_solutions }}개</span></a>
+  <a class="stat-tile" href="{{ t.with_activity.url }}"><small>활동 기록 있음</small><strong>{{ t.with_activity.count }}건</strong><span class="muted">{{ amt(t.with_activity.amount) }}</span></a>
+</div>
+
+<section class="card" aria-labelledby="dept-first">
+  <h2 id="dept-first" class="card-title">먼저 볼 건</h2>
+  <div class="dept-picks">
+    {% for title, g, hint in (("곧 마감 · 미검토 대형건", dash.closing_big, "예상수주일 오늘~3개월, 10억 이상"), ("이번 신규 중 큰 건", dash.new_big, "이번 가져오기에서 생긴 건"), ("AI 추천 있음", dash.ai_waiting, "미검토, 반영 대기")) %}
+    <div class="dept-pick-group">
+      <h3>{{ title }} <span class="muted">{{ hint }}</span></h3>
+      {% if g.picks %}
+      <ul class="dept-pick-list">
+        {% for p in g.picks %}<li><a href="{{ p.url }}">{{ p.name }}</a><span class="muted">{{ p.client or "발주처 없음" }}{% if p.expected_date %} · {{ p.expected_date.strftime("%Y-%m-%d") }}{% endif %}</span><span class="num">{{ amt(p.amount) }}</span></li>{% endfor %}
+      </ul>
+      <p class="dept-pick-all"><a href="{{ g.total.url }}">{{ g.total.count }}건 모두 ({{ amt(g.total.amount) }})</a></p>
+      {% else %}<p class="muted">해당하는 건이 없어요.</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card" aria-labelledby="dept-sol">
+  <h2 id="dept-sol" class="card-title">솔루션별 업셀링 후보 <span class="muted">후보로 붙은 영업중 건 · 금액 합</span></h2>
+  {% if dash.by_solution %}
+  <ul class="dept-bars">
+    {% for b in dash.by_solution %}<li><a href="{{ b.url }}"><span class="dept-bar-label">{{ b.name }}</span><span class="dept-bar-track"><span class="dept-bar-fill" style="width: {{ b.pct }}%"></span></span><span class="dept-bar-val num">{{ b.count }}건 · {{ amt(b.amount) }}</span></a></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">아직 후보로 붙은 건이 없어요.</p>{% endif %}
+  <p class="dept-bar-note">아직 어느 건에도 후보로 붙지 않은 솔루션 {{ dash.unattached_solutions }}개{% if dash.unattached_solutions %} <a href="/solutions">→ 보기</a>{% endif %}</p>
+</section>
+
+{% set m = dash.matrix %}
+<section class="card" aria-labelledby="dept-matrix">
+  <h2 id="dept-matrix" class="card-title">사업분류 × 소관본부 <span class="muted">영업중 · 건수 · 금액 · (후보 있는 건수)</span></h2>
+  {% if m.categories %}
+  {% macro cell(c) %}{% if c and c.count %}{% if c.url %}<a href="{{ c.url }}">{% endif %}<strong>{{ c.count }}건</strong> {{ amt(c.amount) }} <span class="muted">({{ c.candidates }})</span>{% if c.url %}</a>{% endif %}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
+  <div class="tablewrap"><table class="list-table dept-matrix">
+    <thead><tr><th>사업분류</th>{% for k in m.depts %}<th class="num">{{ k or "본부 없음" }}</th>{% endfor %}<th class="num">합계</th></tr></thead>
+    <tbody>
+      {% for c in m.categories %}<tr><th scope="row">{{ c or "분류 없음" }}</th>{% for k in m.depts %}<td class="num">{{ cell(m.cells.get((c, k))) }}</td>{% endfor %}<td class="num">{{ cell(m.row_totals[c]) }}</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><th scope="row">합계</th>{% for k in m.depts %}<td class="num">{{ cell(m.col_totals[k]) }}</td>{% endfor %}<td class="num">{{ cell(m.total) }}</td></tr></tfoot>
+  </table></div>
+  {% else %}<p class="muted">영업중인 건이 없어요.</p>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="dept-months">
+  <h2 id="dept-months" class="card-title">예상 수주월별 영업중 금액 <span class="muted">이번 달부터 6개월</span></h2>
+  <ul class="dept-months">
+    {% for x in dash.months %}<li><a href="{{ x.url }}"><span class="dept-month-val num">{{ amt(x.amount) }}</span><span class="dept-month-track"><span class="dept-month-fill" style="height: {{ x.pct }}%"></span></span><span class="dept-month-label">{{ x.label }}</span><span class="muted">{{ x.count }}건</span></a></li>{% endfor %}
+  </ul>
+  <p class="dept-bar-note">
+    <a href="{{ dash.no_date.url }}">예상수주일 없음 {{ dash.no_date.count }}건 · {{ amt(dash.no_date.amount) }}</a> ·
+    <a href="{{ dash.late.url }}">지난 날짜 {{ dash.late.count }}건 · {{ amt(dash.late.amount) }}</a>
+  </p>
+</section>
+{% endif %}
+{% endblock %}
