@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, empty_list, ai_attrs, ai_note %}
+{% block title %}{{ ont.TYPES["dept_opportunity"].nav }}{% endblock %}
+{% block content %}
+{% set dept_tab = "themes" %}
+{% set aig = ai_gate() %}
+{% call page_header(ont.TYPES["dept_opportunity"].nav, sub="업셀링 테마·공백 발굴") %}
+<a class="button" href="/dept-opportunities/list">목록 보기</a>
+{% endcall %}
+{% include "dept_opps/_tabs.html" %}
+<div class="card-head"><h2 class="card-title">AI 가 묶은 업셀링 테마</h2>
+  <form method="post" action="/dept-opportunities/themes" class="head-actions"><button type="submit" class="small{{ '' if run else ' primary' }}"{% if running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-themes-note") }}{% endif %}>{{ "테마 다시 찾기" if run else "테마 찾기" }}</button></form></div>
+{% call ai_note(aig, id="dept-themes-note") %}숫자와 목록은 AI 없이도 볼 수 있어요.{% endcall %}
+{% if runs | length > 1 %}
+<ul class="theme-picker" aria-label="지난 실행">
+  {% for r in runs %}<li>{% if run and r.id == run.id %}<b aria-current="page">{{ r.created_at.strftime("%m-%d %H:%M") }}</b>{% else %}<a href="/dept-opportunities/themes?run={{ r.id }}">{{ r.created_at.strftime("%m-%d %H:%M") }}</a>{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if not run %}
+<p class="muted">아직 테마를 찾은 적이 없어요. AI 가 켜져 있으면 [테마 찾기]를 눌러 보세요.</p>
+{% elif running %}
+<p class="muted" role="status">테마를 찾는 중이에요 (보통 1~2분). 끝나면 이 화면에 보여요.</p>
+{% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
+{% elif failed %}
+<p class="error" role="alert"><b>테마를 찾지 못했습니다.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} "테마 다시 찾기"로 다시 시도하세요.</p>
+{% else %}
+<p class="muted theme-meta">AI 초안 · {{ run.created_at.strftime("%Y-%m-%d") }}에 영업중 {{ run.sent }}건 이름으로 찾음{% if run.dropped %} ({{ run.dropped }}건은 보내지 못했어요: 금액 큰 순 {{ run.sent }}건만 보냈어요){% endif %} · 그 뒤 가져오기 {{ later }}번 · 건수·금액은 솔박스가 직접 셈</p>
+{% if cards %}
+<div class="theme-cards">
+  {% for c in cards %}
+  <section class="card theme-card" aria-label="{{ c.name }}">
+    <h3>{{ c.name }}{% if c.gap %} <span class="badge">발굴 아이디어</span>{% endif %}</h3>
+    {% if c.summary %}<p>{{ c.summary }}</p>{% endif %}
+    <p><a href="{{ c.url }}">{{ c.count }}건 · {{ money.format_amount(c.amount) if c.amount else "0" }}</a></p>
+    {% if c.gap %}
+      {% set idea_name = (c.idea.splitlines()[0] if c.idea else c.name)[:100] %}
+      {% if c.idea %}<p>{{ c.idea }}</p>{% endif %}
+      <div class="theme-actions">
+        <a class="button small" href="/solutions/new?{{ urlencode({'name': idea_name, 'summary': c.idea or c.summary}) }}">솔루션 접수로 보내기</a>
+        {% if is_admin %}<a class="button small" href="/admin/research?{{ urlencode({'name': c.name, 'keywords': c.keywords | join(', '), 'area': 'market'}) }}">리서치 키워드에 더하기</a>{% endif %}
+      </div>
+    {% else %}
+      <div class="theme-sols">{% for s, have in c.solutions %}<span><a href="/solutions/{{ s.id }}" class="badge">{{ s.name }}</a> <small class="muted">(후보로 붙은 건 {{ have }} / {{ c.count }})</small></span>{% endfor %}</div>
+      {% if c.draftable %}<form method="post" action="/dept-opportunities/themes/{{ run.id }}/{{ c.n }}/draft" class="dept-inline"><button type="submit" class="small" aria-label="{{ c.name }} 이 건들에 AI 추천으로 담기">이 건들에 AI 추천으로 담기 ({{ c.draftable }})</button></form>{% endif %}
+    {% endif %}
+    {% if c.reps %}<ul class="theme-reps">{% for d in c.reps %}<li><a href="/dept-opportunities/{{ d.id }}">{{ d.name }}</a><span class="muted">{{ d.client or "발주처 없음" }}{% if d.amount %} · {{ money.format_amount(d.amount) }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}<p class="muted">보여 줄 테마가 없어요.</p>{% endif %}
+{% endif %}
+{% endblock %}

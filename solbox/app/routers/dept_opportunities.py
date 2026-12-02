@@ -20,7 +20,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.intake import clean_name, write_upload
 from app.main import render
-from app.models import AIJob, Customer, DeptOpportunity, DeptOpportunityImport, Solution, User
+from app.models import AIJob, Customer, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
 
@@ -84,6 +84,45 @@ def briefing_pick_draft(imp_id: int, n: int, db: Session = Depends(get_db)):
         raise HTTPException(404)
     db.commit()
     return notices.redirect(f"/dept-opportunities?imp={imp.id}", "dept_pick_drafted" if res[1] else "dept_suggestion_gone")
+
+
+# ---- AI ④ 업셀링 테마·공백 발굴 ----
+@router.get("/themes")
+def themes_page(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """테마 화면. `?run=<번호>` 로 지난 실행을 본다 (없거나 틀리면 가장 최근 실행). 지난 실행은 최근 10개까지 고른다."""
+    runs = list(db.scalars(select(DeptOppThemeRun).order_by(DeptOppThemeRun.id.desc()).limit(dept_opps.THEME_RUNS_SHOWN)))
+    rid = parse_id(request.query_params.get("run", ""))
+    run = (db.get(DeptOppThemeRun, rid) if rid is not None else None) or (runs[0] if runs else None)
+    job = db.get(AIJob, run.job_id) if run is not None and run.job_id else None
+    running = job is not None and job.status in ontology.JOB_ACTIVE
+    failed = job is not None and job.status == "failed"
+    cards = dept_opps.theme_cards(db, run) if run is not None and not running and not failed else []
+    later = db.scalar(select(func.count()).select_from(DeptOpportunityImport).where(DeptOpportunityImport.created_at > run.created_at)) if run is not None else 0
+    return render(
+        request, "dept_opps/themes.html", run=run, runs=runs, cards=cards, job=job, running=running, failed=failed, later=later or 0, money=money,
+        position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/themes?run={run.id}" if run is not None else "",
+        can_watch=running and (user.role == "admin" or job.requester_id == user.id), is_admin=user.role == "admin", urlencode=urlencode,
+    )
+
+
+@router.post("/themes", dependencies=[Depends(require_ai_on)])
+def themes_again(db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """"테마 다시 찾기": 진행 중이면 새 작업을 넣지 않는다."""
+    if dept_opps.theme_job(db) is not None:
+        return notices.redirect("/dept-opportunities/themes", "busy")
+    run = dept_opps.start_themes(db, user.id)
+    return notices.redirect(f"/dept-opportunities/themes?run={run.id}", "dept_themes_started")
+
+
+@router.post("/themes/{run_id}/{n}/draft")
+def theme_draft(run_id: int, n: int, db: Session = Depends(get_db)):
+    """"이 건들에 AI 추천으로 담기": 테마의 솔루션을 테마 건들의 AI 추천 초안에 덧붙인다 (후보는 만들지 않는다)."""
+    run = db.get(DeptOppThemeRun, run_id)
+    res = dept_opps.draft_theme(db, run, n) if run is not None else None
+    if res is None:
+        raise HTTPException(404)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/themes?run={run.id}", "dept_theme_drafted" if res[1] else "dept_theme_none")
 
 
 # ---- 가져오기 ----
@@ -217,8 +256,8 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     for on, label, key in ((params.closing, "곧 마감 (3개월 안)", "closing"), (params.cand, "업셀링 후보 있음", "cand"), (params.act, "활동 기록 있음", "act")):
         if on:
             notes.append({"label": label, "clear": _href(request, **{key: None})})
-    if params.theme:
-        notes.append({"label": "업셀링 테마", "clear": _href(request, theme=None)})
+    if params.theme and (found := dept_opps.theme_of(db, params.theme)) is not None:
+        notes.append({"label": f"업셀링 테마 '{found[2].get('name') or ''}'", "clear": _href(request, theme=None)})
     latest = dept_opps.latest_import(db)
     default = (params.bucket == "all") if params.gone else (params.bucket == "open")
     searching = not default or any((params.q, params.amt, params.review, params.ai, params.new, params.dept, params.category, params.month,

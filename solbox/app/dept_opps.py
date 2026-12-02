@@ -8,6 +8,7 @@ import zipfile
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlencode
 
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import aliases, guards, money, ontology
 from .ai.tasks import normalize_name
-from .models import AIJob, Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, activity_dept_opportunities
+from .models import AIJob, Customer, DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, ResearchTopic, Solution, activity_dept_opportunities
 from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
@@ -243,7 +244,7 @@ class ListParams:
     category: str = ""
     month: str = ""  # YYYY-MM / none(예상수주일 없음) / late(예상수주일이 지난 영업중)
     solution_id: int | None = None  # 이 솔루션이 후보인 건
-    theme: str = ""  # <실행 번호>:<n> (테마 걸러 보기는 뒤 과제가 채운다: 지금은 받기만 한다)
+    theme: str = ""  # <실행 번호>:<n> (AI ④ 테마 n 번의 건만, 틀린 값은 걸지 않는다)
     gone: bool = False  # 최근 엑셀에서 빠진 건만
     closing: bool = False  # 예상수주일이 오늘~3개월 안인 건 (대시보드 "곧 마감")
     cand: bool = False  # 업셀링 후보 솔루션이 하나라도 붙은 건
@@ -294,7 +295,7 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
     """`params` 에 맞는 사업부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
-    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme` 은 아직 걸지 않는다."""
+    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme`: 그 실행의 그 테마 건 번호만 (`theme_ids`)."""
     D = DeptOpportunity
     stmt = select(D)
     conds = [D.active.is_(False) if params.gone else D.active.is_(True)]
@@ -330,6 +331,8 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
         conds += [D.expected_date >= date(y, mo, 1), D.expected_date < (date(y + 1, 1, 1) if mo == 12 else date(y, mo + 1, 1))]
     if params.solution_id is not None:
         conds.append(exists().where(DeptOppSolution.dept_opportunity_id == D.id, DeptOppSolution.solution_id == params.solution_id))
+    if params.theme and (tids := theme_ids(db, params.theme)) is not None:
+        conds.append(D.id.in_(tids))
     if params.closing:
         conds += [D.expected_date >= today, D.expected_date <= add_months(today, CLOSING_MONTHS)]
     if params.cand:
@@ -801,3 +804,177 @@ def draft_pick(db: Session, imp: DeptOpportunityImport, n: int) -> tuple[DeptOpp
             put_suggestion(d, sid, _line(str(pick.get("reason") or ""), 300), conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low")
             count += 1
     return d, count
+
+
+# ---- AI ④ 업셀링 테마·공백 발굴 (`dept_opp_themes`): 결과는 `DeptOppThemeRun.themes`, 건수·금액은 코드가 센다 ----
+THEMES_KIND = "dept_opp_themes"
+THEME_MATERIAL_MAX = 800  # 보내는 영업기회 상한 (금액 큰 순)
+THEME_MAX = 15
+THEME_KEYWORDS_MAX = 5
+THEME_REPS = 3  # 카드의 대표 건 수
+THEME_RUNS_SHOWN = 10
+NO_THEME_MATERIAL = "테마를 찾을 건이 없습니다 (영업중이고 엑셀에 있는 건이 하나도 없어요)."
+NO_THEMES = "AI 가 쓸 수 있는 테마를 내지 못했습니다."
+
+
+def _open_active():
+    D = DeptOpportunity
+    return (D.status_bucket == "open", D.active.is_(True))
+
+
+def theme_material(db: Session) -> tuple[list[DeptOpportunity], int]:
+    """AI 에 보낼 영업기회: 영업중·엑셀에 있음, 금액 큰 순(빈 금액은 뒤) 최대 800건. 둘째 값은 상한 때문에 빠진 건수."""
+    D = DeptOpportunity
+    total = db.scalar(select(func.count()).select_from(D).where(*_open_active())) or 0
+    rows = list(db.scalars(select(D).where(*_open_active()).order_by(D.amount.is_(None), D.amount.desc(), D.id).limit(THEME_MATERIAL_MAX)))
+    return rows, max(0, total - len(rows))
+
+
+def active_topic_names(db: Session) -> str:
+    """사용 중인 리서치 주제 이름 (AI 가 같은 걸 키워드로 또 내지 않게). 없으면 "(없음)"."""
+    names = []
+    for n in db.scalars(select(ResearchTopic.name).where(ResearchTopic.is_active.is_(True)).order_by(ResearchTopic.id)):
+        n = _line(n, 60)
+        if n and n not in names:
+            names.append(n)
+    return "\n".join(f"- {n}" for n in names[:100]) or "(없음)"
+
+
+def theme_job(db: Session) -> AIJob | None:
+    """활성(대기·실행 중) 테마 찾기 작업."""
+    return db.scalar(select(AIJob).where(AIJob.kind == THEMES_KIND, AIJob.status.in_(ontology.JOB_ACTIVE)).order_by(AIJob.id).limit(1))
+
+
+def start_themes(db: Session, user_id: int | None) -> DeptOppThemeRun:
+    """테마 찾기 작업과 실행 기록을 한 커밋에 만든다 (처리기는 기록의 `job_id` 가 이 작업일 때만 결과를 쓴다)."""
+    run = DeptOppThemeRun(created_by_id=user_id, themes=[])
+    db.add(run)
+    db.flush()
+    job = AIJob(kind=THEMES_KIND, input={"run_id": run.id}, requester_id=user_id, priority=0, status="pending")
+    db.add(job)
+    db.flush()
+    run.job_id = job.id
+    db.commit()
+    return run
+
+
+def _id_list(v, allowed: set[int]) -> list[int]:
+    out: list[int] = []
+    for x in v if isinstance(v, list) else []:
+        i = _as_id(x)
+        if i in allowed and i not in out:
+            out.append(i)
+    return out
+
+
+def clean_themes(raw: list, *, opp_ids: set[int], solution_ids: set[int]) -> list[dict]:
+    """AI 테마를 다듬는다: 15개까지, 번호는 보낸 것만(솔루션은 지금도 쓸 수 있는 것만), 영업기회가 0개인 테마는 버린다.
+    솔루션이 하나도 안 남으면 `gap` 을 True 로 맞춘다. 건수·금액은 담지 않는다 (코드가 `theme_cards` 에서 센다)."""
+    out: list[dict] = []
+    for t in raw or []:
+        if len(out) >= THEME_MAX:
+            break
+        if not isinstance(t, dict):
+            continue
+        oids = _id_list(t.get("dept_opportunity_ids"), opp_ids)
+        name = _line(str(t.get("name") or ""), 60)
+        if not oids or not name:
+            continue
+        sids = _id_list(t.get("solution_ids"), solution_ids)
+        kws = []
+        for k in t.get("keywords") or []:
+            k = _line(k, 40) if isinstance(k, str) else ""
+            if k and k not in kws and len(kws) < THEME_KEYWORDS_MAX:
+                kws.append(k)
+        out.append({"name": name, "summary": _line(str(t.get("summary") or ""), 200), "dept_opportunity_ids": oids, "solution_ids": sids,
+                    "gap": bool(t.get("gap")) or not sids, "idea": str(t.get("idea") or "").strip()[:400],
+                    "keywords": kws})
+    return out
+
+
+def theme_of(db: Session, text: str) -> tuple[DeptOppThemeRun, int, dict] | None:
+    """`<실행 번호>:<n>` 로 그 테마. 틀린 값·없는 실행·범위 밖이면 None."""
+    m = re.fullmatch(r"(\d{1,12}):(\d{1,4})", (text or "").strip())
+    if not m:
+        return None
+    run = db.get(DeptOppThemeRun, int(m[1]))
+    n = int(m[2])
+    themes = run.themes if run is not None and isinstance(run.themes, list) else []
+    if run is None or n >= len(themes) or not isinstance(themes[n], dict):
+        return None
+    return run, n, themes[n]
+
+
+def theme_ids(db: Session, text: str) -> list[int] | None:
+    found = theme_of(db, text)
+    if found is None:
+        return None
+    return [i for i in found[2].get("dept_opportunity_ids") or [] if isinstance(i, int) and not isinstance(i, bool)]
+
+
+@dataclass
+class ThemeCard:
+    n: int  # 저장된 순서 (걸러 보기·담기 주소에 쓴다)
+    name: str
+    summary: str
+    gap: bool
+    idea: str
+    keywords: list[str]
+    count: int  # 지금도 영업중·엑셀에 있는 건수
+    amount: int
+    url: str  # 이 건들만 보는 목록
+    solutions: list  # [(Solution, 후보로 붙은 건 수)] 지금도 보류가 아닌 것
+    reps: list  # 대표 건 (금액 큰 순 3)
+    draftable: int  # AI 추천으로 담을 수 있는 건수
+
+
+def _valid_solutions(db: Session, ids) -> dict[int, Solution]:
+    ids = [i for i in ids if isinstance(i, int) and not isinstance(i, bool)]
+    return {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(ids), Solution.stage != ontology.STAGE_HOLD))} if ids else {}
+
+
+def theme_cards(db: Session, run: DeptOppThemeRun) -> list[ThemeCard]:
+    """저장된 테마를 카드로: 건수·금액·후보 수는 지금의 DB 에서 코드가 센다. 금액 큰 순 (같으면 저장 순서)."""
+    themes = [t for t in (run.themes or []) if isinstance(t, dict)] if isinstance(run.themes, list) else []
+    all_opp = {i for t in themes for i in t.get("dept_opportunity_ids") or [] if isinstance(i, int)}
+    D = DeptOpportunity
+    opps = {d.id: d for d in db.scalars(select(D).where(D.id.in_(all_opp), *_open_active()).options(selectinload(D.candidates)))} if all_opp else {}
+    sols = _valid_solutions(db, {i for t in themes for i in t.get("solution_ids") or []})
+    cards = []
+    for n, t in enumerate(run.themes or []):
+        if not isinstance(t, dict):
+            continue
+        rows = sorted((opps[i] for i in dict.fromkeys(t.get("dept_opportunity_ids") or []) if i in opps), key=lambda d: (d.amount is None, -(d.amount or 0), d.id))
+        tsols = [sols[i] for i in t.get("solution_ids") or [] if i in sols]
+        have = {s.id: sum(1 for d in rows if any(c.solution_id == s.id for c in d.candidates)) for s in tsols}
+        draftable = sum(1 for d in rows if any(s.id not in {c.solution_id for c in d.candidates} for s in tsols))
+        cards.append(ThemeCard(
+            n=n, name=str(t.get("name") or ""), summary=str(t.get("summary") or ""), gap=bool(t.get("gap")) or not tsols, idea=str(t.get("idea") or ""),
+            keywords=[k for k in t.get("keywords") or [] if isinstance(k, str)], count=len(rows), amount=sum(d.amount or 0 for d in rows),
+            url="/dept-opportunities/list?" + urlencode({"theme": f"{run.id}:{n}"}), solutions=[(s, have[s.id]) for s in tsols],
+            reps=rows[:THEME_REPS], draftable=draftable,
+        ))
+    return sorted(cards, key=lambda c: (-c.amount, c.n))
+
+
+def draft_theme(db: Session, run: DeptOppThemeRun, n: int) -> tuple[int, int] | None:
+    """테마 n 의 솔루션들을 그 테마의 영업중 건 초안에 덧붙인다 (`put_suggestion`, 이유는 테마 요약·이름, 확신 mid; 이미 후보인 솔루션은 건너뛴다. 커밋은 부른 쪽).
+    없는 테마면 None, 아니면 (초안이 생긴 건 수, 넣은 항목 수)."""
+    themes = run.themes if isinstance(run.themes, list) else []
+    if not 0 <= n < len(themes) or not isinstance(themes[n], dict):
+        return None
+    t = themes[n]
+    D = DeptOpportunity
+    ids = [i for i in t.get("dept_opportunity_ids") or [] if isinstance(i, int) and not isinstance(i, bool)]
+    sols = _valid_solutions(db, t.get("solution_ids") or [])
+    reason = _line(str(t.get("summary") or "") or str(t.get("name") or ""), 300)
+    opps = list(db.scalars(select(D).where(D.id.in_(ids), *_open_active()).options(selectinload(D.candidates)))) if ids else []
+    touched = items = 0
+    for d in opps:
+        taken = {c.solution_id for c in d.candidates}
+        put = [sid for sid in (t.get("solution_ids") or []) if sid in sols and sid not in taken]
+        for sid in dict.fromkeys(put):
+            put_suggestion(d, sid, reason, "mid")
+            items += 1
+        touched += bool(put)
+    return touched, items

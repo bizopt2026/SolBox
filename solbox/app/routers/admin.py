@@ -323,7 +323,11 @@ def _topic_error(name: str, keywords: str, area: str) -> str | None:
 
 @router.get("/research")
 def research_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return _research_page(request, db)
+    """`?name=&keywords=&area=` 는 사업부 영업기회 테마의 "리서치 키워드에 더하기": "주제 추가" 폼을 미리 채울 뿐 저장하지 않는다 (너무 긴 값은 자르고, 모르는 분야는 시장)."""
+    q = request.query_params
+    name, keywords = " ".join(q.get("name", "").split())[:NAME_MAX], " ".join(q.get("keywords", "").split())[:KEYWORDS_MAX]
+    form = {"name": name, "keywords": keywords, "areas": [q.get("area") if q.get("area") in RESEARCH_AREAS else "market"], "src": ""} if name or keywords else None
+    return _research_page(request, db, form=form)
 
 
 NO_AREA = "분야를 하나 이상 고르세요."

@@ -144,6 +144,8 @@ POST_NOTICES = {
     "/dept-opportunities/{dept_id}/ai": "dept_ai_started, busy, ai_off", "/dept-opportunities/ai-batch": "dept_ai_started, dept_ai_none, ai_off",
     "/dept-opportunities/imports/{imp_id}/briefing": "dept_briefing_started, dept_briefing_none, busy, ai_off",
     "/dept-opportunities/imports/{imp_id}/picks/{n}/draft": "dept_pick_drafted, dept_suggestion_gone",
+    "/dept-opportunities/themes": "dept_themes_started, busy, ai_off",
+    "/dept-opportunities/themes/{run_id}/{n}/draft": "dept_theme_drafted, dept_theme_none",
     "/solutions/{solution_id}/dept-search": "dept_search_started, dept_search_hold, busy, ai_off",
     "/dept-opportunities/{dept_id}/suggestions/{solution_id}/apply": "dept_suggestion_applied, dept_suggestion_exists, dept_suggestion_gone",
     "/dept-opportunities/{dept_id}/suggestions/{solution_id}/discard": "dept_suggestion_discarded",

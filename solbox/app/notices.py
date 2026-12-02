@@ -75,6 +75,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_search_hold": ("warn", "보류 솔루션은 사업부 건을 찾지 않습니다."),
     "dept_briefing_started": ("ok", "AI 업셀링 브리핑을 만들기 시작했습니다. 보통 1분 안에 끝나고, 결과는 이 카드에 보입니다."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없습니다 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
+    "dept_themes_started": ("ok", "업셀링 테마 찾기를 시작했습니다. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보입니다."),
+    "dept_theme_drafted": ("ok", "AI 추천 초안에 담았습니다. 각 건의 상세에서 확인하고 반영하세요."),
+    "dept_theme_none": ("warn", "담을 건이 없습니다 (이미 후보로 붙었거나 솔루션을 쓸 수 없게 된 건이에요)."),
     "dept_pick_drafted": ("ok", "AI 추천 초안에 담았습니다. 그 건의 상세에서 확인하고 반영하세요."),
     "dept_suggestion_exists": ("ok", "이미 업셀링 후보입니다. AI 추천은 초안에서 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
@@ -201,7 +204,7 @@ def _dept_import_notice(value: str) -> Notice | None:
     if value == "done":
         return Notice("ok", "엑셀을 가져왔습니다. AI 업셀링 브리핑을 만들고 있어요.")
     if value == "done_noai":
-        return Notice("ok", "엑셀을 가져왔습니다. 브리핑은 AI 가 켜지면 [만들기]를 눌러 주세요.")
+        return Notice("ok", "엑셀을 가져왔습니다. AI 가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았습니다.")
     return None
 
 

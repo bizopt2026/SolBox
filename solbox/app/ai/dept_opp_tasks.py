@@ -13,7 +13,7 @@ from app import dept_opps, ontology
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
-from app.models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution
+from app.models import DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution
 
 
 class UpsellOut(BaseModel):
@@ -138,3 +138,40 @@ def _briefing(db: Session, input: dict, runner: ClaudeRunner, settings: Settings
 
 
 HANDLERS[dept_opps.BRIEFING_KIND] = _briefing
+
+
+class ThemesOut(BaseModel):
+    themes: list[Any] = []  # 모양이 어긋난 항목은 dept_opps.clean_themes 가 버린다
+
+
+def _themes(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
+    """AI ④ 업셀링 테마·공백 발굴: 결과는 `DeptOppThemeRun.themes`. 기록에 적힌 작업 번호가 이 작업일 때만 쓴다."""
+    job_id = input.get("_job_id")
+    rid = input.get("run_id")
+    run = db.get(DeptOppThemeRun, rid) if isinstance(rid, int) and not isinstance(rid, bool) else None
+    if run is None or run.job_id != job_id:
+        return "superseded"
+    rows, dropped = dept_opps.theme_material(db)
+    if not rows:
+        raise ClaudeError("bad_output", dept_opps.NO_THEME_MATERIAL)
+    sols = dept_opps.solution_material(db)
+    prompt = load_prompt(
+        "dept_opp_themes", opportunities=dept_opps.fence(dept_opps.reverse_opportunity_text(rows)),
+        solutions=dept_opps.fence(dept_opps.material_text(sols) if sols else "(없음)"),
+        topics=dept_opps.fence(dept_opps.active_topic_names(db)), max_themes=str(dept_opps.THEME_MAX), max_keywords=str(dept_opps.THEME_KEYWORDS_MAX),
+    )
+    opp_ids, sent_solutions = {d.id for d in rows}, {s.id for s in sols}
+    out = run_json(db, runner, prompt, ThemesOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
+    db.refresh(run)  # 실행 중 다시 찾기가 걸렸을 수 있다
+    if run.job_id != job_id:
+        return "superseded"
+    ok = set(db.scalars(select(Solution.id).where(Solution.id.in_(sent_solutions), Solution.stage != ontology.STAGE_HOLD))) if sent_solutions else set()
+    cleaned = dept_opps.clean_themes(out.themes, opp_ids=opp_ids, solution_ids=ok)
+    if not cleaned:
+        raise ClaudeError("bad_output", dept_opps.NO_THEMES)
+    run.themes, run.sent, run.dropped, run.error = cleaned, len(rows), dropped, ""
+    db.commit()
+    return "ok"
+
+
+HANDLERS[dept_opps.THEMES_KIND] = _themes

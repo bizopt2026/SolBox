@@ -31,6 +31,7 @@ router = APIRouter(prefix="/solutions")
 FIELDS = ("name", "summary", "description", "partner_id", "stage", "usage_direction", "applicable_types", "tags")
 BAD_STAGE = ui.FieldError("알 수 없는 단계입니다.", "stage")
 BAD_PARTNER = ui.FieldError("존재하지 않는 파트너입니다.", "partner_id")
+PREFILL_NAME_MAX, PREFILL_SUMMARY_MAX = 100, 300  # 주소로 미리 채우는 이름·한 줄 소개 상한
 
 
 def _form_page(
@@ -132,11 +133,13 @@ def _remember_group(response, group: str, explicit: bool, request: Request) -> N
 
 
 @router.get("/new")
-def new_form(request: Request, partner_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """`?partner_id=` 는 파트너 화면의 "+ 솔루션 등록": 존재하는 파트너면 미리 골라 둔다."""
+def new_form(request: Request, partner_id: str = "", name: str = "", summary: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """`?partner_id=` 는 파트너 화면의 "+ 솔루션 등록": 존재하는 파트너면 미리 골라 둔다.
+    `?name=&summary=` 는 사업부 영업기회 테마의 "솔루션 접수로 보내기": 미리 채울 뿐 저장하지 않는다 (너무 긴 값은 자른다)."""
     pid = partner_id.strip()
     chosen = pid if (partner_pk := parse_id(pid)) is not None and db.get(Partner, partner_pk) is not None else ""
-    return _form_page(request, db, {**{f: "" for f in FIELDS}, "stage": ontology.STAGE_DEFAULT, "partner_id": chosen, "field_id": ""})
+    return _form_page(request, db, {**{f: "" for f in FIELDS}, "stage": ontology.STAGE_DEFAULT, "partner_id": chosen, "field_id": "",
+                                    "name": " ".join(name.split())[:PREFILL_NAME_MAX], "summary": " ".join(summary.split())[:PREFILL_SUMMARY_MAX]})
 
 
 @router.post("")

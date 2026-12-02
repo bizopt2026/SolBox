@@ -1872,3 +1872,14 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
   .dept-bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 560px) { .dept-months { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* 사업부 영업기회 · 업셀링 테마 */
+.theme-meta { margin: 0 0 var(--s3); }
+.theme-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 var(--s3); padding: 0; list-style: none; }
+.theme-cards { display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.theme-card { display: grid; gap: 6px; align-content: start; }
+.theme-card h3 { margin: 0; font-size: 16px; }
+.theme-card p { margin: 0; }
+.theme-sols, .theme-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.theme-reps { margin: 0; padding-left: 1.2em; font-size: var(--fs-small); }
+.theme-reps .muted { margin-left: 6px; }
