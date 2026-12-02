@@ -117,7 +117,10 @@ def test_list_new_filter_and_badge(admin_client, db, tmp_path):
     db.commit()
     t = _names(admin_client, "?new=1")
     assert "새건" in t and "옛건" not in t
-    assert "badge" in _names(admin_client).split("새건")[1].split("</tr>")[0] or "신규" in _names(admin_client)
+    rows = _names(admin_client).split("<tbody>")[1].split("<tr>")
+    new_row = next(r for r in rows if "새건" in r)
+    old_row = next(r for r in rows if "옛건" in r)
+    assert ">신규<" in new_row and ">신규<" not in old_row
 
 
 def test_list_upsell_column(user_client, db):

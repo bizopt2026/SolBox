@@ -85,10 +85,13 @@ def _to_int(v) -> int | None:
         return None
 
 
-def _to_progress(v) -> int | None:
-    """진행률 %. 엑셀 백분율 서식 칸은 0~1 사이 소수로 오므로(0.8 = 80%) 100 을 곱한다. 1 이상은 이미 % 숫자다."""
-    if isinstance(v, float) and 0 < v < 1:
-        return int(round(v * 100))
+def _to_progress(v, number_format: str = "") -> int | None:
+    """진행률 %. 백분율 서식("%" 가 든 칸)의 숫자는 비율이라 100 을 곱한다 (1 → 100, 0.8 → 80). 서식이 없으면 0~1 사이 소수만 비율로 보고 나머지는 % 숫자 그대로."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if "%" in (number_format or ""):
+            return _to_int(v * 100)
+        if isinstance(v, float) and 0 < v < 1:
+            return int(round(v * 100))
     return _to_int(v)
 
 
@@ -130,11 +133,11 @@ def parse_workbook(path: Path) -> Parsed:
         raise DeptImportError(MSG_NOT_PIPELINE) from e
     try:
         ws = wb.worksheets[0]
-        it = ws.iter_rows(values_only=True)
+        it = ws.iter_rows()
         header = next(it, None)
         cols: dict[int, str] = {}
         for i, h in enumerate(header or ()):
-            key = HEADER_MAP.get(_clean(h))
+            key = HEADER_MAP.get(_clean(h.value))
             if key and key not in cols.values():
                 cols[i] = key
         if "code" not in cols.values() or "name" not in cols.values():
@@ -143,17 +146,18 @@ def parse_workbook(path: Path) -> Parsed:
         seen: set[str] = set()
         skipped = 0
         for raw in it:
-            if not any(_clean(c) for c in raw):
+            if not any(_clean(c.value) for c in raw):
                 continue  # 빈 줄은 세지 않는다
             vals: dict = {}
             for i, key in cols.items():
-                v = raw[i] if i < len(raw) else None
+                cell = raw[i] if i < len(raw) else None
+                v = cell.value if cell is not None else None
                 if key == "code":
                     vals[key] = _to_code(v)
                 elif key in TEXT_FIELDS:
                     vals[key] = _clean(v)
                 elif key == "progress":
-                    vals[key] = _to_progress(v)
+                    vals[key] = _to_progress(v, getattr(cell, "number_format", ""))
                 elif key in INT_FIELDS:
                     vals[key] = _to_int(v)
                 else:
@@ -271,15 +275,11 @@ def latest_import(db: Session) -> DeptOpportunityImport | None:
     return db.scalar(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(1))
 
 
-def list_query(db: Session, params: ListParams, today: date | None = None, *, ordered: bool = True) -> Select:
+def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True) -> Select:
     """`params` 에 맞는 사업부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
     - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `theme` 은 아직 걸지 않는다."""
-    if today is None:
-        from .routers.home import today as _today
-
-        today = _today()
     D = DeptOpportunity
     stmt = select(D)
     conds = [D.active.is_(False) if params.gone else D.active.is_(True)]

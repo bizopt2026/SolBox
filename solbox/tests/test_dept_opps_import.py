@@ -125,7 +125,21 @@ def test_parse_progress_percent_format_and_numeric_code(tmp_path):
     rows[0][0] = 1001.0  # 숫자 칸으로 들어온 관리코드
     a, b, c, d = parse_workbook(make_xlsx(tmp_path / "n.xlsx", rows)).rows
     assert a.code == "1001" and a.progress == 80
-    assert b.progress == 1 and c.progress == 0 and d.progress == 26
+    assert b.progress == 1 and c.progress == 0 and d.progress == 26  # 서식 없는 칸: 1 은 % 숫자 그대로
+
+
+def test_parse_progress_percent_number_format(tmp_path):
+    from openpyxl import load_workbook
+
+    p = make_xlsx(tmp_path / "pct.xlsx", [row("A", **{"영업진척도": 1}), row("B", **{"영업진척도": 0.8}), row("C", **{"영업진척도": 0.05}), row("D", **{"영업진척도": 80})])
+    wb = load_workbook(p)
+    ws = wb.active
+    col = HEADERS.index("영업진척도") + 1
+    for r in (2, 3, 4):
+        ws.cell(row=r, column=col).number_format = "0%"
+    wb.save(p)
+    a, b, c, d = parse_workbook(p).rows
+    assert (a.progress, b.progress, c.progress, d.progress) == (100, 80, 5, 80)
 
 
 def test_parse_broken_zip_and_overflow(tmp_path):
