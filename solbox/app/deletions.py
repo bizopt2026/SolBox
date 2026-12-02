@@ -75,6 +75,7 @@ def record(session: Session, uid, now) -> None:
     if not gone:
         return
     keys = {f"{c}:{o.id}" for o, c in gone}
+    merged = session.info.get("merge_into")  # 합치기로 사라지는 기록: "customer:5" (app/merge.py 가 단다)
     for obj, code in gone:
         parent = ""
         for rel in sa_inspect(obj).mapper.relationships:  # 부모 쪽 키 칸(…_id)으로 본다: 관계를 읽어 두지 않았어도 된다
@@ -87,5 +88,7 @@ def record(session: Session, uid, now) -> None:
             if target and fk is not None and f"{target}:{fk}" in keys:
                 parent = f"{target}:{fk}"
                 break
+        if merged and merged.split(":")[0] == code and not parent:
+            parent = f"merged:{merged}"
         session.add(DeletionLog(target_type=code, target_id=obj.id, name=record_name(code, obj)[:300], snapshot=snapshot(obj),
                                 deleted_at=now, deleted_by_id=uid, with_parent=parent))

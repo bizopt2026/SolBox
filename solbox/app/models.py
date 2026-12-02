@@ -624,7 +624,7 @@ class _FieldChange:
     new_value: Mapped[str] = mapped_column(Text, default="")
     changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
     changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영, "merge" = 합치기
 
 
 class DeletionLog(Base):
@@ -641,7 +641,7 @@ class DeletionLog(Base):
     snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
     deleted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
     deleted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    with_parent: Mapped[str] = mapped_column(String, default="", server_default="")  # 다른 기록을 지울 때 함께 지워졌으면 그 기록 ("solution:3")
+    with_parent: Mapped[str] = mapped_column(String, default="", server_default="")  # 다른 기록을 지울 때 함께 지워졌으면 그 기록 ("solution:3"), 합치기로 사라졌으면 "merged:customer:5"
 
 
 class LinkChange(Base):

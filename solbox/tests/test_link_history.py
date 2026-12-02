@@ -63,3 +63,34 @@ def test_detail_card_shows_who_and_deleted_names(user_client, db):
     card = html.split('id="h-link-hist"')[1].split("</section>")[0]
     assert "공공 패키지" in card and f'href="/bms/{b.id}"' in card and "(지운 BM " in card and "이음" in card and "kim" in card
     assert "연결 이력" in user_client.get(f"/bms/{b.id}").text
+
+
+# ---- 합치기로 옮긴 연결 (2026-12-02) ----
+
+def test_merge_records_moved_links_as_merge_and_marks_the_deleted_record(admin_client, db, monkeypatch):
+    from app.models import Customer, DeletionLog, Initiative, Opportunity, Project
+
+    from app import backup
+
+    monkeypatch.setattr(backup, "run_backup", lambda settings, now=None: settings.backup_dir / "fake")
+    k, a = Customer(name="케이"), Customer(name="에이")
+    db.add_all([k, a]); db.flush()
+    p, o = Project(name="A 프로젝트", customer_id=a.id), Opportunity(name="A 영업기회", customer_id=a.id)
+    act, it = Activity(kind="meeting", title="A 회의", raw_text="x"), Initiative(title="A 과제")
+    act.customers, it.customers = [a], [a]
+    db.add_all([p, o, act, it]); db.commit()
+    kid, aid = k.id, a.id
+    db.query(LinkChange).delete(); db.commit()
+    r = admin_client.post(f"/customers/{aid}/merge", data={"other": str(kid), "keep": str(kid), "confirm": "1"}, follow_redirects=False)
+    assert r.status_code == 303, r.text[:500]
+    db.expire_all()
+    rows = db.scalars(select(LinkChange).order_by(LinkChange.id)).all()
+    got = {(x.relation, x.b_id if x.b_type == "customer" else x.a_id, x.action) for x in rows}
+    for rel in ("R2", "R27", "R5", "R44"):
+        assert (rel, aid, "removed") in got and (rel, kid, "added") in got, rel
+    assert {x.source for x in rows} == {"merge"}
+    log = db.scalars(select(DeletionLog).where(DeletionLog.target_type == "customer", DeletionLog.target_id == aid)).one()
+    assert log.with_parent == f"merged:customer:{kid}"
+    assert "합치기" in admin_client.get(f"/customers/{kid}").text.split('id="h-link-hist"')[1].split("</section>")[0]
+    assert f"/customers/{kid}" in admin_client.get("/admin/deletions").text
+    assert db.info.get("change_source") is None

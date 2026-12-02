@@ -19,7 +19,7 @@ from datetime import date, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app import aliases, backup, same_company
+from app import aliases, backup, link_history, same_company
 from app.models import (
     Contact,
     Activity, Customer, CustomerNeed, DuplicateDismissal, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
@@ -243,6 +243,7 @@ def execute(db: Session, kind: str, keep_id: int, absorb_id: int, user: User, se
     pv = preview(db, kind, keep, absorb, today)
     summary = _moved_summary(pv.counts)
     absorbed_name, absorbed_id = absorb.name, absorb.id
+    db.info["change_source"], db.info["merge_into"] = "merge", f"{kind}:{keep.id}"  # 이력·연결 이력·삭제 기록에 "합치기" 로 (2026-12-02)
     try:
         _move(db, kind, keep, absorb)
         _merge_texts(kind, keep, absorb, today)
@@ -258,6 +259,9 @@ def execute(db: Session, kind: str, keep_id: int, absorb_id: int, user: User, se
     except Exception:
         db.rollback()
         raise
+    finally:
+        db.info.pop("change_source", None)
+        db.info.pop("merge_into", None)
     return {"keep": keep, "absorbed": absorb, "absorbed_id": absorbed_id, "absorbed_name": absorbed_name, "counts": pv.counts,
             "backup": backup_path, "summary": summary, "audit": line}
 
@@ -280,14 +284,21 @@ def _merge_texts(kind: str, keep, absorb, today: date) -> None:
 
 
 def _move(db: Session, kind: str, keep, absorb) -> None:
-    """모든 연결을 남는 기록으로 옮긴다 (관계를 거쳐 바꿔 양쪽 컬렉션과 고침 표시가 맞게). 겹치는 연결 줄은 하나로."""
+    """모든 연결을 남는 기록으로 옮긴다 (관계를 거쳐 바꿔 양쪽 컬렉션과 고침 표시가 맞게). 겹치는 연결 줄은 하나로.
+    N:M 연결은 연결 이력 처리기가 잡고, 키 칸(fk) 연결은 `_noted` 가 연결 이력에 "푼 쪽 → 이은 쪽" 두 줄로 남긴다 (2026-12-02)."""
+    def _noted(rel: str, child) -> None:
+        link_history.note(db, rel, child, absorb, "removed")
+        link_history.note(db, rel, child, keep, "added")
+
     for person in list(absorb.contacts):  # 담당자 (영업 D): 회사 칸만 남는 쪽으로
+        _noted("R51" if kind == "partner" else "R50", person)
         if kind == "partner":
             person.partner = keep
         else:
             person.customer = keep
     if kind == "partner":
         for s in list(absorb.solutions):
+            _noted("R1", s)
             s.partner = keep
         for a in list(db.scalars(select(Activity).where(Activity.partners.any(id=absorb.id)))):
             rest = [p for p in a.partners if p.id != absorb.id]
@@ -297,6 +308,8 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
             it.partners = rest if keep in rest else [*rest, keep]
         if absorb.customer_id is not None and keep.customer_id is None:
             moved = absorb.customer_id
+            if (same := db.get(Customer, moved)) is not None:
+                _noted("R25", same)
             absorb.customer_id = None
             db.flush()  # 유일 색인: 먼저 풀고 나서 잇는다
             keep.customer_id = moved
@@ -304,10 +317,13 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
             absorb.customer_id = None  # 같은 고객과의 연결 (둘이 같은 고객일 수는 없으나 방어)
     else:
         for p in list(absorb.projects):
+            _noted("R2", p)
             p.customer = keep
         for o in list(absorb.opportunities):
+            _noted("R27", o)
             o.customer = keep
         for p in list(absorb.proposals):
+            _noted("R12", p)
             p.customer = keep
         for p in list(absorb.group_proposals):
             rest = [c for c in p.group_customers if c.id != absorb.id]
@@ -316,14 +332,17 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
             rest = [c for c in a.customers if c.id != absorb.id]
             a.customers = rest if keep in rest else [*rest, keep]
         for need in list(db.scalars(select(CustomerNeed).where(CustomerNeed.customer_id == absorb.id))):
+            _noted("R10", need)
             need.customer = keep  # 쓴 이름(`customer_name`)은 그대로, 묶인 영업기회도 그대로 (영업기회도 같이 옮겨 같은 고객이다)
         for item in list(db.scalars(select(ReportPlanItem).where(ReportPlanItem.customer_id == absorb.id))):
+            _noted("R38", item)
             item.customer = keep  # 업무 보고 계획 항목의 고객 연결 (항목 글은 그대로)
         for it in list(db.scalars(select(Initiative).where(Initiative.customers.any(id=absorb.id)))):
             rest = [c for c in it.customers if c.id != absorb.id]
             it.customers = rest if keep in rest else [*rest, keep]
         partner = same_company.partner_of(db, absorb)
         if partner is not None:
+            _noted("R25", partner)
             partner.customer = keep
     db.execute(update(IntakeFile).where(IntakeFile.target_type == kind, IntakeFile.target_id == absorb.id).values(target_id=keep.id))
     db.execute(update(AIThread).where(AIThread.target_type == kind, AIThread.target_id == absorb.id).values(target_id=keep.id))  # AI 동료 대화도 남는 쪽으로

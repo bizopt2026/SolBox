@@ -2,7 +2,8 @@
 
 ORM 관계(secondary)의 바뀜만 본다. flush 뒤(`after_flush`)에는 양쪽 번호가 정해져 있고 바뀜 기록도 아직 남아 있으므로 거기서 모으고,
 `after_flush_postexec` 에서 이력 줄을 세션에 더한다 (커밋이 한 번 더 flush 해 저장한다). 양방향 관계는 같은 연결이 두 번 보이므로 한 번만 남긴다.
-남기지 않는 것: 기록을 지워서 함께 사라진 연결(기록 삭제 자체가 일어난 일), 합치기(`app/merge.py`)가 코어 UPDATE 로 옮긴 연결.
+남기지 않는 것: 기록을 지워서 함께 사라진 연결(기록 삭제 자체가 일어난 일), 코어 SQL 로 바꾼 연결.
+합치기(`app/merge.py`)는 출처를 "merge" 로 달고, N:M 은 위 길로, 한쪽 키 칸(fk) 연결(담당자·솔루션·프로젝트 …)은 `note` 로 직접 남긴다.
 화면은 `rows_for` (상세 화면 옆 칸의 "연결 이력")."""
 from __future__ import annotations
 
@@ -88,6 +89,18 @@ def _write(session: Session, _ctx) -> None:
 @event.listens_for(Session, "after_rollback")
 def _drop(session: Session) -> None:
     session.info.pop(_PENDING, None)
+
+
+def note(session: Session, rel: str, x, y, action: str) -> None:
+    """키 칸(fk) 연결처럼 ORM 관계 바뀜으로 잡히지 않는 연결 한 줄을 바로 남긴다 (합치기). 양쪽 모두 번호가 있어야 한다.
+    방향은 관계 정의의 출발 유형 쪽이 a."""
+    from datetime import datetime
+
+    sources = next(r.source for r in ontology.RELATIONS if r.key == rel)
+    x_code, y_code = ontology.type_of(x), ontology.type_of(y)
+    a, a_code, b, b_code = (x, x_code, y, y_code) if x_code in sources else (y, y_code, x, x_code)
+    session.add(LinkChange(relation=rel, a_type=a_code, a_id=a.id, b_type=b_code, b_id=b.id, action=action, changed_at=datetime.now(),
+                           changed_by_id=session.info.get("user_id"), source=session.info.get("change_source", "")))
 
 
 def _model_of(code: str):

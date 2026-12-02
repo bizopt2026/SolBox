@@ -18,7 +18,8 @@
     <tr>
       <td class="num">{{ kdatetime(d.deleted_at) }}</td>
       <td>{{ ont.TYPES[d.target_type].label if d.target_type in ont.TYPES else d.target_type }}</td>
-      <td>{{ d.name or "(이름 없음)" }} <small class="muted">{{ d.target_id }}번</small>{% if d.with_parent %}{% set pt, pid = d.with_parent.split(":") %}<br><small class="muted">{{ ont.TYPES[pt].label if pt in ont.TYPES else pt }} {{ pid }}번을 지울 때 함께</small>{% endif %}</td>
+      <td>{{ d.name or "(이름 없음)" }} <small class="muted">{{ d.target_id }}번</small>{% if d.with_parent.startswith("merged:") %}{% set _m, pt, pid = d.with_parent.split(":") %}<br><small class="muted">합치기: <a href="{{ ont.TYPES[pt].url(pid) }}">{{ ont.TYPES[pt].label }} {{ pid }}번</a>에 합쳐짐</small>
+      {% elif d.with_parent %}{% set pt, pid = d.with_parent.split(":") %}<br><small class="muted">{{ ont.TYPES[pt].label if pt in ont.TYPES else pt }} {{ pid }}번을 지울 때 함께</small>{% endif %}</td>
       <td>{{ users.get(d.deleted_by_id, "시스템") if d.deleted_by_id else "시스템" }}</td>
       <td><details class="err-more"><summary>보기</summary><dl class="snap">{% for k, v in (d.snapshot or {}).items() %}{% if v not in (none, "", [], {}) %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endif %}{% endfor %}</dl></details></td>
     </tr>
