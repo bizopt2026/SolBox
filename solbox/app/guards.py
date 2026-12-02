@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import idmarks  # noqa: F401  (지운 번호를 다시 쓰지 않는 번호 처리기를 단다)
 from app import ontology
-from app.models import Activity, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
+from app.models import BM, Activity, BMChange, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
 from app.db import get_db
 from app.security import require_user
 
@@ -283,6 +283,8 @@ def _stamp_report_dates(session: Session, uid, now: datetime) -> None:
                 obj.done_at = None
         elif isinstance(obj, (Strategy, Initiative)):
             _stamp_workspace_changes(session, obj, uid, now)
+        elif isinstance(obj, BM):
+            _stamp_bm_changes(session, obj, uid, now)
         elif isinstance(obj, Opportunity):
             _stamp_field_changes(session, obj, uid, now)
             if obj in session.new:
@@ -368,6 +370,27 @@ def _stamp_workspace_changes(session: Session, obj, uid, now: datetime) -> None:
             else:
                 change.initiative = obj
             session.add(change)
+
+
+def _stamp_bm_changes(session: Session, obj: BM, uid, now: datetime) -> None:
+    """BM 의 추적 칸(ontology.BM_TRACKED_FIELDS)이 바뀌면 한 칸에 한 줄씩 남긴다 (2026-12-02). 만들 때는 값이 있는 칸만
+    (구분 기본값은 flush 때 채워지므로 미리 채운다). 글로 바꿔 같으면 남기지 않는다."""
+    new_row = obj in session.new
+    if new_row and obj.kind is None:
+        obj.kind = ontology.BM_KIND_EXISTING
+    state = sa_inspect(obj)
+    for field_name in ontology.BM_TRACKED_FIELDS:
+        if new_row:
+            old, new = "", history_text(getattr(obj, field_name))
+        else:
+            hist = state.attrs[field_name].history
+            if not hist.has_changes():
+                continue
+            old = history_text(hist.deleted[0]) if hist.deleted else ""
+            new = history_text(hist.added[0]) if hist.added else ""
+        if old != new:
+            session.add(BMChange(bm=obj, field=field_name, old_value=old, new_value=new, changed_at=now, changed_by_id=uid,
+                                 source=session.info.get("change_source", "")))
 
 
 def _stamp_check_changes(session: Session, uid, now: datetime) -> None:

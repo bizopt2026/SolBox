@@ -45,7 +45,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
         idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
-        **relations.page_related(db, bm, user), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm),
+        **relations.page_related(db, bm, user), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
     )
 
 

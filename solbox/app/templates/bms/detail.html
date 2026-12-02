@@ -63,6 +63,7 @@
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
     {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}
     </div>{% endif %}
+    {% include "_workspace_changes.html" %}{# 구분·개발 단계·운영 상태의 변경 이력 (2026-12-02, bm_plan.change_rows) #}
     {{ meta_card(meta) }}
   </aside>
 </div>

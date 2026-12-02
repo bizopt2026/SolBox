@@ -153,3 +153,47 @@ def test_saving_new_bm_queues_check_and_card_shows(user_client, db, worker_on):
     edit = user_client.get(f"/bms/{model.id}/edit").text
     user_client.post(f"/bms/{model.id}", data={"_rev": _rev(edit), "name": "운영 BM", "summary": "", "target_customers": "", "revenue_model": "", "memo": ""})
     assert len(db.scalars(select(AIJob).where(AIJob.kind == "alignment_check")).all()) == 1, "사업 모델은 점검하지 않는다"
+
+
+# ---- BM 변경 이력 (구분·개발 단계·운영 상태, 2026-12-02) ----
+
+def _changes(db, bm_id):
+    from app.models import BMChange
+
+    db.expire_all()
+    return [(c.field, c.old_value, c.new_value) for c in db.scalars(select(BMChange).where(BMChange.bm_id == bm_id).order_by(BMChange.id))]
+
+
+def test_bm_history_records_stage_and_launch_with_who(user_client, db):
+    form = user_client.get("/bms/new?kind=new").text
+    user_client.post("/bms", data={"_tok": _tok(form), "name": "이력 BM", "kind": "new", "dev_stage": "idea"})
+    b = db.scalars(select(BM).where(BM.name == "이력 BM")).one()
+    assert _changes(db, b.id) == [("kind", "", "new"), ("dev_stage", "", "idea")]
+    user_client.post(f"/bms/{b.id}/stage", data={"stage": "launch"})
+    user_client.post(f"/bms/{b.id}/stage", data={"stage": "launch"})  # 같은 값은 남기지 않는다
+    user_client.post(f"/bms/{b.id}/launch")
+    assert _changes(db, b.id)[2:] == [("dev_stage", "idea", "launch"), ("kind", "new", "existing"), ("op_status", "", "running")]
+    from app.models import BMChange, User
+
+    kim = db.scalars(select(User).where(User.username == "kim")).one()
+    assert {c.changed_by_id for c in db.scalars(select(BMChange))} == {kim.id}
+    page = user_client.get(f"/bms/{b.id}").text
+    card = page.split('id="h-hist"')[1].split("</section>")[0]
+    assert "변경 이력" in page and "구분" in card and "신규 사업" in card and "사업 모델" in card and "사업화" in card and "운영 중" in card
+    # 이름·메모 같은 다른 칸은 남기지 않는다
+    edit = user_client.get(f"/bms/{b.id}/edit").text
+    user_client.post(f"/bms/{b.id}", data={"_rev": _rev(edit), "name": "이력 BM 2", "summary": "x", "target_customers": "", "revenue_model": "", "memo": "",
+                                            "op_status": "expanding"})
+    assert _changes(db, b.id)[-1] == ("op_status", "running", "expanding") and len(_changes(db, b.id)) == 6
+
+
+def test_bm_history_goes_with_the_bm(admin_client, db):
+    from app.models import BMChange
+
+    b = BM(name="지울 BM", kind="new", dev_stage="idea"); db.add(b); db.commit()
+    bid = b.id
+    assert len(_changes(db, bid)) == 2
+    assert "변경 이력" in admin_client.get(f"/bms/{bid}/delete").text
+    admin_client.post(f"/bms/{bid}/delete")
+    db.expire_all()
+    assert db.scalars(select(BMChange)).all() == []

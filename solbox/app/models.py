@@ -284,10 +284,10 @@ class BM(Stamped, Base):
     memo: Mapped[str] = mapped_column(Text, default="")
     business_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 대표 사업방식 (선택, 코드 하나: ontology.BUSINESS_TYPES). 베타 Y
     # 사업기획 (2026-11-27): 운영 사업(사업부서가 운영 중) / 신규 사업(개발 중). 옛 BM 은 기존. 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md
-    kind: Mapped[str] = mapped_column(String, default="existing", server_default="existing")
+    kind: Mapped[str] = mapped_column(String, default="existing", server_default="existing", active_history=True)  # 이력 칸 (bm_changes)
     dept: Mapped[str] = mapped_column(String, default="", server_default="")  # 담당 부서 (사업 모델)
-    op_status: Mapped[str | None] = mapped_column(String, nullable=True)  # 운영 상태 (사업 모델, ontology.BM_OP_STATUSES)
-    dev_stage: Mapped[str | None] = mapped_column(String, nullable=True)  # 개발 단계 (신규 사업, ontology.BM_DEV_STAGES)
+    op_status: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)  # 운영 상태 (사업 모델, ontology.BM_OP_STATUSES)
+    dev_stage: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)  # 개발 단계 (신규 사업, ontology.BM_DEV_STAGES)
     plan_input: Mapped[dict] = mapped_column(JSON, default=dict)  # AI 기획 입력 (분야·니즈·솔루션·사업방식·요청 메모)
     ideas: Mapped[list] = mapped_column(JSON, default=list)  # AI 안 목록 (app/bm_plan.py 가 다듬어 넣는다)
     active_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 진행 중인 AI 안 만들기 작업 (끝나면 비운다)
@@ -305,6 +305,26 @@ class BM(Stamped, Base):
     opportunities: Mapped[list[Opportunity]] = relationship(back_populates="bm")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="bm")  # 신규 사업으로 삼은 다수 고객 제안 건
     initiatives: Mapped[list[Initiative]] = relationship(secondary="initiative_bms", back_populates="bms", order_by="Initiative.id")  # R55
+    changes: Mapped[list[BMChange]] = relationship(
+        back_populates="bm", cascade="all, delete-orphan", passive_deletes=True, order_by="BMChange.id")
+
+
+class BMChange(Base):
+    """BM 의 구분·개발 단계·운영 상태(ontology.BM_TRACKED_FIELDS)가 바뀐 기록 한 줄 (2026-12-02). guards 가 flush 때 남긴다.
+    값은 코드 그대로(빈 글 = 없음). 신규 사업 → 사업 모델로 옮긴 때는 kind 줄로 남는다. BM 을 지우면 함께 지워진다."""
+
+    __tablename__ = "bm_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bm_id: Mapped[int] = mapped_column(ForeignKey("bms.id", ondelete="CASCADE"), index=True)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람 (다른 이력 표와 같은 칸)
+
+    bm: Mapped[BM] = relationship(back_populates="changes")
 
 
 class Opportunity(Stamped, Base):

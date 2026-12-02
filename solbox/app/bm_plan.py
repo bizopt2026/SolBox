@@ -51,6 +51,22 @@ def nav_item(bm: BM | None, kind: str = "") -> str:
     return "bm-lab" if _new(bm, kind) else "bms"
 
 
+# ---- 변경 이력 (2026-12-02) ----
+
+def change_rows(db: Session, bm: BM, limit: int = 12) -> list[dict]:
+    """최근 칸 이력 (최신이 위). 화면 카드 `_workspace_changes.html` 이 읽는 모양 그대로: [{"when", "field", "old", "new", "by", "source", "evidence"}]."""
+    from app.models import BMChange
+
+    rows = db.scalars(select(BMChange).where(BMChange.bm_id == bm.id).order_by(BMChange.id.desc()).limit(limit)).all()
+    users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_({r.changed_by_id for r in rows if r.changed_by_id})))} if rows else {}
+
+    def text(field: str, value: str) -> str:
+        return ontology.BM_FIELD_CODES[field].get(value, value) if field in ontology.BM_FIELD_CODES else value
+
+    return [{"when": r.changed_at, "field": ontology.BM_FIELD_LABELS.get(r.field, r.field), "old": text(r.field, r.old_value), "new": text(r.field, r.new_value),
+             "by": users.get(r.changed_by_id, ""), "source": r.source or "", "evidence": ""} for r in rows]
+
+
 # ---- 사업 모델: 운영 현황 ----
 
 def op_summary(db: Session, bm: BM) -> dict:

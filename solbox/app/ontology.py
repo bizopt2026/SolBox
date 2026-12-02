@@ -352,6 +352,9 @@ BM_DEV_STAGE_DESCRIPTIONS = {
     "dropped": "더 진행하지 않기로 한 상태입니다.",
 }
 BM_DEV_FLOW = ("idea", "review", "pilot", "launch")
+BM_TRACKED_FIELDS = ("kind", "dev_stage", "op_status")  # 바뀌면 bm_changes 에 남는 칸 (2026-12-02): 사업화·사업 모델로 옮긴 때를 되짚는다
+BM_FIELD_LABELS = {"kind": "구분", "dev_stage": "개발 단계", "op_status": "운영 상태"}
+BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_OP_STATUSES}  # 이력 값 -> 화면 이름
 
 BUSINESS_TYPE_INVEST = "invest"  # 투자형: 제안서 구성안에 투자·회수 구조 장을 넣게 하는 값
 BUSINESS_TYPE_MEMO_MAX = 300  # 솔루션의 사업방식별 메모 길이 (예: "투자형은 100kW 이상만")
@@ -1623,7 +1626,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "같은 회사로 이은 파트너 연결이 풀립니다 (파트너 기록은 남습니다).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워집니다.", "활동 기록과의 연결이 풀립니다 (활동 기록은 남습니다).", REPORT_PLAN_LINK_EFFECT),
-    "bm": ("솔루션과의 연결이 풀립니다 (솔루션은 남습니다).",),
+    "bm": ("솔루션과의 연결이 풀립니다 (솔루션은 남습니다).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워집니다."),
     "customer_need": ("이 니즈 한 줄이 지워집니다. 묶여 있던 영업기회에서도 빠집니다 (영업기회는 남습니다).",
                       "나온 활동 기록과 고객 기록은 그대로입니다."),
     "opportunity": (OPPORTUNITY_RULES["delete"] + ".", REPORT_PLAN_LINK_EFFECT),
