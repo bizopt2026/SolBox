@@ -76,7 +76,10 @@ def test_phone_header_css_hides_side_rows():
     assert m, "휴대폰 머리 구역"
     block = m.group(1)
     assert ".side:not([data-locked]) { display: none; }" in block
-    assert ".m-menu { display: block;" in block and ".m-mark { display: flex;" in block
+    assert ".m-mark { display: flex;" in block
+    # "메뉴" 펼침은 1099px 이하 모두 (UX 2026-12-02 재비평 F1·F23): 위쪽 줄이 기준 상자(relative)라 패널이 바로 밑에 열린다
+    menu = re.search(r"@media \(max-width: 1099px\) \{\n  \.top \{ position: relative; \}(.*?)\n\}", CSS, re.S)
+    assert menu and ".m-menu { display: block;" in menu.group(1) and ".m-menu-panel { position: absolute;" in menu.group(1)
 
 
 def test_locked_user_keeps_side_row_and_has_no_menu(user_client, db):

@@ -256,6 +256,12 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-mark { display: flex; flex: none; }
   .m-mark:hover { text-decoration: none; }
   .jobtray { margin-right: 0; }
+}
+
+/* "메뉴" 펼침은 1099px 이하 모든 폭 (UX 2026-12-02 재비평 F1·F23): 위쪽 줄(.top)이 펼침의 기준 상자여야 패널이 바로 밑에 열린다
+   (전에는 .top 이 static 이라 패널이 페이지 기준 top:100% = 첫 화면 아래에 그려졌다). 태블릿(760~1099px)도 22개 메뉴 가로 줄 대신 같은 펼침을 쓴다 */
+@media (max-width: 1099px) {
+  .top { position: relative; }
   .m-menu { display: block; flex: none; }
   .m-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-note); font-weight: var(--fw-strong); white-space: nowrap; cursor: pointer; }
   .m-menu > summary::-webkit-details-marker { display: none; }
@@ -275,6 +281,10 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-menu-foot .side-help { display: flex; min-height: 40px; }
   .m-menu-foot .logout { margin: 0; }
   .m-menu-foot .logout button { min-height: 40px; }
+}
+@media (min-width: 760px) and (max-width: 1099px) {
+  .side:not([data-locked]) .side-nav, .side:not([data-locked]) > .cta { display: none; }
+  .m-menu-panel { max-height: calc(100vh - 120px); }
 }
 
 @media (max-width: 600px) {
@@ -1841,6 +1851,8 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
   .tabbar .tab-add span { display: grid; place-items: center; width: 44px; height: 44px; margin-top: -2px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 24px; line-height: 1; }
   /* 탭 높이 = 안쪽 여백 4+4 + 링크(여백 4+4·그림 20·사이 2·글 ~17) ≈ 59px 에 여유를 더한 64px + 홈 버튼 자리. 아래에 붙는 저장 막대가 이만큼 올라선다 (UX 1순위 2026-11-27: 휴대폰에서 저장 버튼이 탭에 가려졌다) */
   :root:has(.tabbar) { --tab-h: calc(64px + env(safe-area-inset-bottom)); }  /* 탭이 없는 화면(비밀번호를 먼저 바꿔야 하는 때)은 0 */
+  :root:has(textarea:focus) { --tab-h: 0px; }  /* 글을 쓰는 동안은 아래 탭을 숨겨 메모 칸이 키보드 위에 더 보이게 (UX 2026-12-02 재비평 F15) */
+  body:has(textarea:focus) .tabbar { display: none; }
   body.shell { padding-bottom: var(--tab-h); }
   .stagebar .steps { overflow-x: auto; scrollbar-width: none; }
   .stagebar .steps .step { flex: 0 0 auto; min-width: 88px; }
@@ -1949,3 +1961,11 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .ph-help { margin-left: 4px; font-size: var(--fs-note); white-space: nowrap; }
 [id^="h-"], .howto > details { scroll-margin-top: 132px; }
 @media (max-width: 759px) { .help-toc { top: 0; } }
+/* 터치 기기 문구 (UX 2026-12-02 재비평 F19): 마우스가 없으면 "끌어다 놓기"·Ctrl+V 대신 누르기 안내 */
+.for-touch { display: none; }
+@media (pointer: coarse) { .for-mouse { display: none; } .for-touch { display: inline; } }
+/* 휴대폰 검색 미리보기는 위쪽 줄 폭에 맞춘다 (좁은 검색칸에 왼쪽 끝을 맞추면 화면 밖으로 넘쳤다) */
+@media (max-width: 759px) {
+  .top .search { position: static; }
+  .search-suggest { left: 8px; right: 8px; top: calc(100% - 2px); min-width: 0; }
+}
