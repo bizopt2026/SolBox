@@ -1,4 +1,4 @@
-"""과제 화면 (AI 코워크 ①): 이슈·개별 과제. 담당·기한·상태·사업 방향을 두고 솔루션·파트너·고객·영업기회·프로젝트와 잇는다."""
+"""과제 화면 (AI 코워크 ①): 이슈·개별 과제. 담당·기한·상태·사업 방향을 두고 솔루션·파트너·고객·영업기회·프로젝트·신규 사업(R55, 2026-12-02)과 잇는다."""
 from __future__ import annotations
 
 from collections import Counter
@@ -16,7 +16,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import Customer, Initiative, Opportunity, Partner, Project, Solution, Strategy, User
+from app.models import BM, Customer, Initiative, Opportunity, Partner, Project, Solution, Strategy, User
 from app.records import pick, remove_workspace_files
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, resync_objects, row_info, sort_rows
 from app.security import can_delete, require_user
@@ -25,13 +25,13 @@ router = APIRouter(prefix="/initiatives")
 FIELDS = ("title", "kind", "status", "owner_user_id", "due", "strategy_id", "description", "instructions", "progress")
 LINKS = {  # 폼 칸 -> (모델, 과제의 관계 이름)
     "solution_ids": (Solution, "solutions"), "partner_ids": (Partner, "partners"), "customer_ids": (Customer, "customers"),
-    "opportunity_ids": (Opportunity, "opportunities"), "project_ids": (Project, "projects"),
+    "opportunity_ids": (Opportunity, "opportunities"), "project_ids": (Project, "projects"), "bm_ids": (BM, "bms"),
 }
 BAD_OWNER = ui.FieldError("담당은 목록의 사용자여야 합니다.", "owner_user_id")
 BAD_STRATEGY = ui.FieldError("없는 사업 방향입니다.", "strategy_id")
 
 
-def _choices(db: Session, keep_strategy_id: int | None = None) -> dict:
+def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=()) -> dict:
     """폼의 고르는 칸 목록. 연결 고르기는 이름(name) 속성으로 그린다."""
     users = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.name, User.id)).all()
     return {
@@ -44,13 +44,16 @@ def _choices(db: Session, keep_strategy_id: int | None = None) -> dict:
         "customers": db.scalars(select(Customer).order_by(Customer.name, Customer.id)).all(),
         "opportunities": db.scalars(select(Opportunity).order_by(Opportunity.name, Opportunity.id)).all(),
         "projects": db.scalars(select(Project).order_by(Project.name, Project.id)).all(),
+        "bms": db.scalars(select(BM).where(or_(BM.kind == ontology.BM_KIND_NEW, BM.id.in_(list(keep_bm_ids or []))))
+                          .order_by(BM.name, BM.id)).all(),  # 신규 사업만 새로 고른다 (사업 모델로 옮긴 BM 은 이미 이은 것만 남긴다)
     }
 
 
 def _form_page(request: Request, db: Session, form: dict, item: Initiative | None = None, error=None, conflict=None):
     return render(request, "initiatives/form.html", status_code=409 if conflict else 400 if error else 200,
                   form=form, item=item, error=error, conflict=conflict,
-                  **_choices(db, parse_id(str(form.get("strategy_id") or "")) or (item.strategy_id if item else None)))
+                  **_choices(db, parse_id(str(form.get("strategy_id") or "")) or (item.strategy_id if item else None),
+                             [*form.get("bm_ids", []), *([b.id for b in item.bms] if item else [])]))
 
 
 def _detail_page(request: Request, db: Session, user: User, item: Initiative, status_code: int = 200, conflict=None, **extra):
@@ -100,7 +103,7 @@ def _set_links(db: Session, item: Initiative, values: dict) -> None:
 
 
 def _linked(item: Initiative) -> list:
-    return [*item.solutions, *item.partners, *item.customers, *item.opportunities, *item.projects]
+    return [*item.solutions, *item.partners, *item.customers, *item.opportunities, *item.projects, *item.bms]
 
 
 @router.get("")
@@ -162,13 +165,13 @@ def create(
     title: str = Form(""), kind: str = Form(""), status: str = Form(""), owner_user_id: str = Form(""), due: str = Form(""),
     strategy_id: str = Form(""), description: str = Form(""), instructions: str = Form(""), progress: str = Form(""),
     solution_ids: list[str] = Form([]), partner_ids: list[str] = Form([]), customer_ids: list[str] = Form([]),
-    opportunity_ids: list[str] = Form([]), project_ids: list[str] = Form([]),
+    opportunity_ids: list[str] = Form([]), project_ids: list[str] = Form([]), bm_ids: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
     once: Once = Depends(form_once),
 ):
     values = _values(title, kind, status, owner_user_id, due, strategy_id, description, instructions, progress,
                       {"solution_ids": solution_ids, "partner_ids": partner_ids, "customer_ids": customer_ids,
-                       "opportunity_ids": opportunity_ids, "project_ids": project_ids})
+                       "opportunity_ids": opportunity_ids, "project_ids": project_ids, "bm_ids": bm_ids})
     clean, error = _check(db, values)
     if error:
         return _form_page(request, db, values, error=error)
@@ -207,14 +210,14 @@ def update(
     title: str = Form(""), kind: str = Form(""), status: str = Form(""), owner_user_id: str = Form(""), due: str = Form(""),
     strategy_id: str = Form(""), description: str = Form(""), instructions: str = Form(""), progress: str = Form(""),
     solution_ids: list[str] = Form([]), partner_ids: list[str] = Form([]), customer_ids: list[str] = Form([]),
-    opportunity_ids: list[str] = Form([]), project_ids: list[str] = Form([]),
+    opportunity_ids: list[str] = Form([]), project_ids: list[str] = Form([]), bm_ids: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
     rev: Rev = Depends(rev_form),
 ):
     item = get_or_404(db, Initiative, item_id)
     values = _values(title, kind, status, owner_user_id, due, strategy_id, description, instructions, progress,
                      {"solution_ids": solution_ids, "partner_ids": partner_ids, "customer_ids": customer_ids,
-                      "opportunity_ids": opportunity_ids, "project_ids": project_ids})
+                      "opportunity_ids": opportunity_ids, "project_ids": project_ids, "bm_ids": bm_ids})
     if conflict := guards.check_rev(item, rev, values={k: values[k] for k in FIELDS}):
         return _form_page(request, db, values, item, conflict=conflict)
     clean, error = _check(db, values)

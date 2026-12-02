@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
 from app import business_types as bts, ontology, opportunities as opps, relations, ui
-from app import bm_plan, guards, money, notices
+from app import alignment, bm_plan, guards, money, notices
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.db import get_db
@@ -31,7 +31,7 @@ def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, 
     return render(
         request, "bms/form.html", status_code=409 if conflict else 400 if error else 200,
         form=form, bm=bm, error=error, solutions=search_by_name(db, Solution), conflict=conflict, duplicate=duplicate,
-        kind=kind, crumbs=bm_plan.crumbs(bm, kind, (bm.name, f"/bms/{bm.id}") if bm else ("", None), ("수정" if bm else "등록", None)),
+        kind=kind, nav_item=bm_plan.nav_item(bm, kind), crumbs=bm_plan.crumbs(bm, kind, (bm.name, f"/bms/{bm.id}") if bm else ("", None), ("수정" if bm else "등록", None)),
     )
 
 
@@ -44,14 +44,14 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
         request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error,
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
-        idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)),
+        idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
         **relations.page_related(db, bm, user), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm),
     )
 
 
 def _values(name, summary, target_customers, revenue_model, memo, business_type=None, dept=None, op_status=None, dev_stage=None) -> dict:
     """폼 값 다듬기. `business_type` 은 대표 사업방식 코드 (비면 비움, 칸이 오지 않았으면 None: 고칠 때 그대로 둔다).
-    담당 부서·운영 상태(운영 사업)와 개발 단계(신규 사업)도 칸이 왔을 때만 바꾼다 (사업기획 2026-11-27)."""
+    담당 부서·운영 상태(사업 모델)와 개발 단계(신규 사업)도 칸이 왔을 때만 바꾼다 (사업기획 2026-11-27)."""
     values = {"name": name.strip(), "summary": summary.strip(), "target_customers": target_customers.strip(),
               "revenue_model": revenue_model.strip(), "memo": memo.strip()}
     for key, raw in (("business_type", business_type), ("dept", dept), ("op_status", op_status), ("dev_stage", dev_stage)):
@@ -86,7 +86,7 @@ def _form_values(request_fields: frozenset, business_type, dept, op_status, dev_
 
 @router.get("")
 def list_bms(request: Request, q: str = "", page: str = "1", kind: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    show_all = kind == "all"  # 전체 검색의 "모두 보기": 기존·신규를 함께 (평소에는 운영 사업만, 신규 사업은 /bm-lab)
+    show_all = kind == "all"  # 전체 검색의 "모두 보기": 기존·신규를 함께 (평소에는 사업 모델만, 신규 사업은 /bm-lab)
     rows = [b for b in search_by_name(db, BM, q, BM.summary, BM.dept) if show_all or not bm_plan.is_new(b)]
     found, type_tabs, type_now = bts.type_tabs(request, sort_rows(request, "bm", rows), lambda b: [b.business_type] if b.business_type else [])
     pg = paginate(found, page)
@@ -125,6 +125,7 @@ def create(
     db.refresh(bm)
     mirror.sync(bm)
     resync_objects(db, mirror, opps.dependents(db, bm))  # 솔루션 카드의 BM 줄
+    alignment.request(db, bm, user.id, request)  # 신규 사업이고 합의된 방향이 있으면 정렬 점검 (2026-12-02)
     return once.done(notices.redirect(f"/bms/{bm.id}", "created"))
 
 
@@ -164,6 +165,7 @@ def update(
     db.refresh(bm)
     mirror.sync(bm)
     resync_objects(db, mirror, [*before, *opps.dependents(db, bm)])
+    alignment.request(db, bm, user.id, request)  # 신규 사업이고 합의된 방향이 있으면 정렬 점검 (2026-12-02)
     return notices.redirect(f"/bms/{bm.id}", "saved")
 
 
@@ -183,7 +185,7 @@ def delete(
     return notices.redirect(bm_plan.list_url(bm), "deleted")
 
 
-# ---- 신규 사업: AI 안·개발 단계·운영 사업으로 옮기기 (사업기획 2026-11-27) ----
+# ---- 신규 사업: AI 안·개발 단계·사업 모델로 옮기기 (사업기획 2026-11-27) ----
 
 @router.post("/{bm_id}/ideas", dependencies=[Depends(require_ai_on)])
 def regenerate_ideas(bm_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
@@ -214,7 +216,7 @@ def apply_idea(
 
 
 @router.post("/{bm_id}/stage")
-def change_stage(bm_id: int, stage: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+def change_stage(bm_id: int, request: Request, stage: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
                  mirror: KnowledgeMirror = Depends(get_mirror)):
     bm = get_or_404(db, BM, bm_id)
     if not bm_plan.is_new(bm):
@@ -225,6 +227,7 @@ def change_stage(bm_id: int, stage: str = Form(""), user: User = Depends(require
         bm.dev_stage = stage
         db.commit()
         mirror.sync(bm)
+        alignment.request(db, bm, user.id, request)  # 개발 단계가 바뀌면 정렬 점검 (영업기회 단계와 같은 규칙, 2026-12-02)
     return notices.redirect(f"/bms/{bm.id}", f"bm_dev_stage.{stage}")
 
 

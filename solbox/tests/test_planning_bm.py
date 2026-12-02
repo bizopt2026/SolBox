@@ -143,7 +143,7 @@ def test_dev_stage_and_launch_to_existing(user_client, db):
     assert user_client.post(f"/bms/{b.id}/launch").status_code == 400  # 사업화 단계가 아니면 못 옮긴다
     r = user_client.post(f"/bms/{b.id}/stage", data={"stage": "launch"}, follow_redirects=False)
     assert "notice=bm_dev_stage.launch" in nloc(r)
-    assert "운영 사업으로 옮기기" in user_client.get(f"/bms/{b.id}").text
+    assert "사업 모델로 옮기기" in user_client.get(f"/bms/{b.id}").text
     r = user_client.post(f"/bms/{b.id}/launch", follow_redirects=False)
     assert "notice=bm_launched" in nloc(r)
     db.expire_all()
@@ -213,7 +213,7 @@ def test_bm_copy_tells_kind_and_stage(db, settings):
     tb = (settings.knowledge_dir / f"bms/{b.id}.md").read_text(encoding="utf-8")
     te = (settings.knowledge_dir / f"bms/{e.id}.md").read_text(encoding="utf-8")
     assert "- 구분: 신규 사업" in tb and "- 개발 단계: 파일럿" in tb
-    assert "- 구분: 운영 사업" in te and "- 담당 부서: ESS팀" in te and "- 운영 상태: 운영 중" in te
+    assert "- 구분: 사업 모델" in te and "- 담당 부서: ESS팀" in te and "- 운영 상태: 운영 중" in te
 
 
 def test_new_bm_delete_confirm_breadcrumb(user_client, db):
@@ -223,7 +223,7 @@ def test_new_bm_delete_confirm_breadcrumb(user_client, db):
     db.add(b); db.commit()
     page = user_client.get(f"/bms/{b.id}/delete").text
     crumbs = re.search(r'<nav class="breadcrumb" aria-label="경로">(.*?)</nav>', page, re.S).group(1)
-    assert "신규 사업" in crumbs and "운영 사업" not in crumbs
+    assert "신규 사업" in crumbs and "사업 모델" not in crumbs and "사업기획" in crumbs
 
 
 # ---- 남은 작은 문제 (2026-11-27) ----

@@ -129,6 +129,7 @@ def build(db, owner: User | None = None) -> SimpleNamespace:
     w.in_ess = Initiative(title="한빛 실증 추진", strategy=w.st_public, owner_user_id=owner.id if owner else None)
     w.in_ess.solutions, w.in_ess.partners, w.in_ess.customers = [w.s_hvac], [w.p_green], [w.c_hanbit]
     w.in_ess.opportunities, w.in_ess.projects = [w.o_hanbit], [w.pr_hanbit]
+    w.in_ess.bms = [w.bm_energy]  # R55 과제가 기획한 신규 사업
     w.wf_st = WorkspaceFile(strategy=w.st_public, original_name="방향.pdf", stored_name="1.pdf")
     w.wf_in = WorkspaceFile(initiative=w.in_ess, original_name="실증.pdf", stored_name="2.pdf")
     db.add_all([w.st_public, w.in_ess, w.wf_st, w.wf_in])

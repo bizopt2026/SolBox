@@ -6,6 +6,8 @@
 {{ form_error(error) }}
 <form method="post" action="/bm-lab" class="form-page">
   {{ form_token() }}
+  {% if initiative %}<input type="hidden" name="initiative_id" value="{{ initiative.id }}">
+  <p class="notice" role="status">과제 <a href="/initiatives/{{ initiative.id }}">{{ initiative.title }}</a>에서 기획합니다{% if initiative.strategy %} (사업 방향: <a href="/strategies/{{ initiative.strategy.id }}">{{ initiative.strategy.title }}</a>){% endif %}. 등록하면 이 과제에 이어지고, AI 는 과제 설명과 합의된 사업 방향도 재료로 씁니다.</p>{% endif %}
   <section class="card row field-filter">
     {{ select_field(ont.prop("customer_need", "field"), "field_id", field_opts, form.field_id, help="분야를 고르면 아래 니즈·솔루션이 그 분야로 좁혀집니다. 쓴 제목·메모·고른 것은 그대로 남아요.") }}
     <button type="submit" formmethod="get" formaction="/bm-lab/new" formnovalidate>분야로 좁혀 보기</button>

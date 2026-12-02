@@ -285,8 +285,8 @@ class BM(Stamped, Base):
     business_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 대표 사업방식 (선택, 코드 하나: ontology.BUSINESS_TYPES). 베타 Y
     # 사업기획 (2026-11-27): 운영 사업(사업부서가 운영 중) / 신규 사업(개발 중). 옛 BM 은 기존. 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md
     kind: Mapped[str] = mapped_column(String, default="existing", server_default="existing")
-    dept: Mapped[str] = mapped_column(String, default="", server_default="")  # 담당 부서 (운영 사업)
-    op_status: Mapped[str | None] = mapped_column(String, nullable=True)  # 운영 상태 (운영 사업, ontology.BM_OP_STATUSES)
+    dept: Mapped[str] = mapped_column(String, default="", server_default="")  # 담당 부서 (사업 모델)
+    op_status: Mapped[str | None] = mapped_column(String, nullable=True)  # 운영 상태 (사업 모델, ontology.BM_OP_STATUSES)
     dev_stage: Mapped[str | None] = mapped_column(String, nullable=True)  # 개발 단계 (신규 사업, ontology.BM_DEV_STAGES)
     plan_input: Mapped[dict] = mapped_column(JSON, default=dict)  # AI 기획 입력 (분야·니즈·솔루션·사업방식·요청 메모)
     ideas: Mapped[list] = mapped_column(JSON, default=list)  # AI 안 목록 (app/bm_plan.py 가 다듬어 넣는다)
@@ -304,6 +304,7 @@ class BM(Stamped, Base):
     projects: Mapped[list[Project]] = relationship(back_populates="bm")
     opportunities: Mapped[list[Opportunity]] = relationship(back_populates="bm")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="bm")  # 신규 사업으로 삼은 다수 고객 제안 건
+    initiatives: Mapped[list[Initiative]] = relationship(secondary="initiative_bms", back_populates="bms", order_by="Initiative.id")  # R55
 
 
 class Opportunity(Stamped, Base):
@@ -861,6 +862,7 @@ initiative_partners = _initiative_link("initiative_partners", "partner_id", "par
 initiative_customers = _initiative_link("initiative_customers", "customer_id", "customers")
 initiative_opportunities = _initiative_link("initiative_opportunities", "opportunity_id", "opportunities")
 initiative_projects = _initiative_link("initiative_projects", "business_id", "businesses")  # 프로젝트의 물리 표·열 이름 그대로
+initiative_bms = _initiative_link("initiative_bms", "bm_id", "bms")  # 과제가 기획한 신규 사업 (R55, 2026-12-02 사업기획 업무 절차)
 
 
 class Strategy(Stamped, Base):
@@ -907,6 +909,7 @@ class Initiative(Stamped, Base):
     customers: Mapped[list[Customer]] = relationship(secondary=initiative_customers, order_by="Customer.name")
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=initiative_opportunities, order_by="Opportunity.name")
     projects: Mapped[list[Project]] = relationship(secondary=initiative_projects, order_by="Project.name")
+    bms: Mapped[list[BM]] = relationship(secondary=initiative_bms, back_populates="initiatives", order_by="BM.name")
     files: Mapped[list[WorkspaceFile]] = relationship(
         back_populates="initiative", cascade="all, delete-orphan", passive_deletes=True, order_by="WorkspaceFile.id")
     changes: Mapped[list[WorkspaceChange]] = relationship(
@@ -999,7 +1002,7 @@ class AlignmentNote(Base):
     __table_args__ = (Index("ix_alignment_notes_target", "target_type", "target_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    target_type: Mapped[str] = mapped_column(String)  # initiative / opportunity / solution (ontology.ALIGNMENT_TARGETS)
+    target_type: Mapped[str] = mapped_column(String)  # initiative / opportunity / solution / bm (ontology.ALIGNMENT_TARGETS)
     target_id: Mapped[int] = mapped_column(Integer)
     verdict: Mapped[str] = mapped_column(String, default="")  # ontology.ALIGNMENT_VERDICTS
     strategy_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 가장 가까운 사업 방향 (제약 없는 번호: 방향을 지우면 alignment 의 flush 처리기가 비운다)

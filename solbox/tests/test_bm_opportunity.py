@@ -73,7 +73,7 @@ def _bm(db, name="에너지 절감 BM", solutions=()):
 def test_types_defined_with_labels_urls_and_mirror_paths():
     bm, op = ontology.TYPES["bm"], ontology.TYPES["opportunity"]
     assert (bm.label, bm.table, bm.model_name, bm.list_url, bm.detail_url, bm.mirror_path, bm.nav) == (
-        "BM", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "운영 사업")  # 사업기획 (2026-11-27): 메뉴는 운영 사업 · 신규 사업
+        "BM", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "사업 모델")  # 2026-12-02: 소스 › 사업 모델, 신규 사업은 사업기획
     assert (op.label, op.table, op.model_name, op.list_url, op.detail_url, op.mirror_path, op.nav) == (
         "영업기회", "opportunities", "Opportunity", "/opportunities", "/opportunities/{id}", "opportunities/{id}.md", "영업기회")
     assert ontology.prop("bm", "revenue_model") == "수익 구조" and ontology.prop("bm", "target_customers") == "대상 고객 유형"
@@ -147,11 +147,12 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
     nav = re.search(r'<aside class="side".*?</aside>', html, re.S).group(0)
     names = re.findall(r'<a href="/([a-z-]*)"[^>]*><svg class="ni".*?</svg>([^<]+)', nav, re.S)
     order = [h for h, _ in names]
-    # 사업기획 묶음의 BM 다음에 영업 묶음: 고객관리 → 영업기회 → 제안 → 프로젝트 (메뉴 재편 2026-11-27)
-    assert order.index("bms") + 1 == order.index("bm-lab") and order.index("bm-lab") + 1 == order.index("customers")  # 사업기획: 운영 사업 → 신규 사업
+    # 사업기획: 사업 방향 → 과제 → 신규 사업, 소스: … 파트너 → 사업 모델 → 리서치, 그다음 영업 묶음 (2026-12-02 업무 절차 재편)
+    assert order.index("initiatives") + 1 == order.index("bm-lab") and order.index("partners") + 1 == order.index("bms") and order.index("bms") + 1 == order.index("research")
+    assert order.index("research") + 1 == order.index("customers")
     assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("proposals")
     assert order.index("proposals") + 1 == order.index("projects")
-    assert ("opportunities", "영업기회") in [(h, n.strip()) for h, n in names] and ("bms", "운영 사업") in [(h, n.strip()) for h, n in names]
+    assert ("opportunities", "영업기회") in [(h, n.strip()) for h, n in names] and ("bms", "사업 모델") in [(h, n.strip()) for h, n in names]
 
 
 # ---- 영업기회 만들기·고치기 ----

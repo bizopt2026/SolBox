@@ -8,7 +8,7 @@
 {% if is_new %}
 {{ stage_stepper("/bms/" ~ bm.id ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), ont.prop("bm", "dev_stage"), "bm_dev_stage") }}
 {% if bm.dev_stage == "launch" %}
-<form method="post" action="/bms/{{ bm.id }}/launch" class="card row launch-bar"><p class="grow">사업화한 BM 입니다. 운영 사업으로 옮기면 사업부서의 운영 BM 으로 관리하고 운영 현황을 봅니다.</p><button type="submit" class="primary">운영 사업으로 옮기기</button></form>
+<form method="post" action="/bms/{{ bm.id }}/launch" class="card row launch-bar"><p class="grow">사업화한 BM 입니다. 사업 모델로 옮기면 소스 › 사업 모델에서 영업이 조합해 쓰고 운영 현황을 봅니다.</p><button type="submit" class="primary">사업 모델로 옮기기</button></form>
 {% endif %}
 {% else %}
 <section class="sumband" aria-label="운영 현황">
@@ -59,6 +59,10 @@
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, hide_empty=true) }}
+    {% if is_new %}<div class="ai-dock" aria-label="AI">{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
+      <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
+    {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}
+    </div>{% endif %}
     {{ meta_card(meta) }}
   </aside>
 </div>
