@@ -600,6 +600,35 @@ def take_follow_up(
     return notices.redirect(back, "fu_mine")
 
 
+@follow_up_router.post("/bulk")
+def bulk_follow_ups(
+    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """후속 조치 목록의 "여러 개 고르기" (UX 2026-12-02 F15): done = 고른 남은 일을 완료로, mine = 고른 남은 일의 담당을 나로.
+    끝난 줄은 건드리지 않는다. 고른 것이 없거나 모르는 동작이면 바꾸지 않고 알린다."""
+    back = "/follow-ups"
+    referer = request.headers.get("referer") or ""
+    from urllib.parse import urlsplit
+
+    if urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
+        back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=")))
+    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine") else []
+    if not rows:
+        return notices.redirect(back, "fu_bulk_none")
+    name = (user.name or user.username).strip()
+    for fu in rows:
+        if action == "done":
+            fu.done = True
+        else:
+            fu.owner, fu.owner_user_id = name, user.id
+    db.commit()
+    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+        mirror.sync(a)
+    return notices.redirect(back, "fu_bulk_done" if action == "done" else "fu_mine_all")
+
+
 @follow_up_router.post("/mine-all")
 def take_unowned_follow_ups(
     request: Request, ids: list[int] = Form(default=[]),

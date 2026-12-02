@@ -7,8 +7,8 @@
   <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form"><button type="submit" class="linklike">되돌리기</button></form>
 </div>{% endif %}{% endmacro %}
 
-{% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true) %}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
-<li class="fu{{ ' is-done' if f.done }}">
+{% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true, pick=false) %}{# pick: 목록의 "여러 개 고르기"용 체크 (바깥 폼 fu-bulk 에 속한다, 펼쳤을 때만 보인다) #}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
+<li class="fu{{ ' is-done' if f.done }}">{% if pick %}<label class="fu-pick"><input type="checkbox" name="ids" value="{{ f.id }}" form="fu-bulk"><span class="sr-only">고르기: {{ f.task }}</span></label>{% endif %}
   <form method="post" action="/follow-ups/{{ f.id }}/toggle">
     <button type="submit" class="check{{ ' on' if f.done }}" role="checkbox" aria-checked="{{ 'true' if f.done else 'false' }}" aria-label="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}" title="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}"></button>
   </form>

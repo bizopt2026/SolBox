@@ -139,6 +139,18 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .search:focus-within { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-soft); }
 .search input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; background: transparent; border-radius: 0; box-shadow: none; outline: none; }
 .search input::-webkit-search-cancel-button { display: none; }
+.search { position: relative; }
+.search-suggest:empty { display: none; }
+.search-suggest { position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; right: 0; min-width: min(420px, 92vw); }
+.suggest-box { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); box-shadow: var(--shadow-pop); overflow: hidden; }
+.suggest-list { list-style: none; margin: 0; padding: 4px 0; }
+.suggest-list a, .suggest-list li > span { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; min-height: 40px; padding: 8px 14px; color: var(--ink); }
+.suggest-list a:hover, .suggest-list a:focus-visible { background: var(--brand-soft); text-decoration: none; outline-offset: -2px; }
+.sg-kind { color: var(--ink-3); font-size: var(--fs-small); white-space: nowrap; }
+.sg-label { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-sub { grid-column: 2; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-none { margin: 0; padding: 12px 14px; }
+.sg-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--bg); font-size: var(--fs-note); }
 .search kbd { font: inherit; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 5px; padding: 0 5px; background: var(--surface); }
 .aistat { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink-2); font-size: var(--fs-note); white-space: nowrap; }
 a.aistat:hover { color: var(--brand); text-decoration: none; }
@@ -801,6 +813,17 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .fu .due.today { color: var(--warn); font-weight: var(--fw-strong); }
 .fu.is-done .fu-task { color: var(--ink-3); text-decoration: line-through; }
 .fu-card { padding-top: var(--s4); padding-bottom: var(--s4); }
+/* 후속 조치 목록 "여러 개 고르기" (UX 2026-12-02 F15): 펼쳤을 때만 줄마다 고르기 칸 */
+.fu-pick { display: none; flex: none; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; margin: -6px 0 0 -6px; padding: 0; cursor: pointer; }
+.fu-pick input { width: 18px; height: 18px; }
+body:has(.fu-bulk-mode[open]) .fu-pick { display: inline-flex; }
+body:has(.fu-bulk-mode[open]) .fu-card .fu > form { display: none; }  /* 고르는 동안은 완료 체크·줄 버튼을 숨겨 네모 칸이 하나만 보이게 */
+body:has(.fu-bulk-mode[open]) .fu-card .fu-mine { display: none; }
+.fu-bulk-mode { margin: 0 0 var(--s3); }
+.fu-bulk-mode > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.fu-bulk-mode > summary::-webkit-details-marker { display: none; }
+.fu-bulk-mode[open] > summary { background: var(--sunken); }
+.fu-bulk-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 0 var(--s3); font-size: var(--fs-note); }
 button.check { position: relative; width: 20px; height: 20px; min-width: 20px; min-height: 20px; padding: 0; margin-top: 2px; border: 1.5px solid var(--line-2); border-radius: 5px; background: var(--surface); }
 button.check:hover { border-color: var(--brand); background: var(--brand-soft); }
 /* 남은 일은 빈 상자, 끝낸 일에만 체크 표시 (손을 올리면 테두리만 진해진다) */
@@ -1918,3 +1941,11 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .theme-reps .muted { margin-left: 6px; }
 .snap { margin: var(--s2) 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); } .snap div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2); } .snap dt { color: var(--ink-3); } .snap dd { margin: 0; overflow-wrap: anywhere; } /* 삭제 기록의 칸 값 (2026-12-02) */
 .text-hist .text-was, .text-hist .text-now { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow: auto; padding: var(--s2); border-radius: 6px; background: var(--sunken); } .text-hist .text-was { color: var(--ink-3); } /* 글 이력 (2026-12-02) */
+/* 도움말 목차·찾기 (UX 2026-12-02 F21): 위에 붙어 있어 찾는 동안 칸이 보인다 */
+.help-toc { position: sticky; top: var(--top-h); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 var(--gap); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); font-size: var(--fs-note); }
+.help-find { flex: 1 1 240px; margin-left: auto; }
+.help-find input { width: 100%; min-height: 36px; }
+.help-find-none { margin: 0 0 var(--gap); }
+.ph-help { margin-left: 4px; font-size: var(--fs-note); white-space: nowrap; }
+[id^="h-"], .howto > details { scroll-margin-top: 132px; }
+@media (max-width: 759px) { .help-toc { top: 0; } }

@@ -91,6 +91,16 @@
 
   // 전체 검색: "/" 를 누르면 검색칸으로 (입력칸에 글을 쓰는 중에는 그냥 "/" 가 입력된다)
   var globalSearch = document.getElementById("global-search");
+  var suggest = document.getElementById("search-suggest");
+  if (globalSearch && suggest) {  // 미리보기 닫기: Esc, 바깥 누르기, 검색칸 비우기 (UX 2026-12-02 F18)
+    var closeSuggest = function () { suggest.innerHTML = ""; };
+    document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".search")) closeSuggest(); });
+    globalSearch.closest("form").addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && suggest.innerHTML) { e.preventDefault(); closeSuggest(); globalSearch.focus(); }
+      if (e.key === "ArrowDown" && e.target === globalSearch) { var first = suggest.querySelector("a"); if (first) { e.preventDefault(); first.focus(); } }
+    });
+    globalSearch.addEventListener("input", function () { if (!globalSearch.value.trim()) closeSuggest(); });
+  }
   if (globalSearch) {
     document.addEventListener("keydown", function (e) {
       var cmdK = (e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K"); // Ctrl+K(⌘K): 입력 중에도 검색칸으로 (UX 개선 2026-11-26)
@@ -150,6 +160,33 @@
     box.addEventListener("change", function () { if (filter.value.trim() === "" && !showAll) apply(); });
     apply();
   });
+
+  // 도움말 (UX 2026-12-02 F21): 주소 조각(#sales 등)의 항목을 펼치고, 찾기 칸은 글이 맞는 항목만 펼쳐 보인다
+  var helpFind = document.getElementById("help-find");
+  if (helpFind) {
+    var howto = Array.prototype.slice.call(document.querySelectorAll(".howto > details"));
+    var openHash = function () {
+      var id = decodeURIComponent((location.hash || "").slice(1));
+      var d = id && document.getElementById(id);
+      if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "start" }); }
+    };
+    openHash();
+    window.addEventListener("hashchange", openHash);
+    helpFind.closest("label").hidden = false;
+    var none = document.getElementById("help-find-none");
+    helpFind.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    helpFind.addEventListener("input", function () {
+      var q = helpFind.value.trim().toLowerCase(), hits = 0;
+      howto.forEach(function (d) {
+        var hit = !q || d.textContent.toLowerCase().indexOf(q) >= 0;
+        d.hidden = !hit;
+        if (q) d.open = hit;
+        if (hit) hits++;
+      });
+      if (none) none.hidden = !(q && hits === 0);
+      if (q && hits) document.getElementById("h-how").scrollIntoView({ block: "start" });
+    });
+  }
 
   // 제안 상세: 주소 조각의 구역을 펼친다
   var bar = document.querySelector(".stepbar ol");

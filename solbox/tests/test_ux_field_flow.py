@@ -69,3 +69,48 @@ def test_my_deletions_lists_only_mine(user_client, db):
     page = user_client.get("/account/deletions").text
     assert "내가 지운 기록" in page and "지울 고객" in page
     assert "내가 지운 기록" in user_client.get("/account").text
+
+
+# ---- 6단계 효율 기능 ----
+
+def test_search_suggest_fragment_and_create_with_name(user_client, db):
+    db.add(Customer(name="한빛에너지"))
+    db.commit()
+    frag = user_client.get("/search/suggest?q=한빛").text
+    assert "한빛에너지" in frag and "모든 결과 보기" in frag and "<html" not in frag
+    none = user_client.get("/search/suggest?q=없는이름").text
+    assert "맞는 것이 없어요" in none and "/customers/new?name=" in none
+    assert user_client.get("/search/suggest?q=").text.strip() == ""
+    page = user_client.get("/search?q=없는이름").text
+    assert "‘없는이름’ 새 고객" in page
+    form = user_client.get("/customers/new?name=없는이름").text
+    assert 'value="없는이름"' in form
+    assert 'hx-get="/search/suggest"' in user_client.get("/").text
+
+
+def test_follow_up_bulk_done_and_mine(user_client, db):
+    a = Activity(raw_text="x", title="회의", date=date.today(), follow_ups=[
+        FollowUp(task="하나", position=0), FollowUp(task="둘", position=1, owner="박과장"), FollowUp(task="셋", position=2)])
+    db.add(a)
+    db.commit()
+    page = user_client.get("/follow-ups").text
+    assert 'id="fu-bulk"' in page and page.count('form="fu-bulk"') == 3
+    ids = [f.id for f in a.follow_ups]
+    r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine"}, follow_redirects=False)
+    assert "notice=fu_mine_all" in r.headers["location"]
+    r = user_client.post("/follow-ups/bulk", data={"ids": [ids[2]], "action": "done"}, follow_redirects=False)
+    assert "notice=fu_bulk_done" in r.headers["location"]
+    db.expire_all()
+    fus = {f.task: f for f in a.follow_ups}
+    assert fus["하나"].owner_user_id and fus["둘"].owner_user_id and fus["셋"].done and not fus["하나"].done
+    r = user_client.post("/follow-ups/bulk", data={"action": "done"}, follow_redirects=False)
+    assert "notice=fu_bulk_none" in r.headers["location"]
+
+
+def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
+    page = user_client.get("/help").text
+    assert 'class="help-toc"' in page and 'id="help-find"' in page
+    from app import ontology
+    for anchor in set(ontology.HELP_ANCHORS.values()):
+        assert f'id="{anchor}"' in page, anchor
+    assert 'class="ph-help" href="/help#sales"' in user_client.get("/opportunities").text

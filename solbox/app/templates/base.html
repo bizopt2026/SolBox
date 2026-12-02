@@ -59,8 +59,10 @@
     {# 위쪽 줄은 도구만(검색·AI 상태). 화면을 옮기는 메뉴는 넓은 화면에서도 모두 사이드 한 곳에 둔다 (2026-11-30 메뉴 한곳 모으기: 위 탭·옆 메뉴로 나뉘어 찾기 어려웠다) #}
     {% if not locked %}<form class="search" role="search" method="get" action="/search">
       <label class="sr-only" for="global-search">전체 검색</label>
-      <input id="global-search" type="search" name="q" value="{{ request.query_params.get('q', '') if path == '/search' else '' }}" placeholder="솔루션, 고객, 기록 찾기" autocomplete="off" aria-keyshortcuts="/ Control+K Meta+K" title="찾기·바로 만들기 (/ 또는 Ctrl+K)">
+      <input id="global-search" type="search" name="q" value="{{ request.query_params.get('q', '') if path == '/search' else '' }}" placeholder="솔루션, 고객, 기록 찾기" autocomplete="off" aria-keyshortcuts="/ Control+K Meta+K" title="찾기·바로 만들기 (/ 또는 Ctrl+K)"
+             hx-get="/search/suggest" hx-trigger="input changed delay:250ms" hx-target="#search-suggest" hx-swap="innerHTML" aria-controls="search-suggest">
       <kbd aria-hidden="true">/</kbd>
+      <div id="search-suggest" class="search-suggest" aria-live="polite"></div>{# 입력하는 동안 미리보기 (UX 2026-12-02 F18). Esc·바깥 누르기로 닫는다 #}
     </form>{% endif %}
     {% include "_top_status.html" %}
     {% if not locked %}{# 휴대폰(759px 이하): 사이드 메뉴(브랜드·올리기·가로로 미는 메뉴 줄·사용자) 세 줄 대신 이 위쪽 줄 하나에 작은 표지 + 검색 + AI 상태 + "메뉴" 펼침

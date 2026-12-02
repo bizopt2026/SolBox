@@ -208,7 +208,10 @@ def search(db: Session, q: str) -> dict:
 
 
 # 바로 만들기 (UX 개선 2026-11-26): 검색어가 이 낱말들에 들어 있거나 이름과 맞으면 검색 결과 위에 만들기 동작을 보인다 (Ctrl+K 로 검색칸)
-def quick_actions(q: str) -> list[tuple[str, str]]:
+def quick_actions(q: str, with_name: bool = False) -> list[tuple[str, str]]:
+    """검색어가 동작 낱말과 맞으면 그 만들기 동작. `with_name` 이면(찾은 것이 없을 때) "'검색어'로 새 고객·솔루션·파트너" 를 함께 (UX 2026-12-02 F18)."""
+    from urllib.parse import quote
+
     from app import ontology
 
     q = " ".join((q or "").split())
@@ -228,4 +231,10 @@ def quick_actions(q: str) -> list[tuple[str, str]]:
         ("report", "/reports/new", "새 " + ontology.label("report"), "보고 업무보고 주간"),
     ]
     low = q.casefold()
-    return [(label, url) for _code, url, label, words in acts if low in (label + " " + words).casefold()][:4]
+    out = [(label, url) for _code, url, label, words in acts if low in (label + " " + words).casefold()][:4]
+    if with_name and len(q) <= 60:
+        out += [(f"‘{q}’ 새 {ontology.label(code)}", f"{base}?name={quote(q)}") for code, base in (("customer", "/customers/new"), ("solution", "/solutions/new"), ("partner", "/partners/new"))]
+    return out
+
+
+SUGGEST_LIMIT = 6  # 위쪽 검색칸 미리보기 줄 수

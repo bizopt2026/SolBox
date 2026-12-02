@@ -4,6 +4,12 @@
 {% block content %}
 {# 이름·단계·용어는 온톨로지(ont)에서 읽는다. 아래 "이럴 땐 이렇게" 의 글만 손으로 쓴 안내다 (화면 이름은 ont.label 로 붙인다). #}
 {{ page_header("도움말", crumbs=[("도움말", none)], sub="솔박스가 다루는 것의 흐름, 용어, 자주 하는 일을 한곳에 모았어요.") }}
+{# 목차와 찾기 (UX 2026-12-02 F21): 찾기는 "이럴 땐 이렇게" 항목 중 글이 맞는 것만 펼쳐 보인다 (스크립트가 없으면 칸이 숨어 있고 목차만 쓴다) #}
+<nav class="help-toc" aria-label="도움말 목차">
+  <a href="#h-flow">업무 흐름</a><a href="#h-terms">용어</a><a href="#h-stages">단계</a><a href="#h-how">이럴 땐 이렇게</a><a href="#h-keys">단축키</a>
+  <label class="help-find" hidden><span class="sr-only">도움말에서 찾기</span><input type="search" id="help-find" placeholder="도움말에서 찾기 (예: 담당, 제안서, 업데이트)" autocomplete="off"></label>
+</nav>
+<p class="muted help-find-none" id="help-find-none" hidden>맞는 안내가 없어요. 다른 낱말로 찾아 보세요.</p>
 
 <section class="card stack help-flow" aria-labelledby="h-flow">
   <h2 id="h-flow">업무 흐름</h2>
@@ -58,7 +64,7 @@
 <section class="card stack" aria-labelledby="h-how">
   <h2 id="h-how">이럴 땐 이렇게</h2>
   <div class="howto">
-    <details open><summary>자료를 올려 솔루션 등록하기</summary>
+    <details open id="upload"><summary>자료를 올려 솔루션 등록하기</summary>
       <ol>
         <li>메뉴 맨 위의 <a href="/intake/new">+ 올리기</a>에서 소개서·스펙 같은 파일을 끌어다 놓거나 골라 올려요 (한 번에 {{ max_files }}개까지, 문서·사진·음성). 파일 대신 메일·회의 메모·웹페이지에서 복사한 글을 "글 붙여넣기" 칸에 붙여넣어도 되고(200,000자까지, 제목은 비워도 돼요), 파일과 함께 올릴 수도 있어요. 붙여넣은 글은 텍스트 파일 하나로 올라가 파일 수에 세고 같은 방식으로 정리돼요.</li>
         <li>AI 가 정리하는 동안 기다리면 {{ ont.label("intake") }} 화면이 정리안으로 바뀌어요. 저장하기 전에는 아무것도 등록되지 않아요.</li>
@@ -169,7 +175,7 @@
         {% if is_admin %}<li>분야 목록은 관리자가 <a href="/admin/solution-fields">솔루션 목록의 "분야 관리"</a>에서 더하고, 이름을 고치고, 순서를 바꾸고, 사용을 끄거나 지워요. 사용을 끈 분야는 새로 고를 수 없지만 이미 붙은 솔루션에는 "(사용 안 함)"으로 남고, 쓰는 솔루션이 있는 분야는 지울 수 없어요.</li>{% endif %}
       </ol>
     </details>
-    <details><summary>미팅 메모 남기기</summary>
+    <details id="memo"><summary>미팅 메모 남기기</summary>
       <ol>
         <li><a href="/activities/new">{{ ont.label("activity") }} 등록</a>에서 메모를 붙여 넣거나 텍스트 파일(.txt, .md)을 골라요.</li>
         <li>"AI로 정리"는 제목·연결·후속 조치·{{ ont.label("customer_need") }} 초안을 만들어 주고, "원문만 저장"은 메모만 바로 저장해요. "칸을 직접 채우기"로 모든 칸을 손으로 채울 수도 있어요.</li>
@@ -183,7 +189,7 @@
         <li>개발 단계({{ ont.BM_DEV_STAGES.values() | join(" · ") }})를 바꿔 가며 진행하고, 사업화하면 "사업 모델로 옮기기"로 발굴 자료 › 사업 모델이 돼요. 사업 모델 상세에는 따르는 프로젝트·영업기회로 센 운영 현황이 보이고, 영업기회·프로젝트·제안에서 고를 수 있어요. 어느 과제에서 나왔는지는 연결로 남아요.</li>
       </ol>
     </details>
-    <details><summary>고객 니즈 챙기기 (발굴 자료 › 고객니즈)</summary>
+    <details id="needs"><summary>고객 니즈 챙기기 (발굴 자료 › 고객니즈)</summary>
       <ol>
         <li><a href="/needs">고객니즈</a>에 활동 기록에서 나온 니즈와 직접 추가한 니즈가 모두 모여요. 상태({{ ont.NEED_STATUSES.values() | join(" · ") }})로 나눠 보고, 고객이나 분야로 묶어 볼 수 있어요.</li>
         <li>분야는 솔루션 분야 목록을 같이 써요. 같은 분야로 묶어 보면 여러 고객의 비슷한 니즈가 모여 새 사업의 재료가 돼요.</li>
@@ -198,7 +204,7 @@
         <li>단계는 {{ ont.OPPORTUNITY_STAGES.values() | join(" · ") }} 중에서 상세 화면 위의 단계 막대로 바꿔요 (순서 제한은 없어요).</li>
       </ol>
     </details>
-    <details><summary>제안서 만들기</summary>
+    <details id="proposal"><summary>제안서 만들기</summary>
       <ol>
         <li><a href="/proposals/new">{{ ont.label("proposal") }} 만들기</a>에서 고객(필요하면 {{ ont.label("project") }}·{{ ont.label("opportunity") }})과 요청 메모를 적어요. 고객 화면의 "+ 제안 만들기"로 시작하면 고객이 미리 채워져요.</li>
         <li><b>다수 고객 제안:</b> 만들 때 대상 종류를 "다수 고객"으로 고르면 고객 한 곳이 아니라 "전국 지자체" 같은 대상 그룹(이름 필수, 60자까지) 하나를 위한 공통 제안서를 만들어요. 신규 사업으로 삼을 {{ ont.label("bm") }}(선택, 그 {{ ont.label("bm") }}의 솔루션이 후보 앞쪽에 와요)과 AI 가 예시로 읽을 등록된 고객(선택, 여러 곳)을 붙일 수 있고, 제안서 표지·제목·파일 이름에는 그룹 이름이 쓰여요. 고객별 진행 상태는 따로 두지 않고, {{ ont.label("opportunity") }}·{{ ont.label("project") }}는 연결하지 않아요. 대상 종류는 만든 뒤에 바꿀 수 없어요.</li>
@@ -224,10 +230,10 @@
         <li>예전에 직접 적어 둔 상태는 지워지지 않고 "(이전 입력)" 이 붙어 보여요. 고칠 때 그대로 두면 유지되고, 목록 값으로 바꿀 수도 있어요.</li>
       </ol>
     </details>
-    <details><summary>내 할 일 보기</summary>
+    <details id="my-work"><summary>내 할 일 보기</summary>
       <ol>
         <li><a href="/">홈</a>의 후속 조치 카드에서 "내 할 일"을 누르면 내가 맡은 것만 모아 보여요 (주소 <code>/?fu=mine</code>).</li>
-        <li>내 것이 되려면 활동 기록의 후속 조치 "담당" 칸이 내 이름(뒤에 대리·과장·팀장·님 같은 직함이 붙어도 돼요)이어야 하고, 같은 이름의 사용자가 하나뿐일 때만 이어져요. 담당이 비었거나 다르게 적혔다면 그 줄의 "내 할 일로" 버튼으로 내 이름으로 바꿀 수 있어요. AI 가 정리할 때는 메모에서 "제가 …하기로" 처럼 글쓴이가 맡은 일에 글쓴이(올린 사람) 이름을 담당으로 적어요. 전체는 <a href="/follow-ups">{{ ont.label("follow_up") }}</a> 화면에서 봐요.</li>
+        <li>내 것이 되려면 활동 기록의 후속 조치 "담당" 칸이 내 이름(뒤에 대리·과장·팀장·님 같은 직함이 붙어도 돼요)이어야 하고, 같은 이름의 사용자가 하나뿐일 때만 이어져요. 담당이 비었거나 다르게 적혔다면 그 줄의 "내 할 일로" 버튼으로 내 이름으로 바꿀 수 있어요. 홈에서는 담당이 빈 줄을 "모두 내 할 일로" 한 번으로 받고, 후속 조치 화면에서는 "여러 개 고르기"로 고른 줄을 한꺼번에 완료하거나 내 할 일로 바꿔요. AI 가 정리할 때는 메모에서 "제가 …하기로" 처럼 글쓴이가 맡은 일에 글쓴이(올린 사람) 이름을 담당으로 적어요. 전체는 <a href="/follow-ups">{{ ont.label("follow_up") }}</a> 화면에서 봐요.</li>
       </ol>
     </details>
     <details><summary>리서치 주제 추가하기 (관리자)</summary>

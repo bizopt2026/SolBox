@@ -86,8 +86,9 @@ def list_customers(
 
 
 @router.get("/new")
-def new_form(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    return _form_page(request, db, {**{f: "" for f in FIELDS}, "partner_id": ""})
+def new_form(request: Request, name: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    # ?name= 은 검색에서 결과가 없을 때의 "'…'로 새로 만들기" (UX 2026-12-02 F18): 이름 칸만 미리 채운다
+    return _form_page(request, db, {**{f: "" for f in FIELDS}, "partner_id": "", "name": name.strip()[:200]})
 
 
 @router.post("")

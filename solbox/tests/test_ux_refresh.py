@@ -118,7 +118,9 @@ def test_search_quick_actions_and_ctrl_k(user_client):
     page = user_client.get("/search?q=과제").text
     quick = page.split('aria-label="바로 만들기"')[1].split("</nav>")[0]
     assert 'href="/initiatives/new"' in quick
-    assert 'aria-label="바로 만들기"' not in user_client.get("/search?q=zzzz").text
+    none = user_client.get("/search?q=zzzz").text  # 찾은 것이 없으면 그 이름으로 새로 만들기만 (UX 2026-12-02 F18)
+    acts = none.split('aria-label="바로 만들기"')[1].split("</nav>")[0]
+    assert "‘zzzz’ 새 고객" in acts and "활동 기록 쓰기" not in acts
     js = user_client.get("/static/app.js").text
     assert 'e.key === "k"' in js and "Control+K" in user_client.get("/").text
 

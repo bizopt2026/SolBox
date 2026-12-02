@@ -413,6 +413,10 @@ BUSINESS_TYPE_LISTS = ("solution", "bm", "opportunity")  # 위 걸러 보기가 
 SOLUTION_FIELD_SEED = ("에너지 효율", "신재생·발전", "안전·방재", "통신·네트워크", "시설 관리", "환경")  # 표가 처음 만들어질 때 이 순서로 한 번만 채운다 (관리자가 지운 값을 다시 넣지 않는다)
 SOLUTION_FIELD_NAME_MAX = 30  # 분야 이름 길이
 SOLUTION_FIELD_NONE = "분야 미지정"  # 분야가 없는 솔루션의 묶음 이름
+# 목록 화면 제목 밑 "도움말" 링크가 여는 도움말 항목 (help.html 의 details id, UX 2026-12-02 F21)
+HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "dept-opps", "contact": "contacts", "report": "report", "strategy": "work",
+                "initiative": "work", "bm": "work", "customer": "merge", "partner": "merge", "solution": "solution-fields", "customer_need": "needs",
+                "follow_up": "my-work", "proposal": "proposal", "activity": "memo", "intake": "upload"}
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
 SOLUTION_FIELD_INACTIVE = "(사용 안 함)"  # 사용을 끈 분야의 표시
 SOLUTION_GROUP_PARAM = "group"  # 솔루션 목록 `?group=field|stage|business_type|partner` (없음은 `none`, 값이 없으면 기억한 값)
