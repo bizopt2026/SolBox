@@ -313,7 +313,7 @@ def test_sort_control_links_keep_other_conditions(user_client, db):
     db.add(Solution(name="가 솔루션", stage="tapping"))
     db.commit()
     page = user_client.get("/solutions?stage=tapping&q=가&sort=recent").text
-    nav = page.split('class="sortbar"')[1].split("</nav>")[0]
+    nav = page.split('class="sortbar sort-wide"')[1].split("</nav>")[0]
     assert 'href="/solutions?stage=tapping&amp;q=%EA%B0%80"' in nav  # 기본(이름순) 링크에는 sort 가 없다
     assert re.search(r'href="/solutions\?stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 수정순', nav)
     tabs = page.split('class="seg"')[1].split("</nav>")[0]
@@ -338,7 +338,7 @@ def test_activity_sorts(user_client, db):
     assert _order(user_client.get("/activities?sort=name").text, t) == t
     assert _order(user_client.get("/activities?sort=recent").text, t) == ["가 회의", "다 회의", "나 회의"]
     for page in ("/solutions", "/partners", "/projects", "/opportunities", "/bms", "/proposals", "/activities", "/customers"):
-        assert 'class="sortbar"' in user_client.get(page).text, page
+        assert 'class="sortbar sort-wide"' in user_client.get(page).text, page
     assert 'class="sortbar"' not in user_client.get("/follow-ups").text
 
 

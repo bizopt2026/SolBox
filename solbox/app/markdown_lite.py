@@ -86,6 +86,8 @@ def render_markdown(text: str, resolve: Callable | None = None) -> Markup:
     para: list[str] = []
     items: list[str] = []
     list_tag = ""
+    # 글에서 가장 큰 제목이 h3 이 되게 맞춘다 (재비평: "## 요약" 만 쓴 정리본이 카드 제목 h2 다음 h4 가 되어 단계를 건너뛰었다)
+    shallowest = min((len(m.group(1)) for ln in lines if (m := _HEADING.fullmatch(ln))), default=1)
 
     def flush_para() -> None:
         if para:
@@ -125,7 +127,7 @@ def render_markdown(text: str, resolve: Callable | None = None) -> Markup:
         if m := _HEADING.fullmatch(line):
             flush_para()
             flush_list()
-            level = len(m.group(1)) + 2
+            level = len(m.group(1)) - shallowest + 3
             html.append(f"<h{level}>{_inline(m.group(2).strip(), resolve)}</h{level}>")
             continue
         if "|" in line and n + 1 < len(lines) and "|" in lines[n + 1] and _SEPARATOR.fullmatch(lines[n + 1]) and n >= table_end:

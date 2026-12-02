@@ -14,7 +14,7 @@
   </form>
   <div class="fu-body">
     <span class="fu-task">{{ f.task }}</span>
-    {% if show_source or f.owner or (show_customers and f.customers) %}<small class="fu-src">{% if show_source %}<a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% endif %}{% if f.owner %}{{ " · " if show_source }}담당 {{ f.owner }}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>{% endif %}
+    {% if show_source or f.owner or (show_customers and f.customers) %}<small class="fu-src">{% if show_source %}<a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% endif %}{% if f.owner %}{{ " · " if show_source }}담당 {{ f.owner }}{% if f.owner_user_id is none and not f.done %} <span class="fu-unlinked" title="담당 글이 사용자 계정과 이어지지 않아 '내 할 일'에 모이지 않아요">연결 안 됨</span>{% endif %}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>{% endif %}
   </div>
   {% if not f.done and f.owner_user_id is none and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 할 일로</button></form>{% endif %}
   <span class="due{{ ' late' if f.rel.tone == 'bad' }}{{ ' today' if f.rel.tone == 'today' }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.rel.text }}</span>

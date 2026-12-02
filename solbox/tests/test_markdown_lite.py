@@ -8,6 +8,7 @@ from tests.conftest import refining_proposal
 
 def test_headings():
     assert str(md("# a\n## b\n### c")) == "<h3>a</h3><h4>b</h4><h5>c</h5>"
+    assert str(md("## a\n### b")) == "<h3>a</h3><h4>b</h4>", "가장 큰 제목이 h3 (단계를 건너뛰지 않게)"
     assert "<h" not in md("#### d") and "#### d" in md("#### d")
     assert "<h" not in md("#없음")
 
@@ -60,7 +61,7 @@ def test_proposal_page_renders_assistant_markdown_not_user(user_client, db, sett
     db.add(ProposalMessage(proposal_id=p.id, role="user", content="## 내 말\n**그대로**"))
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "<h4>제목</h4>" in page and "<li>하나</li>" in page
+    assert "<h3>제목</h3>" in page and "<li>하나</li>" in page
     assert "&lt;script&gt;" in page and "<script>alert(1)" not in page
     assert "## 내 말\n**그대로**" in page
 
@@ -74,7 +75,7 @@ def test_chat_live_fragment_renders_markdown(user_client, db, settings):
     p.active_job_id = job.id
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/chat/live").text  # 부분 답변은 대화 구역 조각에 나온다
-    assert "<h4>진행</h4>" in page and "<strong>중</strong>" in page
+    assert "<h3>진행</h3>" in page and "<strong>중</strong>" in page
 
 
 def test_activity_summary_rendered(user_client, db):
@@ -82,7 +83,7 @@ def test_activity_summary_rendered(user_client, db):
     db.add(a)
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    assert "<h4>논의</h4>" in page and "<li>전력비 &lt;b&gt;x&lt;/b&gt;</li>" in page
+    assert "<h3>논의</h3>" in page and "<li>전력비 &lt;b&gt;x&lt;/b&gt;</li>" in page
 
 
 def test_loose_lists_stay_one_list():

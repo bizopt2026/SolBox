@@ -37,7 +37,7 @@ def _draft_page(app, user_client, settings, fake_claude, memo="한빛물류 회�
 def test_draft_prechecks_matched_and_text_found_and_offers_new_person(app, user_client, db, settings, fake_claude):
     c, other, choi, lee, kim, o = _world(db)
     page = _draft_page(app, user_client, settings, fake_claude)
-    box = page.split('id="attendees"')[1]
+    box = page.split('id="attendees"')[1].split("</section>")[0]
     assert f'name="contact_ids" value="{choi.id}" checked' in box and f'name="contact_ids" value="{lee.id}" checked' in box  # AI 참석자 + 글에서 찾음
     assert f'value="{kim.id}"' not in box  # 다른 고객 담당자는 없다
     assert 'name="new_people" value="박도윤|대리">' in box and "김영업" not in box

@@ -8,6 +8,9 @@
 {{ page_header(ont.label("opportunity") ~ " 분석", crumbs=ui.crumbs("opportunity", none, none, "분석"),
                sub=s.period_label ~ " (" ~ kdate(s.range[0]) ~ " ~ " ~ kdate(s.range[1]) ~ ") · " ~ team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") }}
 <div class="tools analysis-tools">{{ seg(period_tabs, "기간") }}{{ seg(team_tabs, "팀") }}</div>
+{% set _empty = not (s.tiles.won + s.tiles.lost) and not (s.stages | selectattr("n") | list) %}
+{% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율·단계 체류일·실패 사유가 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}
+{% else %}
 {% if s.excluded %}<p class="notice">단계 이력이 쌓이기 전 구간 {{ s.excluded }}건은 체류일에서 뺐어요.</p>{% endif %}
 
 <div class="stat-tiles">
@@ -65,6 +68,7 @@
 </section>
 {% endif %}
 
+{% endif %}{# 빈 화면이어도 AI 해석 칸은 남긴다 #}
 {% set aig = ai_gate() %}
 <section class="card insight-card" id="pipeline-ai" aria-labelledby="h-pai">
   <header class="card-head"><h2 id="h-pai">AI 해석 <span class="ai-tag">AI 초안</span></h2>

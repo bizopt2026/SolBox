@@ -29,10 +29,10 @@
 {% macro sort_th(label, code, cur, cls="col-sec") %}<th class="{{ cls }}{{ ' sorted' if cur == code }}"{% if cur == code %} aria-sort="{{ 'ascending' if code == 'name' else 'descending' }}"{% endif %}>{{ label }}{% if cur == code %} <span class="sort-mark" aria-hidden="true">{{ '▲' if code == 'name' else '▼' }}</span>{% endif %}</th>{% endmacro %}
 
 {# 구분 탭 (시안의 .seg): 코드 목록의 값마다 건수. 링크로만 움직이고 현재 것에 aria-current. tabs 는 ui.seg_tabs 의 결과 #}
-{% macro seg(tabs, label="구분") %}
+{% macro seg(tabs, label="구분") %}{% if tabs | selectattr("count") | list or tabs | selectattr("count", "none") | list %}{# 모든 구분이 0건이면 탭 줄을 그리지 않는다 (재비평 F18) #}
 <nav class="seg" aria-label="{{ label }}">
   {% for t in tabs %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% elif t.count == 0 %} class="is-empty"{% endif %}>{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
-</nav>
+</nav>{% endif %}
 {% endmacro %}
 
 {# AI 를 쓰는 동작 곁 안내 (상단 줄의 AI 상태와 같은 값): aig = ai_gate() 의 결과. AI 꺼짐·사용 불가일 때만 한 줄을 그린다. 호출 본문은 그 화면에서 실제로 일어나는 일(덧붙임).
@@ -60,12 +60,13 @@
     <input id="list-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" autocomplete="off">
   </form>
   {% endif %}
+  {% if sorts %}{{ sort_box(sorts, "sort-wide") }}{% endif %}{# 넓은 화면은 정렬을 늘 보인다 (재비평 F17), 좁은 화면은 아래 펼침 안 #}
   {% if origin_tabs or sorts or extra %}
-  <details class="tool-more"{% if more_n %} data-active="{{ more_n }}" open{% endif %}>
-    <summary>걸러 보기·정렬{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
+  <details class="tool-more{{ " only-sort" if sorts and not (origin_tabs or extra) }}"{% if more_n %} data-active="{{ more_n }}" open{% endif %}>
+    <summary>걸러 보기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
     <div class="tool-more-body">
       {% if origin_tabs %}{{ origin_box(origin_tabs) }}{% endif %}
-      {% if sorts %}{{ sort_box(sorts) }}{% endif %}
+      {% if sorts %}{{ sort_box(sorts, "sort-narrow") }}{% endif %}
       {% if extra %}<div class="tool-extra">{{ extra }}</div>{% endif %}
     </div>
   </details>

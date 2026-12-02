@@ -21,7 +21,7 @@
       {% call(err) field_shell("연락처", "contact", false, "제안서 마무리 장에 이름과 함께 들어가요. 전화나 이메일을 한 줄로 쓰세요. 비워 두면 이름만 들어가요.", false, error) %}
       <input id="f-contact" name="contact" type="text" maxlength="200" value="{{ user.contact or '' }}" autocomplete="tel"{% if err %} aria-invalid="true" aria-describedby="e-contact"{% else %} aria-describedby="h-contact"{% endif %}>
       {% endcall %}
-      {{ save_bar("/", "연락처 저장", false) }}
+      <div class="row savebar static"><button type="submit" class="primary">연락처 저장</button></div>{# 한 화면 주 버튼 하나, 취소(홈으로)는 두지 않는다 (재비평 F14) #}
     </section>
   </form>
   <form method="post" action="/account/password" class="stack">
@@ -35,7 +35,7 @@
         {% endfor %}
       </div>
       <p class="help muted">바꾸면 다른 곳(다른 기기·브라우저)에서 로그인한 상태는 끝나고, 지금 화면은 그대로 쓸 수 있어요.</p>
-      {{ save_bar("/", "비밀번호 바꾸기", false) }}
+      <div class="row savebar static"><button type="submit"{% if must_change %} class="primary"{% endif %}>비밀번호 바꾸기</button></div>{# 비밀번호를 꼭 바꿔야 할 때만 주 버튼 #}
     </section>
   </form>
 </div>

@@ -156,7 +156,10 @@ def list_opportunities(
     open_rows = [o for o in found if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
     open_sum = {"n": len(open_rows), "amount": sum(o.amount or 0 for o in open_rows), "unpriced": sum(1 for o in open_rows if not o.amount)}  # 보이는 목록 중 진행 중 건의 합계 (표 위 한 줄)
     pg = paginate(found, page)
-    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"), *ontology.OPPORTUNITY_STAGES.items()]
+    # 탭은 전체·진행 중·닫힌 단계만 (재비평 F16: 단계 탭 8개가 보드와 같은 정보를 다시 보였다). 진행 중의 세부 단계(발굴·제안 중·협상)는
+    # 그 단계를 보고 있을 때만 탭으로 보인다 (홈의 단계 막대·보드가 그 주소로 연다)
+    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"),
+               *((c, n) for c, n in ontology.OPPORTUNITY_STAGES.items() if c not in ontology.OPPORTUNITY_OPEN_STAGES or c == stage)]
     tabs = ui.seg_tabs(request, "stage", choices, counts, stage, total)
     stale_n = sum(1 for o in found if stale_all.get(o.id))
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("stale", "page", "notice", "nt")]

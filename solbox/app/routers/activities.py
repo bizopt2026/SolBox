@@ -612,7 +612,9 @@ def bulk_follow_ups(
     referer = request.headers.get("referer") or ""
     from urllib.parse import urlsplit
 
-    if urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
+    if urlsplit(referer).path == "/":  # 홈의 "내 할 일로 잇기"
+        back = "/"
+    elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
         back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=")))
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine") else []
     if not rows:

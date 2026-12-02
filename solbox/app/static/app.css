@@ -73,7 +73,9 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
 /* 링크: 글 안의 링크는 브랜드 색에 밑줄 없음, 올리면 밑줄. 표·목록의 제목 링크는 ink 색 굵게. */
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
-a.row-title, td:first-child > a:first-child, .result-list a.row-title { color: var(--ink); font-weight: var(--fw-strong); }
+a.row-title, td:first-child > a:first-child { color: var(--ink); font-weight: var(--fw-strong); }
+.result-list a.row-title { color: var(--brand-deep); font-weight: var(--fw-strong); }  /* 검색 결과는 고르는 목록이라 링크로 보이게 (재비평 F25) */
+.result-list a.row-title:hover { color: var(--brand); text-decoration: underline; }
 a.row-title:hover, td:first-child > a:first-child:hover { color: var(--brand); }
 
 .muted { color: var(--ink-3); }
@@ -1977,3 +1979,19 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .sb-name b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .quiet-line { margin: 0; padding: 12px var(--card-pad); border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-2); font-size: var(--fs-note); }
 .list-table [hidden] { display: none !important; }  /* 빈 열 숨기기 (app.js) */
+.fu-unlinked { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-small); line-height: 1.6; }
+.sys-summary { margin: 0 0 var(--gap); padding: 12px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.sys-summary.is-bad { border-color: var(--warn-line); background: var(--warn-soft); }
+.sys-summary.is-ok { border-color: var(--ok-line); background: var(--ok-soft); }
+.check-row .row-act { margin: 6px 0 0; }
+.check-row { scroll-margin-top: 80px; }
+/* 정렬 (재비평 F17): 1100px 이상은 도구줄에 늘 보이고 펼침 안의 정렬은 숨긴다. 정렬만 있던 펼침은 넓은 화면에서 숨긴다 */
+.sortbar.sort-wide { display: none; }
+@media (min-width: 1100px) {
+  .sortbar.sort-wide { display: flex; }
+  .tool-more .sortbar.sort-narrow { display: none; }
+  .tool-more.only-sort { display: none; }
+  .sort-narrow-label { display: none; }
+}
+.fu-bulk + .fu-bulk { margin-top: 6px; }
+.card > .fu-bulk + .fu-list { margin-top: var(--s3); }

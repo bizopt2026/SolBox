@@ -229,8 +229,8 @@ def test_list_tools_narrow_disclosure_and_indicator(user_client, db):
     db.add(Solution(name="가", origin_type="intake"))
     db.commit()
     html = user_client.get("/solutions").text
-    assert '<details class="tool-more">' in html and "걸러 보기·정렬" in html and 'class="more-dot"' not in html
-    assert html.count('class="sortbar') == 1 and html.count('class="origin-tools') == 1  # UX 개선(2026-11-26): 모든 폭에서 펼침 하나
+    assert '<details class="tool-more">' in html and "걸러 보기<span class=\"sort-narrow-label\">·정렬</span>" in html and 'class="more-dot"' not in html
+    assert html.count('class="sortbar') == 2 and html.count('class="origin-tools') == 1  # 정렬은 넓은 화면용(도구줄)·좁은 화면용(펼침 안) 두 벌 (재비평 F17)
     html = user_client.get("/solutions?origin=intake&sort=recent").text
     assert 'data-active="2" open' in html and 'aria-label="적용 중 2개"' in html  # 걸러 보기가 켜져 있으면 펼친 채로
     css = user_client.get("/static/app.css").text
@@ -382,7 +382,7 @@ def test_intake_review_redo_is_collapsed_disclosure(user_client, db, settings):
 def test_account_save_bars_inside_their_cards(user_client):
     page = user_client.get("/account").text
     for form in re.findall(r'<form method="post" action="/account/(?:contact|password)".*?</form>', page, re.S):
-        assert form.count("취소") == 1
+        assert form.count("취소") == 0 and form.count('class="primary"') <= 1  # 취소(홈으로)는 두지 않고 주 버튼은 하나 (재비평 F14)
         assert re.search(r'<div class="row savebar static">.*?</div>\s*</section>', form, re.S)
 
 

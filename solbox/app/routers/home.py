@@ -225,6 +225,10 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
     fresh_install = is_fresh_install(db)
     shown_fu = follow_ups[:FOLLOW_UP_SHOWN]
     unowned = [f["id"] for f in shown_fu if f["owner_user_id"] is None and not (f["owner"] or "").strip()]
+    from app.activity_rows import owner_matches_name
+
+    # 담당 글이 내 이름인데 계정과 이어지지 않은 줄 (재비평 F3: "담당 김관리"인데 "내 할 일 0"이라 헷갈렸다) — 한 번에 잇기를 권한다
+    same_name = [f["id"] for f in shown_fu if f["owner_user_id"] is None and (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
     work = my_work(db, user, upcoming_follow_ups(db, now) if mine_only else follow_ups, stale_opportunities(db, user, now, "mine") if view != "mine" else stale,
                    intake["ready_count"], now)
     return render(
@@ -237,7 +241,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
         transcriber_ready=transcribe.get(request.app.state.settings).available(),
         flow=flow, opp=opp, stale=stale, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
         toggled=fu_lib.toggled_notice(db, fu_toggled) if fu_toggled else None,
-        work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned,
+        work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned, same_name=same_name,
     )
 
 
