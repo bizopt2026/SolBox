@@ -16,8 +16,8 @@
 {% set t = dash.tiles %}
 {% macro amt(v) %}{{ money.format_amount(v) if v else "0" }}{% endmacro %}
 
-{# AI 브리핑 카드 자리: 뒤 과제(AI 업셀링 브리핑)가 이 자리를 채운다. #}
-<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑"></section>
+{# AI 브리핑 카드: 가져온 적이 없으면 비어 있어 숨는다 (:empty) #}
+<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% if imp %}{% include "dept_opps/_briefing.html" %}{% endif %}</section>
 
 <div class="stat-tiles dept-tiles">
   <a class="stat-tile" href="{{ t.open.url }}"><small>영업중</small><strong>{{ t.open.count }}건</strong><span class="muted">{{ amt(t.open.amount) }}</span></a>

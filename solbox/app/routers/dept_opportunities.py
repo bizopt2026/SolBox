@@ -20,7 +20,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.intake import clean_name, write_upload
 from app.main import render
-from app.models import Customer, DeptOpportunity, DeptOpportunityImport, Solution, User
+from app.models import AIJob, Customer, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
 
@@ -41,9 +41,49 @@ def _today() -> date:
 @router.get("")
 def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
     """대시보드 (입구). 영업중·엑셀에 있는 건만 한 번 읽어 묶는다 (`app/dept_opp_stats.py`).
-    `?imp=<가져오기 번호>` 는 그 가져오기의 브리핑을 보려는 값이다 (브리핑 카드는 뒤 과제가 채운다: 지금은 받기만 한다)."""
+    `?imp=<가져오기 번호>` 는 그 가져오기의 브리핑을 보려는 값이다 (없는 번호면 마지막 가져오기)."""
     imp_id = parse_id(request.query_params.get("imp", ""))
-    return render(request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today()), imp_id=imp_id, money=money)
+    imp = (db.get(DeptOpportunityImport, imp_id) if imp_id is not None else None) or dept_opps.latest_import(db)
+    job = db.get(AIJob, imp.briefing_job_id) if imp is not None and imp.briefing_job_id else None
+    running = job is not None and job.status in ontology.JOB_ACTIVE
+    return render(
+        request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today()), imp_id=imp_id, money=money,
+        imp=imp, brief=dept_opps.briefing_view(db, imp) if imp is not None else None, brief_job=job, brief_running=running,
+        position=queue_position(db, job) if running else 0, next=f"/dept-opportunities?imp={imp.id}" if imp is not None else "",
+        can_watch=running and (user.role == "admin" or job.requester_id == user.id),
+    )
+
+
+def _imp(db: Session, imp_id: int) -> DeptOpportunityImport:
+    imp = db.get(DeptOpportunityImport, imp_id)
+    if imp is None:
+        raise HTTPException(404)
+    return imp
+
+
+# ---- AI ③ 가져오기 뒤 브리핑: 다시 만들기·"AI 추천으로 담기" ----
+@router.post("/imports/{imp_id}/briefing", dependencies=[Depends(require_ai_on)])
+def briefing_again(imp_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """대시보드 카드의 "만들기"·"다시 만들기". 진행 중이면 새 작업을 넣지 않고, 재료가 없으면 알린다."""
+    imp = _imp(db, imp_id)
+    url = f"/dept-opportunities?imp={imp.id}"
+    job = db.get(AIJob, imp.briefing_job_id) if imp.briefing_job_id else None
+    if job is not None and job.status in ontology.JOB_ACTIVE:
+        return notices.redirect(url, "busy")
+    if dept_opps.start_briefing(db, imp, user.id) is None:
+        return notices.redirect(url, "dept_briefing_none")
+    return notices.redirect(url, "dept_briefing_started")
+
+
+@router.post("/imports/{imp_id}/picks/{n}/draft")
+def briefing_pick_draft(imp_id: int, n: int, db: Session = Depends(get_db)):
+    """"AI 추천으로 담기": 브리핑 pick 의 솔루션들을 그 건의 AI 추천 초안에 덧붙인다 (후보는 만들지 않는다. 반영은 ①과 같다)."""
+    imp = _imp(db, imp_id)
+    res = dept_opps.draft_pick(db, imp, n)
+    if res is None:
+        raise HTTPException(404)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities?imp={imp.id}", "dept_pick_drafted" if res[1] else "dept_suggestion_gone")
 
 
 # ---- 가져오기 ----
@@ -88,7 +128,8 @@ def import_excel(
             pass
     finally:
         tmp.unlink(missing_ok=True)
-    return once.done(notices.redirect("/dept-opportunities", "dept_import.done"))
+    job = dept_opps.start_briefing(db, imp, admin.id)  # 가져오기가 끝난 뒤에 넣는다 (AI 꺼짐·재료 없음이면 None)
+    return once.done(notices.redirect("/dept-opportunities", "dept_import.done" if job else "dept_import.done_noai"))
 
 
 # ---- 목록 ----

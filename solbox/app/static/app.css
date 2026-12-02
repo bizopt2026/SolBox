@@ -1829,6 +1829,15 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .dept-tiles a.stat-tile { color: inherit; text-decoration: none; }
 .dept-tiles a.stat-tile:hover { border-color: var(--brand); }
 .dept-brief:empty { display: none; }
+.dept-brief-summary { margin: 0 0 var(--s3); }
+.dept-brief-picks { list-style: none; margin: 0 0 var(--s3); padding: 0; }
+.dept-brief-picks li { display: grid; gap: 4px; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.dept-brief-picks li p { margin: 0; }
+.dept-brief-main a { overflow-wrap: anywhere; }
+.dept-brief-main .muted { margin-left: 6px; font-size: var(--fs-small); }
+.dept-brief-sols { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.dept-brief-watch-title { margin: 0 0 var(--s2); font-size: 14px; }
+.dept-brief-watch { margin: 0; padding-left: 1.2em; }
 .card-title { margin: 0 0 var(--s3); font-size: 16px; }
 .card-title .muted { font-size: var(--fs-small); font-weight: 400; margin-left: 6px; }
 .dept-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }

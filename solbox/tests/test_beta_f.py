@@ -319,6 +319,7 @@ F8_URLS = {
     "/opportunities/analysis/ai": "/opportunities/analysis/ai", "/bms/{bm_id}/ideas": "/bms/1/ideas",
     "/dept-opportunities/{dept_id}/ai": "/dept-opportunities/1/ai", "/dept-opportunities/ai-batch": "/dept-opportunities/ai-batch",
     "/solutions/{solution_id}/dept-search": "/solutions/1/dept-search",
+    "/dept-opportunities/imports/{imp_id}/briefing": "/dept-opportunities/imports/1/briefing",
     "/cowork/{code}/{target_id}/threads": "/cowork/initiative/1/threads", "/cowork/threads/{thread_id}/messages": "/cowork/threads/1/messages",
     "/cowork/threads/{thread_id}/retry": "/cowork/threads/1/retry", "/alignment/{code}/{target_id}/check": "/alignment/initiative/1/check",
     "/opportunities/{opportunity_id}/ai/review": "/opportunities/1/ai/review",

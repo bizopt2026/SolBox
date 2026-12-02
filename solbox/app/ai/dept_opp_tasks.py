@@ -1,4 +1,4 @@
-"""사업부 영업기회 AI ① 건별 솔루션 매칭 (작업 `dept_opp_upsell`). 도구 없이 프롬프트에 담은 재료만 쓴다.
+"""사업부 영업기회 AI ① 건별 솔루션 매칭 (작업 `dept_opp_upsell`)·② 역방향 찾기·③ 가져오기 뒤 브리핑. 도구 없이 프롬프트에 담은 재료만 쓴다.
 영업기회 이름·발주처·비고와 솔루션 소개는 신뢰할 수 없는 글이라 `<<<DATA … DATA>>>` 로 감싼다. 결과는 초안(`ai_suggestions`)이다."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app import dept_opps, ontology
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
-from app.models import DeptOppSolution, DeptOpportunity, Solution
+from app.models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution
 
 
 class UpsellOut(BaseModel):
@@ -95,3 +95,46 @@ def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Sett
 
 
 HANDLERS[dept_opps.REVERSE_KIND] = _for_solution
+
+
+class BriefingOut(BaseModel):
+    summary: str = ""
+    picks: list[Any] = []  # 모양이 어긋난 항목은 dept_opps.clean_briefing 이 버린다
+    watch: list[Any] = []
+
+
+NO_BRIEFING_SUMMARY = "AI 브리핑 요약이 비어 있습니다."
+
+
+def _briefing(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
+    """AI ③ 가져오기 뒤 브리핑: 결과는 `DeptOpportunityImport.briefing`. 가져오기에 적힌 작업 번호가 이 작업일 때만 쓴다 (다시 만들기가 걸렸으면 옛 작업은 버린다)."""
+    job_id = input.get("_job_id")
+    imp_id = input.get("import_id")
+    imp = db.get(DeptOpportunityImport, imp_id) if isinstance(imp_id, int) and not isinstance(imp_id, bool) else None
+    if imp is None or imp.briefing_job_id != job_id:
+        return "superseded"
+    rows = dept_opps.briefing_material(db, imp)
+    if not rows:
+        raise ClaudeError("bad_output", dept_opps.NO_BRIEFING_MATERIAL)
+    sols = dept_opps.solution_material(db)
+    if not sols:
+        raise ClaudeError("bad_output", dept_opps.NO_SOLUTIONS)
+    prompt = load_prompt(
+        "dept_opp_briefing", opportunities=dept_opps.fence(dept_opps.briefing_text(rows)), solutions=dept_opps.fence(dept_opps.material_text(sols)),
+        max_picks=str(dept_opps.BRIEFING_PICKS_MAX), max_watch=str(dept_opps.BRIEFING_WATCH_MAX),
+    )
+    opp_ids, sent_solutions = {d.id for d, _ in rows}, {s.id for s in sols}
+    out = run_json(db, runner, prompt, BriefingOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
+    db.refresh(imp)  # 실행 중 다시 만들기가 걸렸을 수 있다
+    if imp.briefing_job_id != job_id:
+        return "superseded"
+    ok = set(db.scalars(select(Solution.id).where(Solution.id.in_(sent_solutions), Solution.stage != ontology.STAGE_HOLD)))  # 지금도 보류가 아닌 것
+    cleaned = dept_opps.clean_briefing(out.summary, out.picks, out.watch, opp_ids=opp_ids, solution_ids=ok)
+    if cleaned is None:
+        raise ClaudeError("bad_output", NO_BRIEFING_SUMMARY)
+    imp.briefing, imp.briefing_error = cleaned, ""
+    db.commit()
+    return "ok"
+
+
+HANDLERS[dept_opps.BRIEFING_KIND] = _briefing

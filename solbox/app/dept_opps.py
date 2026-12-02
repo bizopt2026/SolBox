@@ -12,9 +12,9 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import Select, and_, exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from . import aliases, guards, ontology
+from . import aliases, guards, money, ontology
 from .ai.tasks import normalize_name
 from .models import AIJob, Customer, DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, activity_dept_opportunities
 from .search import like_pattern
@@ -664,3 +664,140 @@ def start_reverse(db: Session, solution_id: int, user_id: int | None) -> AIJob:
     db.add(job)
     db.commit()
     return job
+
+
+# ---- AI ③ 가져오기 뒤 업셀링 브리핑 (`dept_opp_briefing`): 결과는 가져오기 기록의 `briefing` ----
+BRIEFING_KIND = "dept_opp_briefing"
+BRIEFING_MATERIAL_MAX = 150  # 보내는 영업기회 상한 (금액 큰 순)
+BRIEFING_PICKS_MAX = 5
+BRIEFING_WATCH_MAX = 3
+BRIEFING_SOLUTIONS_MAX = 3  # pick 하나의 솔루션 수 상한
+NO_BRIEFING_MATERIAL = "브리핑할 건이 없습니다 (이번 가져오기에서 새로 생기거나 금액·상태·예상수주일이 바뀐 영업중 건이 없어요)."
+BRIEFING_FIELD_NAMES = {"amount": "금액", "status_bucket": "상태", "expected_date": "예상수주일"}
+
+
+def briefing_material(db: Session, imp: DeptOpportunityImport) -> list[tuple[DeptOpportunity, dict | None]]:
+    """브리핑 재료: 그 가져오기의 `changes` 중 새 건(`None`)과 바뀐 칸이 있는 건(`{칸: [이전, 지금]}`)인 영업중 건, 금액 큰 순 최대 150건."""
+    by_id: dict[int, dict | None] = {}
+    for ch in imp.changes or []:
+        if not isinstance(ch, dict) or not isinstance(ch.get("id"), int):
+            continue
+        if ch.get("new"):
+            by_id[ch["id"]] = None
+        elif isinstance(ch.get("fields"), dict) and ch["fields"]:
+            by_id[ch["id"]] = ch["fields"]
+    if not by_id:
+        return []
+    D = DeptOpportunity
+    stmt = select(D).where(D.id.in_(by_id), D.status_bucket == "open", D.active.is_(True))
+    rows = db.scalars(stmt.order_by(D.amount.is_(None), D.amount.desc(), D.id).limit(BRIEFING_MATERIAL_MAX).options(selectinload(D.candidates).selectinload(DeptOppSolution.solution)))
+    return [(d, by_id[d.id]) for d in rows]
+
+
+def _change_value(field: str, v) -> str:
+    if v in (None, ""):
+        return "없음"
+    if field == "amount" and isinstance(v, int) and not isinstance(v, bool):
+        return money.format_amount(v)
+    if field == "status_bucket":
+        return ontology.DEPT_OPP_BUCKETS.get(v, str(v))
+    return str(v)
+
+
+def briefing_text(rows) -> str:
+    """영업기회 재료 글: 줄마다 "번호 N: 이름 / 발주처 / 사업분류 / 소관부서 / 금액 / 예상수주일 / 신규|바뀐 칸 / 후보 있음"."""
+    lines = []
+    for d, ch in rows:
+        parts = [f"번호 {d.id}: {_line(d.name, 120) or '(이름 없음)'}", f"발주처 {_line(d.client, 60) or '-'}", f"사업분류 {_line(d.category, 30) or '-'}",
+                 f"소관부서 {_line(d.dept, 30) or '-'}", f"금액 {money.format_amount(d.amount) or '-'}",
+                 f"예상수주일 {d.expected_date.isoformat() if d.expected_date else '-'}"]
+        if ch is None:
+            parts.append("신규")
+        else:
+            parts.append("바뀜 " + ", ".join(f"{BRIEFING_FIELD_NAMES.get(f, f)}: {_change_value(f, a[0])} → {_change_value(f, a[1])}"
+                                          for f, a in ch.items() if isinstance(a, (list, tuple)) and len(a) == 2))
+        if d.candidates:
+            parts.append("후보 있음: " + ", ".join(_line(c.solution.name, 40) for c in d.candidates))
+        lines.append(" / ".join(parts))
+    return "\n".join(lines)
+
+
+def start_briefing(db: Session, imp: DeptOpportunityImport, user_id: int | None) -> AIJob | None:
+    """브리핑 작업을 넣고 가져오기에 작업 번호를 적는다 (처리기는 이 번호가 그대로일 때만 결과를 쓴다). 이전 결과는 비운다.
+    AI 가 꺼져 있거나(요청 세션의 `ai_off`) 재료(바뀐 건·솔루션)가 없으면 작업 없이 None."""
+    if db.info.get("ai_off") or not briefing_material(db, imp) or not solution_material(db):
+        return None
+    job = AIJob(kind=BRIEFING_KIND, input={"import_id": imp.id}, requester_id=user_id, priority=0, status="pending")
+    db.add(job)
+    db.flush()
+    imp.briefing_job_id, imp.briefing, imp.briefing_error = job.id, None, ""
+    db.commit()
+    return job
+
+
+def clean_briefing(summary, picks, watch, *, opp_ids: set[int], solution_ids: set[int]) -> dict | None:
+    """AI 결과를 다듬는다: pick 은 보낸 영업기회·보낸 솔루션 번호만(솔루션이 하나도 안 남으면 pick 을 버린다), 영업기회마다 하나, 최대 5개. watch 는 글 최대 3줄.
+    요약이 비면 None (쓸 수 없는 결과)."""
+    text = _line(summary if isinstance(summary, str) else "", 600)
+    if not text:
+        return None
+    out_picks: list[dict] = []
+    for p in picks or []:
+        if len(out_picks) >= BRIEFING_PICKS_MAX:
+            break
+        if not isinstance(p, dict):
+            continue
+        oid = _as_id(p.get("dept_opportunity_id"))
+        if oid not in opp_ids or any(x["dept_opportunity_id"] == oid for x in out_picks):
+            continue
+        sids: list[int] = []
+        for v in p.get("solution_ids") or []:
+            sid = _as_id(v)
+            if sid in solution_ids and sid not in sids and len(sids) < BRIEFING_SOLUTIONS_MAX:
+                sids.append(sid)
+        if not sids:
+            continue
+        conf = p.get("confidence")
+        out_picks.append({"dept_opportunity_id": oid, "solution_ids": sids, "approach": _line(str(p.get("approach") or ""), 200),
+                          "reason": _line(str(p.get("reason") or ""), 300), "confidence": conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low"})
+    lines = [_line(w, 200) for w in (watch or []) if isinstance(w, str)]
+    return {"summary": text, "picks": out_picks, "watch": [w for w in lines if w][:BRIEFING_WATCH_MAX]}
+
+
+def briefing_view(db: Session, imp: DeptOpportunityImport) -> dict | None:
+    """대시보드 카드에 보일 결과: pick 마다 영업기회와 지금도 쓸 수 있는(지워지거나 보류가 되지 않은) 솔루션을 붙인다. 번호 `n` 은 저장된 pick 의 순서."""
+    br = imp.briefing
+    if not isinstance(br, dict):
+        return None
+    picks = [p for p in br.get("picks") or [] if isinstance(p, dict)]
+    opps = {d.id: d for d in db.scalars(select(DeptOpportunity).where(DeptOpportunity.id.in_([p.get("dept_opportunity_id") for p in picks])))} if picks else {}
+    sids = {s for p in picks for s in p.get("solution_ids") or []}
+    sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(sids), Solution.stage != ontology.STAGE_HOLD))} if sids else {}
+    shown = []
+    for n, p in enumerate(picks):
+        d = opps.get(p.get("dept_opportunity_id"))
+        if d is not None:
+            shown.append({**p, "n": n, "opp": d, "solutions": [sols[s] for s in p.get("solution_ids") or [] if s in sols]})
+    return {"summary": br.get("summary") or "", "picks": shown, "watch": [w for w in br.get("watch") or [] if isinstance(w, str)]}
+
+
+def draft_pick(db: Session, imp: DeptOpportunityImport, n: int) -> tuple[DeptOpportunity, int] | None:
+    """브리핑 pick `n` 의 솔루션들을 그 건의 초안에 덧붙인다(같은 솔루션은 바꾼다, `put_suggestion`; 후보는 만들지 않는다, 커밋은 부른 쪽).
+    이미 후보인 솔루션·지워졌거나 보류가 된 솔루션은 뺀다. pick 이나 건이 없으면 None, 넣은 솔루션 수가 두 번째 값."""
+    picks = imp.briefing.get("picks") if isinstance(imp.briefing, dict) else None
+    if not isinstance(picks, list) or not 0 <= n < len(picks) or not isinstance(picks[n], dict):
+        return None
+    pick = picks[n]
+    d = db.get(DeptOpportunity, pick.get("dept_opportunity_id")) if isinstance(pick.get("dept_opportunity_id"), int) else None
+    if d is None:
+        return None
+    taken = {c.solution_id for c in d.candidates}
+    ids = [s for s in pick.get("solution_ids") or [] if isinstance(s, int) and s not in taken]
+    ok = set(db.scalars(select(Solution.id).where(Solution.id.in_(ids), Solution.stage != ontology.STAGE_HOLD))) if ids else set()
+    count = 0
+    conf = pick.get("confidence")
+    for sid in ids:
+        if sid in ok:
+            put_suggestion(d, sid, _line(str(pick.get("reason") or ""), 300), conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low")
+            count += 1
+    return d, count
