@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import detail_head, meta_card %}
 {% from "_related.html" import related_card %}
+{% from "_followups.html" import fu_item %}
 {% block title %}{{ activity.title or "활동 기록" }}{% endblock %}
 {% block content %}
 {% set title = activity.title or "(제목 없음)" %}
@@ -26,19 +27,7 @@
       <div class="card-head"><h2>{{ ont.prop("activity", "follow_ups") }}{% if activity.follow_ups %}<span class="count">{{ activity.follow_ups | length }}건</span>{% endif %}</h2></div>
       {% if activity.follow_ups %}
       <ul class="fu-list">
-        {% for fu in activity.follow_ups %}
-        <li class="fu{{ ' is-done' if fu.done }}">
-          <form method="post" action="/follow-ups/{{ fu.id }}/toggle">
-            <button type="submit" class="check{{ ' on' if fu.done }}" role="checkbox" aria-checked="{{ 'true' if fu.done else 'false' }}" aria-label="{{ '다시 남은 일로 표시' if fu.done else '완료로 표시' }}" title="{{ '다시 남은 일로 표시' if fu.done else '완료로 표시' }}"></button>
-          </form>
-          <div class="fu-body">
-            <span class="fu-task">{{ fu.task }}</span>
-            {% if fu.owner or fu.due %}<small class="fu-src">{% if fu.owner %}담당 {{ fu.owner }}{% endif %}{% if fu.owner and fu.due %} · {% endif %}{% if fu.due %}기한 <time datetime="{{ fu.due.isoformat() }}">{{ kdate(fu.due) }}</time>{% endif %}</small>{% endif %}
-          </div>
-          {% if not fu.done and fu.owner_user_id is none %}<form method="post" action="/follow-ups/{{ fu.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 할 일로</button></form>{% endif %}
-          <span class="muted fu-state">{{ "완료" if fu.done else "진행" }}</span>
-        </li>
-        {% endfor %}
+        {% for f in fu_rows %}{{ fu_item(f, show_source=false) }}{% endfor %}
       </ul>
       {% else %}<p class="muted">후속 조치가 없어요.</p>{% endif %}
     </section>

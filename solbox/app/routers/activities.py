@@ -308,9 +308,25 @@ def new_form(request: Request, user: User = Depends(require_user), db: Session =
         values = blank_values()
         values["selected"].update(selected)
         return _form_page(request, db, values)
+    return _memo_page(request, db, selected)
+
+
+MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 많으면 칸을 직접 채우기에서 찾는다)
+
+
+def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None) -> Response:
+    """메모 화면(`activities/new.html`): 미리 고른 연결 칩 + 고객을 아직 고르지 않았으면 "고객(선택)" 칸 (UX 2026-12-02 F10: 현장 메모가
+    어느 고객에 붙는지 보이게, AI 가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
     chips = prefill_chips(db, selected)
     manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
-    return render(request, "activities/new.html", error=None, raw_text="", chips=chips, manual_url=manual)
+    customer_options = None
+    if not any(c["param"] == "customer_id" for c in chips):
+        rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
+        if rows:
+            customer_options = [("", "고르지 않음 (AI 정리가 찾아요)")] + [(cid, name) for cid, name in rows]
+    kw = {"flash": flash} if flash is not None else {}
+    return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
+                  customer_options=customer_options, **kw)
 
 
 @router.post("/raw")
@@ -322,7 +338,7 @@ def save_raw(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return render(request, "activities/new.html", status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
     activity = Activity(
         kind=ontology.ACTIVITY_KIND_DEFAULT, date=date.today(), title=first_line(text), raw_text=text, summary_md="",
         created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL,
@@ -403,10 +419,7 @@ def _draft_ai_off(request: Request, exc) -> Response:
         return None  # 쓴 글이 없으면 보통의 돌려보내기
     pre = {param: exc.first(param) for param in ontology.ACTIVITY_PREFILL}
     with request.app.state.session_factory() as db:
-        chips = prefill_chips(db, prefill_from(db, pre))
-    manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
-    return render(request, "activities/new.html", status_code=409, error=None, raw_text=exc.first("raw_text"), chips=chips, manual_url=manual,
-                  flash=notices.inline("ai_off", "/activities/new"))
+        return _memo_page(request, db, prefill_from(db, pre), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"))
 
 
 @router.post("/draft", dependencies=[Depends(require_ai_on)])
@@ -418,7 +431,7 @@ def start_draft(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return render(request, "activities/new.html", status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
     prefill = prefill_from(db, pre)
     job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {})}, user.id)
     return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
@@ -509,7 +522,8 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
         for o in db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(open_customers), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
                             .order_by(Opportunity.updated_at.desc(), Opportunity.id.desc())):
             attach.setdefault(o.customer_id, o)
-    return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals,
+    fu_rows = fu_lib.rows(db, [(fu, a) for fu in a.follow_ups], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
+    return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 

@@ -17,7 +17,7 @@ def nloc_s(url: str) -> str:
 
 def test_known_codes_have_korean_text_and_tone():
     assert notices.lookup("saved").text == "저장했어요."
-    assert notices.lookup("deleted").text == "삭제했어요."
+    assert notices.lookup("deleted").text.startswith("삭제했어요.")
     for code, n in notices.NOTICES.items():
         assert n.tone in ("ok", "warn", "error") and n.text, code
 

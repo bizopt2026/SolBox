@@ -592,12 +592,18 @@ def update_status(admin: User = Depends(require_admin)):
 
 @router.get("/deletions")
 def deletions_page(request: Request, type: str = "", q: str = "", page: str = "1", admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """지운 기록의 흔적: 종류 탭·이름 검색, 최신이 위. 칸 값은 줄마다 접어 둔다."""
+    return deletions_view(request, db, type, q, page)
+
+
+def deletions_view(request: Request, db: Session, type: str, q: str, page: str, mine: User | None = None):
+    """지운 기록의 흔적: 종류 탭·이름 검색, 최신이 위. 칸 값은 줄마다 접어 둔다. `mine` 이면 그 사람이 지운 것만 (내 정보 › 내가 지운 기록, UX 2026-12-02 F20)."""
     from app.models import DeletionLog
     from app.routers._common import paginate
     from app.search import like_pattern
 
     stmt = select(DeletionLog)
+    if mine is not None:
+        stmt = stmt.where(DeletionLog.deleted_by_id == mine.id)
     if q.strip():
         stmt = stmt.where(DeletionLog.name.like(like_pattern(q.strip()), escape="\\"))
     counts = dict(db.execute(stmt.with_only_columns(DeletionLog.target_type, func.count()).group_by(DeletionLog.target_type)).all())
@@ -608,5 +614,6 @@ def deletions_page(request: Request, type: str = "", q: str = "", page: str = "1
     tabs = ui.seg_tabs(request, "type", [(c, ontology.TYPES[c].label) for c in ontology.DELETION_TRACKED if counts.get(c)], counts, type_now, sum(counts.values()))
     pg = paginate(rows, page)
     users = {u.id: u.name or u.username for u in db.query(User).all()}
-    return render(request, "admin/deletions.html", pg=pg, tabs=tabs, q=q.strip(), type_now=type_now, users=users)
+    return render(request, "admin/deletions.html", pg=pg, tabs=tabs, q=q.strip(), type_now=type_now, users=users, mine=mine is not None,
+                  base_url="/account/deletions" if mine is not None else "/admin/deletions")
 

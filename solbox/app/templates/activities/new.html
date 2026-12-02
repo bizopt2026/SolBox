@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, text_field, filepick, form_token, ai_note, ai_attrs %}
+{% from "_macros.html" import page_header, text_field, select_field, filepick, form_token, ai_note, ai_attrs %}
 {% block title %}활동 기록 등록{% endblock %}
 {% block content %}
 {% set aig = ai_gate() %}
@@ -13,6 +13,7 @@
   <section class="card">
     <div class="fgrid">
       {{ text_field("메모", "raw_text", raw_text, rows=16, help="미팅·통화 메모를 붙여 넣으세요. 한글 약 30만 자까지 쓸 수 있고, 더 긴 녹취록은 .txt 파일로 올려 주세요.", error=error) }}
+      {% if customer_options %}{{ select_field("고객 (선택)", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI 가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}{% endif %}
       <div class="fld wide"><label for="f-memo_file">텍스트 파일</label>{{ filepick("memo_file", id="f-memo_file", accept=".txt,.md", describedby="h-memo_file") }}<p class="help" id="h-memo_file">.txt, .md 파일만 올릴 수 있어요. 메모 칸의 글과 파일 내용이 이어 붙어요.</p></div>
     </div>
     {# 다른 길 안내는 노란 알림 대신 카드 밑 한 줄 (휴대폰에서 메모 칸이 첫 화면에 보이게, UX 1순위 2026-11-27) #}

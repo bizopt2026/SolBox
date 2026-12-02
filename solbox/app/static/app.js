@@ -119,13 +119,36 @@
     filter.addEventListener("keydown", function (e) {
       if (e.key === "Enter") e.preventDefault(); // 걸러 보기에서 Enter 로 폼이 저장되지 않게
     });
-    filter.addEventListener("input", function () {
+    // 항목이 많으면 "찾아서 고르기" (UX 2026-12-02 F11): 빈 검색일 때는 고른 것만 보이고, 이름을 치면 맞는 것이 나온다. "모두 보기"로 전부 펼친다.
+    // 스크립트가 없으면 예전처럼 모든 체크 상자가 보인다
+    var showAll = false;
+    var hint = document.createElement("p");
+    hint.className = "picker-hint muted";
+    var allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "linklike";
+    allBtn.addEventListener("click", function () { showAll = !showAll; apply(); });
+    var list = box.querySelector(".picker-list");
+    list.insertAdjacentElement("afterend", hint);
+    var apply = function () {
       var q = filter.value.trim().toLowerCase();
+      var shown = 0;
       items.forEach(function (l) {
         var name = l.querySelector(".pname");
-        l.hidden = q !== "" && (name ? name.textContent : l.textContent).toLowerCase().indexOf(q) < 0;
+        var input = l.querySelector("input");
+        var hit = (name ? name.textContent : l.textContent).toLowerCase().indexOf(q) >= 0;
+        l.hidden = q !== "" ? !hit : !(showAll || (input && input.checked));
+        if (!l.hidden) shown++;
       });
-    });
+      list.hidden = shown === 0;
+      hint.textContent = q !== "" ? (shown ? "" : "맞는 이름이 없어요. ") : (showAll ? "" : "이름을 입력해 찾아요 (전체 " + items.length + "개). ");
+      allBtn.textContent = showAll ? "고른 것만 보기" : "모두 보기";
+      if (q === "") hint.appendChild(allBtn);
+    };
+    filter.placeholder = "이름을 입력해 찾기";
+    filter.addEventListener("input", apply);
+    box.addEventListener("change", function () { if (filter.value.trim() === "" && !showAll) apply(); });
+    apply();
   });
 
   // 제안 상세: 주소 조각의 구역을 펼친다

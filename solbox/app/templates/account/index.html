@@ -13,7 +13,7 @@
       <dt>아이디</dt><dd>{{ user.username }}</dd>
       <dt>권한</dt><dd>{{ ont.USER_ROLES.get(user.role, user.role) }}</dd>
     </dl>
-    <p class="help muted">이름과 권한은 관리자가 바꿔요.</p>
+    <p class="help muted">이름과 권한은 관리자가 바꿔요. 내가 지운 기록은 <a href="/account/deletions">내가 지운 기록</a>에서 볼 수 있어요.</p>
   </section>
   <form method="post" action="/account/contact" class="stack">
     <section class="card stack">

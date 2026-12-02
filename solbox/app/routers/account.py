@@ -8,7 +8,7 @@ from app import notices
 from app.db import get_db
 from app.main import render
 from app.models import User
-from app.security import PASSWORD_RULE, current_user, hash_password, password_problem, password_version, verify_password
+from app.security import PASSWORD_RULE, current_user, require_user, hash_password, password_problem, password_version, verify_password
 
 router = APIRouter(prefix="/account")
 
@@ -28,6 +28,14 @@ def account_page(request: Request, user: User = Depends(current_user)):
 
 
 MAX_CONTACT = 200
+
+
+@router.get("/deletions")
+def my_deletions(request: Request, type: str = "", q: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """내가 지운 기록 (UX 2026-12-02 F20): 지운 뒤에도 무엇을 지웠는지 직접 확인한다. 되살리기는 관리자에게 (백업에서 복원)."""
+    from app.routers.admin import deletions_view
+
+    return deletions_view(request, db, type, q, page, mine=user)
 
 
 @router.post("/contact")

@@ -2,9 +2,10 @@
 {% from "_macros.html" import page_header, seg, empty_list, pager %}
 {% block title %}삭제 기록{% endblock %}
 {% block content %}
-{% call page_header("삭제 기록", crumbs=[("관리", none), ("삭제 기록", none)], sub="지운 기록의 이름과 그때의 칸 값이에요. 참고용이며 되살리지는 않아요 (되살리려면 백업에서 복원).", count=pg.total ~ "건") %}{% endcall %}
+{% if mine %}{% call page_header("내가 지운 기록", crumbs=[("내 정보", "/account"), ("내가 지운 기록", none)], sub="내가 지운 기록의 이름과 그때의 칸 값이에요. 되살려야 하면 관리자에게 알려 주세요 (백업에서 복원해요).", count=pg.total ~ "건") %}{% endcall %}
+{% else %}{% call page_header("삭제 기록", crumbs=[("관리", none), ("삭제 기록", none)], sub="지운 기록의 이름과 그때의 칸 값이에요. 참고용이며 되살리지는 않아요 (되살리려면 백업에서 복원).", count=pg.total ~ "건") %}{% endcall %}{% endif %}
 <div class="tools">{{ seg(tabs, "종류") }}
-  <form method="get" action="/admin/deletions" role="search" aria-label="이름으로 찾기" class="kind-filter">
+  <form method="get" action="{{ base_url }}" role="search" aria-label="이름으로 찾기" class="kind-filter">
     {% if type_now %}<input type="hidden" name="type" value="{{ type_now }}">{% endif %}
     <input type="search" name="q" value="{{ q }}" placeholder="이름으로 찾기" aria-label="이름으로 찾기">
     <button type="submit" class="small">찾기</button>
@@ -27,5 +28,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or type_now, "지운 기록이 없어요.", clear_url="/admin/deletions") }}{% endif %}
+{% else %}{{ empty_list(q or type_now, "지운 기록이 없어요.", clear_url=base_url) }}{% endif %}
 {% endblock %}
