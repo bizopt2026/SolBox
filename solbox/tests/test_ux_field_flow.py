@@ -141,3 +141,20 @@ def test_stage_jump_asks_and_change_offers_undo(user_client, db):
     undo = user_client.get(loc).text.split('class="stage-undo"')[1].split("</form>")[0]
     assert 'name="stage" value="intake"' in undo and "되돌리기" in undo
     assert 'class="stage-undo"' not in user_client.get(f"/solutions/{s.id}?prev=intake").text, "알림이 없으면(옛 주소) 되돌리기도 없다"
+
+
+# ---- 4차 개선 1: 작고 확실한 것 ----
+
+def test_login_failure_keeps_username_and_focuses_password(client):
+    r = client.post("/login", data={"username": "nobody", "password": "x"})
+    assert r.status_code == 401 and 'name="username" value="nobody"' in r.text
+    assert 'name="password" autocomplete="current-password" required autofocus' in r.text
+
+
+def test_need_customer_prefills_the_single_linked_customer(user_client, db):
+    c = Customer(name="가람")
+    db.add(c)
+    db.commit()
+    page = user_client.get(f"/activities/new?manual=1&customer_id={c.id}").text
+    rows = page.split('id="ds-rows"')[1].split("</datalist>")[0]
+    assert 'name="ds_customer" value="가람"' in rows

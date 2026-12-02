@@ -27,7 +27,7 @@ def names(objs):
     return sorted(getattr(o, "name", None) or getattr(o, "title", None) for o in objs)
 
 
-# ---- 5. 이야기했지만 아직 제안하지 않은 솔루션 (D14 = (D1 ∪ 영업기회 검토) − D2) ----
+# ---- 5. 아직 제안하지 않은 솔루션 (D14 = (D1 ∪ 영업기회 검토) − D2) ----
 
 def test_d14_is_defined_as_a_set_difference_of_existing_derived_relations():
     d = ontology.DERIVED_BY_KEY["D14"]
@@ -40,10 +40,10 @@ def test_verification_question_2_the_screen_shows_the_answer_directly(db, world,
     got = relations.path_query(db, world.c_hanbit, ["D14"])
     assert names(got) == ["스마트 조명 제어"]
     page = user_client.get(f"/customers/{world.c_hanbit.id}").text
-    card = page.split('aria-label="이야기했지만 아직 제안하지 않은 솔루션"')[1].split("</section>")[0]
+    card = page.split('aria-label="아직 제안하지 않은 솔루션"')[1].split("</section>")[0]
     assert "스마트 조명 제어" in card and "AI 공조 최적제어" not in card and "태양광 자가소비 진단" not in card
     assert f'href="/proposals/new?customer_id={world.c_hanbit.id}&amp;solution_id={world.s_light.id}"' in card and "제안 만들기" in card
-    assert "이야기했지만 아직 제안하지 않은 솔루션" not in page.split("daside")[1]  # 옆 칸에는 중복으로 나오지 않는다
+    assert "아직 제안하지 않은 솔루션" not in page.split("daside")[1]  # 옆 칸에는 중복으로 나오지 않는다
 
 
 def test_d14_includes_solutions_only_reviewed_in_opportunities(db, world):

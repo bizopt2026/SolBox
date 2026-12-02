@@ -1429,7 +1429,7 @@ DERIVED: tuple[Derived, ...] = (
     Derived("D12", "같은 회사 고객에게 한 제안 건", "partner", "proposal", ((_f("R25"), _b("R12")),)),
     Derived("D13", "같은 회사 파트너가 공급하는 솔루션", "customer", "solution", ((_b("R25"), _f("R1")),)),
     # 이 고객과 이야기했거나(활동 기록 D1) 영업기회에서 검토했지만(R27→R28) 아직 제안 건에 들어가지 않은(D2) 솔루션: 만들 제안의 후보
-    Derived("D14", "이야기했지만 아직 제안하지 않은 솔루션", "customer", "solution", (("D1",), (_b("R27"), _f("R28"))), minus=("D2",)),
+    Derived("D14", "아직 제안하지 않은 솔루션", "customer", "solution", (("D1",), (_b("R27"), _f("R28"))), minus=("D2",)),
     # 프로젝트 화면: 이 프로젝트가 된 영업기회의 제안 건 (제안 건이 프로젝트에 직접 이어지지 않았어도 영업기회를 통해 보인다), 이 프로젝트의 활동 기록에서 이야기된 솔루션과 그 솔루션의 파트너
     Derived("D15", "영업기회의 제안 건", "project", "proposal", ((_b("R30"), _b("R29")),)),
     Derived("D16", "이야기된 솔루션", "project", "solution", ((_b("R6"), _f("R4")),)),
@@ -1464,23 +1464,23 @@ class MainGroup:
     item_action: tuple[str, str] | None = None  # 항목마다 붙는 동작 (글, 주소): `{id}` 는 이 기록 번호, `{item}` 은 항목 번호
 
 
-# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
+# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 카드 머리 동작 이름은 "+ <대상> 추가" (글을 쓰는 활동 기록만 "+ 활동 기록 쓰기", 3차 비평 만들기 동사 규칙). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
 MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "customer": (  # 지금 할 것(남은 후속 조치·영업기회)이 위 (UX 2026-12-02 F8)
         MainGroup("D6"),
-        MainGroup("R27:opportunity", ("+ 영업기회 만들기", "/opportunities/new?customer_id={id}"), True),
-        MainGroup("R2:project", ("+ 프로젝트 등록", "/projects/new?customer_id={id}"), True),
-        MainGroup("R12:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={id}"), True),
+        MainGroup("R27:opportunity", ("+ 영업기회 추가", "/opportunities/new?customer_id={id}"), True),
+        MainGroup("R2:project", ("+ 프로젝트 추가", "/projects/new?customer_id={id}"), True),
+        MainGroup("R12:proposal", ("+ 제안 추가", "/proposals/new?customer_id={id}"), True),
         MainGroup("R34:proposal"),
         MainGroup("D14", None, False, ("제안 만들기", "/proposals/new?customer_id={id}&solution_id={item}")),
-        MainGroup("R10:customer_need", ("+ 니즈 추가", "/needs/new?customer_id={id}"), True),
+        MainGroup("R10:customer_need", ("+ 고객 니즈 추가", "/needs/new?customer_id={id}"), True),
     ),
     "partner": (
-        MainGroup("R1:solution", ("+ 솔루션 등록", "/solutions/new?partner_id={id}"), True),
+        MainGroup("R1:solution", ("+ 솔루션 추가", "/solutions/new?partner_id={id}"), True),
         MainGroup("R7:activity", ("+ 활동 기록 쓰기", "/activities/new?partner_id={id}"), True),
     ),
     "project": (
-        MainGroup("R13:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
+        MainGroup("R13:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?project_id={id}"), True),
         MainGroup("R30:opportunity"),
         MainGroup("D15"),
@@ -1497,14 +1497,14 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "opportunity": (
         MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
         MainGroup("R28:solution"),
-        MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
+        MainGroup("R29:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
     ),
     "solution": (
         MainGroup("R14:proposal"),
         MainGroup("R4:activity", ("+ 활동 기록 쓰기", "/activities/new?solution_id={id}"), True),
     ),
     "strategy": (
-        MainGroup("R41:initiative", ("+ 과제 만들기", "/initiatives/new?strategy_id={id}"), True),
+        MainGroup("R41:initiative", ("+ 과제 추가", "/initiatives/new?strategy_id={id}"), True),
     ),
     "initiative": (
         MainGroup("R55:bm", ("+ 신규 사업 기획", "/bm-lab/new?initiative_id={id}"), True),

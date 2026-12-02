@@ -119,12 +119,14 @@
     {% endfor %}
     <div class="gridrow ds-row">
       <input type="hidden" name="ds_id" value="">
-      <label>고객 <input name="ds_customer" list="ds-customer-list" autocomplete="off"></label>
+      {% set _picked = choices.customer | selectattr("id", "in", f.selected.get("customer", [])) | list %}{% set _one = _picked[0].name if _picked | length == 1 else "" %}
+      <label>고객 <input name="ds_customer" value="{{ _one }}" data-default="{{ _one }}" list="ds-customer-list" autocomplete="off"></label>{# 위 "연결"에서 고른 고객이 하나면 미리 채운다 (3차 비평: 고객을 다시 적었다) #}
       <label>내용 <input name="ds_content"></label>
       <label>분야 <select name="ds_field">{{ need_field_options(none) }}</select></label>
     </div>
   </div>
-  <datalist id="ds-customer-list">{% for c in choices.customer %}<option value="{{ c.name }}">{% endfor %}</datalist>
+  {# 고른 고객이 목록 맨 앞에 오게 (고르기 쉬움) #}
+  <datalist id="ds-customer-list">{% for c in _picked %}<option value="{{ c.name }}">{% endfor %}{% for c in choices.customer if c not in _picked %}<option value="{{ c.name }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="ds-rows">+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
 </section>
 

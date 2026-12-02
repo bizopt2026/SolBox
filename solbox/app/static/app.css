@@ -138,7 +138,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 /* 위쪽 줄: 전체 검색, AI 상태 */
 .top { position: sticky; top: 0; z-index: 20; box-sizing: border-box; display: flex; align-items: center; gap: var(--s3); height: var(--top-h); padding: 10px var(--s5); background: var(--surface); border-bottom: 1px solid var(--line); }
 .search { flex: 1; max-width: 460px; display: flex; align-items: center; gap: var(--s2); margin: 0; background: var(--sunken); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 14px; }
-.search:focus-within { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 3px var(--brand-soft); }
+.search:focus-within { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 1px var(--brand), 0 0 0 4px var(--brand-soft); }  /* 초점: 2px 남색 테두리가 보이게 (3차 비평: 옅은 고리만으로는 1.15:1) */
 .search input { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; background: transparent; border-radius: 0; box-shadow: none; outline: none; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search { position: relative; }
@@ -2000,3 +2000,8 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 /* 단계 막대 되묻기·되돌리기 (재비평 3차 F7) */
 .stagebar .step.armed { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); font-weight: var(--fw-strong); }
 .stage-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-note); }
+/* 누르기 영역 24px 이상 (3차 비평): 카드 머리·목차·위쪽 상태 같은 단독 링크 */
+.card-head > a, .head-actions a, .help-toc a, a.aistat, .card-head h2 a.badge, .sg-foot a, .need-act a.need-new { display: inline-flex; align-items: center; min-height: 28px; }
+.help-toc a { padding: 0 4px; }
+/* 접힘 머리 안 제목은 ▶ 표시와 한 줄 (3차 비평) */
+details > summary > h2, details > summary > h3 { display: inline; margin: 0; }

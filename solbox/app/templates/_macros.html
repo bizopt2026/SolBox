@@ -76,7 +76,7 @@
 {% endmacro %}
 
 {# 빈 화면. 조건(검색·구분·걸러 보기)이 걸렸으면 문장 하나 + 조건 지우기, 아니면 문장 하나 + 주 동작 #}
-{% macro empty_list(searching, text, new_url=None, new_label="+ 등록", alt_url=None, alt_label="+ 등록", clear_url=None) %}
+{% macro empty_list(searching, text, new_url=None, new_label="+ 새로 만들기", alt_url=None, alt_label="+ 새로 만들기", clear_url=None) %}{# 만들기 동사 규칙 (3차 비평): 제목 줄·빈 화면은 "+ 새 <대상>", 카드 안은 "+ <대상> 추가", 글을 쓰는 대상만 "쓰기" #}
 {% if searching %}<div class="empty filtered"><p class="muted">조건에 맞는 항목이 없어요.</p><a class="button" href="{{ clear_url or '?' }}">조건 지우기</a></div>
 {% else %}<div class="empty"><p class="muted">{{ text }}</p>{% if new_url %}<a class="button{{ " primary" if alt_url }}" href="{{ new_url }}">{{ new_label }}</a>{% if alt_url %}<a href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}{% endif %}</div>{% endif %}
 {% endmacro %}
