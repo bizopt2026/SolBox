@@ -17,7 +17,7 @@
       {% set dopts = [] %}{% for code, name in ont.BM_DEV_STAGES.items() %}{% set _ = dopts.append((code, name)) %}{% endfor %}
       {{ select_field(ont.prop("bm", "dev_stage"), "dev_stage", dopts, form.dev_stage, error=error) }}
       {% else %}
-      {{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 BM 을 운영하는 사업부서예요.") }}
+      {{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 사업을 운영하는 사업부서예요.") }}
       {% set oopts = [("", "선택 안 함")] %}{% for code, name in ont.BM_OP_STATUSES.items() %}{% set _ = oopts.append((code, name)) %}{% endfor %}
       {{ select_field(ont.prop("bm", "op_status"), "op_status", oopts, form.op_status, error=error) }}
       {% endif %}

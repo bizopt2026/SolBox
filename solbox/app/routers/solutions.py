@@ -247,11 +247,13 @@ def change_stage(
     solution = get_or_404(db, Solution, solution_id)
     if stage not in labels.STAGES:
         raise HTTPException(status_code=400, detail=BAD_STAGE)
+    prev = solution.stage
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage
         db.commit()
         mirror.sync(solution)
-    return notices.redirect(f"/solutions/{solution.id}", f"stage.{stage}")
+    back = f"/solutions/{solution.id}" + (f"?prev={prev}" if prev != stage else "")  # 알림 옆 "되돌리기" (재비평 3차 F7)
+    return notices.redirect(back, f"stage.{stage}")
 
 
 @router.post("/{solution_id}")

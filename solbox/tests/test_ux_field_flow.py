@@ -114,3 +114,30 @@ def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     for anchor in set(ontology.HELP_ANCHORS.values()):
         assert f'id="{anchor}"' in page, anchor
     assert 'class="ph-help" href="/help#sales"' in user_client.get("/opportunities").text
+
+
+# ---- 3차 비평: 후속 조치 담당 고르기·이름·단계 막대 ----
+
+def test_follow_up_owner_offers_users_and_defaults_to_me(user_client, db):
+    page = user_client.get("/activities/new?manual=1").text
+    assert 'id="fu-owner-list"' in page and 'list="fu-owner-list"' in page
+    rows = page.split('id="fu-rows"')[1].split("</div>\n  </div>")[0]
+    assert 'data-default="' in rows and 'name="fu_owner" value=""' not in rows, "새 줄의 기본 담당은 나"
+
+
+def test_stage_jump_asks_and_change_offers_undo(user_client, db):
+    from app.models import Solution
+
+    s = Solution(name="단계 시험", stage="intake")
+    db.add(s)
+    db.commit()
+    page = user_client.get(f"/solutions/{s.id}").text
+    bar = page.split('class="stagebar"')[1].split("</form>")[0]
+    assert 'value="tapping"' in bar and 'value="tapping" class="step" data-confirm-step' not in bar, "바로 옆 단계는 바로"
+    assert 'data-confirm-step="수요조사"' in bar and 'data-confirm-step="보류"' in bar, "건너뛰기·보류는 되묻는다"
+    r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "survey"}, follow_redirects=False)
+    loc = r.headers["location"]
+    assert "prev=intake" in loc and "notice=stage.survey" in loc
+    undo = user_client.get(loc).text.split('class="stage-undo"')[1].split("</form>")[0]
+    assert 'name="stage" value="intake"' in undo and "되돌리기" in undo
+    assert 'class="stage-undo"' not in user_client.get(f"/solutions/{s.id}?prev=intake").text, "알림이 없으면(옛 주소) 되돌리기도 없다"

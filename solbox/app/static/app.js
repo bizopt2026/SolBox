@@ -135,6 +135,21 @@
     }
   });
 
+  // 단계 막대 (재비평 3차 F7): 바로 옆이 아닌 단계·보류·실패는 한 번 더 눌러야 옮긴다 (첫 누름은 "한 번 더 누르면 …로 옮겨요"로 바뀌고 4초 뒤 되돌아간다).
+  // 스크립트가 없으면 바로 옮기고, 옮긴 뒤 화면의 "되돌리기"로 돌아갈 수 있다
+  document.querySelectorAll("button[data-confirm-step]").forEach(function (btn) {
+    var label = btn.innerHTML, timer = null;
+    btn.addEventListener("click", function (e) {
+      if (btn.dataset.armed === "1") return;
+      e.preventDefault();
+      btn.dataset.armed = "1";
+      btn.classList.add("armed");
+      btn.textContent = "한 번 더 누르면 ‘" + btn.dataset.confirmStep + "’로";
+      btn.setAttribute("aria-live", "polite");
+      timer = setTimeout(function () { btn.dataset.armed = ""; btn.classList.remove("armed"); btn.innerHTML = label; }, 4000);
+    });
+  });
+
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
   document.querySelectorAll(".picker").forEach(function (box) {
     var count = box.querySelector("[data-count]");
@@ -294,9 +309,9 @@
       if (!box || !box.children.length) return;
       var rows = box.children;
       var copy = rows[rows.length - 1].cloneNode(true);
-      copy.querySelectorAll(".need-linked").forEach(function (a) { a.remove(); });
+      copy.querySelectorAll(".need-linked, .fu-linked, .fu-unlinked").forEach(function (a) { a.remove(); });
       copy.querySelectorAll("input").forEach(function (i) {
-        if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = ""; }
+        if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = i.dataset.default || ""; }  // 새 후속 조치 줄의 담당은 기본 "나"
       });
       box.appendChild(copy);
     });

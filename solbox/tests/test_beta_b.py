@@ -708,7 +708,7 @@ def test_relation_labels_are_consistent(user_client, db):
     from app import ontology
 
     assert ontology.VIEW_LABELS[("R28", "solution", "opportunity")] == "이 솔루션을 검토한 영업기회"
-    assert ontology.VIEW_LABELS[("R32", "bm", "opportunity")] == "이 BM으로 진행하는 영업기회"
+    assert ontology.VIEW_LABELS[("R32", "bm", "opportunity")] == "이 사업 모델로 진행하는 영업기회"
     assert ontology.VIEW_LABELS[("R14", "proposal", "solution")] == "선택한 방향의 솔루션"
     assert not any("접근하는" in v or "검토 중인" in v for v in ontology.VIEW_LABELS.values())
 

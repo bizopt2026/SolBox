@@ -1995,3 +1995,8 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 }
 .fu-bulk + .fu-bulk { margin-top: 6px; }
 .card > .fu-bulk + .fu-list { margin-top: var(--s3); }
+.fu-linked { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); font-size: var(--fs-small); line-height: 1.6; }
+.fu-row label .fu-unlinked { margin-left: 6px; }
+/* 단계 막대 되묻기·되돌리기 (재비평 3차 F7) */
+.stagebar .step.armed { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); font-weight: var(--fw-strong); }
+.stage-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-note); }

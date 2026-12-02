@@ -395,6 +395,7 @@ def change_stage(
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
     code = f"opportunity_stage.{stage}"
+    prev = opp.stage
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = oai.leftovers_notice(opp, opp.stage, stage) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage)
@@ -403,7 +404,10 @@ def change_stage(
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
         alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③)
-    return notices.redirect(opps.back_url(back, qs, opp.id), code)
+    url = opps.back_url(back, qs, opp.id)
+    if prev != stage and url == f"/opportunities/{opp.id}":  # 상세에서 바꿨으면 알림 옆 "되돌리기" (재비평 3차 F7)
+        url += f"?prev={prev}"
+    return notices.redirect(url, code)
 
 
 @router.post("/{opportunity_id}/ai/review", dependencies=[Depends(require_ai_on)])
