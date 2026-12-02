@@ -266,7 +266,7 @@ class ListParams:
         if bucket not in BUCKET_CHOICES:
             bucket = "all" if gone else "open"  # 빠진 건은 상태 구분이 어느 쪽이든 모두 본다
         month = text("month")
-        if not (month in ("none", "late") or re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month)):
+        if not (month in ("none", "late") or (re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) and 1900 <= int(month[:4]) <= 9998)):
             month = ""
         sid = text("solution_id")
         sort = text("sort")

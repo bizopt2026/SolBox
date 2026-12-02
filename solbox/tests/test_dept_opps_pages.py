@@ -269,3 +269,28 @@ def test_filter_note_clear_link(user_client, db, qs):
     t = _names(user_client, qs)
     assert "built-in method" not in t
     assert 'class="chip chip-x" href="/dept-opportunities/list' in t
+
+
+@pytest.mark.parametrize("month", ["0000-01", "9999-12", "1899-05"])
+def test_out_of_range_month_is_ignored(user_client, db, month):
+    """주소에 손댄 달(연도 0·9999)이 500 이 아니라 걸러 보기 없음으로 (클로즈 테스트 2026-12-02)."""
+    _add(db, "A", "건하나", amount=100, status_bucket="open")
+    db.commit()
+    assert "건하나" in _names(user_client, f"?month={month}")
+
+
+def test_import_saved_even_if_briefing_enqueue_hits_write_lock(admin_client, db, tmp_path, monkeypatch):
+    """가져오기는 커밋됐는데 브리핑 작업 넣기가 쓰기 잠금에 막혀도 503 "저장하지 않았습니다" 가 아니라 가져옴 알림 (클로즈 테스트 2026-12-02)."""
+    from sqlalchemy.exc import OperationalError
+
+    def busy(*a, **k):
+        raise OperationalError("INSERT", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(dept_opps, "start_briefing", busy)
+    p = make_xlsx(tmp_path / "a.xlsx", [row("A")])
+    r = _upload(admin_client, p)
+    assert r.status_code == 303 and "notice=dept_import.done_noai" in r.headers["location"]
+    assert db.scalar(select(func.count()).select_from(DeptOpportunityImport)) == 1
+    again = _upload(admin_client, p)  # 같은 폼 표로 다시 내면 처음 결과로 (두 번 가져오지 않는다)
+    assert again.status_code == 303
+    assert db.scalar(select(func.count()).select_from(DeptOpportunityImport)) == 1

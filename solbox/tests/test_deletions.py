@@ -54,3 +54,17 @@ def test_page_is_admin_only_and_filters(admin_client, user_client, db):
     assert "나 고객" in page and "가 솔루션" not in page
     page = admin_client.get("/admin/deletions?q=솔루션").text
     assert "가 솔루션" in page and "나 고객" not in page
+
+
+def test_deletions_page_reads_one_page_in_order(admin_client, db):
+    """삭제 기록 쪽 나눔: 최신이 위, 2쪽은 남은 것만, 종류 탭 건수 그대로 (쪽만 읽도록 바꾼 뒤 클로즈 테스트 2026-12-02)."""
+    from app.routers._common import PER_PAGE
+    for i in range(PER_PAGE + 3):
+        db.add(DeletionLog(target_type="solution", target_id=i + 1, name=f"지운솔루션{i:03d}"))
+    db.add(DeletionLog(target_type="customer", target_id=1, name="지운고객"))
+    db.commit()
+    first = admin_client.get("/admin/deletions?type=solution").text
+    assert f"지운솔루션{PER_PAGE + 2:03d}" in first and "지운솔루션002" not in first and "지운고객" not in first
+    second = admin_client.get("/admin/deletions?type=solution&page=2").text
+    assert all(f"지운솔루션{i:03d}" in second for i in range(3)) and f"지운솔루션{PER_PAGE:03d}" not in second
+    assert "지운고객" in admin_client.get("/admin/deletions").text

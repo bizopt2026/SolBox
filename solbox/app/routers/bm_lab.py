@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import bm_plan, notices, ontology, solution_fields as sfields, ui
+from app import bm_plan, guards, notices, ontology, solution_fields as sfields, ui
 from app.ai import gate
 from app.db import get_db
 from app.guards import Once, form_once
@@ -85,6 +85,7 @@ def create(
     initiative = db.get(Initiative, ini_id) if ini_id is not None else None
     if initiative is not None:  # 과제에서 시작한 기획 (R55). 없는 번호는 무시한다
         bm.initiatives = [initiative]
+        guards.touch(initiative, user)  # 연결만 바뀌어도 과제의 고침 표시가 바뀌어야 열어 둔 옛 수정 폼이 새 연결을 지우지 않는다
     db.add(bm)
     db.commit()
     if initiative is not None:

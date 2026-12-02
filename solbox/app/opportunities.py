@@ -319,12 +319,12 @@ def _unique(objs: Iterable) -> list:
 
 
 def dependents(db: Session, obj) -> list:
-    """`obj`(영업기회·BM)의 사본이 적히거나 `obj` 를 적는 다른 대상: 고객·BM·프로젝트·솔루션·활동 기록(니즈 출처 포함)·따르는 프로젝트·영업기회."""
+    """`obj`(영업기회·BM)의 사본이 적히거나 `obj` 를 적는 다른 대상: 고객·BM·프로젝트·솔루션·활동 기록(니즈 출처 포함)·따르는 프로젝트·영업기회·과제(R55)."""
     if isinstance(obj, Opportunity):
         need_activities = [n.activity for n in needs_of(db, obj)]
         return _unique([obj.customer, obj.bm, obj.project, *obj.solutions, *obj.activities, *need_activities])
     if isinstance(obj, BM):
-        return _unique([*obj.solutions, *obj.projects, *obj.opportunities])
+        return _unique([*obj.solutions, *obj.projects, *obj.opportunities, *obj.initiatives])
     return []
 
 
