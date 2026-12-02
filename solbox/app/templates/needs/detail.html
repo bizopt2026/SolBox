@@ -25,7 +25,7 @@
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, hide_empty=true) }}
-    {% include "_link_history.html" %}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% include "_workspace_changes.html" %}{# 상태·영업기회 이력 (2026-12-02, history.change_rows) #}
     {{ meta_card(meta) }}
   </aside>

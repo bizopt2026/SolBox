@@ -403,6 +403,9 @@ def _stamp_changes(session: Session, flush_context, instances) -> None:
     from app import deletions  # 삭제 기록 (2026-12-02): 지우는 기록의 이름·칸 값을 남긴다 (새 줄이라 번호 처리기보다 먼저)
 
     deletions.record(session, uid, now)
+    from app import history  # 글 이력 (2026-12-02): 자유 글 칸의 옛 글·새 글
+
+    history.stamp_text(session, uid, now)
     parents: set[int] = set()
     solution_parents: set[int] = set()  # 사업방식 줄이 바뀐 솔루션 (베타 Y)
 
@@ -671,3 +674,4 @@ def form_once(request: Request, tok: str = Form("", alias=TOKEN_FIELD), digest: 
 
 
 from app import link_history as _link_history  # noqa: E402,F401  연결 이력 처리기 등록 (2026-12-02): guards 를 부르는 곳이면 함께 켜진다
+from app import history as _history  # noqa: E402,F401  글 이력 칸의 옛 값 읽기(active_history)를 시작 때 켠다

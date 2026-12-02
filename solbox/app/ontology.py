@@ -365,6 +365,25 @@ LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
 # 연결 이력에 남기는 단일 키 칸 연결 (2026-12-02): 기록끼리 이어지고 나중에 바뀔 수 있는 것. 부모-자식(자료·후속 조치·올린 파일 …),
 # 작성자·유래·분야·담당 사용자는 넣지 않는다 (기록의 속성이고, 담당·방향은 칸 이력에도 남는다)
 LINK_HISTORY_FK = ("R1", "R2", "R10", "R12", "R13", "R25", "R26", "R27", "R29", "R30", "R31", "R32", "R35", "R38", "R39", "R40", "R41", "R50", "R51")
+# 글 이력 (2026-12-02): 고치면 옛 글·새 글이 text_changes 에 남는 자유 글 칸. 이름표는 유형 속성 이름(props). 코드 값 칸과
+# 이미 칸 이력에 남는 칸(합의 내용·다음 할 일 …)은 넣지 않는다. 업무 보고는 확정 스냅숏이 따로 있어 넣지 않는다. 만들 때는 남기지 않는다 (첫 글).
+TEXT_HISTORY_FIELDS = {
+    "solution": ("name", "summary", "description", "usage_direction", "applicable_types", "tags"),
+    "partner": ("name", "contact", "description", "memo", "aliases"),
+    "customer": ("name", "industry", "contact", "memo", "aliases"),
+    "contact": ("name", "title", "phone", "office_phone", "email", "note"),
+    "project": ("name", "description", "period", "memo"),
+    "opportunity": ("name", "memo", "close_note"),
+    "bm": ("name", "summary", "target_customers", "revenue_model", "memo", "dept"),
+    "activity": ("title", "raw_text", "summary_md"),
+    "customer_need": ("customer_name", "content", "memo"),
+    "proposal": ("title", "request_memo"),
+    "strategy": ("title", "body", "instructions"),
+    "initiative": ("title", "description", "instructions", "progress"),
+}
+TEXT_HISTORY_EXTRA_LABELS = {("customer_need", "customer_name"): "쓴 고객 이름"}  # 속성 이름표(props)에 없는 칸
+TEXT_HISTORY_MAX = 20000  # 줄 하나에 남기는 글 길이 (넘으면 잘라 "…(줄임)")
+TEXT_HISTORY_RECENT = 10  # 상세 화면 "글 이력" 에 보이는 줄 수
 # 삭제 기록 (2026-12-02): 지우면 deletion_logs 에 흔적이 남는 대상 유형. 활동 기록 폼에서 줄로 바뀌는 후속 조치·보고 계획 항목,
 # 묶음에 딸린 올린 파일·리서치 보고서, AI 작업은 넣지 않는다 (부모 기록의 일부).
 DELETION_TRACKED = ("solution", "partner", "customer", "contact", "project", "opportunity", "bm", "activity", "customer_need", "proposal",

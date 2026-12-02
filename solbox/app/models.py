@@ -627,6 +627,24 @@ class _FieldChange:
     source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영, "merge" = 합치기
 
 
+class TextChange(Base):
+    """자유 글 칸을 고친 기록 한 줄 (2026-12-02, ontology.TEXT_HISTORY_FIELDS). `app/history.py` 의 `stamp_text` 가 flush 때 남긴다.
+    옛 글과 새 글을 함께 (길면 잘라서). 대상 번호는 제약 없는 응용 수준 키라 기록을 지워도 남는다 (삭제 기록과 함께 본다)."""
+
+    __tablename__ = "text_changes"
+    __table_args__ = (Index("ix_text_changes_target", "target_type", "target_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String)
+    target_id: Mapped[int] = mapped_column(Integer)
+    field: Mapped[str] = mapped_column(String)
+    old_value: Mapped[str] = mapped_column(Text, default="")
+    new_value: Mapped[str] = mapped_column(Text, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영, "merge" = 합치기
+
+
 class DeletionLog(Base):
     """기록을 지운 흔적 한 줄 (2026-12-02). `app/deletions.py` 가 flush 전에 남긴다 (지운 대상 유형은 ontology.DELETION_TRACKED).
     지운 때의 이름과 칸 값(긴 글은 잘라서, 비밀 칸은 빼고)을 남긴다. 되살리기는 하지 않는다 (참고·감사용, 관리 › 삭제 기록)."""

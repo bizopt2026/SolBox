@@ -8,7 +8,7 @@ from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
 from app import ontology
-from app.models import BM, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, User
+from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
 
@@ -73,3 +73,70 @@ def change_rows(db: Session, obj, limit: int = RECENT) -> list[dict]:
     return [{"when": r.changed_at, "field": labels.get(r.field, r.field), "old": _value(db, code, r.field, r.old_value, opps),
              "new": _value(db, code, r.field, r.new_value, opps), "by": users.get(r.changed_by_id, ""), "source": r.source or "", "evidence": ""}
             for r in rows]
+
+
+# ---- 글 이력 (2026-12-02): 자유 글 칸의 옛 글·새 글 (ontology.TEXT_HISTORY_FIELDS, 표 text_changes) ----
+
+_TEXT_MODELS = {ontology.TYPES[c].model_name: c for c in ontology.TEXT_HISTORY_FIELDS}
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= ontology.TEXT_HISTORY_MAX else text[:ontology.TEXT_HISTORY_MAX] + "…(줄임)"
+
+
+def stamp_text(session: Session, uid, now) -> None:
+    """고친 기록(만든 것·지우는 것은 빼고)의 글 칸이 바뀌었으면 칸마다 한 줄. 앞뒤 공백만 다르면 남기지 않는다."""
+    source = session.info.get("change_source", "")
+    deleted = set(map(id, session.deleted))
+    for obj in list(session.dirty):
+        code = _TEXT_MODELS.get(type(obj).__name__)
+        if code is None or id(obj) in deleted or obj.id is None:
+            continue
+        state = sa_inspect(obj)
+        for field_name in ontology.TEXT_HISTORY_FIELDS[code]:
+            hist = state.attrs[field_name].history
+            if not hist.has_changes():
+                continue
+            old = _text(hist.deleted[0]) if hist.deleted else ""
+            new = _text(hist.added[0]) if hist.added else ""
+            if old.strip() == new.strip():
+                continue
+            session.add(TextChange(target_type=code, target_id=obj.id, field=field_name, old_value=_cut(old), new_value=_cut(new),
+                                   changed_at=now, changed_by_id=uid, source=source))
+
+
+def text_label(code: str, field: str) -> str:
+    return ontology.TEXT_HISTORY_EXTRA_LABELS.get((code, field)) or ontology.TYPES[code].props.get(field, field)
+
+
+def text_rows(db: Session, obj, limit: int = ontology.TEXT_HISTORY_RECENT) -> list[dict]:
+    """이 기록의 글 이력 (최신이 위): [{"when", "field", "old", "new", "by", "source"}]. 글 이력이 없는 유형은 빈 목록."""
+    code = _TEXT_MODELS.get(type(obj).__name__)
+    if code is None or obj.id is None:
+        return []
+    rows = db.scalars(select(TextChange).where(TextChange.target_type == code, TextChange.target_id == obj.id)
+                      .order_by(TextChange.id.desc()).limit(limit)).all()
+    uids = {r.changed_by_id for r in rows if r.changed_by_id}
+    users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}
+    return [{"when": r.changed_at, "field": text_label(code, r.field), "old": r.old_value, "new": r.new_value,
+             "by": users.get(r.changed_by_id, ""), "source": r.source or ""} for r in rows]
+
+
+def _noop_set(target, value, oldvalue, initiator):
+    return value
+
+
+def _keep_old_values() -> None:
+    """칸 이력·글 이력 칸은 바꾸기 전에 옛 값을 읽어 둔다 (active_history): 읽지 않은 채 값만 바꿔도 옛 글을 잃지 않게."""
+    from sqlalchemy import event
+
+    for mapper in Base.registry.mappers:
+        code = _TEXT_MODELS.get(mapper.class_.__name__)
+        if code is None:
+            continue
+        for field_name in ontology.TEXT_HISTORY_FIELDS[code]:
+            event.listen(getattr(mapper.class_, field_name), "set", _noop_set, active_history=True)
+
+
+_keep_old_values()
+

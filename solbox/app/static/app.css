@@ -1818,3 +1818,4 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .memo-moved summary { cursor: pointer; font-size: 13px; }
 .brief-gap { margin: 0 0 var(--s2); padding: 6px 10px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: 13px; }
 .snap { margin: var(--s2) 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); } .snap div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--s2); } .snap dt { color: var(--ink-3); } .snap dd { margin: 0; overflow-wrap: anywhere; } /* 삭제 기록의 칸 값 (2026-12-02) */
+.text-hist .text-was, .text-hist .text-now { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow: auto; padding: var(--s2); border-radius: 6px; background: var(--sunken); } .text-hist .text-was { color: var(--ink-3); } /* 글 이력 (2026-12-02) */

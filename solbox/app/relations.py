@@ -606,7 +606,10 @@ def page_related(db: Session, obj, viewer, **kw) -> dict:
     taken = {spec.key for spec in specs}
     from app import link_history  # 연결 이력 (2026-12-02): 옆 칸 "연결된 것" 밑의 접힌 카드
 
-    return {"main": main, "related": [g for g in groups if g.key not in taken], "link_history": link_history.rows_for(db, obj)}
+    from app import history  # 글 이력 (2026-12-02): 연결 이력 밑의 접힌 카드
+
+    return {"main": main, "related": [g for g in groups if g.key not in taken], "link_history": link_history.rows_for(db, obj),
+            "text_history": history.text_rows(db, obj)}
 
 
 # ======================================================================================

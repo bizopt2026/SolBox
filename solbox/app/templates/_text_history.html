@@ -1,0 +1,10 @@
+{# 글 이력 카드 (2026-12-02): 자유 글 칸을 고친 기록. text_history = history.text_rows (relations.page_related 가 건넨다) #}
+{% if text_history is defined and text_history %}
+<section class="card hist-card link-hist text-hist" aria-labelledby="h-text-hist">
+  <details>
+    <summary><h2 id="h-text-hist">글 이력</h2> <span class="count">{{ text_history | length }}</span></summary>
+    <ul class="hist">{% for r in text_history %}<li><time>{{ kdatetime(r.when) }}</time><div><b>{{ r.field }}</b> 고침{% if r.by or r.source in ("ai", "merge") %}<small class="by">{{ r.by }}{% if r.source == "ai" %}{{ " · " if r.by }}<span class="ai-tag">AI 제안</span>{% elif r.source == "merge" %}{{ " · " if r.by }}합치기{% endif %}</small>{% endif %}
+      <details class="hist-ev"><summary>고치기 전·후 보기</summary><p class="muted small">전</p><div class="text-was">{{ r.old or "(비어 있음)" }}</div><p class="muted small">후</p><div class="text-now">{{ r.new or "(비움)" }}</div></details></div></li>{% endfor %}</ul>
+  </details>
+</section>
+{% endif %}
