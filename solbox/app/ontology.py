@@ -362,6 +362,13 @@ HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계"},
 HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
 LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_changes)의 동작. 남기는 관계는 RELATIONS 중 저장이 연결 표(link)인 것 모두
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
+# 삭제 기록 (2026-12-02): 지우면 deletion_logs 에 흔적이 남는 대상 유형. 활동 기록 폼에서 줄로 바뀌는 후속 조치·보고 계획 항목,
+# 묶음에 딸린 올린 파일·리서치 보고서, AI 작업은 넣지 않는다 (부모 기록의 일부).
+DELETION_TRACKED = ("solution", "partner", "customer", "contact", "project", "opportunity", "bm", "activity", "customer_need", "proposal",
+                    "report", "strategy", "initiative", "solution_file", "workspace_file", "solution_field", "intake", "research_run",
+                    "research_topic", "user", "team")
+DELETION_TEXT_MAX = 2000  # 칸 하나에 남기는 글 길이
+DELETION_SECRET_WORDS = ("password", "hash", "token", "secret")  # 이 말이 든 칸은 남기지 않는다
 
 BUSINESS_TYPE_INVEST = "invest"  # 투자형: 제안서 구성안에 투자·회수 구조 장을 넣게 하는 값
 BUSINESS_TYPE_MEMO_MAX = 300  # 솔루션의 사업방식별 메모 길이 (예: "투자형은 100kW 이상만")
@@ -877,7 +884,7 @@ NAV_ITEMS = (
     _type_nav_item("customer"), _type_nav_item("opportunity"), _type_nav_item("proposal"), _type_nav_item("project"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in
-                        (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리")))
+                        (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리"), ("deletions", "삭제 기록")))
 # 기능 설정은 관리 메뉴가 아니라 그 기능 화면에서 들어간다 (2026-11-27 사용자 결정): 주소·권한은 /admin/… 그대로, 현재 위치는 그 기능의 메뉴 항목
 ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "solutions"}
 
@@ -906,6 +913,7 @@ NAV_ICONS = {
     "admin/research": '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
     "admin/solution-fields": '<path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z"/>',
     "admin/duplicates": '<rect x="4" y="4" width="11" height="11" rx="1.5"/><path d="M9 20h9a2 2 0 0 0 2-2V9"/>',
+    "admin/deletions": '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
     "admin/system": '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
 }
 

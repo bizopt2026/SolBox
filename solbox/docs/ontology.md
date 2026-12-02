@@ -715,5 +715,5 @@ R1~R55 은 `app/ontology.py` 의 `RELATIONS` 와 같은 키다. 저장 방식이
 | 솔루션 | 발굴 단계 | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
 
-BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳에서 남기고 읽는다. N:M 연결(저장이 연결 표인 관계 모두)은 `link_changes` 에 잇고 푼 기록이 남는다 (`app/link_history.py`). 그 밖의 칸(이름·메모 같은 자유 글)과 지운 기록은 이력이 없다 (마지막 수정 시각·사람만).
+BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳에서 남기고 읽는다. N:M 연결(저장이 연결 표인 관계 모두)은 `link_changes` 에 잇고 푼 기록이 남는다 (`app/link_history.py`). 지운 기록은 `deletion_logs` 에 이름·칸 값·사람이 남는다 (`ontology.DELETION_TRACKED`, `app/deletions.py`, 관리 › 삭제 기록). 그 밖의 칸(이름·메모 같은 자유 글)은 이력이 없다 (마지막 수정 시각·사람만).
 

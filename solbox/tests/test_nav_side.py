@@ -36,7 +36,7 @@ def test_side_has_every_group_in_order(user_client):
 def test_admin_group_is_folded_in_the_side_unless_on_an_admin_page(admin_client):
     home = _side(admin_client.get("/").text)
     box = home.split('data-group="admin"')[1].split("</nav>")[0]
-    assert "<details>" in box and re.findall(r'href="([^"]*)"', box) == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates"]
+    assert "<details>" in box and re.findall(r'href="([^"]*)"', box) == ["/admin/users", "/admin/system", "/admin/jobs", "/admin/duplicates", "/admin/deletions"]
     sys_page = _side(admin_client.get("/admin/system").text)
     assert "<details open>" in sys_page.split('data-group="admin"')[1] and 'href="/admin/system" aria-current="page"' in sys_page
 

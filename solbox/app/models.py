@@ -627,6 +627,23 @@ class _FieldChange:
     source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
 
 
+class DeletionLog(Base):
+    """기록을 지운 흔적 한 줄 (2026-12-02). `app/deletions.py` 가 flush 전에 남긴다 (지운 대상 유형은 ontology.DELETION_TRACKED).
+    지운 때의 이름과 칸 값(긴 글은 잘라서, 비밀 칸은 빼고)을 남긴다. 되살리기는 하지 않는다 (참고·감사용, 관리 › 삭제 기록)."""
+
+    __tablename__ = "deletion_logs"
+    __table_args__ = (Index("ix_deletion_logs_target", "target_type", "target_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String)
+    target_id: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String, default="")
+    snapshot: Mapped[dict] = mapped_column(JSON, default=dict)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    deleted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    with_parent: Mapped[str] = mapped_column(String, default="", server_default="")  # 다른 기록을 지울 때 함께 지워졌으면 그 기록 ("solution:3")
+
+
 class LinkChange(Base):
     """N:M 연결을 잇거나 푼 기록 한 줄 (2026-12-02). `app/link_history.py` 가 flush 뒤에 남긴다.
     a 쪽은 관계 정의(ontology.RELATIONS)의 출발 유형, b 쪽은 도착 유형. 대상 번호는 제약 없는 응용 수준 키라 기록을 지워도 남는다

@@ -400,6 +400,9 @@ def _stamp_changes(session: Session, flush_context, instances) -> None:
     now = datetime.now()
     _stamp_report_dates(session, uid, now)
     _stamp_check_changes(session, uid, now)
+    from app import deletions  # 삭제 기록 (2026-12-02): 지우는 기록의 이름·칸 값을 남긴다 (새 줄이라 번호 처리기보다 먼저)
+
+    deletions.record(session, uid, now)
     parents: set[int] = set()
     solution_parents: set[int] = set()  # 사업방식 줄이 바뀐 솔루션 (베타 Y)
 
