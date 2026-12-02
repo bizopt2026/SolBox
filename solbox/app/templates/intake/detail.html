@@ -8,7 +8,7 @@
 {% set is_cards = intake.source == "cards" %}{% set ci = cards_info | default({}) %}
 {% set flow = [] %}{% for c in (("uploaded", "ready", "applied") if is_cards else ("uploaded", "analyzing", "ready", "applied")) %}{% set _ = flow.append((c, ont.INTAKE_STATUSES[c])) %}{% endfor %}
 {% set at = ({"uploaded": 0, "ready": 1, "applying": 2, "applied": 3, "discarded": -1} if is_cards else {"uploaded": 0, "analyzing": 1, "failed": 1, "ready": 2, "applying": 3, "applied": 4, "discarded": -1}).get(st, 0) %}
-{% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.nav_group_label("intake"), none), (ont.label("intake"), "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
+{% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.TERMS["intake_nav"], "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
   {% if archived %}
   {% if can_transcribe %}<form method="post" action="/intake/{{ intake.id }}/analyze"><button type="submit" class="button primary"{{ ai_attrs(aig) }}>다시 정리</button></form>
   {% else %}<a class="button primary" href="/intake/new">글자로 풀어 올리기</a>{% endif %}
@@ -27,7 +27,7 @@
   {% if st == "discarded" %}<li class="tl note"><span class="tl-name">버린 묶음이에요</span></li>{% endif %}
   {% if archived %}<li class="tl note"><span class="tl-name">{{ ont.INTAKE_ARCHIVED_LABEL }} · 받아쓰기를 기다려요</span></li>{% endif %}
 </ol>
-{% if st in ("uploaded", "failed", "ready") and not is_cards or archived %}{% call ai_note(aig, down="파일은 그대로 보관돼 있어요.") %}파일은 그대로 보관돼 있어요. 정리를 다시 시작하는 버튼은 AI 작업 처리기가 켜진 뒤에 누르세요.{% endcall %}{% endif %}
+{% if st in ("uploaded", "failed", "ready") and not is_cards or archived %}{% call ai_note(aig, down="파일은 그대로 보관돼 있어요.") %}파일은 그대로 보관돼 있어요. 정리를 다시 시작하는 버튼은 AI 작업 처리기가 켜진 뒤에 눌러 주세요.{% endcall %}{% endif %}
 {% if skipped %}
 <div class="error" role="alert">
   <p>받지 못한 파일이 있어요.</p>
@@ -96,7 +96,7 @@
     {% for field, label in m.fields.items() %}
       <label>{{ label }}{{ " (꼭 필요)" if field in m.required else "" }}
         <select name="map_{{ field }}"{% if field in m.required %} required{% endif %}>
-          <option value="">{{ "— 열을 고르세요 —" if field in m.required else "— 쓰지 않음 —" }}</option>
+          <option value="">{{ "— 열을 골라 주세요 —" if field in m.required else "— 쓰지 않음 —" }}</option>
           {% for h in m.headers %}<option value="{{ loop.index0 }}"{% if m.current.get(field) == loop.index0 %} selected{% endif %}>{{ loop.index }}열 · {{ h or "(이름 없음)" }}</option>{% endfor %}
         </select>
       </label>
@@ -155,7 +155,7 @@
   {% if plan.format == "vcf" %}
   <p>vCard 파일이라 이름(FN·N)·회사와 부서(ORG)·직함(TITLE)·전화(TEL)·이메일(EMAIL)·주소(ADR)·메모(NOTE)를 읽었어요.</p>
   {% else %}
-  <p>열 이름은 {{ plan.header_row }}번째 줄이에요. 읽은 열이 맞는지 확인하세요.</p>
+  <p>열 이름은 {{ plan.header_row }}번째 줄이에요. 읽은 열이 맞는지 확인해 주세요.</p>
   <ul class="chips cards-mapping">{% for m in plan.mapping or [] %}<li class="chip"><b>{{ m.label }}</b> ← {{ m.column or "(이름 없는 열)" }}</li>{% endfor %}</ul>
   {% if plan.ignored %}<p class="muted">쓰지 않은 열: {{ plan.ignored | join(", ") }}</p>{% endif %}
   {% endif %}

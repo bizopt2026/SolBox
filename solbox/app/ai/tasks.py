@@ -37,7 +37,7 @@ CLAIM_GUARDS: dict[str, Callable[[Session, dict], bool]] = {}
 PROMPT_DIR = Path(__file__).parent / "prompts"
 NO_READABLE_FILES = "텍스트를 읽을 수 있는 자료가 없어요."
 MEMO_OPEN, MEMO_CLOSE = "<<<MEMO", "MEMO>>>"
-BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않아요. 다시 시도하세요."
+BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않아요. 다시 시도해 주세요."
 
 
 def load_prompt(name: str, **values) -> str:

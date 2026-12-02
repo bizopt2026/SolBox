@@ -161,9 +161,9 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
 def test_create_requires_name_and_existing_customer(user_client, db):
     c = _customer(db)
     r = user_client.post("/opportunities", data={"name": " ", "customer_id": str(c.id)})
-    assert r.status_code == 400 and "이름을 입력하세요." in r.text
+    assert r.status_code == 400 and "이름을 입력해 주세요." in r.text
     r = user_client.post("/opportunities", data={"name": "사업", "customer_id": ""})
-    assert r.status_code == 400 and "고객을 선택하세요." in r.text
+    assert r.status_code == 400 and "고객을 선택해 주세요." in r.text
     r = user_client.post("/opportunities", data={"name": "사업", "customer_id": "999"})
     assert r.status_code == 400
     assert db.query(Opportunity).count() == 0
@@ -351,7 +351,7 @@ def test_convert_requires_name(user_client, db):
     o = _opp_via_post(user_client, db, c)
     user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"})
     r = user_client.post(f"/opportunities/{o.id}/convert", data={"mode": "create", "name": " "})
-    assert r.status_code == 400 and "이름을 입력하세요." in r.text and db.query(Project).count() == 0
+    assert r.status_code == 400 and "이름을 입력해 주세요." in r.text and db.query(Project).count() == 0
 
 
 def test_link_existing_project_same_customer_only(user_client, db):

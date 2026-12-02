@@ -22,8 +22,8 @@ from app.ui import FieldError
 
 L_OPP, L_BM, L_PROJECT, L_NEED = (ontology.label("opportunity"), ontology.label("bm"), ontology.label("project"), ontology.term("customer_need"))
 
-NAME_REQUIRED = FieldError("이름을 입력하세요.", "name")
-CUSTOMER_REQUIRED = FieldError("고객을 선택하세요.", "customer_id")
+NAME_REQUIRED = FieldError("이름을 입력해 주세요.", "name")
+CUSTOMER_REQUIRED = FieldError("고객을 선택해 주세요.", "customer_id")
 BAD_STAGE = FieldError("알 수 없는 단계예요.", "stage")
 BAD_BM = FieldError(f"존재하지 않는 {L_BM}입니다.", "bm_id")
 NEED_NOT_BUNDLABLE = f"묶을 수 없는 {josa(L_NEED, '이/가')} 있어요. 이 고객에 연결된 {L_NEED} 중 다른 {L_OPP}에 묶이지 않은 것만 고를 수 있어요."
@@ -352,7 +352,7 @@ def backfill_owners_once(engine) -> int:
 # ---- 영업 A 단계: 진행 칸 (금액·예상 수주일·담당·다음 할 일) ----
 
 BAD_DATE = "날짜는 2026-12-20 처럼 적어 주세요."
-BAD_OWNER = FieldError("담당은 사용 중인 계정 중에서 고르세요.", "owner_user_id")
+BAD_OWNER = FieldError("담당은 사용 중인 계정 중에서 골라 주세요.", "owner_user_id")
 PROGRESS_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due")
 
 
@@ -408,7 +408,7 @@ def progress_form(opp: Opportunity | None, default_owner_id: int | None = None) 
 
 # ---- 영업 A 단계: 수주·실패 사유 ----
 
-REASON_REQUIRED = FieldError("사유를 고르세요.", "reason")
+REASON_REQUIRED = FieldError("사유를 골라 주세요.", "reason")
 NOT_CLOSING = "수주나 실패로 바꿀 때만 사유를 받아요."
 NOTE_MAX = 500
 

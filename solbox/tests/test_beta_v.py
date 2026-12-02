@@ -59,7 +59,7 @@ def test_v1_all_three_and_single_area_still_work(admin_client, db):
 def test_v1_none_checked_is_400_and_keeps_inputs(admin_client, db):
     r = admin_client.post("/admin/research/topics", data={"name": "에너지 <b>효율</b>", "keywords": "BEMS, 공조"})
     assert r.status_code == 400
-    assert "분야를 하나 이상 고르세요." in r.text
+    assert "분야를 하나 이상 골라 주세요." in r.text
     assert 'value="BEMS, 공조"' in r.text and "에너지 &lt;b&gt;효율&lt;/b&gt;" in r.text
     add = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]
     assert " checked" not in add  # 아무것도 안 골랐으니 그대로 비어 있다
@@ -308,7 +308,7 @@ def test_v2_add_from_suggestion_creates_topics_with_edits(app, admin_client, db,
 def test_v2_add_from_suggestion_none_checked_keeps_that_form(app, admin_client, db, settings, fake_claude):
     run_with(app, admin_client, db, settings, fake_claude, kw_result())
     r = admin_client.post("/admin/research/topics", data={"src": "0", "name": "내가 고침", "keywords": "k1, k2"})
-    assert r.status_code == 400 and "분야를 하나 이상 고르세요." in r.text
+    assert r.status_code == 400 and "분야를 하나 이상 골라 주세요." in r.text
     item = r.text.split("건물 에너지 AI 제어</strong>")[1].split("</li>")[0]
     assert 'value="내가 고침"' in item and 'value="k1, k2"' in item and " checked" not in item
     top = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]

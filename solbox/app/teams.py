@@ -9,7 +9,7 @@ from app.models import Team, User
 from app.ui import FieldError
 
 NAME_MAX = 30
-NAME_REQUIRED = FieldError("팀 이름을 입력하세요.", "name")
+NAME_REQUIRED = FieldError("팀 이름을 입력해 주세요.", "name")
 NAME_TOO_LONG = FieldError(f"팀 이름은 {NAME_MAX}자까지 쓸 수 있어요.", "name")
 DUPLICATE = FieldError("같은 이름의 팀이 이미 있어요.", "name")
 BAD_TEAM = FieldError("존재하지 않는 팀이에요.", "team_id")

@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, form_error, field_shell, save_bar %}
 {% block title %}내 정보{% endblock %}
 {% block content %}
-{{ page_header("내 정보", crumbs=[("계정", none), ("내 정보", none)], sub="내 계정을 확인하고 비밀번호를 바꿔요") }}
+{{ page_header("내 정보", sub="내 계정을 확인하고 비밀번호를 바꿔요") }}
 {% if must_change %}<p class="notice" role="status"><b>비밀번호를 먼저 바꿔 주세요.</b> 관리자가 정해 준 비밀번호예요. 새 비밀번호로 바꾸면 다른 화면을 쓸 수 있어요.</p>{% endif %}
 {{ form_error(error) }}
 <div class="form-page">

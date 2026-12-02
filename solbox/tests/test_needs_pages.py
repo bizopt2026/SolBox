@@ -30,7 +30,7 @@ def _tab_count(page, label):
 def test_menu_and_list_with_status_tabs_and_filters(user_client, db):
     ga, da, energy, off, a, rows = _world(db)
     page = user_client.get("/needs").text
-    assert 'href="/needs" aria-current="page"' in page and "고객니즈" in page
+    assert 'href="/needs" aria-current="page"' in page and "고객 니즈" in page
     for n in rows:
         assert f'href="/needs/{n.id}"' in page
     assert "직접 입력" in page and "11월 통화" in page and "에너지" in page

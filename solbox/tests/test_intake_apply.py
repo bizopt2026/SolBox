@@ -263,7 +263,7 @@ def test_empty_name_rerenders_without_creating(app, user_client, db, settings):
     form["act1__title"] = ["입력 유지 제목"]
     form["s1__summary"] = ["유지할 소개"]
     r = _apply(user_client, it, form)
-    assert r.status_code == 400 and "이름을 입력하세요" in r.text
+    assert r.status_code == 400 and "이름을 입력해 주세요" in r.text
     assert "입력 유지 제목" in r.text and "유지할 소개" in r.text
     db.expire_all()
     assert it.status == "ready" and db.query(Solution).count() == 1 and db.query(Partner).count() == 0 and db.query(Activity).count() == 0

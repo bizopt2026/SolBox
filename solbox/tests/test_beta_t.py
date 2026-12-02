@@ -147,7 +147,7 @@ def test_home_card_posts_text(user_client, db, settings):
 
 def test_new_page_has_paste_area_and_no_required_file_input(user_client):
     page = user_client.get("/intake/new").text
-    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "회의 메모, 메일, 웹페이지 글을 붙여넣으세요" in page
+    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" in page
     assert "0</span> / 200,000자" in page and 'for="intake-paste"' in page
     tag = re.search(r'<input[^>]*name="files"[^>]*>', page).group(0)
     assert "multiple" in tag and "required" not in tag

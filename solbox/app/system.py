@@ -108,7 +108,7 @@ def _check_knowledge(settings: Settings) -> Check:
         return ("지식 폴더", None, str(settings.knowledge_dir))
     if not settings.data_dir.exists() or not settings.db_path.exists():  # 처음 설치: 처음 실행할 때 만들어진다
         return ("지식 폴더", None, "아직 없음. 처음 실행할 때 만들어져요")
-    return ("지식 폴더", f"{settings.knowledge_dir} 가 없어요. python -m app.cli rebuild-knowledge 로 만드세요.", "")
+    return ("지식 폴더", f"{settings.knowledge_dir} 가 없어요. python -m app.cli rebuild-knowledge 로 만들어 주세요.", "")
 
 
 VERSION_LINE_MAX = 200  # 화면·캐시에 남기는 `claude --version` 첫 줄의 길이 (이상한 출력이 화면을 채우지 않게)
@@ -225,7 +225,7 @@ def _check_claude(settings: Settings, timeout: float = 30) -> Check:
     name = settings.claude_cmd[0] if settings.claude_cmd else ""
     exe = shutil.which(name) if name else None
     if exe is None:
-        return ("Claude CLI", josa("'" + name + "'", "을/를") + f" 찾을 수 없어요. 설치하고 PATH 를 확인하세요.", "")
+        return ("Claude CLI", josa("'" + name + "'", "을/를") + f" 찾을 수 없어요. 설치하고 PATH 를 확인해 주세요.", "")
     try:
         code, out = run_bounded([exe, *settings.claude_cmd[1:], "--version"], timeout)
     except subprocess.TimeoutExpired:
@@ -311,7 +311,7 @@ def _check_cert(settings: Settings) -> Check | None:
     left = _cert_days_left(Path(crt))
     if left is not None and left < CERT_WARN_DAYS:
         when = "이미 지났어요" if left < 0 else f"{left}일 남았어요"
-        return ("인증서", f"서버 인증서 만료가 {when}. make-cert --overwrite 로 다시 만들고 서버를 다시 시작하세요 (발급자 ca.crt 는 그대로라 기기에 다시 설치하지 않아도 돼요).", "")
+        return ("인증서", f"서버 인증서 만료가 {when}. make-cert --overwrite 로 다시 만들고 서버를 다시 시작해 주세요 (발급자 ca.crt 는 그대로라 기기에 다시 설치하지 않아도 돼요).", "")
     return ("인증서", None, str(crt) + (f" · {left}일 남음" if left is not None else ""))
 
 
@@ -351,17 +351,17 @@ def _check_port(settings: Settings) -> Check:
 # 점검 항목마다 "무슨 점검인지"와 "문제가 있을 때 할 일" (관리자 시스템 화면과 `python -m app.cli check` 가 같은 항목·같은 말을 쓴다)
 CHECK_INFO: dict[str, tuple[str, str]] = {
     "설정 파일 읽기": ("config.toml 을 읽어 서버 설정을 불러와요.", "config.toml 의 문법과 항목 이름을 config.example.toml 과 견주어 고치세요."),
-    "Python 버전": (f"솔박스는 Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} 이상에서 돌아가요.", f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} 이상을 설치하고 가상환경을 다시 만드세요."),
-    "데이터 폴더": ("데이터베이스·올린 파일·지식 사본이 저장되는 폴더이고, 서버가 쓸 수 있어야 해요.", "config.toml 의 data_dir 경로와 그 폴더의 쓰기 권한(서버를 돌리는 계정)을 확인하세요."),
-    "데이터베이스": ("모든 기록이 든 app.db 파일을 열 수 있는지 봐요.", "파일이 손상됐으면 서버를 멈추고 최근 백업으로 복원하세요 (운영 가이드의 복원 항목)."),
-    "지식 폴더": ("AI 가 읽는 지식 사본 폴더예요 (원본은 데이터베이스예요).", "python -m app.cli rebuild-knowledge 로 데이터베이스에서 다시 만드세요."),
-    "Claude CLI": ("AI 작업이 부르는 Claude 명령을 실행할 수 있는지 봐요.", "Claude CLI 를 설치하고 PATH 를 확인한 뒤, 서버 계정으로 claude 를 한 번 실행해 로그인하세요."),
+    "Python 버전": (f"솔박스는 Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} 이상에서 돌아가요.", f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} 이상을 설치하고 가상환경을 다시 만들어 주세요."),
+    "데이터 폴더": ("데이터베이스·올린 파일·지식 사본이 저장되는 폴더이고, 서버가 쓸 수 있어야 해요.", "config.toml 의 data_dir 경로와 그 폴더의 쓰기 권한(서버를 돌리는 계정)을 확인해 주세요."),
+    "데이터베이스": ("모든 기록이 든 app.db 파일을 열 수 있는지 봐요.", "파일이 손상됐으면 서버를 멈추고 최근 백업으로 복원해 주세요 (운영 가이드의 복원 항목)."),
+    "지식 폴더": ("AI 가 읽는 지식 사본 폴더예요 (원본은 데이터베이스예요).", "python -m app.cli rebuild-knowledge 로 데이터베이스에서 다시 만들어 주세요."),
+    "Claude CLI": ("AI 작업이 부르는 Claude 명령을 실행할 수 있는지 봐요.", "Claude CLI 를 설치하고 PATH 를 확인한 뒤, 서버 계정으로 claude 를 한 번 실행해 로그인해 주세요."),
     "음성 받아쓰기": ("음성 파일을 글자로 바꾸는 선택 기능이에요. 꺼 두어도 다른 기능에는 영향이 없어요.",
-                 "쓰려면 config.toml 의 transcriber 를 켜고 python -m app.cli stt-setup 으로 모델을 받은 뒤 서버를 다시 시작하세요."),
+                 "쓰려면 config.toml 의 transcriber 를 켜고 python -m app.cli stt-setup 으로 모델을 받은 뒤 서버를 다시 시작해 주세요."),
     "PPT 만들기": ("제안서 PPT 를 만들 수 있는지 봐요 (빈 서식으로 한 장을 데이터 폴더에 써 보고 다시 읽어요).",
-                "문서 보안(DRM)·백신이 데이터 폴더의 .pptx 파일을 바꾸거나 막지 않도록 데이터 폴더를 예외로 등록해 달라고 전산 담당에게 요청하세요."),
+                "문서 보안(DRM)·백신이 데이터 폴더의 .pptx 파일을 바꾸거나 막지 않도록 데이터 폴더를 예외로 등록해 달라고 전산 담당에게 요청해 주세요."),
     "PDF 만들기": ("제안서 PPT 를 PDF(미리보기·고객 전달용)로 바꿀 프로그램을 봐요. 없어도 다른 기능에는 영향이 없고 PDF 버튼만 보이지 않아요.",
-                 "쓰려면 서버 PC 에 PowerPoint 또는 LibreOffice 를 설치하세요. 서비스 계정에서 PowerPoint 가 열리지 않으면 config.toml 에 pdf_converter = \"libreoffice\" 를 적으세요."),
+                 "쓰려면 서버 PC 에 PowerPoint 또는 LibreOffice 를 설치해 주세요. 서비스 계정에서 PowerPoint 가 열리지 않으면 config.toml 에 pdf_converter = \"libreoffice\" 를 적어 주세요."),
     "작성 지침(스킬)": ("제안서 구성안을 만들 때 AI 가 고르는 작성 지침 파일(app/ai/skills/*.md)을 읽을 수 있는지 봐요. 틀린 파일은 그 지침만 쓰지 않아요.",
                    "읽지 못한 파일의 머리말(name·kind·when)과 본문 길이를 고치거나, 저장소의 원래 파일로 되돌리세요 (시스템 업데이트)."),
     "인증서": ("HTTPS 접속에 쓰는 인증서와 키 파일을 읽을 수 있는지 봐요.", "python -m app.cli make-cert 로 다시 만들거나 config.toml 의 ssl_certfile·ssl_keyfile 경로를 고치세요."),

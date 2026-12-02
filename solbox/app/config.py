@@ -92,7 +92,7 @@ def _check_transcribe_settings(raw: dict, config_path: Path, models_dir: Path) -
     if "transcribe_model" in raw:
         model = raw["transcribe_model"]
         if not isinstance(model, str) or not model.strip():
-            raise _bad("transcribe_model", f"{model!r} (모델 이름이나 모델 폴더 경로를 글로 적으세요)")
+            raise _bad("transcribe_model", f"{model!r} (모델 이름이나 모델 폴더 경로를 글로 적어 주세요)")
         model = model.strip()
         if model not in MODEL_NAMES:
             if not any(c in model for c in "/\\") and not model.startswith((".", "~")):
@@ -142,7 +142,7 @@ def load_settings(path: Path | None = None) -> Settings:
             raise SystemExit(f"설정 파일에 '{key}' 값이 없어요: {path}")
     if str(raw["secret_key"]).strip() in ("", "change-me"):
         raise SystemExit(
-            f"설정 파일의 'secret_key' 를 길고 무작위한 값으로 바꾸세요: {path}\n"
+            f"설정 파일의 'secret_key' 를 길고 무작위한 값으로 바꿔 주세요: {path}\n"
             'python -c "import secrets; print(secrets.token_urlsafe(32))" 로 만들 수 있어요.'
         )
     transcriber = raw.get("transcriber", "none")

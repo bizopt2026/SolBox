@@ -54,7 +54,7 @@ def _make_cert_command(hosts: list[str], out: str, overwrite: bool, new_ca: bool
     except ValueError as e:
         raise SystemExit(str(e)) from None
     print(f"인증서를 만들었어요: {crt}")
-    print("config.toml 에 아래 두 줄을 넣으세요.")
+    print("config.toml 에 아래 두 줄을 넣어 주세요.")
     print(f'ssl_certfile = "{crt.resolve().as_posix()}"')
     print(f'ssl_keyfile = "{key.resolve().as_posix()}"')
     ca = (Path(out) / "ca.crt").resolve()
@@ -62,9 +62,9 @@ def _make_cert_command(hosts: list[str], out: str, overwrite: bool, new_ca: bool
         print(f"발급자 인증서는 전에 만든 것을 그대로 썼어요: {ca}")
         print("이미 이 발급자를 신뢰로 설치한 PC·휴대폰은 다시 설치하지 않아도 돼요.")
     else:
-        print(f"직원 PC·휴대폰에는 이 발급자 인증서를 한 번 신뢰로 설치하세요: {ca}")
+        print(f"직원 PC·휴대폰에는 이 발급자 인증서를 한 번 신뢰로 설치해 주세요: {ca}")
         print("(서버가 켜져 있으면 https://<접속 주소>:<포트>/ca.crt 에서도 받을 수 있어요. 운영가이드 4장)")
-    print(f"서버 인증서 유효기간은 {certs.SERVER_DAYS}일이에요. 만료 전에 --overwrite 로 다시 만드세요 (점검 명령이 60일 전부터 알려 줘요).")
+    print(f"서버 인증서 유효기간은 {certs.SERVER_DAYS}일이에요. 만료 전에 --overwrite 로 다시 만들어 주세요 (점검 명령이 60일 전부터 알려 줘요).")
 
 
 def _check_command() -> None:
@@ -109,7 +109,7 @@ def _stt_setup_command() -> None:
         raise SystemExit(_error_text(e)) from None
     print(f"준비가 끝났어요. 모델은 {settings.models_dir} 에 있어요.")
     if settings.transcriber != "faster-whisper":
-        print('받아쓰기를 쓰려면 config.toml 에 transcriber = "faster-whisper" 를 적고 서버를 다시 시작하세요.')
+        print('받아쓰기를 쓰려면 config.toml 에 transcriber = "faster-whisper" 를 적고 서버를 다시 시작해 주세요.')
     print("실제 녹음으로 속도를 보려면: python -m app.cli stt-test <음성 파일>")
 
 

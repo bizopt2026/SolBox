@@ -874,7 +874,7 @@ def test_stt_setup_reports_download_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(transcribe, "_package_installed", lambda: True)
 
     def boom(self, say=print):
-        raise transcribe.TranscribeError("모델을 내려받지 못했어요. 인터넷 연결을 확인하세요.")
+        raise transcribe.TranscribeError("모델을 내려받지 못했어요. 인터넷 연결을 확인해 주세요.")
 
     monkeypatch.setattr(transcribe.FasterWhisperTranscriber, "prepare_model", boom)
     with pytest.raises(SystemExit) as e:

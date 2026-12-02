@@ -71,7 +71,7 @@ def test_business_must_belong_to_customer(user_client, db):
 def test_customer_required(user_client, db):
     r = user_client.post("/proposals", data={"customer_id": "", "request_memo": "x"})
     assert r.status_code == 400
-    assert "고객을 선택하세요." in r.text
+    assert "고객을 선택해 주세요." in r.text
     assert user_client.post("/proposals", data={"customer_id": "999"}).status_code == 400
     assert db.query(Proposal).count() == 0
 

@@ -36,16 +36,16 @@ from app.security import can_delete, require_user
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/proposals")
-CUSTOMER_REQUIRED = ui.FieldError("고객을 선택하세요.", "customer_id")
-TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택하세요 (특정 고객 / 다수 고객).", "target_kind")
-GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력하세요 (예: 전국 지자체).", "group_name")
+CUSTOMER_REQUIRED = ui.FieldError("고객을 선택해 주세요.", "customer_id")
+TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택해 주세요 (특정 고객 / 다수 고객).", "target_kind")
+GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력해 주세요 (예: 전국 지자체).", "group_name")
 GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
 GROUP_CUSTOMER_INVALID = ui.FieldError("붙일 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
 GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다시 골라 주세요.", "bm_id")
 PROJECT_MISMATCH = "선택한 고객의 프로젝트가 아니에요."
 OPPORTUNITY_MISMATCH = opps.OPPORTUNITY_MISMATCH
-NO_DIRECTION = "먼저 제안 방향을 선택하세요."
-EMPTY_MESSAGE = "메시지를 입력하세요."
+NO_DIRECTION = "먼저 제안 방향을 선택해 주세요."
+EMPTY_MESSAGE = "메시지를 입력해 주세요."
 MAX_MESSAGE, MAX_INSTRUCTION, MAX_MEMO = 4000, 500, 2000
 TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
 TOO_LONG_INSTRUCTION = f"추가 지시는 {MAX_INSTRUCTION}자까지 쓸 수 있어요."
@@ -410,7 +410,7 @@ def select_direction(
     chosen = directions[i]
     solutions = [s for sid in (x.get("solution_id") for x in chosen.get("solutions", [])) if (s := db.get(Solution, sid))]
     if not solutions:
-        raise HTTPException(status_code=400, detail="선택한 방향의 솔루션이 더 이상 없어요. 방향을 다시 만드세요.")
+        raise HTTPException(status_code=400, detail="선택한 방향의 솔루션이 더 이상 없어요. 방향을 다시 만들어 주세요.")
     if proposal.selected_index is not None and proposal.selected_index != i:
         reset_for_new_direction(proposal, request.app.state.settings.decks_dir)
     proposal.selected_index = i
@@ -618,7 +618,7 @@ def make_pdf(
     suffix = "/outline#deck" if back == "outline" else "#deck"
     deck = _customer_deck(request, p)
     if deck is None or deck_is_stale(p):
-        raise HTTPException(status_code=400, detail="먼저 PPT 를 (다시) 만드세요.")
+        raise HTTPException(status_code=400, detail="먼저 PPT 를 (다시) 만들어 주세요.")
     if not pdf_export.methods(settings):
         return notices.redirect(f"/proposals/{p.id}{suffix}", "pdf_unavailable")
     db.rollback()  # 긴 변환 동안 읽기 트랜잭션을 잡고 있지 않는다

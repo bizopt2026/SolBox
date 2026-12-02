@@ -113,13 +113,13 @@ def _candidate_lines(candidates: list) -> str:
 
 _INVEST = ontology.BUSINESS_TYPES[ontology.BUSINESS_TYPE_INVEST]
 INVEST_SLIDE_RULE = (
-    f"{josa(_INVEST, '이/가')} 검토 대상이거나 이 방향이 {josa(_INVEST, '을/를')} 전제하므로, 구성안에 **투자·회수 구조**를 설명하는 장을 한 장 넣으세요 "
+    f"{josa(_INVEST, '이/가')} 검토 대상이거나 이 방향이 {josa(_INVEST, '을/를')} 전제하므로, 구성안에 **투자·회수 구조**를 설명하는 장을 한 장 넣어 주세요 "
     "(누가 투자하고 소유하는지, 무엇으로 회수하는지, 계약·운영 구조). 이 장에도 위 숫자 규칙을 그대로 적용해요: 투자 금액·수익률·회수 기간·분배 비율 같은 숫자는 "
-    "자료에 있는 것만 쓰고, 없으면 쓰지 말고 그 장의 `needs_check` 에 \"투자 금액 확인\", \"회수 기간 확인\" 처럼 빠진 값을 적으세요."
+    "자료에 있는 것만 쓰고, 없으면 쓰지 말고 그 장의 `needs_check` 에 \"투자 금액 확인\", \"회수 기간 확인\" 처럼 빠진 값을 적어 주세요."
 )
 DIRECTIONS_TYPE_RULE = (
-    "방향마다 `business_type` 에 그 방향이 전제하는 사업방식 코드 하나(`build`·`lease`·`invest`)를 적으세요. 방향의 솔루션이 그 사업방식을 지원한다고 "
-    "위 후보 목록에 적혀 있는 것을 우선하고, 적혀 있지 않은 솔루션을 그 방식으로 쓰면 지원 여부를 `needs_check` 에 적으세요 (지원한다고 지어내지 마세요)."
+    "방향마다 `business_type` 에 그 방향이 전제하는 사업방식 코드 하나(`build`·`lease`·`invest`)를 적어 주세요. 방향의 솔루션이 그 사업방식을 지원한다고 "
+    "위 후보 목록에 적혀 있는 것을 우선하고, 적혀 있지 않은 솔루션을 그 방식으로 쓰면 지원 여부를 `needs_check` 에 적어 주세요 (지원한다고 지어내지 마세요)."
 )
 
 
@@ -146,7 +146,7 @@ def _business_type_section(p: Proposal, direction: dict | None = None, direction
         if len(chosen) > 1:
             lines.append(f"검토 사업방식이 여럿이므로 방향들이 그 사업방식({ontology.business_types_text(chosen)})을 나누어 다루거나 서로 비교하게 하세요. 고르지 않은 사업방식은 방향의 전제로 삼지 마세요.")
         elif chosen:
-            lines.append(f"방향은 모두 {josa(ontology.business_types_text(chosen), '을/를')} 전제로 만드세요. 고르지 않은 사업방식은 전제로 삼지 마세요.")
+            lines.append(f"방향은 모두 {josa(ontology.business_types_text(chosen), '을/를')} 전제로 만들어 주세요. 고르지 않은 사업방식은 전제로 삼지 마세요.")
         else:
             lines.append("지정된 사업방식이 없으므로, 후보 솔루션이 지원한다고 적힌 사업방식을 보고 어울리는 사업방식을 방향마다 제안해도 돼요 (후보에 사업방식이 적혀 있지 않으면 `business_type` 을 비우세요).")
         lines.append(DIRECTIONS_TYPE_RULE)
@@ -386,7 +386,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     directions = p.directions or []
     i = p.selected_index
     if i is None or not 0 <= i < len(directions):
-        raise ClaudeError("bad_output", "먼저 제안 방향을 선택하세요.")
+        raise ClaudeError("bad_output", "먼저 제안 방향을 선택해 주세요.")
     direction = directions[i]
     recent = _recent_messages(db, p)
     conversation = "\n\n".join(
@@ -518,7 +518,7 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     directions = p.directions or []
     i = p.selected_index
     if i is None or not 0 <= i < len(directions):
-        raise ClaudeError("bad_output", "먼저 제안 방향을 선택하세요.")
+        raise ClaudeError("bad_output", "먼저 제안 방향을 선택해 주세요.")
     direction = directions[i]
     recent = _recent_messages(db, p)
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_material(m.content or '')}" for m in recent)
@@ -595,7 +595,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
 
 SLIDE_MATERIALS_START, SLIDE_MATERIALS_END = "## 대상과 자료", "## 대화 내역과 추가 지시"
 SLIDE_RULES_START, SLIDE_RULES_END = "슬라이드 종류(`kind`)는", "9. 출력은"
-SLIDE_CHANGED = "AI 가 쓰는 동안 구성안이 바뀌어 이 장을 바꾸지 않았어요. 구성안 화면에서 다시 시도하세요."
+SLIDE_CHANGED = "AI 가 쓰는 동안 구성안이 바뀌어 이 장을 바꾸지 않았어요. 구성안 화면에서 다시 시도해 주세요."
 
 
 def _cut(text: str, start: str, end: str) -> str:
@@ -618,7 +618,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     directions = p.directions or []
     i = p.selected_index
     if i is None or not 0 <= i < len(directions):
-        raise ClaudeError("bad_output", "먼저 제안 방향을 선택하세요.")
+        raise ClaudeError("bad_output", "먼저 제안 방향을 선택해 주세요.")
     index, base = input.get("index"), input.get("base")
     slides = list((p.outline or {}).get("slides") or [])
     if not isinstance(index, int) or not 0 < index < len(slides) or slides[index] != base:
@@ -655,7 +655,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
-        raise ClaudeError("bad_output", "AI 가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도하세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도하세요.")
+        raise ClaudeError("bad_output", "AI 가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
     slides[index] = keep_checked(base, new)
     p.active_job_id = None
     save_outline(db, p, slides, undo={"index": index, "slide": base})

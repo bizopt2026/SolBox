@@ -242,7 +242,7 @@ RESTART_ERROR_TEXT = "서버가 재시작되어 중단되었어요."  # 옛 중�
 
 # AI 작업 처리기가 꺼진 서버: 대기 중인 작업은 시작되지 않는다. 화면은 계속 다시 불러오지 않고 이 안내를 보인다.
 AI_OFF_STATUS = "AI 꺼짐"
-AI_OFF_NOTICE = "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의하세요."
+AI_OFF_NOTICE = "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의해 주세요."
 # AI 를 쓰는 동작 곁에 보이는 한 줄 (상단 줄의 AI 상태와 같은 값에서 정한다: main.ai_gate). 상태 코드 → (이유, 올리기에서 일어나는 일)
 AI_BLOCK_REASONS = {
     "off": "AI 작업 처리기가 꺼져 있어요",
@@ -258,7 +258,7 @@ AI_BLOCK_UPLOAD = {
 # 확인 항목의 종류: 근거 문제 / 확인할 점 (저장된 값이 아니라 문구에서 가려낸다. app/checks.py)
 CHECK_KINDS = {"evidence": "근거 문제", "decide": "확인할 점"}
 CHECK_KIND_DESCRIPTIONS = {
-    "evidence": "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인하세요.",
+    "evidence": "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인해 주세요.",
     "decide": "수치·범위처럼 사람이 정하거나 맞는지 확인해야 하는 항목이에요.",
 }
 
@@ -873,7 +873,7 @@ _TYPE_LIST = [
                description="활동 기록에서 나온 할 일",
                props={"task": "할 일", "owner": "담당", "due": "기한", "done": "완료"}),
     ObjectType("customer_need", TERMS["customer_need"], "부속", "CustomerNeed", "customer_needs", "/needs", "/needs/{id}",
-               nav="고객니즈", nav_group="source",
+               nav="고객 니즈", nav_group="source",
                props={"customer": "고객", "content": "내용", "opportunity": "영업기회", "status": "상태", "field": "분야", "memo": "메모", "activity": "나온 곳"},
                description="고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가하고, 상태와 분야로 챙기며 영업기회로 묶어요"),
     ObjectType("direction", "제안 방향", "부속", embedded_in="proposals.directions",
@@ -1018,6 +1018,10 @@ def nav_groups(is_admin: bool = False) -> list[NavGroup]:
             continue
         out.append(NavGroup(code, label, items))
     return out
+
+
+# 접어 두는 메뉴 묶음 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억). 재비평 F8: 현장 영업이 매일 쓰지 않는 사업기획도 관리처럼 접는다
+FOLDED_NAV_GROUPS = ("planning", "admin")
 
 
 def nav_group_label(first: str) -> str:

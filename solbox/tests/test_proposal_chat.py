@@ -160,7 +160,7 @@ def test_empty_message_rejected(user_client, db, settings):
     p = refining_proposal(db, settings)
     for bad in ("", "   \n"):
         r = user_client.post(f"/proposals/{p.id}/chat", data={"message": bad})
-        assert r.status_code == 400 and "메시지를 입력하세요." in r.text
+        assert r.status_code == 400 and "메시지를 입력해 주세요." in r.text
     assert db.query(ProposalMessage).count() == 0
 
 
@@ -238,4 +238,4 @@ def test_no_selected_direction_fails_job(app, db, settings, fake_claude):
     job = start_job(db, p, "proposal_chat", user)
     _run(app, settings)
     db.refresh(job)
-    assert job.status == "failed" and job.error == "먼저 제안 방향을 선택하세요."
+    assert job.status == "failed" and job.error == "먼저 제안 방향을 선택해 주세요."

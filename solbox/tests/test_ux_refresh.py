@@ -62,10 +62,10 @@ def test_inbox_lists_both_sources_and_returns_after_decisions(user_client, db):
 
 def test_admin_menu_folded_unless_on_admin_page(admin_client):
     home = admin_client.get("/").text
-    fold = home.split('class="navg navg-fold"')[1].split("</nav>")[0]
-    assert "<details>" in fold and "/admin/users" in fold
+    fold = home.split('data-group="admin"')[1].split("</nav>")[0]  # 사업기획도 접힌다 (재비평 F8)
+    assert "<details " in fold and " open" not in fold.split(">")[0] and "/admin/users" in fold
     users = admin_client.get("/admin/users").text
-    assert "<details open>" in users.split('class="navg navg-fold"')[1].split("</nav>")[0]
+    assert "<details open>" in users.split('data-group="admin"')[1].split("</nav>")[0]
 
 
 def test_opportunity_list_filters_live_in_one_disclosure(user_client):

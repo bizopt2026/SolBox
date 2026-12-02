@@ -330,7 +330,7 @@ def research_page(request: Request, admin: User = Depends(require_admin), db: Se
     return _research_page(request, db, form=form)
 
 
-NO_AREA = "분야를 하나 이상 고르세요."
+NO_AREA = "분야를 하나 이상 골라 주세요."
 
 
 @router.post("/research/topics")

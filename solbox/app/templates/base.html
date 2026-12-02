@@ -26,8 +26,8 @@
     {% set links %}{% for item in g.items %}
       <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
-    {% if g.code == "admin" %}{# 관리 묶음은 접어 둔다 (관리 화면에 있을 때만 펼친다): 매일 쓰는 메뉴가 한눈에 들어오게 #}
-    <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% endif %}>
+    {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
+    <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>
       <summary class="navg-title">{{ g.label }}</summary>{{ links }}
     </details></nav>
     {% else %}

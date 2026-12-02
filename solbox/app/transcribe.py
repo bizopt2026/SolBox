@@ -475,7 +475,7 @@ class FasterWhisperTranscriber(Transcriber):
         except Exception as e:  # noqa: BLE001
             log.exception("모델 내려받기 실패")
             raise TranscribeError(
-                "모델을 내려받지 못했어요. 인터넷 연결(모델 저장소 접속)과 디스크 여유 공간을 확인하세요. "
+                "모델을 내려받지 못했어요. 인터넷 연결(모델 저장소 접속)과 디스크 여유 공간을 확인해 주세요. "
                 f"({type(e).__name__})", cause=_cause(e),
             ) from None
         if not model_files_ok(folder):

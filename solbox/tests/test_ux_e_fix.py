@@ -204,7 +204,7 @@ def test_renamed_target_is_skipped_with_changed_reason_and_warned(app, user_clie
     db.commit()
     page = user_client.get(f"/intake/{it.id}").text
     card = next(x for x in re.findall(r'<section class="card plan-item".*?</section>', page, re.S) if 'id="item-ct1"' in x)
-    assert "이름이 바뀌었어요" in card and "다시 고르세요" in card and "(대상을 고르세요)" in card
+    assert "이름이 바뀌었어요" in card and "다시 골라 주세요" in card and "(대상을 골라 주세요)" in card
     assert 'value="' + str(p.id) + '" selected' not in card
     _apply(user_client, it, form)
     db.expire_all()
@@ -422,4 +422,4 @@ def test_outline_wording_matches_slide_badges(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     assert re.search(r'class="count-evidence">근거 문제 1장', page) and re.search(r'class="count-decide">확인할 점 \d+장', page)
-    assert '<span class="badge tone-bad" data-code="evidence" title="출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인하세요.">근거 문제</span>' in page and '<span class="badge tone-warn" data-code="decide" title="수치·범위처럼 사람이 정하거나 맞는지 확인해야 하는 항목이에요.">확인할 점</span>' in page
+    assert '<span class="badge tone-bad" data-code="evidence" title="출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인해 주세요.">근거 문제</span>' in page and '<span class="badge tone-warn" data-code="decide" title="수치·범위처럼 사람이 정하거나 맞는지 확인해야 하는 항목이에요.">확인할 점</span>' in page

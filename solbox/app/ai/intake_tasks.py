@@ -295,7 +295,7 @@ def _transcribe_pending(db: Session, settings: Settings, intake_id: int, job_id:
                 intake_lib.write_audio_copy(folder, number, f, text)
             except OSError:
                 log.exception("받아쓴 글 사본을 쓰지 못했어요 (파일 %s)", file_id)
-                error = "받아쓴 글을 작업 폴더에 쓰지 못했어요. 디스크 여유 공간을 확인하세요."
+                error = "받아쓴 글을 작업 폴더에 쓰지 못했어요. 디스크 여유 공간을 확인해 주세요."
         if error:
             log.warning("음성 받아쓰기 실패 (파일 %s): %s", file_id, error)
             errors.append(f"{name}: {error}")

@@ -117,7 +117,7 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
     assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
     assert "남은 장만 보기" in page and "고객에게 보내기 전에" in page
-    assert "근거 문제가 남은 장이 1장 있어요. 고객에게 보내기 전에 확인하세요." in page
+    assert "근거 문제가 남은 장이 1장 있어요. 고객에게 보내기 전에 확인해 주세요." in page
     assert "확인할 항목이 남은 장: 근거 문제 1장 · 확인할 점 2장" in text
     assert section_summaries(p, [])["outline"] == "8장 · 근거 문제 1장 · 확인할 점 2장"
 

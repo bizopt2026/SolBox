@@ -20,7 +20,7 @@
   <summary>글 붙여넣기</summary>
   <div class="stack">
     <label class="paste-field"><span class="sr-only">붙여넣을 글 (회의 메모, 메일, 웹페이지 글)</span>
-      <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="5" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣으세요" data-paste-text>{{ paste_val }}</textarea>
+      <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="5" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
     </label>
     {{ paste_counter() }}
   </div>
@@ -33,7 +33,7 @@
     <input type="text" name="pasted_title" value="{{ pasted_title | default('') }}" maxlength="{{ max_paste_title }}" placeholder="예: 한빛병원 미팅 메모">
   </label>
   <label for="{{ zone_id }}-paste"><span>붙여넣은 글</span></label>
-  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣으세요" data-paste-text>{{ paste_val }}</textarea>
+  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
   {{ paste_counter() }}
 </section>
 {% endif %}

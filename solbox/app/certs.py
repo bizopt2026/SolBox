@@ -140,7 +140,7 @@ def make_self_signed(
             except OSError:
                 key_path.unlink(missing_ok=True)
                 crt_path.unlink(missing_ok=True)
-                raise OSError("인증서를 바꾸지 못했고 옛 키도 되돌리지 못해 두 파일을 모두 지웠어요. 다시 만드세요.") from None
+                raise OSError("인증서를 바꾸지 못했고 옛 키도 되돌리지 못해 두 파일을 모두 지웠어요. 다시 만들어 주세요.") from None
             raise
     finally:
         for tmp in (tmp_crt, tmp_key):

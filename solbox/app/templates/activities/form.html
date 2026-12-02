@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, save_bar, rev_fields, form_token %}
-{% block title %}활동 기록 {{ "수정" if activity else "등록" }}{% endblock %}
+{% block title %}활동 기록 {{ "수정" if activity else "쓰기" }}{% endblock %}
 {% block content %}
 {% set title = (activity.title or "(제목 없음)") if activity else none %}
-{{ page_header("활동 기록 " ~ ("수정" if activity else "등록"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "수정" if activity else "등록"), sub=(title if activity else none)) }}
+{{ page_header("활동 기록 " ~ ("수정" if activity else "쓰기"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "수정" if activity else "쓰기"), sub=(title if activity else none)) }}
 {{ form_error(error) }}
 {% block form_intro %}{% endblock %}
 <form method="post" action="{{ "/activities/" ~ activity.id if activity else "/activities" }}" class="form-page">

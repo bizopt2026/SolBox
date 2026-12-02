@@ -12,7 +12,7 @@
   <div class="chat-msg assistant live pending" role="status"><span class="chat-who">AI</span>
     <p><strong>대기 중</strong>{% if ahead.count %} · 앞에 AI 작업 {{ ahead.count }}개{% endif %}</p>
     {% if stalled %}<p class="error">{{ labels.AI_OFF_NOTICE }}</p>{% else %}<p class="muted">앞 작업이 끝나면 자동으로 시작해요. 이 화면을 떠나도 돼요.</p>{% endif %}
-    <noscript><p class="muted">이 화면은 저절로 바뀌지 않아요. 새로 고침으로 상태를 확인하세요.</p></noscript>
+    <noscript><p class="muted">이 화면은 저절로 바뀌지 않아요. 새로 고침으로 상태를 확인해 주세요.</p></noscript>
   </div>
   {% elif state == "running" %}
   <div class="chat-msg assistant live running"><span class="chat-who">AI</span>

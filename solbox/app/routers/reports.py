@@ -39,7 +39,7 @@ NOTE_STEP = {"kpi": "result", "opps": "result", "proposals": "result", "issues":
 ACTIVITY_PREVIEW = 5  # 실적 단계의 "주요 활동" 에 보이는 수 (나머지는 활동 기록 목록에서)
 PLAN_LOCKED = "확정한 계획은 고칠 수 없어요. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았어요."
 CHECK_LOCKED = "확정한 보고의 지난 계획 점검은 고칠 수 없어요. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았어요."
-EMPTY_MESSAGE = "메시지를 입력하세요."
+EMPTY_MESSAGE = "메시지를 입력해 주세요."
 MAX_MESSAGE = 4000
 TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
 CHAT_BUSY = "이미 AI 작업이 진행 중이라 보내지 못했어요. 쓴 글은 아래에 남겨 두었으니 작업이 끝나면 다시 보내 주세요."
@@ -115,7 +115,7 @@ def create(
 ):
     parsed = _parse_day(day)
     if unit not in ontology.REPORT_UNITS:
-        return _new_page(request, db, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), ui.FieldError("보고 단위를 고르세요.", "unit"), 400)
+        return _new_page(request, db, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), ui.FieldError("보고 단위를 골라 주세요.", "unit"), 400)
     if parsed is None:
         return _new_page(request, db, unit, date.today(), ui.FieldError("기준 날짜를 YYYY-MM-DD 로 넣어 주세요.", "day"), 400)
     start, end = report_periods.period_of(unit, parsed)

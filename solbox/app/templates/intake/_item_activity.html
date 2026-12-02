@@ -64,7 +64,7 @@
       {% for key, title, _field in ont.activity_link_fields() %}
       {{ check_picker(k ~ "__" ~ key ~ "_ids", title, choices[key], v.selected[key]) }}
       {% for amb in card.ambiguous.get(key, []) %}
-      <p class="muted">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택하세요.</p>
+      <p class="muted">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>
       {% endfor %}
       {% endfor %}
       <fieldset class="newnames">

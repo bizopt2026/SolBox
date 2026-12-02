@@ -5,9 +5,9 @@
 {{ page_header("검색", sub=("‘" ~ result.q ~ "’ 이름·제목과 소개·설명·메모·정리본·후속 조치에서 찾았어요." if result.state in ("found", "none") else "솔루션, 고객, 파트너, 프로젝트, 영업기회, BM, 제안 건, 활동 기록의 이름·제목과 소개·설명·메모·연락처·정리본·원문, 후속 조치·고객 니즈의 글을 찾아요.")) }}
 {% if quick %}<nav class="quick-acts" aria-label="바로 만들기"><span class="muted small">바로 만들기</span>{% for label, url in quick %}<a class="button small" href="{{ url }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
 {% if result.state == "empty" %}
-<div class="empty"><p class="muted">찾을 이름이나 제목을 위쪽 검색칸에 입력하세요. (단축키 /)</p></div>
+<div class="empty"><p class="muted">찾을 이름이나 제목을 위쪽 검색칸에 입력해 주세요. (단축키 /)</p></div>
 {% elif result.state == "short" %}
-<div class="empty"><p class="muted">영문·숫자 검색어는 두 글자 이상 입력하세요. 한글은 한 글자도 찾을 수 있어요.</p></div>
+<div class="empty"><p class="muted">영문·숫자 검색어는 두 글자 이상 입력해 주세요. 한글은 한 글자도 찾을 수 있어요.</p></div>
 {% elif result.state == "none" %}
 <div class="empty"><p class="muted">‘{{ result.q }}’에 대한 결과가 없어요. 다른 이름으로 찾아 보세요.</p></div>
 {% else %}

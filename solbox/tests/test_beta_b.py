@@ -102,7 +102,7 @@ def test_legacy_single_deck_is_not_sent_as_customer_file(user_client, db, settin
 # ---- B2 ----
 @pytest.mark.parametrize("line", [
     "총액과 견적 유효기간을 함께 제시", "담당자 이름을 기재해 주세요.", "금액 확인 필요", "연락처를 추가할 것", "일정을 작성할 것", "[TBD] 비용",
-    "수치를 입력하세요", "절감률 보완 필요",
+    "수치를 입력해 주세요", "절감률 보완 필요",
 ])
 def test_author_instruction_lines_detected(line):
     assert is_author_instruction(line)
@@ -644,7 +644,7 @@ def test_research_run_shows_one_banner_when_every_trend_is_unopened(user_client,
     page = user_client.get(f"/research/runs/{run.id}").text
     assert "이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요" in page
     assert 'data-code="unopened"' not in page and page.count("본문을 열어 확인하지 못함") == 0  # 줄마다 배지를 달지 않는다
-    assert "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인하세요." in page  # 범례
+    assert "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인해 주세요." in page  # 범례
 
 
 def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):

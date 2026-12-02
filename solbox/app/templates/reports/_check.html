@@ -8,7 +8,7 @@
   <p class="muted">{% if prev %}지난 보고({{ report_label(prev) }})에 세운 계획이 없어 점검할 항목이 없어요.{% else %}처음 보고예요. 같은 단위의 확정한 지난 보고가 없어 점검할 계획이 없어요. 다음 계획으로 넘어가세요.{% endif %}</p>
   {% else %}
   {% if confirmed %}<p class="notice" role="note">확정한 보고의 점검이에요. 고치려면 확정·파일 단계에서 먼저 확정을 풀어 주세요.</p>
-  {% else %}<p class="muted">항목마다 결과를 고르세요. <b>진행 중·미착수</b>와 고르지 않은 항목은 다음 계획 맨 앞으로 넘어가요. 결과를 바꾸면 넘어온 줄도 다시 맞춰지고, 그 줄을 고쳤어도 빠질 수 있어요.</p>{% endif %}
+  {% else %}<p class="muted">항목마다 결과를 골라 주세요. <b>진행 중·미착수</b>와 고르지 않은 항목은 다음 계획 맨 앞으로 넘어가요. 결과를 바꾸면 넘어온 줄도 다시 맞춰지고, 그 줄을 고쳤어도 빠질 수 있어요.</p>{% endif %}
   <form method="post" action="/reports/{{ report.id }}/check">
     {{ rev_fields(report, form.conflict if typed is not none else none, "/reports/" ~ report.id ~ "?step=check") }}
     <fieldset class="bare"{% if confirmed %} disabled{% endif %}>
@@ -21,7 +21,7 @@
           <td>{{ it.owner }}</td>
           <td class="num">{{ it.due.strftime("%m-%d") if it.due else "" }}</td>
           <td><label class="sr-only" for="r-{{ it.id }}">결과: {{ it.task }}</label>
-            <select id="r-{{ it.id }}" name="result_{{ it.id }}"><option value="">고르세요</option>{% for code, text in ont.PLAN_RESULTS.items() %}<option value="{{ code }}"{{ " selected" if cur[0] == code }}>{{ text }}</option>{% endfor %}</select></td>
+            <select id="r-{{ it.id }}" name="result_{{ it.id }}"><option value="">골라 주세요</option>{% for code, text in ont.PLAN_RESULTS.items() %}<option value="{{ code }}"{{ " selected" if cur[0] == code }}>{{ text }}</option>{% endfor %}</select></td>
           <td><label class="sr-only" for="n-{{ it.id }}">메모: {{ it.task }}</label><input id="n-{{ it.id }}" name="note_{{ it.id }}" value="{{ cur[1] }}" placeholder="한 줄 메모"></td>
         </tr>
       {% endfor %}</tbody>

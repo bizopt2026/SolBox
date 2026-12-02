@@ -118,7 +118,7 @@ def test_strategy_and_solution_take_no_suggestions():
 def test_empty_and_busy_messages_keep_text(user_client, db):
     s, item = _space(db)
     r = user_client.post(f"/cowork/initiative/{item.id}/threads", data={"message": "  ", "_tok": _tok(user_client, f"/initiatives/{item.id}")})
-    assert r.status_code == 400 and "메시지를 입력하세요" in r.text
+    assert r.status_code == 400 and "메시지를 입력해 주세요" in r.text
     long = "가" * (cowork.MAX_MESSAGE + 1)
     r = user_client.post(f"/cowork/initiative/{item.id}/threads", data={"message": long, "_tok": _tok(user_client, f"/initiatives/{item.id}")})
     assert r.status_code == 400 and long in r.text

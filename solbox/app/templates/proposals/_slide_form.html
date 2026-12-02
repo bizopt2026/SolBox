@@ -40,7 +40,7 @@
   {% set cur_dtype = f.diagram_type or "layers" %}
   <div data-kinds="kpi" class="fgrid wide">
     <div class="fld wide"><label for="s{{ i }}-kpis">핵심 수치 (한 줄에 <code>값 | 단위 | 이름 | 설명</code>, 2~4개)</label><textarea id="s{{ i }}-kpis" name="kpis" rows="4">{{ f.kpis }}</textarea>
-      <p class="help">예: <code>6 | 주 | 도입 기간 | 조사부터 시운전까지</code>. 자료에서 확인한 수치만 쓰고 출처 칸에 그 자료를 적으세요. 단위·설명은 비워도 돼요.</p></div>
+      <p class="help">예: <code>6 | 주 | 도입 기간 | 조사부터 시운전까지</code>. 자료에서 확인한 수치만 쓰고 출처 칸에 그 자료를 적어 주세요. 단위·설명은 비워도 돼요.</p></div>
   </div>
   <div data-kinds="chart" class="fgrid wide">
     <div class="fld"><label for="s{{ i }}-ct">그래프 종류</label>

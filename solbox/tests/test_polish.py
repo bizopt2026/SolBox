@@ -354,7 +354,7 @@ def test_field_error_names_its_field_and_falls_back_to_text():
     from app import ui
 
     assert ui.error_field(ui.FieldError("아무 말이나", "partner_id")) == "partner_id"
-    assert ui.error_field("이름을 입력하세요.") == "name"  # 글에서 짐작하는 옛 방식은 대체 수단으로 남는다
+    assert ui.error_field("이름을 입력해 주세요.") == "name"  # 글에서 짐작하는 옛 방식은 대체 수단으로 남는다
     assert ui.error_field("모르는 글") is None and ui.error_field(None) is None
     assert ui.FieldError("가나", "x") == "가나" and str(ui.FieldError("가나", "x")) == "가나"
 

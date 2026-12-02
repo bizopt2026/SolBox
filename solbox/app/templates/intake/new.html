@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, pill, intake_pill %}
-{% block title %}올리기{% endblock %}
+{% block title %}파일 올리기{% endblock %}
 {% block content %}
-{{ page_header("파일 올리기", crumbs=[(ont.nav_group_label("intake"), none), (ont.label("intake"), "/intake"), ("새로 올리기", none)], sub="문서·사진·음성 파일을 한꺼번에 올리거나, 메일·회의 메모 같은 글을 그대로 붙여넣으세요. 한 번에 " ~ max_files ~ "개까지, 파일 하나는 " ~ max_mb ~ "MB까지 올릴 수 있어요.") }}
+{{ page_header("파일 올리기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("파일 올리기", none)], sub="문서·사진·음성 파일을 한꺼번에 올리거나, 메일·회의 메모 같은 글을 그대로 붙여넣어 주세요. 한 번에 " ~ max_files ~ "개까지, 파일 하나는 " ~ max_mb ~ "MB까지 올릴 수 있어요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">

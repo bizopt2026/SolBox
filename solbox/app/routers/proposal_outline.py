@@ -23,7 +23,7 @@ from app.sources import SourceLookup
 from app.security import require_user
 
 router = APIRouter(prefix="/proposals/{proposal_id}/outline")
-BUSY = "AI 작업이 끝난 뒤 수정하세요."
+BUSY = "AI 작업이 끝난 뒤 수정해 주세요."
 MAX_SLIDE_INSTRUCTION = 300
 TOO_LONG_SLIDE_INSTRUCTION = f"요청은 {MAX_SLIDE_INSTRUCTION}자까지 쓸 수 있어요."
 NO_UNDO = "되돌릴 AI 다시 쓰기가 없어요."
@@ -241,7 +241,7 @@ def rewrite_slide(
     if not 0 < index < len(slides):
         raise HTTPException(status_code=404, detail="없는 슬라이드예요.")
     if p.selected_index is None or not 0 <= p.selected_index < len(p.directions or []):
-        raise HTTPException(status_code=400, detail="먼저 제안 방향을 선택하세요.")
+        raise HTTPException(status_code=400, detail="먼저 제안 방향을 선택해 주세요.")
     text = instruction.strip()
     if len(text) > MAX_SLIDE_INSTRUCTION:
         raise HTTPException(status_code=400, detail=TOO_LONG_SLIDE_INSTRUCTION)

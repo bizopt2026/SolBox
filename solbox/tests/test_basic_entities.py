@@ -25,7 +25,7 @@ def test_blank_name_rejected(user_client):
 def test_blank_name_rerenders_form_with_values_and_message(user_client, db):
     r = user_client.post("/partners", data={"name": " ", "contact": "02-123-4567"})
     assert r.status_code == 400
-    assert "이름을 입력하세요." in r.text
+    assert "이름을 입력해 주세요." in r.text
     assert "02-123-4567" in r.text
     assert db.query(Partner).count() == 0
 
@@ -33,7 +33,7 @@ def test_blank_name_rerenders_form_with_values_and_message(user_client, db):
 def test_blank_name_on_edit_rejected(user_client, db):
     p = Partner(name="그린테크"); db.add(p); db.commit()
     r = user_client.post(f"/partners/{p.id}", data={"name": ""})
-    assert r.status_code == 400 and "이름을 입력하세요." in r.text
+    assert r.status_code == 400 and "이름을 입력해 주세요." in r.text
     db.refresh(p)
     assert p.name == "그린테크"
 

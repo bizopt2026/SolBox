@@ -90,10 +90,10 @@ def test_create_group_when_ai_is_off(app, user_client, db):
 
 
 @pytest.mark.parametrize("over,needle", [
-    ({"group_name": ""}, "대상 그룹 이름을 입력하세요"),
-    ({"group_name": " \n\t "}, "대상 그룹 이름을 입력하세요"),
+    ({"group_name": ""}, "대상 그룹 이름을 입력해 주세요"),
+    ({"group_name": " \n\t "}, "대상 그룹 이름을 입력해 주세요"),
     ({"group_name": "가" * 61}, "60자까지"),
-    ({"target_kind": "everyone"}, "대상 종류를 선택하세요"),
+    ({"target_kind": "everyone"}, "대상 종류를 선택해 주세요"),
     ({"group_customer_ids": ["999999"]}, "등록되지 않은 고객"),
     ({"group_customer_ids": ["abc"]}, "등록되지 않은 고객"),
     ({"group_customer_ids": ["1", "-3"]}, "등록되지 않은 고객"),
@@ -145,7 +145,7 @@ def test_customer_proposal_ignores_group_fields(user_client, db):
 def test_customer_kind_still_requires_customer(user_client, db):
     _world(db)
     r = user_client.post("/proposals", data={"target_kind": "customer", "group_name": GROUP})
-    assert r.status_code == 400 and "고객을 선택하세요" in r.text and db.query(Proposal).count() == 0
+    assert r.status_code == 400 and "고객을 선택해 주세요" in r.text and db.query(Proposal).count() == 0
 
 
 def test_new_form_has_both_kinds_and_group_fields(user_client, db):
@@ -186,7 +186,7 @@ def test_edit_group_target(user_client, db):
 
 
 @pytest.mark.parametrize("over,needle", [
-    ({"group_name": ""}, "대상 그룹 이름을 입력하세요"),
+    ({"group_name": ""}, "대상 그룹 이름을 입력해 주세요"),
     ({"group_name": "나" * 61}, "60자까지"),
     ({"group_customer_ids": ["424242"]}, "등록되지 않은 고객"),
     ({"bm_id": "424242"}, "BM 이 없어요"),

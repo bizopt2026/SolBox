@@ -21,7 +21,7 @@
   <section class="card only-customer">
     <h2>특정 고객</h2>
     <div class="fgrid">
-      {% set copts = [("", "선택하세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
+      {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
       {{ select_field("고객", "customer_id", copts, form.customer_id, required=true, wide=true) }}
       {% set popts = [("", "선택 안 함")] %}{% for b in projects %}{% set _ = popts.append((b.id, b.customer.name ~ " – " ~ b.name)) %}{% endfor %}
       {{ select_field(ont.label("project") ~ " (선택)", "project_id", popts, form.project_id) }}

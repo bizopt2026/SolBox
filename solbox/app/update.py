@@ -71,7 +71,7 @@ def _run(cmd: list[str], timeout: float) -> tuple[int, str, str]:
     except subprocess.TimeoutExpired:
         raise GitError(f"{timeout:g}초 안에 끝나지 않아 멈췄어요.") from None
     except FileNotFoundError:
-        raise GitError(f"'{cmd[0]}' 을 찾을 수 없어요. 설치되어 있고 PATH 에 있는지 확인하세요.") from None
+        raise GitError(f"'{cmd[0]}' 을 찾을 수 없어요. 설치되어 있고 PATH 에 있는지 확인해 주세요.") from None
     except (OSError, subprocess.SubprocessError) as e:
         raise GitError(f"실행하지 못했어요 ({_short_err(str(e))}).") from None
 
@@ -443,7 +443,7 @@ def _rollback(root: Path, old: str, record: dict) -> None:
         record["reset"] = True
     except GitError as e:
         record["reset"] = False
-        record["error"] = (record.get("error") or "") + f" 이전 버전으로 되돌리지도 못했어요 ({e}). 운영가이드를 보고 직접 확인하세요."
+        record["error"] = (record.get("error") or "") + f" 이전 버전으로 되돌리지도 못했어요 ({e}). 운영가이드를 보고 직접 확인해 주세요."
 
 
 def _worker(app, who: str) -> None:
@@ -451,7 +451,7 @@ def _worker(app, who: str) -> None:
         _apply(app, who)
     except Exception:  # noqa: BLE001
         log.exception("시스템 업데이트 스레드가 멈췄어요")
-        _set(state="failed", error="알 수 없는 오류로 멈췄어요. 로그를 확인하세요.")
+        _set(state="failed", error="알 수 없는 오류로 멈췄어요. 로그를 확인해 주세요.")
     finally:
         _APPLY_LOCK.release()
 

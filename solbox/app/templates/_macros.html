@@ -4,7 +4,7 @@
 {% macro page_header(title, crumbs=none, sub=none, count=none, status=none, cls="", help=none) %}
 <header class="page-header{{ " " ~ cls if cls }}">
   <div class="ph-main">
-    {% if crumbs %}{{ breadcrumb(*crumbs) }}{% endif %}
+    {% if crumbs and (crumbs | selectattr(0) | list | length) > 1 %}{{ breadcrumb(*crumbs) }}{% endif %}{# 한 마디짜리 경로는 그리지 않는다 (재비평 F7: 제목과 같은 말이나 링크 아닌 묶음 이름만 떠 있었다) #}
     <h1>{{ title }}{% if count %} <span class="count">{{ count }}</span>{% endif %}{% if status %} {{ status }}{% endif %}</h1>
     {% if sub or help %}<p class="ph-sub">{{ sub or "" }}{% if help %} <a class="ph-help" href="{{ help }}">도움말</a>{% endif %}</p>{% endif %}{# 그 화면의 도움말 항목 (UX 2026-12-02 F21) #}
   </div>
@@ -19,9 +19,6 @@
 {% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none) %}
 {% set new_label = new_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
 {% set alt_label = alt_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
-{# 경로가 없으면 메뉴 묶음 이름 한 마디 (상세·폼과 같은 체계, "오늘" 묶음은 없음. UX 2026-12-02 F23) #}
-{% set ng = ont.TYPES[type].nav_group if type else none %}
-{% set crumbs = crumbs or ([(dict(ont.NAV_GROUPS)[ng], none)] if ng and ng != ont.CRUMBLESS_NAV_GROUP else none) %}
 {% call page_header(title, crumbs=crumbs, help=(("/help#" ~ ont.HELP_ANCHORS[type]) if type in ont.HELP_ANCHORS else none), sub=(sub or (ont.TYPES[type].description if type else none)), count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
 {% if setting %}<a class="button ghost setting-link" href="{{ setting[1] }}">{{ setting[0] }}</a>{% endif %}
 {% if new_url %}{% if alt_url %}<a class="button" href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}<a class="button primary{{ ' to-intake' if new_url == '/intake/new' }}" href="{{ new_url }}">{{ new_label }}</a>{% endif %}
@@ -227,7 +224,7 @@
     {% if view_url %}<a class="button" href="{{ view_url }}" target="_blank" rel="noopener">현재 내용 새 탭에서 열기</a>{% endif %}
     {% if conflict.can_force %}<button type="submit" name="_force" value="1" class="danger">그래도 내 내용으로 저장</button>{% endif %}
   </p>
-  {% if conflict.can_force and conflict.diff %}<p class="help">"그래도 내 내용으로 저장"은 이 화면의 <b>모든 칸</b>을 지금 보이는 값으로 저장해요. 위 표의 칸은 다른 사람이 바꾼 값이 지워지니, 남길 내용은 먼저 아래 칸에 옮겨 적으세요.</p>{% endif %}{# 베타 점검 2026-11-27: 바꾸지 않은 칸도 덮어쓴다는 안내가 없었다 #}
+  {% if conflict.can_force and conflict.diff %}<p class="help">"그래도 내 내용으로 저장"은 이 화면의 <b>모든 칸</b>을 지금 보이는 값으로 저장해요. 위 표의 칸은 다른 사람이 바꾼 값이 지워지니, 남길 내용은 먼저 아래 칸에 옮겨 적어 주세요.</p>{% endif %}{# 베타 점검 2026-11-27: 바꾸지 않은 칸도 덮어쓴다는 안내가 없었다 #}
 </div>
 {% endif %}
 {% endmacro %}
@@ -247,7 +244,7 @@
 {% macro dup_warning(duplicate, go_label="그래도 새로 등록") %}
 {% if duplicate %}
 <div class="dup-warning notice" role="alert" data-dup="1">
-  <p><b>{{ "비슷한" if duplicate.similar else "같은" }} 이름의 {{ josa(duplicate.label, "이/가") }} 이미 있어요.</b> 이미 등록한 것을 다시 만드는 것이 아닌지 먼저 확인하세요.{% if duplicate.similar %} (공백·기호·대소문자{% if duplicate.company %}·㈜/(주)/주식회사{% endif %}만 다른 이름도 같은 곳일 수 있어요.){% endif %}</p>
+  <p><b>{{ "비슷한" if duplicate.similar else "같은" }} 이름의 {{ josa(duplicate.label, "이/가") }} 이미 있어요.</b> 이미 등록한 것을 다시 만드는 것이 아닌지 먼저 확인해 주세요.{% if duplicate.similar %} (공백·기호·대소문자{% if duplicate.company %}·㈜/(주)/주식회사{% endif %}만 다른 이름도 같은 곳일 수 있어요.){% endif %}</p>
   <ul>{% for r in duplicate.records %}<li><a href="{{ r.url }}">{{ r.name }}</a>{% if r.via %}<span class="dup-kind">다른 이름: {{ r.via }}</span>{% elif r.similar %}<span class="dup-kind">비슷한 이름</span>{% endif %}</li>{% endfor %}</ul>
   <p class="dup-acts"><a class="button" href="{{ duplicate.open_url }}">기존 것 열기</a> <button type="submit" name="confirm_dup" value="1" class="primary">{{ go_label }}</button></p>
 </div>
@@ -349,7 +346,7 @@
   {% if card.item.from_cards and card.item.kind in ("new_customer", "new_partner") %}{{ pill("plan_item_kind", card.v.as_kind and ("new_" ~ card.v.as_kind), "새 회사") }}
   {% elif card.item.from_cards and card.item.kind == "unplaced" %}{{ pill("plan_item_kind", "unplaced", "정리하지 못한 명함") }}
   {% else %}{{ pill("plan_item_kind", card.item.kind) }}{% endif %}
-  {% if card.brief %}<strong class="plan-title"{% if card.item.kind in ("activity", "new_solution", "new_customer", "new_partner", "add_contact") %} data-sum="{{ 'title' if card.item.kind == 'activity' else ('target' if card.item.kind == 'add_contact' else 'name') }}" data-empty="{{ '(제목 없음)' if card.item.kind == 'activity' else ('(대상을 고르세요)' if card.item.kind == 'add_contact' else '(이름 없음)') }}"{% endif %}>{{ card.brief.title }}</strong>{% endif %}
+  {% if card.brief %}<strong class="plan-title"{% if card.item.kind in ("activity", "new_solution", "new_customer", "new_partner", "add_contact") %} data-sum="{{ 'title' if card.item.kind == 'activity' else ('target' if card.item.kind == 'add_contact' else 'name') }}" data-empty="{{ '(제목 없음)' if card.item.kind == 'activity' else ('(대상을 골라 주세요)' if card.item.kind == 'add_contact' else '(이름 없음)') }}"{% endif %}>{{ card.brief.title }}</strong>{% endif %}
   {% if card.item.kind != "unplaced" %}<label class="check plan-skip"><input type="checkbox" name="skip_{{ card.item.key }}" value="on"{% if card.v.skip %} checked{% endif %}> 이 항목 제외</label>{% endif %}
 </div>
 {% endmacro %}

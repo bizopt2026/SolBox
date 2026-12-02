@@ -16,7 +16,7 @@ from app.security import password_problem, password_version, verify_password
 router = APIRouter()
 
 BAD_LOGIN = "아이디 또는 비밀번호가 올바르지 않아요."
-INACTIVE = "사용이 중지된 계정이에요. 관리자에게 문의하세요."
+INACTIVE = "사용이 중지된 계정이에요. 관리자에게 문의해 주세요."
 
 
 @router.get("/ca.crt")

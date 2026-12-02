@@ -531,7 +531,7 @@ def test_login_messages(app, db):
     db.commit()
     c = TestClient(app)
     ok = c.post("/login", data={"username": "gone", "password": "pw123456"})
-    assert ok.status_code == 401 and "사용이 중지된 계정이에요. 관리자에게 문의하세요." in ok.text
+    assert ok.status_code == 401 and "사용이 중지된 계정이에요. 관리자에게 문의해 주세요." in ok.text
     wrong = c.post("/login", data={"username": "gone", "password": "틀린비밀번호"})
     nobody = c.post("/login", data={"username": "nobody", "password": "아무거나12345"})
     for r in (wrong, nobody):  # 계정이 있는지 드러나지 않는 일반 문구

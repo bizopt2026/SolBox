@@ -24,8 +24,8 @@ def test_stamp_info_without_author(db):
 
 
 def test_error_field_points_at_the_field_the_message_is_about():
-    assert ui.error_field("이름을 입력하세요.") == "name"
-    assert ui.error_field("고객을 선택하세요.") == "customer_id"
+    assert ui.error_field("이름을 입력해 주세요.") == "name"
+    assert ui.error_field("고객을 선택해 주세요.") == "customer_id"
     assert ui.error_field("존재하지 않는 파트너예요.") == "partner_id"
     assert ui.error_field("알 수 없는 단계예요.") == "stage"
     assert ui.error_field(f"존재하지 않는 {ontology.label('bm')}입니다.") == "bm_id"

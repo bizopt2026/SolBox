@@ -212,7 +212,7 @@ def create_intake(db: Session, settings: Settings, user: User, note: str,
             f.sha256 = _sha256(stored_path(settings, f))
             accepted += 1
         if not accepted:
-            if empties:  # 고른 파일이 모두 빈 파일이면 "파일을 고르세요" 가 아니라 무엇이 문제인지 알린다
+            if empties:  # 고른 파일이 모두 빈 파일이면 "파일을 골라 주세요" 가 아니라 무엇이 문제인지 알린다
                 raise ValueError(f"빈 파일은 올릴 수 없어요: {', '.join(empties)}")
             raise ValueError(NO_FILES)
         db.commit()
@@ -866,12 +866,12 @@ PLAN_CHANGED = "정리안이 그 사이 바뀌었어요."
 TARGET_GONE = "대상 솔루션이 삭제되어 자료를 추가하지 못했어요."
 CONTACT_TARGET_GONE = {"partner": "대상 파트너가 삭제되어 연락처를 추가하지 못했어요.",
                        "customer": "대상 고객이 삭제되어 연락처를 추가하지 못했어요."}
-TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 자료를 추가하지 못했어요. 대상을 다시 고르세요."
-CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 연락처를 추가하지 못했어요. 대상을 다시 고르세요."
+TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 자료를 추가하지 못했어요. 대상을 다시 골라 주세요."
+CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 연락처를 추가하지 못했어요. 대상을 다시 골라 주세요."
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"
-NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력하세요."
+NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력해 주세요."
 _FILE_KIND_HINTS = (("intro", ("소개", "intro", "brochure", "카탈로그", "catalog")), ("spec", ("스펙", "spec", "사양", "규격", "datasheet")))
 
 
@@ -1036,11 +1036,11 @@ def item_error(item: dict, v: dict) -> str | None:
     """저장할 수 없는 입력이면 화면에 보일 문구."""
     label = labels.INTAKE_ITEM_KINDS.get(item["kind"], item["kind"])
     if item["kind"] in ("new_partner", "new_customer", "new_solution") and not v["name"].strip():
-        return f"{label}: 이름을 입력하세요."
+        return f"{label}: 이름을 입력해 주세요."
     if item["kind"] == "add_contact" and not any(v[f].strip() for f in USABLE_CONTACT_FIELDS):
         return f"{label}: {NO_CONTACT_FIELD}"
     if item["kind"] == "activity" and not v["raw_text"].strip() and not v["summary_md"].strip():
-        return f"{label}: 메모(원문)나 정리본을 입력하세요."
+        return f"{label}: 메모(원문)나 정리본을 입력해 주세요."
     return None
 
 
@@ -1147,7 +1147,7 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
     elif kind == "add_to_solution":
         number = _digits(v["solution"])
         target = db.get(Solution, number) if number is not None else None
-        b["title"] = target.name if target is not None else "(대상 솔루션을 고르세요)"
+        b["title"] = target.name if target is not None else "(대상 솔루션을 골라 주세요)"
     elif kind == "add_contact":
         number = _digits(v["target"])
         target = db.get(CONTACT_MODELS[item["target_type"]], number) if number is not None else None
@@ -1157,7 +1157,7 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
         current = db.get(CONTACT_MODELS[item["target_type"]], item.get("target_id")) if same_id and item.get("target_id") is not None else None
         b["target_changed"] = bool(current is not None and stored and normalize_name(stored) != normalize_name(current.name))
         b["target_current"] = current.name if b["target_changed"] else ""
-        b["title"] = "(대상을 다시 고르세요)" if b["target_changed"] else target.name if target is not None else "(대상을 고르세요)"
+        b["title"] = "(대상을 다시 골라 주세요)" if b["target_changed"] else target.name if target is not None else "(대상을 골라 주세요)"
         b["line"] = contact_line(v, _item_files(intake, item), date.today())
         b["type_label"] = "파트너" if item["target_type"] == "partner" else "고객"
     elif kind in ("new_customer", "new_partner"):
