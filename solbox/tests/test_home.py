@@ -123,7 +123,8 @@ def test_home_section_order_and_trimmed_research(user_client, db):
     # UX 개선(2026-11-26): 맨 위 "내 할 일" 띠 → 두 열(왼쪽: 후속 조치·최근 활동, 오른쪽: 올리기·영업기회·제안 건) → 최신 리서치 → 맨 아래 발굴 흐름
     # 올리기 카드(h-up)는 확인 대기·정리 중 묶음이 있을 때만 (UX 2순위 2026-11-27): test_home_upload_card_only_when_bundles_wait
     # UX 2026-12-02 (오늘 할 일 중심): 후속 조치·챙길 영업기회가 위, 나머지(최근 활동·영업기회 단계·제안 건·리서치·발굴 흐름)는 "그 밖의 현황" 접힘 안
-    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-stale"', 'class="home-more"', 'id="h-act"', 'id="h-opp"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
+    # 재비평 F2: 영업기회 단계(파이프라인)는 접지 않고 위쪽 옆 칸
+    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-stale"', 'id="h-opp"', 'class="home-more"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
     assert heads == sorted(heads)
     assert "시사점1" in page and "시사점2" not in page
     assert "제안1" in page and "제안2" not in page
@@ -242,4 +243,4 @@ def test_home_opportunity_bars_follow_amount(user_client, db):
     page = user_client.get("/").text
     assert 'width: 100%' in page.split('data-stage="discovery"')[1].split("</a>")[0]
     assert 'width: 33%' in page.split('data-stage="proposing"')[1].split("</a>")[0]
-    assert "막대 길이는 금액 기준" in page
+    assert "막대는 금액이에요" in page

@@ -115,6 +115,26 @@
     });
   }
 
+  // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
+  // 줄이 둘 이상일 때만, 첫 열(제목)은 그대로. 스크립트가 없으면 모든 열이 보인다
+  document.querySelectorAll("table.list-table").forEach(function (table) {
+    var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr")).filter(function (tr) { return !tr.closest("details:not([open])") && tr.children.length > 1; });
+    if (rows.length < 2) return;
+    var n = rows[0].children.length;
+    for (var c = 1; c < n; c++) {
+      var empty = rows.every(function (tr) {
+        var td = tr.children[c];
+        return td && td.textContent.trim() === "–" && td.querySelector(".dash-none");
+      });
+      if (!empty) continue;
+      rows.forEach(function (tr) { tr.children[c].hidden = true; });
+      var th = table.querySelectorAll("thead tr > *")[c];
+      if (th) th.hidden = true;
+      var col = table.querySelectorAll("colgroup col")[c];
+      if (col) col.style.display = "none";
+    }
+  });
+
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
   document.querySelectorAll(".picker").forEach(function (box) {
     var count = box.querySelector("[data-count]");

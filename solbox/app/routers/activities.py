@@ -323,7 +323,7 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
     if not any(c["param"] == "customer_id" for c in chips):
         rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
         if rows:
-            customer_options = [("", "고르지 않음 (AI 정리가 찾아요)")] + [(cid, name) for cid, name in rows]
+            customer_options = [("", "고르지 않음")] + [(cid, name) for cid, name in rows]
     kw = {"flash": flash} if flash is not None else {}
     return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
                   customer_options=customer_options, **kw)

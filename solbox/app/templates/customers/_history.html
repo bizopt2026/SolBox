@@ -1,4 +1,4 @@
-{# 고객관리의 접촉 이력 카드 (상세 화면: 최근 20건, 전체 화면 /customers/{번호}/history: 모두). hrows, htotal, customer 를 받는다 #}
+{# 고객관리의 접촉 이력 카드 (상세 화면: 최근 5건, 전체 화면 /customers/{번호}/history: 모두). hrows, htotal, customer 를 받는다 #}
     <section class="card stack" id="contact-history" aria-label="접촉 이력">
       <div class="card-head"><h2>접촉 이력<span class="count">{{ htotal }}건</span></h2>
         <span class="head-actions">{% if htotal > hrows | length %}<a href="/customers/{{ customer.id }}/history">모두 보기</a>{% endif %}<a href="/activities/new?customer_id={{ customer.id }}">+ 활동 기록 쓰기</a></span></div>

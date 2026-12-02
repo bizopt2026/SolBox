@@ -56,7 +56,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
         request, "customers/detail.html", status_code=400 if error else 200,
         customer=customer, **relations.page_related(db, customer, user),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
-        history=contact_history.history(db, customer),
+        history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_line=_contact_line(db, customer, today()), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),
     )
 

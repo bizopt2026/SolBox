@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Activity, Contact, Customer, CustomerNeed, Opportunity
 
 LIMIT = 20  # 상세 화면에 보이는 줄 수 (나머지는 활동 기록 목록의 고객 걸러 보기로)
+DETAIL_LIMIT = 5  # 고객 상세 맨 위 접촉 이력 카드 (나머지는 "모두 보기")
 
 
 @dataclass
