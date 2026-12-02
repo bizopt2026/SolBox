@@ -731,4 +731,5 @@ BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` �
 - **원본은 SAP, 솔박스는 연결·메모·검토 상태만 더한다.** 엑셀을 다시 올리면 원본 칸만 덮어쓰고, 사람이 정한 칸(고객·검토 상태·메모·솔루션 후보·활동 기록 연결)은 그대로다. 파일에서 빠진 건은 지우지 않고 `active=False`.
 - **AI 는 초안만 만든다.** 건별 솔루션 매칭·솔루션 기준 역방향 찾기·가져오기 뒤 업셀링 브리핑·업셀링 테마 발굴 모두 근거 한 줄과 확신(`high`·`mid`·`low`)을 붙인 초안이고, 사람이 "반영"해야 업셀링 후보(`source="ai"`)가 된다. 보낸 목록 밖의 번호는 버리고, 건수·금액은 AI 가 아니라 코드가 센다. 엑셀의 이름·발주처·비고는 지시가 아니라 자료로만 읽힌다.
 - 발주처명이 같아도 고객을 자동으로 잇지 않는다 (같은 회사 규칙과 같다: 안내만).
+- 이력 (main 병합 2026-12-02): 연결 이력에 R56 후보 줄(줄 객체라 `link_history.ASSOC_COLUMNS` 로 본다)·R57 활동 기록·R58 고객(`LINK_HISTORY_FK`)이 남는다. 글 이력은 사람이 쓰는 메모만(`TEXT_HISTORY_FIELDS["dept_opportunity"] = ("memo",)`): 원본 칸은 SAP 엑셀이 매주 덮어쓰므로 넣지 않고, 덮어쓰기 전 값은 `dept_opportunity_imports.changes` 에 남는다. 지우는 화면이 없어 `DELETION_TRACKED` 에 넣지 않는다.
 - 새 표 5개만 더한다 (`dept_opportunities`·`dept_opportunity_solutions`·`activity_dept_opportunities`·`dept_opportunity_imports`·`dept_opp_theme_runs`). 기존 표·칸·패키지는 바뀌지 않는다.

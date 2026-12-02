@@ -372,7 +372,8 @@ LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_chang
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
 # 연결 이력에 남기는 단일 키 칸 연결 (2026-12-02): 기록끼리 이어지고 나중에 바뀔 수 있는 것. 부모-자식(자료·후속 조치·올린 파일 …),
 # 작성자·유래·분야·담당 사용자는 넣지 않는다 (기록의 속성이고, 담당·방향은 칸 이력에도 남는다)
-LINK_HISTORY_FK = ("R1", "R2", "R10", "R12", "R13", "R25", "R26", "R27", "R29", "R30", "R31", "R32", "R35", "R38", "R39", "R40", "R41", "R50", "R51")
+LINK_HISTORY_FK = ("R1", "R2", "R10", "R12", "R13", "R25", "R26", "R27", "R29", "R30", "R31", "R32", "R35", "R38", "R39", "R40", "R41", "R50", "R51",
+                   "R58")  # R58 사업부 영업기회의 고객 (사람이 고르고 바꾼다)
 # 글 이력 (2026-12-02): 고치면 옛 글·새 글이 text_changes 에 남는 자유 글 칸. 이름표는 유형 속성 이름(props). 코드 값 칸과
 # 이미 칸 이력에 남는 칸(합의 내용·다음 할 일 …)은 넣지 않는다. 업무 보고는 확정 스냅숏이 따로 있어 넣지 않는다. 만들 때는 남기지 않는다 (첫 글).
 TEXT_HISTORY_FIELDS = {
@@ -388,6 +389,9 @@ TEXT_HISTORY_FIELDS = {
     "proposal": ("title", "request_memo"),
     "strategy": ("title", "body", "instructions"),
     "initiative": ("title", "description", "instructions", "progress"),
+    # 사업부 영업기회는 사람이 쓰는 메모만. 원본 칸(이름·발주처·비고 …)은 SAP 엑셀이 매주 덮어써 사람 고침이 아니다:
+    # 덮어쓰기 전 값은 dept_opportunity_imports.changes 에 따로 남는다 (2026-12-02 main 병합)
+    "dept_opportunity": ("memo",),
 }
 TEXT_HISTORY_EXTRA_LABELS = {("customer_need", "customer_name"): "쓴 고객 이름"}  # 속성 이름표(props)에 없는 칸
 TEXT_HISTORY_MAX = 20000  # 줄 하나에 남기는 글 길이 (넘으면 잘라 "…(줄임)")
@@ -396,7 +400,7 @@ TEXT_HISTORY_RECENT = 10  # 상세 화면 "글 이력" 에 보이는 줄 수
 # 묶음에 딸린 올린 파일·리서치 보고서, AI 작업은 넣지 않는다 (부모 기록의 일부).
 DELETION_TRACKED = ("solution", "partner", "customer", "contact", "project", "opportunity", "bm", "activity", "customer_need", "proposal",
                     "report", "strategy", "initiative", "solution_file", "workspace_file", "solution_field", "intake", "research_run",
-                    "research_topic", "user", "team")
+                    "research_topic", "user", "team")  # 사업부 영업기회는 지우는 화면이 없어 넣지 않는다 (엑셀에서 빠지면 active=False)
 DELETION_TEXT_MAX = 2000  # 칸 하나에 남기는 글 길이
 DELETION_SECRET_WORDS = ("password", "hash", "token", "secret")  # 이 말이 든 칸은 남기지 않는다
 

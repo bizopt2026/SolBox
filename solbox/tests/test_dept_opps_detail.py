@@ -121,7 +121,10 @@ def test_customer_hint(user_client, db):
     db.expire_all()
     assert db.get(DeptOpportunity, d.id).customer_id == hanbit.id
     assert hanbit.id not in {c.id for c in dept_opps.customer_hints(db, db.get(DeptOpportunity, d.id))}
-    assert user_client.get(f"/dept-opportunities/{d.id}").text.count(f'href="/customers/{hanbit.id}"') == 1  # 검토 카드에만 (연결된 것에 다시 나오지 않는다)
+    page = user_client.get(f"/dept-opportunities/{d.id}").text
+    hist = page.split('id="h-link-hist"')[1].split("</section>")[0]  # 접힌 "연결 이력" 카드 (main 2026-12-02): 고객을 이은 줄 (R58)
+    assert f'href="/customers/{hanbit.id}"' in hist and "이음" in hist
+    assert page.replace(hist, "").count(f'href="/customers/{hanbit.id}"') == 1  # 검토 카드에만 (연결된 것에 다시 나오지 않는다)
     cust = user_client.get(f"/customers/{hanbit.id}").text
     assert f'href="/dept-opportunities/{d.id}"' in cust and "사업부 영업기회" in cust
     # 빈 값은 연결을 푼다

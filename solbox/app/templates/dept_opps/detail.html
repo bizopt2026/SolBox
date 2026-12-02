@@ -102,6 +102,7 @@
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related) }}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% call meta_card(meta) %}
       <dt>처음 본 날</dt><dd>{{ d.first_seen_at.date().isoformat() }}</dd>
       <dt>마지막 본 날</dt><dd>{{ d.last_seen_at.date().isoformat() }}</dd>

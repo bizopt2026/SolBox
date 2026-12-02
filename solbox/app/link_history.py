@@ -1,5 +1,7 @@
 """연결 이력 (2026-12-02): 기록끼리의 연결을 누가 언제 잇고 풀었는지 `link_changes` 에 남긴다.
 - N:M 연결: 관계 정의의 저장이 연결 표(`link`)인 것 모두. ORM 관계(secondary)의 바뀜을 본다.
+- 연결 표가 줄 객체(association object)인 N:M (R56 사업부 영업기회 ↔ 솔루션 `DeptOppSolution`: 이유·만든 곳 칸이 있다):
+  줄이 새로 생기면 이음, 지워지면 풂 (`ASSOC_COLUMNS`). 어느 쪽 기록을 지워서 함께 사라진 줄은 남기지 않는다.
 - 단일 키 칸 연결: `ontology.LINK_HISTORY_FK` 의 관계 (담당자·솔루션의 파트너·프로젝트의 고객 …). 키 칸(…_id)의 바뀜을 본다
   (관계로 바꾸든 칸으로 바꾸든 flush 때 칸 값이 바뀐다). 이 칸들은 바꾸기 전에 옛 값을 읽어 둔다 (`_keep_old_values`).
  flush 뒤(`after_flush`)에는 양쪽 번호가 정해져 있고 바뀜 기록도 아직 남아 있으므로 거기서 모으고,
@@ -48,6 +50,21 @@ def _fk_columns() -> dict[str, list[tuple[str, str, str]]]:
 FK_COLUMNS = _fk_columns()
 
 
+def _assoc_columns() -> dict[str, list[tuple[str, str]]]:
+    """줄 객체로 매핑된 연결 표 이름 -> [(키 칸, 그 칸이 가리키는 유형)] (R56 DeptOppSolution …). secondary 로 쓰는 표는 없다."""
+    by_table = {t.table: t.code for t in ontology.TYPES.values() if t.table}
+    out: dict[str, list[tuple[str, str]]] = {}
+    for mapper in Base.registry.mappers:
+        table = mapper.local_table
+        if table.name not in TABLE_RELATIONS:
+            continue
+        out[table.name] = [(fk.parent.name, by_table[fk.column.table.name]) for fk in table.foreign_keys if fk.column.table.name in by_table]
+    return out
+
+
+ASSOC_COLUMNS = _assoc_columns()
+
+
 def _keep_old_values() -> None:
     """추적하는 키 칸은 바꾸기 전에 옛 값을 읽어 둔다 (active_history): 읽지 않은 채 값만 바꿔도 "풂" 줄이 빠지지 않게."""
     for mapper in Base.registry.mappers:
@@ -83,6 +100,31 @@ def _collect(session: Session) -> list[tuple]:
         if key not in seen:
             seen.add(key)
             out.append(key)
+
+    def add_row(row, action: str) -> None:  # 줄 객체 연결 표 (R56)
+        table = sa_inspect(row).mapper.local_table.name
+        cols = ASSOC_COLUMNS.get(table)
+        if not cols or len(cols) != 2:
+            return
+        (col_a, code_a), (col_b, code_b) = cols
+        ida, idb = getattr(row, col_a, None), getattr(row, col_b, None)
+        if ida is None or idb is None or (action == "removed" and ((code_a, ida) in gone_keys or (code_b, idb) in gone_keys)):
+            return
+        add(TABLE_RELATIONS[table], code_a, ida, code_b, idb, action)
+
+    for row in session.new:
+        add_row(row, "added")
+    for row in session.deleted:
+        add_row(row, "removed")
+    for obj in session.dirty:  # 목록에서 빼서 지워지는 줄(delete-orphan)은 session.deleted 에 아직 없다: 부모 쪽 관계의 바뀜으로 본다
+        if id(obj) in deleted:
+            continue
+        state = sa_inspect(obj)
+        for prop in state.mapper.relationships:
+            if prop.mapper.local_table.name in ASSOC_COLUMNS:
+                for row in state.attrs[prop.key].history.deleted:
+                    if row is not None and row not in session.new:
+                        add_row(row, "removed")
 
     for obj in [*session.new, *session.dirty]:
         if id(obj) in deleted:

@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import dept_opp_stats, dept_opps, guards, money, notices, ontology, relations, ui
+from app import dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.db import get_db
@@ -307,6 +307,7 @@ def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, 
         suggestions=dept_opps.shown_suggestions(db, d),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
+        link_history=link_history.rows_for(db, d), text_history=history.text_rows(db, d),  # 연결 이력·글 이력 (main 2026-12-02)
     )
 
 

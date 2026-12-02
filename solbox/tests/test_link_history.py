@@ -18,7 +18,9 @@ def test_every_link_relation_is_tracked():
     from app.models import Base
 
     seen = {p.secondary.name for m in Base.registry.mappers for p in m.relationships if p.secondary is not None}
-    assert links <= seen, "연결 표마다 ORM 관계가 있어야 바뀜을 볼 수 있다"
+    assoc = {t for t, cols in link_history.ASSOC_COLUMNS.items() if len(cols) == 2}  # 줄 객체로 매핑된 연결 표 (R56 사업부 영업기회 후보)
+    assert links <= seen | assoc, "연결 표마다 ORM 관계(또는 줄 객체)가 있어야 바뀜을 볼 수 있다"
+    assert assoc == {"dept_opportunity_solutions"}
 
 
 def test_adds_and_removes_once_in_relation_direction(db):
@@ -150,3 +152,29 @@ def test_fk_link_shows_on_both_detail_pages(user_client, db):
     assert "옮길 프로젝트" in card and "풂" in card
     card = user_client.get(f"/projects/{pr.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
     assert "첫 고객" in card and "둘째 고객" in card
+
+
+# ---- 사업부 영업기회 (main 병합 2026-12-02): 후보 줄(R56, 줄 객체)·활동 기록(R57)·고객(R58) ----
+
+def test_dept_opportunity_candidate_activity_and_customer_links_are_recorded(db):
+    from app.models import DeptOppSolution, DeptOpportunity
+
+    s, c, c2 = Solution(name="s"), Customer(name="c"), Customer(name="c2")
+    d = DeptOpportunity(code="X-1", name="d")
+    a = Activity(kind="meeting", title="회의", raw_text="x")
+    db.add_all([s, c, c2, d, a]); db.commit()
+    d.candidates.append(DeptOppSolution(solution_id=s.id, reason="이유", source="manual"))
+    a.dept_opportunities = [d]
+    d.customer_id = c.id
+    db.commit()
+    d.customer = c2
+    d.candidates.clear()
+    db.commit()
+    rows = _rows(db)
+    assert sorted(rows[:3]) == sorted([("R56", "dept_opportunity", d.id, "solution", s.id, "added"), ("R58", "dept_opportunity", d.id, "customer", c.id, "added"),
+                                       ("R57", "activity", a.id, "dept_opportunity", d.id, "added")])
+    assert sorted(rows[3:]) == sorted([("R56", "dept_opportunity", d.id, "solution", s.id, "removed"),
+                                       ("R58", "dept_opportunity", d.id, "customer", c.id, "removed"), ("R58", "dept_opportunity", d.id, "customer", c2.id, "added")])
+    d.candidates.append(DeptOppSolution(solution_id=s.id, reason="", source="ai")); db.commit()
+    db.delete(s); db.commit()  # 솔루션을 지워 함께 사라진 후보 줄은 연결 이력이 아니다
+    assert len(_rows(db)) == 7

@@ -68,3 +68,14 @@ def test_merge_text_changes_are_marked(admin_client, db, monkeypatch):
     db.expire_all()
     rows = db.scalars(select(TextChange).where(TextChange.target_type == "customer", TextChange.target_id == k.id)).all()
     assert rows and {r.source for r in rows} == {"merge"} and any(r.field == "memo" and r.old_value == "K 메모" for r in rows)
+
+
+def test_dept_opportunity_keeps_only_human_memo_not_sap_source_columns(db):
+    """사업부 영업기회 (main 병합 2026-12-02): 사람이 쓰는 메모만 글 이력. 엑셀이 매주 덮어쓰는 원본 칸은 남기지 않는다."""
+    from app.models import DeptOpportunity
+
+    assert ontology.TEXT_HISTORY_FIELDS["dept_opportunity"] == ("memo",)
+    d = DeptOpportunity(code="X-1", name="원본 이름", remark="원본 비고", memo="첫 메모"); db.add(d); db.commit()
+    d.name, d.remark, d.client = "새 원본 이름", "새 비고", "새 발주처"; db.commit()
+    d.memo = "고친 메모"; db.commit()
+    assert _rows(db) == [("dept_opportunity", d.id, "memo", "첫 메모", "고친 메모")]
