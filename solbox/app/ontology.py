@@ -943,13 +943,15 @@ def _type_nav_item(code: str) -> NavItem:
     return NavItem(t.list_url.strip("/"), t.nav, t.nav_group)
 
 
-# 묶음 안의 차례. 오늘 = 홈·활동 기록·업무 보고·AI 제안함·올리기, 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
+# 묶음 안의 차례. 오늘 = 홈·활동 기록·올리기 묶음·AI 제안함·업무 보고 (기록 → 확인 → 보고), 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
 # 소스 = 고객니즈·파이프라인·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
-    _type_nav_item("activity"), _type_nav_item("report"),
-    NavItem("ai/inbox", "AI 제안함", "today"),
+    # 오늘 순서 (2026-12-02): 기록하기(활동 기록·올리기 묶음) → 확인하기(AI 제안함) → 보고하기(업무 보고, 주 1회)
+    _type_nav_item("activity"),
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
+    NavItem("ai/inbox", "AI 제안함", "today"),
+    _type_nav_item("report"),
     _type_nav_item("strategy"), _type_nav_item("initiative"), NavItem("bm-lab", "신규 사업", "planning"),
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
     _type_nav_item("customer_need"),
