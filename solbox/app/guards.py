@@ -665,3 +665,6 @@ def form_once(request: Request, tok: str = Form("", alias=TOKEN_FIELD), digest: 
                 except Exception:  # noqa: BLE001
                     pass
             once.release()
+
+
+from app import link_history as _link_history  # noqa: E402,F401  연결 이력 처리기 등록 (2026-12-02): guards 를 부르는 곳이면 함께 켜진다

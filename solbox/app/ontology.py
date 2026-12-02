@@ -360,6 +360,8 @@ BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_
 HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage",), "customer_need": ("status", "opportunity_id")}
 HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
 HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
+LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_changes)의 동작. 남기는 관계는 RELATIONS 중 저장이 연결 표(link)인 것 모두
+LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
 
 BUSINESS_TYPE_INVEST = "invest"  # 투자형: 제안서 구성안에 투자·회수 구조 장을 넣게 하는 값
 BUSINESS_TYPE_MEMO_MAX = 300  # 솔루션의 사업방식별 메모 길이 (예: "투자형은 100kW 이상만")

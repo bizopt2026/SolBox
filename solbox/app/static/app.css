@@ -1589,6 +1589,9 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .hist-more { margin-top: var(--s3); font-size: var(--fs-note); }
 .hist-more summary { cursor: pointer; color: var(--brand); }
 .hist-more .hist { margin-top: var(--s3); }
+.link-hist > details > summary { cursor: pointer; }
+.link-hist > details > summary h2 { display: inline; margin: 0; font-size: var(--fs-card); }
+.link-hist > details > .hist { margin-top: var(--s3); } /* 연결 이력 (2026-12-02): 접어 둔다 */
 .fu-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-note); }
 @media (max-width: 860px) {
   .sumband { grid-template-columns: repeat(2, minmax(0, 1fr)); }

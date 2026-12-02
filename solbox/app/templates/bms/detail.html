@@ -59,6 +59,7 @@
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, hide_empty=true) }}
+    {% include "_link_history.html" %}
     {% if is_new %}<div class="ai-dock" aria-label="AI">{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
     {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}

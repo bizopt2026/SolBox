@@ -29,6 +29,7 @@
     {% set owner_url = "/strategies/" ~ s.id %}{% include "_workspace_files.html" %}
     {% include "_workspace_changes.html" %}
     {{ related_card(related, hide_empty=true) }}
+    {% include "_link_history.html" %}
     {{ meta_card(meta) }}
   </aside>
 </div>

@@ -627,6 +627,26 @@ class _FieldChange:
     source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
 
 
+class LinkChange(Base):
+    """N:M 연결을 잇거나 푼 기록 한 줄 (2026-12-02). `app/link_history.py` 가 flush 뒤에 남긴다.
+    a 쪽은 관계 정의(ontology.RELATIONS)의 출발 유형, b 쪽은 도착 유형. 대상 번호는 제약 없는 응용 수준 키라 기록을 지워도 남는다
+    (지운 기록은 화면에서 "(지운 …)"으로 보인다)."""
+
+    __tablename__ = "link_changes"
+    __table_args__ = (Index("ix_link_changes_a", "a_type", "a_id"), Index("ix_link_changes_b", "b_type", "b_id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    relation: Mapped[str] = mapped_column(String)  # R4·R55 …
+    a_type: Mapped[str] = mapped_column(String)
+    a_id: Mapped[int] = mapped_column(Integer)
+    b_type: Mapped[str] = mapped_column(String)
+    b_id: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(String)  # added / removed (ontology.LINK_ACTIONS)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # 빈 글 = 사람, "ai" = AI 제안을 반영
+
+
 class SolutionChange(_FieldChange, Base):
     """솔루션 발굴 단계(ontology.HISTORY_FIELDS["solution"])가 바뀐 기록. 솔루션을 지우면 함께 지워진다."""
 
