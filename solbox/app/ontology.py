@@ -248,6 +248,8 @@ AI_BLOCK_REASONS = {
     "off": "AI 가 꺼져 있어요 (관리자가 켤 수 있어요)",
     "down": "지난번 AI 작업이 Claude 를 쓰지 못해 실패했어요 (설치되지 않았거나 로그인이 필요해요)",
 }
+# 관리자에게는 "관리자가 켤 수 있어요" 대신 켜는 곳을 (6차 F17)
+AI_BLOCK_REASON_ADMIN_OFF = "AI 가 꺼져 있어요. 설정 파일(config.toml)의 ai_worker_enabled 를 true 로 바꾸고 서버를 다시 시작해 주세요"
 # 사용 불가("down")에서는 버튼을 막지 않는다: 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라진다.
 AI_DOWN_RETRY = "버튼은 그대로 누를 수 있어요. 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라져요."
 AI_BLOCK_UPLOAD = {
@@ -1470,23 +1472,23 @@ class MainGroup:
     aside: bool = False  # 짧은 목록이라 옆 칸에 둔다 (4차 개선: 고객 상세 왼쪽 칸이 2,000px 가까이 길었다)
 
 
-# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 카드 머리 동작 이름은 "+ <대상> 추가" (글을 쓰는 활동 기록만 "+ 활동 기록 쓰기", 3차 비평 만들기 동사 규칙). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
+# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 카드 머리 동작 이름은 "+ <대상> 만들기" (6차 F11: 제목 줄 주 버튼과 같은 말) (글을 쓰는 활동 기록만 "+ 활동 기록 쓰기", 3차 비평 만들기 동사 규칙). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
 MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "customer": (  # 지금 할 것(남은 후속 조치·영업기회)이 위 (UX 2026-12-02 F8)
         MainGroup("D6"),
-        MainGroup("R27:opportunity", ("+ 영업기회 추가", "/opportunities/new?customer_id={id}"), True, aside=True),
-        MainGroup("R2:project", ("+ 프로젝트 추가", "/projects/new?customer_id={id}"), True, aside=True),
-        MainGroup("R12:proposal", ("+ 제안 추가", "/proposals/new?customer_id={id}"), True, aside=True),
+        MainGroup("R27:opportunity", ("+ 영업기회 만들기", "/opportunities/new?customer_id={id}"), True, aside=True),
+        MainGroup("R2:project", ("+ 프로젝트 만들기", "/projects/new?customer_id={id}"), True, aside=True),
+        MainGroup("R12:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={id}"), True, aside=True),
         MainGroup("R34:proposal", aside=True),
         MainGroup("D14", None, False, ("제안 만들기", "/proposals/new?customer_id={id}&solution_id={item}")),
-        MainGroup("R10:customer_need", ("+ 고객 니즈 추가", "/needs/new?customer_id={id}"), True),
+        MainGroup("R10:customer_need", ("+ 고객 니즈 만들기", "/needs/new?customer_id={id}"), True),
     ),
     "partner": (
-        MainGroup("R1:solution", ("+ 솔루션 추가", "/solutions/new?partner_id={id}"), True),
+        MainGroup("R1:solution", ("+ 솔루션 만들기", "/solutions/new?partner_id={id}"), True),
         MainGroup("R7:activity", ("+ 활동 기록 쓰기", "/activities/new?partner_id={id}"), True),
     ),
     "project": (
-        MainGroup("R13:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
+        MainGroup("R13:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?project_id={id}"), True),
         MainGroup("R30:opportunity"),
         MainGroup("D15"),
@@ -1503,14 +1505,14 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "opportunity": (
         MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
         MainGroup("R28:solution"),
-        MainGroup("R29:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
+        MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
     ),
     "solution": (
         MainGroup("R14:proposal"),
         MainGroup("R4:activity", ("+ 활동 기록 쓰기", "/activities/new?solution_id={id}"), True),
     ),
     "strategy": (
-        MainGroup("R41:initiative", ("+ 과제 추가", "/initiatives/new?strategy_id={id}"), True),
+        MainGroup("R41:initiative", ("+ 과제 만들기", "/initiatives/new?strategy_id={id}"), True),
     ),
     "initiative": (
         MainGroup("R55:bm", ("+ 신규 사업 기획", "/bm-lab/new?initiative_id={id}"), True),

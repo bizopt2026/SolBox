@@ -1062,7 +1062,8 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
     db.add(a)
     db.commit()
     home = user_client.get("/").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert "14일 이내<b>" not in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    assert "14일 이내<b>1</b>" in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    assert 'href="/?fu=mine" class="is-empty">내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
     page = user_client.get("/follow-ups").text
     assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
 

@@ -167,6 +167,8 @@ def _item(code: str, obj, q: str = "") -> dict:
     elif code == "customer_need":  # 고객니즈 상세로 (2026-11-27)
         url = f"/needs/{obj.id}"
         sub = f"활동 기록 · {obj.activity.title or '(제목 없음)'}" if obj.activity is not None else ontology.NEED_SOURCE_DIRECT
+        if (obj.customer_name or "").strip():  # 같은 글의 니즈를 고객으로 가려 보게 앞에 (6차 F20; 쓴 그대로의 칸이라 질의가 늘지 않는다)
+            sub = f"{obj.customer_name.strip()} · {sub}"
     if code == "proposal":
         from app.proposals import display_title
 

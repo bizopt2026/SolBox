@@ -298,7 +298,7 @@ def test_page_related_splits_main_cards_from_the_aside(db):
     assert labels[:3] == ["영업기회", "프로젝트", "제안 건"]  # 비어 있어도 "+ …" 동작이 있는 카드는 남는다
     by = {m.label: m for m in page["main"]}
     assert by["영업기회"].group.total == 1 and by["프로젝트"].group is None
-    assert by["프로젝트"].action == ("+ 프로젝트 추가", f"/projects/new?customer_id={c.id}")
+    assert by["프로젝트"].action == ("+ 프로젝트 만들기", f"/projects/new?customer_id={c.id}")
     assert "활동 기록" not in labels and "고객 니즈" in labels  # 활동 기록은 접촉 이력 카드(app/contact_history.py), 고객 니즈는 "+ 고객 니즈 추가" 동작이 있어 비어도 남는다
     assert not any(g.key in {m.key for m in page["main"]} for g in page["related"])
 

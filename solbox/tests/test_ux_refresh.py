@@ -143,4 +143,4 @@ def test_long_detail_pages_get_jump_nav_and_compact_empty_cards(user_client, db)
     assert 'class="jumpnav"' not in html and 'id="rel-R27-opportunity"' in html
     empty = html.split('class="card empty-rels"')[1].split("</section>")[0]
     side_empty = html.split('<aside class="daside"', 1)[1].split('class="card empty-rels"')[1].split("</section>")[0]
-    assert "+ 영업기회 추가" in side_empty and "main-rel" not in html  # 영업기회는 옆 칸의 빈 카드 묶음 (4차 개선)
+    assert "+ 영업기회 만들기" in side_empty and "main-rel" not in html  # 영업기회는 옆 칸의 빈 카드 묶음 (4차 개선)

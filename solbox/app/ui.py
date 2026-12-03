@@ -55,6 +55,28 @@ def tel_links(text) -> "Markup":
     return out + escape(raw[i:])
 
 
+_YM = r"(\d{4})\s*[.\-/년]\s*(\d{1,2})\s*월?"
+_PERIOD_RE = re.compile(rf"^\s*{_YM}\s*[~\-–]\s*(?:{_YM}|(\d{{1,2}})\s*월?)\s*$")
+
+
+def period_text(text: str | None) -> str:
+    """쓴 그대로의 기간 글이 "2026.03~2026.12" 같은 연·월 범위면 화면 날짜 규칙("2026년 3월 ~ 12월")으로 보인다 (6차 F23).
+    그 밖의 글은 그대로 (저장 값은 바꾸지 않는다)."""
+    t = (text or "").strip()
+    m = _PERIOD_RE.match(t)
+    if not m:
+        return t
+    y1, m1, y2, m2, m_only = m.groups()
+    if not (1 <= int(m1) <= 12):
+        return t
+    if y2 is None:
+        y2, m2 = y1, m_only
+    if not (1 <= int(m2) <= 12):
+        return t
+    tail = f"{int(m2)}월" if y2 == y1 else f"{y2}년 {int(m2)}월"
+    return f"{y1}년 {int(m1)}월 ~ {tail}"
+
+
 def short_month(d: date | None, today: date) -> str:
     """"3월" (올해가 아니면 "2027년 3월"). 날짜 표기 규칙은 short_date 와 같다 (5차 F14)."""
     if d is None:
@@ -167,6 +189,7 @@ class SegTab(NamedTuple):
     count: int
     href: str
     active: bool
+    keep: bool = False  # 0건이어도 늘 보인다 (도움말이 안내하는 탭, 6차 F8)
 
 
 def seg_tabs(request, param: str, choices, counts: dict, current: str, total: int, all_label: str = "전체", with_all: bool = True) -> list[SegTab]:

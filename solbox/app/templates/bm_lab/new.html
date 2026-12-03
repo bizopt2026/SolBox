@@ -4,6 +4,7 @@
 {% block content %}
 {{ page_header("AI로 신규 사업 기획", crumbs=crumbs, sub="고른 재료로 AI 가 솔루션 패키지 + 사업방식 조합 안을 2~3개 만들어요. 안은 초안이고, 고른 안만 이 BM 에 옮겨져요.") }}
 {{ form_error(error) }}
+{% set aig = ai_gate() %}{% call ai_note(aig, id="bm-plan-note") %}지금은 기획만 등록하고, AI 가 켜진 뒤 그 사업 모델 화면에서 "AI 초안 받기"를 누를 수 있어요.{% endcall %}{# 6차 F2: 안내는 폼 맨 위 #}
 <form method="post" action="/bm-lab" class="form-page">
   {{ form_token() }}
   {% if initiative %}<input type="hidden" name="initiative_id" value="{{ initiative.id }}">
@@ -26,7 +27,6 @@
     {{ check_picker("need_ids", ont.label("customer_need"), needs, form.need_ids) }}
     {{ check_picker("solution_ids", "솔루션", solutions, form.solution_ids, show_stage=True) }}
   </section>
-  {% call ai_note(ai_gate(), id="bm-plan-note") %}AI 가 꺼져 있으면 기획만 등록하고, 나중에 "AI 안 만들기"를 누를 수 있어요.{% endcall %}
-  {{ save_bar("/bm-lab", "기획 등록하고 AI 안 만들기") }}
+  {{ save_bar("/bm-lab", "기획만 등록" if aig and aig.blocked else "기획 등록하고 AI 초안 받기") }}{# 6차 F2: "AI 안 만들기"가 "만들지 않음"으로 읽혔다 #}
 </form>
 {% endblock %}

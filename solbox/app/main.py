@@ -182,8 +182,10 @@ def ai_gate(status: dict | None, user=None) -> dict | None:
     if status is None:
         return None
     state = status.get("state")
+    admin = getattr(user, "role", "") == "admin"
+    reason = ontology.AI_BLOCK_REASON_ADMIN_OFF if admin and state == "off" else ontology.AI_BLOCK_REASONS.get(state, "")
     return {**status, "blocked": state == "off", "down": state == "down",
-            "reason": ontology.AI_BLOCK_REASONS.get(state, ""), "upload": ontology.AI_BLOCK_UPLOAD.get(state, ""),
+            "reason": reason, "upload": ontology.AI_BLOCK_UPLOAD.get(state, ""),
             "admin": getattr(user, "role", "") == "admin"}
 
 
@@ -526,6 +528,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
     app.state.templates.env.filters["first_line"] = ui.first_line
     app.state.templates.env.filters["summary_line"] = ui.summary_line  # 정리본 한 줄 요약 (제목 줄·참석자 건너뜀)
+    app.state.templates.env.filters["period_text"] = ui.period_text  # 연·월 범위 기간 글을 화면 날짜 규칙으로 (6차 F23)
     app.state.templates.env.filters["tel_links"] = ui.tel_links  # 글 속 전화번호를 tel: 링크로 (5차)
     app.state.templates.env.filters["kdate_text"] = lambda t: ui.iso_date_text(t, date.today())  # ISO 날짜 글 -> "11월 17일"
     @pass_context

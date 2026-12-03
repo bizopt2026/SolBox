@@ -10,7 +10,9 @@
   <div class="row">
     {% if user %}
     {% if code | default(0) in (409, 503) %}<button type="button" class="button primary" data-history-back hidden>뒤로 가기</button><a class="button" href="/">홈으로</a>
-    {% else %}<a class="button primary" href="/">홈으로</a>
+    {% else %}{% set ns = namespace(lst=none) %}{% set head = "/" ~ request.url.path.split("/")[1] %}{% for t in ont.TYPES.values() if t.list_url == head and t.nav %}{% set ns.lst = t %}{% endfor %}{# 6차 F18: "목록에서 다시 찾아보세요"의 그 목록으로 #}
+    {% if code | default(0) == 404 and ns.lst %}<a class="button primary" href="{{ ns.lst.list_url }}">{{ ns.lst.nav }} 목록으로</a><a class="button" href="/">홈으로</a>
+    {% else %}<a class="button primary" href="/">홈으로</a>{% endif %}
     <a class="button" href="/search">검색하기</a>{% endif %}
     {% else %}
     <a class="button primary" href="/login">로그인</a>

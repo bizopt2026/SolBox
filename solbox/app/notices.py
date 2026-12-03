@@ -38,8 +38,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "created": ("ok", "등록했어요."),
     # 사업기획 (2026-11-27)
     "bm_ideas_started": ("ok", "BM 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
-    "bm_ideas_ai_off": ("warn", "등록했어요. AI 가 꺼져 있어 BM 안 만들기는 시작하지 않았어요. AI 가 켜진 뒤 \"AI 안 다시 만들기\"를 눌러 주세요."),
-    "bm_idea_applied": ("ok", "AI 안을 이 BM 에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
+    "bm_ideas_ai_off": ("warn", "등록했어요. AI 가 꺼져 있어 초안은 만들지 않았어요. AI 가 켜진 뒤 \"AI 초안 받기\"를 눌러 주세요."),
+    "bm_idea_applied": ("ok", "AI 초안을 이 BM 에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
     "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 소스 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
     "saved": ("ok", "저장했어요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),

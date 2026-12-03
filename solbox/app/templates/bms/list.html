@@ -24,5 +24,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or type_now, "아직 등록된 사업 모델이 없어요. 운영 중인 사업 모델을 등록해 두면 따르는 프로젝트·영업기회가 함께 모여요.", "/bms/new", clear_url="/bms") }}{% endif %}
+{% else %}{{ empty_list(q or type_now, "아직 등록된 사업 모델이 없어요. 운영 중인 사업 모델을 등록해 두면 따르는 프로젝트·영업기회가 함께 모여요.", "/bms/new", "+ 새 사업 모델", clear_url="/bms") }}{% endif %}
 {% endblock %}
