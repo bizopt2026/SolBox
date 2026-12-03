@@ -396,7 +396,7 @@ def test_list_header_labels_and_connection_title(user_client, db):
     db.add(s)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert page.count("<h2>건너서 연결된 것</h2>") == 0
+    assert page.count("<h2>다른 기록으로 이어진 것</h2>") == 0
 
 
 def test_every_nav_item_has_its_own_icon(user_client):

@@ -401,7 +401,7 @@ def test_related_query_count_does_not_grow_with_links(app, db, world):
 def test_customer_page_shows_shared_related_card(admin_client, world):
     html = admin_client.get(f"/customers/{world.c_hanbit.id}").text
     assert 'class="card related stack"' in html
-    for text in ("이야기했지만 아직 제안하지 않은 솔루션", "제안된 솔루션", "남은 후속 조치", "고객 니즈", "건너서 연결된 것", "견적 보내기", "AI 공조 최적제어", "전기요금 절감 방안이 필요하다",
+    for text in ("아직 제안하지 않은 솔루션", "제안된 솔루션", "남은 후속 조치", "고객 니즈", "다른 기록으로 이어진 것", "견적 보내기", "AI 공조 최적제어", "전기요금 절감 방안이 필요하다",
                  "한빛 전력 절감", "한빛 에너지 절감 제안", "한빛 킥오프", "한빛병원 설비 유지보수"):  # "이야기된 솔루션"(활동 기록 n건을 거쳐)은 옆 칸에서 뺐다 (UX 2026-12-02 F8)
         assert text in html, text
     assert "자료 공유" not in html  # 완료한 후속 조치는 남은 것이 아니다
@@ -450,7 +450,7 @@ def test_other_detail_pages_render_shared_card(admin_client, world):
 
 def test_derived_section_collapses_when_many(admin_client, db, world):
     html = admin_client.get(f"/customers/{world.c_hanbit.id}").text
-    assert "related-derived" not in html and "건너서 연결된 것" in html  # 세 그룹까지는 펼쳐 둔다 (남은 후속 조치는 왼쪽 카드로 올라갔다)
+    assert "related-derived" not in html and "다른 기록으로 이어진 것" in html  # 세 그룹까지는 펼쳐 둔다 (남은 후속 조치는 왼쪽 카드로 올라갔다)
     world.p_sense.customer_id = world.c_hanbit.id  # 같은 회사 파트너가 생겨 D13 이 더해진다 (옆 칸 네 그룹)
     db.commit()
     html = admin_client.get(f"/customers/{world.c_hanbit.id}").text
@@ -458,7 +458,7 @@ def test_derived_section_collapses_when_many(admin_client, db, world):
     html = admin_client.get(f"/partners/{world.p_sense.id}").text  # 파트너 쪽은 같은 회사 고객 덕에 그룹이 더 많다
     assert re.search(r"<details class=\"related-derived\"", html)
     html = admin_client.get(f"/activities/{world.a_kick.id}").text
-    assert "건너서 연결된 것" not in html  # 활동 기록은 따라가서 얻는 관계가 없다
+    assert "다른 기록으로 이어진 것" not in html  # 활동 기록은 따라가서 얻는 관계가 없다
 
 
 def test_detail_pages_do_not_leak_intake_to_other_users(app, db, world):

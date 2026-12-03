@@ -115,6 +115,30 @@
     });
   }
 
+  // 키보드 (4차 개선): 입력칸 밖에서 j·k 는 목록 줄 오가기(줄 제목 링크에 초점, Enter 로 열기), n 은 이 화면의 새로 만들기(제목 줄 주 버튼),
+  // w 는 어디서든 활동 기록 쓰기. 한글 조합·수정 키가 눌린 때는 가로채지 않는다
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+    var key = e.key;
+    if (key === "j" || key === "k") {
+      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title"))
+        .filter(function (a) { return a.tagName === "A" && a.offsetParent !== null; });
+      if (!links.length) return;
+      e.preventDefault();
+      var at = links.indexOf(document.activeElement);
+      var next = at < 0 ? 0 : Math.min(links.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
+      links[next].focus();
+      links[next].scrollIntoView({ block: "nearest" });
+    } else if (key === "n") {
+      var primary = document.querySelector(".page-header:not(.detail) .actions a.button.primary");
+      if (primary) { e.preventDefault(); primary.click(); }
+    } else if (key === "w") {
+      if (location.pathname !== "/activities/new") { e.preventDefault(); location.href = "/activities/new"; }
+    }
+  });
+
   // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
   // 줄이 둘 이상일 때만, 첫 열(제목)은 그대로. 스크립트가 없으면 모든 열이 보인다
   document.querySelectorAll("table.list-table").forEach(function (table) {
@@ -133,6 +157,21 @@
       var col = table.querySelectorAll("colgroup col")[c];
       if (col) col.style.display = "none";
     }
+  });
+
+  // 단계 막대 (재비평 3차 F7): 바로 옆이 아닌 단계·보류·실패는 한 번 더 눌러야 옮긴다 (첫 누름은 "한 번 더 누르면 …로 옮겨요"로 바뀌고 4초 뒤 되돌아간다).
+  // 스크립트가 없으면 바로 옮기고, 옮긴 뒤 화면의 "되돌리기"로 돌아갈 수 있다
+  document.querySelectorAll("button[data-confirm-step]").forEach(function (btn) {
+    var label = btn.innerHTML, timer = null;
+    btn.addEventListener("click", function (e) {
+      if (btn.dataset.armed === "1") return;
+      e.preventDefault();
+      btn.dataset.armed = "1";
+      btn.classList.add("armed");
+      btn.textContent = "한 번 더 누르면 ‘" + btn.dataset.confirmStep + "’로";
+      btn.setAttribute("aria-live", "polite");
+      timer = setTimeout(function () { btn.dataset.armed = ""; btn.classList.remove("armed"); btn.innerHTML = label; }, 4000);
+    });
   });
 
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
@@ -195,16 +234,38 @@
     helpFind.closest("label").hidden = false;
     var none = document.getElementById("help-find-none");
     helpFind.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    // 용어·단계 표의 줄도 거르고, 맞는 것이 없는 구역은 숨긴다. 맞은 수를 알린다 (4차 개선: "이럴 땐 이렇게"만 걸렀다)
+    var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
+    var flowCard = document.querySelector(".help-flow");
+    var countBox = document.getElementById("help-find-count");
     helpFind.addEventListener("input", function () {
-      var q = helpFind.value.trim().toLowerCase(), hits = 0;
+      var q = helpFind.value.trim().toLowerCase(), hits = 0, rowHits = 0;
       howto.forEach(function (d) {
         var hit = !q || d.textContent.toLowerCase().indexOf(q) >= 0;
         d.hidden = !hit;
         if (q) d.open = hit;
         if (hit) hits++;
       });
-      if (none) none.hidden = !(q && hits === 0);
-      if (q && hits) document.getElementById("h-how").scrollIntoView({ block: "start" });
+      glRows.forEach(function (r) {
+        var hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0;
+        r.hidden = !hit;
+        if (hit && q) rowHits++;
+      });
+      document.querySelectorAll("dl.glossary").forEach(function (dl) {
+        var any = Array.prototype.some.call(dl.querySelectorAll(".gl-row"), function (r) { return !r.hidden; });
+        dl.hidden = !any;
+        var head = dl.previousElementSibling;
+        if (head && head.tagName === "H3") head.hidden = !any;
+      });
+      ["h-terms", "h-stages", "h-how"].forEach(function (id) {
+        var sec = document.getElementById(id).closest("section");
+        if (!sec) return;
+        var shown = id === "h-how" ? hits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
+        sec.hidden = !!q && !shown;
+      });
+      if (flowCard) flowCard.hidden = !!q;
+      if (countBox) countBox.textContent = q ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" : "";
+      if (none) none.hidden = !(q && hits === 0 && rowHits === 0);
     });
   }
 
@@ -294,9 +355,9 @@
       if (!box || !box.children.length) return;
       var rows = box.children;
       var copy = rows[rows.length - 1].cloneNode(true);
-      copy.querySelectorAll(".need-linked").forEach(function (a) { a.remove(); });
+      copy.querySelectorAll(".need-linked, .fu-linked, .fu-unlinked").forEach(function (a) { a.remove(); });
       copy.querySelectorAll("input").forEach(function (i) {
-        if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = ""; }
+        if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = i.dataset.default || ""; }  // 새 후속 조치 줄의 담당은 기본 "나"
       });
       box.appendChild(copy);
     });

@@ -105,6 +105,8 @@ def _choices(db: Session, selected: dict | None = None) -> dict:
         "customer": list(db.scalars(select(Customer).order_by(Customer.name))),
         "project": list(db.scalars(select(Project).order_by(Project.name))),
         "partner": list(db.scalars(select(Partner).order_by(Partner.name))),
+        # 후속 조치 담당 고르기 (재비평 3차 F6): 사용 중인 사용자 이름. 고르면 저장 때 LinkIndex 가 그 계정에 잇는다 (바깥 사람은 글 그대로)
+        "user": [n for n in db.scalars(select(User.name).where(User.is_active.is_(True), User.name != "").order_by(User.name))],
         # 영업기회는 이름만으로 새로 만들 수 없고 여기서 고르기만 한다. 같은 이름이 있을 수 있어 고객 이름을 앞에 붙인다
         "opportunity": [SimpleNamespace(id=o.id, name=f"{o.customer.name} · {o.name}") for o in
                         db.scalars(select(Opportunity).join(Opportunity.customer).order_by(Customer.name, Opportunity.name, Opportunity.id))],

@@ -114,3 +114,76 @@ def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     for anchor in set(ontology.HELP_ANCHORS.values()):
         assert f'id="{anchor}"' in page, anchor
     assert 'class="ph-help" href="/help#sales"' in user_client.get("/opportunities").text
+
+
+# ---- 3차 비평: 후속 조치 담당 고르기·이름·단계 막대 ----
+
+def test_follow_up_owner_offers_users_and_defaults_to_me(user_client, db):
+    page = user_client.get("/activities/new?manual=1").text
+    assert 'id="fu-owner-list"' in page and 'list="fu-owner-list"' in page
+    rows = page.split('id="fu-rows"')[1].split("</div>\n  </div>")[0]
+    assert 'data-default="' in rows and 'name="fu_owner" value=""' not in rows, "새 줄의 기본 담당은 나"
+
+
+def test_stage_jump_asks_and_change_offers_undo(user_client, db):
+    from app.models import Solution
+
+    s = Solution(name="단계 시험", stage="intake")
+    db.add(s)
+    db.commit()
+    page = user_client.get(f"/solutions/{s.id}").text
+    bar = page.split('class="stagebar"')[1].split("</form>")[0]
+    assert 'value="tapping"' in bar and 'value="tapping" class="step" data-confirm-step' not in bar, "바로 옆 단계는 바로"
+    assert 'data-confirm-step="수요조사"' in bar and 'data-confirm-step="보류"' in bar, "건너뛰기·보류는 되묻는다"
+    r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "survey"}, follow_redirects=False)
+    loc = r.headers["location"]
+    assert "prev=intake" in loc and "notice=stage.survey" in loc
+    undo = user_client.get(loc).text.split('class="stage-undo"')[1].split("</form>")[0]
+    assert 'name="stage" value="intake"' in undo and "되돌리기" in undo
+    assert 'class="stage-undo"' not in user_client.get(f"/solutions/{s.id}?prev=intake").text, "알림이 없으면(옛 주소) 되돌리기도 없다"
+
+
+# ---- 4차 개선 1: 작고 확실한 것 ----
+
+def test_login_failure_keeps_username_and_focuses_password(client):
+    r = client.post("/login", data={"username": "nobody", "password": "x"})
+    assert r.status_code == 401 and 'name="username" value="nobody"' in r.text
+    assert 'name="password" autocomplete="current-password" required autofocus' in r.text
+
+
+def test_need_customer_prefills_the_single_linked_customer(user_client, db):
+    c = Customer(name="가람")
+    db.add(c)
+    db.commit()
+    page = user_client.get(f"/activities/new?manual=1&customer_id={c.id}").text
+    rows = page.split('id="ds-rows"')[1].split("</datalist>")[0]
+    assert 'name="ds_customer" value="가람"' in rows
+
+
+# ---- 4차 개선 3: 기능 추가 ----
+
+def test_opportunity_bulk_stage_change(user_client, db):
+    from app.models import Opportunity
+
+    c = Customer(name="한빛")
+    a, b = Opportunity(name="가 건", customer=c, stage="discovery"), Opportunity(name="나 건", customer=c, stage="discovery")
+    db.add_all([a, b])
+    db.commit()
+    page = user_client.get("/opportunities").text
+    assert 'id="opp-bulk"' in page and page.count('form="opp-bulk"') == 2
+    assert 'value="won"' not in page.split('id="opp-bulk"')[1].split("</form>")[0], "수주·실패는 고를 수 없다"
+    r = user_client.post("/opportunities/bulk-stage", data={"ids": [a.id, b.id], "stage": "proposing"}, follow_redirects=False)
+    assert "notice=opp_bulk_stage.proposing" in r.headers["location"]
+    db.expire_all()
+    assert {a.stage, b.stage} == {"proposing"}
+    r = user_client.post("/opportunities/bulk-stage", data={"ids": [a.id], "stage": "won"}, follow_redirects=False)
+    assert "notice=opp_bulk_none" in r.headers["location"]
+    db.expire_all()
+    assert a.stage == "proposing"
+
+
+def test_keyboard_shortcuts_are_documented_and_wired(user_client):
+    help_page = user_client.get("/help").text
+    assert "<kbd>j</kbd>" in help_page and "<kbd>n</kbd>" in help_page and "<kbd>w</kbd>" in help_page
+    js = user_client.get("/static/app.js").text
+    assert 'key === "j" || key === "k"' in js and 'key === "n"' in js and 'location.href = "/activities/new"' in js

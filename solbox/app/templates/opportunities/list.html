@@ -11,6 +11,14 @@
 <p class="list-sum">진행 중 <b>{{ open_sum.n }}건</b>{% if open_sum.amount %} · 예상 금액 합계 <b class="num">{{ money.format_amount(open_sum.amount) }}</b>{% endif %}{% if open_sum.unpriced %} <span class="muted">(금액 없는 {{ open_sum.unpriced }}건 빼고)</span>{% endif %}</p>
 {% endif %}
 {% if pg.items %}
+{# 여러 건의 단계를 한 번에 (4차 개선): 펼치면 줄마다 고르기 칸. 수주·실패는 사유가 필요해 여기서 고르지 않는다 #}
+<details class="fu-bulk-mode">
+  <summary class="button small">여러 개 고르기</summary>
+  <form method="post" action="/opportunities/bulk-stage" id="opp-bulk" class="fu-bulk-bar">
+    <label>고른 {{ ont.label("opportunity") }}의 단계를 <select name="stage">{% for code, name in ont.OPPORTUNITY_STAGES.items() if code not in ont.OPPORTUNITY_CLOSED_STAGES %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
+    <button type="submit" class="small">로 바꾸기</button>
+  </form>
+</details>
 <div class="tablewrap"><table class="list-table opp-table">
   <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th><th class="col-sec num">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th><th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th><th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th>{{ sort_th("최근 활동", "active", cur_sort) }}</tr></thead>
   <tbody>
@@ -18,7 +26,7 @@
     {% set i = info[o.id] %}
     {% set owner_name = (o.owner.name or o.owner.username) if o.owner else "" %}
     <tr>
-      <td class="c-title"><a href="/opportunities/{{ o.id }}" class="row-title">{{ o.name }}</a>
+      <td class="c-title"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title">{{ o.name }}</a>
         <small class="row-sub"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a></small>
         {% if stale[o.id] or ai_counts.get(o.id) or o.id in off_ids %}<div class="row-badges">{% if o.id in off_ids %}<span class="badge tone-bad">방향 밖</span>{% endif %}{% if ai_counts.get(o.id) %}<span class="badge tone-brand">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% for tone, t in stale[o.id] %}<span class="badge tone-{{ tone }}">{{ t }}</span>{% endfor %}</div>{% endif %}
         <div class="row-meta">{{ opportunity_badge(o.stage) }}{% if o.amount %}<span class="num">{{ money.format_amount(o.amount) }}</span>{% endif %}{% if owner_name %}<span>{{ owner_name }}</span>{% endif %}</div>

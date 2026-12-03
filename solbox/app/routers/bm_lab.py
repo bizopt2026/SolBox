@@ -49,7 +49,7 @@ def _form(request: Request, db: Session, form: dict, error=None):
     initiative = db.get(Initiative, ini_id) if ini_id is not None else None
     form["initiative_id"] = str(initiative.id) if initiative is not None else ""  # 없는 과제 번호는 버린다
     return render(request, "bm_lab/new.html", status_code=400 if error else 200, form=form, error=error, needs=needs, solutions=sols, initiative=initiative,
-                  field_opts=sfields.select_options(db, None, form.get("field_id")), crumbs=bm_plan.crumbs(None, ontology.BM_KIND_NEW, ("AI로 BM 기획", None)))
+                  field_opts=sfields.select_options(db, None, form.get("field_id")), crumbs=bm_plan.crumbs(None, ontology.BM_KIND_NEW, ("AI로 신규 사업 기획", None)))
 
 
 @router.get("/new")

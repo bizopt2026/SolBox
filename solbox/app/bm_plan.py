@@ -39,8 +39,8 @@ def _new(bm: BM | None, kind: str) -> bool:
 
 def crumbs(bm: BM | None, kind: str, *tail) -> list[tuple[str, str | None]]:
     """경로 줄: 사업기획 › 신규 사업 › … 또는 소스 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
-    if _new(bm, kind):
-        out = [(ontology.nav_group_label("bm-lab"), None), (ontology.BM_KINDS["new"], "/bm-lab")]
+    if _new(bm, kind):  # 신규 사업은 소스 › 사업 모델 › 신규 사업 (4차 개선 메뉴 정리)
+        out = [(ontology.nav_group_label("bms"), None), (ontology.TYPES["bm"].nav, "/bms"), (ontology.BM_KINDS["new"], "/bm-lab")]
     else:
         out = [(ontology.nav_group_label("bms"), None), (ontology.BM_KINDS["existing"], "/bms")]
     return out + [x for x in tail if x[0]]
@@ -48,7 +48,7 @@ def crumbs(bm: BM | None, kind: str, *tail) -> list[tuple[str, str | None]]:
 
 def nav_item(bm: BM | None, kind: str = "") -> str:
     """사이드 메뉴에서 표시할 항목 (`/bms/{번호}` 주소는 같아도 신규 사업이면 사업기획 › 신규 사업)."""
-    return "bm-lab" if _new(bm, kind) else "bms"
+    return "bms"  # 신규 사업도 사업 모델 메뉴 안 (4차 개선)
 
 
 # ---- 변경 이력 (2026-12-02) ----

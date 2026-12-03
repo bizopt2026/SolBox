@@ -772,7 +772,7 @@ _TYPE_LIST = [
         description="솔루션을 공급하는 회사",
     ),
     ObjectType(
-        "customer", "고객", "핵심", "Customer", "customers", "/customers", "/customers/{id}", "customers/{id}.md", nav="고객관리", nav_group="sales",
+        "customer", "고객", "핵심", "Customer", "customers", "/customers", "/customers/{id}", "customers/{id}.md", nav="고객", nav_group="sales",
         props={"name": "이름", "aliases": "다른 이름", "industry": "업종", "contact": "연락처 메모", "memo": "메모", "projects": "프로젝트", "origin": "유래", "contacts": "담당자",
                "partner": "같은 회사인 파트너", "opportunities": "영업기회"},
         description="솔루션을 제안받는 회사",
@@ -781,14 +781,14 @@ _TYPE_LIST = [
         "project", "프로젝트", "핵심", "Project", "businesses", "/projects", "/projects/{id}", "projects/{id}.md",
         legacy_mirror_paths=("businesses/{id}.md",), nav="프로젝트", nav_group="sales",
         props={"name": "프로젝트명", "customer": "고객", "description": "설명", "period": "기간", "status": "상태", "memo": "메모",
-               "bm": "BM", "opportunity": "영업기회"},
+               "bm": "사업 모델", "opportunity": "영업기회"},
         physical={"fk_column": "business_id", "link_table": "activity_businesses"},
         description="특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요",
     ),
     ObjectType(
         "opportunity", "영업기회", "핵심", "Opportunity", "opportunities", "/opportunities", "/opportunities/{id}",
         "opportunities/{id}.md", mirror_dir_format="opportunities/", nav="영업기회", nav_group="sales",
-        props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "BM", "project": "프로젝트", "memo": "메모",
+        props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자"},
@@ -796,7 +796,7 @@ _TYPE_LIST = [
     ),
     ObjectType(
         "dept_opportunity", "사업부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="파이프라인", nav_group="source",  # 2026-12-02: 메뉴 이름은 "파이프라인"(소스), 대상 이름은 TF 영업기회와 헷갈리지 않게 그대로
+        nav="파이프라인", nav_group="sales",  # 메뉴 항목은 없고 영업 › 영업기회 화면의 "사업부 파이프라인" 보기로 들어간다 (4차 개선 메뉴 정리). 대상 이름은 TF 영업기회와 헷갈리지 않게 그대로
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -923,7 +923,12 @@ NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 �
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
-NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox"}
+NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "dept-opportunities": "opportunities", "bm-lab": "bms"}  # 사업부 파이프라인은 영업기회, 신규 사업은 사업 모델 메뉴 안 (4차 개선)
+# 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
+NAV_SCOPES = {
+    "opportunities": (("우리 영업기회", "/opportunities", "opportunities"), ("사업부 파이프라인", "/dept-opportunities", "dept-opportunities")),
+    "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
+}
 
 
 class NavItem(NamedTuple):
@@ -957,10 +962,10 @@ NAV_ITEMS = (
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
     NavItem("ai/inbox", "AI 제안함", "today"),
     _type_nav_item("report"),
-    _type_nav_item("strategy"), _type_nav_item("initiative"), NavItem("bm-lab", "신규 사업", "planning"),
+    _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
     _type_nav_item("customer_need"),
-    NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "source"),  # 사업부 영업기회. 대시보드가 입구 (목록 주소는 /dept-opportunities/list)
+    # 사업부 영업기회(파이프라인)는 영업 › 영업기회의 "사업부 파이프라인" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     _type_nav_item("customer"), _type_nav_item("opportunity"),
     _type_nav_item("proposal"), _type_nav_item("project"),
@@ -1021,7 +1026,7 @@ def nav_groups(is_admin: bool = False) -> list[NavGroup]:
 
 
 # 접어 두는 메뉴 묶음 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억). 재비평 F8: 현장 영업이 매일 쓰지 않는 사업기획도 관리처럼 접는다
-FOLDED_NAV_GROUPS = ("planning", "admin")
+FOLDED_NAV_GROUPS = ("planning", "source", "admin")  # 펼쳐 두는 묶음은 매일 쓰는 오늘·영업 (4차 개선: 보이는 메뉴 19개 → 9개, 나머지는 펼치면 기억)
 
 
 def nav_group_label(first: str) -> str:
@@ -1352,9 +1357,9 @@ for _key, _pairs in {
     "R28": {("opportunity", "solution"): "검토한 솔루션", ("solution", "opportunity"): "이 솔루션을 검토한 영업기회"},
     "R29": {("proposal", "opportunity"): "영업기회", ("opportunity", "proposal"): "제안 건"},
     "R30": {("opportunity", "project"): "이어진 프로젝트", ("project", "opportunity"): "이 프로젝트가 된 영업기회"},
-    "R31": {("project", "bm"): "BM", ("bm", "project"): "따르는 프로젝트"},
-    "R32": {("opportunity", "bm"): "BM", ("bm", "opportunity"): "이 BM으로 진행하는 영업기회"},
-    "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "BM"},
+    "R31": {("project", "bm"): "사업 모델", ("bm", "project"): "따르는 프로젝트"},
+    "R32": {("opportunity", "bm"): "사업 모델", ("bm", "opportunity"): "이 사업 모델로 진행하는 영업기회"},
+    "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "사업 모델"},
     "R34": {("proposal", "customer"): "붙인 고객", ("customer", "proposal"): "붙은 다수 고객 제안 건"},
     "R35": {("proposal", "bm"): "신규 사업 (BM)", ("bm", "proposal"): "신규 사업으로 삼은 다수 고객 제안 건"},
     "R37": {("report", "report_item"): "계획 항목", ("report_item", "report"): "세운 업무 보고"},
@@ -1429,7 +1434,7 @@ DERIVED: tuple[Derived, ...] = (
     Derived("D12", "같은 회사 고객에게 한 제안 건", "partner", "proposal", ((_f("R25"), _b("R12")),)),
     Derived("D13", "같은 회사 파트너가 공급하는 솔루션", "customer", "solution", ((_b("R25"), _f("R1")),)),
     # 이 고객과 이야기했거나(활동 기록 D1) 영업기회에서 검토했지만(R27→R28) 아직 제안 건에 들어가지 않은(D2) 솔루션: 만들 제안의 후보
-    Derived("D14", "이야기했지만 아직 제안하지 않은 솔루션", "customer", "solution", (("D1",), (_b("R27"), _f("R28"))), minus=("D2",)),
+    Derived("D14", "아직 제안하지 않은 솔루션", "customer", "solution", (("D1",), (_b("R27"), _f("R28"))), minus=("D2",)),
     # 프로젝트 화면: 이 프로젝트가 된 영업기회의 제안 건 (제안 건이 프로젝트에 직접 이어지지 않았어도 영업기회를 통해 보인다), 이 프로젝트의 활동 기록에서 이야기된 솔루션과 그 솔루션의 파트너
     Derived("D15", "영업기회의 제안 건", "project", "proposal", ((_b("R30"), _b("R29")),)),
     Derived("D16", "이야기된 솔루션", "project", "solution", ((_b("R6"), _f("R4")),)),
@@ -1462,25 +1467,26 @@ class MainGroup:
     action: tuple[str, str] | None = None
     show_empty: bool = False
     item_action: tuple[str, str] | None = None  # 항목마다 붙는 동작 (글, 주소): `{id}` 는 이 기록 번호, `{item}` 은 항목 번호
+    aside: bool = False  # 짧은 목록이라 옆 칸에 둔다 (4차 개선: 고객 상세 왼쪽 칸이 2,000px 가까이 길었다)
 
 
-# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
+# 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 카드 머리 동작 이름은 "+ <대상> 추가" (글을 쓰는 활동 기록만 "+ 활동 기록 쓰기", 3차 비평 만들기 동사 규칙). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
 MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "customer": (  # 지금 할 것(남은 후속 조치·영업기회)이 위 (UX 2026-12-02 F8)
         MainGroup("D6"),
-        MainGroup("R27:opportunity", ("+ 영업기회 만들기", "/opportunities/new?customer_id={id}"), True),
-        MainGroup("R2:project", ("+ 프로젝트 등록", "/projects/new?customer_id={id}"), True),
-        MainGroup("R12:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={id}"), True),
-        MainGroup("R34:proposal"),
+        MainGroup("R27:opportunity", ("+ 영업기회 추가", "/opportunities/new?customer_id={id}"), True, aside=True),
+        MainGroup("R2:project", ("+ 프로젝트 추가", "/projects/new?customer_id={id}"), True, aside=True),
+        MainGroup("R12:proposal", ("+ 제안 추가", "/proposals/new?customer_id={id}"), True, aside=True),
+        MainGroup("R34:proposal", aside=True),
         MainGroup("D14", None, False, ("제안 만들기", "/proposals/new?customer_id={id}&solution_id={item}")),
-        MainGroup("R10:customer_need", ("+ 니즈 추가", "/needs/new?customer_id={id}"), True),
+        MainGroup("R10:customer_need", ("+ 고객 니즈 추가", "/needs/new?customer_id={id}"), True),
     ),
     "partner": (
-        MainGroup("R1:solution", ("+ 솔루션 등록", "/solutions/new?partner_id={id}"), True),
+        MainGroup("R1:solution", ("+ 솔루션 추가", "/solutions/new?partner_id={id}"), True),
         MainGroup("R7:activity", ("+ 활동 기록 쓰기", "/activities/new?partner_id={id}"), True),
     ),
     "project": (
-        MainGroup("R13:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
+        MainGroup("R13:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?project_id={id}"), True),
         MainGroup("R30:opportunity"),
         MainGroup("D15"),
@@ -1497,14 +1503,14 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "opportunity": (
         MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
         MainGroup("R28:solution"),
-        MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
+        MainGroup("R29:proposal", ("+ 제안 추가", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
     ),
     "solution": (
         MainGroup("R14:proposal"),
         MainGroup("R4:activity", ("+ 활동 기록 쓰기", "/activities/new?solution_id={id}"), True),
     ),
     "strategy": (
-        MainGroup("R41:initiative", ("+ 과제 만들기", "/initiatives/new?strategy_id={id}"), True),
+        MainGroup("R41:initiative", ("+ 과제 추가", "/initiatives/new?strategy_id={id}"), True),
     ),
     "initiative": (
         MainGroup("R55:bm", ("+ 신규 사업 기획", "/bm-lab/new?initiative_id={id}"), True),

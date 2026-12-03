@@ -23,7 +23,10 @@ def test_every_nav_item_has_a_known_group():
     for t in ontology.TYPES.values():
         if t.nav:
             assert t.nav_group in groups, f"{t.code}: 메뉴에 있는 대상은 묶음(nav_group)이 있어야 한다"
-            assert any(i.path in (t.list_url.strip("/"), t.list_url.strip("/").removesuffix("/list")) and i.label == t.nav for i in ontology.NAV_ITEMS), f"{t.code}: 메뉴 정의에 빠졌다"
+            path = t.list_url.strip("/").removesuffix("/list")
+            in_menu = any(i.path in (t.list_url.strip("/"), path) and i.label == t.nav for i in ontology.NAV_ITEMS)
+            in_scope = path in ontology.NAV_ALIASES and any(path in [k for _n, _h, k in v] for v in ontology.NAV_SCOPES.values())  # 다른 메뉴 안의 보기 (4차 개선)
+            assert in_menu or in_scope, f"{t.code}: 메뉴 정의에 빠졌다"
         else:
             assert t.nav_group is None, t.code
 
@@ -32,9 +35,9 @@ def test_nav_groups_order_and_labels():
     out = ontology.nav_groups(is_admin=False)
     assert [(g.label, [i.label for i in g.items]) for g in out] == [
         ("오늘", ["홈", "활동 기록", "올린 파일", "AI 제안함", "업무 보고"]),  # 기록 → 확인 → 보고 (2026-12-02)
-        ("사업기획", ["사업 방향", "과제", "신규 사업"]),  # 업무 절차 순서 (2026-12-02)
-        ("소스", ["고객 니즈", "파이프라인", "솔루션", "파트너", "사업 모델", "리서치"]),  # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
-        ("영업", ["고객관리", "영업기회", "제안", "프로젝트"]),
+        ("사업기획", ["사업 방향", "과제"]),  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)  # 업무 절차 순서 (2026-12-02)
+        ("소스", ["고객 니즈", "솔루션", "파트너", "사업 모델", "리서치"]),  # 파이프라인은 영업기회 메뉴 안 (4차 개선)  # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
+        ("영업", ["고객", "영업기회", "제안", "프로젝트"]),
     ]
     admin = ontology.nav_groups(is_admin=True)
     assert admin[-1].label == "관리"

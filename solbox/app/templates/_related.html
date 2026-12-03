@@ -24,19 +24,19 @@
 <section class="card related stack" aria-label="연결된 것">
   {% set only_via = not stored and via and via | length <= 3 %}
   <h2>연결된 것</h2>
-  {% if via %}<p class="muted related-hint">{% if only_via %}다른 항목을 거쳐 이어진 것(건너서 연결된 것)만 있어요.{% else %}직접 이은 것 밑에, 다른 항목을 거쳐 이어진 것은 "건너서 연결된 것"으로 따로 모았어요.{% endif %}</p>{% endif %}
+  {% if via and not stored %}<p class="muted related-hint">활동 기록처럼 다른 기록에 함께 나와 이어진 것이에요.</p>{% endif %}
   {% for g in stored %}{{ rel_group(g) }}{% endfor %}
   {% if via %}
     {% if only_via %}
     <div class="related-via-only">{% for g in via %}{{ rel_group(g) }}{% endfor %}</div>
     {% elif via | length > 3 %}
     <details class="related-derived">
-      <summary>건너서 연결된 것 <span class="muted">{{ via | length }}가지</span></summary>
+      <summary>다른 기록으로 이어진 것 <span class="muted">{{ via | length }}가지</span></summary>
       {% for g in via %}{{ rel_group(g) }}{% endfor %}
     </details>
     {% else %}
     <div class="related-via">
-      <h3 class="related-sub">건너서 연결된 것</h3>
+      <h3 class="related-sub">다른 기록으로 이어진 것</h3>
       {% for g in via %}{{ rel_group(g) }}{% endfor %}
     </div>
     {% endif %}

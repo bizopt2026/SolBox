@@ -88,7 +88,7 @@
     <div class="gridrow fu-row">
       <input type="hidden" name="fu_id" value="{{ fu.id if fu.id else '' }}">
       <label>할 일 <input name="fu_task" value="{{ fu.task }}"></label>
-      <label>담당 <input name="fu_owner" value="{{ fu.owner }}"></label>
+      <label>담당 <input name="fu_owner" value="{{ fu.owner }}" list="fu-owner-list" autocomplete="off">{% if fu.owner and fu.linked is defined %}<span class="{{ 'fu-linked' if fu.linked else 'fu-unlinked' }}">{{ "계정과 이어짐" if fu.linked else "연결 안 됨" }}</span>{% endif %}</label>
       <label>기한 <input type="date" name="fu_due" value="{{ fu.due }}"></label>
       <label class="check"><input type="checkbox" name="fu_done" value="{{ loop.index0 }}" {{ "checked" if fu.done }}> 완료</label>
     </div>
@@ -96,11 +96,13 @@
     <div class="gridrow fu-row">
       <input type="hidden" name="fu_id" value="">
       <label>할 일 <input name="fu_task"></label>
-      <label>담당 <input name="fu_owner"></label>
+      {% set _me = (user.name or user.username) if user else "" %}<label>담당 <input name="fu_owner" value="{{ _me }}" data-default="{{ _me }}" list="fu-owner-list" autocomplete="off"></label>{# 새 줄의 기본 담당은 나 #}
       <label>기한 <input type="date" name="fu_due"></label>
       <label class="check"><input type="checkbox" name="fu_done" value="{{ fus|length }}"> 완료</label>
     </div>
   </div>
+  <p class="help muted">담당은 목록에서 고르면 그 사람의 "내 할 일"에 모여요. 회사 밖 사람은 이름을 그대로 적어요.</p>
+  <datalist id="fu-owner-list">{% for n in choices.user or [] %}<option value="{{ n }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="fu-rows">+ 후속 조치 추가</button></div>
 </section>
 
@@ -117,12 +119,14 @@
     {% endfor %}
     <div class="gridrow ds-row">
       <input type="hidden" name="ds_id" value="">
-      <label>고객 <input name="ds_customer" list="ds-customer-list" autocomplete="off"></label>
+      {% set _picked = choices.customer | selectattr("id", "in", f.selected.get("customer", [])) | list %}{% set _one = _picked[0].name if _picked | length == 1 else "" %}
+      <label>고객 <input name="ds_customer" value="{{ _one }}" data-default="{{ _one }}" list="ds-customer-list" autocomplete="off"></label>{# 위 "연결"에서 고른 고객이 하나면 미리 채운다 (3차 비평: 고객을 다시 적었다) #}
       <label>내용 <input name="ds_content"></label>
       <label>분야 <select name="ds_field">{{ need_field_options(none) }}</select></label>
     </div>
   </div>
-  <datalist id="ds-customer-list">{% for c in choices.customer %}<option value="{{ c.name }}">{% endfor %}</datalist>
+  {# 고른 고객이 목록 맨 앞에 오게 (고르기 쉬움) #}
+  <datalist id="ds-customer-list">{% for c in _picked %}<option value="{{ c.name }}">{% endfor %}{% for c in choices.customer if c not in _picked %}<option value="{{ c.name }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="ds-rows">+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
 </section>
 

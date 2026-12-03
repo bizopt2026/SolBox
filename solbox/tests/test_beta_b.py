@@ -708,7 +708,7 @@ def test_relation_labels_are_consistent(user_client, db):
     from app import ontology
 
     assert ontology.VIEW_LABELS[("R28", "solution", "opportunity")] == "이 솔루션을 검토한 영업기회"
-    assert ontology.VIEW_LABELS[("R32", "bm", "opportunity")] == "이 BM으로 진행하는 영업기회"
+    assert ontology.VIEW_LABELS[("R32", "bm", "opportunity")] == "이 사업 모델로 진행하는 영업기회"
     assert ontology.VIEW_LABELS[("R14", "proposal", "solution")] == "선택한 방향의 솔루션"
     assert not any("접근하는" in v or "검토 중인" in v for v in ontology.VIEW_LABELS.values())
 
@@ -1062,9 +1062,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
     db.add(a)
     db.commit()
     home = user_client.get("/").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert re.search(r"14일 이내<b>1</b>", home) and "기한 없는 것까지 모두 보기" in home  # 홈은 14일 안만 (1건)
+    assert re.search(r"14일 이내<b>1</b>", home) and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
     page = user_client.get("/follow-ups").text
-    assert re.search(r"남은 일<b>3</b>", page) and "기한이 없는 것까지" in page  # 목록은 기한 없는 것까지 모두 (3건)
+    assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
 
 
 # ---- B14 ----

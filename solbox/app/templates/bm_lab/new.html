@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, form_token, bt_picker, ai_note %}
-{% block title %}AI로 BM 기획{% endblock %}
+{% block title %}AI로 신규 사업 기획{% endblock %}
 {% block content %}
-{{ page_header("AI로 BM 기획", crumbs=crumbs, sub="고른 재료로 AI 가 솔루션 패키지 + 사업방식 조합 안을 2~3개 만들어요. 안은 초안이고, 고른 안만 이 BM 에 옮겨져요.") }}
+{{ page_header("AI로 신규 사업 기획", crumbs=crumbs, sub="고른 재료로 AI 가 솔루션 패키지 + 사업방식 조합 안을 2~3개 만들어요. 안은 초안이고, 고른 안만 이 BM 에 옮겨져요.") }}
 {{ form_error(error) }}
 <form method="post" action="/bm-lab" class="form-page">
   {{ form_token() }}

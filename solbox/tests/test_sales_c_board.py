@@ -77,7 +77,7 @@ def test_bad_back_or_qs_values_are_ignored(user_client, db):
     rows = _world(db)
     o = rows["발굴A"]
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing", "back": "https://evil.example"}, follow_redirects=False)
-    assert nloc(r).startswith(f"/opportunities/{o.id}?notice=")
+    assert nloc(r).startswith(f"/opportunities/{o.id}?prev=")
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "back": "board", "qs": "next=//evil&who=team&x=1"}, follow_redirects=False)
     assert nloc(r).startswith("/opportunities?view=board&who=team&notice=")
 

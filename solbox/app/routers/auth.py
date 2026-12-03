@@ -42,9 +42,9 @@ def login_form(request: Request):
 def login(request: Request, username: str = Form(""), password: str = Form(""), db: Session = Depends(get_db)):
     user = db.query(User).filter_by(username=username.strip()).first()
     if user is None or not verify_password(password, user.password_hash):
-        return render(request, "auth/login.html", status_code=401, error=BAD_LOGIN)
+        return render(request, "auth/login.html", status_code=401, error=BAD_LOGIN, username=username.strip()[:100])  # 아이디는 남긴다 (3차 비평)
     if not user.is_active:  # 비밀번호가 맞을 때만 알려 준다 (틀리면 위의 일반 문구라서 계정이 있는지 드러나지 않는다)
-        return render(request, "auth/login.html", status_code=401, error=INACTIVE)
+        return render(request, "auth/login.html", status_code=401, error=INACTIVE, username=username.strip()[:100])
     request.session.clear()
     request.session["user_id"] = user.id
     request.session["pv"] = password_version(user)

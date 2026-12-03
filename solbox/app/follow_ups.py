@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 from app import ui
 from app.models import Activity, Customer, FollowUp, activity_customers
 
-FU_STATUSES = {"open": "남은 일", "overdue": "기한 지남", "done": "완료"}  # 목록의 구분 (기본은 남은 일)
+FU_STATUSES = {"open": "남은 일", "soon": "14일 이내", "overdue": "기한 지남", "done": "완료"}  # 목록의 구분 (기본은 남은 일). "14일 이내"는 홈 카드와 같은 기준 (4차 개선)
+SOON_DAYS = 14  # 홈 후속 조치 카드와 목록 "14일 이내" 탭이 함께 쓰는 기준
 FU_DEFAULT = "open"
 
 
@@ -18,6 +19,10 @@ def status_condition(status: str, today: date):
     """구분에 맞는 조건. 남은 일 = 끝나지 않은 것 모두, 기한 지남 = 그중 기한이 오늘 전인 것."""
     if status == "done":
         return FollowUp.done.is_(True)
+    if status == "soon":
+        from datetime import timedelta
+
+        return (FollowUp.done.is_(False)) & (FollowUp.due.is_not(None)) & (FollowUp.due <= today + timedelta(days=SOON_DAYS))
     if status == "overdue":
         return (FollowUp.done.is_(False)) & (FollowUp.due.is_not(None)) & (FollowUp.due < today)
     return FollowUp.done.is_(False)

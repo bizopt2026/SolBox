@@ -307,6 +307,28 @@ def create(
     return once.done(notices.redirect(f"/opportunities/{opp.id}", "created"))
 
 
+@router.post("/bulk-stage")
+def bulk_stage(
+    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """목록의 "여러 개 고르기" (4차 개선): 고른 영업기회들의 단계를 한 번에. 수주·실패는 사유 화면을 거쳐야 하므로 받지 않는다.
+    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다."""
+    if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
+        return notices.redirect("/opportunities", "opp_bulk_none")
+    rows = [o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_(ids[:200]))) if o.stage != stage]
+    if not rows:
+        return notices.redirect("/opportunities", "opp_bulk_none")
+    for o in rows:
+        opps.apply_stage(o, stage)
+    db.commit()
+    for o in rows:
+        mirror.sync(o)
+    resync_objects(db, mirror, [x for o in rows for x in (o.customer, o.bm)])
+    return notices.redirect("/opportunities", f"opp_bulk_stage.{stage}")
+
+
 @router.get("/{opportunity_id}")
 def detail(opportunity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     return _detail_page(request, db, user, get_or_404(db, Opportunity, opportunity_id))
@@ -395,6 +417,7 @@ def change_stage(
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
     code = f"opportunity_stage.{stage}"
+    prev = opp.stage
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = oai.leftovers_notice(opp, opp.stage, stage) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage)
@@ -403,7 +426,10 @@ def change_stage(
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
         alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③)
-    return notices.redirect(opps.back_url(back, qs, opp.id), code)
+    url = opps.back_url(back, qs, opp.id)
+    if prev != stage and url == f"/opportunities/{opp.id}":  # 상세에서 바꿨으면 알림 옆 "되돌리기" (재비평 3차 F7)
+        url += f"?prev={prev}"
+    return notices.redirect(url, code)
 
 
 @router.post("/{opportunity_id}/ai/review", dependencies=[Depends(require_ai_on)])

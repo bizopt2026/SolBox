@@ -32,10 +32,11 @@ def test_names_and_order():
 def test_ontology_registration():
     t = ontology.TYPES["dept_opportunity"]
     assert (t.label, t.table, t.list_url, t.detail_url, t.nav_group, t.mirror_path) == (
-        "사업부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "source", None)
-    assert t.nav == "파이프라인"  # 메뉴 이름 (2026-12-02 소스로 옮김). 대상 이름은 "사업부 영업기회" 그대로
-    paths = [i.path for i in ontology.NAV_ITEMS if i.group == "source"]
-    assert paths.index("dept-opportunities") == paths.index("needs") + 1
+        "사업부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
+    assert t.nav == "파이프라인"  # 대상 이름은 "사업부 영업기회" 그대로
+    # 4차 개선 메뉴 정리: 메뉴 항목은 없고 영업기회 메뉴 안의 "사업부 파이프라인" 보기
+    assert "dept-opportunities" not in [i.path for i in ontology.NAV_ITEMS] and ontology.nav_current("/dept-opportunities") == "opportunities"
+    assert [k for _n, _h, k in ontology.NAV_SCOPES["opportunities"]] == ["opportunities", "dept-opportunities"]
     assert "dept-opportunities" in ontology.NAV_ICONS
     for k in ("dept_opp_upsell", "dept_opp_for_solution", "dept_opp_briefing", "dept_opp_themes"):
         assert k in ontology.JOB_KINDS and k in ontology.JOB_EXPECTED
