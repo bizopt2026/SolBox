@@ -24,7 +24,7 @@ def test_current_stage_is_never_skipped(user_client, db):
     user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"}, follow_redirects=False)
     bar = re.search(r'class="stagebar".*?</form>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
     current = re.search(r'<button[^>]*class="step current"[^>]*>.*?</button>', bar, re.S).group(0)
-    assert "건너뜀" not in current and bar.count("건너뜀") == 2  # 발굴·제안 중만
+    assert "건너뜀" not in current and bar.count("건너뜀") == 1  # 제안 중만 (처음 단계 발굴은 들어간 적이 있는 단계)
 
 
 def test_create_labels_follow_one_rule(user_client):

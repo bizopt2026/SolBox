@@ -96,4 +96,4 @@ def test_admin_sees_how_to_turn_ai_on(admin_client):  # 시험 서버는 처리�
 def test_system_page_keeps_backup_button_with_folder(admin_client):
     page = admin_client.get("/admin/system").text
     card = page.split('id="backup-card"')[1].split("</section>")[0]
-    assert 'action="/admin/system/backup"' in card and "데이터 크기" in page and "백업 만들기" in page
+    assert 'action="/admin/system/backup"' in card and "데이터 크기" in page and "지금 백업" in page

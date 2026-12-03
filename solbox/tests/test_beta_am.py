@@ -57,7 +57,7 @@ def test_open_checks_skip_checked():
 def test_outline_page_card_and_download(app, user_client, db, settings):
     p = outlined_proposal(db, settings)
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert "Claude 로 디자인하기" in page and 'id="export-text"' in page and "# 제안서 PPT 만들기:" in page
+    assert "Claude로 디자인하기" in page and 'id="export-text"' in page and "# 제안서 PPT 만들기:" in page
     assert f'href="/proposals/{p.id}/outline/export"' in page and 'data-copy="#export-text"' in page
     r = user_client.get(f"/proposals/{p.id}/outline/export")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")

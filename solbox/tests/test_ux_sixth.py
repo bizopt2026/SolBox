@@ -54,4 +54,4 @@ def test_tab_plus_follows_the_record_on_screen():
 def test_inline_links_get_taller_tap_area():
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     rule = css.split(".list-table a.row-title, .result-list a.row-title, .li-row span.grow a", 1)[1].split("}", 1)[0]
-    assert "padding-block: 4px" in rule and "margin-block: -4px" in rule
+    assert "padding-block: 5px" in rule and "margin-block: -5px" in rule

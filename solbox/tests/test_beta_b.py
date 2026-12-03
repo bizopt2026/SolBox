@@ -441,7 +441,7 @@ def test_same_name_create_warns_then_confirms(user_client, db, path, label, name
     assert first.status_code == 303
     extra = {"customer_id": str(c.id)} if path == "/projects" else {}
     again = user_client.post(path, data={"name": f" {name.replace(' ', '')} ", **extra})  # 공백·표기만 다른 같은 이름
-    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 새로 등록" in again.text
+    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 새로 만들기" in again.text
     assert 'name="confirm_dup" value="1"' in again.text and 'name="_tok"' in again.text and f"{path}/" in again.text
     from tests.test_beta_b import _count
 

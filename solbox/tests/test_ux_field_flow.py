@@ -158,7 +158,9 @@ def test_follow_up_undo_does_not_ping_pong(user_client, db):
     assert 'class="flash ok fu-notice"' in page and 'name="undo" value="1"' in page
     r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     loc = r.headers["location"]
-    assert "notice=fu_undone" in loc and "fu_toggled" not in loc
+    assert "fu_undo=1" in loc
+    undone = user_client.get(loc).text
+    assert "fu-notice" in undone and 'name="undo" value="1"' not in undone
     db.expire_all()
     assert db.get(FollowUp, fid).done is False
 
@@ -231,4 +233,4 @@ def test_intake_paste_offers_activity_route_and_save_bar(user_client):
     """5차 F17: 올리기 화면은 다른 폼과 같은 저장 막대, 글만 붙였을 때 활동 기록으로 바로 쓰는 길(스크립트가 보인다)."""
     page = user_client.get("/intake/new").text
     assert 'class="row savebar"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
-    assert 'formaction="/activities/raw"' in page and "data-paste-route hidden" in page
+    assert 'formaction="/activities/raw"' in page and re.search(r"data-paste-route[^>]* hidden>", page)

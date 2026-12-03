@@ -310,7 +310,10 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     obj = _make(db, 1)["/" + path]
     html = user_client.get(f"/{path}/{obj.id}").text
     main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
-    if path in ("customers", "partners", "projects"):
+    if path == "customers":  # 고객 상세는 빈 관계 카드를 왼쪽에 늘어놓지 않는다 (8차 비평): 접촉 안내 한 줄 + 옆 칸 카드
+        aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
+        assert "아직 접촉 기록이 없어요" in main and "main-rel" in aside and "+ " in html
+    elif path in ("partners", "projects"):
         assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in main
     assert "아직 입력하지 않은 항목" not in main or "· <a href" in main
