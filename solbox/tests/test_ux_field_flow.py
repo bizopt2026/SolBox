@@ -141,6 +141,26 @@ def test_stage_jump_asks_and_change_offers_undo(user_client, db):
     undo = user_client.get(loc).text.split('class="stage-undo"')[1].split("</form>")[0]
     assert 'name="stage" value="intake"' in undo and "되돌리기" in undo
     assert 'class="stage-undo"' not in user_client.get(f"/solutions/{s.id}?prev=intake").text, "알림이 없으면(옛 주소) 되돌리기도 없다"
+    assert 'name="undo" value="1"' in undo and "data-flash-undo" in undo
+    r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "intake", "undo": "1"}, follow_redirects=False)
+    assert "prev=" not in r.headers["location"] and "notice=stage.intake" in r.headers["location"], "되돌린 결과에는 되돌리기를 또 달지 않는다 (5차 F7)"
+
+
+def test_follow_up_undo_does_not_ping_pong(user_client, db):
+    """5차 F7: 후속 조치 완료 알림은 결과 알림 모양, 되돌리면 '되돌렸어요'만 (되돌리기 핑퐁 없음)."""
+    a = Activity(raw_text="x", title="회의", date=date.today())
+    a.follow_ups = [FollowUp(task="견적 보내기", position=0)]
+    db.add(a)
+    db.commit()
+    fid = a.follow_ups[0].id
+    r = user_client.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/follow-ups"}, follow_redirects=False)
+    page = user_client.get(r.headers["location"]).text
+    assert 'class="flash ok fu-notice"' in page and 'name="undo" value="1"' in page
+    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
+    loc = r.headers["location"]
+    assert "notice=fu_undone" in loc and "fu_toggled" not in loc
+    db.expire_all()
+    assert db.get(FollowUp, fid).done is False
 
 
 # ---- 4차 개선 1: 작고 확실한 것 ----

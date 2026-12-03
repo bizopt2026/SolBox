@@ -63,7 +63,7 @@ def test_create_contact_from_customer_and_card(user_client, db):
     assert (p.name, p.customer_id, p.partner_id, p.role, p.created_by_id, p.origin_type) == ("김민수", c.id, None, "decision", me.id, "manual")
     detail = user_client.get(f"/customers/{c.id}").text
     card = detail.split('id="contacts"')[1].split("</section>")[0]
-    assert "담당자 1" in card and f'href="/contacts/{p.id}"' in card and "의사결정자" in card and "010-1234-5678" in card
+    assert "담당자<span class=\"count\">1명" in card and f'href="/contacts/{p.id}"' in card and "의사결정자" in card and "010-1234-5678" in card
     assert f'href="/contacts/new?customer_id={c.id}"' in card
     assert "연락처 메모" in detail
 
@@ -103,7 +103,7 @@ def test_partner_contact_edit_and_detail(user_client, db):
     assert (person.title, person.role, person.email) == ("책임", "user", "park@green.kr")
     detail = user_client.get(f"/contacts/{person.id}").text
     assert "실무자" in detail and f'href="/partners/{p.id}"' in detail and "그린" in detail and "park@green.kr" in detail
-    assert "담당자 1" in user_client.get(f"/partners/{p.id}").text
+    assert "담당자<span class=\"count\">1명" in user_client.get(f"/partners/{p.id}").text
 
 
 def test_delete_contact_goes_back_to_company(user_client, db):

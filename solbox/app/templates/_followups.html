@@ -2,9 +2,9 @@
    f 는 follow_ups.rows 의 한 항목 #}
 {# 방금 완료 표시를 바꾼 뒤 한 줄 안내: 되돌리기는 같은 토글 경로로 보낸다 (스크립트 없이 동작). toggled = follow_ups.toggled_notice 의 결과 #}
 {% macro fu_notice(toggled) %}{% if toggled %}
-<div class="notice fu-notice" role="status">
-  <span>{{ "완료로 표시했어요" if toggled.done else "다시 남은 일로 표시했어요" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
-  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form"><button type="submit" class="linklike">되돌리기</button></form>
+<div class="flash ok fu-notice" role="status">{# 결과 알림과 같은 모양 (5차 F7) #}
+  <span class="flash-text">{{ "완료로 표시했어요" if toggled.done else "다시 남은 일로 표시했어요" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
+  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>
 </div>{% endif %}{% endmacro %}
 
 {% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true, pick=false) %}{# pick: 목록의 "여러 개 고르기"용 체크 (바깥 폼 fu-bulk 에 속한다, 펼쳤을 때만 보인다) #}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}

@@ -76,7 +76,7 @@
 {% endfor %}
 {% if empty %}
 <section class="card empty-rels" aria-label="아직 없는 것">
-  <h2 class="sr-only">아직 없는 것</h2>
+  <div class="card-head"><h2>아직 없는 것</h2></div>{# 0건 관계도 같은 카드 머리 (5차 F13: 제목 줄 없이 위 여백만 컸다) #}
   <ul>{% for c in empty %}<li id="rel-{{ c.key | replace(':', '-') }}"><span class="empty-rel-name">{{ c.label }}</span> <span class="muted">0건</span>{% if c.action %}<a href="{{ c.action[1] }}">{{ c.action[0] }}</a>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}

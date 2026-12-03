@@ -562,11 +562,17 @@ def delete(
     return notices.redirect("/activities", "deleted")
 
 
-def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request) -> RedirectResponse:
+def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False) -> RedirectResponse:
     fu.done = not fu.done
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
+    if undo and back:  # 되돌리기: 결과만 알리고 또 되돌리기를 달지 않는다 (5차 F7: 핑퐁)
+        from urllib.parse import parse_qsl, urlencode, urlsplit
+
+        parts = urlsplit(back)
+        keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.NOTICE_PARAM, "notice", "nt")]
+        return notices.redirect(parts.path + (f"?{urlencode(keep)}" if keep else ""), "fu_undone")
     return RedirectResponse(back or request.headers.get("referer") or f"/activities/{fu.activity_id}", status_code=303)
 
 
@@ -656,8 +662,8 @@ def take_unowned_follow_ups(
 
 @follow_up_router.post("/{follow_up_id}/toggle")
 def toggle_follow_up(
-    follow_up_id: int, request: Request,
+    follow_up_id: int, request: Request, undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
-    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request)
+    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request, undo=bool(undo))

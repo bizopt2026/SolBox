@@ -167,6 +167,33 @@
     }
   });
 
+  // 되돌리기는 위쪽 결과 알림(.flash) 안의 한 동작으로 (5차 F7). 알림이 없으면 제자리에 둔다
+  (function () {
+    var flash = document.querySelector(".flash[data-flash]");
+    var undo = document.querySelector("form[data-flash-undo]");
+    if (!flash || !undo) return;
+    var note = undo.querySelector(".muted");
+    if (note) note.remove();
+    undo.classList.add("flash-undo");
+    var x = flash.querySelector(".flash-x");
+    flash.insertBefore(undo, x);
+  })();
+
+  // 여러 개 고르기: 고른 개수 (5차 F22). 고르기를 그만두면 고른 것을 푼다
+  document.querySelectorAll("[data-bulk-count]").forEach(function (out) {
+    var formId = out.getAttribute("data-bulk-count");
+    var boxes = function () { return document.querySelectorAll('input[type=checkbox][form="' + formId + '"]'); };
+    var show = function () {
+      var n = 0;
+      boxes().forEach(function (b) { if (b.checked) n++; });
+      out.textContent = n + "개 고름";
+    };
+    document.addEventListener("change", function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute("form") === formId) show(); });
+    var mode = out.closest("details");
+    if (mode) mode.addEventListener("toggle", function () { if (!mode.open) { boxes().forEach(function (b) { b.checked = false; }); show(); } });
+    show();
+  });
+
   // 단계 막대 (재비평 3차 F7): 바로 옆이 아닌 단계·보류·실패는 한 번 더 눌러야 옮긴다 (첫 누름은 "한 번 더 누르면 …로 옮겨요"로 바뀌고 4초 뒤 되돌아간다).
   // 스크립트가 없으면 바로 옮기고, 옮긴 뒤 화면의 "되돌리기"로 돌아갈 수 있다
   document.querySelectorAll("button[data-confirm-step]").forEach(function (btn) {
@@ -816,7 +843,7 @@
     };
     var x = flash.querySelector(".flash-x");
     if (x) x.addEventListener("click", function (e) { e.preventDefault(); hide(); });
-    if (flash.classList.contains("ok") && !reduceMotion) setTimeout(hide, 6000);
+    if (flash.classList.contains("ok") && !reduceMotion && !flash.querySelector(".flash-undo")) setTimeout(hide, 6000);  // 되돌리기가 든 알림은 남긴다 (5차 F7)
   })();
 
   // 되돌릴 수 없는 동작의 그 자리 되묻기: "정말 삭제할까요? [삭제] [취소]". 키보드로 쓸 수 있고(처음 초점은 취소, Esc 로 취소) 브라우저 기본 확인창을 쓰지 않는다.

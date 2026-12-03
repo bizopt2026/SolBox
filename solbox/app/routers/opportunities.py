@@ -404,7 +404,7 @@ def update(
 
 @router.post("/{opportunity_id}/stage")
 def change_stage(
-    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""),
+    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -427,7 +427,7 @@ def change_stage(
         resync_objects(db, mirror, [opp.customer, opp.bm])
         alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③)
     url = opps.back_url(back, qs, opp.id)
-    if prev != stage and url == f"/opportunities/{opp.id}":  # 상세에서 바꿨으면 알림 옆 "되돌리기" (재비평 3차 F7)
+    if prev != stage and not undo and url == f"/opportunities/{opp.id}":  # 상세에서 바꿨으면 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7)
         url += f"?prev={prev}"
     return notices.redirect(url, code)
 

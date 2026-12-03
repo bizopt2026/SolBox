@@ -301,7 +301,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .aistat-short { display: inline; font-size: var(--fs-small); }
   .aistat:has(.aistat-short) { padding: 0 10px; gap: 6px; }  /* 휴대폰: 점만으로는 뜻을 알 수 없어 짧은 글을 함께 (UX 2026-12-02 F13) */
   /* 정상이 아닐 때(꺼짐·사용 불가·작업 중·실패)는 점 옆에 짧은 글을 보인다. 정상일 때는 점 하나 (글은 화면 읽기용) */
-  .aistat:not(.ok) { min-width: 36px; padding: 0; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); }
+  .aistat:not(.ok) { min-width: 36px; padding: 0 10px; gap: 6px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface); }
   /* 휴대폰은 상태 글을 숨기고 점 색과 테두리 색으로만 알린다 (글은 title·화면 읽기용). 글이 메뉴 단추·검색칸을 밀어냈다 (베타 점검 4차) */
   .aistat.warn, .aistat.busy { border-color: var(--warn-line); background: var(--warn-soft); }
   .aistat.down { border-color: var(--bad-line); background: var(--bad-soft); }
@@ -1836,7 +1836,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .ai-dock:not([open]) { background: var(--surface); border-color: var(--line); }
 .ai-dock:not([open]) > summary.ai-dock-sum { color: var(--ink-3); }  /* 꺼진 날은 흐린 한 줄 */
 .ai-dock[open] > summary.ai-dock-sum:not(.off) { display: none; }  /* 펼쳐 있으면 머리 줄(.ai-dock-head)이 이름을 맡는다 */
-.ai-dock:not([open]) { padding: 10px 12px; }
+.ai-dock:not([open]) { display: block; padding: 10px 12px; }  /* 접힌 칸은 한 줄 높이 (flex 간격이 빈 자리를 만들었다) */
 .ai-dock-head { margin: 0 4px; display: flex; gap: 8px; align-items: baseline; font-size: var(--fs-note); color: var(--ink-3); }
 .ai-dock-head b { color: var(--brand-deep); letter-spacing: .04em; }
 .top-status { display: contents; }
@@ -2040,3 +2040,15 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 /* 5차 F18: 빈 칸 다음 카드와 띄운다 */
 .empty + .card, .empty + section, .empty + .stack { margin-top: var(--gap); }
 .dept-tabs { margin-bottom: var(--s3); }
+/* 5차 F7: 결과 알림 안의 되돌리기 */
+.flash .flash-undo { display: inline-flex; margin: 0 0 0 auto; }
+.flash .flash-undo + .flash-x { margin-left: var(--s3); }
+.flash .flash-undo button.linklike { font-weight: var(--fw-strong); color: inherit; text-decoration: underline; }
+/* 5차 F22: 고르는 상태를 보이게 */
+.fu-bulk-mode .when-open { display: none; }
+.fu-bulk-mode[open] .when-open { display: inline; }
+.fu-bulk-mode[open] .when-closed { display: none; }
+.fu-bulk-mode[open] { position: sticky; top: calc(var(--top-h) + 4px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px 10px; border: 1px solid var(--brand-line); border-radius: var(--r-sm); background: var(--brand-wash); box-shadow: var(--shadow); }
+.fu-bulk-mode[open] .fu-bulk-bar { margin-left: 0; }
+.bulk-count { color: var(--brand-deep); font-variant-numeric: tabular-nums; }
+.fu:has(.fu-pick input:checked), tr:has(.fu-pick input:checked) { background: var(--brand-wash); }

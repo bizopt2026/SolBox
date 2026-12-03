@@ -42,7 +42,7 @@
     </section>
     {% endif %}
     {{ main_cards(main) }}
-    {% set _aigb = ai_gate() %}{% if _aigb and _aigb.blocked and not insight and not ai_job and opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}{{ ai_off_line(_aigb, "브리핑") }}{% endif %}
+    {% set _aigb = ai_gate() %}{% if _aigb and _aigb.blocked and not insight and not ai_job and not ai_failed and opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}{{ ai_off_line(_aigb, "브리핑") }}{% endif %}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {% if history %}

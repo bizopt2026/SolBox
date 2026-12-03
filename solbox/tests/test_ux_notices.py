@@ -171,7 +171,7 @@ POST_NOTICES = {
     "/opportunities/{opportunity_id}/convert": "converted, linked_project", "/opportunities/{opportunity_id}/delete": "deleted",
     "/activities": "created", "/activities/raw": "created", "/activities/draft": "ai_off, (AI 초안 진행 화면)", "/activities/draft/{job_id}/retry": "ai_off, (AI 초안 진행 화면)",
     "/activities/{activity_id}": "saved", "/activities/{activity_id}/delete": "deleted",
-    "/activities/{activity_id}/followups/{index}/toggle": "(되돌리기가 있는 기존 안내 fu_toggled)", "/follow-ups/{follow_up_id}/toggle": "(되돌리기가 있는 기존 안내 fu_toggled)",
+    "/activities/{activity_id}/followups/{index}/toggle": "(되돌리기가 있는 기존 안내 fu_toggled)", "/follow-ups/{follow_up_id}/toggle": "(되돌리기가 있는 기존 안내 fu_toggled), fu_undone",
     "/intake": "intake_uploaded, intake_kept_ai_off", "/intake/{intake_id}/analyze": "intake_analyzing, ai_off", "/intake/{intake_id}/apply": "intake_applied, superseded, not_ready",
     "/intake/{intake_id}/discard": "intake_discarded", "/intake/{intake_id}/recheck": "intake_rechecked",
     "/intake/cards": "cards_read, cards_need_map", "/intake/{intake_id}/cards-map": "cards_read, not_ready", "/intake/{intake_id}/cards-remap": "cards_remap",

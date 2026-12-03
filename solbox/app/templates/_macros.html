@@ -162,7 +162,7 @@
   <button type="submit" name="stage" value="{{ code }}" class="step {{ 'hold' if code == 'hold' else 'sidestep ' ~ code }}{{ ' current' if current == code }}"{% if current != code %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if current == code %} aria-current="step" disabled{% endif %}>{{ names[code] }}</button>
   {% endfor %}
 </form>
-{% if undo and undo != current and undo in names %}<form method="post" action="{{ action }}" class="stage-undo"><input type="hidden" name="stage" value="{{ undo }}"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+{% if undo and undo != current and undo in names %}<form method="post" action="{{ action }}" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ undo }}"><input type="hidden" name="undo" value="1"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{# 스크립트가 있으면 위쪽 알림(.flash) 안으로 옮긴다 (5차 F7: 알림과 되돌리기가 떨어져 있었다) #}{% endif %}
 {% if key %}
 <details class="stage-legend" data-legend="{{ key }}">
   <summary>단계 설명</summary>

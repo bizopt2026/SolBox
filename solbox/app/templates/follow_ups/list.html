@@ -10,9 +10,9 @@
 {% if pg.items %}
 {# 여러 개를 한 번에 (UX 2026-12-02 F15): 펼치면 줄마다 고르기 칸이 보이고, 고른 줄을 완료하거나 내 할 일로 바꾼다 #}
 <details class="fu-bulk-mode">
-  <summary class="button small">여러 개 고르기</summary>
+  <summary class="button small"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>{# 고르는 상태가 보이게: 위에 붙는 막대·고른 개수·그만 고르기 (5차 F22) #}
   <form method="post" action="/follow-ups/bulk" id="fu-bulk" class="fu-bulk-bar">
-    <span class="muted">고른 후속 조치를</span>
+    <b class="bulk-count" data-bulk-count="fu-bulk" aria-live="polite">0개 고름</b><span class="muted">고른 후속 조치를</span>
     <button type="submit" name="action" value="done" class="small">완료로 표시</button>
     <button type="submit" name="action" value="mine" class="small">내 할 일로</button>
   </form>

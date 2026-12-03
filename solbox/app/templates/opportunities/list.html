@@ -14,8 +14,9 @@
 {% endif %}
 {# 여러 건의 단계를 한 번에 (4차 개선): 펼치면 줄마다 고르기 칸. 수주·실패는 사유가 필요해 여기서 고르지 않는다 #}
 <details class="fu-bulk-mode">
-  <summary class="button small">여러 개 고르기</summary>
+  <summary class="button small"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>
   <form method="post" action="/opportunities/bulk-stage" id="opp-bulk" class="fu-bulk-bar">
+    <b class="bulk-count" data-bulk-count="opp-bulk" aria-live="polite">0개 고름</b>
     <label>고른 {{ ont.label("opportunity") }}의 단계를 <select name="stage">{% for code, name in ont.OPPORTUNITY_STAGES.items() if code not in ont.OPPORTUNITY_CLOSED_STAGES %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
     <button type="submit" class="small">로 바꾸기</button>
   </form>
