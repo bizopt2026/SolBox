@@ -4,7 +4,7 @@
 {% block title %}홈{% endblock %}
 {% block content %}
 {% call page_header("오늘 할 일", sub=date_line ~ " · " ~ summary ~ ("" if not fresh_install else ". 소개서·녹취록·사진을 올리면 AI 가 정리해 드려요")) %}<a class="button primary" href="/activities/new">활동 기록 쓰기</a>{% endcall %}{# 주 동작은 가장 자주 하는 기록 쓰기 하나. 올리기는 위쪽 줄(넓은 화면)·사이드 줄(태블릿)·메뉴 펼침(휴대폰)에 있어 여기 두지 않는다 (2026-11-27 메뉴 개편) #}
-{{ fu_notice(toggled) }}
+{{ fu_notice(toggled, request.url.path ~ (("?" ~ (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list | urlencode)) if (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list) else "")) }}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
 
 {% if work %}{# 0 이 아닌 것만 칩으로 (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 모두 0 이면 제목 줄 문장이 "급한 일은 없어요"라고 말한다) #}
@@ -102,7 +102,7 @@
 </div>
 
 <details class="home-more" data-remember="home-more">
-  <summary><span class="home-more-t">그 밖의 현황</span><span class="home-more-sum">진행 중인 {{ ont.label("opportunity") }} {{ opp.open }}건{% if opp.open_amount %} · {{ opp.open_amount }}{% endif %} · 진행 중인 제안 건 {{ proposals|length }}건 · 최근 활동 기록 · 리서치 · 발굴 흐름</span></summary>
+  <summary><span class="home-more-t">그 밖의 현황</span><span class="home-more-sum">진행 중인 {{ ont.label("opportunity") }} {{ opp.open }}건{% if opp.open_amount %} · {{ opp.open_amount }}{% endif %} · 진행 중인 제안 {{ proposals|length }}건 · 최근 활동 기록 · 리서치 · 발굴 흐름</span></summary>
 <div class="dash">
   <div class="dash-col dash-main">
   <section class="card o4" aria-labelledby="h-act">
@@ -123,7 +123,7 @@
   <div class="dash-col dash-side">
 
   <section class="card o5" aria-labelledby="h-prop">
-    <header class="card-head"><h2 id="h-prop">진행 중인 제안 건</h2><a href="/proposals">제안 건 목록</a></header>
+    <header class="card-head"><h2 id="h-prop">진행 중인 제안</h2><a href="/proposals">제안 목록</a></header>
     {% if proposals %}
     <div class="queue">
       {% for p in proposals %}
@@ -133,7 +133,7 @@
       </a>
       {% endfor %}
     </div>
-    {% else %}<p class="muted">진행 중인 제안 건이 없어요. <a href="/proposals/new">제안 만들기</a></p>{% endif %}
+    {% else %}<p class="muted">진행 중인 제안이 없어요. <a href="/proposals/new">제안 만들기</a></p>{% endif %}
   </section>
   </div>
   <section class="card o6 dash-wide" aria-labelledby="h-res">

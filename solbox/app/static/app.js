@@ -155,6 +155,15 @@
     }
   });
 
+  // "아직 없는 것" 카드의 동작이 제목 줄 주 버튼과 같은 곳이면 카드 쪽은 이름만 남긴다 (6차 비평 F9: 같은 버튼이 두 번)
+  (function () {
+    var primary = document.querySelector(".page-header .actions a.button.primary");
+    if (!primary) return;
+    document.querySelectorAll(".empty-rels li a").forEach(function (a) {
+      if (a.getAttribute("href") === primary.getAttribute("href")) a.hidden = true;
+    });
+  })();
+
   // 휴대폰 아래 "+"도 지금 보는 기록을 이어받는다 (6차 F28): 화면의 "활동 기록 쓰기"(data-write-here) 주소로
   (function () {
     var plus = document.querySelector(".tabbar .tab-add");

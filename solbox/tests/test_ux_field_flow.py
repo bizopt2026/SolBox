@@ -143,7 +143,7 @@ def test_stage_jump_asks_and_change_offers_undo(user_client, db):
     assert 'class="stage-undo"' not in user_client.get(f"/solutions/{s.id}?prev=intake").text, "알림이 없으면(옛 주소) 되돌리기도 없다"
     assert 'name="undo" value="1"' in undo and "data-flash-undo" in undo
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "intake", "undo": "1"}, follow_redirects=False)
-    assert "prev=" not in r.headers["location"] and "notice=stage.intake" in r.headers["location"], "되돌린 결과에는 되돌리기를 또 달지 않는다 (5차 F7)"
+    assert "prev=" not in r.headers["location"] and "notice=stage_undone.intake" in r.headers["location"], "되돌린 결과에는 되돌리기를 또 달지 않는다 (5차 F7)"
 
 
 def test_follow_up_undo_does_not_ping_pong(user_client, db):

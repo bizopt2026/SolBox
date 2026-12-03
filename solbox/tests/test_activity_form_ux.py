@@ -60,7 +60,7 @@ def test_form_sections_and_save_bar(user_client, db):
     html = user_client.get(f"/activities/{a.id}/edit").text
     for name in ("기본 정보", "원문 메모", "정리본", "후속 조치", "고객 니즈", "연결"):
         assert name in html
-    assert re.search(r'<details class="formsec" id="raw-memo" open>', html)
+    assert '<section class="formsec" id="raw-memo">' in html  # 필수 칸은 접지 않는다 (6차 비평 F13)
     assert 'class="row savebar"' in html
 
 

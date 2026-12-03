@@ -12,8 +12,8 @@ def test_manual_activity_form_marks_the_raw_memo_field(user_client):
     """칸을 직접 채우는 폼에서 원문 메모를 비우면 위쪽 알림과 함께 그 칸 옆에도 오류가 보이고 칸이 펼쳐진다."""
     r = user_client.post("/activities", data={"kind": "meeting", "date": "2026-11-27", "title": "제목만", "summary_md": "정리본만", "raw_text": ""})
     assert r.status_code == 400
-    memo = r.text.split('id="raw-memo"')[1].split("</details>")[0]
-    assert memo.startswith(" open") and 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">메모를 쓰거나 .txt 파일을 골라 주세요.' in memo
+    memo = r.text.split('<section class="formsec" id="raw-memo">')[1].split("</section>")[0]  # 필수 칸은 접지 않는다 (6차 비평 F13)
+    assert 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">원문 메모를 적어 주세요. 짧아도 괜찮아요.' in memo  # 파일 칸이 없는 폼의 문구 (F12)
 
 
 def test_report_confirm_warns_about_an_unapplied_ai_draft(user_client, db):

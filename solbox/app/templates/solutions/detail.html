@@ -18,7 +18,7 @@
       <div class="card-head">
         <h2>{{ ont.label("solution_file") }}{% if solution.files %}<span class="count">{{ solution.files | length }}건</span>{% endif %}</h2>
         <details class="card-add"{% if notice %} open{% endif %}>
-          <summary>+ 자료 추가</summary>
+          <summary>+ 자료 올리기</summary>
           <form method="post" action="/solutions/{{ solution.id }}/files" enctype="multipart/form-data" class="add-panel">
             <div class="fld"><label for="f-files">파일</label>{{ filepick("files", id="f-files", multiple=true, required=true) }}</div>
             <div class="row">

@@ -178,6 +178,16 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
 }.items()}
 
 
+def _undone_notice(label_key: str) -> Callable[[str], Notice | None]:
+    """되돌린 뒤 알림: "되돌렸어요: '발굴'" (6차 비평 F22: 되돌린 결과가 새 변경처럼 읽혔다)."""
+    def make(value: str) -> Notice | None:
+        from app import ontology
+
+        name = ontology.CODE_LISTS[label_key].items.get(value)
+        return Notice("ok", f"되돌렸어요: '{name}'") if name else None
+    return make
+
+
 def _stage_notice(label_key: str, lead: str) -> Callable[[str], Notice | None]:
     def make(value: str) -> Notice | None:
         from app import ontology
@@ -197,6 +207,10 @@ def _stage_open_notice(value: str) -> Notice | None:
     old, new = (ontology.OPPORTUNITY_STAGES.get(parts[0]), ontology.OPPORTUNITY_STAGES.get(parts[1]))
     if not old or not new:
         return None
+    flow = list(ontology.OPPORTUNITY_OPEN_STAGES)
+    if parts[0] in flow and parts[1] in flow and flow.index(parts[1]) - flow.index(parts[0]) > 1:  # 건너뛴 단계까지 (6차 비평 F3)
+        passed = "·".join(ontology.OPPORTUNITY_STAGES[s] for s in flow[flow.index(parts[0]):flow.index(parts[1])])
+        return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. 지나온 단계({passed})의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
     return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. {old} 단계의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
 
 
@@ -220,6 +234,8 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage_open": _stage_open_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
+    "stage_undone": _undone_notice("stage"),
+    "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
     "bm_dev_stage": _stage_notice("bm_dev_stage", "개발 단계를"),
 }

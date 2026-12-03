@@ -42,7 +42,7 @@ def test_empty_states(user_client, db):
     db.commit()
     assert "조건에 맞는 항목이 없어요." in user_client.get("/solutions?q=zzz").text
     assert "아직 등록된 고객이 없어요." in user_client.get("/customers").text
-    assert "아직 등록된 제안 건이 없어요." in user_client.get("/proposals").text
+    assert "아직 만든 제안이 없어요." in user_client.get("/proposals").text
 
 
 def test_pagination_links_keep_filters(user_client, db):

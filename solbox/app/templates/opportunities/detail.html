@@ -11,7 +11,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if stale %}<p class="notice stale-alert" role="status"><b>멈춘 건</b> {% for tone, t in stale %}{{ t }}{{ " · " if not loop.last }}{% endfor %} <a href="/opportunities/{{ opp.id }}/edit#progress">다음 할 일 고치기</a></p>{% endif %}
 {% include "opportunities/_ai.html" %}
-{{ stage_stepper("/opportunities/" ~ opp.id ~ "/stage", ont.OPPORTUNITY_FLOW, ont.OPPORTUNITY_STAGES, opp.stage, ont.OPPORTUNITY_SIDE_STAGES, ont.prop("opportunity", "stage"), "opportunity_stage", notes=step_notes, undo=(request.query_params.get("prev") if flash else none)) }}
+{{ stage_stepper("/opportunities/" ~ opp.id ~ "/stage", ont.OPPORTUNITY_FLOW, ont.OPPORTUNITY_STAGES, opp.stage, ont.OPPORTUNITY_SIDE_STAGES, ont.prop("opportunity", "stage"), "opportunity_stage", notes=step_notes, skipped=step_skipped, undo=(request.query_params.get("prev") if flash else none)) }}
 {% set owner_name = (opp.owner.name or opp.owner.username) if opp.owner else "" %}
 {% if opp.amount or opp.expected_close or opp.owner or opp.next_step %}
 <dl class="sumband" aria-label="진행 요약">

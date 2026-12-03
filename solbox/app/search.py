@@ -55,12 +55,12 @@ def _field_label(code: str, field: str) -> str:
 
 
 def _matches(code: str, like: str):
-    """유형별 찾는 칸: (조건, 정렬). 제안 건은 제목이 비면 고객 이름으로 보이므로 고객 이름도 본다."""
+    """유형별 찾는 칸: (조건, 정렬). 제안 건·영업기회·프로젝트는 고객 이름도 본다 (제안 건은 제목이 비면 고객 이름으로 보인다)."""
     from app import models
 
     model = ontology.TYPES[code].model
     conds = [getattr(model, f).like(like, escape="\\") for f in FIELDS[code]]
-    if code == "proposal":
+    if code in ("proposal", "opportunity", "project"):  # 영업기회·프로젝트도 고객 이름으로 찾는다 (6차 비평 F17: "한빛"으로 한빛에너지의 영업기회가 안 나왔다)
         conds.append(model.customer_id.in_(select(models.Customer.id).where(models.Customer.name.like(like, escape="\\"))))
     if code == "activity":
         order = (model.date.desc().nulls_last(), model.id.desc())

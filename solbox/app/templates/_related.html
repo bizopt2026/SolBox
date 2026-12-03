@@ -9,7 +9,7 @@
       <span class="rel-main">{% if i.url %}<a href="{{ i.url }}">{{ i.label }}</a>{% else %}<span>{{ i.label }}</span>{% endif %}</span>
       {% if i.badge %}<span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}
       {% if i.note %}<small class="muted rel-note">{{ i.note }}</small>{% endif %}
-      {% if i.via %}<small class="muted rel-via">{{ i.via }}</small>{% endif %}</li>
+      {% if i.via and not (i.via.endswith(" 1건을 거쳐") and "," not in i.via) %}<small class="muted rel-via">{{ i.via }}</small>{% endif %}</li>
     {% endfor %}
   </ul>
   {% if g.hidden %}<p class="muted rel-more">외 {{ g.hidden }}건{% if g.more_url %} · <a href="{{ g.more_url }}">모두 보기</a>{% endif %}</p>{% endif %}
@@ -67,7 +67,7 @@
     <li class="{{ 'done' if i.done }}">
       <div class="li-row"><span class="grow">{% if i.url %}<a href="{{ i.url }}">{{ i.label }}</a>{% else %}<span>{{ i.label }}</span>{% endif %}</span>{% if i.badge %}<span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}{% if c.item_action %}<a class="button small item-act" href="{{ c.item_action[1].replace('{item}', i.id | string) }}">{{ c.item_action[0] }}</a>{% endif %}</div>
       {% if i.note %}<small class="li-meta">{{ i.note }}</small>{% endif %}
-      {% if i.via %}<small class="li-meta">{{ i.via }}</small>{% endif %}
+      {% if i.via and not (i.via.endswith(" 1건을 거쳐") and "," not in i.via) %}<small class="li-meta">{{ i.via }}</small>{% endif %}
     </li>
     {% endfor %}
   </ul>
@@ -76,8 +76,8 @@
 {% endfor %}
 {% if empty %}
 <section class="card empty-rels" aria-label="아직 없는 것">
-  <div class="card-head"><h2>아직 없는 것</h2></div>{# 0건 관계도 같은 카드 머리 (5차 F13: 제목 줄 없이 위 여백만 컸다) #}
-  <ul>{% for c in empty %}<li id="rel-{{ c.key | replace(':', '-') }}"><span class="empty-rel-name">{{ c.label }}</span> <span class="muted">0건</span>{% if c.action %}<a href="{{ c.action[1] }}">{{ c.action[0] }}</a>{% endif %}</li>{% endfor %}</ul>
+  <div class="card-head"><h2>아직 없는 것</h2></div>{# 거쳐 온 기록이 한 건뿐이면 "…1건을 거쳐"는 줄마다 같은 말이라 그리지 않는다 (6차 비평 F8). 이름 끝의 " 건"은 "0건"과 겹쳐 뗀다 (6차 비평 F6). 0건 관계도 같은 카드 머리 (5차 F13: 제목 줄 없이 위 여백만 컸다) #}
+  <ul>{% for c in empty %}<li id="rel-{{ c.key | replace(':', '-') }}"><span class="empty-rel-name">{{ c.label[:-2] if c.label.endswith(" 건") else c.label }}</span> <span class="muted">0건</span>{% if c.action %}<a href="{{ c.action[1] }}">{{ c.action[0] }}</a>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endmacro %}

@@ -41,10 +41,11 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
 MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 .txt 파일을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
+RAW_REQUIRED = ui.FieldError("원문 메모를 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
-def read_memo(raw_text: str, memo_file: UploadFile | None) -> str:
+def read_memo(raw_text: str, memo_file: UploadFile | None, required: ui.FieldError = MEMO_REQUIRED) -> str:
     """입력창 글과 파일 내용을 빈 줄 하나로 이어 붙인다. 둘 다 비면 400."""
     parts = [raw_text.strip()]
     if memo_file is not None and memo_file.filename:
@@ -53,7 +54,7 @@ def read_memo(raw_text: str, memo_file: UploadFile | None) -> str:
         parts.append(decode_text(memo_file.file.read()).strip())
     text = "\n\n".join(p for p in parts if p)
     if not text:
-        raise HTTPException(status_code=400, detail=MEMO_REQUIRED)
+        raise HTTPException(status_code=400, detail=required)
     return text
 
 
@@ -236,7 +237,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         # 그 사이 다른 곳에서 바뀌었거나 같은 번호의 다른 기록이다: 후속 조치·니즈 줄까지 쓴 내용 그대로 보여 주고 저장하지 않는다
         return _form_page(request, db, submitted, activity, conflict=conflict)
     try:
-        text = read_memo(raw_text, memo_file)
+        text = read_memo(raw_text, memo_file, RAW_REQUIRED)
     except HTTPException as e:
         return _form_page(request, db, submitted, activity, e.detail)
     old = linked(activity) if activity is not None else []
@@ -325,7 +326,7 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
     if not any(c["param"] == "customer_id" for c in chips):
         rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
         if rows:
-            customer_options = [("", "고르지 않음")] + [(cid, name) for cid, name in rows]
+            customer_options = [("", "선택 안 함")] + [(cid, name) for cid, name in rows]
             recent = _recent_customers(db)
     kw = {"flash": flash} if flash is not None else {}
     return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,

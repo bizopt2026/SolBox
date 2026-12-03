@@ -96,4 +96,4 @@ def test_forms_render_field_errors_next_to_the_field(user_client):
 def test_file_upload_is_a_disclosure_without_js(user_client, db):
     s = _make(db, 1)["/solutions"]
     html = user_client.get(f"/solutions/{s.id}").text
-    assert re.search(r'<details class="card-add">\s*<summary>\+ 자료 추가</summary>\s*<form[^>]*enctype="multipart/form-data"', html)
+    assert re.search(r'<details class="card-add">\s*<summary>\+ 자료 올리기</summary>\s*<form[^>]*enctype="multipart/form-data"', html)

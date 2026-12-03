@@ -112,6 +112,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_notes={s: f"확인 {d}/{t}" for s, (d, t) in oai.stage_counts(opp).items()},
+        step_skipped=[s for s, (d, t) in oai.stage_counts(opp).items() if t and not d],  # 지난 단계 중 하나도 확인하지 않은 것은 ✓ 대신 "건너뜀" (6차 비평 F3)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
     )
@@ -441,10 +442,10 @@ def change_stage(
 
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
-    code = f"opportunity_stage.{stage}"
+    code = f"opportunity_stage{'_undone' if undo else ''}.{stage}"
     prev = opp.stage
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
-        code = oai.leftovers_notice(opp, opp.stage, stage) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
+        code = (None if undo else oai.leftovers_notice(opp, opp.stage, stage)) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage)
         db.commit()
         undone = bool(undo) and history.cancel_stage_round_trip(db, opp, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)

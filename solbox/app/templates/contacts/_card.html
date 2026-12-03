@@ -1,7 +1,7 @@
 {# 고객·파트너 상세의 담당자 카드 (영업 D). company_code·company 를 넘겨받는다. #}
 {% from "_macros.html" import pill %}
 <section class="card stack contacts-card" id="contacts" aria-label="담당자">
-  <div class="card-head"><h2>담당자<span class="count">{{ company.contacts | length }}명</span></h2><a class="button small" href="/contacts/new?{{ company_code }}_id={{ company.id }}">+ 담당자</a></div>
+  <div class="card-head"><h2>담당자<span class="count">{{ company.contacts | length }}명</span></h2><a href="/contacts/new?{{ company_code }}_id={{ company.id }}">+ 담당자 만들기</a>{# 관계 카드 동작과 같은 글 링크·이름 (6차 비평 F35) #}</div>
   {% if company.contacts %}
   <ul class="contact-rows">
     {% for p in company.contacts %}

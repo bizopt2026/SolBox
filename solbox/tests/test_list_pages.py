@@ -57,8 +57,10 @@ def test_tab_links_keep_search_and_filters(user_client, world):
 
 def test_counts_follow_search_text(user_client, world):
     all_n = int(seg(user_client.get("/solutions").text)[0][3])
-    found = seg(user_client.get("/solutions?q=공조").text)
-    assert int(found[0][3]) < all_n and int(found[0][3]) == rows(user_client.get("/solutions?q=공조").text)
+    html = user_client.get("/solutions?q=공조").text
+    n = rows(html)
+    assert n < all_n and f"검색 결과 {n}건" in html
+    # 걸러진 구분이 모두 같은 건수면 구분 탭은 숨는다 (6차 비평 F5: 골라도 결과가 같다) — test_seg_hides_when_counts_equal
 
 
 def test_filter_chip_is_removable(user_client, world):
@@ -129,7 +131,7 @@ def test_admin_lists(admin_client, db):
     assert tabs["전체"] == 3 and tabs["완료"] == 2 and tabs["실패"] == 1
     assert rows(admin_client.get("/admin/jobs?status=done").text) == 2 and 'data-code="failed"' in html
     users = admin_client.get("/admin/users").text
-    assert {t[2] for t in seg(users)} >= {"전체", "관리자"} and "로그인 계정" in users
+    assert "로그인 계정" in users and '<nav class="seg"' not in users  # 모두 관리자라 구분마다 건수가 같으면 탭을 숨긴다 (6차 비평 F5)
 
 
 def test_search_results_use_row_style_and_stage_pills(user_client, world):

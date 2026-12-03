@@ -5,7 +5,7 @@
 {% set dept_tab = "dash" %}
 {% set import_btn = user.role == "admin" %}
 {% set lat = dash.latest %}
-{% set sub = (lat.created_at.strftime("%Y-%m-%d") ~ " 가져옴 · 새 " ~ lat.created ~ " · 바뀜 " ~ lat.updated ~ " · 빠짐 " ~ lat.removed ~ " · 건너뜀 " ~ lat.skipped) if lat else "아직 가져온 엑셀이 없어요." %}
+{% set sub = (lat.created_at.strftime("%Y-%m-%d") ~ " 가져옴 · 새 " ~ lat.created ~ " · 바뀜 " ~ lat.updated ~ " · 빠짐 " ~ lat.removed ~ " · 건너뜀 " ~ lat.skipped) if lat else ont.TYPES["dept_opportunity"].description %}{# 비었을 때는 정의 한 줄: 빈 상자와 같은 말을 두 번 하지 않는다 (6차 비평 F36) #}
 {% call page_header(ont.TYPES["dept_opportunity"].nav, sub=sub) %}
 {% if import_btn and not dash.empty %}<a class="button primary" href="/dept-opportunities/import">엑셀 가져오기</a>{% endif %}{# 목록은 아래 탭, 비었을 때 가져오기는 빈 칸 한 곳 (5차 F4) #}
 {% endcall %}

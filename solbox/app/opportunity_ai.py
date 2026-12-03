@@ -55,7 +55,9 @@ def leftovers_notice(opp: Opportunity, old: str, new: str) -> str | None:
     """앞으로 넘겼고 떠난 단계에 남은 항목이 있으면 알림 코드 `opportunity_stage_open.<옛>.<새>.<개수>`, 아니면 None."""
     if not forward_move(old, new):
         return None
-    n = len(open_items(opp, old))
+    flow = ontology.OPPORTUNITY_OPEN_STAGES
+    passed = flow[flow.index(old):flow.index(new)]  # 건너뛴 단계도 함께 센다 (6차 비평 F3)
+    n = sum(len(open_items(opp, s)) for s in passed)
     return f"opportunity_stage_open.{old}.{new}.{n}" if n else None
 
 

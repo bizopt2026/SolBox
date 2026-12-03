@@ -501,6 +501,7 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .stagebar .step:hover { background: var(--sunken); }
 .stagebar .step.done { color: var(--ink-2); }
 .stagebar .step.done::first-letter { color: var(--ok); }
+.stagebar .step.skipped { color: var(--ink-3); }  /* 확인 없이 지나간 단계 (6차 비평 F3) */
 .stagebar .step.current { background: var(--brand); color: var(--brand-ink); font-weight: var(--fw-display); }
 .stagebar .step.current:disabled { opacity: 1; cursor: default; }
 .stagebar .step.sidestep, .stagebar .step.hold { flex: none; border: 1px solid var(--line-2); border-radius: var(--r-sm); min-height: 36px; padding: 6px 14px; }
@@ -737,9 +738,9 @@ dl.props.compact { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; fo
 /* "+ 자료 추가": 카드 머리의 펼침. 열면 머리 밑에 올리기 폼이 뜬다 (스크립트 없이) */
 details.card-add { margin-left: auto; }
 details.card-add[open] { flex: 1 1 100%; }
-details.card-add > summary { list-style: none; width: max-content; margin-left: auto; display: flex; align-items: center; min-height: 28px; padding: 2px 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); font-size: var(--fs-note); font-weight: 500; color: var(--brand); cursor: pointer; }
+details.card-add > summary { list-style: none; width: max-content; margin-left: auto; display: flex; align-items: center; min-height: 28px; padding: 2px 0; font-size: var(--fs-note); font-weight: 500; color: var(--brand); cursor: pointer; }  /* 카드 머리의 다른 "+ X 만들기"와 같은 글 링크 모양 (6차 비평 F35) */
 details.card-add > summary::-webkit-details-marker { display: none; }
-details.card-add > summary:hover { background: var(--sunken); }
+details.card-add > summary:hover { text-decoration: underline; }
 details.card-add[open] > summary { background: var(--brand-soft); border-color: var(--brand-soft); }
 details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s3); padding: var(--s4); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
 .add-panel .row { align-items: flex-end; }
@@ -2072,6 +2073,7 @@ button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); backgro
 /* 5차: 손가락으로 누르는 작은 글자 링크의 누름 영역 (탐지: 19~22px 높이) */
 @media (pointer: coarse), (max-width: 600px) {
   .card-head a, .head-actions a, .props-blank a, .breadcrumb a, .work-chips a, .card-foot a, .sb-key a, .rel-more a { display: inline-flex; align-items: center; min-height: 32px; min-width: 32px; }
+  .breadcrumb a { min-width: 0; }  /* 6차 비평 F27: 폭을 넓히면 "고객   ›" 처럼 간격이 들쭉날쭉했다. 높이만 키운다 */
   .howto summary, .hist-more summary, .stage-legend summary, .memo-moved summary { min-height: 36px; display: flex; align-items: center; }
   .card-head .button.small, .page-header .actions .button { min-height: 36px; }
 }
@@ -2091,3 +2093,21 @@ button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); backgro
 .list-table a.row-title, .result-list a.row-title, .li-row span.grow a, small.fu-src a, a.kcard-t, .gl-row dt a, .row-sub a {
   padding-block: 4px; margin-block: -4px;
 }
+
+/* 6차 비평 F2: 검색어 강조는 어디서나 같은 옅은 노랑 (브라우저 기본 원색 노랑을 쓰지 않는다) */
+mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radius: 2px; }
+
+/* 6차 비평 F9: 아무것도 없는 목록은 빈 상자의 버튼이 그 화면의 주 동작 하나다 (제목 줄의 같은 만들기 버튼은 숨긴다) */
+.page:has(> .empty:not(.filtered) a.button) > .page-header .actions > a.button:not(.ghost):not(.setting-link) { display: none; }
+
+/* 6차 비평 F18: 붙어 있던 것들 사이 여백 */
+.stage-legend { margin-bottom: var(--s3); }
+.empty + .cards-link, .cards-link { margin-top: var(--s3); }
+.empty + .quick-acts { margin-top: var(--s3); }
+/* 6차 비평 F24: 목록 칸의 한국어 낱말이 중간에서 끊기지 않게 (아주 긴 글은 그래도 넘치지 않는다) */
+.list-table td { word-break: keep-all; }
+/* 6차 비평 F30: 검색 미리보기의 종류 칸을 같은 폭으로 (제목 시작 위치가 줄마다 같다) */
+.suggest-list .sg-kind { display: inline-block; min-width: 5.5em; }
+/* 6차 비평 F37: j·k 로 고른 줄은 줄 전체가 표시되고 제목 링크의 테두리가 부제를 덮지 않는다 */
+.list-table tbody tr:focus-within { box-shadow: inset 3px 0 0 var(--brand); }
+.list-table a.row-title:focus-visible { outline-offset: 1px; outline-width: 2px; border-radius: 2px; }

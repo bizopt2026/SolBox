@@ -255,7 +255,7 @@ def change_stage(
             db.commit()
         mirror.sync(solution)
     back = f"/solutions/{solution.id}" + (f"?prev={prev}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
-    return notices.redirect(back, f"stage.{stage}")
+    return notices.redirect(back, f"stage{'_undone' if undo else ''}.{stage}")
 
 
 @router.post("/{solution_id}")
