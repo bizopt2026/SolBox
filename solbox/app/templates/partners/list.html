@@ -25,5 +25,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or origin_now, "아직 등록된 파트너가 없어요.", "/partners/new", clear_url="/partners") }}{% endif %}
+{% else %}{{ empty_list(q or origin_now, "아직 등록된 파트너가 없어요.", "/partners/new", "+ 파트너 만들기", clear_url="/partners") }}{% endif %}
 {% endblock %}

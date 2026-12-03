@@ -70,7 +70,7 @@ def page(request: Request, tab: str = "partner", admin_user: User = Depends(requ
 
 @admin.post("/ai/{kind}", dependencies=[Depends(require_admin), Depends(require_ai_on)])
 def start_ai(kind: str, admin_user: User = Depends(require_admin), db: Session = Depends(get_db)):
-    """AI 로 더 찾기: 이름 목록만 보낸다. 같은 종류의 작업이 진행 중이면 새로 만들지 않는다."""
+    """AI로 더 찾기: 이름 목록만 보낸다. 같은 종류의 작업이 진행 중이면 새로 만들지 않는다."""
     if kind not in merge.KINDS:
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     active = [j for j in db.scalars(select(AIJob).where(AIJob.kind == duplicates.JOB_KIND, AIJob.status.in_(ontology.JOB_ACTIVE)))

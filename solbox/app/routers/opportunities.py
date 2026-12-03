@@ -112,7 +112,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_notes={s: f"확인 {d}/{t}" for s, (d, t) in oai.stage_counts(opp).items()},
-        step_skipped=[s for s, (d, t) in oai.stage_counts(opp).items() if t and not d],  # 지난 단계 중 하나도 확인하지 않은 것은 ✓ 대신 "건너뜀" (6차 비평 F3)
+        step_skipped=[s for s, (d, t) in oai.stage_counts(opp).items() if t and not d and s != opp.stage],  # 지난 단계 중 (지금 단계는 빼요, 7차 F1) 하나도 확인하지 않은 것은 ✓ 대신 "건너뜀" (6차 비평 F3)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
     )
@@ -259,7 +259,7 @@ def _analysis_params(db: Session, period: str, team: str) -> tuple[str, str]:
 
 @router.post("/analysis/ai", dependencies=[Depends(require_ai_on)])
 def start_insight(period: str = Form(""), team: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """[AI 해석 받기] (영업 C): 지금 고른 기간·팀의 숫자를 AI 가 읽고 해석을 쓴다. 같은 기간·팀 작업이 있으면 그것을 기다린다."""
+    """[AI 해석 받기] (영업 C): 지금 고른 기간·팀의 숫자를 AI가 읽고 해석을 쓴다. 같은 기간·팀 작업이 있으면 그것을 기다린다."""
     from app.ai import pipeline_tasks
     from app.ai.queue import enqueue
 

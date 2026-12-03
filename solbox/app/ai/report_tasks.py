@@ -142,7 +142,7 @@ def _summary(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     if isinstance(r, str):
         return r
     r.active_job_id = None
-    if (r.summary_md or "") != before:  # AI 가 쓰는 동안 사람이 요약 글을 저장했다: 사람의 글을 두고 AI 결과는 버린다
+    if (r.summary_md or "") != before:  # AI가 쓰는 동안 사람이 요약 글을 저장했다: 사람의 글을 두고 AI 결과는 버린다
         db.commit()
         return ""
     r.summary_md = text
@@ -210,7 +210,7 @@ def _plan(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         return r
     draft = clean_draft(db, r, out, "plan")
     if not draft["items"]:
-        raise ClaudeError("bad_output", "AI 가 계획 항목을 만들지 못했어요.")
+        raise ClaudeError("bad_output", "AI가 계획 항목을 만들지 못했어요.")
     r.plan_draft = draft
     r.active_job_id = None
     db.commit()
@@ -242,7 +242,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     if r is None:
         return "deleted"
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_safe(m.content or '')}" for m in _recent(db, r))
-    extra = {"AI 가 마지막으로 낸 계획 초안": r.plan_draft} if r.plan_draft else {}
+    extra = {"AI가 마지막으로 낸 계획 초안": r.plan_draft} if r.plan_draft else {}
     prompt = load_prompt("report_chat", material=_material_text(db, r, **extra), conversation=conversation or "(없음)")
     rid, job_id, bind = r.id, input.get("_job_id"), db.get_bind()
     db.rollback()

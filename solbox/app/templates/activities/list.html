@@ -6,7 +6,7 @@
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {# 이 목록의 주 동작은 기록 쓰기, 올리기는 보조 (UX 2순위 2026-11-27) #}
-{{ list_head("활동 기록", pg, q or kind or flt or origin_now, "/activities/new", "+ 활동 기록 쓰기", "/intake/new", "올리기", type="activity") }}{# 동작 이름은 어디서나 "활동 기록 쓰기" (재비평 F6) #}
+{{ list_head("활동 기록", pg, q or kind or flt or origin_now, "/activities/new", "+ 활동 기록 쓰기", "/intake/new", "+ 파일 올리기", type="activity") }}{# 동작 이름은 어디서나 "활동 기록 쓰기" (재비평 F6) #}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "종류", q, flt, "제목, 내용으로 찾기", origin_tabs=origin_tabs) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
@@ -27,5 +27,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or kind or flt or origin_now, "아직 등록된 활동 기록이 없어요. 녹취록·사진을 올리면 AI 가 정리해 드려요.", "/intake/new", "올리기", "/activities/new", clear_url="/activities") }}{% endif %}
+{% else %}{{ empty_list(q or kind or flt or origin_now, "아직 등록된 활동 기록이 없어요. 녹취록·사진을 올리면 AI가 정리해 드려요.", "/intake/new", "+ 파일 올리기", "/activities/new", clear_url="/activities") }}{% endif %}
 {% endblock %}

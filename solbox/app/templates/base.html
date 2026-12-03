@@ -24,7 +24,7 @@
   {% set navblock %}
     {% for g in ont.nav_groups(user.role == "admin") %}
     {% set links %}{% for item in g.items %}
-      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/inbox" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(AI 꺼짐)</span>{% endif %}{# AI 가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}</a>
+      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/inbox" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(AI 꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
     {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>

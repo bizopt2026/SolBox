@@ -180,7 +180,7 @@ def check_sources(knowledge_dir: Path, sources: list[str]) -> tuple[list[str], l
 
 
 def clean_directions(db: Session, p: Proposal, out: "DirectionsOut", knowledge_dir: Path) -> list[dict]:
-    """AI 가 만든 방향을 저장용 목록으로 바꾼다. 후보에 없는 솔루션과 확인되지 않은 출처는 빼고 `needs_check` 에 남긴다."""
+    """AI가 만든 방향을 저장용 목록으로 바꾼다. 후보에 없는 솔루션과 확인되지 않은 출처는 빼고 `needs_check` 에 남긴다."""
     names = {s.id: s.name for s in candidate_solutions(db, p)}
     cleaned: list[dict] = []
     for d in out.directions:
@@ -249,7 +249,7 @@ def _unique(items: list[str]) -> list[str]:
 
 
 # 고객에게 보이는 글에 섞인 "작성자에게 하는 말"을 알아보는 작고 보수적인 규칙: 줄에 분명한 지시 표지가 있을 때만 본다.
-# "AI 가 초안을 작성", "한계를 보완", "책임 범위를 명시", "○○시청 도입 사례" 같은 보통 문구는 동사만으로는 건드리지 않는다.
+# "AI가 초안을 작성", "한계를 보완", "책임 범위를 명시", "○○시청 도입 사례" 같은 보통 문구는 동사만으로는 건드리지 않는다.
 # 이 규칙은 어림이다. 한 줄을 분명한 규칙으로 가를 수 없으면 슬라이드에 둔다 (내부 검토용 PPT 와 확인할 점 상자가 안전망).
 # 고객 쪽 일이 대상이면("네트워크 구성 확인 필요", "현장 여건 검토 요망", "제안 내용을 검토해 주시기 바라요") 고객 문장이다.
 #
@@ -476,7 +476,7 @@ def is_author_instruction(text: str) -> bool:
     return _is_note_by_lead(line) or _is_slide_delete(line) or _is_real_value(line) or _is_later_fill(line) or _is_source_need(line)
 
 
-# 마무리 장에서 AI 가 쓴 연락처 줄: 전화번호·이메일이 든 줄, 또는 "담당: 홍길동"/"연락처:" 같은 이름표만 있는 줄. "문의 환영" 같은 인사는 둔다.
+# 마무리 장에서 AI가 쓴 연락처 줄: 전화번호·이메일이 든 줄, 또는 "담당: 홍길동"/"연락처:" 같은 이름표만 있는 줄. "문의 환영" 같은 인사는 둔다.
 _CONTACT_LINE = re.compile(
     r"[\w.+-]+@[\w-]+\.[\w.-]+|0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}"
     r"|^\s*(?:담당자?|담당\s*부서|연락처|문의처?|Tel|TEL|E-?mail|Email|Contact)\s*[:：]\s*(?:[^\s:：]+(?:\s+[^\s:：]+)?)?\s*$")
@@ -652,7 +652,7 @@ def _fact_rows(facts) -> list[dict]:
 
 
 def clean_cover_facts(facts, other_slides: list[dict]) -> list[dict]:
-    """AI 가 쓴 표지 핵심 세 마디 정리 (제안서 스킬 2): 공백 정리, 빈 값 버림, 값 8자·이름 10자, 값의 숫자가 다른 장의 고객 글에
+    """AI가 쓴 표지 핵심 세 마디 정리 (제안서 스킬 2): 공백 정리, 빈 값 버림, 값 8자·이름 10자, 값의 숫자가 다른 장의 고객 글에
     모두 있어야 남김(자료에 없는 숫자를 표지에 크게 쓰지 않는다), 앞에서 3개. 사람이 폼에서 넣은 값은 이 검사를 거치지 않는다."""
     allowed = _numbers([t for s in other_slides for t in _visible_texts(s)])
     return [f for f in _fact_rows(facts) if _numbers([f["value"], f["label"]]) <= allowed][:COVER_FACTS_MAX]
@@ -708,7 +708,7 @@ def _longest_rising(seq: list[int]) -> set[int]:
 
 def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections: list):
     """섹션 정리와 안정 정렬 (제안서 스킬 3): 표지는 맨 앞, 핵심 요약 장은 표지 뒤, 마무리는 맨 뒤. 본문 장의 섹션이 목록에 없으면 앞 장의 섹션
-    (첫 장이면 첫 섹션). 본문은 섹션 순서대로 묶되 같은 섹션 안의 순서는 그대로 둔다. 섹션 요약은 AI 가 쓴 것 중 이름이 맞는 것만."""
+    (첫 장이면 첫 섹션). 본문은 섹션 순서대로 묶되 같은 섹션 안의 순서는 그대로 둔다. 섹션 요약은 AI가 쓴 것 중 이름이 맞는 것만."""
     allowed = list(sections)
     cover = [s for s in slides if s["kind"] == "cover"]
     closing = [s for s in slides if s["kind"] == "closing"]
@@ -767,8 +767,8 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
             s["columns"], s["rows"] = [], []
         steps = [{"name": st["name"].strip(), "detail": st["detail"].strip()} for st in s["steps"]]
         s["steps"] = [st for st in steps if st["name"]][:MAX_STEPS]
-        s["checked"] = []  # AI 가 새로 만든 구성안은 확인한 항목이 없다
-        if s["kind"] == "closing":  # 연락처는 AI 가 쓰지 않는다: 지어내거나 자료 속 사람을 옮겨 오기 쉽다. 제안서를 만드는 사람 정보로 서버가 채운다
+        s["checked"] = []  # AI가 새로 만든 구성안은 확인한 항목이 없다
+        if s["kind"] == "closing":  # 연락처는 AI가 쓰지 않는다: 지어내거나 자료 속 사람을 옮겨 오기 쉽다. 제안서를 만드는 사람 정보로 서버가 채운다
             kept = [b for b in s["bullets"] if not _CONTACT_LINE.search(b)]
             dropped_contacts += len(s["bullets"]) - len(kept)
             s["bullets"] = kept
@@ -1084,7 +1084,7 @@ def reset_for_new_direction(p: Proposal, decks_dir: Path) -> None:
 
 def outline_is_legacy(outline: dict | None) -> bool:
     """제안서 스킬 3(섹션·장 모양·아이콘) 전에 만든 구성안인가: 섹션 목록도, 본문 장의 섹션·모양도 하나도 없다 (마무리의 `dark` 는 정리가 늘 붙이므로 보지 않는다).
-    덱의 새 양식(목차·섹션 이름표·간지·장 모양·아이콘)은 AI 가 구성안에 적은 값으로 그려지므로, 이런 구성안으로 PPT 만 다시 만들면 옛 모양 그대로다."""
+    덱의 새 양식(목차·섹션 이름표·간지·장 모양·아이콘)은 AI가 구성안에 적은 값으로 그려지므로, 이런 구성안으로 PPT 만 다시 만들면 옛 모양 그대로다."""
     slides = [s for s in (outline or {}).get("slides") or [] if isinstance(s, dict)]
     if not slides or (outline or {}).get("sections"):
         return False
@@ -1202,7 +1202,7 @@ def section_summaries(p: Proposal, candidates: list[Solution]) -> dict[str, str]
                 else:
                     names.append(extra)
         who = " · ".join(n for n in names if n)
-    # 세 숫자는 따로 부른다: "후보 솔루션 n개"(AI 에 주는 후보), "선택한 방향의 솔루션 n개"(조합). 방향을 고르기 전에는 조합 이야기를 하지 않는다
+    # 세 숫자는 따로 부른다: "후보 솔루션 n개"(AI에 주는 후보), "선택한 방향의 솔루션 n개"(조합). 방향을 고르기 전에는 조합 이야기를 하지 않는다
     target = f"{who} — 후보 솔루션 {len(candidates)}개" if candidates else who
     directions = p.directions or []
     if _has_selection(p):

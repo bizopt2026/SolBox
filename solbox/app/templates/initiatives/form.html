@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token %}
-{% block title %}{{ ont.label("initiative") }} {{ "수정" if item else "등록" }}{% endblock %}
+{% block title %}{{ ont.label("initiative") }} {{ "수정" if item else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("initiative") %}
-{{ page_header(label ~ " " ~ ("수정" if item else "등록"), crumbs=ui.crumbs("initiative", item.title if item else none, ("/initiatives/" ~ item.id) if item else none, "수정" if item else "등록"), sub=(item.title if item else ont.TYPES["initiative"].description)) }}
+{{ page_header(label ~ " " ~ ("수정" if item else "만들기"), crumbs=ui.crumbs("initiative", item.title if item else none, ("/initiatives/" ~ item.id) if item else none, "수정" if item else "만들기"), sub=(item.title if item else ont.TYPES["initiative"].description)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/initiatives/" ~ item.id if item else "/initiatives" }}" class="form-page">
   {% if item %}{{ rev_fields(item, conflict, "/initiatives/" ~ item.id) }}{% else %}{{ form_token() }}{% endif %}
@@ -15,10 +15,10 @@
       {{ select_field(ont.prop("initiative", "status"), "status", ont.INITIATIVE_STATUSES.items() | list, form.status, error=error) }}
       {{ select_field(ont.prop("initiative", "owner"), "owner_user_id", [("", "없음")] + users, form.owner_user_id, error=error) }}
       {{ text_field(ont.prop("initiative", "due"), "due", form.due, type="date", error=error) }}
-      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, wide=true, help="이 과제가 따르는 사업 방향 (선택). AI 가 대화와 정렬 점검에서 이 방향을 먼저 봐요.") }}
+      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, wide=true, help="이 과제가 따르는 사업 방향 (선택). AI가 대화와 정렬 점검에서 이 방향을 먼저 봐요.") }}
       {{ text_field(ont.prop("initiative", "description"), "description", form.description, rows=4) }}
       {{ text_field(ont.prop("initiative", "progress"), "progress", form.progress, rows=4, help="최근 진행을 위에서부터 적어요. 첫 줄이 업무 보고에 실려요.") }}
-      {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제 공간의 대화에서 AI 가 지킬 것 (예: 보고는 숫자 먼저).") }}
+      {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제 공간의 대화에서 AI가 지킬 것 (예: 보고는 숫자 먼저).") }}
     </div>
   </section>
   <section class="card">

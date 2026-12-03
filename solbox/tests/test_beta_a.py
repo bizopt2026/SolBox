@@ -744,7 +744,7 @@ def test_get_fallback_targets_the_proper_pages(user_client, db):
 
 def test_failed_post_page_keeps_input_and_refresh_goes_to_the_form(user_client):
     r = user_client.post("/activities/raw", data={"raw_text": ""})
-    assert r.status_code == 400 and "메모를 쓰거나 .txt 파일을 골라 주세요" in r.text
+    assert r.status_code == 400 and "메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요" in r.text
     assert user_client.get("/activities/raw", follow_redirects=True).status_code == 200
 
 

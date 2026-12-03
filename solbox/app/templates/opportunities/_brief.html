@@ -1,6 +1,6 @@
 {# 영업기회 상세 왼쪽 맨 위 "브리핑" 카드 (영업 B, AI 초안). 분석이 없으면 [AI 분석] 단추만. 값: opp, insight(최신 분석 또는 None), ai_job #}
 {% set aig = ai_gate() %}
-{% set brief_off = aig and aig.blocked and not insight and not ai_job and not ai_failed %}{# AI 가 꺼졌고 분석도 없으면 카드를 그리지 않고 본문 아래 흐린 한 줄 (5차 F5). 의사결정자 접촉 공백은 AI 가 아니어서 남긴다 #}
+{% set brief_off = aig and aig.blocked and not insight and not ai_job and not ai_failed %}{# AI가 꺼졌고 분석도 없으면 카드를 그리지 않고 본문 아래 흐린 한 줄 (5차 F5). 의사결정자 접촉 공백은 AI가 아니어서 남긴다 #}
 {% if brief_off %}{% for c, days in (decision_gaps or []) %}<p class="brief-gap warn" data-gap="{{ c.id }}"><a href="/contacts/{{ c.id }}">{{ c.name }}</a>(의사결정자) 마지막 접촉 {{ days }}일 전</p>{% endfor %}
 {% elif opp.stage in ont.OPPORTUNITY_OPEN_STAGES or insight %}
 {% set b = insight.briefing if insight else {} %}
@@ -17,7 +17,7 @@
   {% if b.get("risks") %}<h3>위험</h3><ul>{% for x in b.risks %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
   {% if b.get("next_actions") %}<h3>다음 행동</h3><ul>{% for x in b.next_actions %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
   {% if b.get("outlook") %}<h3>전망</h3><p>{{ b.outlook }}</p>{% endif %}
-  {% if not insight %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI 가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>
-  {% elif not b.get("situation") and not b.get("risks") and not b.get("next_actions") %}<p class="muted">AI 가 정리할 내용을 찾지 못했어요.</p>{% endif %}
+  {% if not insight %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>
+  {% elif not b.get("situation") and not b.get("risks") and not b.get("next_actions") %}<p class="muted">AI가 정리할 내용을 찾지 못했어요.</p>{% endif %}
 </section>
 {% endif %}

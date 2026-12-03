@@ -18,8 +18,8 @@
   </form>
 </details>
 <div class="card fu-card"><ul class="fu-list">
-  {% for f in pg.items %}{{ fu_item(f, true, bulk_mine=true, pick=true) }}{% endfor %}{# 담당이 빈 줄은 "여러 개 고르기"로 받는다 (홈과 같은 규칙, 재비평 F3) #}
+  {% for f in pg.items %}{{ fu_item(f, true, pick=true) }}{% endfor %}{# 담당이 빈 줄도 줄마다 "내 할 일로" (7차 비평 F3: 고르기 모드로만 받을 수 있었다) #}
 </ul></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(filtered or status != "open", "남은 후속 조치가 없어요. 활동 기록에서 나온 할 일이 여기에 모여요.", "/intake/new", "+ 파일 올리기", "/activities/new", "활동 기록 쓰기", clear_url="/follow-ups") }}{% endif %}
+{% else %}{{ empty_list(filtered or status != "open", "남은 후속 조치가 없어요. 활동 기록에서 나온 할 일이 여기에 모여요.", "/intake/new", "+ 파일 올리기", "/activities/new", "+ 활동 기록 쓰기", clear_url="/follow-ups") }}{% endif %}
 {% endblock %}

@@ -178,7 +178,7 @@ def new_form(
 ):
     """`?customer_id=`·`?project_id=`·`?opportunity_id=`·`?solution_id=` 는 다른 화면의 "+ 제안 만들기": 있는 기록일 때만 미리 채우고 틀린 값은 무시한다.
     `solution_id`: 제안 후보 규칙은 그대로다. 보류 단계 솔루션이면 "직접 추가" 칸에 미리 체크하고(그래야 후보가 된다),
-    아니면 이미 후보이므로 요청 메모에 "<이름> 중심으로 제안" 을 적어 둔다 (AI 가 방향을 만들 때 읽는 글이다. 후보 순서는 바뀌지 않는다)."""
+    아니면 이미 후보이므로 요청 메모에 "<이름> 중심으로 제안" 을 적어 둔다 (AI가 방향을 만들 때 읽는 글이다. 후보 순서는 바뀌지 않는다)."""
     cid = _parse_id(customer_id)
     pid = _parse_id(project_id)
     form = {"customer_id": str(cid) if cid is not None and db.get(Customer, cid) is not None else "",
@@ -193,7 +193,7 @@ def new_form(
             form["extra_solution_ids"] = [focus.id]
             note = f"'{focus.name}' 은 {ontology.STAGES[ontology.STAGE_HOLD]} 단계라 아래 \"직접 추가\" 칸에서 미리 골라 두었어요. 요청 메모에도 중심으로 적었어요."
         else:
-            note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었어요 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI 가 방향을 만들 때 메모를 참고해요."
+            note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었어요 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI가 방향을 만들 때 메모를 참고해요."
     oid = _parse_id(opportunity_id)
     opp = db.get(Opportunity, oid) if oid is not None else None
     if opp is not None and (not customer_id.strip() or customer_id.strip() == str(opp.customer_id)):

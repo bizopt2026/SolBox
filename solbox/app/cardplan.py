@@ -1,4 +1,4 @@
-"""명함 파일 가져오기의 정리안 만들기 (베타 AA). AI 를 쓰지 않고 파서가 읽은 카드(`cardfile.Card`)로 올리기 정리안(`Intake.plan`)을 직접 만든다.
+"""명함 파일 가져오기의 정리안 만들기 (베타 AA). AI를 쓰지 않고 파서가 읽은 카드(`cardfile.Card`)로 올리기 정리안(`Intake.plan`)을 직접 만든다.
 
 정리안의 항목 종류는 AI 정리와 같다 (`add_contact`·`new_customer`·`new_partner`·`unplaced`) 라 확인·저장 화면과 `intake.apply` 가 그대로 쓰인다.
 다른 점은 항목마다 `from_cards: True` 가 붙는 것뿐이다. 회사 이름은 `normalize_name(…, company=True)` 가 정확히 같을 때만 등록된 고객·파트너로 본다

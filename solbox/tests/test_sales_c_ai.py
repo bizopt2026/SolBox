@@ -79,5 +79,5 @@ def test_ai_off(user_client, db):
     r = user_client.post("/opportunities/analysis/ai", data={"period": "90d"}, headers={"referer": "http://testserver/opportunities/analysis"}, follow_redirects=False)
     assert "notice=ai_off" in r.headers["location"]
     page = user_client.get("/opportunities/analysis").text
-    assert 'id="pipeline-ai"' not in page and 'class="ai-off-line"' in page  # 5차 F5: AI 가 꺼졌고 해석도 없으면 카드 대신 본문 아래 흐린 한 줄
+    assert 'id="pipeline-ai"' not in page and 'class="ai-off-line"' in page  # 5차 F5: AI가 꺼졌고 해석도 없으면 카드 대신 본문 아래 흐린 한 줄
     assert page.index('class="ai-off-line"') > page.index("숫자는 이렇게 세요")

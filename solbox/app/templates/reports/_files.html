@@ -17,7 +17,7 @@
     <form method="post" action="/reports/{{ report.id }}/ai/notes"><button type="submit" class="small"{% if busy %} disabled{% endif %}{{ ai_attrs(aig, by="ai-note-report") }} data-busy-label="쓰는 중…">보고 문구 다시 쓰기</button></form>
   </div>
   {% with kinds=("report_notes",) %}{% include "reports/_job_here.html" %}{% endwith %}
-  <p class="muted">워드·MD 보고서에서 구역마다 표 위에 들어가는 1~2문장이에요. 확정하면 비어 있는 구역은 숫자만 넣은 기본 문장으로 채워지고, AI 가 켜져 있으면 AI 가 한 번 다듬어요. 각 단계 카드 아래 "보고 문구"에서 고칠 수 있어요.</p>
+  <p class="muted">워드·MD 보고서에서 구역마다 표 위에 들어가는 1~2문장이에요. 확정하면 비어 있는 구역은 숫자만 넣은 기본 문장으로 채워지고, AI가 켜져 있으면 AI가 한 번 다듬어요. 각 단계 카드 아래 "보고 문구"에서 고칠 수 있어요.</p>
   <dl class="note-summary">
   {% for key, name in note_names.items() %}
     {% set lines = notes.get(key) or default_notes[key] %}{% set flags = note_flags.get(key, []) %}

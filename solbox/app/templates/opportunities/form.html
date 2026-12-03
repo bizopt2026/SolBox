@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker %}
-{% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "등록" }}{% endblock %}
+{% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("opportunity") %}
-{{ page_header(label ~ " " ~ ("수정" if opp else "등록"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "등록"), sub=(opp.name if opp else ont.TYPES["opportunity"].description)) }}
+{{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else ont.TYPES["opportunity"].description)) }}
 {{ form_error(error) }}
 {% if not opp and not customer %}
 <form method="get" action="/opportunities/new" class="form-page">
   <section class="card">
+    <p class="form-steps" aria-label="2단계 중 1단계"><b>1</b> 고객 고르기 <span aria-hidden="true">→</span> <span class="muted">2 내용 쓰기</span></p>{# 두 쪽인 것을 알린다 (7차 비평 F16) #}
     <p class="form-lead">먼저 고객을 골라 주세요. 그 고객의 {{ josa(ont.label("customer_need"), "을/를") }} 묶을 수 있어요.</p>
     <div class="fgrid">
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
@@ -21,6 +22,7 @@
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 등록") }}
   <section class="card">
+    {% if not opp %}<p class="form-steps" aria-label="2단계 중 2단계"><a href="/opportunities/new" class="muted">1 고객 고르기</a> <span aria-hidden="true">→</span> <b>2</b> 내용 쓰기</p>{% endif %}
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, wide=true, error=error) }}

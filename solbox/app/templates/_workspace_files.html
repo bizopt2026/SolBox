@@ -13,7 +13,7 @@
       <span class="ext" aria-hidden="true">{{ (ext[:4] | upper) if ext else "파일" }}</span>
       <div class="file-main">
         <b>{{ f.original_name }}</b>
-        <small>{{ (f.size / 1024 / 1024)|round(2) if f.size >= 1048576 else (f.size / 1024)|round(1) }} {{ "MB" if f.size >= 1048576 else "KB" }}{% if f.extract_status == "failed" %} · <span class="bad">텍스트 추출 실패</span>{% elif f.extract_status == "unsupported" %} · 텍스트 추출 미지원{% elif f.extract_status == "ok" %} · 글 추출됨 (AI 가 읽을 수 있음){% endif %}</small>
+        <small>{{ (f.size / 1024 / 1024)|round(2) if f.size >= 1048576 else (f.size / 1024)|round(1) }} {{ "MB" if f.size >= 1048576 else "KB" }}{% if f.extract_status == "failed" %} · <span class="bad">텍스트 추출 실패</span>{% elif f.extract_status == "unsupported" %} · 텍스트 추출 미지원{% elif f.extract_status == "ok" %} · 글 추출됨 (AI가 읽을 수 있음){% endif %}</small>
       </div>
       <div class="file-actions">
         <a class="button small" href="/workspace-files/{{ f.id }}/download">내려받기</a>
@@ -22,7 +22,7 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}<p class="muted">올린 자료가 없어요. 회의록·검토 문서·RFP 를 올리면 AI 와 함께 쓸 수 있어요.</p>{% endif %}
+  {% else %}<p class="muted">올린 자료가 없어요. 회의록·검토 문서·RFP 를 올리면 AI와 함께 쓸 수 있어요.</p>{% endif %}
   <form method="post" action="{{ owner_url }}/files" enctype="multipart/form-data" class="add-panel">
     <div class="fld"><label for="f-wfiles">파일 올리기</label>{{ filepick("files", id="f-wfiles", multiple=true, required=true) }}</div>
     <button type="submit" class="small">올리기</button>

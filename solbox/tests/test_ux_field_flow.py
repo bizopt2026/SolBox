@@ -29,7 +29,7 @@ def test_memo_error_keeps_chips_and_says_alternative(user_client, db):
     db.add(c)
     db.commit()
     r = user_client.post("/activities/raw", data={"raw_text": " ", "customer_id": str(c.id)})
-    assert r.status_code == 400 and ".txt 파일" in r.text and 'class="chip">고객 가람' in r.text.replace("고객 가람", "고객 가람")
+    assert r.status_code == 400 and ".txt, .md)을 골라" in r.text and 'class="chip">고객 가람' in r.text.replace("고객 가람", "고객 가람")
 
 
 def test_manual_form_puts_raw_memo_right_after_basic_info(user_client):

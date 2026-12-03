@@ -37,8 +37,8 @@ class Settings:
     deck_logo_small: Path | None = None  # 본문 장 머리의 작은 로고 (슬로건 없는 로고). 없으면 deck_logo 를 작게 쓴다
     deck_logo_white: Path | None = None  # 짙은 표지에 쓰는 흰색 로고. 없으면 deck_logo 에서 자동으로 만든다 (흰 바탕 투명, 글자 흰색, 빨강 유지)
     deck_company: str = ""  # 표지 "제안" 칸에서 팀 이름 앞에 붙는 회사 이름 (예: kt engineering)
-    proposal_review: bool = True  # 구성안을 만든 뒤 AI 가 한 번 더 검토해 고친다 (AI 호출이 한 번 늘어 1분쯤 더 걸린다)
-    proposal_skills: bool = True  # 구성안을 만들기 전에 AI 가 작성 지침(app/ai/skills/*.md)을 골라 적용한다 (짧은 AI 호출이 한 번 는다)
+    proposal_review: bool = True  # 구성안을 만든 뒤 AI가 한 번 더 검토해 고친다 (AI 호출이 한 번 늘어 1분쯤 더 걸린다)
+    proposal_skills: bool = True  # 구성안을 만들기 전에 AI가 작성 지침(app/ai/skills/*.md)을 골라 적용한다 (짧은 AI 호출이 한 번 는다)
     pdf_converter: str = "auto"  # 제안서 PDF: auto | powerpoint | libreoffice | none (app/pdf_export.py)
     soffice_path: str | None = None  # LibreOffice soffice 실행 파일 (비우면 PATH·흔한 설치 경로에서 찾는다)
     # 한 PC 에 솔박스를 둘(운영·베타) 띄울 때 (2026-11-27). 브라우저 쿠키는 포트를 가리지 않으므로 로그인 쿠키 이름을 달리해야

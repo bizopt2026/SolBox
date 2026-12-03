@@ -6,7 +6,7 @@
 {% set aig = ai_gate() %}
 {% call page_header(ont.TYPES["dept_opportunity"].nav, sub="업셀링 테마·공백 발굴") %}{% endcall %}{# 목록은 아래 탭 (5차 F4) #}
 {% include "dept_opps/_tabs.html" %}
-<div class="card-head"><h2 class="card-title">AI 가 묶은 업셀링 테마</h2>
+<div class="card-head"><h2 class="card-title">AI가 묶은 업셀링 테마</h2>
   <form method="post" action="/dept-opportunities/themes" class="head-actions"><button type="submit" class="small{{ '' if run else ' primary' }}"{% if running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-themes-note") }}{% endif %}>{{ "테마 다시 찾기" if run else "테마 찾기" }}</button></form></div>
 {% call ai_note(aig, id="dept-themes-note") %}숫자와 목록은 AI 없이도 볼 수 있어요.{% endcall %}
 {% if runs | length > 1 %}
@@ -15,7 +15,7 @@
 </ul>
 {% endif %}
 {% if not run %}
-<p class="muted">아직 테마를 찾은 적이 없어요. AI 가 켜져 있으면 [테마 찾기]를 눌러 보세요.</p>
+<p class="muted">아직 테마를 찾은 적이 없어요. AI가 켜져 있으면 [테마 찾기]를 눌러 보세요.</p>
 {% elif running %}
 <p class="muted" role="status">테마를 찾는 중이에요 (보통 1~2분). 끝나면 이 화면에 보여요.</p>
 {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}

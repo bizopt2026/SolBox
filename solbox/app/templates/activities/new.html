@@ -4,16 +4,16 @@
 {% block content %}
 {% set aig = ai_gate() %}
 {{ page_header("활동 기록 쓰기", crumbs=ui.crumbs("activity", last="쓰기"), sub="미팅·통화 메모를 붙여 넣거나 텍스트 파일(.txt, .md)을 선택해 주세요.") }}
-{% if not (aig and aig.blocked) %}{% call ai_note(aig, down='"원문만 저장"으로도 기록을 남길 수 있어요.') %}"원문만 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI 가 꺼진 날은 메모 칸이 첫 화면에 오게 카드 밑 흐린 한 줄로 (6차 F1) #}
+{% if not (aig and aig.blocked) %}{% call ai_note(aig, down='"원문만 저장"으로도 기록을 남길 수 있어요.') %}"원문만 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI가 꺼진 날은 메모 칸이 첫 화면에 오게 카드 밑 흐린 한 줄로 (6차 F1) #}
 {% if error %}<p class="error{{ " sr-only" if ui.error_field(error) == "raw_text" }}" role="alert">{{ error }}</p>{% endif %}{# 칸이 하나뿐인 메모 오류는 화면에는 칸 옆에만 (같은 말을 두 번 보이지 않는다, 화면 읽기에는 알린다. UX 2026-12-02 F17) #}
-<form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page">
+<form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page memo-form">
   {{ form_token() }}
   {% for c in chips %}<input type="hidden" name="{{ c.param }}" value="{{ c.value }}">{% endfor %}
   {% if chips %}<p class="prefill-chips">이 기록은 {% for c in chips %}<span class="chip">{{ c.label }} {{ c.name }}<button type="button" class="unchip" data-unchip="{{ c.param }}" aria-label="{{ c.label }} {{ c.name }} 연결 빼기" hidden>×</button></span> {% endfor %}에 연결해 저장해요.</p>{% endif %}{# ×로 뺄 수 있다 (6차 비평 F32, 스크립트가 있을 때) #}
   <section class="card">
     <div class="fgrid">
       {% if customer_options %}{% if customer_fixed %}<fieldset class="cust-swap" hidden disabled>{% endif %}{# 숨긴 동안은 보내지 않는다 #}{% if recent_customers %}<div class="fld wide recent-cust" role="group" aria-labelledby="recent-cust-h"><span class="help" id="recent-cust-h">최근 고객</span>{% for cid, name in recent_customers %}<button type="button" class="chip pick-cust" data-cust="{{ cid }}" aria-pressed="false">{{ name }}</button>{% endfor %}</div>{% endif %}{# 휴대폰에서 한 번에 누르게 메모 칸 위에 (5차 F9) #}
-{{ select_field("고객 (선택)", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI 가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}{% if customer_fixed %}</fieldset>{% endif %}{% endif %}
+{{ select_field("고객 (선택)", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}{% if customer_fixed %}</fieldset>{% endif %}{% endif %}
       {{ text_field("메모", "raw_text", raw_text, rows=10, help="미팅·통화 메모를 붙여 넣어 주세요. 한글 약 30만 자까지 쓸 수 있고, 더 긴 녹취록은 .txt 파일로 올려 주세요.", error=error) }}
 
       <div class="fld wide"><label for="f-memo_file">텍스트 파일</label>{{ filepick("memo_file", id="f-memo_file", accept=".txt,.md", describedby="h-memo_file") }}<p class="help" id="h-memo_file">.txt, .md 파일만 올릴 수 있어요. 메모 칸의 글과 파일 내용이 이어 붙어요.</p></div>

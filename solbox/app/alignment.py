@@ -1,6 +1,6 @@
 """사업 방향 정렬 점검 (AI 코워크 ③) 규칙 한 곳: 대상 해석, 자동·수동 작업 넣기, 결과 저장, 화면·목록·보고서가 읽는 최신 판단.
 
-AI 는 판단만 하고 기록을 바꾸지 않는다. 잣대는 합의 상태이고 기간 안인 사업 방향(`workspaces.active_strategies`)뿐이다."""
+AI는 판단만 하고 기록을 바꾸지 않는다. 잣대는 합의 상태이고 기간 안인 사업 방향(`workspaces.active_strategies`)뿐이다."""
 from __future__ import annotations
 
 import hashlib
@@ -101,7 +101,7 @@ def _norm(text: str) -> str:
 
 
 def save(db: Session, code: str, target_id: int, out: dict, record_text: str, strategy_ids: set[int], basis: str, job_id) -> AlignmentNote:
-    """점검 결과 한 줄 (커밋하지 않는다). `basis` 는 AI 가 읽은 방향들의 해시 (실행 전에 잰다)."""
+    """점검 결과 한 줄 (커밋하지 않는다). `basis` 는 AI가 읽은 방향들의 해시 (실행 전에 잰다)."""
     verdict = out.get("verdict") if out.get("verdict") in ontology.ALIGNMENT_VERDICTS else "unclear"
     sid = out.get("strategy_id")
     sid = sid if isinstance(sid, int) and not isinstance(sid, bool) and sid in strategy_ids else None

@@ -2,7 +2,7 @@
 
 그림은 `app/static/deck_icons/{white,slate}/<이름>.png`(128px, 흰색·슬레이트 두 벌)이고 라이선스 글은 `LICENSE-lucide.txt`.
 개발용 `node scripts/render_deck_icons.js <lucide-static 의 icons 폴더>` 가 SVG 에서 만든다 (앱은 그리지 않는다).
-AI 는 구성안 장의 `icons`(주 항목과 같은 순서)에 이 목록의 이름만 쓴다. 모르는 이름은 빈 값 (그릴 때 번호로 대신).
+AI는 구성안 장의 `icons`(주 항목과 같은 순서)에 이 목록의 이름만 쓴다. 모르는 이름은 빈 값 (그릴 때 번호로 대신).
 """
 from __future__ import annotations
 

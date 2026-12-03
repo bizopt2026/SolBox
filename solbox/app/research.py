@@ -110,7 +110,7 @@ def clean_url(url: str) -> str | None:
 
 
 def clean_area(out: AreaOut) -> dict:
-    """AI 가 만든 분야 보고서를 저장할 모양으로 다듬는다 (링크 걸러내기, 개수 제한)."""
+    """AI가 만든 분야 보고서를 저장할 모양으로 다듬는다 (링크 걸러내기, 개수 제한)."""
     trends = []
     for t in out.trends:
         headline = t.headline.strip()
@@ -138,7 +138,7 @@ def clean_area(out: AreaOut) -> dict:
 
 
 def clean_suggestions(db: Session, out: SuggestOut, knowledge_dir: Path) -> dict:
-    """AI 가 만든 발굴 방향 제안을 저장할 모양으로 다듬는다 (없는 솔루션·출처 걸러내기, 개수 제한)."""
+    """AI가 만든 발굴 방향 제안을 저장할 모양으로 다듬는다 (없는 솔루션·출처 걸러내기, 개수 제한)."""
     wanted = {i for s in out.suggestions for i in s.solution_ids}
     existing = {i for (i,) in db.query(Solution.id).filter(Solution.id.in_(wanted)).all()} if wanted else set()
     suggestions = []
@@ -165,7 +165,7 @@ KEYWORDS_JOB_KIND = "research_keywords"
 
 
 def clean_keyword_suggestions(out: "KeywordsOut", knowledge_dir: Path) -> list[dict]:
-    """AI 가 추천한 주제·키워드를 저장할 모양으로 다듬는다: 분야가 틀렸거나 이름이 비었거나 100자를 넘는 것은 버리고,
+    """AI가 추천한 주제·키워드를 저장할 모양으로 다듬는다: 분야가 틀렸거나 이름이 비었거나 100자를 넘는 것은 버리고,
     키워드는 중복·빈 것을 빼고 이어 붙여 500자 안에서 자르며, 출처는 지식 폴더 안에 실제로 있는 상대 경로만 남긴다. 분야마다 최대 4개."""
     counts: dict[str, int] = {}
     cleaned: list[dict] = []

@@ -44,7 +44,7 @@
   <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
   {{ paste_counter() }}
   {# 파일 없이 글만 붙였으면 활동 기록으로 바로 쓰기를 권한다 (5차 F17: 메모를 넣는 입구가 둘이었다). 스크립트가 글을 활동 기록 칸으로 옮겨 보낸다 #}
-      <p class="paste-route" data-paste-route hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="{{ "is-strong" if aig and aig.blocked else "small" }}" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>{# 6차 F9: 글자 수 바로 옆에. AI 가 꺼진 날은 큰 버튼 (정리를 기다릴 수 없으니 바로 결과가 나는 길) #}
+      <p class="paste-route" data-paste-route hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="{{ "is-strong" if aig and aig.blocked else "small" }}" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>{# 6차 F9: 글자 수 바로 옆에. AI가 꺼진 날은 큰 버튼 (정리를 기다릴 수 없으니 바로 결과가 나는 길) #}
 </section>
 {% endif %}
 <details class="intake-note"{% if note %} open{% endif %}><summary>이번 묶음 설명 (선택)</summary>

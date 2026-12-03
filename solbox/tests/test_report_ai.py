@@ -59,7 +59,7 @@ def test_summary_job_writes_summary(app, user_client, db, settings, fake_claude,
     assert r.status_code == 303 and r.headers["location"] == f"/reports/{rep.id}?step=result#summary"
     db.refresh(rep)
     assert rep.active_job_id is not None
-    assert "AI 가 실적 요약 글을" in user_client.get(f"/reports/{rep.id}").text  # 진행 상자
+    assert "AI가 실적 요약 글을" in user_client.get(f"/reports/{rep.id}").text  # 진행 상자
     _run(app, settings)
     db.refresh(rep)
     assert rep.summary_md == "- 한빛시청 **수주**\n- 이슈: 견적 지연" and rep.active_job_id is None
@@ -96,7 +96,7 @@ def test_plan_job_makes_draft_not_items(app, user_client, db, settings, fake_cla
     prompt = fake_claude.calls()[0]["stdin"]
     assert "미래에너지 EMS 견적" in prompt and "한빛시청 계약" in prompt  # 지난 계획 점검
     page = user_client.get(f"/reports/{cur.id}?step=plan").text
-    assert "AI 가 고친 초안이 있어요" in page and "이 초안 쓰기" in page and "AI 계획 초안 다시" in page
+    assert "AI가 고친 초안이 있어요" in page and "이 초안 쓰기" in page and "AI 계획 초안 다시" in page
 
 
 def test_apply_draft_keeps_carry_links(user_client, db):
@@ -249,7 +249,7 @@ def test_ai_posts_gated(user_client, db):
         r = user_client.post(f"/reports/{rep.id}/{path}", headers={"referer": f"http://testserver/reports/{rep.id}"}, follow_redirects=False)
         assert r.status_code == 303 and "notice=ai_off" in r.headers["location"], path
     r = user_client.post(f"/reports/{rep.id}/chat", data={"message": "남길 글"}, follow_redirects=False)
-    assert r.status_code == 409 and "남길 글" in r.text and "AI 가 꺼져 있어" in r.text
+    assert r.status_code == 409 and "남길 글" in r.text and "AI가 꺼져 있어" in r.text
     assert db.query(AIJob).count() == 0
     page = user_client.get(f"/reports/{rep.id}?step=plan").text
     assert re.search(r'<button[^>]*disabled[^>]*>\s*AI 계획 초안', page)
@@ -336,7 +336,7 @@ def test_summary_job_keeps_text_a_person_saved_meanwhile(app, user_client, db, s
     from app.ai.runner import ClaudeRunner
 
     def run(self, prompt, **kw):
-        with app.state.session_factory() as other:  # AI 가 쓰는 동안 사람이 저장했다
+        with app.state.session_factory() as other:  # AI가 쓰는 동안 사람이 저장했다
             other.get(Report, rep.id).summary_md = "사람이 고친 글"
             other.commit()
         return "- AI 요약"

@@ -235,7 +235,7 @@ def rewrite_slide(
     proposal_id: int, index: int, instruction: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    """한 장만 AI 로 다시 쓴다 (베타 AJ). 표지(0번)는 다시 쓰지 않는다. 작업이 끝나면 구성안 화면의 진행 상자가 쪽을 새로 고친다."""
+    """한 장만 AI로 다시 쓴다 (베타 AJ). 표지(0번)는 다시 쓰지 않는다. 작업이 끝나면 구성안 화면의 진행 상자가 쪽을 새로 고친다."""
     p = _load(db, proposal_id)
     slides = p.outline["slides"]
     if not 0 < index < len(slides):

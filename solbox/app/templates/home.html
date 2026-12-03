@@ -3,7 +3,7 @@
 {% from "_followups.html" import fu_item, fu_notice %}
 {% block title %}홈{% endblock %}
 {% block content %}
-{% call page_header("오늘 할 일", sub=date_line ~ " · " ~ summary ~ ("" if not fresh_install else ". 소개서·녹취록·사진을 올리면 AI 가 정리해 드려요")) %}<a class="button primary" href="/activities/new">활동 기록 쓰기</a>{% endcall %}{# 주 동작은 가장 자주 하는 기록 쓰기 하나. 올리기는 위쪽 줄(넓은 화면)·사이드 줄(태블릿)·메뉴 펼침(휴대폰)에 있어 여기 두지 않는다 (2026-11-27 메뉴 개편) #}
+{% call page_header("오늘 할 일", sub=date_line ~ " · " ~ summary ~ ("" if not fresh_install else ". 소개서·녹취록·사진을 올리면 AI가 정리해 드려요")) %}<a class="button primary" href="/activities/new">활동 기록 쓰기</a>{% endcall %}{# 주 동작은 가장 자주 하는 기록 쓰기 하나. 올리기는 위쪽 줄(넓은 화면)·사이드 줄(태블릿)·메뉴 펼침(휴대폰)에 있어 여기 두지 않는다 (2026-11-27 메뉴 개편) #}
 {{ fu_notice(toggled, request.url.path ~ (("?" ~ (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list | urlencode)) if (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list) else "")) }}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
 
@@ -18,7 +18,7 @@
   <h2 id="h-guide">처음 시작하기</h2>
   <ol class="guide-steps">
     <li><span class="guide-no" aria-hidden="true">1</span><div><b>파일 올리기</b><p class="muted">소개서·녹취록·사진을 한꺼번에 올려요.</p></div></li>
-    <li><span class="guide-no" aria-hidden="true">2</span><div><b>정리안 확인</b><p class="muted">AI 가 묶어 둔 정리안을 보고 고쳐서 저장해요.</p></div></li>
+    <li><span class="guide-no" aria-hidden="true">2</span><div><b>정리안 확인</b><p class="muted">AI가 묶어 둔 정리안을 보고 고쳐서 저장해요.</p></div></li>
     <li><span class="guide-no" aria-hidden="true">3</span><div><b>제안 만들기</b><p class="muted">저장된 솔루션과 고객으로 제안서를 만들어요.</p></div></li>
   </ol>
   <p class="guide-act"><a class="button primary" href="/intake/new">파일 올리기</a> <a class="button" href="/solutions/new">솔루션 직접 입력</a> <a href="/help">도움말 보기</a></p>
@@ -102,7 +102,7 @@
 </div>
 
 <details class="home-more" data-remember="home-more">
-  <summary><span class="home-more-t">그 밖의 현황</span><span class="home-more-sum">진행 중인 {{ ont.label("opportunity") }} {{ opp.open }}건{% if opp.open_amount %} · {{ opp.open_amount }}{% endif %} · 진행 중인 제안 {{ proposals|length }}건 · 최근 활동 기록 · 리서치 · 발굴 흐름</span></summary>
+  <summary><span class="home-more-t">그 밖의 현황</span><span class="home-more-sum">{# 위 영업기회 카드가 이미 말한 건수·금액은 다시 쓰지 않는다 (7차 비평 F21) #}진행 중인 제안 {{ proposals|length }}건 · 최근 활동 기록 · 리서치 · 발굴 흐름</span></summary>
 <div class="dash">
   <div class="dash-col dash-main">
   <section class="card o4" aria-labelledby="h-act">

@@ -391,7 +391,7 @@ def ai_plan(report_id: int, user: User = Depends(require_user), db: Session = De
 
 @router.post("/{report_id}/ai/notes", dependencies=[Depends(require_ai_on)])
 def ai_notes(report_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """보고 문구 다시 쓰기: 모든 구역의 문구를 AI 가 다시 쓴다 (숫자는 화면이 "숫자 확인"으로 검사한다)."""
+    """보고 문구 다시 쓰기: 모든 구역의 문구를 AI가 다시 쓴다 (숫자는 화면이 "숫자 확인"으로 검사한다)."""
     return _start(db, get_or_404(db, Report, report_id), "report_notes", user)
 
 
@@ -447,7 +447,7 @@ def chat_live(report_id: int, request: Request, user: User = Depends(require_use
     ctx = dict(report=r, confirmed=r.status == ontology.REPORT_STATUS_CONFIRMED, plan_open=PLAN_OPEN)
     if _busy(r):
         return render(request, "reports/_chat_tail.html", **ctx)
-    # 끝났다: 대화 구역 전체(입력칸 켜짐·최종 말풍선)로 바꾸고, 위 계획 카드의 "AI 가 고친 초안" 띠도 같은 응답으로 바꾼다 (hx-swap-oob)
+    # 끝났다: 대화 구역 전체(입력칸 켜짐·최종 말풍선)로 바꾸고, 위 계획 카드의 "AI가 고친 초안" 띠도 같은 응답으로 바꾼다 (hx-swap-oob)
     response = render(request, "reports/_chat_live.html", form={}, draft_changes=reports.draft_changes(r) if r.plan_draft else None, **ctx)
     response.headers["HX-Retarget"] = "#chat-live"
     response.headers["HX-Reswap"] = "outerHTML"

@@ -291,7 +291,7 @@ def test_route_passes_team_and_company(user_client, db, settings, tmp_path):
     assert _text(prs.slides[0], "고객 줄").startswith(p.customer.name + " 귀중 · ")
 
 
-# ---------------------------------------------------------------- Task 5: AI 가 채우는 표지 칸·편집 폼·검사
+# ---------------------------------------------------------------- Task 5: AI가 채우는 표지 칸·편집 폼·검사
 
 import json  # noqa: E402
 

@@ -1,6 +1,6 @@
 {% from "_macros.html" import ai_attrs %}{% set aig = ai_gate() %}
 {# 계획 대화 구역 (#chat-live, 제안 대화 `proposals/_chat.html` 과 같은 틀): 말풍선 목록 → 맨 끝 진행 조각 → 예시 질문 칩 → 입력칸.
-   답마다 AI 가 고친 계획은 위 계획 카드의 "AI 가 고친 초안" 띠에 머문다 (표에는 "이 초안 쓰기"로). 확정한 계획에서는 대화를 막는다. #}
+   답마다 AI가 고친 계획은 위 계획 카드의 "AI가 고친 초안" 띠에 머문다 (표에는 "이 초안 쓰기"로). 확정한 계획에서는 대화를 막는다. #}
 {% import "reports/_chat_state.html" as cs with context %}
 {% set active = cs.active %}{% set state = cs.state %}
 {% set msgs = report.messages | list %}

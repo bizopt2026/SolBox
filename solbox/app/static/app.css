@@ -275,6 +275,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-menu-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); }
   .m-menu-groups .navg { flex-direction: column; align-items: stretch; gap: 1px; padding: 0; border: 0; }
   .m-menu-groups .navg-fold { grid-column: 1 / -1; }
+  .m-menu-groups .navg:not(.navg-fold) { order: -1; }  /* 펼친 묶음(오늘·영업)을 먼저 나란히, 접힌 묶음은 그 밑에 한 줄씩 (7차 F2) */
   /* 6차 비평 F25: 접는 묶음도 두 열로 채우고, 꺾쇠는 줄 오른쪽 끝, 뒤쪽 내용은 흐리게 덮는다 */
   .m-menu-groups .navg-fold details[open] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px var(--s4); }
   .m-menu-groups .navg-fold summary { grid-column: 1 / -1; display: flex; width: 100%; justify-content: space-between; min-height: 40px; }
@@ -506,7 +507,8 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .stagebar .step:hover { background: var(--sunken); }
 .stagebar .step.done { color: var(--ink-2); }
 .stagebar .step.done::first-letter { color: var(--ok); }
-.stagebar .step.skipped { color: var(--ink-3); }  /* 확인 없이 지나간 단계 (6차 비평 F3) */
+.stagebar .step.done, .stagebar .step.skipped { background: var(--sunken); }  /* 지난 단계는 가라앉은 바탕 — 앞으로 단계(흰 바탕)와 색 말고도 갈린다 (7차 비평 F9) */
+.stagebar .step.skipped { color: var(--ink-3); text-decoration: underline dotted; text-underline-offset: 4px; }  /* 확인 없이 지나간 단계 (6차 비평 F3) */
 .stagebar .step.current { background: var(--brand); color: var(--brand-ink); font-weight: var(--fw-display); }
 .stagebar .step.current:disabled { opacity: 1; cursor: default; }
 .stagebar .step.sidestep, .stagebar .step.hold { flex: none; border: 1px solid var(--line-2); border-radius: var(--r-sm); min-height: 36px; padding: 6px 14px; }
@@ -634,7 +636,9 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 .flash { display: flex; align-items: center; gap: var(--s3); margin: 0 0 var(--s4); padding: 10px 14px; border: 1px solid var(--ok-line); border-radius: var(--r-sm); background: var(--ok-soft); color: var(--ok); font-weight: var(--fw-strong); transition: opacity .35s ease; }
 .flash.warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
 .flash.error { border-color: var(--bad-line); background: var(--bad-soft); color: var(--bad); }
-.flash.fading { opacity: 0; }
+.flash:focus { outline: none; }
+.flash:focus-visible, .fu-notice:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.flash.fading { opacity: 0; height: 0 !important; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; overflow: hidden; transition: opacity .3s ease, height .3s ease .1s, margin .3s ease .1s, padding .3s ease .1s; }  /* 접히며 사라져 밑 내용이 튀지 않는다 (7차 비평 F15) */
 .flash-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .flash-x { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: var(--r-sm); color: inherit; font-size: var(--fs-note); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .flash-x:hover { background: rgba(255, 255, 255, .6); }
@@ -1753,11 +1757,13 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .chart-table { margin-top: var(--s2); font-size: var(--fs-note); }
 .chart-table summary { cursor: pointer; color: var(--brand); }
 .hbars { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--s3); }
-.hbar { display: grid; grid-template-columns: 120px minmax(0, 1fr) 28px; gap: var(--s2); align-items: center; font-size: var(--fs-note); }
+.hbar { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr) minmax(max-content, 64px); gap: var(--s2); align-items: center; font-size: var(--fs-note); }
 .hbar i { height: 10px; background: var(--sunken); border-radius: 4px; display: block; overflow: hidden; }
 .hbar u { display: block; height: 100%; border-radius: 0 4px 4px 0; }
 .hbar b { text-align: right; }
 .tone-bar-ok { background: var(--ok); }
+.tone-bar-brand { background: var(--brand); }  /* 아직 닫히지 않은 금액 (7차 F6: 완료 초록이 "수주"로 읽혔다) */
+.hbar .dash-none { text-align: right; }
 .tone-bar-slate { background: var(--slate); }
 .stat-defs { margin-top: var(--gap); font-size: var(--fs-note); }
 .stat-defs summary { cursor: pointer; font-weight: var(--fw-strong); }
@@ -2043,6 +2049,8 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 /* 5차 F5: AI 가 꺼진 날의 흐린 한 줄 (본문 맨 아래) */
 .ai-off-line { display: flex; align-items: center; gap: 8px; margin: var(--s4) 0 0; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font-size: var(--fs-note); }
 .ai-off-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-2); }
+.ai-off-line { display: block; }  /* 글과 링크가 한 문장으로 흐른다 (flex 면 조각마다 칸이 됐다) */
+.ai-off-line .ai-off-dot { display: inline-block; margin-right: 8px; vertical-align: 1px; }
 /* 5차 F18: 빈 칸 다음 카드와 띄운다 */
 .empty + .card, .empty + section, .empty + .stack { margin-top: var(--gap); }
 .dept-tabs { margin-bottom: var(--s3); }
@@ -2106,7 +2114,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 
 /* 6차 비평 F18: 붙어 있던 것들 사이 여백 */
 .stage-legend { margin-bottom: var(--s3); }
-.empty + .cards-link, .cards-link { margin-top: var(--s3); }
+.empty + .cards-link, .cards-link { margin-top: var(--gap); }  /* 빈 상자와 붙지 않게 (7차 비평 F22) */
 .empty + .quick-acts { margin-top: var(--s3); }
 /* 6차 비평 F24: 목록 칸의 한국어 낱말이 중간에서 끊기지 않게 (아주 긴 글은 그래도 넘치지 않는다) */
 .list-table td { word-break: keep-all; }
@@ -2119,6 +2127,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 /* 6차 비평 F19: AI 를 일부러 끈 날(blocked)의 안내는 노란 상자가 아니라 흐린 점선 한 줄 (사용 불가 "down"은 그대로 주의 색) */
 .notice.ai-down[data-ai-blocked] { background: transparent; border: 1px dashed var(--line-2); color: var(--ink-3); font-size: var(--fs-note); padding: 8px 12px; }
 .notice.ai-down[data-ai-blocked] b { color: var(--ink-2); font-weight: 500; }
+.ai-off-line a, .notice.ai-down a { text-decoration: underline; text-underline-offset: 2px; }  /* AI 꺼짐 안내의 링크는 어디서나 같은 모양 (7차 비평 F11) */
 .nav-off { color: var(--ink-3); font-size: var(--fs-small); font-weight: 400; }  /* 6차 비평 F11 */
 /* 6차 비평 F34: AI 가 꺼진 날 접힌 "AI 동료"는 옆 칸 맨 아래로 (변경 이력·기록 정보가 위) */
 .daside > .ai-dock:has(> .ai-dock-sum.off) { order: 99; }
@@ -2138,7 +2147,7 @@ fieldset.cust-swap[hidden] { display: none; }
 .prefill-chips .unchip { margin-left: 4px; min-width: 24px; min-height: 24px; padding: 0 4px; border: 0; background: none; color: var(--ink-3); font-size: var(--fs-body); line-height: 1; cursor: pointer; }
 .prefill-chips .unchip:hover { color: var(--bad); }
 /* 6차 비평 F33: 올리기 화면의 저장 막대는 짧은 폼이라 붙이지 않고, 활동 기록 폼과 같은 둥근 막대 모양 (글자 수·"바로 쓰기"를 가리지 않는다) */
-.card.stack.upload-card > .savebar { position: static; margin: var(--s2) 0 0; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.card.stack.upload-card > .savebar { position: sticky; bottom: calc(var(--s2) + var(--tab-h)); z-index: 5; margin: var(--s2) 0 0; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-pop); }  /* 다른 폼의 아래 붙는 저장 막대와 같은 모양 (7차 비평 F25) */
 /* 6차 비평 F4: 한 화면의 세 탭 묶음을 역할마다 다른 모양으로.
    범위(우리/본부, 화면 단위) = 밑줄 탭 · 보기(표/보드/분석) = 흰 바탕 작은 전환(고른 것은 남색 글자·옅은 바탕) · 구분(전체/진행 중) = 지금의 검은 구분 탭 */
 .scope-tog { display: flex; gap: var(--s4); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; overflow: visible; margin: 0 0 var(--s3); }
@@ -2149,8 +2158,11 @@ fieldset.cust-swap[hidden] { display: none; }
 /* 6차 비평 F28: 휴대폰 목록은 카드 모양이라 머리글 줄(제목 칸 하나)을 숨기고(화면 읽기에는 남긴다), 제목 줄의 보기 전환은 제목 밑 한 줄로 */
 @media (max-width: 600px) {
   .list-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .page-header:not(.detail) .actions:has(> .viewtog) { flex-wrap: wrap; }
-  .page-header:not(.detail) .actions > .viewtog { order: 9; flex-basis: 100%; width: fit-content; }
+  .page-header:not(.detail):has(> .actions > .viewtog) { grid-template-areas: "crumb crumb" "title actions" "view view" "sub sub"; }
+  .page-header:not(.detail) .actions:has(> .viewtog) { display: contents; }
+  .page-header:not(.detail) .actions:has(> .viewtog) > :not(.viewtog) { grid-area: actions; justify-self: end; }
+  .page-header:not(.detail) .actions > .viewtog { grid-area: view; display: flex; width: 100%; margin-top: var(--s2); }  /* 보기 전환은 제목 밑 한 줄을 고르게 (7차 비평 F17: 제목이 눌리고 오른쪽이 비었다) */
+  .page-header:not(.detail) .actions > .viewtog a { flex: 1; text-align: center; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }  /* 한 줄을 고르게 나눠 오른쪽 빈자리가 없다 (7차 비평 F17) */
 }
 /* 6차 비평 F29: 분석 화면 맨 위 "지금 파이프라인" */
 .now-pipe { margin-bottom: var(--gap); }
@@ -2160,3 +2172,20 @@ fieldset.cust-swap[hidden] { display: none; }
 .now-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .now-list li small { flex-basis: 100%; }
 .analysis-sub { margin: var(--s4) 0 var(--s2); font-size: var(--fs-card); }
+
+/* 7차 비평 F8: 휴대폰 메모 화면은 메모 칸이 첫 화면 위쪽에 오게 — 제목 밑 설명·칸 도움말을 숨기고(파일 칸 도움말·오류는 남김), 메모 칸이 저장 막대에 가리지 않게 */
+@media (max-width: 600px) {
+  .page:has(> .memo-form) .page-header .ph-sub,
+  .memo-form .fld:has(> select) > .help,
+  .memo-form .fld:has(> textarea[name="raw_text"]) > .help:not(.error) { display: none; }
+  .memo-form .recent-cust { margin-bottom: 0; }
+  html:has(.memo-form) { scroll-padding-bottom: calc(88px + var(--tab-h)); }
+}
+
+.form-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 var(--s3); font-size: var(--fs-note); color: var(--ink-2); }
+.form-steps b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: var(--brand); color: var(--brand-ink); font-size: 12px; }
+/* 7차 비평 B(측정): 누르는 높이 24px 미만이던 것 — 행 동작 링크(백업 만들기 16px), 펼침 제목(20~22px), 글자 단추(모두 보기 20px), AI 꺼짐 안내의 링크(22px) */
+.check-row .row-act { display: inline-flex; align-items: center; min-height: 32px; }
+main summary { min-height: 24px; }
+button.linklike { min-height: 24px; }
+.ai-off-line a, .notice.ai-down a { display: inline-block; padding-block: 3px; margin-block: -3px; white-space: nowrap; }

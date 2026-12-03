@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token, dup_warning %}
-{% block title %}{{ ont.label("bm") }} {{ "수정" if bm else "등록" }}{% endblock %}
+{% block title %}{{ ont.label("bm") }} {{ "수정" if bm else "만들기" }}{% endblock %}
 {% block content %}
 {% set new_kind = kind == "new" %}
-{{ page_header(ont.BM_KINDS[kind] ~ " " ~ ("수정" if bm else "등록"), crumbs=crumbs, sub=(bm.name if bm else ont.TYPES["bm"].description)) }}
+{{ page_header(ont.BM_KINDS[kind] ~ " " ~ ("수정" if bm else "만들기"), crumbs=crumbs, sub=(bm.name if bm else ont.TYPES["bm"].description)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page">
   {% if bm %}{{ rev_fields(bm, conflict, "/bms/" ~ bm.id) }}{% else %}{{ form_token() }}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}

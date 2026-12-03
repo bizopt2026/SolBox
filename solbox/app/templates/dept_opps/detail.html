@@ -6,7 +6,7 @@
 {% set base = "/dept-opportunities/" ~ d.id %}
 {# 삭제 없음 (원본은 SAP: 엑셀에서 빠지면 "빠짐"으로 남는다). 다음 동작은 활동 기록 쓰기 #}
 {{ detail_head(d.name or d.code, "/dept-opportunities", d, false, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), sub=d.code ~ (" · 최근 엑셀에서 빠짐" if not d.active else ""),
-               status=pill("dept_opp_bucket", d.status_bucket), primary=("+ 활동 기록", "/activities/new?dept_opportunity_id=" ~ d.id)) }}
+               status=pill("dept_opp_bucket", d.status_bucket), primary=("활동 기록 쓰기", "/activities/new?dept_opportunity_id=" ~ d.id)) }}
 {{ form_error(error) }}
 <div class="dgrid">
   <div class="dmain">

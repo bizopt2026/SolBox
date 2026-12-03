@@ -24,5 +24,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or kind or flt or mine_on or not open_on, "아직 등록된 " ~ ont.label("initiative") ~ "가 없어요. 이슈 보고나 개별 과제를 등록하면 업무 보고에 함께 실려요.", "/initiatives/new", clear_url="/initiatives") }}{% endif %}
+{% else %}{{ empty_list(q or kind or flt or mine_on or not open_on, "아직 등록된 " ~ ont.label("initiative") ~ "가 없어요. 이슈 보고나 개별 과제를 등록하면 업무 보고에 함께 실려요.", "/initiatives/new", "+ " ~ ont.label("initiative") ~ " 만들기", clear_url="/initiatives") }}{% endif %}
 {% endblock %}

@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, filepick %}
 {% block title %}명함 파일 가져오기{% endblock %}
 {% block content %}
-{{ page_header("명함 파일 가져오기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("명함 파일 가져오기", none)], sub="리멤버 같은 명함 앱에서 내보낸 파일(.xlsx · .csv · .vcf)을 올리면 고객·파트너와 담당자 연락처로 정리해 드려요. AI 를 쓰지 않아요.") }}
+{{ page_header("명함 파일 가져오기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("명함 파일 가져오기", none)], sub="리멤버 같은 명함 앱에서 내보낸 파일(.xlsx · .csv · .vcf)을 올리면 고객·파트너와 담당자 연락처로 정리해 드려요. AI를 쓰지 않아요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
@@ -36,7 +36,7 @@
     <section class="card stack">
       <h2>파일 만드는 법</h2>
       <p class="muted">명함 앱에서 연락처를 엑셀·CSV·vCard 로 내보내는 기능을 찾아 파일을 저장해 주세요 (앱·버전마다 메뉴가 달라요). 자세한 안내는 <a href="/help#cards">도움말</a>에 있어요.</p>
-      <p class="muted">사진으로만 있는 명함은 <a href="/intake/new">파일 올리기</a>에서 올리면 AI 가 읽어 줘요.</p>
+      <p class="muted">사진으로만 있는 명함은 <a href="/intake/new">파일 올리기</a>에서 올리면 AI가 읽어 줘요.</p>
     </section>
   </aside>
 </div>

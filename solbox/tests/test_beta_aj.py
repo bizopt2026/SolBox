@@ -1,4 +1,4 @@
-"""베타 AJ (2026-11-26): 구성안의 장 하나만 AI 로 다시 쓰기와 되돌리기."""
+"""베타 AJ (2026-11-26): 구성안의 장 하나만 AI로 다시 쓰기와 되돌리기."""
 
 import json
 from pathlib import Path
@@ -35,7 +35,7 @@ def test_rewrite_one_slide_and_undo(app, user_client, db, settings, fake_claude)
     job.status = "running"
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert "AI 가 4번 장을 다시 쓰는 중…" in page
+    assert "AI가 4번 장을 다시 쓰는 중…" in page
     job.status = "pending"
     db.commit()
     fake_claude.set(mode="ok", result=json.dumps(NEW, ensure_ascii=False))
@@ -83,7 +83,7 @@ def test_changed_outline_is_not_overwritten(app, user_client, db, settings, fake
     assert job.status == "failed" and job.error == proposal_tasks.SLIDE_CHANGED and fake_claude.calls() == []
     assert p.outline["slides"][3]["title"] == "다른 곳에서 고친 제목"
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert "AI 가 4번 장을 다시 쓰지 못했어요." in page and "장은 그대로예요" in page
+    assert "AI가 4번 장을 다시 쓰지 못했어요." in page and "장은 그대로예요" in page
 
 
 def test_closing_must_stay_closing(app, user_client, db, settings, fake_claude):

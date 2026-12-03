@@ -396,7 +396,7 @@ def _prepare_file(settings: Settings, f: IntakeFile, number: int, src: Path, fol
             try:
                 (folder / name).write_text(f"# {_flat(f.original_name)}\n\n{result.text}\n", encoding="utf-8")
             except OSError:
-                (folder / name).unlink(missing_ok=True)  # 쓰다 만 사본을 AI 가 읽지 않게 한다
+                (folder / name).unlink(missing_ok=True)  # 쓰다 만 사본을 AI가 읽지 않게 한다
                 raise
             copy_name = name
     elif f.kind == "image":
@@ -965,7 +965,7 @@ def item_values(item: dict, fields: _Fields | None, file_names: dict[int, str]) 
         v["business_types"] = ontology.clean_business_types(many("business_types", [s["code"] for s in suggested]))
         v["business_type_why"] = {s["code"]: s["reason"] for s in suggested}
         v["field"] = text("field", item.get("field_id") or "")
-        v["field_ai"] = bool(item.get("field_id"))  # AI 가 제안한 분야가 미리 골라져 있다 (화면 표시)
+        v["field_ai"] = bool(item.get("field_id"))  # AI가 제안한 분야가 미리 골라져 있다 (화면 표시)
     elif kind == "add_to_solution":
         v["solution"] = text("solution", item.get("solution_id"))
     elif kind == "add_contact":
@@ -1303,7 +1303,7 @@ class _Run:
         self.db, self.settings, self.intake, self.user = db, settings, intake, user
         self.extracted, self.copied = extracted, copied
         self.by_number = {file_number(intake, f): f for f in intake.files}
-        # 이 저장이 새로 만드는 기록의 유래. 명함 파일 가져오기는 AI 가 만들지 않았으므로 "AI 생성" 이 아닌 유래(import)다
+        # 이 저장이 새로 만드는 기록의 유래. 명함 파일 가져오기는 AI가 만들지 않았으므로 "AI 생성" 이 아닌 유래(import)다
         self.origin = origin.import_origin(intake.id) if intake.source == "cards" else origin.intake_origin(intake.id)
         self.result: list[dict] = []
         self.skipped: list[dict] = []

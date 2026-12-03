@@ -42,7 +42,7 @@ def _theme(**kw):
 
 
 def _themes_run(app, db, settings, fake_claude, themes_fn):
-    """재료를 깔고 찾기를 돌린다. themes_fn(ctx) -> AI 가 낼 themes."""
+    """재료를 깔고 찾기를 돌린다. themes_fn(ctx) -> AI가 낼 themes."""
     s1, s2 = _sol(db, "AI 영상분석", summary="CCTV"), _sol(db, "스마트 조명")
     a = _opp(db, "A", "관제 고도화", amount=3_000_000_000)
     b = _opp(db, "B", "조명 교체", amount=1_000_000_000)
@@ -59,7 +59,7 @@ def test_themes_flow(app, admin_client, db, settings, fake_claude):
     def themes(x):
         return [
             _theme(name="조명 테마", summary="조명을 바꾸는 흐름", dept_opportunity_ids=[x["b"].id], solution_ids=[x["s2"].id], gap=False,
-                   count=999, amount=1),  # AI 가 낸 숫자는 무시
+                   count=999, amount=1),  # AI가 낸 숫자는 무시
             _theme(name="관제 테마", summary="관제 고도화 흐름", dept_opportunity_ids=[x["a"].id, x["c"].id, 777777], solution_ids=[x["s1"].id, 888888],
                    idea="무시될 아이디어", keywords=["가"]),
             _theme(name="공백 테마", summary="우리에게 없는 영역", dept_opportunity_ids=[x["b"].id, x["c"].id], solution_ids=[], gap=True,

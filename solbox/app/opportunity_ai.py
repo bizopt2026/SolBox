@@ -136,7 +136,7 @@ ACT_OPEN, ACT_CLOSE = "<<<ACTIVITY", "ACTIVITY>>>"
 MAX_ACTIVITIES, MAX_ACTIVITY_CHARS, MAX_TOTAL_CHARS = 10, 4000, 30000
 MAX_EVIDENCE, MAX_BRIEF_TEXT, MAX_BRIEF_ITEMS = 300, 300, 5
 MAX_NEXT_STEP = 200
-MAX_AMOUNT = 10 ** 15  # 천조 원: SQLite 정수 범위 안에서 말이 되는 상한 (AI 가 터무니없는 수를 내면 버린다)
+MAX_AMOUNT = 10 ** 15  # 천조 원: SQLite 정수 범위 안에서 말이 되는 상한 (AI가 터무니없는 수를 내면 버린다)
 INSIGHTS_KEPT = 20  # 영업기회마다 남기는 분석 수
 
 
@@ -169,7 +169,7 @@ def _activities(opp: Opportunity, db: Session | None = None) -> list:
 
 
 def build_prompt(db: Session, opp: Opportunity, today_) -> tuple[str, dict[int, str]]:
-    """프롬프트와 {활동 번호: AI 에게 보인 글} (근거 확인에 쓴다). 활동 글은 최근 10건, 한 건 4,000자, 합계 30,000자."""
+    """프롬프트와 {활동 번호: AI에게 보인 글} (근거 확인에 쓴다). 활동 글은 최근 10건, 한 건 4,000자, 합계 30,000자."""
     from app import money
     from app.ai.tasks import load_prompt
     from app.opportunities import needs_of, open_follow_ups

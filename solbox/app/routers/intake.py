@@ -164,7 +164,7 @@ def cards_create(
     request: Request, file: list[UploadFile | str] = [], default_kind: str = Form("customer"),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
-    """명함 앱 내보내기 파일(.vcf·.csv·.xlsx) 하나를 읽어 정리안이 있는 묶음을 만든다. AI 를 쓰지 않는다 (작업을 넣지 않는다)."""
+    """명함 앱 내보내기 파일(.vcf·.csv·.xlsx) 하나를 읽어 정리안이 있는 묶음을 만든다. AI를 쓰지 않는다 (작업을 넣지 않는다)."""
     settings = request.app.state.settings
     default_kind = default_kind if default_kind in cardplan.KIND_CHOICES else "customer"
 
@@ -381,7 +381,7 @@ def analyze(
     """메모를 고치고 다시 정리한다."""
     intake = get_intake(db, user, intake_id)
     if cardplan.is_cards(intake):
-        raise HTTPException(status_code=400, detail="명함 파일 묶음은 AI 로 정리하지 않아요. 열을 다시 고르려면 화면의 \"열 다시 고르기\"를 쓰세요.")
+        raise HTTPException(status_code=400, detail="명함 파일 묶음은 AI로 정리하지 않아요. 열을 다시 고르려면 화면의 \"열 다시 고르기\"를 쓰세요.")
     if intake.status in ("applied", "discarded"):
         raise HTTPException(status_code=400, detail="이미 끝난 묶음은 다시 정리할 수 없어요.")
     if intake.status != "analyzing":

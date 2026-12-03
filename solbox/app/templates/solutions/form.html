@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning, ai_attrs, ai_note, bt_picker %}
-{% block title %}솔루션 {{ "수정" if solution else "등록" }}{% endblock %}
+{% block title %}솔루션 {{ "수정" if solution else "만들기" }}{% endblock %}
 {% block content %}
-{{ page_header("솔루션 " ~ ("수정" if solution else "등록"), crumbs=ui.crumbs("solution", solution.name if solution else none, ("/solutions/" ~ solution.id) if solution else none, "수정" if solution else "등록"), sub=(solution.name if solution else ont.TYPES["solution"].description)) }}
+{{ page_header("솔루션 " ~ ("수정" if solution else "만들기"), crumbs=ui.crumbs("solution", solution.name if solution else none, ("/solutions/" ~ solution.id) if solution else none, "수정" if solution else "만들기"), sub=(solution.name if solution else ont.TYPES["solution"].description)) }}
 {{ form_error(error) }}
 {% if job %}
 <section class="card">{% include "jobs/_status.html" %}</section>
@@ -27,7 +27,7 @@
       {{ select_field("단계", "stage", labels.STAGES.items() | list, form.stage, error=error) }}
       <input type="hidden" name="field_present" value="1">
       {{ select_field(ont.prop("solution", "field"), "field_id", field_options, form.field_id, error=error,
-                      help=("AI 가 이 분야를 제안했어요. 맞는지 확인하고 저장해 주세요." if field_suggest is defined and field_suggest else "솔루션을 묶어 볼 때 쓰는 분류예요. 분야 목록은 관리자가 고쳐요.")) }}
+                      help=("AI가 이 분야를 제안했어요. 맞는지 확인하고 저장해 주세요." if field_suggest is defined and field_suggest else "솔루션을 묶어 볼 때 쓰는 분류예요. 분야 목록은 관리자가 고쳐요.")) }}
       {{ text_field("상세 설명", "description", form.description, rows=4) }}
       {{ text_field("활용 방향", "usage_direction", form.usage_direction, rows=3) }}
       {{ text_field("적용 가능 유형", "applicable_types", form.applicable_types) }}

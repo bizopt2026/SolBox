@@ -13,7 +13,7 @@ def test_run_page_shows_everything(user_client, db, settings):
     page = user_client.get(f"/research/runs/{run.id}").text
     assert page.index("발굴 방향 제안") < page.index("AI 공조 제어 확산")
     assert 'href="https://example.com/a"' in page and 'rel="noopener noreferrer"' in page and "example.com" in page
-    assert "출처 링크 없음, 확인 필요" in page and "AI 가 웹에서 수집한 내용이에요" in page
+    assert "출처 링크 없음, 확인 필요" in page and "AI가 웹에서 수집한 내용이에요" in page
     assert "설비 운영 고객에 제안 기회" in page and "조사 결과가 비어 있어요." in page
     assert "다시 조사" not in page  # 일반 사용자
 

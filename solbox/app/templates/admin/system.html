@@ -11,7 +11,8 @@
 {# 맨 위 요약 (재비평 F13): 손볼 것이 몇 개이고 어디 있는지 #}
 {% set _probs = (checks | selectattr("problem") | list) %}
 {% set _n = (_probs | length) + (0 if last_backup else 1) + (1 if last_failed else 0) %}{% set _aioff = ai_gate() and ai_gate().blocked %}{# AI 꺼짐은 회색 참고 항목: 손볼 것 수에는 세지 않는다 (6차 비평 F21) #}
-<p class="sys-summary {{ 'is-bad' if _n else 'is-ok' }}" role="status">{% if _n %}<b>확인할 것 {{ _n }}개</b> · {% if not last_backup %}<a href="#row-backup">백업 없음</a>{% if _probs or last_failed %} · {% endif %}{% endif %}{% if last_failed %}<a href="#row-ai-error">최근 AI 오류</a>{% if _probs %} · {% endif %}{% endif %}{% for c in _probs %}<a href="#checks">{{ c.name }}</a>{{ " · " if not loop.last }}{% endfor %}{% else %}<b>모두 정상이에요</b>{% endif %}{% if _aioff %} <span class="muted">· <a href="#ai-note">AI 꺼짐</a> (일부러 껐다면 그대로 두면 돼요)</span>{% endif %}</p>
+<p class="sys-summary {{ 'is-bad' if _n else 'is-ok' }}" role="status">{% if _n %}<b>확인할 것 {{ _n }}개</b> · {% if not last_backup %}<a href="#row-backup">백업 없음</a>{% if _probs or last_failed %} · {% endif %}{% endif %}{% if last_failed %}<a href="#row-ai-error">최근 AI 오류</a>{% if _probs %} · {% endif %}{% endif %}{% for c in _probs %}<a href="#checks">{{ c.name }}</a>{{ " · " if not loop.last }}{% endfor %}{% else %}<b>모두 정상이에요</b>{% endif %}</p>
+{% if _aioff %}<p class="muted sys-aioff"><a href="#ai-note">AI 꺼짐</a> · 확인할 것에 세지 않아요. 일부러 껐다면 그대로 두면 돼요.</p>{% endif %}{# 셈 밖은 띠 밖 줄로 (7차 비평 F20) #}
 <section class="card stack" aria-label="점검 목록">
   <h2>상태 점검</h2>
   <ul class="check-rows">
@@ -32,6 +33,14 @@
     {% endcall %}
   </ul>
 </section>
+
+<section class="card stack" id="backup-card">
+<h2>백업</h2>
+<p class="muted help">데이터 폴더를 백업 폴더에 복사해 둬요. {% if scheduler_off %}이 서버는 예약 작업을 꺼 두어 매일 자동 백업이 만들어지지 않으니, 필요할 때 "지금 백업"을 눌러 주세요.{% else %}매일 자동으로도 만들어져요.{% endif %}</p>
+<p class="muted">백업 폴더: <code class="path">{{ backup_dir }}</code></p>
+<form method="post" action="/admin/system/backup"><button type="submit">지금 백업</button></form>
+</section>
+{# 백업은 상태 점검 바로 밑 (7차 비평 F20: 쪽 맨 아래였다) #}
 
 <section class="card stack" aria-label="서버 점검" id="checks">
   <h2>서버 점검</h2>
@@ -59,11 +68,5 @@
 {% include "admin/_ai_check.html" %}
 </section>
 
-<section class="card stack" id="backup-card">
-<h2>백업</h2>
-<p class="muted help">데이터 폴더를 백업 폴더에 복사해 둬요. {% if scheduler_off %}이 서버는 예약 작업을 꺼 두어 매일 자동 백업이 만들어지지 않으니, 필요할 때 "지금 백업"을 눌러 주세요.{% else %}매일 자동으로도 만들어져요.{% endif %}</p>
-<p class="muted">백업 폴더: <code class="path">{{ backup_dir }}</code></p>
-<form method="post" action="/admin/system/backup"><button type="submit">지금 백업</button></form>
-</section>
 </div>
 {% endblock %}

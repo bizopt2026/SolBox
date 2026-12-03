@@ -14,11 +14,11 @@
 
 {# 목록 제목 줄: 제목 + 건수, 한 줄 설명(온톨로지의 뜻), 오른쪽 끝에 주 버튼. searching 이 참이면 "검색 결과 N건".
    type 은 대상 유형 코드(없으면 sub 를 직접). 주 버튼은 new_url, 보조는 alt_url (기본 "+ 등록": 손으로 만들기. 주 버튼이 "올리기"인 목록에서도 모든 목록이 같은 말). #}
-{# 만들기 버튼 이름은 "+ 새 <대상>" 하나로 (UX 개선 2026-11-26). 대상 유형(type)이 없으면 "+ 새로 만들기" #}
+{# 만들기 버튼 이름은 어디서나 "+ <대상> 만들기" 하나로 (7차 비평 F10: 목록 "+ 새 X"·카드 "+ X 만들기"·폼 "X 등록"이 갈렸다). 글을 쓰는 활동 기록만 "쓰기", 파일은 "+ 파일 올리기". 대상 유형(type)이 없으면 "+ 새로 만들기" #}
 {# setting=(글, 주소): 그 기능의 설정 입구 (부르는 쪽이 관리자일 때만 넘긴다) (조용한 버튼, 맨 앞. 리서치 설정·분야 관리, 2026-11-27) #}
 {% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none, view=none) %}
-{% set new_label = new_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
-{% set alt_label = alt_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
+{% set new_label = new_label or ("+ " ~ ont.label(type) ~ " 만들기" if type else "+ 새로 만들기") %}
+{% set alt_label = alt_label or ("+ " ~ ont.label(type) ~ " 만들기" if type else "+ 새로 만들기") %}
 {% call page_header(title, crumbs=crumbs, help=(("/help#" ~ ont.HELP_ANCHORS[type]) if type in ont.HELP_ANCHORS else none), sub=(sub or (ont.TYPES[type].description if type else none)), count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
 {% if view %}{{ view }}{% endif %}{# 보기 전환(표·보드·분석)은 제목 줄 오른쪽 (5차 F2: 목록 위 조작 줄 줄이기) #}
 {% if setting %}<a class="button ghost setting-link" href="{{ setting[1] }}">{{ setting[0] }}</a>{% endif %}
@@ -27,7 +27,7 @@
 {% endmacro %}
 
 {# 정렬 중인 칸의 머리: 방향 표시(▲ 이름순 / ▼ 최근 것이 위)와 aria-sort. cur = ui.current_sort, code = 이 칸이 맡은 정렬 코드 #}
-{% macro sort_th(label, code, cur, cls="col-sec") %}<th class="{{ cls }}{{ ' sorted' if cur == code }}"{% if cur == code %} aria-sort="{{ 'ascending' if code == 'name' else 'descending' }}"{% endif %}>{{ label }}{% if cur == code %} <span class="sort-mark" aria-hidden="true">{{ '▲' if code == 'name' else '▼' }}</span>{% endif %}</th>{% endmacro %}
+{% macro sort_th(label, code, cur, cls="col-sec") %}<th class="{{ cls }}{{ ' sorted' if cur == code }}"{% if cur == code %} aria-sort="{{ 'ascending' if code == 'name' else 'descending' }}"{% endif %}>{{ label }}</th>{% endmacro %}{# 정렬 수단은 도구줄의 "정렬" 하나: 열 머리의 ▲▼ 는 누를 수 없는데 단추처럼 보여 기준이 둘로 읽혔다 (7차 비평 F19). 정렬된 열은 굵은 글씨·aria-sort 로만 #}
 
 {# 메뉴 안의 보기 전환 (ontology.NAV_SCOPES): 한 메뉴 항목이 품은 두 화면 사이를 오간다. here = 지금 화면의 주소 앞 조각 #}
 {% macro scope_tabs(menu, here) %}{% set items = ont.NAV_SCOPES.get(menu) %}{% if items %}<nav class="viewtog scope-tog" aria-label="보기">{% for name, href, key in items %}<a href="{{ href }}"{% if key == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
@@ -39,16 +39,16 @@
 </nav>{% endif %}
 {% endmacro %}
 
-{# AI 를 쓰는 동작 곁 안내 (상단 줄의 AI 상태와 같은 값): aig = ai_gate() 의 결과. AI 꺼짐·사용 불가일 때만 한 줄을 그린다. 호출 본문은 그 화면에서 실제로 일어나는 일(덧붙임).
+{# AI를 쓰는 동작 곁 안내 (상단 줄의 AI 상태와 같은 값): aig = ai_gate() 의 결과. AI 꺼짐·사용 불가일 때만 한 줄을 그린다. 호출 본문은 그 화면에서 실제로 일어나는 일(덧붙임).
    한 곳의 규칙: 화면마다 상태를 다시 판단하지 않는다. #}
 {% macro ai_note(aig, down="", id="", full=false) %}{% if aig and aig.blocked %}<p class="notice ai-down" role="note"{% if id %} id="{{ id }}"{% endif %} data-ai-blocked="{{ aig.state }}"><b>{{ aig.text }}</b> · {{ ontology.AI_BLOCK_REASON_ADMIN_OFF if (full and aig.admin) else aig.reason }}.{{ ai_howto(aig, full) }}{% if caller is defined %} {{ caller() }}{% endif %}</p>{% elif aig and aig.down %}<p class="notice ai-down" role="note"{% if id %} id="{{ id }}"{% endif %} data-ai-down="1"><b>{{ aig.text }}</b> · {{ aig.reason }}. {{ down }}{{ " " if down }}{{ ontology.AI_DOWN_RETRY }} {% if aig.admin %}계속 실패하면 <a href="/admin/system">관리 › 시스템</a>에서 "AI 연결 확인"을 해 주세요.{% else %}계속 실패하면 관리자에게 알려 주세요 (관리 › 시스템 › "AI 연결 확인").{% endif %}</p>{% endif %}{% endmacro %}
 {# 이번 주(최근 7일) 단계 이동 "+2 −1" (5차 F21). m = {"in", "out"}. 움직임이 없으면 아무것도 그리지 않는다 #}
 {% macro week_move(m) %}{% if m and (m["in"] or m["out"]) %}<span class="wk-move" title="최근 7일: 들어옴 {{ m['in'] }} · 나감 {{ m['out'] }}">이번 주 {% if m["in"] %}<b class="wk-in">+{{ m["in"] }}</b>{% endif %}{% if m["in"] and m["out"] %} {% endif %}{% if m["out"] %}<b class="wk-out">−{{ m["out"] }}</b>{% endif %}</span>{% endif %}{% endmacro %}
-{# AI 가 꺼진 날(처리기 "off") 그 자리의 AI 카드 대신 본문 맨 아래에 두는 흐린 한 줄 (5차 F5: 노란 안내가 화면 첫 칸을 차지했다). what = 그 AI 기능 이름 #}
-{# 관리자에게 AI 를 켜는 곳 (6차 비평 F19): 기능 화면은 링크 하나, 관리 › 시스템(full)은 설정 안내 글이 그 자리에 있다 #}
+{# AI가 꺼진 날(처리기 "off") 그 자리의 AI 카드 대신 본문 맨 아래에 두는 흐린 한 줄 (5차 F5: 노란 안내가 화면 첫 칸을 차지했다). what = 그 AI 기능 이름 #}
+{# 관리자에게 AI를 켜는 곳 (6차 비평 F19): 기능 화면은 링크 하나, 관리 › 시스템(full)은 설정 안내 글이 그 자리에 있다 #}
 {% macro ai_howto(aig, full=false) %}{% if aig and aig.blocked and aig.admin and not full %} <a href="/admin/system#ai-note">켜는 법</a>{% endif %}{% endmacro %}
 {% macro ai_off_line(aig, what) %}{% if aig and aig.blocked %}<p class="ai-off-line" role="note" data-ai-blocked="{{ aig.state }}"><span class="ai-off-dot" aria-hidden="true"></span>{{ what }} · {{ aig.reason }}.{{ ai_howto(aig) }} 나머지는 그대로 쓸 수 있어요.</p>{% endif %}{% endmacro %}
-{# AI 를 쓰는 버튼에 붙이는 속성: 처리기가 꺼진 때("off")만 누를 수 없다. `by` 는 이유를 적은 `ai_note(…, id=)` 의 id (화면 읽기용 연결). 이유 줄은 쪽마다 한 번만 둔다. 사용 불가("down")는 누를 수 있다 (다시 시도가 연결을 다시 확인한다) #}
+{# AI를 쓰는 버튼에 붙이는 속성: 처리기가 꺼진 때("off")만 누를 수 없다. `by` 는 이유를 적은 `ai_note(…, id=)` 의 id (화면 읽기용 연결). 이유 줄은 쪽마다 한 번만 둔다. 사용 불가("down")는 누를 수 있다 (다시 시도가 연결을 다시 확인한다) #}
 {% macro ai_attrs(aig, by="") %}{% if aig and aig.blocked %} disabled aria-disabled="true" title="{{ aig.text }}: {{ aig.reason }}"{% if by %} aria-describedby="{{ by }}"{% endif %}{% endif %}{% endmacro %}
 
 {# 목록 도구줄: 구분 탭 + 작은 검색칸(GET, 엔터로 보냄, 글자 없는 이름표는 화면 읽기용) + 걸러 보기 칩.
@@ -88,7 +88,7 @@
 {% endmacro %}
 
 {# 빈 화면. 조건(검색·구분·걸러 보기)이 걸렸으면 문장 하나 + 조건 지우기, 아니면 문장 하나 + 주 동작 #}
-{% macro empty_list(searching, text, new_url=None, new_label="+ 새로 만들기", alt_url=None, alt_label="+ 새로 만들기", clear_url=None) %}{# 만들기 동사 규칙 (3차 비평): 제목 줄·빈 화면은 "+ 새 <대상>", 카드 안은 "+ <대상> 추가", 글을 쓰는 대상만 "쓰기" #}
+{% macro empty_list(searching, text, new_url=None, new_label="+ 새로 만들기", alt_url=None, alt_label="+ 새로 만들기", clear_url=None) %}{# 만들기 동사 규칙 (7차 비평 F10): 어디서나 "+ <대상> 만들기", 글을 쓰는 대상만 "쓰기" #}
 {% if searching %}<div class="empty filtered"><p class="muted">조건에 맞는 항목이 없어요.</p><a class="button" href="{{ clear_url or '?' }}">조건 지우기</a></div>
 {% else %}<div class="empty"><p class="muted">{{ text }}</p>{% if new_url %}<a class="button primary" href="{{ new_url }}">{{ new_label }}</a>{% if alt_url %}<a href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}{% endif %}</div>{% endif %}
 {% endmacro %}
@@ -159,7 +159,7 @@
 <form method="post" action="{{ action }}" class="stagebar" aria-label="{{ label }}">
   <div class="steps">
     {% for code in flow %}
-    <button type="submit" name="stage" value="{{ code }}" class="step{{ ' current' if loop.index0 == at }}{{ (' skipped' if code in skipped else ' done') if loop.index0 < at }}"{% if at >= 0 and (loop.index0 - at) | abs > 1 %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if loop.index0 == at %} aria-current="step" disabled{% endif %}>{{ ("– " if code in skipped else "✓ ") if loop.index0 < at else (loop.index ~ " ") }}{{ names[code] }}{% if notes and notes.get(code) and loop.index0 <= at %}<small class="step-note">{{ "건너뜀 · " if code in skipped }}{{ notes[code] }}</small>{% endif %}</button>
+    <button type="submit" name="stage" value="{{ code }}" class="step{{ ' current' if loop.index0 == at }}{{ (' skipped' if code in skipped else ' done') if loop.index0 < at }}"{% if at >= 0 and (loop.index0 - at) | abs > 1 %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if loop.index0 == at %} aria-current="step" disabled{% endif %}>{{ ("– " if code in skipped else "✓ ") if loop.index0 < at else (loop.index ~ " ") }}{{ names[code] }}{% if notes and notes.get(code) and loop.index0 <= at %}<small class="step-note">{{ "건너뜀 · " if code in skipped and loop.index0 < at }}{{ notes[code] }}</small>{% endif %}</button>
     {% endfor %}
   </div>
   {% for code in side %}
@@ -205,9 +205,9 @@
 {% endmacro %}
 
 {# 글 입력 칸: 한 줄(rows 없음) / 여러 줄(rows) / 날짜(type="date"). 칸 이름 = name 속성 = 값 이름 그대로 #}
-{% macro text_field(label, name, value="", required=false, help=none, rows=none, wide=none, type="text", error=none, placeholder=none, datalist=none, label_sr=false) %}
+{% macro text_field(label, name, value="", required=false, help=none, rows=none, wide=none, type="text", error=none, placeholder=none, datalist=none, label_sr=false, native_required=false) %}{# native_required: 브라우저가 보내기 전에 막는다 (서버 오류도 그대로). 접히는 칸에는 쓰지 않는다 #}
 {% call(err) field_shell(label, name, required, help, (wide if wide is not none else rows is not none), error, label_sr) %}
-{% if rows %}<textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}"{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{{ value }}</textarea>
+{% if rows %}<textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}"{% if native_required %} required{% endif %}{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{{ value }}</textarea>
 {% else %}<input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"{% if datalist %} list="{{ datalist }}" autocomplete="off"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{% endif %}
 {% endcall %}
 {% endmacro %}
@@ -280,7 +280,7 @@
 {% macro intake_pill(it) %}{% if intake_archived(it) %}<span class="badge tone-{{ ont.INTAKE_ARCHIVED_TONE }}" data-code="archived">{{ ont.INTAKE_ARCHIVED_LABEL }}</span>{% else %}{{ pill("intake_status", it.status) }}{% endif %}{% endmacro %}
 {# "AI 생성" 배지: 글자가 있는 배지라 색만으로 알리지 않는다. 이름은 ontology.AI_GENERATED_LABEL 한 곳 #}
 {% macro ai_badge() %}<span class="badge tone-{{ ont.AI_GENERATED_TONE }}" data-code="ai_generated" title="{{ ont.AI_GENERATED_HELP }}">{{ ont.AI_GENERATED_LABEL }}</span>{% endmacro %}
-{# 목록의 "유래" 칸: 올리기·리서치로 만든 기록만 이름을 보이고(AI 가 만든 기록이면 "AI 생성" 배지도), 직접 입력·모름은 흐린 줄표 #}
+{# 목록의 "유래" 칸: 올리기·리서치로 만든 기록만 이름을 보이고(AI가 만든 기록이면 "AI 생성" 배지도), 직접 입력·모름은 흐린 줄표 #}
 {% macro origin_cell(obj) %}{% if obj.origin_type in ont.ORIGINS_SHOWN %}{{ ont.ORIGINS[obj.origin_type] }}{% if ont.is_ai_generated(obj) %} {{ ai_badge() }}{% endif %}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 {# 좁은 화면 목록의 첫 칸 보조 줄에 들어가는 "유래 …" (넓은 화면은 유래 칸 origin_cell) #}
 {% macro origin_note(obj) %}{% if obj.origin_type in ont.ORIGINS_SHOWN %}<span>유래 {{ ont.ORIGINS[obj.origin_type] }}{% if ont.is_ai_generated(obj) %} {{ ai_badge() }}{% endif %}</span>{% endif %}{% endmacro %}
@@ -302,7 +302,7 @@
   {% for code, name in ont.BUSINESS_TYPES.items() %}
   <div class="bt-opt">
     <label class="check"><input type="checkbox" name="business_types" value="{{ code }}"{% if code in selected %} checked{% endif %}> <b>{{ name }}</b>{% if suggest and code in suggest %} <span class="badge tone-violet" data-code="ai_suggest">AI 제안</span>{% endif %} <span class="muted bt-desc">{{ ont.BUSINESS_TYPE_DESCRIPTIONS[code] }}</span></label>
-    {% if suggest and code in suggest and suggest[code] %}<p class="muted bt-why">AI 가 본 이유: {{ suggest[code] }}</p>{% endif %}
+    {% if suggest and code in suggest and suggest[code] %}<p class="muted bt-why">AI가 본 이유: {{ suggest[code] }}</p>{% endif %}
     {% if memos is not none %}<input type="text" class="bt-memo" name="bt_memo_{{ code }}" value="{{ memos.get(code, '') }}" maxlength="{{ ont.BUSINESS_TYPE_MEMO_MAX }}" aria-label="{{ name }} 메모 (선택)" placeholder="메모 (선택) 예: 100kW 이상만">{% endif %}
   </div>
   {% endfor %}

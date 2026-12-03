@@ -72,7 +72,7 @@ def _dicts(v) -> list[dict]:
 
 
 def _draft(v) -> ActivityDraft | None:
-    """AI 가 준 활동 초안을 느슨하게 받아 `ActivityDraft` 로 만든다 (쓸 수 없으면 None). 다른 곳의 `ActivityDraft` 는 그대로 둔다."""
+    """AI가 준 활동 초안을 느슨하게 받아 `ActivityDraft` 로 만든다 (쓸 수 없으면 None). 다른 곳의 `ActivityDraft` 는 그대로 둔다."""
     if isinstance(v, ActivityDraft):
         return v
     if not isinstance(v, dict):
@@ -94,7 +94,7 @@ def _draft(v) -> ActivityDraft | None:
 
 
 class PlanItem(BaseModel):
-    """정리안 항목의 공통 칸. AI 가 엉뚱한 값을 줘도 분석 전체가 실패하지 않게 모든 칸을 느슨하게 받는다."""
+    """정리안 항목의 공통 칸. AI가 엉뚱한 값을 줘도 분석 전체가 실패하지 않게 모든 칸을 느슨하게 받는다."""
 
     files: IntList = []
     reason: Text = ""

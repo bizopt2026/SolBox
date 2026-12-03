@@ -57,7 +57,7 @@ def test_job_status_fragment_shows_expected_and_elapsed(user_client, db, monkeyp
     monkeypatch.setattr(labels, "datetime", FrozenDatetime)
     j = _job(db, "solution_draft", status="running", started_at=now - timedelta(seconds=35))
     html = user_client.get(f"/jobs/{j.id}/status").text
-    assert "AI 가 작성 중이에요… (보통 30초 안에 끝나요 · 35초 경과)" in html
+    assert "AI가 작성 중이에요… (보통 30초 안에 끝나요 · 35초 경과)" in html
 
 
 def test_pending_job_explains_the_queue(user_client, db):

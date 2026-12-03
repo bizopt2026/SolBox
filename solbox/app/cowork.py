@@ -1,4 +1,4 @@
-"""AI 동료 칸 (AI 코워크 ②) 의 규칙 한 곳: 대상 해석, AI 가 읽는 맥락, 작업 시작, 제안 정리·반영, 대상 삭제 때 대화 지우기.
+"""AI 동료 칸 (AI 코워크 ②) 의 규칙 한 곳: 대상 해석, AI가 읽는 맥락, 작업 시작, 제안 정리·반영, 대상 삭제 때 대화 지우기.
 
 대화는 팀 전체 공개다. AI 결과는 초안이고 제안은 사람이 [반영]해야 기록이 바뀐다."""
 from __future__ import annotations
@@ -20,7 +20,7 @@ FILE_CAP = 12000  # 자료 한 개에서 넣는 글자 수
 FILES_CAP = 36000  # 자료 합계
 EMPTY_MESSAGE = "메시지를 입력해 주세요."
 TOO_LONG = f"메시지는 {MAX_MESSAGE:,}자까지 보낼 수 있어요."
-BUSY = "AI 가 이 대화에 답하는 중이에요. 답이 끝나면 이어서 물어보세요."
+BUSY = "AI가 이 대화에 답하는 중이에요. 답이 끝나면 이어서 물어보세요."
 NOT_FOUND_EVIDENCE = "원문에서 근거를 찾지 못했어요"
 FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
@@ -106,7 +106,7 @@ def start_job(db: Session, thread: AIThread, user: User | None, rows: list | Non
     return job
 
 
-# ---- AI 가 읽는 맥락 ----
+# ---- AI가 읽는 맥락 ----
 
 @dataclass
 class Context:
@@ -173,9 +173,9 @@ MIN_EVIDENCE = 4  # 이보다 짧은 근거는 원문에서 찾았다고 보지 
 
 
 def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: str = "", current=None) -> list[dict]:
-    """AI 가 낸 제안 목록을 대상에 맞게 거른다: 받을 수 없는 종류·빈 값·틀린 값·지금 값과 같은 것은 버린다.
+    """AI가 낸 제안 목록을 대상에 맞게 거른다: 받을 수 없는 종류·빈 값·틀린 값·지금 값과 같은 것은 버린다.
     근거를 기록 사본·자료 글에서 찾았으면 `verified`, 대화에서 사용자가 한 말에서만 찾았으면 `from_chat` (원문 근거로 치지 않는다).
-    `basis_rev` 는 AI 가 읽은 때의 기록 고침 표시: 그 뒤 기록이 바뀌었으면 반영하지 않는다."""
+    `basis_rev` 는 AI가 읽은 때의 기록 고침 표시: 그 뒤 기록이 바뀌었으면 반영하지 않는다."""
     allowed = SUGGESTION_KINDS.get(code, ())
     out = []
     src, said = _norm(source), _norm(chat)

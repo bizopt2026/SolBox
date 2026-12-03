@@ -26,7 +26,7 @@
   {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, rows=10, wide=true, error=raw_err, label_sr=true, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
 </details>{% else %}<section class="formsec" id="raw-memo">
   <h2>원문 메모<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></h2>{# 필수 표시는 text_field 와 같은 빨간 * (6차 비평 F14) #}
-  {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, rows=10, wide=true, error=raw_err, label_sr=true, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
+  {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, native_required=true, rows=10, wide=true, error=raw_err, label_sr=true, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
 </section>{% endif %}
 {# 연결(고객·솔루션·영업기회 …)은 원문 메모 바로 밑: 누구와의 기록인지 먼저 정한다 (재비평 F11: 폼 맨 끝에 있었다) #}
 <section class="formsec">
@@ -54,7 +54,7 @@
     {% for name in f.contacts.ambiguous %}<p class="muted ambiguous-hint">“{{ name }}”: 같은 이름의 담당자가 여럿이라 미리 고르지 않았어요. 맞는 사람을 직접 골라 주세요.</p>{% endfor %}
     {% if f.contacts.new_people %}<div class="new-people"><p class="muted">회의에 나왔지만 아직 담당자가 아닌 사람이에요. 체크하면 담당자로 더하고 이어요.</p>
       {% for p in f.contacts.new_people %}<label class="check"><input type="checkbox" name="new_people" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> + {{ p.label }} <span class="muted">(새 담당자: {{ p.company }})</span></label>{% endfor %}</div>{% endif %}
-    <p class="muted help">{% if f.contacts.draft %}AI 가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>
+    <p class="muted help">{% if f.contacts.draft %}AI가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>
   </div>
   {% endif %}
   <input type="hidden" name="opportunity_ids" value=""><!-- 영업기회를 모두 풀어도 이 칸은 온다: 칸이 아예 안 오면 (이 칸이 없던 옛 화면) 연결을 그대로 둔다 -->

@@ -233,7 +233,7 @@ def test_apply_records_ai_source_and_blocks_after_ai_read(user_client, db):
     row = db.scalars(select(WorkspaceChange).where(WorkspaceChange.initiative_id == item.id, WorkspaceChange.new_value == "doing")).one()
     assert row.source == "ai" and row.evidence == "부지 후보 3곳"
     assert "AI 제안" in user_client.get(f"/initiatives/{item.id}").text
-    # 첫 반영으로 기록이 바뀌었으니 같은 답의 두 번째 제안은 AI 가 읽은 뒤 바뀐 기록이라 막는다
+    # 첫 반영으로 기록이 바뀌었으니 같은 답의 두 번째 제안은 AI가 읽은 뒤 바뀐 기록이라 막는다
     r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/2/apply", follow_redirects=False)
     assert "cowork_stale" in nloc(r)
     # 두 번 눌러도 409 화면이 아니라 알림

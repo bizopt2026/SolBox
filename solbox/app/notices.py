@@ -37,9 +37,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "등록했어요."),
     # 사업기획 (2026-11-27)
-    "bm_ideas_started": ("ok", "BM 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
-    "bm_ideas_ai_off": ("warn", "등록했어요. AI 가 꺼져 있어 초안은 만들지 않았어요. AI 가 켜진 뒤 \"AI 초안 받기\"를 눌러 주세요."),
-    "bm_idea_applied": ("ok", "AI 초안을 이 BM 에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
+    "bm_ideas_started": ("ok", "사업 모델 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
+    "bm_ideas_ai_off": ("warn", "등록했어요. AI가 꺼져 있어 초안은 만들지 않았어요. AI가 켜진 뒤 \"AI 초안 받기\"를 눌러 주세요."),
+    "bm_idea_applied": ("ok", "AI 초안을 이 사업 모델에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
     "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 소스 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
     "saved": ("ok", "저장했어요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
@@ -71,7 +71,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_ai_none": ("warn", "AI 추천을 받을 건이 없어요 (영업중·미검토·후보 없음·AI 초안 없음인 건이 대상이에요)."),
     "dept_suggestion_applied": ("ok", "AI 추천을 업셀링 후보로 저장했어요."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
-    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI 가 찾은 본부 건'에 초안으로 보여요."),
+    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
     "dept_briefing_started": ("ok", "AI 업셀링 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
@@ -88,7 +88,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "intake_applied": ("ok", "정리안을 저장했어요."),
     "intake_discarded": ("ok", "이 묶음을 버렸어요. 올린 원본 파일은 남아 있어요."),
     "intake_rechecked": ("ok", "다시 확인할 수 있게 풀었어요."),
-    "cards_read": ("ok", "명함 파일을 읽었어요. AI 는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
+    "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
     "cards_need_map": ("warn", "이름이나 회사 열을 찾지 못했어요. 어느 열인지 직접 골라 주세요."),
     "cards_remap": ("ok", "열을 다시 고를 수 있어요."),
     "already_applied": ("warn", "이미 저장된 묶음이에요."),
@@ -103,7 +103,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "slide_added": ("ok", "슬라이드를 추가했어요."),
     "slide_moved": ("ok", "슬라이드 순서를 바꿨어요."),
     "slide_deleted": ("ok", "슬라이드를 삭제했어요."),
-    "slide_restored": ("ok", "AI 가 다시 쓰기 전의 장으로 되돌렸어요."),
+    "slide_restored": ("ok", "AI가 다시 쓰기 전의 장으로 되돌렸어요."),
     "pdf_built": ("ok", "PDF 를 만들었어요. 'PDF 미리보기'로 열어 보세요."),
     "pdf_failed": ("error", "PDF 를 만들지 못했어요. PPT 는 그대로 쓸 수 있어요 (관리자는 logs\\app.log 에서 원인을 볼 수 있어요)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없어요."),
@@ -111,7 +111,6 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),
     "fu_bulk_none": ("warn", "고른 남은 후속 조치가 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
-    "fu_undone": ("ok", "되돌렸어요."),
     "fu_mine_all": ("ok", "후속 조치를 내 할 일로 가져왔어요."),
     "fu_mine_none": ("warn", "바꿀 후속 조치가 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
@@ -151,12 +150,12 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "ai_applied_changed": ("warn", "반영했어요. 분석한 뒤에 이 칸이 다른 곳에서 바뀌었으니 값을 한 번 확인해 주세요."),
     "ai_dismissed": ("ok", "제안을 무시했어요. 값은 그대로예요."),
     "ai_stale": ("warn", "이 제안은 이미 처리됐거나 새 분석으로 바뀌었어요. 아래 최신 제안을 확인해 주세요."),
-    "ai_not_open": ("warn", "진행 중인 영업기회만 AI 로 분석해요."),
+    "ai_not_open": ("warn", "진행 중인 영업기회만 AI로 분석해요."),
     "ai_insight_started": ("ok", "AI 해석을 시작했어요. 끝나면 아래 'AI 해석' 에 나타나요."),
     "ai_insight_waiting": ("warn", "같은 기간·팀의 AI 해석이 이미 진행 중이에요."),
     "ai_review_started": ("ok", "AI 분석을 시작했어요. 끝나면 이 화면에 제안과 브리핑이 나타나요."),
     "ai_review_waiting": ("warn", "이 영업기회의 AI 분석이 이미 기다리고 있어요."),
-    "ai_no_activity": ("warn", "연결된 활동 기록이 없어 AI 가 읽을 것이 없어요. 활동 기록을 먼저 남겨 주세요."),
+    "ai_no_activity": ("warn", "연결된 활동 기록이 없어 AI가 읽을 것이 없어요. 활동 기록을 먼저 남겨 주세요."),
     "team_saved": ("ok", "팀 이름을 저장했어요."),
     "team_deleted": ("ok", "팀을 지웠어요. 그 팀 사람은 '팀 없음' 이 됐어요."),
     "field_renamed": ("ok", "분야 이름을 저장했어요."),
@@ -166,9 +165,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "field_deleted": ("ok", "분야를 지웠어요."),
     "ai_check": ("ok", "AI 점검을 시작했어요."),
     "keywords_started": ("ok", "AI 추천을 시작했어요. 끝나면 아래 카드에 나와요."),
-    "ai_off": ("error", "AI 가 꺼져 있어 시작하지 못했어요. 관리자에게 문의해 주세요. 직접 입력하고 고치는 일은 그대로 할 수 있어요."),
-    "created_ai_off": ("warn", "등록했어요. AI 가 꺼져 있어 방향 만들기는 시작하지 않았어요. AI 가 켜진 뒤 \"방향 만들기\"를 눌러 주세요."),
-    "intake_kept_ai_off": ("warn", "파일을 보관했어요. AI 가 꺼져 있어 정리는 시작하지 않았어요. AI 가 켜진 뒤 \"정리 시작\"을 눌러 주세요."),
+    "ai_off": ("error", "AI가 꺼져 있어 시작하지 못했어요. 관리자에게 문의해 주세요. 직접 입력하고 고치는 일은 그대로 할 수 있어요."),
+    "created_ai_off": ("warn", "등록했어요. AI가 꺼져 있어 방향 만들기는 시작하지 않았어요. AI가 켜진 뒤 \"방향 만들기\"를 눌러 주세요."),
+    "intake_kept_ai_off": ("warn", "파일을 보관했어요. AI가 꺼져 있어 정리는 시작하지 않았어요. AI가 켜진 뒤 \"정리 시작\"을 눌러 주세요."),
     "password_changed": ("ok", "비밀번호를 바꿨어요. 다른 곳에서 로그인한 상태는 끝났어요."),
     "weak_password": ("warn", "지금 쓰는 비밀번호가 새 규칙(8자 이상 등)에 맞지 않아요. 아래에서 새 비밀번호로 바꿔 주세요."),
     "backup_done": ("ok", "백업을 만들었어요."),
@@ -224,7 +223,7 @@ def _dept_import_notice(value: str) -> Notice | None:
     if value == "done":
         return Notice("ok", "엑셀을 가져왔어요. AI 업셀링 브리핑을 만들고 있어요.")
     if value == "done_noai":
-        return Notice("ok", "엑셀을 가져왔어요. AI 가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
+        return Notice("ok", "엑셀을 가져왔어요. AI가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
     return None
 
 
@@ -234,6 +233,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage_open": _stage_open_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
+    "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)

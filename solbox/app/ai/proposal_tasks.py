@@ -57,9 +57,9 @@ def _target_line(p: Proposal) -> str:
     else:
         lines.append("- 붙인 고객: 없음 (등록된 고객 사본을 예시로 붙이지 않았어요)")
     if p.bm_id:
-        lines.append(f"- 신규 사업 {ontology.label('bm')} 사본: `{ontology.rel_path('bm', id=p.bm_id)}` (이 제안이 시장에 내놓으려는 새 사업이에요)")
+        lines.append(f"- 신규 사업({ontology.label('bm')}) 사본: `{ontology.rel_path('bm', id=p.bm_id)}` (이 제안이 시장에 내놓으려는 새 사업이에요)")
     else:
-        lines.append(f"- 신규 사업 {ontology.label('bm')}: 지정되지 않음")
+        lines.append(f"- 신규 사업({ontology.label('bm')}): 지정되지 않음")
     return "\n".join(lines)
 
 
@@ -242,7 +242,7 @@ class CoverFact(BaseModel):
 
 
 class AISlide(BaseModel):
-    """AI 가 채우는 장. 확인을 끝낸 표시는 사용자 몫이라 여기에 없다."""
+    """AI가 채우는 장. 확인을 끝낸 표시는 사용자 몫이라 여기에 없다."""
 
     kind: str
     title: str = ""
@@ -469,7 +469,7 @@ class SkillPicks(BaseModel):
 
 
 def clean_skill_picks(picks: SkillPicks, available: list) -> list[dict]:
-    """AI 가 고른 지침을 정리한다: 목록에 있는 내용(`content`) 지침만, 중복 없이, 앞에서 `MAX_SKILLS` 개. 이유는 공백을 줄여 200자까지."""
+    """AI가 고른 지침을 정리한다: 목록에 있는 내용(`content`) 지침만, 중복 없이, 앞에서 `MAX_SKILLS` 개. 이유는 공백을 줄여 200자까지."""
     by_id = {s.id: s for s in available if s.kind == "content"}
     out: list[dict] = []
     for pick in picks.skills:
@@ -483,9 +483,9 @@ def clean_skill_picks(picks: SkillPicks, available: list) -> list[dict]:
 
 
 def _select_skills(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, runner: ClaudeRunner, settings: Settings) -> dict:
-    """구성안을 만들기 전에 이 제안에 맞는 작성 지침을 AI 가 고른다. 기록 `{"status", "items"}` 를 돌려준다.
+    """구성안을 만들기 전에 이 제안에 맞는 작성 지침을 AI가 고른다. 기록 `{"status", "items"}` 를 돌려준다.
     고르기는 덧붙이는 단계라 실패해도(`failed`) 구성안 만들기를 멈추지 않는다. 도구 없이 짧게 돈다.
-    AI 를 부르면 `run_json` 이 DB 읽기 트랜잭션을 끝내므로 호출자는 그 뒤 제안 건을 다시 읽어야 한다."""
+    AI를 부르면 `run_json` 이 DB 읽기 트랜잭션을 끝내므로 호출자는 그 뒤 제안 건을 다시 읽어야 한다."""
     if not settings.proposal_skills:
         return {"status": "off", "items": []}
     available = [s for s in skill_files.load_skills()[0] if s.kind == "content"]
@@ -566,7 +566,7 @@ HANDLERS["proposal_outline"] = _outline
 
 def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)",
                     sections: tuple[str, ...] | None = None) -> dict:
-    """구성안 초안을 두 번째 AI 가 검토해 고친다 (이야기 흐름·핵심 요약 장·결론 제목·장 종류·문구). 도구 없이 초안 글만 본다.
+    """구성안 초안을 두 번째 AI가 검토해 고친다 (이야기 흐름·핵심 요약 장·결론 제목·장 종류·문구). 도구 없이 초안 글만 본다.
     검토가 실패하거나(시간 초과·형식 오류 …) 규칙을 어기면(`proposals.accept_review`) 초안을 그대로 쓴다: 검토는 덧붙이는 단계라 작업을 실패시키지 않는다.
     결과 구성안의 `review` 에 검토 상태(`applied`·`rejected`·`failed`)와 고친 점을 적는다 (구성안 화면이 보여 준다)."""
     prompt = load_prompt(
@@ -595,7 +595,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
 
 SLIDE_MATERIALS_START, SLIDE_MATERIALS_END = "## 대상과 자료", "## 대화 내역과 추가 지시"
 SLIDE_RULES_START, SLIDE_RULES_END = "슬라이드 종류(`kind`)는", "9. 출력은"
-SLIDE_CHANGED = "AI 가 쓰는 동안 구성안이 바뀌어 이 장을 바꾸지 않았어요. 구성안 화면에서 다시 시도해 주세요."
+SLIDE_CHANGED = "AI가 쓰는 동안 구성안이 바뀌어 이 장을 바꾸지 않았어요. 구성안 화면에서 다시 시도해 주세요."
 
 
 def _cut(text: str, start: str, end: str) -> str:
@@ -610,7 +610,7 @@ def slide_prompt_parts(outline_prompt: str) -> tuple[str, str]:
 
 
 def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
-    """구성안의 장 하나를 AI 가 다시 쓴다 (작성자의 요청이 있으면 그대로). 시작할 때의 장(`base`)과 지금 장이 다르면 바꾸지 않는다.
+    """구성안의 장 하나를 AI가 다시 쓴다 (작성자의 요청이 있으면 그대로). 시작할 때의 장(`base`)과 지금 장이 다르면 바꾸지 않는다.
     바꾼 뒤에는 옛 장을 `outline["slide_undo"]` 에 남겨 "되돌리기" 를 할 수 있게 한다 (다른 저장이 있으면 `save_outline` 이 지운다)."""
     p = db.get(Proposal, input.get("proposal_id"))
     if p is None:
@@ -655,7 +655,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
-        raise ClaudeError("bad_output", "AI 가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
+        raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
     slides[index] = keep_checked(base, new)
     p.active_job_id = None
     save_outline(db, p, slides, undo={"index": index, "slide": base})

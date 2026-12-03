@@ -18,7 +18,7 @@ from app.security import require_user
 
 
 class AIOff(Exception):
-    """AI 가 꺼져 있어 작업을 시작할 수 없다. `items` 는 그때 제출된 폼의 글 칸 (이름, 값) — 쓴 글을 잃지 않게 되돌려 줄 때 쓴다."""
+    """AI가 꺼져 있어 작업을 시작할 수 없다. `items` 는 그때 제출된 폼의 글 칸 (이름, 값) — 쓴 글을 잃지 않게 되돌려 줄 때 쓴다."""
 
     def __init__(self, items: list[tuple[str, str]] | None = None):
         super().__init__()

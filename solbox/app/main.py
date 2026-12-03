@@ -144,7 +144,7 @@ def job_link(session_factory, job) -> str | None:
 
 
 def _dept_search_view(db, solution) -> dict:
-    """솔루션 상세 "AI 가 찾은 본부 건" 카드의 재료: 그 솔루션의 초안들(건·항목)과 진행 중인 역방향 작업·대기 순서."""
+    """솔루션 상세 "AI가 찾은 본부 건" 카드의 재료: 그 솔루션의 초안들(건·항목)과 진행 중인 역방향 작업·대기 순서."""
     from app import dept_opps, money
     from app.ai.queue import queue_position
 
@@ -175,7 +175,7 @@ def _my_jobs(session_factory, user) -> list[dict]:
 
 
 def ai_gate(status: dict | None, user=None) -> dict | None:
-    """AI 를 쓰는 동작 곁 안내용: 상단 줄과 같은 상태(`_ai_status`)에 더한 것. 읽지 못했으면 None.
+    """AI를 쓰는 동작 곁 안내용: 상단 줄과 같은 상태(`_ai_status`)에 더한 것. 읽지 못했으면 None.
     `blocked`: 처리기가 꺼진 "off" 일 때만 참 (버튼을 막는다). "down"(지난 AI 작업이 설치·로그인 문제로 실패)은 막지 않는다:
     성공하는 작업이 하나 나오면 저절로 풀리므로 다시 눌러 볼 수 있어야 한다. `down` 일 때 안내만 보인다.
     `reason`, `upload`: 안내 글(ontology). `admin`: 관리자면 안내에 "AI 연결 확인" 링크를 건다."""
@@ -229,7 +229,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
 
 
 def _same_screen(request: Request) -> str:
-    """AI 를 시작하지 못하고 돌려보낼 "같은 화면": 보낸 화면(Referer)의 경로, 없거나 다른 서버면 홈."""
+    """AI를 시작하지 못하고 돌려보낼 "같은 화면": 보낸 화면(Referer)의 경로, 없거나 다른 서버면 홈."""
     ref = request.headers.get("referer", "")
     parts = urlsplit(ref)
     if ref and parts.netloc == request.url.netloc and parts.path.startswith("/") and not parts.path.startswith("//"):
@@ -523,7 +523,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
-    app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI 가 찾은 본부 건" 카드
+    app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
     app.state.templates.env.filters["first_line"] = ui.first_line

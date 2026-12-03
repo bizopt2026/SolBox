@@ -234,7 +234,7 @@ ERROR_KINDS = {
     "limit": "Claude 사용 한도에 도달했어요. 잠시 뒤에 다시 시도해 주세요.",
     "network": "네트워크 연결에 문제가 있어요. 연결을 확인한 뒤 다시 시도해 주세요.",
     "timeout": "제한 시간 안에 작업이 끝나지 않았어요. 잠시 뒤에 다시 시도해 주세요.",
-    "bad_output": "AI 가 예상하지 못한 형식으로 답했어요. 다시 시도해 주세요.",
+    "bad_output": "AI가 예상하지 못한 형식으로 답했어요. 다시 시도해 주세요.",
     "restart": "서버가 다시 시작되어 작업이 중단되었어요. 다시 시도해 주세요.",
     "unknown": "알 수 없는 오류가 발생했어요. 잠시 뒤에 다시 시도해 주세요.",
 }
@@ -242,19 +242,19 @@ RESTART_ERROR_TEXT = "서버가 재시작되어 중단되었어요."  # 옛 중�
 
 # AI 작업 처리기가 꺼진 서버: 대기 중인 작업은 시작되지 않는다. 화면은 계속 다시 불러오지 않고 이 안내를 보인다.
 AI_OFF_STATUS = "AI 꺼짐"
-AI_OFF_NOTICE = "AI 가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의해 주세요."
-# AI 를 쓰는 동작 곁에 보이는 한 줄 (상단 줄의 AI 상태와 같은 값에서 정한다: main.ai_gate). 상태 코드 → (이유, 올리기에서 일어나는 일)
+AI_OFF_NOTICE = "AI가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의해 주세요."
+# AI를 쓰는 동작 곁에 보이는 한 줄 (상단 줄의 AI 상태와 같은 값에서 정한다: main.ai_gate). 상태 코드 → (이유, 올리기에서 일어나는 일)
 AI_BLOCK_REASONS = {
-    "off": "AI 가 꺼져 있어요 (관리자가 켤 수 있어요)",
+    "off": "AI가 꺼져 있어요 (관리자가 켤 수 있어요)",
     "down": "지난번 AI 작업이 Claude 를 쓰지 못해 실패했어요 (설치되지 않았거나 로그인이 필요해요)",
 }
 # 관리자에게는 "관리자가 켤 수 있어요" 대신 켜는 곳을 (6차 F17). 기능 화면에는 짧은 말 + "켜는 법" 링크만, 설정 키 안내는 관리 › 시스템에만 (6차 비평 F19)
-AI_BLOCK_REASON_ADMIN_OFF_SHORT = "AI 가 꺼져 있어요"
-AI_BLOCK_REASON_ADMIN_OFF = "AI 가 꺼져 있어요. 설정 파일(config.toml)의 ai_worker_enabled 를 true 로 바꾸고 서버를 다시 시작해 주세요"
+AI_BLOCK_REASON_ADMIN_OFF_SHORT = "AI가 꺼져 있어요"
+AI_BLOCK_REASON_ADMIN_OFF = "AI가 꺼져 있어요. 설정 파일(config.toml)의 ai_worker_enabled 를 true 로 바꾸고 서버를 다시 시작해 주세요"
 # 사용 불가("down")에서는 버튼을 막지 않는다: 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라진다.
 AI_DOWN_RETRY = "버튼은 그대로 누를 수 있어요. 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라져요."
 AI_BLOCK_UPLOAD = {
-    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. AI 가 켜진 뒤 올린 파일에서 '정리 시작'을 눌러 주세요.",
+    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. AI가 켜진 뒤 올린 파일에서 '정리 시작'을 눌러 주세요.",
     "down": "파일은 올리면 보관되고 정리를 바로 시도해요. 지난번 AI 작업이 실패했기 때문에 또 실패할 수 있어요. 실패하면 올린 파일에서 '다시 정리'를 눌러 주세요.",
 }
 
@@ -341,7 +341,7 @@ NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 �
 OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 건"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
 
 # 사업방식 (사용자 결정 2026-11-23, 베타 Y): 정확히 세 값이고 이 순서다. 하위 유형은 두지 않는다. 솔루션=가능한 방식, BM=대표 방식(하나), 영업기회·제안 건=검토하는 방식.
-# 화면 이름·한 줄 뜻·AI 에 주는 설명은 모두 이 목록 하나에서 읽는다 (다른 곳에 다시 적지 않는다).
+# 화면 이름·한 줄 뜻·AI에 주는 설명은 모두 이 목록 하나에서 읽는다 (다른 곳에 다시 적지 않는다).
 BUSINESS_TYPES = {"build": "구축형", "lease": "임대형", "invest": "투자형"}
 # 한 줄 뜻: **초안이다 (사용자가 아직 확인하지 않았다).** 고치려면 여기 이 글만 고친다. 폼·도움말·배지 툴팁·AI 프롬프트가 모두 이것을 쓴다.
 BUSINESS_TYPE_DESCRIPTIONS = {
@@ -461,19 +461,19 @@ def project_status_text(value: str | None) -> str:
 
 ORIGINS = {"manual": "직접 입력", "intake": "올리기", "import": "파일 가져오기", "research": "리서치"}  # 기록의 유래 (비어 있으면 모름)
 ORIGIN_MANUAL, ORIGIN_INTAKE, ORIGIN_RESEARCH = "manual", "intake", "research"
-# 베타 AA: 명함 파일 가져오기(`/intake/cards`)로 만든 기록. 번호(`origin_id`)는 올리기 묶음 번호라서 올리기 묶음과 이어지지만, AI 가 만들지 않았으므로
+# 베타 AA: 명함 파일 가져오기(`/intake/cards`)로 만든 기록. 번호(`origin_id`)는 올리기 묶음 번호라서 올리기 묶음과 이어지지만, AI가 만들지 않았으므로
 # "AI 생성" 표기 대상이 아니다 (`AI_GENERATED_ORIGINS` 에 넣지 않는다). 목록의 "올리기" 구분에는 함께 센다 (`_common.origin_bucket`).
 ORIGIN_IMPORT = "import"
 ORIGINS_SHOWN = (ORIGIN_INTAKE, ORIGIN_IMPORT, ORIGIN_RESEARCH)  # 목록 "유래" 칸에 이름을 보이는 유래
 ORIGINS_OF_INTAKE = (ORIGIN_INTAKE, ORIGIN_IMPORT)  # 번호가 올린 파일 번호인 유래
 ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화이트리스트). 유래가 비어 있는(모름) 기록은 "직접 입력"에 센다: 올리기·리서치는 근거가 있을 때만 채우기 때문
 
-# "AI 생성" 표기 (사용자 결정 2026-11-22): 유래가 올리기 묶음이나 리서치 보고서인 기록(= AI 가 정리·제안해 만든 기록)에만 붙인다.
+# "AI 생성" 표기 (사용자 결정 2026-11-22): 유래가 올리기 묶음이나 리서치 보고서인 기록(= AI가 정리·제안해 만든 기록)에만 붙인다.
 # 직접 입력·유래 모름은 붙이지 않는다. 유래 열이 있는 유형(솔루션·활동 기록·고객·파트너)에만 해당한다. 사람이 직접 만든 기록을 "AI 초안 받기"·"AI 정리"
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
-AI_GENERATED_HELP = "올리기로 AI 가 정리했거나 리서치 보고서에서 AI 가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
+AI_GENERATED_HELP = "올리기로 AI가 정리했거나 리서치 보고서에서 AI가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
 AI_GENERATED_ORIGINS = (ORIGIN_INTAKE, ORIGIN_RESEARCH)
 
 
@@ -483,15 +483,15 @@ def is_ai_generated(obj) -> bool:
 
 
 def ai_generated_note(obj) -> str | None:
-    """지식 사본 한 줄의 값: `예 (올리기 묶음 #3 에서 AI 가 정리)` / `예 (리서치 보고서 #5 에서 AI 가 제안)`. AI 생성이 아니면 None.
+    """지식 사본 한 줄의 값: `예 (올리기 묶음 #3 에서 AI가 정리)` / `예 (리서치 보고서 #5 에서 AI가 제안)`. AI 생성이 아니면 None.
     묶음·보고서 번호가 지워져 비었으면 번호를 뺀다."""
     if not is_ai_generated(obj):
         return None
     number = getattr(obj, "origin_id", None)
     tag = f" #{number}" if number is not None else ""
     if obj.origin_type == ORIGIN_INTAKE:
-        return f"예 (올리기 묶음{tag} 에서 AI 가 정리)"  # 지식 사본 글은 그대로 둔다 (화면 이름은 5차 개선에서 "올린 파일")
-    return f"예 ({label('research_report')}{tag} 에서 AI 가 제안)"
+        return f"예 (올리기 묶음{tag} 에서 AI가 정리)"  # 지식 사본 글은 그대로 둔다 (화면 이름은 5차 개선에서 "올린 파일")
+    return f"예 ({label('research_report')}{tag} 에서 AI가 제안)"
 
 
 # ---- 팀 업무 보고 (2026-11-25 설계: docs/superpowers/specs/2026-11-25-team-report-design.md) ----
@@ -807,7 +807,7 @@ _TYPE_LIST = [
         description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
     ),
     ObjectType(
-        "bm", "BM", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
+        "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
         description="사업 모델. 고객에 묶이지 않는 사업의 틀이에요. 사업 모델(소스)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것이에요",
@@ -824,7 +824,7 @@ _TYPE_LIST = [
         "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
-               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "붙인 고객", "bm": "신규 사업 (BM)", "business_types": "검토 사업방식"},
+               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "붙인 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식"},
         description="특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
     ObjectType(
@@ -858,7 +858,7 @@ _TYPE_LIST = [
         "workspace_file", "공간 자료", "부속", "WorkspaceFile", "workspace_files",
         mirror_path="workspaces/{owner}/{owner_id}/files/{id}-{name}.md", mirror_dir_format="workspaces/{owner}/{owner_id}/files/",
         props={"original_name": "파일 이름", "extract_status": "글 추출 상태", "size": "크기"},
-        description="사업 방향·과제 공간에 올린 파일. 글을 뽑아 두어 AI 가 읽을 수 있어요",
+        description="사업 방향·과제 공간에 올린 파일. 글을 뽑아 두어 AI가 읽을 수 있어요",
     ),
     ObjectType("report_item", "보고 계획 항목", "부속", "ReportPlanItem", "report_plan_items", parent=("report", "report_id"),
                props={"task": "할 일", "owner": "담당", "due": "기한", "result": "결과"}),
@@ -867,7 +867,7 @@ _TYPE_LIST = [
         mirror_path="solutions/{solution_id}/files/{id}-{name}.md", mirror_dir_format="solutions/{solution_id}/files/",
         parent=("solution", "solution_id"),
         props={"original_name": "파일 이름", "kind": "자료 종류", "extract_status": "글 추출 상태", "size": "크기"},
-        description="솔루션에 붙여 올린 소개·스펙·관련 파일. 글을 뽑아 두어 AI 가 읽을 수 있어요",
+        description="솔루션에 붙여 올린 소개·스펙·관련 파일. 글을 뽑아 두어 AI가 읽을 수 있어요",
     ),
     ObjectType("solution_field", "솔루션 분야", "부속", "SolutionField", "solution_fields", "/admin/solution-fields",
                props={"name": "이름", "sort_order": "순서", "active": "사용 여부", "solutions": "솔루션"},
@@ -1104,7 +1104,7 @@ def activity_link_fields() -> list[tuple[str, str, str]]:
     return [(code, TYPES[code].label, f"{code}_ids") for code in ACTIVITY_LINKS]
 
 
-# 활동 기록 화면에서만 직접 고르는 연결 (AI 가 언급하지 않고, 이름만으로 새로 만들지도 않는다): 유형 -> Activity 관계 이름
+# 활동 기록 화면에서만 직접 고르는 연결 (AI가 언급하지 않고, 이름만으로 새로 만들지도 않는다): 유형 -> Activity 관계 이름
 ACTIVITY_MANUAL_LINKS = {"opportunity": "opportunities", "dept_opportunity": "dept_opportunities"}
 
 
@@ -1120,7 +1120,7 @@ ACTIVITY_PREFILL = {"customer_id": "customer", "partner_id": "partner", "project
 
 # 이름만으로 새로 만들 수 있는 대상 (활동 기록 저장·올리기): 관계 이름 -> 유형
 ACTIVITY_NEW_TYPES = {"solutions": "solution", "customers": "customer", "partners": "partner"}
-# AI 가 본문에서 언급하는 이름의 묶음 키 (Mentions) -> 유형. 옛 키 "businesses" 는 읽을 때 "projects" 로 받는다.
+# AI가 본문에서 언급하는 이름의 묶음 키 (Mentions) -> 유형. 옛 키 "businesses" 는 읽을 때 "projects" 로 받는다.
 MENTION_KEYS = {"solutions": "solution", "customers": "customer", "projects": "project", "partners": "partner"}
 MENTION_ALIASES = {"businesses": "projects"}
 # 이미 등록된 파트너·고객의 연락처에 덧붙일 수 있는 대상
@@ -1258,7 +1258,7 @@ RELATIONS: tuple[Relation, ...] = (
     _r("R34", "고객을 붙인다", "proposal", "customer", "N:M", "link", "proposal_customers",
        "다수 고객 제안에만. 선택(0..n). 예시로 읽을 고객이다. 고객을 지우면 붙임만 풀린다"),
     _r("R35", "신규 사업으로 삼는다", "proposal", "bm", "N:1", "fk", "proposals.bm_id",
-       "다수 고객 제안에만. 선택이지만 화면에서 눈에 띄게 보인다. 후보 솔루션은 그 BM 의 솔루션이 앞선다"),
+       "다수 고객 제안에만. 선택이지만 화면에서 눈에 띄게 보인다. 후보 솔루션은 그 사업 모델의 솔루션이 앞선다"),
     # 베타 AD: 솔루션 분야 (2026-11-24 결정). 분야 목록은 관리자가 고치는 데이터다
     _r("R36", "묶는다", "solution_field", "solution", "1:N", "fk", "solutions.field_id",
        "선택 (비면 분야 미지정). 분야를 지울 수 있는 것은 쓰는 솔루션이 없을 때뿐이고, 사용을 끈 분야는 새로 고를 수 없지만 붙은 솔루션은 그대로 가진다"),
@@ -1311,8 +1311,8 @@ UNTRAVERSED = {
     "R54": "R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다",
 }
 # 화면의 "연결된 것" 에는 보이지만 지식 사본의 "## 연결" 에는 적지 않는 관계와 그 이유 (knowledge.CARD_EXCLUDE 가 읽는다)
-UNMIRRORED = {key: "업무 보고는 사본을 만들지 않는다 (팀 내부 보고라 AI 가 읽는 지식 폴더에 넣지 않는다)" for key in ("R37", "R38", "R39", "R40")}
-UNMIRRORED.update({key: "다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다" for key in ("R56", "R57", "R58")})
+UNMIRRORED = {key: "업무 보고는 사본을 만들지 않는다 (팀 내부 보고라 AI가 읽는 지식 폴더에 넣지 않는다)" for key in ("R37", "R38", "R39", "R40")}
+UNMIRRORED.update({key: "다른 부서 영업 데이터라 AI가 읽는 지식 폴더에 넣지 않는다" for key in ("R56", "R57", "R58")})
 # 연결 목록에 올리지 않는 관계 (모든 대상에 붙어 소음이 된다). 따라가기(path_query)는 된다.
 QUIET_RELATIONS = {"R24": "작성자는 모든 핵심 대상에 붙어 연결 목록에 올리지 않는다"}
 
@@ -1364,7 +1364,7 @@ for _key, _pairs in {
     "R32": {("opportunity", "bm"): "사업 모델", ("bm", "opportunity"): "이 사업 모델로 진행하는 영업기회"},
     "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "사업 모델"},
     "R34": {("proposal", "customer"): "붙인 고객", ("customer", "proposal"): "붙은 다수 고객 제안 건"},
-    "R35": {("proposal", "bm"): "신규 사업 (BM)", ("bm", "proposal"): "신규 사업으로 삼은 다수 고객 제안 건"},
+    "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 다수 고객 제안 건"},
     "R37": {("report", "report_item"): "계획 항목", ("report_item", "report"): "세운 업무 보고"},
     "R38": {("report_item", "customer"): "고객", ("customer", "report_item"): "업무 보고 계획"},
     "R39": {("report_item", "opportunity"): "영업기회", ("opportunity", "report_item"): "업무 보고 계획"},
@@ -1735,7 +1735,7 @@ OPPORTUNITY_RULES = {
     "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",
     "convert": "프로젝트로 전환: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
     "delete": "삭제하면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
-    "bm_delete": "프로젝트·영업기회가 따르거나 다수 고객 제안 건이 신규 사업으로 삼은 BM 은 삭제할 수 없어요",
+    "bm_delete": "프로젝트·영업기회가 따르거나 다수 고객 제안 건이 신규 사업으로 삼은 사업 모델은 삭제할 수 없어요",
 }
 
 
@@ -1743,7 +1743,7 @@ REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워져요
 # ---- 삭제 확인 화면의 "지우면 이렇게 돼요" (각 삭제 라우터의 규칙을 그대로 옮겨 적은 것. 확인 화면 `routers/confirm.py` 가 읽는다) ----
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "solution": ("올린 자료 파일과 지식 사본, 발굴 단계 이력이 함께 지워져요.",
-                 "이 솔루션이 적힌 활동 기록·BM·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
+                 "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
     "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워져요.",
                 "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
                 "활동 기록과의 연결이 풀려요."),
@@ -1759,7 +1759,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남아요.",
                  "연결된 솔루션·고객·파트너·프로젝트는 남아요.",
                  "이 기록을 만든 올린 원본 파일은 남아요."),
-    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(붙인 고객)·신규 사업(BM)·솔루션 기록은 남아요."),
+    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(붙인 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
     "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
@@ -1783,17 +1783,17 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
 # 지우기 확인 화면의 "연결이 끊겨요" 건수: 유형 -> (끊기는 연결 [(보이는 이름, 관계 키, 도착 유형)], 함께 지워지는 줄 [(이름, 관계 키, 도착 유형)],
 # 제안 건 안에 들어 있는 경우의 문장 [(관계 키, 문장 틀 "{n}")]). 건수는 relations.link_counts 로 센다 (지우는 규칙은 바꾸지 않고 알려 주기만 한다).
 DELETE_IMPACT: dict[str, dict] = {
-    "solution": {"cut": (("영업기회", "R28", "opportunity"), ("BM", "R33", "bm"), ("활동 기록", "R4", "activity")),
+    "solution": {"cut": (("영업기회", "R28", "opportunity"), ("사업 모델", "R33", "bm"), ("활동 기록", "R4", "activity")),
                  "inside": (("R14", "제안 건 {n}건의 방향에 이 솔루션이 들어 있어요."),)},
     "partner": {"cut": (("솔루션의 파트너 칸", "R1", "solution"), ("활동 기록", "R7", "activity"), ("같은 회사 고객", "R25", "customer")),
                 "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없어요" 뒤에 "담당자가 함께 지워져요"가 나왔다)
     "customer": {"cut": (("활동 기록", "R5", "activity"), ("고객 니즈", "R10", "customer_need"), ("같은 회사 파트너", "R25", "partner"),
                          ("다수 고객 제안 건", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
                  "gone": (("담당자", "R50", "contact"),)},
-    "project": {"cut": (("영업기회", "R30", "opportunity"), ("활동 기록", "R6", "activity"), ("제안 건", "R13", "proposal"), ("BM", "R31", "bm"), ("업무 보고 계획 항목", "R40", "report_item"))},
+    "project": {"cut": (("영업기회", "R30", "opportunity"), ("활동 기록", "R6", "activity"), ("제안 건", "R13", "proposal"), ("사업 모델", "R31", "bm"), ("업무 보고 계획 항목", "R40", "report_item"))},
     "bm": {"cut": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("과제", "R55", "initiative"))},
     "opportunity": {"cut": (("고객 니즈", "R26", "customer_need"), ("제안 건", "R29", "proposal"), ("프로젝트", "R30", "project"),
-                            ("활동 기록", "R6", "activity"), ("솔루션", "R28", "solution"), ("BM", "R32", "bm"), ("업무 보고 계획 항목", "R39", "report_item"))},
+                            ("활동 기록", "R6", "activity"), ("솔루션", "R28", "solution"), ("사업 모델", "R32", "bm"), ("업무 보고 계획 항목", "R39", "report_item"))},
     "activity": {"cut": (("솔루션", "R4", "solution"), ("고객", "R5", "customer"), ("파트너", "R7", "partner"), ("프로젝트", "R6", "project"), ("영업기회", "R6", "opportunity"),
                          ("고객 니즈 (손댄 줄은 남음)", "R9", "customer_need")),
                  "gone": (("후속 조치", "R8", "follow_up"),)},
@@ -1801,7 +1801,7 @@ DELETE_IMPACT: dict[str, dict] = {
     "initiative": {"cut": (("솔루션", "R42", "solution"), ("파트너", "R43", "partner"), ("고객", "R44", "customer"), ("영업기회", "R45", "opportunity"),
                            ("프로젝트", "R46", "project"), ("신규 사업", "R55", "bm")), "gone": (("자료", "R48", "workspace_file"),)},
     "proposal": {"cut": (("고객", "R12", "customer"), ("붙인 고객", "R34", "customer"), ("프로젝트", "R13", "project"), ("영업기회", "R29", "opportunity"),
-                         ("신규 사업(BM)", "R35", "bm"), ("솔루션", "R14", "solution"))},
+                         ("신규 사업(사업 모델)", "R35", "bm"), ("솔루션", "R14", "solution"))},
 }
 
 

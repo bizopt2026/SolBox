@@ -1,6 +1,6 @@
 """베타 AD: 솔루션 분야 (사용자 결정 2026-11-24).
 분야는 관리자가 고치는 목록(표 `solution_fields`)이고 솔루션은 분야를 하나 가질 수 있다(`solutions.field_id`). 목록은 분야·발굴 단계·사업방식·파트너로 묶어 볼 수 있다.
-AI 는 분야를 제안만 하고 저장하지 않는다."""
+AI는 분야를 제안만 하고 저장하지 않는다."""
 import json
 import re
 
@@ -307,7 +307,7 @@ def test_solution_draft_suggests_active_field_name_only(app, admin_client, user_
     _run(app, settings)
     page = user_client.get(url).text
     fid = _fid(db, "신재생·발전")
-    assert f'<option value="{fid}" selected>신재생·발전</option>' in page and "AI 가 이 분야를 제안했어요" in page
+    assert f'<option value="{fid}" selected>신재생·발전</option>' in page and "AI가 이 분야를 제안했어요" in page
     prompt = fake_claude.calls()[0]["stdin"]
     assert all(f"- {n}" in prompt for n in SEED) and "field" in prompt
     db.expire_all()

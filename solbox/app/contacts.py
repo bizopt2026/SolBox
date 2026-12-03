@@ -1,7 +1,7 @@
 """담당자(사람) 규칙 한 곳 (영업 D 단계).
 - 같은 사람 판단 `find_same`: 같은 회사 안에서 휴대폰 숫자가 같거나 이메일(소문자)이 같으면 같은 사람.
   새 사람에 휴대폰·이메일이 둘 다 없으면 이름(공백 무시)이 같은 담당자를 같은 사람으로 본다.
-- 연락처 글 나누기 파서 `parse_line`·`parse_text`: AI 를 쓰지 않는다 (개인 정보). 이메일·전화는 정규식,
+- 연락처 글 나누기 파서 `parse_line`·`parse_text`: AI를 쓰지 않는다 (개인 정보). 이메일·전화는 정규식,
   끝의 `(…)` 출처 꼬리는 메모, 남은 글의 첫 낱말이 한글 2~4자 또는 영문 이름이면 이름, 나머지는 직함.
 - `split_rows`: 회사의 연락처 글을 후보 줄로 (이미 있는 담당자·이름 없는 줄은 처음부터 "넣지 않음")."""
 from __future__ import annotations
@@ -199,7 +199,7 @@ def split_for_new_company(text: str) -> tuple[list[dict], str]:
 # ---- 회의 참석자 맞추기 (담당자 관리 부담 줄이기 ①, 2026-11-27) ----
 
 def attendee_list(raw) -> list[dict]:
-    """AI 의 `attendees` (글 또는 {name, title, company, internal}) → [{"name", "title", "company", "internal"}]. 이름이 없는 것은 버린다."""
+    """AI의 `attendees` (글 또는 {name, title, company, internal}) → [{"name", "title", "company", "internal"}]. 이름이 없는 것은 버린다."""
     out = []
     for x in raw or []:
         if isinstance(x, str):

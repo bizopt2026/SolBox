@@ -832,7 +832,7 @@ class Intake(Stamped, Base):
     error: Mapped[str] = mapped_column(Text, default="")
     applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     apply_token: Mapped[str | None] = mapped_column(String, nullable=True)  # 저장 중(applying)인 선점의 정체. 그 선점만 저장을 끝내거나 풀 수 있다
-    source: Mapped[str] = mapped_column(String, default="", server_default="")  # "" = 파일을 올려 AI 가 정리 / "cards" = 명함 파일 가져오기(파서가 정리안을 만들고 AI 를 쓰지 않는다, 베타 AA)
+    source: Mapped[str] = mapped_column(String, default="", server_default="")  # "" = 파일을 올려 AI가 정리 / "cards" = 명함 파일 가져오기(파서가 정리안을 만들고 AI를 쓰지 않는다, 베타 AA)
 
     files: Mapped[list["IntakeFile"]] = relationship(
         back_populates="intake", cascade="all, delete-orphan", order_by="IntakeFile.id"
@@ -938,7 +938,7 @@ class Report(Stamped, Base):
     chat_from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 이 번호 이하의 대화는 지금 계획의 것이 아니다
     file_names: Mapped[dict] = mapped_column(JSON, default=dict)  # 형식 -> 마지막으로 만든 파일 이름
     files_built_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    plan_draft: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # AI 가 낸 계획 초안 (사용자가 "이 초안 쓰기"를 눌러야 항목에 반영)
+    plan_draft: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # AI가 낸 계획 초안 (사용자가 "이 초안 쓰기"를 눌러야 항목에 반영)
     direction: Mapped[str] = mapped_column(Text, default="")  # 계획 방향 한 줄
 
     messages: Mapped[list[ReportMessage]] = relationship(
@@ -1077,7 +1077,7 @@ class Strategy(Stamped, Base):
     title: Mapped[str] = mapped_column(String)
     body: Mapped[str] = mapped_column(Text, default="")  # 배경·목표
     consensus: Mapped[str] = mapped_column(Text, default="", active_history=True)  # 합의 내용 (바뀌면 이력)
-    instructions: Mapped[str] = mapped_column(Text, default="")  # 이 공간 대화에서 AI 가 지킬 것
+    instructions: Mapped[str] = mapped_column(Text, default="")  # 이 공간 대화에서 AI가 지킬 것
     period_start: Mapped[date | None] = mapped_column(Date, nullable=True)
     period_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String, default=ontology.STRATEGY_STATUS_DEFAULT, active_history=True)  # ontology.STRATEGY_STATUSES
@@ -1199,7 +1199,7 @@ class AIMessage(Base):
 
 
 class AlignmentNote(Base):
-    """정렬 점검 한 번 (AI 코워크 ③): 기록 하나가 합의된 사업 방향과 맞는지 AI 가 근거와 함께 판단한 것. 대상마다 최신 줄만 화면에 쓴다."""
+    """정렬 점검 한 번 (AI 코워크 ③): 기록 하나가 합의된 사업 방향과 맞는지 AI가 근거와 함께 판단한 것. 대상마다 최신 줄만 화면에 쓴다."""
 
     __tablename__ = "alignment_notes"
     __table_args__ = (Index("ix_alignment_notes_target", "target_type", "target_id"),)

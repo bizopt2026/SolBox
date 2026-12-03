@@ -3,7 +3,7 @@
 - 분야는 코드 목록이 아니라 데이터다: 표 `solution_fields` (이름 유일, 순서, 사용 여부). 관리자만 더하고 고치고 순서를 바꾸고 끄고 지운다 (`routers/solution_fields.py`).
 - 솔루션은 분야를 하나 가질 수 있다 (열 `solutions.field_id`, 선택). 비면 "분야 미지정".
 - 처음 표가 만들어질 때 `ontology.SOLUTION_FIELD_SEED` 를 이 순서로 한 번만 채운다 (`seed_once`: 설정 표시 `solution_fields_seeded`). 관리자가 지운 값은 다시 넣지 않는다.
-- AI 는 제안만 하고 저장하지 않는다: 프롬프트에 사용 중인 분야 이름 목록을 주고, 돌아온 이름을 사용 중인 분야에서 찾아 번호로 바꾼다 (모르는 이름은 버린다).
+- AI는 제안만 하고 저장하지 않는다: 프롬프트에 사용 중인 분야 이름 목록을 주고, 돌아온 이름을 사용 중인 분야에서 찾아 번호로 바꾼다 (모르는 이름은 버린다).
 - 묶어 보기(솔루션 목록)의 묶음 만들기·순서는 `build_groups`.
 """
 from __future__ import annotations
@@ -169,7 +169,7 @@ def prompt_names(db: Session) -> str:
 
 
 def suggest_id(db: Session, raw: Any) -> int | None:
-    """AI 가 돌려준 분야 이름 -> 사용 중인 분야의 번호 (이름이 정확히 같을 때만, 공백·대소문자 무시). 모르는 이름·글이 아닌 값·빈 값은 None."""
+    """AI가 돌려준 분야 이름 -> 사용 중인 분야의 번호 (이름이 정확히 같을 때만, 공백·대소문자 무시). 모르는 이름·글이 아닌 값·빈 값은 None."""
     if not isinstance(raw, str):
         return None
     key = clean_name(raw).casefold()

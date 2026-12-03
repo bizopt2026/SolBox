@@ -29,7 +29,7 @@
         {% for code, name in ont.BUSINESS_TYPES.items() %}
         <div class="bt-opt">
           <label class="check"><input type="checkbox" name="{{ k }}__business_types" value="{{ code }}"{% if code in v.business_types %} checked{% endif %}> <b>{{ name }}</b>{% if code in v.business_type_why %} <span class="badge tone-violet" data-code="ai_suggest">AI 제안</span>{% endif %} <span class="muted bt-desc">{{ ont.BUSINESS_TYPE_DESCRIPTIONS[code] }}</span></label>
-          {% if v.business_type_why.get(code) %}<p class="muted bt-why">AI 가 본 이유: {{ v.business_type_why[code] }}</p>{% endif %}
+          {% if v.business_type_why.get(code) %}<p class="muted bt-why">AI가 본 이유: {{ v.business_type_why[code] }}</p>{% endif %}
         </div>
         {% endfor %}
       </fieldset>

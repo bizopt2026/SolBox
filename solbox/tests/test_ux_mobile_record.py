@@ -100,7 +100,7 @@ def _bar(page):
 def test_new_activity_page_has_one_notice_and_three_buttons(user_client, worker_on):
     page = user_client.get("/activities/new").text
     body = page.split('id="main"', 1)[1]
-    assert 'class="notice' not in body, "AI 가 되면 노란 안내가 없다"
+    assert 'class="notice' not in body, "AI가 되면 노란 안내가 없다"
     alt = body.split('class="memo-alt help"', 1)[1].split("</p>", 1)[0]
     assert 'href="/intake/new"' in alt and 'href="/activities/new?manual=1"' in alt
     bar = _bar(page)

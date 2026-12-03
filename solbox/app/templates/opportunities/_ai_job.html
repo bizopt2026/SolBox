@@ -6,7 +6,7 @@
   {% elif job.status == "pending" %}
   <p><span class="pulse" aria-hidden="true"></span><b>AI 분석이 차례를 기다리고 있어요.</b>{% set ahead = queue_ahead(job, 5) %}{% if ahead.lines %} <span class="muted">앞: {{ ahead.lines | join(", ") }}</span>{% endif %}</p>
   {% else %}
-  <p><span class="pulse" aria-hidden="true"></span><b>AI 가 활동 기록 {{ opp.activities | length }}건을 읽고 있어요.</b> <span class="muted">{{ wait_detail(job) }}</span></p>
+  <p><span class="pulse" aria-hidden="true"></span><b>AI가 활동 기록 {{ opp.activities | length }}건을 읽고 있어요.</b> <span class="muted">{{ wait_detail(job) }}</span></p>
   {% endif %}
   <p class="muted job-box-note">이 쪽을 닫아도 계속돼요. 끝나면 이 자리에 제안과 브리핑이 나타나요.</p>
 </div>

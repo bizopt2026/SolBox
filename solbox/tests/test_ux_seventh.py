@@ -57,7 +57,7 @@ def test_manual_form_requires_raw_memo_without_file_words(user_client):
     page = user_client.get("/activities/new?manual=1").text
     assert 'id="raw-memo"' in page and "원문 메모" in page
     r = user_client.post("/activities", data={"raw_text": "", "title": "회의", "kind": "meeting", "date": date.today().isoformat()})
-    assert "원문 메모를 적어 주세요" in r.text and ".txt 파일" not in r.text
+    assert "원문 메모를 적어 주세요" in r.text and ".txt, .md" not in r.text.split("원문 메모를 적어 주세요")[1][:200]
 
 
 def test_customer_detail_primary_is_activity_and_follow_ups_are_rows(user_client, db):

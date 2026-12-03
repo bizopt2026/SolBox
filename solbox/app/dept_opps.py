@@ -441,7 +441,7 @@ NO_SOLUTIONS = "추천할 솔루션이 없어요 (보류가 아닌 솔루션이 
 
 
 def solution_material(db: Session) -> list[Solution]:
-    """AI 에 보낼 솔루션: 보류가 아닌 것 최대 80개, 최근 고친 순."""
+    """AI에 보낼 솔루션: 보류가 아닌 것 최대 80개, 최근 고친 순."""
     stmt = select(Solution).where(Solution.stage != ontology.STAGE_HOLD)
     return list(db.scalars(stmt.order_by(Solution.updated_at.desc(), Solution.id.desc()).limit(MATERIAL_MAX)))
 
@@ -515,7 +515,7 @@ def clean_suggestions(db: Session, raw: list, *, opp_ids: set[int], solution_ids
 
 
 def set_suggestions(opp: DeptOpportunity, items: list[dict], now: datetime) -> None:
-    """초안을 통째로 바꾼다 (새 list 대입) + AI 가 확인한 때."""
+    """초안을 통째로 바꾼다 (새 list 대입) + AI가 확인한 때."""
     opp.ai_suggestions = [dict(x) for x in items]
     opp.ai_checked_at = now
 
@@ -611,7 +611,7 @@ NO_DEPT_OPPS = "찾아볼 본부 영업기회가 없어요 (영업중이고 엑�
 
 
 def reverse_material(db: Session, solution_id: int) -> list[DeptOpportunity]:
-    """AI 에 보낼 영업기회: 영업중·엑셀에 있음·이 솔루션이 아직 후보가 아닌 건, 금액 큰 순(빈 금액은 뒤) 최대 600건."""
+    """AI에 보낼 영업기회: 영업중·엑셀에 있음·이 솔루션이 아직 후보가 아닌 건, 금액 큰 순(빈 금액은 뒤) 최대 600건."""
     D = DeptOpportunity
     stmt = select(D).where(
         D.status_bucket == "open", D.active.is_(True),
@@ -746,7 +746,7 @@ def briefing_text(rows) -> str:
 
 def start_briefing(db: Session, imp: DeptOpportunityImport, user_id: int | None) -> AIJob | None:
     """브리핑 작업을 넣고 가져오기에 작업 번호를 적는다 (처리기는 이 번호가 그대로일 때만 결과를 쓴다). 이전 결과는 비운다.
-    AI 가 꺼져 있거나(요청 세션의 `ai_off`) 재료(바뀐 건·솔루션)가 없으면 작업 없이 None."""
+    AI가 꺼져 있거나(요청 세션의 `ai_off`) 재료(바뀐 건·솔루션)가 없으면 작업 없이 None."""
     if db.info.get("ai_off") or not briefing_material(db, imp) or not solution_material(db):
         return None
     job = AIJob(kind=BRIEFING_KIND, input={"import_id": imp.id}, requester_id=user_id, priority=0, status="pending")
@@ -833,7 +833,7 @@ THEME_KEYWORDS_MAX = 5
 THEME_REPS = 3  # 카드의 대표 건 수
 THEME_RUNS_SHOWN = 10
 NO_THEME_MATERIAL = "테마를 찾을 건이 없어요 (영업중이고 엑셀에 있는 건이 하나도 없어요)."
-NO_THEMES = "AI 가 쓸 수 있는 테마를 내지 못했어요."
+NO_THEMES = "AI가 쓸 수 있는 테마를 내지 못했어요."
 
 
 def _open_active():
@@ -842,7 +842,7 @@ def _open_active():
 
 
 def theme_material(db: Session) -> tuple[list[DeptOpportunity], int]:
-    """AI 에 보낼 영업기회: 영업중·엑셀에 있음, 금액 큰 순(빈 금액은 뒤) 최대 800건. 둘째 값은 상한 때문에 빠진 건수."""
+    """AI에 보낼 영업기회: 영업중·엑셀에 있음, 금액 큰 순(빈 금액은 뒤) 최대 800건. 둘째 값은 상한 때문에 빠진 건수."""
     D = DeptOpportunity
     total = db.scalar(select(func.count()).select_from(D).where(*_open_active())) or 0
     rows = list(db.scalars(select(D).where(*_open_active()).order_by(D.amount.is_(None), D.amount.desc(), D.id).limit(THEME_MATERIAL_MAX)))
@@ -850,7 +850,7 @@ def theme_material(db: Session) -> tuple[list[DeptOpportunity], int]:
 
 
 def active_topic_names(db: Session) -> str:
-    """사용 중인 리서치 주제 이름 (AI 가 같은 걸 키워드로 또 내지 않게). 없으면 "(없음)"."""
+    """사용 중인 리서치 주제 이름 (AI가 같은 걸 키워드로 또 내지 않게). 없으면 "(없음)"."""
     names = []
     for n in db.scalars(select(ResearchTopic.name).where(ResearchTopic.is_active.is_(True)).order_by(ResearchTopic.id)):
         n = _line(n, 60)

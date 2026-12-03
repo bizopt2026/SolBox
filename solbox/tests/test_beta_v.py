@@ -119,7 +119,7 @@ def test_v2_ai_off_disabled_button_and_refused_post(app, admin_client, db):
     card = html.split('id="kw-card"')[1].split("</section>")[0]
     assert "AI 추천 받기" in card and "disabled" in card and 'aria-describedby="ai-note-run"' in card
     assert html.count('class="notice ai-down"') == 1 and 'id="ai-note-run"' in html  # 한 화면에 꺼짐 줄은 하나 (조사 실행 카드의 줄을 같이 쓴다)
-    assert "AI 가 꺼져 있어" in html
+    assert "AI가 꺼져 있어" in html
     r = admin_client.post("/admin/research/keywords", follow_redirects=False)
     assert r.status_code == 303 and "notice=ai_off" in r.headers["location"]
     assert db.query(AIJob).count() == 0

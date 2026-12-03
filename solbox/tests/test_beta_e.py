@@ -167,7 +167,7 @@ def test_full_proposal_page_shows_stalled_notice_when_off(app, admin_client, db,
     p.active_job_id = job.id
     db.commit()
     page = admin_client.get(f"/proposals/{p.id}").text  # 처리기 꺼짐(시험 서버 기본)
-    assert "AI 가 꺼져 있어 작업이 시작되지 않아요" in page
+    assert "AI가 꺼져 있어 작업이 시작되지 않아요" in page
 
 
 # ---- E5 서버가 AI 시작을 모두 거절한다 (꺼짐) ----
@@ -267,7 +267,7 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
     for route, url in paths.items():
         r = admin_client.post(url, data={"message": "x", "raw_text": "메모"}, headers={"referer": "http://testserver/proposals/1"}, follow_redirects=False)
         if route in ("/activities/draft", "/proposals/{proposal_id}/chat", "/reports/{report_id}/chat", "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages"):  # 베타 F: 쓴 글이 있는 라우트는 글을 채운 같은 폼을 돌려준다 (test_beta_f)
-            assert r.status_code == 409 and "AI 가 꺼져 있어" in r.text, (route, r.status_code)
+            assert r.status_code == 409 and "AI가 꺼져 있어" in r.text, (route, r.status_code)
             continue
         assert r.status_code == 303, (route, r.status_code)
         assert r.headers["location"].startswith("/proposals/1?notice=ai_off&nt="), (route, r.headers["location"])
@@ -282,7 +282,7 @@ def test_refusal_goes_back_to_same_screen_and_htmx_gets_header(app, admin_client
     r = admin_client.post("/jobs/1/retry", headers={"referer": "http://evil.example/x"}, follow_redirects=False)
     assert r.headers["location"].startswith("/?notice=ai_off")
     page = admin_client.get(r.headers["location"]).text
-    assert "AI 가 꺼져 있어 시작하지 못했어요" in page
+    assert "AI가 꺼져 있어 시작하지 못했어요" in page
 
 
 @pytest.mark.ai_gate
@@ -329,7 +329,7 @@ def test_off_disables_every_ai_control_on_screens(app, admin_client, db, setting
     p.active_job_id = failed.id
     db.commit()
     page = admin_client.get(f"/proposals/{p.id}").text
-    # AI 를 시작하는 폼 안의 모든 제출 버튼이 막혀 있다 (제안서 만들기 deck 은 AI 가 아니다)
+    # AI를 시작하는 폼 안의 모든 제출 버튼이 막혀 있다 (제안서 만들기 deck 은 AI가 아니다)
     for form in re.findall(r'<form[^>]*action="/proposals/\d+/(?:directions|chat|chat/retry|outline)"[^>]*>.*?</form>', page, re.S):
         for btn in re.findall(r"<button[^>]*>", form):
             assert "disabled" in btn, btn
@@ -419,7 +419,7 @@ AUTHOR_LINES = [  # 옮긴다 (이전 묶음의 목록 + 새 목록)
 ]
 CUSTOMER_LINES = [  # 고객에게 보이는 줄로 둔다
     "많은 관심 바라요", "긍정적인 검토 부탁드리며 연락 바라요.", "설치·교육 함께 포함", "보안 인증은 반드시 필요한 항목으로 기본 포함",
-    "매월 보고서로 성과를 확인할 것", "24시간 장애 대응 요망", "AI 가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력",
+    "매월 보고서로 성과를 확인할 것", "24시간 장애 대응 요망", "AI가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력",
     "월간 운영 보고서를 제시", "기존 시스템의 한계를 보완", "계약서에 책임 범위를 명시", "○○시청 도입 사례", "구축 후 3개월간 개선 방안을 제시.",
     "단계별 로드맵 제시", "현장 사진을 삽입", "견적을 제시해요", "지금 바로 문의해 주세요", "반드시 지켜야 할 3가지 약속",
     "도입 효과를 확인할 수 있어요", "총액은 1억원이며 견적 유효기간은 30일이에요", "문의 주세요", "제안서 작성 일정", "필요한 자원을 확인해요",

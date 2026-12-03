@@ -29,7 +29,7 @@ def test_error_field_points_at_the_field_the_message_is_about():
     assert ui.error_field("존재하지 않는 파트너예요.") == "partner_id"
     assert ui.error_field("알 수 없는 단계예요.") == "stage"
     assert ui.error_field(f"존재하지 않는 {ontology.label('bm')}입니다.") == "bm_id"
-    assert ui.error_field("메모를 쓰거나 .txt 파일을 골라 주세요.") == "raw_text"
+    assert ui.error_field("메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요.") == "raw_text"
     assert ui.error_field("") is None and ui.error_field(None) is None
     assert ui.error_field("알 수 없는 문제") is None
 

@@ -41,9 +41,9 @@
     {% if solution.stage != ontology.STAGE_HOLD %}
     {# AI ②: 이 솔루션을 붙일 만한 본부 영업기회 초안 (반영·버리기는 본부 영업기회 상세와 같은 경로) #}
     {% set dv = dept_search_view(solution) %}{% set aig = ai_gate() %}{% set job = dv.job %}
-    {% set dept_off = aig and aig.blocked and not dv.drafts and not job %}{# AI 가 꺼졌고 초안도 없으면 카드 대신 본문 아래 흐린 한 줄 (5차 F5) #}
+    {% set dept_off = aig and aig.blocked and not dv.drafts and not job %}{# AI가 꺼졌고 초안도 없으면 카드 대신 본문 아래 흐린 한 줄 (5차 F5) #}
     {% if not dept_off %}<section class="card stack" id="dept-ai" aria-labelledby="h-dept-ai">
-      <div class="card-head"><h2 id="h-dept-ai">AI 가 찾은 본부 건{% if dv.drafts %} <span class="count">{{ dv.drafts | length }}</span>{% endif %}</h2>
+      <div class="card-head"><h2 id="h-dept-ai">AI가 찾은 본부 건{% if dv.drafts %} <span class="count">{{ dv.drafts | length }}</span>{% endif %}</h2>
         <form method="post" action="/solutions/{{ solution.id }}/dept-search" class="head-actions"><button type="submit" class="small"{% if job %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-search-note") }}{% endif %}>본부 건 찾기</button></form></div>
       {% call ai_note(aig, id="dept-search-note") %}본부 영업기회 상세에서 후보를 직접 붙일 수도 있어요.{% endcall %}
       {% if job %}
@@ -64,7 +64,7 @@
         </li>
         {% endfor %}
       </ul>
-      {% elif not job %}<p class="muted">아직 찾은 본부 건이 없어요. {% if aig and aig.blocked %}AI 가 켜지면 "본부 건 찾기"로 찾을 수 있어요.{% else %}"본부 건 찾기"를 눌러 보세요.{% endif %}</p>{% endif %}
+      {% elif not job %}<p class="muted">아직 찾은 본부 건이 없어요. {% if aig and aig.blocked %}AI가 켜지면 "본부 건 찾기"로 찾을 수 있어요.{% else %}"본부 건 찾기"를 눌러 보세요.{% endif %}</p>{% endif %}
     </section>{% endif %}
     {% endif %}
     {{ main_cards(main) }}
@@ -73,7 +73,7 @@
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI 가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
+    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
     {% set al, al_obj = alignment_view(solution), solution %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj, compact = "solution", solution, true %}{% include "cowork/_panel.html" %}

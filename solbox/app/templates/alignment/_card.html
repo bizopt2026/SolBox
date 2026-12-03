@@ -11,7 +11,7 @@
   <p class="muted small">{{ kdatetime(note.created_at) }} 점검 · AI 판단이니 참고로만 보세요</p>
   {% if al.stale %}<p class="notice" role="status">사업 방향이 바뀌어 다시 점검이 필요해요.</p>{% endif %}
   {% elif not al.has_strategies %}
-  <p class="muted">합의된 사업 방향이 없어 점검하지 않아요. <a href="/strategies">사업 방향</a>을 "합의"로 두면 저장할 때마다 AI 가 점검해요.</p>
+  <p class="muted">합의된 사업 방향이 없어 점검하지 않아요. <a href="/strategies">사업 방향</a>을 "합의"로 두면 저장할 때마다 AI가 점검해요.</p>
   {% elif not al.applies %}
   <p class="muted">지금 상태(보류·수주·실패 등)에서는 점검하지 않아요.</p>
   {% else %}

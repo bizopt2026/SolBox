@@ -291,7 +291,7 @@ def test_reverse_flow(app, user_client, db, settings, fake_claude):
     a.ai_suggestions = [{"solution_id": 999, "reason": "다른 솔루션", "confidence": "low"}]
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert 'id="dept-ai"' not in page and "본부 건 찾기 · AI 가 꺼져 있어요" in page  # 5차 F5: 꺼진 날 초안·작업이 없으면 흐린 한 줄만
+    assert 'id="dept-ai"' not in page and "본부 건 찾기 · AI가 꺼져 있어요" in page  # 5차 F5: 꺼진 날 초안·작업이 없으면 흐린 한 줄만
 
     r = user_client.post(f"/solutions/{s.id}/dept-search", follow_redirects=False)
     assert nloc(r).startswith(f"/solutions/{s.id}?notice=dept_search_started")
@@ -353,7 +353,7 @@ def test_reverse_hidden_for_hold_solution(user_client, db):
     _opp(db)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "dept-search" not in page and "AI 가 찾은 본부 건" not in page
+    assert "dept-search" not in page and "AI가 찾은 본부 건" not in page
     r = user_client.post(f"/solutions/{s.id}/dept-search", follow_redirects=False)
     assert "notice=dept_search_hold" in nloc(r)
     assert db.query(AIJob).count() == 0

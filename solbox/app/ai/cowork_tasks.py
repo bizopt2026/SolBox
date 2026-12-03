@@ -69,7 +69,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     tid, code, target_id, job_id, bind = thread.id, thread.target_type, thread.target_id, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
     source, said = ctx.source, "\n".join(m.content or "" for m in recent if m.role == "user")
-    basis_rev = guards.rev_of(target)  # AI 가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다
+    basis_rev = guards.rev_of(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡지 않는다
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
     answer, raw = split_answer(text)

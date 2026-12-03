@@ -3,7 +3,7 @@
 코드 목록·이름·한 줄 뜻은 `ontology.BUSINESS_TYPES`·`BUSINESS_TYPE_DESCRIPTIONS` 한 곳에 있고, 여기에는 그것을 쓰는 규칙만 둔다:
 - 솔루션: 가능한 사업방식 0..3 + 방식별 메모 (연결 표 `solution_business_types`).
 - BM: 대표 사업방식 (선택, 열 `bms.business_type`). 영업기회·제안 건: 검토 사업방식 0..3 (열 `business_types`, 쉼표로 이은 코드).
-- AI 는 제안만 하고 저장하지 않는다 (솔루션 초안·올리기 정리안은 미리 체크된 제안으로만 보인다).
+- AI는 제안만 하고 저장하지 않는다 (솔루션 초안·올리기 정리안은 미리 체크된 제안으로만 보인다).
 """
 from __future__ import annotations
 
@@ -157,7 +157,7 @@ def type_tabs(request: Request, rows: list, codes_of) -> tuple[list, list, str]:
 # ---- AI 제안 (저장하지 않는다) ----
 
 def clean_suggestions(raw: Any) -> list[dict]:
-    """AI 가 준 사업방식 제안을 다듬는다: `[{"code": "invest", "reason": "…"}]`. 코드 문자열만 온 것도 받고, 목록에 없는 코드·잘못된 모양은 버린다
+    """AI가 준 사업방식 제안을 다듬는다: `[{"code": "invest", "reason": "…"}]`. 코드 문자열만 온 것도 받고, 목록에 없는 코드·잘못된 모양은 버린다
     (분석 전체를 실패시키지 않는다). 같은 코드는 한 번, 정의된 순서, 이유는 한 줄 200자까지."""
     if not isinstance(raw, list):
         return []

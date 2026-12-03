@@ -405,6 +405,8 @@
     var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
     var flowCard = document.querySelector(".help-flow");
     var countBox = document.getElementById("help-find-count");
+    var keyRows = Array.prototype.slice.call(document.querySelectorAll("dl.keys > div"));  // 단축키 표도 거른다 (7차 비평 F18)
+    var findSearch = document.getElementById("help-find-search");
     helpFind.addEventListener("input", function () {
       var q = helpFind.value.trim().toLowerCase(), hits = 0, rowHits = 0;
       howto.forEach(function (d) {
@@ -424,15 +426,24 @@
         var head = dl.previousElementSibling;
         if (head && head.tagName === "H3") head.hidden = !any;
       });
-      ["h-terms", "h-stages", "h-how"].forEach(function (id) {
-        var sec = document.getElementById(id).closest("section");
+      var keyHits = 0;
+      keyRows.forEach(function (r) {
+        var hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0;
+        r.hidden = !hit;
+        if (hit && q) keyHits++;
+      });
+      ["h-terms", "h-stages", "h-how", "h-keys"].forEach(function (id) {
+        var el = document.getElementById(id);
+        var sec = el && el.closest("section");
         if (!sec) return;
-        var shown = id === "h-how" ? hits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
+        var shown = id === "h-how" ? hits > 0 : id === "h-keys" ? keyHits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
         sec.hidden = !!q && !shown;
       });
       if (flowCard) flowCard.hidden = !!q;
-      if (countBox) countBox.textContent = q ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" : "";
-      if (none) none.hidden = !(q && hits === 0 && rowHits === 0);
+      var nothing = q && hits === 0 && rowHits === 0 && keyHits === 0;
+      if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
+      if (none) none.hidden = !nothing;
+      if (findSearch) findSearch.href = "/search?q=" + encodeURIComponent(helpFind.value.trim());
     });
   }
 
@@ -955,6 +966,10 @@
   // 결과 알림(.flash): 닫기 링크는 스크립트 없이도 동작한다. 스크립트가 있으면 주소에서 notice 를 지워 새로 고쳐도 다시 나오지 않게 하고,
   // 성공 알림은 잠시 뒤 서서히 사라진다 (움직임을 줄이는 설정이면 사라지지 않고 닫기를 눌러야 한다. 오류·주의 알림은 늘 남는다).
   (function () {
+    var fu = !document.querySelector("[data-flash]") && document.querySelector(".fu-notice");  // 후속 조치 완료 알림도 초점을 받는다 (7차 비평 F27)
+    if (fu && (!document.activeElement || document.activeElement === document.body)) { fu.setAttribute("tabindex", "-1"); try { fu.focus({ preventScroll: true }); } catch (e) { /* 옛 브라우저 */ } }
+  })();
+  (function () {
     var flash = document.querySelector("[data-flash]");
     if (!flash) return;
     try {
@@ -964,12 +979,22 @@
         history.replaceState(null, "", u.pathname + u.search + u.hash);
       }
     } catch (e) { /* 주소를 못 고쳐도 알림은 보인다 */ }
-    var gone = function () { if (flash.parentNode) flash.parentNode.removeChild(flash); };
+    var gone = function () {
+      if (flash.contains(document.activeElement)) { var m = document.getElementById("main"); if (m) m.focus({ preventScroll: true }); }  // 초점을 잃지 않게
+      if (flash.parentNode) flash.parentNode.removeChild(flash);
+    };
     var hide = function () {
       if (reduceMotion) { gone(); return; }
+      flash.style.height = flash.offsetHeight + "px";  // 높이를 정해 두어야 접히는 전환이 돈다 (7차 비평 F15)
+      void flash.offsetHeight;
       flash.classList.add("fading");
-      setTimeout(gone, 400);
+      setTimeout(gone, 450);
     };
+    // 동작 뒤 다시 그린 화면: 키보드 초점을 쪽 맨 위가 아니라 알림으로 (되돌리기까지 Tab 한 번, 7차 비평 F27). 입력 칸에 이미 초점이 있으면 그대로
+    if (!document.activeElement || document.activeElement === document.body) {
+      flash.setAttribute("tabindex", "-1");
+      try { flash.focus({ preventScroll: true }); } catch (e) { /* 옛 브라우저 */ }
+    }
     var x = flash.querySelector(".flash-x");
     if (x) x.addEventListener("click", function (e) { e.preventDefault(); hide(); });
     if (flash.classList.contains("ok") && !reduceMotion && !flash.querySelector(".flash-undo")) setTimeout(hide, 6000);  // 되돌리기가 든 알림은 남긴다 (5차 F7)

@@ -3,7 +3,7 @@
 그림은 `app/static/deck_art/<id>.jpg`(표지 전체 16:9, 2400×1350)이고, 개발용 `node scripts/render_deck_art.js` 가
 `scripts/deck_art/kv.html`(캔버스 그리기)로 만든다 (앱은 그리지 않고 파일만 읽는다). 화풍은 모두 같다(2026-12-02 개정): 짙은 남색 바탕 하나,
 빛·입자·원근의 추상 형태(오른쪽), 왼쪽 글 자리의 짙은 그라데이션, 아래쪽 우상향 음영. 그림에 글자는 넣지 않는다.
-AI 는 구성안을 만들 때 표지 장의 `cover_art` 로 하나를 고르고(`prompt_lines`), 모르는 값은 `DEFAULT_ART` 가 된다.
+AI는 구성안을 만들 때 표지 장의 `cover_art` 로 하나를 고르고(`prompt_lines`), 모르는 값은 `DEFAULT_ART` 가 된다.
 """
 from __future__ import annotations
 

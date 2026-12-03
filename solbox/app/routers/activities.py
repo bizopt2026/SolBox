@@ -40,7 +40,7 @@ from app.security import can_delete, require_user
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
-MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 .txt 파일을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
+MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
 RAW_REQUIRED = ui.FieldError("원문 메모를 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
@@ -319,7 +319,7 @@ MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 �
 
 def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None) -> Response:
     """메모 화면(`activities/new.html`): 미리 고른 연결 칩 + 고객을 아직 고르지 않았으면 "고객(선택)" 칸 (UX 2026-12-02 F10: 현장 메모가
-    어느 고객에 붙는지 보이게, AI 가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
+    어느 고객에 붙는지 보이게, AI가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
     chips = prefill_chips(db, selected)
     manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
     customer_options, recent = None, []
@@ -429,7 +429,7 @@ def _draft_contacts(db: Session, d: ActivityDraft, values: dict) -> dict:
 
 
 def merge_prefill(values: dict, prefill: dict | None) -> None:
-    """등록 화면에서 이어받은 연결을 폼 값의 선택에 더한다 (AI 가 찾은 연결은 그대로 두고 중복은 뺀다). 형식이 틀린 값은 무시한다."""
+    """등록 화면에서 이어받은 연결을 폼 값의 선택에 더한다 (AI가 찾은 연결은 그대로 두고 중복은 뺀다). 형식이 틀린 값은 무시한다."""
     for code, ids in (prefill or {}).items():
         if code in values["selected"] and isinstance(ids, list):
             values["selected"][code] += [i for i in ids if isinstance(i, int) and i not in values["selected"][code]]
@@ -592,7 +592,7 @@ def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request
 
         parts = urlsplit(back)
         keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.NOTICE_PARAM, "notice", "nt", "undo_id", "prev")]
-        return notices.redirect(parts.path + (f"?{urlencode(keep)}" if keep else ""), "fu_undone")
+        return notices.redirect(parts.path + (f"?{urlencode(keep)}" if keep else ""), f"fu_undone.{'done' if fu.done else 'open'}")  # 무엇으로 되돌렸는지 (7차 F14)
     return RedirectResponse(back or request.headers.get("referer") or f"/activities/{fu.activity_id}", status_code=303)
 
 

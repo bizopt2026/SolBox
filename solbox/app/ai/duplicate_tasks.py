@@ -39,7 +39,7 @@ def _safe(text: str) -> str:
 
 
 def name_lines(db: Session, kind: str) -> tuple[list[str], set[int]]:
-    """AI 에 보낼 줄들(`번호 | 이름 | 다른 이름들`)과 번호 집합. 이름과 다른 이름 말고는 담지 않는다."""
+    """AI에 보낼 줄들(`번호 | 이름 | 다른 이름들`)과 번호 집합. 이름과 다른 이름 말고는 담지 않는다."""
     model = KINDS[kind]
     lines, ids = [], set()
     for o in db.scalars(select(model).order_by(model.id)):

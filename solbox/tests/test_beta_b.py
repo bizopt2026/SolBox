@@ -1044,9 +1044,9 @@ def test_sort_options_match_visible_columns_and_mark_the_sorted_one(user_client,
     assert "최근 활동순" in page and "최근 수정순" in page
     page = user_client.get("/solutions?sort=active").text
     assert page.index("나솔") < page.index("가솔")  # 활동이 있는 줄이 위, 없는 줄이 뒤
-    assert 'aria-sort="descending">최근 활동 <span class="sort-mark"' in page
+    assert 'aria-sort="descending">최근 활동<' in page
     assert 'aria-sort="ascending"' in user_client.get("/solutions?sort=name").text  # 이름 칸 머리에 표시
-    assert "sort-mark" not in user_client.get("/solutions?sort=recent").text  # 수정일은 표에 칸이 없다
+    assert "aria-sort" not in user_client.get("/solutions?sort=recent").text  # 수정일은 표에 칸이 없다
     from app.models import BM, Customer
 
     db.add_all([Customer(name="고객"), BM(name="모델")])  # 빈 목록에는 정렬이 없다 (6차 F14)

@@ -1,4 +1,4 @@
-"""베타 R: AI 가 만든 기록(유래가 올리기·리서치)은 화면과 지식 사본에 "AI 생성" 으로 표시한다 (사용자 결정 2026-11-22).
+"""베타 R: AI가 만든 기록(유래가 올리기·리서치)은 화면과 지식 사본에 "AI 생성" 으로 표시한다 (사용자 결정 2026-11-22).
 
 기준은 기록의 유래 하나다(`ontology.is_ai_generated`). 직접 입력·유래 모름은 표시하지 않는다. 열이 새로 생기지 않는다."""
 import re
@@ -87,7 +87,7 @@ def test_origin_text_stays_and_deleted_bundle_still_marked(user_client, db, kind
     obj = _make(db, kind, "올린기록", "intake", intake.id)
     detail = user_client.get(f"{TYPES[kind][0]}/{obj.id}").text
     assert f"올린 파일 {intake.id}번" in detail and "유래 올리기" in user_client.get(TYPES[kind][0]).text
-    gone = _make(db, kind, "묶음잃은기록", "intake", None)  # 묶음이 지워져 번호가 빈 기록도 AI 가 만든 것이다
+    gone = _make(db, kind, "묶음잃은기록", "intake", None)  # 묶음이 지워져 번호가 빈 기록도 AI가 만든 것이다
     assert BADGE in user_client.get(f"{TYPES[kind][0]}/{gone.id}").text
 
 
@@ -127,8 +127,8 @@ def test_knowledge_line_for_each_type_and_origin(app, db, tmp_path):
     m = KnowledgeMirror(tmp_path)
     for kind in TYPES:
         for origin_type, number, want in (
-            ("intake", intake.id, f"- AI 생성: 예 (올리기 묶음 #{intake.id} 에서 AI 가 정리)"),
-            ("research", report.id, f"- AI 생성: 예 (리서치 보고서 #{report.id} 에서 AI 가 제안)"),
+            ("intake", intake.id, f"- AI 생성: 예 (올리기 묶음 #{intake.id} 에서 AI가 정리)"),
+            ("research", report.id, f"- AI 생성: 예 (리서치 보고서 #{report.id} 에서 AI가 제안)"),
         ):
             obj = _make(db, kind, f"{kind}-{origin_type}", origin_type, number)
             m.sync(obj)
@@ -152,7 +152,7 @@ def test_knowledge_line_without_number_when_origin_deleted(db, tmp_path):
     m = KnowledgeMirror(tmp_path)
     s = _make(db, "solution", "번호없음", "research", None)
     m.sync(s)
-    assert "- AI 생성: 예 (리서치 보고서 에서 AI 가 제안)" in m.path_for(s).read_text(encoding="utf-8").splitlines()
+    assert "- AI 생성: 예 (리서치 보고서 에서 AI가 제안)" in m.path_for(s).read_text(encoding="utf-8").splitlines()
 
 
 def test_existing_copy_changes_only_when_saved_again(db, tmp_path):

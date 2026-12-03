@@ -247,7 +247,7 @@ def test_import_builds_plan_without_ai(user_client, db, settings):
     unplaced = items[-1]
     assert unplaced["kind"] == "unplaced" and any("무회사" in line and "회사 이름이 없어요" in line for line in unplaced["lines"])
     r = user_client.get(f"/intake/{it.id}")
-    assert "AI 생성" not in r.text and "AI 를 쓰지 않았어요" in r.text and "정리하지 못한 명함" in r.text
+    assert "AI 생성" not in r.text and "AI를 쓰지 않았어요" in r.text and "정리하지 못한 명함" in r.text
     assert "명함 7장을 읽어" in r.text and "<b>이름</b> ← 이름" in r.text  # 읽은 열 요약
     assert "다시 정리" not in r.text and "정리 시작" not in r.text
     assert 'name="c1__as"' in r.text and "모두 제외" in r.text and "모두 포함" in r.text
@@ -465,7 +465,7 @@ def test_other_users_cannot_open_or_map_a_card_batch(user_client, db, app):
 
 def test_pages_and_links_and_paste_hint(user_client):
     page = user_client.get("/intake/cards")
-    assert page.status_code == 200 and "명함 파일 가져오기" in page.text and 'accept=".vcf,.csv,.xlsx"' in page.text and "AI 를 쓰지 않아요" in page.text
+    assert page.status_code == 200 and "명함 파일 가져오기" in page.text and 'accept=".vcf,.csv,.xlsx"' in page.text and "AI를 쓰지 않아요" in page.text
     assert "/intake/cards" in user_client.get("/intake/new").text and "/intake/cards" in user_client.get("/intake").text
     assert "사진을 복사(Ctrl+C)한 뒤 여기에서 붙여넣기(Ctrl+V)해도 돼요." in user_client.get("/intake/new").text
     assert "사진을 복사(Ctrl+C)한 뒤 여기에서 붙여넣기(Ctrl+V)해도 돼요." in user_client.get("/intake/new").text  # 홈 카드는 없앴다 (UX 개선 2026-11-26)
