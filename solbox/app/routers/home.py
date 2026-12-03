@@ -259,7 +259,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
         max_mb=request.app.state.settings.max_upload_mb, max_note=intake_lib.MAX_NOTE, max_paste=intake_lib.MAX_PASTE,
         transcriber_ready=transcribe.get(request.app.state.settings).available(),
         flow=flow, opp=opp, stale=stale, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
-        toggled=fu_lib.toggled_notice(db, fu_toggled) if fu_toggled else None,
+        toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
         work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned, same_name=same_name,
         opp_steps=opportunity_steps(db, now, user, mine_only),
     )

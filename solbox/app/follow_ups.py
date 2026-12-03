@@ -41,16 +41,19 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
     parts = urlsplit(referer)
     if parts.path not in NOTICE_PAGES:
         return None
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != NOTICE_PARAM]
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
     return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))])
 
 
-def toggled_notice(db: Session, raw: str) -> dict | None:
-    """`?fu_toggled=<번호>` 가 가리키는 후속 조치의 안내: {"id", "task", "done"}. 없는 번호면 None."""
+UNDO_PARAM = "fu_undo"  # 되돌린 뒤: 같은 자리 같은 모양의 안내를 "되돌렸어요" 로, 되돌리기 버튼 없이 (8차 비평 F13)
+
+
+def toggled_notice(db: Session, raw: str, undone: bool = False) -> dict | None:
+    """`?fu_toggled=<번호>` 가 가리키는 후속 조치의 안내: {"id", "task", "done", "undone"}. 없는 번호면 None."""
     from app.idparse import parse_id
 
     fu = db.get(FollowUp, parse_id(raw)) if parse_id(raw) is not None else None
-    return {"id": fu.id, "task": fu.task, "done": fu.done} if fu is not None else None
+    return {"id": fu.id, "task": fu.task, "done": fu.done, "undone": undone} if fu is not None else None
 
 
 def customers_of(db: Session, activity_ids: Sequence[int]) -> dict[int, list[tuple[int, str]]]:

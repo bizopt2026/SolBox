@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import ai_note, detail_head, pill, meta_card, form_token %}
+{% from "_macros.html" import ai_note, ai_off_line, detail_head, pill, meta_card, form_token %}
 {% block title %}{{ page_title or title }}{% endblock %}
 {% block content %}
 {% set confirmed = report.status == ont.REPORT_STATUS_CONFIRMED %}
@@ -19,7 +19,7 @@
   {% endif %}
 {% endcall %}
 {% include "proposals/_stepbar.html" %}
-{{ ai_note(aig, id="ai-note-report") }}
+{% if not (aig and aig.blocked) %}{{ ai_note(aig, id="ai-note-report") }}{% endif %}{# AI가 꺼진 날은 맨 밑 흐린 한 줄 (8차 F4: 한 화면에 하나, 핵심 화면 외에는 맨 아래) #}
 <div class="dgrid report-grid">
 <div class="dmain">
   {% include "reports/_" ~ step ~ ".html" %}
@@ -43,4 +43,5 @@
   {{ meta_card(meta) }}
 </aside>
 </div>
+{{ ai_off_line(aig, "AI 요약·계획 초안·보고 문구 쓰기", id="ai-note-report") }}
 {% endblock %}

@@ -544,7 +544,8 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
         for o in db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(open_customers), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
                             .order_by(Opportunity.updated_at.desc(), Opportunity.id.desc())):
             attach.setdefault(o.customer_id, o)
-    fu_rows = fu_lib.rows(db, [(fu, a) for fu in a.follow_ups], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
+    ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
+    fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
@@ -587,12 +588,8 @@ def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
-    if undo and back:  # 되돌리기: 결과만 알리고 또 되돌리기를 달지 않는다 (5차 F7: 핑퐁)
-        from urllib.parse import parse_qsl, urlencode, urlsplit
-
-        parts = urlsplit(back)
-        keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.NOTICE_PARAM, "notice", "nt", "undo_id", "prev")]
-        return notices.redirect(parts.path + (f"?{urlencode(keep)}" if keep else ""), f"fu_undone.{'done' if fu.done else 'open'}")  # 무엇으로 되돌렸는지 (7차 F14)
+    if undo and back:  # 되돌리기: 결과만 알리고 또 되돌리기를 달지 않는다 (5차 F7: 핑퐁). 완료 안내와 같은 자리·모양 (8차 F13)
+        return RedirectResponse(back + f"&{fu_lib.UNDO_PARAM}=1", status_code=303)
     return RedirectResponse(back or request.headers.get("referer") or f"/activities/{fu.activity_id}", status_code=303)
 
 

@@ -76,5 +76,5 @@ def source_label(need: CustomerNeed) -> str:
     a = need.activity
     if a is None:
         return ontology.NEED_SOURCE_DIRECT
-    when = f"{a.date.month}/{a.date.day} " if a.date else ""
+    when = f"{a.date.month}월 {a.date.day}일 " if a.date else ""  # 화면 날짜 규칙 (8차 F5: "11/23" 대신)
     return f"{when}{a.title or '제목 없음'}"

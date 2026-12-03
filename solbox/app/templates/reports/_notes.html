@@ -7,7 +7,7 @@
 {% set flags = note_flags.get(key, []) %}
 {% set warned = flags | select | list %}
 <details class="report-notes" id="notes-{{ key }}"{% if mine or warned %} open{% endif %}>
-  <summary>보고 문구{% if lines %} <span class="muted">· {{ lines | length }}줄</span>{% else %} <span class="muted">· 기본 문장</span>{% endif %}{% if warned %} <span class="badge tone-warn" data-code="number-check">숫자 확인</span>{% endif %}</summary>
+  <summary>보고 문구{% if lines %} <span class="muted">· {{ lines | length }}줄</span>{% endif %}{% if warned %} <span class="badge tone-warn" data-code="number-check">숫자 확인</span>{% endif %}</summary>
   {% if warned %}
   <ul class="note-lines">{% for line in lines %}<li>{{ line }}{% if flags[loop.index0] %} <span class="badge tone-warn" title="집계에 없는 숫자: {{ flags[loop.index0] | join(', ') }}">숫자 확인</span>{% endif %}</li>{% endfor %}</ul>
   <p class="help">"숫자 확인" 문장의 숫자({{ warned | sum(start=[]) | unique | join(", ") }})가 이 구역 집계에 없어요. 맞는지 확인하고 고쳐 주세요 (지우지는 않았어요).</p>

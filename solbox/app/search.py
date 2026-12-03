@@ -148,7 +148,7 @@ def _item(code: str, obj, q: str = "") -> dict:
         if is_group(obj):
             sub = f"{ontology.PROPOSAL_GROUP_BADGE} · {sub}"
     elif code == "project":
-        sub = " · ".join(x for x in (obj.customer.name, obj.period) if x)
+        sub = " · ".join(x for x in (obj.customer.name, ui.period_text(obj.period)) if x)  # 기간 글도 화면 날짜 규칙으로 (8차 F5)
     elif code == "customer":
         sub = obj.industry
     elif code == "partner":
@@ -234,15 +234,15 @@ def quick_actions(q: str, with_name: bool = False) -> list[tuple[str, str]]:
     acts = [
         ("activity", "/activities/new", "활동 기록 쓰기", "메모 회의 통화 기록 활동"),
         ("intake", "/intake/new", "파일 올리기", "올리기 업로드 파일 사진 명함"),
-        ("initiative", "/initiatives/new", "새 " + ontology.label("initiative"), "과제 할일 task"),
-        ("initiative", "/initiatives/new?kind=issue", "새 이슈", "이슈 문제 issue"),
-        ("strategy", "/strategies/new", "새 " + ontology.label("strategy"), "방향 전략 합의"),
-        ("solution", "/solutions/new", "새 " + ontology.label("solution"), "솔루션 제품"),
-        ("customer", "/customers/new", "새 " + ontology.label("customer"), "고객 회사"),
-        ("partner", "/partners/new", "새 " + ontology.label("partner"), "파트너 공급사"),
-        ("opportunity", "/opportunities/new", "새 " + ontology.label("opportunity"), "영업기회 기회 딜"),
-        ("proposal", "/proposals/new", "새 " + ontology.label("proposal"), "제안 제안서 ppt"),
-        ("report", "/reports/new", "새 " + ontology.label("report"), "보고 업무보고 주간"),
+        ("initiative", "/initiatives/new", "+ " + ontology.label("initiative") + " 만들기", "과제 할일 task"),
+        ("initiative", "/initiatives/new?kind=issue", "+ 이슈 만들기", "이슈 문제 issue"),
+        ("strategy", "/strategies/new", "+ " + ontology.label("strategy") + " 만들기", "방향 전략 합의"),
+        ("solution", "/solutions/new", "+ " + ontology.label("solution") + " 만들기", "솔루션 제품"),
+        ("customer", "/customers/new", "+ " + ontology.label("customer") + " 만들기", "고객 회사"),
+        ("partner", "/partners/new", "+ " + ontology.label("partner") + " 만들기", "파트너 공급사"),
+        ("opportunity", "/opportunities/new", "+ " + ontology.label("opportunity") + " 만들기", "영업기회 기회 딜"),
+        ("proposal", "/proposals/new", "+ " + ontology.label("proposal") + " 만들기", "제안 제안서 ppt"),
+        ("report", "/reports/new", "+ " + ontology.label("report") + " 만들기", "보고 업무보고 주간"),
     ]
     low = q.casefold()
     out = [(label, url) for _code, url, label, words in acts if low in (label + " " + words).casefold()][:4]

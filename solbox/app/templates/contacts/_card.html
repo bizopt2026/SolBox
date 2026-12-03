@@ -12,6 +12,6 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}<p class="muted">아직 담당자가 없어요. 명함을 올리거나 [+ 담당자]로 더해요.</p>{% endif %}
+  {% else %}<p class="muted">아직 담당자가 없어요. 명함을 올리거나 [+ 담당자 만들기]로 더해요.</p>{% endif %}
   {% if contact_split %}<p class="contact-split"><a href="/{{ company_code }}s/{{ company.id }}/contacts/split">연락처 메모를 담당자로 나누기 ({{ contact_split }}줄)</a></p>{% endif %}
 </section>

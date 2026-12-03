@@ -30,7 +30,7 @@
     {% set owner_name = (o.owner.name or o.owner.username) if o.owner else "" %}
     <tr>
       <td class="c-title"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title">{{ o.name }}</a>
-        <small class="row-sub"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if touches[o.id] %} · 마지막 접촉 {{ ui.days_ago(touches[o.id], today) }}{% endif %}</small>
+        <small class="row-sub"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if touches[o.id] %} · 마지막 접촉 {{ ui.days_ago(touches[o.id], today) }}{% else %} · 접촉 기록 없음{% endif %}</small>
         {% if stale[o.id] or ai_counts.get(o.id) or o.id in off_ids %}<div class="row-badges">{% if o.id in off_ids %}<span class="badge tone-bad">방향 밖</span>{% endif %}{% if ai_counts.get(o.id) %}<span class="badge tone-brand">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% for tone, t in stale[o.id] %}<span class="badge tone-{{ tone }}">{{ t }}</span>{% endfor %}</div>{% endif %}
         <div class="row-meta">{{ opportunity_badge(o.stage) }}{% if o.amount %}<span class="num">{{ money.format_amount(o.amount) }}</span>{% endif %}{% if owner_name %}<span>{{ owner_name }}</span>{% endif %}</div>
       </td>

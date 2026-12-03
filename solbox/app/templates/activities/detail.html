@@ -36,9 +36,9 @@
       <div class="card-head"><h2>{{ ont.prop("activity", "demand_signals") }}<span class="count">{{ activity.needs | length }}건</span></h2></div>
       <ul class="sub-list need-list">{% for n in activity.needs %}
         <li class="need-item">
-          <div>{% if n.customer_name %}<span class="need-who">{{ n.customer_name }}</span>{% if n.customer_id %} <a class="chip" href="/customers/{{ n.customer_id }}" title="등록된 고객 기록과 연결됨">연결됨</a>{% endif %}<br>{% endif %}{{ n.content }}</div>
+          <div>{% if n.customer_name %}<span class="need-who">{{ n.customer_name }}</span>{% if n.customer_id %} <a class="chip" href="/customers/{{ n.customer_id }}" title="등록된 고객 기록과 연결됨">고객 연결됨</a>{% endif %}<br>{% endif %}{{ n.content }}</div>
           {% if n.opportunity_id and n.opportunity_id in need_opportunities %}<div class="need-act">→ <a class="chip" href="/opportunities/{{ n.opportunity_id }}">{{ ont.label("opportunity") }} · {{ need_opportunities[n.opportunity_id].name }}</a></div>
-          {% elif n.customer_id %}{% set to = attach_opportunities.get(n.customer_id) %}<div class="need-act">{% if to %}<a class="button small" href="/opportunities/{{ to.id }}/edit?need_id={{ n.id }}" title="{{ to.name }}에 이 니즈를 묶어요">{{ to.name | truncate(18) }}에 붙이기</a> <a class="need-new" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">새 {{ ont.label("opportunity") }}로</a>{% else %}<a class="button small" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">{{ ont.label("opportunity") }} 만들기</a>{% endif %}</div>{% endif %}
+          {% elif n.customer_id %}{% set to = attach_opportunities.get(n.customer_id) %}<div class="need-act">{% if to %}<a class="button small" href="/opportunities/{{ to.id }}/edit?need_id={{ n.id }}" title="{{ to.name }}에 이 니즈를 묶어요">{{ to.name | truncate(18) }}에 붙이기</a> <a class="need-new" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">+ {{ ont.label("opportunity") }} 만들기</a>{% else %}<a class="button small" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">{{ ont.label("opportunity") }} 만들기</a>{% endif %}</div>{% endif %}
         </li>{% endfor %}
       </ul>
     </section>

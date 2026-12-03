@@ -12,7 +12,7 @@
     <label>이름 <input name="name" maxlength="{{ name_max }}" required value="{{ typed if error and error_id is none else '' }}"{% if error and error_id is none %} aria-invalid="true"{% endif %}></label>
     <button type="submit" class="primary">더하기</button>
   </form>
-  <p class="help muted">솔루션을 등록하거나 고칠 때 "분야" 로 고를 수 있고, 솔루션 목록에서 "묶어 보기: 분야" 로 모아 볼 수 있어요. 이름은 {{ name_max }}자까지, 같은 이름은 둘 수 없어요. 지금 분야가 없는 솔루션은 {{ none_count }}건이에요 ({{ ont.SOLUTION_FIELD_NONE }}).</p>
+  <p class="help muted">솔루션을 등록하거나 고칠 때 "분야"로 고를 수 있고, 솔루션 목록에서 "묶어 보기: 분야"로 모아 볼 수 있어요. 이름은 {{ name_max }}자까지, 같은 이름은 둘 수 없어요. 지금 분야가 없는 솔루션은 {{ none_count }}건이에요 ({{ ont.SOLUTION_FIELD_NONE }}).</p>
 </section>
 
 {% if fields %}

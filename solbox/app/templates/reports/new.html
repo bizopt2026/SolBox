@@ -19,7 +19,7 @@
       {% endcall %}
     </div>
     <p class="report-preview muted" id="period-preview">기간: {{ preview.period }} · 다음 기간 {{ preview.next }} ·
-      {% if preview.prev %}지난 계획은 "{{ report_label(preview.prev) }}" 에서 가져와요.{% else %}점검할 지난 계획이 없어요 (처음 보고).{% endif %}
+      {% if preview.prev %}지난 계획은 "{{ report_label(preview.prev) }}"에서 가져와요.{% else %}점검할 지난 계획이 없어요 (처음 보고).{% endif %}
       <button type="submit" class="small" formmethod="get" formaction="/reports/new">기간 다시 보기</button></p>
     {% if preview.existing %}<p class="notice" role="note">이미 있는 보고: <a href="/reports/{{ preview.existing.id }}">{{ report_label(preview.existing) }}</a> (만들기를 누르면 그 보고로 가요).</p>{% endif %}
   </section>

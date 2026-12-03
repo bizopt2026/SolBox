@@ -32,7 +32,7 @@ def list_follow_ups(
     now = today()
     status = status if status in fu_lib.FU_STATUSES else fu_lib.FU_DEFAULT
     scope, chips = [], []
-    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in ("page", fu_lib.NOTICE_PARAM)]
+    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in ("page", fu_lib.NOTICE_PARAM, fu_lib.UNDO_PARAM)]
 
     def clear_of(param: str) -> str:
         left = [(k, v) for k, v in rest if k != param]
@@ -78,4 +78,4 @@ def list_follow_ups(
     pg = Page(items=fu_lib.rows(db, pairs, now, with_customers=True), page=number, pages=pages, total=total, per_page=PER_PAGE)
     tabs = ui.seg_tabs(request, "status", list(fu_lib.FU_STATUSES.items()), counts, status, total=total, with_all=False)
     return render(request, "follow_ups/list.html", pg=pg, tabs=tabs, q=q, status=status, chips=chips, filtered=bool(chips) or bool(q), today=now,
-                  toggled=fu_lib.toggled_notice(db, fu_toggled) if fu_toggled else None)
+                  toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None)

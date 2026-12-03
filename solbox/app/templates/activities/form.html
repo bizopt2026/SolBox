@@ -5,6 +5,7 @@
 {% set title = (activity.title or "(제목 없음)") if activity else none %}
 {{ page_header("활동 기록 " ~ ("수정" if activity else "쓰기"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "수정" if activity else "쓰기"), sub=(title if activity else none)) }}
 {{ form_error(error) }}
+{% if not activity and request.query_params.get("manual") %}{% set back = request.query_params.multi_items() | rejectattr(0, "in", ["manual", "notice", "nt"]) | list %}<p class="muted memo-back">메모를 붙여 넣고 정리하려면 <a href="/activities/new{{ ("?" ~ (back | urlencode)) if back }}">메모로 쓰기</a>로 돌아가요. 연결한 고객·영업기회는 그대로 따라가요.</p>{% endif %}{# 8차 비평 F17: 직접 채우기에서 메모로 돌아갈 길 #}
 {% block form_intro %}{% endblock %}
 <form method="post" action="{{ "/activities/" ~ activity.id if activity else "/activities" }}" class="form-page">
   {% if activity %}{{ rev_fields(activity, conflict, "/activities/" ~ activity.id) }}{% else %}{{ form_token() }}{% endif %}

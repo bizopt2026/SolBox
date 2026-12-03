@@ -7,11 +7,11 @@
 {{ form_error(error) }}
 <form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page">
   {% if bm %}{{ rev_fields(bm, conflict, "/bms/" ~ bm.id) }}{% else %}{{ form_token() }}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 새로 등록") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 새로 만들기") }}
   <section class="card">
     <h2>기본 정보</h2>
     <div class="fgrid">
-      {{ text_field(ont.prop("bm", "name"), "name", form.name, required=true, error=error) }}
+      {{ text_field(ont.prop("bm", "name"), "name", form.name, required=true, native_required=true, error=error) }}
       {{ text_field(ont.prop("bm", "summary"), "summary", form.summary) }}
       {% if new_kind %}
       {% set dopts = [] %}{% for code, name in ont.BM_DEV_STAGES.items() %}{% set _ = dopts.append((code, name)) %}{% endfor %}

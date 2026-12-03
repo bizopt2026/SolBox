@@ -95,7 +95,7 @@
   {% if ai_job %}{% with job = ai_job, period = s.period %}{% include "opportunities/_insight_job.html" %}{% endwith %}{% endif %}
   {% if ai_done and (ai_done.failed_only or ai_done.failed_after) and not ai_job %}<p class="error">지난 AI 해석이 실패했어요. 다시 받기를 눌러 주세요 (계속 실패하면 관리 › AI 작업에서 까닭을 볼 수 있어요).</p>{% endif %}
   {% if ai_done and not ai_done.failed_only %}
-  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{{ ai_done.start }} ~ {{ ai_done.end }} 숫자 기준{% if ai_done.numbers_hash != s.numbers_hash %} · <b class="warn-text">그 뒤 숫자가 바뀌었어요. 다시 받기를 눌러 새로 받으세요.</b>{% endif %}</p>
+  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{{ ai_done.start }} ~ {{ ai_done.end }} 숫자 기준{% if ai_done.numbers_hash != s.numbers_hash %} · <b class="warn-text">그 뒤 숫자가 바뀌었어요. "다시 받기"로 새 숫자의 분석을 받을 수 있어요.</b>{% endif %}</p>
   {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
   {% for key, title in (("highlights", "주목할 점"), ("causes", "원인 추정"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
   {% elif not ai_job %}<p class="muted">위 숫자를 AI가 읽고 주목할 점·원인 추정·권하는 행동을 정리해요. AI는 이 화면의 숫자만 쓰고, 결과는 초안이에요.</p>{% endif %}

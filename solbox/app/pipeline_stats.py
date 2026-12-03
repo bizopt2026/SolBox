@@ -293,7 +293,7 @@ def current_pipeline(db, team_key, today) -> dict:
               for st in ontology.OPPORTUNITY_OPEN_STAGES]
     months, y, m = [], today.year, today.month
     for _ in range(NOW_MONTHS):
-        months.append({"key": (y, m), "label": f"{m}월", "n": 0, "amount": 0})
+        months.append({"key": (y, m), "label": f"{m}월" if y == today.year else f"{y % 100}년 {m}월", "n": 0, "amount": 0})  # 해가 바뀌는 달은 연도도 (8차 F19)
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     by_key = {b["key"]: b for b in months}
     past, undated = {"label": "지난 예정", "n": 0, "amount": 0}, {"label": "날짜 없음", "n": 0, "amount": 0}

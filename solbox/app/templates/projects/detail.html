@@ -6,7 +6,7 @@
 {% set sub = [project.customer.name, project.period | period_text] | select | join(" · ") %}
 {% set st %}{% if project.status %}<span class="badge">{{ ont.project_status_text(project.status) }}</span>{% endif %}{% endset %}
 {{ detail_head(project.name, "/projects", project, can_delete, crumbs=ui.crumbs("project", project.name), sub=sub or none, status=st,
-               primary=("+ 제안 만들기", "/proposals/new?customer_id=" ~ project.customer_id ~ "&project_id=" ~ project.id)) }}
+               primary=("제안 만들기", "/proposals/new?customer_id=" ~ project.customer_id ~ "&project_id=" ~ project.id)) }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% set customer_link %}<a href="/customers/{{ project.customer_id }}">{{ project.customer.name }}</a>{% endset %}
 <div class="dgrid">

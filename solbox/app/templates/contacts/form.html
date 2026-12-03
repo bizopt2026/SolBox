@@ -14,7 +14,7 @@
   {% endif %}
   <section class="card">
     <div class="fgrid">
-      {{ text_field(ont.prop("contact", "name"), "name", form.name, required=true, error=error) }}
+      {{ text_field(ont.prop("contact", "name"), "name", form.name, required=true, native_required=true, error=error) }}
       {{ text_field(ont.prop("contact", "title"), "title", form.title, help="부서와 직함을 한 줄로 적어요 (예: 구매팀 부장).") }}
       {{ select_field(ont.prop("contact", "role"), "role", roles, form.role, help="의사결정자: 계약을 정하는 사람 · 실무자: 실제로 쓰거나 검토하는 사람 · 영향자: 결정에 의견을 주는 사람") }}
       {{ text_field(ont.prop("contact", "phone"), "phone", form.phone, type="tel") }}

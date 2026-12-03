@@ -469,16 +469,24 @@ def stale_text(code: str, opp, today, last_touch) -> str:
     if code == "close_past":
         return f"예상 수주일 지남 ({short_date(opp.expected_close, today)})"
     if code == "quiet":
-        return f"{(today - last_touch).days}일째 소식 없음"
+        return f"{(today - last_touch).days}일째 소식 없음"  # 기준일은 마지막 활동(없으면 만든 날)
     return ontology.OPPORTUNITY_STALE_REASONS[code]
 
 
-def last_touches(db: Session, opps: Iterable[Opportunity]) -> dict[int, object]:
-    """영업기회마다 마지막 접촉일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다."""
+def activity_touches(db: Session, opps: Iterable[Opportunity]) -> dict[int, object]:
+    """영업기회마다 연결된 활동 기록의 가장 늦은 일자 (없으면 None). 화면의 "마지막 접촉" 은 이것만 쓴다 (만든 날은 접촉이 아니다, 8차 비평 F2)."""
     from app import relations
 
     opps = list(opps)
     latest = relations.latest_activity_dates(db, "opportunity", [o.id for o in opps])
+    return {o.id: latest.get(o.id) for o in opps}
+
+
+def last_touches(db: Session, opps: Iterable[Opportunity], activity: dict | None = None) -> dict[int, object]:
+    """멈춘 사유("N일째 소식 없음")를 세는 기준일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다.
+    `activity` 는 이미 구한 `activity_touches` (다시 묻지 않게)."""
+    opps = list(opps)
+    latest = activity if activity is not None else activity_touches(db, opps)
     out = {}
     for o in opps:
         made = o.created_at.date() if o.created_at else None
@@ -569,6 +577,18 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
         r["when"] = short_date(r["at"].date(), today) if r["at"] else ""
     rows.sort(key=lambda r: (r["at"] or 0), reverse=True)
     return rows
+
+
+def skipped_stages(opp: Opportunity) -> list[str]:
+    """지금 단계 앞의 흐름 단계 중 한 번도 들어간 적 없는 단계 (단계 이력 기준, 8차 비평 F1). 이력이 없는 옛 기록은 모른다 → 없음.
+    확인 항목을 체크하지 않은 것은 "건너뜀" 이 아니다 (그건 "확인 0/n")."""
+    if not opp.stage_changes:
+        return []
+    visited = {opp.stage} | {v for ch in opp.stage_changes for v in (ch.from_stage, ch.to_stage) if v}
+    order = list(ontology.OPPORTUNITY_FLOW)
+    if opp.stage not in order:
+        return []
+    return [s for s in order[:order.index(opp.stage)] if s not in visited]
 
 
 def open_follow_ups(opp: Opportunity) -> list:

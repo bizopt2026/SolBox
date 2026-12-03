@@ -3,8 +3,9 @@
 {# 방금 완료 표시를 바꾼 뒤 한 줄 안내: 되돌리기는 같은 토글 경로로 보낸다 (스크립트 없이 동작). toggled = follow_ups.toggled_notice 의 결과 #}
 {% macro fu_notice(toggled, dismiss=none) %}{% if toggled %}
 <div class="flash ok fu-notice" role="status">{# 결과 알림과 같은 모양 (5차 F7) #}
-  <span class="flash-text">{{ "완료로 표시했어요" if toggled.done else "다시 남은 일로 표시했어요" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
-  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>
+  {% if toggled.undone %}<span class="flash-text">되돌렸어요: <b>{{ toggled.task | truncate(40) }}</b> → {{ "완료" if toggled.done else "남은 일" }}</span>{# 되돌린 뒤에는 또 되돌리기를 달지 않는다 (5차 F7) #}
+  {% else %}<span class="flash-text">{{ "완료로 표시했어요" if toggled.done else "다시 남은 일로 표시했어요" }}: <b>{{ toggled.task | truncate(40) }}</b></span>
+  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}
   {% if dismiss %}<a class="flash-x" href="{{ dismiss }}" aria-label="알림 닫기">닫기</a>{% endif %}{# 되돌리기가 있는 알림은 모두 닫기도 (6차 비평 F22) #}
 </div>{% endif %}{% endmacro %}
 

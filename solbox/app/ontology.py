@@ -810,7 +810,7 @@ _TYPE_LIST = [
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
-        description="사업 모델. 고객에 묶이지 않는 사업의 틀이에요. 사업 모델(소스)은 이미 만들어져 영업에 쓰는 것, 신규 사업(사업기획)은 새로 개발하는 것이에요",
+        description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭)",
     ),
     ObjectType(
         "activity", "활동 기록", "핵심", "Activity", "activities", "/activities", "/activities/{id}",
@@ -1730,6 +1730,8 @@ def proposal_candidate_rule_text() -> str:
 
 
 # ---- 영업기회·BM 행위 조건 (조건 코드는 app/opportunities.py, 화면 안내 글은 여기 한 곳) ----
+AI_ONLY_CHECKS = ("Claude CLI",)  # 관리 › 시스템: AI가 꺼진 날에는 "확인할 것" 에 세지 않는 점검 (8차 비평 F10)
+
 OPPORTUNITY_RULES = {
     "bundle": "묶을 수 있는 니즈: 이 영업기회의 고객에 연결된 니즈 중 아직 다른 영업기회에 묶이지 않은 것",
     "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",

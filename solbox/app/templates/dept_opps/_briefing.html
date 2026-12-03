@@ -2,7 +2,7 @@
 {% from "_macros.html" import pill, ai_attrs, ai_note %}
 {% set aig = ai_gate() %}
 {% set job = brief_job %}
-<div class="card-head"><h2 class="card-title" id="h-dept-brief">AI 업셀링 브리핑 <span class="muted">{{ imp.created_at.strftime("%Y-%m-%d") }} 가져오기</span></h2>
+<div class="card-head"><h2 class="card-title" id="h-dept-brief">AI 업셀링 브리핑 <span class="muted">{{ kdate(imp.created_at) }} 가져오기</span></h2>
   <form method="post" action="/dept-opportunities/imports/{{ imp.id }}/briefing" class="head-actions"><button type="submit" class="small"{% if brief_running %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-brief-note") }}{% endif %}>{{ "다시 만들기" if (brief or job) else "만들기" }}</button></form></div>
 {% call ai_note(aig, id="dept-brief-note") %}숫자와 목록은 AI 없이도 볼 수 있어요.{% endcall %}
 {% if brief_running %}

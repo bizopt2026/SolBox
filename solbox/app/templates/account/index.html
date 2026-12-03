@@ -29,7 +29,7 @@
       <h2>비밀번호 바꾸기</h2>
       <div class="fgrid">
         {% for name, label, auto, help in (("current_password", "현재 비밀번호", "current-password", none), ("new_password", "새 비밀번호", "new-password", rule), ("confirm_password", "새 비밀번호 확인", "new-password", none)) %}
-        {% call(err) field_shell(label, name, true, help, false, error) %}
+        {% call(err) field_shell(label, name, true, help, name == "current_password", error) %}{# 현재 비밀번호는 한 줄, 새 비밀번호와 확인은 나란히 (8차 비평 F26) #}
         <input id="f-{{ name }}" name="{{ name }}" type="password" autocomplete="{{ auto }}" required aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>
         {% endcall %}
         {% endfor %}

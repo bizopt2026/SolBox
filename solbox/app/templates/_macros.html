@@ -47,7 +47,7 @@
 {# AI가 꺼진 날(처리기 "off") 그 자리의 AI 카드 대신 본문 맨 아래에 두는 흐린 한 줄 (5차 F5: 노란 안내가 화면 첫 칸을 차지했다). what = 그 AI 기능 이름 #}
 {# 관리자에게 AI를 켜는 곳 (6차 비평 F19): 기능 화면은 링크 하나, 관리 › 시스템(full)은 설정 안내 글이 그 자리에 있다 #}
 {% macro ai_howto(aig, full=false) %}{% if aig and aig.blocked and aig.admin and not full %} <a href="/admin/system#ai-note">켜는 법</a>{% endif %}{% endmacro %}
-{% macro ai_off_line(aig, what) %}{% if aig and aig.blocked %}<p class="ai-off-line" role="note" data-ai-blocked="{{ aig.state }}"><span class="ai-off-dot" aria-hidden="true"></span>{{ what }} · {{ aig.reason }}.{{ ai_howto(aig) }} 나머지는 그대로 쓸 수 있어요.</p>{% endif %}{% endmacro %}
+{% macro ai_off_line(aig, what, id="") %}{% if aig and aig.blocked %}<p class="ai-off-line" role="note"{% if id %} id="{{ id }}"{% endif %} data-ai-blocked="{{ aig.state }}"><span class="ai-off-dot" aria-hidden="true"></span>{{ what }} · {{ aig.reason }}. 나머지는 그대로 쓸 수 있어요.{{ ai_howto(aig) }}</p>{% endif %}{% endmacro %}{# "켜는 법" 은 문장 끝에 (8차 F11: 두 문장 사이에 매달리지 않게) #}
 {# AI를 쓰는 버튼에 붙이는 속성: 처리기가 꺼진 때("off")만 누를 수 없다. `by` 는 이유를 적은 `ai_note(…, id=)` 의 id (화면 읽기용 연결). 이유 줄은 쪽마다 한 번만 둔다. 사용 불가("down")는 누를 수 있다 (다시 시도가 연결을 다시 확인한다) #}
 {% macro ai_attrs(aig, by="") %}{% if aig and aig.blocked %} disabled aria-disabled="true" title="{{ aig.text }}: {{ aig.reason }}"{% if by %} aria-describedby="{{ by }}"{% endif %}{% endif %}{% endmacro %}
 
@@ -208,7 +208,7 @@
 {% macro text_field(label, name, value="", required=false, help=none, rows=none, wide=none, type="text", error=none, placeholder=none, datalist=none, label_sr=false, native_required=false) %}{# native_required: 브라우저가 보내기 전에 막는다 (서버 오류도 그대로). 접히는 칸에는 쓰지 않는다 #}
 {% call(err) field_shell(label, name, required, help, (wide if wide is not none else rows is not none), error, label_sr) %}
 {% if rows %}<textarea id="f-{{ name }}" name="{{ name }}" rows="{{ rows }}"{% if native_required %} required{% endif %}{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{{ value }}</textarea>
-{% else %}<input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"{% if datalist %} list="{{ datalist }}" autocomplete="off"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{% endif %}
+{% else %}<input id="f-{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"{% if native_required %} required{% endif %}{% if datalist %} list="{{ datalist }}" autocomplete="off"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if required %} aria-required="true"{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif help %} aria-describedby="h-{{ name }}"{% endif %}>{% endif %}
 {% endcall %}
 {% endmacro %}
 
@@ -298,7 +298,7 @@
   <legend>{{ legend }}<span class="muted"> (선택, 여러 개 가능)</span></legend>
   <input type="hidden" name="business_types_present" value="1">
   {% if auto is not none %}<input type="hidden" name="business_types_auto" value="{{ '1' if auto else '0' }}" data-bt-auto>{% endif %}
-  {% if help %}<p class="help">{{ help }}</p>{% endif %}
+  {% if help %}<p class="help muted">{{ help }}</p>{% endif %}
   {% for code, name in ont.BUSINESS_TYPES.items() %}
   <div class="bt-opt">
     <label class="check"><input type="checkbox" name="business_types" value="{{ code }}"{% if code in selected %} checked{% endif %}> <b>{{ name }}</b>{% if suggest and code in suggest %} <span class="badge tone-violet" data-code="ai_suggest">AI 제안</span>{% endif %} <span class="muted bt-desc">{{ ont.BUSINESS_TYPE_DESCRIPTIONS[code] }}</span></label>

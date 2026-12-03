@@ -41,12 +41,12 @@
   </table></div>
   <h3>이름</h3>
   {% if pv.new_aliases %}
-  <p>'{{ keep.name }}' 의 "다른 이름" 에 자동으로 더해져요: <b>{{ pv.new_aliases | join(", ") }}</b>. 그래서 앞으로 이 이름으로 검색하거나 AI가 언급해도 남는 {{ label }} 기록으로 이어져요.</p>
+  <p>'{{ keep.name }}'의 "다른 이름"에 자동으로 더해져요: <b>{{ pv.new_aliases | join(", ") }}</b>. 그래서 앞으로 이 이름으로 검색하거나 AI가 언급해도 남는 {{ label }} 기록으로 이어져요.</p>
   {% else %}<p class="muted">더해질 이름이 없어요 (이미 다른 이름에 있어요).</p>{% endif %}
   <h3>글</h3>
   {% if pv.texts %}
   <dl class="props">
-    {% for f, text in pv.texts %}<dt>{{ f }}</dt><dd>{{ text | truncate(200, true, "…") }}<br><small class="muted">'{{ keep.name }}' 의 {{ f }} 끝에 "--- {{ absorb.name }}에서 옮김 ({{ today_iso }}) ---" 줄과 함께 붙어요.</small></dd>{% endfor %}
+    {% for f, text in pv.texts %}<dt>{{ f }}</dt><dd>{{ text | truncate(200, true, "…") }}<br><small class="muted">'{{ keep.name }}'의 {{ f }} 끝에 "--- {{ absorb.name }}에서 옮김 ({{ today_iso }}) ---" 줄과 함께 붙어요.</small></dd>{% endfor %}
   </dl>
   {% else %}<p class="muted">덧붙일 글이 없어요.</p>{% endif %}
   <h3>사라지는 정보</h3>

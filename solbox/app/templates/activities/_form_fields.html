@@ -61,19 +61,19 @@
   <input type="hidden" name="dept_opportunity_ids" value=""><!-- 본부 영업기회도 같다 -->
   {% set _has_new = (f.new_names.values() | select | list) or ((f.new_candidates or {}).values() | select | list) %}
   <details class="newnames"{% if _has_new %} open{% endif %}>{# 목록에 없는 이름만 새로 만든다: 보통은 위에서 고르므로 접어 둔다 (재비평 F11: 고객을 세 군데에서 정했다) #}
-    <summary><h3>목록에 없나요? 새로 등록</h3></summary>
+    <summary><h3>목록에 없나요? 새로 만들기</h3></summary>
     <p class="muted">아직 등록되지 않은 이름은 이름만 가진 항목으로 만들어 연결해요.</p>
     <div class="link-pickers">
     {% for rel, title in (("solutions", "솔루션"), ("customers", "고객"), ("partners", "파트너")) %}
     <div class="stack">
       <strong>{{ title }}</strong>
       {% for name in f.new_names[rel] %}
-      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}" checked> {{ name }} 새로 등록</label>
+      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}" checked> {{ name }} 새로 만들기</label>
       {% endfor %}
       {% for name in (f.new_candidates or {}).get(rel, []) %}
-      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}"> {{ name }} 새로 등록</label>
+      <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}"> {{ name }} 새로 만들기</label>
       {% endfor %}
-      <label>직접 추가 <input name="new_{{ rel }}" placeholder="새로 등록할 {{ title }} 이름"></label>
+      <label>직접 추가 <input name="new_{{ rel }}" placeholder="새로 만들 {{ title }} 이름"></label>
     </div>
     {% endfor %}
     </div>
@@ -117,7 +117,7 @@
     {% for ds in dss %}
     <div class="gridrow ds-row">
       <input type="hidden" name="ds_id" value="{{ ds.id if ds.id else '' }}">
-      <label>고객 <input name="ds_customer" value="{{ ds.customer }}" list="ds-customer-list" autocomplete="off">{% if ds.customer_id %}<a class="chip need-linked" href="/customers/{{ ds.customer_id }}" title="등록된 고객 기록과 연결됨">연결됨</a>{% endif %}</label>
+      <label>고객 <input name="ds_customer" value="{{ ds.customer }}" list="ds-customer-list" autocomplete="off">{% if ds.customer_id %}<a class="chip need-linked" href="/customers/{{ ds.customer_id }}" title="등록된 고객 기록과 연결됨">고객 연결됨</a>{% endif %}</label>
       <label>내용 <input name="ds_content" value="{{ ds.content }}"></label>
       <label>분야 <select name="ds_field">{{ need_field_options(ds.field_id) }}</select></label>
     </div>

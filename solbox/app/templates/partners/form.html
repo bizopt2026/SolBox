@@ -6,10 +6,10 @@
 {{ form_error(error) }}
 <form method="post" action="{{ "/partners/" ~ partner.id if partner else "/partners" }}" class="form-page">
   {% if partner %}{{ rev_fields(partner, conflict, "/partners/" ~ partner.id) }}{% else %}{{ form_token() }}{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if partner else "그래도 새로 등록") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if partner else "그래도 새로 만들기") }}
   <section class="card">
     <div class="fgrid">
-      {{ text_field("이름", "name", form.name, required=true, wide=true, error=error) }}
+      {{ text_field("이름", "name", form.name, required=true, native_required=true, wide=true, error=error) }}
       {{ text_field(ont.prop("partner", "aliases") ~ " (한 줄에 하나)", "aliases", form.aliases, rows=2, help="같은 회사의 영문·한글 표기나 옛 이름을 적어요 (예: SOLUM). 검색과 중복 확인에 같이 쓰여요.", error=error) }}
       {{ text_field("소개", "description", form.description, rows=3) }}
       {{ text_field(ont.prop("partner", "contact"), "contact", form.contact, rows=3, help="대표번호·주소처럼 사람이 아닌 연락처를 적어요. 사람은 상세 화면의 담당자 카드에 더해요.") }}

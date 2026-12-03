@@ -73,7 +73,7 @@
             </li>
             {% endfor %}
           </ul>
-          {% elif d.ai_checked_at and not (job and job.status == "failed") %}<p class="muted">남은 AI 추천이 없어요. 모두 반영·버렸거나 맞는 솔루션을 찾지 못했어요 (마지막 확인 {{ d.ai_checked_at.strftime("%Y-%m-%d %H:%M") }}).</p>
+          {% elif d.ai_checked_at and not (job and job.status == "failed") %}<p class="muted">남은 AI 추천이 없어요. 모두 반영·버렸거나 맞는 솔루션을 찾지 못했어요 (마지막 확인 {{ kdatetime(d.ai_checked_at) }}).</p>
           {% elif not d.ai_checked_at and not job %}<p class="muted">"AI 추천"을 누르면 우리 솔루션 중 붙여 볼 만한 것을 근거와 함께 초안으로 받아요.</p>{% endif %}
         {% endif %}
       </div>

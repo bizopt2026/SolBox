@@ -3,7 +3,7 @@
 {% from "reports/_notes.html" import notes_box with context %}
 {% set k = data.kpis %}
 {% set vs = {"day": "앞 평일 대비", "week": "지난주 대비", "month": "지난달 대비"} %}
-{% macro mmdd(d) %}{{ (d | string)[5:10] }}{% endmacro %}
+{% macro mmdd(d) %}{% set t = (d | string)[5:10] %}{{ t[:2] | int }}월 {{ t[3:5] | int }}일{% endmacro %}{# 화면 날짜 규칙 "11월 23일" (8차 F5) #}
 <section class="card" id="kpi" aria-labelledby="kpi-h">
   <div class="card-head"><h2 id="kpi-h">요약 숫자</h2><span class="muted small">{{ vs.get(report.unit, "앞 기간 대비") }}</span></div>
   {% set diff = k.activities - k.activities_prev %}
@@ -47,7 +47,7 @@
 </section>
 
 <section class="card" id="opps" aria-labelledby="opps-h">
-  <div class="card-head"><h2 id="opps-h">{{ ont.label("opportunity") }} 단계 변화</h2><span class="muted small">{{ data.opportunities | length }}</span></div>
+  <div class="card-head"><h2 id="opps-h">{{ ont.label("opportunity") }} 단계 변화</h2><span class="muted small">{{ data.opportunities | length }}건</span></div>
   {% if data.opportunities %}
   <div class="tablewrap"><table>
     <thead><tr><th>{{ ont.label("opportunity") }}</th><th>고객</th><th>단계 변화</th></tr></thead>
@@ -61,7 +61,7 @@
 </section>
 
 <section class="card" id="proposals" aria-labelledby="proposals-h">
-  <div class="card-head"><h2 id="proposals-h">제안 진행</h2><span class="muted small">{{ data.proposals | length }}</span></div>
+  <div class="card-head"><h2 id="proposals-h">제안 진행</h2><span class="muted small">{{ data.proposals | length }}건</span></div>
   {% if data.proposals %}
   <div class="tablewrap"><table>
     <thead><tr><th>제안</th><th>고객</th><th>지금 단계</th></tr></thead>
@@ -115,7 +115,7 @@
 {% endif %}
 
 <section class="card" id="activities" aria-labelledby="activities-h">
-  <div class="card-head"><h2 id="activities-h">활동 기록 정리</h2><span class="muted small">{% if data.activities | length > activity_preview %}{{ data.activities | length }}건 중 {{ activity_preview }}{% else %}{{ data.activities | length }}{% endif %}</span></div>
+  <div class="card-head"><h2 id="activities-h">활동 기록 정리</h2><span class="muted small">{% if data.activities | length > activity_preview %}{{ data.activities | length }}건 중 {{ activity_preview }}건{% else %}{{ data.activities | length }}건{% endif %}</span></div>
   {% if data.activities %}
   {% set met = data.activities | map(attribute="customers") | sum(start=[]) | unique | list %}
   <p class="act-digest">{% for code, n in (k.activities_by_kind or {}).items() %}{{ pill("activity_kind", code) }} {{ n }}{{ " · " if not loop.last }}{% endfor %}{% if met %} <span class="muted">· 만난 고객 {{ met | length }}곳</span>{% endif %}</p>

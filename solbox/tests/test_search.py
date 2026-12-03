@@ -122,5 +122,5 @@ def test_title_highlight_and_no_duplicate_quick_create(user_client, db):
     db.commit()
     assert "설비 관제 <mark>구독형</mark>" in user_client.get("/search?q=구독형").text
     acts = quick_actions("고객", with_name=True)
-    assert [a for a, _ in acts] == ["새 고객"]
+    assert [a for a, _ in acts] == ["+ 고객 만들기"]
     assert any("‘한빛’" in a for a, _ in quick_actions("한빛", with_name=True))

@@ -21,7 +21,7 @@
   <label class="sr-only" for="chat-message">메시지</label>
   <textarea id="chat-message" name="message" rows="2" required placeholder="방향, 우선순위, 담당·기한을 말해 보세요"{% if active %} disabled aria-describedby="chat-wait"{% endif %}>{% if chat_text is defined and chat_text %}{{ chat_text }}{% endif %}</textarea>
   <button type="submit" class="primary"{% if active %} disabled{% endif %}{{ ai_attrs(aig) }}>보내기</button>
-  <p class="composer-hint muted" id="chat-hint">Enter 는 줄바꿈, Ctrl+Enter(Mac 은 ⌘+Enter)로 보내요.</p>
+  <p class="composer-hint muted" id="chat-hint">Enter는 줄바꿈, Ctrl+Enter(Mac은 ⌘+Enter)로 보내요.</p>
   {% if active %}<p id="chat-wait" class="composer-note muted">{{ "답변이 끝나면 이어서 물을 수 있어요" if cs.chat_job else "AI 작업이 끝나면 이어서 물을 수 있어요" }}</p>{% endif %}
 </form>
 <form method="post" action="/reports/{{ report.id }}/chat" class="starters" aria-label="예시 질문">

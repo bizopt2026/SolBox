@@ -21,7 +21,7 @@
     <section class="card stack" id="contact-opportunities">
       <div class="card-head"><h2>{{ ont.label("opportunity") }} {{ person.opportunities | length }}</h2></div>
       {% if person.opportunities %}<ul class="plain-list">{% for o in person.opportunities %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a> {{ opportunity_badge(o.stage) }}</li>{% endfor %}</ul>
-      {% else %}<p class="muted">이어진 {{ ont.label("opportunity") }}이 없어요. {{ ont.label("opportunity") }} 수정 화면의 "담당자" 에서 이을 수 있어요.</p>{% endif %}
+      {% else %}<p class="muted">이어진 {{ ont.label("opportunity") }}이 없어요. {{ ont.label("opportunity") }} 수정 화면의 "담당자"에서 이을 수 있어요.</p>{% endif %}
     </section>
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">

@@ -3,11 +3,11 @@
    글 붙여넣기(`pasted_text`, 제목 `pasted_title`)는 파일과 함께나 파일 없이 올릴 수 있다: 서버가 붙여넣은 글을 올린 .txt 파일 하나로 다룬다. 파일 입력칸에 required 를 달지 않는다(서버가 "파일이나 글 중 하나"를 본다). #}
 {% from "_macros.html" import ai_note %}{% set aig = ai_gate() %}
 {% if aig and (aig.blocked or aig.down) %}
-{% call ai_note(aig, down=aig.upload) %}{{ aig.upload }} 급하면 <a href="/solutions/new">솔루션 직접 입력</a> · <a href="/activities/new">활동 기록 직접 입력</a>{% endcall %}
-{% if aig.down %}<p class="muted">급하면 <a href="/solutions/new">솔루션 직접 입력</a> · <a href="/activities/new">활동 기록 직접 입력</a></p>{% endif %}
+{% call ai_note(aig, down=aig.upload) %}{{ aig.upload }} 급하면 <a href="/solutions/new">솔루션 직접 만들기</a> · <a href="/activities/new">활동 기록 쓰기</a>{% endcall %}
+{% if aig.down %}<p class="muted">급하면 <a href="/solutions/new">솔루션 직접 만들기</a> · <a href="/activities/new">활동 기록 쓰기</a></p>{% endif %}
 {% elif ai_problem %}
 <p class="notice ai-down" role="note">지금은 AI 정리를 쓸 수 없어요. 파일은 올려 둘 수 있고, 급하면 직접 입력을 써 주세요.
-  <a href="/solutions/new">솔루션 직접 입력</a> · <a href="/activities/new">활동 기록 직접 입력</a></p>
+  <a href="/solutions/new">솔루션 직접 만들기</a> · <a href="/activities/new">활동 기록 쓰기</a></p>
 {% endif %}{# 6차 F9: AI 상태는 칸 위에 (글을 다 붙인 뒤에야 보이지 않게) #}
 <div class="dropzone{% if zone_id == 'home' %} dropzone-compact{% endif %}" data-dropzone data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
   <label class="dropzone-area" for="{{ zone_id }}-files">
@@ -44,7 +44,7 @@
   <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
   {{ paste_counter() }}
   {# 파일 없이 글만 붙였으면 활동 기록으로 바로 쓰기를 권한다 (5차 F17: 메모를 넣는 입구가 둘이었다). 스크립트가 글을 활동 기록 칸으로 옮겨 보낸다 #}
-      <p class="paste-route" data-paste-route hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="{{ "is-strong" if aig and aig.blocked else "small" }}" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>{# 6차 F9: 글자 수 바로 옆에. AI가 꺼진 날은 큰 버튼 (정리를 기다릴 수 없으니 바로 결과가 나는 길) #}
+      <p class="paste-route" data-paste-route{{ " data-ai-blocked" if aig and aig.blocked }} hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="{{ "is-strong" if aig and aig.blocked else "small" }}" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>{# 6차 F9: 글자 수 바로 옆에. AI가 꺼진 날은 큰 버튼 (정리를 기다릴 수 없으니 바로 결과가 나는 길) #}
 </section>
 {% endif %}
 <details class="intake-note"{% if note %} open{% endif %}><summary>이번 묶음 설명 (선택)</summary>

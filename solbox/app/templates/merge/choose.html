@@ -24,7 +24,7 @@
 </table></div>
 {% if total > rows | length %}<p class="muted list-note">{{ total }}곳 중 {{ rows | length }}곳만 보여요. 이름으로 찾아 좁혀 주세요.</p>{% endif %}
 {% else %}
-<div class="empty"><p class="muted">{% if q %}'{{ q }}' 에 맞는 {{ josa(label, "이/가") }} 없어요.{% else %}합칠 수 있는 다른 {{ josa(label, "이/가") }} 없어요.{% endif %}</p></div>
+<div class="empty"><p class="muted">{% if q %}'{{ q }}'에 맞는 {{ josa(label, "이/가") }} 없어요.{% else %}합칠 수 있는 다른 {{ josa(label, "이/가") }} 없어요.{% endif %}</p></div>
 {% endif %}
 <p><a class="button" href="/{{ plural }}/{{ record.id }}">취소</a></p>
 {% endblock %}

@@ -28,7 +28,7 @@
       {% endfor %}{% endset %}
     {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>
-      <summary class="navg-title">{{ g.label }} <span class="navg-n" aria-label="메뉴 {{ g.items | length }}개">({{ g.items | length }})</span></summary>{{ links }}{# 펼치는 묶음임을 보이게: 꺾쇠·항목 수 (5차 F8) #}
+      <summary class="navg-title">{{ g.label }} <span class="sr-only">(메뉴 {{ g.items | length }}개)</span></summary>{{ links }}{# 펼치는 묶음임은 꺾쇠로 (5차 F8). 항목 수는 알림 수처럼 보여 화면 읽기용으로만 (8차 비평 F21) #}
     </details></nav>
     {% else %}
     <nav class="navg" data-group="{{ g.code }}" aria-label="{{ g.label }}">

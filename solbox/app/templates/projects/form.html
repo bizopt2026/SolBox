@@ -7,10 +7,10 @@
 {{ form_error(error) }}
 <form method="post" action="{{ "/projects/" ~ project.id if project else "/projects" }}" class="form-page">
   {% if project %}{{ rev_fields(project, conflict, "/projects/" ~ project.id) }}{% else %}{{ form_token() }}{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if project else "그래도 새로 등록") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if project else "그래도 새로 만들기") }}
   <section class="card">
     <div class="fgrid">
-      {{ text_field(ont.prop("project", "name"), "name", form.name, required=true, wide=true, error=error) }}
+      {{ text_field(ont.prop("project", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
       {{ select_field("고객", "customer_id", copts, form.customer_id, required=true, error=error) }}
       {% set bopts = [("", "선택 안 함")] %}{% for b in bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}

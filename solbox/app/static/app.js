@@ -263,6 +263,8 @@
     });
     sel.addEventListener("change", sync);
     sync();
+    var more = sel.closest("details.cust-more");  // 칩에 없는 고객이 골라져 있으면 (오류로 다시 그린 화면) 접힌 칸을 편다
+    if (more && sel.value && !Array.prototype.some.call(chips, function (c) { return c.getAttribute("data-cust") === sel.value; })) more.open = true;
   })();
   // 메모 칸은 쓰는 만큼 늘어난다 (화면 높이의 60% 까지, 5차 F9)
   (function () {
@@ -377,13 +379,24 @@
     var text = form.querySelector("[data-paste-text]");
     var raw = route.querySelector('input[name="raw_text"]');
     var files = form.querySelectorAll('input[type="file"]');
+    var btn = route.querySelector("[data-paste-to-activity]");
+    var home = btn.parentNode, next = btn.nextSibling;
+    var bar = form.querySelector(".savebar");
+    var main = bar && bar.querySelector("button.primary");
+    var blocked = route.hasAttribute("data-ai-blocked");
     var update = function () {
       var hasFile = Array.prototype.some.call(files, function (f) { return f.files && f.files.length; });
-      route.hidden = !(text && text.value.trim()) || hasFile;
+      var show = !!(text && text.value.trim()) && !hasFile;
+      route.hidden = !show;
+      // AI가 꺼진 날 글만 붙였으면 "활동 기록으로 바로 쓰기" 가 저장 막대의 주 버튼 (정리되지 않을 "올리기" 는 보조로, 8차 F3)
+      if (blocked && bar && main) {
+        if (show && btn.parentNode !== bar) { bar.insertBefore(btn, main); btn.className = "primary"; main.classList.remove("primary"); }
+        else if (!show && btn.parentNode === bar) { home.insertBefore(btn, next); btn.className = "is-strong"; main.classList.add("primary"); }
+      }
     };
     if (text) text.addEventListener("input", update);
     files.forEach(function (f) { f.addEventListener("change", update); });
-    route.querySelector("[data-paste-to-activity]").addEventListener("click", function () { raw.disabled = false; raw.value = text.value; });
+    btn.addEventListener("click", function () { raw.disabled = false; raw.value = text.value; });
     update();
   })();
 
@@ -407,7 +420,45 @@
     var countBox = document.getElementById("help-find-count");
     var keyRows = Array.prototype.slice.call(document.querySelectorAll("dl.keys > div"));  // 단축키 표도 거른다 (7차 비평 F18)
     var findSearch = document.getElementById("help-find-search");
+    // 맞은 낱말에 <mark> 를 달고 (멈추면) 첫 자리로 옮긴다 (8차 비평 F6: 긴 글이 통째로 펼쳐져 어디가 맞았는지 몰랐다)
+    var helpRoot = document.querySelector("main") || document.body;
+    var unmark = function () {
+      helpRoot.querySelectorAll("mark.help-hit").forEach(function (m) {
+        var parent = m.parentNode;
+        parent.replaceChild(document.createTextNode(m.textContent), m);
+        parent.normalize();
+      });
+    };
+    var markAll = function (q) {
+      var scopes = howto.concat(glRows, keyRows).filter(function (el) { return !el.hidden; });
+      var first = null;
+      scopes.forEach(function (scope) {
+        var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(function (node) {
+          var text = node.nodeValue, low = text.toLowerCase(), at = low.indexOf(q);
+          if (at < 0 || !node.parentNode || node.parentNode.closest("script,style,mark")) return;
+          var frag = document.createDocumentFragment(), from = 0;
+          while (at >= 0) {
+            frag.appendChild(document.createTextNode(text.slice(from, at)));
+            var m = document.createElement("mark");
+            m.className = "help-hit";
+            m.textContent = text.slice(at, at + q.length);
+            frag.appendChild(m);
+            if (!first) first = m;
+            from = at + q.length;
+            at = low.indexOf(q, from);
+          }
+          frag.appendChild(document.createTextNode(text.slice(from)));
+          node.parentNode.replaceChild(frag, node);
+        });
+      });
+      return first;
+    };
+    var jumpTimer = null;
     helpFind.addEventListener("input", function () {
+      unmark();
       var q = helpFind.value.trim().toLowerCase(), hits = 0, rowHits = 0;
       howto.forEach(function (d) {
         var hit = !q || d.textContent.toLowerCase().indexOf(q) >= 0;
@@ -444,6 +495,9 @@
       if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
       if (none) none.hidden = !nothing;
       if (findSearch) findSearch.href = "/search?q=" + encodeURIComponent(helpFind.value.trim());
+      var first = q && !nothing ? markAll(q) : null;
+      clearTimeout(jumpTimer);
+      if (first) jumpTimer = setTimeout(function () { first.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }, 600);  // 치는 동안은 움직이지 않는다
     });
   }
 
@@ -965,6 +1019,13 @@
 
   // 결과 알림(.flash): 닫기 링크는 스크립트 없이도 동작한다. 스크립트가 있으면 주소에서 notice 를 지워 새로 고쳐도 다시 나오지 않게 하고,
   // 성공 알림은 잠시 뒤 서서히 사라진다 (움직임을 줄이는 설정이면 사라지지 않고 닫기를 눌러야 한다. 오류·주의 알림은 늘 남는다).
+  // 서버가 폼 오류로 다시 그린 화면: 오류가 가리키는 첫 칸으로 초점을 옮긴다 (8차 비평 F16: 초점이 BODY 에 남았다)
+  (function () {
+    var bad = document.querySelector('main [aria-invalid="true"]');
+    if (bad && (!document.activeElement || document.activeElement === document.body)) {
+      try { bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: "center" }); } catch (e) { /* 옛 브라우저 */ }
+    }
+  })();
   (function () {
     var fu = !document.querySelector("[data-flash]") && document.querySelector(".fu-notice");  // 후속 조치 완료 알림도 초점을 받는다 (7차 비평 F27)
     if (fu && (!document.activeElement || document.activeElement === document.body)) { fu.setAttribute("tabindex", "-1"); try { fu.focus({ preventScroll: true }); } catch (e) { /* 옛 브라우저 */ } }
