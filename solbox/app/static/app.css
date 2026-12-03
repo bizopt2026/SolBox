@@ -1571,6 +1571,9 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); }
 .kpi-diff { font-size: var(--fs-small); font-weight: var(--fw-strong); }
 .kpi-diff.up { color: var(--ok); }
 .kpi-diff.down { color: var(--bad); }
+.act-digest { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 var(--s2); }
+.act-brief .brief { display: block; margin-top: 2px; line-height: 1.45; }
+.act-brief td { word-break: keep-all; overflow-wrap: anywhere; }
 .kpi.kpi-bad { border-color: var(--bad-line); background: var(--bad-soft); }
 .report-notes { border-top: 1px dashed var(--line); padding-top: var(--s2); font-size: var(--fs-note); }
 .report-notes > summary { cursor: pointer; color: var(--ink-2); font-weight: var(--fw-strong); }

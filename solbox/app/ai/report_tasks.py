@@ -73,7 +73,7 @@ def material(db: Session, r: Report) -> dict:
                    for p in data.get("proposals") or []],
         "주요 활동": [
             {"날짜": str(a.get("date"))[:10], "종류": ontology.ACTIVITY_KINDS.get(a.get("kind"), a.get("kind")), "제목": a.get("title"),
-             "고객": a.get("customers") or [], "정리본 첫 줄": first.get(a["id"], "")}
+             "고객": a.get("customers") or [], "정리": a.get("brief") or first.get(a["id"], "")}
             for a in shown
         ],
         "주요 활동 생략": max(0, len(acts) - len(shown)),
@@ -273,6 +273,7 @@ HANDLERS["report_chat"] = _chat
 
 class NotesOut(BaseModel):
     kpi: Any = None
+    activities: Any = None
     opps: Any = None
     proposals: Any = None
     check: Any = None

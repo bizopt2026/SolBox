@@ -128,7 +128,7 @@ def test_confirm_fills_only_empty_notes(db):
     db.commit()
     assert cur.section_notes["kpi"] == ["내가 쓴 문구"]  # 옛 글 값도 줄 목록으로 맞춘다
     assert all(isinstance(v, list) for v in cur.section_notes.values())
-    assert set(cur.section_notes) == {"kpi", "opps", "proposals", "check", "plan", "issues"}
+    assert set(cur.section_notes) == {"kpi", "activities", "opps", "proposals", "check", "plan", "issues"}
     assert all(cur.section_notes[k] for k in cur.section_notes)
 
 
@@ -167,7 +167,7 @@ def test_default_notes_texts(db):
         "opportunities": [{"new": True}, {"new": True}, {"new": False}], "proposals": [{}] * 4,
     }
     notes = reports.default_notes(data, reports.items_to_check(db, cur), cur.plan_items)
-    assert set(notes) == {"kpi", "opps", "proposals", "check", "plan", "issues"}
+    assert set(notes) == {"kpi", "activities", "opps", "proposals", "check", "plan", "issues"}
     assert all(isinstance(v, list) and v and all(isinstance(s, str) and s for s in v) for v in notes.values())
     assert notes["kpi"] == ["활동 기록 14건(지난 기간 대비 +3), 수주 1건, 새 영업기회 2건이에요."]
     assert notes["check"] == ["지난 계획 6건 중 4건을 완료했어요(67%). 미완료 2건은 다음 계획으로 넘겨요."]

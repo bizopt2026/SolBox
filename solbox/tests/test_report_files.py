@@ -41,7 +41,7 @@ def test_content_shape(db):
     c = _content(db)
     assert c["title"] == "주간 업무 보고" and [k[0] for k in c["kpis"]][:2] == ["활동 기록", "새 고객 니즈"] and len(c["kpis"]) == 8
     assert c["done_count"] == 1 and len(c["check"]) == 3 and c["summary"] == ["수주 1건", "신규 발굴 2건"]
-    assert set(c["notes"]) == {"kpi", "opps", "proposals", "check", "plan", "issues"}
+    assert set(c["notes"]) == {"kpi", "activities", "opps", "proposals", "check", "plan", "issues"}
     assert c["plan"][0][2] == "12-04"
 
 
@@ -61,7 +61,7 @@ def test_docx_opens_and_has_sections(db, tmp_path):
     path = report_files.write(_content(db), "docx", tmp_path, STEM)
     doc = Document(str(path))
     heads = [p.text for p in doc.paragraphs if p.style.name == "Heading 2"]
-    assert len(heads) == 6 and heads[3].startswith("4. 지난 계획 점검 (완료 1/3)")
+    assert len(heads) == 7 and heads[1] == "2. 활동 기록 정리" and heads[4].startswith("5. 지난 계획 점검 (완료 1/3)")
     assert any(t.rows[0]._tr.trPr is not None and t.rows[0]._tr.trPr.find(qn("w:tblHeader")) is not None for t in doc.tables)
     assert any(p.text.startswith("○ ") for p in doc.paragraphs)
 
@@ -70,11 +70,11 @@ def _texts(prs):
     return [sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame]
 
 
-def test_pptx_six_slides_and_split(db, tmp_path):
+def test_pptx_seven_slides_and_split(db, tmp_path):
     prs = Presentation(str(report_files.write(_content(db), "pptx", tmp_path, STEM)))
-    assert len(prs.slides) == 6
+    assert len(prs.slides) == 7
     big = Presentation(str(report_files.write(_content(db, period=(date(2026, 12, 21), date(2026, 12, 27)), plan=15), "pptx", tmp_path / "b", "x")))
-    assert len(big.slides) == 7 and any("(계속)" in t for t in _texts(big))
+    assert len(big.slides) == 8 and any("(계속)" in t for t in _texts(big))
 
 
 def test_day_and_month_wording(db, tmp_path):
@@ -146,8 +146,8 @@ def test_md_headings_exact(db, tmp_path):
     text = report_files.write(c, "md", tmp_path, STEM).read_text(encoding="utf-8")
     heads = [ln for ln in text.splitlines() if ln.startswith("## ")]
     assert heads == [
-        "## 1. 요약 숫자", "## 2. 주요 성과", "## 3. 영업기회 단계 변화", "## 4. 제안 진행",
-        "## 5. 지난 계획 점검 (완료 1/3)", f"## 6. 다음 주 계획 ({c['next_period']})", "## 7. 이슈·건의",
+        "## 1. 요약 숫자", "## 2. 주요 성과", "## 3. 활동 기록 정리", "## 4. 영업기회 단계 변화", "## 5. 제안 진행",
+        "## 6. 지난 계획 점검 (완료 1/3)", f"## 7. 다음 주 계획 ({c['next_period']})", "## 8. 이슈·건의",
     ]
     assert text.startswith("# 주간 업무 보고\n")
 
@@ -178,7 +178,7 @@ def test_docx_format_rules(db, tmp_path):
 def test_docx_issues_note_before_bullets(db, tmp_path):
     doc = Document(str(report_files.write(_content(db), "docx", tmp_path, STEM)))
     texts = [p.text for p in doc.paragraphs]
-    i = next(k for k, t in enumerate(texts) if t == "6. 이슈·건의")
+    i = next(k for k, t in enumerate(texts) if t == "7. 이슈·건의")
     assert texts[i + 1].startswith("○ ") and texts[i + 2] == "• 예산 지연"
 
 
@@ -190,9 +190,9 @@ def test_docx_issues_note_before_bullets(db, tmp_path):
 def test_unit_wording_everywhere(db, tmp_path, unit, period, this, last, nxt):
     c = _content(db, unit=unit, period=period)
     md = report_files.write(c, "md", tmp_path, "w").read_text(encoding="utf-8")
-    assert f"## 6. {nxt} 계획 (" in md
+    assert f"## 7. {nxt} 계획 (" in md
     doc = Document(str(report_files.write(c, "docx", tmp_path, "w")))
-    assert any(p.text.startswith(f"5. {nxt} 계획 (") for p in doc.paragraphs)
+    assert any(p.text.startswith(f"6. {nxt} 계획 (") for p in doc.paragraphs)
     texts = _texts(Presentation(str(report_files.write(c, "pptx", tmp_path, "w"))))
     assert any(t == f"{this} 한눈에" for t in texts)
     assert any(t.startswith(f"{last} 계획 점검 — 완료") for t in texts)

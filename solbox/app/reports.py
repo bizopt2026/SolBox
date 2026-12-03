@@ -41,6 +41,16 @@ def _followup_row(f: FollowUp) -> dict:
     }
 
 
+BRIEF_LINES, BRIEF_CHARS = 2, 160  # 활동 한 건의 정리 줄: 정리본 앞 두 줄 (없으면 원문 첫 줄), 글자 수 상한
+
+
+def activity_brief(summary_md: str | None, raw_text: str | None = None) -> str:
+    """업무 보고에 넣는 활동 한 건의 짧은 정리: 정리본(마크다운)의 앞 두 줄, 정리본이 없으면 원문 첫 줄."""
+    lines = _text_lines(summary_md or "")[:BRIEF_LINES] or _text_lines((raw_text or "")[:2000])[:1]
+    text = " · ".join(lines)
+    return text if len(text) <= BRIEF_CHARS else text[:BRIEF_CHARS - 1].rstrip() + "…"
+
+
 def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
     """[start, end] 기간의 실적. 날짜 기준: 활동은 `Activity.date`(없으면 만든 날), 니즈·영업기회·제안·솔루션·고객·파트너는 `created_at`,
     수주는 단계 변경 기록, 완료는 `done_at`, 기한 지남은 기간 마지막 날 기준 (다시 열어도 같은 값)."""
@@ -56,7 +66,7 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
         by_kind[a.kind] = by_kind.get(a.kind, 0) + 1
         activities.append({
             "id": a.id, "date": a.date or a.created_at.date(), "kind": a.kind, "title": a.title,
-            "customers": [c.name for c in a.customers],
+            "customers": [c.name for c in a.customers], "brief": activity_brief(a.summary_md, a.raw_text),
         })
     activities.sort(key=lambda x: (x["date"], x["id"]))
     activities_prev = _count(db, Activity, _activity_in(prev_start, prev_end))
@@ -318,7 +328,7 @@ def carry_targets(db: Session, report: Report) -> list[ReportPlanItem]:
 
 # ---- 계획 넘김 · 점검 · 확정 ----
 
-NOTE_KEYS = ("kpi", "opps", "proposals", "check", "plan", "issues")
+NOTE_KEYS = ("kpi", "activities", "opps", "proposals", "check", "plan", "issues")
 
 
 def items_to_check(db: Session, report: Report) -> list[ReportPlanItem]:
@@ -443,6 +453,11 @@ def unconfirm(db: Session, report: Report) -> str | None:
     return None
 
 
+def activity_customers(acts: list[dict]) -> int:
+    """활동 기록들에 이어진 서로 다른 고객 수."""
+    return len({name for a in acts for name in a.get("customers") or []})
+
+
 def data_of(db: Session, report: Report) -> dict:
     """보고서에 보일 숫자: 확정이면 그때의 스냅숏, 아니면 지금 새로 센 집계."""
     if report.status == ontology.REPORT_STATUS_CONFIRMED and report.snapshot is not None:
@@ -457,6 +472,14 @@ def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlan
     diff = n("activities") - n("activities_prev")
     versus = "지난 기간과 같음" if diff == 0 else f"지난 기간 대비 {diff:+d}"
     kpi = f"활동 기록 {n('activities')}건({versus}), 수주 {n('won')}건, 새 영업기회 {n('opportunities_new')}건이에요."
+
+    acts = data.get("activities") or []
+    if acts:
+        kinds = " · ".join(f"{ontology.ACTIVITY_KINDS.get(code, code)} {cnt}건" for code, cnt in (k.get("activities_by_kind") or {}).items())
+        met = activity_customers(acts)
+        acts_s = f"활동 기록 {len(acts)}건" + (f"({kinds})" if kinds else "") + (f"으로 고객 {met}곳을 만났어요." if met else "을 남겼어요.")
+    else:
+        acts_s = "이 기간에 남긴 활동 기록은 없어요."
 
     opps = data.get("opportunities") or []
     if opps:
@@ -490,7 +513,7 @@ def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlan
         issues_s = f"기한이 지난 후속 조치가 {n('followups_overdue')}건 있어요(이 기간에 완료한 후속 조치 {n('followups_done')}건)."
     else:
         issues_s = "기한이 지난 후속 조치는 없어요."
-    return {"kpi": [kpi], "opps": [opps_s], "proposals": [props_s], "check": [check_s], "plan": [plan_s], "issues": [issues_s]}
+    return {"kpi": [kpi], "activities": [acts_s], "opps": [opps_s], "proposals": [props_s], "check": [check_s], "plan": [plan_s], "issues": [issues_s]}
 
 
 # ---- 보고서 파일의 내용 모델 (MD·워드·PPT 가 같은 것을 쓴다: app/report_files.py) ----
@@ -551,6 +574,9 @@ def report_content(db: Session, report: Report) -> dict:
         "confirmed_at": f"{report.confirmed_at:%m-%d %H:%M}" if report.confirmed_at else "",
         "kpis": kpis,
         "summary": _text_lines(report.summary_md),
+        "activities": [(str(a.get("date") or "")[5:10], ontology.ACTIVITY_KINDS.get(a.get("kind"), a.get("kind") or ""), a.get("title") or "(제목 없음)",
+                        ", ".join(a.get("customers") or []), a.get("brief") or "") for a in data.get("activities") or []],
+        "activity_kinds": " · ".join(f"{ontology.ACTIVITY_KINDS.get(code, code)} {cnt}" for code, cnt in (k.get("activities_by_kind") or {}).items()),
         "opps": [(o.get("name", ""), o.get("customer", ""), _stage_change(o)) for o in data.get("opportunities") or []],
         "proposals": [(p.get("title", ""), p.get("customer", ""), ontology.PROPOSAL_STATUSES.get(p.get("status"), p.get("status") or "")) for p in data.get("proposals") or []],
         "check": [(i.task, i.owner, ontology.PLAN_RESULTS.get(i.result, "점검 안 함"), i.result_note) for i in check],
@@ -727,6 +753,14 @@ def _note_numbers(data: dict, check, plan, issues_text: str = "") -> dict[str, t
     kpi_vals.add(abs(diff))
     kpi_pct = {p for p in (_pct(abs(diff), int(k.get("activities_prev") or 0)),) if p is not None}
 
+    acts = data.get("activities") or []
+    act_vals = {len(acts), activity_customers(acts), *(int(v) for v in (k.get("activities_by_kind") or {}).values())}
+    act_vals |= {int(k.get("activities_prev") or 0), abs(diff)}
+    act_pct: set = set()
+    for a in acts:  # 활동 제목·정리 줄에 적힌 숫자는 활동 구역 문구에 나와도 된다
+        for token, is_pct in _numbers_in(f"{a.get('title') or ''} {a.get('brief') or ''}"):
+            (act_pct if is_pct else act_vals).add(token)
+
     opps = data.get("opportunities") or []
     opp_vals = {len(opps), sum(1 for o in opps if o.get("new")), sum(1 for o in opps if o.get("from_stage")),
                 int(k.get("won") or 0), int(k.get("opportunities_new") or 0)}
@@ -758,7 +792,7 @@ def _note_numbers(data: dict, check, plan, issues_text: str = "") -> dict[str, t
     for token, is_pct in _numbers_in(issues_text):  # 사용자가 이슈·건의 글에 직접 적은 숫자는 이슈 문구에 나와도 된다
         (issue_pct if is_pct else issue_vals).add(token)
     return {
-        "kpi": (kpi_vals, kpi_pct), "opps": (opp_vals, set()), "proposals": (prop_vals, set()),
+        "kpi": (kpi_vals, kpi_pct), "activities": (act_vals, act_pct), "opps": (opp_vals, set()), "proposals": (prop_vals, set()),
         "check": (check_vals, check_pct), "plan": (plan_vals, plan_pct), "issues": (issue_vals, issue_pct),
     }
 

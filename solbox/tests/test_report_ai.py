@@ -51,7 +51,7 @@ PLAN_JSON = {
 
 
 def test_summary_job_writes_summary(app, user_client, db, settings, fake_claude, worker_on):
-    db.add(Activity(title="한빛시청 CCTV 협의", raw_text="x", summary_md="\n계약 단계 확정\n둘째 줄", kind="meeting", date=date(2026, 11, 24)))
+    db.add(Activity(title="한빛시청 CCTV 협의", raw_text="x", summary_md="\n계약 단계 확정\n둘째 줄\n셋째 줄", kind="meeting", date=date(2026, 11, 24)))
     db.commit()
     rep = _report(db)
     fake_claude.set(result="- 한빛시청 **수주**\n- 이슈: 견적 지연")
@@ -66,7 +66,7 @@ def test_summary_job_writes_summary(app, user_client, db, settings, fake_claude,
     call = fake_claude.calls()[0]
     assert "--tools" in call["argv"] and call["argv"][call["argv"].index("--tools") + 1] == ""  # 도구 없이
     prompt = call["stdin"]
-    assert "한빛시청 CCTV 협의" in prompt and "계약 단계 확정" in prompt and "둘째 줄" not in prompt  # 제목·정리본 첫 줄
+    assert "한빛시청 CCTV 협의" in prompt and "계약 단계 확정" in prompt and "계약 단계 확정 · 둘째 줄" in prompt and "셋째 줄" not in prompt  # 제목·정리본 앞 두 줄
     page = user_client.get(f"/reports/{rep.id}").text
     assert "AI 초안" in page and "AI 요약 다시 쓰기" in page
     rep.summary_md = "직접 쓴 글"
