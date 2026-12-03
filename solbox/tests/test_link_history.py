@@ -66,7 +66,7 @@ def test_detail_card_shows_who_and_deleted_names(user_client, db):
     user_client.post(f"/bms/{b2.id}/delete")
     html = user_client.get(f"/initiatives/{item.id}").text
     card = html.split('id="h-link-hist"')[1].split("</section>")[0]
-    assert "공공 패키지" in card and f'href="/bms/{b.id}"' in card and "(지운 BM " in card and "이음" in card and "kim" in card
+    assert "공공 패키지" in card and f'href="/bms/{b.id}"' in card and "(지운 사업 모델 " in card and "이음" in card and "kim" in card
     assert "연결 이력" in user_client.get(f"/bms/{b.id}").text
 
 

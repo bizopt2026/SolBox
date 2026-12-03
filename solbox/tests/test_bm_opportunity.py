@@ -73,7 +73,7 @@ def _bm(db, name="에너지 절감 BM", solutions=()):
 def test_types_defined_with_labels_urls_and_mirror_paths():
     bm, op = ontology.TYPES["bm"], ontology.TYPES["opportunity"]
     assert (bm.label, bm.table, bm.model_name, bm.list_url, bm.detail_url, bm.mirror_path, bm.nav) == (
-        "BM", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "사업 모델")  # 2026-12-02: 소스 › 사업 모델, 신규 사업은 사업기획
+        "사업 모델", "bms", "BM", "/bms", "/bms/{id}", "bms/{id}.md", "사업 모델")  # 2026-12-02: 소스 › 사업 모델, 신규 사업은 사업기획
     assert (op.label, op.table, op.model_name, op.list_url, op.detail_url, op.mirror_path, op.nav) == (
         "영업기회", "opportunities", "Opportunity", "/opportunities", "/opportunities/{id}", "opportunities/{id}.md", "영업기회")
     assert ontology.prop("bm", "revenue_model") == "수익 구조" and ontology.prop("bm", "target_customers") == "대상 고객 유형"
@@ -81,7 +81,7 @@ def test_types_defined_with_labels_urls_and_mirror_paths():
     assert ontology.prop("opportunity", "stage") == "단계" and ontology.prop("opportunity", "solutions") == "검토 솔루션"
     assert ontology.parse_rel("bms/3.md") == ("bm", {"id": "3"})
     assert ontology.parse_rel("opportunities/12.md") == ("opportunity", {"id": "12"})
-    assert ontology.TYPES["bm"].kind_label == "BM" and ontology.TYPES["opportunity"].kind_label == "영업기회"
+    assert ontology.TYPES["bm"].kind_label == "사업 모델" and ontology.TYPES["opportunity"].kind_label == "영업기회"
     assert ontology.mirror_folder("bm") == "bms" and ontology.mirror_folder("opportunity") == "opportunities"
 
 
@@ -741,7 +741,7 @@ def test_mirror_files_and_source_resolution(user_client, db, settings):
     d = describe_source(db, f"opportunities/{o.id}.md")
     assert d == {"label": "전력 절감 사업", "url": f"/opportunities/{o.id}", "kind": "영업기회"}
     d = describe_source(db, f"bms/{bm.id}.md")
-    assert d == {"label": "에너지 절감 BM", "url": f"/bms/{bm.id}", "kind": "BM"}
+    assert d == {"label": "에너지 절감 BM", "url": f"/bms/{bm.id}", "kind": "사업 모델"}
     assert describe_source(db, "bms/9999.md")["url"] is None
     # 다시 만들기가 같은 파일을 만든다
     db.expire_all()

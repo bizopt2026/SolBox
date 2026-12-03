@@ -395,7 +395,7 @@ def test_delete_impact_counts_for_solution(user_client, db):
 
     me = db.query(User).filter_by(username="kim").one()
     s, _ = _impact_world(db, me)
-    expect = "영업기회 1건, BM 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 건 1건의 방향에 이 솔루션이 들어 있어요."
+    expect = "영업기회 1건, 사업 모델 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 건 1건의 방향에 이 솔루션이 들어 있어요."
     page = user_client.get(f"/solutions/{s.id}").text  # JS 가 있을 때 그 자리에서 묻는 글
     assert expect in page.split("data-ask=")[1].split(" data-ok")[0]
     confirm = user_client.get(f"/solutions/{s.id}/delete").text  # JS 없이 서버가 그린 확인 화면
@@ -423,7 +423,7 @@ def test_delete_impact_exists_for_every_deletable_core_type(user_client, db):
 # ---- B6 ----
 DUP_CASES = [
     ("/solutions", "솔루션", "스마트 조명"), ("/customers", "고객", "한빛병원"), ("/partners", "파트너", "루미텍"),
-    ("/bms", "BM", "구독형 모델"), ("/projects", "프로젝트", "설비 유지보수"),
+    ("/bms", "사업 모델", "구독형 모델"), ("/projects", "프로젝트", "설비 유지보수"),
 ]
 
 
@@ -1008,7 +1008,7 @@ def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_clien
     # 휴대폰은 사이드 줄의 올리기가 "메뉴" 펼침 안으로 들어가므로 제목 줄의 올리기를 감추지 않는다 (UX 2순위 2026-11-27)
     assert ".page-header .actions a.to-intake { display: none; }" not in css
     assert ".plan-form { padding-bottom: 0; }" in css and "scroll-margin-bottom" in css
-    assert 'class="button" href="/intake/new">올리기</a>' in user_client.get("/solutions").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27)
+    assert 'class="button" href="/intake/new">+ 파일 올리기</a>' in user_client.get("/solutions").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27, 이름은 7차 F10)
 
 
 def test_research_source_chips_have_one_kind_word_and_their_own_anchor(user_client, db, settings):

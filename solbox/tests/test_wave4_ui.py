@@ -208,7 +208,7 @@ def test_login_and_error_pages(client, user_client):
     out = client.get("/nope-nothing")
     assert out.status_code in (404, 200)
     inn = user_client.get("/solutions/99999")
-    assert inn.status_code == 404 and "404" in inn.text and 'href="/"' in inn.text and "목록에서 다시 찾아보세요" in inn.text
+    assert inn.status_code == 404 and 'class="error-code"' not in inn.text and 'href="/"' in inn.text and "목록에서 다시 찾아보세요" in inn.text
 
 
 def test_system_page_check_rows(admin_client):

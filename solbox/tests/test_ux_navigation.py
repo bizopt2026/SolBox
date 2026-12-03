@@ -45,10 +45,10 @@ def test_breadcrumbs_on_detail_and_form_pages(user_client, db):
     assert '<a href="/solutions">솔루션</a>' in html
     assert "&larr; 목록" not in html
     assert _crumbs(user_client.get(f"/solutions/{s.id}/edit").text) == "소스 › 솔루션 › (예시) AI 공조 › 수정"
-    assert _crumbs(user_client.get("/solutions/new").text) == "소스 › 솔루션 › 등록"
-    assert _crumbs(user_client.get("/customers/new").text) == "영업 › 고객 › 등록"
-    assert _crumbs(user_client.get("/bms/new").text) == "소스 › 사업 모델 › 등록"
-    assert _crumbs(user_client.get("/bms/new?kind=new").text) == "소스 › 사업 모델 › 신규 사업 › 등록"
+    assert _crumbs(user_client.get("/solutions/new").text) == "소스 › 솔루션 › 만들기"
+    assert _crumbs(user_client.get("/customers/new").text) == "영업 › 고객 › 만들기"
+    assert _crumbs(user_client.get("/bms/new").text) == "소스 › 사업 모델 › 만들기"
+    assert _crumbs(user_client.get("/bms/new?kind=new").text) == "소스 › 사업 모델 › 신규 사업 › 만들기"
     assert _crumbs(user_client.get("/activities/new").text) == "활동 기록 › 쓰기"  # 위쪽 줄 탭 묶음은 묶음 이름 없이
 
 
