@@ -7,7 +7,7 @@
 {% set cur_sort = current_sort(request) %}
 {# 이 목록의 주 동작은 기록 쓰기, 올리기는 보조 (UX 2순위 2026-11-27) #}
 {{ list_head("활동 기록", pg, q or kind or flt or origin_now, "/activities/new", "+ 활동 기록 쓰기", "/intake/new", "올리기", type="activity") }}{# 동작 이름은 어디서나 "활동 기록 쓰기" (재비평 F6) #}
-{{ list_tools(request, tabs, "종류", q, flt, "제목, 내용으로 찾기", origin_tabs=origin_tabs) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "종류", q, flt, "제목, 내용으로 찾기", origin_tabs=origin_tabs) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr>{{ sort_th("활동", "name", cur_sort, "") }}<th class="col-sec">종류</th><th class="col-sec">유래</th><th class="col-sec">연결</th>{{ sort_th("일자", "date", cur_sort) }}</tr></thead>

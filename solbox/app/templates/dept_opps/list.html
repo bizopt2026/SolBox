@@ -11,7 +11,7 @@
 {% endset %}
 {% if notes %}<div class="filter-chips">{% for n in notes %}<a class="chip chip-x" href="{{ n["clear"] }}">{{ n.label }} <span class="chip-close" aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span></a>{% endfor %}</div>{% endif %}
 <p class="chips dept-view" role="group" aria-label="보기">{% for label, href, on in view_links %}<a class="chip{{ ' on' if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</p>
-{{ list_tools(request, tabs, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", extra=chip_html, extra_on=extra_on) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", extra=chip_html, extra_on=extra_on) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% set aig = ai_gate() %}
 <div class="dept-ai-batch row">
   <form method="post" action="/dept-opportunities/ai-batch"><button type="submit" class="small"{% if not batch_count %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-batch-note") }}{% endif %}>미검토 건 AI 추천{% if batch_count %} ({{ batch_count }}건){% else %} · 대상 없음{% endif %}</button></form>

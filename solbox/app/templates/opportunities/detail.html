@@ -42,6 +42,7 @@
     </section>
     {% endif %}
     {{ main_cards(main) }}
+    {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4: 팀장이 "언제 마지막으로 만났나"를 보려면 고객 화면으로 가야 했다) #}
     {% set _aigb = ai_gate() %}{% if _aigb and _aigb.blocked and not insight and not ai_job and not ai_failed and opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}{{ ai_off_line(_aigb, "브리핑") }}{% endif %}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">

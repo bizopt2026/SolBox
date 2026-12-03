@@ -37,13 +37,16 @@
     </ul>
     {% if follow_up_more %}<p class="muted card-foot">외 {{ follow_up_more }}건 · <a href="/follow-ups?status=soon">모두 보기</a></p>{% endif %}
     {% elif mine_only %}<p class="muted">내 담당 후속 조치가 없어요. 활동 기록의 후속 조치 <b>담당</b> 칸에 내 이름({{ user.name or user.username }})을 쓰거나(뒤에 직함이 붙어도 돼요) 그 줄의 "내 할 일로" 버튼을 누르면 내 할 일로 모여요.{% if fu_tabs[0].count %} 14일 이내 전체에는 {{ fu_tabs[0].count }}건이 있어요.{% endif %}</p>
-    {% else %}<p class="muted">처리할 후속 조치가 없어요.</p>{% endif %}
+    {% elif not opp_steps %}<p class="muted">처리할 후속 조치가 없어요.</p>{% endif %}
+    {% if opp_steps %}{# 영업기회의 "다음 할 일"도 같은 기간·같은 기준으로 (6차 F3: 할 일이 두 곳에 나뉘어 견적 기한이 홈에 안 보였다) #}
+    <h3 class="fu-sub">{{ ont.label("opportunity") }} 다음 할 일</h3>
+    <ul class="fu-list opp-steps">
+      {% for st in opp_steps %}<li class="fu"><span class="opp-step-mark" aria-hidden="true"></span><div class="fu-body"><span class="fu-task">{{ st.step }}</span><small class="fu-src"><a href="/opportunities/{{ st.id }}">{{ st.name }}</a>{% if st.customer %} · {{ st.customer }}{% endif %}</small></div><span class="due{{ ' late' if st.rel.tone == 'bad' }}{{ ' today' if st.rel.tone == 'today' }}" title="{{ st.due.isoformat() }}">{{ st.rel.text }}</span></li>{% endfor %}
+    </ul>{% endif %}
   </section>
   </div>
   <div class="dash-col dash-side">
-  {% if not stale.counts.all %}{# 멈춘 건이 하나도 없으면 카드 대신 한 줄 (재비평 F2: 빈 카드가 오른쪽 위 명당을 차지했다) #}
-  <p class="quiet-line o7" id="h-stale">멈춘 {{ josa(ont.label("opportunity"), "이/가") }} 없어요 · <a href="/opportunities">{{ ont.label("opportunity") }} 목록</a></p>
-  {% else %}
+  {% if stale.counts.all %}{# 멈춘 건이 없으면 카드 없이 영업기회 단계 카드의 바닥 한 줄로 (6차 F22: 점선 카드가 오른쪽 위 명당을 차지했다) #}
   <section class="card o7" aria-labelledby="h-stale">
     <header class="card-head"><h2 id="h-stale">챙길 {{ ont.label("opportunity") }}</h2><a href="{{ stale_list }}">멈춘 건 모두 보기</a></header>
     {{ seg(stale_tabs, "챙길 영업기회 보기") }}
@@ -75,6 +78,7 @@
     </div>
     <p class="muted sb-key">막대는 {{ "금액" if opp.by_amount else "건수" }}이에요.</p>
     {% else %}<p class="muted">아직 등록된 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>{% endif %}
+    {% if not stale.counts.all and opp.open %}<p class="muted card-foot" id="h-stale">멈춘 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>{% endif %}
     <p class="muted open-opps card-foot">진행 중인 {{ ont.label("opportunity") }} <a href="/opportunities?stage={{ ont.OPPORTUNITY_FILTER_OPEN }}">{{ opp.open }}건</a>{% if opp.open_amount %} · 합계 <b class="num">{{ opp.open_amount }}</b>{% endif %}{% if opp.open_missing %} (금액 미입력 {{ opp.open_missing }}건){% endif %}</p>
   </section>
 

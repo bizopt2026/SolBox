@@ -124,7 +124,9 @@ def test_home_section_order_and_trimmed_research(user_client, db):
     # 올리기 카드(h-up)는 확인 대기·정리 중 묶음이 있을 때만 (UX 2순위 2026-11-27): test_home_upload_card_only_when_bundles_wait
     # UX 2026-12-02 (오늘 할 일 중심): 후속 조치·챙길 영업기회가 위, 나머지(최근 활동·영업기회 단계·제안 건·리서치·발굴 흐름)는 "그 밖의 현황" 접힘 안
     # 재비평 F2: 영업기회 단계(파이프라인)는 접지 않고 위쪽 옆 칸
-    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-stale"', 'id="h-opp"', 'class="home-more"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
+    # 6차 F22: 멈춘 영업기회가 없고 진행 중도 없으면 그 카드(h-stale)는 그리지 않는다
+    assert 'id="h-stale"' not in page
+    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-opp"', 'class="home-more"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
     assert heads == sorted(heads)
     assert "시사점1" in page and "시사점2" not in page
     assert "제안1" in page and "제안2" not in page

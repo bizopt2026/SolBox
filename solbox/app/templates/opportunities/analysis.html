@@ -5,7 +5,7 @@
 {% macro pct(v) %}{% if v is none %}–{% else %}{{ (v * 100) | round | int }}%{% endif %}{% endmacro %}
 {% macro days(v) %}{% if v is none %}–{% else %}{{ v | round | int }}일{% endif %}{% endmacro %}
 {% set s = stats %}
-{% set analysis = true %}{% call page_header(ont.label("opportunity") ~ " 분석", crumbs=ui.crumbs("opportunity", none, none, "분석"),
+{% set analysis = true %}{# 표·보드와 같이 경로 없이 (6차 F12: 세 보기 중 분석만 경로가 있었다) #}{% call page_header(ont.label("opportunity") ~ " 분석",
                sub=s.period_label ~ " (" ~ kdate(s.range[0]) ~ " ~ " ~ kdate(s.range[1]) ~ ") · " ~ team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") %}{% include "opportunities/_viewbar.html" %}{% endcall %}
 <div class="tools analysis-tools">{{ seg(period_tabs, "기간") }}{{ seg(team_tabs, "팀") }}</div>
 {% set _empty = not (s.tiles.won + s.tiles.lost) and not (s.stages | selectattr("n") | list) %}

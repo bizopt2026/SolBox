@@ -155,6 +155,17 @@
     }
   });
 
+  // 휴대폰 아래 "+"도 지금 보는 기록을 이어받는다 (6차 F28): 화면의 "활동 기록 쓰기"(data-write-here) 주소로
+  (function () {
+    var plus = document.querySelector(".tabbar .tab-add");
+    if (!plus) return;
+    var here = document.querySelector("a[data-write-here]");
+    var m = location.pathname.match(/^\/(customers|partners|projects|solutions|opportunities|dept-opportunities)\/(\d+)$/);
+    var param = { "customers": "customer_id", "partners": "partner_id", "projects": "project_id", "solutions": "solution_id", "opportunities": "opportunity_id", "dept-opportunities": "dept_opportunity_id" };
+    if (here) plus.setAttribute("href", here.getAttribute("href"));
+    else if (m) plus.setAttribute("href", "/activities/new?" + param[m[1]] + "=" + m[2]);
+  })();
+
   // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
   // 줄이 둘 이상일 때만, 첫 열(제목)은 그대로. 스크립트가 없으면 모든 열이 보인다
   document.querySelectorAll("table.list-table").forEach(function (table) {

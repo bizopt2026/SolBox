@@ -68,7 +68,10 @@ def test_admin_menu_folded_unless_on_admin_page(admin_client):
     assert "<details open>" in users.split('data-group="admin"')[1].split("</nav>")[0]
 
 
-def test_opportunity_list_filters_live_in_one_disclosure(user_client):
+def test_opportunity_list_filters_live_in_one_disclosure(user_client, db):
+    c = Customer(name="한빛")
+    db.add_all([c, Opportunity(name="건", customer=c)])  # 빈 목록에는 도구줄이 없다 (6차 F14)
+    db.commit()
     html = user_client.get("/opportunities").text
     more = html.split('<details class="tool-more"')[1].split("</details>")[0]
     assert "멈춘 건" in more and "방향 밖" in more and "정렬" in more

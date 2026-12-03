@@ -5,7 +5,7 @@
 {{ list_head(ont.TERMS["intake_nav"], pg, status, "/intake/new", "+ 파일 올리기", type="intake") }}
 <p class="muted cards-link"><a href="/intake/cards">명함 파일 가져오기</a> — 명함 앱에서 내보낸 엑셀·CSV·vCard 를 고객·파트너 연락처로 정리해요 (AI 를 쓰지 않아요).</p>
 {% if user.role != "admin" %}<p class="muted list-scope" id="intake-scope">내가 올린 묶음만 보여요.</p>{% endif %}
-{{ list_tools(request, tabs, "상태", search=false) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", search=false) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>올린 때</th>{% if user.role == "admin" %}<th class="col-sec">올린 사람</th>{% endif %}<th class="col-sec">파일</th><th class="col-sec">상태</th></tr></thead>

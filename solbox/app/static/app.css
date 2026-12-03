@@ -2083,3 +2083,11 @@ button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); backgro
 .intake-note > summary { cursor: pointer; font-size: var(--fs-note); color: var(--ink-2); }
 .intake-note[open] > summary { margin-bottom: var(--s2); }
 .paste-route .is-strong { border-color: var(--brand); color: var(--brand); font-weight: var(--fw-strong); }
+.fu-sub { margin: var(--s3) 0 var(--s1); font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink-3); }
+.opp-step-mark { width: 20px; height: 20px; min-width: 20px; margin-top: 2px; display: inline-flex; align-items: center; justify-content: center; }
+.opp-step-mark::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--brand); transform: rotate(45deg); }  /* 영업기회 할 일 표시 (체크 칸이 아니다: 완료는 영업기회 화면에서) */
+
+/* 6차 비평 B: 글 줄 속 링크의 누르는 높이를 24px 가까이로 (줄 높이는 그대로: 인라인 위아래 여백은 줄 상자를 늘리지 않는다) */
+.list-table a.row-title, .result-list a.row-title, .li-row span.grow a, small.fu-src a, a.kcard-t, .gl-row dt a, .row-sub a {
+  padding-block: 4px; margin-block: -4px;
+}

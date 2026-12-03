@@ -172,7 +172,7 @@ def test_no_progress_bar_without_percentage(user_client, db, settings):
 def test_intake_new_lists_my_recent_bundles(user_client, db, settings):
     it = _bundle(db, settings, [("a.txt", b"x")], "uploaded")
     html = user_client.get("/intake/new").text
-    assert "최근 올린 묶음" in html and f'href="/intake/{it.id}"' in html
+    assert "최근 올린 파일" in html and f'href="/intake/{it.id}"' in html
 
 
 def test_ready_bundle_review_cards_use_switch_and_chips(user_client, db, settings):

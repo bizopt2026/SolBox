@@ -73,7 +73,7 @@ def test_connection_column_has_real_counts(user_client, world):
     assert "고객 1 · 제안 1 · 영업기회 1" in row and "11월 14일" in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
     html = user_client.get("/customers").text
     row = re.search(rf'<tr>\s*<td class="c-title"><a href="/customers/{world.c_hanbit.id}".*?</tr>', html, re.S).group(0)
-    assert "프로젝트 1 · 영업기회 1 · 제안 1" in row
+    assert "프로젝트 1 · 제안 1" in row and "영업기회 1" not in row  # 영업기회는 "진행 중 영업기회" 칸 (6차 F27)
     assert "솔루션 2" in user_client.get("/partners").text
     html = user_client.get("/bms").text
     assert "솔루션 3 · 프로젝트 1 · 영업기회 1" in html

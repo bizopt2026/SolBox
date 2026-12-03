@@ -193,6 +193,24 @@ def summary_sentence(overdue: int, ready: int) -> str:
     return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
 
 
+OPP_STEPS_SHOWN = 5
+
+
+def opportunity_steps(db: Session, today: date, user: User, mine_only: bool, days: int = FOLLOW_UP_DAYS) -> list[dict]:
+    """진행 중 영업기회의 "다음 할 일" 중 기한이 `today + days` 이내(지난 것 포함)인 것 (6차 F3: 홈 "오늘 할 일"에 견적 기한이 안 보였다).
+    후속 조치와 같은 기간·같은 "내 할 일" 기준(담당 계정 = 나). 기한순, 질의 한 번 (고객 이름은 함께 읽는다)."""
+    from sqlalchemy.orm import joinedload
+
+    stmt = (select(Opportunity).options(joinedload(Opportunity.customer))
+            .where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES), Opportunity.next_step != "",
+                   Opportunity.next_step_due.is_not(None), Opportunity.next_step_due <= today + timedelta(days=days))
+            .order_by(Opportunity.next_step_due, Opportunity.id))
+    if mine_only:
+        stmt = stmt.where(Opportunity.owner_user_id == user.id)
+    return [{"id": o.id, "name": o.name, "step": o.next_step, "due": o.next_step_due, "customer": o.customer.name if o.customer else "",
+             "rel": ui.relative_due(o.next_step_due, today, False)} for o in db.scalars(stmt.limit(OPP_STEPS_SHOWN)).unique()]
+
+
 @router.get("/")
 def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     now = today()
@@ -243,6 +261,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
         flow=flow, opp=opp, stale=stale, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
         toggled=fu_lib.toggled_notice(db, fu_toggled) if fu_toggled else None,
         work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned, same_name=same_name,
+        opp_steps=opportunity_steps(db, now, user, mine_only),
     )
 
 

@@ -3,7 +3,7 @@
 {% block title %}{{ ont.TYPES["proposal"].nav }}{% endblock %}
 {% block content %}
 {{ list_head(ont.TYPES["proposal"].nav, pg, q or status or flt, "/proposals/new", "+ 새 제안", type="proposal") }}{# 동작 이름은 어디서나 "제안 만들기" (재비평 F6) #}
-{{ list_tools(request, tabs, "진행 단계", q, flt, "제목, 고객으로 찾기") }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "진행 단계", q, flt, "제목, 고객으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>제안</th><th class="col-sec">진행 단계</th><th class="col-sec">수정일</th></tr></thead>

@@ -20,7 +20,7 @@
 {% block content %}
 {{ list_head(ont.TYPES["customer_need"].nav, pg, searching, "/needs/new", new_label="+ 니즈 추가", type="customer_need", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none)) }}
 {% set g_extra %}{{ group_box(group_choices) }}{% endset %}
-{{ list_tools(request, tabs, "상태", q, none, "내용, 고객 이름, 메모로 찾기", extra=g_extra, extra_on=1 if group_now else 0) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", q, none, "내용, 고객 이름, 메모로 찾기", extra=g_extra, extra_on=1 if group_now else 0) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if groups is not none %}
 <p class="muted group-note" data-group-note>"{{ group_now and {"customer": "고객", "field": "분야"}[group_now] }}" 별로 묶어 보여 드려요. 묶어 볼 때는 쪽을 나누지 않고 조건에 맞는 {{ pg.total }}건을 모두 보여 드려요.</p>
 {% for g in groups %}

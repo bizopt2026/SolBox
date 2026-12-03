@@ -6,7 +6,7 @@
 {% set cur_sort = current_sort(request) %}
 {{ list_head(ont.label("opportunity"), pg, q or stage or flt or type_now or who or stale_on or ai_on or align_on or moved_on, "/opportunities/new", type="opportunity", view=viewbar) }}
 {% set bt_extra %}<span class="type-tools"><span class="sort-label">담당</span>{{ seg(who_tabs, "담당") }}</span>{{ type_box(type_tabs) }}<a class="chip stale-chip{{ ' on' if stale_on }}" href="{{ stale_href }}"{% if stale_on %} aria-current="true"{% endif %}>멈춘 건 <b>{{ stale_n }}</b>{% if stale_on %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a><a class="chip ai-chip{{ ' on' if ai_on }}" href="{{ ai_href }}"{% if ai_on %} aria-current="true"{% endif %}>AI 제안 있음 <b>{{ ai_n }}</b>{% if ai_on %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a><a class="chip{{ ' on' if moved_on }}" href="{{ moved_href }}"{% if moved_on %} aria-current="true"{% endif %}>이번 주 움직임 <b>{{ moved_n }}</b>{% if moved_on %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a><a class="chip{{ ' on' if align_on }}" href="{{ align_href }}"{% if align_on %} aria-current="true"{% endif %}>방향 밖 <b>{{ align_n }}</b>{% if align_on %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a>{% endset %}
-{{ list_tools(request, tabs, "단계", q, flt, "이름, 고객으로 찾기", extra=bt_extra, extra_on=[who, type_now, stale_on, ai_on, align_on, moved_on] | select | list | length) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "단계", q, flt, "이름, 고객으로 찾기", extra=bt_extra, extra_on=[who, type_now, stale_on, ai_on, align_on, moved_on] | select | list | length) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="list-sum-row">{# 합계 줄과 여러 개 고르기를 한 줄에 (5차 F2) #}
 {% if pg.items and open_sum.n and stage in ("", ont.OPPORTUNITY_FILTER_OPEN) %}{# 진행 중 건의 수와 예상 금액 합계 한 줄 (UX 2순위 2026-11-27). 걸러 보기·검색을 적용한 목록 기준 #}
@@ -30,7 +30,7 @@
     {% set owner_name = (o.owner.name or o.owner.username) if o.owner else "" %}
     <tr>
       <td class="c-title"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title">{{ o.name }}</a>
-        <small class="row-sub"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a></small>
+        <small class="row-sub"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if touches[o.id] %} · 마지막 접촉 {{ ui.days_ago(touches[o.id], today) }}{% endif %}</small>
         {% if stale[o.id] or ai_counts.get(o.id) or o.id in off_ids %}<div class="row-badges">{% if o.id in off_ids %}<span class="badge tone-bad">방향 밖</span>{% endif %}{% if ai_counts.get(o.id) %}<span class="badge tone-brand">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% for tone, t in stale[o.id] %}<span class="badge tone-{{ tone }}">{{ t }}</span>{% endfor %}</div>{% endif %}
         <div class="row-meta">{{ opportunity_badge(o.stage) }}{% if o.amount %}<span class="num">{{ money.format_amount(o.amount) }}</span>{% endif %}{% if owner_name %}<span>{{ owner_name }}</span>{% endif %}</div>
       </td>

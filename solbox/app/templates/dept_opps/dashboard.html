@@ -9,7 +9,7 @@
 {% call page_header(ont.TYPES["dept_opportunity"].nav, sub=sub) %}
 {% if import_btn and not dash.empty %}<a class="button primary" href="/dept-opportunities/import">엑셀 가져오기</a>{% endif %}{# 목록은 아래 탭, 비었을 때 가져오기는 빈 칸 한 곳 (5차 F4) #}
 {% endcall %}
-{% include "dept_opps/_tabs.html" %}
+{% if not dash.empty %}{% include "dept_opps/_tabs.html" %}{% endif %}{# 아무것도 없으면 하위 탭 없이 빈 칸과 가져오기 하나 (6차 F12) #}
 {% if dash.empty %}
 {{ empty_list(false, "아직 가져온 본부 영업기회가 없어요." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보여요."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기") }}
 {% else %}

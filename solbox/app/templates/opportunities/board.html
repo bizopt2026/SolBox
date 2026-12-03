@@ -5,7 +5,7 @@
 {% set viewbar %}{% include "opportunities/_viewbar.html" %}{% endset %}
 {{ list_head(ont.label("opportunity"), pg, q or flt or type_now or who or stale_on or ai_on, "/opportunities/new", type="opportunity", view=viewbar) }}
 {% set bt_extra %}<span class="type-tools"><span class="sort-label">담당</span>{{ seg(who_tabs, "담당") }}</span>{{ type_box(type_tabs) }}<a class="chip stale-chip{{ ' on' if stale_on }}" href="{{ stale_href }}"{% if stale_on %} aria-current="true"{% endif %}>멈춘 건 <b>{{ stale_n }}</b>{% if stale_on %} <span aria-hidden="true">✕</span>{% endif %}</a><a class="chip ai-chip{{ ' on' if ai_on }}" href="{{ ai_href }}"{% if ai_on %} aria-current="true"{% endif %}>AI 제안 있음 <b>{{ ai_n }}</b>{% if ai_on %} <span aria-hidden="true">✕</span>{% endif %}</a>{% if hold_n %}<a class="chip" href="/opportunities?stage=hold">보류 {{ hold_n }}건</a>{% endif %}{% endset %}
-{{ list_tools(request, none, "", q, flt, "이름, 고객으로 찾기", extra=bt_extra) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, flt, "이름, 고객으로 찾기", extra=bt_extra) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if flash and undo_opp %}{% set uo, up = undo_opp %}<form method="post" action="/opportunities/{{ uo.id }}/stage" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ up }}"><input type="hidden" name="undo" value="1"><input type="hidden" name="back" value="board"><input type="hidden" name="qs" value="{{ view_qs }}"><span class="muted">방금 {{ josa(uo.name | truncate(30), "을/를") }} ‘{{ ont.OPPORTUNITY_STAGES[up] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}{# 보드에서 옮겨도 되돌리기 (6차 F16). 스크립트가 있으면 맨 위 알림 안으로 #}
 <div class="board" data-board data-qs="{{ view_qs }}">
   {% for col in columns %}
@@ -15,7 +15,7 @@
     {% for o in col.cards %}
     <article class="kcard" draggable="true" data-id="{{ o.id }}" data-stage="{{ o.stage }}">
       <a class="kcard-t" href="/opportunities/{{ o.id }}">{{ o.name }}</a>
-      <span class="muted small">{{ o.customer.name }}</span>
+      <span class="muted small">{{ o.customer.name }}{% if touches[o.id] %} · 접촉 {{ ui.days_ago(touches[o.id], today) }}{% endif %}</span>
       <span class="kcard-m"><span class="num">{{ money.format_amount(o.amount) or "–" }}</span><span>{% if o.owner %}{{ o.owner.name or o.owner.username }}{% endif %}</span></span>
       {% if o.next_step %}<span class="small">{% if o.next_step_due %}<span class="num{{ ' overdue' if o.next_step_due < today }}">{{ ui.short_date(o.next_step_due, today) }}</span> {% endif %}{{ o.next_step }}</span>{% endif %}
       {% if stale[o.id] or ai_counts.get(o.id) %}<span class="row-badges">{% if ai_counts.get(o.id) %}<span class="badge tone-brand">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% for tone, t in stale[o.id] %}<span class="badge tone-{{ tone }}">{{ t }}</span>{% endfor %}</span>{% endif %}

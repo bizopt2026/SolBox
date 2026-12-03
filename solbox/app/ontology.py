@@ -1595,7 +1595,7 @@ MORE_LINKS: dict[tuple[str, str], str] = {
 # 목록의 "연결" 칸: 유형 -> [(보이는 이름, 관계 키 또는 따라가서 얻는 관계 키, 도착 유형)]. 건수는 relations.link_counts 가 쪽의 번호들만 묶어서 센다.
 LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "solution": (("고객", "D7", "customer"), ("제안", "R14", "proposal"), ("영업기회", "R28", "opportunity")),
-    "customer": (("프로젝트", "R2", "project"), ("영업기회", "R27", "opportunity"), ("제안", "R12", "proposal"), ("다수 고객 제안", "R34", "proposal")),
+    "customer": (("프로젝트", "R2", "project"), ("제안", "R12", "proposal"), ("다수 고객 제안", "R34", "proposal")),  # 영업기회는 "진행 중 영업기회" 칸이 따로 보인다 (6차 F27)
     "partner": (("솔루션", "R1", "solution"),),
     "bm": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("다수 고객 제안", "R35", "proposal")),
     "project": (("제안", "R13", "proposal"), ("활동", "R6", "activity")),

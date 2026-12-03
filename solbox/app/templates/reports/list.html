@@ -3,7 +3,7 @@
 {% block title %}{{ ont.label("report") }}{% endblock %}
 {% block content %}
 {{ list_head(ont.label("report"), pg, unit, "/reports/new", type="report") }}
-{{ list_tools(request, tabs, ont.CODE_LISTS["report_unit"].label, search=false) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.CODE_LISTS["report_unit"].label, search=false) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>{{ ont.label("report") }}</th><th class="col-sec">{{ ont.prop("report", "status") }}</th><th class="col-sec">만든 사람</th><th class="col-sec">수정일</th></tr></thead>

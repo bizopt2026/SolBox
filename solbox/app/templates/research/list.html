@@ -3,7 +3,7 @@
 {% block title %}리서치{% endblock %}
 {% block content %}
 {{ list_head("리서치", pg, q or area, type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
-{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점으로 찾기") }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>조사</th><th class="col-sec">상태</th><th class="col-sec">분야별 동향</th></tr></thead>

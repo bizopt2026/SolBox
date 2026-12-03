@@ -337,8 +337,9 @@ def test_activity_sorts(user_client, db):
     assert _order(user_client.get("/activities").text, t) == ["다 회의", "나 회의", "가 회의"]  # 일자순(최근 것이 위)이 기본
     assert _order(user_client.get("/activities?sort=name").text, t) == t
     assert _order(user_client.get("/activities?sort=recent").text, t) == ["가 회의", "다 회의", "나 회의"]
-    for page in ("/solutions", "/partners", "/projects", "/opportunities", "/bms", "/proposals", "/activities", "/customers"):
-        assert 'class="sortbar sort-wide"' in user_client.get(page).text, page
+    assert 'class="sortbar sort-wide' in user_client.get("/activities").text
+    for page in ("/solutions", "/partners", "/projects", "/opportunities", "/bms", "/proposals", "/customers"):  # 아무것도 없는 목록에는 정렬도 없다 (6차 F14)
+        assert 'class="sortbar' not in user_client.get(page).text, page
     assert 'class="sortbar"' not in user_client.get("/follow-ups").text
 
 

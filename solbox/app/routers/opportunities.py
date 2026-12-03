@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.idparse import parse_id
 from app import business_types as bts, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui
 from app import guards, notices
-from app import alignment, history
+from app import alignment, contact_history, history
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
@@ -96,6 +96,9 @@ def _today():
     return today()
 
 
+OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
+
+
 def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, error: str | None = None, status_code: int | None = None, **extra):
     now = _today()
     touch = opps.last_touches(db, [opp])[opp.id]
@@ -109,6 +112,8 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_notes={s: f"확인 {d}/{t}" for s, (d, t) in oai.stage_counts(opp).items()},
+        contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
+        last_touch=touch,
     )
 
 
@@ -135,7 +140,8 @@ def list_opportunities(
         found.sort(key=lambda o: o.stage not in ontology.OPPORTUNITY_OPEN_STAGES)
     found, type_tabs, type_now = bts.type_tabs(request, found, lambda o: o.business_type_codes)
     now = _today()
-    stale_all = opps.stale_view(db, found, now)  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
+    touches = opps.last_touches(db, found)  # 마지막 접촉일 (멈춘 사유와 목록·보드의 "마지막 접촉", 6차 F4)
+    stale_all = {o.id: opps.stale_badges(o, now, touches[o.id]) for o in found}  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
     stale_on = stale == "1"
     if stale_on:
         found = [o for o in found if stale_all[o.id]]
@@ -193,12 +199,12 @@ def list_opportunities(
     if board:
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
-                      stale=stale_all, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
+                      stale=stale_all, touches=touches, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=opps.board_columns(board_rows, now, opps.week_moves(db, now)), closed=opps.recent_closes(board_rows, now, db),
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=_board_undo(db, request), **common)
     return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, tabs=tabs, type_tabs=type_tabs, type_now=type_now,
                   info=row_info(db, "opportunity", pg.items), who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
-                  stale=stale_all, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
+                  stale=stale_all, touches=touches, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                   align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids, open_sum=open_sum,
                   moved_on=moved_on, moved_n=moved_n, moved_href=moved_href, moved_ids=moved_ids)
 
@@ -221,6 +227,8 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     team_tabs = [ui.SegTab("", "전체", None, href(stats["period"], None), team_key is None)]
     team_tabs += [ui.SegTab(str(t.id), t.name, None, href(stats["period"], t.id), team_key == t.id) for t in team_list]
     team_tabs.append(ui.SegTab(ps.TEAM_NONE, ps.NO_TEAM, None, href(stats["period"], ps.TEAM_NONE), team_key == ps.TEAM_NONE))
+    if not team_list and team_key is None:  # 팀이 하나도 없으면 "전체 | 팀 없음" 은 뜻이 없다 (6차 F13)
+        team_tabs = []
     from app.ai import pipeline_tasks
 
     team_raw = "" if team_key is None else str(team_key)

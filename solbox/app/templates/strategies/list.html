@@ -3,7 +3,7 @@
 {% block title %}{{ ont.label("strategy") }}{% endblock %}
 {% block content %}
 {{ list_head(ont.label("strategy"), pg, q or status, "/strategies/new", type="strategy") }}
-{{ list_tools(request, tabs, ont.prop("strategy", "status"), q, none, "제목, 합의 내용으로 찾기") }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.prop("strategy", "status"), q, none, "제목, 합의 내용으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>{{ ont.label("strategy") }}</th><th class="col-sec">{{ ont.prop("strategy", "status") }}</th><th class="col-sec">{{ ont.prop("strategy", "period") }}</th><th class="col-sec">연결</th><th class="col-sec">수정일</th></tr></thead>
