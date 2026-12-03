@@ -590,6 +590,7 @@ class MainCard:
     group: RelatedGroup | None
     action: tuple[str, str] | None
     item_action: tuple[str, str] | None = None  # 항목마다 붙는 동작: (글, 주소 틀) 주소 틀의 `{item}` 은 항목 번호
+    aside: bool = False  # 옆 칸에 두는 짧은 목록 (ontology.MainGroup.aside)
 
 
 def _main_label(code: str, key: str) -> str:
@@ -613,7 +614,7 @@ def page_related(db: Session, obj, viewer, **kw) -> dict:
         if g is None and not spec.show_empty:
             continue
         item_action = (spec.item_action[0], spec.item_action[1].format(item="{item}", **fmt)) if spec.item_action else None
-        main.append(MainCard(spec.key, _main_label(code, spec.key), g, (spec.action[0], spec.action[1].format(**fmt)) if spec.action else None, item_action))
+        main.append(MainCard(spec.key, _main_label(code, spec.key), g, (spec.action[0], spec.action[1].format(**fmt)) if spec.action else None, item_action, spec.aside))
     taken = {spec.key for spec in specs}
     from app import link_history  # 연결 이력 (2026-12-02): 옆 칸 "연결된 것" 밑의 접힌 카드
 

@@ -285,8 +285,13 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-menu-foot .logout button { min-height: 40px; }
 }
 @media (min-width: 760px) and (max-width: 1099px) {
-  .side:not([data-locked]) .side-nav, .side:not([data-locked]) > .cta { display: none; }
-  .m-menu-panel { max-height: calc(100vh - 120px); }
+  /* 태블릿도 휴대폰처럼 위쪽 줄 하나(표지·검색·AI·메뉴)이고 따라온다 (4차 개선: 두 줄 114px, 로그아웃이 맨 위, 스크롤하면 메뉴가 사라졌다). 로그아웃·내 정보는 메뉴 안 */
+  .side:not([data-locked]) { display: none; }
+  .m-mark { display: flex; flex: none; }
+  .m-mark:hover { text-decoration: none; }
+  .top { position: sticky; top: 0; z-index: 20; }
+  :root { --top-h: 58px; }
+  .m-menu-panel { max-height: calc(100vh - 70px); }
 }
 
 @media (max-width: 600px) {
@@ -2005,3 +2010,4 @@ button.danger-fill:hover { background: #8f1d17; border-color: #8f1d17; color: #f
 .help-toc a { padding: 0 4px; }
 /* 접힘 머리 안 제목은 ▶ 표시와 한 줄 (3차 비평) */
 details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
+.help-find-count:empty { display: none; } .help-find-count { margin: 0 0 var(--s3); font-size: var(--fs-note); }

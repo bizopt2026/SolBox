@@ -1462,16 +1462,17 @@ class MainGroup:
     action: tuple[str, str] | None = None
     show_empty: bool = False
     item_action: tuple[str, str] | None = None  # 항목마다 붙는 동작 (글, 주소): `{id}` 는 이 기록 번호, `{item}` 은 항목 번호
+    aside: bool = False  # 짧은 목록이라 옆 칸에 둔다 (4차 개선: 고객 상세 왼쪽 칸이 2,000px 가까이 길었다)
 
 
 # 상세 화면 왼쪽 칸의 연결 카드 (순서대로). 카드 머리 동작 이름은 "+ <대상> 추가" (글을 쓰는 활동 기록만 "+ 활동 기록 쓰기", 3차 비평 만들기 동사 규칙). 여기 든 그룹은 옆 칸 "연결된 것" 에서는 빠지고, 옆 칸에는 건너서 연결된 것만 남는다. 화면마다 손으로 조인하지 않는다.
 MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     "customer": (  # 지금 할 것(남은 후속 조치·영업기회)이 위 (UX 2026-12-02 F8)
         MainGroup("D6"),
-        MainGroup("R27:opportunity", ("+ 영업기회 추가", "/opportunities/new?customer_id={id}"), True),
-        MainGroup("R2:project", ("+ 프로젝트 추가", "/projects/new?customer_id={id}"), True),
-        MainGroup("R12:proposal", ("+ 제안 추가", "/proposals/new?customer_id={id}"), True),
-        MainGroup("R34:proposal"),
+        MainGroup("R27:opportunity", ("+ 영업기회 추가", "/opportunities/new?customer_id={id}"), True, aside=True),
+        MainGroup("R2:project", ("+ 프로젝트 추가", "/projects/new?customer_id={id}"), True, aside=True),
+        MainGroup("R12:proposal", ("+ 제안 추가", "/proposals/new?customer_id={id}"), True, aside=True),
+        MainGroup("R34:proposal", aside=True),
         MainGroup("D14", None, False, ("제안 만들기", "/proposals/new?customer_id={id}&solution_id={item}")),
         MainGroup("R10:customer_need", ("+ 고객 니즈 추가", "/needs/new?customer_id={id}"), True),
     ),

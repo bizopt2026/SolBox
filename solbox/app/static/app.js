@@ -210,16 +210,38 @@
     helpFind.closest("label").hidden = false;
     var none = document.getElementById("help-find-none");
     helpFind.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+    // 용어·단계 표의 줄도 거르고, 맞는 것이 없는 구역은 숨긴다. 맞은 수를 알린다 (4차 개선: "이럴 땐 이렇게"만 걸렀다)
+    var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
+    var flowCard = document.querySelector(".help-flow");
+    var countBox = document.getElementById("help-find-count");
     helpFind.addEventListener("input", function () {
-      var q = helpFind.value.trim().toLowerCase(), hits = 0;
+      var q = helpFind.value.trim().toLowerCase(), hits = 0, rowHits = 0;
       howto.forEach(function (d) {
         var hit = !q || d.textContent.toLowerCase().indexOf(q) >= 0;
         d.hidden = !hit;
         if (q) d.open = hit;
         if (hit) hits++;
       });
-      if (none) none.hidden = !(q && hits === 0);
-      if (q && hits) document.getElementById("h-how").scrollIntoView({ block: "start" });
+      glRows.forEach(function (r) {
+        var hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0;
+        r.hidden = !hit;
+        if (hit && q) rowHits++;
+      });
+      document.querySelectorAll("dl.glossary").forEach(function (dl) {
+        var any = Array.prototype.some.call(dl.querySelectorAll(".gl-row"), function (r) { return !r.hidden; });
+        dl.hidden = !any;
+        var head = dl.previousElementSibling;
+        if (head && head.tagName === "H3") head.hidden = !any;
+      });
+      ["h-terms", "h-stages", "h-how"].forEach(function (id) {
+        var sec = document.getElementById(id).closest("section");
+        if (!sec) return;
+        var shown = id === "h-how" ? hits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
+        sec.hidden = !!q && !shown;
+      });
+      if (flowCard) flowCard.hidden = !!q;
+      if (countBox) countBox.textContent = q ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" : "";
+      if (none) none.hidden = !(q && hits === 0 && rowHits === 0);
     });
   }
 

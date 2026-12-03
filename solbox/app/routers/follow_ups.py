@@ -56,6 +56,7 @@ def list_follow_ups(
     # 구분별 건수: 지금의 걸러 보기를 적용한 목록 기준, 질의 한 번
     counts_row = db.execute(select(
         func.coalesce(func.sum(case((fu_lib.status_condition("open", now), 1), else_=0)), 0),
+        func.coalesce(func.sum(case((fu_lib.status_condition("soon", now), 1), else_=0)), 0),
         func.coalesce(func.sum(case((fu_lib.status_condition("overdue", now), 1), else_=0)), 0),
         func.coalesce(func.sum(case((fu_lib.status_condition("done", now), 1), else_=0)), 0),
     ).where(*scope)).one()

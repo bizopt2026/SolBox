@@ -31,7 +31,7 @@
 {# 구분 탭 (시안의 .seg): 코드 목록의 값마다 건수. 링크로만 움직이고 현재 것에 aria-current. tabs 는 ui.seg_tabs 의 결과 #}
 {% macro seg(tabs, label="구분") %}{% if tabs | selectattr("count") | list or tabs | selectattr("count", "none") | list %}{# 모든 구분이 0건이면 탭 줄을 그리지 않는다 (재비평 F18) #}
 <nav class="seg" aria-label="{{ label }}">
-  {% for t in tabs %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% elif t.count == 0 %} class="is-empty"{% endif %}>{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
+  {% for t in tabs if t.active or t == tabs[0] or t.count != 0 %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% elif t.count == 0 %} class="is-empty"{% endif %}>{# 0건 구분은 지금 보고 있을 때만 (4차 개선: 0건 탭이 도구줄을 채웠다) #}{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
 </nav>{% endif %}
 {% endmacro %}
 

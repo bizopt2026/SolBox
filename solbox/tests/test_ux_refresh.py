@@ -142,4 +142,5 @@ def test_long_detail_pages_get_jump_nav_and_compact_empty_cards(user_client, db)
     # UX 2026-12-02 F8: 빈 카드는 한 장("아직 없는 것")에 줄마다 이름·0건·"+ …", 바로 가기는 내용 있는 카드가 넷 이상일 때만
     assert 'class="jumpnav"' not in html and 'id="rel-R27-opportunity"' in html
     empty = html.split('class="card empty-rels"')[1].split("</section>")[0]
-    assert "+ 영업기회 만들기" in empty and "main-rel" not in html
+    side_empty = html.split('<aside class="daside"', 1)[1].split('class="card empty-rels"')[1].split("</section>")[0]
+    assert "+ 영업기회 추가" in side_empty and "main-rel" not in html  # 영업기회는 옆 칸의 빈 카드 묶음 (4차 개선)

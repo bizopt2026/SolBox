@@ -18,7 +18,7 @@ from app.security import require_user
 router = APIRouter()
 RECENT_LIMIT = 8  # 왼쪽 열이 오른쪽보다 길어지지 않게 (나머지는 "모두 보기")
 OPEN_PROPOSAL_LIMIT = 5
-FOLLOW_UP_DAYS = 14
+FOLLOW_UP_DAYS = fu_lib.SOON_DAYS  # 목록 "14일 이내" 탭과 같은 기준
 LATEST_INSIGHTS, LATEST_SUGGESTIONS = 5, 3
 INTAKE_LINK_LIMIT = 5
 INTAKE_ANALYZING_LIMIT = 3

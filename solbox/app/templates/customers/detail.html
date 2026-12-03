@@ -14,10 +14,12 @@
     {{ props_card("기본 정보", (([("다른 이름", customer.aliases | replace("\n", ", "))] if customer.aliases else []) + [("업종", customer.industry), (ont.prop("customer", "contact"), memo_cell | trim), ("메모", customer.memo)]), "/customers/" ~ customer.id ~ "/edit") }}
     {# 미팅 전에 먼저 보는 것: 최근 접촉 → 지금 할 것(남은 후속 조치·영업기회) → 담당자 (UX 2026-12-02 재비평 F4) #}
     {% set hrows, htotal = history %}{% set full = false %}{% include "customers/_history.html" %}
-    {{ main_cards(main) }}
-    {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
+    {{ main_cards(main | rejectattr("aside") | list) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
+    {# 짧은 목록(영업기회·프로젝트·제안 건·담당자)은 옆 칸 (4차 개선: 왼쪽 한 줄에 카드 9장이 쌓여 2,000px 가까이 길었다) #}
+    {{ main_cards(main | selectattr("aside") | list) }}
+    {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
     {{ related_card(related, [("명함·연락처 올리기", "/intake/new")] if related else [], hide_empty=true) }}{# 건너서 이어진 것이 없으면 카드를 그리지 않는다 (재비평 F4: "아직 연결된 것이 없어요"가 왼쪽 카드와 모순돼 보였다) #}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% call meta_card(meta, origin) %}{% if customer.partner %}<dt>같은 회사</dt><dd>파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a></dd>{% endif %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}

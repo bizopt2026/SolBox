@@ -340,12 +340,14 @@ def test_customer_main_column_lists_projects_and_counts(user_client, db):
     db.add(Project(name="설비 유지보수", customer_id=c.id))
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
+    main = html.split('<aside class="daside"', 1)[1]  # 프로젝트 같은 짧은 목록은 옆 칸 (4차 개선)
     assert "설비 유지보수" in main and re.search(r"<h2>프로젝트<span class=\"count\">1건</span></h2>", main)
     assert f"/projects?customer_id={c.id}" in main  # 모두 보기
     aside = html.split('<aside class="daside"', 1)[1]
     aside = re.sub(r'<section class="card hist-card link-hist".*?</section>', "", aside, flags=re.S)  # 접힌 연결 이력 카드(2026-12-02)는 이력이라 뺀다
-    assert "설비 유지보수" not in aside, "옆 칸 \"연결된 것\" 에 왼쪽 카드의 프로젝트가 다시 나오지 않는다"
+    related = aside.split('class="card related stack"')[1].split("</section>")[0] if 'class="card related stack"' in aside else ""
+    assert "설비 유지보수" not in related, "\"연결된 것\" 카드에 프로젝트 카드의 프로젝트가 다시 나오지 않는다"
+    assert aside.count("설비 유지보수") == 1
 
 
 # ---- 오류가 가리키는 칸: 라우터가 이름을 직접 건넨다 ----
