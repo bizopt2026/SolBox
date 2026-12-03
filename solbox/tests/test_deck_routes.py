@@ -167,7 +167,7 @@ def test_home_lists_open_proposals(user_client, db, settings):
     db.add(done)
     db.commit()
     page = user_client.get("/").text
-    assert "진행 중인 제안 건" in page
+    assert "진행 중인 제안" in page  # 화면 이름은 "제안" (6차 비평 F6)
     assert f'href="/proposals/{p.id}"' in page and "구성안" in page and "한빛병원" in page
     assert f'href="/proposals/{done.id}"' not in page
 

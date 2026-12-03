@@ -169,7 +169,9 @@ def test_solution_list_badges_and_filter(user_client, db):
     tabs = re.search(r'aria-label="사업방식">(.*?)</nav>', user_client.get("/solutions").text, re.S).group(1)
     assert re.findall(r"(구축형|임대형|투자형)<b>(\d+)</b>", tabs) == [("구축형", "2"), ("임대형", "1"), ("투자형", "1")]
     # 다른 걸러 보기와 함께 쓰면 탭 링크가 조건을 이어 간다
-    assert "business_type=invest" in user_client.get("/solutions?q=B").text
+    page = user_client.get("/solutions?q=" + "솔루션").text
+    assert re.search(r'href="[^"]*q=%EC%86%94%EB%A3%A8%EC%85%98[^"]*business_type=invest|href="[^"]*business_type=invest[^"]*q=%EC%86%94%EB%A3%A8%EC%85%98', page)
+    assert "business_type=invest" not in user_client.get("/solutions?q=B").text  # 결과 1건이면 모든 탭이 같은 건수라 숨김 (6차 비평 F5)
 
 
 def test_solution_guard_detects_concurrent_type_change(user_client, db):
@@ -316,7 +318,7 @@ def test_opportunity_review_types(user_client, db, settings):
     assert "- 검토 사업방식: 구축형, 투자형" in (settings.knowledge_dir / "opportunities" / f"{o.id}.md").read_text(encoding="utf-8")
     detail = user_client.get(f"/opportunities/{o.id}").text
     assert "검토 사업방식" in detail and 'data-code="invest"' in detail
-    assert "business_type=build" in user_client.get("/opportunities").text  # 목록에는 사업방식 구분 탭만 (영업 A: 사업방식 칸은 상세에서만)
+    assert "business_type=build" not in user_client.get("/opportunities").text  # 한 건뿐이라 사업방식 탭이 모두 같은 건수 → 숨김 (6차 비평 F5). 목록에는 사업방식 구분 탭만 (영업 A: 사업방식 칸은 상세에서만)
     assert 'value="invest" checked' in user_client.get(f"/opportunities/{o.id}/edit").text
     # 안 오면 그대로, 틀린 값은 400, 비우면 지운다
     base = {"name": "냉동창고", "customer_id": str(c.id)}

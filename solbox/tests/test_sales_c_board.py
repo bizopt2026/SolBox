@@ -59,7 +59,8 @@ def test_card_stage_buttons_return_to_board(user_client, db):
     card = re.search(rf'<article class="kcard"[^>]*data-id="{o.id}".*?</article>', page, re.S).group(0)
     assert 'name="back" value="board"' in card and 'name="qs" value="who=mine"' in card and 'value="proposing"' in card
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing", "back": "board", "qs": "who=mine"}, follow_redirects=False)
-    assert nloc(r).startswith(f"/opportunities?view=board&who=mine&undo_id={o.id}&prev=discovery&notice=opportunity_stage")  # 보드에서도 되돌리기 (6차 F16)
+    assert nloc(r).startswith(f"/opportunities?view=board&who=mine&undo_id={o.id}&prev=discovery~")  # + 고친 때 (7차 F31)
+    assert "&notice=opportunity_stage" in nloc(r)  # 보드에서도 되돌리기 (6차 F16)
     page = user_client.get(r.headers["location"]).text
     assert "undo_id" not in page.split('id="main"')[1].split('class="board"')[0]  # 걸러 보기·정렬 링크에 되돌리기 값이 따라가지 않는다
     undo = re.search(r'<form[^>]*class="stage-undo".*?</form>', page, re.S).group(0)

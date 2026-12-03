@@ -273,7 +273,7 @@ def test_home_open_proposals_use_group_name(user_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     _group(db, c1, c2, bm)
     page = user_client.get("/").text
-    assert GROUP in page and "None" not in page.split("진행 중인 제안 건")[1][:800]
+    assert GROUP in page and "None" not in page.split("진행 중인 제안")[1][:800]
 
 
 def test_group_name_is_html_escaped(user_client, db):

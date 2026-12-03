@@ -97,7 +97,8 @@ def test_owner_me_filter(app, fus):
     assert tasks(html) == ["견적 보내기"] and "내 담당" in html
     assert tasks(login(app, "lee").get("/follow-ups?owner=me").text) == ["자료 수령"]
     assert tasks(c.get("/follow-ups?owner=me&status=done").text) == []
-    assert "owner=me" in re.search(r'<nav class="seg".*?</nav>', html, re.S).group(0)
+    nav = re.search(r'<nav class="seg".*?</nav>', c.get("/follow-ups?owner=me&status=all").text, re.S)
+    assert nav is None or "owner=me" in nav.group(0)  # 구분마다 건수가 같으면 탭을 숨긴다 (6차 비평 F5)
 
 
 def test_done_filter_with_customer_includes_done_ones(app, fus):
