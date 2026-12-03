@@ -183,7 +183,7 @@ def ai_gate(status: dict | None, user=None) -> dict | None:
         return None
     state = status.get("state")
     admin = getattr(user, "role", "") == "admin"
-    reason = ontology.AI_BLOCK_REASON_ADMIN_OFF if admin and state == "off" else ontology.AI_BLOCK_REASONS.get(state, "")
+    reason = ontology.AI_BLOCK_REASON_ADMIN_OFF_SHORT if admin and state == "off" else ontology.AI_BLOCK_REASONS.get(state, "")
     return {**status, "blocked": state == "off", "down": state == "down",
             "reason": reason, "upload": ontology.AI_BLOCK_UPLOAD.get(state, ""),
             "admin": getattr(user, "role", "") == "admin"}

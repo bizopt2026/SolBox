@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header %}
+{% from "_macros.html" import page_header, ai_off_line %}
 {% block title %}AI 제안함{% endblock %}
 {% block content %}
 {{ page_header("AI 제안함", sub="영업기회 분석·AI 동료 대화·명함에서 나온, 반영을 기다리는 제안이에요. [반영]을 눌러야 기록이 바뀌고 변경 이력에 \"AI 제안\"으로 남아요.") }}
@@ -38,4 +38,5 @@
 {% else %}
 <div class="empty"><p class="muted">반영을 기다리는 AI 제안이 없어요. 영업기회의 활동 기록을 저장하거나 AI 동료와 대화하면 제안이 여기에 모여요.</p></div>
 {% endif %}
+{{ ai_off_line(ai_gate(), "영업기회 분석·AI 동료의 새 제안") }}{# 명함에서 나온 담당자 정보 제안은 AI 없이도 들어온다 (6차 비평 F11) #}
 {% endblock %}

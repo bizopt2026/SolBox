@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, links_text, pill, none_dash %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, links_text, pill, none_dash, ai_off_line %}
 {% block title %}신규 사업{% endblock %}
 {% block content %}
-{% set _aig = ai_gate() %}{% set ai_off = _aig and _aig.blocked %}{# AI 가 꺼진 날은 직접 등록이 주 버튼 (5차 F5) #}
-{{ list_head("신규 사업", pg, q or stage_now, ("/bms/new?kind=new" if ai_off else "/bm-lab/new"), new_label=("+ 직접 등록" if ai_off else "+ AI로 신규 사업 기획"), alt_url=("/bm-lab/new" if ai_off else "/bms/new?kind=new"), alt_label=("+ AI로 신규 사업 기획" if ai_off else "+ 직접 등록"), type="bm", sub="솔루션 패키지와 사업방식 조합으로 새로 개발하는 사업 모델이에요. 사업화하면 소스 › 사업 모델로 옮겨요.") }}
+{% set _aig = ai_gate() %}{% set ai_off = _aig and _aig.blocked %}{# AI 가 꺼진 날은 직접 등록이 주 버튼이고 AI 기획 버튼은 빼고 아래 흐린 한 줄 (5차 F5, 6차 비평 F10) #}
+{{ list_head("신규 사업", pg, q or stage_now, ("/bms/new?kind=new" if ai_off else "/bm-lab/new"), new_label=("+ 직접 등록" if ai_off else "+ AI로 신규 사업 기획"), alt_url=(none if ai_off else "/bms/new?kind=new"), alt_label="+ 직접 등록", type="bm", sub="솔루션 패키지와 사업방식 조합으로 새로 개발하는 사업 모델이에요. 사업화하면 소스 › 사업 모델로 옮겨요.") }}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "개발 단계", q, none, "이름, 설명으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
@@ -23,4 +23,5 @@
 </table></div>
 {{ pager(pg, request) }}
 {% else %}{{ empty_list(q or stage_now, "아직 신규 사업이 없어요. " ~ ("AI 가 꺼져 있어 직접 등록할 수 있어요." if ai_off else "분야·고객 니즈·솔루션을 고르면 AI 가 솔루션 패키지와 사업방식 조합 안을 만들어 드려요."), ("/bms/new?kind=new" if ai_off else "/bm-lab/new"), ("+ 직접 등록" if ai_off else "+ AI로 신규 사업 기획"), clear_url="/bm-lab") }}{% endif %}
+{{ ai_off_line(_aig, "AI로 신규 사업 기획") }}
 {% endblock %}

@@ -2111,3 +2111,10 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 /* 6차 비평 F37: j·k 로 고른 줄은 줄 전체가 표시되고 제목 링크의 테두리가 부제를 덮지 않는다 */
 .list-table tbody tr:focus-within { box-shadow: inset 3px 0 0 var(--brand); }
 .list-table a.row-title:focus-visible { outline-offset: 1px; outline-width: 2px; border-radius: 2px; }
+
+/* 6차 비평 F19: AI 를 일부러 끈 날(blocked)의 안내는 노란 상자가 아니라 흐린 점선 한 줄 (사용 불가 "down"은 그대로 주의 색) */
+.notice.ai-down[data-ai-blocked] { background: transparent; border: 1px dashed var(--line-2); color: var(--ink-3); font-size: var(--fs-note); padding: 8px 12px; }
+.notice.ai-down[data-ai-blocked] b { color: var(--ink-2); font-weight: 500; }
+.nav-off { color: var(--ink-3); font-size: var(--fs-small); font-weight: 400; }  /* 6차 비평 F11 */
+/* 6차 비평 F34: AI 가 꺼진 날 접힌 "AI 동료"는 옆 칸 맨 아래로 (변경 이력·기록 정보가 위) */
+.daside > .ai-dock:has(> .ai-dock-sum.off) { order: 99; }
