@@ -33,7 +33,7 @@
     {% if follow_ups %}
     {% set take_ids = (same_name or []) + (unowned or []) %}{% if take_ids %}{# 담당 글만 내 이름인 줄 + 담당이 빈 줄을 한 띠로 (5차 F6: 같은 문제를 말하는 띠가 둘이었다) #}<form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for i in take_ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}<input type="hidden" name="action" value="mine"><span class="muted">{% if same_name and unowned %}담당이 비었거나 ‘{{ user.name or user.username }}’로만 적힌{% elif same_name %}담당이 ‘{{ user.name or user.username }}’로만 적힌{% else %}담당이 비어 있는{% endif %} 후속 조치 {{ take_ids | length }}건을 내 할 일로 가져올까요?</span><button type="submit" class="small">가져오기</button></form>{% endif %}
     <ul class="fu-list">
-      {% for f in follow_ups %}{{ fu_item(f, bulk_mine=true) }}{% endfor %}
+      {% for f in follow_ups %}{{ fu_item(f, bulk_mine=true, taken=take_ids or ()) }}{% endfor %}
     </ul>
     {% if follow_up_more %}<p class="muted card-foot">외 {{ follow_up_more }}건 · <a href="/follow-ups?status=soon">모두 보기</a></p>{% endif %}
     {% elif mine_only %}<p class="muted">내 담당 후속 조치가 없어요. 활동 기록의 후속 조치 <b>담당</b> 칸에 내 이름({{ user.name or user.username }})을 쓰거나(뒤에 직함이 붙어도 돼요) 그 줄의 "내 할 일로" 버튼을 누르면 내 할 일로 모여요.{% if fu_tabs[0].count %} 14일 이내 전체에는 {{ fu_tabs[0].count }}건이 있어요.{% endif %}</p>
@@ -151,7 +151,7 @@
     <span class="flow-name">{{ c.name }}</span>
     <b>{{ c.count }}</b>
     <i aria-hidden="true"><u style="width: {{ c.pct }}%"></u></i>
-    <span class="flow-sub">{% if c.week %}이번 주 +{{ c.week }}{% endif %}</span>
+    <span class="flow-sub">{% if c.week %}이번 주 새로 {{ c.week }}{% endif %}</span>{# 단계 이동이 아니라 새로 생긴 수 (6차 F6: 영업기회 막대의 "이번 주 +n −m"과 구분) #}
   </a>
   {% endfor %}
 </nav>

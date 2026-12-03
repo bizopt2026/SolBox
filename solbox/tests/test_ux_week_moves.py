@@ -47,3 +47,31 @@ def test_help_groups_and_keys(user_client):
     for gid in ("g-record", "g-sales", "g-plan", "g-etc"):
         assert f'id="{gid}"' in page
     assert "<kbd>?</kbd>" in page
+
+
+def test_undo_removes_the_round_trip_from_history(user_client, db):
+    """6차 F5: 알림 옆 "되돌리기"는 또 하나의 변경이 아니라 취소 — 왕복 두 줄이 이력·이번 주 움직임에 남지 않는다."""
+    from app.models import Solution, SolutionChange
+
+    c = Customer(name="한빛")
+    db.add(c)
+    db.commit()
+    o = Opportunity(name="건", customer_id=c.id, stage="discovery")
+    s = Solution(name="솔", stage="intake")
+    db.add_all([o, s])
+    db.commit()
+    user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"})
+    user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "discovery", "undo": "1"})
+    db.expire_all()
+    steps = [(r.from_stage, r.to_stage) for r in db.scalars(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == o.id))]
+    assert steps == [("", "discovery")]
+    assert opps.week_moves(db, date.today()) == {"discovery": {"in": 1, "out": 0}}
+    user_client.post(f"/solutions/{s.id}/stage", data={"stage": "survey"})
+    user_client.post(f"/solutions/{s.id}/stage", data={"stage": "intake", "undo": "1"})
+    db.expire_all()
+    assert [(r.old_value, r.new_value) for r in db.scalars(select(SolutionChange).where(SolutionChange.solution_id == s.id, SolutionChange.field == "stage"))] == [("", "intake")]
+    # 되돌리기가 아닌 같은 왕복은 그대로 남는다
+    user_client.post(f"/solutions/{s.id}/stage", data={"stage": "survey"})
+    user_client.post(f"/solutions/{s.id}/stage", data={"stage": "intake"})
+    db.expire_all()
+    assert len(db.scalars(select(SolutionChange).where(SolutionChange.solution_id == s.id, SolutionChange.field == "stage")).all()) == 3

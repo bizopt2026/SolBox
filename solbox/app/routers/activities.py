@@ -589,7 +589,7 @@ def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request
         from urllib.parse import parse_qsl, urlencode, urlsplit
 
         parts = urlsplit(back)
-        keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.NOTICE_PARAM, "notice", "nt")]
+        keep = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.NOTICE_PARAM, "notice", "nt", "undo_id", "prev")]
         return notices.redirect(parts.path + (f"?{urlencode(keep)}" if keep else ""), "fu_undone")
     return RedirectResponse(back or request.headers.get("referer") or f"/activities/{fu.activity_id}", status_code=303)
 

@@ -140,3 +140,42 @@ def _keep_old_values() -> None:
 
 _keep_old_values()
 
+
+
+# ---- 되돌리기 (6차 F5): 방금 한 단계 변경을 "또 하나의 변경"이 아니라 취소로 ----
+
+UNDO_WINDOW_MINUTES = 10  # 이 안의 같은 사람의 왕복만 지운다 (알림 옆 "되돌리기"는 바로 누르는 것)
+
+
+def _drop_pair(db: Session, rows, old_of, new_of, user_id) -> bool:
+    """rows = 최신 두 줄. 마지막 줄이 바로 앞 줄을 정확히 거꾸로 했고 둘 다 같은 사람이 짧은 시간 안에 했으면 둘 다 지운다."""
+    from datetime import timedelta
+
+    if len(rows) < 2:
+        return False
+    last, before = rows
+    if (old_of(last), new_of(last)) != (new_of(before), old_of(before)) or not old_of(before):
+        return False
+    if last.changed_by_id != user_id or before.changed_by_id != user_id:
+        return False
+    if last.changed_at - before.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
+        return False
+    db.delete(last)
+    db.delete(before)
+    return True
+
+
+def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
+    """되돌리기로 단계가 처음 값으로 돌아왔으면 그 왕복 두 줄을 이력에서 지운다 (솔루션 발굴 단계·영업기회 단계).
+    영업기회는 "이번 주 움직임"(`opportunities.week_moves`)이 이 표를 세므로 왕복이 +1 −1 로 남지 않는다. 커밋은 부르는 쪽."""
+    from app.models import OpportunityStageChange
+
+    if isinstance(obj, Opportunity):
+        rows = db.scalars(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == obj.id)
+                          .order_by(OpportunityStageChange.id.desc()).limit(2)).all()
+        return _drop_pair(db, rows, lambda r: r.from_stage, lambda r: r.to_stage, user_id)
+    if isinstance(obj, Solution):
+        rows = db.scalars(select(SolutionChange).where(SolutionChange.solution_id == obj.id, SolutionChange.field == "stage")
+                          .order_by(SolutionChange.id.desc()).limit(2)).all()
+        return _drop_pair(db, rows, lambda r: r.old_value, lambda r: r.new_value, user_id)
+    return False

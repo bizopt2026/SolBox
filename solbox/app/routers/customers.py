@@ -78,7 +78,7 @@ def list_customers(
         latest = relations.latest_activity_dates(db, "customer", [c.id for c in rows])
         rows = [c for c in rows if latest.get(c.id) is None or (now - latest[c.id]).days > ontology.CUSTOMER_QUIET_DAYS]
     pg = paginate(rows, page)
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("quiet", "page", "notice", "nt")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("quiet", "page", "notice", "nt", "undo_id", "prev")]
     quiet_href = "/customers" + (f"?{urlencode(keep + ([] if quiet_on else [('quiet', '1')]))}" if keep or not quiet_on else "")
     return render(request, "customers/list.html", pg=pg, q=q.strip(), info=row_info(db, "customer", pg.items), origin_tabs=origin_tabs, origin_now=origin_now,
                   quiet_on=quiet_on, quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,

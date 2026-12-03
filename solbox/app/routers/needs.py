@@ -129,7 +129,7 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     elif group_now == "field":
         groups = sfields.build_groups(db, "field", rows)
     pg = paginate(rows, page if not groups else "1", per_page=max(len(rows), 1) if groups else PER_PAGE)
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("group", "page", "notice", "nt")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("group", "page", "notice", "nt", "undo_id", "prev")]
     group_links = [{"code": code, "label": label, "active": code == group_now,
                     "href": request.url.path + (("?" + urlencode(keep + ([("group", code)] if code else []))) if keep or code else "")}
                    for code, label in (("", "없음"), *GROUPS.items())]

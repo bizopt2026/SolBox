@@ -242,7 +242,7 @@ def lookup(code: str) -> Notice | None:
 
 def dismiss_url(request) -> str:
     """알림 닫기 링크: 지금 화면에서 `notice` 만 뺀 주소 (스크립트 없이 동작)."""
-    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM)]
+    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev")]
     return request.url.path + (f"?{urlencode(rest)}" if rest else "")
 
 

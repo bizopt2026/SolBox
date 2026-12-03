@@ -65,7 +65,7 @@
   {% if tabs %}{{ seg(tabs, tab_label) }}{% endif %}
   {% if search %}
   <form class="search tool-search" method="get" action="{{ request.url.path }}" role="search" aria-label="목록 검색">
-    {% for k, v in request.query_params.multi_items() if k not in ("q", "page", "notice", "nt") %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {% for k, v in request.query_params.multi_items() if k not in ("q", "page", "notice", "nt", "undo_id", "prev") %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <label class="sr-only" for="list-q">검색</label>
     <input id="list-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" autocomplete="off">
   </form>
@@ -94,7 +94,7 @@
 {# 쪽 넘기기: "51–100 / 전체 120건" 과 이전·다음 #}
 {% macro pager(pg, request) %}
 {% if pg.has_pages %}
-{% set keep = request.query_params.multi_items() | rejectattr(0, "in", ["page", "fu_toggled", "notice", "nt"]) | list %}
+{% set keep = request.query_params.multi_items() | rejectattr(0, "in", ["page", "fu_toggled", "notice", "nt", "undo_id", "prev"]) | list %}
 <nav class="pager" aria-label="페이지">
   {% if pg.page > 1 %}<a href="{{ request.url.path }}?{{ (keep + [("page", pg.page - 1)]) | urlencode }}">이전</a>{% else %}<span class="muted">이전</span>{% endif %}
   <span class="sep" aria-hidden="true">·</span>

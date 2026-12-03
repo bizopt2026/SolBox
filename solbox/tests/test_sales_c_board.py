@@ -59,7 +59,13 @@ def test_card_stage_buttons_return_to_board(user_client, db):
     card = re.search(rf'<article class="kcard"[^>]*data-id="{o.id}".*?</article>', page, re.S).group(0)
     assert 'name="back" value="board"' in card and 'name="qs" value="who=mine"' in card and 'value="proposing"' in card
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing", "back": "board", "qs": "who=mine"}, follow_redirects=False)
-    assert nloc(r).startswith("/opportunities?view=board&who=mine&notice=opportunity_stage")
+    assert nloc(r).startswith(f"/opportunities?view=board&who=mine&undo_id={o.id}&prev=discovery&notice=opportunity_stage")  # 보드에서도 되돌리기 (6차 F16)
+    page = user_client.get(r.headers["location"]).text
+    assert "undo_id" not in page.split('id="main"')[1].split('class="board"')[0]  # 걸러 보기·정렬 링크에 되돌리기 값이 따라가지 않는다
+    undo = re.search(r'<form[^>]*class="stage-undo".*?</form>', page, re.S).group(0)
+    assert f'action="/opportunities/{o.id}/stage"' in undo and 'value="discovery"' in undo and 'name="back" value="board"' in undo
+    r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "discovery", "undo": "1", "back": "board", "qs": "who=mine"}, follow_redirects=False)
+    assert "undo_id" not in nloc(r) and "prev=" not in nloc(r)
 
 
 def test_won_from_board_goes_through_reason_page_and_back(user_client, db):
@@ -79,7 +85,7 @@ def test_bad_back_or_qs_values_are_ignored(user_client, db):
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing", "back": "https://evil.example"}, follow_redirects=False)
     assert nloc(r).startswith(f"/opportunities/{o.id}?prev=")
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "back": "board", "qs": "next=//evil&who=team&x=1"}, follow_redirects=False)
-    assert nloc(r).startswith("/opportunities?view=board&who=team&notice=")
+    assert nloc(r).startswith("/opportunities?view=board&who=team&undo_id=")
 
 
 def test_board_url_helper():

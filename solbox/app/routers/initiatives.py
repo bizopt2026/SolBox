@@ -137,7 +137,7 @@ def list_initiatives(
     tabs = ui.seg_tabs(request, "kind", list(ontology.INITIATIVE_KINDS.items()), counts, kind, total)
 
     def toggle(param: str, on_value: str | None) -> str:
-        keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (param, "page", "notice", "nt")]
+        keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (param, "page", "notice", "nt", "undo_id", "prev")]
         return ("/initiatives?" + urlencode(keep + ([(param, on_value)] if on_value is not None else []))).rstrip("?")
 
     return render(request, "initiatives/list.html", pg=pg, q=q.strip(), kind=kind, flt=flt, tabs=tabs, info=row_info(db, "initiative", pg.items),

@@ -209,7 +209,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
     if view == "team" and user.team_id is None:
         view = "mine"
     stale = stale_opportunities(db, user, now, view)
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("opp", "notice", "nt", "fu_toggled")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("opp", "notice", "nt", "fu_toggled", "undo_id", "prev")]
     from urllib.parse import urlencode
 
     def stale_href(code: str) -> str:

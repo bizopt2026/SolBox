@@ -186,7 +186,7 @@ def import_excel(
 # ---- 목록 ----
 def _href(request: Request, **changes) -> str:
     """지금 조건에서 `changes` 만 바꾼 목록 주소 (값이 None 이면 그 조건을 뺀다, 쪽 번호·알림은 버린다)."""
-    pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in (*changes, "page", "notice", "nt", "fu_toggled")]
+    pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in (*changes, "page", "notice", "nt", "fu_toggled", "undo_id", "prev")]
     pairs += [(k, v) for k, v in changes.items() if v is not None]
     return request.url.path + (f"?{urlencode(pairs)}" if pairs else "")
 

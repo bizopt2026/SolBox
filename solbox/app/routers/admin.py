@@ -248,7 +248,7 @@ def jobs_page(request: Request, admin: User = Depends(require_admin), db: Sessio
         rows.append({"job": j, "wait": _duration(waited), "took": _duration(took),
                      "retry": _retry_target(admin, j, proposals, intakes, reports) if j.status == "failed" else None})
     tabs = ui.seg_tabs(request, "status", list(ontology.JOB_STATUSES.items()), counts, status, total=sum(counts.values()))
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("kind", "page", "notice", "nt")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("kind", "page", "notice", "nt", "undo_id", "prev")]
     return render(request, "admin/jobs.html", rows=rows, requesters=requesters, tabs=tabs, status=status, kind=kind, kinds=ontology.JOB_KINDS,
                   keep=keep, total=sum(counts.values()), shown=len(jobs))
 

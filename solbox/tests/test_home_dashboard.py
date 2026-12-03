@@ -60,7 +60,7 @@ def test_home_flow_week_sublines_are_truthful(user_client, db):
     db.commit()
     page = user_client.get("/").text
     cell = re.search(r'<a class="flow-cell"[^>]*data-stage="intake".*?</a>', page, re.S).group(0)
-    assert "이번 주 +1" in cell and "<b>2</b>" in cell
+    assert "이번 주 새로 1" in cell and "<b>2</b>" in cell
     assert "이번 주" not in re.search(r'data-stage="tapping".*?</a>', page, re.S).group(0)
 
 

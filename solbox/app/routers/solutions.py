@@ -115,7 +115,7 @@ def _group_choices(request: Request, current: str) -> list[dict]:
     """"묶어 보기" 선택 링크: 없음 + 기준들. 다른 조건(검색어·구분·걸러 보기·정렬)은 그대로 두고 쪽 번호만 버린다. 없음은 `group=none` (기억한 값을 지운다)."""
     from urllib.parse import urlencode
 
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (ontology.SOLUTION_GROUP_PARAM, "page", "fu_toggled", "notice", "nt")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (ontology.SOLUTION_GROUP_PARAM, "page", "fu_toggled", "notice", "nt", "undo_id", "prev")]
 
     def href(code: str) -> str:
         return request.url.path + "?" + urlencode(keep + [(ontology.SOLUTION_GROUP_PARAM, code or "none")])
@@ -251,6 +251,8 @@ def change_stage(
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage
         db.commit()
+        if undo and history.cancel_stage_round_trip(db, solution, user.id):  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
+            db.commit()
         mirror.sync(solution)
     back = f"/solutions/{solution.id}" + (f"?prev={prev}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
     return notices.redirect(back, f"stage.{stage}")

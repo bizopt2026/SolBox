@@ -7,16 +7,16 @@
   <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>
 </div>{% endif %}{% endmacro %}
 
-{% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true, pick=false) %}{# pick: 목록의 "여러 개 고르기"용 체크 (바깥 폼 fu-bulk 에 속한다, 펼쳤을 때만 보인다) #}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
+{% macro fu_item(f, show_customers=false, bulk_mine=false, show_source=true, pick=false, taken=()) %}{# taken: 홈 "가져오기" 띠가 이미 받는 줄 번호 — 그 줄에는 버튼·배지를 다시 두지 않는다 (6차 F7) #}{# pick: 목록의 "여러 개 고르기"용 체크 (바깥 폼 fu-bulk 에 속한다, 펼쳤을 때만 보인다) #}{# bulk_mine: 담당 칸이 빈 줄은 카드 머리의 "모두 내 할 일로" 한 번으로 받으므로 줄마다 버튼을 두지 않는다 (홈) #}
 <li class="fu{{ ' is-done' if f.done }}">{% if pick %}<label class="fu-pick"><input type="checkbox" name="ids" value="{{ f.id }}" form="fu-bulk"><span class="sr-only">고르기: {{ f.task }}</span></label>{% endif %}
   <form method="post" action="/follow-ups/{{ f.id }}/toggle">
     <button type="submit" class="check{{ ' on' if f.done }}" role="checkbox" aria-checked="{{ 'true' if f.done else 'false' }}" aria-label="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}" title="{{ '다시 남은 일로 표시' if f.done else '완료로 표시' }}"></button>
   </form>
   <div class="fu-body">
     <span class="fu-task">{{ f.task }}</span>
-    {% if show_source or f.owner or (show_customers and f.customers) %}<small class="fu-src">{% if show_source %}<a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% endif %}{% if f.owner %}{{ " · " if show_source }}담당 {{ f.owner }}{% if f.owner_user_id is none and not f.done %} <span class="fu-unlinked" title="담당 글이 사용자 계정과 이어지지 않아 '내 할 일'에 모이지 않아요">담당 계정 없음</span>{% endif %}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>{% endif %}
+    {% if show_source or f.owner or (show_customers and f.customers) %}<small class="fu-src">{% if show_source %}<a href="/activities/{{ f.activity.id }}">{{ f.activity.title or "(제목 없음)" }}</a>{% endif %}{% if f.owner %}{{ " · " if show_source }}담당 {{ f.owner }}{% if f.owner_user_id is none and not f.done and f.id not in taken %} <span class="fu-unlinked" title="담당 글이 사용자 계정과 이어지지 않아 '내 할 일'에 모이지 않아요">담당 계정 없음</span>{% endif %}{% endif %}{% if show_customers %}{% for cid, name in f.customers %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% endif %}</small>{% endif %}
   </div>
-  {% if not f.done and f.owner_user_id is none and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 할 일로</button></form>{% endif %}
+  {% if not f.done and f.owner_user_id is none and f.id not in taken and not (bulk_mine and not (f.owner or "").strip()) %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="fu-mine"><button type="submit" class="small" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 할 일로</button></form>{% endif %}
   <span class="due{{ ' late' if f.rel.tone == 'bad' }}{{ ' today' if f.rel.tone == 'today' }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.rel.text }}</span>
 </li>
 {% endmacro %}

@@ -841,7 +841,7 @@ body:has(.fu-bulk-mode[open]) .fu-card .fu-mine { display: none; }
 .fu-bulk-mode > summary::-webkit-details-marker { display: none; }
 .fu-bulk-mode[open] > summary { background: var(--sunken); }
 .fu-bulk-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 0 var(--s3); font-size: var(--fs-note); }
-button.check { position: relative; width: 20px; height: 20px; min-width: 20px; min-height: 20px; padding: 0; margin-top: 2px; border: 1.5px solid var(--line-2); border-radius: 5px; background: var(--surface); }
+button.check { position: relative; width: 20px; height: 20px; min-width: 20px; min-height: 20px; padding: 0; margin-top: 2px; border: 1.5px solid var(--line-2); border-radius: 50%; background: var(--surface); }  /* 완료는 둥근 체크, 고르기는 네모 (6차 F15) */
 button.check:hover { border-color: var(--brand); background: var(--brand-soft); }
 /* 남은 일은 빈 상자, 끝낸 일에만 체크 표시 (손을 올리면 테두리만 진해진다) */
 button.check.on { border-color: var(--ok); background: var(--ok); }
@@ -2075,3 +2075,8 @@ button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); backgro
   .howto summary, .hist-more summary, .stage-legend summary, .memo-moved summary { min-height: 36px; display: flex; align-items: center; }
   .card-head .button.small, .page-header .actions .button { min-height: 36px; }
 }
+
+/* 6차 비평 */
+.recent-cust { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; }  /* F1: 칩은 한 줄로 (폼 칸의 세로 배치를 물려받았다) */
+.recent-cust > .help { margin: 0 var(--s1) 0 0; }
+.fu-bulk-mode[open] { position: sticky; top: var(--top-h, 0px); z-index: 5; background: var(--bg); padding: var(--s2) 0; box-shadow: 0 1px 0 var(--line); }  /* 고르는 동안 막대·고른 수가 위에 붙어 있게 */
