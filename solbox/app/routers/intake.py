@@ -287,14 +287,14 @@ def create(
         intake_lib.prepare_workdir(settings, intake)
     except Exception:  # noqa: BLE001 - 묶음은 이미 저장되었다. 정리를 시작할 때 작업 폴더를 다시 준비한다
         db.rollback()
-        log.exception("올리기 묶음 %s 작업 폴더 준비 실패", intake.id)
+        log.exception("올린 파일 %s 작업 폴더 준비 실패", intake.id)
     ai_off = gate.ai_is_off(request)  # 처리기가 꺼져 있으면 정리 작업을 넣지 않는다 (끝나지 않는 대기 줄이 생기지 않게). 파일은 보관되고 "올림" 상태로 남는다
     if not ai_off:
         try:
             intake_lib.start_analysis(db, intake, user)
         except Exception:  # noqa: BLE001 - 묶음은 이미 저장되었다. 상세 화면의 "정리 시작" 으로 다시 할 수 있다
             db.rollback()
-            log.exception("올리기 묶음 %s 정리 시작 실패", intake.id)
+            log.exception("올린 파일 %s 정리 시작 실패", intake.id)
     if skipped:
         return once.done(detail_page(request, user, intake, db, skipped=skipped), url=f"/intake/{intake.id}")
     return once.done(notices.redirect(f"/intake/{intake.id}", "intake_kept_ai_off" if ai_off else "intake_uploaded"))
@@ -346,7 +346,7 @@ def status(intake_id: int, request: Request, user: User = Depends(require_user),
     if intake is None:  # 그 사이 지워졌다. 조회를 멈추고 목록으로 보낸다.
         if user.role != "admin":  # 남의 묶음과 없는 묶음을 구별할 수 없게 같은 응답을 준다
             raise HTTPException(status_code=403, detail=NOT_YOURS)
-        return Response("올리기 묶음이 없어요.", headers={"HX-Redirect": "/intake"})
+        return Response("올린 파일이 없어요.", headers={"HX-Redirect": "/intake"})
     _ensure_owner(user, intake)
     if intake.status == "analyzing" and intake_lib.finish_failed_analysis(db, intake.id):
         db.refresh(intake)  # 작업이 끝났는데 기록되지 않은 채 남은 묶음을 바로잡았다

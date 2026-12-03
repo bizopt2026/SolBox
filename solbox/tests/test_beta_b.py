@@ -192,10 +192,10 @@ def test_origin_line_for_non_owner_is_plain_text_with_uploader_name(app, user_cl
     db.add(s)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "이영희님이 올린 묶음 %d번" % it.id in page and f'href="/intake/{it.id}"' not in page
+    assert "이영희님이 올린 파일 %d번" % it.id in page and f'href="/intake/{it.id}"' not in page
     me = db.query(User).filter_by(username="kim").one()
     v = origin.view(db, me, s)
-    assert v == {"label": f"이영희님이 올린 묶음 {it.id}번", "href": None, "ai": True}
+    assert v == {"label": f"이영희님이 올린 파일 {it.id}번", "href": None, "ai": True}
 
 
 def test_origin_line_links_bundle_for_owner_and_admin(app, admin_client, db):
@@ -209,7 +209,7 @@ def test_origin_line_links_bundle_for_owner_and_admin(app, admin_client, db):
     db.add(s)
     db.commit()
     assert f'href="/intake/{it.id}"' in admin_client.get(f"/solutions/{s.id}").text
-    assert origin.view(db, uploader, s) == {"label": f"올리기 묶음 {it.id}번", "href": f"/intake/{it.id}", "ai": True}
+    assert origin.view(db, uploader, s) == {"label": f"올린 파일 {it.id}번", "href": f"/intake/{it.id}", "ai": True}
 
 
 def _origin_world(db):
@@ -1062,7 +1062,7 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
     db.add(a)
     db.commit()
     home = user_client.get("/").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert re.search(r"14일 이내<b>1</b>", home) and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    assert "14일 이내<b>" not in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
     page = user_client.get("/follow-ups").text
     assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
 

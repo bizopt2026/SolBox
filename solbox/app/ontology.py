@@ -4,7 +4,7 @@
 `app.models` 가 이 모듈의 상수를 써도 순환 참조가 생기지 않는다.
 
 이름 공간: 같은 코드가 여러 곳에 쓰이므로 목록마다 이름을 붙였다.
-- 발굴 단계 `stage` 의 "intake"(아이템 접수) 와 대상 유형 `TYPES["intake"]`(올리기 묶음)
+- 발굴 단계 `stage` 의 "intake"(아이템 접수) 와 대상 유형 `TYPES["intake"]`(올린 파일)
 - 활동 종류 `activity_kind` 의 "partner"(파트너 미팅) 와 대상 유형 `TYPES["partner"]`
 - 발굴 단계 "tapping"(사전 태핑) 과 활동 종류 "tapping"(고객 태핑)
 저장된 값은 바꾸지 않는다. 물리 표·열 이름도 그대로이고, 코드의 이름과 다르면 `ObjectType.physical` 에 적는다.
@@ -251,8 +251,8 @@ AI_BLOCK_REASONS = {
 # 사용 불가("down")에서는 버튼을 막지 않는다: 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라진다.
 AI_DOWN_RETRY = "버튼은 그대로 누를 수 있어요. 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라져요."
 AI_BLOCK_UPLOAD = {
-    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. AI 가 켜진 뒤 올리기 묶음에서 '정리 시작'을 눌러 주세요.",
-    "down": "파일은 올리면 보관되고 정리를 바로 시도해요. 지난번 AI 작업이 실패했기 때문에 또 실패할 수 있어요. 실패하면 올리기 묶음에서 '다시 정리'를 눌러 주세요.",
+    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. AI 가 켜진 뒤 올린 파일에서 '정리 시작'을 눌러 주세요.",
+    "down": "파일은 올리면 보관되고 정리를 바로 시도해요. 지난번 AI 작업이 실패했기 때문에 또 실패할 수 있어요. 실패하면 올린 파일에서 '다시 정리'를 눌러 주세요.",
 }
 
 # 확인 항목의 종류: 근거 문제 / 확인할 점 (저장된 값이 아니라 문구에서 가려낸다. app/checks.py)
@@ -462,7 +462,7 @@ ORIGIN_MANUAL, ORIGIN_INTAKE, ORIGIN_RESEARCH = "manual", "intake", "research"
 # "AI 생성" 표기 대상이 아니다 (`AI_GENERATED_ORIGINS` 에 넣지 않는다). 목록의 "올리기" 구분에는 함께 센다 (`_common.origin_bucket`).
 ORIGIN_IMPORT = "import"
 ORIGINS_SHOWN = (ORIGIN_INTAKE, ORIGIN_IMPORT, ORIGIN_RESEARCH)  # 목록 "유래" 칸에 이름을 보이는 유래
-ORIGINS_OF_INTAKE = (ORIGIN_INTAKE, ORIGIN_IMPORT)  # 번호가 올리기 묶음 번호인 유래
+ORIGINS_OF_INTAKE = (ORIGIN_INTAKE, ORIGIN_IMPORT)  # 번호가 올린 파일 번호인 유래
 ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화이트리스트). 유래가 비어 있는(모름) 기록은 "직접 입력"에 센다: 올리기·리서치는 근거가 있을 때만 채우기 때문
 
 # "AI 생성" 표기 (사용자 결정 2026-11-22): 유래가 올리기 묶음이나 리서치 보고서인 기록(= AI 가 정리·제안해 만든 기록)에만 붙인다.
@@ -487,7 +487,7 @@ def ai_generated_note(obj) -> str | None:
     number = getattr(obj, "origin_id", None)
     tag = f" #{number}" if number is not None else ""
     if obj.origin_type == ORIGIN_INTAKE:
-        return f"예 ({label('intake')}{tag} 에서 AI 가 정리)"
+        return f"예 (올리기 묶음{tag} 에서 AI 가 정리)"  # 지식 사본 글은 그대로 둔다 (화면 이름은 5차 개선에서 "올린 파일")
     return f"예 ({label('research_report')}{tag} 에서 AI 가 제안)"
 
 
@@ -707,7 +707,7 @@ TERMS = {
     "to_check": CHECK_KINDS["decide"],
     "proposal_deck": "PPT",
     "proposal_nav": "제안",  # 메뉴 이름 (2026-11-27 "제안서" → UX 2026-12-02 "제안": 대상 이름 "제안 건"과 같은 말, 완성한 PPT 파일만 "제안서")
-    "intake_nav": "올린 파일",  # 메뉴 이름 (UX 2026-12-02: "올리기"(동작)와 "올리기 묶음"(메뉴)이 헷갈렸다)
+    "intake_nav": "올린 파일",  # 메뉴 이름 (UX 2026-12-02: "올리기"(동작)와 "올린 파일"(메뉴)이 헷갈렸다)
     "intake_short": "묶음",
     "customer_need": "고객 니즈",
     "same_company": "같은 회사",
@@ -883,7 +883,7 @@ _TYPE_LIST = [
     ObjectType("check_item", TERMS["check_item"], "부속", embedded_in="proposals.directions / proposals.outline / research_reports.trends",
                props={"kind": "종류", "checked": "확인함"}),
     ObjectType(
-        "intake", "올리기 묶음", "작업", "Intake", "intakes", "/intake", "/intake/{id}", nav=None,
+        "intake", "올린 파일", "작업", "Intake", "intakes", "/intake", "/intake/{id}", nav=None,
         props={"note": "메모", "status": "상태", "files": "올린 파일"},
         description="한 번에 올린 파일들과 그 정리 상태",
     ),
@@ -1344,11 +1344,11 @@ for _key, _pairs in {
     "R15": {("proposal", "solution"): "후보에 더한 솔루션", ("solution", "proposal"): "후보로 더한 제안 건"},
     "R18": {("research_report", "solution"): "민 솔루션", ("solution", "research_report"): "언급한 리서치 제안"},
     "R19": {("research_report", "solution"): "등록된 솔루션", ("solution", "research_report"): "등록된 리서치 보고서"},
-    "R20": {("intake", "intake_file"): "올린 파일", ("intake_file", "intake"): "올리기 묶음"},
+    "R20": {("intake", "intake_file"): "올린 파일", ("intake_file", "intake"): "올린 파일"},
     "R21": {**{("intake_file", t): "원본이 된 기록" for t in ("activity", "solution", "partner", "customer")},
             **{(t, "intake_file"): "원본 올린 파일" for t in ("activity", "solution", "partner", "customer")}},
     "R22": {**{("intake", t): "만들어진 기록" for t in ("activity", "solution", "partner", "customer")},
-            **{(t, "intake"): "만들어진 올리기 묶음" for t in ("activity", "solution", "partner", "customer")}},
+            **{(t, "intake"): "만들어진 올린 파일" for t in ("activity", "solution", "partner", "customer")}},
     "R23": {("research_run", "research_report"): "보고서", ("research_report", "research_run"): "조사 실행"},
     "R24": {**{("user", t): "작성한 기록" for t in _CORE}, **{(t, "user"): "작성자" for t in _CORE}},
     "R25": {("partner", "customer"): "같은 회사 고객", ("customer", "partner"): "같은 회사 파트너"},

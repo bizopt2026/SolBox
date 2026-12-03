@@ -20,7 +20,7 @@
 {% set locked = user.must_change_password %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 다른 화면이 열리지 않으므로 메뉴를 숨긴다 #}
 <aside class="side" aria-label="사이드 메뉴"{% if locked %} data-locked{% endif %}>
   {{ brand() }}
-  {% if not locked %}<a class="cta" href="/intake/new">+ 올리기</a>
+  {% if not locked %}<a class="cta" href="/intake/new">+ 파일 올리기</a>
   {% set navblock %}
     {% for g in ont.nav_groups(user.role == "admin") %}
     {% set links %}{% for item in g.items %}
@@ -70,7 +70,7 @@
     <details class="m-menu">
       <summary><i class="m-menu-icon" aria-hidden="true"></i>메뉴</summary>
       <div class="m-menu-panel">
-        <a class="cta" href="/intake/new">+ 올리기</a>
+        <a class="cta" href="/intake/new">+ 파일 올리기</a>
         <div class="m-menu-groups">
 {{ navblock }}        </div>
         <div class="m-menu-foot">

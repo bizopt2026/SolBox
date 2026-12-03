@@ -98,6 +98,18 @@ def excerpt(text: str, q: str) -> Markup | None:
     return Markup(head) + hit + Markup(tail)
 
 
+def mark_all(text: str, q: str) -> Markup:
+    """제목 글에서 맞은 곳을 모두 `<mark>` (대소문자 무시). 글은 이스케이프한다 (5차 F12: 발췌만 강조되고 제목은 아니었다)."""
+    text = str(text or "")
+    out, i, low, ql = Markup(""), 0, text.casefold(), (q or "").casefold()
+    if not ql or len(low) != len(text):
+        return Markup(escape(text))
+    while (at := low.find(ql, i)) >= 0:
+        out += escape(text[i:at]) + Markup("<mark>") + escape(text[at:at + len(ql)]) + Markup("</mark>")
+        i = at + len(ql)
+    return out + escape(text[i:])
+
+
 def _matched_field(code: str, obj, q: str) -> dict | None:
     """이름·제목이 아닌 칸에서 처음 맞은 칸: {"field", "excerpt"}. 이름·제목에서 맞았으면 None (발췌가 필요 없다)."""
     fields = FIELDS[code]
@@ -170,7 +182,7 @@ def _item(code: str, obj, q: str = "") -> dict:
     hit = _matched_field(code, obj, q) if q else None
     if code in ("follow_up", "customer_need") and hit and hit["field"] in (_field_label(code, "task"), _field_label(code, "content")):
         hit = None  # 제목으로 보이는 글이 곧 맞은 글이다
-    return {"label": label, "url": url, "note": note, "badge": badge, "sub": sub, "hit": hit}
+    return {"label": label, "label_html": mark_all(label, q) if q else Markup(escape(label)), "url": url, "note": note, "badge": badge, "sub": sub, "hit": hit}
 
 
 def search(db: Session, q: str) -> dict:
@@ -232,7 +244,7 @@ def quick_actions(q: str, with_name: bool = False) -> list[tuple[str, str]]:
     ]
     low = q.casefold()
     out = [(label, url) for _code, url, label, words in acts if low in (label + " " + words).casefold()][:4]
-    if with_name and len(q) <= 60:
+    if with_name and len(q) <= 60 and not out:  # 검색어가 동작 낱말이면(예: "고객") 이름 미리 채우기는 빼요 (5차 F12: "새 고객"과 "'고객' 새 고객"이 나란히 떴다)
         out += [(f"‘{q}’ 새 {ontology.label(code)}", f"{base}?name={quote(q)}") for code, base in (("customer", "/customers/new"), ("solution", "/solutions/new"), ("partner", "/partners/new"))]
     return out
 

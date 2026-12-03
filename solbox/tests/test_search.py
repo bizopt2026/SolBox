@@ -43,14 +43,14 @@ def test_matches_solution_and_bm_and_is_case_insensitive(user_client, db):
     html = user_client.get("/search?q=ai 공조").text
     assert f'href="/solutions/{s.id}"' in html
     assert "<h2>BM" not in html
-    assert "설비 관제 구독형" in user_client.get("/search?q=구독형").text
+    assert "설비 관제 구독형" in user_client.get("/search?q=구독형").text.replace("<mark>", "").replace("</mark>", "")
 
 
 def test_wildcards_are_escaped(user_client, db):
     _world(db)
     db.add(Solution(name="100% 재생", stage="intake"))
     db.commit()
-    html = user_client.get("/search?q=0%25").text
+    html = user_client.get("/search?q=0%25").text.replace("<mark>", "").replace("</mark>", "")
     assert "100% 재생" in html and "한빛" not in html
     assert "한빛" not in user_client.get("/search?q=한_").text
 
@@ -89,7 +89,7 @@ def test_intakes_are_not_searched(user_client, db):
     db.add(Intake(note="비밀스러운묶음", status="ready", created_by_id=1))
     db.commit()
     html = user_client.get("/search?q=비밀스러운").text
-    assert "결과가 없어요" in html and "올리기 묶음" not in html.split("<main")[1]
+    assert "결과가 없어요" in html and "올린 파일" not in html.split("<main")[1]
 
 
 def test_topbar_search_box_is_a_plain_get_form(user_client):
@@ -112,3 +112,15 @@ def test_search_module_has_a_field_per_searchable_type():
 
     assert set(search.SEARCH_TYPES) <= set(ontology.TYPES)
     assert "intake" not in search.SEARCH_TYPES
+
+
+def test_title_highlight_and_no_duplicate_quick_create(user_client, db):
+    """5차 F12: 결과 제목도 맞은 글자를 강조하고, 검색어가 동작 낱말("고객")이면 이름 미리 채우기 만들기를 겹쳐 보이지 않는다."""
+    from app.search import quick_actions
+
+    db.add(Solution(name="설비 관제 구독형", stage="intake"))
+    db.commit()
+    assert "설비 관제 <mark>구독형</mark>" in user_client.get("/search?q=구독형").text
+    acts = quick_actions("고객", with_name=True)
+    assert [a for a, _ in acts] == ["새 고객"]
+    assert any("‘한빛’" in a for a, _ in quick_actions("한빛", with_name=True))

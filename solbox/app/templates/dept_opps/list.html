@@ -28,7 +28,7 @@
       <td class="col-sec">{{ d.team or none_dash() }}</td>
       <td class="col-sec">{{ d.owner or none_dash() }}</td>
       <td class="col-sec num">{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{% if d.expected_date %}{{ d.expected_date.strftime("%Y-%m") }}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{% if d.expected_date %}{{ kmonth(d.expected_date) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec"><span class="badge tone-{{ up.tone }}">{{ up.text }}</span></td>
     </tr>
 {% endmacro %}

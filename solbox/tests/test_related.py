@@ -289,7 +289,7 @@ def test_intake_backed_groups_respect_viewer(db, world, kim):
     key = "R22:intake"
     assert _group(db, world.a_mirae, key, None) is None
     assert _group(db, world.a_mirae, key, other) is None
-    assert [i.label for i in _group(db, world.a_mirae, key, kim).items] == [f"올리기 묶음 {world.intake.id}번"]
+    assert [i.label for i in _group(db, world.a_mirae, key, kim).items] == [f"올린 파일 {world.intake.id}번"]
     assert _group(db, world.a_mirae, key, admin) is not None
     files = "R21:intake_file"
     assert _group(db, world.a_mirae, files, other) is None and _group(db, world.a_mirae, files, kim) is not None
@@ -467,7 +467,7 @@ def test_detail_pages_do_not_leak_intake_to_other_users(app, db, world):
     make_user(db, "lee", name="lee")
     c = TestClient(app)
     assert c.post("/login", data={"username": "lee", "password": "pw1234"}, follow_redirects=False).status_code == 303
-    assert "올리기 묶음" not in c.get(f"/activities/{world.a_mirae.id}").text.split("<main ")[1].split("유래")[0]
+    assert "올린 파일" not in c.get(f"/activities/{world.a_mirae.id}").text.split("<main ")[1].split("유래")[0]
 
 
 # ---- 8. 지식 사본 ----
@@ -485,7 +485,7 @@ def test_mirror_cards_have_connections_section(db, world, settings):
         assert "\n## 연결\n" in card, obj
     partner = mirror.path_for(world.p_green).read_text(encoding="utf-8").split("\n## 연결\n")[1]
     assert "솔루션이 들어간 제안 건" in partner and "솔루션이 닿은 고객" in partner and f"({mirror.rel_path(world.c_hanbit)})" in partner
-    assert "올리기 묶음" not in text  # 올리기 묶음은 사본에 없다 (열 수 있는 사람만 보이는 정보)
+    assert "올린 파일" not in text  # 올린 파일은 사본에 없다 (열 수 있는 사람만 보이는 정보)
     assert "(" in section and "추가" not in section
 
 

@@ -11,7 +11,7 @@
 {% call ai_note(aig, id="dept-themes-note") %}숫자와 목록은 AI 없이도 볼 수 있어요.{% endcall %}
 {% if runs | length > 1 %}
 <ul class="theme-picker" aria-label="지난 실행">
-  {% for r in runs %}<li>{% if run and r.id == run.id %}<b aria-current="page">{{ r.created_at.strftime("%m-%d %H:%M") }}</b>{% else %}<a href="/dept-opportunities/themes?run={{ r.id }}">{{ r.created_at.strftime("%m-%d %H:%M") }}</a>{% endif %}</li>{% endfor %}
+  {% for r in runs %}<li>{% if run and r.id == run.id %}<b aria-current="page">{{ kdatetime(r.created_at) }}</b>{% else %}<a href="/dept-opportunities/themes?run={{ r.id }}">{{ kdatetime(r.created_at) }}</a>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}
 {% if not run %}

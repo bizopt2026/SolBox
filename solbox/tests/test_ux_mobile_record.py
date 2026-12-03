@@ -62,7 +62,7 @@ def test_phone_header_menu_holds_navigation_upload_and_logout(user_client):
     top = html.split('<div class="top">', 1)[1].split('<nav class="tabbar"', 1)[0]
     assert 'class="m-mark" href="/"' in top and 'id="global-search"' in top
     menu = _menu(top)
-    assert 'href="/intake/new">+ 올리기</a>' in menu
+    assert 'href="/intake/new">+ 파일 올리기</a>' in menu
     assert 'href="/solutions" aria-current="page"' in menu, "현재 위치 표시도 같다"
     assert 'href="/activities"' in menu and 'href="/opportunities"' in menu and 'href="/help"' in menu
     assert 'action="/logout"' in menu and 'href="/account"' in menu

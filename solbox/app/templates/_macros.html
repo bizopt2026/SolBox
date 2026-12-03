@@ -155,11 +155,11 @@
 <form method="post" action="{{ action }}" class="stagebar" aria-label="{{ label }}">
   <div class="steps">
     {% for code in flow %}
-    <button type="submit" name="stage" value="{{ code }}" class="step{{ ' current' if loop.index0 == at }}{{ ' done' if loop.index0 < at }}"{% if at >= 0 and (loop.index0 - at) | abs > 1 %} data-confirm-step="{{ names[code] }}"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if loop.index0 == at %} aria-current="step" disabled{% endif %}>{{ "✓ " if loop.index0 < at else (loop.index ~ " ") }}{{ names[code] }}{% if notes and notes.get(code) and loop.index0 <= at %}<small class="step-note">{{ notes[code] }}</small>{% endif %}</button>
+    <button type="submit" name="stage" value="{{ code }}" class="step{{ ' current' if loop.index0 == at }}{{ ' done' if loop.index0 < at }}"{% if at >= 0 and (loop.index0 - at) | abs > 1 %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if loop.index0 == at %} aria-current="step" disabled{% endif %}>{{ "✓ " if loop.index0 < at else (loop.index ~ " ") }}{{ names[code] }}{% if notes and notes.get(code) and loop.index0 <= at %}<small class="step-note">{{ notes[code] }}</small>{% endif %}</button>
     {% endfor %}
   </div>
   {% for code in side %}
-  <button type="submit" name="stage" value="{{ code }}" class="step {{ 'hold' if code == 'hold' else 'sidestep ' ~ code }}{{ ' current' if current == code }}"{% if current != code %} data-confirm-step="{{ names[code] }}"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if current == code %} aria-current="step" disabled{% endif %}>{{ names[code] }}</button>
+  <button type="submit" name="stage" value="{{ code }}" class="step {{ 'hold' if code == 'hold' else 'sidestep ' ~ code }}{{ ' current' if current == code }}"{% if current != code %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if current == code %} aria-current="step" disabled{% endif %}>{{ names[code] }}</button>
   {% endfor %}
 </form>
 {% if undo and undo != current and undo in names %}<form method="post" action="{{ action }}" class="stage-undo"><input type="hidden" name="stage" value="{{ undo }}"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
@@ -272,7 +272,7 @@
 
 {# 배지: 코드 목록 `key` 의 `code` 하나. 이름은 그 목록에서, 색은 ontology.CODE_TONES 한 곳에서 온다 #}
 {% macro pill(key, code, text=none) %}<span class="badge {{ ont.tone_class(key, code) }}" data-code="{{ code }}"{% set _help = ont.code_help(key, code) %}{% if _help %} title="{{ _help }}"{% endif %}>{{ text if text is not none else ont.CODE_LISTS[key].items.get(code, code) }}</span>{% endmacro %}
-{# 올리기 묶음 상태 배지: 음성만 있어 보관만 된 묶음은 실패가 아니라 중립 색의 "보관됨" #}
+{# 올린 파일 상태 배지: 음성만 있어 보관만 된 묶음은 실패가 아니라 중립 색의 "보관됨" #}
 {% macro intake_pill(it) %}{% if intake_archived(it) %}<span class="badge tone-{{ ont.INTAKE_ARCHIVED_TONE }}" data-code="archived">{{ ont.INTAKE_ARCHIVED_LABEL }}</span>{% else %}{{ pill("intake_status", it.status) }}{% endif %}{% endmacro %}
 {# "AI 생성" 배지: 글자가 있는 배지라 색만으로 알리지 않는다. 이름은 ontology.AI_GENERATED_LABEL 한 곳 #}
 {% macro ai_badge() %}<span class="badge tone-{{ ont.AI_GENERATED_TONE }}" data-code="ai_generated" title="{{ ont.AI_GENERATED_HELP }}">{{ ont.AI_GENERATED_LABEL }}</span>{% endmacro %}

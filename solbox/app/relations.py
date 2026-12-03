@@ -435,12 +435,12 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
             if o.due and not o.done and o.due < date.today():  # 지난 기한은 어느 화면에서나 같은 빨간 배지 (UX 2026-12-02 F6: 홈에서만 보였다)
                 it.badge = ("tone-bad", f"{(date.today() - o.due).days}일 지남")
         elif code == "intake":
-            it.label = f"올리기 묶음 {o.id}번"
+            it.label = f"올린 파일 {o.id}번"
             it.note = ontology.INTAKE_STATUSES.get(o.status, o.status)
         elif code == "intake_file":
             it.label = o.original_name
             it.url = f"/intake/{o.intake_id}"
-            it.note = f"올리기 묶음 {o.intake_id}번"
+            it.note = f"올린 파일 {o.intake_id}번"
         elif code == "solution_file":
             it.label = o.original_name
             it.url = f"/files/{o.id}/download"

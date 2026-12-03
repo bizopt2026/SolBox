@@ -44,7 +44,7 @@ def test_forms_post_to_new_urls(user_client, db):
 def test_nav_and_pages_use_new_terms(user_client, db):
     c, p = _world(db)
     home = user_client.get("/").text
-    assert ">프로젝트</a>" in home and "기존 사업" not in home and ">제안</a>" in home and ">+ 올리기</a>" in home and ">올린 파일" in home
+    assert ">프로젝트</a>" in home and "기존 사업" not in home and ">제안</a>" in home and ">+ 파일 올리기</a>" in home and ">올린 파일" in home
     for url in ("/projects", f"/projects/{p.id}", f"/customers/{c.id}", "/projects/new", f"/projects/{p.id}/edit", "/proposals/new"):
         t = user_client.get(url).text
         assert "기존 사업" not in t and "프로젝트" in t, url
@@ -66,7 +66,7 @@ def test_activity_pages_say_customer_needs(user_client, db):
 def test_intake_page_terms(app, user_client, db, settings):
     it, s1, c1 = ready_intake(db, settings)
     page = user_client.get(f"/intake/{it.id}").text
-    assert f"올리기 묶음 {it.id}번" in page and "올린 파일" in page
+    assert f"올린 파일 {it.id}번" in page
 
 
 def test_mirror_headings_and_fields_use_ontology_terms(db, tmp_path):

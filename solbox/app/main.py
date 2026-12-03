@@ -505,6 +505,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["open_check_slides"] = open_check_slides
     app.state.templates.env.globals["kdate"] = lambda d: ui.short_date(d, date.today())  # "11월 24일" (올해가 아니면 연도도)
     app.state.templates.env.globals["kdatetime"] = lambda d: ui.short_datetime(d, date.today())  # "11월 24일 14:30"
+    app.state.templates.env.globals["kmonth"] = lambda d: ui.short_month(d, date.today())  # "3월" (올해가 아니면 연도도, 5차 F14)
     app.state.templates.env.globals["now_ts"] = lambda: int(time.time())  # "새로 고침" 링크가 늘 새 주소가 되게
     app.state.templates.env.globals["ui"] = ui
     app.state.templates.env.globals["rev_of"] = guards.rev_of  # 고치기 폼의 숨은 고침 표시 (app/guards.py)

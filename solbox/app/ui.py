@@ -36,6 +36,13 @@ def short_date(d: date | None, today: date) -> str:
     return f"{d.month}월 {d.day}일" if d.year == today.year else f"{d.year}년 {d.month}월 {d.day}일"
 
 
+def short_month(d: date | None, today: date) -> str:
+    """"3월" (올해가 아니면 "2027년 3월"). 날짜 표기 규칙은 short_date 와 같다 (5차 F14)."""
+    if d is None:
+        return ""
+    return f"{d.month}월" if d.year == today.year else f"{d.year}년 {d.month}월"
+
+
 def days_ago(d: date | None, today: date) -> str:
     """"오늘" / "어제" / "24일 전" (미래 날짜는 "N일 뒤"). 없으면 빈 글."""
     if d is None:

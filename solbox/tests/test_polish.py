@@ -156,7 +156,7 @@ def test_notice_param_is_not_carried_into_tab_links(user_client, db):
 def test_search_accepts_one_korean_char_but_not_one_ascii_char(user_client, db):
     db.add(Solution(name="공조 제어", stage="boxed"))
     db.commit()
-    assert "공조 제어" in user_client.get("/search", params={"q": "공"}).text
+    assert "공조 제어" in user_client.get("/search", params={"q": "공"}).text.replace("<mark>", "").replace("</mark>", "")
     assert "두 글자 이상" in user_client.get("/search", params={"q": "a"}).text
 
 

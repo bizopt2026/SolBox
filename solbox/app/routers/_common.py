@@ -191,7 +191,7 @@ def list_filter(db: Session, request: Request, list_type: str, rows) -> tuple[li
 def origin_bucket(obj) -> str:
     """기록의 유래 구분: intake / research / manual (비어 있으면 manual)."""
     if obj.origin_type == ontology.ORIGIN_IMPORT:
-        return ontology.ORIGIN_INTAKE  # 파일 가져오기도 올리기 묶음에서 만든 기록이라 "올리기" 구분에 센다
+        return ontology.ORIGIN_INTAKE  # 파일 가져오기도 올린 파일에서 만든 기록이라 "올리기" 구분에 센다
     return obj.origin_type if obj.origin_type in (ontology.ORIGIN_INTAKE, ontology.ORIGIN_RESEARCH) else ontology.ORIGIN_MANUAL
 
 

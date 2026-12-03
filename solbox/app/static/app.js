@@ -176,8 +176,11 @@
       e.preventDefault();
       btn.dataset.armed = "1";
       btn.classList.add("armed");
-      btn.textContent = "한 번 더 누르면 ‘" + btn.dataset.confirmStep + "’로";
-      btn.setAttribute("aria-live", "polite");
+      var say = btn.dataset.confirmLabel || ("한 번 더 누르면 ‘" + btn.dataset.confirmStep + "’(으)로 옮겨요");  // 조사는 서버가 붙인다 (5차 F1)
+      btn.textContent = say;
+      var live = document.getElementById("sr-live");  // 화면 읽기 프로그램에도 확인 요청을 알린다 (5차: 버튼 글만 바뀌어 놓쳤다)
+      if (!live) { live = document.createElement("p"); live.id = "sr-live"; live.className = "sr-only"; live.setAttribute("role", "status"); live.setAttribute("aria-live", "polite"); document.body.appendChild(live); }
+      live.textContent = say;
       timer = setTimeout(function () { btn.dataset.armed = ""; btn.classList.remove("armed"); btn.innerHTML = label; }, 4000);
     });
   });

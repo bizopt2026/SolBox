@@ -19,7 +19,7 @@
         <tr>
           <td><input type="hidden" name="item_id" value="{{ it.id }}">{{ it.task }}</td>
           <td>{{ it.owner }}</td>
-          <td class="num">{{ it.due.strftime("%m-%d") if it.due else "" }}</td>
+          <td class="num">{{ kdate(it.due) if it.due else "" }}</td>
           <td><label class="sr-only" for="r-{{ it.id }}">결과: {{ it.task }}</label>
             <select id="r-{{ it.id }}" name="result_{{ it.id }}"><option value="">골라 주세요</option>{% for code, text in ont.PLAN_RESULTS.items() %}<option value="{{ code }}"{{ " selected" if cur[0] == code }}>{{ text }}</option>{% endfor %}</select></td>
           <td><label class="sr-only" for="n-{{ it.id }}">메모: {{ it.task }}</label><input id="n-{{ it.id }}" name="note_{{ it.id }}" value="{{ cur[1] }}" placeholder="한 줄 메모"></td>
