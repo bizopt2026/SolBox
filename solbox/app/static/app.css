@@ -2052,3 +2052,8 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .fu-bulk-mode[open] .fu-bulk-bar { margin-left: 0; }
 .bulk-count { color: var(--brand-deep); font-variant-numeric: tabular-nums; }
 .fu:has(.fu-pick input:checked), tr:has(.fu-pick input:checked) { background: var(--brand-wash); }
+/* 5차 F9: 메모 화면 최근 고객 칩 */
+.recent-cust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.recent-cust .help { margin: 0 4px 0 0; }
+button.chip.pick-cust { min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: var(--fs-note); font-weight: 500; cursor: pointer; }
+button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-strong); }

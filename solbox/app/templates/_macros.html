@@ -330,7 +330,7 @@
 {% macro check_picker(field, title, options, selected, show_stage=False) %}
 {% set picked = options | selectattr("id", "in", selected) | list %}
 {% set rest = options | rejectattr("id", "in", selected) | list %}
-{% set many = options | length > 8 %}
+{% set many = options | length > 4 %}{# 다섯 개부터 "찾아서 고르기" (5차 F11: 체크 목록 여섯 개가 벽이 됐다) #}
 <fieldset class="picker{{ ' scroll' if many }}" data-field="{{ field }}">
   <legend>{{ title }}<span class="picked-count muted" data-count>{% if picked %} · {{ picked | length }}개 선택{% endif %}</span></legend>
   {% if many %}<input type="search" class="picker-filter" placeholder="이름으로 걸러 보기" aria-label="{{ title }} 걸러 보기" hidden>{% endif %}

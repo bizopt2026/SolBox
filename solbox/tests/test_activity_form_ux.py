@@ -37,7 +37,7 @@ def test_selected_items_first_and_count(user_client, db):
     assert ids[:2] == [str(s[3].id), str(s[4].id)] and len(ids) == 5
     assert box.count(" checked") == 2
     assert "2개 선택" in box
-    assert "picker-filter" not in box and "scroll" not in box.split(">", 1)[0]
+    assert "picker-filter" in box and "scroll" in box.split(">", 1)[0]  # 다섯 개부터 찾아서 고르기 (5차 F11)
 
 
 def test_filter_and_scroll_only_above_eight_items(user_client, db):

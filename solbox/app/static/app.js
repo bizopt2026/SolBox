@@ -143,7 +143,12 @@
       var primary = document.querySelector(".page-header:not(.detail) .actions a.button.primary");
       if (primary) { e.preventDefault(); primary.click(); }
     } else if (key === "w") {
-      if (location.pathname !== "/activities/new") { e.preventDefault(); location.href = "/activities/new"; }
+      // 상세 화면이면 그 기록이 미리 이어진 활동 기록 쓰기로 (5차 F10): 화면의 "활동 기록 쓰기" 링크(data-write-here)가 먼저, 없으면 주소로 짐작
+      var here = document.querySelector("a[data-write-here]");
+      var m = location.pathname.match(/^\/(customers|partners|projects|solutions|opportunities|dept-opportunities)\/(\d+)$/);
+      var param = { "customers": "customer_id", "partners": "partner_id", "projects": "project_id", "solutions": "solution_id", "opportunities": "opportunity_id", "dept-opportunities": "dept_opportunity_id" };
+      var url = here ? here.getAttribute("href") : (m ? "/activities/new?" + param[m[1]] + "=" + m[2] : "/activities/new");
+      if (location.pathname !== "/activities/new") { e.preventDefault(); location.href = url; }
     }
   });
 
@@ -193,6 +198,27 @@
     if (mode) mode.addEventListener("toggle", function () { if (!mode.open) { boxes().forEach(function (b) { b.checked = false; }); show(); } });
     show();
   });
+
+  // 메모 화면 "최근 고객" 칩: 누르면 아래 고객 칸을 그 고객으로 (다시 누르면 풀린다). 고객 칸을 바꾸면 칩 표시도 따라간다 (5차 F9)
+  (function () {
+    var sel = document.getElementById("f-customer_id");
+    var chips = document.querySelectorAll("button.pick-cust");
+    if (!sel || !chips.length) return;
+    var sync = function () { chips.forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-cust") === sel.value ? "true" : "false"); }); };
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () { sel.value = c.getAttribute("aria-pressed") === "true" ? "" : c.getAttribute("data-cust"); sel.dispatchEvent(new Event("change", { bubbles: true })); sync(); });
+    });
+    sel.addEventListener("change", sync);
+    sync();
+  })();
+  // 메모 칸은 쓰는 만큼 늘어난다 (화면 높이의 60% 까지, 5차 F9)
+  (function () {
+    var memo = document.getElementById("f-raw_text");
+    if (!memo) return;
+    var grow = function () { memo.style.height = "auto"; memo.style.height = Math.min(memo.scrollHeight + 2, Math.round(window.innerHeight * 0.6)) + "px"; };
+    memo.addEventListener("input", grow);
+    if (memo.value) grow();
+  })();
 
   // 단계 막대 (재비평 3차 F7): 바로 옆이 아닌 단계·보류·실패는 한 번 더 눌러야 옮긴다 (첫 누름은 "한 번 더 누르면 …로 옮겨요"로 바뀌고 4초 뒤 되돌아간다).
   // 스크립트가 없으면 바로 옮기고, 옮긴 뒤 화면의 "되돌리기"로 돌아갈 수 있다
@@ -257,6 +283,37 @@
     box.addEventListener("change", function () { if (filter.value.trim() === "" && !showAll) apply(); });
     apply();
   });
+
+  // 직접 입력 폼: 위 "연결"에서 고른 고객이 하나면 아래 고객 니즈의 고객 칸(아직 손대지 않은 칸)을 그 이름으로 (5차 F11: 같은 고객을 두 번 적었다)
+  (function () {
+    var box = document.querySelector('.picker[data-field="customer_ids"]');
+    if (!box) return;
+    box.addEventListener("change", function () {
+      var picked = box.querySelectorAll(".picker-list input:checked");
+      var name = picked.length === 1 ? (picked[0].closest("label").querySelector(".pname") || {}).textContent || "" : "";
+      document.querySelectorAll('input[name="ds_customer"][data-default]').forEach(function (inp) {
+        if (inp.value === inp.getAttribute("data-default")) { inp.value = name; inp.setAttribute("data-default", name); }
+      });
+    });
+  })();
+
+  // 올리기 화면: 파일 없이 글만 붙였으면 "활동 기록으로 바로 쓰기" (5차 F17). 누르면 붙인 글을 활동 기록 메모 칸으로 보낸다
+  (function () {
+    var route = document.querySelector("[data-paste-route]");
+    if (!route) return;
+    var form = route.closest("form");
+    var text = form.querySelector("[data-paste-text]");
+    var raw = route.querySelector('input[name="raw_text"]');
+    var files = form.querySelectorAll('input[type="file"]');
+    var update = function () {
+      var hasFile = Array.prototype.some.call(files, function (f) { return f.files && f.files.length; });
+      route.hidden = !(text && text.value.trim()) || hasFile;
+    };
+    if (text) text.addEventListener("input", update);
+    files.forEach(function (f) { f.addEventListener("change", update); });
+    route.querySelector("[data-paste-to-activity]").addEventListener("click", function () { raw.disabled = false; raw.value = text.value; });
+    update();
+  })();
 
   // 도움말 (UX 2026-12-02 F21): 주소 조각(#sales 등)의 항목을 펼치고, 찾기 칸은 글이 맞는 항목만 펼쳐 보인다
   var helpFind = document.getElementById("help-find");

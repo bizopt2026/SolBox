@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill, intake_pill %}
+{% from "_macros.html" import page_header, pill, intake_pill, save_bar %}
 {% block title %}파일 올리기{% endblock %}
 {% block content %}
 {{ page_header("파일 올리기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("파일 올리기", none)], sub="문서·사진·음성 파일을 한꺼번에 올리거나, 메일·회의 메모 같은 글을 그대로 붙여넣어 주세요. 한 번에 " ~ max_files ~ "개까지, 파일 하나는 " ~ max_mb ~ "MB까지 올릴 수 있어요.") }}
@@ -9,10 +9,9 @@
     <form method="post" action="/intake" enctype="multipart/form-data" class="card stack upload-card">
       <input type="hidden" name="_tok" value="{{ new_token() }}">
       {% set zone_id = "intake" %}{% include "intake/_dropzone.html" %}
-      <div class="row savebar-inline">
-        <button type="submit" class="primary">올리기</button>
-        <a class="button" href="/intake">취소</a>
-      </div>
+      {# 파일 없이 글만 붙였으면 활동 기록으로 바로 쓰기를 권한다 (5차 F17: 메모를 넣는 입구가 둘이었다). 스크립트가 글을 활동 기록 칸으로 옮겨 보낸다 #}
+      <p class="paste-route" data-paste-route hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="small" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>
+      {{ save_bar("/intake", "올리기") }}{# 저장 막대는 다른 폼과 같은 모양 (5차 F17) #}
     </form>
     <p class="muted cards-link">명함 앱에서 내보낸 엑셀·CSV·vCard 파일이 있나요? <a href="/intake/cards">명함 파일 가져오기</a></p>
     <section class="card stack" aria-label="이렇게 정리돼요">

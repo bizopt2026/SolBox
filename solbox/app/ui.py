@@ -36,6 +36,25 @@ def short_date(d: date | None, today: date) -> str:
     return f"{d.month}월 {d.day}일" if d.year == today.year else f"{d.year}년 {d.month}월 {d.day}일"
 
 
+_PHONE = None
+
+
+def tel_links(text) -> "Markup":
+    """글 속 전화번호(010-1234-5678, 02-123-4567 …)를 눌러 거는 링크로. 나머지 글은 이스케이프한다 (5차: 현장 영업이 연락처 메모의 번호를 바로 걸게)."""
+    import re
+
+    from markupsafe import Markup, escape
+
+    global _PHONE
+    if _PHONE is None:
+        _PHONE = re.compile(r"(?<![\d-])(0\d{1,2}[- .]?\d{3,4}[- .]?\d{4})(?![\d-])")
+    raw, out, i = str(text or ""), Markup(""), 0
+    for m in _PHONE.finditer(raw):
+        out += escape(raw[i:m.start()]) + Markup('<a href="tel:%s">%s</a>') % (re.sub(r"\D", "", m.group(1)), m.group(1))
+        i = m.end()
+    return out + escape(raw[i:])
+
+
 def short_month(d: date | None, today: date) -> str:
     """"3월" (올해가 아니면 "2027년 3월"). 날짜 표기 규칙은 short_date 와 같다 (5차 F14)."""
     if d is None:

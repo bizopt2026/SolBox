@@ -321,14 +321,32 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
     어느 고객에 붙는지 보이게, AI 가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
     chips = prefill_chips(db, selected)
     manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
-    customer_options = None
+    customer_options, recent = None, []
     if not any(c["param"] == "customer_id" for c in chips):
         rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
         if rows:
             customer_options = [("", "고르지 않음")] + [(cid, name) for cid, name in rows]
+            recent = _recent_customers(db)
     kw = {"flash": flash} if flash is not None else {}
     return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
-                  customer_options=customer_options, **kw)
+                  customer_options=customer_options, recent_customers=recent, **kw)
+
+
+MEMO_RECENT_CUSTOMERS = 4  # 메모 화면 위 "최근 고객" 칩 수 (5차 F9: 휴대폰에서 고객 칸이 저장 막대 뒤로 숨었다)
+
+
+def _recent_customers(db: Session) -> list[tuple[int, str]]:
+    """최근 활동 기록에 이어진 고객 (가장 최근 기록 날짜 순, 한 번에 한 질의)."""
+    from sqlalchemy import func
+
+    from app.models import activity_customers
+
+    last = func.max(Activity.date)
+    q = (select(Customer.id, Customer.name)
+         .join(activity_customers, activity_customers.c.customer_id == Customer.id)
+         .join(Activity, Activity.id == activity_customers.c.activity_id)
+         .group_by(Customer.id, Customer.name).order_by(last.desc(), func.max(Activity.id).desc()).limit(MEMO_RECENT_CUSTOMERS))
+    return [(cid, name) for cid, name in db.execute(q).all()]
 
 
 @router.post("/raw")

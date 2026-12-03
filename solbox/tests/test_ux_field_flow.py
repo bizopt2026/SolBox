@@ -13,7 +13,7 @@ def test_memo_page_offers_customer_and_raw_save_links_it(user_client, db):
     db.commit()
     page = user_client.get("/activities/new").text
     assert 'name="customer_id"' in page and "고객 (선택)" in page and f'<option value="{c.id}">한빛에너지</option>' in page
-    assert page.index('name="raw_text"') < page.index('name="customer_id"'), "메모 칸이 먼저 (휴대폰 첫 화면)"
+    assert page.index('name="customer_id"') < page.index('name="raw_text"'), "고객 칸이 메모 위 (5차 F9: 휴대폰에서 저장 막대 뒤로 숨었다)"
     r = user_client.post("/activities/raw", data={"raw_text": "현장 메모", "customer_id": str(c.id)}, follow_redirects=False)
     assert r.status_code == 303
     a = db.scalars(select(Activity)).one()
@@ -206,4 +206,29 @@ def test_keyboard_shortcuts_are_documented_and_wired(user_client):
     help_page = user_client.get("/help").text
     assert "<kbd>j</kbd>" in help_page and "<kbd>n</kbd>" in help_page and "<kbd>w</kbd>" in help_page
     js = user_client.get("/static/app.js").text
-    assert 'key === "j" || key === "k"' in js and 'key === "n"' in js and 'location.href = "/activities/new"' in js
+    assert 'key === "j" || key === "k"' in js and 'key === "n"' in js and '"/activities/new?" + param[m[1]]' in js and "data-write-here" in js
+
+
+# ---- 5차 개선: 현장 기록 ----
+
+def test_memo_page_recent_customers_and_customer_write_button(user_client, db):
+    """5차 F9·F10: 메모 화면 위 최근 고객 칩, 고객 상세의 "활동 기록 쓰기"(그 고객 미리 연결), 연락처 메모의 전화번호는 눌러 건다."""
+    old, new = Customer(name="오래된 고객"), Customer(name="최근 고객사", contact="박팀장 010-1234-5678")
+    db.add_all([old, new])
+    db.flush()
+    db.add_all([Activity(raw_text="x", title="옛 미팅", date=date.today() - timedelta(days=30), customers=[old]),
+                Activity(raw_text="y", title="새 미팅", date=date.today(), customers=[new])])
+    db.commit()
+    page = user_client.get("/activities/new").text
+    chips = re.findall(r'data-cust="(\d+)"[^>]*>([^<]+)<', page)
+    assert chips[:2] == [(str(new.id), "최근 고객사"), (str(old.id), "오래된 고객")]
+    detail = user_client.get(f"/customers/{new.id}").text
+    assert f'href="/activities/new?customer_id={new.id}" data-write-here' in detail
+    assert '<a href="tel:01012345678">010-1234-5678</a>' in detail
+
+
+def test_intake_paste_offers_activity_route_and_save_bar(user_client):
+    """5차 F17: 올리기 화면은 다른 폼과 같은 저장 막대, 글만 붙였을 때 활동 기록으로 바로 쓰는 길(스크립트가 보인다)."""
+    page = user_client.get("/intake/new").text
+    assert 'class="row savebar"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
+    assert 'formaction="/activities/raw"' in page and "data-paste-route hidden" in page
