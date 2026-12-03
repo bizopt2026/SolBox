@@ -72,8 +72,9 @@ def opportunity_bars(db: Session) -> dict:
     by_amount = any(amount.get(c) for c in codes)
     size = {c: (amount.get(c) or 0) if by_amount else count.get(c, 0) for c in codes}
     top = max(size.values(), default=0)
+    moves = opps.week_moves(db, date.today())  # 이번 주(최근 7일) 들어오고 나간 수 (5차 F21)
     bars = [{"code": c, "name": ontology.OPPORTUNITY_STAGES[c], "count": count.get(c, 0), "pct": round(100 * size[c] / top) if top else 0,
-             "amount": money.format_amount(amount.get(c) or None)} for c in codes]
+             "amount": money.format_amount(amount.get(c) or None), "moves": moves.get(c, {"in": 0, "out": 0})} for c in codes]
     open_codes = ontology.OPPORTUNITY_OPEN_STAGES
     return {"bars": bars, "by_amount": by_amount, "open": sum(count.get(c, 0) for c in open_codes), "total": sum(count.values()),
             "open_amount": money.format_amount(sum(amount.get(c, 0) for c in open_codes) or None), "open_missing": sum(missing.get(c, 0) for c in open_codes)}

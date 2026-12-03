@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, seg, type_box, opportunity_badge %}
+{% from "_macros.html" import list_head, list_tools, seg, type_box, opportunity_badge, week_move %}
 {% block title %}{{ ont.label("opportunity") }} 보드{% endblock %}
 {% block content %}
 {% set viewbar %}{% include "opportunities/_viewbar.html" %}{% endset %}
@@ -9,7 +9,7 @@
 <div class="board" data-board data-qs="{{ view_qs }}">
   {% for col in columns %}
   <section class="board-col" data-stage="{{ col.stage }}" aria-labelledby="col-{{ col.stage }}">
-    <header class="board-head"><h2 id="col-{{ col.stage }}">{{ col.name }} <span class="muted">{{ col.n }}건</span></h2>
+    <header class="board-head"><h2 id="col-{{ col.stage }}">{{ col.name }} <span class="muted">{{ col.n }}건</span> {{ week_move(col.moves) }}</h2>
       <span class="num board-sum">{{ money.format_amount(col.amount) or "0원" }}{% if col.missing %} <small class="muted">(금액 없음 {{ col.missing }})</small>{% endif %}</span></header>
     {% for o in col.cards %}
     <article class="kcard" draggable="true" data-id="{{ o.id }}" data-stage="{{ o.stage }}">

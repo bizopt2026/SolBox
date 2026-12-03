@@ -114,7 +114,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
 @router.get("")
 def list_opportunities(
-    request: Request, q: str = "", stage: str = "", page: str = "1", who: str = "", stale: str = "", ai: str = "", align: str = "", view: str = "",
+    request: Request, q: str = "", stage: str = "", page: str = "1", who: str = "", stale: str = "", ai: str = "", align: str = "", view: str = "", moved: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     found = search_by_name(db, Opportunity, q, Customer.name, joins=(Opportunity.customer,),
@@ -139,6 +139,11 @@ def list_opportunities(
     align_n = sum(1 for o in found if o.id in off_ids)
     if align_on:
         found = [o for o in found if o.id in off_ids]
+    moved_ids = opps.week_moved_ids(db, now)  # 이번 주(최근 7일) 단계가 바뀌었거나 새로 생긴 건 (5차 F21)
+    moved_on = moved == "week"
+    moved_n = sum(1 for o in found if o.id in moved_ids)
+    if moved_on:
+        found = [o for o in found if o.id in moved_ids]
     who_n, who_total = opps.who_counts(found, user), len(found)
     found, who = opps.who_filter(found, user, who)
     who_choices = [c for c in ontology.OPPORTUNITY_WHO if c[0] != "team" or user.team_id is not None]
@@ -171,6 +176,8 @@ def list_opportunities(
     ai_n = sum(1 for o in found if ai_all.get(o.id))
     keep_al = [(k, v) for k, v in request.query_params.multi_items() if k not in ("align", "page", "notice", "nt")]
     align_href = ("/opportunities?" + urlencode(keep_al + ([] if align_on else [("align", "off")]))).rstrip("?")
+    keep_mv = [(k, v) for k, v in request.query_params.multi_items() if k not in ("moved", "page", "notice", "nt")]
+    moved_href = ("/opportunities?" + urlencode(keep_mv + ([] if moved_on else [("moved", "week")]))).rstrip("?")
     board = view == "board"
     view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
     common = dict(view_qs=view_qs, board=board)
@@ -178,12 +185,13 @@ def list_opportunities(
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
                       stale=stale_all, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
-                      columns=opps.board_columns(board_rows, now), closed=opps.recent_closes(board_rows, now, db),
+                      columns=opps.board_columns(board_rows, now, opps.week_moves(db, now)), closed=opps.recent_closes(board_rows, now, db),
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), **common)
     return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, tabs=tabs, type_tabs=type_tabs, type_now=type_now,
                   info=row_info(db, "opportunity", pg.items), who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
                   stale=stale_all, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
-                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids, open_sum=open_sum)
+                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids, open_sum=open_sum,
+                  moved_on=moved_on, moved_n=moved_n, moved_href=moved_href, moved_ids=moved_ids)
 
 
 @router.get("/analysis")

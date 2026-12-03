@@ -142,6 +142,9 @@
     } else if (key === "n") {
       var primary = document.querySelector(".page-header:not(.detail) .actions a.button.primary");
       if (primary) { e.preventDefault(); primary.click(); }
+    } else if (key === "?") {  // 단축키 표 (5차 F20)
+      e.preventDefault();
+      showKeys();
     } else if (key === "w") {
       // 상세 화면이면 그 기록이 미리 이어진 활동 기록 쓰기로 (5차 F10): 화면의 "활동 기록 쓰기" 링크(data-write-here)가 먼저, 없으면 주소로 짐작
       var here = document.querySelector("a[data-write-here]");
@@ -219,6 +222,25 @@
     memo.addEventListener("input", grow);
     if (memo.value) grow();
   })();
+
+  // 단축키 표 (? 키, 5차 F20): 도움말 화면의 단축키 목록과 같은 내용. Esc·닫기·바깥 누르기로 닫는다
+  function showKeys() {
+    var dlg = document.getElementById("keys-dialog");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "keys-dialog";
+      dlg.className = "keys-dialog";
+      dlg.setAttribute("aria-labelledby", "keys-dialog-h");
+      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
+      var html = '<h2 id="keys-dialog-h">단축키</h2><dl class="keys">';
+      rows.forEach(function (r) { html += "<div><dt><kbd>" + r[0] + "</kbd></dt><dd>" + r[1] + "</dd></div>"; });
+      html += '</dl><p class="keys-foot"><a href="/help#h-keys">도움말에서 보기</a> <button type="button" class="small" data-close>닫기</button></p>';
+      dlg.innerHTML = html;
+      document.body.appendChild(dlg);
+      dlg.addEventListener("click", function (ev) { if (ev.target === dlg || (ev.target.hasAttribute && ev.target.hasAttribute("data-close"))) dlg.close(); });
+    }
+    if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); } else { location.href = "/help#h-keys"; }
+  }
 
   // 단계 막대 (재비평 3차 F7): 바로 옆이 아닌 단계·보류·실패는 한 번 더 눌러야 옮긴다 (첫 누름은 "한 번 더 누르면 …로 옮겨요"로 바뀌고 4초 뒤 되돌아간다).
   // 스크립트가 없으면 바로 옮기고, 옮긴 뒤 화면의 "되돌리기"로 돌아갈 수 있다

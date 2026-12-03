@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, select, true, update
 from sqlalchemy.exc import IntegrityError
@@ -606,14 +607,41 @@ def back_url(back: str, qs: str, opp_id: int) -> str:
     return board_url(qs) if back == "board" else f"/opportunities/{opp_id}"
 
 
-def board_columns(rows, today) -> list[dict]:
+WEEK_DAYS = 7  # "이번 주" 움직임: 오늘 포함 최근 7일 (5차 F21: 팀장이 주간 변화를 볼 곳이 없었다)
+
+
+def week_moves(db: Session, today) -> dict[str, dict[str, int]]:
+    """최근 7일의 단계 이동: {단계: {"in": 들어온 수, "out": 나간 수}}. 새로 만든 건(from_stage 빈 글)은 그 단계의 "in" 으로 센다. 질의 한 번."""
+    from app.models import OpportunityStageChange as Ch
+
+    since = datetime.combine(today - timedelta(days=WEEK_DAYS - 1), datetime.min.time())
+    out: dict[str, dict[str, int]] = {}
+    for frm, to in db.execute(select(Ch.from_stage, Ch.to_stage).where(Ch.changed_at >= since)).all():
+        if frm == to:
+            continue
+        out.setdefault(to, {"in": 0, "out": 0})["in"] += 1
+        if frm:
+            out.setdefault(frm, {"in": 0, "out": 0})["out"] += 1
+    return out
+
+
+def week_moved_ids(db: Session, today) -> set[int]:
+    """최근 7일에 단계가 바뀌었거나 새로 만든 영업기회 번호 (목록의 "이번 주 움직임" 걸러 보기)."""
+    from app.models import OpportunityStageChange as Ch
+
+    since = datetime.combine(today - timedelta(days=WEEK_DAYS - 1), datetime.min.time())
+    return set(db.scalars(select(Ch.opportunity_id).where(Ch.changed_at >= since, Ch.from_stage != Ch.to_stage)).all())
+
+
+def board_columns(rows, today, moves: dict | None = None) -> list[dict]:
     """진행 중 단계별 열: 카드는 다음 할 일 날짜 빠른 순(없으면 뒤) → 금액 큰 순. 열마다 건수·금액 합·금액 없는 건 수."""
     cols = []
     for stage in ontology.OPPORTUNITY_OPEN_STAGES:
         cards = sorted((o for o in rows if o.stage == stage),
                        key=lambda o: (o.next_step_due is None, o.next_step_due.toordinal() if o.next_step_due else 0, -(o.amount or 0), o.id))
         cols.append({"stage": stage, "name": ontology.OPPORTUNITY_STAGES[stage], "cards": cards, "n": len(cards),
-                     "amount": sum(o.amount or 0 for o in cards), "missing": sum(1 for o in cards if not o.amount)})
+                     "amount": sum(o.amount or 0 for o in cards), "missing": sum(1 for o in cards if not o.amount),
+                     "moves": (moves or {}).get(stage, {"in": 0, "out": 0})})
     return cols
 
 

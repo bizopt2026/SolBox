@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill, seg %}
+{% from "_macros.html" import page_header, pill, seg, week_move %}
 {% from "_followups.html" import fu_item, fu_notice %}
 {% block title %}홈{% endblock %}
 {% block content %}
@@ -69,7 +69,7 @@
     <div class="stagebars">
       {% for b in opp.bars %}
       <a class="sb-row" href="/opportunities?stage={{ b.code }}" data-stage="{{ b.code }}">
-        <span class="sb-name">{{ b.name }} <b>{{ b.count }}</b>건</span><i aria-hidden="true"><u class="{{ 'won' if b.code == ont.OPPORTUNITY_STAGE_WON }}" style="width: {{ b.pct }}%"></u></i><span class="sb-amt num">{{ b.amount or "–" }}</span>
+        <span class="sb-name">{{ b.name }} <b>{{ b.count }}</b>건 {{ week_move(b.moves) }}</span><i aria-hidden="true"><u class="{{ 'won' if b.code == ont.OPPORTUNITY_STAGE_WON }}" style="width: {{ b.pct }}%"></u></i><span class="sb-amt num">{{ b.amount or "–" }}</span>
       </a>
       {% endfor %}
     </div>

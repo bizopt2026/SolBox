@@ -2057,3 +2057,20 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .recent-cust .help { margin: 0 4px 0 0; }
 button.chip.pick-cust { min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: var(--fs-note); font-weight: 500; cursor: pointer; }
 button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-strong); }
+/* 5차 F21: 이번 주 단계 이동 */
+.wk-move { display: inline-flex; gap: 2px; margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill); background: var(--sunken); color: var(--ink-3); font-size: var(--fs-small); font-weight: 400; white-space: nowrap; }
+.wk-move .wk-in { color: var(--ok); font-weight: var(--fw-strong); }
+.wk-move .wk-out { color: var(--ink-2); font-weight: var(--fw-strong); }
+/* 5차 F20: 도움말 묶음 제목, ? 단축키 표 */
+.howto-group { margin: var(--s5) 0 var(--s2); font-size: var(--fs-card); color: var(--ink-2); scroll-margin-top: 80px; }
+.howto-group:first-child { margin-top: 0; }
+.keys-dialog { max-width: min(480px, calc(100vw - 32px)); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); }
+.keys-dialog::backdrop { background: var(--scrim); }
+.keys-dialog h2 { margin-top: 0; }
+.keys-foot { display: flex; justify-content: space-between; align-items: center; margin: var(--s4) 0 0; }
+/* 5차: 손가락으로 누르는 작은 글자 링크의 누름 영역 (탐지: 19~22px 높이) */
+@media (pointer: coarse), (max-width: 600px) {
+  .card-head a, .head-actions a, .props-blank a, .breadcrumb a, .work-chips a, .card-foot a, .sb-key a, .rel-more a { display: inline-flex; align-items: center; min-height: 32px; min-width: 32px; }
+  .howto summary, .hist-more summary, .stage-legend summary, .memo-moved summary { min-height: 36px; display: flex; align-items: center; }
+  .card-head .button.small, .page-header .actions .button { min-height: 36px; }
+}
