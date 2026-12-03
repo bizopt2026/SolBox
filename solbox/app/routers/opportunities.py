@@ -307,6 +307,28 @@ def create(
     return once.done(notices.redirect(f"/opportunities/{opp.id}", "created"))
 
 
+@router.post("/bulk-stage")
+def bulk_stage(
+    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """목록의 "여러 개 고르기" (4차 개선): 고른 영업기회들의 단계를 한 번에. 수주·실패는 사유 화면을 거쳐야 하므로 받지 않는다.
+    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다."""
+    if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
+        return notices.redirect("/opportunities", "opp_bulk_none")
+    rows = [o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_(ids[:200]))) if o.stage != stage]
+    if not rows:
+        return notices.redirect("/opportunities", "opp_bulk_none")
+    for o in rows:
+        opps.apply_stage(o, stage)
+    db.commit()
+    for o in rows:
+        mirror.sync(o)
+    resync_objects(db, mirror, [x for o in rows for x in (o.customer, o.bm)])
+    return notices.redirect("/opportunities", f"opp_bulk_stage.{stage}")
+
+
 @router.get("/{opportunity_id}")
 def detail(opportunity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     return _detail_page(request, db, user, get_or_404(db, Opportunity, opportunity_id))

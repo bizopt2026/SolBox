@@ -108,6 +108,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "pdf_failed": ("error", "PDF 를 만들지 못했어요. PPT 는 그대로 쓸 수 있어요 (관리자는 logs\\app.log 에서 원인을 볼 수 있어요)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없어요."),
     "fu_mine": ("ok", "내 할 일로 바꿨어요."),
+    "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),
     "fu_bulk_none": ("warn", "고른 남은 후속 조치가 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
     "fu_mine_all": ("ok", "담당 없는 후속 조치를 모두 내 할 일로 바꿨어요."),
@@ -218,6 +219,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage_open": _stage_open_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
+    "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
     "bm_dev_stage": _stage_notice("bm_dev_stage", "개발 단계를"),
 }
 

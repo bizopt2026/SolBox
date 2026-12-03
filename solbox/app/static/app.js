@@ -115,6 +115,30 @@
     });
   }
 
+  // 키보드 (4차 개선): 입력칸 밖에서 j·k 는 목록 줄 오가기(줄 제목 링크에 초점, Enter 로 열기), n 은 이 화면의 새로 만들기(제목 줄 주 버튼),
+  // w 는 어디서든 활동 기록 쓰기. 한글 조합·수정 키가 눌린 때는 가로채지 않는다
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+    var key = e.key;
+    if (key === "j" || key === "k") {
+      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title"))
+        .filter(function (a) { return a.tagName === "A" && a.offsetParent !== null; });
+      if (!links.length) return;
+      e.preventDefault();
+      var at = links.indexOf(document.activeElement);
+      var next = at < 0 ? 0 : Math.min(links.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
+      links[next].focus();
+      links[next].scrollIntoView({ block: "nearest" });
+    } else if (key === "n") {
+      var primary = document.querySelector(".page-header:not(.detail) .actions a.button.primary");
+      if (primary) { e.preventDefault(); primary.click(); }
+    } else if (key === "w") {
+      if (location.pathname !== "/activities/new") { e.preventDefault(); location.href = "/activities/new"; }
+    }
+  });
+
   // 목록 표: 이 쪽의 모든 줄이 "–"(none_dash)뿐인 열은 숨긴다 (UX 2026-12-02 재비평 F9: 쓰지 않는 열이 표 폭의 30%를 차지했다).
   // 줄이 둘 이상일 때만, 첫 열(제목)은 그대로. 스크립트가 없으면 모든 열이 보인다
   document.querySelectorAll("table.list-table").forEach(function (table) {

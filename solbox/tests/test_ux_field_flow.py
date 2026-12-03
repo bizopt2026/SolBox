@@ -158,3 +158,32 @@ def test_need_customer_prefills_the_single_linked_customer(user_client, db):
     page = user_client.get(f"/activities/new?manual=1&customer_id={c.id}").text
     rows = page.split('id="ds-rows"')[1].split("</datalist>")[0]
     assert 'name="ds_customer" value="가람"' in rows
+
+
+# ---- 4차 개선 3: 기능 추가 ----
+
+def test_opportunity_bulk_stage_change(user_client, db):
+    from app.models import Opportunity
+
+    c = Customer(name="한빛")
+    a, b = Opportunity(name="가 건", customer=c, stage="discovery"), Opportunity(name="나 건", customer=c, stage="discovery")
+    db.add_all([a, b])
+    db.commit()
+    page = user_client.get("/opportunities").text
+    assert 'id="opp-bulk"' in page and page.count('form="opp-bulk"') == 2
+    assert 'value="won"' not in page.split('id="opp-bulk"')[1].split("</form>")[0], "수주·실패는 고를 수 없다"
+    r = user_client.post("/opportunities/bulk-stage", data={"ids": [a.id, b.id], "stage": "proposing"}, follow_redirects=False)
+    assert "notice=opp_bulk_stage.proposing" in r.headers["location"]
+    db.expire_all()
+    assert {a.stage, b.stage} == {"proposing"}
+    r = user_client.post("/opportunities/bulk-stage", data={"ids": [a.id], "stage": "won"}, follow_redirects=False)
+    assert "notice=opp_bulk_none" in r.headers["location"]
+    db.expire_all()
+    assert a.stage == "proposing"
+
+
+def test_keyboard_shortcuts_are_documented_and_wired(user_client):
+    help_page = user_client.get("/help").text
+    assert "<kbd>j</kbd>" in help_page and "<kbd>n</kbd>" in help_page and "<kbd>w</kbd>" in help_page
+    js = user_client.get("/static/app.js").text
+    assert 'key === "j" || key === "k"' in js and 'key === "n"' in js and 'location.href = "/activities/new"' in js
