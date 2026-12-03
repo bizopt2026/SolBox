@@ -312,7 +312,7 @@ def unconfirm(report_id: int, request: Request, user: User = Depends(require_use
 
 @router.post("/{report_id}/files")
 def build_file(report_id: int, request: Request, fmt: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """`fmt`=pptx|docx|md 파일을 만든다 (같은 형식은 덮어쓴다). 확정이 아니면 만들지 않는다."""
+    """`fmt`=html|pptx|docx|md 파일을 만든다 (같은 형식은 덮어쓴다). 확정이 아니면 만들지 않는다."""
     r = get_or_404(db, Report, report_id)
     if r.status != ontology.REPORT_STATUS_CONFIRMED:
         return _back(r, "files", "report_not_confirmed")
@@ -330,8 +330,16 @@ def build_file(report_id: int, request: Request, fmt: str = Form(""), user: User
     return _back(r, "files", "report_file_built", "report-files")
 
 
+# HTML 보고서를 브라우저 안에서 열 때: 바깥 주소·쿠키에 닿지 못하게 막는다 (파일 안의 CSS·JS 만 돈다, 인쇄 창은 연다)
+HTML_VIEW_HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; sandbox allow-scripts allow-modals",
+    "X-Content-Type-Options": "nosniff",
+}
+
+
 @router.get("/{report_id}/files/{fmt}")
-def download_file(report_id: int, fmt: str, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def download_file(report_id: int, fmt: str, request: Request, view: int = 0, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """만든 파일 내려받기. HTML 은 `?view=1` 이면 내려받지 않고 새 탭에서 연다 (막힌 틀 안에서)."""
     r = get_or_404(db, Report, report_id)
     if r.status != ontology.REPORT_STATUS_CONFIRMED:
         return _back(r, "files", "report_not_confirmed")
@@ -339,8 +347,10 @@ def download_file(report_id: int, fmt: str, request: Request, user: User = Depen
     path = _folder(request, r) / name if name else None
     if path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="만든 보고서 파일이 없어요.")
-    disposition = f"attachment; filename=\"report-{r.id}.{fmt}\"; filename*=UTF-8''" + quote(name)
-    return FileResponse(path, media_type=report_files.MEDIA_TYPES[fmt], headers={"Content-Disposition": disposition})
+    inline = fmt == "html" and view == 1
+    disposition = f"{'inline' if inline else 'attachment'}; filename=\"report-{r.id}.{fmt}\"; filename*=UTF-8''" + quote(name)
+    headers = {"Content-Disposition": disposition, **(HTML_VIEW_HEADERS if inline else {})}
+    return FileResponse(path, media_type=report_files.MEDIA_TYPES[fmt], headers=headers)
 
 
 @router.post("/{report_id}/delete")

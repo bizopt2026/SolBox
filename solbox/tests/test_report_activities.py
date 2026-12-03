@@ -73,14 +73,15 @@ def test_files_have_activity_section(db, tmp_path):
     _acts(db)
     c = reports.report_content(db, _report(db, confirm=True))
     md = report_files.write(c, "md", tmp_path, "a").read_text(encoding="utf-8")
-    sec = md.split("## 3. 활동 기록 정리", 1)[1].split("## 4.", 1)[0]
-    assert "고객 2곳" in sec and "| 11-24 | 회의 | 한빛시청 | CCTV 협의 — 견적 3건 요청 · 다음 주 현장 실사 |" in sec
+    sec = md.split("### 고객 접점 · 활동 기록", 1)[1].split("###", 1)[0]
+    assert "고객 2곳" in sec and "| 11-24 | 회의 · CCTV 협의 — 견적 3건 요청 · 다음 주 현장 실사 | 한빛시청 |" in sec
+    assert "| 11-25 | 고객 태핑 | 통화 | 담당자 교체 소식 | 한빛시청, 누리병원 |" in md.split("## 부록. 활동 기록 전체", 1)[1]
     doc = Document(str(report_files.write(c, "docx", tmp_path, "a")))
-    table = next(t for t in doc.tables if t.rows[0].cells[0].text == "날짜")
-    assert table.rows[2].cells[2].text == "한빛시청, 누리병원" and "담당자 교체 소식" in table.rows[2].cells[3].text
+    table = next(t for t in doc.tables if [x.text for x in t.rows[0].cells] == ["날짜", "종류", "활동", "정리", "고객"])
+    assert table.rows[2].cells[4].text == "한빛시청, 누리병원" and "담당자 교체 소식" in table.rows[2].cells[3].text
     prs = Presentation(str(report_files.write(c, "pptx", tmp_path, "a")))
-    slide = next(sl for sl in prs.slides if any(sh.has_text_frame and sh.text_frame.text == "활동 기록 정리" for sh in sl.shapes))
-    assert any(sh.has_table for sh in slide.shapes)
+    texts = [sh.text_frame.text for sh in prs.slides[2].shapes if sh.has_text_frame]
+    assert any(t.startswith("고객 접점 · 활동 기록") for t in texts) and any("CCTV 협의" in t for t in texts)
 
 
 def test_files_cap_many_activities(db, tmp_path):
@@ -88,11 +89,10 @@ def test_files_cap_many_activities(db, tmp_path):
     db.commit()
     c = reports.report_content(db, _report(db, confirm=True))
     md = report_files.write(c, "md", tmp_path, "m").read_text(encoding="utf-8")
-    assert "외 5건은 솔박스 활동 기록에서" in md
+    assert f"외 {45 - reports.AREA_ROWS}건" in md and md.count("| 11-24 | 고객 태핑 | 활동 ") == 45  # 영역은 줄이고 부록에는 모두
     prs = Presentation(str(report_files.write(c, "pptx", tmp_path, "m")))
-    titles = [sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.startswith("활동 기록 정리")]
-    assert len(titles) == report_files.ACTIVITY_SLIDE_CAP // report_files.ACTIVITY_SLIDE_ROWS
-    assert any("외 27건" in sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame)
+    assert len(prs.slides) == 4
+    assert any(f"외 {45 - report_files.SLIDE_AREA_ROWS}건" in sh.text_frame.text for sh in prs.slides[2].shapes if sh.has_text_frame)
 
 
 def test_screen_card(user_client, db):

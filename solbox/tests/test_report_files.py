@@ -1,4 +1,4 @@
-"""팀 업무 보고 파일 만들기 (app/report_files.py): MD·워드·PPT 와 만들기·내려받기 라우트."""
+"""팀 업무 보고 파일 만들기 (app/report_files.py): HTML·PPT·워드·MD 와 만들기·내려받기 라우트. 구역별 내용은 test_report_digest.py."""
 import re
 from datetime import date
 from urllib.parse import unquote
@@ -50,7 +50,7 @@ def test_md_has_notes_before_tables(db, tmp_path):
     assert path.name == STEM + ".md" and not list(tmp_path.glob("*.part"))
     lines = path.read_text(encoding="utf-8").splitlines()
     heads = [i for i, ln in enumerate(lines) if ln.startswith("## ")]
-    assert len(heads) >= 6
+    assert len(heads) >= 5
     for i in heads:
         first = next(ln for ln in lines[i + 1:] if ln.strip())
         assert not first.startswith("|"), lines[i]
@@ -61,7 +61,7 @@ def test_docx_opens_and_has_sections(db, tmp_path):
     path = report_files.write(_content(db), "docx", tmp_path, STEM)
     doc = Document(str(path))
     heads = [p.text for p in doc.paragraphs if p.style.name == "Heading 2"]
-    assert len(heads) == 7 and heads[1] == "2. 활동 기록 정리" and heads[4].startswith("5. 지난 계획 점검 (완료 1/3)")
+    assert heads[0] == "1. 지난 주 계획 대비 실적 (완료 1/3)" and heads[2] == "3. 이슈·요청" and heads[3].startswith("4. 다음 주 계획 (")
     assert any(t.rows[0]._tr.trPr is not None and t.rows[0]._tr.trPr.find(qn("w:tblHeader")) is not None for t in doc.tables)
     assert any(p.text.startswith("○ ") for p in doc.paragraphs)
 
@@ -70,18 +70,18 @@ def _texts(prs):
     return [sh.text_frame.text for sl in prs.slides for sh in sl.shapes if sh.has_text_frame]
 
 
-def test_pptx_seven_slides_and_split(db, tmp_path):
+def test_pptx_four_slides_even_when_long(db, tmp_path):
     prs = Presentation(str(report_files.write(_content(db), "pptx", tmp_path, STEM)))
-    assert len(prs.slides) == 7
+    assert len(prs.slides) == 4
     big = Presentation(str(report_files.write(_content(db, period=(date(2026, 12, 21), date(2026, 12, 27)), plan=15), "pptx", tmp_path / "b", "x")))
-    assert len(big.slides) == 8 and any("(계속)" in t for t in _texts(big))
+    assert len(big.slides) == 4 and any(t == "외 6건" for t in _texts(big)) and not any("(계속)" in t for t in _texts(big))
 
 
 def test_day_and_month_wording(db, tmp_path):
     day = _content(db, unit="day", period=(date(2026, 11, 23), date(2026, 11, 23)))
     month = _content(db, unit="month", period=(date(2026, 11, 1), date(2026, 11, 30)))
-    assert any("오늘 한눈에" in t for t in _texts(Presentation(str(report_files.write(day, "pptx", tmp_path, "d")))))
-    assert any("이번 달 한눈에" in t for t in _texts(Presentation(str(report_files.write(month, "pptx", tmp_path, "m")))))
+    assert any("오늘 요약" in t for t in _texts(Presentation(str(report_files.write(day, "pptx", tmp_path, "d")))))
+    assert any("이번 달 요약" in t for t in _texts(Presentation(str(report_files.write(month, "pptx", tmp_path, "m")))))
 
 
 def test_bad_format(db, tmp_path):
@@ -146,8 +146,8 @@ def test_md_headings_exact(db, tmp_path):
     text = report_files.write(c, "md", tmp_path, STEM).read_text(encoding="utf-8")
     heads = [ln for ln in text.splitlines() if ln.startswith("## ")]
     assert heads == [
-        "## 1. 요약 숫자", "## 2. 주요 성과", "## 3. 활동 기록 정리", "## 4. 영업기회 단계 변화", "## 5. 제안 진행",
-        "## 6. 지난 계획 점검 (완료 1/3)", f"## 7. 다음 주 계획 ({c['next_period']})", "## 8. 이슈·건의",
+        "## 핵심 요약", "## 1. 지난 주 계획 대비 실적 (완료 1/3)", "## 2. 이번 주에 있었던 일 (모두 0건)", "## 3. 이슈·요청",
+        f"## 4. 다음 주 계획 ({c['next_period']})",
     ]
     assert text.startswith("# 주간 업무 보고\n")
 
@@ -166,6 +166,7 @@ def test_docx_format_rules(db, tmp_path):
     head_run = [p for p in doc.paragraphs if p.style.name == "Heading 2"][0].runs[0]
     assert head_run.font.size == Pt(12.5) and str(head_run.font.color.rgb) == "1F3A8A"
     check = _table_with_head(doc, "계획")
+    assert check.rows[0].cells[3].text == "실제로 한 일"
     assert _cell_fill(check.rows[0].cells[0]) == "E8EDF8"
     assert check.rows[0]._tr.trPr.find(qn("w:tblHeader")) is not None and check.autofit is False
     colors = {row.cells[2].text: str(next(r for r in row.cells[2].paragraphs[0].runs if r.text).font.color.rgb) for row in check.rows[1:]}
@@ -178,8 +179,8 @@ def test_docx_format_rules(db, tmp_path):
 def test_docx_issues_note_before_bullets(db, tmp_path):
     doc = Document(str(report_files.write(_content(db), "docx", tmp_path, STEM)))
     texts = [p.text for p in doc.paragraphs]
-    i = next(k for k, t in enumerate(texts) if t == "7. 이슈·건의")
-    assert texts[i + 1].startswith("○ ") and texts[i + 2] == "• 예산 지연"
+    i = next(k for k, t in enumerate(texts) if t == "3. 이슈·요청")
+    assert texts[i + 1].startswith("○ ") and texts[i + 2] == "■ 건의  예산 지연"
 
 
 @pytest.mark.parametrize("unit,period,this,last,nxt", [
@@ -190,36 +191,42 @@ def test_docx_issues_note_before_bullets(db, tmp_path):
 def test_unit_wording_everywhere(db, tmp_path, unit, period, this, last, nxt):
     c = _content(db, unit=unit, period=period)
     md = report_files.write(c, "md", tmp_path, "w").read_text(encoding="utf-8")
-    assert f"## 7. {nxt} 계획 (" in md
+    assert f"## 4. {nxt} 계획 (" in md and f"## 1. {last} 계획 대비 실적" in md and f"## 2. {this}에 있었던 일" in md
     doc = Document(str(report_files.write(c, "docx", tmp_path, "w")))
-    assert any(p.text.startswith(f"6. {nxt} 계획 (") for p in doc.paragraphs)
+    assert any(p.text.startswith(f"4. {nxt} 계획 (") for p in doc.paragraphs)
     texts = _texts(Presentation(str(report_files.write(c, "pptx", tmp_path, "w"))))
-    assert any(t == f"{this} 한눈에" for t in texts)
-    assert any(t.startswith(f"{last} 계획 점검 — 완료") for t in texts)
-    assert any(t.startswith(f"{nxt} 계획 (") for t in texts)
+    assert any(t == f"{c['title']} — {this} 요약" for t in texts)
+    assert any(t.startswith(f"{last} 계획 대비 실적 (완료") for t in texts)
+    assert any(t == f"이슈 · {nxt} 계획" for t in texts)
+    html = report_files.write(c, "html", tmp_path, "w").read_text(encoding="utf-8")
+    assert f"{last} 계획 대비 실적" in html and f"{nxt} 계획" in html
     assert not any("지난 일간" in t for t in texts)
 
 
 def _stress_content(db, **kw):
     c = _content(db, **kw)
-    c["opps"] = [(f"기회{i}", "고객", "발굴") for i in range(25)]
-    c["summary"] = [f"성과 {i}" for i in range(8)]
-    c["check"] = [(f"점검{i}", "김", "완료", "") for i in range(25)]
-    c["issues"] = [f"이슈 {i}" for i in range(20)]
+    c["headline"] = [f"성과 {i} " + "긴 문장" * 20 for i in range(8)]
+    c["check_rows"] = [{"task": f"점검{i} " + "할 일" * 20, "owner": "김", "result": "done", "result_label": "완료", "did": ["11-24 회의 " * 10] * 3,
+                        "note": "메모", "carried": False} for i in range(25)]
+    row = ("11-24", "긴 이름 " * 10, "부가 설명", "발굴 → 제안 중", "plan")
+    c["areas"] = [{"key": k, "title": t, "head": ("날짜", "내용", "변화", "구분"), "summary": "단계 변화 25 · 수주 3 · 제안 4 · 고객 니즈 9", "total": 25,
+                   "rows": [row] * 8, "more": 17, "dates": [], "tags": []}
+                  for k, t in (("sales", "영업 · 영업기회와 제안"), ("contact", "고객 접점 · 활동 기록"), ("sourcing", "소싱 · 발굴"),
+                               ("planning", "사업기획 · 방향과 과제"), ("followups", "후속 조치 완료"))]
+    c["tagging"] = True
+    c["issue_cards"] = [("bad", f"기한 지남 · 이슈 {i} " + "길게" * 20, "설명 " * 30) for i in range(20)]
     return c
 
 
 def test_pptx_nothing_overlaps_footer(db, tmp_path):
-    """바닥글(6.95in)을 뺀 모든 도형은 맨 아래가 바닥글 위에서 끝난다 (맨 끝 장·"(계속)" 장 포함)."""
+    """바닥글(6.95in)을 뺀 모든 도형은 맨 아래가 바닥글 위에서 끝난다 (줄이 가장 많을 때도 4장)."""
     from pptx.util import Inches
 
     foot = Inches(6.95)
     c = _stress_content(db, period=(date(2026, 12, 21), date(2026, 12, 27)), plan=15)
     prs = Presentation(str(report_files.write(c, "pptx", tmp_path, "f")))
-    assert len(prs.slides) > 10
+    assert len(prs.slides) == 4
     for n, sl in enumerate(prs.slides):
-        if n == 0:
-            continue  # 표지는 바닥글이 없다
         shapes = list(sl.shapes)
         footers = [sh for sh in shapes if sh.top == foot]
         assert len(footers) == 2 and any(sh.text_frame.text.startswith("주간 업무 보고 ·") for sh in footers)
@@ -228,16 +235,28 @@ def test_pptx_nothing_overlaps_footer(db, tmp_path):
                 assert sh.top + sh.height <= foot, (n + 1, sh.shape_type, round((sh.top + sh.height) / 914400, 2))
 
 
-def test_pptx_summary_text_clears_next_shape(db, tmp_path):
-    """주요 성과 장: 요약 줄이 가장 많을 때(자름 줄 + "외 n건"), 각 문단이 2줄로 넘어가도 글이 "영업기회 단계 변화" 제목 위에서 끝난다."""
+def test_pptx_summary_box_fits_headline(db, tmp_path):
+    """요약 장: 결론 줄이 가장 많을 때(자름 줄 + "외 n건") 상자 안 글이 숫자 카드 위에서 끝난다."""
     prs = Presentation(str(report_files.write(_stress_content(db), "pptx", tmp_path, "s")))
-    sl = prs.slides[2]
+    sl = prs.slides[0]
     box = next(sh for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.startswith("■"))
-    heading = next(sh for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text == "영업기회 단계 변화")
     paras = box.text_frame.paragraphs
-    assert len(paras) == report_files.SUMMARY_CAP + 1 and paras[-1].text.startswith("외 ")
-    size = paras[0].runs[0].font.size.pt
-    gap = paras[0].space_after.pt
-    text_h = len(paras) * (2 * size * 1.2 + gap) * 12700  # 문단마다 2줄 + 줄 간격 (EMU)
-    assert box.top + text_h <= heading.top - 0.1 * 914400  # 0.1in 이상 띄운다
-    assert box.top + box.height <= heading.top
+    assert len(paras) == report_files.SLIDE_HEADLINE + 1 and paras[-1].text.startswith("■ 외 3건")
+    assert all(len(p.text) <= 92 for p in paras)  # 한 줄에 들어가게 자른다
+    card_top = min(sh.top for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text == "지난 계획 완료")
+    assert box.top + box.height <= card_top
+
+
+def test_html_build_view_and_download(user_client, db):
+    r = _confirmed(db)
+    assert "notice=report_file_built" in nloc(user_client.post(f"/reports/{r.id}/files", data={"fmt": "html"}, follow_redirects=False))
+    page = user_client.get(f"/reports/{r.id}?step=files").text
+    assert f"/reports/{r.id}/files/html?view=1" in page and 'value="html" checked' in page  # HTML 이 기본 형식
+    dl = user_client.get(f"/reports/{r.id}/files/html")
+    assert dl.status_code == 200 and dl.headers["content-disposition"].startswith("attachment;") and "content-security-policy" not in dl.headers
+    view = user_client.get(f"/reports/{r.id}/files/html?view=1")
+    assert view.headers["content-disposition"].startswith("inline;") and view.text.startswith("<!DOCTYPE html>")
+    csp = view.headers["content-security-policy"]
+    assert "default-src 'none'" in csp and "sandbox" in csp and "allow-same-origin" not in csp
+    user_client.post(f"/reports/{r.id}/files", data={"fmt": "md"})
+    assert user_client.get(f"/reports/{r.id}/files/md?view=1").headers["content-disposition"].startswith("attachment;")  # HTML 만 연다

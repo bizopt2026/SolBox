@@ -95,8 +95,9 @@ def test_report_content_and_files_have_workspace(db, settings):
     from app import report_files
 
     md = report_files.write(c, "md", settings.data_dir / "out", "r").read_text(encoding="utf-8")
-    assert "사업 방향·과제" in md and "부지 인허가 지연" in md
-    for fmt in ("docx", "pptx"):
+    assert "### 사업기획 · 방향과 과제" in md and "실증 추진" in md and "공공 에너지 우선" in md  # 바뀐 과제·방향
+    assert "**열린 이슈 · 부지 인허가 지연**" in md  # 열린 이슈는 이슈·요청 카드
+    for fmt in ("html", "docx", "pptx"):
         assert report_files.write(c, fmt, settings.data_dir / "out", "r").is_file()
 
 

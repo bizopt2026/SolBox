@@ -59,7 +59,9 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
 
     # 활동
     acts = db.scalars(
-        select(Activity).where(_activity_in(start, end)).options(selectinload(Activity.customers)).order_by(Activity.date, Activity.created_at, Activity.id)
+        select(Activity).where(_activity_in(start, end))
+        .options(selectinload(Activity.customers), selectinload(Activity.opportunities), selectinload(Activity.projects))
+        .order_by(Activity.date, Activity.created_at, Activity.id)
     ).all()
     activities, by_kind = [], {}
     for a in acts:
@@ -67,6 +69,7 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
         activities.append({
             "id": a.id, "date": a.date or a.created_at.date(), "kind": a.kind, "title": a.title,
             "customers": [c.name for c in a.customers], "brief": activity_brief(a.summary_md, a.raw_text),
+            "customer_ids": [c.id for c in a.customers], "opportunity_ids": [o.id for o in a.opportunities], "project_ids": [b.id for b in a.projects],
         })
     activities.sort(key=lambda x: (x["date"], x["id"]))
     activities_prev = _count(db, Activity, _activity_in(prev_start, prev_end))
@@ -84,8 +87,9 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
         mine = sorted((c for c in o.stage_changes if lo <= c.changed_at < hi), key=lambda c: (c.changed_at, c.id))  # 같은 시각이면 번호순
         new = lo <= o.created_at < hi
         opportunities.append({
-            "id": o.id, "name": o.name, "customer": o.customer.name if o.customer else "",
+            "id": o.id, "name": o.name, "customer": o.customer.name if o.customer else "", "customer_id": o.customer_id,
             "from_stage": mine[0].from_stage if mine else "", "to_stage": mine[-1].to_stage if mine else o.stage, "new": new,
+            "date": (mine[-1].changed_at if mine else o.created_at).date(),
         })
     won = _count(db, OpportunityStageChange, and_(OpportunityStageChange.to_stage == ontology.OPPORTUNITY_STAGE_WON, _in(OpportunityStageChange.changed_at, lo, hi)))
 
@@ -93,7 +97,10 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
     prop_in = or_(_in(Proposal.created_at, lo, hi), _in(Proposal.updated_at, lo, hi), _in(Proposal.deck_built_at, lo, hi))
     props = db.scalars(select(Proposal).where(prop_in).options(joinedload(Proposal.customer)).order_by(Proposal.id)).all()
     proposals = [
-        {"id": p.id, "title": p.title, "customer": p.customer.name if p.customer else p.group_name, "status": p.status} for p in props
+        {"id": p.id, "title": p.title, "customer": p.customer.name if p.customer else p.group_name, "status": p.status,
+         "customer_id": p.customer_id, "opportunity_id": p.opportunity_id, "project_id": p.project_id,
+         "date": max(d for d in (p.created_at, p.updated_at, p.deck_built_at) if d is not None and lo <= d < hi).date(),
+         "deck_built": p.deck_built_at is not None and lo <= p.deck_built_at < hi} for p in props
     ]
     decks_built = _count(db, Proposal, _in(Proposal.deck_built_at, lo, hi))
 
@@ -114,19 +121,30 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
         and_(_in(Opportunity.updated_at, lo, hi), ~exists().where(OpportunityStageChange.opportunity_id == Opportunity.id)),
     )
 
+    # 새로 생긴 고객 니즈·솔루션·파트너·고객 (보고서의 "소싱·발굴" 묶음: 이름까지 보인다)
+    need_rows = db.scalars(select(CustomerNeed).where(_in(CustomerNeed.created_at, lo, hi)).options(joinedload(CustomerNeed.customer)).order_by(CustomerNeed.created_at, CustomerNeed.id)).all()
+    found = {
+        "needs": [{"id": x.id, "date": x.created_at.date(), "name": _first_line(x.content) or "(내용 없음)",
+                   "customer": x.customer.name if x.customer else (x.customer_name or ""), "customer_id": x.customer_id, "opportunity_id": x.opportunity_id}
+                  for x in need_rows],
+    }
+    for key, model in (("solutions", Solution), ("partners", Partner), ("customers", Customer)):
+        found[key] = [{"id": x.id, "date": x.created_at.date(), "name": x.name}
+                      for x in db.scalars(select(model).where(_in(model.created_at, lo, hi)).order_by(model.created_at, model.id))]
+
     kpis = {
         "activities": len(activities),
         "activities_by_kind": by_kind,
         "activities_prev": activities_prev,
-        "needs": _count(db, CustomerNeed, _in(CustomerNeed.created_at, lo, hi)),
+        "needs": len(found["needs"]),
         "opportunities_new": _count(db, Opportunity, _in(Opportunity.created_at, lo, hi)),
         "won": won,
         "proposals_new": _count(db, Proposal, _in(Proposal.created_at, lo, hi)),
         "proposals_active": len(proposals),
         "decks_built": decks_built,
-        "solutions_new": _count(db, Solution, _in(Solution.created_at, lo, hi)),
-        "customers_new": _count(db, Customer, _in(Customer.created_at, lo, hi)),
-        "partners_new": _count(db, Partner, _in(Partner.created_at, lo, hi)),
+        "solutions_new": len(found["solutions"]),
+        "customers_new": len(found["customers"]),
+        "partners_new": len(found["partners"]),
         "followups_done": len(done_rows),
         "followups_overdue": len(overdue_rows),
     }
@@ -144,6 +162,8 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
         "followups_done": [_followup_row(f) for f in done_rows],
         "followups_overdue": [_followup_row(f) for f in overdue_rows],
         "legacy_undated": legacy_followups + legacy_opps,
+        "found": found,
+        "links": True,  # 기록마다 고객·영업기회·프로젝트 번호가 있다 (이 칸이 없는 옛 스냅숏은 "계획/계획 외"를 가르지 않는다)
     }
 
 
@@ -587,7 +607,210 @@ def report_content(db: Session, report: Report) -> dict:
         "notes": {key: notes.get(key) or defaults[key] for key in NOTE_KEYS},
         "legacy_undated": int(data.get("legacy_undated") or 0),
         "workspace": workspace_rows(data),
+        **digest(data, check, plan, notes, defaults, report.unit, report.summary_md, report.highlights_md),
     }
+
+
+# ---- 보고서 한 장 구성 (2026-12-03 개편): 핵심 요약 → 계획 대비 실적 → 이번 기간에 있었던 일 → 이슈·요청 → 다음 계획 ----
+# 파일 네 형식(HTML·PPT·워드·MD)이 같은 순서로 쓴다. 숫자·이름은 모두 스냅숏(확정 때 집계)에서 오고, 계획 항목만 지금 값이다.
+
+TAG_PLAN, TAG_EXTRA = "plan", "extra"  # 기록의 구분: 지난 계획 항목과 같은 고객·영업기회·프로젝트를 가리키면 "계획", 아니면 "계획 외"
+TAG_LABELS = {TAG_PLAN: "계획", TAG_EXTRA: "계획 외"}
+AREA_ROWS = 8  # 영역 묶음 하나에 보이는 최대 줄 (넘치면 "외 n건")
+DID_LINES = 3  # 계획 한 줄의 "실제로 한 일" 최대 줄
+ISSUE_CARDS = 6  # 이슈 구역의 기한 지남 카드 최대 수
+APPENDIX_CAP = 120  # 부록 활동 기록 전체의 최대 건수
+WEEKDAYS = "월화수목금토일"
+
+
+def _md_day(value) -> str:
+    return str(value or "")[5:10]
+
+
+def _plan_keys(check) -> tuple[set, set, set]:
+    return ({i.customer_id for i in check if i.customer_id}, {i.opportunity_id for i in check if i.opportunity_id},
+            {i.project_id for i in check if i.project_id})
+
+
+def _tagger(data: dict, check):
+    """기록 하나의 구분을 정하는 함수. 옛 스냅숏(번호 없음)이거나 지난 계획에 연결된 대상이 하나도 없으면 늘 빈 값."""
+    keys = _plan_keys(check)
+    on = bool(data.get("links")) and any(keys)
+
+    def tag(cust=(), opp=(), proj=()) -> str:
+        cust, opp, proj = {x for x in cust if x}, {x for x in opp if x}, {x for x in proj if x}
+        if not on or not (cust or opp or proj):
+            return ""
+        return TAG_PLAN if (cust & keys[0] or opp & keys[1] or proj & keys[2]) else TAG_EXTRA
+    return on, tag
+
+
+def _did(item, data: dict) -> list[str]:
+    """계획 항목 하나와 같은 고객·영업기회·프로젝트를 가리키는 이번 기간 기록 (실제로 한 일)."""
+    if not data.get("links") or not (item.customer_id or item.opportunity_id or item.project_id):
+        return []
+    out = []
+    for o in data.get("opportunities") or []:
+        if (item.opportunity_id and o.get("id") == item.opportunity_id) or (item.customer_id and o.get("customer_id") == item.customer_id):
+            out.append((str(o.get("date") or ""), f"{_md_day(o.get('date'))} {ontology.label('opportunity')} {o.get('name', '')}: {_stage_change(o)}"))
+    for a in data.get("activities") or []:
+        if (item.customer_id in (a.get("customer_ids") or ()) or item.opportunity_id in (a.get("opportunity_ids") or ())
+                or item.project_id in (a.get("project_ids") or ())):
+            kind = ontology.ACTIVITY_KINDS.get(a.get("kind"), a.get("kind") or "")
+            out.append((str(a.get("date") or ""), f"{_md_day(a.get('date'))} {kind} {a.get('title') or '(제목 없음)'}"))
+    for p in data.get("proposals") or []:
+        if ((item.opportunity_id and p.get("opportunity_id") == item.opportunity_id) or (item.customer_id and p.get("customer_id") == item.customer_id)
+                or (item.project_id and p.get("project_id") == item.project_id)):
+            st = ontology.PROPOSAL_STATUSES.get(p.get("status"), p.get("status") or "")
+            out.append((str(p.get("date") or ""), f"{_md_day(p.get('date'))} 제안 {p.get('title', '')} ({st})"))
+    lines = [t for _, t in sorted(out)]
+    return lines[:DID_LINES] + ([f"외 {len(lines) - DID_LINES}건"] if len(lines) > DID_LINES else [])
+
+
+def _area(key: str, title: str, head: tuple, rows: list, summary: str) -> dict:
+    rows = sorted(rows, key=lambda r: r[0] or "9999")  # 날짜 순, 날짜 없는 줄은 뒤
+    return {"key": key, "title": title, "head": head, "summary": summary, "total": len(rows),
+            "rows": [(_md_day(d), main, sub, change, tag) for d, main, sub, change, tag in rows[:AREA_ROWS]],
+            "more": max(0, len(rows) - AREA_ROWS), "dates": [r[0] for r in rows], "tags": [r[4] for r in rows]}
+
+
+def _joined(parts) -> str:
+    return " · ".join(p for p in parts if p)
+
+
+def digest(data: dict, check: list, plan: list, notes: dict, defaults: dict, unit: str, summary_md: str = "", highlights_md: str = "") -> dict:
+    """보고서 한 장 구성의 내용. 줄은 모두 글(str)이고 구분 표시는 TAG_* 코드다."""
+    k = data.get("kpis") or {}
+    n = lambda key: int(k.get(key) or 0)  # noqa: E731
+    this, last = {"day": ("오늘", "지난 보고"), "month": ("이번 달", "지난 달")}.get(unit, ("이번 주", "지난 주"))
+    tagging, tag = _tagger(data, check)
+    acts, opps, props = data.get("activities") or [], data.get("opportunities") or [], data.get("proposals") or []
+    found = data.get("found") or {}
+    ws = data.get("workspace") or EMPTY_WORKSPACE
+
+    # 핵심 숫자 4개 (값·보조 줄·색)
+    total, done = len(check), sum(1 for i in check if i.result == "done")
+    pct = round(done * 100 / total) if total else None
+    diff = n("activities") - n("activities_prev")
+    met = activity_customers(acts)
+    won, new_opps = n("won"), sum(1 for o in opps if o.get("new"))
+    top = [
+        ("지난 계획 완료", f"{done}/{total}" if total else "–", f"{pct}%" if total else "점검할 지난 계획 없음", "ok" if total and done == total else ""),
+        ("활동 기록", str(n("activities")), _joined([f"{last} 대비 {diff:+d}" if diff else f"{last}와 같음", f"고객 {met}곳" if met else ""]), ""),
+        (f"{ontology.label('opportunity')} 진전", str(len(opps)), _joined([f"수주 {won}", f"새로 생김 {new_opps}"]), "ok" if won else ""),
+        ("기한 지난 후속 조치", str(n("followups_overdue")), f"{this} 완료 {n('followups_done')}건", "bad" if n("followups_overdue") else ""),
+    ]
+    others = _joined(f"{name} {n(key)}" for name, key in (("새 고객 니즈", "needs"), ("제안 진행", "proposals_active"), ("제안서 작성", "decks_built"),
+                                                          ("새 솔루션", "solutions_new"), ("새 파트너", "partners_new"), ("새 고객", "customers_new"),
+                                                          ("후속 조치 완료", "followups_done")) if n(key))
+
+    # 1. 계획 대비 실적
+    tally = {code: sum(1 for i in check if i.result == code) for code in ("done", "doing", "todo", "dropped", "")}
+    check_rows = [{"task": i.task, "owner": i.owner, "result": i.result, "result_label": ontology.PLAN_RESULTS.get(i.result, "점검 안 함"),
+                   "did": _did(i, data), "note": i.result_note or "", "carried": i.result in ontology.PLAN_CARRY_RESULTS} for i in check]
+
+    # 2. 이번 기간에 있었던 일 (영역별)
+    stages = ontology.PROPOSAL_STATUSES
+    sales = [(str(o.get("date") or ""), o.get("name", ""), o.get("customer", ""), _stage_change(o), tag([o.get("customer_id")], [o.get("id")]))
+             for o in opps]
+    sales += [(str(p.get("date") or ""), p.get("title", ""), _joined([p.get("customer", ""), "제안서 작성" if p.get("deck_built") else ""]),
+               "제안 " + stages.get(p.get("status"), p.get("status") or ""), tag([p.get("customer_id")], [p.get("opportunity_id")], [p.get("project_id")]))
+              for p in props]
+    kinds = _joined(f"{ontology.ACTIVITY_KINDS.get(code, code)} {cnt}" for code, cnt in (k.get("activities_by_kind") or {}).items())
+    contact = [(str(a.get("date") or ""), f"{ontology.ACTIVITY_KINDS.get(a.get('kind'), a.get('kind') or '')} · {a.get('title') or '(제목 없음)'}",
+                a.get("brief") or "", ", ".join(a.get("customers") or []) or "–",
+                tag(a.get("customer_ids") or (), a.get("opportunity_ids") or (), a.get("project_ids") or ())) for a in acts]
+    sourcing = [(str(x.get("date") or ""), x.get("name", ""), x.get("customer", ""), "고객 니즈", tag([x.get("customer_id")], [x.get("opportunity_id")]))
+                for x in found.get("needs") or []]
+    for key, name in (("solutions", "새 솔루션"), ("partners", "새 파트너"), ("customers", "새 고객")):
+        sourcing += [(str(x.get("date") or ""), x.get("name", ""), "", name, tag([x.get("id")]) if key == "customers" else "") for x in found.get(key) or []]
+    init_kinds, init_st = ontology.INITIATIVE_KINDS, ontology.INITIATIVE_STATUSES
+    def moved(r: dict) -> str:
+        to = init_st.get(r.get("to_status"), r.get("to_status") or "")
+        if r.get("new"):
+            return f"신규 · {to}"
+        frm = init_st.get(r.get("from_status"), r.get("from_status") or "")
+        return f"{frm} → {to}" if frm else to
+
+    planning = [("", r.get("title", ""), _joined([init_kinds.get(r.get("kind"), ""), r.get("progress", "")]), moved(r), "")
+                for r in ws.get("initiatives_changed") or []]
+    planning += [("", s.get("title", ""), f"과제 진행 {s.get('open_tasks', 0)} · 완료 {s.get('done_tasks', 0)}",
+                  "사업 방향 " + ontology.STRATEGY_STATUSES.get(s.get("status"), s.get("status") or ""), "") for s in ws.get("strategies") or [] if s.get("changed")]
+    fups = [(str(f.get("done_at") or "")[:10], f.get("task", ""), f.get("activity_title", ""), f.get("owner", "") or "–", "")
+            for f in data.get("followups_done") or []]
+    areas = [
+        _area("sales", f"영업 · {ontology.label('opportunity')}와 제안", ("날짜", "내용", "변화", "구분"), sales,
+              _joined([f"단계 변화 {len(opps)}" if opps else "", f"수주 {won}" if won else "", f"제안 {len(props)}" if props else ""])),
+        _area("contact", "고객 접점 · 활동 기록", ("날짜", "활동과 정리", "고객", "구분"), contact,
+              _joined([f"{len(acts)}건", kinds, f"고객 {met}곳" if met else ""])),
+        _area("sourcing", "소싱 · 발굴", ("날짜", "내용", "종류", "구분"), sourcing, others_of(n)),
+        _area("planning", "사업기획 · 방향과 과제", ("날짜", "과제", "상태"), planning,
+              _joined([f"과제 변화 {len(ws.get('initiatives_changed') or [])}", f"새 이슈 {ws.get('issues_new', 0)}", f"닫은 이슈 {ws.get('issues_closed', 0)}"])),
+        _area("followups", "후속 조치 완료", ("날짜", "할 일", "담당"), fups, f"{len(fups)}건"),
+    ]
+    for a in areas:  # 후속 조치는 줄 모양이 (할 일, 나온 곳, 담당) 이라 변화 칸에 담당을 둔다
+        if a["key"] == "followups":
+            a["rows"] = [(d, main, f"나온 곳: {sub}" if sub else "", owner, t) for d, main, sub, owner, t in a["rows"]]
+    shown = [a for a in areas if a["total"]]
+    quiet = [a["title"].split(" · ")[0] for a in areas if not a["total"]]
+    all_tags = [t for a in areas for t in a["tags"]]
+
+    # 요일(일간은 없음, 월간은 주별) 띠: 기록 수와 그중 계획과 이어진 수
+    days = []
+    if unit in ("week", "month"):
+        counts: dict[str, list[int]] = {}
+        for a in areas:
+            for d, t in zip(a["dates"], a["tags"]):
+                if not d:
+                    continue
+                key = _day_key(unit, d)
+                c = counts.setdefault(key, [0, 0])
+                c[0] += 1
+                c[1] += t == TAG_PLAN
+        days = [(_day_label(unit, key), c[0], c[1]) for key, c in sorted(counts.items(), key=lambda kv: (len(kv[0]), kv[0]))]
+
+    # 3. 이슈·요청
+    issues = []
+    overdue = data.get("followups_overdue") or []
+    for f in overdue[:ISSUE_CARDS]:
+        issues.append(("bad", f"기한 지남 · {f.get('task', '')}", _joined([f"{_md_day(f.get('due'))} 기한", f"담당 {f['owner']}" if f.get("owner") else "", f.get("activity_title", "")])))
+    if len(overdue) > ISSUE_CARDS:
+        issues.append(("bad", f"기한 지남 외 {len(overdue) - ISSUE_CARDS}건", "솔박스 후속 조치 목록에서 볼 수 있습니다."))
+    for i in ws.get("issues_open") or []:
+        issues.append(("warn", f"열린 이슈 · {i.get('title', '')}", _joined([init_st.get(i.get("status"), i.get("status") or ""), f"담당 {i['owner']}" if i.get("owner") else ""])))
+    for m in (ws.get("alignment") or {}).get("misaligned") or []:
+        issues.append(("warn", f"방향 밖 판단 · {m.get('title', '')}", _joined([m.get("reason", ""), "AI 판단, 참고용"])))
+    issues += [("ask", "건의", line) for line in _text_lines(highlights_md)]
+
+    headline = _text_lines(summary_md) or [ln for key in ("kpi", "check", "issues") for ln in (notes.get(key) or defaults[key])]
+    return {
+        "headline": headline, "top": top, "others": others,
+        "check_rows": check_rows, "tally": tally, "check_pct": pct,
+        "areas": shown, "quiet": quiet, "days": days, "tagging": tagging,
+        "event_total": sum(a["total"] for a in areas), "event_plan": all_tags.count(TAG_PLAN), "event_extra": all_tags.count(TAG_EXTRA),
+        "issue_cards": issues,
+        "area_notes": {"sales": [ln for key, rows in (("opps", opps), ("proposals", props)) if rows for ln in (notes.get(key) or defaults[key])],
+                       "contact": list(notes.get("activities") or defaults["activities"])},
+        "appendix": [(_md_day(a.get("date")), ontology.ACTIVITY_KINDS.get(a.get("kind"), a.get("kind") or ""), a.get("title") or "(제목 없음)",
+                      a.get("brief") or "", ", ".join(a.get("customers") or []) or "–") for a in acts[:APPENDIX_CAP]],
+        "appendix_more": max(0, len(acts) - APPENDIX_CAP),
+    }
+
+
+def others_of(n) -> str:
+    return _joined(f"{name} {n(key)}" for name, key in (("새 고객 니즈", "needs"), ("새 솔루션", "solutions_new"), ("새 파트너", "partners_new"), ("새 고객", "customers_new")) if n(key))
+
+
+def _day_key(unit: str, d: str) -> str:
+    day = date.fromisoformat(d[:10])
+    return d[:10] if unit == "week" else f"{(day.day - 1) // 7 + 1}"
+
+
+def _day_label(unit: str, key: str) -> str:
+    if unit == "week":
+        day = date.fromisoformat(key)
+        return f"{WEEKDAYS[day.weekday()]} {day:%m-%d}"
+    return f"{key}주차"
 
 
 # ---- 화면 저장 (라우터가 부른다; 커밋은 부르는 쪽이 한다) ----

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+{#- 업무 보고 HTML 파일 (report_files._html). 파일 하나로 열리게 CSS·JS 를 안에 넣고 바깥 주소·글꼴을 부르지 않는다. 인쇄하면 A4.
+    구성: 핵심 요약 → 1 계획 대비 실적 → 2 이번 기간에 있었던 일 → 3 이슈·요청 → 4 다음 계획 → 부록 활동 기록 전체. 글은 보고서 격식체. -#}
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ c.title }} · {{ c.period }}</title>
+<style>
+:root{--bg:#f3f5f9;--paper:#fff;--sunken:#eceff5;--line:#dde2ec;--ink:#141a2b;--ink2:#4a5368;--ink3:#5f687c;
+--brand:#2447d6;--brand-soft:#e7ecff;--ok:#0f7a55;--ok-soft:#dcf5ea;--warn:#9a5b00;--warn-soft:#fff0d1;--bad:#b3261e;--bad-soft:#fde4e1;
+--slate-soft:#e6e9f0;--violet:#5b3fc4;--violet-soft:#ece7ff;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Pretendard","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.sheet{max-width:940px;margin:24px auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,4vw,44px)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 24px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+h1{font-size:28px;line-height:1.2;margin:0}
+.period{color:var(--ink2);margin-top:4px}
+.meta{color:var(--ink2);font-size:13.5px;text-align:right}
+h2{font-size:19px;margin:34px 0 4px;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;break-after:avoid}
+h2 .no{color:var(--brand)}
+h2 small{font-size:13.5px;color:var(--ink3);font-weight:500}
+.lead{color:var(--ink2);margin:2px 0 10px}
+.muted{color:var(--ink3)}
+.verdict{background:var(--brand-soft);border-radius:12px;padding:14px 20px;margin-top:18px}
+.verdict ul{margin:0;padding-left:1.1em}.verdict li{margin:2px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.kpi .v{font-size:27px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13.5px;color:var(--ink2)}.kpi .d{font-size:12.5px;color:var(--ink3)}
+.kpi.ok .v{color:var(--ok)}.kpi.bad .v{color:var(--bad)}
+.others{font-size:13.5px;color:var(--ink3);margin:8px 0 0}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--slate-soft);margin:8px 0 6px}
+.bar i{display:block}.done{background:var(--ok)}.doing{background:var(--warn)}.todo{background:var(--bad)}.dropped{background:#8a93a6}.none{background:#c9d1e0}
+.legend{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--ink2);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--sunken);text-align:left;font-weight:600;font-size:13px;color:var(--ink2);padding:6px 10px}
+td{border-bottom:1px solid var(--line);padding:7px 10px;vertical-align:top}
+td.when{white-space:nowrap;color:var(--ink2);font-variant-numeric:tabular-nums;width:64px}
+td.n{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.sub{display:block;color:var(--ink3);font-size:13px}
+.did{margin:0;padding:0;list-style:none}.did li{margin:0}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap;background:var(--slate-soft);color:var(--ink2)}
+.pill.done,.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.doing,.pill.carry{background:var(--warn-soft);color:var(--warn)}.pill.todo{background:var(--bad-soft);color:var(--bad)}
+.pill.plan{background:var(--brand-soft);color:var(--brand)}.pill.extra{background:var(--violet-soft);color:var(--violet)}
+.days{display:flex;gap:6px;align-items:flex-end;margin:4px 0 6px;height:92px}
+.day{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center;font-size:12px;color:var(--ink2);height:100%}
+.day b{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.col{display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;overflow:hidden;background:#aab4c8;min-height:3px;margin:2px 0}
+.col i{display:block;background:var(--brand)}
+.days.plain .col{background:var(--brand)}
+.days-key{font-size:12.5px;color:var(--ink3);margin:0 0 4px}.days-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 5px 0 0;vertical-align:-1px}
+.area{border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden;break-inside:avoid}
+.area>header{display:flex;justify-content:space-between;gap:2px 12px;flex-wrap:wrap;background:var(--sunken);padding:8px 14px}
+.area>header b{font-size:15px}.area>header span{font-size:13px;color:var(--ink2)}
+.area .more{padding:8px 14px;color:var(--ink3);font-size:13px}
+.area .note{padding:8px 14px 0;margin:0;color:var(--ink2);font-size:13.5px}
+.quiet{font-size:13.5px;color:var(--ink3);margin:10px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+.card{border-left:3px solid var(--ink3);padding:6px 12px;margin:8px 0;background:var(--sunken);border-radius:0 8px 8px 0;break-inside:avoid}
+.card.bad{border-color:var(--bad);background:var(--bad-soft)}.card.warn{border-color:var(--warn);background:var(--warn-soft)}.card.ask{border-color:var(--brand);background:var(--brand-soft)}
+.card b{display:block}
+.dir{font-weight:600;border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin:8px 0 10px}
+.dir span{color:var(--brand);margin-right:8px}
+details{margin-top:30px;border-top:1px solid var(--line);padding-top:6px}
+summary{cursor:pointer;font-weight:600;font-size:16px;min-height:44px;display:flex;align-items:center}
+summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.foot{margin-top:26px;font-size:12.5px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.meta{text-align:left}}
+@media(max-width:600px){body{font-size:14.5px}.sheet{margin:0;border:0;border-radius:0}table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 10px;padding-inline-start:6.6em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6em;color:var(--ink3);font-size:12px}.stack td:empty{display:none}}
+@media print{@page{size:A4;margin:14mm}body{background:#fff;font-size:12.5px}.sheet{border:0;margin:0;max-width:none;padding:0}h2{margin-top:22px}summary{min-height:0}.kpi,.area,.card,tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main class="sheet">
+<header class="top">
+  <div><h1>{{ c.title }}</h1><div class="period">{{ c.period }}</div></div>
+  <div class="meta">{% if c.author %}작성 {{ c.author }} · {% endif %}솔박스 기록 기준{% if c.confirmed_at %}<br>{{ c.confirmed_at }} 확정{% endif %}</div>
+</header>
+
+<section class="verdict" aria-label="핵심 요약"><ul>{% for line in c.headline %}<li>{{ line }}</li>{% endfor %}</ul></section>
+<div class="kpis">{% for label, value, sub, tone in c.top %}
+  <div class="kpi {{ tone }}"><div class="v">{{ value }}</div><div class="l">{{ label }}</div><div class="d">{{ sub }}</div></div>{% endfor %}
+</div>
+{% if c.others %}<p class="others">그 밖의 숫자: {{ c.others }}</p>{% endif %}
+
+{%- set t = c.tally %}{% set total = c.check_rows | length %}
+<h2><span class="no">1</span>{{ w[1] }} 계획 대비 실적{% if total %} <small>완료 {{ t.done }} · 진행 중 {{ t.doing }} · 미착수 {{ t.todo }} · 취소 {{ t.dropped }}{% if t[""] %} · 점검 안 함 {{ t[""] }}{% endif %}</small>{% endif %}</h2>
+{% for line in c.notes.check %}<p class="lead">{{ line }}</p>{% endfor %}
+{% if total %}
+<div class="bar" role="img" aria-label="완료 {{ t.done }}, 진행 중 {{ t.doing }}, 미착수 {{ t.todo }}, 취소 {{ t.dropped }}, 점검 안 함 {{ t[''] }}">
+{%- for code in ("done", "doing", "todo", "dropped", "") %}{% if t[code] %}<i class="{{ code or 'none' }}" style="width:{{ (t[code] * 100 / total) | round(2) }}%"></i>{% endif %}{% endfor -%}
+</div>
+<div class="legend"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>미착수</span><span><i class="dropped"></i>취소</span>{% if t[""] %}<span><i class="none"></i>점검 안 함</span>{% endif %}</div>
+<table class="stack">
+  <thead><tr><th>계획</th><th>담당</th><th>결과</th><th>실제로 한 일</th></tr></thead>
+  <tbody>{% for r in c.check_rows %}
+    <tr><td>{{ r.task }}</td><td>{{ r.owner or "–" }}</td><td><span class="pill {{ r.result }}">{{ r.result_label }}</span></td>
+      <td>{% if r.did %}<ul class="did">{% for d in r.did %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}{% if r.note %}<span class="sub">{{ r.note }}</span>{% endif %}{% if r.carried %}<span class="sub">다음 계획으로 넘김</span>{% endif %}{% if not (r.did or r.note or r.carried) %}<span class="sub">–</span>{% endif %}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">점검할 {{ w[1] }} 계획이 없습니다.</p>{% endif %}
+
+<h2><span class="no">2</span>{{ w[0] }}에 있었던 일 <small>모두 {{ c.event_total }}건{% if c.tagging %} · 계획과 이어진 일 {{ c.event_plan }} · 계획 외 {{ c.event_extra }}{% endif %}</small></h2>
+<p class="lead">솔박스에 남은 기록을 영역별로 모았습니다.{% if c.tagging %} <span class="pill plan">계획</span>은 {{ w[1] }} 계획 항목과 같은 고객·영업기회·프로젝트의 일, <span class="pill extra">계획 외</span>는 그 밖의 일입니다.{% elif total %} 계획 항목에 고객·영업기회·프로젝트를 이어 두면 계획과 이어진 일을 구분해 보여 줍니다.{% endif %}</p>
+{% if c.days %}{% set peak = c.days | map(attribute=1) | max %}
+<div class="days{{ '' if c.tagging else ' plain' }}" role="img" aria-label="{% for label, cnt, planned in c.days %}{{ label }} {{ cnt }}건{{ ', ' if not loop.last }}{% endfor %}">
+{%- for label, cnt, planned in c.days %}
+  <div class="day"><b>{{ cnt }}</b><div class="col" style="height:{{ (cnt * 52 / peak) | round(1) }}px">{% if c.tagging and planned %}<i style="height:{{ (planned * 100 / cnt) | round(1) }}%"></i>{% endif %}</div>{{ label }}</div>
+{%- endfor %}
+</div>
+{% if c.tagging %}<p class="days-key"><i style="background:var(--brand)"></i>계획과 이어진 기록 <i style="background:#aab4c8;margin-left:12px"></i>그 밖의 기록</p>{% endif %}{% endif %}
+{% for a in c.areas %}
+<section class="area">
+  <header><b>{{ a.title }}</b><span>{{ a.summary }}</span></header>
+  {% set lines = c.area_notes.get(a.key) or [] %}{% for line in lines %}<p class="note">{{ line }}</p>{% endfor %}
+  <table class="stack"><thead><tr>{% for h in a.head %}{% if h != "구분" or c.tagging %}<th>{{ h }}</th>{% endif %}{% endfor %}</tr></thead><tbody>
+  {% for day, main, sub, change, tag in a.rows %}
+    <tr><td class="when">{{ day or "–" }}</td><td>{{ main }}{% if sub %}<span class="sub">{{ sub }}</span>{% endif %}</td><td>{% if a.key in ("contact", "followups") %}{{ change }}{% else %}<span class="pill">{{ change }}</span>{% endif %}</td>{% if c.tagging and "구분" in a.head %}<td>{% if tag %}<span class="pill {{ tag }}">{{ tags[tag] }}</span>{% endif %}</td>{% endif %}</tr>
+  {% endfor %}</tbody></table>
+  {% if a.more %}<div class="more">외 {{ a.more }}건{% if a.key == "contact" %}은 아래 부록 "활동 기록 전체"에 있습니다{% else %}은 솔박스에서 볼 수 있습니다{% endif %}.</div>{% endif %}
+</section>
+{% endfor %}
+{% if not c.areas %}<p class="muted">{{ w[0] }}에 남은 기록이 없습니다.</p>{% elif c.quiet %}<p class="quiet">변화 없음: {{ c.quiet | join(", ") }}</p>{% endif %}
+
+<div class="two">
+<section>
+  <h2><span class="no">3</span>이슈 · 요청</h2>
+  {% for line in c.notes.issues %}<p class="lead">{{ line }}</p>{% endfor %}
+  {% for tone, title, body in c.issue_cards %}<div class="card {{ tone }}"><b>{{ title }}</b>{{ body }}</div>{% endfor %}
+  {% if not c.issue_cards %}<p class="muted">기한 지난 후속 조치와 열린 이슈가 없습니다.</p>{% endif %}
+</section>
+<section>
+  <h2><span class="no">4</span>{{ w[2] }} 계획 <small>{{ c.next_period }} · {{ c.plan | length }}건</small></h2>
+  {% for line in c.notes.plan %}<p class="lead">{{ line }}</p>{% endfor %}
+  {% if c.direction %}<div class="dir"><span>방향</span>{{ c.direction }}</div>{% endif %}
+  {% if c.plan %}
+  <table class="stack"><thead><tr><th>할 일</th><th>담당</th><th>기한</th></tr></thead><tbody>
+  {% for task, owner, due, mark in c.plan %}<tr><td>{{ task }}{% if mark %} <span class="pill carry">넘어옴</span>{% endif %}</td><td>{{ owner or "–" }}</td><td class="n">{{ due or "–" }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">다음 계획 항목이 없습니다.</p>{% endif %}
+</section>
+</div>
+
+{% if c.appendix %}
+<details>
+  <summary>부록: 활동 기록 전체 ({{ c.appendix | length + c.appendix_more }}건)</summary>
+  <table class="stack"><thead><tr><th>날짜</th><th>종류</th><th>활동과 정리</th><th>고객</th></tr></thead><tbody>
+  {% for day, kind, title, brief, customers in c.appendix %}<tr><td class="when">{{ day }}</td><td>{{ kind }}</td><td>{{ title }}{% if brief %}<span class="sub">{{ brief }}</span>{% endif %}</td><td>{{ customers }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if c.appendix_more %}<p class="muted">외 {{ c.appendix_more }}건은 솔박스 활동 기록에서 볼 수 있습니다.</p>{% endif %}
+</details>
+{% endif %}
+
+<p class="foot">숫자는 솔박스 기록을{% if c.confirmed_at %} {{ c.confirmed_at }}에{% endif %} 확정한 값입니다.{% if c.legacy_undated %} 기능 도입 전 기록 {{ c.legacy_undated }}건은 완료·단계 변경 날짜를 몰라 숫자에서 빠졌습니다.{% endif %}</p>
+</main>
+<script>
+{ /* 좁은 화면에서 표 칸 이름 붙이기, 인쇄할 때 부록 펼치기 */
+  for (const t of document.querySelectorAll("table.stack")) {
+    const names = [...t.tHead.rows[0].cells].map(c => c.textContent);
+    for (const row of t.tBodies[0].rows) [...row.cells].forEach((cell, i) => { cell.dataset.l = names[i] || ""; });
+  }
+  addEventListener("beforeprint", () => { for (const d of document.querySelectorAll("details")) d.open = true; });
+}
+</script>
+</body>
+</html>

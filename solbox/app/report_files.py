@@ -1,69 +1,81 @@
-"""팀 업무 보고 파일 만들기: 내용 모델(`reports.report_content`) 하나에서 MD · 워드(docx) · PPT(pptx) 를 뽑는다 (설계 §5.6, §5.6a).
+"""팀 업무 보고 파일 만들기: 내용 모델(`reports.report_content`) 하나에서 HTML · PPT(pptx) · 워드(docx) · MD 를 뽑는다.
 확정된 보고에서만 부른다 (라우터가 확인). 파일은 `.part` 에 쓴 뒤 바꿔치기한다.
-워드·MD 는 구역마다 소제목 → 보고 문구 1~2줄 → 표 순서이고, PPT 는 장마다 공간이 좁아 표·카드 중심이다."""
+네 형식이 같은 순서를 쓴다 (2026-12-03 개편): 핵심 요약 → 1 계획 대비 실적 → 2 이번 기간에 있었던 일(영역별) → 3 이슈·요청 → 4 다음 계획 → 부록.
+PPT 는 늘 4장(요약·계획 대비 실적·있었던 일·이슈와 다음 계획)이고 넘치는 줄은 "외 n건"으로 줄여 전체는 HTML·워드에 둔다."""
 from __future__ import annotations
 
 from pathlib import Path
 
+from app.reports import TAG_LABELS
+
 FORMATS = {
-    "pptx": ("PPT", "윗선 보고용 7장 (표지·한눈에·주요 성과와 영업기회·활동 기록 정리·지난 계획 점검·다음 계획·이슈)"),
-    "docx": ("워드 (docx)", "A4 문서, 구역마다 보고 문구와 표"),
+    "html": ("HTML", "어디서나 열리는 한 파일 (브라우저·메일·메신저, 인쇄하면 A4) — 기본 형식"),
+    "pptx": ("PPT", "윗선 보고용 4장 (요약·계획 대비 실적·있었던 일·이슈와 다음 계획)"),
+    "docx": ("워드 (docx)", "A4 문서, HTML 과 같은 구성"),
     "md": ("MD", "메신저·위키에 붙여 넣기용 글"),
 }
 MEDIA_TYPES = {
+    "html": "text/html; charset=utf-8",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "md": "text/markdown; charset=utf-8",
 }
-MAX_ROWS = 10  # PPT 표 한 장의 최대 줄 (넘으면 다음 장으로 "(계속)")
-FIRST_OPPS_ROWS = 4  # 주요 성과 장에서 영업기회 표가 쓸 수 있는 줄 (글 아래라 좁다)
-SUMMARY_CAP = 3  # 주요 성과 장에 보이는 요약 줄 수 (나머지는 "외 n건", 전체는 워드·MD 에)
-SUMMARY_SIZE, SUMMARY_GAP = 15, 8  # 요약 줄 글자 크기·줄 간격 (pt)
-SUMMARY_BOX_H = 2.6  # in. 최대 4문단(3줄 + "외 n건"), 각각 2줄로 넘어가도 들어간다: 4 × (2 × 15 × 1.2 + 8) pt ≈ 2.6in
-
-ACTIVITY_FILE_CAP = 40  # 워드·MD 의 활동 기록 정리 표에 넣는 최대 건수 (넘으면 "외 n건", 날짜 순 앞에서부터)
-ACTIVITY_SLIDE_ROWS = 6  # PPT 활동 기록 정리 한 장의 줄 (정리 줄이 두 줄로 넘어가도 들어가게)
-ACTIVITY_SLIDE_CAP = 18  # PPT 에 넣는 활동 최대 건수 (3장)
-BRIEF_SLIDE_CHARS = 70  # PPT 표 칸의 정리 줄 글자 수
-
-
-def _activity_rows(c: dict, cap: int, brief_chars: int | None = None) -> tuple[list, int]:
-    """(날짜, 종류, 고객, 활동과 정리) 표 줄과 넘친 건수."""
-    rows = []
-    for day, kind, title, customers, brief in c.get("activities", [])[:cap]:
-        if brief_chars and len(brief) > brief_chars:
-            brief = brief[:brief_chars - 1].rstrip() + "…"
-        rows.append((day, kind, customers, f"{title} — {brief}" if brief else title))
-    return rows, max(0, len(c.get("activities", [])) - cap)
-
-
-def _activity_lead(c: dict) -> str:
-    n = len(c.get("activities", []))
-    return f"활동 기록 {n}건" + (f" ({c['activity_kinds']})" if c.get("activity_kinds") else "")
-
+SLIDE_HEADLINE = 5  # PPT 요약 장의 결론 줄
+SLIDE_CHECK_ROWS = 8  # PPT 계획 대비 실적 표의 줄
+SLIDE_AREAS, SLIDE_AREA_ROWS = 4, 4  # PPT 있었던 일 장: 영역 칸 수 · 칸마다 줄
+SLIDE_ISSUES, SLIDE_PLAN_ROWS = 6, 9  # PPT 마지막 장: 이슈 카드 · 다음 계획 줄
+SLIDE_CELL_CHARS = 60  # PPT 표 칸 글자 수
 
 # 단위별 말: (이번, 지난, 다음)
 WORDS = {"day": ("오늘", "지난 보고", "다음 평일"), "week": ("이번 주", "지난 주", "다음 주"), "month": ("이번 달", "지난 달", "다음 달")}
-
-SECTION_NAMES = {"kpi": "요약 숫자", "activities": "활동 기록 정리", "opps": "영업기회 단계 변화", "proposals": "제안 진행", "check": "지난 계획 점검", "plan": "다음 계획", "issues": "이슈·건의"}
-
-
-WORKSPACE_TITLE = "사업 방향·과제"
-WORKSPACE_LEAD = "이번 기간 새 이슈 {issues_new}건, 닫은 이슈 {issues_closed}건."
-ALIGN_LEAD = "이번 기간에 움직인 진행 중 영업기회·과제 중 AI 정렬 점검 {align_checked}건, 점검 전 {align_unchecked}건 (AI 판단이니 참고로만)."
-
-
-def _has_workspace(c: dict) -> bool:
-    ws = c.get("workspace") or {}
-    return any(ws.get(k) for k in ("strategies", "issues", "initiatives", "misaligned")) or bool(ws.get("align_checked") or ws.get("align_unchecked"))
 
 
 def _words(content: dict) -> tuple[str, str, str]:
     return WORDS.get(content.get("unit"), WORDS["week"])
 
 
-def _chunks(rows: list, size: int = MAX_ROWS) -> list[list]:
-    return [rows[i:i + size] for i in range(0, len(rows), size)] or [[]]
+def _cut(text: str, size: int) -> str:
+    text = str(text or "")
+    return text if len(text) <= size else text[:size - 1].rstrip() + "…"
+
+
+def _did_text(r: dict) -> str:
+    parts = list(r["did"]) + ([r["note"]] if r["note"] else []) + (["다음 계획으로 넘김"] if r["carried"] else [])
+    return " / ".join(parts) or "–"
+
+
+def _area_row(a: dict, row: tuple, tagging: bool) -> list[str]:
+    day, main, sub, change, tag = row
+    out = [day or "–", f"{main} — {sub}" if sub else main, change]
+    return out + ([TAG_LABELS.get(tag, "")] if tagging and "구분" in a["head"] else [])
+
+
+def _area_head(a: dict, tagging: bool) -> list[str]:
+    return [h for h in a["head"] if h != "구분" or tagging]
+
+
+def _check_title(c: dict) -> str:
+    n = len(c["check_rows"])
+    return f"{_words(c)[1]} 계획 대비 실적" + (f" (완료 {c['tally']['done']}/{n})" if n else "")
+
+
+def _events_title(c: dict) -> str:
+    tail = f" (모두 {c['event_total']}건" + (f" · 계획 {c['event_plan']} · 계획 외 {c['event_extra']}" if c["tagging"] else "") + ")"
+    return f"{_words(c)[0]}에 있었던 일" + tail
+
+
+def _plan_title(c: dict) -> str:
+    return f"{_words(c)[2]} 계획 ({c['next_period']})"
+
+
+# ---- HTML ----
+
+def _html(c: dict) -> str:
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+    env = Environment(loader=FileSystemLoader(str(Path(__file__).parent / "templates")), autoescape=select_autoescape(["html"]),
+                      trim_blocks=True, lstrip_blocks=True)
+    return env.get_template("reports/_export.html").render(c=c, w=_words(c), tags=TAG_LABELS)
 
 
 # ---- MD ----
@@ -81,53 +93,51 @@ def _md_table(head: list[str], rows: list) -> list[str]:
 
 
 def _md(c: dict) -> str:
-    notes, words = c["notes"], _words(c)
-    n_check = len(c["check"])
-    head = [f"# {c['title']}", "", f"- 기간: {c['period']}", f"- 다음 기간: {c['next_period']}"]
+    notes = c["notes"]
     made = "솔박스 기록 기준" + (f", {c['confirmed_at']} 확정" if c["confirmed_at"] else "")
-    head.append(f"- 작성: {c['author']} ({made})" if c["author"] else f"- 작성: {made}")
-    out = head + [""]
+    out = [f"# {c['title']}", "", f"- 기간: {c['period']}", f"- 다음 기간: {c['next_period']}",
+           f"- 작성: {c['author']} ({made})" if c["author"] else f"- 작성: {made}", ""]
+    out += ["## 핵심 요약", ""] + [f"- {s}" for s in c["headline"]] + [""]
+    out += _md_table([t[0] for t in c["top"]], [[f"{v} ({d})" if d else v for _, v, d, _ in c["top"]]])
+    if c["others"]:
+        out += [f"그 밖의 숫자: {c['others']}", ""]
 
-    def section(no: int, title: str, key: str | None, body: list[str]) -> None:
-        out.extend([f"## {no}. {title}", ""])
-        if key:
-            out.extend(line for ln in notes[key] for line in (ln, ""))
-        out.extend(body)
+    out += [f"## 1. {_check_title(c)}", ""] + [x for ln in notes["check"] for x in (ln, "")]
+    out += _md_table(["계획", "담당", "결과", "실제로 한 일"], [(r["task"], r["owner"] or "–", r["result_label"], _did_text(r)) for r in c["check_rows"]])
 
-    section(1, "요약 숫자", "kpi", _md_table(["항목", "값"], [(a, f"{b} ({t})" if t else b) for a, b, t in c["kpis"]]))
-    section(2, "주요 성과", None, [f"- {s}" for s in c["summary"]] + [""] if c["summary"] else ["작성된 요약 글이 없습니다.", ""])
-    act_rows, act_more = _activity_rows(c, ACTIVITY_FILE_CAP)
-    act_body = [_activity_lead(c), ""] + _md_table(["날짜", "종류", "고객", "활동과 정리"], act_rows) if act_rows else ["이 기간의 활동 기록이 없습니다.", ""]
-    if act_more:
-        act_body += [f"외 {act_more}건은 솔박스 활동 기록에서 볼 수 있습니다.", ""]
-    section(3, "활동 기록 정리", "activities", act_body)
-    section(4, "영업기회 단계 변화", "opps", _md_table(["영업기회", "고객", "변화"], c["opps"]))
-    section(5, "제안 진행", "proposals", _md_table(["제안", "고객", "단계"], c["proposals"]))
-    section(6, f"지난 계획 점검 (완료 {c['done_count']}/{n_check})", "check", _md_table(["계획", "담당", "결과", "메모"], c["check"]))
-    plan_body = ([f"**방향**: {c['direction']}", ""] if c["direction"] else []) + _md_table(["할 일", "담당", "기한", "비고"], c["plan"])
-    section(7, f"{words[2]} 계획 ({c['next_period']})", "plan", plan_body)
-    section(8, "이슈·건의", "issues", [f"- {s}" for s in c["issues"]] + [""] if c["issues"] else [])
-    ws = c.get("workspace") or {}
-    if _has_workspace(c):
-        body = [WORKSPACE_LEAD.format(**ws), ""]
-        body += ["### 사업 방향", ""] + _md_table(["방향", "상태", "과제", "비고"], ws["strategies"])
-        body += ["### 열린 이슈", ""] + _md_table(["이슈", "상태", "담당"], ws["issues"])
-        body += ["### 과제 진행", ""] + _md_table(["과제", "종류", "상태 변화", "진행 메모"], ws["initiatives"])
-        if ws.get("align_checked") or ws.get("align_unchecked"):
-            body += ["### 방향과의 정렬", "", ALIGN_LEAD.format(**ws), ""] + _md_table(["방향 밖으로 본 기록", "종류", "이유"], ws.get("misaligned") or [])
-        section(9, WORKSPACE_TITLE, None, body)
+    out += [f"## 2. {_events_title(c)}", ""]
+    if not c["areas"]:
+        out += ["이 기간에 남은 기록이 없습니다.", ""]
+    for a in c["areas"]:
+        out += [f"### {a['title']} ({a['summary']})", ""] + [x for ln in c["area_notes"].get(a["key"]) or [] for x in (ln, "")]
+        out += _md_table(_area_head(a, c["tagging"]), [_area_row(a, r, c["tagging"]) for r in a["rows"]])
+        if a["more"]:
+            out += [f"외 {a['more']}건", ""]
+    if c["areas"] and c["quiet"]:
+        out += [f"변화 없음: {', '.join(c['quiet'])}", ""]
+
+    out += ["## 3. 이슈·요청", ""] + [x for ln in notes["issues"] for x in (ln, "")]
+    out += [f"- **{t}**: {b}" if b else f"- **{t}**" for _, t, b in c["issue_cards"]] + ([""] if c["issue_cards"] else [])
+
+    out += [f"## 4. {_plan_title(c)}", ""] + [x for ln in notes["plan"] for x in (ln, "")]
+    out += ([f"**방향**: {c['direction']}", ""] if c["direction"] else []) + _md_table(["할 일", "담당", "기한", "비고"], c["plan"])
+
+    if c["appendix"]:
+        out += ["## 부록. 활동 기록 전체", ""] + _md_table(["날짜", "종류", "활동", "정리", "고객"], c["appendix"])
+        if c["appendix_more"]:
+            out += [f"외 {c['appendix_more']}건은 솔박스 활동 기록에서 볼 수 있습니다.", ""]
     if c.get("legacy_undated"):
-        out.extend([f"> 기능 도입 전 기록 {c['legacy_undated']}건은 완료·단계 변경 날짜를 몰라 숫자에서 빠졌습니다.", ""])
+        out += [f"> 기능 도입 전 기록 {c['legacy_undated']}건은 완료·단계 변경 날짜를 몰라 숫자에서 빠졌습니다.", ""]
     return "\n".join(out).rstrip("\n") + "\n"
 
 
 # ---- DOCX ----
 
-NAVY, SOFT_GRAY, HEAD_FILL, GREEN, AMBER, MUTED = "1F3A8A", "F1F5F9", "E8EDF8", "15803D", "B45309", "64748B"
+NAVY, SOFT_GRAY, HEAD_FILL, GREEN, AMBER, RED, MUTED = "1F3A8A", "F1F5F9", "E8EDF8", "15803D", "B45309", "B3261E", "64748B"
 DOC_FONT = "맑은 고딕"
-DOC_WIDTHS = {  # cm, 합 17
-    "activities": [1.6, 1.6, 3.3, 10.5], "opps": [7, 4, 6], "proposals": [7, 4, 6], "check": [7, 2.2, 2.2, 5.6], "plan": [9, 2.2, 2, 3.8],
-}
+DOC_WIDTHS = {"check": [5, 1.8, 1.6, 8.6], "area4": [1.5, 9, 4, 2.5], "area3": [1.6, 10.4, 5], "plan": [9, 2.2, 2, 3.8],
+              "appendix": [1.5, 1.8, 4.2, 7, 2.5]}
+RESULT_COLORS = {"완료": GREEN, "진행 중": AMBER, "미착수": RED, "계획": NAVY}
 
 
 def _rgb(hexcolor: str):
@@ -169,13 +179,13 @@ def _docx(c: dict, path: Path) -> None:
     from docx.oxml.ns import qn
     from docx.shared import Cm, Pt
 
-    notes, words = c["notes"], _words(c)
+    notes = c["notes"]
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21), Cm(29.7)
     sec.left_margin = sec.right_margin = Cm(2)
     sec.top_margin = sec.bottom_margin = Cm(1.8)
-    for name in ("Normal", "Heading 2"):
+    for name in ("Normal", "Heading 2", "Heading 3"):
         st = doc.styles[name]
         st.font.name = DOC_FONT
         st.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), DOC_FONT)
@@ -183,18 +193,23 @@ def _docx(c: dict, path: Path) -> None:
             st.element.rPr.rFonts.set(qn(attr), DOC_FONT)
     doc.styles["Normal"].font.size = Pt(10)
 
-    def heading(text: str) -> None:
-        p = doc.add_paragraph(style="Heading 2")
-        _set_font(p.add_run(text), 12.5, True, NAVY)
-        p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(8), Pt(4)
+    def heading(text: str, level: int = 2) -> None:
+        p = doc.add_paragraph(style=f"Heading {level}")
+        _set_font(p.add_run(text), 12.5 if level == 2 else 11, True, NAVY if level == 2 else None)
+        p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(10 if level == 2 else 6), Pt(4)
         p.paragraph_format.keep_with_next = True
 
+    def line(text: str, size: float = 10, color: str | None = None, prefix: str = "") -> None:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(2)
+        _set_font(p.add_run(prefix + text), size, color=color)
+
     def note(lines: list[str]) -> None:
-        for line in lines:
+        for ln in lines:
             p = doc.add_paragraph()
             p.paragraph_format.space_after = Pt(2)
             p.paragraph_format.left_indent = Cm(0.3)
-            _set_font(p.add_run("○ " + line), 10)
+            _set_font(p.add_run("○ " + ln), 10)
 
     def table(head: list[str], rows: list, widths: list[float] | None = None) -> None:
         if not rows:
@@ -214,8 +229,7 @@ def _docx(c: dict, path: Path) -> None:
             cells = t.add_row().cells
             for i, v in enumerate(row):
                 cells[i].text = ""
-                color = GREEN if v == "완료" else AMBER if v in ("진행 중", "미착수") else None
-                _set_font(cells[i].paragraphs[0].add_run(str(v)), 9.5, color=color)
+                _set_font(cells[i].paragraphs[0].add_run(str(v)), 9.5, color=RESULT_COLORS.get(str(v)))
         if widths:
             t.autofit = False
             for i, w in enumerate(widths):
@@ -226,66 +240,62 @@ def _docx(c: dict, path: Path) -> None:
 
     p = doc.add_paragraph()
     _set_font(p.add_run(c["title"]), 20, True)
-    p = doc.add_paragraph()
-    _set_font(p.add_run(f"{c['period']}" + (f" · 작성 {c['author']}" if c["author"] else "")), 10, color=MUTED)
-    if c["summary"]:
-        box = doc.add_table(rows=1, cols=1)
-        box.style = "Table Grid"
-        cell = box.rows[0].cells[0]
-        _shade(cell, SOFT_GRAY)
-        cell.text = ""
-        _set_font(cell.paragraphs[0].add_run("핵심 요약"), 10, True)
-        for s in c["summary"]:
-            _set_font(cell.add_paragraph().add_run("• " + s), 10)
-        doc.add_paragraph()
+    line(c["period"] + (f" · 작성 {c['author']}" if c["author"] else "") + (f" · {c['confirmed_at']} 확정" if c["confirmed_at"] else ""), color=MUTED)
 
-    heading("1. 요약 숫자")
-    note(notes["kpi"])
-    cards = c["kpis"]
-    for part in (cards[:4], cards[4:]):
-        table([a for a, _, _ in part], [[b + (f" ({t})" if t else "") for _, b, t in part]], [4.25] * 4)
-    heading("2. 활동 기록 정리")
-    note(notes["activities"])
-    act_rows, act_more = _activity_rows(c, ACTIVITY_FILE_CAP)
-    if act_rows:
-        p = doc.add_paragraph()
-        _set_font(p.add_run(_activity_lead(c)), 9.5, color=MUTED)
-    table(["날짜", "종류", "고객", "활동과 정리"], act_rows, DOC_WIDTHS["activities"])
-    if act_more:
-        _set_font(doc.add_paragraph().add_run(f"외 {act_more}건은 솔박스 활동 기록에서 볼 수 있습니다."), 9, color=MUTED)
-    heading("3. 영업기회 단계 변화")
-    note(notes["opps"])
-    table(["영업기회", "고객", "변화"], c["opps"], DOC_WIDTHS["opps"])
-    heading("4. 제안 진행")
-    note(notes["proposals"])
-    table(["제안", "고객", "단계"], c["proposals"], DOC_WIDTHS["proposals"])
-    heading(f"5. 지난 계획 점검 (완료 {c['done_count']}/{len(c['check'])})")
+    box = doc.add_table(rows=1, cols=1)  # 핵심 요약 상자
+    box.style = "Table Grid"
+    cell = box.rows[0].cells[0]
+    _shade(cell, SOFT_GRAY)
+    cell.text = ""
+    _set_font(cell.paragraphs[0].add_run("핵심 요약"), 10, True)
+    for s in c["headline"]:
+        _set_font(cell.add_paragraph().add_run("• " + s), 10)
+    doc.add_paragraph()
+    table([t[0] for t in c["top"]], [[f"{v} ({d})" if d else v for _, v, d, _ in c["top"]]], [4.25] * 4)
+    if c["others"]:
+        line("그 밖의 숫자: " + c["others"], 9.5, MUTED)
+
+    heading("1. " + _check_title(c))
     note(notes["check"])
-    table(["계획", "담당", "결과", "메모"], c["check"], DOC_WIDTHS["check"])
-    heading(f"6. {words[2]} 계획 ({c['next_period']})")
+    table(["계획", "담당", "결과", "실제로 한 일"], [(r["task"], r["owner"] or "–", r["result_label"], _did_text(r)) for r in c["check_rows"]], DOC_WIDTHS["check"])
+
+    heading("2. " + _events_title(c))
+    if not c["areas"]:
+        line("이 기간에 남은 기록이 없습니다.", color=MUTED)
+    for a in c["areas"]:
+        heading(f"{a['title']} — {a['summary']}", 3)
+        note(c["area_notes"].get(a["key"]) or [])
+        head = _area_head(a, c["tagging"])
+        table(head, [_area_row(a, r, c["tagging"]) for r in a["rows"]], DOC_WIDTHS["area4" if len(head) == 4 else "area3"])
+        if a["more"]:
+            line(f"외 {a['more']}건" + ("은 부록에 있습니다." if a["key"] == "contact" else "은 솔박스에서 볼 수 있습니다."), 9, MUTED)
+    if c["areas"] and c["quiet"]:
+        line("변화 없음: " + ", ".join(c["quiet"]), 9.5, MUTED)
+
+    heading("3. 이슈·요청")
+    note(notes["issues"])
+    for tone, title, body in c["issue_cards"]:
+        p = doc.add_paragraph()
+        p.paragraph_format.space_after = Pt(2)
+        _set_font(p.add_run("■ " + title), 10, True, {"bad": RED, "warn": AMBER}.get(tone, NAVY))
+        if body:
+            _set_font(p.add_run("  " + body), 10)
+
+    heading("4. " + _plan_title(c))
     note(notes["plan"])
     if c["direction"]:
         p = doc.add_paragraph()
         _set_font(p.add_run("방향  "), 10, True)
         _set_font(p.add_run(c["direction"]), 10)
     table(["할 일", "담당", "기한", "비고"], c["plan"], DOC_WIDTHS["plan"])
-    heading("7. 이슈·건의")
-    note(notes["issues"])
-    for s in c["issues"]:
-        _set_font(doc.add_paragraph().add_run("• " + s), 10)
-    if _has_workspace(c):
-        ws = c["workspace"]
-        heading(f"8. {WORKSPACE_TITLE}")
-        note([WORKSPACE_LEAD.format(**ws)])
-        table(["방향", "상태", "과제", "비고"], ws["strategies"], [6, 2.5, 4, 4.5])
-        table(["열린 이슈", "상태", "담당"], ws["issues"], [9, 3, 5])
-        table(["과제", "종류", "상태 변화", "진행 메모"], ws["initiatives"], [5, 2, 3.5, 6.5])
-        if ws.get("align_checked") or ws.get("align_unchecked"):
-            note([ALIGN_LEAD.format(**ws)])
-            table(["방향 밖으로 본 기록", "종류", "이유"], ws.get("misaligned") or [], [5, 2.5, 9.5])
+
+    if c["appendix"]:
+        heading("부록. 활동 기록 전체")
+        table(["날짜", "종류", "활동", "정리", "고객"], c["appendix"], DOC_WIDTHS["appendix"])
+        if c["appendix_more"]:
+            line(f"외 {c['appendix_more']}건은 솔박스 활동 기록에서 볼 수 있습니다.", 9, MUTED)
     if c.get("legacy_undated"):
-        p = doc.add_paragraph()
-        _set_font(p.add_run(f"기능 도입 전 기록 {c['legacy_undated']}건은 완료·단계 변경 날짜를 몰라 숫자에서 빠졌습니다."), 9, color=MUTED)
+        line(f"기능 도입 전 기록 {c['legacy_undated']}건은 완료·단계 변경 날짜를 몰라 숫자에서 빠졌습니다.", 9, MUTED)
     doc.save(str(path))
 
 
@@ -302,25 +312,30 @@ def _pptx(c: dict, path: Path) -> None:
     this, last, nxt = _words(c)
     prs = blank_presentation()
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
-    W, H = prs.slide_width, prs.slide_height
+    W = prs.slide_width
     blank = prs.slide_layouts[6]
     navy, ink, muted, soft, line = P(0x1F, 0x3A, 0x8A), P(0x1E, 0x29, 0x3B), P(0x64, 0x74, 0x8B), P(0xEE, 0xF2, 0xFA), P(0xD5, 0xDC, 0xE8)
-    white, amber, green = P(0xFF, 0xFF, 0xFF), P(0xB4, 0x53, 0x09), P(0x15, 0x80, 0x3D)
+    white, amber, green, red, violet = P(0xFF, 0xFF, 0xFF), P(0xB4, 0x53, 0x09), P(0x15, 0x80, 0x3D), P(0xB3, 0x26, 0x1E), P(0x5B, 0x3F, 0xC4)
+    gray = P(0x8A, 0x93, 0xA6)
+    tones = {"ok": green, "bad": red, "warn": amber, "ask": navy}
     counter = {"n": 0}
 
-    def text(sl, x, y, w, h, s, size=16, bold=False, color=ink, align=None, gap=8):
+    def text(sl, x, y, w, h, s, size=16, bold=False, color=ink, align=None, gap=6):
         tb = sl.shapes.add_textbox(x, y, w, h)
         tf = tb.text_frame
         tf.word_wrap = True
         for i, ln in enumerate(s if isinstance(s, list) else [s]):
             par = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-            run = par.add_run()
-            run.text = ln
-            run.font.size, run.font.bold, run.font.name = Pt(size), bold, DOC_FONT
-            run.font.color.rgb = color
+            parts = ln if isinstance(ln, tuple) else ((ln, bold, color),)
+            for piece, b, col in parts:
+                run = par.add_run()
+                run.text = piece
+                run.font.size, run.font.bold, run.font.name = Pt(size), b, DOC_FONT
+                run.font.color.rgb = col
             par.space_after = Pt(gap)
             if align:
                 par.alignment = align
+        return tb
 
     def rect(sl, shape, x, y, w, h, fill, outline=None):
         r = sl.shapes.add_shape(shape, x, y, w, h)
@@ -336,13 +351,13 @@ def _pptx(c: dict, path: Path) -> None:
         counter["n"] += 1
         sl = prs.slides.add_slide(blank)
         rect(sl, MSO_SHAPE.RECTANGLE, 0, 0, W, Inches(0.12), navy)
-        text(sl, Inches(0.6), Inches(0.4), Inches(12), Inches(0.8), title, 28, True)
+        text(sl, Inches(0.6), Inches(0.35), Inches(12), Inches(0.7), title, 26, True)
         text(sl, Inches(0.6), Inches(6.95), Inches(10), Inches(0.4), f"{c['title']} · {c['period']}", 10, color=muted)
         text(sl, Inches(12.2), Inches(6.95), Inches(0.7), Inches(0.4), str(counter["n"]), 10, color=muted, align=PP_ALIGN.RIGHT)
         return sl
 
-    def ptable(sl, head, rows, y, widths):
-        shp = sl.shapes.add_table(len(rows) + 1, len(head), Inches(0.6), y, Inches(sum(widths)), Inches(0.45) * (len(rows) + 1))
+    def ptable(sl, head, rows, x, y, widths, size=12, colors=None):
+        shp = sl.shapes.add_table(len(rows) + 1, len(head), x, y, Inches(sum(widths)), Inches(0.38) * (len(rows) + 1))
         t = shp.table
         for i, w in enumerate(widths):
             t.columns[i].width = Inches(w)
@@ -350,98 +365,116 @@ def _pptx(c: dict, path: Path) -> None:
             for ci, v in enumerate(row):
                 cell = t.cell(ri, ci)
                 cell.text = str(v) or " "
+                cell.margin_top = cell.margin_bottom = Inches(0.04)
                 run = cell.text_frame.paragraphs[0].runs[0]
-                run.font.size, run.font.name, run.font.bold = Pt(13), DOC_FONT, ri == 0
-                run.font.color.rgb = white if ri == 0 else green if v == "완료" else amber if v in ("미착수", "진행 중", "지난 계획") else ink
+                run.font.size, run.font.name, run.font.bold = Pt(size), DOC_FONT, ri == 0
+                run.font.color.rgb = white if ri == 0 else (colors or {}).get(str(v), ink)
                 cell.fill.solid()
                 cell.fill.fore_color.rgb = navy if ri == 0 else (soft if ri % 2 == 0 else white)
 
-    def paged(title: str, head, rows, widths, y, lead=None, none="해당 내용이 없습니다."):
-        """표 한 장 (줄이 많으면 다음 장으로 나눠 "(계속)"). `lead(sl)` 은 첫 장 맨 위에 넣을 것(방향 줄)과 표 시작 높이를 정한다."""
-        for page, chunk in enumerate(_chunks(rows)):
-            sl = frame(title if page == 0 else f"{title} (계속)")
-            top = y
-            if page == 0 and lead:
-                top = lead(sl) or y
-            if chunk:
-                ptable(sl, head, chunk, top, widths)
-            else:
-                text(sl, Inches(0.6), top, Inches(12), Inches(0.6), none, 18, color=muted)
+    def progress(sl, x, y, w):
+        """계획 점검 결과 막대 (완료·진행 중·미착수·취소·점검 안 함)."""
+        total = len(c["check_rows"])
+        if not total:
+            return
+        left = x
+        for code, fill in (("done", green), ("doing", amber), ("todo", red), ("dropped", gray), ("", line)):
+            cnt = c["tally"].get(code, 0)
+            if cnt:
+                part = int(w * cnt / total)
+                rect(sl, MSO_SHAPE.RECTANGLE, left, y, part, Inches(0.16), fill)
+                left += part
 
-    # 1 표지
-    sl = prs.slides.add_slide(blank)
-    counter["n"] += 1
-    rect(sl, MSO_SHAPE.RECTANGLE, 0, 0, W, H, navy)
-    text(sl, Inches(0.9), Inches(2.4), Inches(11), Inches(1.2), c["title"], 48, True, white)
-    text(sl, Inches(0.9), Inches(3.6), Inches(11), Inches(0.6), c["period"], 22, False, P(0xDB, 0xE4, 0xFF))
-    text(sl, Inches(0.9), Inches(5.6), Inches(11), Inches(0.5), (f"작성 {c['author']} · " if c["author"] else "") + "솔박스 기록 기준", 14, False, P(0xC7, 0xD2, 0xFE))
+    results = {"완료": green, "진행 중": amber, "미착수": red, "계획": navy, "계획 외": violet}
 
-    # 2 한눈에
-    sl = frame(f"{this} 한눈에")
-    for i, (name, value, tail) in enumerate(c["kpis"]):
-        x, y = Inches(0.6 + (i % 4) * 3.05), Inches(1.6 + (i // 4) * 2.4)
-        card = rect(sl, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, Inches(2.85), Inches(2.1), soft, line)
+    # 1 요약 (표지 없이 제목 띠 + 결론 + 숫자 4개 + 계획 달성 막대)
+    sl = frame(f"{c['title']} — {this} 요약")
+    text(sl, Inches(0.6), Inches(1.0), Inches(12), Inches(0.4), c["period"] + (f" · 작성 {c['author']}" if c["author"] else ""), 13, color=muted)
+    head = c["headline"][:SLIDE_HEADLINE] + ([f"외 {len(c['headline']) - SLIDE_HEADLINE}건은 HTML·워드 보고서에 있습니다."] if len(c["headline"]) > SLIDE_HEADLINE else [])
+    box_h = min(2.3, 0.35 + 0.42 * len(head))  # 결론 줄 수만큼 (최대 6줄)
+    box = rect(sl, MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.6), Inches(1.45), Inches(12.1), Inches(box_h), soft)
+    box.adjustments[0] = 0.06
+    text(sl, Inches(0.85), Inches(1.58), Inches(11.6), Inches(box_h - 0.15), ["■ " + _cut(s, 90) for s in head], 15, gap=4)
+    y0 = 1.45 + box_h + 0.3
+    for i, (label, value, sub, tone) in enumerate(c["top"]):
+        x = Inches(0.6 + i * 3.05)
+        card = rect(sl, MSO_SHAPE.ROUNDED_RECTANGLE, x, Inches(y0), Inches(2.9), Inches(1.75), white, line)
         card.adjustments[0] = 0.08
-        text(sl, x + Inches(0.25), y + Inches(0.25), Inches(2.4), Inches(1), value, 44, True, amber if tail == "지연" else navy)
-        text(sl, x + Inches(0.25), y + Inches(1.3), Inches(2.5), Inches(0.5), name + (f"  {tail}" if tail else ""), 15, color=muted)
+        text(sl, x + Inches(0.2), Inches(y0 + 0.1), Inches(2.6), Inches(0.8), value, 36, True, tones.get(tone, navy))
+        text(sl, x + Inches(0.2), Inches(y0 + 0.9), Inches(2.6), Inches(0.4), label, 14, True, ink)
+        text(sl, x + Inches(0.2), Inches(y0 + 1.25), Inches(2.6), Inches(0.4), sub, 11, color=muted)
+    y1 = y0 + 2.05
+    if c["check_rows"]:
+        text(sl, Inches(0.6), Inches(y1), Inches(4), Inches(0.35), f"{last} 계획 달성 {c['tally']['done']}/{len(c['check_rows'])}", 12, True, ink)
+        progress(sl, Inches(3.1), Inches(y1 + 0.1), Inches(9.6))
+    if c["others"]:
+        text(sl, Inches(0.6), Inches(y1 + 0.45), Inches(12), Inches(0.4), "그 밖의 숫자: " + c["others"], 11, color=muted)
 
-    # 3 주요 성과 + 영업기회 (표가 길면 나머지는 다음 장)
-    first, rest = c["opps"][:FIRST_OPPS_ROWS], c["opps"][FIRST_OPPS_ROWS:]
-    sl = frame("주요 성과")
-    shown = c["summary"][:SUMMARY_CAP]
-    bullets = ["■ " + s for s in shown] + ([f"외 {len(c['summary']) - SUMMARY_CAP}건"] if len(c["summary"]) > SUMMARY_CAP else [])
-    text(sl, Inches(0.6), Inches(1.3), Inches(12), Inches(SUMMARY_BOX_H), bullets or ["작성된 요약 글이 없습니다."], SUMMARY_SIZE, color=ink if bullets else muted, gap=SUMMARY_GAP)
-    text(sl, Inches(0.6), Inches(4.0), Inches(12), Inches(0.5), "영업기회 단계 변화", 18, True, navy)
-    if first:
-        ptable(sl, ["영업기회", "고객", "변화"], first, Inches(4.5), [5.0, 3.0, 4.1])
+    # 2 계획 대비 실적
+    sl = frame(_check_title(c))
+    rows = c["check_rows"]
+    if rows:
+        progress(sl, Inches(0.6), Inches(1.15), Inches(12.1))
+        lead = " ".join(c["notes"]["check"])
+        text(sl, Inches(0.6), Inches(1.35), Inches(12), Inches(0.5), _cut(lead, 120), 12, color=muted)
+        shown = rows[:SLIDE_CHECK_ROWS]
+        ptable(sl, ["계획", "담당", "결과", "실제로 한 일"],
+               [(_cut(r["task"], 40), r["owner"] or "–", r["result_label"], _cut(_did_text(r), 80)) for r in shown],
+               Inches(0.6), Inches(1.9), [4.0, 1.3, 1.2, 5.6], colors=results)
+        if len(rows) > SLIDE_CHECK_ROWS:
+            text(sl, Inches(0.6), Inches(6.5), Inches(12), Inches(0.4), f"외 {len(rows) - SLIDE_CHECK_ROWS}건은 HTML·워드 보고서에 있습니다.", 11, color=muted)
     else:
-        text(sl, Inches(0.6), Inches(4.5), Inches(12), Inches(0.6), "단계가 바뀌거나 새로 생긴 영업기회가 없습니다.", 16, color=muted)
-    for chunk in _chunks(rest) if rest else []:
-        sl = frame("영업기회 단계 변화 (계속)")
-        ptable(sl, ["영업기회", "고객", "변화"], chunk, Inches(1.6), [5.0, 3.0, 4.1])
+        text(sl, Inches(0.6), Inches(1.6), Inches(12), Inches(0.6), f"점검할 {last} 계획이 없습니다.", 18, color=muted)
 
-    # 4 활동 기록 정리 (정리 줄은 줄여서, 많으면 앞에서부터 ACTIVITY_SLIDE_CAP 건)
-    act_rows, act_more = _activity_rows(c, ACTIVITY_SLIDE_CAP, BRIEF_SLIDE_CHARS)
-    act_pages = [act_rows[i:i + ACTIVITY_SLIDE_ROWS] for i in range(0, len(act_rows), ACTIVITY_SLIDE_ROWS)] or [[]]
-    for page, chunk in enumerate(act_pages):
-        sl = frame("활동 기록 정리" if page == 0 else "활동 기록 정리 (계속)")
-        lead = " ".join(c["notes"].get("activities") or []) if page == 0 else ""
-        text(sl, Inches(0.6), Inches(1.3), Inches(12), Inches(0.7), lead or _activity_lead(c), 14, color=muted)
-        if chunk:
-            ptable(sl, ["날짜", "종류", "고객", "활동과 정리"], chunk, Inches(2.0), [1.0, 1.0, 2.2, 7.9])
-        else:
-            text(sl, Inches(0.6), Inches(2.0), Inches(12), Inches(0.6), "이 기간의 활동 기록이 없습니다.", 18, color=muted)
-        if act_more and page == len(act_pages) - 1:
-            text(sl, Inches(0.6), Inches(6.4), Inches(12), Inches(0.4), f"외 {act_more}건은 워드·MD 보고서와 솔박스 활동 기록에서 볼 수 있습니다.", 12, color=muted)
+    # 3 있었던 일 (영역 네 칸)
+    sl = frame(_events_title(c))
+    areas = c["areas"][:SLIDE_AREAS]
+    for i, a in enumerate(areas):
+        x, y = Inches(0.6 + (i % 2) * 6.15), Inches(1.15 + (i // 2) * 2.75)
+        rect(sl, MSO_SHAPE.RECTANGLE, x, y, Inches(5.95), Inches(2.6), white, line)
+        rect(sl, MSO_SHAPE.RECTANGLE, x, y, Inches(5.95), Inches(0.42), soft)
+        text(sl, x + Inches(0.12), y + Inches(0.04), Inches(5.7), Inches(0.4), ((a["title"], True, ink), ("   " + _cut(a["summary"], 56 - len(a["title"]) * 2), False, muted)), 12.5)
+        lines = []
+        for day, main, sub, change, tag in a["rows"][:SLIDE_AREA_ROWS]:
+            parts = [(f"{day or '–'}  ", False, muted), (_cut(main, 34), True, ink), (f"  {_cut(change, 18)}" if change else "", False, muted)]
+            if c["tagging"] and tag:
+                parts.append((f"  [{TAG_LABELS[tag]}]", True, navy if tag == "plan" else violet))
+            lines.append(tuple(parts))
+        rest = a["total"] - min(a["total"], SLIDE_AREA_ROWS)
+        if rest:
+            lines.append(((f"외 {rest}건", False, muted),))
+        text(sl, x + Inches(0.12), y + Inches(0.5), Inches(5.7), Inches(2.05), lines, 12, gap=3)
+    tail = [f"{a['title']} {a['summary']}" for a in c["areas"][SLIDE_AREAS:]] + ([f"변화 없음: {', '.join(c['quiet'])}"] if c["quiet"] else [])
+    if not c["areas"]:
+        text(sl, Inches(0.6), Inches(1.6), Inches(12), Inches(0.6), "이 기간에 남은 기록이 없습니다.", 18, color=muted)
+    elif tail:
+        text(sl, Inches(0.6), Inches(6.6), Inches(12), Inches(0.35), _cut(" · ".join(tail), 150), 11, color=muted)
 
-    # 5 지난 계획 점검
-    paged(f"{last} 계획 점검 — 완료 {c['done_count']}/{len(c['check'])}", ["계획", "담당", "결과", "메모"], c["check"], [5.2, 1.6, 1.6, 3.7], Inches(1.6), none="점검할 지난 계획이 없습니다.")
-
-    # 6 다음 계획
-    def direction(sl):
-        if c["direction"]:
-            text(sl, Inches(0.6), Inches(1.35), Inches(12), Inches(0.5), "방향  " + c["direction"], 16, True, navy)
-            return Inches(2.0)
-        return Inches(1.6)
-
-    paged(f"{nxt} 계획 ({c['next_period']})", ["할 일", "담당", "기한", "비고"], c["plan"], [6.4, 1.7, 1.5, 2.5], Inches(2.0), lead=direction, none="다음 계획 항목이 없습니다.")
-
-    # 7 이슈·건의
-    pages = _chunks(c["issues"], 7)
-    for page, chunk in enumerate(pages):
-        sl = frame("이슈·건의" if page == 0 else "이슈·건의 (계속)")
-        text(sl, Inches(0.6), Inches(1.6), Inches(12), Inches(4), ["■ " + s for s in chunk] or ["적어 둔 이슈·건의가 없습니다."], 20, color=ink if chunk else muted)
-
-    # 8 사업 방향·과제 (AI 코워크 ①)
-    if _has_workspace(c):
-        ws = c["workspace"]
-        paged(f"{WORKSPACE_TITLE} — 사업 방향", ["방향", "상태", "과제", "비고"], ws["strategies"], [5.0, 1.8, 2.8, 2.5], Inches(1.6), none="합의된 사업 방향이 없습니다.")
-        paged(f"{WORKSPACE_TITLE} — 열린 이슈", ["이슈", "상태", "담당"], ws["issues"], [7.5, 2.1, 2.5], Inches(1.6), none="열린 이슈가 없습니다.")
-        if ws.get("align_checked") or ws.get("align_unchecked"):
-            paged(f"{WORKSPACE_TITLE} — 방향과의 정렬", ["방향 밖으로 본 기록", "종류", "이유"], ws.get("misaligned") or [], [4.0, 1.6, 6.5], Inches(2.1),
-                  lead=lambda sl: text(sl, Inches(0.6), Inches(1.35), Inches(12), Inches(0.6), ALIGN_LEAD.format(**ws), 14, color=muted) or Inches(2.1),
-                  none="방향 밖으로 본 기록이 없습니다.")
-        paged(f"{WORKSPACE_TITLE} — 과제 진행", ["과제", "종류", "상태 변화", "진행 메모"], ws["initiatives"], [4.0, 1.3, 2.6, 4.2], Inches(1.6), none="이번 기간에 움직인 과제가 없습니다.")
+    # 4 이슈·요청 + 다음 계획
+    sl = frame(f"이슈 · {nxt} 계획")
+    text(sl, Inches(0.6), Inches(1.1), Inches(5.6), Inches(0.4), "이슈 · 요청", 16, True, navy)
+    cards = c["issue_cards"][:SLIDE_ISSUES]
+    for i, (tone, title, body) in enumerate(cards):
+        y = Inches(1.6 + i * 0.85)
+        rect(sl, MSO_SHAPE.RECTANGLE, Inches(0.6), y, Inches(0.06), Inches(0.72), tones.get(tone, muted))
+        text(sl, Inches(0.78), y - Inches(0.02), Inches(5.3), Inches(0.8), [((_cut(title, 40), True, ink),), ((_cut(body, 60), False, muted),)], 12, gap=1)
+    if len(c["issue_cards"]) > SLIDE_ISSUES:
+        text(sl, Inches(0.6), Inches(6.55), Inches(5.6), Inches(0.35), f"외 {len(c['issue_cards']) - SLIDE_ISSUES}건", 11, color=muted)
+    if not cards:
+        text(sl, Inches(0.6), Inches(1.6), Inches(5.6), Inches(0.6), "기한 지난 후속 조치와 열린 이슈가 없습니다.", 14, color=muted)
+    text(sl, Inches(6.75), Inches(1.1), Inches(6), Inches(0.4), _plan_title(c), 16, True, navy)
+    top = Inches(1.6)
+    if c["direction"]:
+        text(sl, Inches(6.75), top, Inches(6), Inches(0.5), ((("방향  ", True, navy), (_cut(c["direction"], 60), True, ink))), 13)
+        top = Inches(2.1)
+    plan = c["plan"][:SLIDE_PLAN_ROWS]
+    if plan:
+        ptable(sl, ["할 일", "담당", "기한"], [(_cut(t, 34) + (" (넘어옴)" if mark else ""), o or "–", d or "–") for t, o, d, mark in plan],
+               Inches(6.75), top, [3.9, 1.2, 0.95], size=11.5)
+        if len(c["plan"]) > SLIDE_PLAN_ROWS:
+            text(sl, Inches(6.75), Inches(6.55), Inches(6), Inches(0.35), f"외 {len(c['plan']) - SLIDE_PLAN_ROWS}건", 11, color=muted)
+    else:
+        text(sl, Inches(6.75), top, Inches(6), Inches(0.6), "다음 계획 항목이 없습니다.", 14, color=muted)
 
     prs.save(str(path))
 
@@ -449,7 +482,7 @@ def _pptx(c: dict, path: Path) -> None:
 # ---- 공통 ----
 
 def write(content: dict, fmt: str, out_dir: Path, stem: str) -> Path:
-    """`fmt`(pptx / docx / md) 파일을 `out_dir/<stem>.<fmt>` 로 쓴다 (.part 에 쓴 뒤 바꿔치기). 형식이 목록 밖이면 ValueError."""
+    """`fmt`(html / pptx / docx / md) 파일을 `out_dir/<stem>.<fmt>` 로 쓴다 (.part 에 쓴 뒤 바꿔치기). 형식이 목록 밖이면 ValueError."""
     if fmt not in FORMATS:
         raise ValueError(f"알 수 없는 파일 형식: {fmt}")
     from app.deck import replace_retry
@@ -461,6 +494,8 @@ def write(content: dict, fmt: str, out_dir: Path, stem: str) -> Path:
     try:
         if fmt == "md":
             part.write_text(_md(content), encoding="utf-8")
+        elif fmt == "html":
+            part.write_text(_html(content), encoding="utf-8")
         elif fmt == "docx":
             _docx(content, part)
         else:
