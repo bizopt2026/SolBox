@@ -141,7 +141,7 @@ def test_status_fragment(user_client, db):
     j.status = "running"
     db.commit()
     r = user_client.get(f"/jobs/{j.id}/status")
-    assert "AI가 작성 중이에요" in r.text and "hx-get" in r.text
+    assert "AI 가 작성 중이에요" in r.text and "hx-get" in r.text
     j.status = "done"
     db.commit()
     r = user_client.get(f"/jobs/{j.id}/status")

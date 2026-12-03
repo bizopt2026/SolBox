@@ -54,7 +54,7 @@ def test_activity_summary_shows_key_facts(app, user_client, db, settings):
     assert "한빛병원 통화" in head and re.search(r"(2026년 )?11월 17일", head) and "고객 태핑" in head  # 날짜는 화면의 한 가지 모양
     assert "후속 조치 0" in head and "고객 니즈 0" in head
     assert "한빛병원" in head and "AI 공조 최적제어" in head  # 연결된 이름 칩
-    assert "미등록 후보: 스마트 조명 제어" in head and "새로 등록:" not in head  # AI가 제안했지만 아직 체크하지 않은 이름
+    assert "미등록 후보: 스마트 조명 제어" in head and "새로 등록:" not in head  # AI 가 제안했지만 아직 체크하지 않은 이름
     assert "전력비 문의" in head  # 정리본 앞부분 (글자만)
     assert "<textarea" not in head and "<input" not in head.replace('name="skip_act1"', "").replace("<input type=\"checkbox\"", "")
 
@@ -77,7 +77,7 @@ def test_new_name_inputs_nested_closed(app, user_client, db, settings):
     assert re.match(r'<details class="plan-newnames"\s*>', nested) and "새 이름 직접 추가" in nested
     assert 'name="act1__new_solutions" placeholder' in nested
     assert nested.index("</details>") > nested.index('name="act1__new_partners"')  # 세 칸 모두 안에 있다
-    # AI가 제안한 이름의 체크 칸은 고치기 안에 그대로 있다
+    # AI 가 제안한 이름의 체크 칸은 고치기 안에 그대로 있다
     assert 'name="act1__new_solutions" value="스마트 조명 제어"> 스마트' in edit  # 체크 전
 
 

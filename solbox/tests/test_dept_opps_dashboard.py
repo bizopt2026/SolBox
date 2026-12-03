@@ -1,4 +1,4 @@
-"""사업부 영업기회 대시보드: 숫자·먼저 볼 건·링크 일관성."""
+"""본부 영업기회 대시보드: 숫자·먼저 볼 건·링크 일관성."""
 import re
 from datetime import date, datetime, timedelta
 from urllib.parse import parse_qsl, urlsplit
@@ -163,5 +163,5 @@ def test_dashboard_query_count_constant(user_client, db, app):
 
 def test_empty_state(user_client, admin_client):
     r = user_client.get("/dept-opportunities")
-    assert r.status_code == 200 and "아직 가져온 사업부 영업기회가 없어요" in r.text and 'href="/dept-opportunities/import"' not in r.text
+    assert r.status_code == 200 and "아직 가져온 본부 영업기회가 없어요" in r.text and 'href="/dept-opportunities/import"' not in r.text
     assert 'href="/dept-opportunities/import"' in admin_client.get("/dept-opportunities").text

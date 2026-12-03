@@ -274,7 +274,7 @@ def apply_activity_fields(
         setattr(a, rel, pick(db, model, ids[t]))
     if opportunity_ids is not None:  # 활동 기록 화면에서만 직접 고른다 (None 이면 올리기 저장처럼 손대지 않는다)
         a.opportunities = pick(db, Opportunity, opportunity_ids)
-    if dept_opportunity_ids is not None:  # 사업부 영업기회도 같다 (AI 정리·올리기는 이 연결을 만들지 않는다)
+    if dept_opportunity_ids is not None:  # 본부 영업기회도 같다 (AI 정리·올리기는 이 연결을 만들지 않는다)
         a.dept_opportunities = pick(db, DeptOpportunity, dept_opportunity_ids)
     for rel, names in (("solutions", new_solutions), ("customers", new_customers), ("partners", new_partners)):
         current = getattr(a, rel)

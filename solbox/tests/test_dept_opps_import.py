@@ -1,4 +1,4 @@
-"""사업부 영업기회 엑셀 읽기·맞추기."""
+"""본부 영업기회 엑셀 읽기·맞추기."""
 from datetime import date, datetime, timedelta
 
 import pytest

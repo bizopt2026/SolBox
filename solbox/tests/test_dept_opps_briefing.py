@@ -1,4 +1,4 @@
-"""사업부 영업기회 AI ③ 가져오기 뒤 자동 브리핑 (`dept_opp_briefing`)."""
+"""본부 영업기회 AI ③ 가져오기 뒤 자동 브리핑 (`dept_opp_briefing`)."""
 import json
 import re
 from datetime import datetime

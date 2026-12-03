@@ -117,7 +117,7 @@ def _load_slide(db, user, p):
 
 
 def _load_dept_suggestion(db, user, p):
-    """사업부 영업기회의 AI 추천 초안 한 항목 (보이는 항목만: 솔루션이 지워졌거나 보류면 없는 것으로 본다)."""
+    """본부 영업기회의 AI 추천 초안 한 항목 (보이는 항목만: 솔루션이 지워졌거나 보류면 없는 것으로 본다)."""
     from app import dept_opps
 
     d = get_or_404(db, DeptOpportunity, _num(p["obj_id"]))

@@ -376,7 +376,7 @@ class Opportunity(Stamped, Base):
 
 
 class DeptOpportunity(Stamped, Base):
-    """사업부 영업기회: 사업부서가 SAP 로 관리하는 남의 건 (주간 엑셀로 맞춘다). TF 영업기회(`Opportunity`)와 섞지 않는다.
+    """본부 영업기회: 사업부서가 SAP 로 관리하는 남의 건 (주간 엑셀로 맞춘다). TF 영업기회(`Opportunity`)와 섞지 않는다.
     솔박스가 더하는 것은 업셀링 후보 솔루션·활동 기록 연결·메모·검토 상태뿐이다."""
 
     __tablename__ = "dept_opportunities"
@@ -417,7 +417,7 @@ class DeptOpportunity(Stamped, Base):
 
 
 class DeptOppSolution(Base):
-    """업셀링 후보 (R56): 사업부 영업기회에 붙일 우리 솔루션과 이유 한 줄. source 는 ai / manual 같은 만든 곳 글."""
+    """업셀링 후보 (R56): 본부 영업기회에 붙일 우리 솔루션과 이유 한 줄. source 는 ai / manual 같은 만든 곳 글."""
 
     __tablename__ = "dept_opportunity_solutions"
 
@@ -582,7 +582,7 @@ class Solution(Stamped, Origin, Base):
     opportunities: Mapped[list[Opportunity]] = relationship(secondary=opportunity_solutions, back_populates="solutions")
     dept_candidates: Mapped[list[DeptOppSolution]] = relationship(
         back_populates="solution", cascade="all, delete-orphan", passive_deletes=True,
-    )  # 이 솔루션을 업셀링 후보로 붙인 사업부 영업기회 줄 (R56)
+    )  # 이 솔루션을 업셀링 후보로 붙인 본부 영업기회 줄 (R56)
 
 
 class SolutionField(Base):

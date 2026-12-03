@@ -81,7 +81,7 @@ def link_counts(db: Session, kind: str, obj) -> list[tuple[str, str, int]]:
     return [
         ("프로젝트", "R2", cnt(Project, Project.customer_id == i)),
         ("영업기회", "R27", cnt(Opportunity, Opportunity.customer_id == i)),
-        ("사업부 영업기회", "R58", cnt(DeptOpportunity, DeptOpportunity.customer_id == i)),
+        ("본부 영업기회", "R58", cnt(DeptOpportunity, DeptOpportunity.customer_id == i)),
         ("제안 건", "R12", cnt(Proposal, Proposal.customer_id == i)),
         ("다수 고객 제안에 붙인 고객", "R34", n(select(func.count()).select_from(proposal_customers).where(proposal_customers.c.customer_id == i))),
         ("활동 기록", "R5", n(select(func.count()).select_from(activity_customers).where(activity_customers.c.customer_id == i))),
@@ -314,7 +314,7 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
         for o in list(absorb.opportunities):
             o.customer = keep
         for d in list(db.scalars(select(DeptOpportunity).where(DeptOpportunity.customer_id == absorb.id))):
-            d.customer = keep  # 사업부 영업기회의 고객 연결 (R58)
+            d.customer = keep  # 본부 영업기회의 고객 연결 (R58)
         for p in list(absorb.proposals):
             p.customer = keep
         for p in list(absorb.group_proposals):

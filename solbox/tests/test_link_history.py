@@ -18,7 +18,7 @@ def test_every_link_relation_is_tracked():
     from app.models import Base
 
     seen = {p.secondary.name for m in Base.registry.mappers for p in m.relationships if p.secondary is not None}
-    assoc = {t for t, cols in link_history.ASSOC_COLUMNS.items() if len(cols) == 2}  # 줄 객체로 매핑된 연결 표 (R56 사업부 영업기회 후보)
+    assoc = {t for t, cols in link_history.ASSOC_COLUMNS.items() if len(cols) == 2}  # 줄 객체로 매핑된 연결 표 (R56 본부 영업기회 후보)
     assert links <= seen | assoc, "연결 표마다 ORM 관계(또는 줄 객체)가 있어야 바뀜을 볼 수 있다"
     assert assoc == {"dept_opportunity_solutions"}
     for table in assoc:  # 줄 객체의 두 키 칸이 가리키는 유형 = 그 관계의 양쪽 유형
@@ -157,7 +157,7 @@ def test_fk_link_shows_on_both_detail_pages(user_client, db):
     assert "첫 고객" in card and "둘째 고객" in card
 
 
-# ---- 사업부 영업기회 (main 병합 2026-12-02): 후보 줄(R56, 줄 객체)·활동 기록(R57)·고객(R58) ----
+# ---- 본부 영업기회 (main 병합 2026-12-02): 후보 줄(R56, 줄 객체)·활동 기록(R57)·고객(R58) ----
 
 def test_dept_opportunity_candidate_activity_and_customer_links_are_recorded(db):
     from app.models import DeptOppSolution, DeptOpportunity
@@ -186,7 +186,7 @@ def test_dept_opportunity_candidate_activity_and_customer_links_are_recorded(db)
     d.candidates.append(DeptOppSolution(solution_id=s2.id, reason="", source="manual")); db.commit()
     assert len(_rows(db)) == 8
     assert len(d.candidates) == 1 and len(s2.dept_candidates) == 1
-    db.delete(d); db.commit()  # 사업부 영업기회를 지워 함께 사라진 후보 줄(읽어 둔 것)도 연결 이력이 아니다
+    db.delete(d); db.commit()  # 본부 영업기회를 지워 함께 사라진 후보 줄(읽어 둔 것)도 연결 이력이 아니다
     assert len(_rows(db)) == 8
 
 
@@ -200,4 +200,4 @@ def test_solution_detail_link_history_shows_dept_candidate_added(user_client, db
     db.commit()
     assert _rows(db) == [("R56", "dept_opportunity", d.id, "solution", s.id, "added")]
     card = user_client.get(f"/solutions/{s.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
-    assert "사업부 영업기회" in card and "사업부 공조 건" in card and f'href="/dept-opportunities/{d.id}"' in card and "이음" in card
+    assert "본부 영업기회" in card and "사업부 공조 건" in card and f'href="/dept-opportunities/{d.id}"' in card and "이음" in card

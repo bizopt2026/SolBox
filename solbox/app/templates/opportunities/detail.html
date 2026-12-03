@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, props_card, opportunity_badge, stage_stepper, meta_card, bt_badges, ai_attrs, ai_note %}
+{% from "_macros.html" import detail_head, props_card, opportunity_badge, stage_stepper, meta_card, bt_badges, ai_attrs, ai_note, ai_off_line %}
 {% from "_related.html" import related_card, main_cards %}
 {% block title %}{{ opp.name }}{% endblock %}
 {% block content %}
@@ -42,6 +42,7 @@
     </section>
     {% endif %}
     {{ main_cards(main) }}
+    {% set _aigb = ai_gate() %}{% if _aigb and _aigb.blocked and not insight and not ai_job and opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}{{ ai_off_line(_aigb, "브리핑") }}{% endif %}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {% if history %}
@@ -54,7 +55,7 @@
     {% endif %}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} · {{ _aig.text }}{% endif %}</summary>{# AI 가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
+    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI 가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
     {% set al, al_obj = alignment_view(opp), opp %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj, compact = "opportunity", opp, true %}{% include "cowork/_panel.html" %}

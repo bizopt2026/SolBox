@@ -144,7 +144,7 @@ def job_link(session_factory, job) -> str | None:
 
 
 def _dept_search_view(db, solution) -> dict:
-    """솔루션 상세 "AI 가 찾은 사업부 건" 카드의 재료: 그 솔루션의 초안들(건·항목)과 진행 중인 역방향 작업·대기 순서."""
+    """솔루션 상세 "AI 가 찾은 본부 건" 카드의 재료: 그 솔루션의 초안들(건·항목)과 진행 중인 역방향 작업·대기 순서."""
     from app import dept_opps, money
     from app.ai.queue import queue_position
 
@@ -520,7 +520,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
-    app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI 가 찾은 사업부 건" 카드
+    app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI 가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
     app.state.templates.env.filters["first_line"] = ui.first_line

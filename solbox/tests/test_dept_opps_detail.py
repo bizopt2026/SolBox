@@ -1,4 +1,4 @@
-"""사업부 영업기회 상세·수정·업셀링 후보·고객 안내·활동 기록 연결."""
+"""본부 영업기회 상세·수정·업셀링 후보·고객 안내·활동 기록 연결."""
 import re
 from datetime import date, datetime
 
@@ -126,7 +126,7 @@ def test_customer_hint(user_client, db):
     assert f'href="/customers/{hanbit.id}"' in hist and "이음" in hist
     assert page.replace(hist, "").count(f'href="/customers/{hanbit.id}"') == 1  # 검토 카드에만 (연결된 것에 다시 나오지 않는다)
     cust = user_client.get(f"/customers/{hanbit.id}").text
-    assert f'href="/dept-opportunities/{d.id}"' in cust and "사업부 영업기회" in cust
+    assert f'href="/dept-opportunities/{d.id}"' in cust and "본부 영업기회" in cust
     # 빈 값은 연결을 푼다
     user_client.post(f"/dept-opportunities/{d.id}/customer", data={"customer_id": ""}, follow_redirects=False)
     db.expire_all()
@@ -192,5 +192,5 @@ def test_solution_detail_shows_dept_candidates(user_client, db):
     db.add_all([DeptOppSolution(dept_opportunity_id=won.id, solution_id=s.id), DeptOppSolution(dept_opportunity_id=d.id, solution_id=s.id)])
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "업셀링 후보 사업부 영업기회" in page
+    assert "업셀링 후보 본부 영업기회" in page
     assert page.index(f'href="/dept-opportunities/{d.id}"') < page.index(f'href="/dept-opportunities/{won.id}"')  # 진행 중인 것 먼저

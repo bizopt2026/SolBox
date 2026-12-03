@@ -511,7 +511,7 @@ def test_status_fragment_shows_progress_and_hint(app, user_client, db, settings,
     audio.read_status, audio.progress = "ok", 100
     db.commit()
     text = user_client.get(f"/intake/{it.id}/status").text
-    assert "AI가 파일을 정리하고 있어요" in text and "음성 받아쓰는 중" not in text
+    assert "AI 가 파일을 정리하고 있어요" in text and "음성 받아쓰는 중" not in text
 
 
 def test_status_fragment_unchanged_for_non_audio(app, user_client, db, settings):

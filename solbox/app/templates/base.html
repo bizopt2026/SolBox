@@ -28,7 +28,7 @@
       {% endfor %}{% endset %}
     {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>
-      <summary class="navg-title">{{ g.label }}</summary>{{ links }}
+      <summary class="navg-title">{{ g.label }} <span class="navg-n" aria-label="메뉴 {{ g.items | length }}개">{{ g.items | length }}</span></summary>{{ links }}{# 펼치는 묶음임을 보이게: 꺾쇠·항목 수 (5차 F8) #}
     </details></nav>
     {% else %}
     <nav class="navg" data-group="{{ g.code }}" aria-label="{{ g.label }}">
@@ -97,7 +97,7 @@
   <main id="main" class="page" tabindex="-1">
 {% if user and user.role == "admin" %}{% set cc = code_changed_on_disk() %}{% if cc %}<div class="flash error" role="alert"><span class="flash-text">서버 폴더의 코드가 바뀌었지만 서버는 아직 옛 코드({{ cc.running }})로 돌고 있어요 (폴더: {{ cc.disk }}). 서버를 다시 시작해야 새 기능이 적용되고 화면 오류가 나지 않아요. <a href="/admin/system">시스템 화면</a></span></div>{% endif %}{% endif %}
 {% if flash %}<div class="flash {{ flash.tone }}" data-flash role="{{ 'alert' if flash.tone == 'error' else 'status' }}"><span class="flash-text">{{ flash.text }}</span><a class="flash-x" href="{{ flash.dismiss }}" aria-label="알림 닫기">닫기</a></div>{% endif %}
-{% if user and cur in ont.NAV_SCOPES and path in ("/opportunities", "/dept-opportunities", "/dept-opportunities/list", "/dept-opportunities/themes", "/bms", "/bm-lab") %}{% from "_macros.html" import scope_tabs %}{{ scope_tabs(cur, path.strip("/").split("/")[0]) }}{% endif %}{# 메뉴 하나가 품은 두 화면 사이 전환 (4차 개선 메뉴 정리) #}
+{% if user and cur in ont.NAV_SCOPES and path in ("/opportunities", "/opportunities/analysis", "/dept-opportunities", "/dept-opportunities/list", "/dept-opportunities/themes", "/bms", "/bm-lab") %}{% from "_macros.html" import scope_tabs %}{{ scope_tabs(cur, path.strip("/").split("/")[0]) }}{% endif %}{# 메뉴 하나가 품은 두 화면 사이 전환 (4차 개선 메뉴 정리) #}
 {% block content %}{% endblock %}
   </main>
 </div>

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, seg, opportunity_badge, ai_attrs, ai_note %}
+{% from "_macros.html" import page_header, seg, opportunity_badge, ai_attrs, ai_note, ai_off_line %}
 {% block title %}{{ ont.label("opportunity") }} 분석{% endblock %}
 {% block content %}
 {% macro pct(v) %}{% if v is none %}–{% else %}{{ (v * 100) | round | int }}%{% endif %}{% endmacro %}
 {% macro days(v) %}{% if v is none %}–{% else %}{{ v | round | int }}일{% endif %}{% endmacro %}
 {% set s = stats %}
-{{ page_header(ont.label("opportunity") ~ " 분석", crumbs=ui.crumbs("opportunity", none, none, "분석"),
-               sub=s.period_label ~ " (" ~ kdate(s.range[0]) ~ " ~ " ~ kdate(s.range[1]) ~ ") · " ~ team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") }}
+{% set analysis = true %}{% call page_header(ont.label("opportunity") ~ " 분석", crumbs=ui.crumbs("opportunity", none, none, "분석"),
+               sub=s.period_label ~ " (" ~ kdate(s.range[0]) ~ " ~ " ~ kdate(s.range[1]) ~ ") · " ~ team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") %}{% include "opportunities/_viewbar.html" %}{% endcall %}
 <div class="tools analysis-tools">{{ seg(period_tabs, "기간") }}{{ seg(team_tabs, "팀") }}</div>
 {% set _empty = not (s.tiles.won + s.tiles.lost) and not (s.stages | selectattr("n") | list) %}
 {% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율·단계 체류일·실패 사유가 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}
@@ -69,8 +69,8 @@
 {% endif %}
 
 {% endif %}{# 빈 화면이어도 AI 해석 칸은 남긴다 #}
-{% set aig = ai_gate() %}
-<section class="card insight-card" id="pipeline-ai" aria-labelledby="h-pai">
+{% set aig = ai_gate() %}{% set ai_off_only = aig and aig.blocked and not ai_done and not ai_job %}
+{% if not ai_off_only %}<section class="card insight-card" id="pipeline-ai" aria-labelledby="h-pai">
   <header class="card-head"><h2 id="h-pai">AI 해석 <span class="ai-tag">AI 초안</span></h2>
     <form method="post" action="/opportunities/analysis/ai" class="inline"><input type="hidden" name="period" value="{{ s.period }}"><input type="hidden" name="team" value="{{ team_raw }}">
       <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-pai") }}{% if ai_job %} disabled{% endif %}>{{ "다시 받기" if ai_done and not ai_done.failed_only else "AI 해석 받기" }}</button></form></header>
@@ -82,7 +82,7 @@
   {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
   {% for key, title in (("highlights", "주목할 점"), ("causes", "원인 추정"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
   {% elif not ai_job %}<p class="muted">위 숫자를 AI 가 읽고 주목할 점·원인 추정·권하는 행동을 정리해요. AI 는 이 화면의 숫자만 쓰고, 결과는 초안이에요.</p>{% endif %}
-</section>
+</section>{% endif %}
 
 <details class="card stat-defs"><summary>숫자는 이렇게 세요</summary>
   <ul>
@@ -95,4 +95,5 @@
     <li><b>팀</b>: 지금 담당의 팀.</li>
   </ul>
 </details>
+{% if ai_off_only %}{{ ai_off_line(aig, "AI 해석") }}{% endif %}
 {% endblock %}

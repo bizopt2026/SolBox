@@ -320,7 +320,7 @@ def test_list_filters_match_group_totals(admin_client, db, world):
         r = admin_client.get(f"{ontology.TYPES[list_type].list_url}?{param}={owner_obj.id}")
         assert r.status_code == 200
         assert _count_rows(r.text) == len(ids), (list_type, param, owner_obj.id)
-        if owner == "dept_opportunity" or list_type == "dept_opportunity":  # 사업부 영업기회 걸러 보기는 0 == 0 으로 지나가지 않게
+        if owner == "dept_opportunity" or list_type == "dept_opportunity":  # 본부 영업기회 걸러 보기는 0 == 0 으로 지나가지 않게
             assert ids, (list_type, param)
 
 

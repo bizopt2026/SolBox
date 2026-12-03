@@ -82,7 +82,7 @@ MOVE = [
     "[TBD] 비용", "○○", "(○○)", "OOO", "담당자: ○○○", "비용: ○○원", "수치를 기재해 주세요.",
 ]
 KEEP = [
-    "AI가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력", "월간 운영 보고서를 제시", "기존 시스템의 한계를 보완",
+    "AI 가 회의록 초안을 작성", "부족한 현장 인력을 보완", "고객 데이터를 입력", "월간 운영 보고서를 제시", "기존 시스템의 한계를 보완",
     "계약서에 책임 범위를 명시", "○○시청 도입 사례", "구축 후 3개월간 개선 방안을 제시.", "단계별 로드맵 제시", "현장 사진을 삽입",
     "견적을 제시해요", "지금 바로 문의해 주세요", "반드시 지켜야 할 3가지 약속", "도입 효과를 확인할 수 있어요",
 ]
@@ -101,10 +101,10 @@ def test_ordinary_customer_facing_lines_stay(line):
 def test_clean_outline_keeps_ordinary_bullets_and_moves_markers(tmp_path):
     out = Outline.model_validate({"title": "제안", "slides": [
         {"kind": "cover", "title": "제안"},
-        {"kind": "bullets", "title": "기능", "bullets": ["AI가 회의록 초안을 작성", "부족한 현장 인력을 보완", "총액과 견적 유효기간을 함께 제시", "담당자: ○○○"]},
+        {"kind": "bullets", "title": "기능", "bullets": ["AI 가 회의록 초안을 작성", "부족한 현장 인력을 보완", "총액과 견적 유효기간을 함께 제시", "담당자: ○○○"]},
     ]})
     s = clean_outline(out, tmp_path)["slides"][1]
-    assert s["bullets"] == ["AI가 회의록 초안을 작성", "부족한 현장 인력을 보완"]
+    assert s["bullets"] == ["AI 가 회의록 초안을 작성", "부족한 현장 인력을 보완"]
     assert "총액과 견적 유효기간을 함께 제시" in s["needs_check"] and "담당자: ○○○" in s["needs_check"]
 
 

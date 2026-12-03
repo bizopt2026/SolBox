@@ -307,7 +307,7 @@ def test_ai_job_sends_names_only_and_validates_output(app, admin_client, db, set
         {"a": a.id, "b": b.id, "reason": "중복 쌍"}, {"a": a.id, "b": 999, "reason": "없는 번호"}, {"a": a.id, "b": a.id, "reason": "같은 번호"}]}))
     r = admin_client.post("/admin/duplicates/ai/partner", follow_redirects=False)
     assert r.status_code == 303 and "dup_ai_started" in r.headers["location"]
-    assert "AI 작업 처리기가 꺼져" in admin_client.get("/admin/duplicates").text  # 시험 서버는 처리기가 꺼져 있어 대기 줄이 안 움직인다는 안내
+    assert "AI 가 꺼져" in admin_client.get("/admin/duplicates").text  # 시험 서버는 처리기가 꺼져 있어 대기 줄이 안 움직인다는 안내
     admin_client.post("/admin/duplicates/ai/partner")  # 진행 중이면 새로 만들지 않는다
     assert db.query(AIJob).filter_by(kind="duplicate_names").count() == 1
     assert run_job(app, settings)

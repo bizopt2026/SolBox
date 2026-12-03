@@ -43,7 +43,7 @@ def test_u1_running_outline_shows_elapsed_and_hint(app, user_client, db, setting
     p = refining_proposal(db, settings)
     _outline_job(user_client, db, p, "running")
     sec = _section(user_client.get(f"/proposals/{p.id}").text, "outline")
-    assert "AI가 슬라이드 구성안을 만드는 중" in sec and "35초 경과" in sec and "보통 2분 안에 끝나요" in sec
+    assert "AI 가 슬라이드 구성안을 만드는 중" in sec and "35초 경과" in sec and "보통 2분 안에 끝나요" in sec
 
 
 def test_u1_regenerate_hides_form_and_shows_box(app, user_client, db, settings):

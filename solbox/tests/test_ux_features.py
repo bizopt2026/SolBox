@@ -388,7 +388,7 @@ def test_help_glossary_is_generated_from_the_ontology(user_client):
         assert t.label in gl and t.description, code
         assert re.sub(r"<[^>]+>", "", t.description).strip() in page.replace("&#39;", "'") or t.description.split(".")[0] in gl, code
     assert [ontology.TYPES[c].label for c in ontology.HELP_GLOSSARY] == [
-        "사업 방향", "과제", "솔루션", "파트너", "고객", "영업기회", "사업부 영업기회", "프로젝트", "BM", "활동 기록", "고객 니즈", "후속 조치", "제안 건", "올리기 묶음", "자료"]
+        "사업 방향", "과제", "솔루션", "파트너", "고객", "영업기회", "본부 영업기회", "프로젝트", "BM", "활동 기록", "고객 니즈", "후속 조치", "제안 건", "올리기 묶음", "자료"]
 
 
 def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
@@ -399,7 +399,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "BM"):
         assert label in flow
     how = page.split('class="howto"')[1]
-    for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회로 묶기", "제안서 만들기", "수주 후 프로젝트로 전환하기", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
+    for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회로 묶기", "제안서 만들기", "수주 후 프로젝트로 전환하기", "내 할 일 보기", "검색하기", "AI 가 응답하지 않을 때 확인할 것"):
         assert title in how
     # 안내가 가리키는 화면은 실제로 열린다
     for href in sorted(set(re.findall(r'href="(/[^"#]*)"', page))):

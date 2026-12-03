@@ -64,7 +64,7 @@ def prefill_from(db: Session, params) -> dict[str, list[int]]:
         n = parse_id(params.get(param))
         if n is not None and db.get(ontology.TYPES[code].model, n) is not None:
             out[code] = [n]
-    if "dept_opportunity" in out:  # 사업부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션, 이어진 고객이 있으면 그 고객도 (직접 준 값이 먼저)
+    if "dept_opportunity" in out:  # 본부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션, 이어진 고객이 있으면 그 고객도 (직접 준 값이 먼저)
         d = db.get(DeptOpportunity, out["dept_opportunity"][0])
         if len(d.candidates) == 1:
             out.setdefault("solution", [d.candidates[0].solution_id])
@@ -91,7 +91,7 @@ def prefill_chips(db: Session, selected: dict[str, list[int]]) -> list[dict]:
 
 
 def _dept_choices(db: Session, keep=()) -> list[SimpleNamespace]:
-    """활동 기록에 이을 사업부 영업기회: 최근 엑셀에 있는 영업중 건 + 이미 고른 건 (몇백 건이라 끝난 건은 고른 것만). 발주처를 뒤에 붙인다."""
+    """활동 기록에 이을 본부 영업기회: 최근 엑셀에 있는 영업중 건 + 이미 고른 건 (몇백 건이라 끝난 건은 고른 것만). 발주처를 뒤에 붙인다."""
     keep = [i for i in keep if isinstance(i, int)]
     cond = and_(DeptOpportunity.active.is_(True), DeptOpportunity.status_bucket == "open")
     rows = db.scalars(select(DeptOpportunity).where(or_(cond, DeptOpportunity.id.in_(keep)) if keep else cond).order_by(DeptOpportunity.name, DeptOpportunity.id))
@@ -487,7 +487,7 @@ def _form_params(
 ) -> dict:
     if "opportunity_ids" not in fields:  # 영업기회 칸이 없던 옛 화면에서 온 저장: 영업기회 연결은 그대로 둔다 (칸이 와서 비어 있으면 비운다)
         opportunity_ids = None
-    if "dept_opportunity_ids" not in fields:  # 사업부 영업기회 칸도 같다
+    if "dept_opportunity_ids" not in fields:  # 본부 영업기회 칸도 같다
         dept_opportunity_ids = None
     if "ds_field" not in fields:  # 분야 칸이 없던 옛 화면: 니즈의 분야는 그대로 둔다
         ds_field = None

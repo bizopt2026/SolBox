@@ -71,7 +71,7 @@ def test_merge_text_changes_are_marked(admin_client, db, monkeypatch):
 
 
 def test_dept_opportunity_keeps_only_human_memo_not_sap_source_columns(db):
-    """사업부 영업기회 (main 병합 2026-12-02): 사람이 쓰는 메모만 글 이력. 엑셀이 매주 덮어쓰는 원본 칸은 남기지 않는다."""
+    """본부 영업기회 (main 병합 2026-12-02): 사람이 쓰는 메모만 글 이력. 엑셀이 매주 덮어쓰는 원본 칸은 남기지 않는다."""
     from app.models import DeptOpportunity
 
     assert ontology.TEXT_HISTORY_FIELDS["dept_opportunity"] == ("memo",)

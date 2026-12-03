@@ -249,7 +249,7 @@ def test_ai_posts_gated(user_client, db):
         r = user_client.post(f"/reports/{rep.id}/{path}", headers={"referer": f"http://testserver/reports/{rep.id}"}, follow_redirects=False)
         assert r.status_code == 303 and "notice=ai_off" in r.headers["location"], path
     r = user_client.post(f"/reports/{rep.id}/chat", data={"message": "남길 글"}, follow_redirects=False)
-    assert r.status_code == 409 and "남길 글" in r.text and "AI 작업 처리기가 꺼져 있어" in r.text
+    assert r.status_code == 409 and "남길 글" in r.text and "AI 가 꺼져 있어" in r.text
     assert db.query(AIJob).count() == 0
     page = user_client.get(f"/reports/{rep.id}?step=plan").text
     assert re.search(r'<button[^>]*disabled[^>]*>\s*AI 계획 초안', page)

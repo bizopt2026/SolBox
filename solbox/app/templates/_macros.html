@@ -16,10 +16,11 @@
    type 은 대상 유형 코드(없으면 sub 를 직접). 주 버튼은 new_url, 보조는 alt_url (기본 "+ 등록": 손으로 만들기. 주 버튼이 "올리기"인 목록에서도 모든 목록이 같은 말). #}
 {# 만들기 버튼 이름은 "+ 새 <대상>" 하나로 (UX 개선 2026-11-26). 대상 유형(type)이 없으면 "+ 새로 만들기" #}
 {# setting=(글, 주소): 그 기능의 설정 입구 (부르는 쪽이 관리자일 때만 넘긴다) (조용한 버튼, 맨 앞. 리서치 설정·분야 관리, 2026-11-27) #}
-{% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none) %}
+{% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none, view=none) %}
 {% set new_label = new_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
 {% set alt_label = alt_label or ("+ 새 " ~ ont.label(type) if type else "+ 새로 만들기") %}
 {% call page_header(title, crumbs=crumbs, help=(("/help#" ~ ont.HELP_ANCHORS[type]) if type in ont.HELP_ANCHORS else none), sub=(sub or (ont.TYPES[type].description if type else none)), count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
+{% if view %}{{ view }}{% endif %}{# 보기 전환(표·보드·분석)은 제목 줄 오른쪽 (5차 F2: 목록 위 조작 줄 줄이기) #}
 {% if setting %}<a class="button ghost setting-link" href="{{ setting[1] }}">{{ setting[0] }}</a>{% endif %}
 {% if new_url %}{% if alt_url %}<a class="button" href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}<a class="button primary{{ ' to-intake' if new_url == '/intake/new' }}" href="{{ new_url }}">{{ new_label }}</a>{% endif %}
 {% endcall %}
@@ -32,7 +33,7 @@
 {% macro scope_tabs(menu, here) %}{% set items = ont.NAV_SCOPES.get(menu) %}{% if items %}<nav class="viewtog scope-tog" aria-label="보기">{% for name, href, key in items %}<a href="{{ href }}"{% if key == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
 
 {# 구분 탭 (시안의 .seg): 코드 목록의 값마다 건수. 링크로만 움직이고 현재 것에 aria-current. tabs 는 ui.seg_tabs 의 결과 #}
-{% macro seg(tabs, label="구분") %}{% if tabs | selectattr("count") | list or tabs | selectattr("count", "none") | list %}{# 모든 구분이 0건이면 탭 줄을 그리지 않는다 (재비평 F18) #}
+{% macro seg(tabs, label="구분") %}{% set ns = namespace(n=0) %}{% for t in tabs if t.active or t == tabs[0] or t.count != 0 %}{% set ns.n = ns.n + 1 %}{% endfor %}{% if ns.n > 1 and (tabs | selectattr("count") | list or tabs | selectattr("count", "none") | list) %}{# 모든 구분이 0건이거나 고를 탭이 하나뿐이면 탭 줄을 그리지 않는다 (재비평 F18, 5차 F6) #}
 <nav class="seg" aria-label="{{ label }}">
   {% for t in tabs if t.active or t == tabs[0] or t.count != 0 %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% elif t.count == 0 %} class="is-empty"{% endif %}>{# 0건 구분은 지금 보고 있을 때만 (4차 개선: 0건 탭이 도구줄을 채웠다) #}{{ t.label }}{% if t.count is not none %}<b>{{ t.count }}</b>{% endif %}</a>{% endfor %}
 </nav>{% endif %}
@@ -41,13 +42,17 @@
 {# AI 를 쓰는 동작 곁 안내 (상단 줄의 AI 상태와 같은 값): aig = ai_gate() 의 결과. AI 꺼짐·사용 불가일 때만 한 줄을 그린다. 호출 본문은 그 화면에서 실제로 일어나는 일(덧붙임).
    한 곳의 규칙: 화면마다 상태를 다시 판단하지 않는다. #}
 {% macro ai_note(aig, down="", id="") %}{% if aig and aig.blocked %}<p class="notice ai-down" role="note"{% if id %} id="{{ id }}"{% endif %} data-ai-blocked="{{ aig.state }}"><b>{{ aig.text }}</b> · {{ aig.reason }}.{% if caller is defined %} {{ caller() }}{% endif %}</p>{% elif aig and aig.down %}<p class="notice ai-down" role="note"{% if id %} id="{{ id }}"{% endif %} data-ai-down="1"><b>{{ aig.text }}</b> · {{ aig.reason }}. {{ down }}{{ " " if down }}{{ ontology.AI_DOWN_RETRY }} {% if aig.admin %}계속 실패하면 <a href="/admin/system">관리 › 시스템</a>에서 "AI 연결 확인"을 해 주세요.{% else %}계속 실패하면 관리자에게 알려 주세요 (관리 › 시스템 › "AI 연결 확인").{% endif %}</p>{% endif %}{% endmacro %}
+{# AI 가 꺼진 날(처리기 "off") 그 자리의 AI 카드 대신 본문 맨 아래에 두는 흐린 한 줄 (5차 F5: 노란 안내가 화면 첫 칸을 차지했다). what = 그 AI 기능 이름 #}
+{% macro ai_off_line(aig, what) %}{% if aig and aig.blocked %}<p class="ai-off-line" role="note" data-ai-blocked="{{ aig.state }}"><span class="ai-off-dot" aria-hidden="true"></span>{{ what }} · AI 가 꺼져 있어요 (관리자가 켤 수 있어요). 나머지는 그대로 쓸 수 있어요.</p>{% endif %}{% endmacro %}
 {# AI 를 쓰는 버튼에 붙이는 속성: 처리기가 꺼진 때("off")만 누를 수 없다. `by` 는 이유를 적은 `ai_note(…, id=)` 의 id (화면 읽기용 연결). 이유 줄은 쪽마다 한 번만 둔다. 사용 불가("down")는 누를 수 있다 (다시 시도가 연결을 다시 확인한다) #}
 {% macro ai_attrs(aig, by="") %}{% if aig and aig.blocked %} disabled aria-disabled="true" title="{{ aig.text }}: {{ aig.reason }}"{% if by %} aria-describedby="{{ by }}"{% endif %}{% endif %}{% endmacro %}
 
 {# 목록 도구줄: 구분 탭 + 작은 검색칸(GET, 엔터로 보냄, 글자 없는 이름표는 화면 읽기용) + 걸러 보기 칩.
    검색을 보낼 때 지금의 다른 조건(구분·걸러 보기 …)은 숨은 칸으로 따라간다 (쪽 번호만 버린다). #}
 {% macro origin_box(origin_tabs, cls="") %}<span class="origin-tools{{ " " ~ cls if cls }}"><span class="sort-label">유래</span>{{ seg(origin_tabs, "유래") }}</span>{% endmacro %}
-{% macro sort_box(sorts, cls="") %}<nav class="sortbar{{ " " ~ cls if cls }}" aria-label="정렬"><span class="sort-label">정렬</span>{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endmacro %}
+{% macro sort_box(sorts, cls="") %}{% if cls == "sort-wide" %}{# 넓은 화면 정렬은 고르기 칸 하나 (5차 F2: 정렬 링크 다섯 개가 도구줄을 채웠다). 고르면 app.js 가 그 주소로 간다. 스크립트가 없으면 링크 #}
+<label class="sortbar sort-wide sort-select"><span class="sort-label">정렬</span><select data-nav aria-label="정렬">{% for s in sorts %}<option value="{{ s.href }}"{% if s.active %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></label><noscript><nav class="sortbar sort-wide" aria-label="정렬">{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav></noscript>
+{%- else %}<nav class="sortbar{{ " " ~ cls if cls }}" aria-label="정렬"><span class="sort-label">정렬</span>{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
 {% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0) %}
 {% set sorts = ui.sort_options(request) %}
 {# 도구줄은 한 줄: 구분 탭 + 검색 + "걸러 보기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다

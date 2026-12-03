@@ -136,7 +136,7 @@ def _remember_group(response, group: str, explicit: bool, request: Request) -> N
 @router.get("/new")
 def new_form(request: Request, partner_id: str = "", name: str = "", summary: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     """`?partner_id=` 는 파트너 화면의 "+ 솔루션 등록": 존재하는 파트너면 미리 골라 둔다.
-    `?name=&summary=` 는 사업부 영업기회 테마의 "솔루션 접수로 보내기": 미리 채울 뿐 저장하지 않는다 (너무 긴 값은 자른다)."""
+    `?name=&summary=` 는 본부 영업기회 테마의 "솔루션 접수로 보내기": 미리 채울 뿐 저장하지 않는다 (너무 긴 값은 자른다)."""
     pid = partner_id.strip()
     chosen = pid if (partner_pk := parse_id(pid)) is not None and db.get(Partner, partner_pk) is not None else ""
     return _form_page(request, db, {**{f: "" for f in FIELDS}, "stage": ontology.STAGE_DEFAULT, "partner_id": chosen, "field_id": "",

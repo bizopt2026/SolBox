@@ -1,4 +1,4 @@
-"""사업부 영업기회: 주간 SAP 영업기회 엑셀을 읽고(`parse_workbook`) 저장된 건에 맞춘다(`apply_import`).
+"""본부 영업기회: 주간 SAP 영업기회 엑셀을 읽고(`parse_workbook`) 저장된 건에 맞춘다(`apply_import`).
 
 원본 칸(엑셀에 있는 칸)만 덮어쓰고, 솔박스가 더한 칸(고객·검토 상태·메모·후보·활동 기록 연결·AI 초안)은 건드리지 않는다."""
 from __future__ import annotations
@@ -295,7 +295,7 @@ def latest_import(db: Session) -> DeptOpportunityImport | None:
 
 
 def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True) -> Select:
-    """`params` 에 맞는 사업부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
+    """`params` 에 맞는 본부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
     - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme`: 그 실행의 그 테마 건 번호만 (`theme_ids`)."""
@@ -460,7 +460,7 @@ def material_text(solutions) -> str:
 
 
 def opportunity_text(rows) -> str:
-    """사업부 영업기회 재료 글: 줄마다 "번호 N: 이름 / 발주처 / 사업분류 / 소관부서 / 비고"."""
+    """본부 영업기회 재료 글: 줄마다 "번호 N: 이름 / 발주처 / 사업분류 / 소관부서 / 비고"."""
     return "\n".join(
         f"번호 {d.id}: {_line(d.name, 120) or '(이름 없음)'} / 발주처 {_line(d.client, 60) or '-'} / 사업분류 {_line(d.category, 30) or '-'}"
         f" / 소관부서 {_line(d.dept, 30) or '-'} / 비고 {_line(d.remark, 200) or '-'}"
@@ -607,7 +607,7 @@ def start_upsell(db: Session, rows: list[DeptOpportunity], user_id: int | None) 
 REVERSE_KIND = "dept_opp_for_solution"
 REVERSE_MAX = 10  # 결과 상한
 REVERSE_MATERIAL_MAX = 600  # 보내는 영업기회 상한 (금액 큰 순)
-NO_DEPT_OPPS = "찾아볼 사업부 영업기회가 없어요 (영업중이고 엑셀에 있는 건 중 이 솔루션이 아직 후보가 아닌 건이 하나도 없어요)."
+NO_DEPT_OPPS = "찾아볼 본부 영업기회가 없어요 (영업중이고 엑셀에 있는 건 중 이 솔루션이 아직 후보가 아닌 건이 하나도 없어요)."
 
 
 def reverse_material(db: Session, solution_id: int) -> list[DeptOpportunity]:

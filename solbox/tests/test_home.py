@@ -219,8 +219,8 @@ def test_home_overdue_badge_and_bulk_take(user_client, db):
     page = user_client.get("/").text
     head = page.split('id="h-fu"')[1].split("</h2>")[0]
     assert "기한 지남 1" in head
-    bulk = page.split('action="/follow-ups/mine-all"')[1].split("</form>")[0]
-    assert "2건" in bulk and bulk.count('name="ids"') == 2
+    bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "가져올까요" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
+    assert "2건" in bulk and bulk.count('name="ids"') == 2 and "담당이 비어 있는" in bulk
     assert page.count('action="/follow-ups/') - page.count("/toggle") == 2, "담당 글이 있는 줄만 줄마다 버튼 + 일괄 버튼 하나"
     ids = [fu.id for fu in a.follow_ups]
     r = user_client.post("/follow-ups/mine-all", data={"ids": ids}, headers={"referer": "http://testserver/"}, follow_redirects=False)

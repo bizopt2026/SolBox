@@ -370,7 +370,7 @@ def test_f6_activity_draft_while_off_rerenders_form_with_memo(app, user_client, 
     memo = "긴 메모 첫 줄\n두 번째 줄 " * 20
     tok = _tok(user_client, f"/activities/new?customer_id={c.id}")
     r = user_client.post("/activities/draft", data={"raw_text": memo, "_tok": tok, "customer_id": str(c.id)}, follow_redirects=False)
-    assert r.status_code == 409 and "AI 작업 처리기가 꺼져 있어 시작하지 못했어요" in r.text
+    assert r.status_code == 409 and "AI 가 꺼져 있어 시작하지 못했어요" in r.text
     assert memo.strip() in unescape(r.text) and 'name="customer_id" value="%d"' % c.id in r.text  # 메모와 연결 칩이 그대로
     db.expire_all()
     assert db.query(AIJob).count() == 0 and db.query(FormToken).count() == 0  # 폼 표를 쓰지 않았다
@@ -382,7 +382,7 @@ def test_f6_activity_draft_while_off_rerenders_form_with_memo(app, user_client, 
 def test_f6_proposal_chat_and_outline_while_off_keep_text(app, user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/chat", data={"message": "가격 슬라이드를 넣어 줘"}, follow_redirects=False)
-    assert r.status_code == 409 and "가격 슬라이드를 넣어 줘" in unescape(r.text) and "AI 작업 처리기가 꺼져 있어" in r.text
+    assert r.status_code == 409 and "가격 슬라이드를 넣어 줘" in unescape(r.text) and "AI 가 꺼져 있어" in r.text
     r = user_client.post(f"/proposals/{p.id}/outline", data={"instruction": "가격 슬라이드를 앞으로"}, follow_redirects=False)
     assert r.status_code == 409 and 'value="가격 슬라이드를 앞으로"' in unescape(r.text)
     db.expire_all()

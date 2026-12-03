@@ -1,4 +1,4 @@
-"""사업부 영업기회 가져오기 화면·목록."""
+"""본부 영업기회 가져오기 화면·목록."""
 from datetime import date, datetime, timedelta
 
 import pytest

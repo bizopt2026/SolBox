@@ -30,6 +30,14 @@
     big.focus();
   }, true);
 
+  // 고르면 그 주소로 가는 칸 (select[data-nav]: 목록 정렬 등, 5차 F2). 값은 같은 앱 안 주소만
+  document.querySelectorAll("select[data-nav]").forEach(function (sel) {
+    sel.addEventListener("change", function () {
+      var v = sel.value || "";
+      if (v.charAt(0) === "/" && v.charAt(1) !== "/") window.location.href = v;
+    });
+  });
+
   // 펼침 상태 기억 (홈 "그 밖의 현황" 등 details[data-remember]): 이 브라우저에만 남긴다. 저장이 막혀도 기본(접힘)으로 동작한다
   document.querySelectorAll("details[data-remember]").forEach(function (box) {
     var key = "solbox.open." + box.dataset.remember;

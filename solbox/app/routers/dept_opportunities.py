@@ -1,4 +1,4 @@
-"""사업부 영업기회 화면: 대시보드·가져오기·목록·상세(수정·업셀링 후보·고객 잇기). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
+"""본부 영업기회 화면: 대시보드·가져오기·목록·상세(수정·업셀링 후보·고객 잇기). 걸러 보기는 `app/dept_opps.py` 의 `ListParams`·`list_query` 한 곳이다."""
 from __future__ import annotations
 
 import logging
@@ -178,7 +178,7 @@ def import_excel(
         job = dept_opps.start_briefing(db, imp, admin.id)  # 가져오기가 끝난 뒤에 넣는다 (AI 꺼짐·재료 없음이면 None)
     except (OperationalError, guards.WriteBusy):  # 가져오기는 이미 저장됐다: 잠금에 막힌 브리핑만 버린다 (대시보드 [만들기]로 다시 할 수 있다)
         db.rollback()
-        log.warning("사업부 영업기회 브리핑 작업이 쓰기 잠금에 막혀 건너뜀 (가져오기 %s)", imp.id)
+        log.warning("본부 영업기회 브리핑 작업이 쓰기 잠금에 막혀 건너뜀 (가져오기 %s)", imp.id)
         job = None
     return once.done(notices.redirect("/dept-opportunities", "dept_import.done" if job else "dept_import.done_noai"))
 
@@ -453,10 +453,10 @@ def discard_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get
     return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_discarded")
 
 
-# ---- AI ② 솔루션 기준 역방향 찾기 (솔루션 상세의 "사업부 건 찾기") ----
+# ---- AI ② 솔루션 기준 역방향 찾기 (솔루션 상세의 "본부 건 찾기") ----
 @solution_router.post("/solutions/{solution_id}/dept-search", dependencies=[Depends(require_ai_on)])
 def dept_search(solution_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
-    """그 솔루션에 맞는 사업부 영업기회를 찾는다 (결과는 각 건의 AI 추천 초안). 보류 솔루션은 안 하고, 진행 중이면 새 작업을 넣지 않는다."""
+    """그 솔루션에 맞는 본부 영업기회를 찾는다 (결과는 각 건의 AI 추천 초안). 보류 솔루션은 안 하고, 진행 중이면 새 작업을 넣지 않는다."""
     sol = db.get(Solution, solution_id)
     if sol is None:
         raise HTTPException(404)

@@ -15,7 +15,7 @@ def ai_ping(db: Session, job_input: dict, runner: ClaudeRunner, settings: Settin
     db.rollback()
     text = runner.run(PING_PROMPT, allowed_tools=(), timeout_s=PING_TIMEOUT_S)
     if not text.strip():
-        raise ClaudeError("bad_output", "AI가 빈 답을 돌려주었어요.")
+        raise ClaudeError("bad_output", "AI 가 빈 답을 돌려주었어요.")
     return "ok"
 
 

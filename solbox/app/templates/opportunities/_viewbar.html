@@ -1,8 +1,6 @@
-{# 영업기회 목록 보기 전환 [표 | 보드] + 분석 링크 (영업 C). 걸러 보기(담당·멈춘 건·AI 제안·검색·사업방식)는 그대로 넘긴다. 값: board, view_qs #}
-<div class="viewbar">
+{# 영업기회 보기 전환 [표 | 보드 | 분석] (영업 C). 제목 줄 오른쪽에 둔다 (5차 F2). 걸러 보기(담당·멈춘 건·AI 제안·검색·사업방식)는 그대로 넘긴다. 값: board, view_qs #}
   <nav class="viewtog" aria-label="보기">
-    <a href="/opportunities{{ ('?' ~ view_qs) if view_qs }}"{% if not board %} aria-current="page"{% endif %}>표</a>
-    <a href="/opportunities?view=board{{ ('&' ~ view_qs) if view_qs }}"{% if board %} aria-current="page"{% endif %}>보드</a>
+    <a href="/opportunities{{ ('?' ~ view_qs) if view_qs is defined and view_qs }}"{% if not (board is defined and board) and not (analysis is defined and analysis) %} aria-current="page"{% endif %}>표</a>
+    <a href="/opportunities?view=board{{ ('&' ~ view_qs) if view_qs is defined and view_qs }}"{% if board is defined and board %} aria-current="page"{% endif %}>보드</a>
     <a href="/opportunities/analysis"{% if analysis is defined and analysis %} aria-current="page"{% endif %}>분석</a>{# 보기 전환 셋을 한 모양으로 (재비평 F16) #}
   </nav>
-</div>

@@ -141,7 +141,7 @@ def build(db, owner: User | None = None) -> SimpleNamespace:
     db.add_all([w.ct_choi, w.ct_park])
     w.o_hanbit.contacts = [w.ct_choi]
     w.a_kick.contacts = [w.ct_choi]  # R53: 한빛 킥오프에 참석
-    # 사업부 영업기회 (R56·R57·R58): 남의 부서 건. TF 영업기회와 따로다
+    # 본부 영업기회 (R56·R57·R58): 남의 부서 건. TF 영업기회와 따로다
     w.d_hvac = DeptOpportunity(code="D-1", name="한빛병원 BEMS 구축", status_raw="영업기회", customer_id=w.c_hanbit.id)
     db.add(w.d_hvac)
     db.flush()

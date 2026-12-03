@@ -295,7 +295,7 @@ def _order(code: str):
     from app.models import Activity, CustomerNeed, DeptOpportunity, FollowUp, Intake, IntakeFile, Proposal, Report, ReportPlanItem, ResearchReport
 
     return {
-        # 사업부 영업기회: 진행 중(최근 엑셀에 있는 영업중)인 것 먼저, 그 안에서 금액 큰 순
+        # 본부 영업기회: 진행 중(최근 엑셀에 있는 영업중)인 것 먼저, 그 안에서 금액 큰 순
         "dept_opportunity": (~(DeptOpportunity.active.is_(True) & (DeptOpportunity.status_bucket == "open")), DeptOpportunity.amount.is_(None),
                              DeptOpportunity.amount.desc(), DeptOpportunity.id),
         "report": (Report.period_start.desc(), Report.id.desc()),

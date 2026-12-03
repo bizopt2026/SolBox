@@ -1,4 +1,4 @@
-"""사업부 영업기회 AI ④ 업셀링 테마·공백 발굴 (`dept_opp_themes`)."""
+"""본부 영업기회 AI ④ 업셀링 테마·공백 발굴 (`dept_opp_themes`)."""
 import json
 import re
 from datetime import datetime

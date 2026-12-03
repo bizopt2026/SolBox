@@ -6,7 +6,7 @@
     <p class="job-status" role="status">
       {% if ai_off and kw.active.status == "pending" %}<span class="error">{{ labels.AI_OFF_NOTICE }}</span>
       {% elif kw.active.status == "pending" %}AI 대기 중이에요 (앞 작업이 끝나면 시작해요).
-      {% else %}<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> AI가 자료를 읽고 있어요… {{ wait_detail(kw.active) }}{% endif %}
+      {% else %}<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> AI 가 자료를 읽고 있어요… {{ wait_detail(kw.active) }}{% endif %}
     </p>
   {% else %}
     {% if kw.failed %}<p class="error" role="alert">추천을 만들지 못했어요. {{ kw.failed_text }}{% if kw.failed.finished_at %} ({{ kdatetime(kw.failed.finished_at) }}){% endif %}</p>{% endif %}

@@ -193,10 +193,10 @@ JOB_KINDS = {
     "opportunity_review": "영업기회 AI 분석 (제안·브리핑)",
     "pipeline_insight": "영업기회 분석 AI 해석",
     "bm_ideas": "신규 사업 안 만들기",
-    "dept_opp_upsell": "사업부 영업기회 업셀링 후보 찾기",
-    "dept_opp_for_solution": "솔루션을 붙일 사업부 영업기회 찾기",
-    "dept_opp_briefing": "사업부 영업기회 업셀링 브리핑",
-    "dept_opp_themes": "사업부 영업기회 업셀링 테마 발굴",
+    "dept_opp_upsell": "본부 영업기회 업셀링 후보 찾기",
+    "dept_opp_for_solution": "솔루션을 붙일 본부 영업기회 찾기",
+    "dept_opp_briefing": "본부 영업기회 업셀링 브리핑",
+    "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
 }
 
 # AI 작업 종류별 예상 시간 (대기 안내에 쓴다)
@@ -234,7 +234,7 @@ ERROR_KINDS = {
     "limit": "Claude 사용 한도에 도달했어요. 잠시 뒤에 다시 시도해 주세요.",
     "network": "네트워크 연결에 문제가 있어요. 연결을 확인한 뒤 다시 시도해 주세요.",
     "timeout": "제한 시간 안에 작업이 끝나지 않았어요. 잠시 뒤에 다시 시도해 주세요.",
-    "bad_output": "AI가 예상하지 못한 형식으로 답했어요. 다시 시도해 주세요.",
+    "bad_output": "AI 가 예상하지 못한 형식으로 답했어요. 다시 시도해 주세요.",
     "restart": "서버가 다시 시작되어 작업이 중단되었어요. 다시 시도해 주세요.",
     "unknown": "알 수 없는 오류가 발생했어요. 잠시 뒤에 다시 시도해 주세요.",
 }
@@ -242,16 +242,16 @@ RESTART_ERROR_TEXT = "서버가 재시작되어 중단되었어요."  # 옛 중�
 
 # AI 작업 처리기가 꺼진 서버: 대기 중인 작업은 시작되지 않는다. 화면은 계속 다시 불러오지 않고 이 안내를 보인다.
 AI_OFF_STATUS = "AI 꺼짐"
-AI_OFF_NOTICE = "AI 작업 처리기가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의해 주세요."
+AI_OFF_NOTICE = "AI 가 꺼져 있어 작업이 시작되지 않아요. 관리자에게 문의해 주세요."
 # AI 를 쓰는 동작 곁에 보이는 한 줄 (상단 줄의 AI 상태와 같은 값에서 정한다: main.ai_gate). 상태 코드 → (이유, 올리기에서 일어나는 일)
 AI_BLOCK_REASONS = {
-    "off": "AI 작업 처리기가 꺼져 있어요",
+    "off": "AI 가 꺼져 있어요 (관리자가 켤 수 있어요)",
     "down": "지난번 AI 작업이 Claude 를 쓰지 못해 실패했어요 (설치되지 않았거나 로그인이 필요해요)",
 }
 # 사용 불가("down")에서는 버튼을 막지 않는다: 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라진다.
 AI_DOWN_RETRY = "버튼은 그대로 누를 수 있어요. 다시 시도하면 연결을 다시 확인하고, 성공하면 이 안내가 사라져요."
 AI_BLOCK_UPLOAD = {
-    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. 처리기가 켜진 뒤 올리기 묶음에서 '정리 시작'을 눌러 주세요.",
+    "off": "파일은 올려 두면 그대로 보관돼요. 정리는 시작되지 않아요. AI 가 켜진 뒤 올리기 묶음에서 '정리 시작'을 눌러 주세요.",
     "down": "파일은 올리면 보관되고 정리를 바로 시도해요. 지난번 AI 작업이 실패했기 때문에 또 실패할 수 있어요. 실패하면 올리기 묶음에서 '다시 정리'를 눌러 주세요.",
 }
 
@@ -373,7 +373,7 @@ LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
 # 연결 이력에 남기는 단일 키 칸 연결 (2026-12-02): 기록끼리 이어지고 나중에 바뀔 수 있는 것. 부모-자식(자료·후속 조치·올린 파일 …),
 # 작성자·유래·분야·담당 사용자는 넣지 않는다 (기록의 속성이고, 담당·방향은 칸 이력에도 남는다)
 LINK_HISTORY_FK = ("R1", "R2", "R10", "R12", "R13", "R25", "R26", "R27", "R29", "R30", "R31", "R32", "R35", "R38", "R39", "R40", "R41", "R50", "R51",
-                   "R58")  # R58 사업부 영업기회의 고객 (사람이 고르고 바꾼다)
+                   "R58")  # R58 본부 영업기회의 고객 (사람이 고르고 바꾼다)
 # 글 이력 (2026-12-02): 고치면 옛 글·새 글이 text_changes 에 남는 자유 글 칸. 이름표는 유형 속성 이름(props). 코드 값 칸과
 # 이미 칸 이력에 남는 칸(합의 내용·다음 할 일 …)은 넣지 않는다. 업무 보고는 확정 스냅숏이 따로 있어 넣지 않는다. 만들 때는 남기지 않는다 (첫 글).
 TEXT_HISTORY_FIELDS = {
@@ -389,7 +389,7 @@ TEXT_HISTORY_FIELDS = {
     "proposal": ("title", "request_memo"),
     "strategy": ("title", "body", "instructions"),
     "initiative": ("title", "description", "instructions", "progress"),
-    # 사업부 영업기회는 사람이 쓰는 메모만. 원본 칸(이름·발주처·비고 …)은 SAP 엑셀이 매주 덮어써 사람 고침이 아니다:
+    # 본부 영업기회는 사람이 쓰는 메모만. 원본 칸(이름·발주처·비고 …)은 SAP 엑셀이 매주 덮어써 사람 고침이 아니다:
     # 덮어쓰기 전 값은 dept_opportunity_imports.changes 에 따로 남는다 (2026-12-02 main 병합)
     "dept_opportunity": ("memo",),
 }
@@ -400,7 +400,7 @@ TEXT_HISTORY_RECENT = 10  # 상세 화면 "글 이력" 에 보이는 줄 수
 # 묶음에 딸린 올린 파일·리서치 보고서, AI 작업은 넣지 않는다 (부모 기록의 일부).
 DELETION_TRACKED = ("solution", "partner", "customer", "contact", "project", "opportunity", "bm", "activity", "customer_need", "proposal",
                     "report", "strategy", "initiative", "solution_file", "workspace_file", "solution_field", "intake", "research_run",
-                    "research_topic", "user", "team")  # 사업부 영업기회는 지우는 화면이 없어 넣지 않는다 (엑셀에서 빠지면 active=False)
+                    "research_topic", "user", "team")  # 본부 영업기회는 지우는 화면이 없어 넣지 않는다 (엑셀에서 빠지면 active=False)
 DELETION_TEXT_MAX = 2000  # 칸 하나에 남기는 글 길이
 DELETION_SECRET_WORDS = ("password", "hash", "token", "secret")  # 이 말이 든 칸은 남기지 않는다
 
@@ -549,7 +549,7 @@ def strategy_is_active(strategy, today) -> bool:
 
 WEEKDAYS = {0: "월", 1: "화", 2: "수", 3: "목", 4: "금", 5: "토", 6: "일"}
 
-# ---- 사업부 영업기회 (2026-12-02): SAP 상태 원문 -> 세 묶음. 모르는 값·빈 값은 영업중 ----
+# ---- 본부 영업기회 (2026-12-02): SAP 상태 원문 -> 세 묶음. 모르는 값·빈 값은 영업중 ----
 DEPT_OPP_BUCKETS = {"open": "영업중", "won": "수주완료", "dropped": "제외"}
 DEPT_OPP_STATUS_TO_BUCKET = {"영업기회": "open", "수주전": "won", "수주완료": "won", "계약완료": "won", "수주실패": "dropped", "영업기회 Drop": "dropped"}
 DEPT_OPP_REVIEW = {"unreviewed": "미검토", "candidate": "후보 있음", "skip": "해당 없음"}
@@ -607,8 +607,8 @@ CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("initiative_status", "과제 상태", INITIATIVE_STATUSES, INITIATIVE_STATUS_DEFAULT),
     CodeList("alignment_verdict", "정렬 판단", ALIGNMENT_VERDICTS),
     CodeList("need_status", "고객니즈 상태", NEED_STATUSES, NEED_STATUS_DEFAULT),
-    CodeList("dept_opp_bucket", "사업부 영업기회 상태 구분", DEPT_OPP_BUCKETS),
-    CodeList("dept_opp_review", "사업부 영업기회 검토 상태", DEPT_OPP_REVIEW, DEPT_OPP_REVIEW_DEFAULT),
+    CodeList("dept_opp_bucket", "본부 영업기회 상태 구분", DEPT_OPP_BUCKETS),
+    CodeList("dept_opp_review", "본부 영업기회 검토 상태", DEPT_OPP_REVIEW, DEPT_OPP_REVIEW_DEFAULT),
     CodeList("confidence", "AI 후보 확신", CONFIDENCE),
     CodeList("bm_kind", "BM 구분", BM_KINDS, BM_KIND_EXISTING),
     CodeList("bm_op_status", "BM 운영 상태", BM_OP_STATUSES),
@@ -795,8 +795,8 @@ _TYPE_LIST = [
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
     ObjectType(
-        "dept_opportunity", "사업부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="파이프라인", nav_group="sales",  # 메뉴 항목은 없고 영업 › 영업기회 화면의 "사업부 파이프라인" 보기로 들어간다 (4차 개선 메뉴 정리). 대상 이름은 TF 영업기회와 헷갈리지 않게 그대로
+        "dept_opportunity", "본부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
+        nav="본부 영업기회", nav_group="sales",  # 메뉴 항목은 없고 영업 › 영업기회 화면의 "본부 영업기회" 보기로 들어간다. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -923,10 +923,10 @@ NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 �
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
-NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "dept-opportunities": "opportunities", "bm-lab": "bms"}  # 사업부 파이프라인은 영업기회, 신규 사업은 사업 모델 메뉴 안 (4차 개선)
+NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "dept-opportunities": "opportunities", "bm-lab": "bms"}  # 본부 영업기회은 영업기회, 신규 사업은 사업 모델 메뉴 안 (4차 개선)
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
-    "opportunities": (("우리 영업기회", "/opportunities", "opportunities"), ("사업부 파이프라인", "/dept-opportunities", "dept-opportunities")),
+    "opportunities": (("우리 영업기회", "/opportunities", "opportunities"), ("본부 영업기회", "/dept-opportunities", "dept-opportunities")),
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
 }
 
@@ -965,7 +965,7 @@ NAV_ITEMS = (
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
     _type_nav_item("customer_need"),
-    # 사업부 영업기회(파이프라인)는 영업 › 영업기회의 "사업부 파이프라인" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
+    # 본부 영업기회(파이프라인)는 영업 › 영업기회의 "본부 영업기회" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     _type_nav_item("customer"), _type_nav_item("opportunity"),
     _type_nav_item("proposal"), _type_nav_item("project"),
@@ -1283,9 +1283,9 @@ RELATIONS: tuple[Relation, ...] = (
        "선택 (비면 분야 미지정). 사용 중인 분야만 새로 고른다. 니즈가 쓰는 분야는 지울 수 없다"),
     # 사업기획 업무 절차 (2026-12-02): 사업 방향 → 과제 → 신규 사업. 사업화해 사업 모델로 옮겨도 연결은 남는다 (어느 과제에서 나왔는지)
     _r("R55", "기획한다", "initiative", "bm", "N:M", "link", "initiative_bms", "어느 쪽을 지워도 연결만 풀린다"),
-    # 사업부 영업기회 (2026-12-02): 남의 부서 건. TF 영업기회(R26~R32)와 따로다. main 의 R55(과제 → 신규 사업)와 겹쳐 R56~R58 로 옮겼다
+    # 본부 영업기회 (2026-12-02): 남의 부서 건. TF 영업기회(R26~R32)와 따로다. main 의 R55(과제 → 신규 사업)와 겹쳐 R56~R58 로 옮겼다
     _r("R56", "후보로 붙는다", "dept_opportunity", "solution", "N:M", "link", "dept_opportunity_solutions",
-       "업셀링 후보 (이유 한 줄·만든 곳). 솔루션이나 사업부 영업기회를 지우면 줄이 사라진다"),
+       "업셀링 후보 (이유 한 줄·만든 곳). 솔루션이나 본부 영업기회를 지우면 줄이 사라진다"),
     _r("R57", "관련된다", "activity", "dept_opportunity", "N:M", "link", "activity_dept_opportunities"),
     _r("R58", "의 것이다", "dept_opportunity", "customer", "N:1", "fk", "dept_opportunities.customer_id",
        "선택. 발주처명이 같아도 자동으로 잇지 않고 사람이 고른다. 고객을 지우면 비운다"),
@@ -1380,9 +1380,9 @@ for _key, _pairs in {
     "R51": {("contact", "partner"): "파트너", ("partner", "contact"): "담당자"},
     "R52": {("contact", "opportunity"): "영업기회", ("opportunity", "contact"): "담당자"},
     "R53": {("contact", "activity"): "참석한 활동 기록", ("activity", "contact"): "참석한 담당자"},
-    "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 사업부 영업기회"},
-    "R57": {("activity", "dept_opportunity"): "사업부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
-    "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "사업부 영업기회"},
+    "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 본부 영업기회"},
+    "R57": {("activity", "dept_opportunity"): "본부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
+    "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "본부 영업기회"},
 }.items():
     VIEW_LABELS.update(_vl(_key, _pairs))
 

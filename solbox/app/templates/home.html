@@ -3,7 +3,7 @@
 {% from "_followups.html" import fu_item, fu_notice %}
 {% block title %}홈{% endblock %}
 {% block content %}
-{% call page_header("오늘 할 일", sub=date_line ~ " · " ~ summary ~ ("" if not fresh_install else ". 소개서·녹취록·사진을 올리면 AI가 정리해 드려요")) %}<a class="button primary" href="/activities/new">활동 기록 쓰기</a>{% endcall %}{# 주 동작은 가장 자주 하는 기록 쓰기 하나. 올리기는 위쪽 줄(넓은 화면)·사이드 줄(태블릿)·메뉴 펼침(휴대폰)에 있어 여기 두지 않는다 (2026-11-27 메뉴 개편) #}
+{% call page_header("오늘 할 일", sub=date_line ~ " · " ~ summary ~ ("" if not fresh_install else ". 소개서·녹취록·사진을 올리면 AI 가 정리해 드려요")) %}<a class="button primary" href="/activities/new">활동 기록 쓰기</a>{% endcall %}{# 주 동작은 가장 자주 하는 기록 쓰기 하나. 올리기는 위쪽 줄(넓은 화면)·사이드 줄(태블릿)·메뉴 펼침(휴대폰)에 있어 여기 두지 않는다 (2026-11-27 메뉴 개편) #}
 {{ fu_notice(toggled) }}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
 
@@ -18,7 +18,7 @@
   <h2 id="h-guide">처음 시작하기</h2>
   <ol class="guide-steps">
     <li><span class="guide-no" aria-hidden="true">1</span><div><b>파일 올리기</b><p class="muted">소개서·녹취록·사진을 한꺼번에 올려요.</p></div></li>
-    <li><span class="guide-no" aria-hidden="true">2</span><div><b>정리안 확인</b><p class="muted">AI가 묶어 둔 정리안을 보고 고쳐서 저장해요.</p></div></li>
+    <li><span class="guide-no" aria-hidden="true">2</span><div><b>정리안 확인</b><p class="muted">AI 가 묶어 둔 정리안을 보고 고쳐서 저장해요.</p></div></li>
     <li><span class="guide-no" aria-hidden="true">3</span><div><b>제안 만들기</b><p class="muted">저장된 솔루션과 고객으로 제안서를 만들어요.</p></div></li>
   </ol>
   <p class="guide-act"><a class="button primary" href="/intake/new">파일 올리기</a> <a class="button" href="/solutions/new">솔루션 직접 입력</a> <a href="/help">도움말 보기</a></p>
@@ -31,8 +31,7 @@
     <header class="card-head"><h2 id="h-fu">후속 조치{% if overdue %} <a class="badge tone-bad" href="/follow-ups?status=overdue" data-work="fu">기한 지남 {{ overdue }}</a>{% endif %}</h2><a href="/follow-ups?status=soon">모두 보기</a></header>
     {{ seg(fu_tabs, "후속 조치 보기") }}
     {% if follow_ups %}
-    {% if same_name %}<form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for i in same_name %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}<input type="hidden" name="action" value="mine"><span class="muted">담당 ‘{{ user.name or user.username }}’ {{ same_name | length }}건을 내 할 일로 가져올까요?</span><button type="submit" class="small">가져오기</button></form>{% endif %}
-    {% if unowned %}<form method="post" action="/follow-ups/mine-all" class="fu-bulk">{% for i in unowned %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}<span class="muted">담당이 비어 있는 후속 조치 {{ unowned|length }}건</span><button type="submit" class="small">모두 내 할 일로</button></form>{% endif %}
+    {% set take_ids = (same_name or []) + (unowned or []) %}{% if take_ids %}{# 담당 글만 내 이름인 줄 + 담당이 빈 줄을 한 띠로 (5차 F6: 같은 문제를 말하는 띠가 둘이었다) #}<form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for i in take_ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}<input type="hidden" name="action" value="mine"><span class="muted">{% if same_name and unowned %}담당이 비었거나 ‘{{ user.name or user.username }}’로만 적힌{% elif same_name %}담당이 ‘{{ user.name or user.username }}’로만 적힌{% else %}담당이 비어 있는{% endif %} 후속 조치 {{ take_ids | length }}건을 내 할 일로 가져올까요?</span><button type="submit" class="small">가져오기</button></form>{% endif %}
     <ul class="fu-list">
       {% for f in follow_ups %}{{ fu_item(f, bulk_mine=true) }}{% endfor %}
     </ul>

@@ -1,4 +1,4 @@
-"""사업부 영업기회 AI ① 건별 솔루션 매칭 (작업 `dept_opp_upsell`)·② 역방향 찾기·③ 가져오기 뒤 브리핑. 도구 없이 프롬프트에 담은 재료만 쓴다.
+"""본부 영업기회 AI ① 건별 솔루션 매칭 (작업 `dept_opp_upsell`)·② 역방향 찾기·③ 가져오기 뒤 브리핑. 도구 없이 프롬프트에 담은 재료만 쓴다.
 영업기회 이름·발주처·비고와 솔루션 소개는 신뢰할 수 없는 글이라 `<<<DATA … DATA>>>` 로 감싼다. 결과는 초안(`ai_suggestions`)이다."""
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _upsell(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) 
 
 HANDLERS[dept_opps.UPSELL_KIND] = _upsell
 
-NO_SOLUTION = "솔루션을 찾을 수 없거나 보류 상태라 사업부 건을 찾지 않아요."
+NO_SOLUTION = "솔루션을 찾을 수 없거나 보류 상태라 본부 건을 찾지 않아요."
 
 
 def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:

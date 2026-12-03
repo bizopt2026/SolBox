@@ -1,6 +1,6 @@
 """연결 이력 (2026-12-02): 기록끼리의 연결을 누가 언제 잇고 풀었는지 `link_changes` 에 남긴다.
 - N:M 연결: 관계 정의의 저장이 연결 표(`link`)인 것 모두. ORM 관계(secondary)의 바뀜을 본다.
-- 연결 표가 줄 객체(association object)인 N:M (R56 사업부 영업기회 ↔ 솔루션 `DeptOppSolution`: 이유·만든 곳 칸이 있다):
+- 연결 표가 줄 객체(association object)인 N:M (R56 본부 영업기회 ↔ 솔루션 `DeptOppSolution`: 이유·만든 곳 칸이 있다):
   줄이 새로 생기면 이음, 지워지면 풂 (`ASSOC_COLUMNS`). 어느 쪽 기록을 지워서 함께 사라진 줄은 남기지 않는다.
 - 단일 키 칸 연결: `ontology.LINK_HISTORY_FK` 의 관계 (담당자·솔루션의 파트너·프로젝트의 고객 …). 키 칸(…_id)의 바뀜을 본다
   (관계로 바꾸든 칸으로 바꾸든 flush 때 칸 값이 바뀐다). 이 칸들은 바꾸기 전에 옛 값을 읽어 둔다 (`_keep_old_values`).

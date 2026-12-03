@@ -1,4 +1,4 @@
-"""사업부 영업기회 (데이터·온톨로지): 상태 버킷, 모델 연결·삭제 규칙, 사내 TF 영업기회와 섞이지 않음."""
+"""본부 영업기회 (데이터·온톨로지): 상태 버킷, 모델 연결·삭제 규칙, 사내 TF 영업기회와 섞이지 않음."""
 from datetime import date
 
 import pytest
@@ -32,9 +32,9 @@ def test_names_and_order():
 def test_ontology_registration():
     t = ontology.TYPES["dept_opportunity"]
     assert (t.label, t.table, t.list_url, t.detail_url, t.nav_group, t.mirror_path) == (
-        "사업부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
-    assert t.nav == "파이프라인"  # 대상 이름은 "사업부 영업기회" 그대로
-    # 4차 개선 메뉴 정리: 메뉴 항목은 없고 영업기회 메뉴 안의 "사업부 파이프라인" 보기
+        "본부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
+    assert t.nav == "파이프라인"  # 대상 이름은 "본부 영업기회" 그대로
+    # 4차 개선 메뉴 정리: 메뉴 항목은 없고 영업기회 메뉴 안의 "본부 영업기회" 보기
     assert "dept-opportunities" not in [i.path for i in ontology.NAV_ITEMS] and ontology.nav_current("/dept-opportunities") == "opportunities"
     assert [k for _n, _h, k in ontology.NAV_SCOPES["opportunities"]] == ["opportunities", "dept-opportunities"]
     assert "dept-opportunities" in ontology.NAV_ICONS

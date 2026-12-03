@@ -1,4 +1,4 @@
-"""사업부 영업기회 AI ① 건별 솔루션 매칭 (`dept_opp_upsell`): 초안(`ai_suggestions`) → 사람이 반영·버리기."""
+"""본부 영업기회 AI ① 건별 솔루션 매칭 (`dept_opp_upsell`): 초안(`ai_suggestions`) → 사람이 반영·버리기."""
 import json
 import re
 from datetime import datetime, timedelta
@@ -291,14 +291,14 @@ def test_reverse_flow(app, user_client, db, settings, fake_claude):
     a.ai_suggestions = [{"solution_id": 999, "reason": "다른 솔루션", "confidence": "low"}]
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert f'action="/solutions/{s.id}/dept-search"' in page and "AI 가 찾은 사업부 건" in page and "사업부 건 찾기" in page
+    assert f'action="/solutions/{s.id}/dept-search"' in page and "AI 가 찾은 본부 건" in page and "본부 건 찾기" in page
 
     r = user_client.post(f"/solutions/{s.id}/dept-search", follow_redirects=False)
     assert nloc(r).startswith(f"/solutions/{s.id}?notice=dept_search_started")
     job = db.query(AIJob).filter_by(kind="dept_opp_for_solution").one()
     assert job.input == {"solution_id": s.id}
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "사업부 건을 찾는 중" in page and re.search(r'action="/solutions/%d/dept-search"[^>]*>\s*<button[^>]*disabled' % s.id, page)
+    assert "본부 건을 찾는 중" in page and re.search(r'action="/solutions/%d/dept-search"[^>]*>\s*<button[^>]*disabled' % s.id, page)
     assert "notice=busy" in nloc(user_client.post(f"/solutions/{s.id}/dept-search", follow_redirects=False))
     assert db.query(AIJob).filter_by(kind="dept_opp_for_solution").count() == 1
 
@@ -326,7 +326,7 @@ def test_reverse_flow(app, user_client, db, settings, fake_claude):
 
     page = user_client.get(f"/solutions/{s.id}").text
     card = page.split('id="dept-ai"')[1].split("</section>")[0]
-    assert "관제 센터 구축" in card and "영상 감시 확대" in card and "관제 영상 활용" in card and "사업부 건을 찾는 중" not in card
+    assert "관제 센터 구축" in card and "영상 감시 확대" in card and "관제 영상 활용" in card and "본부 건을 찾는 중" not in card
     assert f'action="/dept-opportunities/{a.id}/suggestions/{s.id}/apply"' in card and f"/dept-opportunities/{b.id}/suggestions/{s.id}/discard" in card
     assert card.index("관제 센터 구축") < card.index("영상 감시 확대") and 'class="count">2<' in card
 
@@ -353,7 +353,7 @@ def test_reverse_hidden_for_hold_solution(user_client, db):
     _opp(db)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "dept-search" not in page and "AI 가 찾은 사업부 건" not in page
+    assert "dept-search" not in page and "AI 가 찾은 본부 건" not in page
     r = user_client.post(f"/solutions/{s.id}/dept-search", follow_redirects=False)
     assert "notice=dept_search_hold" in nloc(r)
     assert db.query(AIJob).count() == 0
