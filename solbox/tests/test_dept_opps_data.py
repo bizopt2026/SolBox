@@ -33,7 +33,7 @@ def test_ontology_registration():
     t = ontology.TYPES["dept_opportunity"]
     assert (t.label, t.table, t.list_url, t.detail_url, t.nav_group, t.mirror_path) == (
         "본부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
-    assert t.nav == "파이프라인"  # 대상 이름은 "본부 영업기회" 그대로
+    assert t.nav == "본부 영업기회"  # 5차: 메뉴·대상 이름 하나로
     # 4차 개선 메뉴 정리: 메뉴 항목은 없고 영업기회 메뉴 안의 "본부 영업기회" 보기
     assert "dept-opportunities" not in [i.path for i in ontology.NAV_ITEMS] and ontology.nav_current("/dept-opportunities") == "opportunities"
     assert [k for _n, _h, k in ontology.NAV_SCOPES["opportunities"]] == ["opportunities", "dept-opportunities"]

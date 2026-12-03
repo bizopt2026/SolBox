@@ -86,7 +86,7 @@ def test_origin_text_stays_and_deleted_bundle_still_marked(user_client, db, kind
     intake, _ = _origins(db)
     obj = _make(db, kind, "올린기록", "intake", intake.id)
     detail = user_client.get(f"{TYPES[kind][0]}/{obj.id}").text
-    assert f"묶음 {intake.id}번" in detail and "유래 올리기" in user_client.get(TYPES[kind][0]).text
+    assert f"올린 파일 {intake.id}번" in detail and "유래 올리기" in user_client.get(TYPES[kind][0]).text
     gone = _make(db, kind, "묶음잃은기록", "intake", None)  # 묶음이 지워져 번호가 빈 기록도 AI 가 만든 것이다
     assert BADGE in user_client.get(f"{TYPES[kind][0]}/{gone.id}").text
 
@@ -118,7 +118,7 @@ def test_name_shown_next_to_badge_is_escaped(user_client, db):
     db.commit()
     s = _make(db, "solution", "남의솔", "intake", intake.id)
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "&lt;i&gt;x&lt;/i&gt;&amp;님이 올린 묶음" in page and "<i>x</i>&" not in page
+    assert "&lt;i&gt;x&lt;/i&gt;&amp;님이 올린 파일" in page and "<i>x</i>&" not in page
     assert BADGE in page
 
 

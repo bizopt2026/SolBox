@@ -230,7 +230,7 @@ def test_list_tools_narrow_disclosure_and_indicator(user_client, db):
     db.commit()
     html = user_client.get("/solutions").text
     assert '<details class="tool-more">' in html and "걸러 보기<span class=\"sort-narrow-label\">·정렬</span>" in html and 'class="more-dot"' not in html
-    assert html.count('class="sortbar') == 2 and html.count('class="origin-tools') == 1  # 정렬은 넓은 화면용(도구줄)·좁은 화면용(펼침 안) 두 벌 (재비평 F17)
+    assert html.count('class="sortbar') == 3 and html.count('class="origin-tools') == 1  # 정렬은 넓은 화면용(도구줄 고르기 칸 + JS 없을 때 링크)·좁은 화면용(펼침 안) (재비평 F17, 5차 F2)
     html = user_client.get("/solutions?origin=intake&sort=recent").text
     assert 'data-active="2" open' in html and 'aria-label="적용 중 2개"' in html  # 걸러 보기가 켜져 있으면 펼친 채로
     css = user_client.get("/static/app.css").text

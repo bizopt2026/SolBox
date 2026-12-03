@@ -2051,7 +2051,8 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .fu-bulk-mode[open] { position: sticky; top: calc(var(--top-h) + 4px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px 10px; border: 1px solid var(--brand-line); border-radius: var(--r-sm); background: var(--brand-wash); box-shadow: var(--shadow); }
 .fu-bulk-mode[open] .fu-bulk-bar { margin-left: 0; }
 .bulk-count { color: var(--brand-deep); font-variant-numeric: tabular-nums; }
-.fu:has(.fu-pick input:checked), tr:has(.fu-pick input:checked) { background: var(--brand-wash); }
+.fu:has(.fu-pick input:checked) { background: var(--brand-wash); }
+tr:has(.fu-pick input:checked) { background: var(--brand-wash); }
 /* 5차 F9: 메모 화면 최근 고객 칩 */
 .recent-cust { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .recent-cust .help { margin: 0 4px 0 0; }

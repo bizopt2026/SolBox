@@ -145,7 +145,7 @@ def test_f5_startup_with_worker_off_makes_no_dead_job(app, db, admin_client):
     assert db.query(ResearchReport).filter_by(run_id=run_id, kind="suggest").count() == 0
     assert db.get(ResearchRun, run_id).status == "running"
     page = admin_client.get(f"/research/runs/{run_id}/status").text
-    assert "처리기가 꺼져 있어" in page and "이어서 진행해요" in page and "계속 진행돼요" not in page
+    assert "AI 가 꺼져 있어" in page and "이어서 진행해요" in page and "계속 진행돼요" not in page
 
 
 def test_f5_run_resumes_when_server_starts_with_worker_on(app, db):
