@@ -223,7 +223,7 @@ def test_new_bm_delete_confirm_breadcrumb(user_client, db):
     db.add(b); db.commit()
     page = user_client.get(f"/bms/{b.id}/delete").text
     crumbs = re.search(r'<nav class="breadcrumb" aria-label="경로">(.*?)</nav>', page, re.S).group(1)
-    assert "신규 사업" in crumbs and "사업 모델" not in crumbs and "사업기획" in crumbs
+    assert "신규 사업" in crumbs and "사업 모델" in crumbs and "사업기획" not in crumbs  # 신규 사업은 소스 › 사업 모델 › 신규 사업 (4차 개선)
 
 
 # ---- 남은 작은 문제 (2026-11-27) ----
