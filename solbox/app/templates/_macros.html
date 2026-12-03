@@ -28,6 +28,9 @@
 {# 정렬 중인 칸의 머리: 방향 표시(▲ 이름순 / ▼ 최근 것이 위)와 aria-sort. cur = ui.current_sort, code = 이 칸이 맡은 정렬 코드 #}
 {% macro sort_th(label, code, cur, cls="col-sec") %}<th class="{{ cls }}{{ ' sorted' if cur == code }}"{% if cur == code %} aria-sort="{{ 'ascending' if code == 'name' else 'descending' }}"{% endif %}>{{ label }}{% if cur == code %} <span class="sort-mark" aria-hidden="true">{{ '▲' if code == 'name' else '▼' }}</span>{% endif %}</th>{% endmacro %}
 
+{# 메뉴 안의 보기 전환 (ontology.NAV_SCOPES): 한 메뉴 항목이 품은 두 화면 사이를 오간다. here = 지금 화면의 주소 앞 조각 #}
+{% macro scope_tabs(menu, here) %}{% set items = ont.NAV_SCOPES.get(menu) %}{% if items %}<nav class="viewtog scope-tog" aria-label="보기">{% for name, href, key in items %}<a href="{{ href }}"{% if key == here %} aria-current="page"{% endif %}>{{ name }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
+
 {# 구분 탭 (시안의 .seg): 코드 목록의 값마다 건수. 링크로만 움직이고 현재 것에 aria-current. tabs 는 ui.seg_tabs 의 결과 #}
 {% macro seg(tabs, label="구분") %}{% if tabs | selectattr("count") | list or tabs | selectattr("count", "none") | list %}{# 모든 구분이 0건이면 탭 줄을 그리지 않는다 (재비평 F18) #}
 <nav class="seg" aria-label="{{ label }}">

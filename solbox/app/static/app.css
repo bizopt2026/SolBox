@@ -2013,3 +2013,5 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .help-find-count:empty { display: none; } .help-find-count { margin: 0 0 var(--s3); font-size: var(--fs-note); }
 .list-table tbody tr:focus-within { background: var(--brand-soft); }  /* j·k 로 고른 줄 */
 .fu-bulk-bar label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; font-size: var(--fs-note); } .fu-bulk-bar select { width: auto; min-height: 32px; }
+/* 메뉴 안 보기 전환 (4차 개선): 제목 위 한 줄 */
+.scope-tog { display: inline-flex; margin: 0 0 var(--s3); }
