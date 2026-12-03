@@ -21,7 +21,7 @@ def test_memo_page_offers_customer_and_raw_save_links_it(user_client, db):
     assert [x.id for x in a.customers] == [c.id]
     # 상세에서 시작해 고객이 이미 정해졌으면 칸 대신 칩
     page = user_client.get(f"/activities/new?customer_id={c.id}").text
-    assert "고객 (선택)" not in page and "한빛에너지" in page
+    assert 'class="cust-swap" hidden disabled' in page and "한빛에너지" in page  # 칩 × 를 누르면 고객 칸이 열린다 (7차 F32)
 
 
 def test_memo_error_keeps_chips_and_says_alternative(user_client, db):
@@ -54,7 +54,7 @@ def test_customer_page_marks_overdue_follow_ups(user_client, db):
     db.add(a)
     db.commit()
     card = user_client.get(f"/customers/{c.id}").text.split('id="rel-D6"')[1].split("</section>")[0]
-    assert "1일 지남" in card and "tone-bad" in card
+    assert "1일 지남" in card and "due late" in card  # 홈과 같은 후속 조치 줄 (7차 F7)
 
 
 def test_my_deletions_lists_only_mine(user_client, db):

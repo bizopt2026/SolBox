@@ -294,3 +294,9 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
     elif last:
         out.append((last, None))
     return out
+
+
+def split_prev(value: str | None) -> tuple[str, str]:
+    """되돌리기 주소의 `prev=<단계>~<초>~<번호>` → (단계, "초~번호"). 옛 주소처럼 단계만 있으면 (단계, "")."""
+    stage, _, stamp = (value or "").partition("~")
+    return stage, stamp

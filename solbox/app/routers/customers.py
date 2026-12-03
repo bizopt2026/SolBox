@@ -52,9 +52,16 @@ def _contact_line(db: Session, customer: Customer, today) -> str:
 def _detail_page(request: Request, db: Session, user: User, customer: Customer, error: str | None = None):
     from app.routers.home import today
 
+    from app import follow_ups as fu_lib
+
+    rel = relations.page_related(db, customer, user)
+    # 남은 후속 조치 카드는 홈·목록과 같은 줄(완료 체크·기한 글)로 그린다 (6차 비평 F7: 이 카드만 모양이 달라 여기서 끝낼 수 없었다)
+    d6 = next((c.group for c in rel["main"] if c.key == "D6" and c.group), None)
+    fus = [i.obj for i in d6.items if i.obj is not None] if d6 else []
+    fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], today()) if fus else []
     return render(
         request, "customers/detail.html", status_code=400 if error else 200,
-        customer=customer, **relations.page_related(db, customer, user),
+        customer=customer, **rel, fu_rows=fu_rows,
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_line=_contact_line(db, customer, today()), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),

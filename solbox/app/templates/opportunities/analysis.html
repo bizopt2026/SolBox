@@ -7,6 +7,23 @@
 {% set s = stats %}
 {% set analysis = true %}{# 표·보드와 같이 경로 없이 (6차 F12: 세 보기 중 분석만 경로가 있었다) #}{% call page_header(ont.label("opportunity") ~ " 분석",
                sub=s.period_label ~ " (" ~ kdate(s.range[0]) ~ " ~ " ~ kdate(s.range[1]) ~ ") · " ~ team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") %}{% include "opportunities/_viewbar.html" %}{% endcall %}
+{% set np = now_pipe %}{# 지금 파이프라인: 기간과 상관없이 늘 보인다 (6차 비평 F29: 닫힌 건이 없으면 빈 화면이었다). 팀 걸러 보기는 따른다 #}
+<section class="card now-pipe" aria-labelledby="h-now">
+  <header class="card-head"><h2 id="h-now">지금 파이프라인</h2><span class="muted">진행 중 {{ np.n }}건{% if np.amount %} · {{ money.format_amount(np.amount) }}{% endif %}</span></header>
+  {% if np.n %}
+  <div class="now-grid">
+    <div><h3 class="now-h">단계별</h3>
+      <ul class="now-list">{% for r in np.stages %}<li>{{ opportunity_badge(r.stage) }}<span class="num">{{ r.n }}건</span><span class="num muted">{{ money.format_amount(r.amount) or "–" }}</span></li>{% endfor %}</ul></div>
+    <div><h3 class="now-h">수주 예정 월</h3>
+      <div class="hbars">{% for b in np.months + [np.past, np.undated] if b.n or b in np.months %}<div class="hbar"><span>{{ b.label }}</span><i aria-hidden="true"><u class="tone-bar-ok" style="width: {{ b.pct }}%"></u></i><b class="num">{{ money.format_amount(b.amount) or (b.n ~ "건" if b.n else "–") }}</b></div>{% endfor %}</div></div>
+    <div><h3 class="now-h">기한 지난 다음 할 일 <span class="count">{{ np.overdue_n }}건</span></h3>
+      {% if np.overdue %}<ul class="now-list">{% for o in np.overdue %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a><small class="muted">{{ o.customer.name }} · {{ o.next_step }} · <span class="overdue">{{ ui.short_date(o.next_step_due, today) }}</span></small></li>{% endfor %}</ul>{% else %}<p class="muted small">없어요.</p>{% endif %}</div>
+    <div><h3 class="now-h">{{ ont.OPPORTUNITY_QUIET_DAYS }}일 넘게 연락 없음 <span class="count">{{ np.quiet_n }}건</span></h3>
+      {% if np.quiet %}<ul class="now-list">{% for o, d in np.quiet %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a><small class="muted">{{ o.customer.name }} · {{ d }}일 전</small></li>{% endfor %}</ul>{% else %}<p class="muted small">없어요.</p>{% endif %}</div>
+  </div>
+  {% else %}<p class="muted">진행 중인 {{ ont.label("opportunity") }}가 없어요.</p>{% endif %}
+</section>
+<h2 class="analysis-sub">지난 기간 돌아보기</h2>
 <div class="tools analysis-tools">{{ seg(period_tabs, "기간") }}{{ seg(team_tabs, "팀") }}</div>
 {% set _empty = not (s.tiles.won + s.tiles.lost) and not (s.stages | selectattr("n") | list) %}
 {% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율·단계 체류일·실패 사유가 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}

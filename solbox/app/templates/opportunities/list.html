@@ -16,7 +16,7 @@
 <details class="fu-bulk-mode">
   <summary class="button small"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>
   <form method="post" action="/opportunities/bulk-stage" id="opp-bulk" class="fu-bulk-bar">
-    <b class="bulk-count" data-bulk-count="opp-bulk" aria-live="polite">0개 고름</b>
+    <b class="bulk-count" data-bulk-count="opp-bulk" aria-live="polite">0개 고름</b><button type="button" class="small ghost" data-pick-all="opp-bulk" hidden>모두 고르기</button>
     <label>고른 {{ ont.label("opportunity") }}의 단계를 <select name="stage">{% for code, name in ont.OPPORTUNITY_STAGES.items() if code not in ont.OPPORTUNITY_CLOSED_STAGES %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
     <button type="submit" class="small">로 바꾸기</button>
   </form>

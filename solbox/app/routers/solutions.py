@@ -240,21 +240,22 @@ def edit_form(
 
 @router.post("/{solution_id}/stage")
 def change_stage(
-    solution_id: int, stage: str = Form(""), undo: str = Form(""),
+    solution_id: int, stage: str = Form(""), undo: str = Form(""), was: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     solution = get_or_404(db, Solution, solution_id)
     if stage not in labels.STAGES:
         raise HTTPException(status_code=400, detail=BAD_STAGE)
-    prev = solution.stage
+    prev, stamp = solution.stage, history.undo_stamp(solution)
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage
         db.commit()
         if undo and history.cancel_stage_round_trip(db, solution, user.id):  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
+            history.restore_stamp(db, solution, was)  # 고친 때·사람도 바꾸기 전으로 (6차 비평 F31)
             db.commit()
         mirror.sync(solution)
-    back = f"/solutions/{solution.id}" + (f"?prev={prev}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
+    back = f"/solutions/{solution.id}" + (f"?prev={prev}~{stamp}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
     return notices.redirect(back, f"stage{'_undone' if undo else ''}.{stage}")
 
 

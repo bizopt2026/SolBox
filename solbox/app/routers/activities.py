@@ -323,14 +323,15 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
     chips = prefill_chips(db, selected)
     manual = "/activities/new?" + urlencode([("manual", "1")] + [(c["param"], c["value"]) for c in chips])
     customer_options, recent = None, []
-    if not any(c["param"] == "customer_id" for c in chips):
-        rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
-        if rows:
-            customer_options = [("", "선택 안 함")] + [(cid, name) for cid, name in rows]
-            recent = _recent_customers(db)
+    # 고객 칩이 있어도 고객 칸을 숨겨 그려 둔다: 칩의 ×로 빼면 그 자리에서 다른 고객을 고를 수 있다 (6차 비평 F32)
+    customer_fixed = any(c["param"] == "customer_id" for c in chips)
+    rows = db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id).limit(MEMO_CUSTOMER_LIMIT)).all()
+    if rows:
+        customer_options = [("", "선택 안 함")] + [(cid, name) for cid, name in rows]
+        recent = [] if customer_fixed else _recent_customers(db)
     kw = {"flash": flash} if flash is not None else {}
     return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
-                  customer_options=customer_options, recent_customers=recent, **kw)
+                  customer_options=customer_options, recent_customers=recent, customer_fixed=customer_fixed, **kw)
 
 
 MEMO_RECENT_CUSTOMERS = 4  # 메모 화면 위 "최근 고객" 칩 수 (5차 F9: 휴대폰에서 고객 칸이 저장 막대 뒤로 숨었다)

@@ -47,7 +47,7 @@ def test_header_actions_respect_delete_permission(user_client, db):
 
 def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
-    expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/new?customer_id=", "/projects": "/proposals/new?customer_id=",
+    expected = {"/solutions": "/proposals/new", "/customers": "/activities/new?customer_id=", "/projects": "/proposals/new?customer_id=",
                 "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id="}
     for path, prefix in expected.items():
         html = user_client.get(f"{path}/{objs[path].id}").text

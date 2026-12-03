@@ -4,7 +4,7 @@
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
 {% call detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none,
-               primary=("+ " ~ ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ customer.id)) %}<a class="button" href="/activities/new?customer_id={{ customer.id }}" data-write-here>활동 기록 쓰기</a>{# 방문 직후 가장 흔한 일 (5차 F10) #}{% endcall %}
+               primary=("활동 기록 쓰기", "/activities/new?customer_id=" ~ customer.id)) %}<a class="button" href="/opportunities/new?customer_id={{ customer.id }}">+ {{ ont.label("opportunity") }} 만들기</a>{# 주 동작은 가장 자주 하는 일(활동 기록 쓰기): 6차 비평 "생각해 볼 질문" 1 #}{# 방문 직후 가장 흔한 일 (5차 F10) #}{% endcall %}
 {% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
@@ -14,11 +14,11 @@
     {{ props_card("기본 정보", (([("다른 이름", customer.aliases | replace("\n", ", "))] if customer.aliases else []) + [("업종", customer.industry), (ont.prop("customer", "contact"), memo_cell | trim), ("메모", customer.memo)]), "/customers/" ~ customer.id ~ "/edit") }}
     {# 미팅 전에 먼저 보는 것: 최근 접촉 → 지금 할 것(남은 후속 조치·영업기회) → 담당자 (UX 2026-12-02 재비평 F4) #}
     {% set hrows, htotal = history %}{% set full = false %}{% include "customers/_history.html" %}
-    {{ main_cards(main | rejectattr("aside") | list) }}
+    {{ main_cards(main | rejectattr("aside") | list, fu_rows) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {# 짧은 목록(영업기회·프로젝트·제안 건·담당자)은 옆 칸 (4차 개선: 왼쪽 한 줄에 카드 9장이 쌓여 2,000px 가까이 길었다) #}
-    {{ main_cards(main | selectattr("aside") | list) }}
+    {{ main_cards(main | selectattr("aside") | list, fu_rows) }}
     {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
     {{ related_card(related, [("명함·연락처 올리기", "/intake/new")] if related else [], hide_empty=true) }}{# 건너서 이어진 것이 없으면 카드를 그리지 않는다 (재비평 F4: "아직 연결된 것이 없어요"가 왼쪽 카드와 모순돼 보였다) #}
     {% include "_link_history.html" %}{% include "_text_history.html" %}

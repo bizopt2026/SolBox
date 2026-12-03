@@ -144,7 +144,7 @@
   {% if can_delete %}<span class="actions-danger">{{ confirm_link(path ~ "/" ~ obj.id ~ "/delete", cls="ghost danger", ask=((delete_impact(obj) ~ " ") if delete_impact(obj) else "") ~ "정말 삭제할까요?") }}</span>{% endif %}
   {% if edit %}<a class="button" href="{{ path }}/{{ obj.id }}/edit">수정</a>{% endif %}
   {{ extra_actions }}
-  {% if primary %}<a class="button primary" href="{{ primary[1] }}">{{ primary[0] }}</a>{% endif %}
+  {% if primary %}<a class="button primary" href="{{ primary[1] }}"{% if primary[1].startswith("/activities/new?") %} data-write-here{% endif %}>{{ primary[0] }}</a>{% endif %}{# 활동 기록 쓰기가 주 동작이면 w 키·휴대폰 "+"가 그 주소를 쓴다 #}
 {% endcall %}
 {% endmacro %}
 
@@ -153,7 +153,7 @@
 {% macro confirm_link(url, label="삭제", ask="정말 삭제할까요?", ok=none, cls="ghost danger", aria=none) %}<a class="button {{ cls }}" href="{{ url }}" data-confirm-post="{{ url }}" data-ask="{{ ask }}" data-ok="{{ ok or label }}"{% if aria %} aria-label="{{ aria }}"{% endif %}>{{ label }}</a>{% endmacro %}
 
 {# 제목 줄 밑 단계 막대 (한 번 누르면 그 단계로: 같은 POST). flow = 차례로 나아가는 코드들, names = {코드: 이름}, side = 막대 옆 따로 선 코드들(보류·실패) #}
-{% macro stage_stepper(action, flow, names, current, side=(), label="단계", key=none, notes=none, undo=none, skipped=()) %}{# undo: 방금 떠난 단계 코드 (알림이 보이는 동안만 "되돌리기"). 바로 옆이 아닌 단계·옆 단계(보류·실패)는 스크립트가 한 번 더 묻는다 (재비평 3차 F7) #}
+{% macro stage_stepper(action, flow, names, current, side=(), label="단계", key=none, notes=none, undo=none, skipped=(), undo_stamp="") %}{# undo: 방금 떠난 단계 코드 (알림이 보이는 동안만 "되돌리기"). 바로 옆이 아닌 단계·옆 단계(보류·실패)는 스크립트가 한 번 더 묻는다 (재비평 3차 F7) #}
 <p class="sr-only">현재 단계: <strong>{{ names.get(current, current) }}</strong></p>
 {% set at = flow.index(current) if current in flow else -1 %}
 <form method="post" action="{{ action }}" class="stagebar" aria-label="{{ label }}">
@@ -166,7 +166,7 @@
   <button type="submit" name="stage" value="{{ code }}" class="step {{ 'hold' if code == 'hold' else 'sidestep ' ~ code }}{{ ' current' if current == code }}"{% if current != code %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %}{% if key and ont.code_help(key, code) %} title="{{ ont.code_help(key, code) }}"{% endif %}{% if current == code %} aria-current="step" disabled{% endif %}>{{ names[code] }}</button>
   {% endfor %}
 </form>
-{% if undo and undo != current and undo in names %}<form method="post" action="{{ action }}" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ undo }}"><input type="hidden" name="undo" value="1"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{# 스크립트가 있으면 위쪽 알림(.flash) 안으로 옮긴다 (5차 F7: 알림과 되돌리기가 떨어져 있었다) #}{% endif %}
+{% if undo and undo != current and undo in names %}<form method="post" action="{{ action }}" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ undo }}"><input type="hidden" name="undo" value="1">{% if undo_stamp %}<input type="hidden" name="was" value="{{ undo_stamp }}">{% endif %}<span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{# 스크립트가 있으면 위쪽 알림(.flash) 안으로 옮긴다 (5차 F7: 알림과 되돌리기가 떨어져 있었다) #}{% endif %}
 {% if key %}
 <details class="stage-legend" data-legend="{{ key }}">
   <summary>단계 설명</summary>

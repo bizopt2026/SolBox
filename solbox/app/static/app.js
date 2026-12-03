@@ -207,6 +207,24 @@
     flash.insertBefore(undo, x);
   })();
 
+  // 메모 화면의 미리 고른 연결 칩 ×: 숨은 칸을 지우고, 고객이면 숨겨 둔 고객 칸을 연다 (6차 비평 F32)
+  document.querySelectorAll("[data-unchip]").forEach(function (btn) {
+    btn.hidden = false;
+    btn.addEventListener("click", function () {
+      var param = btn.getAttribute("data-unchip");
+      var form = btn.closest("form");
+      if (form) form.querySelectorAll('input[type=hidden][name="' + param + '"]').forEach(function (i) { i.remove(); });
+      var chip = btn.parentElement;
+      var box = chip && chip.parentElement;
+      if (chip) chip.remove();
+      if (box && !box.querySelector(".chip")) box.remove();
+      if (param === "customer_id") {
+        var swap = document.querySelector(".cust-swap");
+        if (swap) { swap.hidden = false; swap.disabled = false; var sel = swap.querySelector("select"); if (sel) sel.focus(); }
+      }
+    });
+  });
+
   // 여러 개 고르기: 고른 개수 (5차 F22). 고르기를 그만두면 고른 것을 푼다
   document.querySelectorAll("[data-bulk-count]").forEach(function (out) {
     var formId = out.getAttribute("data-bulk-count");
@@ -219,6 +237,18 @@
     document.addEventListener("change", function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute("form") === formId) show(); });
     var mode = out.closest("details");
     if (mode) mode.addEventListener("toggle", function () { if (!mode.open) { boxes().forEach(function (b) { b.checked = false; }); show(); } });
+    // "모두 고르기" / "모두 풀기" (6차 비평 F23): 스크립트가 있을 때만 보이는 버튼
+    var all = document.querySelector('[data-pick-all="' + formId + '"]');
+    if (all) {
+      all.hidden = false;
+      all.addEventListener("click", function () {
+        var list = boxes(), every = true;
+        list.forEach(function (b) { if (!b.checked) every = false; });
+        list.forEach(function (b) { b.checked = !every; });
+        all.textContent = every ? "모두 고르기" : "모두 풀기";
+        show();
+      });
+    }
     show();
   });
 

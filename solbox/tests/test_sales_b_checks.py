@@ -1,4 +1,5 @@
 """영업 B 단계: 확인 항목 체크·풀기, 단계 막대의 확인 n/m, 앞으로 넘길 때 남은 항목 알림."""
+import re
 from sqlalchemy import select
 
 from app import notices, opportunity_ai as oai
@@ -62,7 +63,8 @@ def test_forward_move_reports_leftovers(user_client, db):
     oai.set_check(db, o, "discovery.need", True, None)
     db.commit()
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing"}, follow_redirects=False)
-    assert nloc(r) == f"/opportunities/{o.id}?prev=discovery&notice=opportunity_stage_open.discovery.proposing.3"  # prev: 되돌리기 (재비평 3차)
+    loc = nloc(r)
+    assert re.fullmatch(rf"/opportunities/{o.id}\?prev=discovery~[0-9.]+~\d*&notice=opportunity_stage_open\.discovery\.proposing\.3", loc), loc  # prev: 되돌리기 (재비평 3차) + 수정 시각 (7차 F31)
     assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요."
     assert notices.lookup("opportunity_stage_open.discovery.nope.3") is None and notices.lookup("opportunity_stage_open.discovery.proposing.x") is None
 

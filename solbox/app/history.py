@@ -179,3 +179,28 @@ def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
                           .order_by(SolutionChange.id.desc()).limit(2)).all()
         return _drop_pair(db, rows, lambda r: r.old_value, lambda r: r.new_value, user_id)
     return False
+
+
+def undo_stamp(obj) -> str:
+    """단계를 바꾸기 직전의 고친 때·고친 사람 "초~번호" (되돌리기 주소에 실어 둔다, 6차 비평 F31)."""
+    at = getattr(obj, "updated_at", None)
+    return f"{at.timestamp():.6f}~{getattr(obj, 'updated_by_id', None) or ''}" if at else ""
+
+
+def restore_stamp(db: Session, obj, stamp: str) -> None:
+    """되돌리기가 왕복을 취소했을 때 고친 때·고친 사람도 바꾸기 전으로 (목록 "최근 수정순"·상세 "고친 날"에 취소한 변경이 남지 않게).
+    값이 틀리거나 미래 시각이면 그대로 둔다. 코어 UPDATE 로 직접 값을 써서 flush 처리기가 다시 올리지 않는다. 커밋은 부르는 쪽."""
+    from datetime import datetime
+
+    from sqlalchemy import update
+
+    at, _, by = (stamp or "").partition("~")
+    try:
+        when = datetime.fromtimestamp(float(at))
+    except (ValueError, OverflowError, OSError):
+        return
+    if when > datetime.now() or (by and not by.isdigit()):
+        return
+    uid = int(by) if by and db.get(User, int(by)) else None
+    table = type(obj).__table__
+    db.execute(update(table).where(table.c.id == obj.id).values(updated_at=when, updated_by_id=uid))

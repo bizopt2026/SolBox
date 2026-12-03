@@ -270,3 +270,45 @@ def month_chart(months: list[dict], width: int = 560, height: int = 210) -> dict
                      "title": f"{m['label']} 수주 {money.format_amount(m['won_amount']) or '0원'} · 수주 {m['won']}건 · 실패 {m['lost']}건"})
     ticks = [{"y": round(height - bottom - plot_h * t, 1), "label": f"{top_v * t:g}억"} for t in (0, 0.5, 1)]
     return {"width": width, "height": height, "left": left, "right": width - right, "base": height - bottom, "bars": bars, "ticks": ticks}
+
+
+NOW_SHOWN = 5  # "지금 파이프라인"의 목록(기한 지난 다음 할 일·오래 연락 없는 건)은 이만큼
+NOW_MONTHS = 6  # 수주 예정 월 칸 수 (이번 달부터)
+
+
+def current_pipeline(db, team_key, today) -> dict:
+    """기간과 상관없는 지금의 진행 중 영업기회 (6차 비평 F29: 닫힌 건·단계 이동이 없으면 분석 화면이 비어 팀장이 볼 것이 없었다).
+    단계별 건수·금액, 수주 예정 월별 금액(이번 달부터 NOW_MONTHS 칸 + 지난 예정 + 날짜 없음), 기한 지난 다음 할 일, 오래 연락 없는 건.
+    팀 걸러 보기는 compute 와 같은 기준(지금 담당의 팀). 질의 수는 건수와 무관하다."""
+    from app import opportunities as opps
+
+    stmt = (select(Opportunity).options(selectinload(Opportunity.customer))
+            .where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)).order_by(Opportunity.id))
+    if team_key == TEAM_NONE:
+        stmt = stmt.outerjoin(User, Opportunity.owner_user_id == User.id).where(User.team_id.is_(None))
+    elif team_key is not None:
+        stmt = stmt.join(User, Opportunity.owner_user_id == User.id).where(User.team_id == team_key)
+    rows = list(db.scalars(stmt))
+    stages = [{"stage": st, "n": sum(1 for o in rows if o.stage == st), "amount": sum(o.amount or 0 for o in rows if o.stage == st)}
+              for st in ontology.OPPORTUNITY_OPEN_STAGES]
+    months, y, m = [], today.year, today.month
+    for _ in range(NOW_MONTHS):
+        months.append({"key": (y, m), "label": f"{m}월", "n": 0, "amount": 0})
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    by_key = {b["key"]: b for b in months}
+    past, undated = {"label": "지난 예정", "n": 0, "amount": 0}, {"label": "날짜 없음", "n": 0, "amount": 0}
+    for o in rows:
+        d = o.expected_close
+        b = undated if d is None else (past if (d.year, d.month) < (today.year, today.month) else by_key.get((d.year, d.month)))
+        if b is not None:
+            b["n"] += 1
+            b["amount"] += o.amount or 0
+    top = max([b["amount"] for b in months + [past]] + [1])
+    for b in months + [past, undated]:
+        b["pct"] = round(100 * b["amount"] / top) if b["amount"] else 0
+    overdue = sorted((o for o in rows if o.next_step and o.next_step_due and o.next_step_due < today), key=lambda o: o.next_step_due)
+    touches = opps.last_touches(db, rows)
+    quiet = sorted(((o, (today - touches[o.id]).days) for o in rows if touches.get(o.id) and (today - touches[o.id]).days > ontology.OPPORTUNITY_QUIET_DAYS),
+                   key=lambda p: -p[1])
+    return {"n": len(rows), "amount": sum(o.amount or 0 for o in rows), "stages": stages, "months": months, "past": past, "undated": undated,
+            "overdue": overdue[:NOW_SHOWN], "overdue_n": len(overdue), "quiet": quiet[:NOW_SHOWN], "quiet_n": len(quiet)}
