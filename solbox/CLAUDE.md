@@ -95,3 +95,4 @@
 - 서버 PC로 옮기는 작업 지시서(Claude Code용): `docs/서버이관_Claude용.md`
 - 사용법·Claude CLI 수동 확인 목록: `README.md`
 - 디자인 원칙·토큰·구성 요소("차분한 작업대"): `docs/디자인컨셉.md` (색·간격·구성 요소를 바꾸면 함께 고친다)
+- Impeccable 스킬용 제품·디자인 맥락: `PRODUCT.md`(사용자·목적·원칙), `DESIGN.md`(토큰·구성 요소, 정본은 `app.css`·`_macros.html`·`CODE_TONES`)와 곁 파일 `.impeccable/design.json`. 토큰·구성 요소를 바꾸면 `docs/디자인컨셉.md` 와 함께 고친다

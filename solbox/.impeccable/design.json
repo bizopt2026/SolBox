@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T07:16:49+00:00",
+  "title": "Design System: 솔박스",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "작업대 남색 (Workbench Ultramarine)",
+        "tonalRamp": [
+          "#16308f",
+          "#2447d6",
+          "#c9d4fb",
+          "#dfe3fb",
+          "#e7ecff",
+          "#f5f6ff"
+        ]
+      },
+      "ok": {
+        "role": "secondary",
+        "displayName": "완료 초록",
+        "tonalRamp": [
+          "#0f7a55",
+          "#a8dcc5",
+          "#dcf5ea"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "주의 호박",
+        "tonalRamp": [
+          "#9a5b00",
+          "#f1d08a",
+          "#fff0d1"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "위험 빨강",
+        "tonalRamp": [
+          "#8f1d17",
+          "#b3261e",
+          "#f0b4ae",
+          "#fde4e1"
+        ]
+      },
+      "violet": {
+        "role": "secondary",
+        "displayName": "접수 보라",
+        "tonalRamp": [
+          "#5b3fc4",
+          "#ece7ff"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "중립 슬레이트",
+        "tonalRamp": [
+          "#4a5368",
+          "#e6e9f0"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "먹색 글",
+        "tonalRamp": [
+          "#141a2b",
+          "#4a5368",
+          "#5f687c"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "차가운 종이",
+        "tonalRamp": [
+          "#c9d1e0",
+          "#dde2ec",
+          "#eceff5",
+          "#f3f5f9",
+          "#ffffff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "화면 제목",
+        "purpose": "page_header 의 h1 한 곳."
+      },
+      "title": {
+        "displayName": "구역 제목",
+        "purpose": "h2."
+      },
+      "card-title": {
+        "displayName": "카드 제목",
+        "purpose": "카드 머리."
+      },
+      "body": {
+        "displayName": "본문",
+        "purpose": "본문·입력칸·표."
+      },
+      "note": {
+        "displayName": "작은 글",
+        "purpose": "칩·탭·작은 버튼·AI 상태."
+      },
+      "label": {
+        "displayName": "라벨",
+        "purpose": "표 머리·메뉴 묶음 이름·배지. 하한 12px."
+      },
+      "mono": {
+        "displayName": "고정폭",
+        "purpose": "경로·원문 값."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow",
+        "value": "0 1px 2px rgba(20,26,43,.06), 0 4px 14px rgba(20,26,43,.05)",
+        "purpose": "카드·목록 표 상자."
+      },
+      {
+        "name": "shadow-pop",
+        "value": "0 6px 24px rgba(20,26,43,.16)",
+        "purpose": "펼침 메뉴·검색 추천·단축키 창·아래에 붙는 저장 막대."
+      },
+      {
+        "name": "scrim",
+        "value": "rgba(20,26,43,.45)",
+        "purpose": "창 뒤 막."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": ".12s",
+        "purpose": "버튼 바탕·테두리 색 바뀜."
+      },
+      {
+        "name": "flash-fade",
+        "value": "opacity .3s ease, height .3s ease .1s",
+        "purpose": "성공 알림이 접히며 사라짐."
+      },
+      {
+        "name": "pulse",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "AI 작업 중 점."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "모든 움직임 멈춤."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "759px"
+      },
+      {
+        "name": "rows-collapse",
+        "value": "600px"
+      },
+      {
+        "name": "side-nav",
+        "value": "1100px"
+      },
+      {
+        "name": "ai-text",
+        "value": "1320px"
+      },
+      {
+        "name": "detail-two-column (container)",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "화면마다 하나뿐인 다음 동작.",
+      "html": "<button class=\"ds-btn-primary\">활동 기록 쓰기</button>",
+      "css": ".ds-btn-primary{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;font-weight:500;line-height:1.4;border-radius:8px;cursor:pointer;transition:background-color .12s,border-color .12s;background:#2447d6;border:1px solid #2447d6;color:#fff;font-weight:600} .ds-btn-primary:hover{background:#16308f;border-color:#16308f} .ds-btn-primary:focus-visible{outline:2px solid #2447d6;outline-offset:2px;}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "기본 보조 버튼 (수정 등).",
+      "html": "<button class=\"ds-btn\">수정</button>",
+      "css": ".ds-btn{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;font-weight:500;line-height:1.4;border-radius:8px;cursor:pointer;transition:background-color .12s,border-color .12s;background:#fff;border:1px solid #c9d1e0;color:#141a2b} .ds-btn:hover{background:#eceff5} .ds-btn:focus-visible{outline:2px solid #2447d6;outline-offset:2px;}"
+    },
+    {
+      "name": "Danger Ghost Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "삭제. 누르면 그 자리에서 되묻는다.",
+      "html": "<button class=\"ds-btn-danger\">삭제</button>",
+      "css": ".ds-btn-danger{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;font-weight:500;line-height:1.4;border-radius:8px;cursor:pointer;transition:background-color .12s,border-color .12s;background:transparent;border:1px solid transparent;color:#b3261e} .ds-btn-danger:hover{background:#fde4e1} .ds-btn-danger:focus-visible{outline:2px solid #2447d6;outline-offset:2px;}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "입력칸.",
+      "html": "<input class=\"ds-input\" placeholder=\"고객 이름\">",
+      "css": ".ds-input{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;min-height:38px;padding:7px 10px;background:#fff;color:#141a2b;border:1px solid #c9d1e0;border-radius:8px} .ds-input::placeholder{color:#5f687c} .ds-input:hover{border-color:#5f687c} .ds-input:focus-visible{outline:2px solid #2447d6;outline-offset:0;border-color:#2447d6}"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "단계·상태 배지 (ontology.CODE_TONES).",
+      "html": "<span class=\"ds-badge v\">아이템 접수</span> <span class=\"ds-badge w\">사전 태핑</span> <span class=\"ds-badge b\">수요조사</span> <span class=\"ds-badge o\">박스 등록</span> <span class=\"ds-badge\">보류</span>",
+      "css": ".ds-badge{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:500;line-height:1.6;white-space:nowrap;background:#e6e9f0;color:#4a5368} .ds-badge.b{background:#e7ecff;color:#16308f} .ds-badge.v{background:#ece7ff;color:#5b3fc4} .ds-badge.o{background:#dcf5ea;color:#0f7a55} .ds-badge.w{background:#fff0d1;color:#9a5b00}"
+    },
+    {
+      "name": "Segment Tabs",
+      "kind": "nav",
+      "refersTo": "seg-tab",
+      "description": "목록 도구줄의 구분 탭.",
+      "html": "<nav class=\"ds-seg\"><a href=\"#\" aria-current=\"page\">전체<b>24</b></a><a href=\"#\">진행 중<b>9</b></a><a href=\"#\">수주<b>3</b></a></nav>",
+      "css": ".ds-seg{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;display:flex;width:fit-content;border:1px solid #c9d1e0;border-radius:8px;background:#fff;overflow:hidden} .ds-seg a{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-right:1px solid #dde2ec;color:#4a5368;font-size:13px;text-decoration:none} .ds-seg a:last-child{border-right:0} .ds-seg a:hover{background:#eceff5} .ds-seg a[aria-current=page]{background:#141a2b;color:#fff;font-weight:600} .ds-seg b{margin-left:5px;font-weight:400;color:#5f687c} .ds-seg a[aria-current=page] b{color:#dde2ec}"
+    },
+    {
+      "name": "Stage Bar",
+      "kind": "custom",
+      "refersTo": "stage-step",
+      "description": "흐름을 보여 주는 단계 막대. 지금 단계는 칠하지 않고 2px 남색 밑줄.",
+      "html": "<div class=\"ds-steps\"><button class=\"done\">✓ 아이템 접수</button><button class=\"done\">✓ 사전 태핑</button><button class=\"cur\">3 수요조사</button><button>4 박스 등록</button></div>",
+      "css": ".ds-steps{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;display:flex;border:1px solid #dde2ec;border-radius:10px;overflow:hidden;background:#fff} .ds-steps button{flex:1;min-height:44px;padding:10px 12px;border:0;border-right:1px solid #dde2ec;background:#fff;color:#5f687c;font:inherit;font-weight:500;white-space:nowrap;cursor:pointer} .ds-steps button:last-child{border-right:0} .ds-steps button:hover{background:#eceff5} .ds-steps .done{background:#eceff5;color:#4a5368} .ds-steps .cur{background:#fff;color:#16308f;font-weight:600;box-shadow:inset 0 -2px 0 #2447d6}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "내용 카드.",
+      "html": "<section class=\"ds-card\"><h3>최근 활동 기록</h3><p>11-28 · A사 미팅: 설비 점검 자동화 수요 확인</p></section>",
+      "css": ".ds-card{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;color:#141a2b;background:#fff;border:1px solid #dde2ec;border-radius:10px;box-shadow:0 1px 2px rgba(20,26,43,.06),0 4px 14px rgba(20,26,43,.05);padding:20px;line-height:1.6} .ds-card h3{margin:0 0 12px;font-size:15px;font-weight:600;letter-spacing:-.01em} .ds-card p{margin:0;color:#4a5368}"
+    },
+    {
+      "name": "Side Nav",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "사이드 메뉴 묶음.",
+      "html": "<nav class=\"ds-nav\"><p>오늘</p><a href=\"#\" aria-current=\"page\">홈</a><a href=\"#\">활동 기록</a><a href=\"#\">업무 보고</a></nav>",
+      "css": ".ds-nav{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;display:flex;flex-direction:column;gap:1px;width:208px;padding:12px;background:#fff} .ds-nav p{margin:0;padding:0 10px 2px;font-size:12px;font-weight:600;color:#5f687c} .ds-nav a{padding:5px 10px;border-radius:8px;color:#4a5368;font-weight:500;text-decoration:none} .ds-nav a:hover{background:#eceff5} .ds-nav a[aria-current=page]{background:#e7ecff;color:#16308f;font-weight:600}"
+    }
+  ],
+  "narrative": {
+    "northStar": "차분한 작업대",
+    "overview": "솔박스는 사업개발 TF 가 매일 여는 업무 도구다. 화려할 필요는 없다. 열면 오늘 할 일과 지금 단계가 바로 보이고, 실수로 지울 일이 없어야 한다. 그래서 바탕은 조용한 차가운 회색이고, 글은 짙은 남먹색이고, 색은 뜻이 있을 때만 나온다. 브랜드 남색은 주 버튼, 링크, 현재 위치, 초점에만 쓴다. 의미 색(완료·주의·위험·보라·중립)은 단계와 상태에만 쓴다.\n\n밀도는 \"업무 도구다운 촘촘함\"이다. 본문 14px, 카드 안쪽 20px, 목록 표 줄 사이 9~10px 이다. 넓은 회사 모니터에서는 한 화면에 많이 보이고, 휴대폰에서는 기록 한 가지에 집중한다. 제목은 다른 글꼴 없이 Pretendard 의 굵기(600)와 크기로 구분한다. 장식용 그림자, 그라데이션, 애니메이션은 쓰지 않는다. 움직임은 진행 표시와 성공 알림이 사라질 때뿐이다.\n\n일의 흐름이 화면의 뼈대다. 발굴 단계, 영업기회 단계, 제안 진행 단계는 모두 같은 단계 막대로 보이고, 목록·상세·폼의 세 가지 틀이 모든 화면에 되풀이된다. 사용자는 새 화면에서도 어디에 무엇이 있는지 이미 안다.",
+    "keyCharacteristics": [
+      "무채색 바탕 위에 브랜드 남색 하나, 의미 색은 \"글자색 + 옅은 바탕(+ 테두리)\" 한 쌍으로만 쓴다",
+      "화면마다 꽉 찬 남색 버튼(주 행동)은 하나다",
+      "목록·상세·폼의 세 가지 틀과 같은 제목 줄(`page_header`)",
+      "흐름은 단계 막대로, 상태는 배지로 보인다",
+      "AI 상태는 위쪽 줄의 점으로 늘 보이고, AI 결과는 초안으로 다룬다",
+      "스크립트 없이도 동작하고 외부 글꼴·아이콘·CDN 을 부르지 않는다"
+    ],
+    "rules": [
+      {
+        "name": "The 주 행동 하나 Rule",
+        "body": "꽉 찬 브랜드 남색은 화면마다 다음 동작 버튼 하나에만 쓴다. \"+ 올리기\", 현재 단계, 현재 메뉴처럼 어디서나 보이는 것은 옅은 바탕이나 밑줄로 표시한다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 의미에만 색 Rule",
+        "body": "색은 단계·상태·동작의 뜻이 있을 때만 쓴다. 코드 값(단계·상태·종류)의 색은 `ontology.CODE_TONES` 한 곳에서 정하고, 템플릿은 `tone-*` 클래스만 쓴다. 새 색은 `:root` 토큰을 먼저 더하고, 화면에 색 값을 바로 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 한 막대만 강조 Rule",
+        "body": "차트는 하나만 강조한다. 홈 영업기회 단계는 진행 중 단계 중 가장 긴 막대만 남색, 수주는 완료 색, 나머지는 `bar` 회색이다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 굵기 600 Rule",
+        "body": "제목은 다른 글꼴 대신 600 굵기로 구분하고, 600을 넘기지 않는다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 한글 자간 0 Rule",
+        "body": "한글 라벨에 자간을 벌리지 않고 대문자 변환도 쓰지 않는다. 제목만 살짝 좁힌다(-0.01~-0.02em).",
+        "section": "typography"
+      },
+      {
+        "name": "The 숫자 줄맞춤 Rule",
+        "body": "표 안 숫자는 고정폭 숫자(`tabular-nums`)이고 금액 칸은 오른쪽 정렬이다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 세 가지 틀 Rule",
+        "body": "새 화면은 목록·상세·폼 중 하나의 틀로 만든다. 제목 줄은 언제나 `page_header`(또는 `list_head`·`detail_head`) 하나다.",
+        "section": "layout"
+      },
+      {
+        "name": "The 휴대폰은 기록 Rule",
+        "body": "휴대폰에서는 메모 칸이 첫 화면에 보여야 하고, 검색칸 글자는 16px(눌러도 확대되지 않게)이다.",
+        "section": "layout"
+      },
+      {
+        "name": "The 장식 없는 깊이 Rule",
+        "body": "그림자·그라데이션·애니메이션을 장식으로 쓰지 않는다. (예외: 사이드 메뉴가 넘칠 때 위아래에 생기는 스크롤 그림자 힌트.)",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 색은 `:root` 토큰과 `tone-*` 클래스로만 쓴다. 새 색이 필요하면 토큰부터 더한다.",
+      "**Do** 화면마다 꽉 찬 남색 주 버튼을 하나만 둔다. 상세 제목 줄 순서는 삭제 → 수정 → 다음 동작이다.",
+      "**Do** 의미 색은 글자색 + 옅은 바탕(+ 테두리) 한 쌍으로 쓴다.",
+      "**Do** 흐름이 있는 대상에는 단계 막대를 쓰고, 지금 단계는 칠하지 않고 2px 남색 밑줄로 표시한다.",
+      "**Do** 새 화면은 목록·상세·폼 틀과 `_macros.html` 매크로(`page_header`, `list_tools`, `title_cell`, `text_field`, `save_bar`, `confirm_link`, `empty_list`, `pill`)로 만든다.",
+      "**Do** 되돌릴 수 없는 동작은 `confirm_link` 로 그 자리에서 되묻는다.",
+      "**Do** 흐린 글도 흰 바탕에서 4.5:1 이상, 글자는 12px 이상, 초점 테두리는 늘 보이게 한다.",
+      "**Do** 스크립트 없이도 동작하게 만들고, 스크립트는 편의(끌어다 놓기, 되묻기, 알림 치우기, 자동 높이)만 더한다.",
+      "**Do** 화면 문구는 한국어 \"-어요/-해요\" 말투로 쓴다."
+    ],
+    "donts": [
+      "**Don't** 외부 CDN 글꼴·아이콘·스크립트를 쓰지 않는다. 아이콘은 인라인 SVG 선 그림이다.",
+      "**Don't** 색 값을 템플릿이나 화면별 CSS 에 바로 쓰지 않는다.",
+      "**Don't** 그림자·그라데이션·애니메이션을 장식으로 쓰지 않는다. 표지에도 광택·반짝이를 넣지 않는다.",
+      "**Don't** 굵기 600을 넘기거나, 제목에 다른 글꼴을 들이거나, 한글 라벨 자간을 벌리지 않는다.",
+      "**Don't** 지금 단계·\"+ 올리기\"·현재 메뉴를 꽉 찬 남색으로 칠하지 않는다(꽉 찬 남색은 주 버튼 하나).",
+      "**Don't** `window.confirm` 같은 브라우저 기본 창을 쓰지 않는다.",
+      "**Don't** 화면 문구를 영어로 두지 않는다.",
+      "**Don't** 고객용 제안서 PPT 의 색(짙은 남색 표지 + 미스트 슬레이트, 정본 `app/deck.py`)을 앱 화면에 섞지 않는다. 둘은 별개의 체계다."
+    ]
+  }
+}
