@@ -154,7 +154,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .sg-sub { grid-column: 2; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sg-none { margin: 0; padding: 12px 14px; }
 .sg-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--bg); font-size: var(--fs-note); }
-.search kbd { font: inherit; font-size: 11px; color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 5px; padding: 0 5px; background: var(--surface); }
+.search kbd { font: inherit; font-size: var(--fs-small); color: var(--ink-3); border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 0 5px; background: var(--surface); }
 .aistat { margin-left: auto; display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink-2); font-size: var(--fs-note); white-space: nowrap; }
 a.aistat:hover { color: var(--brand); text-decoration: none; }
 .pulse { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ok); }
@@ -201,7 +201,11 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 }
 @media (min-width: 1100px) and (max-width: 1319px) {
   .top .search kbd { display: none; }
+  /* AI 상태는 점만 (정상이 아니면 점 + 짧은 글). 긴 상태 글은 title·화면 읽기용 (홈 비평 2026-12-04 F13) */
+  .aistat-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .aistat:not(.ok) .aistat-short { display: inline; font-size: var(--fs-small); }
 }
+.top-up { display: none; }
 
 /* 운영·베타 구분 (config.toml instance_label, 2026-11-27): 로고 옆 주의 색 표지 + 화면 맨 위 주의 색 띠. 운영(비어 있음)에는 아무것도 없다 */
 .instance-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--r-pill); background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--warn); font-size: 11px; font-weight: var(--fw-strong); line-height: 18px; vertical-align: 2px; }
@@ -254,6 +258,8 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
    비밀번호를 먼저 바꿔야 하는 때(data-locked)는 메뉴가 없으므로 사이드 줄(브랜드·로그아웃)을 그대로 보인다 */
 .m-menu, .m-mark { display: none; }
 @media (max-width: 759px) {
+  /* 휴대폰은 아래 탭의 ＋가 주 행동이라 제목 줄의 "활동 기록 쓰기"는 보조 버튼으로 (홈 비평 2026-12-04 F15: 주 행동이 둘이었다) */
+  .page-header .actions a.button.primary[href="/activities/new"] { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: 500; }
   .side:not([data-locked]) { display: none; }
   .top { gap: var(--s2); padding: 8px var(--s3); }  /* 좁은 화면의 위쪽 줄은 따라오지 않는다: 아래 단계 막대(.stepbar)·구성안 막대가 맨 위(--top-h 0)에 붙으므로 따라오면 가려진다 */
   .m-mark { display: flex; flex: none; }
@@ -298,6 +304,8 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-mark:hover { text-decoration: none; }
   .top { position: sticky; top: 0; z-index: 20; }
   :root { --top-h: 58px; }
+  .top-up { display: inline-flex; flex: none; align-items: center; min-height: 38px; padding: 0 12px; border: 1px solid var(--brand-line); border-radius: var(--r); background: var(--surface); color: var(--brand); font-size: var(--fs-note); font-weight: var(--fw-strong); white-space: nowrap; }  /* 태블릿 위쪽 줄의 올리기: 사이드의 .cta 와 같은 모양 (F13) */
+  .top-up:hover { text-decoration: none; background: var(--brand-wash); }
   .m-menu-panel { max-height: calc(100vh - 70px); }
 }
 
@@ -644,6 +652,10 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 .flash:focus-visible, .fu-notice:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .flash.fading { opacity: 0; height: 0 !important; margin-bottom: 0; padding-top: 0; padding-bottom: 0; border-width: 0; overflow: hidden; transition: opacity .3s ease, height .3s ease .1s, margin .3s ease .1s, padding .3s ease .1s; }  /* 접히며 사라져 밑 내용이 튀지 않는다 (7차 비평 F15) */
 .flash-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.flash .flash-undo, .flash-undo button, .flash-x { white-space: nowrap; }  /* "되돌리/기"로 꺾이지 않게 (홈 비평 2026-12-04 F22) */
+/* 완료 표시 뒤 스크롤을 지킨 화면: 맨 위 안내가 보이지 않으면 아래쪽에 띄운다 (F4, 스크립트가 붙이는 표시) */
+.fu-notice.is-floating { position: fixed; z-index: 30; left: 50%; bottom: var(--s5); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); margin: 0; box-shadow: var(--shadow-pop); }
+@media (max-width: 759px) { .fu-notice.is-floating { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }
 .flash-x { flex: none; display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: var(--r-sm); color: inherit; font-size: var(--fs-note); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .flash-x:hover { background: rgba(255, 255, 255, .6); }
 @media (prefers-reduced-motion: reduce) { .flash { transition: none; } }
@@ -794,20 +806,21 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--s2); overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
 .flow-cell { position: relative; display: flex; flex-direction: column; padding: 12px 14px; border-right: 1px solid var(--line); color: var(--ink); background: var(--surface); }
 .flow-cell:last-child { border-right: 0; }
-.flow-cell.last { background: var(--ok-soft); }
 .flow-cell:hover { background: var(--sunken); text-decoration: none; }
-.flow-cell.last:hover { background: var(--ok-line); }
 .flow-cell .flow-name { color: var(--ink-2); font-size: var(--fs-small); }
+.home-note { margin: 0; padding: 0 var(--s1); font-size: var(--fs-note); }
 .flow-cell b { font-size: 26px; font-weight: var(--fw-display); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .flow-cell i { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--sunken); }
-.flow-cell.last i { background: var(--surface); }
-.flow-cell i u { display: block; height: 100%; border-radius: 2px; background: var(--brand); }
+.flow-cell i u { display: block; height: 100%; border-radius: 2px; background: var(--bar); }  /* 막대는 회색, 끝 단계(박스 등록)만 완료색. 남색은 주 버튼·현재 위치 몫 (홈 비평 2026-12-04 F10) */
 .flow-cell.last i u { background: var(--ok); }
 .flow-sub { min-height: 18px; margin-top: 4px; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .flow-hold { margin: 0 0 var(--gap); text-align: right; font-size: var(--fs-note); }
 .flow-hold a { color: var(--ink-3); }
 .flow-hold a:hover { color: var(--brand); }
 .flow-hold b { font-variant-numeric: tabular-nums; }
+/* 작은 글 링크도 누르는 곳은 24px 이상 (홈 비평 2026-12-04 F26·F27): 글 크기는 그대로, 위아래 여백으로 키운다 */
+.flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px; padding-block: 2px; }
+.opp-t { display: inline-flex; align-items: center; min-height: 24px; }
 .dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; }
 .dash-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .dash-main { grid-column: span 7; }
@@ -837,6 +850,11 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .fu form { margin: 0; }
 .fu-body { flex: 1; min-width: 0; }
 .fu-task { display: block; font-weight: 500; overflow-wrap: anywhere; }
+a.fu-task { color: var(--ink); text-decoration: none; }  /* 할 일 글이 곧 링크 (홈 비평 2026-12-04 F19) */
+a.fu-task:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+a.fu-task.fix-step { color: var(--warn); }
+.late-link { color: var(--bad); }  /* 제목 밖 "기한 지남 n건" 글 링크 (F11) */
+.late-link:hover { color: var(--bad); }
 .fu-src { display: block; color: var(--ink-3); line-height: 1.45; overflow-wrap: anywhere; }
 .fu-src a { color: inherit; }
 .fu-src a:hover { color: var(--brand); }
@@ -1680,6 +1698,9 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .opp-t { font-weight: var(--fw-strong); color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
 .opp-amt { font-size: var(--fs-note); white-space: nowrap; }
 .opp-m { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: var(--fs-small); }
+.opp-why { color: var(--warn); font-weight: 500; }  /* 주의 사유는 배지 대신 글자색만: 위험(날짜 지남)만 배지로 (홈 비평 2026-12-04 F2) */
+.opp-fix { margin-left: auto; font-weight: 500; }  /* 고칠 곳으로 (F16) */
+.card-note { margin: var(--s1) 0 var(--s3); font-size: var(--fs-note); }
 .contact-line { margin: calc(-1 * var(--s2)) 0 var(--gap); font-size: var(--fs-note); }
 .team-card .team-name-cell { display: flex; align-items: center; gap: var(--s2); }
 .team-card .team-name-cell input { max-width: 280px; }
@@ -1825,9 +1846,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .work-chip:hover { text-decoration: none; border-color: var(--brand); color: var(--ink); }
 .work-chip b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .work-chip .work-sub { color: var(--bad); font-size: var(--fs-small); }
-.work-chip.tone-bad { border-color: var(--bad-line); background: var(--bad-soft); }
-.work-chip.tone-warn { border-color: var(--warn-line); background: var(--warn-soft); }
-.work-chip.tone-brand { border-color: var(--brand-line); background: var(--brand-soft); }
+.work-chip.tone-bad { border-color: var(--bad-line); background: var(--bad-soft); color: var(--bad); }  /* 글자색 + 옅은 바탕 한 쌍 (홈 비평 2026-12-04 F23) */
+.work-chip.tone-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
+.work-chip.tone-brand { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-deep); }
+.work-chip[class*="tone-"] b { color: inherit; }
 .card-head h2 .badge { margin-left: 6px; vertical-align: 1px; }
 .card-head h2 a.badge:hover { text-decoration: none; filter: brightness(.97); }
 .fu-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: var(--s3) 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunken); font-size: var(--fs-note); }

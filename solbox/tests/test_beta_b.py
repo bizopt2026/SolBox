@@ -337,7 +337,7 @@ def test_mine_button_for_unlinked_rows_sets_owner_and_links(user_client, db):
     db.commit()
     fid = a.follow_ups[0].id
     page = user_client.get(f"/activities/{a.id}").text
-    assert f'action="/follow-ups/{fid}/mine"' in page and "내 할 일로" in page
+    assert f'action="/follow-ups/{fid}/mine"' in page and "내 담당으로" in page
     r = user_client.post(f"/follow-ups/{fid}/mine", follow_redirects=False)
     assert r.status_code == 303 and "notice=fu_mine" in r.headers["location"]
     db.expire_all()
@@ -978,7 +978,7 @@ def test_follow_up_done_button_has_name_tooltip_and_visible_check(user_client, d
     db.add(a)
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    assert 'aria-label="완료로 표시" title="완료로 표시"' in page
+    assert 'aria-label="완료로 표시: ' in page
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
     assert "button.check:not(.on)::before" not in css and "button.check.on::before" in css  # 남은 일은 빈 상자, 끝낸 일에만 체크 표시
 

@@ -121,7 +121,7 @@ def _follow_up(db, done=False):
 def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{page}"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}")
+    assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}#fu-{fu.id}")
     html = user_client.get(r.headers["location"]).text
     assert "완료로 표시했어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
@@ -148,7 +148,7 @@ def test_notice_ignores_a_bad_or_unknown_number(user_client):
 def test_notice_param_is_not_carried_into_tab_links(user_client, db):
     fu = _follow_up(db)
     html = user_client.get(f"/follow-ups?fu_toggled={fu.id}").text
-    assert "fu_toggled=" not in html.split("</header>", 1)[1].split("되돌리기", 1)[1]
+    assert "fu_toggled=" not in html.split("되돌리기", 1)[1]
 
 
 # ---- D8: 검색 한 글자 ----

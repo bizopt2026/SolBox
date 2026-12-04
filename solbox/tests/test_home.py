@@ -138,7 +138,7 @@ def test_home_follow_up_row_has_check_button_and_no_bullets(user_client, db):
     db.add(a); db.commit()
     page = user_client.get("/").text
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in page
-    assert 'aria-label="완료로 표시"' in page
+    assert 'aria-label="완료로 표시: ' in page
     assert 'class="fu-list"' in page and 'class="followups"' not in page
 
 
@@ -160,7 +160,7 @@ def test_home_upload_card_only_when_bundles_wait(user_client, db):
     assert 'action="/intake"' not in page and 'id="h-up"' not in page
     head = page.split('<header class="page-header">')[1].split("</header>")[0]
     assert "/intake/new" not in head, "올리기는 위쪽 줄·사이드 줄·메뉴 펼침에 있다 (2026-11-27 메뉴 개편)"
-    assert 'class="button primary" href="/activities/new">활동 기록 쓰기</a>' in head and head.count("primary") == 1
+    assert 'class="button primary" href="/activities/new" aria-keyshortcuts="w" title="단축키 w">활동 기록 쓰기</a>' in head and head.count("primary") == 1
     kim = db.scalars(select(User).where(User.username == "kim")).one()
     _bundle(db, kim, "ready", note="한빛 자료")
     card = user_client.get("/").text.split('id="h-up"')[1].split("</section>")[0]
@@ -219,14 +219,14 @@ def test_home_overdue_badge_and_bulk_take(user_client, db):
         ("현장 방문", "박과장", (date.today() + timedelta(days=2)).isoformat(), False)))
     db.add(a); db.commit()
     page = user_client.get("/").text
-    head = page.split('id="h-fu"')[1].split("</h2>")[0]
-    assert "기한 지남 1" in head
-    bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "가져올까요" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
+    head = page.split('id="h-fu"')[1].split("</header>")[0]
+    assert "기한 지남 1건</a>" in head and "</h2>" in head.split("기한 지남")[0]  # 제목 밖 글 링크 (홈 비평 2026-12-04 F11)
+    bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "건 받기" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
     assert "2건" in bulk and bulk.count('name="ids"') == 2 and "담당이 비어 있는" in bulk
     assert page.count('action="/follow-ups/') - page.count("/toggle") == 2, "담당 글이 있는 줄만 줄마다 버튼 + 일괄 버튼 하나"
     ids = [fu.id for fu in a.follow_ups]
     r = user_client.post("/follow-ups/mine-all", data={"ids": ids}, headers={"referer": "http://testserver/"}, follow_redirects=False)
-    assert r.status_code == 303 and "notice=fu_mine_all" in r.headers["location"] and r.headers["location"].startswith("/")
+    assert r.status_code == 303 and "notice=fu_mine_n." in r.headers["location"] and r.headers["location"].startswith("/")
     db.expire_all()
     owners = {fu.task: (fu.owner, fu.owner_user_id is not None) for fu in a.follow_ups}
     assert owners["현장 방문"] == ("박과장", False), "담당 글이 있는 줄은 건드리지 않는다"

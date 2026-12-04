@@ -42,7 +42,31 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
     if parts.path not in NOTICE_PAGES:
         return None
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
-    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))])
+    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
+
+
+TAKEN_PARAM = "fu_taken"  # "내 담당으로 받기" 뒤: 방금 받은 줄 번호들 (점으로 잇는다). 알림의 "되돌리기"가 쓴다 (홈 비평 2026-12-04 F7)
+BLANK_PARAM = "fu_blank"  # 그중 담당 칸이 비어 있던 줄: 되돌리면 담당 글도 다시 비운다
+TAKEN_MAX = 200
+
+
+def join_ids(ids) -> str:
+    return ".".join(str(i) for i in ids)
+
+
+def split_ids(raw: str) -> list[int]:
+    """"1.2.3" -> [1, 2, 3]. 숫자가 아닌 조각은 버리고 TAKEN_MAX 개까지."""
+    out = []
+    for part in (raw or "").split(".")[:TAKEN_MAX]:
+        if part.isascii() and part.isdecimal() and len(part) <= 18:
+            out.append(int(part))
+    return out
+
+
+def taken_undo(request) -> dict | None:
+    """주소의 받은 줄 번호들 -> 되돌리기 폼에 넣을 {"ids", "blank"} (없으면 None)."""
+    ids = split_ids(request.query_params.get(TAKEN_PARAM, ""))
+    return {"ids": ids, "blank": [i for i in split_ids(request.query_params.get(BLANK_PARAM, "")) if i in ids]} if ids else None
 
 
 UNDO_PARAM = "fu_undo"  # 되돌린 뒤: 같은 자리 같은 모양의 안내를 "되돌렸어요" 로, 되돌리기 버튼 없이 (8차 비평 F13)

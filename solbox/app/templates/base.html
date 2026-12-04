@@ -64,6 +64,7 @@
       <kbd aria-hidden="true">/</kbd>
       <div id="search-suggest" class="search-suggest" aria-live="polite"></div>{# 입력하는 동안 미리보기 (UX 2026-12-02 F18). Esc·바깥 누르기로 닫는다 #}
     </form>{% endif %}
+    {% if not locked %}<a class="top-up" href="/intake/new">+ 파일 올리기</a>{% endif %}{# 태블릿(760~1099px)에서만 보인다: 메뉴 펼침 안에 숨어 있었다 (홈 비평 2026-12-04 F13) #}
     {% include "_top_status.html" %}
     {% if not locked %}{# 휴대폰(759px 이하): 사이드 메뉴(브랜드·올리기·가로로 미는 메뉴 줄·사용자) 세 줄 대신 이 위쪽 줄 하나에 작은 표지 + 검색 + AI 상태 + "메뉴" 펼침
        (머리가 세 줄이라 메모 칸이 첫 화면에 안 보였다, UX 1순위 2026-11-27). 같은 메뉴를 한 벌 더 그리고 CSS 가 폭에 맞는 한 벌만 보인다. 스크립트 없이 <details> 로 동작한다 #}

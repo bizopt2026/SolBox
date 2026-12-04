@@ -85,7 +85,8 @@ def stale_opportunities(db: Session, user: User, now: date, view: str) -> dict:
     (진행 중 영업기회 한 번 + 담당·팀 미리 읽기 + 마지막 접촉). 날짜가 지난 사유가 있는 건 → 금액 큰 건 순."""
     rows = list(db.scalars(select(Opportunity).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
                            .options(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team))))
-    badges = opps.stale_view(db, rows, now)
+    detail = opps.stale_detail(db, rows, now)
+    badges = {i: [(t, x) for _, t, x in d] for i, d in detail.items()}
     stale = [o for o in rows if badges[o.id]]
     mine = [o for o in stale if o.owner_user_id == user.id]
     team = [o for o in stale if user.team_id is not None and opps.team_id_of(o) == user.team_id]
@@ -95,7 +96,13 @@ def stale_opportunities(db: Session, user: User, now: date, view: str) -> dict:
 
     shown = picked[:STALE_SHOWN]
     ai = opportunity_ai.pending_counts(db, [o.id for o in shown]) if shown else {}
-    items = [{"opp": o, "badges": badges[o.id], "amount": money.format_amount(o.amount), "ai": ai.get(o.id, 0)} for o in shown]
+    items = []
+    for o in shown:
+        # 가장 심한 사유 하나만 앞에 (위험이면 배지, 주의면 흐린 글), 나머지는 흐린 글로 (홈 비평 2026-12-04 F2: 모든 줄이 배지 벽이었다)
+        (code, tone, text), *rest = detail[o.id]
+        fix_label, fix_href = opps.STALE_FIX[code]
+        items.append({"opp": o, "badges": badges[o.id], "lead": {"code": code, "tone": tone, "text": text}, "rest": [x for _, _, x in rest],
+                      "fix": {"label": fix_label, "href": fix_href.format(id=o.id)}, "amount": money.format_amount(o.amount), "ai": ai.get(o.id, 0)})
     return {"items": items, "counts": {"mine": len(mine), "team": len(team), "all": len(stale)}, "who": view, "more": max(0, len(picked) - STALE_SHOWN),
             "has_team": user.team_id is not None}
 
@@ -174,7 +181,7 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
         {"key": "stale", "label": "멈춘 내 영업기회", "n": stale["counts"]["mine"], "href": "/opportunities?stale=1&who=mine", "tone": "warn" if stale["counts"]["mine"] else ""},
         {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db), "href": "/ai/inbox", "tone": "brand"},
         {"key": "align", "label": "사업 방향과 안 맞는 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
-        {"key": "intake", "label": "올리기 정리 확인", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
+        {"key": "intake", "label": f"{ontology.label('intake')} 확인 대기", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
     ]
 
 
@@ -198,11 +205,12 @@ OPP_STEPS_SHOWN = 5
 
 def opportunity_steps(db: Session, today: date, user: User, mine_only: bool, days: int = FOLLOW_UP_DAYS) -> list[dict]:
     """진행 중 영업기회의 "다음 할 일" 중 기한이 `today + days` 이내(지난 것 포함)인 것 (6차 F3: 홈 "오늘 할 일"에 견적 기한이 안 보였다).
-    후속 조치와 같은 기간·같은 "내 할 일" 기준(담당 계정 = 나). 기한순, 질의 한 번 (고객 이름은 함께 읽는다)."""
+    후속 조치와 같은 기간·같은 "내 할 일" 기준(담당 계정 = 나). 기한순, 질의 한 번 (고객 이름은 함께 읽는다).
+    날짜만 있고 할 일 글이 빈 옛 자료도 넣는다: 화면은 "다음 할 일 적기"로 고칠 곳에 잇는다 (홈 비평 2026-12-04 F1: 기한이 목록에서 사라졌다)."""
     from sqlalchemy.orm import joinedload
 
     stmt = (select(Opportunity).options(joinedload(Opportunity.customer))
-            .where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES), Opportunity.next_step != "",
+            .where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES),
                    Opportunity.next_step_due.is_not(None), Opportunity.next_step_due <= today + timedelta(days=days))
             .order_by(Opportunity.next_step_due, Opportunity.id))
     if mine_only:
@@ -227,7 +235,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
     if view == "team" and user.team_id is None:
         view = "mine"
     stale = stale_opportunities(db, user, now, view)
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("opp", "notice", "nt", "fu_toggled", "undo_id", "prev")]
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("opp", "notice", "nt", "fu_toggled", "undo_id", "prev", fu_lib.TAKEN_PARAM, fu_lib.BLANK_PARAM)]
     from urllib.parse import urlencode
 
     def stale_href(code: str) -> str:
@@ -258,9 +266,11 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
         intake=intake, max_files=intake_lib.MAX_FILES,
         max_mb=request.app.state.settings.max_upload_mb, max_note=intake_lib.MAX_NOTE, max_paste=intake_lib.MAX_PASTE,
         transcriber_ready=transcribe.get(request.app.state.settings).available(),
-        flow=flow, opp=opp, stale=stale, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
+        flow=flow, opp=opp, stale=stale, quiet_days=ontology.OPPORTUNITY_QUIET_DAYS, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
+        taken_undo=fu_lib.taken_undo(request),
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
-        work=[w for w in work if w["n"] and w["key"] != "fu"], overdue=overdue, unowned=unowned, same_name=same_name,
+        work=[w for w in work if w["n"] and w["key"] != "fu" and not (w["key"] == "stale" and stale["counts"]["all"])],  # 멈춘 건 카드가 보이면 같은 건수 칩은 빼요 (F3)
+        overdue=overdue, fu_overdue=sum(1 for f in follow_ups if f["overdue"]), unowned=unowned, same_name=same_name,
         opp_steps=opportunity_steps(db, now, user, mine_only),
     )
 

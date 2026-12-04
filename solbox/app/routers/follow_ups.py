@@ -77,5 +77,5 @@ def list_follow_ups(
     pairs = [(f, a) for f, a in db.execute(stmt.offset((number - 1) * PER_PAGE).limit(PER_PAGE))]
     pg = Page(items=fu_lib.rows(db, pairs, now, with_customers=True), page=number, pages=pages, total=total, per_page=PER_PAGE)
     tabs = ui.seg_tabs(request, "status", list(fu_lib.FU_STATUSES.items()), counts, status, total=total, with_all=False)
-    return render(request, "follow_ups/list.html", pg=pg, tabs=tabs, q=q, status=status, chips=chips, filtered=bool(chips) or bool(q), today=now,
+    return render(request, "follow_ups/list.html", taken_undo=fu_lib.taken_undo(request), pg=pg, tabs=tabs, q=q, status=status, chips=chips, filtered=bool(chips) or bool(q), today=now,
                   toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None)

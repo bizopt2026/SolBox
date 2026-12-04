@@ -354,6 +354,8 @@ def backfill_owners_once(engine) -> int:
 
 BAD_DATE = "날짜는 2026-12-20 처럼 적어 주세요."
 BAD_OWNER = FieldError("담당은 사용 중인 계정 중에서 골라 주세요.", "owner_user_id")
+# 날짜만 있고 할 일 글이 없으면 홈 "오늘 할 일"에서 빠지고 멈춘 사유가 모순됐다 (홈 비평 2026-12-04 F1)
+STEP_TEXT_REQUIRED = FieldError("다음 할 일 날짜를 정했으면 무엇을 할지도 적어 주세요.", "next_step")
 PROGRESS_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due")
 
 
@@ -384,6 +386,8 @@ def parse_progress(db: Session, amount: str, expected_close: str, owner_user_id:
         values[name], problem = _parse_date(raw, name)
         if problem:
             return values, problem
+    if values["next_step_due"] is not None and not values["next_step"]:
+        return values, STEP_TEXT_REQUIRED
     raw = (owner_user_id or "").strip()
     if not raw:
         values["owner_user_id"] = None
@@ -450,7 +454,8 @@ def stale_reasons(opp, today, last_touch) -> list[str]:
     if opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return []
     found = []
-    if opp.next_step_due is not None and opp.next_step_due < today:
+    # "날짜 지남"과 "할 일 없음"은 함께 오지 않는다: 할 일 글이 없으면 날짜만 남은 것이라 "할 일 없음" 하나 (홈 비평 2026-12-04 F1)
+    if opp.next_step and opp.next_step_due is not None and opp.next_step_due < today:
         found.append("overdue")
     if opp.expected_close is not None and opp.expected_close < today:
         found.append("close_past")
@@ -470,6 +475,8 @@ def stale_text(code: str, opp, today, last_touch) -> str:
         return f"예상 수주일 지남 ({short_date(opp.expected_close, today)})"
     if code == "quiet":
         return f"{(today - last_touch).days}일째 소식 없음"  # 기준일은 마지막 활동(없으면 만든 날)
+    if code == "no_next" and not opp.next_step and getattr(opp, "next_step_due", None) is not None:
+        return f"다음 할 일 없음 (날짜만 {short_date(opp.next_step_due, today)})"  # 옛 자료: 날짜만 저장된 건 (F1)
     return ontology.OPPORTUNITY_STALE_REASONS[code]
 
 
@@ -498,6 +505,21 @@ def last_touches(db: Session, opps: Iterable[Opportunity], activity: dict | None
 def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
     """[(배지 색, 사유 글)] — 날짜가 지난 것은 위험, 나머지는 주의 (ontology.OPPORTUNITY_STALE_TONES)."""
     return [(ontology.OPPORTUNITY_STALE_TONES[c], stale_text(c, opp, today, last_touch)) for c in stale_reasons(opp, today, last_touch)]
+
+
+# 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
+STALE_FIX = {"overdue": ("다음 할 일 고치기", "/opportunities/{id}/edit#f-next_step"),
+             "no_next": ("다음 할 일 적기", "/opportunities/{id}/edit#f-next_step"),
+             "close_past": ("예상 수주일 고치기", "/opportunities/{id}/edit#f-expected_close"),
+             "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
+
+
+def stale_detail(db: Session, opps: Iterable[Opportunity], today) -> dict[int, list[tuple[str, str, str]]]:
+    """{번호: [(사유 코드, 배지 색, 사유 글)]} (멈추지 않은 건은 빈 목록). 질의 수는 건수와 무관하다."""
+    opps = list(opps)
+    touches = last_touches(db, opps)
+    return {o.id: [(c, ontology.OPPORTUNITY_STALE_TONES[c], stale_text(c, o, today, touches[o.id]))
+                   for c in stale_reasons(o, today, touches[o.id])] for o in opps}
 
 
 def stale_view(db: Session, opps: Iterable[Opportunity], today) -> dict[int, list[tuple[str, str]]]:

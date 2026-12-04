@@ -292,7 +292,7 @@ def test_follow_up_check_is_empty_until_done(user_client, db):
     db.add(a)
     db.commit()
     page = user_client.get("/follow-ups").text
-    assert 'class="check" role="checkbox" aria-checked="false" aria-label="완료로 표시"' in page
+    assert 'class="check" role="checkbox" aria-checked="false" aria-label="완료로 표시: ' in page
 
 
 # ---- D8 알림 합치기 ----

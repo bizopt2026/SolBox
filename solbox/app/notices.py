@@ -112,6 +112,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),
     "fu_bulk_none": ("warn", "고른 남은 후속 조치가 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
     "fu_mine_all": ("ok", "후속 조치를 내 할 일로 가져왔어요."),
+    "fu_unmine": ("ok", "되돌렸어요: 받은 후속 조치의 담당을 처음대로 돌렸어요."),
     "fu_mine_none": ("warn", "바꿀 후속 조치가 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
     # AI 동료 칸 (AI 코워크 ②)
@@ -234,6 +235,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
+    "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)

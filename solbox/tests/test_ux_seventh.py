@@ -70,7 +70,7 @@ def test_customer_detail_primary_is_activity_and_follow_ups_are_rows(user_client
     assert f'href="/activities/new?customer_id={c.id}"' in head and "활동 기록 쓰기" in head
     assert "영업기회 만들기" in head
     card = page.split('id="rel-D6"')[1].split("</section>")[0]
-    assert "견적 보내기" in card and "내 할 일로" in card
+    assert "견적 보내기" in card and "내 담당으로" in card
 
 
 def test_analysis_shows_current_pipeline(user_client, db):

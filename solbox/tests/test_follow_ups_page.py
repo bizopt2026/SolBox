@@ -43,7 +43,7 @@ def login(app, username):
 
 
 def tasks(html):
-    return re.findall(r'<span class="fu-task">([^<]*)</span>', html)
+    return re.findall(r'<a class="fu-task" href="[^"]*">([^<]*)</a>', html)
 
 
 def test_requires_login(client):
@@ -118,7 +118,7 @@ def test_toggle_returns_to_filtered_list(app, fus):
     c = login(app, "kim")
     fid = fus.a1.follow_ups[0].id
     r = c.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/follow-ups?owner=me"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/follow-ups?owner=me&fu_toggled={fid}"  # 걸러 보기는 그대로, 안내 번호가 붙는다
+    assert r.status_code == 303 and r.headers["location"] == f"/follow-ups?owner=me&fu_toggled={fid}#fu-{fid}"  # 걸러 보기는 그대로, 안내 번호가 붙는다
     assert sorted(tasks(c.get("/follow-ups?status=done").text)) == ["견적 보내기", "미팅록 정리"]
 
 

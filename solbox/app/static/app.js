@@ -139,6 +139,10 @@
       var next = at < 0 ? 0 : Math.min(links.length - 1, Math.max(0, at + (key === "j" ? 1 : -1)));
       links[next].focus();
       links[next].scrollIntoView({ block: "nearest" });
+    } else if (key === "x") {  // 후속 조치 줄에서 x 는 완료 표시 (홈 비평 2026-12-04 F5)
+      var row = document.activeElement && document.activeElement.closest && document.activeElement.closest("li.fu");
+      var check = row && row.querySelector("[data-fu-toggle]");
+      if (check) { e.preventDefault(); check.click(); }
     } else if (key === "n") {
       var primary = document.querySelector(".page-header:not(.detail) .actions a.button.primary");
       if (primary) { e.preventDefault(); primary.click(); }
@@ -283,7 +287,7 @@
       dlg.id = "keys-dialog";
       dlg.className = "keys-dialog";
       dlg.setAttribute("aria-labelledby", "keys-dialog-h");
-      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
+      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "후속 조치 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
       var html = '<h2 id="keys-dialog-h">단축키</h2><dl class="keys">';
       rows.forEach(function (r) { html += "<div><dt><kbd>" + r[0] + "</kbd></dt><dd>" + r[1] + "</dd></div>"; });
       html += '</dl><p class="keys-foot"><a href="/help#h-keys">도움말에서 보기</a> <button type="button" class="small" data-close>닫기</button></p>';
@@ -1025,6 +1029,21 @@
     if (bad && (!document.activeElement || document.activeElement === document.body)) {
       try { bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: "center" }); } catch (e) { /* 옛 브라우저 */ }
     }
+  })();
+  // 완료 표시 뒤 스크롤 자리 지키기 (홈 비평 2026-12-04 F4): 보내기 전 자리를 적어 두고, 돌아온 화면에서 그 자리로. 안내가 화면 밖이면 아래에 띄운다
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (f && f.querySelector && f.querySelector("[data-fu-toggle]")) {
+      try { sessionStorage.setItem("fu-scroll", JSON.stringify({ path: location.pathname, y: window.scrollY })); } catch (err) { /* 저장 못 해도 동작은 된다 */ }
+    }
+  });
+  (function () {
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("fu-scroll") || "null"); sessionStorage.removeItem("fu-scroll"); } catch (err) { saved = null; }
+    var note = document.querySelector(".fu-notice");
+    if (!saved || !note || saved.path !== location.pathname) return;
+    window.scrollTo(0, saved.y);
+    if (note.getBoundingClientRect().bottom < 0) note.classList.add("is-floating");
   })();
   (function () {
     var fu = !document.querySelector("[data-flash]") && document.querySelector(".fu-notice");  // 후속 조치 완료 알림도 초점을 받는다 (7차 비평 F27)

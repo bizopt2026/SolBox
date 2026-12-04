@@ -38,8 +38,17 @@ def test_each_reason_and_its_boundary():
 
 
 def test_reasons_keep_defined_order():
-    o = _o(next_step="", due=TODAY - timedelta(days=3), close=TODAY - timedelta(days=11))
-    assert opps.stale_reasons(o, TODAY, TODAY - timedelta(days=42)) == ["overdue", "close_past", "no_next", "quiet"]
+    o = _o(due=TODAY - timedelta(days=3), close=TODAY - timedelta(days=11))
+    assert opps.stale_reasons(o, TODAY, TODAY - timedelta(days=42)) == ["overdue", "close_past", "quiet"]
+    o = _o(next_step="", close=TODAY - timedelta(days=11))
+    assert opps.stale_reasons(o, TODAY, TODAY - timedelta(days=42)) == ["close_past", "no_next", "quiet"]
+
+
+def test_date_without_step_is_only_no_next():
+    """날짜만 있고 글이 빈 옛 자료는 "날짜 지남"과 "할 일 없음"이 함께 뜨지 않는다 (홈 비평 2026-12-04 F1)."""
+    o = _o(next_step="", due=TODAY - timedelta(days=3))
+    assert opps.stale_reasons(o, TODAY, TODAY) == ["no_next"]
+    assert opps.stale_text("no_next", o, TODAY, TODAY) == "다음 할 일 없음 (날짜만 11월 23일)"
 
 
 def test_closed_and_hold_are_never_stale():

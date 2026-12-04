@@ -589,7 +589,8 @@ def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
     if undo and back:  # 되돌리기: 결과만 알리고 또 되돌리기를 달지 않는다 (5차 F7: 핑퐁). 완료 안내와 같은 자리·모양 (8차 F13)
-        return RedirectResponse(back + f"&{fu_lib.UNDO_PARAM}=1", status_code=303)
+        path, _, frag = back.partition("#")
+        return RedirectResponse(path + f"&{fu_lib.UNDO_PARAM}=1" + (f"#{frag}" if frag else ""), status_code=303)
     return RedirectResponse(back or request.headers.get("referer") or f"/activities/{fu.activity_id}", status_code=303)
 
 
@@ -625,13 +626,26 @@ def take_follow_up(
     return notices.redirect(back, "fu_mine")
 
 
+def _taken_redirect(back: str, rows: list[FollowUp], blank: list[int]):
+    """"내 담당으로 받기" 뒤: 몇 건 받았는지 알리고, 알림 안의 "되돌리기"가 쓸 줄 번호를 주소에 싣는다 (홈 비평 2026-12-04 F7)."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+
+    parts = urlsplit(back)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.TAKEN_PARAM, fu_lib.BLANK_PARAM)]
+    query.append((fu_lib.TAKEN_PARAM, fu_lib.join_ids(fu.id for fu in rows)))
+    if blank:
+        query.append((fu_lib.BLANK_PARAM, fu_lib.join_ids(blank)))
+    return notices.redirect(parts.path + "?" + urlencode(query), f"fu_mine_n.{len(rows)}")
+
+
 @follow_up_router.post("/bulk")
 def bulk_follow_ups(
-    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""),
+    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""), blank: list[int] = Form(default=[]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
-    """후속 조치 목록의 "여러 개 고르기" (UX 2026-12-02 F15): done = 고른 남은 일을 완료로, mine = 고른 남은 일의 담당을 나로.
+    """후속 조치 목록의 "여러 개 고르기" (UX 2026-12-02 F15): done = 고른 남은 일을 완료로, mine = 고른 남은 일의 담당을 나로,
+    unmine = 방금 받은 줄을 되돌린다 (내 계정 연결을 풀고, `blank` 줄은 담당 글도 비운다. 홈 비평 2026-12-04 F7).
     끝난 줄은 건드리지 않는다. 고른 것이 없거나 모르는 동작이면 바꾸지 않고 알린다."""
     back = "/follow-ups"
     referer = request.headers.get("referer") or ""
@@ -640,20 +654,39 @@ def bulk_follow_ups(
     if urlsplit(referer).path == "/":  # 홈의 "내 할 일로 잇기"
         back = "/"
     elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
-        back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=")))
-    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine") else []
+        back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=", "fu_taken=", "fu_blank=")))
+    rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []
+    if action == "unmine":
+        rows = [fu for fu in rows if fu.owner_user_id == user.id]
+        if not rows:
+            return notices.redirect(back, "fu_mine_none")
+        for fu in rows:
+            fu.owner_user_id = None
+            if fu.id in blank:
+                fu.owner = ""
+        db.commit()
+        for a in {fu.activity.id: fu.activity for fu in rows}.values():
+            mirror.sync(a)
+        return notices.redirect(back, "fu_unmine")
+    if action == "mine":
+        rows = [fu for fu in rows if fu.owner_user_id != user.id]  # 이미 내 것인 줄은 받은 수에 세지 않는다
     if not rows:
         return notices.redirect(back, "fu_bulk_none")
     name = (user.name or user.username).strip()
+    was_blank = [fu.id for fu in rows if not (fu.owner or "").strip()]
+    from app.activity_rows import owner_matches_name
+
     for fu in rows:
         if action == "done":
             fu.done = True
+        elif owner_matches_name(fu.owner, name):  # "김관리 과장"처럼 이미 내 이름인 글은 그대로 두고 계정만 잇는다 (되돌리면 글이 처음 그대로)
+            fu.owner_user_id = user.id
         else:
             fu.owner, fu.owner_user_id = name, user.id
     db.commit()
     for a in {fu.activity.id: fu.activity for fu in rows}.values():
         mirror.sync(a)
-    return notices.redirect(back, "fu_bulk_done" if action == "done" else "fu_mine_all")
+    return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_redirect(back, rows, was_blank)
 
 
 @follow_up_router.post("/mine-all")
@@ -674,7 +707,7 @@ def take_unowned_follow_ups(
         mirror.sync(a)
     referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), 0)
     back = referer.split("?")[0] if referer else "/"
-    return notices.redirect(back, "fu_mine_all" if rows else "fu_mine_none")
+    return _taken_redirect(back, rows, [fu.id for fu in rows]) if rows else notices.redirect(back, "fu_mine_none")
 
 
 @follow_up_router.post("/{follow_up_id}/toggle")
