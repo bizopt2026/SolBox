@@ -18,7 +18,7 @@
   <small class="muted">영업중·미검토·후보 없음·AI 초안 없음인 건을 최근 생긴 순으로 한 번에 {{ batch_max }}건까지 받아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
 </div>
 {% call ai_note(aig, id="dept-batch-note") %}후보는 각 건 상세에서 직접 붙일 수 있어요.{% endcall %}
-{% macro head(cat) %}<thead><tr><th>이름</th><th class="col-sec">발주처</th>{% if cat %}<th class="col-sec">사업분류</th>{% endif %}<th class="col-sec">팀</th><th class="col-sec">담당</th><th class="col-sec num">금액</th><th class="col-sec">예상수주월</th><th class="col-sec">업셀링</th></tr></thead>{% endmacro %}
+{% macro head(cat) %}<thead><tr><th>이름</th><th class="col-sec">발주처</th>{% if cat %}<th class="col-sec">사업분류</th>{% endif %}<th class="col-sec">팀</th><th class="col-sec">담당</th><th class="col-sec num amt">금액</th><th class="col-sec">예상수주월</th><th class="col-sec">업셀링</th></tr></thead>{% endmacro %}
 {% macro row(d, cat) %}
     {% set up = upsell[d.id] %}
     <tr>
@@ -27,7 +27,7 @@
       {% if cat %}<td class="col-sec">{{ d.category or none_dash() }}</td>{% endif %}
       <td class="col-sec">{{ d.team or none_dash() }}</td>
       <td class="col-sec">{{ d.owner or none_dash() }}</td>
-      <td class="col-sec num">{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec num amt">{% if d.amount %}{{ money.format_amount(d.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{% if d.expected_date %}{{ kmonth(d.expected_date) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec"><span class="badge tone-{{ up.tone }}">{{ up.text }}</span></td>
     </tr>

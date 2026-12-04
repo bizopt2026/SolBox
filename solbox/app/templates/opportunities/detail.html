@@ -57,7 +57,7 @@
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
-      <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">AI 제안함</a></p>
+      <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
     {% set al, al_obj = alignment_view(opp), opp %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj, compact = "opportunity", opp, true %}{% include "cowork/_panel.html" %}
     </details>
