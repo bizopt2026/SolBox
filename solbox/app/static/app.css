@@ -101,7 +101,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .brand { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 var(--s2); color: var(--ink); }
 .brand:hover { text-decoration: none; }
 .mark { width: 30px; height: 30px; flex: none; border-radius: var(--r-sm); background: var(--brand); display: grid; place-items: center; }
-.mark i { display: block; width: 14px; height: 11px; border: 2px solid var(--brand-ink); border-top-width: 4px; border-radius: 2px; }
+.mark svg { display: block; width: 18px; height: 18px; color: var(--brand-ink); }  /* 표지: 열린 상자 위로 솔루션 하나가 올라온 모양 = 솔루션 박스 (unslop 2026-12-04, 파비콘과 같은 그림) */
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
 .brand b { font-size: 17px; font-weight: var(--fw-display); letter-spacing: -.01em; }
 .brand small { color: var(--ink-3); font-size: var(--fs-small); margin-top: 1px; }

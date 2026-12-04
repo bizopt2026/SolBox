@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · 솔박스{% if instance_label %} {{ instance_label }}{% endif %}</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232447d6'/%3E%3Crect x='8.5' y='10' width='15' height='12' rx='2' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Crect x='8.5' y='10' width='15' height='4' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http%3A//www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232447d6'/%3E%3Cg transform='translate(6.4 6.4) scale(1.2)'%3E%3Cpath d='M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3Crect x='5.5' y='1.8' width='5' height='4.6' rx='1' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ asset('app.css') }}">
   <noscript><style>.chat-list.chat-scroll { max-height: none; overflow: visible; }</style></noscript>
   <script src="{{ asset('htmx.min.js') }}" defer></script>
@@ -12,7 +12,7 @@
 </head>
 <body class="{{ 'shell' if user else 'auth' }}"{% if instance_label %} data-instance="{{ instance_label }}"{% endif %}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><i></i></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b><small>솔루션 사업 워크스페이스</small></span></a>{% endmacro %}
+{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b><small>솔루션 사업 워크스페이스</small></span></a>{% endmacro %}
 {% if user %}
 {% set path = request.url.path if request else "/" %}
 {% set cur = nav_item if nav_item is defined and nav_item else ont.nav_current(path) %}{# 같은 주소가 구분에 따라 다른 메뉴에 속하면 화면이 nav_item 을 건넨다 (BM: 신규 사업 / 사업 모델) #}
@@ -55,7 +55,7 @@
   {% if user %}
   {% set ai = ai_status() if ai_status else None %}
   <div class="top">
-    {% if not locked %}<a class="m-mark" href="/" aria-label="솔박스{{ ' ' ~ instance_label if instance_label }} 홈"><span class="mark" aria-hidden="true"><i></i></span>{% if instance_label %}<span class="instance-tag" aria-hidden="true">{{ instance_label }}</span>{% endif %}</a>{% endif %}
+    {% if not locked %}<a class="m-mark" href="/" aria-label="솔박스{{ ' ' ~ instance_label if instance_label }} 홈"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span>{% if instance_label %}<span class="instance-tag" aria-hidden="true">{{ instance_label }}</span>{% endif %}</a>{% endif %}
     {# 위쪽 줄은 도구만(검색·AI 상태). 화면을 옮기는 메뉴는 넓은 화면에서도 모두 사이드 한 곳에 둔다 (2026-11-30 메뉴 한곳 모으기: 위 탭·옆 메뉴로 나뉘어 찾기 어려웠다) #}
     {% if not locked %}<form class="search" role="search" method="get" action="/search">
       <label class="sr-only" for="global-search">전체 검색</label>
