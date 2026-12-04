@@ -17,7 +17,9 @@ def _side(html):
 def test_top_bar_holds_tools_only(admin_client):
     top = _top(admin_client.get("/activities").text)
     assert 'id="global-search"' in top
-    assert "<nav" not in top and "/intake/new" not in top and 'href="/help"' not in top, "위쪽 줄에 메뉴·올리기·도움말이 없다"
+    rest = top.replace('<a class="top-up" href="/intake/new">+ 파일 올리기</a>', "")
+    assert "<nav" not in top and "/intake/new" not in rest and 'href="/help"' not in top, "위쪽 줄에 메뉴·도움말이 없다. 올리기는 태블릿 전용 하나뿐"
+    assert ".top-up { display: none; }" in CSS  # 태블릿(760~1099px)에서만 보인다 (홈 비평 2026-12-04 F13)
     for cls in ("top-tabs", "top-upload", "top-admin", "top-help"):
         assert cls not in top and cls not in CSS
 
