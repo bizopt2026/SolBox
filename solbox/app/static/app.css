@@ -2206,3 +2206,15 @@ mark.help-hit { background: var(--warn-soft, #fef3c7); color: inherit; border-ra
 .recent-cust > .cust-more { flex-basis: 100%; }
 .recent-cust > .cust-more > summary { display: inline-flex; align-items: center; min-height: 24px; cursor: pointer; color: var(--ink-2); font-size: var(--fs-small); }
 .recent-cust > .cust-more .fld { margin-top: var(--s2); }
+
+/* 휴대폰 다듬기 (unslop 2026-12-04) */
+@media (max-width: 759px) {
+  /* 목록 제목 줄에 버튼이 셋 이상이면 버튼을 제목 밑 한 줄로: 제목이 한 글자씩 세로로 꺾였다 (솔루션 목록) */
+  .page-header:not(.detail):has(> .actions > :nth-child(3)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "crumb" "title" "sub" "actions"; }
+  .page-header:not(.detail):has(> .actions > :nth-child(3)) .actions { justify-content: flex-start; margin-top: var(--s3); }
+  /* 후속 조치 줄: "내 할 일로" 버튼은 글 밑으로. 글과 기한 사이에 끼어 할 일이 좁은 기둥으로 꺾였다 */
+  .fu { flex-wrap: wrap; }
+  .fu-mine { order: 1; flex-basis: 100%; margin-left: calc(20px + var(--s3)); }
+  /* 단계 막대: 네 칸이 한 화면에 들어오게 칸 안 여백과 글자를 줄인다 (마지막 칸이 잘렸다) */
+  .stagebar .steps .step { padding: 8px 4px; font-size: var(--fs-note); }
+}
