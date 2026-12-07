@@ -551,6 +551,8 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .picker legend { padding: 0; margin-bottom: 6px; }
 .picker-filter { width: 100%; max-width: 320px; }
 .picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
+.picker-list.is-empty { padding: 0; border: 0; background: none; } /* 고를 것이 없으면 빈 상자 대신 흐린 한 줄 (휴대폰 폼에서 빈 상자 다섯 개가 한 화면을 채웠다) */
+.picker-list.is-empty p { margin: 0; font-size: var(--fs-note); }
 .picked-count { font-weight: 400; }
 
 /* --- 연결된 것 (templates/_related.html): 그룹 이름(작은 글) 밑에 한 줄씩, 배지·보조 글은 줄 끝 --- */
@@ -1137,15 +1139,22 @@ details.dir-rest > ul { margin-top: 0; }
 .fgrid.three { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) { .fgrid.three { grid-template-columns: 180px 180px minmax(0, 1fr); } }
 .rows { display: flex; flex-direction: column; gap: var(--s3); }
-.gridrow { display: grid; gap: var(--s2) var(--s3); align-items: end; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+/* 칸 이름은 위쪽으로 맞춘다: 담당 밑 "계정 없음"·고객 밑 "고객 연결됨" 표시가 붙어도 옆 칸의 이름·입력칸이 내려가지 않게 (다듬기 2026-12-07) */
+.gridrow { display: grid; gap: var(--s2) var(--s3); align-items: start; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
 .gridrow .need-linked { margin-top: 2px; }
-.gridrow input:not([type=checkbox]) { width: 100%; }
-.gridrow label.check { align-self: center; padding-bottom: 8px; white-space: nowrap; }
-.fu-row { grid-template-columns: minmax(0, 1fr); }
+.gridrow input:not([type=checkbox]), .gridrow select { width: 100%; }
+.gridrow label.check { margin-top: var(--row-check-top); white-space: nowrap; }
+.gridrow { --row-check-top: 29px; } /* 칸 이름 한 줄 + 간격 뒤, 입력칸(38px) 가운데 높이 */
+/* 휴대폰: 할 일은 한 줄 전체, 담당·기한은 나란히 (한 줄이 300px 넘게 길었다) */
+.fu-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.fu-row > label:first-of-type, .fu-row > label.check { grid-column: 1 / -1; }
+.fu-row > label.check { margin-top: 0; }
 .ds-row { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 760px) {
   .fu-row { grid-template-columns: minmax(0, 3fr) minmax(0, 1.2fr) 150px auto; }
-  .ds-row { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .fu-row > label:first-of-type, .fu-row > label.check { grid-column: auto; }
+  .fu-row > label.check { margin-top: var(--row-check-top); }
+  .ds-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 3fr) 170px; }
 }
 .link-pickers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 @media (min-width: 760px) { .link-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -2052,7 +2061,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .fu-bulk + .fu-bulk { margin-top: 6px; }
 .card > .fu-bulk + .fu-list { margin-top: var(--s3); }
 .fu-linked { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); font-size: var(--fs-small); line-height: 1.6; }
-.fu-row label .fu-unlinked { margin-left: 6px; }
+.fu-row label .fu-unlinked, .fu-row label .fu-linked { align-self: flex-start; margin-left: 0; } /* 칸 밑 표시는 글자만큼만 (입력칸 너비로 늘어났다) */
 /* 단계 막대 되묻기·되돌리기 (재비평 3차 F7) */
 .stagebar .step.armed { background: var(--warn-soft); border-color: var(--warn-line); color: var(--warn); font-weight: var(--fw-strong); }
 .stage-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--fs-note); }
