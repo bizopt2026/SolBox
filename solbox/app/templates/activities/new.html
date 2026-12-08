@@ -9,6 +9,7 @@
 <form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page memo-form">
   {{ form_token() }}
   {% for c in chips %}<input type="hidden" name="{{ c.param }}" value="{{ c.value }}">{% endfor %}
+  {% if memo %}<input type="hidden" name="memo_id" value="{{ memo.id }}"><p class="notice" role="status">메모함의 띵즈 메모에서 채웠어요: <b>{{ memo.title or "(제목 없음)" }}</b>. 고친 뒤 아래에서 저장하면 활동 기록이 되고, 메모는 메모함의 "기록함"으로 옮겨요.</p>{% endif %}{# 메모함에서 시작 (2026-12-08) #}
   {% if chips %}<p class="prefill-chips">이 기록은 {% for c in chips %}<span class="chip">{{ c.label }} {{ c.name }}<button type="button" class="unchip" data-unchip="{{ c.param }}" aria-label="{{ c.label }} {{ c.name }} 연결 빼기" hidden>×</button></span> {% endfor %}에 연결해 저장해요.</p>{% endif %}{# ×로 뺄 수 있다 (6차 비평 F32, 스크립트가 있을 때) #}
   <section class="card">
     <div class="fgrid">

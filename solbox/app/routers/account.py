@@ -17,9 +17,16 @@ MISMATCH = "새 비밀번호와 확인이 서로 달라요."
 SAME_AS_CURRENT = "현재 비밀번호와 다른 비밀번호를 정해 주세요."
 
 
-def _page(request: Request, user: User, error=None, status_code: int = 200):
+def _page(request: Request, user: User, error=None, status_code: int = 200, new_key: str | None = None):
+    from sqlalchemy.orm import object_session
+
+    from app.models import ThingzKey
+
+    db = object_session(user)
+    thingz_key = db.get(ThingzKey, user.id) if db is not None else None
+    base_url = str(request.base_url).rstrip("/")  # 띵즈 설정에 넣을 솔박스 주소 (지금 이 화면을 연 주소)
     return render(request, "account/index.html", status_code=status_code, user=user, error=error, rule=PASSWORD_RULE,
-                  must_change=bool(user.must_change_password))
+                  must_change=bool(user.must_change_password), thingz_key=thingz_key, new_key=new_key, base_url=base_url)
 
 
 @router.get("")

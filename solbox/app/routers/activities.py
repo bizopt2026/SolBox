@@ -224,13 +224,15 @@ def review_linked(db: Session, activity: Activity, user: User, request: Request)
 def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_file, kind, date_, title, summary_md,
           fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content, solution_ids, customer_ids, project_ids,
           partner_ids, new_solutions, new_customers, new_partners, fu_id=(), ds_id=(), opportunity_ids=(),
-          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None):
+          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None, memo_id=""):
     submitted = _submitted_values(
         kind, date_, title, raw_text, summary_md, fu_task, fu_owner, fu_due, ds_customer, ds_content,
         solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
         fu_id=fu_id, ds_id=ds_id, fu_done=fu_done, opportunity_ids=opportunity_ids or (), ds_field=ds_field,
         dept_opportunity_ids=dept_opportunity_ids or (),
     )
+    if memo_id:  # 메모함에서 시작한 새 기록: 오류로 다시 그려도 메모 연결을 잃지 않게
+        submitted["memo_id"] = str(memo_id)
     if contact_ids is not None:  # 오류로 다시 그려도 참석 칸과 고른 값을 그대로 (푼 사람이 자동 연결로 되살아나지 않게)
         submitted["contacts"] = _resubmitted_contacts(db, customer_ids, partner_ids, contact_ids, new_people)
     if activity is not None and rev is not None and (conflict := guards.check_rev(activity, rev, values={k: submitted[k] for k in ("kind", "date", "title", "raw_text", "summary_md")})):
@@ -259,6 +261,8 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         auto_link_contacts(db, activity)
     spread_contacts(activity)
     db.commit()
+    if is_new:
+        _link_memo(db, user, memo_id, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
     response = notices.redirect(f"/activities/{activity.id}", "created" if is_new else "saved")
@@ -306,12 +310,17 @@ def customer_names(db: Session, ids: list[int]) -> dict[int, list[tuple[int, str
 def new_form(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """`?customer_id=`·`?partner_id=`·`?project_id=`·`?solution_id=`·`?opportunity_id=`·`?dept_opportunity_id=` 는 상세 화면의 "+ 활동 기록 쓰기": 그 연결을 미리 골라 둔다.
     메모 화면에서는 저장·AI 정리가 그 연결을 이어받고, `?manual=1` 은 모든 칸이 있는 직접 입력 폼의 연결 칸에 미리 고른다.
-    `?text=` 는 메모 칸에 미리 채울 글 (할 일 앱의 "솔박스에 기록": 끝낸 업무 할 일을 넘긴다. 저장은 사람이 누른다)."""
+    `?text=` 는 메모 칸에 미리 채울 글, `?memo=<번호>` 는 메모함의 내 메모 (그 내용으로 채우고, 저장하면 메모를 이 기록에 잇는다). 저장은 사람이 누른다."""
     selected = prefill_from(db, request.query_params)
     if request.query_params.get("manual") == "1":
         values = blank_values()
         values["selected"].update(selected)
         return _form_page(request, db, values)
+    from app import thingz
+
+    memo = thingz.own_memo(db, user, request.query_params.get("memo"))
+    if memo is not None:
+        return _memo_page(request, db, selected, raw_text=thingz.memo_text(memo), memo=memo)
     return _memo_page(request, db, selected, raw_text=request.query_params.get("text", "")[:PREFILL_TEXT_LIMIT])
 
 
@@ -321,7 +330,7 @@ PREFILL_TEXT_LIMIT = 4000  # `?text=` 로 받는 글의 최대 길이 (주소로
 MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 많으면 칸을 직접 채우기에서 찾는다)
 
 
-def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None) -> Response:
+def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None, memo=None) -> Response:
     """메모 화면(`activities/new.html`): 미리 고른 연결 칩 + 고객을 아직 고르지 않았으면 "고객(선택)" 칸 (UX 2026-12-02 F10: 현장 메모가
     어느 고객에 붙는지 보이게, AI가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
     chips = prefill_chips(db, selected)
@@ -334,7 +343,7 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
         customer_options = [("", "선택 안 함")] + [(cid, name) for cid, name in rows]
         recent = [] if customer_fixed else _recent_customers(db)
     kw = {"flash": flash} if flash is not None else {}
-    return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual,
+    return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual, memo=memo,
                   customer_options=customer_options, recent_customers=recent, customer_fixed=customer_fixed, **kw)
 
 
@@ -357,14 +366,14 @@ def _recent_customers(db: Session) -> list[tuple[int, str]]:
 
 @router.post("/raw")
 def save_raw(
-    request: Request, raw_text: str = Form(""), memo_file: UploadFile | None = None, pre: dict = Depends(prefill_form),
+    request: Request, raw_text: str = Form(""), memo_file: UploadFile | None = None, pre: dict = Depends(prefill_form), memo_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once),
 ):
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id))
     activity = Activity(
         kind=ontology.ACTIVITY_KIND_DEFAULT, date=date.today(), title=first_line(text), raw_text=text, summary_md="",
         created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL,
@@ -376,9 +385,24 @@ def save_raw(
     auto_link_contacts(db, activity)  # 메모 "저장": 확인 화면이 없으니 글에 이름이 정확히 나온 담당자만 잇는다
     spread_contacts(activity)
     db.commit()
+    _link_memo(db, user, memo_id, activity)
     sync_all(mirror, activity)
     review_linked(db, activity, user, request)
     return once.done(notices.redirect(f"/activities/{activity.id}", "created"))
+
+
+def _own_memo(db: Session, user: User, memo_id):
+    from app import thingz
+
+    return thingz.own_memo(db, user, memo_id)
+
+
+def _link_memo(db: Session, user: User, memo_id, activity: Activity) -> None:
+    """메모함에서 시작한 기록이면 그 메모를 이 기록에 잇는다 (메모함의 "기록함")."""
+    if memo_id:
+        from app import thingz
+
+        thingz.link_memo(db, user, memo_id, activity)
 
 
 DRAFT_KIND = "activity_structure"
@@ -445,21 +469,24 @@ def _draft_ai_off(request: Request, exc) -> Response:
         return None  # 쓴 글이 없으면 보통의 돌려보내기
     pre = {param: exc.first(param) for param in ontology.ACTIVITY_PREFILL}
     with request.app.state.session_factory() as db:
-        return _memo_page(request, db, prefill_from(db, pre), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"))
+        user = db.get(User, request.session.get("user_id")) if request.session.get("user_id") else None
+        memo = _own_memo(db, user, exc.first("memo_id")) if user is not None else None
+        return _memo_page(request, db, prefill_from(db, pre), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"), memo=memo)
 
 
 @router.post("/draft", dependencies=[Depends(require_ai_on)])
 @keeps_text(_draft_ai_off)
 def start_draft(
-    request: Request, raw_text: str = Form(""), memo_file: UploadFile | None = None, pre: dict = Depends(prefill_form),
+    request: Request, raw_text: str = Form(""), memo_file: UploadFile | None = None, pre: dict = Depends(prefill_form), memo_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text)
+        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id))
     prefill = prefill_from(db, pre)
-    job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {})}, user.id)
+    memo = _own_memo(db, user, memo_id)
+    job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {}), **({"memo_id": memo.id} if memo else {})}, user.id)
     return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
 
 
@@ -467,7 +494,7 @@ def start_draft(
 def draft_page(job_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     job = _draft_job(db, job_id, user)
     raw_text = str((job.input or {}).get("raw_text", ""))
-    ctx = dict(job=job, raw_text=raw_text, next=f"/activities/draft/{job.id}", f=None, choices=None, error_kind="")
+    ctx = dict(job=job, raw_text=raw_text, next=f"/activities/draft/{job.id}", f=None, choices=None, error_kind="", memo_id=(job.input or {}).get("memo_id") or "")
     if job.status in ontology.JOB_ACTIVE:
         return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=queue_position(db, job), **ctx)
     draft = None
@@ -527,11 +554,11 @@ def _form_params(
 
 @router.post("")
 def create(
-    request: Request, params: dict = Depends(_form_params),
+    request: Request, params: dict = Depends(_form_params), memo_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once),
 ):
-    return _save(request, db, user, mirror, None, **params, once=once)
+    return _save(request, db, user, mirror, None, **params, once=once, memo_id=memo_id)
 
 
 @router.get("/{activity_id}")

@@ -12,6 +12,7 @@
   <form method="post" action="/activities/raw">
     {{ form_token() }}
     <input type="hidden" name="raw_text" value="{{ raw_text }}">
+    {% if memo_id %}<input type="hidden" name="memo_id" value="{{ memo_id }}">{% endif %}
     <button type="submit">기다리지 않고 원문만 저장</button>
   </form>
 </div>
@@ -27,6 +28,7 @@
 {% endif %}
 <form method="post" action="/activities" class="form-page">
   {{ form_token() }}
+  {% if memo_id %}<input type="hidden" name="memo_id" value="{{ memo_id }}">{% endif %}{# 메모함에서 시작한 기록: 저장하면 그 메모에 잇는다 #}
   {% set raw_collapsed = not error_kind %}
   {% include "activities/_form_fields.html" %}
   {{ save_bar("/activities") }}

@@ -24,6 +24,32 @@
       <div class="row savebar static"><button type="submit" class="primary">연락처 저장</button></div>{# 한 화면 주 버튼 하나, 취소(홈으로)는 두지 않는다 (재비평 F14) #}
     </section>
   </form>
+  <section class="card stack" id="thingz" aria-labelledby="thingz-h">
+    <h2 id="thingz-h">띵즈 연결</h2>
+    <p class="help muted">띵즈 앱의 업무 영역 할 일이 저절로 <a href="/memos">메모함</a>에 모여요. 띵즈 설정 › 솔박스에 아래 주소와 연결 열쇠를 넣으면 돼요. 메모는 나만 볼 수 있어요.</p>
+    {% if new_key %}
+    <div class="notice" role="status">
+      <p><b>새 연결 열쇠예요. 지금 복사해 띵즈에 넣어 주세요.</b> 이 화면을 떠나면 다시 볼 수 없어요 (잃어버리면 새로 만들면 돼요).</p>
+      <dl class="props">
+        <dt>솔박스 주소</dt><dd><code class="copyable">{{ base_url }}</code></dd>
+        <dt>연결 열쇠</dt><dd><code class="copyable" data-testid="thingz-key">{{ new_key }}</code></dd>
+      </dl>
+    </div>
+    {% endif %}
+    {% if thingz_key %}
+    <dl class="props">
+      <dt>상태</dt><dd>연결 열쇠 있음 ({{ kdatetime(thingz_key.created_at) }} 만듦)</dd>
+      <dt>마지막으로 받은 때</dt><dd>{{ kdatetime(thingz_key.last_used_at) if thingz_key.last_used_at else "아직 받은 적 없어요" }}</dd>
+    </dl>
+    <p class="help muted">새로 만들면 전 열쇠는 바로 못 써요. 연결을 끊어도 이미 받은 메모는 그대로 남아요.</p>
+    <div class="row savebar static">
+      <form method="post" action="/account/thingz-key"><button type="submit">열쇠 새로 만들기</button></form>
+      <form method="post" action="/account/thingz-key/disconnect"><button type="submit" class="ghost">연결 끊기</button></form>
+    </div>
+    {% else %}
+    <div class="row savebar static"><form method="post" action="/account/thingz-key"><button type="submit" class="primary">연결 열쇠 만들기</button></form></div>
+    {% endif %}
+  </section>
   <form method="post" action="/account/password" class="stack">
     <section class="card stack">
       <h2>비밀번호 바꾸기</h2>

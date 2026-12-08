@@ -9,6 +9,7 @@
 {% block form_intro %}{% endblock %}
 <form method="post" action="{{ "/activities/" ~ activity.id if activity else "/activities" }}" class="form-page">
   {% if activity %}{{ rev_fields(activity, conflict, "/activities/" ~ activity.id) }}{% else %}{{ form_token() }}{% endif %}
+  {% if not activity and f.memo_id %}<input type="hidden" name="memo_id" value="{{ f.memo_id }}">{% endif %}
   {% include "activities/_form_fields.html" %}
   {{ save_bar("/activities/" ~ activity.id if activity else "/activities") }}
 </form>
