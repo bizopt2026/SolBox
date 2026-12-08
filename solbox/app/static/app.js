@@ -2,6 +2,13 @@
 (function () {
   "use strict";
 
+  // 앱으로 설치(PWA): 서비스 워커는 HTTPS(또는 localhost)에서만 등록된다. 안 돼도 화면은 그대로 쓴다 (routers/pwa.py)
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("/sw.js").catch(function () { /* 등록 실패는 무시: 설치만 못 할 뿐이다 */ });
+    });
+  }
+
   function hashId() {
     var h = location.hash.slice(1);
     try { h = decodeURIComponent(h); } catch (e) { /* 깨진 조각은 그대로 둔다 */ }

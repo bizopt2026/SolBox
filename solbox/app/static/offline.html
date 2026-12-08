@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>연결할 수 없어요 · 솔박스</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f5f9; color: #141a2b;
+         font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  main { max-width: 420px; margin: 24px; padding: 28px; background: #fff; border: 1px solid #dde2ec; border-radius: 12px; }
+  h1 { margin: 0 0 10px; font-size: 20px; }
+  p { margin: 0 0 8px; line-height: 1.6; color: #4a5368; }
+  .acts { display: flex; gap: 8px; margin-top: 18px; }
+  a, button { font: inherit; font-size: 15px; padding: 9px 16px; border-radius: 8px; cursor: pointer; text-decoration: none; }
+  button { background: #2447d6; color: #fff; border: 0; }
+  a { color: #2447d6; border: 1px solid #c9d4fb; }
+</style>
+</head>
+<body>
+<main>
+  <h1>솔박스 서버에 연결할 수 없어요</h1>
+  <p>회사 망(와이파이·VPN)에 연결돼 있는지 확인해 주세요.</p>
+  <p>서버가 업데이트로 다시 시작하는 중이면 1분쯤 뒤에 다시 열려요.</p>
+  <div class="acts">
+    <button type="button" onclick="location.reload()">다시 시도</button>
+    <a href="/">홈으로</a>
+  </div>
+</main>
+</body>
+</html>
