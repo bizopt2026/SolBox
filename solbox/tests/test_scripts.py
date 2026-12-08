@@ -46,3 +46,17 @@ def test_run_server_has_log_dir_and_rotation():
     assert '[string]$LogDir = ""' in run
     assert '(Get-Item $logFile).Length -gt 10MB' in run
     assert 'Move-Item -Force -Path $logFile -Destination "$logFile.1"' in run
+
+
+def test_autostart_can_start_at_boot_without_logon():
+    """재부팅 뒤 로그온하지 않아도 서버가 켜지는 등록 방법이 있어야 한다 (로그온 트리거만 있으면 재부팅마다 직접 켜야 한다)."""
+    auto = (Path(__file__).parent.parent / "scripts" / "install_autostart.ps1").read_text(encoding="utf-8-sig")
+    assert "[switch]$AtStartup" in auto
+    assert "New-ScheduledTaskTrigger -AtStartup" in auto
+    # 로그온 여부와 관계없이 실행 = 계정 비밀번호로 등록 (Interactive 주체가 아니다)
+    assert "-User $runAs -Password $plain" in auto
+    assert "Get-Credential" in auto
+    # 이미 돌고 있으면 두 번째를 띄우지 않는다 (같은 포트)
+    assert "-MultipleInstances IgnoreNew" in auto
+    # 기본(로그온 때 시작)은 그대로 둔다
+    assert "New-ScheduledTaskTrigger -AtLogOn -User $user" in auto
