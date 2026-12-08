@@ -325,9 +325,6 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .pulse { width: 12px; height: 12px; }
   /* 작은 글 링크(모두 보기·수정·바꾸기)도 누르기 쉽게 */
   .card-head > a, .head-actions a, .card-foot a, .props-blank a, .rel-more a, .related-actions a, .flow-hold a, .page-header .actions a:not(.button), .section-head a { display: inline-flex; align-items: center; min-height: 32px; }
-  dl.props { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; }
-  dl.props dt { margin-top: 0; font-size: inherit; }
-  dl.props.compact { grid-template-columns: 70px minmax(0, 1fr); }
   .page-header.detail { grid-template-columns: minmax(0, 1fr); grid-template-areas: "crumb" "title" "sub" "actions"; }
   .page-header.detail .actions { margin-top: var(--s3); justify-content: flex-start; }
   .page-header .actions { gap: 6px; }
@@ -493,6 +490,9 @@ a.chip-x:hover { border-color: var(--brand); text-decoration: none; }
   .list-table .row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: var(--fs-note); color: var(--ink-2); }
   .tablewrap > table.list-table { min-width: 0; width: 100%; }
   .list-table td.c-title { min-width: 0; max-width: none; width: auto; }
+  /* 한 줄 소개는 두 줄까지 접어 쓴다: 한 줄로 두면 긴 소개가 표를 화면보다 넓혀 오른쪽이 잘렸다 (다듬기 2026-12-08, 솔루션 목록 390px 에서 표 520px) */
+  .list-table .row-line { flex-wrap: wrap; }
+  .list-table .row-sub { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .list-table th, .list-table td { padding-left: var(--s3); padding-right: var(--s3); }
   .tool-search { flex-basis: 100%; max-width: none; }
 }
@@ -678,7 +678,13 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 .confirm-impact { padding: 10px 12px; border-radius: var(--r-sm); background: var(--warn-soft, var(--sunken)); color: var(--ink-1); }
 /* 단계 설명: 처음엔 접혀 있다 (단계 이름 위에 마우스를 올리면 뜻이 뜨는 말풍선은 그대로) */
 .stage-legend { margin-top: 6px; font-size: var(--fs-note); color: var(--ink-2); }
-.stage-legend > summary { display: inline-block; cursor: pointer; color: var(--ink-3); font-weight: 500; }
+.stage-legend > summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--ink-3); font-weight: 500; list-style: none; }
+.stage-legend > summary::-webkit-details-marker { display: none; }
+/* 펼침 표시: 글만 있으면 누를 수 있는 줄로 보이지 않았다 (다듬기 2026-12-08). 걸러 보기(.tool-more)와 같은 ▾/▴ */
+.stage-legend > summary::after, .recent-cust > .cust-more > summary::after { content: "\25BE"; color: var(--ink-3); }
+.stage-legend[open] > summary::after, .recent-cust > .cust-more[open] > summary::after { content: "\25B4"; }
+.recent-cust > .cust-more > summary { list-style: none; gap: 4px; }
+.recent-cust > .cust-more > summary::-webkit-details-marker { display: none; }
 .stagebar + .stage-legend { margin-top: calc(var(--s2) - var(--gap)); }  /* 단계 막대에 붙은 설명: 막대와 8px, 다음 카드와는 더 멀게 (unslop 2026-12-04) */
 .stage-legend[open] > summary { margin-bottom: 6px; }
 .stage-legend ul { margin: 0 0 4px; padding: 8px 14px 8px 28px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
@@ -734,8 +740,14 @@ textarea { max-height: min(60vh, 520px); overflow-y: auto; }
 .card-head { position: relative; }
 .card-head .count { margin-left: 8px; font-size: var(--fs-small); font-weight: 400; }
 dl.props { grid-template-columns: 112px minmax(0, 1fr); gap: 10px 16px; }
-dl.props dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+dl.props dd { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; } /* 한글은 낱말 단위로 줄바꿈 (목록 칸과 같다) */
 dl.props.compact { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; font-size: var(--fs-note); }
+/* 휴대폰: 칸 이름 칸을 좁힌다. 기본 규칙 뒤에 둬야 듣는다 (앞쪽 휴대폰 묶음에 있어 덮였다, 다듬기 2026-12-08) */
+@media (max-width: 600px) {
+  dl.props { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 12px; }
+  dl.props dt { margin-top: 0; font-size: inherit; }
+  dl.props.compact { grid-template-columns: 70px minmax(0, 1fr); }
+}
 .meta .origin { margin: 0; }
 .meta h2 { margin: 0; }
 .sub-list { list-style: none; margin: 0; padding: 0; }
