@@ -4,8 +4,10 @@
 {% block title %}{{ opp.name }}{% endblock %}
 {% block content %}
 {% set sub = [opp.customer.name, opp.bm.name if opp.bm else none] | select | join(" · ") %}
-{# 다음 동작: 수주하면 프로젝트로 전환(아직 전환 전일 때), 아니면 제안 만들기 #}
-{% set next = (ont.label("project") ~ "로 전환", "/opportunities/" ~ opp.id ~ "/convert") if can_convert else ("제안 만들기", "/proposals/new?customer_id=" ~ opp.customer_id ~ "&opportunity_id=" ~ opp.id) %}
+{# 다음 동작: 수주하면 프로젝트로 전환(아직 전환 전일 때), 제안서를 아직 끝내지 않은 제안 건이 있으면 그 건 이어 하기(가장 최근 것), 아니면 제안 만들기.
+   진행 중인 제안 건이 있는데도 "제안 만들기"가 주 버튼이라 같은 제안을 또 만들기 쉬웠다 (다듬기 2026-12-08). 새로 만들기는 "제안 건" 카드의 "+ 제안 만들기" 로 #}
+{% set open_prop = opp.proposals | rejectattr("status", "equalto", "deck") | sort(attribute="id", reverse=true) | first %}
+{% set next = (ont.label("project") ~ "로 전환", "/opportunities/" ~ opp.id ~ "/convert") if can_convert else (("제안 이어 하기", "/proposals/" ~ open_prop.id) if open_prop else ("제안 만들기", "/proposals/new?customer_id=" ~ opp.customer_id ~ "&opportunity_id=" ~ opp.id)) %}
 {{ detail_head(opp.name, "/opportunities", opp, can_delete, crumbs=ui.crumbs("opportunity", opp.name), sub=sub or none,
                primary=next) }}{# 단계는 바로 밑 단계 막대가 보여 준다 (재비평 F10: 제목 배지·막대·속성 줄로 세 번 보였다) #}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

@@ -1688,7 +1688,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .sumband > div { padding: var(--s3) var(--s4); border-right: 1px solid var(--line); min-width: 0; }
 .sumband > div:last-child { border-right: 0; }
 .sumband dt { font-size: var(--fs-small); color: var(--ink-3); }
-.sumband dd { margin: 2px 0 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.sumband dd { margin: 2px 0 0; font-weight: var(--fw-strong); word-break: keep-all; overflow-wrap: anywhere; }
 .sumband dd.big { font-size: 17px; }
 .sumband dd.num { white-space: normal; }  /* "12월 1일 93일 남음": 좁은 칸에서는 남은 날이 다음 줄로 (베타 사전 점검 2026-11-27: 휴대폰에서 칸 밖으로 넘쳤다) */
 .sumband dd.num small { white-space: nowrap; }

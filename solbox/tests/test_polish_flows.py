@@ -1,0 +1,25 @@
+"""다듬기(2026-12-08): 영업기회 상세의 다음 동작(주 버튼)."""
+from app.models import Customer, Opportunity, Proposal
+
+
+def _primary(page):
+    """제목 줄의 주 버튼 (쪽에서 처음 나오는 꽉 찬 버튼)."""
+    return page.split('class="button primary"', 1)[1].split("</a>", 1)[0]
+
+
+def test_opportunity_primary_continues_unfinished_proposal(db, user_client):
+    cust = Customer(name="한빛공사")
+    opp = Opportunity(name="한빛 PoC", customer=cust)
+    db.add_all([cust, opp])
+    db.commit()
+    assert "제안 만들기" in _primary(user_client.get(f"/opportunities/{opp.id}").text)  # 제안 건이 없으면 새로 만들기
+
+    db.add(Proposal(title="끝난 제안", customer=cust, opportunity=opp, status="deck"))
+    db.commit()
+    assert "제안 만들기" in _primary(user_client.get(f"/opportunities/{opp.id}").text)  # 제안서를 끝낸 건만 있으면 그대로
+
+    open_ = Proposal(title="진행 중 제안", customer=cust, opportunity=opp, status="directions")
+    db.add(open_)
+    db.commit()
+    prim = _primary(user_client.get(f"/opportunities/{opp.id}").text)
+    assert f'href="/proposals/{open_.id}"' in prim and "제안 이어 하기" in prim
