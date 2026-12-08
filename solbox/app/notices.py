@@ -36,6 +36,7 @@ def _ro(word: str) -> str:
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "등록했어요."),
+    "thingz_disconnected": ("ok", "띵즈 연결을 끊었어요. 띵즈가 더는 메모를 보낼 수 없어요."),
     # 사업기획 (2026-11-27)
     "bm_ideas_started": ("ok", "사업 모델 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
     "bm_ideas_ai_off": ("warn", "등록했어요. AI가 꺼져 있어 초안은 만들지 않았어요. AI가 켜진 뒤 \"AI 초안 받기\"를 눌러 주세요."),

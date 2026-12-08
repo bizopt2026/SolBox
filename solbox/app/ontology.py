@@ -960,6 +960,7 @@ def _type_nav_item(code: str) -> NavItem:
 # 소스 = 고객니즈·파이프라인·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
+    NavItem("memos", "메모함", "today"),  # 띵즈 업무 할 일이 모이는 곳 → 골라서 활동 기록으로 (2026-12-08)
     # 오늘 순서 (2026-12-02): 기록하기(활동 기록·올리기 묶음) → 확인하기(AI 제안함) → 보고하기(업무 보고, 주 1회)
     _type_nav_item("activity"),
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
@@ -984,6 +985,7 @@ NAV_ICONS = {
     "": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     "ai/inbox": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
     "intake": '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
+    "memos": '<path d="M5 4h14v16l-4-3H5z"/><path d="M8 9h8M8 13h5"/>',
     "activities": '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
     "reports": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     "solutions": '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',

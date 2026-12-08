@@ -1215,3 +1215,42 @@ class AlignmentNote(Base):
     basis: Mapped[str] = mapped_column(String, default="")  # 읽은 사업 방향들의 합의 내용 해시 (바뀌면 다시 점검 필요)
     job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+
+
+class ThingzKey(Base):
+    """띵즈 연결 열쇠 (메모함, 2026-12-08): 사람마다 하나. 띵즈 앱이 `Authorization: Bearer <열쇠>` 로 업무 할 일을 보낸다.
+    열쇠 자체는 만들 때 한 번만 보여 주고 해시만 둔다 (app/thingz.py)."""
+
+    __tablename__ = "thingz_keys"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    key_hash: Mapped[str] = mapped_column(String, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Memo(Base):
+    """메모함의 메모 한 줄 (2026-12-08): 띵즈 업무 영역의 할 일 하나. 띵즈가 보낼 때마다 같은 할 일(source_id)을 고쳐 쓴다.
+    본인만 본다. 활동 기록으로 남기면 activity_id 가 생긴다 (활동 기록을 지우면 다시 비어 "남길 메모"로 돌아간다)."""
+
+    __tablename__ = "memos"
+    __table_args__ = (UniqueConstraint("owner_id", "source", "source_id", name="uq_memos_source"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String, default="thingz")
+    source_id: Mapped[str] = mapped_column(String)
+    title: Mapped[str] = mapped_column(String, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    checklist: Mapped[list] = mapped_column(JSON, default=list)  # [{"title", "done"}]. 새 list 를 대입한다
+    links: Mapped[list] = mapped_column(JSON, default=list)  # [{"url", "title"}]
+    area: Mapped[str] = mapped_column(String, default="")
+    project: Mapped[str] = mapped_column(String, default="")
+    status: Mapped[str] = mapped_column(String, default="open")  # open / done / canceled (띵즈의 상태)
+    completed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    removed: Mapped[bool] = mapped_column(Boolean, default=False)  # 띵즈에서 지웠거나 업무 영역 밖으로 옮겼다: 목록에서 숨긴다
+    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)  # 마지막으로 띵즈에서 받은 때
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+
+    activity: Mapped[Activity | None] = relationship()
