@@ -2053,6 +2053,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
   .search-suggest { left: 8px; right: 8px; top: calc(100% - 2px); min-width: 0; }
 }
 .sb-name { white-space: nowrap; }
+/* 이름 칸(92px)에 "이번 주 +n"까지 한 줄로 두면 막대 칸으로 넘쳐 막대에 덮였다: 이름 밑 줄로 (다듬기 2026-12-08) */
+.sb-row .sb-name .wk-move { display: flex; width: max-content; margin: 2px 0 0; }
 .sb-name b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .quiet-line { margin: 0; padding: 12px var(--card-pad); border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-2); font-size: var(--fs-note); }
 .list-table [hidden] { display: none !important; }  /* 빈 열 숨기기 (app.js) */
@@ -2172,6 +2174,8 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 .empty + .quick-acts { margin-top: var(--s3); }
 /* 6차 비평 F24: 목록 칸의 한국어 낱말이 중간에서 끊기지 않게 (아주 긴 글은 그래도 넘치지 않는다) */
 .list-table td { word-break: keep-all; }
+/* 보조 칸(고객·파트너·분야 …)은 낱말 중간에서 끊지 않는다: anywhere 는 표가 칸 최소 폭을 잴 때 낱말 길이를 무시해 "한국수자원공/사"처럼 잘렸다 (다듬기 2026-12-08). 아주 긴 글은 표 상자 안에서 옆으로 밀린다 */
+.list-table td.col-sec { overflow-wrap: break-word; }
 /* 6차 비평 F30: 검색 미리보기의 종류 칸을 같은 폭으로 (제목 시작 위치가 줄마다 같다) */
 .suggest-list .sg-kind { display: inline-block; min-width: 5.5em; }
 /* 6차 비평 F37: j·k 로 고른 줄은 줄 전체가 표시되고 제목 링크의 테두리가 부제를 덮지 않는다 */
@@ -2255,6 +2259,9 @@ mark.help-hit { background: var(--warn-soft, #fef3c7); color: inherit; border-ra
   /* 목록 제목 줄에 버튼이 셋 이상이면 버튼을 제목 밑 한 줄로: 제목이 한 글자씩 세로로 꺾였다 (솔루션 목록) */
   .page-header:not(.detail):has(> .actions > :nth-child(3)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "crumb" "title" "sub" "actions"; }
   .page-header:not(.detail):has(> .actions > :nth-child(3)) .actions { justify-content: flex-start; margin-top: var(--s3); }
+  /* 버튼(.button) 둘도 같다: "+ 파일 올리기 · + 활동 기록 쓰기" 옆에서 "활동 기록"이 "활동 / 기록"으로 꺾였다 (다듬기 2026-12-08). 보기 전환이 있는 제목 줄은 따로 (위 .viewtog) */
+  .page-header:not(.detail):not(:has(> .actions > .viewtog)):has(> .actions > .button ~ .button) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "crumb" "title" "sub" "actions"; }
+  .page-header:not(.detail):not(:has(> .actions > .viewtog)):has(> .actions > .button ~ .button) .actions { justify-content: flex-start; margin-top: var(--s3); }
   /* 후속 조치 줄: "내 할 일로" 버튼은 글 밑으로. 글과 기한 사이에 끼어 할 일이 좁은 기둥으로 꺾였다 */
   .fu { flex-wrap: wrap; }
   .fu-mine { order: 1; flex-basis: 100%; margin-left: calc(20px + var(--s3)); }
