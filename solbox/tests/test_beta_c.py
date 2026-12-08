@@ -424,7 +424,7 @@ def test_session_cookie_without_pv_is_logged_out(app, db):
 
     client.cookies.set("session", cookie({"user_id": user.id}))
     r = client.get("/customers", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"].split("?")[0] == "/login"
     from app.security import password_version
 
     client.cookies.set("session", cookie({"user_id": user.id, "pv": password_version(user)}))

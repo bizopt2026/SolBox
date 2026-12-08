@@ -126,4 +126,4 @@ def test_business_edit_form_shows_customer_select(user_client, db):
 
 def test_login_required(client):
     r = client.get("/partners", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Fpartners"

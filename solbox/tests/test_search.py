@@ -24,7 +24,7 @@ def _world(db):
 
 def test_search_requires_login(client):
     r = client.get("/search?q=한빛", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"].split("?")[0] == "/login"
 
 
 def test_groups_by_type_with_ontology_labels_and_detail_urls(user_client, db):

@@ -48,7 +48,7 @@ def tasks(html):
 
 def test_requires_login(client):
     r = client.get("/follow-ups", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"].split("?")[0] == "/login"
 
 
 def test_default_is_open_with_counts(app, fus):

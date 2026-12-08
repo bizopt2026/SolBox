@@ -90,3 +90,27 @@ def can_delete(user: User, obj) -> bool:
 def ensure_can_delete(user: User, obj) -> None:
     if not can_delete(user, obj):
         raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있어요.")
+
+
+NEXT_LIMIT = 40_000  # 로그인 뒤 돌아갈 주소의 최대 길이 (활동 기록 `?text=` 4,000자를 퍼센트 인코딩한 길이를 넉넉히 덮는다)
+
+
+def safe_next(value: str | None) -> str | None:
+    """로그인 뒤 돌아갈 주소: 이 사이트 안의 경로(`/…`)만 받는다. 바깥 주소(`//host`, `/\\host`, `https:`), 줄바꿈 같은 제어 문자,
+    로그인·로그아웃 화면 자신, 너무 긴 값은 None (열린 돌려보내기를 막는다)."""
+    if not value or len(value) > NEXT_LIMIT or not value.startswith("/") or value.startswith(("//", "/\\")):
+        return None
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+        return None
+    path = value.split("?", 1)[0].split("#", 1)[0]
+    if path in ("/login", "/logout"):
+        return None
+    return value
+
+
+def login_url(here: str) -> str:
+    """`here` 로 돌아오는 로그인 주소. 첫 화면이나 받을 수 없는 주소면 그냥 /login."""
+    from urllib.parse import urlencode
+
+    nxt = safe_next(here)
+    return "/login" if nxt in (None, "/") else "/login?" + urlencode({"next": nxt})

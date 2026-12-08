@@ -11,7 +11,7 @@ from app import notices
 from app.db import get_db
 from app.main import render
 from app.models import User
-from app.security import password_problem, password_version, verify_password
+from app.security import password_problem, password_version, safe_next, verify_password
 
 router = APIRouter()
 
@@ -34,17 +34,19 @@ def ca_certificate(request: Request):
 
 
 @router.get("/login")
-def login_form(request: Request):
-    return render(request, "auth/login.html", error=None)
+def login_form(request: Request, next: str = ""):
+    """`?next=` 는 로그인 뒤 돌아갈 이 사이트 안의 주소 (로그인이 풀린 채 연 화면, app/main.py)."""
+    return render(request, "auth/login.html", error=None, next=safe_next(next) or "")
 
 
 @router.post("/login")
-def login(request: Request, username: str = Form(""), password: str = Form(""), db: Session = Depends(get_db)):
+def login(request: Request, username: str = Form(""), password: str = Form(""), next: str = Form(""), db: Session = Depends(get_db)):
+    nxt = safe_next(next)
     user = db.query(User).filter_by(username=username.strip()).first()
     if user is None or not verify_password(password, user.password_hash):
-        return render(request, "auth/login.html", status_code=401, error=BAD_LOGIN, username=username.strip()[:100])  # 아이디는 남긴다 (3차 비평)
+        return render(request, "auth/login.html", status_code=401, error=BAD_LOGIN, username=username.strip()[:100], next=nxt or "")  # 아이디는 남긴다 (3차 비평)
     if not user.is_active:  # 비밀번호가 맞을 때만 알려 준다 (틀리면 위의 일반 문구라서 계정이 있는지 드러나지 않는다)
-        return render(request, "auth/login.html", status_code=401, error=INACTIVE, username=username.strip()[:100])
+        return render(request, "auth/login.html", status_code=401, error=INACTIVE, username=username.strip()[:100], next=nxt or "")
     request.session.clear()
     request.session["user_id"] = user.id
     request.session["pv"] = password_version(user)
@@ -52,7 +54,7 @@ def login(request: Request, username: str = Form(""), password: str = Form(""), 
         return RedirectResponse("/account", status_code=303)
     if password_problem(password, user.username):  # 규칙이 생기기 전의 짧은 비밀번호: 로그인은 되지만 바꾸라고 알린다
         return notices.redirect("/account", "weak_password")
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse(nxt or "/", status_code=303)
 
 
 @router.post("/logout")

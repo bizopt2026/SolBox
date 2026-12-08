@@ -375,7 +375,7 @@ def test_script_hooks_exist():
 
 def test_help_requires_login_and_is_linked_from_the_sidebar(client, user_client):
     r = client.get("/help", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"].split("?")[0] == "/login"
     home = user_client.get("/").text
     assert re.search(r'<a class="side-help" href="/help">도움말</a>\s*<div class="who">', home)
     assert 'aria-current="page"' in user_client.get("/help").text.split('class="side-help')[1][:120]

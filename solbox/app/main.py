@@ -254,9 +254,14 @@ def _ai_off_handler(request: Request, exc: AIOff) -> Response:
 
 
 def _login_required_handler(request: Request, exc: LoginRequired) -> Response:
+    """로그인 화면으로. 로그인이 풀린 채 연 화면(GET)은 `?next=` 로 주소를 넘겨 로그인 뒤 그 화면으로 돌아간다
+    (할 일 앱의 "솔박스에 기록" 링크가 `?text=` 로 채운 글을 잃지 않게). 첫 화면·폼 보내기·HTMX 조각은 그냥 /login."""
     if request.headers.get("HX-Request"):
         return Response(status_code=401, headers={"HX-Redirect": "/login"})
-    return RedirectResponse("/login", status_code=303)
+    from app.security import login_url
+
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    return RedirectResponse(login_url(here) if request.method == "GET" else "/login", status_code=303)
 
 
 def _must_change_handler(request: Request, exc: MustChangePassword) -> Response:

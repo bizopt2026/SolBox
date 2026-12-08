@@ -5,7 +5,7 @@ from app.models import User
 
 def test_anonymous_is_redirected_to_login(client):
     r = client.get("/admin/users", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Fadmin%2Fusers"
 
 
 def test_login_success_and_wrong_password(client, db):
@@ -30,7 +30,7 @@ def test_deactivated_user_session_is_rejected(user_client, db):
     db.query(User).filter_by(username="kim").one().is_active = False
     db.commit()
     r = user_client.get("/admin/users", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Fadmin%2Fusers"
 
 
 def test_htmx_request_gets_hx_redirect(client):
@@ -88,3 +88,48 @@ def test_http_errors_are_plain_text_for_htmx(user_client):
     r = user_client.get("/admin/users", headers={"HX-Request": "true"})
     assert r.status_code == 403
     assert r.headers["content-type"].startswith("text/plain") and "관리자" in r.text
+
+
+def test_login_returns_to_the_page_that_asked_for_it(client, db):
+    """로그인이 풀린 채 연 화면(할 일 앱의 "솔박스에 기록" 링크 등)은 로그인 뒤 그 화면으로, 주소의 값(`?text=`)도 그대로 돌아간다."""
+    from urllib.parse import parse_qs, urlsplit
+
+    make_user(db, "kim", password="pw123456")
+    from urllib.parse import quote
+
+    want = "/activities/new?text=" + quote("견적서 보내기\n완료")
+    r = client.get(want, follow_redirects=False)
+    assert r.status_code == 303 and urlsplit(r.headers["location"]).path == "/login"
+    nxt = parse_qs(urlsplit(r.headers["location"]).query)["next"][0]
+    assert nxt == want
+    page = client.get(r.headers["location"])
+    assert f'name="next" value="{nxt}"' in page.text
+    r = client.post("/login", data={"username": "kim", "password": "pw123456", "next": nxt}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == want
+    assert "견적서 보내기\n완료</textarea>" in client.get(r.headers["location"]).text
+
+
+def test_login_next_stays_on_this_site(client, db):
+    """바깥 주소·로그인 화면 자신·너무 긴 값은 버리고 첫 화면으로 간다 (열린 돌려보내기를 막는다)."""
+    make_user(db, "kim", password="pw123456")
+    for bad in ["https://evil.example/", "//evil.example/x", "/\\evil.example", "evil", "/login?next=/x", "/logout", "/a\r\nb", "/" + "a" * 50_000]:
+        client.cookies.clear()
+        r = client.post("/login", data={"username": "kim", "password": "pw123456", "next": bad}, follow_redirects=False)
+        assert r.headers["location"] == "/", bad
+
+
+def test_failed_login_keeps_next(client, db):
+    make_user(db, "kim", password="pw123456")
+    r = client.post("/login", data={"username": "kim", "password": "x", "next": "/customers?q=한빛"})
+    assert r.status_code == 401 and 'name="next" value="/customers?q=한빛"' in r.text
+
+
+def test_must_change_password_wins_over_next(client, db):
+    u = make_user(db, "kim", password="pw123456"); u.must_change_password = True; db.commit()
+    r = client.post("/login", data={"username": "kim", "password": "pw123456", "next": "/customers"}, follow_redirects=False)
+    assert r.headers["location"] == "/account"
+
+
+def test_home_and_post_do_not_add_next(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/login"
+    assert client.post("/customers", follow_redirects=False).headers["location"] == "/login"

@@ -8,7 +8,8 @@
   </div>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/login" class="stack">
-    {% set _u = username if username is defined and username else "" %}{# 틀렸을 때 아이디는 그대로 두고 비밀번호 칸에서 다시 시작한다 #}
+    {% set _u = username if username is defined and username else "" %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}{# 로그인 뒤 돌아갈 화면 #}{# 틀렸을 때 아이디는 그대로 두고 비밀번호 칸에서 다시 시작한다 #}
     <label>아이디 <input name="username" value="{{ _u }}" autocomplete="username" required{% if not _u %} autofocus{% endif %}></label>
     <label>비밀번호 <input type="password" name="password" autocomplete="current-password" required{% if _u %} autofocus{% endif %}></label>
     <button type="submit" class="primary">로그인</button>

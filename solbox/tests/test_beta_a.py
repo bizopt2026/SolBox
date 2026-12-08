@@ -415,7 +415,7 @@ def test_account_page_shows_identity_and_is_linked_from_sidebar(user_client):
 
 
 def test_account_requires_login(client):
-    assert client.get("/account", follow_redirects=False).headers["location"] == "/login"
+    assert client.get("/account", follow_redirects=False).headers["location"] == "/login?next=%2Faccount"
 
 
 def test_change_password_flow(app, user_client, db):
@@ -577,7 +577,7 @@ def test_validation_errors_elsewhere_keep_their_behaviour(app, user_client):
     # POST 의 경로 오류도 지금 그대로
     assert user_client.post("/customers/abc/delete").status_code == 422
     # 로그인하지 않으면 로그인 화면
-    assert TestClient(app).get("/customers/abc", follow_redirects=False).headers["location"] == "/login"
+    assert TestClient(app).get("/customers/abc", follow_redirects=False).headers["location"].split("?")[0] == "/login"
 
 
 # ---- A5: 올리기 저장 뒤 알림 ----
