@@ -305,13 +305,17 @@ def customer_names(db: Session, ids: list[int]) -> dict[int, list[tuple[int, str
 @router.get("/new")
 def new_form(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """`?customer_id=`·`?partner_id=`·`?project_id=`·`?solution_id=`·`?opportunity_id=`·`?dept_opportunity_id=` 는 상세 화면의 "+ 활동 기록 쓰기": 그 연결을 미리 골라 둔다.
-    메모 화면에서는 저장·AI 정리가 그 연결을 이어받고, `?manual=1` 은 모든 칸이 있는 직접 입력 폼의 연결 칸에 미리 고른다."""
+    메모 화면에서는 저장·AI 정리가 그 연결을 이어받고, `?manual=1` 은 모든 칸이 있는 직접 입력 폼의 연결 칸에 미리 고른다.
+    `?text=` 는 메모 칸에 미리 채울 글 (할 일 앱의 "솔박스에 기록": 끝낸 업무 할 일을 넘긴다. 저장은 사람이 누른다)."""
     selected = prefill_from(db, request.query_params)
     if request.query_params.get("manual") == "1":
         values = blank_values()
         values["selected"].update(selected)
         return _form_page(request, db, values)
-    return _memo_page(request, db, selected)
+    return _memo_page(request, db, selected, raw_text=request.query_params.get("text", "")[:PREFILL_TEXT_LIMIT])
+
+
+PREFILL_TEXT_LIMIT = 4000  # `?text=` 로 받는 글의 최대 길이 (주소로 넘기는 글이라 짧다. 긴 글은 붙여 넣는다)
 
 
 MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 많으면 칸을 직접 채우기에서 찾는다)

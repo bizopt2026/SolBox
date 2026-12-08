@@ -134,3 +134,16 @@ def test_new_names_reuse_normalized_existing(user_client, db):
     names = sorted(x.name for x in db.query(Customer))
     assert names == ["한빛", "한빛병원"]
     assert sorted(x.name for x in db.query(Activity).one().customers) == ["한빛", "한빛병원"]
+
+
+def test_new_memo_prefills_text_from_query(user_client, db):
+    """할 일 앱의 "솔박스에 기록": `?text=` 를 메모 칸에 채운다 (저장은 사람이 누른다). 너무 긴 값은 자른다."""
+    db.add(Customer(name="한빛병원")); db.commit()
+    c = db.query(Customer).one()
+    r = user_client.get("/activities/new", params={"text": "견적서 보내기\n<b>완료</b> 2026-12-08", "customer_id": str(c.id)})
+    assert r.status_code == 200
+    assert "견적서 보내기\n&lt;b&gt;완료&lt;/b&gt; 2026-12-08</textarea>" in r.text  # 이스케이프해서 채운다
+    assert f'name="customer_id" value="{c.id}"' in r.text  # 다른 미리 고르기와 함께 쓸 수 있다
+    long = user_client.get("/activities/new", params={"text": "가" * 5000}).text
+    assert "가" * 4000 in long and "가" * 4001 not in long
+    assert db.query(Activity).count() == 0  # 열기만 해서는 저장되지 않는다
