@@ -540,10 +540,11 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab, pwa,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
+    app.include_router(pwa.router)  # 앱으로 설치: /manifest.webmanifest·/sw.js (로그인 없이)
     app.include_router(auth.router)
     app.include_router(account.router)
     app.include_router(home.router)
