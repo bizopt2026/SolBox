@@ -1,8 +1,13 @@
-﻿# 작업 스케줄러에 "SolutionBox" 작업을 등록한다: 현재 Windows 계정으로 로그온할 때 서버를 시작한다.
-# (Claude CLI 로그인이 Windows 계정별이므로 서비스 계정이 아니라 로그인한 계정으로 돌린다.)
+﻿# 작업 스케줄러에 "SolutionBox" 작업을 등록한다.
+#   기본: 현재 Windows 계정으로 로그온할 때 서버를 시작한다 (로그온하지 않으면 켜지지 않고, 로그오프하면 꺼진다).
+#   -AtStartup: PC 가 켜질 때 로그온 없이 서버를 시작한다 ("사용자의 로그온 여부에 관계없이 실행").
+#               서버 계정의 비밀번호를 한 번 물어 작업 스케줄러에 맡긴다 (이 스크립트는 비밀번호를 파일에 쓰지 않는다).
+#               그 계정의 비밀번호를 바꾸면 이 스크립트를 -AtStartup 으로 다시 실행해야 한다.
+# (Claude CLI 로그인이 Windows 계정별이므로 서비스 계정이 아니라 Claude CLI 에 로그인한 계정으로 돌린다.)
 # 주의: Linux에서 작성되어 실행 검증이 되지 않았습니다. 처음 실행할 때 내용을 확인하세요.
 param(
     [switch]$Remove,                  # 등록한 작업을 삭제한다
+    [switch]$AtStartup,               # 로그온 없이 PC 부팅 때 시작한다 (서버 계정 비밀번호를 묻는다)
     [string]$PythonExe = "python",    # run_server.ps1 에 넘길 파이썬 실행 파일
     # 작업 이름. 한 PC 에 운영·베타 솔박스를 함께 둘 때 베타 폴더에서는 다른 이름을 준다 (예: -TaskName SolutionBoxBeta).
     # 같은 이름으로 등록하면 운영 서버의 자동 시작 작업을 덮어쓴다 (운영가이드 14장).
@@ -30,12 +35,36 @@ $user = "$env:USERDOMAIN\$env:USERNAME"
 # 창을 숨기고 실행한다
 $arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -PythonExe `"$PythonExe`""
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+# -MultipleInstances IgnoreNew: 이미 돌고 있으면 두 번째로 띄우지 않는다 (포트 충돌 방지).
+# -StartWhenAvailable: 정해진 때를 놓쳤으면 가능해지는 대로 시작한다.
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
+    -MultipleInstances IgnoreNew -StartWhenAvailable
 
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-    -Settings $settings -Principal $principal -Force | Out-Null
-Write-Host "작업 '$taskName' 을 등록했습니다. $user 계정으로 로그온하면 서버가 시작됩니다."
+if ($AtStartup) {
+    # 부팅 때 시작: 네트워크가 올라올 시간을 조금 둔다 (그 사이 실패해도 run_server.ps1 이 10초마다 다시 띄운다).
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $trigger.Delay = "PT1M"
+    Write-Host "서버를 실행할 계정(Claude CLI 에 로그인한 계정)의 Windows 비밀번호를 입력하세요."
+    $cred = Get-Credential -UserName $user -Message "솔박스 서버를 실행할 Windows 계정 (로그온 없이 부팅 때 시작)"
+    if (-not $cred) { throw "계정 정보를 입력하지 않아 등록하지 않았습니다." }
+    $runAs = $cred.UserName
+    $plain = $cred.GetNetworkCredential().Password
+    try {
+        # -User/-Password 로 등록하면 "사용자의 로그온 여부에 관계없이 실행" 이 된다 (비밀번호는 작업 스케줄러가 보관).
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+            -Settings $settings -User $runAs -Password $plain -RunLevel Limited -Force | Out-Null
+    } finally {
+        $plain = $null
+    }
+    Write-Host "작업 '$taskName' 을 등록했습니다. PC 가 켜지면 로그온하지 않아도 1분 뒤 $runAs 계정으로 서버가 시작됩니다."
+    Write-Host "로그오프해도 서버는 계속 돕니다. $runAs 의 비밀번호를 바꾸면 이 명령을 다시 실행하세요."
+} else {
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+        -Settings $settings -Principal $principal -Force | Out-Null
+    Write-Host "작업 '$taskName' 을 등록했습니다. $user 계정으로 로그온하면 서버가 시작됩니다."
+    Write-Host "재부팅 뒤 로그온 없이도 켜지게 하려면 -AtStartup 을 붙여 다시 실행하세요."
+}
 Write-Host "지금 바로 시작하려면: Start-ScheduledTask -TaskName $taskName"
