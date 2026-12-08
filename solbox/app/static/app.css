@@ -869,7 +869,7 @@ a.fu-task:hover { color: var(--brand); text-decoration: underline; text-underlin
 a.fu-task.fix-step { color: var(--warn); }
 .late-link { color: var(--bad); }  /* 제목 밖 "기한 지남 n건" 글 링크 (F11) */
 .late-link:hover { color: var(--bad); }
-.fu-src { display: block; color: var(--ink-3); line-height: 1.45; overflow-wrap: anywhere; }
+.fu-src { display: block; color: var(--ink-3); line-height: 1.45; overflow-wrap: anywhere; word-break: keep-all; }  /* 고객 이름이 글자 중간에서 끊기지 않게 */
 .fu-src a { color: inherit; }
 .fu-src a:hover { color: var(--brand); }
 .fu .due { flex: none; margin-top: 1px; font-size: var(--fs-small); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 6.5em; text-align: right; }  /* 8차 F12: 기한 글 폭이 달라도 "내 할 일로" 버튼이 같은 자리 */
@@ -2119,6 +2119,14 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .fu-bulk-mode[open] .when-closed { display: none; }
 .fu-bulk-mode[open] { position: sticky; top: calc(var(--top-h, 0px) + 4px); z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 8px 10px; border: 1px solid var(--brand-line); border-radius: var(--r-sm); background: var(--brand-wash); box-shadow: var(--shadow); }
 .fu-bulk-mode[open] .fu-bulk-bar { margin-left: 0; }
+@media (max-width: 600px) {  /* 좁은 화면: 첫 줄 개수 + 오른쪽 그만 고르기, 둘째 줄 처리 버튼 (잇는 말은 뺀다) */
+  .fu-bulk-mode[open] > summary { position: absolute; top: 8px; right: 10px; }
+  .fu-bulk-mode[open] .fu-bulk-bar { display: flex; width: 100%; row-gap: 0; }  /* 첫 줄(개수·모두 고르기)은 짧아 오른쪽 버튼과 겹치지 않는다 */
+  .fu-bulk-mode[open] .fu-bulk-bar > .muted { display: none; }
+  .fu-bulk-mode[open] .fu-bulk-bar::after { content: ""; flex-basis: 100%; order: 1; }
+  .fu-bulk-mode[open] .fu-bulk-bar > label, .fu-bulk-mode[open] .fu-bulk-bar > button[type="submit"] { order: 2; margin-top: 4px; }
+  .fu-bulk-mode[open] .fu-bulk-bar > .bulk-count { min-height: 34px; display: inline-flex; align-items: center; }
+}
 .bulk-count { color: var(--brand-deep); font-variant-numeric: tabular-nums; }
 .fu:has(.fu-pick input:checked) { background: var(--brand-wash); }
 tr:has(.fu-pick input:checked) { background: var(--brand-wash); }
@@ -2191,7 +2199,7 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 .daside > .ai-dock:has(> .ai-dock-sum.off) { order: 99; }
 /* 6차 비평 B·F23: 영업기회 목록은 고르기 막대가 합계 줄 안에 있어 그 줄째로 위에 붙는다 (부모가 짧으면 sticky 가 끝난다). 막대 안 좌우 여백 */
 .list-sum-row:has(> .fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + 4px); z-index: 15; background: var(--bg); }
-.list-sum-row > .fu-bulk-mode[open] { position: static; }
+.list-sum-row > .fu-bulk-mode[open] { position: relative; }  /* 붙박이는 줄이 맡고, 안의 "그만 고르기" 자리 기준은 여기 */
 /* 6차 비평 B: 12px 글자 줄의 출처 링크는 위아래 6px (22px → 24px 넘게) */
 small.fu-src a { padding-block: 6px; margin-block: -6px; }
 .gl-row dt a { padding-block: 5px; margin-block: -5px; }
