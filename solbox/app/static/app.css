@@ -55,7 +55,7 @@
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; font: var(--fs-body)/1.6 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: var(--fs-body)/1.6 var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; word-break: keep-all; overflow-wrap: break-word; }  /* 한글은 낱말(띄어쓰기) 단위로 줄을 바꾼다. 띄어쓰기 없이 긴 글(주소·경로)은 칸을 넘기 전에 끊는다 */
 h1, h2, h3, h4 { font-family: var(--font); font-weight: var(--fw-display); letter-spacing: 0; text-wrap: balance; overflow-wrap: anywhere; }
 h1 { font-size: var(--fs-title); line-height: 1.25; letter-spacing: -.02em; margin: 0 0 var(--s4); }
 h2 { font-size: var(--fs-section); line-height: 1.4; margin: 0 0 var(--s3); }
@@ -174,7 +174,7 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 .page-header h1 { grid-area: title; margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .page-header > .confirm-inline { grid-column: 1 / -1; justify-self: end; margin-top: var(--s3); }
 .page-header h1 .badge { vertical-align: 4px; margin-left: 6px; }
-.ph-sub { grid-area: sub; margin: 4px 0 0; color: var(--ink-2); overflow-wrap: anywhere; word-break: keep-all; text-wrap: pretty; }  /* 끝의 "도움말" 링크가 혼자 다음 줄로 떨어지지 않게 */
+.ph-sub { grid-area: sub; margin: 4px 0 0; color: var(--ink-2); overflow-wrap: anywhere; text-wrap: pretty; }  /* 끝의 "도움말" 링크가 혼자 다음 줄로 떨어지지 않게 */
 /* 동작은 제목과 같은 줄에 선다 (부제가 있어도 제목 줄 높이에 맞춘다) */
 .page-header .actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); }
 .page-header .actions form { margin: 0; }
@@ -863,7 +863,7 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .fu:last-child { padding-bottom: 0; }
 .fu form { margin: 0; }
 .fu-body { flex: 1; min-width: 0; }
-.fu-task { display: block; font-weight: 500; overflow-wrap: anywhere; word-break: keep-all; text-wrap: pretty; }  /* 한글 낱말을 중간에서 끊지 않는다 ("보내 / 기") */
+.fu-task { display: block; font-weight: 500; overflow-wrap: anywhere; text-wrap: pretty; }
 a.fu-task { color: var(--ink); text-decoration: none; }  /* 할 일 글이 곧 링크 (홈 비평 2026-12-04 F19) */
 a.fu-task:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 a.fu-task.fix-step { color: var(--warn); }
