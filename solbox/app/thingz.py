@@ -24,6 +24,8 @@ LIST_MAX = 200  # 체크리스트·링크 줄 수
 STATUSES = ("open", "done", "canceled")
 STATUS_LABELS = {"open": "진행 중", "done": "완료", "canceled": "취소"}
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
+MEETING_PREFIX = "[회의]"  # 회의 녹음 메모의 제목 앞머리
+_TITLE_DAY = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
 
 
 def _hash(key: str) -> str:
@@ -138,6 +140,21 @@ def save_items(db: Session, user: User, items: list) -> dict:
         memo.removed, memo.received_at = False, now
     db.commit()
     return {"created": created, "updated": updated, "removed": removed}
+
+
+def is_meeting(memo: Memo) -> bool:
+    """회의 녹음 메모인가: 제목이 `[회의]` 로 시작한다 (띵즈 단축어 입력이 그렇게 만든다. 띵즈도 같은 규칙으로 알아본다)."""
+    return (memo.title or "").lstrip().startswith(MEETING_PREFIX)
+
+
+def meeting_day(memo: Memo) -> date | None:
+    """회의를 녹음한 날: 제목의 첫 `YYYY-MM-DD` (있는 날짜일 때), 없으면 띵즈의 완료 날짜."""
+    for found in _TITLE_DAY.findall(memo.title or ""):
+        try:
+            return date.fromisoformat(found)
+        except ValueError:
+            continue
+    return memo.completed_on
 
 
 def place(memo: Memo) -> str:

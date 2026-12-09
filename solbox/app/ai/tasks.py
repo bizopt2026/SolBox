@@ -50,6 +50,7 @@ def load_prompt(name: str, **values) -> str:
 def prompt_constants() -> dict[str, str]:
     """프롬프트 글에 끼워 넣는 고정 값. 사본 경로와 용어는 ontology 가 정한 것을 쓴다."""
     return {
+        "transcript_rules": "",  # activity_structure: 받아쓴 회의 메모일 때만 채운다
         "ex_solution": ontology.rel_path("solution", id=3),
         "ex_customer": ontology.rel_path("customer", id=1),
         "ex_report": ontology.rel_path("research_report", day="YYYY-MM-DD", tag="market", id=1),
@@ -241,13 +242,17 @@ def _structure_activity(db: Session, input: dict, runner: ClaudeRunner, settings
     job = db.get(AIJob, input.get("_job_id")) if input.get("_job_id") else None
     from app import solution_fields as sfields
 
+    # 받아쓴 회의 메모(메모함 "회의 정리"): 받아쓰기 규칙을 더하고, 녹음한 날을 기준 날짜로 쓴다 (날짜가 없거나 틀리면 오늘).
+    transcript = input.get("transcript") is True
+    day = date.fromisoformat(input["day"]) if transcript and _valid_day(input.get("day") if isinstance(input.get("day"), str) else None) else date.today()
+    rules = "\n" + (PROMPT_DIR / "activity_transcript_rules.md").read_text(encoding="utf-8") if transcript else ""
     prompt = load_prompt(
-        "activity_structure", raw_text=memo, today=date.today().isoformat(), writer=writer_name(db, job.requester_id if job else None),
+        "activity_structure", raw_text=memo, today=day.isoformat(), writer=writer_name(db, job.requester_id if job else None), transcript_rules=rules,
         solutions=_name_list(db, Solution), customers=_name_list(db, Customer),
         projects=_name_list(db, _MENTION_MODELS["projects"]), partners=_name_list(db, Partner), field_names=sfields.prompt_names(db),
     )
     draft = run_json(db, runner, prompt, ActivityDraft, settings)
-    return normalize_draft(draft, date.today()).model_dump_json()
+    return normalize_draft(draft, day).model_dump_json()
 
 
 class SolutionDraft(BaseModel):

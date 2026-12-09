@@ -174,3 +174,21 @@ def test_ai_draft_from_memo_links_on_save(app, user_client, client, db, settings
     assert r.status_code == 303
     db.expire_all()
     assert db.query(Memo).one().activity_id == db.query(Activity).one().id
+
+
+# ---------- 회의 녹음 메모 ([회의], 2026-12-09) ----------
+
+MEETING = {"id": "m1", "title": "[회의] 2026-12-09 14:30", "notes": "한빛병원 김과장과 전력비 절감 얘기를 했다. 다음 주 금요일까지 견적을 보내기로 했다.",
+           "area": "업무", "status": "done", "completedAt": "2026-12-09T14:31:00+09:00[Asia/Seoul]"}
+
+
+def test_is_meeting_and_day():
+    def memo(title, completed_on=None):
+        return Memo(title=title, completed_on=completed_on)
+
+    assert thingz.is_meeting(memo("[회의] 2026-12-09 14:30")) and thingz.meeting_day(memo("[회의] 2026-12-09 14:30")) == date(2026, 12, 9)
+    m = memo(" [회의] 주간", date(2026, 12, 8))
+    assert thingz.is_meeting(m) and thingz.meeting_day(m) == date(2026, 12, 8)
+    assert not thingz.is_meeting(memo("주간 [회의]")) and not thingz.is_meeting(memo("")) and not thingz.is_meeting(memo("회의"))
+    assert thingz.meeting_day(memo("[회의] 2026-13-40", date(2026, 12, 7))) == date(2026, 12, 7)  # 없는 날짜는 완료 날짜로
+    assert thingz.meeting_day(memo("[회의] 주간")) is None
