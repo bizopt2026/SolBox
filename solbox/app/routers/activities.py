@@ -486,7 +486,47 @@ def start_draft(
         return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id))
     prefill = prefill_from(db, pre)
     memo = _own_memo(db, user, memo_id)
-    job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {}), **({"memo_id": memo.id} if memo else {})}, user.id)
+    job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {}), **({"memo_id": memo.id} if memo else {}), **_transcript_input(memo)}, user.id)
+    return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
+
+
+def _transcript_input(memo) -> dict:
+    """회의 녹음 메모(제목 `[회의]`)에서 시작한 AI 정리에 싣는 것: 받아쓰기 규칙 표시와 녹음한 날 (`ai.tasks._structure_activity`)."""
+    from app import thingz
+
+    if memo is None or not thingz.is_meeting(memo):
+        return {}
+    day = thingz.meeting_day(memo)
+    return {"transcript": True, **({"day": day.isoformat()} if day else {})}
+
+
+def _meeting_ai_off(request: Request, exc) -> Response | None:
+    """AI 꺼짐: 회의 메모의 전사본을 채운 메모 화면을 보여 준다 (알림 `ai_off`). 원문만 저장하거나 나중에 다시 정리할 수 있다."""
+    from app import thingz
+
+    with request.app.state.session_factory() as db:
+        user = db.get(User, request.session.get("user_id")) if request.session.get("user_id") else None
+        memo = thingz.own_memo(db, user, request.path_params.get("memo_id")) if user is not None else None
+        if memo is None or memo.removed or memo.activity_id is not None:
+            return None  # 보통의 돌려보내기
+        return _memo_page(request, db, prefill_from(db, {}), status_code=409, raw_text=thingz.memo_text(memo), flash=notices.inline("ai_off", "/activities/new"), memo=memo)
+
+
+@router.post("/draft/memo/{memo_id}", dependencies=[Depends(require_ai_on)])
+@keeps_text(_meeting_ai_off)
+def start_meeting_draft(memo_id: str, user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once)):
+    """메모함의 "회의 정리" (2026-12-09): 회의 녹음 메모(제목 `[회의]`)의 전사본을 메모 화면을 거치지 않고 바로 AI 정리에 건다.
+    받아쓰기 규칙과 녹음한 날을 작업에 실어 보낸다 (`ai.tasks._structure_activity`). 정리안은 사람이 확인하고 저장한다."""
+    from app import thingz
+
+    memo = thingz.own_memo(db, user, memo_id)
+    if memo is None or memo.removed:
+        raise HTTPException(status_code=404, detail="메모를 찾을 수 없어요.")
+    if memo.activity_id is not None:  # 이미 남긴 메모: 그 기록으로
+        return once.done(RedirectResponse(f"/activities/{memo.activity_id}", status_code=303))
+    if not thingz.is_meeting(memo):  # 회의 녹음이 아니면 보통의 길 (메모 화면)
+        return once.done(RedirectResponse(f"/activities/new?memo={memo.id}", status_code=303))
+    job = enqueue(db, DRAFT_KIND, {"raw_text": thingz.memo_text(memo), "memo_id": memo.id, **_transcript_input(memo)}, user.id)
     return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
 
 

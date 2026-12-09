@@ -192,3 +192,106 @@ def test_is_meeting_and_day():
     assert not thingz.is_meeting(memo("주간 [회의]")) and not thingz.is_meeting(memo("")) and not thingz.is_meeting(memo("회의"))
     assert thingz.meeting_day(memo("[회의] 2026-13-40", date(2026, 12, 7))) == date(2026, 12, 7)  # 없는 날짜는 완료 날짜로
     assert thingz.meeting_day(memo("[회의] 주간")) is None
+
+
+def _meeting(client, db):
+    _send(client, _key(db), [MEETING, TODO])
+    return db.query(Memo).filter_by(source_id="m1").one()
+
+
+def test_memo_list_meeting_button(user_client, client, db):
+    m = _meeting(client, db)
+    other = db.query(Memo).filter_by(source_id="t1").one()
+    page = user_client.get("/memos").text
+    rows = {row_id: row for row in page.split("<tr>")[1:] for row_id in ("m1", "t1") if (MEETING["title"] if row_id == "m1" else TODO["title"]) in row}
+    assert "회의 녹음" in rows["m1"] and f'action="/activities/draft/memo/{m.id}"' in rows["m1"] and "회의 정리" in rows["m1"]
+    assert "활동 기록으로 남기기" not in rows["m1"] and 'name="_tok"' in rows["m1"]
+    assert f'href="/activities/new?memo={m.id}"' in rows["m1"]  # 제목을 누르면 전사본을 먼저 본다
+    assert "회의 녹음" not in rows["t1"] and "회의 정리" not in rows["t1"] and f'href="/activities/new?memo={other.id}"' in rows["t1"]
+    assert "활동 기록으로 남기기" in rows["t1"]
+
+
+@pytest.mark.usefixtures("worker_on")
+def test_meeting_draft_enqueues_transcript_job_and_save_links_memo(app, user_client, client, db, settings, fake_claude):
+    from app.models import AIJob
+
+    fake_claude.set(mode="ok", result=json.dumps({"title": "한빛병원 미팅", "kind": "meeting", "date": ""}))
+    m = _meeting(client, db)
+    r = user_client.post(f"/activities/draft/memo/{m.id}", data={"_tok": "tok-1"}, follow_redirects=False)
+    assert r.status_code == 303
+    url = r.headers["location"]
+    job = db.query(AIJob).one()
+    assert url == f"/activities/draft/{job.id}" and job.kind == "activity_structure"
+    assert job.input["transcript"] is True and job.input["day"] == "2026-12-09" and job.input["memo_id"] == m.id
+    assert job.input["raw_text"].startswith("[회의] 2026-12-09 14:30") and "전력비 절감 얘기" in job.input["raw_text"]
+    process_next(app.state.session_factory, app.state.runner, settings)
+    assert "## 받아쓴 글" in fake_claude.calls()[0]["stdin"]
+    page = user_client.get(url).text
+    assert f'name="memo_id" value="{m.id}"' in page and 'value="2026-12-09"' in page  # 날짜는 녹음한 날
+    r = user_client.post("/activities", data={"raw_text": job.input["raw_text"], "title": "한빛병원 미팅", "kind": "meeting", "date": "2026-12-09", "memo_id": str(m.id)}, follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    activity = db.query(Activity).one()
+    assert db.get(Memo, m.id).activity_id == activity.id and "전력비 절감 얘기" in activity.raw_text
+
+
+def test_meeting_draft_other_users_memo_404(app, user_client, client, db):
+    from app.models import AIJob
+
+    make_user(db, "lee", name="이대리")
+    _send(client, _key(db, "lee"), [MEETING])
+    m = db.query(Memo).one()
+    assert user_client.post(f"/activities/draft/memo/{m.id}", follow_redirects=False).status_code == 404
+    assert user_client.post("/activities/draft/memo/999999", follow_redirects=False).status_code == 404
+    assert db.query(AIJob).count() == 0
+
+
+def test_meeting_draft_recorded_memo_redirects_without_job(app, user_client, client, db):
+    from app.models import AIJob
+
+    m = _meeting(client, db)
+    user_client.post("/activities/raw", data={"raw_text": thingz.memo_text(m), "memo_id": str(m.id)})
+    db.expire_all()
+    activity_id = db.get(Memo, m.id).activity_id
+    assert activity_id is not None
+    r = user_client.post(f"/activities/draft/memo/{m.id}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/activities/{activity_id}"
+    assert db.query(AIJob).count() == 0
+
+
+def test_meeting_draft_removed_memo_404(app, user_client, client, db):
+    from app.models import AIJob
+
+    key = _key(db)
+    _send(client, key, [MEETING])
+    m = db.query(Memo).one()
+    _send(client, key, [{"id": "m1", "removed": True}])
+    assert user_client.post(f"/activities/draft/memo/{m.id}", follow_redirects=False).status_code == 404
+    assert db.query(AIJob).count() == 0
+
+
+def test_meeting_draft_ai_off_keeps_text(app, user_client, client, db, monkeypatch):
+    from app.ai import gate
+    from app.models import AIJob
+
+    m = _meeting(client, db)
+    monkeypatch.setattr(gate, "ai_is_off", lambda request: True)
+    r = user_client.post(f"/activities/draft/memo/{m.id}", data={"_tok": "tok-1"}, follow_redirects=False)  # 화면의 폼은 늘 표를 보낸다
+    assert r.status_code == 409
+    assert "전력비 절감 얘기" in r.text and f'name="memo_id" value="{m.id}"' in r.text  # 전사본이 채워진 메모 화면
+    assert db.query(AIJob).count() == 0
+
+
+@pytest.mark.usefixtures("worker_on")
+def test_ai_draft_from_the_memo_page_of_a_meeting_memo_uses_transcript_rules(app, user_client, client, db, settings, fake_claude):
+    """제목을 눌러 전사본을 읽은 뒤(휴대폰은 이 길뿐이다) "AI로 정리"를 눌러도 받아쓰기 규칙으로 정리한다. 보통 메모는 그대로."""
+    from app.models import AIJob
+
+    fake_claude.set(mode="ok", result=json.dumps({"title": "x", "kind": "meeting"}))
+    m = _meeting(client, db)
+    other = db.query(Memo).filter_by(source_id="t1").one()
+    user_client.post("/activities/draft", data={"raw_text": thingz.memo_text(m) + "\n(손으로 덧붙인 줄)", "memo_id": str(m.id)}, follow_redirects=False)
+    user_client.post("/activities/draft", data={"raw_text": thingz.memo_text(other), "memo_id": str(other.id)}, follow_redirects=False)
+    meeting_job, plain_job = db.query(AIJob).order_by(AIJob.id).all()
+    assert meeting_job.input["transcript"] is True and meeting_job.input["day"] == "2026-12-09" and "(손으로 덧붙인 줄)" in meeting_job.input["raw_text"]
+    assert "transcript" not in plain_job.input and "day" not in plain_job.input

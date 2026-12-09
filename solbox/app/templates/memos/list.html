@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, form_token, ai_attrs %}
 {% block title %}메모함{% endblock %}
-{# 메모함 (2026-12-08): 띵즈 업무 할 일. 남길 메모 → "활동 기록으로 남기기" (쓰기 화면이 메모 내용으로 채워져 열린다), 남긴 메모는 기록함 #}
+{# 메모함 (2026-12-08): 띵즈 업무 할 일. 남길 메모 → "활동 기록으로 남기기" (쓰기 화면이 메모 내용으로 채워져 열린다), 남긴 메모는 기록함.
+   회의 녹음 메모(제목 [회의], 2026-12-09)는 "회의 정리"로 바로 AI 정리에 건다. 제목을 누르면 전사본이 채워진 쓰기 화면. #}
+{% set aig = ai_gate() %}
 {% macro status_text(m) %}{% if m.status == "done" %}완료{% if m.completed_on %} · {{ kdate(m.completed_on) }}{% endif %}{% else %}{{ status_labels.get(m.status, m.status) }}{% endif %}{% endmacro %}
 {% block content %}
 {{ list_head("메모함", pg, q, sub=description) }}
@@ -13,12 +15,12 @@
   <tbody>
   {% for m in pg.items %}
     <tr>
-      {% call title_cell(("/activities/" ~ m.activity_id) if m.activity_id else ("/activities/new?memo=" ~ m.id), m.title or "(제목 없음)", (m.notes | first_line) or none, [place(m)] if place(m) else none) %}
+      {% call title_cell(("/activities/" ~ m.activity_id) if m.activity_id else ("/activities/new?memo=" ~ m.id), m.title or "(제목 없음)", (m.notes | first_line) or none, ((["회의 녹음"] if is_meeting(m) else []) + ([place(m)] if place(m) else [])) or none) %}
         <span>{{ status_text(m) }}</span>{% if m.activity_id %}<span>기록함</span>{% endif %}
       {% endcall %}
       <td class="col-sec">{{ status_text(m) }}</td>
       <td class="col-sec num">{{ kdatetime(m.received_at) }}</td>
-      <td class="col-sec">{% if m.activity_id %}<a href="/activities/{{ m.activity_id }}">기록 보기</a>{% else %}<a class="button small" href="/activities/new?memo={{ m.id }}">활동 기록으로 남기기</a>{% endif %}</td>
+      <td class="col-sec">{% if m.activity_id %}<a href="/activities/{{ m.activity_id }}">기록 보기</a>{% elif is_meeting(m) %}<form method="post" action="/activities/draft/memo/{{ m.id }}" class="inline">{{ form_token() }}<button type="submit" class="small"{{ ai_attrs(aig) }}>회의 정리</button></form>{% else %}<a class="button small" href="/activities/new?memo={{ m.id }}">활동 기록으로 남기기</a>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

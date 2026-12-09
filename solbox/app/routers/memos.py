@@ -1,6 +1,7 @@
 """메모함 (2026-12-08): 띵즈 업무 할 일을 받아 두는 곳과, 띵즈가 부르는 받기 API.
 
 - 화면 `/memos`: 내 메모만. "남길 메모 / 기록함 / 전체", 메모마다 "활동 기록으로 남기기" (`/activities/new?memo=<번호>`).
+  회의 녹음 메모(제목 `[회의]`, `thingz.is_meeting`)는 "회의 정리" (`POST /activities/draft/memo/<번호>`: 바로 AI 정리).
 - 내 정보의 "띵즈 연결": 연결 열쇠 만들기(한 번만 보여 준다)·끊기.
 - API `/api/thingz/*`: 로그인 쿠키가 아니라 `Authorization: Bearer <열쇠>` 로만 받는다. 띵즈 앱(다른 주소)이 회사 PC 브라우저에서
   부르므로 CORS 를 열고 사내망 접근 사전 요청(`Access-Control-Request-Private-Network`)에도 답한다. 쿠키를 쓰지 않으니 출처는 `*`.
@@ -45,7 +46,7 @@ def memo_list(request: Request, box: str = "todo", q: str = "", page: str = "1",
     tabs = [t._replace(keep=True) if t.code == "todo" else t for t in ui.seg_tabs(request, "box", list(BOXES), counts, box, len(rows), with_all=False)]
     key = db.get(ThingzKey, user.id)
     return render(request, "memos/list.html", pg=pg, q=q, box=box, tabs=tabs, connected=key is not None, key=key,
-                  description=DESCRIPTION, place=thingz.place, status_labels=thingz.STATUS_LABELS)
+                  description=DESCRIPTION, place=thingz.place, status_labels=thingz.STATUS_LABELS, is_meeting=thingz.is_meeting)
 
 
 # ---------- 내 정보 › 띵즈 연결 ----------
