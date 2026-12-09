@@ -220,7 +220,7 @@
       "refersTo": "seg-tab",
       "description": "목록 도구줄의 구분 탭.",
       "html": "<nav class=\"ds-seg\"><a href=\"#\" aria-current=\"page\">전체<b>24</b></a><a href=\"#\">진행 중<b>9</b></a><a href=\"#\">수주<b>3</b></a></nav>",
-      "css": ".ds-seg{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;display:flex;width:fit-content;border:1px solid #c9d1e0;border-radius:8px;background:#fff;overflow:hidden} .ds-seg a{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-right:1px solid #dde2ec;color:#4a5368;font-size:13px;text-decoration:none} .ds-seg a:last-child{border-right:0} .ds-seg a:hover{background:#eceff5} .ds-seg a[aria-current=page]{background:#141a2b;color:#fff;font-weight:600} .ds-seg b{margin-left:5px;font-weight:400;color:#5f687c} .ds-seg a[aria-current=page] b{color:#dde2ec}"
+      "css": ".ds-seg{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;display:flex;gap:2px;width:fit-content;padding:2px;border:1px solid #dde2ec;border-radius:8px;background:#eceff5} .ds-seg a{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:6px;color:#4a5368;font-size:13px;text-decoration:none} .ds-seg a:hover{color:#141a2b} .ds-seg a[aria-current=page]{background:#fff;color:#141a2b;font-weight:600;box-shadow:0 0 0 1px #dde2ec,0 1px 2px rgba(20,26,43,.08)} .ds-seg b{margin-left:5px;font-weight:400;color:#5f687c} .ds-seg a[aria-current=page] b{color:#4a5368}"
     },
     {
       "name": "Stage Bar",

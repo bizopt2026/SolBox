@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, pill, title_cell %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, pill, title_cell, none_dash %}
 {% block title %}리서치{% endblock %}
 {% block content %}
 {{ list_head("리서치", pg, q or area, type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
@@ -18,7 +18,7 @@
         {{ pill("run_status", run.status) }}
         {% if run.status == "running" %}<div hx-get="/research/runs/{{ run.id }}/status" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
       </td>
-      <td class="col-sec">{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}<span class="muted">-</span>{% endfor %}</td>
+      <td class="col-sec">{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}{{ none_dash() }}{% endfor %}</td>
     </tr>
   {% endfor %}
   </tbody>

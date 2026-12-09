@@ -404,7 +404,9 @@ def test_segmented_tab_counts_have_readable_contrast():
     assert "opacity" not in count and "color: var(--ink-3)" in count
     assert _contrast(_token(css, "ink-3"), _token(css, "surface")) >= 4.5
     active = _css_rule(css, '.seg a[aria-current="page"] b')
-    assert "color: var(--line)" in active and _contrast(_token(css, "line"), _token(css, "ink")) >= 4.5
+    assert "color: var(--ink-2)" in active and _contrast(_token(css, "ink-2"), _token(css, "surface")) >= 4.5  # 고른 칸은 흰 면 (unslop 2026-12-09)
+    tab = _css_rule(css, '.seg a[aria-current="page"]')
+    assert "background: var(--surface)" in tab and "var(--ink)" in tab
 
 
 def test_sidebar_nav_is_the_scroll_container_between_brand_and_user_block():

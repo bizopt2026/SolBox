@@ -14,7 +14,7 @@
 {{ empty_list(false, "아직 가져온 본부 영업기회가 없어요." ~ (" 엑셀을 가져와 보세요." if import_btn else " 관리자가 엑셀을 가져오면 여기에 보여요."), "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기") }}
 {% else %}
 {% set t = dash.tiles %}
-{% macro amt(v) %}{{ money.format_amount(v) if v else "0" }}{% endmacro %}
+{% macro amt(v) %}{{ money.format_amount(v) if v else "0원" }}{% endmacro %}{# 0 도 단위를 붙여 건수와 헷갈리지 않게 (unslop 2026-12-09) #}
 
 {# AI 브리핑 카드: 가져온 적이 없으면 비어 있어 숨는다 (:empty) #}
 <section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% if imp %}{% include "dept_opps/_briefing.html" %}{% endif %}</section>
@@ -71,9 +71,11 @@
 
 <section class="card" aria-labelledby="dept-months">
   <h2 id="dept-months" class="card-title">예상 수주월별 영업중 금액 <span class="muted">이번 달부터 6개월</span></h2>
+  {% if dash.months | sum(attribute="count") %}{# 여섯 달이 모두 0건이면 빈 막대 여섯 개 대신 한 문장 (unslop 2026-12-09) #}
   <ul class="dept-months">
     {% for x in dash.months %}<li><a href="{{ x.url }}"><span class="dept-month-val num">{{ amt(x.amount) }}</span><span class="dept-month-track"><span class="dept-month-fill" style="height: {{ x.pct }}%"></span></span><span class="dept-month-label">{{ x.label }}</span><span class="muted">{{ x.count }}건</span></a></li>{% endfor %}
   </ul>
+  {% else %}<p class="muted">이번 달부터 6개월 안에 예상수주일이 든 영업중 건이 없어요.</p>{% endif %}
   <p class="dept-bar-note">
     <a href="{{ dash.no_date.url }}">예상수주일 없음 {{ dash.no_date.count }}건 · {{ amt(dash.no_date.amount) }}</a> ·
     <a href="{{ dash.late.url }}">지난 날짜 {{ dash.late.count }}건 · {{ amt(dash.late.amount) }}</a>

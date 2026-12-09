@@ -158,14 +158,14 @@ components:
     backgroundColor: "{colors.brand-soft}"
     textColor: "{colors.brand-deep}"
   seg-tab:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.sunken}"
     textColor: "{colors.ink-2}"
     padding: "0 12px"
-    height: "34px"
+    height: "30px"
     typography: "{typography.note}"
   seg-tab-current:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
   stage-step:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink-3}"
@@ -331,7 +331,8 @@ components:
 ### Navigation
 - **사이드 메뉴:** 흰 면, 묶음 이름은 12px 600 흐린 글. 항목은 16px 선 아이콘 + 글(500, `ink-2`), 올리면 움푹한 면, 현재 위치는 옅은 남색 바탕 + 깊은 남색 600 글 + 남색 아이콘(`aria-current`). 사업기획·소스·관리는 접히고 펼친 상태를 브라우저가 기억한다. 메뉴만 세로로 밀리고 위아래 스크롤 그림자가 힌트가 된다.
 - **"+ 올리기":** 흰 바탕 + 옅은 남색 테두리 + 남색 글(보조 동작이라 꽉 채우지 않는다).
-- **구분 탭(`seg`):** 테두리로 묶인 한 줄 탭, 13px. 현재 탭은 먹색 바탕 + 흰 글. 건수는 탭 안 흐린 숫자, 0건 탭은 흐리게.
+- **구분 탭(`seg`):** 움푹한 면(`sunken`) 길 위의 한 줄 탭, 13px. 현재 탭은 흰 면으로 올라온 칸(1px 선 + 아주 옅은 그림자) + 먹색 글. 건수는 탭 안 흐린 숫자, 0건 탭은 흐리게. 꽉 찬 색 칸은 화면의 주 버튼 하나만이라 구분 탭은 칠하지 않는다.
+- **펼침 표시:** 모든 `<details>` 는 같은 꺾쇠 하나(7px, 2px 선, `ink-3`)다. 닫히면 오른쪽(줄 끝에 두는 펼침은 아래), 열리면 아래(위)로 돈다. ▸·▾ 글자나 브라우저 기본 삼각형을 쓰지 않는다.
 - **경로:** 메뉴 묶음 › 메뉴 이름 › … ("오늘" 묶음 화면은 묶음 이름 없이).
 - **휴대폰:** 머리 한 줄 + "메뉴" 펼침(두 칸 메뉴) + 아래 고정 탭 다섯 개.
 

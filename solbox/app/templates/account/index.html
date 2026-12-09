@@ -47,7 +47,7 @@
       <form method="post" action="/account/thingz-key/disconnect"><button type="submit" class="ghost">연결 끊기</button></form>
     </div>
     {% else %}
-    <div class="row savebar static"><form method="post" action="/account/thingz-key"><button type="submit" class="primary">연결 열쇠 만들기</button></form></div>
+    <div class="row savebar static"><form method="post" action="/account/thingz-key"><button type="submit">연결 열쇠 만들기</button></form>{# 주 버튼은 연락처 저장 하나 (unslop 2026-12-09) #}</div>
     {% endif %}
   </section>
   <form method="post" action="/account/password" class="stack">

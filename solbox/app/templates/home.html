@@ -92,7 +92,7 @@
       {% set top_pct = opp.bars | rejectattr("code", "equalto", ont.OPPORTUNITY_STAGE_WON) | map(attribute="pct") | max %}{# 남색은 진행 중 단계 중 가장 긴 막대 하나만, 나머지는 회색 단계 (unslop 2026-12-04: 모든 막대가 남색이라 눈 둘 곳이 없었다) #}
       {% for b in opp.bars %}
       <a class="sb-row" href="/opportunities?stage={{ b.code }}" data-stage="{{ b.code }}">
-        <span class="sb-name">{{ b.name }} <b>{{ b.count }}</b>건 {{ week_move(b.moves) }}</span><i aria-hidden="true"><u class="{{ 'won' if b.code == ont.OPPORTUNITY_STAGE_WON else ('lead' if b.pct and b.pct == top_pct) }}" style="width: {{ b.pct }}%"></u></i><span class="sb-amt num">{{ b.amount or "–" }}</span>
+        <span class="sb-name">{{ b.name }} <b>{{ b.count }}</b>건{% if opp.by_amount %} {{ week_move(b.moves) }}{% endif %}</span><i aria-hidden="true"><u class="{{ 'won' if b.code == ont.OPPORTUNITY_STAGE_WON else ('lead' if b.pct and b.pct == top_pct) }}" style="width: {{ b.pct }}%"></u></i><span class="sb-amt num">{% if opp.by_amount %}{{ b.amount or "–" }}{% else %}{{ week_move(b.moves) }}{% endif %}</span>{# 금액이 없는 날은 오른쪽 칸에 이번 주 변화를 둔다 (unslop 2026-12-09: 뜻 없는 "–" 칸, 이름 밑 알약 때문에 줄 높이가 들쭉날쭉했다) #}
       </a>
       {% endfor %}
     </div>

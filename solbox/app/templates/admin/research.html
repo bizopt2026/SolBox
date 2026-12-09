@@ -22,7 +22,7 @@
     </label>
     <label>시 <input type="number" name="hour" min="0" max="23" value="{{ schedule.hour }}" required></label>
     <label>분 <input type="number" name="minute" min="0" max="59" value="{{ schedule.minute }}" required></label>
-    <button type="submit" class="primary">저장</button>
+    <button type="submit">저장</button>{# 주 버튼은 "지금 조사" 하나 (unslop 2026-12-09) #}
   </form>
   <p class="muted help">서버 PC의 현지 시각 기준이에요.</p>
 </section>
@@ -38,7 +38,7 @@
       <legend>분야</legend>
       {% for code, text in areas.items() %}<label class="check"><input type="checkbox" name="area" value="{{ code }}" {% if not mine or code in form.areas %}checked{% endif %}> {{ text }}</label>{% endfor %}
     </fieldset>
-    <button type="submit" class="primary">추가</button>
+    <button type="submit">추가</button>
   </form>
   <p class="muted help">고른 분야마다 같은 이름·키워드의 주제가 하나씩 만들어져요. 이미 같은 이름의 주제가 있어도 막지 않아요.</p>
 </section>
