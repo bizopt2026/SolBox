@@ -863,7 +863,7 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .fu:last-child { padding-bottom: 0; }
 .fu form { margin: 0; }
 .fu-body { flex: 1; min-width: 0; }
-.fu-task { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.fu-task { display: block; font-weight: 500; overflow-wrap: anywhere; word-break: keep-all; text-wrap: pretty; }  /* 한글 낱말을 중간에서 끊지 않는다 ("보내 / 기") */
 a.fu-task { color: var(--ink); text-decoration: none; }  /* 할 일 글이 곧 링크 (홈 비평 2026-12-04 F19) */
 a.fu-task:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 a.fu-task.fix-step { color: var(--warn); }
