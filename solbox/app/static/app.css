@@ -174,7 +174,7 @@ a.aistat:hover { color: var(--brand); text-decoration: none; }
 .page-header h1 { grid-area: title; margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
 .page-header > .confirm-inline { grid-column: 1 / -1; justify-self: end; margin-top: var(--s3); }
 .page-header h1 .badge { vertical-align: 4px; margin-left: 6px; }
-.ph-sub { grid-area: sub; margin: 4px 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
+.ph-sub { grid-area: sub; margin: 4px 0 0; color: var(--ink-2); overflow-wrap: anywhere; word-break: keep-all; text-wrap: pretty; }  /* 끝의 "도움말" 링크가 혼자 다음 줄로 떨어지지 않게 */
 /* 동작은 제목과 같은 줄에 선다 (부제가 있어도 제목 줄 높이에 맞춘다) */
 .page-header .actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); }
 .page-header .actions form { margin: 0; }
