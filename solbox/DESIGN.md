@@ -44,12 +44,12 @@ typography:
     fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.4
-    letterSpacing: "-0.01em"
+    letterSpacing: "0"
   card-title:
     fontFamily: "Pretendard Variable, Pretendard, Malgun Gothic, Apple SD Gothic Neo, sans-serif"
     fontSize: "15px"
     fontWeight: 600
-    letterSpacing: "-0.01em"
+    letterSpacing: "0"
   body:
     fontFamily: "Pretendard Variable, Pretendard, Malgun Gothic, Apple SD Gothic Neo, sans-serif"
     fontSize: "14px"
@@ -117,8 +117,8 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sm}"
-    padding: "7px 10px"
-    height: "38px"
+    padding: "6px 10px"
+    height: "36px"
   card:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.md}"
@@ -262,7 +262,7 @@ components:
 ### Named Rules
 **The 굵기 600 Rule.** 제목은 다른 글꼴 대신 600 굵기로 구분하고, 600을 넘기지 않는다.
 
-**The 한글 자간 0 Rule.** 한글 라벨에 자간을 벌리지 않고 대문자 변환도 쓰지 않는다. 제목만 살짝 좁힌다(-0.01~-0.02em).
+**The 한글 자간 0 Rule.** 한글 라벨에 자간을 벌리지 않고 대문자 변환도 쓰지 않는다. 화면 제목(24px)만 살짝 좁히고(-0.02em) 구역·카드 제목은 0이다.
 
 **The 숫자 줄맞춤 Rule.** 표 안 숫자는 고정폭 숫자(`tabular-nums`)이고 금액 칸은 오른쪽 정렬이다.
 
@@ -323,7 +323,7 @@ components:
 - **Internal Padding:** 20px(좁은 화면 16px). 카드 안의 표는 카드 가장자리까지 넓힌다.
 
 ### Inputs / Fields
-- **Style:** 흰 바탕, `line-2` 1px 테두리, 모서리 8px, 높이 38px, 14px 글. 올리면 테두리가 `ink-3`.
+- **Style:** 흰 바탕, `line-2` 1px 테두리, 모서리 8px, 높이 36px(버튼과 같은 높이), 14px 글. 올리면 테두리가 `ink-3`.
 - **Focus:** 2px 남색 테두리(띄우지 않음) + 테두리 색 남색.
 - **Error / Disabled:** 오류는 위쪽 오류 알림과 해당 칸 옆에 함께, 첫 `aria-invalid` 칸으로 초점. 비활성은 움푹한 면 바탕 + 흐린 글. 체크·라디오는 16px, 남색 강조색. 파일 고르기는 `filepick` 매크로(브라우저 기본 버튼 글씨를 쓰지 않음).
 - **저장 막대:** 폼 맨 밑에 붙어 따라오는 흰 상자(10px, 떠 있는 창 그림자)이고 휴대폰에서는 아래 탭 위로 올라선다.

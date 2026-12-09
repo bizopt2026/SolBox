@@ -61,7 +61,6 @@
 
 {% include "admin/_update_card.html" %}
 
-<div class="twocol">
 <section class="card stack">
 <h2>AI 연결 확인</h2>
 <p class="muted help">다른 AI 작업이 진행 중이면 그 작업이 끝난 뒤에 확인해요.</p>
@@ -69,6 +68,4 @@
 <form method="post" action="/admin/system/ai-check"><button type="submit"{{ ai_attrs(ai_gate(), "ai-note") }}>AI 연결 확인</button></form>
 {% include "admin/_ai_check.html" %}
 </section>
-
-</div>
 {% endblock %}

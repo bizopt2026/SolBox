@@ -204,7 +204,7 @@
       "refersTo": "input",
       "description": "입력칸.",
       "html": "<input class=\"ds-input\" placeholder=\"고객 이름\">",
-      "css": ".ds-input{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;min-height:38px;padding:7px 10px;background:#fff;color:#141a2b;border:1px solid #c9d1e0;border-radius:8px} .ds-input::placeholder{color:#5f687c} .ds-input:hover{border-color:#5f687c} .ds-input:focus-visible{outline:2px solid #2447d6;outline-offset:0;border-color:#2447d6}"
+      "css": ".ds-input{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;min-height:36px;padding:6px 10px;background:#fff;color:#141a2b;border:1px solid #c9d1e0;border-radius:8px} .ds-input::placeholder{color:#5f687c} .ds-input:hover{border-color:#5f687c} .ds-input:focus-visible{outline:2px solid #2447d6;outline-offset:0;border-color:#2447d6}"
     },
     {
       "name": "Status Badges",
@@ -236,7 +236,7 @@
       "refersTo": "card",
       "description": "내용 카드.",
       "html": "<section class=\"ds-card\"><h3>최근 활동 기록</h3><p>11-28 · A사 미팅: 설비 점검 자동화 수요 확인</p></section>",
-      "css": ".ds-card{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;color:#141a2b;background:#fff;border:1px solid #dde2ec;border-radius:10px;box-shadow:0 1px 2px rgba(20,26,43,.06),0 4px 14px rgba(20,26,43,.05);padding:20px;line-height:1.6} .ds-card h3{margin:0 0 12px;font-size:15px;font-weight:600;letter-spacing:-.01em} .ds-card p{margin:0;color:#4a5368}"
+      "css": ".ds-card{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;font-size:14px;color:#141a2b;background:#fff;border:1px solid #dde2ec;border-radius:10px;box-shadow:0 1px 2px rgba(20,26,43,.06),0 4px 14px rgba(20,26,43,.05);padding:20px;line-height:1.6} .ds-card h3{margin:0 0 12px;font-size:15px;font-weight:600;letter-spacing:0} .ds-card p{margin:0;color:#4a5368}"
     },
     {
       "name": "Side Nav",
@@ -281,7 +281,7 @@
       },
       {
         "name": "The 한글 자간 0 Rule",
-        "body": "한글 라벨에 자간을 벌리지 않고 대문자 변환도 쓰지 않는다. 제목만 살짝 좁힌다(-0.01~-0.02em).",
+        "body": "한글 라벨에 자간을 벌리지 않고 대문자 변환도 쓰지 않는다. 화면 제목(24px)만 살짝 좁히고(-0.02em) 구역·카드 제목은 0이다.",
         "section": "typography"
       },
       {
