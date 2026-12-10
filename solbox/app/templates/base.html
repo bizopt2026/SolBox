@@ -10,10 +10,12 @@
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="솔박스{% if instance_label %} {{ instance_label }}{% endif %}">
+  <link rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>{# 글꼴을 CSS 를 읽기 전부터 받는다: 글자가 기본 글꼴로 떴다가 바뀌는 깜빡임을 줄인다 (속도 개선 2026-12-10) #}
   <link rel="stylesheet" href="{{ asset('app.css') }}">
   <noscript><style>.chat-list.chat-scroll { max-height: none; overflow: visible; }</style></noscript>
   <script src="{{ asset('htmx.min.js') }}" defer></script>
   <script src="{{ asset('app.js') }}" defer></script>
+  {% if user %}<script type="speculationrules">{"prefetch": [{"where": {"selector_matches": "a[data-prefetch]"}, "eagerness": "moderate"}]}</script>{% endif %}{# 메뉴 링크에 마우스를 올리거나 누르기 시작하면 그 화면을 미리 받아 둔다 (Chrome·Edge, 다른 브라우저는 무시). 여는 것만으로 기록이 바뀌는 화면(입찰 공고: 본 때 기록)·관리 화면은 data-prefetch 를 달지 않는다 (ontology.nav_prefetch) #}
 </head>
 <body class="{{ 'shell' if user else 'auth' }}"{% if instance_label %} data-instance="{{ instance_label }}"{% endif %}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -30,7 +32,7 @@
   {% set navblock %}
     {% for g in ont.nav_groups(user.role == "admin") %}
     {% set links %}{% for item in g.items %}
-      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/inbox" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(AI 꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
+      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/inbox" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(AI 꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
     {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>

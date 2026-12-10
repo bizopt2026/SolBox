@@ -1021,6 +1021,15 @@ def nav_icon(path: str):
                   + NAV_ICONS.get(path, "") + "</svg>")
 
 
+NAV_NO_PREFETCH = ("bids",)  # 여는 것만으로 기록이 바뀌는 메뉴 화면 (입찰 공고 목록: 그 사람의 "마지막으로 본 때"를 적는다, bids.mark_seen)
+
+
+def nav_prefetch(path: str) -> bool:
+    """사이드 메뉴 링크를 브라우저가 미리 받아 둬도 되는가 (base.html 의 speculationrules, 속도 개선 2026-12-10).
+    미리 받기는 사람이 실제로 열지 않아도 GET 요청이 가므로, 열면 기록이 바뀌는 화면과 관리 화면은 뺀다."""
+    return path not in NAV_NO_PREFETCH and not path.startswith("admin/")
+
+
 def nav_groups(is_admin: bool = False) -> list[NavGroup]:
     """사이드 메뉴 묶음들. 관리 묶음은 관리자에게만."""
     out = []

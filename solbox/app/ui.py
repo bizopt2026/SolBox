@@ -16,7 +16,7 @@ class RelDue(NamedTuple):
     tone: str  # "bad" 기한 지남 / "today" 오늘 / "" 보통
 
 
-def asset_versions(static_dir: Path, names=("app.css", "app.js", "htmx.min.js")) -> dict[str, str]:
+def asset_versions(static_dir: Path, names=("app.css", "app.js", "htmx.min.js", "update.js")) -> dict[str, str]:
     """정적 파일 이름 -> 내용의 짧은 해시 (시작할 때 한 번). 주소 끝에 `?v=` 로 붙여, 배포 뒤 브라우저가 옛 파일을 쓰지 않게 한다."""
     out = {}
     for name in names:
