@@ -204,11 +204,10 @@ def apply_import(db: Session, parsed: Parsed, *, filename: str, user_id: int | N
             setattr(d, f, vals[f])
         d.active = True
         d.last_seen_at = now
-        if diff:
+        tracked = {f: [_jsonable(a), _jsonable(b)] for f, (a, b) in diff.items() if f in TRACKED}
+        if tracked:  # "바뀜" 은 금액·상태·예상수주일이 바뀐 건만 센다 (2026-12-10: 최종변경일·비고·진척도만 바뀐 건까지 세면 수백 건이 된다)
             updated += 1
-            tracked = {f: [_jsonable(a), _jsonable(b)] for f, (a, b) in diff.items() if f in TRACKED}
-            if tracked:
-                changes.append({"id": d.id, "fields": tracked})
+            changes.append({"id": d.id, "fields": tracked})
     for code, d in existing.items():
         if code not in present and d.active:
             d.active = False
