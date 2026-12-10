@@ -1,11 +1,11 @@
 {% from "_macros.html" import ai_attrs %}
-{# 대화 맨 끝의 지금 일어나는 일 (#cowork-tail): 대기·진행 중에는 이것만 스스로 다시 부른다. 실패하면 "다시 시도". #}
+{# 대화 맨 끝의 지금 일어나는 일 (#cowork-tail): 대기·진행 중에는 이것만 스스로 다시 부른다 (작업 종류를 실어 보내, 웹 조사에서 이어진 답으로 넘어가면 대화 전체를 다시 그린다). 실패하면 "다시 시도". #}
 {% set job = thread.active_job %}
 {% set last = thread.messages[-1] if thread.messages else none %}
 {% set state = ("pending" if job.status == "pending" else "running") if job is not none and job.status in ont.JOB_ACTIVE else ("failed" if job is not none and job.status == "failed" and last is not none and last.role in ("user", "web") else "idle") %}
 {% set stalled = ai_off and state == "pending" %}
 <div id="cowork-tail" class="chat-tail" data-state="{{ state }}"
-  {% if state in ("pending", "running") and not stalled %}hx-get="/cowork/threads/{{ thread.id }}/live" hx-trigger="every {{ '1s' if state == 'running' else '2s' }}" hx-swap="outerHTML"{% endif %}>
+  {% if state in ("pending", "running") and not stalled %}hx-get="/cowork/threads/{{ thread.id }}/live?kind={{ job.kind }}" hx-trigger="every {{ '1s' if state == 'running' else '2s' }}" hx-swap="outerHTML"{% endif %}>
   {% set shown = (job.result or "").split("<<<SUGGEST")[0].strip() if job is not none else "" %}
   {% if state == "pending" %}
   {% set ahead = queue_ahead(job) %}
@@ -16,7 +16,7 @@
   </div>
   {% elif state == "running" %}
   <div class="chat-msg assistant live running"><span class="chat-who">AI</span>
-    {% if shown %}<div class="md">{{ shown | md }}</div>{% else %}<p class="muted">답변을 쓰는 중…</p>{% endif %}
+    {% if shown %}<div class="md">{{ shown | md }}</div>{% elif job.kind == "cowork_web" %}<p class="muted">웹에서 찾는 중…</p>{% else %}<p class="muted">답변을 쓰는 중…</p>{% endif %}
     <p class="live-meta"><span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> <span class="muted">{% if job.started_at %}{{ labels.elapsed_text(job.started_at) }}{% endif %}</span></p>
   </div>
   {% elif state == "failed" %}

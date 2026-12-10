@@ -191,14 +191,15 @@ def retry(thread_id: int, user: User = Depends(require_user), db: Session = Depe
 
 
 @router.get("/threads/{thread_id}/live")
-def live(thread_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """대화 조각: 대기·진행 중에는 맨 끝 말풍선만 스스로 다시 부르고, 끝나면 대화 구역 전체로 바꾼다."""
+def live(thread_id: int, request: Request, kind: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """대화 조각: 대기·진행 중에는 맨 끝 말풍선만 스스로 다시 부르고, 끝나면 대화 구역 전체로 바꾼다.
+    `kind` 는 조각이 그려질 때의 작업 종류: 작업이 바뀌었으면(웹 조사 → 이어진 답) 대화 전체를 다시 그려 웹 조사 메모를 바로 보인다."""
     t = db.get(AIThread, thread_id)
     obj = cowork.get_target(db, t.target_type, t.target_id, t.target_item) if t is not None else None
     if obj is None:
         return Response("", headers={"HX-Refresh": "true"})
     pnl = cowork.panel(db, t.target_type, obj, str(t.id), t.target_item)
-    if cowork.is_busy(t):
+    if cowork.is_busy(t) and (not kind or t.active_job is None or t.active_job.kind == kind):
         return render(request, "cowork/_tail.html", cw=pnl, thread=t)
     response = render(request, "cowork/_thread.html", cw=pnl, thread=t)
     response.headers["HX-Retarget"] = "#cowork-thread"

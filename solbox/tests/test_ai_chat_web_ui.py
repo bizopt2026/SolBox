@@ -216,3 +216,40 @@ def test_apply_web_refused_before_stale_check(user_client, db):
     m = _web_suggestion(db, t)
     r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/apply", data={"_rev": "old"}, follow_redirects=False)
     assert "notice=cowork_not_applicable" in r.headers["location"]
+
+
+def _running(db, job_id):
+    from datetime import datetime
+
+    job = db.get(AIJob, job_id)
+    job.status, job.started_at = "running", datetime.now()
+    db.commit()
+    return job
+
+
+def test_tail_says_searching_web_while_web_job_runs(user_client, db):
+    s, t = _thread(db)
+    user_client.post(f"/cowork/threads/{t.id}/web", data={"message": "국내 실적은?"})
+    _running(db, _web_jobs(db)[0].id)
+    frag = user_client.get(f"/cowork/threads/{t.id}/live?kind=cowork_web").text
+    assert "웹에서 찾는 중…" in frag and "답변을 쓰는 중…" not in frag
+    assert f'hx-get="/cowork/threads/{t.id}/live?kind=cowork_web"' in frag
+
+
+def test_live_rerenders_whole_thread_when_job_kind_changes(user_client, db):
+    """웹 조사가 끝나 이어진 답 작업으로 넘어가면 대화 전체를 다시 그려 웹 조사 메모를 바로 보인다."""
+    s, t = _thread(db)
+    from datetime import datetime
+
+    chat = AIJob(kind="cowork_chat", input={"thread_id": t.id}, status="running", started_at=datetime.now())
+    db.add(chat)
+    db.flush()
+    db.add_all([AIMessage(thread_id=t.id, role="user", content="국내 실적은?", sources=[{"kind": "web_request"}]),
+                AIMessage(thread_id=t.id, role="web", content="요약: A시 납품 메모", sources=[])])
+    t.active_job_id = chat.id
+    db.commit()
+    r = user_client.get(f"/cowork/threads/{t.id}/live?kind=cowork_web")
+    assert r.headers.get("HX-Retarget") == "#cowork-thread" and "A시 납품 메모" in r.text
+    assert f'live?kind=cowork_chat' in r.text  # 다시 그린 대화의 끝 조각은 계속 스스로 부른다
+    r = user_client.get(f"/cowork/threads/{t.id}/live?kind=cowork_chat")
+    assert r.headers.get("HX-Retarget") is None
