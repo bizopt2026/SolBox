@@ -150,7 +150,7 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
     # 사업기획: 사업 방향 → 과제 → 신규 사업, 소스: 고객니즈 → 파이프라인 → … 파트너 → 사업 모델 → 리서치, 그다음 영업 묶음 (2026-12-02 업무 절차 재편)
     assert "bm-lab" not in order and order.index("partners") + 1 == order.index("bms") and order.index("bms") + 1 == order.index("research")  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)
     assert order.index("research") + 1 == order.index("bids") and order.index("bids") + 1 == order.index("customers")  # 입찰 공고는 소스 맨 끝 (2026-12-10)
-    assert "dept-opportunities" not in order and order.index("needs") + 1 == order.index("solutions")  # 파이프라인은 영업기회 메뉴 안 (4차 개선)
+    assert order.index("needs") + 1 == order.index("dept-opportunities") and order.index("dept-opportunities") + 1 == order.index("solutions")  # 본부 영업기회는 소스 메뉴 (2026-12-10 사용자 결정)
     assert order.index("customers") + 1 == order.index("opportunities") and order.index("opportunities") + 1 == order.index("proposals")
     assert order.index("proposals") + 1 == order.index("projects")
     assert ("opportunities", "영업기회") in [(h, n.strip()) for h, n in names] and ("bms", "사업 모델") in [(h, n.strip()) for h, n in names]

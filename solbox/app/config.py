@@ -45,6 +45,7 @@ class Settings:
     # 한쪽에 로그인해도 다른 쪽 로그인이 풀리지 않는다. instance_label 은 모든 화면 로고 옆·창 제목에 보이는 표시 (예: "베타")
     session_cookie: str = "session"
     instance_label: str = ""
+    dept_opp_import_dir: Path | None = None  # 본부 영업기회 SAP 엑셀을 두는 폴더. 있으면 매주 목요일 14:30 에 가장 새 엑셀을 가져온다 (app/dept_opp_auto.py)
 
     def __post_init__(self) -> None:
         if self.backup_dir is None:
@@ -175,6 +176,11 @@ def load_settings(path: Path | None = None) -> Settings:
         if not isinstance(raw["deck_company"], str) or len(raw["deck_company"].strip()) > 40:
             raise _bad("deck_company", f"{raw['deck_company']!r} (40자까지의 글)")
         raw["deck_company"] = raw["deck_company"].strip()
+    if raw.get("dept_opp_import_dir"):  # 상대 경로는 이 설정 파일 기준, 빈 값은 자동 가져오기 끔
+        value = Path(str(raw["dept_opp_import_dir"]))
+        raw["dept_opp_import_dir"] = value if value.is_absolute() else path.resolve().parent / value
+    else:
+        raw.pop("dept_opp_import_dir", None)
     if "backup_dir" in raw:
         backup_dir = Path(raw["backup_dir"])
         if not backup_dir.is_absolute():

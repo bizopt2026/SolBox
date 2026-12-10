@@ -799,7 +799,7 @@ _TYPE_LIST = [
     ),
     ObjectType(
         "dept_opportunity", "본부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="본부 영업기회", nav_group="sales",  # 메뉴 항목은 없고 영업 › 영업기회 화면의 "본부 영업기회" 보기로 들어간다. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
+        nav="본부 영업기회", nav_group="source",  # 소스 › 본부 영업기회 메뉴 (2026-12-10 사용자 결정: 영업기회 안의 탭보다 메뉴가 찾기 쉽다). 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -926,10 +926,9 @@ NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 �
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
-NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "dept-opportunities": "opportunities", "bm-lab": "bms"}  # 본부 영업기회은 영업기회, 신규 사업은 사업 모델 메뉴 안 (4차 개선)
+NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "bm-lab": "bms"}  # 신규 사업은 사업 모델 메뉴 안 (4차 개선). 본부 영업기회는 2026-12-10 소스의 메뉴 항목으로
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
-    "opportunities": (("우리 영업기회", "/opportunities", "opportunities"), ("본부 영업기회", "/dept-opportunities", "dept-opportunities")),
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
 }
 
@@ -957,7 +956,7 @@ def _type_nav_item(code: str) -> NavItem:
 
 
 # 묶음 안의 차례. 오늘 = 홈·활동 기록·올리기 묶음·AI 제안함·업무 보고 (기록 → 확인 → 보고), 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
-# 소스 = 고객니즈·파이프라인·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
+# 소스 = 고객니즈·본부 영업기회·솔루션·파트너·사업 모델·리서치, 영업 = 고객관리·영업기회·제안·프로젝트 (2026-12-02 업무 절차 재편)
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
     NavItem("memos", "메모함", "today"),  # 띵즈 업무 할 일이 모이는 곳 → 골라서 활동 기록으로 (2026-12-08)
@@ -969,7 +968,7 @@ NAV_ITEMS = (
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
     _type_nav_item("customer_need"),
-    # 본부 영업기회(파이프라인)는 영업 › 영업기회의 "본부 영업기회" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
+    NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "source"),  # 본부 영업기회: 수요 쪽 (2026-12-10 사용자 결정, 입구는 대시보드)
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10, 사용자 결정: 소스 묶음)
     _type_nav_item("customer"), _type_nav_item("opportunity"),

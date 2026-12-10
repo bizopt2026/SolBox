@@ -134,7 +134,11 @@ def _import_page(request: Request, db: Session, error: str | None = None, status
     imports = list(db.scalars(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(HISTORY_SHOWN)))
     ids = {i.created_by_id for i in imports if i.created_by_id}
     people = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
-    return render(request, "dept_opps/import.html", status_code=status_code, error=error, imports=imports, people=people, today=_today(), ui=ui)
+    from app import dept_opp_auto
+
+    auto = {"folder": request.app.state.settings.dept_opp_import_dir, "when": dept_opp_auto.SCHEDULE_TEXT, "status": dept_opp_auto.status(db)}
+    return render(request, "dept_opps/import.html", status_code=status_code, error=error, imports=imports, people=people, today=_today(), ui=ui,
+                  auto=auto, auto_ids=dept_opp_auto.auto_import_ids(db))
 
 
 @router.get("/import")

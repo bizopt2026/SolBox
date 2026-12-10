@@ -92,7 +92,7 @@
 | 핵심 | **고객** | 솔루션을 제안받는 회사 | `Customer` / `customers` |
 | 핵심 | **프로젝트** (옛 "기존 사업") | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판 | `Project` / `businesses` (물리 표 이름은 그대로) |
 | 핵심 | **영업기회** (구현됨, 단위 4) | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 된다 | `Opportunity` / `opportunities` |
-| 핵심 | **본부 영업기회** (구현됨, 2026-12-02. 유형 코드 `dept_opportunity`, 메뉴 소스 › 파이프라인) | 사업부서가 SAP 로 매주 받는 영업기회 한 건(남의 건). 솔박스에서 진행 관리하지 않고, 사업최적화TF 솔루션의 **업셀링 후보**를 찾는 재료로만 쓴다. TF 가 직접 영업하는 **영업기회**와 다른 대상이다 | `DeptOpportunity` / `dept_opportunities` (+ 연결 표 `dept_opportunity_solutions`·`activity_dept_opportunities`, 가져오기 이력 `dept_opportunity_imports`, 테마 결과 `dept_opp_theme_runs`) |
+| 핵심 | **본부 영업기회** (구현됨, 2026-12-02. 유형 코드 `dept_opportunity`, 메뉴 소스 › 본부 영업기회, 2026-12-10) | 사업부서가 SAP 로 매주 받는 영업기회 한 건(남의 건). 솔박스에서 진행 관리하지 않고, 사업최적화TF 솔루션의 **업셀링 후보**를 찾는 재료로만 쓴다. TF 가 직접 영업하는 **영업기회**와 다른 대상이다 | `DeptOpportunity` / `dept_opportunities` (+ 연결 표 `dept_opportunity_solutions`·`activity_dept_opportunities`, 가져오기 이력 `dept_opportunity_imports`, 테마 결과 `dept_opp_theme_runs`) |
 | 핵심 | **BM** (구현됨, 단위 4) | 사업 모델. 고객에 묶이지 않는다 (특정 고객별로 나뉘는 것은 프로젝트) | `BM` / `bms` |
 | 핵심 | **활동 기록** | 회의·통화·태핑·수요조사 등 한 번의 활동 | `Activity` / `activities` |
 | 핵심 | **제안 건** | 특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹, 2026-11-23)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` |

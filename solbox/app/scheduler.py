@@ -1,4 +1,4 @@
-"""앱 안의 스케줄러: 주간 리서치(다운타임 뒤 한 번 따라잡기)와 일일 작업."""
+"""앱 안의 스케줄러: 주간 리서치(다운타임 뒤 한 번 따라잡기), 일일 작업, 입찰 공고, 본부 영업기회 엑셀 자동 가져오기."""
 from __future__ import annotations
 
 import logging
@@ -172,10 +172,17 @@ def _run_bids(app, now: datetime) -> bool:
     return True
 
 
+def _run_dept_import(app, now: datetime) -> bool:
+    """본부 영업기회 엑셀 자동 가져오기 (매주 목요일 14:30, 폴더 설정이 있을 때만). 규칙은 `app/dept_opp_auto.py`."""
+    from app import dept_opp_auto
+
+    return dept_opp_auto.run(app, now)
+
+
 def tick(app, now: datetime) -> list[str]:
     """한 번 점검해 한 일을 돌려준다. 어떤 예외도 밖으로 내보내지 않는다."""
     done: list[str] = []
-    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids)):
+    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids), ("dept_import", _run_dept_import)):
         try:
             if step(app, now):
                 done.append(name)

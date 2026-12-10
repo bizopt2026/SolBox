@@ -12,6 +12,19 @@
     {{ save_bar("/dept-opportunities/list", "가져오기", sticky=false) }}
   </form>
 </section>
+<section class="card stack" id="auto-import" aria-labelledby="h-auto">
+  <h2 id="h-auto">자동 가져오기</h2>
+  {% if auto.folder %}
+  <p>{{ auto.when }}에 <code class="path">{{ auto.folder }}</code> 폴더에서 가장 새 엑셀을 가져와요. 그때 새 파일이 없으면 다음 주 목요일 전까지 파일이 생기는 대로 가져와요.</p>
+  {% set st = auto.status %}
+  {% if st.kind == "done" %}<p class="muted">마지막 자동 가져오기: {{ st.at | replace("T", " ") }} · {{ st.file }} · {{ st.message }}</p>
+  {% elif st.kind == "error" %}<p class="error" role="alert">자동 가져오기 실패 ({{ st.at | replace("T", " ") }}) · {{ st.file }}: {{ st.message }} 파일을 고쳐 같은 폴더에 다시 두면 다음 점검 때 가져와요.</p>
+  {% elif st.kind == "no_folder" %}<p class="error" role="alert">폴더를 찾을 수 없어요. 서버 PC 에서 폴더가 있는지, 설정 파일(config.toml)의 dept_opp_import_dir 값이 맞는지 확인해 주세요.</p>
+  {% elif st.kind == "waiting" %}<p class="muted">이번 주 새 엑셀을 기다리고 있어요 (마지막 가져오기보다 나중에 생긴 파일만 가져와요).</p>{% endif %}
+  {% else %}
+  <p class="muted">꺼져 있어요. 설정 파일(config.toml)에 <code>dept_opp_import_dir</code>(SAP 엑셀을 두는 폴더)를 적고 서버를 다시 시작하면 {{ auto.when }}에 자동으로 가져와요.</p>
+  {% endif %}
+</section>
 <section class="card stack">
   <h2>최근 가져오기</h2>
   {% if imports %}
@@ -21,7 +34,7 @@
     {% for i in imports %}
       <tr>
         <td class="num">{{ ui.short_datetime(i.created_at, today) }}</td>
-        <td class="col-sec">{{ people.get(i.created_by_id, "") or "–" }}</td>
+        <td class="col-sec">{{ "자동" if i.id in auto_ids else (people.get(i.created_by_id, "") or "–") }}</td>
         <td class="col-sec">{{ i.filename }}</td>
         <td class="col-sec">새 {{ i.created }} · 바뀜 {{ i.updated }} · 빠짐 {{ i.removed }} · 건너뜀 {{ i.skipped }}</td>
         <td class="col-sec"><a href="/dept-opportunities?imp={{ i.id }}">브리핑 보기</a></td>
