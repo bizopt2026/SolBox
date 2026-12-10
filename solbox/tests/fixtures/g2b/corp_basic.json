@@ -1,0 +1,26 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": [
+    {
+     "bizno": "1234567890",
+     "corpNm": "가나전기(주)",
+     "ceoNm": "홍길동",
+     "adrs": "경기도 수원시 팔달구 효원로 1",
+     "dtlAdrs": "2층",
+     "telNo": "031-000-0000",
+     "rgnNm": "경기도",
+     "corpBsnsDivNm": "중소기업",
+     "opbizDt": "20050301"
+    }
+   ],
+   "totalCount": 1,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}

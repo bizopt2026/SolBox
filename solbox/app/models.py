@@ -1308,6 +1308,9 @@ class BidNotice(Base):
     candidates_partial: Mapped[bool] = mapped_column(Boolean, default=False)  # 호출 한도로 12개월을 다 보지 못했다
     candidates_months: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 실제로 본 개월 수 (partial 일 때 안내)
     candidates_error: Mapped[str] = mapped_column(String, default="")  # 마지막 찾기가 실패한 이유 (사람이 읽는 글, 성공하면 비운다)
+    corp_note: Mapped[str] = mapped_column(String, default="", server_default="")  # 후보의 업체 정보(사용자정보서비스)를 다 못 붙인 이유 (사람이 읽는 글)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # 개찰 결과 (낙찰 업체·금액·낙찰률·참가 수, `bids.fetch_results`). 새 dict 를 대입한다
+    result_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 결과를 붙인 때
 
 
 class BidNoticeMark(Base):
@@ -1323,6 +1326,16 @@ class BidNoticeMark(Base):
     memo: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class BidCorp(Base):
+    """조달업체 정보 보관 (사용자정보서비스, 사업자번호마다 한 줄). 파트너 후보에 붙이고 `bids.CORP_KEEP_DAYS` 가 지나면 다시 받는다."""
+
+    __tablename__ = "bid_corps"
+
+    biz_no: Mapped[str] = mapped_column(String, primary_key=True)
+    info: Mapped[dict] = mapped_column(JSON, default=dict)  # g2b.Corp 를 dict 로. 새 dict 를 대입한다
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
 class BidSeen(Base):

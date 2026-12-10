@@ -129,19 +129,26 @@ def ui_toggle(request: Request, param: str, value: str) -> str:
 
 def _detail(request: Request, db: Session, user: User, row: BidNotice, status_code: int = 200, conflict=None, memo: str | None = None, error=None):
     mark = _mark(db, user, row.id)
+    now = datetime.now()
+    result_partner = None
+    if row.result:
+        result_partner = _existing_partners(db, [{"name": row.result.get("winner") or "", "biz_no": row.result.get("biz_no") or ""}])
+        result_partner = next(iter(result_partner.values()), None)
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
+                  opened=row.opens_at is not None and row.opens_at < now, result_missing=bids.result_missing(row, now), result_partner=result_partner,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
                   memo_max=MEMO_MAX, raw_rows=raw_rows(row), **_cand_ctx(db, row))
 
 
 def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:
-    """후보 열쇠 → 이미 등록된 파트너사 (이름·다른 이름이 회사 표기를 빼고 같으면)."""
+    """후보 열쇠 → 이미 등록된 파트너사 (메모의 사업자번호가 같거나, 이름·다른 이름이 회사 표기를 빼고 같으면)."""
     if not rows:
         return {}
     known = aliases.lookup(db, Partner, company=True)
+    by_biz = bids.partners_by_biz(db)
     out = {}
     for c in rows:
-        p = known.get(normalize_name(c.get("name") or "", True))
+        p = by_biz.get(c.get("biz_no") or "") or known.get(normalize_name(c.get("name") or "", True))
         if p is not None:
             out[bids.candidate_key(c)] = p
     return out
@@ -225,7 +232,7 @@ def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(req
         return once.done(notices.redirect(back, "bid_partner_exists"))
     from app import ontology
 
-    partner = Partner(name=c["name"].strip(), memo=bids.partner_memo(row, c, datetime.now().date()), created_by_id=user.id,
+    partner = Partner(name=c["name"].strip(), memo=bids.partner_memo(row, c, datetime.now().date()), contact=bids.partner_contact(c), created_by_id=user.id,
                       origin_type=ontology.ORIGIN_MANUAL)
     db.add(partner)
     db.commit()
@@ -243,14 +250,14 @@ def _admin_page(request: Request, db: Session, form: dict | None = None, error: 
     shown = form or {"keywords": ", ".join(cfg.keywords), "min_eok": str(cfg.min_eok), "kinds": cfg.kinds}
     return render(request, "admin/bids.html", status_code=status_code, form=shown, error=error, key_tail=bids.key_tail(cfg.key),
                   kinds=g2b.KINDS, status=status_line(db), min_eok_range=MIN_EOK_RANGE, calls=bids.calls_today(db, datetime.now().date()),
-                  daily_limit=bids.DAILY_CALL_LIMIT)
+                  daily_limit=bids.DAILY_CALL_LIMIT, results_error=bids.results_error(db))
 
 
 @router.get("/admin/bids/status")
 def bids_settings_status(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     """설정 화면의 상태 줄만 (받는 중이면 2초마다 다시 부른다)."""
     return render(request, "admin/_bids_status.html", status=status_line(db), key_tail=bids.key_tail(bids.get_config(db).key),
-                  calls=bids.calls_today(db, datetime.now().date()), daily_limit=bids.DAILY_CALL_LIMIT)
+                  calls=bids.calls_today(db, datetime.now().date()), daily_limit=bids.DAILY_CALL_LIMIT, results_error=bids.results_error(db))
 
 
 @router.get("/admin/bids")

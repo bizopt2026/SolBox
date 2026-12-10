@@ -1,0 +1,41 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": [
+    {
+     "bidNtceNo": "R26BK00000001",
+     "bidNtceOrd": "000",
+     "bidNtceNm": "○○ 전기공사",
+     "prtcptCnum": "214",
+     "bidwinnrNm": "가나전기(주)",
+     "bidwinnrBizno": "1234567890",
+     "bidwinnrCeoNm": "홍길동",
+     "bidwinnrAdrs": "경기도 수원시 팔달구",
+     "sucsfbidAmt": "1750000000",
+     "sucsfbidRate": "87.745",
+     "rlOpengDt": "2026-12-08 11:00:00",
+     "fnlSucsfDate": "2026-12-09"
+    },
+    {
+     "bidNtceNo": "R26BK00000001",
+     "bidNtceOrd": "001",
+     "bidNtceNm": "○○ 전기공사",
+     "prtcptCnum": "220",
+     "bidwinnrNm": "다라전력",
+     "bidwinnrBizno": "2345678901",
+     "sucsfbidAmt": "1800000000",
+     "sucsfbidRate": "88.1",
+     "rlOpengDt": "2026-12-08 11:00:00",
+     "fnlSucsfDate": "2026-12-09"
+    }
+   ],
+   "totalCount": 2,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}

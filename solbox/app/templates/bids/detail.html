@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, breadcrumb, rev_fields, form_error, time_tag, none_dash %}
 {% block title %}{{ n.title }}{% endblock %}
-{# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾는다) #}
+{# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·개찰 결과·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾고 사용자정보로 업체 정보를 붙인다) #}
 {% block content %}
 {% set on = mark and mark.starred %}
 {% call page_header(n.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
@@ -26,6 +26,22 @@
         <dt>걸린 검색어</dt><dd>{{ n.keyword }}</dd>
       </dl>
     </section>
+    {% if n.result or opened %}
+    <section class="card stack bid-result" aria-labelledby="h-result">
+      <div class="card-head"><h2 id="h-result">개찰 결과</h2></div>
+      {% if n.result %}{% set r = n.result %}
+      <dl class="props">
+        <dt>낙찰 업체</dt><dd>{{ r.get("winner") }}{% if r.get("biz_no") %} <small class="muted">{{ biz_text(r.get("biz_no")) }}</small>{% endif %}{% if result_partner %} · <a href="/partners/{{ result_partner.id }}">파트너사 {{ result_partner.name }}</a>{% endif %}</dd>
+        {% if r.get("amount") is not none %}<dt>낙찰 금액</dt><dd>{{ eok(r.get("amount")) }} <span class="muted">({{ "{:,}".format(r.get("amount")) }}원)</span></dd>{% endif %}
+        {% if r.get("rate") is not none %}<dt>낙찰률</dt><dd>{{ "%.3f" | format(r.get("rate")) }}%</dd>{% endif %}
+        {% if r.get("participants") is not none %}<dt>참가 업체</dt><dd>{{ "{:,}".format(r.get("participants")) }}곳</dd>{% endif %}
+        {% if r.get("decided_on") %}<dt>낙찰 결정</dt><dd>{{ r.get("decided_on") }}</dd>{% endif %}
+      </dl>
+      {% if n.result_at %}<p class="muted help">조달청 낙찰 결과에서 붙인 때 {{ kdatetime(n.result_at) }}</p>{% endif %}
+      {% elif result_missing %}<p class="muted">개찰 뒤 2주가 지나도 낙찰 결과를 찾지 못했어요. 유찰됐거나 다시 공고됐을 수 있어요. 나라장터에서 확인해 주세요.</p>
+      {% else %}<p class="muted">개찰이 끝났어요. 낙찰 결과는 매일 새벽 조달청에서 확인해 여기에 붙여요.</p>{% endif %}
+    </section>
+    {% endif %}
     <section class="card stack" aria-labelledby="h-memo">
       <div class="card-head"><h2 id="h-memo">내 메모</h2><span class="muted">나만 봐요</span></div>
       <form method="post" action="/bids/{{ n.id }}/memo" class="stack">

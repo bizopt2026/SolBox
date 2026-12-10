@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
@@ -13,13 +14,14 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import g2b
-from app.models import AppSetting, BidNotice, BidNoticeMark, BidSeen
+from app.models import AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen
 
 CONFIG_KEY = "bids_config"
 CALLS_KEY = "bids_calls"
 LAST_SUCCESS_KEY = "bids_last_success"
 LAST_ATTEMPT_KEY = "bids_last_attempt"
 LAST_ERROR_KEY = "bids_last_error"  # {"at", "message", "permanent", "key_tail"}
+RESULTS_ERROR_KEY = "bids_results_error"  # {"at", "message"}: 마지막 결과 확인이 실패했을 때만
 
 DEFAULT_KEYWORDS = ["전기", "통신"]
 DEFAULT_MIN_EOK = 10
@@ -185,6 +187,84 @@ def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | 
     return result
 
 
+# ---- 개찰 결과 따라가기 (낙찰정보, 하루 한 번 공고 조회 뒤) ----
+
+RESULT_WAIT_DAYS = 14  # 개찰 뒤 이만큼 지나도 결과가 없으면 "결과를 찾지 못함" 으로 보인다
+
+
+def result_of(a: g2b.Award) -> dict:
+    return {"winner": a.winner, "biz_no": a.biz_no, "amount": a.amount, "rate": a.rate, "participants": a.participants,
+            "opened_at": a.opened_at.isoformat() if a.opened_at else "", "decided_on": a.decided_on.isoformat() if a.decided_on else "",
+            "ord": a.ord, "ceo": a.ceo, "address": a.address, "tel": a.tel}
+
+
+def _better(a: g2b.Award, b: g2b.Award) -> bool:
+    """같은 공고의 낙찰 줄이 여럿이면 차수가 높고, 그다음 늦게 정해진 것."""
+    return (a.ord, a.decided_on or date.min) > (b.ord, b.decided_on or date.min)
+
+
+def apply_results(db: Session, awards: list[g2b.Award], now: datetime) -> int:
+    """저장한 공고와 공고번호가 같은 낙찰을 그 공고의 결과로 붙인다. 붙인(바뀐) 공고 수."""
+    best: dict[str, g2b.Award] = {}
+    for a in awards:
+        if a.bid_no and (a.bid_no not in best or _better(a, best[a.bid_no])):
+            best[a.bid_no] = a
+    if not best:
+        return 0
+    changed = 0
+    for row in db.scalars(select(BidNotice).where(BidNotice.no.in_(list(best)))):
+        value = result_of(best[row.no])
+        if row.result != value:
+            row.result, row.result_at = value, now
+            changed += 1
+    return changed
+
+
+RESULT_MAX_CALLS = 60  # 하루 결과 확인 호출 상한 (공고마다 한 번)
+
+
+def results_due(db: Session, now: datetime) -> list[BidNotice]:
+    """결과를 물을 공고: 개찰이 지났고 2주 안이며 아직 결과가 없는 것, 오래 기다린 것부터."""
+    since = now - timedelta(days=RESULT_WAIT_DAYS)
+    return list(db.scalars(select(BidNotice).where(BidNotice.result.is_(None), BidNotice.opens_at.is_not(None),
+                                                   BidNotice.opens_at <= now, BidNotice.opens_at >= since)
+                           .order_by(BidNotice.opens_at, BidNotice.id).limit(RESULT_MAX_CALLS)))
+
+
+def fetch_results(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | None = None) -> int:
+    """개찰이 지난 저장 공고마다 낙찰 결과를 공고번호로 묻고 붙인다 (하루 최대 `RESULT_MAX_CALLS` 번).
+    조달청을 기다리는 동안에는 DB 에 쓰지 않는다. 실패하면 그때까지 받은 것은 붙이고 G2BError 를 올린다."""
+    key = get_config(db).key
+    due = [(r.no, r.kind) for r in results_due(db, now) if r.kind in g2b.KINDS]
+    tally = tally if tally is not None else {}
+    tally.setdefault("calls", 0)
+    db.commit()  # 기다리는 동안 트랜잭션을 열어 두지 않는다
+
+    def counter(k: int) -> None:
+        tally["calls"] += k
+
+    awards: list[g2b.Award] = []
+    try:
+        for no, kind in due:
+            awards.extend(g2b.awards_for(key, kind, no, opener=opener, counter=counter))
+    finally:
+        changed = apply_results(db, awards, now)
+    row = db.get(AppSetting, RESULTS_ERROR_KEY)
+    if row is not None:
+        db.delete(row)
+    return changed
+
+
+def result_missing(row: BidNotice, now: datetime) -> bool:
+    """개찰 뒤 2주가 지나도 낙찰 결과가 없는지 (유찰·재공고일 수 있다)."""
+    return row.result is None and row.opens_at is not None and row.opens_at < now - timedelta(days=RESULT_WAIT_DAYS)
+
+
+def results_error(db: Session) -> dict | None:
+    v = _setting(db, RESULTS_ERROR_KEY)
+    return v if isinstance(v, dict) else None
+
+
 # ---- 새 공고 ----
 
 def seen_at(db: Session, user) -> datetime | None:
@@ -262,6 +342,7 @@ def run_locked(app, now: datetime) -> None:
                 db.delete(row)
             db.commit()
             log.info("입찰 공고 받기: 새 공고 %d, 정정 %d", result.new, result.corrected)
+            _run_results(db, app, now)
         except g2b.G2BError as e:
             _record_error(db, now, e.message, e.permanent, key)
             log.warning("입찰 공고 받기 실패: %s", g2b.mask(str(e)))
@@ -271,6 +352,25 @@ def run_locked(app, now: datetime) -> None:
                 count_calls(db, tally["calls"], now.date())  # 되돌린 뒤에도 이미 부른 호출은 센다
             _record_error(db, now, f"솔박스 안에서 오류가 났어요 ({type(e).__name__}).", False, key)
             log.exception("입찰 공고 받기 오류")
+
+
+def _run_results(db: Session, app, now: datetime) -> None:
+    """개찰 결과 따라가기. 실패해도 공고 받기는 성공으로 둔다 (결과 확인 실패만 따로 적는다)."""
+    tally: dict = {"calls": 0}
+    try:
+        changed = fetch_results(db, now, opener=_opener(app), tally=tally)
+        count_calls(db, tally["calls"], now.date())
+        db.commit()
+        log.info("입찰 공고 개찰 결과: %d건 붙임", changed)
+    except Exception as e:  # noqa: BLE001
+        if not isinstance(e, g2b.G2BError):
+            db.rollback()  # 뜻밖의 오류는 되돌린다 (조달청 오류면 그때까지 붙인 결과는 남긴다)
+        message = e.message if isinstance(e, g2b.G2BError) else f"솔박스 안에서 오류가 났어요 ({type(e).__name__})."
+        if tally["calls"]:
+            count_calls(db, tally["calls"], now.date())
+        _put(db, RESULTS_ERROR_KEY, {"at": now.isoformat(), "message": message})
+        db.commit()
+        log.warning("입찰 공고 개찰 결과 확인 실패: %s", g2b.mask(str(e)))
 
 
 def _record_error(db: Session, now: datetime, message: str, permanent: bool, key: str) -> None:
@@ -331,11 +431,16 @@ def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
         if (a.bid_no, key) in seen:  # 같은 낙찰이 두 조각에 걸쳐 와도 한 번
             continue
         seen.add((a.bid_no, key))
-        g = groups.setdefault(key, {"name": a.winner, "biz_no": a.biz_no, "wins": 0, "last_title": "", "last_date": "", "last_amount": None})
+        g = groups.setdefault(key, {"name": a.winner, "biz_no": a.biz_no, "wins": 0, "last_title": "", "last_date": "", "last_amount": None,
+                                    "ceo": "", "address": "", "tel": ""})
         g["wins"] += 1
         day = a.decided_on.isoformat() if a.decided_on else ""
         if not g["last_title"] or day > g["last_date"]:
             g.update(name=a.winner, last_title=a.title, last_date=day, last_amount=a.amount)
+        for k in ("ceo", "address", "tel"):  # 낙찰 줄에 실린 대표·주소·전화 (최근 것이 비었으면 앞의 것)
+            v = getattr(a, k)
+            if v and (not g[k] or day >= g["last_date"]):
+                g[k] = v
     rows = sorted(groups.values(), key=lambda g: g["last_date"], reverse=True)
     rows.sort(key=lambda g: g["wins"], reverse=True)
     return rows[:MAX_CANDIDATES]
@@ -408,8 +513,11 @@ def _find_candidates(app, notice_id: int) -> None:
                 if cut:
                     partial = True
                     break
-            row.candidates = candidates_for(row, awards)
+            rows = candidates_for(row, awards)
+            note = enrich_candidates(db, key, rows, row.keyword, now, opener=_opener(app), counter=counter)
+            row.candidates = rows
             row.candidates_at, row.candidates_partial, row.candidates_months, row.candidates_error = now, partial, months, ""
+            row.corp_note = note
         except g2b.G2BError as e:
             row.candidates_error = e.message
             log.warning("파트너 후보 찾기 실패 (공고 %s): %s", notice_id, g2b.mask(str(e)))
@@ -421,13 +529,85 @@ def _find_candidates(app, notice_id: int) -> None:
         db.commit()
 
 
+CORP_LOOKUPS = 10  # 업체 정보를 붙일 후보 수 (위에서부터, 업체마다 두 번 부른다)
+CORP_KEEP_DAYS = 30  # 받아 둔 업체 정보를 다시 받지 않고 쓰는 기간
+
+
+def license_fit(corp: dict, keyword: str) -> list[str]:
+    """유효한 업종 중 이름에 검색어가 든 것 (예: "전기" → 전기공사업)."""
+    return [i["name"] for i in corp.get("industries") or [] if i.get("valid") and keyword and keyword in (i.get("name") or "")]
+
+
+def enrich_candidates(db: Session, key: str, rows: list[dict], keyword: str, now: datetime, opener=g2b.urlopen_bytes, counter=None) -> str:
+    """위쪽 후보에 조달업체 정보(대표·주소·전화·업종)를 붙인다 (`BidCorp` 에 30일 보관). 고친 `rows` 는 그 자리에서 바뀐다.
+    업종이 확인됐는데 검색어에 맞는 유효한 업종이 없는 후보는 아래로 내린다. 다 못 붙였으면 그 이유 글을 돌려준다."""
+    wanted = list(dict.fromkeys(c["biz_no"] for c in rows[:CORP_LOOKUPS] if c.get("biz_no")))
+    if not wanted:
+        return ""
+    stored = {r.biz_no: r for r in db.scalars(select(BidCorp).where(BidCorp.biz_no.in_(wanted)))}
+    infos = {b: dict(r.info or {}) for b, r in stored.items()}
+    need = [b for b in wanted if b not in stored or stored[b].fetched_at < now - timedelta(days=CORP_KEEP_DAYS)]
+    db.commit()  # 조달청을 기다리는 동안 트랜잭션을 열어 두지 않는다
+    fetched: dict[str, dict] = {}
+    note = ""
+    try:
+        for b in need:
+            fetched[b] = asdict(g2b.corp_info(key, b, opener=opener, counter=counter, today=now.date()))
+    except g2b.G2BError as e:
+        note = f"업체 정보(나라장터 사용자정보)를 다 붙이지 못했어요: {e.message}"
+        log.warning("조달업체 정보 받기 실패: %s", g2b.mask(str(e)))
+    for b, info in fetched.items():
+        row = db.get(BidCorp, b)
+        if row is None:
+            db.add(BidCorp(biz_no=b, info=info, fetched_at=now))
+        else:
+            row.info, row.fetched_at = info, now
+    infos.update(fetched)
+    for c in rows:
+        info = infos.get(c.get("biz_no") or "")
+        if info is not None:
+            c["corp"] = info
+            c["fit"] = license_fit(info, keyword)
+    rows.sort(key=lambda c: bool(c.get("corp", {}).get("industries")) and not c.get("fit"))
+    return note
+
+
 def partner_memo(notice: BidNotice, c: dict, today: date) -> str:
-    """파트너사로 등록할 때 메모: 낙찰 수·사업자번호·최근 낙찰·찾은 공고."""
+    """파트너사로 등록할 때 메모: 낙찰 수·사업자번호·대표·주소·업종·최근 낙찰·찾은 공고."""
     biz = c.get("biz_no") or ""
     biz_text = f"{biz[:3]}-{biz[3:5]}-{biz[5:]}" if len(biz) == 10 else biz
     lines = [f"나라장터 낙찰 {c['wins']}건" + (f" · 사업자번호 {biz_text}" if biz_text else "")]
+    corp = c.get("corp") or {}
+    who = [f"대표 {c.get('ceo') or corp.get('ceo')}" if c.get("ceo") or corp.get("ceo") else "",
+           c.get("address") or corp.get("address") or "", corp.get("size") or ""]
+    if any(who):
+        lines.append(" · ".join(w for w in who if w))
+    licenses = [i["name"] for i in corp.get("industries") or [] if i.get("valid") and i.get("name")]
+    if licenses:
+        lines.append("업종: " + ", ".join(licenses))
     if c.get("last_title"):
         amount = f", {c['last_amount'] / EOK:.1f}억" if c.get("last_amount") is not None else ""
         lines.append(f"최근 낙찰: {c['last_title']} ({c.get('last_date') or '날짜 모름'}{amount})")
     lines.append(f"입찰 공고 \"{notice.title}\"({notice.no})의 파트너 후보로 찾음 ({today.isoformat()})")
     return "\n".join(lines)
+
+
+def partner_contact(c: dict) -> str:
+    """파트너사 연락처 칸: 나라장터에 실린 대표 전화 (없으면 빈 글자)."""
+    return c.get("tel") or (c.get("corp") or {}).get("tel") or ""
+
+
+_BIZ_IN_MEMO = re.compile(r"사업자번호\s*([0-9][0-9-]{8,12}[0-9])")
+
+
+def partners_by_biz(db: Session) -> dict:
+    """메모에 "사업자번호 123-45-67890" 이 적힌 파트너사: 숫자 10자리 → 파트너사 (나라장터에서 등록한 파트너사를 이름이 달라도 알아본다)."""
+    from app.models import Partner
+
+    out = {}
+    for p in db.scalars(select(Partner).where(Partner.memo.like("%사업자번호%"))):
+        for m in _BIZ_IN_MEMO.finditer(p.memo or ""):
+            digits = re.sub(r"\D", "", m.group(1))
+            if len(digits) == 10:
+                out.setdefault(digits, p)
+    return out
