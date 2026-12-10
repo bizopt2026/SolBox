@@ -101,7 +101,7 @@ def _web(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> 
     if not question:
         raise ClaudeError("bad_output", "찾을 질문이 비어 있어요.")
     tdef = cowork.TARGETS[thread.target_type]
-    facts = "\n".join(f"{label}: {_safe(_line(value, CLAIM_CAP))}" for label, value in tdef.facts(target) if (value or "").strip())
+    facts = "\n".join(f"{label}: {_safe(_line(value, CLAIM_CAP))}" for label, value in tdef.web_facts(target) if (value or "").strip())
     prompt = load_prompt(
         "cowork_web", today=date.today().isoformat(), question=_safe(question), target_kind=ontology.label(thread.target_type),
         target_name=_safe(_line(tdef.name(target), TITLE_CAP)), facts=facts, said=_said(db, thread.id, question),

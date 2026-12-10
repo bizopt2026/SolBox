@@ -58,6 +58,8 @@ class TargetDef:
     record_text: Callable[[Session, object, object], str]  # (db, 지식 사본, 기록) → AI가 읽는 기록 글
     kinds: tuple[str, ...]  # 받을 수 있는 제안 종류
     facts: Callable[[object], list[tuple[str, str]]]  # 맥락 카드의 핵심 칸 (이름표, 값). 빈 값은 ""
+    # 웹 조사(`cowork_web`) 질의에 싣는 칸: 검색어로 쓸 공개 칸만 고른 목록 (설계 §6.4). 연락처·메모·합의·진행·금액·담당·다음 할 일은 넣지 않는다
+    web_facts: Callable[[object], list[tuple[str, str]]] = lambda obj: []
 
 
 def target_name(obj) -> str:
@@ -159,8 +161,34 @@ def _bm_facts(b: BM) -> list[tuple[str, str]]:
             (ontology.prop("bm", "memo"), (b.memo or "").strip().split("\n")[0])]
 
 
-def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef:
-    return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts)
+# ---- 웹 조사 질의에 싣는 칸 (`TargetDef.web_facts`): 이름 말고는 검색에 쓸 공개 칸만 ----
+
+def _solution_web_facts(s: Solution) -> list[tuple[str, str]]:
+    return [(ontology.prop("solution", "field"), s.field.name if s.field else ""),
+            (ontology.prop("solution", "stage"), ontology.STAGES.get(s.stage, s.stage or "")),
+            (ontology.prop("solution", "tags"), ", ".join(t.strip() for t in (s.tags or "").split(",") if t.strip()))]
+
+
+def _partner_web_facts(p: Partner) -> list[tuple[str, str]]:
+    return [(ontology.prop("partner", "description"), (p.description or "").strip()),
+            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions))]
+
+
+def _opportunity_web_facts(o: Opportunity) -> list[tuple[str, str]]:
+    return [(ontology.prop("opportunity", "customer"), o.customer.name if o.customer else "")]
+
+
+def _customer_web_facts(c: Customer) -> list[tuple[str, str]]:
+    return [(ontology.prop("customer", "industry"), (c.industry or "").strip())]
+
+
+def _bm_web_facts(b: BM) -> list[tuple[str, str]]:
+    return [(ontology.prop("bm", "kind"), ontology.BM_KINDS.get(b.kind, b.kind or ""))]
+
+
+def _record_target(code: str, model, kinds: tuple[str, ...], facts, web_facts=lambda obj: []) -> TargetDef:
+    return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts,
+                     web_facts=web_facts)
 
 
 # 받을 수 있는 제안 종류: 사업 방향은 기록을 고치는 제안 없음(합의 내용은 사람만 고친다).
@@ -173,17 +201,20 @@ WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
     "initiative": _record_target("initiative", Initiative, ("status", "due", "progress", WEB_KIND), _initiative_facts),
-    "solution": replace(_record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts), record_text=_solution_text),
-    "partner": _record_target("partner", Partner, ("memo", "description", WEB_KIND), _partner_facts),
-    "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts),
+    "solution": replace(_record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts, _solution_web_facts), record_text=_solution_text),
+    "partner": _record_target("partner", Partner, ("memo", "description", WEB_KIND), _partner_facts, _partner_web_facts),
+    "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts, _opportunity_web_facts),
     "research_report": TargetDef(code="research_report", load=cowork_items.load_research_item, name=target_name, detail_url=cowork_items.detail_url,
-                                 record_text=cowork_items.record_text, kinds=(REGISTER_KIND, WEB_KIND), facts=cowork_items.facts),
+                                 record_text=cowork_items.record_text, kinds=(REGISTER_KIND, WEB_KIND), facts=cowork_items.facts,
+                                 web_facts=cowork_items.web_facts),
     "bid_notice": TargetDef(code="bid_notice", load=_by_id(BidNotice), name=target_name, detail_url=_detail("bid_notice"),
-                            record_text=cowork_items.bid_record_text, kinds=("memo", "star", WEB_KIND), facts=cowork_items.bid_facts),
+                            record_text=cowork_items.bid_record_text, kinds=("memo", "star", WEB_KIND), facts=cowork_items.bid_facts,
+                            web_facts=cowork_items.bid_web_facts),
     "customer_need": TargetDef(code="customer_need", load=_by_id(CustomerNeed), name=cowork_items.need_name, detail_url=_detail("customer_need"),
-                               record_text=cowork_items.need_record_text, kinds=("status", "memo", "field", WEB_KIND), facts=cowork_items.need_facts),
-    "customer": _record_target("customer", Customer, ("memo", "industry", WEB_KIND), _customer_facts),
-    "bm": _record_target("bm", BM, ("memo", "summary", "target_customers", "revenue_model", WEB_KIND), _bm_facts),
+                               record_text=cowork_items.need_record_text, kinds=("status", "memo", "field", WEB_KIND), facts=cowork_items.need_facts,
+                               web_facts=cowork_items.need_web_facts),
+    "customer": _record_target("customer", Customer, ("memo", "industry", WEB_KIND), _customer_facts, _customer_web_facts),
+    "bm": _record_target("bm", BM, ("memo", "summary", "target_customers", "revenue_model", WEB_KIND), _bm_facts, _bm_web_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
 

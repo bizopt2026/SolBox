@@ -101,6 +101,15 @@ def facts(item: ResearchItem) -> list[tuple[str, str]]:
             ("등록 여부", f"등록됨: {reg.name}" if reg is not None else "아직 등록하지 않았어요")]
 
 
+def web_facts(item: ResearchItem) -> list[tuple[str, str]]:
+    """웹 조사 질의에 싣는 칸: 항목 요지 (이미 웹에서 모은 공개 글)."""
+    from app.research import humanize_ids
+
+    raw = item.data.get("summary" if item.source == "trend" else "detail") or ""
+    db = object_session(item.report)
+    return [("요지", (humanize_ids(db, raw) if db is not None else raw).strip())]
+
+
 # ---- 입찰 공고 (AI 대화 넓히기 2026-12-10 Task 9) ----
 
 def _when(value) -> str:
@@ -144,6 +153,11 @@ def bid_facts(notice: BidNotice) -> list[tuple[str, str]]:
 
     return [("공고명", notice.title or ""), ("기관", notice.agency or ""), ("추정가격", bids.eok(notice.est_price)),
             ("마감", _when(notice.closes_at)), ("차수", notice.ord or "")]
+
+
+def bid_web_facts(notice: BidNotice) -> list[tuple[str, str]]:
+    """웹 조사 질의에 싣는 칸: 공고명·기관 (나라장터 공개 정보)."""
+    return [("공고명", notice.title or ""), ("기관", notice.agency or "")]
 
 
 # ---- 고객 니즈 (AI 대화 넓히기 2026-12-10 Task 10): 지식 사본이 없어 전용 글을 만든다 ----
@@ -211,3 +225,8 @@ def need_facts(need: CustomerNeed) -> list[tuple[str, str]]:
     opp = _need_opportunity(db, need) if db is not None else None
     return [(_np("customer"), _need_customer(need)), (_np("status"), _need_status_name(need)), (_np("field"), need.field.name if need.field else ""),
             (_np("opportunity"), opp.name if opp is not None else ""), (_np("activity"), needs.source_label(need))]
+
+
+def need_web_facts(need: CustomerNeed) -> list[tuple[str, str]]:
+    """웹 조사 질의에 싣는 칸: 니즈 내용·분야 (고객 이름·메모·영업기회는 넣지 않는다)."""
+    return [(_np("content"), (need.content or "").strip()), (_np("field"), need.field.name if need.field else "")]

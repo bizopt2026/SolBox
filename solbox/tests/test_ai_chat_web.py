@@ -310,3 +310,49 @@ def test_web_memos_newest_alone_over_cap_kept_with_sources(db):
     db.refresh(t)
     text = cowork.web_memos(t)
     assert "https://big.example/" in text and "라라" not in text and "new.example" not in text
+
+
+SECRET_CONTACT, SECRET_MEMO = "010-1234-5678", "예산 3억 내부메모"
+
+
+def _private_world(db):
+    from app.models import BM, Customer, Initiative, Opportunity, Strategy, User
+
+    kim = db.scalars(select(User).where(User.username == "kim")).first() or make_user(db, "kim")
+    c = Customer(name="한빛병원", industry="의료", contact=SECRET_CONTACT, memo=SECRET_MEMO)
+    p = Partner(name="한빛전력", description="ESS 시공사", contact=SECRET_CONTACT, memo=SECRET_MEMO)
+    b = BM(name="ESS 임대", memo=SECRET_MEMO)
+    o = Opportunity(name="한빛 ESS", customer=c, amount=300_000_000, owner=kim, next_step=SECRET_MEMO)
+    s = Strategy(title="공공 에너지 우선", consensus=SECRET_MEMO)
+    i = Initiative(title="실증 추진", strategy=s, progress=SECRET_MEMO, owner=kim)
+    db.add_all([c, p, b, o, s, i])
+    db.flush()
+    return kim, {"customer": c, "partner": p, "bm": b, "opportunity": o, "strategy": s, "initiative": i}
+
+
+@pytest.mark.parametrize("code", ["customer", "partner", "bm", "opportunity", "strategy", "initiative"])
+def test_web_prompt_leaves_out_private_fields(app, db, settings, fake_claude, code):
+    """웹으로 나가는 질의에는 검색에 쓸 공개 칸만 (설계 §6.4): 연락처·메모·합의·진행·금액·담당·다음 할 일은 싣지 않는다."""
+    kim, objs = _private_world(db)
+    obj = objs[code]
+    t = AIThread(target_type=code, target_id=obj.id, title="웹", created_by_id=kim.id)
+    db.add(t)
+    db.commit()
+    _set(fake_claude, WEB_OK, "답")
+    cowork.start_web_job(db, t, kim, "국내 실적은?")
+    _run(app, settings)
+    stdin = fake_claude.calls()[0]["stdin"]
+    assert cowork.target_name(obj) in stdin
+    assert SECRET_CONTACT not in stdin and SECRET_MEMO not in stdin
+    assert "300,000,000" not in stdin and "3억" not in stdin and "kim" not in stdin
+    if code == "customer":
+        assert "의료" in stdin
+    if code == "partner":
+        assert "ESS 시공사" in stdin
+    if code == "opportunity":
+        assert "한빛병원" in stdin
+
+
+def test_web_facts_are_an_allow_list():
+    """대상마다 웹 질의용 칸(`web_facts`)이 따로 있다."""
+    assert all(callable(t.web_facts) for t in cowork.TARGETS.values())
