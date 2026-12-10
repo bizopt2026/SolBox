@@ -96,6 +96,13 @@ class KnowledgeMirror:
 
     # ----- 쓰기·지우기 -----
     def _write(self, path: Path, text: str) -> None:
+        # 내용이 그대로면 쓰지 않는다 (속도 개선 2026-12-10): 활동 기록 하나를 저장하면 이어진 기록의 사본 여러 개를 다시 만드는데 대개는 그대로다.
+        # Windows 에서는 파일 쓰기마다 백신 검사·동기화 프로그램이 따라붙어 읽기보다 훨씬 비싸다
+        try:
+            if path.read_text(encoding="utf-8") == text:
+                return
+        except (OSError, UnicodeDecodeError):
+            pass
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 

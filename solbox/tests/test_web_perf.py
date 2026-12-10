@@ -248,3 +248,67 @@ def test_saving_customer_rewrites_mirrors_without_query_per_activity(user_client
     mirror = app.state.mirror
     a = db.query(Activity).filter_by(title="t19").one()
     assert "한빛2" in mirror.path_for(a).read_text(encoding="utf-8")  # 사본은 새 이름으로 다시 쓰였다
+
+
+def test_related_reuses_same_step_queries_and_gives_same_groups(app, db):
+    """연결 따라가기 한 번 안에서는 같은 걸음의 질의를 되풀이하지 않고, 결과는 되풀이할 때와 같다 (속도 개선 2026-12-10)."""
+    from datetime import date
+
+    from app import relations
+    from app.models import Activity, Customer, FollowUp, Project, Solution
+
+    c = Customer(name="한빛")
+    sols = [Solution(name=f"솔{i}") for i in range(3)]
+    db.add_all([c, *sols])
+    db.commit()
+    db.add(Project(name="프", customer_id=c.id))
+    for i in range(4):
+        a = Activity(title=f"t{i}", raw_text="r", date=date(2026, 1, 1 + i))
+        a.customers = [c]
+        a.solutions = sols[: i % 3 + 1]
+        a.follow_ups = [FollowUp(position=0, task="할 일")]
+        db.add(a)
+    db.commit()
+
+    seen = []
+    from sqlalchemy import event
+
+    grab = lambda _c, _cur, stmt, params, *_a: seen.append((stmt, str(params)))  # noqa: E731
+    event.listen(app.state.engine, "before_cursor_execute", grab)
+    try:
+        memo = relations.related(db, c)
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", grab)
+    from collections import Counter
+    dup = [k for k, v in Counter(seen).items() if v > 1]
+    assert not dup, dup  # 같은 질의(같은 번호들)를 두 번 하지 않는다
+
+    token = relations._PAIRS_MEMO.set(None)  # 기억 없이 (되풀이해 묻는) 옛 방식과 견준다
+    try:
+        plain = relations._related(db, c, viewer=None, exclude=None, limit=10, fmt=relations._iso)
+    finally:
+        relations._PAIRS_MEMO.reset(token)
+    shape = lambda groups: [(g.key, g.total, [(i.type, i.id, i.via) for i in g.items]) for g in groups]  # noqa: E731
+    assert shape(memo) == shape(plain) and any(g.derived for g in memo)
+    assert relations._PAIRS_MEMO.get() is None  # 끝나면 기억을 비운다
+
+
+def test_mirror_skips_rewriting_unchanged_files(app, db):
+    """사본 내용이 그대로면 파일을 다시 쓰지 않는다 (Windows 에서 쓰기는 백신·동기화가 따라붙어 비싸다)."""
+    import os
+
+    from app.models import Customer
+
+    c = Customer(name="그대로")
+    db.add(c)
+    db.commit()
+    mirror = app.state.mirror
+    mirror.sync(c)
+    path = mirror.path_for(c)
+    os.utime(path, (1_000_000, 1_000_000))
+    mirror.sync(c)
+    assert path.stat().st_mtime == 1_000_000  # 그대로라 쓰지 않았다
+    c.memo = "바뀜"
+    db.commit()
+    mirror.sync(c)
+    assert path.stat().st_mtime != 1_000_000 and "바뀜" in path.read_text(encoding="utf-8")
