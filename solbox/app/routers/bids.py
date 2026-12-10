@@ -54,10 +54,13 @@ def price_of(n: BidNotice) -> int | None:
 
 
 def status_line(db: Session) -> dict:
-    """목록 맨 위 한 줄: 인증키 없음 / 마지막 확인 실패 / 마지막 확인 시각 / 아직 확인 전."""
+    """목록 맨 위 한 줄: 인증키 없음 / 받는 중 / 마지막 확인 실패 / 마지막 확인 시각 / 아직 확인 전.
+    받는 중에는 지난 결과(실패 줄)를 보이지 않는다: 방금 누른 "지금 확인" 의 결과로 읽히지 않게."""
     cfg = bids.get_config(db)
     if not cfg.key:
         return {"kind": "nokey"}
+    if bids.refresh_running():
+        return {"kind": "running"}
     ok, err = bids.last_success(db), bids.last_error(db)
     if err:
         try:
@@ -239,6 +242,13 @@ def _admin_page(request: Request, db: Session, form: dict | None = None, error: 
     return render(request, "admin/bids.html", status_code=status_code, form=shown, error=error, key_tail=bids.key_tail(cfg.key),
                   kinds=g2b.KINDS, status=status_line(db), min_eok_range=MIN_EOK_RANGE, calls=bids.calls_today(db, datetime.now().date()),
                   daily_limit=bids.DAILY_CALL_LIMIT)
+
+
+@router.get("/admin/bids/status")
+def bids_settings_status(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """설정 화면의 상태 줄만 (받는 중이면 2초마다 다시 부른다)."""
+    return render(request, "admin/_bids_status.html", status=status_line(db), key_tail=bids.key_tail(bids.get_config(db).key),
+                  calls=bids.calls_today(db, datetime.now().date()), daily_limit=bids.DAILY_CALL_LIMIT)
 
 
 @router.get("/admin/bids")

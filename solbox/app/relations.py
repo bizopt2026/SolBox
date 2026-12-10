@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import dataclasses
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -47,6 +48,10 @@ def _link_col(code: str) -> str:
 # 걸음(Edge): (관계, 출발 유형, 도착 유형) 하나를 한 방향으로 따라간다
 # ======================================================================================
 
+# `related` 한 번 동안의 걸음 질의 결과 {(세션, 관계, 출발, 도착, 번호들): 쌍들}. 그 밖에서는 None (매번 새로 묻는다)
+_PAIRS_MEMO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("solbox_pairs_memo", default=None)
+
+
 @dataclass(frozen=True)
 class Edge:
     rel: str
@@ -60,6 +65,15 @@ class Edge:
         ids = list(ids)
         if not ids:
             return []
+        memo = _PAIRS_MEMO.get()
+        if memo is not None:  # `related` 한 번 안: 따라가서 얻는 관계들이 같은 첫 걸음을 되풀이한다 (같은 질의를 다시 하지 않는다)
+            key = (id(db), self.rel, self.src, self.dst, tuple(ids))
+            if key not in memo:
+                memo[key] = self._pairs(db, ids)
+            return list(memo[key])
+        return self._pairs(db, ids)
+
+    def _pairs(self, db: Session, ids: list) -> list[tuple[int, int, dict | None]]:
         out: list[tuple[int, int, dict | None]] = []
         if self.kind == "resolver":
             return list(self.pair_fn(db, ids))
@@ -260,6 +274,16 @@ def _load(db: Session, code: str, ids, *, order: bool = True, limit: int | None 
     ids = list(ids)
     if not ids:
         return []
+    memo = _PAIRS_MEMO.get()
+    if memo is not None:  # `related` 한 번 안: 같은 기록들을 두 그룹이 읽는 경우 (예: 이야기된 솔루션·아직 제안하지 않은 솔루션)
+        key = ("load", id(db), code, tuple(ids), order, limit, start)
+        if key not in memo:
+            memo[key] = _load_now(db, code, ids, order=order, limit=limit, start=start)
+        return list(memo[key])
+    return _load_now(db, code, ids, order=order, limit=limit, start=start)
+
+
+def _load_now(db: Session, code: str, ids: list, *, order: bool = True, limit: int | None = None, start: str | None = None) -> list:
     model = ontology.TYPES[code].model
     opts = _LOAD_OPTIONS.get(code, ())
     if len(ids) > CHUNK:  # 아주 큰 묶음: 덩어리마다 SQL 로 순서를 매겨 앞쪽만 뽑고, 뽑힌 번호끼리 한 번 더 SQL 로 순서를 매긴다 (드문 경우)
@@ -291,7 +315,18 @@ def _count_existing(db: Session, code: str, ids) -> int:
     return sum(db.scalar(select(func.count()).select_from(model).where(model.id.in_(chunk))) or 0 for chunk in _chunks(list(ids)))
 
 
+_ORDER_CACHE: dict[str, tuple] = {}
+
+
 def _order(code: str):
+    """유형마다 하나인 기본 순서 (SQL 식). 처음 한 번 만들어 둔다: 부를 때마다 모든 유형의 식을 새로 만들어 연결 카드 하나에 수 ms 가 들었다 (속도 개선 2026-12-10)."""
+    found = _ORDER_CACHE.get(code)
+    if found is None:
+        found = _ORDER_CACHE[code] = tuple(_build_order(code))
+    return found
+
+
+def _build_order(code: str):
     from app.models import Activity, CustomerNeed, DeptOpportunity, FollowUp, Intake, IntakeFile, Proposal, Report, ReportPlanItem, ResearchReport
 
     return {
@@ -318,7 +353,17 @@ def _name_order(code: str):
 
 
 class _LoadOptions(dict):
+    """유형별 함께 읽을 관계. 표는 처음 한 번 만들어 둔다 (속도 개선 2026-12-10)."""
+
+    _table: dict | None = None
+
     def get(self, code, default=()):
+        if _LoadOptions._table is None:
+            _LoadOptions._table = self._build()
+        return _LoadOptions._table.get(code, default)
+
+    @staticmethod
+    def _build() -> dict:
         from app.models import CustomerNeed, FollowUp, IntakeFile, Opportunity, Project, Proposal, ReportPlanItem
 
         table = {
@@ -330,7 +375,7 @@ class _LoadOptions(dict):
             "follow_up": (joinedload(FollowUp.activity),),
             "intake_file": (joinedload(IntakeFile.intake),),
         }
-        return table.get(code, default)
+        return table
 
 
 _LOAD_OPTIONS = _LoadOptions()
@@ -515,7 +560,18 @@ def _sorted_edges(start: str, edges: list[Edge]) -> list[Edge]:
 
 def related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso) -> list[RelatedGroup]:
     """`obj` 에서 연결된 것: 저장된 관계(양방향) 그룹 다음에 따라가서 얻는 관계 그룹. 빈 그룹은 만들지 않는다.
-    `exclude` 는 관계 키("R4") 또는 "관계 키:도착 유형"("R6:project") 목록. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보인다."""
+    `exclude` 는 관계 키("R4") 또는 "관계 키:도착 유형"("R6:project") 목록. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보인다.
+    한 번 부르는 동안은 같은 걸음의 질의 결과를 다시 쓴다 (`_PAIRS_MEMO`, 이 안에서는 DB 를 고치지 않는다)."""
+    if _PAIRS_MEMO.get() is not None:
+        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt)
+    token = _PAIRS_MEMO.set({})
+    try:
+        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt)
+    finally:
+        _PAIRS_MEMO.reset(token)
+
+
+def _related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso) -> list[RelatedGroup]:
     start = ontology.type_of(obj)
     exclude = set(exclude or ())
     if start == "intake" and (viewer is None or not origin.can_open_intake(viewer, obj)):

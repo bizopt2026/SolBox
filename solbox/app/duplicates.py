@@ -178,8 +178,12 @@ def candidates(db: Session, kind: str) -> tuple[list[dict], list[dict]]:
     for (a, b), signals in found.items():
         if (a, b) in hidden or a not in objs or b not in objs:
             continue
-        rows.append({"a": objs[a], "b": objs[b], "signals": [{**s, "label": SIGNALS[s["code"]]} for s in signals],
-                     "links_a": merge.total_links(db, kind, objs[a]), "links_b": merge.total_links(db, kind, objs[b])})
+        rows.append({"a": objs[a], "b": objs[b], "signals": [{**s, "label": SIGNALS[s["code"]]} for s in signals]})
     rows.sort(key=lambda r: (-len(r["signals"]), "ai" in {s["code"] for s in r["signals"]}, r["a"].id, r["b"].id))
+    rows = rows[:MAX_PAIRS]
+    # 연결 건수는 보이는 쌍의 기록만, 관계마다 한 번에 센다 (속도 개선 2026-12-10: 쌍마다 따로 세어 화면이 2초 넘게 걸렸다)
+    totals = merge.total_links_many(db, kind, [r[k].id for r in rows for k in ("a", "b")])
+    for r in rows:
+        r["links_a"], r["links_b"] = totals[r["a"].id], totals[r["b"].id]
     hidden_rows = [{"a": objs[a], "b": objs[b]} for a, b in sorted(hidden) if a in objs and b in objs]
-    return rows[:MAX_PAIRS], hidden_rows
+    return rows, hidden_rows

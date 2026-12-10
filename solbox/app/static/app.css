@@ -1366,6 +1366,9 @@ html:has(.plan-savebar) { scroll-padding-bottom: calc(88px + var(--tab-h)); }
 .cr-text small { display: block; color: var(--ink-3); }
 .cr-guide { flex: 1 0 100%; margin: 0; font-size: var(--fs-note); }
 @media (max-width: 600px) { .check-row { grid-template-columns: 1fr; } }
+.check-allok { margin: 0; color: var(--ink-2); }
+.check-fine > summary { cursor: pointer; color: var(--ink-2); font-size: var(--fs-note); }
+.check-fine[open] > summary { margin-bottom: 14px; }
 
 /* 좁은 화면: 누르는 곳은 높이 40px 안팎 */
 @media (max-width: 1099px) {
@@ -1525,6 +1528,13 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 4px; ba
 
 /* 리서치 설정: 분야 체크 묶음과 AI 추천 카드 */
 .area-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s4); padding: 6px var(--s3) 6px; }
+.area-checks.inline { padding: 0; flex-wrap: nowrap; gap: var(--s3); }
+.tablewrap > table.topic-table { width: 100%; min-width: 860px; }
+.topic-table td.c-name { width: 160px; }
+.topic-table td.c-name input { width: 100%; min-width: 0; }
+.topic-table td.c-keywords textarea { display: block; width: 100%; min-width: 260px; resize: vertical; }
+.topic-table th:nth-child(n+3), .topic-table td:nth-child(n+3) { width: 1%; white-space: nowrap; }
+.topic-table tr.is-off td.c-name input, .topic-table tr.is-off td.c-keywords textarea { color: var(--ink-3); }
 .area-checks legend { padding: 0 6px; font-size: var(--fs-small); color: var(--ink-2); }
 .kw-list { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s3); }
 .kw-item { display: grid; gap: 4px; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); min-width: 0; overflow-wrap: anywhere; }

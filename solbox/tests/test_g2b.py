@@ -13,7 +13,7 @@ from app import g2b
 
 FIX = Path(__file__).parent / "fixtures" / "g2b"
 KEY = "test-key/ab+cd=="
-BEGIN, END = datetime(2026, 12, 3, 0, 0), datetime(2026, 12, 10, 2, 0)
+BEGIN, END = datetime(2026, 12, 4, 0, 0), datetime(2026, 12, 10, 2, 0)  # 달력 7일 (한 번에 조회)
 
 
 def body(name: str) -> dict:
@@ -56,11 +56,11 @@ def test_list_notices_reads_pages_and_fields():
     assert first.kind == "cnstwk" and first.title == "○○시 스마트 가로등 전기공사" and first.ord == "000"
     assert first.url.startswith("https://www.g2b.go.kr/")
     url = fake.urls[0]
-    assert urlsplit(url).path.endswith("/getBidPblancListInfoCnstwkPPSSrch")
+    assert urlsplit(url).path.endswith("/BidPublicInfoService02/getBidPblancListInfoCnstwkPPSSrch02")
     params = q(url)
     assert params["bidNtceNm"] == "전기" and params["presmptPrceBgn"] == "1000000000"
     assert params["inqryDiv"] == "1" and params["type"] == "json" and params["numOfRows"] == "100"
-    assert params["inqryBgnDt"] == "202612030000" and params["inqryEndDt"] == "202612100200"
+    assert params["inqryBgnDt"] == "202612040000" and params["inqryEndDt"] == "202612100200"
     assert params["serviceKey"] == KEY and q(fake.urls[1])["pageNo"] == "2"
 
 
@@ -120,8 +120,11 @@ def test_list_awards_filters_title_and_walks_months_backwards():
     a = next(x for x in got if x.title == "◇◇시 변전설비 전기공사")
     assert a.biz_no == "1234567890" and a.amount == 4_800_000_000 and a.decided_on == date(2026, 9, 15)
     assert urlsplit(fake.urls[0]).path.endswith("/getScsbidListSttusCnstwkPPSSrch")
-    firsts = [q(u)["inqryBgnDt"] for u in fake.urls]
-    assert firsts[0] > firsts[-1] and len(fake.urls) == 4  # 최근 달부터 거꾸로, 석 달 + 한 조각
+    spans = [(datetime.strptime(q(u)["inqryBgnDt"], "%Y%m%d%H%M"), datetime.strptime(q(u)["inqryEndDt"], "%Y%m%d%H%M")) for u in fake.urls]
+    assert all(b < e and (e.date() - b.date()).days <= 6 and b.month == e.month for b, e in spans)  # 달력 7일 한도, 달을 넘지 않는다
+    assert all(spans[i][0] > spans[i + 1][1] for i in range(len(spans) - 1))  # 최근 것부터 거꾸로, 겹치지 않게
+    assert spans[0][1] == datetime(2026, 12, 10) and spans[-1][0] == datetime(2026, 9, 10)
+    assert len(spans) == 15  # 12월 2 + 11월 5 + 10월 5 + 9월 3
 
 
 def test_list_awards_stops_at_max_calls():
@@ -148,6 +151,22 @@ def test_http_401_with_xml_body_is_permanent_key_error():
         g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
     assert e.value.permanent and e.value.code == "30"
     assert KEY not in str(e.value) and "serviceKey" not in str(e.value)
+
+
+def test_http_403_with_json_body_reads_the_reason_code():
+    """실제 공공데이터포털 관문의 403 응답 (2026-12-10 확인): JSON 몸통의 returnReasonCode 를 읽는다."""
+    import io
+
+    raw = json.dumps({"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+                                                                   "returnAuthMsg": "등록되지 않은 서비스키", "returnReasonCode": "30"}}},
+                     ensure_ascii=False, indent=2).encode("utf-8")
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(raw))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and e.value.code == "30" and "등록되지 않은 키" in e.value.message
 
 
 def test_http_403_without_body_is_permanent_key_error():
@@ -180,3 +199,31 @@ def test_missing_total_count_keeps_paging_until_short_page():
     fake = Fake(page1, page2)
     got = g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=fake)
     assert len(fake.urls) == 2 and len(got) == g2b.ROWS + 1
+
+
+# ---- 02 판 조회 기간·오류 봉투 (2026-12-10) ----
+
+def test_bid_window_is_split_into_seven_calendar_days():
+    fake = Fake(body("bids_empty.json"))
+    g2b.list_notices(KEY, "servc", "통신", datetime(2026, 12, 3, 16, 40), datetime(2026, 12, 10, 16, 40), 0, opener=fake)
+    spans = [(q(u)["inqryBgnDt"], q(u)["inqryEndDt"]) for u in fake.urls]
+    assert spans == [("202612031640", "202612092359"), ("202612100000", "202612101640")]
+    assert g2b._windows(datetime(2026, 12, 4), datetime(2026, 12, 10, 23, 59)) == [(datetime(2026, 12, 4), datetime(2026, 12, 10, 23, 59))]
+
+
+def test_response_error_envelope_with_http_200_reads_the_code():
+    err = {"nkoneps.com.response.ResponseError": {"header": {"resultCode": "07", "resultMsg": "입력범위값 초과 에러"}}}
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake(err))
+    assert e.value.code == "07" and "7일" in e.value.message and not e.value.permanent
+
+
+def test_unknown_code_shows_code_and_message():
+    err = {"response": {"header": {"resultCode": "77", "resultMsg": "새로운 오류"}}}
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake(err))
+    assert "코드 77" in e.value.message and "새로운 오류" in e.value.message
+
+
+def test_nodata_code_is_an_empty_list():
+    assert g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake({"response": {"header": {"resultCode": "03", "resultMsg": "NODATA_ERROR"}}})) == []

@@ -91,3 +91,39 @@ def test_normal_user_forbidden(user_client):
     assert user_client.post("/admin/research/topics/1", data={"name": "a", "area": "tech"}).status_code == 403
     assert user_client.post("/admin/research/topics/1/delete").status_code == 403
     assert user_client.post("/admin/research/schedule", data={"weekday": "1", "hour": "1", "minute": "0"}).status_code == 403
+
+
+def test_topic_row_groups_areas(admin_client, db):
+    """설정 화면은 같은 이름·키워드의 분야별 주제를 한 줄로 묶고, 저장하면 체크한 분야대로 줄을 맞춘다 (2026-12-10)."""
+    from app.research import topic_groups
+
+    admin_client.post("/admin/research/topics", data={"name": "데이터센터", "keywords": "AIDC, 액침", "area": ["market", "tech", "policy"]})
+    admin_client.post("/admin/research/topics", data={"name": "태양광", "keywords": "PPA", "area": ["market"]})
+    rows = db.query(ResearchTopic).order_by(ResearchTopic.id).all()
+    groups = topic_groups(rows)
+    assert [(g.rep.name, g.areas) for g in groups] == [("데이터센터", ["market", "tech", "policy"]), ("태양광", ["market"])]
+    html = admin_client.get("/admin/research").text
+    assert html.count('aria-label="데이터센터 주제 이름"') == 1
+
+    rep = groups[0].rep
+    r = admin_client.post(f"/admin/research/topics/{rep.id}", data={"name": "데이터센터", "keywords": "AIDC, 액침, DLC", "area": ["tech", "policy"], "is_active": "on"})
+    assert r.status_code in (200, 303)
+    db.expire_all()
+    dc = db.query(ResearchTopic).filter_by(name="데이터센터").order_by(ResearchTopic.id).all()
+    assert sorted(t.area for t in dc) == ["policy", "tech"] and {t.keywords for t in dc} == {"AIDC, 액침, DLC"} and all(t.is_active for t in dc)
+
+    # 분야를 하나도 안 고르면 저장하지 않는다
+    assert admin_client.post(f"/admin/research/topics/{dc[0].id}", data={"name": "데이터센터", "keywords": "x"}).status_code == 400
+    # 사용 끄기는 묶음 전체
+    admin_client.post(f"/admin/research/topics/{dc[0].id}", data={"name": "데이터센터", "keywords": "AIDC, 액침, DLC", "area": ["tech", "policy"]})
+    db.expire_all()
+    assert not any(t.is_active for t in db.query(ResearchTopic).filter_by(name="데이터센터"))
+    assert list(active_topics(db)) == ["market"]
+
+    # 같은 이름·키워드로 다시 추가하면 겹치지 않고 분야를 더한다
+    admin_client.post("/admin/research/topics", data={"name": "태양광", "keywords": "PPA", "area": ["tech"]})
+    assert sorted(t.area for t in db.query(ResearchTopic).filter_by(name="태양광")) == ["market", "tech"]
+
+    # 삭제는 묶음 전체
+    admin_client.post(f"/admin/research/topics/{dc[-1].id}/delete")
+    assert db.query(ResearchTopic).filter_by(name="데이터센터").count() == 0

@@ -117,3 +117,198 @@ def test_activity_legacy_json_columns_are_not_loaded_by_default(db):
     props = sa_inspect(Activity).column_attrs
     assert props["legacy_follow_ups"].deferred and props["legacy_demand_signals"].deferred
     assert not props["raw_text"].deferred
+
+
+def test_merge_link_counts_many_matches_one_by_one(db):
+    """중복 정리 화면의 묶어 세기(link_counts_many)가 한 건씩 센 값과 같다 (속도 개선 2026-12-10)."""
+    from datetime import date
+
+    from app import merge
+    from app.models import Activity, Contact, Customer, CustomerNeed, Opportunity, Partner, Project, Solution
+
+    c1, c2, c3 = (Customer(name=n) for n in ("가", "나", "다"))
+    p1, p2 = Partner(name="파1"), Partner(name="파2")
+    db.add_all([c1, c2, c3, p1, p2])
+    db.commit()
+    p1.customer_id = c1.id
+    db.add_all([Project(name="프", customer_id=c1.id), Project(name="프2", customer_id=c1.id), Opportunity(name="기", customer_id=c2.id),
+                Solution(name="솔", partner_id=p1.id), Contact(name="담", customer_id=c2.id), Contact(name="담2", partner_id=p2.id),
+                CustomerNeed(content="니즈", customer_id=c1.id)])
+    a = Activity(title="t", raw_text="r", date=date.today())
+    a.customers = [c1, c2]
+    a.partners = [p1]
+    db.add(a)
+    db.commit()
+    for kind, objs in (("customer", [c1, c2, c3]), ("partner", [p1, p2])):
+        many = merge.link_counts_many(db, kind, [o.id for o in objs])
+        for o in objs:
+            assert many[o.id] == merge.link_counts(db, kind, o)
+    assert merge.total_links_many(db, "customer", [c1.id, c2.id, c3.id]) == {c1.id: 5, c2.id: 3, c3.id: 0}  # 프로젝트 2·니즈 1·활동 1·같은 회사 파트너 1
+    assert merge.total_links_many(db, "partner", [p1.id, p2.id]) == {p1.id: 3, p2.id: 1}
+    assert merge.total_links_many(db, "partner", []) == {}
+
+
+def test_duplicates_page_queries_do_not_grow_with_pairs(admin_client, app, db):
+    """후보 쌍이 늘어도 중복 정리 화면의 질의 수는 그대로다 (전에는 쌍마다 연결 건수를 따로 세어 수만 번이었다)."""
+    from sqlalchemy import event
+
+    from app.models import Partner
+
+    def queries() -> int:
+        n = [0]
+
+        def count(*_a):
+            n[0] += 1
+
+        event.listen(app.state.engine, "before_cursor_execute", count)
+        try:
+            assert admin_client.get("/admin/duplicates?kind=partner").status_code == 200
+        finally:
+            event.remove(app.state.engine, "before_cursor_execute", count)
+        return n[0]
+
+    db.add_all([Partner(name="HS홀딩스"), Partner(name="에이치에스홀딩스")])
+    db.commit()
+    few = queries()
+    db.add_all([Partner(name=f"{name}{i}") for i in range(30) for name in ("KT솔루션", "케이티솔루션")])
+    db.commit()
+    from app import duplicates
+
+    assert len(duplicates.candidates(db, "partner")[0]) >= 20  # 쌍이 실제로 늘었다
+    assert queries() <= few + 2
+
+
+def _count_queries(app, fn):
+    from sqlalchemy import event
+
+    n = [0]
+
+    def count(*_a):
+        n[0] += 1
+
+    event.listen(app.state.engine, "before_cursor_execute", count)
+    try:
+        fn()
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", count)
+    return n[0]
+
+
+def test_activity_list_reads_raw_text_only_never_and_summary_once(user_client, app, db):
+    """활동 기록 목록은 원문을 읽지 않고, 정리본은 이 쪽 것만 한 번에 읽는다 (속도 개선 2026-12-10)."""
+    from datetime import date, timedelta
+
+    from app.models import Activity
+
+    db.add_all([Activity(title=f"회의{i}", raw_text="원문비밀글" * 50, summary_md=f"요약줄{i}", date=date(2026, 1, 1) + timedelta(days=i)) for i in range(60)])
+    db.commit()
+    seen = []
+    from sqlalchemy import event
+
+    grab = lambda _c, _cur, stmt, *_a: seen.append(stmt)  # noqa: E731
+    event.listen(app.state.engine, "before_cursor_execute", grab)
+    try:
+        page = user_client.get("/activities").text
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", grab)
+    assert "요약줄59" in page and "요약줄10" in page and "요약줄9<" not in page  # 첫 쪽(50건)의 요약 줄이 보인다
+    assert not any("activities.raw_text" in s for s in seen)
+
+
+def test_saving_customer_rewrites_mirrors_without_query_per_activity(user_client, app, db):
+    """고객을 저장하면 연결된 활동 기록 사본을 다시 쓰지만, 질의 수는 활동 기록 수에 따라 늘지 않는다."""
+    from datetime import date
+
+    from app.guards import rev_of
+    from app.models import Activity, Customer, Solution
+
+    c = Customer(name="한빛")
+    s = Solution(name="솔")
+    db.add_all([c, s])
+    db.commit()
+
+    def add(n):
+        for i in range(n):
+            a = Activity(title=f"t{i}", raw_text="r", date=date(2026, 1, 1))
+            a.customers = [c]
+            a.solutions = [s]
+            db.add(a)
+        db.commit()
+
+    def save(name):
+        db.refresh(c)
+        r = user_client.post(f"/customers/{c.id}", data={"_rev": rev_of(c), "name": name, "industry": "", "aliases": "", "contact": "", "memo": ""}, follow_redirects=False)
+        assert r.status_code == 303
+
+    add(2)
+    few = _count_queries(app, lambda: save("한빛1"))
+    add(20)
+    many = _count_queries(app, lambda: save("한빛2"))
+    assert many <= few + 10
+    mirror = app.state.mirror
+    a = db.query(Activity).filter_by(title="t19").one()
+    assert "한빛2" in mirror.path_for(a).read_text(encoding="utf-8")  # 사본은 새 이름으로 다시 쓰였다
+
+
+def test_related_reuses_same_step_queries_and_gives_same_groups(app, db):
+    """연결 따라가기 한 번 안에서는 같은 걸음의 질의를 되풀이하지 않고, 결과는 되풀이할 때와 같다 (속도 개선 2026-12-10)."""
+    from datetime import date
+
+    from app import relations
+    from app.models import Activity, Customer, FollowUp, Project, Solution
+
+    c = Customer(name="한빛")
+    sols = [Solution(name=f"솔{i}") for i in range(3)]
+    db.add_all([c, *sols])
+    db.commit()
+    db.add(Project(name="프", customer_id=c.id))
+    for i in range(4):
+        a = Activity(title=f"t{i}", raw_text="r", date=date(2026, 1, 1 + i))
+        a.customers = [c]
+        a.solutions = sols[: i % 3 + 1]
+        a.follow_ups = [FollowUp(position=0, task="할 일")]
+        db.add(a)
+    db.commit()
+
+    seen = []
+    from sqlalchemy import event
+
+    grab = lambda _c, _cur, stmt, params, *_a: seen.append((stmt, str(params)))  # noqa: E731
+    event.listen(app.state.engine, "before_cursor_execute", grab)
+    try:
+        memo = relations.related(db, c)
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", grab)
+    from collections import Counter
+    dup = [k for k, v in Counter(seen).items() if v > 1]
+    assert not dup, dup  # 같은 질의(같은 번호들)를 두 번 하지 않는다
+
+    token = relations._PAIRS_MEMO.set(None)  # 기억 없이 (되풀이해 묻는) 옛 방식과 견준다
+    try:
+        plain = relations._related(db, c, viewer=None, exclude=None, limit=10, fmt=relations._iso)
+    finally:
+        relations._PAIRS_MEMO.reset(token)
+    shape = lambda groups: [(g.key, g.total, [(i.type, i.id, i.via) for i in g.items]) for g in groups]  # noqa: E731
+    assert shape(memo) == shape(plain) and any(g.derived for g in memo)
+    assert relations._PAIRS_MEMO.get() is None  # 끝나면 기억을 비운다
+
+
+def test_mirror_skips_rewriting_unchanged_files(app, db):
+    """사본 내용이 그대로면 파일을 다시 쓰지 않는다 (Windows 에서 쓰기는 백신·동기화가 따라붙어 비싸다)."""
+    import os
+
+    from app.models import Customer
+
+    c = Customer(name="그대로")
+    db.add(c)
+    db.commit()
+    mirror = app.state.mirror
+    mirror.sync(c)
+    path = mirror.path_for(c)
+    os.utime(path, (1_000_000, 1_000_000))
+    mirror.sync(c)
+    assert path.stat().st_mtime == 1_000_000  # 그대로라 쓰지 않았다
+    c.memo = "바뀜"
+    db.commit()
+    mirror.sync(c)
+    assert path.stat().st_mtime != 1_000_000 and "바뀜" in path.read_text(encoding="utf-8")

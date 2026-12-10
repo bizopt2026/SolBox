@@ -147,7 +147,8 @@ def upsert(db: Session, notices: list[g2b.Notice], now: datetime) -> tuple[int, 
 
 
 def _window_start(db: Session, now: datetime) -> datetime:
-    floor = now - timedelta(days=LOOKBACK_DAYS)
+    # 달력 날짜로 7일(오늘 포함) 첫머리: 조달청 02 판의 한 번 조회 한도 안이라 나눠 부르지 않는다
+    floor = datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
     try:
         last = datetime.fromisoformat(str(_setting(db, LAST_SUCCESS_KEY)))
     except ValueError:
@@ -284,6 +285,11 @@ def _record_error(db: Session, now: datetime, message: str, permanent: bool, key
     db.commit()
 
 
+def refresh_running() -> bool:
+    """공고 조회(밤 점검이나 "지금 확인")가 지금 돌고 있는지."""
+    return _LOCK.locked()
+
+
 def refresh_now(app, who: str) -> bool:
     """관리자의 "지금 확인": 배경 스레드로 돌린다. 이미 돌고 있으면 False."""
     if not _LOCK.acquire(blocking=False):
@@ -304,7 +310,7 @@ def refresh_now(app, who: str) -> bool:
 
 # ---- 파트너 후보 찾기 (조달청 낙찰 결과에서, 배경 스레드) ----
 
-MAX_CALLS_PER_SEARCH = 40  # 한 번 누를 때 호출 상한
+MAX_CALLS_PER_SEARCH = 70  # 한 번 누를 때 호출 상한 (낙찰 조회가 달력 7일 조각이라 12개월이 53~60번)
 DAILY_CALL_LIMIT = 800  # 하루 호출(공고 조회와 합산)이 이만큼이면 후보 찾기를 막는다 (밤 공고 조회 몫을 남긴다)
 LOOKBACK_MONTHS = 12
 PRICE_BAND = (1 / 3, 3)  # 이 공고 금액의 1/3 ~ 3배 낙찰만

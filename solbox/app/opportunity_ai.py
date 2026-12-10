@@ -299,7 +299,7 @@ def latest_insight(db: Session, opp_id: int):
 
     from app.models import OpportunityInsight
 
-    return db.scalars(select(OpportunityInsight).where(OpportunityInsight.opportunity_id == opp_id).order_by(OpportunityInsight.id.desc())).first()
+    return db.scalars(select(OpportunityInsight).where(OpportunityInsight.opportunity_id == opp_id).order_by(OpportunityInsight.id.desc()).limit(1)).first()
 
 
 def save_insight(db: Session, opp: Opportunity, job_id, briefing: dict, suggestions: list, basis: dict):

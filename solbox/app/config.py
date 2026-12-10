@@ -27,6 +27,8 @@ class Settings:
     max_upload_mb: int = 100
     backup_dir: Path | None = None
     backup_keep_days: int = 14
+    # 본부 영업기회 자동 가져오기 (2026-12-10): SAP 받기 작업(scripts/sap_sync.ps1)이 엑셀을 놓는 폴더. 비우면 data_dir/dept_inbox
+    dept_inbox_dir: Path | None = None
     transcriber: str = "none"
     transcribe_model: str = "small"
     transcribe_language: str = "ko"
@@ -180,6 +182,11 @@ def load_settings(path: Path | None = None) -> Settings:
         if not isinstance(raw["deck_company"], str) or len(raw["deck_company"].strip()) > 40:
             raise _bad("deck_company", f"{raw['deck_company']!r} (40자까지의 글)")
         raw["deck_company"] = raw["deck_company"].strip()
+    if raw.get("dept_inbox_dir"):
+        inbox = Path(str(raw["dept_inbox_dir"]))
+        raw["dept_inbox_dir"] = inbox if inbox.is_absolute() else path.resolve().parent / inbox
+    else:
+        raw.pop("dept_inbox_dir", None)
     if "backup_dir" in raw:
         backup_dir = Path(raw["backup_dir"])
         if not backup_dir.is_absolute():

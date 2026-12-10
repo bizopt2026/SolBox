@@ -12,6 +12,17 @@
     {{ save_bar("/dept-opportunities/list", "가져오기", sticky=false) }}
   </form>
 </section>
+<section class="card stack" id="auto-import">
+  <h2>자동 가져오기 (SAP)</h2>
+  <p class="muted">매주 목요일 SAP 받기 작업이 엑셀을 아래 폴더에 놓으면 솔박스가 1분 안에 가져와요. 손으로 올린 것과 똑같이 맞추고 브리핑도 만들어요.</p>
+  <dl class="props">
+    <dt>받는 폴더</dt><dd><code>{{ auto.folder }}</code>{% if not auto.exists %} <span class="muted">(아직 없어요. SAP 받기 작업을 처음 돌리면 생겨요)</span>{% endif %}</dd>
+    <dt>SAP 받기</dt><dd>{% if auto.sync %}{{ ui.short_datetime(auto.sync.at, today) if auto.sync.at else "" }} {% if auto.sync.ok %}성공{% else %}<span class="error">실패</span>{% endif %}{% if auto.sync.message %} · {{ auto.sync.message }}{% endif %}{% else %}<span class="muted">아직 기록이 없어요</span>{% endif %}</dd>
+    <dt>마지막 자동 가져오기</dt><dd>{% if auto.last %}{{ ui.short_datetime(auto.last.at, today) if auto.last.at else "" }} · {{ auto.last.file }}{% else %}<span class="muted">아직 없어요</span>{% endif %}</dd>
+    {% if auto.waiting %}<dt>기다리는 파일</dt><dd>{{ auto.waiting }}개 (곧 가져와요)</dd>{% endif %}
+  </dl>
+  {% if auto.error %}<p class="error" role="alert">{{ ui.short_datetime(auto.error.at, today) if auto.error.at else "" }} 자동 가져오기 실패 · {{ auto.error.file }}: {{ auto.error.message }} (파일은 받는 폴더의 failed 폴더로 옮겼어요)</p>{% endif %}
+</section>
 <section class="card stack">
   <h2>최근 가져오기</h2>
   {% if imports %}
@@ -21,7 +32,7 @@
     {% for i in imports %}
       <tr>
         <td class="num">{{ ui.short_datetime(i.created_at, today) }}</td>
-        <td class="col-sec">{{ people.get(i.created_by_id, "") or "–" }}</td>
+        <td class="col-sec">{% if i.id in auto_ids %}자동(SAP){% else %}{{ people.get(i.created_by_id, "") or "–" }}{% endif %}</td>
         <td class="col-sec">{{ i.filename }}</td>
         <td class="col-sec">새 {{ i.created }} · 바뀜 {{ i.updated }} · 빠짐 {{ i.removed }} · 건너뜀 {{ i.skipped }}</td>
         <td class="col-sec"><a href="/dept-opportunities?imp={{ i.id }}">브리핑 보기</a></td>

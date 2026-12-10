@@ -17,9 +17,11 @@ from urllib.parse import urlencode
 
 KINDS = {"cnstwk": "공사", "servc": "용역", "thng": "물품"}
 _PATH = {"cnstwk": "Cnstwk", "servc": "Servc", "thng": "Thng"}
-BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfo{kind}PPSSrch"
+# 입찰공고는 2026-11-03 개편된 02 판 (서비스·오퍼레이션 이름 끝에 02; 02 판으로 승인받은 키로 옛 주소를 부르면 코드 30)
+BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfo{kind}PPSSrch02"
 AWARD_URL = "https://apis.data.go.kr/1230000/as/ScsbidInfoService/getScsbidListSttus{kind}PPSSrch"
 ROWS = 100
+BID_WINDOW_DAYS = 7  # 입찰공고 한 번 조회의 달력 날짜 수 상한 (조달청 02 판, 2026-11 공지)
 TIMEOUT_S = 20.0
 MAX_PAGES = 50  # 한 번 조회의 쪽 수 상한 (검색어가 너무 넓을 때 끝없이 돌지 않게)
 
@@ -27,13 +29,18 @@ Opener = Callable[[str, float], bytes]
 
 # 공공데이터포털 오류 코드 → (사람이 읽는 글, 고칠 때까지 다시 해도 소용없는지)
 _CODES = {
+    "01": ("조달청 서버가 잠시 오류를 냈어요. 잠시 뒤 다시 확인해요.", False),
+    "06": ("조회 날짜 형식이 잘못됐어요 (솔박스 문제예요).", False),
+    "07": ("조회 기간이 조달청 한도(7일)를 넘었어요 (솔박스 문제예요).", False),
+    "08": ("조회에 꼭 필요한 값이 빠졌어요 (솔박스 문제예요).", False),
+    "11": ("조회에 꼭 필요한 값이 빠졌어요 (솔박스 문제예요).", False),
     "1": ("조달청 서버 오류예요. 잠시 뒤 다시 확인해요.", False),
     "4": ("조달청 서버가 잠시 응답하지 않아요.", False),
     "10": ("조회 조건이 잘못됐어요 (솔박스 문제일 수 있어요).", False),
     "12": ("이 오픈API 서비스를 찾지 못했어요. 서비스 주소가 바뀌었을 수 있어요.", True),
     "20": ("이 인증키로 쓸 수 없는 서비스예요. 공공데이터포털에서 활용 신청이 승인됐는지 확인해 주세요.", True),
     "22": ("오늘 조회 한도를 넘었어요. 내일 다시 확인해요.", False),
-    "30": ("등록되지 않은 인증키예요. 관리 › 입찰 공고 설정의 인증키를 확인해 주세요.", True),
+    "30": ("조달청이 등록되지 않은 키라고 해요. 인증키를 다시 붙여 넣어 보고, 활용 신청이 승인된 지 1~2시간이 안 됐으면 조금 뒤 \"지금 확인\"을 눌러 주세요.", True),
     "31": ("인증키 사용 기간이 끝났어요. 공공데이터포털에서 연장해 주세요.", True),
     "32": ("이 PC 의 IP 로는 쓸 수 없는 인증키예요.", True),
     "99": ("조달청이 알 수 없는 오류를 돌려줬어요.", False),
@@ -123,11 +130,13 @@ def _call(url: str, opener: Opener, counter: Callable[[int], None] | None) -> tu
         if m:
             raise _code_error(m.group(1)) from None
         raise G2BError("net", "조달청에 연결하지 못했어요 (응답을 읽지 못함).") from None
-    resp = data.get("response", data) if isinstance(data, dict) else {}
+    resp = _envelope(data)
     header = resp.get("header") or {}
     code = str(header.get("resultCode", "")).strip()
+    if code in ("03", "3"):  # NODATA: 맞는 공고가 없다 (오류가 아니다)
+        return [], 0
     if code not in ("00", "0"):
-        raise _code_error(code or "99")
+        raise _code_error(code or "99", str(header.get("resultMsg") or ""))
     body = resp.get("body") or {}
     items = body.get("items")
     if isinstance(items, dict):
@@ -148,7 +157,9 @@ def _http_error(e) -> G2BError:
         text = e.read(20_000).decode("utf-8", errors="replace")
     except Exception:  # noqa: BLE001
         text = ""
-    m = re.search(r"<returnReasonCode>\s*(\d+)\s*</returnReasonCode>", text) or re.search(r'"resultCode"\s*:\s*"?(\d+)', text)
+    # 공공데이터포털 관문은 XML(<returnReasonCode>) 또는 JSON("returnReasonCode": "30") 으로 사유를 싣는다 (2026-12-10 실제 403 응답은 JSON)
+    m = (re.search(r"<returnReasonCode>\s*(\d+)\s*</returnReasonCode>", text)
+         or re.search(r'"returnReasonCode"\s*:\s*"?(\d+)', text) or re.search(r'"resultCode"\s*:\s*"?(\d+)', text))
     if m and m.group(1) not in ("00", "0"):
         return _code_error(m.group(1))
     if e.code in (401, 403):
@@ -156,9 +167,39 @@ def _http_error(e) -> G2BError:
     return G2BError("net", f"조달청에 연결하지 못했어요 (HTTP {e.code}).")
 
 
-def _code_error(code: str) -> G2BError:
-    message, permanent = _CODES.get(code, _CODES["99"])
-    return G2BError(code, message, permanent)
+def _envelope(data) -> dict:
+    """응답 봉투: 보통 {"response": {...}}, 02 판 오류는 HTTP 200 의 {"nkoneps.com.response.ResponseError": {"header": ...}}."""
+    if not isinstance(data, dict):
+        return {}
+    if isinstance(data.get("response"), dict):
+        return data["response"]
+    if "header" in data:
+        return data
+    for v in data.values():
+        if isinstance(v, dict) and "header" in v:
+            return v
+    return data
+
+
+def _code_error(code: str, detail: str = "") -> G2BError:
+    """표에 없는 코드는 조달청이 준 코드와 글을 그대로 붙여 보인다 (고칠 때 무엇인지 알 수 있게)."""
+    if code in _CODES:
+        message, permanent = _CODES[code]
+        return G2BError(code, message, permanent)
+    message, permanent = _CODES["99"]
+    detail = re.sub(r"\s+", " ", detail).strip()[:80]
+    return G2BError(code, f"{message} (코드 {code}{': ' + detail if detail else ''})", permanent)
+
+
+def _windows(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """조달청(입찰공고 02 판·낙찰정보)은 조회 기간이 달력 날짜로 7일(양 끝 포함)을 넘으면 코드 07 이다: 7일씩 나눈다."""
+    out = []
+    cur = begin
+    while cur <= end:
+        stop = min(end, datetime.combine(cur.date() + timedelta(days=BID_WINDOW_DAYS - 1), datetime.max.time()).replace(second=0, microsecond=0))
+        out.append((cur, stop))
+        cur = datetime.combine(stop.date() + timedelta(days=1), datetime.min.time())
+    return out
 
 
 def _pages(base: str, params: dict, opener: Opener, counter, max_calls: int | None = None) -> tuple[list[dict], int, bool]:
@@ -184,10 +225,12 @@ def _common(key: str, keyword: str, begin: datetime, end: datetime) -> dict:
 def list_notices(key: str, kind: str, keyword: str, begin: datetime, end: datetime, min_price: int,
                  opener: Opener = urlopen_bytes, counter: Callable[[int], None] | None = None) -> list[Notice]:
     """게시일이 begin~end 인 `kind` 공고 중 공고명에 keyword 가 든 것 (금액 거름은 조달청 조건 + 저장 쪽에서 다시)."""
-    params = _common(key, keyword, begin, end)
-    if min_price > 0:
-        params["presmptPrceBgn"] = min_price
-    rows, _, _ = _pages(BID_URL.format(kind=_PATH[kind]), params, opener, counter)
+    rows: list[dict] = []
+    for b, e in _windows(begin, end):
+        params = _common(key, keyword, b, e)
+        if min_price > 0:
+            params["presmptPrceBgn"] = min_price
+        rows.extend(_pages(BID_URL.format(kind=_PATH[kind]), params, opener, counter)[0])
     return [Notice(
         no=str(r.get("bidNtceNo") or "").strip(), ord=str(r.get("bidNtceOrd") or "000").strip(), kind=kind,
         title=str(r.get("bidNtceNm") or "").strip(), agency=str(r.get("ntceInsttNm") or "").strip(),
@@ -214,11 +257,14 @@ def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetim
     """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 달부터. (결과, 한도로 멈췄는지)."""
     out: list[Award] = []
     used = 0
-    for start, stop in month_windows(begin, end):
+    # 2026-11 부터 낙찰정보도 한 번 조회가 달력 7일 한도라 달 조각을 다시 7일씩 나눠, 최근 것부터 부른다
+    spans = [w for start, stop in month_windows(begin, end)
+             for w in reversed(_windows(start, stop - timedelta(minutes=1) if stop != end else stop))]
+    for start, stop in spans:
         left = None if max_calls is None else max_calls - used
         if left is not None and left <= 0:
             return out, True
-        params = _common(key, keyword, start, stop - timedelta(minutes=1) if stop != end else stop)
+        params = _common(key, keyword, start, stop)
         rows, calls, cut = _pages(AWARD_URL.format(kind=_PATH[kind]), params, opener, counter, left)
         used += calls
         for r in rows:

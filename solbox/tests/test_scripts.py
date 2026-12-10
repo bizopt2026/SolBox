@@ -6,7 +6,7 @@ SCRIPTS = sorted((Path(__file__).parent.parent / "scripts").glob("*.ps1"))
 
 
 def test_scripts_exist():
-    assert {p.name for p in SCRIPTS} == {"run_server.ps1", "install_autostart.ps1", "open_firewall.ps1"}
+    assert {p.name for p in SCRIPTS} == {"run_server.ps1", "install_autostart.ps1", "open_firewall.ps1", "sap_sync.ps1", "install_sap_sync.ps1"}
 
 
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.name)
@@ -75,3 +75,49 @@ def test_scheduled_task_calls_stop_on_error():
     for call in calls:
         assert "-ErrorAction Stop" in call, call
     assert "Fail-Register $_" in text
+
+
+ROOT = Path(__file__).parent.parent
+
+
+def test_sap_download_vbs_is_ascii_crlf_attr():
+    """cscript 는 BOM 없는 파일을 ANSI 로 읽는다: VBS 는 ASCII 만 (2026-12-10 SAP 자동 받기)."""
+    vbs = (ROOT / "scripts" / "sap_download.vbs").read_bytes()
+    vbs.decode("ascii")
+    text = vbs.decode("ascii")
+    assert "/nzpse0001" in text and "Option Explicit" in text
+    assert 'tmpPath = fso.BuildPath(OUTDIR, "." & fname)' in text  # 다 쓴 뒤에 이름을 바꾼다 (서버는 점 이름을 건너뛴다)
+    assert "*.vbs text eol=crlf" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+def test_sap_config_sample_has_no_secret_and_is_ignored():
+    raw = (ROOT / "scripts" / "sap-config.sample.ini").read_bytes()
+    assert raw.startswith(b"\xff\xfe")  # VBS 가 유니코드(UTF-16)로 읽는다
+    text = raw[2:].decode("utf-16-le")
+    keys = dict(line.split("=", 1) for line in text.splitlines() if line and not line.startswith("#"))
+    assert keys == {"CONN": "CHANGE_ME", "USERID": "CHANGE_ME", "PASSWD": "", "LANGU": "KO"}
+    assert "sap-config.ini" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "*.ini binary" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
+
+
+def test_sap_sync_writes_status_the_server_reads():
+    from app.dept_inbox import STATUS_FILE
+
+    sync = (ROOT / "scripts" / "sap_sync.ps1").read_text(encoding="utf-8-sig")
+    assert f'"{STATUS_FILE}"' in sync
+    assert '"$(Get-Date -Format \'yyyy-MM-dd HH:mm:ss\')|$kind|$one"' in sync
+    assert 'Join-Path $repo "data\\dept_inbox"' in sync  # config 를 비웠을 때 서버의 기본 받는 폴더와 같다
+    assert "ntfy" not in sync  # 바깥 서비스로 보내지 않는다
+
+
+def test_sap_task_is_interactive_and_stops_on_error():
+    import re
+
+    text = (ROOT / "scripts" / "install_sap_sync.ps1").read_text(encoding="utf-8-sig")
+    assert "-LogonType Interactive" in text  # SAP GUI 는 로그온한 바탕화면이 있어야 한다
+    assert '[string]$Day = "Thursday"' in text
+    joined = re.sub(r"`\r?\n", " ", text)
+    calls = re.findall(r"(?m)^[ ]*(?:Un)?[Rr]egister-ScheduledTask -TaskName[^\r\n]*", joined)
+    assert len(calls) == 2
+    for call in calls:
+        assert "-ErrorAction Stop" in call, call

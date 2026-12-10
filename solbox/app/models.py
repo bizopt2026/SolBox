@@ -662,6 +662,25 @@ class Activity(Stamped, Origin, Base):
     contacts: Mapped[list[Contact]] = relationship(secondary=activity_contacts, back_populates="activities", order_by="Contact.id")
 
 
+def activity_light():
+    """활동 기록을 목록·카드로 많이 읽을 때 원문·정리본(긴 글)은 빼고 읽는 질의 옵션 (속도 개선 2026-12-10).
+    빼 둔 칸도 열면 그때 읽히므로(세션이 열려 있는 동안) 동작은 같다. 여러 줄의 정리본이 필요하면 `load_summaries` 로 한 번에 채운다."""
+    from sqlalchemy.orm import defer
+
+    return (defer(Activity.raw_text), defer(Activity.summary_md))
+
+
+def load_summaries(db, activities) -> None:
+    """`activity_light` 로 읽은 활동 기록들의 정리본(`summary_md`)을 질의 한 번으로 채운다 (목록 한 쪽의 요약 줄)."""
+    from sqlalchemy import inspect as sa_inspect, select
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    todo = {a.id: a for a in activities if "summary_md" in sa_inspect(a).unloaded}
+    if todo:
+        for aid, text in db.execute(select(Activity.id, Activity.summary_md).where(Activity.id.in_(list(todo)))):
+            set_committed_value(todo[aid], "summary_md", text)
+
+
 class FollowUp(Base):
     """활동 기록에서 나온 할 일 한 줄. 활동 기록을 지우면 함께 지워진다."""
 

@@ -7,6 +7,7 @@
 {{ list_head("입찰 공고", pg, q, sub=description, setting=(("입찰 공고 설정", "/admin/bids") if is_admin else none)) }}
 <p class="bid-status muted" role="status" data-status="{{ status.kind }}">
 {% if status.kind == "nokey" %}아직 조달청 인증키가 없어 공고를 받지 못해요. 관리자가 인증키를 넣어야 해요.{% if is_admin %} <a href="/admin/bids">입찰 공고 설정</a>{% endif %}
+{% elif status.kind == "running" %}조달청에서 공고를 받는 중이에요. 잠시 뒤 새로고침하면 결과가 보여요.
 {% elif status.kind == "error" %}<b class="bad">마지막 확인 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}{% if is_admin %} <a href="/admin/bids">입찰 공고 설정</a>{% endif %}
 {% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}
 {% else %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
