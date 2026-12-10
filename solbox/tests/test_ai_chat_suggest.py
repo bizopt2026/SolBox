@@ -82,7 +82,7 @@ def test_partner_description_suggestion(user_client, db):
     db.commit()
     _apply(user_client, db, "partner", p, [{"kind": "description", "value": "ESS 시공 실적 보유"}])
     assert db.get(Partner, p.id).description == "소개\nESS 시공 실적 보유"
-    assert [k for k in cowork.TARGETS["partner"].kinds] == ["memo", "description"]
+    assert [k for k in cowork.TARGETS["partner"].kinds] == ["memo", "description", "web"]
 
 
 def test_suggestion_text_shows_before_to_after(db):

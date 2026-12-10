@@ -591,6 +591,8 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .chat-msg.assistant { align-self: flex-start; border-bottom-left-radius: 4px; }
 .chat-who { display: block; margin-bottom: 2px; font-size: var(--fs-small); color: var(--ink-3); }
 .chat-msg.user .chat-who { color: var(--brand-ink); opacity: .8; }
+.chat-msg.web { align-self: flex-start; background: var(--brand-wash); border-color: var(--brand-wash-line); border-bottom-left-radius: 4px; }  /* 웹 조사 메모: AI 답과 다른 배경 */
+.web-sources { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-small); }
 .chat-msg.old { opacity: .55; }
 .chat-msg.live { border-style: dashed; background: var(--surface); }
 .chat-msg.live.failed { border-style: solid; border-color: var(--bad-line); background: var(--bad-soft); }

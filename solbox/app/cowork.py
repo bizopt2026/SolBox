@@ -28,7 +28,7 @@ FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
-                     "tags": "태그", "field": "분야", "stage": "단계"}
+                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것"}
 REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
 
 
@@ -120,13 +120,15 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef
     return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts)
 
 
-# 받을 수 있는 제안 종류: 사업 방향은 제안 없음(합의 내용은 사람만 고친다)
+# 받을 수 있는 제안 종류: 사업 방향은 기록을 고치는 제안 없음(합의 내용은 사람만 고친다).
+# `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
+WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
-    "strategy": _record_target("strategy", Strategy, (), _strategy_facts),
-    "initiative": _record_target("initiative", Initiative, ("status", "due", "progress"), _initiative_facts),
-    "solution": _record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage"), _solution_facts),
-    "partner": _record_target("partner", Partner, ("memo", "description"), _partner_facts),
-    "opportunity": _record_target("opportunity", Opportunity, ("next_step",), _opportunity_facts),
+    "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
+    "initiative": _record_target("initiative", Initiative, ("status", "due", "progress", WEB_KIND), _initiative_facts),
+    "solution": _record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts),
+    "partner": _record_target("partner", Partner, ("memo", "description", WEB_KIND), _partner_facts),
+    "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
 
@@ -427,12 +429,12 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
             continue
         if kind == "field" and _active_field(current, value) is None:
             continue
-        if current is not None and _same_as_now(current, kind, value, due):
+        if kind != WEB_KIND and current is not None and _same_as_now(current, kind, value, due):
             continue
         evidence = " ".join(str(item.get("evidence") or "").split())[:300]
         ev = _norm(evidence)
         long_enough = len(ev) >= MIN_EVIDENCE
-        verified = long_enough and ev in src
+        verified = kind != WEB_KIND and long_enough and ev in src
         entry = {"id": len(out) + 1, "kind": kind, "value": value, "due": due if kind == "next_step" else None}
         if kind in REPLACE_KINDS:
             entry["before"] = _before(current, kind)
@@ -541,6 +543,8 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
 def apply(db: Session, target, s: dict, user: User | None = None) -> None:
     """제안 하나를 대상에 반영한다 (커밋하지 않는다). 칸 이력은 guards 가 남긴다."""
     kind, value = s["kind"], s["value"]
+    if kind == WEB_KIND:  # 웹에서 찾아볼 질문: 기록에 반영하는 것이 아니라 [찾아보기]로 웹 조사를 돌린다
+        raise SuggestionError(kind)
     if isinstance(target, Initiative):
         if kind == "status":
             target.status = value

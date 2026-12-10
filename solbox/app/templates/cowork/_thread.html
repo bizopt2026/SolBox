@@ -7,18 +7,29 @@
     {% if can_delete_thread(thread) %} · {{ confirm_link("/cowork/threads/" ~ thread.id ~ "/delete", label="대화 지우기", cls="small ghost danger", ask="이 대화를 지울까요?") }}{% endif %}</p>
   <div class="chat-list chat-scroll" data-chat-scroll>
   {% for m in thread.messages %}
-    <div class="chat-msg {{ m.role }}"><span class="chat-who">{% if m.role == "user" %}{{ (m.user.name or m.user.username) if m.user else "팀원" }}{% if (m.sources or [])|selectattr("kind", "equalto", "web_request")|list %} · 웹 조사 요청{% endif %}{% elif m.role == "web" %}웹 조사 메모{% else %}AI{% endif %}{% if m.created_at %} · {{ kdatetime(m.created_at) }}{% endif %}</span>{% if m.role == "user" %}{{ m.content }}{% else %}<div class="md">{{ m.content | md }}</div>{% endif %}
+    <div class="chat-msg {{ m.role }}{{ ' web-memo' if m.role == 'web' }}"><span class="chat-who">{% if m.role == "user" %}{{ (m.user.name or m.user.username) if m.user else "팀원" }}{% if (m.sources or [])|selectattr("kind", "equalto", "web_request")|list %} · 웹 조사 요청{% endif %}{% elif m.role == "web" %}웹 조사 메모{% else %}AI{% endif %}{% if m.created_at %} · {{ kdatetime(m.created_at) }}{% endif %}</span>{% if m.role == "user" %}{{ m.content }}{% else %}<div class="md">{{ m.content | md }}</div>{% endif %}
+    {% if m.role == "web" and m.sources %}
+      <ul class="web-sources" aria-label="출처">
+      {% for src in m.sources if src.url and src.url.startswith(("http://", "https://")) %}
+        <li>{% if src.opened %}<a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title or src.url }}</a>{% else %}<a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title or src.url }}</a> <span class="muted small">({{ web_unopened_label }})</span>{% endif %}</li>
+      {% endfor %}
+      </ul>
+    {% endif %}
     {% if m.suggestions %}
       <ul class="cowork-suggest">
       {% for s in m.suggestions %}
         <li data-state="{{ s.state }}"><b>{{ cowork_suggestion_text(s) }}</b>
-          {% if s.evidence %}<small class="muted block">근거: “{{ s.evidence }}”{% if s.from_chat %} · <span class="muted">{{ cowork_from_chat }}</span>{% elif not s.verified %} · <span class="warn">{{ cowork_no_evidence }}</span>{% endif %}</small>{% endif %}
+          {% if s.evidence and s.kind != "web" %}<small class="muted block">근거: “{{ s.evidence }}”{% if s.from_chat %} · <span class="muted">{{ cowork_from_chat }}</span>{% elif not s.verified %} · <span class="warn">{{ cowork_no_evidence }}</span>{% endif %}</small>{% endif %}
           {% if s.state == "pending" %}
           <span class="row">
+            {% if s.kind == "web" %}
+            <form method="post" action="/cowork/threads/{{ thread.id }}/messages/{{ m.id }}/suggestions/{{ s.id }}/search"><button type="submit" class="small primary"{{ ai_attrs(aig, "cowork-ai-note") }}>찾아보기</button></form>
+            {% else %}
             <form method="post" action="/cowork/threads/{{ thread.id }}/messages/{{ m.id }}/suggestions/{{ s.id }}/apply">{{ rev_fields(cw.target) }}<button type="submit" class="small primary">반영</button></form>
+            {% endif %}
             <form method="post" action="/cowork/threads/{{ thread.id }}/messages/{{ m.id }}/suggestions/{{ s.id }}/dismiss"><button type="submit" class="small ghost">무시</button></form>
           </span>
-          {% else %}<span class="badge tone-{{ 'ok' if s.state == 'applied' else 'slate' }}">{{ ont.COWORK_SUGGESTION_STATES.get(s.state, s.state) }}</span>{% endif %}
+          {% else %}<span class="badge tone-{{ 'ok' if s.state == 'applied' else 'slate' }}">{{ "찾아봄" if s.kind == "web" and s.state == "applied" else ont.COWORK_SUGGESTION_STATES.get(s.state, s.state) }}</span>{% endif %}
         </li>
       {% endfor %}
       </ul>
@@ -34,6 +45,7 @@
   <label class="sr-only" for="cowork-message">메시지</label>
   <textarea id="cowork-message" name="message" rows="2" required placeholder="{{ '이어서 물어보세요' if thread is not none else '무엇을 함께 할까요? (새 대화)' }}"{% if busy %} disabled{% endif %}>{% if cowork_text is defined and cowork_text %}{{ cowork_text }}{% endif %}</textarea>
   <button type="submit" class="primary"{% if busy %} disabled{% endif %}{{ ai_attrs(aig, "cowork-ai-note") }}>보내기</button>
+  <button type="submit" class="ghost" formaction="{{ ('/cowork/threads/' ~ thread.id ~ '/web') if thread is not none else ('/cowork/' ~ cw.code ~ '/' ~ cw.target.id ~ '/threads/web') }}"{% if busy %} disabled{% endif %}{{ ai_attrs(aig, "cowork-ai-note") }} title="이 글을 웹에서 찾아 근거와 함께 메모로 남겨요">웹에서 찾기</button>
   {% if busy %}<p class="composer-note muted">답이 끝나면 이어서 물을 수 있어요.</p>{% endif %}
 </form>
 {% if thread is none and cw.starters %}

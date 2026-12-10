@@ -578,6 +578,9 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["cowork_panel"] = lambda code, obj, chosen=None, item="": cowork_rules.panel(object_session(obj), code, obj, chosen, item)
     app.state.templates.env.globals["cowork_suggestion_text"] = cowork_rules.suggestion_text
     app.state.templates.env.globals["cowork_no_evidence"] = cowork_rules.NOT_FOUND_EVIDENCE
+    from app.research import UNOPENED_LABEL
+
+    app.state.templates.env.globals["web_unopened_label"] = UNOPENED_LABEL  # 웹 조사 메모의 열지 못한 출처 표시 (리서치와 같은 말)
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 

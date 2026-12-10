@@ -134,6 +134,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "cowork_decided": ("warn", "이미 반영했거나 무시한 제안이에요."),
     "cowork_stale": ("warn", "그 사이 이 기록이 바뀌어 반영하지 않았어요. 지금 값을 확인한 뒤 다시 반영해 주세요."),
     "cowork_pick_initiative": ("warn", "옮길 과제를 골라 주세요."),
+    "cowork_web_started": ("ok", "웹 조사를 시작했어요. 끝나면 이 대화에 메모가 쌓이고 AI가 이어서 답해요."),
     "cowork_web_busy": ("warn", "앞의 웹 조사가 끝나면 다시 눌러 주세요."),
     "cowork_moved": ("ok", "대화를 과제로 옮겼어요. 처음 기록은 과제의 연결에 더했어요."),
     # 정렬 점검 (AI 코워크 ③)

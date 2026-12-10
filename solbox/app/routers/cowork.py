@@ -87,6 +87,30 @@ def new_thread(
     return once.done(RedirectResponse(_thread_url(thread), status_code=303))
 
 
+@router.post("/{code}/{target_id}/threads/web", dependencies=[Depends(require_ai_on)])
+@keeps_text(_new_ai_off)
+def new_web_thread(
+    code: str, target_id: int, request: Request, message: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
+):
+    """새 대화를 웹 질문으로 시작: 첫 메시지가 웹 조사 요청이 된다."""
+    obj = _target_or_404(db, code, target_id)
+    text = message.strip()
+    if problem := _problem(text):
+        return page(request, db, user, code, obj, 400, cowork_text=text, cowork_error=problem, cowork_thread="new")
+    thread = AIThread(target_type=code, target_id=obj.id, title=cowork.thread_title(text), created_by_id=user.id)
+    db.add(thread)
+    db.flush()
+    try:
+        job = cowork.start_web_job(db, thread, user, text)
+    except cowork.WebBusy:
+        db.rollback()
+        return notices.redirect(cowork.home_url(code, obj.id), "cowork_web_busy")  # 쓴 글은 새 대화 화면에서 다시 쓴다 (대화는 만들지 않았다)
+    if job is None:
+        raise HTTPException(status_code=409, detail=cowork.BUSY)
+    return once.done(RedirectResponse(_thread_url(thread), status_code=303))
+
+
 def _thread_ai_off(request: Request, exc):
     text = exc.first("message").strip()
     if not text:
@@ -120,6 +144,28 @@ def send(thread_id: int, request: Request, message: str = Form(""), user: User =
     code, url = t.target_type, _thread_url(t)
     if cowork.start_job(db, t, user, rows=[AIMessage(thread_id=t.id, role="user", content=text, user_id=user.id)]) is None:
         return page(request, db, user, code, obj, 409, cowork_error=cowork.BUSY, **extra)
+    return RedirectResponse(url, status_code=303)
+
+
+@router.post("/threads/{thread_id}/web", dependencies=[Depends(require_ai_on)])
+@keeps_text(_thread_ai_off)
+def web_search(thread_id: int, request: Request, message: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """[웹에서 찾기]: 입력칸의 글을 웹 조사 질문으로 보낸다 (사람 메시지와 작업을 한 번에)."""
+    t, obj = _thread_and_target(db, thread_id)
+    text = message.strip()
+    extra = dict(item=t.target_item, cowork_text=text, cowork_thread=str(t.id))
+    if problem := _problem(text):
+        return page(request, db, user, t.target_type, obj, 400, cowork_error=problem, **extra)
+    if cowork.is_busy(t):
+        return page(request, db, user, t.target_type, obj, 409, cowork_error=cowork.BUSY, **extra)
+    url = _thread_url(t)
+    try:
+        job = cowork.start_web_job(db, t, user, text)
+    except cowork.WebBusy:
+        db.rollback()
+        return notices.redirect(url, "cowork_web_busy")
+    if job is None:
+        return page(request, db, user, t.target_type, obj, 409, cowork_error=cowork.BUSY, **extra)
     return RedirectResponse(url, status_code=303)
 
 
@@ -204,6 +250,32 @@ def apply_suggestion(
     if code == "opportunity":
         resync_objects(db, mirror, [obj.customer, obj.bm])
     return notices.redirect(url, "cowork_applied")
+
+
+@router.post("/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search", dependencies=[Depends(require_ai_on)])
+def search_suggestion(
+    thread_id: int, message_id: int, sid: int, back: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+):
+    """`web` 제안의 [찾아보기]: 제안 값을 질문으로 웹 조사를 넣고 제안을 "찾아봄"(applied)으로. 둘은 한 트랜잭션이라,
+    앞의 웹 조사가 있거나 이 대화가 바쁘면 둘 다 되돌려 제안은 반영 대기로 남는다."""
+    t, obj, m, s = _decide(db, thread_id, message_id, sid)
+    url = back_target(back, _thread_url(t))
+    if s.get("kind") != cowork.WEB_KIND:
+        db.rollback()
+        return notices.redirect(url, "cowork_not_applicable")
+    if cowork.decide(m, sid, "applied", user) is None:
+        db.rollback()
+        return notices.redirect(url, "cowork_decided")
+    try:
+        job = cowork.start_web_job(db, t, user, s["value"])
+    except cowork.WebBusy:
+        db.rollback()
+        return notices.redirect(url, "cowork_web_busy")
+    if job is None:
+        db.rollback()
+        return notices.redirect(url, "busy")
+    return notices.redirect(url, "cowork_web_started")
 
 
 @router.post("/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/dismiss")
