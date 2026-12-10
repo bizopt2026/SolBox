@@ -101,7 +101,7 @@ def test_opportunity_next_step_suggestion(user_client, db):
                   suggestions=cowork.clean_suggestions([{"kind": "next_step", "value": "견적 보내기", "due": "2026-12-01", "evidence": ""}], "opportunity", ""))
     db.add(m)
     db.commit()
-    page = user_client.get(f"/opportunities/{o.id}?thread={t.id}").text
+    page = user_client.get(f"/ai/opportunity/{o.id}?thread={t.id}").text
     assert 'id="cowork"' in page and "다음 할 일: 견적 보내기 (2026-12-01)" in page
     user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/apply")
     db.expire_all()
@@ -138,7 +138,7 @@ def test_move_thread_to_initiative_and_delete(user_client, db):
     t = AIThread(target_type="solution", target_id=sol.id, title="솔루션 평가", created_by_id=kim.id)
     db.add(t)
     db.commit()
-    page = user_client.get(f"/solutions/{sol.id}?thread={t.id}").text
+    page = user_client.get(f"/ai/solution/{sol.id}?thread={t.id}").text
     assert "이 대화를 과제로 옮기기" in page and "실증 추진" in page
     r = user_client.post(f"/cowork/threads/{t.id}/move", data={"initiative_id": str(item.id)}, follow_redirects=False)
     assert "cowork_moved" in nloc(r) and nloc(r).startswith(f"/initiatives/{item.id}?thread={t.id}")
@@ -260,7 +260,7 @@ def test_job_finishing_after_move_attaches_no_suggestions(app, user_client, db, 
     db.add_all([c, o, item])
     db.commit()
     fake_claude.set(mode="stream", chunks=["답", "\n<<<SUGGEST\n", json.dumps([{"kind": "next_step", "value": "견적"}]), "\nSUGGEST>>>"])
-    user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q", "_tok": _tok(user_client, f"/opportunities/{o.id}")})
+    user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q", "_tok": _tok(user_client, f"/ai/opportunity/{o.id}?thread=new")})
     t = db.scalars(select(AIThread)).one()
     user_client.post(f"/cowork/threads/{t.id}/move", data={"initiative_id": str(item.id)})
     _run(app, settings)

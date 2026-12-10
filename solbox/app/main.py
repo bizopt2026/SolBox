@@ -575,7 +575,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["error_field"] = ui.error_field
     from app import cowork as cowork_rules  # AI 동료 칸 (AI 코워크 ②): 상세 화면이 대화 칸을 그릴 때 그 화면의 DB 세션으로 읽는다
 
-    app.state.templates.env.globals["cowork_panel"] = lambda code, obj, chosen=None: cowork_rules.panel(object_session(obj), code, obj, chosen)
+    app.state.templates.env.globals["cowork_panel"] = lambda code, obj, chosen=None, item="": cowork_rules.panel(object_session(obj), code, obj, chosen, item)
     app.state.templates.env.globals["cowork_suggestion_text"] = cowork_rules.suggestion_text
     app.state.templates.env.globals["cowork_no_evidence"] = cowork_rules.NOT_FOUND_EVIDENCE
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
@@ -598,7 +598,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
@@ -628,6 +628,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(cowork.router)
     app.include_router(alignment_router.router)
     app.include_router(ai_inbox_router.router)
+    app.include_router(ai_chat.router)  # AI 대화 전용 화면 /ai/{대상}/{번호} (2026-12-10)
     app.include_router(projects.router)
     app.include_router(projects.legacy_router)
     app.include_router(solutions.router)

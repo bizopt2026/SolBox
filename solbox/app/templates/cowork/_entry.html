@@ -1,0 +1,11 @@
+{# 상세 화면의 AI 대화 입구 카드 (AI 대화 넓히기 2026-12-10): 최근 대화 5개·반영 대기 수·"+ 새 대화"·"AI와 대화". 대화는 전용 화면(/ai/…)에서 한다.
+   값: cw_code, cw_obj. 공간(사업 방향·과제)은 이 카드 대신 cowork/_panel.html 을 펼쳐 둔다. #}
+{% set cw = cowork_panel(cw_code, cw_obj) %}
+<section class="card stack cowork-entry" id="cowork" aria-labelledby="h-cowork">
+  <header class="card-head"><h2 id="h-cowork">AI 대화{% if cw.threads %} <span class="count">대화 {{ cw.threads | length }}</span>{% endif %}</h2></header>
+  {% if cw.pending %}<p><a class="badge tone-brand" href="{{ cw.chat_url }}">반영 대기 {{ cw.pending }}</a></p>{% endif %}
+  {% if cw.threads %}
+  <ul class="cowork-entry-list">{% for t in cw.threads[:5] %}<li><a href="{{ cw.chat_url }}?thread={{ t.id }}" title="{{ t.title }}">{{ t.title or "(제목 없음)" }}</a> <small class="muted">{{ kdatetime(t.updated_at) }}</small></li>{% endfor %}</ul>
+  {% else %}<p class="muted">이 기록을 두고 AI와 나눈 대화가 아직 없어요. 대화는 팀 모두가 봐요.</p>{% endif %}
+  <p class="row"><a class="button small primary" href="{{ cw.chat_url }}">AI와 대화</a> <a class="button small" href="{{ cw.chat_url }}?thread=new">+ 새 대화</a></p>
+</section>

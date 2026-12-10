@@ -37,19 +37,15 @@ def _thread_url(t: AIThread) -> str:
     return cowork.thread_home(t)
 
 
-def page(request: Request, db: Session, user: User, code: str, obj, status_code: int, **extra):
-    """대상의 상세 화면을 대화 칸 값(쓴 글·오류)과 함께 다시 그린다."""
-    from app.routers import initiatives, opportunities, partners, solutions, strategies
+def page(request: Request, db: Session, user: User, code: str, obj, status_code: int, item: str = "", **extra):
+    """대화 칸 값(쓴 글·오류)과 함께 다시 그린다: 공간(사업 방향·과제)은 상세 화면, 그 밖은 전용 대화 화면."""
+    from app.routers import ai_chat, initiatives, strategies
 
     if code == "strategy":
         return strategies._detail_page(request, db, user, obj, status_code=status_code, **extra)
     if code == "initiative":
         return initiatives._detail_page(request, db, user, obj, status_code=status_code, **extra)
-    if code == "solution":
-        return solutions.detail_page(request, db, user, obj, status_code=status_code, **extra)
-    if code == "partner":
-        return partners._detail_page(request, db, user, obj, status_code=status_code, **extra)
-    return opportunities._detail_page(request, db, user, obj, status_code=status_code, **extra)
+    return ai_chat.chat_page(request, db, user, code, obj, status_code=status_code, item=item, **extra)
 
 
 def _problem(text: str) -> str | None:
@@ -100,7 +96,7 @@ def _thread_ai_off(request: Request, exc):
         obj = cowork.get_target(db, t.target_type, t.target_id, t.target_item) if t is not None else None
         if obj is None:
             return None
-        return page(request, db, request.state.user, t.target_type, obj, 409, cowork_text=text, cowork_thread=str(t.id))
+        return page(request, db, request.state.user, t.target_type, obj, 409, t.target_item, cowork_text=text, cowork_thread=str(t.id))
 
 
 def _thread_and_target(db: Session, thread_id: int):
@@ -116,7 +112,7 @@ def _thread_and_target(db: Session, thread_id: int):
 def send(thread_id: int, request: Request, message: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
     t, obj = _thread_and_target(db, thread_id)
     text = message.strip()
-    extra = dict(cowork_text=text, cowork_thread=str(t.id))
+    extra = dict(item=t.target_item, cowork_text=text, cowork_thread=str(t.id))
     if problem := _problem(text):
         return page(request, db, user, t.target_type, obj, 400, cowork_error=problem, **extra)
     if cowork.is_busy(t):

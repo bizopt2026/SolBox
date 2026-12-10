@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import detail_head, ai_note %}
+{# AI 대화 전용 화면 (AI 대화 넓히기 2026-12-10, routers/ai_chat.py). 왼쪽 대화 목록 → 가운데 대화(cowork/_thread.html) → 오른쪽 이 기록(_context.html).
+   좁은 화면에서는 대화 목록이 위쪽 칩 줄, 맥락 카드는 아래로. 보내기·반영·지우기 POST 는 /cowork/… 그대로이고 돌아올 곳만 이 화면이다. #}
+{% block title %}{{ name }} · AI 대화{% endblock %}
+{% block content %}
+{% set aig = ai_gate() %}
+{{ detail_head("“" ~ name ~ "” AI 대화", back, cw_obj, false, crumbs=ui.crumbs(cw_code, name, back, "AI 대화"), edit=false, primary=("기록으로 돌아가기", back)) }}
+<div class="chatgrid">
+  <nav class="cowork-threads chat-threads" aria-label="대화 목록">
+    <a class="chip{{ ' on' if cw.new }}" href="{{ cw.chat_url }}?thread=new"{% if cw.new %} aria-current="true"{% endif %}>+ 새 대화</a>
+    {% for t in cw.threads %}<a class="chip{{ ' on' if not cw.new and cw.thread and cw.thread.id == t.id }}" href="{{ cw.chat_url }}?thread={{ t.id }}"{% if not cw.new and cw.thread and cw.thread.id == t.id %} aria-current="true"{% endif %} title="{{ t.title }}">{{ t.title or "(제목 없음)" }}</a>{% endfor %}
+  </nav>
+  <section class="card cowork chat-main" id="cowork" aria-labelledby="h-cowork">
+    <h2 id="h-cowork" class="sr-only">대화</h2>
+    <p class="muted help">이 기록의 지금 상태{% if cw_code in ont.COWORK_SPACES %}·지침·올린 자료{% endif %}와 팀이 합의한 사업 방향을 AI가 함께 읽고 답해요. 대화는 팀 모두가 봐요. AI가 기록을 바꾸자고 하면 [반영]을 눌러야 바뀌어요.</p>
+    {{ ai_note(aig, id="cowork-ai-note") }}
+    {% set thread = none if cw.new else cw.thread %}
+    {% include "cowork/_thread.html" %}
+  </section>
+  <aside class="chat-aside" aria-label="이 기록">
+    {% include "cowork/_context.html" %}
+  </aside>
+</div>
+{% endblock %}
