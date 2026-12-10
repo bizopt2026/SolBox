@@ -90,6 +90,24 @@ def test_apply_counts(db, tmp_path):
     assert (imp3.created, imp3.updated, imp3.removed) == (0, 0, 0)
 
 
+def test_updated_counts_only_tracked_fields(db, tmp_path):
+    """"바뀜" 은 금액·상태(묶음)·예상수주일이 바뀐 건만 센다. 다른 원본 칸은 값만 맞춘다."""
+    t0 = datetime(2026, 12, 1, 9, 0)
+    apply_import(db, _parsed(tmp_path, "1.xlsx", [row("A"), row("B"), row("C"), row("D")]), filename="1.xlsx", user_id=None, now=t0)
+    db.commit()
+    rows2 = [
+        row("A", **{"최종변경일": date(2026, 12, 9), "비고": "새 비고", "영업진척도": 70, "담당자": "김"}),  # 안 셈
+        row("B", amount=2000),
+        row("C", status="수주완료"),
+        row("D", **{"예상수주일": date(2026, 6, 1)}),
+    ]
+    imp = apply_import(db, _parsed(tmp_path, "2.xlsx", rows2), filename="2.xlsx", user_id=None, now=t0 + timedelta(days=7))
+    db.commit()
+    assert imp.updated == 3 and len(imp.changes) == 3
+    a = db.scalar(select(DeptOpportunity).where(DeptOpportunity.code == "A"))
+    assert (a.remark, a.progress, a.owner, a.source_updated) == ("새 비고", 70, "김", date(2026, 12, 9))  # 값은 맞췄다
+
+
 def test_reimport_keeps_human_fields(db, tmp_path):
     t0 = datetime(2026, 12, 1, 9, 0)
     apply_import(db, _parsed(tmp_path, "1.xlsx", [row("A", name="옛")]), filename="1.xlsx", user_id=None, now=t0)
