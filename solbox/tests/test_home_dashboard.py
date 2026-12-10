@@ -88,7 +88,7 @@ def test_home_query_count_is_bounded(app, user_client, db, world):
         db.add(Intake(note=f"B{i}", status="ready", created_by_id=kim.id))
     db.commit()
     large = _count_queries(app, lambda: user_client.get("/"))
-    assert large <= small + 4 and large <= 31, (small, large)  # 31: 새 입찰 공고 수 한 번 (2026-12-10, 기록 수와 무관)  # 조건부 질의(묶음 파일 수 등)만 더해지고 기록 수와는 무관
+    assert large <= small + 4 and large <= 32, (small, large)  # 31: 새 입찰 공고 수 한 번, 32: 관심 발주계획 공고 수 한 번 (2026-12-10, 기록 수와 무관)  # 조건부 질의(묶음 파일 수 등)만 더해지고 기록 수와는 무관
 
 
 def test_home_empty_database_renders_intentionally(user_client):

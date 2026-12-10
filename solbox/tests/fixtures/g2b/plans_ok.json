@@ -1,0 +1,65 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": [
+    {
+     "orderPlanUntyNo": "3-001-2027-1234567-000001",
+     "bsnsDivNm": "공사",
+     "bizNm": "○○시 스마트 가로등 전기공사",
+     "orderInsttNm": "○○시",
+     "deptNm": "도로과",
+     "ofclNm": "김담당",
+     "telNo": "031-111-2222",
+     "orderYear": "2027",
+     "orderMnth": "03",
+     "sumOrderAmt": "3250000000",
+     "cntrctMthdNm": "일반경쟁",
+     "bidNtceNoList": "",
+     "ntceNticeYn": "N",
+     "nticeDt": "2026-12-08 10:00:00",
+     "chgDt": ""
+    },
+    {
+     "orderPlanUntyNo": "3-001-2026-7654321-000002",
+     "bsnsDivNm": "공사",
+     "bizNm": "△△공사 통신망 고도화",
+     "orderInsttNm": "△△공사",
+     "deptNm": "정보팀",
+     "ofclNm": "",
+     "telNo": "",
+     "orderYear": "2026",
+     "orderMnth": "12",
+     "sumOrderAmt": "1500000000",
+     "cntrctMthdNm": "제한경쟁",
+     "bidNtceNoList": "R26BK00000001,R26BK00000099",
+     "ntceNticeYn": "Y",
+     "nticeDt": "2026-12-07 09:00:00",
+     "chgDt": "2026-12-09 09:00:00"
+    },
+    {
+     "orderPlanUntyNo": "3-001-2027-1111111-000003",
+     "bizNm": "□□ 청사 냉난방 공사",
+     "orderInsttNm": "□□시",
+     "orderYear": "2027",
+     "orderMnth": "01",
+     "sumOrderAmt": "5000000000"
+    },
+    {
+     "orderPlanUntyNo": "3-001-2027-2222222-000004",
+     "bizNm": "◇◇ 소규모 전기 보수",
+     "orderInsttNm": "◇◇군",
+     "orderYear": "2027",
+     "orderMnth": "02",
+     "sumOrderAmt": "300000000"
+    }
+   ],
+   "totalCount": 4,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}

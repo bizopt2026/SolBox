@@ -24,6 +24,7 @@
         {% if n.opens_at %}<dt>개찰</dt><dd>{{ time_tag(n.opens_at, clock=true) }}</dd>{% endif %}
         {% for label, value in raw_rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
         <dt>걸린 검색어</dt><dd>{{ n.keyword }}</dd>
+        {% for p in plans %}<dt>{{ "발주계획" if loop.first else "" }}</dt><dd><a href="/bid-plans/{{ p.id }}">{{ p.title }}</a>{% if when_text(p) %} <span class="muted">({{ when_text(p) }} 계획{% if p.amount is not none %}, {{ eok(p.amount) }}{% endif %})</span>{% endif %}</dd>{% endfor %}
       </dl>
     </section>
     {% if n.result or opened %}
