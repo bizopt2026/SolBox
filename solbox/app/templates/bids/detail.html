@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, breadcrumb, rev_fields, form_error, time_tag, none_dash %}
+{% block title %}{{ n.title }}{% endblock %}
+{# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾는다) #}
+{% block content %}
+{% set on = mark and mark.starred %}
+{% call page_header(n.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
+  <form method="post" action="/bids/{{ n.id }}/star" class="inline"><input type="hidden" name="next" value="/bids/{{ n.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
+  {% if n.url %}<a class="button primary" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
+{% endcall %}
+<div class="dgrid">
+  <div class="dmain">
+    <section class="card stack" aria-labelledby="h-bid">
+      <div class="card-head"><h2 id="h-bid">공고 정보</h2></div>
+      <dl class="props">
+        <dt>공고번호</dt><dd>{{ n.no }}-{{ n.ord }}</dd>
+        <dt>종류</dt><dd>{{ kinds.get(n.kind, n.kind) }}</dd>
+        <dt>추정가격</dt><dd>{% if n.est_price is not none %}{{ eok(n.est_price) }} <span class="muted">({{ "{:,}".format(n.est_price) }}원, 부가세 제외)</span>{% else %}{{ none_dash() }}{% endif %}</dd>
+        {% if n.budget is not none %}<dt>배정예산</dt><dd>{{ eok(n.budget) }} <span class="muted">({{ "{:,}".format(n.budget) }}원)</span></dd>{% endif %}
+        <dt>공고기관</dt><dd>{{ n.agency or none_dash() }}</dd>
+        <dt>수요기관</dt><dd>{{ n.demand_agency or none_dash() }}</dd>
+        <dt>게시</dt><dd>{{ time_tag(n.posted_at, clock=true) }}</dd>
+        <dt>마감</dt><dd>{{ time_tag(n.closes_at, clock=true) }}</dd>
+        {% if n.opens_at %}<dt>개찰</dt><dd>{{ time_tag(n.opens_at, clock=true) }}</dd>{% endif %}
+        {% for label, value in raw_rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+        <dt>걸린 검색어</dt><dd>{{ n.keyword }}</dd>
+      </dl>
+    </section>
+    <section class="card stack" aria-labelledby="h-memo">
+      <div class="card-head"><h2 id="h-memo">내 메모</h2><span class="muted">나만 봐요</span></div>
+      <form method="post" action="/bids/{{ n.id }}/memo" class="stack">
+        {{ rev_fields(mark, conflict, "/bids/" ~ n.id) }}
+        {{ form_error(error) }}
+        <label class="sr-only" for="f-memo">메모</label>
+        <textarea id="f-memo" name="memo" rows="4" maxlength="{{ memo_max }}" placeholder="같이 볼 업체, 확인할 점 …">{{ memo }}</textarea>
+        <div class="row"><button type="submit" class="primary">메모 저장</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="daside" aria-label="파트너 후보">
+    {% include "bids/_candidates.html" %}
+  </aside>
+</div>
+{% endblock %}

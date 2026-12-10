@@ -1,0 +1,14 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": "",
+   "totalCount": 0,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}

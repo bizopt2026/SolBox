@@ -1,0 +1,51 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": [
+    {
+     "bidNtceNo": "R25BK00000000",
+     "bidNtceOrd": "000",
+     "bidNtceNm": "△△구 보안등 교체 전기공사",
+     "bidwinnrNm": "가나전기(주)",
+     "bidwinnrBizno": "1234567890",
+     "sucsfbidAmt": "1200000000",
+     "fnlSucsfDate": "2026-11-20"
+    },
+    {
+     "bidNtceNo": "R25BK00000001",
+     "bidNtceOrd": "000",
+     "bidNtceNm": "□□도 CCTV 통신망 공사",
+     "bidwinnrNm": "다라통신",
+     "bidwinnrBizno": "2345678901",
+     "sucsfbidAmt": "5000000000",
+     "fnlSucsfDate": "2026-10-02"
+    },
+    {
+     "bidNtceNo": "R25BK00000002",
+     "bidNtceOrd": "000",
+     "bidNtceNm": "◇◇시 변전설비 전기공사",
+     "bidwinnrNm": "가나전기(주)",
+     "bidwinnrBizno": "1234567890",
+     "sucsfbidAmt": "4800000000",
+     "fnlSucsfDate": "2026-09-15"
+    },
+    {
+     "bidNtceNo": "R25BK00000003",
+     "bidNtceOrd": "000",
+     "bidNtceNm": "◇◇시 청사 냉난방 공사",
+     "bidwinnrNm": "마바설비",
+     "bidwinnrBizno": "3456789012",
+     "sucsfbidAmt": "3000000000",
+     "fnlSucsfDate": "2026-09-01"
+    }
+   ],
+   "totalCount": 4,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}

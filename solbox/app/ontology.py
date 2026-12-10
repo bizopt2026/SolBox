@@ -938,7 +938,7 @@ class NavItem(NamedTuple):
     path: str  # 주소에서 앞 조각 ("" 은 홈, 관리는 "admin/users")
     label: str
     group: str
-    badge: str | None = None  # 이름 옆 배지 종류 ("ready": 확인 대기 수)
+    badge: str | None = None  # 이름 옆 배지 종류 ("ready": 확인 대기 수, "bids": 새 입찰 공고 수)
 
     @property
     def href(self) -> str:
@@ -971,13 +971,14 @@ NAV_ITEMS = (
     _type_nav_item("customer_need"),
     # 본부 영업기회(파이프라인)는 영업 › 영업기회의 "본부 영업기회" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
+    NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10, 사용자 결정: 소스 묶음)
     _type_nav_item("customer"), _type_nav_item("opportunity"),
     _type_nav_item("proposal"), _type_nav_item("project"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in
                         (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리"), ("deletions", "삭제 기록")))
 # 기능 설정은 관리 메뉴가 아니라 그 기능 화면에서 들어간다 (2026-11-27 사용자 결정): 주소·권한은 /admin/… 그대로, 현재 위치는 그 기능의 메뉴 항목
-ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "solutions"}
+ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "solutions", "admin/bids": "bids"}
 
 
 # 메뉴 항목마다 다른 작은 선 그림 (24×24, 외부 파일 없이 SVG 조각 그대로). 키 = NavItem.path. 새 메뉴 항목은 여기에도 더한다 (tests/test_beta_d.py 가 빠짐·겹침을 본다).
@@ -986,6 +987,7 @@ NAV_ICONS = {
     "ai/inbox": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
     "intake": '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     "memos": '<path d="M5 4h14v16l-4-3H5z"/><path d="M8 9h8M8 13h5"/>',
+    "bids": '<path d="M4 20h10"/><path d="M6 16l6-6"/><path d="M10 6l4-4 6 6-4 4z"/>',
     "activities": '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
     "reports": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     "solutions": '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/>',

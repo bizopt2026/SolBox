@@ -1,0 +1,182 @@
+"""조달청 API 클라이언트 (입찰 공고 2026-12-10): 견본 응답으로만 시험한다 (네트워크에 나가지 않는다)."""
+from __future__ import annotations
+
+import json
+import urllib.error
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from app import g2b
+
+FIX = Path(__file__).parent / "fixtures" / "g2b"
+KEY = "test-key/ab+cd=="
+BEGIN, END = datetime(2026, 12, 3, 0, 0), datetime(2026, 12, 10, 2, 0)
+
+
+def body(name: str) -> dict:
+    return json.loads((FIX / name).read_text(encoding="utf-8"))
+
+
+class Fake:
+    """부른 주소를 적어 두고 차례로 응답을 준다 (마지막 응답은 되풀이)."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses)
+        self.urls: list[str] = []
+
+    def __call__(self, url: str, timeout: float) -> bytes:
+        self.urls.append(url)
+        r = self.responses[min(len(self.urls), len(self.responses)) - 1]
+        if isinstance(r, BaseException):
+            raise r
+        return json.dumps(r, ensure_ascii=False).encode("utf-8")
+
+
+def q(url: str) -> dict:
+    return {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+
+
+def test_list_notices_reads_pages_and_fields():
+    page1 = body("bids_ok.json")
+    page1["response"]["body"]["totalCount"] = 150
+    items = page1["response"]["body"]["items"]
+    page1["response"]["body"]["items"] = [dict(items[0], bidNtceNo=f"N{i:03d}") for i in range(100)]
+    page2 = body("bids_ok.json")
+    page2["response"]["body"]["totalCount"] = 150
+    page2["response"]["body"]["items"] = [dict(items[0], bidNtceNo=f"M{i:03d}") for i in range(50)]
+    fake = Fake(page1, page2)
+    got = g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 1_000_000_000, opener=fake)
+    assert len(got) == 150 and len(fake.urls) == 2
+    first = got[0]
+    assert first.est_price == 3_250_000_000 and first.budget == 3_575_000_000
+    assert first.closes_at == datetime(2026, 12, 19, 10, 0) and first.posted_at == datetime(2026, 12, 9, 10, 0)
+    assert first.kind == "cnstwk" and first.title == "○○시 스마트 가로등 전기공사" and first.ord == "000"
+    assert first.url.startswith("https://www.g2b.go.kr/")
+    url = fake.urls[0]
+    assert urlsplit(url).path.endswith("/getBidPblancListInfoCnstwkPPSSrch")
+    params = q(url)
+    assert params["bidNtceNm"] == "전기" and params["presmptPrceBgn"] == "1000000000"
+    assert params["inqryDiv"] == "1" and params["type"] == "json" and params["numOfRows"] == "100"
+    assert params["inqryBgnDt"] == "202612030000" and params["inqryEndDt"] == "202612100200"
+    assert params["serviceKey"] == KEY and q(fake.urls[1])["pageNo"] == "2"
+
+
+def test_one_item_as_dict_and_empty_string_items():
+    assert len(g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake(body("bids_one.json")))) == 1
+    assert g2b.list_notices(KEY, "thng", "통신", BEGIN, END, 0, opener=Fake(body("bids_empty.json"))) == []
+
+
+def test_missing_amount_is_none():
+    b = body("bids_ok.json")
+    got = g2b.list_notices(KEY, "cnstwk", "통신", BEGIN, END, 0, opener=Fake(b))
+    assert got[1].budget is None and got[1].est_price == 1_400_000_000
+
+
+def test_result_code_error_is_raised_with_korean_message():
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=Fake(body("error_30.json")))
+    assert e.value.code == "30" and e.value.permanent is True and "인증키" in e.value.message
+
+
+def test_quota_error_is_not_permanent():
+    err = {"response": {"header": {"resultCode": "22", "resultMsg": "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR."}}}
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=Fake(err))
+    assert e.value.permanent is False and "한도" in e.value.message
+
+
+@pytest.mark.parametrize("exc", [urllib.error.URLError("refused"), TimeoutError("slow"), ValueError("not json")])
+def test_http_error_and_timeout_become_g2berror(exc):
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=Fake(exc))
+    assert e.value.code == "net" and "조달청에 연결하지 못했어요" in e.value.message
+    assert KEY not in str(e.value) and "ab+cd" not in e.value.message
+
+
+def test_non_json_body_is_an_error():
+    with pytest.raises(g2b.G2BError):
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=lambda url, timeout: b"<OpenAPI_ServiceResponse>SERVICE ERROR</OpenAPI_ServiceResponse>")
+
+
+def test_mask_hides_service_key():
+    assert g2b.mask("https://x/a?serviceKey=abc%2Fdef&b=1") == "https://x/a?serviceKey=***&b=1"
+    assert g2b.mask("https://x/a?b=1&serviceKey=abc") == "https://x/a?b=1&serviceKey=***"
+
+
+def test_counter_called_per_request():
+    calls = []
+    g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=Fake(body("bids_ok.json")), counter=calls.append)
+    assert calls == [1]
+
+
+def test_list_awards_filters_title_and_walks_months_backwards():
+    fake = Fake(body("awards_ok.json"))
+    got, partial = g2b.list_awards(KEY, "cnstwk", "전기", datetime(2026, 9, 10), datetime(2026, 12, 10), opener=fake)
+    assert partial is False
+    assert {a.winner for a in got} == {"가나전기(주)"}  # 공고명에 "전기" 없는 줄은 뺀다 (같은 견본을 달마다 받아도)
+    a = next(x for x in got if x.title == "◇◇시 변전설비 전기공사")
+    assert a.biz_no == "1234567890" and a.amount == 4_800_000_000 and a.decided_on == date(2026, 9, 15)
+    assert urlsplit(fake.urls[0]).path.endswith("/getScsbidListSttusCnstwkPPSSrch")
+    firsts = [q(u)["inqryBgnDt"] for u in fake.urls]
+    assert firsts[0] > firsts[-1] and len(fake.urls) == 4  # 최근 달부터 거꾸로, 석 달 + 한 조각
+
+
+def test_list_awards_stops_at_max_calls():
+    fake = Fake(body("awards_ok.json"))
+    got, partial = g2b.list_awards(KEY, "cnstwk", "전기", datetime(2025, 12, 10), datetime(2026, 12, 10), opener=fake, max_calls=3)
+    assert partial is True and len(fake.urls) == 3
+
+
+def test_kinds():
+    assert g2b.KINDS == {"cnstwk": "공사", "servc": "용역", "thng": "물품"}
+
+
+# ---- 최종 검토 고침 (2026-12-10) ----
+
+def test_http_401_with_xml_body_is_permanent_key_error():
+    import io
+
+    xml = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO(xml))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and e.value.code == "30"
+    assert KEY not in str(e.value) and "serviceKey" not in str(e.value)
+
+
+def test_http_403_without_body_is_permanent_key_error():
+    import io
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(b"Forbidden"))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and "인증키" in e.value.message
+
+
+def test_http_500_is_transient():
+    import io
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 500, "Server Error", {}, io.BytesIO(b"oops"))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert not e.value.permanent
+
+
+def test_missing_total_count_keeps_paging_until_short_page():
+    full = body("bids_ok.json")
+    item = full["response"]["body"]["items"][0]
+    page1 = {"response": {"header": {"resultCode": "00"}, "body": {"items": [dict(item, bidNtceNo=f"P{i}") for i in range(g2b.ROWS)]}}}
+    page2 = {"response": {"header": {"resultCode": "00"}, "body": {"items": [dict(item, bidNtceNo="LAST")]}}}
+    fake = Fake(page1, page2)
+    got = g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=fake)
+    assert len(fake.urls) == 2 and len(got) == g2b.ROWS + 1

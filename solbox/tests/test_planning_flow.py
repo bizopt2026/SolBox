@@ -39,7 +39,7 @@ def test_menu_groups_follow_the_planning_flow():
     groups = {g.code: [i.path for i in g.items] for g in ontology.nav_groups()}
     assert list(groups) == ["today", "planning", "source", "sales"]
     assert groups["planning"] == ["strategies", "initiatives"]  # 신규 사업은 사업 모델 메뉴 안의 탭 (4차 개선)
-    assert groups["source"] == ["needs", "solutions", "partners", "bms", "research"]  # 파이프라인은 영업기회 메뉴 안 (4차 개선)
+    assert groups["source"] == ["needs", "solutions", "partners", "bms", "research", "bids"]  # 입찰 공고 (2026-12-10). 파이프라인은 영업기회 메뉴 안 (4차 개선)
     assert ontology.TYPES["bm"].nav == "사업 모델" and ontology.BM_KINDS["existing"] == "사업 모델"
 
 

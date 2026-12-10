@@ -1,0 +1,25 @@
+{% from "_macros.html" import form_token %}
+{# 입찰 공고의 파트너 후보 (2026-12-10): 같은 종류·같은 검색어·비슷한 금액(1/3~3배)의 지난 12개월 낙찰 업체. 찾는 동안은 2초마다 이 조각을 다시 받는다 #}
+<section class="card stack bid-cands" id="candidates" aria-labelledby="h-cand"{% if cand_running %} hx-get="/bids/{{ n.id }}/candidates/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <div class="card-head"><h2 id="h-cand">파트너 후보</h2>
+    {% if not cand_running %}<form method="post" action="/bids/{{ n.id }}/candidates" class="inline"><button type="submit" class="small">{{ "다시 찾기" if n.candidates is not none else "후보 찾기" }}</button></form>{% endif %}
+  </div>
+  <p class="muted help">같은 종류, 검색어 "{{ n.keyword }}", 금액이 이 공고의 1/3~3배인 지난 {{ lookback }}개월 낙찰 업체예요 (전국).</p>
+  {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
+  {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
+  {% if n.candidates is not none %}
+    {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요.</p>{% endif %}
+    {% if n.candidates %}
+    <ul class="cand-list">
+    {% for c in n.candidates %}{% set p = existing.get(cand_key(c)) %}
+      <li class="cand">
+        <div class="cand-main"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span>{% if c.biz_no %} <small class="muted">{{ biz_text(c.biz_no) }}</small>{% endif %}</div>
+        {% if c.last_title %}<div class="cand-sub muted"><small>최근: {{ c.last_title }}{% if c.last_date %} · {{ c.last_date }}{% endif %}{% if c.last_amount is not none %} · {{ "%.1f" | format(c.last_amount / 100000000) }}억{% endif %}</small></div>{% endif %}
+        <div class="cand-act">{% if p %}<a href="/partners/{{ p.id }}">이미 등록됨 · {{ p.name }}</a>{% else %}<form method="post" action="/bids/{{ n.id }}/partner" class="inline">{{ form_token() }}<input type="hidden" name="biz_no" value="{{ cand_key(c) }}"><button type="submit" class="small">파트너사로 등록</button></form>{% endif %}</div>
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="muted">조건에 맞는 낙찰 업체가 없었어요.</p>{% endif %}
+    {% if n.candidates_at %}<p class="muted help">찾은 때 {{ kdatetime(n.candidates_at) }}</p>{% endif %}
+  {% elif not cand_running %}<p class="muted">"후보 찾기"를 누르면 조달청 낙찰 결과에서 함께할 업체를 찾아요.</p>{% endif %}
+</section>
