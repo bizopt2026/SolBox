@@ -117,3 +117,62 @@ def test_activity_legacy_json_columns_are_not_loaded_by_default(db):
     props = sa_inspect(Activity).column_attrs
     assert props["legacy_follow_ups"].deferred and props["legacy_demand_signals"].deferred
     assert not props["raw_text"].deferred
+
+
+def test_merge_link_counts_many_matches_one_by_one(db):
+    """중복 정리 화면의 묶어 세기(link_counts_many)가 한 건씩 센 값과 같다 (속도 개선 2026-12-10)."""
+    from datetime import date
+
+    from app import merge
+    from app.models import Activity, Contact, Customer, CustomerNeed, Opportunity, Partner, Project, Solution
+
+    c1, c2, c3 = (Customer(name=n) for n in ("가", "나", "다"))
+    p1, p2 = Partner(name="파1"), Partner(name="파2")
+    db.add_all([c1, c2, c3, p1, p2])
+    db.commit()
+    p1.customer_id = c1.id
+    db.add_all([Project(name="프", customer_id=c1.id), Project(name="프2", customer_id=c1.id), Opportunity(name="기", customer_id=c2.id),
+                Solution(name="솔", partner_id=p1.id), Contact(name="담", customer_id=c2.id), Contact(name="담2", partner_id=p2.id),
+                CustomerNeed(content="니즈", customer_id=c1.id)])
+    a = Activity(title="t", raw_text="r", date=date.today())
+    a.customers = [c1, c2]
+    a.partners = [p1]
+    db.add(a)
+    db.commit()
+    for kind, objs in (("customer", [c1, c2, c3]), ("partner", [p1, p2])):
+        many = merge.link_counts_many(db, kind, [o.id for o in objs])
+        for o in objs:
+            assert many[o.id] == merge.link_counts(db, kind, o)
+    assert merge.total_links_many(db, "customer", [c1.id, c2.id, c3.id]) == {c1.id: 5, c2.id: 3, c3.id: 0}  # 프로젝트 2·니즈 1·활동 1·같은 회사 파트너 1
+    assert merge.total_links_many(db, "partner", [p1.id, p2.id]) == {p1.id: 3, p2.id: 1}
+    assert merge.total_links_many(db, "partner", []) == {}
+
+
+def test_duplicates_page_queries_do_not_grow_with_pairs(admin_client, app, db):
+    """후보 쌍이 늘어도 중복 정리 화면의 질의 수는 그대로다 (전에는 쌍마다 연결 건수를 따로 세어 수만 번이었다)."""
+    from sqlalchemy import event
+
+    from app.models import Partner
+
+    def queries() -> int:
+        n = [0]
+
+        def count(*_a):
+            n[0] += 1
+
+        event.listen(app.state.engine, "before_cursor_execute", count)
+        try:
+            assert admin_client.get("/admin/duplicates?kind=partner").status_code == 200
+        finally:
+            event.remove(app.state.engine, "before_cursor_execute", count)
+        return n[0]
+
+    db.add_all([Partner(name="HS홀딩스"), Partner(name="에이치에스홀딩스")])
+    db.commit()
+    few = queries()
+    db.add_all([Partner(name=f"{name}{i}") for i in range(30) for name in ("KT솔루션", "케이티솔루션")])
+    db.commit()
+    from app import duplicates
+
+    assert len(duplicates.candidates(db, "partner")[0]) >= 20  # 쌍이 실제로 늘었다
+    assert queries() <= few + 2
