@@ -50,6 +50,7 @@ def test_current_nav_item():
     assert cur("/intake/new") == "intake" and cur("/research/runs/2") == "research"
     assert cur("/admin/jobs") == "admin/jobs" and cur("/admin/research") == "research"  # 기능 설정은 그 기능의 항목 (2026-11-27)
     assert cur("/search") is None and cur("/nothing") is None
+    assert cur("/ai/threads") == "ai/threads" and cur("/ai/inbox") == "ai/inbox" and cur("/ai/solution/3") == "ai/inbox"  # 두 마디 항목이 별칭보다 먼저
     assert cur("/follow-ups") == ""  # 후속 조치 목록은 홈 구역
 
 

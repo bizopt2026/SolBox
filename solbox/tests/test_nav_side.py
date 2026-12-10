@@ -56,3 +56,9 @@ def test_feature_settings_live_on_their_feature_screens(admin_client, user_clien
     assert user_client.get("/admin/research").status_code == 403
     side = _side(admin_client.get("/admin/research").text)
     assert 'href="/research" aria-current="page"' in side
+
+
+def test_ai_threads_page_highlights_its_own_menu_item(user_client):
+    side = _side(user_client.get("/ai/threads").text)
+    assert 'href="/ai/threads" aria-current="page"' in side and 'href="/ai/inbox" aria-current="page"' not in side
+    assert 'href="/ai/inbox" aria-current="page"' in _side(user_client.get("/ai/inbox").text)

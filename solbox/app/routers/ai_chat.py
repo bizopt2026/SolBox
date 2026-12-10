@@ -12,6 +12,7 @@ from app.db import get_db
 from app.main import render
 from app.models import AIJob, AIMessage, AIThread, ResearchReport, Solution, User
 from app.routers._common import paginate
+from app.search import like_pattern
 from app.security import require_user
 
 router = APIRouter(prefix="/ai")
@@ -72,13 +73,11 @@ def _visible_targets(db: Session, threads: list[AIThread]) -> dict[int, object]:
     return out
 
 
-def thread_rows(db: Session, user: User, q: str, kind: str):
+def thread_rows(db: Session, user: User, q: str):
     """모아보기의 줄 전부 (대상이 남아 있는 대화만). 질의 수는 대화 수와 무관: 대화 한 번, 대상 종류별 한 번, 마지막 메시지·반영 대기·진행 중 한 번씩."""
     stmt = select(AIThread).options(selectinload(AIThread.creator))
-    if kind in cowork.TARGETS:
-        stmt = stmt.where(AIThread.target_type == kind)
     if q.strip():
-        stmt = stmt.where(AIThread.title.ilike(f"%{q.strip()}%"))
+        stmt = stmt.where(AIThread.title.ilike(like_pattern(q.strip()), escape="\\"))
     threads = list(db.scalars(stmt))
     targets = _visible_targets(db, threads)
     threads = [t for t in threads if t.id in targets]
@@ -101,24 +100,21 @@ def thread_list(request: Request, q: str = "", tab: str = "", kind: str = "", pa
     """모든 대상의 AI 대화를 모아 본다. 구분 탭 = 전체 / 내가 쓴 대화 / 반영 대기 있음, 걸러 보기 = 대상 종류, 정렬 = 최근 대화순·만든 순."""
     tab = tab if tab in dict(THREAD_TABS) else ""
     kind = kind if kind in cowork.TARGETS else ""
-    rows = thread_rows(db, user, q, kind)
-    kinds_all = {}
-    for r in rows:
-        kinds_all[r["thread"].target_type] = kinds_all.get(r["thread"].target_type, 0) + 1
-    tab_counts = {"mine": sum(1 for r in rows if r["mine"]), "pending": sum(1 for r in rows if r["pending"])}
-    tabs = ui.seg_tabs(request, "tab", THREAD_TABS, tab_counts, tab, len(rows))
-    if tab == "mine":
-        rows = [r for r in rows if r["mine"]]
-    elif tab == "pending":
-        rows = [r for r in rows if r["pending"]]
+    rows = thread_rows(db, user, q)
+
+    by_tab = [r for r in rows if r["mine"]] if tab == "mine" else [r for r in rows if r["pending"]] if tab == "pending" else rows
+    kind_counts: dict[str, int] = {}
+    for r in by_tab:
+        kind_counts[r["thread"].target_type] = kind_counts.get(r["thread"].target_type, 0) + 1
+    kind_tabs = ui.seg_tabs(request, "kind", [(c, ontology.label(c)) for c in cowork.TARGETS if kind_counts.get(c) or c == kind], kind_counts, kind, len(by_tab))
+    of_kind = [r for r in rows if not kind or r["thread"].target_type == kind]
+    tab_counts = {"mine": sum(1 for r in of_kind if r["mine"]), "pending": sum(1 for r in of_kind if r["pending"])}
+    tabs = ui.seg_tabs(request, "tab", THREAD_TABS, tab_counts, tab, len(of_kind))
+    rows = [r for r in by_tab if not kind or r["thread"].target_type == kind]
     sort = ui.current_sort(request)
     rows.sort(key=(lambda r: (r["thread"].created_at, r["thread"].id)) if sort == "created" else (lambda r: (r["last"], r["thread"].id)), reverse=True)
     pg = paginate(rows, page)
-    kind_counts = {}
-    for r in rows:
-        kind_counts[r["thread"].target_type] = kind_counts.get(r["thread"].target_type, 0) + 1
-    kind_tabs = ui.seg_tabs(request, "kind", [(c, ontology.label(c)) for c in cowork.TARGETS if kinds_all.get(c) or c == kind], kind_counts, kind, len(rows))
-    return render(request, "cowork/list.html", pg=pg, q=q.strip(), tabs=tabs, kind_tabs=kind_tabs, searching=bool(q.strip() or tab or kind),
+    return render(request, "cowork/list.html", pg=pg, q=q.strip(), tabs=tabs, kind_tabs=kind_tabs, searching=bool(q.strip() or tab or kind), kind_now=kind,
                   target_name=lambda r: cowork.TARGETS[r["thread"].target_type].name(r["target"]), thread_url=lambda r: cowork.thread_home(r["thread"]))
 
 

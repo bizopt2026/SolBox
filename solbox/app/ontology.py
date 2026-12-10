@@ -1076,6 +1076,9 @@ def nav_current(path: str) -> str | None:
         if key in ADMIN_FEATURE_PAGES:
             return ADMIN_FEATURE_PAGES[key]
         return key if any(i.path == key for i in ADMIN_NAV_ITEMS) else None
+    two = "/".join(parts[:2])
+    if len(parts) > 1 and any(i.path == two for i in NAV_ITEMS):  # 두 마디 메뉴 항목 (ai/threads) 은 첫 마디 별칭(ai -> ai/inbox)보다 먼저
+        return two
     first = NAV_ALIASES.get(first, first)
     return first if any(i.path == first for i in NAV_ITEMS) else None
 

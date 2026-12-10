@@ -117,3 +117,24 @@ def test_threads_list_query_count_constant(app, user_client, db, settings):
         _thread(db, report, "research_report", f"항목 {i}", kim, item="suggestion:0")
     large = _count(app, lambda: user_client.get("/ai/threads"))
     assert large <= small + 4, (small, large)
+
+
+def test_threads_list_kind_tabs_keep_other_kinds(user_client, db):
+    kim, other, s, p, c = _world(db)
+    _thread(db, s, "solution", "솔루션 대화", kim)
+    _thread(db, p, "partner", "파트너 대화", kim)
+    _thread(db, c, "customer", "고객 대화", kim)
+    page = user_client.get("/ai/threads?kind=solution").text
+    nav = page.split('aria-label="대상 종류"')[1].split("</nav>")[0]
+    assert "전체<b>3</b>" in nav and "솔루션<b>1</b>" in nav and "파트너<b>1</b>" in nav and "고객<b>1</b>" in nav
+    assert "파트너 대화" not in page and "솔루션 대화" in page
+
+
+def test_threads_list_search_escapes_like(user_client, db):
+    kim, other, s, p, c = _world(db)
+    _thread(db, s, "solution", "일반 대화", kim)
+    _thread(db, p, "partner", "100% 달성_계획", kim)
+    for q, hit in (("%", "100% 달성_계획"), ("_", "100% 달성_계획")):
+        page = user_client.get("/ai/threads", params={"q": q}).text
+        assert hit in page and "일반 대화" not in page, q
+    assert "일반 대화" in user_client.get("/ai/threads", params={"q": "일반"}).text
