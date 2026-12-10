@@ -45,6 +45,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "saved": ("ok", "저장했어요."),
     "bid_starred": ("ok", "별표를 달았어요. 별표 보기에서 모아 볼 수 있어요."),
     "bid_unstarred": ("ok", "별표를 뺐어요."),
+    "bid_plan_starred": ("ok", "별표를 달았어요. 이 계획이 공고되면 홈에 알려 드려요."),
     "bid_refresh_started": ("ok", "조달청에서 공고를 받기 시작했어요. 잠시 뒤 입찰 공고 목록에서 결과를 볼 수 있어요."),
     "bid_refresh_running": ("warn", "이미 공고를 받는 중이에요."),
     "bid_cand_started": ("ok", "파트너 후보를 찾기 시작했어요. 조달청 낙찰 결과를 모으는 데 잠시 걸려요."),

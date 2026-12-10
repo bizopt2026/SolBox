@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, none_dash %}
+{% block title %}발주계획{% endblock %}
+{# 발주계획 (2026-12-10 2단계): 입찰 공고 메뉴의 두 번째 보기. 입찰 공고와 같은 조건, 발주시기 순. 별표는 나만, 별표한 계획이 공고되면 홈에 한 줄 #}
+{% macro star_btn(p, on) %}<form method="post" action="/bid-plans/{{ p.id }}/star" class="inline star-form"><input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}"><button type="submit" class="star{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}" aria-label="별표{{ ' 빼기' if on else ' 달기' }}: {{ p.title }}">{{ "★" if on else "☆" }}</button></form>{% endmacro %}
+{% block content %}
+{{ list_head("발주계획", pg, q, sub=description, setting=(("입찰 공고 설정", "/admin/bids") if is_admin else none)) }}
+<p class="bid-status muted" role="status" data-status="{{ status.kind }}">
+{% if status.kind == "nokey" %}아직 조달청 인증키가 없어 발주계획을 받지 못해요. 관리자가 인증키를 넣어야 해요.
+{% elif status.kind == "error" %}<b class="bad">마지막 받기 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}
+{% elif status.kind == "ok" %}마지막으로 받은 때 {{ kdatetime(status.at) }}{% if not status.done and status.filled is not none %} · 지난 {{ status.filled }}일치까지 채웠어요 (밤마다 조금씩, {{ backfill_days }}일까지){% endif %}
+{% else %}아직 발주계획을 받지 않았어요. 매일 새벽 입찰 공고와 함께 받아요.{% endif %}
+</p>
+{{ list_tools(request, tabs, "보기", q, none, "사업명, 발주기관으로 찾기") }}
+{% if pg.items %}
+<div class="tablewrap"><table class="list-table bid-table">
+  <thead><tr><th class="col-star"><span class="sr-only">별표</span></th><th>사업</th><th class="col-sec">종류</th><th class="col-sec">발주시기</th><th class="col-sec num">발주금액</th><th class="col-sec">계약방법</th></tr></thead>
+  <tbody>
+  {% for p in pg.items %}{% set m = marks.get(p.id) %}
+    <tr>
+      <td class="col-star">{{ star_btn(p, m and m.starred) }}</td>
+      <td class="c-title"><a href="/bid-plans/{{ p.id }}" class="row-title">{{ p.title }}</a>
+        {% for no in p.notice_nos or [] %}{% set n = linked.get(no) %}{% if n %} <a class="badge tone-ok" data-code="noticed" href="/bids/{{ n.id }}">공고됨</a>{% elif loop.first %} <span class="badge tone-ok" data-code="noticed">공고됨</span>{% endif %}{% endfor %}
+        <div class="row-line"><small class="row-sub">{{ p.agency }}{% if p.dept %} · {{ p.dept }}{% endif %}</small></div>
+        <div class="row-meta"><span>{{ kinds.get(p.kind, p.kind) }}</span>{% if when_text(p) %}<span>{{ when_text(p) }}</span>{% endif %}{% if p.amount is not none %}<span>{{ eok(p.amount) }}</span>{% endif %}</div>
+      </td>
+      <td class="col-sec">{{ kinds.get(p.kind, p.kind) }}</td>
+      <td class="col-sec num">{{ when_text(p) or none_dash() }}</td>
+      <td class="col-sec num">{% if p.amount is not none %}{{ eok(p.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec">{{ p.method or none_dash() }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pg, request) }}
+{% else %}{{ empty_list(q or view, "아직 모은 발주계획이 없어요. 매일 새벽 조달청에서 조건에 맞는 계획을 받아 와요.", clear_url="/bid-plans") }}{% endif %}
+{% endblock %}

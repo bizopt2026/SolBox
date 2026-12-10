@@ -4,16 +4,20 @@
   <div class="card-head"><h2 id="h-cand">파트너 후보</h2>
     {% if not cand_running %}<form method="post" action="/bids/{{ n.id }}/candidates" class="inline"><button type="submit" class="small">{{ "다시 찾기" if n.candidates is not none else "후보 찾기" }}</button></form>{% endif %}
   </div>
-  <p class="muted help">같은 종류, 검색어 "{{ n.keyword }}", 금액이 이 공고의 1/3~3배인 지난 {{ lookback }}개월 낙찰 업체예요 (전국).</p>
+  <p class="muted help">같은 종류, 검색어 "{{ n.keyword }}", 금액이 이 공고의 1/3~3배인 지난 {{ lookback }}개월 낙찰 업체예요 (전국). 위쪽 업체는 나라장터에 등록된 대표·지역·업종을 붙여 보여요.</p>
   {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
   {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
   {% if n.candidates is not none %}
+    {% if n.corp_note %}<p class="notice" role="note">{{ n.corp_note }}</p>{% endif %}
     {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요.</p>{% endif %}
     {% if n.candidates %}
     <ul class="cand-list">
     {% for c in n.candidates %}{% set p = existing.get(cand_key(c)) %}
       <li class="cand">
         <div class="cand-main"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span>{% if c.biz_no %} <small class="muted">{{ biz_text(c.biz_no) }}</small>{% endif %}</div>
+        {% set corp = c.get("corp") or {} %}{% set who = [("대표 " ~ (c.get("ceo") or corp.get("ceo"))) if (c.get("ceo") or corp.get("ceo")) else "", corp.get("region") or c.get("address") or corp.get("address") or "", c.get("tel") or corp.get("tel") or "", corp.get("size") or ""] | select | list %}
+        {% if who %}<div class="cand-sub muted"><small>{{ who | join(" · ") }}</small></div>{% endif %}
+        {% if corp.get("industries") %}<div class="cand-sub">{% if c.get("fit") %}<span class="badge tone-ok" data-code="license-fit">업종 맞음</span> <small>{{ c.get("fit") | join(", ") }}</small>{% else %}<span class="badge tone-warn" data-code="license-miss">"{{ n.keyword }}" 업종 없음</span> <small class="muted">{{ corp.get("industries") | selectattr("valid") | map(attribute="name") | list | join(", ") or "유효한 업종 없음" }}</small>{% endif %}</div>{% endif %}
         {% if c.last_title %}<div class="cand-sub muted"><small>최근: {{ c.last_title }}{% if c.last_date %} · {{ c.last_date }}{% endif %}{% if c.last_amount is not none %} · {{ "%.1f" | format(c.last_amount / 100000000) }}억{% endif %}</small></div>{% endif %}
         <div class="cand-act">{% if p %}<a href="/partners/{{ p.id }}">이미 등록됨 · {{ p.name }}</a>{% else %}<form method="post" action="/bids/{{ n.id }}/partner" class="inline">{{ form_token() }}<input type="hidden" name="biz_no" value="{{ cand_key(c) }}"><button type="submit" class="small">파트너사로 등록</button></form>{% endif %}</div>
       </li>
