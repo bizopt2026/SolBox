@@ -733,3 +733,14 @@ BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` �
 - 발주처명이 같아도 고객을 자동으로 잇지 않는다 (같은 회사 규칙과 같다: 안내만).
 - 이력 (main 병합 2026-12-02): 연결 이력에 R56 후보 줄(줄 객체라 `link_history.ASSOC_COLUMNS` 로 본다)·R57 활동 기록·R58 고객(`LINK_HISTORY_FK`)이 남는다. 글 이력은 사람이 쓰는 메모만(`TEXT_HISTORY_FIELDS["dept_opportunity"] = ("memo",)`): 원본 칸은 SAP 엑셀이 매주 덮어쓰므로 넣지 않고, 덮어쓰기 전 값은 `dept_opportunity_imports.changes` 에 남는다. 지우는 화면이 없어 `DELETION_TRACKED` 에 넣지 않는다.
 - 새 표 5개만 더한다 (`dept_opportunities`·`dept_opportunity_solutions`·`activity_dept_opportunities`·`dept_opportunity_imports`·`dept_opp_theme_runs`). 기존 표·칸·패키지는 바뀌지 않는다.
+
+## 31. 결정된 것 (2026-12-10: AI 대화 넓히기)
+
+설계 `docs/superpowers/specs/2026-12-10-ai-conversation-design.md`, 규칙 `docs/rules/대상과-데이터.md`·`docs/rules/AI-작업과-오류.md` 의 "AI 대화 넓히기".
+
+- 새 대상 유형 **입찰 공고** `bid_notice` (모델 `BidNotice`, 물리 표 `bid_notices`, 목록 `/bids`, 상세 `/bids/{번호}`). 유형에 메뉴(`nav`·`nav_group`)가 없고 메뉴는 원래의 `NavItem("bids")` 그대로라, 경로(`ui.crumbs`)는 목록 주소가 같은 메뉴 항목에서 묶음·이름을 찾는다. AI 대화 대상과 경로·상세 주소를 위해서만 유형이 되었다: **관계·지식 사본(`mirror_path` 없음)·전체 검색·고침 이력은 없다** (바깥 조달청 공고). 사람마다의 별표·메모(`BidNoticeMark`)는 AI 가 읽지 않는다.
+- AI 대화 대상(`ontology.COWORK_TARGETS`, 정의 한 곳 `cowork.TARGETS`)은 사업 방향·과제·솔루션·파트너·영업기회에 **리서치 항목·입찰 공고·고객 니즈·고객·사업 모델**을 더한 열 가지. 제안 대화·업무 보고 대화·프로젝트·본부 영업기회는 넣지 않는다. 기록에 묶이지 않는 자유 대화는 만들지 않는다.
+- **리서치 항목은 유형이 아니다.** 리서치 보고서(`research_report`) 안 JSON 한 줄을 대화 칸 `ai_threads.target_item`(`suggestion:N`·`trend:N`)으로 가리킨다. 솔루션 후보로 등록하면 그 항목의 대화가 새 솔루션으로 옮겨지고 처음 항목은 `origin_type`·`origin_id`·`origin_item` 에 남는다 (솔루션의 유래 `origin_item` 과 같은 모양).
+- **AI 결과는 초안이다.** 대화의 제안은 사람이 [반영]해야 기록이 바뀌고(이력은 "AI 제안"과 근거), 웹 조사는 사람이 [웹에서 찾기]·[찾아보기]를 눌러야 돈다. 웹 조사 메모(대화 메시지 역할 `web`, 출처 `ai_messages.sources`)는 다음 답의 자료일 뿐 기록 칸을 바꾸지 않는다.
+- 이름: 메뉴·화면은 "AI 대화"(옛 "AI 동료"), 작업 이름은 "AI 대화 답변"(`cowork_chat`)·"AI 대화 웹 보강 조사"(`cowork_web`). 코드 이름(`cowork`)은 그대로.
+- DB 칸 셋(`ai_threads.target_item`·`origin_item`, `ai_messages.sources`)만 더하고 새 표·패키지는 없다. 지식 사본 형식은 그대로다 (대화는 사본에 없다).
