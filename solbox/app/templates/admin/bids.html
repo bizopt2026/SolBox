@@ -11,7 +11,7 @@
 <form method="post" action="/admin/bids" class="form-page stack">
   <section class="card stack">
     <h2>조달청 인증키</h2>
-    <p class="muted help">공공데이터포털(data.go.kr)에서 "조달청_나라장터 입찰공고정보서비스"와 "조달청_나라장터 낙찰정보서비스"를 활용 신청한 뒤 받은 <b>일반 인증키(Decoding)</b>를 넣어요. 넣은 키는 다시 보여 주지 않아요.</p>
+    <p class="muted help">공공데이터포털(data.go.kr)에서 "조달청_나라장터 입찰공고정보서비스"(End Point 가 <code>…/ad/BidPublicInfoService02</code>)와 "조달청_나라장터 낙찰정보서비스"(<code>…/as/ScsbidInfoService</code>, 계약정보서비스와 달라요)를 활용 신청한 뒤 받은 <b>일반 인증키(Decoding)</b>를 넣어요. 넣은 키는 다시 보여 주지 않아요.</p>
     <p>지금 키: {% if key_tail %}<b>…{{ key_tail }}</b> <span class="muted">(끝 4자)</span>{% else %}<span class="muted">아직 넣지 않았어요</span>{% endif %}</p>
     <div class="fld wide"><label for="f-key">{{ "새 인증키" if key_tail else "인증키" }}</label>
       <input id="f-key" name="key" type="password" autocomplete="off" spellcheck="false" value="" aria-describedby="h-key">

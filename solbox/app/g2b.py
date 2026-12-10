@@ -17,7 +17,8 @@ from urllib.parse import urlencode
 
 KINDS = {"cnstwk": "공사", "servc": "용역", "thng": "물품"}
 _PATH = {"cnstwk": "Cnstwk", "servc": "Servc", "thng": "Thng"}
-BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService/getBidPblancListInfo{kind}PPSSrch"
+# 입찰공고는 2026-11-03 개편된 02 판 (서비스·오퍼레이션 이름 끝에 02; 02 판으로 승인받은 키로 옛 주소를 부르면 코드 30)
+BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfo{kind}PPSSrch02"
 AWARD_URL = "https://apis.data.go.kr/1230000/as/ScsbidInfoService/getScsbidListSttus{kind}PPSSrch"
 ROWS = 100
 TIMEOUT_S = 20.0

@@ -56,7 +56,7 @@ def test_list_notices_reads_pages_and_fields():
     assert first.kind == "cnstwk" and first.title == "○○시 스마트 가로등 전기공사" and first.ord == "000"
     assert first.url.startswith("https://www.g2b.go.kr/")
     url = fake.urls[0]
-    assert urlsplit(url).path.endswith("/getBidPblancListInfoCnstwkPPSSrch")
+    assert urlsplit(url).path.endswith("/BidPublicInfoService02/getBidPblancListInfoCnstwkPPSSrch02")
     params = q(url)
     assert params["bidNtceNm"] == "전기" and params["presmptPrceBgn"] == "1000000000"
     assert params["inqryDiv"] == "1" and params["type"] == "json" and params["numOfRows"] == "100"
