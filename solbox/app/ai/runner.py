@@ -22,6 +22,16 @@ FILE_TOOLS = ("Read", "Glob", "Grep")
 WEB_TOOLS = ("WebSearch", "WebFetch")
 DEFAULT_TOOLS = FILE_TOOLS
 
+
+def empty_work_folder(folder: Path) -> None:
+    """웹 도구 작업(리서치·AI 대화 웹 조사)의 작업 폴더에는 아무것도 없어야 한다: 만들고 안을 비운다."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for child in folder.iterdir():
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child, ignore_errors=True)
+        else:
+            child.unlink(missing_ok=True)
+
 # 로그인 문제는 낱말 경계가 있는 표현만 본다 (일반 답변의 "SSO login", "certificate has expired" 같은 글이 로그인 문제가 되지 않게).
 # 그리고 CLI 의 오류 출력(표준 오류, 오류로 끝난 결과 글)에서만 찾는다: `error_text`.
 # `api key` 앞에 다른 낱말(`Tavily API key`·`OpenAI api key`·`the weather api key`)이 있으면 Claude 로그인이 아니다. 관사·꾸밈말(`The API key`·`Provided API key`)은 괜찮다.

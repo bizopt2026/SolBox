@@ -375,3 +375,14 @@ def test_web_expected_time_counts_one_retry(settings):
     """예상 시간 안내: 시간 제한 600초에 형식 오류면 한 번 더 도므로(`run_json`) 길면 20분."""
     assert settings.cowork_web_timeout_s == 600
     assert "20분" in ontology.JOB_EXPECTED["cowork_web"] and "최대 10분" not in ontology.JOB_EXPECTED["cowork_web"]
+
+
+def test_empty_work_folder_is_shared(tmp_path):
+    """웹 도구 작업(리서치·AI 대화 웹 조사)의 작업 폴더 비우기는 한 곳 (`runner.empty_work_folder`)."""
+    from app.ai import research_tasks
+    from app.ai.runner import empty_work_folder
+
+    (tmp_path / "w" / "sub").mkdir(parents=True)
+    (tmp_path / "w" / "a.txt").write_text("x", encoding="utf-8")
+    empty_work_folder(tmp_path / "w")
+    assert list((tmp_path / "w").iterdir()) == [] and not hasattr(research_tasks, "_empty_folder")

@@ -11,8 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import cowork, ontology
 from app.ai.cowork_tasks import _safe
-from app.ai.research_tasks import _empty_folder
-from app.ai.runner import WEB_TOOLS, ClaudeError, ClaudeRunner
+from app.ai.runner import WEB_TOOLS, ClaudeError, ClaudeRunner, empty_work_folder
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
 from app.models import AIJob, AIMessage, AIThread
@@ -108,7 +107,7 @@ def _web(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> 
     )
     tid, job_id = thread.id, input.get("_job_id")
     asker = db.scalar(select(AIJob.requester_id).where(AIJob.id == job_id)) if job_id is not None else None
-    _empty_folder(settings.cowork_web_work_dir)
+    empty_work_folder(settings.cowork_web_work_dir)
     out = run_json(db, runner, prompt, WebOut, settings, allowed_tools=WEB_TOOLS,
                    timeout_s=settings.cowork_web_timeout_s, cwd=settings.cowork_web_work_dir)  # 실행 전에 읽기 트랜잭션을 끝낸다
     content, sources = memo(out)

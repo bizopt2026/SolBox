@@ -3,15 +3,13 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 from datetime import date, timedelta
-from pathlib import Path
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import ontology
-from app.ai.runner import DEFAULT_TOOLS, WEB_TOOLS, ClaudeError, ClaudeRunner
+from app.ai.runner import DEFAULT_TOOLS, WEB_TOOLS, ClaudeError, ClaudeRunner, empty_work_folder
 from app.ai.tasks import AFTER_JOB, HANDLERS, load_prompt, run_json
 from app.config import Settings
 from app.knowledge import KnowledgeMirror
@@ -81,16 +79,6 @@ def _safe(text: str) -> str:
     return text.replace(TOPICS_CLOSE, "TOPICS> >>").replace(TOPICS_OPEN, "<<< TOPICS").strip()
 
 
-def _empty_folder(folder: Path) -> None:
-    """웹 도구 작업의 작업 폴더에는 아무것도 없어야 한다."""
-    folder.mkdir(parents=True, exist_ok=True)
-    for child in folder.iterdir():
-        if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child, ignore_errors=True)
-        else:
-            child.unlink(missing_ok=True)
-
-
 def _research_area(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
     report = db.get(ResearchReport, input.get("report_id"))
     if report is None or report.run is None:
@@ -106,7 +94,7 @@ def _research_area(db: Session, input: dict, runner: ClaudeRunner, settings: Set
         today=today.isoformat(), recent_from=(today - timedelta(days=RECENT_DAYS)).isoformat(),
         oldest=(today - timedelta(days=MAX_DAYS)).isoformat(),
     )
-    _empty_folder(settings.research_work_dir)
+    empty_work_folder(settings.research_work_dir)
     out = run_json(db, runner, prompt, AreaOut, settings, allowed_tools=WEB_TOOLS,
                    timeout_s=settings.research_timeout_s, cwd=settings.research_work_dir)
     cleaned = clean_area(out)
