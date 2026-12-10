@@ -138,10 +138,44 @@ def _run_daily(app, now: datetime) -> bool:
     return True
 
 
+def _run_bids(app, now: datetime) -> bool:
+    """입찰 공고 받기 (2026-12-10): 02:00 이후 하루 한 번, 실패하면 한 시간 뒤. 일일 작업과 따로 돌아 실패해도 백업을 다시 하지 않는다.
+    인증키가 없으면 조용히 건너뛰고, 고칠 수 없는 오류(키 틀림 등)는 인증키가 바뀔 때까지 다시 하지 않는다."""
+    from app import bids
+
+    if now.hour < DAILY_HOUR:
+        return False
+    with app.state.session_factory() as db:
+        cfg = bids.get_config(db)
+        if not cfg.key:
+            return False
+        last = bids.last_success(db)
+        if last is not None and last.date() == now.date():
+            return False
+        err = bids.last_error(db)
+        if err and err.get("permanent") and err.get("key_tail") == bids.key_tail(cfg.key):
+            return False
+        attempt = db.get(AppSetting, bids.LAST_ATTEMPT_KEY)
+        if attempt is not None and not (err and err.get("permanent")):
+            try:
+                age = now - datetime.fromisoformat(attempt.value)
+            except ValueError:
+                age = RETRY_AFTER
+            if timedelta(0) <= age < RETRY_AFTER:
+                return False
+    if not bids._LOCK.acquire(blocking=False):
+        return False  # "지금 확인" 이 도는 중
+    try:
+        bids.run_locked(app, now)
+    finally:
+        bids._LOCK.release()
+    return True
+
+
 def tick(app, now: datetime) -> list[str]:
     """한 번 점검해 한 일을 돌려준다. 어떤 예외도 밖으로 내보내지 않는다."""
     done: list[str] = []
-    for name, step in (("research", _run_research), ("daily", _run_daily)):
+    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids)):
         try:
             if step(app, now):
                 done.append(name)

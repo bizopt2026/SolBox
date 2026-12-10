@@ -256,3 +256,131 @@ def test_start_stop_thread(app, settings, monkeypatch):
     scheduler.stop(app)
     assert not app.state.scheduler_thread.is_alive()
     assert (datetime.now() - started).total_seconds() < 3
+
+
+# ---- 입찰 공고 (2026-12-10): 일일 작업과 따로 하루 한 번, 실패하면 한 시간 뒤 ----
+
+import json as _json  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+
+_G2B = _Path(__file__).parent / "fixtures" / "g2b"
+
+
+class _G2BOpener:
+    def __init__(self, name):
+        self.body = (_G2B / name).read_bytes()
+        self.calls = 0
+
+    def __call__(self, url, timeout):
+        self.calls += 1
+        return self.body
+
+
+def _bids_ready(app, db, fixture="bids_ok.json", key="test-key-1234"):
+    from app import bids
+
+    set_schedule(db, Schedule(False, 0, 6, 0))
+    cfg = bids.get_config(db)
+    cfg.key, cfg.kinds, cfg.keywords = key, ["cnstwk"], ["전기"]
+    bids.save_config(db, cfg)
+    db.commit()
+    app.state.g2b_opener = _G2BOpener(fixture)
+    return app.state.g2b_opener
+
+
+def test_bids_runs_once_a_day_after_2am(app, db):
+    opener = _bids_ready(app, db)
+    assert tick(app, datetime(2026, 12, 10, 1, 59)) == []
+    assert tick(app, datetime(2026, 12, 10, 2, 0)) == ["bids"]
+    assert tick(app, datetime(2026, 12, 10, 2, 30)) == []
+    assert opener.calls == 1
+    from app.models import BidNotice
+
+    assert db.query(BidNotice).count() == 1  # 견본 2건 중 "전기" 가 든 것
+    assert tick(app, datetime(2026, 12, 11, 2, 1)) == ["bids"]
+
+
+def test_bids_without_key_is_skipped_silently(app, db):
+    from app import bids
+
+    set_schedule(db, Schedule(False, 0, 6, 0))
+    app.state.g2b_opener = _G2BOpener("bids_ok.json")
+    assert tick(app, datetime(2026, 12, 10, 2, 0)) == []
+    db.expire_all()
+    assert db.get(AppSetting, bids.LAST_ERROR_KEY) is None
+    assert app.state.g2b_opener.calls == 0
+
+
+def test_bids_failure_retries_after_an_hour_without_rerunning_daily(app, db, monkeypatch):
+    from app import bids
+
+    daily = []
+    monkeypatch.setattr(scheduler, "DAILY_JOBS", [lambda app: daily.append(1)])
+    opener = _bids_ready(app, db, fixture="error_22.json")
+    t0 = datetime(2026, 12, 10, 2, 0)
+    assert sorted(tick(app, t0)) == ["bids", "daily"]
+    db.expire_all()
+    err = db.get(AppSetting, bids.LAST_ERROR_KEY).value
+    assert err["permanent"] is False and "한도" in err["message"] and err["key_tail"] == "1234"
+    assert db.get(AppSetting, bids.LAST_SUCCESS_KEY) is None
+    assert tick(app, t0 + timedelta(minutes=59)) == []
+    app.state.g2b_opener = _G2BOpener("bids_ok.json")
+    assert tick(app, t0 + timedelta(hours=1)) == ["bids"]
+    assert daily == [1]
+    db.expire_all()
+    assert db.get(AppSetting, bids.LAST_ERROR_KEY) is None
+    assert db.get(AppSetting, bids.LAST_SUCCESS_KEY).value == (t0 + timedelta(hours=1)).isoformat()
+    assert opener.calls == 1
+
+
+def test_permanent_error_waits_for_new_key(app, db):
+    from app import bids
+
+    _bids_ready(app, db, fixture="error_30.json")
+    t0 = datetime(2026, 12, 10, 2, 0)
+    assert tick(app, t0) == ["bids"]
+    assert tick(app, t0 + timedelta(hours=2)) == []
+    assert tick(app, t0 + timedelta(days=1)) == []
+    db.expire_all()
+    cfg = bids.get_config(db)
+    cfg.key = "new-key-9876"
+    bids.save_config(db, cfg)
+    db.commit()
+    app.state.g2b_opener = _G2BOpener("bids_ok.json")
+    assert tick(app, t0 + timedelta(days=1, minutes=1)) == ["bids"]
+
+
+def test_bids_run_purges_old(app, db):
+    from app import bids, g2b
+    from app.models import BidNotice
+
+    _bids_ready(app, db, fixture="bids_empty.json")
+    now = datetime(2026, 12, 10, 2, 0)
+    bids.upsert(db, [g2b.Notice(no="OLD", ord="000", kind="cnstwk", title="옛 전기공사", agency="", demand_agency="", est_price=None,
+                                budget=None, posted_at=None, closes_at=now - timedelta(days=120), opens_at=None, url="")], now - timedelta(days=130))
+    db.commit()
+    assert tick(app, now) == ["bids"]
+    db.expire_all()
+    assert db.query(BidNotice).count() == 0
+
+
+def test_refresh_now_runs_in_background(app, db):
+    from app import bids
+
+    _bids_ready(app, db)
+    assert bids.refresh_now(app, "admin") is True
+    app.state.bids_thread.join(5)
+    db.expire_all()
+    assert db.get(AppSetting, bids.LAST_SUCCESS_KEY) is not None
+
+
+def test_refresh_now_refuses_while_running(app, db):
+    from app import bids
+
+    _bids_ready(app, db)
+    assert bids._LOCK.acquire(blocking=False)
+    try:
+        assert bids.refresh_now(app, "admin") is False
+        assert tick(app, datetime(2026, 12, 10, 2, 0)) == []  # 지금 확인이 도는 중이면 밤 점검도 건너뛴다
+    finally:
+        bids._LOCK.release()

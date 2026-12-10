@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+import logging
+import threading
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 
@@ -22,6 +24,8 @@ LAST_ERROR_KEY = "bids_last_error"  # {"at", "message", "permanent", "key_tail"}
 DEFAULT_KEYWORDS = ["전기", "통신"]
 DEFAULT_MIN_EOK = 10
 EOK = 100_000_000
+log = logging.getLogger(__name__)
+
 LOOKBACK_DAYS = 7  # 처음 조회와 최대 조회 기간
 KEEP_DAYS = 90  # 마감이 이만큼 넘게 지난 공고는 지운다 (별표·메모가 있으면 남긴다)
 
@@ -205,3 +209,70 @@ def purge(db: Session, now: datetime) -> int:
     db.execute(delete(BidNoticeMark).where(BidNoticeMark.notice_id.in_(ids)))
     db.execute(delete(BidNotice).where(BidNotice.id.in_(ids)))
     return len(ids)
+
+
+# ---- 하루 한 번 받기 · 지금 확인 (스케줄러 `scheduler._run_bids` 와 관리 화면이 부른다) ----
+
+_LOCK = threading.Lock()  # 공고 조회는 한 번에 하나만 (밤 점검과 "지금 확인" 이 겹치지 않게)
+
+
+def _opener(app):
+    return getattr(app.state, "g2b_opener", None) or g2b.urlopen_bytes
+
+
+def last_error(db: Session) -> dict | None:
+    v = _setting(db, LAST_ERROR_KEY)
+    return v if isinstance(v, dict) else None
+
+
+def last_success(db: Session) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(_setting(db, LAST_SUCCESS_KEY)))
+    except ValueError:
+        return None
+
+
+def run_locked(app, now: datetime) -> None:
+    """`_LOCK` 을 쥔 쪽이 부른다. 받고, 오래된 것을 지우고, 결과(성공 시각 또는 오류)를 적는다. 예외를 밖으로 내지 않는다."""
+    with app.state.session_factory() as db:
+        _put(db, LAST_ATTEMPT_KEY, now.isoformat())
+        db.commit()
+        key = get_config(db).key
+        try:
+            result = refresh(db, now, opener=_opener(app))
+            purge(db, now)
+            row = db.get(AppSetting, LAST_ERROR_KEY)
+            if row is not None:
+                db.delete(row)
+            db.commit()
+            log.info("입찰 공고 받기: 새 공고 %d, 정정 %d", result.new, result.corrected)
+        except g2b.G2BError as e:
+            _record_error(db, now, e.message, e.permanent, key)
+            log.warning("입찰 공고 받기 실패: %s", g2b.mask(str(e)))
+        except Exception as e:  # 뜻밖의 오류도 화면에 "실패" 로 보인다 (자세한 것은 로그)
+            db.rollback()
+            _record_error(db, now, f"솔박스 안에서 오류가 났어요 ({type(e).__name__}).", False, key)
+            log.exception("입찰 공고 받기 오류")
+
+
+def _record_error(db: Session, now: datetime, message: str, permanent: bool, key: str) -> None:
+    _put(db, LAST_ERROR_KEY, {"at": now.isoformat(), "message": message, "permanent": permanent, "key_tail": key_tail(key)})
+    db.commit()
+
+
+def refresh_now(app, who: str) -> bool:
+    """관리자의 "지금 확인": 배경 스레드로 돌린다. 이미 돌고 있으면 False."""
+    if not _LOCK.acquire(blocking=False):
+        return False
+
+    def work():
+        try:
+            run_locked(app, datetime.now())
+        finally:
+            _LOCK.release()
+
+    log.info("입찰 공고 지금 확인: %s", who)
+    t = threading.Thread(target=work, name="bids-refresh", daemon=True)
+    app.state.bids_thread = t
+    t.start()
+    return True
