@@ -132,3 +132,51 @@ def test_list_awards_stops_at_max_calls():
 
 def test_kinds():
     assert g2b.KINDS == {"cnstwk": "공사", "servc": "용역", "thng": "물품"}
+
+
+# ---- 최종 검토 고침 (2026-12-10) ----
+
+def test_http_401_with_xml_body_is_permanent_key_error():
+    import io
+
+    xml = b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO(xml))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and e.value.code == "30"
+    assert KEY not in str(e.value) and "serviceKey" not in str(e.value)
+
+
+def test_http_403_without_body_is_permanent_key_error():
+    import io
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(b"Forbidden"))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and "인증키" in e.value.message
+
+
+def test_http_500_is_transient():
+    import io
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 500, "Server Error", {}, io.BytesIO(b"oops"))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert not e.value.permanent
+
+
+def test_missing_total_count_keeps_paging_until_short_page():
+    full = body("bids_ok.json")
+    item = full["response"]["body"]["items"][0]
+    page1 = {"response": {"header": {"resultCode": "00"}, "body": {"items": [dict(item, bidNtceNo=f"P{i}") for i in range(g2b.ROWS)]}}}
+    page2 = {"response": {"header": {"resultCode": "00"}, "body": {"items": [dict(item, bidNtceNo="LAST")]}}}
+    fake = Fake(page1, page2)
+    got = g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=fake)
+    assert len(fake.urls) == 2 and len(got) == g2b.ROWS + 1

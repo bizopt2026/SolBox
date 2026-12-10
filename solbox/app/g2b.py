@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -36,6 +37,7 @@ _CODES = {
     "31": ("인증키 사용 기간이 끝났어요. 공공데이터포털에서 연장해 주세요.", True),
     "32": ("이 PC 의 IP 로는 쓸 수 없는 인증키예요.", True),
     "99": ("조달청이 알 수 없는 오류를 돌려줬어요.", False),
+    "auth": ("조달청이 인증키를 받아 주지 않았어요. 관리 › 입찰 공고 설정의 인증키(일반 인증키 Decoding)와 공공데이터포털 활용 신청 승인을 확인해 주세요.", True),
 }
 
 
@@ -103,13 +105,15 @@ def _when(v) -> datetime | None:
     return None
 
 
-def _call(url: str, opener: Opener, counter: Callable[[int], None] | None) -> tuple[list[dict], int]:
+def _call(url: str, opener: Opener, counter: Callable[[int], None] | None) -> tuple[list[dict], int | None]:
     """한 번 불러 (줄들, 전체 건수). 오류는 모두 G2BError."""
     if counter is not None:
         counter(1)
     try:
         raw = opener(url, TIMEOUT_S)
-    except Exception as e:  # 연결·시간 초과·HTTP 오류: 이유 글에 주소(키)를 싣지 않는다
+    except urllib.error.HTTPError as e:  # 4xx·5xx: 몸통에 공공데이터포털 오류 코드가 있으면 그것으로, 401·403 은 인증키 문제로 (주소·키는 싣지 않는다)
+        raise _http_error(e) from None
+    except Exception as e:  # 연결·시간 초과: 이유 글에 주소(키)를 싣지 않는다
         raise G2BError("net", f"조달청에 연결하지 못했어요 ({type(e).__name__}).") from None
     text = raw.decode("utf-8", errors="replace")
     try:
@@ -133,10 +137,23 @@ def _call(url: str, opener: Opener, counter: Callable[[int], None] | None) -> tu
     if not isinstance(items, list):
         items = []
     try:
-        total = int(body.get("totalCount") or 0)
-    except (TypeError, ValueError):
-        total = len(items)
+        total: int | None = int(body["totalCount"])
+    except (KeyError, TypeError, ValueError):
+        total = None  # 전체 건수가 없으면 쪽이 덜 찰 때까지 넘긴다 (`_pages`)
     return [i for i in items if isinstance(i, dict)], total
+
+
+def _http_error(e) -> G2BError:
+    try:
+        text = e.read(20_000).decode("utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        text = ""
+    m = re.search(r"<returnReasonCode>\s*(\d+)\s*</returnReasonCode>", text) or re.search(r'"resultCode"\s*:\s*"?(\d+)', text)
+    if m and m.group(1) not in ("00", "0"):
+        return _code_error(m.group(1))
+    if e.code in (401, 403):
+        return _code_error("auth")
+    return G2BError("net", f"조달청에 연결하지 못했어요 (HTTP {e.code}).")
 
 
 def _code_error(code: str) -> G2BError:
@@ -154,7 +171,7 @@ def _pages(base: str, params: dict, opener: Opener, counter, max_calls: int | No
         rows, total = _call(base + "?" + urlencode({**params, "pageNo": page}), opener, counter)
         calls += 1
         out.extend(rows)
-        if not rows or page * ROWS >= total:
+        if not rows or (page * ROWS >= total if total is not None else len(rows) < ROWS):
             break
     return out, calls, False
 

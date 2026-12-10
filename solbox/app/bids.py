@@ -86,7 +86,8 @@ def key_tail(key: str) -> str:
 # ---- 하루 호출 수 (공고 조회 + 파트너 후보 찾기 합산) ----
 
 def calls_today(db: Session, today: date) -> int:
-    v = _setting(db, CALLS_KEY)
+    row = db.get(AppSetting, CALLS_KEY, populate_existing=True)  # 다른 세션이 막 더한 값을 덮어쓰지 않게 늘 새로 읽는다
+    v = None if row is None else row.value
     if isinstance(v, dict) and v.get("date") == today.isoformat():
         return int(v.get("n") or 0)
     return 0
@@ -148,24 +149,39 @@ def _window_start(db: Session, now: datetime) -> datetime:
     return max(last, floor)
 
 
-def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes) -> RefreshResult:
+def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | None = None) -> RefreshResult:
     """조건의 종류 × 검색어마다 조달청에 묻고 저장한다. 실패하면 `G2BError` 를 그대로 올린다 (마지막 성공 시각은 그대로).
-    그때까지 받은 공고·호출 수는 세션에 남는다: 부른 쪽이 오류를 적고 커밋해도 된다 (다음 조회가 같은 기간을 다시 묻는다)."""
+    조달청을 기다리는 동안에는 DB 에 쓰지 않는다 (SQLite 쓰기 잠금을 쥐면 다른 화면의 저장이 "database is locked" 로 실패한다):
+    모두 받은 뒤(또는 실패한 그 자리에서) 받은 공고와 호출 수를 한꺼번에 세션에 넣는다. 커밋은 부른 쪽이 한다.
+    `tally` 를 주면 부른 호출 수를 `tally["calls"]` 에 적는다 (부른 쪽이 되돌린 뒤에도 셀 수 있게)."""
     cfg = get_config(db)
     if not cfg.key:
         raise g2b.G2BError("nokey", "인증키가 없어요. 관리 › 입찰 공고 설정에서 넣어 주세요.", permanent=True)
     begin = _window_start(db, now)
-    today = now.date()
-    total = RefreshResult(0, 0)
-    for kind in cfg.kinds:
-        for word in cfg.keywords:
-            notices = g2b.list_notices(cfg.key, kind, word, begin, now, cfg.min_eok * EOK, opener=opener,
-                                       counter=lambda k: count_calls(db, k, today))
-            new, corrected = upsert(db, notices, now)
-            total.new += new
-            total.corrected += corrected
+    tally = tally if tally is not None else {}
+    tally["calls"] = 0
+
+    def counter(k: int) -> None:
+        tally["calls"] += k
+
+    fetched: list[g2b.Notice] = []
+
+    def store() -> RefreshResult:
+        new, corrected = upsert(db, fetched, now)
+        if tally["calls"]:
+            count_calls(db, tally["calls"], now.date())
+        return RefreshResult(new, corrected)
+
+    try:
+        for kind in cfg.kinds:
+            for word in cfg.keywords:
+                fetched.extend(g2b.list_notices(cfg.key, kind, word, begin, now, cfg.min_eok * EOK, opener=opener, counter=counter))
+    except Exception:
+        store()  # 받은 만큼은 남기고 호출 수도 센다 (다음 조회가 같은 기간을 다시 묻는다)
+        raise
+    result = store()
     _put(db, LAST_SUCCESS_KEY, now.isoformat())
-    return total
+    return result
 
 
 # ---- 새 공고 ----
@@ -236,8 +252,9 @@ def run_locked(app, now: datetime) -> None:
         _put(db, LAST_ATTEMPT_KEY, now.isoformat())
         db.commit()
         key = get_config(db).key
+        tally: dict = {}
         try:
-            result = refresh(db, now, opener=_opener(app))
+            result = refresh(db, now, opener=_opener(app), tally=tally)
             purge(db, now)
             row = db.get(AppSetting, LAST_ERROR_KEY)
             if row is not None:
@@ -249,6 +266,8 @@ def run_locked(app, now: datetime) -> None:
             log.warning("입찰 공고 받기 실패: %s", g2b.mask(str(e)))
         except Exception as e:  # 뜻밖의 오류도 화면에 "실패" 로 보인다 (자세한 것은 로그)
             db.rollback()
+            if tally.get("calls"):
+                count_calls(db, tally["calls"], now.date())  # 되돌린 뒤에도 이미 부른 호출은 센다
             _record_error(db, now, f"솔박스 안에서 오류가 났어요 ({type(e).__name__}).", False, key)
             log.exception("입찰 공고 받기 오류")
 
@@ -362,6 +381,7 @@ def _find_candidates(app, notice_id: int) -> None:
         if row is None:
             return
         key = get_config(db).key
+        db.commit()  # 조달청을 기다리는 동안 트랜잭션을 열어 두지 않는다 (쓰기는 모두 끝에서 한 번)
         calls = 0
 
         def counter(k: int) -> None:

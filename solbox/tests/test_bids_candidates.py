@@ -229,3 +229,25 @@ def test_register_unknown_candidate_is_rejected(app, db, user_client):
     r = user_client.post(f"/bids/{row.id}/partner", data={"_tok": "x", "biz_no": "000"}, follow_redirects=False)
     assert r.status_code == 303 and "notice=bid_partner_gone" in r.headers["location"]
     assert db.scalars(select(Partner)).all() == []
+
+
+def test_candidate_search_survives_other_writes(app, db):
+    def other_write():
+        with app.state.session_factory() as s2:
+            from app.models import AppSetting
+
+            s2.add(AppSetting(key=f"w{datetime.now().timestamp()}", value=1))
+            s2.commit()
+
+    class Op(Opener):
+        def __call__(self, url, timeout):
+            if self.calls == 1:
+                other_write()
+            return super().__call__(url, timeout)
+
+    row = ready(app, db, Op(AWARDS))
+    bids.start_candidates(app, row.id)
+    wait(app)
+    db.expire_all()
+    row = db.get(BidNotice, row.id)
+    assert row.candidates_error == "" and [c["name"] for c in row.candidates] == ["가나전기(주)"]

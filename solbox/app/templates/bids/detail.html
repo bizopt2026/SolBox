@@ -22,6 +22,7 @@
         <dt>게시</dt><dd>{{ time_tag(n.posted_at, clock=true) }}</dd>
         <dt>마감</dt><dd>{{ time_tag(n.closes_at, clock=true) }}</dd>
         {% if n.opens_at %}<dt>개찰</dt><dd>{{ time_tag(n.opens_at, clock=true) }}</dd>{% endif %}
+        {% for label, value in raw_rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
         <dt>걸린 검색어</dt><dd>{{ n.keyword }}</dd>
       </dl>
     </section>

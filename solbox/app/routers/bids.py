@@ -31,6 +31,21 @@ VIEWS = (("starred", "별표"),)
 MEMO_MAX = 4000
 
 
+# 상세에 덧붙여 보이는 조달청 응답 칸 (설계 9번 "조달청 응답에 있는 만큼"). 칸 이름은 실제 응답으로 확인 전이라 있는 것만 보인다
+RAW_FIELDS = (("입찰 방식", ("bidMethdNm",)), ("계약 방법", ("cntrctCnclsMthdNm",)),
+              ("지역 제한", ("prtcptLmtRgnNm", "rgnLmtBidLocplcJdgmBssNm", "prtcptPsblRgnNm")))
+
+
+def raw_rows(n: BidNotice) -> list[tuple[str, str]]:
+    raw = n.raw if isinstance(n.raw, dict) else {}
+    out = []
+    for label, keys in RAW_FIELDS:
+        value = next((str(raw[k]).strip() for k in keys if str(raw.get(k) or "").strip()), "")
+        if value:
+            out.append((label, value))
+    return out
+
+
 def eok(v: int | None) -> str:
     """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자."""
     return "" if v is None else f"{v / bids.EOK:.1f}억"
@@ -113,7 +128,7 @@ def _detail(request: Request, db: Session, user: User, row: BidNotice, status_co
     mark = _mark(db, user, row.id)
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
-                  memo_max=MEMO_MAX, **_cand_ctx(db, row))
+                  memo_max=MEMO_MAX, raw_rows=raw_rows(row), **_cand_ctx(db, row))
 
 
 def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:
@@ -255,6 +270,10 @@ def bids_settings_save(request: Request, key: str = Form(""), clear_key: str = F
         cfg.key = ""
     elif key.strip():
         cfg.key = "".join(key.split())  # 붙여 넣을 때 섞인 공백·줄바꿈은 뺀다
+        if "%" in cfg.key:  # 일반 인증키(Encoding)를 넣었으면 Decoding 키로 바꾼다 (호출 때 다시 인코딩되므로)
+            from urllib.parse import unquote
+
+            cfg.key = unquote(cfg.key)
     cfg.keywords, cfg.min_eok, cfg.kinds = list(dict.fromkeys(words)), eok_n, picked
     bids.save_config(db, cfg)
     db.commit()

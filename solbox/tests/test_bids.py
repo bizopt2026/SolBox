@@ -242,3 +242,72 @@ def test_new_tables_created_on_old_db(tmp_path):
         assert {"bid_notices", "bid_notice_marks", "bid_seen"} <= names
     finally:
         app.state.engine.dispose()
+
+
+# ---- 최종 검토 고침 (2026-12-10): 조달청을 기다리는 동안 DB 쓰기 잠금을 쥐지 않는다 ----
+
+import threading as _threading  # noqa: E402
+
+
+class _SlowOpener:
+    """두 번째 호출에서 `other()` 를 부른 뒤 돌려준다 (조달청을 기다리는 사이 다른 화면이 저장하는 상황)."""
+
+    def __init__(self, body, other):
+        self.body, self.other, self.calls = body, other, 0
+
+    def __call__(self, url, timeout):
+        self.calls += 1
+        if self.calls == 2:
+            self.other()
+        return json.dumps(self.body, ensure_ascii=False).encode("utf-8")
+
+
+def test_refresh_does_not_block_other_writers(app, db):
+    with_key(db)
+    done = {}
+
+    def other():
+        t0 = datetime.now()
+        with app.state.session_factory() as s2:  # 다른 요청의 쓰기
+            s2.add(AppSetting(key="other_write", value=1))
+            s2.commit()
+        done["s"] = (datetime.now() - t0).total_seconds()
+
+    opener = _SlowOpener(fixture("bids_ok.json"), other)
+    result = bids.refresh(db, NOW, opener=opener)
+    db.commit()
+    assert done["s"] < 2
+    assert result.new == 2 and bids.calls_today(db, NOW.date()) == opener.calls
+
+
+def test_refresh_error_midway_keeps_partial_and_counts_calls(db):
+    with_key(db)
+    good = json.dumps(fixture("bids_ok.json"), ensure_ascii=False).encode("utf-8")
+    bad = json.dumps(fixture("error_22.json")).encode("utf-8")
+    seq = iter([good, bad])
+    with pytest.raises(g2b.G2BError):
+        bids.refresh(db, NOW, opener=lambda url, timeout: next(seq))
+    db.commit()
+    assert bids.calls_today(db, NOW.date()) == 2
+    assert db.get(AppSetting, bids.LAST_SUCCESS_KEY) is None
+    assert db.scalars(select(BidNotice)).all()  # 받은 만큼은 남는다 (다음 조회가 같은 기간을 다시 묻는다)
+
+
+def test_call_count_is_an_increment_not_a_stale_overwrite(app, db):
+    today = NOW.date()
+    bids.count_calls(db, 5, today)
+    db.commit()
+    assert bids.calls_today(db, today) == 5  # 이 세션이 값을 읽어 둔다
+    with app.state.session_factory() as s2:
+        bids.count_calls(s2, 7, today)
+        s2.commit()
+    bids.count_calls(db, 1, today)
+    db.commit()
+    with app.state.session_factory() as s3:
+        assert bids.calls_today(s3, today) == 13
+
+
+def test_encoding_key_is_decoded_when_saved(admin_client, db):
+    admin_client.post("/admin/bids", data={"key": "ab%2Bcd%3D%3D", "keywords": "전기", "min_eok": "10", "kinds": ["cnstwk"]})
+    db.expire_all()
+    assert bids.get_config(db).key == "ab+cd=="

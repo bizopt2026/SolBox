@@ -142,3 +142,11 @@ def test_nav_badge_and_icon(user_client, db):
     item = next(i for i in ontology.NAV_ITEMS if i.path == "bids")
     assert item.group == "source" and item.badge == "bids"
     assert "bids" in ontology.NAV_ICONS
+
+
+def test_detail_shows_bid_method_and_region_when_present(user_client, db):
+    row = add(db, "A1")
+    row.raw = {"bidMethdNm": "전자입찰", "cntrctCnclsMthdNm": "제한경쟁", "prtcptLmtRgnNm": "서울특별시"}
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert "전자입찰" in html and "제한경쟁" in html and "서울특별시" in html
