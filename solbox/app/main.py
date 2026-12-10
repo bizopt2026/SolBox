@@ -1,6 +1,7 @@
 """FastAPI 앱 생성."""
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 import time
@@ -57,6 +58,35 @@ def _open_log_file(settings: Settings) -> tuple[logging.Logger, RotatingFileHand
     if logger.getEffectiveLevel() > logging.INFO:
         logger.setLevel(logging.INFO)
     return logger, handler, previous_level
+
+
+def _is_client_reset_noise(context: dict) -> bool:
+    """브라우저가 먼저 끊은 연결을 닫다가 Windows 의 asyncio(Proactor)가 내는 `ConnectionResetError` 인가.
+
+    탭 닫기·새로고침마다 생기는 무해한 오류(WinError 10054)로, 요청 처리와 서버에는 영향이 없다.
+    연결을 닫는 콜백(`_call_connection_lost`)에서 난 연결 끊김만 고른다: 다른 곳의 오류는 그대로 둔다.
+    """
+    exc = context.get("exception")
+    if not isinstance(exc, (ConnectionResetError, ConnectionAbortedError)):
+        return False
+    where = f"{context.get('message', '')} {context.get('handle', '')!r}"
+    return "_call_connection_lost" in where
+
+
+def _quiet_client_resets(loop: asyncio.AbstractEventLoop):
+    """이벤트 루프의 예외 처리기를 감싸 연결 끊김 소음만 버린다. 원래 처리기를 돌려준다 (끝날 때 되돌린다)."""
+    previous = loop.get_exception_handler()
+
+    def handler(lp: asyncio.AbstractEventLoop, context: dict) -> None:
+        if _is_client_reset_noise(context):
+            return
+        if previous is not None:
+            previous(lp, context)
+        else:
+            lp.default_exception_handler(context)
+
+    loop.set_exception_handler(handler)
+    return previous
 
 
 def _intake_ready_count(session_factory, user) -> int:
@@ -410,6 +440,8 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI):
         # 로그 파일은 서버가 도는 동안만 연다 (끝나면 처리기를 떼고 파일을 닫는다).
         logger, handler, previous_level = _open_log_file(settings)
+        loop = asyncio.get_running_loop()
+        previous_loop_handler = _quiet_client_resets(loop)
         with app.state.session_factory() as db:
             rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
             fail_stale_running(db)
@@ -426,6 +458,7 @@ def create_app(settings: Settings) -> FastAPI:
             logger.removeHandler(handler)
             handler.close()
             logger.setLevel(previous_level)
+            loop.set_exception_handler(previous_loop_handler)
 
     app = FastAPI(title="솔박스", lifespan=lifespan)
     app.state.settings = settings
