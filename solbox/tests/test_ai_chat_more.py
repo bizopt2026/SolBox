@@ -108,6 +108,12 @@ def test_need_chat_context_and_status_suggestion(app, user_client, db, settings,
     m = db.scalars(select(AIMessage).where(AIMessage.role == "assistant")).one()
     assert [(s["kind"], s["value"], s["before"]) for s in m.suggestions] == [("status", "reviewing", "새 니즈")]
     assert cowork.suggestion_text(m.suggestions[0]) == "상태: 새 니즈 → 검토 중"
+    from app import ai_inbox
+
+    rows = [x for x in ai_inbox.pending(db) if x["source"] == "cowork"]
+    assert rows[0]["url"] == f"{url}?thread={t.id}" and rows[0]["title"] == "전기요금 부담"  # 니즈는 title·name 이 없어 내용 첫 줄
+    inbox = user_client.get("/ai/inbox")
+    assert inbox.status_code == 200 and f'href="{url}?thread={t.id}">전기요금 부담</a>' in inbox.text
     assert "notice=cowork_applied" in nloc(_apply(user_client, t, m))
     db.expire_all()
     assert db.get(CustomerNeed, n.id).status == "reviewing"

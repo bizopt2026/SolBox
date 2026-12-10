@@ -60,7 +60,7 @@ def _cowork_rows(db: Session) -> list[dict]:
         if target is None:
             continue
         for s in pending:
-            rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.target_name(target),
+            rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.TARGETS[t.target_type].name(target),
                          "url": cowork.thread_home(t), "thread": t.title,
                          "text": cowork.suggestion_text(s), "evidence": "" if s.get("kind") == cowork.WEB_KIND else s.get("evidence", ""),
                          "verified": bool(s.get("verified")), "when": m.created_at,
