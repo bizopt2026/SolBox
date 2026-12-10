@@ -56,12 +56,12 @@ def _cowork_rows(db: Session) -> list[dict]:
         pending = [s for s in m.suggestions or [] if s.get("state") == "pending"]
         if t is None or not pending:
             continue
-        target = cowork.get_target(db, t.target_type, t.target_id)
+        target = cowork.get_target(db, t.target_type, t.target_id, t.target_item)
         if target is None:
             continue
         for s in pending:
             rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.target_name(target),
-                         "url": f"{cowork.target_url(t.target_type, target.id)}?thread={t.id}#cowork", "thread": t.title,
+                         "url": cowork.thread_home(t), "thread": t.title,
                          "text": cowork.suggestion_text(s), "evidence": s.get("evidence", ""), "verified": bool(s.get("verified")), "when": m.created_at,
                          "apply": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/apply",
                          "dismiss": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/dismiss"})

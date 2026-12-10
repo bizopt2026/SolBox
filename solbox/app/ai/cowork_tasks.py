@@ -45,7 +45,7 @@ def split_answer(text: str) -> tuple[str, list]:
 
 
 def _kinds_text(code: str) -> str:
-    kinds = cowork.SUGGESTION_KINDS.get(code, ())
+    kinds = cowork.TARGETS[code].kinds if code in cowork.TARGETS else ()
     if not kinds:
         return "없음 (이 기록에는 제안을 붙이지 말고 글로만 답하세요)"
     return ", ".join(f"`{k}`({cowork.SUGGESTION_LABELS[k]})" for k in kinds)
@@ -55,7 +55,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     thread = db.get(AIThread, input.get("thread_id"))
     if thread is None:
         return "deleted"
-    target = cowork.get_target(db, thread.target_type, thread.target_id)
+    target = cowork.get_target(db, thread.target_type, thread.target_id, thread.target_item)
     if target is None:
         return "deleted"
     ctx = cowork.build_context(db, KnowledgeMirror(settings.knowledge_dir), target)
@@ -66,7 +66,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         record=_safe(ctx.record), files=_safe(ctx.files), conversation=conversation or "(없음)",
         suggest_kinds=_kinds_text(thread.target_type), status_codes=", ".join(f"`{c}`({n})" for c, n in ontology.INITIATIVE_STATUSES.items()),
     )
-    tid, code, target_id, job_id, bind = thread.id, thread.target_type, thread.target_id, input.get("_job_id"), db.get_bind()
+    tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
     source, said = ctx.source, "\n".join(m.content or "" for m in recent if m.role == "user")
     basis_rev = guards.rev_of(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다
@@ -81,8 +81,8 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     if thread.active_job_id != job_id:
         return "superseded"
     cowork.supersede(db, thread)
-    moved = (thread.target_type, thread.target_id) != (code, target_id)  # 답을 쓰는 동안 과제로 옮겨졌다: 옛 대상의 제안은 붙이지 않는다
-    target = None if moved else cowork.get_target(db, code, target_id)
+    moved = (thread.target_type, thread.target_id, thread.target_item) != (code, target_id, item)  # 답을 쓰는 동안 과제로 옮겨졌다: 옛 대상의 제안은 붙이지 않는다
+    target = None if moved else cowork.get_target(db, code, target_id, item)
     db.add(AIMessage(thread_id=tid, role="assistant", content=answer, user_id=asker,
                      suggestions=[] if target is None else cowork.clean_suggestions(raw, code, source, said, basis_rev, target)))
     thread.active_job_id = None

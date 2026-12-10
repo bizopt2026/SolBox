@@ -171,8 +171,10 @@ def job_link(session_factory, job) -> str | None:
 
         with session_factory() as db:
             t = db.get(AIThread, inp["thread_id"])
-            if t is not None and t.target_type in ontology.TYPES:
-                return f"{ontology.TYPES[t.target_type].url(t.target_id)}?thread={t.id}#cowork"
+            if t is not None and t.target_type in ontology.COWORK_TARGETS:
+                from app import cowork
+
+                return cowork.thread_home(t)
     if job.kind == "dept_opp_upsell" and isinstance(inp.get("ids"), list) and inp["ids"]:
         ids = inp["ids"]
         return f"/dept-opportunities/{ids[0]}" if len(ids) == 1 and isinstance(ids[0], int) else "/dept-opportunities/list?ai=1"

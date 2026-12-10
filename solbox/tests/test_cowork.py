@@ -291,3 +291,16 @@ def test_thread_chips_use_absolute_links(user_client, db):
     s, item = _space(db)
     html = user_client.get(f"/initiatives/{item.id}").text
     assert f'href="/initiatives/{item.id}?thread=new#cowork"' in html
+
+
+def test_record_threads_return_to_chat_page(user_client, db):
+    """솔루션·파트너·영업기회 대화의 POST 는 전용 대화 화면으로 돌아간다 (방향·과제는 상세 화면의 대화 칸 그대로)."""
+    c = Customer(name="한빛병원")
+    o = Opportunity(name="한빛 ESS", customer=c)
+    db.add_all([c, o])
+    db.commit()
+    r = user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q"}, follow_redirects=False)
+    t = db.scalars(select(AIThread)).one()
+    assert r.status_code == 303 and nloc(r) == f"/ai/opportunity/{o.id}?thread={t.id}"
+    r = user_client.post(f"/cowork/threads/{t.id}/delete", follow_redirects=False)
+    assert nloc(r).startswith(f"/ai/opportunity/{o.id}?notice=deleted")

@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
+from urllib.parse import quote
 
-from sqlalchemy import delete, event, select, update
+from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session
 
 from app import ontology, workspaces
@@ -24,33 +26,138 @@ BUSY = "AI가 이 대화에 답하는 중이에요. 답이 끝나면 이어서 �
 NOT_FOUND_EVIDENCE = "원문에서 근거를 찾지 못했어요"
 FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
-# 대상마다 받을 수 있는 제안 종류 (사업 방향은 제안 없음: 합의 내용은 사람만 고친다. 솔루션은 메모 칸이 없어 제안 없음)
-SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {
-    "initiative": ("status", "due", "progress"),
-    "opportunity": ("next_step",),
-    "partner": ("memo",),
-    "strategy": (),
-    "solution": (),
-}
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄"}
-MODELS = {"strategy": Strategy, "initiative": Initiative, "solution": Solution, "partner": Partner, "opportunity": Opportunity}
 
 
-def get_target(db: Session, code: str, target_id: int):
-    model = MODELS.get(code)
-    return db.get(model, target_id) if model is not None else None
+# ---- 대상 정의 한 곳 (AI 대화 넓히기 2026-12-10): 대상을 더할 때는 여기에 한 줄 ----
 
-
-def target_url(code: str, target_id: int) -> str:
-    return ontology.TYPES[code].url(target_id)
+@dataclass(frozen=True)
+class TargetDef:
+    code: str
+    load: Callable[[Session, int, str], object | None]  # (db, 번호, 항목) → 기록. 없으면 None
+    name: Callable[[object], str]
+    detail_url: Callable[[object], str]  # 기록의 상세 주소 ("기록으로 돌아가기")
+    record_text: Callable[[Session, object, object], str]  # (db, 지식 사본, 기록) → AI가 읽는 기록 글
+    kinds: tuple[str, ...]  # 받을 수 있는 제안 종류
+    facts: Callable[[object], list[tuple[str, str]]]  # 맥락 카드의 핵심 칸 (이름표, 값). 빈 값은 ""
 
 
 def target_name(obj) -> str:
     return getattr(obj, "title", None) or getattr(obj, "name", "") or ""
 
 
-def threads_for(db: Session, code: str, target_id: int) -> list[AIThread]:
-    return list(db.scalars(select(AIThread).where(AIThread.target_type == code, AIThread.target_id == target_id)
+def _by_id(model):
+    """번호로 읽는 기록. 항목을 붙이면 없는 것으로 본다 (항목은 리서치 보고서처럼 기록 안의 줄이 있는 대상만)."""
+    return lambda db, target_id, item="": None if item else db.get(model, target_id)
+
+
+def _mirror_text(db: Session, mirror, obj) -> str:
+    return mirror.render_text(obj)
+
+
+def _detail(code: str):
+    return lambda obj: ontology.TYPES[code].url(obj.id)
+
+
+def _who(user) -> str:
+    return (user.name or user.username) if user is not None else ""
+
+
+def _day_text(value) -> str:
+    return value.isoformat() if value else ""
+
+
+def _strategy_facts(s: Strategy) -> list[tuple[str, str]]:
+    period = " ~ ".join(_day_text(d) for d in (s.period_start, s.period_end)) if (s.period_start or s.period_end) else ""
+    return [(ontology.prop("strategy", "status"), ontology.STRATEGY_STATUSES.get(s.status, s.status or "")),
+            (ontology.prop("strategy", "period"), period),
+            (ontology.prop("strategy", "consensus"), (s.consensus or "").strip()),
+            (ontology.prop("strategy", "initiatives"), f"{len(s.initiatives)}개" if s.initiatives else "")]
+
+
+def _initiative_facts(i: Initiative) -> list[tuple[str, str]]:
+    return [(ontology.prop("initiative", "status"), ontology.INITIATIVE_STATUSES.get(i.status, i.status or "")),
+            (ontology.prop("initiative", "owner"), _who(i.owner)),
+            (ontology.prop("initiative", "due"), _day_text(i.due)),
+            (ontology.prop("initiative", "strategy"), i.strategy.title if i.strategy else ""),
+            (ontology.prop("initiative", "progress"), (i.progress or "").strip().split("\n")[0])]
+
+
+def _solution_facts(s: Solution) -> list[tuple[str, str]]:
+    return [(ontology.prop("solution", "stage"), ontology.STAGES.get(s.stage, s.stage or "")),
+            (ontology.prop("solution", "summary"), (s.summary or "").strip()),
+            (ontology.prop("solution", "usage_direction"), (s.usage_direction or "").strip()),
+            (ontology.prop("solution", "applicable_types"), (s.applicable_types or "").strip()),
+            (ontology.prop("solution", "field"), s.field.name if s.field else ""),
+            (ontology.prop("solution", "tags"), ", ".join(t for t in (s.tags or "").split(",") if t.strip()))]
+
+
+def _partner_facts(p: Partner) -> list[tuple[str, str]]:
+    return [(ontology.prop("partner", "description"), (p.description or "").strip()),
+            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions)),
+            (ontology.prop("partner", "contact"), (p.contact or "").strip()),
+            (ontology.prop("partner", "memo"), (p.memo or "").strip())]
+
+
+def _opportunity_facts(o: Opportunity) -> list[tuple[str, str]]:
+    from app import money
+
+    step = (o.next_step or "").strip()
+    if step and o.next_step_due:
+        step = f"{step} ({o.next_step_due.isoformat()})"
+    return [(ontology.prop("opportunity", "stage"), ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage or "")),
+            (ontology.prop("opportunity", "customer"), o.customer.name if o.customer else ""),
+            (ontology.prop("opportunity", "amount"), money.format_amount(o.amount)),
+            (ontology.prop("opportunity", "expected_close"), _day_text(o.expected_close)),
+            (ontology.prop("opportunity", "owner"), _who(o.owner)),
+            (ontology.prop("opportunity", "next_step"), step)]
+
+
+def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef:
+    return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts)
+
+
+# 받을 수 있는 제안 종류: 사업 방향은 제안 없음(합의 내용은 사람만 고친다), 솔루션은 메모 칸이 없어 제안 없음
+TARGETS: dict[str, TargetDef] = {
+    "strategy": _record_target("strategy", Strategy, (), _strategy_facts),
+    "initiative": _record_target("initiative", Initiative, ("status", "due", "progress"), _initiative_facts),
+    "solution": _record_target("solution", Solution, (), _solution_facts),
+    "partner": _record_target("partner", Partner, ("memo",), _partner_facts),
+    "opportunity": _record_target("opportunity", Opportunity, ("next_step",), _opportunity_facts),
+}
+SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
+
+
+def get_target(db: Session, code: str, target_id: int, item: str = ""):
+    t = TARGETS.get(code)
+    return t.load(db, target_id, item or "") if t is not None else None
+
+
+def target_url(code: str, target_id: int, item: str = "") -> str:
+    """대상 기록의 상세 주소."""
+    return ontology.TYPES[code].url(target_id)
+
+
+def chat_url(code: str, target_id: int, item: str = "", thread: int | str | None = None) -> str:
+    """전용 대화 화면: `/ai/{code}/{번호}` (+ `/{항목}`) (+ `?thread=`)."""
+    url = f"/ai/{code}/{target_id}" + (f"/{quote(item, safe=':')}" if item else "")
+    return url if thread is None else f"{url}?thread={thread}"
+
+
+def home_url(code: str, target_id: int, item: str = "", thread: int | str | None = None) -> str:
+    """대화 POST 뒤 돌아갈 곳: 공간(사업 방향·과제)은 상세 화면의 대화 칸, 그 밖은 전용 대화 화면."""
+    if code in ontology.COWORK_SPACES:
+        base = target_url(code, target_id, item)
+        return f"{base}?thread={thread}#cowork" if thread is not None else f"{base}#cowork"
+    return chat_url(code, target_id, item, thread)
+
+
+def thread_home(thread: AIThread) -> str:
+    return home_url(thread.target_type, thread.target_id, thread.target_item or "", thread.id)
+
+
+def threads_for(db: Session, code: str, target_id: int, item: str = "") -> list[AIThread]:
+    return list(db.scalars(select(AIThread).where(AIThread.target_type == code, AIThread.target_id == target_id, AIThread.target_item == (item or ""))
                            .order_by(AIThread.updated_at.desc(), AIThread.id.desc())))
 
 
@@ -63,9 +170,10 @@ def is_busy(thread: AIThread) -> bool:
     return thread.active_job is not None and thread.active_job.status in ontology.JOB_ACTIVE
 
 
-def panel(db: Session, code: str, target, chosen: str | None = None) -> dict:
-    """상세 화면에 붙는 대화 칸의 값: 대화 목록과 지금 연 대화 (`?thread=` 로 고르고, 없으면 가장 최근 대화)."""
-    threads = threads_for(db, code, target.id)
+def panel(db: Session, code: str, target, chosen: str | None = None, item: str = "") -> dict:
+    """대화 칸(공간 상세·전용 대화 화면)의 값: 대화 목록과 지금 연 대화 (`?thread=` 로 고르고, 없으면 가장 최근 대화).
+    `pending` 은 이 대상 대화들의 반영 대기 제안 수."""
+    threads = threads_for(db, code, target.id, item)
     current = None
     if chosen == "new":
         current = None
@@ -73,8 +181,19 @@ def panel(db: Session, code: str, target, chosen: str | None = None) -> dict:
         current = next((t for t in threads if t.id == int(chosen)), None)
     elif threads:
         current = threads[0]
-    return {"code": code, "target": target, "threads": threads, "thread": current, "new": chosen == "new" or not threads,
-            "starters": ontology.COWORK_CHAT_STARTERS.get(code, ())}
+    pending = pending_count(db, [t.id for t in threads])
+    return {"code": code, "item": item or "", "target": target, "threads": threads, "thread": current, "new": chosen == "new" or not threads,
+            "starters": ontology.COWORK_CHAT_STARTERS.get(code, ()), "pending": pending,
+            "chat_url": chat_url(code, target.id, item or ""), "home": home_url(code, target.id, item or "")}
+
+
+def pending_count(db: Session, thread_ids: list[int]) -> int:
+    """대화들의 반영 대기 제안 수 (질의 하나)."""
+    if not thread_ids:
+        return 0
+    rows = db.scalars(select(AIMessage.suggestions).where(AIMessage.thread_id.in_(thread_ids), AIMessage.role == "assistant",
+                                                          func.json_array_length(AIMessage.suggestions) > 0))
+    return sum(1 for sugs in rows for s in sugs or [] if s.get("state") == "pending")
 
 
 def move_choices(db: Session) -> list[Initiative]:
@@ -134,7 +253,7 @@ def build_context(db: Session, mirror, obj, today: date | None = None) -> Contex
         instructions.append(f"- 속한 사업 방향의 지침: {obj.strategy.instructions.strip()}")
     active = workspaces.active_strategies(db, today)
     strategies = "\n\n".join(f"### {s.title} (사본 {ontology.rel_path('strategy', id=s.id)})\n{(s.consensus or '').strip() or '(합의 내용 없음)'}" for s in active)
-    record = mirror.render_text(obj)
+    record = TARGETS[ontology.type_of(obj)].record_text(db, mirror, obj)
     parts, used = [], 0
     for f in _space_files(obj):
         path = mirror.path_for(f)
@@ -176,7 +295,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
     """AI가 낸 제안 목록을 대상에 맞게 거른다: 받을 수 없는 종류·빈 값·틀린 값·지금 값과 같은 것은 버린다.
     근거를 기록 사본·자료 글에서 찾았으면 `verified`, 대화에서 사용자가 한 말에서만 찾았으면 `from_chat` (원문 근거로 치지 않는다).
     `basis_rev` 는 AI가 읽은 때의 기록 고침 표시: 그 뒤 기록이 바뀌었으면 반영하지 않는다."""
-    allowed = SUGGESTION_KINDS.get(code, ())
+    allowed = TARGETS[code].kinds if code in TARGETS else ()
     out = []
     src, said = _norm(source), _norm(chat)
     for item in raw if isinstance(raw, list) else []:
@@ -278,6 +397,7 @@ def decide(message: AIMessage, sid: int, state: str, user: User) -> dict | None:
 
 @event.listens_for(Session, "before_flush")
 def _drop_threads_of_deleted(session: Session, _ctx, _instances) -> None:
-    gone = [(ontology.type_of(o), o.id) for o in session.deleted if isinstance(o, tuple(MODELS.values())) and o.id is not None]
+    models = tuple(ontology.TYPES[code].model for code in TARGETS)
+    gone = [(ontology.type_of(o), o.id) for o in session.deleted if isinstance(o, models) and o.id is not None]
     for code, oid in gone:
         session.execute(delete(AIThread).where(AIThread.target_type == code, AIThread.target_id == oid))
