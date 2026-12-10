@@ -14,7 +14,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import Customer, CustomerNeed, Opportunity, SolutionField, User
+from app.models import Customer, CustomerNeed, Opportunity, SolutionField, User, activity_light
 from app.routers._common import PER_PAGE, get_or_404, paginate, resync_objects, search_by_name
 from app.security import require_user
 
@@ -68,7 +68,7 @@ def _related_objects(db: Session, need: CustomerNeed, extra=()) -> list:
 
 
 def _rows(db: Session, q: str, customer_id, field_id) -> list[CustomerNeed]:
-    stmt = select(CustomerNeed).options(selectinload(CustomerNeed.activity), selectinload(CustomerNeed.field))
+    stmt = select(CustomerNeed).options(selectinload(CustomerNeed.activity).options(*activity_light()), selectinload(CustomerNeed.field))  # 나온 활동 기록은 제목·번호만 쓴다
     text = q.strip()
     if text:
         like = f"%{text}%"

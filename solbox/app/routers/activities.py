@@ -28,7 +28,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.extract import decode_text
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import AIJob, Activity, Project, Customer, DeptOpportunity, FollowUp, IntakeFile, Opportunity, Partner, Solution, User, activity_customers
+from app.models import AIJob, Activity, Project, Customer, DeptOpportunity, FollowUp, IntakeFile, Opportunity, Partner, Solution, User, activity_customers, activity_light, load_summaries
 from app.records import (
     LINK_TYPES, NEW_TYPES, ambiguous_view, apply_activity_fields, auto_link_contacts, first_line, link_contacts, linked, rows, spread_contacts, sync_all,
 )
@@ -273,7 +273,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
 def list_activities(
     request: Request, q: str = "", kind: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    stmt = select(Activity)
+    stmt = select(Activity).options(*activity_light())  # 걸러 보기·정렬·쪽 나누기에는 원문·정리본이 필요 없다: 이 쪽의 요약 줄만 아래에서 한 번에 읽는다
     q = q.strip()
     if q:
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -288,6 +288,7 @@ def list_activities(
     else:
         kind = ""
     pg = paginate(rows, page)
+    load_summaries(db, pg.items)
     tabs = ui.seg_tabs(request, "kind", list(labels.ACTIVITY_KINDS.items()), counts, kind, total)
     return render(request, "activities/list.html", pg=pg, q=q, kind=kind, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, info=row_info(db, "activity", pg.items),
                   customers=customer_names(db, [a.id for a in pg.items]))

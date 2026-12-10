@@ -15,7 +15,7 @@ from app import aliases, business_types as bts, checks, labels, ontology, relati
 from app.extract import extract_text
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
 from app.models import (
-    BM, Activity, AppSetting, Customer, CustomerNeed, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile,
+    BM, Activity, AppSetting, Customer, CustomerNeed, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
 )
 
 log = logging.getLogger(__name__)
@@ -230,7 +230,7 @@ class KnowledgeMirror:
         session = object_session(obj)
         if session is None:
             return []
-        return list(session.scalars(select(Activity).where(column.any(id=obj.id))))
+        return list(session.scalars(select(Activity).where(column.any(id=obj.id)).options(*activity_light())))  # 목록 줄은 날짜·제목뿐: 원문은 읽지 않는다
 
     @staticmethod
     def _ai_line(obj) -> str | None:

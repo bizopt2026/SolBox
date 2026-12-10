@@ -176,3 +176,75 @@ def test_duplicates_page_queries_do_not_grow_with_pairs(admin_client, app, db):
 
     assert len(duplicates.candidates(db, "partner")[0]) >= 20  # 쌍이 실제로 늘었다
     assert queries() <= few + 2
+
+
+def _count_queries(app, fn):
+    from sqlalchemy import event
+
+    n = [0]
+
+    def count(*_a):
+        n[0] += 1
+
+    event.listen(app.state.engine, "before_cursor_execute", count)
+    try:
+        fn()
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", count)
+    return n[0]
+
+
+def test_activity_list_reads_raw_text_only_never_and_summary_once(user_client, app, db):
+    """활동 기록 목록은 원문을 읽지 않고, 정리본은 이 쪽 것만 한 번에 읽는다 (속도 개선 2026-12-10)."""
+    from datetime import date, timedelta
+
+    from app.models import Activity
+
+    db.add_all([Activity(title=f"회의{i}", raw_text="원문비밀글" * 50, summary_md=f"요약줄{i}", date=date(2026, 1, 1) + timedelta(days=i)) for i in range(60)])
+    db.commit()
+    seen = []
+    from sqlalchemy import event
+
+    grab = lambda _c, _cur, stmt, *_a: seen.append(stmt)  # noqa: E731
+    event.listen(app.state.engine, "before_cursor_execute", grab)
+    try:
+        page = user_client.get("/activities").text
+    finally:
+        event.remove(app.state.engine, "before_cursor_execute", grab)
+    assert "요약줄59" in page and "요약줄10" in page and "요약줄9<" not in page  # 첫 쪽(50건)의 요약 줄이 보인다
+    assert not any("activities.raw_text" in s for s in seen)
+
+
+def test_saving_customer_rewrites_mirrors_without_query_per_activity(user_client, app, db):
+    """고객을 저장하면 연결된 활동 기록 사본을 다시 쓰지만, 질의 수는 활동 기록 수에 따라 늘지 않는다."""
+    from datetime import date
+
+    from app.guards import rev_of
+    from app.models import Activity, Customer, Solution
+
+    c = Customer(name="한빛")
+    s = Solution(name="솔")
+    db.add_all([c, s])
+    db.commit()
+
+    def add(n):
+        for i in range(n):
+            a = Activity(title=f"t{i}", raw_text="r", date=date(2026, 1, 1))
+            a.customers = [c]
+            a.solutions = [s]
+            db.add(a)
+        db.commit()
+
+    def save(name):
+        db.refresh(c)
+        r = user_client.post(f"/customers/{c.id}", data={"_rev": rev_of(c), "name": name, "industry": "", "aliases": "", "contact": "", "memo": ""}, follow_redirects=False)
+        assert r.status_code == 303
+
+    add(2)
+    few = _count_queries(app, lambda: save("한빛1"))
+    add(20)
+    many = _count_queries(app, lambda: save("한빛2"))
+    assert many <= few + 10
+    mirror = app.state.mirror
+    a = db.query(Activity).filter_by(title="t19").one()
+    assert "한빛2" in mirror.path_for(a).read_text(encoding="utf-8")  # 사본은 새 이름으로 다시 쓰였다

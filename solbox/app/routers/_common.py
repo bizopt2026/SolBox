@@ -6,7 +6,7 @@ from typing import Sequence, TypeVar
 
 from fastapi import HTTPException, Request
 from sqlalchemy import or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import aliases, ontology, relations, ui
 from app.search import like_pattern
@@ -121,21 +121,42 @@ def clear_file_targets(db: Session, target_type: str, target_id: int) -> None:
                .values(target_type="", target_id=None))
 
 
+ACTIVITY_MIRROR_LOADS = (  # 활동 기록 사본(knowledge._activity)이 읽는 연결
+    Activity.solutions, Activity.customers, Activity.projects, Activity.partners, Activity.opportunities, Activity.contacts, Activity.follow_ups,
+)
+
+
+def refresh_for_mirror(db: Session, items) -> None:
+    """사본을 다시 쓸 기록들을 DB 에서 다시 읽는다 (`db.refresh` 와 같은 뜻). 활동 기록은 사본이 쓰는 연결까지 관계마다 질의 한 번으로 함께 읽는다:
+    고객 하나를 저장하면 그 고객이 나오는 활동 기록 사본 수십 개를 다시 쓰는데, 기록마다 연결을 따로 읽어 저장이 그만큼 늦었다 (속도 개선 2026-12-10)."""
+    acts = [x for x in items if isinstance(x, Activity)]
+    for x in items:
+        if not isinstance(x, Activity):
+            db.refresh(x)
+    ids = [a.id for a in acts]
+    for start in range(0, len(ids), 500):
+        db.scalars(select(Activity).where(Activity.id.in_(ids[start:start + 500]))
+                   .options(*(selectinload(r) for r in ACTIVITY_MIRROR_LOADS), selectinload(Activity.needs).selectinload(CustomerNeed.customer))
+                   .execution_options(populate_existing=True)).all()
+
+
 def resync_activities(db: Session, mirror: KnowledgeMirror, activities: list[Activity]) -> None:
     """연결 대상이 지워진 뒤 활동 기록 사본을 다시 쓴다."""
+    refresh_for_mirror(db, activities)
     for a in activities:
-        db.refresh(a)
         mirror.sync(a)
 
 
 def resync_objects(db: Session, mirror: KnowledgeMirror, objs) -> None:
     """사본이 다른 항목에 걸려 바뀌어야 하는 항목들을 DB 에서 다시 읽어 사본을 다시 쓴다 (이미 지운 항목은 건너뛴다)."""
-    seen = set()
+    seen, todo = set(), []
     for item in objs:
         if item is None or (type(item), item.id) in seen or db.get(type(item), item.id) is None:
             continue
         seen.add((type(item), item.id))
-        db.refresh(item)
+        todo.append(item)
+    refresh_for_mirror(db, todo)
+    for item in todo:
         mirror.sync(item)
 
 
@@ -158,11 +179,14 @@ def resync_related(db: Session, mirror: KnowledgeMirror, obj) -> None:
     # 정의(레지스트리)로 한 걸음 닿는 사본 기록도 함께: 양쪽 카드의 "## 연결" 구역이 새 관계를 따라간다 (따라가서 얻는 구역은 조금 늦을 수 있다:
     # 그 카드가 다시 쓰일 때나 `rebuild-knowledge` 때 맞춰진다)
     seen: set = set()
+    todo = []
     for item in [*related, *relations.mirror_neighbors(db, obj)]:
         if item is None or (type(item), item.id) in seen:
             continue
         seen.add((type(item), item.id))
-        db.refresh(item)
+        todo.append(item)
+    refresh_for_mirror(db, todo)
+    for item in todo:
         mirror.sync(item)
 
 

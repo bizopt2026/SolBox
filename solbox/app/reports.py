@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 from app import ontology, report_periods
 from app.models import (
     AIJob, Activity, Customer, CustomerNeed, FollowUp, Opportunity, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, User,
-    Initiative, Strategy, WorkspaceChange, activity_opportunities, AlignmentNote,
+    Initiative, Strategy, WorkspaceChange, activity_opportunities, AlignmentNote, activity_light,
 )
 
 
@@ -106,12 +106,12 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
 
     # 후속 조치
     done_rows = db.scalars(
-        select(FollowUp).where(FollowUp.done.is_(True), _in(FollowUp.done_at, lo, hi)).options(joinedload(FollowUp.activity)).order_by(FollowUp.done_at, FollowUp.id)
+        select(FollowUp).where(FollowUp.done.is_(True), _in(FollowUp.done_at, lo, hi)).options(joinedload(FollowUp.activity).options(*activity_light())).order_by(FollowUp.done_at, FollowUp.id)
     ).all()
     overdue_rows = db.scalars(
         select(FollowUp)
         .where(FollowUp.due.is_not(None), FollowUp.due <= end, or_(FollowUp.done.is_(False), FollowUp.done_at >= hi))
-        .options(joinedload(FollowUp.activity)).order_by(FollowUp.due, FollowUp.id)
+        .options(joinedload(FollowUp.activity).options(*activity_light())).order_by(FollowUp.due, FollowUp.id)
     ).all()
 
     # 날짜를 몰라 빠진 기록 (기능 도입 전): done 인데 done_at 이 없는 후속 조치, 단계 변경 이력이 없는 영업기회 — 기간 안에 고쳐진 것만

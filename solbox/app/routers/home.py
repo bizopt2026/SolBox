@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import case, func, select
@@ -32,18 +33,26 @@ def today() -> date:
     return date.today()
 
 
+class ActivityRef(NamedTuple):
+    """후속 조치 줄이 가리키는 활동 기록 (카드는 번호·제목만 쓴다)."""
+    id: int
+    title: str
+
+
 def upcoming_follow_ups(db: Session, today: date, days: int = FOLLOW_UP_DAYS) -> list[dict]:
-    """끝나지 않은 후속 조치 중 기한이 `today + days` 이내(지난 것 포함)인 것. 기한순. 줄마다 상대 기한 글(`rel`)도 담는다."""
+    """끝나지 않은 후속 조치 중 기한이 `today + days` 이내(지난 것 포함)인 것. 기한순. 줄마다 상대 기한 글(`rel`)도 담는다.
+    기한 지난 할 일은 계속 쌓이므로 필요한 칸만 읽는다 (속도 개선 2026-12-10: 활동 기록 원문까지 줄마다 읽었다)."""
     limit = today + timedelta(days=days)
     stmt = (
-        select(FollowUp, Activity).join(Activity, FollowUp.activity_id == Activity.id)
+        select(FollowUp.id, FollowUp.position, FollowUp.task, FollowUp.owner, FollowUp.due, FollowUp.owner_user_id, Activity.id, Activity.title)
+        .join(Activity, FollowUp.activity_id == Activity.id)
         .where(FollowUp.done.is_(False), FollowUp.due.is_not(None), FollowUp.due <= limit)
         .order_by(FollowUp.due, Activity.id, FollowUp.position, FollowUp.id)
     )
     return [
-        {"activity": a, "id": fu.id, "index": fu.position, "task": fu.task, "owner": fu.owner, "due": fu.due, "overdue": fu.due < today,
-         "done": False, "rel": ui.relative_due(fu.due, today), "customers": [], "owner_user_id": fu.owner_user_id}
-        for fu, a in db.execute(stmt)
+        {"activity": ActivityRef(aid, title or ""), "id": fid, "index": pos, "task": task, "owner": owner, "due": due, "overdue": due < today,
+         "done": False, "rel": ui.relative_due(due, today), "customers": [], "owner_user_id": owner_user_id}
+        for fid, pos, task, owner, due, owner_user_id, aid, title in db.execute(stmt)
     ]
 
 
@@ -110,7 +119,7 @@ def stale_opportunities(db: Session, user: User, now: date, view: str) -> dict:
 def ai_problem(db: Session) -> str | None:
     """가장 최근에 끝난 AI 작업이 환경 문제로 실패했으면 안내문을 돌려준다."""
     job = db.scalars(
-        select(AIJob).where(AIJob.finished_at.is_not(None)).order_by(AIJob.finished_at.desc(), AIJob.id.desc())
+        select(AIJob).where(AIJob.finished_at.is_not(None)).order_by(AIJob.finished_at.desc(), AIJob.id.desc()).limit(1)  # 한 줄만 (LIMIT 없이 .first() 는 작업 기록 전체를 읽었다)
     ).first()
     if job and job.status == "failed" and job.error_kind in AI_PROBLEMS:
         return labels.ERROR_KINDS[job.error_kind]
@@ -126,7 +135,7 @@ def open_proposals(db: Session) -> list[Proposal]:
 def latest_research(db: Session) -> dict | None:
     """가장 최근에 마감된 조사 실행의 시사점(5개)과 발굴 방향 제안(3개). 없으면 None."""
     stmt = select(ResearchRun).where(ResearchRun.status.in_(("done", "partial")))
-    run = db.scalars(stmt.order_by(ResearchRun.finished_at.desc(), ResearchRun.id.desc())).first()
+    run = db.scalars(stmt.order_by(ResearchRun.finished_at.desc(), ResearchRun.id.desc()).limit(1)).first()
     if run is None:
         return None
     done = [r for r in run.reports if r.status == "done"]
