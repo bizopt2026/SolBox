@@ -825,6 +825,24 @@ def decide(message: AIMessage, sid: int, state: str, user: User) -> dict | None:
     return found
 
 
+def restamp(message: AIMessage, target, old_rev: str, new_rev: str) -> None:
+    """한 답의 제안 하나를 반영한 뒤, 같은 답에서 같은 기록(`old_rev`)을 보고 낸 나머지 반영 대기 제안에 새 고침 표시를 찍고
+    "지금 값"(`before`)을 새로 읽는다 (JSON 은 새 list). 반영한 그 트랜잭션 안에서만 부른다: 그 앞에 다른 곳이 고쳤다면 반영이 막혀 여기 오지 않는다.
+    같은 바꾸기 종류의 다른 제안도 반영 대기로 남는다 (사람이 고른다)."""
+    if not old_rev or old_rev == new_rev:
+        return
+    rows, changed = [], False
+    for s in message.suggestions or []:
+        if s.get("state") == "pending" and s.get("basis_rev") == old_rev:
+            s = {**s, "basis_rev": new_rev}
+            if "before" in s:
+                s["before"] = _before(target, s.get("kind", ""))
+            changed = True
+        rows.append(s)
+    if changed:
+        message.suggestions = rows
+
+
 # ---- 대상을 지우면 대화도 지운다 (한 곳: 모든 삭제 라우터가 ORM delete 를 쓴다) ----
 
 @event.listens_for(Session, "before_flush")

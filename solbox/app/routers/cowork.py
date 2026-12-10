@@ -244,6 +244,7 @@ def apply_suggestion(
     if s.get("basis_rev") and s["basis_rev"] != guards.rev_of(obj) or guards.check_rev(obj, rev):
         db.rollback()
         return notices.redirect(url, "cowork_stale")
+    old_rev = guards.rev_of(obj)  # 위 검사를 통과했으니 AI가 읽은 기록 그대로 (같은 답의 나머지 제안을 이어서 반영하게 새 표시를 찍는다)
     db.info["change_source"], db.info["change_evidence"] = "ai", s.get("evidence", "")
     try:
         cowork.apply(db, obj, s, user=user)
@@ -255,6 +256,9 @@ def apply_suggestion(
         return notices.redirect(url, "cowork_not_applicable")
     cowork.decide(m, sid, "applied", user)
     try:
+        db.flush()  # 고친 기록의 updated_at 이 찍힌다
+        db.refresh(obj)
+        cowork.restamp(m, obj, old_rev, guards.rev_of(obj))
         db.commit()
     finally:
         db.info.pop("change_source", None)

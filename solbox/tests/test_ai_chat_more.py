@@ -34,7 +34,7 @@ def _apply(client, t, m, sid=1):
 
 
 def _apply_each(client, db, code, model, obj_id, raw):
-    """제안마다 새 답으로 반영한다 (한 제안을 반영하면 기록이 바뀌어 같은 답의 나머지 제안은 고침 표시가 낡는다)."""
+    """제안마다 새 답으로 반영한다 (제안 하나씩 따로 확인)."""
     for one in raw:
         db.expire_all()
         t, m = _thread(db, code, db.get(model, obj_id), [one])
@@ -210,8 +210,7 @@ def test_customer_and_bm_suggestions_apply(user_client, db, settings):
     assert [(s["kind"], s.get("before")) for s in m.suggestions] == [("industry", "제지"), ("memo", None)]
     assert cowork.suggestion_text(m.suggestions[0]) == "업종: 제지 → 제지·포장"
     assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 1))
-    assert "notice=cowork_stale" in nloc(_apply(user_client, t, m, 2))  # 같은 답의 나머지 제안은 기록이 바뀌어 낡았다
-    _apply_each(user_client, db, "customer", Customer, c.id, [{"kind": "memo", "value": "12월 방문"}])
+    assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 2))  # 같은 답의 나머지 제안은 새 고침 표시를 받아 이어서 반영된다
     db.expire_all()
     got = db.get(Customer, c.id)
     assert got.industry == "제지·포장" and got.memo == "첫 메모\n12월 방문"
@@ -241,3 +240,65 @@ def test_detail_pages_have_entry_card(user_client, db):
         page = user_client.get(path)
         assert page.status_code == 200, path
         assert 'id="cowork"' in page.text and f'href="/ai/{code}/{obj.id}?thread={t.id}"' in page.text and f"{code} 대화" in page.text, path
+
+
+def _sol_thread(db):
+    from app.models import Solution
+
+    sol = Solution(name="태양광 모니터링", summary="옛 소개", usage_direction="옛 방향", tags="태양광")
+    db.add(sol)
+    db.commit()
+    raw = [{"kind": "summary", "value": "새 소개"}, {"kind": "tags", "value": "ESS"}, {"kind": "usage_direction", "value": "새 방향"}]
+    return sol, *_thread(db, "solution", sol, raw)
+
+
+def test_one_answer_several_suggestions_apply_in_turn(user_client, db):
+    """한 답의 제안 여럿: 하나를 반영하면 같은 답의 반영 대기 제안에 새 고침 표시와 새 "지금 값"을 찍어 이어서 반영된다."""
+    from app.models import Solution
+
+    sol, t, m = _sol_thread(db)
+    assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 1))
+    db.expire_all()
+    got = db.get(AIMessage, m.id).suggestions
+    now = guards.rev_of(db.get(Solution, sol.id))
+    assert [(s["state"], s["basis_rev"]) for s in got[1:]] == [("pending", now), ("pending", now)]
+    assert got[0]["basis_rev"] != now  # 반영한 제안은 그대로
+    assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 2))
+    db.expire_all()
+    got = db.get(AIMessage, m.id).suggestions
+    assert got[2]["before"] == "옛 방향" and got[2]["basis_rev"] == guards.rev_of(db.get(Solution, sol.id))
+    assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 3))
+    db.expire_all()
+    s = db.get(Solution, sol.id)
+    assert (s.summary, s.usage_direction) == ("새 소개", "새 방향") and "ESS" in s.tags
+
+
+def test_restamp_refreshes_before_of_same_kind(user_client, db):
+    """같은 바꾸기 종류의 제안 둘: 하나를 반영해도 나머지는 반영 대기로 남고 "지금 값"이 새 값으로 바뀐다 (사람이 고른다)."""
+    from app.models import Solution
+
+    sol = Solution(name="태양광 모니터링", summary="옛 소개")
+    db.add(sol)
+    db.commit()
+    t, m = _thread(db, "solution", sol, [{"kind": "summary", "value": "소개 하나"}, {"kind": "summary", "value": "소개 둘"}])
+    assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 1))
+    db.expire_all()
+    got = db.get(AIMessage, m.id).suggestions
+    assert (got[1]["state"], got[1]["before"]) == ("pending", "소개 하나")
+
+
+def test_outside_edit_before_first_apply_still_stale(user_client, db):
+    """AI 답과 첫 반영 사이에 다른 곳에서 기록을 고쳤으면 여전히 막고, 다른 제안에 새 표시를 찍지 않는다."""
+    from datetime import datetime, timedelta
+
+    from app.models import Solution
+
+    sol, t, m = _sol_thread(db)
+    old = [s["basis_rev"] for s in m.suggestions]
+    s = db.get(Solution, sol.id)
+    s.name, s.updated_at = "태양광 모니터링 2", datetime.now() + timedelta(seconds=5)
+    db.commit()
+    assert "notice=cowork_stale" in nloc(_apply(user_client, t, m, 1))
+    assert "notice=cowork_stale" in nloc(_apply(user_client, t, m, 2))
+    db.expire_all()
+    assert [x["basis_rev"] for x in db.get(AIMessage, m.id).suggestions] == old
