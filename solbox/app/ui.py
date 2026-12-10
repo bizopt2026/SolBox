@@ -285,8 +285,15 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
 
     t = ontology.TYPES[code]
     groups = dict(ontology.NAV_GROUPS)
-    out: list[tuple[str, str | None]] = [] if t.nav_group == ontology.CRUMBLESS_NAV_GROUP else [(groups[t.nav_group], None)]  # "오늘" 묶음은 묶음 이름 없이
-    out.append((t.nav or t.label, t.list_url))
+    nav_group, nav = t.nav_group, t.nav
+    if nav_group is None and t.list_url:  # 유형에 메뉴가 없고 메뉴 항목만 따로 있는 화면 (입찰 공고 → NavItem("bids"))
+        item = next((i for i in ontology.NAV_ITEMS if i.path == t.list_url.strip("/")), None)
+        if item is not None:
+            nav_group, nav = item.group, item.label
+    out: list[tuple[str, str | None]] = []
+    if nav_group is not None and nav_group != ontology.CRUMBLESS_NAV_GROUP:  # "오늘" 묶음은 묶음 이름 없이
+        out.append((groups[nav_group], None))
+    out.append((nav or t.label, t.list_url))
     if title and last:
         out += [(title, obj_url), (last, None)]
     elif title:

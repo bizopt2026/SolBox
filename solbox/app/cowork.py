@@ -13,7 +13,7 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from app import cowork_items, ontology, workspaces
-from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
+from app.models import AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
 TITLE_MAX = 40
@@ -28,7 +28,7 @@ FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
-                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록"}
+                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표"}
 REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
 REGISTER_KIND = "register"  # 리서치 항목을 솔루션 후보로 등록 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
 REGISTER_SUMMARY_MAX = 300
@@ -138,6 +138,7 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef
 # 받을 수 있는 제안 종류: 사업 방향은 기록을 고치는 제안 없음(합의 내용은 사람만 고친다).
 # `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
 # 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 솔루션 후보 등록(`register`)만 받는다.
+# 입찰 공고는 공고 줄을 고치지 않는다: `memo`·`star` 는 [반영]을 누른 사람 본인의 별표·메모(`BidNoticeMark`)에 쓴다 (AI 맥락에는 넣지 않는다).
 WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
@@ -147,6 +148,8 @@ TARGETS: dict[str, TargetDef] = {
     "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts),
     "research_report": TargetDef(code="research_report", load=cowork_items.load_research_item, name=target_name, detail_url=cowork_items.detail_url,
                                  record_text=cowork_items.record_text, kinds=(REGISTER_KIND, WEB_KIND), facts=cowork_items.facts),
+    "bid_notice": TargetDef(code="bid_notice", load=_by_id(BidNotice), name=target_name, detail_url=_detail("bid_notice"),
+                            record_text=cowork_items.bid_record_text, kinds=("memo", "star", WEB_KIND), facts=cowork_items.bid_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
 
@@ -529,6 +532,8 @@ def _tags_of(text: str) -> list[str]:
 
 
 def _same_as_now(target, kind: str, value: str, due: str | None) -> bool:
+    if isinstance(target, BidNotice):  # 별표·메모는 사람마다의 값이라 정리할 때는 누가 [반영]할지 모른다
+        return False
     if isinstance(target, (Solution, Partner)) and kind in ("summary", "usage_direction", "applicable_types", "description"):
         now = (getattr(target, kind, "") or "").strip()
         return value in now.split("\n") if kind == "description" else now == value
@@ -600,6 +605,26 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
         raise SuggestionError(kind)
 
 
+BID_MEMO_MAX = 4000  # routers/bids.MEMO_MAX 와 같다 (메모 폼의 상한)
+
+
+def _apply_bid(db: Session, notice: BidNotice, kind: str, value: str, user: User | None) -> None:
+    """입찰 공고의 `memo`(메모 끝에 한 줄)·`star`(별표 켬)는 [반영]을 누른 사람의 줄에 쓴다 (없으면 만든다). 이미 켠 별표는 그대로."""
+    if user is None or kind not in ("memo", "star"):
+        raise SuggestionError(kind)
+    mark = db.scalar(select(BidNoticeMark).where(BidNoticeMark.user_id == user.id, BidNoticeMark.notice_id == notice.id))
+    if mark is None:
+        mark = BidNoticeMark(user_id=user.id, notice_id=notice.id, starred=False, memo="")
+        db.add(mark)
+    if kind == "star":
+        mark.starred = True
+        return
+    memo = _add_line(mark.memo, value)
+    if len(memo) > BID_MEMO_MAX:
+        raise SuggestionError(kind)
+    mark.memo = memo
+
+
 def apply(db: Session, target, s: dict, user: User | None = None) -> None:
     """제안 하나를 대상에 반영한다 (커밋하지 않는다). 칸 이력은 guards 가 남긴다."""
     kind, value = s["kind"], s["value"]
@@ -623,6 +648,8 @@ def apply(db: Session, target, s: dict, user: User | None = None) -> None:
         target.description = _add_line(target.description, value)
     elif isinstance(target, Solution):
         _apply_solution(db, target, kind, value)
+    elif isinstance(target, BidNotice):
+        _apply_bid(db, target, kind, value, user)
     else:
         raise SuggestionError(kind)
 

@@ -524,7 +524,7 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 
 
 # AI 코워크 ②: AI 동료 칸이 붙는 대상 (대상 유형 코드). 사업 방향·과제는 공간(지침·자료가 있다)
-COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report")  # research_report 는 보고서 안의 항목 하나 (target_item)
+COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report", "bid_notice")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
     "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
@@ -533,6 +533,7 @@ COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
     "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "opportunity": ("다음 할 일을 제안해 줘", "이 건이 팀 방향에 맞는지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
     "research_report": ("이 항목을 후보로 등록할 만한지 봐 줘", "출처를 확인해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "bid_notice": ("참여할 만한지 봐 줘", "맞는 솔루션·파트너는?", "지금까지 대화로 결론을 정리해 줘"),
 }
 # AI 코워크 ③: 정렬 점검
 ALIGNMENT_TARGETS = ("initiative", "opportunity", "solution", "bm")  # bm 은 신규 사업만 (2026-12-02, alignment.is_target)
@@ -911,6 +912,12 @@ _TYPE_LIST = [
     ObjectType("suggestion", "리서치 제안", "작업", embedded_in="research_reports.suggestions",
                props={"title": "제목", "detail": "내용", "reason": TERMS["reason"], "sources": TERMS["source"], "kind": "종류",
                       "solution_ids": "대상 솔루션"}),
+    ObjectType(
+        "bid_notice", "입찰 공고", "작업", "BidNotice", "bid_notices", "/bids", "/bids/{id}",  # 메뉴는 NavItem("bids") (소스 묶음). AI 대화 대상 (2026-12-10)
+        props={"no": "공고번호", "ord": "차수", "title": "공고명", "agency": "공고기관", "demand_agency": "수요기관", "est_price": "추정가격",
+               "budget": "배정예산", "closes_at": "마감", "keyword": "걸린 검색어", "candidates": "파트너 후보"},
+        description="나라장터 공고 중 조건에 맞아 하루 한 번 모은 것. 사람마다의 별표·메모는 대상 유형이 아니다",
+    ),
     ObjectType("user", "사용자", "시스템", "User", "users", "/admin/users", props={"username": "아이디", "name": "이름", "role": "역할", "team": "팀"},
                description="로그인 계정"),
     ObjectType("team", "팀", "시스템", "Team", "teams", "/admin/users", props={"name": "이름", "members": "사람"},

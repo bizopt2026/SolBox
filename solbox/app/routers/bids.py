@@ -46,9 +46,7 @@ def raw_rows(n: BidNotice) -> list[tuple[str, str]]:
     return out
 
 
-def eok(v: int | None) -> str:
-    """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자."""
-    return "" if v is None else f"{v / bids.EOK:.1f}억"
+eok = bids.eok  # 금액을 억 단위로 ("32.5억")
 
 
 def price_of(n: BidNotice) -> int | None:

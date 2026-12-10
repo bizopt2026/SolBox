@@ -257,7 +257,8 @@ def apply_suggestion(
         db.info.pop("change_source", None)
         db.info.pop("change_evidence", None)
     db.refresh(obj)
-    mirror.sync(obj)
+    if ontology.TYPES[code].mirror_path:  # 사본이 없는 대상(입찰 공고)은 건너뛴다
+        mirror.sync(obj)
     if code == "opportunity":
         resync_objects(db, mirror, [obj.customer, obj.bm])
     return notices.redirect(url, "cowork_applied")

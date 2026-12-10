@@ -1,4 +1,4 @@
-"""기록이 아닌 대화 대상 (AI 대화 넓히기 2026-12-10): 리서치 보고서 안의 제안·동향 한 줄.
+"""지식 사본이 없는 대화 대상의 글 (AI 대화 넓히기 2026-12-10): 리서치 보고서 안의 제안·동향 한 줄, 입찰 공고(`bid_text`).
 
 대화는 `AIThread(target_type="research_report", target_id=보고서 번호, target_item="suggestion:3")` 이다. 보고서는 고치지 않으므로
 고침 표시가 없고(`basis_rev` 는 ""), 받을 수 있는 제안은 솔루션 후보 등록(`register`)과 웹 질문뿐이다."""
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import ontology
 from app.labels import RESEARCH_AREAS
-from app.models import ResearchReport, Solution
+from app.models import BidNotice, ResearchReport, Solution
 
 SOURCE_LABELS = {"suggestion": "제안", "trend": "동향"}
 
@@ -93,3 +93,48 @@ def facts(item: ResearchItem) -> list[tuple[str, str]]:
             ("보고서 날짜", report.run.started_at.date().isoformat() if report.run and report.run.started_at else ""),
             ("출처 수", f"{len(sources)}개"),
             ("등록 여부", f"등록됨: {reg.name}" if reg is not None else "아직 등록하지 않았어요")]
+
+
+# ---- 입찰 공고 (AI 대화 넓히기 2026-12-10 Task 9) ----
+
+def _when(value) -> str:
+    return value.strftime("%Y-%m-%d %H:%M") if value else ""
+
+
+def bid_text(notice: BidNotice) -> str:
+    """AI가 읽는 입찰 공고 글: 공고명·기관·수요기관·추정가격·배정예산·마감·차수·거른 검색어·파트너 후보 요약.
+    사람마다의 별표·메모(`BidNoticeMark`)는 읽지 않는다 (나만 보는 글이라 팀 공개 대화의 맥락에 넣지 않는다)."""
+    from app import bids, g2b
+
+    lines = [f"# {notice.title or '(공고명 없음)'}",
+             f"- 공고번호: {notice.no}-{notice.ord} (차수 {notice.ord}{', 정정됨' if notice.corrected else ''})",
+             f"- 종류: {g2b.KINDS.get(notice.kind, notice.kind or '')}",
+             f"- 공고기관: {notice.agency or '(없음)'}",
+             f"- 수요기관: {notice.demand_agency or '(없음)'}",
+             f"- 추정가격: {bids.eok(notice.est_price) or '(없음)'} (부가세 제외)",
+             f"- 배정예산: {bids.eok(notice.budget) or '(없음)'}",
+             f"- 게시: {_when(notice.posted_at) or '(없음)'}",
+             f"- 마감: {_when(notice.closes_at) or '(없음)'}",
+             f"- 걸린 검색어: {notice.keyword or '(없음)'}"]
+    if notice.opens_at:
+        lines.append(f"- 개찰: {_when(notice.opens_at)}")
+    rows = [c for c in notice.candidates or [] if isinstance(c, dict)]
+    if rows:
+        lines.append("\n## 파트너 후보 (비슷한 금액대 조달청 낙찰 업체)")
+        for c in rows[:10]:
+            last = f", 최근 {c.get('last_date') or ''} {c.get('last_title') or ''}".rstrip() if c.get("last_title") else ""
+            lines.append(f"- {c.get('name') or '(이름 없음)'}: 낙찰 {c.get('wins') or 0}건{last}")
+    else:
+        lines.append("\n## 파트너 후보\n(아직 찾지 않았어요)")
+    return "\n".join(lines)
+
+
+def bid_record_text(db: Session, mirror, notice: BidNotice) -> str:
+    return bid_text(notice)
+
+
+def bid_facts(notice: BidNotice) -> list[tuple[str, str]]:
+    from app import bids
+
+    return [("공고명", notice.title or ""), ("기관", notice.agency or ""), ("추정가격", bids.eok(notice.est_price)),
+            ("마감", _when(notice.closes_at)), ("차수", notice.ord or "")]

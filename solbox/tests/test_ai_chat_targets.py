@@ -73,6 +73,13 @@ def _blank(db, code):
         db.add(rep)
         db.commit()
         return cowork.get_target(db, code, rep.id, "trend:0")
+    if code == "bid_notice":
+        from app.models import BidNotice
+
+        n = BidNotice(no="T1", title="공고")
+        db.add(n)
+        db.commit()
+        return n
     obj = {"strategy": lambda: Strategy(title="s"), "initiative": lambda: Initiative(title="i"), "solution": lambda: Solution(name="x"),
            "partner": lambda: Partner(name="p"), "opportunity": lambda: Opportunity(name="o", customer=Customer(name="c"))}[code]()
     db.add(obj)
