@@ -132,3 +132,25 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     assert re.search(rf'value="{open_need.id}"[^>]*checked', form), "붙이기: 그 니즈를 미리 체크"
     card = page.split('id="h-attendees"')[1].split("</section>")[0]
     assert "홍길동" in card and "부장" in card and "1명" in card
+
+
+def test_ai_dock_summary_says_ai(user_client, db):
+    """옆 칸 AI 칸의 접기 이름은 "AI" (대화 카드 제목 "AI 대화"와 겹치지 않고, 과제의 정렬만 있는 칸에도 맞게)."""
+    from app.models import BM, Initiative
+
+    p = Partner(name="딥비전")
+    s = Solution(name="AI 관제", partner=p)
+    o = Opportunity(name="한빛 관제", customer=Customer(name="한빛"))
+    from app import ontology
+
+    b = BM(name="새 사업", kind=ontology.BM_KIND_NEW)
+    i = Initiative(title="실증")
+    db.add_all([p, s, o, b, i])
+    db.commit()
+    urls = [f"/solutions/{s.id}", f"/partners/{p.id}", f"/opportunities/{o.id}", f"/initiatives/{i.id}", f"/bms/{b.id}"]
+    for url in urls:
+        html = user_client.get(url).text
+        assert 'class="ai-dock"' in html, url
+        summ = html.split('class="ai-dock-sum')[1].split("</summary>")[0]
+        assert ">AI<" in summ or ">AI " in summ, url
+        assert "AI 대화" not in summ, url
