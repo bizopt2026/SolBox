@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
 from app import contact_history
-from app import contacts, ontology, opportunities as opps, origin, relations, same_company, ui
+from app import contacts, ontology, opportunities as opps, origin, proposals, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -89,7 +89,8 @@ def list_customers(
     quiet_href = "/customers" + (f"?{urlencode(keep + ([] if quiet_on else [('quiet', '1')]))}" if keep or not quiet_on else "")
     return render(request, "customers/list.html", pg=pg, q=q.strip(), info=row_info(db, "customer", pg.items), origin_tabs=origin_tabs, origin_now=origin_now,
                   quiet_on=quiet_on, quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,
-                  open_opps=opps.open_by_customer(db, [c.id for c in pg.items]))
+                  open_opps=opps.open_by_customer(db, [c.id for c in pg.items]),
+                  proposed=proposals.keywords_by_customer(db, [c.id for c in pg.items]), proposed_shown=proposals.KEYWORDS_SHOWN)
 
 
 @router.get("/new")

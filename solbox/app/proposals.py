@@ -153,6 +153,35 @@ def display_title(p: Proposal) -> str:
     return f"{target_name(p)} 제안"
 
 
+KEYWORDS_SHOWN = 3  # 고객 목록 "제안한 솔루션" 칸에 이름으로 보이는 개수 (나머지는 "외 N개")
+
+
+def keywords_by_customer(db: Session, customer_ids) -> dict[int, list[str]]:
+    """고객마다 제안한 것의 짧은 이름표 (고객 목록 "제안한 솔루션" 칸). 질의 둘.
+
+    특정 고객 제안(R12)과 그 고객이 든 다수 고객 제안의 솔루션(R14) 이름을 최근 제안 건부터, 겹치지 않게 모은다.
+    아직 방향을 고르지 않아 솔루션이 비어 있는 제안 건은 제안 건 이름으로 대신한다 (무엇을 제안했는지 최소한은 남도록)."""
+    from app.models import proposal_customers
+
+    ids = list(dict.fromkeys(customer_ids))
+    if not ids:
+        return {}
+    pairs = [(cid, pid) for cid, pid in db.execute(select(Proposal.customer_id, Proposal.id).where(Proposal.customer_id.in_(ids)))]
+    pairs += [(cid, pid) for cid, pid in db.execute(select(proposal_customers.c.customer_id, proposal_customers.c.proposal_id)
+                                                    .where(proposal_customers.c.customer_id.in_(ids)))]
+    if not pairs:
+        return {}
+    props = {p.id: p for p in db.scalars(select(Proposal).where(Proposal.id.in_({pid for _, pid in pairs}))
+                                         .options(selectinload(Proposal.solutions), selectinload(Proposal.project), selectinload(Proposal.customer)))}
+    out: dict[int, list[str]] = {}
+    for cid, pid in sorted(pairs, key=lambda x: (props[x[1]].created_at or datetime.min, x[1]), reverse=True):
+        p = props[pid]
+        names = sorted((s.name for s in p.solutions if s.name), key=str.casefold) or [display_title(p)]
+        words = out.setdefault(cid, [])
+        words.extend(n for n in names if n not in words)
+    return out
+
+
 def check_sources(knowledge_dir: Path, sources: list[str]) -> tuple[list[str], list[str]]:
     """출처 경로를 (존재하는 것, 존재하지 않는 것) 으로 나눈다. 지식 폴더 밖을 가리키는 경로는 없는 것으로 본다."""
     root = Path(knowledge_dir).resolve()

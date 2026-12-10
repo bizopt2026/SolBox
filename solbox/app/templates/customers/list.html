@@ -8,18 +8,20 @@
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "이름, 업종으로 찾기", origin_tabs=origin_tabs, extra=quiet_chip, extra_on=1 if quiet_on else 0) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
-  <thead><tr>{{ sort_th("고객", "name", cur_sort, "") }}<th class="col-sec">연락처</th><th class="col-sec">유래</th><th class="col-sec">연결</th><th class="col-sec">진행 중 {{ ont.label("opportunity") }}</th>{{ sort_th("마지막 접촉", "active", cur_sort) }}</tr></thead>
+  <thead><tr>{{ sort_th("고객", "name", cur_sort, "") }}<th class="col-sec">연락처</th><th class="col-sec">유래</th><th class="col-sec">연결</th><th class="col-sec">제안한 솔루션</th><th class="col-sec">진행 중 {{ ont.label("opportunity") }}</th>{{ sort_th("마지막 접촉", "active", cur_sort) }}</tr></thead>
   <tbody>
   {% for c in pg.items %}
     {% set i = info[c.id] %}
     {% set lines = (c.contact or "").splitlines() | map("trim") | select | list %}
     <tr>
       {% call title_cell("/customers/" ~ c.id, c.name, c.industry) %}
-        {% if lines %}<span>{{ lines[0] }}</span>{% endif %}<span>{{ links_text(i) }}</span>{{ origin_note(c) }}
+        {% if lines %}<span>{{ lines[0] }}</span>{% endif %}<span>{{ links_text(i) }}</span>{% if proposed.get(c.id) %}<span>제안: {{ proposed[c.id][:proposed_shown] | join(" · ") }}</span>{% endif %}{{ origin_note(c) }}
       {% endcall %}
       <td class="col-sec">{% if lines %}{{ lines[0] }}{% if lines | length > 1 %} <span class="muted">외 {{ lines | length - 1 }}줄</span>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec">{{ origin_cell(c) }}</td>
       <td class="col-sec num">{{ links_text(i) }}</td>
+      {% set kw = proposed.get(c.id, []) %}
+      <td class="col-sec">{% if kw %}{{ kw[:proposed_shown] | join(" · ") }}{% if kw | length > proposed_shown %} <span class="muted" title="{{ kw[proposed_shown:] | join(', ') }}">외 {{ kw | length - proposed_shown }}개</span>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
       {% set oo = open_opps.get(c.id) %}
       <td class="col-sec num">{% if oo %}{{ oo[0] }}건{% if oo[1] %} · {{ money.format_amount(oo[1]) }}{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{% if i.latest %}{% set old = (today - i.latest).days > quiet_days %}<span class="{{ 'badge tone-warn' if old }}">{{ date_text(i.latest) }} · {{ ui.days_ago(i.latest, today) }}</span>{% else %}<span class="badge tone-slate">기록 없음</span>{% endif %}</td>
