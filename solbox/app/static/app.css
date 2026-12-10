@@ -1364,6 +1364,9 @@ html:has(.plan-savebar) { scroll-padding-bottom: calc(88px + var(--tab-h)); }
 .cr-text small { display: block; color: var(--ink-3); }
 .cr-guide { flex: 1 0 100%; margin: 0; font-size: var(--fs-note); }
 @media (max-width: 600px) { .check-row { grid-template-columns: 1fr; } }
+.check-allok { margin: 0; color: var(--ink-2); }
+.check-fine > summary { cursor: pointer; color: var(--ink-2); font-size: var(--fs-note); }
+.check-fine[open] > summary { margin-bottom: 14px; }
 
 /* 좁은 화면: 누르는 곳은 높이 40px 안팎 */
 @media (max-width: 1099px) {

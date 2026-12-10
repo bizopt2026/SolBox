@@ -52,6 +52,16 @@
     box.addEventListener("toggle", function () { try { localStorage.setItem(key, box.open ? "1" : "0"); } catch (e) {} });
   });
 
+  // 주소 #아이디 가 접힌 details 안을 가리키면 펼치고 그 자리로 (관리 › 시스템 "정상·꺼짐 항목" 안의 #transcriber 등)
+  var openHash = function () {
+    var id = decodeURIComponent((window.location.hash || "").slice(1));
+    var el = id && document.getElementById(id);
+    var box = el && el.closest("details:not([open])");
+    if (box) { box.open = true; el.scrollIntoView(); }
+  };
+  openHash();
+  window.addEventListener("hashchange", openHash);
+
   // 휴대폰 "메뉴" 펼침: 바깥을 누르거나 Esc 를 누르면 닫는다 (스크립트 없으면 단추를 다시 눌러 닫는다)
   document.querySelectorAll("details.m-menu").forEach(function (box) {
     document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
