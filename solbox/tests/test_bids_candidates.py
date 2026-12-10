@@ -61,13 +61,18 @@ class Opener:
     """첫 응답들을 차례로 주고 그 뒤로는 `rest` (기본 빈 응답). gate 가 있으면 첫 호출에서 기다린다."""
 
     def __init__(self, *first, rest=EMPTY, gate: threading.Event | None = None):
-        self.first, self.rest, self.gate, self.calls = list(first), rest, gate, 0
-        self.lock = threading.Lock()  # 낙찰 조회는 여러 스레드가 동시에 부른다
+        self.first, self.rest, self.gate, self.calls, self.urls = list(first), rest, gate, 0, []
+        self.lock = threading.Lock()  # 낙찰 조회·업체 정보는 여러 스레드가 동시에 부른다
+
+    @property
+    def award_calls(self) -> int:
+        return sum("ScsbidInfoService" in u for u in self.urls)
 
     def __call__(self, url, timeout):
         with self.lock:
             self.calls += 1
             n = self.calls
+            self.urls.append(url)
         if self.gate is not None:
             self.gate.wait(5)
         body = self.first[n - 1] if n <= len(self.first) else self.rest
@@ -100,9 +105,9 @@ def test_search_stores_results(app, db, admin_client):
     row = db.get(BidNotice, row.id)
     assert [c["name"] for c in row.candidates] == ["가나전기(주)"] and row.candidates[0]["wins"] == 2
     assert row.candidates_partial is False and row.candidates_at is not None
-    calls = app.state.g2b_opener.calls  # 12개월을 7일 조각마다 한 번 (조달청 한도, 한 쪽에 999줄), 상한 안
-    assert 50 <= calls <= bids.MAX_CALLS_PER_SEARCH
-    assert bids.calls_today(db, date.today()) == calls
+    opener = app.state.g2b_opener  # 낙찰은 12개월을 7일 조각마다 한 번 (조달청 한도), 상한 안. 그 뒤 업체 정보 두 번씩
+    assert 50 <= opener.award_calls <= bids.MAX_CALLS_PER_SEARCH
+    assert bids.calls_today(db, date.today()) == opener.calls
 
 
 def test_start_twice_runs_once(app, db):
@@ -131,7 +136,7 @@ def test_partial_when_call_cap_hit(app, db, user_client):
     row = ready(app, db, Opener(rest=big))
     assert bids.start_candidates(app, row.id) == "started"
     wait(app)
-    assert app.state.g2b_opener.calls <= bids.MAX_CALLS_PER_SEARCH
+    assert app.state.g2b_opener.award_calls <= bids.MAX_CALLS_PER_SEARCH
     db.expire_all()
     row = db.get(BidNotice, row.id)
     assert row.candidates_partial is True and 1 <= row.candidates_months < bids.LOOKBACK_MONTHS
@@ -270,7 +275,7 @@ def test_register_partner_once(app, db, user_client):
     assert len(partners) == 1
     p = partners[0]
     assert p.name == "가나전기(주)"
-    assert p.contact == "031-123-4567" and "대표 홍길동" in p.memo and "소재지 경기도 수원시 팔달구 효원로 1" in p.memo
+    assert p.contact == "031-123-4567" and "대표 홍길동" in p.memo and "경기도 수원시 팔달구 효원로 1" in p.memo
     assert "나라장터 낙찰 2건" in p.memo and "123-45-67890" in p.memo and "△△구 보안등 교체 전기공사" in p.memo and "2026-11-20" in p.memo
     assert "○○시 스마트 가로등 전기공사" in p.memo  # 어느 공고에서 찾았는지
     assert p.origin_type == "manual"

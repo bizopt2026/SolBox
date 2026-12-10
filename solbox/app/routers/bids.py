@@ -14,13 +14,13 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import aliases, bids, g2b, guards, notices, ui
+from app import aliases, bid_plans, bids, g2b, guards, notices, ui
 from app.ai.tasks import normalize_name
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import BidNotice, BidNoticeMark, Partner, User
+from app.models import BidNotice, BidNoticeMark, BidPlan, BidPlanMark, Partner, User
 from app.routers._common import get_or_404, paginate
 from app.security import require_admin, require_user, safe_next
 
@@ -129,19 +129,26 @@ def ui_toggle(request: Request, param: str, value: str) -> str:
 
 def _detail(request: Request, db: Session, user: User, row: BidNotice, status_code: int = 200, conflict=None, memo: str | None = None, error=None):
     mark = _mark(db, user, row.id)
+    now = datetime.now()
+    result_partner = None
+    if row.result:
+        result_partner = _existing_partners(db, [{"name": row.result.get("winner") or "", "biz_no": row.result.get("biz_no") or ""}])
+        result_partner = next(iter(result_partner.values()), None)
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
+                  opened=row.opens_at is not None and row.opens_at < now, plans=bid_plans.plans_for_notice(db, row.no), when_text=bid_plans.when_text, result_missing=bids.result_missing(row, now), result_partner=result_partner,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
                   memo_max=MEMO_MAX, raw_rows=raw_rows(row), **_cand_ctx(db, row))
 
 
 def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:
-    """후보 열쇠 → 이미 등록된 파트너사 (이름·다른 이름이 회사 표기를 빼고 같으면)."""
+    """후보 열쇠 → 이미 등록된 파트너사 (메모의 사업자번호가 같거나, 이름·다른 이름이 회사 표기를 빼고 같으면)."""
     if not rows:
         return {}
     known = aliases.lookup(db, Partner, company=True)
+    by_biz = bids.partners_by_biz(db)
     out = {}
     for c in rows:
-        p = known.get(normalize_name(c.get("name") or "", True))
+        p = by_biz.get(c.get("biz_no") or "") or known.get(normalize_name(c.get("name") or "", True))
         if p is not None:
             out[bids.candidate_key(c)] = p
     return out
@@ -225,7 +232,7 @@ def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(req
         return once.done(notices.redirect(back, "bid_partner_exists"))
     from app import ontology
 
-    partner = Partner(name=c["name"].strip(), contact=c.get("tel") or "", memo=bids.partner_memo(row, c, datetime.now().date()), created_by_id=user.id,
+    partner = Partner(name=c["name"].strip(), memo=bids.partner_memo(row, c, datetime.now().date()), contact=bids.partner_contact(c), created_by_id=user.id,
                       origin_type=ontology.ORIGIN_MANUAL)
     db.add(partner)
     db.commit()
@@ -243,14 +250,14 @@ def _admin_page(request: Request, db: Session, form: dict | None = None, error: 
     shown = form or {"keywords": ", ".join(cfg.keywords), "min_eok": str(cfg.min_eok), "kinds": cfg.kinds}
     return render(request, "admin/bids.html", status_code=status_code, form=shown, error=error, key_tail=bids.key_tail(cfg.key),
                   kinds=g2b.KINDS, status=status_line(db), min_eok_range=MIN_EOK_RANGE, calls=bids.calls_today(db, datetime.now().date()),
-                  daily_limit=bids.DAILY_CALL_LIMIT)
+                  daily_limit=bids.DAILY_CALL_LIMIT, results_error=bids.results_error(db))
 
 
 @router.get("/admin/bids/status")
 def bids_settings_status(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     """설정 화면의 상태 줄만 (받는 중이면 2초마다 다시 부른다)."""
     return render(request, "admin/_bids_status.html", status=status_line(db), key_tail=bids.key_tail(bids.get_config(db).key),
-                  calls=bids.calls_today(db, datetime.now().date()), daily_limit=bids.DAILY_CALL_LIMIT)
+                  calls=bids.calls_today(db, datetime.now().date()), daily_limit=bids.DAILY_CALL_LIMIT, results_error=bids.results_error(db))
 
 
 @router.get("/admin/bids")
@@ -298,3 +305,63 @@ def bids_refresh(request: Request, admin: User = Depends(require_admin), db: Ses
     db.close()
     started = bids.refresh_now(request.app, admin.username)
     return notices.redirect("/admin/bids", "bid_refresh_started" if started else "bid_refresh_running")
+
+
+# ---------- 발주계획 (2026-12-10 2단계): 입찰 공고 메뉴 안의 두 번째 보기 ----------
+
+PLAN_DESCRIPTION = "공고보다 몇 달 앞서 나라장터에 올라오는 발주계획이에요. 입찰 공고와 같은 조건으로 하루 한 번 모아요."
+PLAN_VIEWS = (("starred", "별표"), ("noticed", "공고됨"), ("waiting", "공고 전"))
+
+
+def _plan_marks(db: Session, user: User, ids: list[int]) -> dict[int, BidPlanMark]:
+    if not ids:
+        return {}
+    rows = db.scalars(select(BidPlanMark).where(BidPlanMark.user_id == user.id, BidPlanMark.plan_id.in_(ids)))
+    return {m.plan_id: m for m in rows}
+
+
+@router.get("/bid-plans")
+def plan_list(request: Request, view: str = "", q: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """발주시기 순(가까운 달부터, 없으면 끝). 지난 달 계획도 남긴다 (늦어지는 사업이 많다)."""
+    stmt = select(BidPlan)
+    q = q.strip()
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(BidPlan.title.like(like, escape="\\") | BidPlan.agency.like(like, escape="\\"))
+    rows = list(db.scalars(stmt.order_by(BidPlan.year.is_(None), BidPlan.year, BidPlan.month, BidPlan.id)))
+    marks = _plan_marks(db, user, [r.id for r in rows])
+    groups = {"starred": [r for r in rows if marks.get(r.id) is not None and marks[r.id].starred],
+              "noticed": [r for r in rows if r.notice_nos], "waiting": [r for r in rows if not r.notice_nos]}
+    if view not in dict(PLAN_VIEWS):
+        view = ""
+    pg = paginate(groups[view] if view else rows, page)
+    tabs = ui.seg_tabs(request, "view", list(PLAN_VIEWS), {k: len(v) for k, v in groups.items()}, view, len(rows))
+    tabs = [t._replace(keep=True) if t.code == "starred" else t for t in tabs]  # 별표가 없어도 탭은 보인다 (입찰 공고 목록과 같게)
+    linked = bid_plans.notices_by_no(db, sorted({no for r in pg.items for no in r.notice_nos or []}))
+    bid_plans.mark_seen(db, user, datetime.now())
+    db.commit()
+    return render(request, "bids/plans.html", pg=pg, q=q, view=view, tabs=tabs, marks=marks, linked=linked, status=bid_plans.status(db),
+                  description=PLAN_DESCRIPTION, kinds=g2b.KINDS, eok=eok, when_text=bid_plans.when_text, is_admin=user.role == "admin",
+                  backfill_days=bid_plans.BACKFILL_DAYS)
+
+
+@router.get("/bid-plans/{plan_id}")
+def plan_detail(request: Request, plan_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    row = get_or_404(db, BidPlan, plan_id)
+    mark = db.scalar(select(BidPlanMark).where(BidPlanMark.user_id == user.id, BidPlanMark.plan_id == row.id))
+    return render(request, "bids/plan_detail.html", p=row, mark=mark, linked=bid_plans.notices_by_no(db, list(row.notice_nos or [])),
+                  kinds=g2b.KINDS, eok=eok, when_text=bid_plans.when_text)
+
+
+@router.post("/bid-plans/{plan_id}/star")
+def plan_star(plan_id: int, next: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+    row = get_or_404(db, BidPlan, plan_id)
+    mark = db.scalar(select(BidPlanMark).where(BidPlanMark.user_id == user.id, BidPlanMark.plan_id == row.id))
+    if mark is None:
+        mark = BidPlanMark(user_id=user.id, plan_id=row.id, starred=True)
+        db.add(mark)
+    else:
+        mark.starred = not mark.starred
+    starred = mark.starred
+    db.commit()
+    return notices.redirect(safe_next(next) or f"/bid-plans/{row.id}", "bid_plan_starred" if starred else "bid_unstarred")

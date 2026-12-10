@@ -270,10 +270,17 @@ class _G2BOpener:
     def __init__(self, name):
         self.body = (_G2B / name).read_bytes()
         self.calls = 0
+        self.urls: list[str] = []
 
     def __call__(self, url, timeout):
         self.calls += 1
+        self.urls.append(url)
         return self.body
+
+    @property
+    def notice_calls(self) -> int:
+        """입찰 공고 조회만 (밤 받기는 그 뒤 발주계획도 부른다, 2026-12-10 2단계)."""
+        return sum("BidPublicInfoService" in u for u in self.urls)
 
 
 def _bids_ready(app, db, fixture="bids_ok.json", key="test-key-1234"):
@@ -293,7 +300,7 @@ def test_bids_runs_once_a_day_after_2am(app, db):
     assert tick(app, datetime(2026, 12, 10, 1, 59)) == []
     assert tick(app, datetime(2026, 12, 10, 2, 0)) == ["bids"]
     assert tick(app, datetime(2026, 12, 10, 2, 30)) == []
-    assert opener.calls == 1
+    assert opener.notice_calls == 1
     from app.models import BidNotice
 
     assert db.query(BidNotice).count() == 1  # 견본 2건 중 "전기" 가 든 것

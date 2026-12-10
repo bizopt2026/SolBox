@@ -1,25 +1,31 @@
 {% from "_macros.html" import form_token %}
 {# 입찰 공고의 파트너 후보 (2026-12-10): 같은 종류·같은 검색어·비슷한 금액(1/3~3배)의 지난 12개월 낙찰 업체. 찾는 동안은 2초마다 이 조각을 다시 받는다.
-   줄은 두 줄로 접어 두고, 업체 이름을 누르면 대표·소재지·전화·낙찰 합계·평균 낙찰률·최근 낙찰을 펼친다. 앞 10곳만 보이고 나머지는 "더 보기" #}
+   줄은 두 줄로 접어 두고(이름·낙찰 수·업종 표시 / 지역·최근 낙찰), 업체 이름을 누르면 대표·소재지·전화·규모·업종·낙찰 합계·평균 낙찰률·최근 낙찰을 펼친다.
+   위쪽 후보에는 나라장터 사용자정보(`c.corp`, `c.fit`)가 붙는다. 앞 10곳만 보이고 나머지는 "더 보기" #}
 {% macro eok_text(v) %}{% if v is not none %}{{ "%.1f" | format(v / 100000000) }}억{% endif %}{% endmacro %}
-{% macro cand_row(c, i) %}{% set p = existing.get(cand_key(c)) %}
+{% macro cand_row(c, i) %}{% set p = existing.get(cand_key(c)) %}{% set corp = c.get("corp") or {} %}
+  {% set ceo = c.get("ceo") or corp.get("ceo") %}{% set address = c.get("address") or corp.get("address") %}{% set tel = c.get("tel") or corp.get("tel") %}
+  {% set region = c.get("region") or corp.get("region") %}
   <li><details class="cand">
     <summary>
       <span class="cand-id">
-        <span class="cand-name"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span></span>
-        <small class="muted cand-sub">{% if c.region %}{{ c.region }} · {% endif %}{% if c.last_date %}최근 {{ c.last_date[2:] | replace("-", ".") }}{% else %}최근 날짜 모름{% endif %}{% if c.last_amount is not none %} · {{ eok_text(c.last_amount) }}{% endif %}</small>
+        <span class="cand-name"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span>
+          {% if corp.get("industries") %}{% if c.get("fit") %}<span class="badge tone-ok" data-code="license-fit">업종 맞음</span>{% else %}<span class="badge tone-warn" data-code="license-miss">업종 없음</span>{% endif %}{% endif %}</span>
+        <small class="muted cand-sub">{% if region %}{{ region }} · {% endif %}{% if c.last_date %}최근 {{ c.last_date[2:] | replace("-", ".") }}{% else %}최근 날짜 모름{% endif %}{% if c.last_amount is not none %} · {{ eok_text(c.last_amount) }}{% endif %}</small>
       </span>
       {% if p %}<a class="cand-done" href="/partners/{{ p.id }}" title="이미 등록된 파트너사 {{ p.name }}">등록됨</a>{% else %}<button type="submit" class="small" form="cand-reg-{{ i }}" aria-label="{{ c.name }} 파트너사로 등록">등록</button>{% endif %}
     </summary>
     <div class="cand-more">
+      {% if p %}<p class="cand-h"><a href="/partners/{{ p.id }}">이미 등록됨 · {{ p.name }}</a></p>{% endif %}
       <dl class="cand-facts">
         {% if c.biz_no %}<dt>사업자번호</dt><dd>{{ biz_text(c.biz_no) }}</dd>{% endif %}
-        {% if c.ceo %}<dt>대표</dt><dd>{{ c.ceo }}</dd>{% endif %}
-        {% if c.address %}<dt>소재지</dt><dd>{{ c.address }}</dd>{% endif %}
-        {% if c.tel %}<dt>전화</dt><dd><a href="tel:{{ c.tel }}">{{ c.tel }}</a></dd>{% endif %}
+        {% if ceo %}<dt>대표</dt><dd>{{ ceo }}</dd>{% endif %}
+        {% if address %}<dt>소재지</dt><dd>{{ address }}</dd>{% endif %}
+        {% if tel %}<dt>전화</dt><dd><a href="tel:{{ tel }}">{{ tel }}</a></dd>{% endif %}
+        {% if corp.get("size") %}<dt>규모</dt><dd>{{ corp.get("size") }}</dd>{% endif %}
+        {% if corp.get("industries") %}<dt>업종</dt><dd>{% if c.get("fit") %}{{ c.get("fit") | join(", ") }}{% else %}"{{ n.keyword }}" 업종 없음 <span class="muted">({{ corp.get("industries") | selectattr("valid") | map(attribute="name") | list | join(", ") or "유효한 업종 없음" }})</span>{% endif %}</dd>{% endif %}
         {% if c.total %}<dt>낙찰 합계</dt><dd>{{ eok_text(c.total) }} ({{ c.wins }}건)</dd>{% endif %}
         {% if c.avg_rate %}<dt>평균 낙찰률</dt><dd>{{ "%.2f" | format(c.avg_rate) }}%</dd>{% endif %}
-        {% if p %}<dt>파트너사</dt><dd><a href="/partners/{{ p.id }}">{{ p.name }}</a></dd>{% endif %}
       </dl>
       {% if c.recent %}
       <p class="cand-h">최근 낙찰</p>
@@ -40,6 +46,7 @@
   {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
   {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
   {% if n.candidates is not none %}
+    {% if n.corp_note %}<p class="notice" role="note">{{ n.corp_note }}</p>{% endif %}
     {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요. "다시 찾기"를 누르면 받아 둔 것은 두고 이어서 찾아요.</p>{% endif %}
     {% if n.candidates %}
     <ul class="cand-list">

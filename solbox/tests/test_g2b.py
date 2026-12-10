@@ -119,7 +119,7 @@ def test_list_awards_filters_title_and_walks_months_backwards():
     assert {a.winner for a in got} == {"가나전기(주)"}  # 공고명에 "전기" 없는 줄은 뺀다 (같은 견본을 달마다 받아도)
     a = next(x for x in got if x.title == "◇◇시 변전설비 전기공사")
     assert a.biz_no == "1234567890" and a.amount == 4_800_000_000 and a.decided_on == date(2026, 9, 15)
-    assert a.ceo == "홍길동" and a.address.startswith("경기도 수원시") and a.rate == 88.1 and a.agency == "◇◇시" and a.bidders == 205
+    assert a.ceo == "홍길동" and a.address.startswith("경기도 수원시") and a.rate == 88.1 and a.agency == "◇◇시" and a.participants == 205
     assert all(q(u)["numOfRows"] == str(g2b.AWARD_ROWS) for u in fake.urls)
     assert urlsplit(fake.urls[0]).path.endswith("/getScsbidListSttusCnstwkPPSSrch")
     spans = sorted(((datetime.strptime(q(u)["inqryBgnDt"], "%Y%m%d%H%M"), datetime.strptime(q(u)["inqryEndDt"], "%Y%m%d%H%M")) for u in fake.urls),

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, time_tag, none_dash %}
+{% block title %}{{ p.title }}{% endblock %}
+{# 발주계획 상세 (2026-12-10 2단계): 계획 정보, 담당 부서·연락처, 이어진 입찰 공고 #}
+{% block content %}
+{% set on = mark and mark.starred %}
+{% call page_header(p.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), ("발주계획", "/bid-plans"), (p.title, none)], cls="detail", status=('<span class="badge tone-ok" data-code="noticed">공고됨</span>' | safe if p.notice_nos else none)) %}
+  <form method="post" action="/bid-plans/{{ p.id }}/star" class="inline"><input type="hidden" name="next" value="/bid-plans/{{ p.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
+{% endcall %}
+<div class="dgrid">
+  <div class="dmain">
+    <section class="card stack" aria-labelledby="h-plan">
+      <div class="card-head"><h2 id="h-plan">발주계획</h2></div>
+      <dl class="props">
+        <dt>발주계획번호</dt><dd>{{ p.no }}</dd>
+        <dt>종류</dt><dd>{{ kinds.get(p.kind, p.kind) }}</dd>
+        <dt>발주시기</dt><dd>{{ when_text(p) or none_dash() }}</dd>
+        <dt>발주금액</dt><dd>{% if p.amount is not none %}{{ eok(p.amount) }} <span class="muted">({{ "{:,}".format(p.amount) }}원)</span>{% else %}{{ none_dash() }}{% endif %}</dd>
+        <dt>계약방법</dt><dd>{{ p.method or none_dash() }}</dd>
+        <dt>발주기관</dt><dd>{{ p.agency or none_dash() }}</dd>
+        <dt>담당</dt><dd>{{ [p.dept, p.officer, p.tel] | select | join(" · ") or none_dash() }}</dd>
+        <dt>게시</dt><dd>{{ time_tag(p.posted_at, clock=true) }}</dd>
+        {% if p.changed_at %}<dt>변경</dt><dd>{{ time_tag(p.changed_at, clock=true) }}</dd>{% endif %}
+        <dt>걸린 검색어</dt><dd>{{ p.keyword }}</dd>
+      </dl>
+    </section>
+  </div>
+  <aside class="daside" aria-label="이어진 입찰 공고">
+    <section class="card stack" aria-labelledby="h-linked">
+      <div class="card-head"><h2 id="h-linked">입찰 공고</h2></div>
+      {% if p.notice_nos %}
+      <ul class="cand-list">
+      {% for no in p.notice_nos %}{% set n = linked.get(no) %}
+        <li class="cand">{% if n %}<a href="/bids/{{ n.id }}">{{ n.title }}</a> <small class="muted">{{ no }}</small>{% else %}<span>공고번호 {{ no }}</span> <small class="muted">솔박스 조건(검색어·금액·종류) 밖이라 모으지 않은 공고예요. 나라장터에서 공고번호로 찾아 주세요.</small>{% endif %}</li>
+      {% endfor %}
+      </ul>
+      {% else %}<p class="muted">아직 공고되지 않았어요. 공고되면 여기와 목록에 "공고됨"이 붙어요. 별표를 달아 두면 공고될 때 홈에 알려 줘요.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

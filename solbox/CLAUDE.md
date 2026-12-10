@@ -6,7 +6,7 @@
 
 ## 폴더
 - `app/` 코드. `routers/` 화면·API, `ai/` AI 작업(대기열 `queue.py`, 실행기 `runner.py`, 처리기, `prompts/`, 제안서 작성 지침 `skills/*.md` 와 읽기 모듈 `skills.py`), 제안서 PPT 는 `deck.py`(뼈대·기본 모양)·`deck_layouts.py`(장 모양 7종)·`deck_art.py`(표지 그림)·`deck_icons.py`(아이콘), `templates/`, `static/` (`app.css` 하나, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 라이선스 글과 함께 담았다. 바깥 주소·CDN 을 부르지 않는다)
-- `app/research.py` 리서치, `g2b.py` 조달청 API(입찰 공고·낙찰), `bids.py` 입찰 공고 저장·조건·하루 한 번 받기·파트너 후보 (`routers/bids.py` 화면, 2026-12-10), `scheduler.py` 주간 조사·일일 작업·입찰 공고·본부 영업기회 받는 폴더 단계, `dept_inbox.py` 본부 영업기회 자동 가져오기(받는 폴더 `dept_inbox_dir` 의 SAP 엑셀을 1분마다 가져온다; SAP 에서 받는 일은 `scripts/sap_sync.ps1`·`sap_download.vbs` 의 목요일 Windows 작업, 2026-12-10), `backup.py` 백업, `certs.py` 인증서, `system.py` 점검, `cli.py` 명령줄, `migrate.py` 컬럼 자동 추가, `guards.py` 고침 표시·폼 표·고친 사람
+- `app/research.py` 리서치, `g2b.py` 조달청 API(입찰 공고·낙찰·사용자정보), `bids.py` 입찰 공고 저장·조건·하루 한 번 받기·개찰 결과 따라가기·파트너 후보(업체 정보·업종은 `bid_corps` 에 30일 보관), `bid_plans.py` 발주계획(입찰 공고 메뉴의 두 번째 보기 `/bid-plans`, 밤 받기·지난 1년 거꾸로 채우기·공고 잇기·별표 알림) (`routers/bids.py` 화면, 2026-12-10), `scheduler.py` 주간 조사·일일 작업·입찰 공고·본부 영업기회 받는 폴더 단계, `dept_inbox.py` 본부 영업기회 자동 가져오기(받는 폴더 `dept_inbox_dir` 의 SAP 엑셀을 1분마다 가져온다; SAP 에서 받는 일은 `scripts/sap_sync.ps1`·`sap_download.vbs` 의 목요일 Windows 작업, 2026-12-10), `backup.py` 백업, `certs.py` 인증서, `system.py` 점검, `cli.py` 명령줄, `migrate.py` 컬럼 자동 추가, `guards.py` 고침 표시·폼 표·고친 사람
 - `tests/` pytest (가짜 CLI `tests/fake_claude.py`), `scripts/` Windows PowerShell 스크립트, `docs/` 문서
 - 운영 데이터는 `data_dir` (기본은 `solbox/data`이며 커밋하지 않는다. `config.toml` 로 다른 경로를 정할 수 있다): `app.db`, `uploads/`, `knowledge/`, `decks/`, `reports/`(업무 보고 파일), `logs/`, `research_work/`, `intake_work/`(올리기 묶음별 작업 폴더), `models/`(음성 받아쓰기 모델, 백업하지 않음)
 

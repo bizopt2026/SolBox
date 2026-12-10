@@ -22,7 +22,7 @@
     <tr>
       <td class="col-star">{{ star_btn(n, m and m.starred) }}</td>
       {% set tags = (["새"] if is_new(n) else []) + (["정정됨"] if n.corrected else []) %}
-      <td class="c-title"><a href="/bids/{{ n.id }}" class="row-title">{{ n.title }}</a>{% if is_new(n) %} <span class="badge tone-brand" data-code="new">새</span>{% endif %}{% if n.corrected %} <span class="badge tone-warn" data-code="corrected">정정됨</span>{% endif %}
+      <td class="c-title"><a href="/bids/{{ n.id }}" class="row-title">{{ n.title }}</a>{% if is_new(n) %} <span class="badge tone-brand" data-code="new">새</span>{% endif %}{% if n.corrected %} <span class="badge tone-warn" data-code="corrected">정정됨</span>{% endif %}{% if n.result %} <span class="badge tone-ok" data-code="awarded">낙찰 {{ n.result.get("winner") }}</span>{% endif %}
         <div class="row-line"><small class="row-sub">{{ n.demand_agency or n.agency }}{% if n.url %} · <a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}</small></div>
         <div class="row-meta"><span>{{ kinds.get(n.kind, n.kind) }}</span>{% if price_of(n) is not none %}<span>{{ eok(price_of(n)) }}</span>{% endif %}{% if n.closes_at %}<span>마감 {{ kdatetime(n.closes_at) }}</span>{% endif %}</div>
       </td>

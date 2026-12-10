@@ -1308,6 +1308,9 @@ class BidNotice(Base):
     candidates_partial: Mapped[bool] = mapped_column(Boolean, default=False)  # 호출 한도로 12개월을 다 보지 못했다
     candidates_months: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 실제로 본 개월 수 (partial 일 때 안내)
     candidates_error: Mapped[str] = mapped_column(String, default="")  # 마지막 찾기가 실패한 이유 (사람이 읽는 글, 성공하면 비운다)
+    corp_note: Mapped[str] = mapped_column(String, default="", server_default="")  # 후보의 업체 정보(사용자정보서비스)를 다 못 붙인 이유 (사람이 읽는 글)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # 개찰 결과 (낙찰 업체·금액·낙찰률·참가 수, `bids.fetch_results`). 새 dict 를 대입한다
+    result_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 결과를 붙인 때
 
 
 class BidNoticeMark(Base):
@@ -1325,10 +1328,62 @@ class BidNoticeMark(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
+class BidCorp(Base):
+    """조달업체 정보 보관 (사용자정보서비스, 사업자번호마다 한 줄). 파트너 후보에 붙이고 `bids.CORP_KEEP_DAYS` 가 지나면 다시 받는다."""
+
+    __tablename__ = "bid_corps"
+
+    biz_no: Mapped[str] = mapped_column(String, primary_key=True)
+    info: Mapped[dict] = mapped_column(JSON, default=dict)  # g2b.Corp 를 dict 로. 새 dict 를 대입한다
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
 class BidSeen(Base):
-    """그 사람이 입찰 공고 목록을 마지막으로 연 때 ("새 공고" 의 기준)."""
+    """그 사람이 입찰 공고 목록을 마지막으로 연 때 ("새 공고" 의 기준)와 발주계획 목록을 마지막으로 연 때."""
 
     __tablename__ = "bid_seen"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
     seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    plans_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 홈 "관심 발주계획 공고" 의 기준 (2026-12-10 2단계)
+
+
+class BidPlan(Base):
+    """조달청 발주계획 한 건 (2026-12-10 2단계, `app/bid_plans.py`). 발주계획통합번호로 한 줄, 바뀌면 고쳐 쓴다."""
+
+    __tablename__ = "bid_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    no: Mapped[str] = mapped_column(String, unique=True)  # 발주계획통합번호
+    kind: Mapped[str] = mapped_column(String, default="")  # g2b.KINDS 의 키
+    title: Mapped[str] = mapped_column(String, default="")  # 사업명
+    agency: Mapped[str] = mapped_column(String, default="")  # 발주기관
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 발주년도
+    month: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 발주월
+    amount: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 합계발주금액 (원)
+    method: Mapped[str] = mapped_column(String, default="")  # 계약방법
+    dept: Mapped[str] = mapped_column(String, default="")
+    officer: Mapped[str] = mapped_column(String, default="")
+    tel: Mapped[str] = mapped_column(String, default="")
+    notice_nos: Mapped[list] = mapped_column(JSON, default=list)  # 이어진 입찰 공고번호들. 새 list 를 대입한다
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 게시일시
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 변경일시
+    keyword: Mapped[str] = mapped_column(String, default="")
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    noticed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)  # 공고번호가 처음 붙은 것을 솔박스가 본 때
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class BidPlanMark(Base):
+    """사람마다의 발주계획 별표 (`updated_at` 이 별표를 단 때: 그 뒤 공고되면 홈에 알린다)."""
+
+    __tablename__ = "bid_plan_marks"
+    __table_args__ = (UniqueConstraint("user_id", "plan_id", name="uq_bid_plan_marks"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("bid_plans.id", ondelete="CASCADE"), index=True)
+    starred: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
