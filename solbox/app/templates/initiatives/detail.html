@@ -9,7 +9,7 @@
 {{ detail_head(item.title, "/initiatives", item, can_delete, crumbs=ui.crumbs("initiative", item.title), sub=sub or none, status=status_badges) }}
 <div class="dgrid">
   <div class="dmain">
-    {% set cw_code, cw_obj, compact = "initiative", item, false %}{% include "cowork/_panel.html" %}
+    {% set cw_code, cw_obj = "initiative", item %}{% include "cowork/_panel.html" %}
     {% if item.description %}
     <section class="card stack" aria-labelledby="h-desc"><h2 id="h-desc">{{ ont.prop("initiative", "description") }}</h2><div class="md">{{ item.description | md }}</div></section>
     {% endif %}
@@ -41,7 +41,7 @@
         <dt>{{ ont.prop("initiative", "instructions") }}</dt><dd>{{ item.instructions or "–" }}</dd>
       </dl>
     </section>
-    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}<p class="ai-dock-head"><b>AI</b> <a href="#cowork">AI 동료</a> · <a href="/ai/inbox">AI 제안함</a></p>
+    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}<p class="ai-dock-head"><b>AI</b> <a href="#cowork">AI 대화</a> · <a href="/ai/inbox">AI 제안함</a></p>
     {% set al, al_obj = alignment_view(item), item %}{% include "alignment/_card.html" %}
     </details>
     {% set owner_url = "/initiatives/" ~ item.id %}{% include "_workspace_files.html" %}

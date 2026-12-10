@@ -131,10 +131,13 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # AI 동료 칸 (AI 코워크 ②)
     "cowork_applied": ("ok", "AI 제안을 반영했어요."),
     "cowork_not_applicable": ("warn", "이 기록에는 반영할 수 없는 제안이에요 (대화를 옮기기 전의 제안일 수 있어요)."),
+    "cowork_memo_full": ("warn", "내 메모가 4,000자를 넘게 돼 반영하지 않았어요. 공고 화면에서 내 메모를 줄인 뒤 다시 반영해 주세요."),  # bids.MEMO_MAX
     "cowork_dismissed": ("ok", "AI 제안을 무시했어요."),
     "cowork_decided": ("warn", "이미 반영했거나 무시한 제안이에요."),
     "cowork_stale": ("warn", "그 사이 이 기록이 바뀌어 반영하지 않았어요. 지금 값을 확인한 뒤 다시 반영해 주세요."),
     "cowork_pick_initiative": ("warn", "옮길 과제를 골라 주세요."),
+    "cowork_web_started": ("ok", "웹 조사를 시작했어요. 끝나면 이 대화에 메모가 쌓이고 AI가 이어서 답해요."),
+    "cowork_web_busy": ("warn", "앞의 웹 조사가 끝나면 다시 눌러 주세요."),
     "cowork_moved": ("ok", "대화를 과제로 옮겼어요. 처음 기록은 과제의 연결에 더했어요."),
     # 정렬 점검 (AI 코워크 ③)
     "align_started": ("ok", "정렬 점검을 시작했어요. 끝나면 이 카드가 바뀌어요."),
@@ -186,8 +189,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "weak_password": ("warn", "지금 쓰는 비밀번호가 새 규칙(8자 이상 등)에 맞지 않아요. 아래에서 새 비밀번호로 바꿔 주세요."),
     "backup_done": ("ok", "백업을 만들었어요."),
     "update_checked": ("ok", "업데이트를 확인했어요. 결과는 '시스템 업데이트' 카드에 있어요."),
-    "candidate_registered": ("ok", "솔루션 후보로 등록했어요. 내용을 확인해 저장해 주세요."),
+    "candidate_registered": ("ok", "솔루션 후보로 등록했어요. 이 화면에서 AI와 이어서 다듬을 수 있어요."),
     "already_registered": ("warn", "이미 등록된 솔루션이라 그 화면으로 왔어요."),
+    "cowork_registered": ("ok", "AI 제안대로 솔루션 후보로 등록했어요. 이 항목의 대화도 솔루션으로 옮겼어요."),
 }.items()}
 
 

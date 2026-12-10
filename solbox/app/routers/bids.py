@@ -28,7 +28,7 @@ router = APIRouter()
 
 DESCRIPTION = "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요. 별표와 메모는 나만 봐요."
 VIEWS = (("starred", "별표"),)
-MEMO_MAX = 4000
+MEMO_MAX = bids.MEMO_MAX
 
 
 # 상세에 덧붙여 보이는 조달청 응답 칸 (설계 9번 "조달청 응답에 있는 만큼"). 칸 이름은 실제 응답으로 확인 전이라 있는 것만 보인다
@@ -46,9 +46,7 @@ def raw_rows(n: BidNotice) -> list[tuple[str, str]]:
     return out
 
 
-def eok(v: int | None) -> str:
-    """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자."""
-    return "" if v is None else f"{v / bids.EOK:.1f}억"
+eok = bids.eok  # 금액을 억 단위로 ("32.5억")
 
 
 def price_of(n: BidNotice) -> int | None:

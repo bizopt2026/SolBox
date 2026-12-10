@@ -13,6 +13,8 @@
       {% endif %}
       {% if not unopened_all %}{% for it in notes %}<p class="trend-check">{{ check_badge(it.kind, it.text) }} {{ it.text }}</p>{% endfor %}{% endif %}
       {% set reg = registered.get(report.id ~ ":trend:" ~ t.index) %}
+      {% set key = "trend:" ~ t.index %}{% set n_chat = chats.get(report.id ~ ":" ~ key, 0) %}
+      <p class="trend-chat">{% if reg %}<a class="button small ghost" href="/ai/solution/{{ reg.id }}">AI 대화</a>{% else %}<a class="button small ghost" href="/ai/research_report/{{ report.id }}/{{ key }}">{{ ("대화 " ~ n_chat) if n_chat else "AI와 검토" }}</a>{% endif %}</p>
       {% if reg %}<p class="trend-reg"><span class="badge tone-ok">후보로 등록됨</span> <a href="/solutions/{{ reg.id }}">{{ reg.name }}</a></p>
       {% else %}
       <form method="post" action="/research/runs/{{ run.id }}/candidate" class="inline-form">

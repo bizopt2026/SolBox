@@ -176,6 +176,7 @@ def test_full_proposal_page_shows_stalled_notice_when_off(app, admin_client, db,
 AI_POSTS = {
     "/opportunities/{opportunity_id}/ai/review", "/opportunities/analysis/ai", "/solutions/{solution_id}/draft", "/activities/draft", "/activities/draft/memo/{memo_id}", "/activities/draft/{job_id}/retry", "/admin/system/ai-check",
     "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages", "/cowork/threads/{thread_id}/retry", "/alignment/{code}/{target_id}/check",
+    "/cowork/{code}/{target_id}/threads/web", "/cowork/threads/{thread_id}/web", "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search",
     "/jobs/{job_id}/retry", "/proposals/{proposal_id}/directions", "/proposals/{proposal_id}/chat",
     "/proposals/{proposal_id}/chat/retry", "/proposals/{proposal_id}/outline", "/research/run",
     "/research/reports/{report_id}/retry", "/intake/{intake_id}/analyze", "/admin/research/keywords", "/admin/duplicates/ai/{kind}",
@@ -245,6 +246,8 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
     paths = {
         "/cowork/{code}/{target_id}/threads": f"/cowork/initiative/{ini.id}/threads", "/cowork/threads/{thread_id}/messages": f"/cowork/threads/{th.id}/messages",
         "/cowork/threads/{thread_id}/retry": f"/cowork/threads/{th.id}/retry", "/alignment/{code}/{target_id}/check": f"/alignment/initiative/{ini.id}/check",
+        "/cowork/{code}/{target_id}/threads/web": f"/cowork/initiative/{ini.id}/threads/web", "/cowork/threads/{thread_id}/web": f"/cowork/threads/{th.id}/web",
+        "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search": f"/cowork/threads/{th.id}/messages/1/suggestions/1/search",
         "/solutions/{solution_id}/draft": "/solutions/1/draft", "/activities/draft": "/activities/draft",
         "/activities/draft/{job_id}/retry": "/activities/draft/1/retry", "/admin/system/ai-check": "/admin/system/ai-check",
         "/activities/draft/memo/{memo_id}": "/activities/draft/memo/1",  # 없는 메모: 보통의 돌려보내기 (메모가 있으면 전사본을 채운 화면, test_memos)
@@ -267,7 +270,7 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
     before = db.query(AIJob).count()
     for route, url in paths.items():
         r = admin_client.post(url, data={"message": "x", "raw_text": "메모"}, headers={"referer": "http://testserver/proposals/1"}, follow_redirects=False)
-        if route in ("/activities/draft", "/proposals/{proposal_id}/chat", "/reports/{report_id}/chat", "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages"):  # 베타 F: 쓴 글이 있는 라우트는 글을 채운 같은 폼을 돌려준다 (test_beta_f)
+        if route in ("/activities/draft", "/proposals/{proposal_id}/chat", "/reports/{report_id}/chat", "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages", "/cowork/{code}/{target_id}/threads/web", "/cowork/threads/{thread_id}/web"):  # 베타 F: 쓴 글이 있는 라우트는 글을 채운 같은 폼을 돌려준다 (test_beta_f)
             assert r.status_code == 409 and "AI가 꺼져 있어" in r.text, (route, r.status_code)
             continue
         assert r.status_code == 303, (route, r.status_code)

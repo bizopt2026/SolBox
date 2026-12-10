@@ -171,8 +171,10 @@ def job_link(session_factory, job) -> str | None:
 
         with session_factory() as db:
             t = db.get(AIThread, inp["thread_id"])
-            if t is not None and t.target_type in ontology.TYPES:
-                return f"{ontology.TYPES[t.target_type].url(t.target_id)}?thread={t.id}#cowork"
+            if t is not None and t.target_type in ontology.COWORK_TARGETS:
+                from app import cowork
+
+                return cowork.thread_home(t)
     if job.kind == "dept_opp_upsell" and isinstance(inp.get("ids"), list) and inp["ids"]:
         ids = inp["ids"]
         return f"/dept-opportunities/{ids[0]}" if len(ids) == 1 and isinstance(ids[0], int) else "/dept-opportunities/list?ai=1"
@@ -573,15 +575,19 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["error_field"] = ui.error_field
     from app import cowork as cowork_rules  # AI 동료 칸 (AI 코워크 ②): 상세 화면이 대화 칸을 그릴 때 그 화면의 DB 세션으로 읽는다
 
-    app.state.templates.env.globals["cowork_panel"] = lambda code, obj, chosen=None: cowork_rules.panel(object_session(obj), code, obj, chosen)
+    app.state.templates.env.globals["cowork_panel"] = lambda code, obj, chosen=None, item="": cowork_rules.panel(object_session(obj), code, obj, chosen, item)
     app.state.templates.env.globals["cowork_suggestion_text"] = cowork_rules.suggestion_text
     app.state.templates.env.globals["cowork_no_evidence"] = cowork_rules.NOT_FOUND_EVIDENCE
+    from app.research import UNOPENED_LABEL
+
+    app.state.templates.env.globals["web_unopened_label"] = UNOPENED_LABEL  # 웹 조사 메모의 열지 못한 출처 표시 (리서치와 같은 말)
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
+    app.state.templates.env.globals["cowork_movable"] = tuple(cowork_rules.MOVABLE)
     app.state.templates.env.filters["first_line"] = ui.first_line
     app.state.templates.env.filters["summary_line"] = ui.summary_line  # 정리본 한 줄 요약 (제목 줄·참석자 건너뜀)
     app.state.templates.env.filters["period_text"] = ui.period_text  # 연·월 범위 기간 글을 화면 날짜 규칙으로 (6차 F23)
@@ -596,7 +602,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
@@ -626,6 +632,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(cowork.router)
     app.include_router(alignment_router.router)
     app.include_router(ai_inbox_router.router)
+    app.include_router(ai_chat.router)  # AI 대화 전용 화면 /ai/{대상}/{번호} (2026-12-10)
     app.include_router(projects.router)
     app.include_router(projects.legacy_router)
     app.include_router(solutions.router)

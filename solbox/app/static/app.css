@@ -591,6 +591,8 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .chat-msg.assistant { align-self: flex-start; border-bottom-left-radius: 4px; }
 .chat-who { display: block; margin-bottom: 2px; font-size: var(--fs-small); color: var(--ink-3); }
 .chat-msg.user .chat-who { color: var(--brand-ink); opacity: .8; }
+.chat-msg.web { align-self: flex-start; background: var(--brand-wash); border-color: var(--brand-wash-line); border-bottom-left-radius: 4px; }  /* 웹 조사 메모: AI 답과 다른 배경 */
+.web-sources { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-small); }
 .chat-msg.old { opacity: .55; }
 .chat-msg.live { border-style: dashed; background: var(--surface); }
 .chat-msg.live.failed { border-style: solid; border-color: var(--bad-line); background: var(--bad-soft); }
@@ -1850,8 +1852,24 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .cowork-suggest li[data-state="superseded"], .cowork-suggest li[data-state="dismissed"] { opacity: .65; }
 .cowork-suggest .row { display: flex; gap: .4rem; margin-top: .35rem; }
 .cowork-suggest .block { display: block; }
-.cowork.compact .chat-scroll { max-height: 26rem; }
 .cowork-move { margin-top: .6rem; }
+.cowork-wide { margin: 0 0 .25rem; }
+/* AI 대화 입구 카드 (상세 화면 옆 칸, 2026-12-10): 최근 대화 5개 */
+.cowork-entry-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.cowork-entry-list li { display: flex; gap: .5rem; align-items: baseline; min-width: 0; }
+.cowork-entry-list a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cowork-entry-list small { flex: none; }
+/* AI 대화 전용 화면 (2026-12-10): 좁으면 대화 목록 칩 줄 → 대화 → 이 기록, 넓으면(쪽 본문 960px 이상) 세 칸 */
+.chatgrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); align-items: start; }
+.chatgrid .card { margin: 0; }
+.chatgrid .chat-threads { margin: 0; }
+.chat-aside { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.cowork-context dd { overflow-wrap: anywhere; }
+@container page (min-width: 960px) {
+  .chatgrid { grid-template-columns: 13rem minmax(0, 1fr) 17rem; }
+  .chatgrid .chat-threads { flex-direction: column; flex-wrap: nowrap; position: sticky; top: 1rem; }
+  .chatgrid .chat-threads .chip { max-width: none; }
+}
 
 /* UX 개선 (2026-11-26) */
 .navg-fold details { display: flex; flex-direction: column; gap: 1px; }

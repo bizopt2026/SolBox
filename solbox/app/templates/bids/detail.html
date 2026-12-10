@@ -54,8 +54,9 @@
       </form>
     </section>
   </div>
-  <aside class="daside" aria-label="파트너 후보">
+  <aside class="daside" aria-label="파트너 후보와 AI 대화">
     {% include "bids/_candidates.html" %}
+    {% set cw_code, cw_obj = "bid_notice", n %}{% include "cowork/_entry.html" %}
   </aside>
 </div>
 {% endblock %}

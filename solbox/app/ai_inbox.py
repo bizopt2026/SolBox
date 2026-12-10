@@ -56,14 +56,16 @@ def _cowork_rows(db: Session) -> list[dict]:
         pending = [s for s in m.suggestions or [] if s.get("state") == "pending"]
         if t is None or not pending:
             continue
-        target = cowork.get_target(db, t.target_type, t.target_id)
+        target = cowork.get_target(db, t.target_type, t.target_id, t.target_item)
         if target is None:
             continue
         for s in pending:
-            rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.target_name(target),
-                         "url": f"{cowork.target_url(t.target_type, target.id)}?thread={t.id}#cowork", "thread": t.title,
-                         "text": cowork.suggestion_text(s), "evidence": s.get("evidence", ""), "verified": bool(s.get("verified")), "when": m.created_at,
-                         "apply": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/apply",
+            rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.TARGETS[t.target_type].name(target),
+                         "url": cowork.thread_home(t), "thread": t.title,
+                         "text": cowork.suggestion_text(s, t.target_type), "evidence": "" if s.get("kind") == cowork.WEB_KIND else s.get("evidence", ""),
+                         "verified": bool(s.get("verified")), "when": m.created_at,
+                         "apply": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/" + ("search" if s.get("kind") == cowork.WEB_KIND else "apply"),
+                         "web": s.get("kind") == cowork.WEB_KIND,
                          "dismiss": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/dismiss"})
     return rows
 

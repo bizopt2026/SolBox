@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import g2b
-from app.models import AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen
+from app.models import AIThread, AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen
 
 CONFIG_KEY = "bids_config"
 CALLS_KEY = "bids_calls"
@@ -30,7 +30,8 @@ EOK = 100_000_000
 log = logging.getLogger(__name__)
 
 LOOKBACK_DAYS = 7  # 처음 조회와 최대 조회 기간
-KEEP_DAYS = 90  # 마감이 이만큼 넘게 지난 공고는 지운다 (별표·메모가 있으면 남긴다)
+MEMO_MAX = 4000  # 사람마다의 공고 메모(`BidNoticeMark.memo`) 상한: 메모 폼과 AI 대화의 [반영]이 같이 쓴다
+KEEP_DAYS = 90  # 마감이 이만큼 넘게 지난 공고는 지운다 (별표·메모·AI 대화가 있으면 남긴다)
 
 
 @dataclass
@@ -79,6 +80,11 @@ def get_config(db: Session) -> BidConfig:
 
 def save_config(db: Session, cfg: BidConfig) -> None:
     _put(db, CONFIG_KEY, asdict(cfg))
+
+
+def eok(v: int | None) -> str:
+    """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자 (화면·AI 대화 맥락이 같이 쓴다)."""
+    return "" if v is None else f"{v / EOK:.1f}억"
 
 
 def key_tail(key: str) -> str:
@@ -295,11 +301,12 @@ def mark_seen(db: Session, user, now: datetime) -> None:
 # ---- 보관 ----
 
 def purge(db: Session, now: datetime) -> int:
-    """마감(없으면 처음 본 때)이 90일 넘게 지난 공고를 지운다. 누구든 별표나 메모를 단 공고는 남긴다."""
+    """마감(없으면 처음 본 때)이 90일 넘게 지난 공고를 지운다. 누구든 별표나 메모를 단 공고와 AI 대화가 있는 공고는 남긴다."""
     cutoff = now - timedelta(days=KEEP_DAYS)
     kept = select(BidNoticeMark.notice_id).where(or_(BidNoticeMark.starred.is_(True), BidNoticeMark.memo != ""))
+    talked = select(AIThread.target_id).where(AIThread.target_type == "bid_notice")
     ids = db.scalars(select(BidNotice.id).where(
-        func.coalesce(BidNotice.closes_at, BidNotice.first_seen_at) < cutoff, BidNotice.id.not_in(kept))).all()
+        func.coalesce(BidNotice.closes_at, BidNotice.first_seen_at) < cutoff, BidNotice.id.not_in(kept), BidNotice.id.not_in(talked))).all()
     if not ids:
         return 0
     db.execute(delete(BidNoticeMark).where(BidNoticeMark.notice_id.in_(ids)))

@@ -176,7 +176,8 @@ JOB_KINDS = {
     "solution_draft": "솔루션 소개 초안",
     "proposal_directions": "제안 방향 만들기",
     "proposal_chat": "제안 채팅 답변",
-    "cowork_chat": "AI 동료 대화 답변",
+    "cowork_chat": "AI 대화 답변",
+    "cowork_web": "AI 대화 웹 보강 조사",
     "alignment_check": "사업 방향 정렬 점검",
     "proposal_outline": "제안서 구성안 만들기",
     "proposal_slide": "구성안 한 장 AI 다시 쓰기",
@@ -206,6 +207,7 @@ JOB_EXPECTED = {
     "proposal_directions": "보통 1분 안에",
     "proposal_chat": "보통 1분 안에",
     "cowork_chat": "보통 1분 안에",
+    "cowork_web": "보통 2~5분 (형식 오류로 한 번 더 돌면 길게 20분)",
     "alignment_check": "보통 1분 안에",
     "proposal_outline": "보통 2분 안에",
     "proposal_slide": "보통 1분 안에",
@@ -522,14 +524,19 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 
 
 # AI 코워크 ②: AI 동료 칸이 붙는 대상 (대상 유형 코드). 사업 방향·과제는 공간(지침·자료가 있다)
-COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity")
+COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report", "bid_notice", "customer_need", "customer", "bm")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
-    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘"),
-    "initiative": ("다음 할 일을 정리해 줘", "이 과제가 방향에 맞는지 점검해 줘"),
-    "solution": ("이 솔루션을 팀 방향에 비춰 평가해 줘", "다음에 할 일을 제안해 줘"),
-    "partner": ("이 파트너와 다음에 할 일을 정리해 줘", "팀 방향에 맞는 협력 포인트는?"),
-    "opportunity": ("다음 할 일을 제안해 줘", "이 건이 팀 방향에 맞는지 봐 줘"),
+    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "initiative": ("다음 할 일을 정리해 줘", "이 과제가 방향에 맞는지 점검해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "solution": ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘", "이 솔루션을 팀 방향에 비춰 평가해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "opportunity": ("다음 할 일을 제안해 줘", "이 건이 팀 방향에 맞는지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "research_report": ("이 항목을 후보로 등록할 만한지 봐 줘", "출처를 확인해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "bid_notice": ("참여할 만한지 봐 줘", "맞는 솔루션·파트너는?", "지금까지 대화로 결론을 정리해 줘"),
+    "customer_need": ("어떤 솔루션으로 풀 수 있을까?", "영업기회로 만들 만한지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "customer": ("이 고객에 어떻게 접근할까?", "다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "bm": ("사업성을 점검해 줘", "빠진 고리는?", "지금까지 대화로 결론을 정리해 줘"),
 }
 # AI 코워크 ③: 정렬 점검
 ALIGNMENT_TARGETS = ("initiative", "opportunity", "solution", "bm")  # bm 은 신규 사업만 (2026-12-02, alignment.is_target)
@@ -908,6 +915,12 @@ _TYPE_LIST = [
     ObjectType("suggestion", "리서치 제안", "작업", embedded_in="research_reports.suggestions",
                props={"title": "제목", "detail": "내용", "reason": TERMS["reason"], "sources": TERMS["source"], "kind": "종류",
                       "solution_ids": "대상 솔루션"}),
+    ObjectType(
+        "bid_notice", "입찰 공고", "작업", "BidNotice", "bid_notices", "/bids", "/bids/{id}",  # 메뉴는 NavItem("bids") (소스 묶음). AI 대화 대상 (2026-12-10)
+        props={"no": "공고번호", "ord": "차수", "title": "공고명", "agency": "공고기관", "demand_agency": "수요기관", "est_price": "추정가격",
+               "budget": "배정예산", "closes_at": "마감", "keyword": "걸린 검색어", "candidates": "파트너 후보"},
+        description="나라장터 공고 중 조건에 맞아 하루 한 번 모은 것. 사람마다의 별표·메모는 대상 유형이 아니다",
+    ),
     ObjectType("user", "사용자", "시스템", "User", "users", "/admin/users", props={"username": "아이디", "name": "이름", "role": "역할", "team": "팀"},
                description="로그인 계정"),
     ObjectType("team", "팀", "시스템", "Team", "teams", "/admin/users", props={"name": "이름", "members": "사람"},
@@ -966,6 +979,7 @@ NAV_ITEMS = (
     _type_nav_item("activity"),
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
     NavItem("ai/inbox", "AI 제안함", "today"),
+    NavItem("ai/threads", "AI 대화", "today"),  # 모든 대상의 AI 대화를 한곳에서 (2026-12-10)
     _type_nav_item("report"),
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
@@ -986,6 +1000,7 @@ ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "s
 NAV_ICONS = {
     "": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     "ai/inbox": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+    "ai/threads": '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
     "intake": '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     "memos": '<path d="M5 4h14v16l-4-3H5z"/><path d="M8 9h8M8 13h5"/>',
     "bids": '<path d="M4 20h10"/><path d="M6 16l6-6"/><path d="M10 6l4-4 6 6-4 4z"/>',
@@ -1062,6 +1077,9 @@ def nav_current(path: str) -> str | None:
         if key in ADMIN_FEATURE_PAGES:
             return ADMIN_FEATURE_PAGES[key]
         return key if any(i.path == key for i in ADMIN_NAV_ITEMS) else None
+    two = "/".join(parts[:2])
+    if len(parts) > 1 and any(i.path == two for i in NAV_ITEMS):  # 두 마디 메뉴 항목 (ai/threads) 은 첫 마디 별칭(ai -> ai/inbox)보다 먼저
+        return two
     first = NAV_ALIASES.get(first, first)
     return first if any(i.path == first for i in NAV_ITEMS) else None
 
@@ -1600,7 +1618,9 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "initiative": (("recent", "최근 수정순"), ("due", "기한순"), ("name", "제목순")),
     "dept_opportunity": (("amount", "금액 큰 순"), ("expected", "예상수주일 가까운 순"), ("recent", "최근 생긴 순")),
     "customer_need": (("created", "최신순"), ("customer", "고객 이름순"), ("recent", "최근 수정순")),
+    "ai_thread": (("recent", "최근 대화순"), ("created", "만든 순")),  # 유형이 아니라 주소(SORT_PATHS)로 찾는다
 }
+SORT_PATHS = {"/ai/threads": "ai_thread"}  # 유형 목록이 아닌데 정렬이 있는 화면: 주소 -> LIST_SORTS 키
 
 # 걸러 보기 파라미터가 아닌 "모두 보기" 목적지: (기준 유형, 그룹 키) -> 주소 ({id} 는 기준 기록 번호). 후속 조치 목록은 고객별로 모아 본다.
 MORE_LINKS: dict[tuple[str, str], str] = {

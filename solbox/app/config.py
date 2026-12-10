@@ -21,6 +21,7 @@ class Settings:
     ai_concurrency: int = 1
     ai_timeout_s: int = 600
     research_timeout_s: int = 1800
+    cowork_web_timeout_s: int = 600
     ai_worker_enabled: bool = True
     scheduler_enabled: bool = True
     max_upload_mb: int = 100
@@ -67,6 +68,10 @@ class Settings:
     @property
     def research_work_dir(self) -> Path:
         return self.data_dir / "research_work"
+
+    @property
+    def cowork_web_work_dir(self) -> Path:
+        return self.data_dir / "cowork_web_work"
 
     @property
     def intake_work_dir(self) -> Path:

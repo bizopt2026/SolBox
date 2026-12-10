@@ -15,6 +15,7 @@
   uploads/intake/<iid>/<fid><확장자>[.transcript.txt]         올리기 파일과 받아쓴 글
   intake_work/<iid>/<번호>-<이름>.md|.jpg|.png, 파일목록.md   올리기 작업 폴더
   research_work/                                            웹 조사 작업 폴더 (비어 있음)
+  cowork_web_work/                                          AI 대화 웹 조사 작업 폴더 (비어 있음, 2026-12-10)
   decks/<pid>/deck-<날짜>-<시각>-<6자>[-internal].pptx        제안서 파일
   logs/app.log[.N]                                          로그
   models/…                                                  받아쓰기 모델
@@ -58,7 +59,7 @@ SHAPES = {
     "cited solution dir": "solutions/3/", "cited files dir": "solutions/3/files/",
     "upload solution": "data/uploads/solutions/3/12.pdf", "upload intake": "data/uploads/intake/5/9.m4a", "upload transcript": "uploads/intake/5/9.m4a.transcript.txt",
     "intake work doc": "data/intake_work/5/1-회의록.md", "intake work photo": "intake_work/5/2-현장사진.jpg", "intake work list": "intake_work/5/파일목록.md",
-    "research work": "data/research_work/", "deck customer": "data/decks/4/deck-20261121-101500-ab12cd.pptx",
+    "research work": "data/research_work/", "cowork web work": "data/cowork_web_work/", "cowork web work bare": "cowork_web_work/x.md", "deck customer": "data/decks/4/deck-20261121-101500-ab12cd.pptx",
     "deck internal": "decks/4/deck-20261121-101500-ab12cd-internal.pptx", "log": "data/logs/app.log", "log rotated": "logs/app.log.1",
     "model": "data/models/small/model.bin", "backup db": "backups/20261121-101500/app.db", "backup uploads": "backups/20261121-101500/uploads/solutions/3/4.pdf",
     "backup meta": "backups/20261121-101500/backup.json", "backup partial": "backups/20261121-101500.partial",

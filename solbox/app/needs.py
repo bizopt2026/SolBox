@@ -1,17 +1,17 @@
 """고객니즈 관리의 행위 규칙 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-customer-needs-design.md).
 
 - 보이는 상태 = 영업기회에 묶였으면 "영업기회로", 아니면 저장한 상태 (`effective_status`·`status_condition` 두 곳만 판단한다).
-- 손대지 않은 니즈 = 저장 상태 "새 니즈" + 영업기회 없음 + 메모 없음. 활동 기록 폼에서 빠지거나 활동 기록이 지워질 때
+- 손대지 않은 니즈 = 저장 상태 "새 니즈" + 영업기회 없음 + 메모 없음 + AI 대화 없음. 활동 기록 폼에서 빠지거나 활동 기록이 지워질 때
   손대지 않은 니즈만 지우고, 나머지는 나온 곳(활동 기록)만 비워 고객니즈 목록에 남긴다.
 - 영업기회에 묶을 때 "새 니즈" 는 "검토 중" 이 된다 (풀리면 검토 중으로 돌아간다).
 """
 from __future__ import annotations
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
 from app import ontology
-from app.models import Activity, CustomerNeed, User
+from app.models import Activity, AIThread, CustomerNeed, User
 
 STATUS_NEW = "new"
 STATUS_REVIEWING = "reviewing"
@@ -36,7 +36,15 @@ def status_condition(code: str):
 
 
 def is_untouched(need: CustomerNeed) -> bool:
-    return (need.status or STATUS_NEW) == STATUS_NEW and need.opportunity_id is None and not (need.memo or "").strip()
+    """손대지 않은 니즈: 새 니즈 + 영업기회 없음 + 메모 없음 + AI 대화 없음 (대화는 세션에 붙은 줄만 본다, AI 대화 넓히기 2026-12-10)."""
+    if (need.status or STATUS_NEW) != STATUS_NEW or need.opportunity_id is not None or (need.memo or "").strip():
+        return False
+    session = object_session(need)
+    if session is None or need.id is None:
+        return True
+    with session.no_autoflush:  # 지우는 도중(활동 기록 저장·삭제 안)에 불려도 반쯤 바뀐 상태를 미리 내보내지 않는다
+        talked = session.scalar(select(AIThread.id).where(AIThread.target_type == "customer_need", AIThread.target_id == need.id).limit(1))
+    return talked is None
 
 
 def drop_from_activity(need: CustomerNeed, session: Session | None = None) -> None:

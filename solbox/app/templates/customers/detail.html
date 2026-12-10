@@ -22,6 +22,7 @@
     {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
     {{ related_card(related, [("명함·연락처 올리기", "/intake/new")] if related else [], hide_empty=true) }}{# 건너서 이어진 것이 없으면 카드를 그리지 않는다 (재비평 F4: "아직 연결된 것이 없어요"가 왼쪽 카드와 모순돼 보였다) #}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
+    {% set cw_code, cw_obj = "customer", customer %}{% include "cowork/_entry.html" %}
     {% call meta_card(meta, origin) %}{% if customer.partner %}<dt>같은 회사</dt><dd>파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a></dd>{% endif %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}
   </aside>
 </div>

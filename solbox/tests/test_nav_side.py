@@ -29,7 +29,7 @@ def test_side_has_every_group_in_order(user_client):
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)
     assert groups == ["today", "planning", "source", "sales"], "직원에게는 관리 묶음이 없다"
     today = side.split('data-group="today"')[1].split("</nav>")[0]
-    assert re.findall(r'href="([^"]*)"', today) == ["/", "/memos", "/activities", "/intake", "/ai/inbox", "/reports"]  # (메모함 →) 기록 → 확인 → 보고 (2026-12-02, 메모함 2026-12-08)
+    assert re.findall(r'href="([^"]*)"', today) == ["/", "/memos", "/activities", "/intake", "/ai/inbox", "/ai/threads", "/reports"]  # (메모함 →) 기록 → 확인 → 보고 (2026-12-02, 메모함 2026-12-08)
     assert side.count('aria-current="page"') == 1 and 'href="/activities" aria-current="page"' in side
     assert side.index('class="cta" href="/intake/new"') < side.index('data-group="today"')
     assert 'class="side-help" href="/help"' in side
@@ -56,3 +56,9 @@ def test_feature_settings_live_on_their_feature_screens(admin_client, user_clien
     assert user_client.get("/admin/research").status_code == 403
     side = _side(admin_client.get("/admin/research").text)
     assert 'href="/research" aria-current="page"' in side
+
+
+def test_ai_threads_page_highlights_its_own_menu_item(user_client):
+    side = _side(user_client.get("/ai/threads").text)
+    assert 'href="/ai/threads" aria-current="page"' in side and 'href="/ai/inbox" aria-current="page"' not in side
+    assert 'href="/ai/inbox" aria-current="page"' in _side(user_client.get("/ai/inbox").text)

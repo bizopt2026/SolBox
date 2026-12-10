@@ -323,6 +323,8 @@ F8_URLS = {
     "/dept-opportunities/themes": "/dept-opportunities/themes",
     "/cowork/{code}/{target_id}/threads": "/cowork/initiative/1/threads", "/cowork/threads/{thread_id}/messages": "/cowork/threads/1/messages",
     "/cowork/threads/{thread_id}/retry": "/cowork/threads/1/retry", "/alignment/{code}/{target_id}/check": "/alignment/initiative/1/check",
+    "/cowork/{code}/{target_id}/threads/web": "/cowork/initiative/1/threads/web", "/cowork/threads/{thread_id}/web": "/cowork/threads/1/web",
+    "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search": "/cowork/threads/1/messages/1/suggestions/1/search",
     "/opportunities/{opportunity_id}/ai/review": "/opportunities/1/ai/review",
     "/solutions/{solution_id}/draft": "/solutions/1/draft", "/activities/draft": "/activities/draft", "/activities/draft/memo/{memo_id}": "/activities/draft/memo/1",
     "/activities/draft/{job_id}/retry": "/activities/draft/1/retry", "/admin/system/ai-check": "/admin/system/ai-check", "/admin/research/keywords": "/admin/research/keywords",

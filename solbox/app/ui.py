@@ -218,7 +218,7 @@ def sort_options(request) -> list[SortLink]:
     쪽 번호만 버린다. 기본 순서의 링크에는 `sort` 를 붙이지 않는다."""
     from app import ontology
 
-    code = next((c for c in ontology.LIST_SORTS if ontology.TYPES[c].list_url == request.url.path), None)
+    code = ontology.SORT_PATHS.get(request.url.path) or next((c for c in ontology.LIST_SORTS if c in ontology.TYPES and ontology.TYPES[c].list_url == request.url.path), None)
     if code is None:
         return []
     choices = ontology.LIST_SORTS[code]
@@ -237,7 +237,7 @@ def current_sort(request) -> str:
     """지금 목록의 정렬 코드 (정의: ontology.LIST_SORTS, 틀린 값·없으면 기본 순서). 정렬이 없는 주소는 빈 글."""
     from app import ontology
 
-    code = next((c for c in ontology.LIST_SORTS if ontology.TYPES[c].list_url == request.url.path), None)
+    code = ontology.SORT_PATHS.get(request.url.path) or next((c for c in ontology.LIST_SORTS if c in ontology.TYPES and ontology.TYPES[c].list_url == request.url.path), None)
     if code is None:
         return ""
     choices = ontology.LIST_SORTS[code]
@@ -285,8 +285,16 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
 
     t = ontology.TYPES[code]
     groups = dict(ontology.NAV_GROUPS)
-    out: list[tuple[str, str | None]] = [] if t.nav_group == ontology.CRUMBLESS_NAV_GROUP else [(groups[t.nav_group], None)]  # "오늘" 묶음은 묶음 이름 없이
-    out.append((t.nav or t.label, t.list_url))
+    nav_group, nav = t.nav_group, t.nav
+    if nav_group is None and t.list_url:  # 유형에 메뉴가 없고 메뉴 항목만 따로 있는 화면 (입찰 공고 → NavItem("bids"))
+        # 메뉴 항목도 없는 유형(리서치 보고서)은 부르는 쪽이 경로를 빌려 올 유형을 넘긴다: `routers/ai_chat.CRUMB_CODES`
+        item = next((i for i in ontology.NAV_ITEMS if i.path == t.list_url.strip("/")), None)
+        if item is not None:
+            nav_group, nav = item.group, item.label
+    out: list[tuple[str, str | None]] = []
+    if nav_group is not None and nav_group != ontology.CRUMBLESS_NAV_GROUP:  # "오늘" 묶음은 묶음 이름 없이
+        out.append((groups[nav_group], None))
+    out.append((nav or t.label, t.list_url))
     if title and last:
         out += [(title, obj_url), (last, None)]
     elif title:

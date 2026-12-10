@@ -101,7 +101,7 @@ def test_opportunity_next_step_suggestion(user_client, db):
                   suggestions=cowork.clean_suggestions([{"kind": "next_step", "value": "견적 보내기", "due": "2026-12-01", "evidence": ""}], "opportunity", ""))
     db.add(m)
     db.commit()
-    page = user_client.get(f"/opportunities/{o.id}?thread={t.id}").text
+    page = user_client.get(f"/ai/opportunity/{o.id}?thread={t.id}").text
     assert 'id="cowork"' in page and "다음 할 일: 견적 보내기 (2026-12-01)" in page
     user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/apply")
     db.expire_all()
@@ -109,9 +109,9 @@ def test_opportunity_next_step_suggestion(user_client, db):
     assert o.next_step == "견적 보내기" and o.next_step_due.isoformat() == "2026-12-01"
 
 
-def test_strategy_and_solution_take_no_suggestions():
+def test_strategy_takes_no_suggestions():
     assert cowork.clean_suggestions([{"kind": "status", "value": "doing"}], "strategy", "") == []
-    assert cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "solution", "") == []
+    assert cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "solution", "") == []  # 솔루션에는 memo 종류가 없다
     assert len(cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "partner", "")) == 1
 
 
@@ -138,7 +138,7 @@ def test_move_thread_to_initiative_and_delete(user_client, db):
     t = AIThread(target_type="solution", target_id=sol.id, title="솔루션 평가", created_by_id=kim.id)
     db.add(t)
     db.commit()
-    page = user_client.get(f"/solutions/{sol.id}?thread={t.id}").text
+    page = user_client.get(f"/ai/solution/{sol.id}?thread={t.id}").text
     assert "이 대화를 과제로 옮기기" in page and "실증 추진" in page
     r = user_client.post(f"/cowork/threads/{t.id}/move", data={"initiative_id": str(item.id)}, follow_redirects=False)
     assert "cowork_moved" in nloc(r) and nloc(r).startswith(f"/initiatives/{item.id}?thread={t.id}")
@@ -233,9 +233,11 @@ def test_apply_records_ai_source_and_blocks_after_ai_read(user_client, db):
     row = db.scalars(select(WorkspaceChange).where(WorkspaceChange.initiative_id == item.id, WorkspaceChange.new_value == "doing")).one()
     assert row.source == "ai" and row.evidence == "부지 후보 3곳"
     assert "AI 제안" in user_client.get(f"/initiatives/{item.id}").text
-    # 첫 반영으로 기록이 바뀌었으니 같은 답의 두 번째 제안은 AI가 읽은 뒤 바뀐 기록이라 막는다
+    # 첫 반영이 같은 답의 나머지 제안에 새 고침 표시를 찍어 두 번째 제안도 이어서 반영된다
     r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/2/apply", follow_redirects=False)
-    assert "cowork_stale" in nloc(r)
+    assert "cowork_applied" in nloc(r)
+    db.expire_all()
+    assert db.get(Initiative, item.id).due.isoformat() == "2026-12-15"
     # 두 번 눌러도 409 화면이 아니라 알림
     r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/apply", follow_redirects=False)
     assert r.status_code == 303 and "cowork_decided" in nloc(r)
@@ -260,7 +262,7 @@ def test_job_finishing_after_move_attaches_no_suggestions(app, user_client, db, 
     db.add_all([c, o, item])
     db.commit()
     fake_claude.set(mode="stream", chunks=["답", "\n<<<SUGGEST\n", json.dumps([{"kind": "next_step", "value": "견적"}]), "\nSUGGEST>>>"])
-    user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q", "_tok": _tok(user_client, f"/opportunities/{o.id}")})
+    user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q", "_tok": _tok(user_client, f"/ai/opportunity/{o.id}?thread=new")})
     t = db.scalars(select(AIThread)).one()
     user_client.post(f"/cowork/threads/{t.id}/move", data={"initiative_id": str(item.id)})
     _run(app, settings)
@@ -291,3 +293,16 @@ def test_thread_chips_use_absolute_links(user_client, db):
     s, item = _space(db)
     html = user_client.get(f"/initiatives/{item.id}").text
     assert f'href="/initiatives/{item.id}?thread=new#cowork"' in html
+
+
+def test_record_threads_return_to_chat_page(user_client, db):
+    """솔루션·파트너·영업기회 대화의 POST 는 전용 대화 화면으로 돌아간다 (방향·과제는 상세 화면의 대화 칸 그대로)."""
+    c = Customer(name="한빛병원")
+    o = Opportunity(name="한빛 ESS", customer=c)
+    db.add_all([c, o])
+    db.commit()
+    r = user_client.post(f"/cowork/opportunity/{o.id}/threads", data={"message": "q"}, follow_redirects=False)
+    t = db.scalars(select(AIThread)).one()
+    assert r.status_code == 303 and nloc(r) == f"/ai/opportunity/{o.id}?thread={t.id}"
+    r = user_client.post(f"/cowork/threads/{t.id}/delete", follow_redirects=False)
+    assert nloc(r).startswith(f"/ai/opportunity/{o.id}?notice=deleted")

@@ -6,10 +6,12 @@
       {% if s.detail %}<p class="trend-summary">{{ s.detail }}</p>{% endif %}
       {% if s.reason %}<div class="muted">{{ ont.term("reason") }}: {{ s.reason }}</div>{% endif %}
       {% if s.sources %}<div><span class="muted">{{ ont.term("source") }}:</span> <span class="chips">{% for p in s.sources %}{{ source_chip(src, p) }}{% endfor %}</span></div>{% endif %}
+      {% set reg = registered.get(suggest.id ~ ":suggestion:" ~ s.index) %}
+      {% set key = "suggestion:" ~ s.index %}{% set n_chat = chats.get(suggest.id ~ ":" ~ key, 0) %}
+      <p class="trend-chat">{% if reg %}<a class="button small ghost" href="/ai/solution/{{ reg.id }}">AI 대화</a>{% else %}<a class="button small ghost" href="/ai/research_report/{{ suggest.id }}/{{ key }}">{{ ("대화 " ~ n_chat) if n_chat else "AI와 검토" }}</a>{% endif %}</p>
       {% if s.kind == "push" %}
         {% for sol in s.solutions %}<div>솔루션: <a href="/solutions/{{ sol.id }}">{{ sol.name }}</a></div>{% endfor %}
       {% else %}
-      {% set reg = registered.get(suggest.id ~ ":suggestion:" ~ s.index) %}
       {% if reg %}<p class="trend-reg"><span class="badge tone-ok">후보로 등록됨</span> <a href="/solutions/{{ reg.id }}">{{ reg.name }}</a></p>
       {% else %}
       <form method="post" action="/research/runs/{{ run.id }}/candidate" class="inline-form">
