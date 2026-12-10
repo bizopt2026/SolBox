@@ -13,3 +13,6 @@ backups/
 *.wav
 *.m4a
 *.ogg
+
+# SAP 받기 설정 (SAP 비밀번호가 들어 있다)
+sap-config.ini

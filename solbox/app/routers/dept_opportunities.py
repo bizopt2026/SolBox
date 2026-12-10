@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
-from app import dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
+from app import dept_inbox, dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.db import get_db
@@ -134,7 +134,11 @@ def _import_page(request: Request, db: Session, error: str | None = None, status
     imports = list(db.scalars(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(HISTORY_SHOWN)))
     ids = {i.created_by_id for i in imports if i.created_by_id}
     people = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
-    return render(request, "dept_opps/import.html", status_code=status_code, error=error, imports=imports, people=people, today=_today(), ui=ui)
+    settings = request.app.state.settings
+    return render(
+        request, "dept_opps/import.html", status_code=status_code, error=error, imports=imports, people=people, today=_today(), ui=ui,
+        auto=dept_inbox.status(db, settings), auto_ids=dept_inbox.auto_import_ids(db),
+    )
 
 
 @router.get("/import")
