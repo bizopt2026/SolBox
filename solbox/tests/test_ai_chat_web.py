@@ -356,3 +356,16 @@ def test_web_prompt_leaves_out_private_fields(app, db, settings, fake_claude, co
 def test_web_facts_are_an_allow_list():
     """대상마다 웹 질의용 칸(`web_facts`)이 따로 있다."""
     assert all(callable(t.web_facts) for t in cowork.TARGETS.values())
+
+
+@pytest.mark.parametrize("kind", ["cowork_chat", "cowork_web"])
+def test_generic_job_retry_refuses_cowork_jobs(admin_client, db, kind):
+    """작업 목록의 다시 시도는 AI 대화 작업을 넣지 않는다 (대화의 작업 하나·한 사람 웹 조사 하나를 건너뛰므로 대화 화면의 [다시 시도]로)."""
+    _, p, t = _world(db)
+    job = AIJob(kind=kind, input={"thread_id": t.id, "question": "q"}, status="failed")
+    db.add(job)
+    db.commit()
+    r = admin_client.post(f"/jobs/{job.id}/retry", follow_redirects=False)
+    assert r.status_code == 400
+    db.expire_all()
+    assert len(_jobs(db, kind)) == 1

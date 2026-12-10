@@ -48,5 +48,7 @@ def retry(job_id: int, user: User = Depends(require_user), db: Session = Depends
     job = _job_for(db, job_id, user)
     if job.status != "failed":
         raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있어요.")
+    if job.kind.startswith("cowork_"):  # 대화마다 작업 하나(active_job_id)·한 사람 웹 조사 하나를 지키는 곳은 대화 화면의 [다시 시도] (`cowork.retry_job`)
+        raise HTTPException(status_code=400, detail="AI 대화 작업은 그 대화 화면의 [다시 시도]로 다시 해 주세요.")
     new = enqueue(db, job.kind, dict(job.input or {}), job.requester_id, job.priority)
     return {"job_id": new.id}
