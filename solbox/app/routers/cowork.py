@@ -269,7 +269,7 @@ def _register(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessa
     보고서는 고치지 않으므로 고침 표시 검사는 없다."""
     from app import research
 
-    if not isinstance(obj, cowork_items.ResearchItem):
+    if not isinstance(obj, cowork_items.ResearchItem) or not research.can_register(obj.data):
         db.rollback()
         return notices.redirect(_thread_url(t), "cowork_not_applicable")
     sol, created = research.register_item(db, obj.report, obj.source, obj.index, user)

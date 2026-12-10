@@ -105,10 +105,12 @@ def _apply(client, t, m, sid=1):
 def test_unicode_digit_keys_are_not_items(user_client, db, settings):
     run = finished_run(db, settings)
     rep = _suggest(run)
-    for bad in ("suggestion:①", "suggestion:²", "suggestion:٣", "suggestion:-1", "suggestion:", "trend:0", "suggestion:9", "bad"):
+    for bad in ("suggestion:00", "suggestion:01", "suggestion:①", "suggestion:²", "suggestion:٣", "suggestion:-1", "suggestion:", "trend:0", "suggestion:9", "bad"):
         assert research.item_text(db, rep, bad) == "", bad
         assert user_client.get(_item_url(rep, bad)).status_code == 404, bad
     assert user_client.get(f"/ai/research_report/{rep.id}/suggestion:①").status_code == 404
+    assert cowork.get_target(db, "research_report", rep.id, "suggestion:00") is None
+    assert user_client.get(_item_url(rep, "suggestion:0")).status_code == 200
 
 
 def test_research_item_chat_page_and_context(app, user_client, db, settings, fake_claude):
@@ -239,3 +241,29 @@ def test_delete_run_deletes_item_threads(admin_client, db, settings):
     assert r.status_code == 303
     db.expire_all()
     assert [(x.target_type, x.title) for x in db.scalars(select(AIThread))] == [("solution", "남는 대화")]
+
+
+def test_push_suggestion_is_not_registered(user_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    push = cowork.get_target(db, "research_report", rep.id, "suggestion:1")  # kind "push": 기존 솔루션을 밀자는 제안
+    assert user_client.get(_item_url(rep, "suggestion:1")).status_code == 200  # 대화는 된다
+    raw = [{"kind": "register", "value": "등록 안 됨"}, {"kind": "web", "value": "병원 공조 사례"}]
+    assert [x["kind"] for x in cowork.clean_suggestions(raw, "research_report", "", current=push)] == ["web"]
+    t = AIThread(target_type="research_report", target_id=rep.id, target_item="suggestion:1", title="t")
+    db.add(t)
+    db.flush()
+    m = AIMessage(thread_id=t.id, role="assistant", content="a", suggestions=[{"id": 1, "kind": "register", "value": "억지 등록", "summary": "",
+                  "due": None, "evidence": "", "verified": False, "from_chat": False, "basis_rev": "", "state": "pending", "decided_by": None, "decided_at": None}])
+    db.add(m)
+    db.commit()
+    assert "notice=cowork_not_applicable" in nloc(_apply(user_client, t, m))
+    assert _post(user_client, run, rep, index=1).status_code == 400
+    assert db.scalar(select(func.count()).select_from(Solution).where(Solution.origin_id == rep.id)) == 0
+
+
+def test_register_one_per_answer(db, settings):
+    run = finished_run(db, settings)
+    item = cowork.get_target(db, "research_report", _suggest(run).id, "suggestion:0")
+    raw = [{"kind": "register", "value": "첫 이름"}, {"kind": "register", "value": "둘째 이름"}]
+    assert [x["value"] for x in cowork.clean_suggestions(raw, "research_report", "", current=item)] == ["첫 이름"]

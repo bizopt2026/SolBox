@@ -458,7 +458,9 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         value = " ".join(str(item.get("value") or "").split())[:300]
         if kind not in allowed or not value:
             continue
-        if kind == WEB_KIND and any(x["kind"] == WEB_KIND for x in out):  # 웹 질문은 한 답에 하나
+        if kind in (WEB_KIND, REGISTER_KIND) and any(x["kind"] == kind for x in out):  # 웹 질문·후보 등록은 한 답에 하나
+            continue
+        if kind == REGISTER_KIND and not _registrable(current):
             continue
         due = _day(item.get("due"))
         if kind == "status" and value not in ontology.INITIATIVE_STATUSES:
@@ -487,6 +489,13 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
                     "evidence": evidence, "verified": verified, "from_chat": not verified and long_enough and ev in said,
                     "basis_rev": basis_rev, "state": "pending", "decided_by": None, "decided_at": None})
     return out[:5]
+
+
+def _registrable(target) -> bool:
+    """후보 등록 제안을 받을 수 있는 리서치 항목인가 (기존 솔루션을 밀자는 `push` 제안은 아니다)."""
+    from app.research import can_register
+
+    return isinstance(target, cowork_items.ResearchItem) and can_register(target.data)
 
 
 def research_name_max() -> int:

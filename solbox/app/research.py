@@ -358,8 +358,14 @@ REGISTER_NAME_MAX = 80
 
 
 def is_index(raw: str) -> bool:
-    """항목 번호 글: ASCII 숫자만 (`str.isdigit` 은 "²"·"①" 도 받아 `int()` 가 오류를 낸다)."""
-    return bool(raw) and raw.isascii() and raw.isdigit()
+    """항목 번호 글: ASCII 숫자만, 앞에 0 을 붙이지 않은 모양만 (`str.isdigit` 은 "²"·"①" 도 받아 `int()` 가 오류를 내고,
+    "00" 은 0 번 항목의 다른 이름이 되어 대화가 두 키로 갈라진다)."""
+    return bool(raw) and raw.isascii() and raw.isdigit() and raw == str(int(raw))
+
+
+def can_register(item: dict) -> bool:
+    """후보로 등록할 수 있는 줄인가: 기존 솔루션을 밀자는 제안(`push`)은 등록하지 않는다 (실행 화면도 등록 단추를 내지 않는다)."""
+    return item.get("kind") != "push"
 
 
 def item_key_ok(report: ResearchReport, item_key: str) -> bool:

@@ -18,7 +18,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS
 from app.main import render
 from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
-from app.research import clean_url, humanize_ids, item_thread_counts, move_item_threads, register_item, start_run
+from app.research import can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads, register_item, start_run
 from app.routers._common import paginate
 from app.security import require_admin, require_user
 from app.checks import is_unopened
@@ -136,6 +136,8 @@ def register_candidate(
     items = report.suggestions if source == "suggestion" else report.trends
     if not 0 <= index < len(items or []):
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
+    if not isinstance(items[index], dict) or not can_register(items[index]):
+        raise HTTPException(status_code=400, detail="기존 솔루션을 밀자는 제안은 후보로 등록하지 않아요.")
     solution, created = register_item(db, report, source, index, user)
     moved = move_item_threads(db, report.id, f"{source}:{index}", solution)  # 그 항목의 대화는 솔루션으로 따라간다 (대화 화면 등록과 같은 규칙)
     if not created:
@@ -161,6 +163,7 @@ def delete_run(run_id: int, admin: User = Depends(require_admin), db: Session = 
         mirror.remove(report)
     report_ids = [r.id for r in run.reports]
     origin.clear_dangling(db, ontology.ORIGIN_RESEARCH, report_ids)  # 같은 트랜잭션에서 유래의 번호를 비운다
+    # 일부러 Core delete 로 직접 지운다 (cowork 의 ORM before_flush 처리기도 지운 보고서의 대화를 지우지만, 실행→보고서 연쇄 삭제에 기대지 않는다)
     if report_ids:  # 리서치 항목 대화도 같은 트랜잭션에서 (솔루션으로 옮긴 대화는 남는다)
         db.execute(delete(AIThread).where(AIThread.target_type == "research_report", AIThread.target_id.in_(report_ids)))
     db.delete(run)
