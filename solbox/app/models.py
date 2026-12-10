@@ -1176,6 +1176,8 @@ class AIThread(Stamped, Base):
     title: Mapped[str] = mapped_column(String, default="")
     origin_type: Mapped[str] = mapped_column(String, default="")  # 과제로 옮긴 대화의 처음 대상 (보이기만 한다)
     origin_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_item: Mapped[str] = mapped_column(String, default="", server_default="")  # 대화가 가리키는 대상 안의 항목 (예: 입찰 공고 번호). 비면 대상 전체
+    origin_item: Mapped[str] = mapped_column(String, default="", server_default="")  # 옮긴 대화의 처음 항목 (보이기만 한다)
     active_job_id: Mapped[int | None] = mapped_column(ForeignKey("ai_jobs.id"), nullable=True)
 
     messages: Mapped[list[AIMessage]] = relationship(
@@ -1189,9 +1191,10 @@ class AIMessage(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     thread_id: Mapped[int] = mapped_column(ForeignKey("ai_threads.id", ondelete="CASCADE"), index=True)
-    role: Mapped[str] = mapped_column(String)  # user / assistant
+    role: Mapped[str] = mapped_column(String)  # user / assistant / web (웹 조사 결과)
     content: Mapped[str] = mapped_column(Text, default="")
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)  # 쓴 사람 (AI 답은 물은 사람)
+    sources: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # 웹 조사 출처 목록. 새 list 를 대입한다. 옛 DB 는 migrate 가 칸을 더한다
     suggestions: Mapped[list] = mapped_column(JSON, default=list)  # AI 답의 제안 (cowork.clean_suggestions 모양). 새 list 를 대입한다
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 
