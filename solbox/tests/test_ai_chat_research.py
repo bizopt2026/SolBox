@@ -1,9 +1,13 @@
-"""AI 대화 넓히기 Task 7: 리서치 등록 함수·등록 뒤 대화 화면·솔루션 맥락의 원래 항목."""
-from sqlalchemy import select
+"""AI 대화 넓히기 Task 7·8: 리서치 등록 함수·등록 뒤 대화 화면·솔루션 맥락의 원래 항목, 리서치 항목 대화와 `register` 제안."""
+import json
+import re
 
-from app import cowork, research
+from sqlalchemy import func, select
+
+from app import ai_inbox, cowork, research
+from app.ai.queue import process_next
 from app.knowledge import KnowledgeMirror
-from app.models import ResearchReport, Solution
+from app.models import AIMessage, AIThread, ResearchReport, Solution
 from tests.conftest import finished_run, make_user, nloc
 
 
@@ -68,3 +72,170 @@ def test_context_card_shows_origin_link(user_client, db, settings):
     plain = Solution(name="직접 만든 것")
     db.add(plain); db.commit()
     assert "보고서" not in user_client.get(f"/ai/solution/{plain.id}").text.split('aria-labelledby="h-cw-context"')[1]
+
+
+# ---- Task 8: 리서치 항목 대화와 `register` 제안 ----
+
+def _item_url(report, key="suggestion:0"):
+    return f"/ai/research_report/{report.id}/{key}"
+
+
+def _tok(client, url):
+    m = re.search(r'name="_tok" value="([^"]+)"', client.get(url).text)
+    return m.group(1) if m else ""
+
+
+def _item_thread(db, report, key="suggestion:0", title="t", raw=None):
+    t = AIThread(target_type="research_report", target_id=report.id, target_item=key, title=title)
+    db.add(t)
+    db.flush()
+    m = None
+    if raw is not None:
+        target = cowork.get_target(db, "research_report", report.id, key)
+        m = AIMessage(thread_id=t.id, role="assistant", content="a", suggestions=cowork.clean_suggestions(raw, "research_report", "", current=target))
+        db.add(m)
+    db.commit()
+    return t, m
+
+
+def _apply(client, t, m, sid=1):
+    return client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{sid}/apply", follow_redirects=False)
+
+
+def test_unicode_digit_keys_are_not_items(user_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    for bad in ("suggestion:①", "suggestion:²", "suggestion:٣", "suggestion:-1", "suggestion:", "trend:0", "suggestion:9", "bad"):
+        assert research.item_text(db, rep, bad) == "", bad
+        assert user_client.get(_item_url(rep, bad)).status_code == 404, bad
+    assert user_client.get(f"/ai/research_report/{rep.id}/suggestion:①").status_code == 404
+
+
+def test_research_item_chat_page_and_context(app, user_client, db, settings, fake_claude):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    page = user_client.get(_item_url(rep))
+    assert page.status_code == 200
+    html = page.text
+    assert "수요반응(DR) 솔루션 발굴" in html and "이 항목을 후보로 등록할 만한지 봐 줘" in html and "출처를 확인해 줘" in html
+    assert f'href="/research/runs/{run.id}"' in html  # 기록으로 돌아가기 = 그 조사 화면
+    assert 'name="item" value="suggestion:0"' in html
+    sug = [{"kind": "register", "value": "DR 수요반응 플랫폼", "summary": "전기요금 변화에 맞춘 DR", "evidence": "DR 사업자 탐색"}]
+    fake_claude.set(mode="stream", chunks=["등록할 만해요.", "\n<<<SUGGEST\n", json.dumps(sug, ensure_ascii=False), "\nSUGGEST>>>"])
+    r = user_client.post(f"/cowork/research_report/{rep.id}/threads", data={"message": "등록할 만해?", "item": "suggestion:0", "_tok": _tok(user_client, _item_url(rep))},
+                         follow_redirects=False)
+    assert r.status_code == 303
+    t = db.scalars(select(AIThread)).one()
+    assert (t.target_type, t.target_id, t.target_item) == ("research_report", rep.id, "suggestion:0")
+    assert nloc(r) == f"{_item_url(rep)}?thread={t.id}"
+    process_next(app.state.session_factory, app.state.runner, settings)
+    stdin = fake_claude.calls()[0]["stdin"]
+    assert "수요반응(DR) 솔루션 발굴" in stdin and "DR 사업자 탐색" in stdin and "전기요금 정책 변화" in stdin and "`register`" in stdin
+    db.expire_all()
+    t = db.get(AIThread, t.id)
+    s = t.messages[1].suggestions[0]
+    assert (s["kind"], s["value"], s["summary"], s["basis_rev"], s["verified"]) == ("register", "DR 수요반응 플랫폼", "전기요금 변화에 맞춘 DR", "", True)
+    shown = user_client.get(f"{_item_url(rep)}?thread={t.id}").text
+    assert "후보로 등록: DR 수요반응 플랫폼" in shown and 'name="_rev"' not in shown
+    assert "등록할 만해?" not in user_client.get(_item_url(rep, "suggestion:1")).text  # 항목마다 대화가 따로
+    rows = [x for x in ai_inbox.pending(db) if x["source"] == "cowork"]
+    assert rows[0]["url"] == f"{_item_url(rep)}?thread={t.id}" and rows[0]["title"] == "수요반응(DR) 솔루션 발굴"
+    assert user_client.get("/ai/inbox").status_code == 200
+
+
+def test_trend_item_context_has_insights(db, settings):
+    run = finished_run(db, settings)
+    tech = next(r for r in run.reports if r.area == "tech")
+    item = cowork.get_target(db, "research_report", tech.id, "trend:0")
+    assert item is not None and item.id == tech.id and item.key == "trend:0"
+    ctx = cowork.build_context(db, KnowledgeMirror(settings.knowledge_dir), item)
+    assert "AI 공조 제어 확산" in ctx.record and "설비 운영 고객에 제안 기회" in ctx.record
+    facts = dict(cowork.TARGETS["research_report"].facts(item))
+    assert facts["종류"] == "동향" and facts["출처 수"] == "1개"
+    push = cowork.get_target(db, "research_report", _suggest(run).id, "suggestion:1")
+    assert "이 제안이 가리키는 등록된 솔루션: AI 공조 최적제어" in cowork.build_context(db, KnowledgeMirror(settings.knowledge_dir), push).record  # 대상 솔루션 이름
+
+
+def test_register_suggestion_creates_solution_and_moves_thread(user_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    t, m = _item_thread(db, rep, raw=[{"kind": "register", "value": "DR 수요반응 플랫폼", "summary": "DR 한 줄 요약"}])
+    other, _ = _item_thread(db, rep, title="둘째 대화")
+    r = _apply(user_client, t, m)
+    sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id)).one()
+    assert (sol.name, sol.summary, sol.origin_item) == ("DR 수요반응 플랫폼", "DR 한 줄 요약", "suggestion:0")
+    assert nloc(r) == f"/ai/solution/{sol.id}?thread={t.id}&notice=cowork_registered"
+    db.expire_all()
+    for th in (db.get(AIThread, t.id), db.get(AIThread, other.id)):
+        assert th.target_type == "solution" and th.target_id == sol.id and th.target_item == ""
+        assert (th.origin_type, th.origin_id, th.origin_item) == ("research_report", rep.id, "suggestion:0")
+    assert db.get(AIMessage, m.id).suggestions[0]["state"] == "applied"
+    page = user_client.get(nloc(r)).text
+    assert "솔루션 후보로 등록했어요" in page or "후보로 등록" in page
+
+
+def test_register_twice_makes_one_solution_and_moves_threads(user_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    first, m1 = _item_thread(db, rep, title="첫 대화", raw=[{"kind": "register", "value": "AI가 지은 이름"}])
+    _post(user_client, run, rep)  # 실행 화면에서 먼저 등록
+    sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id)).one()
+    db.expire_all()
+    first = db.get(AIThread, first.id)
+    assert (first.target_type, first.target_id, first.origin_item) == ("solution", sol.id, "suggestion:0")
+    assert db.get(AIMessage, m1.id).suggestions[0]["state"] == "superseded"  # 옛 대상에 맞춘 제안은 닫는다
+    late, m2 = _item_thread(db, rep, title="늦은 대화", raw=[{"kind": "register", "value": "다른 이름", "summary": "다른 요약"}])
+    r = _apply(user_client, late, m2)
+    assert nloc(r) == f"/ai/solution/{sol.id}?thread={late.id}&notice=already_registered"
+    assert db.scalar(select(func.count()).select_from(Solution).where(Solution.origin_id == rep.id)) == 1
+    db.expire_all()
+    sol = db.get(Solution, sol.id)
+    assert sol.name == "수요반응(DR) 솔루션 발굴" and sol.summary != "다른 요약"  # 이미 있는 솔루션은 덮어쓰지 않는다
+    assert {(x.target_type, x.target_id) for x in db.scalars(select(AIThread))} == {("solution", sol.id)}
+    assert db.get(AIMessage, m2.id).suggestions[0]["state"] == "applied"
+    stale = _apply(user_client, first, m1)
+    assert "notice=cowork_decided" in nloc(stale)
+
+
+def test_register_suggestion_value_rules(db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    item = cowork.get_target(db, "research_report", rep.id, "suggestion:0")
+    out = cowork.clean_suggestions([{"kind": "register", "value": "가" * 120, "summary": "나" * 400}, {"kind": "summary", "value": "x"}],
+                                   "research_report", "", current=item)
+    assert [x["kind"] for x in out] == ["register"] and len(out[0]["value"]) == 80 and len(out[0]["summary"]) == 300
+    assert cowork.suggestion_text(out[0]) == "후보로 등록: " + "가" * 80
+    plain = cowork.clean_suggestions([{"kind": "register", "value": "이름만"}], "research_report", "", current=item)
+    assert plain[0]["summary"] == ""
+    assert "summary" not in cowork.clean_suggestions([{"kind": "memo", "value": "m", "summary": "s"}], "partner", "")[0]
+
+
+def test_run_page_links_to_item_chat(user_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    tech = next(r for r in run.reports if r.area == "tech")
+    _item_thread(db, rep, key="suggestion:1", title="a")
+    _item_thread(db, rep, key="suggestion:1", title="b")
+    page = user_client.get(f"/research/runs/{run.id}").text
+    assert f'href="{_item_url(rep)}">AI와 검토</a>' in page
+    assert f'href="{_item_url(rep, "suggestion:1")}">대화 2</a>' in page
+    assert f'href="{_item_url(tech, "trend:0")}">AI와 검토</a>' in page
+    _post(user_client, run, rep)
+    sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id)).one()
+    page = user_client.get(f"/research/runs/{run.id}").text
+    assert f'href="/ai/solution/{sol.id}"' in page and f'href="{_item_url(rep)}"' not in page  # 등록한 줄은 솔루션 대화로
+
+
+def test_delete_run_deletes_item_threads(admin_client, db, settings):
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    _item_thread(db, rep, key="suggestion:1")
+    keep = Solution(name="다른 솔루션")
+    db.add(keep)
+    db.commit()
+    db.add(AIThread(target_type="solution", target_id=keep.id, title="남는 대화"))
+    db.commit()
+    r = admin_client.post(f"/research/runs/{run.id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert [(x.target_type, x.title) for x in db.scalars(select(AIThread))] == [("solution", "남는 대화")]

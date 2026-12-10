@@ -61,6 +61,18 @@ def test_facts_mark_empty_values(db):
 
 
 def _blank(db, code):
+    if code == "research_report":
+        from datetime import datetime
+
+        from app.models import ResearchReport, ResearchRun
+
+        run = ResearchRun(trigger="manual", status="done", finished_at=datetime.now())
+        db.add(run)
+        db.flush()
+        rep = ResearchReport(run_id=run.id, kind="area", area="tech", status="done", trends=[{"headline": "h", "summary": "", "sources": []}])
+        db.add(rep)
+        db.commit()
+        return cowork.get_target(db, code, rep.id, "trend:0")
     obj = {"strategy": lambda: Strategy(title="s"), "initiative": lambda: Initiative(title="i"), "solution": lambda: Solution(name="x"),
            "partner": lambda: Partner(name="p"), "opportunity": lambda: Opportunity(name="o", customer=Customer(name="c"))}[code]()
     db.add(obj)

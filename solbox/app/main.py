@@ -587,6 +587,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
+    app.state.templates.env.globals["cowork_movable"] = tuple(cowork_rules.MOVABLE)
     app.state.templates.env.filters["first_line"] = ui.first_line
     app.state.templates.env.filters["summary_line"] = ui.summary_line  # 정리본 한 줄 요약 (제목 줄·참석자 건너뜀)
     app.state.templates.env.filters["period_text"] = ui.period_text  # 연·월 범위 기간 글을 화면 날짜 규칙으로 (6차 F23)

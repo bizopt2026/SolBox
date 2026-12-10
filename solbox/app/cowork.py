@@ -12,7 +12,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
-from app import ontology, workspaces
+from app import cowork_items, ontology, workspaces
 from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
@@ -28,8 +28,10 @@ FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
-                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것"}
+                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록"}
 REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
+REGISTER_KIND = "register"  # 리서치 항목을 솔루션 후보로 등록 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
+REGISTER_SUMMARY_MAX = 300
 
 
 # ---- 대상 정의 한 곳 (AI 대화 넓히기 2026-12-10): 대상을 더할 때는 여기에 한 줄 ----
@@ -135,6 +137,7 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef
 
 # 받을 수 있는 제안 종류: 사업 방향은 기록을 고치는 제안 없음(합의 내용은 사람만 고친다).
 # `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
+# 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 솔루션 후보 등록(`register`)만 받는다.
 WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
@@ -142,8 +145,15 @@ TARGETS: dict[str, TargetDef] = {
     "solution": replace(_record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts), record_text=_solution_text),
     "partner": _record_target("partner", Partner, ("memo", "description", WEB_KIND), _partner_facts),
     "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts),
+    "research_report": TargetDef(code="research_report", load=cowork_items.load_research_item, name=target_name, detail_url=cowork_items.detail_url,
+                                 record_text=cowork_items.record_text, kinds=(REGISTER_KIND, WEB_KIND), facts=cowork_items.facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
+
+
+def target_code(obj) -> str:
+    """대화 대상의 유형 코드 (리서치 항목은 그 보고서의 유형)."""
+    return "research_report" if isinstance(obj, cowork_items.ResearchItem) else ontology.type_of(obj)
 
 
 def get_target(db: Session, code: str, target_id: int, item: str = ""):
@@ -152,8 +162,22 @@ def get_target(db: Session, code: str, target_id: int, item: str = ""):
 
 
 def target_url(code: str, target_id: int, item: str = "") -> str:
-    """대상 기록의 상세 주소."""
+    """대상 기록의 상세 주소. 리서치 항목은 상세 화면이 없어 전용 대화 화면 주소다."""
+    if code == "research_report":
+        return chat_url(code, target_id, item)
     return ontology.TYPES[code].url(target_id)
+
+
+def has_rev(target) -> bool:
+    """고침 표시가 있는 대상인가: 리서치 항목은 보고서를 고치지 않으므로 없다 (`basis_rev`·`_rev` 를 쓰지 않는다)."""
+    return not isinstance(target, cowork_items.ResearchItem)
+
+
+def basis_rev(target) -> str:
+    """AI가 읽은 때의 기록 고침 표시. 리서치 항목은 ""."""
+    from app import guards
+
+    return guards.rev_of(target) if has_rev(target) else ""
 
 
 def chat_url(code: str, target_id: int, item: str = "", thread: int | str | None = None) -> str:
@@ -201,7 +225,7 @@ def panel(db: Session, code: str, target, chosen: str | None = None, item: str =
         current = threads[0]
     pending = pending_count(db, [t.id for t in threads])
     return {"code": code, "item": item or "", "target": target, "threads": threads, "thread": current, "new": chosen == "new" or not threads,
-            "starters": ontology.COWORK_CHAT_STARTERS.get(code, ()), "pending": pending,
+            "starters": ontology.COWORK_CHAT_STARTERS.get(code, ()), "pending": pending, "revisable": has_rev(target),
             "chat_url": chat_url(code, target.id, item or ""), "home": home_url(code, target.id, item or "")}
 
 
@@ -212,6 +236,9 @@ def pending_count(db: Session, thread_ids: list[int]) -> int:
     rows = db.scalars(select(AIMessage.suggestions).where(AIMessage.thread_id.in_(thread_ids), AIMessage.role == "assistant",
                                                           func.json_array_length(AIMessage.suggestions) > 0))
     return sum(1 for sugs in rows for s in sugs or [] if s.get("state") == "pending")
+
+
+MOVABLE = {"solution": "solutions", "partner": "partners", "opportunity": "opportunities"}  # 과제로 옮길 수 있는 대화의 대상 → 과제의 연결 칸
 
 
 def move_choices(db: Session) -> list[Initiative]:
@@ -379,7 +406,7 @@ def build_context(db: Session, mirror, obj, today: date | None = None) -> Contex
         instructions.append(f"- 속한 사업 방향의 지침: {obj.strategy.instructions.strip()}")
     active = workspaces.active_strategies(db, today)
     strategies = "\n\n".join(f"### {s.title} (사본 {ontology.rel_path('strategy', id=s.id)})\n{(s.consensus or '').strip() or '(합의 내용 없음)'}" for s in active)
-    record = TARGETS[ontology.type_of(obj)].record_text(db, mirror, obj)
+    record = TARGETS[target_code(obj)].record_text(db, mirror, obj)
     parts, used = [], 0
     for f in _space_files(obj):
         path = mirror.path_for(f)
@@ -453,10 +480,19 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         entry = {"id": len(out) + 1, "kind": kind, "value": value, "due": due if kind == "next_step" else None}
         if kind in REPLACE_KINDS:
             entry["before"] = _before(current, kind)
+        if kind == REGISTER_KIND:
+            entry["value"] = value[:research_name_max()]
+            entry["summary"] = " ".join(str(item.get("summary") or "").split())[:REGISTER_SUMMARY_MAX]
         out.append({**entry,
                     "evidence": evidence, "verified": verified, "from_chat": not verified and long_enough and ev in said,
                     "basis_rev": basis_rev, "state": "pending", "decided_by": None, "decided_at": None})
     return out[:5]
+
+
+def research_name_max() -> int:
+    from app.research import REGISTER_NAME_MAX
+
+    return REGISTER_NAME_MAX
 
 
 def _active_field(target, name: str):
@@ -558,7 +594,7 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
 def apply(db: Session, target, s: dict, user: User | None = None) -> None:
     """제안 하나를 대상에 반영한다 (커밋하지 않는다). 칸 이력은 guards 가 남긴다."""
     kind, value = s["kind"], s["value"]
-    if kind == WEB_KIND:  # 웹에서 찾아볼 질문: 기록에 반영하는 것이 아니라 [찾아보기]로 웹 조사를 돌린다
+    if kind in (WEB_KIND, REGISTER_KIND):  # 웹 질문은 [찾아보기]로, 후보 등록은 라우터가 research.register_item 으로 (기록을 고치는 반영이 아니다)
         raise SuggestionError(kind)
     if isinstance(target, Initiative):
         if kind == "status":

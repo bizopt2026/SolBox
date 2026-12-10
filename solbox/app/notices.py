@@ -189,6 +189,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "update_checked": ("ok", "업데이트를 확인했어요. 결과는 '시스템 업데이트' 카드에 있어요."),
     "candidate_registered": ("ok", "솔루션 후보로 등록했어요. 이 화면에서 AI와 이어서 다듬을 수 있어요."),
     "already_registered": ("warn", "이미 등록된 솔루션이라 그 화면으로 왔어요."),
+    "cowork_registered": ("ok", "AI 제안대로 솔루션 후보로 등록했어요. 이 항목의 대화도 솔루션으로 옮겼어요."),
 }.items()}
 
 

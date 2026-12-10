@@ -357,11 +357,21 @@ def humanize_ids(db: Session, text: str) -> str:
 REGISTER_NAME_MAX = 80
 
 
+def is_index(raw: str) -> bool:
+    """항목 번호 글: ASCII 숫자만 (`str.isdigit` 은 "²"·"①" 도 받아 `int()` 가 오류를 낸다)."""
+    return bool(raw) and raw.isascii() and raw.isdigit()
+
+
+def item_key_ok(report: ResearchReport, item_key: str) -> bool:
+    """대화 대상이 되는 항목 키인가: 끝난 보고서, `suggestion:N`/`trend:N` 모양, 범위 안."""
+    return report is not None and report.status == "done" and _item(report, item_key) is not None
+
+
 def _item(report: ResearchReport, item_key: str) -> tuple[str, dict] | None:
     """`suggestion:3` / `trend:1` 형태의 항목 키로 보고서 안의 줄. 없거나 잘못됐으면 None."""
     source, _, raw = (item_key or "").partition(":")
     items = report.suggestions if source == "suggestion" else report.trends if source == "trend" else None
-    if items is None or not raw.isdigit() or int(raw) >= len(items or []):
+    if items is None or not is_index(raw) or int(raw) >= len(items or []):
         return None
     item = items[int(raw)]
     return (source, item) if isinstance(item, dict) else None
@@ -406,6 +416,36 @@ def register_item(db: Session, report: ResearchReport, source: str, index: int, 
     db.add(solution)
     db.flush()
     return solution, True
+
+
+def move_item_threads(db: Session, report_id: int, key: str, solution: Solution) -> int:
+    """리서치 항목 하나의 모든 대화를 등록한 솔루션으로 옮긴다 (커밋하지 않는다). 처음 대상은 `origin_*` 에 남기고,
+    옛 대상(리서치 항목)에 맞춘 반영 대기 제안은 닫는다. 옮긴 대화 수."""
+    from app import cowork
+    from app.models import AIThread
+
+    threads = list(db.scalars(select(AIThread).where(AIThread.target_type == "research_report", AIThread.target_id == report_id,
+                                                     AIThread.target_item == key)))
+    now = datetime.now()
+    for t in threads:
+        cowork.supersede(db, t)
+        t.origin_type, t.origin_id, t.origin_item = "research_report", report_id, key
+        t.target_type, t.target_id, t.target_item = "solution", solution.id, ""
+        t.updated_at = now
+    return len(threads)
+
+
+def item_thread_counts(db: Session, report_ids: list[int]) -> dict[str, int]:
+    """보고서들의 항목별 대화 수 `{"<보고서 번호>:<항목 키>": 수}` (질의 하나: 실행 화면의 "대화 N")."""
+    from sqlalchemy import func
+
+    from app.models import AIThread
+
+    if not report_ids:
+        return {}
+    rows = db.execute(select(AIThread.target_id, AIThread.target_item, func.count()).where(
+        AIThread.target_type == "research_report", AIThread.target_id.in_(report_ids)).group_by(AIThread.target_id, AIThread.target_item))
+    return {f"{rid}:{key}": n for rid, key, n in rows}
 
 
 def item_text(db: Session, report: ResearchReport, item_key: str) -> str:

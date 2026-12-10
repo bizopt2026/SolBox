@@ -524,7 +524,7 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 
 
 # AI 코워크 ②: AI 동료 칸이 붙는 대상 (대상 유형 코드). 사업 방향·과제는 공간(지침·자료가 있다)
-COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity")
+COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
     "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
@@ -532,6 +532,7 @@ COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
     "solution": ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘", "이 솔루션을 팀 방향에 비춰 평가해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "opportunity": ("다음 할 일을 제안해 줘", "이 건이 팀 방향에 맞는지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "research_report": ("이 항목을 후보로 등록할 만한지 봐 줘", "출처를 확인해 줘", "지금까지 대화로 결론을 정리해 줘"),
 }
 # AI 코워크 ③: 정렬 점검
 ALIGNMENT_TARGETS = ("initiative", "opportunity", "solution", "bm")  # bm 은 신규 사업만 (2026-12-02, alignment.is_target)

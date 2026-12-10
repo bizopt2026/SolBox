@@ -7,6 +7,7 @@
     {% endfor %}{% if origin %}<dt>출처</dt><dd><a href="{{ origin.url }}">{{ origin.label }}</a></dd>
     {% endif %}<dt>반영 대기</dt><dd>{% if cw.pending %}<span class="badge tone-brand">{{ cw.pending }}</span>{% else %}<span class="muted">0</span>{% endif %}</dd>
   </dl>
-  <p class="muted small">고치기는 <a href="{{ back }}">기록 화면</a>에서 해요.</p>
+  {% if cw_code == "research_report" %}<p class="muted small">보고서 전체는 <a href="{{ back }}">조사 화면</a>에서 봐요.</p>
+  {% else %}<p class="muted small">고치기는 <a href="{{ back }}">기록 화면</a>에서 해요.</p>{% endif %}
 </section>
 {% if cw_code in ont.ALIGNMENT_TARGETS %}{% set al, al_obj = alignment_view(cw_obj), cw_obj %}{% include "alignment/_card.html" %}{% endif %}

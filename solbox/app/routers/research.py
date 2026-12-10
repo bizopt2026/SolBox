@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import cowork, ontology, origin, ui
@@ -17,8 +17,8 @@ from app.db import get_db
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS
 from app.main import render
-from app.models import AIJob, ResearchReport, ResearchRun, Solution, User
-from app.research import clean_url, humanize_ids, register_item, start_run
+from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
+from app.research import clean_url, humanize_ids, item_thread_counts, move_item_threads, register_item, start_run
 from app.routers._common import paginate
 from app.security import require_admin, require_user
 from app.checks import is_unopened
@@ -116,7 +116,8 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     unopened_all = bool(all_trends) and all(t.get("needs_check") and all(is_unopened(n) for n in t["needs_check"]) for t in all_trends)
     # 일부만 실패한 조사: 무엇이 실패했는지와 (관리자에게) 다시 시도 (베타 점검 2026-11-27: 배지만 "일부 실패"였다)
     failed = [{"report": r, "name": RESEARCH_AREAS.get(r.area, r.area) if r.kind == "area" else "발굴 방향 제안"} for r in run.reports if r.status == "failed"]
-    return render(request, "research/run.html", failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
+    chats = item_thread_counts(db, report_ids)
+    return render(request, "research/run.html", chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
                   suggest_insights=suggest_insights, src=SourceLookup(db, ui=True), registered=registered)
 
 
@@ -136,7 +137,12 @@ def register_candidate(
     if not 0 <= index < len(items or []):
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     solution, created = register_item(db, report, source, index, user)
+    moved = move_item_threads(db, report.id, f"{source}:{index}", solution)  # 그 항목의 대화는 솔루션으로 따라간다 (대화 화면 등록과 같은 규칙)
     if not created:
+        if moved:
+            db.commit()
+        else:
+            db.rollback()
         return notices.redirect(cowork.chat_url("solution", solution.id), "already_registered")
     db.commit()
     mirror.sync(solution)
@@ -153,7 +159,10 @@ def delete_run(run_id: int, admin: User = Depends(require_admin), db: Session = 
         raise HTTPException(status_code=400, detail=RUNNING_DELETE)
     for report in list(run.reports):  # 사본 경로는 보고서 행에서 나오므로 지우기 전에 먼저 지운다
         mirror.remove(report)
-    origin.clear_dangling(db, ontology.ORIGIN_RESEARCH, [r.id for r in run.reports])  # 같은 트랜잭션에서 유래의 번호를 비운다
+    report_ids = [r.id for r in run.reports]
+    origin.clear_dangling(db, ontology.ORIGIN_RESEARCH, report_ids)  # 같은 트랜잭션에서 유래의 번호를 비운다
+    if report_ids:  # 리서치 항목 대화도 같은 트랜잭션에서 (솔루션으로 옮긴 대화는 남는다)
+        db.execute(delete(AIThread).where(AIThread.target_type == "research_report", AIThread.target_id.in_(report_ids)))
     db.delete(run)
     db.commit()
     return notices.redirect("/research", "deleted")

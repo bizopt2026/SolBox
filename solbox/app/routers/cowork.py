@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import cowork, guards, notices, ontology
+from app import cowork, cowork_items, guards, notices, ontology
 from app.ai.gate import keeps_text, require_ai_on
 from app.db import get_db
 from app.guards import Once, form_once, rev_form, Rev
@@ -23,10 +23,10 @@ from app.security import ensure_can_delete, require_user
 router = APIRouter(prefix="/cowork")
 
 
-def _target_or_404(db: Session, code: str, target_id: int):
+def _target_or_404(db: Session, code: str, target_id: int, item: str = ""):
     if code not in ontology.COWORK_TARGETS:
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
-    obj = cowork.get_target(db, code, target_id)
+    obj = cowork.get_target(db, code, target_id, item)
     if obj is None:
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     return obj
@@ -62,24 +62,26 @@ def _new_ai_off(request: Request, exc):
         return None
     with request.app.state.session_factory() as db:
         code, tid = request.path_params.get("code"), parse_id(str(request.path_params.get("target_id")))
-        obj = cowork.get_target(db, code, tid) if tid is not None and code in ontology.COWORK_TARGETS else None
+        item = exc.first("item").strip()
+        obj = cowork.get_target(db, code, tid, item) if tid is not None and code in ontology.COWORK_TARGETS else None
         if obj is None:
             return None
-        return page(request, db, request.state.user, code, obj, 409, cowork_text=text, cowork_thread="new")
+        return page(request, db, request.state.user, code, obj, 409, item, cowork_text=text, cowork_thread="new")
 
 
 @router.post("/{code}/{target_id}/threads", dependencies=[Depends(require_ai_on)])
 @keeps_text(_new_ai_off)
 def new_thread(
-    code: str, target_id: int, request: Request, message: str = Form(""),
+    code: str, target_id: int, request: Request, message: str = Form(""), item: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     """새 대화: 첫 메시지와 작업을 한 번에 (대화 제목은 첫 메시지에서)."""
-    obj = _target_or_404(db, code, target_id)
+    item = item.strip()
+    obj = _target_or_404(db, code, target_id, item)
     text = message.strip()
     if problem := _problem(text):
-        return page(request, db, user, code, obj, 400, cowork_text=text, cowork_error=problem, cowork_thread="new")
-    thread = AIThread(target_type=code, target_id=obj.id, title=cowork.thread_title(text), created_by_id=user.id)
+        return page(request, db, user, code, obj, 400, item, cowork_text=text, cowork_error=problem, cowork_thread="new")
+    thread = AIThread(target_type=code, target_id=obj.id, target_item=item, title=cowork.thread_title(text), created_by_id=user.id)
     db.add(thread)
     db.flush()
     if cowork.start_job(db, thread, user, rows=[AIMessage(thread_id=thread.id, role="user", content=text, user_id=user.id)]) is None:
@@ -90,22 +92,23 @@ def new_thread(
 @router.post("/{code}/{target_id}/threads/web", dependencies=[Depends(require_ai_on)])
 @keeps_text(_new_ai_off)
 def new_web_thread(
-    code: str, target_id: int, request: Request, message: str = Form(""),
+    code: str, target_id: int, request: Request, message: str = Form(""), item: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     """새 대화를 웹 질문으로 시작: 첫 메시지가 웹 조사 요청이 된다."""
-    obj = _target_or_404(db, code, target_id)
+    item = item.strip()
+    obj = _target_or_404(db, code, target_id, item)
     text = message.strip()
     if problem := _problem(text):
-        return page(request, db, user, code, obj, 400, cowork_text=text, cowork_error=problem, cowork_thread="new")
-    thread = AIThread(target_type=code, target_id=obj.id, title=cowork.thread_title(text), created_by_id=user.id)
+        return page(request, db, user, code, obj, 400, item, cowork_text=text, cowork_error=problem, cowork_thread="new")
+    thread = AIThread(target_type=code, target_id=obj.id, target_item=item, title=cowork.thread_title(text), created_by_id=user.id)
     db.add(thread)
     db.flush()
     try:
         job = cowork.start_web_job(db, thread, user, text)
     except cowork.WebBusy:
         db.rollback()
-        return notices.redirect(cowork.home_url(code, obj.id), "cowork_web_busy")  # 쓴 글은 새 대화 화면에서 다시 쓴다 (대화는 만들지 않았다)
+        return notices.redirect(cowork.home_url(code, obj.id, item), "cowork_web_busy")  # 쓴 글은 새 대화 화면에서 다시 쓴다 (대화는 만들지 않았다)
     if job is None:
         raise HTTPException(status_code=409, detail=cowork.BUSY)
     return once.done(RedirectResponse(_thread_url(thread), status_code=303))
@@ -233,6 +236,11 @@ def apply_suggestion(
     if s.get("state") != "pending":
         db.rollback()
         return notices.redirect(url, "cowork_decided")
+    if s.get("kind") == cowork.REGISTER_KIND:
+        return _register(db, mirror, t, obj, m, s, user)
+    if not cowork.has_rev(obj):  # 고칠 칸이 없는 대상 (리서치 항목): 등록 말고는 반영할 것이 없다
+        db.rollback()
+        return notices.redirect(url, "cowork_not_applicable")
     if s.get("basis_rev") and s["basis_rev"] != guards.rev_of(obj) or guards.check_rev(obj, rev):
         db.rollback()
         return notices.redirect(url, "cowork_stale")
@@ -253,6 +261,27 @@ def apply_suggestion(
     if code == "opportunity":
         resync_objects(db, mirror, [obj.customer, obj.bm])
     return notices.redirect(url, "cowork_applied")
+
+
+def _register(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessage, s: dict, user: User):
+    """`register` 제안 반영: 실행 화면 등록과 같은 함수(`research.register_item`, 쓰기 잠금 안에서 조회 뒤 만들기)로 등록하고,
+    새로 만든 솔루션에만 제안의 이름·요약을 쓴 뒤 그 항목의 모든 대화를 솔루션으로 옮긴다. 이미 등록된 항목이면 덮어쓰지 않고 대화만 옮긴다.
+    보고서는 고치지 않으므로 고침 표시 검사는 없다."""
+    from app import research
+
+    if not isinstance(obj, cowork_items.ResearchItem):
+        db.rollback()
+        return notices.redirect(_thread_url(t), "cowork_not_applicable")
+    sol, created = research.register_item(db, obj.report, obj.source, obj.index, user)
+    if created:
+        sol.name = (s.get("value") or "").strip()[:research.REGISTER_NAME_MAX] or sol.name
+        if (s.get("summary") or "").strip():
+            sol.summary = s["summary"].strip()
+    cowork.decide(m, s["id"], "applied", user)  # 옮기기(남은 제안 닫기)보다 먼저: 이 제안은 "반영함"
+    research.move_item_threads(db, obj.report.id, obj.key, sol)
+    db.commit()
+    mirror.sync(sol)
+    return notices.redirect(cowork.chat_url("solution", sol.id, thread=t.id), "cowork_registered" if created else "already_registered")
 
 
 @router.post("/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search", dependencies=[Depends(require_ai_on)])
@@ -299,11 +328,13 @@ def move(thread_id: int, initiative_id: str = Form(""), user: User = Depends(req
     t, obj = _thread_and_target(db, thread_id)
     if t.target_type in ontology.COWORK_SPACES:
         raise HTTPException(status_code=400, detail="이미 공간에 있는 대화예요.")
+    if t.target_type not in cowork.MOVABLE:
+        raise HTTPException(status_code=400, detail="이 대화는 과제로 옮길 수 없어요.")
     iid = parse_id(initiative_id)
     item = db.get(Initiative, iid) if iid is not None else None
     if item is None:
         return notices.redirect(_thread_url(t), "cowork_pick_initiative")
-    rel = {"solution": "solutions", "partner": "partners", "opportunity": "opportunities"}[t.target_type]
+    rel = cowork.MOVABLE[t.target_type]
     linked = getattr(item, rel)
     if obj not in linked:
         setattr(item, rel, [*linked, obj])

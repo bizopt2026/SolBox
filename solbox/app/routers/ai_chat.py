@@ -14,6 +14,7 @@ from app.security import require_user
 
 router = APIRouter(prefix="/ai")
 NOT_FOUND = "항목을 찾을 수 없어요."
+CRUMB_CODES = {"research_report": "research_run"}  # 경로(메뉴 묶음 › 메뉴)를 빌려 오는 유형: 리서치 보고서는 메뉴가 없어 리서치 실행의 경로
 
 
 def _research_origin(db: Session, obj) -> dict | None:
@@ -32,7 +33,7 @@ def chat_page(request: Request, db: Session, user: User, code: str, obj, status_
     chosen = extra.get("cowork_thread") or request.query_params.get("thread")
     cw = cowork.panel(db, code, obj, chosen, item)
     return render(request, "cowork/page.html", status_code=status_code, cw=cw, cw_code=code, cw_obj=obj,
-                  name=target.name(obj), back=target.detail_url(obj), facts=target.facts(obj), origin=_research_origin(db, obj), **extra)
+                  name=target.name(obj), back=target.detail_url(obj), crumb_code=CRUMB_CODES.get(code, code), facts=target.facts(obj), origin=_research_origin(db, obj), **extra)
 
 
 def _open(request: Request, db: Session, user: User, code: str, target_id: int, item: str = ""):

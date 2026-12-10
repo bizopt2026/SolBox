@@ -8,7 +8,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import cowork, guards, ontology
+from app import cowork, ontology
 from app.ai.proposal_tasks import ROLE_LABELS, _chat_answer
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt
@@ -53,6 +53,7 @@ KIND_HELP = {
     "field": "솔루션 분야 이름 (쓰는 중인 분야 이름과 정확히 같아야 함)",
     "stage": "발굴 단계 코드 " + ", ".join(f"`{c}`({n})" for c, n in ontology.STAGES.items()),
     "memo": "메모 끝에 덧붙일 한 줄",
+    "register": "이 리서치 항목을 솔루션 후보로 등록 (값은 솔루션 이름 80자 이내, 선택 키 `summary` 에 한 줄 요약 300자 이내). 등록할 만하다고 판단될 때만 1개",
     "web": "웹에서 검색해 확인해 볼 질문 하나(값은 검색 질문 한 문장, 기록은 바뀌지 않음). 기록과 자료만으로는 알 수 없어 웹에서 사실을 확인해야 할 때만, 한 답에 최대 1개. 사람이 [찾아보기]를 눌러야 웹 조사가 돌아요",
 }
 
@@ -84,7 +85,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
     source, said = ctx.source + "\n" + cowork.web_evidence(thread), "\n".join(m.content or "" for m in recent if m.role == "user")
-    basis_rev = guards.rev_of(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다
+    basis_rev = cowork.basis_rev(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다 (리서치 항목은 고치지 않아 "")
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡지 않는다
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
     answer, raw = split_answer(text)
