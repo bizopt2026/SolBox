@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BidNotice, BidNoticeMark, Partner, User
 from app.routers._common import get_or_404, paginate
-from app.security import require_user, safe_next
+from app.security import require_admin, require_user, safe_next
 
 router = APIRouter()
 
@@ -212,3 +213,59 @@ def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(req
     db.commit()
     mirror.sync(partner)
     return once.done(notices.redirect(back, "bid_partner_created"))
+
+
+# ---------- 관리 › 입찰 공고 설정 (관리 메뉴가 아니라 입찰 공고 화면의 "입찰 공고 설정"으로 들어간다) ----------
+
+MIN_EOK_RANGE = (1, 100_000)
+
+
+def _admin_page(request: Request, db: Session, form: dict | None = None, error: str | None = None, status_code: int = 200) -> Response:
+    cfg = bids.get_config(db)
+    shown = form or {"keywords": ", ".join(cfg.keywords), "min_eok": str(cfg.min_eok), "kinds": cfg.kinds}
+    return render(request, "admin/bids.html", status_code=status_code, form=shown, error=error, key_tail=bids.key_tail(cfg.key),
+                  kinds=g2b.KINDS, status=status_line(db), min_eok_range=MIN_EOK_RANGE, calls=bids.calls_today(db, datetime.now().date()),
+                  daily_limit=bids.DAILY_CALL_LIMIT)
+
+
+@router.get("/admin/bids")
+def bids_settings(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return _admin_page(request, db)
+
+
+@router.post("/admin/bids")
+def bids_settings_save(request: Request, key: str = Form(""), clear_key: str = Form(""), keywords: str = Form(""), min_eok: str = Form(""),
+                       kinds: list[str] = Form([]), admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """인증키 칸은 비워 두면 그대로 (화면에 키를 다시 싣지 않는다), `clear_key` 면 지운다. 다시 그리는 폼에도 키는 싣지 않는다."""
+    words = [w.strip() for w in keywords.replace("\n", ",").split(",") if w.strip()]
+    form = {"keywords": keywords, "min_eok": min_eok, "kinds": kinds}
+    if not words:
+        return _admin_page(request, db, form, "검색어를 하나 이상 넣어 주세요.", 400)
+    try:
+        eok_n = int(min_eok.strip())
+    except ValueError:
+        eok_n = 0
+    if not MIN_EOK_RANGE[0] <= eok_n <= MIN_EOK_RANGE[1]:
+        return _admin_page(request, db, form, f"최소 금액은 {MIN_EOK_RANGE[0]}~{MIN_EOK_RANGE[1]:,} 사이의 억 원 단위 숫자로 넣어 주세요.", 400)
+    picked = [k for k in g2b.KINDS if k in kinds]
+    if not picked:
+        return _admin_page(request, db, form, "공고 종류(공사·용역·물품)를 하나 이상 골라 주세요.", 400)
+    cfg = bids.get_config(db)
+    if clear_key:
+        cfg.key = ""
+    elif key.strip():
+        cfg.key = "".join(key.split())  # 붙여 넣을 때 섞인 공백·줄바꿈은 뺀다
+    cfg.keywords, cfg.min_eok, cfg.kinds = list(dict.fromkeys(words)), eok_n, picked
+    bids.save_config(db, cfg)
+    db.commit()
+    return notices.redirect("/admin/bids", "saved")
+
+
+@router.post("/admin/bids/refresh")
+def bids_refresh(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """"지금 확인": 배경에서 바로 받는다 (밤 점검과 같은 일, 한 번에 하나만)."""
+    if not bids.get_config(db).key:
+        return notices.redirect("/admin/bids", "bid_cand_no_key")
+    db.close()
+    started = bids.refresh_now(request.app, admin.username)
+    return notices.redirect("/admin/bids", "bid_refresh_started" if started else "bid_refresh_running")

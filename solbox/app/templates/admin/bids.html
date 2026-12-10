@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}입찰 공고 설정{% endblock %}
+{# 입찰 공고 설정 (2026-12-10): 조달청 인증키(끝 4자만 보임)·검색어·최소 금액·종류, "지금 확인". 팀 하나에 한 벌 #}
+{% block content %}
+{% call page_header("입찰 공고 설정", crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("입찰 공고", "/bids"), ("설정", none)], sub="조달청 공고를 받을 조건이에요. 팀 모두에게 같은 조건이 쓰여요.") %}
+<form method="post" action="/admin/bids/refresh" class="inline"><button type="submit" class="primary"{% if not key_tail %} disabled aria-disabled="true" title="인증키를 먼저 넣어 주세요"{% endif %}>지금 확인</button></form>
+{% endcall %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="bid-status muted" role="status">
+{% if status.kind == "error" %}<b class="bad">마지막 확인 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}
+{% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}{% elif status.kind == "never" %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
+{% if key_tail %} · 오늘 조달청 조회 {{ calls }}번 (파트너 후보 찾기는 {{ daily_limit }}번이 넘으면 막혀요){% endif %}
+</p>
+<form method="post" action="/admin/bids" class="form-page stack">
+  <section class="card stack">
+    <h2>조달청 인증키</h2>
+    <p class="muted help">공공데이터포털(data.go.kr)에서 "조달청_나라장터 입찰공고정보서비스"와 "조달청_나라장터 낙찰정보서비스"를 활용 신청한 뒤 받은 <b>일반 인증키(Decoding)</b>를 넣어요. 넣은 키는 다시 보여 주지 않아요.</p>
+    <p>지금 키: {% if key_tail %}<b>…{{ key_tail }}</b> <span class="muted">(끝 4자)</span>{% else %}<span class="muted">아직 넣지 않았어요</span>{% endif %}</p>
+    <div class="fld wide"><label for="f-key">{{ "새 인증키" if key_tail else "인증키" }}</label>
+      <input id="f-key" name="key" type="password" autocomplete="off" spellcheck="false" value="" aria-describedby="h-key">
+      <p class="help" id="h-key">{{ "바꿀 때만 넣어요. 비워 두면 지금 키를 그대로 써요." if key_tail else "붙여 넣은 공백은 저절로 빠져요." }}</p></div>
+    {% if key_tail %}<label class="check"><input type="checkbox" name="clear_key" value="1"> 인증키 지우기 (공고를 더 받지 않아요)</label>{% endif %}
+  </section>
+  <section class="card stack">
+    <h2>조건</h2>
+    <div class="fld wide"><label for="f-keywords">검색어<span class="req" aria-hidden="true"> *</span></label>
+      <input id="f-keywords" name="keywords" value="{{ form.keywords }}" aria-describedby="h-keywords">
+      <p class="help" id="h-keywords">쉼표로 나눠요. 공고명에 하나라도 들어가면 모아요 (예: 전기, 통신).</p></div>
+    <div class="fld"><label for="f-min">최소 금액 (억 원)<span class="req" aria-hidden="true"> *</span></label>
+      <input id="f-min" name="min_eok" type="number" min="{{ min_eok_range[0] }}" max="{{ min_eok_range[1] }}" value="{{ form.min_eok }}" aria-describedby="h-min">
+      <p class="help" id="h-min">추정가격(부가세 제외), 없으면 배정예산으로 봐요. 둘 다 없는 공고는 놓치지 않게 모아요.</p></div>
+    <fieldset class="area-checks"><legend>종류</legend>
+      {% for code, text in kinds.items() %}<label class="check"><input type="checkbox" name="kinds" value="{{ code }}"{% if code in form.kinds %} checked{% endif %}> {{ text }}</label>{% endfor %}
+    </fieldset>
+  </section>
+  <div class="row savebar static"><button type="submit" class="primary">저장</button><a class="button" href="/bids">취소</a></div>
+</form>
+{% endblock %}
