@@ -11,6 +11,7 @@ import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
@@ -89,6 +90,12 @@ class Award:
     biz_no: str
     amount: int | None
     decided_on: date | None
+    ceo: str = ""  # 대표자 (낙찰 조회 응답에 있으면)
+    address: str = ""  # 소재지
+    tel: str = ""
+    rate: float | None = None  # 낙찰률 (%)
+    agency: str = ""  # 수요기관
+    bidders: int | None = None  # 참가 업체 수
 
 
 def _amount(v) -> int | None:
@@ -252,30 +259,111 @@ def month_windows(begin: datetime, end: datetime) -> list[tuple[datetime, dateti
     return out
 
 
+AWARD_ROWS = 999  # 낙찰 조회 한 쪽 크기: 크게 받아 7일 조각마다 대개 한 번에 끝낸다 (서버가 더 작게 자르면 받은 줄 수로 맞춘다)
+AWARD_WORKERS = 6  # 낙찰 조회를 동시에 부르는 수
+
+
+def award_spans(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """begin~end 를 달 경계와 달력 7일로 자른 조각, 최근 것부터 (2026-11 부터 낙찰정보도 한 번 조회가 달력 7일 한도)."""
+    return [w for start, stop in month_windows(begin, end)
+            for w in reversed(_windows(start, stop - timedelta(minutes=1) if stop != end else stop))]
+
+
+def _text(r: dict, k: str) -> str:
+    return re.sub(r"\s+", " ", str(r.get(k) or "")).strip()
+
+
+def _award(r: dict, keyword: str) -> Award | None:
+    title, winner = _text(r, "bidNtceNm"), _text(r, "bidwinnrNm")
+    if keyword not in title or not winner:
+        return None
+    decided = _when(r.get("fnlSucsfDate") or r.get("rlOpengDt"))
+    try:
+        rate = float(str(r.get("sucsfbidRate") or "").strip()) or None
+    except ValueError:
+        rate = None
+    try:
+        bidders = int(str(r.get("prtcptCnum") or "").strip())
+    except ValueError:
+        bidders = None
+    return Award(bid_no=_text(r, "bidNtceNo"), title=title, winner=winner, biz_no=re.sub(r"\D", "", str(r.get("bidwinnrBizno") or "")),
+                 amount=_amount(r.get("sucsfbidAmt")), decided_on=decided.date() if decided else None,
+                 ceo=_text(r, "bidwinnrCeoNm"), address=_text(r, "bidwinnrAdrs"), tel=_text(r, "bidwinnrTelNo"),
+                 rate=rate, agency=_text(r, "dminsttNm"), bidders=bidders)
+
+
+def award_page(key: str, kind: str, keyword: str, span: tuple[datetime, datetime], page: int, size: int,
+               opener: Opener = urlopen_bytes) -> tuple[list[Award], int | None, int]:
+    """낙찰 조회 한 쪽: (keyword 가 공고명에 든 낙찰, 전체 건수, 받은 줄 수)."""
+    params = {**_common(key, keyword, span[0], span[1]), "numOfRows": size, "pageNo": page}
+    rows, total = _call(AWARD_URL.format(kind=_PATH[kind]) + "?" + urlencode(params), opener, None)
+    return [a for a in (_award(r, keyword) for r in rows) if a is not None], total, len(rows)
+
+
+def fetch_awards(key: str, kind: str, keyword: str, spans: list[tuple[datetime, datetime]], opener: Opener = urlopen_bytes,
+                 counter: Callable[[int], None] | None = None, max_calls: int | None = None,
+                 workers: int = AWARD_WORKERS) -> tuple[dict[int, list[Award]], int, bool]:
+    """조각들(최근 것부터)을 동시에 불러 ({다 받은 조각 번호: 낙찰}, 부른 수, 한도로 멈췄는지).
+
+    호출 한도는 앞(최근) 조각부터 쓴다: 조각마다 첫 쪽으로 전체 건수를 보고, 나머지 쪽을 다 부를 수 있을 때만 부른다.
+    """
+    done: dict[int, list[Award]] = {}
+    used, cut = 0, False
+
+    def room(n: int) -> bool:
+        return max_calls is None or used + n <= max_calls
+
+    def spend(n: int) -> None:
+        nonlocal used
+        used += n
+        if counter is not None and n:
+            counter(n)
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for i0 in range(0, len(spans), max(1, workers)):
+            batch = []
+            for i in range(i0, min(i0 + max(1, workers), len(spans))):
+                if not room(len(batch) + 1):
+                    cut = True
+                    break
+                batch.append(i)
+            spend(len(batch))
+            firsts = list(pool.map(lambda i: award_page(key, kind, keyword, spans[i], 1, AWARD_ROWS, opener), batch))
+            jobs: list[tuple[int, int, int]] = []
+            for i, (got, total, n) in zip(batch, firsts):
+                size = n if 0 < n < AWARD_ROWS else AWARD_ROWS  # 서버가 쪽 크기를 줄였으면 그 크기로 다음 쪽을 센다
+                if total is None:  # 전체 건수가 없으면 쪽이 덜 찰 때까지 (드묾)
+                    pages = 1 if n < AWARD_ROWS else MAX_PAGES
+                else:
+                    pages = min(MAX_PAGES, -(-total // size)) if n and total > n else 1
+                if pages > 1 and (cut or not room(pages - 1 if total is not None else 1)):
+                    cut = True
+                    continue
+                done[i] = got
+                if pages > 1 and total is None:  # 하나씩 차례로
+                    for page in range(2, pages + 1):
+                        if not room(1):
+                            cut = True
+                            done.pop(i)
+                            break
+                        spend(1)
+                        more, _, m = award_page(key, kind, keyword, spans[i], page, size, opener)
+                        done[i].extend(more)
+                        if m < size:
+                            break
+                    continue
+                spend(pages - 1)
+                jobs += [(i, page, size) for page in range(2, pages + 1)]
+            for (i, _, _), (more, _, _) in zip(jobs, pool.map(lambda j: award_page(key, kind, keyword, spans[j[0]], j[1], j[2], opener), jobs)):
+                done[i].extend(more)
+            if cut:
+                break
+    return done, used, cut
+
+
 def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetime, opener: Opener = urlopen_bytes,
                 counter: Callable[[int], None] | None = None, max_calls: int | None = None) -> tuple[list[Award], bool]:
-    """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 달부터. (결과, 한도로 멈췄는지)."""
-    out: list[Award] = []
-    used = 0
-    # 2026-11 부터 낙찰정보도 한 번 조회가 달력 7일 한도라 달 조각을 다시 7일씩 나눠, 최근 것부터 부른다
-    spans = [w for start, stop in month_windows(begin, end)
-             for w in reversed(_windows(start, stop - timedelta(minutes=1) if stop != end else stop))]
-    for start, stop in spans:
-        left = None if max_calls is None else max_calls - used
-        if left is not None and left <= 0:
-            return out, True
-        params = _common(key, keyword, start, stop)
-        rows, calls, cut = _pages(AWARD_URL.format(kind=_PATH[kind]), params, opener, counter, left)
-        used += calls
-        for r in rows:
-            title = str(r.get("bidNtceNm") or "").strip()
-            winner = str(r.get("bidwinnrNm") or "").strip()
-            if keyword not in title or not winner:
-                continue
-            decided = _when(r.get("fnlSucsfDate") or r.get("rlOpengDt"))
-            out.append(Award(bid_no=str(r.get("bidNtceNo") or "").strip(), title=title, winner=winner,
-                             biz_no=re.sub(r"\D", "", str(r.get("bidwinnrBizno") or "")), amount=_amount(r.get("sucsfbidAmt")),
-                             decided_on=decided.date() if decided else None))
-        if cut:
-            return out, True
-    return out, False
+    """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 조각부터. (결과, 한도로 멈췄는지)."""
+    spans = award_spans(begin, end)
+    done, _, cut = fetch_awards(key, kind, keyword, spans, opener, counter, max_calls)
+    return [a for i in sorted(done) for a in done[i]], cut or len(done) < len(spans)

@@ -225,7 +225,7 @@ def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(req
         return once.done(notices.redirect(back, "bid_partner_exists"))
     from app import ontology
 
-    partner = Partner(name=c["name"].strip(), memo=bids.partner_memo(row, c, datetime.now().date()), created_by_id=user.id,
+    partner = Partner(name=c["name"].strip(), contact=c.get("tel") or "", memo=bids.partner_memo(row, c, datetime.now().date()), created_by_id=user.id,
                       origin_type=ontology.ORIGIN_MANUAL)
     db.add(partner)
     db.commit()

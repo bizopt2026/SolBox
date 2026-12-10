@@ -318,8 +318,28 @@ def candidate_key(c: dict) -> str:
     return c.get("biz_no") or f"name:{c.get('name', '')}"
 
 
+RECENT_WINS = 5  # 후보마다 펼쳐 보이는 최근 낙찰 수
+
+
+_SIDO = {"서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천", "광주광역시": "광주", "대전광역시": "대전",
+         "울산광역시": "울산", "세종특별자치시": "세종", "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원", "충청북도": "충북",
+         "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남", "경상북도": "경북", "경상남도": "경남",
+         "제주특별자치도": "제주"}
+
+
+def _region(address: str) -> str:
+    """소재지의 앞 두 마디, 시·도는 줄여서 (예: "경상북도 울진군 …" → "경북 울진군")."""
+    words = address.split()[:2]
+    if words:
+        words[0] = _SIDO.get(words[0], words[0])
+    return " ".join(words)
+
+
 def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
-    """금액 띠 안의 낙찰을 업체(사업자번호, 없으면 이름)별로 센다. 낙찰 수 많은 순 → 최근 순, 최대 30줄."""
+    """금액 띠 안의 낙찰을 업체(사업자번호, 없으면 이름)별로 센다. 낙찰 수 많은 순 → 최근 순, 최대 30줄.
+
+    줄마다 펼쳐 볼 회사 정보(대표자·소재지·전화, 조달청이 준 것만)와 낙찰 합계·평균 낙찰률·최근 낙찰 몇 건을 함께 담는다.
+    """
     price = notice.est_price if notice.est_price is not None else notice.budget
     low, high = (price * PRICE_BAND[0], price * PRICE_BAND[1]) if price else (None, None)
     groups: dict[str, dict] = {}
@@ -331,14 +351,95 @@ def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
         if (a.bid_no, key) in seen:  # 같은 낙찰이 두 조각에 걸쳐 와도 한 번
             continue
         seen.add((a.bid_no, key))
-        g = groups.setdefault(key, {"name": a.winner, "biz_no": a.biz_no, "wins": 0, "last_title": "", "last_date": "", "last_amount": None})
+        g = groups.setdefault(key, {"name": a.winner, "biz_no": a.biz_no, "wins": 0, "last_title": "", "last_date": "", "last_amount": None,
+                                    "ceo": "", "address": "", "region": "", "tel": "", "total": 0, "rates": [], "recent": []})
         g["wins"] += 1
+        g["total"] += a.amount or 0
+        if a.rate:
+            g["rates"].append(a.rate)
         day = a.decided_on.isoformat() if a.decided_on else ""
-        if not g["last_title"] or day > g["last_date"]:
+        g["recent"].append({"title": a.title, "date": day, "amount": a.amount, "agency": a.agency, "rate": a.rate, "bidders": a.bidders})
+        newest = not g["last_title"] or day > g["last_date"]
+        if newest:
             g.update(name=a.winner, last_title=a.title, last_date=day, last_amount=a.amount)
+        for k in ("ceo", "address", "tel"):  # 최근 낙찰의 값, 비었으면 있는 값
+            v = getattr(a, k)
+            if v and (newest or not g[k]):
+                g[k] = v
+    for g in groups.values():
+        rates = g.pop("rates")
+        g["avg_rate"] = round(sum(rates) / len(rates), 2) if rates else None
+        g["region"] = _region(g["address"])
+        g["recent"] = sorted(g["recent"], key=lambda r: r["date"], reverse=True)[:RECENT_WINS]
     rows = sorted(groups.values(), key=lambda g: g["last_date"], reverse=True)
     rows.sort(key=lambda g: g["wins"], reverse=True)
     return rows[:MAX_CANDIDATES]
+
+
+# ---- 낙찰 조회 저장 (같은 종류·검색어의 공고끼리 나눠 쓴다) ----
+
+AWARDS_KEY = "bids_awards:{kind}:{keyword}"  # {"spans": {조각 시작(ISO): {"at": 받은 때, "rows": [낙찰…]}}}
+SETTLED_DAYS = 35  # 받을 때 이만큼 지난 조각은 낙찰이 다 정해졌다고 보고
+SETTLED_KEEP_DAYS = 30  # 이 기간 동안 다시 부르지 않는다. 그보다 최근 조각은 받은 날 하루만 쓴다
+_AWARDS_LOCK = threading.Lock()
+
+
+def _award_out(a: g2b.Award) -> dict:
+    d = asdict(a)
+    d["decided_on"] = a.decided_on.isoformat() if a.decided_on else None
+    return d
+
+
+def _award_in(d: dict) -> g2b.Award | None:
+    try:
+        d = dict(d)
+        d["decided_on"] = date.fromisoformat(d["decided_on"]) if d.get("decided_on") else None
+        return g2b.Award(**d)
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def _fresh(entry, span: tuple[datetime, datetime], now: datetime) -> bool:
+    try:
+        at = datetime.fromisoformat(entry["at"])
+    except (TypeError, KeyError, ValueError):
+        return False
+    if at.date() == now.date():
+        return True
+    return span[1].date() <= at.date() - timedelta(days=SETTLED_DAYS) and now - at <= timedelta(days=SETTLED_KEEP_DAYS)
+
+
+def cached_awards(db: Session, kind: str, keyword: str, spans: list[tuple[datetime, datetime]], now: datetime) -> dict[int, list[g2b.Award]]:
+    """저장해 둔 낙찰 중 아직 쓸 만한 조각 {조각 번호: 낙찰}."""
+    v = _setting(db, AWARDS_KEY.format(kind=kind, keyword=keyword))
+    stored = v.get("spans") if isinstance(v, dict) else None
+    if not isinstance(stored, dict):
+        return {}
+    out = {}
+    for i, span in enumerate(spans):
+        entry = stored.get(span[0].isoformat())
+        if isinstance(entry, dict) and _fresh(entry, span, now) and isinstance(entry.get("rows"), list):
+            out[i] = [a for a in map(_award_in, entry["rows"]) if a is not None]
+    return out
+
+
+def save_awards(app, kind: str, keyword: str, got: dict[int, list[g2b.Award]], spans: list[tuple[datetime, datetime]], now: datetime) -> None:
+    """새로 받은 조각을 더해 둔다 (조회 기간보다 오래된 조각은 지운다). 실패해도 후보 찾기는 그대로 간다."""
+    if not got:
+        return
+    k = AWARDS_KEY.format(kind=kind, keyword=keyword)
+    oldest = spans[-1][0].isoformat() if spans else ""
+    try:
+        with _AWARDS_LOCK, app.state.session_factory() as db:
+            v = _setting(db, k)
+            stored = dict(v.get("spans") or {}) if isinstance(v, dict) else {}
+            stored = {s: e for s, e in stored.items() if s >= oldest}
+            for i, awards in got.items():
+                stored[spans[i][0].isoformat()] = {"at": now.isoformat(timespec="seconds"), "rows": [_award_out(a) for a in awards]}
+            _put(db, k, {"spans": stored})
+            db.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("낙찰 조회 저장 실패 (%s %s)", kind, keyword)
 
 
 def _lookback_start(now: datetime) -> datetime:
@@ -386,7 +487,9 @@ def _find_candidates(app, notice_id: int) -> None:
         row = db.get(BidNotice, notice_id)
         if row is None:
             return
-        key = get_config(db).key
+        key, kind, keyword = get_config(db).key, row.kind, row.keyword
+        spans = g2b.award_spans(_lookback_start(now), now)  # 최근 것부터
+        have = cached_awards(db, kind, keyword, spans, now)
         db.commit()  # 조달청을 기다리는 동안 트랜잭션을 열어 두지 않는다 (쓰기는 모두 끝에서 한 번)
         calls = 0
 
@@ -395,21 +498,18 @@ def _find_candidates(app, notice_id: int) -> None:
             calls += k
 
         try:
-            awards: list[g2b.Award] = []
-            partial, months = False, 0
-            for start, stop in g2b.month_windows(_lookback_start(now), now):
-                left = MAX_CALLS_PER_SEARCH - calls
-                if left <= 0:
-                    partial = True
-                    break
-                months += 1
-                got, cut = g2b.list_awards(key, row.kind, row.keyword, start, stop, opener=_opener(app), counter=counter, max_calls=left)
-                awards.extend(got)
-                if cut:
-                    partial = True
-                    break
-            row.candidates = candidates_for(row, awards)
-            row.candidates_at, row.candidates_partial, row.candidates_months, row.candidates_error = now, partial, months, ""
+            todo = [i for i in range(len(spans)) if i not in have]
+            got, _, _ = g2b.fetch_awards(key, kind, keyword, [spans[i] for i in todo], opener=_opener(app),
+                                         counter=counter, max_calls=MAX_CALLS_PER_SEARCH)
+            fetched = {todo[j]: awards for j, awards in got.items()}
+            save_awards(app, kind, keyword, fetched, spans, now)
+            have.update(fetched)
+            upto = next((i for i in range(len(spans)) if i not in have), len(spans))  # 최근부터 빠짐없이 있는 데까지만 쓴다
+            months = {(s.year, s.month) for s, _ in spans[:upto]}
+            if upto < len(spans):
+                months.discard((spans[upto][0].year, spans[upto][0].month))
+            row.candidates = candidates_for(row, [a for i in range(upto) for a in have[i]])
+            row.candidates_at, row.candidates_partial, row.candidates_months, row.candidates_error = now, upto < len(spans), len(months), ""
         except g2b.G2BError as e:
             row.candidates_error = e.message
             log.warning("파트너 후보 찾기 실패 (공고 %s): %s", notice_id, g2b.mask(str(e)))
@@ -422,10 +522,13 @@ def _find_candidates(app, notice_id: int) -> None:
 
 
 def partner_memo(notice: BidNotice, c: dict, today: date) -> str:
-    """파트너사로 등록할 때 메모: 낙찰 수·사업자번호·최근 낙찰·찾은 공고."""
+    """파트너사로 등록할 때 메모: 낙찰 수·사업자번호·대표·소재지·전화·최근 낙찰·찾은 공고."""
     biz = c.get("biz_no") or ""
     biz_text = f"{biz[:3]}-{biz[3:5]}-{biz[5:]}" if len(biz) == 10 else biz
     lines = [f"나라장터 낙찰 {c['wins']}건" + (f" · 사업자번호 {biz_text}" if biz_text else "")]
+    info = [f"{label} {c[k]}" for k, label in (("ceo", "대표"), ("address", "소재지"), ("tel", "전화")) if c.get(k)]
+    if info:
+        lines.append(" · ".join(info))
     if c.get("last_title"):
         amount = f", {c['last_amount'] / EOK:.1f}억" if c.get("last_amount") is not None else ""
         lines.append(f"최근 낙찰: {c['last_title']} ({c.get('last_date') or '날짜 모름'}{amount})")

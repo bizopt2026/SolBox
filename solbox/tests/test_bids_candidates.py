@@ -62,12 +62,15 @@ class Opener:
 
     def __init__(self, *first, rest=EMPTY, gate: threading.Event | None = None):
         self.first, self.rest, self.gate, self.calls = list(first), rest, gate, 0
+        self.lock = threading.Lock()  # 낙찰 조회는 여러 스레드가 동시에 부른다
 
     def __call__(self, url, timeout):
-        self.calls += 1
+        with self.lock:
+            self.calls += 1
+            n = self.calls
         if self.gate is not None:
             self.gate.wait(5)
-        body = self.first[self.calls - 1] if self.calls <= len(self.first) else self.rest
+        body = self.first[n - 1] if n <= len(self.first) else self.rest
         return json.dumps(body, ensure_ascii=False).encode("utf-8")
 
 
@@ -97,7 +100,7 @@ def test_search_stores_results(app, db, admin_client):
     row = db.get(BidNotice, row.id)
     assert [c["name"] for c in row.candidates] == ["가나전기(주)"] and row.candidates[0]["wins"] == 2
     assert row.candidates_partial is False and row.candidates_at is not None
-    calls = app.state.g2b_opener.calls  # 12개월을 7일 조각마다 한 번 (조달청 한도), 상한 안
+    calls = app.state.g2b_opener.calls  # 12개월을 7일 조각마다 한 번 (조달청 한도, 한 쪽에 999줄), 상한 안
     assert 50 <= calls <= bids.MAX_CALLS_PER_SEARCH
     assert bids.calls_today(db, date.today()) == calls
 
@@ -128,11 +131,16 @@ def test_partial_when_call_cap_hit(app, db, user_client):
     row = ready(app, db, Opener(rest=big))
     assert bids.start_candidates(app, row.id) == "started"
     wait(app)
-    assert app.state.g2b_opener.calls == bids.MAX_CALLS_PER_SEARCH
+    assert app.state.g2b_opener.calls <= bids.MAX_CALLS_PER_SEARCH
     db.expire_all()
     row = db.get(BidNotice, row.id)
     assert row.candidates_partial is True and 1 <= row.candidates_months < bids.LOOKBACK_MONTHS
     assert f"최근 {row.candidates_months}개월까지만 찾았어요" in user_client.get(f"/bids/{row.id}").text
+    months = row.candidates_months
+    bids.start_candidates(app, row.id)  # 다시 찾으면 받아 둔 조각은 두고 이어서 찾는다
+    wait(app)
+    db.expire_all()
+    assert db.get(BidNotice, row.id).candidates_months > months
 
 
 def test_quota_blocks_search(app, db, user_client):
@@ -178,6 +186,64 @@ def test_candidates_survive_reload(app, db, user_client):
     assert "낙찰 2" in html
 
 
+def test_second_notice_reuses_saved_awards(app, db):
+    """같은 종류·검색어의 다른 공고(또는 다시 찾기)는 오늘 받아 둔 낙찰 조회를 쓴다: 조달청에 다시 나가지 않는다."""
+    row = ready(app, db, Opener(AWARDS))
+    bids.start_candidates(app, row.id)
+    wait(app)
+    first = app.state.g2b_opener.calls
+    other = BidNotice(no="N2", ord="000", kind="cnstwk", title="다른 전기공사", keyword="전기", est_price=3_000_000_000)
+    db.add(other)
+    db.commit()
+    bids.start_candidates(app, other.id)
+    wait(app)
+    assert app.state.g2b_opener.calls == first
+    db.expire_all()
+    assert [c["name"] for c in db.get(BidNotice, other.id).candidates] == ["가나전기(주)"]
+
+
+def test_saved_awards_freshness():
+    now = datetime(2026, 12, 10, 9, 0)
+    old_span = (datetime(2026, 9, 1), datetime(2026, 9, 7, 23, 59))
+    new_span = (datetime(2026, 12, 1), datetime(2026, 12, 7, 23, 59))
+    assert bids._fresh({"at": "2026-12-10T01:00:00"}, new_span, now)  # 오늘 받은 것
+    assert not bids._fresh({"at": "2026-12-09T23:00:00"}, new_span, now)  # 최근 조각은 하루만
+    assert bids._fresh({"at": "2026-11-20T10:00:00"}, old_span, now)  # 다 정해진 조각은 30일
+    assert not bids._fresh({"at": "2026-10-01T10:00:00"}, old_span, now)  # 받을 때 덜 정해졌던 조각
+    assert not bids._fresh({}, old_span, now)
+
+
+def test_candidate_details(app, db, user_client):
+    row = ready(app, db, Opener(AWARDS))
+    bids.start_candidates(app, row.id)
+    wait(app)
+    db.expire_all()
+    c = db.get(BidNotice, row.id).candidates[0]
+    assert c["ceo"] == "홍길동" and c["tel"] == "031-123-4567" and c["region"] == "경기 수원시"
+    assert c["address"] == "경기도 수원시 팔달구 효원로 1"  # 최근 낙찰의 주소
+    assert c["total"] == 6_000_000_000 and c["avg_rate"] == 87.92
+    assert [w["date"] for w in c["recent"]] == ["2026-11-20", "2026-09-15"] and c["recent"][0]["agency"] == "△△구청"
+    html = user_client.get(f"/bids/{row.id}").text
+    assert '<details class="cand">' in html and "경기 수원시 · 최근 26.11.20" in html
+    assert "홍길동" in html and "031-123-4567" in html and "60.0억 (2건)" in html and "87.92%" in html and "312곳 참가" in html
+
+
+def test_old_candidates_without_details_still_render(app, db, user_client):
+    row = ready(app, db, Opener(AWARDS))
+    row.candidates = [{"name": "옛업체", "biz_no": "1112223333", "wins": 1, "last_title": "옛 전기공사", "last_date": "2026-01-01", "last_amount": 100_000_000}]
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert "옛업체" in html and "옛 전기공사" in html
+
+
+def test_more_than_ten_candidates_folded(app, db, user_client):
+    row = ready(app, db, Opener(AWARDS))
+    row.candidates = [{"name": f"업체{i}", "biz_no": f"10000000{i:02d}", "wins": 1, "last_title": "", "last_date": "", "last_amount": None} for i in range(13)]
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert "나머지 3곳 더 보기" in html and html.count('form="cand-reg-') == 13 and html.count('id="cand-reg-') == 13
+
+
 # ---- 파트너사 등록 ----
 
 def _tok(html):
@@ -196,7 +262,7 @@ def test_register_partner_once(app, db, user_client):
     r2 = user_client.post(f"/bids/{row.id}/partner", data={"_tok": tok, "biz_no": "1234567890"}, follow_redirects=False)
     assert r2.status_code == 303
     after = user_client.get(f"/bids/{row.id}").text
-    assert "이미 등록됨" in after  # 등록한 뒤에는 등록 단추 대신 링크
+    assert "등록됨" in after  # 등록한 뒤에는 등록 단추 대신 링크
     r3 = user_client.post(f"/bids/{row.id}/partner", data={"_tok": "another-tab", "biz_no": "1234567890"}, follow_redirects=False)  # 등록 전에 열어 둔 다른 탭
     assert "notice=bid_partner_exists" in r3.headers["location"]
     db.expire_all()
@@ -204,6 +270,7 @@ def test_register_partner_once(app, db, user_client):
     assert len(partners) == 1
     p = partners[0]
     assert p.name == "가나전기(주)"
+    assert p.contact == "031-123-4567" and "대표 홍길동" in p.memo and "소재지 경기도 수원시 팔달구 효원로 1" in p.memo
     assert "나라장터 낙찰 2건" in p.memo and "123-45-67890" in p.memo and "△△구 보안등 교체 전기공사" in p.memo and "2026-11-20" in p.memo
     assert "○○시 스마트 가로등 전기공사" in p.memo  # 어느 공고에서 찾았는지
     assert p.origin_type == "manual"
@@ -217,7 +284,7 @@ def test_register_matches_existing_alias(app, db, user_client):
     wait(app)
     html = user_client.get(f"/bids/{row.id}").text
     existing = db.scalar(select(Partner))
-    assert f'href="/partners/{existing.id}"' in html and "이미 등록됨" in html
+    assert f'href="/partners/{existing.id}"' in html and "등록됨" in html
     assert 'name="biz_no" value="1234567890"' not in html
     r = user_client.post(f"/bids/{row.id}/partner", data={"_tok": "old-tab", "biz_no": "1234567890"}, follow_redirects=False)
     assert "notice=bid_partner_exists" in r.headers["location"]

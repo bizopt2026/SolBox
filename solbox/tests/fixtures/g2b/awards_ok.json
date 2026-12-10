@@ -13,7 +13,13 @@
      "bidwinnrNm": "가나전기(주)",
      "bidwinnrBizno": "1234567890",
      "sucsfbidAmt": "1200000000",
-     "fnlSucsfDate": "2026-11-20"
+     "fnlSucsfDate": "2026-11-20",
+     "bidwinnrCeoNm": "홍길동",
+     "bidwinnrAdrs": "경기도 수원시 팔달구 효원로 1",
+     "bidwinnrTelNo": "031-123-4567",
+     "sucsfbidRate": "87.745",
+     "dminsttNm": "△△구청",
+     "prtcptCnum": "312"
     },
     {
      "bidNtceNo": "R25BK00000001",
@@ -31,7 +37,12 @@
      "bidwinnrNm": "가나전기(주)",
      "bidwinnrBizno": "1234567890",
      "sucsfbidAmt": "4800000000",
-     "fnlSucsfDate": "2026-09-15"
+     "fnlSucsfDate": "2026-09-15",
+     "bidwinnrCeoNm": "홍길동",
+     "bidwinnrAdrs": "경기도 수원시 팔달구 옛주소 9",
+     "sucsfbidRate": "88.1",
+     "dminsttNm": "◇◇시",
+     "prtcptCnum": "205"
     },
     {
      "bidNtceNo": "R25BK00000003",

@@ -1,24 +1,58 @@
 {% from "_macros.html" import form_token %}
-{# 입찰 공고의 파트너 후보 (2026-12-10): 같은 종류·같은 검색어·비슷한 금액(1/3~3배)의 지난 12개월 낙찰 업체. 찾는 동안은 2초마다 이 조각을 다시 받는다 #}
+{# 입찰 공고의 파트너 후보 (2026-12-10): 같은 종류·같은 검색어·비슷한 금액(1/3~3배)의 지난 12개월 낙찰 업체. 찾는 동안은 2초마다 이 조각을 다시 받는다.
+   줄은 두 줄로 접어 두고, 업체 이름을 누르면 대표·소재지·전화·낙찰 합계·평균 낙찰률·최근 낙찰을 펼친다. 앞 10곳만 보이고 나머지는 "더 보기" #}
+{% macro eok_text(v) %}{% if v is not none %}{{ "%.1f" | format(v / 100000000) }}억{% endif %}{% endmacro %}
+{% macro cand_row(c, i) %}{% set p = existing.get(cand_key(c)) %}
+  <li><details class="cand">
+    <summary>
+      <span class="cand-id">
+        <span class="cand-name"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span></span>
+        <small class="muted cand-sub">{% if c.region %}{{ c.region }} · {% endif %}{% if c.last_date %}최근 {{ c.last_date[2:] | replace("-", ".") }}{% else %}최근 날짜 모름{% endif %}{% if c.last_amount is not none %} · {{ eok_text(c.last_amount) }}{% endif %}</small>
+      </span>
+      {% if p %}<a class="cand-done" href="/partners/{{ p.id }}" title="이미 등록된 파트너사 {{ p.name }}">등록됨</a>{% else %}<button type="submit" class="small" form="cand-reg-{{ i }}" aria-label="{{ c.name }} 파트너사로 등록">등록</button>{% endif %}
+    </summary>
+    <div class="cand-more">
+      <dl class="cand-facts">
+        {% if c.biz_no %}<dt>사업자번호</dt><dd>{{ biz_text(c.biz_no) }}</dd>{% endif %}
+        {% if c.ceo %}<dt>대표</dt><dd>{{ c.ceo }}</dd>{% endif %}
+        {% if c.address %}<dt>소재지</dt><dd>{{ c.address }}</dd>{% endif %}
+        {% if c.tel %}<dt>전화</dt><dd><a href="tel:{{ c.tel }}">{{ c.tel }}</a></dd>{% endif %}
+        {% if c.total %}<dt>낙찰 합계</dt><dd>{{ eok_text(c.total) }} ({{ c.wins }}건)</dd>{% endif %}
+        {% if c.avg_rate %}<dt>평균 낙찰률</dt><dd>{{ "%.2f" | format(c.avg_rate) }}%</dd>{% endif %}
+        {% if p %}<dt>파트너사</dt><dd><a href="/partners/{{ p.id }}">{{ p.name }}</a></dd>{% endif %}
+      </dl>
+      {% if c.recent %}
+      <p class="cand-h">최근 낙찰</p>
+      <ul class="cand-wins">
+        {% for w in c.recent %}<li><span class="cand-win-title">{{ w.title }}</span>
+          <small class="muted">{{ w.date or "날짜 모름" }}{% if w.amount is not none %} · {{ eok_text(w.amount) }}{% endif %}{% if w.rate %} · {{ "%.2f" | format(w.rate) }}%{% endif %}{% if w.bidders %} · {{ w.bidders }}곳 참가{% endif %}{% if w.agency %} · {{ w.agency }}{% endif %}</small></li>
+        {% endfor %}
+      </ul>
+      {% elif c.last_title %}<p class="muted"><small>최근: {{ c.last_title }}</small></p>{% endif %}
+    </div>
+  </details></li>
+{% endmacro %}
 <section class="card stack bid-cands" id="candidates" aria-labelledby="h-cand"{% if cand_running %} hx-get="/bids/{{ n.id }}/candidates/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <div class="card-head"><h2 id="h-cand">파트너 후보</h2>
     {% if not cand_running %}<form method="post" action="/bids/{{ n.id }}/candidates" class="inline"><button type="submit" class="small">{{ "다시 찾기" if n.candidates is not none else "후보 찾기" }}</button></form>{% endif %}
   </div>
-  <p class="muted help">같은 종류, 검색어 "{{ n.keyword }}", 금액이 이 공고의 1/3~3배인 지난 {{ lookback }}개월 낙찰 업체예요 (전국).</p>
+  <p class="muted help">같은 종류·검색어 "{{ n.keyword }}"로 이 공고 금액의 1/3~3배를 낙찰한 업체예요 (지난 {{ lookback }}개월, 전국). 이름을 누르면 자세히 보여요.</p>
   {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
   {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
   {% if n.candidates is not none %}
-    {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요.</p>{% endif %}
+    {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요. "다시 찾기"를 누르면 받아 둔 것은 두고 이어서 찾아요.</p>{% endif %}
     {% if n.candidates %}
     <ul class="cand-list">
-    {% for c in n.candidates %}{% set p = existing.get(cand_key(c)) %}
-      <li class="cand">
-        <div class="cand-main"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span>{% if c.biz_no %} <small class="muted">{{ biz_text(c.biz_no) }}</small>{% endif %}</div>
-        {% if c.last_title %}<div class="cand-sub muted"><small>최근: {{ c.last_title }}{% if c.last_date %} · {{ c.last_date }}{% endif %}{% if c.last_amount is not none %} · {{ "%.1f" | format(c.last_amount / 100000000) }}억{% endif %}</small></div>{% endif %}
-        <div class="cand-act">{% if p %}<a href="/partners/{{ p.id }}">이미 등록됨 · {{ p.name }}</a>{% else %}<form method="post" action="/bids/{{ n.id }}/partner" class="inline">{{ form_token() }}<input type="hidden" name="biz_no" value="{{ cand_key(c) }}"><button type="submit" class="small">파트너사로 등록</button></form>{% endif %}</div>
-      </li>
-    {% endfor %}
+    {% for c in n.candidates[:10] %}{{ cand_row(c, loop.index) }}{% endfor %}
     </ul>
+    {% if n.candidates | length > 10 %}
+    <details class="more cand-rest"><summary>나머지 {{ n.candidates | length - 10 }}곳 더 보기</summary>
+      <ul class="cand-list">
+      {% for c in n.candidates[10:] %}{{ cand_row(c, loop.index + 10) }}{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% for c in n.candidates %}{% if not existing.get(cand_key(c)) %}<form method="post" action="/bids/{{ n.id }}/partner" id="cand-reg-{{ loop.index }}" hidden>{{ form_token() }}<input type="hidden" name="biz_no" value="{{ cand_key(c) }}"></form>{% endif %}{% endfor %}
     {% else %}<p class="muted">조건에 맞는 낙찰 업체가 없었어요.</p>{% endif %}
     {% if n.candidates_at %}<p class="muted help">찾은 때 {{ kdatetime(n.candidates_at) }}</p>{% endif %}
   {% elif not cand_running %}<p class="muted">"후보 찾기"를 누르면 조달청 낙찰 결과에서 함께할 업체를 찾아요.</p>{% endif %}

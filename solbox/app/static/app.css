@@ -2295,6 +2295,24 @@ button.star:hover { color: var(--warn); background: none; }
 button.star.on { color: var(--warn); }
 .bid-status .bad { color: var(--bad); }
 .cand-list { list-style: none; margin: 0; padding: 0; }
-.cand-list .cand { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
-.cand-list .cand:first-child { border-top: 0; }
-.cand-list .cand-sub small { overflow-wrap: anywhere; }
+/* 파트너 후보 줄: 접힌 두 줄(이름·낙찰 수 / 지역·최근 낙찰) + 오른쪽 등록. 이름을 누르면 회사 정보와 최근 낙찰을 펼친다 */
+.cand-list > li { border-top: 1px solid var(--line); }
+.cand-list > li:first-child { border-top: 0; }
+.cand > summary { display: flex; align-items: center; gap: var(--s2); padding: 6px 0; min-height: 44px; }
+.cand > summary::before { align-self: center; }
+.cand-id { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.cand-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cand-name { flex-wrap: wrap; row-gap: 1px; }
+.cand-name b { overflow-wrap: anywhere; }
+.cand-sub { overflow-wrap: anywhere; }
+.cand > summary .small, .cand-done { flex: none; }
+.cand-done { font-size: var(--fs-small); white-space: nowrap; }
+.cand-more { padding: 0 0 var(--s3) 19px; display: grid; gap: var(--s2); }
+.cand-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s3); margin: 0; font-size: var(--fs-small); }
+.cand-facts dt { color: var(--ink-3); }
+.cand-facts dd { margin: 0; overflow-wrap: anywhere; }
+.cand-h { margin: 0; font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); }
+.cand-wins { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-small); }
+.cand-wins li { display: grid; gap: 0; }
+.cand-wins small { overflow-wrap: anywhere; }
+.cand-rest > summary { padding: 6px 0; }

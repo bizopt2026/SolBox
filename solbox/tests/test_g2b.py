@@ -119,8 +119,11 @@ def test_list_awards_filters_title_and_walks_months_backwards():
     assert {a.winner for a in got} == {"가나전기(주)"}  # 공고명에 "전기" 없는 줄은 뺀다 (같은 견본을 달마다 받아도)
     a = next(x for x in got if x.title == "◇◇시 변전설비 전기공사")
     assert a.biz_no == "1234567890" and a.amount == 4_800_000_000 and a.decided_on == date(2026, 9, 15)
+    assert a.ceo == "홍길동" and a.address.startswith("경기도 수원시") and a.rate == 88.1 and a.agency == "◇◇시" and a.bidders == 205
+    assert all(q(u)["numOfRows"] == str(g2b.AWARD_ROWS) for u in fake.urls)
     assert urlsplit(fake.urls[0]).path.endswith("/getScsbidListSttusCnstwkPPSSrch")
-    spans = [(datetime.strptime(q(u)["inqryBgnDt"], "%Y%m%d%H%M"), datetime.strptime(q(u)["inqryEndDt"], "%Y%m%d%H%M")) for u in fake.urls]
+    spans = sorted(((datetime.strptime(q(u)["inqryBgnDt"], "%Y%m%d%H%M"), datetime.strptime(q(u)["inqryEndDt"], "%Y%m%d%H%M")) for u in fake.urls),
+                   reverse=True)  # 동시에 부르므로 부른 차례는 섞인다
     assert all(b < e and (e.date() - b.date()).days <= 6 and b.month == e.month for b, e in spans)  # 달력 7일 한도, 달을 넘지 않는다
     assert all(spans[i][0] > spans[i + 1][1] for i in range(len(spans) - 1))  # 최근 것부터 거꾸로, 겹치지 않게
     assert spans[0][1] == datetime(2026, 12, 10) and spans[-1][0] == datetime(2026, 9, 10)
@@ -131,6 +134,32 @@ def test_list_awards_stops_at_max_calls():
     fake = Fake(body("awards_ok.json"))
     got, partial = g2b.list_awards(KEY, "cnstwk", "전기", datetime(2025, 12, 10), datetime(2026, 12, 10), opener=fake, max_calls=3)
     assert partial is True and len(fake.urls) == 3
+
+
+def _award_body(n_rows: int, total: int) -> dict:
+    b = body("awards_ok.json")
+    b["response"]["body"]["items"] = (b["response"]["body"]["items"] * 300)[:n_rows]
+    b["response"]["body"]["totalCount"] = total
+    return b
+
+
+def test_fetch_awards_follows_server_page_cap():
+    """서버가 쪽 크기를 100 으로 줄이면 그 크기로 나머지 쪽을 센다."""
+    fake = Fake(_award_body(100, 250))
+    span = (datetime(2026, 12, 4), datetime(2026, 12, 10))
+    done, used, cut = g2b.fetch_awards(KEY, "cnstwk", "전기", [span], opener=fake)
+    assert cut is False and used == 3 and 0 in done
+    pages = sorted((int(q(u)["pageNo"]), q(u)["numOfRows"]) for u in fake.urls)
+    assert pages == [(1, str(g2b.AWARD_ROWS)), (2, "100"), (3, "100")]
+
+
+def test_fetch_awards_spends_budget_on_recent_spans_first():
+    """한도가 모자라면 최근 조각부터 끝까지 받고, 나머지 쪽을 다 못 받을 조각은 버린다."""
+    fake = Fake(_award_body(100, 500))  # 조각마다 5쪽
+    spans = g2b.award_spans(datetime(2026, 9, 1), datetime(2026, 12, 10))
+    done, used, cut = g2b.fetch_awards(KEY, "cnstwk", "전기", spans, opener=fake, max_calls=20, workers=3)
+    assert cut is True and used <= 20 and len(fake.urls) == used
+    assert sorted(done) == [0, 1, 2]  # 첫 쪽 3번 + 나머지 4쪽씩 3조각 = 15, 다음 묶음 첫 쪽 3번 = 18, 남은 2번으로는 못 끝낸다
 
 
 def test_kinds():
