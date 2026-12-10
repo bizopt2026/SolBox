@@ -43,6 +43,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "bm_idea_applied": ("ok", "AI 초안을 이 사업 모델에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
     "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 소스 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
     "saved": ("ok", "저장했어요."),
+    "bid_starred": ("ok", "별표를 달았어요. 별표 보기에서 모아 볼 수 있어요."),
+    "bid_unstarred": ("ok", "별표를 뺐어요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
     # 연결·자료
     "same_company": ("ok", "같은 회사로 연결했어요."),

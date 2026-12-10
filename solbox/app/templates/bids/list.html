@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, time_tag %}
+{% block title %}입찰 공고{% endblock %}
+{# 입찰 공고 (2026-12-10): 조달청 공고 중 조건(검색어·금액·종류)에 맞는 것. 별표·메모는 사람마다, "새" 는 이 목록을 마지막으로 연 뒤 들어온 것 #}
+{% macro star_btn(n, on) %}<form method="post" action="/bids/{{ n.id }}/star" class="inline star-form"><input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}"><button type="submit" class="star{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}" aria-label="별표{{ ' 빼기' if on else ' 달기' }}: {{ n.title }}">{{ "★" if on else "☆" }}</button></form>{% endmacro %}
+{% block content %}
+{{ list_head("입찰 공고", pg, q, sub=description, setting=(("입찰 공고 설정", "/admin/bids") if is_admin else none)) }}
+<p class="bid-status muted" role="status" data-status="{{ status.kind }}">
+{% if status.kind == "nokey" %}아직 조달청 인증키가 없어 공고를 받지 못해요. 관리자가 인증키를 넣어야 해요.{% if is_admin %} <a href="/admin/bids">입찰 공고 설정</a>{% endif %}
+{% elif status.kind == "error" %}<b class="bad">마지막 확인 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}{% if is_admin %} <a href="/admin/bids">입찰 공고 설정</a>{% endif %}
+{% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}
+{% else %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
+</p>
+{% set past_chip %}<a class="chip{{ ' on' if show_past }}" href="{{ past_href }}"{% if show_past %} aria-current="true"{% endif %}>마감 지난 것도{% if show_past %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a>{% endset %}
+{{ list_tools(request, tabs, "보기", q, none, "공고명, 기관으로 찾기", extra=past_chip, extra_on=1 if show_past else 0) }}
+{% if pg.items %}
+<div class="tablewrap"><table class="list-table bid-table">
+  <thead><tr><th class="col-star"><span class="sr-only">별표</span></th><th>공고</th><th class="col-sec">종류</th><th class="col-sec num">추정가격</th><th class="col-sec">마감</th><th class="col-sec">공고기관</th></tr></thead>
+  <tbody>
+  {% for n in pg.items %}{% set m = marks.get(n.id) %}
+    <tr>
+      <td class="col-star">{{ star_btn(n, m and m.starred) }}</td>
+      {% set tags = (["새"] if is_new(n) else []) + (["정정됨"] if n.corrected else []) %}
+      <td class="c-title"><a href="/bids/{{ n.id }}" class="row-title">{{ n.title }}</a>{% if is_new(n) %} <span class="badge tone-brand" data-code="new">새</span>{% endif %}{% if n.corrected %} <span class="badge tone-warn" data-code="corrected">정정됨</span>{% endif %}
+        <div class="row-line"><small class="row-sub">{{ n.demand_agency or n.agency }}{% if n.url %} · <a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}</small></div>
+        <div class="row-meta"><span>{{ kinds.get(n.kind, n.kind) }}</span>{% if price_of(n) is not none %}<span>{{ eok(price_of(n)) }}</span>{% endif %}{% if n.closes_at %}<span>마감 {{ kdatetime(n.closes_at) }}</span>{% endif %}</div>
+      </td>
+      <td class="col-sec">{{ kinds.get(n.kind, n.kind) }}</td>
+      <td class="col-sec num">{% if price_of(n) is not none %}{{ eok(price_of(n)) }}{% if n.est_price is none %} <small class="muted" title="추정가격이 없어 배정예산으로 보여요">예산</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec num">{{ time_tag(n.closes_at, clock=true) }}</td>
+      <td class="col-sec">{{ n.agency or none_dash() }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pg, request) }}
+{% else %}{{ empty_list(q or view or show_past, "아직 모은 공고가 없어요. 매일 새벽 조달청에서 조건에 맞는 공고를 받아 와요.", clear_url="/bids") }}{% endif %}
+{% endblock %}

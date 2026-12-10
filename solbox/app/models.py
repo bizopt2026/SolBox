@@ -1293,9 +1293,11 @@ class BidNoticeMark(Base):
     """사람마다의 별표·메모 (공고에 붙는다, 정정돼도 이어진다)."""
 
     __tablename__ = "bid_notice_marks"
+    __table_args__ = (UniqueConstraint("user_id", "notice_id", name="uq_bid_notice_marks"),)
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
-    notice_id: Mapped[int] = mapped_column(ForeignKey("bid_notices.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    id: Mapped[int] = mapped_column(primary_key=True)  # 고침 표시(`guards.rev_of`)가 번호 한 칸을 쓴다
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    notice_id: Mapped[int] = mapped_column(ForeignKey("bid_notices.id", ondelete="CASCADE"), index=True)
     starred: Mapped[bool] = mapped_column(Boolean, default=False)
     memo: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)

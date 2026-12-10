@@ -91,7 +91,7 @@ def test_correction_updates_and_keeps_marks(db):
     assert row.title == "○○ 전기공사(정정)" and row.est_price == 3_000_000_000 and row.ord == "001"
     assert row.corrected is True
     assert row.first_seen_at == first_seen
-    mark = db.get(BidNoticeMark, (user.id, row.id))
+    mark = db.scalars(select(BidNoticeMark).where(BidNoticeMark.user_id == user.id, BidNoticeMark.notice_id == row.id)).one()
     assert mark.starred and mark.memo == "같이 볼 것"
 
     # 같거나 옛 판은 무시

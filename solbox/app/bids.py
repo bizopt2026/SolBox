@@ -170,17 +170,15 @@ def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes) -> RefreshResu
 
 # ---- 새 공고 ----
 
-def _seen_at(db: Session, user) -> datetime | None:
+def seen_at(db: Session, user) -> datetime | None:
     row = db.get(BidSeen, user.id)
     return None if row is None else row.seen_at
 
 
 def new_count(db: Session, user) -> int:
     """그 사람이 목록을 마지막으로 연 뒤 들어온 공고 수 (한 번도 안 열었으면 모두)."""
-    q = select(func.count()).select_from(BidNotice)
-    seen = _seen_at(db, user)
-    if seen is not None:
-        q = q.where(BidNotice.first_seen_at > seen)
+    seen = select(BidSeen.seen_at).where(BidSeen.user_id == user.id).scalar_subquery()
+    q = select(func.count()).select_from(BidNotice).where(or_(seen.is_(None), BidNotice.first_seen_at > seen))  # 질의 하나 (홈·모든 화면의 메뉴 숫자)
     return db.scalar(q) or 0
 
 

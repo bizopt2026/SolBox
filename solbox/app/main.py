@@ -101,6 +101,19 @@ def _intake_ready_count(session_factory, user) -> int:
         return 0
 
 
+def _bids_new_count(session_factory, user) -> int:
+    """메뉴의 "입찰 공고" 배지: 그 사람이 목록을 마지막으로 연 뒤 들어온 공고 수. 못 읽으면 0."""
+    if user is None:
+        return 0
+    try:
+        from app import bids
+
+        with session_factory() as db:
+            return bids.new_count(db, user)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 AI_HARD_PROBLEMS = ("not_installed", "auth")  # CLI 가 없거나 로그인이 안 됨: 이때만 "사용 불가" (한도·네트워크·시간 초과·형식은 그 작업의 실패일 뿐이다)
 
 
@@ -240,6 +253,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
     ctx.setdefault("labels", labels)
     ctx.setdefault("queue_ahead", functools.partial(_queue_ahead, request.app.state.session_factory))
     ctx.setdefault("nav_ready_count", functools.partial(_intake_ready_count, request.app.state.session_factory, ctx["user"]))
+    ctx.setdefault("nav_bids_count", functools.partial(_bids_new_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("ai_off", not request.app.state.settings.ai_worker_enabled)  # 대기 작업이 시작되지 않는다: 화면은 계속 다시 불러오지 않는다
     if request.method == "GET" and status_code < 400:
         ctx.setdefault("flash", notices.from_request(request))  # 결과 알림 (app/notices.py): 맨 위 한 줄
@@ -578,13 +592,14 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab, pwa, memos,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
     app.include_router(pwa.router)  # 앱으로 설치: /manifest.webmanifest·/sw.js (로그인 없이)
     app.include_router(auth.router)
     app.include_router(account.router)
+    app.include_router(bids_router.router)  # 입찰 공고 (2026-12-10)
     app.include_router(memos.router)  # 메모함·내 정보의 띵즈 연결 (2026-12-08)
     app.include_router(memos.api)  # 띵즈가 부르는 받기 API (연결 열쇠, 로그인 없이)
     app.include_router(home.router)

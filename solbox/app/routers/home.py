@@ -8,7 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import follow_ups as fu_lib
-from app import labels, money, ontology, opportunities as opps, transcribe, ui
+from app import bids, labels, money, ontology, opportunities as opps, transcribe, ui
 from app.db import get_db
 from app.main import render
 from app import intake as intake_lib
@@ -164,7 +164,7 @@ def recent_activities(db: Session) -> list[dict]:
     return [{"a": a, "needs": needs.get(a.id, 0), "follow_ups": fus.get(a.id, 0)} for a in rows]
 
 
-def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_count: int, now: date) -> list[dict]:
+def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_count: int, now: date, bids_new: int = 0) -> list[dict]:
     """홈 맨 위 "내 할 일" 띠 (UX 개선 2026-11-26): 지금 챙길 것의 건수와 바로 가기. 화면에는 0 이 아닌 칸만 보인다
     (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 기한 지난 후속 조치는 후속 조치 카드 머리에도 보인다).
     질의 수는 기록 수와 무관하다 (과제 한 번, AI 제안함, 정렬 판단 두 번)."""
@@ -182,6 +182,7 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
         {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db), "href": "/ai/inbox", "tone": "brand"},
         {"key": "align", "label": "사업 방향과 안 맞는 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
         {"key": "intake", "label": f"{ontology.label('intake')} 확인 대기", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
+        {"key": "bids", "label": "새 입찰 공고", "n": bids_new, "href": "/bids", "tone": "brand"},  # 목록을 마지막으로 연 뒤 들어온 공고 (2026-12-10)
     ]
 
 
@@ -257,7 +258,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
     # 담당 글이 내 이름인데 계정과 이어지지 않은 줄 (재비평 F3: "담당 김관리"인데 "내 할 일 0"이라 헷갈렸다) — 한 번에 잇기를 권한다
     same_name = [f["id"] for f in shown_fu if f["owner_user_id"] is None and (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
     work = my_work(db, user, upcoming_follow_ups(db, now) if mine_only else follow_ups, stale_opportunities(db, user, now, "mine") if view != "mine" else stale,
-                   intake["ready_count"], now)
+                   intake["ready_count"], now, bids_new := bids.new_count(db, user))
     return render(
         request, "home.html",
         today=now, date_line=ui.today_line(now), summary=summary_sentence(overdue, intake["ready_count"]), fresh_install=fresh_install,
@@ -272,6 +273,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
         work=[w for w in work if w["n"] and w["key"] != "fu" and not (w["key"] == "stale" and stale["counts"]["all"])],  # 멈춘 건 카드가 보이면 같은 건수 칩은 빼요 (F3)
         overdue=overdue, fu_overdue=sum(1 for f in follow_ups if f["overdue"]), unowned=unowned, same_name=same_name,
         opp_steps=opportunity_steps(db, now, user, mine_only),
+        nav_bids_count=lambda: bids_new,  # 메뉴 숫자도 같은 값 (질의 한 번)
     )
 
 

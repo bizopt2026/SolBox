@@ -1,0 +1,152 @@
+"""입찰 공고 화면 (2026-12-10, 설계 docs/superpowers/specs/2026-12-10-bid-notices-design.md).
+
+- `/bids`: 조건에 맞아 모은 공고. 기본은 마감 안 지난 것, 게시일 최신순. 보기 전체/별표, "마감 지난 것도" 칩.
+  목록을 열면 그때가 그 사람의 "마지막으로 본 때"가 된다 (`bids.mark_seen`: 홈 한 줄·메뉴 숫자의 기준).
+- `/bids/{id}`: 공고 정보, 내 메모(고치기 폼, 고침 표시), 파트너 후보 카드.
+- 별표·메모는 사람마다 (`BidNoticeMark`).
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Form, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import bids, g2b, guards, notices, ui
+from app.db import get_db
+from app.guards import Rev, rev_form
+from app.main import render
+from app.models import BidNotice, BidNoticeMark, User
+from app.routers._common import get_or_404, paginate
+from app.security import require_user, safe_next
+
+router = APIRouter()
+
+DESCRIPTION = "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요. 별표와 메모는 나만 봐요."
+VIEWS = (("starred", "별표"),)
+MEMO_MAX = 4000
+
+
+def eok(v: int | None) -> str:
+    """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자."""
+    return "" if v is None else f"{v / bids.EOK:.1f}억"
+
+
+def price_of(n: BidNotice) -> int | None:
+    return n.est_price if n.est_price is not None else n.budget
+
+
+def status_line(db: Session) -> dict:
+    """목록 맨 위 한 줄: 인증키 없음 / 마지막 확인 실패 / 마지막 확인 시각 / 아직 확인 전."""
+    cfg = bids.get_config(db)
+    if not cfg.key:
+        return {"kind": "nokey"}
+    ok, err = bids.last_success(db), bids.last_error(db)
+    if err:
+        try:
+            at = datetime.fromisoformat(err.get("at") or "")
+        except ValueError:
+            at = None
+        if ok is None or at is None or at >= ok:
+            return {"kind": "error", "at": at, "message": err.get("message") or "", "permanent": bool(err.get("permanent"))}
+    if ok is not None:
+        return {"kind": "ok", "at": ok}
+    return {"kind": "never"}
+
+
+def _marks(db: Session, user: User, ids: list[int]) -> dict[int, BidNoticeMark]:
+    if not ids:
+        return {}
+    rows = db.scalars(select(BidNoticeMark).where(BidNoticeMark.user_id == user.id, BidNoticeMark.notice_id.in_(ids)))
+    return {m.notice_id: m for m in rows}
+
+
+def _mark(db: Session, user: User, notice_id: int) -> BidNoticeMark | None:
+    return db.scalar(select(BidNoticeMark).where(BidNoticeMark.user_id == user.id, BidNoticeMark.notice_id == notice_id))
+
+
+@router.get("/bids")
+def bid_list(request: Request, view: str = "", past: str = "", q: str = "", page: str = "1",
+             user: User = Depends(require_user), db: Session = Depends(get_db)):
+    now = datetime.now()
+    stmt = select(BidNotice)
+    show_past = past == "1"
+    if not show_past:
+        stmt = stmt.where((BidNotice.closes_at.is_(None)) | (BidNotice.closes_at >= now))
+    q = q.strip()
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(BidNotice.title.like(like, escape="\\") | BidNotice.agency.like(like, escape="\\") | BidNotice.demand_agency.like(like, escape="\\"))
+    rows = list(db.scalars(stmt.order_by(BidNotice.posted_at.desc().nulls_last(), BidNotice.id.desc())))
+    marks = _marks(db, user, [r.id for r in rows])
+    starred = [r for r in rows if marks.get(r.id) is not None and marks[r.id].starred]
+    if view not in dict(VIEWS):
+        view = ""
+    shown = starred if view == "starred" else rows
+    pg = paginate(shown, page)
+    tabs = ui.seg_tabs(request, "view", list(VIEWS), {"starred": len(starred)}, view, len(rows))
+    tabs = [t._replace(keep=True) if t.code == "starred" else t for t in tabs]
+    seen_before = bids.seen_at(db, user)
+    bids.mark_seen(db, user, now)
+    db.commit()
+    past_href = ui_toggle(request, "past", "" if show_past else "1")
+    return render(request, "bids/list.html", pg=pg, q=q, view=view, tabs=tabs, marks=marks, show_past=show_past, past_href=past_href,
+                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), description=DESCRIPTION,
+                  kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin")
+
+
+def ui_toggle(request: Request, param: str, value: str) -> str:
+    """지금 주소에서 `param` 만 바꾼(빈 값이면 뺀) 주소. 쪽 번호와 알림은 버린다."""
+    from urllib.parse import urlencode
+
+    pairs = [(k, v) for k, v in request.query_params.multi_items() if k not in (param, "page", "notice", "nt")]
+    if value:
+        pairs.append((param, value))
+    return request.url.path + (f"?{urlencode(pairs)}" if pairs else "")
+
+
+def _detail(request: Request, db: Session, user: User, row: BidNotice, status_code: int = 200, conflict=None, memo: str | None = None, error=None):
+    mark = _mark(db, user, row.id)
+    return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
+                  memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
+                  memo_max=MEMO_MAX)
+
+
+@router.get("/bids/{notice_id}")
+def bid_detail(request: Request, notice_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return _detail(request, db, user, get_or_404(db, BidNotice, notice_id))
+
+
+@router.post("/bids/{notice_id}/star")
+def bid_star(notice_id: int, next: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+    row = get_or_404(db, BidNotice, notice_id)
+    mark = _mark(db, user, row.id)
+    if mark is None:
+        mark = BidNoticeMark(user_id=user.id, notice_id=row.id, starred=True, memo="")
+        db.add(mark)
+    else:
+        mark.starred = not mark.starred
+    starred = mark.starred
+    db.commit()
+    back = safe_next(next) or f"/bids/{row.id}"
+    return notices.redirect(back, "bid_starred" if starred else "bid_unstarred")
+
+
+@router.post("/bids/{notice_id}/memo")
+def bid_memo(request: Request, notice_id: int, memo: str = Form(""), rev: Rev = Depends(rev_form),
+             user: User = Depends(require_user), db: Session = Depends(get_db)):
+    row = get_or_404(db, BidNotice, notice_id)
+    mark = _mark(db, user, row.id)
+    text = memo.strip()
+    if mark is not None:
+        if conflict := guards.check_rev(mark, rev, values={"memo": text}, stored={"memo": mark.memo}, labels={"memo": "메모"}):
+            return _detail(request, db, user, row, status_code=409, conflict=conflict, memo=memo)
+    if len(text) > MEMO_MAX:
+        return _detail(request, db, user, row, status_code=400, memo=memo, error=f"메모는 {MEMO_MAX:,}자까지 쓸 수 있어요.")
+    if mark is None:
+        db.add(BidNoticeMark(user_id=user.id, notice_id=row.id, starred=False, memo=text))
+    else:
+        mark.memo = text
+    db.commit()
+    return notices.redirect(f"/bids/{row.id}", "saved")

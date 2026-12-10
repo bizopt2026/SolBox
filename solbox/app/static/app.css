@@ -2277,3 +2277,10 @@ mark.help-hit { background: var(--warn-soft, #fef3c7); color: inherit; border-ra
   /* 단계 막대: 네 칸이 한 화면에 들어오게 칸 안 여백과 글자를 줄인다 (마지막 칸이 잘렸다) */
   .stagebar .steps .step { padding: 8px 4px; font-size: var(--fs-note); }
 }
+
+/* 입찰 공고 (2026-12-10): 목록 줄 앞의 별표는 테두리 없는 작은 단추 (누르는 넓이는 그대로) */
+.bid-table .col-star { width: 2.75rem; padding-right: 0; }
+button.star { border: 0; background: none; box-shadow: none; min-width: 2.25rem; padding: .25rem; font-size: 1.15rem; line-height: 1; color: var(--ink-3); min-height: 44px; }
+button.star:hover { color: var(--warn); background: none; }
+button.star.on { color: var(--warn); }
+.bid-status .bad { color: var(--bad); }
