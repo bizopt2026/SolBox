@@ -1,0 +1,28 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": {
+    "bidNtceNo": "R26BK01234567",
+    "bidNtceOrd": "000",
+    "bidNtceNm": "○○시 스마트 가로등 전기공사",
+    "ntceInsttNm": "○○시",
+    "dminsttNm": "○○시 도로과",
+    "presmptPrce": "3250000000",
+    "asignBdgtAmt": "3575000000",
+    "bidNtceDt": "2026-12-09 10:00:00",
+    "bidClseDt": "2026-12-19 10:00:00",
+    "opengDt": "2026-12-19 11:00:00",
+    "bidNtceDtlUrl": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01234567&bidPbancOrd=000",
+    "bidMethdNm": "전자입찰",
+    "cntrctCnclsMthdNm": "제한경쟁"
+   },
+   "totalCount": 1,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}
