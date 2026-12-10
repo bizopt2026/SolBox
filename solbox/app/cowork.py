@@ -295,15 +295,21 @@ def _memo_text(m: AIMessage) -> str:
 
 
 def _capped(texts: list[str]) -> list[str]:
-    """새것부터 합계 상한까지 담고, 차례는 오래된 것부터로 돌린다."""
+    """새것부터 합계 상한까지 담고, 차례는 오래된 것부터로 돌린다. 줄은 통째로만 담는다
+    (줄 중간에서 자르면 끝의 `WEB_UNOPENED` 표시가 떨어져 확인하지 못한 사실이 표시 없이 보인다)."""
     out, used = [], 0
     for text in reversed(texts):
-        room = WEB_MEMOS_CAP - used
-        if room <= 0:
+        kept, cut = [], False
+        for line in text.splitlines():
+            if used + len(line) + 1 > WEB_MEMOS_CAP:
+                cut = True
+                break
+            used += len(line) + 1
+            kept.append(line)
+        if kept:
+            out.append("\n".join(kept) + ("\n(…길어서 뒷부분은 잘렸어요)" if cut else ""))
+        if cut:
             break
-        cut = text[:room]
-        used += len(cut)
-        out.append(cut + ("\n(…길어서 뒷부분은 잘렸어요)" if len(text) > room else ""))
     return out[::-1]
 
 
@@ -312,8 +318,12 @@ def web_memos(thread: AIThread) -> str:
     return "\n\n".join(f"### 웹 조사 메모 {i}\n{t}" for i, t in enumerate(_capped([_memo_text(m) for m in _recent_memos(thread)]), start=1))
 
 
+WEB_FACT = "- "  # 메모의 사실 줄 머리 (요약 줄은 "요약: ")
+
+
 def web_evidence(thread: AIThread) -> str:
-    """근거 확인 원문에 더할 웹 메모 줄: 열어 본 출처가 있는 줄만 (`WEB_UNOPENED` 가 붙은 줄은 뺀다).
+    """근거 확인 원문에 더할 웹 메모 줄: 열어 본 출처가 있는 **사실 줄만** (`WEB_UNOPENED` 가 붙은 줄은 뺀다).
+    요약 줄은 출처에 묶이지 않은 AI 의 글이라(열지 못한 사실을 되풀이할 수 있다) 넣지 않는다.
     줄은 통째로만 넣는다 (상한에서 잘린 줄은 끝 표시가 떨어져 나가 열어 본 줄처럼 보일 수 있다)."""
     keep, used = [], 0
     for m in reversed(_recent_memos(thread)):
@@ -322,7 +332,7 @@ def web_evidence(thread: AIThread) -> str:
         if used + size > WEB_MEMOS_CAP:
             break
         used += size
-        keep[:0] = [x for x in lines if x.strip() and not x.rstrip().endswith(WEB_UNOPENED)]
+        keep[:0] = [x for x in lines if x.startswith(WEB_FACT) and not x.rstrip().endswith(WEB_UNOPENED)]
     return "\n".join(keep)
 
 

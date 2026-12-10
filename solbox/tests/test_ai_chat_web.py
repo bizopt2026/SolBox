@@ -124,6 +124,33 @@ def test_web_memo_unopened_sources_not_evidence(app, db, settings, fake_claude):
     assert [(s["kind"], s["verified"]) for s in sugs] == [("description", True), ("memo", False)]
 
 
+def test_summary_repeating_unopened_fact_is_not_evidence(app, db, settings, fake_claude):
+    kim, p, t = _world(db)
+    web = {"summary": "A시 납품 확인, B시 실증 완료", "findings": [{"claim": "A시 납품 2건", "sources": [0]}, {"claim": "B시 실증 완료", "sources": [1]}],
+           "sources": [{"title": "A시 공고", "url": "https://a.example/x", "opened": True},
+                       {"title": "B시 검색 결과", "url": "https://b.example/y", "opened": False}]}
+    sug = [{"kind": "memo", "value": "B시 실증", "evidence": "B시 실증 완료"}]
+    _set(fake_claude, web, "정리했어요.\n<<<SUGGEST\n" + json.dumps(sug, ensure_ascii=False) + "\nSUGGEST>>>")
+    cowork.start_web_job(db, t, kim, "실적은?")
+    _run(app, settings)
+    _run(app, settings)
+    db.expire_all()
+    t = db.get(AIThread, t.id)
+    assert "B시 실증 완료" not in cowork.web_evidence(t) and "A시 납품 2건" in cowork.web_evidence(t)
+    assert [(s["kind"], s["verified"]) for s in t.messages[-1].suggestions] == [("memo", False)]
+
+
+def test_web_memos_cap_keeps_whole_lines(db):
+    kim, p, t = _world(db)
+    unopened = cowork.WEB_UNOPENED
+    line = "- " + "나" * 900 + " [출처 1] " + unopened
+    db.add(AIMessage(thread_id=t.id, role="web", content="\n".join([line] * 20), sources=[]))
+    db.commit()
+    db.refresh(t)
+    body = [x for x in cowork.web_memos(t).splitlines() if x.startswith("- ")]
+    assert body and len(body) < 20 and all(x.endswith(unopened) for x in body)
+
+
 def test_web_job_after_target_deleted_adds_nothing(app, db, settings, fake_claude, monkeypatch):
     kim, p, t = _world(db)
     _set(fake_claude, WEB_OK)

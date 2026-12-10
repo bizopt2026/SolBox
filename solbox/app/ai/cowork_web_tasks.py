@@ -49,7 +49,8 @@ def _line(text: str, cap: int) -> str:
 
 def memo(out: WebOut) -> tuple[str, list[dict]]:
     """메모 글과 출처 목록. 주소는 `clean_url` 로 거르고 같은 주소는 하나로(연 적이 있으면 연 것으로). 사실 줄마다 `[출처 n]`,
-    열어 본 출처가 하나도 없는 줄 끝에는 `cowork.WEB_UNOPENED`. 요약 줄은 열어 본 출처가 하나도 없을 때 표시가 붙는다."""
+    열어 본 출처가 하나도 없는 줄 끝에는 `cowork.WEB_UNOPENED`. 요약 줄은 열어 본 출처가 하나도 없을 때 표시가 붙고,
+    출처에 묶이지 않은 글이라 근거 원문(`cowork.web_evidence`)에는 들어가지 않는다."""
     by_url: dict[str, dict] = {}
     number: dict[int, int] = {}  # AI가 적은 자리(0부터) → 메모의 출처 번호(1부터)
     for i, s in enumerate(out.sources):
@@ -71,7 +72,7 @@ def memo(out: WebOut) -> tuple[str, list[dict]]:
         nums = list(dict.fromkeys(number[i] for i in f.sources if isinstance(i, int) and i in number))
         cites = "".join(f" [출처 {n}]" for n in nums)
         opened = any(sources[n - 1]["opened"] for n in nums)
-        lines.append(f"- {claim}{cites}" + ("" if opened else " " + cowork.WEB_UNOPENED))
+        lines.append(f"{cowork.WEB_FACT}{claim}{cites}" + ("" if opened else " " + cowork.WEB_UNOPENED))
         if len(lines) >= MAX_FINDINGS:
             break
     summary = _line(out.summary, SUMMARY_CAP)
