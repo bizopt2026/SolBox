@@ -80,8 +80,11 @@ def _blank(db, code):
         db.add(n)
         db.commit()
         return n
+    from app.models import BM, CustomerNeed
+
     obj = {"strategy": lambda: Strategy(title="s"), "initiative": lambda: Initiative(title="i"), "solution": lambda: Solution(name="x"),
-           "partner": lambda: Partner(name="p"), "opportunity": lambda: Opportunity(name="o", customer=Customer(name="c"))}[code]()
+           "partner": lambda: Partner(name="p"), "opportunity": lambda: Opportunity(name="o", customer=Customer(name="c")),
+           "customer_need": lambda: CustomerNeed(content="n"), "customer": lambda: Customer(name="c"), "bm": lambda: BM(name="b")}[code]()
     db.add(obj)
     db.commit()
     return obj

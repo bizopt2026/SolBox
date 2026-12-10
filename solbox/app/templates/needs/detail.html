@@ -27,6 +27,7 @@
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% include "_workspace_changes.html" %}{# 상태·영업기회 이력 (2026-12-02, history.change_rows) #}
+    {% set cw_code, cw_obj = "customer_need", need %}{% include "cowork/_entry.html" %}
     {{ meta_card(meta) }}
   </aside>
 </div>

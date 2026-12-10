@@ -1,4 +1,4 @@
-"""지식 사본이 없는 대화 대상의 글 (AI 대화 넓히기 2026-12-10): 리서치 보고서 안의 제안·동향 한 줄, 입찰 공고(`bid_text`).
+"""지식 사본이 없는 대화 대상의 글 (AI 대화 넓히기 2026-12-10): 리서치 보고서 안의 제안·동향 한 줄, 입찰 공고(`bid_text`), 고객 니즈(`need_text`).
 
 대화는 `AIThread(target_type="research_report", target_id=보고서 번호, target_item="suggestion:3")` 이다. 보고서는 고치지 않으므로
 고침 표시가 없고(`basis_rev` 는 ""), 받을 수 있는 제안은 솔루션 후보 등록(`register`)과 웹 질문뿐이다."""
@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import ontology
 from app.labels import RESEARCH_AREAS
-from app.models import BidNotice, ResearchReport, Solution
+from app.models import BidNotice, CustomerNeed, Opportunity, ResearchReport, Solution
 
 SOURCE_LABELS = {"suggestion": "제안", "trend": "동향"}
 
@@ -138,3 +138,70 @@ def bid_facts(notice: BidNotice) -> list[tuple[str, str]]:
 
     return [("공고명", notice.title or ""), ("기관", notice.agency or ""), ("추정가격", bids.eok(notice.est_price)),
             ("마감", _when(notice.closes_at)), ("차수", notice.ord or "")]
+
+
+# ---- 고객 니즈 (AI 대화 넓히기 2026-12-10 Task 10): 지식 사본이 없어 전용 글을 만든다 ----
+
+NEED_SOURCE_CAP = 300  # 나온 활동 기록 요지 글자 수
+
+
+def _np(key: str) -> str:
+    return ontology.prop("customer_need", key)
+
+
+def need_name(need: CustomerNeed) -> str:
+    from app import ui
+
+    return ui.first_line(need.content, 60) or "(내용 없음)"
+
+
+def _need_status_name(need: CustomerNeed) -> str:
+    from app import needs
+
+    code = needs.effective_status(need)
+    return ontology.NEED_STATUSES.get(code, code)
+
+
+def _need_opportunity(db: Session, need: CustomerNeed) -> Opportunity | None:
+    return db.get(Opportunity, need.opportunity_id) if need.opportunity_id is not None else None
+
+
+def _need_customer(need: CustomerNeed) -> str:
+    if need.customer is not None:
+        return need.customer.name
+    return f"{need.customer_name} (등록된 고객과 연결되지 않음)" if need.customer_name else ""
+
+
+def need_text(db: Session, need: CustomerNeed) -> str:
+    """AI가 읽는 고객 니즈 글: 내용·고객·분야·상태(`needs.effective_status` 이름)·메모·묶인 영업기회·나온 활동 기록 요지(300자)."""
+    from app import needs
+
+    opp = _need_opportunity(db, need)
+    lines = [f"# {ontology.label('customer_need')}: {need_name(need)}",
+             f"- {_np('content')}: {' '.join((need.content or '').split()) or '(없음)'}",
+             f"- {_np('customer')}: {_need_customer(need) or '(없음)'}",
+             f"- {_np('field')}: {need.field.name if need.field else '(없음)'}",
+             f"- {_np('status')}: {_need_status_name(need)}",
+             f"- {_np('memo')}: {(need.memo or '').strip() or '(없음)'}",
+             f"- {_np('opportunity')}: {opp.name if opp is not None else '(묶이지 않음)'}",
+             f"- {_np('activity')}: {needs.source_label(need)}"]
+    a = need.activity
+    if a is not None:
+        gist = " ".join((a.summary_md or a.raw_text or "").split())
+        if gist:
+            cut = gist[:NEED_SOURCE_CAP] + ("…" if len(gist) > NEED_SOURCE_CAP else "")
+            lines.append(f"\n## 나온 활동 기록 요지\n{cut}")
+    return "\n".join(lines)
+
+
+def need_record_text(db: Session, mirror, need: CustomerNeed) -> str:
+    return need_text(db, need)
+
+
+def need_facts(need: CustomerNeed) -> list[tuple[str, str]]:
+    from app import needs
+
+    db = object_session(need)
+    opp = _need_opportunity(db, need) if db is not None else None
+    return [(_np("customer"), _need_customer(need)), (_np("status"), _need_status_name(need)), (_np("field"), need.field.name if need.field else ""),
+            (_np("opportunity"), opp.name if opp is not None else ""), (_np("activity"), needs.source_label(need))]

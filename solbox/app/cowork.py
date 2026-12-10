@@ -13,7 +13,7 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from app import cowork_items, ontology, workspaces
-from app.models import AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
+from app.models import BM, AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Customer, CustomerNeed, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
 TITLE_MAX = 40
@@ -28,8 +28,10 @@ FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
-                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표"}
-REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
+                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표",
+                     "industry": "업종", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조"}
+REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage", "industry", "target_customers", "revenue_model")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
+TARGET_REPLACE_KINDS = {("customer_need", "status")}  # 대상에 따라 바꾸기인 종류 (과제 상태는 "지금 값"을 싣지 않는다)
 REGISTER_KIND = "register"  # 리서치 항목을 솔루션 후보로 등록 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
 REGISTER_SUMMARY_MAX = 300
 
@@ -131,6 +133,21 @@ def _opportunity_facts(o: Opportunity) -> list[tuple[str, str]]:
             (ontology.prop("opportunity", "next_step"), step)]
 
 
+def _customer_facts(c: Customer) -> list[tuple[str, str]]:
+    return [(ontology.prop("customer", "industry"), (c.industry or "").strip()),
+            (ontology.prop("customer", "contact"), (c.contact or "").strip().split("\n")[0]),
+            (ontology.prop("customer", "memo"), (c.memo or "").strip().split("\n")[0]),
+            (ontology.prop("customer", "opportunities"), f"{len(c.opportunities)}개" if c.opportunities else "")]
+
+
+def _bm_facts(b: BM) -> list[tuple[str, str]]:
+    return [(ontology.prop("bm", "kind"), ontology.BM_KINDS.get(b.kind, b.kind or "")),
+            (ontology.prop("bm", "summary"), (b.summary or "").strip()),
+            (ontology.prop("bm", "target_customers"), (b.target_customers or "").strip()),
+            (ontology.prop("bm", "revenue_model"), (b.revenue_model or "").strip()),
+            (ontology.prop("bm", "memo"), (b.memo or "").strip().split("\n")[0])]
+
+
 def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef:
     return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts)
 
@@ -139,6 +156,8 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef
 # `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
 # 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 솔루션 후보 등록(`register`)만 받는다.
 # 입찰 공고는 공고 줄을 고치지 않는다: `memo`·`star` 는 [반영]을 누른 사람 본인의 별표·메모(`BidNoticeMark`)에 쓴다 (AI 맥락에는 넣지 않는다).
+# 고객 니즈의 `status` 는 사람이 고르는 상태(`needs.STORED_STATUSES`)만 받고, 영업기회에 묶인 동안은 받지 않는다 (보이는 상태가 "영업기회로").
+# `memo` 는 어느 대상이든 메모 끝에 한 줄을 덧붙이고, 나머지 칸은 통째로 바꾼다 (`REPLACE_KINDS`·`TARGET_REPLACE_KINDS`).
 WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
@@ -150,6 +169,10 @@ TARGETS: dict[str, TargetDef] = {
                                  record_text=cowork_items.record_text, kinds=(REGISTER_KIND, WEB_KIND), facts=cowork_items.facts),
     "bid_notice": TargetDef(code="bid_notice", load=_by_id(BidNotice), name=target_name, detail_url=_detail("bid_notice"),
                             record_text=cowork_items.bid_record_text, kinds=("memo", "star", WEB_KIND), facts=cowork_items.bid_facts),
+    "customer_need": TargetDef(code="customer_need", load=_by_id(CustomerNeed), name=cowork_items.need_name, detail_url=_detail("customer_need"),
+                               record_text=cowork_items.need_record_text, kinds=("status", "memo", "field", WEB_KIND), facts=cowork_items.need_facts),
+    "customer": _record_target("customer", Customer, ("memo", "industry", WEB_KIND), _customer_facts),
+    "bm": _record_target("bm", BM, ("memo", "summary", "target_customers", "revenue_model", WEB_KIND), _bm_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
 
@@ -466,7 +489,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         if kind == REGISTER_KIND and not _registrable(current):
             continue
         due = _day(item.get("due"))
-        if kind == "status" and value not in ontology.INITIATIVE_STATUSES:
+        if kind == "status" and not _status_ok(code, current, value):
             continue
         if kind == "due":
             value = _day(value) or ""
@@ -483,7 +506,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         long_enough = len(ev) >= MIN_EVIDENCE
         verified = kind != WEB_KIND and long_enough and ev in src
         entry = {"id": len(out) + 1, "kind": kind, "value": value, "due": due if kind == "next_step" else None}
-        if kind in REPLACE_KINDS:
+        if kind in REPLACE_KINDS or (code, kind) in TARGET_REPLACE_KINDS:
             entry["before"] = _before(current, kind)
         if kind == REGISTER_KIND:
             entry["value"] = value[:research_name_max()]
@@ -492,6 +515,21 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
                     "evidence": evidence, "verified": verified, "from_chat": not verified and long_enough and ev in said,
                     "basis_rev": basis_rev, "state": "pending", "decided_by": None, "decided_at": None})
     return out[:5]
+
+
+def status_codes(code: str) -> dict[str, str]:
+    """대상이 받는 `status` 값 (코드 → 이름): 고객 니즈는 사람이 고르는 니즈 상태, 그 밖(과제)은 과제 상태."""
+    from app import needs
+
+    if code == "customer_need":
+        return {c: ontology.NEED_STATUSES[c] for c in needs.STORED_STATUSES}
+    return dict(ontology.INITIATIVE_STATUSES)
+
+
+def _status_ok(code: str, target, value: str) -> bool:
+    if value not in status_codes(code):
+        return False
+    return not (isinstance(target, CustomerNeed) and target.opportunity_id is not None)  # 묶인 니즈의 상태는 영업기회를 풀 때만 바뀐다
 
 
 def _registrable(target) -> bool:
@@ -524,6 +562,10 @@ def _before(target, kind: str) -> str:
         return target.field.name if getattr(target, "field", None) else ""
     if kind == "stage":
         return ontology.STAGES.get(target.stage, target.stage or "")
+    if kind == "status" and isinstance(target, CustomerNeed):
+        from app import needs
+
+        return ontology.NEED_STATUSES.get(needs.effective_status(target), "")
     return (getattr(target, kind, "") or "").strip()
 
 
@@ -544,8 +586,16 @@ def _same_as_now(target, kind: str, value: str, due: str | None) -> bool:
         return bool(target.field) and target.field.name == value
     if isinstance(target, Solution) and kind == "stage":
         return target.stage == value
-    if kind == "status":
-        return getattr(target, "status", None) == value
+    if isinstance(target, CustomerNeed) and kind == "status":
+        from app import needs
+
+        return needs.effective_status(target) == value
+    if isinstance(target, CustomerNeed) and kind == "field":
+        return bool(target.field) and target.field.name == value
+    if isinstance(target, (Customer, BM)) and kind in ("industry", "summary", "target_customers", "revenue_model"):
+        return (getattr(target, kind, "") or "").strip() == value
+    if isinstance(target, Initiative) and kind == "status":
+        return target.status == value
     if kind == "due":
         return bool(getattr(target, "due", None)) and target.due.isoformat() == value
     if kind == "next_step":
@@ -566,12 +616,12 @@ def supersede(db: Session, thread: AIThread) -> None:
 def suggestion_text(s: dict) -> str:
     v = s.get("value", "")
     if s.get("kind") == "status":
-        v = ontology.INITIATIVE_STATUSES.get(v, v)
+        v = ontology.INITIATIVE_STATUSES.get(v) or ontology.NEED_STATUSES.get(v, v)  # 두 목록의 코드는 겹치지 않는다
     if s.get("kind") == "stage":
         v = ontology.STAGES.get(v, v)
     if s.get("kind") == "next_step" and s.get("due"):
         v = f"{v} ({s['due']})"
-    if s.get("kind") in REPLACE_KINDS:
+    if "before" in s:  # 바꾸기 종류 (`REPLACE_KINDS`·`TARGET_REPLACE_KINDS`)
         v = f"{s.get('before') or '(비어 있음)'} → {v}"
     return f"{SUGGESTION_LABELS.get(s.get('kind'), s.get('kind'))}: {v}"
 
@@ -601,6 +651,36 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
         if value not in ontology.STAGES:
             raise SuggestionError(kind)
         target.stage = value  # 단계 이력(SolutionChange)은 flush 처리기가 남긴다
+    else:
+        raise SuggestionError(kind)
+
+
+def _apply_need(db: Session, need: CustomerNeed, kind: str, value: str) -> None:
+    """고객 니즈: `status` 는 화면의 니즈 고치기처럼 저장 상태만 바꾼다 (상태 이력은 guards 의 flush 처리기가 남긴다).
+    영업기회에 묶인 니즈는 상태를 바꾸지 않는다 (니즈 고치기 화면도 묶인 동안 상태 칸이 없다)."""
+    from app import needs
+
+    if kind == "status":
+        if value not in needs.STORED_STATUSES or need.opportunity_id is not None:
+            raise SuggestionError(kind)
+        need.status = value
+    elif kind == "memo":
+        need.memo = _add_line(need.memo, value)
+    elif kind == "field":
+        found = _active_field(need, value)
+        if found is None:
+            raise SuggestionError(kind)
+        need.field_id = found.id
+    else:
+        raise SuggestionError(kind)
+
+
+def _apply_text(target, kind: str, value: str, replace_kinds: tuple[str, ...]) -> None:
+    """고객·사업 모델: `memo` 는 끝에 한 줄, 나머지는 통째로 바꾼다."""
+    if kind == "memo":
+        target.memo = _add_line(target.memo, value)
+    elif kind in replace_kinds:
+        setattr(target, kind, value)
     else:
         raise SuggestionError(kind)
 
@@ -650,6 +730,12 @@ def apply(db: Session, target, s: dict, user: User | None = None) -> None:
         _apply_solution(db, target, kind, value)
     elif isinstance(target, BidNotice):
         _apply_bid(db, target, kind, value, user)
+    elif isinstance(target, CustomerNeed):
+        _apply_need(db, target, kind, value)
+    elif isinstance(target, Customer):
+        _apply_text(target, kind, value, ("industry",))
+    elif isinstance(target, BM):
+        _apply_text(target, kind, value, ("summary", "target_customers", "revenue_model"))
     else:
         raise SuggestionError(kind)
 
