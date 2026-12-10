@@ -472,8 +472,27 @@ def start_apply(app, who: str) -> bool:
 
 # ---------- 다시 시작 ----------
 
+_SERVER = None  # `python -m app` 이 띄운 uvicorn.Server (register_server). 없으면 신호로 멈춘다.
+
+
+def register_server(server) -> None:
+    """다시 시작할 때 멈출 uvicorn 서버를 알려 둔다 (`app/__main__.py`)."""
+    global _SERVER
+    _SERVER = server
+
+
 def request_shutdown() -> None:
-    """uvicorn 의 얌전한 종료를 부른다 (SIGINT: 새 요청을 끊고, 진행 중 요청을 마치고, `lifespan` 의 정리(작업자·스케줄러·로그 닫기)를 한 뒤 끝난다)."""
+    """uvicorn 의 얌전한 종료를 부른다 (새 요청을 끊고, 진행 중 요청을 마치고, `lifespan` 의 정리(작업자·스케줄러·로그 닫기)를 한 뒤 끝난다).
+
+    등록된 서버가 있으면 종료 표시(`should_exit`)를 직접 세운다: uvicorn 의 주 루프가 0.1초마다 이 표시를 본다.
+    Windows 에서는 다른 스레드의 `raise_signal(SIGINT)` 로는 서버가 멈추지 않아 매번 20초 뒤 강제 종료됐다 (2026-11-24~12-09 app.log).
+    등록된 서버가 없을 때(다른 방법으로 띄운 경우)만 예전처럼 SIGINT 를 보낸다.
+    """
+    server = _SERVER
+    if server is not None:
+        log.info("시스템 업데이트: 서버에 종료를 요청했어요")
+        server.should_exit = True
+        return
     signal.raise_signal(signal.SIGINT)
 
 

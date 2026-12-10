@@ -453,6 +453,8 @@ def create_app(settings: Settings) -> FastAPI:
         try:
             yield
         finally:
+            # 요청 처리를 마치고 정리에 들어왔다는 표시 (다시 시작이 멈추면 어디까지 왔는지 app.log 로 본다)
+            logger.info("서버 종료: 요청 처리를 마치고 작업자·스케줄러를 정리해요")
             scheduler.stop(app)
             stop_workers(app)
             logger.removeHandler(handler)
