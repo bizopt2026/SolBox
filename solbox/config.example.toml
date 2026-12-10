@@ -44,6 +44,10 @@ scheduler_enabled = true
 # 백업을 보관할 일수 (가장 최근 백업 하나는 이보다 오래돼도 남긴다)
 backup_keep_days = 14
 
+# 본부 영업기회 자동 가져오기: SAP 받기 작업(scripts/sap_sync.ps1, 매주 목요일)이 엑셀을 놓는 폴더.
+# 서버가 1분마다 이 폴더를 보고 새 엑셀을 가져와요. 생략하면 data_dir 안의 dept_inbox 폴더. 상대 경로는 이 설정 파일이 있는 폴더 기준이다.
+# dept_inbox_dir = "C:/solbox/data/dept_inbox"
+
 # 제안서 PPT 모든 장에 깔 배경 그림 파일 (선택, 기본은 없음). 회사가 따로 마련한, 로고가 없는 16:9 그림(가로 2000px 이상 권장, jpg·png)일 때만 적는다.
 # 보통은 적지 않는다: 적지 않거나 파일이 없으면 그림 없이 옅은 회색 바탕으로 만든다 (이것이 기본 모양이다). 상대 경로는 이 설정 파일이 있는 폴더 기준이다. 그림 파일은 저장소에 올리지 않는다.
 # deck_background = "C:/solbox/deck-background.jpg"

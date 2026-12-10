@@ -172,10 +172,17 @@ def _run_bids(app, now: datetime) -> bool:
     return True
 
 
+def _run_dept_inbox(app, now: datetime) -> bool:
+    """본부 영업기회 자동 가져오기 (2026-12-10): 받은 편지함 폴더에 새 SAP 엑셀이 있으면 가져온다 (점검마다, 파일이 없으면 폴더만 본다)."""
+    from app import dept_inbox
+
+    return dept_inbox.run(app, now) is not None
+
+
 def tick(app, now: datetime) -> list[str]:
     """한 번 점검해 한 일을 돌려준다. 어떤 예외도 밖으로 내보내지 않는다."""
     done: list[str] = []
-    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids)):
+    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids), ("dept_inbox", _run_dept_inbox)):
         try:
             if step(app, now):
                 done.append(name)

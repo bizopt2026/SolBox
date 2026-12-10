@@ -1,0 +1,60 @@
+﻿# 본부 영업기회 SAP 받기 작업(scripts\sap_sync.ps1)을 작업 스케줄러에 등록한다 (기본: 매주 목요일 14:35).
+# SAP GUI 스크립팅은 로그온한 바탕화면이 있어야 하므로 "로그온했을 때만 실행" 으로 등록한다: 그 시각에 이 계정이 로그온해 있어야 하고,
+# 놓쳤으면 로그온한 뒤 곧 돈다(-StartWhenAvailable). SAP GUI 가 설치되고 스크립팅이 켜진 PC·계정에서 실행한다.
+# 솔박스 서버와 다른 PC 라면 -InboxDir 에 서버가 보는 공유 폴더(config.toml 의 dept_inbox_dir)를 준다.
+# 영업기회 파이프라인 앱의 "SalesPipeline-SapSync" 작업(목요일 14:05)과 같은 SAP 창을 쓰므로 시각을 겹치지 않게 했다.
+# 다시 실행하면 고쳐 등록한다. 지우기: -Remove. 지금 한 번 돌리기: -RunNow
+# 주의: Linux에서 작성되어 실행 검증이 되지 않았습니다. 처음 실행할 때 내용을 확인하세요.
+param(
+    [switch]$Remove,
+    [switch]$RunNow,
+    [ValidateSet("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")][string]$Day = "Thursday",
+    [ValidatePattern('^\d{1,2}:\d{2}$')][string]$At = "14:35",
+    [string]$InboxDir = "",
+    [string]$ConfigPath = "",
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$TaskName = "SolutionBox-SapSync"
+)
+$ErrorActionPreference = "Stop"
+
+if ($Remove) {
+    if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
+        Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Stop
+        Write-Host "작업 '$TaskName' 을 삭제했습니다."
+    } else {
+        Write-Host "작업 '$TaskName' 이 등록되어 있지 않습니다. 할 일이 없습니다."
+    }
+    return
+}
+
+$repo = Split-Path -Parent $PSScriptRoot
+$script = Join-Path $PSScriptRoot "sap_sync.ps1"
+if (-not (Test-Path $script)) { throw "sap_sync.ps1 을 찾을 수 없습니다: $script" }
+$cfg = if ($ConfigPath) { $ConfigPath } else { Join-Path $repo "sap-config.ini" }
+if (-not (Test-Path $cfg)) {
+    Write-Host "SAP 접속 설정 파일이 없습니다: $cfg" -ForegroundColor Yellow
+    Write-Host "scripts\sap-config.sample.ini 를 그 위치로 복사해 CONN·USERID·PASSWD 를 채우세요 (메모장에서 인코딩 'UTF-16 LE' 그대로 저장)." -ForegroundColor Yellow
+    Write-Host "영업기회 파이프라인 앱의 tools\sap-config.ini 를 그대로 복사해도 됩니다." -ForegroundColor Yellow
+    exit 1
+}
+
+$arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+if ($InboxDir) { $arg += " -InboxDir `"$InboxDir`"" }
+if ($ConfigPath) { $arg += " -ConfigPath `"$ConfigPath`"" }
+$user = "$env:USERDOMAIN\$env:USERNAME"
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg -WorkingDirectory $repo
+$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Day -At $At
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 20) -MultipleInstances IgnoreNew
+$principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+try {
+    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
+        -Description "매주 SAP 영업기회(ZPSE0001)를 받아 솔박스 받는 폴더에 놓는다 (솔박스가 가져온다)" -Force -ErrorAction Stop | Out-Null
+} catch {
+    Write-Host "작업을 등록하지 못했습니다: $($_.Exception.Message)" -ForegroundColor Red
+    exit 1
+}
+Write-Host "작업 '$TaskName' 을 등록했습니다: 매주 $Day $At, $user 계정이 로그온해 있을 때."
+if ($RunNow) {
+    Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    Write-Host "지금 한 번 시작했습니다. 결과는 솔박스 › 본부 영업기회 › 가져오기 화면의 '자동 가져오기' 에 보입니다."
+}
