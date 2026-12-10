@@ -58,44 +58,63 @@ def model_of(kind: str):
     return KINDS[kind]
 
 
-def link_counts(db: Session, kind: str, obj) -> list[tuple[str, str, int]]:
-    """기록 하나에 이어진 것의 (이름, 관계 번호, 건수) 목록 (옮겨지는 연결 전부)."""
-    i = obj.id
-
-    def n(stmt) -> int:
-        return db.scalar(stmt) or 0
-
-    def cnt(model, *where) -> int:
-        return n(select(func.count()).select_from(model).where(*where))
-
-    files = n(select(func.count()).select_from(IntakeFile).where(IntakeFile.target_type == kind, IntakeFile.target_id == i))
+def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
+    """옮겨지는 연결 전부: (보이는 이름, 관계 번호, 기록 번호가 든 열, 더 거를 조건). 건수는 이 열을 기록 번호로 묶어 센다."""
+    files = ("올린 파일의 대상 표시", "R21", IntakeFile.target_id, (IntakeFile.target_type == kind,))
     if kind == "partner":
         return [
-            ("솔루션 (파트너 칸)", "R1", cnt(Solution, Solution.partner_id == i)),
-            ("활동 기록", "R7", n(select(func.count()).select_from(activity_partners).where(activity_partners.c.partner_id == i))),
-            ("같은 회사 고객", "R25", 1 if obj.customer_id is not None else 0),
-            ("과제", "R43", n(select(func.count()).select_from(initiative_partners).where(initiative_partners.c.partner_id == i))),
-            ("담당자", "R51", cnt(Contact, Contact.partner_id == i)),
-            ("올린 파일의 대상 표시", "R21", files),
+            ("솔루션 (파트너 칸)", "R1", Solution.partner_id, ()),
+            ("활동 기록", "R7", activity_partners.c.partner_id, ()),
+            ("같은 회사 고객", "R25", Partner.id, (Partner.customer_id.is_not(None),)),
+            ("과제", "R43", initiative_partners.c.partner_id, ()),
+            ("담당자", "R51", Contact.partner_id, ()),
+            files,
         ]
     return [
-        ("프로젝트", "R2", cnt(Project, Project.customer_id == i)),
-        ("영업기회", "R27", cnt(Opportunity, Opportunity.customer_id == i)),
-        ("본부 영업기회", "R58", cnt(DeptOpportunity, DeptOpportunity.customer_id == i)),
-        ("제안 건", "R12", cnt(Proposal, Proposal.customer_id == i)),
-        ("다수 고객 제안에 붙인 고객", "R34", n(select(func.count()).select_from(proposal_customers).where(proposal_customers.c.customer_id == i))),
-        ("활동 기록", "R5", n(select(func.count()).select_from(activity_customers).where(activity_customers.c.customer_id == i))),
-        ("고객 니즈", "R10", cnt(CustomerNeed, CustomerNeed.customer_id == i)),
-        ("같은 회사 파트너", "R25", cnt(Partner, Partner.customer_id == i)),
-        ("업무 보고 계획 항목", "R38", cnt(ReportPlanItem, ReportPlanItem.customer_id == i)),
-        ("과제", "R44", n(select(func.count()).select_from(initiative_customers).where(initiative_customers.c.customer_id == i))),
-        ("담당자", "R50", cnt(Contact, Contact.customer_id == i)),
-        ("올린 파일의 대상 표시", "R21", files),
+        ("프로젝트", "R2", Project.customer_id, ()),
+        ("영업기회", "R27", Opportunity.customer_id, ()),
+        ("본부 영업기회", "R58", DeptOpportunity.customer_id, ()),
+        ("제안 건", "R12", Proposal.customer_id, ()),
+        ("다수 고객 제안에 붙인 고객", "R34", proposal_customers.c.customer_id, ()),
+        ("활동 기록", "R5", activity_customers.c.customer_id, ()),
+        ("고객 니즈", "R10", CustomerNeed.customer_id, ()),
+        ("같은 회사 파트너", "R25", Partner.customer_id, ()),
+        ("업무 보고 계획 항목", "R38", ReportPlanItem.customer_id, ()),
+        ("과제", "R44", initiative_customers.c.customer_id, ()),
+        ("담당자", "R50", Contact.customer_id, ()),
+        files,
     ]
+
+
+ID_CHUNK = 500  # SQLite 한 질의의 자리 표시 수 한도(옛 판 999) 안에서 번호를 나눠 묻는다
+
+
+def link_counts_many(db: Session, kind: str, ids) -> dict[int, list[tuple[str, str, int]]]:
+    """여러 기록의 (이름, 관계 번호, 건수) 목록을 한꺼번에: 관계마다 질의 하나(번호를 묶어 센다), 기록 수와 상관없다.
+    중복 정리 화면이 후보 쌍마다 따로 세느라 화면 한 번에 질의가 수만 번이었다 (속도 개선 2026-12-10)."""
+    ids = sorted({int(i) for i in ids})
+    specs = _link_specs(kind)
+    counts: list[dict[int, int]] = [{} for _ in specs]
+    for start in range(0, len(ids), ID_CHUNK):
+        chunk = ids[start:start + ID_CHUNK]
+        for k, (_label, _rel, col, where) in enumerate(specs):
+            for i, n in db.execute(select(col, func.count()).where(col.in_(chunk), *where).group_by(col)):
+                counts[k][i] = n
+    return {i: [(label, rel, counts[k].get(i, 0)) for k, (label, rel, _c, _w) in enumerate(specs)] for i in ids}
+
+
+def link_counts(db: Session, kind: str, obj) -> list[tuple[str, str, int]]:
+    """기록 하나에 이어진 것의 (이름, 관계 번호, 건수) 목록 (옮겨지는 연결 전부)."""
+    return link_counts_many(db, kind, [obj.id])[obj.id]
 
 
 def total_links(db: Session, kind: str, obj) -> int:
     return sum(c for _l, _r, c in link_counts(db, kind, obj))
+
+
+def total_links_many(db: Session, kind: str, ids) -> dict[int, int]:
+    """여러 기록의 연결 건수 합 {번호: 합}."""
+    return {i: sum(c for _l, _r, c in rows) for i, rows in link_counts_many(db, kind, ids).items()}
 
 
 def default_keep(db: Session, kind: str, a, b):
