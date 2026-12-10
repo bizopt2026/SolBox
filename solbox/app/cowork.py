@@ -10,10 +10,10 @@ from datetime import date, datetime
 from urllib.parse import quote
 
 from sqlalchemy import delete, event, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app import ontology, workspaces
-from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, Solution, Strategy, User
+from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
 TITLE_MAX = 40
@@ -26,7 +26,10 @@ BUSY = "AI가 이 대화에 답하는 중이에요. 답이 끝나면 이어서 �
 NOT_FOUND_EVIDENCE = "원문에서 근거를 찾지 못했어요"
 FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
-SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄"}
+SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
+                     "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
+                     "tags": "태그", "field": "분야", "stage": "단계"}
+REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
 
 
 # ---- 대상 정의 한 곳 (AI 대화 넓히기 2026-12-10): 대상을 더할 때는 여기에 한 줄 ----
@@ -117,12 +120,12 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts) -> TargetDef
     return TargetDef(code=code, load=_by_id(model), name=target_name, detail_url=_detail(code), record_text=_mirror_text, kinds=kinds, facts=facts)
 
 
-# 받을 수 있는 제안 종류: 사업 방향은 제안 없음(합의 내용은 사람만 고친다), 솔루션은 메모 칸이 없어 제안 없음
+# 받을 수 있는 제안 종류: 사업 방향은 제안 없음(합의 내용은 사람만 고친다)
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (), _strategy_facts),
     "initiative": _record_target("initiative", Initiative, ("status", "due", "progress"), _initiative_facts),
-    "solution": _record_target("solution", Solution, (), _solution_facts),
-    "partner": _record_target("partner", Partner, ("memo",), _partner_facts),
+    "solution": _record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage"), _solution_facts),
+    "partner": _record_target("partner", Partner, ("memo", "description"), _partner_facts),
     "opportunity": _record_target("opportunity", Opportunity, ("next_step",), _opportunity_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
@@ -312,19 +315,60 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
             value = _day(value) or ""
             if not value:
                 continue
+        if kind == "stage" and value not in ontology.STAGES:
+            continue
+        if kind == "field" and _active_field(current, value) is None:
+            continue
         if current is not None and _same_as_now(current, kind, value, due):
             continue
         evidence = " ".join(str(item.get("evidence") or "").split())[:300]
         ev = _norm(evidence)
         long_enough = len(ev) >= MIN_EVIDENCE
         verified = long_enough and ev in src
-        out.append({"id": len(out) + 1, "kind": kind, "value": value, "due": due if kind == "next_step" else None,
+        entry = {"id": len(out) + 1, "kind": kind, "value": value, "due": due if kind == "next_step" else None}
+        if kind in REPLACE_KINDS:
+            entry["before"] = _before(current, kind)
+        out.append({**entry,
                     "evidence": evidence, "verified": verified, "from_chat": not verified and long_enough and ev in said,
                     "basis_rev": basis_rev, "state": "pending", "decided_by": None, "decided_at": None})
     return out[:5]
 
 
+def _active_field(target, name: str):
+    """쓰는 중인 분야 가운데 이름이 정확히 하나 맞는 것 (없거나 여럿이면 None)."""
+    db = object_session(target) if target is not None else None
+    if db is None:
+        return None
+    rows = db.scalars(select(SolutionField).where(SolutionField.active.is_(True), SolutionField.name == name)).all()
+    return rows[0] if len(rows) == 1 else None
+
+
+def _before(target, kind: str) -> str:
+    """바꾸기 종류의 지금 값 (사람이 읽는 글)."""
+    if target is None:
+        return ""
+    if kind == "field":
+        return target.field.name if getattr(target, "field", None) else ""
+    if kind == "stage":
+        return ontology.STAGES.get(target.stage, target.stage or "")
+    return (getattr(target, kind, "") or "").strip()
+
+
+def _tags_of(text: str) -> list[str]:
+    return [x.strip() for x in (text or "").split(",") if x.strip()]
+
+
 def _same_as_now(target, kind: str, value: str, due: str | None) -> bool:
+    if isinstance(target, (Solution, Partner)) and kind in ("summary", "usage_direction", "applicable_types", "description"):
+        now = (getattr(target, kind, "") or "").strip()
+        return value in now.split("\n") if kind == "description" else now == value
+    if isinstance(target, Solution) and kind == "tags":
+        have = _tags_of(target.tags)
+        return all(x in have for x in _tags_of(value))
+    if isinstance(target, Solution) and kind == "field":
+        return bool(target.field) and target.field.name == value
+    if isinstance(target, Solution) and kind == "stage":
+        return target.stage == value
     if kind == "status":
         return getattr(target, "status", None) == value
     if kind == "due":
@@ -348,8 +392,12 @@ def suggestion_text(s: dict) -> str:
     v = s.get("value", "")
     if s.get("kind") == "status":
         v = ontology.INITIATIVE_STATUSES.get(v, v)
+    if s.get("kind") == "stage":
+        v = ontology.STAGES.get(v, v)
     if s.get("kind") == "next_step" and s.get("due"):
         v = f"{v} ({s['due']})"
+    if s.get("kind") in REPLACE_KINDS:
+        v = f"{s.get('before') or '(비어 있음)'} → {v}"
     return f"{SUGGESTION_LABELS.get(s.get('kind'), s.get('kind'))}: {v}"
 
 
@@ -357,7 +405,32 @@ class SuggestionError(Exception):
     pass
 
 
-def apply(db: Session, target, s: dict) -> None:
+def _add_line(old: str | None, value: str) -> str:
+    return f"{old}\n{value}" if (old or "").strip() else value
+
+
+def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> None:
+    if kind in ("summary", "usage_direction", "applicable_types"):
+        setattr(target, kind, value)
+    elif kind == "description":
+        target.description = _add_line(target.description, value)
+    elif kind == "tags":
+        have = _tags_of(target.tags)
+        target.tags = ", ".join(have + [x for x in dict.fromkeys(_tags_of(value)) if x not in have])
+    elif kind == "field":
+        found = _active_field(target, value)
+        if found is None:
+            raise SuggestionError(kind)
+        target.field_id = found.id
+    elif kind == "stage":
+        if value not in ontology.STAGES:
+            raise SuggestionError(kind)
+        target.stage = value  # 단계 이력(SolutionChange)은 flush 처리기가 남긴다
+    else:
+        raise SuggestionError(kind)
+
+
+def apply(db: Session, target, s: dict, user: User | None = None) -> None:
     """제안 하나를 대상에 반영한다 (커밋하지 않는다). 칸 이력은 guards 가 남긴다."""
     kind, value = s["kind"], s["value"]
     if isinstance(target, Initiative):
@@ -374,6 +447,10 @@ def apply(db: Session, target, s: dict) -> None:
         target.next_step_due = date.fromisoformat(s["due"]) if s.get("due") else None
     elif isinstance(target, Partner) and kind == "memo":
         target.memo = (f"{target.memo}\n{value}" if (target.memo or "").strip() else value)
+    elif isinstance(target, Partner) and kind == "description":
+        target.description = _add_line(target.description, value)
+    elif isinstance(target, Solution):
+        _apply_solution(db, target, kind, value)
     else:
         raise SuggestionError(kind)
 

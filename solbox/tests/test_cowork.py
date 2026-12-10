@@ -109,9 +109,9 @@ def test_opportunity_next_step_suggestion(user_client, db):
     assert o.next_step == "견적 보내기" and o.next_step_due.isoformat() == "2026-12-01"
 
 
-def test_strategy_and_solution_take_no_suggestions():
+def test_strategy_takes_no_suggestions():
     assert cowork.clean_suggestions([{"kind": "status", "value": "doing"}], "strategy", "") == []
-    assert cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "solution", "") == []
+    assert cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "solution", "") == []  # 솔루션에는 memo 종류가 없다
     assert len(cowork.clean_suggestions([{"kind": "memo", "value": "x"}], "partner", "")) == 1
 
 

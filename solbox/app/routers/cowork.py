@@ -184,7 +184,7 @@ def apply_suggestion(
         return notices.redirect(url, "cowork_stale")
     db.info["change_source"], db.info["change_evidence"] = "ai", s.get("evidence", "")
     try:
-        cowork.apply(db, obj, s)
+        cowork.apply(db, obj, s, user=user)
     except cowork.SuggestionError:
         db.rollback()
         return notices.redirect(url, "cowork_not_applicable")

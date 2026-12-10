@@ -44,11 +44,23 @@ def split_answer(text: str) -> tuple[str, list]:
     return head.strip(), raw if isinstance(raw, list) else []
 
 
+KIND_HELP = {
+    "summary": "한 줄 요약 전체를 새 글로 바꿉니다",
+    "description": "설명 끝에 덧붙일 한 줄 (기존 글은 그대로)",
+    "usage_direction": "활용 방향 전체를 새 글로 바꿉니다",
+    "applicable_types": "적용 유형 전체를 새 글로 바꿉니다",
+    "tags": "더할 태그 (쉼표로 여러 개 가능, 이미 있는 태그는 건너뜀)",
+    "field": "솔루션 분야 이름 (쓰는 중인 분야 이름과 정확히 같아야 함)",
+    "stage": "발굴 단계 코드 " + ", ".join(f"`{c}`({n})" for c, n in ontology.STAGES.items()),
+    "memo": "메모 끝에 덧붙일 한 줄",
+}
+
+
 def _kinds_text(code: str) -> str:
     kinds = cowork.TARGETS[code].kinds if code in cowork.TARGETS else ()
     if not kinds:
         return "없음 (이 기록에는 제안을 붙이지 말고 글로만 답하세요)"
-    return ", ".join(f"`{k}`({cowork.SUGGESTION_LABELS[k]})" for k in kinds)
+    return "\n" + "\n".join(f"   - `{k}`({cowork.SUGGESTION_LABELS[k]}): {KIND_HELP[k]}" if k in KIND_HELP else f"   - `{k}`({cowork.SUGGESTION_LABELS[k]})" for k in kinds)
 
 
 def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
