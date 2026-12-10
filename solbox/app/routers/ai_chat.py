@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 
-from app import cowork, ontology
+from app import cowork, cowork_items, ontology, research, ui
 from app.db import get_db
 from app.main import render
-from app.models import ResearchReport, Solution, User
+from app.models import AIJob, AIMessage, AIThread, ResearchReport, Solution, User
+from app.routers._common import paginate
 from app.security import require_user
 
 router = APIRouter(prefix="/ai")
@@ -41,6 +43,83 @@ def _open(request: Request, db: Session, user: User, code: str, target_id: int, 
     if obj is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return chat_page(request, db, user, code, obj, item=item)
+
+
+THREAD_TABS = (("mine", "내가 쓴 대화"), ("pending", "반영 대기 있음"))
+
+
+def _visible_targets(db: Session, threads: list[AIThread]) -> dict[int, object]:
+    """대화 번호 -> 그 대화의 대상 기록 (대상이 지워졌거나 리서치 항목이 없어졌으면 빠진다). 대상은 종류별로 한 번에 읽는다."""
+    out: dict[int, object] = {}
+    by_type: dict[str, list[AIThread]] = {}
+    for t in threads:
+        if t.target_type in cowork.TARGETS:
+            by_type.setdefault(t.target_type, []).append(t)
+    for code, group in by_type.items():
+        model = ontology.TYPES[code].model
+        found = {o.id: o for o in db.scalars(select(model).where(model.id.in_({t.target_id for t in group})))}
+        for t in group:
+            obj = found.get(t.target_id)
+            if obj is None:
+                continue
+            if code == "research_report":
+                if not research.item_key_ok(obj, t.target_item):
+                    continue
+                obj = cowork_items.ResearchItem(report=obj, key=t.target_item, data=research._item(obj, t.target_item)[1], id=obj.id)
+            elif t.target_item:
+                continue
+            out[t.id] = obj
+    return out
+
+
+def thread_rows(db: Session, user: User, q: str, kind: str):
+    """모아보기의 줄 전부 (대상이 남아 있는 대화만). 질의 수는 대화 수와 무관: 대화 한 번, 대상 종류별 한 번, 마지막 메시지·반영 대기·진행 중 한 번씩."""
+    stmt = select(AIThread).options(selectinload(AIThread.creator))
+    if kind in cowork.TARGETS:
+        stmt = stmt.where(AIThread.target_type == kind)
+    if q.strip():
+        stmt = stmt.where(AIThread.title.ilike(f"%{q.strip()}%"))
+    threads = list(db.scalars(stmt))
+    targets = _visible_targets(db, threads)
+    threads = [t for t in threads if t.id in targets]
+    ids = [t.id for t in threads]
+    last: dict[int, object] = {}
+    pending: dict[int, int] = {}
+    running: set[int] = set()
+    if ids:
+        last = dict(db.execute(select(AIMessage.thread_id, func.max(AIMessage.created_at)).where(AIMessage.thread_id.in_(ids)).group_by(AIMessage.thread_id)).all())
+        for tid, sugs in db.execute(select(AIMessage.thread_id, AIMessage.suggestions).where(
+                AIMessage.thread_id.in_(ids), AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):
+            pending[tid] = pending.get(tid, 0) + sum(1 for s in sugs or [] if s.get("state") == "pending")
+        running = set(db.scalars(select(AIThread.id).join(AIJob, AIJob.id == AIThread.active_job_id).where(AIThread.id.in_(ids), AIJob.status.in_(ontology.JOB_ACTIVE))))
+    return [{"thread": t, "target": targets[t.id], "last": last.get(t.id) or t.updated_at, "pending": pending.get(t.id, 0), "running": t.id in running,
+             "mine": t.created_by_id == user.id} for t in threads]
+
+
+@router.get("/threads")
+def thread_list(request: Request, q: str = "", tab: str = "", kind: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """모든 대상의 AI 대화를 모아 본다. 구분 탭 = 전체 / 내가 쓴 대화 / 반영 대기 있음, 걸러 보기 = 대상 종류, 정렬 = 최근 대화순·만든 순."""
+    tab = tab if tab in dict(THREAD_TABS) else ""
+    kind = kind if kind in cowork.TARGETS else ""
+    rows = thread_rows(db, user, q, kind)
+    kinds_all = {}
+    for r in rows:
+        kinds_all[r["thread"].target_type] = kinds_all.get(r["thread"].target_type, 0) + 1
+    tab_counts = {"mine": sum(1 for r in rows if r["mine"]), "pending": sum(1 for r in rows if r["pending"])}
+    tabs = ui.seg_tabs(request, "tab", THREAD_TABS, tab_counts, tab, len(rows))
+    if tab == "mine":
+        rows = [r for r in rows if r["mine"]]
+    elif tab == "pending":
+        rows = [r for r in rows if r["pending"]]
+    sort = ui.current_sort(request)
+    rows.sort(key=(lambda r: (r["thread"].created_at, r["thread"].id)) if sort == "created" else (lambda r: (r["last"], r["thread"].id)), reverse=True)
+    pg = paginate(rows, page)
+    kind_counts = {}
+    for r in rows:
+        kind_counts[r["thread"].target_type] = kind_counts.get(r["thread"].target_type, 0) + 1
+    kind_tabs = ui.seg_tabs(request, "kind", [(c, ontology.label(c)) for c in cowork.TARGETS if kinds_all.get(c) or c == kind], kind_counts, kind, len(rows))
+    return render(request, "cowork/list.html", pg=pg, q=q.strip(), tabs=tabs, kind_tabs=kind_tabs, searching=bool(q.strip() or tab or kind),
+                  target_name=lambda r: cowork.TARGETS[r["thread"].target_type].name(r["target"]), thread_url=lambda r: cowork.thread_home(r["thread"]))
 
 
 @router.get("/research_report/{report_id}/{item}")

@@ -978,6 +978,7 @@ NAV_ITEMS = (
     _type_nav_item("activity"),
     NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
     NavItem("ai/inbox", "AI 제안함", "today"),
+    NavItem("ai/threads", "AI 대화", "today"),  # 모든 대상의 AI 대화를 한곳에서 (2026-12-10)
     _type_nav_item("report"),
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
@@ -998,6 +999,7 @@ ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "s
 NAV_ICONS = {
     "": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
     "ai/inbox": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+    "ai/threads": '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
     "intake": '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
     "memos": '<path d="M5 4h14v16l-4-3H5z"/><path d="M8 9h8M8 13h5"/>',
     "bids": '<path d="M4 20h10"/><path d="M6 16l6-6"/><path d="M10 6l4-4 6 6-4 4z"/>',
@@ -1612,7 +1614,9 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "initiative": (("recent", "최근 수정순"), ("due", "기한순"), ("name", "제목순")),
     "dept_opportunity": (("amount", "금액 큰 순"), ("expected", "예상수주일 가까운 순"), ("recent", "최근 생긴 순")),
     "customer_need": (("created", "최신순"), ("customer", "고객 이름순"), ("recent", "최근 수정순")),
+    "ai_thread": (("recent", "최근 대화순"), ("created", "만든 순")),  # 유형이 아니라 주소(SORT_PATHS)로 찾는다
 }
+SORT_PATHS = {"/ai/threads": "ai_thread"}  # 유형 목록이 아닌데 정렬이 있는 화면: 주소 -> LIST_SORTS 키
 
 # 걸러 보기 파라미터가 아닌 "모두 보기" 목적지: (기준 유형, 그룹 키) -> 주소 ({id} 는 기준 기록 번호). 후속 조치 목록은 고객별로 모아 본다.
 MORE_LINKS: dict[tuple[str, str], str] = {

@@ -218,7 +218,7 @@ def sort_options(request) -> list[SortLink]:
     쪽 번호만 버린다. 기본 순서의 링크에는 `sort` 를 붙이지 않는다."""
     from app import ontology
 
-    code = next((c for c in ontology.LIST_SORTS if ontology.TYPES[c].list_url == request.url.path), None)
+    code = ontology.SORT_PATHS.get(request.url.path) or next((c for c in ontology.LIST_SORTS if c in ontology.TYPES and ontology.TYPES[c].list_url == request.url.path), None)
     if code is None:
         return []
     choices = ontology.LIST_SORTS[code]
@@ -237,7 +237,7 @@ def current_sort(request) -> str:
     """지금 목록의 정렬 코드 (정의: ontology.LIST_SORTS, 틀린 값·없으면 기본 순서). 정렬이 없는 주소는 빈 글."""
     from app import ontology
 
-    code = next((c for c in ontology.LIST_SORTS if ontology.TYPES[c].list_url == request.url.path), None)
+    code = ontology.SORT_PATHS.get(request.url.path) or next((c for c in ontology.LIST_SORTS if c in ontology.TYPES and ontology.TYPES[c].list_url == request.url.path), None)
     if code is None:
         return ""
     choices = ontology.LIST_SORTS[code]
