@@ -21,6 +21,7 @@ _PATH = {"cnstwk": "Cnstwk", "servc": "Servc", "thng": "Thng"}
 BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfo{kind}PPSSrch02"
 AWARD_URL = "https://apis.data.go.kr/1230000/as/ScsbidInfoService/getScsbidListSttus{kind}PPSSrch"
 ROWS = 100
+BID_WINDOW_DAYS = 7  # 입찰공고 한 번 조회의 달력 날짜 수 상한 (조달청 02 판, 2026-11 공지)
 TIMEOUT_S = 20.0
 MAX_PAGES = 50  # 한 번 조회의 쪽 수 상한 (검색어가 너무 넓을 때 끝없이 돌지 않게)
 
@@ -28,6 +29,11 @@ Opener = Callable[[str, float], bytes]
 
 # 공공데이터포털 오류 코드 → (사람이 읽는 글, 고칠 때까지 다시 해도 소용없는지)
 _CODES = {
+    "01": ("조달청 서버가 잠시 오류를 냈어요. 잠시 뒤 다시 확인해요.", False),
+    "06": ("조회 날짜 형식이 잘못됐어요 (솔박스 문제예요).", False),
+    "07": ("조회 기간이 조달청 한도(7일)를 넘었어요 (솔박스 문제예요).", False),
+    "08": ("조회에 꼭 필요한 값이 빠졌어요 (솔박스 문제예요).", False),
+    "11": ("조회에 꼭 필요한 값이 빠졌어요 (솔박스 문제예요).", False),
     "1": ("조달청 서버 오류예요. 잠시 뒤 다시 확인해요.", False),
     "4": ("조달청 서버가 잠시 응답하지 않아요.", False),
     "10": ("조회 조건이 잘못됐어요 (솔박스 문제일 수 있어요).", False),
@@ -124,11 +130,13 @@ def _call(url: str, opener: Opener, counter: Callable[[int], None] | None) -> tu
         if m:
             raise _code_error(m.group(1)) from None
         raise G2BError("net", "조달청에 연결하지 못했어요 (응답을 읽지 못함).") from None
-    resp = data.get("response", data) if isinstance(data, dict) else {}
+    resp = _envelope(data)
     header = resp.get("header") or {}
     code = str(header.get("resultCode", "")).strip()
+    if code in ("03", "3"):  # NODATA: 맞는 공고가 없다 (오류가 아니다)
+        return [], 0
     if code not in ("00", "0"):
-        raise _code_error(code or "99")
+        raise _code_error(code or "99", str(header.get("resultMsg") or ""))
     body = resp.get("body") or {}
     items = body.get("items")
     if isinstance(items, dict):
@@ -159,9 +167,39 @@ def _http_error(e) -> G2BError:
     return G2BError("net", f"조달청에 연결하지 못했어요 (HTTP {e.code}).")
 
 
-def _code_error(code: str) -> G2BError:
-    message, permanent = _CODES.get(code, _CODES["99"])
-    return G2BError(code, message, permanent)
+def _envelope(data) -> dict:
+    """응답 봉투: 보통 {"response": {...}}, 02 판 오류는 HTTP 200 의 {"nkoneps.com.response.ResponseError": {"header": ...}}."""
+    if not isinstance(data, dict):
+        return {}
+    if isinstance(data.get("response"), dict):
+        return data["response"]
+    if "header" in data:
+        return data
+    for v in data.values():
+        if isinstance(v, dict) and "header" in v:
+            return v
+    return data
+
+
+def _code_error(code: str, detail: str = "") -> G2BError:
+    """표에 없는 코드는 조달청이 준 코드와 글을 그대로 붙여 보인다 (고칠 때 무엇인지 알 수 있게)."""
+    if code in _CODES:
+        message, permanent = _CODES[code]
+        return G2BError(code, message, permanent)
+    message, permanent = _CODES["99"]
+    detail = re.sub(r"\s+", " ", detail).strip()[:80]
+    return G2BError(code, f"{message} (코드 {code}{': ' + detail if detail else ''})", permanent)
+
+
+def _windows(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """입찰공고 02 판은 조회 기간이 달력 날짜로 7일(양 끝 포함)을 넘으면 코드 07 이다: 7일씩 나눈다."""
+    out = []
+    cur = begin
+    while cur <= end:
+        stop = min(end, datetime.combine(cur.date() + timedelta(days=BID_WINDOW_DAYS - 1), datetime.max.time()).replace(second=0, microsecond=0))
+        out.append((cur, stop))
+        cur = datetime.combine(stop.date() + timedelta(days=1), datetime.min.time())
+    return out
 
 
 def _pages(base: str, params: dict, opener: Opener, counter, max_calls: int | None = None) -> tuple[list[dict], int, bool]:
@@ -187,10 +225,12 @@ def _common(key: str, keyword: str, begin: datetime, end: datetime) -> dict:
 def list_notices(key: str, kind: str, keyword: str, begin: datetime, end: datetime, min_price: int,
                  opener: Opener = urlopen_bytes, counter: Callable[[int], None] | None = None) -> list[Notice]:
     """게시일이 begin~end 인 `kind` 공고 중 공고명에 keyword 가 든 것 (금액 거름은 조달청 조건 + 저장 쪽에서 다시)."""
-    params = _common(key, keyword, begin, end)
-    if min_price > 0:
-        params["presmptPrceBgn"] = min_price
-    rows, _, _ = _pages(BID_URL.format(kind=_PATH[kind]), params, opener, counter)
+    rows: list[dict] = []
+    for b, e in _windows(begin, end):
+        params = _common(key, keyword, b, e)
+        if min_price > 0:
+            params["presmptPrceBgn"] = min_price
+        rows.extend(_pages(BID_URL.format(kind=_PATH[kind]), params, opener, counter)[0])
     return [Notice(
         no=str(r.get("bidNtceNo") or "").strip(), ord=str(r.get("bidNtceOrd") or "000").strip(), kind=kind,
         title=str(r.get("bidNtceNm") or "").strip(), agency=str(r.get("ntceInsttNm") or "").strip(),

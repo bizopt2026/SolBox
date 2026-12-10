@@ -141,7 +141,8 @@ def upsert(db: Session, notices: list[g2b.Notice], now: datetime) -> tuple[int, 
 
 
 def _window_start(db: Session, now: datetime) -> datetime:
-    floor = now - timedelta(days=LOOKBACK_DAYS)
+    # 달력 날짜로 7일(오늘 포함) 첫머리: 조달청 02 판의 한 번 조회 한도 안이라 나눠 부르지 않는다
+    floor = datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
     try:
         last = datetime.fromisoformat(str(_setting(db, LAST_SUCCESS_KEY)))
     except ValueError:

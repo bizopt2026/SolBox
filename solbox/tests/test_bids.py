@@ -138,9 +138,9 @@ def test_refresh_saves_fixture_notices(db):
 
 
 @pytest.mark.parametrize("last, expected", [
-    (None, NOW - timedelta(days=7)),
+    (None, datetime(2026, 12, 4, 0, 0)),  # 달력 7일 (조달청 02 판 한도)
     (NOW - timedelta(days=2), NOW - timedelta(days=2)),
-    (NOW - timedelta(days=30), NOW - timedelta(days=7)),
+    (NOW - timedelta(days=30), datetime(2026, 12, 4, 0, 0)),
 ])
 def test_refresh_window(db, last, expected):
     with_key(db)

@@ -13,7 +13,7 @@ from app import g2b
 
 FIX = Path(__file__).parent / "fixtures" / "g2b"
 KEY = "test-key/ab+cd=="
-BEGIN, END = datetime(2026, 12, 3, 0, 0), datetime(2026, 12, 10, 2, 0)
+BEGIN, END = datetime(2026, 12, 4, 0, 0), datetime(2026, 12, 10, 2, 0)  # 달력 7일 (한 번에 조회)
 
 
 def body(name: str) -> dict:
@@ -60,7 +60,7 @@ def test_list_notices_reads_pages_and_fields():
     params = q(url)
     assert params["bidNtceNm"] == "전기" and params["presmptPrceBgn"] == "1000000000"
     assert params["inqryDiv"] == "1" and params["type"] == "json" and params["numOfRows"] == "100"
-    assert params["inqryBgnDt"] == "202612030000" and params["inqryEndDt"] == "202612100200"
+    assert params["inqryBgnDt"] == "202612040000" and params["inqryEndDt"] == "202612100200"
     assert params["serviceKey"] == KEY and q(fake.urls[1])["pageNo"] == "2"
 
 
@@ -196,3 +196,31 @@ def test_missing_total_count_keeps_paging_until_short_page():
     fake = Fake(page1, page2)
     got = g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=fake)
     assert len(fake.urls) == 2 and len(got) == g2b.ROWS + 1
+
+
+# ---- 02 판 조회 기간·오류 봉투 (2026-12-10) ----
+
+def test_bid_window_is_split_into_seven_calendar_days():
+    fake = Fake(body("bids_empty.json"))
+    g2b.list_notices(KEY, "servc", "통신", datetime(2026, 12, 3, 16, 40), datetime(2026, 12, 10, 16, 40), 0, opener=fake)
+    spans = [(q(u)["inqryBgnDt"], q(u)["inqryEndDt"]) for u in fake.urls]
+    assert spans == [("202612031640", "202612092359"), ("202612100000", "202612101640")]
+    assert g2b._windows(datetime(2026, 12, 4), datetime(2026, 12, 10, 23, 59)) == [(datetime(2026, 12, 4), datetime(2026, 12, 10, 23, 59))]
+
+
+def test_response_error_envelope_with_http_200_reads_the_code():
+    err = {"nkoneps.com.response.ResponseError": {"header": {"resultCode": "07", "resultMsg": "입력범위값 초과 에러"}}}
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake(err))
+    assert e.value.code == "07" and "7일" in e.value.message and not e.value.permanent
+
+
+def test_unknown_code_shows_code_and_message():
+    err = {"response": {"header": {"resultCode": "77", "resultMsg": "새로운 오류"}}}
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake(err))
+    assert "코드 77" in e.value.message and "새로운 오류" in e.value.message
+
+
+def test_nodata_code_is_an_empty_list():
+    assert g2b.list_notices(KEY, "servc", "통신", BEGIN, END, 0, opener=Fake({"response": {"header": {"resultCode": "03", "resultMsg": "NODATA_ERROR"}}})) == []
