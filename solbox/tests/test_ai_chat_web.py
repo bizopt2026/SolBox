@@ -369,3 +369,9 @@ def test_generic_job_retry_refuses_cowork_jobs(admin_client, db, kind):
     assert r.status_code == 400
     db.expire_all()
     assert len(_jobs(db, kind)) == 1
+
+
+def test_web_expected_time_counts_one_retry(settings):
+    """예상 시간 안내: 시간 제한 600초에 형식 오류면 한 번 더 도므로(`run_json`) 길면 20분."""
+    assert settings.cowork_web_timeout_s == 600
+    assert "20분" in ontology.JOB_EXPECTED["cowork_web"] and "최대 10분" not in ontology.JOB_EXPECTED["cowork_web"]

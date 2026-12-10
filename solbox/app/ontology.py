@@ -207,7 +207,7 @@ JOB_EXPECTED = {
     "proposal_directions": "보통 1분 안에",
     "proposal_chat": "보통 1분 안에",
     "cowork_chat": "보통 1분 안에",
-    "cowork_web": "보통 2~5분 (최대 10분)",
+    "cowork_web": "보통 2~5분 (형식 오류로 한 번 더 돌면 길게 20분)",
     "alignment_check": "보통 1분 안에",
     "proposal_outline": "보통 2분 안에",
     "proposal_slide": "보통 1분 안에",
