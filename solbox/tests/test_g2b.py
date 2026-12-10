@@ -120,8 +120,11 @@ def test_list_awards_filters_title_and_walks_months_backwards():
     a = next(x for x in got if x.title == "◇◇시 변전설비 전기공사")
     assert a.biz_no == "1234567890" and a.amount == 4_800_000_000 and a.decided_on == date(2026, 9, 15)
     assert urlsplit(fake.urls[0]).path.endswith("/getScsbidListSttusCnstwkPPSSrch")
-    firsts = [q(u)["inqryBgnDt"] for u in fake.urls]
-    assert firsts[0] > firsts[-1] and len(fake.urls) == 4  # 최근 달부터 거꾸로, 석 달 + 한 조각
+    spans = [(datetime.strptime(q(u)["inqryBgnDt"], "%Y%m%d%H%M"), datetime.strptime(q(u)["inqryEndDt"], "%Y%m%d%H%M")) for u in fake.urls]
+    assert all(b < e and (e.date() - b.date()).days <= 6 and b.month == e.month for b, e in spans)  # 달력 7일 한도, 달을 넘지 않는다
+    assert all(spans[i][0] > spans[i + 1][1] for i in range(len(spans) - 1))  # 최근 것부터 거꾸로, 겹치지 않게
+    assert spans[0][1] == datetime(2026, 12, 10) and spans[-1][0] == datetime(2026, 9, 10)
+    assert len(spans) == 15  # 12월 2 + 11월 5 + 10월 5 + 9월 3
 
 
 def test_list_awards_stops_at_max_calls():

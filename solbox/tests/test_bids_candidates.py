@@ -97,8 +97,9 @@ def test_search_stores_results(app, db, admin_client):
     row = db.get(BidNotice, row.id)
     assert [c["name"] for c in row.candidates] == ["가나전기(주)"] and row.candidates[0]["wins"] == 2
     assert row.candidates_partial is False and row.candidates_at is not None
-    assert app.state.g2b_opener.calls == 12  # 12개월, 달마다 한 번
-    assert bids.calls_today(db, date.today()) == 12
+    calls = app.state.g2b_opener.calls  # 12개월을 7일 조각마다 한 번 (조달청 한도), 상한 안
+    assert 50 <= calls <= bids.MAX_CALLS_PER_SEARCH
+    assert bids.calls_today(db, date.today()) == calls
 
 
 def test_start_twice_runs_once(app, db):
@@ -123,15 +124,15 @@ def test_partial_when_call_cap_hit(app, db, user_client):
     big = json.loads(json.dumps(AWARDS))
     body = big["response"]["body"]
     body["items"] = body["items"] * 25  # 100줄
-    body["totalCount"] = 1500  # 달마다 15쪽
+    body["totalCount"] = 1500  # 조각마다 15쪽
     row = ready(app, db, Opener(rest=big))
     assert bids.start_candidates(app, row.id) == "started"
     wait(app)
     assert app.state.g2b_opener.calls == bids.MAX_CALLS_PER_SEARCH
     db.expire_all()
     row = db.get(BidNotice, row.id)
-    assert row.candidates_partial is True and row.candidates_months == 3
-    assert "최근 3개월까지만 찾았어요" in user_client.get(f"/bids/{row.id}").text
+    assert row.candidates_partial is True and 1 <= row.candidates_months < bids.LOOKBACK_MONTHS
+    assert f"최근 {row.candidates_months}개월까지만 찾았어요" in user_client.get(f"/bids/{row.id}").text
 
 
 def test_quota_blocks_search(app, db, user_client):

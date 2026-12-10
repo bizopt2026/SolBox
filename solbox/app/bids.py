@@ -303,7 +303,7 @@ def refresh_now(app, who: str) -> bool:
 
 # ---- 파트너 후보 찾기 (조달청 낙찰 결과에서, 배경 스레드) ----
 
-MAX_CALLS_PER_SEARCH = 40  # 한 번 누를 때 호출 상한
+MAX_CALLS_PER_SEARCH = 70  # 한 번 누를 때 호출 상한 (낙찰 조회가 달력 7일 조각이라 12개월이 53~60번)
 DAILY_CALL_LIMIT = 800  # 하루 호출(공고 조회와 합산)이 이만큼이면 후보 찾기를 막는다 (밤 공고 조회 몫을 남긴다)
 LOOKBACK_MONTHS = 12
 PRICE_BAND = (1 / 3, 3)  # 이 공고 금액의 1/3 ~ 3배 낙찰만

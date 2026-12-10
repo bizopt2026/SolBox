@@ -192,7 +192,7 @@ def _code_error(code: str, detail: str = "") -> G2BError:
 
 
 def _windows(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
-    """입찰공고 02 판은 조회 기간이 달력 날짜로 7일(양 끝 포함)을 넘으면 코드 07 이다: 7일씩 나눈다."""
+    """조달청(입찰공고 02 판·낙찰정보)은 조회 기간이 달력 날짜로 7일(양 끝 포함)을 넘으면 코드 07 이다: 7일씩 나눈다."""
     out = []
     cur = begin
     while cur <= end:
@@ -257,11 +257,14 @@ def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetim
     """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 달부터. (결과, 한도로 멈췄는지)."""
     out: list[Award] = []
     used = 0
-    for start, stop in month_windows(begin, end):
+    # 2026-11 부터 낙찰정보도 한 번 조회가 달력 7일 한도라 달 조각을 다시 7일씩 나눠, 최근 것부터 부른다
+    spans = [w for start, stop in month_windows(begin, end)
+             for w in reversed(_windows(start, stop - timedelta(minutes=1) if stop != end else stop))]
+    for start, stop in spans:
         left = None if max_calls is None else max_calls - used
         if left is not None and left <= 0:
             return out, True
-        params = _common(key, keyword, start, stop - timedelta(minutes=1) if stop != end else stop)
+        params = _common(key, keyword, start, stop)
         rows, calls, cut = _pages(AWARD_URL.format(kind=_PATH[kind]), params, opener, counter, left)
         used += calls
         for r in rows:
