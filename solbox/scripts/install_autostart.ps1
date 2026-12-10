@@ -17,10 +17,21 @@ $ErrorActionPreference = "Stop"
 
 $taskName = $TaskName
 
+# 작업 스케줄러 명령(Register-ScheduledTask 등)은 모듈 함수라 위 $ErrorActionPreference 가 닿지 않는다:
+# "액세스가 거부되었습니다" 가 나도 다음 줄로 넘어가 "등록했습니다" 를 찍었다. 그래서 각 호출에 -ErrorAction Stop 을 직접 붙이고,
+# 등록이 실패하면 아래 안내를 보이고 멈춘다.
+function Fail-Register($err) {
+    Write-Host ""
+    Write-Host "작업을 등록하지 못했습니다. 기존 작업은 그대로입니다: $($err.Exception.Message)" -ForegroundColor Red
+    Write-Host "'액세스가 거부되었습니다' 이면 PowerShell 을 '관리자 권한으로 실행' 으로 새로 열고, 저장소 폴더로 이동한 뒤 같은 명령을 다시 실행하세요." -ForegroundColor Yellow
+    Write-Host "비밀번호 창의 사용자 이름은 서버 계정(Claude CLI 에 로그인한 계정)으로 둡니다. 관리자 권한을 받을 수 없으면 PC 담당자에게 요청하세요." -ForegroundColor Yellow
+    exit 1
+}
+
 if ($Remove) {
     # 작업이 없어도 오류로 끝내지 않는다
     if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop
         Write-Host "작업 '$taskName' 을 삭제했습니다."
     } else {
         Write-Host "작업 '$taskName' 이 등록되어 있지 않습니다. 할 일이 없습니다."
@@ -53,7 +64,10 @@ if ($AtStartup) {
     try {
         # -User/-Password 로 등록하면 "사용자의 로그온 여부에 관계없이 실행" 이 된다 (비밀번호는 작업 스케줄러가 보관).
         Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-            -Settings $settings -User $runAs -Password $plain -RunLevel Limited -Force | Out-Null
+            -Settings $settings -User $runAs -Password $plain -RunLevel Limited -Force -ErrorAction Stop | Out-Null
+    } catch {
+        $plain = $null
+        Fail-Register $_
     } finally {
         $plain = $null
     }
@@ -62,8 +76,12 @@ if ($AtStartup) {
 } else {
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
-        -Settings $settings -Principal $principal -Force | Out-Null
+    try {
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+            -Settings $settings -Principal $principal -Force -ErrorAction Stop | Out-Null
+    } catch {
+        Fail-Register $_
+    }
     Write-Host "작업 '$taskName' 을 등록했습니다. $user 계정으로 로그온하면 서버가 시작됩니다."
     Write-Host "재부팅 뒤 로그온 없이도 켜지게 하려면 -AtStartup 을 붙여 다시 실행하세요."
 }

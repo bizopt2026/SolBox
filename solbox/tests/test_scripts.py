@@ -60,3 +60,18 @@ def test_autostart_can_start_at_boot_without_logon():
     assert "-MultipleInstances IgnoreNew" in auto
     # 기본(로그온 때 시작)은 그대로 둔다
     assert "New-ScheduledTaskTrigger -AtLogOn -User $user" in auto
+
+
+def test_scheduled_task_calls_stop_on_error():
+    # 작업 스케줄러 명령은 모듈 함수라 $ErrorActionPreference 가 닿지 않는다: 회사 PC 에서 "액세스가 거부되었습니다" 뒤에도
+    # "등록했습니다" 를 찍었다 (2026-12-10). 바꾸는 호출마다 -ErrorAction Stop 을 직접 붙인다.
+    import re
+
+    text = (Path(__file__).parent.parent / "scripts" / "install_autostart.ps1").read_bytes()[3:].decode("utf-8")
+    # 백틱으로 이어진 줄을 한 줄로 붙인 뒤, 주석이 아닌 호출 줄만 본다
+    joined = re.sub(r"`\r?\n", " ", text)
+    calls = re.findall(r"(?m)^[ ]*(?:Un)?[Rr]egister-ScheduledTask -TaskName[^\r\n]*", joined)
+    assert len(calls) == 3
+    for call in calls:
+        assert "-ErrorAction Stop" in call, call
+    assert "Fail-Register $_" in text
