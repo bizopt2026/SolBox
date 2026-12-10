@@ -281,14 +281,19 @@ def _register(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessa
     if not isinstance(obj, cowork_items.ResearchItem) or not research.can_register(obj.data):
         db.rollback()
         return notices.redirect(_thread_url(t), "cowork_not_applicable")
-    sol, created = research.register_item(db, obj.report, obj.source, obj.index, user)
-    if created:
-        sol.name = (s.get("value") or "").strip()[:research.REGISTER_NAME_MAX] or sol.name
-        if (s.get("summary") or "").strip():
-            sol.summary = s["summary"].strip()
-    cowork.decide(m, s["id"], "applied", user)  # 옮기기(남은 제안 닫기)보다 먼저: 이 제안은 "반영함"
-    research.move_item_threads(db, obj.report.id, obj.key, sol)
-    db.commit()
+    db.info["change_source"], db.info["change_evidence"] = "ai", s.get("evidence", "")  # 다른 AI 반영처럼 이력에 "AI 제안"
+    try:
+        sol, created = research.register_item(db, obj.report, obj.source, obj.index, user)
+        if created:
+            sol.name = (s.get("value") or "").strip()[:research.REGISTER_NAME_MAX] or sol.name
+            if (s.get("summary") or "").strip():
+                sol.summary = s["summary"].strip()
+        cowork.decide(m, s["id"], "applied", user)  # 옮기기(남은 제안 닫기)보다 먼저: 이 제안은 "반영함"
+        research.move_item_threads(db, obj.report.id, obj.key, sol)
+        db.commit()
+    finally:
+        db.info.pop("change_source", None)
+        db.info.pop("change_evidence", None)
     mirror.sync(sol)
     return notices.redirect(cowork.chat_url("solution", sol.id, thread=t.id), "cowork_registered" if created else "already_registered")
 

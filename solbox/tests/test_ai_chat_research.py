@@ -267,3 +267,21 @@ def test_register_one_per_answer(db, settings):
     item = cowork.get_target(db, "research_report", _suggest(run).id, "suggestion:0")
     raw = [{"kind": "register", "value": "첫 이름"}, {"kind": "register", "value": "둘째 이름"}]
     assert [x["value"] for x in cowork.clean_suggestions(raw, "research_report", "", current=item)] == ["첫 이름"]
+
+
+def test_register_from_chat_marks_ai_source(user_client, db, settings):
+    """대화에서 등록한 솔루션은 다른 AI 반영처럼 이력에 "AI 제안" 표시가 붙는다 (실행 화면 등록은 사람)."""
+    from app.models import SolutionChange
+
+    run = finished_run(db, settings)
+    rep = _suggest(run)
+    t, m = _item_thread(db, rep, raw=[{"kind": "register", "value": "DR 수요반응 플랫폼"}])
+    _apply(user_client, t, m)
+    sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id)).one()
+    rows = db.scalars(select(SolutionChange).where(SolutionChange.solution_id == sol.id)).all()
+    assert rows and {r.source for r in rows} == {"ai"}
+    assert "AI 제안" in user_client.get(f"/solutions/{sol.id}").text
+    tech = next(r for r in run.reports if r.kind == "area" and r.area == "tech")
+    _post(user_client, run, tech, "trend", 0)  # 실행 화면 등록
+    other = db.scalars(select(Solution).where(Solution.origin_id == tech.id, Solution.origin_item == "trend:0")).one()
+    assert {r.source for r in db.scalars(select(SolutionChange).where(SolutionChange.solution_id == other.id))} == {""}
