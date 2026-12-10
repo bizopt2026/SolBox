@@ -185,4 +185,23 @@ def test_chat_prompt_explains_web_kind():
     assert "`web`" in text and "검색" in text
 
 
+def test_inbox_web_row_has_search_button(user_client, db):
+    s, t = _thread(db)
+    m = _web_suggestion(db, t)
+    page = user_client.get("/ai/inbox").text
+    assert f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/search" in page and "찾아보기" in page
+    assert f"suggestions/1/apply" not in page
+    r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/search", data={"back": "/ai/inbox"}, follow_redirects=False)
+    assert r.headers["location"].startswith("/ai/inbox") and "cowork_web_started" in r.headers["location"]
 
+
+def test_one_web_suggestion_per_answer():
+    out = cowork.clean_suggestions([{"kind": "web", "value": "하나"}, {"kind": "web", "value": "둘"}, {"kind": "memo", "value": "메모 한 줄"}], "partner", "")
+    assert [x["value"] for x in out if x["kind"] == "web"] == ["하나"] and len(out) == 2
+
+
+def test_apply_web_refused_before_stale_check(user_client, db):
+    s, t = _thread(db)
+    m = _web_suggestion(db, t)
+    r = user_client.post(f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/1/apply", data={"_rev": "old"}, follow_redirects=False)
+    assert "notice=cowork_not_applicable" in r.headers["location"]

@@ -418,6 +418,8 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         value = " ".join(str(item.get("value") or "").split())[:300]
         if kind not in allowed or not value:
             continue
+        if kind == WEB_KIND and any(x["kind"] == WEB_KIND for x in out):  # 웹 질문은 한 답에 하나
+            continue
         due = _day(item.get("due"))
         if kind == "status" and value not in ontology.INITIATIVE_STATUSES:
             continue

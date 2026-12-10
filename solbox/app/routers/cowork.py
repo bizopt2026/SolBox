@@ -227,6 +227,9 @@ def apply_suggestion(
     t, obj, m, s = _decide(db, thread_id, message_id, sid)
     code = t.target_type
     url = back_target(back, _thread_url(t))  # AI 제안함에서 눌렀으면 제안함으로
+    if s.get("kind") == cowork.WEB_KIND:  # 웹 질문은 기록에 반영하지 않는다 ([찾아보기] 로 웹 조사)
+        db.rollback()
+        return notices.redirect(url, "cowork_not_applicable")
     if s.get("state") != "pending":
         db.rollback()
         return notices.redirect(url, "cowork_decided")

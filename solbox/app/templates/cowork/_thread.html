@@ -11,7 +11,7 @@
     {% if m.role == "web" and m.sources %}
       <ul class="web-sources" aria-label="출처">
       {% for src in m.sources if src.url and src.url.startswith(("http://", "https://")) %}
-        <li>{% if src.opened %}<a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title or src.url }}</a>{% else %}<a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title or src.url }}</a> <span class="muted small">({{ web_unopened_label }})</span>{% endif %}</li>
+        <li><a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title or src.url }}</a>{% if not src.opened %} <span class="muted small">({{ web_unopened_label }})</span>{% endif %}</li>
       {% endfor %}
       </ul>
     {% endif %}

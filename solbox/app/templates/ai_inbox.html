@@ -26,7 +26,7 @@
         <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">반영</button></form>
         <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
         {% else %}
-        <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">반영</button></form>
+        <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">{{ "찾아보기" if r.web else "반영" }}</button></form>
         <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
         {% endif %}
         <a class="button small" href="{{ r.url }}">보러 가기</a>
