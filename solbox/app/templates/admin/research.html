@@ -40,28 +40,25 @@
     </fieldset>
     <button type="submit">추가</button>
   </form>
-  <p class="muted help">고른 분야마다 같은 이름·키워드의 주제가 하나씩 만들어져요. 이미 같은 이름의 주제가 있어도 막지 않아요.</p>
+  <p class="muted help">주제 하나에 조사할 분야를 체크해요. 이름·키워드가 같은 주제가 이미 있으면 새로 만들지 않고 그 주제에 분야를 더해요.</p>
 </section>
 
 {% include "admin/_research_keywords.html" %}
 
-{% for code, text in areas.items() %}
-<div class="section-head topic-head"><h2>{{ text }}</h2><span class="muted">{{ by_area[code] | length }}개</span></div>
-{% if by_area[code] %}
-<div class="tablewrap"><table class="inline-table">
+<div class="section-head topic-head"><h2>조사 주제</h2><span class="muted">{{ groups | length }}개{% if groups %} · 사용 중 {% for code, text in areas.items() %}{{ text }} {{ area_counts[code] }}{{ " · " if not loop.last }}{% endfor %}{% endif %}</span></div>
+{% if groups %}
+<div class="tablewrap"><table class="inline-table topic-table">
   <thead><tr><th>주제</th><th>키워드</th><th>분야</th><th>사용</th><th></th></tr></thead>
   <tbody>
-  {% for t in by_area[code] %}
-    {% set f = "t" ~ t.id %}
-    <tr>
-      <td><form id="{{ f }}" method="post" action="/admin/research/topics/{{ t.id }}"></form><input form="{{ f }}" name="name" value="{{ t.name }}" maxlength="100" required aria-label="{{ t.name }} 주제 이름"></td>
-      <td><input form="{{ f }}" name="keywords" value="{{ t.keywords }}" maxlength="500" aria-label="{{ t.name }} 키워드"></td>
-      <td>
-        <select form="{{ f }}" name="area" aria-label="{{ t.name }} 분야">
-          {% for c, label in areas.items() %}<option value="{{ c }}" {% if t.area == c %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </td>
-      <td class="c-check"><label class="check"><input form="{{ f }}" type="checkbox" name="is_active" value="on" {% if t.is_active %}checked{% endif %}><span class="sr-only">{{ t.name }} 사용</span></label></td>
+  {% for g in groups %}
+    {% set t = g.rep %}{% set f = "t" ~ t.id %}
+    <tr{% if not g.is_active %} class="is-off"{% endif %}>
+      <td class="c-name"><form id="{{ f }}" method="post" action="/admin/research/topics/{{ t.id }}"></form><input form="{{ f }}" name="name" value="{{ t.name }}" maxlength="100" required aria-label="{{ t.name }} 주제 이름"></td>
+      <td class="c-keywords"><textarea form="{{ f }}" name="keywords" maxlength="500" rows="2" placeholder="쉼표로 구분" aria-label="{{ t.name }} 키워드">{{ t.keywords }}</textarea></td>
+      <td><div class="area-checks inline" role="group" aria-label="{{ t.name }} 분야">
+        {% for c, label in areas.items() %}<label class="check"><input form="{{ f }}" type="checkbox" name="area" value="{{ c }}" {% if c in g.areas %}checked{% endif %}> {{ label }}</label>{% endfor %}
+      </div></td>
+      <td class="c-check"><label class="check"><input form="{{ f }}" type="checkbox" name="is_active" value="on" {% if g.is_active %}checked{% endif %}><span class="sr-only">{{ t.name }} 사용</span></label></td>
       <td><div class="cell-actions">
         <button form="{{ f }}" type="submit" class="small" aria-label="{{ t.name }} 저장">저장</button>
         {{ confirm_link("/admin/research/topics/" ~ t.id ~ "/delete", cls="small danger", aria=t.name ~ " 삭제") }}
@@ -70,8 +67,8 @@
   {% endfor %}
   </tbody>
 </table></div>
+<p class="muted help">체크한 분야의 주간 조사마다 이 주제·키워드가 들어가요. 잠시 빼려면 "사용"을 끄세요.</p>
 {% else %}
-<div class="empty"><p class="muted">이 분야에 등록된 주제가 없어요. 위의 "주제 추가"로 더해 보세요.</p></div>
+<div class="empty"><p class="muted">등록된 주제가 없어요. 위의 "주제 추가"로 더해 보세요.</p></div>
 {% endif %}
-{% endfor %}
 {% endblock %}

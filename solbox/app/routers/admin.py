@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, ontology, scheduler, teams, transcribe, ui, update
+from app import backup, ontology, research, scheduler, teams, transcribe, ui, update
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
@@ -291,13 +291,15 @@ def _keywords_view(db: Session, topics: list[ResearchTopic]) -> dict:
 
 def _research_page(request: Request, db: Session, error: str | None = None, status_code: int = 200, form: dict | None = None):
     topics = db.query(ResearchTopic).order_by(ResearchTopic.id).all()
-    by_area = {code: [t for t in topics if t.area == code] for code in RESEARCH_AREAS}
+    groups = research.topic_groups(topics)
+    area_counts = {code: sum(1 for g in groups if code in g.areas and g.is_active) for code in RESEARCH_AREAS}
     runs = db.query(ResearchRun).order_by(ResearchRun.id.desc()).limit(5).all()
     return render(
         request,
         "admin/research.html",
         status_code=status_code,
-        by_area=by_area,
+        groups=groups,
+        area_counts=area_counts,
         areas=RESEARCH_AREAS,
         weekdays=WEEKDAYS,
         schedule=get_schedule(db),
@@ -345,6 +347,7 @@ def create_topic(
     once: Once = Depends(form_once),
 ):
     """고른 분야마다 같은 이름·키워드의 주제를 하나씩 한 트랜잭션으로 만든다 (같은 이름이 이미 있어도 막지 않는다: 주제에는 중복 규칙이 없다).
+    이름·키워드가 모두 같은 주제가 이미 있으면 새 줄을 겹쳐 만들지 않고 그 주제에 고른 분야를 더하고 사용으로 돌린다 (2026-12-10).
     `src` 는 AI 추천 카드에서 보낸 폼의 추천 번호 (오류일 때 그 폼의 입력을 되돌려 주려는 표시)."""
     name, keywords = name.strip(), keywords.strip()
     src = src.strip() if src.strip().isdigit() else ""
@@ -357,8 +360,10 @@ def create_topic(
     error = _topic_error(name, keywords, areas[0])
     if error:
         return _research_page(request, db, error, 400, form)
-    for code in areas:
-        db.add(ResearchTopic(name=name, keywords=keywords, area=code, created_by_id=admin.id))
+    key = research.topic_key(name, keywords)
+    same = [t for t in db.query(ResearchTopic).order_by(ResearchTopic.id).all() if research.topic_key(t.name, t.keywords) == key]
+    merged = [code for code in RESEARCH_AREAS if code in areas or any(t.area == code for t in same)]
+    research.save_topic_group(db, same, name, keywords, merged, True, admin.id)
     db.commit()
     return once.done(notices.redirect("/admin/research", "created"))
 
@@ -387,32 +392,38 @@ def update_topic(
     request: Request,
     name: str = Form(""),
     keywords: str = Form(""),
-    area: str = Form(""),
+    area: list[str] = Form(default=[]),
     is_active: str | None = Form(None),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    """주제 한 줄(같은 이름·키워드의 분야별 줄 묶음)을 고친다: 고른 분야마다 한 줄이 남고 고르지 않은 분야의 줄은 지운다.
+    `topic_id` 는 묶음 안의 아무 줄 번호 (화면은 가장 먼저 만든 줄)."""
     topic = db.get(ResearchTopic, topic_id)
     if topic is None:
         raise HTTPException(status_code=404, detail="주제를 찾을 수 없어요.")
     name, keywords = name.strip(), keywords.strip()
-    error = _topic_error(name, keywords, area)
+    if any(a not in RESEARCH_AREAS for a in area):
+        return _research_page(request, db, "분야 값이 올바르지 않아요.", 400)
+    areas = [code for code in RESEARCH_AREAS if code in area]
+    if not areas:
+        return _research_page(request, db, NO_AREA + " 조사에서 잠시 빼려면 \"사용\"을 끄세요.", 400)
+    error = _topic_error(name, keywords, areas[0])
     if error:
         return _research_page(request, db, error, 400)
-    topic.name = name
-    topic.keywords = keywords
-    topic.area = area
-    topic.is_active = is_active is not None
+    research.save_topic_group(db, research.group_of(db, topic), name, keywords, areas, is_active is not None, admin.id)
     db.commit()
     return notices.redirect("/admin/research", "saved")
 
 
 @router.post("/research/topics/{topic_id}/delete")
 def delete_topic(topic_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """주제 한 줄을 지운다: 같은 이름·키워드의 모든 분야 줄을 함께."""
     topic = db.get(ResearchTopic, topic_id)
     if topic is None:
         raise HTTPException(status_code=404, detail="주제를 찾을 수 없어요.")
-    db.delete(topic)
+    for t in research.group_of(db, topic):
+        db.delete(t)
     db.commit()
     return notices.redirect("/admin/research", "deleted")
 

@@ -81,9 +81,12 @@ def test_v1_name_is_escaped_in_the_list(admin_client, db):
 
 
 def test_v1_duplicate_name_is_not_blocked(admin_client, db):
-    """주제에는 이름 중복 규칙이 없다: 같은 영역에 같은 이름이 있어도 만든다."""
+    """주제에는 이름 중복 규칙이 없다: 키워드가 다르면 같은 이름이라도 만든다.
+    이름·키워드가 모두 같으면(2026-12-10) 겹쳐 만들지 않고 그 주제에 분야를 더한다."""
     make_topics(db)
-    admin_client.post("/admin/research/topics", data={"name": "전기요금 정책", "area": ["policy", "market"]})
+    admin_client.post("/admin/research/topics", data={"name": "전기요금 정책", "keywords": "누진제", "area": ["policy"]})
+    assert len(topics(db, "policy")) == 2
+    admin_client.post("/admin/research/topics", data={"name": " 전기요금  정책", "area": ["policy", "market"]})
     assert len(topics(db, "policy")) == 2 and len(topics(db, "market")) == 1
 
 
