@@ -6,14 +6,24 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app import cowork
+from app import cowork, ontology
 from app.db import get_db
 from app.main import render
-from app.models import User
+from app.models import ResearchReport, Solution, User
 from app.security import require_user
 
 router = APIRouter(prefix="/ai")
 NOT_FOUND = "항목을 찾을 수 없어요."
+
+
+def _research_origin(db: Session, obj) -> dict | None:
+    """솔루션을 리서치에서 등록했고 보고서가 남아 있으면 맥락 카드의 "출처" 줄 (보고서 날짜와 그 조사 화면 주소)."""
+    if not isinstance(obj, Solution) or obj.origin_type != ontology.ORIGIN_RESEARCH or not obj.origin_id:
+        return None
+    report = db.get(ResearchReport, obj.origin_id)
+    if report is None:
+        return None
+    return {"label": f"리서치 {report.run.started_at.date().isoformat()} 보고서", "url": f"/research/runs/{report.run_id}"}
 
 
 def chat_page(request: Request, db: Session, user: User, code: str, obj, status_code: int = 200, item: str = "", **extra):
@@ -22,7 +32,7 @@ def chat_page(request: Request, db: Session, user: User, code: str, obj, status_
     chosen = extra.get("cowork_thread") or request.query_params.get("thread")
     cw = cowork.panel(db, code, obj, chosen, item)
     return render(request, "cowork/page.html", status_code=status_code, cw=cw, cw_code=code, cw_obj=obj,
-                  name=target.name(obj), back=target.detail_url(obj), facts=target.facts(obj), **extra)
+                  name=target.name(obj), back=target.detail_url(obj), facts=target.facts(obj), origin=_research_origin(db, obj), **extra)
 
 
 def _open(request: Request, db: Session, user: User, code: str, target_id: int, item: str = ""):

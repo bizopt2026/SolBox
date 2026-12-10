@@ -9,13 +9,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit, urlunsplit
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.labels import ERROR_KINDS, RESEARCH_AREAS
-from app.models import AIJob, AppSetting, ResearchReport, ResearchRun, ResearchTopic, Solution
-from app import checks
+from app.models import AIJob, AppSetting, ResearchReport, ResearchRun, ResearchTopic, Solution, User
+from app import checks, ontology
 from app.proposals import check_sources
+from app.sources import describe_source
 
 if TYPE_CHECKING:
     from app.ai.research_tasks import AreaOut, KeywordsOut, SuggestOut
@@ -351,3 +352,75 @@ def humanize_ids(db: Session, text: str) -> str:
         return f"{space}{opening.strip() and '('}{name}{closing.strip() and ')'}"
 
     return _ID_REF.sub(name_of, text)
+
+
+REGISTER_NAME_MAX = 80
+
+
+def _item(report: ResearchReport, item_key: str) -> tuple[str, dict] | None:
+    """`suggestion:3` / `trend:1` 형태의 항목 키로 보고서 안의 줄. 없거나 잘못됐으면 None."""
+    source, _, raw = (item_key or "").partition(":")
+    items = report.suggestions if source == "suggestion" else report.trends if source == "trend" else None
+    if items is None or not raw.isdigit() or int(raw) >= len(items or []):
+        return None
+    item = items[int(raw)]
+    return (source, item) if isinstance(item, dict) else None
+
+
+def _item_lines(db: Session, source: str, item: dict) -> tuple[str, str, list[str]]:
+    """(이름, 요약, 본문 줄들): 등록한 솔루션의 설명과 AI 맥락 글이 같이 쓴다."""
+    lines: list[str] = []
+    if source == "suggestion":
+        name, summary = humanize_ids(db, item.get("title", "")), humanize_ids(db, item.get("reason", ""))
+        lines += [x for x in (humanize_ids(db, item.get("detail", "")), f"근거: {summary}" if summary else "") if x]
+        lines += [f"- {describe_source(db, p)['label']}" for p in item.get("sources") or [] if isinstance(p, str)]
+    else:
+        name, summary = humanize_ids(db, item.get("headline", "")), humanize_ids(db, item.get("summary", ""))
+        lines += [x for x in (summary,) if x]
+        for s in item.get("sources") or []:
+            url = clean_url(s.get("url", ""))
+            if url:
+                note = "" if s.get("opened", True) else f" ({UNOPENED_LABEL})"
+                lines.append(f"- {s.get('title') or url}: {url}{note}")
+    return name, summary, lines
+
+
+def register_item(db: Session, report: ResearchReport, source: str, index: int, user: User) -> tuple[Solution, bool]:
+    """보고서의 제안·동향 하나를 솔루션 후보로 등록한다. `(솔루션, 새로 만들었나)`.
+
+    `source`·`index` 는 부르는 쪽이 이미 검사했다고 본다. 같은 항목을 두 번 만들지 않도록 조회 전에 쓰기 잠금을 잡는다
+    (보고서 줄에 값을 바꾸지 않는 UPDATE). 커밋과 지식 사본 갱신은 부르는 쪽."""
+    db.execute(update(ResearchReport).where(ResearchReport.id == report.id).values(id=ResearchReport.id))
+    item_key = f"{source}:{index}"
+    already = db.scalar(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id == report.id,
+                                               Solution.origin_item == item_key).order_by(Solution.id))
+    if already is not None:  # 같은 제안·동향을 두 번 등록하지 않는다 (지워졌으면 다시 등록할 수 있다)
+        return already, False
+    items = report.suggestions if source == "suggestion" else report.trends
+    name, summary, lines = _item_lines(db, source, items[index])
+    day = report.run.started_at.date().isoformat()
+    lines += ["", f"리서치({day})에서 등록"]
+    solution = Solution(name=(name.strip() or "리서치 후보")[:REGISTER_NAME_MAX], summary=summary.strip(),
+                        description="\n".join(lines), stage=ontology.STAGE_DEFAULT, created_by_id=user.id,
+                        origin_type=ontology.ORIGIN_RESEARCH, origin_id=report.id, origin_item=item_key)
+    db.add(solution)
+    db.flush()
+    return solution, True
+
+
+def item_text(db: Session, report: ResearchReport, item_key: str) -> str:
+    """보고서 항목 하나를 AI가 읽는 글로: 제목·내용·이유·출처·보고서 분야·날짜·보고서 시사점. 없는 항목은 빈 글."""
+    found = _item(report, item_key)
+    if found is None:
+        return ""
+    source, item = found
+    name, summary, lines = _item_lines(db, source, item)
+    area = "발굴 방향 제안" if report.kind == "suggest" else RESEARCH_AREAS.get(report.area, report.area)
+    out = [f"제목: {name}", f"종류: {'발굴 방향 제안' if source == 'suggestion' else '동향'}",
+           f"보고서: {report.title or area} ({area}, {report.run.started_at.date().isoformat()})"]
+    if lines:
+        out += ["", *lines]
+    insights = [humanize_ids(db, i) for i in report.insights or [] if i]
+    if insights:
+        out += ["", "보고서 시사점:", *[f"- {i}" for i in insights]]
+    return "\n".join(out)

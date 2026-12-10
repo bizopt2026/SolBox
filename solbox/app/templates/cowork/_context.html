@@ -1,10 +1,11 @@
 {# 전용 대화 화면 오른쪽 "이 기록" 카드: 핵심 칸(cowork.TARGETS[code].facts, 빈 값은 "비어 있음")·반영 대기 수, 정렬 판단이 있는 대상은 정렬 카드.
-   고치기는 "기록으로 돌아가기"에서 한다. 값: cw, cw_code, cw_obj, facts, back #}
+   고치기는 "기록으로 돌아가기"에서 한다. 값: cw, cw_code, cw_obj, facts, back, origin(리서치에서 등록한 솔루션이면 출처 링크) #}
 <section class="card stack cowork-context" aria-labelledby="h-cw-context">
   <h2 id="h-cw-context">이 기록</h2>
   <dl class="props">
     {% for label, value in facts %}<dt>{{ label }}</dt><dd>{% if value %}{{ value if value | length <= 160 else value[:159] ~ "…" }}{% else %}<span class="muted">비어 있음</span>{% endif %}</dd>
-    {% endfor %}<dt>반영 대기</dt><dd>{% if cw.pending %}<span class="badge tone-brand">{{ cw.pending }}</span>{% else %}<span class="muted">0</span>{% endif %}</dd>
+    {% endfor %}{% if origin %}<dt>출처</dt><dd><a href="{{ origin.url }}">{{ origin.label }}</a></dd>
+    {% endif %}<dt>반영 대기</dt><dd>{% if cw.pending %}<span class="badge tone-brand">{{ cw.pending }}</span>{% else %}<span class="muted">0</span>{% endif %}</dd>
   </dl>
   <p class="muted small">고치기는 <a href="{{ back }}">기록 화면</a>에서 해요.</p>
 </section>

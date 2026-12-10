@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import ontology, origin, ui
+from app import cowork, ontology, origin, ui
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -18,16 +18,15 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS
 from app.main import render
 from app.models import AIJob, ResearchReport, ResearchRun, Solution, User
-from app.research import UNOPENED_LABEL, clean_url, humanize_ids, start_run
+from app.research import clean_url, humanize_ids, register_item, start_run
 from app.routers._common import paginate
 from app.security import require_admin, require_user
 from app.checks import is_unopened
-from app.sources import SourceLookup, describe_source
+from app.sources import SourceLookup
 
 router = APIRouter(prefix="/research")
 
 ADMIN_PAGE = "/admin/research"
-NAME_MAX = 80
 RUNNING_DELETE = "진행 중인 조사는 삭제할 수 없어요."
 
 
@@ -136,34 +135,12 @@ def register_candidate(
     items = report.suggestions if source == "suggestion" else report.trends
     if not 0 <= index < len(items or []):
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
-    item = items[index]
-    item_key = f"{source}:{index}"
-    already = db.scalar(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id == report.id,
-                                               Solution.origin_item == item_key).order_by(Solution.id))
-    if already is not None:  # 같은 제안·동향을 두 번 등록하지 않는다 (지워졌으면 다시 등록할 수 있다)
-        return notices.redirect(f"/solutions/{already.id}", "already_registered")
-    lines: list[str] = []
-    if source == "suggestion":
-        name, summary = humanize_ids(db, item.get("title", "")), humanize_ids(db, item.get("reason", ""))
-        lines += [x for x in (humanize_ids(db, item.get("detail", "")), f"근거: {summary}" if summary else "") if x]
-        lines += [f"- {describe_source(db, p)['label']}" for p in item.get("sources") or [] if isinstance(p, str)]
-    else:
-        name, summary = humanize_ids(db, item.get("headline", "")), humanize_ids(db, item.get("summary", ""))
-        lines += [x for x in (summary,) if x]
-        for s in item.get("sources") or []:
-            url = clean_url(s.get("url", ""))
-            if url:
-                note = "" if s.get("opened", True) else f" ({UNOPENED_LABEL})"
-                lines.append(f"- {s.get('title') or url}: {url}{note}")
-    day = report.run.started_at.date().isoformat()
-    lines += ["", f"리서치({day})에서 등록"]
-    solution = Solution(name=(name.strip() or "리서치 후보")[:NAME_MAX], summary=summary.strip(),
-                        description="\n".join(lines), stage=ontology.STAGE_DEFAULT, created_by_id=user.id,
-                        origin_type=ontology.ORIGIN_RESEARCH, origin_id=report.id, origin_item=item_key)
-    db.add(solution)
+    solution, created = register_item(db, report, source, index, user)
+    if not created:
+        return notices.redirect(cowork.chat_url("solution", solution.id), "already_registered")
     db.commit()
     mirror.sync(solution)
-    return notices.redirect(f"/solutions/{solution.id}/edit", "candidate_registered")
+    return notices.redirect(cowork.chat_url("solution", solution.id), "candidate_registered")
 
 
 @router.post("/runs/{run_id}/delete")

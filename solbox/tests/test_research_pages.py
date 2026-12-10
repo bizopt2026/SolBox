@@ -55,7 +55,7 @@ def test_candidate_from_suggestion(user_client, db, settings):
     sug = _suggest(run)
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     s = db.query(Solution).filter_by(name="수요반응(DR) 솔루션 발굴").one()
-    assert nloc(r) == f"/solutions/{s.id}/edit?notice=candidate_registered" and s.stage == "intake" and "리서치(" in s.description
+    assert nloc(r) == f"/ai/solution/{s.id}?notice=candidate_registered" and s.stage == "intake" and "리서치(" in s.description
     assert s.summary == "전기요금 정책 변화" and s.created_by_id is not None
     assert "- 한빛병원 미팅 (" in s.description and "activities/" not in s.description and "DR 사업자 탐색" in s.description
     assert (settings.knowledge_dir / "solutions" / str(s.id) / "card.md").exists()

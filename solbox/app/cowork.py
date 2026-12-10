@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from urllib.parse import quote
 
@@ -13,7 +13,7 @@ from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from app import ontology, workspaces
-from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, Solution, SolutionField, Strategy, User
+from app.models import AIJob, AIMessage, AIThread, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
 TITLE_MAX = 40
@@ -56,6 +56,19 @@ def _by_id(model):
 
 def _mirror_text(db: Session, mirror, obj) -> str:
     return mirror.render_text(obj)
+
+
+def _solution_text(db: Session, mirror, obj) -> str:
+    """솔루션 기록 글. 리서치에서 등록했고 보고서가 남아 있으면 그 원래 항목을 뒤에 붙인다."""
+    from app import research
+
+    text = mirror.render_text(obj)
+    if obj.origin_type == ontology.ORIGIN_RESEARCH and obj.origin_id and obj.origin_item:
+        report = db.get(ResearchReport, obj.origin_id)
+        item = research.item_text(db, report, obj.origin_item) if report is not None else ""
+        if item:
+            text = f"{text}\n\n## 등록한 리서치 항목\n{item}"
+    return text
 
 
 def _detail(code: str):
@@ -126,7 +139,7 @@ WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
     "strategy": _record_target("strategy", Strategy, (WEB_KIND,), _strategy_facts),
     "initiative": _record_target("initiative", Initiative, ("status", "due", "progress", WEB_KIND), _initiative_facts),
-    "solution": _record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts),
+    "solution": replace(_record_target("solution", Solution, ("summary", "description", "usage_direction", "applicable_types", "tags", "field", "stage", WEB_KIND), _solution_facts), record_text=_solution_text),
     "partner": _record_target("partner", Partner, ("memo", "description", WEB_KIND), _partner_facts),
     "opportunity": _record_target("opportunity", Opportunity, ("next_step", WEB_KIND), _opportunity_facts),
 }
