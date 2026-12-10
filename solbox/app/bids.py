@@ -274,3 +274,134 @@ def refresh_now(app, who: str) -> bool:
     app.state.bids_thread = t
     t.start()
     return True
+
+
+# ---- 파트너 후보 찾기 (조달청 낙찰 결과에서, 배경 스레드) ----
+
+MAX_CALLS_PER_SEARCH = 40  # 한 번 누를 때 호출 상한
+DAILY_CALL_LIMIT = 800  # 하루 호출(공고 조회와 합산)이 이만큼이면 후보 찾기를 막는다 (밤 공고 조회 몫을 남긴다)
+LOOKBACK_MONTHS = 12
+PRICE_BAND = (1 / 3, 3)  # 이 공고 금액의 1/3 ~ 3배 낙찰만
+MAX_CANDIDATES = 30
+
+_CAND_LOCK = threading.Lock()
+_CAND_RUNNING: set[int] = set()  # 지금 후보를 찾는 공고 번호들 (공고마다 하나만)
+
+
+def candidate_key(c: dict) -> str:
+    """후보 한 줄의 열쇠: 사업자번호, 없으면 "name:<이름>" (등록 폼의 `biz_no` 칸 값)."""
+    return c.get("biz_no") or f"name:{c.get('name', '')}"
+
+
+def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
+    """금액 띠 안의 낙찰을 업체(사업자번호, 없으면 이름)별로 센다. 낙찰 수 많은 순 → 최근 순, 최대 30줄."""
+    price = notice.est_price if notice.est_price is not None else notice.budget
+    low, high = (price * PRICE_BAND[0], price * PRICE_BAND[1]) if price else (None, None)
+    groups: dict[str, dict] = {}
+    seen: set[tuple[str, str]] = set()
+    for a in awards:
+        if low is not None and (a.amount is None or not low <= a.amount <= high):
+            continue
+        key = a.biz_no or f"name:{a.winner}"
+        if (a.bid_no, key) in seen:  # 같은 낙찰이 두 조각에 걸쳐 와도 한 번
+            continue
+        seen.add((a.bid_no, key))
+        g = groups.setdefault(key, {"name": a.winner, "biz_no": a.biz_no, "wins": 0, "last_title": "", "last_date": "", "last_amount": None})
+        g["wins"] += 1
+        day = a.decided_on.isoformat() if a.decided_on else ""
+        if not g["last_title"] or day > g["last_date"]:
+            g.update(name=a.winner, last_title=a.title, last_date=day, last_amount=a.amount)
+    rows = sorted(groups.values(), key=lambda g: g["last_date"], reverse=True)
+    rows.sort(key=lambda g: g["wins"], reverse=True)
+    return rows[:MAX_CANDIDATES]
+
+
+def _lookback_start(now: datetime) -> datetime:
+    """이번 달 1일에서 11달 앞 (이번 달 포함 12개월)."""
+    y, m = now.year, now.month - (LOOKBACK_MONTHS - 1)
+    while m <= 0:
+        y, m = y - 1, m + 12
+    return datetime(y, m, 1)
+
+
+def candidates_running(notice_id: int) -> bool:
+    with _CAND_LOCK:
+        return notice_id in _CAND_RUNNING
+
+
+def start_candidates(app, notice_id: int) -> str:
+    """"started" | "running" | "quota" | "no_key". 찾기는 배경 스레드에서 하고 결과를 공고에 붙여 둔다."""
+    with app.state.session_factory() as db:
+        if not get_config(db).key:
+            return "no_key"
+        if calls_today(db, datetime.now().date()) >= DAILY_CALL_LIMIT:
+            return "quota"
+    with _CAND_LOCK:
+        if notice_id in _CAND_RUNNING:
+            return "running"
+        _CAND_RUNNING.add(notice_id)
+
+    def work():
+        try:
+            _find_candidates(app, notice_id)
+        finally:
+            with _CAND_LOCK:
+                _CAND_RUNNING.discard(notice_id)
+
+    t = threading.Thread(target=work, name=f"bids-cand-{notice_id}", daemon=True)
+    app.state.bids_cand_thread = t
+    t.start()
+    return "started"
+
+
+def _find_candidates(app, notice_id: int) -> None:
+    """모든 예외를 잡아 공고의 `candidates_error` 에 사람이 읽는 글로 남긴다. 이전 결과는 실패해도 그대로 둔다."""
+    now = datetime.now()
+    with app.state.session_factory() as db:
+        row = db.get(BidNotice, notice_id)
+        if row is None:
+            return
+        key = get_config(db).key
+        calls = 0
+
+        def counter(k: int) -> None:
+            nonlocal calls
+            calls += k
+
+        try:
+            awards: list[g2b.Award] = []
+            partial, months = False, 0
+            for start, stop in g2b.month_windows(_lookback_start(now), now):
+                left = MAX_CALLS_PER_SEARCH - calls
+                if left <= 0:
+                    partial = True
+                    break
+                months += 1
+                got, cut = g2b.list_awards(key, row.kind, row.keyword, start, stop, opener=_opener(app), counter=counter, max_calls=left)
+                awards.extend(got)
+                if cut:
+                    partial = True
+                    break
+            row.candidates = candidates_for(row, awards)
+            row.candidates_at, row.candidates_partial, row.candidates_months, row.candidates_error = now, partial, months, ""
+        except g2b.G2BError as e:
+            row.candidates_error = e.message
+            log.warning("파트너 후보 찾기 실패 (공고 %s): %s", notice_id, g2b.mask(str(e)))
+        except Exception as e:  # noqa: BLE001
+            row.candidates_error = f"솔박스 안에서 오류가 났어요 ({type(e).__name__})."
+            log.exception("파트너 후보 찾기 오류 (공고 %s)", notice_id)
+        if calls:
+            count_calls(db, calls, now.date())
+        db.commit()
+
+
+def partner_memo(notice: BidNotice, c: dict, today: date) -> str:
+    """파트너사로 등록할 때 메모: 낙찰 수·사업자번호·최근 낙찰·찾은 공고."""
+    biz = c.get("biz_no") or ""
+    biz_text = f"{biz[:3]}-{biz[3:5]}-{biz[5:]}" if len(biz) == 10 else biz
+    lines = [f"나라장터 낙찰 {c['wins']}건" + (f" · 사업자번호 {biz_text}" if biz_text else "")]
+    if c.get("last_title"):
+        amount = f", {c['last_amount'] / EOK:.1f}억" if c.get("last_amount") is not None else ""
+        lines.append(f"최근 낙찰: {c['last_title']} ({c.get('last_date') or '날짜 모름'}{amount})")
+    lines.append(f"입찰 공고 \"{notice.title}\"({notice.no})의 파트너 후보로 찾음 ({today.isoformat()})")
+    return "\n".join(lines)

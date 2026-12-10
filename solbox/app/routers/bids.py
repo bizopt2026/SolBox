@@ -13,11 +13,13 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import bids, g2b, guards, notices, ui
+from app import aliases, bids, g2b, guards, notices, ui
+from app.ai.tasks import normalize_name
 from app.db import get_db
-from app.guards import Rev, rev_form
+from app.guards import Once, Rev, form_once, rev_form
+from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.models import BidNotice, BidNoticeMark, User
+from app.models import BidNotice, BidNoticeMark, Partner, User
 from app.routers._common import get_or_404, paginate
 from app.security import require_user, safe_next
 
@@ -110,7 +112,29 @@ def _detail(request: Request, db: Session, user: User, row: BidNotice, status_co
     mark = _mark(db, user, row.id)
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
-                  memo_max=MEMO_MAX)
+                  memo_max=MEMO_MAX, **_cand_ctx(db, row))
+
+
+def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:
+    """후보 열쇠 → 이미 등록된 파트너사 (이름·다른 이름이 회사 표기를 빼고 같으면)."""
+    if not rows:
+        return {}
+    known = aliases.lookup(db, Partner, company=True)
+    out = {}
+    for c in rows:
+        p = known.get(normalize_name(c.get("name") or "", True))
+        if p is not None:
+            out[bids.candidate_key(c)] = p
+    return out
+
+
+def biz_text(biz: str) -> str:
+    return f"{biz[:3]}-{biz[3:5]}-{biz[5:]}" if biz and len(biz) == 10 else (biz or "")
+
+
+def _cand_ctx(db: Session, row: BidNotice) -> dict:
+    return {"cand_running": bids.candidates_running(row.id), "existing": _existing_partners(db, row.candidates), "cand_key": bids.candidate_key,
+            "biz_text": biz_text, "max_calls": bids.MAX_CALLS_PER_SEARCH, "lookback": bids.LOOKBACK_MONTHS}
 
 
 @router.get("/bids/{notice_id}")
@@ -150,3 +174,41 @@ def bid_memo(request: Request, notice_id: int, memo: str = Form(""), rev: Rev = 
         mark.memo = text
     db.commit()
     return notices.redirect(f"/bids/{row.id}", "saved")
+
+
+# ---------- 파트너 후보 ----------
+
+@router.post("/bids/{notice_id}/candidates")
+def bid_candidates(request: Request, notice_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    row = get_or_404(db, BidNotice, notice_id)
+    db.close()  # 배경 스레드가 따로 세션을 연다
+    result = bids.start_candidates(request.app, row.id)
+    return notices.redirect(f"/bids/{notice_id}#candidates", f"bid_cand_{result}")
+
+
+@router.get("/bids/{notice_id}/candidates/status")
+def bid_candidates_status(request: Request, notice_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """찾는 동안 2초마다 다시 받는 조각. 끝나면 결과를 그리고 더는 다시 받지 않는다."""
+    row = get_or_404(db, BidNotice, notice_id)
+    return render(request, "bids/_candidates.html", n=row, **_cand_ctx(db, row))
+
+
+@router.post("/bids/{notice_id}/partner")
+def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+                mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once)):
+    """후보 한 줄을 파트너사로 등록한다. 같은 이름(다른 이름 포함, 회사 표기 무시)이 있으면 새로 만들지 않는다. 유래는 직접 입력."""
+    row = get_or_404(db, BidNotice, notice_id)
+    c = next((c for c in row.candidates or [] if bids.candidate_key(c) == biz_no.strip()), None)
+    back = f"/bids/{row.id}#candidates"
+    if c is None:
+        return once.done(notices.redirect(back, "bid_partner_gone"))
+    if _existing_partners(db, [c]):
+        return once.done(notices.redirect(back, "bid_partner_exists"))
+    from app import ontology
+
+    partner = Partner(name=c["name"].strip(), memo=bids.partner_memo(row, c, datetime.now().date()), created_by_id=user.id,
+                      origin_type=ontology.ORIGIN_MANUAL)
+    db.add(partner)
+    db.commit()
+    mirror.sync(partner)
+    return once.done(notices.redirect(back, "bid_partner_created"))

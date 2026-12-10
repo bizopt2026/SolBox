@@ -180,7 +180,7 @@ def list_notices(key: str, kind: str, keyword: str, begin: datetime, end: dateti
     ) for r in rows if str(r.get("bidNtceNo") or "").strip()]
 
 
-def _month_windows(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+def month_windows(begin: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
     """end 부터 거꾸로 달 경계에서 자른 조각들 (낙찰 조회는 한 번에 한 달 안쪽만 받는다)."""
     out = []
     cur = end
@@ -197,7 +197,7 @@ def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetim
     """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 달부터. (결과, 한도로 멈췄는지)."""
     out: list[Award] = []
     used = 0
-    for start, stop in _month_windows(begin, end):
+    for start, stop in month_windows(begin, end):
         left = None if max_calls is None else max_calls - used
         if left is not None and left <= 0:
             return out, True

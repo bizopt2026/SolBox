@@ -37,12 +37,7 @@
     </section>
   </div>
   <aside class="daside" aria-label="파트너 후보">
-    {% block candidates %}
-    <section class="card stack" id="candidates" aria-labelledby="h-cand">
-      <div class="card-head"><h2 id="h-cand">파트너 후보</h2></div>
-      <p class="muted">같은 종류·비슷한 금액의 지난 12개월 낙찰 업체를 조달청에서 찾아요.</p>
-    </section>
-    {% endblock %}
+    {% include "bids/_candidates.html" %}
   </aside>
 </div>
 {% endblock %}

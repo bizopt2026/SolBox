@@ -2284,3 +2284,7 @@ button.star { border: 0; background: none; box-shadow: none; min-width: 2.25rem;
 button.star:hover { color: var(--warn); background: none; }
 button.star.on { color: var(--warn); }
 .bid-status .bad { color: var(--bad); }
+.cand-list { list-style: none; margin: 0; padding: 0; }
+.cand-list .cand { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.cand-list .cand:first-child { border-top: 0; }
+.cand-list .cand-sub small { overflow-wrap: anywhere; }

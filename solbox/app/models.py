@@ -1287,6 +1287,7 @@ class BidNotice(Base):
     candidates_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     candidates_partial: Mapped[bool] = mapped_column(Boolean, default=False)  # 호출 한도로 12개월을 다 보지 못했다
     candidates_months: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 실제로 본 개월 수 (partial 일 때 안내)
+    candidates_error: Mapped[str] = mapped_column(String, default="")  # 마지막 찾기가 실패한 이유 (사람이 읽는 글, 성공하면 비운다)
 
 
 class BidNoticeMark(Base):
