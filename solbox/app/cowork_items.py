@@ -46,8 +46,14 @@ def load_research_item(db: Session, report_id: int, key: str) -> ResearchItem | 
 
     if not key:
         return None
-    report = db.get(ResearchReport, report_id)
-    if not research.item_key_ok(report, key):
+    return research_item_of(db.get(ResearchReport, report_id), key)
+
+
+def research_item_of(report: ResearchReport | None, key: str) -> ResearchItem | None:
+    """이미 읽은 보고서 안의 항목 (AI 대화 목록이 보고서를 한 번에 읽고 쓴다). 키가 틀렸거나 범위 밖이면 None."""
+    from app import research
+
+    if not key or not research.item_key_ok(report, key):
         return None
     source, item = research._item(report, key)
     return ResearchItem(report=report, key=key, data=item, id=report.id)

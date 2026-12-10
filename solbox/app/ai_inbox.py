@@ -62,7 +62,7 @@ def _cowork_rows(db: Session) -> list[dict]:
         for s in pending:
             rows.append({"source": "cowork", "target_type": t.target_type, "target": target, "title": cowork.TARGETS[t.target_type].name(target),
                          "url": cowork.thread_home(t), "thread": t.title,
-                         "text": cowork.suggestion_text(s), "evidence": "" if s.get("kind") == cowork.WEB_KIND else s.get("evidence", ""),
+                         "text": cowork.suggestion_text(s, t.target_type), "evidence": "" if s.get("kind") == cowork.WEB_KIND else s.get("evidence", ""),
                          "verified": bool(s.get("verified")), "when": m.created_at,
                          "apply": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/" + ("search" if s.get("kind") == cowork.WEB_KIND else "apply"),
                          "web": s.get("kind") == cowork.WEB_KIND,

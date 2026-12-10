@@ -4,7 +4,7 @@
 {% set cw = cowork_panel(cw_code, cw_obj, (cowork_thread if cowork_thread is defined and cowork_thread else request.query_params.get("thread"))) %}
 <section class="card cowork" id="cowork" aria-labelledby="h-cowork">
 <details open>
-  <summary class="card-head"><h2 id="h-cowork">AI 동료{% if cw.threads %} <span class="count">대화 {{ cw.threads | length }}</span>{% endif %}</h2></summary>
+  <summary class="card-head"><h2 id="h-cowork">AI 대화{% if cw.threads %} <span class="count">대화 {{ cw.threads | length }}</span>{% endif %}</h2></summary>
   <p class="muted help">이 기록의 지금 상태{% if cw_code in ont.COWORK_SPACES %}·지침·올린 자료{% endif %}와 팀이 합의한 사업 방향을 AI가 함께 읽고 답해요. 대화는 팀 모두가 봐요. AI가 기록을 바꾸자고 하면 [반영]을 눌러야 바뀌어요.</p>
   {{ ai_note(aig, id="cowork-ai-note") }}
   <p class="cowork-wide"><a class="button small ghost" href="{{ cw.chat_url }}{{ ('?thread=' ~ cw.thread.id) if cw.thread and not cw.new else '' }}">넓게 보기</a></p>

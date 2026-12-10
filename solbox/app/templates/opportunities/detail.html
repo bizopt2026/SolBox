@@ -45,7 +45,7 @@
     {% endif %}
     {{ main_cards(main) }}
     {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4: 팀장이 "언제 마지막으로 만났나"를 보려면 고객 화면으로 가야 했다) #}
-    {% set _aigb = ai_gate() %}{# AI가 꺼진 안내는 오른쪽 "AI 동료 (꺼짐)" 한 곳 (7차 비평 F11: 한 화면에 안내 줄은 하나) #}
+    {% set _aigb = ai_gate() %}{# AI가 꺼진 안내는 오른쪽 "AI 대화 (꺼짐)" 한 곳 (7차 비평 F11: 한 화면에 안내 줄은 하나) #}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
     {% if history %}
@@ -58,7 +58,7 @@
     {% endif %}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
+    {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 대화{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
     {% set al, al_obj = alignment_view(opp), opp %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj = "opportunity", opp %}{% include "cowork/_entry.html" %}

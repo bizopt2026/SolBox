@@ -88,7 +88,7 @@ def test_partner_description_suggestion(user_client, db):
 def test_suggestion_text_shows_before_to_after(db):
     s = _solution(db, summary="옛 요약")
     sug = cowork.clean_suggestions([{"kind": "summary", "value": "새 요약"}, {"kind": "stage", "value": "hold"}], "solution", "", current=s)
-    assert cowork.suggestion_text(sug[0]) == "한 줄 요약: 옛 요약 → 새 요약"
+    assert cowork.suggestion_text(sug[0], "solution") == "한 줄 소개: 옛 요약 → 새 요약"
     assert cowork.suggestion_text(sug[1]) == "단계: 아이템 접수 → 보류"
 
 
@@ -97,3 +97,41 @@ def test_every_target_has_conclusion_starter():
         assert "지금까지 대화로 결론을 정리해 줘" in ontology.COWORK_CHAT_STARTERS[code]
     assert ontology.COWORK_CHAT_STARTERS["solution"][:2] == ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘")
     assert ontology.COWORK_CHAT_STARTERS["partner"][:2] == ("이 회사 실적을 알아봐 줘", "협력 포인트는?")
+
+
+def test_over_limit_replace_suggestion_dropped_append_kept(db):
+    """칸을 통째로 바꾸는 제안은 상한을 넘으면 버린다 (잘린 글로 바꾸지 않는다). 덧붙이는 한 줄은 잘라서 싣는다."""
+    s = _solution(db)
+    long = "가" * (cowork.VALUE_MAX + 1)
+    sugs = cowork.clean_suggestions([
+        {"kind": "summary", "value": long, "evidence": ""},
+        {"kind": "usage_direction", "value": "가" * cowork.VALUE_MAX, "evidence": ""},
+        {"kind": "description", "value": long, "evidence": ""},
+    ], "solution", source="", current=s)
+    assert [(x["kind"], len(x["value"])) for x in sugs] == [("usage_direction", cowork.VALUE_MAX), ("description", cowork.VALUE_MAX)]
+    p = Partner(name="그린에너지")
+    db.add(p)
+    db.commit()
+    assert [x["kind"] for x in cowork.clean_suggestions([{"kind": "memo", "value": long, "evidence": ""}], "partner", "", current=p)] == ["memo"]
+
+
+def test_same_as_now_description_ignores_spacing(db):
+    """설명 한 줄이 이미 있는지는 앞뒤 빈칸·줄바꿈 종류와 상관없이 본다."""
+    s = _solution(db, description="첫 줄\r\n  공공 ESS 실증  \r\n")
+    sugs = cowork.clean_suggestions([{"kind": "description", "value": "공공 ESS 실증", "evidence": ""}], "solution", "", current=s)
+    assert sugs == []
+    p = Partner(name="그린에너지", description="  소개 한 줄 \r\n")
+    db.add(p)
+    db.commit()
+    assert cowork.clean_suggestions([{"kind": "description", "value": "소개 한 줄", "evidence": ""}], "partner", "", current=p) == []
+
+
+def test_suggestion_labels_per_target():
+    """이름표는 대상마다: 입찰 공고의 메모·별표는 "내 …", 한 줄 요약 칸은 온톨로지 속성 이름."""
+    assert cowork.suggestion_text({"kind": "memo", "value": "참여 검토"}, "bid_notice") == "내 메모 한 줄: 참여 검토"
+    assert cowork.suggestion_text({"kind": "star", "value": "검토할 만해요"}, "bid_notice") == "내 별표: 검토할 만해요"
+    assert cowork.suggestion_text({"kind": "memo", "value": "x"}, "partner") == "메모 한 줄: x"
+    assert cowork.suggestion_text({"kind": "summary", "value": "새", "before": "옛"}, "bm") == f"{ontology.prop('bm', 'summary')}: 옛 → 새"
+    from app.ai import cowork_tasks
+    assert f"`summary`({ontology.prop('bm', 'summary')})" in cowork_tasks._kinds_text("bm")
+    assert "`memo`(내 메모 한 줄)" in cowork_tasks._kinds_text("bid_notice")

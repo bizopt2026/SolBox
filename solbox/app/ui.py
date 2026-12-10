@@ -287,6 +287,7 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
     groups = dict(ontology.NAV_GROUPS)
     nav_group, nav = t.nav_group, t.nav
     if nav_group is None and t.list_url:  # 유형에 메뉴가 없고 메뉴 항목만 따로 있는 화면 (입찰 공고 → NavItem("bids"))
+        # 메뉴 항목도 없는 유형(리서치 보고서)은 부르는 쪽이 경로를 빌려 올 유형을 넘긴다: `routers/ai_chat.CRUMB_CODES`
         item = next((i for i in ontology.NAV_ITEMS if i.path == t.list_url.strip("/")), None)
         if item is not None:
             nav_group, nav = item.group, item.label

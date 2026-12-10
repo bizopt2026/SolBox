@@ -130,6 +130,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # AI 동료 칸 (AI 코워크 ②)
     "cowork_applied": ("ok", "AI 제안을 반영했어요."),
     "cowork_not_applicable": ("warn", "이 기록에는 반영할 수 없는 제안이에요 (대화를 옮기기 전의 제안일 수 있어요)."),
+    "cowork_memo_full": ("warn", "내 메모가 4,000자를 넘게 돼 반영하지 않았어요. 공고 화면에서 내 메모를 줄인 뒤 다시 반영해 주세요."),  # bids.MEMO_MAX
     "cowork_dismissed": ("ok", "AI 제안을 무시했어요."),
     "cowork_decided": ("warn", "이미 반영했거나 무시한 제안이에요."),
     "cowork_stale": ("warn", "그 사이 이 기록이 바뀌어 반영하지 않았어요. 지금 값을 확인한 뒤 다시 반영해 주세요."),

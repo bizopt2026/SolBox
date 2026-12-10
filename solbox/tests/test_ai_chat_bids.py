@@ -193,3 +193,19 @@ def test_purge_keeps_notice_with_thread(db):
     db.commit()
     db.expire_all()
     assert db.get(BidNotice, talked.id) is not None and db.get(BidNotice, plain.id) is None
+
+
+def test_bid_memo_full_says_why(user_client, db):
+    """덧붙이면 내 메모가 상한을 넘을 때는 반영하지 않고 이유를 알린다 (상한은 메모 폼과 한 곳: bids.MEMO_MAX)."""
+    from app import notices
+    from app.routers import bids as bids_router
+
+    assert bids_router.MEMO_MAX == bids.MEMO_MAX and f"{bids.MEMO_MAX:,}자" in notices.lookup("cowork_memo_full").text
+    n = add(db)
+    kim = _user(db, "kim")
+    db.add(BidNoticeMark(user_id=kim.id, notice_id=n.id, starred=False, memo="가" * (bids.MEMO_MAX - 3)))
+    db.commit()
+    t, m = _thread(db, n, [{"kind": "memo", "value": "넘치는 한 줄"}])
+    assert "notice=cowork_memo_full" in nloc(_apply(user_client, t, m))
+    assert _mark(db, kim, n).memo == "가" * (bids.MEMO_MAX - 3)
+    assert db.get(AIMessage, m.id).suggestions[0]["state"] == "pending"

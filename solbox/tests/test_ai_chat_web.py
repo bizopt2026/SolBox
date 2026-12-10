@@ -286,3 +286,27 @@ def test_thread_renders_web_memo(user_client, db):
 
 def test_job_kind_registered():
     assert "cowork_web" in ontology.JOB_KINDS and "cowork_web" in ontology.JOB_EXPECTED
+
+
+def test_web_memos_newest_alone_over_cap_kept_with_sources(db):
+    """가장 새 메모가 혼자 상한을 넘어도 버리지 않는다: 본문은 줄 단위로 자르고 출처 줄은 지킨다. 오래된 메모는 빠진다."""
+    kim, p, t = _world(db)
+    db.add(AIMessage(thread_id=t.id, role="web", content="옛 메모 한 줄", sources=[{"title": "옛 출처", "url": "https://old.example/", "opened": True}]))
+    db.add(AIMessage(thread_id=t.id, role="web", content="\n".join(["- " + "다" * 1000] * 30),
+                     sources=[{"title": "새 출처", "url": "https://new.example/", "opened": False}]))
+    db.commit()
+    db.refresh(t)
+    text = cowork.web_memos(t)
+    assert "### 웹 조사 메모 1" in text and "### 웹 조사 메모 2" not in text and "옛 메모" not in text
+    body = [x for x in text.splitlines() if x.startswith("- ")]
+    assert 0 < len(body) < 30 and all(len(x) == 1002 for x in body)  # 줄 중간에서 자르지 않는다
+    assert cowork.WEB_CUT_NOTE in text and f"[출처 1] 새 출처 https://new.example/ {cowork.WEB_UNOPENED}" in text
+    assert len(text) <= cowork.WEB_MEMOS_CAP + 200
+
+    huge_line = AIMessage(thread_id=t.id, role="web", content="- " + "라" * (cowork.WEB_MEMOS_CAP + 10),
+                          sources=[{"title": "큰 출처", "url": "https://big.example/", "opened": True}])
+    db.add(huge_line)
+    db.commit()
+    db.refresh(t)
+    text = cowork.web_memos(t)
+    assert "https://big.example/" in text and "라라" not in text and "new.example" not in text

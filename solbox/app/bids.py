@@ -27,6 +27,7 @@ EOK = 100_000_000
 log = logging.getLogger(__name__)
 
 LOOKBACK_DAYS = 7  # 처음 조회와 최대 조회 기간
+MEMO_MAX = 4000  # 사람마다의 공고 메모(`BidNoticeMark.memo`) 상한: 메모 폼과 AI 대화의 [반영]이 같이 쓴다
 KEEP_DAYS = 90  # 마감이 이만큼 넘게 지난 공고는 지운다 (별표·메모·AI 대화가 있으면 남긴다)
 
 

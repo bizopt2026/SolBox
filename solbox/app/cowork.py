@@ -12,7 +12,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
-from app import cowork_items, ontology, workspaces
+from app import bids, cowork_items, ontology, workspaces
 from app.models import BM, AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Customer, CustomerNeed, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
@@ -30,10 +30,20 @@ SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 �
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
                      "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표",
                      "industry": "업종", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조"}
+TARGET_LABELS = {("bid_notice", "memo"): "내 메모 한 줄", ("bid_notice", "star"): "내 별표",  # 입찰 공고는 [반영]을 누른 사람 본인의 별표·메모
+                 ("solution", "summary"): ontology.prop("solution", "summary"), ("bm", "summary"): ontology.prop("bm", "summary")}  # 칸 이름은 온톨로지 속성 이름
+
+
+def suggestion_label(kind: str, code: str = "") -> str:
+    """제안 종류의 이름표: 대상마다 다른 이름(`TARGET_LABELS`)이 있으면 그것, 없으면 `SUGGESTION_LABELS`."""
+    return TARGET_LABELS.get((code, kind)) or SUGGESTION_LABELS.get(kind, kind)
+
+
 REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage", "industry", "target_customers", "revenue_model")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
 TARGET_REPLACE_KINDS = {("customer_need", "status")}  # 대상에 따라 바꾸기인 종류 (과제 상태는 "지금 값"을 싣지 않는다)
 REGISTER_KIND = "register"  # 리서치 항목을 솔루션 후보로 등록 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
 REGISTER_SUMMARY_MAX = 300
+VALUE_MAX = 300  # 제안 값 글자 수 상한: 바꾸기 종류(`REPLACE_KINDS`)는 넘으면 버리고, 덧붙이는 종류는 자른다
 
 
 # ---- 대상 정의 한 곳 (AI 대화 넓히기 2026-12-10): 대상을 더할 때는 여기에 한 줄 ----
@@ -255,13 +265,22 @@ def panel(db: Session, code: str, target, chosen: str | None = None, item: str =
             "chat_url": chat_url(code, target.id, item or ""), "home": home_url(code, target.id, item or "")}
 
 
+def pending_by_thread(db: Session, thread_ids: list[int]) -> dict[int, int]:
+    """대화 번호 -> 반영 대기 제안 수 (질의 하나, 대기가 없는 대화는 빠진다)."""
+    out: dict[int, int] = {}
+    if not thread_ids:
+        return out
+    for tid, sugs in db.execute(select(AIMessage.thread_id, AIMessage.suggestions).where(
+            AIMessage.thread_id.in_(thread_ids), AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):
+        n = sum(1 for s in sugs or [] if s.get("state") == "pending")
+        if n:
+            out[tid] = out.get(tid, 0) + n
+    return out
+
+
 def pending_count(db: Session, thread_ids: list[int]) -> int:
     """대화들의 반영 대기 제안 수 (질의 하나)."""
-    if not thread_ids:
-        return 0
-    rows = db.scalars(select(AIMessage.suggestions).where(AIMessage.thread_id.in_(thread_ids), AIMessage.role == "assistant",
-                                                          func.json_array_length(AIMessage.suggestions) > 0))
-    return sum(1 for sugs in rows for s in sugs or [] if s.get("state") == "pending")
+    return sum(pending_by_thread(db, thread_ids).values())
 
 
 MOVABLE = {"solution": "solutions", "partner": "partners", "opportunity": "opportunities"}  # 과제로 옮길 수 있는 대화의 대상 → 과제의 연결 칸
@@ -353,29 +372,40 @@ def _recent_memos(thread: AIThread) -> list[AIMessage]:
     return [m for m in thread.messages if m.role == "web"][-WEB_MEMOS_COUNT:]
 
 
-def _memo_text(m: AIMessage) -> str:
-    lines = [m.content or ""]
+def _memo_parts(m: AIMessage) -> tuple[list[str], list[str]]:
+    """웹 메모 하나의 (본문 줄들, 출처 줄들)."""
+    sources = []
     for i, s in enumerate(m.sources or [], start=1):
         if isinstance(s, dict) and s.get("url"):
             mark = "" if s.get("opened") else " " + WEB_UNOPENED
-            lines.append(f"[출처 {i}] {s.get('title') or ''} {s['url']}{mark}")
-    return "\n".join(lines)
+            sources.append(f"[출처 {i}] {s.get('title') or ''} {s['url']}{mark}")
+    return (m.content or "").splitlines(), sources
 
 
-def _capped(texts: list[str]) -> list[str]:
-    """새것부터 합계 상한까지 담고, 차례는 오래된 것부터로 돌린다. 줄은 통째로만 담는다
-    (줄 중간에서 자르면 끝의 `WEB_UNOPENED` 표시가 떨어져 확인하지 못한 사실이 표시 없이 보인다)."""
+WEB_CUT_NOTE = "(…길어서 뒷부분은 잘렸어요)"
+
+
+def _capped(memos: list[tuple[list[str], list[str]]]) -> list[str]:
+    """새것부터 합계 상한까지 담고, 차례는 오래된 것부터로 돌린다. 본문 줄은 통째로만 담는다
+    (줄 중간에서 자르면 끝의 `WEB_UNOPENED` 표시가 떨어져 확인하지 못한 사실이 표시 없이 보인다).
+    메모마다 출처 줄은 늘 함께 싣는다. 가장 새 메모는 혼자 상한을 넘어도 버리지 않고 본문을 줄 단위로 자르고 출처 줄은 지킨다;
+    그보다 오래된 메모는 출처 줄과 본문 한 줄도 들어가지 않으면 거기서 멈춘다."""
     out, used = [], 0
-    for text in reversed(texts):
+    for n, (body, sources) in enumerate(reversed(memos)):
+        room = WEB_MEMOS_CAP - used - sum(len(x) + 1 for x in sources)
+        if n > 0 and room < 0:
+            break
         kept, cut = [], False
-        for line in text.splitlines():
-            if used + len(line) + 1 > WEB_MEMOS_CAP:
+        for line in body:
+            if len(line) + 1 > room:
                 cut = True
                 break
-            used += len(line) + 1
+            room -= len(line) + 1
             kept.append(line)
-        if kept:
-            out.append("\n".join(kept) + ("\n(…길어서 뒷부분은 잘렸어요)" if cut else ""))
+        if n > 0 and cut and not kept:
+            break
+        out.append("\n".join([*kept, *([WEB_CUT_NOTE] if cut else []), *sources]))
+        used = WEB_MEMOS_CAP - room
         if cut:
             break
     return out[::-1]
@@ -383,7 +413,7 @@ def _capped(texts: list[str]) -> list[str]:
 
 def web_memos(thread: AIThread) -> str:
     """이 대화의 최근 웹 메모 3개 (합계 글자 상한). 대화 프롬프트의 웹 조사 메모 구역에 들어간다. 없으면 빈 글."""
-    return "\n\n".join(f"### 웹 조사 메모 {i}\n{t}" for i, t in enumerate(_capped([_memo_text(m) for m in _recent_memos(thread)]), start=1))
+    return "\n\n".join(f"### 웹 조사 메모 {i}\n{t}" for i, t in enumerate(_capped([_memo_parts(m) for m in _recent_memos(thread)]), start=1))
 
 
 WEB_FACT = "- "  # 메모의 사실 줄 머리 (요약 줄은 "요약: ")
@@ -481,9 +511,13 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
         if not isinstance(item, dict):
             continue
         kind = str(item.get("kind") or "")
-        value = " ".join(str(item.get("value") or "").split())[:300]
+        value = " ".join(str(item.get("value") or "").split())
         if kind not in allowed or not value:
             continue
+        if len(value) > VALUE_MAX:
+            if kind in REPLACE_KINDS:  # 칸을 통째로 바꾸는 값은 잘라 넣으면 끝이 떨어진 글로 바뀌므로 버린다
+                continue
+            value = value[:VALUE_MAX]  # 덧붙이는 한 줄(메모·설명·진행 메모 …)은 잘라서 싣는다
         if kind in (WEB_KIND, REGISTER_KIND) and any(x["kind"] == kind for x in out):  # 웹 질문·후보 등록은 한 답에 하나
             continue
         if kind == REGISTER_KIND and not _registrable(current):
@@ -578,7 +612,9 @@ def _same_as_now(target, kind: str, value: str, due: str | None) -> bool:
         return False
     if isinstance(target, (Solution, Partner)) and kind in ("summary", "usage_direction", "applicable_types", "description"):
         now = (getattr(target, kind, "") or "").strip()
-        return value in now.split("\n") if kind == "description" else now == value
+        if kind == "description":  # 덧붙이는 한 줄: 줄마다 앞뒤 빈칸을 떼고 줄바꿈 종류(\r\n)와 상관없이 본다
+            return value.strip() in {line.strip() for line in now.splitlines()}
+        return now == value
     if isinstance(target, Solution) and kind == "tags":
         have = _tags_of(target.tags)
         return all(x in have for x in _tags_of(value))
@@ -613,7 +649,8 @@ def supersede(db: Session, thread: AIThread) -> None:
             m.suggestions = [{**s, "state": "superseded"} if s.get("state") == "pending" else s for s in m.suggestions]
 
 
-def suggestion_text(s: dict) -> str:
+def suggestion_text(s: dict, code: str = "") -> str:
+    """제안 한 줄 ("이름표: 값", 바꾸기 종류는 "지금 값 → 새 값"). `code` 는 대화 대상의 유형 (이름표가 대상마다 다를 수 있다)."""
     v = s.get("value", "")
     if s.get("kind") == "status":
         v = ontology.INITIATIVE_STATUSES.get(v) or ontology.NEED_STATUSES.get(v, v)  # 두 목록의 코드는 겹치지 않는다
@@ -623,11 +660,15 @@ def suggestion_text(s: dict) -> str:
         v = f"{v} ({s['due']})"
     if "before" in s:  # 바꾸기 종류 (`REPLACE_KINDS`·`TARGET_REPLACE_KINDS`)
         v = f"{s.get('before') or '(비어 있음)'} → {v}"
-    return f"{SUGGESTION_LABELS.get(s.get('kind'), s.get('kind'))}: {v}"
+    return f"{suggestion_label(s.get('kind'), code)}: {v}"
 
 
 class SuggestionError(Exception):
     pass
+
+
+class MemoFull(SuggestionError):
+    """덧붙이면 메모가 상한을 넘는다 (입찰 공고의 내 메모). 알림 `cowork_memo_full` 로 이유를 알린다."""
 
 
 def _add_line(old: str | None, value: str) -> str:
@@ -685,9 +726,6 @@ def _apply_text(target, kind: str, value: str, replace_kinds: tuple[str, ...]) -
         raise SuggestionError(kind)
 
 
-BID_MEMO_MAX = 4000  # routers/bids.MEMO_MAX 와 같다 (메모 폼의 상한)
-
-
 def _apply_bid(db: Session, notice: BidNotice, kind: str, value: str, user: User | None) -> None:
     """입찰 공고의 `memo`(메모 끝에 한 줄)·`star`(별표 켬)는 [반영]을 누른 사람의 줄에 쓴다 (없으면 만든다). 이미 켠 별표는 그대로."""
     if user is None or kind not in ("memo", "star"):
@@ -700,8 +738,8 @@ def _apply_bid(db: Session, notice: BidNotice, kind: str, value: str, user: User
         mark.starred = True
         return
     memo = _add_line(mark.memo, value)
-    if len(memo) > BID_MEMO_MAX:
-        raise SuggestionError(kind)
+    if len(memo) > bids.MEMO_MAX:
+        raise MemoFull(kind)
     mark.memo = memo
 
 

@@ -176,7 +176,7 @@ JOB_KINDS = {
     "solution_draft": "솔루션 소개 초안",
     "proposal_directions": "제안 방향 만들기",
     "proposal_chat": "제안 채팅 답변",
-    "cowork_chat": "AI 동료 대화 답변",
+    "cowork_chat": "AI 대화 답변",
     "cowork_web": "AI 대화 웹 보강 조사",
     "alignment_check": "사업 방향 정렬 점검",
     "proposal_outline": "제안서 구성안 만들기",

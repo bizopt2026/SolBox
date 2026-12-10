@@ -60,7 +60,7 @@
   <aside class="daside" aria-label="연결과 기록 정보">
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% if is_new %}{% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 동료{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
+    {% if is_new %}{% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI 대화{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
     {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj = "bm", bm %}{% include "cowork/_entry.html" %}

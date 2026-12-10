@@ -45,7 +45,7 @@ def split_answer(text: str) -> tuple[str, list]:
 
 
 KIND_HELP = {
-    "summary": "한 줄 요약 전체를 새 글로 바꿉니다",
+    "summary": "이 칸 전체를 새 글로 바꿉니다 (솔루션은 한 줄 소개, 사업 모델은 한 줄 설명)",
     "description": "설명 끝에 덧붙일 한 줄 (기존 글은 그대로)",
     "usage_direction": "활용 방향 전체를 새 글로 바꿉니다",
     "applicable_types": "적용 유형 전체를 새 글로 바꿉니다",
@@ -66,7 +66,7 @@ def _kinds_text(code: str) -> str:
     kinds = cowork.TARGETS[code].kinds if code in cowork.TARGETS else ()
     if not kinds:
         return "없음 (이 기록에는 제안을 붙이지 말고 글로만 답하세요)"
-    return "\n" + "\n".join(f"   - `{k}`({cowork.SUGGESTION_LABELS[k]}): {KIND_HELP[k]}" if k in KIND_HELP else f"   - `{k}`({cowork.SUGGESTION_LABELS[k]})" for k in kinds)
+    return "\n" + "\n".join(f"   - `{k}`({cowork.suggestion_label(k, code)}): {KIND_HELP[k]}" if k in KIND_HELP else f"   - `{k}`({cowork.suggestion_label(k, code)})" for k in kinds)
 
 
 def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:

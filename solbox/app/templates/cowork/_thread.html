@@ -18,7 +18,7 @@
     {% if m.suggestions %}
       <ul class="cowork-suggest">
       {% for s in m.suggestions %}
-        <li data-state="{{ s.state }}"><b>{{ cowork_suggestion_text(s) }}</b>
+        <li data-state="{{ s.state }}"><b>{{ cowork_suggestion_text(s, thread.target_type) }}</b>
           {% if s.evidence and s.kind != "web" %}<small class="muted block">근거: “{{ s.evidence }}”{% if s.from_chat %} · <span class="muted">{{ cowork_from_chat }}</span>{% elif not s.verified %} · <span class="warn">{{ cowork_no_evidence }}</span>{% endif %}</small>{% endif %}
           {% if s.state == "pending" %}
           <span class="row">

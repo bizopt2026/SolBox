@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, list_tools, empty_list, pager, title_cell, none_dash, seg %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, seg %}
 {% block title %}AI 대화{% endblock %}
 {% block content %}
-{% call page_header("AI 대화", sub="사업 방향·솔루션·고객 같은 기록마다 AI와 나눈 대화를 한곳에 모아 봐요. 제목을 누르면 그 대화로 가요.", count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}{% endcall %}
+{{ list_head("AI 대화", pg, searching, sub="사업 방향·솔루션·고객 같은 기록마다 AI와 나눈 대화를 한곳에 모아 봐요. 제목을 누르면 그 대화로 가요.") }}
 {% if pg.total or searching %}
 {% set k_extra %}<span class="sort-label">대상</span>{{ seg(kind_tabs, "대상 종류") }}{% endset %}
 {{ list_tools(request, tabs, "대화 구분", q, none, "대화 제목으로 찾기", extra=(k_extra if kind_tabs | length > 1 else none), extra_on=1 if kind_now else 0) }}

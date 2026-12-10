@@ -42,7 +42,8 @@ def is_untouched(need: CustomerNeed) -> bool:
     session = object_session(need)
     if session is None or need.id is None:
         return True
-    talked = session.scalar(select(AIThread.id).where(AIThread.target_type == "customer_need", AIThread.target_id == need.id).limit(1))
+    with session.no_autoflush:  # 지우는 도중(활동 기록 저장·삭제 안)에 불려도 반쯤 바뀐 상태를 미리 내보내지 않는다
+        talked = session.scalar(select(AIThread.id).where(AIThread.target_type == "customer_need", AIThread.target_id == need.id).limit(1))
     return talked is None
 
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import cowork, cowork_items, ontology, research, ui
+from app import cowork, cowork_items, ontology, ui
 from app.db import get_db
 from app.main import render
 from app.models import AIJob, AIMessage, AIThread, ResearchReport, Solution, User
@@ -18,6 +18,7 @@ from app.security import require_user
 router = APIRouter(prefix="/ai")
 NOT_FOUND = "항목을 찾을 수 없어요."
 CRUMB_CODES = {"research_report": "research_run"}  # 경로(메뉴 묶음 › 메뉴)를 빌려 오는 유형: 리서치 보고서는 메뉴가 없어 리서치 실행의 경로
+# (메뉴 항목만 따로 있는 유형, 예 입찰 공고는 `ui.crumbs` 가 NavItem 에서 찾으므로 여기에 적지 않는다)
 
 
 def _research_origin(db: Session, obj) -> dict | None:
@@ -64,9 +65,9 @@ def _visible_targets(db: Session, threads: list[AIThread]) -> dict[int, object]:
             if obj is None:
                 continue
             if code == "research_report":
-                if not research.item_key_ok(obj, t.target_item):
+                obj = cowork_items.research_item_of(obj, t.target_item)
+                if obj is None:
                     continue
-                obj = cowork_items.ResearchItem(report=obj, key=t.target_item, data=research._item(obj, t.target_item)[1], id=obj.id)
             elif t.target_item:
                 continue
             out[t.id] = obj
@@ -87,9 +88,7 @@ def thread_rows(db: Session, user: User, q: str):
     running: set[int] = set()
     if ids:
         last = dict(db.execute(select(AIMessage.thread_id, func.max(AIMessage.created_at)).where(AIMessage.thread_id.in_(ids)).group_by(AIMessage.thread_id)).all())
-        for tid, sugs in db.execute(select(AIMessage.thread_id, AIMessage.suggestions).where(
-                AIMessage.thread_id.in_(ids), AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):
-            pending[tid] = pending.get(tid, 0) + sum(1 for s in sugs or [] if s.get("state") == "pending")
+        pending = cowork.pending_by_thread(db, ids)
         running = set(db.scalars(select(AIThread.id).join(AIJob, AIJob.id == AIThread.active_job_id).where(AIThread.id.in_(ids), AIJob.status.in_(ontology.JOB_ACTIVE))))
     return [{"thread": t, "target": targets[t.id], "last": last.get(t.id) or t.updated_at, "pending": pending.get(t.id, 0), "running": t.id in running,
              "mine": t.created_by_id == user.id} for t in threads]

@@ -163,7 +163,7 @@ POST_NOTICES = {
     "/cowork/threads/{thread_id}/web": "cowork_web_busy, (대화로: 진행 표시가 알림을 대신한다)",
     "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search": "cowork_web_started, cowork_web_busy, cowork_decided, cowork_not_applicable, busy",
     "/cowork/threads/{thread_id}/retry": "busy, cowork_web_busy, (대화로: 진행 표시가 알림을 대신한다)",
-    "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/apply": "cowork_applied, cowork_registered, already_registered, cowork_stale, cowork_decided, cowork_not_applicable",
+    "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/apply": "cowork_applied, cowork_registered, already_registered, cowork_stale, cowork_decided, cowork_not_applicable, cowork_memo_full",
     "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/dismiss": "cowork_dismissed, cowork_decided",
     "/cowork/threads/{thread_id}/move": "cowork_moved, cowork_pick_initiative", "/cowork/threads/{thread_id}/delete": "deleted",
     "/alignment/{code}/{target_id}/check": "align_started, align_waiting, align_no_strategy, align_not_target",

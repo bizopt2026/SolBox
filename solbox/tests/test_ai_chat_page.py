@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app import cowork
-from app.models import AIMessage, AIThread, Customer, Initiative, Opportunity, Partner, Solution, Strategy
+from app.models import AIMessage, AIThread, Customer, Initiative, Opportunity, Partner, Solution, Strategy, User
 from tests.conftest import nloc
 
 
@@ -51,10 +51,12 @@ def test_chat_page_pending_count(user_client, db):
     db.flush()
     db.add(AIMessage(thread_id=t.id, role="assistant", content="a",
                      suggestions=cowork.clean_suggestions([{"kind": "memo", "value": "연락 자주", "evidence": ""}], "partner", "")))
+    db.add(AIMessage(thread_id=t.id, role="assistant", content="b",
+                     suggestions=[{**s, "state": "ignored"} for s in cowork.clean_suggestions([{"kind": "memo", "value": "무시한 것", "evidence": ""}], "partner", "")]))
     db.commit()
     page = user_client.get(f"/ai/partner/{p.id}").text
     ctx = page.split('class="card stack cowork-context"')[1].split("</section>")[0]
-    assert "반영 대기" in ctx and "1" in ctx
+    assert '<dt>반영 대기</dt><dd><span class="badge tone-brand">1</span></dd>' in ctx  # 무시한 제안은 세지 않는다
     assert 'id="alignment"' not in page  # 파트너는 정렬 판단이 없다
     detail = user_client.get(f"/partners/{p.id}").text
     entry = detail.split('id="cowork"')[1].split("</section>")[0]
@@ -131,3 +133,43 @@ def test_chat_page_404_for_unknown_target(user_client, db):
     assert user_client.get("/ai/nothing/1").status_code == 404
     assert user_client.get("/ai/research_report/1/suggestion:1").status_code == 404  # 리서치 항목은 대상이 더해질 때 (Task 8)
     assert user_client.get("/ai/inbox").status_code == 200  # 제안함 주소는 그대로
+
+
+def test_entry_card_forwards_old_thread_link(user_client, db):
+    """옛 주소 `상세?thread=<번호>` 로 오면 입구 카드의 "AI와 대화"가 그 대화를 연다 (이 기록의 대화만)."""
+    s, t = _solution_with_thread(db)
+    newer = AIThread(target_type="solution", target_id=s.id, title="더 최근 대화")
+    other = Solution(name="다른 것")
+    db.add_all([newer, other])
+    db.commit()
+    stranger = AIThread(target_type="solution", target_id=other.id, title="남의 대화")
+    db.add(stranger)
+    db.commit()
+
+    def primary(url):
+        entry = user_client.get(url).text.split('id="cowork"')[1].split("</section>")[0]
+        return re.search(r'class="button small primary" href="([^"]+)"', entry).group(1)
+
+    assert primary(f"/solutions/{s.id}?thread={t.id}") == f"/ai/solution/{s.id}?thread={t.id}"
+    assert primary(f"/solutions/{s.id}") == f"/ai/solution/{s.id}"
+    assert primary(f"/solutions/{s.id}?thread={stranger.id}") == f"/ai/solution/{s.id}"
+    assert primary(f"/solutions/{s.id}?thread=abc") == f"/ai/solution/{s.id}"
+
+
+def test_thread_delete_confirm_returns_to_thread(user_client, db):
+    """대화 지우기 확인 화면: 취소는 그 대화로, 경로는 "AI 대화" 목록에서 시작한다."""
+    kim = db.scalars(select(User).where(User.username == "kim")).one()
+    s, t = _solution_with_thread(db)
+    t.created_by_id = kim.id
+    db.commit()
+    page = user_client.get(f"/cowork/threads/{t.id}/delete").text
+    crumbs = page.split('class="breadcrumb')[1].split("</nav>")[0]
+    assert 'href="/ai/threads"' in crumbs and "AI 대화" in crumbs
+    assert f'href="/ai/solution/{s.id}?thread={t.id}"' in page
+    st = Strategy(title="공공 에너지")
+    db.add(st)
+    db.commit()
+    ts = AIThread(target_type="strategy", target_id=st.id, title="방향 대화", created_by_id=kim.id)
+    db.add(ts)
+    db.commit()
+    assert f'href="/strategies/{st.id}?thread={ts.id}#cowork"' in user_client.get(f"/cowork/threads/{ts.id}/delete").text
