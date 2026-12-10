@@ -33,7 +33,7 @@ _CODES = {
     "12": ("이 오픈API 서비스를 찾지 못했어요. 서비스 주소가 바뀌었을 수 있어요.", True),
     "20": ("이 인증키로 쓸 수 없는 서비스예요. 공공데이터포털에서 활용 신청이 승인됐는지 확인해 주세요.", True),
     "22": ("오늘 조회 한도를 넘었어요. 내일 다시 확인해요.", False),
-    "30": ("등록되지 않은 인증키예요. 관리 › 입찰 공고 설정의 인증키를 확인해 주세요.", True),
+    "30": ("조달청이 등록되지 않은 키라고 해요. 인증키를 다시 붙여 넣어 보고, 활용 신청이 승인된 지 1~2시간이 안 됐으면 조금 뒤 \"지금 확인\"을 눌러 주세요.", True),
     "31": ("인증키 사용 기간이 끝났어요. 공공데이터포털에서 연장해 주세요.", True),
     "32": ("이 PC 의 IP 로는 쓸 수 없는 인증키예요.", True),
     "99": ("조달청이 알 수 없는 오류를 돌려줬어요.", False),
@@ -148,7 +148,9 @@ def _http_error(e) -> G2BError:
         text = e.read(20_000).decode("utf-8", errors="replace")
     except Exception:  # noqa: BLE001
         text = ""
-    m = re.search(r"<returnReasonCode>\s*(\d+)\s*</returnReasonCode>", text) or re.search(r'"resultCode"\s*:\s*"?(\d+)', text)
+    # 공공데이터포털 관문은 XML(<returnReasonCode>) 또는 JSON("returnReasonCode": "30") 으로 사유를 싣는다 (2026-12-10 실제 403 응답은 JSON)
+    m = (re.search(r"<returnReasonCode>\s*(\d+)\s*</returnReasonCode>", text)
+         or re.search(r'"returnReasonCode"\s*:\s*"?(\d+)', text) or re.search(r'"resultCode"\s*:\s*"?(\d+)', text))
     if m and m.group(1) not in ("00", "0"):
         return _code_error(m.group(1))
     if e.code in (401, 403):

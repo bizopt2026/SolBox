@@ -1,0 +1,7 @@
+{# 입찰 공고 설정의 상태 줄: 받는 중이면 2초마다 /admin/bids/status 로 다시 그린다 #}
+<p class="bid-status muted" role="status" id="bid-status" data-status="{{ status.kind }}"{% if status.kind == "running" %} hx-get="/admin/bids/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+{% if status.kind == "running" %}조달청에서 공고를 받는 중이에요… 끝나면 이 줄이 결과로 바뀌어요.
+{% elif status.kind == "error" %}<b class="bad">마지막 확인 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}
+{% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}{% elif status.kind == "never" %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
+{% if key_tail %} · 오늘 조달청 조회 {{ calls }}번 (파트너 후보 찾기는 {{ daily_limit }}번이 넘으면 막혀요){% endif %}
+</p>

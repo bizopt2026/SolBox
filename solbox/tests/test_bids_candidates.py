@@ -150,7 +150,7 @@ def test_search_error_is_shown(app, db, user_client):
     bids.start_candidates(app, row.id)
     wait(app)
     html = user_client.get(f"/bids/{row.id}").text
-    assert "등록되지 않은 인증키" in html
+    assert "등록되지 않은 키" in html
 
 
 def test_post_and_status_fragment(app, db, user_client):

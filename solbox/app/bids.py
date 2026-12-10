@@ -277,6 +277,11 @@ def _record_error(db: Session, now: datetime, message: str, permanent: bool, key
     db.commit()
 
 
+def refresh_running() -> bool:
+    """공고 조회(밤 점검이나 "지금 확인")가 지금 돌고 있는지."""
+    return _LOCK.locked()
+
+
 def refresh_now(app, who: str) -> bool:
     """관리자의 "지금 확인": 배경 스레드로 돌린다. 이미 돌고 있으면 False."""
     if not _LOCK.acquire(blocking=False):

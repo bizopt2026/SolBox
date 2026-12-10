@@ -112,7 +112,21 @@ def test_status_line(user_client, admin_client, db):
     db.add(AppSetting(key=bids.LAST_ERROR_KEY, value={"at": datetime(2026, 12, 11, 2, 0).isoformat(), "message": g2b._CODES["30"][0], "permanent": True, "key_tail": "1234"}))
     db.commit()
     html = user_client.get("/bids").text
-    assert "마지막 확인 실패" in html and "등록되지 않은 인증키" in html
+    assert "마지막 확인 실패" in html and "등록되지 않은 키" in html
+    # 받는 중에는 지난 실패 줄 대신 "받는 중" 을 보이고, 설정 화면의 상태 줄은 끝날 때까지 다시 부른다
+    assert bids._LOCK.acquire(blocking=False)
+    try:
+        html = user_client.get("/bids").text
+        assert "받는 중이에요" in html and "마지막 확인 실패" not in html
+        page = admin_client.get("/admin/bids").text
+        assert 'hx-get="/admin/bids/status"' in page and "마지막 확인 실패" not in page
+        part = admin_client.get("/admin/bids/status").text
+        assert "받는 중이에요" in part and 'hx-trigger="every 2s"' in part
+    finally:
+        bids._LOCK.release()
+    part = admin_client.get("/admin/bids/status").text
+    assert "마지막 확인 실패" in part and "hx-get" not in part
+    assert user_client.get("/admin/bids/status").status_code in (302, 303, 403)
 
 
 def test_detail_shows_fields(user_client, db):

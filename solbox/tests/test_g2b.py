@@ -150,6 +150,22 @@ def test_http_401_with_xml_body_is_permanent_key_error():
     assert KEY not in str(e.value) and "serviceKey" not in str(e.value)
 
 
+def test_http_403_with_json_body_reads_the_reason_code():
+    """실제 공공데이터포털 관문의 403 응답 (2026-12-10 확인): JSON 몸통의 returnReasonCode 를 읽는다."""
+    import io
+
+    raw = json.dumps({"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR",
+                                                                   "returnAuthMsg": "등록되지 않은 서비스키", "returnReasonCode": "30"}}},
+                     ensure_ascii=False, indent=2).encode("utf-8")
+
+    def opener(url, timeout):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, io.BytesIO(raw))
+
+    with pytest.raises(g2b.G2BError) as e:
+        g2b.list_notices(KEY, "cnstwk", "전기", BEGIN, END, 0, opener=opener)
+    assert e.value.permanent and e.value.code == "30" and "등록되지 않은 키" in e.value.message
+
+
 def test_http_403_without_body_is_permanent_key_error():
     import io
 

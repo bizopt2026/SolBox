@@ -7,11 +7,7 @@
 <form method="post" action="/admin/bids/refresh" class="inline"><button type="submit" class="primary"{% if not key_tail %} disabled aria-disabled="true" title="인증키를 먼저 넣어 주세요"{% endif %}>지금 확인</button></form>
 {% endcall %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<p class="bid-status muted" role="status">
-{% if status.kind == "error" %}<b class="bad">마지막 확인 실패</b>: {{ status.message }}{% if status.at %} ({{ kdatetime(status.at) }}){% endif %}
-{% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}{% elif status.kind == "never" %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
-{% if key_tail %} · 오늘 조달청 조회 {{ calls }}번 (파트너 후보 찾기는 {{ daily_limit }}번이 넘으면 막혀요){% endif %}
-</p>
+{% include "admin/_bids_status.html" %}
 <form method="post" action="/admin/bids" class="form-page stack">
   <section class="card stack">
     <h2>조달청 인증키</h2>
