@@ -74,6 +74,64 @@ def active_topics(db: Session) -> dict[str, list[ResearchTopic]]:
     return result
 
 
+def topic_key(name: str, keywords: str) -> tuple[str, str]:
+    """설정 화면에서 한 줄로 묶는 주제의 열쇠: 이름(앞뒤 공백·대소문자 무시)과 키워드가 같으면 같은 주제다.
+    저장은 분야마다 한 줄(`research_topics.area`)이고, 화면은 같은 열쇠의 줄을 묶어 분야 체크 상자로 보인다."""
+    return " ".join(name.split()).casefold(), " ".join(keywords.split())
+
+
+@dataclass
+class TopicGroup:
+    """같은 이름·키워드의 주제 줄 묶음 (분야마다 한 줄). `rep` 은 가장 먼저 만든 줄 (주소의 번호)."""
+    rep: ResearchTopic
+    rows: list[ResearchTopic]
+
+    @property
+    def areas(self) -> list[str]:
+        have = {t.area for t in self.rows}
+        return [code for code in RESEARCH_AREAS if code in have]
+
+    @property
+    def is_active(self) -> bool:
+        return any(t.is_active for t in self.rows)
+
+
+def topic_groups(topics: list[ResearchTopic]) -> list[TopicGroup]:
+    """주제 줄을 같은 이름·키워드끼리 묶는다 (먼저 만든 순서)."""
+    groups: dict[tuple[str, str], TopicGroup] = {}
+    for t in sorted(topics, key=lambda t: t.id):
+        g = groups.get(topic_key(t.name, t.keywords))
+        if g is None:
+            groups[topic_key(t.name, t.keywords)] = TopicGroup(t, [t])
+        else:
+            g.rows.append(t)
+    return list(groups.values())
+
+
+def group_of(db: Session, topic: ResearchTopic) -> list[ResearchTopic]:
+    """`topic` 과 같은 이름·키워드의 주제 줄 전부 (자기 포함, 번호 순)."""
+    key = topic_key(topic.name, topic.keywords)
+    return [t for t in db.query(ResearchTopic).order_by(ResearchTopic.id).all() if topic_key(t.name, t.keywords) == key]
+
+
+def save_topic_group(db: Session, rows: list[ResearchTopic], name: str, keywords: str, areas: list[str], is_active: bool,
+                     user_id: int | None = None) -> None:
+    """한 주제 묶음을 고른 분야대로 맞춘다 (커밋은 부르는 쪽): 고른 분야마다 한 줄(없으면 만들고, 같은 분야에 둘 이상이면 하나만 남긴다),
+    고르지 않은 분야의 줄은 지운다. 이름·키워드·사용은 남는 줄 모두에 같게 쓴다."""
+    keep: dict[str, ResearchTopic] = {}
+    for t in rows:
+        if t.area in areas and t.area not in keep:
+            keep[t.area] = t
+        else:
+            db.delete(t)
+    for code in areas:
+        t = keep.get(code)
+        if t is None:
+            db.add(ResearchTopic(name=name, keywords=keywords, area=code, is_active=is_active, created_by_id=user_id))
+        else:
+            t.name, t.keywords, t.is_active = name, keywords, is_active
+
+
 URL_MAX = 2000
 MAX_TRENDS, MAX_INSIGHTS, MAX_SUGGESTIONS = 10, 7, 7
 NO_SOURCE_NOTE = checks.NO_LINK_NOTE
