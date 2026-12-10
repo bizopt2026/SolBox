@@ -1254,3 +1254,58 @@ class Memo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 
     activity: Mapped[Activity | None] = relationship()
+
+
+# ======================================================================================
+# 입찰 공고 (2026-12-10, 설계 docs/superpowers/specs/2026-12-10-bid-notices-design.md): 온톨로지 대상이 아니다 (검색·사본·관계 없음)
+# ======================================================================================
+
+class BidNotice(Base):
+    """조달청 입찰 공고 한 건. 정정 공고(새 차수)는 같은 줄을 고쳐 쓴다 (`app/bids.py` 의 `upsert`)."""
+
+    __tablename__ = "bid_notices"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    no: Mapped[str] = mapped_column(String, unique=True)  # 공고번호
+    ord: Mapped[str] = mapped_column(String, default="000")  # 차수
+    kind: Mapped[str] = mapped_column(String, default="")  # g2b.KINDS 의 키
+    title: Mapped[str] = mapped_column(String, default="")
+    agency: Mapped[str] = mapped_column(String, default="")
+    demand_agency: Mapped[str] = mapped_column(String, default="")
+    est_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 추정가격 (원, 부가세 제외)
+    budget: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 배정예산 (원)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    closes_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    opens_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    url: Mapped[str] = mapped_column(String, default="")
+    keyword: Mapped[str] = mapped_column(String, default="")  # 이 공고를 걸러 낸 검색어
+    corrected: Mapped[bool] = mapped_column(Boolean, default=False)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict)
+    candidates: Mapped[list | None] = mapped_column(JSON, nullable=True)  # 파트너 후보 (업체별 묶음). 새 list 를 대입한다
+    candidates_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    candidates_partial: Mapped[bool] = mapped_column(Boolean, default=False)  # 호출 한도로 12개월을 다 보지 못했다
+    candidates_months: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 실제로 본 개월 수 (partial 일 때 안내)
+
+
+class BidNoticeMark(Base):
+    """사람마다의 별표·메모 (공고에 붙는다, 정정돼도 이어진다)."""
+
+    __tablename__ = "bid_notice_marks"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    notice_id: Mapped[int] = mapped_column(ForeignKey("bid_notices.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    starred: Mapped[bool] = mapped_column(Boolean, default=False)
+    memo: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class BidSeen(Base):
+    """그 사람이 입찰 공고 목록을 마지막으로 연 때 ("새 공고" 의 기준)."""
+
+    __tablename__ = "bid_seen"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    seen_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)

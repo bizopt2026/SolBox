@@ -269,7 +269,7 @@ def test_no_raw_datetime_format_left_in_user_facing_code():
     root = Path(__file__).resolve().parent.parent / "app"
     bad = []
     for f in [*root.glob("*.py"), *root.glob("routers/*.py")]:
-        if f.name in ("migrate.py", "backup.py", "certs.py", "knowledge.py", "cli.py", "scheduler.py", "deck.py", "ui.py"):
+        if f.name in ("migrate.py", "backup.py", "certs.py", "knowledge.py", "cli.py", "scheduler.py", "deck.py", "ui.py", "g2b.py"):  # g2b: 조달청 응답 날짜를 읽는 형식 (화면 표시 아님)
             continue
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if re.search(r"%Y-%m-%d|:%Y-%m-%d", line) and "strftime" not in line.split("#")[0] or ":%Y-%m-%d %H:%M" in line:
