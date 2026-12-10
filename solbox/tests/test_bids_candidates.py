@@ -61,10 +61,15 @@ class Opener:
     """첫 응답들을 차례로 주고 그 뒤로는 `rest` (기본 빈 응답). gate 가 있으면 첫 호출에서 기다린다."""
 
     def __init__(self, *first, rest=EMPTY, gate: threading.Event | None = None):
-        self.first, self.rest, self.gate, self.calls = list(first), rest, gate, 0
+        self.first, self.rest, self.gate, self.calls, self.urls = list(first), rest, gate, 0, []
+
+    @property
+    def award_calls(self) -> int:
+        return sum("ScsbidInfoService" in u for u in self.urls)
 
     def __call__(self, url, timeout):
         self.calls += 1
+        self.urls.append(url)
         if self.gate is not None:
             self.gate.wait(5)
         body = self.first[self.calls - 1] if self.calls <= len(self.first) else self.rest
@@ -97,9 +102,9 @@ def test_search_stores_results(app, db, admin_client):
     row = db.get(BidNotice, row.id)
     assert [c["name"] for c in row.candidates] == ["가나전기(주)"] and row.candidates[0]["wins"] == 2
     assert row.candidates_partial is False and row.candidates_at is not None
-    calls = app.state.g2b_opener.calls  # 12개월을 7일 조각마다 한 번 (조달청 한도), 상한 안
-    assert 50 <= calls <= bids.MAX_CALLS_PER_SEARCH
-    assert bids.calls_today(db, date.today()) == calls
+    opener = app.state.g2b_opener  # 낙찰은 12개월을 7일 조각마다 한 번 (조달청 한도), 상한 안. 그 뒤 업체 정보 두 번씩
+    assert 50 <= opener.award_calls <= bids.MAX_CALLS_PER_SEARCH
+    assert bids.calls_today(db, date.today()) == opener.calls
 
 
 def test_start_twice_runs_once(app, db):
@@ -128,7 +133,7 @@ def test_partial_when_call_cap_hit(app, db, user_client):
     row = ready(app, db, Opener(rest=big))
     assert bids.start_candidates(app, row.id) == "started"
     wait(app)
-    assert app.state.g2b_opener.calls == bids.MAX_CALLS_PER_SEARCH
+    assert app.state.g2b_opener.award_calls == bids.MAX_CALLS_PER_SEARCH
     db.expire_all()
     row = db.get(BidNotice, row.id)
     assert row.candidates_partial is True and 1 <= row.candidates_months < bids.LOOKBACK_MONTHS

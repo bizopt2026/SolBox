@@ -20,6 +20,8 @@ _PATH = {"cnstwk": "Cnstwk", "servc": "Servc", "thng": "Thng"}
 # 입찰공고는 2026-11-03 개편된 02 판 (서비스·오퍼레이션 이름 끝에 02; 02 판으로 승인받은 키로 옛 주소를 부르면 코드 30)
 BID_URL = "https://apis.data.go.kr/1230000/ad/BidPublicInfoService02/getBidPblancListInfo{kind}PPSSrch02"
 AWARD_URL = "https://apis.data.go.kr/1230000/as/ScsbidInfoService/getScsbidListSttus{kind}PPSSrch"
+AWARD_ONE_URL = "https://apis.data.go.kr/1230000/as/ScsbidInfoService/getScsbidListSttus{kind}"  # 공고번호 하나의 낙찰 (inqryDiv=4)
+CORP_URL = "https://apis.data.go.kr/1230000/ao/UsrInfoService02/{op}"  # 사용자정보서비스 (조달업체 기본정보·업종)
 ROWS = 100
 BID_WINDOW_DAYS = 7  # 입찰공고 한 번 조회의 달력 날짜 수 상한 (조달청 02 판, 2026-11 공지)
 TIMEOUT_S = 20.0
@@ -89,6 +91,28 @@ class Award:
     biz_no: str
     amount: int | None
     decided_on: date | None
+    ord: str = ""
+    participants: int | None = None  # 참가 업체 수
+    rate: float | None = None  # 낙찰률 (%)
+    opened_at: datetime | None = None  # 실제 개찰일시
+    ceo: str = ""
+    address: str = ""
+    tel: str = ""
+
+
+@dataclass
+class Corp:
+    """조달업체 한 곳 (사용자정보서비스: 기본정보 + 업종). 칸 이름은 실제 응답으로 확인 전이라 여러 이름을 차례로 본다."""
+
+    biz_no: str
+    name: str = ""
+    ceo: str = ""
+    address: str = ""
+    tel: str = ""
+    region: str = ""
+    size: str = ""  # 기업 구분 (중소기업 등)
+    opened_on: str = ""  # 개업일
+    industries: list[dict] = field(default_factory=list)  # [{"name", "code", "valid"}]
 
 
 def _amount(v) -> int | None:
@@ -100,6 +124,31 @@ def _amount(v) -> int | None:
     except ValueError:
         return None
     return n if n > 0 else None
+
+
+def _pick(r: dict, *keys: str) -> str:
+    """여러 후보 칸 이름 중 값이 있는 첫 칸 (응답 칸 이름을 실제로 확인하기 전이라)."""
+    for k in keys:
+        v = str(r.get(k) or "").strip()
+        if v:
+            return v
+    return ""
+
+
+def _int(v) -> int | None:
+    s = str(v or "").replace(",", "").strip()
+    try:
+        return int(float(s)) if s else None
+    except ValueError:
+        return None
+
+
+def _float(v) -> float | None:
+    s = str(v or "").replace(",", "").replace("%", "").strip()
+    try:
+        return float(s) if s else None
+    except ValueError:
+        return None
 
 
 def _when(v) -> datetime | None:
@@ -252,6 +301,19 @@ def month_windows(begin: datetime, end: datetime) -> list[tuple[datetime, dateti
     return out
 
 
+def award_from(r: dict) -> Award | None:
+    """낙찰정보 한 줄 → Award (낙찰 업체가 없으면 None)."""
+    winner = _pick(r, "bidwinnrNm")
+    no = _pick(r, "bidNtceNo")
+    if not winner or not no:
+        return None
+    decided = _when(r.get("fnlSucsfDate") or r.get("rlOpengDt"))
+    return Award(bid_no=no, title=_pick(r, "bidNtceNm"), winner=winner, biz_no=re.sub(r"\D", "", _pick(r, "bidwinnrBizno")),
+                 amount=_amount(r.get("sucsfbidAmt")), decided_on=decided.date() if decided else None, ord=_pick(r, "bidNtceOrd"),
+                 participants=_int(r.get("prtcptCnum")), rate=_float(r.get("sucsfbidRate")), opened_at=_when(r.get("rlOpengDt")),
+                 ceo=_pick(r, "bidwinnrCeoNm"), address=_pick(r, "bidwinnrAdrs"), tel=_pick(r, "bidwinnrTelNo"))
+
+
 def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetime, opener: Opener = urlopen_bytes,
                 counter: Callable[[int], None] | None = None, max_calls: int | None = None) -> tuple[list[Award], bool]:
     """begin~end 의 `kind` 낙찰 결과 중 공고명에 keyword 가 든 것, 최근 달부터. (결과, 한도로 멈췄는지)."""
@@ -268,14 +330,47 @@ def list_awards(key: str, kind: str, keyword: str, begin: datetime, end: datetim
         rows, calls, cut = _pages(AWARD_URL.format(kind=_PATH[kind]), params, opener, counter, left)
         used += calls
         for r in rows:
-            title = str(r.get("bidNtceNm") or "").strip()
-            winner = str(r.get("bidwinnrNm") or "").strip()
-            if keyword not in title or not winner:
-                continue
-            decided = _when(r.get("fnlSucsfDate") or r.get("rlOpengDt"))
-            out.append(Award(bid_no=str(r.get("bidNtceNo") or "").strip(), title=title, winner=winner,
-                             biz_no=re.sub(r"\D", "", str(r.get("bidwinnrBizno") or "")), amount=_amount(r.get("sucsfbidAmt")),
-                             decided_on=decided.date() if decided else None))
+            a = award_from(r)
+            if a is not None and keyword in a.title:
+                out.append(a)
         if cut:
             return out, True
     return out, False
+
+
+def awards_for(key: str, kind: str, bid_no: str, opener: Opener = urlopen_bytes, counter: Callable[[int], None] | None = None) -> list[Award]:
+    """공고번호 하나의 낙찰 결과 (개찰 결과 따라가기). 아직 없으면 빈 목록."""
+    params = {"serviceKey": key, "type": "json", "numOfRows": ROWS, "pageNo": 1, "inqryDiv": 4, "bidNtceNo": bid_no}
+    rows, _ = _call(AWARD_ONE_URL.format(kind=_PATH[kind]) + "?" + urlencode(params), opener, counter)
+    return [a for a in (award_from(r) for r in rows) if a is not None and a.bid_no == bid_no]
+
+
+_INVALID_LICENSE = re.compile(r"말소|취소|정지|만료|폐업|휴업|반납")
+
+
+def _license(r: dict, today: date) -> dict:
+    name, status = _pick(r, "indstrytyNm"), _pick(r, "indstrytyStatsNm")
+    expiry = _when(r.get("vldPrdExprtDt"))
+    valid = not _INVALID_LICENSE.search(status) and (expiry is None or expiry.date() >= today)
+    return {"name": name, "code": _pick(r, "indstrytyCd"), "status": status, "valid": valid,
+            "main": _pick(r, "rprsntIndstrytyYn").upper() == "Y"}
+
+
+def corp_info(key: str, biz_no: str, opener: Opener = urlopen_bytes, counter: Callable[[int], None] | None = None,
+              today: date | None = None) -> Corp:
+    """사업자번호 하나의 조달업체 기본정보와 업종 (두 번 부른다). 나라장터에 없는 업체면 이름이 빈 Corp."""
+    today = today or date.today()
+    common = {"serviceKey": key, "type": "json", "numOfRows": ROWS, "pageNo": 1, "bizno": biz_no}
+    rows, _ = _call(CORP_URL.format(op="getPrcrmntCorpBasicInfo02") + "?" + urlencode({**common, "inqryDiv": 3}), opener, counter)
+    r = next((r for r in rows if re.sub(r"\D", "", _pick(r, "bizno")) == biz_no), rows[0] if rows else {})
+    corp = Corp(biz_no=biz_no, name=_pick(r, "corpNm"), ceo=_pick(r, "ceoNm"),
+                address=" ".join(x for x in (_pick(r, "adrs"), _pick(r, "dtlAdrs")) if x), tel=_pick(r, "telNo"),
+                region=_pick(r, "rgnNm"), size=_pick(r, "corpBsnsDivNm"), opened_on=_pick(r, "opbizDt"))
+    rows, _ = _call(CORP_URL.format(op="getPrcrmntCorpIndstrytyInfo02") + "?" + urlencode({**common, "inqryDiv": 1}), opener, counter)
+    seen: set[str] = set()
+    for r in rows:
+        lic = _license(r, today)
+        if lic["name"] and lic["name"] not in seen:
+            seen.add(lic["name"])
+            corp.industries.append(lic)
+    return corp

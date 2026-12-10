@@ -98,3 +98,13 @@
 ## 여기서 확인 못 하는 것
 
 실제 조달청 응답(인증키 필요), 회사 PC 에서 Python 이 프록시를 거쳐 나가는지(PowerShell 로는 확인됨). 인증키를 넣은 뒤 "지금 확인"으로 한 번 확인한다.
+
+## 1단계 보강 (2026-12-10, 사용자정보 서비스·낙찰 결과)
+
+사용자가 발주계획현황·공공데이터개방표준·사용자정보 서비스를 더 신청했다. 제안한 묶음 중 1단계만 만든다 (발주계획 탭·경쟁 정도·계약 누적은 다음 단계).
+
+- **개찰 결과 따라가기**: 밤 공고 받기가 끝난 뒤(`bids._run_results`), 개찰이 지났고 2주 안이며 결과가 없는 저장 공고마다 낙찰정보서비스 `getScsbidListSttus{종류}`(PPSSrch 아님)에 `inqryDiv=4`·`bidNtceNo` 로 한 번 묻는다(하루 최대 60번, 오래 기다린 것부터). 같은 공고의 줄이 여럿이면 차수가 높고 늦게 정해진 것. `bid_notices.result`(JSON)·`result_at` 에 낙찰 업체·사업자번호·금액·낙찰률(`sucsfbidRate`)·참가 수(`prtcptCnum`)·결정일을 둔다. 실패해도 공고 받기 성공은 그대로이고 `bids_results_error` 만 적어 설정 화면에 보인다. 2주가 지나도 없으면 "유찰·재공고일 수 있어요" 안내만(자동 판단하지 않음).
+- **후보의 업체 정보**: 후보 찾기 뒤 위쪽 10곳(사업자번호가 있는 것)에 사용자정보서비스 `getPrcrmntCorpBasicInfo02`(`inqryDiv=3`, `bizno`)와 `getPrcrmntCorpIndstrytyInfo02`(`inqryDiv=1`, `bizno`)를 붙인다. 새 표 `bid_corps`(사업자번호 → 정보 JSON, 받은 때)에 30일 보관. 업종은 상태명에 말소·취소·정지·만료·폐업·휴업·반납이 있거나 유효기간이 지나면 무효. 공고를 걸러 낸 검색어가 이름에 든 유효한 업종이 "업종 맞음", 업종이 확인됐는데 맞는 것이 없으면 아래로 내린다. 낙찰 줄에 실린 대표·주소·전화(`bidwinnrCeoNm`·`bidwinnrAdrs`·`bidwinnrTelNo`)도 후보에 담는다. 실패하면 후보는 그대로 두고 `bid_notices.corp_note` 한 줄.
+- **같은 업체 알아보기**: 이름·다른 이름 외에, 파트너사 메모에 적힌 "사업자번호 123-45-67890" 이 같으면 이미 등록된 것으로 본다 (파트너사 표는 바꾸지 않는다). 등록할 때 연락처 칸에 대표 전화, 메모에 대표·주소·기업 구분·업종을 더한다.
+- **칸 이름**: 공식 명세를 열지 못해 공개 저장소 코드(사용자정보 MCP·계약 도우미 등)에서 모았다. 견본 `tests/fixtures/g2b/award_one.json`·`corp_basic.json`·`corp_industry.json`. 실제 응답으로 확인한다.
+- **DB 변경**: `bid_notices` 칸 셋(`corp_note`·`result`·`result_at`, `migrate.py` 가 더함), 새 표 `bid_corps`(`create_all`). 패키지 변경 없음.

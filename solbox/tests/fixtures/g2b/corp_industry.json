@@ -1,0 +1,36 @@
+{
+ "response": {
+  "header": {
+   "resultCode": "00",
+   "resultMsg": "NORMAL SERVICE."
+  },
+  "body": {
+   "items": [
+    {
+     "indstrytyCd": "0037",
+     "indstrytyNm": "전기공사업",
+     "indstrytyStatsNm": "정상",
+     "vldPrdExprtDt": "",
+     "rprsntIndstrytyYn": "Y"
+    },
+    {
+     "indstrytyCd": "0036",
+     "indstrytyNm": "정보통신공사업",
+     "indstrytyStatsNm": "말소",
+     "vldPrdExprtDt": "",
+     "rprsntIndstrytyYn": "N"
+    },
+    {
+     "indstrytyCd": "1468",
+     "indstrytyNm": "소방시설공사업",
+     "indstrytyStatsNm": "정상",
+     "vldPrdExprtDt": "20200101",
+     "rprsntIndstrytyYn": "N"
+    }
+   ],
+   "totalCount": 3,
+   "numOfRows": 100,
+   "pageNo": 1
+  }
+ }
+}
