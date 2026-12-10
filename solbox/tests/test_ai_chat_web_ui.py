@@ -68,9 +68,20 @@ def test_web_busy_notice(user_client, db):
     db.commit()
     user_client.post(f"/cowork/threads/{t.id}/web", data={"message": "첫 질문"})
     r = user_client.post(f"/cowork/threads/{other.id}/web", data={"message": "둘째 질문"}, follow_redirects=False)
-    assert r.status_code == 303 and "notice=cowork_web_busy" in r.headers["location"]
+    assert r.status_code == 409 and cowork.WEB_BUSY in r.text and "둘째 질문" in r.text  # 쓴 글을 남기고 다시 그린다
     assert len(_web_jobs(db)) == 1
     assert db.scalars(select(AIMessage).where(AIMessage.thread_id == other.id)).all() == []  # 되돌렸다
+
+
+def test_new_web_thread_busy_keeps_text(user_client, db):
+    s, t = _thread(db)
+    user_client.post(f"/cowork/threads/{t.id}/web", data={"message": "첫 질문"})
+    before = len(db.scalars(select(AIThread)).all())
+    tok = _tok(user_client, f"/ai/solution/{s.id}?thread=new")
+    r = user_client.post(f"/cowork/solution/{s.id}/threads/web", data={"message": "새 대화 질문", "_tok": tok}, follow_redirects=False)
+    assert r.status_code == 409 and cowork.WEB_BUSY in r.text and "새 대화 질문" in r.text
+    db.expire_all()
+    assert len(db.scalars(select(AIThread)).all()) == before and len(_web_jobs(db)) == 1
 
 
 def _web_suggestion(db, t, value="한빛전력 국내 실적"):

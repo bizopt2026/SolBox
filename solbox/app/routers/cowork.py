@@ -106,9 +106,9 @@ def new_web_thread(
     db.flush()
     try:
         job = cowork.start_web_job(db, thread, user, text)
-    except cowork.WebBusy:
+    except cowork.WebBusy:  # 대화는 만들지 않고, 쓴 글을 남긴 채 다시 그린다
         db.rollback()
-        return notices.redirect(cowork.home_url(code, obj.id, item), "cowork_web_busy")  # 쓴 글은 새 대화 화면에서 다시 쓴다 (대화는 만들지 않았다)
+        return page(request, db, user, code, obj, 409, item, cowork_text=text, cowork_error=cowork.WEB_BUSY, cowork_thread="new")
     if job is None:
         raise HTTPException(status_code=409, detail=cowork.BUSY)
     return once.done(RedirectResponse(_thread_url(thread), status_code=303))
@@ -164,9 +164,9 @@ def web_search(thread_id: int, request: Request, message: str = Form(""), user: 
     url = _thread_url(t)
     try:
         job = cowork.start_web_job(db, t, user, text)
-    except cowork.WebBusy:
+    except cowork.WebBusy:  # 쓴 글을 남긴 채 다시 그린다 (보내기의 BUSY 와 같게)
         db.rollback()
-        return notices.redirect(url, "cowork_web_busy")
+        return page(request, db, user, t.target_type, obj, 409, cowork_error=cowork.WEB_BUSY, **extra)
     if job is None:
         return page(request, db, user, t.target_type, obj, 409, cowork_error=cowork.BUSY, **extra)
     return RedirectResponse(url, status_code=303)
