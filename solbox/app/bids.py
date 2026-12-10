@@ -343,6 +343,9 @@ def run_locked(app, now: datetime) -> None:
             db.commit()
             log.info("입찰 공고 받기: 새 공고 %d, 정정 %d", result.new, result.corrected)
             _run_results(db, app, now)
+            from app import bid_plans
+
+            bid_plans.run(db, app, now)  # 발주계획 (2026-12-10 2단계): 실패해도 공고 받기는 성공
         except g2b.G2BError as e:
             _record_error(db, now, e.message, e.permanent, key)
             log.warning("입찰 공고 받기 실패: %s", g2b.mask(str(e)))

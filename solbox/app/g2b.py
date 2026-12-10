@@ -374,3 +374,64 @@ def corp_info(key: str, biz_no: str, opener: Opener = urlopen_bytes, counter: Ca
             seen.add(lic["name"])
             corp.industries.append(lic)
     return corp
+
+
+# ---- 발주계획현황서비스 (2026-12-10 2단계) ----
+
+PLAN_URL = "https://apis.data.go.kr/1230000/ao/OrderPlanSttusService/getOrderPlanSttusList{kind}PPSSrch"  # 나라장터 검색조건 조회
+
+
+@dataclass
+class Plan:
+    """발주계획 한 건. 칸 이름은 공개 명세 사본(조달청 참고자료를 옮긴 저장소)에서 모았고 실제 응답으로 확인 전이다."""
+
+    no: str  # 발주계획통합번호 (orderPlanUntyNo)
+    kind: str
+    title: str  # 사업명
+    agency: str  # 발주기관
+    year: int | None
+    month: int | None
+    amount: int | None  # 합계발주금액
+    method: str  # 계약방법
+    dept: str
+    officer: str
+    tel: str
+    notice_nos: list[str]  # 이어진 입찰 공고번호 (bidNtceNoList, 쉼표)
+    posted_at: datetime | None  # 게시일시
+    changed_at: datetime | None  # 변경일시
+    raw: dict = field(default_factory=dict)
+
+
+def _ym_add(d: date, months: int) -> str:
+    y, m = divmod(d.year * 12 + d.month - 1 + months, 12)
+    return f"{y:04d}{m + 1:02d}"
+
+
+PLAN_MONTHS_BACK = 3  # 발주년월이 이만큼 지난 계획까지 (늦어지는 사업이 많다)
+PLAN_MONTHS_AHEAD = 12
+
+
+def plan_from(r: dict, kind: str) -> Plan | None:
+    no = _pick(r, "orderPlanUntyNo")
+    if not no:
+        return None
+    nos = [re.sub(r"-\d{1,3}$", "", s.strip()) for s in re.split(r"[,\s]+", _pick(r, "bidNtceNoList")) if s.strip()]
+    return Plan(no=no, kind=kind, title=_pick(r, "bizNm", "prdctClsfcNoNm"), agency=_pick(r, "orderInsttNm", "totlmngInsttNm"),
+                year=_int(r.get("orderYear")), month=_int(r.get("orderMnth")), amount=_amount(r.get("sumOrderAmt") or r.get("orderContrctAmt")),
+                method=_pick(r, "cntrctMthdNm"), dept=_pick(r, "deptNm"), officer=_pick(r, "ofclNm"), tel=_pick(r, "telNo"),
+                notice_nos=list(dict.fromkeys(nos)), posted_at=_when(r.get("nticeDt")), changed_at=_when(r.get("chgDt")), raw=r)
+
+
+def list_plans(key: str, kind: str, keyword: str, begin: datetime, end: datetime, today: date,
+               opener: Opener = urlopen_bytes, counter: Callable[[int], None] | None = None) -> list[Plan]:
+    """게시일시가 begin~end 이고 발주년월이 석 달 전~열두 달 뒤인 `kind` 발주계획 중 사업명에 keyword 가 든 것 (7일씩 나눠 부른다)."""
+    out: list[Plan] = []
+    for b, e in _windows(begin, end):
+        params = {"serviceKey": key, "type": "json", "numOfRows": ROWS, "bizNm": keyword,
+                  "orderBgnYm": _ym_add(today, -PLAN_MONTHS_BACK), "orderEndYm": _ym_add(today, PLAN_MONTHS_AHEAD),
+                  "inqryBgnDt": b.strftime("%Y%m%d%H%M"), "inqryEndDt": e.strftime("%Y%m%d%H%M")}
+        for r in _pages(PLAN_URL.format(kind=_PATH[kind]), params, opener, counter)[0]:
+            p = plan_from(r, kind)
+            if p is not None and keyword in p.title:
+                out.append(p)
+    return out
