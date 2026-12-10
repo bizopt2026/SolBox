@@ -2,7 +2,7 @@
 {# 대화 맨 끝의 지금 일어나는 일 (#cowork-tail): 대기·진행 중에는 이것만 스스로 다시 부른다. 실패하면 "다시 시도". #}
 {% set job = thread.active_job %}
 {% set last = thread.messages[-1] if thread.messages else none %}
-{% set state = ("pending" if job.status == "pending" else "running") if job is not none and job.status in ont.JOB_ACTIVE else ("failed" if job is not none and job.status == "failed" and last is not none and last.role == "user" else "idle") %}
+{% set state = ("pending" if job.status == "pending" else "running") if job is not none and job.status in ont.JOB_ACTIVE else ("failed" if job is not none and job.status == "failed" and last is not none and last.role in ("user", "web") else "idle") %}
 {% set stalled = ai_off and state == "pending" %}
 <div id="cowork-tail" class="chat-tail" data-state="{{ state }}"
   {% if state in ("pending", "running") and not stalled %}hx-get="/cowork/threads/{{ thread.id }}/live" hx-trigger="every {{ '1s' if state == 'running' else '2s' }}" hx-swap="outerHTML"{% endif %}>

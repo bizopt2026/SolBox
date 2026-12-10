@@ -71,16 +71,18 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     if target is None:
         return "deleted"
     ctx = cowork.build_context(db, KnowledgeMirror(settings.knowledge_dir), target)
-    recent = list(db.scalars(select(AIMessage).where(AIMessage.thread_id == thread.id).order_by(AIMessage.id.desc()).limit(cowork.HISTORY_LIMIT)))[::-1]
+    # 웹 조사 메모(role "web")는 대화 구역에 넣지 않는다: 웹 조사 메모 구역(`cowork.web_memos`)에 따로 있다
+    recent = list(db.scalars(select(AIMessage).where(AIMessage.thread_id == thread.id, AIMessage.role != "web")
+                             .order_by(AIMessage.id.desc()).limit(cowork.HISTORY_LIMIT)))[::-1]
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_safe(m.content or '')}" for m in recent)
     prompt = load_prompt(
         "cowork_chat", today=date.today().isoformat(), instructions=_safe(ctx.instructions), strategies=_safe(ctx.strategies),
-        record=_safe(ctx.record), files=_safe(ctx.files), conversation=conversation or "(없음)",
+        record=_safe(ctx.record), files=_safe(ctx.files), web=_safe(cowork.web_memos(thread)) or "(웹 조사 메모 없음)", conversation=conversation or "(없음)",
         suggest_kinds=_kinds_text(thread.target_type), status_codes=", ".join(f"`{c}`({n})" for c, n in ontology.INITIATIVE_STATUSES.items()),
     )
     tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
-    source, said = ctx.source, "\n".join(m.content or "" for m in recent if m.role == "user")
+    source, said = ctx.source + "\n" + cowork.web_evidence(thread), "\n".join(m.content or "" for m in recent if m.role == "user")
     basis_rev = guards.rev_of(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡지 않는다
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()

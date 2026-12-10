@@ -128,10 +128,15 @@ def retry(thread_id: int, user: User = Depends(require_user), db: Session = Depe
     t, obj = _thread_and_target(db, thread_id)
     job = t.active_job
     last = t.messages[-1] if t.messages else None
-    if job is None or job.status != ontology.JOB_FAILED or last is None or last.role != "user":
+    # 마지막 메시지가 사람의 말(또는 이어진 답이 실패한 웹 조사 메모)일 때만: 실패한 작업과 같은 종류로 다시 넣는다
+    if job is None or job.status != ontology.JOB_FAILED or last is None or last.role not in ("user", "web"):
         raise HTTPException(status_code=400, detail="다시 시도할 수 있는 대화 작업이 없어요.")
     url = _thread_url(t)
-    if cowork.start_job(db, t, user) is None:
+    try:
+        again = cowork.retry_job(db, t, user)
+    except cowork.WebBusy:
+        return notices.redirect(url, "cowork_web_busy")
+    if again is None:
         return notices.redirect(url, "busy")
     return RedirectResponse(url, status_code=303)
 

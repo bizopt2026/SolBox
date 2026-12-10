@@ -207,15 +207,21 @@ def move_choices(db: Session) -> list[Initiative]:
 
 # ---- 작업 ----
 
-def start_job(db: Session, thread: AIThread, user: User | None, rows: list | None = None) -> AIJob | None:
-    """대화 작업을 넣는다 (메시지와 한 트랜잭션). 이미 이 대화에 작업이 돌고 있으면 None."""
+def _claim(db: Session, thread: AIThread, job: AIJob, rows: list | None, check=None) -> AIJob | None:
+    """작업을 넣고 대화의 `active_job_id` 를 조건부 UPDATE 로 잡는다 (메시지와 한 트랜잭션). 이미 이 대화에 작업이 돌고 있으면 None.
+    `check(db, job)` 은 쓰기 잠금을 잡은 뒤(작업 줄을 넣은 뒤) 부르는 검사: 예외를 내면 되돌리고 그 예외를 그대로 낸다."""
     db.refresh(thread)
     if is_busy(thread):
         return None
     tid, previous = thread.id, thread.active_job_id
-    job = AIJob(kind="cowork_chat", input={"thread_id": tid}, requester_id=getattr(user, "id", None), priority=0, status=ontology.JOB_PENDING)
     db.add(job)
     db.flush()
+    if check is not None:
+        try:
+            check(db, job)
+        except Exception:
+            db.rollback()
+            raise
     same = AIThread.active_job_id.is_(None) if previous is None else AIThread.active_job_id == previous
     claimed = db.execute(update(AIThread).where(AIThread.id == tid, same).values(active_job_id=job.id, updated_at=datetime.now()))
     if claimed.rowcount != 1:
@@ -226,6 +232,98 @@ def start_job(db: Session, thread: AIThread, user: User | None, rows: list | Non
     db.commit()
     db.refresh(thread)
     return job
+
+
+def start_job(db: Session, thread: AIThread, user: User | None, rows: list | None = None) -> AIJob | None:
+    """대화 작업을 넣는다 (메시지와 한 트랜잭션). 이미 이 대화에 작업이 돌고 있으면 None."""
+    job = AIJob(kind="cowork_chat", input={"thread_id": thread.id}, requester_id=getattr(user, "id", None), priority=0, status=ontology.JOB_PENDING)
+    return _claim(db, thread, job, rows)
+
+
+# ---- 웹 보강 조사 (`cowork_web`, AI 대화 넓히기 2026-12-10) ----
+
+WEB_BUSY = "앞의 웹 조사가 끝나면 다시 눌러 주세요."
+WEB_UNOPENED = "(열어 보지 못한 출처)"  # 메모 줄 끝 표시: 이 줄은 근거 확인 원문에 넣지 않는다
+WEB_MEMOS_COUNT = 3  # 대화 프롬프트에 넣는 최근 웹 메모 수
+WEB_MEMOS_CAP = 12000  # 웹 메모 합계 글자 수
+
+
+class WebBusy(Exception):
+    """그 사람의 대기·진행 중인 웹 조사가 이미 있다 (한 사람당 하나)."""
+
+
+def _one_web_per_person(db: Session, job: AIJob) -> None:
+    others = db.scalar(select(func.count()).select_from(AIJob).where(
+        AIJob.kind == "cowork_web", AIJob.requester_id == job.requester_id, AIJob.status.in_(ontology.JOB_ACTIVE), AIJob.id != job.id))
+    if others:
+        raise WebBusy(WEB_BUSY)
+
+
+def _web_job(thread: AIThread, user: User | None, question: str) -> AIJob:
+    return AIJob(kind="cowork_web", input={"thread_id": thread.id, "question": question}, requester_id=getattr(user, "id", None),
+                 priority=0, status=ontology.JOB_PENDING)
+
+
+def start_web_job(db: Session, thread: AIThread, user: User, question: str) -> AIJob | None:
+    """웹 조사 작업을 넣는다: 사람 메시지("웹 조사 요청" 표시)와 작업을 한 트랜잭션으로. 이 대화가 바쁘면 None,
+    그 사람의 대기·진행 중인 웹 조사가 이미 있으면 `WebBusy` (작업 줄을 넣어 쓰기 잠금을 잡은 뒤 세므로 동시에 눌러도 하나)."""
+    row = AIMessage(thread_id=thread.id, role="user", content=question, user_id=user.id, sources=[{"kind": "web_request"}])
+    return _claim(db, thread, _web_job(thread, user, question), [row], check=_one_web_per_person)
+
+
+def retry_job(db: Session, thread: AIThread, user: User | None) -> AIJob | None:
+    """실패한 작업을 같은 종류로 다시 넣는다: 웹 조사는 같은 질문으로(질문 메시지는 다시 쌓지 않는다), 그 밖은 대화 답.
+    이 대화가 바쁘면 None, 웹 조사가 한 사람당 하나를 넘으면 `WebBusy`."""
+    failed = thread.active_job
+    if failed is not None and failed.kind == "cowork_web":
+        question = str((failed.input or {}).get("question") or "")
+        return _claim(db, thread, _web_job(thread, user, question), None, check=_one_web_per_person)
+    return start_job(db, thread, user)
+
+
+def _recent_memos(thread: AIThread) -> list[AIMessage]:
+    return [m for m in thread.messages if m.role == "web"][-WEB_MEMOS_COUNT:]
+
+
+def _memo_text(m: AIMessage) -> str:
+    lines = [m.content or ""]
+    for i, s in enumerate(m.sources or [], start=1):
+        if isinstance(s, dict) and s.get("url"):
+            mark = "" if s.get("opened") else " " + WEB_UNOPENED
+            lines.append(f"[출처 {i}] {s.get('title') or ''} {s['url']}{mark}")
+    return "\n".join(lines)
+
+
+def _capped(texts: list[str]) -> list[str]:
+    """새것부터 합계 상한까지 담고, 차례는 오래된 것부터로 돌린다."""
+    out, used = [], 0
+    for text in reversed(texts):
+        room = WEB_MEMOS_CAP - used
+        if room <= 0:
+            break
+        cut = text[:room]
+        used += len(cut)
+        out.append(cut + ("\n(…길어서 뒷부분은 잘렸어요)" if len(text) > room else ""))
+    return out[::-1]
+
+
+def web_memos(thread: AIThread) -> str:
+    """이 대화의 최근 웹 메모 3개 (합계 글자 상한). 대화 프롬프트의 웹 조사 메모 구역에 들어간다. 없으면 빈 글."""
+    return "\n\n".join(f"### 웹 조사 메모 {i}\n{t}" for i, t in enumerate(_capped([_memo_text(m) for m in _recent_memos(thread)]), start=1))
+
+
+def web_evidence(thread: AIThread) -> str:
+    """근거 확인 원문에 더할 웹 메모 줄: 열어 본 출처가 있는 줄만 (`WEB_UNOPENED` 가 붙은 줄은 뺀다).
+    줄은 통째로만 넣는다 (상한에서 잘린 줄은 끝 표시가 떨어져 나가 열어 본 줄처럼 보일 수 있다)."""
+    keep, used = [], 0
+    for m in reversed(_recent_memos(thread)):
+        lines = (m.content or "").splitlines()
+        size = sum(len(x) + 1 for x in lines)
+        if used + size > WEB_MEMOS_CAP:
+            break
+        used += size
+        keep[:0] = [x for x in lines if x.strip() and not x.rstrip().endswith(WEB_UNOPENED)]
+    return "\n".join(keep)
 
 
 # ---- AI가 읽는 맥락 ----

@@ -7,7 +7,7 @@
     {% if can_delete_thread(thread) %} · {{ confirm_link("/cowork/threads/" ~ thread.id ~ "/delete", label="대화 지우기", cls="small ghost danger", ask="이 대화를 지울까요?") }}{% endif %}</p>
   <div class="chat-list chat-scroll" data-chat-scroll>
   {% for m in thread.messages %}
-    <div class="chat-msg {{ m.role }}"><span class="chat-who">{% if m.role == "user" %}{{ (m.user.name or m.user.username) if m.user else "팀원" }}{% else %}AI{% endif %}{% if m.created_at %} · {{ kdatetime(m.created_at) }}{% endif %}</span>{% if m.role == "user" %}{{ m.content }}{% else %}<div class="md">{{ m.content | md }}</div>{% endif %}
+    <div class="chat-msg {{ m.role }}"><span class="chat-who">{% if m.role == "user" %}{{ (m.user.name or m.user.username) if m.user else "팀원" }}{% if (m.sources or [])|selectattr("kind", "equalto", "web_request")|list %} · 웹 조사 요청{% endif %}{% elif m.role == "web" %}웹 조사 메모{% else %}AI{% endif %}{% if m.created_at %} · {{ kdatetime(m.created_at) }}{% endif %}</span>{% if m.role == "user" %}{{ m.content }}{% else %}<div class="md">{{ m.content | md }}</div>{% endif %}
     {% if m.suggestions %}
       <ul class="cowork-suggest">
       {% for s in m.suggestions %}
