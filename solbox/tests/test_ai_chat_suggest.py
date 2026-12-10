@@ -135,3 +135,25 @@ def test_suggestion_labels_per_target():
     from app.ai import cowork_tasks
     assert f"`summary`({ontology.prop('bm', 'summary')})" in cowork_tasks._kinds_text("bm")
     assert "`memo`(내 메모 한 줄)" in cowork_tasks._kinds_text("bid_notice")
+
+
+def test_prompt_tells_replace_kinds_the_length_limit():
+    """통째로 바꾸는 종류는 프롬프트에 글자 수 상한(cowork.VALUE_MAX)이 적힌다: 넘는 제안은 정리 때 버려지므로 AI가 알아야 한다."""
+    from app.ai import cowork_tasks
+
+    limit = f"{cowork.VALUE_MAX}자 이내"
+    bm = cowork_tasks._kinds_text("bm")
+    for k in ("summary", "target_customers", "revenue_model"):
+        line = next(x for x in bm.splitlines() if x.strip().startswith(f"- `{k}`"))
+        assert limit in line
+    sol = cowork_tasks._kinds_text("solution")
+    for k in ("summary", "usage_direction", "applicable_types"):
+        assert limit in next(x for x in sol.splitlines() if x.strip().startswith(f"- `{k}`"))
+    for k in ("description", "tags", "field", "stage"):  # 덧붙이는 종류·코드 값에는 붙이지 않는다
+        assert limit not in next(x for x in sol.splitlines() if x.strip().startswith(f"- `{k}`"))
+    assert limit in next(x for x in cowork_tasks._kinds_text("customer").splitlines() if "`industry`" in x)
+
+
+def test_partner_description_label_uses_ontology_name(db):
+    assert cowork.suggestion_text({"kind": "description", "value": "ESS 시공"}, "partner") == f"{ontology.prop('partner', 'description')} 한 줄: ESS 시공"
+    assert cowork.suggestion_text({"kind": "description", "value": "x"}, "solution") == "설명 한 줄: x"

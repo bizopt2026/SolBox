@@ -46,7 +46,7 @@ def split_answer(text: str) -> tuple[str, list]:
 
 KIND_HELP = {
     "summary": "이 칸 전체를 새 글로 바꿉니다 (솔루션은 한 줄 소개, 사업 모델은 한 줄 설명)",
-    "description": "설명 끝에 덧붙일 한 줄 (기존 글은 그대로)",
+    "description": "설명(파트너는 소개) 끝에 덧붙일 한 줄 (기존 글은 그대로)",
     "usage_direction": "활용 방향 전체를 새 글로 바꿉니다",
     "applicable_types": "적용 유형 전체를 새 글로 바꿉니다",
     "tags": "더할 태그 (쉼표로 여러 개 가능, 이미 있는 태그는 건너뜀)",
@@ -57,16 +57,24 @@ KIND_HELP = {
     "target_customers": "대상 고객 유형 전체를 새 글로 바꿉니다",
     "revenue_model": "수익 구조 전체를 새 글로 바꿉니다",
     "star": "이 공고에 별표를 켭니다 (값은 별표를 켤 이유 한 줄, [반영]을 누른 사람 본인의 별표). 참여를 검토할 만할 때만",
-    "register": "이 리서치 항목을 솔루션 후보로 등록 (값은 솔루션 이름 80자 이내, 선택 키 `summary` 에 한 줄 요약 300자 이내). 등록할 만하다고 판단될 때만 1개",
+    "register": "이 리서치 항목을 솔루션 후보로 등록 (값은 솔루션 이름 80자 이내, 선택 키 `summary` 에 한 줄 소개 300자 이내). 등록할 만하다고 판단될 때만 1개",
     "web": "웹에서 검색해 확인해 볼 질문 하나(값은 검색 질문 한 문장, 기록은 바뀌지 않음). 기록과 자료만으로는 알 수 없어 웹에서 사실을 확인해야 할 때만, 한 답에 최대 1개. 사람이 [찾아보기]를 눌러야 웹 조사가 돌아요",
 }
+
+
+def _kind_help(k: str) -> str:
+    """제안 종류 설명. 칸을 통째로 바꾸는 종류는 글자 수 상한(`cowork.VALUE_MAX`)을 붙인다: 넘는 제안은 정리 때 버려진다."""
+    text = KIND_HELP.get(k, "")
+    if k in cowork.REPLACE_KINDS and k not in ("field", "stage"):
+        text = f"{text} (새 값은 {cowork.VALUE_MAX}자 이내. 넘으면 제안이 버려집니다)"
+    return text
 
 
 def _kinds_text(code: str) -> str:
     kinds = cowork.TARGETS[code].kinds if code in cowork.TARGETS else ()
     if not kinds:
         return "없음 (이 기록에는 제안을 붙이지 말고 글로만 답하세요)"
-    return "\n" + "\n".join(f"   - `{k}`({cowork.suggestion_label(k, code)}): {KIND_HELP[k]}" if k in KIND_HELP else f"   - `{k}`({cowork.suggestion_label(k, code)})" for k in kinds)
+    return "\n" + "\n".join(f"   - `{k}`({cowork.suggestion_label(k, code)}): {_kind_help(k)}" if _kind_help(k) else f"   - `{k}`({cowork.suggestion_label(k, code)})" for k in kinds)
 
 
 def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:

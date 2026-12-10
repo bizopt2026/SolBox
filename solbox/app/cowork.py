@@ -31,7 +31,8 @@ SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 �
                      "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표",
                      "industry": "업종", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조"}
 TARGET_LABELS = {("bid_notice", "memo"): "내 메모 한 줄", ("bid_notice", "star"): "내 별표",  # 입찰 공고는 [반영]을 누른 사람 본인의 별표·메모
-                 ("solution", "summary"): ontology.prop("solution", "summary"), ("bm", "summary"): ontology.prop("bm", "summary")}  # 칸 이름은 온톨로지 속성 이름
+                 ("solution", "summary"): ontology.prop("solution", "summary"), ("bm", "summary"): ontology.prop("bm", "summary"),
+                 ("partner", "description"): f"{ontology.prop('partner', 'description')} 한 줄"}  # 칸 이름은 온톨로지 속성 이름
 
 
 def suggestion_label(kind: str, code: str = "") -> str:

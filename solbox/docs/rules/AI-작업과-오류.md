@@ -65,7 +65,7 @@
 
 설계 `docs/superpowers/specs/2026-12-10-ai-conversation-design.md` §6.4, 시험 `tests/test_ai_chat_web.py`·`tests/test_ai_chat_web_ui.py`. 대화 대상·제안 규칙은 `docs/rules/대상과-데이터.md` "AI 대화 넓히기".
 
-- **시작은 사람만**: 입력칸의 [웹에서 찾기](`POST /cowork/threads/{번호}/web`, 새 대화면 `/cowork/{code}/{번호}/threads/web` + 폼 표) 또는 AI 답의 `web` 제안의 [찾아보기](`…/suggestions/{sid}/search`). 셋 다 AI 문(`require_ai_on`·`AI_POSTS`)이고 알림은 `cowork_web_started`. 질문은 대화에 사람 메시지로 남는다 (`sources=[{"kind": "web_request"}]`, 화면 표시 "웹 조사 요청").
+- **시작은 사람만**: 입력칸의 [웹에서 찾기](`POST /cowork/threads/{번호}/web`, 새 대화면 `/cowork/{code}/{번호}/threads/web` + 폼 표) 또는 AI 답의 `web` 제안의 [찾아보기](`…/suggestions/{sid}/search`). 셋 다 AI 문(`require_ai_on`·`AI_POSTS`)이다. 두 `/web` 은 알림 없이 그 대화로 돌아가 진행 조각을 보이고, [찾아보기]만 알림 `cowork_web_started` 를 붙인다. 한 사람 하나를 넘으면 셋 다 `cowork_web_busy`. 질문은 대화에 사람 메시지로 남는다 (`sources=[{"kind": "web_request"}]`, 화면 표시 "웹 조사 요청").
 - **도구 분리**: 처리기 `ai/cowork_web_tasks.py`(프롬프트 `prompts/cowork_web.md`)는 `WEB_TOOLS` 만 쓰고, 대화 작업 `cowork_chat` 은 지금처럼 도구가 없다 (한 작업에 섞지 않는다). 웹 작업의 자료는 대상 종류·이름·핵심 칸(`TargetDef.facts`)과 최근 사용자 말 3개뿐이고(기록 사본 전체·다른 기록은 넣지 않는다), 모두 `<<<DATA … DATA>>>` 안(표지 흉내는 `_safe`).
 - **작업 폴더** `data_dir/cowork_web_work/`(`Settings.cowork_web_work_dir`)는 작업마다 비우고 시작한다. 폴더는 하나라서 `ai_concurrency` 를 2 이상으로 두면 동시에 도는 다른 웹 조사의 폴더도 비워진다 (웹 도구만 쓰므로 폴더에 남길 것이 없어 지금은 문제가 없다).
 - **시간 제한** `cowork_web_timeout_s` 기본 **600초** (리서치의 1800초를 쓰면 작업자 하나가 30분까지 묶인다). 우선순위 **0** (사람이 기다린다). **한 사람당 대기·진행 중 `cowork_web` 하나** (`cowork.start_web_job`: 작업 줄을 넣어 쓰기 잠금을 잡은 뒤 세므로 동시에 눌러도 하나), 넘으면 `cowork_web_busy`("앞의 웹 조사가 끝나면 다시 눌러 주세요"). 한 대화에 작업 하나는 대화 작업과 같다 (`active_job_id` 조건부 갱신 `cowork._claim`).
