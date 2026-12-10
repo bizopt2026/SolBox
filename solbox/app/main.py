@@ -17,7 +17,6 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from jinja2 import pass_context
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
@@ -490,6 +489,9 @@ def create_app(settings: Settings) -> FastAPI:
         same_site="lax",
         https_only=bool(settings.ssl_certfile),
     )
+    from app.web_perf import CachedStatic, GZipText
+
+    app.add_middleware(GZipText)  # 화면 HTML·CSS·JS 를 줄여 보낸다 (속도 개선 2026-12-10, app/web_perf.py)
     app.add_exception_handler(AIOff, _ai_off_handler)
     app.add_exception_handler(LoginRequired, _login_required_handler)
     app.add_exception_handler(MustChangePassword, _must_change_handler)
@@ -503,7 +505,7 @@ def create_app(settings: Settings) -> FastAPI:
     templates_dir = APP_DIR / "templates"
     static_dir.mkdir(exist_ok=True)
     templates_dir.mkdir(exist_ok=True)
-    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    app.mount("/static", CachedStatic(directory=static_dir), name="static")  # ?v= 붙은 파일은 1년, 글꼴·아이콘은 30일 캐시 (app/web_perf.py)
     app.state.templates = Jinja2Templates(directory=templates_dir)
     # 화면 파일을 시작할 때 한 번 모두 읽어 둔다 (베타 Z): 서버가 도는 중에 git pull 로 파일이 바뀌어도
     # 다시 시작할 때까지는 시작 때의 프로그램과 화면이 짝을 이룬다 (옛 코드 + 새 화면 = 500 을 막는다).

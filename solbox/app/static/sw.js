@@ -15,13 +15,17 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
     return Promise.all(keys.filter(function (k) { return k.indexOf("solbox-") === 0 && k !== CACHE; })
       .map(function (k) { return caches.delete(k); }));
+  }).then(function () {
+    // 화면 이동 요청을 워커가 깨어나기를 기다리지 않고 바로 서버로 보낸다 (navigation preload, 속도 개선 2026-12-10).
+    // 워커가 잠들어 있다 깨는 동안(PC 에 따라 수십~수백 ms) 메뉴를 눌러도 요청이 출발하지 않았다
+    if (self.registration.navigationPreload) return self.registration.navigationPreload.enable().catch(function () {});
   }).then(function () { return self.clients.claim(); }));
 });
 
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.mode !== "navigate" || req.method !== "GET") return;  // 화면 이동만. 나머지는 브라우저가 그대로 처리한다
-  e.respondWith(fetch(req).catch(function () {
+  e.respondWith(Promise.resolve(e.preloadResponse).then(function (pre) { return pre || fetch(req); }).catch(function () {
     return caches.match(OFFLINE).then(function (r) { return r || Response.error(); });
   }));
 });

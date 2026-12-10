@@ -638,8 +638,9 @@ class Activity(Stamped, Origin, Base):
     summary_md: Mapped[str] = mapped_column(Text, default="")
     # 옛 JSON 열 (물리 열 이름 follow_ups / demand_signals 그대로). 단위 2 이후 읽지도 쓰지도 않는다: 복사 이관(migrate.copy_activity_json)만 읽는다.
     # 후속 조치·고객 니즈는 follow_ups / customer_needs 표(아래 `follow_ups`·`needs` 관계)에 있다.
-    legacy_follow_ups: Mapped[list] = mapped_column("follow_ups", JSON, default=list)
-    legacy_demand_signals: Mapped[list] = mapped_column("demand_signals", JSON, default=list)
+    # 읽지 않는 열이라 ORM 은 처음부터 불러오지 않는다 (deferred): 목록·홈이 활동 기록을 읽을 때마다 JSON 을 풀던 시간을 던다 (속도 개선 2026-12-10)
+    legacy_follow_ups: Mapped[list] = mapped_column("follow_ups", JSON, default=list, deferred=True, deferred_group="legacy")
+    legacy_demand_signals: Mapped[list] = mapped_column("demand_signals", JSON, default=list, deferred=True, deferred_group="legacy")
 
     follow_ups: Mapped[list[FollowUp]] = relationship(
         back_populates="activity", cascade="all, delete-orphan", passive_deletes=True,

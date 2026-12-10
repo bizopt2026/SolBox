@@ -281,8 +281,16 @@
   (function () {
     var memo = document.getElementById("f-raw_text");
     if (!memo) return;
-    var grow = function () { memo.style.height = "auto"; memo.style.height = Math.min(memo.scrollHeight + 2, Math.round(window.innerHeight * 0.6)) + "px"; };
-    memo.addEventListener("input", grow);
+    var cap = function () { return Math.round(window.innerHeight * 0.6); };
+    var grow = function () { memo.style.height = "auto"; memo.style.height = Math.min(memo.scrollHeight + 2, cap()) + "px"; memo._growLen = memo.value.length; };
+    memo.addEventListener("input", function () {  // 늘어날 때는 접지 않고 넘친 만큼만 (속도 개선 2026-12-10, 아래 fitTyping 과 같은 까닭)
+      if (memo._growLen !== undefined && memo.value.length >= memo._growLen) {
+        memo._growLen = memo.value.length;
+        if (memo.scrollHeight > memo.clientHeight && memo.clientHeight < cap()) memo.style.height = Math.min(memo.scrollHeight + 2, cap()) + "px";
+        return;
+      }
+      grow();
+    });
     if (memo.value) grow();
   })();
 
@@ -1143,9 +1151,21 @@
     if (!t || t.tagName !== "TEXTAREA" || !t.offsetParent) return; // 숨겨진 칸은 열릴 때 맞춘다
     t.style.height = "auto";
     t.style.height = t.scrollHeight + 2 + "px";
+    t._fitLen = t.value.length;
   }
   function fitAll(root) { (root || document).querySelectorAll("textarea").forEach(fit); }
-  document.addEventListener("input", function (e) { if (e.target.tagName === "TEXTAREA") fit(e.target); });
+  // 글자를 칠 때마다 높이를 "auto" 로 접었다 다시 재면 화면 전체 배치를 두 번씩 새로 계산해 긴 화면에서 입력이 굼떴다 (속도 개선 2026-12-10).
+  // 글이 늘어날 때는 넘친 만큼만 늘리고(배치 한 번), 줄어들 때(지우기·잘라내기)만 접었다 다시 잰다
+  function fitTyping(t) {
+    if (!t.offsetParent || t.id === "f-raw_text") return; // 메모 칸은 따로 (화면 높이의 60% 까지)
+    if (t._fitLen !== undefined && t.value.length >= t._fitLen) {
+      t._fitLen = t.value.length;
+      if (t.scrollHeight > t.clientHeight) t.style.height = t.scrollHeight + 2 + "px";
+      return;
+    }
+    fit(t);
+  }
+  document.addEventListener("input", function (e) { if (e.target.tagName === "TEXTAREA") fitTyping(e.target); });
   document.addEventListener("toggle", function (e) { if (e.target.tagName === "DETAILS") fitAll(e.target); }, true);
   document.body.addEventListener("htmx:afterSwap", function (e) { fitAll(e.target); });
   window.addEventListener("resize", function () { fitAll(); });
