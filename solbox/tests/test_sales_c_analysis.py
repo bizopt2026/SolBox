@@ -34,6 +34,12 @@ def _world(db, n=3):
 
 def test_page_sections(user_client, db):
     _world(db)
+    from sqlalchemy import select as _select
+
+    from app.models import User as _User
+
+    db.scalar(_select(_User).where(_User.username == "kim")).view_all_teams = True  # "전체"·팀별 비교는 모든 팀을 보는 사람만 (팀 보기 범위 2026-12-11)
+    db.commit()
     page = user_client.get("/opportunities/analysis").text
     assert "영업기회 분석" in page and "최근 90일" in page and "이번 분기" in page and "영업1팀" in page
     for label in ("수주", "실패", "수주율", "평균 수주 기간", "단계별 체류와 전환", "월별 수주 금액", "사유", "팀별 비교", "숫자는 이렇게 세요"):
@@ -93,3 +99,9 @@ def test_query_count_is_flat(app, user_client, db):
         db.add(o)
         db.commit()
     assert _count(app, lambda: user_client.get("/opportunities/analysis")) == small
+
+
+def test_one_team_viewer_sees_own_team_without_compare_table(user_client, db):
+    t = _world(db)
+    page = user_client.get("/opportunities/analysis").text  # 다른 팀 기록을 못 보는 사람: 기본이 내 팀, "전체"·팀별 비교 없음
+    assert "팀별 비교" not in page and 'aria-current="page">영업1팀' in page and ">전체<" not in page

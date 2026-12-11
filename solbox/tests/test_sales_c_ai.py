@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.ai.queue import process_next
-from app.models import AIJob, Customer, Opportunity, Team
+from app.models import AIJob, Customer, Opportunity, Team, User
 from tests.conftest import nloc
 
 ANSWER = {"summary": "수주율은 50% 입니다.", "highlights": ["실패 1건은 경쟁사 선택"], "causes": ["가격 경쟁"], "actions": ["협상 30일 넘은 건 점검"]}
@@ -65,6 +65,7 @@ def test_changed_numbers_are_flagged(app, user_client, db, settings, fake_claude
 def test_team_param_is_kept_and_validated(user_client, db):
     t = Team(name="영업1팀")
     db.add(t)
+    db.scalar(select(User).where(User.username == "kim")).view_all_teams = True  # 모든 팀을 고를 수 있는 사람 (팀 보기 범위 2026-12-11: 아니면 내 팀만)
     db.commit()
     r = user_client.post("/opportunities/analysis/ai", data={"period": "nope", "team": str(t.id)}, follow_redirects=False)
     assert nloc(r) == f"/opportunities/analysis?team={t.id}&notice=ai_insight_started"

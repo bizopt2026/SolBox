@@ -254,7 +254,7 @@ def _analysis_url(period: str, team_raw: str) -> str:
 def _analysis_teams(db: Session, user: User) -> tuple[list, bool]:
     """분석 화면의 팀 탭: 모든 팀 기록을 보는 사람은 모든 팀과 "전체", 아니면 내 팀만 (팀이 정해지지 않은 기록의 "팀 없음" 탭은 모두에게)."""
     team_list = teams.ordered(db)
-    if visibility.sees_all(user):
+    if not team_list or visibility.sees_all(user):  # 팀이 없으면 모든 기록이 팀 없는 기록이라 예전과 같다
         return team_list, True
     return [t for t in team_list if t.id == user.team_id], False
 
