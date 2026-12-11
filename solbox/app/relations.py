@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.orm import Session
 
-from app import ontology, origin, report_periods
+from app import ontology, origin, report_periods, visibility
 from app.db import Base
 
 CHUNK = 500  # IN 목록 하나의 최대 길이
@@ -69,9 +69,21 @@ class Edge:
         if memo is not None:  # `related` 한 번 안: 따라가서 얻는 관계들이 같은 첫 걸음을 되풀이한다 (같은 질의를 다시 하지 않는다)
             key = (id(db), self.rel, self.src, self.dst, tuple(ids))
             if key not in memo:
-                memo[key] = self._pairs(db, ids)
+                memo[key] = self._seen(db, self._pairs(db, ids))
             return list(memo[key])
-        return self._pairs(db, ids)
+        return self._seen(db, self._pairs(db, ids))
+
+    def _seen(self, db: Session, pairs: list) -> list:
+        """보는 사람이 달린 세션(GET 화면)이면 도착 기록 중 볼 수 없는 팀 공유 기록을 뺀다 (코어 질의라 `_scope_reads` 가 거르지 않는다).
+        그래야 건수("외 N건", 목록의 "연결")와 건너서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 걸음마다 질의 하나를 더할 뿐이다."""
+        viewer = visibility.current(db)
+        if viewer is None or not pairs:
+            return pairs
+        model = ontology.TYPES[self.dst].model
+        if model not in visibility.FILTERED:
+            return pairs
+        keep = visibility.visible_ids(db, model, {b for _, b, _m in pairs}, viewer)
+        return [p for p in pairs if p[1] in keep]
 
     def _pairs(self, db: Session, ids: list) -> list[tuple[int, int, dict | None]]:
         out: list[tuple[int, int, dict | None]] = []
@@ -467,7 +479,7 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
         elif code == "customer_need":
             it.label = " ".join(o.content.split())
             it.url = f"/needs/{o.id}"  # 고객니즈 상세 (2026-11-27)
-            it.note = f"{o.activity.title or '(제목 없음)'} ({_date_text(o.activity.date)})" if o.activity is not None else ontology.NEED_SOURCE_DIRECT
+            it.note = f"{o.activity.title or '(제목 없음)'} ({_date_text(o.activity.date)})" if o.activity is not None else needs_source_missing(o)
             opp = opps.get(o.opportunity_id)
             if opp is not None:
                 it.badge = (ontology.OPPORTUNITY_STAGE_CLASS.get(opp.stage, ""), f"{ontology.label('opportunity')} · {opp.name} · {ontology.OPPORTUNITY_STAGES.get(opp.stage, opp.stage)}")
@@ -475,7 +487,8 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
             it.label = o.task
             it.url = f"/activities/{o.activity_id}"
             it.done = bool(o.done)
-            bits = [f"담당 {o.owner}" if o.owner else "", f"기한 {fmt(o.due)}" if o.due else "", o.activity.title or "(제목 없음)"]
+            bits = [f"담당 {o.owner}" if o.owner else "", f"기한 {fmt(o.due)}" if o.due else "",
+                    (o.activity.title or "(제목 없음)") if o.activity is not None else ontology.NEED_SOURCE_HIDDEN]
             it.note = " · ".join(b for b in bits if b)
             if o.due and not o.done and o.due < date.today():  # 지난 기한은 어느 화면에서나 같은 빨간 배지 (UX 2026-12-02 F6: 홈에서만 보였다)
                 it.badge = ("tone-bad", f"{(date.today() - o.due).days}일 지남")
@@ -515,12 +528,17 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
         elif code == "report_item":
             it.label = " ".join(o.task.split())
             it.url = f"/reports/{o.report_id}"
-            it.note = report_label(o.report)
+            it.note = report_label(o.report) if o.report is not None else ""  # 보고를 볼 수 없으면 항목도 걸러지지만, 만일을 위해
             if o.result in ontology.PLAN_RESULTS:
                 it.badge = (ontology.tone_class("plan_result", o.result), ontology.PLAN_RESULTS[o.result])
             it.done = o.result == "done"
         out[o.id] = it
     return out
+
+
+def needs_source_missing(need) -> str:
+    """나온 활동 기록을 읽지 못한 니즈의 "나온 곳": 번호가 남아 있으면 보는 사람이 볼 수 없는(다른 팀) 활동 기록, 아니면 직접 입력."""
+    return ontology.NEED_SOURCE_HIDDEN if need.activity_id is not None else ontology.NEED_SOURCE_DIRECT
 
 
 def report_label(r) -> str:

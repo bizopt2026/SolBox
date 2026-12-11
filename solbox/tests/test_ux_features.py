@@ -36,7 +36,7 @@ def test_d14_is_defined_as_a_set_difference_of_existing_derived_relations():
 
 
 def test_verification_question_2_the_screen_shows_the_answer_directly(db, world, user_client):
-    """docs/ontology.md 11장 확인 질문 2: 이 고객에게 이야기된 솔루션 중 아직 제안하지 않은 것."""
+    """docs/ontology.md 5.1 확인 질문 2: 이 고객에게 이야기된 솔루션 중 아직 제안하지 않은 것."""
     got = relations.path_query(db, world.c_hanbit, ["D14"])
     assert names(got) == ["스마트 조명 제어"]
     page = user_client.get(f"/customers/{world.c_hanbit.id}").text

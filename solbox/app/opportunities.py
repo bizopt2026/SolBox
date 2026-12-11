@@ -88,7 +88,7 @@ def need_label(need: CustomerNeed, limit: int = 60) -> str:
     content = " ".join(need.content.split())
     a = need.activity
     if a is None:
-        return f"{content[:limit]}{'…' if len(content) > limit else ''} ({ontology.NEED_SOURCE_DIRECT})"
+        return f"{content[:limit]}{'…' if len(content) > limit else ''} ({needs_lib.source_label(need)})"
     when = f"{a.date.isoformat()} " if a.date else ""
     return f"{content[:limit]}{'…' if len(content) > limit else ''} ({when}{a.title or '제목 없음'})"
 
@@ -656,9 +656,15 @@ def week_moves(db: Session, today) -> dict[str, dict[str, int]]:
     """최근 7일의 단계 이동: {단계: {"in": 들어온 수, "out": 나간 수}}. 새로 만든 건(from_stage 빈 글)은 그 단계의 "in" 으로 센다. 질의 한 번."""
     from app.models import OpportunityStageChange as Ch
 
+    from app import visibility
+
     since = datetime.combine(today - timedelta(days=WEEK_DAYS - 1), datetime.min.time())
     out: dict[str, dict[str, int]] = {}
-    for frm, to in db.execute(select(Ch.from_stage, Ch.to_stage).where(Ch.changed_at >= since)).all():
+    stmt = select(Ch.from_stage, Ch.to_stage).where(Ch.changed_at >= since)
+    viewer = visibility.current(db)
+    if viewer is not None:  # 단계 이력은 거르는 모델이 아니다: 보는 사람이 볼 수 있는 영업기회의 이동만 센다 (질의는 그대로 하나)
+        stmt = stmt.where(Ch.opportunity_id.in_(select(Opportunity.id).where(visibility.visible(Opportunity, viewer))))
+    for frm, to in db.execute(stmt).all():
         if frm == to:
             continue
         out.setdefault(to, {"in": 0, "out": 0})["in"] += 1

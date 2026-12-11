@@ -11,8 +11,11 @@
 어떻게 거르나:
 - 로그인한 요청(`security.current_user`)이 `attach` 를 부른다. 주소가 팀 공유 기록 하나를 가리키면(`/activities/12/…`) 볼 수 없는 기록은 모든 방법(GET·POST)에서 404 다 (`_guard_path`).
 - 화면을 그리는 GET 요청의 DB 세션에는 보는 사람을 달아 두고, 그 세션의 모든 ORM 읽기(목록·홈·검색·연결된 것·건수·연결 따라 읽기)에 `with_loader_criteria` 로 보기 조건을 더한다 (`_scope_reads`).
+  코어 질의(연결 따라가기의 걸음 `relations.Edge.pairs`, 단계 이동 세기)는 걸러지지 않으므로 그 자리에서 `current`·`visible_ids` 로 거른다.
   POST 는 거르지 않는다: 지우기 전 딸린 기록 세기·연쇄 삭제·지식 사본 쓰기가 전부를 봐야 해서다 (대상 기록 자체는 위의 주소 검사가 막는다).
-- AI 작업·예약 작업·지식 사본(`knowledge/`)은 거르지 않는다 (요청 세션이 아니다). 그래서 AI 초안에는 다른 팀 기록 내용이 섞일 수 있다 (알려진 한계).
+  연결 목록을 통째로 바꾸는 폼 저장은 `relink` 로: 볼 수 없는 번호는 잇지 않고, 지금 이어진 것 중 볼 수 없는 것은 그대로 둔다.
+- AI 작업·예약 작업·지식 사본(`knowledge/`)은 거르지 않는다 (요청 세션이 아니다). AI 가 읽는 지식은 팀 간 공유하고(사용자 결정 2026-12-11),
+  사본에 팀 공유 기록의 팀을 적어 출처를 밝힌다 (`team_name`, `knowledge.py`).
 """
 from __future__ import annotations
 
@@ -24,7 +27,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import and_, event, or_, select, true, update
 from sqlalchemy.orm import Session, with_loader_criteria
 
-from app.models import AIThread, Activity, AppSetting, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, User
+from app.models import AIThread, Activity, AppSetting, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, User
 
 VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
 OFF_KEY = "team_viewer_off"  # 세션 info: 잠시 거르지 않는다 (`unfiltered`)
@@ -33,6 +36,11 @@ BACKFILL_KEY = "team_scope_backfill"  # app_settings: 옛 기록의 팀을 한 �
 STAMPED = (Activity, Proposal, Project, Report)  # 만들 때 팀을 적는 기록 (`team_id` 칸)
 STAMP_ON_CREATE = (Activity, Proposal, Project)  # 만든 사람의 팀을 저절로 적는 기록 (업무 보고는 만들 때 팀을 고른다: routers/reports.py)
 SCOPED = (*STAMPED, Opportunity, FollowUp)  # 팀 공유 기록 전부
+READ_SCOPED = (*SCOPED, AIThread, OpportunityInsight)  # GET 세션의 ORM 읽기에 보기 조건을 거는 모델 (`_scope_reads`)
+# 손으로 거를 때(`visible_ids`: 연결 따라가기 걸음·폼 저장) 보는 모델. 업무 보고 계획 항목은 그 보고를 볼 수 있을 때만 보인다.
+# 계획 항목은 `_scope_reads` 에 넣지 않는다: 업무 보고 화면이 계획 항목을 자기 자신과 잇는 질의(넘어온 항목)에서
+# 별칭 둘의 조건이 바르게 옮겨지지 않아 SQL 오류가 났다. 업무 보고 화면은 보고 자체가 주소 검사로 막히고, 다른 화면은 연결 따라가기로만 읽는다.
+FILTERED = (*READ_SCOPED, ReportPlanItem)
 NOT_FOUND = "항목을 찾을 수 없어요."
 
 
@@ -83,6 +91,8 @@ def visible(model, viewer: Viewer | None):
         return _thread_visible(viewer)
     if model is OpportunityInsight:
         return OpportunityInsight.opportunity_id.in_(select(Opportunity.id).where(visible(Opportunity, viewer)))
+    if model is ReportPlanItem:  # 업무 보고의 계획 항목: 그 보고를 볼 수 있을 때만
+        return ReportPlanItem.report_id.in_(select(Report.id).where(visible(Report, viewer)))
     if model is FollowUp:  # 그 활동 기록을 볼 수 있거나 내가 담당인 할 일
         return or_(FollowUp.activity_id.in_(select(Activity.id).where(visible(Activity, viewer))), FollowUp.owner_user_id == viewer.user_id)
     conds = [belongs(model, None)]
@@ -122,6 +132,7 @@ def _path_targets() -> list[tuple[re.Pattern, type]]:
         if url:
             out.append((re.compile("^" + re.escape(url).replace(re.escape("{id}"), r"(\d+)") + r"(?:/|$)"), model))
             out.append((re.compile(rf"^/(?:cowork|ai)/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 AI 대화
+        out.append((re.compile(rf"^/alignment/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 정렬 점검 (다시 점검·진행 조각)
     out.append((re.compile(r"^/follow-ups/(\d+)(?:/|$)"), FollowUp))
     out.append((re.compile(r"^/cowork/threads/(\d+)(?:/|$)"), AIThread))
     return out
@@ -183,8 +194,67 @@ def _scope_reads(state) -> None:
     if viewer is None or info.get(OFF_KEY):
         return
     state.statement = state.statement.options(
-        *(with_loader_criteria(model, visible(model, viewer), include_aliases=True) for model in (*SCOPED, AIThread, OpportunityInsight))
+        *(with_loader_criteria(model, visible(model, viewer), include_aliases=True) for model in READ_SCOPED)
     )
+
+
+def current(db: Session) -> Viewer | None:
+    """이 세션이 지금 거르는 보는 사람 (GET 요청 세션). 거르지 않으면 None. 코어 질의를 손으로 거를 때 쓴다."""
+    if db.info.get(OFF_KEY):
+        return None
+    return db.info.get(VIEWER_KEY)
+
+
+def visible_ids(db: Session, model, ids, viewer: Viewer | None) -> set[int]:
+    """`ids` 중 `viewer` 가 볼 수 있는 번호. 거르는 모델이 아니거나 viewer 가 None 이면 그대로. 질의 수는 번호 500개마다 하나."""
+    ids = set(ids)
+    if viewer is None or model not in FILTERED or not ids:
+        return ids
+    out: set[int] = set()
+    ordered = sorted(ids)
+    with unfiltered(db):
+        for i in range(0, len(ordered), 500):
+            chunk = ordered[i:i + 500]
+            out.update(db.scalars(select(model.id).where(model.id.in_(chunk), visible(model, viewer))))
+    return out
+
+
+def relink(db: Session, user: User | None, current_objs, picked) -> list:
+    """폼이 고른 연결 목록으로 바꿀 때 쓴다 (POST 는 거르지 않는 세션이라 사용자를 받아 직접 거른다).
+    볼 수 없는 기록은 고른 것에서 빼고(번호를 짐작해 남의 팀 기록에 잇지 못하게), 지금 이어진 것 중 볼 수 없는 것은 그대로 남긴다
+    (폼에는 볼 수 있는 연결만 보이므로, 받은 값으로 통째로 바꾸면 보이지 않던 연결이 조용히 지워진다)."""
+    picked = list(picked)
+    viewer = viewer_of(user) if user is not None else None
+    if viewer is None:
+        return picked
+    everything = [*current_objs, *picked]
+    by_model: dict[type, set[int]] = {}
+    for o in everything:
+        by_model.setdefault(type(o), set()).add(o.id)
+    seen = {m: visible_ids(db, m, ids, viewer) for m, ids in by_model.items()}
+    out = [o for o in picked if o.id in seen[type(o)]]
+    out += [o for o in current_objs if o.id not in seen[type(o)] and o not in out]
+    return out
+
+
+def team_name(db: Session, obj) -> str:
+    """팀 공유 기록의 팀 이름 (지식 사본에 출처로 적는다). 팀이 정해지지 않았거나 팀 공유 기록이 아니면 빈 글.
+    팀·사람은 `db.get` 으로 읽어 세션의 식별 맵에 남으므로, 기록이 많아도 질의는 서로 다른 팀·담당 수만큼이다."""
+    team_id = None
+    if isinstance(obj, STAMPED):
+        team_id = obj.team_id
+    elif isinstance(obj, Opportunity):
+        owner = db.get(User, obj.owner_user_id) if obj.owner_user_id is not None else None
+        team_id = owner.team_id if owner is not None else None
+    elif isinstance(obj, FollowUp):
+        team_id = obj.activity.team_id if obj.activity is not None else None
+    elif isinstance(obj, ReportPlanItem):
+        team_id = obj.report.team_id if obj.report is not None else None
+    if team_id is None:
+        return ""
+    with unfiltered(db):
+        team = db.get(Team, team_id)
+    return team.name if team is not None else ""
 
 
 # ---- 쓰기 ----

@@ -11,7 +11,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
-from app import aliases, business_types as bts, checks, labels, ontology, relations, solution_fields as sfields
+from app import aliases, business_types as bts, checks, labels, ontology, relations, solution_fields as sfields, visibility
 from app.extract import extract_text
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
 from app.models import (
@@ -19,6 +19,7 @@ from app.models import (
 )
 
 log = logging.getLogger(__name__)
+TEAM_LABEL = "팀"  # 팀 공유 기록의 팀 (사본 머리 줄 "- 팀: B팀", 연결 줄 "(경로, B팀)")
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
 
 
@@ -92,7 +93,25 @@ class KnowledgeMirror:
         return self.root / self._rel(obj)
 
     def _ref(self, name: str, obj) -> str:
-        return f"{name} ({self._rel(obj)})"
+        return f"{name} ({self._where(obj)})"
+
+    def _team(self, obj) -> str:
+        """팀 공유 기록(활동 기록·영업기회·제안 건·프로젝트 …)의 팀 이름, 팀이 정해지지 않았거나 공용 기록이면 빈 글.
+        AI 가 읽는 지식은 팀 간 공유하므로 출처의 팀을 밝힌다 (사용자 결정 2026-12-11, app/visibility.py)."""
+        if obj is None or not isinstance(obj, visibility.FILTERED):
+            return ""
+        session = object_session(obj)
+        if session is None:
+            return ""
+        return visibility.team_name(session, obj)
+
+    def _where(self, obj) -> str:
+        """연결 줄 괄호 안: 사본 경로, 팀 공유 기록이면 뒤에 팀 ("opportunities/2.md, B팀")."""
+        team = self._team(obj)
+        return f"{self._rel(obj)}, {team}" if team else self._rel(obj)
+
+    def _team_line(self, obj) -> str | None:
+        return _item(TEAM_LABEL, self._team(obj))
 
     # ----- 쓰기·지우기 -----
     def _write(self, path: Path, text: str) -> None:
@@ -178,16 +197,17 @@ class KnowledgeMirror:
         o = item.obj
         try:
             if item.type in relations.MIRRORED_TYPES or item.type in ("research_report", "suggestion"):
-                return f"{_inline(item.label)} ({self._rel(o)})"
+                return f"{_inline(item.label)} ({self._where(o)})"
             if item.type in ("customer_need", "follow_up"):
                 if o.activity is None:  # 직접 추가한 고객 니즈 (2026-11-27)
                     return f"{_inline(item.label)} ({ontology.NEED_SOURCE_DIRECT})"
-                return f"{_inline(item.label)} ({self._rel(o.activity)})"
+                return f"{_inline(item.label)} ({self._where(o.activity)})"
         except TypeError:
             pass
+        team = self._team(o)
         if item.type == "proposal":
-            return f"{_inline(item.label)} (제안 건 {item.id}번)"
-        return _inline(item.label)
+            return f"{_inline(item.label)} (제안 건 {item.id}번{', ' + team if team else ''})"
+        return f"{_inline(item.label)} ({team})" if team else _inline(item.label)
 
     def _connections(self, obj) -> list[str]:
         """"## 연결" 구역. 한 카드의 연결 구역을 만들다 실패해도 (잘못된 행 하나 때문에) 그 구역만 건너뛰고 나머지 카드는 그대로 쓴다.
@@ -230,7 +250,7 @@ class KnowledgeMirror:
         out = ["", f"## {ontology.label('activity')}", ""]
         for a in ordered:
             when = a.date.isoformat() if a.date else "날짜 없음"
-            out.append(f"- {when} {a.title or '(제목 없음)'} ({self._rel(a)})")
+            out.append(f"- {when} {a.title or '(제목 없음)'} ({self._where(a)})")
         return out
 
     def _linked_activities(self, obj, column) -> list[Activity]:
@@ -305,6 +325,7 @@ class KnowledgeMirror:
     def _project(self, b: Project) -> list[str]:
         out = [f"# {b.name}", ""]
         out += _lines(
+            self._team_line(b),
             f"- {P('project', 'customer')}: {self._ref(b.customer.name, b.customer)}" if b.customer else None,
             _item(P("project", "period"), b.period),
             _item(P("project", "status"), b.status),
@@ -320,6 +341,7 @@ class KnowledgeMirror:
     def _opportunity(self, o: Opportunity) -> list[str]:
         out = [f"# {o.name}", ""]
         out += _lines(
+            self._team_line(o),
             f"- {P('opportunity', 'customer')}: {self._ref(o.customer.name, o.customer)}",
             _item(P("opportunity", "contacts"), " · ".join(" ".join(x for x in (c.name, c.title, ontology.CONTACT_ROLES.get(c.role, "")) if x) for c in o.contacts)),
             _item(P("opportunity", "stage"), ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage)),
@@ -335,7 +357,7 @@ class KnowledgeMirror:
         if needs:
             out += ["", f"## {P('opportunity', 'needs')}", ""]
             for n in needs:
-                out.append(f"- {' '.join(n.content.split())} ({self._rel(n.activity) if n.activity is not None else ontology.NEED_SOURCE_DIRECT})")
+                out.append(f"- {' '.join(n.content.split())} ({self._where(n.activity) if n.activity is not None else ontology.NEED_SOURCE_DIRECT})")
         if o.solutions:
             out += ["", f"## {P('opportunity', 'solutions')}", ""]
             out += [f"- {self._ref(s.name, s)}" for s in sorted(o.solutions, key=lambda s: s.id)]
@@ -428,6 +450,7 @@ class KnowledgeMirror:
     def _activity(self, a: Activity) -> list[str]:
         out = [f"# {a.title or '(제목 없음)'}", ""]
         out += _lines(
+            self._team_line(a),
             self._ai_line(a),
             _item(P("activity", "kind"), labels.ACTIVITY_KINDS.get(a.kind, a.kind)),
             _item(P("activity", "date"), a.date.isoformat() if a.date else ""),
@@ -498,7 +521,7 @@ CONNECTED = (Solution, Customer, Partner, Project, Opportunity, BM, Strategy, In
 CONNECTIONS_HEADING = "연결"
 CARD_LIMIT = 8  # 그룹마다 적는 항목 수 (나머지는 "외 N건")
 CARD_EXCLUDE = ("R3", "R19", "R21", "R22", *ontology.UNMIRRORED)  # 사본이 이미 따로 적은 것(자료), 올리기 묶음에 닿는 것(열 수 있는 사람만 보인다), 사본에 넣지 않는 관계(업무 보고)
-KNOWLEDGE_FORMAT = 20  # (20: BM 유형 이름을 "사업 모델"로 — 솔루션 사본의 "## 사업 모델" 등 (7차 비평 F4). 19: "## 연결" 의 BM 보는 이름을 "사업 모델"로, D14 이름 "아직 제안하지 않은 솔루션" (화면 이름 통일, 재비평 3차). 18: BM 사본의 "- 구분: 사업 모델" (옛 운영 사업), 과제·BM 사본의 "## 연결" 에 R55 과제 ↔ 신규 사업 (2026-12-02 업무 절차 재편). 17: BM 사본의 "- 구분"·"- 개발 단계"·"- 담당 부서"·"- 운영 상태" 줄 (사업기획). 16: 활동 기록 사본의 "- 참석한 담당자: …" 줄 (담당자 부담 줄이기). 15: 고객·파트너 사본의 "## 담당자" 구역, 영업기회 사본의 "- 고객 담당자: …" 줄 (영업 D). 14: 사업 방향·과제 사본과 공간 자료, 다른 사본의 "## 연결" 에 과제 (AI 코워크 ①). 13: 영업기회 사본의 "- 확인 항목: …" 줄 (영업 B). 12: 영업기회 사본의 예상 금액·예상 수주일·담당·다음 할 일·수주·실패 사유 줄 (영업 A). 11: 솔루션 분야 줄(베타 AD)과 고객·파트너의 다른 이름 줄(베타 AE)을 함께 넣은 형식. 10: 솔루션 사본의 "- 분야: …" 줄 (베타 AD). 9: 솔루션 사본의 "- 가능한 사업방식: …" 줄, 영업기회의 "- 검토 사업방식: …" 줄, BM 의 "- 대표 사업방식: …" 줄 (베타 Y). 8: AI가 만든 기록의 "- AI 생성: 예 (…)" 줄. 7: "## 연결" 구역의 관계 이름과 따라가서 얻는 묶음이 바뀜. 6: 솔루션·고객·파트너·프로젝트·영업기회·BM 사본의 "## 연결" 구역) # 사본의 폴더·제목 형식이 바뀌면 올린다 (2: 프로젝트 폴더 projects/, 통일한 용어. 3: 고객 니즈 줄에 연결된 고객 기록 경로. 4: 파트너·고객의 "같은 회사" 줄. 5: BM·영업기회 사본과 고객·프로젝트·솔루션·활동 기록의 연결 줄)
+KNOWLEDGE_FORMAT = 21  # (21: 팀 공유 기록(활동 기록·영업기회·프로젝트)의 "- 팀: …" 줄과 연결 줄의 "(경로, 팀)" — 출처의 팀을 밝힌다 (팀 보기 범위, 사용자 결정 2026-12-11). 20: BM 유형 이름을 "사업 모델"로 — 솔루션 사본의 "## 사업 모델" 등 (7차 비평 F4). 19: "## 연결" 의 BM 보는 이름을 "사업 모델"로, D14 이름 "아직 제안하지 않은 솔루션" (화면 이름 통일, 재비평 3차). 18: BM 사본의 "- 구분: 사업 모델" (옛 운영 사업), 과제·BM 사본의 "## 연결" 에 R55 과제 ↔ 신규 사업 (2026-12-02 업무 절차 재편). 17: BM 사본의 "- 구분"·"- 개발 단계"·"- 담당 부서"·"- 운영 상태" 줄 (사업기획). 16: 활동 기록 사본의 "- 참석한 담당자: …" 줄 (담당자 부담 줄이기). 15: 고객·파트너 사본의 "## 담당자" 구역, 영업기회 사본의 "- 고객 담당자: …" 줄 (영업 D). 14: 사업 방향·과제 사본과 공간 자료, 다른 사본의 "## 연결" 에 과제 (AI 코워크 ①). 13: 영업기회 사본의 "- 확인 항목: …" 줄 (영업 B). 12: 영업기회 사본의 예상 금액·예상 수주일·담당·다음 할 일·수주·실패 사유 줄 (영업 A). 11: 솔루션 분야 줄(베타 AD)과 고객·파트너의 다른 이름 줄(베타 AE)을 함께 넣은 형식. 10: 솔루션 사본의 "- 분야: …" 줄 (베타 AD). 9: 솔루션 사본의 "- 가능한 사업방식: …" 줄, 영업기회의 "- 검토 사업방식: …" 줄, BM 의 "- 대표 사업방식: …" 줄 (베타 Y). 8: AI가 만든 기록의 "- AI 생성: 예 (…)" 줄. 7: "## 연결" 구역의 관계 이름과 따라가서 얻는 묶음이 바뀜. 6: 솔루션·고객·파트너·프로젝트·영업기회·BM 사본의 "## 연결" 구역) # 사본의 폴더·제목 형식이 바뀌면 올린다 (2: 프로젝트 폴더 projects/, 통일한 용어. 3: 고객 니즈 줄에 연결된 고객 기록 경로. 4: 파트너·고객의 "같은 회사" 줄. 5: BM·영업기회 사본과 고객·프로젝트·솔루션·활동 기록의 연결 줄)
 FORMAT_KEY = "knowledge_format"
 
 

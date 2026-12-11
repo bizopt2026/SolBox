@@ -208,12 +208,14 @@ def test_notes_job_and_default_notes(app, user_client, db, settings, fake_claude
     assert rep.section_notes["issues"] == ["특이 사항 없어요.", "둘째 문장이에요."]  # 1~2문장
     assert rep.section_notes["plan"] == ["내가 쓴 계획 문구"]  # 자동 실행은 사람이 쓴 문구를 덮지 않는다
     assert "--tools" in fake_claude.calls()[0]["argv"]
-    # "보고 문구 다시 쓰기" 는 모든 구역을 다시 쓴다
+    # "보고 문구 다시 쓰기" 는 AI 가 쓴 구역만 다시 쓰고 사람이 쓴 문구는 그대로 둔다 (tests/test_report_ai_marks.py)
+    fake_claude.set(result=json.dumps({**notes, "kpi": ["다시 쓴 요약 문장이에요."]}, ensure_ascii=False))
     r = user_client.post(f"/reports/{rep.id}/ai/notes", follow_redirects=False)
     assert r.headers["location"] == f"/reports/{rep.id}?step=files#report-notes"
     _run(app, settings)
     db.expire_all()
-    assert db.get(Report, rep.id).section_notes["plan"] == ["AI 계획 문구"]
+    assert db.get(Report, rep.id).section_notes["plan"] == ["내가 쓴 계획 문구"]
+    assert db.get(Report, rep.id).section_notes["kpi"] == ["다시 쓴 요약 문장이에요."]
 
 
 @pytest.mark.ai_gate
@@ -332,7 +334,7 @@ def test_chat_retry_refused_on_confirmed_report(user_client, db):
 
 def test_summary_job_keeps_text_a_person_saved_meanwhile(app, user_client, db, settings, fake_claude, monkeypatch):
     rep = _report(db, summary_md="처음 글")
-    user_client.post(f"/reports/{rep.id}/ai/summary")
+    user_client.post(f"/reports/{rep.id}/ai/summary", data={"overwrite": "1"})  # 요약 글이 있으면 확인(overwrite)해야 작업이 들어간다
     from app.ai.runner import ClaudeRunner
 
     def run(self, prompt, **kw):

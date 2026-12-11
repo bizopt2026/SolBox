@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import aliases, ontology
+from app import needs as _needs
 
 MIN_CHARS = 2  # 영문·숫자 검색어는 이보다 짧으면 찾지 않는다 (한 글자는 너무 많이 걸린다). 한글 같은 한 글자가 한 낱말인 글자는 한 글자도 찾는다
 PER_TYPE = 8  # 유형마다 보여 주는 최대 수. 나머지는 건수로만 알리고 목록으로 보낸다
@@ -166,7 +167,7 @@ def _item(code: str, obj, q: str = "") -> dict:
         note = "완료" if obj.done else ""
     elif code == "customer_need":  # 고객니즈 상세로 (2026-11-27)
         url = f"/needs/{obj.id}"
-        sub = f"활동 기록 · {obj.activity.title or '(제목 없음)'}" if obj.activity is not None else ontology.NEED_SOURCE_DIRECT
+        sub = f"활동 기록 · {obj.activity.title or '(제목 없음)'}" if obj.activity is not None else _needs.source_label(obj)
         if (obj.customer_name or "").strip():  # 같은 글의 니즈를 고객으로 가려 보게 앞에 (6차 F20; 쓴 그대로의 칸이라 질의가 늘지 않는다)
             sub = f"{obj.customer_name.strip()} · {sub}"
     if code == "proposal":

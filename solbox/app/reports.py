@@ -439,9 +439,53 @@ def note_lines(value) -> list[str]:
 
 
 def notes_of(report: Report) -> dict[str, list[str]]:
-    """저장된 구역별 보고 문구 (아는 구역만, 값은 늘 list[str])."""
+    """저장된 구역별 보고 문구 (아는 구역만, 값은 늘 list[str]). AI 표시(`NOTE_SOURCE_KEY`)는 문구가 아니라 빠진다."""
     saved = report.section_notes or {}
     return {k: note_lines(saved[k]) for k in NOTE_KEYS if k in saved}
+
+
+# AI 가 쓴 구역 표시: `section_notes` JSON 안의 이 키에 {구역: "ai"} 를 둔다 (DB 칸을 더하지 않는다).
+# AI 보고 문구 작업이 바꾼 구역에만 달고, 사람이 그 구역을 저장하면(글을 바꾸지 않아도 확인한 것으로) 지운다.
+NOTE_SOURCE_KEY = "_source"
+NOTE_SOURCE_AI = "ai"
+
+
+def ai_note_keys(report: Report) -> list[str]:
+    """AI 가 쓰고 아직 사람이 저장하지 않은 구역 (`NOTE_KEYS` 순서, 문구가 있는 구역만)."""
+    saved = report.section_notes or {}
+    marks = saved.get(NOTE_SOURCE_KEY)
+    if not isinstance(marks, dict):
+        return []
+    return [k for k in NOTE_KEYS if marks.get(k) == NOTE_SOURCE_AI and note_lines(saved.get(k))]
+
+
+def store_notes(report: Report, notes: dict[str, list[str]], ai_keys) -> None:
+    """구역 문구와 AI 표시를 함께 저장한다 (JSON 칸은 새 dict 를 넣는다). 문구가 없는 구역의 표시는 남기지 않는다."""
+    value = {k: list(notes[k]) for k in NOTE_KEYS if k in notes}
+    marks = {k: NOTE_SOURCE_AI for k in NOTE_KEYS if k in set(ai_keys) and value.get(k)}
+    if marks:
+        value[NOTE_SOURCE_KEY] = marks
+    report.section_notes = value
+
+
+def rewritable_note_keys(report: Report, defaults: dict[str, list[str]]) -> list[str]:
+    """"보고 문구 다시 쓰기"가 바꿔도 되는 구역: 비었거나, 기본 문장 그대로이거나, AI 가 쓰고 사람이 아직 저장하지 않은 구역.
+    사람이 고쳐 저장한 구역은 빠진다 (업무 보고는 글 이력이 없어 덮으면 되살릴 수 없다)."""
+    notes, ai = notes_of(report), set(ai_note_keys(report))
+    return [k for k in NOTE_KEYS if not notes.get(k) or k in ai
+            or notes[k] in (list(defaults.get(k) or []), [legacy_default_line(x) for x in defaults.get(k) or []])]
+
+
+# 2026-12-02 ~ 12-11 에는 기본 문장이 화면 말투("…완료했어요")로 적혔다. 그때 확정한 보고에 남은 기본 문장도 "기본 문장 그대로" 로 본다 (DB 는 고쳐 쓰지 않는다).
+_LEGACY_ENDINGS = (("있었습니다", "있었어요"), ("있습니다", "있어요"), ("없습니다", "없어요"), ("만났습니다", "만났어요"), ("남겼습니다", "남겼어요"),
+                   ("했습니다", "했어요"), ("넘깁니다", "넘겨요"), ("입니다", "이에요"))
+
+
+def legacy_default_line(line: str) -> str:
+    """기본 문장 한 줄의 옛 화면 말투 꼴 (`default_notes` 가 쓰는 끝말만 바꾼다)."""
+    for new, old in _LEGACY_ENDINGS:
+        line = line.replace(new, old)
+    return line
 
 
 def confirm(db: Session, report: Report, user) -> None:
@@ -456,7 +500,7 @@ def confirm(db: Session, report: Report, user) -> None:
         for k in NOTE_KEYS:
             if not notes.get(k):
                 notes[k] = defaults[k]
-    report.section_notes = notes  # JSON 칸은 새 값을 넣어야 변경으로 잡힌다
+    store_notes(report, notes, ai_note_keys(report))  # JSON 칸은 새 값을 넣어야 변경으로 잡힌다 (AI 표시는 그대로)
     db.flush()
 
 
@@ -1072,4 +1116,23 @@ def note_warnings(notes: dict, data: dict, check=(), plan=(), issues_text: str =
             bad += [n for n in nums if n not in bad]
         if bad:
             out[key] = bad
+    return out
+
+
+_LIST_NUMBER = re.compile(r"^\s*\d+[.)]\s+")  # 마크다운 번호 목록 표지 ("1. ") 는 숫자로 보지 않는다
+
+
+def summary_warnings(summary_md: str, data: dict, check=(), plan=(), issues_text: str = "") -> list[tuple[str, list[str]]]:
+    """실적 요약 글(`summary_md`, 보고서 파일 맨 위 "핵심 요약")의 줄마다 집계에 없는 숫자: [(줄, 숫자들)] (경고 없는 줄은 빠진다).
+    요약 글은 모든 구역을 아우르므로 허용 값은 모든 구역의 허용 값을 합친 것이다 (이슈·건의 글의 숫자 포함). 지우지는 않는다."""
+    allowed = _note_numbers(data, check, plan, issues_text)
+    counts = set().union(*(a for a, _ in allowed.values()))
+    percents = set().union(*(b for _, b in allowed.values()))
+    out = []
+    for line in (summary_md or "").splitlines():
+        if not line.strip():
+            continue
+        bad = _bad_numbers(_LIST_NUMBER.sub("", line), (counts, percents))
+        if bad:
+            out.append((line.strip(), bad))
     return out

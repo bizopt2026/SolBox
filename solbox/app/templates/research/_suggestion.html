@@ -1,7 +1,7 @@
 {% from "_macros.html" import source_chip, pill %}
 <li class="trend">
   <details class="trend-card suggestion"{% if s.index < 3 %} open{% endif %}>
-    <summary><span class="trend-badges">{{ pill("suggestion_kind", s.kind) }}</span><strong class="trend-title">{{ s.title }}</strong></summary>
+    <summary><span class="trend-badges">{{ pill("suggestion_kind", s.kind) }}{% if not s.sources %} <span class="badge tone-bad">근거 자료 없음</span>{% endif %}</span><strong class="trend-title">{{ s.title }}</strong></summary>
     <div class="card-body">
       {% if s.detail %}<p class="trend-summary">{{ s.detail }}</p>{% endif %}
       {% if s.reason %}<div class="muted">{{ ont.term("reason") }}: {{ s.reason }}</div>{% endif %}

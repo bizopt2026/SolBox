@@ -36,7 +36,7 @@
         {% endif %}
         {% if d.effects %}
         <dt>기대 효과</dt>
-        <dd><ul>{% for e in d.effects %}<li>{{ e }}</li>{% endfor %}</ul></dd>
+        <dd><ul>{% for e in d.effects %}<li>{{ e }}{% if e in (d.unverified_effects or []) %} <span class="badge tone-bad">출처 없음</span>{% endif %}</li>{% endfor %}</ul></dd>{# 숫자가 든 효과가 근거 출처 글에서 확인되지 않으면 (clean_directions) #}
         {% endif %}
         {% if checks %}
         <dt>확인이 필요한 점</dt>

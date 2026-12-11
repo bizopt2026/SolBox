@@ -10,7 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import guards, notices, ontology, relations, ui, workspaces as ws
-from app import alignment
+from app import alignment, visibility
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -97,9 +97,10 @@ def _check(db: Session, values: dict) -> tuple[dict | None, ui.FieldError | None
     return {**clean, "due": due, "owner_user_id": owner, "strategy_id": strategy}, None
 
 
-def _set_links(db: Session, item: Initiative, values: dict) -> None:
+def _set_links(db: Session, item: Initiative, values: dict, user: User) -> None:
+    """고른 연결로 맞춘다. 팀 공유 기록(영업기회·프로젝트)은 보기 범위대로: 볼 수 없는 번호는 잇지 않고, 폼에 보이지 않던 연결은 남긴다."""
     for field, (model, rel) in LINKS.items():
-        setattr(item, rel, pick(db, model, [str(n) for n in values.get(field, [])]))
+        setattr(item, rel, visibility.relink(db, user, getattr(item, rel), pick(db, model, [str(n) for n in values.get(field, [])])))
 
 
 def _linked(item: Initiative) -> list:
@@ -176,7 +177,7 @@ def create(
     if error:
         return _form_page(request, db, values, error=error)
     item = Initiative(**clean, created_by_id=user.id)
-    _set_links(db, item, values)
+    _set_links(db, item, values, user)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -226,7 +227,7 @@ def update(
     before = [*_linked(item), item.strategy]
     for field, value in clean.items():
         setattr(item, field, value)
-    _set_links(db, item, values)
+    _set_links(db, item, values, user)
     db.commit()
     db.refresh(item)
     mirror.sync(item)

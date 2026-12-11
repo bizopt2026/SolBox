@@ -341,6 +341,7 @@ CONTACT_ROLES = {"decision": "의사결정자", "user": "실무자", "influencer
 NEED_STATUSES = {"new": "새 니즈", "reviewing": "검토 중", "opportunity": "영업기회로", "hold": "보류", "resolved": "해결됨"}
 NEED_STATUS_DEFAULT = "new"
 NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 나온 활동 기록이 지워진) 니즈의 "나온 곳"
+NEED_SOURCE_HIDDEN = "다른 팀 활동 기록"  # 나온 활동 기록이 있지만 보는 사람이 볼 수 없는(팀 보기 범위 밖) 니즈의 "나온 곳"
 
 OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 건"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
 
@@ -751,7 +752,7 @@ class ObjectType:
     embedded_in: str | None = None  # 다른 기록 안에 들어 있다면 "표.열" 또는 설명
     props: dict[str, str] = field(default_factory=dict)  # 속성 이름 -> 화면 이름표
     physical: dict[str, str] = field(default_factory=dict)  # 물리 이름이 코드 이름과 다른 곳
-    description: str = ""  # 목록 화면 제목 밑에 보이는 한 문장 (docs/ontology.md 3장의 뜻)
+    description: str = ""  # 목록 화면 제목 밑에 보이는 한 문장 (docs/ontology.md 2장의 뜻)
 
     @property
     def model(self):
@@ -840,7 +841,7 @@ _TYPE_LIST = [
         "report", "업무 보고", "작업", "Report", "reports", "/reports", "/reports/{id}", nav="업무 보고", nav_group="today",
         props={"unit": "단위", "period": "기간", "status": "진행 상태", "summary_md": "실적 요약", "highlights_md": "이슈·건의",
                "section_notes": "보고 문구", "plan_items": "계획 항목", "direction": "계획 방향", "messages": "계획 대화", "files": "보고서 파일"},
-        description="팀 전체 기록으로 만드는 일·주·월 실적과 다음 기간 계획",
+        description="우리 팀 기록으로 만드는 일·주·월 실적과 다음 기간 계획",
     ),
     ObjectType(
         "strategy", "사업 방향", "핵심", "Strategy", "strategies", "/strategies", "/strategies/{id}", "strategies/{id}.md",
@@ -1268,7 +1269,7 @@ RELATIONS: tuple[Relation, ...] = (
        "origin_type='research', origin_id=보고서 번호, origin_item='suggestion:N'/'trend:N'. 보고서 번호는 조사를 지우면 비운다. 옛 등록은 채우지 못했다"),
     _r("R20", "담는다", "intake", "intake_file", "1:N", "fk", "intake_files.intake_id"),
     _r("R21", "원본이다", "intake_file", ("activity", "solution", "partner", "customer"), "N:1", "text",
-       "intake_files.target_type intake_files.target_id", "종류+번호. 활동 기록만 읽는다. 대상을 지우면 함께 비운다"),
+       "intake_files.target_type intake_files.target_id", "종류+번호. 활동 기록·솔루션·파트너·고객 네 유형을 따라간다. 대상을 지우면 함께 비운다"),
     _r("R22", "만들어진다", "intake", ("solution", "activity", "customer", "partner"), "1:N", "fk",
        "solutions.origin_type solutions.origin_id activities.origin_type activities.origin_id "
        "customers.origin_type customers.origin_id partners.origin_type partners.origin_id",

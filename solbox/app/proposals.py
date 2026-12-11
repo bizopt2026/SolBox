@@ -182,35 +182,100 @@ def keywords_by_customer(db: Session, customer_ids) -> dict[int, list[str]]:
     return out
 
 
+def _source_file(root: Path, source: str) -> Path | None:
+    """출처 경로 하나가 가리키는 지식 폴더 안의 실제 파일. 폴더 밖·절대 경로·없는 파일은 None."""
+    rel = source.strip().replace("\\", "/")
+    parts = PurePosixPath(rel).parts  # `./` 와 중복 `/` 는 여기서 정리된다
+    usable = (
+        rel != "" and "\x00" not in rel
+        and not rel.startswith("/") and not PureWindowsPath(rel).is_absolute() and not any(":" in part for part in parts)
+        and ".." not in parts
+    )
+    if not usable:
+        return None
+    try:
+        current = rel  # 저장된 글자는 그대로 두고, 확인할 때만 지금의 사본 경로로 읽는다 (옛 `businesses/N.md` 는 `projects/N.md`)
+        if (parsed := ontology.parse_rel(rel)) is not None:
+            current = ontology.rel_path(parsed[0], **parsed[1])
+        target = (root / current).resolve()
+        return target if target.is_relative_to(root) and target.is_file() else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def check_sources(knowledge_dir: Path, sources: list[str]) -> tuple[list[str], list[str]]:
     """출처 경로를 (존재하는 것, 존재하지 않는 것) 으로 나눈다. 지식 폴더 밖을 가리키는 경로는 없는 것으로 본다."""
     root = Path(knowledge_dir).resolve()
     found: list[str] = []
     missing: list[str] = []
     for source in sources:
-        rel = source.strip().replace("\\", "/")
-        parts = PurePosixPath(rel).parts  # `./` 와 중복 `/` 는 여기서 정리된다
-        usable = (
-            rel != "" and "\x00" not in rel
-            and not rel.startswith("/") and not PureWindowsPath(rel).is_absolute() and not any(":" in part for part in parts)
-            and ".." not in parts
-        )
-        if usable:
-            try:
-                current = rel  # 저장된 글자는 그대로 두고, 확인할 때만 지금의 사본 경로로 읽는다 (옛 `businesses/N.md` 는 `projects/N.md`)
-                if (parsed := ontology.parse_rel(rel)) is not None:
-                    current = ontology.rel_path(parsed[0], **parsed[1])
-                target = (root / current).resolve()
-                usable = target.is_relative_to(root) and target.is_file()
-            except (OSError, ValueError, KeyError):
-                usable = False
-        (found if usable else missing).append(PurePosixPath(rel).as_posix() if usable else source)
+        if _source_file(root, source) is not None:
+            found.append(PurePosixPath(source.strip().replace("\\", "/")).as_posix())
+        else:
+            missing.append(source)
     return found, missing
+
+
+# ---- 출처 글의 숫자 (정확성 원칙: 자료에 없는 수치를 고객 글에 두지 않는다, 2026-12-11) ----
+# 숫자는 쉼표만 떼고(`_numbers`) 견준다. "억·만" 같은 단위 바꿈은 맞추지 않는다: 바꿔 쓴 값은 확인할 점으로 남고 사람이 본다.
+# 주장으로 보지 않는 숫자: 10 이하의 정수(항목 수·단계·순서), 연도(1900~2100), 날짜 꼴(`2027.03.02`·`2026-12`·`2027년`·`12월 3일`), `24시간`·`24/7`·`365일`.
+_NOT_CLAIM = re.compile(
+    r"(?<![\d.,])(?:19|20)\d{2}\s*[./-]\s*(?:0?[1-9]|1[0-2])(?!\d)(?:\s*[./-]\s*\d{1,2}(?!\d))?"
+    r"|(?<![\d.,])\d{4}\s*년|(?<![\d.,])\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?"
+    r"|(?<![\d.,])24\s*(?:시간|[/x×]\s*7)|(?<![\d.,])365\s*일"
+)
+SOURCE_READ_MAX = 2_000_000  # 출처 파일 하나에서 숫자를 찾는 글자 수 상한
+
+
+def _claim_numbers(texts: list[str]) -> list[str]:
+    """고객 글 속에서 출처로 확인할 숫자 (나온 순서, 중복 없이)."""
+    out: list[str] = []
+    for text in texts:
+        for m in _REVIEW_NUMBER.findall(_COUNT_WORD.sub("", _NOT_CLAIM.sub(" ", str(text or "")))):
+            n = next(iter(_numbers([m])), "")
+            if not n or n in out:
+                continue
+            if n.isdigit() and (int(n) <= 10 or (len(n) == 4 and 1900 <= int(n) <= 2100)):
+                continue
+            out.append(n)
+    return out
+
+
+def _source_numbers(knowledge_dir: Path, sources: list[str], cache: dict | None = None) -> set[str]:
+    """출처 파일들의 글에 든 숫자 (`_numbers` 와 같은 모양). 읽지 못한 파일은 건너뛴다."""
+    root = Path(knowledge_dir).resolve()
+    cache = {} if cache is None else cache
+    found: set[str] = set()
+    for source in sources:
+        if source not in cache:
+            path = _source_file(root, source)
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")[:SOURCE_READ_MAX] if path else ""
+            except OSError:
+                text = ""
+            cache[source] = _numbers(text.splitlines())
+        found |= cache[source]
+    return found
+
+
+def unverified_numbers(texts: list[str], knowledge_dir: Path, sources: list[str], cache: dict | None = None) -> list[str]:
+    """고객 글의 숫자 중 출처 파일 글에 없는 것 (나온 순서). 출처가 없으면 빈 목록: 출처 없는 글은 다른 규칙(근거 자료 없음)이 본다."""
+    if not sources:
+        return []
+    claims = _claim_numbers(texts)
+    if not claims:
+        return []
+    have = _source_numbers(knowledge_dir, sources, cache)
+    return [n for n in claims if n not in have]
+
+
+NUMBER_NOTE_MAX = 5  # 확인할 점 한 줄에 적는 숫자 개수
 
 
 def clean_directions(db: Session, p: Proposal, out: "DirectionsOut", knowledge_dir: Path) -> list[dict]:
     """AI가 만든 방향을 저장용 목록으로 바꾼다. 후보에 없는 솔루션과 확인되지 않은 출처는 빼고 `needs_check` 에 남긴다."""
     names = {s.id: s.name for s in candidate_solutions(db, p)}
+    cache: dict = {}  # 출처 파일의 숫자 (같은 파일을 한 번만 읽는다)
     cleaned: list[dict] = []
     for d in out.directions:
         needs_check = [n for n in d.needs_check if n.strip()]
@@ -231,13 +296,20 @@ def clean_directions(db: Session, p: Proposal, out: "DirectionsOut", knowledge_d
             needs_check.extend(checks.source_unverified(m) for m in missing)
             if not found:
                 needs_check.append(checks.no_evidence(ev.text))
+            elif nums := unverified_numbers([ev.text], knowledge_dir, found, cache):
+                needs_check.append(checks.number_unverified(nums[:NUMBER_NOTE_MAX]))
             rationale.append({"text": ev.text, "sources": found})
         if not d.rationale:
             needs_check.append(checks.no_evidence())
+        # 기대 효과의 숫자는 이 방향의 근거 출처 글에 있어야 한다. 없으면 확인할 점과 화면 배지 ("출처 없음")
+        cited = list(dict.fromkeys(src for ev in rationale for src in ev["sources"]))
+        effects = [e for e in d.effects if isinstance(e, str)]
+        unverified_effects = [e for e in effects if _claim_numbers([e]) and (not cited or unverified_numbers([e], knowledge_dir, cited, cache))]
+        needs_check.extend(checks.effect_unverified(e) for e in unverified_effects)
         bt = d.business_type.strip() if isinstance(d.business_type, str) else ""
         cleaned.append({
             "title": d.title, "summary": d.summary, "solutions": solutions, "rationale": rationale,
-            "effects": list(d.effects), "needs_check": needs_check,
+            "effects": effects, "unverified_effects": unverified_effects, "needs_check": needs_check,
             "business_type": bt if bt in ontology.BUSINESS_TYPES else "",  # 이 방향이 전제하는 사업방식 (목록에 없는 값은 버린다: 오류가 아니다)
         })
     return cleaned[:MAX_DIRECTIONS]
@@ -767,10 +839,14 @@ def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections
     return cover + summary + body + closing, [{"name": n, "summary": summaries.get(n, "")} for n in used]
 
 
+_WEB_FOLDER = ontology.mirror_folder("research_report") + "/"  # 웹 리서치 사본 폴더
+
+
 def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...] | None = None) -> dict:
     """AI 구성안을 저장용 dict 로 바꾼다. 종류·표·단계·출처를 규칙에 맞게 고치고 빈 항목을 버린다."""
     slides: list[dict] = []
     moved_total = dropped_contacts = 0
+    cache: dict = {}  # 출처 파일의 숫자 (같은 파일을 한 번만 읽는다)
     for raw in out.slides:
         s = raw.model_dump()
         for key in ("kind", "title", "key_message", "subtitle", "left_title", "right_title"):
@@ -808,6 +884,10 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
         found, missing = check_sources(knowledge_dir, _strip_list(s["sources"]))
         s["sources"] = found
         s["needs_check"] = _unique(s["needs_check"] + [checks.source_unverified(m) for m in missing])
+        if nums := unverified_numbers(_visible_texts({**s, "cover_facts": []}), knowledge_dir, found, cache):  # 표지 세 마디는 `clean_cover_facts` 가 본다
+            s["needs_check"] = _unique(s["needs_check"] + [checks.number_unverified(nums[:NUMBER_NOTE_MAX])])
+        if any(src.startswith(_WEB_FOLDER) for src in found):
+            s["needs_check"] = _unique(s["needs_check"] + [checks.WEB_RESEARCH_CHECK])
         if s["kind"] in ("kpi", "chart") and not s["sources"]:  # 수치는 읽은 자료에 있는 값만 쓴다: 출처가 없으면 늘 근거 문제로 알린다
             s["needs_check"] = _unique(s["needs_check"] + [checks.NO_FIGURE_SOURCE_NOTE])
         if s["kind"] not in ("cover", "closing") and not s["sources"] and not s["needs_check"]:

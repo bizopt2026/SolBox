@@ -38,3 +38,17 @@ def test_report_default_notes_are_formal():
         for key, lines in notes.items():
             for line in lines:
                 assert not INFORMAL.search(line) and re.search(r"다(?:\([^)]*\))?\.$", line), (key, line)
+
+
+def test_old_informal_default_notes_still_count_as_default():
+    """12-02 ~ 12-11 에 확정한 보고에는 기본 문장이 "-어요" 꼴로 남아 있다. "보고 문구 다시 쓰기"는 그 구역도 기본 문장 그대로로 보아 바꾼다."""
+    from app.models import Report
+
+    defaults = reports.default_notes({"kpis": {"activities": 3}}, [], [])
+    old = {k: [reports.legacy_default_line(x) for x in v] for k, v in defaults.items()}
+    assert old["kpi"] == ["활동 기록 3건(지난 기간 대비 +3), 수주 0건, 새 영업기회 0건이에요."]
+    assert old["check"] == ["처음 보고이거나 지난 계획이 없어 점검할 항목이 없어요."]
+    edited = {**old, "kpi": ["사람이 고친 문구입니다."]}
+    assert set(reports.rewritable_note_keys(Report(section_notes=old), defaults)) == set(reports.NOTE_KEYS)
+    assert set(reports.rewritable_note_keys(Report(section_notes=defaults), defaults)) == set(reports.NOTE_KEYS)
+    assert "kpi" not in reports.rewritable_note_keys(Report(section_notes=edited), defaults)

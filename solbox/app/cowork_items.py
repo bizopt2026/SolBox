@@ -194,17 +194,22 @@ def _need_customer(need: CustomerNeed) -> str:
 
 def need_text(db: Session, need: CustomerNeed) -> str:
     """AI가 읽는 고객 니즈 글: 내용·고객·분야·상태(`needs.effective_status` 이름)·메모·묶인 영업기회·나온 활동 기록 요지(300자)."""
-    from app import needs
+    from app import needs, visibility
 
     opp = _need_opportunity(db, need)
+
+    def team(obj) -> str:  # 팀 공유 기록의 팀: AI 가 읽는 지식은 팀 간 공유하고 출처의 팀을 밝힌다 (사용자 결정 2026-12-11)
+        name = visibility.team_name(db, obj) if obj is not None else ""
+        return f" ({name})" if name else ""
+
     lines = [f"# {ontology.label('customer_need')}: {need_name(need)}",
              f"- {_np('content')}: {' '.join((need.content or '').split()) or '(없음)'}",
              f"- {_np('customer')}: {_need_customer(need) or '(없음)'}",
              f"- {_np('field')}: {need.field.name if need.field else '(없음)'}",
              f"- {_np('status')}: {_need_status_name(need)}",
              f"- {_np('memo')}: {(need.memo or '').strip() or '(없음)'}",
-             f"- {_np('opportunity')}: {opp.name if opp is not None else '(묶이지 않음)'}",
-             f"- {_np('activity')}: {needs.source_label(need)}"]
+             f"- {_np('opportunity')}: {opp.name + team(opp) if opp is not None else '(묶이지 않음)'}",
+             f"- {_np('activity')}: {needs.source_label(need)}{team(need.activity)}"]
     a = need.activity
     if a is not None:
         gist = " ".join((a.summary_md or a.raw_text or "").split())

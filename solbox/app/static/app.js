@@ -1153,7 +1153,15 @@
     e.preventDefault();
     var trigger = e.submitter || form.querySelector('button[type="submit"]');
     if (!trigger) return;
-    askInline(trigger, form.dataset.confirm, form.dataset.ok || "계속", function () { form.dataset.confirmed = "1"; form.submit(); });
+    askInline(trigger, form.dataset.confirm, form.dataset.ok || "계속", function () {
+      form.dataset.confirmed = "1";
+      if (form.dataset.confirmField) { // 서버가 "확인했다"를 알아야 하는 폼: 스크립트가 없으면 칸이 없어 서버가 되묻는다 (업무 보고 요약 다시 쓰기)
+        var mark = document.createElement("input");
+        mark.type = "hidden"; mark.name = form.dataset.confirmField; mark.value = "1";
+        form.appendChild(mark);
+      }
+      form.submit();
+    });
   });
 
   // 글 칸 높이: 쓰는 만큼 늘어나고 (CSS 의 최대 높이에서 멈추고 그 뒤로는 스크롤), 접힌 칸이 열릴 때·HTMX 로 바뀔 때도 맞춘다

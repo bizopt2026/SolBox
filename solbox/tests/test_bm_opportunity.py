@@ -120,11 +120,12 @@ def test_new_relations_r26_to_r33():
 
 def test_document_uses_same_relation_keys():
     text = DOCS.read_text(encoding="utf-8")
-    sec = text[text.index("## 13."):]
+    sec = text[text.index("## 4. 관계"):text.index("## 5.")]  # 1.0.0 현행본: 관계 표는 4장 한 곳 (RELATIONS 에서 뽑는다)
     for key in (f"R{i}" for i in range(26, 34)):
         assert f"| {key} |" in sec, key
     assert "| R25 | 고객 니즈" not in sec  # 단위 3 이 R25 를 "같은 회사다"로 썼다
-    assert "R33" in sec and "결정" in sec[:900]
+    record = text[text.index("## 결정 기록"):]
+    assert "R26~R33" in record and "영업기회" in record  # BM·영업기회 결정(옛 13장)은 결정 기록에 한 줄로 남는다
 
 
 def test_models_tables_and_columns(app):

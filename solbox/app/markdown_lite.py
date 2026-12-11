@@ -3,13 +3,17 @@
 지원: #/##/### 제목(h3/h4/h5: 카드 제목 h2 바로 밑에서 단계를 건너뛰지 않게), `- `·`* ` 글머리, `1. ` 번호 목록(한 단계), **굵게**, `코드`,
 `[글](http(s) 주소)` 링크(rel=noopener, 새 창), 파이프 표(`| 가 | 나 |` + `|---|---|`), 문단(줄바꿈은 br).
 원시 HTML·이미지는 만들지 않는다. http/https 가 아닌 링크(javascript: 등)는 글자 그대로 둔다. 짝이 맞지 않는 `**`·`` ` `` 도 그렇다.
-`resolve(경로)` 를 주면 지식 사본 경로(`solutions/2/files/….md` 등)를 출처 칩으로 바꾼다 (알아볼 수 없는 경로는 글자 그대로)."""
+`resolve(경로)` 를 주면 지식 사본 경로(`solutions/2/files/….md` 등)를 출처 칩으로 바꾼다. 알아볼 수 없는(없는) 경로는 글자 그대로 두고
+뒤에 "출처 확인 불가" 배지를 붙인다 (정확성 원칙: AI 답이 적은 출처가 실제로 없으면 그렇다고 드러낸다). 보는 사람이 열 수 없는 다른 팀 기록은
+`resolve` 가 준 이름("B팀 활동 기록 · 볼 수 없음")을 링크 없는 칩으로 보인다. `resolve` 가 없는 화면은 예전처럼 글자 그대로다."""
 from __future__ import annotations
 
 import re
 from collections.abc import Callable
 
 from markupsafe import Markup, escape
+
+from app.checks import SOURCE_UNVERIFIED
 
 _HEADING = re.compile(r"(#{1,3}) +(\S.*)")
 _BULLET = re.compile(r"[-*] +(.*)")
@@ -26,6 +30,9 @@ _FOLDER = re.compile(r"(?<![\w/.\-])((?:solutions|customers|partners|projects|bu
 _TOKEN = re.compile("\x00(\\d+)\x00")
 
 
+_UNVERIFIED_BADGE = f' <span class="badge tone-bad">{SOURCE_UNVERIFIED}</span>'
+
+
 def _chip(path: str, resolve: Callable | None) -> str | None:
     """알아본 사본 경로의 출처 칩 HTML, 아니면 None."""
     if resolve is None:
@@ -34,6 +41,8 @@ def _chip(path: str, resolve: Callable | None) -> str | None:
         d = resolve(path)
     except Exception:  # noqa: BLE001  표시용이라 조회가 실패해도 글자 그대로 둔다
         return None
+    if d and d.get("restricted"):  # 보는 사람이 열 수 없는 다른 팀 기록: 어느 팀 자료인지만 보인다 (sources.describe_source)
+        return f'<span class="chip raw">{escape(d["label"])}</span>'
     if not d or not d.get("url"):
         return None
     kind = f'<span class="chip-kind">{escape(d["kind"])}</span>' if d.get("kind") else ""
@@ -54,9 +63,9 @@ def _plain(text: str, resolve: Callable | None, stash: list[str]) -> str:
     if "](http" in text:  # 링크가 없을 입력은 정규식을 돌리지 않는다
         text = _LINK.sub(lambda m: hold(f'<a href="{m.group(2)}" rel="noopener noreferrer" target="_blank">{m.group(1)}</a>'), text)
     if resolve is not None:
-        text = _PATH.sub(lambda m: hold(chip) if (chip := _chip(m.group(1), resolve)) else m.group(0), text)
+        text = _PATH.sub(lambda m: hold(chip) if (chip := _chip(m.group(1), resolve)) else m.group(0) + hold(_UNVERIFIED_BADGE), text)
         if "/" in text:
-            text = _FOLDER.sub(lambda m: hold(chip) if (chip := _chip(_folder_path(m.group(1)), resolve)) else m.group(0), text)
+            text = _FOLDER.sub(lambda m: hold(chip) if (chip := _chip(_folder_path(m.group(1)), resolve)) else m.group(0) + hold(_UNVERIFIED_BADGE), text)
     return _BOLD.sub(r"<strong>\1</strong>", text)
 
 
@@ -65,7 +74,9 @@ def _inline(text: str, resolve: Callable | None = None) -> str:
     out, pos = [], 0
     for m in _CODE.finditer(text):
         out.append(_plain(text[pos:m.start()], resolve, stash))
-        out.append(_chip(m.group(1), resolve) if _PATH.fullmatch(m.group(1)) and _chip(m.group(1), resolve) else f"<code>{m.group(1)}</code>")
+        chip = _chip(m.group(1), resolve) if resolve is not None and _PATH.fullmatch(m.group(1)) else None
+        missing = resolve is not None and chip is None and _PATH.fullmatch(m.group(1))
+        out.append(chip or f"<code>{m.group(1)}</code>" + (_UNVERIFIED_BADGE if missing else ""))
         pos = m.end()
     out.append(_plain(text[pos:], resolve, stash))
     return _TOKEN.sub(lambda t: stash[int(t.group(1))], "".join(out))
