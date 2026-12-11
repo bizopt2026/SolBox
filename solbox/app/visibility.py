@@ -140,6 +140,8 @@ def _guard_path(db: Session, path: str, viewer: Viewer) -> None:
         if m is None:
             continue
         obj_id = int(m.group(1))
+        if obj_id > 2**63 - 1:  # SQLite 정수 밖: 없는 기록이다 (화면이 404 를 낸다)
+            return
         with unfiltered(db):
             exists = db.scalar(select(model.id).where(model.id == obj_id)) is not None
             ok = not exists or db.scalar(select(model.id).where(model.id == obj_id, visible(model, viewer))) is not None

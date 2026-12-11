@@ -81,6 +81,7 @@ def _world(db):
     mate = make_user(db, "park", name="박하늘")
     other = make_user(db, "lee", name="이현장")
     me.team_id, mate.team_id, other.team_id = t1.id, t1.id, t2.id
+    me.view_all_teams = True  # 다른 팀(영업2팀) 건도 보는 사람으로 본다 (팀 보기 범위 2026-12-11: 기본은 같은 팀끼리만)
     c = Customer(name="한빛물류")
     db.add(c)
     db.commit()
