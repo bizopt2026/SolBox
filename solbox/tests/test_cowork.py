@@ -186,7 +186,7 @@ def test_context_caps_files(db, settings):
     db.commit()
     db.refresh(item)
     ctx = cowork.build_context(db, mirror, item)
-    assert len(ctx.files) < cowork.FILES_CAP + 2000 and "잘렸어요" in ctx.files and "넣지 못했어요" in ctx.files
+    assert len(ctx.files) < cowork.FILES_CAP + 2000 and "잘렸습니다" in ctx.files and "넣지 못했습니다" in ctx.files
 
 
 def test_composer_starts_empty(user_client, db):

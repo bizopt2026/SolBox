@@ -46,8 +46,8 @@ def test_aggregate_and_default_note(db):
     briefs = [a["brief"] for a in data["activities"]]
     assert briefs == ["견적 3건 요청 · 다음 주 현장 실사", "담당자 교체 소식"]
     note = reports.default_notes(data, [], [])["activities"]
-    assert note == ["활동 기록 2건(회의 1건 · 고객 태핑 1건)으로 고객 2곳을 만났어요."]
-    assert reports.default_notes({"kpis": {}}, [], [])["activities"] == ["이 기간에 남긴 활동 기록은 없어요."]
+    assert note == ["활동 기록 2건(회의 1건 · 고객 태핑 1건)으로 고객 2곳을 만났습니다."]
+    assert reports.default_notes({"kpis": {}}, [], [])["activities"] == ["이 기간에 남긴 활동 기록은 없습니다."]
 
 
 def test_note_numbers_allow_activity_facts(db):

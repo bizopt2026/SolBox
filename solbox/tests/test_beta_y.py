@@ -499,7 +499,7 @@ def test_directions_prompt_has_types_descriptions_and_per_solution_types(db, set
 def test_directions_prompt_without_selection_lets_ai_propose_and_marks_unknown_solution_types(db, settings):
     p, c, b, s1, s2, s3 = _typed_world(db, settings)
     prompt = directions_prompt(db, p)
-    assert "이 제안 건이 검토하는 사업방식: 지정되지 않음" in prompt and "어울리는 사업방식을 방향마다 제안해도 돼요" in prompt
+    assert "이 제안 건이 검토하는 사업방식: 지정되지 않음" in prompt and "어울리는 사업방식을 방향마다 제안해도 됩니다" in prompt
     bare = Solution(name="사업방식 미기재", stage="boxed")
     db.add(bare)
     db.commit()

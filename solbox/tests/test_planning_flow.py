@@ -108,7 +108,7 @@ def test_plan_from_initiative_links_bm_and_feeds_strategy_and_initiative_to_ai(a
 def test_prompt_without_strategy_or_initiative_says_so(db):
     b = BM(name="혼자 기획", kind="new"); db.add(b); db.commit()
     v = bm_plan.prompt_values(db, b)
-    assert v["strategies"] == "(합의된 사업 방향이 없어요)" and v["initiatives"] == "(이 기획을 낸 과제가 없어요)"
+    assert v["strategies"] == "(합의된 사업 방향이 없습니다)" and v["initiatives"] == "(이 기획을 낸 과제가 없습니다)"
 
 
 def test_deleting_either_side_only_cuts_the_link(admin_client, db):

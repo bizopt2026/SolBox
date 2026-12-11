@@ -414,7 +414,7 @@ def _memo_parts(m: AIMessage) -> tuple[list[str], list[str]]:
     return (m.content or "").splitlines(), sources
 
 
-WEB_CUT_NOTE = "(…길어서 뒷부분은 잘렸어요)"
+WEB_CUT_NOTE = "(…길어서 뒷부분은 잘렸습니다)"  # 프롬프트에 들어가는 글이라 격식체
 
 
 def _capped(memos: list[tuple[list[str], list[str]]]) -> list[str]:
@@ -499,18 +499,18 @@ def build_context(db: Session, mirror, obj, today: date | None = None) -> Contex
     for f in _space_files(obj):
         path = mirror.path_for(f)
         if f.extract_status != "ok" or not path.is_file():
-            parts.append(f"### {f.original_name}\n(글을 뽑지 못한 자료라 읽지 못했어요)")
+            parts.append(f"### {f.original_name}\n(글을 뽑지 못한 자료라 읽지 못했습니다)")
             continue
         text = path.read_text(encoding="utf-8")
         room = min(FILE_CAP, FILES_CAP - used)
         if room <= 0:
-            parts.append(f"### {f.original_name}\n(자료가 많아 이 파일은 넣지 못했어요)")
+            parts.append(f"### {f.original_name}\n(자료가 많아 이 파일은 넣지 못했습니다)")
             continue
         cut = text[:room]
         used += len(cut)
-        parts.append(f"### {f.original_name}\n{cut}" + ("\n(…길어서 뒷부분은 잘렸어요)" if len(text) > room else ""))
+        parts.append(f"### {f.original_name}\n{cut}" + ("\n(…길어서 뒷부분은 잘렸습니다)" if len(text) > room else ""))
     files = "\n\n".join(parts)
-    return Context("\n".join(instructions) or "(없음)", strategies or "(합의된 사업 방향이 없어요)", record, files or "(올린 자료 없음)",
+    return Context("\n".join(instructions) or "(없음)", strategies or "(합의된 사업 방향이 없습니다)", record, files or "(올린 자료 없음)",
                    record + "\n" + "\n".join(parts))
 
 

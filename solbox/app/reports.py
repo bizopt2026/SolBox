@@ -505,53 +505,53 @@ def data_of(db: Session, report: Report) -> dict:
 
 
 def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlanItem]) -> dict[str, list[str]]:
-    """AI 없이 만드는 구역별 보고 문구 (숫자만 넣은 틀 문장, 구역마다 한 문장). 빈 구역도 "없음" 문장 한 줄을 돌려준다."""
+    """AI 없이 만드는 구역별 보고 문구 (숫자만 넣은 틀 문장, 구역마다 한 문장, 보고서 파일·AI 지시문에 들어가므로 합니다체). 빈 구역도 "없음" 문장 한 줄을 돌려준다."""
     k = data.get("kpis") or {}
     n = lambda key: int(k.get(key) or 0)  # noqa: E731
     diff = n("activities") - n("activities_prev")
     versus = "지난 기간과 같음" if diff == 0 else f"지난 기간 대비 {diff:+d}"
-    kpi = f"활동 기록 {n('activities')}건({versus}), 수주 {n('won')}건, 새 영업기회 {n('opportunities_new')}건이에요."
+    kpi = f"활동 기록 {n('activities')}건({versus}), 수주 {n('won')}건, 새 영업기회 {n('opportunities_new')}건입니다."
 
     acts = data.get("activities") or []
     if acts:
         kinds = " · ".join(f"{ontology.ACTIVITY_KINDS.get(code, code)} {cnt}건" for code, cnt in (k.get("activities_by_kind") or {}).items())
         met = activity_customers(acts)
-        acts_s = f"활동 기록 {len(acts)}건" + (f"({kinds})" if kinds else "") + (f"으로 고객 {met}곳을 만났어요." if met else "을 남겼어요.")
+        acts_s = f"활동 기록 {len(acts)}건" + (f"({kinds})" if kinds else "") + (f"으로 고객 {met}곳을 만났습니다." if met else "을 남겼습니다.")
     else:
-        acts_s = "이 기간에 남긴 활동 기록은 없어요."
+        acts_s = "이 기간에 남긴 활동 기록은 없습니다."
 
     opps = data.get("opportunities") or []
     if opps:
         new = sum(1 for o in opps if o.get("new"))
-        opps_s = f"영업기회 {len(opps)}건에 움직임이 있었어요(새로 생김 {new}건, 수주 {n('won')}건)."
+        opps_s = f"영업기회 {len(opps)}건에 움직임이 있었습니다(새로 생김 {new}건, 수주 {n('won')}건)."
     else:
-        opps_s = "단계가 바뀌거나 새로 생긴 영업기회는 없어요."
+        opps_s = "단계가 바뀌거나 새로 생긴 영업기회는 없습니다."
 
     props = data.get("proposals") or []
     if props:
-        props_s = f"제안 {len(props)}건을 진행했어요(새 제안 {n('proposals_new')}건, 제안서 작성 {n('decks_built')}건)."
+        props_s = f"제안 {len(props)}건을 진행했습니다(새 제안 {n('proposals_new')}건, 제안서 작성 {n('decks_built')}건)."
     else:
-        props_s = "이 기간에 진행한 제안은 없어요."
+        props_s = "이 기간에 진행한 제안은 없습니다."
 
     if check:
         done = sum(1 for i in check if i.result == "done")
         left = sum(1 for i in check if i.result in ontology.PLAN_CARRY_RESULTS)
-        check_s = f"지난 계획 {len(check)}건 중 {done}건을 완료했어요({round(done * 100 / len(check))}%)."
+        check_s = f"지난 계획 {len(check)}건 중 {done}건을 완료했습니다({round(done * 100 / len(check))}%)."
         if left:
-            check_s += f" 미완료 {left}건은 다음 계획으로 넘겨요."
+            check_s += f" 미완료 {left}건은 다음 계획으로 넘깁니다."
     else:
-        check_s = "처음 보고이거나 지난 계획이 없어 점검할 항목이 없어요."
+        check_s = "처음 보고이거나 지난 계획이 없어 점검할 항목이 없습니다."
 
     if plan:
         carried = sum(1 for i in plan if i.carried_from_id is not None)
-        plan_s = f"다음 계획은 {len(plan)}건이에요(지난 계획에서 넘어온 항목 {carried}건)."
+        plan_s = f"다음 계획은 {len(plan)}건입니다(지난 계획에서 넘어온 항목 {carried}건)."
     else:
-        plan_s = "다음 계획 항목이 아직 없어요."
+        plan_s = "다음 계획 항목이 아직 없습니다."
 
     if n("followups_overdue"):
-        issues_s = f"기한이 지난 후속 조치가 {n('followups_overdue')}건 있어요(이 기간에 완료한 후속 조치 {n('followups_done')}건)."
+        issues_s = f"기한이 지난 후속 조치가 {n('followups_overdue')}건 있습니다(이 기간에 완료한 후속 조치 {n('followups_done')}건)."
     else:
-        issues_s = "기한이 지난 후속 조치는 없어요."
+        issues_s = "기한이 지난 후속 조치는 없습니다."
     return {"kpi": [kpi], "activities": [acts_s], "opps": [opps_s], "proposals": [props_s], "check": [check_s], "plan": [plan_s], "issues": [issues_s]}
 
 

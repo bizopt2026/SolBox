@@ -152,9 +152,9 @@ def prompt_values(db: Session, bm: BM) -> dict:
         f"### {_one_line(i.title, 120)}" + (f" (사업 방향: {_one_line(i.strategy.title, 80)})" if i.strategy else "")
         + f"\n{safe((i.description or '').strip()[:INITIATIVE_MAX]) or '(설명 없음)'}" for i in bm.initiatives)
     return {
-        "strategies": strategy_text or "(합의된 사업 방향이 없어요)", "initiatives": ini_text or "(이 기획을 낸 과제가 없어요)",
+        "strategies": strategy_text or "(합의된 사업 방향이 없습니다)", "initiatives": ini_text or "(이 기획을 낸 과제가 없습니다)",
         "title": _one_line(bm.name, 120), "request_memo": safe(plan.get("memo") or "") or "(없음)",
-        "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았어요.",
+        "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았습니다.",
         "needs": need_lines, "solutions": sol_lines, "business_type_hint": hint,
         "existing_bms": "\n".join(f"- {_one_line(n, 80)}" for n in others) or "(없음)",
     }
