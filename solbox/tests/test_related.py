@@ -526,7 +526,7 @@ def test_resync_related_includes_registry_neighbors(db, world, settings):
         assert mirror.path_for(o).read_text(encoding="utf-8") != "낡은 사본", o
 
 
-# ---- 9. 확인 질문 5개 (docs/ontology.md 11장) ----
+# ---- 9. 확인 질문 5개 (docs/ontology.md 5.1) ----
 
 def test_q1_proposals_with_partner_solutions_and_their_customers(db, world):
     props = pq(db, world.p_green, "D3")

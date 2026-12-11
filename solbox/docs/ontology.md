@@ -1,756 +1,530 @@
-# 솔박스 온톨로지 (기준 문서)
+# 솔박스 온톨로지 (1.0.0 현행)
 
-- 작성일: 2026-11-20
-- 상태: 기준 문서 (단위 1~5 구현을 마친 뒤의 상태). 문서와 코드가 다르면 코드가 맞다: 정의의 기준은 `app/ontology.py`, 따라가는 엔진은 `app/relations.py`, 일관성은 `tests/test_ontology.py`·`tests/test_related.py` 가 검사한다. 2·10·12·13장은 결정 과정을 남긴 기록이다.
-- 범위: `solbox/` 의 현재 기능에 실제로 쓰이는 대상·관계·행위만 다룬다. 쓰이지 않는 것은 9장 "확장 여지"에만 적는다.
+솔박스가 다루는 대상 유형·속성·관계·행위의 지금 유효한 정의다. **정의의 기준은 코드이고, 이 문서와 코드가 다르면 코드가 맞다**: 유형·관계·코드 값·메뉴는 `app/ontology.py`(`_TYPE_LIST`, `RELATIONS`, `DERIVED`, `VIEW_LABELS`, `CODE_LISTS`, `NAV_*` …), 따라가는 엔진은 `app/relations.py`, 팀 보기 범위는 `app/visibility.py` 에 있고, 일관성은 `tests/test_ontology.py`·`tests/test_related.py` 가 검사한다. 2~5장의 표는 `app/ontology.py` 에서 뽑아 만든 것이다. 정의가 바뀌면 해당 구역을 직접 고친다 (날짜·묶음별 결정 장을 끝에 덧붙이지 않는다). 결정이 내려진 날과 까닭은 맨 끝 "결정 기록"에 한두 줄씩 남긴다. 본질·원칙은 `docs/본질과-매니페스토.md`, 영역별 규칙은 `docs/rules/*.md`.
 
 ## 1. 솔박스가 다루는 것
 
-솔박스는 솔루션 사업 담당자들이 쓰는 사내 웹 시스템이다. 파트너에게서 솔루션을 발굴해 단계별로 관리하고, 고객·파트너와의 활동을 기록하며, 고객과 하는 프로젝트(옛 "기존 사업")에 맞는 솔루션 조합을 제안서로 만들고, 매주 시장·기술·정책 동향을 조사한다.
+솔박스는 사업개발 TF 주변의 정보와 자원을 한곳에 모으고, AI 로 정리해, 사람에게 정확하고 가치 있는 정보를 건네는 사내 작업대다 (`docs/본질과-매니페스토.md` 1장). 온톨로지는 그 정보가 **무엇이고(유형), 무엇을 가지며(속성), 어떻게 이어지고(관계), 무엇을 할 수 있는지(행위)** 를 `app/ontology.py` 한 곳에 정의해, 화면·지식 사본·AI 프롬프트가 같은 정의를 읽게 하는 것이다. 화면마다 손으로 잇지 않는다.
 
-여기서 온톨로지는 다음 네 가지를 한곳에 정의하고 코드 전체가 그 정의를 따르게 하는 것을 뜻한다: **대상 유형, 속성, 관계, 행위.** 새 기술은 도입하지 않는다 (8장).
-
-## 2. 현황에서 찾은 문제 (작업 전의 상태를 적은 기록. 현재 상태는 2.5)
-
-이 장의 2.1~2.4 는 온톨로지 작업을 시작하기 **전**의 코드·화면을 적은 것이라 "기존 사업"·"수요 단서" 같은 옛 이름이 그대로 나온다. 지금의 이름과 상태는 2.5 와 3장 이후를 본다.
-
-### 2.1 같은 개념이 다른 이름으로 쓰이는 곳
-
-| 개념 | 쓰이는 이름 | 위치 예 |
-|---|---|---|
-| Business | "기존 사업" / "사업" / "사업명" | 메뉴·제목은 기존 사업, 지식 사본(`knowledge.py`)과 고객 상세의 버튼은 사업 |
-| Proposal | "제안" / "제안 건" / (PPT는 "제안서") | 메뉴·목록은 제안, 홈·솔루션 상세는 제안 건 |
-| Intake | "올리기" / "묶음" / "올리기 묶음" / "올린 묶음" / "올린 파일" | `intake/detail.html` 한 화면에 세 가지가 섞임 |
-| SolutionFile | "자료" / "자료 파일" / "솔루션 자료" | `_files.html`, `sources.py`, `knowledge.py` |
-| Solution.summary | "한 줄 소개" / "한 줄 요약" | 화면 vs 지식 사본 |
-| Solution.applicable_types | "적용 가능 유형" / "적용 대상" / "적용 가능 사업 유형" | 화면 vs 지식 사본 vs 설계 문서 |
-| Activity.date | "일자" / "날짜" | 화면 vs 지식 사본 |
-| Activity.summary_md | "정리본" / "정리" | 폼 vs 상세·지식 사본 |
-| 확인 항목 | "확인 필요" / "확인할 점" / "근거 문제" / "정할 값" | `checks.py`, `_macros.html`, `proposals.py` |
-| 출처 | "출처" / "근거" / "참고" / "이유" | 제안은 출처, 리서치 제안 화면은 참고, 리서치 지식 사본은 근거·이유가 화면과 반대 |
-| 제안 단계 | 상태 코드 `new/refining/outlined` vs 단계 키 `target/chat/outline` | `labels.py` vs `proposals.py` |
-
-코드 값이 서로 겹치는 곳도 있다.
-
-- 발굴 단계 `intake`(아이템 접수)와 대상 유형 `Intake`(올리기 묶음)가 같은 낱말이다.
-- 활동 종류 `partner`(파트너 미팅)와 대상 유형 `Partner`가 같은 낱말이다.
-- `tapping` 이 발굴 단계에서는 "사전 태핑", 활동 종류에서는 "고객 태핑"이다.
-
-### 2.2 코드 속에만 있는(암묵적인) 관계
-
-| 관계 | 지금 저장되는 방식 | 문제 |
-|---|---|---|
-| 수요 단서 → 고객 | `Activity.demand_signals[].customer` 에 고객 이름 글자 | 고객 기록과 연결되지 않아 고객 화면에서 볼 수 없다 |
-| 후속 조치 → 담당자 | `follow_ups[].owner` 자유 글 | 사용자와 연결되지 않고, 행을 목록 순번으로 가리킨다 (번호 없음) |
-| 방향·장 → 근거 자료 | `"solutions/1/card.md"` 같은 지식 사본 경로 글자 | 형식 정의가 `knowledge.py` 한 곳 외에 프롬프트 코드 6곳에 다시 적혀 있다. 사용자가 고친 출처는 검증하지 않는다 |
-| 방향 → 솔루션 | `directions[].solutions[].solution_id` (JSON 안의 번호) | 솔루션을 지우면 낡은 번호가 남는다 |
-| 제안 → 추가 후보 솔루션 | `extra_solution_ids` JSON 목록 | 위와 같다 |
-| 리서치 제안 → 솔루션 | `suggestions[].solution_ids`, 글 속의 "id N" | 위와 같다. 솔루션 쪽에서는 자신을 언급한 리서치를 볼 수 없다 |
-| 리서치 제안 → 등록된 후보 솔루션 | 솔루션 설명 글에 "리서치(날짜)에서 등록" | **해결됨 (단위 3)**: `solutions.origin_*` 연결 키. 옛 등록은 채우지 못했다 |
-| 올린 파일 → 만들어진 기록 | `IntakeFile.target_type/target_id` | 활동 기록만 읽는다. 솔루션·파트너·고객 값은 쓰기만 하고 읽지 않는다 (읽기는 단위 5). **해결됨 (단위 3)**: 대상을 지우면 함께 비운다 |
-| 올리기 묶음 → 만들어진 기록 | `Intake.result` JSON | **해결됨 (단위 3)**: 기록 쪽 `origin_type/origin_id` 키. 옛 기록은 `Intake.result` 로 한 번 되짚어 채웠다 |
-| 솔루션 자료 ↔ 올린 파일 | 파일을 복사, 연결 키 없음 | 같은 파일이라는 사실이 남지 않는다 |
-| 솔루션 태그·적용 유형 | 쉼표로 이은 글 | 글자 검색만 된다 |
-| 이름으로 같은 대상 찾기 | `normalize_name`, `match_mentions` | 올리기·활동 초안에서만 쓰고, 직접 등록 화면은 이름 중복을 확인하지 않는다 |
-
-### 2.3 같은 목록이 여러 곳에 정의된 곳
-
-발굴 단계(4곳), 활동 종류(5곳), 장 종류(3곳), 정리안 항목 종류(4곳), 대상 유형별 이름·주소 표(4곳: `sources._SIMPLE`, `intake/detail.html`, `records.LINK_TYPES`, `tasks._MENTION_MODELS`), `"boxed"` 글자(4곳), 작업 상태 글자(6곳 이상).
-
-### 2.4 지금 화면에서 건너갈 수 없는 조회
-
-- 파트너 → 그 파트너의 솔루션이 들어간 제안 건, 그 솔루션에 관심을 보인 고객
-- 고객 → 그 고객에게 이야기된 솔루션, 그 고객의 수요 단서와 남은 후속 조치
-- 솔루션 → 이 솔루션이 이야기된 고객·기존 사업, 이 솔루션을 언급한 리서치 제안
-- 기록(솔루션·활동·고객·파트너) → 어느 올리기 묶음 또는 리서치에서 만들어졌는지
-- 후속 조치·수요 단서를 고객·담당·솔루션별로 모아 보기 (홈의 14일 목록뿐)
-
-### 2.5 지금 상태 (단위 5 이후)
-
-| 문제 | 상태 |
+| 모으는 것 (본질 문서의 네 갈래) | 대상 유형 |
 |---|---|
-| 2.1 같은 개념의 다른 이름 (사업·제안·올리기·자료·일자 …) | 해결. 이름은 `ontology.label/prop/term` 한 곳. 화면·사본·프롬프트가 읽는다 (단위 1) |
-| 2.1 겹치는 코드 값 (`intake`·`partner`·`tapping`) | 저장된 값은 그대로 두고 정의에서 이름 공간으로 구분했다 (Q5 결정) |
-| 2.2 수요 단서·후속 조치가 JSON 안에만 | 해결. `customer_needs`·`follow_ups` 표와 고객·사용자 연결 (단위 2). 옛 JSON 열은 복사만 하고 읽지 않는다 |
-| 2.2 올린 파일 → 기록 (활동만 읽음), 묶음 → 기록 | 해결: 유래 열 (단위 3). 올린 파일의 대상 값은 이제 활동·솔루션·파트너·고객 모두 따라간다 (R21, 글 기반) |
-| 2.2 리서치 제안 → 솔루션 (`solution_ids`) | **남음.** 여전히 JSON 안의 번호다. 솔루션 쪽에서 볼 수 있게 되었지만 (R18 해석기, "언급한 리서치 제안") 솔루션을 지워도 낡은 번호가 남는다 |
-| 2.2 방향 → 솔루션, 제안 → 추가 후보 (JSON) | **남음.** 추가 후보(R15)는 해석기로 따라가고, 방향(R16)은 번호가 JSON 안의 일반 정수라 따라가지 않는다 |
-| 2.2 근거 경로 글자 (R17) | **남음.** 해석은 `parse_rel` 한 곳으로 모았지만 저장은 글자 그대로이고 따라가지 않는다 |
-| 2.2 솔루션 자료 ↔ 올린 파일 연결 키, 태그·적용 유형이 글 | **남음.** 바꾸지 않았다 |
-| 2.2 이름으로 같은 대상 찾기 | **남음.** 직접 등록 화면은 이름 중복을 확인하지 않는다 |
-| 2.3 같은 목록이 여러 곳에 | 해결. `ontology.py` 가 목록·유형 표를 가진다 (단위 1) |
-| 2.4 건너갈 수 없는 조회 | 해결. 5장의 따라가서 얻는 관계와 `related()`, 11장 확인 질문 5개로 확인했다. "후속 조치·니즈를 고객·담당·솔루션별로 모아 보기" 중 담당별(내 할 일) 화면은 만들지 않았다 (조회는 R11 로 된다) |
+| 사람이 만든 것 | 활동 기록, 후속 조치, 고객 니즈, 영업기회, 제안 건, 프로젝트, 업무 보고 (+ 보고 계획 항목), 사업 방향, 과제 |
+| 받아 둔 것 | 올리기 묶음·올린 파일(문서·사진·음성·명함 파일), 솔루션 자료, 공간 자료 |
+| 바깥에서 오는 것 | 리서치 실행·보고서·제안, 입찰 공고, 본부 영업기회(SAP 엑셀) |
+| 팀이 가진 자원 | 솔루션(아이템 접수 → 사전 태핑 → 수요조사 → 박스 등록), 파트너, 고객, 담당자, 사업 모델, 솔루션 분야 |
 
-## 3. 대상 유형
+두 흐름이 중심이다.
 
-핵심 대상은 사업의 실제 대상이고, 부속 대상은 핵심 대상에 딸린 것, 작업 대상은 일을 처리하는 과정에서 생기는 것이다.
+```
+영업:     활동 기록 ──나온다──▶ 고객 니즈 ──모인다──▶ 영업기회 ──이어진다(수주)──▶ 프로젝트
+             │                     │                  │   └──위한 것이다◀── 제안 건 ──조합한다──▶ 솔루션
+             └──관련된다──▶ 고객 ◀──┴──────────────────┘                                    ▲
+                                                       사업 모델 ──구성된다────────────────────┘
+사업기획: 사업 방향 ◀──속한다── 과제 ──기획한다──▶ 신규 사업(사업 모델, 구분 new) ──사업화──▶ 사업 모델(구분 existing)
+바깥:     본부 영업기회 ──후보로 붙는다──▶ 솔루션 (업셀링),  리서치 제안 ──민다/등록된다──▶ 솔루션
+```
 
-| 구분 | 대상 유형 (제안하는 이름) | 뜻 | 지금 코드 |
+- AI 는 정리·연결·검토로 돕고, 기록은 사람이 확인해 저장하거나 [반영]할 때만 바뀐다. 관계도 같다: AI 가 영업기회·사업 모델·본부 영업기회 연결을 스스로 만들지 않는다.
+- DB 가 원본이고 `knowledge/` 의 마크다운 지식 사본은 AI 가 읽는 사본이다 (8장).
+
+## 2. 대상 유형
+
+`ontology.TYPES` 의 33개 유형을 구분(`GROUPS`)별로 적는다. **핵심**은 사업의 실제 대상, **부속**은 핵심 대상에 딸린 것, **작업**은 일을 처리하며 생기는 것, **시스템**은 계정·팀·AI 대기열이다. "모델 / 물리 표" 가 괄호인 유형은 다른 기록의 JSON 안에 들어 있다 (`embedded_in`). 메뉴가 "–" 인 유형도 다른 메뉴 안에서 열린다 (아래 이름 주의).
+
+### 2.1 핵심
+
+| 코드 | 이름 | 뜻 | 모델 / 물리 표 | 주소 (목록 · 상세) | 지식 사본 | 메뉴 |
+|---|---|---|---|---|---|---|
+| `solution` | 솔루션 | 파트너에게서 발굴해 고객에게 제안할 수 있는 제품과 서비스 | `Solution` / `solutions` | `/solutions` · `/solutions/{id}` | `solutions/{id}/card.md` | 소스 › 솔루션 |
+| `partner` | 파트너 | 솔루션을 공급하는 회사 | `Partner` / `partners` | `/partners` · `/partners/{id}` | `partners/{id}.md` | 소스 › 파트너 |
+| `customer` | 고객 | 솔루션을 제안받는 회사 | `Customer` / `customers` | `/customers` · `/customers/{id}` | `customers/{id}.md` | 영업 › 고객 |
+| `project` | 프로젝트 | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요 | `Project` / `businesses` | `/projects` · `/projects/{id}` | `projects/{id}.md` | 영업 › 프로젝트 |
+| `opportunity` | 영업기회 | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요 | `Opportunity` / `opportunities` | `/opportunities` · `/opportunities/{id}` | `opportunities/{id}.md` | 영업 › 영업기회 |
+| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 영업 › 본부 영업기회 |
+| `bm` | 사업 모델 | 고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭) | `BM` / `bms` | `/bms` · `/bms/{id}` | `bms/{id}.md` | 소스 › 사업 모델 |
+| `activity` | 활동 기록 | 회의, 통화, 태핑, 수요조사 등 한 번의 활동 | `Activity` / `activities` | `/activities` · `/activities/{id}` | `activities/{year}/{id}.md` | 오늘 › 활동 기록 |
+| `proposal` | 제안 건 | 특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` | `/proposals` · `/proposals/{id}` | 없음 | 영업 › 제안 |
+| `strategy` | 사업 방향 | 팀이 합의한 사업개발 방향. 합의 내용이 다른 기록을 재는 잣대가 돼요 | `Strategy` / `strategies` | `/strategies` · `/strategies/{id}` | `strategies/{id}.md` | 사업기획 › 사업 방향 |
+| `initiative` | 과제 | 이슈나 개별 과제 한 건. 담당·기한·상태를 두고 솔루션·영업기회 같은 기록과 이어요 | `Initiative` / `initiatives` | `/initiatives` · `/initiatives/{id}` | `initiatives/{id}.md` | 사업기획 › 과제 |
+
+### 2.2 부속
+
+| 코드 | 이름 | 뜻 | 모델 / 물리 표 | 주소 (목록 · 상세) | 지식 사본 | 메뉴 |
+|---|---|---|---|---|---|---|
+| `contact` | 담당자 | 고객·파트너의 담당자 한 사람. 역할(의사결정자·실무자·영향자)을 두고 영업기회에 이어요 | `Contact` / `contacts` | `/contacts/{id}` | 없음 | – |
+| `workspace_file` | 공간 자료 | 사업 방향·과제 공간에 올린 파일. 글을 뽑아 두어 AI가 읽을 수 있어요 | `WorkspaceFile` / `workspace_files` | – | `workspaces/{owner}/{owner_id}/files/{id}-{name}.md` | – |
+| `report_item` | 보고 계획 항목 | 업무 보고가 세운 다음 계획 한 줄. 다음 보고가 점검한다 | `ReportPlanItem` / `report_plan_items` | – | 없음 | – |
+| `solution_file` | 자료 | 솔루션에 붙여 올린 소개·스펙·관련 파일. 글을 뽑아 두어 AI가 읽을 수 있어요 | `SolutionFile` / `solution_files` | – | `solutions/{solution_id}/files/{id}-{name}.md` | – |
+| `solution_field` | 솔루션 분야 | 솔루션을 묶어 보는 분야 목록 (관리자가 더하고 고치고 순서를 바꾼다) | `SolutionField` / `solution_fields` | `/admin/solution-fields` | 없음 | – |
+| `follow_up` | 후속 조치 | 활동 기록에서 나온 할 일 | `FollowUp` / `follow_ups` | `/follow-ups` | 없음 | – |
+| `customer_need` | 고객 니즈 | 고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가하고, 상태와 분야로 챙기며 영업기회로 묶어요 | `CustomerNeed` / `customer_needs` | `/needs` · `/needs/{id}` | 없음 | 소스 › 고객 니즈 |
+| `direction` | 제안 방향 | 제안 건에 AI 가 낸 솔루션 조합안 (최대 3개). 방향마다 전제하는 사업방식(`business_type`) | (`proposals.directions` 안) | – | 없음 | – |
+| `slide` | 구성안 장 | 제안서 구성안의 한 장 | (`proposals.outline` 안) | – | 없음 | – |
+| `check_item` | 확인 항목 | 방향·장·동향에 붙은 "확인할 것" (근거 문제 / 확인할 점) | (`proposals.directions / proposals.outline / research_reports.trends` 안) | – | 없음 | – |
+
+### 2.3 작업
+
+| 코드 | 이름 | 뜻 | 모델 / 물리 표 | 주소 (목록 · 상세) | 지식 사본 | 메뉴 |
+|---|---|---|---|---|---|---|
+| `report` | 업무 보고 | 우리 팀 기록으로 만드는 일·주·월 실적과 다음 기간 계획 | `Report` / `reports` | `/reports` · `/reports/{id}` | 없음 | 오늘 › 업무 보고 |
+| `intake` | 올린 파일 | 한 번에 올린 파일들과 그 정리 상태 | `Intake` / `intakes` | `/intake` · `/intake/{id}` | 없음 | – |
+| `intake_file` | 올린 파일 | 올리기 묶음 안의 파일 하나 | `IntakeFile` / `intake_files` | – | 없음 | – |
+| `plan_item` | 정리안 항목 | 올리기 묶음에 AI(명함 파일은 파서)가 낸 저장 단위 | (`intakes.plan` 안) | – | 없음 | – |
+| `research_topic` | 리서치 주제 | 주간 조사의 조사 항목 | `ResearchTopic` / `research_topics` | – | 없음 | – |
+| `research_run` | 리서치 실행 | 주간 웹 조사 한 회와 그 결과 | `ResearchRun` / `research_runs` | `/research` · `/research/runs/{id}` | 없음 | 소스 › 리서치 |
+| `research_report` | 리서치 보고서 | 분야별 동향 보고서 또는 발굴 방향 제안 (`trends`·`insights`·`suggestions` JSON) | `ResearchReport` / `research_reports` | – | `research/{day}-{tag}-{id}.md` | – |
+| `suggestion` | 리서치 제안 | 리서치 보고서 안의 발굴 방향 제안 한 줄 | (`research_reports.suggestions` 안) | – | 없음 | – |
+| `bid_notice` | 입찰 공고 | 나라장터 공고 중 조건에 맞아 하루 한 번 모은 것. 사람마다의 별표·메모는 대상 유형이 아니다 | `BidNotice` / `bid_notices` | `/bids` · `/bids/{id}` | 없음 | – |
+
+### 2.4 시스템
+
+| 코드 | 이름 | 뜻 | 모델 / 물리 표 | 주소 (목록 · 상세) | 지식 사본 | 메뉴 |
+|---|---|---|---|---|---|---|
+| `user` | 사용자 | 로그인 계정 | `User` / `users` | `/admin/users` | 없음 | – |
+| `team` | 팀 | 영업 담당을 묶는 팀 (관리자가 만들고 사람을 배정한다) | `Team` / `teams` | `/admin/users` | 없음 | – |
+| `ai_job` | AI 작업 | AI 작업 대기열과 최근 결과 | `AIJob` / `ai_jobs` | `/admin/jobs` | 없음 | – |
+
+### 2.5 이름 주의
+
+- **사업 모델** 의 유형 코드는 `bm`(모델 `BM`, 표 `bms`)이다. 구분 `kind` 가 `existing`(화면 "사업 모델", 소스 › 사업 모델의 첫 탭) / `new`("신규 사업", 같은 메뉴의 둘째 탭 `/bm-lab`)로 나눈다. 코드·옛 글의 "BM" 은 이 유형이다.
+- **프로젝트**(옛 "기존 사업")는 코드 이름이 `Project`·`project_id`·`/projects` 이지만 물리 표·열은 `businesses`·`business_id`·`activity_businesses` 그대로다 (`physical`). 옛 주소 `/businesses` 는 옮기고(`LEGACY_URL_PREFIXES`), 옛 사본 경로 `businesses/N.md` 도 읽는다.
+- **올리기 묶음**(`intake`)과 **올린 파일**(`intake_file`)은 화면 이름이 둘 다 "올린 파일"이다 (메뉴 이름 `TERMS["intake_nav"]`, 짧게 "묶음"). 이 문서는 묶음과 파일을 가리려고 "올리기 묶음"이라 쓴다.
+- **제안 건**은 대상 이름, 메뉴는 "제안"(`TERMS["proposal_nav"]`), 완성한 PPT 파일만 "제안서"다.
+- **영업기회**(`opportunity`, TF 가 직접 영업하는 건)와 **본부 영업기회**(`dept_opportunity`, 사업부서가 SAP 로 받는 남의 건)는 다른 유형이다. 본부 영업기회는 영업 › 영업기회 메뉴 안의 "본부 영업기회" 보기다 (`NAV_SCOPES`).
+- **입찰 공고**(`bid_notice`)는 유형이지만 메뉴는 유형이 아닌 `NavItem("bids")`(소스 › 입찰 공고)이고, 같은 메뉴 안에 발주계획 보기(`/bid-plans`)가 있다. AI 대화 대상과 경로·상세 주소를 위해서만 유형이다: 관계·지식 사본·전체 검색·고침 이력이 없다.
+- **겹치는 코드 값**: 발굴 단계 `intake`(아이템 접수)와 유형 `intake`, 활동 종류 `partner`(파트너 미팅)와 유형 `partner`, `tapping`(단계 "사전 태핑" / 활동 종류 "고객 태핑")은 저장된 값을 그대로 두고 정의의 이름 공간(코드 목록)으로 가린다.
+- **리서치 항목**은 유형이 아니다: 리서치 보고서 안 JSON 한 줄(`suggestion:N`·`trend:N`)이고, AI 대화는 `ai_threads.target_item` 으로 가리킨다.
+- 이름표는 `ontology.label/prop/term` 한 곳에서 읽는다 (화면·사본·프롬프트). 다른 곳에 다시 적지 않는다.
+
+### 2.6 유형이 아닌 기록
+
+관계(R)로 따라가지 않고 그 기능의 코드가 직접 다루는 표다. 연결이 있으면 적었다.
+
+| 기록 | 모델 / 표 | 무엇 | 누구 것 · 연결 |
 |---|---|---|---|
-| 핵심 | **솔루션** | 파트너에게서 발굴해 고객에게 제안할 수 있는 제품·서비스 | `Solution` / `solutions` |
-| 핵심 | **파트너** | 솔루션을 공급하는 회사 | `Partner` / `partners` |
-| 핵심 | **고객** | 솔루션을 제안받는 회사 | `Customer` / `customers` |
-| 핵심 | **프로젝트** (옛 "기존 사업") | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판 | `Project` / `businesses` (물리 표 이름은 그대로) |
-| 핵심 | **영업기회** (구현됨, 단위 4) | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 된다 | `Opportunity` / `opportunities` |
-| 핵심 | **본부 영업기회** (구현됨, 2026-12-02. 유형 코드 `dept_opportunity`, 메뉴 소스 › 파이프라인) | 사업부서가 SAP 로 매주 받는 영업기회 한 건(남의 건). 솔박스에서 진행 관리하지 않고, 사업최적화TF 솔루션의 **업셀링 후보**를 찾는 재료로만 쓴다. TF 가 직접 영업하는 **영업기회**와 다른 대상이다 | `DeptOpportunity` / `dept_opportunities` (+ 연결 표 `dept_opportunity_solutions`·`activity_dept_opportunities`, 가져오기 이력 `dept_opportunity_imports`, 테마 결과 `dept_opp_theme_runs`) |
-| 핵심 | **BM** (구현됨, 단위 4) | 사업 모델. 고객에 묶이지 않는다 (특정 고객별로 나뉘는 것은 프로젝트) | `BM` / `bms` |
-| 핵심 | **활동 기록** | 회의·통화·태핑·수요조사 등 한 번의 활동 | `Activity` / `activities` |
-| 핵심 | **제안 건** | 특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹, 2026-11-23)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` |
-| 부속 | **자료** | 솔루션에 붙은 문서 파일 | `SolutionFile` / `solution_files` |
-| 부속 | **솔루션 분야** (구현됨, 2026-11-24 베타 AD) | 솔루션을 묶어 보는 분야 하나(에너지 효율 …). 값 목록은 관리자가 고치는 데이터다 | `SolutionField` / `solution_fields` (표). 화면 `/admin/solution-fields` (관리 메뉴) |
-| 부속 | **후속 조치** | 활동에서 나온 할 일 | `FollowUp` / `follow_ups` (표). 옛 JSON 열 `activities.follow_ups` 는 복사만 하고 읽지 않는다 |
-| 부속 | **고객 니즈** (옛 이름 "수요 단서", JSON 키는 `demand_signals` 그대로. 메뉴 소스 › 고객니즈 `/needs`, 2026-11-27) | 고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가한다 | `CustomerNeed` / `customer_needs` (표). 옛 JSON 열 `activities.demand_signals` 는 복사만 하고 읽지 않는다. 영업기회에 묶이면 `opportunity_id` 가 채워진다 (단위 4) |
-| 부속 | **제안 방향** | 제안 건에 대해 AI가 낸 솔루션 조합안 (최대 3개). 방향마다 전제하는 사업방식 코드(`business_type`, 없을 수 있다) | `Proposal.directions` (JSON) |
-| 부속 | **구성안 장** | 제안서의 한 장 | `Proposal.outline.slides` (JSON) |
-| 부속 | **확인 항목** | 방향·장·동향에 붙은 "확인할 것". 근거 문제 / 정할 값 두 종류 | `needs_check`, `checked` (JSON), `checks.py` |
-| 작업 | **올리기 묶음** | 한 번에 올린 파일들과 그 정리 상태 | `Intake` / `intakes` |
-| 작업 | **올린 파일** | 묶음 안의 파일 하나 | `IntakeFile` / `intake_files` |
-| 작업 | **정리안 항목** | 묶음에 대해 AI가 제안한 저장 단위 | `Intake.plan.items` (JSON) |
-| 작업 | **업무 보고** (구현됨, 2026-11-25) | 팀이 윗선에 올리는 일·주·월 보고 한 건. 기간 실적 집계 + 지난 계획 점검 + 다음 계획. 같은 단위·기간에 하나 | `Report` / `reports` |
-| 부속 | **보고 계획 항목** (유형 코드 `report_item`) | 보고가 세운 다음 계획 한 줄. 다음 보고가 점검한다(완료·진행 중·미착수·취소). 고객·영업기회·프로젝트를 선택해 가리킨다 | `ReportPlanItem` / `report_plan_items` |
-| 작업 | **리서치 주제** | 주간 조사의 조사 항목 | `ResearchTopic` |
-| 작업 | **리서치 실행** | 조사 한 회 | `ResearchRun` |
-| 작업 | **리서치 보고서** | 분야별 동향 보고서 또는 발굴 방향 제안 | `ResearchReport` (+ `trends`, `insights`, `suggestions` JSON) |
-| 시스템 | 사용자, AI 작업, 설정 | 로그인 계정, AI 대기열, 예약 설정 | `User`, `AIJob`, `AppSetting` |
+| 메모함 | `Memo` / `memos`, `ThingzKey` | 띵즈 업무 할 일 한 줄 (같은 `source_id` 는 고쳐 쓴다). 골라서 활동 기록으로 남긴다 | 개인. `activity_id`(활동 기록을 지우면 비어 "남길 메모"로) |
+| AI 대화 | `AIThread`·`AIMessage` / `ai_threads`·`ai_messages` | 기록 하나에 붙는 AI 대화와 메시지(역할 `user`·`assistant`·`web`, 웹 출처 `sources`, AI 제안 `suggestions`) | 대상 = `target_type`·`target_id`(·`target_item`), 대상은 `COWORK_TARGETS` 열 가지. 대상 기록을 볼 수 있거나 내가 시작한 것만 보인다 |
+| 정렬 점검 | `AlignmentNote` / `alignment_notes` | 기록이 합의된 사업 방향과 맞는지 AI 가 근거와 함께 판단한 것 (`verdict`: `alignment_verdict`) | 대상 = `ALIGNMENT_TARGETS`(과제·영업기회·솔루션·신규 사업), `strategy_id`(제약 없는 번호), 대상마다 `ALIGNMENT_KEPT`개 |
+| 영업기회 AI 분석·확인 항목 | `OpportunityInsight`·`OpportunityCheck` | 브리핑과 제안 목록(영업기회마다 20개), 확인한 항목 한 줄 (`OPPORTUNITY_CHECKLIST`) | 영업기회에 딸림 |
+| 담당자 변경 제안 | `ContactSuggestion` | 명함·올리기에서 온 같은 사람의 바뀐 정보 (`CONTACT_SUGGESTION_FIELDS`) | 담당자에 딸림 |
+| 사업방식 | `SolutionBusinessType` / `solution_business_types` | 솔루션의 가능한 사업방식과 방식별 메모 | 솔루션에 딸린 코드 값 속성 (관계 아님) |
+| 제안·보고 대화 | `ProposalMessage`·`ReportMessage` | 제안 건의 구체화 대화, 업무 보고의 계획 대화 | 제안 건·업무 보고에 딸림 |
+| 입찰 공고 곁 기록 | `BidPlan`·`BidPlanMark`·`BidNoticeMark`·`BidCorp`·`BidSeen` | 발주계획, 사람마다의 별표·메모, 조달업체 정보(30일 보관), 마지막으로 본 때 | 별표·메모는 개인이고 AI 가 읽지 않는다 |
+| 본부 영업기회 가져오기 | `DeptOpportunityImport`·`DeptOppThemeRun` | 가져오기 이력(덮어쓰기 전 값 `changes`), 업셀링 테마 결과 | |
+| 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
+| 그 밖 | `DuplicateDismissal`·`AppSetting`·`FormToken`·`IdMark` | "다른 회사임" 쌍, 설정, 폼 표, 지운 번호 표시 | 시스템 |
 
-대화 메시지(`ProposalMessage`)는 제안 건의 부속 기록으로만 다루고 별도 대상으로 올리지 않는다.
+## 3. 속성
 
-## 4. 속성
+### 3.1 속성 이름표
 
-필수는 ●, 선택은 ○. "코드 값"은 정해진 목록에서 고르는 값이다.
+`ObjectType.props` 의 화면 이름표다 (지식 사본·충돌 안내도 이 이름을 쓴다). 모든 핵심 대상에는 작성자(`created_by_id`)·고친 사람(`updated_by_id`)과 생성·수정 시각(`created_at`·`updated_at`)이 붙는다.
 
-**솔루션**
+| 유형 | 속성 (화면 이름 `코드 속성`) |
+|---|---|
+| 솔루션 (`solution`) | 이름 `name`, 한 줄 소개 `summary`, 상세 설명 `description`, 파트너 `partner`, 발굴 단계 `stage`, 활용 방향 `usage_direction`, 적용 가능 유형 `applicable_types`, 가능한 사업방식 `business_types`, 분야 `field`, 태그 `tags`, 자료 `files`, 유래 `origin` |
+| 파트너 (`partner`) | 이름 `name`, 다른 이름 `aliases`, 연락처 메모 `contact`, 소개 `description`, 메모 `memo`, 솔루션 `solutions`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 고객 `customer` |
+| 고객 (`customer`) | 이름 `name`, 다른 이름 `aliases`, 업종 `industry`, 연락처 메모 `contact`, 메모 `memo`, 프로젝트 `projects`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 파트너 `partner`, 영업기회 `opportunities` |
+| 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity` |
+| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 예상 수주일 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 사유 `close_reason`, 사유 메모 `close_note`, 확인 항목 `checks`, 고객 담당자 `contacts` |
+| 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
+| 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 다수 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
+| 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 유래 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
+| 제안 건 (`proposal`) | 제목 `title`, 요청 메모 `request_memo`, 진행 단계 `status`, 고객 `customer`, 프로젝트 `project`, 영업기회 `opportunity`, 제안 방향 `directions`, 구성안 `outline`, 대상 종류 `target_kind`, 대상 그룹 `group_name`, 붙인 고객 `group_customers`, 신규 사업 (사업 모델) `bm`, 검토 사업방식 `business_types` |
+| 업무 보고 (`report`) | 단위 `unit`, 기간 `period`, 진행 상태 `status`, 실적 요약 `summary_md`, 이슈·건의 `highlights_md`, 보고 문구 `section_notes`, 계획 항목 `plan_items`, 계획 방향 `direction`, 계획 대화 `messages`, 보고서 파일 `files` |
+| 사업 방향 (`strategy`) | 제목 `title`, 내용 `body`, 합의 내용 `consensus`, AI 지침 `instructions`, 기간 `period`, 상태 `status`, 과제 `initiatives`, 자료 `files` |
+| 과제 (`initiative`) | 제목 `title`, 종류 `kind`, 상태 `status`, 담당 `owner`, 기한 `due`, 사업 방향 `strategy`, 설명 `description`, AI 지침 `instructions`, 진행 메모 `progress`, 솔루션 `solutions`, 파트너 `partners`, 고객 `customers`, 영업기회 `opportunities`, 프로젝트 `projects`, 신규 사업 `bms`, 자료 `files` |
+| 담당자 (`contact`) | 이름 `name`, 직함 `title`, 역할 `role`, 휴대폰 `phone`, 사무실 전화 `office_phone`, 이메일 `email`, 메모 `note`, 고객 `customer`, 파트너 `partner`, 영업기회 `opportunities`, 유래 `origin`, 참석한 활동 기록 `activities` |
+| 공간 자료 (`workspace_file`) | 파일 이름 `original_name`, 글 추출 상태 `extract_status`, 크기 `size` |
+| 보고 계획 항목 (`report_item`) | 할 일 `task`, 담당 `owner`, 기한 `due`, 결과 `result` |
+| 자료 (`solution_file`) | 파일 이름 `original_name`, 자료 종류 `kind`, 글 추출 상태 `extract_status`, 크기 `size` |
+| 솔루션 분야 (`solution_field`) | 이름 `name`, 순서 `sort_order`, 사용 여부 `active`, 솔루션 `solutions` |
+| 후속 조치 (`follow_up`) | 할 일 `task`, 담당 `owner`, 기한 `due`, 완료 `done` |
+| 고객 니즈 (`customer_need`) | 고객 `customer`, 내용 `content`, 영업기회 `opportunity`, 상태 `status`, 분야 `field`, 메모 `memo`, 나온 곳 `activity` |
+| 제안 방향 (`direction`) | 제목 `title`, 한 줄 소개 `summary`, 솔루션 `solutions`, 근거 `rationale`, 기대 효과 `effects`, 사업방식 `business_type` |
+| 구성안 장 (`slide`) | 장 종류 `kind`, 제목 `title`, 핵심 메시지 `key_message`, 출처 `sources` |
+| 확인 항목 (`check_item`) | 종류 `kind`, 확인함 `checked` |
+| 올린 파일 (`intake`) | 메모 `note`, 상태 `status`, 올린 파일 `files` |
+| 올린 파일 (`intake_file`) | 이름 `original_name`, 종류 `kind`, 읽기 상태 `read_status`, 크기 `size` |
+| 정리안 항목 (`plan_item`) | 종류 `kind`, 이유 `reason` |
+| 리서치 주제 (`research_topic`) | 이름 `name`, 검색어 `keywords`, 분야 `area` |
+| 리서치 실행 (`research_run`) | 상태 `status`, 실행 방식 `trigger` |
+| 리서치 보고서 (`research_report`) | 종류 `kind`, 분야 `area`, 제목 `title`, 동향 `trends`, 시사점 `insights`, 발굴 방향 제안 `suggestions` |
+| 리서치 제안 (`suggestion`) | 제목 `title`, 내용 `detail`, 이유 `reason`, 출처 `sources`, 종류 `kind`, 대상 솔루션 `solution_ids` |
+| 입찰 공고 (`bid_notice`) | 공고번호 `no`, 차수 `ord`, 공고명 `title`, 공고기관 `agency`, 수요기관 `demand_agency`, 추정가격 `est_price`, 배정예산 `budget`, 마감 `closes_at`, 걸린 검색어 `keyword`, 파트너 후보 `candidates` |
+| 사용자 (`user`) | 아이디 `username`, 이름 `name`, 역할 `role`, 팀 `team` |
+| 팀 (`team`) | 이름 `name`, 사람 `members` |
+| AI 작업 (`ai_job`) | 종류 `kind`, 상태 `status` |
 
-| 속성 | 자료형 | 필수 | 지금 필드 | 비고 |
-|---|---|---|---|---|
-| 이름 | 글 | ● | `name` | |
-| 한 줄 소개 | 글 | ○ | `summary` | 지식 사본은 "한 줄 요약"이라 부름 |
-| 상세 설명 | 긴 글 | ○ | `description` | |
-| 발굴 단계 | 코드 값 | ● | `stage` | 아이템 접수 / 사전 태핑 / 수요조사 / 박스 등록 / 보류 |
-| 활용 방향 | 글 | ○ | `usage_direction` | |
-| 적용 가능 유형 | 글 | ○ | `applicable_types` | 자유 글. 사업방식과 별개로 그대로 둔다 |
-| 분야 | 목록에서 고르는 값 (하나) | ○ | `field_id` (`solution_fields.id`, NULL 허용) | 베타 AD. 비면 "분야 미지정". 값 목록은 관리자가 고친다 (아래 20장). 사용을 끈 분야는 새로 고를 수 없지만 이미 붙은 솔루션은 가진다. AI 초안·올리기 정리는 이름으로 제안만 한다 |
-| 가능한 사업방식 | 코드 값 여러 개 + 메모 | ○ | 연결 표 `solution_business_types` (`solution_id`·`business_type`, 기본키 두 열, `memo` 300자까지) | 구축형 / 임대형 / 투자형 0..3개 (베타 Y). 방식마다 짧은 메모 하나 (예: "투자형은 100kW 이상만"). 고르지 않은 방식의 메모는 저장하지 않는다. AI 초안·올리기 정리는 제안만 한다 |
-| 태그 | 글 목록 | ○ | `tags` (쉼표) | |
+### 3.2 유형별 규칙
 
-**솔루션 분야** (베타 AD): 이름 ●(`name`, 30자까지, 유일), 순서 ●(`sort_order`), 사용 여부 ●(`active`)
+필수는 ●, 선택은 ○.
 
-**파트너**: 이름 ●(`name`), 연락처 ○(`contact`, 여러 줄. 올리기의 "연락처 추가"가 줄을 덧붙임), 소개 ○(`description`), 메모 ○(`memo`)
+- **솔루션**: 이름 ●, 발굴 단계 ●(`stage`, 순서 강제 없음), 파트너 ○(R1), 적용 가능 유형 ○(자유 글, 사업방식과 별개), 태그 ○(쉼표 글). 분야 ○(`field_id`, 하나만, 비면 "분야 미지정"; 사용을 끈 분야는 새로 고를 수 없지만 붙은 솔루션은 가진다). 가능한 사업방식 ○(`solution_business_types`, 0..3개, 방식마다 메모 300자까지 `BUSINESS_TYPE_MEMO_MAX`, 고르지 않은 방식의 메모는 저장하지 않는다). 유래 `origin_type`·`origin_id`·`origin_item`.
+- **솔루션 분야**: 이름 ●(30자까지 `SOLUTION_FIELD_NAME_MAX`, 유일), 순서 ●, 사용 여부 ●. 값 목록은 코드가 아니라 관리자가 고치는 데이터이고, 처음 값(`SOLUTION_FIELD_SEED`)은 표가 처음 생길 때 한 번만 채운다.
+- **파트너·고객**: 이름 ●. 다른 이름 ○(`aliases`, 한 줄에 하나, `app/aliases.py` 가 이름과 같은 정규형으로 견준다). 연락처 메모 ○(`contact`, 옛 "연락처", 올리기의 "연락처 추가"가 줄을 덧붙인다). 고객은 업종 ○. 같은 회사 연결은 R25 하나. 유래 `origin_type`·`origin_id`.
+- **담당자**: 이름 ●, 고객·파트너 중 정확히 하나(R50·R51), 역할 ○(`contact_role`, 사람마다 하나, 영업기회마다 다른 역할은 없다). 같은 사람 판단은 `app/contacts.py`: 같은 회사 안에서 휴대폰 숫자나 이메일(소문자)이 같으면, 둘 다 없으면 이름(공백 무시)이 같으면 같은 사람.
+- **프로젝트**: 이름 ●, 고객 ●(R2), 상태 ○(`PROJECT_STATUSES`, 목록 밖 옛 글은 바꾸지 않고 화면에만 " (이전 입력)", 사본에는 글 그대로), 사업 모델 ○(R31), 기간 ○(글), 팀 `team_id`(만들 때).
+- **영업기회**: 이름 ●, 고객 ●(R27), 단계 ●(`opportunity_stage`, 기본 발굴, 순서 강제 없음), 검토 사업방식 ○(`business_types`, 0..3개를 정의 순서로 쉼표로 이은 코드). 진행 칸 ○: 예상 금액 `amount`(원 정수, `app/money.py`), 예상 수주일, 담당 `owner_user_id`(팀은 담당의 지금 팀), 다음 할 일·날짜, 수주·실패 사유 `close_reason`(둘 다 필수, 보류는 없음)·사유 메모. 확인 항목은 단계별 12개 고정(`OPPORTUNITY_CHECKLIST`).
+- **본부 영업기회**: 원본 칸(관리코드 `code`·이름·본부·영업부서·사업분류·상태·진행률·금액·날짜·담당자·발주처·참여 형태·비고·원본 수정일)은 엑셀이 덮어쓰고, 사람 칸(고객 R58·검토 상태 `review_status`(`dept_opp_review`)·메모·후보 R56·활동 기록 R57)은 보존한다. 파일에서 빠진 건은 `active=False`. 상태 구분은 원문 상태에서 계산한다(`DEPT_OPP_STATUS_TO_BUCKET`).
+- **사업 모델**: 이름 ●, 구분 ●(`bm_kind`), 대표 사업방식 ○(하나), 사업 모델(`existing`)은 담당 부서·운영 상태(`bm_op_status`), 신규 사업(`new`)은 개발 단계(`bm_dev_stage`)·AI 기획 입력·AI 안(`ideas`, 초안). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 유래 열은 없다.
+- **활동 기록**: 종류 ●(`activity_kind`), 원문 ●, 일자·제목·정리본 ○, 팀 `team_id`(만들 때 만든 사람의 팀), 유래. 후속 조치·고객 니즈는 별도 표가 원본이고 옛 JSON 열(`legacy_*`)은 읽지도 쓰지도 않는다. 화면 저장은 숨은 줄 번호(`fu_id`·`ds_id`)로 행을 맞춘다.
+- **후속 조치**: 할 일 ●, 담당 ○(글 + R11), 기한 ○, 완료 ●와 완료 시각 `done_at`(보고 집계용, 옛 기록은 비어 있다). 활동 기록 안 순서는 `position`.
+- **고객 니즈**: 내용 ●, 상태 ●(`need_status`, 기본 새 니즈, 영업기회에 묶이면 "영업기회로"), 고객 ○(쓴 이름 `customer_name` + R10), 분야 ○(R54), 나온 활동 기록 ○(R9), 영업기회 ○(R26), 메모 ○. 나온 활동 기록을 볼 수 없으면 나온 곳은 "다른 팀 활동 기록"(`NEED_SOURCE_HIDDEN`), 활동 기록이 없으면 "직접 입력"(`NEED_SOURCE_DIRECT`).
+- **제안 건**: 대상 종류 ●(`proposal_target`, 기본 특정 고객, 만든 뒤 바꾸지 않는다), 대상 그룹 이름(다수 고객만 ●, 60자까지 `PROPOSAL_GROUP_NAME_MAX`), 붙인 고객(R34)·신규 사업(R35)은 다수 고객만, 고객(R12)·프로젝트(R13)·영업기회(R29)는 특정 고객만. 검토 사업방식 ○(0..3개), 진행 단계 ●(`proposal_status`; 화면 단계 표시줄은 `PROPOSAL_STATUS_STEP` 으로 `proposal_step` 에 맞춘다), 선택한 방향 `selected_index`, 제안서 파일 `deck_name`·`deck_built_at`, 품질 검사 결과 `deck_quality`, 팀 `team_id`. 다수 고객 제안은 고객 이름이 쓰이던 모든 곳에 그룹 이름을 쓴다 (`proposals.target_name`).
+- **제안 방향**(JSON): 최대 3개, 솔루션(R16, 역할 글), 근거, 기대 효과, 전제하는 사업방식 하나(없을 수 있다).
+- **구성안 장**(JSON): 장 종류 `slide_kind` 아홉 가지, 제목(마침표 없음), 핵심 메시지, 출처(R17), 확인할 점, 모양(`SLIDE_VARIANTS`)·섹션. 표지는 첫 장 고정, 최대 16장. 시각 자료 장(`VISUAL_SLIDE_KINDS`: `two_column`·`table`·`steps`·`kpi`·`chart`·`diagram`)이 본문의 절반 이상이어야 품질 검사가 경고하지 않는다 (시각 자료가 먼저). 종류별 칸:
 
-**고객**: 이름 ●, 업종 ○(`industry`), 연락처 ○(`contact`), 메모 ○
+  | 코드 | 이름 | 채우는 칸 |
+  |---|---|---|
+  | `cover` | 표지 | `title`, `subtitle` |
+  | `bullets` | 글머리 | `bullets` |
+  | `two_column` | 2단 비교 | `left_title`, `left`, `right_title`, `right` |
+  | `table` | 표 | `columns`, `rows` |
+  | `steps` | 단계 | `steps` (`name`, `detail`) |
+  | `kpi` | 핵심 수치 | `kpis` 2~4개(`MAX_KPIS`) (`value`, `unit`, `label`, `note`), `note` |
+  | `chart` | 그래프 | `chart_type`, `categories`, `series` (`name`, `values` 숫자, 4계열·24항목까지), `unit`, `note` |
+  | `diagram` | 도식 | `diagram_type`, `nodes` (`label`, `detail`, `group`), 종류에 따라 `center`·`axis_x`·`axis_y`·`left`/`right`, `note` |
+  | `closing` | 마무리 | `bullets` |
 
-**프로젝트** (옛 "기존 사업"): 이름 ●, 고객 ●, 설명 ○, 기간 ○(`period`, 글), 상태 ○(`status`, 정해진 목록에서 고른다: 준비 / 진행 / 완료 / 중단 / 유지보수, 정의 `ontology.PROJECT_STATUSES`. 비워 둘 수 있다. 목록에 없는 옛 자유 글은 고치지 않고 남기며 화면에는 "(이전 입력)" 을 붙여 보인다. 2026-11-22 베타 P), BM ○(`bm_id`), 메모 ○
+  그래프 종류(`chart_type`)는 세로 막대(기본)·가로 막대·꺾은선·도넛(계열 하나·4조각까지, 아니면 가로 막대로 그린다). 도식 종류(`diagram_type`)는 구성도(층, 기본)·중심과 주변·도입 전후·일정·2×2 위치·순환이고 한 장의 항목 수는 `DIAGRAM_MAX_NODES`(층 5, 2×2 8, 나머지 6). 핵심 수치·그래프의 값은 읽은 자료에 있는 것만 쓰고 `sources` 가 없으면 "근거 자료 없음" 확인 항목이 붙는다.
+- **확인 항목**(JSON): 종류 `check_kind`(근거 문제 / 확인할 점), 확인함 `checked`.
+- **업무 보고**: 팀 `team_id`(만들 때 고른다), 단위 ●(`report_unit`), 기간 ●(팀·단위·기간마다 하나), 진행 상태 ●(`report_status`), 실적 요약·이슈·건의, 구역별 보고 문구 `section_notes`(AI 가 쓴 구역 표시 `_source` 를 같은 JSON 안에 둔다), 확정 스냅숏, 파일. 보고 계획 항목: 할 일·담당·기한·결과(`plan_result`, 빈 값 = 아직 점검 안 함), 고객·영업기회·프로젝트 ○(R38~R40).
+- **사업 방향**: 제목 ●, 상태 ●(`strategy_status`), 합의 내용 `consensus`(다른 기록을 재는 잣대, 정렬 점검이 읽는다), AI 지침, 기간. **과제**: 제목 ●, 종류 ●(`initiative_kind`: 과제 / 이슈), 상태 ●(`initiative_status`), 담당 ○(R49), 기한 ○, 사업 방향 ○(R41), 설명·AI 지침·진행 메모.
+- **올리기 묶음**: 메모 ○, 상태 ●(`intake_status`), 출처 `source`(명함 파일은 `cards`), 정리안 `plan`, 저장 결과 `result`, 저장 표 `apply_token`. **올린 파일**: 이름 ●, 종류 ●(`intake_file_kind`), 읽기 상태 ●(`read_status`), 대상 `target_type`·`target_id`(R21).
+- **입찰 공고**: 공고번호·차수·공고명·공고기관·수요기관·추정가격·배정예산·마감·걸린 검색어·파트너 후보. 바깥 조달청 자료라 고치지 않는다.
+- **사용자**: 아이디·이름·역할(`user_role`)·팀(`team_id`, 하나 또는 없음, 관리자가 정한다)·다른 팀 보기(`view_all_teams`)·비밀번호 바꾸기 요구(`must_change_password`). **팀**: 이름(유일)·순서.
+- **유래**(`origin_type`, 코드 목록 `origin_type`): 직접 입력 `manual` / 올리기 `intake` / 파일 가져오기 `import`(명함 파일) / 리서치 `research`, 비면 모름. 솔루션·활동 기록·고객·파트너에 있고 새로 만들 때만 쓴다 (`app/origin.py`).
 
-**활동 기록**: 종류 ●(`kind`: 회의 / 파트너 미팅 / 고객 태핑 / 수요조사 / 기타), 일자 ○(`date`), 제목 ○(`title`), 원문 ●(`raw_text`), 정리본 ○(`summary_md`)
+### 3.3 코드 값 목록
 
-**제안 건**: 대상 종류 ●(`target_kind`: 특정 고객 `customer` / 다수 고객 `group`, 기본 특정 고객, 만든 뒤 바꾸지 않는다), 대상 그룹 이름 (다수 고객만 ●, `group_name`, 60자까지 한 줄), 붙인 고객 ○(다수 고객만, 0..n, `proposal_customers`), 신규 사업 ○(다수 고객만, BM, `bm_id`), 검토 사업방식 ○(`business_types`, 0..3개, 영업기회·BM 에서 가져온 값이 기본, 베타 Y), 제목 ○(`title`), 요청 메모 ○(`request_memo`), 진행 단계 ●(`status`: 대상 지정 / 방향 검토 / 구체화 / 구성안 / 제안서 완료), 선택한 방향 ○(`selected_index`), 제안서 파일 ○(`deck_name`, `deck_built_at`)
+`ontology.CODE_LISTS` 의 41개 목록이다. 표의 칸이 어느 목록을 쓰는지는 `COLUMN_CODES`, 배지 색은 `CODE_TONES` 한 곳이다. 운영 뒤에는 코드를 바꾸지 않고 이름만 고친다. 사업방식 세 가지의 한 줄 뜻은 `BUSINESS_TYPE_DESCRIPTIONS` 에 사용자가 확정한 글이다.
 
-**자료**: 원래 이름 ●, 자료 종류 ●(`kind`: 소개 / 스펙 / 관련), 글 추출 상태(`extract_status`), 크기
-
-**후속 조치**: 할 일 ●(`task`), 담당 ○(`owner`, 글 + `owner_user_id`, 사용자 연결은 활성 사용자 이름과 정확히 같을 때만), 기한 ○(`due`, 날짜), 완료 ●(`done`). 활동 기록 안의 순서는 `position`
-
-**고객 니즈** (옛 "수요 단서"): 고객 ○(`customer_name` 쓴 그대로 + `customer_id`, 등록된 고객과 정규화한 이름이 정확히 하나로 같을 때만 연결), 내용 ●(`content`), 영업기회 ○(`opportunity_id`, 단위 4에서 쓴다. 외래 키 제약 없는 번호 열), 나온 활동 기록 ○(`activity_id`, 2026-11-27 부터 선택·ON DELETE SET NULL), 상태 ●(`status`: 새 니즈 / 검토 중 / 보류 / 해결됨, 기본 새 니즈. 영업기회에 묶이면 "영업기회로"로 보인다), 분야 ○(`field_id`, 솔루션 분야), 메모 ○(`memo`), 작성자·수정자
-
-**영업기회** (단위 4): 이름 ●(`name`), 고객 ●(`customer_id`), 단계 ●(`stage`: 발굴 / 제안 중 / 협상 / 수주 / 실패 / 보류, 기본 발굴, 순서 강제 없음), BM ○(`bm_id`), 프로젝트 ○(`project_id`, 수주 뒤 전환·연결로만 채워짐), 검토 사업방식 ○(`business_types`, 0..3개를 정의된 순서로 쉼표로 이은 코드, 베타 Y), 메모 ○(`memo`). 예상 금액·시기 같은 속성은 두지 않는다 (범위 밖)
-
-**BM** (단위 4): 이름 ●(`name`), 한 줄 설명 ○(`summary`), 대상 고객 유형 ○(`target_customers`), 수익 구조 ○(`revenue_model`), 대표 사업방식 ○(`business_type`, 코드 값 하나: 구축형 / 임대형 / 투자형, 베타 Y), 메모 ○. 사업기획(2026-11-27): 구분 ●(`kind`: 사업 모델 `existing`(2026-12-02 전 이름 "운영 사업", 소스 묶음) / 신규 사업 `new`(사업기획 묶음), 옛 BM 은 기존), 담당 부서 ○(`dept`, 기존), 운영 상태 ○(`op_status`: 운영 중·확대·축소·중단, 기존), 개발 단계 ○(`dev_stage`: 아이디어·검토·파일럿·사업화·중단, 신규), AI 기획 입력(`plan_input`)·AI 안(`ideas`, 초안)·진행 중 작업(`active_job_id`). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 기획한 과제와는 R55 로 잇는다. 구분·개발 단계·운영 상태가 바뀌면 `bm_changes` 에 한 줄씩 남는다 (2026-12-02). 작성자·생성·수정 시각은 붙고 유래 열은 없다
-
-**올리기 묶음**: 메모 ○, 상태 ●(`status`: 올림 / 정리 중 / 확인 대기 / 저장 중 / 저장 완료 / 실패 / 버림)
-
-**올린 파일**: 원래 이름 ●, 종류 ●(문서 / 사진 / 음성 / 기타), 읽기 상태 ●, 받아쓰기 진행률 ○
-
-모든 핵심 대상에는 작성자(`created_by`)와 생성·수정 시각이 붙는다.
-
-**고객·파트너의 "다른 이름"** (베타 AE): 두 유형 모두 속성 `다른 이름`(○, 글, `aliases`, 한 줄에 하나)이 있다. 이름과 같은 정규형으로 견준다 (`app/aliases.py`).
-
-## 5. 관계
-
-"구현"은 지금 저장 방식이다. **키** = 외래 키 또는 연결 표, **JSON** = JSON 안의 번호, **글** = 이름·경로 글자, **없음** = 저장되지 않고 다른 관계에서 따라가야만 알 수 있음.
-
-| # | 관계 | 방향 | 수 | 구현 | 비고 |
-|---|---|---|---|---|---|
-| R1 | 파트너가 솔루션을 **공급한다** | 파트너 → 솔루션 | 1:N | 키 `solutions.partner_id` | 솔루션은 파트너가 없을 수 있다 |
-| R2 | 고객이 프로젝트를 **가진다** | 고객 → 프로젝트 | 1:N | 키 `businesses.customer_id` | 프로젝트는 고객이 반드시 있다 |
-| R3 | 솔루션에 자료가 **붙는다** | 솔루션 → 자료 | 1:N | 키 `solution_files.solution_id` | |
-| R4 | 활동 기록이 솔루션을 **다룬다** | 활동 ↔ 솔루션 | N:M | 키 `activity_solutions` | |
-| R5 | 활동 기록이 고객과 **관련된다** | 활동 ↔ 고객 | N:M | 키 `activity_customers` | |
-| R6 | 활동 기록이 프로젝트와 **관련된다** | 활동 ↔ 프로젝트 | N:M | 키 `activity_businesses` | 단위 4 의 R6': 영업기회도 `activity_opportunities` 로 연결한다 (활동 기록 화면에서 직접 고른다. AI 가 언급해 만들지 않는다) |
-| R7 | 활동 기록이 파트너와 **관련된다** | 활동 ↔ 파트너 | N:M | 키 `activity_partners` | |
-| R8 | 활동 기록에서 후속 조치가 **나온다** | 활동 → 후속 조치 | 1:N | 외래 키 (`follow_ups.activity_id`) | 번호로 가리킨다. 활동 기록을 지우면 함께 지워진다 |
-| R9 | 활동 기록에서 고객 니즈가 **나온다** | 활동 → 고객 니즈 | 1:N | 외래 키 (`customer_needs.activity_id`, 선택) | 2026-11-27: 활동 기록을 지우거나 폼에서 줄을 빼면 손대지 않은 니즈(새 니즈·메모 없음·영업기회 없음)만 지워지고 나머지는 나온 곳만 비워 남는다 (`app/needs.py`) |
-| R54 | 분야가 고객 니즈를 **묶는다** | 솔루션 분야 → 고객 니즈 | 1:N | 외래 키 (`customer_needs.field_id`) | 2026-11-27. 선택. 니즈가 쓰는 분야는 지울 수 없다 |
-| R10 | 고객 니즈가 고객의 **것이다** | 고객 니즈 → 고객 | N:1 | 외래 키 (선택, `customer_needs.customer_id`) + 글 (이름) | 이름이 맞을 때만 연결. 고객을 지우면 연결만 풀리고 줄과 이름은 남는다. 고객 연결이 바뀌면(다른 고객이거나 없어지면) 묶여 있던 영업기회에서 풀린다 |
-| R11 | 후속 조치를 사용자가 **맡는다** | 후속 조치 → 사용자 | N:1 | 외래 키 (선택, `follow_ups.owner_user_id`) + 글 (이름) | 활성 사용자 이름과 정확히 같을 때만 연결 |
-| R12 | 제안 건이 고객을 **대상으로 한다** | 제안 건 → 고객 | N:1 | 키 `proposals.customer_id` | 특정 고객 제안은 필수, 다수 고객 제안은 비어 있다 (`target_kind`, 2026-11-23: 표 다시 만들기로 NOT NULL 을 풀었다) |
-| R13 | 제안 건이 프로젝트를 **발판으로 한다** | 제안 건 → 프로젝트 | N:1 | 키 `proposals.business_id` | 선택. 그 고객의 프로젝트여야 한다 |
-| R14 | 제안 건이 솔루션을 **조합한다** | 제안 건 ↔ 솔루션 | N:M | 키 `proposal_solutions` | 방향을 고른 뒤에만 채워진다 |
-| R15 | 제안 건이 솔루션을 **후보에 더한다** | 제안 건 → 솔루션 | N:M | JSON `extra_solution_ids` | 후보 규칙은 "보류가 아닌 모든 솔루션 + 직접 추가한 솔루션"이라, 이 목록은 보류 솔루션을 후보로 넣을 때 쓴다 (보류가 아닌 솔루션은 이미 후보) |
-| R16 | 제안 방향이 솔루션을 **쓴다** | 방향 → 솔루션 | N:M | JSON | 역할 글과 함께 |
-| R17 | 방향·장·리서치 제안이 기록을 **근거로 삼는다** | 방향/장/제안 → 솔루션·자료·고객·프로젝트·파트너·활동·리서치 보고서·영업기회·BM | N:M | 글 (지식 사본 경로) | 경로 형식과 해석은 `ontology.parse_rel` 한 곳(옛 `businesses/N.md` 도 읽는다), 화면 표시는 `sources.describe_source`, 존재 확인은 `proposals.check_sources`. 저장된 글자는 고치지 않는다 |
-| R18 | 리서치 제안이 솔루션을 **민다** | 리서치 제안 → 솔루션 | N:M | JSON `solution_ids` | |
-| R19 | 리서치 제안에서 솔루션이 **등록된다** | 리서치 보고서 → 솔루션 | 1:N | 키 `solutions.origin_type='research'`, `origin_id`(보고서 번호), `origin_item`("suggestion:N"/"trend:N") | 번호는 응용 수준 키(제약 없음). 조사를 지우면 번호만 비운다. 같은 항목은 두 번 등록되지 않는다. 옛 등록은 비어 있다 |
-| R20 | 올리기 묶음이 올린 파일을 **담는다** | 묶음 → 올린 파일 | 1:N | 키 | |
-| R21 | 올린 파일이 기록의 **원본이다** | 올린 파일 → 활동/솔루션/파트너/고객 | N:1 | 종류+번호 (`target_type`, `target_id`) | 활동·솔루션·파트너·고객 모두 따라간다 (해석기). 대상을 지우면 함께 비운다 |
-| R22 | 올리기 묶음에서 기록이 **만들어진다** | 묶음 → 솔루션/활동/고객/파트너 | 1:N | 키 `origin_type='intake'`, `origin_id`(묶음 번호) (네 표 모두) + JSON `Intake.result` | 새로 만든 기록만 (연결·덧붙임 제외). 유래 코드: 직접 입력 / 올리기 / 리서치, 비면 모름. 번호는 응용 수준 키. 유래가 올리기·리서치인 기록은 "AI 생성" 으로 표시한다 (아래 "AI 생성 표시", 15장 (f)) |
-| R23 | 리서치 실행이 보고서를 **낸다** | 실행 → 보고서 | 1:N | 키 | |
-| R24 | 사용자가 기록을 **작성한다** | 사용자 → 모든 핵심 대상 | 1:N | 키 `created_by_id` | 삭제 권한의 기준 |
-| R25 | 파트너와 고객이 **같은 회사다** | 파트너 ↔ 고객 | 1:1 | 키 `partners.customer_id` (선택, 유일 색인) | 이름이 같아도 자동으로 잇지 않고 안내만 한다. 어느 쪽을 지워도 연결만 풀린다 |
-| R26 | 고객 니즈가 영업기회로 **모인다** | 고객 니즈 → 영업기회 | N:1 | 키 `customer_needs.opportunity_id` (선택, 제약 없는 번호 열) | **구현됨.** 한 니즈는 영업기회 하나에만, 같은 고객의 니즈만 (묶인 니즈는 언제나 영업기회와 같은 고객이다: 묶은 니즈가 있으면 영업기회의 고객을 바꾸지 못하고, 니즈의 고객이 바뀌면 영업기회에서 풀린다). 영업기회를 지우면 비운다 |
-| R27 | 영업기회가 고객의 **것이다** | 영업기회 → 고객 | N:1 | 키 `opportunities.customer_id` | **구현됨.** 필수 |
-| R28 | 영업기회가 솔루션을 **검토한다** | 영업기회 ↔ 솔루션 | N:M | 키 `opportunity_solutions` | **구현됨.** 제안 후보 정렬에서 맨 앞 |
-| R29 | 제안 건이 영업기회를 **위한 것이다** | 제안 건 → 영업기회 | N:1 | 키 `proposals.opportunity_id` | **구현됨.** 선택. 그 고객의 영업기회여야 한다 |
-| R30 | 영업기회가 프로젝트로 **이어진다** | 영업기회 → 프로젝트 | 1:1 | 키 `opportunities.project_id` (유일 색인) | **구현됨.** 수주일 때 전환(새 프로젝트)하거나 같은 고객의 기존 프로젝트를 이어서 한 번만 |
-| R31 | 프로젝트가 BM을 **따른다** | 프로젝트 → BM | N:1 | 키 `businesses.bm_id` | **구현됨.** 선택 |
-| R32 | 영업기회가 BM으로 **접근한다** | 영업기회 → BM | N:1 | 키 `opportunities.bm_id` | **구현됨.** 선택 |
-| R33 | BM이 솔루션으로 **구성된다** | BM ↔ 솔루션 | N:M | 키 `bm_solutions` | **구현됨.** 제안 후보 정렬에서 영업기회 다음 |
-| R34 | 다수 고객 제안 건이 등록된 고객을 **붙인다** | 제안 건 ↔ 고객 | N:M | 키 `proposal_customers` | **구현됨 (2026-11-23).** 다수 고객 제안에만, 0..n. AI 가 예시로 읽는 고객이다. 고객별 진행 상태는 두지 않는다. 고객을 지우면 붙임만 풀린다 |
-| R35 | 다수 고객 제안 건이 BM 을 신규 사업으로 **삼는다** | 제안 건 → BM | N:1 | 키 `proposals.bm_id` | **구현됨 (2026-11-23).** 다수 고객 제안에만, 선택이지만 화면에서 눈에 띄게 보인다. 후보 솔루션은 그 BM 의 솔루션이 앞선다. 이 BM 은 삭제할 수 없다 |
-
-**AI 생성 표시** (2026-11-22, 베타 R): 유래(`origin_type`)가 올리기 또는 리서치인 기록은 AI 가 정리·제안해 만든 기록이므로 화면과 지식 사본에 "AI 생성" 으로 표시한다. 유래 열이 있는 솔루션·활동 기록·고객·파트너만 해당하고, 직접 입력·유래 모름은 표시하지 않는다. 새 열을 만들지 않고 저장된 데이터도 바꾸지 않는다 (판단은 `ontology.is_ai_generated`, 이름표는 `ontology.AI_GENERATED_LABEL` 한 곳). 알려진 한계: 사람이 직접 만든 기록을 "AI 초안 받기"·활동 기록 "AI 정리" 로 채운 것은 유래가 직접 입력 그대로라 표시되지 않는다 (따라가지 않는다).
-
-| R36 | 솔루션 분야가 솔루션을 **묶는다** | 솔루션 분야 → 솔루션 | 1:N | 키 `solutions.field_id` | **구현됨 (2026-11-24).** 선택 (비면 분야 미지정). 지울 수 있는 것은 쓰는 솔루션이 없을 때뿐. 상세 화면이 없는 분류 목록이라 연결 목록에는 올리지 않고(`UNTRAVERSED`) 솔루션 화면의 속성 줄과 목록의 묶어 보기로 보인다 |
-
-| R37 | 업무 보고가 계획 항목을 **세운다** | 업무 보고 → 보고 계획 항목 | 1:N | 키 `report_plan_items.report_id` | **구현됨 (2026-11-25).** 보고를 지우면 함께 지워진다. 지식 사본에는 적지 않는다(`UNMIRRORED`) |
-| R38 | 계획 항목이 고객을 **가리킨다** | 보고 계획 항목 → 고객 | N:1 | 키 `report_plan_items.customer_id` | **구현됨.** 선택. 고객을 지우면 연결만 비워진다(항목 글은 남는다). 고객 합치기는 남는 쪽으로 옮긴다 |
-| R39 | 계획 항목이 영업기회를 **가리킨다** | 보고 계획 항목 → 영업기회 | N:1 | 키 `report_plan_items.opportunity_id` | **구현됨.** 선택. 지우면 연결만 비워진다 |
-| R40 | 계획 항목이 프로젝트를 **가리킨다** | 보고 계획 항목 → 프로젝트 | N:1 | 키 `report_plan_items.business_id` | **구현됨.** 선택. 지우면 연결만 비워진다 |
-| R41 | 과제가 사업 방향에 **속한다** | 과제 → 사업 방향 | N:1 | 키 `initiatives.strategy_id` | **구현됨 (AI 코워크 ①).** 선택. 방향을 지우면 비운다 |
-| R42~R46 | 과제가 솔루션·파트너·고객·영업기회·프로젝트를 **다룬다** | 과제 → 각 대상 | N:M | 연결 표 `initiative_solutions`·`initiative_partners`·`initiative_customers`·`initiative_opportunities`·`initiative_projects`(열 `business_id`) | **구현됨.** 어느 쪽을 지워도 연결만 풀린다. 고객·파트너 합치기가 옮긴다 |
-| R47·R48 | 자료가 사업 방향·과제 공간에 **붙는다** | 방향·과제 → 공간 자료 | 1:N | 키 `workspace_files.strategy_id`·`initiative_id` (둘 중 하나) | **구현됨.** 공간을 지우면 함께 지워진다 |
-| R49 | 사용자가 과제를 **맡는다** | 과제 → 사용자 | N:1 | 키 `initiatives.owner_user_id` | **구현됨.** 선택. 만들 때 기본은 만든 사람 |
-| R50 | 담당자가 고객의 **사람이다** | 담당자 → 고객 | N:1 | 키 `contacts.customer_id` | **구현됨 (영업 D).** 고객·파트너 칸 중 정확히 하나. 고객을 지우면 함께 지워진다. 고객 합치기는 남는 쪽으로 옮긴다 |
-| R51 | 담당자가 파트너의 **사람이다** | 담당자 → 파트너 | N:1 | 키 `contacts.partner_id` | **구현됨 (영업 D).** R50 과 같은 규칙 |
-| R52 | 담당자가 영업기회에 **관여한다** | 담당자 ↔ 영업기회 | N:M | 연결 표 `opportunity_contacts` | **구현됨 (영업 D).** 영업기회와 같은 고객의 담당자만 (응용 규칙). 고객을 바꾸면 다른 고객의 담당자 연결은 풀린다. 어느 쪽을 지워도 연결만 풀린다 |
-| R55 | 과제가 신규 사업을 **기획한다** | 과제 → BM | N:M | 연결 표 `initiative_bms`(열 `initiative_id`·`bm_id`) | **구현됨 (2026-12-02 사업기획 업무 절차).** 과제 폼은 신규 사업만 새로 고른다. 과제 상세 "+ 신규 사업 기획"(`/bm-lab/new?initiative_id=`)이 만들 때 잇는다. 사업 모델로 옮겨도 연결은 남는다. 어느 쪽을 지워도 연결만 풀린다 |
-| R53 | 담당자가 활동 기록에 **참석했다** | 담당자 ↔ 활동 기록 | N:M | 연결 표 `activity_contacts` | **구현됨 (2026-11-27).** 그 활동 기록의 고객·파트너 담당자만 (응용 규칙). 어느 쪽을 지워도 연결만 풀린다 |
-| R56 | 본부 영업기회가 솔루션의 업셀링 후보로 **붙는다** | 본부 영업기회 ↔ 솔루션 | N:M | 연결 표 `dept_opportunity_solutions` | **구현됨 (2026-12-02).** 연결 표에 이유 한 줄(`reason`)과 출처(`source`: 빈 글 = 사람, `ai` = AI 추천을 반영)가 붙는다. 본부 영업기회 상세의 "업셀링 후보 솔루션", 솔루션 상세의 "업셀링 후보 본부 영업기회". 후보를 이으면 검토 상태가 "후보 있음"으로 올라간다 |
-| R57 | 활동 기록이 본부 영업기회와 **관련된다** | 활동 기록 ↔ 본부 영업기회 | N:M | 연결 표 `activity_dept_opportunities` | **구현됨 (2026-12-02).** 사람이 고른다. AI 정리·올리기는 이 연결을 만들지 않는다 (TF 영업기회와 같은 원칙). "+ 활동 기록"으로 미리 채워 연다 |
-| R58 | 본부 영업기회가 고객의 **것이다** | 본부 영업기회 → 고객 | N:1 | 외래 키 (선택, `dept_opportunities.customer_id`) | **구현됨 (2026-12-02).** 발주처 이름이 비슷한 고객을 안내만 하고 사람이 고르면 잇는다 (자동 연결 없음). 고객을 지우면 비운다 |
-
-R1~R58 은 `app/ontology.py` 의 `RELATIONS` 와 같은 키다. 저장 방식이 키(fk·연결 표)인 관계는 물리 위치와 ORM 메타데이터로 자동으로 따라가고, JSON·글인 관계만 `ontology.RESOLVERS` 에 작은 해석기를 둔다.
-
-- **JSON·글 기반(해석기)**: R15 (제안 건의 추가 후보 `extra_solution_ids`), R18 (리서치 제안의 `solution_ids`), R21 (올린 파일의 대상 종류+번호). 연결 목록에서 `storage` 가 `json`/`text` 로 표시된다.
-- **따라가지 않음**: R16 (방향은 JSON 안에만 있어 출발할 기록이 없다), R17 (근거는 사본 경로 글자). 이유는 `ontology.UNTRAVERSED`.
-- **연결 목록에서 뺌**: R24 (작성자는 모든 핵심 대상에 붙어 소음). `path_query` 로는 따라간다 (`ontology.QUIET_RELATIONS`).
-- 새 관계를 `RELATIONS` 에 더하면 `tests/test_related.py` 가 따라가기 해석기와 보는 이름(`VIEW_LABELS`)이 없을 때 실패한다.
-
-**따라가서 얻는 관계 (저장하지 않고 경로로만 정의한다: `ontology.DERIVED`)**
-
-| 키 | 관계 (출발 → 도착) | 경로 |
+| 코드 목록 | 이름 | 값 (코드 순서대로 화면 이름) |
 |---|---|---|
-| D1 | 고객에게 이야기된 솔루션 (고객 → 솔루션) | 고객 ←R5— 활동 —R4→ 솔루션 |
-| D2 | 고객에게 제안된 솔루션 (고객 → 솔루션) | 고객 ←R12— 제안 건 —R14→ 솔루션 |
-| D3 | 파트너의 솔루션이 들어간 제안 건 (파트너 → 제안 건) | 파트너 —R1→ 솔루션 ←R14— 제안 건 |
-| D4 | 파트너의 솔루션이 닿은 고객 (파트너 → 고객) | 파트너 —R1→ 솔루션 → D7 |
-| D5 | 솔루션이 이야기된 프로젝트 (솔루션 → 프로젝트) | 솔루션 ←R4— 활동 —R6→ 프로젝트 |
-| D5b | 솔루션이 활동에서 이야기된 영업기회 (솔루션 → 영업기회) | 솔루션 ←R4— 활동 —R6→ 영업기회 (검토 중인 영업기회는 저장된 R28 의 반대 방향) |
-| D6 | 고객의 남은 후속 조치 (고객 → 후속 조치) | 고객 ←R5— 활동 —R8→ 후속 조치 (완료하지 않은 것) |
-| D7 | 솔루션에 관심을 보인 고객 (솔루션 → 고객) | 솔루션 ←R4— 활동 —R5→ 고객, 솔루션 ←R14— 제안 건 —R12→ 고객, 솔루션 ←R28— 영업기회 —R27→ 고객 |
-| D8 | BM 을 따르는 프로젝트의 고객 (BM → 고객) | BM ←R31— 프로젝트 ←R2— 고객 |
-| D9 | 영업기회의 니즈가 나온 활동 기록 (영업기회 → 활동) | 영업기회 ←R26— 고객 니즈 ←R9— 활동 |
-| D10 | 같은 회사 고객의 프로젝트 (파트너 → 프로젝트) | 파트너 —R25→ 고객 —R2→ 프로젝트 |
-| D11 | 같은 회사 고객의 영업기회 (파트너 → 영업기회) | 파트너 —R25→ 고객 ←R27— 영업기회 |
-| D12 | 같은 회사 고객에게 한 제안 건 (파트너 → 제안 건) | 파트너 —R25→ 고객 ←R12— 제안 건 |
-| D13 | 같은 회사 파트너가 공급하는 솔루션 (고객 → 솔루션) | 고객 ←R25— 파트너 —R1→ 솔루션 |
-| D14 | 아직 제안하지 않은 솔루션 (옛 이름 "이야기했지만 아직 제안하지 않은 솔루션") (고객 → 솔루션) | (D1 ∪ 고객 ←R27— 영업기회 —R28→ 솔루션) **빼기** D2 |
+| `stage` | 발굴 단계 | 아이템 접수 / 사전 태핑 / 수요조사 / 박스 등록 / 보류 |
+| `activity_kind` | 활동 종류 | 회의 / 파트너 미팅 / 고객 태핑 / 수요조사 / 기타 |
+| `file_kind` | 자료 종류 | 소개 / 스펙 / 관련 |
+| `proposal_status` | 제안 진행 단계 | 대상 지정 / 방향 검토 / 구체화 / 구성안 / 제안서 완료 |
+| `proposal_step` | 제안 단계 표시줄 | 대상 / 방향 / 구체화 / 구성안 / PPT |
+| `proposal_target` | 제안 대상 종류 | 특정 고객 / 다수 고객 |
+| `intake_status` | 올리기 상태 | 올림 / 정리 중 / 확인 대기 / 저장 중 / 저장 완료 / 실패 / 버림 |
+| `intake_file_kind` | 올린 파일 종류 | 문서 / 사진 / 음성 / 기타 |
+| `read_status` | 읽기 상태 | 읽음 / 읽지 못함 / 보관만 함 / 받아쓰기 필요 / 받아쓰기 대기 |
+| `plan_item_kind` | 정리안 항목 종류 | 새 솔루션 / 솔루션에 자료 추가 / 연락처 추가 / 활동 기록 / 새 고객 / 새 파트너 / 정리하지 못한 파일 |
+| `slide_kind` | 장 종류 | 표지 / 글머리 / 2단 비교 / 표 / 단계 / 핵심 수치 / 그래프 / 도식 / 마무리 |
+| `chart_type` | 그래프 종류 | 세로 막대 / 가로 막대 / 꺾은선 / 도넛 |
+| `diagram_type` | 도식 종류 | 구성도(층) / 중심과 주변 / 도입 전후 / 일정 / 2×2 위치 / 순환 |
+| `research_area` | 리서치 분야 | 시장 / 기술 / 정책 |
+| `suggestion_kind` | 리서치 제안 종류 | 새로 찾을 솔루션 / 기존 솔루션 밀기 |
+| `report_kind` | 리서치 보고서 종류 | 분야 동향 / 발굴 방향 제안 |
+| `run_trigger` | 리서치 실행 방식 | 예약 / 수동 |
+| `run_status` | 실행 상태 | 진행 / 완료 / 일부 실패 / 실패 |
+| `user_role` | 사용자 역할 | 관리자 / 일반 사용자 |
+| `job_status` | AI 작업 상태 | 대기 / 진행 / 완료 / 실패 |
+| `job_kind` | AI 작업 종류 | 26가지 (`ontology.JOB_KINDS`) |
+| `check_kind` | 확인 항목 종류 | 근거 문제 / 확인할 점 |
+| `origin_type` | 기록의 유래 | 직접 입력 / 올리기 / 파일 가져오기 / 리서치 |
+| `project_status` | 프로젝트 상태 | 준비 / 진행 / 완료 / 중단 / 유지보수 |
+| `contact_role` | 담당자 역할 | 의사결정자 / 실무자 / 영향자 / 기타 |
+| `opportunity_stage` | 영업기회 단계 | 발굴 / 제안 중 / 협상 / 수주 / 실패 / 보류 |
+| `business_type` | 사업방식 | 구축형 / 임대형 / 투자형 |
+| `report_unit` | 보고 단위 | 일간 / 주간 / 월간 |
+| `report_status` | 보고 진행 상태 | 실적 확인 / 계획 작성 중 / 확정 |
+| `plan_result` | 계획 점검 결과 | 완료 / 진행 중 / 미착수 / 취소 |
+| `strategy_status` | 사업 방향 상태 | 초안 / 합의 / 종료 |
+| `initiative_kind` | 과제 종류 | 과제 / 이슈 |
+| `initiative_status` | 과제 상태 | 열림 / 진행 중 / 막힘 / 완료 / 취소 |
+| `alignment_verdict` | 정렬 판단 | 방향에 맞음 / 방향 밖 / 판단 어려움 |
+| `need_status` | 고객니즈 상태 | 새 니즈 / 검토 중 / 영업기회로 / 보류 / 해결됨 |
+| `dept_opp_bucket` | 본부 영업기회 상태 구분 | 영업중 / 수주완료 / 제외 |
+| `dept_opp_review` | 본부 영업기회 검토 상태 | 미검토 / 후보 있음 / 해당 없음 |
+| `confidence` | AI 후보 확신 | 높음 / 보통 / 낮음 |
+| `bm_kind` | BM 구분 | 사업 모델 / 신규 사업 |
+| `bm_op_status` | BM 운영 상태 | 운영 중 / 확대 / 축소 / 중단 |
+| `bm_dev_stage` | 신규 사업 개발 단계 | 아이디어 / 검토 / 파일럿 / 사업화 / 중단 |
 
-- 초안의 D6 "고객의 남은 후속 조치·고객 니즈(옛 수요 단서)" 중 고객 니즈는 저장된 R10 의 반대 방향(고객 ← 고객 니즈)이라 따로 정의하지 않았다. 고객 화면의 "고객 니즈" 그룹이 그것이다 (묶인 영업기회와 단계가 함께 보인다).
-- 솔루션을 언급한 리서치 제안은 저장된 R18 의 반대 방향이고 JSON 기반이다 (`storage: json`).
-- D14 는 "A 빼기 B" 로 정의한 첫 따라가서 얻는 관계다: `Derived.minus` 에 뺄 Derived 키를 적으면 엔진(`relations._derived_ids`·`_reach`)이 출발 기록마다 차집합을 구한다 (다른 관계도 같은 방식으로 정의할 수 있다).
-- 경로의 문자열 원소(D4 의 `D7`)는 다른 따라가서 얻는 관계를 펼쳐 넣는다. 경로의 방향·유형이 저장된 관계 정의와 맞는지 시험이 검사한다.
-- **공통 조회**: `ontology.related(db, 대상, viewer=…)` 가 대상 유형에 닿는 저장된 관계(양방향)와 출발하는 따라가서 얻는 관계를 그룹으로 돌려준다 (이름은 출발한 대상의 눈으로 본 `VIEW_LABELS`, 항목은 중복 없이 유형별 기본 순서, 그룹마다 10개까지와 전체 건수, 목록 화면에 걸러 보기가 있으면 "모두 보기" 주소, 따라가서 얻는 항목에는 "활동 기록 2건, 제안 건 1건을 거쳐" 같은 설명). 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보인다. `ontology.path_query(db, 시작, ["R1", "R14", "R12"])` 는 관계 키를 차례로 따라가 닿은 기록을 돌려준다 (`"R6:project"` 로 도착 유형을 정하고 `"D7"` 처럼 따라가서 얻는 관계도 쓴다).
-- **목록 걸러 보기**: `?customer_id= ?solution_id= ?partner_id= ?project_id= ?opportunity_id= ?bm_id=` 가 활동 기록·제안·영업기회·프로젝트·솔루션 목록에 있다 (`ontology.LIST_FILTERS`: 어느 관계 그룹과 뜻이 같은지). 숫자가 아니거나 없는 번호는 빈 목록이다. 연결 목록의 "모두 보기" 가 이 주소로 간다.
+## 4. 관계
+
+`ontology.RELATIONS` 의 58개 관계다 (R1~R58, 키는 코드와 같다). 방향은 출발 → 도착, 수도 그 방향으로 읽는다. 저장: **키** = 외래 키 칸, **연결 표** = N:M 표, **JSON** = JSON 안의 번호, **글** = 경로·종류+번호 글자. 비고의 "사본에 적지 않는다"는 `UNMIRRORED`, "따라가지 않는다"는 `UNTRAVERSED` 다.
+
+| # | 출발 | 관계 | 도착 | 수 | 저장 | 물리 위치 | 비고 |
+|---|---|---|---|---|---|---|---|
+| R1 | 파트너 | 공급한다 | 솔루션 | 1:N | 키 | `solutions.partner_id` | 솔루션은 파트너가 없을 수 있다. 파트너를 지우면 칸만 비운다 |
+| R2 | 고객 | 가진다 | 프로젝트 | 1:N | 키 | `businesses.customer_id` | 프로젝트는 고객이 반드시 있다 |
+| R3 | 솔루션 | 붙는다 | 자료 | 1:N | 키 | `solution_files.solution_id` | 솔루션을 지우면 함께 지워진다 |
+| R4 | 활동 기록 | 다룬다 | 솔루션 | N:M | 연결 표 | `activity_solutions` |  |
+| R5 | 활동 기록 | 관련된다 | 고객 | N:M | 연결 표 | `activity_customers` | 고객 상세에서는 접촉 이력 카드로 보인다 (`RELATED_EXCLUDE`) |
+| R6 | 활동 기록 | 관련된다 | 프로젝트·영업기회 | N:M | 연결 표 | `activity_businesses` `activity_opportunities` | 프로젝트는 `activity_businesses`, 영업기회는 `activity_opportunities`. 영업기회는 사람이 고른다 (AI 정리·올리기는 만들지 않는다) |
+| R7 | 활동 기록 | 관련된다 | 파트너 | N:M | 연결 표 | `activity_partners` |  |
+| R8 | 활동 기록 | 나온다 | 후속 조치 | 1:N | 키 | `follow_ups.activity_id` | 활동 기록을 지우면 함께 지워진다 |
+| R9 | 활동 기록 | 나온다 | 고객 니즈 | 1:N | 키 | `customer_needs.activity_id` | 선택 (직접 추가한 니즈는 비어 있다). 활동 기록을 지우거나 줄을 빼면 손대지 않은 니즈(새 니즈·메모 없음·영업기회 없음)만 지우고 나머지는 나온 곳만 비운다 (`app/needs.py`) |
+| R10 | 고객 니즈 | 의 것이다 | 고객 | N:1 | 키 | `customer_needs.customer_id` `customer_needs.customer_name` | 쓴 고객 이름 글자도 남긴다. 등록된 고객과 정규화한 이름이 정확히 하나로 맞을 때만 잇는다. 고객 연결이 바뀌면 묶인 영업기회에서 풀린다. 고객을 지우면 연결만 풀린다 |
+| R11 | 후속 조치 | 맡는다 | 사용자 | N:1 | 키 | `follow_ups.owner_user_id` `follow_ups.owner` | 쓴 담당 글자도 남긴다. 활성 사용자 이름과 정확히 같을 때만 잇는다 |
+| R12 | 제안 건 | 대상으로 한다 | 고객 | N:1 | 키 | `proposals.customer_id` | 특정 고객 제안은 필수, 다수 고객 제안은 비어 있다 (`target_kind`) |
+| R13 | 제안 건 | 발판으로 한다 | 프로젝트 | N:1 | 키 | `proposals.business_id` | 선택. 그 고객의 프로젝트여야 한다 |
+| R14 | 제안 건 | 조합한다 | 솔루션 | N:M | 연결 표 | `proposal_solutions` | 방향을 고른 뒤에만 채워진다 |
+| R15 | 제안 건 | 후보에 더한다 | 솔루션 | N:M | JSON | `proposals.extra_solution_ids` | 직접 추가한 후보. 보류 솔루션을 후보로 넣을 때 쓴다 (보류가 아닌 솔루션은 이미 후보). 해석기로 따라간다 |
+| R16 | 제안 방향 | 쓴다 | 솔루션 | N:M | JSON | `proposals.directions` | 역할 글과 함께. 따라가지 않는다 |
+| R17 | 제안 방향·구성안 장·리서치 제안 | 근거로 삼는다 | 솔루션·자료·고객·프로젝트·파트너·활동 기록·리서치 보고서·영업기회·사업 모델 | N:M | 글 | `proposals.directions` `proposals.outline` `research_reports.suggestions` | 지식 사본 경로 글자. 해석 `ontology.parse_rel`(옛 `businesses/N.md` 도 읽는다), 표시 `sources.describe_source`, 존재 확인 `proposals.check_sources`. 따라가지 않는다 |
+| R18 | 리서치 제안 | 민다 | 솔루션 | N:M | JSON | `research_reports.suggestions` | 해석기로 따라간다. 솔루션을 지워도 낡은 번호가 남는다 |
+| R19 | 리서치 보고서 | 등록된다 | 솔루션 | 1:N | 키 | `solutions.origin_type` `solutions.origin_id` `solutions.origin_item` | `origin_type='research'`, `origin_id` = 보고서 번호, `origin_item` = `suggestion:N`/`trend:N`. 제약 없는 번호라 조사를 지우면 응용 코드가 비운다. 같은 항목은 두 번 등록되지 않는다 |
+| R20 | 올리기 묶음 | 담는다 | 올린 파일 | 1:N | 키 | `intake_files.intake_id` |  |
+| R21 | 올린 파일 | 원본이다 | 활동 기록·솔루션·파트너·고객 | N:1 | 글 | `intake_files.target_type` `intake_files.target_id` | 종류+번호. 네 유형 모두 해석기로 따라간다. 대상을 지우면 비운다 (`clear_file_targets`) |
+| R22 | 올리기 묶음 | 만들어진다 | 솔루션·활동 기록·고객·파트너 | 1:N | 키 | `solutions.origin_type` `solutions.origin_id` `activities.origin_type` `activities.origin_id` `customers.origin_type` `customers.origin_id` `partners.origin_type` `partners.origin_id` | `origin_type` 이 `intake`·`import`(`ORIGINS_OF_INTAKE`), `origin_id` = 묶음 번호. 새로 만든 기록만 (연결·덧붙임 제외). 묶음 쪽 그룹은 열 수 있는 사람만 보인다 |
+| R23 | 리서치 실행 | 낸다 | 리서치 보고서 | 1:N | 키 | `research_reports.run_id` |  |
+| R24 | 사용자 | 작성한다 | 핵심 대상 모두 | 1:N | 키 | 각 표의 `created_by_id` | 모든 핵심 대상의 `created_by_id`. 삭제 권한의 기준. 연결 목록에 올리지 않는다 (`QUIET_RELATIONS`) |
+| R25 | 파트너 | 같은 회사다 | 고객 | 1:1 | 키 | `partners.customer_id` | 선택, 유일 색인. 이름이 같아도 자동으로 잇지 않고 안내만 (`app/same_company.py`). 어느 쪽을 지워도 연결만 풀린다 |
+| R26 | 고객 니즈 | 모인다 | 영업기회 | N:1 | 키 | `customer_needs.opportunity_id` | 선택. 한 니즈는 영업기회 하나에만, 같은 고객의 니즈만 (묶은 니즈가 있으면 영업기회의 고객을 못 바꾼다). 제약 없는 번호 열이라 영업기회를 지우면 응용 코드가 비운다 |
+| R27 | 영업기회 | 의 것이다 | 고객 | N:1 | 키 | `opportunities.customer_id` | 필수 |
+| R28 | 영업기회 | 검토한다 | 솔루션 | N:M | 연결 표 | `opportunity_solutions` | 제안 후보 정렬에서 맨 앞 |
+| R29 | 제안 건 | 위한 것이다 | 영업기회 | N:1 | 키 | `proposals.opportunity_id` | 선택. 그 고객의 영업기회여야 한다. 영업기회를 지우면 비운다 |
+| R30 | 영업기회 | 이어진다 | 프로젝트 | 1:1 | 키 | `opportunities.project_id` | 선택, 유일 색인. 수주일 때 한 번만 새 프로젝트로 전환하거나 같은 고객의 기존 프로젝트를 잇는다. 프로젝트를 지우면 비운다 |
+| R31 | 프로젝트 | 따른다 | 사업 모델 | N:1 | 키 | `businesses.bm_id` | 선택. 따르는 프로젝트가 있으면 사업 모델을 지울 수 없다 |
+| R32 | 영업기회 | 접근한다 | 사업 모델 | N:1 | 키 | `opportunities.bm_id` | 선택. 따르는 영업기회가 있으면 사업 모델을 지울 수 없다 |
+| R33 | 사업 모델 | 구성된다 | 솔루션 | N:M | 연결 표 | `bm_solutions` | 제안 후보 정렬에서 영업기회 다음 |
+| R34 | 제안 건 | 고객을 붙인다 | 고객 | N:M | 연결 표 | `proposal_customers` | 다수 고객 제안에만, 0..n. AI 가 예시로 읽는 고객. 고객별 진행 상태는 없다. 고객을 지우면 붙임만 풀린다 |
+| R35 | 제안 건 | 신규 사업으로 삼는다 | 사업 모델 | N:1 | 키 | `proposals.bm_id` | 다수 고객 제안에만, 선택. 후보 솔루션은 그 사업 모델의 것이 앞선다. 이 사업 모델은 지울 수 없다 |
+| R36 | 솔루션 분야 | 묶는다 | 솔루션 | 1:N | 키 | `solutions.field_id` | 선택 (비면 "분야 미지정"). 쓰는 솔루션이 없을 때만 분야를 지운다. 따라가지 않는다 |
+| R37 | 업무 보고 | 세운다 | 보고 계획 항목 | 1:N | 키 | `report_plan_items.report_id` | 보고를 지우면 함께 지워진다. 사본에 적지 않는다 |
+| R38 | 보고 계획 항목 | 가리킨다 | 고객 | N:1 | 키 | `report_plan_items.customer_id` | 선택. 고객을 지우면 연결만 비운다 (항목 글은 남는다). 고객 합치기는 남는 쪽으로 옮긴다. 사본에 적지 않는다 |
+| R39 | 보고 계획 항목 | 가리킨다 | 영업기회 | N:1 | 키 | `report_plan_items.opportunity_id` | 선택. 지우면 연결만 비운다. 사본에 적지 않는다 |
+| R40 | 보고 계획 항목 | 가리킨다 | 프로젝트 | N:1 | 키 | `report_plan_items.business_id` | 선택. 지우면 연결만 비운다. 사본에 적지 않는다 |
+| R41 | 과제 | 속한다 | 사업 방향 | N:1 | 키 | `initiatives.strategy_id` | 선택. 사업 방향을 지우면 비운다 (과제는 남는다) |
+| R42 | 과제 | 다룬다 | 솔루션 | N:M | 연결 표 | `initiative_solutions` | 어느 쪽을 지워도 연결만 풀린다 (R42~R46 같음). 고객·파트너 합치기가 옮긴다 |
+| R43 | 과제 | 다룬다 | 파트너 | N:M | 연결 표 | `initiative_partners` |  |
+| R44 | 과제 | 다룬다 | 고객 | N:M | 연결 표 | `initiative_customers` |  |
+| R45 | 과제 | 다룬다 | 영업기회 | N:M | 연결 표 | `initiative_opportunities` |  |
+| R46 | 과제 | 다룬다 | 프로젝트 | N:M | 연결 표 | `initiative_projects` | 물리 열은 `business_id` |
+| R47 | 사업 방향 | 붙는다 | 공간 자료 | 1:N | 키 | `workspace_files.strategy_id` | 사업 방향을 지우면 함께 지워진다 |
+| R48 | 과제 | 붙는다 | 공간 자료 | 1:N | 키 | `workspace_files.initiative_id` | 과제를 지우면 함께 지워진다 |
+| R49 | 과제 | 맡는다 | 사용자 | N:1 | 키 | `initiatives.owner_user_id` | 선택. 만들 때 기본은 만든 사람. 사용자를 지우면 비운다 |
+| R50 | 담당자 | 의 사람이다 | 고객 | N:1 | 키 | `contacts.customer_id` | 고객·파트너 칸 중 정확히 하나. 회사를 지우면 함께 지워진다. 합치기는 남는 쪽으로 옮긴다 |
+| R51 | 담당자 | 의 사람이다 | 파트너 | N:1 | 키 | `contacts.partner_id` | R50 과 같다 |
+| R52 | 담당자 | 관여한다 | 영업기회 | N:M | 연결 표 | `opportunity_contacts` | 같은 고객의 담당자만 (응용 규칙). 고객을 바꾸면 다른 고객의 담당자 연결은 풀린다 |
+| R53 | 담당자 | 참석했다 | 활동 기록 | N:M | 연결 표 | `activity_contacts` | 그 활동 기록의 고객·파트너 담당자만. 활동 기록 저장이 이름이 정확히 하나 맞는 담당자를 미리 체크한다 (우리 직원 이름 제외) |
+| R54 | 솔루션 분야 | 묶는다 | 고객 니즈 | 1:N | 키 | `customer_needs.field_id` | 선택. 사용 중인 분야만 새로 고른다. 니즈가 쓰는 분야는 지울 수 없다. 따라가지 않는다 |
+| R55 | 과제 | 기획한다 | 사업 모델 | N:M | 연결 표 | `initiative_bms` | 과제 폼은 신규 사업만 새로 고른다. 사업 모델로 옮겨도 연결은 남는다. 어느 쪽을 지워도 연결만 풀린다 |
+| R56 | 본부 영업기회 | 후보로 붙는다 | 솔루션 | N:M | 연결 표 | `dept_opportunity_solutions` | 업셀링 후보. 이유 한 줄 `reason`, 만든 곳 `source`(빈 글 = 사람, `ai` = AI 추천 반영). 후보를 이으면 검토 상태가 "후보 있음". 사본에 적지 않는다 |
+| R57 | 활동 기록 | 관련된다 | 본부 영업기회 | N:M | 연결 표 | `activity_dept_opportunities` | 사람이 고른다 (AI 정리·올리기는 만들지 않는다). 사본에 적지 않는다 |
+| R58 | 본부 영업기회 | 의 것이다 | 고객 | N:1 | 키 | `dept_opportunities.customer_id` | 선택. 발주처가 비슷한 고객을 안내만 하고 사람이 고른다. 고객을 지우면 비운다. 사본에 적지 않는다 |
+
+### 4.1 따라가기 규칙
+
+- 키·연결 표 관계는 물리 위치(`physical`)와 ORM 메타데이터로 엔진(`app/relations.py`)이 저절로 따라간다. JSON·글 관계만 `ontology.RESOLVERS` 에 양방향 해석기를 둔다: R15·R18·R21 (`JSON_BACKED`).
+- **따라가지 않는 관계** (`UNTRAVERSED`, 이유는 비어 있지 않아야 한다):
+  - R16: 방향은 제안 건의 JSON 안에만 있어 따라갈 대상 기록이 없다 (선택한 방향의 솔루션은 R14 로 따라간다)
+  - R17: 근거는 방향·장·제안 안의 지식 사본 경로 글자라 대상 기록이 없다. 해석은 parse_rel / sources.py
+  - R36: 분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다
+  - R54: R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다
+- **연결 목록에서 빼는 관계**: R24 작성자 (`QUIET_RELATIONS`, `path_query` 로는 따라간다). 상세 화면이 속성 줄·특수 구역으로 이미 보이는 그룹은 `RELATED_EXCLUDE`, 왼쪽 내용 칸으로 올라오는 카드와 "+ …" 동작은 `MAIN_GROUPS`, 그룹 순서는 `GROUP_ORDER`.
+- **지식 사본의 "## 연결" 에 적지 않는 관계** (`UNMIRRORED`): R37~R40(업무 보고는 팀 내부 보고), R56~R58(다른 부서 영업 데이터). 사본 카드는 R3·R19·R21·R22 도 따로 적거나 빼고 적는다 (`knowledge.CARD_EXCLUDE`).
+- **화면 동작**: 상세 화면의 "연결된 것"(`templates/_related.html`, `relations.related_for_page`)과 사본의 "## 연결" 이 같은 조회 `ontology.related(db, 대상, viewer=…)` 를 쓴다 (보는 이름 `VIEW_LABELS`, 그룹마다 10개와 전체 건수, "모두 보기" 주소). 목록 걸러 보기 `?customer_id=` 등은 `LIST_FILTERS`(어느 관계 그룹과 뜻이 같은지, 틀린 번호는 빈 목록), 목록의 "연결" 칸은 `LIST_LINKS`(쪽의 번호만 묶어 센다), "최근 활동" 칸은 `LIST_LATEST_ACTIVITY`. 올리기 묶음에 닿는 그룹은 열 수 있는 사람만 (`origin.can_open_intake`), 팀 공유 기록은 볼 수 있는 것만 센다 (8장).
+- **새 유형·관계를 더하는 법**: ① `_TYPE_LIST`·`RELATIONS`(`physical` 을 정확히) ② `VIEW_LABELS` 양방향 ③ JSON·글이면 `RESOLVERS`, 따라가지 않으면 `UNTRAVERSED` 에 이유 ④ 건너서 얻는 관계는 `DERIVED`. 빠뜨리면 `tests/test_related.py` 가 깨진다. 이 문서의 4·5장 표도 고친다.
+
+## 5. 따라가서 얻는 관계
+
+저장하지 않고 저장된 관계의 경로로만 정의한다 (`ontology.DERIVED`, 18개). `←R5—` 는 관계를 거꾸로, `—R4→` 는 앞으로 따라간다. 경로의 다른 D 키는 그 관계를 펼쳐 넣는다.
+
+| 키 | 이름 (출발한 대상의 눈) | 출발 → 도착 | 경로 (여럿이면 합집합) |
+|---|---|---|---|
+| D1 | 이야기된 솔루션 | 고객 → 솔루션 | 고객 ←R5— 활동 기록 —R4→ 솔루션 |
+| D2 | 제안된 솔루션 | 고객 → 솔루션 | 고객 ←R12— 제안 건 —R14→ 솔루션 |
+| D3 | 솔루션이 들어간 제안 건 | 파트너 → 제안 건 | 파트너 —R1→ 솔루션 ←R14— 제안 건 |
+| D4 | 솔루션이 닿은 고객 | 파트너 → 고객 | 파트너 —R1→ 솔루션 → D7 → 고객 |
+| D5 | 이야기된 프로젝트 | 솔루션 → 프로젝트 | 솔루션 ←R4— 활동 기록 —R6→ 프로젝트 |
+| D5b | 활동에서 이야기된 영업기회 | 솔루션 → 영업기회 | 솔루션 ←R4— 활동 기록 —R6→ 영업기회 |
+| D6 | 남은 후속 조치 | 고객 → 후속 조치 | 고객 ←R5— 활동 기록 —R8→ 후속 조치 (완료하지 않은 것) |
+| D7 | 관심을 보인 고객 | 솔루션 → 고객 | 솔루션 ←R4— 활동 기록 —R5→ 고객 ∪ 솔루션 ←R14— 제안 건 —R12→ 고객 ∪ 솔루션 ←R28— 영업기회 —R27→ 고객 |
+| D8 | 따르는 프로젝트의 고객 | 사업 모델 → 고객 | 사업 모델 ←R31— 프로젝트 ←R2— 고객 |
+| D9 | 니즈가 나온 활동 기록 | 영업기회 → 활동 기록 | 영업기회 ←R26— 고객 니즈 ←R9— 활동 기록 |
+| D10 | 같은 회사 고객의 프로젝트 | 파트너 → 프로젝트 | 파트너 —R25→ 고객 —R2→ 프로젝트 |
+| D11 | 같은 회사 고객의 영업기회 | 파트너 → 영업기회 | 파트너 —R25→ 고객 ←R27— 영업기회 |
+| D12 | 같은 회사 고객에게 한 제안 건 | 파트너 → 제안 건 | 파트너 —R25→ 고객 ←R12— 제안 건 |
+| D13 | 같은 회사 파트너가 공급하는 솔루션 | 고객 → 솔루션 | 고객 ←R25— 파트너 —R1→ 솔루션 |
+| D14 | 아직 제안하지 않은 솔루션 | 고객 → 솔루션 | (고객 → D1 → 솔루션 ∪ 고객 ←R27— 영업기회 —R28→ 솔루션) **빼기** D2 |
+| D15 | 영업기회의 제안 건 | 프로젝트 → 제안 건 | 프로젝트 ←R30— 영업기회 ←R29— 제안 건 |
+| D16 | 이야기된 솔루션 | 프로젝트 → 솔루션 | 프로젝트 ←R6— 활동 기록 —R4→ 솔루션 |
+| D17 | 이야기된 솔루션의 파트너 | 프로젝트 → 파트너 | 프로젝트 → D16 → 솔루션 ←R1— 파트너 |
+
+- **빼기**: `Derived.minus` 에 뺄 D 키를 적으면 엔진(`relations._derived_ids`·`_reach`)이 출발 기록마다 차집합을 구한다. D14 가 고객 상세 왼쪽 칸의 "아직 제안하지 않은 솔루션" 카드이고 솔루션마다 "제안 만들기"가 붙는다.
+- 고객의 고객 니즈는 저장된 R10 의 반대 방향이라 따로 정의하지 않았다. 솔루션을 언급한 리서치 제안도 R18 의 반대 방향이다.
+- 경로의 방향·유형이 저장된 관계와 맞는지 `tests/test_related.py` 가 검사한다. `ontology.path_query(db, 시작, ["R1", "R14", "R12"])` 는 관계 키를 차례로 따라간다 (`"R6:project"` 로 도착 유형을 정하고 `"D7"` 도 쓴다). 앱 코드는 부르지 않고 아래 확인 질문과 시험이 쓴다.
+
+### 5.1 확인 질문
+
+여러 관계를 건너야 답하는 질문이다. `tests/relfix.py` 의 작은 세계로 확인했고 같은 질문이 `tests/test_related.py` 에 자동 시험으로 있다 (질문 2 는 `tests/test_ux_features.py` 가 화면까지 본다).
+
+| 질문 | 경로 | 답 (작은 세계) |
+|---|---|---|
+| 1. 이 파트너의 솔루션이 들어간 제안 건과 그 고객은? | `path_query(파트너, ["R1","R14","R12"])`, D3 | 그린에너지테크 → "한빛 에너지 절감 제안" → 한빛병원 |
+| 2. 이 고객에게 이야기된 솔루션 중 아직 제안하지 않은 것은? | D14 = (D1 ∪ 영업기회 검토 솔루션) − D2 | 한빛병원 → 스마트 조명 제어 |
+| 3. 이 솔루션에 관심을 보인 고객들의 남은 후속 조치는? | `path_query(솔루션, ["D7","D6"])` | 설비 예지보전 센서 → 대성물류센터 "계약 검토"·"현장 방문 일정", 미래제조 "설비 목록 요청" |
+| 4. 이 프로젝트에서 논의된 솔루션을 공급하는 파트너는? | `path_query(프로젝트, ["R6","R4","R1"])`, D17 | 한빛병원 설비 유지보수 → 그린에너지테크 |
+| 5. 올리기로 만든 활동 기록의 니즈 중 영업기회가 된 것은? | `path_query(묶음, ["R22:activity","R9"])` + R26 | 미래제조 "설비 고장 예측" → 영업기회 "미래제조 예지보전" |
 
 ## 6. 행위
 
-조건은 지금 코드가 실제로 강제하는 것만 적었다. "누구나"는 로그인한 사용자 모두다.
+조건은 코드가 실제로 강제하는 것만 적는다. "누구나"는 그 기록을 볼 수 있는 로그인 사용자 모두이고, 삭제는 작성자·관리자(`security.can_delete`)다. 삭제 확인 화면의 "지우면 이렇게 돼요"는 `ontology.DELETE_EFFECTS`, 끊기는 연결 건수는 `DELETE_IMPACT`.
+
+### 6.1 대상별
 
 | 대상 | 행위 | 조건 (지금 코드) | 누가 |
 |---|---|---|---|
-| 솔루션 | 등록·수정 | 이름 필수, 단계는 목록 안, 파트너는 등록된 것. 가능한 사업방식은 목록 안의 값만(틀린 값은 400 폼 오류), 방식마다 메모 300자까지(넘으면 400), 고르지 않은 방식의 메모는 버린다. 폼에 사업방식 칸이 오지 않으면(옛 화면·API) 그대로 둔다. 사업방식 줄만 바뀌어도 고침 표시가 오른다 | 누구나 |
-| 솔루션 | 분야 고르기 (베타 AD) | 폼의 선택 칸: 비우면 분야 미지정, 없는 번호·숫자 아닌 값은 400 폼 오류, 사용을 끈 분야는 이 솔루션이 이미 가진 것일 때만 받는다. 칸이 폼에 실려 왔는지는 숨은 칸 `field_present` 로 알고, 없으면(옛 화면·API) 그대로 둔다. 지식 사본에 `- 분야: …` 한 줄, 고침 표시 충돌 안내에 "분야" 칸 | 누구나 |
-| 솔루션 분야 | 더하기·이름 고치기·순서 바꾸기·사용 끄기/켜기·지우기 (베타 AD) | 이름은 한 줄로 다듬고 비어 있으면 400, 30자를 넘으면 400, 같은 이름(공백·대소문자 무시)이면 400. 지우기는 쓰는 솔루션이 없을 때만(있으면 400 으로 몇 건인지 알리고 사용 끄기를 안내). 이름을 고치거나 사용을 끄면 그 분야를 쓰는 솔루션의 지식 사본을 다시 쓴다 | 관리자 (그 밖은 403) |
-| 솔루션 목록 | 묶어 보기 (베타 AD) | `?group=field/stage/business_type/partner` (없음 = `none`). 걸러진 목록 전부를 묶음별로 보이고 쪽을 나누지 않는다. 고른 기준은 쿠키 `solution_group` 에 기억한다 (DB 에 두지 않는다) | 누구나 |
-| 솔루션 | **발굴 단계 변경** | 목록 안의 값이면 어디로든. **순서는 강제하지 않는다** (질문 Q6) | 누구나 |
-| 솔루션 | AI 초안 받기 | 자료가 있어야 의미 있음. 초안은 저장 전까지 반영 안 됨. 초안은 사업방식도 이유와 함께 제안할 수 있고, 폼에서 미리 체크되어 보일 뿐 저장은 사용자가 한다 (이미 있는 선택은 지우지 않는다) | 누구나 |
-| 솔루션 | 삭제 | 막는 조건 없음. 자료·연결이 함께 지워짐 | 작성자·관리자 |
+| 솔루션 | 등록·수정 | 이름 필수, 단계는 목록 안, 파트너는 등록된 것. 사업방식은 목록 값만(틀리면 400), 메모 300자까지. 분야는 사용 중인 분야나 이미 가진 분야만(틀리면 400). 칸이 폼에 왔는지는 숨은 칸(`business_types_present`·`field_present`)으로 알고 없으면 그대로 둔다 | 누구나 |
+| 솔루션 | 발굴 단계 변경 | 목록 안이면 어디로든 (순서 강제 없음) | 누구나 |
+| 솔루션 | AI 초안 받기 | 초안은 폼에 미리 채울 뿐 저장은 사람이 한다. 사업방식·분야는 제안만 (이미 있는 값은 지우거나 바꾸지 않는다) | 누구나 |
+| 솔루션 | 삭제 | 막는 조건 없음. 자료·사본·단계 이력이 함께 지워지고 연결은 풀린다 | 작성자·관리자 |
+| 솔루션 목록 | 묶어 보기 | `?group=field/stage/business_type/partner`(없음 `none`, `SOLUTION_GROUPS`). 걸러진 목록 전부를 쪽 없이 묶는다. 고른 기준은 쿠키 `solution_group` | 누구나 |
+| 솔루션 분야 | 더하기·이름 고치기·순서·사용 끄기/켜기·지우기 | 이름은 비거나 30자 초과·같은 이름(공백·대소문자 무시)이면 400. 지우기는 쓰는 솔루션·니즈가 없을 때만. 이름을 고치거나 끄면 쓰는 솔루션의 사본을 다시 쓴다 | 관리자 |
 | 자료 | 올리기 / 종류 변경 / 삭제 | 크기 제한 | 누구나 / 누구나 / 작성자·관리자 |
-| 고객 | 삭제 | 프로젝트나 제안 건, 영업기회가 있으면 불가 | 작성자·관리자 |
-| 파트너 | 삭제 | 막는 조건 없음. 솔루션의 파트너가 비워짐 | 작성자·관리자 |
-| 프로젝트 | 등록·수정 | 고객 필수. 상태는 비었거나 목록(준비·진행·완료·중단·유지보수)의 값이어야 한다 (틀린 값은 폼 오류). 단, 고치는 기록에 이미 저장된 목록 밖의 옛 글은 그대로 다시 받는다 (다른 칸만 고쳐도 상태가 지워지거나 오류가 나지 않는다). 영업기회 → 프로젝트 전환으로 만든 프로젝트의 상태는 비어 있다 | 누구나 |
-| 프로젝트 | 삭제 | 막는 조건 없음. 제안 건의 프로젝트가 비워짐 | 작성자·관리자 |
-| 영업기회 | 등록·수정 (단위 4, 구현됨) | 이름·고객 필수. 같은 고객의 아직 묶이지 않은 니즈만 묶을 수 있고 체크를 풀면 해제. 묶은 니즈가 있으면(폼이 무엇을 보냈든) 고객을 바꿀 수 없다: 니즈 선택을 먼저 풀어 저장한다. 프로젝트·제안 건이 이어져 있어도 바꿀 수 없다. 검토 솔루션·BM 은 선택. 검토 사업방식은 0..3개(목록 안의 값만, 틀린 값은 400) | 누구나 |
-| 영업기회 | **단계 변경** | 목록 안의 값이면 어디로든 (순서 강제 없음) | 누구나 |
-| 영업기회 | **프로젝트로 전환** | 수주 단계이고 `project_id` 가 비었을 때 한 번만 (동시에 여러 번 눌러도 프로젝트는 하나: 자리를 차지하는 `UPDATE … WHERE project_id IS NULL` 이 하나만 성공하고 나머지는 되돌린다). 같은 고객의 새 프로젝트를 만들며 BM 을 이어받거나, 같은 고객의 기존 프로젝트(다른 영업기회와 이어지지 않은 것)를 잇는다. 단계를 바꿔도 연결은 남는다 | 누구나 |
-| 영업기회 | 삭제 | 묶은 니즈는 풀리고(남는다) 제안 건의 연결은 비워지고 연결 행은 사라진다. 프로젝트는 지워지지 않는다 | 작성자·관리자 |
-| BM | 등록·수정·삭제 (단위 4, 구현됨) | 이름 필수, 솔루션은 체크 상자로 고른다. 대표 사업방식은 비었거나 목록의 값 하나(틀린 값은 400). 프로젝트나 영업기회가 따르면 삭제할 수 없다 | 누구나 / 누구나 / 작성자·관리자 |
-| 프로젝트 | 삭제 | 이어진 영업기회의 `project_id` 를 비운다. 영업기회와 이어진 프로젝트는 고객을 바꿀 수 없다 | 작성자·관리자 |
-| 제안 건 | 영업기회 선택 | 선택. 그 고객의 영업기회여야 한다. 후보 집합은 그대로이고 순서만 영업기회의 검토 솔루션 → 그 BM(영업기회가 없으면 프로젝트의 BM)의 솔루션 → 나머지 | 누구나 |
-| 활동 기록 | AI 정리 → 저장 | 원문 필수. 초안은 저장 전까지 반영 안 됨 | 누구나 |
-| 고객 니즈 | 줄 저장 (활동 기록 화면) | 고객 글이 바뀌어 연결된 고객이 달라지면 묶여 있던 영업기회에서 풀린다 (줄을 지우면 줄과 함께 사라진다) | 누구나 |
-| 후속 조치 | 완료 표시 / 되돌리기 | | 누구나 |
-| 제안 건 | 만들기 | 특정 고객: 고객 필수, 프로젝트는 그 고객의 것. 다수 고객 (2026-11-23): 대상 그룹 이름 필수(60자까지), 붙일 고객 0..n(모두 등록된 고객), BM 선택. 이 종류에서는 고객·프로젝트·영업기회 칸이 와도 무시한다. 대상 종류는 만든 뒤 바꿀 수 없다. 검토 사업방식 0..3개: 직접 고르지 않으면(칸이 없거나 건드리지 않고 비어 있으면) 영업기회의 검토 사업방식, 없으면 BM(영업기회의 BM → 프로젝트의 BM, 다수 고객 제안은 신규 사업 BM)의 대표 사업방식, 없으면 빈 값 | 누구나 |
-| 제안 건 | 대상 수정 | 다수 고객 제안: 그룹 이름·붙인 고객·BM·요청 메모. 영업기회 칸은 무시. 종류 칸은 읽지 않는다. 검토 사업방식(두 종류 모두): 칸이 오지 않으면 그대로, 바꿔도 이미 만든 방향·구성안은 지우지 않고 다음 방향 만들기·대화·구성안부터 반영된다 | 누구나 |
-| 제안 건 | 방향 만들기 | 진행 중인 AI 작업 없음, 후보 솔루션 1개 이상 (보류가 아닌 솔루션 + 직접 추가한 솔루션). 프롬프트에는 앞에 둔 솔루션부터 200개까지 적고 나머지는 "외 N개는 생략"으로 알린다 (검증용 후보 집합은 줄지 않는다). 후보 순서: 각 묶음 안에서 제안 건의 검토 사업방식을 하나라도 지원하는 솔루션이 먼저 (아무것도 빼지 않는다). 프롬프트에는 검토 사업방식과 세 방식의 뜻, 솔루션마다 가능한 사업방식을 적고, 방향마다 전제하는 사업방식(`business_type`)을 받는다 | 누구나 |
-| 제안 건 | 방향 선택 | 방향의 솔루션이 아직 있어야 함. 다른 방향을 고르면 구성안·제안서·대화 초기화 | 누구나 |
+| 고객 | 삭제 | 프로젝트·제안 건·영업기회가 있으면 불가. 니즈는 연결만 풀리고 같은 회사 연결도 풀린다 | 작성자·관리자 |
+| 파트너 | 삭제 | 막는 조건 없음. 솔루션의 파트너 칸이 비워진다. 담당자는 함께 지워진다 | 작성자·관리자 |
+| 고객·파트너 | 합치기 | 미리 보기 → 확인 → 백업 먼저(실패하면 중단) → 한 트랜잭션으로 연결 이동·글 덧붙임·삭제. 사라지는 이름은 남는 쪽의 다른 이름이 된다. 같은 회사 연결이 양쪽에 다르게 있으면 막는다. 유래·작성자는 옮기지 않는다 | 관리자 |
+| 고객·파트너 | 중복 후보 보기·"다른 회사임" | 기계 신호 + 선택한 AI 확인 (AI 에는 회사 이름과 다른 이름만 보낸다) | 관리자 |
+| 담당자 | 등록·수정·삭제 | 고객·파트너 중 하나. 연락처 메모 "담당자로 나누기"는 코드 파서가 후보를 보이고 사람이 저장한다 (AI 미사용). 연락처 메모 일괄 정리는 관리자 | 누구나 / 작성자·관리자 |
+| 프로젝트 | 등록·수정 | 고객 필수. 상태는 비었거나 목록 값(틀리면 폼 오류), 고치는 기록의 목록 밖 옛 글은 그대로 다시 받는다. 영업기회와 이어진 프로젝트는 고객을 바꿀 수 없다 | 누구나 |
+| 프로젝트 | 삭제 | 막는 조건 없음. 이어진 영업기회의 `project_id`, 제안 건의 프로젝트가 비워진다 | 작성자·관리자 |
+| 영업기회 | 등록·수정 | 이름·고객 필수. 같은 고객의 아직 묶이지 않은 니즈만 묶는다. 묶은 니즈·이어진 프로젝트·제안 건이 있으면 고객을 바꿀 수 없다. 검토 사업방식 0..3개(틀리면 400). 진행 칸은 숨은 칸 `progress=1` 이 있을 때만 | 누구나 |
+| 영업기회 | 단계 변경 | 어디로든. 수주·실패는 사유 화면(`/close`)을 거친다. 확인 항목을 다 채우지 않아도 넘어가고 남은 개수만 알린다 | 누구나 |
+| 영업기회 | 프로젝트로 전환 | 수주이고 `project_id` 가 비었을 때 한 번만 (`UPDATE … WHERE project_id IS NULL` 이 하나만 성공). 새 프로젝트(사업 모델을 이어받음, 상태는 빈 값)를 만들거나 같은 고객의 다른 영업기회와 이어지지 않은 기존 프로젝트를 잇는다 | 누구나 |
+| 영업기회 | AI 분석 [반영] | 활동 기록을 저장하면 연결된 진행 중 영업기회마다 `opportunity_review` 가 대기열에 들어간다. 제안은 사람이 [반영]해야 바뀌고 이력에 "AI 제안"과 근거가 남는다. 닫힌 건은 반영하지 않는다 | 누구나 |
+| 영업기회 | 삭제 | 묶은 니즈는 풀리고(남는다) 제안 건 연결은 비워진다. 프로젝트는 남는다 | 작성자·관리자 |
+| 본부 영업기회 | 가져오기 | SAP 엑셀을 관리코드로 맞춰 원본 칸만 덮어쓰고 사람 칸은 둔다. 화면 가져오기는 관리자, 받는 폴더 자동 가져오기는 `app/dept_inbox.py`. 지우는 화면은 없다 | 관리자 |
+| 본부 영업기회 | 고객 잇기·검토 상태·메모·후보 추가/빼기·AI 추천 반영 | AI 추천은 근거와 확신을 붙인 초안이고 [반영]해야 후보(`source="ai"`)가 된다. 건수·금액은 코드가 센다 | 누구나 |
+| 사업 모델 | 등록·수정·삭제 | 이름 필수. 대표 사업방식은 비었거나 목록 값 하나. 따르는 프로젝트·영업기회가 있거나 다수 고객 제안 건이 신규 사업으로 삼았으면 지울 수 없다 (`opportunities.bm_delete_problem`) | 누구나 / 작성자·관리자 |
+| 신규 사업 | AI 안 만들기 → 사업화 | `bm_ideas` 는 초안. 사업화하면 사업 모델로 옮긴다 (R55 연결은 남는다) | 누구나 |
+| 활동 기록 | AI 정리 → 저장 | 원문 필수. 초안은 저장 전까지 반영 안 됨. 저장이 참석한 담당자를 잇는다(R53) | 누구나 |
+| 활동 기록 | 삭제 | 후속 조치는 함께 지워지고, 손대지 않은 니즈만 지워진다 | 작성자·관리자 |
+| 고객 니즈 | 줄 저장·직접 추가 | 고객 글이 바뀌어 연결 고객이 달라지면 묶인 영업기회에서 풀린다 | 누구나 |
+| 후속 조치 | 완료 표시 / 되돌리기 | 완료 시각 `done_at` 을 적는다 | 누구나 |
+| 제안 건 | 만들기 | 특정 고객: 고객 필수, 프로젝트·영업기회는 그 고객의 것. 다수 고객: 그룹 이름 필수, 붙일 고객 0..n, 사업 모델 선택 (고객·프로젝트·영업기회 칸은 무시). 검토 사업방식 기본값은 영업기회의 것 → 사업 모델의 대표 사업방식 → 빈 값 | 누구나 |
+| 제안 건 | 대상 수정 | 종류는 바꾸지 않는다. 검토 사업방식을 바꿔도 이미 만든 방향·구성안은 지우지 않는다 | 누구나 |
+| 제안 건 | 방향 만들기 | 진행 중 AI 작업 없음, 후보 1개 이상. 후보 = 보류가 아닌 모든 솔루션 + 직접 추가한 솔루션(`proposals.candidate_condition`). 집합은 그대로이고 순서만 영업기회 검토 솔루션 → 사업 모델의 솔루션 → 나머지, 각 묶음 안에서 검토 사업방식을 지원하는 것이 먼저 (`proposals.priority_groups`). 프롬프트에는 200개까지 | 누구나 |
+| 제안 건 | 방향 선택 | 방향의 솔루션이 아직 있어야 한다. 다른 방향을 고르면 구성안·제안서·대화를 비운다 | 누구나 |
 | 제안 건 | 구체화 대화 / 구성안 만들기 | 방향을 고른 뒤 | 누구나 |
-| 구성안 장 | 수정·추가·삭제·이동 | 표지는 첫 장 고정, 최대 16장. 고치면 "제안서 완료" → "구성안" | 누구나 |
+| 구성안 장 | 수정·추가·삭제·이동 | 표지 첫 장 고정, 최대 16장. 고치면 "제안서 완료" → "구성안" | 누구나 |
 | 확인 항목 | 확인함 / 되돌리기 | | 누구나 |
-| 제안 건 | 제안서 만들기 | 구성안 있음. **확인 항목이 남아도 막지 않고 경고만** | 누구나 |
-| 올리기 묶음 | 올리기 → 정리 → 저장 / 버리기 | 한 번만 저장. AI는 추가만 (예외: 연락처 추가) | 올린 사람·관리자 |
-| 올리기 묶음 (명함 파일 가져오기, 베타 AA) | 명함 파일 올리기 → (열 지정) → 저장 / 버리기 | `.vcf`·`.csv`·`.xlsx` 하나, 크기는 `max_upload_mb`, 명함 2,000장까지. **AI 작업을 넣지 않고** 파서가 정리안을 만든다 (`Intake.source = "cards"`, "다시 정리" 없음, 열 지정 단계는 "올림", 열 다시 고르기는 확인 대기에서만). 정리안 항목은 AI 정리와 같은 종류: 등록된 고객·파트너와 회사 이름이 정확히 같으면 `add_contact`, 아니면 새 회사(`new_customer`, 처음 선택에 따라 `new_partner`) 한 항목에 담당자 연락처 여러 줄. 회사 이름이 없는 명함은 "정리하지 못한 명함". 같은 휴대폰·이메일이 이미 연락처에 있으면 처음부터 제외 표시. 저장은 `intake.apply` 그대로 (한 번만, 연락처 덧붙이기 규칙 그대로) | 올린 사람·관리자 (올리기는 로그인한 누구나) |
-| 리서치 | 지금 조사 / 주제 관리 / 일정 | 한 번에 한 실행 | 관리자 |
-| 리서치 제안 | 후보로 등록 | 솔루션을 "아이템 접수" 단계로 만든다 | 누구나 |
-
-## 7. 한 정리 (코드 대응)
-
-| 정리 | 한 일 | 단위 |
-|---|---|---|
-| 단일 정의 모듈 | `app/ontology.py` 에 대상 유형(이름·주소·사본 경로·속성 이름표), 코드 값 목록, 관계(R1~R33), 따라가서 얻는 관계(D1~D14), 보는 이름, 목록 걸러 보기를 둔다. `labels.py`·`sources`·`records`·`tasks`·템플릿의 유형 표가 이것을 읽는다 | 1 |
-| 용어 통일 | 기존 사업 → 프로젝트, 수요 단서 → 고객 니즈, 제안 건/제안서, 올리기 묶음/올린 파일 | 1 |
-| 암묵적 관계 명시 | 후속 조치·고객 니즈를 표로 분리(고객·사용자 연결), 기록의 유래 열, 파트너 ↔ 고객 "같은 회사" | 2, 3 |
-| 참조 형식 하나로 | 근거 경로의 해석을 `ontology.parse_rel` 한 곳으로 (저장된 글자는 그대로) | 1 |
-| BM·영업기회 | 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트, BM | 4 |
-| 공통 관계 조회 | `related()`·`path_query()`·`app/relations.py`. 모든 상세 화면의 "연결된 것" 구역(`templates/_related.html`)과 지식 사본 카드의 "## 연결"이 같은 조회를 쓴다 | 5 |
-
-**하지 않은 것 (의도)**: 물리 표·열 이름 바꾸기(`businesses`·`business_id`·`activity_businesses` 그대로), 리서치의 "기존 솔루션 밀기" 를 솔루션 연결로 확장하기(박스 안에만), 방향 JSON 의 솔루션 번호를 표로 옮기기(여전히 일반 정수), 이름 중복 확인, 따라가서 얻는 관계의 저장(저장하지 않고 경로로만 정의한다).
-
-**지식 사본의 "## 연결" 갱신 규칙**: 솔루션·고객·파트너·프로젝트·영업기회·BM 카드는 맨 아래 "## 연결" 에 저장된 관계와 건너서 연결된 것을 (그룹마다 8개까지, 나머지는 "외 N건") 경로와 함께 적는다. 관계가 바뀌면 `resync_related` 가 정의(레지스트리)로 한 걸음 닿는 사본 기록의 카드를 다시 쓴다. 따라가서 얻는 구역은 조금 늦을 수 있다: 그 카드가 다시 쓰일 때와 `rebuild-knowledge`(사본 형식을 올렸을 때 시작하며 자동) 때 맞춰진다. 올리기 묶음은 열 수 있는 사람이 정해져 있어 사본에 적지 않는다.
-
-**하지 않은 것에 덧붙임**: `path_query` 는 앱 코드가 부르는 곳이 없다. 5장 "확인 질문"과 시험이 이것으로 따라가기를 검증하므로 두었다.
-
-## 8. 새 기술이 필요한가
-
-필요 없다. 대상 유형 20여 개, 저장된 관계 33개, 따라가서 얻는 관계 14개이고 가장 긴 조회가 4걸음(파트너 → 솔루션 → 활동 → 고객 …)이라 SQLite 의 IN 질의로 충분하다. 한 걸음이 질의 한 번이라 연결이 늘어도 질의 수는 늘지 않는다 (시험이 검사한다). 그래프 DB 는 도입하지 않았다.
-
-## 9. 확장 여지 (지금은 만들지 않음)
-
-- 사람(담당자·연락처)을 독립 대상으로: 지금은 파트너·고객의 연락처 글에 줄로 들어간다.
-- 태그·적용 유형을 독립 대상으로 해서 태그별 묶어 보기.
-- 계약·견적·매출 같은 거래 대상: 현재 기능에 없다.
-- 고객 ↔ 파트너가 같은 회사인 경우를 하나의 "조직"으로 합치기.
-
-## 10. 결정이 필요한 것
-
-추측하지 않고 질문으로 남긴다. 각 항목의 추천안은 **굵게** 표시했다.
-
-**Q1. 후속 조치를 독립된 기록으로 분리할까?**
-지금은 활동 기록 안의 목록이라 번호가 없고, 고객·담당별로 모아 볼 수 없다.
-- **A (추천): 표로 분리한다.** 후속 조치마다 번호가 생기고 고객·솔루션·담당별 조회가 된다. 기존 데이터를 옮겨야 한다 (원래 JSON은 지우지 않고 남겨 되돌릴 수 있게 한다).
-- B: 지금처럼 두고 온톨로지에 "활동 기록의 부속"으로만 정의한다. 데이터 이전은 없지만 2.4의 조회는 느리고 제한적이다.
-
-**Q2. 수요 단서의 고객을 고객 기록에 연결할까?**
-- **A (추천): 표로 분리하고 고객에 연결한다.** 이름이 등록된 고객과 맞으면 연결하고, 맞지 않으면 이름 글자만 남긴다. 고객 화면에서 수요 단서를 볼 수 있게 된다.
-- B: 지금처럼 이름 글자로 둔다.
-- 추가 질문: 수요 단서를 **솔루션**과도 연결해야 하나? (예: "이 수요에는 이 솔루션") 지금 기능에는 없다.
-
-**Q3. Business의 이름은 "기존 사업"으로 통일할까, "사업"으로 할까?**
-- **A (추천): "기존 사업".** 메뉴와 대부분의 화면이 이미 이 이름이고, 솔루션 사업 자체와 헷갈리지 않는다.
-- B: "사업".
-
-**Q4. Proposal의 이름은?**
-- **A (추천): 대상은 "제안 건", PPT 파일은 "제안서".** 메뉴 이름은 짧게 "제안"으로 둔다.
-- B: 모두 "제안"으로.
-
-**Q5. 겹치는 코드 값(`intake`, `partner`, `tapping`)을 바꿀까?**
-- **A (추천): 저장된 값은 그대로 두고, 정의에서 "발굴 단계의 intake"와 "올리기 묶음 Intake"를 구분해 적는다.** 화면의 한국어 이름은 이미 다르다. 데이터 이전이 없다.
-- B: 코드 값을 바꾼다 (예: 단계 `intake` → `received`). 깔끔하지만 저장된 데이터와 지식 사본을 모두 바꿔야 한다.
-
-**Q6. 발굴 단계에 순서 규칙을 둘까?** (사업 규칙이라 추측하지 않았다)
-지금은 아이템 접수에서 박스 등록으로 바로 가거나 뒤로 돌아가는 것이 모두 된다.
-- A: 지금처럼 자유롭게 둔다.
-- B: 접수 → 사전 태핑 → 수요조사 → 박스 등록 순서로만 앞으로 가고, 보류는 어디서든 가능하며 보류에서는 이전 단계로 돌아온다.
-- C: 순서는 권장만 하고, 단계를 건너뛸 때 확인을 한 번 묻는다.
-- 추천을 하려면 실제 업무에서 단계를 건너뛰는 일이 있는지 알아야 한다.
-
-**Q7. "박스 등록" 단계만 제안 후보가 되는 규칙이 맞나?**
-(질문 당시) 코드는 박스 등록 단계의 솔루션과, 제안 건에 직접 추가한 솔루션만 AI에게 후보로 주었다. Q7 은 12장에서 바뀐 규칙으로 결정되었다. 이 규칙을 온톨로지의 행위 조건으로 그대로 적어도 되는지 확인이 필요하다.
-
-**Q8. 기록의 유래(어디서 만들어졌는지)를 관계로 남길까?**
-- **A (추천): 남긴다.** 솔루션·활동 기록·고객·파트너에 "올리기 묶음에서 / 리서치 제안에서 / 직접 입력" 유래를 연결한다. 기존 기록 중 올리기에서 만든 것은 `Intake.result` 로 되짚어 채울 수 있고, 리서치에서 등록한 솔루션은 설명 글로만 남아 있어 채우지 못한다.
-- B: 남기지 않는다.
-
-**Q9. 후속 조치의 담당을 사용자에 연결할까?**
-담당에는 우리 직원이 아닌 사람(고객사 담당자 등)도 들어간다.
-- **A (추천): 글자는 그대로 두고, 이름이 사용자와 정확히 같을 때만 연결을 덧붙인다.** "내 할 일" 조회가 가능해진다.
-- B: 글자로만 둔다.
-
-**Q10. 제안서를 만들 때 확인 항목이 남아 있으면 막을까?**
-지금은 경고만 한다. 행위 조건으로 무엇을 적을지의 문제다.
-- **A (추천): 지금처럼 경고만.**
-- B: "근거 문제"가 남은 장이 있으면 만들 수 없게 한다.
-
-**Q11. 파트너와 고객이 같은 회사인 경우가 있나?**
-있다면 두 기록을 잇는 관계가 필요하다. 없다면 지금처럼 나눠 둔다 (추천: 나눠 둠).
-
-## 11. 검증에 쓸 질문과 확인 결과
-
-여러 관계를 건너야 답할 수 있는 질문이다. 질문은 단위 5 에서 다음처럼 다듬었다 (기존 사업 → 프로젝트, 수요 단서 → 고객 니즈, 마지막 질문은 영업기회가 된 것까지).
-
-확인에 쓴 자료: 예시 자료 복사본에 `tests/relfix.py` 의 작은 세계(파트너 2·고객 4·솔루션 5·BM 2·프로젝트 3·영업기회 3·활동 기록 6·제안 건 3·올리기 묶음 1·리서치 제안)를 넣었다. 제안 건의 솔루션(`proposal_solutions`)은 AI 방향 선택이 없어 직접 넣었다. 같은 질문이 `tests/test_related.py` 에 자동 시험으로 있다.
-
-### 확인 결과
-
-**1. 이 파트너의 솔루션이 들어간 제안 건은 무엇이고, 어느 고객 대상인가?**
-- 경로: 파트너 —R1→ 솔루션 ←R14— 제안 건 (D3), 고객은 —R12→. `path_query(파트너, ["R1","R14","R12"])`
-- 답 (그린에너지테크): 제안 건 "한빛 에너지 절감 제안" → 고객 한빛병원 (센스웍스는 "대성 온도 관제 제안" → 대성물류센터)
-- 화면: 파트너 상세 "솔루션이 들어간 제안 건" 그룹, 고객은 그 제안 건 상세. "솔루션이 닿은 고객"(D4) 그룹에는 한빛병원이 "솔루션 1건, 활동 기록 2건 …을 거쳐" 로 보인다.
-
-**2. 이 고객에게 지금까지 이야기된 솔루션과, 그중 아직 제안하지 않은 것은?**
-- 경로: D14 = (D1 (고객 ← 활동 → 솔루션) ∪ 고객 ← 영업기회 → 검토 솔루션) − D2 (고객 ← 제안 건 → 솔루션)
-- 답 (한빛병원): 이야기된 AI 공조 최적제어·스마트 조명 제어, 제안된 AI 공조 최적제어·태양광 자가소비 진단 → 아직 제안하지 않은 것은 **스마트 조명 제어**
-- 화면: 이제 화면이 직접 보여 준다. 고객 상세 왼쪽 칸의 "이야기했지만 아직 제안하지 않은 솔루션" 카드(D14)에 스마트 조명 제어가 나오고 솔루션마다 "제안 만들기"(고객·솔루션이 미리 채워진 제안 만들기)가 붙는다. "이야기된 솔루션"(D1)과 "제안된 솔루션"(D2)은 옆 칸에 그대로 있다. 이 질문은 `tests/test_ux_features.py` 가 화면까지 검사한다. (처음 확인할 때는 두 그룹을 사람이 나란히 읽었다.)
-
-**3. 이 솔루션에 관심을 보인 고객들의 남은 후속 조치는?**
-- 경로: 솔루션 → D7 → 고객 → D6. `path_query(솔루션, ["D7","D6"])`
-- 답 (설비 예지보전 센서): 관심 고객 대성물류센터·미래제조 → 대성물류센터 "계약 검토"·"현장 방문 일정", 미래제조 "설비 목록 요청" (완료한 "회의록 정리"는 제외)
-- 화면: 솔루션 상세 "관심을 보인 고객" → 각 고객 상세의 "남은 후속 조치". 한 화면에 합쳐 보이지는 않는다.
-
-**4. 이 프로젝트와 관련해 논의된 솔루션을 공급하는 파트너는?**
-- 경로: 프로젝트 ←R6— 활동 —R4→ 솔루션 ←R1— 파트너. `path_query(프로젝트, ["R6","R4","R1"])` (이 경로의 이름 붙은 따라가서 얻는 관계는 정의하지 않았다)
-- 답 (한빛병원 설비 유지보수): 논의된 솔루션 AI 공조 최적제어·스마트 조명 제어 → 공급 파트너 **그린에너지테크** (스마트 조명 제어는 파트너가 없다)
-- 화면: 프로젝트 상세 "활동 기록" → 활동 상세 "솔루션" → 솔루션 상세의 파트너. 한 그룹으로는 보이지 않는다.
-
-**5. 최근 올리기로 만들어진 활동 기록에서 나온 고객 니즈를 고객별로 묶으면, 그중 영업기회가 된 것은?**
-- 경로: 올리기 묶음 —R22→ 활동 —R9→ 고객 니즈 —R10→ 고객, 영업기회는 —R26→. `path_query(묶음, ["R22:activity","R9"])`
-- 답 (가장 최근 묶음 1번): 한빛병원 "야간 조명 전력 줄이기" (영업기회 아님), 미래제조 "설비 고장 예측" → **영업기회 "미래제조 예지보전" (발굴)**
-- 화면: 고객 상세 "고객 니즈" 그룹에 니즈마다 묶인 영업기회와 단계가 보인다. "올리기 묶음별로 묶기"는 화면에 없다 (조회만 된다).
-
-화면 길이 (예시 자료 복사본, 1280 / 390 너비, 단위 5 전 → 후): 고객 상세 896→1066 px / 933→1405 px, 솔루션 상세 1048→1275 px / 1346→1765 px. 연결된 것이 많아진 만큼 길어졌고 (고객 상세는 후속 조치·고객 니즈·제안된 솔루션, 솔루션 상세는 관심 고객·프로젝트·리서치 제안이 새로 보인다), 건너서 연결된 것이 네 그룹을 넘으면 접힌다.
-
-## 12. 결정된 것 (2026-11-20 검토)
-
-| 질문 | 결정 |
-|---|---|
-| Q1 후속 조치 | 독립 기록으로 분리한다 |
-| Q2 수요 단서 | 독립 기록으로 분리하고 고객에 연결한다. 이름은 "고객 니즈"와 같은 뜻으로 본다 (13장) |
-| Q3 Business의 이름 | **바뀜.** "기존 사업"은 **프로젝트**(특정 고객과 하는 사업)로 부르고, **BM**(사업 모델)은 고객에 묶이지 않는 별도 대상으로 새로 둔다 (13장) |
-| Q4 Proposal의 이름 | 대상은 "제안 건", PPT는 "제안서" |
-| Q5 겹치는 코드 값 | 저장된 값은 두고 정의에서만 구분한다 |
-| Q6 발굴 단계 순서 | 규칙 없음. 건너뛸 수 있다 (지금 동작 유지) |
-| Q7 제안 후보 | **바뀜.** 보류를 뺀 모든 단계의 솔루션이 후보다. 보류 단계는 제안 건에 직접 추가했을 때만 후보가 된다 (지금은 박스 등록 단계만 자동 후보) |
-| Q8 기록의 유래 | 관계로 남긴다 |
-| Q9 후속 조치 담당 | 글자는 두고, 사용자 이름과 같을 때만 연결을 덧붙인다 |
-| Q10 확인 항목이 남은 제안서 | 지금처럼 경고만 한다 |
-| Q11 파트너 = 고객 | 기록은 따로 두고 "같은 회사" 관계로 잇는다 (파트너 ↔ 고객, 1:1, 선택) |
-
-## 13. BM · 영업기회 · 프로젝트 (결정됨, 단위 4 에서 구현)
-
-검토에서 나온 설명: "BM은 사업 모델이고, 특정 고객별로 나뉘는 것은 프로젝트다. 고객 니즈들이 영업기회로 만들어져서 프로젝트가 된다."
-
-흐름: **활동 기록 → 고객 니즈 → 영업기회 → 프로젝트.** BM 은 고객에 묶이지 않는다. 초안에서 제안한 선택지는 모두 추천안대로 받아들여졌다 (아래 "결정된 것").
-
-```
-활동 기록 ──나온다──▶ 고객 니즈(수요 단서) ──모인다──▶ 영업기회 ──수주되면──▶ 프로젝트
-                          │                          │                      │
-                          └────── 고객 ◀─────────────┴──────────────────────┘
-                                                     │                      │
-                                             제안 건 ─┘            BM(사업 모델) ◀─ 따른다
-```
-
-**대상 유형**
-
-| 대상 | 뜻 | 코드 | 상태 |
-|---|---|---|---|
-| **프로젝트** | 특정 고객과 하는(하게 된) 사업 한 건 | `Project` / `businesses` | 단위 1 에서 이름을 바꿨다. 기존 데이터는 그대로 프로젝트가 되었다 |
-| **고객 니즈** | 활동에서 드러난 고객의 필요 | `CustomerNeed` / `customer_needs` | 단위 2 에서 표로 분리했다 |
-| **영업기회** | 한 고객의 니즈 하나 이상을 묶어 사업으로 만들어 가는 건 | `Opportunity` / `opportunities` | 단위 4 에서 만들었다 |
-| **BM** | 사업 모델. 고객에 묶이지 않는다 | `BM` / `bms` | 단위 4 에서 만들었다 |
-
-**관계 (코드의 `app/ontology.py` 와 같은 키)**
-
-초안에서는 R25~R32 였으나 R25 를 단위 3 이 "같은 회사다"로 먼저 썼으므로 R26~R33 으로 밀었다.
-
-| # | 관계 | 방향 | 수 | 비고 |
-|---|---|---|---|---|
-| R26 | 고객 니즈가 영업기회로 **모인다** | 고객 니즈 → 영업기회 | N:1 (선택) | 한 니즈는 영업기회 하나에만 (QC) |
-| R27 | 영업기회가 고객의 **것이다** | 영업기회 → 고객 | N:1 (필수) | |
-| R28 | 영업기회가 솔루션을 **검토한다** | 영업기회 ↔ 솔루션 | N:M | 연결한다 (QC) |
-| R29 | 제안 건이 영업기회를 **위한 것이다** | 제안 건 → 영업기회 | N:1 (선택) | 제안 건의 대상은 지금처럼 고객(+프로젝트)이고 영업기회 연결을 더한다 (QE-A) |
-| R30 | 영업기회가 프로젝트로 **이어진다** | 영업기회 → 프로젝트 | 1:1 (선택) | 수주 뒤 프로젝트를 만들거나 기존 프로젝트를 이어 연결한다. 영업기회 없이 등록된 프로젝트도 있다 (기존 데이터) |
-| R31 | 프로젝트가 BM을 **따른다** | 프로젝트 → BM | N:1 (선택) | (QA) |
-| R32 | 영업기회가 BM으로 **접근한다** | 영업기회 → BM | N:1 (선택) | (QA) |
-| R33 | BM이 솔루션으로 **구성된다** | BM ↔ 솔루션 | N:M | (QA-A) |
-| R2' | 고객이 프로젝트를 **가진다** | 고객 → 프로젝트 | 1:N | 지금의 R2 (이름만 바뀜) |
-| R6' | 활동 기록이 프로젝트·영업기회와 **관련된다** | 활동 ↔ 프로젝트, 활동 ↔ 영업기회 | N:M | 코드에서는 R6 한 항목이 두 연결 표(`activity_businesses`, `activity_opportunities`)를 가리킨다 (QC) |
-
-**행위** (조건 코드는 `app/opportunities.py` 한 곳, 화면 안내 글은 `ontology.OPPORTUNITY_RULES`. 위 6장의 영업기회·BM 행)
-
-| 대상 | 행위 | 조건 |
-|---|---|---|
-| 영업기회 | 만들기 | 고객 필수. 같은 고객의 니즈를 골라 묶을 수 있다. 활동 기록의 니즈에서 바로 만들 수도 있다 |
-| 영업기회 | 단계 변경 | 발굴 / 제안 중 / 협상 / 수주 / 실패 / 보류. 어디서든 어디로든 |
-| 영업기회 | 프로젝트로 전환 | 수주 단계일 때 한 번만. 프로젝트를 만들고 R30 으로 잇거나 같은 고객의 기존 프로젝트를 잇는다 |
-| BM | 등록·수정·삭제 | 프로젝트·영업기회가 따르고 있으면 삭제 불가 |
-
-**결정된 것**
-
-| 질문 | 결정 |
-|---|---|
-| QA BM | 속성은 이름, 한 줄 설명, 대상 고객 유형, 수익 구조, 메모. BM 은 솔루션 여러 개로 구성된다 (N:M, A 추천안). 프로젝트·영업기회는 BM 하나를 따른다 (선택) |
-| QB 단계 | 발굴 → 제안 중 → 협상 → 수주 / 실패 / 보류. 예상 금액·예상 시기 속성은 두지 않는다 (범위 밖) |
-| QC 수 관계 | 니즈는 영업기회 하나에만, 영업기회는 프로젝트 하나로만 (1:1). 검토 솔루션을 연결하고 활동 기록도 영업기회에 연결한다 |
-| QD 옛 데이터 | 기존 사업은 그대로 프로젝트가 된다 (이름만 바뀜, 데이터·번호 유지) |
-| QE 제안 건 | A: 고객(필수)·프로젝트(선택)에 영업기회(선택)를 더한다. 후보는 영업기회의 검토 솔루션 → BM 의 솔루션 → 나머지 순으로 앞에 둔다 |
-| QF 화면 이름 | "수요 단서"를 "고객 니즈"로 바꾼다 (단위 1) |
-
-## 14. 열린 것 (일부러 하지 않았거나 남은 것)
-
-- 물리 표 이름 바꾸기: `businesses`·`business_id`·`activity_businesses` 는 그대로다 (코드 이름만 프로젝트).
-- 리서치 "기존 솔루션 밀기": 솔루션 연결은 여전히 박스 단계 안에서만 (지금 자동 후보는 보류가 아닌 솔루션).
-- 방향 JSON 의 솔루션 번호는 일반 정수다. R16 은 따라가지 않고 솔루션을 지워도 낡은 번호가 남는다. R15·R18 의 JSON 번호도 같다 (해석기가 읽을 뿐 정리하지 않는다).
-- 근거 경로 글자(R17)는 따라가지 않는다. 솔루션 자료 ↔ 올린 파일 연결 키는 없다.
-- 지식 사본의 따라가서 얻는 구역은 조금 늦을 수 있다 (7장).
-- 담당(내 할 일)별 후속 조치 모아 보기 화면은 없다. 제안 건(대상 구역)·활동 기록(후속 조치·니즈 구역)은 자기 특수 구역을 그대로 쓰고 연결 구역에는 나머지 관계만 나온다.
-- PPT 슬라이드 디자인(배치) 개편은 회사 표준 템플릿 파일이 생길 때까지 미룬다 (아직 없음, 아래 15장). [2026-11-24 정정: 템플릿 파일 없이 paperlogy-ppt 디자인 시스템으로 개편했다. 아래 22장.]
-- 프로젝트 상태의 옛 자유 글은 데이터를 바꾸지 않고 남겨 두었다 ("(이전 입력)" 표시). 한꺼번에 목록 값으로 옮기는 일은 하지 않았다: 어느 글을 어느 값으로 볼지 사람이 정해야 한다.
-- 같은 회사 건너가기는 파트너 ↔ 고객 한 쌍(R25)뿐이다. "조직" 대상은 만들지 않았다 (9장).
-
-## 15. 결정된 것 (2026-11-22, 베타 P·Q·R)
-
-사업 담당자가 정했다.
-
-| 질문 | 결정 |
-|---|---|
-| 프로젝트 상태 | 자유 글을 고르는 목록으로 바꾼다: 준비 / 진행 / 완료 / 중단 / 유지보수 (순서 그대로, 비워 둘 수 있다). 목록은 `ontology.PROJECT_STATUSES` 한 곳. 저장된 옛 글은 바꾸지 않고(이전·변환 없음) 화면에서 "(이전 입력)" 을 붙여 보이며, 고치기 폼에서는 그 글이 골라진 항목으로 남아 그대로 두거나 목록 값으로 바꿀 수 있다. 영업기회 → 프로젝트 전환은 상태를 쓰지 않는다 (빈 값) |
-| (a) 남이 만든 고객·활동 기록 고치기 | 로그인한 누구나 계속 고칠 수 있다. 제한을 더하지 않는다 (지우기는 작성자·관리자, 그대로) |
-| (b) "내 할 일" 맞춤 | 담당 칸이 내 이름과 정확히 같을 때만 맞춘다 (지금대로). 넓히지 않는다 |
-| (c) PPT 슬라이드 배치 개편 | 회사 표준 템플릿 파일이 생길 때까지 미룬다. 지금은 그런 파일이 없다 |
-| (d) 작성자 메모 안전망의 내부 단어 규칙 (같은 날, 베타 Q) | **뺀다.** 고객용 PPT 에서 앱이 `확인할 점` 으로 옮기는 것은 작성자에게 하는 말처럼 보이는 줄(베타 L 이전의 말투 규칙: `확인 필요`·`금액 기재 예정`·`이 슬라이드 삭제` …)과 채우지 않은 자리표시(`XX%`·`○○`·`OO`·`TBD`)뿐이다. `초안`·`내부 검토용`·`작성자`·`팀장님`·`법무팀 검토`·`오타`·`폰트` 같은 내부 낱말은 **걸러 내지 않는다**. 이유: 고객 글머리표 60줄 중 35줄이 낱말 때문에 잘못 옮겨졌고 메모 놓침은 그대로였다. 고객용 PPT 는 보내기 전에 사람이 처음부터 끝까지 읽는다 |
-| (e) 지식 사본의 프로젝트 상태 (같은 날, 베타 Q) | AI 가 읽는 지식 사본에는 "(이전 입력)" 표지를 붙이지 않고 저장된 글 그대로 적는다. 표지는 화면에만 붙는다 |
-| (f) AI 가 만든 자료의 표시 (2026-11-22, 베타 R) | **"AI 생성" 으로 표시한다.** 기준은 기록의 유래가 올리기 묶음 또는 리서치 보고서인 것(직접 입력·모름은 표시 안 함, 솔루션·활동 기록·고객·파트너). 화면은 목록·상세의 유래 옆 배지, 지식 사본은 맨 위 속성 줄 `- AI 생성: 예 (올리기 묶음 #3 에서 AI 가 정리)` / `(리서치 보고서 #5 에서 AI 가 제안)` (표시 안 할 기록은 줄 없음), AI 프롬프트(제안 방향)는 그 줄이 있는 기록을 확인되지 않은 자료로 다루게 한다. 사람이 직접 만든 기록을 AI 초안·AI 정리로 채운 경우는 따라가지 않는다 (알려진 한계, 만들지 않음) |
-
-## 16. 결정된 것 (2026-11-23, 베타 V)
-
-사용자가 요청했다. 화면은 관리 › 리서치 설정, 관리자만.
-
-| 질문 | 결정 |
-|---|---|
-| 주제 추가의 분야 | 선택 칸 대신 **분야 체크 상자**(시장·기술·정책, 처음엔 모두 체크). 고른 분야마다 같은 이름·키워드의 리서치 주제를 하나씩 한 번에 만든다. 하나도 안 고르면 "분야를 하나 이상 고르세요." 로 막는다. 이미 있는 주제는 분야 하나씩 그대로 고친다. 이름 중복은 막지 않는다 (주제에는 중복 규칙이 없고, 이 결정으로 새로 만들지 않았다) |
-| AI 작업 종류 `research_keywords` | 이름 "리서치 주제·키워드 추천", 예상 "보통 1~2분 안에". 한 번에 하나. 지식 사본(솔루션·파트너·영업기회·고객 니즈·BM)과 제안 이력, 이미 등록된 주제를 읽고 추천한다. 입력은 없고 결과는 `AIJob.result` 의 JSON 이다 |
-| AI 주제·키워드 추천 | **관리자만** 받는다. 분야마다 **3개쯤**(최대 4개), 추천마다 이름·키워드·이유(근거가 된 솔루션·파트너·제안을 이름으로)·출처(지식 사본 상대 경로). **자동으로 저장하지 않는다**: 관리자가 "주제로 추가" 를 눌러 이름·키워드·분야를 고친 뒤 저장해야 주제가 된다. 같은 이름의 주제가 있으면 표시만 한다 |
-| 제안 이력 | 제안 건은 지식 사본이 없어 프롬프트에 제목·대상 고객·진행 단계·선택한 방향으로 적어 넘긴다 (출처 경로로는 가리키지 못한다) |
-
-## 17. 결정된 것 (2026-11-23, 베타 W: 다수 고객 제안)
-
-사용자가 정했다. 범위를 넓히지 않는다.
-
-| 질문 | 결정 |
-|---|---|
-| 대상 종류 | 제안 건은 "특정 고객"(지금 그대로) 또는 "다수 고객(대상 그룹)" 이다. 다수 고객은 그룹 이름(자유 글, 60자까지, 예: 전국 지자체)이 필수이고, 등록된 고객을 0..n 개 붙일 수 있으며(R34), BM(사업 모델)을 신규 사업으로 이을 수 있다(R35: 선택이지만 화면에서 눈에 띄게). 다른 규칙은 만들지 않았다 |
-| 후보 솔루션 | 다수 고객 제안은 신규 사업 BM 의 솔루션이 앞선다 (`proposals.priority_groups` 를 그대로 쓴다). 후보의 집합은 그대로 |
-| 제안서 한 벌 | 방향·대화·구성안·제안서는 하나의 공통 제안서다. 고객 이름이 쓰이던 모든 곳(AI 프롬프트, 제안서 표지·제목·파일 이름, 마무리 장의 안내, 목록·검색·홈·이동 경로·쪽 제목, 연결 목록, 지식 사본)은 대상 그룹 이름을 쓴다 (`proposals.target_name`). 프롬프트는 "고객 한 곳이 아니라 그룹 전체를 위한 제안" 임을 밝히고, 붙인 고객의 사본을 예시로 읽게 한다 |
-| 고객별 진행 | 두지 않는다 |
-| 영업기회·프로젝트 | 특정 고객 제안에만 쓴다. 다수 고객 제안에서는 화면에서 숨기고 서버도 읽지 않는다 (와도 무시) |
-| 종류 바꾸기 | 만든 뒤에는 바꿀 수 없다 (방향·구성안·제안서가 대상에 맞춰 만들어져 있어 바꾸면 무엇을 지킬지 정할 수 없다) |
-| 데이터 | `proposals.customer_id` 의 NOT NULL 을 풀기 위해 **표 다시 만들기를 사용자가 승인했다.** SQLite 는 ALTER 로 NOT NULL 을 풀 수 없다. 시작할 때 한 번 `migrate.rebuild_proposals_nullable_customer` 가 SQLite 문서의 12단계 방법으로 `proposals` 를 다시 만든다 (앞서 `app.db.before-migrate-<시각>` 복사, 한 트랜잭션, 번호·값 그대로, 색인·트리거 다시 만들기, 외래 키 검사에 새 위반이 있으면 되돌림). 이미 풀려 있으면 (표 구조의 `customer_id` notnull=0) 하지 않는다. 이어서 `target_kind`(기본 customer)·`group_name`(기본 빈 글)·`bm_id` 열과 `proposal_customers` 표를 보통의 추가 방식으로 더한다. 옛 줄은 모두 특정 고객으로 읽힌다 |
-| 지우기 | 붙인 고객을 지우면 붙임만 풀린다. 신규 사업으로 삼은 BM 은 삭제할 수 없다 (옛 DB 의 `bm_id` 는 외래 키 제약이 없어 몰래 비우지 않고 막는다) |
-
-## 18. 결정된 것 (2026-11-23, 베타 Y: 사업방식)
-
-사업최적화 활동 리뷰 뒤 사용자가 정했다. 범위를 넓히지 않는다.
-
-| 질문 | 결정 |
-|---|---|
-| 값 | **정확히 세 가지, 이 순서**: 구축형(`build`) / 임대형(`lease`) / 투자형(`invest`). 하위 유형은 두지 않는다. 코드 목록은 `ontology.BUSINESS_TYPES` 한 곳(코드 목록 `business_type`) |
-| 어디에 두나 (세 가지 자리) | **솔루션 = 가능한 사업방식**(0..3개, 방식마다 메모), **BM = 대표 사업방식**(하나, 선택), **영업기회·제안 건 = 검토 사업방식**(0..3개). 프로젝트에는 두지 않는다 |
-| 제안 건의 기본값 | 만들 때 영업기회의 검토 사업방식, 없으면 BM 의 대표 사업방식, 없으면 빈 값. 사용자가 바꿀 수 있고 나중에 대상 수정에서도 고친다. 고쳐도 이미 만든 방향·구성안은 지우지 않는다 |
-| AI 가 쓰는 곳 | 솔루션 AI 초안·올리기 정리안(새 솔루션 항목)이 사업방식을 이유와 함께 **제안만** 한다: 확인 화면에서 미리 체크되어 보이고 사용자가 바꾼 뒤 저장해야 반영된다 (이미 있던 솔루션은 건드리지 않는다). 제안 방향·대화·구성안 프롬프트는 검토 사업방식과 솔루션별 가능한 방식을 받는다. 방향은 전제하는 사업방식을 하나 밝히고(여럿이면 나누어 다루거나 비교, 없으면 후보가 지원하는 방식에서 제안), 투자형이 걸리면 구성안에 투자·회수 구조 장을 넣되 **숫자는 자료에 있는 것만**(없으면 확인 항목) |
-| 후보 솔루션 순서 | 기존 묶음(영업기회 → BM → 나머지) 안에서 고른 사업방식을 지원하는 솔루션이 먼저. 후보의 집합은 그대로 |
-| 금액 | **투자 금액·수익률 같은 숫자 칸은 두지 않는다** (앞의 결정: 예상 금액 같은 속성은 범위 밖). AI 도 숫자를 지어내지 않는다 |
-| 한 줄 뜻 | 세 방식의 한 줄 뜻(`BUSINESS_TYPE_DESCRIPTIONS`)은 **사용자가 2026-11-23 에 확정했다**: 구축형 "고객이 설비·시스템을 구매해 소유하는 방식", 임대형 "고객이 소유하지 않고 이용료(렌탈·구독)를 내고 쓰는 방식", 투자형 "당사(또는 투자자)가 투자·소유하고 절감액·전력 판매 등 수익으로 회수하는 방식 (IPP 등)". 폼·도움말·배지 툴팁·AI 프롬프트가 모두 이 한 곳을 읽으므로 확정하면 거기만 고친다 |
-| 저장 | 솔루션은 연결 표 `solution_business_types`(새 표, 기본키 `solution_id`+`business_type`, `memo`), BM 은 `bms.business_type`(새 열, NULL 허용), 영업기회·제안 건은 `business_types`(새 열, 기본 빈 글, 코드를 정의된 순서로 쉼표로 이음). 모두 시작할 때 자동으로 더하고 표를 다시 만들지 않으며 옛 줄은 그대로다. 사업방식은 관계(R)가 아니라 코드 값 속성이라 관계 목록에는 없고, 목록 `?business_type=` 걸러 보기는 코드 값 걸러 보기(`BUSINESS_TYPE_FILTER_PARAM`, 솔루션·BM·영업기회 목록)다 |
-
-## 19. 결정된 것 (2026-11-24, 베타 AA: 명함 사진 붙여넣기·명함 파일 가져오기)
-
-휴대폰에서 찍은 명함을 서버에 올리기 어렵다는 사용자 요청에서 두 가지를 골랐다. 범위를 넓히지 않는다.
-
-| 질문 | 결정 |
-|---|---|
-| 고른 것 | **B.** 올리기 칸에 클립보드의 사진을 붙여넣기(Ctrl+V). **D.** 명함 앱 내보내기 파일(.vcf·.csv·.xlsx) 가져오기. 나머지 안(휴대폰 직접 올리기 등)은 하지 않았다 |
-| 담당자(인물) 대상 유형 | ~~더하지 않는다~~ → **28장(2026-11-26, 영업 D)에서 바꿨다:** 담당자 대상 유형 `contact` 를 둔다. 명함 연락처 개인 정보를 AI 로 보내지 않는 규칙은 그대로다 |
-| AI 를 쓰나 | **쓰지 않는다.** 명함 파일은 파서(`cardfile.py`)가 읽고 정리안(`cardplan.py`)을 직접 만든다. 연락처 개인 정보를 AI 로 보내지 않고, AI 작업(`AIJob`)을 만들지 않는다. 사진 붙여넣기는 올리기와 같은 길이라 AI 가 읽는다 (사진 명함) |
-| 지원하는 모양 | vCard 2.1·3.0·4.0(`FN`·`N`·`ORG`(회사;부서)·`TITLE`·`TEL`(CELL/WORK/FAX/HOME)·`EMAIL`·`ADR`·`NOTE`, quoted-printable·CHARSET, 줄 접기, 한 파일 여러 카드), `.csv`(UTF-8·BOM·CP949), `.xlsx`(첫 시트), 머리글은 첫 5줄 안. 열은 한국어·영어 머리글 낱말(공백·문장부호 무시, 괄호 안 글·끝 숫자 뗀 꼴까지 정확히 같을 때만)로 찾고 이름·회사를 못 찾으면 열 지정 단계를 보인다 (추측하지 않는다). 다른 모양(.xls 등)은 지원하지 않는다 |
-| 어느 회사에 넣나 | 회사 이름이 등록된 고객·파트너와 `normalize_name(…, company=True)` 로 **정확히** 같을 때만 그곳의 연락처 칸에 덧붙인다 (`add_contact`). 고객과 파트너에 모두 있으면 고객에 넣고 파트너 쪽 항목은 처음부터 제외로 둔다. 없으면 새 회사: 파서는 고객인지 파트너인지 알 수 없어 올릴 때 고르는 기본값(고객)으로 두고, 확인 화면의 "분류"에서 항목마다 바꾼다 |
-| 중복 | 같은 회사 안에서 휴대폰 숫자나 이메일이 같은 명함은 한 사람으로 합친다 (사무실 전화는 동료와 같을 수 있어 보지 않는다). 대상의 연락처 글에 같은 휴대폰·이메일이 이미 있으면 처음부터 제외 표시, 저장할 때는 기존 `CONTACT_EXISTS` 규칙이 한 번 더 건너뛴다 |
-| 유래·"AI 생성" 표시 | 이 길로 만든 고객·파트너의 유래는 새 값 `import`("파일 가져오기", 번호는 올리기 묶음 번호). `ontology.is_ai_generated` 는 `intake`·`research` 만 참이라 **"AI 생성" 배지가 붙지 않는다**. 올리기 묶음과의 연결(R22 "만들어진다", 상세 "유래:" 줄 링크, 올리기 구분 걸러 보기)은 그대로 이어지도록 `ORIGINS_OF_INTAKE = (intake, import)` 로 함께 센다. 옛 기록·옛 값은 바뀌지 않는다 |
-| 파일 보관 | 올린 파일은 다른 올리기 파일처럼 `uploads/intake/<번호>/` 에 보관한다. 묶음을 버려도 원본은 남는다 (기존 규칙, 자동 정리 없음). 개인 정보가 든 파일이라는 점은 운영가이드에 적었다 |
-
-## 20. 결정된 것 (2026-11-24, 베타 AD: 솔루션 분야와 묶어 보기)
-
-솔루션이 많아져 묶어 볼 방법이 필요하다는 사용자 요청에서 정했다. 범위를 넓히지 않는다.
-
-| 질문 | 결정 |
-|---|---|
-| 분야는 몇 개를 고르나 | **하나만 고르는 선택 칸** (여러 개 아님). 선택 사항이고 비면 "분야 미지정" |
-| 값 목록은 누가 정하나 | **관리자가 고치는 목록**(더하기·이름 고치기·순서·사용 끄기·지우기)이다. 코드 목록이 아니라 데이터이므로 표 `solution_fields`(`id`·`name` 유일·`sort_order`·`active`)에 두고 솔루션에는 `solutions.field_id`(NULL 허용)를 더했다. 화면은 관리 › 솔루션 분야(`/admin/solution-fields`) |
-| 처음 값 | 표가 처음 만들어질 때 **한 번만** 이 순서로 채운다: 에너지 효율, 신재생·발전, 안전·방재, 통신·네트워크, 시설 관리, 환경 (`ontology.SOLUTION_FIELD_SEED`). 채웠다는 표시(`app_settings.solution_fields_seeded`)가 남아 관리자가 지운 값을 다시 넣지 않는다 |
-| 이미 있는 솔루션 | **모두 분야 미지정으로 시작한다.** 자동으로 나누지 않는다 |
-| AI | 솔루션 "AI 초안 받기"와 올리기 정리의 새 솔루션 항목이 사용 중인 분야 이름 중 하나를 **제안만** 한다 (폼·확인 화면에 미리 골라져 보이고 사람이 저장해야 반영, 이미 분야가 있는 솔루션의 분야는 바꾸지 않는다, 목록에 없는 이름은 버린다). **기존 솔루션 전체에 AI 로 분야를 한꺼번에 매기는 기능은 만들지 않았다** |
-| 사용 끄기·지우기 | 사용을 끈 분야는 새로 고를 수 없지만 이미 붙은 솔루션은 그대로 가지고 "(사용 안 함)" 으로 보인다. 지우기는 쓰는 솔루션이 없을 때만 된다 |
-| 묶어 보기 | 솔루션 목록에서 없음 / 분야 / 발굴 단계 / 사업방식 / 파트너. 분야는 관리자가 정한 순서 다음 분야 미지정, 발굴 단계는 단계 순서, 사업방식은 코드 순서 다음 미지정(여러 방식을 가진 솔루션은 각 묶음에 나온다), 파트너는 이름순 다음 파트너 없음. 빈 묶음은 숨긴다. 묶어 볼 때는 쪽을 나누지 않고 걸러진 목록 전부를 보인다 (한 묶음이 쪽에 걸려 잘리지 않게). 고른 기준은 브라우저 쿠키로 기억한다 |
-| 검색 | 분야는 전체 검색 대상에 넣지 않았다 |
-
-## 21. 결정된 것 (2026-11-24, 베타 AE: 같은 회사 중복)
-
-문제: "HS홀딩스"/"에이치에스홀딩스", "SOLUM"/"솔루엠" 처럼 글자 체계가 달라 같은 회사가 둘로 등록된다 (`normalize_name` 은 대소문자·공백·기호·㈜만 접는다).
-
-사용자 결정:
-- 파트너와 고객 **둘 다** 에 적용한다.
-- 합치기는 **관리자만** 한다.
-- 후보를 찾는 데 AI 를 쓸 수 있다. 보내는 것은 **회사 이름(과 다른 이름)뿐**이고 다른 정보는 보내지 않는다.
-- 합칠 때 **어느 기록·이름이 남을지는 관리자가 고른다** (처음 선택은 연결이 더 많은 쪽).
-
-구현에서 정한 것 (사용자가 따로 정하지 않은 부분):
-- 다른 이름은 글 칸 하나(`aliases`)로 둔다 (몇 개 안 되고, 폼·사본·검색·고침 표시가 그대로 쓰며, 옛 DB 에 칸 하나만 더하면 된다).
-- 합치기 때 사라지는 이름과 그 다른 이름은 남는 쪽의 다른 이름이 된다.
-- 같은 회사 연결(R25)이 양쪽에 서로 다른 기록으로 있으면 짐작하지 않고 막는다.
-- 사라지는 기록의 유래(R22)·만든 사람(R24)은 옮기지 않는다 (한 기록에 하나).
-- 업종은 남는 쪽이 비었을 때만 옮기고, 둘 다 있고 다르면 사라지는 쪽 업종을 메모에 한 줄로 남긴다.
-- "다른 회사임" 으로 표시한 쌍은 후보에서 빠지고 화면 아래에서 되돌릴 수 있다.
-
-| 대상 | 행위 | 조건 | 누가 |
-|---|---|---|---|
-| 고객·파트너 | **합치기** | 미리 보기 → 확인 체크 → 백업 먼저(실패하면 중단) → 한 트랜잭션으로 모든 연결 이동·글 덧붙임·삭제. 같은 회사 연결이 양쪽에 다르게 있으면 막힘 | **관리자만** |
-| 고객·파트너 | 중복 후보 보기·"다른 회사임" | 기계 신호 + 선택한 AI 확인 | 관리자만 |
-
-## 22. 결정된 것 (2026-11-24, 베타 AF: 제안서 PPT 디자인)
-
-| 물음 | 결정 |
-|---|---|
-| (a) 제안서 PPT 의 디자인 | **paperlogy-ppt 디자인 시스템의 강의·마케팅 모드를 따른다** (사용자 요청 2026-11-24). 제안 덱은 결재란에 사인받는 문서가 아니라서 보고서 모드가 아니다. 색·글꼴(`나눔스퀘어_ac`)·좌표·카드·결론 띠 규칙을 `app/deck.py` 가 python-pptx 로 그린다. 15장의 "회사 표준 템플릿 파일이 생길 때까지 배치 개편을 미룬다" 는 이 결정으로 덮는다 (템플릿 파일 없이 코드로 그린다). |
-| (b) 요청에 적힌 다른 두 플러그인 | **humanize-korean, pptx-quality-gates 는 작업 환경에 없어 쓰지 못했다.** 규칙을 지어내지 않았고, 품질 검사는 paperlogy-ppt 안의 검사 규칙만 옮겼다 (`app/deck_gates.py`). 두 플러그인이 생기면 다시 본다. |
-| (c) 품질 검사가 제안서 만들기를 막는가 | **막지 않는다.** 결과만 `proposals.deck_quality`(JSON 열, 마지막으로 만든 고객용 파일의 검사 결과 목록)에 적고 제안서 상자에 "품질 검사: 경고 N건" 으로 보인다. 서버는 언제나 파일을 만든다. |
-| (d) 배경 그림·로고 | 저장소에 넣지 않는다. 설정 `deck_background`(선택)로 서버 PC 의 그림 파일을 가리킨다. 없으면 옅은 회색 바탕. [같은 날 베타 AG 에서 정정: 로고가 든 그림은 쓰지 않는다. 기본은 그림 없음이고, 설정은 회사가 마련한 로고 없는 그림을 위한 것으로만 남긴다 (아래 23장)] |
-| (e) 대상·관계 | 바뀌지 않았다 (새 대상 유형·관계 없음). 제안 건의 새 속성은 `deck_quality` 하나다. |
-
-## 23. 결정된 것 (2026-11-24, 베타 AG: 시각 자료가 먼저인 제안서)
-
-| 물음 | 결정 |
-|---|---|
-| (a) 장 제목의 마침표 | **쓰지 않는다** (사용자 결정 2026-11-24. 베타 AF 의 "대제목은 마침표로 끝낸다"를 뒤집었다). 구성안 정리가 AI 가 쓴 제목 끝 마침표를 떼고, PPT 를 그릴 때도 뗀다(표지·마무리 포함). 물음표·느낌표는 둔다. 품질 검사 `#11 대제목 마침표` 는 "마침표로 끝나면 경고" 로 바뀌었다. |
-| (b) 배경 그림과 로고 | **기본은 그림 없음**(옅은 회색 바탕). 로고가 든 배경 그림은 쓰지 않는다 (사용자 결정 2026-11-24: 샘플에 다른 회사 로고가 보였다). 설정 `deck_background` 는 회사가 따로 마련한 로고 없는 그림을 위한 선택 설정으로만 남긴다. |
-| (c) 글과 그림의 비중 | **시각 자료가 먼저다** (사용자 요청 2026-11-24: "고객에게 영업하는 제안 자료인데, 텍스트 중심 보다 도식, 표, 그래프 등 시각적 자료가 최대한 포함될 수 있도록"). 본문 장의 절반 이상을 시각 자료 장으로 짜고, 글머리 장은 제안서 전체에서 2장까지만 쓰도록 구성안 프롬프트가 시킨다. 품질 검사가 절반에 못 미치면 "시각 자료 비율" 경고를 낸다 (막지 않는다). |
-| (d) 핵심 수치·그래프의 값 | **읽은 자료에 있는 값만 쓴다. 지어내지 않는다** (기존 규칙 그대로). `kpi`·`chart` 장은 `sources` 가 있어야 하고, 없으면 구성안 정리가 "근거 자료 없음" 확인 항목을 붙인다. 숫자가 아닌 값·개수가 안 맞는 값은 그래프로 그리지 않고 표로 바꾼다. 자료에 수치가 없으면 도식을 쓴다. 코드와 프롬프트에 예시 수치를 두지 않는다. |
-| (e) 대상·관계 | 바뀌지 않았다. 부속 대상 "구성안 장"의 칸이 늘었을 뿐이다 (`proposals.outline` JSON 안이라 DB 는 바뀌지 않는다). |
-
-### 장 종류 (코드 목록 `slide_kind`, 아홉 가지)
-
-| 코드 | 이름 | 채우는 칸 |
-|---|---|---|
-| `cover` | 표지 | `title`, `subtitle` |
-| `bullets` | 글머리 | `bullets` |
-| `two_column` | 2단 비교 | `left_title`, `left`, `right_title`, `right` |
-| `table` | 표 | `columns`, `rows` |
-| `steps` | 단계 | `steps` (`name`, `detail`) |
-| `kpi` | 핵심 수치 | `kpis` 2~4개 (`value`, `unit`, `label`, `note`), `note` |
-| `chart` | 그래프 | `chart_type`, `categories`, `series` (`name`, `values` 숫자), `unit`, `note` |
-| `diagram` | 도식 | `diagram_type`, `nodes` (`label`, `detail`, `group`), 종류에 따라 `center`·`axis_x`·`axis_y`·`left`/`right`, `note` |
-| `closing` | 마무리 | `bullets` |
-
-시각 자료 장(`ontology.VISUAL_SLIDE_KINDS`)은 `two_column`·`table`·`steps`·`kpi`·`chart`·`diagram` 이다.
-
-- **그래프 종류** (코드 목록 `chart_type`): `column` 세로 막대(기본) · `bar` 가로 막대 · `line` 꺾은선 · `doughnut` 도넛 (계열 하나·4조각까지, 그 밖에는 가로 막대로 그린다).
-- **도식 종류** (코드 목록 `diagram_type`): `layers` 구성도(층, 기본. `detail` 을 쉼표로 나누면 칩) · `hub` 중심과 주변(`center` + 항목 3~6) · `before_after` 도입 전후(`left`/`right`) · `timeline` 일정(`group` = 기간) · `matrix` 2×2 위치(`axis_x`·`axis_y`, `group` = 왼쪽 위/오른쪽 위/왼쪽 아래/오른쪽 아래, 첫 항목의 칸을 강조) · `cycle` 순환(`center` 선택). 한 장의 항목 수 한도는 `ontology.DIAGRAM_MAX_NODES` (층 5, 나머지 6, 2×2 는 8).
-
-## 24. 결정된 것 (2026-11-25: 팀 업무 보고)
-
-팀이 윗선에 올리는 일·주·월 업무 보고를 솔박스 안에서 만들자는 요청에서 정했다. 설계 원문은 `docs/superpowers/specs/2026-11-25-team-report-design.md`, 규칙은 `docs/rules/업무-보고.md`.
-
-| 질문 | 결정 |
-|---|---|
-| 새 대상 유형 | **업무 보고**(`report`, 작업 유형, 메뉴 "오늘" 묶음)와 **보고 계획 항목**(`report_item`, 부속 유형). 온톨로지의 `plan_item` 은 이미 "정리안 항목"이라 계획 항목 코드는 `report_item` 으로 했다. 코드 목록은 `report_unit`(일·주·월)·`report_status`(실적 확인·계획 작성 중·확정)·`plan_result`(완료·진행 중·미착수·취소) |
-| 새 관계 | R37(보고 → 계획 항목), R38·R39·R40(계획 항목 → 고객·영업기회·프로젝트, 모두 선택). 고객·영업기회·프로젝트 상세의 "연결된 것" 에 "업무 보고 계획" 이 보인다 |
-| 지식 사본 | **R37~R40 은 사본의 "## 연결" 에 적지 않는다** (`ontology.UNMIRRORED`, 이유: 팀 내부 보고라 AI 가 읽는 지식 폴더에 넣지 않는다). 업무 보고·계획 항목은 사본을 만들지 않는다. `tests/test_report_merge.py` 가 `UNMIRRORED` 의 모든 키가 실제 관계이고 이유가 비어 있지 않은지 본다 |
-| 날짜가 없는 숫자 | 수주·후속 조치 완료는 **지금부터 날짜를 기록**한다: `follow_ups.done_at` 칸과 새 표 `opportunity_stage_changes`. 마지막 수정일(`updated_at`)로 어림하지 않는다 (단계와 무관한 수정이 섞여 보고 숫자로 부적합). 기존 기록은 채우지 않는다 |
-| 합치기·지우기 | 고객 합치기는 계획 항목의 고객 연결을 남는 쪽으로 옮기고 미리보기에 건수를 보인다. 고객·영업기회·프로젝트를 지우면 연결만 비워지고, 지우기 영향 안내에 "업무 보고 계획 항목 n건" 이 나온다 |
-| 새 표·칸 | 표 4개(`opportunity_stage_changes`·`reports`·`report_messages`·`report_plan_items`), 칸 1개(`follow_ups.done_at`). `create_all`·`migrate.add_missing_columns` 가 만든다. 패키지는 더하지 않았다 |
-| 파일 | 보고서 파일은 `data_dir/reports/<번호>/` 에 두고 백업(`uploads`·`decks` 와 같은 방식)에 넣는다 |
-
-## 25. 결정된 것 (2026-11-26: 영업 CRM 보강 A 단계)
-
-- 사용자가 고른 보강 항목: 영업기회 핵심 칸, 멈춘 건, 수주·실패 사유, 파이프라인 보드, 단계별 확인 항목, 고객 마지막 접촉, 체류·전환 분석, AI 브리핑, 고객 담당자. 순서 A(바탕) → B(확인 항목·AI 자동 제안·브리핑) → C(보드·분석) → D(고객 담당자), 단계마다 설계·시안·개발·병합.
-- 쓰는 사람 5개 팀 20명. 모두 보고 모두 고친다 (권한 나누기 없음). 목록·홈에 "내 건 / 우리 팀 / 전체".
-- 팀은 사람에게 있다 (`users.team_id`, 관리자만 정함). 영업기회의 팀은 담당의 팀. 팀 업무 보고는 지금처럼 전체 보고 하나 (팀별 보고는 D 단계 뒤 따로).
-- 새 대상 유형 `team`(팀). 새 칸: 영업기회 예상 금액·예상 수주일·담당·다음 할 일(날짜)·수주/실패 사유(메모). 새 보조 표 `opportunity_field_changes`(필드 이력).
-- 수주·실패 모두 사유 필수, 보류는 사유 없음. 사유 목록은 시안대로 확정.
-- 영업기회 목록에서 사업방식·BM·프로젝트·연결 칸을 빼고 상세에서만 보인다.
-- AI 는 B 단계부터 활동 기록을 읽어 진행 칸·확인 항목 값을 **제안만** 하고 사람이 [반영]해야 바뀐다 (이력에 "AI 제안"). A 단계는 AI 를 쓰지 않는다.
-
-## 26. 결정된 것 (2026-11-26: 영업 CRM 보강 B 단계)
-
-- AI 자동 제안: 활동 기록을 저장하면 연결된 진행 중 영업기회마다 분석 작업 `opportunity_review` 가 저절로 대기열에 들어간다 (AI 처리기가 켜져 있을 때, 같은 영업기회는 하나만). AI 는 금액·예상 수주일·다음 할 일·단계(진행 중끼리)·확인 항목을 근거와 함께 제안하고 브리핑을 쓴다. 사람이 [반영]해야 값이 바뀌고 이력에 "AI 제안"과 근거가 남는다. 수주·실패는 브리핑 글로만.
-- 단계별 확인 항목 12개(발굴·제안 중·협상 각 4)는 코드에 고정 (`ontology.OPPORTUNITY_CHECKLIST`, 사용자 확정). 다 채우지 않아도 단계를 넘길 수 있고 알리기만 한다. 관리 화면은 나중.
-- 브리핑은 자동 분석과 같은 호출에서 만든다. AI 초안이라 지식 사본에는 넣지 않는다. 확인한 항목은 사본에 적는다.
-- 새 보조 표 `opportunity_checks`(확인한 항목)·`opportunity_insights`(분석 기록, 영업기회마다 20개), 필드 이력에 `evidence` 칸.
-
-## 27. 결정된 것 (2026-11-26: 영업 CRM 보강 C 단계)
-
-- 파이프라인 보드는 영업기회 목록의 보기 전환(`?view=board`). 열은 진행 중 3개 + 최근 30일 수주·실패(접힘), 보류는 건수 링크. 끌어 놓기로 단계를 바꾸고 수주·실패는 사유 화면을 거친다.
-- 분석 화면은 팀별 비교와 기간별 추이. 담당자별·사업방식·BM 별은 넣지 않는다. 숫자 정의는 `app/pipeline_stats.py` 한 곳.
-- 수주·실패는 닫은 일(단계 이력) 단위로 센다 — 업무 보고와 같은 기준. 사유·금액은 닫을 때의 값.
-- AI 해석은 분석 화면의 버튼. 코드가 계산한 숫자만 주고 숫자를 지어내지 말라고 한다. 결과는 작업 결과에만 두고(새 표 없음) 같은 기간 코드·팀의 마지막 해석을 보이며, 지금 숫자와 다르면 알린다.
-
-## 28. 결정된 것 (2026-11-26: 영업 CRM 보강 D 단계, 고객·파트너 담당자)
-
-- 새 대상 유형 **담당자** `contact` (부속, 주소 `/contacts/{id}`, 메뉴 없음, 자기 사본 없음: 회사 사본의 "## 담당자" 구역). 고객·파트너 모두에 둔다 (R50·R51), 영업기회에 잇는다 (R52).
-- 역할은 담당자마다 하나: 의사결정자 · 실무자 · 영향자 · 기타 (코드 목록 `contact_role`, 비워 둘 수 있음). 영업기회마다 다른 역할은 두지 않는다.
-- 같은 사람 판단은 `app/contacts.py` 한 곳: 같은 회사 안에서 휴대폰 숫자가 같거나 이메일(소문자)이 같으면 같은 사람, 둘 다 없으면 이름(공백 무시)이 같으면 같은 사람.
-- 옛 연락처 글은 "연락처 메모" 로 이름을 바꿔 그대로 둔다. 화면의 "담당자로 나누기" 는 코드 파서가 줄을 읽어 후보로 보이고 사람이 확인해 저장한다 (AI 미사용, 글은 바꾸지 않는다).
-- 올리기·명함 가져오기에서 사람 이름이 있는 연락처는 담당자 기록만 만든다 (글에 덧붙이지 않는다). 이름이 없는 연락처는 지금처럼 글에 덧붙인다. 새 회사 항목의 연락처 글은 저장할 때 다시 읽어 이름이 잡힌 줄은 담당자로, 남은 줄만 연락처 메모로 둔다.
-- 영업기회 AI 분석 프롬프트에는 이어진 담당자의 이름·직함·역할만 넣는다 (전화·이메일은 보내지 않는다).
-
-## 29. 결정된 것 (2026-11-27: 담당자 관리 부담 줄이기)
-
-- 담당자 정보는 기존 흐름의 덤으로 생긴다: 활동 기록 저장이 참석한 담당자를 잇고(R53) 그 영업기회로 번진다. 미리 체크·자동 연결은 그 활동의 고객·파트너 담당자 중 이름이 정확히 하나 맞을 때만, 우리 직원 이름은 뺀다. 새 사람은 체크 안 된 칩(연결된 회사가 하나일 때만).
-- 역할 AI 추정은 하지 않는다. 역할 미입력 경고·담당자 필수 입력도 두지 않는다.
-- 명함·올리기는 기존 담당자를 직접 고치지 않고 제안(`contact_suggestions`)으로 올린다. 이름만 같고 번호·이메일이 모두 다르면 같은 사람인지 묻는다.
-- 연락처 메모 일괄 정리는 관리자 한 번 확인, 메모 글은 바꾸지 않고 화면에서 접는다.
-- 의사결정자 접촉 공백은 코드 숫자로 브리핑에 한 줄 (기준 `OPPORTUNITY_QUIET_DAYS`).
-
-## 칸 이력 (2026-12-02)
+| 제안 건 | 제안서 만들기 | 구성안 있음. 확인 항목이 남아도, 품질 검사 경고가 있어도 막지 않고 알린다 | 누구나 |
+| 업무 보고 | 만들기·점검·계획·확정·풀기 | 팀·단위·기간마다 하나. 확정은 집계를 스냅숏으로 굳힌다. 다음 보고가 이미 점검했으면 확정을 풀 수 없다 (`docs/rules/업무-보고.md`) | 누구나 / 삭제는 작성자·관리자 |
+| 사업 방향·과제 | 등록·수정·삭제 | 과제는 사업 방향(R41)·담당(R49)·연결(R42~R46, R55)을 고른다. 과제 폼의 연결 칸은 `visibility.relink` 로 저장한다 | 누구나 / 작성자·관리자 |
+| AI 대화 | 묻기 · [반영] · [웹에서 찾기] | 대상은 `COWORK_TARGETS`. 제안은 [반영]해야 기록이 바뀐다. 웹 조사는 사람이 눌러야 돈다 | 누구나 |
+| 정렬 점검 | 점검 | 저장하면 자동으로(낮은 우선순위) 또는 사람이 눌러 돈다. 판단은 참고다 | 누구나 |
+| 올리기 묶음 | 올리기 → 정리 → 저장 / 버리기 | 한 번만 저장. AI 는 추가만 (예외: 연락처 추가). 사람 이름이 있는 연락처는 담당자 기록으로 | 올린 사람·관리자 |
+| 올리기 묶음 (명함 파일) | 올리기 → (열 지정) → 저장 / 버리기 | `.vcf`·`.csv`·`.xlsx` 하나, 2,000장까지. AI 를 쓰지 않고 파서가 정리안을 만든다 (`Intake.source = "cards"`). 유래는 `import` 라 "AI 생성"이 붙지 않는다 | 올린 사람·관리자 |
+| 메모함 | 활동 기록으로 남기기 | 본인 메모만. 남기면 `activity_id` 가 생긴다 | 본인 |
+| 입찰 공고 | 별표·메모 | 사람마다 따로 (AI 가 읽지 않는다). 조건 설정·지금 받기는 관리자 | 누구나 / 관리자 |
+| 리서치 | 지금 조사 / 주제 관리 / 일정 / AI 주제 추천 | 한 번에 한 실행. 주제는 분야 체크 상자마다 하나씩 만든다 (이름 중복 규칙 없음). 추천은 저장하지 않는다 | 관리자 |
+| 리서치 제안 | 후보로 등록 | 솔루션을 "아이템 접수" 단계로 만든다 (R19) | 누구나 |
+| 팀 | 만들기·이름·지우기 | 지우면 그 팀으로 적힌 기록의 팀을 비운다 (`visibility.clear_team`) | 관리자 |
+
+### 6.2 AI 가 만든 것의 표시와 정확성 장치
+
+- **AI 생성 표시**: 유래가 올리기(`intake`) 또는 리서치인 기록(솔루션·활동 기록·고객·파트너)은 화면 배지와 사본 줄 `- AI 생성: 예 (…)` 로 표시한다 (`ontology.is_ai_generated`·`AI_GENERATED_LABEL`). 새 칸은 없다. 사람이 만든 기록을 AI 초안·AI 정리로 채운 것은 표시되지 않는다 (알려진 한계).
+- **확인 항목**: 근거 문제 / 확인할 점. 구성안·방향의 숫자가 출처 자료 글에 없으면 확인할 점으로 올리고, 숫자가 든 기대 효과에 "출처 없음", 웹 리서치 사본을 근거로 쓴 장에 "웹 조사 자료: 원문 확인", 출처 없는 리서치 발굴 제안에 "근거 자료 없음", 제안 대화의 없는 경로에 "출처 확인 불가"를 붙인다.
+- **업무 보고 AI 문구**: AI 가 쓴 구역에 "AI 문구 · 확인해 주세요" 표지와 파일 만들기 전 안내 (보고서 파일에는 넣지 않는다). 사람이 고친 구역은 다시 쓰기가 덮지 않는다. 문구·요약 글의 숫자가 집계에 없으면 "숫자 확인" 경고.
+- **다른 팀 출처**: 볼 수 없는 다른 팀 기록 출처는 "B팀 활동 기록 · 볼 수 없음"처럼 표시한다. 프롬프트는 AI 생성 기록·다른 팀 기록을 확인되지 않은 자료로 다루게 한다.
+- 고객용 PPT 에서 내부 경로·작성자 메모를 걸러 내는 것은 안전망이고, 보내기 전에 사람이 처음부터 끝까지 읽는다 (`docs/rules/제안서와-PPT.md`).
+
+### 6.3 변경 이력
 
 | 대상 | 남는 칸 | 표 |
 |---|---|---|
-| 사업 방향 | 상태·합의 내용 | `workspace_changes` |
-| 과제 | 상태·종류·담당·기한·사업 방향 | `workspace_changes` |
-| 영업기회 | 단계 / 예상 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 | `opportunity_stage_changes`·`opportunity_field_changes` |
-| BM | 구분·개발 단계·운영 상태 | `bm_changes` |
+| 사업 방향 | 상태·합의 내용 (`STRATEGY_TRACKED_FIELDS`) | `workspace_changes` |
+| 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
+| 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
+| 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
 | 솔루션 | 발굴 단계 | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
 
-BM·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳에서 남기고 읽는다. N:M 연결(저장이 연결 표인 관계 모두)과 기록끼리의 단일 키 칸 연결(`ontology.LINK_HISTORY_FK`)은 `link_changes` 에 잇고 푼 기록이 남는다 (`app/link_history.py`). 지운 기록은 `deletion_logs` 에 이름·칸 값·사람이 남는다 (`ontology.DELETION_TRACKED`, `app/deletions.py`, 관리 › 삭제 기록). 이름·메모 같은 자유 글 칸은 고칠 때 옛 글·새 글이 `text_changes` 에 남는다 (`ontology.TEXT_HISTORY_FIELDS`, `history.stamp_text`).
+사업 모델·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳이 남기고 읽는다. 연결 표 관계 모두와 단일 키 연결(`LINK_HISTORY_FK`)은 `link_changes` 에 잇고 푼 기록이 남는다 (`app/link_history.py`). 자유 글 칸은 `text_changes` (`TEXT_HISTORY_FIELDS`), 지운 기록은 `deletion_logs` (`DELETION_TRACKED`, 관리 › 삭제 기록). 본부 영업기회는 메모만 글 이력에 남기고 원본 칸의 옛 값은 가져오기 이력에 있다.
 
-## 30. 결정된 것 (2026-12-02: 본부 영업기회·업셀링 검토)
+## 7. 코드 대응
 
-설계 `docs/superpowers/specs/2026-12-02-dept-opportunities-upsell-design.md`.
+| 무엇 | 어디 |
+|---|---|
+| 유형·속성 이름표·주소·사본 경로·메뉴 | `ontology._TYPE_LIST`·`TYPES`, `NAV_GROUPS`·`NAV_ITEMS`·`NAV_SCOPES`·`NAV_ALIASES`·`nav_groups()` (메뉴에 넣는 유형은 `nav_group` 이 있어야 한다) |
+| 코드 값·배지 색 | `CODE_LISTS`·`COLUMN_CODES`·`CODE_TONES` (`labels.py` 는 다시 내보내기만) |
+| 관계·보는 이름·해석기 | `RELATIONS`·`VIEW_LABELS`·`RESOLVERS`·`UNTRAVERSED`·`UNMIRRORED`·`QUIET_RELATIONS` |
+| 따라가서 얻는 관계 | `DERIVED` (`Derived.paths`·`minus`) |
+| 화면 배치 | `RELATED_EXCLUDE`·`MAIN_GROUPS`·`GROUP_ORDER`·`LIST_FILTERS`·`LIST_LINKS`·`LIST_SORTS`·`MORE_LINKS`·`ACTIVITY_PREFILL` |
+| 사본 경로 해석 | `rel_path`·`parse_rel`·`mirror_dir` (옛 `businesses/N.md` 도 읽는다) |
+| 따라가는 엔진 | `app/relations.py` (`related`, `path_query`, `link_counts`, `related_for_page`) |
+| 행위 조건 | 영업기회·사업 모델·프로젝트 `app/opportunities.py`(안내 글 `OPPORTUNITY_RULES`), 니즈 `app/needs.py`, 같은 회사 `app/same_company.py`, 유래 `app/origin.py`, 담당자 `app/contacts.py`, 분야 `app/solution_fields.py`, 합치기 `app/merge.py`, 본부 영업기회 `app/dept_opps.py`, 팀 보기 `app/visibility.py`, 지우기 영향 `DELETE_EFFECTS`·`DELETE_IMPACT` |
+| 검사 | `tests/test_ontology.py`(정의가 모델·표·주소·코드와 맞는지, 목록 중복 정의가 없는지), `tests/test_related.py`(양방향 따라가기·보는 이름·경로 방향·확인 질문) |
 
-- 새 대상 유형 **본부 영업기회** `dept_opportunity` (핵심, 주소 `/dept-opportunities/…`, 메뉴 소스 › 파이프라인 (2026-12-02 영업에서 옮김), 관계 R56~R58 (main 의 R55 과제 → 신규 사업과 겹쳐 병합 때 옮김)). 사업부서가 매주 받는 SAP 영업기회 엑셀(ZPSE0001)을 관리자가 올려 맞춘다. 목적은 TF 가 발굴한 솔루션의 업셀링 포인트를 찾는 것이다.
-- **TF 영업기회와 분리한다.** 솔박스의 영업기회(`opportunities`)는 TF 가 직접 영업하는 건이고, 본부 영업기회는 남의 건이라 진행 관리를 하지 않는다. 영업기회 숫자·수주율·팀 업무 보고·제안 후보 순서·D14 에는 들어가지 않는다 (시험으로 확인).
-- **지식 사본을 만들지 않는다** (`UNMIRRORED`: 다른 부서 영업 데이터라 AI 가 읽는 지식 폴더에 넣지 않는다). 솔루션 사본의 "## 연결"에도, 전체 검색에도 넣지 않는다 (목록 검색으로 충분).
-- **원본은 SAP, 솔박스는 연결·메모·검토 상태만 더한다.** 엑셀을 다시 올리면 원본 칸만 덮어쓰고, 사람이 정한 칸(고객·검토 상태·메모·솔루션 후보·활동 기록 연결)은 그대로다. 파일에서 빠진 건은 지우지 않고 `active=False`.
-- **AI 는 초안만 만든다.** 건별 솔루션 매칭·솔루션 기준 역방향 찾기·가져오기 뒤 업셀링 브리핑·업셀링 테마 발굴 모두 근거 한 줄과 확신(`high`·`mid`·`low`)을 붙인 초안이고, 사람이 "반영"해야 업셀링 후보(`source="ai"`)가 된다. 보낸 목록 밖의 번호는 버리고, 건수·금액은 AI 가 아니라 코드가 센다. 엑셀의 이름·발주처·비고는 지시가 아니라 자료로만 읽힌다.
-- 발주처명이 같아도 고객을 자동으로 잇지 않는다 (같은 회사 규칙과 같다: 안내만).
-- 이력 (main 병합 2026-12-02): 연결 이력에 R56 후보 줄(줄 객체라 `link_history.ASSOC_COLUMNS` 로 본다)·R57 활동 기록·R58 고객(`LINK_HISTORY_FK`)이 남는다. 글 이력은 사람이 쓰는 메모만(`TEXT_HISTORY_FIELDS["dept_opportunity"] = ("memo",)`): 원본 칸은 SAP 엑셀이 매주 덮어쓰므로 넣지 않고, 덮어쓰기 전 값은 `dept_opportunity_imports.changes` 에 남는다. 지우는 화면이 없어 `DELETION_TRACKED` 에 넣지 않는다.
-- 새 표 5개만 더한다 (`dept_opportunities`·`dept_opportunity_solutions`·`activity_dept_opportunities`·`dept_opportunity_imports`·`dept_opp_theme_runs`). 기존 표·칸·패키지는 바뀌지 않는다.
+- **하지 않은 것 (의도)**: 물리 표·열 이름 바꾸기, 방향 JSON 의 솔루션 번호를 표로 옮기기, 따라가서 얻는 관계 저장, 이름 중복 확인(직접 등록 화면은 확인하지 않는다).
+- **새 기술은 쓰지 않는다**: 유형 33개·관계 58개·따라가서 얻는 관계 18개이고 걸음마다 SQLite IN 질의 하나라 기록 수가 늘어도 질의 수는 늘지 않는다 (시험이 본다). 그래프 DB 는 도입하지 않았다.
 
-## 31. 결정된 것 (2026-12-10: AI 대화 넓히기)
+## 8. 팀 보기 범위와 지식 사본
 
-설계 `docs/superpowers/specs/2026-12-10-ai-conversation-design.md`, 규칙 `docs/rules/대상과-데이터.md`·`docs/rules/AI-작업과-오류.md` 의 "AI 대화 넓히기".
+규칙은 `app/visibility.py` 한 곳, 자세한 것은 `docs/rules/대상과-데이터.md` "팀 보기 범위".
 
-- 새 대상 유형 **입찰 공고** `bid_notice` (모델 `BidNotice`, 물리 표 `bid_notices`, 목록 `/bids`, 상세 `/bids/{번호}`). 유형에 메뉴(`nav`·`nav_group`)가 없고 메뉴는 원래의 `NavItem("bids")` 그대로라, 경로(`ui.crumbs`)는 목록 주소가 같은 메뉴 항목에서 묶음·이름을 찾는다. AI 대화 대상과 경로·상세 주소를 위해서만 유형이 되었다: **관계·지식 사본(`mirror_path` 없음)·전체 검색·고침 이력은 없다** (바깥 조달청 공고). 사람마다의 별표·메모(`BidNoticeMark`)는 AI 가 읽지 않는다.
-- AI 대화 대상(`ontology.COWORK_TARGETS`, 정의 한 곳 `cowork.TARGETS`)은 사업 방향·과제·솔루션·파트너·영업기회에 **리서치 항목·입찰 공고·고객 니즈·고객·사업 모델**을 더한 열 가지. 제안 대화·업무 보고 대화·프로젝트·본부 영업기회는 넣지 않는다. 기록에 묶이지 않는 자유 대화는 만들지 않는다.
-- **리서치 항목은 유형이 아니다.** 리서치 보고서(`research_report`) 안 JSON 한 줄을 대화 칸 `ai_threads.target_item`(`suggestion:N`·`trend:N`)으로 가리킨다. 솔루션 후보로 등록하면 그 항목의 대화가 새 솔루션으로 옮겨지고 처음 항목은 `origin_type`·`origin_id`·`origin_item` 에 남는다 (솔루션의 유래 `origin_item` 과 같은 모양).
-- **AI 결과는 초안이다.** 대화의 제안은 사람이 [반영]해야 기록이 바뀌고(이력은 "AI 제안"과 근거), 웹 조사는 사람이 [웹에서 찾기]·[찾아보기]를 눌러야 돈다. 웹 조사 메모(대화 메시지 역할 `web`, 출처 `ai_messages.sources`)는 다음 답의 자료일 뿐 기록 칸을 바꾸지 않는다.
-- 이름: 메뉴·화면은 "AI 대화"(옛 "AI 동료"), 작업 이름은 "AI 대화 답변"(`cowork_chat`)·"AI 대화 웹 보강 조사"(`cowork_web`). 코드 이름(`cowork`)은 그대로.
-- DB 칸 셋(`ai_threads.target_item`·`origin_item`, `ai_messages.sources`)만 더하고 새 표·패키지는 없다. 지식 사본 형식은 그대로다 (대화는 사본에 없다).
+| 범위 | 유형 | 기록의 팀 |
+|---|---|---|
+| **팀 공유** (`visibility.SCOPED`) | 활동 기록·후속 조치·영업기회·제안 건·프로젝트·업무 보고 | 활동 기록·제안 건·프로젝트는 만들 때 만든 사람의 팀(`team_id`), 업무 보고는 만들 때 고른 팀, 영업기회는 담당의 지금 팀, 후속 조치는 활동 기록의 팀 |
+| **공용** | 고객·파트너·담당자·솔루션·고객 니즈·사업 모델·리서치·입찰 공고·본부 영업기회·사업 방향·과제 | 거르지 않는다 (같은 고객이 팀마다 생기지 않게) |
+| **개인** | 메모함·올리기 묶음·입찰 공고 별표와 메모 | 그 화면이 본인 것만 다룬다 |
 
-## 32. 결정된 것 (2026-12-11: 팀 보기 범위·팀 단위 업무 보고)
+- 기준: "누가 무엇을 했나"를 적은 업무 기록은 팀 공유, "무엇이 있나"를 적은 참조 자료는 공용.
+- **누가 보나**: 관리자와 "다른 팀 보기"(`users.view_all_teams`)를 켠 사람은 모두. 그 밖에는 팀이 정해지지 않은 기록 + 내 팀 기록 + 내가 만든(영업기회는 담당인, 후속 조치는 담당이 나인) 기록. 딸린 기록(AI 대화·영업기회 분석, 보고 계획 항목)은 대상 기록을 따른다.
+- **거르는 곳**: 팀 공유 기록 주소는 볼 수 없으면 GET·POST 모두 404, GET 세션의 ORM 읽기는 저절로 걸러진다. 코어 질의(연결 따라가기 걸음 `relations.Edge.pairs` 등)는 `visibility.current`·`visible_ids` 로 직접 거른다. 그래서 "연결된 것"의 건수·목록 "연결" 건수·따라가서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 연결 목록을 통째로 바꾸는 폼은 `visibility.relink`(볼 수 없는 연결은 남긴다). POST·AI 작업·예약 작업은 거르지 않는다.
+- **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R58 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
+- **지식 사본은 팀 간 공유한다** (사용자 결정 2026-12-11). AI 가 읽는 `knowledge/` 사본은 거르지 않는 회사 공용 자산이고, 대신 팀 공유 기록 사본 머리에 `- 팀: B팀` 줄, 연결 줄과 "## 연결" 줄 괄호에 `(opportunities/2.md, B팀)` 처럼 팀을 적어 출처를 밝힌다 (`knowledge.KnowledgeMirror._where`, `visibility.team_name`, 사본 형식 21). 그래서 AI 답과 초안에는 다른 팀 기록 내용이 들어갈 수 있다.
+- **사본이 있는 유형**: `mirror_path` 가 있는 유형(2장 표)만 사본이 있다. 제안 건·업무 보고·본부 영업기회·입찰 공고·담당자(회사 사본의 "## 담당자" 구역)·고객 니즈(고객 사본 안)는 자기 사본이 없다. 올리기 묶음은 열 수 있는 사람이 정해져 있어 적지 않는다.
+- **"## 연결" 갱신**: 솔루션·고객·파트너·프로젝트·영업기회·사업 모델·사업 방향·과제 카드는 맨 아래 "## 연결" 에 저장된 관계와 건너서 연결된 것을 그룹마다 8개까지 경로와 함께 적는다. 관계가 바뀌면 `resync_related` 가 한 걸음 닿는 사본을 다시 쓰고, 따라가서 얻는 구역은 그 카드가 다시 쓰일 때와 `rebuild-knowledge` 때 맞춰진다. 사본 형식이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올린다.
 
-규칙 `docs/rules/대상과-데이터.md` "팀 보기 범위", `docs/rules/업무-보고.md` "팀 단위 보고".
+## 9. 확장 여지와 열린 것
 
-- 기록을 **팀 공유**(활동 기록·후속 조치·영업기회·제안 건·프로젝트·업무 보고), **공용**(고객·파트너·담당자·솔루션·고객니즈·사업 모델·리서치·입찰 공고·본부 영업기회·사업 방향·과제), **개인**(메모함·올리기 묶음·입찰 공고 별표와 메모)으로 나눈다. 기준: "누가 무엇을 했나"를 적은 업무 기록은 팀 공유, "무엇이 있나"를 적은 참조 자료는 공용 (같은 고객이 팀마다 생기지 않게). 고객니즈는 공용 (사용자 결정).
-- 다른 팀의 팀 공유 기록은 관리자와, 관리자가 사람마다 켠 "다른 팀 보기"(`users.view_all_teams`)만 본다 (사용자 결정). 팀이 정해지지 않은 기록은 모두가 본다.
-- 기록의 팀: 활동 기록·제안 건·프로젝트는 만들 때의 팀을 적고(`team_id`), 영업기회는 담당의 지금 팀(기존 규칙), 후속 조치는 활동 기록의 팀, 업무 보고는 만들 때 고른 팀.
-- 업무 보고는 팀 단위다: 팀·단위·기간마다 하나, 집계·지난 계획 점검도 그 팀 안에서.
-- 관계(R1~R58)·대상 유형·지식 사본 형식은 바뀌지 않는다. 지식 사본과 AI 작업은 거르지 않는다 (AI 초안에 다른 팀 내용이 섞일 수 있다).
+지금도 열려 있는 것만 적는다. 고치면 지운다.
+
+- **JSON 안의 번호**: 방향의 솔루션(R16)은 따라가지 않고, R15·R18 은 해석기가 읽을 뿐 정리하지 않는다. 솔루션을 지워도 낡은 번호가 남는다.
+- **근거 경로 글자**(R17)는 따라가지 않는다. 솔루션 자료 ↔ 올린 파일의 연결 키는 없다 (파일을 복사한다).
+- **태그·적용 가능 유형**은 쉼표·자유 글이라 글자 검색만 된다. 독립 대상으로 묶어 보기는 하지 않았다.
+- **이름 중복**: 직접 등록 화면은 이름 중복을 확인하지 않는다 (같은 회사는 다른 이름·중복 정리·합치기로 사람이 정리한다). 리서치 주제에도 중복 규칙이 없다.
+- **입찰 공고·발주계획은 잇지 못한다**: 관계·지식 사본이 없어 다른 기록과 이어지지 않고, AI 는 그 공고의 대화 밖에서 읽지 못한다.
+- **지난 제안의 내용이 사본에 없다**: 다음 제안을 만드는 AI 가 지난 제안의 방향·구성안을 읽지 못한다.
+- **AI 초안으로 채운 칸의 출처**: 솔루션 소개 초안·신규 사업 안·메모 정리를 그대로 저장하면 사람이 쓴 글과 구분되지 않는다 (AI 생성 표시는 유래 기준이다).
+- **조직 대상 없음**: 같은 회사는 파트너 ↔ 고객 한 쌍(R25)뿐이다.
+- **프로젝트 상태의 옛 자유 글**은 화면에 "(이전 입력)" 으로만 보이고 한꺼번에 옮기지 않는다 (사람이 정해야 한다).
+- **날짜 없는 옛 기록**: 수주·후속 조치 완료 날짜는 기록을 시작한 뒤의 것만 있다 (보고 집계의 `legacy_undated`).
+- **만들지 않는 것**: 계약·견적·매출 같은 거래 대상, 영업기회 예상 금액 외의 투자·수익 숫자 칸, 기존 솔루션 전체에 AI 로 분야 매기기, 고객별 다수 고객 제안 진행 상태.
+
+## 결정 기록
+
+결정이 내려진 날 순서다. 나중에 뒤집힌 결정은 "→ 이후 … 로 바뀜" 으로 적는다. 지금의 정의는 위 본문이 기준이고, 결정 원문은 git 기록과 `docs/superpowers/specs/` 에 있다.
+
+**작업 전 상태 (2026-11-20 기록, 옛 2장)**: 온톨로지 작업 전에는 같은 개념이 다른 이름으로 쓰였고(기존 사업/사업, 제안/제안 건/제안서, 올리기/묶음/올린 파일, 수요 단서, 정리본/정리, 확인 필요/근거 문제/정할 값 …), 수요 단서·후속 조치·방향의 솔루션·추가 후보·리서치 제안의 솔루션·올린 파일의 대상·기록의 유래가 JSON·글 속에만 있었고, 발굴 단계·활동 종류·장 종류·유형 표 같은 목록이 3~6곳에 다시 정의되어 있었으며, 파트너 → 제안 건, 고객 → 이야기된 솔루션, 기록 → 유래 같은 조회를 화면에서 건너갈 수 없었다. 단위 1~5 에서 이름을 `ontology.label/prop/term` 한 곳으로, 목록을 `ontology.py` 로 모으고, 후속 조치·고객 니즈를 표로, 유래를 열로, 건너가는 조회를 `related()` 로 풀었다. 남은 것은 9장에 있다.
+
+| 날짜 | 결정 |
+|---|---|
+| 2026-11-20 | Q1 후속 조치를 표로 나눈다. Q2 수요 단서를 표로 나누고 고객에 잇는다 ("고객 니즈"). Q4 대상은 "제안 건", PPT 는 "제안서". Q5 겹치는 코드 값(`intake`·`partner`·`tapping`)은 저장값을 두고 정의에서만 가린다. Q6 발굴 단계 순서 규칙 없음. Q8 기록의 유래를 남긴다. Q9 후속 조치 담당은 글을 두고 사용자 이름과 같을 때만 잇는다. Q10 확인 항목이 남아도 제안서는 경고만. Q11 파트너 = 고객은 "같은 회사" 관계(R25)로 잇는다 |
+| 2026-11-20 | Q3 "기존 사업"은 **프로젝트**로, 고객에 묶이지 않는 **BM**(사업 모델)을 새로 둔다. 흐름 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트 (단위 4). 관계는 R25 를 단위 3 이 먼저 써서 R26~R33 으로 밀었다. QA BM 은 솔루션 여럿으로 구성(N:M), 프로젝트·영업기회는 BM 하나를 따른다. QB 영업기회 단계 발굴 → 제안 중 → 협상 → 수주 / 실패 / 보류. QC 니즈는 영업기회 하나에, 영업기회는 프로젝트 하나로(1:1), 활동 기록도 영업기회에 잇는다. QD 기존 사업 데이터는 그대로 프로젝트. QE 제안 건에 영업기회(선택)를 더하고 후보 순서는 영업기회 → BM → 나머지 |
+| 2026-11-20 | Q7 제안 후보는 보류를 뺀 모든 솔루션 + 직접 추가한 솔루션 (질문 당시는 박스 등록만) |
+| 2026-11-22 | 베타 P: 프로젝트 상태를 목록(준비·진행·완료·중단·유지보수)으로, 옛 글은 바꾸지 않고 "(이전 입력)". 남이 만든 고객·활동 기록도 누구나 고친다. "내 할 일"은 이름이 정확히 같을 때만 |
+| 2026-11-22 | PPT 슬라이드 배치 개편은 회사 표준 템플릿이 생길 때까지 미룬다 → 이후 2026-11-24 템플릿 없이 paperlogy-ppt 디자인 시스템으로 바뀜 |
+| 2026-11-22 | 베타 Q: 작성자 메모 안전망의 내부 낱말 규칙을 뺀다 (고객 글이 잘못 옮겨졌다). 고객용 PPT 는 사람이 끝까지 읽는다. 사본의 프로젝트 상태에는 "(이전 입력)" 표지를 붙이지 않는다 |
+| 2026-11-22 | 베타 R: 유래가 올리기·리서치인 기록에 "AI 생성" 표시 (새 칸 없음) |
+| 2026-11-23 | 베타 V: 리서치 주제는 분야 체크 상자마다 하나씩, AI 주제·키워드 추천은 관리자만·저장하지 않는다 |
+| 2026-11-23 | 베타 W: 제안 건 대상 종류 특정 고객 / **다수 고객**(그룹 이름, 붙인 고객 R34, 신규 사업 BM R35). 하나의 공통 제안서, 고객별 진행 없음, 종류는 바꾸지 않는다. `proposals.customer_id` NOT NULL 을 풀려고 표 다시 만들기를 사용자가 승인했다 |
+| 2026-11-23 | 베타 Y: 사업방식은 정확히 구축형·임대형·투자형. 솔루션 = 가능한 사업방식(방식별 메모), BM = 대표 사업방식, 영업기회·제안 건 = 검토 사업방식. 프로젝트에는 두지 않는다. 금액·수익률 칸은 두지 않고 AI 도 숫자를 지어내지 않는다. 한 줄 뜻은 사용자가 확정했다. 관계가 아니라 코드 값 속성이다 |
+| 2026-11-24 | 베타 AA: 명함은 사진 붙여넣기와 명함 앱 파일(.vcf·.csv·.xlsx) 가져오기. 파일은 AI 없이 파서가 읽고 유래 `import` 는 "AI 생성"이 아니다. 담당자(인물) 유형은 더하지 않는다 → 이후 2026-11-26 영업 D 에서 담당자 유형 `contact` 를 둠 |
+| 2026-11-24 | 베타 AD: **솔루션 분야**는 하나만 고르는 선택 칸, 값 목록은 관리자가 고치는 데이터(`solution_fields`, R36). 처음 값은 한 번만 채우고 기존 솔루션은 분야 미지정으로 시작. AI 는 제안만. 솔루션 목록 묶어 보기 |
+| 2026-11-24 | 베타 AE: 같은 회사 중복은 파트너·고객 모두 "다른 이름"(`aliases`)과 관리자 합치기로. AI 에는 회사 이름만 보낸다. 남을 기록은 관리자가 고른다 |
+| 2026-11-24 | 베타 AF: 제안서 PPT 는 **paperlogy-ppt** 디자인 시스템의 강의·마케팅 모드를 `app/deck.py` 가 그린다. humanize-korean·pptx-quality-gates 는 환경에 없어 쓰지 못했다. 품질 검사(`deck_quality`)는 막지 않고 알린다. 대상·관계는 그대로 |
+| 2026-11-24 | 베타 AG: **시각 자료가 먼저인 제안서**. 장 종류에 핵심 수치·그래프·도식을 더해 아홉 가지(그래프 종류·도식 종류 코드 목록), 본문 절반 이상을 시각 자료로. 장 제목 마침표를 쓰지 않는다. 로고가 든 배경 그림은 쓰지 않는다 (기본 그림 없음). 값은 읽은 자료에 있는 것만 |
+| 2026-11-25 | 팀 업무 보고: 유형 업무 보고·보고 계획 항목(`report_item`), R37~R40, 사본에 넣지 않는다(`UNMIRRORED`). 수주·후속 조치 완료는 지금부터 날짜를 적는다 (`opportunity_stage_changes`, `follow_ups.done_at`) |
+| 2026-11-26 | 영업 A: 팀(`team`)은 사람에게 있고 영업기회의 팀은 담당의 팀. 영업기회 진행 칸(금액·예상 수주일·담당·다음 할 일·사유)과 필드 이력. 수주·실패 사유 필수. 당시 "모두 보고 모두 고친다" → 이후 2026-12-11 팀 보기 범위로 바뀜 |
+| 2026-11-26 | 영업 B: 활동 기록 저장 뒤 영업기회 AI 자동 분석(제안·브리핑, [반영]해야 바뀜), 단계별 확인 항목 12개 고정. 영업 C: 파이프라인 보드·분석 화면, 숫자는 `app/pipeline_stats.py`, AI 해석은 코드가 센 숫자만 |
+| 2026-11-26 | 영업 D: 유형 **담당자**(`contact`, R50~R52), 역할 하나, 옛 연락처 글은 "연락처 메모". AI 분석에는 이름·직함·역할만 보낸다 |
+| 2026-11-26 | AI 코워크 ①: 유형 **사업 방향**·**과제**·공간 자료, R41~R49. 이후 정렬 점검(③)과 AI 대화가 이 공간에 붙었다 |
+| 2026-11-27 | 담당자 부담 줄이기: 활동 기록 저장이 참석한 담당자를 잇는다(R53), 명함·올리기는 담당자를 직접 고치지 않고 제안으로. 역할 AI 추정·필수 입력은 없다 |
+| 2026-11-27 | 고객 니즈 관리: 니즈는 활동 기록 없이도 있다(R9 선택), 상태·분야(R54)·메모, 메뉴 소스 › 고객 니즈. 메뉴 재편(발굴 → 소스, 사업기획 묶음) |
+| 2026-12-02 | 칸 이력·연결 이력·글 이력·삭제 기록 (6.3) |
+| 2026-12-02 | 사업기획 업무 절차: 사업 방향 → 과제 → 신규 사업, R55. BM 구분 `existing` 의 이름 "운영 사업" → 이후 "사업 모델"로 바뀜 (유형 이름도 "사업 모델") |
+| 2026-12-02 | **본부 영업기회**(`dept_opportunity`, R56~R58): TF 영업기회와 분리해 업셀링 후보를 찾는 재료로만 쓴다. 사본을 만들지 않는다. 원본은 SAP, 솔박스는 연결·메모·검토 상태만. AI 는 초안. 고객 자동 연결 없음. 메뉴는 소스 › 파이프라인 → 이후 2026-12-03 영업 › 영업기회 안의 "본부 영업기회" 보기로 바뀜 |
+| 2026-12-08 | 메모함: 띵즈 업무 할 일을 받아 본인만 보고 골라서 활동 기록으로 남긴다 (유형 아님) |
+| 2026-12-10 | AI 대화 넓히기: 유형 **입찰 공고**(`bid_notice`, 관계·사본 없음). AI 대화 대상 열 가지(`COWORK_TARGETS`), 리서치 항목은 유형이 아니라 `target_item`. 메뉴 "AI 대화"(옛 "AI 동료"). 입찰 공고는 소스 묶음, 발주계획 보기 |
+| 2026-12-11 | 1.0.0: 규칙·문서를 현행본으로 정리했다 (이 문서 포함) |
+| 2026-12-11 | **팀 보기 범위**: 팀 공유 / 공용 / 개인으로 나누고 고객 니즈는 공용, 다른 팀 보기는 관리자가 사람마다 켠다. 업무 보고는 팀 단위. 관계·유형은 바뀌지 않는다. AI 가 읽는 지식 사본은 팀 간 공유하고 팀을 적어 출처를 밝힌다 (사용자 결정, 사본 형식 21) |
+| 2026-12-11 | 정확성 장치·업무 보고 AI 문구 표시 (6.2) |
