@@ -25,7 +25,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "httpx", "numpy"]
+dev = ["pytest", "pytest-xdist", "httpx", "numpy", "mcp>=2.3,<3"]
+# 로컬 전용 MCP 서버 (python -m app.mcp_server, 회사 PC 의 Claude Code 가 stdio 로 띄운다). 웹 서버는 이것 없이 돈다
+mcp = ["mcp>=2.3,<3"]
 # PyAV 19 는 faster-whisper 1.2.1 이 쓰는 av.open(metadata_errors=...) 를 받지 않아 받아쓰기가 모두 실패한다.
 # faster-whisper 가 PyAV 19 를 지원하면 이 핀을 푼다.
 stt = ["faster-whisper>=1.1", "av<19"]
