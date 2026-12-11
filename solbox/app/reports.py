@@ -9,6 +9,7 @@ from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
 from app import ontology, report_periods
+from app.visibility import belongs
 from app.models import (
     AIJob, Activity, Customer, CustomerNeed, FollowUp, Opportunity, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, User,
     Initiative, Strategy, WorkspaceChange, activity_opportunities, AlignmentNote, activity_light,
@@ -51,15 +52,19 @@ def activity_brief(summary_md: str | None, raw_text: str | None = None) -> str:
     return text if len(text) <= BRIEF_CHARS else text[:BRIEF_CHARS - 1].rstrip() + "…"
 
 
-def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
-    """[start, end] 기간의 실적. 날짜 기준: 활동은 `Activity.date`(없으면 만든 날), 니즈·영업기회·제안·솔루션·고객·파트너는 `created_at`,
+def aggregate(db: Session, unit: str, start: date, end: date, team_id: int | None = None) -> dict:
+    """`team_id` 팀의 [start, end] 기간 실적 (팀 단위 보고 2026-12-11: 팀 공유 기록은 그 팀 것, 공용 기록은 그 팀 사람이 만든 것만 센다 —
+    `visibility.belongs`. 팀이 None 이면 팀이 정해지지 않은 기록이라 팀을 만들기 전에는 예전처럼 전부다). 사업 방향·과제 구역은 팀과 상관없이 TF 전체다. 날짜 기준: 활동은 `Activity.date`(없으면 만든 날), 니즈·영업기회·제안·솔루션·고객·파트너는 `created_at`,
     수주는 단계 변경 기록, 완료는 `done_at`, 기한 지남은 기간 마지막 날 기준 (다시 열어도 같은 값)."""
     lo, hi = _bounds(start, end)
     prev_start, prev_end = report_periods.prev_period(unit, start, end)
 
+    def team(model):
+        return belongs(model, team_id)
+
     # 활동
     acts = db.scalars(
-        select(Activity).where(_activity_in(start, end))
+        select(Activity).where(_activity_in(start, end), team(Activity))
         .options(selectinload(Activity.customers), selectinload(Activity.opportunities), selectinload(Activity.projects))
         .order_by(Activity.date, Activity.created_at, Activity.id)
     ).all()
@@ -72,13 +77,13 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
             "customer_ids": [c.id for c in a.customers], "opportunity_ids": [o.id for o in a.opportunities], "project_ids": [b.id for b in a.projects],
         })
     activities.sort(key=lambda x: (x["date"], x["id"]))
-    activities_prev = _count(db, Activity, _activity_in(prev_start, prev_end))
+    activities_prev = _count(db, Activity, and_(_activity_in(prev_start, prev_end), team(Activity)))
 
     # 영업기회: 기간 중 단계가 바뀐 것 + 새로 생긴 것
     changed_ids = select(OpportunityStageChange.opportunity_id).where(_in(OpportunityStageChange.changed_at, lo, hi))
     opps = db.scalars(
         select(Opportunity)
-        .where(or_(Opportunity.id.in_(changed_ids), _in(Opportunity.created_at, lo, hi)))
+        .where(or_(Opportunity.id.in_(changed_ids), _in(Opportunity.created_at, lo, hi)), team(Opportunity))
         .options(joinedload(Opportunity.customer), selectinload(Opportunity.stage_changes))
         .order_by(Opportunity.id)
     ).all()
@@ -91,10 +96,11 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
             "from_stage": mine[0].from_stage if mine else "", "to_stage": mine[-1].to_stage if mine else o.stage, "new": new,
             "date": (mine[-1].changed_at if mine else o.created_at).date(),
         })
-    won = _count(db, OpportunityStageChange, and_(OpportunityStageChange.to_stage == ontology.OPPORTUNITY_STAGE_WON, _in(OpportunityStageChange.changed_at, lo, hi)))
+    won = _count(db, OpportunityStageChange, and_(OpportunityStageChange.to_stage == ontology.OPPORTUNITY_STAGE_WON, _in(OpportunityStageChange.changed_at, lo, hi),
+                                                  OpportunityStageChange.opportunity_id.in_(select(Opportunity.id).where(team(Opportunity)))))
 
     # 제안: 기간 중 만들거나 진행한(고친) 것, 제안서를 만든 것
-    prop_in = or_(_in(Proposal.created_at, lo, hi), _in(Proposal.updated_at, lo, hi), _in(Proposal.deck_built_at, lo, hi))
+    prop_in = and_(or_(_in(Proposal.created_at, lo, hi), _in(Proposal.updated_at, lo, hi), _in(Proposal.deck_built_at, lo, hi)), team(Proposal))
     props = db.scalars(select(Proposal).where(prop_in).options(joinedload(Proposal.customer)).order_by(Proposal.id)).all()
     proposals = [
         {"id": p.id, "title": p.title, "customer": p.customer.name if p.customer else p.group_name, "status": p.status,
@@ -102,27 +108,27 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
          "date": max(d for d in (p.created_at, p.updated_at, p.deck_built_at) if d is not None and lo <= d < hi).date(),
          "deck_built": p.deck_built_at is not None and lo <= p.deck_built_at < hi} for p in props
     ]
-    decks_built = _count(db, Proposal, _in(Proposal.deck_built_at, lo, hi))
+    decks_built = _count(db, Proposal, and_(_in(Proposal.deck_built_at, lo, hi), team(Proposal)))
 
     # 후속 조치
     done_rows = db.scalars(
-        select(FollowUp).where(FollowUp.done.is_(True), _in(FollowUp.done_at, lo, hi)).options(joinedload(FollowUp.activity).options(*activity_light())).order_by(FollowUp.done_at, FollowUp.id)
+        select(FollowUp).where(FollowUp.done.is_(True), _in(FollowUp.done_at, lo, hi), team(FollowUp)).options(joinedload(FollowUp.activity).options(*activity_light())).order_by(FollowUp.done_at, FollowUp.id)
     ).all()
     overdue_rows = db.scalars(
         select(FollowUp)
-        .where(FollowUp.due.is_not(None), FollowUp.due <= end, or_(FollowUp.done.is_(False), FollowUp.done_at >= hi))
+        .where(FollowUp.due.is_not(None), FollowUp.due <= end, or_(FollowUp.done.is_(False), FollowUp.done_at >= hi), team(FollowUp))
         .options(joinedload(FollowUp.activity).options(*activity_light())).order_by(FollowUp.due, FollowUp.id)
     ).all()
 
     # 날짜를 몰라 빠진 기록 (기능 도입 전): done 인데 done_at 이 없는 후속 조치, 단계 변경 이력이 없는 영업기회 — 기간 안에 고쳐진 것만
-    legacy_followups = _count(db, FollowUp, and_(FollowUp.done.is_(True), FollowUp.done_at.is_(None), _in(FollowUp.updated_at, lo, hi)))
+    legacy_followups = _count(db, FollowUp, and_(FollowUp.done.is_(True), FollowUp.done_at.is_(None), _in(FollowUp.updated_at, lo, hi), team(FollowUp)))
     legacy_opps = _count(
         db, Opportunity,
-        and_(_in(Opportunity.updated_at, lo, hi), ~exists().where(OpportunityStageChange.opportunity_id == Opportunity.id)),
+        and_(_in(Opportunity.updated_at, lo, hi), ~exists().where(OpportunityStageChange.opportunity_id == Opportunity.id), team(Opportunity)),
     )
 
     # 새로 생긴 고객 니즈·솔루션·파트너·고객 (보고서의 "소싱·발굴" 묶음: 이름까지 보인다)
-    need_rows = db.scalars(select(CustomerNeed).where(_in(CustomerNeed.created_at, lo, hi)).options(joinedload(CustomerNeed.customer)).order_by(CustomerNeed.created_at, CustomerNeed.id)).all()
+    need_rows = db.scalars(select(CustomerNeed).where(_in(CustomerNeed.created_at, lo, hi), team(CustomerNeed)).options(joinedload(CustomerNeed.customer)).order_by(CustomerNeed.created_at, CustomerNeed.id)).all()
     found = {
         "needs": [{"id": x.id, "date": x.created_at.date(), "name": _first_line(x.content) or "(내용 없음)",
                    "customer": x.customer.name if x.customer else (x.customer_name or ""), "customer_id": x.customer_id, "opportunity_id": x.opportunity_id}
@@ -130,16 +136,16 @@ def aggregate(db: Session, unit: str, start: date, end: date) -> dict:
     }
     for key, model in (("solutions", Solution), ("partners", Partner), ("customers", Customer)):
         found[key] = [{"id": x.id, "date": x.created_at.date(), "name": x.name}
-                      for x in db.scalars(select(model).where(_in(model.created_at, lo, hi)).order_by(model.created_at, model.id))]
+                      for x in db.scalars(select(model).where(_in(model.created_at, lo, hi), team(model)).order_by(model.created_at, model.id))]
 
     kpis = {
         "activities": len(activities),
         "activities_by_kind": by_kind,
         "activities_prev": activities_prev,
         "needs": len(found["needs"]),
-        "opportunities_new": _count(db, Opportunity, _in(Opportunity.created_at, lo, hi)),
+        "opportunities_new": _count(db, Opportunity, and_(_in(Opportunity.created_at, lo, hi), team(Opportunity))),
         "won": won,
-        "proposals_new": _count(db, Proposal, _in(Proposal.created_at, lo, hi)),
+        "proposals_new": _count(db, Proposal, and_(_in(Proposal.created_at, lo, hi), team(Proposal))),
         "proposals_active": len(proposals),
         "decks_built": decks_built,
         "solutions_new": len(found["solutions"]),
@@ -308,9 +314,22 @@ def _anchored_source(db: Session, report: Report) -> Report | None:
     return src
 
 
+def same_team(team_id: int | None):
+    """같은 팀의 보고 (팀 단위 보고 2026-12-11: 지난 계획 점검·넘김·같은 기간 보고 찾기는 팀 안에서만)."""
+    return Report.team_id.is_(None) if team_id is None else Report.team_id == team_id
+
+
+def find_existing(db: Session, team_id: int | None, unit: str, start: date) -> Report | None:
+    """같은 팀·단위·시작일의 보고 (하나뿐이다: 유일 색인 `ux_reports_team_unit_period`). 거르지 않고 찾는다."""
+    from app.visibility import unfiltered
+
+    with unfiltered(db):
+        return db.scalars(select(Report).where(same_team(team_id), Report.unit == unit, Report.period_start == start)).first()
+
+
 def previous_report(db: Session, report: Report) -> Report | None:
     """지난 계획을 점검할 보고. 이 보고가 이미 묶인 보고가 있으면 그 보고 (`_anchored_source`).
-    없으면 같은 단위의 확정 보고 중 이 보고보다 앞서는 가장 최근 것 (기간을 건너뛰어도 이어진다).
+    없으면 같은 팀·같은 단위의 확정 보고 중 이 보고보다 앞서는 가장 최근 것 (기간을 건너뛰어도 이어진다).
     그 보고의 항목을 이 보고가 아닌 다른 보고가 이미 점검했거나 넘겨받았으면 건너뛴다."""
     anchored = _anchored_source(db, report)
     if anchored is not None:
@@ -325,7 +344,7 @@ def previous_report(db: Session, report: Report) -> Report | None:
     carried = exists().where(orig.report_id == Report.id, line.carried_from_id == orig.id, other_line)
     return db.scalars(
         select(Report)
-        .where(Report.unit == report.unit, Report.status == ontology.REPORT_STATUS_CONFIRMED, Report.period_start < report.period_start, ~checked, ~carried)
+        .where(Report.unit == report.unit, same_team(report.team_id), Report.status == ontology.REPORT_STATUS_CONFIRMED, Report.period_start < report.period_start, ~checked, ~carried)
         .order_by(Report.period_start.desc(), Report.id.desc())
         .limit(1)
     ).first()
@@ -427,7 +446,7 @@ def notes_of(report: Report) -> dict[str, list[str]]:
 
 def confirm(db: Session, report: Report, user) -> None:
     """계획 확정: 지금의 집계를 스냅숏으로 굳히고 비어 있는 구역 문구를 기본 문장으로 채운다. 커밋은 부르는 쪽이 한다."""
-    data = _jsonable(aggregate(db, report.unit, report.period_start, report.period_end))
+    data = _jsonable(aggregate(db, report.unit, report.period_start, report.period_end, report.team_id))
     report.snapshot = data
     report.status = ontology.REPORT_STATUS_CONFIRMED
     report.confirmed_at = datetime.now()
@@ -482,7 +501,7 @@ def data_of(db: Session, report: Report) -> dict:
     """보고서에 보일 숫자: 확정이면 그때의 스냅숏, 아니면 지금 새로 센 집계."""
     if report.status == ontology.REPORT_STATUS_CONFIRMED and report.snapshot is not None:
         return report.snapshot
-    return aggregate(db, report.unit, report.period_start, report.period_end)
+    return aggregate(db, report.unit, report.period_start, report.period_end, report.team_id)
 
 
 def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlanItem]) -> dict[str, list[str]]:

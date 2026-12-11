@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import activity_rows, guards, notices, ontology, report_files, report_periods, reports, ui
+from app import activity_rows, guards, notices, ontology, report_files, report_periods, reports, teams, ui, visibility
 from app.report_periods import period_text, short_period
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
@@ -25,7 +25,7 @@ from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.main import render
-from app.models import Customer, Report, ReportMessage, ReportPlanItem, User
+from app.models import Customer, Report, ReportMessage, ReportPlanItem, Team, User
 from app.records import rows as form_rows
 from app.relations import report_label
 from app.routers._common import get_deletable_or_404, get_or_404, paginate
@@ -49,13 +49,42 @@ JOB_PLACE = {"report_summary": ("result", "summary"), "report_plan": ("plan", "p
 
 # ---- 기간 글 ----
 
-def _preview(db: Session, unit: str, day: date) -> dict:
-    """만들기 화면의 기간 미리보기: 기간·다음 기간·지난 계획을 가져올 보고·같은 기간의 기존 보고."""
+def _preview(db: Session, unit: str, day: date, team_id: int | None) -> dict:
+    """만들기 화면의 기간 미리보기: 기간·다음 기간·지난 계획을 가져올 (같은 팀) 보고·같은 팀·같은 기간의 기존 보고."""
     start, end = report_periods.period_of(unit, day)
     nxt = report_periods.next_period(unit, start, end)
-    prev = reports.previous_report(db, SimpleNamespace(id=None, unit=unit, period_start=start))
-    existing = db.scalars(select(Report).where(Report.unit == unit, Report.period_start == start)).first()
+    prev = reports.previous_report(db, SimpleNamespace(id=None, unit=unit, period_start=start, team_id=team_id))
+    existing = reports.find_existing(db, team_id, unit, start)
     return {"period": period_text(unit, start, end), "next": short_period(unit, *nxt), "prev": prev, "existing": existing}
+
+
+# ---- 팀 (팀 단위 보고 2026-12-11) ----
+
+TEAM_NONE = "none"  # 폼의 "팀 없음" 값
+BAD_TEAM = ui.FieldError("보고할 팀을 골라 주세요.", "team")
+
+
+def _team_choices(db: Session, user: User) -> list[tuple[str, str]]:
+    """만들기 화면의 팀 고르기 칸: 모든 팀의 기록을 보는 사람(관리자·다른 팀 보기)만 다른 팀을 고를 수 있다. 팀이 하나도 없으면 칸이 없다."""
+    if not visibility.sees_all(user):
+        return []
+    team_list = teams.ordered(db)
+    return [(str(t.id), t.name) for t in team_list] + [(TEAM_NONE, teams.NO_TEAM)] if team_list else []
+
+
+def _parse_team(db: Session, user: User, raw: str) -> tuple[int | None, ui.FieldError | None]:
+    """폼·주소의 팀 값: 비면 내 팀. 고를 수 있는 팀(`_team_choices`) 밖의 값은 오류."""
+    raw = (raw or "").strip()
+    if not raw:
+        return user.team_id, None
+    if raw not in {code for code, _ in _team_choices(db, user)}:
+        return user.team_id, BAD_TEAM
+    return (None if raw == TEAM_NONE else int(raw)), None
+
+
+def _team_name(db: Session, team_id: int | None) -> str:
+    team = db.get(Team, team_id) if team_id is not None else None
+    return team.name if team is not None else teams.NO_TEAM
 
 
 def _parse_day(text: str) -> date | None:
@@ -93,42 +122,48 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
     pg = paginate(rows, page)
     author_ids = {r.created_by_id for r in pg.items if r.created_by_id}
     authors = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(author_ids)))} if author_ids else {}
-    return render(request, "reports/list.html", pg=pg, tabs=tabs, unit=unit, authors=authors, row_summary=_row_summary)
+    team_names = {t.id: t.name for t in teams.ordered(db)}  # 팀이 있으면 팀 칸을 보인다 (목록은 볼 수 있는 팀의 보고만: app/visibility.py)
+    return render(request, "reports/list.html", pg=pg, tabs=tabs, unit=unit, authors=authors, row_summary=_row_summary, team_names=team_names, no_team=teams.NO_TEAM)
 
 
 # ---- 만들기 ----
 
-def _new_page(request: Request, db: Session, unit: str, day: date, error: str | None = None, status_code: int = 200):
-    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, error=error, preview=_preview(db, unit, day))
+def _new_page(request: Request, db: Session, user: User, unit: str, day: date, team_id: int | None, error: str | None = None, status_code: int = 200):
+    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, error=error, preview=_preview(db, unit, day, team_id),
+                  team_choices=_team_choices(db, user), team_value=TEAM_NONE if team_id is None else str(team_id), team_name=_team_name(db, team_id))
 
 
 @router.get("/new")
-def new_form(request: Request, unit: str = "", day: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+def new_form(request: Request, unit: str = "", day: str = "", team: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     unit = unit if unit in ontology.REPORT_UNITS else ontology.REPORT_UNIT_DEFAULT
-    return _new_page(request, db, unit, _parse_day(day) or date.today())
+    team_id, _ = _parse_team(db, user, team)  # 틀린 팀은 내 팀으로 (화면을 여는 것은 막지 않는다)
+    return _new_page(request, db, user, unit, _parse_day(day) or date.today(), team_id)
 
 
 @router.post("")
 def create(
-    request: Request, unit: str = Form(""), day: str = Form(""),
+    request: Request, unit: str = Form(""), day: str = Form(""), team: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     parsed = _parse_day(day)
+    team_id, team_problem = _parse_team(db, user, team)
+    if team_problem:
+        return _new_page(request, db, user, unit if unit in ontology.REPORT_UNITS else ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), team_id, team_problem, 400)
     if unit not in ontology.REPORT_UNITS:
-        return _new_page(request, db, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), ui.FieldError("보고 단위를 골라 주세요.", "unit"), 400)
+        return _new_page(request, db, user, ontology.REPORT_UNIT_DEFAULT, parsed or date.today(), team_id, ui.FieldError("보고 단위를 골라 주세요.", "unit"), 400)
     if parsed is None:
-        return _new_page(request, db, unit, date.today(), ui.FieldError("기준 날짜를 YYYY-MM-DD 로 넣어 주세요.", "day"), 400)
+        return _new_page(request, db, user, unit, date.today(), team_id, ui.FieldError("기준 날짜를 YYYY-MM-DD 로 넣어 주세요.", "day"), 400)
     start, end = report_periods.period_of(unit, parsed)
-    existing = db.scalars(select(Report).where(Report.unit == unit, Report.period_start == start)).first()
+    existing = reports.find_existing(db, team_id, unit, start)
     if existing is not None:
         return once.done(notices.redirect(f"/reports/{existing.id}", "report_exists"))
-    r = Report(unit=unit, period_start=start, period_end=end, created_by_id=user.id)
+    r = Report(unit=unit, period_start=start, period_end=end, created_by_id=user.id, team_id=team_id)
     db.add(r)
     try:
         db.flush()
-    except IntegrityError:  # 같은 기간을 다른 사람이 막 만들었다: 그 보고로
+    except IntegrityError:  # 같은 팀·같은 기간을 다른 사람이 막 만들었다: 그 보고로
         db.rollback()
-        existing = db.scalars(select(Report).where(Report.unit == unit, Report.period_start == start)).first()
+        existing = reports.find_existing(db, team_id, unit, start)
         if existing is None:
             raise
         return once.done(notices.redirect(f"/reports/{existing.id}", "report_exists"))
@@ -166,6 +201,8 @@ def _detail_page(request: Request, db: Session, r: Report, step: str, status_cod
     notes = reports.notes_of(r)
     author = db.get(User, r.created_by_id) if r.created_by_id else None
     sub = f"{period_text(r.unit, r.period_start, r.period_end)} · 다음 기간 {short_period(r.unit, *nxt)}"
+    if teams.ordered(db):  # 팀이 있으면 어느 팀 보고인지 (팀 단위 보고 2026-12-11)
+        sub += f" · {_team_name(db, r.team_id)}"
     if author is not None:
         sub += f" · 만든 사람 {author.name or author.username}"
     return render(

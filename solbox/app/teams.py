@@ -48,7 +48,10 @@ def add(db: Session, name: str) -> Team:
 
 
 def remove(db: Session, team: Team) -> None:
-    """팀을 지운다. 그 팀 사람의 팀은 비워진다 (영업기회는 그대로)."""
+    """팀을 지운다. 그 팀 사람의 팀은 비워지고, 그 팀으로 적힌 기록(활동 기록·제안 건·프로젝트·업무 보고)의 팀도 비워져 모두가 보는 기록이 된다 (영업기회는 그대로)."""
+    from app import visibility
+
+    visibility.clear_team(db, team.id)
     db.execute(update(User).where(User.team_id == team.id).values(team_id=None).execution_options(synchronize_session="fetch"))
     db.delete(team)
 

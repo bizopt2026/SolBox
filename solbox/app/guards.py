@@ -400,6 +400,9 @@ def _stamp_changes(session: Session, flush_context, instances) -> None:
     now = datetime.now()
     _stamp_report_dates(session, uid, now)
     _stamp_check_changes(session, uid, now)
+    from app import visibility  # 팀 보기 범위 (2026-12-11): 새 활동 기록·제안 건·프로젝트·업무 보고에 만든 사람의 팀
+
+    visibility.stamp_new(session)
     from app import deletions  # 삭제 기록 (2026-12-02): 지우는 기록의 이름·칸 값을 남긴다 (새 줄이라 번호 처리기보다 먼저)
 
     deletions.record(session, uid, now)

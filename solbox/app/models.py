@@ -109,6 +109,7 @@ class User(Base):
     contact: Mapped[str | None] = mapped_column(String, nullable=True)  # 제안서 마무리 장에 쓰는 연락처 (본인이 계정 화면에서 적는다)
     must_change_password: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 관리자가 정해 준 비밀번호: 다음 로그인 뒤 바꿔야 쓸 수 있다
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)  # 소속 팀 (하나 또는 없음, 관리자가 정한다). 옛 DB 는 migrate 가 칸을 더한다
+    view_all_teams: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 다른 팀 기록 보기 (관리자가 켠다, 팀 보기 범위: app/visibility.py). 관리자는 늘 전부 본다
 
     team: Mapped[Team | None] = relationship(back_populates="members", foreign_keys=[team_id])
 
@@ -266,6 +267,7 @@ class Project(Stamped, Base):
     status: Mapped[str] = mapped_column(String, default="")
     memo: Mapped[str] = mapped_column(String, default="")
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id"), nullable=True)  # 프로젝트가 따르는 BM (옛 DB 에는 migrate 가 제약 없이 더한다)
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
 
     customer: Mapped[Customer] = relationship(back_populates="projects")
     bm: Mapped[BM | None] = relationship(back_populates="projects")
@@ -636,6 +638,7 @@ class Activity(Stamped, Origin, Base):
     title: Mapped[str] = mapped_column(String, default="")
     raw_text: Mapped[str] = mapped_column(Text)
     summary_md: Mapped[str] = mapped_column(Text, default="")
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
     # 옛 JSON 열 (물리 열 이름 follow_ups / demand_signals 그대로). 단위 2 이후 읽지도 쓰지도 않는다: 복사 이관(migrate.copy_activity_json)만 읽는다.
     # 후속 조치·고객 니즈는 follow_ups / customer_needs 표(아래 `follow_ups`·`needs` 관계)에 있다.
     # 읽지 않는 열이라 ORM 은 처음부터 불러오지 않는다 (deferred): 목록·홈이 활동 기록을 읽을 때마다 JSON 을 풀던 시간을 던다 (속도 개선 2026-12-10)
@@ -892,6 +895,7 @@ class Proposal(Stamped, Base):
     opportunity_id: Mapped[int | None] = mapped_column(ForeignKey("opportunities.id", ondelete="SET NULL"), nullable=True)  # 제안 건이 위한 영업기회
     request_memo: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String, default=ontology.PROPOSAL_STATUS_DEFAULT)
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
     extra_solution_ids: Mapped[list] = mapped_column(JSON, default=list)
     directions: Mapped[list] = mapped_column(JSON, default=list)
     selected_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -939,12 +943,12 @@ class ProposalMessage(Base):
 
 
 class Report(Stamped, Base):
-    """팀 업무 보고 한 건: 한 단위(일·주·월)·한 기간의 실적과 다음 기간 계획. 같은 단위·같은 시작일의 보고는 하나만."""
+    """팀 업무 보고 한 건: 한 팀·한 단위(일·주·월)·한 기간의 실적과 다음 기간 계획. 같은 팀·같은 단위·같은 시작일의 보고는 하나만 (팀이 빈 보고도 하나만).
+    2026-12-11 팀 단위 보고: 옛 DB 의 (단위, 시작일) 유일 제약은 migrate.rebuild_reports_team 이 표를 다시 만들어 이 색인으로 바꾼다."""
 
     __tablename__ = "reports"
-    __table_args__ = (UniqueConstraint("unit", "period_start", name="uq_reports_unit_period"),)
-
     id: Mapped[int] = mapped_column(primary_key=True)
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)  # 이 보고의 팀 (만들 때 정한다). 비면 팀이 정해지지 않은 보고
     unit: Mapped[str] = mapped_column(String, default=ontology.REPORT_UNIT_DEFAULT)  # day / week / month (ontology.REPORT_UNITS)
     period_start: Mapped[date] = mapped_column(Date)
     period_end: Mapped[date] = mapped_column(Date)
@@ -969,6 +973,10 @@ class Report(Stamped, Base):
         foreign_keys="ReportPlanItem.report_id", order_by="(ReportPlanItem.position, ReportPlanItem.id)",
     )
     active_job: Mapped[AIJob | None] = relationship(foreign_keys=[active_job_id])
+
+
+# 같은 팀·단위·시작일의 보고는 하나 (팀이 빈 보고끼리도 하나: SQLite 의 유일 색인은 NULL 을 서로 다르게 보므로 0 으로 바꿔 비교한다)
+Index("ux_reports_team_unit_period", func.coalesce(Report.team_id, 0), Report.unit, Report.period_start, unique=True)
 
 
 class ReportMessage(Base):

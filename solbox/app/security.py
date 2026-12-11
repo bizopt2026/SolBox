@@ -68,6 +68,9 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
         raise LoginRequired()
     request.state.user = user
     db.info["user_id"] = user.id  # 고친 사람 기록 (app/guards.py)
+    from app import visibility  # 팀 보기 범위: 볼 수 없는 팀 기록 주소는 404, GET 의 읽기는 볼 수 있는 기록만 (2026-12-11)
+
+    visibility.attach(request, db, user)
     return user
 
 

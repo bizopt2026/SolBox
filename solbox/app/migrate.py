@@ -1,6 +1,6 @@
 """옛 DB 에 모델에는 있는데 없는 칸을 시작할 때 자동으로 추가한다.
 
-칸 삭제·이름 변경·형식 변경은 하지 않는다 (예외 하나: 베타 W 의 `proposals.customer_id` NOT NULL 풀기, 표 다시 만들기). 칸을 추가하기 전에 DB 파일을 복사해 둔다.
+칸 삭제·이름 변경·형식 변경은 하지 않는다 (예외: 베타 W 의 `proposals.customer_id` NOT NULL 풀기, 고객니즈 `activity_id` 풀기, 2026-12-11 업무 보고 유일 제약을 팀까지로 — 모두 표 다시 만들기). 칸을 추가하기 전에 DB 파일을 복사해 둔다.
 """
 from __future__ import annotations
 
@@ -288,7 +288,8 @@ def add_unique_indexes(engine: Engine) -> list[str]:
     for table in Base.metadata.sorted_tables:
         if table.name not in insp.get_table_names():
             continue
-        have = {i["name"] for i in insp.get_indexes(table.name)}
+        with engine.connect() as conn:  # 이름만 본다 (식 색인 `ux_reports_team_unit_period` 은 SQLAlchemy 가 읽지 못해 경고를 내므로 sqlite_master 에서)
+            have = set(conn.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name=?", (table.name,)).scalars())
         for index in table.indexes:
             if (index.name in UNIQUE_INDEXES or index.name in ADDED_INDEXES) and index.name not in have:
                 try:
@@ -538,11 +539,84 @@ def rebuild_customer_needs(engine: Engine, db_path: Path, backup: MigrationBacku
     return stats
 
 
+REPORTS_TABLE = "reports"
+
+
+def reports_need_rebuild(engine: Engine) -> bool:
+    """`reports` 표에 아직 옛 (단위, 시작일) 유일 제약이 있는가 (팀 단위 보고 2026-12-11 전 모양). 표가 없으면 False."""
+    with engine.connect() as conn:
+        sql = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (REPORTS_TABLE,)).scalar()
+    return bool(sql) and "uq_reports_unit_period" in sql
+
+
+def _reports_fk_violations(con: sqlite3.Connection) -> set[tuple]:
+    return {tuple(r) for r in con.execute("PRAGMA foreign_key_check") if r[0] in (REPORTS_TABLE, "report_plan_items", "report_messages") or r[2] == REPORTS_TABLE}
+
+
+def rebuild_reports_team(engine: Engine, db_path: Path, backup: MigrationBackup | None = None) -> dict | None:
+    """`reports` 표를 팀 단위 보고 모양으로 다시 만든다 (2026-12-11): 옛 (단위, 시작일) 유일 제약을 빼고 `team_id` 칸과 (팀, 단위, 시작일) 유일 색인을 둔다.
+    순서는 `rebuild_customer_needs` 와 같다 (SQLite 문서의 12단계 방법, 번호·값 그대로). 새 칸 `team_id` 는 만든 사람의 지금 팀으로 채운다
+    (팀이 없거나 만든 사람을 모르면 비운다). 이미 새 모양이면 아무것도 하지 않고 None. 중간에 실패하면 되돌리고 멈춘다 (DB 는 그대로, 복사본은 남는다)."""
+    if not reports_need_rebuild(engine):
+        return None
+    from sqlalchemy.schema import CreateIndex, CreateTable
+
+    from app.models import Report
+
+    table = Report.__table__
+    dialect = sqlite_dialect.dialect()
+    create_sql = str(CreateTable(table).compile(dialect=dialect)).strip()
+    named, n = re.subn(r'^(\s*CREATE\s+TABLE\s+)"?reports"?', lambda m: m.group(1) + REPORTS_TABLE + "_new", create_sql, count=1)
+    if n != 1:
+        raise RuntimeError(f"reports 표의 CREATE 글을 만들 수 없어요: {create_sql!r}")
+    index_sql = [str(CreateIndex(ix).compile(dialect=dialect)) for ix in sorted(table.indexes, key=lambda ix: ix.name or "")]
+    copy = (backup or MigrationBackup(db_path)).take()
+    log.info("reports 표 다시 만들기 전 DB 복사본: %s", copy)
+    con = sqlite3.connect(db_path, isolation_level=None, timeout=30)
+    try:
+        con.execute("PRAGMA foreign_keys=OFF")
+        if con.execute("PRAGMA foreign_keys").fetchone()[0] != 0:
+            raise RuntimeError("PRAGMA foreign_keys=OFF 가 듣지 않아 표를 다시 만들지 않아요")
+        old_cols = [r[1] for r in con.execute(f"PRAGMA table_info({REPORTS_TABLE})")]
+        common = ", ".join(_quote(c) for c in old_cols if c in table.c)
+        triggers = [r[0] for r in con.execute(
+            "SELECT sql FROM sqlite_master WHERE tbl_name=? AND type='trigger' AND sql IS NOT NULL ORDER BY name", (REPORTS_TABLE,))]
+        before = _reports_fk_violations(con)
+        rows = con.execute(f"SELECT COUNT(*) FROM {REPORTS_TABLE}").fetchone()[0]
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            con.execute(named)
+            con.execute(f"INSERT INTO {REPORTS_TABLE}_new ({common}) SELECT {common} FROM {REPORTS_TABLE}")
+            if con.execute(f"SELECT COUNT(*) FROM {REPORTS_TABLE}_new").fetchone()[0] != rows:
+                raise RuntimeError("옮긴 줄 수가 맞지 않아요")
+            if "team_id" not in old_cols:
+                con.execute(f"UPDATE {REPORTS_TABLE}_new SET team_id = (SELECT u.team_id FROM users u WHERE u.id = {REPORTS_TABLE}_new.created_by_id)")
+            con.execute(f"DROP TABLE {REPORTS_TABLE}")  # 옛 제약·색인도 함께 사라진다
+            con.execute(f"ALTER TABLE {REPORTS_TABLE}_new RENAME TO {REPORTS_TABLE}")
+            for sql in index_sql + triggers:
+                con.execute(sql)
+            if new := _reports_fk_violations(con) - before:
+                raise RuntimeError(f"외래 키 검사가 새 위반을 냈어요: {sorted(new)[:5]}")
+            con.execute("COMMIT")
+        except BaseException:
+            con.execute("ROLLBACK")
+            raise
+    finally:
+        try:
+            con.execute("PRAGMA foreign_keys=ON")
+        finally:
+            con.close()
+    stats = {"rows": rows, "backup": str(copy)}
+    log.info("reports 표를 팀 단위 보고 모양으로 다시 만들었어요: 줄 %(rows)d", stats)
+    return stats
+
+
 def run_startup_migrations(engine: Engine, db_path: Path) -> MigrationBackup:
     """시작 때 이관 단계를 순서대로 한 번에 돌린다. DB 복사본은 모든 단계를 통틀어 (바꿀 것이 있을 때만) 하나다."""
     backup = MigrationBackup(db_path)
     rebuild_proposals_nullable_customer(engine, db_path, backup=backup)  # 먼저: 다수 고객 제안 칸을 더하는 단계가 풀린 표 위에서 일한다
     rebuild_customer_needs(engine, db_path, backup=backup)  # 고객니즈 관리: 활동 칸 선택·새 칸 (새 표가 새 칸을 다 가진다)
+    rebuild_reports_team(engine, db_path, backup=backup)  # 팀 단위 업무 보고 (2026-12-11): 유일 제약을 팀까지로
     add_missing_columns(engine, db_path, backup=backup)
     copy_activity_json(engine, db_path, backup=backup)
     add_unique_indexes(engine)
@@ -556,4 +630,7 @@ def run_startup_migrations(engine: Engine, db_path: Path) -> MigrationBackup:
     from app import opportunities  # 영업 A 단계: 옛 영업기회의 담당을 만든 사람으로 한 번만 채운다
 
     opportunities.backfill_owners_once(engine)
+    from app import visibility  # 팀 보기 범위 (2026-12-11): 옛 활동 기록·제안 건·프로젝트의 팀을 만든 사람의 팀으로 한 번만 채운다
+
+    visibility.backfill_teams_once(engine)
     return backup

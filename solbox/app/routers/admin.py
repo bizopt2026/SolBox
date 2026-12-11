@@ -88,6 +88,8 @@ def update_user(
     password: str = Form(""),
     team_id: str = Form(""),
     team_field: str = Form(""),
+    view_all_teams: str | None = Form(None),
+    scope_field: str = Form(""),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
@@ -109,6 +111,8 @@ def update_user(
         if problem:
             return _page(request, db, f"{target.username}: {problem}", 400)
         target.team_id = tid
+    if scope_field:  # "다른 팀 기록 보기" 칸이 있는 화면만 (숨은 칸 scope_field). 옛 화면은 그대로 둔다 (팀 보기 범위: app/visibility.py)
+        target.view_all_teams = view_all_teams is not None
     target.name = name.strip()
     target.role = role
     target.is_active = active

@@ -99,7 +99,9 @@ def pending_count(db: Session) -> int:
 
     open_ids = list(db.scalars(select(Opportunity.id).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))))
     n = sum(opportunity_ai.pending_counts(db, open_ids).values())
-    for sugs in db.scalars(select(AIMessage.suggestions).where(AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):
+    # 대화(AIThread)와 이어 읽는다: 볼 수 없는 팀 기록의 대화는 세지 않는다 (팀 보기 범위, app/visibility.py)
+    for sugs in db.scalars(select(AIMessage.suggestions).join(AIThread, AIThread.id == AIMessage.thread_id)
+                           .where(AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):
         n += sum(1 for s in sugs or [] if s.get("state") == "pending")
     from app.models import ContactSuggestion
 

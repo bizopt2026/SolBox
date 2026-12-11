@@ -24,7 +24,7 @@
 
 <div class="tools">{{ seg(tabs, "권한") }}</div>
 <div class="tablewrap"><table class="inline-table">
-  <thead><tr><th>아이디</th><th>이름</th><th>{{ ont.prop("user", "team") }}</th><th>권한</th><th>사용</th><th>새 비밀번호 <small class="muted">(정하면 다음 로그인 뒤 바꿔야 함)</small></th><th></th></tr></thead>
+  <thead><tr><th>아이디</th><th>이름</th><th>{{ ont.prop("user", "team") }}</th><th>권한</th><th><span title="켜면 다른 팀의 활동 기록·영업기회·제안·프로젝트·업무 보고도 봐요. 관리자는 늘 모두 봐요">다른 팀 보기</span></th><th>사용</th><th>새 비밀번호 <small class="muted">(정하면 다음 로그인 뒤 바꿔야 함)</small></th><th></th></tr></thead>
   <tbody>
   {% for u in users %}
     {% set f = "u" ~ u.id %}
@@ -43,6 +43,7 @@
           {% for code, text in roles.items() %}<option value="{{ code }}" {% if u.role == code %}selected{% endif %}>{{ text }}</option>{% endfor %}
         </select>
       </td>
+      <td class="c-check"><input form="{{ f }}" type="hidden" name="scope_field" value="1"><label class="check"><input form="{{ f }}" type="checkbox" name="view_all_teams" value="on" {% if u.view_all_teams or u.role == "admin" %}checked{% endif %}{% if u.role == "admin" %} disabled{% endif %}><span class="sr-only">{{ u.username }} 다른 팀 기록 보기{% if u.role == "admin" %} (관리자는 늘 봐요){% endif %}</span></label></td>
       <td class="c-check"><label class="check"><input form="{{ f }}" type="checkbox" name="is_active" value="on" {% if u.is_active %}checked{% endif %}><span class="sr-only">{{ u.username }} 사용</span></label></td>
       <td><input form="{{ f }}" type="password" name="password" autocomplete="new-password" placeholder="바꿀 때만 (8자 이상)" aria-label="{{ u.username }} 새 비밀번호"></td>
       <td><button form="{{ f }}" type="submit" class="small" aria-label="{{ u.username }} 저장">저장</button></td>
@@ -50,6 +51,7 @@
   {% endfor %}
   </tbody>
 </table></div>
+<p class="help muted">팀 공유 기록(활동 기록·영업기회·제안·프로젝트·업무 보고)은 같은 팀끼리만 봐요. 팀이 정해지지 않은 기록과 내가 만든 기록은 늘 보여요. "다른 팀 보기"를 켠 사람과 관리자는 모든 팀의 기록을 봐요.</p>
 
 <section class="card stack team-card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀</h2>

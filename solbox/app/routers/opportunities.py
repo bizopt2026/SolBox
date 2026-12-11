@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
-from app import business_types as bts, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui
+from app import business_types as bts, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
 from app import alignment, contact_history, history
 from app.db import get_db
@@ -216,8 +216,10 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     """영업기회 분석 (영업 C): 기간·팀을 골라 수주율·단계 체류·전환·월별·사유·팀별 비교. 숫자 정의는 `app/pipeline_stats.py` 한 곳."""
     from app import pipeline_stats as ps
 
-    team_list = teams.ordered(db)
+    team_list, see_all = _analysis_teams(db, user)
     team_key = ps.TEAM_NONE if team == ps.TEAM_NONE else next((t.id for t in team_list if str(t.id) == team), None)  # 없는 팀은 전체
+    if team_key is None and not see_all:  # 다른 팀 기록을 못 보는 사람에게는 "전체" 가 없다: 내 팀 (팀 보기 범위 2026-12-11)
+        team_key = user.team_id if user.team_id is not None else ps.TEAM_NONE
     now = _today()
     stats = ps.compute(db, period, team_key, now)
 
@@ -226,7 +228,7 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
         return "/opportunities/analysis" + (("?" + urlencode(pairs)) if pairs else "")
 
     period_tabs = [ui.SegTab(code, label, None, href(code, team_key), code == stats["period"]) for code, label in ps.PERIODS.items()]
-    team_tabs = [ui.SegTab("", "전체", None, href(stats["period"], None), team_key is None)]
+    team_tabs = [ui.SegTab("", "전체", None, href(stats["period"], None), team_key is None)] if see_all else []
     team_tabs += [ui.SegTab(str(t.id), t.name, None, href(stats["period"], t.id), team_key == t.id) for t in team_list]
     team_tabs.append(ui.SegTab(ps.TEAM_NONE, ps.NO_TEAM, None, href(stats["period"], ps.TEAM_NONE), team_key == ps.TEAM_NONE))
     if not team_list and team_key is None:  # 팀이 하나도 없으면 "전체 | 팀 없음" 은 뜻이 없다 (6차 F13)
@@ -249,13 +251,25 @@ def _analysis_url(period: str, team_raw: str) -> str:
     return "/opportunities/analysis" + (("?" + urlencode(pairs)) if pairs else "")
 
 
-def _analysis_params(db: Session, period: str, team: str) -> tuple[str, str]:
+def _analysis_teams(db: Session, user: User) -> tuple[list, bool]:
+    """분석 화면의 팀 탭: 모든 팀 기록을 보는 사람은 모든 팀과 "전체", 아니면 내 팀만 (팀이 정해지지 않은 기록의 "팀 없음" 탭은 모두에게)."""
+    team_list = teams.ordered(db)
+    if visibility.sees_all(user):
+        return team_list, True
+    return [t for t in team_list if t.id == user.team_id], False
+
+
+def _analysis_params(db: Session, user: User, period: str, team: str) -> tuple[str, str]:
     from app import pipeline_stats as ps
 
     period = period if period in ps.PERIODS else ps.PERIOD_DEFAULT
     if team == ps.TEAM_NONE:
         return period, team
-    return period, team if team.isdigit() and any(str(t.id) == team for t in teams.ordered(db)) else ""
+    team_list, see_all = _analysis_teams(db, user)
+    team = team if team.isdigit() and any(str(t.id) == team for t in team_list) else ""
+    if not team and not see_all:  # AI 해석 작업은 거르지 않고 세므로 볼 수 있는 팀으로만 (화면과 같은 규칙)
+        team = str(user.team_id) if user.team_id is not None else ps.TEAM_NONE
+    return period, team
 
 
 @router.post("/analysis/ai", dependencies=[Depends(require_ai_on)])
@@ -264,7 +278,7 @@ def start_insight(period: str = Form(""), team: str = Form(""), user: User = Dep
     from app.ai import pipeline_tasks
     from app.ai.queue import enqueue
 
-    period, team_raw = _analysis_params(db, period, team)
+    period, team_raw = _analysis_params(db, user, period, team)
     url = _analysis_url(period, team_raw)
     running, _ = pipeline_tasks.find_jobs(db, period, team_raw)
     if running is not None:
@@ -277,7 +291,7 @@ def start_insight(period: str = Form(""), team: str = Form(""), user: User = Dep
 def insight_progress(request: Request, period: str = "", team: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     from app.ai import pipeline_tasks
 
-    period, team_raw = _analysis_params(db, period, team)
+    period, team_raw = _analysis_params(db, user, period, team)
     running, _ = pipeline_tasks.find_jobs(db, period, team_raw)
     if running is None:
         return Response("끝났어요.", headers={"HX-Refresh": "true"})
