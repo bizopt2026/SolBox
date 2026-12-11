@@ -339,6 +339,7 @@ CONTACT_ROLES = {"decision": "의사결정자", "user": "실무자", "influencer
 NEED_STATUSES = {"new": "새 니즈", "reviewing": "검토 중", "opportunity": "영업기회로", "hold": "보류", "resolved": "해결됨"}
 NEED_STATUS_DEFAULT = "new"
 NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 나온 활동 기록이 지워진) 니즈의 "나온 곳"
+NEED_SOURCE_HIDDEN = "다른 팀 활동 기록"  # 나온 활동 기록이 있지만 보는 사람이 볼 수 없는(팀 보기 범위 밖) 니즈의 "나온 곳"
 
 OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 건"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
 

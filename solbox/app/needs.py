@@ -82,7 +82,7 @@ def can_delete_need(user: User, need: CustomerNeed) -> bool:
 def source_label(need: CustomerNeed) -> str:
     """나온 곳 한 줄: 활동 기록 날짜·제목, 없으면 "직접 입력"."""
     a = need.activity
-    if a is None:
-        return ontology.NEED_SOURCE_DIRECT
+    if a is None:  # 번호가 남았는데 읽지 못했으면 보는 사람이 볼 수 없는 활동 기록이다 (지운 활동 기록은 번호가 비워진다)
+        return ontology.NEED_SOURCE_HIDDEN if need.activity_id is not None else ontology.NEED_SOURCE_DIRECT
     when = f"{a.date.month}월 {a.date.day}일 " if a.date else ""  # 화면 날짜 규칙 (8차 F5: "11/23" 대신)
     return f"{when}{a.title or '제목 없음'}"

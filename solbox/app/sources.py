@@ -14,6 +14,35 @@ def _plain(path: str) -> dict:
     return {"label": path, "url": None, "kind": ""}
 
 
+RESTRICTED = "볼 수 없음"
+OTHER_TEAM = "다른 팀"
+
+
+def _restricted(db: Session, model, obj_id: int, kind_label: str) -> dict | None:
+    """보는 사람이 열 수 없는 팀 공유 기록이면 어느 팀 자료인지 알리는 이름표 ("B팀 활동 기록 · 볼 수 없음", 링크 없음).
+    정말 없는 기록이면 None. 지식 사본은 팀 간 공유하므로 AI 가 다른 팀 기록을 출처로 적을 수 있다 (2026-12-11 사용자 결정: 출처는 명확히).
+    거르지 않고 칸만 읽는다 (`visibility.unfiltered`): 기록 자체를 읽어 세션에 올려 두면 같은 요청의 다른 읽기가 거르지 않은 기록을 받는다."""
+    from sqlalchemy import select
+
+    from app import visibility
+    from app.models import Opportunity, Team, User
+
+    if model not in visibility.SCOPED:
+        return None
+    with visibility.unfiltered(db):
+        if model is Opportunity:  # 영업기회의 팀은 담당의 지금 팀 (visibility.belongs 와 같은 규칙)
+            row = db.execute(select(Opportunity.id, User.team_id).outerjoin(User, User.id == Opportunity.owner_user_id)
+                             .where(Opportunity.id == obj_id)).first()
+        elif hasattr(model, "team_id"):
+            row = db.execute(select(model.id, model.team_id).where(model.id == obj_id)).first()
+        else:
+            return None
+        if row is None:
+            return None
+        team = db.scalar(select(Team.name).where(Team.id == row[1])) if row[1] is not None else None
+    return {"label": f"{team or OTHER_TEAM} {kind_label} · {RESTRICTED}", "url": None, "kind": "", "restricted": True}
+
+
 def _describe(db: Session, path: str, fmt=None) -> dict:
     """`fmt` 가 있으면 날짜 글을 화면 모양으로 (제안서 파일의 출처 글은 fmt 없이 ISO 그대로)."""
     day_text = fmt or (lambda d: d.isoformat())
@@ -25,7 +54,7 @@ def _describe(db: Session, path: str, fmt=None) -> dict:
     if code == "activity":
         a = db.get(Activity, int(v["id"]))
         if a is None:
-            return _plain(path)
+            return _restricted(db, Activity, int(v["id"]), t.kind_label) or _plain(path)
         title = a.title or "(제목 없음)"
         return {"label": f"{title} ({day_text(a.date)})" if a.date else title, "url": t.url(a.id), "kind": t.kind_label}
     if code == "solution_file":
@@ -45,12 +74,15 @@ def _describe(db: Session, path: str, fmt=None) -> dict:
             day = v["day"]
         anchor = r.area if r.kind == "area" and r.area else "suggestions"  # 같은 조사의 보고서마다 그 보고서 자리(분야 탭·발굴 방향 제안)로 간다
         return {"label": f"{t.kind_label} {day} {name}", "url": f"{ontology.detail_url('research_run', r.run_id)}#{anchor}", "kind": t.kind_label}
-    obj = db.get(t.model, int(v["id"]))  # solution / customer / project / partner
-    return {"label": obj.name, "url": t.url(obj.id), "kind": t.kind_label} if obj else _plain(path)
+    obj = db.get(t.model, int(v["id"]))  # solution / customer / project / partner / opportunity / bm
+    if obj is None:
+        return _restricted(db, t.model, int(v["id"]), t.kind_label) or _plain(path)
+    return {"label": obj.name, "url": t.url(obj.id), "kind": t.kind_label}
 
 
 def describe_source(db: Session, path: str, fmt=None) -> dict:
-    """`{"label", "url", "kind"}`. 알아볼 수 없거나 없는 항목이면 경로 그대로(`url` 은 None). 예외를 던지지 않는다."""
+    """`{"label", "url", "kind"}`. 알아볼 수 없거나 없는 항목이면 경로 그대로(`url` 은 None). 보는 사람이 열 수 없는 다른 팀 기록이면
+    어느 팀 자료인지 알리는 이름표와 `"restricted": True`(`url` 은 None). 예외를 던지지 않는다."""
     path = path if isinstance(path, str) else str(path)
     try:
         return _describe(db, path, fmt)

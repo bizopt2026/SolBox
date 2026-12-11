@@ -210,6 +210,7 @@ def _detail_page(request: Request, db: Session, r: Report, step: str, status_cod
         report=r, title=title, page_title=label, crumbs=ui.crumbs("report", label), sub=sub, step=step, steps=_steps(r, step), stepbar_label="업무 보고 단계",
         data=data, prev=prev, check=check, plan=plan, next_text=short_period(r.unit, *nxt), period=period_text(r.unit, r.period_start, r.period_end),
         notes=notes, default_notes=reports.default_notes(data, check, plan), note_flags=reports.note_line_warnings(notes, data, check, plan, r.highlights_md or ""),
+        ai_notes=reports.ai_note_keys(r), summary_flags=reports.summary_warnings(r.summary_md or "", data, check, plan, r.highlights_md or ""),
         summary_job=reports.last_summary_job(db, r) if step == "result" else None, draft_changes=reports.draft_changes(r) if r.plan_draft else None,
         plan_open=PLAN_OPEN,
         unconfirm_problem=reports.unconfirm_problem(db, r) if r.status == ontology.REPORT_STATUS_CONFIRMED else None,
@@ -262,7 +263,8 @@ async def save_notes(
             notes[key] = lines
         else:
             notes.pop(key, None)
-    r.section_notes = notes  # JSON 칸은 새 값을 넣는다
+    # 사람이 저장한 구역은 확인한 것이다: 글을 바꾸지 않았어도 AI 표시를 지운다 (보내지 않은 구역의 표시는 그대로)
+    reports.store_notes(r, notes, [k for k in reports.ai_note_keys(r) if k not in sent])
     db.commit()
     return _back(r, step, "saved", f"notes-{next(iter(sent))}" if sent else "")
 
@@ -423,9 +425,15 @@ def _unlocked(r: Report) -> None:
 
 
 @router.post("/{report_id}/ai/summary", dependencies=[Depends(require_ai_on)])
-def ai_summary(report_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """AI 요약 쓰기: 집계를 보고 실적 요약 글(마크다운 5~10줄)을 쓴다. 쓴 글은 "직접 고치기"로 고친다."""
-    return _start(db, get_or_404(db, Report, report_id), "report_summary", user)
+def ai_summary(report_id: int, request: Request, overwrite: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """AI 요약 쓰기: 집계를 보고 실적 요약 글(마크다운 5~10줄)을 쓴다. 쓴 글은 "직접 고치기"로 고친다.
+    요약 글이 이미 있으면 바꾸기 전에 되묻는다: 스크립트가 있으면 그 자리 되묻기(`data-confirm`)가 확인한 뒤 `overwrite=1` 을 붙여 보내고,
+    없으면(또는 `overwrite` 없이 오면) 작업을 넣지 않고 실적 단계를 되묻는 줄과 함께 다시 그린다 (업무 보고는 글 이력이 없어 바꾼 글을 되살릴 수 없다).
+    확정한 보고에서도 막지 않는다: 확정이 잠그는 것은 계획·점검이고, 요약 글은 확정 뒤에도 사람이 고칠 수 있는 글이다 (숫자는 스냅숏에서 읽는다)."""
+    r = get_or_404(db, Report, report_id)
+    if (r.summary_md or "").strip() and overwrite != "1":
+        return _detail_page(request, db, r, "result", summary_ask=True)
+    return _start(db, r, "report_summary", user)
 
 
 @router.post("/{report_id}/ai/plan", dependencies=[Depends(require_ai_on)])
@@ -438,7 +446,7 @@ def ai_plan(report_id: int, user: User = Depends(require_user), db: Session = De
 
 @router.post("/{report_id}/ai/notes", dependencies=[Depends(require_ai_on)])
 def ai_notes(report_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """보고 문구 다시 쓰기: 모든 구역의 문구를 AI가 다시 쓴다 (숫자는 화면이 "숫자 확인"으로 검사한다)."""
+    """보고 문구 다시 쓰기: 비었거나 기본 문장 그대로이거나 AI 가 쓴 구역만 AI가 다시 쓴다 (사람이 고친 구역은 그대로, 숫자는 화면이 "숫자 확인"으로 검사한다)."""
     return _start(db, get_or_404(db, Report, report_id), "report_notes", user)
 
 

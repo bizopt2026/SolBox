@@ -1,13 +1,17 @@
 {# 구역 카드 아래 접힌 "보고 문구" 칸 (설계 §5.6a): 보고서 파일에서 그 구역 표 위에 들어가는 1~2문장. 한 줄이 한 문장이다.
    비워 두면 확정할 때 기본 문장(지금 숫자로 만든 틀 문장)이 들어간다. 저장은 보고 건의 고침 표시를 쓴다. #}
 {% from "_macros.html" import rev_fields %}
+{# AI 보고 문구 작업이 쓰고 아직 사람이 저장하지 않은 구역의 표지 (ai_notes = reports.ai_note_keys). 보고서 파일에는 넣지 않는다 #}
+{% macro ai_note_badge() %}<span class="badge tone-{{ ont.AI_GENERATED_TONE }}" data-code="ai-note">AI 문구 · 확인해 주세요</span>{% endmacro %}
 {% macro notes_box(key, label) %}
 {% set mine = form.which == "notes" and key in form["values"] %}
 {% set lines = notes.get(key, []) %}
 {% set flags = note_flags.get(key, []) %}
 {% set warned = flags | select | list %}
+{% set by_ai = key in ai_notes %}
 <details class="report-notes" id="notes-{{ key }}"{% if mine or warned %} open{% endif %}>
-  <summary>보고 문구{% if lines %} <span class="muted">· {{ lines | length }}줄</span>{% endif %}{% if warned %} <span class="badge tone-warn" data-code="number-check">숫자 확인</span>{% endif %}</summary>
+  <summary>보고 문구{% if lines %} <span class="muted">· {{ lines | length }}줄</span>{% endif %}{% if by_ai %} {{ ai_note_badge() }}{% endif %}{% if warned %} <span class="badge tone-warn" data-code="number-check">숫자 확인</span>{% endif %}</summary>
+  {% if by_ai %}<p class="help">AI가 쓴 문구예요. 맞는지 보고 "문구 저장"을 누르면 확인한 문구가 돼요 (고치지 않아도 돼요).</p>{% endif %}
   {% if warned %}
   <ul class="note-lines">{% for line in lines %}<li>{{ line }}{% if flags[loop.index0] %} <span class="badge tone-warn" title="집계에 없는 숫자: {{ flags[loop.index0] | join(', ') }}">숫자 확인</span>{% endif %}</li>{% endfor %}</ul>
   <p class="help">"숫자 확인" 문장의 숫자({{ warned | sum(start=[]) | unique | join(", ") }})가 이 구역 집계에 없어요. 맞는지 확인하고 고쳐 주세요 (지우지는 않았어요).</p>

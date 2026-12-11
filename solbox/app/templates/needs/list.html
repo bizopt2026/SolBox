@@ -11,7 +11,7 @@
       <td class="col-sec">{% if cname %}<a href="/customers/{{ n.customer_id }}">{{ cname }}</a>{% elif n.customer_name %}<span class="muted" title="등록된 고객과 연결되지 않은 이름">{{ n.customer_name }}</span>{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec">{% if n.field %}{{ n.field.name }}{% if not n.field.active %} <span class="muted">{{ ont.SOLUTION_FIELD_INACTIVE }}</span>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec">{{ pill("need_status", st) }}</td>
-      <td class="col-sec">{% if n.activity %}<a href="/activities/{{ n.activity_id }}">{{ source_label(n) }}</a>{% else %}<span class="muted">{{ ont.NEED_SOURCE_DIRECT }}</span>{% endif %}</td>
+      <td class="col-sec">{% if n.activity %}<a href="/activities/{{ n.activity_id }}">{{ source_label(n) }}</a>{% else %}<span class="muted">{{ source_label(n) }}</span>{% endif %}</td>
       <td class="col-sec">{% if n.opportunity_id and opp_names.get(n.opportunity_id) %}<a href="/opportunities/{{ n.opportunity_id }}">{{ opp_names[n.opportunity_id] }}</a>{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{{ kdate(n.created_at.date()) }}</td>
     </tr>

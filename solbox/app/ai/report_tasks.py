@@ -282,8 +282,10 @@ class NotesOut(BaseModel):
 
 
 def _notes(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
-    """구역마다 1~2문장. 입력의 `replace`({구역: 기대한 지금 문장})가 있으면 그 구역이 아직 그 문장일 때만 바꾼다
-    (확정 직후 자동 실행: 기본 문장으로 채운 구역만, 그 사이 사람이 고친 문구는 덮지 않는다). 없으면 모든 구역을 바꾼다 ("다시 쓰기")."""
+    """구역마다 1~2문장. 바꾼 구역에는 AI 표시(`reports.NOTE_SOURCE_KEY`)를 달아 화면이 "확인해 주세요"를 보인다.
+    입력의 `replace`({구역: 기대한 지금 문장})가 있으면 그 구역이 아직 그 문장일 때만 바꾼다 (확정 직후 자동 실행: 기본 문장으로 채운 구역만).
+    없으면("보고 문구 다시 쓰기") 끝난 때 다시 읽은 보고에서 `reports.rewritable_note_keys` 인 구역만 바꾼다:
+    비었거나 기본 문장 그대로이거나 AI 표시가 남은 구역. 사람이 고쳐 저장한 구역(그 사이 저장한 것 포함)은 덮지 않는다."""
     r = _current(db, input)
     if r is None:
         return "deleted"
@@ -297,16 +299,22 @@ def _notes(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         return r
     replace = input.get("replace")
     notes = reports.notes_of(r)
+    ai_keys = set(reports.ai_note_keys(r))
+    open_keys = set(reports.rewritable_note_keys(r, defaults))
     changed = 0
     for key in reports.NOTE_KEYS:
         lines = reports.note_lines(getattr(out, key))[:NOTE_SENTENCES]
         if not lines:
             continue
-        if isinstance(replace, dict) and (key not in replace or notes.get(key, []) != replace[key]):
+        if isinstance(replace, dict):
+            if key not in replace or notes.get(key, []) != replace[key]:
+                continue
+        elif key not in open_keys:
             continue
         notes[key] = lines
+        ai_keys.add(key)
         changed += 1
-    r.section_notes = notes
+    reports.store_notes(r, notes, ai_keys)
     r.active_job_id = None
     db.commit()
     return f"{changed}"

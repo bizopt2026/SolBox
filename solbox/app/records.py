@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
 from app.idparse import parse_id
-from app import labels, ontology, origin as origins
+from app import labels, ontology, origin as origins, visibility
 from app.activity_rows import load_index, reconcile_follow_ups, reconcile_needs
 from app.ai.tasks import aliases_of, normalize_name
 from app.config import Settings
@@ -270,10 +270,10 @@ def apply_activity_fields(
     a.title = title.strip() or first_line(raw_text) or first_line(summary_md)
     a.summary_md = summary_md.strip()
     ids = dict(solution=solution_ids, customer=customer_ids, project=project_ids, partner=partner_ids)
-    for t, (model, rel) in LINK_TYPES.items():
-        setattr(a, rel, pick(db, model, ids[t]))
+    for t, (model, rel) in LINK_TYPES.items():  # 팀 공유 기록(프로젝트)은 보기 범위대로: 볼 수 없는 번호는 잇지 않고, 보이지 않던 연결은 남긴다
+        setattr(a, rel, visibility.relink(db, user, getattr(a, rel), pick(db, model, ids[t])))
     if opportunity_ids is not None:  # 활동 기록 화면에서만 직접 고른다 (None 이면 올리기 저장처럼 손대지 않는다)
-        a.opportunities = pick(db, Opportunity, opportunity_ids)
+        a.opportunities = visibility.relink(db, user, a.opportunities, pick(db, Opportunity, opportunity_ids))
     if dept_opportunity_ids is not None:  # 본부 영업기회도 같다 (AI 정리·올리기는 이 연결을 만들지 않는다)
         a.dept_opportunities = pick(db, DeptOpportunity, dept_opportunity_ids)
     for rel, names in (("solutions", new_solutions), ("customers", new_customers), ("partners", new_partners)):

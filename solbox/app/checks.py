@@ -15,6 +15,10 @@ NO_FIGURE_SOURCE_NOTE = f"{NO_EVIDENCE}: 핵심 수치·그래프의 값이 읽�
 CHART_TO_TABLE_NOTE = "그래프 값이 숫자가 아니거나 항목 수와 맞지 않아 표로 바꿨어요. 값을 확인해 주세요"
 UNKNOWN_SOLUTION_NOTE = f"{UNKNOWN_SOLUTION}이 언급됨"
 NO_LINK_NOTE = f"{NO_LINK}, 확인 필요"  # 링크 없는 동향
+# 출처는 있지만 고객에게 보이는 글의 숫자가 그 출처 파일 글에 없을 때 (확인할 점: 단위를 바꿔 쓴 같은 값일 수도 있다)
+NUMBER_UNVERIFIED = "출처 자료에서 확인되지 않은 숫자"
+EFFECT_UNVERIFIED = "출처 자료에서 확인되지 않은 기대 효과"
+WEB_RESEARCH_CHECK = "웹 조사 자료: 원문 확인"  # 출처에 웹 리서치 사본이 있는 장 (웹 숫자가 고객용 장에 그대로 들어가지 않게)
 
 
 def source_unverified(path: str) -> str:
@@ -23,6 +27,14 @@ def source_unverified(path: str) -> str:
 
 def no_evidence(text: str = "") -> str:
     return f"{NO_EVIDENCE}: {text}" if text else NO_EVIDENCE
+
+
+def number_unverified(numbers) -> str:
+    return f"{NUMBER_UNVERIFIED}: {', '.join(numbers)}"
+
+
+def effect_unverified(text: str) -> str:
+    return f"{EFFECT_UNVERIFIED}: {text}"
 
 
 def is_unopened(text: str) -> bool:
