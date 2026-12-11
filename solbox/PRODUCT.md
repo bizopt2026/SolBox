@@ -56,6 +56,7 @@ web
 
 ## Evidence on Hand
 
+- 본질·매니페스토·원칙(아래 Product Principles 의 정본, 팀 보기 범위 원칙 포함): `docs/본질과-매니페스토.md`
 - 디자인 원칙·토큰·구성 요소: `docs/디자인컨셉.md` ("차분한 작업대")
 - 화면 목록과 흐름: `docs/화면구성도.md`, 화면 규칙 이력: `docs/rules/화면.md` (UX 비평 1~9차 반영 기록)
 - 업무 정의와 관계: `app/ontology.py`, `docs/ontology.md`

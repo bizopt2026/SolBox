@@ -2,7 +2,9 @@
 
 이 저장소는 앱마다 폴더를 나눠 관리한다. 솔박스는 `solbox/` 폴더이고, 아래 경로와 명령은 모두 `solbox/` 기준이다 (명령은 `solbox/` 안에서 실행).
 
-사내 한국어 웹 앱. 솔루션 발굴(접수→태핑→수요조사→박스 등록), 고객·파트너·프로젝트·활동 기록, AI 제안서(PPT), 주간 웹 리서치를 한곳에서 다룬다. FastAPI + SQLAlchemy 2 + SQLite + Jinja2/HTMX. AI는 Claude CLI(`claude -p`)를 호출한다.
+사내 한국어 웹 앱. 솔루션 발굴(접수→태핑→수요조사→박스 등록), 고객·파트너·프로젝트·활동 기록, AI 제안서(PPT), 주간 웹 리서치를 한곳에서 다룬다. FastAPI + SQLAlchemy 2 + SQLite + Jinja2/HTMX. AI는 Claude CLI(`claude -p`)를 호출한다. 버전은 `pyproject.toml` 의 `version`(지금 1.0.0, 관리 › 시스템과 `/health` 에 보인다).
+
+**본질·원칙: `docs/본질과-매니페스토.md`.** 화면·기능·규칙을 정할 때 판단이 갈리면 먼저 읽는다. 아래 규칙과 영역 파일은 그 원칙을 코드로 지키는 방법이다.
 
 ## 폴더
 - `app/` 코드. `routers/` 화면·API, `ai/` AI 작업(대기열 `queue.py`, 실행기 `runner.py`, 처리기, `prompts/`, 제안서 작성 지침 `skills/*.md` 와 읽기 모듈 `skills.py`), 제안서 PPT 는 `deck.py`(뼈대·기본 모양)·`deck_layouts.py`(장 모양 7종)·`deck_art.py`(표지 그림)·`deck_icons.py`(아이콘), `templates/`, `static/` (`app.css` 하나, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 라이선스 글과 함께 담았다. 바깥 주소·CDN 을 부르지 않는다)
@@ -64,10 +66,10 @@
 - JSON 컬럼은 새 list/dict 를 대입한다 (제자리 수정 금지). DB 컬럼 추가는 `migrate.py` 가 시작 때 자동 처리한다.
 - `secret_key`, 비밀번호, 인증서 키, `config.toml`, `data/`, `certs/`, `backups/` 를 커밋하지 않는다.
 - PowerShell 스크립트(`scripts/`)는 Linux에서 작성돼 Windows 실행 검증이 안 됐다. 고치면 저장소에 반영한다.
-- (베타 E) 파이썬 3.11 에서도 돈다 (`pyproject` `>=3.11`). f-string 안에서 같은 따옴표를 다시 쓰거나 치환 칸에 역슬래시·주석을 넣지 않는다 (3.12 문법). `tests/test_beta_e.py` 가 토큰으로 앱 전체를 훑고, `python3.11` 이 있으면 컴파일도 한다. `itertools.batched`·`Path.walk`·`type` 문·`def f[T]` 같은 3.12+ 기능도 쓰지 않는다.
+- 파이썬 3.11 에서도 돈다 (`pyproject` `>=3.11`). f-string 안에서 같은 따옴표를 다시 쓰거나 치환 칸에 역슬래시·주석을 넣지 않는다 (3.12 문법). `tests/test_beta_e.py` 가 토큰으로 앱 전체를 훑고, `python3.11` 이 있으면 컴파일도 한다. `itertools.batched`·`Path.walk`·`type` 문·`def f[T]` 같은 3.12+ 기능도 쓰지 않는다.
 
 ## 영역별 규칙 (`docs/rules/`)
-베타 B~AM 묶음이 더하거나 바꾼 규칙은 영역별 파일에 있다 (목차·묶음별 위치 `docs/rules/README.md`). **고칠 영역의 파일을 먼저 읽는다.** 파일 안에서는 뒤 묶음이 정본이다.
+영역별 현행 규칙(1.0.0 에서 베타 묶음 순서를 없애고 주제별로 다시 정리했다)은 아래 파일에 있다 (목차 `docs/rules/README.md`). **고칠 영역의 파일을 먼저 읽는다.** 파일에 적힌 것이 모두 지금 유효한 규칙이다.
 
 | 파일 | 다루는 것 | 읽을 때 |
 |---|---|---|
@@ -87,9 +89,11 @@
 - 새 대상 유형·관계·목록·이름표: `app/ontology.py` 한 곳 (위 "온톨로지" 의 ①~④). DB 칸 추가는 `migrate.py` (표 다시 만들기·패키지 변경은 병합 전에 사용자에게 알린다). 지식 사본 형식이 바뀌면 `KNOWLEDGE_FORMAT` 을 올린다.
 - 코드는 파이썬 3.11 문법, 문장 속 조사는 `korean.josa`, 시험 소스에 비밀 모양 글자를 그대로 두지 않는다. 템플릿은 시작 때 읽어 두므로 고친 뒤 서버를 다시 시작해야 보인다.
 - 화면이 바뀌면 `docs/화면구성도.md`·`help.html`, 결정은 `docs/ontology.md`, 운영에 닿으면 `docs/운영가이드.md` 의 해당 장만 고친다.
-- 새 규칙은 이 파일 끝에 "베타 X 묶음" 구역을 더하지 않고, 해당 영역 파일 끝에 묶음 제목으로 더한다. 이 파일에는 모든 작업에 해당하는 규칙만 둔다.
+- 규칙이 바뀌면 해당 영역 파일의 주제 구역을 직접 고친다 (묶음 제목·날짜 구역을 끝에 덧붙이지 않는다. 옛 규칙은 지우고 지금 규칙만 남긴다). 이 파일에는 모든 작업에 해당하는 규칙만 둔다.
+- 변경은 `docs/변경기록.md` 의 "다음 버전" 구역에 한 줄씩 적고, 버전을 올릴 때 그 구역에 버전 제목을 단다 (올리는 기준은 `docs/rules/README.md` "버전과 규칙 고치기").
 
 ## 문서
+- 본질·매니페스토·원칙: `docs/본질과-매니페스토.md`, 변경 기록: `docs/변경기록.md`
 - 영역별 규칙: `docs/rules/` (목차 `docs/rules/README.md`)
 - 설계·계획: `docs/superpowers/specs/`, `docs/superpowers/plans/`
 - 운영(설치·인증서·방화벽·자동 시작·백업·복원·업데이트·문제 해결): `docs/운영가이드.md`
