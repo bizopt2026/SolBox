@@ -836,7 +836,7 @@ class AIJob(Base):
     @property
     def shown_error_kind(self) -> str:
         """화면에 보일 오류 종류: 서버 재시작으로 중단된 작업은 (옛 행이 `unknown` 으로 남아 있어도) `restart`."""
-        if self.error_kind == "unknown" and self.error == ontology.RESTART_ERROR_TEXT:
+        if self.error_kind == "unknown" and self.error in ontology.RESTART_ERROR_TEXTS:
             return "restart"
         return self.error_kind
 

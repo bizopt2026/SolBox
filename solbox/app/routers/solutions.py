@@ -12,7 +12,7 @@ from app.ai.gate import require_ai_on
 from app.idparse import parse_id
 from app import business_types as bts, labels, ontology, origin, relations, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
-from app.ai.tasks import NO_READABLE_FILES, SolutionDraft
+from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, notices
 from app import alignment, history
 from app.db import get_db
@@ -220,7 +220,7 @@ def edit_form(
             draft = None
     if draft is None:
         kind = job.shown_error_kind if job.status == "failed" else "bad_output"
-        message = job.error if job.error == NO_READABLE_FILES else labels.ERROR_KINDS.get(kind, labels.ERROR_KINDS["unknown"])
+        message = job.error if job.error in NO_READABLE_FILES_TEXTS else labels.ERROR_KINDS.get(kind, labels.ERROR_KINDS["unknown"])
         return _form_page(request, db, form, solution, draft_error=message)
     # AI가 비워 보낸 칸은 기존 값을 그대로 둔다
     form.update(summary=draft.summary.strip() or form["summary"],

@@ -672,13 +672,14 @@ def test_stale_running_job_gets_its_own_error_kind(app, user_client, db):
     assert RESTART in user_client.get(f"/jobs/{job.id}/status", headers={"HX-Request": "true"}).text
 
 
-def test_old_stale_rows_stored_as_unknown_read_the_same(app, admin_client, user_client, db):
+@pytest.mark.parametrize("stored", ["서버가 재시작되어 중단되었습니다.", "서버가 재시작되어 중단되었어요."])  # 2026-12-02 말투 통일 전·후에 적힌 글
+def test_old_stale_rows_stored_as_unknown_read_the_same(app, admin_client, user_client, db, stored):
     """이미 `unknown` 으로 남은 옛 중단 작업도 같은 안내로 읽는다 (행은 고쳐 쓰지 않는다)."""
     from app.models import AIJob
 
     kim = db.query(User).filter_by(username="kim").one()
     admin = db.query(User).filter_by(username="admin").one()
-    job = AIJob(kind="activity_structure", status="failed", error_kind="unknown", error="서버가 재시작되어 중단되었어요.", requester_id=kim.id,
+    job = AIJob(kind="activity_structure", status="failed", error_kind="unknown", error=stored, requester_id=kim.id,
                 input={"raw_text": "메모"}, finished_at=datetime.now())
     db.add(job)
     db.commit()
@@ -692,7 +693,7 @@ def test_restart_message_everywhere_job_errors_show(app, db):
     from app import intake as intake_lib
     from app.models import AIJob
 
-    old = AIJob(kind="x", status="failed", error_kind="restart", error="서버가 재시작되어 중단되었어요.")
+    old = AIJob(kind="x", status="failed", error_kind="restart", error="서버가 재시작되어 중단되었습니다.")
     assert intake_lib.job_failure_message(old) == RESTART
     from app.research import ERROR_KINDS
 

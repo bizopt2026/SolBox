@@ -38,6 +38,8 @@ MAX_COPY_NAME_BYTES = 150  # 작업 폴더 사본 이름의 UTF-8 바이트 상�
 MAX_RAW_TEXT = 200_000
 MAX_TAGS = 5
 NO_READABLE = "읽을 수 있는 파일이 없어요."
+# 저장된 오류 글과 맞춰 보는 글: 2026-12-02 말투 통일 전에 적힌 "…없습니다." 도 같은 글로 본다 (DB 의 옛 행은 고쳐 쓰지 않는다)
+NO_READABLE_TEXTS = (NO_READABLE, "읽을 수 있는 파일이 없습니다.")
 NOT_PLACED = "정리 대상에 포함되지 않음"
 NO_FILES = "파일을 고르거나 글을 붙여넣어 주세요."
 PASTE_TOO_LONG = f"붙여넣은 글은 {MAX_PASTE:,}자까지 올릴 수 있어요."
@@ -785,11 +787,11 @@ def job_failure_message(job: AIJob | None) -> str:
 
 def is_archived(intake: Intake) -> bool:
     """읽을 수 있는 파일이 없는데 그 까닭이 "음성이 받아쓰기를 기다리는 것"뿐이라 보관만 된 묶음인가 (실패가 아니다).
-    올림 상태이거나, 예전에 이 까닭으로 실패 처리된 묶음(오류 글이 `NO_READABLE` 그대로)이면 참이다. 저장된 데이터는 고치지 않고 보이는 모양만 바꾼다.
+    올림 상태이거나, 예전에 이 까닭으로 실패 처리된 묶음(오류 글이 `NO_READABLE_TEXTS` 중 하나 그대로)이면 참이다. 저장된 데이터는 고치지 않고 보이는 모양만 바꾼다.
     음성을 받아쓰다 실패한 파일(`failed`)이나 아직 읽기 상태가 비어 있는 파일이 있으면 거짓이다."""
     if intake.status not in ("uploaded", "failed"):
         return False
-    if intake.status == "failed" and (intake.error or "").strip() != NO_READABLE:
+    if intake.status == "failed" and (intake.error or "").strip() not in NO_READABLE_TEXTS:
         return False
     states = [f.read_status for f in intake.files]
     if any(st in ("ok", "pending_transcript", "failed", "") for st in states):

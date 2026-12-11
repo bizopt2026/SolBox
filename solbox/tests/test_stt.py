@@ -297,6 +297,19 @@ def test_audio_only_without_engine_is_kept_not_started(app, user_client, db, set
     assert it.status == "uploaded" and not it.error and intake_lib.is_archived(it)
 
 
+@pytest.mark.parametrize("stored", ["읽을 수 있는 파일이 없습니다.", "읽을 수 있는 파일이 없어요."])  # 2026-12-02 말투 통일 전·후에 적힌 글
+def test_audio_only_failed_with_old_no_readable_text_is_still_archived(app, user_client, db, settings, stored):
+    """예전에 "읽을 수 있는 파일이 없음" 으로 실패 처리된 음성만 묶음은 (적힌 말투와 상관없이) 보관으로 보인다."""
+    _upload(user_client, [AUDIO])
+    it = _latest(db)
+    it.status, it.error = "failed", stored
+    db.commit()
+    assert intake_lib.is_archived(it)
+    it.error = stored + " 음성을 받아쓰지 못했어요. 손상"  # 받아쓰기 실패가 덧붙은 글은 보관이 아니다
+    db.commit()
+    assert not intake_lib.is_archived(it)
+
+
 def test_audio_only_with_engine_starts_analysis(app, user_client, db, settings, stt):
     _upload(user_client, [AUDIO])
     it = _latest(db)

@@ -36,6 +36,8 @@ CLAIM_GUARDS: dict[str, Callable[[Session, dict], bool]] = {}
 
 PROMPT_DIR = Path(__file__).parent / "prompts"
 NO_READABLE_FILES = "텍스트를 읽을 수 있는 자료가 없어요."
+# 저장된 작업 오류 글과 맞춰 보는 글: 2026-12-02 말투 정리 전에 적힌 "…없습니다." 도 같은 글로 본다
+NO_READABLE_FILES_TEXTS = (NO_READABLE_FILES, "텍스트를 읽을 수 있는 자료가 없습니다.")
 MEMO_OPEN, MEMO_CLOSE = "<<<MEMO", "MEMO>>>"
 BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않아요. 다시 시도해 주세요."
 

@@ -75,3 +75,4 @@
 ## AI 지시문 말투 (2026-12-11)
 - 프롬프트에 들어가는 글은 화면 말투("-어요")가 아니라 **격식체**다: `prompts/*.md`·`skills/*.md` 와, 코드가 프롬프트에 끼워 넣는 자리 글(`bm_plan.prompt_values` 의 "(합의된 사업 방향이 없습니다)"·`cowork.build_context` 의 "(…길어서 뒷부분은 잘렸습니다)"·`cowork.WEB_CUT_NOTE`·`proposal_tasks` 의 대상 그룹·후보·사업방식·장 종류 줄·`report_tasks` 의 "기본 문장"). 시키는 말 "…하세요" 는 그대로 쓴다. 화면에 보이는 오류(`ClaudeError`·`ValueError` 글, 알림)는 "-어요" 다.
 - 화면 말투 통일 커밋(`d526180`, 2026-12-02)과 그 뒤 베타 W·Y 가 이 글 일부를 "-어요" 로 바꿔 둔 것을 되돌렸다. `tests/test_prompt_formal.py` 가 프롬프트 파일·자리 글 상수·보고 기본 문장에 해요체 끝말이 없는지 본다.
+- **저장된 글과 맞춰 보는 비교는 옛 말투도 받는다**: DB 에 적힌 오류 글을 상수와 똑같은지로 가르는 곳은 말투 통일(2026-12-02) 전에 적힌 "…습니다." 도 같은 글로 본다 — 재시작 중단(`ontology.RESTART_ERROR_TEXTS`, `AIJob.shown_error_kind`), 받아쓰기를 기다리는 음성만 묶음의 보관 판정(`intake.NO_READABLE_TEXTS`, `intake.is_archived`), 솔루션 초안의 "읽을 자료 없음"(`ai.tasks.NO_READABLE_FILES_TEXTS`). 새로 쓰는 글은 지금 상수 하나다. 화면 문구를 다시 바꿀 때는 이런 비교 상수에 옛 글을 남긴다 (DB 의 옛 행은 고쳐 쓰지 않는다).

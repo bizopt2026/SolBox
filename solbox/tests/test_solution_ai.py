@@ -105,3 +105,16 @@ def test_empty_draft_tags_keep_existing_tags(app, user_client, db, settings, fak
     _run(app, settings)
     page = user_client.get(url).text
     assert 'value="기존태그"' in page
+
+
+@pytest.mark.parametrize("stored", ["텍스트를 읽을 수 있는 자료가 없습니다.", "텍스트를 읽을 수 있는 자료가 없어요."])  # 2026-12-02 말투 정리 전·후에 적힌 글
+def test_old_no_readable_files_error_still_shown_as_is(app, user_client, db, stored):
+    """읽을 자료가 없어 실패한 초안 작업은 (적힌 말투와 상관없이) 그 까닭을 그대로 보이고, 일반 오류 안내로 바꾸지 않는다."""
+    s = Solution(name="A"); db.add(s); db.commit()
+    from app.models import User
+    kim = db.query(User).filter_by(username="kim").one()
+    job = enqueue(db, "solution_draft", {"solution_id": s.id}, kim.id)
+    job.status, job.error_kind, job.error = "failed", "bad_output", stored
+    db.commit()
+    page = user_client.get(f"/solutions/{s.id}/edit?draft_job={job.id}").text
+    assert stored in page
