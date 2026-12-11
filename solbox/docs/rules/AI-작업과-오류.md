@@ -38,7 +38,11 @@
 
 ## 자동으로 AI 작업을 만드는 곳
 
-AI 작업은 사람이 누른 POST 만 만든다. 예외는 아래 둘뿐이다. 우선순위: 사람이 누른 작업 0, 영업기회 분석 5, 리서치 10, 정렬 점검 20.
+AI 버튼을 누르지 않았는데 AI 작업이 생기는 곳은 아래가 전부다. 모두 처리기가 꺼져 있으면(`gate.ai_is_off`) 넣지 않고, 결과는 참고·초안 칸에만 두거나(사람이 [반영]·저장해야 기록이 바뀐다) AI 가 쓴 것이 화면에 표시되는 칸에만 쓴다 (본질 문서 원칙 3). 새로 더하면 이 목록에 적는다. 우선순위: 사람이 누른 작업 0, 영업기회 분석 5, 리서치 10, 정렬 점검 20.
+
+- 저장에 딸려 도는 것: 영업기회 분석(아래), 정렬 점검(아래).
+- 가져오기·예약에 딸려 도는 것: 본부 영업기회 엑셀 가져오기 뒤 브리핑(`dept_opp_briefing`, `routers/dept_opportunities.py`), 주간 리서치(`scheduler.py` → `research_area`, 끝나면 이어서 `research_suggest`).
+- 사람의 다른 동작에 이어 도는 것: 제안 건을 만들면 제안 방향(`proposal_directions`), 옛 구성안에서 "PPT 만들기"를 누르면 구성안 다시 만들기(`proposal_outline`, 알림 `deck_restyle`), AI 대화의 웹 조사가 끝나면 대화 답(`cowork_chat`), 업무 보고 계획 확정 뒤 기본 문장 구역 다듬기(`report_notes`, AI 가 쓴 구역은 표시, `docs/rules/업무-보고.md`).
 
 - **영업기회 분석** (`opportunity_review`):
   - 활동 기록 만들기·고치기·원문만 저장(`routers/activities.review_linked`)이 커밋한 뒤 `opportunity_ai.request_review` 를 부르고, 이 함수만 작업을 넣는다 (우선순위 `REVIEW_PRIORITY` 5).
