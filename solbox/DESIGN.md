@@ -271,6 +271,8 @@ components:
     size: "44px"
 ---
 
+> 2026-12-13부터 화면 기준의 원본은 [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md)예요. 이 파일은 디자인 도구 impeccable이 읽는 형식이라 남겨 두고, 값이 다르면 `DESIGN-SYSTEM.md`를 따라요.
+
 # Design System: 솔박스
 
 <!-- 정본은 코드다: 토큰·구성 요소 클래스는 app/static/app.css 의 :root 와 구역 4·5, 매크로는 app/templates/_macros.html, 배지 색은 app/ontology.py 의 CODE_TONES, 메뉴는 NAV_GROUPS·NAV_ITEMS·NAV_SCOPES, 셸과 표지 SVG 는 app/templates/base.html. 값을 바꾸면 이 파일과 곁 파일 .impeccable/design.json, 사람용 docs/디자인컨셉.md 를 함께 고친다. -->
