@@ -4,6 +4,7 @@
 - 설정: `SOLBOX_CONFIG`(설정 파일 경로) → 지금 폴더의 `config.toml` → 솔박스 폴더의 `config.toml` 순서로 찾는다. 웹 서버와 같은 DB 를 쓴다.
 - 실행 신분: `SOLBOX_MCP_USER=<솔박스 아이디>` (필수). 그 사람의 팀 보기 범위로 보고, 고친 사람으로 남는다.
 - 쓰기: `SOLBOX_MCP_WRITE=1` 일 때만 쓰기 도구가 목록에 나온다. 지우는 도구는 없다.
+- 명함 확인·고객·파트너·담당자 등록 도구는 `app/mcp_people.py` (`add_tools`).
 - DB 를 만들거나 칸을 더하지 않는다 (마이그레이션은 웹 서버가 시작할 때 한다). DB 가 없으면 알리고 멈춘다.
 - 도구 몸통은 `app/mcp_tools.py`. 선택 설치 `pip install -e ".[mcp]"` 가 MCP 라이브러리를 깐다.
 """
@@ -113,6 +114,9 @@ def build_server(tools: SolboxTools):
             f"고객니즈 상태를 바꾼다. status: {_choices({c: ontology.NEED_STATUSES[c] for c in STORED_STATUSES})}. 영업기회에 묶인 니즈는 바꿀 수 없다."))
         server.add_tool(set_bid_mark, annotations=rw, structured_output=False, description=(
             "입찰 공고에 내(실행 계정) 별표(starred: true/false)나 메모(memo, 빈 글은 메모 비우기)를 저장한다."))
+    from app import mcp_people
+
+    mcp_people.add_tools(server, tools, ro)  # 명함 확인(조회 둘)·고객·파트너·담당자 등록(쓰기 둘)
     return server
 
 
