@@ -103,6 +103,7 @@ READ_STATUSES = {  # 읽기 상태
     "ok": "읽음",
     "failed": "읽지 못함",
     "unsupported": "보관만 함",
+    "drm": "DRM 문서라 못 읽음",  # 회사 문서 보안으로 잠긴 파일 (app/extract.py DRM_HEADERS, 2026-12-14)
     "needs_transcript": "받아쓰기 필요",
     "pending_transcript": "받아쓰기 대기",
 }
@@ -638,7 +639,7 @@ CODE_TONES: dict[str, dict[str, str]] = {
     "activity_kind": {"meeting": "slate", "partner": "violet", "tapping": "warn", "survey": "brand", "other": "slate"},
     "proposal_status": {"new": "slate", "directions": "brand", "refining": "violet", "outlined": "warn", "deck": "ok"},
     "intake_status": {"uploaded": "brand", "analyzing": "warn", "ready": "violet", "applying": "warn", "applied": "ok", "failed": "bad", "discarded": "slate"},
-    "read_status": {"ok": "ok", "failed": "bad", "unsupported": "slate", "needs_transcript": "warn", "pending_transcript": "brand"},
+    "read_status": {"ok": "ok", "failed": "bad", "unsupported": "slate", "drm": "warn", "needs_transcript": "warn", "pending_transcript": "brand"},
     "plan_item_kind": {"new_solution": "violet", "add_to_solution": "violet", "add_contact": "ok", "activity": "brand", "new_customer": "ok",
                        "new_partner": "ok", "unplaced": "slate"},
     "run_status": {"running": "warn", "done": "ok", "partial": "warn", "failed": "bad"},

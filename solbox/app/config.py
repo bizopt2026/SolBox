@@ -46,6 +46,10 @@ class Settings:
     soffice_path: str | None = None  # LibreOffice soffice 실행 파일 (비우면 PATH·흔한 설치 경로에서 찾는다)
     # 한 PC 에 솔박스를 둘(운영·베타) 띄울 때 (2026-11-27). 브라우저 쿠키는 포트를 가리지 않으므로 로그인 쿠키 이름을 달리해야
     # 한쪽에 로그인해도 다른 쪽 로그인이 풀리지 않는다. instance_label 은 모든 화면 로고 옆·창 제목에 보이는 표시 (예: "베타")
+    # 서버 시작 (2026-12-14): 지식 사본 다시 만들기를 포트를 연 뒤 뒤에서 한다 (시험은 끄고 시작 안에서 바로 한다).
+    # 자료 파일 하나의 글 읽기는 extract_timeout_s 초까지만 기다린다 (DRM·깨진 파일로 멈추지 않게).
+    knowledge_rebuild_background: bool = True
+    extract_timeout_s: int = 60
     session_cookie: str = "session"
     instance_label: str = ""
 
@@ -163,6 +167,12 @@ def load_settings(path: Path | None = None) -> Settings:
         data_dir = path.resolve().parent / data_dir
     raw["data_dir"] = data_dir
     _check_transcribe_settings(raw, path, data_dir / "models")
+    if "extract_timeout_s" in raw:
+        v = raw["extract_timeout_s"]
+        if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+            raise _bad("extract_timeout_s", f"{v!r} (1 이상의 정수, 초)")
+    if "knowledge_rebuild_background" in raw and not isinstance(raw["knowledge_rebuild_background"], bool):
+        raise _bad("knowledge_rebuild_background", f"{raw['knowledge_rebuild_background']!r} (true 또는 false)")
     cookie = raw.get("session_cookie", "session")
     if not isinstance(cookie, str) or not cookie or not all(c.isascii() and (c.isalnum() or c in "_-") for c in cookie) or len(cookie) > 40:
         raise _bad("session_cookie", f"{cookie!r} (영문·숫자·_·- 로 40자까지. 예: \"solbox_beta\")")

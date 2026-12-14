@@ -85,4 +85,28 @@ if ($AtStartup) {
     Write-Host "작업 '$taskName' 을 등록했습니다. $user 계정으로 로그온하면 서버가 시작됩니다."
     Write-Host "재부팅 뒤 로그온 없이도 켜지게 하려면 -AtStartup 을 붙여 다시 실행하세요."
 }
-Write-Host "지금 바로 시작하려면: Start-ScheduledTask -TaskName $taskName"
+
+# 자동 시작은 작업 스케줄러 한 곳으로 (2026-12-14). 시작 폴더에도 솔박스를 켜는 바로가기가 있으면 두 번 띄우려 한다
+# (run_server.ps1 이 두 번째를 막지만, 먼저 뜬 쪽이 관리자 권한이면 끌 수 없다). 지우는 것은 사람이 한다: 여기서는 알리기만.
+$found = @()
+foreach ($folder in @([Environment]::GetFolderPath("Startup"), [Environment]::GetFolderPath("CommonStartup"))) {
+    if (-not $folder -or -not (Test-Path $folder)) { continue }
+    foreach ($item in (Get-ChildItem -Path $folder -File -ErrorAction SilentlyContinue)) {
+        $text = ""
+        if ($item.Extension -eq ".lnk") {
+            try {
+                $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($item.FullName)
+                $text = "$($lnk.TargetPath) $($lnk.Arguments)"
+            } catch { }
+        } elseif ($item.Extension -in @(".bat", ".cmd", ".ps1", ".vbs")) {
+            $text = Get-Content -Path $item.FullName -Raw -ErrorAction SilentlyContinue
+        }
+        if ($text -match 'run_server|solbox|SolutionBox') { $found += $item.FullName }
+    }
+}
+if ($found.Count -gt 0) {
+    Write-Host ""
+    Write-Host "시작 폴더에 솔박스를 켜는 항목이 있어요. 작업 스케줄러와 겹치니 아래 파일을 직접 지워 주세요 (이 스크립트는 지우지 않아요):" -ForegroundColor Yellow
+    foreach ($f in $found) { Write-Host "  $f" -ForegroundColor Yellow }
+}
+Write-Host "지금 바로 시작하려면: powershell -ExecutionPolicy Bypass -File .\scripts\server_control.ps1 -Action Start"
