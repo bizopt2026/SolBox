@@ -232,9 +232,9 @@ def test_autostart_points_out_startup_folder_items_without_deleting():
     assert "Remove-Item" not in startup_part  # 지우는 것은 사람이 한다
 
 
-def test_windows_ci_runs_script_smoke_test():
-    wf = (ROOT.parent / ".github" / "workflows" / "solbox-tests.yml").read_text(encoding="utf-8")
-    assert "windows-latest" in wf and "tests\\windows\\scripts_smoke.ps1" in wf
+def test_windows_script_smoke_test_is_saved_with_bom():
+    # 회사 PC 는 solbox/ 만 받으므로(sparse-checkout) 저장소 밖 워크플로 파일은 읽지 않는다.
+    # Windows 실행은 Actions 의 scripts-windows 작업이 이 파일을 돌려 확인한다.
     assert (ROOT / "tests" / "windows" / "scripts_smoke.ps1").read_bytes().startswith(b"\xef\xbb\xbf")
 
 
