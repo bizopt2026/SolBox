@@ -13,6 +13,7 @@
   - 대상별 규칙: `records.py`(활동 기록·자료 저장 공용)·`activity_rows.py`·`follow_ups.py`, `needs.py` 고객 니즈, `opportunities.py` 영업기회·BM 조건·`opportunity_ai.py`·`pipeline_stats.py`·`money.py`, `bm_plan.py` 사업 모델·신규 사업, `business_types.py`, `solution_fields.py`, `proposals.py` 제안 건, `contacts.py`·`contact_history.py`·`contact_suggestions.py` 담당자, `aliases.py`·`same_company.py`·`merge.py`·`duplicates.py`, `workspaces.py` 사업 방향·과제 공간, `alignment.py` 정렬 점검, `cowork.py`·`cowork_items.py` AI 대화, `ai_inbox.py` AI 제안함, `thingz.py` 메모함(띵즈 할 일 받기), `reports.py`·`report_periods.py`·`report_files.py` 업무 보고.
   - 올리기 `intake.py`·`extract.py`·`transcribe.py`·`cardfile.py`·`cardplan.py`. 제안서 PPT `deck.py`(뼈대)·`deck_layouts.py`(장 모양 7종)·`deck_art.py`(표지 그림)·`deck_icons.py`·`deck_gates.py`(품질 검사)·`pptx_template.py`·`pdf_export.py`·`outline_export.py`.
   - 바깥 자료·예약: `research.py`, `g2b.py` 조달청 API, `bids.py` 입찰 공고(업체 정보 `bid_corps` 30일 보관), `bid_plans.py` 발주계획(`/bid-plans`), `dept_opps.py`·`dept_opp_stats.py` 본부 영업기회 엑셀·대시보드, `dept_inbox.py` 받는 폴더(`dept_inbox_dir`) 자동 가져오기(SAP 받기는 `scripts/sap_sync.ps1`·`sap_download.vbs` Windows 작업), `scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py`.
+  - 로컬 MCP: `mcp_server.py`(stdio 서버·도구 등록)·`mcp_tools.py`(조회·쓰기 도구 몸통). 아래 "MCP (로컬 전용)".
   - `ai/`: `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py`.
 - `tests/` pytest (가짜 CLI `tests/fake_claude.py`), `scripts/` Windows 스크립트(PowerShell·VBS)와 개발용 그림 Node 스크립트(`render_*.js`), `docs/` 문서
 - 운영 데이터는 `data_dir` (기본 `solbox/data`, 커밋하지 않는다, `config.toml` 로 바꿀 수 있다): `app.db`, `uploads/`, `knowledge/`, `decks/`, `reports/`, `logs/`, `research_work/`, `cowork_web_work/`, `intake_work/`, `dept_inbox/`(받는 폴더 기본값), `models/`(받아쓰기 모델, 백업하지 않음)
@@ -58,6 +59,38 @@
 - BM·영업기회: BM 은 사업 모델이고 고객에 묶이지 않으며, 특정 고객별로 나뉘는 것은 프로젝트다. 흐름은 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트. 행위 조건(같은 고객의 아직 묶이지 않은 니즈만 묶기, 수주일 때 한 번만 프로젝트로 전환·같은 고객의 기존 프로젝트 잇기, 영업기회·프로젝트·BM·고객 삭제 규칙)은 `app/opportunities.py` 한 곳에 있고 라우터·템플릿이 그것만 부른다. 단계 목록·배지 클래스·화면 안내 글은 `ontology.py`(`OPPORTUNITY_*`). `customer_needs.opportunity_id` 는 제약 없는 번호 열이라 지울 때 응용 코드가 비운다 (영업기회·`proposals.opportunity_id`·`businesses.bm_id` 는 `migrate.py` 가 옛 DB 에 더한다). AI 정리·올리기는 영업기회·BM 을 제안하거나 만들지 않는다 (활동 기록 화면에서 직접 고른다). 제안 후보의 집합은 그대로이고 순서만 영업기회의 검토 솔루션 → 그 BM(영업기회가 없으면 프로젝트의 BM)의 솔루션 → 나머지다 (`proposals.priority_groups`).
 - 연결 따라가기: `ontology.related(db, 대상, viewer=…)` 와 `ontology.path_query(db, 시작, ["R1", "R14", …])`(엔진은 `app/relations.py`)가 정의만 보고 관계를 따라간다. 모든 상세 화면의 "연결된 것"(`templates/_related.html`, 라우터는 `relations.related_for_page`)과 지식 사본의 "## 연결"이 같은 조회를 쓴다. **새 대상 유형·관계를 더하는 법**: ① `ontology.py` 에 유형(`_TYPE_LIST`)과 관계(`RELATIONS`: 저장 위치 `physical` 을 정확히)를 정의하고, ② `VIEW_LABELS` 에 양방향 보는 이름을 적고, ③ JSON·글에 든 관계면 `RESOLVERS` 에 양방향 해석기를 등록하고(따라가지 않을 관계는 `UNTRAVERSED` 에 이유), ④ 건너서 얻는 관계는 `DERIVED` 에 경로로 정의한다. 그러면 따라가기·상세 화면·사본이 따라온다. 화면이 이미 속성 줄·특수 구역으로 보이는 그룹은 `RELATED_EXCLUDE`, 목록의 `?customer_id=` 걸러 보기와 "모두 보기"는 `LIST_FILTERS`. 빠뜨리면 `tests/test_related.py` 가 깨진다 (레지스트리 전체를 돌며 양방향 따라가기·보는 이름·따라가서 얻는 관계의 방향을 검사). 화면마다 손으로 조인하지 않는다. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 (`origin.can_open_intake`). 사본의 "## 연결" 중 따라가서 얻는 구역은 조금 늦을 수 있고 `rebuild-knowledge` 가 맞춘다.
 - 사본 형식(줄·폴더·제목)이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올린다(번호마다 바뀐 것은 정의 옆 주석). 시작할 때 표시(`app_settings.knowledge_format`)와 다르거나 옛 폴더가 남아 있으면 사본을 한 번 다시 만든다.
+
+## MCP (로컬 전용, 회사 PC 의 Claude Code 용)
+회사 PC 의 Claude Code 가 사내망 안에서 솔박스 데이터를 조회하고(켜 두면) 간단히 고치는 MCP 서버. `python -m app.mcp_server`, 설치 `pip install -e ".[mcp]"`(공식 `mcp` 2.x, 웹 서버는 없어도 돈다).
+- **stdio 만** 쓴다(Claude Code 가 자식 프로세스로 띄움). 포트·외부 주소를 열지 않는다. sse·streamable-http 를 더하지 않는다 (`tests/test_mcp.py` 가 본다).
+- 실행 계정 `SOLBOX_MCP_USER=<솔박스 아이디>`(필수, 비활성이면 거절): 그 사람의 **팀 보기 범위**로 보고, 고친 사람으로 남는다. 설정은 `SOLBOX_CONFIG` → 지금 폴더 `config.toml` → 솔박스 폴더 `config.toml`. DB 를 만들거나 마이그레이션하지 않는다 (웹 서버가 한다).
+- 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
+- 결과는 짧은 한국어 글, 목록 기본 20건(최대 100), 넘치면 "외 N건". 기록마다 `[종류 #번호]` 와 웹 주소.
+
+| 도구 | 하는 일 |
+|---|---|
+| `list_records(kind, query="", limit=20)` | 목록(최근 고친 순, 입찰 공고는 처음 본 순). kind: 솔루션·고객니즈·사업모델·입찰공고·영업기회(TF)·본부영업기회·파트너. query 는 이름·내용·메모 같은 글 칸 |
+| `search(query)` | 웹 전체 검색(`app/search.py`) 그대로. 입찰 공고·본부 영업기회는 `list_records` 의 query |
+| `get_record(kind, id)` | 한 건의 주요 칸 + 연결된 것(`ontology.related`) + 웹 주소 |
+| `recent_changes(days=7, kind="", limit=20)` | 기간 안에 새로 생기거나(새로) 바뀐(고침) 기록 |
+| `bids_closing(days=3, limit=20)` | 지금부터 N일 안에 마감하는 입찰 공고, 마감 순, 내 별표 ★ |
+| `today_summary()` | 지난 24시간 새 입찰 공고 + 지난 24시간에 바뀐 영업기회(단계 이동) + 3일 안 마감 공고 |
+| `set_solution_stage(solution_id, stage)` | 쓰기: 발굴 단계 (이름이나 코드) |
+| `set_opportunity_stage(opportunity_id, stage, reason="", note="")` | 쓰기: TF 영업기회 단계. 수주·실패는 사유 필수 |
+| `set_opportunity_next_step(opportunity_id, next_step, due="")` | 쓰기: 다음 할 일·기한(YYYY-MM-DD) |
+| `set_need_status(need_id, status)` | 쓰기: 고객니즈 상태(새 니즈·검토 중·보류·해결됨). 영업기회에 묶인 니즈는 거절 |
+| `set_bid_mark(notice_id, starred=None, memo=None)` | 쓰기: 입찰 공고의 내 별표·메모 |
+
+회사 PC 등록 (솔박스 서버 PC, PowerShell, 처음 한 번 `cd C:\bizopt2026\solbox; python -m pip install -e ".[mcp]"`):
+```powershell
+# 조회만
+claude mcp add solbox --scope user -e SOLBOX_MCP_USER=<솔박스 아이디> -e SOLBOX_CONFIG=C:\bizopt2026\solbox\config.toml -- python -m app.mcp_server
+# 쓰기까지 켤 때 (먼저 claude mcp remove solbox --scope user)
+claude mcp add solbox --scope user -e SOLBOX_MCP_USER=<솔박스 아이디> -e SOLBOX_CONFIG=C:\bizopt2026\solbox\config.toml -e SOLBOX_MCP_WRITE=1 -- python -m app.mcp_server
+```
+서버 이름 `solbox` 를 `-e` 앞에 둔다(`-e` 는 뒤 글자를 여러 개 받는다). `python` 이 솔박스를 설치한 파이썬이 아니면 `where python` 으로 찾은 전체 경로를 쓴다. 확인: `claude mcp list`(solbox ✓ Connected), Claude Code 안에서 `/mcp`.
+
+사용 예시 (Claude Code 에 말로): "솔박스 오늘 요약 보여 줘" → `today_summary` · "이번 주 마감하는 입찰 공고" → `bids_closing(days=7)` · "솔박스에서 '검침' 찾아 줘" → `search` · "영업기회 12번 자세히" → `get_record("영업기회", 12)` · "지난 3일 동안 바뀐 고객니즈" → `recent_changes(3, "고객니즈")` · (쓰기 켬) "영업기회 12번을 수주로, 사유는 가격 경쟁력" → `set_opportunity_stage(12, "수주", "가격 경쟁력")` · "솔루션 5번을 박스 등록으로" → `set_solution_stage(5, "박스 등록")`.
 
 ## 꼭 지킬 규칙
 - 고치기 폼은 **고침 표시(revision stamp)** 를 가진다 (`app/guards.py`): 숨은 칸 `_rev` = 기록의 신원(표·번호·`created_at`) + 마지막 변경(`updated_at`; 제안 건은 대상 폼 값, 사용자는 값)의 뜻 없는 해시. 템플릿은 `rev_fields(기록, conflict, 상세 주소)`(폼 맨 위, 숨은 칸 + 충돌 알림 + "그래도 내 내용으로 저장" 은 다른 곳에서 바뀐 경우만), 라우터는 `rev: Rev = Depends(rev_form)` 와 `guards.check_rev(기록, rev)` → 충돌이면 저장하지 않고 쓴 값 그대로 `409` 로 다시 그린다("신원" 불일치는 강제 저장 없음, 표시가 없는 옛 화면·API 는 받아 준다). **모든 쓰기는 `updated_at` 을 올려야 한다**: ORM 변경은 `guards` 의 flush 처리기가 한곳에서 올리고(연결 표·후속 조치/니즈 줄 → 활동 기록, 같은 회사 연결 → 고객 포함) `updated_by_id` 도 채운다(요청 세션 `db.info["user_id"]`, `require_user` 가 단다). 코어 `UPDATE` 는 열의 `onupdate` 가 올리고, 값이 그대로인 연결만 바뀐 곳은 `guards.touch`. 새 고치기 폼을 더하면 이 셋(숨은 칸·`check_rev`·시험)을 함께 더한다. 지운 번호는 `app/idmarks.py` 가 다시 쓰지 않게 한다: 표마다 쓴 가장 큰 번호를 `id_marks` 에 두고, ORM 으로 새 줄을 넣을 때(`before_flush`, 정수 기본키 한 열이고 AUTOINCREMENT 가 없는 모든 표) 번호를 `max(표시, MAX(id)) + 1` 로 쓰기 잠금 안에서 정한다(시작할 때 `ensure_marks` 가 표시를 만든다; 장치 이전에 지운 번호는 고침 표시가 막는다). 코어 INSERT 는 쓰지 않는다(`migrate.copy_activity_json` 만 예외, 그 뒤 `ensure_marks`). 새 코어 INSERT 가 필요하면 `idmarks.reserve_ids` 를 쓴다. 새 표는 `sqlite_autoincrement` 를 따로 선언하지 않아도 이 장치가 덮는다.
