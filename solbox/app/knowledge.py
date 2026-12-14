@@ -80,7 +80,7 @@ class KnowledgeMirror:
             return rel_path("workspace_file", owner=owner, owner_id=owner_id, id=obj.id, name=safe_name(obj.original_name))
         if isinstance(obj, ResearchReport):
             day = (obj.created_at or datetime.now()).date().isoformat()
-            return rel_path("research_report", day=day, tag=obj.area if obj.kind == "area" else "suggest", id=obj.id)
+            return rel_path("research_report", day=day, tag=obj.area if obj.kind == "area" else obj.kind, id=obj.id)  # suggest / question
         try:
             return rel_path(ontology.type_of(obj), id=obj.id)
         except (TypeError, KeyError):
@@ -485,6 +485,8 @@ class KnowledgeMirror:
         return out + _section(P("activity", "raw_text"), a.raw_text)
 
     def _report(self, r: ResearchReport) -> list[str]:
+        if r.kind == "question":
+            return self._question_report(r)
         is_area = r.kind == "area"
         out = [f"# {r.title or ('리서치 보고서' if is_area else '발굴 방향 제안')}", ""]
         out += _lines(
@@ -514,6 +516,36 @@ class KnowledgeMirror:
                     _item("대상 솔루션 id", ", ".join(str(i) for i in sug.get("solution_ids", []))),
                     _item(ontology.term("source"), ", ".join(sug.get("sources", []))),
                 )
+        return out + _section("시사점", "\n".join(f"- {_inline(i)}" for i in r.insights or []))
+
+
+    def _question_report(self, r: ResearchReport) -> list[str]:
+        """질문 리서치: 의뢰(주제·질문·기한)와 질문별 답(결론·출처·확인 못 한 점)."""
+        req = r.request or {}
+        out = [f"# {_inline(r.title) or '질문 리서치'}", ""]
+        out += _lines(
+            _item("종류", ontology.REPORT_KINDS["question"]),
+            _item("주제", req.get("topic")),
+            _item("기한", req.get("due")),
+            _item("작성일", r.created_at.date().isoformat() if r.created_at else ""),
+        )
+        out += ["", "## 질문별 답"]
+        for i, a in enumerate(r.answers or [], start=1):
+            if not isinstance(a, dict):
+                continue
+            out += ["", f"### 질문 {i}. {_inline(a.get('question'))}"]
+            if str(a.get("answer") or "").strip():
+                out += [""] + _quote(a["answer"])
+            links = [
+                f"- [{_inline(s.get('title')) or _inline(s.get('url'))}]({s.get('url', '')})"
+                + (f" ({_inline(s.get('date'))})" if s.get("date") else "")
+                + ("" if s.get("opened", True) else " (검색 결과 링크, 본문 미확인)")
+                for s in a.get("sources") or [] if isinstance(s, dict)
+            ]
+            out += ([""] + links) if links else ["", f"- {checks.NO_LINK_NOTE}"]
+            unverified = [f"- {_inline(u)}" for u in a.get("unverified") or [] if str(u).strip()]
+            if unverified:
+                out += ["", "확인하지 못한 점:", *unverified]
         return out + _section("시사점", "\n".join(f"- {_inline(i)}" for i in r.insights or []))
 
 

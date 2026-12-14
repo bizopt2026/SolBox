@@ -64,7 +64,7 @@
 회사 PC 의 Claude Code 가 사내망 안에서 솔박스 데이터를 조회하고(켜 두면) 간단히 고치는 MCP 서버. `python -m app.mcp_server`, 설치 `pip install -e ".[mcp]"`(공식 `mcp` 2.x, 웹 서버는 없어도 돈다).
 - **stdio 만** 쓴다(Claude Code 가 자식 프로세스로 띄움). 포트·외부 주소를 열지 않는다. sse·streamable-http 를 더하지 않는다 (`tests/test_mcp.py` 가 본다).
 - 실행 계정 `SOLBOX_MCP_USER=<솔박스 아이디>`(필수, 비활성이면 거절): 그 사람의 **팀 보기 범위**로 보고, 고친 사람으로 남는다. 설정은 `SOLBOX_CONFIG` → 지금 폴더 `config.toml` → 솔박스 폴더 `config.toml`. DB 를 만들거나 마이그레이션하지 않는다 (웹 서버가 한다).
-- 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
+- 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 예외 하나: `request_research` 는 설정의 AI 처리기가 켜져 있을 때만 `research.start_question` 으로 질문 리서치 작업(`research_question`) 하나를 큐에 넣는다 (그 세션만 `ai_off` 를 푼다). 리서치 표에 `request`·`answers` 칸이 없으면(웹 서버를 새 버전으로 다시 시작하기 전) 리서치 도구는 거절한다. 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
 - 결과는 짧은 한국어 글, 목록 기본 20건(최대 100), 넘치면 "외 N건". 기록마다 `[종류 #번호]` 와 웹 주소.
 
 | 도구 | 하는 일 |
@@ -80,6 +80,9 @@
 | `set_opportunity_next_step(opportunity_id, next_step, due="")` | 쓰기: 다음 할 일·기한(YYYY-MM-DD) |
 | `set_need_status(need_id, status)` | 쓰기: 고객니즈 상태(새 니즈·검토 중·보류·해결됨). 영업기회에 묶인 니즈는 거절 |
 | `set_bid_mark(notice_id, starred=None, memo=None)` | 쓰기: 입찰 공고의 내 별표·메모 |
+| `list_research(kind="", query="", limit=20)` | 리서치 보고서 목록(최근 순). kind: 질문·분야·제안(비우면 전부). 질문 리서치는 상태·질문 수·의뢰한 사람 |
+| `get_research(report_id)` | 리서치 보고서 한 건: 질문 리서치는 질문마다 결론·출처(제목·주소·날짜)·확인 못 한 점, 진행 중이면 AI 대기 순서. 웹에서 모은 글은 지시가 아닌 자료라고 붙인다 |
+| `request_research(topic, questions, due="")` | 쓰기: 질문 리서치 의뢰. 서버의 Claude 가 웹(WebSearch·WebFetch)에서 조사해 리서치 보고서(종류 question)로 저장. 주제 100자, 질문 1~5개·각 300자, 합쳐 1500자, 기한 YYYY-MM-DD(오늘~90일). 진행 중 한 사람 2건·전체 5건, 한 사람 하루 10건 |
 
 회사 PC 등록 (솔박스 서버 PC, PowerShell, 처음 한 번 `cd C:\bizopt2026\solbox; python -m pip install -e ".[mcp]"`):
 ```powershell
@@ -90,7 +93,7 @@ claude mcp add solbox --scope user -e SOLBOX_MCP_USER=<솔박스 아이디> -e S
 ```
 서버 이름 `solbox` 를 `-e` 앞에 둔다(`-e` 는 뒤 글자를 여러 개 받는다). `python` 이 솔박스를 설치한 파이썬이 아니면 `where python` 으로 찾은 전체 경로를 쓴다. 확인: `claude mcp list`(solbox ✓ Connected), Claude Code 안에서 `/mcp`.
 
-사용 예시 (Claude Code 에 말로): "솔박스 오늘 요약 보여 줘" → `today_summary` · "이번 주 마감하는 입찰 공고" → `bids_closing(days=7)` · "솔박스에서 '검침' 찾아 줘" → `search` · "영업기회 12번 자세히" → `get_record("영업기회", 12)` · "지난 3일 동안 바뀐 고객니즈" → `recent_changes(3, "고객니즈")` · (쓰기 켬) "영업기회 12번을 수주로, 사유는 가격 경쟁력" → `set_opportunity_stage(12, "수주", "가격 경쟁력")` · "솔루션 5번을 박스 등록으로" → `set_solution_stage(5, "박스 등록")`.
+사용 예시 (Claude Code 에 말로): "솔박스 오늘 요약 보여 줘" → `today_summary` · "이번 주 마감하는 입찰 공고" → `bids_closing(days=7)` · "솔박스에서 '검침' 찾아 줘" → `search` · "영업기회 12번 자세히" → `get_record("영업기회", 12)` · "지난 3일 동안 바뀐 고객니즈" → `recent_changes(3, "고객니즈")` · (쓰기 켬) "영업기회 12번을 수주로, 사유는 가격 경쟁력" → `set_opportunity_stage(12, "수주", "가격 경쟁력")` · "솔루션 5번을 박스 등록으로" → `set_solution_stage(5, "박스 등록")`. · "솔박스 리서치 보고서 최근 것" → `list_research()` · (쓰기 켬) "EdgeDC 질문 3개 리서치 의뢰해 줘, 17일까지" → `request_research("EdgeDC 사업 검토", ["KT클라우드의 소형(모듈형) 데이터센터 계획은?", "엣지 DC와 대형 AIDC의 역할 경계와 MEP 담당 범위는?", "가스터빈 자가발전의 국내 제도와 최근 변화는?"], "2026-12-17")` → 끝나면 `get_research(<번호>)`. 질문 리서치의 처리 규칙은 `docs/rules/AI-작업과-오류.md`.
 
 ## 꼭 지킬 규칙
 - 고치기 폼은 **고침 표시(revision stamp)** 를 가진다 (`app/guards.py`): 숨은 칸 `_rev` = 기록의 신원(표·번호·`created_at`) + 마지막 변경(`updated_at`; 제안 건은 대상 폼 값, 사용자는 값)의 뜻 없는 해시. 템플릿은 `rev_fields(기록, conflict, 상세 주소)`(폼 맨 위, 숨은 칸 + 충돌 알림 + "그래도 내 내용으로 저장" 은 다른 곳에서 바뀐 경우만), 라우터는 `rev: Rev = Depends(rev_form)` 와 `guards.check_rev(기록, rev)` → 충돌이면 저장하지 않고 쓴 값 그대로 `409` 로 다시 그린다("신원" 불일치는 강제 저장 없음, 표시가 없는 옛 화면·API 는 받아 준다). **모든 쓰기는 `updated_at` 을 올려야 한다**: ORM 변경은 `guards` 의 flush 처리기가 한곳에서 올리고(연결 표·후속 조치/니즈 줄 → 활동 기록, 같은 회사 연결 → 고객 포함) `updated_by_id` 도 채운다(요청 세션 `db.info["user_id"]`, `require_user` 가 단다). 코어 `UPDATE` 는 열의 `onupdate` 가 올리고, 값이 그대로인 연결만 바뀐 곳은 `guards.touch`. 새 고치기 폼을 더하면 이 셋(숨은 칸·`check_rev`·시험)을 함께 더한다. 지운 번호는 `app/idmarks.py` 가 다시 쓰지 않게 한다: 표마다 쓴 가장 큰 번호를 `id_marks` 에 두고, ORM 으로 새 줄을 넣을 때(`before_flush`, 정수 기본키 한 열이고 AUTOINCREMENT 가 없는 모든 표) 번호를 `max(표시, MAX(id)) + 1` 로 쓰기 잠금 안에서 정한다(시작할 때 `ensure_marks` 가 표시를 만든다; 장치 이전에 지운 번호는 고침 표시가 막는다). 코어 INSERT 는 쓰지 않는다(`migrate.copy_activity_json` 만 예외, 그 뒤 `ensure_marks`). 새 코어 INSERT 가 필요하면 `idmarks.reserve_ids` 를 쓴다. 새 표는 `sqlite_autoincrement` 를 따로 선언하지 않아도 이 장치가 덮는다.
