@@ -21,7 +21,7 @@ from app import contacts as ct
 from app import ontology
 from app.ai.tasks import normalize_name
 from app.duplicates import FREE_MAIL_DOMAINS, MIN_INSIDE, hangul_forms
-from app.mcp_tools import MAX_LIMIT, SolboxTools, ToolProblem, clamp
+from app.mcp_tools import MAX_LIMIT, SolboxTools, ToolProblem, clamp, mask_email, mask_phone, redact
 from app.models import Activity, Contact, Customer, Partner
 
 FIND_LIMIT = 5  # 찾기 결과의 사람·회사 건수
@@ -29,6 +29,8 @@ HISTORY_PER_TARGET = 5  # 찾기 결과에 붙이는 활동 기록 건수 (대�
 HISTORY_LIMIT = 10  # contact_history 기본 건수
 MIN_PHONE_DIGITS = 7  # 전화 끝자리 비교에 쓰는 최소 숫자 수
 SUMMARY_CHARS = 120
+SIMILAR_NEXT = ("같은 회사면 add_contact 로 그 회사에 담당자를 더해 주세요. 다른 회사·다른 사람이 맞다고 사용자가 확인하면 "
+                "MCP 로는 더 하지 않고, 사용자가 솔박스 웹 화면에서 직접 등록해요.")
 
 COMPANY_KINDS = {"customer": ("고객", "customer", "customers"), "partner": ("파트너", "파트너사", "partner", "partners")}
 HISTORY_KINDS = {**COMPANY_KINDS, "contact": ("담당자", "사람", "contact", "contacts")}
@@ -145,21 +147,7 @@ def classify_text(company: str, email: str = "") -> str:
     return f"등록 구분 제안: 고객 ({why})" if kind == SUGGEST_CUSTOMER else f"등록 구분: 사용자에게 물어보세요 ({why})"
 
 
-# ---------- 가려 보이기 ----------
-
-def mask_phone(text: str) -> str:
-    d = ct.digits(text)
-    if not d:
-        return ""
-    return f"{d[:3]}-****-{d[-4:]}" if len(d) >= 8 else "****"
-
-
-def mask_email(text: str) -> str:
-    found = ct.EMAIL_RE.findall(text or "")
-    if not found:
-        return ""
-    local, domain = found[0].rsplit("@", 1)
-    return f"{local[:1]}***@{domain.lower()}"
+# ---------- 가려 보이기: mask_phone·mask_email·redact 는 app/mcp_tools 에 (get_record 도 같이 쓴다) ----------
 
 
 # ---------- 견주기 ----------
@@ -248,9 +236,10 @@ def _first_line(text: str) -> str:
 def activity_line(a: Activity) -> str:
     """언제 · 종류 · 제목 — 무엇을(정리본 첫 줄, 없으면 원문 첫 줄)."""
     when = a.date.isoformat() if a.date else "날짜 없음"
-    what = _first_line(a.summary_md) or _first_line(a.raw_text)
-    head = " · ".join(x for x in (when, ontology.ACTIVITY_KINDS.get(a.kind, a.kind), (a.title or "").strip()) if x)
-    return f"- {head}" + (f" — {what}" if what and what != (a.title or "").strip() else "") + f" ({_url('activity', a.id)})"
+    what = _first_line(redact(a.summary_md)) or _first_line(redact(a.raw_text))  # 자르기 전에 가린다 (잘린 번호가 남지 않게)
+    title = redact((a.title or "").strip())
+    head = " · ".join(x for x in (when, ontology.ACTIVITY_KINDS.get(a.kind, a.kind), title) if x)
+    return f"- {head}" + (f" — {what}" if what and what != title else "") + f" ({_url('activity', a.id)})"
 
 
 def _activities(db: Session, cond, limit: int) -> tuple[list[Activity], int]:
@@ -384,12 +373,11 @@ class PeopleTools:
     # ---- 쓰기 (SOLBOX_MCP_WRITE=1, 사용자가 확인한 뒤에만) ----
 
     def register_company(self, kind: str, name: str, industry: str = "", memo: str = "", aliases: str = "",
-                         contact_name: str = "", contact_title: str = "", phone: str = "", office_phone: str = "", email: str = "",
-                         force: bool = False) -> str:
+                         contact_name: str = "", contact_title: str = "", phone: str = "", office_phone: str = "", email: str = "") -> str:
         return self.tools._writing(lambda: self._register(kind, name, industry, memo, aliases, contact_name, contact_title,
-                                                          phone, office_phone, email, force))
+                                                          phone, office_phone, email))
 
-    def _register(self, kind, name, industry, memo, aliases, contact_name, contact_title, phone, office_phone, email, force) -> str:
+    def _register(self, kind, name, industry, memo, aliases, contact_name, contact_title, phone, office_phone, email) -> str:
         code = _kind(kind, COMPANY_KINDS)
         model = MODELS[code]
         name = " ".join((name or "").split())
@@ -402,14 +390,14 @@ class PeopleTools:
             cleaned, alias_error = alias_lib.validate(db, model, name, aliases or "")
             if alias_error:
                 raise ToolProblem(alias_error)
-            if not force:
-                same, _similar, companies = self._match(db, person["name"], name, " ".join((person["phone"], person["office_phone"])), person["email"])
-                if companies or same:
-                    out = ["등록하지 않았어요: 솔박스에 같거나 비슷한 기록이 있어요. 사용자에게 보여 주고 확인해 주세요."]
-                    out += [f"- {_ref(_company_code(o), o)} — {', '.join(s)} ({_url(_company_code(o), o.id)})" for o, s in companies[:FIND_LIMIT]]
-                    out += [f"- 같은 연락처의 사람: {_person_line(c)}" for c in same[:FIND_LIMIT]]
-                    out.append("같은 회사면 add_contact 로 그 회사에 담당자를 더하고, 다른 회사라고 사용자가 확인하면 force=true 로 다시 부르세요.")
-                    return "\n".join(out)
+            # 비슷한 기록이 있으면 언제나 멈춘다 (건너뛰는 길은 없다: 다른 회사가 맞으면 사람이 웹 화면에서 등록한다)
+            same, _similar, companies = self._match(db, person["name"], name, " ".join((person["phone"], person["office_phone"])), person["email"])
+            if companies or same:
+                out = ["등록하지 않았어요: 솔박스에 같거나 비슷한 기록이 있어요. 사용자에게 보여 주고 확인해 주세요."]
+                out += [f"- {_ref(_company_code(o), o)} — {', '.join(s)} ({_url(_company_code(o), o.id)})" for o, s in companies[:FIND_LIMIT]]
+                out += [f"- 같은 연락처의 사람: {_person_line(c)}" for c in same[:FIND_LIMIT]]
+                out.append(SIMILAR_NEXT)
+                return "\n".join(out)
             values = dict(name=name, aliases=cleaned, memo=(memo or "").strip(), created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL)
             if code == "customer":
                 obj = Customer(industry=(industry or "").strip(), **values)
@@ -431,10 +419,10 @@ class PeopleTools:
             return out + "."
 
     def add_contact(self, company_kind: str, company_id: int, name: str, title: str = "", phone: str = "", office_phone: str = "",
-                    email: str = "", note: str = "", force: bool = False) -> str:
-        return self.tools._writing(lambda: self._add_contact(company_kind, company_id, name, title, phone, office_phone, email, note, force))
+                    email: str = "", note: str = "") -> str:
+        return self.tools._writing(lambda: self._add_contact(company_kind, company_id, name, title, phone, office_phone, email, note))
 
-    def _add_contact(self, company_kind, company_id, name, title, phone, office_phone, email, note, force) -> str:
+    def _add_contact(self, company_kind, company_id, name, title, phone, office_phone, email, note) -> str:
         code = _kind(company_kind, COMPANY_KINDS)
         values = ct.clean(dict(name=name, title=title, phone=phone, office_phone=office_phone, email=email, note=note))
         if not values["name"]:
@@ -446,15 +434,13 @@ class PeopleTools:
                 raise ToolProblem(f"{ontology.label(code)} #{company_id}: 찾을 수 없어요.")
             if (same := ct.same_person(company.contacts, values["name"], " ".join((values["phone"], values["office_phone"])), values["email"])) is not None:
                 return f"더하지 않았어요: 이미 이 회사의 담당자예요. {_person_line(same)}"
-            if not force:
-                q_phones, q_emails = _phones(values["phone"]) | _phones(values["office_phone"]), _emails(values["email"])
-                elsewhere = [c for c in db.scalars(select(Contact).where(or_(Contact.customer_id.is_not(None), Contact.partner_id.is_not(None))))
-                             if c.company is not company and ((q_phones and _phone_hit(q_phones, _phones(c.phone) | _phones(c.office_phone)))
-                                                              or (q_emails and q_emails & _emails(c.email)))]
-                if elsewhere:
-                    return "\n".join(["더하지 않았어요: 같은 연락처의 사람이 다른 회사에 있어요 (회사를 옮겼을 수 있어요). 사용자에게 확인해 주세요.",
-                                      *(f"- {_person_line(c)}" for c in elsewhere[:FIND_LIMIT]),
-                                      "그래도 이 회사에 새로 더하라고 하면 force=true 로 다시 부르세요."])
+            q_phones, q_emails = _phones(values["phone"]) | _phones(values["office_phone"]), _emails(values["email"])
+            elsewhere = [c for c in db.scalars(select(Contact).where(or_(Contact.customer_id.is_not(None), Contact.partner_id.is_not(None))))
+                         if c.company is not company and ((q_phones and _phone_hit(q_phones, _phones(c.phone) | _phones(c.office_phone)))
+                                                          or (q_emails and q_emails & _emails(c.email)))]
+            if elsewhere:  # 언제나 멈춘다 (건너뛰는 길은 없다)
+                return "\n".join(["더하지 않았어요: 같은 연락처의 사람이 다른 회사에 있어요 (회사를 옮겼을 수 있어요). 사용자에게 확인해 주세요.",
+                                  *(f"- {_person_line(c)}" for c in elsewhere[:FIND_LIMIT]), SIMILAR_NEXT])
             person = Contact(**values, created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL)
             setattr(person, code, company)
             db.add(person)
@@ -492,19 +478,19 @@ def add_tools(server, tools: SolboxTools, ro) -> None:
     add = ToolAnnotations(**ADD)
 
     def register_company(kind: str, name: str, industry: str = "", memo: str = "", aliases: str = "", contact_name: str = "",
-                         contact_title: str = "", phone: str = "", office_phone: str = "", email: str = "", force: bool = False) -> str:
-        return people.register_company(kind, name, industry, memo, aliases, contact_name, contact_title, phone, office_phone, email, force)
+                         contact_title: str = "", phone: str = "", office_phone: str = "", email: str = "") -> str:
+        return people.register_company(kind, name, industry, memo, aliases, contact_name, contact_title, phone, office_phone, email)
 
     def add_contact(company_kind: str, company_id: int, name: str, title: str = "", phone: str = "", office_phone: str = "",
-                    email: str = "", note: str = "", force: bool = False) -> str:
-        return people.add_contact(company_kind, company_id, name, title, phone, office_phone, email, note, force)
+                    email: str = "", note: str = "") -> str:
+        return people.add_contact(company_kind, company_id, name, title, phone, office_phone, email, note)
 
     server.add_tool(register_company, annotations=add, structured_output=False, description=(
         "새 고객이나 파트너를 등록한다 (명함의 담당자 한 사람을 함께 더할 수 있다). 사용자가 등록 내용과 고객/파트너 구분을 확인한 뒤에만 부른다. "
         "kind: 고객·파트너, name: 회사 이름, industry: 고객은 업종·파트너는 소개, aliases: 다른 이름(한 줄에 하나), "
         "contact_name·contact_title·phone(휴대폰)·office_phone·email: 담당자. 먼저 같거나 비슷한 회사·같은 연락처의 사람을 찾고, 있으면 등록하지 않고 "
-        "그 목록을 돌려준다. 다른 회사라고 사용자가 확인했을 때만 force=true. 지우거나 고치는 도구는 없다."))
+        "그 목록을 돌려준다 (건너뛰는 인자는 없다: 다른 회사가 맞으면 사용자가 웹 화면에서 등록한다). 지우거나 고치는 도구는 없다."))
     server.add_tool(add_contact, annotations=add, structured_output=False, description=(
         "이미 있는 고객·파트너에 담당자 한 사람을 더한다. 사용자가 확인한 뒤에만 부른다. company_kind: 고객·파트너, company_id: [# 번호]. "
-        "같은 회사에 같은 사람(휴대폰·이메일, 둘 다 없으면 이름)이 있으면 더하지 않는다. 같은 연락처의 사람이 다른 회사에 있으면 알리고 멈추며, "
-        "사용자가 확인했을 때만 force=true."))
+        "같은 회사에 같은 사람(휴대폰·이메일, 둘 다 없으면 이름)이 있으면 더하지 않는다. 같은 연락처의 사람이 다른 회사에 있으면 알리고 멈춘다 "
+        "(건너뛰는 인자는 없다: 그래도 더하려면 사용자가 웹 화면에서 한다)."))

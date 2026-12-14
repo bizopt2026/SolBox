@@ -64,7 +64,7 @@
 회사 PC 의 Claude Code 가 사내망 안에서 솔박스 데이터를 조회하고(켜 두면) 간단히 고치는 MCP 서버. `python -m app.mcp_server`, 설치 `pip install -e ".[mcp]"`(공식 `mcp` 2.x, 웹 서버는 없어도 돈다).
 - **stdio 만** 쓴다(Claude Code 가 자식 프로세스로 띄움). 포트·외부 주소를 열지 않는다. sse·streamable-http 를 더하지 않는다 (`tests/test_mcp.py` 가 본다).
 - 실행 계정 `SOLBOX_MCP_USER=<솔박스 아이디>`(필수, 비활성이면 거절): 그 사람의 **팀 보기 범위**로 보고, 고친 사람으로 남는다. 설정은 `SOLBOX_CONFIG` → 지금 폴더 `config.toml` → 솔박스 폴더 `config.toml`. DB 를 만들거나 마이그레이션하지 않는다 (웹 서버가 한다).
-- 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 명함 도구(`app/mcp_people.py`)는 로그를 남기지 않는다 (전화·이메일 값이 로그에 남지 않게, `tests/test_mcp_people.py` 가 본다). 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
+- 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 명함 도구(`app/mcp_people.py`)는 로그를 남기지 않는다 (전화·이메일 값이 로그에 남지 않게, `tests/test_mcp_people.py` 가 본다). 결과 글의 전화·이메일은 `mcp_tools.redact` 로 가린다: 활동 기록 미리보기·제목, `get_record`·`list_records`·`search` 의 메모·연락처·소개 같은 자유 글 칸 (자르기 전에 가린다). DB 오류는 `SolboxTools.run` 이 일반 글(`FAILED`, 오류 종류 이름만)로 바꾸고 오류 글(넣은 값·SQL)은 보이지도 로그에 남기지도 않는다. 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
 - 결과는 짧은 한국어 글, 목록 기본 20건(최대 100), 넘치면 "외 N건". 기록마다 `[종류 #번호]` 와 웹 주소.
 
 | 도구 | 하는 일 |
@@ -82,8 +82,8 @@
 | `set_bid_mark(notice_id, starred=None, memo=None)` | 쓰기: 입찰 공고의 내 별표·메모 |
 | `find_contact(name="", company="", phone="", email="")` | 명함 확인 (`app/mcp_people.py`): 담당자·고객·파트너 찾기(전화 숫자만·끝 7자리, 이메일 소문자, 회사 정규형·다른 이름·KT≈케이티·메일 도메인) + 활동 기록(언제·종류·무엇을). 없으면 등록 구분 제안 `mcp_people.classify`(지자체·공공기관·KT → 고객, 나머지 → 사용자에게 물음). 전화·이메일은 가려서 보인다 |
 | `contact_history(kind, id, limit=10)` | 고객·파트너·담당자 한 건의 활동 기록 최근 순 (팀 보기 범위) |
-| `register_company(kind, name, industry="", memo="", aliases="", contact_name="", …, force=False)` | 쓰기: 새 고객·파트너(+ 담당자 한 사람). 사용자 확인 뒤에만 부른다. 같거나 비슷한 회사·같은 연락처의 사람이 있으면 등록하지 않고 목록을 돌려준다 (`force=true` 는 다른 회사라고 확인했을 때만) |
-| `add_contact(company_kind, company_id, name, …, force=False)` | 쓰기: 있는 고객·파트너에 담당자 한 사람. 같은 사람(`contacts.same_person`)이면 더하지 않고, 같은 연락처의 사람이 다른 회사에 있으면 멈춘다 |
+| `register_company(kind, name, industry="", memo="", aliases="", contact_name="", …)` | 쓰기: 새 고객·파트너(+ 담당자 한 사람). 사용자 확인 뒤에만 부른다. 같거나 비슷한 회사·같은 연락처의 사람이 있으면 **언제나** 등록하지 않고 목록을 돌려준다 (건너뛰는 인자 없음: 다른 회사가 맞으면 사용자가 웹 화면에서 등록) |
+| `add_contact(company_kind, company_id, name, …)` | 쓰기: 있는 고객·파트너에 담당자 한 사람. 같은 사람(`contacts.same_person`)이면 더하지 않고, 같은 연락처의 사람이 다른 회사에 있으면 언제나 멈춘다 (건너뛰는 인자 없음) |
 
 회사 PC 등록 (솔박스 서버 PC, PowerShell, 처음 한 번 `cd C:\bizopt2026\solbox; python -m pip install -e ".[mcp]"`):
 ```powershell

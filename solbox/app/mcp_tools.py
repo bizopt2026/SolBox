@@ -8,16 +8,18 @@
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, or_, select, true
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app import bids as bids_lib
+from app import contacts as ct
 from app import guards, money, ontology, visibility
 from app import needs as needs_lib
 from app import opportunities as opps
@@ -45,7 +47,10 @@ SUMMARY_LIMIT = 10  # 오늘 요약의 구역마다 보여 주는 건수
 CLOSING_DAYS = 3  # 오늘 요약의 "마감 임박" 기준 날수
 WRITE_ENV = "SOLBOX_MCP_WRITE"
 USER_ENV = "SOLBOX_MCP_USER"
+log = logging.getLogger(__name__)
+
 BUSY = "솔박스 DB 가 다른 저장으로 잠시 바빠요. 조금 뒤 다시 해 주세요."
+FAILED = "솔박스가 이 요청을 처리하지 못했어요. 저장된 것은 없어요. 같은 일이 되풀이되면 웹 화면에서 해 주세요."  # 오류 글(넣은 값이 들어 있을 수 있다)은 보이지도 남기지도 않는다
 NOT_FOUND = "찾을 수 없어요 (번호가 틀렸거나 볼 수 없는 기록이에요)."
 WRITE_OFF = f"쓰기 도구가 꺼져 있어요. 회사 PC 에서 MCP 를 등록할 때 {WRITE_ENV}=1 을 주면 켜져요."
 
@@ -120,6 +125,41 @@ def _url(code: str, obj_id: int) -> str:
     return ontology.detail_url(code, obj_id) or ""
 
 
+# ---------- 가려 보이기 (MCP 결과는 대화로 나간다) ----------
+
+def mask_phone(text: str) -> str:
+    """전화번호를 앞자리·끝 4자리만 남기고 가린다: 010-****-5678, 02-****-4567."""
+    d = ct.digits(text)
+    if not d:
+        return ""
+    if len(d) < 8:
+        return "****"
+    head = "02" if d.startswith("02") else d[:3]
+    return f"{head}-****-{d[-4:]}"
+
+
+def mask_email(text: str) -> str:
+    """이메일을 첫 글자와 도메인만 남기고 가린다: h***@kt.com."""
+    found = ct.EMAIL_RE.findall(text or "")
+    if not found:
+        return ""
+    local, domain = found[0].rsplit("@", 1)
+    return f"{local[:1]}***@{domain.lower()}"
+
+
+def redact(text: str | None) -> str:
+    """글 속의 전화번호·이메일을 가린다 (메모·연락처·정리본처럼 자유롭게 쓴 칸). 자르기 전에 부른다."""
+    if not text:
+        return text or ""
+    text = ct.EMAIL_RE.sub(lambda m: mask_email(m.group()), text)
+    return ct.PHONE_RE.sub(lambda m: mask_phone(m.group()), text)
+
+
+def _txt(text: str | None, limit: int = TEXT_MAX) -> str:
+    """상세의 긴 글 칸: 가린 뒤 자른다."""
+    return _short(redact(text), limit)
+
+
 def _join(*parts) -> str:
     return " · ".join(str(p) for p in parts if p not in (None, ""))
 
@@ -153,7 +193,7 @@ def line(code: str, obj, now: datetime | None = None) -> str:
         head, tail = obj.name, _short(obj.description, 60)
     else:  # 검색 결과 같은 다른 유형
         head, tail = getattr(obj, "name", "") or str(obj.id), ""
-    return f"[{label} #{obj.id}] {head}" + (f" — {tail}" if tail else "")
+    return redact(f"[{label} #{obj.id}] {head}" + (f" — {tail}" if tail else ""))
 
 
 def _left(when: datetime, now: datetime) -> str:
@@ -234,7 +274,9 @@ class SolboxTools:
         except OperationalError as e:
             if guards.is_busy_error(e):
                 return f"⚠ {BUSY}"
-            raise
+            return _failed(e)
+        except SQLAlchemyError as e:
+            return _failed(e)
 
     def _visible(self, db: Session, viewer, model, obj_id: int) -> bool:
         if model not in visibility.SCOPED:
@@ -289,14 +331,14 @@ class SolboxTools:
                 raise ToolProblem(f"영문·숫자 검색어는 {search_lib.MIN_CHARS}글자 이상 넣어 주세요.")
             q = res["q"]
             if res["state"] == "none":
-                return f"'{q}' 에 맞는 기록이 없어요. (입찰 공고·본부 영업기회는 list_records 로 찾아 주세요)"
-            out = [f"'{q}' 검색 결과"]
+                return redact(f"'{q}'") + f" 에 맞는 기록이 없어요. (입찰 공고·본부 영업기회는 list_records 로 찾아 주세요)"
+            out = [redact(f"'{q}' 검색 결과")]
             for g in res["groups"]:
                 out.append(f"\n{g['label']} {g['total']}건")
                 for r in g["rows"]:
                     extra = _join(r["note"], r["sub"])
                     hit = f" [맞은 칸: {r['hit']['field']}]" if r.get("hit") else ""
-                    out.append(f"- {r['label']}" + (f" — {extra}" if extra else "") + hit + (f" ({r['url']})" if r["url"] else ""))
+                    out.append(redact(f"- {r['label']}" + (f" — {extra}" if extra else "")) + hit + (f" ({r['url']})" if r["url"] else ""))
                 if g["total"] > len(g["rows"]):
                     out.append(f"  … 외 {g['total'] - len(g['rows'])}건")
             return "\n".join(out)
@@ -557,6 +599,12 @@ def _code(raw: str, choices: dict[str, str], what: str, required: bool = True) -
     raise ToolProblem(f"모르는 {what}예요: {raw!r}. 고를 수 있는 값: " + ", ".join(f"{n}({c})" for c, n in choices.items()))
 
 
+def _failed(e: Exception) -> str:
+    """DB 오류: 오류 글에는 넣은 값(이름·전화·이메일)과 SQL 이 들어 있을 수 있어 종류 이름만 남기고 일반 글로 돌려준다."""
+    log.warning("MCP 도구 DB 오류: %s", type(e).__name__)
+    return f"⚠ {FAILED} (오류 종류: {type(e).__name__})"
+
+
 def _stars(db: Session, user: User, ids: list[int]) -> set[int]:
     if not ids:
         return set()
@@ -593,19 +641,19 @@ def _detail(db: Session, code: str, obj, user: User, now: datetime) -> list[tupl
     """상세의 칸들 (이름, 값). 빈 값은 부르는 쪽이 뺀다."""
     if code == "solution":
         return [("발굴 단계", ontology.STAGES.get(obj.stage, obj.stage)), ("파트너", obj.partner.name if obj.partner else ""),
-                ("분야", obj.field.name if obj.field else ""), ("요약", obj.summary), ("설명", _short(obj.description, TEXT_MAX)),
-                ("활용 방향", _short(obj.usage_direction, TEXT_MAX)), ("태그", obj.tags),
+                ("분야", obj.field.name if obj.field else ""), ("요약", redact(obj.summary)), ("설명", _txt(obj.description)),
+                ("활용 방향", _txt(obj.usage_direction)), ("태그", redact(obj.tags)),
                 ("사업방식", ontology.business_types_text(obj.business_type_codes))]
     if code == "customer_need":
         return [("상태", ontology.NEED_STATUSES.get(needs_lib.effective_status(obj), "")), ("고객", (obj.customer_name or "").strip()),
-                ("내용", _short(obj.content, TEXT_MAX)), ("분야", obj.field.name if obj.field else ""),
-                ("나온 곳", needs_lib.source_label(obj)), ("메모", _short(obj.memo, TEXT_MAX)),
+                ("내용", _txt(obj.content)), ("분야", obj.field.name if obj.field else ""),
+                ("나온 곳", needs_lib.source_label(obj)), ("메모", _txt(obj.memo)),
                 ("묶인 영업기회", f"#{obj.opportunity_id}" if obj.opportunity_id else "")]
     if code == "bm":
         return [("구분", ontology.BM_KINDS.get(obj.kind, "")), ("운영 상태", ontology.BM_OP_STATUSES.get(obj.op_status or "", "")),
                 ("개발 단계", ontology.BM_DEV_STAGES.get(obj.dev_stage or "", "") if obj.kind == ontology.BM_KIND_NEW else ""),
-                ("담당 부서", obj.dept), ("한 줄 설명", obj.summary), ("대상 고객", _short(obj.target_customers, TEXT_MAX)),
-                ("수익 구조", _short(obj.revenue_model, TEXT_MAX)), ("메모", _short(obj.memo, TEXT_MAX))]
+                ("담당 부서", obj.dept), ("한 줄 설명", redact(obj.summary)), ("대상 고객", _txt(obj.target_customers)),
+                ("수익 구조", _txt(obj.revenue_model)), ("메모", _txt(obj.memo))]
     if code == "bid_notice":
         mark = db.scalar(select(BidNoticeMark).where(BidNoticeMark.user_id == user.id, BidNoticeMark.notice_id == obj.id))
         result = obj.result or {}
@@ -614,25 +662,25 @@ def _detail(db: Session, code: str, obj, user: User, now: datetime) -> list[tupl
                 ("마감", _d(obj.closes_at) + (f" ({_left(obj.closes_at, now)})" if obj.closes_at else "")), ("개찰", _d(obj.opens_at)),
                 ("걸린 검색어", obj.keyword), ("정정 공고", "예" if obj.corrected else ""),
                 ("낙찰", _join(result.get("name", ""), bids_lib.eok(result.get("amount"))) if result else ""),
-                ("조달청 주소", obj.url), ("내 별표", "★" if mark and mark.starred else ""), ("내 메모", _short(mark.memo, TEXT_MAX) if mark else "")]
+                ("조달청 주소", obj.url), ("내 별표", "★" if mark and mark.starred else ""), ("내 메모", _txt(mark.memo) if mark else "")]
     if code == "opportunity":
         return [("단계", ontology.OPPORTUNITY_STAGES.get(obj.stage, obj.stage)), ("고객", obj.customer.name if obj.customer else ""),
                 ("사업 모델", obj.bm.name if obj.bm else ""), ("예상 금액", money.format_amount(obj.amount) if obj.amount else ""),
                 ("예상 수주일", _d(obj.expected_close)), ("담당", (obj.owner.name or obj.owner.username) if obj.owner else ""),
-                ("다음 할 일", obj.next_step), ("다음 할 일 기한", _d(obj.next_step_due)),
-                ("수주·실패 사유", opps.close_reason_label(obj)), ("사유 메모", obj.close_note),
-                ("검토 솔루션", ", ".join(s.name for s in obj.solutions)), ("메모", _short(obj.memo, TEXT_MAX)),
+                ("다음 할 일", redact(obj.next_step)), ("다음 할 일 기한", _d(obj.next_step_due)),
+                ("수주·실패 사유", opps.close_reason_label(obj)), ("사유 메모", redact(obj.close_note)),
+                ("검토 솔루션", ", ".join(s.name for s in obj.solutions)), ("메모", _txt(obj.memo)),
                 ("팀", visibility.team_name(db, obj))]
     if code == "dept_opportunity":
         return [("관리코드", obj.code), ("상태", _join(ontology.DEPT_OPP_BUCKETS.get(obj.status_bucket, ""), obj.status_raw)),
-                ("소관부서", obj.dept), ("영업부서", obj.team), ("사업분류", obj.category), ("발주처", obj.client), ("담당자", obj.owner),
+                ("소관부서", obj.dept), ("영업부서", obj.team), ("사업분류", obj.category), ("발주처", obj.client), ("담당자", redact(obj.owner)),
                 ("진행률", f"{obj.progress}%" if obj.progress is not None else ""), ("예상 금액", money.format_amount(obj.amount) if obj.amount else ""),
                 ("수주 금액", money.format_amount(obj.won_amount) if obj.won_amount else ""), ("예상일", _d(obj.expected_date)),
-                ("검토 상태", ontology.DEPT_OPP_REVIEW.get(obj.review_status, "")), ("비고", _short(obj.remark, TEXT_MAX)),
-                ("메모", _short(obj.memo, TEXT_MAX)), ("최근 엑셀에 있음", "예" if obj.active else "아니요")]
+                ("검토 상태", ontology.DEPT_OPP_REVIEW.get(obj.review_status, "")), ("비고", _txt(obj.remark)),
+                ("메모", _txt(obj.memo)), ("최근 엑셀에 있음", "예" if obj.active else "아니요")]
     if code == "partner":
-        return [("다른 이름", ", ".join(x for x in (obj.aliases or "").splitlines() if x.strip())), ("연락처", _short(obj.contact, TEXT_MAX)),
-                ("소개", _short(obj.description, TEXT_MAX)), ("메모", _short(obj.memo, TEXT_MAX)),
+        return [("다른 이름", ", ".join(x for x in (obj.aliases or "").splitlines() if x.strip())), ("연락처", _txt(obj.contact)),
+                ("소개", _txt(obj.description)), ("메모", _txt(obj.memo)),
                 ("같은 회사 고객", obj.customer.name if obj.customer else ""), ("솔루션", ", ".join(s.name for s in obj.solutions[:10]))]
     return []
 

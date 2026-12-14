@@ -8,10 +8,11 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import mcp_people, mcp_server
 from app.mcp_people import PeopleTools, classify, mask_email, mask_phone
-from app.mcp_tools import SolboxTools
+from app.mcp_tools import SolboxTools, redact
 from app.models import Activity, Contact, Customer, Partner, Team, User
 from tests.conftest import make_user
 
@@ -161,6 +162,41 @@ def test_history_and_team_scope(app, db, card_world):
 def test_masks():
     assert mask_phone("010-1234-5678") == "010-****-5678" and mask_phone("") == "" and mask_phone("123") == "****"
     assert mask_email("Hong@KT.com") == "H***@kt.com" and mask_email("없음") == ""
+    assert mask_phone("02-555-1234") == "02-****-1234" and mask_phone("+82 10 1234 5678") == "010-****-5678"
+
+
+def test_redact_free_text():
+    out = redact("홍길동 부장 010-1234-5678, 사무실 02-555-1234, hong.gd@kt.com 로 연락 / 01099990000")
+    assert out == "홍길동 부장 010-****-5678, 사무실 02-****-1234, h***@kt.com 로 연락 / 010-****-0000"
+    assert redact(out) == out and redact(None) == "" and redact("2026-12-14 회의, 3MW") == "2026-12-14 회의, 3MW"
+
+
+def test_activity_preview_masks_contact_values(app, db, kim, card_world):
+    long_head = "가" * 100
+    note = Activity(kind="meeting", date=date(2026, 12, 10), title="KT 후속 010-2222-3333 통화", raw_text="원문",
+                    summary_md=f"- {long_head} 담당 010-4444-5555 메일 secret.person@kt.com 으로 자료", created_by_id=kim.id)
+    note.customers = [card_world["kt"]]
+    db.add(note)
+    db.commit()
+    for out in (people_for(app).contact_history("고객", card_world["kt"].id), people_for(app).find_contact(company="KT")):
+        assert "KT 후속 010-****-3333 통화" in out
+        for value in ("2222-3333", "4444", "secret.person", "010-4444-55"):  # 잘린 끝에 번호 일부가 남지 않는다
+            assert value not in out
+
+
+def test_get_record_and_search_mask_partner_contact(app, db, card_world):
+    hanbit = card_world["hanbit"]
+    hanbit.contact = "대표 김대표 010-8765-4321 / ceo.kim@hanbit.co.kr"
+    hanbit.memo = "회계 담당 02-555-9876"
+    hanbit.description = "ESS 시공, 문의 sales@hanbit.co.kr"
+    db.commit()
+    tools = SolboxTools(app.state.session_factory, app.state.mirror, "kim")
+    out = tools.get_record("파트너", hanbit.id)
+    assert "010-****-4321" in out and "c***@hanbit.co.kr" in out and "02-****-9876" in out and "s***@hanbit.co.kr" in out
+    for value in ("8765", "ceo.kim", "555-9876", "sales@"):
+        assert value not in out
+    for out in (tools.search("한빛"), tools.list_records("파트너")):
+        assert "sales@" not in out and "s***@hanbit.co.kr" in out
 
 
 # ---------- 쓰기 ----------
@@ -195,20 +231,22 @@ def test_register_partner(app, db, card_world):
 def test_register_refuses_near_matches(app, db, card_world):
     people = people_for(app, write=True)
     out = people.register_company("고객", "케이티")
-    assert out.startswith("등록하지 않았어요") and "[고객 #" in out and "force=true" in out
+    assert out.startswith("등록하지 않았어요") and "[고객 #" in out and "웹 화면" in out and "force" not in out
     out = people.register_company("고객", "한빛테크놀로지")  # 이름이 서로 포함 (파트너 쪽도 본다)
     assert out.startswith("등록하지 않았어요") and "[파트너 #" in out
     out = people.register_company("고객", "새회사", contact_name="홍길동", phone="01012345678")  # 같은 연락처의 사람
     assert out.startswith("등록하지 않았어요") and "같은 연락처의 사람" in out
     assert db.scalar(select(func.count()).select_from(Customer)) == 2
-    assert "고객로 등록했어요" in people.register_company("고객", "한빛테크놀로지", force=True)  # 사용자가 다른 회사라고 확인했을 때
+    assert people.register_company("고객", "한빛테크놀로지").startswith("등록하지 않았어요")  # 되풀이해도 늘 멈춘다
+    with pytest.raises(TypeError):  # 건너뛰는 인자는 없다
+        people.register_company("고객", "한빛테크놀로지", force=True)
     assert "회사 이름을 주세요" in people.register_company("고객", "  ")
     assert "담당자 이름" in people.register_company("고객", "또다른회사", phone="010-1111-2222")
     assert "모르는 종류" in people.register_company("솔루션", "또다른회사")
 
 
 def test_register_checks_aliases(app, db, card_world):
-    out = people_for(app, write=True).register_company("파트너", "에이치비", aliases="에이치 비", force=True)
+    out = people_for(app, write=True).register_company("파트너", "에이치비", aliases="에이치 비")
     assert out.startswith("⚠") and "다른 이름" in out
 
 
@@ -220,7 +258,9 @@ def test_add_contact(app, db, card_world):
     assert moved.startswith("더하지 않았어요: 같은 연락처의 사람이 다른 회사에")
     out = people.add_contact("고객", kt_id, "성춘향", title="과장", phone="010-3333-4444")
     assert out.startswith("담당자를 더했어요: [담당자 #") and "[고객 #" in out
-    assert "담당자를 더했어요" in people.add_contact("고객", card_world["suwon"].id, "홍길동", email="hong.gd@kt.com", force=True)
+    assert "웹 화면" in moved and "force" not in moved
+    with pytest.raises(TypeError):
+        people.add_contact("고객", card_world["suwon"].id, "홍길동", email="hong.gd@kt.com", force=True)
     assert "찾을 수 없어요" in people.add_contact("파트너", 9999, "누구")
     assert "담당자 이름을 주세요" in people.add_contact("고객", kt_id, "")
     db.expire_all()
@@ -245,6 +285,30 @@ def test_no_delete_or_core_writes_in_people_tools():
         assert word not in src
 
 
+def test_db_error_is_generic_and_not_logged(app, db, card_world, caplog, monkeypatch):
+    caplog.set_level(logging.DEBUG)
+    people = people_for(app, write=True)
+    params = {"name": "김오류", "phone": "010-6666-7777", "email": "error.person@example.co.kr"}
+
+    def boom(_db, _objs):
+        raise IntegrityError("INSERT INTO contacts (name, phone, email) VALUES (?, ?, ?)", params, Exception("UNIQUE constraint failed: contacts.email"))
+
+    monkeypatch.setattr(people.tools, "_resync", boom)
+    out = people.register_company("고객", "오류시험", contact_name="김오류", phone="010-6666-7777", email="error.person@example.co.kr")
+    assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "IntegrityError" in out
+    for text in (out, caplog.text):
+        for value in ("김오류", "6666", "error.person", "INSERT", "UNIQUE", "contacts.email"):
+            assert value not in text
+    assert "IntegrityError" in caplog.text  # 종류 이름만 남는다
+
+    def locked_other(*_a, **_k):
+        raise OperationalError("SELECT * FROM contacts WHERE email = ?", ("error.person@example.co.kr",), Exception("no such column: x"))
+
+    monkeypatch.setattr(people, "_match", locked_other)
+    out = people.find_contact(email="error.person@example.co.kr")
+    assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "error.person" not in out and "SELECT" not in out
+
+
 # ---------- 서버 ----------
 
 def _names(server) -> set[str]:
@@ -263,3 +327,16 @@ def test_protocol_lists_people_tools_by_switch(app, card_world):
     assert not {"register_company", "add_contact"} & _names(mcp_server.build_server(tools))
     tools.write_enabled = True
     assert {"register_company", "add_contact"} <= _names(mcp_server.build_server(tools))
+
+
+def test_write_tools_have_no_skip_argument(app, card_world):
+    from mcp import Client
+
+    tools = SolboxTools(app.state.session_factory, app.state.mirror, "kim", write_enabled=True)
+
+    async def go():
+        async with Client(mcp_server.build_server(tools)) as client:
+            return {t.name: (getattr(t, "input_schema", None) or getattr(t, "inputSchema", {})).get("properties", {}) for t in (await client.list_tools()).tools}
+
+    props = asyncio.run(go())
+    assert "force" not in props["register_company"] and "force" not in props["add_contact"]
