@@ -75,6 +75,7 @@ def settings(tmp_path):
         claude_cmd=[sys.executable, str(FAKE_CLAUDE)],
         proposal_review=False,  # 구성안 AI 검토(두 번째 호출)는 끈다: 마지막 호출이 구성안 프롬프트라고 보는 기존 시험이 많다. 검토 시험은 켜고 돈다 (test_beta_ai.py)
         proposal_skills=False,  # 작성 지침 고르기(구성안 앞 AI 호출)도 끈다: 첫 호출이 구성안 프롬프트라고 보는 기존 시험이 많다. 지침 시험은 켜고 돈다 (test_proposal_skills.py)
+        knowledge_rebuild_background=False,  # 사본 다시 만들기를 시작 안에서 바로 한다 (뒤 스레드 시험은 test_server_start.py 가 켠다)
     )
 
 

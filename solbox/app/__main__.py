@@ -1,6 +1,9 @@
 import uvicorn
 
-from app import update
+import sys
+import time
+
+from app import startup_checks, update
 from app.config import load_settings
 from app.main import create_app
 
@@ -11,8 +14,14 @@ GRACEFUL_SHUTDOWN_S = 5
 
 def main() -> None:
     s = load_settings()
+    # 로그·DB 파일을 쓸 수 없으면 원인을 쉬운 말로 남기고 끝낸다 (2026-12-14: 로그 없이 꺼지던 일)
+    startup_checks.check_or_exit(s)
+    started = time.monotonic()
+    print("솔박스 시작 준비 중 (DB 확인·이관)…", file=sys.stderr, flush=True)
+    app = create_app(s)
+    print(f"솔박스 준비 끝 ({time.monotonic() - started:.1f}초). 포트 {s.port} 를 열어요. 지식 사본 확인은 뒤에서 해요.", file=sys.stderr, flush=True)
     config = uvicorn.Config(
-        create_app(s),
+        app,
         host=s.host,
         port=s.port,
         ssl_certfile=s.ssl_certfile,

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 from http import HTTPStatus
@@ -440,6 +441,39 @@ def snapshot_loader(templates_dir: Path):
             files[path.relative_to(templates_dir).as_posix()] = path.read_text(encoding="utf-8")
     return DictLoader(files)
 
+def start_knowledge_rebuild(app: FastAPI) -> threading.Thread:
+    """지식 사본 다시 만들기(`rebuild_if_stale`)를 뒤 스레드에서 돌린다: 서버는 기다리지 않고 바로 포트를 연다.
+
+    2026-12-14 회사 PC: 사본 형식이 바뀐 뒤 첫 시작에서 DRM 으로 잠긴 자료를 읽다 멈춰 포트가 열리지 않았다. 이제는 사본을
+    만드는 동안에도 접속되고, 자료 하나는 `extract_timeout_s` 초까지만 기다린다. 서버가 끝나면 다음 항목 앞에서 멈춘다."""
+    stop = threading.Event()
+
+    def work() -> None:
+        try:
+            with app.state.session_factory() as db:
+                rebuild_if_stale(app.state.mirror, db, app.state.settings.uploads_dir, stop=stop,
+                                 extract_timeout_s=app.state.settings.extract_timeout_s)
+        except Exception:  # noqa: BLE001 - 뒤 스레드 밖으로 올리지 않는다 (서버는 그대로)
+            logging.getLogger("app").exception("지식 사본 다시 만들기 스레드가 실패했어요")
+
+    t = threading.Thread(target=work, name="knowledge-rebuild", daemon=True)
+    app.state.knowledge_rebuild_stop = stop
+    app.state.knowledge_rebuild_thread = t
+    t.start()
+    return t
+
+
+def stop_knowledge_rebuild(app: FastAPI, join_timeout: float = 3.0) -> None:
+    """뒤 스레드에 멈춤을 알리고 잠깐 기다린다 (읽기가 멈춘 파일이면 기다리지 않고 넘어간다: daemon 스레드)."""
+    stop = getattr(app.state, "knowledge_rebuild_stop", None)
+    if stop is None:
+        return
+    stop.set()
+    t = getattr(app.state, "knowledge_rebuild_thread", None)
+    if t is not None:
+        t.join(timeout=join_timeout)
+
+
 def create_app(settings: Settings) -> FastAPI:
     for d in (settings.data_dir, settings.uploads_dir, settings.knowledge_dir, settings.decks_dir):
         d.mkdir(parents=True, exist_ok=True)
@@ -458,18 +492,22 @@ def create_app(settings: Settings) -> FastAPI:
         loop = asyncio.get_running_loop()
         previous_loop_handler = _quiet_client_resets(loop)
         with app.state.session_factory() as db:
-            rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
+            if not settings.knowledge_rebuild_background:
+                rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
             fail_stale_running(db)
             recover_runs(db, worker_on=settings.ai_worker_enabled)
             recover_intakes(db)
             recover_applying(db)
         start_workers(app)
         scheduler.start(app)
+        if settings.knowledge_rebuild_background:
+            start_knowledge_rebuild(app)
         try:
             yield
         finally:
             # 요청 처리를 마치고 정리에 들어왔다는 표시 (다시 시작이 멈추면 어디까지 왔는지 app.log 로 본다)
             logger.info("서버 종료: 요청 처리를 마치고 작업자·스케줄러를 정리해요")
+            stop_knowledge_rebuild(app)
             scheduler.stop(app)
             stop_workers(app)
             logger.removeHandler(handler)

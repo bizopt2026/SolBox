@@ -8,7 +8,7 @@
     <span class="ext" aria-hidden="true">{{ (ext[:4] | upper) if ext else "파일" }}</span>
     <div class="file-main">
       <b>{{ f.original_name }}</b>
-      <small>{{ labels.FILE_KINDS.get(f.kind, f.kind) }} · {{ (f.size / 1024 / 1024)|round(2) if f.size >= 1048576 else (f.size / 1024)|round(1) }} {{ "MB" if f.size >= 1048576 else "KB" }}{% if f.extract_status == "failed" %} · <span class="bad">텍스트 추출 실패</span>{% elif f.extract_status == "unsupported" %} · 텍스트 추출 미지원{% elif f.extract_status == "ok" %} · 글 추출됨{% endif %}</small>
+      <small>{{ labels.FILE_KINDS.get(f.kind, f.kind) }} · {{ (f.size / 1024 / 1024)|round(2) if f.size >= 1048576 else (f.size / 1024)|round(1) }} {{ "MB" if f.size >= 1048576 else "KB" }}{% if f.extract_status == "failed" %} · <span class="bad">텍스트 추출 실패</span>{% elif f.extract_status == "drm" %} · <span class="warn">DRM 문서라 글을 읽지 못함 (보안 해제본을 올리면 읽어요)</span>{% elif f.extract_status == "unsupported" %} · 텍스트 추출 미지원{% elif f.extract_status == "ok" %} · 글 추출됨{% endif %}</small>
     </div>
     <div class="file-actions">
       <form method="post" action="/files/{{ f.id }}/kind" class="row">
