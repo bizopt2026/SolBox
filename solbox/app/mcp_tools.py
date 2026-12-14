@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -50,7 +51,7 @@ USER_ENV = "SOLBOX_MCP_USER"
 log = logging.getLogger(__name__)
 
 BUSY = "솔박스 DB 가 다른 저장으로 잠시 바빠요. 조금 뒤 다시 해 주세요."
-FAILED = "솔박스가 이 요청을 처리하지 못했어요. 저장된 것은 없어요. 같은 일이 되풀이되면 웹 화면에서 해 주세요."  # 오류 글(넣은 값이 들어 있을 수 있다)은 보이지도 남기지도 않는다
+FAILED = "솔박스가 이 요청을 처리하지 못했어요. 등록·변경 요청이었다면 저장됐는지 웹 화면에서 확인해 주세요."  # 오류 글(넣은 값이 들어 있을 수 있다)은 보이지도 남기지도 않는다
 NOT_FOUND = "찾을 수 없어요 (번호가 틀렸거나 볼 수 없는 기록이에요)."
 WRITE_OFF = f"쓰기 도구가 꺼져 있어요. 회사 PC 에서 MCP 를 등록할 때 {WRITE_ENV}=1 을 주면 켜져요."
 
@@ -147,12 +148,23 @@ def mask_email(text: str) -> str:
     return f"{local[:1]}***@{domain.lower()}"
 
 
+# 잘린 끝(…) 바로 앞에 남은 번호·이메일 조각: 숫자 4개 이상이거나 @ 가 든 조각
+_CUT_TAIL_RE = re.compile(r"(?:[\w.+-]*@[\w.-]*|\+?\d[\d\-. ()]*\d)(?=…)")
+
+
+def _cut_tail(m: re.Match) -> str:
+    frag = m.group()
+    return "****" if "@" in frag or sum(ch.isdigit() for ch in frag) >= 4 else frag
+
+
 def redact(text: str | None) -> str:
-    """글 속의 전화번호·이메일을 가린다 (메모·연락처·정리본처럼 자유롭게 쓴 칸). 자르기 전에 부른다."""
+    """글 속의 전화번호·이메일을 가린다 (메모·연락처·정리본처럼 자유롭게 쓴 칸).
+    자르기 전에 부른다 (`_txt`). 이미 잘린 글(웹 검색·연결 목록의 줄)은 잘린 끝 앞의 번호·이메일 조각도 가린다."""
     if not text:
         return text or ""
     text = ct.EMAIL_RE.sub(lambda m: mask_email(m.group()), text)
-    return ct.PHONE_RE.sub(lambda m: mask_phone(m.group()), text)
+    text = ct.PHONE_RE.sub(lambda m: mask_phone(m.group()), text)
+    return _CUT_TAIL_RE.sub(_cut_tail, text) if "…" in text else text
 
 
 def _txt(text: str | None, limit: int = TEXT_MAX) -> str:
@@ -170,13 +182,13 @@ def line(code: str, obj, now: datetime | None = None) -> str:
     """목록 한 줄: [종류 #번호] 이름 — 상태 · 보조 글."""
     label = ontology.label(code)
     if code == "solution":
-        head, tail = obj.name, _join(ontology.STAGES.get(obj.stage, obj.stage), obj.partner.name if obj.partner else "", _short(obj.summary, 50))
+        head, tail = obj.name, _join(ontology.STAGES.get(obj.stage, obj.stage), obj.partner.name if obj.partner else "", _txt(obj.summary, 50))
     elif code == "customer_need":
         status = ontology.NEED_STATUSES.get(needs_lib.effective_status(obj), "")
-        head, tail = _short(obj.content, 60), _join(status, (obj.customer_name or "").strip())
+        head, tail = _txt(obj.content, 60), _join(status, (obj.customer_name or "").strip())
     elif code == "bm":
         state = ontology.BM_DEV_STAGES.get(obj.dev_stage or "", "") if obj.kind == ontology.BM_KIND_NEW else ontology.BM_OP_STATUSES.get(obj.op_status or "", "")
-        head, tail = obj.name, _join(ontology.BM_KINDS.get(obj.kind, ""), state, obj.dept, _short(obj.summary, 50))
+        head, tail = obj.name, _join(ontology.BM_KINDS.get(obj.kind, ""), state, obj.dept, _txt(obj.summary, 50))
     elif code == "bid_notice":
         head = obj.title
         tail = _join(obj.agency, f"추정 {bids_lib.eok(obj.est_price)}" if obj.est_price else "",
@@ -184,13 +196,13 @@ def line(code: str, obj, now: datetime | None = None) -> str:
     elif code == "opportunity":
         head = obj.name
         tail = _join(ontology.OPPORTUNITY_STAGES.get(obj.stage, obj.stage), obj.customer.name if obj.customer else "",
-                     money.format_amount(obj.amount) if obj.amount else "", f"다음 할 일: {_short(obj.next_step, 40)}" if obj.next_step else "")
+                     money.format_amount(obj.amount) if obj.amount else "", f"다음 할 일: {_txt(obj.next_step, 40)}" if obj.next_step else "")
     elif code == "dept_opportunity":
         head = obj.name or obj.code
         tail = _join(ontology.DEPT_OPP_BUCKETS.get(obj.status_bucket, obj.status_raw), obj.dept, obj.client,
                      money.format_amount(obj.amount) if obj.amount else "")
     elif code == "partner":
-        head, tail = obj.name, _short(obj.description, 60)
+        head, tail = obj.name, _txt(obj.description, 60)
     else:  # 검색 결과 같은 다른 유형
         head, tail = getattr(obj, "name", "") or str(obj.id), ""
     return redact(f"[{label} #{obj.id}] {head}" + (f" — {tail}" if tail else ""))
@@ -276,6 +288,8 @@ class SolboxTools:
                 return f"⚠ {BUSY}"
             return _failed(e)
         except SQLAlchemyError as e:
+            return _failed(e)
+        except Exception as e:  # noqa: BLE001  DB 밖의 오류도 글(넣은 값이 들 수 있다)은 보이지 않는다
             return _failed(e)
 
     def _visible(self, db: Session, viewer, model, obj_id: int) -> bool:
@@ -600,8 +614,8 @@ def _code(raw: str, choices: dict[str, str], what: str, required: bool = True) -
 
 
 def _failed(e: Exception) -> str:
-    """DB 오류: 오류 글에는 넣은 값(이름·전화·이메일)과 SQL 이 들어 있을 수 있어 종류 이름만 남기고 일반 글로 돌려준다."""
-    log.warning("MCP 도구 DB 오류: %s", type(e).__name__)
+    """오류(DB 와 그 밖): 오류 글에는 넣은 값(이름·전화·이메일)과 SQL 이 들어 있을 수 있어 종류 이름만 남기고 일반 글로 돌려준다."""
+    log.warning("MCP 도구 오류: %s", type(e).__name__)
     return f"⚠ {FAILED} (오류 종류: {type(e).__name__})"
 
 
@@ -691,5 +705,5 @@ def _related(db: Session, obj, viewer, per_group: int = 5) -> list[str]:
     for g in ontology.related(db, obj, viewer=viewer, limit=per_group):
         names = ", ".join(i.label + (f"(#{i.id})" if i.id else "") for i in g.items[:per_group])
         rest = f" 외 {g.total - len(g.items[:per_group])}건" if g.total > len(g.items[:per_group]) else ""
-        out.append(f"- {g.label} {g.total}건: {names}{rest}")
+        out.append(redact(f"- {g.label} {g.total}건: {names}{rest}"))
     return out

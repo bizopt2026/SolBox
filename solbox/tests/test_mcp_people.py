@@ -171,6 +171,40 @@ def test_redact_free_text():
     assert redact(out) == out and redact(None) == "" and redact("2026-12-14 회의, 3MW") == "2026-12-14 회의, 3MW"
 
 
+def test_redact_masks_fragment_left_at_cut():
+    assert redact("담당 010-1234-56…") == "담당 ****…" and redact("메일 hong.gd@kt…") == "메일 ****…"
+    assert redact("3MW 리파워링 12…") == "3MW 리파워링 12…"  # 숫자 4개 미만은 그대로
+
+
+def test_list_line_masks_before_cutting(app, db, card_world):
+    hanbit = card_world["hanbit"]
+    hanbit.description = "시" * 48 + " 담당 010-1234-5678"  # 목록 줄의 60자 자르기 경계에 번호가 걸린다
+    db.commit()
+    tools = SolboxTools(app.state.session_factory, app.state.mirror, "kim")
+    for out in (tools.list_records("파트너"), tools.recent_changes(30, "파트너"), tools.search("한빛")):
+        line = next(x for x in out.splitlines() if "한빛테크" in x)
+        assert "010-123" not in line and "1234" not in line and "010-***" in line, line
+
+
+def test_non_db_error_is_generic_and_not_logged(app, db, card_world, caplog, monkeypatch):
+    caplog.set_level(logging.DEBUG)
+    people = people_for(app)
+
+    def boom(*_a, **_k):
+        raise ValueError("bad value for 김비밀 010-1212-3434 secret.value@example.com")
+
+    monkeypatch.setattr(people, "_match", boom)
+    out = people.find_contact(name="김비밀", phone="010-1212-3434")
+    assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "ValueError" in out
+    for text in (out, caplog.text):
+        for value in ("김비밀", "1212", "3434", "secret.value", "bad value"):
+            assert value not in text
+    tools = SolboxTools(app.state.session_factory, app.state.mirror, "kim")
+    monkeypatch.setattr("app.mcp_tools._detail", boom)
+    out = tools.get_record("파트너", card_world["hanbit"].id)
+    assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "1212" not in out
+
+
 def test_activity_preview_masks_contact_values(app, db, kim, card_world):
     long_head = "가" * 100
     note = Activity(kind="meeting", date=date(2026, 12, 10), title="KT 후속 010-2222-3333 통화", raw_text="원문",
