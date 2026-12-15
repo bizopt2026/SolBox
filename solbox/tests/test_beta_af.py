@@ -460,5 +460,7 @@ def test_prompt_and_docs_carry_the_copy_rules():
 def test_skill_material_is_not_copied_into_the_repo():
     """디자인 시스템의 그림·스크립트·문서는 저장소에 넣지 않는다 (토큰과 규칙만 우리 코드로 다시 썼다)."""
     root = Path(__file__).resolve().parent.parent
-    names = {p.name for p in root.rglob("*") if p.is_file() and ".git" not in p.parts and "data" not in p.parts}
+    own = root / "DESIGN-SYSTEM.md"  # 앱 맨 위 DESIGN-SYSTEM.md 는 솔박스 화면 기준 문서다 (문서 4종, 2026-12-13). 스킬 자료가 아니다
+    assert not own.exists() or own.read_text(encoding="utf-8").startswith("# DESIGN-SYSTEM — 솔박스")
+    names = {p.name for p in root.rglob("*") if p.is_file() and ".git" not in p.parts and "data" not in p.parts and p != own}
     assert not names & {"Background_paperlogy.jpg", "ppt_lint.py", "brandlogy_lint.py", "writing_lint.py", "paperlogy-ppt-template.js", "DESIGN-SYSTEM.md", "GATES.md"}
