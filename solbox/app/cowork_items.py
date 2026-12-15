@@ -133,12 +133,19 @@ def bid_text(notice: BidNotice) -> str:
              f"- 걸린 검색어: {notice.keyword or '(없음)'}"]
     if notice.opens_at:
         lines.append(f"- 개찰: {_when(notice.opens_at)}")
+    reg = bids.bid_region(notice)
+    if reg["sidos"]:
+        lines.append(f"- 발주 지역: {'·'.join(reg['sidos'])} ({reg['source']} {reg['basis']})")
+    if reg["limit_text"]:
+        lines.append(f"- 지역 제한: {reg['limit_text']}")
     rows = [c for c in notice.candidates or [] if isinstance(c, dict)]
     if rows:
-        lines.append("\n## 파트너 후보 (비슷한 금액대 조달청 낙찰 업체)")
+        lines.append("\n## 파트너 후보 (비슷한 금액대 조달청 낙찰 업체, 발주 지역 업체 먼저)")
+        tier_text = {bids.TIER_IN: "지역 내", bids.TIER_NEAR: "인접 지역", bids.TIER_OUT: "지역 제한 밖"} if reg["sidos"] else {bids.TIER_OUT: "지역 제한 밖"}
         for c in rows[:10]:
             last = f", 최근 {c.get('last_date') or ''} {c.get('last_title') or ''}".rstrip() if c.get("last_title") else ""
-            lines.append(f"- {c.get('name') or '(이름 없음)'}: 낙찰 {c.get('wins') or 0}건{last}")
+            where = ", ".join(x for x in (c.get("sido") or "", tier_text.get(c.get("tier"), "")) if x)
+            lines.append(f"- {c.get('name') or '(이름 없음)'}{f' ({where})' if where else ''}: 낙찰 {c.get('wins') or 0}건{last}")
     else:
         lines.append("\n## 파트너 후보\n(아직 찾지 않았어요)")
     return "\n".join(lines)
