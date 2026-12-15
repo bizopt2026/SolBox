@@ -1,6 +1,6 @@
 {% from "_macros.html" import form_token %}
 {# 입찰 공고의 파트너 후보 (2026-12-10): 같은 종류·같은 검색어·비슷한 금액(1/3~3배)의 지난 12개월 낙찰 업체. 찾는 동안은 2초마다 이 조각을 다시 받는다.
-   발주 지역 순 (2026-12-15, `bids.bid_region`·`rank_by_region`): 지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖. 옛 결과(`tier` 없음)는 예전 안내를 보인다.
+   발주 지역 순 (2026-12-15, `bids.bid_region`·`rank_by_region`): 지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖. 옛 결과(`tier` 없음)는 예전 안내를 보인다. 발주 지역은 `breg`(매크로 안의 `region` 은 업체 지역이라 이름을 달리 둔다). 발주 지역은 `breg`(매크로 안의 `region` 은 업체 지역이라 이름을 달리 둔다).
    줄은 두 줄로 접어 두고(이름·낙찰 수·지역·업종 표시 / 지역·최근 낙찰), 업체 이름을 누르면 대표·소재지·전화·규모·업종·낙찰 합계·평균 낙찰률·최근 낙찰을 펼친다.
    위쪽 후보에는 나라장터 사용자정보(`c.corp`, `c.fit`)가 붙는다. 앞 10곳만 보이고 나머지는 "더 보기" #}
 {% macro eok_text(v) %}{% if v is not none %}{{ "%.1f" | format(v / 100000000) }}억{% endif %}{% endmacro %}
@@ -11,7 +11,7 @@
     <summary>
       <span class="cand-id">
         <span class="cand-name"><b>{{ c.name }}</b> <span class="badge tone-brand">낙찰 {{ c.wins }}</span>
-          {% if c.get("tier") == 4 %}<span class="badge tone-warn" data-code="region-out">지역 제한 밖</span>{% elif region.limit and c.get("limit_ok") is none and "tier" in c %}<span class="badge tone-slate" data-code="region-unknown">지역 확인 필요</span>{% elif region.sidos and c.get("tier") == 0 %}<span class="badge tone-ok" data-code="region-in">지역 내</span>{% elif region.sidos and c.get("tier") == 1 %}<span class="badge tone-slate" data-code="region-near">인접</span>{% endif %}
+          {% if c.get("tier") == 4 %}<span class="badge tone-warn" data-code="region-out">지역 제한 밖</span>{% elif breg.limit and c.get("limit_ok") is none and "tier" in c %}<span class="badge tone-slate" data-code="region-unknown">지역 확인 필요</span>{% elif breg.sidos and c.get("tier") == 0 %}<span class="badge tone-ok" data-code="region-in">지역 내</span>{% elif breg.sidos and c.get("tier") == 1 %}<span class="badge tone-slate" data-code="region-near">인접</span>{% endif %}
           {% if corp.get("industries") %}{% if c.get("fit") %}<span class="badge tone-ok" data-code="license-fit">업종 맞음</span>{% else %}<span class="badge tone-warn" data-code="license-miss">업종 없음</span>{% endif %}{% endif %}</span>
         <small class="muted cand-sub">{% if region %}{{ region }} · {% endif %}{% if c.last_date %}최근 {{ c.last_date[2:] | replace("-", ".") }}{% else %}최근 날짜 모름{% endif %}{% if c.last_amount is not none %} · {{ eok_text(c.last_amount) }}{% endif %}</small>
       </span>
@@ -44,18 +44,18 @@
   <div class="card-head"><h2 id="h-cand">파트너 후보</h2>
     {% if not cand_running %}<form method="post" action="/bids/{{ n.id }}/candidates" class="inline"><button type="submit" class="small">{{ "다시 찾기" if n.candidates is not none else "후보 찾기" }}</button></form>{% endif %}
   </div>
-  <p class="muted help">같은 종류·검색어 {{ josa('"' ~ (n.keyword or "") ~ '"', "으로/로") }} 이 공고 금액의 1/3~3배를 낙찰한 업체예요 (지난 {{ lookback }}개월).
-    {% if region.sidos %}발주 지역 <b data-code="bid-region">{{ region.sidos | join("·") }}</b> 업체 먼저{% if region.near %}, 다음 인접 지역({{ region.near | join("·") }}){% endif %}, 그다음 다른 지역 순이에요 <span class="muted">({{ region.source }}: {{ region.basis }})</span>.
+  <p class="muted help">같은 종류·검색어 "{{ n.keyword }}"{{ josa(n.keyword or "", "으로/로")[(n.keyword or "") | length:] }} 이 공고 금액의 1/3~3배를 낙찰한 업체예요 (지난 {{ lookback }}개월).
+    {% if breg.sidos %}발주 지역 <b data-code="bid-region">{{ breg.sidos | join("·") }}</b> 업체 먼저{% if breg.near %}, 다음 인접 지역({{ breg.near | join("·") }}){% endif %}, 그다음 다른 지역 순이에요 <span class="muted">({{ breg.source }}: {{ breg.basis }})</span>.
     {% else %}발주 지역을 알 수 없어 전국에서 낙찰 수 순이에요.{% endif %} 이름을 누르면 자세히 보여요.</p>
-  {% if region.limit_text %}<p class="notice" role="note" data-code="region-limit">지역 제한 입찰이에요: {{ region.limit_text }}{% if region.limit_basis %} ({{ region.limit_basis }}){% endif %}. {% if region.limit %}이 지역 밖 업체는 "지역 제한 밖"으로 표시하고 맨 아래에 둬요.{% else %}지역 이름을 읽지 못해 업체마다 확인하지 못했어요.{% endif %}</p>{% endif %}
-  {% if region.duty_text %}<p class="notice" role="note" data-code="region-duty">지역의무 공동도급 공고예요: {{ region.duty_text }} 업체와 함께 들어가야 해요.</p>{% endif %}
+  {% if breg.limit_text %}<p class="notice" role="note" data-code="region-limit">지역 제한 입찰이에요: {{ breg.limit_text }}{% if breg.limit_basis %} ({{ breg.limit_basis }}){% endif %}. {% if breg.limit %}이 지역 밖 업체는 "지역 제한 밖"으로 표시하고 맨 아래에 둬요.{% else %}지역 이름을 읽지 못해 업체마다 확인하지 못했어요.{% endif %}</p>{% endif %}
+  {% if breg.duty_text %}<p class="notice" role="note" data-code="region-duty">지역의무 공동도급 공고예요: {{ breg.duty_text }} 업체와 함께 들어가야 해요.</p>{% endif %}
   {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
   {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
   {% if n.candidates is not none %}
     {% if n.corp_note %}<p class="notice" role="note">{{ n.corp_note }}</p>{% endif %}
     {% if n.candidates_partial %}<p class="notice" role="note">조회 수 한도({{ max_calls }}번) 때문에 최근 {{ n.candidates_months }}개월까지만 찾았어요. "다시 찾기"를 누르면 받아 둔 것은 두고 이어서 찾아요.</p>{% endif %}
-    {% if n.candidates and not region.ranked %}<p class="notice" role="note" data-code="region-old">예전 방식(전국 낙찰 수 순)으로 찾은 결과예요. "다시 찾기"를 누르면 발주 지역 업체부터 보여요.</p>
-    {% elif n.candidates and region.sidos and not region.in_count %}<p class="notice" role="note" data-code="region-none">{{ region.sidos | join("·") }} 업체는 후보에 없었어요.{% if region.near_count %} 인접 지역 업체부터 보여요.{% else %} 인접 지역 업체도 없어 다른 지역 업체를 보여요.{% endif %}</p>{% endif %}
+    {% if n.candidates and not breg.ranked %}<p class="notice" role="note" data-code="region-old">예전 방식(전국 낙찰 수 순)으로 찾은 결과예요. "다시 찾기"를 누르면 발주 지역 업체부터 보여요.</p>
+    {% elif n.candidates and breg.sidos and not breg.in_count %}<p class="notice" role="note" data-code="region-none">{{ breg.sidos | join("·") }} 업체는 후보에 없었어요.{% if breg.near_count %} 인접 지역 업체부터 보여요.{% else %} 인접 지역 업체도 없어 다른 지역 업체를 보여요.{% endif %}</p>{% endif %}
     {% if n.candidates %}
     <ul class="cand-list">
     {% for c in n.candidates[:10] %}{{ cand_row(c, loop.index) }}{% endfor %}

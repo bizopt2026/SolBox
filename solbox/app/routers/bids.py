@@ -167,7 +167,7 @@ def region_summary(row: BidNotice) -> dict:
 
 def _cand_ctx(db: Session, row: BidNotice) -> dict:
     return {"cand_running": bids.candidates_running(row.id), "existing": _existing_partners(db, row.candidates), "cand_key": bids.candidate_key,
-            "biz_text": biz_text, "max_calls": bids.MAX_CALLS_PER_SEARCH, "lookback": bids.LOOKBACK_MONTHS, "region": region_summary(row)}
+            "biz_text": biz_text, "max_calls": bids.MAX_CALLS_PER_SEARCH, "lookback": bids.LOOKBACK_MONTHS, "breg": region_summary(row)}
 
 
 @router.get("/bids/{notice_id}")
