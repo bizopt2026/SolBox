@@ -238,6 +238,8 @@ def local_inbox():
     _Handler.seen, _Handler.mode = [], "ok"
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
+    server.server_close()
+    t.join(5)
 
 
 def test_http_call_end_to_end(app, db, local_inbox):

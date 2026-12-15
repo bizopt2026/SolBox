@@ -134,7 +134,7 @@ class CardTools:
         elif code == "add_contact":
             if not company_kind or not company_id:
                 raise ToolProblem("담당자 추가는 company_kind(고객·파트너)와 company_id([# 번호])를 주세요.")
-            note = f"명함 수신함 ({values['uploader'] or '?'}, {values['uploaded']:%Y-%m-%d})"
+            note = f"명함 수신함 ({values['uploader'] or '?'}, {values['uploaded'].date().isoformat()})"
             done = self.people._add_contact(company_kind, company_id, values["name"], values["title"], phone, office, email, note)
             ok = done.startswith("담당자를 더했어요")
             status = PendingCard.REGISTERED

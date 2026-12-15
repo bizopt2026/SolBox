@@ -167,6 +167,7 @@ def http_call(method: str, url: str, token: str, body: dict | None = None) -> di
         with opener.open(req, timeout=TIMEOUT_S) as resp:
             raw = resp.read(MAX_BODY + 1)
     except urllib.error.HTTPError as e:
+        e.close()  # 응답 소켓을 닫는다
         raise PullError(f"수신함이 {e.code} 으로 거절했어요" + (" (토큰을 확인해 주세요)" if e.code == 401 else "")) from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise PullError(f"수신함에 닿지 못했어요 ({type(getattr(e, 'reason', e)).__name__})") from None
