@@ -28,6 +28,33 @@ def test_sidos_in_and_neighbors_symmetric():
     assert regions.neighbors("부산") == ("울산", "경남") and regions.neighbors("제주") == ()
 
 
+@pytest.mark.parametrize("text,want", [
+    # 광주광역시: 온 이름, 광주 + 자치구, 광주지방조달청
+    ("광주광역시교육청", ["광주"]), ("광주광역시 북구 ○○로", ["광주"]), ("광주 광산구 하남산단", ["광주"]),
+    ("조달청 광주지방조달청", ["광주"]), ("광주시 북구 ○○로", ["광주"]),
+    # 경기 광주시: "광주시", 경기 뒤의 광주, 광주하남 (예전엔 모두 광주광역시로 읽었다)
+    ("광주시청", ["경기"]), ("광주시 오포읍 ○○로", ["경기"]), ("경기도 광주시 초월읍", ["경기"]), ("경기 광주시", ["경기"]),
+    ("경기 광주", ["경기"]), ("광주하남교육지원청", ["경기"]),
+    # 쉼표로 나뉜 지역 목록은 따로
+    ("경기, 광주", ["경기", "광주"]), ("경기도 광주시, 광주광역시", ["경기", "광주"]),
+])
+def test_gwangju_two_places(text, want):
+    assert regions.sidos_in(text) == want
+
+
+def test_gwangju_firm_ranked_by_right_region():
+    """경기 광주시 업체가 광주광역시 공고에서 '지역 내'로, 경기 공고에서 '다른 지역'으로 잡히던 것."""
+    awards = [award("오포통신", "경기도 광주시 오포읍 ○○로", n=i) for i in range(3)] + [award("광산통신", "광주광역시 광산구 ○○로")]
+    rows = bids.candidates_for(notice(demand="광주광역시교육청", agency="조달청 광주지방조달청"), awards)
+    assert [(c["name"], c["sido"], c["tier"]) for c in rows] == [
+        ("광산통신", "광주", bids.TIER_IN), ("오포통신", "경기", bids.TIER_OTHER)]
+    rows = bids.candidates_for(notice(demand="광주시청", agency="조달청"), awards)
+    assert [(c["name"], c["tier"]) for c in rows] == [("오포통신", bids.TIER_IN), ("광산통신", bids.TIER_OTHER)]
+    # 지역 제한 "경기도 광주시" 는 경기만 (광주광역시 업체는 제한 밖)
+    rows = bids.candidates_for(notice(raw={"prtcptPsblRgnNm": "경기도 광주시"}), awards)
+    assert [(c["name"], c["limit_ok"]) for c in rows] == [("오포통신", True), ("광산통신", False)]
+
+
 def notice(demand="부산광역시교육청", agency="조달청 부산지방조달청", raw=None, est=1_160_000_000):
     return BidNotice(id=1, no="N1", ord="000", kind="cnstwk", title="(긴급) ○○고등학교 교사신축 정보통신공사", keyword="통신",
                      agency=agency, demand_agency=demand, est_price=est, budget=None, raw=raw or {})

@@ -4,6 +4,7 @@ DB 를 모르고 글자만 본다. 시·도는 줄인 이름("부산", "경남")
 - `sido_of(글)`: 기관 이름·주소에서 시·도 하나 ("부산광역시교육청" → "부산", "경상남도 김해시 …" → "경남", "김해시청" → "경남").
 - `sidos_in(글)`: 지역 제한 칸처럼 여러 지역이 적힌 글에서 시·도 모두 (적힌 순서).
 - `NEIGHBORS`: 땅이 맞닿은 시·도 (대칭).
+- 광주: "광주광역시"·"광주 북구"·"광주지방조달청" → 광주, "광주시"·"경기도 광주시" → 경기 (경기 광주시).
 """
 from __future__ import annotations
 
@@ -54,23 +55,50 @@ _FULL_RE = re.compile("|".join(sorted(map(re.escape, SIDO_FULL), key=len, revers
 _WORD_RE = re.compile(r"[가-힣A-Za-z0-9]+")
 
 
+# '광주'는 두 곳이다: 광주광역시와 경기 광주시. 광주광역시는 "광주광역시" 또는 "광주 + 자치구"(광주 북구),
+# "광주시"는 경기 광주시로 읽는다 (광주광역시는 공식 이름에 "광주시"를 쓰지 않는다). 경기 바로 뒤의 광주도 경기 광주시다
+GWANGJU_GU = ("동구", "서구", "남구", "북구", "광산구")
+_GAP_RE = re.compile(r"\s*")  # 쉼표가 끼면 다른 지역 ("경기, 광주")
+
+
+def _gwangju(text: str, w: re.Match, prev: tuple[int, str] | None) -> str:
+    """낱말 w 가 '광주…' 일 때 어느 시·도인지. prev = 바로 앞 시·도 (끝 위치, 시·도)."""
+    if prev and prev[1] == "경기" and _GAP_RE.fullmatch(text[prev[0]:w.start()]):
+        return ""  # "경기도 광주시", "경기 광주" → 앞의 경기에 이미 들어 있다
+    word = w.group()
+    if word.startswith("광주하남"):
+        return "경기"  # 광주하남교육지원청 (경기 광주시·하남시)
+    if word.startswith("광주시"):
+        nxt = _WORD_RE.match(text, w.end() + len(_GAP_RE.match(text, w.end()).group()))
+        if word[3:].startswith(GWANGJU_GU) or (nxt and nxt.group().startswith(GWANGJU_GU)):
+            return "광주"  # "광주시 북구" 처럼 자치구가 붙으면 광주광역시
+        return "경기"
+    return "광주"
+
+
 def _hits(text: str) -> list[tuple[int, str]]:
     """(글 속 위치, 시·도) 모두. 온 이름은 어디서나, 줄인 이름·시 이름은 낱말 앞에서만 ("부산울산본부" → 부산, "경기장" 은 경기로 읽힐 수 있다)."""
     text = text or ""
-    out = [(m.start(), SIDO_FULL[m.group()]) for m in _FULL_RE.finditer(text)]
-    taken = [range(m.start(), m.end()) for m in _FULL_RE.finditer(text)]
+    found = [(m.start(), m.end(), SIDO_FULL[m.group()]) for m in _FULL_RE.finditer(text)]
+    taken = [range(a, b) for a, b, _ in found]
     for w in _WORD_RE.finditer(text):
         if any(w.start() in r for r in taken):
             continue
         word = w.group()
+        if word.startswith("광주"):
+            before = [(b, s) for a, b, s in found if b <= w.start()]
+            sido = _gwangju(text, w, max(before) if before else None)
+            if sido:
+                found.append((w.start(), w.end(), sido))
+            continue
         short = next((s for s in SIDO_SHORT if word.startswith(s)), None)
         if short:
-            out.append((w.start(), short))
+            found.append((w.start(), w.end(), short))
             continue
         city = next((c for c in CITY_SIDO if word.startswith(c)), None)
         if city:
-            out.append((w.start(), CITY_SIDO[city]))
-    return sorted(out)
+            found.append((w.start(), w.end(), CITY_SIDO[city]))
+    return sorted((a, s) for a, _, s in found)
 
 
 def sido_of(text: str) -> str:
