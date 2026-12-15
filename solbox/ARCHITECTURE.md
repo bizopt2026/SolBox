@@ -85,7 +85,7 @@ flowchart LR
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/proposals.py` | 제안 건 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
-| `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 |
+| `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |

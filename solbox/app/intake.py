@@ -16,7 +16,7 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from app import aliases, business_types as bts, labels, ontology, origin, solution_fields as sfields, transcribe, ui
-from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft, normalize_name
+from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft, name_key, normalize_name, rel_key
 from app.config import Settings
 from app.extract import ExtractResult, extract_text
 from app.knowledge import KnowledgeMirror, file_markdown, safe_name
@@ -560,7 +560,7 @@ def clean_plan(db: Session, intake: Intake, out: "IntakePlanOut", today: date, s
     solution_ids = set(db.scalars(select(Solution.id)))
     solution_name_of = {s.id: s.name for s in db.scalars(select(Solution))}
     customer_rows = list(db.scalars(select(Customer).order_by(Customer.id)))
-    customers = {k: o.id for k, o in aliases.lookup(db, Customer).items()}  # 이름과 다른 이름 (베타 AE)
+    customers = {k: o.id for k, o in aliases.lookup(db, Customer, company=True).items()}  # 이름과 다른 이름 (베타 AE), 회사 표지 무시
     target_name_of = {"partner": {p.id: p.name for p in db.scalars(select(Partner))},
                       "customer": {c.id: c.name for c in customer_rows}}
     contacts: dict[tuple, dict] = {}
@@ -578,11 +578,11 @@ def clean_plan(db: Session, intake: Intake, out: "IntakePlanOut", today: date, s
             _merge_into(contacts[same], item, ("role", "address", "note", "reason"))
         else:
             contacts[same] = item
-    partners = {k: o.id for k, o in aliases.lookup(db, Partner).items()}  # 이름과 다른 이름 (베타 AE)
+    partners = {k: o.id for k, o in aliases.lookup(db, Partner, company=True).items()}  # 이름과 다른 이름 (베타 AE), 회사 표지 무시
 
     new_partners: dict[str, dict] = {}
     for p in out.partners:
-        key = normalize_name(p.name)
+        key = name_key(p.name, Partner)
         if not key:
             continue
         if key in partners:  # 이미 등록된 파트너: 연락처가 있으면 연락처 덧붙이기로 바꾼다 (없으면 버린다)
@@ -599,7 +599,7 @@ def clean_plan(db: Session, intake: Intake, out: "IntakePlanOut", today: date, s
 
     new_customers: dict[str, dict] = {}
     for c in out.customers:
-        key = normalize_name(c.name)
+        key = name_key(c.name, Customer)
         if not key:
             continue
         if key in customers:
@@ -634,7 +634,7 @@ def clean_plan(db: Session, intake: Intake, out: "IntakePlanOut", today: date, s
         if key in solutions:  # 이미 등록된 솔루션이면 새로 만들지 않고 자료만 더한다
             add_addition(solutions[key], s.files, s.summary, s.reason)
             continue
-        partner_key = normalize_name(s.partner)
+        partner_key = name_key(s.partner, Partner)
         item = {
             "kind": "new_solution", "reason": s.reason.strip(), "files": files_of(s.files), "name": s.name.strip(),
             "summary": s.summary.strip(), "description": s.description.strip(),
@@ -1323,7 +1323,7 @@ class _Run:
         return number if number in self.existing[model] else None
 
     def remember(self, rel: str, obj) -> None:
-        self.known[rel][normalize_name(obj.name)] = obj
+        self.known[rel][rel_key(rel, obj.name)] = obj
         if obj not in self.sync:
             self.sync.append(obj)
 
@@ -1681,7 +1681,7 @@ def _create_records(run: _Run, chosen: list[tuple[dict, dict]]) -> None:
         ids = {t: [i for i in v[f"{t}_ids"] if run.existing_id(model, i) is not None] for t, (model, _) in records.LINK_TYPES.items()}
         for rel, t in (("solutions", "solution"), ("customers", "customer"), ("partners", "partner")):
             for name in item.get("new", {}).get(rel, []):  # 이 묶음에서 만들었거나 같은 이름으로 찾은 기록과도 연결한다
-                obj = run.known[rel].get(normalize_name(name))
+                obj = run.known[rel].get(rel_key(rel, name))
                 if obj is not None and str(obj.id) not in ids[t]:
                     ids[t].append(str(obj.id))
         records.apply_activity_fields(

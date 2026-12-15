@@ -168,6 +168,21 @@ def normalize_name(name: str, company: bool = False) -> str:
     return "".join(ch for ch in folded if unicodedata.category(ch)[0] in "LNM")
 
 
+COMPANY_MODELS = (Customer, Partner)  # 이름을 회사 표지(㈜·(주)·주식회사) 없이 견주는 대상
+COMPANY_RELS = ("customers", "partners")  # 같은 대상의 언급·묶음 키 이름
+
+
+def name_key(name: str, model=None) -> str:
+    """대상 이름의 비교용 정규형: 고객·파트너는 회사 표지를 무시하고(`normalize_name(company=True)`), 그 밖은 그대로.
+    고객·파트너를 이름으로 찾거나 새로 만들기 전에 견주는 곳은 모두 이것을 쓴다 (2026-12-15 검토: 올리기·AI 정리가 "㈜한빛"을 "한빛"과 다른 고객으로 새로 만들었다)."""
+    return normalize_name(name or "", company=model in COMPANY_MODELS)
+
+
+def rel_key(rel: str, name: str) -> str:
+    """언급 종류(`customers`·`partners`·`solutions`…)로 정하는 `name_key`."""
+    return normalize_name(name or "", company=rel in COMPANY_RELS)
+
+
 def aliases_of(obj) -> list[str]:
     """고객·파트너의 다른 이름들 (다른 유형은 빈 목록). `app.aliases` 는 이 모듈을 불러오므로 늦게 불러온다."""
     if not hasattr(obj, "aliases"):
@@ -187,14 +202,14 @@ def match_mentions(db: Session, mentions: Mentions) -> dict:
         registered = []
         for o in db.scalars(select(model).order_by(model.id)):
             names = [o.name, *aliases_of(o)]  # 고객·파트너는 다른 이름도 같은 정규형으로 견준다 (베타 AE)
-            registered.extend((o.id, normalize_name(n)) for n in names)
+            registered.extend((o.id, name_key(n, model)) for n in names)
         registered = [(i, k) for i, k in registered if len(k) >= 2]
         matched: list[int] = []
         new: list[str] = []
         ambiguous: list[dict] = []
         seen: set[str] = set()
         for name in getattr(mentions, rel):
-            key = normalize_name(name)
+            key = name_key(name, model)
             if not key or key in seen:
                 continue
             seen.add(key)
