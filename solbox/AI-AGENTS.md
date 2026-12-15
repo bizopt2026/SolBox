@@ -20,7 +20,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md) | 목적, 사용자와 필요, 기능 요구사항(FR 번호), 품질 조건 |
 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | 색 변수, 글꼴, 간격, UI 부품, 화면 규칙 (화면 값의 원본) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 파일과 모듈, 기술, 구성요소 연결, 저장 데이터, 바깥과 닿는 곳 |
-| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, Claude CLI 호출 메모) |
+| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, 로컬 MCP 원칙·도구·등록, Claude CLI 호출 메모) |
 | [`docs/본질과-매니페스토.md`](docs/본질과-매니페스토.md) | 본질·매니페스토·원칙 (판단이 갈리면 먼저) |
 | [`docs/rules/`](docs/rules/README.md) | 영역별 현행 규칙 (목차 `docs/rules/README.md`) |
 | [`docs/변경기록.md`](docs/변경기록.md) | 변경 기록 |
@@ -45,8 +45,9 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | 빌드 | 없음 (파이썬 패키지를 `pip install -e` 로 설치해서 그대로 돌려요) |
 | 설치 | `pip install -e ".[dev]"` |
 | 받아쓰기 설치 (선택) | `pip install -e ".[stt]"` |
+| MCP 설치 (선택) | `pip install -e ".[mcp]"` (실행은 `python -m app.mcp_server`, 7번 "로컬 MCP") |
 | 설정 | `config.example.toml` → `config.toml` (저장소에 올리지 않아요) |
-| 실행 | `python -m app` |
+| 실행 | `python -m app` (운영은 `scripts/run_server.ps1`, 끄기·켜기는 6번 9) |
 | 점검 | `python -m app.cli check` |
 | 인증서 | `python -m app.cli make-cert --host <주소>` |
 | 전체 시험 (병합 전) | `python -m pytest -q -W error -n auto` |
@@ -58,6 +59,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - GitHub Actions(`.github/workflows/solbox-tests.yml`)도 파이썬 3.11 로 같은 명령을 돌려요. `solbox/**` 나 그 워크플로 파일이 바뀐 push·PR 에서만 돌아요. 그래서 `solbox/` 안의 문서만 바꿔도 돌고, 루트 파일(`CLAUDE.md`·`README.md`)만 바꾸면 돌지 않아요.
 - 느린 시험(`@pytest.mark.slow`: 성능·시간 제한·경합, 한 개에 몇 초 이상)은 개발 중에 뺄 수 있어요. 새 시험이 몇 초 이상 걸리면 `slow` 를 달아요.
 - 시험에서는 `tests/conftest.py` 의 `_fast_password_hash` 가 argon2 를 가장 가벼운 값으로 바꿔요(운영 코드는 그대로). 시험끼리는 `tmp_path` 로 데이터 폴더가 따로라 병렬로 돌아도 돼요. 새 시험도 저장소·전역 경로에 쓰지 말고 `tmp_path`·`settings` 를 써요.
+- Actions 의 `scripts-windows` 작업은 PowerShell 스크립트(`run_server.ps1`·`server_control.ps1` 등)를 회사 PC 와 같은 Windows PowerShell 5.1 로 `tests/windows/scripts_smoke.ps1` 에서 돌려 봐요. 스크립트를 고치면 이 시험도 맞춰요.
 - 경고도 오류예요. 실제 `claude` 는 시험에서 부르지 않아요(가짜 CLI `tests/fake_claude.py`). starlette 의 "httpx2 를 설치하라" TestClient 경고(`StarletteDeprecationWarning`)만 `tests/conftest.py` 맨 위에서 종류·문구를 지정해 넘겨요(pyproject 의 `filterwarnings` 는 `-W error` 에 밀려요).
 
 ## 4. 코딩 기준
@@ -140,6 +142,7 @@ solbox/
 6. **마이그레이션·패키지 변경은 병합 전에 알림:** DB 마이그레이션(`migrate.py`, 모델 컬럼 추가·변경)이나 `pyproject.toml` 변경(버전 올리기 포함)이 든 PR 은 병합 전에 사용자에게 먼저 알려요. 회사 PC 업데이트는 매번 백업하고, `pyproject.toml` 이 바뀌면 `pip install -e` 를 돌리고, 다시 시작한 서버가 DB 를 바꿀 때는 `app.db.before-migrate-<시각>` 복사본을 만들어요.
 7. **`solbox/` 밖에 기대지 않기:** 회사 PC 는 sparse-checkout(cone 모드)으로 `solbox/` 와 루트 파일(`CLAUDE.md`·`README.md`·`.gitignore`)만 받아요. 그래서 솔박스가 `solbox/` 밖 파일에 기대게 만들지 않아요.
 8. **공개 저장소:** 저장소가 공개예요. 코드·문서·시험에 회사 이름·실제 고객·내부 주소(IP, 사내 서버 주소)·SAP 접속 정보·비밀값을 새로 넣지 않아요. 녹음 파일, `sap-config.ini`, 로고·배경 그림 파일도 올리지 않아요(`.gitignore`, `config.example.toml`).
+9. **서버는 일반 권한으로만 띄우고, 끄기·켜기는 `scripts/server_control.ps1` 로:** `run_server.ps1` 은 관리자 권한이면 시작을 거부해요(관리자 권한으로 띄운 서버는 일반 프로그램이 끄지 못해요. UAC 를 끈 PC 는 알리고 그대로 시작). 끄기·켜기·다시 시작·상태는 보통 PowerShell 에서 `powershell -ExecutionPolicy Bypass -File .\scripts\server_control.ps1 -Action Start|Stop|Restart|Status` 로 하고, 켜기는 포트가 열릴 때까지 최대 180초(`-WaitSeconds`) 기다려요(업데이트 뒤 첫 시작은 DB 확인·이관으로 오래 걸릴 수 있어요). 작업 지시서·안내에 `Start-ScheduledTask`/`Stop-ScheduledTask` 를 새로 쓰지 말고 이 스크립트를 가리켜요. 사람용 안내는 `docs/운영가이드.md` 6번 "서버를 일반 권한으로 다시 띄우기"예요.
 
 ## 7. 솔박스 구조 규칙
 
@@ -179,3 +182,12 @@ solbox/
 - BM·영업기회: BM 은 사업 모델이고 고객에 묶이지 않으며, 특정 고객별로 나뉘는 것은 프로젝트예요. 흐름은 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트예요. 행위 조건(같은 고객의 아직 묶이지 않은 니즈만 묶기, 수주일 때 한 번만 프로젝트로 전환·같은 고객의 기존 프로젝트 잇기, 영업기회·프로젝트·BM·고객 삭제 규칙)은 `app/opportunities.py` 한 곳에 있고 라우터·템플릿이 그것만 불러요. 단계 목록·배지 클래스·화면 안내 글은 `ontology.py`(`OPPORTUNITY_*`). `customer_needs.opportunity_id` 는 제약 없는 번호 열이라 지울 때 응용 코드가 비워요(영업기회·`proposals.opportunity_id`·`businesses.bm_id` 는 `migrate.py` 가 옛 DB 에 더해요). AI 정리·올리기는 영업기회·BM 을 제안하거나 만들지 않아요(활동 기록 화면에서 직접 골라요). 제안 후보의 집합은 그대로이고 순서만 영업기회의 검토 솔루션 → 그 BM(영업기회가 없으면 프로젝트의 BM)의 솔루션 → 나머지예요(`proposals.priority_groups`).
 - 연결 따라가기: `ontology.related(db, 대상, viewer=…)` 와 `ontology.path_query(db, 시작, ["R1", "R14", …])`(엔진은 `app/relations.py`)가 정의만 보고 관계를 따라가요. 모든 상세 화면의 "연결된 것"(`templates/_related.html`, 라우터는 `relations.related_for_page`)과 지식 사본의 "## 연결"이 같은 조회를 써요. **새 대상 유형·관계를 더하는 법**: ① `ontology.py` 에 유형(`_TYPE_LIST`)과 관계(`RELATIONS`: 저장 위치 `physical` 을 정확히)를 정의하고, ② `VIEW_LABELS` 에 양방향 보는 이름을 적고, ③ JSON·글에 든 관계면 `RESOLVERS` 에 양방향 해석기를 등록하고(따라가지 않을 관계는 `UNTRAVERSED` 에 이유), ④ 건너서 얻는 관계는 `DERIVED` 에 경로로 정의해요. 그러면 따라가기·상세 화면·사본이 따라와요. 화면이 이미 속성 줄·특수 구역으로 보이는 그룹은 `RELATED_EXCLUDE`, 목록의 `?customer_id=` 걸러 보기와 "모두 보기"는 `LIST_FILTERS` 예요. 빠뜨리면 `tests/test_related.py` 가 깨져요(레지스트리 전체를 돌며 양방향 따라가기·보는 이름·따라가서 얻는 관계의 방향을 검사). 화면마다 손으로 조인하지 않아요. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보여요(`origin.can_open_intake`). 사본의 "## 연결" 중 따라가서 얻는 구역은 조금 늦을 수 있고 `rebuild-knowledge` 가 맞춰요.
 - 사본 형식(줄·폴더·제목)이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올려요(번호마다 바뀐 것은 정의 옆 주석). 시작할 때 표시(`app_settings.knowledge_format`)와 다르거나 옛 폴더가 남아 있으면 사본을 한 번 다시 만들어요.
+
+### 로컬 MCP
+
+`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
+
+- **읽기 전용이 기본, 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
+- **stdio 만** 써요. 포트·외부 주소를 열지 않고 sse·streamable-http 를 더하지 않아요(`tests/test_mcp.py` 가 봐요).
+- 실행 계정 `SOLBOX_MCP_USER` 의 팀 보기 범위를 그대로 걸고, 고친 사람으로 남겨요. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
+- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.

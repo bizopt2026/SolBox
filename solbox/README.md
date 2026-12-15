@@ -141,6 +141,12 @@ BM 은 사업 모델이고, 특정 고객별로 나뉘는 것은 프로젝트입
   powershell -ExecutionPolicy Bypass -File .\scripts\install_autostart.ps1
   ```
 
+  서버 끄기·켜기·다시 시작·상태는 `server_control.ps1` 로 합니다 (보통 PowerShell, 관리자 권한 아님):
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\server_control.ps1 -Action Status
+  ```
+
   `install_autostart.ps1` 은 서버를 실행할 Windows 계정으로 실행합니다 (등록에 권한이 더 필요하다는 "액세스가 거부되었습니다" 가 나오면 같은 계정으로 관리자 PowerShell 을 새로 열어 다시 실행). 방화벽 규칙은 **관리자 PowerShell(새 세션이므로 저장소 폴더로 다시 이동)** 에서 만들고 지웁니다.
 
   ```powershell

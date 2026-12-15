@@ -245,10 +245,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_autostart.ps1 -AtStar
 
 ## 5. 데이터 옮기기 (0단계에서 옮기기로 한 경우만)
 
-1. **사람에게 로컬 PC(예: 10.231.0.5)의 서버를 멈추도록 요청**하고, 멈췄다고 확인받는다. 직접 실행했다면 실행 창에서 `Ctrl+C`, 자동 시작을 썼다면 (창이 숨겨져 `Ctrl+C` 가 안 된다) 사람에게 그 PC의 PowerShell 에서 아래 두 명령(포트는 그 PC의 `config.toml` 값)을 실행하고 결과를 알려 달라고 요청한다.
+1. **사람에게 로컬 PC(예: 10.231.0.5)의 서버를 멈추도록 요청**하고, 멈췄다고 확인받는다. 직접 실행했다면 실행 창에서 `Ctrl+C`, 자동 시작을 썼다면 (창이 숨겨져 `Ctrl+C` 가 안 된다) 사람에게 그 PC의 앱 폴더에서 PowerShell 로 아래 두 명령(포트는 그 PC의 `config.toml` 값)을 실행하고 결과를 알려 달라고 요청한다. 그 PC 에 `scripts\server_control.ps1` 이 없는 옛 버전이면 `Stop-ScheduledTask -TaskName SolutionBox` 뒤 남은 python 을 사람이 확인하고 끈다. "액세스가 거부되었습니다" 가 나오면 관리자 권한으로 띄운 서버다: 운영가이드 6번 "서버를 일반 권한으로 다시 띄우기" 를 따른다.
 
 ```powershell
-Stop-ScheduledTask -TaskName SolutionBox
+powershell -ExecutionPolicy Bypass -File .\scripts\server_control.ps1 -Action Stop
 ```
 
 ```powershell
@@ -256,7 +256,7 @@ Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinu
 ```
 - 성공: 아무것도 출력되지 않는다 (그 PC의 포트에서 서버가 내려갔다). 계속 나오면 `OwningProcess` 를 `Get-Process -Id` 로 확인해 사람에게 보이고, 사람이 확인한 뒤에만 종료한다.
 
-   이 서버 PC에 자동 시작 작업이 이미 있어 서버가 돌고 있다면 같은 방법으로 멈춘다 (나중에 다시 시작은 `Start-ScheduledTask -TaskName SolutionBox`).
+   이 서버 PC에 자동 시작 작업이 이미 있어 서버가 돌고 있다면 같은 방법으로 멈춘다 (나중에 다시 시작은 `server_control.ps1 -Action Start`).
 
 2. 서버 PC에 이미 `data` 가 있으면 **이름을 바꿔 둔다.** 지우거나 그 안에 복사하지 않는다. 이름을 바꾸면 `data` 가 없는 상태가 되어 두 설치가 섞이지 않고, 옛 `app.db-wal`·`app.db-shm` 이 새 `app.db` 옆에 남아 DB 를 망가뜨리는 일도 막는다.
 
@@ -299,13 +299,13 @@ python -m app.cli create-admin --username admin --name 관리자
 ```
 - 성공: "관리자 계정을 만들었습니다: admin". 사람이 끝났다고 알려 줄 때까지 기다린다.
 
-서버를 시작한다 (자동 시작 작업으로):
+서버를 시작한다 (자동 시작 작업으로, **관리자 권한이 아닌** 보통 PowerShell 에서. 관리자 창에서는 `run_server.ps1` 이 시작을 거부한다):
 
 ```powershell
-Start-ScheduledTask -TaskName SolutionBox
+powershell -ExecutionPolicy Bypass -File .\scripts\server_control.ps1 -Action Start
 ```
 
-서버가 뜰 때까지 약 10초 기다린 뒤 확인한다.
+포트가 열릴 때까지 최대 180초 기다리고 "솔박스가 켜졌어요" 를 보인다. 그다음 확인한다.
 
 ```powershell
 Start-Sleep -Seconds 10

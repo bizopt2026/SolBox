@@ -29,6 +29,7 @@ flowchart LR
   g2b["조달청 나라장터<br/>OpenAPI"]
   anth["Claude (Anthropic)"]
   thingz["띵즈 앱<br/>(회사 PC 브라우저)"]
+  cc["Claude Code<br/>(회사 PC)"]
 
   branch --> pr -- "사용자 확인 뒤 병합" --> main
   main -- "시스템 업데이트: git pull" --> srv
@@ -42,6 +43,7 @@ flowchart LR
   srv -- "입찰 공고·발주계획 (하루 한 번)" --> g2b
   sap --> inbox -- "1분마다 확인" --> srv
   thingz -- "/api/thingz (열쇠)" --> srv
+  cc -- "stdio: python -m app.mcp_server<br/>(읽기 기본, 쓰기는 스위치)" --> db
 ```
 
 ## 2. 기술
@@ -94,11 +96,13 @@ flowchart LR
 | `app/g2b.py`, `bids.py`, `bid_plans.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관), 발주계획(`/bid-plans`) |
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
+| `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
+| `app/mcp_server.py`, `mcp_tools.py` | 로컬 MCP (stdio 서버·도구 등록, 조회·쓰기 도구 몸통). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "로컬 MCP" |
 | `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
-| `tests/` | pytest (가짜 CLI `tests/fake_claude.py`) |
-| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`, `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
+| `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
+| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
 | `docs/` | 문서 ([`AI-AGENTS.md`](AI-AGENTS.md) 2번 표) |
-| 저장소 `.github/workflows/` | `solbox-tests.yml`(`solbox/**` 가 바뀐 push·PR 에서 전체 시험), `cleanup-merged-branches.yml`(main 에 push 될 때 다 들어간 `claude/*` 브랜치 지우기) |
+| 저장소 `.github/workflows/` | `solbox-tests.yml`(`solbox/**` 가 바뀐 push·PR 에서 전체 시험, `scripts-windows` 작업은 Windows PowerShell 5.1 로 스크립트 시험), `cleanup-merged-branches.yml`(main 에 push 될 때 다 들어간 `claude/*` 브랜치 지우기) |
 
 ## 4. 구성요소 연결
 
@@ -111,7 +115,9 @@ flowchart LR
 7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
 8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
 9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
-10. **개발:** 클라우드 세션의 `claude/*` 브랜치 → PR(시험) → 사용자 확인 뒤 `main` 병합 → 회사 PC 업데이트.
+10. **Claude Code MCP:** 회사 PC 의 Claude Code 가 `python -m app.mcp_server` 를 자식 프로세스로 띄워 표준 입출력으로만 주고받아요(포트 없음). 웹 서버와 같은 DB·ORM 장치를 쓰고 `SOLBOX_MCP_USER` 의 팀 보기 범위로 봐요. 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만, 지우기는 없어요.
+11. **서버 시작·끄기:** `run_server.ps1`(일반 권한, 관리자면 거부)이 `startup_checks` 를 거쳐 서버를 띄우고 죽으면 다시 띄워요. 멈춤 신호(`data\run\stop`)를 보면 다시 띄우지 않아요. `server_control.ps1` 이 이 신호를 남기거나 지우고 자동 시작 작업을 켜요.
+12. **개발:** 클라우드 세션의 `claude/*` 브랜치 → PR(시험) → 사용자 확인 뒤 `main` 병합 → 회사 PC 업데이트.
 
 ## 5. 저장 데이터
 
@@ -141,6 +147,7 @@ flowchart LR
 | GitHub (`origin/main`) | 시스템 업데이트 | 회사 PC 의 git 과 인터넷 접속 |
 | SAP | 본부 영업기회 엑셀 (서버 밖 Windows 작업) | 회사 PC 의 SAP GUI·사내망 (설정 `sap-config.ini` 는 올리지 않아요) |
 | 받아쓰기 모델 저장소 | `stt-setup` 때 한 번 | 인터넷. 서버 자체는 인터넷에 접속하지 않아요 |
+| 회사 PC 의 Claude Code (MCP) | 선택, 조회·간단한 고치기 | `pip install -e ".[mcp]"`, `claude mcp add` 등록 (stdio, 포트 없음) |
 | 띵즈 앱 | 메모함 | 회사 PC 브라우저에서 켠 띵즈 앱 (솔박스가 바깥에 접속하지 않음) |
 
 - 화면은 바깥 주소(CDN·글꼴·아이콘·스크립트)를 부르지 않아요.
@@ -150,4 +157,5 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |

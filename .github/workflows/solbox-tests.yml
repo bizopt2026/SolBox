@@ -40,3 +40,16 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: 테스트 (경고도 오류, CPU 수만큼 병렬)
         run: python -m pytest -q -W error -n auto
+
+  # PowerShell 스크립트(run_server·server_control 등)를 회사 PC 와 같은 Windows PowerShell 5.1 로 실제로 돌려 본다 (2026-12-14)
+  scripts-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            solbox
+      - name: 스크립트 시험
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File solbox\tests\windows\scripts_smoke.ps1

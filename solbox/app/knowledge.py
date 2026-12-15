@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import re
 import shutil
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -12,13 +13,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
 from app import aliases, business_types as bts, checks, labels, ontology, relations, solution_fields as sfields, visibility
-from app.extract import extract_text
+from app.extract import extract_text, extract_text_limited
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
 from app.models import (
     BM, Activity, AppSetting, Customer, CustomerNeed, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
 )
 
 log = logging.getLogger(__name__)
+
+
+class RebuildStopped(Exception):
+    """서버가 끝나서 사본 다시 만들기를 중간에 멈췄다 (형식 표시를 남기지 않으므로 다음 시작 때 다시 한다)."""
 TEAM_LABEL = "팀"  # 팀 공유 기록의 팀 (사본 머리 줄 "- 팀: B팀", 연결 줄 "(경로, B팀)")
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
 
@@ -169,27 +174,43 @@ class KnowledgeMirror:
     def remove_file_text(self, f: SolutionFile | WorkspaceFile) -> None:
         self.path_for(f).unlink(missing_ok=True)
 
-    def rebuild_all(self, db: Session, uploads_dir: Path) -> None:
-        """사본 폴더를 비우고 DB 의 모든 항목과 자료 텍스트를 새로 쓴다."""
+    def rebuild_all(self, db: Session, uploads_dir: Path, *, stop: threading.Event | None = None,
+                    extract_timeout_s: float | None = None) -> None:
+        """사본 폴더를 비우고 DB 의 모든 항목과 자료 텍스트를 새로 쓴다.
+
+        `stop` 이 세워지면 다음 항목 앞에서 `RebuildStopped` 로 멈춘다 (서버 종료). `extract_timeout_s` 가 있으면 자료 파일 하나의
+        글 읽기를 그 초까지만 기다린다 (서버 시작 뒤 뒤에서 돌 때). 자료의 읽기 상태는 파일마다 바로 커밋해 쓰기 잠금을 길게 잡지 않는다."""
+        def check_stop() -> None:
+            if stop is not None and stop.is_set():
+                raise RebuildStopped
+
         shutil.rmtree(self.root, ignore_errors=True)
         self.root.mkdir(parents=True, exist_ok=True)
         for model in (Solution, Customer, Project, Opportunity, BM, Partner, Activity, Strategy, Initiative):
+            check_stop()
             for obj in db.scalars(select(model).order_by(model.id)):
                 self.sync(obj)
+        check_stop()
         for report in db.scalars(select(ResearchReport).where(ResearchReport.status == "done").order_by(ResearchReport.id)):
             self.sync(report)
-        for f in db.scalars(select(SolutionFile).order_by(SolutionFile.id)):
-            result = extract_text(Path(uploads_dir) / "solutions" / str(f.solution_id) / f.stored_name)
-            f.extract_status = result.status
-            if result.status == "ok":
-                self.write_file_text(f, file_markdown(f, result.text))
-        for f in db.scalars(select(WorkspaceFile).order_by(WorkspaceFile.id)):
-            owner, owner_id = workspace_owner(f)
-            result = extract_text(Path(uploads_dir) / "workspaces" / owner / str(owner_id) / f.stored_name)
-            f.extract_status = result.status
-            if result.status == "ok":
-                self.write_file_text(f, file_markdown(f, result.text))
         db.commit()
+        for f in list(db.scalars(select(SolutionFile).order_by(SolutionFile.id))):
+            check_stop()
+            self._rebuild_file_text(db, f, Path(uploads_dir) / "solutions" / str(f.solution_id) / f.stored_name, extract_timeout_s)
+        for f in list(db.scalars(select(WorkspaceFile).order_by(WorkspaceFile.id))):
+            check_stop()
+            owner, owner_id = workspace_owner(f)
+            self._rebuild_file_text(db, f, Path(uploads_dir) / "workspaces" / owner / str(owner_id) / f.stored_name, extract_timeout_s)
+        db.commit()
+
+    def _rebuild_file_text(self, db: Session, f, path: Path, extract_timeout_s: float | None) -> None:
+        """자료 하나의 글을 다시 읽어 사본을 쓰고 읽기 상태를 바로 커밋한다 (DRM 문서는 `extract_text` 가 머리글만 보고 건너뛴다)."""
+        result = extract_text(path) if extract_timeout_s is None else extract_text_limited(path, extract_timeout_s)
+        if f.extract_status != result.status:
+            f.extract_status = result.status
+            db.commit()
+        if result.status == "ok":
+            self.write_file_text(f, file_markdown(f, result.text))
 
     # ----- 연결 구역: 화면의 "연결된 것" 과 같은 related() 에서 만든다 -----
     def _item_ref(self, item) -> str:
@@ -525,27 +546,42 @@ KNOWLEDGE_FORMAT = 21  # (21: 팀 공유 기록(활동 기록·영업기회·프
 FORMAT_KEY = "knowledge_format"
 
 
-def rebuild_if_stale(mirror: KnowledgeMirror, db: Session, uploads_dir: Path) -> bool:
+def rebuild_if_stale(mirror: KnowledgeMirror, db: Session, uploads_dir: Path, *, stop: threading.Event | None = None,
+                     extract_timeout_s: float | None = None) -> bool:
     """사본 형식이 바뀌었거나 옛 폴더(businesses/)가 남아 있으면 사본 전체를 한 번 다시 만든다 (사본이라 지워도 DB 는 그대로).
-    다시 만든 뒤 표시를 남겨 두 번 하지 않는다. 실패해도 서버는 뜬다 (`rebuild-knowledge` 로 다시 할 수 있다)."""
-    setting = db.get(AppSetting, FORMAT_KEY)
-    current = setting is not None and (setting.value or {}).get("version") == KNOWLEDGE_FORMAT
-    stale_folders = [f for f in ontology.legacy_mirror_folders() if (mirror.root / f).exists()]
-    if current and not stale_folders:
+    다시 만든 뒤 표시를 남겨 두 번 하지 않는다. 실패해도 서버는 뜬다 (`rebuild-knowledge` 로 다시 할 수 있다).
+    서버는 포트를 연 뒤 이것을 뒤에서 돌린다 (`main.start_knowledge_rebuild`): 자료 파일이 많거나 읽기가 멈춰도 접속은 된다."""
+    if not needs_rebuild(mirror, db):
         return False
+    setting = db.get(AppSetting, FORMAT_KEY)
     try:
-        mirror.rebuild_all(db, uploads_dir)
+        log.info("지식 사본을 다시 만들어요 (형식 %s)", KNOWLEDGE_FORMAT)
+        mirror.rebuild_all(db, uploads_dir, stop=stop, extract_timeout_s=extract_timeout_s)
+        setting = db.get(AppSetting, FORMAT_KEY)
         value = {"version": KNOWLEDGE_FORMAT}
         if setting is None:
             db.add(AppSetting(key=FORMAT_KEY, value=value))
         else:
             setting.value = value
         db.commit()
+        log.info("지식 사본을 다시 만들었어요")
+    except RebuildStopped:
+        db.rollback()
+        log.info("서버가 끝나 지식 사본 다시 만들기를 멈췄어요 (다음 시작 때 다시 해요)")
+        return False
     except Exception:  # noqa: BLE001
         db.rollback()
         log.exception("지식 사본을 다시 만들지 못했습니다")
         return False
     return True
+
+
+def needs_rebuild(mirror: KnowledgeMirror, db: Session) -> bool:
+    """사본 형식 표시가 지금 형식과 다르거나 옛 폴더가 남아 있으면 True (다시 만들기가 필요)."""
+    setting = db.get(AppSetting, FORMAT_KEY)
+    current = setting is not None and (setting.value or {}).get("version") == KNOWLEDGE_FORMAT
+    stale_folders = [f for f in ontology.legacy_mirror_folders() if (mirror.root / f).exists()]
+    return not (current and not stale_folders)
 
 
 def get_mirror(request: Request) -> KnowledgeMirror:

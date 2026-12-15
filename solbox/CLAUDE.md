@@ -11,6 +11,40 @@
 - **화면 작업 스킬(impeccable):** 화면을 새로 짜거나 다듬을 때 impeccable 스킬은 `PRODUCT.md`(사용자·목적·원칙)와 `DESIGN.md`(토큰·구성 요소, 정본은 `app.css`·`_macros.html`·`CODE_TONES`), 곁 파일 `.impeccable/design.json` 을 읽어요. 스킬이 `DESIGN.md` 나 토큰·구성 요소를 고치면 같은 값을 `DESIGN-SYSTEM.md` 와 `docs/디자인컨셉.md` 에도 넣어요.
 - **설계·계획 스킬(superpowers):** 설계·계획 문서는 `docs/superpowers/specs/`·`docs/superpowers/plans/` 에 둬요. 스킬의 작업 폴더 `.superpowers/` 는 `.gitignore` 에 있어 올라가지 않아요.
 
+## MCP (로컬 전용, 회사 PC 의 Claude Code 용)
+
+회사 PC 의 Claude Code 가 사내망 안에서 솔박스 데이터를 조회하고(켜 두면) 간단히 고치는 MCP 서버예요. `python -m app.mcp_server`, 설치 `pip install -e ".[mcp]"`(공식 `mcp` 2.x, 웹 서버는 없어도 돌아요). 코드 규칙(쓰기 방법·시험)은 `AI-AGENTS.md` 7번 "로컬 MCP"에 있어요.
+
+- **읽기 전용이 기본이에요.** 쓰기 도구는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나와요. **지우는 도구는 없어요.**
+- **stdio 만** 써요(Claude Code 가 자식 프로세스로 띄워요). 포트·외부 주소를 열지 않아요.
+- 실행 계정 `SOLBOX_MCP_USER=<솔박스 아이디>`(필수, 비활성이면 거절): 그 사람의 **팀 보기 범위**로 보고, 고친 사람으로 남아요. 설정은 `SOLBOX_CONFIG` → 지금 폴더 `config.toml` → 솔박스 폴더 `config.toml`. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
+- 결과는 짧은 한국어 글, 목록 기본 20건(최대 100), 넘치면 "외 N건". 기록마다 `[종류 #번호]` 와 웹 주소.
+
+| 도구 | 하는 일 |
+|---|---|
+| `list_records(kind, query="", limit=20)` | 목록(최근 고친 순, 입찰 공고는 처음 본 순). kind: 솔루션·고객니즈·사업모델·입찰공고·영업기회(TF)·본부영업기회·파트너. query 는 이름·내용·메모 같은 글 칸 |
+| `search(query)` | 웹 전체 검색(`app/search.py`) 그대로. 입찰 공고·본부 영업기회는 `list_records` 의 query |
+| `get_record(kind, id)` | 한 건의 주요 칸 + 연결된 것(`ontology.related`) + 웹 주소 |
+| `recent_changes(days=7, kind="", limit=20)` | 기간 안에 새로 생기거나(새로) 바뀐(고침) 기록 |
+| `bids_closing(days=3, limit=20)` | 지금부터 N일 안에 마감하는 입찰 공고, 마감 순, 내 별표 ★ |
+| `today_summary()` | 지난 24시간 새 입찰 공고 + 지난 24시간에 바뀐 영업기회(단계 이동) + 3일 안 마감 공고 |
+| `set_solution_stage(solution_id, stage)` | 쓰기: 발굴 단계 (이름이나 코드) |
+| `set_opportunity_stage(opportunity_id, stage, reason="", note="")` | 쓰기: TF 영업기회 단계. 수주·실패는 사유 필수 |
+| `set_opportunity_next_step(opportunity_id, next_step, due="")` | 쓰기: 다음 할 일·기한(YYYY-MM-DD) |
+| `set_need_status(need_id, status)` | 쓰기: 고객니즈 상태(새 니즈·검토 중·보류·해결됨). 영업기회에 묶인 니즈는 거절 |
+| `set_bid_mark(notice_id, starred=None, memo=None)` | 쓰기: 입찰 공고의 내 별표·메모 |
+
+회사 PC 등록 (솔박스 서버 PC, PowerShell, 처음 한 번 `cd C:\bizopt2026\solbox; python -m pip install -e ".[mcp]"`):
+```powershell
+# 조회만
+claude mcp add solbox --scope user -e SOLBOX_MCP_USER=<솔박스 아이디> -e SOLBOX_CONFIG=C:\bizopt2026\solbox\config.toml -- python -m app.mcp_server
+# 쓰기까지 켤 때 (먼저 claude mcp remove solbox --scope user)
+claude mcp add solbox --scope user -e SOLBOX_MCP_USER=<솔박스 아이디> -e SOLBOX_CONFIG=C:\bizopt2026\solbox\config.toml -e SOLBOX_MCP_WRITE=1 -- python -m app.mcp_server
+```
+서버 이름 `solbox` 를 `-e` 앞에 둬요(`-e` 는 뒤 글자를 여러 개 받아요). `python` 이 솔박스를 설치한 파이썬이 아니면 `where python` 으로 찾은 전체 경로를 써요. 확인: `claude mcp list`(solbox ✓ Connected), Claude Code 안에서 `/mcp`. 사람용 안내는 `docs/운영가이드.md` 16번이에요.
+
+사용 예시 (Claude Code 에 말로): "솔박스 오늘 요약 보여 줘" → `today_summary` · "이번 주 마감하는 입찰 공고" → `bids_closing(days=7)` · "솔박스에서 '검침' 찾아 줘" → `search` · "영업기회 12번 자세히" → `get_record("영업기회", 12)` · "지난 3일 동안 바뀐 고객니즈" → `recent_changes(3, "고객니즈")` · (쓰기 켬) "영업기회 12번을 수주로, 사유는 가격 경쟁력" → `set_opportunity_stage(12, "수주", "가격 경쟁력")` · "솔루션 5번을 박스 등록으로" → `set_solution_stage(5, "박스 등록")`.
+
 ## Claude CLI 호출 메모
 
 앱이 부르는 Claude CLI 와 이 세션의 Claude Code 는 다른 실행이에요. 앱 쪽 규칙(도구 분리, `file_scope`, 시험에서 실제 CLI 를 부르지 않기)은 `AI-AGENTS.md` 4번·7번 "올리기 구조"에 있어요.
