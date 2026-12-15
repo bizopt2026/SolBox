@@ -42,6 +42,7 @@ GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력해 주세요
 GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
 GROUP_CUSTOMER_INVALID = ui.FieldError("붙일 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
 GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다시 골라 주세요.", "bm_id")
+BAD_FEASIBILITY_DATE = ui.FieldError("사업성 검토 완료일은 2027-03-31 처럼 적어 주세요.", "feasibility_done_on")
 PROJECT_MISMATCH = "선택한 고객의 프로젝트가 아니에요."
 OPPORTUNITY_MISMATCH = opps.OPPORTUNITY_MISMATCH
 NO_DIRECTION = "먼저 제안 방향을 선택해 주세요."
@@ -650,7 +651,7 @@ def download_pdf(
 def update_target(
     proposal_id: int, request: Request,
     request_memo: str = Form(""), extra_solution_ids: list[str] = Form([]), opportunity_id: str = Form(""),
-    group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
+    group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""), feasibility_done_on: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), fields: frozenset = Depends(submitted_fields),
     rev: Rev = Depends(rev_form), mirror: KnowledgeMirror = Depends(get_mirror), bt: bts.BTForm = Depends(bts.bt_form),
 ):
@@ -660,6 +661,10 @@ def update_target(
     before = [*proposal.group_customers, proposal.bm] if group else []  # 대상 종류는 만든 뒤 바꾸지 않는다 (방향·구성안·제안서가 대상에 묶여 있어 바꾸면 무엇을 지킬지 정할 수 없다). 폼의 종류 칸은 읽지 않는다
     typed = {"request_memo": request_memo, **({"group_name": group_name} if group else {}), **({"business_types": ontology.business_types_text(bt.codes)} if bt.present else {})}
     stored = {"request_memo": proposal.request_memo, "group_name": proposal.group_name, "business_types": ontology.business_types_text(proposal.business_types)}
+    feasibility = "feasibility_done_on" in fields  # '27 목표 제안 실적 기준일. 칸이 오지 않으면 그대로 둔다
+    if feasibility:
+        typed["feasibility_done_on"] = feasibility_done_on.strip()
+        stored["feasibility_done_on"] = proposal.feasibility_done_on.isoformat() if proposal.feasibility_done_on else ""
     if conflict := guards.check_rev(proposal, rev, values=typed, stored=stored):  # 대상 폼: 쓴 내용을 그대로 두고 다시 보여 준다
         return _detail_page(request, db, proposal, user, status_code=409, target_conflict=conflict,
                             target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
@@ -667,6 +672,15 @@ def update_target(
                                          "business_types": shown_types})
     if len(request_memo.strip()) > MAX_MEMO:
         raise HTTPException(status_code=400, detail=TOO_LONG_MEMO)
+    done_on = None
+    if feasibility and feasibility_done_on.strip():
+        try:
+            done_on = date.fromisoformat(feasibility_done_on.strip())
+        except ValueError:
+            return _detail_page(request, db, proposal, user, status_code=400, target_error=BAD_FEASIBILITY_DATE,
+                                target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
+                                             "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(),
+                                             "business_types": shown_types, "feasibility_done_on": feasibility_done_on})
     if bt.present and (bt_problem := bts.codes_problem(bt.codes)):
         return _detail_page(request, db, proposal, user, status_code=400, target_error=bt_problem,
                             target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
@@ -705,6 +719,8 @@ def update_target(
     proposal.extra_solution_ids = ids
     if bt.present:  # 칸이 오지 않으면 그대로 둔다. 이미 만든 방향·구성안은 건드리지 않는다 (다음 방향 만들기·대화·구성안부터 새 사업방식이 쓰인다)
         proposal.business_types = ",".join(ontology.clean_business_types(bt.codes))
+    if feasibility:
+        proposal.feasibility_done_on = done_on
     db.commit()
     if group:
         resync_objects(db, mirror, [*before, *proposal.group_customers, proposal.bm])

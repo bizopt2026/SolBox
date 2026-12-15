@@ -1,0 +1,208 @@
+"""'27 목표 진척 (2026-12-15): 세는 법(app/goals.py), 목표 진척 화면, 수주 확정 칸, 제안 건의 사업성 검토 완료일."""
+from datetime import date, datetime
+
+from sqlalchemy import select
+
+from app import goals, ontology
+from app.guards import rev_of
+from app.models import Customer, Opportunity, OpportunityFieldChange, Proposal, Solution, SolutionChange, Team, User
+
+TODAY = date(2027, 4, 1)
+
+
+def _customer(db, name="한빛물류"):
+    c = Customer(name=name)
+    db.add(c)
+    db.commit()
+    return c
+
+
+def _boxed(db, sol, when, old="review"):
+    db.add(SolutionChange(solution_id=sol.id, field="stage", old_value=old, new_value=ontology.STAGE_BOXED, changed_at=when))
+    db.commit()
+
+
+def _metric(data, code):
+    return next(m for m in data["metrics"] if m.code == code)
+
+
+def test_targets_and_team_name_match_decision():
+    t = ontology.GOAL_TARGETS[2027]
+    assert t["discovery"][0] == 20 and t["proposal"][0] == 8 and t["won"][0] == 4_000_000_000
+    assert ontology.GOAL_TEAM_NAME == "솔루션개발팀"
+    assert set(ontology.GOAL_METRIC_RULES) == set(ontology.GOAL_METRICS)
+
+
+def test_discovery_counts_each_solution_once_a_year(db):
+    a, b, c = Solution(name="A 솔루션"), Solution(name="B 솔루션"), Solution(name="C 솔루션")
+    db.add_all([a, b, c])
+    db.commit()
+    _boxed(db, a, datetime(2027, 2, 1))
+    _boxed(db, a, datetime(2027, 3, 1))  # 내려갔다 다시 들어옴: 한 번만
+    _boxed(db, b, datetime(2026, 12, 30))  # 지난해 발굴은 '27 실적이 아니다
+    _boxed(db, c, datetime(2027, 1, 5), old="")  # 만들 때부터 박스 등록
+    m = _metric(goals.progress(db, 2027, TODAY), "discovery")
+    assert m.done == 2 and [r["name"] for r in m.rows] == ["C 솔루션", "A 솔루션"]
+    assert m.rows[1]["on"] == date(2027, 2, 1)
+
+
+def test_proposal_counts_feasibility_done_until_due(db):
+    c = _customer(db)
+    db.add_all([Proposal(title="상반기 안", customer_id=c.id, feasibility_done_on=date(2027, 6, 30)),
+                Proposal(title="하반기 안", customer_id=c.id, feasibility_done_on=date(2027, 7, 1)),
+                Proposal(title="검토 전", customer_id=c.id)])
+    db.commit()
+    m = _metric(goals.progress(db, 2027, TODAY), "proposal")
+    assert m.due == date(2027, 6, 30) and m.done == 1 and m.rows[0]["name"] == "상반기 안"
+
+
+def test_won_sums_approved_amount_by_approval_year_with_joint_and_gaps(db):
+    c = _customer(db)
+    db.add_all([
+        Opportunity(name="가 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 2), won_amount=1_500_000_000),
+        Opportunity(name="나 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 9), won_amount=500_000_000, joint_win=True, joint_with="협력사"),
+        Opportunity(name="다 건", customer_id=c.id, stage="won", won_approved_on=date(2026, 12, 31), won_amount=900_000_000),  # 지난해 결재
+        Opportunity(name="라 건", customer_id=c.id, stage="won"),  # 결재일 없음: 세지 않고 알린다
+        Opportunity(name="마 건", customer_id=c.id, stage="proposal", won_approved_on=date(2027, 3, 20)),  # 결재일 있음, 금액 없음, 단계 다름
+    ])
+    db.commit()
+    data = goals.progress(db, 2027, TODAY)
+    won, joint = _metric(data, "won"), _metric(data, "joint")
+    assert won.done == 2_000_000_000 and won.count == 3
+    assert [r["name"] for r in joint.rows] == ["나 건"] and joint.done == 1
+    why = {g["name"]: g["why"] for g in won.gaps if g["name"] != "마 건"}
+    assert set(why) == {"라 건"}
+    assert sum(g["name"] == "마 건" for g in won.gaps) == 2  # 금액 빈 칸 + 단계 다름
+    assert won.percent == 50
+
+
+def test_progress_none_for_year_without_targets(db):
+    assert goals.progress(db, 2030, TODAY) is None
+    assert goals.default_year(date(2026, 12, 15)) == 2027 and goals.default_year(TODAY) == 2027
+
+
+def test_goal_screen_shows_numbers_and_rules(user_client, db):
+    c = _customer(db)
+    db.add(Opportunity(name="가 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 2), won_amount=1_500_000_000))
+    db.commit()
+    page = user_client.get("/goals?year=2027")
+    assert page.status_code == 200
+    html = page.text
+    assert "솔루션개발팀" in html and "목표 진척" in html
+    for label in ontology.GOAL_METRICS.values():
+        assert label in html
+    assert "가 건" in html and 'role="progressbar"' in html
+    assert ontology.GOAL_METRIC_RULES["won"] in html
+    assert "내 팀이 볼 수 있는" in html  # 다른 팀 기록을 못 보는 사람에게는 범위 안내
+
+
+def test_goal_screen_for_admin_has_no_partial_notice(admin_client):
+    html = admin_client.get("/goals").text
+    assert "내 팀이 볼 수 있는" not in html
+
+
+def test_goal_in_nav():
+    assert any(i.path == "goals" for i in ontology.NAV_ITEMS)
+    assert "goals" in ontology.NAV_ICONS
+
+
+def test_edit_saves_win_fields_and_history(user_client, db):
+    c = _customer(db)
+    opp = Opportunity(name="건", customer_id=c.id, stage="won")
+    db.add(opp)
+    db.commit()
+    assert 'id="win"' in user_client.get(f"/opportunities/{opp.id}/edit").text
+    assert "품의 결재일이 없어" in user_client.get(f"/opportunities/{opp.id}").text
+    data = {"name": "건", "customer_id": str(c.id), "_rev": rev_of(opp), "win": "1", "won_approved_on": "2027-02-10",
+            "won_amount": "3.5억", "won_approval_ref": "품의 12", "joint_win": "on", "joint_with": "협력사"}
+    assert user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False).status_code == 303
+    db.expire_all()
+    o = db.get(Opportunity, opp.id)
+    assert (o.won_approved_on, o.won_amount, o.won_approval_ref, o.joint_win, o.joint_with) == (date(2027, 2, 10), 350_000_000, "품의 12", True, "협력사")
+    fields = {ch.field for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == o.id))}
+    assert {"won_approved_on", "won_amount", "joint_win"} <= fields
+    page = user_client.get(f"/opportunities/{opp.id}").text
+    assert "품의 결재일이 없어" not in page and "3.5억" in page
+
+
+def test_edit_without_win_marker_keeps_win_fields(user_client, db):
+    c = _customer(db)
+    opp = Opportunity(name="건", customer_id=c.id, won_approved_on=date(2027, 1, 3), won_amount=100_000_000, joint_win=True)
+    db.add(opp)
+    db.commit()
+    data = {"name": "건 고침", "customer_id": str(c.id), "_rev": rev_of(opp)}
+    assert user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False).status_code == 303
+    db.expire_all()
+    o = db.get(Opportunity, opp.id)
+    assert (o.name, o.won_approved_on, o.won_amount, o.joint_win) == ("건 고침", date(2027, 1, 3), 100_000_000, True)
+
+
+def test_win_amount_without_date_is_refused(user_client, db):
+    c = _customer(db)
+    opp = Opportunity(name="건", customer_id=c.id)
+    db.add(opp)
+    db.commit()
+    data = {"name": "건", "customer_id": str(c.id), "_rev": rev_of(opp), "win": "1", "won_amount": "1억"}
+    r = user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False)
+    assert r.status_code == 400 and "품의 결재일도 적어 주세요" in r.text
+    data = {**data, "won_amount": "", "joint_with": "협력사"}
+    r = user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False)
+    assert r.status_code == 400 and "공동 수주에도 체크" in r.text
+
+
+def test_creating_opportunity_does_not_log_joint_win(user_client, db):
+    c = _customer(db)
+    r = user_client.post("/opportunities", data={"name": "새 건", "customer_id": str(c.id)}, follow_redirects=False)
+    assert r.status_code == 303
+    o = db.scalars(select(Opportunity).order_by(Opportunity.id.desc())).first()
+    fields = {ch.field for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == o.id))}
+    assert not fields & {"won_approved_on", "won_amount", "joint_win"}
+
+
+def test_proposal_target_saves_feasibility_date(user_client, db):
+    c = _customer(db)
+    p = Proposal(customer_id=c.id, request_memo="메모")
+    db.add(p)
+    db.commit()
+    base = {"_rev": rev_of(p), "request_memo": "메모"}
+    r = user_client.post(f"/proposals/{p.id}/target", data={**base, "feasibility_done_on": "2027-03-31"}, follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(Proposal, p.id).feasibility_done_on == date(2027, 3, 31)
+    assert "사업성 검토 완료일" in user_client.get(f"/proposals/{p.id}").text
+    r = user_client.post(f"/proposals/{p.id}/target", data={"_rev": rev_of(db.get(Proposal, p.id)), "request_memo": "메모", "feasibility_done_on": "3월말"}, follow_redirects=False)
+    assert r.status_code == 400 and "2027-03-31 처럼" in r.text
+    r = user_client.post(f"/proposals/{p.id}/target", data={"_rev": rev_of(db.get(Proposal, p.id)), "request_memo": "메모 고침"}, follow_redirects=False)
+    db.expire_all()
+    assert r.status_code == 303 and db.get(Proposal, p.id).feasibility_done_on == date(2027, 3, 31)  # 칸이 오지 않으면 그대로
+
+
+def test_migration_adds_goal_columns(tmp_path):
+    """옛 DB(새 칸 없음)를 켜면 칸이 자동으로 붙는다."""
+    import sqlite3
+
+    from sqlalchemy import create_engine, inspect
+
+    from app import migrate
+    from app.models import Base
+
+    path = tmp_path / "old.db"
+    engine = create_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    con = sqlite3.connect(path)
+    try:
+        for col in ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"):
+            con.execute(f"ALTER TABLE opportunities DROP COLUMN {col}")
+        con.execute("ALTER TABLE proposals DROP COLUMN feasibility_done_on")
+        con.commit()
+    finally:
+        con.close()
+    engine = create_engine(f"sqlite:///{path}")
+    try:
+        added = migrate.add_missing_columns(engine, path)
+        assert {"opportunities.won_approved_on", "opportunities.joint_win", "proposals.feasibility_done_on"} <= set(added)
+        cols = {c["name"] for c in inspect(engine).get_columns("opportunities")}
+        assert {"won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"} <= cols
+    finally:
+        engine.dispose()

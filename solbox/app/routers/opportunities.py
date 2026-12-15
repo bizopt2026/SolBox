@@ -63,6 +63,20 @@ class ProgressForm:
         return opps.parse_progress(db, t["amount"], t["expected_close"], t["owner_user_id"], t["next_step"], t["next_step_due"], current_owner_id)
 
 
+class WinForm:
+    """폼의 수주 확정 칸 ('27 목표). `present` 는 숨은 칸 win=1 이 왔는지: 고치기 폼만 보낸다 (새로 만들 때는 아직 수주가 아니다)."""
+
+    def __init__(self, win: str = Form(""), won_approved_on: str = Form(""), won_amount: str = Form(""), won_approval_ref: str = Form(""),
+                 joint_win: str = Form(""), joint_with: str = Form("")):
+        self.present = bool(win)
+        self.typed = {"won_approved_on": won_approved_on.strip(), "won_amount": won_amount.strip(), "won_approval_ref": won_approval_ref.strip(),
+                      "joint_win": bool(joint_win), "joint_with": joint_with.strip()}
+
+    def parse(self) -> tuple[dict, str | None]:
+        t = self.typed
+        return opps.parse_win(t["won_approved_on"], t["won_amount"], t["won_approval_ref"], t["joint_win"], t["joint_with"])
+
+
 def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str) -> tuple[dict, str | None]:
     """폼 값을 다듬고 오류 문구를 돌려준다. 고객은 필수이고 BM 은 있으면 등록된 것이어야 한다."""
     values = {"name": name.strip(), "customer_id": customer_id.strip(), "bm_id": bm_id.strip(), "memo": memo.strip()}
@@ -380,7 +394,7 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
 def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, opportunity_id)
     form = {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
-            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp)}
+            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
     # 활동 기록의 "영업기회에 붙이기" (UX 2026-12-02 F12): 같은 고객의 아직 묶이지 않은 니즈면 미리 체크해 둔다 (저장해야 묶인다, 틀린 값은 무시)
     nid = opps.parse_id(need_id)
     need = db.get(CustomerNeed, nid) if nid is not None else None
@@ -397,20 +411,26 @@ def update(
     contact_ids: list[str] = Form([]), contact_field: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(),
+    pf: ProgressForm = Depends(), wf: WinForm = Depends(),
 ):
     opp = get_or_404(db, Opportunity, opportunity_id)
     values, error = _parse(db, name, customer_id, bm_id, memo)
-    form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp))}
+    form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp)),
+            **(wf.typed if wf.present else opps.win_form(opp))}
     typed = {**values, "business_types": ontology.business_types_text(bt.codes)} if bt.present else dict(values)
     stored = {**{f: getattr(opp, f) for f in values}, "business_types": ontology.business_types_text(opp.business_types)}
     if pf.present:  # 진행 칸도 견준다 (담당은 이름표가 없는 번호 칸이라 diff_fields 가 건너뛴다)
         typed.update(pf.typed)
         stored.update(opps.progress_form(opp))
+    if wf.present:  # 수주 확정 칸도 견준다 (공동 수주 체크는 예/아니요 글로)
+        typed.update({**wf.typed, "joint_win": "예" if wf.typed["joint_win"] else "아니요"})
+        stored.update({**opps.win_form(opp), "joint_win": "예" if opp.joint_win else "아니요"})
     if conflict := guards.check_rev(opp, rev, values=typed, stored=stored):
         return _form_page(request, db, form, opp, conflict=conflict)
     error = error or (bts.codes_problem(bt.codes) if bt.present else None)
     progress, problem = pf.parse(db, opp.owner_user_id) if pf.present else ({}, None)
+    error = error or problem
+    win, problem = wf.parse() if wf.present else ({}, None)
     error = error or problem
     if error is None:
         error = opps.customer_change_problem(db, opp, values["customer_id"])
@@ -420,7 +440,7 @@ def update(
         return _form_page(request, db, form, opp, duplicate=dup)
     before = opps.dependents(db, opp)
     needs_before = {n.id for n in opps.needs_of(db, opp)}
-    for field, value in {**values, **progress}.items():
+    for field, value in {**values, **progress, **win}.items():
         setattr(opp, field, value)
     if bt.present:
         opp.business_types = ",".join(ontology.clean_business_types(bt.codes))

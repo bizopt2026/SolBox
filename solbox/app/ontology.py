@@ -312,7 +312,28 @@ def close_reasons(stage: str) -> dict[str, str]:
 
 
 # 영업기회 진행 칸 중 바뀌면 이력(opportunity_field_changes)에 남는 칸 (메모·이름 같은 자유 글은 넣지 않는다)
-OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason")
+OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
+                              "won_approved_on", "won_amount", "joint_win")  # 뒤 셋: '27 목표 수주 확정 칸 (2026-12-15)
+
+# ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
+GOAL_TEAM_NAME = "솔루션개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
+GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
+    "discovery": "솔루션 발굴",
+    "proposal": "제안사업 기획",
+    "won": "수주",
+    "joint": "공동 수주",
+}
+GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
+    "discovery": "솔루션이 '박스 등록' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
+    "proposal": "제안 건의 사업성 검토 완료일로 세요.",
+    "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
+    "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
+}
+GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 건수
+# 해마다의 목표: 지표 -> (목표 값, 기한 "MM-DD" 또는 None = 그해 끝). 고치는 화면은 아직 없다 (값을 바꾸려면 여기를 고친다)
+GOAL_TARGETS: dict[int, dict[str, tuple[int, str | None]]] = {
+    2027: {"discovery": (20, None), "proposal": (8, "06-30"), "won": (4_000_000_000, None), "joint": (4, None)},
+}
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "멈춘 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
@@ -805,7 +826,8 @@ _TYPE_LIST = [
         props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
-               "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자"},
+               "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
+               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
     ObjectType(
@@ -835,7 +857,8 @@ _TYPE_LIST = [
         "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
-               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "붙인 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식"},
+               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "붙인 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
+               "feasibility_done_on": "사업성 검토 완료일"},
         description="특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
     ObjectType(
@@ -986,6 +1009,7 @@ NAV_ITEMS = (
     NavItem("ai/threads", "AI 대화", "today"),  # 모든 대상의 AI 대화를 한곳에서 (2026-12-10)
     _type_nav_item("report"),
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
+    NavItem("goals", "목표 진척", "planning"),  # 연간 목표 대비 실적 ('27 목표, 2026-12-15, app/goals.py)
     # 소스 순서 (2026-12-02): 수요(고객니즈·파이프라인) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
     _type_nav_item("customer_need"),
     # 본부 영업기회(파이프라인)는 영업 › 영업기회의 "본부 영업기회" 보기 (4차 개선 메뉴 정리: 영업기회가 두 묶음에 있었다)
@@ -1023,6 +1047,7 @@ NAV_ICONS = {
     "bm-lab": '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
     "strategies": '<path d="M12 21V3"/><path d="M12 4h7l-2 3 2 3h-7"/><path d="M8 21h8"/>',
     "initiatives": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/>',
+    "goals": '<path d="M4 20h16"/><path d="M7 20v-6M12 20V9M17 20V4"/>',
     "admin/users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
     "admin/jobs": '<path d="M5 6h14M5 12h14M5 18h9"/>',
     "admin/research": '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
