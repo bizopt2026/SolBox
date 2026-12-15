@@ -12,6 +12,9 @@
 {% elif status.kind == "ok" %}마지막 확인 {{ kdatetime(status.at) }}
 {% else %}아직 공고를 받지 않았어요. 매일 새벽 2시 넘어 한 번 받아요.{% endif %}
 </p>
+{% for g in gaps %}{# 받지 못한 기간 (2026-12-15): 서버가 7일 넘게 꺼져 있던 동안의 공고는 다시 받지 않는다 #}
+<p class="flash warn bid-gap" role="status"><span class="flash-text">{{ g.start.month }}월 {{ g.start.day }}일 ~ {{ g.end.month }}월 {{ g.end.day }}일 공고는 {% if g.pending %}받을 수 없어 목록에 없어요{% else %}받지 못해 목록에 없어요{% endif %}. 서버가 7일 넘게 공고를 받지 못하면 그 앞 기간은 다시 받지 않아요. 이 기간은 나라장터에서 직접 확인해 주세요.</span></p>
+{% endfor %}
 {% set past_chip %}<a class="chip{{ ' on' if show_past }}" href="{{ past_href }}"{% if show_past %} aria-current="true"{% endif %}>마감 지난 것도{% if show_past %} <span aria-hidden="true">✕</span><span class="sr-only">(걸러 보기 끄기)</span>{% endif %}</a>{% endset %}
 {{ list_tools(request, tabs, "보기", q, none, "공고명, 기관으로 찾기", extra=past_chip, extra_on=1 if show_past else 0) }}
 {% if pg.items %}
