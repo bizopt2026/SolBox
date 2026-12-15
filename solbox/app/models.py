@@ -622,7 +622,7 @@ class SolutionFile(Stamped, Base):
     original_name: Mapped[str] = mapped_column(String, default="")
     stored_name: Mapped[str] = mapped_column(String, default="")
     kind: Mapped[str] = mapped_column(String, default=ontology.FILE_KIND_DEFAULT)
-    extract_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported
+    extract_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported / drm
     size: Mapped[int] = mapped_column(Integer, default=0)
     sha256: Mapped[str | None] = mapped_column(String, nullable=True)  # 파일 내용의 해시 (새로 올린 것만 채운다. 옛 파일은 비교할 때 한 번 채운다)
 
@@ -871,7 +871,7 @@ class IntakeFile(Base):
     original_name: Mapped[str] = mapped_column(String, default="")
     stored_name: Mapped[str] = mapped_column(String, default="")
     kind: Mapped[str] = mapped_column(String, default=ontology.INTAKE_FILE_KIND_DEFAULT)  # document / image / audio / other
-    read_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported / needs_transcript / pending_transcript
+    read_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported / drm / needs_transcript / pending_transcript
     read_error: Mapped[str | None] = mapped_column(String, nullable=True)  # 읽지 못한 이유 (받아쓰기 실패 등, 화면에 보이는 한국어)
     progress: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 받아쓰기 진행 0~100
     size: Mapped[int] = mapped_column(Integer, default=0)
@@ -1159,7 +1159,7 @@ class WorkspaceFile(Stamped, Base):
     initiative_id: Mapped[int | None] = mapped_column(ForeignKey("initiatives.id", ondelete="CASCADE"), nullable=True, index=True)
     original_name: Mapped[str] = mapped_column(String, default="")
     stored_name: Mapped[str] = mapped_column(String, default="")
-    extract_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported
+    extract_status: Mapped[str] = mapped_column(String, default="")  # ok / failed / unsupported / drm
     size: Mapped[int] = mapped_column(Integer, default=0)
     sha256: Mapped[str | None] = mapped_column(String, nullable=True)
 

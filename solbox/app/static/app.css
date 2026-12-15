@@ -777,6 +777,7 @@ dl.props.compact { grid-template-columns: 76px minmax(0, 1fr); gap: 6px 12px; fo
 .file-main b { display: block; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .file-main small { display: block; color: var(--ink-3); }
 .file-main small .bad { color: var(--bad); }
+.file-main small .warn { color: var(--warn); }
 .file-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
 .file-actions form { margin: 0; }
 .file-actions select { min-height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: var(--fs-note); }
