@@ -217,16 +217,17 @@ def test_writes_refused_when_switch_off(app, db, world):
                 tools.set_opportunity_next_step(world["opportunity"].id, "전화"),
                 tools.set_need_status(world["need"].id, "hold"),
                 tools.set_bid_mark(world["soon"].id, starred=True)):
-        assert out.startswith("⚠ 쓰기 도구가 꺼져 있어요") and "SOLBOX_MCP_WRITE=1" in out
+        assert out.startswith("⚠ 쓰기 도구가 꺼져 있어요") and "MCP 쓰기 권한" in out
     db.expire_all()
     assert db.get(Solution, world["solution"].id).stage == "intake"
     assert db.scalar(select(BidNoticeMark)) is None
 
 
-@pytest.mark.parametrize("env,expected", [({}, False), ({"SOLBOX_MCP_WRITE": "0"}, False), ({"SOLBOX_MCP_WRITE": "1"}, True),
-                                          ({"SOLBOX_MCP_WRITE": "true"}, True)])
-def test_write_switch_env(env, expected):
-    assert mcp_server.write_enabled(env) is expected
+@pytest.mark.parametrize("env,noted", [({}, False), ({"SOLBOX_MCP_WRITE": "0"}, True), ({"SOLBOX_MCP_WRITE": "1"}, True)])
+def test_old_write_env_is_only_a_note(env, noted):
+    """예전 환경 변수는 쓰기를 켜지 않는다 (2026-12-15: 스위치는 관리 › 시스템 화면). 남아 있으면 안내만."""
+    assert (mcp_server.old_env_note(env) is not None) is noted
+    assert not hasattr(mcp_server, "write_enabled")
 
 
 # ---------- 쓰기 ----------
@@ -382,7 +383,7 @@ def test_stdio_subprocess(app, db, world, tmp_path, settings):
     from mcp import Client, StdioServerParameters
 
     env = {**os.environ, "SOLBOX_CONFIG": str(_config(tmp_path, settings)), "SOLBOX_MCP_USER": "kim"}
-    env.pop("SOLBOX_MCP_WRITE", None)
+    env["SOLBOX_MCP_WRITE"] = "1"  # 예전 환경 변수가 남아 있어도 쓰기 도구는 나오지 않는다 (스위치는 관리 › 시스템, 2026-12-15)
     params = StdioServerParameters(command=sys.executable, args=["-m", "app.mcp_server"], env=env,
                                    cwd=str(tmp_path))  # 다른 폴더에서 띄워도 솔박스 코드를 찾는다 (설치한 패키지)
 

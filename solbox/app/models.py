@@ -1076,6 +1076,18 @@ class AppSetting(Base):
     value: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
+class McpSwitchLog(Base):
+    """MCP 쓰기 스위치를 켜고 끈 기록 (2026-12-15, app/mcp_switch.py). 웹 화면만 쓰고, 지우는 화면은 없다."""
+
+    __tablename__ = "mcp_switch_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    username: Mapped[str] = mapped_column(String, default="")  # 바꾼 사람 아이디 (계정이 지워져도 남는다)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)  # 바꾼 뒤 값: True 켬, False 끔
+
+
 # ======================================================================================
 # AI 코워크 ①: 사업 방향·과제 공간 (설계 docs/superpowers/specs/2026-11-26-ai-cowork-design.md)
 # ======================================================================================

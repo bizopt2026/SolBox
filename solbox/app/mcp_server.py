@@ -3,7 +3,9 @@
 실행: `python -m app.mcp_server` (Claude Code 가 자식 프로세스로 띄우고 표준 입출력으로만 말한다. 네트워크 포트를 열지 않는다).
 - 설정: `SOLBOX_CONFIG`(설정 파일 경로) → 지금 폴더의 `config.toml` → 솔박스 폴더의 `config.toml` 순서로 찾는다. 웹 서버와 같은 DB 를 쓴다.
 - 실행 신분: `SOLBOX_MCP_USER=<솔박스 아이디>` (필수). 그 사람의 팀 보기 범위로 보고, 고친 사람으로 남는다.
-- 쓰기: `SOLBOX_MCP_WRITE=1` 일 때만 쓰기 도구가 목록에 나온다. 지우는 도구는 없다.
+- 쓰기: 솔박스 관리 › 시스템의 "MCP 쓰기 권한"이 켜져 있을 때만 쓰기 도구가 목록에 나온다 (시작할 때 보고, 쓸 때마다 다시 본다). 지우는 도구는 없다.
+  스위치는 읽기 전용 연결로 읽기만 하고, 이 프로세스의 DB 연결은 스위치·서버 설정·기록 표에 쓰지 못한다 (`app/mcp_switch.py`).
+  예전 환경 변수 `SOLBOX_MCP_WRITE` 는 읽지 않는다 (있으면 표준 오류에 안내만 남긴다).
 - DB 를 만들거나 칸을 더하지 않는다 (마이그레이션은 웹 서버가 시작할 때 한다). DB 가 없으면 알리고 멈춘다.
 - 도구 몸통은 `app/mcp_tools.py`. 선택 설치 `pip install -e ".[mcp]"` 가 MCP 라이브러리를 깐다.
 """
@@ -14,8 +16,8 @@ import os
 import sys
 from pathlib import Path
 
-from app import ontology
-from app.mcp_tools import CLOSING_DAYS, DEFAULT_LIMIT, KIND_NAMES, USER_ENV, WRITE_ENV, SolboxTools
+from app import mcp_switch, ontology
+from app.mcp_tools import CLOSING_DAYS, DEFAULT_LIMIT, KIND_NAMES, USER_ENV, SolboxTools
 
 NAME = "solbox"
 INSTRUCTIONS = (
@@ -27,8 +29,14 @@ READ_ONLY = {"read_only_hint": True, "destructive_hint": False, "idempotent_hint
 WRITE = {"read_only_hint": False, "destructive_hint": False, "idempotent_hint": True, "open_world_hint": False}
 
 
-def write_enabled(env=None) -> bool:
-    return (env if env is not None else os.environ).get(WRITE_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+OLD_ENV_NOTE = (f"{mcp_switch.OLD_ENV} 는 더는 쓰지 않아요 (무시해요). 쓰기 도구는 솔박스 관리 › 시스템의 'MCP 쓰기 권한'에서 켜고 꺼요. "
+                "MCP 등록에서 이 값을 지워 주세요.")
+
+
+def old_env_note(env=None) -> str | None:
+    """예전 쓰기 환경 변수가 남아 있으면 안내 글 (값과 상관없이 쓰기는 켜지지 않는다)."""
+    env = env if env is not None else os.environ
+    return OLD_ENV_NOTE if env.get(mcp_switch.OLD_ENV, "").strip() else None
 
 
 def config_path(env=None) -> Path:
@@ -143,8 +151,13 @@ def make_tools(env=None) -> SolboxTools:
         raise SystemExit(f"솔박스 DB 가 없어요: {settings.db_path}\n웹 서버(python -m app)를 한 번 띄워 DB 를 만든 뒤 다시 해 주세요.")
     username = env.get(USER_ENV, "").strip()
     engine = make_engine(settings.db_path)
+    mcp_switch.protect_engine(engine)  # 첫 연결 전에: 이 프로세스는 스위치·설정·기록 표에 쓰지 못한다
+
+    def switch() -> bool:
+        return mcp_switch.read_on(settings.db_path)
+
     tools = SolboxTools(make_session_factory(engine), KnowledgeMirror(settings.knowledge_dir),
-                        username, write_enabled=write_enabled(env), engine=engine)
+                        username, write_enabled=switch(), engine=engine, switch=switch)
     if problem := tools.check():
         tools.close()
         raise SystemExit(problem)
@@ -153,6 +166,8 @@ def make_tools(env=None) -> SolboxTools:
 
 def main() -> None:
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING)  # 표준 출력은 MCP 말 전용이다
+    if note := old_env_note():
+        logging.warning(note)
     tools = make_tools()
     try:
         build_server(tools).run("stdio")
