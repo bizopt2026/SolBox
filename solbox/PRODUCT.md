@@ -1,5 +1,7 @@
 # Product
 
+> 2026-12-13부터 기능 요구사항은 [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md), 작업 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md)에 있어요. 이 파일은 디자인 도구 impeccable이 읽는 형식이라 남겨 둬요.
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform

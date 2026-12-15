@@ -1,0 +1,161 @@
+# ARCHITECTURE — 솔박스
+
+기준 날짜: 2026-12-13 · 기준 판: 1.0.0 (`pyproject.toml`), 커밋 `e6a9749`
+
+솔박스는 회사 PC 한 대(Windows)에서 도는 파이썬 웹 서버(FastAPI)예요. 직원은 사내망에서 브라우저로 접속하고, 데이터는 그 PC 의 SQLite 파일과 `data_dir` 폴더에 있어요. AI 는 같은 PC 에 설치한 Claude CLI 를 불러서 써요. 회사 PC 는 저장소 `main` 을 pull 만 해서 새 판을 받아요.
+
+- 무엇을 하는 앱인지는 [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md), 화면 값은 [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), 작업 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md)에 있어요.
+- 업무 대상과 관계(R1~R58)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
+
+## 1. 한눈에 보기
+
+```mermaid
+flowchart LR
+  subgraph cloud["클라우드 세션 · GitHub"]
+    branch["claude/* 브랜치"]
+    pr["PR + GitHub Actions<br/>solbox-tests.yml"]
+    main["main<br/>(운영 배포)"]
+  end
+  subgraph pc["회사 PC (Windows, 사내망)"]
+    srv["솔박스 서버<br/>FastAPI · uvicorn<br/>run_server.ps1"]
+    db[("data_dir/app.db<br/>SQLite")]
+    files["data_dir<br/>uploads · decks · reports"]
+    kn["data_dir/knowledge/<br/>Markdown 사본"]
+    cli["Claude CLI<br/>claude -p"]
+    sap["SAP 받기 작업<br/>sap_sync.ps1"]
+    inbox["받는 폴더<br/>dept_inbox"]
+  end
+  users["직원 브라우저<br/>회사 PC · 휴대폰"]
+  g2b["조달청 나라장터<br/>OpenAPI"]
+  anth["Claude (Anthropic)"]
+  thingz["띵즈 앱<br/>(회사 PC 브라우저)"]
+  cc["Claude Code<br/>(회사 PC)"]
+
+  branch --> pr -- "사용자 확인 뒤 병합" --> main
+  main -- "시스템 업데이트: git pull" --> srv
+  users -- "HTTPS" --> srv
+  srv <--> db
+  srv --> files
+  srv -- "저장 뒤 사본 갱신" --> kn
+  srv -- "AI 작업 (프롬프트는 표준 입력)" --> cli
+  cli -- "Read/Glob/Grep" --> kn
+  cli <--> anth
+  srv -- "입찰 공고·발주계획 (하루 한 번)" --> g2b
+  sap --> inbox -- "1분마다 확인" --> srv
+  thingz -- "/api/thingz (열쇠)" --> srv
+  cc -- "stdio: python -m app.mcp_server<br/>(읽기 기본, 쓰기는 스위치)" --> db
+```
+
+## 2. 기술
+
+| 부분 | 쓰는 것 |
+| --- | --- |
+| 서버 | Python 3.11 이상, FastAPI, uvicorn (`python -m app`, 운영은 `scripts/run_server.ps1` 이 띄우고 끝나면 다시 띄움) |
+| 데이터 | SQLAlchemy 2 + SQLite (`data_dir/app.db`), 칸 추가는 `migrate.py` 가 시작 때 |
+| 화면 | Jinja2 템플릿 + HTMX, CSS 한 파일(`app.css`), JS(`app.js`)는 편의만. 스크립트 없이도 모든 기능이 동작 |
+| 글꼴 | Pretendard Variable (앱에 담음, `app/static/fonts/`, SIL OFL 1.1). 바깥 CDN 없음 |
+| AI | Claude CLI (`claude -p`), 앱 안 대기열과 작업자(`ai/queue.py`, 동시 처리 `ai_concurrency`) |
+| 문서 파일 | pypdf, python-pptx, python-docx, openpyxl, Pillow (읽기·제안서 PPT 만들기), PDF 바꾸기는 PowerPoint 또는 LibreOffice (`pdf_converter`) |
+| 받아쓰기 (선택) | faster-whisper + PyAV (`pip install -e ".[stt]"`, 서버 안 CPU) |
+| 로그인 | 서명 쿠키(itsdangerous), 비밀번호 해시 argon2(pwdlib) |
+| 앱으로 설치 | PWA (`/manifest.webmanifest`, `/sw.js`, `static/offline.html`) |
+| 시험 | pytest + pytest-xdist (가짜 CLI `tests/fake_claude.py`), GitHub Actions 파이썬 3.11 |
+| 배포 | `main` 병합 → 회사 PC 관리 › 시스템 "시스템 업데이트" (백업 → `git pull --ff-only` → pyproject 가 바뀌면 `pip install -e` → 다시 시작) |
+
+## 3. 파일과 구성요소
+
+모듈마다 첫 줄 설명에 역할이 있어요. 아래는 `solbox/` 기준 경로예요.
+
+| 경로 | 하는 일 |
+| --- | --- |
+| `app/main.py`, `models.py`, `db.py`, `config.py`, `migrate.py`, `cli.py` | 바탕: 앱·오류 화면, 모델, DB 연결, 설정, 옛 DB 칸 추가·한 번 채우기, 명령줄 |
+| `app/routers/` | 화면 (대상마다 하나, 공용 `_common.py`) |
+| `app/templates/` | 화면 틀 (매크로 `_macros.html`, 연결 카드 `_related.html`, 셸 `base.html`) |
+| `app/static/` | `app.css` 하나·`app.js`·`htmx.min.js`, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 글과 함께. 바깥 주소·CDN 을 부르지 않아요 |
+| `app/ui.py`, `notices.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 전체 검색, 캐시·압축 |
+| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R58 의 단일 정의 |
+| `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
+| `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
+| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위, 팀, 로그인·비밀번호 |
+| `app/origin.py`, `impact.py`, `deletions.py`, `history.py`, `link_history.py` | 유래, 지우기 영향·삭제 기록, 칸·연결 이력 |
+| `app/checks.py`, `markdown_lite.py`, `korean.py`, `idparse.py` | 시스템이 붙이는 확인 항목 문구, AI 답변 Markdown, 조사, 주소 번호 |
+| `app/records.py`, `activity_rows.py`, `follow_ups.py` | 활동 기록·자료 저장 공용, 후속 조치 |
+| `app/needs.py` | 고객 니즈 |
+| `app/opportunities.py`, `opportunity_ai.py`, `pipeline_stats.py`, `money.py` | 영업기회·BM 조건, 영업기회 AI, 통계, 금액 |
+| `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
+| `app/proposals.py` | 제안 건 |
+| `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
+| `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 |
+| `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
+| `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 |
+| `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
+| `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
+| `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
+| `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
+| `app/research.py` | 주간 웹 리서치 |
+| `app/g2b.py`, `bids.py`, `bid_plans.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관), 발주계획(`/bid-plans`) |
+| `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
+| `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
+| `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
+| `app/mcp_server.py`, `mcp_tools.py` | 로컬 MCP (stdio 서버·도구 등록, 조회·쓰기 도구 몸통). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "로컬 MCP" |
+| `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
+| `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
+| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
+| `docs/` | 문서 ([`AI-AGENTS.md`](AI-AGENTS.md) 2번 표) |
+| 저장소 `.github/workflows/` | `solbox-tests.yml`(`solbox/**` 가 바뀐 push·PR 에서 전체 시험, `scripts-windows` 작업은 Windows PowerShell 5.1 로 스크립트 시험), `cleanup-merged-branches.yml`(main 에 push 될 때 다 들어간 `claude/*` 브랜치 지우기) |
+
+## 4. 구성요소 연결
+
+1. **요청:** 브라우저 → uvicorn → `routers/` 가 로그인(`security.current_user`)과 팀 보기 범위(`visibility`)를 거쳐 `templates/` 로 그려요. 화면 틀은 `_macros.html` 의 매크로 하나로 모여요(`AI-AGENTS.md` 7번 "화면 틀").
+2. **쓰기:** POST 는 고침 표시(`guards.check_rev`)·폼 표(`form_once`)를 거쳐 한 트랜잭션으로 저장하고, 커밋 뒤 `knowledge/` 사본을 갱신하고, `notices.redirect` 로 다음 화면에 결과 알림을 보내요.
+3. **연결 따라가기:** 상세 화면의 "연결된 것"과 사본의 "## 연결"은 `ontology` 의 관계 정의를 `relations.py` 가 따라가 만들어요.
+4. **AI 작업:** 화면이 작업을 `ai_jobs` 에 넣으면 작업자가 `ai/runner.py` 로 Claude CLI 를 띄워요. 지식 폴더를 읽는 작업은 파일 도구만, 웹 조사는 웹 도구만 써요. 결과는 초안·제안으로 저장되고 사람이 확인해야 기록이 돼요. AI 가 꺼져도 조회·직접 입력은 돼요.
+5. **올리기:** 파일 묶음 → `intake_analyze` 작업이 정리안을 만들고(음성은 이 작업 안에서 받아쓰기) → 사람이 확인하면 `intake.apply` 가 한 번만 저장해요.
+6. **정해진 때 도는 일:** 앱 안 스케줄러가 1분마다 주간 리서치, 일일 작업(백업, 폼 표 정리), 조달청 입찰 공고·발주계획(하루 한 번), 받는 폴더 확인(본부 영업기회 엑셀)을 봐요.
+7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
+8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
+9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
+10. **Claude Code MCP:** 회사 PC 의 Claude Code 가 `python -m app.mcp_server` 를 자식 프로세스로 띄워 표준 입출력으로만 주고받아요(포트 없음). 웹 서버와 같은 DB·ORM 장치를 쓰고 `SOLBOX_MCP_USER` 의 팀 보기 범위로 봐요. 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만, 지우기는 없어요.
+11. **서버 시작·끄기:** `run_server.ps1`(일반 권한, 관리자면 거부)이 `startup_checks` 를 거쳐 서버를 띄우고 죽으면 다시 띄워요. 멈춤 신호(`data\run\stop`)를 보면 다시 띄우지 않아요. `server_control.ps1` 이 이 신호를 남기거나 지우고 자동 시작 작업을 켜요.
+12. **개발:** 클라우드 세션의 `claude/*` 브랜치 → PR(시험) → 사용자 확인 뒤 `main` 병합 → 회사 PC 업데이트.
+
+## 5. 저장 데이터
+
+모든 데이터는 `data_dir`(기본 `solbox/data`, `config.toml` 로 바꿈, 커밋하지 않음) 아래에 있어요.
+
+| 위치 | 내용 |
+| --- | --- |
+| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py` |
+| `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
+| `knowledge/` | DB 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
+| `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
+| `reports/` | 업무 보고 파일 |
+| `logs/` | 로그 |
+| `research_work/`, `cowork_web_work/`, `intake_work/` | AI 작업 폴더 (웹 조사는 빈 폴더, 올리기 정리는 묶음마다) |
+| `dept_inbox/` | 본부 영업기회 엑셀 받는 폴더 기본값 (`dept_inbox_dir`) |
+| `models/` | 받아쓰기 모델 (백업하지 않음) |
+| `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
+| `config.toml` (`solbox/`) | 설정 (`secret_key`, 주소·포트, 인증서, `claude_cmd` …). 저장소에 올리지 않아요 |
+
+## 6. 바깥과 닿는 곳
+
+| 곳 | 쓰는 때 | 필요한 것 |
+| --- | --- | --- |
+| 직원 브라우저 | 매일 | 사내망에서 회사 PC 로 HTTPS (자체 서명 인증서 가능) |
+| Claude CLI → Claude | AI 작업 | 회사 PC 에 설치하고 서버를 돌리는 Windows 계정으로 로그인 |
+| 조달청 나라장터 OpenAPI | 입찰 공고·발주계획 하루 한 번 | 관리자가 넣은 인증키, 회사 PC 의 인터넷 접속 |
+| GitHub (`origin/main`) | 시스템 업데이트 | 회사 PC 의 git 과 인터넷 접속 |
+| SAP | 본부 영업기회 엑셀 (서버 밖 Windows 작업) | 회사 PC 의 SAP GUI·사내망 (설정 `sap-config.ini` 는 올리지 않아요) |
+| 받아쓰기 모델 저장소 | `stt-setup` 때 한 번 | 인터넷. 서버 자체는 인터넷에 접속하지 않아요 |
+| 회사 PC 의 Claude Code (MCP) | 선택, 조회·간단한 고치기 | `pip install -e ".[mcp]"`, `claude mcp add` 등록 (stdio, 포트 없음) |
+| 띵즈 앱 | 메모함 | 회사 PC 브라우저에서 켠 띵즈 앱 (솔박스가 바깥에 접속하지 않음) |
+
+- 화면은 바깥 주소(CDN·글꼴·아이콘·스크립트)를 부르지 않아요.
+- 개발과 시험은 클라우드 세션에서 회사 망 없이 돼요(실제 Claude 대신 가짜 CLI). 실제 Claude CLI 동작, Windows 스크립트, SAP 받기, 받아쓰기, 시스템 업데이트는 회사 PC 가 있어야 확인돼요(`README.md` 수동 확인 목록).
+
+## 7. 바뀐 기록
+
+| 날짜 | 바뀐 것 | PR |
+| --- | --- | --- |
+| 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
+| 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |
