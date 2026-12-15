@@ -5,6 +5,7 @@
 - 실행 신분: `SOLBOX_MCP_USER=<솔박스 아이디>` (필수). 그 사람의 팀 보기 범위로 보고, 고친 사람으로 남는다.
 - 쓰기: `SOLBOX_MCP_WRITE=1` 일 때만 쓰기 도구가 목록에 나온다. 지우는 도구는 없다.
 - 명함 확인·고객·파트너·담당자 등록 도구는 `app/mcp_people.py` (`add_tools`).
+- 명함 수신함 '등록 대기' 도구(list_pending_cards·confirm_pending_card)는 `app/mcp_cards.py` (`add_tools`).
 - DB 를 만들거나 칸을 더하지 않는다 (마이그레이션은 웹 서버가 시작할 때 한다). DB 가 없으면 알리고 멈춘다.
 - 도구 몸통은 `app/mcp_tools.py`. 선택 설치 `pip install -e ".[mcp]"` 가 MCP 라이브러리를 깐다.
 """
@@ -117,6 +118,9 @@ def build_server(tools: SolboxTools):
     from app import mcp_people
 
     mcp_people.add_tools(server, tools, ro)  # 명함 확인(조회 둘)·고객·파트너·담당자 등록(쓰기 둘)
+    from app import mcp_cards
+
+    mcp_cards.add_tools(server, tools, ro)  # 명함 수신함 등록 대기(조회 하나·처리 하나)
     return server
 
 

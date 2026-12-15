@@ -51,6 +51,13 @@ backup_keep_days = 14
 # 서버가 1분마다 이 폴더를 보고 새 엑셀을 가져와요. 생략하면 data_dir 안의 dept_inbox 폴더. 상대 경로는 이 설정 파일이 있는 폴더 기준이다.
 # dept_inbox_dir = "C:/solbox/data/dept_inbox"
 
+# 명함 수신함 가져오기 (선택, 기본은 꺼짐): 직원들이 휴대폰 Claude 로 올린 명함을 바깥 수신함에서 가져와 '등록 대기'에 넣어요.
+# 등록은 사람이 확인한 뒤에만 해요. 회사 PC 에서 수신함으로 나가는 https 요청만 하고, 들어오는 포트는 열지 않아요.
+# 토큰은 여기 적지 않아요: Windows 자격 증명 관리자 > 일반 자격 증명에 주소 'SolBox/card-inbox' 로 넣어요 (docs/운영가이드.md).
+# 회사 개인정보 반출 승인 전에는 켜지 않아요.
+# card_inbox_url = "https://card-inbox.<계정>.workers.dev"
+# card_inbox_interval_min = 10
+
 # 제안서 PPT 모든 장에 깔 배경 그림 파일 (선택, 기본은 없음). 회사가 따로 마련한, 로고가 없는 16:9 그림(가로 2000px 이상 권장, jpg·png)일 때만 적는다.
 # 보통은 적지 않는다: 적지 않거나 파일이 없으면 그림 없이 옅은 회색 바탕으로 만든다 (이것이 기본 모양이다). 상대 경로는 이 설정 파일이 있는 폴더 기준이다. 그림 파일은 저장소에 올리지 않는다.
 # deck_background = "C:/solbox/deck-background.jpg"

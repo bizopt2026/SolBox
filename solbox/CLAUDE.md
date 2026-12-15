@@ -66,6 +66,7 @@
 - 실행 계정 `SOLBOX_MCP_USER=<솔박스 아이디>`(필수, 비활성이면 거절): 그 사람의 **팀 보기 범위**로 보고, 고친 사람으로 남는다. 설정은 `SOLBOX_CONFIG` → 지금 폴더 `config.toml` → 솔박스 폴더 `config.toml`. DB 를 만들거나 마이그레이션하지 않는다 (웹 서버가 한다).
 - 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나온다. **지우는 도구는 없다.** 명함 도구(`app/mcp_people.py`)는 로그를 남기지 않는다 (전화·이메일 값이 로그에 남지 않게, `tests/test_mcp_people.py` 가 본다). 결과 글의 전화·이메일은 `mcp_tools.redact` 로 가린다: 활동 기록 미리보기·제목, `get_record`·`list_records`·`search` 의 메모·연락처·소개 같은 자유 글 칸과 목록 한 줄 요약 (가린 뒤 자른다: `_txt`; 웹 함수가 이미 자른 글은 잘린 끝 앞 조각도 가린다). 오류(DB·그 밖 모두)는 `SolboxTools.run` 이 일반 글(`FAILED`, 오류 종류 이름만)로 바꾸고 오류 글(넣은 값·SQL)은 보이지도 로그에 남기지도 않는다. 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춘다. 코어 UPDATE/DELETE 를 쓰지 않는다. AI 작업은 넣지 않는다(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않는다). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 준다.
 - 결과는 짧은 한국어 글, 목록 기본 20건(최대 100), 넘치면 "외 N건". 기록마다 `[종류 #번호]` 와 웹 주소.
+- 명함 수신함 (2026-12-15): 바깥 수신함(card-inbox, Contacts 저장소)에서 명함을 가져오는 것은 **웹 서버의 스케줄러만** 한다 (`app/card_inbox.py`, `card_inbox_url` 이 있을 때 10분마다, 나가는 https 만, 토큰은 Windows 자격 증명 관리자 `SolBox/card-inbox`). 넣고 커밋한 뒤에만 수신함에 지우라고(ack) 한다. MCP 는 수신함과 통신하지 않는다. 로그·상태(`app_settings.card_inbox_status`)에는 건수·시각·오류 종류만. 등록 화면(웹)은 디자인팀 시안 뒤.
 
 | 도구 | 하는 일 |
 |---|---|
@@ -84,6 +85,8 @@
 | `contact_history(kind, id, limit=10)` | 고객·파트너·담당자 한 건의 활동 기록 최근 순 (팀 보기 범위) |
 | `register_company(kind, name, industry="", memo="", aliases="", contact_name="", …)` | 쓰기: 새 고객·파트너(+ 담당자 한 사람). 사용자 확인 뒤에만 부른다. 같거나 비슷한 회사·같은 연락처의 사람이 있으면 **언제나** 등록하지 않고 목록을 돌려준다 (건너뛰는 인자 없음: 다른 회사가 맞으면 사용자가 웹 화면에서 등록) |
 | `add_contact(company_kind, company_id, name, …)` | 쓰기: 있는 고객·파트너에 담당자 한 사람. 같은 사람(`contacts.same_person`)이면 더하지 않고, 같은 연락처의 사람이 다른 회사에 있으면 언제나 멈춘다 (건너뛰는 인자 없음) |
+| `list_pending_cards(limit=10)` | 명함 수신함 등록 대기 (`app/mcp_cards.py`): 수신함에서 가져온 명함(`pending_cards`) 오래된 순, 장마다 가린 전화·이메일·올린 사람, 같은 사람·같은 회사 후보, 등록 구분 제안 |
+| `confirm_pending_card(card_id, decision, company_kind="", company_id=0)` | 쓰기: 사용자 확인 뒤에만. decision 새 회사(`register_company` 와 같은 길, 비슷하면 멈춤)·담당자 추가·넘김. 값은 카드에 저장된 그대로. 처리하면 카드의 명함 내용을 지운다 |
 
 회사 PC 등록 (솔박스 서버 PC, PowerShell, 처음 한 번 `cd C:\bizopt2026\solbox; python -m pip install -e ".[mcp]"`):
 ```powershell

@@ -29,6 +29,10 @@ class Settings:
     backup_keep_days: int = 14
     # 본부 영업기회 자동 가져오기 (2026-12-10): SAP 받기 작업(scripts/sap_sync.ps1)이 엑셀을 놓는 폴더. 비우면 data_dir/dept_inbox
     dept_inbox_dir: Path | None = None
+    # 명함 수신함 가져오기 (2026-12-15, app/card_inbox.py): 바깥 수신함 주소 (https://card-inbox.<계정>.workers.dev). 비우면 꺼짐.
+    # 토큰은 여기 적지 않고 Windows 자격 증명 관리자(일반 자격 증명 'SolBox/card-inbox')에 둔다
+    card_inbox_url: str = ""
+    card_inbox_interval_min: int = 10
     transcriber: str = "none"
     transcribe_model: str = "small"
     transcribe_language: str = "ko"
@@ -197,6 +201,22 @@ def load_settings(path: Path | None = None) -> Settings:
         raw["dept_inbox_dir"] = inbox if inbox.is_absolute() else path.resolve().parent / inbox
     else:
         raw.pop("dept_inbox_dir", None)
+    if "card_inbox_url" in raw:
+        from app.card_inbox import PullError, check_url
+
+        if not isinstance(raw["card_inbox_url"], str):
+            raise _bad("card_inbox_url", f"{raw['card_inbox_url']!r} (https 주소 글)")
+        if raw["card_inbox_url"].strip():
+            try:
+                raw["card_inbox_url"] = check_url(raw["card_inbox_url"])
+            except PullError as e:
+                raise _bad("card_inbox_url", f"{raw['card_inbox_url']!r} ({e})") from None
+        else:
+            raw["card_inbox_url"] = ""
+    if "card_inbox_interval_min" in raw:
+        v = raw["card_inbox_interval_min"]
+        if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 1440:
+            raise _bad("card_inbox_interval_min", f"{v!r} (1~1440 사이의 정수, 분)")
     if "backup_dir" in raw:
         backup_dir = Path(raw["backup_dir"])
         if not backup_dir.is_absolute():
