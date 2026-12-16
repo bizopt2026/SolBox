@@ -126,7 +126,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), MCP 쓰기 스위치 기록(`mcp_switch_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. '27 목표 칸(2026-12-15): 영업기회 수주 품의 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 |
+| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), MCP 쓰기 스위치 기록(`mcp_switch_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py` |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `knowledge/` | DB 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
 | `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
@@ -136,6 +136,7 @@ flowchart LR
 | `dept_inbox/` | 본부 영업기회 엑셀 받는 폴더 기본값 (`dept_inbox_dir`) |
 | `models/` | 받아쓰기 모델 (백업하지 않음) |
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
+| `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 수주 품의 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
 | `config.toml` (`solbox/`) | 설정 (`secret_key`, 주소·포트, 인증서, `claude_cmd` …). 저장소에 올리지 않아요 |
 
 ## 6. 바깥과 닿는 곳
@@ -158,9 +159,9 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
-| 2026-12-15 | 3번 `goals.py`·`routers/goals.py`, 5번 새 칸 `opportunities.won_approved_on`·`won_amount`·`won_approval_ref`·`joint_win`·`joint_with`, `proposals.feasibility_done_on` (시작 때 `migrate` 가 옛 DB 에 더함) | #31 |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
+| 2026-12-15 | 3번 `goals.py`·`routers/goals.py`, 5번 새 칸 `opportunities.won_approved_on`·`won_amount`·`won_approval_ref`·`joint_win`·`joint_with`, `proposals.feasibility_done_on` (시작 때 `migrate` 가 옛 DB 에 더함) | #31 |
 | 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | #25 |
 | 2026-12-16 | 3번 `bids.doc_files`(공고서 확인하기 단추) | 이번 PR |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
