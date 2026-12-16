@@ -80,7 +80,11 @@ jobs:
   # 병합 리허설 전용 (이 브랜치에만, PR 에 넣지 않음): 전체 시험을 회사 PC 와 같은 Windows·Python 3.11 에서
   pytest-windows-full:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: solbox
@@ -96,5 +100,9 @@ jobs:
           cache-dependency-path: solbox/pyproject.toml
       - name: 설치
         run: python -m pip install -e ".[dev]"
-      - name: 전체 시험
-        run: python -m pytest -q -W error -n auto
+      - name: 전체 시험 (6개로 나눠 그중 하나)
+        shell: bash
+        run: |
+          files=$(python -c "import glob; fs=sorted(glob.glob('tests/**/test_*.py', recursive=True)); print(' '.join(fs[${{ matrix.shard }}::6]))")
+          echo "$files" | wc -w
+          python -m pytest -q -W error -n auto $files
