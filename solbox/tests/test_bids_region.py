@@ -270,11 +270,23 @@ def test_panel_no_doc_ref_notice_when_region_read(db, user_client):
     assert 'data-code="region-doc"' not in html and 'data-code="region-limit"' in html
 
 
-def test_region_no_fields_flag():
-    """2026-12-16 회사 PC: 나라장터 화면은 지역제한 "공고서참조"인데 목록 조회 자료(raw)에는 지역 칸이 아예 없던 공고."""
-    assert bids.bid_region(notice(raw={"bidNtceNo": "R26BK01902546"}))["no_region_fields"]
-    assert not bids.bid_region(notice(raw={"prtcptPsblRgnNm": ""}))["no_region_fields"]
-    assert not bids.bid_region(notice(raw={"rgnLmtBidLocplcJdgmBssNm": "본사 소재지"}))["no_region_fields"]
+def test_region_unread_flag():
+    """2026-12-16 회사 PC: 나라장터 화면은 지역제한 "공고서참조"인데 조회 자료에서는 지역 칸을 못 읽은 공고. 칸이 없거나 비어도 같다."""
+    assert bids.bid_region(notice(raw={"bidNtceNo": "R26BK01902546"}))["region_unread"]
+    assert bids.bid_region(notice(raw={"prtcptPsblRgnNm": "", "prtcptLmtRgnNm": None, "jntcontrctDutyRgnNm1": " "}))["region_unread"]
+    assert bids.bid_region(notice(raw={"rgnLmtBidLocplcJdgmBssNm": "본사 소재지"}))["region_unread"]
+    # 지역을 읽었거나 공고서참조면 아니다
+    assert not bids.bid_region(notice(raw={"prtcptPsblRgnNm": "부산광역시"}))["region_unread"]
+    assert not bids.bid_region(notice(raw={"jntcontrctDutyRgnNm1": "부산광역시"}))["region_unread"]
+    assert not bids.bid_region(notice(raw={"prtcptPsblRgnNm": "공고서참조"}))["region_unread"]
+
+
+@pytest.mark.parametrize("raw", [{"prtcptPsblRgnNm": ""}, {"prtcptPsblRgnNm": "", "jntcontrctDutyRgnNm1": "", "rgnLmtBidLocplcJdgmBssNm": ""}])
+def test_panel_empty_region_fields_show_doc_button(db, user_client, raw):
+    """빈 지역 칸만 있는 공고에도 회색 안내와 공고서 확인하기 단추가 보인다."""
+    row = add_notice(db, raw={**raw, "ntceSpecDocUrl1": G2B_FILE + "1", "ntceSpecFileNm1": "입찰공고문.hwp"})
+    html = user_client.get(f"/bids/{row.id}").text
+    assert 'data-code="region-nofield"' in html and f'data-code="doc-open" href="{G2B_FILE}1"' in html
 
 
 def test_panel_no_region_fields_shows_doc_button(db, user_client):
@@ -282,7 +294,7 @@ def test_panel_no_region_fields_shows_doc_button(db, user_client):
     row.url = "https://www.g2b.go.kr/link/x"
     db.commit()
     html = user_client.get(f"/bids/{row.id}").text
-    assert 'data-code="region-nofield"' in html and "조달청 자료에 지역 제한·지역의무 공동도급 칸이 없어요." in html
+    assert 'data-code="region-nofield"' in html and "조달청 자료에는 지역 제한·지역의무 공동도급 내용이 없어요." in html
     assert f'data-code="doc-open" href="{G2B_FILE}1"' in html and 'data-code="region-doc"' not in html
     # 정렬은 그대로 수요기관 기준
     assert 'data-code="bid-region">부산</b> 업체 먼저' in html and "수요기관: 부산광역시교육청" in html
@@ -295,3 +307,13 @@ def test_ai_text_names_region_and_tier(db):
     text = cowork.cowork_items.bid_text(row)
     assert "발주 지역: 부산 (수요기관 부산광역시교육청)" in text
     assert "- 부산통신 (부산, 지역 내): 낙찰 1건" in text and "- 울산통신 (울산, 인접 지역)" in text
+
+
+def test_detail_ai_card_under_memo_left_column(db, user_client):
+    """12/16 실장님: 입찰 상세의 AI 대화 카드는 왼쪽 '내 메모' 바로 아래, 오른쪽은 파트너 후보만."""
+    row = add_notice(db)
+    html = user_client.get(f"/bids/{row.id}").text
+    main, aside = html.split('<aside class="daside"', 1)
+    assert 'id="h-cowork"' in main and 'id="h-cowork"' not in aside
+    assert main.index('id="h-memo"') < main.index('id="h-cowork"')
+    assert 'aria-label="파트너 후보"' in html and "파트너 후보와 AI 대화" not in html
