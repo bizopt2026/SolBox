@@ -1039,7 +1039,7 @@ class ResearchRun(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     slot: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 예약 실행이 맡은 예정 시각
-    trigger: Mapped[str] = mapped_column(String)  # schedule / manual
+    trigger: Mapped[str] = mapped_column(String)  # schedule / manual / question(질문 리서치 의뢰)
     status: Mapped[str] = mapped_column(String, default=ontology.JOB_RUNNING)  # running / done / partial / failed
     requester_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
@@ -1055,12 +1055,14 @@ class ResearchReport(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("research_runs.id"))
-    kind: Mapped[str] = mapped_column(String)  # area / suggest
+    kind: Mapped[str] = mapped_column(String)  # area / suggest / question
     area: Mapped[str] = mapped_column(String, default="")
     title: Mapped[str] = mapped_column(String, default="")
     trends: Mapped[list] = mapped_column(JSON, default=list)
     insights: Mapped[list] = mapped_column(JSON, default=list)
     suggestions: Mapped[list] = mapped_column(JSON, default=list)
+    request: Mapped[dict] = mapped_column(JSON, default=dict)  # 질문 리서치(kind="question")의 의뢰 {"topic", "questions", "due", "via"}
+    answers: Mapped[list] = mapped_column(JSON, default=list)  # 질문 리서치의 질문별 답 [{"question", "answer", "sources", "unverified", "needs_check"}]
     job_id: Mapped[int | None] = mapped_column(ForeignKey("ai_jobs.id"), nullable=True)
     status: Mapped[str] = mapped_column(String, default=ontology.JOB_PENDING)  # pending / done / failed
     error: Mapped[str] = mapped_column(Text, default="")
@@ -1074,6 +1076,18 @@ class AppSetting(Base):
 
     key: Mapped[str] = mapped_column(String, primary_key=True)
     value: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class McpSwitchLog(Base):
+    """MCP 쓰기 스위치를 켜고 끈 기록 (2026-12-15, app/mcp_switch.py). 웹 화면만 쓰고, 지우는 화면은 없다."""
+
+    __tablename__ = "mcp_switch_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    username: Mapped[str] = mapped_column(String, default="")  # 바꾼 사람 아이디 (계정이 지워져도 남는다)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)  # 바꾼 뒤 값: True 켬, False 끔
 
 
 # ======================================================================================
