@@ -14,6 +14,8 @@
   코어 질의(연결 따라가기의 걸음 `relations.Edge.pairs`, 단계 이동 세기)는 걸러지지 않으므로 그 자리에서 `current`·`visible_ids` 로 거른다.
   POST 는 거르지 않는다: 지우기 전 딸린 기록 세기·연쇄 삭제·지식 사본 쓰기가 전부를 봐야 해서다 (대상 기록 자체는 위의 주소 검사가 막는다).
   연결 목록을 통째로 바꾸는 폼 저장은 `relink` 로: 볼 수 없는 번호는 잇지 않고, 지금 이어진 것 중 볼 수 없는 것은 그대로 둔다.
+  폼이 보낸 번호 하나를 잇는 칸(제안 건의 영업기회·프로젝트, 수주 전환의 기존 프로젝트)은 `sees` 로, 목록의 일괄 처리(영업기회 단계,
+  후속 조치 완료·담당)는 `visible_rows` 로 거른다 (2026-12-15 검토: 일괄 처리가 다른 팀 기록을 바꿨다).
 - AI 작업·예약 작업·지식 사본(`knowledge/`)은 거르지 않는다 (요청 세션이 아니다). AI 가 읽는 지식은 팀 간 공유하고(사용자 결정 2026-12-11),
   사본에 팀 공유 기록의 팀을 적어 출처를 밝힌다 (`team_name`, `knowledge.py`).
 """
@@ -217,6 +219,26 @@ def visible_ids(db: Session, model, ids, viewer: Viewer | None) -> set[int]:
             chunk = ordered[i:i + 500]
             out.update(db.scalars(select(model.id).where(model.id.in_(chunk), visible(model, viewer))))
     return out
+
+
+def sees(db: Session, user: User | None, obj) -> bool:
+    """POST 에서 폼이 보낸 번호 하나를 이을 때 쓴다: `user` 가 `obj` 를 볼 수 있나 (거르는 모델이 아니거나 모두 보는 사람이면 참, 없는 기록은 거짓).
+    POST 세션은 거르지 않으므로, 번호를 짐작해 남의 팀 기록에 잇거나 바꾸지 못하게 이 검사를 거친다."""
+    if obj is None:
+        return False
+    viewer = viewer_of(user) if user is not None else None
+    return obj.id in visible_ids(db, type(obj), [obj.id], viewer)
+
+
+def visible_rows(db: Session, user: User | None, rows) -> list:
+    """일괄 처리용: 폼이 보낸 번호로 읽은 `rows` 중 `user` 가 볼 수 있는 것만 (순서 그대로). 볼 수 없는 기록은 조용히 빠진다
+    (주소로 열면 404 인 기록을 목록의 "여러 개 고르기"로 바꾸지 못하게)."""
+    rows = list(rows)
+    viewer = viewer_of(user) if user is not None else None
+    if viewer is None or not rows:
+        return rows
+    seen = visible_ids(db, type(rows[0]), [r.id for r in rows], viewer)
+    return [r for r in rows if r.id in seen]
 
 
 def relink(db: Session, user: User | None, current_objs, picked) -> list:

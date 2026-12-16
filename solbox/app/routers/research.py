@@ -18,7 +18,10 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS
 from app.main import render
 from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
-from app.research import can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads, register_item, start_run
+from app.research import (
+    QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_TRIGGER, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
+    register_item, running_weekly, start_run,
+)
 from app.routers._common import paginate
 from app.security import require_admin, require_user
 from app.checks import is_unopened
@@ -27,6 +30,7 @@ from app.sources import SourceLookup
 router = APIRouter(prefix="/research")
 
 ADMIN_PAGE = "/admin/research"
+JOB_KINDS = {"area": "research_area", "suggest": "research_suggest", QUESTION_KIND: QUESTION_JOB_KIND}  # 보고서 종류 -> 다시 시도할 AI 작업
 RUNNING_DELETE = "진행 중인 조사는 삭제할 수 없어요."
 
 
@@ -46,10 +50,36 @@ def _trend_view(trend: dict) -> dict:
     return {**trend, "sources": sources}
 
 
+def report_name(report: ResearchReport) -> str:
+    """진행·실패 목록에 보이는 보고서 이름: 분야 이름, 발굴 방향 제안, 질문 리서치."""
+    return RESEARCH_AREAS.get(report.area, report.area) if report.kind == "area" else ontology.REPORT_KINDS.get(report.kind, report.kind)
+
+
+def _source_view(s) -> dict:
+    url = s.get("url", "") if isinstance(s, dict) else ""
+    title = s.get("title", "") if isinstance(s, dict) else ""
+    opened = s.get("opened", True) if isinstance(s, dict) else True  # 옛 기록은 열어 본 것으로 본다
+    date = s.get("date", "") if isinstance(s, dict) else ""
+    return {"title": title or url, "url": url, "opened": bool(opened), "date": date, **_link(url)}
+
+
+def question_view(report: ResearchReport | None) -> dict | None:
+    """질문 리서치 보고서를 화면 모양으로: 의뢰(주제·질문·기한)와 질문별 답."""
+    if report is None:
+        return None
+    req = report.request or {}
+    answers = [{**a, "sources": [_source_view(s) for s in a.get("sources") or []]} for a in report.answers or [] if isinstance(a, dict)]
+    return {"report": report, "topic": req.get("topic", "") or report.title, "questions": [q for q in req.get("questions") or [] if isinstance(q, str)],
+            "due": req.get("due", ""), "answers": answers, "insights": [i for i in report.insights or [] if i]}
+
+
 def _search_text(run: ResearchRun) -> str:
     parts: list[str] = []
     for r in run.reports:
         parts.append(r.title or "")
+        req = r.request or {}
+        parts += [str(req.get("topic", "")), *(str(q) for q in req.get("questions") or [])]
+        parts += [str(a.get("answer", "")) for a in r.answers or [] if isinstance(a, dict)]
         for t in r.trends or []:
             parts += [t.get("headline", ""), t.get("summary", "")]
         parts += [str(i) for i in r.insights or []]
@@ -58,10 +88,16 @@ def _search_text(run: ResearchRun) -> str:
 
 
 def run_summary(run: ResearchRun) -> dict:
+    if run.trigger == QUESTION_TRIGGER:  # 질문 리서치: 주제, 질문 수, 첫 답
+        q = next((r for r in run.reports if r.kind == QUESTION_KIND), None)
+        view = question_view(q)
+        first = next((a["answer"] for a in (view["answers"] if view else []) if a.get("answer")), "")
+        return {"run": run, "question": view, "counts": [], "insight": first}
     done = [r for r in run.reports if r.kind == "area" and r.status == "done"]
     insights = [i for r in done for i in r.insights or []]
     return {
         "run": run,
+        "question": None,
         "counts": [(RESEARCH_AREAS.get(r.area, r.area), len(r.trends or [])) for r in done],
         "insight": insights[0] if insights else "",
     }
@@ -115,9 +151,11 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     # 모든 동향이 같은 "본문 미확인" 이유뿐이면 줄마다 배지를 달지 않고 조사 전체에 안내 한 번 (서버가 웹 페이지를 열 수 없을 때는 늘 이렇다)
     unopened_all = bool(all_trends) and all(t.get("needs_check") and all(is_unopened(n) for n in t["needs_check"]) for t in all_trends)
     # 일부만 실패한 조사: 무엇이 실패했는지와 (관리자에게) 다시 시도 (베타 점검 2026-11-27: 배지만 "일부 실패"였다)
-    failed = [{"report": r, "name": RESEARCH_AREAS.get(r.area, r.area) if r.kind == "area" else "발굴 방향 제안"} for r in run.reports if r.status == "failed"]
+    failed = [{"report": r, "name": report_name(r)} for r in run.reports if r.status == "failed"]
     chats = item_thread_counts(db, report_ids)
-    return render(request, "research/run.html", chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
+    question = question_view(next((r for r in run.reports if r.kind == QUESTION_KIND), None))
+    requester = db.get(User, run.requester_id) if run.requester_id else None
+    return render(request, "research/run.html", question=question, requester=requester, chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
                   suggest_insights=suggest_insights, src=SourceLookup(db, ui=True), registered=registered)
 
 
@@ -189,7 +227,7 @@ def run_status(run_id: int, request: Request, user: User = Depends(require_user)
     for r in run.reports:
         job = db.get(AIJob, r.job_id) if r.job_id else None
         position = queue_position(db, job) if job is not None else 0
-        label = RESEARCH_AREAS.get(r.area, r.area) if r.kind == "area" else "발굴 방향 제안"
+        label = report_name(r)
         rows.append({"report": r, "area": label, "job": job, "position": position})
     return render(request, "research/_run_status.html", run=run, rows=rows, show_note=request.query_params.get("note") != "0")
 
@@ -204,12 +242,12 @@ def retry_report(report_id: int, admin: User = Depends(require_admin), db: Sessi
     if report.status != "failed":
         raise HTTPException(status_code=400, detail="실패한 보고서만 다시 시도할 수 있어요.")
     run = report.run
-    if run.status != "running":
-        other = db.query(ResearchRun.id).filter(ResearchRun.status == "running", ResearchRun.id != run.id).first()
-        if other is not None:  # 조사는 한 번에 하나만 돈다.
+    if run.status != "running" and run.trigger != QUESTION_TRIGGER:  # 질문 리서치는 주간 조사와 따로 돈다
+        other = running_weekly(db).filter(ResearchRun.id != run.id).first()
+        if other is not None:  # 주간 조사는 한 번에 하나만 돈다.
             return notices.redirect(ADMIN_PAGE, "research_busy")
     rid, run_id = report.id, run.id
-    job_kind = "research_area" if report.kind == "area" else "research_suggest"
+    job_kind = JOB_KINDS.get(report.kind, "research_suggest")
     db.rollback()  # 쓰기를 새로 시작한다
     job = AIJob(kind=job_kind, input={"report_id": rid}, requester_id=admin.id, priority=10, status="pending")
     db.add(job)
