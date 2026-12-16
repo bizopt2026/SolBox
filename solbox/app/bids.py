@@ -446,6 +446,9 @@ def _region(address: str) -> str:
 LIMIT_FIELDS = ("prtcptPsblRgnNm", "prtcptLmtRgnNm")
 LIMIT_BASIS_FIELD = "rgnLmtBidLocplcJdgmBssNm"  # 지역제한 소재지 판단 기준 (예: 본사 소재지). 글로만 보인다
 DUTY_FIELDS = ("jntcontrctDutyRgnNm1", "jntcontrctDutyRgnNm2", "jntcontrctDutyRgnNm3")  # 지역의무 공동도급 지역
+# 나라장터 지역 칸에 지역 대신 "공고서참조"가 적힌 공고 (2026-12-16 회사 PC: 지역의무 공동도급 조건이 공고서 본문에만 있었다).
+# 어느 칸에 오는지 아직 몰라 지역·제한·공동도급 칸 이름(rgn·Rgn·Lmt 가 든 칸)을 모두 본다
+_DOC_REF_RE = re.compile(r"공고서\s*참조")
 TIER_IN, TIER_NEAR, TIER_OTHER, TIER_UNKNOWN, TIER_OUT = 0, 1, 2, 3, 4  # 지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖
 
 
@@ -458,7 +461,8 @@ def bid_region(notice: BidNotice) -> dict:
 
     수요기관이 공고기관보다 먼저다: 지방조달청은 입찰 절차만 맡고 조달청 본청(대전)은 전국 공고도 내서, 일을 맡기는 곳(현장)과 다를 수 있다.
     돌려주는 것: sidos(지역 내 시·도), near(인접 시·도), source(어디서 정했나), basis(그 글),
-    limit(참가 가능 시·도, 없으면 []), limit_text(지역 제한 칸 글), limit_basis(소재지 판단 기준), duty(의무 공동도급 시·도), duty_text.
+    limit(참가 가능 시·도, 없으면 []), limit_text(지역 제한 칸 글), limit_basis(소재지 판단 기준), duty(의무 공동도급 시·도), duty_text,
+    doc_ref(지역 조건을 공고서에서 확인해야 함: 칸이 "공고서참조"이거나 칸 글에서 시·도를 못 읽음).
     """
     raw = notice.raw if isinstance(notice.raw, dict) else {}
     limit_text, duty_text = _raw_text(raw, LIMIT_FIELDS[:1]) or _raw_text(raw, LIMIT_FIELDS[1:]), _raw_text(raw, DUTY_FIELDS)
@@ -474,7 +478,10 @@ def bid_region(notice: BidNotice) -> dict:
     else:
         sidos, source, basis = [], "", ""
     near = list(dict.fromkeys(x for s in sidos for x in regions.neighbors(s) if x not in sidos))
-    return {"sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
+    # 지역 조건이 공고서에 있다: 칸이 "공고서참조"이거나, 지역 제한·공동도급 칸에 글은 있는데 시·도를 못 읽었다
+    doc_ref = any(isinstance(v, str) and _DOC_REF_RE.search(v) for k, v in raw.items() if re.search("rgn|Lmt", k, re.I)) \
+        or bool(limit_text and not limit) or bool(duty_text and not duty)
+    return {"doc_ref": doc_ref, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
             "limit_basis": str(raw.get(LIMIT_BASIS_FIELD) or "").strip(), "duty": duty, "duty_text": duty_text}
 
 

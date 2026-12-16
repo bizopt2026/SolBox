@@ -47,8 +47,9 @@
   <p class="muted help">같은 종류·검색어 "{{ n.keyword }}"{{ josa(n.keyword or "", "으로/로")[(n.keyword or "") | length:] }} 이 공고 금액의 1/3~3배를 낙찰한 업체예요 (지난 {{ lookback }}개월).
     {% if breg.sidos %}발주 지역 <b data-code="bid-region">{{ breg.sidos | join("·") }}</b> 업체 먼저{% if breg.near %}, 다음 인접 지역({{ breg.near | join("·") }}){% endif %}, 그다음 다른 지역 순이에요 <span class="muted">({{ breg.source }}: {{ breg.basis }})</span>.
     {% else %}발주 지역을 알 수 없어 전국에서 낙찰 수 순이에요.{% endif %} 이름을 누르면 자세히 보여요.</p>
-  {% if breg.limit_text %}<p class="notice" role="note" data-code="region-limit">지역 제한 입찰이에요: {{ breg.limit_text }}{% if breg.limit_basis %} ({{ breg.limit_basis }}){% endif %}. {% if breg.limit %}이 지역 밖 업체는 "지역 제한 밖"으로 표시하고 맨 아래에 둬요.{% else %}지역 이름을 읽지 못해 업체마다 확인하지 못했어요.{% endif %}</p>{% endif %}
-  {% if breg.duty_text %}<p class="notice" role="note" data-code="region-duty">지역의무 공동도급 공고예요: {{ breg.duty_text }} 업체와 함께 들어가야 해요.</p>{% endif %}
+  {% if breg.limit %}<p class="notice" role="note" data-code="region-limit">지역 제한 입찰이에요: {{ breg.limit_text }}{% if breg.limit_basis %} ({{ breg.limit_basis }}){% endif %}. 이 지역 밖 업체는 "지역 제한 밖"으로 표시하고 맨 아래에 둬요.</p>{% endif %}
+  {% if breg.doc_ref %}<p class="notice" role="note" data-code="region-doc">지역 조건은 공고서에 있어요. 지역 업체만 들어가거나 지역 업체와 공동으로 들어가야 하는 공고일 수 있어 {% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터 공고</a>의 {% endif %}공고서에서 확인해 주세요.{% if breg.sidos %} 후보 순서는 {{ breg.source }} 기준이에요.{% endif %}</p>{% endif %}
+  {% if breg.duty %}<p class="notice" role="note" data-code="region-duty">지역의무 공동도급 공고예요: {{ breg.duty_text }} 업체와 함께 들어가야 해요.</p>{% endif %}
   {% if cand_running %}<p role="status" class="muted">조달청에서 찾는 중이에요… (한 번에 조회 {{ max_calls }}번까지)</p>{% endif %}
   {% if n.candidates_error %}<p class="notice" role="alert">마지막 찾기 실패: {{ n.candidates_error }}</p>{% endif %}
   {% if n.candidates is not none %}
