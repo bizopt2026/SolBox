@@ -507,7 +507,7 @@ def bid_region(notice: BidNotice) -> dict:
     돌려주는 것: sidos(지역 내 시·도), near(인접 시·도), source(어디서 정했나), basis(그 글),
     limit(참가 가능 시·도, 없으면 []), limit_text(지역 제한 칸 글), limit_basis(소재지 판단 기준), duty(의무 공동도급 시·도), duty_text,
     doc_ref(지역 조건을 공고서에서 확인해야 함: 칸이 "공고서참조"이거나 칸 글에서 시·도를 못 읽음),
-    no_region_fields(공고 자료에 지역 제한·공동도급 칸이 아예 없어 조건을 모름).
+    region_unread(공고 자료에서 지역 제한·공동도급 조건을 하나도 못 읽음: 칸이 없거나 비어 있음).
     """
     raw = notice.raw if isinstance(notice.raw, dict) else {}
     limit_text, duty_text = _raw_text(raw, LIMIT_FIELDS[:1]) or _raw_text(raw, LIMIT_FIELDS[1:]), _raw_text(raw, DUTY_FIELDS)
@@ -526,9 +526,10 @@ def bid_region(notice: BidNotice) -> dict:
     # 지역 조건이 공고서에 있다: 칸이 "공고서참조"이거나, 지역 제한·공동도급 칸에 글은 있는데 시·도를 못 읽었다
     doc_ref = any(isinstance(v, str) and _DOC_REF_RE.search(v) for k, v in raw.items() if re.search("rgn|Lmt", k, re.I)) \
         or bool(limit_text and not limit) or bool(duty_text and not duty)
-    # 공고 자료에 지역 제한·공동도급 칸이 아예 없다 (2026-12-16 회사 PC: 나라장터 화면은 "공고서참조"인데 목록 조회 자료에는 칸이 없던 공고)
-    no_region_fields = not any(re.search("rgn|Lmt", k, re.I) for k in raw)
-    return {"doc_ref": doc_ref, "no_region_fields": no_region_fields, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
+    # 공고 자료로는 지역 조건을 모른다: 칸이 없거나 비어 있다 (2026-12-16 회사 PC: 나라장터 화면은 "공고서참조"인데 조회 자료에서는 지역 칸을 못 읽은 공고).
+    # 칸 이름만 보면 빈 칸("")이 있을 때 놓친다 → 읽은 값으로 정한다.
+    region_unread = not (limit or duty or doc_ref)
+    return {"doc_ref": doc_ref, "region_unread": region_unread, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
             "limit_basis": str(raw.get(LIMIT_BASIS_FIELD) or "").strip(), "duty": duty, "duty_text": duty_text}
 
 
