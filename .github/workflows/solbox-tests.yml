@@ -54,7 +54,7 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File solbox\tests\windows\scripts_smoke.ps1
 
-  # MCP 도구(조회·명함 확인·등록)를 회사 PC 와 같은 Windows·Python 3.11 에서 돌려 본다 (2026-12-14, 한글 경로·stdio 자식 프로세스 포함)
+  # MCP 도구(조회·명함 확인·등록·리서치 의뢰·쓰기 스위치의 읽기 전용 연결)를 회사 PC 와 같은 Windows·Python 3.11 에서 돌려 본다 (2026-12-14, 한글 경로·stdio 자식 프로세스 포함)
   mcp-windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -74,4 +74,4 @@ jobs:
       - name: 설치
         run: python -m pip install -e ".[dev,mcp]"
       - name: MCP 시험
-        run: python -m pytest -q -W error tests/test_mcp.py tests/test_mcp_people.py
+        run: python -m pytest -q -W error tests/test_mcp.py tests/test_mcp_people.py tests/test_mcp_research.py tests/test_mcp_switch.py
