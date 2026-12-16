@@ -160,7 +160,7 @@ MATRIX_QUADRANTS = {"왼쪽 위": 0, "오른쪽 위": 1, "왼쪽 아래": 2, "�
 
 RESEARCH_AREAS = {"market": "시장", "tech": "기술", "policy": "정책"}  # 리서치 분야
 SUGGESTION_KINDS = {"new": "새로 찾을 솔루션", "push": "기존 솔루션 밀기"}  # 리서치 제안 종류
-REPORT_KINDS = {"area": "분야 동향", "suggest": "발굴 방향 제안", "question": "질문 리서치"}  # 리서치 보고서 종류 (question: MCP 로 의뢰한 질문별 웹 조사)
+REPORT_KINDS = {"area": "분야 동향", "suggest": "발굴 방향 제안", "question": "질문 리서치"}  # 리서치 보고서 종류 (question: 명령줄로 의뢰한 질문별 웹 조사)
 RUN_TRIGGERS = {"schedule": "예약", "manual": "수동", "question": "질문 의뢰"}  # 리서치 실행을 시작한 방식 (question: 질문 리서치 의뢰 한 건, 주간 조사와 따로 돈다)
 RUN_STATUSES = {"running": "진행", "done": "완료", "partial": "일부 실패", "failed": "실패"}  # 실행 상태
 
@@ -184,7 +184,7 @@ JOB_KINDS = {
     "proposal_slide": "구성안 한 장 AI 다시 쓰기",
     "research_area": "리서치 분야 조사",
     "research_suggest": "리서치 발굴 방향 제안",
-    "research_question": "질문 리서치 (MCP 의뢰)",
+    "research_question": "질문 리서치 (의뢰)",
     "research_keywords": "리서치 주제·키워드 추천",
     "intake_analyze": "올린 파일 정리",
     "ai_ping": "AI 연결 확인",

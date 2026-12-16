@@ -57,3 +57,102 @@ def test_cli_adds_missing_columns_to_an_older_database(cfg, monkeypatch):
     cli.main(["rebuild-knowledge"])
     assert len(seen) == 2
     assert _users(cfg) == ["boss"]
+
+
+# ---------- 명함 확인·질문 리서치 (2026-12-16 MCP 서버를 없애며 옮겨 온 명령) ----------
+
+def _admin(cfg, monkeypatch):
+    cli.main(["create-admin", "--username", "boss", "--name", "관리자", "--password", "pw123456"])
+
+
+def _db(cfg):
+    from app.config import load_settings
+    from app.db import make_engine, make_session_factory
+    engine = make_engine(load_settings(cfg).db_path)
+    return engine, make_session_factory(engine)
+
+
+def test_contact_find_prints_masked_result(cfg, monkeypatch, capsys):
+    from app.models import Contact, Customer
+    _admin(cfg, monkeypatch)
+    engine, factory = _db(cfg)
+    try:
+        with factory() as db:
+            kt = Customer(name="KT")
+            db.add(kt)
+            db.flush()
+            db.add(Contact(name="홍길동", phone="010-1234-5678", email="hong.gd@kt.com", customer_id=kt.id))
+            db.commit()
+    finally:
+        engine.dispose()
+    capsys.readouterr()
+    cli.main(["contact-find", "--user", "boss", "--phone", "+82 10 1234 5678"])
+    out = capsys.readouterr().out
+    assert out.startswith("솔박스에 등록된 사람이에요: 홍길동 (고객 KT)")
+    assert "010-****-5678" in out and "1234-5678" not in out and "hong.gd" not in out
+    cli.main(["contact-history", "--user", "boss", "고객", "1"])
+    assert "활동 기록 0건" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="이름·회사·전화·이메일"):
+        cli.main(["contact-find", "--user", "boss"])
+    with pytest.raises(SystemExit, match="없는 아이디"):
+        cli.main(["contact-find", "--user", "nobody", "--name", "홍길동"])
+
+
+def test_research_ask_creates_question_run(cfg, monkeypatch, capsys):
+    from sqlalchemy import select
+
+    from app.models import AIJob, ResearchReport
+    _admin(cfg, monkeypatch)
+    capsys.readouterr()
+    cli.main(["research-ask", "--user", "boss", "--topic", "EdgeDC 사업 검토", "--question", "엣지 DC 동향은?", "--question", "가스터빈 제도는?"])
+    out = capsys.readouterr().out
+    assert "질문 리서치를 의뢰했어요: [리서치 보고서 #1] EdgeDC 사업 검토" in out and "/research/runs/" in out and "#answers" in out
+    assert "1. 엣지 DC 동향은?" in out and "2. 가스터빈 제도는?" in out
+    engine, factory = _db(cfg)
+    try:
+        with factory() as db:
+            report = db.scalar(select(ResearchReport))
+            assert report.request == {"topic": "EdgeDC 사업 검토", "questions": ["엣지 DC 동향은?", "가스터빈 제도는?"], "due": "", "via": "cli"}
+            job = db.get(AIJob, report.job_id)
+            assert (job.kind, job.status, report.run.trigger) == ("research_question", "pending", "question")
+    finally:
+        engine.dispose()
+
+
+def test_research_ask_problem_leaves_nothing(cfg, monkeypatch):
+    from sqlalchemy import select
+
+    from app.models import AIJob, ResearchRun
+    _admin(cfg, monkeypatch)
+    with pytest.raises(SystemExit, match="기한은 YYYY-MM-DD"):
+        cli.main(["research-ask", "--user", "boss", "--topic", "주제", "--question", "질문", "--due", "17일까지"])
+    engine, factory = _db(cfg)
+    try:
+        with factory() as db:
+            assert db.scalar(select(ResearchRun)) is None and db.scalar(select(AIJob)) is None
+    finally:
+        engine.dispose()
+
+
+def test_research_ask_refused_when_ai_worker_off(cfg, monkeypatch):
+    _admin(cfg, monkeypatch)
+    cfg.write_text(cfg.read_text(encoding="utf-8") + "ai_worker_enabled = false\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="AI 처리기가 꺼져"):
+        cli.main(["research-ask", "--user", "boss", "--topic", "주제", "--question", "질문"])
+
+
+def test_contact_find_runs_as_child_process(cfg, monkeypatch):
+    """회사 PC 처럼 자식 프로세스로 돌려 본다 (Windows 콘솔·파이프에서 한글 출력이 끊기지 않게)."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    _admin(cfg, monkeypatch)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    env["SOLBOX_CONFIG"] = str(cfg)
+    root = Path(cli.__file__).resolve().parent.parent
+    done = subprocess.run([sys.executable, "-m", "app.cli", "contact-find", "--user", "boss", "--company", "가평군 기획예산과"],
+                          cwd=root, env=env, capture_output=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip()
