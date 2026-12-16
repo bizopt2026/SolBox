@@ -65,14 +65,14 @@ def _describe(db: Session, path: str, fmt=None) -> dict:
         return {"label": f"{f.original_name} ({sol.name})", "url": ontology.detail_url("solution", sol.id), "kind": t.kind_label}
     if code == "research_report":
         r = db.get(ResearchReport, int(v["id"]))
-        if r is None or (r.kind == "area") != (v["tag"] != "suggest"):
+        if r is None or (v["tag"] in ("suggest", "question") if r.kind == "area" else v["tag"] != r.kind):
             return _plain(path)
-        name = labels.RESEARCH_AREAS.get(r.area, r.area) if r.kind == "area" else ontology.REPORT_KINDS["suggest"]
+        name = labels.RESEARCH_AREAS.get(r.area, r.area) if r.kind == "area" else ontology.REPORT_KINDS.get(r.kind, r.kind)
         try:
             day = day_text(date.fromisoformat(v["day"]))
         except ValueError:
             day = v["day"]
-        anchor = r.area if r.kind == "area" and r.area else "suggestions"  # 같은 조사의 보고서마다 그 보고서 자리(분야 탭·발굴 방향 제안)로 간다
+        anchor = r.area if r.kind == "area" and r.area else "answers" if r.kind == "question" else "suggestions"  # 같은 조사의 보고서마다 그 보고서 자리(분야 탭·발굴 방향 제안·질문별 답)로 간다
         return {"label": f"{t.kind_label} {day} {name}", "url": f"{ontology.detail_url('research_run', r.run_id)}#{anchor}", "kind": t.kind_label}
     obj = db.get(t.model, int(v["id"]))  # solution / customer / project / partner / opportunity / bm
     if obj is None:
