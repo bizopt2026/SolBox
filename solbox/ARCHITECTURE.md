@@ -93,7 +93,7 @@ flowchart LR
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
 | `app/research.py` | 주간 웹 리서치, MCP 질문 리서치 의뢰(`start_question`) |
-| `app/g2b.py`, `bids.py`, `bid_plans.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관), 발주계획(`/bid-plans`) |
+| `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
 | `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
@@ -159,5 +159,6 @@ flowchart LR
 | --- | --- | --- |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
+| 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | 이번 PR |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |
