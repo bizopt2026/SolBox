@@ -150,14 +150,52 @@ def upsert(db: Session, notices: list[g2b.Notice], now: datetime) -> tuple[int, 
     return new, corrected
 
 
-def _window_start(db: Session, now: datetime) -> datetime:
+def _floor(now: datetime) -> datetime:
     # 달력 날짜로 7일(오늘 포함) 첫머리: 조달청 02 판의 한 번 조회 한도 안이라 나눠 부르지 않는다
-    floor = datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
+    return datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
+
+
+def _window_start(db: Session, now: datetime) -> datetime:
+    floor = _floor(now)
     try:
         last = datetime.fromisoformat(str(_setting(db, LAST_SUCCESS_KEY)))
     except ValueError:
         return floor
     return max(last, floor)
+
+
+# ---- 받지 못한 기간 (2026-12-15 종합 검토): 서버가 7일 넘게 꺼져 있으면 조회 기간 밖의 공고는 다시 받지 않는다.
+# 조용히 빠지지 않게 그 기간을 적어 두고 입찰 공고 목록 위에 보인다 (조달청에 거슬러 묻지 않는다: 하루 호출 한도).
+GAPS_KEY = "bids_gaps"  # [{"start", "end"}]: 받지 못한 기간 (end 는 다시 받기 시작한 때)
+GAPS_KEEP = 5
+
+
+def _note_gap(db: Session, now: datetime) -> None:
+    """받기에 성공하기 직전에 부른다: 마지막 성공이 조회 기간 첫머리보다 앞이면 그 사이를 적는다."""
+    last, floor = last_success(db), _floor(now)
+    if last is None or last >= floor:
+        return
+    keep = [g for g in (_setting(db, GAPS_KEY) or []) if isinstance(g, dict)]
+    keep.append({"start": last.isoformat(), "end": floor.isoformat()})
+    _put(db, GAPS_KEY, keep[-GAPS_KEEP:])
+
+
+def gaps(db: Session, now: datetime) -> list[dict]:
+    """목록 위에 보일 받지 못한 기간 [{"start", "end", "pending"}] (오래된 것부터).
+    적어 둔 기간은 공고 보관 기간(`KEEP_DAYS`) 동안 보이고, 마지막 성공이 지금 조회 기간보다 앞이면
+    다음 받기에서도 빠질 기간을 `pending` 으로 덧붙인다."""
+    out = []
+    for g in _setting(db, GAPS_KEY) or []:
+        try:
+            start, end = datetime.fromisoformat(g["start"]), datetime.fromisoformat(g["end"])
+        except (TypeError, KeyError, ValueError):
+            continue
+        if now - end <= timedelta(days=KEEP_DAYS):
+            out.append({"start": start, "end": end, "pending": False})
+    last, floor = last_success(db), _floor(now)
+    if last is not None and last < floor:
+        out.append({"start": last, "end": floor, "pending": True})
+    return out
 
 
 def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | None = None) -> RefreshResult:
@@ -191,6 +229,7 @@ def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | 
         store()  # 받은 만큼은 남기고 호출 수도 센다 (다음 조회가 같은 기간을 다시 묻는다)
         raise
     result = store()
+    _note_gap(db, now)
     _put(db, LAST_SUCCESS_KEY, now.isoformat())
     return result
 
@@ -468,7 +507,7 @@ def bid_region(notice: BidNotice) -> dict:
     돌려주는 것: sidos(지역 내 시·도), near(인접 시·도), source(어디서 정했나), basis(그 글),
     limit(참가 가능 시·도, 없으면 []), limit_text(지역 제한 칸 글), limit_basis(소재지 판단 기준), duty(의무 공동도급 시·도), duty_text,
     doc_ref(지역 조건을 공고서에서 확인해야 함: 칸이 "공고서참조"이거나 칸 글에서 시·도를 못 읽음),
-    no_region_fields(공고 자료에 지역 제한·공동도급 칸이 아예 없어 조건을 모름).
+    region_unread(공고 자료에서 지역 제한·공동도급 조건을 하나도 못 읽음: 칸이 없거나 비어 있음).
     """
     raw = notice.raw if isinstance(notice.raw, dict) else {}
     limit_text, duty_text = _raw_text(raw, LIMIT_FIELDS[:1]) or _raw_text(raw, LIMIT_FIELDS[1:]), _raw_text(raw, DUTY_FIELDS)
@@ -487,9 +526,10 @@ def bid_region(notice: BidNotice) -> dict:
     # 지역 조건이 공고서에 있다: 칸이 "공고서참조"이거나, 지역 제한·공동도급 칸에 글은 있는데 시·도를 못 읽었다
     doc_ref = any(isinstance(v, str) and _DOC_REF_RE.search(v) for k, v in raw.items() if re.search("rgn|Lmt", k, re.I)) \
         or bool(limit_text and not limit) or bool(duty_text and not duty)
-    # 공고 자료에 지역 제한·공동도급 칸이 아예 없다 (2026-12-16 회사 PC: 나라장터 화면은 "공고서참조"인데 목록 조회 자료에는 칸이 없던 공고)
-    no_region_fields = not any(re.search("rgn|Lmt", k, re.I) for k in raw)
-    return {"doc_ref": doc_ref, "no_region_fields": no_region_fields, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
+    # 공고 자료로는 지역 조건을 모른다: 칸이 없거나 비어 있다 (2026-12-16 회사 PC: 나라장터 화면은 "공고서참조"인데 조회 자료에서는 지역 칸을 못 읽은 공고).
+    # 칸 이름만 보면 빈 칸("")이 있을 때 놓친다 → 읽은 값으로 정한다.
+    region_unread = not (limit or duty or doc_ref)
+    return {"doc_ref": doc_ref, "region_unread": region_unread, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
             "limit_basis": str(raw.get(LIMIT_BASIS_FIELD) or "").strip(), "duty": duty, "duty_text": duty_text}
 
 

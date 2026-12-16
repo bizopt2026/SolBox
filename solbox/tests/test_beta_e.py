@@ -362,7 +362,7 @@ def test_auth_true_positives(text):
 
 @pytest.mark.parametrize("text", [
     "SSO login 화면은 사내망에서만 열려요", "the certificate has expired last week",
-    "build 4010 finished", "The sessions expired by design", "blog login page", "https://x.com/login-help",
+    "build 4010 finished", "The sessions expired by design", "blog login page", "https://x.invalid/login-help",
 ])
 def test_auth_negatives(text):
     assert classify_error(text) != "auth"
@@ -403,9 +403,9 @@ def test_prefixed_internal_paths_are_caught(text):
 
 
 @pytest.mark.parametrize("text", [
-    "https://x.com/solutions/3", "자세한 소개: https://acme.co.kr/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고",
-    "research/개발 조직과 협업", "연 2/3 수준", "www.acme.co.kr/customers/12", "x.com/solutions/3", "a-solutions/3.md",
-    "https://x.kr/solutions/3.md", "http://localhost:8443/customers/12", "notes.md 파일",
+    "https://x.invalid/solutions/3", "자세한 소개: https://acme.invalid/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고",
+    "research/개발 조직과 협업", "연 2/3 수준", "www.acme.invalid/customers/12", "x.invalid/solutions/3", "a-solutions/3.md",
+    "https://x.invalid/solutions/3.md", "http://localhost:8443/customers/12", "notes.md 파일",
 ])
 def test_urls_and_ordinary_lines_survive(text):
     assert not has_internal_mark(text)

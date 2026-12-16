@@ -6,12 +6,12 @@ from sqlalchemy import select
 from app.models import Contact, Customer, Partner
 from tests.conftest import nloc
 
-MEMO = "대표번호 02-123-4567\n김민수 부장 010-1234-5678\n이영희 lee@hanbit.kr\n박철수 과장"
+MEMO = "대표번호 02-123-4567\n김민수 부장 010-1234-5678\n이영희 lee@hanbit.invalid\n박철수 과장"
 
 
 def _world(db):
     c = Customer(name="한빛", contact=MEMO)
-    p = Partner(name="그린", contact="정기사 010-5555-6666\n정기사 jung@green.kr")
+    p = Partner(name="그린", contact="정기사 010-5555-6666\n정기사 jung@green.invalid")
     db.add_all([c, p])
     db.commit()
     db.add(Contact(name="김민수", phone="01012345678", customer=c))

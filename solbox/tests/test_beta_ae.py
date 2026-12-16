@@ -242,15 +242,15 @@ def test_signal_contained_name_needs_three_chars(db):
 
 
 def test_signal_same_email_domain_ignores_free_mail(db):
-    a = mk(db, Partner, "알파", contact="김 대리 kim@example-solum.co.kr")
-    b = mk(db, Partner, "베타", contact="park@Example-Solum.co.kr 02-1")
+    a = mk(db, Partner, "알파", contact="김 대리 kim@solum.invalid")
+    b = mk(db, Partner, "베타", contact="park@Solum.invalid 02-1")
     c = mk(db, Partner, "감마", contact="x@gmail.com")
     d = mk(db, Partner, "델타", contact="y@gmail.com")
     got = signals(db)
     assert got[(a.id, b.id)] == {"email"}
     assert (c.id, d.id) not in got
     assert "naver.com" in duplicates.FREE_MAIL_DOMAINS and len(duplicates.FREE_MAIL_DOMAINS) == 10
-    assert duplicates.email_domains("a@daum.net, b@hanmail.net, c@corp.kr") == {"corp.kr"}
+    assert duplicates.email_domains("a@daum.net, b@hanmail.net, c@corp.invalid") == {"corp.invalid"}
 
 
 def test_candidates_show_signals_counts_and_hide_dismissed(admin_client, db):
@@ -381,8 +381,8 @@ def link_activity(db, title, *, partners=(), customers=(), solutions=(), needs=(
 
 def partner_world(db):
     """남길 파트너 K 와 사라질 파트너 A: 솔루션·활동 기록(하나는 겹침)·같은 회사 고객·올린 파일."""
-    k = mk(db, Partner, "SOLUM", contact="k@example-solum.co.kr", memo="K 메모", aliases="Solum Korea", description="")
-    a = mk(db, Partner, "솔루엠", contact="a@example-solum.co.kr", description="A 소개", memo="A 메모", aliases="(주)솔루엠\nSolum")
+    k = mk(db, Partner, "SOLUM", contact="k@solum.invalid", memo="K 메모", aliases="Solum Korea", description="")
+    a = mk(db, Partner, "솔루엠", contact="a@solum.invalid", description="A 소개", memo="A 메모", aliases="(주)솔루엠\nSolum")
     s_a1, s_a2, s_k = (mk(db, Solution, n, partner_id=pid) for n, pid in (("A솔루션1", a.id), ("A솔루션2", a.id), ("K솔루션", k.id)))
     both = link_activity(db, "둘 다 만남", partners=[k, a])
     only_a = link_activity(db, "A 만남", partners=[a])
@@ -398,8 +398,8 @@ def partner_world(db):
 
 
 def customer_world(db):
-    k = mk(db, Customer, "HS홀딩스", industry="", contact="k@example-hs.co.kr", memo="K 메모")
-    a = mk(db, Customer, "에이치에스홀딩스", industry="제조", contact="a@example-hs.co.kr", memo="A 메모", aliases="에이치에스")
+    k = mk(db, Customer, "HS홀딩스", industry="", contact="k@hs.invalid", memo="K 메모")
+    a = mk(db, Customer, "에이치에스홀딩스", industry="제조", contact="a@hs.invalid", memo="A 메모", aliases="에이치에스")
     p_a = mk(db, Project, "A 프로젝트", customer_id=a.id)
     p_k = mk(db, Project, "K 프로젝트", customer_id=k.id)
     o_a = mk(db, Opportunity, "A 영업기회", customer_id=a.id)
@@ -464,7 +464,7 @@ def test_merge_preview_counts_partner(admin_client, db):
     assert "사라지는 파트너: 'SOLUM'" in t
     assert re.search(r"솔루션 \(파트너 칸\) 1 ", t) and re.search(r"활동 기록 1 그중 1건은 이미", t)
     assert "자동으로 더해져요: Solum Korea" in t  # 사라지는 이름 + 그 다른 이름 (이미 있는 것은 뺀다: SOLUM 은 남는 쪽의 "Solum" 과 같다)
-    assert "연락처" in t and "k@example-solum.co.kr" in t  # 붙는 글 (SOLUM 이 사라지는 쪽이므로 K 의 글)
+    assert "연락처" in t and "k@solum.invalid" in t  # 붙는 글 (SOLUM 이 사라지는 쪽이므로 K 의 글)
     # 바꾸기: keep=K → 사라지는 쪽은 A
     swapped = text_of(admin_client.get(f"/partners/{k.id}/merge?other={a.id}&keep={k.id}").text)
     assert "사라지는 파트너: '솔루엠'" in swapped and "A 소개" in swapped and "같은 회사 고객 1" in swapped
@@ -516,7 +516,7 @@ def test_merge_partner_moves_every_relation(admin_client, db, settings, backups)
     assert kept.customer_id == cid  # R25
     db.refresh(f)
     assert (f.target_type, f.target_id) == ("partner", kid)  # R21
-    assert kept.contact.startswith("k@example-solum.co.kr") and f"--- 솔루엠에서 옮김 ({date.today().isoformat()}) ---\na@example-solum.co.kr" in kept.contact
+    assert kept.contact.startswith("k@solum.invalid") and f"--- 솔루엠에서 옮김 ({date.today().isoformat()}) ---\na@solum.invalid" in kept.contact
     assert kept.description == "A 소개"  # 남는 쪽이 비었으면 그대로 옮긴다
     assert "K 메모\n\n--- 솔루엠에서 옮김" in kept.memo and "A 메모" in kept.memo
     assert aliases.of(kept) == ["Solum Korea", "솔루엠"]  # 사라진 이름 + 그 다른 이름. "(주)솔루엠" 은 "솔루엠" 과, "Solum" 은 남는 이름 SOLUM 과 정규형이 같아 더하지 않는다
@@ -539,7 +539,7 @@ def test_merge_keep_choice_can_be_swapped(admin_client, db, backups):
     db.expire_all()
     kept = db.get(Partner, aid)
     assert db.get(Partner, kid) is None and "Solum Korea" in aliases.of(kept) and "solum" in aliases.keys_of(kept)
-    assert "k@example-solum.co.kr" in db.get(Partner, aid).contact
+    assert "k@solum.invalid" in db.get(Partner, aid).contact
 
 
 def test_merge_customer_moves_every_relation(admin_client, db, settings, backups):

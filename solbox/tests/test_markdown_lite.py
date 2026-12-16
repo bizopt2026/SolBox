@@ -38,8 +38,8 @@ def test_html_is_escaped():
 
 
 def test_unsafe_links_and_images_stay_literal():
-    out = str(md("[a](javascript:alert(1)) ![i](x.png) [b](data:text/html,x) [c](//evil.com) [d](ftp://x)"))
-    assert "<a" not in out and "<img" not in out and "[a](javascript:alert(1))" in out and "[c](//evil.com)" in out
+    out = str(md("[a](javascript:alert(1)) ![i](x.png) [b](data:text/html,x) [c](//evil.invalid) [d](ftp://x)"))
+    assert "<a" not in out and "<img" not in out and "[a](javascript:alert(1))" in out and "[c](//evil.invalid)" in out
 
 
 def test_unbalanced_markers_literal():
@@ -111,18 +111,18 @@ def test_http_links_become_safe_anchors():
 
 
 def test_link_xss_attempts_are_escaped():
-    for text in ('[x](https://a.com/"onmouseover="alert(1))', "[x](https://a.com/'><script>alert(1)</script>)",
-                 '[<img src=x onerror=alert(1)>](https://a.com)', "[x](https://a.com/**b**)", "[**b**](https://a.com)"):
+    for text in ('[x](https://a.invalid/"onmouseover="alert(1))', "[x](https://a.invalid/'><script>alert(1)</script>)",
+                 '[<img src=x onerror=alert(1)>](https://a.invalid)', "[x](https://a.invalid/**b**)", "[**b**](https://a.invalid)"):
         out = str(md(text))
         assert "<script" not in out and "<img" not in out and 'onmouseover="' not in out, text
         for href in re.findall(r'href="([^"]*)"', out):
             assert "<" not in href and '"' not in href and "strong" not in href, (text, href)
-    assert "&lt;script&gt;" in str(md("[x](https://a.com/'><script>alert(1)</script>)"))
+    assert "&lt;script&gt;" in str(md("[x](https://a.invalid/'><script>alert(1)</script>)"))
 
 
 def test_bold_does_not_reach_into_an_href():
-    out = str(md("[a](https://a.com/**b**) **c**"))
-    assert 'href="https://a.com/**b**"' in out and "<strong>c</strong>" in out
+    out = str(md("[a](https://a.invalid/**b**) **c**"))
+    assert 'href="https://a.invalid/**b**"' in out and "<strong>c</strong>" in out
 
 
 # ---- 표 ----

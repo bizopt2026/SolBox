@@ -27,7 +27,7 @@ from tests import _linear
     "HDFS /user/data/models/v1", "s3://kt-lake/data/logs/2026/", "gs://bucket/data/models/v3",
     # 같은 모양의 다른 꼴: 낱말 끝·조사·괄호
     "data/logs/metrics를 수집", "(data/models/serving)", "근거=data/logs/analytics",
-    "hdfs://nn:8020/data/models/v1", "ftp://files.kt.com/data/app.db", "abfss://c@acct.dfs.core.windows.net/data/uploads/solutions/3/x.pdf", "wasbs://c/data/decks/4/x",
+    "hdfs://nn:8020/data/models/v1", "ftp://files.kt.invalid/data/app.db", "abfss://c@acct.invalid/data/uploads/solutions/3/x.pdf", "wasbs://c/data/decks/4/x",
 ])
 def test_l1_customer_data_paths_are_kept(text):
     assert not has_internal_mark(text), text

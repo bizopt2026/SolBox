@@ -245,9 +245,13 @@ def _research_keywords(db: Session, input: dict, runner: ClaudeRunner, settings:
             return str(p.directions[i].get("title", "")).strip()
         return ""
 
+    from app.proposals import is_group, target_name  # 늦게 불러온다 (위쪽 import 줄은 다른 작업과 겹치지 않게 그대로 둔다)
+
     def prop_line(p: Proposal) -> str:
         chosen = direction(p)
-        return (f"- {_safe(p.title) or '(제목 없음)'} (고객: {_safe(p.customer.name)}, 단계: {ontology.PROPOSAL_STATUSES.get(p.status, p.status)}"
+        # 다수 고객 제안은 고객이 없다: 대상 그룹 이름으로 적는다 (2026-12-15 검토: p.customer.name 이 오류를 내 추천이 매번 실패했다)
+        who = f"대상 그룹: {_safe(target_name(p))}" if is_group(p) else f"고객: {_safe(target_name(p))}"
+        return (f"- {_safe(p.title) or '(제목 없음)'} ({who}, 단계: {ontology.PROPOSAL_STATUSES.get(p.status, p.status)}"
                 + (f", 선택한 방향: {_safe(chosen)}" if chosen else "") + ")")
 
     topic_lines = []

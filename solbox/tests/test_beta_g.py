@@ -23,7 +23,7 @@ def test_g1_leaks_detected(text):
 @pytest.mark.parametrize("text", [
     "solutions/5G/LTE", "customers/100명/월", "projects/3건/년", "partners/2.5억", "customers/12%", "solutions/3~5종", "solutions/3-5개",
     "partners/2개사", "customers/1인당 비용", "solutions/5G 라우터", "IoT solutions/3rd party 연동", "solutions/3월", "customers/1.5만명",
-    "intranet/solutions/3", "www.acme.co.kr/solutions/3.md", "localhost:8443/solutions/3", "a-solutions/3.md",
+    "intranet/solutions/3", "www.acme.invalid/solutions/3.md", "localhost:8443/solutions/3", "a-solutions/3.md",
 ])
 def test_g1_units_and_addresses_kept(text):
     assert not has_internal_mark(text), text

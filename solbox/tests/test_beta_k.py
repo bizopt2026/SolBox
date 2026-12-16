@@ -83,9 +83,9 @@ def test_k4_every_data_path_shape_is_removed(name, form):
 
 
 def test_k4_mirror_file_in_a_url_span_is_kept_but_next_to_one_is_removed():
-    assert not has_internal_mark("https://kt.com/knowledge/index.md")
-    assert has_internal_mark("https://kt.com,knowledge/index.md")
-    assert has_internal_mark("출처:https://kt.com/a;data/app.db")
+    assert not has_internal_mark("https://kt.invalid/knowledge/index.md")
+    assert has_internal_mark("https://kt.invalid,knowledge/index.md")
+    assert has_internal_mark("출처:https://kt.invalid/a;data/app.db")
 
 
 # ================= K5: 두 번 가려도 같다 =================
@@ -145,7 +145,7 @@ def test_k5_name_value_pairs_are_idempotent_and_keep_neighbours(fmt):
 
 # ================= K6/K7/K8 =================
 def test_k6_userinfo_masks_only_the_userinfo():
-    assert redact("https://user:Zq7pX2mK9@host?email=a@b.com") == "https://***@host?email=a@b.com"
+    assert redact("https://user:Zq7pX2mK9@host?email=a@b.invalid") == "https://***@host?email=a@b.invalid"
 
 
 @pytest.mark.parametrize("text", ["desk-" "ant-" + "1" * 30, SK + "api03-" + MARK + "abcdef", "x" + SK + "api03-" + MARK + "abcdef", "KEY_" + SK + MARK + "abcdef"])
