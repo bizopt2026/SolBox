@@ -93,7 +93,7 @@
 | 배지 | 99, 12px 500, 안쪽 1px 8px, `tone-*` 한 쌍(글자색 + 옅은 바탕) | 없음 (뜻은 title) | `.badge.tone-*`, `pill` 매크로, `ontology.CODE_TONES` |
 | 탭 막대 / 메뉴 | 사이드 메뉴 232px(16px 선 아이콘 + 글 500 `--ink-2`), 현재 위치 `--brand-soft` 바탕 + `--brand-deep` 600. 1099px 이하 "메뉴" 펼침. 휴대폰 아래 탭 다섯 칸 + 가운데 ＋ 44px 남색 원. 구분 탭 30px, 범위 탭 밑줄 | 현재 `aria-current`, 0건 구분 탭 흐리게 | `.side`, `.navg`, `details.m-menu`, `.tabbar`, `.seg`, `scope_tabs`, `ontology.NAV_ITEMS` |
 | 입력칸 | `--surface` 바탕, 1px `--line-2`, 모서리 8, 높이 36, 14px. 이름표 13px 600 `--ink-2`, 도움말 12px `--ink-3` | 올림 테두리 `--ink-3`, 초점 2px `--focus`, 꺼짐 `--sunken` 바탕 흐린 글, 오류 빨강 테두리 + 칸 옆 13px 600 `--bad` | `input`, `select`, `textarea`, `text_field`, `select_field`, `filepick` |
-| 알림·오류 표시 | 결과 알림 `--ok-soft` 바탕·`--ok-line` 테두리·`--ok` 600, 안쪽 10px 14px, 모서리 8 (주의·오류도 같은 모양). 안내 상자 주의 색, 오류 상자 위험 색 | 성공 알림만 6초 뒤 접힘(되돌리기가 있으면 남음), 닫기는 JS 없이 | `.flash`, `.flash.warn`, `.flash.error`, `.notice`, `.error`, `app/notices.py` |
+| 알림·오류 표시 | 결과 알림 `--ok-soft` 바탕·`--ok-line` 테두리·`--ok` 600, 안쪽 10px 14px, 모서리 8 (주의·오류도 같은 모양). 관리자 운영 경고 줄(`.flash.warn.ops-bar`, 홈·관리 화면, 닫기 없음)과 입찰 공고 받지 못한 기간 줄(`.flash.warn.bid-gap`)도 같은 주의 모양을 써요(새 토큰 없음, 디자인팀 검토 전 최소 구현). 안내 상자 주의 색, 오류 상자 위험 색 | 성공 알림만 6초 뒤 접힘(되돌리기가 있으면 남음), 닫기는 JS 없이 | `.flash`, `.flash.warn`, `.flash.error`, `.notice`, `.error`, `app/notices.py` |
 
 앱에만 있는 부품:
 

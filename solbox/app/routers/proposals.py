@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, labels, ontology, opportunities as opps, relations, ui
+from app import business_types as bts, labels, ontology, opportunities as opps, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -240,13 +240,13 @@ def create(
     if form["project_id"]:
         bid = _parse_id(form["project_id"])
         project = db.get(Project, bid) if bid is not None else None
-        if project is None or project.customer_id != customer.id:
+        if not visibility.sees(db, user, project) or project.customer_id != customer.id:  # 다른 팀 프로젝트는 고를 수 없다
             return _new_page(request, db, form, PROJECT_MISMATCH)
     opportunity = None
     if form["opportunity_id"]:
         oid = _parse_id(form["opportunity_id"])
         opportunity = db.get(Opportunity, oid) if oid is not None else None
-        if opportunity is None or opportunity.customer_id != customer.id:
+        if not visibility.sees(db, user, opportunity) or opportunity.customer_id != customer.id:  # 다른 팀 영업기회는 고를 수 없다 (2026-12-15 검토)
             return _new_page(request, db, form, OPPORTUNITY_MISMATCH)
     types = _default_types(db, opportunity, project) if use_default else form["business_types"]
     proposal = Proposal(
@@ -690,11 +690,14 @@ def update_target(
         if opportunity_id.strip():
             oid = _parse_id(opportunity_id)
             opportunity = db.get(Opportunity, oid) if oid is not None else None
-            if opportunity is None or opportunity.customer_id != proposal.customer_id:
+            if opportunity is not None and opportunity.id == proposal.opportunity_id:
+                pass  # 이미 이어진 영업기회는 그대로 (그 사이 담당이 다른 팀으로 옮겨 보이지 않아도)
+            elif not visibility.sees(db, user, opportunity) or opportunity.customer_id != proposal.customer_id:  # 다른 팀 영업기회는 이을 수 없다 (2026-12-15 검토)
                 raise HTTPException(status_code=400, detail=OPPORTUNITY_MISMATCH)
-            proposal.opportunity_id = opportunity.id
-        else:
-            proposal.opportunity_id = None
+            else:
+                proposal.opportunity_id = opportunity.id
+        elif proposal.opportunity is None or visibility.sees(db, user, proposal.opportunity):
+            proposal.opportunity_id = None  # 비어 오면 비운다. 볼 수 없는 영업기회는 폼에 나오지 않으므로 비어 와도 그대로 둔다 (relink 와 같은 규칙)
     ids = _solution_ids(db, extra_solution_ids)
     # 폼에는 보류 단계 솔루션만 나온다. 그 사이 보류에서 풀린 솔루션의 기존 선택은 그대로 둔다.
     for sid in proposal.extra_solution_ids or []:
