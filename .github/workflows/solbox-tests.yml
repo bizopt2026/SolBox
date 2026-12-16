@@ -75,3 +75,32 @@ jobs:
         run: python -m pip install -e ".[dev,mcp]"
       - name: MCP 시험
         run: python -m pytest -q -W error tests/test_mcp.py tests/test_mcp_people.py tests/test_mcp_research.py tests/test_mcp_switch.py
+
+  pytest-windows-full:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    defaults:
+      run:
+        working-directory: solbox
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            solbox
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: solbox/pyproject.toml
+      - name: 설치
+        run: python -m pip install -e ".[dev]"
+      - name: 전체 시험 (6개로 나눠 그중 하나)
+        shell: bash
+        run: |
+          files=$(python -c "import glob; fs=sorted(glob.glob('tests/**/test_*.py', recursive=True)); print(' '.join(fs[${{ matrix.shard }}::6]))")
+          echo "$files" | wc -w
+          python -m pytest -q -W error -n auto $files
