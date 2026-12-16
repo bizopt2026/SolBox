@@ -111,7 +111,7 @@ def bid_list(request: Request, view: str = "", past: str = "", q: str = "", page
     db.commit()
     past_href = ui_toggle(request, "past", "" if show_past else "1")
     return render(request, "bids/list.html", pg=pg, q=q, view=view, tabs=tabs, marks=marks, show_past=show_past, past_href=past_href,
-                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), description=DESCRIPTION,
+                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), gaps=bids.gaps(db, now), description=DESCRIPTION,
                   kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin")
 
 
@@ -162,7 +162,7 @@ def region_summary(row: BidNotice) -> dict:
     rows = [c for c in row.candidates or [] if isinstance(c, dict)]
     ranked = bool(rows) and all("tier" in c for c in rows)
     counts = {t: sum(1 for c in rows if c.get("tier") == t) for t in (bids.TIER_IN, bids.TIER_NEAR, bids.TIER_OUT)}
-    return {**reg, "ranked": ranked, "in_count": counts[bids.TIER_IN], "near_count": counts[bids.TIER_NEAR], "out_count": counts[bids.TIER_OUT]}
+    return {**reg, "doc_files": bids.doc_files(row) if reg["doc_ref"] or reg["region_unread"] else [], "ranked": ranked, "in_count": counts[bids.TIER_IN], "near_count": counts[bids.TIER_NEAR], "out_count": counts[bids.TIER_OUT]}
 
 
 def _cand_ctx(db: Session, row: BidNotice) -> dict:

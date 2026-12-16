@@ -76,7 +76,7 @@ flowchart LR
 | `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R58 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
-| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위, 팀, 로그인·비밀번호 |
+| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`), 팀, 로그인·비밀번호 |
 | `app/origin.py`, `impact.py`, `deletions.py`, `history.py`, `link_history.py` | 유래, 지우기 영향·삭제 기록, 칸·연결 이력 |
 | `app/checks.py`, `markdown_lite.py`, `korean.py`, `idparse.py` | 시스템이 붙이는 확인 항목 문구, AI 답변 Markdown, 조사, 주소 번호 |
 | `app/records.py`, `activity_rows.py`, `follow_ups.py` | 활동 기록·자료 저장 공용, 후속 조치 |
@@ -85,7 +85,7 @@ flowchart LR
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/proposals.py` | 제안 건 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
-| `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 |
+| `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
@@ -93,7 +93,7 @@ flowchart LR
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
 | `app/research.py` | 주간 웹 리서치, MCP 질문 리서치 의뢰(`start_question`) |
-| `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
+| `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`, 공고서 첨부 링크 `bids.doc_files` — 서버는 받지 않고 브라우저가 나라장터 주소를 바로 엶), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
 | `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
@@ -111,7 +111,7 @@ flowchart LR
 3. **연결 따라가기:** 상세 화면의 "연결된 것"과 사본의 "## 연결"은 `ontology` 의 관계 정의를 `relations.py` 가 따라가 만들어요.
 4. **AI 작업:** 화면이 작업을 `ai_jobs` 에 넣으면 작업자가 `ai/runner.py` 로 Claude CLI 를 띄워요. 지식 폴더를 읽는 작업은 파일 도구만, 웹 조사는 웹 도구만 써요. 결과는 초안·제안으로 저장되고 사람이 확인해야 기록이 돼요. AI 가 꺼져도 조회·직접 입력은 돼요.
 5. **올리기:** 파일 묶음 → `intake_analyze` 작업이 정리안을 만들고(음성은 이 작업 안에서 받아쓰기) → 사람이 확인하면 `intake.apply` 가 한 번만 저장해요.
-6. **정해진 때 도는 일:** 앱 안 스케줄러가 1분마다 주간 리서치, 일일 작업(백업, 폼 표 정리), 조달청 입찰 공고·발주계획(하루 한 번), 받는 폴더 확인(본부 영업기회 엑셀)을 봐요.
+6. **정해진 때 도는 일:** 앱 안 스케줄러가 1분마다 주간 리서치, 일일 작업(백업, 폼 표 정리), 조달청 입찰 공고·발주계획(하루 한 번), 받는 폴더 확인(본부 영업기회 엑셀)을 봐요. 일일 작업이 실패하면 `daily_last_error` 를 적고, `app/ops_warnings.py` 가 그것과 백업 나이·입찰 공고 마지막 성공을 읽어 관리자의 홈·관리 화면에 운영 경고 줄을 보여요.
 7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
 8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
 9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
@@ -160,6 +160,7 @@ flowchart LR
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
 | 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | #25 |
+| 2026-12-16 | 3번 `bids.doc_files`(공고서 확인하기 단추) | #34 |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |
