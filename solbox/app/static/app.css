@@ -406,6 +406,17 @@ p.error, div.error, section.error { border-color: var(--bad-line); background: v
 .notice a, p.error a { font-weight: var(--fw-strong); text-decoration: underline; }
 .error { color: var(--bad); }
 .notice p, div.error p { margin: 0; }
+/* 공고서 확인하기 (입찰 파트너 후보 안내 안, 2026-12-16): 안내 글 아래 작은 단추, 여러 개면 펼치는 목록 */
+.notice .doc-files, .doc-note .doc-files { margin-top: var(--s2); }
+.doc-note { margin: 0 0 var(--s4); }
+.doc-note p { margin: 0; }
+.doc-note details.doc-files > summary { list-style: none; display: inline-flex; align-items: center; cursor: pointer; }
+.doc-note details.doc-files > summary::-webkit-details-marker { display: none; }
+.doc-note details.doc-files ul { margin: var(--s2) 0 0; padding-left: 18px; }
+.notice a.button { text-decoration: none; font-weight: 500; }
+.notice details.doc-files > summary { list-style: none; display: inline-flex; align-items: center; cursor: pointer; }
+.notice details.doc-files > summary::-webkit-details-marker { display: none; }
+.notice details.doc-files ul { margin: var(--s2) 0 0; padding-left: 18px; }
 .job-status { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunken); color: var(--ink-2); }
 #ai-status:not(:empty) { margin-bottom: var(--s3); }
 
