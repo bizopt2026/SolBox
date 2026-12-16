@@ -30,8 +30,9 @@ from app.models import (
 )
 from tests.conftest import make_user
 
-READ_TOOLS = {"list_records", "search", "get_record", "recent_changes", "bids_closing", "today_summary", "find_contact", "contact_history"}
-WRITE_TOOLS = {"set_solution_stage", "set_opportunity_stage", "set_opportunity_next_step", "set_need_status", "set_bid_mark",
+READ_TOOLS = {"list_records", "search", "get_record", "recent_changes", "bids_closing", "today_summary", "list_research", "get_research",
+              "find_contact", "contact_history"}
+WRITE_TOOLS = {"set_solution_stage", "set_opportunity_stage", "set_opportunity_next_step", "set_need_status", "set_bid_mark", "request_research",
                "register_company", "add_contact"}  # 명함 확인·등록 도구: app/mcp_people.py
 
 

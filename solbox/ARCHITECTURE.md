@@ -92,7 +92,7 @@ flowchart LR
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
-| `app/research.py` | 주간 웹 리서치 |
+| `app/research.py` | 주간 웹 리서치, MCP 질문 리서치 의뢰(`start_question`) |
 | `app/g2b.py`, `bids.py`, `bid_plans.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관), 발주계획(`/bid-plans`) |
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
@@ -115,7 +115,7 @@ flowchart LR
 7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
 8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
 9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
-10. **Claude Code MCP:** 회사 PC 의 Claude Code 가 `python -m app.mcp_server` 를 자식 프로세스로 띄워 표준 입출력으로만 주고받아요(포트 없음). 웹 서버와 같은 DB·ORM 장치를 쓰고 `SOLBOX_MCP_USER` 의 팀 보기 범위로 봐요. 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만, 지우기는 없어요.
+10. **Claude Code MCP:** 회사 PC 의 Claude Code 가 `python -m app.mcp_server` 를 자식 프로세스로 띄워 표준 입출력으로만 주고받아요(포트 없음). 웹 서버와 같은 DB·ORM 장치를 쓰고 `SOLBOX_MCP_USER` 의 팀 보기 범위로 봐요. 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만, 지우기는 없어요. 쓰기 도구 `request_research` 만 AI 작업(`research_question`)을 하나 큐에 넣고, 서버의 처리기가 웹 도구만으로 조사해 리서치 보고서(`research_reports.kind="question"`, `request`·`answers` 칸)로 저장해요.
 11. **서버 시작·끄기:** `run_server.ps1`(일반 권한, 관리자면 거부)이 `startup_checks` 를 거쳐 서버를 띄우고 죽으면 다시 띄워요. 멈춤 신호(`data\run\stop`)를 보면 다시 띄우지 않아요. `server_control.ps1` 이 이 신호를 남기거나 지우고 자동 시작 작업을 켜요.
 12. **개발:** 클라우드 세션의 `claude/*` 브랜치 → PR(시험) → 사용자 확인 뒤 `main` 병합 → 회사 PC 업데이트.
 
@@ -147,7 +147,7 @@ flowchart LR
 | GitHub (`origin/main`) | 시스템 업데이트 | 회사 PC 의 git 과 인터넷 접속 |
 | SAP | 본부 영업기회 엑셀 (서버 밖 Windows 작업) | 회사 PC 의 SAP GUI·사내망 (설정 `sap-config.ini` 는 올리지 않아요) |
 | 받아쓰기 모델 저장소 | `stt-setup` 때 한 번 | 인터넷. 서버 자체는 인터넷에 접속하지 않아요 |
-| 회사 PC 의 Claude Code (MCP) | 선택, 조회·간단한 고치기 | `pip install -e ".[mcp]"`, `claude mcp add` 등록 (stdio, 포트 없음) |
+| 회사 PC 의 Claude Code (MCP) | 선택, 조회·간단한 고치기·질문 리서치 의뢰(조사는 서버의 Claude CLI 가 웹으로) | `pip install -e ".[mcp]"`, `claude mcp add` 등록 (stdio, 포트 없음) |
 | 띵즈 앱 | 메모함 | 회사 PC 브라우저에서 켠 띵즈 앱 (솔박스가 바깥에 접속하지 않음) |
 
 - 화면은 바깥 주소(CDN·글꼴·아이콘·스크립트)를 부르지 않아요.
@@ -158,5 +158,6 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
+| 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |
