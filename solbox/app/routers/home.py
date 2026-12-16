@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import follow_ups as fu_lib
-from app import bid_plans, bids, labels, money, ontology, opportunities as opps, transcribe, ui
+from app import bid_plans, bids, labels, money, ontology, opportunities as opps, research, transcribe, ui
 from app.db import get_db
 from app.main import render
 from app import intake as intake_lib
@@ -133,8 +133,8 @@ def open_proposals(db: Session) -> list[Proposal]:
 
 
 def latest_research(db: Session) -> dict | None:
-    """가장 최근에 마감된 조사 실행의 시사점(5개)과 발굴 방향 제안(3개). 없으면 None."""
-    stmt = select(ResearchRun).where(ResearchRun.status.in_(("done", "partial")))
+    """가장 최근에 마감된 주간 조사 실행의 시사점(5개)과 발굴 방향 제안(3개). 없으면 None. 질문 리서치 의뢰는 빼고 본다."""
+    stmt = select(ResearchRun).where(ResearchRun.status.in_(("done", "partial")), ResearchRun.trigger != research.QUESTION_TRIGGER)  # 주간 조사만
     run = db.scalars(stmt.order_by(ResearchRun.finished_at.desc(), ResearchRun.id.desc()).limit(1)).first()
     if run is None:
         return None

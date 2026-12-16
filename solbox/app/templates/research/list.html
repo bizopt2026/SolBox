@@ -3,22 +3,28 @@
 {% block title %}리서치{% endblock %}
 {% block content %}
 {{ list_head("리서치", pg, q or area, type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점, 질문으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
-  <thead><tr><th>조사</th><th class="col-sec">상태</th><th class="col-sec">분야별 동향</th></tr></thead>
+  <thead><tr><th>조사</th><th class="col-sec">상태</th><th class="col-sec">분야별 동향·질문</th></tr></thead>
   <tbody>
   {% for item in pg.items %}
     {% set run = item.run %}
     <tr>
+      {% if item.question %}{# 질문 리서치 의뢰: 주제와 질문 수 #}
+      {% call title_cell("/research/runs/" ~ run.id, kdate(run.started_at) ~ " 질문 리서치 · " ~ item.question.topic, item.insight | first_line(110) or none) %}
+        {{ pill("run_status", run.status) }}<span>질문 {{ item.question.questions | length }}개</span>
+      {% endcall %}
+      {% else %}
       {% call title_cell("/research/runs/" ~ run.id, kdate(run.started_at) ~ " 조사", item.insight | first_line(110) or none) %}
         {{ pill("run_status", run.status) }}<span>{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}<span class="muted">동향 없음</span>{% endfor %}</span>
       {% endcall %}
+      {% endif %}
       <td class="col-sec">
         {{ pill("run_status", run.status) }}
         {% if run.status == "running" %}<div hx-get="/research/runs/{{ run.id }}/status" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
       </td>
-      <td class="col-sec">{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}{{ none_dash() }}{% endfor %}</td>
+      <td class="col-sec">{% if item.question %}질문 {{ item.question.questions | length }}개{% else %}{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}{{ none_dash() }}{% endfor %}{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

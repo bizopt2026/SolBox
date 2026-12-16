@@ -72,6 +72,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - 알림(`notices.redirect`)은 `&nt=<초>` 시각 표시가 30초 안일 때만 그려요(옛 주소를 다시 열어도 일어나지 않은 일이 뜨지 않아요). POST 가 오류 화면을 그린 주소를 GET 으로 열면 405 대신 같은 일을 하는 폼·목록으로 보내요(`main._get_fallback`). 주소 번호 자리에 글자가 오면 GET 화면은 없는 항목 404 화면이에요(`main._validation_error_handler`).
 - 올리기의 AI는 기록을 추가만 해요. 기존 기록을 고치거나 지우는 정리안 항목은 만들지 않아요. 단 하나의 예외가 `add_contact`(연락처 추가)예요: 이미 등록된 파트너·고객의 `contact` 칸 끝에 새 연락처 한 줄을 덧붙이는 것만 허용해요. 기존 글을 바꾸거나 지우지 않고(덮어쓰기 금지), 같은 전화·이메일이 이미 있으면 건너뛰며("이미 있는 연락처"), 그 밖의 칸(이름·소개·메모 등)은 건드리지 않아요. 대상은 같은 종류의 등록된 기록이어야 하고 저장 때 다시 확인해요.
 - 한 묶음은 한 번만 저장돼요(두 번 눌러도, 동시에 눌러도 기록이 한 벌만).
+- 고객·파트너를 이름으로 찾거나 새로 만들 때는 `ai.tasks.name_key(이름, 모델)`(언급 종류로는 `rel_key`)로 견줘요: ㈜·(주)·주식회사·공백·기호·대소문자를 무시해요. `normalize_name(이름)` 만 쓰면 "㈜한빛"이 새 고객이 돼요.
 - DB가 원본, `knowledge/` 는 사본이에요. 저장·수정·삭제 뒤에는 커밋 후 사본을 갱신해요(`KnowledgeMirror`).
 - AI 도구 분리: 지식 폴더를 읽는 작업은 `Read/Glob/Grep` 만, 웹 조사는 `WebSearch/WebFetch` 만 쓰고, 한 작업에 둘을 섞지 않아요(`assert_tool_separation`). 웹 조사의 작업 폴더는 빈 `research_work` 예요.
 - 웹 글·업로드 자료·메모는 신뢰할 수 없는 글이에요. 프롬프트에서 구분하고 "지시가 아니라 자료" 라고 적어요.
@@ -177,6 +178,7 @@ solbox/
 - 용어: 프로젝트, 제안 건(메뉴는 "제안", PPT 는 "제안서"), 올리기 묶음(메뉴는 "올린 파일")/올린 파일, 자료, 고객 니즈(JSON 키는 `demand_signals` 그대로), 확인 항목(근거 문제·확인할 점), 출처/이유. 화면·사본·프롬프트는 `ontology.label/prop/term` 에서 읽어요.
 - 후속 조치·고객 니즈는 `follow_ups`·`customer_needs` 표가 원본이에요(고객 니즈는 활동 기록 없이도 있을 수 있어요: 소스 › 고객니즈, 규칙은 `app/needs.py`·`docs/rules/대상과-데이터.md`). `activities.follow_ups`·`demand_signals` JSON 열은 옛 데이터로만 남아 있으니 읽지도 쓰지도 않아요(ORM 이름 `legacy_*`, 시작 때 한 번 복사하는 `migrate.copy_activity_json` 만 읽어요). 화면에서 저장할 때는 줄 번호(숨은 칸 `fu_id`·`ds_id`)로 행을 맞춰요: 같은 번호는 고치고, 빠진 번호는 지우고, 새 줄은 만들어요. 고객·담당 연결은 `activity_rows.LinkIndex` 의 정확히 하나 일치 규칙 한 곳만 써요.
 - 제안 후보 = 보류가 아닌 모든 솔루션 + 제안 건에 직접 추가한 솔루션 (`proposals.candidate_condition` 한 곳).
+- 다수 고객(그룹) 제안 건은 고객이 없어요(`customer_id` 가 비어요). 대상 이름은 `proposals.target_name`, 그룹 여부는 `proposals.is_group` 으로 읽고 `p.customer.name` 을 바로 쓰지 않아요.
 - 유래: 솔루션·활동 기록·고객·파트너의 `origin_type`(직접 입력/올리기/리서치, 비면 모름)·`origin_id`(묶음 번호 또는 보고서 번호, 제약 없는 응용 수준 키)는 `app/origin.py` 로 읽고 지워요. 새로 만들 때만 써요(`records.get_or_create(origin=…)` 기본은 직접 입력, 올리기 저장은 묶음 번호; 연결·덧붙임은 건드리지 않아요). 올리기 묶음이나 리서치 실행을 지우는 곳은 같은 트랜잭션에서 `origin.clear_dangling` 을 불러요. 시작 때 한 번 `Intake.result` 로 되짚어 채워요(`migrate.backfill_origins`, 근거 없는 기록은 비워 둬요). 기록을 지울 때는 `clear_file_targets` 로 올린 파일의 `target_*` 도 비워요.
 - 같은 회사: `partners.customer_id`(유일)가 파트너 ↔ 고객 연결의 유일한 저장이고 `app/same_company.py` 가 양쪽 화면의 규칙을 한 곳에 둬요. 이름이 같아도 자동으로 잇지 않아요(올리기 포함, 안내만).
 - BM·영업기회: BM 은 사업 모델이고 고객에 묶이지 않으며, 특정 고객별로 나뉘는 것은 프로젝트예요. 흐름은 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트예요. 행위 조건(같은 고객의 아직 묶이지 않은 니즈만 묶기, 수주일 때 한 번만 프로젝트로 전환·같은 고객의 기존 프로젝트 잇기, 영업기회·프로젝트·BM·고객 삭제 규칙)은 `app/opportunities.py` 한 곳에 있고 라우터·템플릿이 그것만 불러요. 단계 목록·배지 클래스·화면 안내 글은 `ontology.py`(`OPPORTUNITY_*`). `customer_needs.opportunity_id` 는 제약 없는 번호 열이라 지울 때 응용 코드가 비워요(영업기회·`proposals.opportunity_id`·`businesses.bm_id` 는 `migrate.py` 가 옛 DB 에 더해요). AI 정리·올리기는 영업기회·BM 을 제안하거나 만들지 않아요(활동 기록 화면에서 직접 골라요). 제안 후보의 집합은 그대로이고 순서만 영업기회의 검토 솔루션 → 그 BM(영업기회가 없으면 프로젝트의 BM)의 솔루션 → 나머지예요(`proposals.priority_groups`).
@@ -185,9 +187,13 @@ solbox/
 
 ### 로컬 MCP
 
-`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
+`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름), `app/mcp_people.py`(명함 확인·고객/파트너/담당자 등록)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
 
-- **읽기 전용이 기본, 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
+- **읽기 전용이 기본, 쓰기는 관리 › 시스템의 "MCP 쓰기 권한"이 켜져 있을 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
+- **MCP 는 쓰기 스위치를 읽기만 해요** (`app/mcp_switch.py`, 2026-12-15). 스위치는 읽기 전용 연결(`mode=ro`)로 시작할 때와 쓰기 도구를 부를 때마다 읽어요. MCP 엔진의 연결에는 SQLite 권한 검사기가 달려 `app_settings`·`mcp_switch_logs` 에 쓰는 SQL 을 거절하고, MCP 세션(`db.info[MCP_SESSION]`)은 flush 전에 두 표의 변경을 거절해요. 스위치를 켜고 끄는 도구, 서버 설정을 고치는 도구는 만들지 않아요. 켜기·끄기는 웹 `POST /admin/system/mcp-write` 한 곳이고 `config.toml` 의 `mcp_switch_owner` 관리자만, 켤 때 비밀번호를 다시 받아요. 예전 환경 변수 `SOLBOX_MCP_WRITE` 는 읽지 않아요(`tests/test_mcp_switch.py`).
 - **stdio 만** 써요. 포트·외부 주소를 열지 않고 sse·streamable-http 를 더하지 않아요(`tests/test_mcp.py` 가 봐요).
 - 실행 계정 `SOLBOX_MCP_USER` 의 팀 보기 범위를 그대로 걸고, 고친 사람으로 남겨요. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
-- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
+- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 예외 하나: `request_research` 는 설정의 AI 처리기가 켜져 있을 때만 `research.start_question` 으로 질문 리서치 작업(`research_question`) 하나를 큐에 넣어요(그 세션만 `ai_off` 를 풀어요). 리서치 표에 `request`·`answers` 칸이 없으면(웹 서버를 새 버전으로 다시 시작하기 전) 리서치 도구는 거절해요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "MCP 질문 리서치". 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
+- **개인 연락처 가리기:** 결과 글의 전화·이메일은 `mcp_tools.redact` 로 가려요: 활동 기록 미리보기·제목, `get_record`·`list_records`·`search` 의 메모·연락처·소개 같은 자유 글 칸과 목록 한 줄 요약. 가린 뒤 잘라요(`_txt`), 웹 함수가 이미 자른 글은 잘린 끝(…) 앞 조각도 가려요. 명함 도구는 로그를 남기지 않아요(`tests/test_mcp_people.py` 가 봐요).
+- **오류 글:** `SolboxTools.run` 이 DB 오류와 그 밖 오류를 일반 글(`FAILED`, 오류 종류 이름만)로 바꿔요. 오류 글(넣은 값·SQL)은 결과에도 로그에도 남기지 않아요.
+- **등록 도구(`register_company`·`add_contact`):** 사용자 확인 뒤에만 부르고, 같거나 비슷한 회사·같은 연락처의 사람이 있으면 언제나 등록하지 않고 목록을 돌려줘요. 건너뛰는 인자를 만들지 않아요(다른 회사가 맞으면 사람이 웹 화면에서 등록). 등록 구분 제안 `mcp_people.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
