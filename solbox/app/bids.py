@@ -10,11 +10,12 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from urllib.parse import urlparse
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import g2b
+from app import g2b, regions
 from app.models import AIThread, AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen
 
 CONFIG_KEY = "bids_config"
@@ -149,14 +150,52 @@ def upsert(db: Session, notices: list[g2b.Notice], now: datetime) -> tuple[int, 
     return new, corrected
 
 
-def _window_start(db: Session, now: datetime) -> datetime:
+def _floor(now: datetime) -> datetime:
     # 달력 날짜로 7일(오늘 포함) 첫머리: 조달청 02 판의 한 번 조회 한도 안이라 나눠 부르지 않는다
-    floor = datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
+    return datetime.combine(now.date() - timedelta(days=LOOKBACK_DAYS - 1), datetime.min.time())
+
+
+def _window_start(db: Session, now: datetime) -> datetime:
+    floor = _floor(now)
     try:
         last = datetime.fromisoformat(str(_setting(db, LAST_SUCCESS_KEY)))
     except ValueError:
         return floor
     return max(last, floor)
+
+
+# ---- 받지 못한 기간 (2026-12-15 종합 검토): 서버가 7일 넘게 꺼져 있으면 조회 기간 밖의 공고는 다시 받지 않는다.
+# 조용히 빠지지 않게 그 기간을 적어 두고 입찰 공고 목록 위에 보인다 (조달청에 거슬러 묻지 않는다: 하루 호출 한도).
+GAPS_KEY = "bids_gaps"  # [{"start", "end"}]: 받지 못한 기간 (end 는 다시 받기 시작한 때)
+GAPS_KEEP = 5
+
+
+def _note_gap(db: Session, now: datetime) -> None:
+    """받기에 성공하기 직전에 부른다: 마지막 성공이 조회 기간 첫머리보다 앞이면 그 사이를 적는다."""
+    last, floor = last_success(db), _floor(now)
+    if last is None or last >= floor:
+        return
+    keep = [g for g in (_setting(db, GAPS_KEY) or []) if isinstance(g, dict)]
+    keep.append({"start": last.isoformat(), "end": floor.isoformat()})
+    _put(db, GAPS_KEY, keep[-GAPS_KEEP:])
+
+
+def gaps(db: Session, now: datetime) -> list[dict]:
+    """목록 위에 보일 받지 못한 기간 [{"start", "end", "pending"}] (오래된 것부터).
+    적어 둔 기간은 공고 보관 기간(`KEEP_DAYS`) 동안 보이고, 마지막 성공이 지금 조회 기간보다 앞이면
+    다음 받기에서도 빠질 기간을 `pending` 으로 덧붙인다."""
+    out = []
+    for g in _setting(db, GAPS_KEY) or []:
+        try:
+            start, end = datetime.fromisoformat(g["start"]), datetime.fromisoformat(g["end"])
+        except (TypeError, KeyError, ValueError):
+            continue
+        if now - end <= timedelta(days=KEEP_DAYS):
+            out.append({"start": start, "end": end, "pending": False})
+    last, floor = last_success(db), _floor(now)
+    if last is not None and last < floor:
+        out.append({"start": last, "end": floor, "pending": True})
+    return out
 
 
 def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | None = None) -> RefreshResult:
@@ -190,6 +229,7 @@ def refresh(db: Session, now: datetime, opener=g2b.urlopen_bytes, tally: dict | 
         store()  # 받은 만큼은 남기고 호출 수도 센다 (다음 조회가 같은 기간을 다시 묻는다)
         raise
     result = store()
+    _note_gap(db, now)
     _put(db, LAST_SUCCESS_KEY, now.isoformat())
     return result
 
@@ -432,22 +472,132 @@ def candidate_key(c: dict) -> str:
 RECENT_WINS = 5  # 후보마다 펼쳐 보이는 최근 낙찰 수
 
 
-_SIDO = {"서울특별시": "서울", "부산광역시": "부산", "대구광역시": "대구", "인천광역시": "인천", "광주광역시": "광주", "대전광역시": "대전",
-         "울산광역시": "울산", "세종특별자치시": "세종", "경기도": "경기", "강원도": "강원", "강원특별자치도": "강원", "충청북도": "충북",
-         "충청남도": "충남", "전라북도": "전북", "전북특별자치도": "전북", "전라남도": "전남", "경상북도": "경북", "경상남도": "경남",
-         "제주특별자치도": "제주"}
-
-
 def _region(address: str) -> str:
     """소재지의 앞 두 마디, 시·도는 줄여서 (예: "경상북도 울진군 …" → "경북 울진군")."""
     words = address.split()[:2]
     if words:
-        words[0] = _SIDO.get(words[0], words[0])
+        words[0] = regions.SIDO_FULL.get(words[0], words[0])
     return " ".join(words)
 
 
+# ---- 발주 지역과 지역 우선 정렬 (2026-12-15) ----
+
+# 지역 제한 칸 (조달청 응답, 칸 이름은 실제 응답으로 확인 전이라 있는 것만 본다). 참가가능지역이 있으면 그 지역 업체만 참가할 수 있다
+LIMIT_FIELDS = ("prtcptPsblRgnNm", "prtcptLmtRgnNm")
+LIMIT_BASIS_FIELD = "rgnLmtBidLocplcJdgmBssNm"  # 지역제한 소재지 판단 기준 (예: 본사 소재지). 글로만 보인다
+DUTY_FIELDS = ("jntcontrctDutyRgnNm1", "jntcontrctDutyRgnNm2", "jntcontrctDutyRgnNm3")  # 지역의무 공동도급 지역
+# 나라장터 지역 칸에 지역 대신 "공고서참조"가 적힌 공고 (2026-12-16 회사 PC: 지역의무 공동도급 조건이 공고서 본문에만 있었다).
+# 어느 칸에 오는지 아직 몰라 지역·제한·공동도급 칸 이름(rgn·Rgn·Lmt 가 든 칸)을 모두 본다
+_DOC_REF_RE = re.compile(r"공고서\s*참조")
+# 공고서 첨부 링크 칸 (예상: ntceSpecDocUrl1~10·ntceSpecFileNm1~10·stdNtceDocUrl, 실제 칸 이름은 회사 PC 에서 확인 전).
+# 서버는 받지 않는다: 사내망에서 못 받을 수 있어 사용자 브라우저가 나라장터 주소를 바로 연다 (2026-12-16 실장님 결정)
+_DOC_URL_KEY_RE = re.compile(r"(Spec|Std|Atch|File).*Url|Url.*(Doc|File)", re.I)
+_DOC_SKIP_KEYS = {"bidNtceDtlUrl", "bidNtceUrl"}
+TIER_IN, TIER_NEAR, TIER_OTHER, TIER_UNKNOWN, TIER_OUT = 0, 1, 2, 3, 4  # 지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖
+
+
+def _raw_text(raw: dict, keys) -> str:
+    return ", ".join(v for v in (str(raw.get(k) or "").strip() for k in keys) if v)
+
+
+def bid_region(notice: BidNotice) -> dict:
+    """공고의 발주 지역. 정하는 순서: ① 지역 제한(참가가능지역) ② 지역의무 공동도급 지역 ③ 수요기관 이름 ④ 공고기관 이름 ⑤ 모름.
+
+    수요기관이 공고기관보다 먼저다: 지방조달청은 입찰 절차만 맡고 조달청 본청(대전)은 전국 공고도 내서, 일을 맡기는 곳(현장)과 다를 수 있다.
+    돌려주는 것: sidos(지역 내 시·도), near(인접 시·도), source(어디서 정했나), basis(그 글),
+    limit(참가 가능 시·도, 없으면 []), limit_text(지역 제한 칸 글), limit_basis(소재지 판단 기준), duty(의무 공동도급 시·도), duty_text,
+    doc_ref(지역 조건을 공고서에서 확인해야 함: 칸이 "공고서참조"이거나 칸 글에서 시·도를 못 읽음),
+    region_unread(공고 자료에서 지역 제한·공동도급 조건을 하나도 못 읽음: 칸이 없거나 비어 있음).
+    """
+    raw = notice.raw if isinstance(notice.raw, dict) else {}
+    limit_text, duty_text = _raw_text(raw, LIMIT_FIELDS[:1]) or _raw_text(raw, LIMIT_FIELDS[1:]), _raw_text(raw, DUTY_FIELDS)
+    limit, duty = regions.sidos_in(limit_text), regions.sidos_in(duty_text)
+    if limit:
+        sidos, source, basis = limit, "지역 제한", limit_text
+    elif duty:
+        sidos, source, basis = duty, "지역의무 공동도급", duty_text
+    elif (s := regions.sido_of(notice.demand_agency or "")):
+        sidos, source, basis = [s], "수요기관", notice.demand_agency
+    elif (s := regions.sido_of(notice.agency or "")):
+        sidos, source, basis = [s], "공고기관", notice.agency
+    else:
+        sidos, source, basis = [], "", ""
+    near = list(dict.fromkeys(x for s in sidos for x in regions.neighbors(s) if x not in sidos))
+    # 지역 조건이 공고서에 있다: 칸이 "공고서참조"이거나, 지역 제한·공동도급 칸에 글은 있는데 시·도를 못 읽었다
+    doc_ref = any(isinstance(v, str) and _DOC_REF_RE.search(v) for k, v in raw.items() if re.search("rgn|Lmt", k, re.I)) \
+        or bool(limit_text and not limit) or bool(duty_text and not duty)
+    # 공고 자료로는 지역 조건을 모른다: 칸이 없거나 비어 있다 (2026-12-16 회사 PC: 나라장터 화면은 "공고서참조"인데 조회 자료에서는 지역 칸을 못 읽은 공고).
+    # 칸 이름만 보면 빈 칸("")이 있을 때 놓친다 → 읽은 값으로 정한다.
+    region_unread = not (limit or duty or doc_ref)
+    return {"doc_ref": doc_ref, "region_unread": region_unread, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
+            "limit_basis": str(raw.get(LIMIT_BASIS_FIELD) or "").strip(), "duty": duty, "duty_text": duty_text}
+
+
+def _g2b_link(v) -> str:
+    """나라장터(g2b.go.kr) http(s) 주소만 (다른 곳 주소는 버린다)."""
+    v = str(v or "").strip()
+    try:
+        u = urlparse(v)
+    except ValueError:
+        return ""
+    host = (u.hostname or "").lower()
+    return v if u.scheme in ("http", "https") and (host == "g2b.go.kr" or host.endswith(".g2b.go.kr")) else ""
+
+
+def doc_files(notice: BidNotice) -> list[dict]:
+    """공고서 첨부 [{name, url}] (칸 이름 순, 같은 주소는 한 번). 이름 칸이 없으면 "공고서 n", 표준공고서는 "표준 공고서"."""
+    raw = notice.raw if isinstance(notice.raw, dict) else {}
+    keys = sorted((k for k in raw if k not in _DOC_SKIP_KEYS and _DOC_URL_KEY_RE.search(k)),
+                  key=lambda k: (re.sub(r"\d+$", "", k), int(m.group()) if (m := re.search(r"\d+$", k)) else 0))
+    out, seen = [], set()
+    for k in keys:
+        url = _g2b_link(raw[k])
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        name = next((str(raw[n]).strip() for n in (k.replace("DocUrl", "FileNm"), k.replace("Url", "FileNm"), k.replace("Url", "Nm"))
+                     if n != k and str(raw.get(n) or "").strip()), "")
+        out.append({"name": name or ("표준 공고서" if k.lower().startswith("std") else f"공고서 {len(out) + 1}"), "url": url})
+    return out
+
+
+def firm_sido(c: dict) -> str:
+    """후보 업체의 시·도: 낙찰 자료의 소재지 → 조달업체 정보의 주소 → 지역 칸."""
+    corp = c.get("corp") or {}
+    for text in (c.get("address"), corp.get("address"), corp.get("region")):
+        s = regions.sido_of(text or "")
+        if s:
+            return s
+    return ""
+
+
+def _license_miss(c: dict) -> bool:
+    return bool(c.get("corp", {}).get("industries")) and not c.get("fit")
+
+
+def rank_by_region(rows: list[dict], region: dict) -> None:
+    """후보마다 `sido`·`tier`·`limit_ok`(지역 제한이 있을 때 True/False, 업체 지역을 모르면 None)를 달고
+    지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖 순, 같은 칸 안에서는 업종 맞음이 위로 다시 늘어놓는다 (그 밖은 지금 순서 그대로).
+    발주 지역을 모르면 지역으로 나누지 않는다 (지역 제한 밖만 아래로)."""
+    sidos, near, limit = set(region.get("sidos") or ()), set(region.get("near") or ()), set(region.get("limit") or ())
+    for c in rows:
+        s = firm_sido(c)
+        c["sido"] = s
+        c["limit_ok"] = (s in limit if s else None) if limit else None
+        if c["limit_ok"] is False:
+            c["tier"] = TIER_OUT
+        elif not sidos:
+            c["tier"] = TIER_IN
+        elif not s:
+            c["tier"] = TIER_UNKNOWN
+        else:
+            c["tier"] = TIER_IN if s in sidos else TIER_NEAR if s in near else TIER_OTHER
+    rows.sort(key=lambda c: (c.get("tier", TIER_IN), _license_miss(c)))
+
+
 def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
-    """금액 띠 안의 낙찰을 업체(사업자번호, 없으면 이름)별로 센다. 낙찰 수 많은 순 → 최근 순, 최대 30줄.
+    """금액 띠 안의 낙찰을 업체(사업자번호, 없으면 이름)별로 센다. 발주 지역 순(`rank_by_region`) 안에서 낙찰 수 많은 순 → 최근 순, 최대 30줄.
+    지역 순으로 먼저 늘어놓은 뒤 자른다 (낙찰 수로 먼저 자르면 지역 업체가 빠진다).
 
     줄마다 펼쳐 볼 회사 정보(대표자·소재지·전화, 조달청이 준 것만)와 낙찰 합계·평균 낙찰률·최근 낙찰 몇 건을 함께 담는다.
     """
@@ -484,6 +634,7 @@ def candidates_for(notice: BidNotice, awards: list[g2b.Award]) -> list[dict]:
         g["recent"] = sorted(g["recent"], key=lambda r: r["date"], reverse=True)[:RECENT_WINS]
     rows = sorted(groups.values(), key=lambda g: g["last_date"], reverse=True)
     rows.sort(key=lambda g: g["wins"], reverse=True)
+    rank_by_region(rows, bid_region(notice))
     return rows[:MAX_CANDIDATES]
 
 
@@ -623,6 +774,7 @@ def _find_candidates(app, notice_id: int) -> None:
                 months.discard((spans[upto][0].year, spans[upto][0].month))
             rows = candidates_for(row, [a for i in range(upto) for a in have[i]])
             note = enrich_candidates(db, key, rows, keyword, now, opener=_opener(app), counter=counter)
+            rank_by_region(rows, bid_region(row))  # 업체 정보로 지역을 새로 안 후보가 있을 수 있다
             row.candidates = rows
             row.candidates_at, row.candidates_partial, row.candidates_months, row.candidates_error = now, upto < len(spans), len(months), ""
             row.corp_note = note
@@ -648,7 +800,7 @@ def license_fit(corp: dict, keyword: str) -> list[str]:
 
 def enrich_candidates(db: Session, key: str, rows: list[dict], keyword: str, now: datetime, opener=g2b.urlopen_bytes, counter=None) -> str:
     """위쪽 후보에 조달업체 정보(대표·주소·전화·업종)를 붙인다 (`BidCorp` 에 30일 보관). 고친 `rows` 는 그 자리에서 바뀐다.
-    업종이 확인됐는데 검색어에 맞는 유효한 업종이 없는 후보는 아래로 내린다. 다 못 붙였으면 그 이유 글을 돌려준다."""
+    업종이 확인됐는데 검색어에 맞는 유효한 업종이 없는 후보는 같은 지역 칸 안에서 아래로 내린다. 다 못 붙였으면 그 이유 글을 돌려준다."""
     wanted = list(dict.fromkeys(c["biz_no"] for c in rows[:CORP_LOOKUPS] if c.get("biz_no")))
     if not wanted:
         return ""
@@ -691,7 +843,7 @@ def enrich_candidates(db: Session, key: str, rows: list[dict], keyword: str, now
         if info is not None:
             c["corp"] = info
             c["fit"] = license_fit(info, keyword)
-    rows.sort(key=lambda c: bool(c.get("corp", {}).get("industries")) and not c.get("fit"))
+    rows.sort(key=lambda c: (c.get("tier", TIER_IN), _license_miss(c)))  # 지역 칸 안에서만 업종 없음을 내린다
     return note
 
 

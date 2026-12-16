@@ -111,7 +111,7 @@ def bid_list(request: Request, view: str = "", past: str = "", q: str = "", page
     db.commit()
     past_href = ui_toggle(request, "past", "" if show_past else "1")
     return render(request, "bids/list.html", pg=pg, q=q, view=view, tabs=tabs, marks=marks, show_past=show_past, past_href=past_href,
-                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), description=DESCRIPTION,
+                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), gaps=bids.gaps(db, now), description=DESCRIPTION,
                   kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin")
 
 
@@ -156,9 +156,18 @@ def biz_text(biz: str) -> str:
     return f"{biz[:3]}-{biz[3:5]}-{biz[5:]}" if biz and len(biz) == 10 else (biz or "")
 
 
+def region_summary(row: BidNotice) -> dict:
+    """파트너 후보 칸 위 안내에 쓰는 발주 지역 (`bids.bid_region`) + 결과가 지역 순으로 찾은 것인지(`ranked`, 옛 결과에는 `tier` 가 없다)와 칸마다 업체 수."""
+    reg = bids.bid_region(row)
+    rows = [c for c in row.candidates or [] if isinstance(c, dict)]
+    ranked = bool(rows) and all("tier" in c for c in rows)
+    counts = {t: sum(1 for c in rows if c.get("tier") == t) for t in (bids.TIER_IN, bids.TIER_NEAR, bids.TIER_OUT)}
+    return {**reg, "doc_files": bids.doc_files(row) if reg["doc_ref"] or reg["region_unread"] else [], "ranked": ranked, "in_count": counts[bids.TIER_IN], "near_count": counts[bids.TIER_NEAR], "out_count": counts[bids.TIER_OUT]}
+
+
 def _cand_ctx(db: Session, row: BidNotice) -> dict:
     return {"cand_running": bids.candidates_running(row.id), "existing": _existing_partners(db, row.candidates), "cand_key": bids.candidate_key,
-            "biz_text": biz_text, "max_calls": bids.MAX_CALLS_PER_SEARCH, "lookback": bids.LOOKBACK_MONTHS}
+            "biz_text": biz_text, "max_calls": bids.MAX_CALLS_PER_SEARCH, "lookback": bids.LOOKBACK_MONTHS, "breg": region_summary(row)}
 
 
 @router.get("/bids/{notice_id}")

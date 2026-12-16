@@ -101,6 +101,20 @@ def _intake_ready_count(session_factory, user) -> int:
         return 0
 
 
+def _ops_warnings(app, user) -> list:
+    """관리자 운영 경고 줄 (app/ops_warnings.py). 관리자가 아니거나 못 읽으면 빈 목록."""
+    if user is None or user.role != "admin":
+        return []
+    try:
+        from app import ops_warnings
+
+        with app.state.session_factory() as db:
+            return ops_warnings.collect(db, app.state.settings, datetime.now())
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("운영 경고 줄을 만들지 못함")
+        return []
+
+
 def _bids_new_count(session_factory, user) -> int:
     """메뉴의 "입찰 공고" 배지: 그 사람이 목록을 마지막으로 연 뒤 들어온 공고 수. 못 읽으면 0."""
     if user is None:
@@ -256,6 +270,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
     ctx.setdefault("queue_ahead", functools.partial(_queue_ahead, request.app.state.session_factory))
     ctx.setdefault("nav_ready_count", functools.partial(_intake_ready_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("nav_bids_count", functools.partial(_bids_new_count, request.app.state.session_factory, ctx["user"]))
+    ctx.setdefault("ops_warnings", functools.partial(_ops_warnings, request.app, ctx["user"]))
     ctx.setdefault("ai_off", not request.app.state.settings.ai_worker_enabled)  # 대기 작업이 시작되지 않는다: 화면은 계속 다시 불러오지 않는다
     if request.method == "GET" and status_code < 400:
         ctx.setdefault("flash", notices.from_request(request))  # 결과 알림 (app/notices.py): 맨 위 한 줄

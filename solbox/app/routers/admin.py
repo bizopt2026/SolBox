@@ -24,7 +24,7 @@ from app import guards
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.routers._common import resync_objects
-from app.security import PASSWORD_RULE, hash_password, password_problem, password_version, require_admin
+from app.security import PASSWORD_RULE, hash_password, password_problem, password_version, require_admin, verify_password
 from app.system import app_version, describe, folder_size, human_size, run_checks
 
 router = APIRouter(prefix="/admin")
@@ -213,7 +213,7 @@ def _retry_target(admin: User, job: AIJob, proposals: dict, intakes: dict, repor
         return f"/proposals/{pid}/chat/retry"
     if job.kind == "proposal_outline" and proposals.get(pid) == job.id:
         return f"/proposals/{pid}/outline"
-    if job.kind in ("research_area", "research_suggest") and reports.get(rid) == job.id:
+    if job.kind in ("research_area", "research_suggest", "research_question") and reports.get(rid) == job.id:
         return f"/research/reports/{rid}/retry"
     if job.kind == "intake_analyze" and intakes.get(iid) == job.id:
         return f"/intake/{iid}/analyze"

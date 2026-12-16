@@ -34,3 +34,14 @@ def test_backslash_windows_path_exits_with_hint(tmp_path):
     with pytest.raises(SystemExit) as e:
         load_settings(cfg)
     assert "작은따옴표" in str(e.value) and "/" in str(e.value)
+
+
+def test_retired_mcp_switch_owner_is_ignored(tmp_path):
+    """2026-12-16 MCP 서버를 없앴다. 회사 PC 의 config.toml 에 mcp_switch_owner 가 남아 있어도 서버가 뜬다."""
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('data_dir = "data"\nsecret_key = "k"\nmcp_switch_owner = "admin"\n', encoding="utf-8")
+    s = load_settings(cfg)
+    assert s.data_dir == tmp_path / "data" and not hasattr(s, "mcp_switch_owner")
+    cfg.write_text('data_dir = "data"\nsecret_key = "k"\nmcp_owner = "admin"\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="알 수 없는 설정 키: mcp_owner"):
+        load_settings(cfg)

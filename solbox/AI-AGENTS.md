@@ -20,7 +20,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md) | 목적, 사용자와 필요, 기능 요구사항(FR 번호), 품질 조건 |
 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | 색 변수, 글꼴, 간격, UI 부품, 화면 규칙 (화면 값의 원본) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 파일과 모듈, 기술, 구성요소 연결, 저장 데이터, 바깥과 닿는 곳 |
-| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, 로컬 MCP 원칙·도구·등록, Claude CLI 호출 메모) |
+| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, 솔박스 명령줄(명함 확인·질문 리서치), Claude CLI 호출 메모) |
 | [`docs/본질과-매니페스토.md`](docs/본질과-매니페스토.md) | 본질·매니페스토·원칙 (판단이 갈리면 먼저) |
 | [`docs/rules/`](docs/rules/README.md) | 영역별 현행 규칙 (목차 `docs/rules/README.md`) |
 | [`docs/변경기록.md`](docs/변경기록.md) | 변경 기록 |
@@ -45,7 +45,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | 빌드 | 없음 (파이썬 패키지를 `pip install -e` 로 설치해서 그대로 돌려요) |
 | 설치 | `pip install -e ".[dev]"` |
 | 받아쓰기 설치 (선택) | `pip install -e ".[stt]"` |
-| MCP 설치 (선택) | `pip install -e ".[mcp]"` (실행은 `python -m app.mcp_server`, 7번 "로컬 MCP") |
+| 명령줄 | `python -m app.cli <명령>` (관리 명령, 명함 확인 `contact-find`·질문 리서치 의뢰 `research-ask`, 7번 "명령줄") |
 | 설정 | `config.example.toml` → `config.toml` (저장소에 올리지 않아요) |
 | 실행 | `python -m app` (운영은 `scripts/run_server.ps1`, 끄기·켜기는 6번 9) |
 | 점검 | `python -m app.cli check` |
@@ -70,19 +70,22 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - 모든 **만들기 폼**(과 "원문만 저장"·AI 정리 시작)은 한 번 쓰는 **폼 표** `_tok`(`form_token()` 매크로)를 싣고, POST 는 `once: Once = Depends(form_once)` 를 받아 성공하면 `return once.done(응답)` 해요(`form_tokens` 표에 처음 결과 주소를 적고, 같은 표로 다시 오면 알림을 새로 붙여 처음 결과로 보내요; 검증 오류·예외면 표를 풀어 다시 낼 수 있어요; 표가 없으면 받아 줘요; 표는 사용자·주소마다 따로, 1시간 뒤 지워요). 올리기 저장(`/intake/{id}/apply`)도 같아요. JS 는 제출하면 버튼을 잠그고 `pageshow` 에 풀어요(없어도 서버가 막아요).
 - **비밀번호 규칙** (`security.password_problem`): 8자 이상, 아이디와 같지 않음, 한 글자만 되풀이하지 않음 — 직원이 `/account` 에서 바꿀 때와 관리자가 만들거나 다시 정할 때(그때는 `users.must_change_password` 를 달아 다음 로그인 뒤 `/account` 로만 갈 수 있어요, 로그아웃 가능) 같은 규칙이에요. 규칙 이전의 짧은 비밀번호로도 로그인은 되고(잠그지 않아요) 안내만 해요. 로그인은 서명 쿠키라 서버에 기록이 없으므로 쿠키의 `pv`(비밀번호 해시의 짧은 해시)가 바뀌면 옛 로그인을 끝내요(`security.current_user`). 비활성 계정은 맞는 비밀번호일 때만 "사용이 중지된 계정" 을 알려 줘요.
 - 알림(`notices.redirect`)은 `&nt=<초>` 시각 표시가 30초 안일 때만 그려요(옛 주소를 다시 열어도 일어나지 않은 일이 뜨지 않아요). POST 가 오류 화면을 그린 주소를 GET 으로 열면 405 대신 같은 일을 하는 폼·목록으로 보내요(`main._get_fallback`). 주소 번호 자리에 글자가 오면 GET 화면은 없는 항목 404 화면이에요(`main._validation_error_handler`).
+- 운영 경고 줄(관리자 홈·관리 화면)은 `app/ops_warnings.py` 한 곳에서 만들어요(백업 36시간·일일 작업 실패·입찰 공고 24시간). 새 자동 작업을 더하면 실패가 이 줄에 보이게 같이 더해요. 결과 알림과 달리 닫기 없이 원인이 풀리면 사라져요.
 - 올리기의 AI는 기록을 추가만 해요. 기존 기록을 고치거나 지우는 정리안 항목은 만들지 않아요. 단 하나의 예외가 `add_contact`(연락처 추가)예요: 이미 등록된 파트너·고객의 `contact` 칸 끝에 새 연락처 한 줄을 덧붙이는 것만 허용해요. 기존 글을 바꾸거나 지우지 않고(덮어쓰기 금지), 같은 전화·이메일이 이미 있으면 건너뛰며("이미 있는 연락처"), 그 밖의 칸(이름·소개·메모 등)은 건드리지 않아요. 대상은 같은 종류의 등록된 기록이어야 하고 저장 때 다시 확인해요.
 - 한 묶음은 한 번만 저장돼요(두 번 눌러도, 동시에 눌러도 기록이 한 벌만).
+- 고객·파트너를 이름으로 찾거나 새로 만들 때는 `ai.tasks.name_key(이름, 모델)`(언급 종류로는 `rel_key`)로 견줘요: ㈜·(주)·주식회사·공백·기호·대소문자를 무시해요. `normalize_name(이름)` 만 쓰면 "㈜한빛"이 새 고객이 돼요.
 - DB가 원본, `knowledge/` 는 사본이에요. 저장·수정·삭제 뒤에는 커밋 후 사본을 갱신해요(`KnowledgeMirror`).
 - AI 도구 분리: 지식 폴더를 읽는 작업은 `Read/Glob/Grep` 만, 웹 조사는 `WebSearch/WebFetch` 만 쓰고, 한 작업에 둘을 섞지 않아요(`assert_tool_separation`). 웹 조사의 작업 폴더는 빈 `research_work` 예요.
 - 웹 글·업로드 자료·메모는 신뢰할 수 없는 글이에요. 프롬프트에서 구분하고 "지시가 아니라 자료" 라고 적어요.
 - AI 는 사람을 돕는 역할이에요(정리·연결·검토). AI 결과는 사용자가 확인해 저장해야 반영해요. AI가 안 돼도 조회·수동 입력은 돼요.
-- **팀 보기 범위** (`app/visibility.py`, 규칙 `docs/rules/대상과-데이터.md` "팀 보기 범위"): 활동 기록·후속 조치·영업기회·제안 건·프로젝트·업무 보고는 같은 팀끼리만 봐요(관리자·"다른 팀 보기"를 켠 사람은 모두). 볼 수 없는 기록 주소는 404, GET 세션의 ORM 읽기는 저절로 걸러져요. GET 안에서 전부를 봐야 하는 검사는 `visibility.unfiltered(db)` 로 감싸요. 코어 질의로 팀 공유 기록을 세거나 따라가면 `visibility.current`·`visible_ids` 로 직접 거르고, 연결 목록을 통째로 바꾸는 폼은 `visibility.relink` 로 저장해요(볼 수 없는 연결은 남겨요). AI 가 읽는 지식 사본은 거르지 않고 팀을 적어 출처를 밝혀요. 새 팀 공유 대상은 `visibility.SCOPED` 에 더해요.
+- **팀 보기 범위** (`app/visibility.py`, 규칙 `docs/rules/대상과-데이터.md` "팀 보기 범위"): 활동 기록·후속 조치·영업기회·제안 건·프로젝트·업무 보고는 같은 팀끼리만 봐요(관리자·"다른 팀 보기"를 켠 사람은 모두). 볼 수 없는 기록 주소는 404, GET 세션의 ORM 읽기는 저절로 걸러져요. GET 안에서 전부를 봐야 하는 검사는 `visibility.unfiltered(db)` 로 감싸요. 코어 질의로 팀 공유 기록을 세거나 따라가면 `visibility.current`·`visible_ids` 로 직접 거르고, 연결 목록을 통째로 바꾸는 폼은 `visibility.relink` 로 저장해요(볼 수 없는 연결은 남겨요). POST 는 거르지 않는 세션이라, 폼이 보낸 번호 하나를 잇는 칸은 `visibility.sees`, 목록의 일괄 처리는 `visibility.visible_rows` 로 걸러요(다른 팀 기록을 번호로 바꾸지 못하게). AI 가 읽는 지식 사본은 거르지 않고 팀을 적어 출처를 밝혀요. 새 팀 공유 대상은 `visibility.SCOPED` 에 더해요.
 - 화면 문구는 한국어이고 말투는 "-어요/-해요"예요(고객용 PPT·보고서 파일·AI 지시문은 격식체). 경로는 `pathlib`, 파일은 `encoding="utf-8"`. Windows와 Linux 모두 동작해야 해요.
 - 데이터는 `data_dir` 아래에만 써요. 주소·포트·경로를 코드에 박지 않아요(모두 `config.toml`).
 - JSON 컬럼은 새 list/dict 를 대입해요(제자리 수정 금지). DB 컬럼 추가는 `migrate.py` 가 시작 때 자동 처리해요.
 - `secret_key`, 비밀번호, 인증서 키, `config.toml`, `data/`, `certs/`, `backups/` 를 커밋하지 않아요.
 - `scripts/` 의 Windows 스크립트(PowerShell·VBS)는 Linux에서 작성돼 Windows 실행 검증이 안 됐어요. 고치면 저장소에 반영해요.
 - 파이썬 3.11 에서도 돌아요(`pyproject` `>=3.11`). f-string 안에서 같은 따옴표를 다시 쓰거나 치환 칸에 역슬래시·주석을 넣지 않아요(3.12 문법). `tests/test_beta_e.py` 가 토큰으로 앱 전체를 훑고, `python3.11` 이 있으면 컴파일도 해요. `itertools.batched`·`Path.walk`·`type` 문·`def f[T]` 같은 3.12+ 기능도 쓰지 않아요.
+- **시험용 주소:** 보안 시험에는 실제 외부 도메인 대신 `localhost`·`example.test`·`*.invalid`만 써요(실제 접속 금지).
 
 ### 새로 더할 때 확인할 것
 
@@ -178,17 +181,20 @@ solbox/
 - 후속 조치·고객 니즈는 `follow_ups`·`customer_needs` 표가 원본이에요(고객 니즈는 활동 기록 없이도 있을 수 있어요: 소스 › 고객니즈, 규칙은 `app/needs.py`·`docs/rules/대상과-데이터.md`). `activities.follow_ups`·`demand_signals` JSON 열은 옛 데이터로만 남아 있으니 읽지도 쓰지도 않아요(ORM 이름 `legacy_*`, 시작 때 한 번 복사하는 `migrate.copy_activity_json` 만 읽어요). 화면에서 저장할 때는 줄 번호(숨은 칸 `fu_id`·`ds_id`)로 행을 맞춰요: 같은 번호는 고치고, 빠진 번호는 지우고, 새 줄은 만들어요. 고객·담당 연결은 `activity_rows.LinkIndex` 의 정확히 하나 일치 규칙 한 곳만 써요.
 - 연간 목표('27 목표, 2026-12-15 사용자 결정): 세는 법은 `app/goals.py` 한 곳이고 화면 `/goals` 는 그것만 읽어요. 수주 확정 = 수주 품의 결재(`opportunities.won_approved_on`), 배분 칸은 두지 않아요(공동 수주도 금액 전부). 목표 값·팀 이름은 `ontology.GOAL_*` 에만 적어요. 세는 규칙을 바꾸면 `docs/rules/대상과-데이터.md` "연간 목표"와 `tests/test_goals.py` 를 같이 고쳐요.
 - 제안 후보 = 보류가 아닌 모든 솔루션 + 제안 건에 직접 추가한 솔루션 (`proposals.candidate_condition` 한 곳).
+- 다수 고객(그룹) 제안 건은 고객이 없어요(`customer_id` 가 비어요). 대상 이름은 `proposals.target_name`, 그룹 여부는 `proposals.is_group` 으로 읽고 `p.customer.name` 을 바로 쓰지 않아요.
 - 유래: 솔루션·활동 기록·고객·파트너의 `origin_type`(직접 입력/올리기/리서치, 비면 모름)·`origin_id`(묶음 번호 또는 보고서 번호, 제약 없는 응용 수준 키)는 `app/origin.py` 로 읽고 지워요. 새로 만들 때만 써요(`records.get_or_create(origin=…)` 기본은 직접 입력, 올리기 저장은 묶음 번호; 연결·덧붙임은 건드리지 않아요). 올리기 묶음이나 리서치 실행을 지우는 곳은 같은 트랜잭션에서 `origin.clear_dangling` 을 불러요. 시작 때 한 번 `Intake.result` 로 되짚어 채워요(`migrate.backfill_origins`, 근거 없는 기록은 비워 둬요). 기록을 지울 때는 `clear_file_targets` 로 올린 파일의 `target_*` 도 비워요.
 - 같은 회사: `partners.customer_id`(유일)가 파트너 ↔ 고객 연결의 유일한 저장이고 `app/same_company.py` 가 양쪽 화면의 규칙을 한 곳에 둬요. 이름이 같아도 자동으로 잇지 않아요(올리기 포함, 안내만).
 - BM·영업기회: BM 은 사업 모델이고 고객에 묶이지 않으며, 특정 고객별로 나뉘는 것은 프로젝트예요. 흐름은 활동 기록 → 고객 니즈 → 영업기회 → 프로젝트예요. 행위 조건(같은 고객의 아직 묶이지 않은 니즈만 묶기, 수주일 때 한 번만 프로젝트로 전환·같은 고객의 기존 프로젝트 잇기, 영업기회·프로젝트·BM·고객 삭제 규칙)은 `app/opportunities.py` 한 곳에 있고 라우터·템플릿이 그것만 불러요. 단계 목록·배지 클래스·화면 안내 글은 `ontology.py`(`OPPORTUNITY_*`). `customer_needs.opportunity_id` 는 제약 없는 번호 열이라 지울 때 응용 코드가 비워요(영업기회·`proposals.opportunity_id`·`businesses.bm_id` 는 `migrate.py` 가 옛 DB 에 더해요). AI 정리·올리기는 영업기회·BM 을 제안하거나 만들지 않아요(활동 기록 화면에서 직접 골라요). 제안 후보의 집합은 그대로이고 순서만 영업기회의 검토 솔루션 → 그 BM(영업기회가 없으면 프로젝트의 BM)의 솔루션 → 나머지예요(`proposals.priority_groups`).
 - 연결 따라가기: `ontology.related(db, 대상, viewer=…)` 와 `ontology.path_query(db, 시작, ["R1", "R14", …])`(엔진은 `app/relations.py`)가 정의만 보고 관계를 따라가요. 모든 상세 화면의 "연결된 것"(`templates/_related.html`, 라우터는 `relations.related_for_page`)과 지식 사본의 "## 연결"이 같은 조회를 써요. **새 대상 유형·관계를 더하는 법**: ① `ontology.py` 에 유형(`_TYPE_LIST`)과 관계(`RELATIONS`: 저장 위치 `physical` 을 정확히)를 정의하고, ② `VIEW_LABELS` 에 양방향 보는 이름을 적고, ③ JSON·글에 든 관계면 `RESOLVERS` 에 양방향 해석기를 등록하고(따라가지 않을 관계는 `UNTRAVERSED` 에 이유), ④ 건너서 얻는 관계는 `DERIVED` 에 경로로 정의해요. 그러면 따라가기·상세 화면·사본이 따라와요. 화면이 이미 속성 줄·특수 구역으로 보이는 그룹은 `RELATED_EXCLUDE`, 목록의 `?customer_id=` 걸러 보기와 "모두 보기"는 `LIST_FILTERS` 예요. 빠뜨리면 `tests/test_related.py` 가 깨져요(레지스트리 전체를 돌며 양방향 따라가기·보는 이름·따라가서 얻는 관계의 방향을 검사). 화면마다 손으로 조인하지 않아요. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보여요(`origin.can_open_intake`). 사본의 "## 연결" 중 따라가서 얻는 구역은 조금 늦을 수 있고 `rebuild-knowledge` 가 맞춰요.
 - 사본 형식(줄·폴더·제목)이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올려요(번호마다 바뀐 것은 정의 옆 주석). 시작할 때 표시(`app_settings.knowledge_format`)와 다르거나 옛 폴더가 남아 있으면 사본을 한 번 다시 만들어요.
 
-### 로컬 MCP
+### 명령줄 (회사 PC 의 Claude Code 용)
 
-`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
+솔박스 MCP 서버는 2026-12-16 없앴어요(사용자 결정). 다시 만들려면 먼저 사용자에게 알려요. 회사 PC 의 Claude Code 가 솔박스를 써야 하면 웹 화면이나 `python -m app.cli` 명령을 써요. 명령 목록·예시는 [`CLAUDE.md`](CLAUDE.md) "솔박스 명령줄"에 있고, 명령을 더하거나 바꾸면 그 글도 같은 PR 에서 고쳐요.
 
-- **읽기 전용이 기본, 쓰기는 `SOLBOX_MCP_WRITE=1` 일 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
-- **stdio 만** 써요. 포트·외부 주소를 열지 않고 sse·streamable-http 를 더하지 않아요(`tests/test_mcp.py` 가 봐요).
-- 실행 계정 `SOLBOX_MCP_USER` 의 팀 보기 범위를 그대로 걸고, 고친 사람으로 남겨요. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
-- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
+- **명함 확인(`contact-find`·`contact-history`, `app/card_lookup.py`)은 읽기만 해요.** 고객·파트너·담당자 등록은 사람이 웹 화면에서 해요. 등록 구분 제안 `card_lookup.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
+- 실행 계정 `--user` 의 팀 보기 범위(`visibility.VIEWER_KEY`)를 웹 GET 과 같게 걸어요(`cli._as_user`). 없는 아이디·사용 중지 계정은 거절해요.
+- **개인 연락처 가리기:** 결과 글의 전화·이메일은 `card_lookup.redact`·`mask_phone`·`mask_email` 로 가려요(결과가 AI 대화로 옮겨질 수 있어서). 가린 뒤 잘라요. 이 모듈은 로그를 남기지 않아요(`tests/test_card_lookup.py` 가 봐요).
+- **질문 리서치 의뢰(`research-ask`):** 설정의 AI 처리기(`ai_worker_enabled`)가 켜져 있을 때만 `research.start_question(via="cli")` 으로 작업(`research_question`) 하나를 넣어요. 남용 제한은 `start_question` 이 쓰기 잠금 안에서 봐요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "질문 리서치".
+- 설정 키 `mcp_switch_owner` 는 없앤 키(`config.RETIRED_KEYS`)라 남아 있어도 무시해요. DB 의 `mcp_switch_logs` 표와 `app_settings` 의 스위치 값은 남아도 아무도 읽지 않아요(지우는 마이그레이션은 만들지 않았어요).
+- 회사 PC 와 같은 Windows·Python 3.11 시험: CI `cli-windows` (`tests/test_cli.py` 의 자식 프로세스 시험 포함).

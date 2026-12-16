@@ -373,7 +373,8 @@ def bulk_stage(
     이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다."""
     if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
         return notices.redirect("/opportunities", "opp_bulk_none")
-    rows = [o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_(ids[:200]))) if o.stage != stage]
+    # 볼 수 없는 영업기회(다른 팀)는 번호가 와도 건드리지 않는다: 주소로 열면 404 인 기록 (2026-12-15 검토)
+    rows = [o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(ids[:200])))) if o.stage != stage]
     if not rows:
         return notices.redirect("/opportunities", "opp_bulk_none")
     for o in rows:
@@ -659,6 +660,8 @@ def convert(
     if form["mode"] == "link":
         pid = opps.parse_id(project_id)
         project = db.get(Project, pid) if pid is not None else None
+        if not visibility.sees(db, user, project):  # 다른 팀 프로젝트는 없는 프로젝트처럼 (번호를 짐작해 잇지 못하게)
+            project = None
         if error := opps.link_problem(db, opp, project):
             return _convert_page(request, db, opp, form, error)
         if error := opps.link_project(db, opp, project):

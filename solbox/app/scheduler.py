@@ -50,7 +50,7 @@ def register_default_jobs() -> None:
             DAILY_JOBS.append(job)
 
 
-def _set_setting(db: Session, key: str, value: str) -> None:
+def _set_setting(db: Session, key: str, value: str | dict) -> None:
     row = db.get(AppSetting, key)
     if row is None:
         db.add(AppSetting(key=key, value=value))
@@ -125,15 +125,22 @@ def _run_daily(app, now: datetime) -> bool:
             if timedelta(0) <= age < RETRY_AFTER:
                 return False
         _set_setting(db, ATTEMPT_KEY, now.isoformat())
-    failed = False
+    failed: list[str] = []
     for job in list(DAILY_JOBS):
         try:
             job(app)
         except Exception:
-            failed = True
+            failed.append(str(getattr(job, "__name__", job)))
             log.exception("일일 작업 실패: %s", getattr(job, "__name__", job))
-    if not failed:  # 실패한 날은 표시를 남기지 않아 한 시간 뒤 다시 한다
-        with app.state.session_factory() as db:
+    from app.ops_warnings import DAILY_ERROR_KEY  # 관리자 운영 경고 줄 (2026-12-15)
+
+    with app.state.session_factory() as db:
+        if failed:  # 실패한 날은 표시를 남기지 않아 한 시간 뒤 다시 한다
+            _set_setting(db, DAILY_ERROR_KEY, {"at": now.isoformat(), "jobs": failed})
+        else:
+            row = db.get(AppSetting, DAILY_ERROR_KEY)
+            if row is not None:
+                db.delete(row)
             _set_setting(db, DAILY_KEY, today)
     return True
 

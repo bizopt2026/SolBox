@@ -94,6 +94,11 @@ class Settings:
         return self.data_dir / "reports"
 
 
+# 없앤 기능의 설정 키: 회사 PC 의 config.toml 에 남아 있어도 "알 수 없는 설정 키" 로 멈추지 않고 무시한다.
+# mcp_switch_owner: MCP 쓰기 스위치 (2026-12-15 추가, 2026-12-16 MCP 서버와 함께 없앰).
+RETIRED_KEYS = ("mcp_switch_owner",)
+
+
 def _bad(key: str, why: str) -> SystemExit:
     return SystemExit(f"설정 파일의 '{key}' 값이 올바르지 않아요: {why}")
 
@@ -144,6 +149,8 @@ def load_settings(path: Path | None = None) -> Settings:
             f"설정 파일을 읽을 수 없어요: {path} ({e})\n"
             "Windows 경로는 C:/solbox/data 처럼 / 로 쓰거나 'C:\\solbox\\data' 처럼 작은따옴표로 감싸세요."
         ) from None
+    for key in RETIRED_KEYS:  # 없앤 기능의 키는 남아 있어도 서버가 뜬다 (지워도 되고 그대로 둬도 된다)
+        raw.pop(key, None)
     known = {f.name for f in fields(Settings)}
     unknown = set(raw) - known
     if unknown:

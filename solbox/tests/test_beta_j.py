@@ -150,10 +150,10 @@ def test_j7_every_pass_is_idempotent_on_pathological_shapes():
 # ================= J8: 사본 경로 =================
 
 def test_j8_extension_is_looked_for_only_right_after_the_number_or_unit():
-    assert not has_internal_mark("partners/2개사(kt.com)")
+    assert not has_internal_mark("partners/2개사(kt.invalid)")
     assert has_internal_mark("partners/2개사.md")
     assert has_internal_mark("partners/2개사/card.md")
-    assert not has_internal_mark("https://x.com/knowledge/a.md")  # 주소 속 낱말은 사본 파일이 아니다
+    assert not has_internal_mark("https://x.invalid/knowledge/a.md")  # 주소 속 낱말은 사본 파일이 아니다
     assert not has_internal_mark("solbox.db 파일")  # 경로 없이 이름만 있는 것은 둔다
 
 
