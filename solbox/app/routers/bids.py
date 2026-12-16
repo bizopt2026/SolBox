@@ -111,7 +111,7 @@ def bid_list(request: Request, view: str = "", past: str = "", q: str = "", page
     db.commit()
     past_href = ui_toggle(request, "past", "" if show_past else "1")
     return render(request, "bids/list.html", pg=pg, q=q, view=view, tabs=tabs, marks=marks, show_past=show_past, past_href=past_href,
-                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), description=DESCRIPTION,
+                  is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), gaps=bids.gaps(db, now), description=DESCRIPTION,
                   kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin")
 
 
