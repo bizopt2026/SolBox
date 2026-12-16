@@ -270,6 +270,24 @@ def test_panel_no_doc_ref_notice_when_region_read(db, user_client):
     assert 'data-code="region-doc"' not in html and 'data-code="region-limit"' in html
 
 
+def test_region_no_fields_flag():
+    """2026-12-16 회사 PC: 나라장터 화면은 지역제한 "공고서참조"인데 목록 조회 자료(raw)에는 지역 칸이 아예 없던 공고."""
+    assert bids.bid_region(notice(raw={"bidNtceNo": "R26BK01902546"}))["no_region_fields"]
+    assert not bids.bid_region(notice(raw={"prtcptPsblRgnNm": ""}))["no_region_fields"]
+    assert not bids.bid_region(notice(raw={"rgnLmtBidLocplcJdgmBssNm": "본사 소재지"}))["no_region_fields"]
+
+
+def test_panel_no_region_fields_shows_doc_button(db, user_client):
+    row = add_notice(db, raw={"bidNtceNo": "R26BK01902546", "ntceSpecDocUrl1": G2B_FILE + "1", "ntceSpecFileNm1": "입찰공고문.hwp"})
+    row.url = "https://www.g2b.go.kr/link/x"
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert 'data-code="region-nofield"' in html and "조달청 자료에 지역 제한·지역의무 공동도급 칸이 없어요." in html
+    assert f'data-code="doc-open" href="{G2B_FILE}1"' in html and 'data-code="region-doc"' not in html
+    # 정렬은 그대로 수요기관 기준
+    assert 'data-code="bid-region">부산</b> 업체 먼저' in html and "수요기관: 부산광역시교육청" in html
+
+
 def test_ai_text_names_region_and_tier(db):
     row = add_notice(db)
     row.candidates = bids.candidates_for(row, [award("부산통신", "부산광역시 중구"), award("울산통신", "울산광역시 남구")])
