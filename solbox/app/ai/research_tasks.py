@@ -15,7 +15,7 @@ from app.config import Settings
 from app.knowledge import KnowledgeMirror
 from app.labels import RESEARCH_AREAS, STAGES
 from app.models import Activity, Partner, Proposal, ResearchReport, ResearchRun, ResearchTopic, Solution
-from app.research import advance_run, clean_area, clean_keyword_suggestions, clean_suggestions
+from app.research import QUESTION_JOB_KIND, QUESTION_KIND, advance_run, clean_area, clean_keyword_suggestions, clean_question, clean_suggestions
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,23 @@ class Trend(BaseModel):
 class AreaOut(BaseModel):
     title: str = ""
     trends: list[Trend]
+    insights: list[str] = []
+
+
+class QuestionSource(SourceLink):
+    date: str = ""  # 페이지에 적힌 날짜 (YYYY-MM-DD, 모르면 빈 글)
+
+
+class QuestionAnswer(BaseModel):
+    no: int = 0  # 의뢰한 질문 번호 (1부터)
+    answer: str = ""  # 결론 2~3줄
+    sources: list[QuestionSource] = []
+    unverified: list[str] = []  # 확인하지 못한 점
+
+
+class QuestionOut(BaseModel):
+    title: str = ""
+    answers: list[QuestionAnswer]
     insights: list[str] = []
 
 
@@ -71,12 +88,57 @@ class KeywordsOut(BaseModel):
 
 
 EMPTY_KEYWORDS = "추천할 주제를 만들지 못했어요."
+EMPTY_ANSWERS = "질문에 대한 답을 하나도 찾지 못했어요."
+REQUEST_OPEN, REQUEST_CLOSE = "<<<REQUEST", "REQUEST>>>"
 MAX_LISTED = 200  # 프롬프트에 적는 솔루션·파트너·제안 건의 최대 개수
 
 
 def _safe(text: str) -> str:
     """관리자가 적은 글이 구분 표시를 닫지 못하게 한다."""
     return text.replace(TOPICS_CLOSE, "TOPICS> >>").replace(TOPICS_OPEN, "<<< TOPICS").strip()
+
+
+def _safe_request(text: str) -> str:
+    """의뢰한 사람이 적은 글이 의뢰 구분 표시를 닫거나 새로 열지 못하게 한다 (주간 주제의 `_safe` 와 같은 방법)."""
+    return str(text).replace(REQUEST_CLOSE, "REQUEST> >>").replace(REQUEST_OPEN, "<<< REQUEST").strip()
+
+
+def question_block(request: dict) -> str:
+    """프롬프트의 의뢰 구역 안에 넣는 글: 주제와 번호 붙인 질문."""
+    lines = [f"주제: {_safe_request(request.get('topic', ''))}"]
+    lines += [f"{i}. {_safe_request(q)}" for i, q in enumerate(request.get("questions") or [], start=1) if isinstance(q, str)]
+    return "\n".join(lines)
+
+
+def _research_question(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
+    """질문 리서치 의뢰 하나를 웹 도구(WebSearch·WebFetch)만으로 조사해 질문별 답·출처·확인 못 한 점을 저장한다."""
+    report = db.get(ResearchReport, input.get("report_id"))
+    if report is None or report.run is None or report.kind != QUESTION_KIND:
+        return ""
+    report_id, run_id, request = report.id, report.run_id, dict(report.request or {})
+    if not request.get("questions"):
+        raise ClaudeError("bad_output", "의뢰에 질문이 없어요.")
+    today = date.today()
+    prompt = load_prompt("research_question", request=question_block(request), today=today.isoformat(),
+                         count=len(request["questions"]))
+    empty_work_folder(settings.research_work_dir)
+    out = run_json(db, runner, prompt, QuestionOut, settings, allowed_tools=WEB_TOOLS,
+                   timeout_s=settings.research_timeout_s, cwd=settings.research_work_dir)
+    cleaned = clean_question(out, request)
+    if not any(a["answer"] for a in cleaned["answers"]):
+        raise ClaudeError("bad_output", EMPTY_ANSWERS)
+    report = db.get(ResearchReport, report_id)  # 긴 실행 동안 지워졌을 수 있다.
+    if report is None or db.get(ResearchRun, run_id) is None:
+        return ""
+    report.title = request.get("topic") or cleaned["title"] or "질문 리서치"
+    report.answers = cleaned["answers"]
+    report.insights = cleaned["insights"]
+    report.status = "done"
+    report.error = ""
+    db.commit()
+    _write_copy(db, report, settings)
+    advance_run(db, run_id)
+    return ""
 
 
 def _research_area(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
@@ -183,9 +245,13 @@ def _research_keywords(db: Session, input: dict, runner: ClaudeRunner, settings:
             return str(p.directions[i].get("title", "")).strip()
         return ""
 
+    from app.proposals import is_group, target_name  # 늦게 불러온다 (위쪽 import 줄은 다른 작업과 겹치지 않게 그대로 둔다)
+
     def prop_line(p: Proposal) -> str:
         chosen = direction(p)
-        return (f"- {_safe(p.title) or '(제목 없음)'} (고객: {_safe(p.customer.name)}, 단계: {ontology.PROPOSAL_STATUSES.get(p.status, p.status)}"
+        # 다수 고객 제안은 고객이 없다: 대상 그룹 이름으로 적는다 (2026-12-15 검토: p.customer.name 이 오류를 내 추천이 매번 실패했다)
+        who = f"대상 그룹: {_safe(target_name(p))}" if is_group(p) else f"고객: {_safe(target_name(p))}"
+        return (f"- {_safe(p.title) or '(제목 없음)'} ({who}, 단계: {ontology.PROPOSAL_STATUSES.get(p.status, p.status)}"
                 + (f", 선택한 방향: {_safe(chosen)}" if chosen else "") + ")")
 
     topic_lines = []
@@ -221,3 +287,6 @@ HANDLERS["research_suggest"] = _research_suggest
 AFTER_JOB["research_suggest"] = _after_area  # 입력이 같은 모양({"report_id"})이라 같은 후처리를 쓴다
 
 HANDLERS["research_keywords"] = _research_keywords
+
+HANDLERS[QUESTION_JOB_KIND] = _research_question
+AFTER_JOB[QUESTION_JOB_KIND] = _after_area  # 실패하면 보고서를 failed 로 맞추고 실행을 마감한다

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, ontology, research, scheduler, teams, transcribe, ui, update
+from app import backup, mcp_switch, ontology, research, scheduler, teams, transcribe, ui, update
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
@@ -24,7 +24,7 @@ from app import guards
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.routers._common import resync_objects
-from app.security import PASSWORD_RULE, hash_password, password_problem, password_version, require_admin
+from app.security import PASSWORD_RULE, hash_password, password_problem, password_version, require_admin, verify_password
 from app.system import app_version, describe, folder_size, human_size, run_checks
 
 router = APIRouter(prefix="/admin")
@@ -213,7 +213,7 @@ def _retry_target(admin: User, job: AIJob, proposals: dict, intakes: dict, repor
         return f"/proposals/{pid}/chat/retry"
     if job.kind == "proposal_outline" and proposals.get(pid) == job.id:
         return f"/proposals/{pid}/outline"
-    if job.kind in ("research_area", "research_suggest") and reports.get(rid) == job.id:
+    if job.kind in ("research_area", "research_suggest", "research_question") and reports.get(rid) == job.id:
         return f"/research/reports/{rid}/retry"
     if job.kind == "intake_analyze" and intakes.get(iid) == job.id:
         return f"/intake/{iid}/analyze"
@@ -541,9 +541,35 @@ def _system_page(request: Request, db: Session, error: str | None = None, status
         ping=_ping_state(db),
         checks=_check_rows(s),
         upd=_update_ctx(request),
+        mcp=_mcp_ctx(request, db),
         fresh_backup=request.query_params.get("notice") == "backup_done",
         error=error,
     )
+
+
+def _mcp_ctx(request: Request, db: Session) -> dict:
+    s = request.app.state.settings
+    user = request.state.user
+    return {"on": mcp_switch.is_on(db), "owner": mcp_switch.owner_name(s), "can_change": mcp_switch.can_change(user, s),
+            "logs": mcp_switch.recent_logs(db)}
+
+
+MCP_NOT_OWNER = "MCP 쓰기 권한은 설정 파일의 mcp_switch_owner 계정만 바꿀 수 있어요."
+MCP_BAD_PASSWORD = "비밀번호가 맞지 않아 MCP 쓰기 권한을 켜지 않았어요."
+
+
+@router.post("/system/mcp-write")
+def mcp_write_switch(request: Request, on: str = Form(""), password: str = Form(""),
+                     admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """MCP 쓰기 스위치 (app/mcp_switch.py): 켜기는 소유 관리자 + 비밀번호 다시 확인, 끄기는 소유 관리자. 바꿀 때마다 기록을 남긴다."""
+    if not mcp_switch.can_change(admin, request.app.state.settings):
+        return _system_page(request, db, MCP_NOT_OWNER, status_code=403)
+    want = on == "1"
+    if want and not verify_password(password, admin.password_hash):
+        return _system_page(request, db, MCP_BAD_PASSWORD, status_code=400)
+    changed = mcp_switch.change(db, admin, want)
+    code = ("mcp_write_on" if want else "mcp_write_off") if changed else "mcp_write_same"
+    return notices.redirect("/admin/system", code)
 
 
 @router.get("/system")
