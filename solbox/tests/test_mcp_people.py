@@ -220,17 +220,17 @@ def test_activity_preview_masks_contact_values(app, db, kim, card_world):
 
 def test_get_record_and_search_mask_partner_contact(app, db, card_world):
     hanbit = card_world["hanbit"]
-    hanbit.contact = "대표 김대표 010-8765-4321 / ceo.kim@hanbit.invalid"
+    hanbit.contact = "대표 김대표 010-8765-4321 / ceo.kim@hanbit.co.kr"
     hanbit.memo = "회계 담당 02-555-9876"
-    hanbit.description = "ESS 시공, 문의 sales@hanbit.invalid"
+    hanbit.description = "ESS 시공, 문의 sales@hanbit.co.kr"
     db.commit()
     tools = SolboxTools(app.state.session_factory, app.state.mirror, "kim")
     out = tools.get_record("파트너", hanbit.id)
-    assert "010-****-4321" in out and "c***@hanbit.invalid" in out and "02-****-9876" in out and "s***@hanbit.invalid" in out
+    assert "010-****-4321" in out and "c***@hanbit.co.kr" in out and "02-****-9876" in out and "s***@hanbit.co.kr" in out
     for value in ("8765", "ceo.kim", "555-9876", "sales@"):
         assert value not in out
     for out in (tools.search("한빛"), tools.list_records("파트너")):
-        assert "sales@" not in out and "s***@hanbit.invalid" in out
+        assert "sales@" not in out and "s***@hanbit.co.kr" in out
 
 
 # ---------- 쓰기 ----------
@@ -305,7 +305,7 @@ def test_no_logging_of_contact_values(app, db, card_world, caplog):
     caplog.set_level(logging.DEBUG)
     people = people_for(app, write=True)
     people.find_contact(phone=PHONE, email=EMAIL)
-    people.register_company("고객", "로그시험", contact_name="김로그", phone="010-7777-8888", email="log.test@example.invalid")
+    people.register_company("고객", "로그시험", contact_name="김로그", phone="010-7777-8888", email="log.test@example.co.kr")
     text = caplog.text.lower()
     for value in ("1234-5678", "12345678", "hong.gd", "7777", "log.test"):
         assert value not in text
@@ -322,13 +322,13 @@ def test_no_delete_or_core_writes_in_people_tools():
 def test_db_error_is_generic_and_not_logged(app, db, card_world, caplog, monkeypatch):
     caplog.set_level(logging.DEBUG)
     people = people_for(app, write=True)
-    params = {"name": "김오류", "phone": "010-6666-7777", "email": "error.person@example.invalid"}
+    params = {"name": "김오류", "phone": "010-6666-7777", "email": "error.person@example.co.kr"}
 
     def boom(_db, _objs):
         raise IntegrityError("INSERT INTO contacts (name, phone, email) VALUES (?, ?, ?)", params, Exception("UNIQUE constraint failed: contacts.email"))
 
     monkeypatch.setattr(people.tools, "_resync", boom)
-    out = people.register_company("고객", "오류시험", contact_name="김오류", phone="010-6666-7777", email="error.person@example.invalid")
+    out = people.register_company("고객", "오류시험", contact_name="김오류", phone="010-6666-7777", email="error.person@example.co.kr")
     assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "IntegrityError" in out
     for text in (out, caplog.text):
         for value in ("김오류", "6666", "error.person", "INSERT", "UNIQUE", "contacts.email"):
@@ -336,10 +336,10 @@ def test_db_error_is_generic_and_not_logged(app, db, card_world, caplog, monkeyp
     assert "IntegrityError" in caplog.text  # 종류 이름만 남는다
 
     def locked_other(*_a, **_k):
-        raise OperationalError("SELECT * FROM contacts WHERE email = ?", ("error.person@example.invalid",), Exception("no such column: x"))
+        raise OperationalError("SELECT * FROM contacts WHERE email = ?", ("error.person@example.co.kr",), Exception("no such column: x"))
 
     monkeypatch.setattr(people, "_match", locked_other)
-    out = people.find_contact(email="error.person@example.invalid")
+    out = people.find_contact(email="error.person@example.co.kr")
     assert out.startswith("⚠ 솔박스가 이 요청을 처리하지 못했어요") and "error.person" not in out and "SELECT" not in out
 
 
