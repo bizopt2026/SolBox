@@ -98,6 +98,7 @@ flowchart LR
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
 | `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
+| `app/card_inbox.py`, `app/card_pending.py` | 명함 수신함(기본 꺼짐): 스케줄러가 바깥 수신함에서 명함을 가져와(나가는 https 만, 토큰은 Windows 자격 증명 관리자 `SolBox/card-inbox`) 등록 대기 `pending_cards` 에 넣고 커밋한 뒤에만 수신함에서 지움. 명령줄 `card-pending`(읽기, 가림)·`card-done`(웹에서 등록한 뒤 처리 표시) |
 | `app/card_lookup.py` | 명령줄(`app/cli.py`)의 명함 확인 읽기(`contact-find`·`contact-history`: 찾기·활동 기록·등록 구분 제안·전화/이메일 가리기). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "명령줄" (로컬 MCP 는 2026-12-16 없앰) |
 | `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
 | `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
@@ -126,7 +127,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py` |
+| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `knowledge/` | DB 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
 | `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
@@ -150,6 +151,7 @@ flowchart LR
 | SAP | 본부 영업기회 엑셀 (서버 밖 Windows 작업) | 회사 PC 의 SAP GUI·사내망 (설정 `sap-config.ini` 는 올리지 않아요) |
 | 받아쓰기 모델 저장소 | `stt-setup` 때 한 번 | 인터넷. 서버 자체는 인터넷에 접속하지 않아요 |
 | 회사 PC 의 Claude Code | 선택, 명함 확인·질문 리서치 의뢰(조사는 서버의 Claude CLI 가 웹으로) | `python -m app.cli` 명령 (MCP 등록 없음, 2026-12-16 MCP 없앰) |
+| 명함 수신함 (card-inbox, Cloudflare Worker) | 선택, 기본 꺼짐. `card_inbox_url` 이 있으면 10분마다 | 회사 PC 에서 나가는 https, 자격 증명 관리자의 토큰. 반출 승인·회사 계정·사내망 허용은 켜기 전에 정함 |
 | 띵즈 앱 | 메모함 | 회사 PC 브라우저에서 켠 띵즈 앱 (솔박스가 바깥에 접속하지 않음) |
 
 - 화면은 바깥 주소(CDN·글꼴·아이콘·스크립트)를 부르지 않아요.
@@ -159,6 +161,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-16 | 명함 수신함 가져오기(#27 을 MCP 없이 다시): 3번 `card_inbox.py`·`card_pending.py`, 5번 `pending_cards`, 6번 명함 수신함 | #39 |
 | 2026-12-16 | 로컬 MCP 없앰(`mcp_*.py`, `mcp_switch_logs` 모델, 관리 화면 스위치): 1번 그림, 3번 모듈(`card_lookup.py`), 4번 10, 5번 표, 6번 | #37 |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |

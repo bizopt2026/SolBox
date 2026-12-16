@@ -186,10 +186,20 @@ def _run_dept_inbox(app, now: datetime) -> bool:
     return dept_inbox.run(app, now) is not None
 
 
+def _run_card_inbox(app, now: datetime) -> bool:
+    """명함 수신함 가져오기 (2026-12-15): `card_inbox_url` 이 있을 때 서버를 켠 뒤 한 번, 그 뒤 `card_inbox_interval_min` 분마다."""
+    from app import card_inbox
+
+    if not card_inbox.due(app.state.settings, now):
+        return False
+    result = card_inbox.run(app, now)
+    return bool(result and result.get("ok"))
+
+
 def tick(app, now: datetime) -> list[str]:
     """한 번 점검해 한 일을 돌려준다. 어떤 예외도 밖으로 내보내지 않는다."""
     done: list[str] = []
-    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids), ("dept_inbox", _run_dept_inbox)):
+    for name, step in (("research", _run_research), ("daily", _run_daily), ("bids", _run_bids), ("dept_inbox", _run_dept_inbox), ("card_inbox", _run_card_inbox)):
         try:
             if step(app, now):
                 done.append(name)
