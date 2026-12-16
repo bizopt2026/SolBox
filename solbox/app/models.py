@@ -1400,3 +1400,44 @@ class BidPlanMark(Base):
     starred: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class PendingCard(Base):
+    """명함 수신함에서 가져와 사람의 확인을 기다리는 명함 (2026-12-15, app/card_inbox.py).
+
+    등록은 사람이 확인한 뒤에만 한다 (명령줄 `card-pending`·`card-done` 로 보고 웹 화면에서 등록). 처리하면(등록·넘김) 명함 내용(이름·전화·이메일 등)을 바로 비우고
+    결과 한 줄(등록한 기록의 번호·이름, 넘김이면 그 말뿐)만 남긴다. 30일 넘게 처리하지 않으면 내용을 비우고 '만료', 처리·만료 90일 뒤 줄을 지운다.
+    phones·emails 는 JSON 목록이라 바꿀 때 새 list 를 대입한다.
+    """
+
+    __tablename__ = "pending_cards"
+
+    WAITING, REGISTERED, DISMISSED, EXPIRED = "waiting", "registered", "dismissed", "expired"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    inbox_id: Mapped[str] = mapped_column(String, unique=True)  # 수신함의 카드 id (c_…): 같은 카드를 두 번 넣지 않는다
+    name: Mapped[str] = mapped_column(String, default="")
+    company: Mapped[str] = mapped_column(String, default="")
+    title: Mapped[str] = mapped_column(String, default="")
+    phones: Mapped[list] = mapped_column(JSON, default=list)
+    emails: Mapped[list] = mapped_column(JSON, default=list)
+    uploader: Mapped[str] = mapped_column(String, default="")  # 수신함에 올린 직원의 표시 이름
+    uploaded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    pulled_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    status: Mapped[str] = mapped_column(String, default=WAITING, index=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    decided_by: Mapped[str] = mapped_column(String, default="")  # 확인한 솔박스 사용자 이름
+    result: Mapped[str] = mapped_column(String, default="")  # 처리 결과 한 줄 (전화·이메일 없음)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    def _blank(self) -> None:
+        self.name = self.company = self.title = ""
+        self.phones = []
+        self.emails = []
+
+    def decide(self, status: str, who: str, result: str, now: datetime) -> None:
+        self.status, self.decided_by, self.result, self.decided_at = status, who, result[:200], now
+        self._blank()
+
+    def expire(self, now: datetime) -> None:
+        self.decide(self.EXPIRED, "", "30일 동안 처리하지 않아 내용을 지웠어요", now)

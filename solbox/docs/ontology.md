@@ -111,6 +111,7 @@
 | 제안·보고 대화 | `ProposalMessage`·`ReportMessage` | 제안 건의 구체화 대화, 업무 보고의 계획 대화 | 제안 건·업무 보고에 딸림 |
 | 입찰 공고 곁 기록 | `BidPlan`·`BidPlanMark`·`BidNoticeMark`·`BidCorp`·`BidSeen` | 발주계획, 사람마다의 별표·메모, 조달업체 정보(30일 보관), 마지막으로 본 때 | 별표·메모는 개인이고 AI 가 읽지 않는다 |
 | 본부 영업기회 가져오기 | `DeptOpportunityImport`·`DeptOppThemeRun` | 가져오기 이력(덮어쓰기 전 값 `changes`), 업셀링 테마 결과 | |
+| 명함 수신함 등록 대기 | `PendingCard` (`pending_cards`) | 바깥 명함 수신함에서 가져와 사람 확인을 기다리는 명함 (`app/card_inbox.py`). 처리하면 내용을 지우고 결과 한 줄만, 30일 지나면 만료, 90일 뒤 줄 삭제 | AI 가 읽지 않는다 (확인 전 받은 글) |
 | 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
 | 그 밖 | `DuplicateDismissal`·`AppSetting`·`FormToken`·`IdMark` | "다른 회사임" 쌍, 설정, 폼 표, 지운 번호 표시 | 시스템 |
 
