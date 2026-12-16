@@ -97,7 +97,7 @@ flowchart LR
 | `app/dept_opps.py`, `dept_opp_stats.py`, `dept_inbox.py` | 본부 영업기회 엑셀·대시보드, 받는 폴더(`dept_inbox_dir`) 자동 가져오기 |
 | `app/scheduler.py`, `backup.py`, `update.py`, `system.py`, `certs.py` | 앱 안 스케줄러, 백업, 시스템 업데이트, 시스템 점검·명령 실행, HTTPS 인증서 |
 | `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
-| `app/mcp_server.py`, `mcp_tools.py` | 로컬 MCP (stdio 서버·도구 등록, 조회·쓰기 도구 몸통). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "로컬 MCP" |
+| `app/mcp_server.py`, `mcp_tools.py`, `mcp_people.py` | 로컬 MCP (stdio 서버·도구 등록, 조회·쓰기 도구 몸통, 명함 확인·고객/파트너/담당자 등록). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "로컬 MCP" |
 | `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
 | `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
 | `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
@@ -157,6 +157,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |

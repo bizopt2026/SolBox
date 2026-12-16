@@ -4,6 +4,7 @@
 - 설정: `SOLBOX_CONFIG`(설정 파일 경로) → 지금 폴더의 `config.toml` → 솔박스 폴더의 `config.toml` 순서로 찾는다. 웹 서버와 같은 DB 를 쓴다.
 - 실행 신분: `SOLBOX_MCP_USER=<솔박스 아이디>` (필수). 그 사람의 팀 보기 범위로 보고, 고친 사람으로 남는다.
 - 쓰기: `SOLBOX_MCP_WRITE=1` 일 때만 쓰기 도구가 목록에 나온다. 지우는 도구는 없다. 쓰기 중 `request_research` 만 AI 작업(질문 리서치)을 넣는다.
+- 명함 확인·고객·파트너·담당자 등록 도구는 `app/mcp_people.py` (`add_tools`).
 - DB 를 만들거나 칸을 더하지 않는다 (마이그레이션은 웹 서버가 시작할 때 한다). DB 가 없으면 알리고 멈춘다.
 - 도구 몸통은 `app/mcp_tools.py`. 선택 설치 `pip install -e ".[mcp]"` 가 MCP 라이브러리를 깐다.
 """
@@ -140,6 +141,9 @@ def build_server(tools: SolboxTools):
             f"진행 중 의뢰는 한 사람 {research_lib.QUESTION_OPEN_PER_USER}건·전체 {research_lib.QUESTION_OPEN_TOTAL}건, "
             f"하루 {research_lib.QUESTION_DAILY_PER_USER}건까지. 질문 글은 웹 검색어의 바탕이 되므로 공개되지 않은 회사 정보"
             "(고객 이름·금액·내부 계획)는 넣지 않는다. 결과는 get_research 로 본다. 지우는 도구는 없다."))
+    from app import mcp_people
+
+    mcp_people.add_tools(server, tools, ro)  # 명함 확인(조회 둘)·고객·파트너·담당자 등록(쓰기 둘)
     return server
 
 
