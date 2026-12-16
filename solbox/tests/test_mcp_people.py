@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import mcp_people, mcp_server
 from app.mcp_people import PeopleTools, classify, mask_email, mask_phone
-from app.mcp_tools import SolboxTools, redact
+from app.mcp_tools import WRITE_OFF, SolboxTools, redact
 from app.models import Activity, Contact, Customer, Partner, Team, User
 from tests.conftest import make_user
 
@@ -131,7 +131,7 @@ def test_find_new_company_gets_suggestion(app, card_world):
     assert out.startswith("솔박스에 없어요")
     assert "등록 구분 제안: 고객 (지자체 이름(가평군))" in out and "register_company" in out
     out = people_for(app).find_contact(company="솔루엠")
-    assert "사용자에게 물어보세요" in out and "쓰기를 켠 MCP" in out
+    assert "사용자에게 물어보세요" in out and "MCP 쓰기 권한" in out
 
 
 def test_find_requires_something(app, card_world):
@@ -374,3 +374,15 @@ def test_write_tools_have_no_skip_argument(app, card_world):
 
     props = asyncio.run(go())
     assert "force" not in props["register_company"] and "force" not in props["add_contact"]
+
+
+def test_switch_off_after_start_blocks_people_writes_at_once(app, card_world):
+    """관리 › 시스템에서 'MCP 쓰기 권한'을 끄면, 시작할 때 켜져 있었어도 명함 등록 도구가 바로 막힌다."""
+    state = {"on": True}
+    people = PeopleTools(SolboxTools(app.state.session_factory, app.state.mirror, "kim", write_enabled=True,
+                                     switch=lambda: state["on"]))
+    state["on"] = False
+    assert people.register_company("고객", "가평군청") == f"⚠ {WRITE_OFF}"
+    assert people.add_contact("고객", card_world["kt"].id, "새사람") == f"⚠ {WRITE_OFF}"
+    out = people.find_contact(company="솔루엠")
+    assert "MCP 쓰기 권한" in out and "register_company" not in out

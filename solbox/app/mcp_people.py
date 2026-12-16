@@ -1,5 +1,5 @@
 """MCP 의 사람·회사 도구 (명함 확인용): 명함의 이름·회사·전화·이메일로 솔박스의 고객·파트너·담당자를 찾고 활동 기록(언제·무엇을)을 읽는다.
-쓰기 스위치(`SOLBOX_MCP_WRITE=1`)가 켜졌을 때만 새 고객·파트너·담당자를 더한다 (사용자가 확인한 뒤에만 부르는 도구).
+쓰기 스위치(관리 › 시스템 "MCP 쓰기 권한")가 켜졌을 때만 새 고객·파트너·담당자를 더한다 (사용자가 확인한 뒤에만 부르는 도구).
 
 - 도구 몸통은 `SolboxTools`(app/mcp_tools.py)의 세션·팀 보기 범위·쓰기 스위치·사본 맞추기를 그대로 쓴다 (`PeopleTools(tools)`).
 - 같은 사람 판단은 `contacts.same_person`·`contacts.digits`(전화는 숫자만, +82 → 0), 이메일은 소문자. 같은 회사 판단은
@@ -264,7 +264,7 @@ class PeopleTools:
 
     @property
     def write_enabled(self) -> bool:
-        return self.tools.write_enabled
+        return self.tools.writing_allowed()  # 지금 쓰기를 할 수 있나 (화면에서 끄면 바로 False)
 
     # ---- 찾기 ----
 
@@ -323,7 +323,7 @@ class PeopleTools:
                 out.append("솔박스에 없어요 (사람·회사 모두).")
             if not same and not exact_companies and (company or "").strip():
                 out.append(classify_text(company, email)
-                           + (". 등록은 사용자가 확인한 뒤 register_company 로." if self.write_enabled else ". 등록하려면 쓰기를 켠 MCP 가 필요해요."))
+                           + (". 등록은 사용자가 확인한 뒤 register_company 로." if self.write_enabled else ". 등록하려면 솔박스 관리 › 시스템의 'MCP 쓰기 권한'이 켜져 있어야 해요."))
             if same:
                 out.append("\n같은 사람 (전화·이메일, 또는 이름과 회사가 같음):")
                 out += [f"- {_person_line(c)}" for c in same[:FIND_LIMIT]]
@@ -370,7 +370,7 @@ class PeopleTools:
             out += [activity_line(a) for a in rows] or ["- 없음"]
             return "\n".join(out)
 
-    # ---- 쓰기 (SOLBOX_MCP_WRITE=1, 사용자가 확인한 뒤에만) ----
+    # ---- 쓰기 (관리 › 시스템 "MCP 쓰기 권한" 켬, 사용자가 확인한 뒤에만) ----
 
     def register_company(self, kind: str, name: str, industry: str = "", memo: str = "", aliases: str = "",
                          contact_name: str = "", contact_title: str = "", phone: str = "", office_phone: str = "", email: str = "") -> str:

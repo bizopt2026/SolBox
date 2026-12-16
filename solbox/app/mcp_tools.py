@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import bids as bids_lib
 from app import contacts as ct
-from app import guards, money, ontology, visibility
+from app import guards, mcp_switch, money, ontology, visibility
 from app import needs as needs_lib
 from app import opportunities as opps
 from app import research as research_lib
@@ -51,14 +51,13 @@ MAX_DAYS = 365
 TEXT_MAX = 300  # 상세의 긴 글 칸을 이 글자에서 자른다
 SUMMARY_LIMIT = 10  # 오늘 요약의 구역마다 보여 주는 건수
 CLOSING_DAYS = 3  # 오늘 요약의 "마감 임박" 기준 날수
-WRITE_ENV = "SOLBOX_MCP_WRITE"
 USER_ENV = "SOLBOX_MCP_USER"
 log = logging.getLogger(__name__)
 
 BUSY = "솔박스 DB 가 다른 저장으로 잠시 바빠요. 조금 뒤 다시 해 주세요."
 FAILED = "솔박스가 이 요청을 처리하지 못했어요. 등록·변경 요청이었다면 저장됐는지 웹 화면에서 확인해 주세요."  # 오류 글(넣은 값이 들어 있을 수 있다)은 보이지도 남기지도 않는다
 NOT_FOUND = "찾을 수 없어요 (번호가 틀렸거나 볼 수 없는 기록이에요)."
-WRITE_OFF = f"쓰기 도구가 꺼져 있어요. 회사 PC 에서 MCP 를 등록할 때 {WRITE_ENV}=1 을 주면 켜져요."
+WRITE_OFF = "쓰기 도구가 꺼져 있어요. 솔박스 관리 › 시스템의 'MCP 쓰기 권한'에서 켤 수 있어요 (설정 파일의 mcp_switch_owner 계정만)."
 AI_OFF = "솔박스 서버의 AI 처리기가 꺼져 있어(config.toml 의 ai_worker_enabled) 리서치를 의뢰할 수 없어요."
 SCHEMA_OLD = "솔박스 DB 에 질문 리서치 칸이 아직 없어요. 솔박스 웹 서버를 새 버전으로 다시 시작한 뒤에 써 주세요."
 RESEARCH_KINDS = {"question": ("질문", "질문리서치", "질문 리서치", "question"), "area": ("분야", "분야동향", "분야 동향", "area"),
@@ -240,14 +239,16 @@ class SolboxTools:
     """도구 하나 부를 때마다 새 DB 세션을 연다 (실행 신분은 매번 다시 읽는다: 계정이 사용 중지되면 바로 멈춘다)."""
 
     def __init__(self, session_factory, mirror: KnowledgeMirror, username: str, write_enabled: bool = False,
-                 clock: Callable[[], datetime] = datetime.now, engine=None, ai_on: bool = False):
+                 clock: Callable[[], datetime] = datetime.now, engine=None, switch: Callable[[], bool] | None = None,
+                 ai_on: bool = False):
         self.session_factory = session_factory
         self.ai_on = ai_on  # 서버의 AI 처리기가 켜져 있나 (설정 ai_worker_enabled). 꺼져 있으면 리서치 의뢰를 받지 않는다
         self._schema_ok = False
         self.engine = engine  # 직접 만든 엔진이면 close 가 닫는다 (make_tools)
         self.mirror = mirror
         self.username = (username or "").strip()
-        self.write_enabled = write_enabled
+        self.write_enabled = write_enabled  # 시작할 때 본 스위치: 쓰기 도구를 목록에 올리는지 (mcp_server.build_server)
+        self.switch = switch  # 쓸 때마다 다시 보는 스위치 (읽기 전용 연결, app/mcp_switch.py). 화면에서 끄면 바로 막힌다
         self.clock = clock
 
     # ---- 세션 ----
@@ -266,6 +267,7 @@ class SolboxTools:
     def _session(self, write: bool = False):
         db = self.session_factory()
         db.info["ai_off"] = True  # MCP 로는 AI 작업을 넣지 않는다 (app/ai/gate.py 가 막는다)
+        db.info[mcp_switch.MCP_SESSION] = True  # 스위치·서버 설정 표를 바꾸려 하면 flush 전에 거절한다 (app/mcp_switch.py)
         try:
             user = self._user(db)
             viewer = visibility.viewer_of(user)
@@ -294,6 +296,8 @@ class SolboxTools:
         try:
             return fn()
         except ToolProblem as e:
+            return f"⚠ {e}"
+        except mcp_switch.SwitchRefused as e:
             return f"⚠ {e}"
         except OperationalError as e:
             if guards.is_busy_error(e):
@@ -476,10 +480,13 @@ class SolboxTools:
                 out.append(more)
         return "\n".join(out)
 
-    # ---- 쓰기 (SOLBOX_MCP_WRITE=1 일 때만) ----
+    # ---- 쓰기 (관리 › 시스템의 MCP 쓰기 권한이 켜져 있을 때만) ----
+
+    def writing_allowed(self) -> bool:
+        return self.write_enabled and (self.switch is None or self.switch())
 
     def _writing(self, fn: Callable[[], str]) -> str:
-        if not self.write_enabled:
+        if not self.writing_allowed():
             return f"⚠ {WRITE_OFF}"
         return self.run(fn)
 
