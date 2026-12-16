@@ -193,6 +193,44 @@ def test_panel_limit_notice_and_badges(db, user_client):
     assert "지역 제한: 부산광역시" in cowork.cowork_items.bid_text(row)
 
 
+@pytest.mark.parametrize("raw", [
+    {"prtcptLmtRgnNm": "공고서참조"},  # 2026-12-16 회사 PC 공고: 지역제한 "공고서참조", 참가가능지역 빈칸
+    {"prtcptPsblRgnNm": "", "rgnLmtBidLocplcJdgmBssNm": "공고서 참조"},  # 다른 지역 칸에 와도
+    {"prtcptLmtRgnNm": "○○권역"},  # 시·도를 못 읽은 글
+    {"jntcontrctDutyRgnNm1": "공고서참조"},
+])
+def test_region_doc_ref(raw):
+    r = bids.bid_region(notice(raw=raw))
+    assert r["doc_ref"] and r["limit"] == [] and (r["sidos"], r["source"]) == (["부산"], "수요기관")
+
+
+def test_region_doc_ref_off_for_plain_notice():
+    assert not bids.bid_region(notice())["doc_ref"]
+    assert not bids.bid_region(notice(raw={"prtcptPsblRgnNm": "부산광역시", "bidNtceNm": "공고서참조 바랍니다"}))["doc_ref"]
+
+
+def test_panel_doc_ref_notice_and_link(db, user_client):
+    row = add_notice(db, raw={"prtcptLmtRgnNm": "공고서참조", "prtcptPsblRgnNm": ""})
+    row.url = "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01234567&bidPbancOrd=000"
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert 'data-code="region-doc"' in html and "지역 조건은 공고서에 있어요." in html
+    assert '>나라장터 공고</a>의 공고서에서 확인해 주세요. 후보 순서는 수요기관 기준이에요.' in html
+    assert 'data-code="region-limit"' not in html and "지역 이름을 읽지 못해" not in html
+    assert "- 지역 조건: 공고서에 있음" in cowork.cowork_items.bid_text(row)
+    # 링크가 없으면 글만
+    row.url = ""
+    db.commit()
+    html = user_client.get(f"/bids/{row.id}").text
+    assert "공고일 수 있어 공고서에서 확인해 주세요." in html
+
+
+def test_panel_no_doc_ref_notice_when_region_read(db, user_client):
+    row = add_notice(db, raw={"prtcptPsblRgnNm": "부산광역시"})
+    html = user_client.get(f"/bids/{row.id}").text
+    assert 'data-code="region-doc"' not in html and 'data-code="region-limit"' in html
+
+
 def test_ai_text_names_region_and_tier(db):
     row = add_notice(db)
     row.candidates = bids.candidates_for(row, [award("부산통신", "부산광역시 중구"), award("울산통신", "울산광역시 남구")])

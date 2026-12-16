@@ -138,6 +138,8 @@ def bid_text(notice: BidNotice) -> str:
         lines.append(f"- 발주 지역: {'·'.join(reg['sidos'])} ({reg['source']} {reg['basis']})")
     if reg["limit_text"]:
         lines.append(f"- 지역 제한: {reg['limit_text']}")
+    if reg["doc_ref"]:
+        lines.append("- 지역 조건: 공고서에 있음 (나라장터 칸만으로는 알 수 없어 공고서 확인 필요)")
     rows = [c for c in notice.candidates or [] if isinstance(c, dict)]
     if rows:
         lines.append("\n## 파트너 후보 (비슷한 금액대 조달청 낙찰 업체, 발주 지역 업체 먼저)")
