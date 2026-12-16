@@ -136,6 +136,7 @@ def parse_workbook(path: Path, old_format_name: str = "") -> Parsed:
         raise DeptImportError(MSG_DRM) from e
     except (KeyError, OSError) as e:  # 압축은 열리지만 엑셀 모양이 아닌 파일
         raise DeptImportError(MSG_NOT_PIPELINE) from e
+    it = None
     try:
         ws = wb.worksheets[0]
         it = ws.iter_rows()
@@ -177,6 +178,8 @@ def parse_workbook(path: Path, old_format_name: str = "") -> Parsed:
     except (KeyError, OSError, IndexError) as e:  # 읽는 중에 드러나는 깨진 파일 (시트가 없다 등)
         raise DeptImportError(MSG_NOT_PIPELINE) from e
     finally:
+        if it is not None:
+            it.close()  # 중간에 멈춘 줄 읽기가 시트 파일을 잡고 있으면 Windows 에서 파일을 옮기지 못한다
         wb.close()
 
 

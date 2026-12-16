@@ -11,12 +11,18 @@
 from __future__ import annotations
 
 import gzip
+import mimetypes
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.staticfiles import StaticFiles
 
 VERSIONED_MAX_AGE = 365 * 24 * 3600
 LONG_MAX_AGE = 30 * 24 * 3600
+# Windows 는 파일 종류를 레지스트리에서 읽어 .woff2 를 모르거나 .js 를 text/plain 으로 줄 때가 있다 (회사 PC).
+# 화면에 쓰는 종류는 여기서 정해 둔다 (2026-12-16, Windows 전체 시험).
+for _type, _ext in (("font/woff2", ".woff2"), ("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg")):
+    mimetypes.add_type(_type, _ext)
+
 LONG_CACHE_DIRS = ("fonts/", "icons/", "deck_art/", "deck_icons/")  # 내용이 바뀌지 않는 파일들 (바꾸면 파일 이름을 바꾼다)
 
 
