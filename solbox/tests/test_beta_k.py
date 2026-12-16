@@ -197,6 +197,7 @@ def test_k9_harness_kills_a_quadratic_child_quickly(tmp_path):
 
 
 # ================= L11: 점검 명령 =================
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows 는 killpg 대신 taskkill 을 쓴다")
 def test_l11_kill_tree_skips_killpg_after_the_child_was_reaped(monkeypatch):
     calls = []
     monkeypatch.setattr(runner.os, "killpg", lambda *a: calls.append(a), raising=False)

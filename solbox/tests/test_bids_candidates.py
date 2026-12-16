@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -309,7 +310,7 @@ def test_candidate_search_survives_other_writes(app, db):
         with app.state.session_factory() as s2:
             from app.models import AppSetting
 
-            s2.add(AppSetting(key=f"w{datetime.now().timestamp()}", value=1))
+            s2.add(AppSetting(key=f"w{uuid.uuid4().hex}", value=1))  # 두 스레드가 함께 부를 수 있어 시각 대신 고유 값
             s2.commit()
 
     class Op(Opener):

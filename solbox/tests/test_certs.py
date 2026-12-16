@@ -142,7 +142,7 @@ def test_cli_check_missing_config_and_certificate(tmp_path, monkeypatch, capsys)
         cli.main(["check"])
     assert e.value.code == 1
     assert "문제" in capsys.readouterr().out
-    _write_config(tmp_path, monkeypatch, f'ssl_certfile = "{tmp_path / "x.crt"}"\nssl_keyfile = "{tmp_path / "x.key"}"\n')
+    _write_config(tmp_path, monkeypatch, f'ssl_certfile = "{(tmp_path / "x.crt").as_posix()}"\nssl_keyfile = "{(tmp_path / "x.key").as_posix()}"\n')
     with pytest.raises(SystemExit):
         cli.main(["check"])
     assert any("인증서" in line and "문제" in line for line in capsys.readouterr().out.splitlines())
