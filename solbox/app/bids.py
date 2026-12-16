@@ -10,6 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
+from urllib.parse import urlparse
 
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
@@ -449,6 +450,10 @@ DUTY_FIELDS = ("jntcontrctDutyRgnNm1", "jntcontrctDutyRgnNm2", "jntcontrctDutyRg
 # 나라장터 지역 칸에 지역 대신 "공고서참조"가 적힌 공고 (2026-12-16 회사 PC: 지역의무 공동도급 조건이 공고서 본문에만 있었다).
 # 어느 칸에 오는지 아직 몰라 지역·제한·공동도급 칸 이름(rgn·Rgn·Lmt 가 든 칸)을 모두 본다
 _DOC_REF_RE = re.compile(r"공고서\s*참조")
+# 공고서 첨부 링크 칸 (예상: ntceSpecDocUrl1~10·ntceSpecFileNm1~10·stdNtceDocUrl, 실제 칸 이름은 회사 PC 에서 확인 전).
+# 서버는 받지 않는다: 사내망에서 못 받을 수 있어 사용자 브라우저가 나라장터 주소를 바로 연다 (2026-12-16 실장님 결정)
+_DOC_URL_KEY_RE = re.compile(r"(Spec|Std|Atch|File).*Url|Url.*(Doc|File)", re.I)
+_DOC_SKIP_KEYS = {"bidNtceDtlUrl", "bidNtceUrl"}
 TIER_IN, TIER_NEAR, TIER_OTHER, TIER_UNKNOWN, TIER_OUT = 0, 1, 2, 3, 4  # 지역 내 → 인접 → 다른 지역 → 지역 모름 → 지역 제한 밖
 
 
@@ -483,6 +488,34 @@ def bid_region(notice: BidNotice) -> dict:
         or bool(limit_text and not limit) or bool(duty_text and not duty)
     return {"doc_ref": doc_ref, "sidos": sidos, "near": near, "source": source, "basis": basis, "limit": limit, "limit_text": limit_text,
             "limit_basis": str(raw.get(LIMIT_BASIS_FIELD) or "").strip(), "duty": duty, "duty_text": duty_text}
+
+
+def _g2b_link(v) -> str:
+    """나라장터(g2b.go.kr) http(s) 주소만 (다른 곳 주소는 버린다)."""
+    v = str(v or "").strip()
+    try:
+        u = urlparse(v)
+    except ValueError:
+        return ""
+    host = (u.hostname or "").lower()
+    return v if u.scheme in ("http", "https") and (host == "g2b.go.kr" or host.endswith(".g2b.go.kr")) else ""
+
+
+def doc_files(notice: BidNotice) -> list[dict]:
+    """공고서 첨부 [{name, url}] (칸 이름 순, 같은 주소는 한 번). 이름 칸이 없으면 "공고서 n", 표준공고서는 "표준 공고서"."""
+    raw = notice.raw if isinstance(notice.raw, dict) else {}
+    keys = sorted((k for k in raw if k not in _DOC_SKIP_KEYS and _DOC_URL_KEY_RE.search(k)),
+                  key=lambda k: (re.sub(r"\d+$", "", k), int(m.group()) if (m := re.search(r"\d+$", k)) else 0))
+    out, seen = [], set()
+    for k in keys:
+        url = _g2b_link(raw[k])
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        name = next((str(raw[n]).strip() for n in (k.replace("DocUrl", "FileNm"), k.replace("Url", "FileNm"), k.replace("Url", "Nm"))
+                     if n != k and str(raw.get(n) or "").strip()), "")
+        out.append({"name": name or ("표준 공고서" if k.lower().startswith("std") else f"공고서 {len(out) + 1}"), "url": url})
+    return out
 
 
 def firm_sido(c: dict) -> str:
