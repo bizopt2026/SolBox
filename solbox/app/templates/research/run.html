@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill, confirm_link, ai_attrs, ai_note %}
-{% block title %}리서치 {{ kdate(run.started_at) }}{% endblock %}
+{% from "_macros.html" import page_header, pill, confirm_link, ai_attrs, ai_note, check_badge %}
+{% block title %}{{ "질문 리서치" if question else "리서치" }} {{ kdate(run.started_at) }}{% endblock %}
 {% block content %}
 {% set n_trends = areas | map(attribute="trends") | map("length") | sum %}
-{% call page_header("리서치 " ~ kdate(run.started_at), crumbs=ui.crumbs("research_run", kdate(run.started_at)), sub=(areas | length) ~ "개 분야에서 동향 " ~ n_trends ~ "건" ~ (" · 발굴 방향 제안 " ~ (suggestions | length) ~ "건" if suggest else "") ~ "을 모았어요.", status=pill("run_status", run.status)) %}
+{% if question %}{% set head_sub = "질문 " ~ (question.questions | length) ~ "개를 의뢰받아 웹에서 조사했어요." %}
+{% else %}{% set head_sub = (areas | length) ~ "개 분야에서 동향 " ~ n_trends ~ "건" ~ (" · 발굴 방향 제안 " ~ (suggestions | length) ~ "건" if suggest else "") ~ "을 모았어요." %}{% endif %}
+{% call page_header(("질문 리서치 " if question else "리서치 ") ~ kdate(run.started_at), crumbs=ui.crumbs("research_run", kdate(run.started_at)), sub=head_sub, status=pill("run_status", run.status)) %}
 {% if user.role == "admin" and run.status != "running" %}<span class="actions-danger">{{ confirm_link("/research/runs/" ~ run.id ~ "/delete", label="이 조사 삭제", ask="이 조사 결과를 삭제할까요?", ok="삭제") }}</span>{% endif %}
 {% endcall %}
 {% if unopened_all %}
@@ -27,6 +29,33 @@
   <ul class="sub-list">{% for f in failed %}<li class="li-row"><span class="grow"><b>{{ f.name }}</b> <span class="muted">— AI가 이 항목을 끝내지 못했어요. 나머지 결과는 아래에 그대로 있어요.</span></span>
     {% if user.role == "admin" %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% endif %}</li>{% endfor %}</ul>
   {% if user.role != "admin" %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}
+</section>
+{% endif %}
+{% if question %}{% set qr = question.report %}
+<section class="card stack" id="answers">
+  <div class="section-head"><h2>{{ question.topic }}</h2></div>
+  <p class="muted">{{ ont.RUN_TRIGGERS.get(run.trigger, run.trigger) }}{% if requester %} · {{ requester.name or requester.username }}{% endif %} · {{ kdatetime(run.started_at) }}{% if question.due %} · 기한 {{ question.due }}{% endif %}</p>
+  {% if qr.status == "done" %}
+    {% if question.answers %}<ul class="trends">{% for a in question.answers %}
+    <li class="trend">
+      <details class="trend-card" open>
+        <summary><strong class="trend-title">질문 {{ loop.index }}. {{ a.question }}</strong>{% set notes = check_items(a.needs_check) %}<span class="trend-badges"><span class="muted">출처 {{ a.sources | length }}개</span>{% if notes %}{{ check_badge(notes[0].kind, notes[0].text) }}{% endif %}</span></summary>
+        <div class="card-body">
+          {% if a.answer %}<p class="trend-summary">{{ a.answer }}</p>{% endif %}
+          {% if a.sources %}<ul class="sources">{% for s in a.sources %}
+            <li>{% if s.href %}<a href="{{ s.href }}" target="_blank" rel="noopener noreferrer">{{ s.title }}</a> <span class="muted">({{ s.host }}{% if s.date %}, {{ s.date }}{% endif %})</span>{% else %}{{ s.title }}{% if s.date %} <span class="muted">({{ s.date }})</span>{% endif %}{% endif %}{% if not s.opened %} <span class="badge tone-warn">검색 결과 링크 (본문 미확인)</span>{% endif %}</li>
+          {% endfor %}</ul>{% endif %}
+          {% if a.unverified %}<h3>확인하지 못한 점</h3><ul>{% for u in a.unverified %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+        </div>
+      </details>
+    </li>{% endfor %}</ul>{% endif %}
+    {% if question.insights %}<h3>시사점</h3><ul>{% for i in question.insights %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+  {% elif qr.status == "failed" %}
+    <p class="error" role="alert">조사하지 못했어요. {{ qr.error }}</p>
+  {% else %}
+    <p class="muted">조사 중이에요. 끝나면 이 자리에 질문마다 답이 나타나요.</p>
+  {% endif %}
+  {% if qr.status != "done" %}<h3>의뢰한 질문</h3><ol>{% for q in question.questions %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
 </section>
 {% endif %}
 {% macro toggle_all(target) %}<span class="toggle-all" data-target="{{ target }}" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>{% endmacro %}
