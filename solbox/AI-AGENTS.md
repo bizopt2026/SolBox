@@ -185,10 +185,13 @@ solbox/
 
 ### 로컬 MCP
 
-`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
+`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름), `app/mcp_people.py`(명함 확인·고객/파트너/담당자 등록)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
 
 - **읽기 전용이 기본, 쓰기는 관리 › 시스템의 "MCP 쓰기 권한"이 켜져 있을 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
 - **MCP 는 쓰기 스위치를 읽기만 해요** (`app/mcp_switch.py`, 2026-12-15). 스위치는 읽기 전용 연결(`mode=ro`)로 시작할 때와 쓰기 도구를 부를 때마다 읽어요. MCP 엔진의 연결에는 SQLite 권한 검사기가 달려 `app_settings`·`mcp_switch_logs` 에 쓰는 SQL 을 거절하고, MCP 세션(`db.info[MCP_SESSION]`)은 flush 전에 두 표의 변경을 거절해요. 스위치를 켜고 끄는 도구, 서버 설정을 고치는 도구는 만들지 않아요. 켜기·끄기는 웹 `POST /admin/system/mcp-write` 한 곳이고 `config.toml` 의 `mcp_switch_owner` 관리자만, 켤 때 비밀번호를 다시 받아요. 예전 환경 변수 `SOLBOX_MCP_WRITE` 는 읽지 않아요(`tests/test_mcp_switch.py`).
 - **stdio 만** 써요. 포트·외부 주소를 열지 않고 sse·streamable-http 를 더하지 않아요(`tests/test_mcp.py` 가 봐요).
 - 실행 계정 `SOLBOX_MCP_USER` 의 팀 보기 범위를 그대로 걸고, 고친 사람으로 남겨요. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
-- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
+- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 예외 하나: `request_research` 는 설정의 AI 처리기가 켜져 있을 때만 `research.start_question` 으로 질문 리서치 작업(`research_question`) 하나를 큐에 넣어요(그 세션만 `ai_off` 를 풀어요). 리서치 표에 `request`·`answers` 칸이 없으면(웹 서버를 새 버전으로 다시 시작하기 전) 리서치 도구는 거절해요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "MCP 질문 리서치". 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
+- **개인 연락처 가리기:** 결과 글의 전화·이메일은 `mcp_tools.redact` 로 가려요: 활동 기록 미리보기·제목, `get_record`·`list_records`·`search` 의 메모·연락처·소개 같은 자유 글 칸과 목록 한 줄 요약. 가린 뒤 잘라요(`_txt`), 웹 함수가 이미 자른 글은 잘린 끝(…) 앞 조각도 가려요. 명함 도구는 로그를 남기지 않아요(`tests/test_mcp_people.py` 가 봐요).
+- **오류 글:** `SolboxTools.run` 이 DB 오류와 그 밖 오류를 일반 글(`FAILED`, 오류 종류 이름만)로 바꿔요. 오류 글(넣은 값·SQL)은 결과에도 로그에도 남기지 않아요.
+- **등록 도구(`register_company`·`add_contact`):** 사용자 확인 뒤에만 부르고, 같거나 비슷한 회사·같은 연락처의 사람이 있으면 언제나 등록하지 않고 목록을 돌려줘요. 건너뛰는 인자를 만들지 않아요(다른 회사가 맞으면 사람이 웹 화면에서 등록). 등록 구분 제안 `mcp_people.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.

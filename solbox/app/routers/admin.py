@@ -213,7 +213,7 @@ def _retry_target(admin: User, job: AIJob, proposals: dict, intakes: dict, repor
         return f"/proposals/{pid}/chat/retry"
     if job.kind == "proposal_outline" and proposals.get(pid) == job.id:
         return f"/proposals/{pid}/outline"
-    if job.kind in ("research_area", "research_suggest") and reports.get(rid) == job.id:
+    if job.kind in ("research_area", "research_suggest", "research_question") and reports.get(rid) == job.id:
         return f"/research/reports/{rid}/retry"
     if job.kind == "intake_analyze" and intakes.get(iid) == job.id:
         return f"/intake/{iid}/analyze"

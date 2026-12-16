@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit, urlunsplit
@@ -19,7 +19,7 @@ from app.proposals import check_sources
 from app.sources import describe_source
 
 if TYPE_CHECKING:
-    from app.ai.research_tasks import AreaOut, KeywordsOut, SuggestOut
+    from app.ai.research_tasks import AreaOut, KeywordsOut, QuestionOut, SuggestOut
 
 log = logging.getLogger(__name__)
 
@@ -256,7 +256,7 @@ def start_run(db: Session, trigger: str, requester_id: int | None, slot: datetim
     run = ResearchRun(trigger=trigger, slot=slot, requester_id=requester_id, status="running")
     db.add(run)
     db.flush()  # 쓰기 잠금: 다른 요청은 우리가 끝낼 때까지 기다린다.
-    other = db.query(ResearchRun.id).filter(ResearchRun.status == "running", ResearchRun.id != run.id).first()
+    other = running_weekly(db).filter(ResearchRun.id != run.id).first()
     if other is not None:
         db.rollback()
         return None
@@ -280,6 +280,11 @@ def start_run(db: Session, trigger: str, requester_id: int | None, slot: datetim
         report.job_id = job.id
     db.commit()
     return run
+
+
+def running_weekly(db: Session):
+    """진행 중인 주간(예약·수동) 조사 실행의 번호 질의. 질문 리서치 의뢰(`QUESTION_TRIGGER`)는 주간 조사와 따로 돌아 서로 막지 않는다."""
+    return db.query(ResearchRun.id).filter(ResearchRun.status == "running", ResearchRun.trigger != QUESTION_TRIGGER)
 
 
 def sync_failed_reports(db: Session, run_id: int) -> None:
@@ -306,6 +311,13 @@ def advance_run(db: Session, run_id: int, *, worker_on: bool = True) -> None:
         return
     sync_failed_reports(db, run_id)
     db.refresh(run)
+    if run.trigger == QUESTION_TRIGGER:  # 질문 리서치: 보고서 하나가 끝나면 실행도 끝난다 (분야·제안 단계가 없다)
+        question = next((r for r in run.reports if r.kind == QUESTION_KIND), None)
+        if question is None:
+            _close_run(db, run_id, "failed")
+        elif question.status in ("done", "failed"):
+            _close_run(db, run_id, question.status)
+        return
     areas = [r for r in run.reports if r.kind == "area"]
     if not areas or any(r.status not in ("done", "failed") for r in areas):
         return
@@ -528,3 +540,161 @@ def item_text(db: Session, report: ResearchReport, item_key: str) -> str:
     if insights:
         out += ["", "보고서 시사점:", *[f"- {i}" for i in insights]]
     return "\n".join(out)
+
+
+# ---------- 질문 리서치 (MCP 로 의뢰한 질문별 웹 조사) ----------
+# 주간 분야 조사와 같은 실행·보고서 표를 쓰고, 실행 하나에 `kind="question"` 보고서 하나다. 작업은 AI 대기열(`research_question`)로 서버의
+# 처리기가 웹 도구(WebSearch·WebFetch)만으로 조사하고, 결과는 보고서·지식 사본(`research/<날짜>-question-<번호>.md`)·리서치 화면에 남는다.
+
+QUESTION_TRIGGER = "question"  # ResearchRun.trigger
+QUESTION_KIND = "question"  # ResearchReport.kind
+QUESTION_JOB_KIND = "research_question"
+QUESTION_VIA_MCP = "mcp"
+QUESTION_TOPIC_MAX = 100  # 주제 글자 수
+QUESTION_MAX_COUNT = 5  # 한 의뢰의 질문 수
+QUESTION_TEXT_MAX = 300  # 질문 하나의 글자 수
+QUESTION_TOTAL_MAX = 1500  # 주제 + 질문 전체 글자 수
+QUESTION_OPEN_PER_USER = 2  # 한 사람이 동시에 기다리는(진행 중) 의뢰 수
+QUESTION_OPEN_TOTAL = 5  # 솔박스 전체에서 동시에 진행 중인 의뢰 수
+QUESTION_DAILY_PER_USER = 10  # 한 사람이 하루(자정부터)에 넣을 수 있는 의뢰 수
+QUESTION_DUE_MAX_DAYS = 90  # 기한은 오늘부터 이 날수 안
+MAX_ANSWER_SOURCES = 8  # 질문마다 남기는 출처 수
+MAX_UNVERIFIED = 5  # 질문마다 남기는 "확인 못 한 점" 수
+SOURCE_DATE_MAX = 30
+NO_ANSWER_NOTE = "이 질문의 답을 찾지 못했어요."
+_DUE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+class QuestionProblem(ValueError):
+    """의뢰를 받지 않는 이유 (사람에게 그대로 보여 준다)."""
+
+
+def _plain(text) -> str:
+    """제어 문자·보이지 않는 문자를 빼고 공백을 한 칸으로."""
+    text = _CONTROL.sub(" ", str(text or ""))
+    text = "".join(ch for ch in text if ord(ch) not in _INVISIBLE)
+    return " ".join(text.split())
+
+
+def clean_question_request(topic, questions, due, today: date | None = None) -> dict:
+    """의뢰 글을 검사해 저장할 모양 `{"topic", "questions", "due"}` 으로. 받지 않으면 `QuestionProblem`."""
+    today = today or date.today()
+    name = _plain(topic)
+    if len(name) < 2:
+        raise QuestionProblem("주제(topic)를 2글자 이상 적어 주세요.")
+    if len(name) > QUESTION_TOPIC_MAX:
+        raise QuestionProblem(f"주제는 {QUESTION_TOPIC_MAX}자까지예요.")
+    if isinstance(questions, str):
+        questions = questions.splitlines()
+    if not isinstance(questions, (list, tuple)):
+        raise QuestionProblem("질문(questions)은 글 목록으로 주세요.")
+    items = list(dict.fromkeys(q for q in (_plain(x) for x in questions) if q))
+    if not items:
+        raise QuestionProblem("질문을 하나 이상 적어 주세요.")
+    if len(items) > QUESTION_MAX_COUNT:
+        raise QuestionProblem(f"질문은 한 번에 {QUESTION_MAX_COUNT}개까지예요. 나눠서 의뢰해 주세요.")
+    if any(len(q) < 2 for q in items):
+        raise QuestionProblem("질문은 2글자 이상 적어 주세요.")
+    if any(len(q) > QUESTION_TEXT_MAX for q in items):
+        raise QuestionProblem(f"질문 하나는 {QUESTION_TEXT_MAX}자까지예요.")
+    if len(name) + sum(len(q) for q in items) > QUESTION_TOTAL_MAX:
+        raise QuestionProblem(f"주제와 질문을 합쳐 {QUESTION_TOTAL_MAX}자까지예요.")
+    raw_due = (due or "").strip() if isinstance(due, str) else ""
+    if due not in (None, "") and not isinstance(due, str):
+        raise QuestionProblem("기한(due)은 YYYY-MM-DD 글로 주세요.")
+    due_text = ""
+    if raw_due:
+        if not _DUE.fullmatch(raw_due):
+            raise QuestionProblem(f"기한은 YYYY-MM-DD 형식으로 주세요 (받은 값: {raw_due[:20]!r}).")
+        try:
+            day = date.fromisoformat(raw_due)
+        except ValueError:
+            raise QuestionProblem(f"없는 날짜예요: {raw_due}") from None
+        if day < today:
+            raise QuestionProblem(f"기한이 지났어요: {raw_due} (오늘 {today.isoformat()}).")
+        if day > today + timedelta(days=QUESTION_DUE_MAX_DAYS):
+            raise QuestionProblem(f"기한은 오늘부터 {QUESTION_DUE_MAX_DAYS}일 안으로 주세요.")
+        due_text = day.isoformat()
+    return {"topic": name, "questions": items, "due": due_text}
+
+
+def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_MCP,
+                   now: datetime | None = None) -> ResearchReport:
+    """질문 리서치 의뢰를 받아 실행·보고서·AI 작업을 한 트랜잭션으로 만든다. 남용 제한(진행 중 수·하루 수)은 쓰기 잠금 안에서 센다.
+    받지 않으면 `QuestionProblem` (아무것도 남기지 않는다). 작업은 서버의 AI 처리기가 집는다."""
+    now = now or datetime.now()
+    request = clean_question_request(topic, questions, due, now.date())
+    db.rollback()  # 첫 문장이 쓰기여야 SQLite 쓰기 잠금을 먼저 잡는다 (동시에 와도 한도를 넘지 않게)
+    run = ResearchRun(trigger=QUESTION_TRIGGER, requester_id=user_id, status="running", started_at=now)
+    db.add(run)
+    db.flush()
+    open_runs = db.query(ResearchRun).filter(ResearchRun.trigger == QUESTION_TRIGGER, ResearchRun.status == "running")
+    if open_runs.count() > QUESTION_OPEN_TOTAL:
+        db.rollback()
+        raise QuestionProblem(f"진행 중인 질문 리서치가 이미 {QUESTION_OPEN_TOTAL}건이에요. 끝난 뒤 다시 의뢰해 주세요.")
+    if open_runs.filter(ResearchRun.requester_id == user_id).count() > QUESTION_OPEN_PER_USER:
+        db.rollback()
+        raise QuestionProblem(f"내 질문 리서치가 이미 {QUESTION_OPEN_PER_USER}건 진행 중이에요. 끝난 뒤 다시 의뢰해 주세요.")
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    today_runs = db.query(ResearchRun).filter(ResearchRun.trigger == QUESTION_TRIGGER, ResearchRun.requester_id == user_id,
+                                              ResearchRun.started_at >= midnight)
+    if today_runs.count() > QUESTION_DAILY_PER_USER:
+        db.rollback()
+        raise QuestionProblem(f"질문 리서치는 한 사람이 하루 {QUESTION_DAILY_PER_USER}건까지 의뢰할 수 있어요.")
+    report = ResearchReport(run_id=run.id, kind=QUESTION_KIND, status="pending", title=request["topic"],
+                            request={**request, "via": via}, created_at=now)
+    db.add(report)
+    db.flush()
+    job = AIJob(kind=QUESTION_JOB_KIND, input={"report_id": report.id}, requester_id=user_id, priority=10, status="pending")
+    db.add(job)
+    db.flush()
+    report.job_id = job.id
+    db.commit()
+    return report
+
+
+def _source_date(raw) -> str:
+    return _plain(raw)[:SOURCE_DATE_MAX]
+
+
+def clean_question(out: "QuestionOut", request: dict) -> dict:
+    """AI가 만든 질문별 답을 저장할 모양으로: 의뢰한 질문 순서대로 한 줄씩 (번호 `no` 로 맞추고, 번호가 없으면 순서로),
+    출처는 안전한 http(s) 주소만·중복 없이·최대 8개, 확인 못 한 점은 최대 5개. 답이 없는 질문은 빈 답과 "답을 찾지 못했어요"."""
+    asked = [q for q in request.get("questions") or [] if isinstance(q, str)]
+    by_no: dict[int, object] = {}
+    for a in out.answers:
+        if 1 <= a.no <= len(asked):
+            by_no.setdefault(a.no, a)
+    unnumbered = [a for a in out.answers if not 1 <= a.no <= len(asked)]
+    answers = []
+    for i, question in enumerate(asked, start=1):
+        a = by_no.get(i)
+        if a is None and unnumbered:
+            a = unnumbered.pop(0)
+        text = (a.answer if a is not None else "").strip()
+        by_url: dict[str, dict] = {}
+        for s in (a.sources if a is not None else []):
+            url = clean_url(s.url)
+            if url is None:
+                continue
+            if url in by_url:
+                by_url[url]["opened"] = by_url[url]["opened"] or bool(s.opened)
+                by_url[url]["date"] = by_url[url]["date"] or _source_date(s.date)
+                continue
+            by_url[url] = {"title": s.title.strip(), "url": url, "date": _source_date(s.date), "opened": bool(s.opened)}
+        sources = list(by_url.values())[:MAX_ANSWER_SOURCES]
+        unverified = list(dict.fromkeys(u.strip() for u in (a.unverified if a is not None else []) if u.strip()))[:MAX_UNVERIFIED]
+        if not text:
+            unverified = [NO_ANSWER_NOTE, *unverified][:MAX_UNVERIFIED]
+        if not text:
+            needs_check = []
+        elif not sources:
+            needs_check = [NO_SOURCE_NOTE]
+        elif not any(s["opened"] for s in sources):
+            needs_check = [UNOPENED_NOTE]
+        else:
+            needs_check = []
+        answers.append({"question": question, "answer": text, "sources": sources, "unverified": unverified, "needs_check": needs_check})
+    insights = [i.strip() for i in out.insights if i.strip()]
+    return {"title": out.title.strip(), "answers": answers, "insights": insights[:MAX_INSIGHTS]}
