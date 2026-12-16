@@ -160,8 +160,8 @@ def test_m2_fake_schemes_and_bare_app_folders_are_removed(text):
 
 
 @pytest.mark.parametrize("text", [
-    "s3://kt-lake/data/logs/2026/", "gs://bucket/data/models/v3", "hdfs://nn:8020/data/models/v1", "ftp://files.kt.com/data/app.db", "s3a://b/data/decks/7", "sftp://h/data/uploads/intake",
-    "abfss://c@acct.dfs.core.windows.net/data/uploads/solutions/3/x.pdf", "jdbc:postgresql://db/data/app.db", "mqtt://broker/data/logs/x", "opc.tcp://plc:4840/data/models/v1",
+    "s3://kt-lake/data/logs/2026/", "gs://bucket/data/models/v3", "hdfs://nn:8020/data/models/v1", "ftp://files.kt.invalid/data/app.db", "s3a://b/data/decks/7", "sftp://h/data/uploads/intake",
+    "abfss://c@acct.invalid/data/uploads/solutions/3/x.pdf", "jdbc:postgresql://db/data/app.db", "mqtt://broker/data/logs/x", "opc.tcp://plc:4840/data/models/v1",
     "data/uploads/", "S3 버킷 data/uploads/ 에 저장", "data/decks/", "data/logs/metrics 통합 수집",
 ])
 def test_m2_real_remote_schemes_stay_addresses(text):

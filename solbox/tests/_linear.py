@@ -94,7 +94,7 @@ REDACT = {
     "curl -U": lambda n: "-U a:bbbbbb " * (n // 12),
     "proxy-user": lambda n: "--proxy-user a:bbbbbb " * (n // 22),
     "private key words": lambda n: "private key " * (n // 12),
-    "host:port list": lambda n: "http://a.com:80,k@b " * (n // 20),
+    "host:port list": lambda n: "http://a.invalid:80,k@b " * (n // 24),
     "kebab userinfo": lambda n: "vertex://claude-sonnet-4-5@2025 " * (n // 32),
     "sk-ant glued letters": lambda n: ("desk-ant-" + "1" * 30 + " ") * (n // 40),
     "sk-ant no boundary": lambda n: SK * (n // 7),
@@ -110,7 +110,7 @@ REDACT = {
 
 DECK = {
     "sol/3": lambda n: _rep("solutions/3", n),
-    "x.com chain": lambda n: "x.com/" + _rep("solutions/3/", n),
+    "x.invalid chain": lambda n: "x.invalid/" + _rep("solutions/3/", n),
     "units": lambda n: "intranet/" + _rep("solutions/3개/", n),
     "many ext": lambda n: "q/" + _rep("solutions/3.a", n),
     "dots": lambda n: "intranet/solutions/3" + ".1" * (n // 2),
@@ -138,10 +138,10 @@ DECK = {
     # 베타 K
     "mirror file + particle, spaced": lambda n: "knowledge/index.md의 " * (n // 19),
     "mirror file glued": lambda n: "knowledge/index.md," * (n // 18),
-    "mirror file kept in urls": lambda n: "https://kt.com/knowledge/index.md," * (n // 34),
+    "mirror file kept in urls": lambda n: "https://kt.invalid/knowledge/index.md," * (n // 38),
     "db file kept": lambda n: "R&D/data/app.db," * (n // 16),
     "db file glued, anchored": lambda n: "/srv/solbox/data/app.db," * (n // 24) + "x",
-    "url spans": lambda n: "https://a.com/," * (n // 15) + "knowledge/x.md",
+    "url spans": lambda n: "https://a.invalid/," * (n // 19) + "knowledge/x.md",
     "undated": lambda n: "activities/undated/12" * (n // 21),
     "data shapes spaced": lambda n: "intake_work/5/1.md " * (n // 19),
     "data shapes glued, kept": lambda n: "decks/x," * (n // 8),

@@ -7,7 +7,7 @@ def _world(db):
     c, p = Customer(name="한빛"), Partner(name="그린")
     db.add_all([c, p])
     db.commit()
-    kim = Contact(name="김민수", title="구매팀 부장", role="decision", phone="010-1234-5678", email="minsu@hanbit.kr", note="골프 좋아함", customer=c)
+    kim = Contact(name="김민수", title="구매팀 부장", role="decision", phone="010-1234-5678", email="minsu@hanbit.invalid", note="골프 좋아함", customer=c)
     park = Contact(name="박기사", partner=p, office_phone="02-777-8888")
     db.add_all([kim, park])
     o = Opportunity(name="ESL", customer=c, stage="discovery")
@@ -37,7 +37,7 @@ def test_company_and_opportunity_copies_list_contacts(app, db):
     for obj in (c, p, o):
         mirror.sync(obj)
     text = mirror.path_for(c).read_text(encoding="utf-8")
-    assert "## 담당자\n\n- 김민수 · 구매팀 부장 · 의사결정자 · 010-1234-5678 · minsu@hanbit.kr" in text and "골프" not in text
+    assert "## 담당자\n\n- 김민수 · 구매팀 부장 · 의사결정자 · 010-1234-5678 · minsu@hanbit.invalid" in text and "골프" not in text
     assert "## 담당자\n\n- 박기사" in mirror.path_for(p).read_text(encoding="utf-8")
     assert "- 고객 담당자: 김민수 구매팀 부장 의사결정자" in mirror.path_for(o).read_text(encoding="utf-8")
     assert knowledge.KNOWLEDGE_FORMAT >= 15

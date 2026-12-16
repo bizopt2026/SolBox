@@ -89,8 +89,8 @@ def test_dup_same_office_number_other_person_is_appended():
 
 
 def test_dup_email_must_be_whole_address():
-    assert not intake_lib._already_listed("minkim@a.com", _v(person="김", email="kim@a.com"))
-    assert intake_lib._already_listed("김 kim@a.com", _v(person="김", email="KIM@a.com"))
+    assert not intake_lib._already_listed("minkim@a.invalid", _v(person="김", email="kim@a.invalid"))
+    assert intake_lib._already_listed("김 kim@a.invalid", _v(person="김", email="KIM@a.invalid"))
 
 
 def test_dup_digits_across_phone_and_date_boundary():
