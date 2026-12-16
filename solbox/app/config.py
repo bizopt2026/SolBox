@@ -52,6 +52,9 @@ class Settings:
     extract_timeout_s: int = 60
     session_cookie: str = "session"
     instance_label: str = ""
+    # MCP 쓰기 스위치를 켜고 끌 수 있는 관리자 아이디 하나 (2026-12-15, app/mcp_switch.py). 비우면 아무도 켤 수 없어 늘 꺼짐.
+    # 화면·MCP 로는 바꿀 수 없고 이 파일에서만 정한다.
+    mcp_switch_owner: str = ""
 
     def __post_init__(self) -> None:
         if self.backup_dir is None:
@@ -180,6 +183,10 @@ def load_settings(path: Path | None = None) -> Settings:
     if not isinstance(label, str) or len(label.strip()) > 12:
         raise _bad("instance_label", f"{label!r} (12자까지의 짧은 글. 예: \"베타\")")
     raw["instance_label"] = label.strip() if isinstance(label, str) else ""
+    owner = raw.get("mcp_switch_owner", "")
+    if not isinstance(owner, str) or len(owner.strip()) > 64:
+        raise _bad("mcp_switch_owner", f"{owner!r} (솔박스 관리자 아이디 하나. 예: \"admin\")")
+    raw["mcp_switch_owner"] = owner.strip()
     if raw.get("pdf_converter", "auto") not in ("auto", "powerpoint", "libreoffice", "none"):
         raise _bad("pdf_converter", "auto, powerpoint, libreoffice, none 가운데 하나여야 해요")
     for key in ("deck_background", "deck_logo", "deck_logo_small", "deck_logo_white"):  # 그림 파일: 상대 경로는 이 설정 파일 기준, 빈 값은 설정 없음

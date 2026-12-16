@@ -160,8 +160,8 @@ MATRIX_QUADRANTS = {"왼쪽 위": 0, "오른쪽 위": 1, "왼쪽 아래": 2, "�
 
 RESEARCH_AREAS = {"market": "시장", "tech": "기술", "policy": "정책"}  # 리서치 분야
 SUGGESTION_KINDS = {"new": "새로 찾을 솔루션", "push": "기존 솔루션 밀기"}  # 리서치 제안 종류
-REPORT_KINDS = {"area": "분야 동향", "suggest": "발굴 방향 제안"}  # 리서치 보고서 종류
-RUN_TRIGGERS = {"schedule": "예약", "manual": "수동"}  # 리서치 실행을 시작한 방식
+REPORT_KINDS = {"area": "분야 동향", "suggest": "발굴 방향 제안", "question": "질문 리서치"}  # 리서치 보고서 종류 (question: MCP 로 의뢰한 질문별 웹 조사)
+RUN_TRIGGERS = {"schedule": "예약", "manual": "수동", "question": "질문 의뢰"}  # 리서치 실행을 시작한 방식 (question: 질문 리서치 의뢰 한 건, 주간 조사와 따로 돈다)
 RUN_STATUSES = {"running": "진행", "done": "완료", "partial": "일부 실패", "failed": "실패"}  # 실행 상태
 
 USER_ROLES = {"admin": "관리자", "user": "일반 사용자"}  # 사용자 역할
@@ -184,6 +184,7 @@ JOB_KINDS = {
     "proposal_slide": "구성안 한 장 AI 다시 쓰기",
     "research_area": "리서치 분야 조사",
     "research_suggest": "리서치 발굴 방향 제안",
+    "research_question": "질문 리서치 (MCP 의뢰)",
     "research_keywords": "리서치 주제·키워드 추천",
     "intake_analyze": "올린 파일 정리",
     "ai_ping": "AI 연결 확인",
@@ -214,6 +215,7 @@ JOB_EXPECTED = {
     "proposal_slide": "보통 1분 안에",
     "research_area": "분야마다 1~2분",
     "research_suggest": "보통 1분 안에",
+    "research_question": "질문마다 1~3분",
     "research_keywords": "보통 1~2분 안에",
     "intake_analyze": "보통 1분 안에",
     "ai_ping": "보통 10초 안에",
@@ -933,11 +935,12 @@ _TYPE_LIST = [
                props={"name": "이름", "keywords": "검색어", "area": "분야"}),
     ObjectType("research_run", "리서치 실행", "작업", "ResearchRun", "research_runs", "/research", "/research/runs/{id}", nav="리서치", nav_group="source",
                props={"status": "상태", "trigger": "실행 방식"},
-               description="주간 웹 조사 한 회와 그 결과"),
+               description="주간 웹 조사 한 회(또는 질문 리서치 의뢰 한 건)와 그 결과"),
     ObjectType(
         "research_report", "리서치 보고서", "작업", "ResearchReport", "research_reports",
         mirror_path="research/{day}-{tag}-{id}.md", source_kind="리서치", parent=("research_run", "run_id"),
-        props={"kind": "종류", "area": "분야", "title": "제목", "trends": "동향", "insights": "시사점", "suggestions": "발굴 방향 제안"},
+        props={"kind": "종류", "area": "분야", "title": "제목", "trends": "동향", "insights": "시사점", "suggestions": "발굴 방향 제안",
+               "request": "의뢰", "answers": "질문별 답"},
     ),
     ObjectType("suggestion", "리서치 제안", "작업", embedded_in="research_reports.suggestions",
                props={"title": "제목", "detail": "내용", "reason": TERMS["reason"], "sources": TERMS["source"], "kind": "종류",

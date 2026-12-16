@@ -71,8 +71,8 @@
 | `intake_file` | 올린 파일 | 올리기 묶음 안의 파일 하나 | `IntakeFile` / `intake_files` | – | 없음 | – |
 | `plan_item` | 정리안 항목 | 올리기 묶음에 AI(명함 파일은 파서)가 낸 저장 단위 | (`intakes.plan` 안) | – | 없음 | – |
 | `research_topic` | 리서치 주제 | 주간 조사의 조사 항목 | `ResearchTopic` / `research_topics` | – | 없음 | – |
-| `research_run` | 리서치 실행 | 주간 웹 조사 한 회와 그 결과 | `ResearchRun` / `research_runs` | `/research` · `/research/runs/{id}` | 없음 | 소스 › 리서치 |
-| `research_report` | 리서치 보고서 | 분야별 동향 보고서 또는 발굴 방향 제안 (`trends`·`insights`·`suggestions` JSON) | `ResearchReport` / `research_reports` | – | `research/{day}-{tag}-{id}.md` | – |
+| `research_run` | 리서치 실행 | 주간 웹 조사 한 회(또는 질문 리서치 의뢰 한 건)와 그 결과 | `ResearchRun` / `research_runs` | `/research` · `/research/runs/{id}` | 없음 | 소스 › 리서치 |
+| `research_report` | 리서치 보고서 | 분야별 동향 보고서, 발굴 방향 제안, 또는 질문 리서치 (`trends`·`insights`·`suggestions`·`request`·`answers` JSON) | `ResearchReport` / `research_reports` | – | `research/{day}-{tag}-{id}.md` | – |
 | `suggestion` | 리서치 제안 | 리서치 보고서 안의 발굴 방향 제안 한 줄 | (`research_reports.suggestions` 안) | – | 없음 | – |
 | `bid_notice` | 입찰 공고 | 나라장터 공고 중 조건에 맞아 하루 한 번 모은 것. 사람마다의 별표·메모는 대상 유형이 아니다 | `BidNotice` / `bid_notices` | `/bids` · `/bids/{id}` | 없음 | – |
 
@@ -149,7 +149,7 @@
 | 정리안 항목 (`plan_item`) | 종류 `kind`, 이유 `reason` |
 | 리서치 주제 (`research_topic`) | 이름 `name`, 검색어 `keywords`, 분야 `area` |
 | 리서치 실행 (`research_run`) | 상태 `status`, 실행 방식 `trigger` |
-| 리서치 보고서 (`research_report`) | 종류 `kind`, 분야 `area`, 제목 `title`, 동향 `trends`, 시사점 `insights`, 발굴 방향 제안 `suggestions` |
+| 리서치 보고서 (`research_report`) | 종류 `kind`, 분야 `area`, 제목 `title`, 동향 `trends`, 시사점 `insights`, 발굴 방향 제안 `suggestions`, 의뢰 `request`, 질문별 답 `answers` |
 | 리서치 제안 (`suggestion`) | 제목 `title`, 내용 `detail`, 이유 `reason`, 출처 `sources`, 종류 `kind`, 대상 솔루션 `solution_ids` |
 | 입찰 공고 (`bid_notice`) | 공고번호 `no`, 차수 `ord`, 공고명 `title`, 공고기관 `agency`, 수요기관 `demand_agency`, 추정가격 `est_price`, 배정예산 `budget`, 마감 `closes_at`, 걸린 검색어 `keyword`, 파트너 후보 `candidates` |
 | 사용자 (`user`) | 아이디 `username`, 이름 `name`, 역할 `role`, 팀 `team` |
@@ -217,8 +217,8 @@
 | `diagram_type` | 도식 종류 | 구성도(층) / 중심과 주변 / 도입 전후 / 일정 / 2×2 위치 / 순환 |
 | `research_area` | 리서치 분야 | 시장 / 기술 / 정책 |
 | `suggestion_kind` | 리서치 제안 종류 | 새로 찾을 솔루션 / 기존 솔루션 밀기 |
-| `report_kind` | 리서치 보고서 종류 | 분야 동향 / 발굴 방향 제안 |
-| `run_trigger` | 리서치 실행 방식 | 예약 / 수동 |
+| `report_kind` | 리서치 보고서 종류 | 분야 동향 / 발굴 방향 제안 / 질문 리서치 |
+| `run_trigger` | 리서치 실행 방식 | 예약 / 수동 / 질문 의뢰 |
 | `run_status` | 실행 상태 | 진행 / 완료 / 일부 실패 / 실패 |
 | `user_role` | 사용자 역할 | 관리자 / 일반 사용자 |
 | `job_status` | AI 작업 상태 | 대기 / 진행 / 완료 / 실패 |
