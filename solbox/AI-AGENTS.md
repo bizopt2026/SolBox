@@ -20,7 +20,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md) | 목적, 사용자와 필요, 기능 요구사항(FR 번호), 품질 조건 |
 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | 색 변수, 글꼴, 간격, UI 부품, 화면 규칙 (화면 값의 원본) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | 파일과 모듈, 기술, 구성요소 연결, 저장 데이터, 바깥과 닿는 곳 |
-| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, 로컬 MCP 원칙·도구·등록, Claude CLI 호출 메모) |
+| [`CLAUDE.md`](CLAUDE.md) | Claude Code 에만 해당하는 것 (스킬, 솔박스 명령줄(명함 확인·질문 리서치), Claude CLI 호출 메모) |
 | [`docs/본질과-매니페스토.md`](docs/본질과-매니페스토.md) | 본질·매니페스토·원칙 (판단이 갈리면 먼저) |
 | [`docs/rules/`](docs/rules/README.md) | 영역별 현행 규칙 (목차 `docs/rules/README.md`) |
 | [`docs/변경기록.md`](docs/변경기록.md) | 변경 기록 |
@@ -45,7 +45,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | 빌드 | 없음 (파이썬 패키지를 `pip install -e` 로 설치해서 그대로 돌려요) |
 | 설치 | `pip install -e ".[dev]"` |
 | 받아쓰기 설치 (선택) | `pip install -e ".[stt]"` |
-| MCP 설치 (선택) | `pip install -e ".[mcp]"` (실행은 `python -m app.mcp_server`, 7번 "로컬 MCP") |
+| 명령줄 | `python -m app.cli <명령>` (관리 명령, 명함 확인 `contact-find`·질문 리서치 의뢰 `research-ask`, 7번 "명령줄") |
 | 설정 | `config.example.toml` → `config.toml` (저장소에 올리지 않아요) |
 | 실행 | `python -m app` (운영은 `scripts/run_server.ps1`, 끄기·켜기는 6번 9) |
 | 점검 | `python -m app.cli check` |
@@ -183,15 +183,13 @@ solbox/
 - 연결 따라가기: `ontology.related(db, 대상, viewer=…)` 와 `ontology.path_query(db, 시작, ["R1", "R14", …])`(엔진은 `app/relations.py`)가 정의만 보고 관계를 따라가요. 모든 상세 화면의 "연결된 것"(`templates/_related.html`, 라우터는 `relations.related_for_page`)과 지식 사본의 "## 연결"이 같은 조회를 써요. **새 대상 유형·관계를 더하는 법**: ① `ontology.py` 에 유형(`_TYPE_LIST`)과 관계(`RELATIONS`: 저장 위치 `physical` 을 정확히)를 정의하고, ② `VIEW_LABELS` 에 양방향 보는 이름을 적고, ③ JSON·글에 든 관계면 `RESOLVERS` 에 양방향 해석기를 등록하고(따라가지 않을 관계는 `UNTRAVERSED` 에 이유), ④ 건너서 얻는 관계는 `DERIVED` 에 경로로 정의해요. 그러면 따라가기·상세 화면·사본이 따라와요. 화면이 이미 속성 줄·특수 구역으로 보이는 그룹은 `RELATED_EXCLUDE`, 목록의 `?customer_id=` 걸러 보기와 "모두 보기"는 `LIST_FILTERS` 예요. 빠뜨리면 `tests/test_related.py` 가 깨져요(레지스트리 전체를 돌며 양방향 따라가기·보는 이름·따라가서 얻는 관계의 방향을 검사). 화면마다 손으로 조인하지 않아요. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보여요(`origin.can_open_intake`). 사본의 "## 연결" 중 따라가서 얻는 구역은 조금 늦을 수 있고 `rebuild-knowledge` 가 맞춰요.
 - 사본 형식(줄·폴더·제목)이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올려요(번호마다 바뀐 것은 정의 옆 주석). 시작할 때 표시(`app_settings.knowledge_format`)와 다르거나 옛 폴더가 남아 있으면 사본을 한 번 다시 만들어요.
 
-### 로컬 MCP
+### 명령줄 (회사 PC 의 Claude Code 용)
 
-`app/mcp_server.py`(stdio 서버·도구 등록)와 `app/mcp_tools.py`(조회·쓰기 도구 몸통, MCP 라이브러리를 모름), `app/mcp_people.py`(명함 확인·고객/파트너/담당자 등록)예요. 도구 목록·등록 명령은 [`CLAUDE.md`](CLAUDE.md) "MCP (로컬 전용)"에 있고, 도구를 더하거나 바꾸면 그 표도 같은 PR 에서 고쳐요.
+솔박스 MCP 서버는 2026-12-16 없앴어요(사용자 결정). 다시 만들려면 먼저 사용자에게 알려요. 회사 PC 의 Claude Code 가 솔박스를 써야 하면 웹 화면이나 `python -m app.cli` 명령을 써요. 명령 목록·예시는 [`CLAUDE.md`](CLAUDE.md) "솔박스 명령줄"에 있고, 명령을 더하거나 바꾸면 그 글도 같은 PR 에서 고쳐요.
 
-- **읽기 전용이 기본, 쓰기는 관리 › 시스템의 "MCP 쓰기 권한"이 켜져 있을 때만 도구 목록에 나와요. 지우는 도구는 만들지 않아요.** 이 원칙을 바꾸려면 먼저 사용자에게 알려요.
-- **MCP 는 쓰기 스위치를 읽기만 해요** (`app/mcp_switch.py`, 2026-12-15). 스위치는 읽기 전용 연결(`mode=ro`)로 시작할 때와 쓰기 도구를 부를 때마다 읽어요. MCP 엔진의 연결에는 SQLite 권한 검사기가 달려 `app_settings`·`mcp_switch_logs` 에 쓰는 SQL 을 거절하고, MCP 세션(`db.info[MCP_SESSION]`)은 flush 전에 두 표의 변경을 거절해요. 스위치를 켜고 끄는 도구, 서버 설정을 고치는 도구는 만들지 않아요. 켜기·끄기는 웹 `POST /admin/system/mcp-write` 한 곳이고 `config.toml` 의 `mcp_switch_owner` 관리자만, 켤 때 비밀번호를 다시 받아요. 예전 환경 변수 `SOLBOX_MCP_WRITE` 는 읽지 않아요(`tests/test_mcp_switch.py`).
-- **stdio 만** 써요. 포트·외부 주소를 열지 않고 sse·streamable-http 를 더하지 않아요(`tests/test_mcp.py` 가 봐요).
-- 실행 계정 `SOLBOX_MCP_USER` 의 팀 보기 범위를 그대로 걸고, 고친 사람으로 남겨요. DB 를 만들거나 마이그레이션하지 않아요(웹 서버가 해요).
-- 쓰기는 웹 라우터와 같은 규칙 함수(`opportunities.stage_problem`·`close_problem`·`apply_stage`·`parse_progress`, `needs.STORED_STATUSES`, `bids.MEMO_MAX`)와 ORM 으로만 하고(guards·idmarks·이력), 커밋 뒤 `resync_objects` 로 지식 사본을 맞춰요. 코어 UPDATE/DELETE 를 쓰지 않아요. AI 작업은 넣지 않아요(세션 `ai_off`; 웹의 단계 변경 뒤 정렬 점검은 MCP 에서 돌지 않아요). 예외 하나: `request_research` 는 설정의 AI 처리기가 켜져 있을 때만 `research.start_question` 으로 질문 리서치 작업(`research_question`) 하나를 큐에 넣어요(그 세션만 `ai_off` 를 풀어요). 리서치 표에 `request`·`answers` 칸이 없으면(웹 서버를 새 버전으로 다시 시작하기 전) 리서치 도구는 거절해요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "MCP 질문 리서치". 고침 표시가 없는 쓰기라 웹 API 처럼 받아 줘요.
-- **개인 연락처 가리기:** 결과 글의 전화·이메일은 `mcp_tools.redact` 로 가려요: 활동 기록 미리보기·제목, `get_record`·`list_records`·`search` 의 메모·연락처·소개 같은 자유 글 칸과 목록 한 줄 요약. 가린 뒤 잘라요(`_txt`), 웹 함수가 이미 자른 글은 잘린 끝(…) 앞 조각도 가려요. 명함 도구는 로그를 남기지 않아요(`tests/test_mcp_people.py` 가 봐요).
-- **오류 글:** `SolboxTools.run` 이 DB 오류와 그 밖 오류를 일반 글(`FAILED`, 오류 종류 이름만)로 바꿔요. 오류 글(넣은 값·SQL)은 결과에도 로그에도 남기지 않아요.
-- **등록 도구(`register_company`·`add_contact`):** 사용자 확인 뒤에만 부르고, 같거나 비슷한 회사·같은 연락처의 사람이 있으면 언제나 등록하지 않고 목록을 돌려줘요. 건너뛰는 인자를 만들지 않아요(다른 회사가 맞으면 사람이 웹 화면에서 등록). 등록 구분 제안 `mcp_people.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
+- **명함 확인(`contact-find`·`contact-history`, `app/card_lookup.py`)은 읽기만 해요.** 고객·파트너·담당자 등록은 사람이 웹 화면에서 해요. 등록 구분 제안 `card_lookup.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
+- 실행 계정 `--user` 의 팀 보기 범위(`visibility.VIEWER_KEY`)를 웹 GET 과 같게 걸어요(`cli._as_user`). 없는 아이디·사용 중지 계정은 거절해요.
+- **개인 연락처 가리기:** 결과 글의 전화·이메일은 `card_lookup.redact`·`mask_phone`·`mask_email` 로 가려요(결과가 AI 대화로 옮겨질 수 있어서). 가린 뒤 잘라요. 이 모듈은 로그를 남기지 않아요(`tests/test_card_lookup.py` 가 봐요).
+- **질문 리서치 의뢰(`research-ask`):** 설정의 AI 처리기(`ai_worker_enabled`)가 켜져 있을 때만 `research.start_question(via="cli")` 으로 작업(`research_question`) 하나를 넣어요. 남용 제한은 `start_question` 이 쓰기 잠금 안에서 봐요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "질문 리서치".
+- 설정 키 `mcp_switch_owner` 는 없앤 키(`config.RETIRED_KEYS`)라 남아 있어도 무시해요. DB 의 `mcp_switch_logs` 표와 `app_settings` 의 스위치 값은 남아도 아무도 읽지 않아요(지우는 마이그레이션은 만들지 않았어요).
+- 회사 PC 와 같은 Windows·Python 3.11 시험: CI `cli-windows` (`tests/test_cli.py` 의 자식 프로세스 시험 포함).

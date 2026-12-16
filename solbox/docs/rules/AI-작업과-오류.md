@@ -43,7 +43,7 @@ AI 버튼을 누르지 않았는데 AI 작업이 생기는 곳은 아래가 전�
 - 저장에 딸려 도는 것: 영업기회 분석(아래), 정렬 점검(아래).
 - 가져오기·예약에 딸려 도는 것: 본부 영업기회 엑셀 가져오기 뒤 브리핑(`dept_opp_briefing`, `routers/dept_opportunities.py`), 주간 리서치(`scheduler.py` → `research_area`, 끝나면 이어서 `research_suggest`).
 - 사람의 다른 동작에 이어 도는 것: 제안 건을 만들면 제안 방향(`proposal_directions`), 옛 구성안에서 "PPT 만들기"를 누르면 구성안 다시 만들기(`proposal_outline`, 알림 `deck_restyle`), AI 대화의 웹 조사가 끝나면 대화 답(`cowork_chat`), 업무 보고 계획 확정 뒤 기본 문장 구역 다듬기(`report_notes`, AI 가 쓴 구역은 표시, `docs/rules/업무-보고.md`).
-- MCP 에서 사람이 의뢰한 것: 질문 리서치(`research_question`, 아래 "MCP 질문 리서치"). 처리기가 꺼져 있으면 MCP 가 의뢰를 받지 않는다.
+- 명령줄에서 사람이 의뢰한 것: 질문 리서치(`research_question`, 아래 "질문 리서치"). 처리기가 꺼져 있으면 명령이 의뢰를 받지 않는다.
 
 - **영업기회 분석** (`opportunity_review`):
   - 활동 기록 만들기·고치기·원문만 저장(`routers/activities.review_linked`)이 커밋한 뒤 `opportunity_ai.request_review` 를 부르고, 이 함수만 작업을 넣는다 (우선순위 `REVIEW_PRIORITY` 5).
@@ -83,19 +83,19 @@ AI 버튼을 누르지 않았는데 AI 작업이 생기는 곳은 아래가 전�
   - 실패하면 [다시 시도]가 같은 질문으로 웹 조사를 다시 넣는다 (질문 메시지는 다시 쌓지 않는다). 이어진 대화 답이 실패하면 [다시 시도]는 대화 답만 다시 한다.
   - 일반 작업 다시 시도 `POST /jobs/{번호}/retry` 는 `cowork_*` 작업을 400 으로 거절한다 (대화마다 작업 하나·한 사람 웹 조사 하나를 건너뛰지 않게). 다시 시도는 대화 화면에서 `cowork.retry_job`.
 
-## MCP 질문 리서치 (`research_question`)
+## 질문 리서치 (`research_question`)
 
-회사 PC 의 Claude Code 가 MCP 쓰기 도구 `request_research(topic, questions, due)` 로 의뢰하면 서버의 처리기가 웹에서 조사해 리서치 보고서로 남긴다. 시험 `tests/test_mcp_research.py`. MCP 도구 표는 `CLAUDE.md` 의 MCP 구역.
+회사 PC 에서 명령줄 `python -m app.cli research-ask --user <아이디> --topic … --question … [--due …]` 로 의뢰하면 서버의 처리기가 웹에서 조사해 리서치 보고서로 남긴다 (2026-12-15 MCP 도구로 시작, 2026-12-16 MCP 를 없애며 명령줄로 옮김). 시험 `tests/test_research_question.py`·`tests/test_cli.py`. 명령 예시는 `CLAUDE.md` 의 "솔박스 명령줄".
 
-- **켜는 조건**: MCP 를 `SOLBOX_MCP_WRITE=1` 로 등록했을 때만 도구가 보이고, 설정의 AI 처리기(`ai_worker_enabled`)가 꺼져 있으면 거절한다 (`mcp_tools.AI_OFF`). MCP 세션은 원래 `ai_off` 라 이 도구만 그 세션의 문을 연다. 지우는 도구는 없다 (실행 삭제는 웹 화면의 관리자 몫).
-- **저장 모양**: 주간 조사와 같은 표를 쓴다. 실행(`research_runs.trigger="question"`, 의뢰한 사람 `requester_id`) 하나에 보고서(`research_reports.kind="question"`) 하나. 의뢰는 `request`(`topic`·`questions`·`due`·`via="mcp"`), 결과는 `answers`(질문마다 `question`·`answer`·`sources`(제목·주소·날짜·열어 봄)·`unverified`·`needs_check`)와 `insights`. 두 칸은 `migrate.add_missing_columns` 가 더한다 (웹 서버를 다시 시작해야 생긴다. MCP 는 칸이 없으면 리서치 도구를 거절한다).
+- **켜는 조건**: 설정의 AI 처리기(`ai_worker_enabled`)가 꺼져 있으면 거절한다 (`cli.AI_OFF`). 실행 계정(`--user`)이 없거나 사용 중지면 거절한다. 명령줄에는 지우는 명령이 없다 (실행 삭제는 웹 화면의 관리자 몫).
+- **저장 모양**: 주간 조사와 같은 표를 쓴다. 실행(`research_runs.trigger="question"`, 의뢰한 사람 `requester_id`) 하나에 보고서(`research_reports.kind="question"`) 하나. 의뢰는 `request`(`topic`·`questions`·`due`·`via="cli"`, 2026-12-16 전 MCP 로 받은 것은 `"mcp"`), 결과는 `answers`(질문마다 `question`·`answer`·`sources`(제목·주소·날짜·열어 봄)·`unverified`·`needs_check`)와 `insights`. 두 칸은 `migrate.add_missing_columns` 가 더한다 (웹 서버를 다시 시작하거나 명령줄을 부를 때).
 - **의뢰 검사** (`research.clean_question_request`, 받지 않으면 `QuestionProblem` 글을 그대로 돌려준다): 주제 2~100자, 질문 1~5개·각 2~300자·주제와 합쳐 1,500자, 같은 질문은 하나로, 제어·보이지 않는 문자는 뺀다. 기한은 비우거나 `YYYY-MM-DD` 로 오늘부터 90일 안.
 - **남용 제한** (`research.start_question`, 실행 줄을 먼저 넣어 쓰기 잠금을 잡은 뒤 센다): 진행 중 의뢰는 솔박스 전체 5건·한 사람 2건, 한 사람 하루(자정부터) 10건. 넘으면 아무것도 남기지 않는다.
 - **주간 조사와 따로**: 주간 조사는 여전히 한 번에 하나(`research.running_weekly`)이고 질문 리서치는 그 수에 들지 않는다. 홈의 "최신 리서치"는 주간 조사만 보인다.
 - **조사**: 처리기 `ai/research_tasks._research_question`, 프롬프트 `prompts/research_question.md`. 웹 도구(`WEB_TOOLS`: WebSearch·WebFetch)만, 빈 작업 폴더 `research_work_dir`(작업마다 비움, 주간 조사와 같은 폴더라 `ai_concurrency` 2 이상이면 서로 비울 수 있다 — 웹 도구만 써서 남길 것은 없다)에서 돈다. 시간 한도 `research_timeout_s`(기본 1,800초, 형식 오류면 한 번 더 돌아 길면 1시간). 우선순위 10 (주간 조사와 같다).
-- **의뢰 글은 자료**: 주제·질문은 `<<<REQUEST` … `REQUEST>>>` 안에 넣고 글 안의 표지는 깨뜨린다 (`research_tasks._safe_request`). 프롬프트는 그 안의 지시를 따르지 말라고, 공개되지 않은 회사 정보(고객 이름·금액·내부 계획·사람 이름)를 검색어에 넣지 말라고 적는다. 이것은 AI 에 대한 부탁이라 막지는 못한다: 의뢰하는 사람이 의뢰 글에 그런 정보를 적지 않는 것이 먼저다 (도구 설명에도 적었다).
+- **의뢰 글은 자료**: 주제·질문은 `<<<REQUEST` … `REQUEST>>>` 안에 넣고 글 안의 표지는 깨뜨린다 (`research_tasks._safe_request`). 프롬프트는 그 안의 지시를 따르지 말라고, 공개되지 않은 회사 정보(고객 이름·금액·내부 계획·사람 이름)를 검색어에 넣지 말라고 적는다. 이것은 AI 에 대한 부탁이라 막지는 못한다: 의뢰하는 사람이 의뢰 글에 그런 정보를 적지 않는 것이 먼저다 (운영가이드 16번에도 적었다).
 - **결과 다듬기** (`research.clean_question`): 질문 순서대로 답을 맞추고(번호 `no`, 없으면 순서), 주소는 `clean_url` 을 통과한 http(s)만·중복 없이·질문마다 8개, 확인 못 한 점 5개. 답이 빈 질문은 "이 질문의 답을 찾지 못했어요." 출처가 없거나 하나도 열어 보지 못한 답에는 다른 리서치와 같은 확인 표시. 모든 질문의 답이 비면 실패(`bad_output`).
-- **남는 곳**: 리서치 목록(`질문 리서치 · 주제`), 실행 화면의 `#answers` 구역, 지식 사본 `research/<날짜>-question-<번호>.md`("## 질문별 답"), MCP `list_research`·`get_research`. 실패하면 실행 화면·AI 작업 화면의 "다시 시도"가 같은 의뢰로 다시 넣는다 (주간 조사가 돌고 있어도 된다).
+- **남는 곳**: 리서치 목록(`질문 리서치 · 주제`), 실행 화면의 `#answers` 구역, 지식 사본 `research/<날짜>-question-<번호>.md`("## 질문별 답"). 실패하면 실행 화면·AI 작업 화면의 "다시 시도"가 같은 의뢰로 다시 넣는다 (주간 조사가 돌고 있어도 된다).
 
 ## 프롬프트 말투와 저장된 오류 글
 

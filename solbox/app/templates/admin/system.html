@@ -45,34 +45,6 @@
 
 {% include "admin/_update_card.html" %}
 
-{# MCP 쓰기 권한 (2026-12-15, app/mcp_switch.py): 회사 PC Claude Code 의 쓰기 도구 스위치. 켜기·끄기는 설정 파일의 mcp_switch_owner 관리자만 #}
-<section class="card stack" id="mcp-card" aria-labelledby="h-mcp">
-<h2 id="h-mcp">MCP 쓰기 권한</h2>
-<p class="muted help">회사 PC 의 Claude Code 가 솔박스 MCP 로 단계·다음 할 일 같은 값을 고칠 수 있는지 정해요. 조회는 늘 되고, 지우는 도구는 없어요. Claude Code 는 이 값을 읽기만 하고 바꿀 수 없어요.</p>
-<p><span class="badge tone-{{ 'warn' if mcp.on else 'slate' }}">{{ "켜짐" if mcp.on else "꺼짐" }}</span>
-{% if mcp.on %} 쓰기 도구를 쓸 수 있어요. 끄면 바로 막혀요.{% else %} 조회만 할 수 있어요. 켜면 Claude Code 를 다시 시작한 뒤 쓰기 도구가 나타나요.{% endif %}</p>
-{% if mcp.can_change %}
-  {% if mcp.on %}
-<form method="post" action="/admin/system/mcp-write"><input type="hidden" name="on" value="0"><button type="submit">쓰기 권한 끄기</button></form>
-  {% else %}
-<form method="post" action="/admin/system/mcp-write" class="mcp-on">
-  <input type="hidden" name="on" value="1">
-  <label for="mcp-pw">내 비밀번호 (켤 때 한 번 더 확인해요)</label>
-  <input id="mcp-pw" name="password" type="password" autocomplete="current-password" required>
-  <button type="submit" class="primary">쓰기 권한 켜기</button>
-</form>
-  {% endif %}
-{% elif mcp.owner %}
-<p class="muted">이 스위치는 {{ mcp.owner }} 계정만 바꿀 수 있어요.</p>
-{% else %}
-<p class="muted">설정 파일에 mcp_switch_owner 가 없어 아무도 켤 수 없어요. 켜려면 회사 PC 의 config.toml 에 관리자 아이디를 넣고 서버를 다시 시작해 주세요.</p>
-{% endif %}
-<h3>바꾼 기록</h3>
-{% if mcp.logs %}
-<ul class="mcp-log">{% for g in mcp.logs %}<li>{{ kdatetime(g.changed_at) }} · {{ g.username }} · {{ "켬" if g.enabled else "끔" }}</li>{% endfor %}</ul>
-{% else %}<p class="muted">아직 바꾼 기록이 없어요.</p>{% endif %}
-</section>
-
 <section class="card stack">
 <h2>AI 연결 확인</h2>
 <p class="muted help">다른 AI 작업이 진행 중이면 그 작업이 끝난 뒤에 확인해요.</p>

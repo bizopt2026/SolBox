@@ -542,14 +542,15 @@ def item_text(db: Session, report: ResearchReport, item_key: str) -> str:
     return "\n".join(out)
 
 
-# ---------- 질문 리서치 (MCP 로 의뢰한 질문별 웹 조사) ----------
+# ---------- 질문 리서치 (명령줄 `python -m app.cli research-ask` 로 의뢰한 질문별 웹 조사) ----------
 # 주간 분야 조사와 같은 실행·보고서 표를 쓰고, 실행 하나에 `kind="question"` 보고서 하나다. 작업은 AI 대기열(`research_question`)로 서버의
 # 처리기가 웹 도구(WebSearch·WebFetch)만으로 조사하고, 결과는 보고서·지식 사본(`research/<날짜>-question-<번호>.md`)·리서치 화면에 남는다.
 
 QUESTION_TRIGGER = "question"  # ResearchRun.trigger
 QUESTION_KIND = "question"  # ResearchReport.kind
 QUESTION_JOB_KIND = "research_question"
-QUESTION_VIA_MCP = "mcp"
+QUESTION_VIA_MCP = "mcp"  # 2026-12-16 없앤 MCP 서버로 의뢰한 옛 기록의 값 (기록에만 남는다)
+QUESTION_VIA_CLI = "cli"
 QUESTION_TOPIC_MAX = 100  # 주제 글자 수
 QUESTION_MAX_COUNT = 5  # 한 의뢰의 질문 수
 QUESTION_TEXT_MAX = 300  # 질문 하나의 글자 수
@@ -619,7 +620,7 @@ def clean_question_request(topic, questions, due, today: date | None = None) -> 
     return {"topic": name, "questions": items, "due": due_text}
 
 
-def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_MCP,
+def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_CLI,
                    now: datetime | None = None) -> ResearchReport:
     """질문 리서치 의뢰를 받아 실행·보고서·AI 작업을 한 트랜잭션으로 만든다. 남용 제한(진행 중 수·하루 수)은 쓰기 잠금 안에서 센다.
     받지 않으면 `QuestionProblem` (아무것도 남기지 않는다). 작업은 서버의 AI 처리기가 집는다."""
