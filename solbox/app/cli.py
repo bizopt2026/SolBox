@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from sqlalchemy import select
 
-from app import backup, card_lookup, certs, ontology, research, transcribe, visibility
+from app import backup, card_lookup, card_pending, certs, ontology, research, transcribe, visibility
 from app.config import load_settings
 from app.db import Base, make_engine, make_session_factory
 from app.knowledge import KnowledgeMirror
@@ -136,6 +136,19 @@ def _research_ask(session_factory, settings, args) -> None:
         print(f"결과는 웹 화면 리서치에서 보세요: {ontology.detail_url('research_run', report.run_id)}#answers")
 
 
+def _card_pending(session_factory, args) -> None:
+    with _as_user(session_factory, args.user) as (db, _user):
+        print(card_pending.list_pending(db, args.limit))
+
+
+def _card_done(session_factory, args) -> None:
+    with _as_user(session_factory, args.user, write=True) as (db, user):
+        try:
+            print(card_pending.mark_done(db, user.username, args.id, args.outcome))
+        except card_pending.PendingProblem as e:
+            raise SystemExit(str(e)) from None
+
+
 def _configure_console() -> None:
     """한글을 못 쓰는 콘솔(Windows cp949 등)이나 파일로 돌릴 때 출력이 글자 오류로 끊기지 않게, 못 쓰는 글자는 ?로 바꿔 쓴다.
     표준 라이브러리의 `reconfigure` 만 쓴다 (코드 페이지는 바꾸지 않는다). 없는 스트림은 그대로 둔다."""
@@ -237,6 +250,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--topic", required=True, help="주제")
     p.add_argument("--question", action="append", required=True, help=f"질문 (여러 번 쓸 수 있다, 최대 {research.QUESTION_MAX_COUNT}개)")
     p.add_argument("--due", default="", help="기한 YYYY-MM-DD (생략 가능)")
+    p = sub.add_parser("card-pending", help="명함 수신함 등록 대기 목록 (가린 전화·이메일, 같은 사람·회사 후보, 등록 구분 제안; 읽기만)")
+    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다)")
+    p.add_argument("--limit", type=int, default=card_pending.LIST_LIMIT, help=f"최대 {card_pending.LIST_MAX}")
+    p = sub.add_parser("card-done", help="등록 대기 명함 한 장 처리 표시: 등록함(웹에서 등록한 뒤) 또는 넘김. 명함 내용을 지운다")
+    p.add_argument("--user", required=True, help="처리한 사람의 솔박스 아이디")
+    p.add_argument("id", type=int, help="[대기 # 번호]")
+    p.add_argument("outcome", help="등록함 또는 넘김")
     _configure_console()
     args = parser.parse_args(argv)
     if args.cmd == "make-cert":
@@ -276,6 +296,10 @@ def main(argv: list[str] | None = None) -> None:
             _contact_history(session_factory, args)
         elif args.cmd == "research-ask":
             _research_ask(session_factory, settings, args)
+        elif args.cmd == "card-pending":
+            _card_pending(session_factory, args)
+        elif args.cmd == "card-done":
+            _card_done(session_factory, args)
         elif args.cmd == "rebuild-knowledge":
             with session_factory() as db:
                 KnowledgeMirror(settings.knowledge_dir).rebuild_all(db, settings.uploads_dir)

@@ -98,6 +98,32 @@ def test_contact_find_prints_masked_result(cfg, monkeypatch, capsys):
         cli.main(["contact-find", "--user", "nobody", "--name", "홍길동"])
 
 
+def test_card_pending_and_done(cfg, monkeypatch, capsys):
+    from datetime import datetime
+    from app.models import PendingCard
+    _admin(cfg, monkeypatch)
+    engine, factory = _db(cfg)
+    try:
+        with factory() as db:
+            card = PendingCard(inbox_id="c_cli000001", name="이도령", company="가평군청", phones=["010-2222-3333"],
+                               emails=["lee@korea.kr"], uploader="김영업", pulled_at=datetime(2026, 12, 15, 10, 0))
+            db.add(card)
+            db.commit()
+            card_id = card.id
+    finally:
+        engine.dispose()
+    capsys.readouterr()
+    cli.main(["card-pending", "--user", "boss"])
+    out = capsys.readouterr().out
+    assert f"[대기 #{card_id}] 이도령" in out and "010-****-3333" in out and "2222" not in out
+    with pytest.raises(SystemExit, match="찾지 못했어요"):
+        cli.main(["card-done", "--user", "boss", str(card_id), "등록함"])
+    cli.main(["card-done", "--user", "boss", str(card_id), "넘김"])
+    assert "등록하지 않고 넘겼어요" in capsys.readouterr().out
+    cli.main(["card-pending", "--user", "boss"])
+    assert "등록 대기 중인 명함이 없어요." in capsys.readouterr().out
+
+
 def test_research_ask_creates_question_run(cfg, monkeypatch, capsys):
     from sqlalchemy import select
 

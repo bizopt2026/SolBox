@@ -45,7 +45,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | 빌드 | 없음 (파이썬 패키지를 `pip install -e` 로 설치해서 그대로 돌려요) |
 | 설치 | `pip install -e ".[dev]"` |
 | 받아쓰기 설치 (선택) | `pip install -e ".[stt]"` |
-| 명령줄 | `python -m app.cli <명령>` (관리 명령, 명함 확인 `contact-find`·질문 리서치 의뢰 `research-ask`, 7번 "명령줄") |
+| 명령줄 | `python -m app.cli <명령>` (관리 명령, 명함 확인 `contact-find`·질문 리서치 의뢰 `research-ask`·명함 수신함 등록 대기 `card-pending`·`card-done`, 7번 "명령줄") |
 | 설정 | `config.example.toml` → `config.toml` (저장소에 올리지 않아요) |
 | 실행 | `python -m app` (운영은 `scripts/run_server.ps1`, 끄기·켜기는 6번 9) |
 | 점검 | `python -m app.cli check` |
@@ -193,6 +193,7 @@ solbox/
 솔박스 MCP 서버는 2026-12-16 없앴어요(사용자 결정). 다시 만들려면 먼저 사용자에게 알려요. 회사 PC 의 Claude Code 가 솔박스를 써야 하면 웹 화면이나 `python -m app.cli` 명령을 써요. 명령 목록·예시는 [`CLAUDE.md`](CLAUDE.md) "솔박스 명령줄"에 있고, 명령을 더하거나 바꾸면 그 글도 같은 PR 에서 고쳐요.
 
 - **명함 확인(`contact-find`·`contact-history`, `app/card_lookup.py`)은 읽기만 해요.** 고객·파트너·담당자 등록은 사람이 웹 화면에서 해요. 등록 구분 제안 `card_lookup.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
+- **명함 수신함 등록 대기(`card-pending`·`card-done`, `app/card_pending.py`):** 등록은 명령줄에서 하지 않고 사람이 웹 화면에서 해요. `card-done` 의 '등록함' 은 솔박스에 그 사람(같은 전화·이메일, 또는 같은 회사의 같은 이름)이 있을 때만 받아요. 처리하면 카드의 명함 내용을 바로 지워요. 가져오기(`app/card_inbox.py`)는 웹 서버의 스케줄러만 하고, 명령줄은 수신함과 통신하지 않아요. 두 모듈 모두 명함 내용·토큰을 로그에 남기지 않아요.
 - 실행 계정 `--user` 의 팀 보기 범위(`visibility.VIEWER_KEY`)를 웹 GET 과 같게 걸어요(`cli._as_user`). 없는 아이디·사용 중지 계정은 거절해요.
 - **개인 연락처 가리기:** 결과 글의 전화·이메일은 `card_lookup.redact`·`mask_phone`·`mask_email` 로 가려요(결과가 AI 대화로 옮겨질 수 있어서). 가린 뒤 잘라요. 이 모듈은 로그를 남기지 않아요(`tests/test_card_lookup.py` 가 봐요).
 - **질문 리서치 의뢰(`research-ask`):** 설정의 AI 처리기(`ai_worker_enabled`)가 켜져 있을 때만 `research.start_question(via="cli")` 으로 작업(`research_question`) 하나를 넣어요. 남용 제한은 `start_question` 이 쓰기 잠금 안에서 봐요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "질문 리서치".
