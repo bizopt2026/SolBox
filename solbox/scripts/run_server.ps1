@@ -8,7 +8,7 @@
 #   - 끌 때는 scripts\server_control.ps1 -Action Stop 을 쓴다: 멈춤 신호(data\run\stop)를 남기고 서버를 끝내면
 #     이 반복도 다시 띄우지 않고 끝난다. 다음 시작 때 멈춤 신호는 지워진다.
 param(
-    # 파이썬 실행 파일. 가상환경을 쓰면 전체 경로를 넘긴다. 예: -PythonExe C:\solbox\.venv\Scripts\python.exe
+    # 파이썬 실행 파일. 가상환경을 쓰면 전체 경로를 넘긴다. 예: -PythonExe C:\Apps\SolBox\solbox\.venv\Scripts\python.exe
     [string]$PythonExe = "python",
     # 콘솔 로그 폴더. 생략하면 <저장소>\data\logs
     [string]$LogDir = ""
