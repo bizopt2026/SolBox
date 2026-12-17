@@ -26,7 +26,7 @@ Get-NetTCPConnection -LocalPort 8443 -ErrorAction SilentlyContinue | Select-Obje
 질문:
 1. **접속 주소와 포트:** 직원이 접속할 서버 IP(또는 이름)와 포트. 기본은 8443, 443을 쓰려면 위 결과를 보여 주고 사람이 결정하게 합니다. → `$ServerHost`, `$Port`
 2. **저장소 브랜치:** 받을 브랜치 이름. 사람이 말하지 않으면 `main` 이 있는지 `git ls-remote --heads` 로 확인해 보여 주고 고르게 합니다. → `$Branch` (저장소: https://github.com/bizopt2026/SolBox)
-3. **설치 폴더:** 저장소를 받을 폴더, 예 `C:\bizopt2026`. → `$Clone`. 솔박스는 저장소 안의 `solbox` 폴더다. → `$Repo` (= `$Clone\solbox`). 이후 모든 명령은 `$Repo` 에서 실행한다.
+3. **설치 폴더:** 저장소를 받을 폴더, 예 `C:\Apps\SolBox`. → `$Clone`. 솔박스는 저장소 안의 `solbox` 폴더다. → `$Repo` (= `$Clone\solbox`). 이후 모든 명령은 `$Repo` 에서 실행한다.
 4. **재부팅 뒤 자동 시작 방식:** 재부팅 뒤 사람이 로그온하지 않아도 서버가 켜지게 할지. 권장은 부팅 때 시작(`install_autostart.ps1 -AtStartup`, 서버 계정의 Windows 비밀번호를 작업 스케줄러에 한 번 맡긴다)이고, 그게 정책상 안 되면 자동 로그온을 설정해도 되는지(회사 보안 정책상 가능한지).
 5. **기존 데이터:** 로컬 PC(예: 10.231.0.5)에서 쓰던 `data` 폴더를 옮길지, 옮긴다면 어떻게 전달받을지(공유 폴더, USB 등)와 로컬 서버를 멈춰도 되는 시각.
 6. **백업 위치:** 백업을 둘 폴더(가능하면 다른 드라이브나 공유 폴더). → `$BackupDir`
@@ -51,7 +51,7 @@ Get-NetTCPConnection -LocalPort 8443 -ErrorAction SilentlyContinue | Select-Obje
 아래 명령 블록들은 `$ServerHost`, `$Port`, `$Branch`, `$Clone`, `$Repo`, `$BackupDir` 변수를 씁니다. **모든 명령 블록은 같은 PowerShell 세션에서 실행**하세요 (세션을 새로 열었다면 이 블록을 다시 실행하거나, 값을 명령에 직접 적어 넣습니다). 값은 0단계에서 사람과 정한 것으로 바꿉니다. 아래는 예시입니다.
 
 ```powershell
-$ServerHost = "10.231.1.254"; $Port = 8443; $Branch = "main"; $Clone = "C:\bizopt2026"; $Repo = "$Clone\solbox"; $BackupDir = "D:\solbox-backups"
+$ServerHost = "10.231.1.254"; $Port = 8443; $Branch = "main"; $Clone = "C:\Apps\SolBox"; $Repo = "$Clone\solbox"; $BackupDir = "D:\solbox-backups"
 ```
 
 - 성공: 오류 없이 끝난다. `Write-Host "$ServerHost : $Port"` 로 값이 맞는지 확인한다.

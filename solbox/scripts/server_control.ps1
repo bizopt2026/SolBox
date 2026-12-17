@@ -6,7 +6,7 @@
 #   -Action Restart Stop 다음 Start.
 #   -Action Status  반복·서버·포트 상태를 보여 준다.
 # 포트 관리자에 등록할 명령 예 (끄기·켜기·재시작):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File C:\bizopt2026\solbox\scripts\server_control.ps1 -Action Stop
+#   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Apps\SolBox\solbox\scripts\server_control.ps1 -Action Stop
 # 서버 시작은 DB 확인·이관이 끝나야 포트가 열린다. 업데이트 뒤 첫 시작은 오래 걸릴 수 있어 기본으로 180초까지 기다린다.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("Start", "Stop", "Restart", "Status")][string]$Action,

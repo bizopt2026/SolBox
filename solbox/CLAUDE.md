@@ -13,7 +13,7 @@
 
 ## 솔박스 명령줄 (회사 PC 의 Claude Code 용, MCP 는 2026-12-16 없앰)
 
-솔박스 MCP 서버(`python -m app.mcp_server`)는 2026-12-16 없앴어요(사용자 결정: 회사망에서 휴대폰 연결이 안 되고 PC 에서만 쓰므로 웹 화면과 명령줄로 충분). 조회·고치기·등록은 솔박스 웹 화면에서 하고, MCP 에만 있던 두 기능은 명령줄로 옮겼어요. 회사 PC 의 Claude Code 는 아래 명령을 Bash/PowerShell 로 부르면 돼요(솔박스 폴더 `C:\bizopt2026\solbox` 에서, 설정은 `SOLBOX_CONFIG` 또는 그 폴더의 `config.toml`).
+솔박스 MCP 서버(`python -m app.mcp_server`)는 2026-12-16 없앴어요(사용자 결정: 회사망에서 휴대폰 연결이 안 되고 PC 에서만 쓰므로 웹 화면과 명령줄로 충분). 조회·고치기·등록은 솔박스 웹 화면에서 하고, MCP 에만 있던 두 기능은 명령줄로 옮겼어요. 회사 PC 의 Claude Code 는 아래 명령을 Bash/PowerShell 로 부르면 돼요(솔박스 폴더 `C:\Apps\SolBox\solbox` 에서, 설정은 `SOLBOX_CONFIG` 또는 그 폴더의 `config.toml`).
 
 ```powershell
 # 명함 확인 (읽기만): 담당자·고객·파트너 + 활동 기록. 전화·이메일은 가려서 보여요
