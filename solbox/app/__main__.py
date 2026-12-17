@@ -31,6 +31,8 @@ def main() -> None:
     server = uvicorn.Server(config)
     # 시스템 업데이트의 다시 시작은 신호(SIGINT) 대신 이 서버의 종료 표시를 직접 세운다 (Windows 에서 다른 스레드의 신호로는 멈추지 않았다).
     update.register_server(server)
+    # server_control.ps1 -Action Stop 의 멈춤 신호를 서버가 스스로 본다 (강제로 끝낼 권한이 없을 때도 끌 수 있게, 2026-12-17)
+    update.start_stop_watch()
     server.run()
 
 

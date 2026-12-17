@@ -496,6 +496,39 @@ def request_shutdown() -> None:
     signal.raise_signal(signal.SIGINT)
 
 
+STOP_FILE_ENV = "SOLBOX_STOP_FILE"  # run_server.ps1 이 넘기는 멈춤 신호 파일 경로 (data\run\stop)
+STOP_POLL_S = 1.0
+
+
+def _stop_watch_worker(path: Path, poll: float, hard_after: float) -> None:
+    while not path.exists():
+        time.sleep(poll)
+    log.info("멈춤 신호(%s)를 보고 서버를 끝내요 (server_control.ps1 -Action Stop)", path.name)
+    try:
+        request_shutdown()
+    except Exception:  # noqa: BLE001
+        log.exception("얌전한 종료를 부르지 못했어요")
+    time.sleep(hard_after)
+    log.warning("멈춤 신호: %g초 안에 끝나지 않아 강제로 끝내요", hard_after)
+    hard_exit()
+
+
+def start_stop_watch(poll: float | None = None, hard_after: float | None = None) -> bool:
+    """run_server.ps1 이 띄운 서버(`SOLBOX_SUPERVISED=1`)에서 멈춤 신호 파일을 1초마다 보고, 생기면 스스로 끝난다.
+
+    부팅 때 시작 작업(-AtStartup)은 Windows 가 관리자 권한으로 띄울 수 있어 일반 권한의 server_control.ps1·포트 관리자가
+    강제로 끝내지 못한다 (2026-12-17 회사 PC). 그래도 멈춤 신호 파일은 쓸 수 있으므로 서버가 그 파일을 보고 끝난다.
+    반복(run_server.ps1)은 같은 신호를 보고 다시 띄우지 않는다. 신호 경로가 없으면(직접 실행) 아무것도 하지 않는다.
+    """
+    raw = os.environ.get(STOP_FILE_ENV, "").strip()
+    if not raw or not is_supervised():
+        return False
+    threading.Thread(target=_stop_watch_worker,
+                     args=(Path(raw), STOP_POLL_S if poll is None else poll, HARD_EXIT_S if hard_after is None else hard_after),
+                     name="stop-file-watch", daemon=True).start()
+    return True
+
+
 def hard_exit() -> None:
     """얌전한 종료가 시간 안에 끝나지 않을 때만: 로그를 비우고 바로 끝낸다."""
     logging.shutdown()

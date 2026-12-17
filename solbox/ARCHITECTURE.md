@@ -104,7 +104,7 @@ flowchart LR
 | `app/card_lookup.py` | 명령줄(`app/cli.py`)의 명함 확인 읽기(`contact-find`·`contact-history`: 찾기·활동 기록·등록 구분 제안·전화/이메일 가리기). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "명령줄" (로컬 MCP 는 2026-12-16 없앰) |
 | `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
 | `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
-| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
+| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부, 로그온 없는 부팅 작업은 예외), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
 | `docs/` | 문서 ([`AI-AGENTS.md`](AI-AGENTS.md) 2번 표) |
 | 저장소 `.github/workflows/` | `solbox-tests.yml`(`solbox/**` 가 바뀐 push·PR 에서 전체 시험, `scripts-windows` 작업은 Windows PowerShell 5.1 로 스크립트 시험), `cleanup-merged-branches.yml`(main 에 push 될 때 다 들어간 `claude/*` 브랜치 지우기) |
 
@@ -120,7 +120,7 @@ flowchart LR
 8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
 9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
 10. **회사 PC 의 Claude Code:** 솔박스 MCP 서버는 2026-12-16 없앴어요. Claude Code 는 웹 화면을 쓰거나 `python -m app.cli` 명령을 불러요. `contact-find`·`contact-history` 는 `--user` 의 팀 보기 범위로 DB 를 읽기만 하고(전화·이메일 가림), `research-ask` 는 AI 작업(`research_question`) 하나를 큐에 넣어요. 서버의 처리기가 웹 도구만으로 조사해 리서치 보고서(`research_reports.kind="question"`, `request`·`answers` 칸)로 저장해요.
-11. **서버 시작·끄기:** `run_server.ps1`(일반 권한, 관리자면 거부)이 `startup_checks` 를 거쳐 서버를 띄우고 죽으면 다시 띄워요. 멈춤 신호(`data\run\stop`)를 보면 다시 띄우지 않아요. `server_control.ps1` 이 이 신호를 남기거나 지우고 자동 시작 작업을 켜요.
+11. **서버 시작·끄기:** `run_server.ps1`(일반 권한, 관리자면 거부; 로그온 없이 부팅 때 도는 작업은 Windows 가 관리자 권한을 줄 수 있어 알리고 시작)이 `startup_checks` 를 거쳐 서버를 띄우고 죽으면 다시 띄워요. 멈춤 신호(`data\run\stop`)를 보면 다시 띄우지 않고, 서버(python)도 같은 신호를 보고 스스로 끝나요(`update.start_stop_watch`, 강제로 끝낼 권한이 없을 때를 위해). `server_control.ps1` 이 이 신호를 남기거나 지우고 자동 시작 작업을 켜요. PID 파일 둘째 줄의 폴더로 옮길 때 복사된 옛 파일을 가려내고, 상태 보기는 다른 폴더(옛 폴더·베타)의 반복도 알려요.
 12. **개발:** 클라우드 세션의 `claude/*` 브랜치 → PR(시험) → 사용자 확인 뒤 `main` 병합 → 회사 PC 업데이트.
 
 ## 5. 저장 데이터
@@ -170,6 +170,7 @@ flowchart LR
 | 2026-12-15 | 3번 `goals.py`·`routers/goals.py`, 5번 새 칸 `opportunities.won_approved_on`·`won_amount`·`won_approval_ref`·`joint_win`·`joint_with`, `proposals.feasibility_done_on` (시작 때 `migrate` 가 옛 DB 에 더함) | #31 |
 | 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | #25 |
 | 2026-12-16 | 3번 `bids.doc_files`(공고서 확인하기 단추) | #34 |
+| 2026-12-17 | 3번 스크립트·4번 11: 부팅 때 시작 작업(세션 0)의 관리자 권한 허용, 서버의 멈춤 신호 보기, PID 파일 폴더 줄 (솔박스 폴더 이동 중 회사 PC 문제) | 이 PR |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |

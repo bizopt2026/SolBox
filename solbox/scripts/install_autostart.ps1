@@ -73,6 +73,10 @@ if ($AtStartup) {
     }
     Write-Host "작업 '$taskName' 을 등록했습니다. PC 가 켜지면 로그온하지 않아도 1분 뒤 $runAs 계정으로 서버가 시작됩니다."
     Write-Host "로그오프해도 서버는 계속 돕니다. $runAs 의 비밀번호를 바꾸면 이 명령을 다시 실행하세요."
+    # 2026-12-17 회사 PC: -RunLevel Limited 로 등록해도 로그온 없이 도는 작업은 Windows 가 관리자 권한을 줄 수 있다.
+    # run_server.ps1 이 그 경우(세션 0)를 알고 그대로 시작하며, 끄기는 멈춤 신호로 한다 (포트 관리자의 강제 종료는 안 될 수 있다).
+    Write-Host "이 방식은 Windows 가 서버를 관리자 권한으로 띄울 수 있어요. 끌 때는 포트 관리자의 강제 종료 대신 server_control.ps1 -Action Stop 을 쓰세요."
+    Write-Host "다른 폴더(옮기기 전 옛 폴더)에서 이미 돌고 있던 서버는 이 등록으로 꺼지지 않아요. 그 폴더의 server_control.ps1 -Action Stop 으로 먼저 끄세요."
 } else {
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
@@ -83,6 +87,7 @@ if ($AtStartup) {
         Fail-Register $_
     }
     Write-Host "작업 '$taskName' 을 등록했습니다. $user 계정으로 로그온하면 서버가 시작됩니다."
+    Write-Host "다른 폴더(옮기기 전 옛 폴더)에서 이미 돌고 있던 서버는 이 등록으로 꺼지지 않아요. 그 폴더의 server_control.ps1 -Action Stop 으로 먼저 끄세요."
     Write-Host "재부팅 뒤 로그온 없이도 켜지게 하려면 -AtStartup 을 붙여 다시 실행하세요."
 }
 

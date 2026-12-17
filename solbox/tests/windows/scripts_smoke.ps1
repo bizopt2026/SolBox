@@ -52,10 +52,26 @@ if ((Test-Elevated) -and (Test-UacOn)) {
     Write-Host "이 러너는 UAC 가 켜진 관리자 권한이라 반복 시험은 건너뜁니다."
 } else {
     Write-Host "관리자 권한: $(Test-Elevated), UAC: $(Test-UacOn)"
+    Check ((Test-NoLogonSession) -is [bool]) "로그온 없는 세션(세션 0)인지 본다"
+    # 옮길 때 같이 복사된 옛 파일 (2026-12-17): 멈춤 신호와 상관없는 PowerShell 을 가리키는 PID 파일
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $pidFile) | Out-Null
+    Set-Content -Path $pidFile -Value $PID -Encoding ASCII
+    $stale = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $control -Action Status 2>&1 | Out-String
+    Check ($stale -match "실행 반복: 없음") "옛 PID 파일이 상관없는 PowerShell 을 가리키면 이 폴더의 반복으로 보지 않는다"
+    Check ($stale -match "PID 파일이 이 폴더의 반복을 가리키지 않아요") "Status 가 옛 PID 파일을 알린다"
+    Set-Content -Path $pidFile -Value @("$PID", "C:\other\solbox") -Encoding UTF8
+    $stale2 = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $control -Action Status 2>&1 | Out-String
+    Check ($stale2 -match "실행 반복: 없음") "다른 폴더가 적힌 PID 파일은 이 폴더의 반복으로 보지 않는다"
+    Remove-Item -Force -Path $pidFile   # 아래 시작 시험이 새 PID 파일을 기다리도록
+    Set-Content -Path $stopFile -Value "old" -Encoding ASCII   # 옛 멈춤 신호: 시작할 때 지워져야 한다
     $loop = Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$runServer`" -PythonExe `"$fake`"" -PassThru -WindowStyle Hidden
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline -and -not (Test-Path $pidFile)) { Start-Sleep -Milliseconds 300 }
     Check (Test-Path $pidFile) "반복이 PID 파일을 남긴다"
+    Check (-not (Test-Path $stopFile)) "시작할 때 옛 멈춤 신호를 지운다"
+    Start-Sleep -Milliseconds 300
+    $pidLines = @(Get-Content -Path $pidFile)
+    Check ($pidLines.Count -ge 2 -and $pidLines[1] -eq $solbox) "PID 파일 둘째 줄은 이 폴더"
     Start-Sleep -Seconds 2
     $second = Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$runServer`" -PythonExe `"$fake`"" -PassThru -Wait -WindowStyle Hidden
     Check ($second.ExitCode -eq 3) "두 번째 반복은 뜨지 않는다 (종료 코드 $($second.ExitCode))"
