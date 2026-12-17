@@ -79,15 +79,15 @@ def test_links_are_cleaned(app, admin_client, db, settings, fake_claude):
     assert rep.trends[1]["sources"] == [] and rep.trends[1]["needs_check"] == ["출처 링크 없음, 확인 필요"]
 
 
-@pytest.mark.parametrize("url,ok", [("https://a.kr/x", True), (" http://a.kr ", True), ("ftp://a.kr", False),
-    ("javascript:alert(1)", False), ("https://", False), ("https://a b.kr", False), ("//a.kr", False), ("https://a.kr/" + "x" * 2000, False)])
+@pytest.mark.parametrize("url,ok", [("https://a.invalid/x", True), (" http://a.invalid ", True), ("ftp://a.invalid", False),
+    ("javascript:alert(1)", False), ("https://", False), ("https://a b.invalid", False), ("//a.invalid", False), ("https://a.invalid/" + "x" * 2000, False)])
 def test_clean_url(url, ok):
     assert (clean_url(url) is not None) == ok
 
 
 def test_clean_url_rejects_control_chars_and_strips():
-    assert clean_url("https://a.kr/\x00x") is None
-    assert clean_url("  https://a.kr/x \n") == "https://a.kr/x"
+    assert clean_url("https://a.invalid/\x00x") is None
+    assert clean_url("  https://a.invalid/x \n") == "https://a.invalid/x"
 
 
 def test_clean_area_limits():
@@ -281,24 +281,24 @@ def test_normal_user_cannot_run(user_client, db):
     assert db.query(ResearchRun).count() == 0
 
 
-@pytest.mark.parametrize("url", ["https://user:pw@a.kr/", "https://a.kr/\x85x", "https://a.kr/​x",
-    "https://a.kr/‮x", "https://a.kr/⁦x", "https://a.kr/﻿x"])
+@pytest.mark.parametrize("url", ["https://user:pw@a.invalid/", "https://a.invalid/\x85x", "https://a.invalid/​x",
+    "https://a.invalid/‮x", "https://a.invalid/⁦x", "https://a.invalid/﻿x"])
 def test_clean_url_rejects_credentials_and_invisible(url):
     assert clean_url(url) is None
 
 
 def test_clean_url_length_boundary():
-    base = "https://a.kr/"
+    base = "https://a.invalid/"
     assert clean_url(base + "x" * (2000 - len(base))) is not None
     assert clean_url(base + "x" * (2001 - len(base))) is None
 
 
 def test_source_without_url_does_not_fail_area(app, admin_client, db, settings, fake_claude):
     make_topics(db)
-    data = {"trends": [{"headline": "동향", "sources": [{"title": "주소 없음"}, {"url": "https://a.kr/x"}]}]}
+    data = {"trends": [{"headline": "동향", "sources": [{"title": "주소 없음"}, {"url": "https://a.invalid/x"}]}]}
     fake_claude.set(mode="ok", result=json.dumps(data, ensure_ascii=False))
     run = _run_all(app, admin_client, db, settings)
-    assert run.reports[0].status == "done" and run.reports[0].trends[0]["sources"] == [{"title": "", "url": "https://a.kr/x", "opened": False}]
+    assert run.reports[0].status == "done" and run.reports[0].trends[0]["sources"] == [{"title": "", "url": "https://a.invalid/x", "opened": False}]
 
 
 def test_restart_recovers_stuck_run(app, admin_client, db, settings):
@@ -367,14 +367,14 @@ def test_clean_area_opened_flags_and_notes():
     from app.research import clean_area
 
     out = AreaOut.model_validate({"trends": [
-        {"headline": "열어 봄", "sources": [{"url": "https://a.kr/1", "opened": True}, {"url": "https://a.kr/2"}]},
-        {"headline": "검색 결과만", "sources": [{"url": "https://a.kr/3"}, {"url": "https://a.kr/3", "opened": False}]},
+        {"headline": "열어 봄", "sources": [{"url": "https://a.invalid/1", "opened": True}, {"url": "https://a.invalid/2"}]},
+        {"headline": "검색 결과만", "sources": [{"url": "https://a.invalid/3"}, {"url": "https://a.invalid/3", "opened": False}]},
         {"headline": "링크 없음", "sources": []},
-        {"headline": "중복은 열어 본 쪽이 이김", "sources": [{"url": "https://a.kr/4"}, {"url": "https://a.kr/4", "opened": True}]},
+        {"headline": "중복은 열어 본 쪽이 이김", "sources": [{"url": "https://a.invalid/4"}, {"url": "https://a.invalid/4", "opened": True}]},
     ]})
     t = clean_area(out)["trends"]
     assert [s["opened"] for s in t[0]["sources"]] == [True, False] and t[0]["needs_check"] == []
-    assert t[1]["sources"] == [{"title": "", "url": "https://a.kr/3", "opened": False}]
+    assert t[1]["sources"] == [{"title": "", "url": "https://a.invalid/3", "opened": False}]
     assert t[1]["needs_check"] == ["본문을 열어 확인하지 못함"]
     assert t[2]["needs_check"] == ["출처 링크 없음, 확인 필요"]
     assert t[3]["sources"][0]["opened"] is True and t[3]["needs_check"] == []

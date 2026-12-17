@@ -108,7 +108,7 @@ DECK_REMOVE = {
     ],
     'beta K (review8 k3/k4/l8: mirror files followed by a Korean particle, mirror files next to a URL, activities/undated, data folders)': [
         'knowledge/index.md의 목록', 'knowledge/index.md에서', 'knowledge/index.md를 참고', 'knowledge/solutions/card.md의', 'data/app.db를 백업', 'C:\\solbox\\data\\app.db에',
-        'https://kt.com,knowledge/index.md', '출처:https://kt.com/a;data/app.db', 'activities/undated/12.md', '근거=activities/undated/12.md', 'knowledge/activities/undated/12.md',
+        'https://kt.invalid,knowledge/index.md', '출처:https://kt.invalid/a;data/app.db', 'activities/undated/12.md', '근거=activities/undated/12.md', 'knowledge/activities/undated/12.md',
         'activities/undated/12.md에서', '(activities/undated/12.md)', '/srv/solbox/data/app.db', 'solbox/data/app.db',
         'data/uploads/intake/5/9.m4a', 'uploads/intake/5/9.m4a.transcript.txt', 'data/intake_work/5/1-회의록.md', 'intake_work/5/파일목록.md', 'research_work/x.md',
         'data/decks/4/deck-20261121-101500-ab12cd.pptx', 'backups/20261121-101500/app.db', 'data/logs/app.log', 'data/models/small/model.bin',
@@ -132,11 +132,11 @@ DECK_REMOVE = {
 
 DECK_KEEP = {
     'tests c': [
-        '자세한 소개: https://acme.co.kr/solutions/ai-vision', 'B2B customers/partners 모두 지원', 'README.md 참고', 'research/개발 조직과 협업', '연 2/3 수준',
-        'notes.md 파일', 'a-solutions/3.md', 'https://x.kr/solutions/3.md',
+        '자세한 소개: https://acme.invalid/solutions/ai-vision', 'B2B customers/partners 모두 지원', 'README.md 참고', 'research/개발 조직과 협업', '연 2/3 수준',
+        'notes.md 파일', 'a-solutions/3.md', 'https://x.invalid/solutions/3.md',
     ],
     'review6 h1 keep list': [
-        'www.acme.co.kr/customers/12', 'intranet/solutions/3', '24/7 지원', 'localhost:8443/solutions/3', 'customers/100명/월', 'customers/30여곳',
+        'www.acme.invalid/customers/12', 'intranet/solutions/3', '24/7 지원', 'localhost:8443/solutions/3', 'customers/100명/월', 'customers/30여곳',
         'solutions/3위', 'solutions/3D', 'solutions/3가지', 'solutions/4K', 'solutions/30분', 'solutions/1st', '3/4분기 실적', '1/3 수준으로 절감', '속도 100km/h',
         '10/100M 이더넷', 'A/S 3건', '2024/25 시즌', '1/2', 'TCP/IP 4계층', '입/출력 3종', 'partners/2개사 확보', 'solutions/5G 기반', 'customers/12% 증가',
         'solutions/3종', 'solutions/3단계', 'partners/3분기', 'customers/24시간', 'solutions/3개 이상 도입', '고객사 customers/12일 기준', 'customers/3대',
@@ -145,25 +145,25 @@ DECK_KEEP = {
         'projects/3명 투입', 'opportunities/5억 규모', 'opportunities/5억원의', 'opportunities/3건이', 'activities/주 3회', 'activities/3회씩', 'customers/1만명',
         'partners/3사', 'partners/3사와', 'partners/3社', 'solutions/3조', 'solutions/30분 이내', 'solutions/2배로', 'solutions/2배', 'solutions/3.5배 향상',
         'customers/50% 이상', 'solutions/3가지를', 'solutions/3일만에', 'solutions/3일 만에', 'solutions/2차년도', 'solutions/2x', 'solutions/4k', 'solutions/8K급',
-        'solutions/3D 모델', 'solutions/100M', 'https://a.com/solutions/3.md', 'a-solutions/3', '제휴 파트너사/고객사 3곳', '솔루션/서비스 3종', '보안/네트워크 2개 영역',
+        'solutions/3D 모델', 'solutions/100M', 'https://a.invalid/solutions/3.md', 'a-solutions/3', '제휴 파트너사/고객사 3곳', '솔루션/서비스 3종', '보안/네트워크 2개 영역',
         'solutions / 3개', 'Solutions/3rd party', 'Research/2026년 전망', 'research/2026년도 계획', 'bm/3종', 'bm/3개의 모델', 'needs/3가지', 'contacts/2명',
         'contacts/2명과', 'files/3개', 'files/3개를 첨부',
     ],
     'tests e': [
-        'https://x.com/solutions/3', 'x.com/solutions/3', 'http://localhost:8443/customers/12',
+        'https://x.invalid/solutions/3', 'x.invalid/solutions/3', 'http://localhost:8443/customers/12',
     ],
     'beta J (review7 d1/d2: a later dot in the same word is not an extension)': [
-        'partners/2개사(kt.com)', 'solutions/3종(v2.0)', 'customers/100명(2026.11 기준)', 'projects/3개월(2026.1~2026.3)', 'customers/1,200명', 'projects/3MM', 'activities/1주차',
+        'partners/2개사(kt.invalid)', 'solutions/3종(v2.0)', 'customers/100명(2026.11 기준)', 'projects/3개월(2026.1~2026.3)', 'customers/1,200명', 'projects/3MM', 'activities/1주차',
         'opportunities/10억대', 'opportunities/100억원대', 'solutions/3안', 'solutions/2중화', 'partners/3자 협력', 'research/3편', 'solutions/24x7',
     ],
     'tests f': [
-        'https://acme.co.kr/solutions/3', '192.168.0.10/customers/12', '고객사/파트너사 3곳', '2026/11/20', 'TCP/IP', 'partners/2개사', 'projects/2건 수주',
+        'https://acme.invalid/solutions/3', '192.168.0.10/customers/12', '고객사/파트너사 3곳', '2026/11/20', 'TCP/IP', 'partners/2개사', 'projects/2건 수주',
         'opportunities/3건', 'customers/1인당 비용', 'solutions/5G 라우터', 'IoT solutions/3rd party 연동', 'e-solutions/3', 'Smart-Solutions/3D',
-        'bit.ly/solutions/3', 'docs.acme.io/customers/1', 'AWS/Azure solutions/3종', '(https://x.com/solutions/3)',
+        'bit.invalid/solutions/3', 'docs.acme.invalid/customers/1', 'AWS/Azure solutions/3종', '(https://x.invalid/solutions/3)',
     ],
     'tests g': [
         'solutions/5G/LTE', 'projects/3건/년', 'partners/2.5억', 'customers/12%', 'solutions/3~5종', 'solutions/3-5개', 'solutions/3월', 'customers/1.5만명',
-        'www.acme.co.kr/solutions/3.md',
+        'www.acme.invalid/solutions/3.md',
     ],
     'tests h': [
         'projects/3단계 로드맵', 'projects/3분기 착수', 'partners/3사 협업', 'solutions/24시간 지원', 'solutions/2세대', 'projects/1조 규모', 'solutions/3x 성능',
@@ -172,14 +172,14 @@ DECK_KEEP = {
     'review5 g1': [
         'solutions/3M', 'customers/12월', 'solutions/3차', 'solutions/3건의', 'solutions/3Kb', 'solutions/3GB', 'solutions/3th', 'solutions/3st',
         'solutions/3-5종', 'solutions/3%', 'customers/12개사', 'projects/2건', 'customers/1인당', 'solutions/2.5억', 'solutions/3개사의', 'solutions/3건을',
-        'x.com/solutions/3.md', '고객 12곳/파트너 3곳', 'solutions 3종', 'research/2026년', 'activities/2026년도', 'research/2026년도', 'projects/3차년도',
+        'x.invalid/solutions/3.md', '고객 12곳/파트너 3곳', 'solutions 3종', 'research/2026년', 'activities/2026년도', 'research/2026년도', 'projects/3차년도',
         'projects/1단계', 'projects/3단계', 'projects/3분기', 'projects/1분기', 'customers/3사', 'customers/10여곳', 'partners/20여개사', 'customers/5개소',
         'solutions/3개씩', 'projects/10여건', 'customers/3社', 'solutions/8K', 'solutions/3세대', 'solutions/3시간', 'solutions/24시간', 'projects/6개월',
         'projects/3년차', 'solutions/3rd', 'solutions/3x', 'solutions/2배속', 'projects/3억원', 'projects/1조', 'projects/3천만원', 'solutions/3개 솔루션',
     ],
     'beta K (review8 l9: general words that look like mirror or data files)': [
-        'docs/knowledge/guide.md 제공', 'Obsidian vault(knowledge/notes.md)', 'R&D/data/app.db 미사용', 'kt.com/data/app.db', '/var/lib/app.db', 'node_modules/app.db',
-        'https://kt.com/knowledge/index.md', 'https://x.com/data/app.db', 'models/ 폴더 안의 GPU 목록', 'logs/ 와 uploads/ 설명',
+        'docs/knowledge/guide.md 제공', 'Obsidian vault(knowledge/notes.md)', 'R&D/data/app.db 미사용', 'kt.invalid/data/app.db', '/var/lib/app.db', 'node_modules/app.db',
+        'https://kt.invalid/knowledge/index.md', 'https://x.invalid/data/app.db', 'models/ 폴더 안의 GPU 목록', 'logs/ 와 uploads/ 설명',
     ],
     'beta L (review9 l1: ordinary customer bullets with a `data/<folder>/` path or a scheme URL)': [
         'data/logs/metrics 통합 수집', 'big data/logs/분석', 'sensor data/logs/alerts 연동', 'open data/models/API 제공', 'MLOps: data/models/serving 3계층',
@@ -187,7 +187,7 @@ DECK_KEEP = {
         'HDFS /user/data/models/v1', 's3://kt-lake/data/logs/2026/', 'gs://bucket/data/models/v3',
     ],
     'beta M (review10 d1: remote schemes on the allowlist stay addresses)': [
-        's3://kt-lake/data/decks/7', 'hdfs://nn:8020/data/uploads/solutions', 'sftp://files.kt.com/data/uploads/intake', 'jdbc:postgresql://db/data/app.db', 'gs://bucket/data/uploads/solutions/3/x.pdf',
+        's3://kt-lake/data/decks/7', 'hdfs://nn:8020/data/uploads/solutions', 'sftp://files.kt.invalid/data/uploads/intake', 'jdbc:postgresql://db/data/app.db', 'gs://bucket/data/uploads/solutions/3/x.pdf',
     ],
     'policy M-4': [
         'solutions/3Mbps', 'partners/2개사가 참여', 'solutions/10Gbps', 'solutions/100MB', 'solutions/1GB', 'research/2026년에는', 'partners/2개사가',
@@ -586,7 +586,7 @@ MASK = [
     ('DB_PASS=1234', '1234'), ('MYSQL_PASS=0000', '0000'), ('smtp_pass: 9999', '9999'), ('PROXY_AUTH=1234', '1234'), ('REDIS_AUTH=session', 'session'),
     ('DB_PWD=./secret1', 'secret1'), ('credentials=/s3cr3t', 's3cr3t'),
     ('KEY=sk-' 'ant-abcdefghijk', 'abcdefghijk'),
-    ('https://user:Zq7pX2mK9@host?email=a@b.com', 'Zq7pX2mK9'),
+    ('https://user:Zq7pX2mK9@host?email=a@b.invalid', 'Zq7pX2mK9'),
     ('AWS_BEARER_TOKEN_BEDROCK=Zq7pX2mK9abcdef', 'Zq7pX2mK9'),
     ('curl --proxy-user kim:Passw0rd https://x', 'Passw0rd'), ('curl -U kim:Passw0rd https://x', 'Passw0rd'),
     ('private key: MIIEvQZq7pX2mK9abcdefghijk', 'Zq7pX2mK9'),
@@ -712,7 +712,7 @@ LEAVE = [
     # 베타 K (review8 k6): 영문자가 붙은 `…sk-ant-` 는 진짜 키 모양일 때만, 개수·설명·알고리즘·모델 이름은 비밀이 아니다
     'task-' 'ant-1', 'disk-' 'ant-2', 'desk-' 'ant-12345678901234567890',
     '입력 토큰: 210000', '토큰: 210000개 (한도 200000개)', '비밀번호: 8자 이상이어야 합니다', '비밀번호: 8자 이상이어야 해요',
-    'docker run -u 1000:1000 img', 'sort -u a:bcd', 'see http://a.com:80,kim@kt.com', 'vertex://claude-sonnet-4-5@20250929',
+    'docker run -u 1000:1000 img', 'sort -u a:bcd', 'see http://a.invalid:80,kim@kt.invalid', 'vertex://claude-sonnet-4-5@20250929',
     'signing_key=RS256', 'ENCRYPTION_KEY=aes-256-gcm',
     '{"api_key":"***","model":"x"}', 'PWD=/tmp', 'credentials: /home/kim/.claude/.credentials.json',
 ]
@@ -896,8 +896,8 @@ def test_deck_long_lines_keep_the_head_and_tail_rules(text):
 
 
 @pytest.mark.parametrize("text", [
-    "https://a.com/" + "p/" * 200 + "solutions/3.html", "https://a.com/" + "p/" * 200 + "solutions/3", "근거=" + "가" * 400 + "/solutions/3",
-    "a" * 400 + "/solutions/3", "www.acme.co.kr/" + "p/" * 200 + "customers/12",
+    "https://a.invalid/" + "p/" * 200 + "solutions/3.html", "https://a.invalid/" + "p/" * 200 + "solutions/3", "근거=" + "가" * 400 + "/solutions/3",
+    "a" * 400 + "/solutions/3", "www.acme.invalid/" + "p/" * 200 + "customers/12",
 ])
 def test_deck_long_urls_and_general_prefixes_are_still_kept(text):
     assert not has_internal_mark(text)

@@ -25,11 +25,11 @@ def test_f1_internal_paths_removed(text):
 
 
 @pytest.mark.parametrize("text", [
-    "https://x.com/solutions/3", "http://localhost:8443/customers/12", "https://acme.co.kr/solutions/3", "www.acme.co.kr/customers/12", "x.com/solutions/3",
+    "https://x.invalid/solutions/3", "http://localhost:8443/customers/12", "https://acme.invalid/solutions/3", "www.acme.invalid/customers/12", "x.invalid/solutions/3",
     "192.168.0.10/customers/12", "intranet/solutions/3", "고객사/파트너사 3곳", "2026/11/20", "24/7 지원", "TCP/IP", "연 2/3 수준",
     "partners/2개사", "projects/2건 수주", "opportunities/3건", "customers/1인당 비용", "solutions/5G 라우터", "IoT solutions/3rd party 연동",
-    "e-solutions/3", "a-solutions/3.md", "Smart-Solutions/3D", "bit.ly/solutions/3", "localhost:8443/solutions/3", "docs.acme.io/customers/1",
-    "B2B customers/partners 모두 지원", "research/개발 조직과 협업", "AWS/Azure solutions/3종", "(https://x.com/solutions/3)",
+    "e-solutions/3", "a-solutions/3.md", "Smart-Solutions/3D", "bit.invalid/solutions/3", "localhost:8443/solutions/3", "docs.acme.invalid/customers/1",
+    "B2B customers/partners 모두 지원", "research/개발 조직과 협업", "AWS/Azure solutions/3종", "(https://x.invalid/solutions/3)",
 ])
 def test_f1_ordinary_text_kept(text):
     assert not has_internal_mark(text), text

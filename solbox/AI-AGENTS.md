@@ -85,6 +85,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - `secret_key`, 비밀번호, 인증서 키, `config.toml`, `data/`, `certs/`, `backups/` 를 커밋하지 않아요.
 - `scripts/` 의 Windows 스크립트(PowerShell·VBS)는 Linux에서 작성돼 Windows 실행 검증이 안 됐어요. 고치면 저장소에 반영해요.
 - 파이썬 3.11 에서도 돌아요(`pyproject` `>=3.11`). f-string 안에서 같은 따옴표를 다시 쓰거나 치환 칸에 역슬래시·주석을 넣지 않아요(3.12 문법). `tests/test_beta_e.py` 가 토큰으로 앱 전체를 훑고, `python3.11` 이 있으면 컴파일도 해요. `itertools.batched`·`Path.walk`·`type` 문·`def f[T]` 같은 3.12+ 기능도 쓰지 않아요.
+- **시험용 주소:** 보안 시험에는 실제 외부 도메인 대신 `localhost`·`example.test`·`*.invalid`만 써요(실제 접속 금지).
 
 ### 새로 더할 때 확인할 것
 

@@ -7,21 +7,21 @@ from app.ai.intake_tasks import Contact as PlanContact
 from app.models import Contact, ContactSuggestion, Customer, User
 from tests.conftest import form_from_page, nloc, ready_bundle
 
-CARD = ("명함.txt", "이정민 부장 010-2222-3333 jm@hanbit.kr".encode())
+CARD = ("명함.txt", "이정민 부장 010-2222-3333 jm@hanbit.invalid".encode())
 
 
 def _world(db):
     c = Customer(name="한빛")
     db.add(c)
     db.commit()
-    p = Contact(name="이정민", title="차장", phone="010-2222-3333", email="old@hanbit.kr", customer=c)
+    p = Contact(name="이정민", title="차장", phone="010-2222-3333", email="old@hanbit.invalid", customer=c)
     db.add(p)
     db.commit()
     return c, p
 
 
 def _upload(db, settings, user_client, c, **kw):
-    base = dict(target_type="customer", target_id=c.id, person="이정민", role="부장", phone="010-2222-3333", email="jm@hanbit.kr", files=[1], reason="명함")
+    base = dict(target_type="customer", target_id=c.id, person="이정민", role="부장", phone="010-2222-3333", email="jm@hanbit.invalid", files=[1], reason="명함")
     it = ready_bundle(db, settings, [CARD], contacts=[PlanContact(**{**base, **kw})])
     user_client.post(f"/intake/{it.id}/apply", data=form_from_page(user_client, it), follow_redirects=False)
     db.refresh(it)
@@ -33,7 +33,7 @@ def test_same_person_card_makes_title_and_email_suggestions_once(user_client, db
     for _ in range(3):
         it = _upload(db, settings, user_client, c)
     rows = db.scalars(select(ContactSuggestion).order_by(ContactSuggestion.field)).all()
-    assert [(s.field, s.old_value, s.new_value) for s in rows] == [("email", "old@hanbit.kr", "jm@hanbit.kr"), ("title", "차장", "부장")]
+    assert [(s.field, s.old_value, s.new_value) for s in rows] == [("email", "old@hanbit.invalid", "jm@hanbit.invalid"), ("title", "차장", "부장")]
     assert len(db.scalars(select(Contact)).all()) == 1
     assert any("이미 있는 담당자" in e.get("reason", "") for e in it.result)
 
@@ -69,7 +69,7 @@ def test_apply_skips_when_changed_meanwhile_and_apply_all(user_client, db, setti
     r = user_client.post("/contacts/suggestions/apply-all", data={"back": "/ai/inbox"}, follow_redirects=False)
     assert nloc(r) == "/ai/inbox?notice=contact_suggestion_applied"
     db.refresh(p)
-    assert p.title == "과장" and p.email == "old@hanbit.kr, jm@hanbit.kr"  # 직함은 그사이 바뀌어 반영 안 함, 이메일은 덧붙임
+    assert p.title == "과장" and p.email == "old@hanbit.invalid, jm@hanbit.invalid"  # 직함은 그사이 바뀌어 반영 안 함, 이메일은 덧붙임
     states = {s.field: s.state for s in db.scalars(select(ContactSuggestion))}
     assert states == {"title": "changed", "email": "applied"}
 
@@ -147,7 +147,7 @@ def test_person_new_does_not_duplicate_existing(user_client, db, settings):
 
 def test_only_unchanged_same_person_card_says_nothing_changed(user_client, db, settings):
     c, p = _world(db)
-    it = _upload(db, settings, user_client, c, role="차장", email="old@hanbit.kr")
+    it = _upload(db, settings, user_client, c, role="차장", email="old@hanbit.invalid")
     assert db.scalar(select(ContactSuggestion)) is None
     assert any("이미 있는 담당자" in str(e.get("reason", "")) for e in it.result)
 

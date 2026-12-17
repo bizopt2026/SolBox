@@ -137,20 +137,20 @@ def test_real_mirror_paths_are_removed(text):
     assert has_internal_mark(text)
 
 
-@pytest.mark.parametrize("text", ["자세한 소개: https://acme.co.kr/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고",
-                                  "research/개발 조직과 협업", "연 2/3 수준", "www.acme.co.kr/customers/12", "notes.md 파일", "a-solutions/3.md", "https://x.kr/solutions/3.md"])
+@pytest.mark.parametrize("text", ["자세한 소개: https://acme.invalid/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고",
+                                  "research/개발 조직과 협업", "연 2/3 수준", "www.acme.invalid/customers/12", "notes.md 파일", "a-solutions/3.md", "https://x.invalid/solutions/3.md"])
 def test_ordinary_lines_survive(text):
     assert not has_internal_mark(text)
 
 
 def test_customer_deck_keeps_legit_lines_and_counts_removed(tmp_path):
     o = {"slides": [{"kind": "cover", "title": "제안"}, {"kind": "bullets", "title": "소개", "bullets": [
-        "자세한 소개: https://acme.co.kr/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고", "research/개발 조직과 협업",
+        "자세한 소개: https://acme.invalid/solutions/ai-vision", "B2B customers/partners 모두 지원", "README.md 참고", "research/개발 조직과 협업",
         "solutions/3.md", "customers/12"]}]}
     stats: dict = {}
     build_deck(o, tmp_path / "c.pptx", audience="customer", stats=stats)
     text = "\n".join(sh.text_frame.text for sl in Presentation(tmp_path / "c.pptx").slides for sh in sl.shapes if sh.has_text_frame)
-    for kept in ("https://acme.co.kr/solutions/ai-vision", "customers/partners", "README.md", "research/개발"):
+    for kept in ("https://acme.invalid/solutions/ai-vision", "customers/partners", "README.md", "research/개발"):
         assert kept in text
     assert "solutions/3.md" not in text and "customers/12" not in text
     assert stats["removed"] == 2
