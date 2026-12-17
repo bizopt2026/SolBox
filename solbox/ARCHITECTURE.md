@@ -76,7 +76,7 @@ flowchart LR
 | `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R58 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
-| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위, 팀, 로그인·비밀번호 |
+| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`), 팀, 로그인·비밀번호 |
 | `app/origin.py`, `impact.py`, `deletions.py`, `history.py`, `link_history.py` | 유래, 지우기 영향·삭제 기록, 칸·연결 이력 |
 | `app/checks.py`, `markdown_lite.py`, `korean.py`, `idparse.py` | 시스템이 붙이는 확인 항목 문구, AI 답변 Markdown, 조사, 주소 번호 |
 | `app/records.py`, `activity_rows.py`, `follow_ups.py` | 활동 기록·자료 저장 공용, 후속 조치 |

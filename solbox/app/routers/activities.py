@@ -19,7 +19,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
 from app import needs as needs_lib, solution_fields as sfields
 from app import follow_ups as fu_lib
-from app import labels, ontology, origin, relations, ui
+from app import labels, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft
 from app import guards, notices
@@ -728,6 +728,7 @@ def bulk_follow_ups(
     elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
         back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=", "fu_taken=", "fu_blank=")))
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []
+    rows = visibility.visible_rows(db, user, rows)  # 볼 수 없는 할 일(다른 팀 활동 기록의 것)은 번호가 와도 건드리지 않는다 (2026-12-15 검토)
     if action == "unmine":
         rows = [fu for fu in rows if fu.owner_user_id == user.id]
         if not rows:
@@ -770,7 +771,7 @@ def take_unowned_follow_ups(
     """홈 "담당 없는 n건 모두 내 할 일로" (UX 2026-12-02): 화면에 보이던 줄 중 아직 끝나지 않았고 담당 칸이 빈 것만 내 것으로 한다.
     담당 글이 있는 줄(다른 사람일 수 있다)은 건드리지 않는다."""
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(ids[:200]), FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None)))) if ids else []
-    rows = [fu for fu in rows if not (fu.owner or "").strip()]
+    rows = [fu for fu in visibility.visible_rows(db, user, rows) if not (fu.owner or "").strip()]  # 다른 팀 할 일은 받지 않는다
     name = (user.name or user.username).strip()
     for fu in rows:
         fu.owner, fu.owner_user_id = name, user.id
