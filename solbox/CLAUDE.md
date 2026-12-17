@@ -21,11 +21,15 @@ python -m app.cli contact-find --user <솔박스 아이디> --name 홍길동 --c
 python -m app.cli contact-history --user <솔박스 아이디> 고객 12
 # 질문 리서치 의뢰: 서버의 AI 가 웹에서 질문별로 조사해 리서치 화면에 저장 (서버가 켜져 있어야 해요)
 python -m app.cli research-ask --user <솔박스 아이디> --topic "EdgeDC 사업 검토" --question "KT클라우드의 모듈형 DC 계획은?" --question "가스터빈 자가발전 제도는?" --due 2026-12-18
+# 명함 수신함 등록 대기 (켰을 때): 목록(가림·후보·등록 구분 제안·웹 주소) → 사용자가 웹에서 등록 → 처리 표시
+python -m app.cli card-pending --user <솔박스 아이디>
+python -m app.cli card-done --user <솔박스 아이디> 3 등록함   # 또는 넘김
 ```
 
 - `--user` 의 **팀 보기 범위**로 보이고(웹과 같음), 의뢰는 그 사람 이름으로 남아요. 없는 아이디·사용 중지 계정은 거절해요.
 - 명함 확인 (`app/card_lookup.py`): 전화 숫자만·끝 7자리, 이메일 소문자, 회사 정규형·다른 이름·KT≈케이티·메일 도메인으로 찾아요. 없으면 등록 구분 제안(`card_lookup.classify`: 지자체·공공기관·KT → 고객, 나머지 → 사용자에게 물어봄). **등록은 하지 않아요:** 사용자가 확인한 뒤 웹 화면에서 등록해요.
 - 질문 리서치 (`research.start_question`, `via="cli"`): 주제 100자, 질문 1~5개·각 300자, 합쳐 1500자, 기한 YYYY-MM-DD(오늘~90일). 진행 중 한 사람 2건·전체 5건, 한 사람 하루 10건. `ai_worker_enabled` 가 꺼져 있으면 거절해요. 결과는 웹 리서치 화면에서 봐요.
+- 명함 수신함 (`app/card_inbox.py`, 기본 꺼짐): 바깥 수신함(card-inbox, Contacts 저장소)에서 명함을 가져오는 것은 **웹 서버의 스케줄러만** 해요 (`card_inbox_url` 이 있을 때 10분마다, 나가는 https 만, 토큰은 Windows 자격 증명 관리자 `SolBox/card-inbox`). 넣고 커밋한 뒤에만 수신함에 지우라고(ack) 해요. 로그·상태(`app_settings.card_inbox_status`)에는 건수·시각·오류 종류만. 등록 대기 (`app/card_pending.py`): `card-pending` 은 읽기만, **등록은 사용자가 확인한 뒤 웹 화면에서** 하고 `card-done` 으로 '등록함'(그 사람이 솔박스에 있어야 받음)·'넘김' 을 표시해요. 처리하면 명함 내용을 지워요.
 - 사내망에서 웹 검색이 되는지 시험 의뢰 1건으로 확인하는 법은 `docs/운영가이드.md` 16번이에요.
 
 ## Claude CLI 호출 메모
