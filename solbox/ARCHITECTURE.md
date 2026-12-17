@@ -1,5 +1,7 @@
 # ARCHITECTURE — 솔박스
 
+> **회사 표준 (2026-12-17):** 새 앱은 TypeScript(화면 React+Vite, 서버 Hono, 회사 PC 는 Node+SQLite, 인터넷은 Cloudflare Workers+D1)로 만들어요. 예외로 Python 은 솔박스·TestBED 에 붙는 기능과 SAP·엑셀·PDF 처리 도구에만 써요. 아티팩트 소품은 HTML 한 파일도 돼요. 기존 앱은 그대로 둬요. **이 앱(솔박스)은 Python(FastAPI)이에요.**
+
 기준 날짜: 2026-12-13 · 기준 판: 1.0.0 (`pyproject.toml`), 커밋 `e6a9749`
 
 솔박스는 회사 PC 한 대(Windows)에서 도는 파이썬 웹 서버(FastAPI)예요. 직원은 사내망에서 브라우저로 접속하고, 데이터는 그 PC 의 SQLite 파일과 `data_dir` 폴더에 있어요. AI 는 같은 PC 에 설치한 Claude CLI 를 불러서 써요. 회사 PC 는 저장소 `main` 을 pull 만 해서 새 판을 받아요.
