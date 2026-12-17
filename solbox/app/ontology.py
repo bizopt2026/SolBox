@@ -318,7 +318,7 @@ OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next
                               "won_approved_on", "won_amount", "joint_win")  # 뒤 셋: '27 목표 수주 확정 칸 (2026-12-15)
 
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
-GOAL_TEAM_NAME = "솔루션개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
+GOAL_TEAM_NAME = "사업개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
 GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
     "discovery": "솔루션 발굴",
     "proposal": "제안사업 기획",
