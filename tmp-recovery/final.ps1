@@ -281,7 +281,7 @@ function LastNote($since) {
   }
   $cands = @($cands | Sort-Object T)
   # 시작을 멈춘 이유·서버 종료 줄을 먼저, 없으면 마지막 줄
-  $last = $cands | Where-Object { $_.M -match '시작하지 않았|서버가 끝났|기다립니다|열 수 없|멈춤 신호' } | Select-Object -Last 1
+  $last = $cands | Where-Object { $_.M -match '시작하지 않았|서버가 끝났|기다립니다|열 수 없' } | Select-Object -Last 1
   if (-not $last) { $last = $cands | Select-Object -Last 1 }
   if (-not $last) { return '' }
   $m = $last.M; if ($m.Length -gt 120) { $m = $m.Substring(0, 120) + '…' }; return $m
