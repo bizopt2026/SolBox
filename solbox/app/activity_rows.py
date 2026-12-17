@@ -37,11 +37,11 @@ def owner_matches_name(owner: str, name: str) -> bool:
 class LinkIndex:
     """이름 → 번호 조회. 정확히 하나로 맞을 때만 번호를 돌려준다 (포함·비슷한 이름 비교는 하지 않는다)."""
 
-    customers: dict[str, list[int]]  # normalize_name(이름) -> 고객 번호들
+    customers: dict[str, list[int]]  # normalize_name(이름, 회사 표지 무시) -> 고객 번호들
     users: dict[str, list[int]]  # 이름(앞뒤 공백만 뺌, 그대로 비교) -> 활성 사용자 번호들
 
     def customer_id(self, name: str) -> int | None:
-        key = normalize_name(name or "")
+        key = normalize_name(name or "", True)
         found = self.customers.get(key, []) if key else []
         return found[0] if len(found) == 1 else None
 
@@ -62,7 +62,7 @@ def load_index(executor) -> LinkIndex:
     """`executor` 는 Session 이나 Connection (execute 를 가진 것)."""
     customers: dict[str, list[int]] = {}
     for cid, name, other_names in executor.execute(select(Customer.id, Customer.name, Customer.aliases).order_by(Customer.id)):
-        for n in dict.fromkeys(normalize_name(x) for x in (name or "", *aliases.parse(other_names))):  # 이름과 다른 이름 (베타 AE)
+        for n in dict.fromkeys(normalize_name(x, True) for x in (name or "", *aliases.parse(other_names))):  # 이름과 다른 이름 (베타 AE)
             customers.setdefault(n, []).append(cid)
     users: dict[str, list[int]] = {}
     for uid, name in executor.execute(select(User.id, User.name).where(User.is_active.is_(True)).order_by(User.id)):
