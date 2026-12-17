@@ -182,3 +182,65 @@ def test_contact_find_runs_as_child_process(cfg, monkeypatch):
                           cwd=root, env=env, capture_output=True, timeout=120)
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip()
+
+
+# ---------- 명령줄 실행 계정 고정 cli_user (2026-12-17) ----------
+
+def _with_cli_user(cfg, name):
+    cfg.write_text(f'data_dir = "data"\nsecret_key = "k"\ncli_user = "{name}"\n', encoding="utf-8")
+
+
+def test_read_commands_need_user_without_cli_user(cfg, monkeypatch):
+    _admin(cfg, monkeypatch)
+    for argv in (["contact-find", "--name", "홍길동"], ["contact-history", "고객", "1"], ["card-pending"]):
+        with pytest.raises(SystemExit, match="cli_user"):
+            cli.main(argv)
+
+
+def test_cli_user_is_default_for_read_commands(cfg, monkeypatch, capsys):
+    _admin(cfg, monkeypatch)
+    _with_cli_user(cfg, "boss")
+    capsys.readouterr()
+    cli.main(["contact-find", "--name", "없는사람"])
+    assert capsys.readouterr().out.strip()
+    cli.main(["card-pending"])
+    assert "등록 대기 중인 명함이 없어요." in capsys.readouterr().out
+    cli.main(["contact-find", "--user", "boss", "--name", "없는사람"])  # 같은 아이디를 적어도 된다
+
+
+def test_cli_user_refuses_other_user(cfg, monkeypatch):
+    _admin(cfg, monkeypatch)
+    cli.main(["create-admin", "--username", "other", "--name", "다른 사람", "--password", "pw123456"])
+    _with_cli_user(cfg, "boss")
+    for argv in (["contact-find", "--user", "other", "--name", "홍길동"],
+                 ["contact-history", "--user", "other", "고객", "1"],
+                 ["card-pending", "--user", "other"],
+                 ["card-done", "--user", "other", "1", "넘김"],
+                 ["research-ask", "--user", "other", "--topic", "주제", "--question", "질문"]):
+        with pytest.raises(SystemExit, match="'boss' 로 정해져"):
+            cli.main(argv)
+
+
+def test_cli_user_not_changed_by_environment(cfg, monkeypatch):
+    _admin(cfg, monkeypatch)
+    _with_cli_user(cfg, "boss")
+    monkeypatch.setenv("SOLBOX_CLI_USER", "other")
+    monkeypatch.setenv("CLI_USER", "other")
+    from app.config import load_settings
+    assert load_settings(cfg).cli_user == "boss"
+
+
+def test_write_commands_still_need_user_with_cli_user(cfg, monkeypatch):
+    _admin(cfg, monkeypatch)
+    _with_cli_user(cfg, "boss")
+    with pytest.raises(SystemExit):  # argparse: --user 는 쓰기 명령에서 필수
+        cli.main(["card-done", "1", "넘김"])
+
+
+@pytest.mark.parametrize("value", ['"a b"', "3", '"' + "x" * 65 + '"'])
+def test_cli_user_setting_is_checked(tmp_path, value):
+    from app.config import load_settings
+    path = tmp_path / "config.toml"
+    path.write_text(f'data_dir = "data"\nsecret_key = "k"\ncli_user = {value}\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="cli_user"):
+        load_settings(path)

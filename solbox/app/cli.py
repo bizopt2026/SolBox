@@ -104,6 +104,24 @@ def _as_user(session_factory, username: str, write: bool = False):
         yield db, user
 
 
+NO_USER = ("--user <솔박스 아이디> 를 적어 주세요. 이 PC 에서 늘 같은 사람이 쓰면 config.toml 에 "
+           'cli_user = "<본인 아이디>" 를 넣어 생략할 수 있어요.')
+
+
+def _resolve_user(settings, given: str | None) -> str:
+    """--user 와 설정의 cli_user 를 맞춘다. cli_user 가 있으면 그 아이디로만 실행한다 (비밀번호 없는 --user 로 남의 아이디를 쓰지 못하게).
+    기본값은 설정 파일에서만 오고 환경 변수로는 바꾸지 않는다."""
+    fixed = settings.cli_user
+    name = (given or "").strip()
+    if not name:
+        if not fixed:
+            raise SystemExit(NO_USER)
+        return fixed
+    if fixed and name != fixed:
+        raise SystemExit(f"이 PC 의 명령줄 계정은 설정 파일(cli_user)에서 '{fixed}' 로 정해져 있어요. 다른 아이디({name})로는 실행할 수 없어요.")
+    return name
+
+
 def _contact_find(session_factory, args) -> None:
     with _as_user(session_factory, args.user) as (db, _user):
         try:
@@ -235,13 +253,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("audio", metavar="음성파일")
     sub.add_parser("check", help="설치 상태 점검 (서버를 띄우거나 데이터를 바꾸지 않는다)")
     p = sub.add_parser("contact-find", help="명함 확인: 이름·회사·전화·이메일로 고객·파트너·담당자와 활동 기록 찾기 (읽기만)")
-    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다)")
+    p.add_argument("--user", help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다). 설정의 cli_user 가 있으면 생략 가능")
     p.add_argument("--name", default="", help="이름")
     p.add_argument("--company", default="", help="회사(소속)")
     p.add_argument("--phone", default="", help="전화")
     p.add_argument("--email", default="", help="이메일")
     p = sub.add_parser("contact-history", help="고객·파트너·담당자 한 건의 활동 기록 (최근 순, 읽기만)")
-    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 보인다)")
+    p.add_argument("--user", help="솔박스 아이디 (이 사람의 팀 보기 범위로 보인다). 설정의 cli_user 가 있으면 생략 가능")
     p.add_argument("kind", help="고객·파트너·담당자")
     p.add_argument("id", type=int, help="[# 번호]")
     p.add_argument("--limit", type=int, default=card_lookup.HISTORY_LIMIT)
@@ -251,7 +269,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--question", action="append", required=True, help=f"질문 (여러 번 쓸 수 있다, 최대 {research.QUESTION_MAX_COUNT}개)")
     p.add_argument("--due", default="", help="기한 YYYY-MM-DD (생략 가능)")
     p = sub.add_parser("card-pending", help="명함 수신함 등록 대기 목록 (가린 전화·이메일, 같은 사람·회사 후보, 등록 구분 제안; 읽기만)")
-    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다)")
+    p.add_argument("--user", help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다). 설정의 cli_user 가 있으면 생략 가능")
     p.add_argument("--limit", type=int, default=card_pending.LIST_LIMIT, help=f"최대 {card_pending.LIST_MAX}")
     p = sub.add_parser("card-done", help="등록 대기 명함 한 장 처리 표시: 등록함(웹에서 등록한 뒤) 또는 넘김. 명함 내용을 지운다")
     p.add_argument("--user", required=True, help="처리한 사람의 솔박스 아이디")
@@ -284,6 +302,8 @@ def main(argv: list[str] | None = None) -> None:
                 raise SystemExit("비밀번호가 일치하지 않아요.")
 
     settings = load_settings()
+    if hasattr(args, "user"):  # 명함 확인·리서치 의뢰·명함 수신함 명령: 설정의 cli_user 와 맞춘 실행 계정 (DB 를 열기 전에 거절)
+        args.user = _resolve_user(settings, args.user)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = make_engine(settings.db_path)
     Base.metadata.create_all(engine)

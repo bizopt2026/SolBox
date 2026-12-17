@@ -195,7 +195,8 @@ solbox/
 
 - **명함 확인(`contact-find`·`contact-history`, `app/card_lookup.py`)은 읽기만 해요.** 고객·파트너·담당자 등록은 사람이 웹 화면에서 해요. 등록 구분 제안 `card_lookup.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
 - **명함 수신함 등록 대기(`card-pending`·`card-done`, `app/card_pending.py`):** 등록은 명령줄에서 하지 않고 사람이 웹 화면에서 해요. `card-done` 의 '등록함' 은 솔박스에 그 사람(같은 전화·이메일, 또는 같은 회사의 같은 이름)이 있을 때만 받아요. 처리하면 카드의 명함 내용을 바로 지워요. 가져오기(`app/card_inbox.py`)는 웹 서버의 스케줄러만 하고, 명령줄은 수신함과 통신하지 않아요. 두 모듈 모두 명함 내용·토큰을 로그에 남기지 않아요.
-- **`contact-find`·`contact-history`·`card-pending` 은 `--user <솔박스 아이디>` 가 꼭 있어야 해요** (`research-ask`·`card-done` 도 같아요). 빼면 명령이 실행되지 않아요.
+- **`contact-find`·`contact-history`·`card-pending` 은 `--user <솔박스 아이디>` 가 꼭 있어야 해요** (`research-ask`·`card-done` 도 같아요). 빼면 명령이 실행되지 않아요. 단, `config.toml` 에 `cli_user` 가 있으면 앞의 세 명령은 `--user` 를 생략할 수 있어요.
+- **명령줄 실행 계정 고정(`cli_user`, `cli._resolve_user`):** `--user` 는 비밀번호가 없어서(보안팀 #37 H3) 설정에 `cli_user` 가 있으면 모든 `--user` 명령을 그 아이디로만 실행하고 다른 아이디는 DB 를 열기 전에 거절해요. 기본값은 설정 파일에서만 와요(환경 변수·명령 인자로 바꾸지 않아요). 쓰기 명령(`research-ask`·`card-done`)은 생략할 수 없고 `--user` 를 적어요.
 - 실행 계정 `--user` 의 팀 보기 범위(`visibility.VIEWER_KEY`)를 웹 GET 과 같게 걸어요(`cli._as_user`). 없는 아이디·사용 중지 계정은 거절해요.
 - **개인 연락처 가리기:** 결과 글의 전화·이메일은 `card_lookup.redact`·`mask_phone`·`mask_email` 로 가려요(결과가 AI 대화로 옮겨질 수 있어서). 가린 뒤 잘라요. 이 모듈은 로그를 남기지 않아요(`tests/test_card_lookup.py` 가 봐요).
 - **질문 리서치 의뢰(`research-ask`):** 설정의 AI 처리기(`ai_worker_enabled`)가 켜져 있을 때만 `research.start_question(via="cli")` 으로 작업(`research_question`) 하나를 넣어요. 남용 제한은 `start_question` 이 쓰기 잠금 안에서 봐요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "질문 리서치".
