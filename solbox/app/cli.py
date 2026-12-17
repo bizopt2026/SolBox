@@ -7,7 +7,11 @@ import sys
 import time
 from pathlib import Path
 
-from app import backup, certs, transcribe
+from contextlib import contextmanager
+
+from sqlalchemy import select
+
+from app import backup, card_lookup, certs, ontology, research, transcribe, visibility
 from app.config import load_settings
 from app.db import Base, make_engine, make_session_factory
 from app.knowledge import KnowledgeMirror
@@ -76,6 +80,60 @@ def _check_command() -> None:
         print(f"문제가 {problems}개 있어요.")
         raise SystemExit(1)
     print("모두 정상이에요.")
+
+
+# ---------- 명함 확인·질문 리서치 (2026-12-16 MCP 서버를 없애며 옮겨 온 명령) ----------
+
+AI_OFF = "솔박스 서버의 AI 처리기가 꺼져 있어(config.toml 의 ai_worker_enabled) 리서치를 의뢰할 수 없어요."
+
+
+@contextmanager
+def _as_user(session_factory, username: str, write: bool = False):
+    """실행 계정(--user)으로 세션을 연다. 읽기는 웹 GET 과 같은 팀 보기 범위, 쓰기는 고친 사람을 남긴다 (웹의 require_user 와 같다)."""
+    name = (username or "").strip()
+    with session_factory() as db:
+        user = db.scalar(select(User).where(User.username == name)) if name else None
+        if user is None:
+            raise SystemExit(f"솔박스에 없는 아이디예요: {name}")
+        if not user.is_active:
+            raise SystemExit(f"사용이 중지된 계정이에요: {name}")
+        if write:
+            db.info["user_id"] = user.id
+        elif (viewer := visibility.viewer_of(user)) is not None:
+            db.info[visibility.VIEWER_KEY] = viewer
+        yield db, user
+
+
+def _contact_find(session_factory, args) -> None:
+    with _as_user(session_factory, args.user) as (db, _user):
+        try:
+            print(card_lookup.find_contact(db, args.name, args.company, args.phone, args.email))
+        except card_lookup.LookupProblem as e:
+            raise SystemExit(str(e)) from None
+
+
+def _contact_history(session_factory, args) -> None:
+    with _as_user(session_factory, args.user) as (db, _user):
+        try:
+            print(card_lookup.contact_history(db, args.kind, args.id, args.limit))
+        except card_lookup.LookupProblem as e:
+            raise SystemExit(str(e)) from None
+
+
+def _research_ask(session_factory, settings, args) -> None:
+    if not settings.ai_worker_enabled:
+        raise SystemExit(AI_OFF)
+    with _as_user(session_factory, args.user, write=True) as (db, user):
+        try:
+            report = research.start_question(db, user.id, args.topic, args.question or [], args.due or "", via=research.QUESTION_VIA_CLI)
+        except research.QuestionProblem as e:
+            raise SystemExit(str(e)) from None
+        req = report.request or {}
+        print(f"질문 리서치를 의뢰했어요: [리서치 보고서 #{report.id}] {req.get('topic', '')}" + (f" (기한 {req['due']})" if req.get("due") else ""))
+        for i, q in enumerate(req.get("questions") or [], start=1):
+            print(f"{i}. {q}")
+        print("서버의 AI 가 웹에서 조사해요 (앞에 다른 AI 작업이 있으면 그 뒤에 시작해요). 솔박스 서버가 켜져 있어야 해요.")
+        print(f"결과는 웹 화면 리서치에서 보세요: {ontology.detail_url('research_run', report.run_id)}#answers")
 
 
 def _configure_console() -> None:
@@ -163,6 +221,22 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("stt-test", help="음성 파일 하나를 받아써서 글·걸린 시간·속도 보기")
     p.add_argument("audio", metavar="음성파일")
     sub.add_parser("check", help="설치 상태 점검 (서버를 띄우거나 데이터를 바꾸지 않는다)")
+    p = sub.add_parser("contact-find", help="명함 확인: 이름·회사·전화·이메일로 고객·파트너·담당자와 활동 기록 찾기 (읽기만)")
+    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 찾는다)")
+    p.add_argument("--name", default="", help="이름")
+    p.add_argument("--company", default="", help="회사(소속)")
+    p.add_argument("--phone", default="", help="전화")
+    p.add_argument("--email", default="", help="이메일")
+    p = sub.add_parser("contact-history", help="고객·파트너·담당자 한 건의 활동 기록 (최근 순, 읽기만)")
+    p.add_argument("--user", required=True, help="솔박스 아이디 (이 사람의 팀 보기 범위로 보인다)")
+    p.add_argument("kind", help="고객·파트너·담당자")
+    p.add_argument("id", type=int, help="[# 번호]")
+    p.add_argument("--limit", type=int, default=card_lookup.HISTORY_LIMIT)
+    p = sub.add_parser("research-ask", help="질문 리서치 의뢰: 서버의 AI 가 웹에서 질문별로 조사한다 (서버가 켜져 있어야 함)")
+    p.add_argument("--user", required=True, help="의뢰하는 사람의 솔박스 아이디")
+    p.add_argument("--topic", required=True, help="주제")
+    p.add_argument("--question", action="append", required=True, help=f"질문 (여러 번 쓸 수 있다, 최대 {research.QUESTION_MAX_COUNT}개)")
+    p.add_argument("--due", default="", help="기한 YYYY-MM-DD (생략 가능)")
     _configure_console()
     args = parser.parse_args(argv)
     if args.cmd == "make-cert":
@@ -196,7 +270,13 @@ def main(argv: list[str] | None = None) -> None:
     run_startup_migrations(engine, settings.db_path)
     session_factory = make_session_factory(engine)
     try:
-        if args.cmd == "rebuild-knowledge":
+        if args.cmd == "contact-find":
+            _contact_find(session_factory, args)
+        elif args.cmd == "contact-history":
+            _contact_history(session_factory, args)
+        elif args.cmd == "research-ask":
+            _research_ask(session_factory, settings, args)
+        elif args.cmd == "rebuild-knowledge":
             with session_factory() as db:
                 KnowledgeMirror(settings.knowledge_dir).rebuild_all(db, settings.uploads_dir)
             print(f"knowledge 폴더를 다시 만들었어요: {settings.knowledge_dir}")
