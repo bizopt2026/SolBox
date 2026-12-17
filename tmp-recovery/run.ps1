@@ -64,7 +64,7 @@ $hash = ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($app.ToLowerInva
 $holder = Start-Process powershell.exe -ArgumentList "-NoProfile -Command `$m = New-Object System.Threading.Mutex(`$true, 'Global\SolBox-run_server-$($hash.Substring(0,16))'); Start-Sleep 600" -WindowStyle Hidden -PassThru
 Start-Sleep 3
 $out3 = RunPaste; $out3 | ForEach-Object { Write-Host "| $_" }
-Check ($out3[-1] -like '문제 있음:*' -and $out3[-1] -match '종료 코드 3') "3차: 잠금 때문에 안 뜨면 종료 코드 3 으로 판정: $($out3[-1])"
+Check ($out3[-1] -like '문제 있음:*' -and $out3[-1] -match '종료 코드 3' -and $out3[-1] -match '시작하지 않았') "3차: 잠금 때문에 안 뜨면 종료 코드 3 으로 판정: $($out3[-1])"
 Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
 
 Write-Host "실패 $fail 개"
