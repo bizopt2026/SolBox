@@ -55,6 +55,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 | 느린 시험 빼기 (개발 중) | 위 명령에 `-m "not slow"` |
 | 명령줄 | `create-admin`, `rebuild-knowledge`, `backup`, `backup --verify <폴더>`, `make-cert`, `check`, `stt-setup`(받아쓰기 모델 받기, 인터넷 필요), `stt-test <음성 파일>` (`python -m app.cli <명령>`) |
 
+- **회사 PC(Windows)에서는 `python` 대신 `.venv\Scripts\python.exe` 로 실행해요** (예: `.venv\Scripts\python.exe -m app.cli check`). 그냥 `python` 은 Windows 스토어의 빈 바로가기라 솔박스가 돌지 않아요.
 - 전체 시험은 병렬 실행(`pytest-xdist`)이고 약 6,700개, 4코어에서 약 10분이에요. 병합 전에는 이 전체 명령을 돌려요.
 - GitHub Actions(`.github/workflows/solbox-tests.yml`)도 파이썬 3.11 로 같은 명령을 돌려요. `solbox/**` 나 그 워크플로 파일이 바뀐 push·PR 에서만 돌아요. 그래서 `solbox/` 안의 문서만 바꿔도 돌고, 루트 파일(`CLAUDE.md`·`README.md`)만 바꾸면 돌지 않아요.
 - 느린 시험(`@pytest.mark.slow`: 성능·시간 제한·경합, 한 개에 몇 초 이상)은 개발 중에 뺄 수 있어요. 새 시험이 몇 초 이상 걸리면 `slow` 를 달아요.
@@ -194,6 +195,7 @@ solbox/
 
 - **명함 확인(`contact-find`·`contact-history`, `app/card_lookup.py`)은 읽기만 해요.** 고객·파트너·담당자 등록은 사람이 웹 화면에서 해요. 등록 구분 제안 `card_lookup.classify`: 지자체·공공기관·KT 는 고객, 나머지는 사용자에게 물어요.
 - **명함 수신함 등록 대기(`card-pending`·`card-done`, `app/card_pending.py`):** 등록은 명령줄에서 하지 않고 사람이 웹 화면에서 해요. `card-done` 의 '등록함' 은 솔박스에 그 사람(같은 전화·이메일, 또는 같은 회사의 같은 이름)이 있을 때만 받아요. 처리하면 카드의 명함 내용을 바로 지워요. 가져오기(`app/card_inbox.py`)는 웹 서버의 스케줄러만 하고, 명령줄은 수신함과 통신하지 않아요. 두 모듈 모두 명함 내용·토큰을 로그에 남기지 않아요.
+- **`contact-find`·`contact-history`·`card-pending` 은 `--user <솔박스 아이디>` 가 꼭 있어야 해요** (`research-ask`·`card-done` 도 같아요). 빼면 명령이 실행되지 않아요.
 - 실행 계정 `--user` 의 팀 보기 범위(`visibility.VIEWER_KEY`)를 웹 GET 과 같게 걸어요(`cli._as_user`). 없는 아이디·사용 중지 계정은 거절해요.
 - **개인 연락처 가리기:** 결과 글의 전화·이메일은 `card_lookup.redact`·`mask_phone`·`mask_email` 로 가려요(결과가 AI 대화로 옮겨질 수 있어서). 가린 뒤 잘라요. 이 모듈은 로그를 남기지 않아요(`tests/test_card_lookup.py` 가 봐요).
 - **질문 리서치 의뢰(`research-ask`):** 설정의 AI 처리기(`ai_worker_enabled`)가 켜져 있을 때만 `research.start_question(via="cli")` 으로 작업(`research_question`) 하나를 넣어요. 남용 제한은 `start_question` 이 쓰기 잠금 안에서 봐요. 처리 규칙은 `docs/rules/AI-작업과-오류.md` "질문 리서치".
