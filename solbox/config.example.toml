@@ -58,6 +58,11 @@ backup_keep_days = 14
 # card_inbox_url = "https://card-inbox.<계정>.workers.dev"
 # card_inbox_interval_min = 10
 
+# 명령줄 실행 계정 (선택): 이 PC 에서 python -m app.cli 명함 확인·리서치 의뢰 명령을 쓰는 사람의 솔박스 아이디.
+# 적으면 contact-find·contact-history·card-pending 에서 --user 를 생략할 수 있고, 모든 --user 명령이 이 아이디로만 실행된다
+# (--user 에 다른 아이디를 주면 거절). 환경 변수나 명령 인자로는 바꿀 수 없다. 비우면 --user 를 꼭 적는다.
+# cli_user = "hong"
+
 # 제안서 PPT 모든 장에 깔 배경 그림 파일 (선택, 기본은 없음). 회사가 따로 마련한, 로고가 없는 16:9 그림(가로 2000px 이상 권장, jpg·png)일 때만 적는다.
 # 보통은 적지 않는다: 적지 않거나 파일이 없으면 그림 없이 옅은 회색 바탕으로 만든다 (이것이 기본 모양이다). 상대 경로는 이 설정 파일이 있는 폴더 기준이다. 그림 파일은 저장소에 올리지 않는다.
 # deck_background = "C:/solbox/deck-background.jpg"

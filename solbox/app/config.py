@@ -33,6 +33,10 @@ class Settings:
     # 토큰은 여기 적지 않고 Windows 자격 증명 관리자(일반 자격 증명 'SolBox/card-inbox')에 둔다
     card_inbox_url: str = ""
     card_inbox_interval_min: int = 10
+    # 명령줄 실행 계정 (2026-12-17, app/cli.py): 이 PC 에서 명령줄을 쓰는 사람의 솔박스 아이디. 적으면 contact-find·contact-history·
+    # card-pending 의 --user 를 생략할 수 있고, 모든 --user 명령이 이 아이디로만 실행된다 (다른 아이디를 주면 거절).
+    # 환경 변수·명령 인자로는 바꿀 수 없고 이 설정 파일에서만 바꾼다. 비우면 지금처럼 --user 를 꼭 적는다.
+    cli_user: str = ""
     transcriber: str = "none"
     transcribe_model: str = "small"
     transcribe_language: str = "ko"
@@ -220,6 +224,11 @@ def load_settings(path: Path | None = None) -> Settings:
                 raise _bad("card_inbox_url", f"{raw['card_inbox_url']!r} ({e})") from None
         else:
             raw["card_inbox_url"] = ""
+    if "cli_user" in raw:
+        v = raw["cli_user"]
+        if not isinstance(v, str) or len(v.strip()) > 64 or any(c.isspace() for c in v.strip()):
+            raise _bad("cli_user", f"{v!r} (솔박스 아이디 한 개, 빈칸 없이 64자까지)")
+        raw["cli_user"] = v.strip()
     if "card_inbox_interval_min" in raw:
         v = raw["card_inbox_interval_min"]
         if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 1440:
