@@ -29,14 +29,41 @@ $env:SOLBOX_RUN_SERVER_LIB = "1"
 $env:SOLBOX_RUN_SERVER_LIB = $null
 $port = Get-ConfiguredPort
 
-# run_server.ps1 반복의 PID (돌고 있지 않으면 $null)
+# 그 PowerShell 의 명령줄이 이 폴더의 run_server.ps1 반복인가.
+# 명령줄을 읽을 수 없으면(관리자 권한 프로세스) 판단하지 않고 이 폴더의 것으로 본다.
+# 다른 폴더의 전체 경로(C:\...\scripts\run_server.ps1)거나 run_server.ps1 이 아예 없으면 이 폴더의 반복이 아니다.
+function Test-OurLoopCommand([string]$CommandLine) {
+    if (-not $CommandLine) { return $true }
+    $c = $CommandLine.ToLowerInvariant()
+    if ($c.Contains($runServer.ToLowerInvariant())) { return $true }
+    if (-not $c.Contains("run_server.ps1")) { return $false }
+    if ($c -match '[a-z]:\\[^"]*\\scripts\\run_server\.ps1') { return $false }
+    return $true
+}
+
+# run_server.ps1 반복의 PID (돌고 있지 않으면 $null).
+# 폴더를 옮길 때(robocopy 등) 옛 폴더의 PID 파일이 같이 복사되면 그 PID 가 옛 폴더의 반복이나 상관없는 PowerShell 일 수 있다 (2026-12-17):
+# PID 파일 둘째 줄(이 폴더)이 다르거나, 그 프로세스의 명령줄이 이 폴더의 run_server.ps1 이 아니면 이 폴더의 반복으로 보지 않는다.
 function Get-LoopId {
     if (-not (Test-Path $pidFile)) { return $null }
+    $lines = @(Get-Content -Path $pidFile -ErrorAction SilentlyContinue | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    if ($lines.Count -lt 1) { return $null }
     $id = 0
-    if (-not [int]::TryParse(((Get-Content -Path $pidFile -Raw) -as [string]).Trim(), [ref]$id)) { return $null }
+    if (-not [int]::TryParse($lines[0], [ref]$id)) { return $null }
+    if ($lines.Count -ge 2 -and $lines[1].ToLowerInvariant() -ne $repo.ToLowerInvariant()) { return $null }
     $p = Get-Process -Id $id -ErrorAction SilentlyContinue
     if ($null -eq $p -or $p.ProcessName -notmatch '^(powershell|pwsh)$') { return $null }
+    $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue).CommandLine
+    if (-not (Test-OurLoopCommand $cmd)) { return $null }
     return $id
+}
+
+# 다른 폴더(옮기기 전 옛 폴더, 베타)의 솔박스 반복: 명령줄에 run_server.ps1 이 있지만 이 폴더의 것이 아닌 PowerShell.
+# Stop 은 건드리지 않는다 (그 폴더의 server_control.ps1 -Action Stop 으로 끈다). Status 에서 알리기만 한다.
+function Get-LoopsElsewhere {
+    return @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains("run_server.ps1") -and -not (Test-OurLoopCommand $_.CommandLine)
+    } | ForEach-Object { [pscustomobject]@{ Id = [int]$_.ProcessId; CommandLine = $_.CommandLine } })
 }
 
 # PID 파일 없이 도는 이 폴더의 반복 (2026-12-14 이전 run_server.ps1 이 띄운 것, 관리자 권한 창에서 띄운 것).
@@ -49,13 +76,13 @@ function Get-OtherLoops([object]$Known) {
     } | ForEach-Object { [int]$_.ProcessId })
 }
 
-# 어떤 프로세스와 그 아래 자식을 모두 끝낸다. 끝내지 못하면(관리자 권한으로 띄운 것) 이유를 알린다.
+# 어떤 프로세스와 그 아래 자식을 모두 끝낸다. 끝내지 못하면(관리자 권한으로 띄운 것) 알리고 $false.
+# 끝내지 못해도 멈춤 신호는 이미 남겼다: 2026-12-17 뒤의 서버는 그 신호를 보고 스스로 끝나므로 Invoke-Stop 이 포트가 닫히길 기다린다.
 function Stop-Tree([int]$Id, [string]$What) {
     # 오류 줄을 cmd 안에서 합친다 (PowerShell 5.1 은 바깥 2>&1 의 오류 줄을 $ErrorActionPreference Stop 으로 멈춘다)
     $out = & cmd.exe /c "taskkill.exe /PID $Id /T /F 2>&1"
     if ($LASTEXITCODE -ne 0 -and (Get-Process -Id $Id -ErrorAction SilentlyContinue)) {
-        Write-Host "$What (PID $Id) 을 끝내지 못했어요: $out" -ForegroundColor Red
-        Write-Host "관리자 권한으로 띄운 서버이면 일반 권한으로는 끌 수 없어요. 운영가이드 '서버를 일반 권한으로 다시 띄우기' 를 따라 주세요." -ForegroundColor Yellow
+        Write-Host "$What (PID $Id) 을 바로 끝내지 못했어요 (권한이 달라요: $out). 멈춤 신호를 보고 스스로 끝나길 기다려요." -ForegroundColor Yellow
         return $false
     }
     return $true
@@ -75,36 +102,43 @@ function Invoke-Stop {
     New-Item -ItemType Directory -Force -Path $runDir | Out-Null
     Set-Content -Path $stopFile -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss") -Encoding ASCII
     $loop = Get-LoopId
-    $ok = $true
+    $denied = $false   # 권한이 달라 강제로 끝내지 못한 것이 있다 (부팅 때 시작 작업이 관리자 권한으로 띄운 서버 등)
     if ($loop) {
         # 반복 아래의 cmd·python 만 먼저 끝낸다: 반복은 멈춤 신호를 보고 스스로 끝난다 (작업 스케줄러에는 정상 끝남으로 남는다)
         $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$loop" -ErrorAction SilentlyContinue | Where-Object { $_.Name -in @("cmd.exe", "python.exe", "pythonw.exe") })
-        foreach ($c in $children) { if (-not (Stop-Tree ([int]$c.ProcessId) "서버")) { $ok = $false } }
-        $deadline = (Get-Date).AddSeconds(20)
+        foreach ($c in $children) { if (-not (Stop-Tree ([int]$c.ProcessId) "서버")) { $denied = $true } }
+        # 강제로 못 끝냈으면 서버가 멈춤 신호를 보고 끝나기까지(얌전한 종료 최대 약 25초) 더 기다린다
+        $deadline = (Get-Date).AddSeconds($(if ($denied) { 60 } else { 20 }))
         while ((Get-Date) -lt $deadline -and (Get-Process -Id $loop -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 1 }
         if (Get-Process -Id $loop -ErrorAction SilentlyContinue) {
-            if (-not (Stop-Tree $loop "실행 반복")) { $ok = $false }
+            if (-not (Stop-Tree $loop "실행 반복")) { $denied = $true }
         }
     }
     foreach ($other in (Get-OtherLoops $loop)) {
-        if (-not (Stop-Tree $other "PID 파일 없이 도는 실행 반복")) { $ok = $false }
+        if (-not (Stop-Tree $other "PID 파일 없이 도는 실행 반복")) { $denied = $true }
     }
     $owner = Get-PortOwner $port
     if ($owner) {
         # 반복 없이 직접 띄운 서버이거나 반복 표시가 없을 때: 포트를 쥔 프로그램을 끝낸다
-        if (-not (Stop-Tree $owner.Id "포트 $port 를 쓰는 프로그램($($owner.Name))")) { $ok = $false }
+        if (-not (Stop-Tree $owner.Id "포트 $port 를 쓰는 프로그램($($owner.Name))")) { $denied = $true }
     }
-    if ($ok -and (Wait-Port $false)) {
+    if (Wait-Port $false) {
         Write-Host "솔박스를 껐어요 (포트 $port 닫힘). 다시 켤 때까지 자동으로 다시 시작하지 않아요."
         return $true
     }
     Write-Host "솔박스를 다 끄지 못했어요. 상태: -Action Status" -ForegroundColor Red
+    if ($denied) {
+        Write-Host "관리자 권한으로 띄운 2026-12-17 이전 서버는 멈춤 신호를 보지 않아요. 운영가이드 '서버를 일반 권한으로 다시 띄우기' 를 따라 주세요." -ForegroundColor Yellow
+    }
     return $false
 }
 
 function Invoke-Start {
     Remove-Item -Force -Path $stopFile -ErrorAction SilentlyContinue
-    if (Get-LoopId) {
+    $loopId = Get-LoopId
+    # 이 폴더의 반복이 아닌 PID 파일(옮길 때 같이 복사된 옛 파일 등)은 지운다: 새 반복이 시작할 때 다시 쓴다
+    if (-not $loopId -and (Test-Path $pidFile)) { Remove-Item -Force -Path $pidFile -ErrorAction SilentlyContinue }
+    if ($loopId) {
         Write-Host "솔박스 실행 반복이 이미 돌고 있어요. 포트가 열리길 기다립니다."
     } elseif (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
@@ -129,6 +163,11 @@ function Show-Status {
     Write-Host "포트 ${port}: $(if ($owner) { "열림 (PID $($owner.Id), $($owner.Name))" } else { '닫힘' })"
     $others = Get-OtherLoops $loop
     if ($others.Count -gt 0) { Write-Host "PID 파일 없이 도는 실행 반복: $($others -join ', ') (Stop 이 함께 끝냅니다)" -ForegroundColor Yellow }
+    if (-not $loop -and (Test-Path $pidFile)) { Write-Host "PID 파일이 이 폴더의 반복을 가리키지 않아요 (폴더를 옮길 때 같이 복사된 옛 파일일 수 있어요. 다음 Start 가 지웁니다)." -ForegroundColor Yellow }
+    foreach ($e in (Get-LoopsElsewhere)) {
+        Write-Host "다른 폴더의 솔박스 실행 반복 (옛 폴더·베타): PID $($e.Id) $($e.CommandLine)" -ForegroundColor Yellow
+        Write-Host "  이 반복은 python 을 끝내도 10초 뒤 다시 띄워요. 끄려면 그 폴더의 server_control.ps1 -Action Stop 을 쓰세요." -ForegroundColor Yellow
+    }
     Write-Host "멈춤 신호: $(if (Test-Path $stopFile) { '있음 (다시 켤 때 지워짐)' } else { '없음' })"
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     if ($task) { Write-Host "작업 '$TaskName': $($task.State), 권한 $($task.Principal.RunLevel)" } else { Write-Host "작업 '$TaskName': 등록 안 됨" }

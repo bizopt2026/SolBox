@@ -4,6 +4,9 @@
 # 일반 권한으로만 띄운다 (2026-12-14). 관리자 권한으로 띄운 서버는 포트 관리자 같은 일반 권한 프로그램이 끄지 못하고
 # ("액세스가 거부되었습니다"), 그 반복이 남아 서버를 다시 띄웠다. 그래서:
 #   - 관리자 권한 PowerShell 에서 실행하면 이유를 알리고 시작하지 않는다 (UAC 를 끈 PC 는 알리고 그대로 시작한다).
+#     예외 (2026-12-17): 작업 스케줄러가 로그온 없이 띄운 반복(install_autostart.ps1 -AtStartup, 세션 0)은 RunLevel Limited 로
+#     등록해도 Windows 가 관리자 권한을 줄 수 있다 (회사 PC: LastTaskResult 2, 포트 안 열림). 그때는 알리고 그대로 시작한다.
+#     이런 서버는 일반 권한 프로그램이 강제로 끝낼 수 없으므로, 서버(python)가 멈춤 신호를 스스로 보고 끝난다 (SOLBOX_STOP_FILE).
 #   - 같은 폴더의 반복이 이미 돌고 있으면(작업 스케줄러와 시작 폴더 바로가기가 겹칠 때) 두 번째는 뜨지 않는다.
 #   - 끌 때는 scripts\server_control.ps1 -Action Stop 을 쓴다: 멈춤 신호(data\run\stop)를 남기고 서버를 끝내면
 #     이 반복도 다시 띄우지 않고 끝난다. 다음 시작 때 멈춤 신호는 지워진다.
@@ -81,6 +84,11 @@ function Test-UacOn {
     return ($null -eq $v) -or ($v.EnableLUA -ne 0)
 }
 
+# 로그온 없이 도는가: 작업 스케줄러의 "사용자의 로그온 여부에 관계없이 실행" 작업은 세션 0 에서 돈다 (사람이 연 창은 1 이상).
+function Test-NoLogonSession {
+    return ([System.Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0)
+}
+
 # config.toml 의 port (없으면 8443). python 과 같은 순서로 찾는다: SOLBOX_CONFIG → 저장소의 config.toml.
 function Get-ConfiguredPort {
     $cfg = if ($env:SOLBOX_CONFIG) { $env:SOLBOX_CONFIG } else { Join-Path $repo "config.toml" }
@@ -128,13 +136,17 @@ if ($env:SOLBOX_RUN_SERVER_LIB -eq "1") { return }
 Select-LogFile
 
 if (Test-Elevated) {
-    if (Test-UacOn) {
+    if (-not (Test-UacOn)) {
+        Write-Note "알림: 이 PC 는 UAC 가 꺼져 있어 일반 권한으로 띄울 수 없어요. 관리자 권한 그대로 시작합니다 (포트 관리자로 끄지 못할 수 있어요)."
+    } elseif (Test-NoLogonSession) {
+        Write-Note "알림: 작업 스케줄러가 로그온 없이(부팅 때 시작, -AtStartup) 띄운 반복이에요. Windows 가 이 방식에는 관리자 권한을 줄 수 있어 그대로 시작합니다."
+        Write-Note "이 서버는 포트 관리자의 강제 종료로는 끌 수 없어요. 끌 때는 server_control.ps1 -Action Stop 을 쓰세요: 멈춤 신호를 보면 서버가 스스로 끝나요."
+    } else {
         Write-Note "솔박스를 시작하지 않았습니다: 이 PowerShell 은 '관리자 권한으로 실행' 되어 있어요."
         Write-Note "관리자 권한으로 띄운 서버는 포트 관리자 같은 일반 프로그램이 끄거나 다시 시작할 수 없습니다 (액세스가 거부됨)."
         Write-Note "PowerShell 을 보통으로(관리자 아님) 새로 열어 실행하거나, 작업 스케줄러로 시작하세요: Start-ScheduledTask -TaskName SolutionBox"
         exit 2
     }
-    Write-Note "알림: 이 PC 는 UAC 가 꺼져 있어 일반 권한으로 띄울 수 없어요. 관리자 권한 그대로 시작합니다 (포트 관리자로 끄지 못할 수 있어요)."
 }
 
 $mutex = Enter-SingleRun
@@ -153,9 +165,10 @@ if ($owner) {
 }
 
 New-Item -ItemType Directory -Force -Path $runDir | Out-Null
-# 새로 시작한다 = 켜 두고 싶다는 뜻: 지난번 멈춤 신호는 지운다.
+# 새로 시작한다 = 켜 두고 싶다는 뜻: 지난번 멈춤 신호는 지운다 (폴더를 옮길 때 같이 복사된 옛 신호도 여기서 지워진다).
 Remove-Item -Force -Path $stopFile -ErrorAction SilentlyContinue
-Set-Content -Path $pidFile -Value $PID -Encoding ASCII
+# PID 파일: 첫 줄 반복 PID, 둘째 줄 이 폴더. server_control.ps1 이 둘째 줄로 다른 폴더에서 복사된 옛 파일을 가려낸다 (2026-12-17).
+Set-Content -Path $pidFile -Value @("$PID", $repo) -Encoding UTF8
 
 # 파이썬 출력을 UTF-8 로 맞춘다
 $env:PYTHONUTF8 = "1"
@@ -164,6 +177,8 @@ $env:PYTHONIOENCODING = "utf-8"
 # 이 스크립트가 서버를 시작했다는 표시: 서버가 끝나면 아래 반복문이 다시 띄워 주므로 관리 > 시스템의 "지금 업데이트"가 서버를 끝내 다시 시작시킬 수 있다.
 # 이 표시가 없으면(python -m app 을 직접 실행) 업데이트 버튼은 막힌다. 반드시 python 을 시작하기 전에 둔다.
 $env:SOLBOX_SUPERVISED = "1"
+# 서버(python)가 이 멈춤 신호를 1초마다 보고 스스로 끝난다 (app/update.py start_stop_watch): 강제로 끝낼 권한이 없을 때도 끌 수 있게.
+$env:SOLBOX_STOP_FILE = $stopFile
 
 $waitingFor = $null
 try {

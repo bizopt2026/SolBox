@@ -200,6 +200,14 @@ def test_run_server_refuses_admin_and_second_loop():
     run = _script("run_server.ps1")
     assert "if (Test-Elevated) {" in run and "exit 2" in run
     assert "Test-UacOn" in run  # UAC 를 끈 PC 는 알리고 그대로 시작
+    # 부팅 때 시작 작업(세션 0)은 Windows 가 관리자 권한을 줄 수 있어 알리고 시작한다 (2026-12-17 회사 PC exit 2)
+    assert "function Test-NoLogonSession" in run and "SessionId -eq 0" in run
+    assert run.index("Test-NoLogonSession)") < run.index("exit 2")
+    # 서버가 멈춤 신호를 스스로 본다
+    assert '$env:SOLBOX_STOP_FILE = $stopFile' in run
+    assert run.index("$env:SOLBOX_STOP_FILE") < run.index('-m app >>')
+    # PID 파일 둘째 줄은 이 폴더 (옮길 때 복사된 옛 파일 가려내기)
+    assert 'Set-Content -Path $pidFile -Value @("$PID", $repo)' in run
     assert 'New-Object System.Threading.Mutex($false, $name)' in run and '"Global\\SolBox-run_server-"' in run
     assert "catch [System.UnauthorizedAccessException]" in run  # 관리자 반복의 뮤텍스도 "이미 돎"
     assert "exit 3" in run and "exit 4" in run
@@ -222,6 +230,11 @@ def test_server_control_stops_loop_and_children():
     assert "[int]$WaitSeconds = 180" in ctl  # 포트 관리자의 25초보다 길게 기다린다
     assert ". $runServer -PythonExe $PythonExe" in ctl
     assert "RunAs" not in ctl and "-Verb" not in ctl  # 관리자 권한으로 올리지 않는다
+    # 옮길 때 복사된 옛 PID 파일·다른 폴더 반복 (2026-12-17)
+    assert "function Test-OurLoopCommand" in ctl and "$lines[1].ToLowerInvariant() -ne $repo.ToLowerInvariant()" in ctl
+    assert "function Get-LoopsElsewhere" in ctl and "Get-LoopsElsewhere)" in ctl
+    # 강제로 못 끝내도 멈춤 신호로 끝나길 기다린다: 성공 여부는 포트가 닫혔는가
+    assert "if (Wait-Port $false) {" in ctl and "$denied" in ctl
 
 
 def test_autostart_points_out_startup_folder_items_without_deleting():

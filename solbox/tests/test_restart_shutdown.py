@@ -69,3 +69,41 @@ def test_real_server_stops_quickly_and_runs_lifespan_cleanup(monkeypatch, app):
     assert time.monotonic() - start < 3
     log_text = (app.state.settings.data_dir / "logs" / "app.log").read_text(encoding="utf-8")
     assert "서버 종료: 요청 처리를 마치고" in log_text
+
+
+# ---------- 멈춤 신호 파일 (2026-12-17: 부팅 때 시작 작업이 관리자 권한으로 띄운 서버도 일반 권한으로 끌 수 있게) ----------
+
+def test_stop_watch_needs_supervised_and_path(monkeypatch, tmp_path):
+    monkeypatch.delenv(update.STOP_FILE_ENV, raising=False)
+    monkeypatch.setenv(update.SUPERVISED_ENV, "1")
+    assert update.start_stop_watch() is False  # 경로가 없으면(직접 실행) 보지 않는다
+    monkeypatch.setenv(update.STOP_FILE_ENV, str(tmp_path / "stop"))
+    monkeypatch.delenv(update.SUPERVISED_ENV, raising=False)
+    assert update.start_stop_watch() is False  # run_server.ps1 이 띄운 서버만
+
+
+def test_stop_watch_shuts_server_down_when_signal_appears(monkeypatch, tmp_path):
+    stop = tmp_path / "run" / "stop"
+    stop.parent.mkdir()
+    server = _FakeServer()
+    monkeypatch.setattr(update, "_SERVER", None)
+    update.register_server(server)
+    exits = []
+    monkeypatch.setattr(update, "hard_exit", lambda: exits.append("hard"))
+    monkeypatch.setenv(update.SUPERVISED_ENV, "1")
+    monkeypatch.setenv(update.STOP_FILE_ENV, str(stop))
+    assert update.start_stop_watch(poll=0.05, hard_after=0.1) is True
+    time.sleep(0.3)
+    assert server.should_exit is False  # 신호가 없으면 그대로
+    stop.write_text("2026-12-17 15:00:00", encoding="ascii")
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not exits:
+        time.sleep(0.05)
+    assert server.should_exit is True
+    assert exits == ["hard"]  # 얌전한 종료가 시간 안에 안 끝나면 강제로 끝낸다
+    monkeypatch.setattr(update, "_SERVER", None)
+
+
+def test_entry_starts_stop_watch_after_registering_server():
+    text = (__import__("pathlib").Path(entry.__file__)).read_text(encoding="utf-8")
+    assert text.index("update.register_server(server)") < text.index("update.start_stop_watch()") < text.index("server.run()")
