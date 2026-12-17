@@ -1,5 +1,7 @@
 # AI-AGENTS — 솔박스
 
+> **언어 표준:** 새 앱·새 기능은 회사 표준 언어([`ARCHITECTURE.md`](ARCHITECTURE.md) 첫 줄)로만 만들어요. 다른 언어·프레임워크는 실장님 확인 뒤에 써요. 솔박스에 붙는 기능은 지금처럼 Python 이에요.
+
 AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고칠 때 따르는 원본 규칙이에요. 저장소에 앱이 솔박스 하나라서 이 파일이 저장소 전체의 원본이고, 루트 `CLAUDE.md`와 `solbox/CLAUDE.md`가 모두 이 파일을 불러와요. 규칙이 겹치면 `AI-AGENTS.md`가 `CLAUDE.md`보다 먼저예요.
 
 - 이 저장소에서 솔박스는 `solbox/` 폴더예요. 아래 경로와 명령은 모두 `solbox/` 기준이고, 명령은 `solbox/` 안에서 실행해요.
