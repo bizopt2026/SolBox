@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, seg %}
+{% block title %}목표 진척{% endblock %}
+{# 사업기획 › 목표 진척 ('27 목표, 2026-12-15): 지표마다 목표 대비 실적과 센 기록. 세는 법은 app/goals.py 한 곳.
+   초안 화면이에요: 기존 부품(요약 띠 .sumband, 진행 막대 .progress, 목록 표)만 썼고, 지표 카드·기대 진척 표시는 디자인팀 시안을 받아 바꿔요 #}
+{% block content %}
+{{ page_header("목표 진척", crumbs=[(ont.NAV_GROUP_LABELS["planning"], none), ("목표 진척", none)],
+               sub=(team ~ "의 " ~ data.year ~ "년 목표 대비 실적이에요. 매번 지금 기록으로 다시 세요.") if data else "연간 목표 대비 실적을 보는 곳이에요.") }}
+{{ seg(tabs, "해") }}
+{% if not data %}
+<p class="sumband-empty muted">아직 정해진 연간 목표가 없어요.</p>
+{% else %}
+{% if partial %}<p class="notice" role="status">내 팀이 볼 수 있는 영업기회·제안 건만 셌어요. 팀 전체 숫자는 관리자 화면에서 보여요.</p>{% endif %}
+{% macro shown(m, v) %}{% if m.money %}{{ money.format_amount(v) or "0원" }}{% else %}{{ v }}건{% endif %}{% endmacro %}
+<dl class="sumband" aria-label="{{ data.year }}년 목표 요약">
+  {% for m in data.metrics %}
+  <div>
+    <dt>{{ m.label }}</dt>
+    <dd class="num big">{{ shown(m, m.done) }} <small class="muted">/ {{ shown(m, m.target) }}</small></dd>
+    {% set pct = [m.percent, 100] | min %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비"><i style="width:{{ pct }}%"></i></div>
+    <small class="muted">{{ m.percent }}%{% if m.due.month != 12 or m.due.day != 31 %} · {{ m.due.month }}월 {{ m.due.day }}일까지{% endif %}{% if m.money %} · {{ m.count }}건{% endif %}</small>
+  </div>
+  {% endfor %}
+</dl>
+<p class="muted help">{{ data.year }}년이 {{ data.elapsed }}% 지났어요.</p>
+{% for m in data.metrics %}
+<section class="card" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
+  <header class="card-head"><h2 id="h-goal-{{ m.code }}">{{ m.label }} <span class="count">{{ m.count }}건</span></h2></header>
+  <p class="muted help">{{ m.rule }}</p>
+  {% if m.gaps %}
+  <div class="notice" role="status"><b>고쳐야 셀 수 있는 기록 {{ m.gaps | length }}건</b>
+    <ul class="fu-mini">{% for g in m.gaps %}<li><a href="{{ g.url }}">{{ g.name }}</a> <span class="muted">· {{ g.why }}</span></li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if m.rows %}
+  <div class="tablewrap"><table class="list-table">
+    <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("사업성 검토 완료일" if m.code == "proposal" else "박스 등록일") }}</th>{% if m.code in ("won", "joint") %}<th class="col-sec">수주 확정 금액</th><th class="col-sec">공동 수주</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in m.rows %}
+      <tr>
+        <td><a href="{{ r.url }}">{{ r.name }}</a>{% if r.customer %} <span class="muted">· {{ r.customer }}</span>{% endif %}</td>
+        <td class="col-sec num">{{ kdate(r.on) }}</td>
+        {% if m.code in ("won", "joint") %}<td class="col-sec num">{{ money.format_amount(r.amount) or "–" }}</td>
+        <td class="col-sec">{% if r.joint %}공동{% if r.joint_with %} · {{ r.joint_with }}{% endif %}{% else %}<span class="muted" aria-label="없음">–</span>{% endif %}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="muted">아직 센 기록이 없어요.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

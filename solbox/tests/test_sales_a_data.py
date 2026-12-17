@@ -119,7 +119,8 @@ def test_reason_codes_and_labels():
     assert ontology.close_reasons("hold") == {}
     assert ontology.OPPORTUNITY_CLOSED_STAGES == ("won", "lost")
     assert (ontology.OPPORTUNITY_QUIET_DAYS, ontology.CUSTOMER_QUIET_DAYS) == (30, 90)
-    assert ontology.OPPORTUNITY_TRACKED_FIELDS == ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason")
+    assert ontology.OPPORTUNITY_TRACKED_FIELDS == ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
+                                                "won_approved_on", "won_amount", "joint_win")  # '27 목표 수주 확정 칸 (2026-12-15)
     assert [ontology.prop("opportunity", k) for k in ("amount", "expected_close", "owner", "next_step", "next_step_due", "close_reason", "close_note")] == [
         "예상 금액", "예상 수주일", "담당", "다음 할 일", "다음 할 일 날짜", "사유", "사유 메모"]
     assert ontology.label("team") == "팀" and ontology.prop("user", "team") == "팀"

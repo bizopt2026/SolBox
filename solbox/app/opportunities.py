@@ -411,6 +411,49 @@ def progress_form(opp: Opportunity | None, default_owner_id: int | None = None) 
             "next_step_due": opp.next_step_due.isoformat() if opp.next_step_due else ""}
 
 
+# ---- '27 목표: 수주 확정 (품의 결재) ----
+# 수주 확정 = 수주 품의 결재 (2026-12-15 결정). 목표 집계는 app/goals.py 가 이 칸만 읽는다
+WIN_FIELDS = ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with")
+WIN_DATE_REQUIRED = FieldError("확정 금액이나 품의 근거를 적었으면 품의 결재일도 적어 주세요.", "won_approved_on")
+JOINT_CHECK_REQUIRED = FieldError("함께 수주한 곳을 적었으면 공동 수주에도 체크해 주세요.", "joint_win")
+WIN_REF_MAX = 200
+
+
+def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, joint_win: bool, joint_with: str) -> tuple[dict, str | None]:
+    """수주 확정 칸을 모델 값으로. 오류면 (지금까지 읽은 값, 오류 글). 결재일 없이 금액·근거만 적으면 집계에서 빠지므로 막는다."""
+    from app import money
+
+    values: dict = {"won_approval_ref": " ".join((won_approval_ref or "").split())[:WIN_REF_MAX],
+                    "joint_win": bool(joint_win), "joint_with": " ".join((joint_with or "").split())[:WIN_REF_MAX]}
+    values["won_approved_on"], problem = _parse_date(won_approved_on, "won_approved_on")
+    if problem:
+        return values, problem
+    try:
+        values["won_amount"] = money.parse_amount(won_amount)
+    except ValueError as e:
+        return values, FieldError(str(e), "won_amount")
+    if values["won_approved_on"] is None and (values["won_amount"] is not None or values["won_approval_ref"]):
+        return values, WIN_DATE_REQUIRED
+    if values["joint_with"] and not values["joint_win"]:
+        return values, JOINT_CHECK_REQUIRED
+    return values, None
+
+
+def win_form(opp: Opportunity | None) -> dict:
+    """폼에 채울 수주 확정 칸 글."""
+    from app import money
+
+    if opp is None:
+        return {"won_approved_on": "", "won_amount": "", "won_approval_ref": "", "joint_win": False, "joint_with": ""}
+    return {"won_approved_on": opp.won_approved_on.isoformat() if opp.won_approved_on else "", "won_amount": money.edit_text(opp.won_amount),
+            "won_approval_ref": opp.won_approval_ref or "", "joint_win": bool(opp.joint_win), "joint_with": opp.joint_with or ""}
+
+
+def win_missing(opp: Opportunity) -> bool:
+    """수주 단계인데 품의 결재일이 없다: '27 목표 수주 실적에 잡히지 않는다 (상세에서 알린다)."""
+    return opp.stage == "won" and opp.won_approved_on is None
+
+
 # ---- 영업 A 단계: 수주·실패 사유 ----
 
 REASON_REQUIRED = FieldError("사유를 골라 주세요.", "reason")
@@ -570,9 +613,11 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
     def shown(field: str, raw: str, at, old: bool = False) -> str:
         if not raw:
             return ""
-        if field == "amount":
+        if field in ("amount", "won_amount"):
             return money.format_amount(int(raw)) if raw.isdigit() else raw
-        if field in ("expected_close", "next_step_due"):
+        if field == "joint_win":
+            return {"True": "예", "False": "아니요"}.get(raw, raw)
+        if field in ("expected_close", "next_step_due", "won_approved_on"):
             from datetime import date
 
             try:

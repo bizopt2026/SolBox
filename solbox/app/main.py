@@ -655,7 +655,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router, goals as goals_router,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
@@ -681,6 +681,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(needs_router.router)  # 소스 › 고객니즈 (2026-11-27)
     app.include_router(strategies.router)
     app.include_router(initiatives.router)
+    app.include_router(goals_router.router)  # 사업기획 › 목표 진척 ('27 목표, 2026-12-15)
     app.include_router(workspace_files.router)
     app.include_router(cowork.router)
     app.include_router(alignment_router.router)

@@ -84,6 +84,7 @@ flowchart LR
 | `app/opportunities.py`, `opportunity_ai.py`, `pipeline_stats.py`, `money.py` | 영업기회·BM 조건, 영업기회 AI, 통계, 금액 |
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/proposals.py` | 제안 건 |
+| `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
@@ -135,6 +136,7 @@ flowchart LR
 | `dept_inbox/` | 본부 영업기회 엑셀 받는 폴더 기본값 (`dept_inbox_dir`) |
 | `models/` | 받아쓰기 모델 (백업하지 않음) |
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
+| `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 수주 품의 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
 | `config.toml` (`solbox/`) | 설정 (`secret_key`, 주소·포트, 인증서, `claude_cmd` …). 저장소에 올리지 않아요 |
 
 ## 6. 바깥과 닿는 곳
@@ -160,6 +162,7 @@ flowchart LR
 | 2026-12-16 | 로컬 MCP 없앰(`mcp_*.py`, `mcp_switch_logs` 모델, 관리 화면 스위치): 1번 그림, 3번 모듈(`card_lookup.py`), 4번 10, 5번 표, 6번 | #37 |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
+| 2026-12-15 | 3번 `goals.py`·`routers/goals.py`, 5번 새 칸 `opportunities.won_approved_on`·`won_amount`·`won_approval_ref`·`joint_win`·`joint_with`, `proposals.feasibility_done_on` (시작 때 `migrate` 가 옛 DB 에 더함) | #31 |
 | 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | #25 |
 | 2026-12-16 | 3번 `bids.doc_files`(공고서 확인하기 단추) | #34 |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |

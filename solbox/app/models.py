@@ -352,6 +352,12 @@ class Opportunity(Stamped, Base):
     next_step_due: Mapped[date | None] = mapped_column(Date, nullable=True, active_history=True)
     close_reason: Mapped[str] = mapped_column(String, default="", server_default="", active_history=True)  # 수주·실패 사유 코드 (ontology.close_reasons)
     close_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # '27 목표 (2026-12-15): 수주 확정 = 수주 품의 결재. 집계는 app/goals.py 한 곳. 배분 칸은 두지 않는다 (수주 전부가 재계실적)
+    won_approved_on: Mapped[date | None] = mapped_column(Date, nullable=True, active_history=True)  # 수주 품의 결재일 (이 날이 든 해에 센다)
+    won_amount: Mapped[int | None] = mapped_column(Integer, nullable=True, active_history=True)  # 수주 확정 금액 (원, 결재된 품의의 금액)
+    won_approval_ref: Mapped[str] = mapped_column(String, default="", server_default="")  # 품의 근거 (문서 이름·번호 메모)
+    joint_win: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", active_history=True)  # 공동 수주 표시
+    joint_with: Mapped[str] = mapped_column(String, default="", server_default="")  # 함께 수주한 곳 (부서·영업채널 이름)
 
     @property
     def business_type_codes(self) -> list[str]:
@@ -911,6 +917,7 @@ class Proposal(Stamped, Base):
     group_name: Mapped[str] = mapped_column(String, default="")  # 다수 고객 제안의 대상 그룹 이름 (예: 전국 지자체)
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 다수 고객 제안의 신규 사업 (BM)
     business_types: Mapped[str] = mapped_column(String, default="")  # 검토 사업방식 (0..3, 쉼표로 이은 코드). 만들 때 영업기회·BM 에서 가져오고 바꿀 수 있다. 베타 Y
+    feasibility_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 사업성 검토 완료일 ('27 목표 제안사업 기획 건수, app/goals.py)
 
     @property
     def business_type_codes(self) -> list[str]:

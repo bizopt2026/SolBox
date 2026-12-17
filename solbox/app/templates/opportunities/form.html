@@ -53,6 +53,20 @@
       {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
     </div>
   </section>
+  {% if opp %}<section class="card" id="win">
+    <h2>수주 확정 (품의 결재)</h2>
+    <input type="hidden" name="win" value="1">
+    <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", form.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 이 날짜가 있어야 '27 목표 수주 실적에 들어가요.") }}
+      {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", form.won_amount, error=error, help="품의에 적힌 금액이에요. 3.5억, 5천만 처럼 적어요.", placeholder="예: 3.5억") }}
+      {{ text_field(ont.prop("opportunity", "won_approval_ref"), "won_approval_ref", form.won_approval_ref, error=error, placeholder="예: 품의 번호", wide=true) }}
+      {% call(err) field_shell(ont.prop("opportunity", "joint_win"), "joint_win", help="다른 곳과 함께 수주했으면 체크해요. 금액은 나누지 않고 모두 실적에 넣어요.", error=error) %}
+      <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if form.joint_win %} checked{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-joint_win"{% else %} aria-describedby="h-joint_win"{% endif %}> 공동 수주예요</label>
+      {% endcall %}
+      {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
+    </div>
+  </section>{% endif %}
   <section class="card">
     <h2>연결</h2>
     <div class="fgrid">

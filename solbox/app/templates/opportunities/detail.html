@@ -34,6 +34,12 @@
     {% set contacts_cell %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
     {% set reason_cell %}{% if close_reason %}{{ close_reason }}{% if opp.close_note %} · {{ opp.close_note }}{% endif %}{% endif %}{% endset %}
     {{ props_card("기본 정보", [(ont.prop("opportunity", "customer"), cust_link), (ont.prop("opportunity", "contacts"), contacts_cell | trim), (ont.prop("opportunity", "bm"), bm_link), (ont.prop("opportunity", "business_types"), bt_badges(opp.business_type_codes) | trim), (ont.prop("opportunity", "project"), project_cell | trim)] + ([(ont.OPPORTUNITY_STAGES[opp.stage] ~ " " ~ ont.prop("opportunity", "close_reason"), reason_cell | trim)] if close_reason else []) + [(ont.prop("opportunity", "memo"), opp.memo)], "/opportunities/" ~ opp.id ~ "/edit") }}
+    {% if opp.stage == "won" or opp.won_approved_on %}{# '27 목표: 수주 확정 = 품의 결재. 결재일이 없으면 목표 진척에 잡히지 않는다 #}
+    {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
+    {% call props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on) if opp.won_approved_on else ""), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") %}
+    {% if not opp.won_approved_on %}<p class="notice" role="note">품의 결재일이 없어 '27 목표 수주 실적에 아직 들어가지 않아요. <a href="/opportunities/{{ opp.id }}/edit#win">품의 결재일 적기</a></p>{% endif %}
+    {% endcall %}
+    {% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% if open_fus %}
     <section class="card" aria-labelledby="h-ofu">
