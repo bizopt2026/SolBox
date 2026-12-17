@@ -10,7 +10,7 @@ from app.models import AIJob, AppSetting
 
 
 def git(cwd, *args):
-    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd, capture_output=True, text=True, check=True)
+    r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8", check=True)
     return r.stdout.strip()
 
 

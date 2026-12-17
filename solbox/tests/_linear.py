@@ -251,7 +251,8 @@ def run_group(group: str, *, leg_limit: float = LEG_LIMIT_S, root: Path | None =
     """한 묶음의 모든 모양을 자식 프로세스에서 재서 `{모양: {크기: 초}}` 를 돌려준다. 한 번이 `leg_limit` 초를 넘으면 자식을 죽이고 AssertionError."""
     root = Path(root) if root is not None else ROOT
     script = root / "tests" / "_linear.py"
-    proc = subprocess.Popen([sys.executable, str(script), group], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(root))
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # Windows 기본 인코딩(cp1252 등)으로는 한글 이름을 못 쓴다
+    proc = subprocess.Popen([sys.executable, str(script), group], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", cwd=str(root), env=env)
     lines: queue.Queue = queue.Queue()
     errors: list[str] = []
     def pump() -> None:
