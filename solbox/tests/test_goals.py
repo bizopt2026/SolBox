@@ -29,7 +29,7 @@ def _metric(data, code):
 def test_targets_and_team_name_match_decision():
     t = ontology.GOAL_TARGETS[2027]
     assert t["discovery"][0] == 20 and t["proposal"][0] == 8 and t["won"][0] == 4_000_000_000
-    assert ontology.GOAL_TEAM_NAME == "솔루션개발팀"
+    assert ontology.GOAL_TEAM_NAME == "사업개발팀"
     assert set(ontology.GOAL_METRIC_RULES) == set(ontology.GOAL_METRICS)
 
 
@@ -88,7 +88,7 @@ def test_goal_screen_shows_numbers_and_rules(user_client, db):
     page = user_client.get("/goals?year=2027")
     assert page.status_code == 200
     html = page.text
-    assert "솔루션개발팀" in html and "목표 진척" in html
+    assert "사업개발팀" in html and "목표 진척" in html
     for label in ontology.GOAL_METRICS.values():
         assert label in html
     assert "가 건" in html and 'role="progressbar"' in html
