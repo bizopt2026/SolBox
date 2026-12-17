@@ -42,6 +42,7 @@ Register-ScheduledTask -TaskName 'OldThings' -Action (New-ScheduledTaskAction -E
 $su = [Environment]::GetFolderPath('Startup'); New-Item -ItemType Directory -Force $su | Out-Null
 Set-Content (Join-Path $su 'oldsolbox.cmd') "powershell -File `"$oldRun`"" -Encoding ASCII
 Set-Content (Join-Path $su 'other.cmd') "echo hello" -Encoding ASCII
+New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Force -ErrorAction SilentlyContinue | Out-Null
 Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'OldSolBox' -Value "powershell -WindowStyle Hidden -File `"$oldRun`""
 # 포트 관리자: json(UTF-8, \\ 이스케이프), ini(ANSI·한글 주석, / 표기), vbs(코드: 목록만)
 New-Item -ItemType Directory -Force 'C:\Apps\Port_Mgmt\conf' | Out-Null
