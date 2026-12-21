@@ -25,7 +25,8 @@ def _opportunity_rows(db: Session) -> list[dict]:
                 continue
             rows.append({"source": "opportunity", "target_type": "opportunity", "target": o, "title": o.name, "url": f"/opportunities/{o.id}",
                          "text": _opp_text(s), "evidence": s.get("evidence", ""), "verified": bool(s.get("verified")), "when": ins.created_at,
-                         "apply": f"/opportunities/{o.id}/ai/{ins.id}/{s['id']}/apply", "dismiss": f"/opportunities/{o.id}/ai/{ins.id}/{s['id']}/dismiss"})
+                         "apply": f"/opportunities/{o.id}/ai/{ins.id}/{s['id']}/apply", "dismiss": f"/opportunities/{o.id}/ai/{ins.id}/{s['id']}/dismiss",
+                         "pick": f"o:{o.id}:{ins.id}:{s['id']}"})
     return rows
 
 
@@ -66,6 +67,7 @@ def _cowork_rows(db: Session) -> list[dict]:
                          "verified": bool(s.get("verified")), "when": m.created_at,
                          "apply": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/" + ("search" if s.get("kind") == cowork.WEB_KIND else "apply"),
                          "web": s.get("kind") == cowork.WEB_KIND,
+                         "pick": None if s.get("kind") in (cowork.WEB_KIND, cowork.REGISTER_KIND) else f"c:{t.id}:{m.id}:{s['id']}",
                          "dismiss": f"/cowork/threads/{t.id}/messages/{m.id}/suggestions/{s['id']}/dismiss"})
     return rows
 
@@ -82,7 +84,8 @@ def _contact_rows(db: Session) -> list[dict]:
                      "title": f"{company.name if company else ''} · {c.name}", "url": f"/contacts/{c.id}", "text": cs.text(s),
                      "evidence": "", "verified": True, "when": s.created_at, "person": s.field == "person",
                      "apply": f"/contacts/suggestions/{s.id}/apply", "dismiss": f"/contacts/suggestions/{s.id}/dismiss",
-                     "new": f"/contacts/suggestions/{s.id}/new"})
+                     "new": f"/contacts/suggestions/{s.id}/new",
+                     "pick": None if s.field == "person" else f"p:{s.id}"})
     return rows
 
 
@@ -91,6 +94,20 @@ def pending(db: Session) -> list[dict]:
     rows = _opportunity_rows(db) + _cowork_rows(db) + _contact_rows(db)
     rows.sort(key=lambda r: r["when"], reverse=True)
     return rows
+
+
+# 종류별 묶음 (클릭 줄이기 2026-12-21, 디자인팀 시안 AI 제안함 A안): 화면은 이 순서로 묶어 보이고, 줄마다 체크해 "고른 n건 반영" 한 번에 반영한다
+GROUPS = (("opportunity", "영업기회 분석"), ("cowork", "AI 대화"), ("contact", "담당자 정보"))
+
+
+def grouped(rows: list[dict]) -> list[tuple[str, str, list[dict]]]:
+    """(출처 코드, 묶음 이름, 줄) 목록. 빈 묶음은 뺀다. 묶음 안은 `pending` 의 순서(최근 것이 위) 그대로."""
+    return [(code, name, [r for r in rows if r["source"] == code]) for code, name in GROUPS if any(r["source"] == code for r in rows)]
+
+
+def checked_by_default(row: dict) -> bool:
+    """처음부터 체크해 둘 줄 = 확신이 높은 제안: 근거를 원문에서 찾았고(verified) 한 번에 반영할 수 있는 것. 웹 질문·등록·같은 이름 새 명함은 체크 칸이 없다."""
+    return bool(row.get("pick")) and bool(row.get("verified"))
 
 
 def pending_count(db: Session) -> int:

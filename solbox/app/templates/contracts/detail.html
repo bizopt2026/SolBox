@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import detail_head, meta_card, pill, rev_fields, none_dash %}
+{% from "_related.html" import related_card %}
+{% block title %}{{ contract.name }}{% endblock %}
+{# 계약 기록 상세 (2026-12-21, BD팀 설계 초안): 기본 정보 → 회신 대기·알림 날짜 → 계약서 판(최신 판 먼저, 판마다 검토 의견) → 요청 자료 → 첨부 → 검토 이력·상태 이력.
+   작은 폼은 모두 이 기록의 고침 표시를 쓴다 (다른 곳에서 바뀌었으면 저장하지 않고 409). #}
+{% block content %}
+{% set c = contract %}
+{% set cid = c.id %}
+{% set st %}{{ pill("contract_status", c.status) }}{% endset %}
+{% set sub = [counterparty.name if counterparty else none, ont.CONTRACT_KINDS.get(c.kind) if c.kind else none] | select | join(" · ") %}
+{{ detail_head(c.name, "/contracts", c, can_delete, crumbs=ui.crumbs("contract", c.name), sub=sub or none, status=st) }}
+{% macro need(v) %}{% if v %}{{ v }}{% else %}<span class="muted">확인 필요</span>{% endif %}{% endmacro %}
+{% macro conflict_of(which) %}{{ form.conflict if form.which == which else none }}{% endmacro %}
+<div class="dgrid">
+  <div class="dmain">
+    <section class="card" aria-labelledby="c-basic">
+      <div class="card-head"><h2 id="c-basic">기본 정보</h2><a class="small" href="/contracts/{{ cid }}/edit">수정</a></div>
+      <dl class="props">
+        <dt>{{ ont.prop("contract", "party") }}</dt><dd>{% if c.customer %}<a href="/customers/{{ c.customer_id }}">{{ c.customer.name }}</a> <span class="muted">(고객)</span>{% elif c.partner %}<a href="/partners/{{ c.partner_id }}">{{ c.partner.name }}</a> <span class="muted">(파트너)</span>{% else %}<span class="muted">없음</span>{% endif %}</dd>
+        {% if parties %}<dt>{{ ont.prop("contract", "extra_parties") }}</dt><dd>{% for p in parties %}<a href="/{{ 'customers' if p.kind == 'customer' else 'partners' }}/{{ p.ref }}">{{ p.name or "(지워진 기록)" }}</a>{% if p.role %} <span class="muted">· {{ p.role }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
+        <dt>{{ ont.prop("contract", "kind") }}</dt><dd>{{ need(ont.CONTRACT_KINDS.get(c.kind)) }}</dd>
+        <dt>{{ ont.prop("contract", "our_role") }}</dt><dd>{{ need(ont.CONTRACT_ROLES.get(c.our_role)) }}</dd>
+        <dt>기간</dt><dd>{{ need(kdate(c.start_on) if c.start_on else "") }} ~ {{ need(kdate(c.end_on) if c.end_on else "") }}</dd>
+        <dt>{{ ont.prop("contract", "amount") }}</dt><dd>{{ need(amount) }}</dd>
+        <dt>{{ ont.prop("contract", "auto_renew") }}</dt><dd>{{ need({true: "자동 갱신", false: "자동 갱신 아님"}.get(c.auto_renew)) }}{% if c.notice_days is not none %} · 해지 통지 {{ c.notice_days }}일 전{% endif %}</dd>
+        {% if c.termination_note %}<dt>{{ ont.prop("contract", "termination_note") }}</dt><dd>{{ c.termination_note }}</dd>{% endif %}
+        <dt>{{ ont.prop("contract", "owner") }}</dt><dd>{{ need(user_names.get(c.owner_user_id)) }}{% if c.reviewers %} · 검토 {{ c.reviewers }}{% endif %}</dd>
+        {% if c.parent %}<dt>{{ ont.prop("contract", "parent") }}</dt><dd><a href="/contracts/{{ c.parent_id }}">{{ c.parent.name }}</a></dd>{% endif %}
+        {% if children %}<dt>변경 계약</dt><dd>{% for x in children %}<a href="/contracts/{{ x.id }}">{{ x.name }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
+        {% if c.memo %}<dt>{{ ont.prop("contract", "memo") }}</dt><dd>{{ c.memo }}</dd>{% endif %}
+        <dt>{{ ont.prop("contract", "storage_note") }}</dt><dd>{% if c.storage_note %}{{ c.storage_note }}{% else %}<span class="muted">보안팀 검토 뒤 정해요</span>{% endif %}</dd>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="c-wait">
+      <div class="card-head"><h2 id="c-wait">회신 대기·알림 날짜</h2></div>
+      {% if c.waiting_since %}<p><b>{{ c.waiting_to or "상대방" }}</b>에게 {{ kdate(c.waiting_since) }} 보냄{% if c.waiting_what %} · {{ c.waiting_what }}{% endif %} <span class="badge {{ 'tone-warn' if waiting and waiting > 7 else 'tone-slate' }}">{{ waiting }}일째 기다림</span></p>{% else %}<p class="muted">기다리는 회신이 없어요. 보냈으면 "수정"에서 보낸 날을 적어 주세요.</p>{% endif %}
+      {% if alerts %}<ul class="plain">{% for a in alerts %}<li>{{ a.label }}: <b>{{ kdate(a.day) }}</b>{% if a.past %} <span class="badge tone-bad">지남</span>{% endif %}</li>{% endfor %}</ul>
+      <p class="muted small">알림 날짜는 기간·해지 조건에서 계산해 보여 주기만 해요.</p>{% else %}<p class="muted small">종료일을 적으면 해지 통지 기한·만료 {{ 30 }}일 전 날짜를 계산해 보여 줘요.</p>{% endif %}
+    </section>
+
+    <section class="card" id="versions" aria-labelledby="c-versions">
+      <div class="card-head"><h2 id="c-versions">{{ ont.prop("contract", "versions") }} <span class="count muted">{{ versions | length }}</span></h2><span class="muted small">최신 판이 먼저</span></div>
+      {% for v in versions %}
+      {% set which = "reviews-" ~ v.id %}
+      <details class="contract-version" id="v-{{ v.id }}"{% if loop.first or form.which == which %} open{% endif %}>
+        <summary><b>{{ v.name }}</b> <span class="muted">· 받은 날 {% set rd = iso_day(v.received_on) %}{{ kdate(rd) if rd else "확인 필요" }}{% if v.clauses %} · {{ v.clauses }}개조{% endif %} · 별첨 {{ "받음" if v.annex_received else "못 받음" }} · {{ review_summary(v.reviews or []) }}</span></summary>
+        <form method="post" action="/contracts/{{ cid }}/versions/{{ v.id }}/reviews">
+          {{ rev_fields(c, conflict_of(which), "/contracts/" ~ cid) }}
+          <div class="tablewrap"><table class="plan-table review-table">
+            <thead><tr><th>조항</th><th>요약</th><th>등급</th><th>우리 요구</th></tr></thead>
+            <tbody id="rv-rows-{{ v.id }}">
+            {% for r in v.reviews or [] %}
+              <tr><td><input type="hidden" name="rv_id" value="{{ r.id }}"><input name="rv_clause" value="{{ r.clause }}" aria-label="조항" class="narrow"></td>
+                <td><input name="rv_summary" value="{{ r.summary }}" aria-label="요약"></td>
+                <td><select name="rv_grade" aria-label="등급"><option value="">-</option>{% for code, text in ont.CONTRACT_GRADES.items() %}<option value="{{ code }}"{{ " selected" if r.grade == code }}>{{ text }}</option>{% endfor %}</select></td>
+                <td><input name="rv_ask" value="{{ r.ask }}" aria-label="우리 요구"></td></tr>
+            {% endfor %}
+              <tr><td><input type="hidden" name="rv_id" value=""><input name="rv_clause" placeholder="예: 33.4조" aria-label="새 조항" class="narrow"></td>
+                <td><input name="rv_summary" placeholder="위험 요약" aria-label="새 요약"></td>
+                <td><select name="rv_grade" aria-label="새 등급"><option value="">-</option>{% for code, text in ont.CONTRACT_GRADES.items() %}<option value="{{ code }}">{{ text }}</option>{% endfor %}</select></td>
+                <td><input name="rv_ask" aria-label="새 우리 요구"></td></tr>
+            </tbody>
+          </table></div>
+          <p class="help">칸을 모두 비운 줄은 지워져요. 저장하면 검토 이력에 날짜·검토자·한 줄 요약이 남아요.</p>
+          <div class="row"><button type="submit" class="primary small">검토 의견 저장</button><button type="button" class="small" data-add-row="rv-rows-{{ v.id }}">+ 줄 더하기</button></div>
+        </form>
+      </details>
+      {% else %}<p class="muted">아직 계약서 판이 없어요. 받은 계약서 판을 아래에 더하면 판마다 검토 의견을 적을 수 있어요.</p>{% endfor %}
+      {% set vf = form["values"] if form.which == "version" else {} %}
+      <form method="post" action="/contracts/{{ cid }}/versions" class="row version-add">
+        {{ rev_fields(c, conflict_of("version"), "/contracts/" ~ cid) }}
+        {% if form.which == "version" and form.error %}<p class="error" role="alert">{{ form.error }}</p>{% endif %}
+        <label>판 이름 <input name="v_name" value="{{ vf.v_name }}" placeholder="예: 26.10.22안" required></label>
+        <label>받은 날 <input type="date" name="v_received_on" value="{{ vf.v_received_on }}"></label>
+        <label>조항 수 <input name="v_clauses" value="{{ vf.v_clauses }}" inputmode="numeric" class="narrow"></label>
+        <label class="check"><input type="checkbox" name="v_annex" value="1"{% if vf.v_annex %} checked{% endif %}> 별첨 받음</label>
+        <button type="submit" class="small">+ 판 더하기</button>
+      </form>
+    </section>
+
+    <section class="card" id="requests" aria-labelledby="c-req">
+      <div class="card-head"><h2 id="c-req">{{ ont.prop("contract", "requests") }}</h2>{% set got = (c.requests or []) | selectattr("received") | list | length %}<span class="muted small">{{ got }} / {{ (c.requests or []) | length }} 받음</span></div>
+      <form method="post" action="/contracts/{{ cid }}/requests">
+        {{ rev_fields(c, conflict_of("rq"), "/contracts/" ~ cid) }}
+        <ul class="plain stack" id="rq-rows">
+        {% for r in c.requests or [] %}<li class="row"><input type="hidden" name="rq_id" value="{{ r.id }}"><label class="check"><input type="checkbox" name="rq_received" value="{{ loop.index0 }}"{% if r.received %} checked{% endif %}><span class="sr-only">받음</span></label> <input name="rq_item" value="{{ r.item }}" aria-label="요청 자료"></li>{% endfor %}
+          <li class="row"><input type="hidden" name="rq_id" value=""><label class="check"><input type="checkbox" name="rq_received" value="{{ (c.requests or []) | length }}"><span class="sr-only">받음</span></label> <input name="rq_item" placeholder="+ 요청한 자료 (예: 별첨 1~5)" aria-label="새 요청 자료"></li>
+        </ul>
+        <div class="row"><button type="submit" class="small">요청 자료 저장</button></div>
+      </form>
+    </section>
+
+    <section class="card" id="attachments" aria-labelledby="c-att">
+      <div class="card-head"><h2 id="c-att">{{ ont.prop("contract", "attachments") }}</h2><span class="muted small">링크·위치만 적어요 (파일 보관은 보안팀 검토 뒤)</span></div>
+      <form method="post" action="/contracts/{{ cid }}/attachments">
+        {{ rev_fields(c, conflict_of("at"), "/contracts/" ~ cid) }}
+        <ul class="plain stack">
+        {% for a in c.attachments or [] %}<li class="row"><input type="hidden" name="at_id" value="{{ a.id }}"><input name="at_label" value="{{ a.label }}" aria-label="이름" placeholder="이름"> <input name="at_url" value="{{ a.url }}" aria-label="링크" placeholder="https://…"> <input name="at_note" value="{{ a.note }}" aria-label="메모" placeholder="위치·메모">{% if a.url %} <a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">열기</a>{% endif %}</li>{% endfor %}
+          <li class="row"><input type="hidden" name="at_id" value=""><input name="at_label" aria-label="새 이름" placeholder="+ 이름 (예: 계약서 26.10.22안)"> <input name="at_url" aria-label="새 링크" placeholder="https://…"> <input name="at_note" aria-label="새 메모" placeholder="위치·메모"></li>
+        </ul>
+        <div class="row"><button type="submit" class="small">첨부 저장</button></div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="c-log">
+      <div class="card-head"><h2 id="c-log">{{ ont.prop("contract", "review_log") }}·상태 이력</h2></div>
+      {% if c.review_log %}<h3 class="small">{{ ont.prop("contract", "review_log") }}</h3><ul class="plain">{% for l in c.review_log | reverse %}<li><span class="muted">{{ l.at[:10] }}</span> {{ user_names.get(l.by, "") }} · {{ l.version_name }} · {{ l.summary }}</li>{% endfor %}</ul>{% endif %}
+      {% if c.status_log %}<h3 class="small">상태 이력</h3><ul class="plain">{% for l in c.status_log | reverse %}<li><span class="muted">{{ l.at[:10] }}</span> {{ user_names.get(l.by, "") }} · {% if l["from"] %}{{ ont.CONTRACT_STATUSES.get(l["from"], l["from"]) }} → {% endif %}{{ ont.CONTRACT_STATUSES.get(l.to, l.to) }}</li>{% endfor %}</ul>{% endif %}
+      {% if not c.review_log and not c.status_log %}<p class="muted">아직 이력이 없어요.</p>{% endif %}
+    </section>
+  </div>
+  <aside class="daside" aria-label="연결과 기록 정보">
+    {{ related_card(related, hide_empty=true) }}
+    {{ meta_card(meta) }}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, check_picker %}
+{% block title %}{{ ont.label("contract") }} {{ "수정" if contract else "만들기" }}{% endblock %}
+{# 계약 기록 만들기·고치기 (2026-12-21, BD팀 설계 초안의 칸). 판·검토 의견·요청 자료·첨부는 상세 화면의 작은 폼에서 #}
+{% block content %}
+{% set label = ont.label("contract") %}
+{{ page_header(label ~ " " ~ ("수정" if contract else "만들기"), crumbs=ui.crumbs("contract", contract.name if contract else none, ("/contracts/" ~ contract.id) if contract else none, "수정" if contract else "만들기"), sub=(contract.name if contract else ont.TYPES["contract"].description)) }}
+{{ form_error(error) }}
+<form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page">
+  {% if contract %}{{ rev_fields(contract, conflict, "/contracts/" ~ contract.id) }}{% else %}{{ form_token() }}{% endif %}
+  <section class="card">
+    <h2>기본</h2>
+    <div class="fgrid">
+      {{ text_field(ont.prop("contract", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나 ESL 파트너 계약") }}
+      {{ select_field(ont.prop("contract", "party"), "party", party_choices, form.party, required=true, error=error, help="계약 상대 회사 한 곳 (3자 계약의 다른 당사자는 아래 \"추가 당사자\")") }}
+      {% set kopts = [("", "선택 안 함")] + (ont.CONTRACT_KINDS.items() | list) %}
+      {{ select_field(ont.prop("contract", "kind"), "kind", kopts, form.kind, error=error) }}
+      {{ select_field(ont.prop("contract", "our_role"), "our_role", [("", "선택 안 함")] + (ont.CONTRACT_ROLES.items() | list), form.our_role, error=error) }}
+      {{ select_field(ont.prop("contract", "status"), "status", ont.CONTRACT_STATUSES.items() | list, form.status, required=true, error=error, help="바꾸면 상태 이력에 날짜가 남아요.") }}
+      {{ select_field(ont.prop("contract", "owner"), "owner_user_id", owner_choices, form.owner_user_id) }}
+      {{ text_field(ont.prop("contract", "reviewers"), "reviewers", form.reviewers, placeholder="법무·기술 검토자") }}
+    </div>
+  </section>
+  <section class="card">
+    <h2>기간·금액·조건</h2>
+    <p class="help">모르는 칸은 비워 두면 화면에 "확인 필요"로 보여요.</p>
+    <div class="fgrid">
+      {{ text_field(ont.prop("contract", "start_on"), "start_on", form.start_on, type="date", error=error) }}
+      {{ text_field(ont.prop("contract", "end_on"), "end_on", form.end_on, type="date", error=error) }}
+      {{ text_field(ont.prop("contract", "amount"), "amount", form.amount, error=error, placeholder="예: 3.5억, 5천만", help="총액. 총액이 없는 계약은 아래 \"단가형\"") }}
+      {{ text_field(ont.prop("contract", "currency"), "currency", form.currency) }}
+      {{ select_field(ont.prop("contract", "vat_included"), "vat_included", [("", "확인 필요"), ("yes", "부가세 포함"), ("no", "부가세 별도")], form.vat_included) }}
+      <div class="fld"><label class="check"><input type="checkbox" name="unit_price" value="1"{% if form.unit_price %} checked{% endif %}> {{ ont.prop("contract", "unit_price") }} (총액 없이 단가로 정하는 계약)</label></div>
+      {{ select_field(ont.prop("contract", "auto_renew"), "auto_renew", [("", "확인 필요"), ("yes", "자동 갱신"), ("no", "자동 갱신 아님")], form.auto_renew) }}
+      {{ text_field(ont.prop("contract", "notice_days"), "notice_days", form.notice_days, error=error, placeholder="예: 90", help="종료일 며칠 전까지 알려야 해지되는지 (일)") }}
+      {{ text_field(ont.prop("contract", "termination_note"), "termination_note", form.termination_note, rows=2, placeholder="예: 33.4조 상대방 90일 임의해지, 18.6조 해지 시 S/W 사용권 종료") }}
+    </div>
+  </section>
+  <section class="card">
+    <h2>회신 대기</h2>
+    <div class="fgrid">
+      {{ text_field(ont.prop("contract", "waiting_to"), "waiting_to", form.waiting_to, placeholder="누구에게") }}
+      {{ text_field(ont.prop("contract", "waiting_since"), "waiting_since", form.waiting_since, type="date", error=error, help="보낸 날만 넣으면 대기 일수는 화면이 세요") }}
+      {{ text_field(ont.prop("contract", "waiting_what"), "waiting_what", form.waiting_what, rows=2, placeholder="무엇을 보냈는지") }}
+    </div>
+  </section>
+  <section class="card">
+    <h2>연결</h2>
+    {{ check_picker("opportunity_ids", ont.label("opportunity"), opportunity_options, form.opportunity_ids) }}
+    {{ check_picker("project_ids", ont.label("project"), project_options, form.project_ids) }}
+    <div class="fgrid">{{ select_field(ont.prop("contract", "parent"), "parent_id", parent_choices, form.parent_id, error=error, help="서명 뒤 변경 계약이면 원 계약을 골라요 (서명 전 판이 바뀌면 상세 화면의 \"계약서 판\"에 한 줄 더해요).") }}</div>
+    <fieldset class="stack">
+      <legend>{{ ont.prop("contract", "extra_parties") }} <span class="muted">(3자 계약일 때만)</span></legend>
+      <div id="xp-rows" class="stack">
+      {% for p in form.parties %}
+        {% set pv = p.value if p.value is defined else (p.kind ~ ":" ~ p.ref) %}
+        <div class="row xp-row"><select name="xp_party" aria-label="추가 당사자">{% for value, text in party_choices %}<option value="{{ value }}"{{ " selected" if value == pv }}>{{ text }}</option>{% endfor %}</select> <input name="xp_role" value="{{ p.role }}" placeholder="역할 (예: 보증인)" aria-label="역할"></div>
+      {% endfor %}
+        <div class="row xp-row"><select name="xp_party" aria-label="추가 당사자">{% for value, text in party_choices %}<option value="{{ value }}">{{ text }}</option>{% endfor %}</select> <input name="xp_role" placeholder="역할 (예: 보증인)" aria-label="역할"></div>
+      </div>
+      <p class="help">고르지 않은 줄은 저장하지 않아요. 더 필요하면 저장한 뒤 다시 고치기에서 한 줄씩 더해요.</p>
+    </fieldset>
+  </section>
+  <section class="card">
+    <h2>메모·보관</h2>
+    <div class="fgrid">
+      {{ text_field(ont.prop("contract", "memo"), "memo", form.memo, rows=3) }}
+      {{ text_field(ont.prop("contract", "storage_note"), "storage_note", form.storage_note, rows=2, help="열람 권한·비밀유지 표시·보관 기한은 보안팀 검토 뒤 정해요. 지금은 메모 자리만 있어요.") }}
+    </div>
+  </section>
+  {{ save_bar("/contracts/" ~ contract.id if contract else "/contracts") }}
+</form>
+{% endblock %}

@@ -229,7 +229,6 @@ def apply_suggestion(
 ):
     """제안 반영: AI가 읽은 뒤(`basis_rev`) 또는 화면을 연 뒤(`_rev`) 기록이 바뀌었으면 반영하지 않고 알린다. 이력에 "AI 제안"과 근거를 남긴다."""
     t, obj, m, s = _decide(db, thread_id, message_id, sid)
-    code = t.target_type
     url = back_target(back, _thread_url(t))  # AI 제안함에서 눌렀으면 제안함으로
     if s.get("kind") == cowork.WEB_KIND:  # 웹 질문은 기록에 반영하지 않는다 ([찾아보기] 로 웹 조사)
         db.rollback()
@@ -239,23 +238,30 @@ def apply_suggestion(
         return notices.redirect(url, "cowork_decided")
     if s.get("kind") == cowork.REGISTER_KIND:
         return _register(db, mirror, t, obj, m, s, user)
+    return notices.redirect(url, apply_one(db, mirror, t, obj, m, s, user, rev))
+
+
+def apply_one(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessage, s: dict, user: User, rev: Rev | None = None) -> str:
+    """기록을 고치는 제안 하나를 반영하고 알림 코드를 돌려준다 (반영이면 커밋, 아니면 되돌린다). 제안 하나 [반영]과
+    AI 제안함의 "고른 n건 반영"(클릭 줄이기 2026-12-21, `routers/ai_inbox.py`)이 함께 쓴다. 등록(`register`)·웹 질문은 여기서 다루지 않는다."""
+    code = t.target_type
     if not cowork.has_rev(obj):  # 고칠 칸이 없는 대상 (리서치 항목): 등록 말고는 반영할 것이 없다
         db.rollback()
-        return notices.redirect(url, "cowork_not_applicable")
-    if s.get("basis_rev") and s["basis_rev"] != guards.rev_of(obj) or guards.check_rev(obj, rev):
+        return "cowork_not_applicable"
+    if s.get("basis_rev") and s["basis_rev"] != guards.rev_of(obj) or (rev is not None and guards.check_rev(obj, rev)):
         db.rollback()
-        return notices.redirect(url, "cowork_stale")
+        return "cowork_stale"
     old_rev = guards.rev_of(obj)  # 위 검사를 통과했으니 AI가 읽은 기록 그대로 (같은 답의 나머지 제안을 이어서 반영하게 새 표시를 찍는다)
     db.info["change_source"], db.info["change_evidence"] = "ai", s.get("evidence", "")
     try:
         cowork.apply(db, obj, s, user=user)
     except cowork.MemoFull:
         db.rollback()
-        return notices.redirect(url, "cowork_memo_full")
+        return "cowork_memo_full"
     except cowork.SuggestionError:
         db.rollback()
-        return notices.redirect(url, "cowork_not_applicable")
-    cowork.decide(m, sid, "applied", user)
+        return "cowork_not_applicable"
+    cowork.decide(m, s["id"], "applied", user)
     try:
         db.flush()  # 고친 기록의 updated_at 이 찍힌다
         db.refresh(obj)
@@ -269,7 +275,7 @@ def apply_suggestion(
         mirror.sync(obj)
     if code == "opportunity":
         resync_objects(db, mirror, [obj.customer, obj.bm])
-    return notices.redirect(url, "cowork_applied")
+    return "cowork_applied"
 
 
 def _register(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessage, s: dict, user: User):

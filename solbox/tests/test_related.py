@@ -121,6 +121,10 @@ EXPECT = {
     "R56": [("d_hvac", "R56", ["s_hvac"]), ("s_hvac", "R56", ["d_hvac"])],
     "R57": [("a_kick", "R57", ["d_hvac"]), ("d_hvac", "R57", ["a_kick"])],
     "R58": [("d_hvac", "R58", ["c_hanbit"]), ("c_hanbit", "R58", ["d_hvac"])],
+    "R59": [("k_daesung", "R59", ["c_daesung"]), ("c_daesung", "R59", ["k_daesung"])],
+    "R60": [("k_sense", "R60", ["p_sense"]), ("p_sense", "R60", ["k_sense"])],
+    "R61": [("o_daesung", "R61", ["k_daesung"]), ("k_daesung", "R61", ["o_daesung"])],
+    "R62": [("pr_daesung", "R62", ["k_daesung"]), ("k_daesung", "R62", ["pr_daesung"])],
 }
 
 

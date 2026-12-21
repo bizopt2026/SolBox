@@ -95,6 +95,12 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_exists": ("ok", "이미 업셀링 후보예요. AI 추천은 초안에서 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했어요."),
+    "won_converted": ("ok", "수주로 바꾸고 프로젝트를 만들었어요."),
+    "contract_version_added": ("ok", "계약서 판을 더했어요. 검토 의견을 적어 주세요."),
+    "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
+    "contract_version_gone": ("warn", "그 계약서 판을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
+    "ai_bulk_none": ("warn", "반영할 제안을 골라 주세요."),
+    "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸어요."),
     "intake_analyzing": ("ok", "정리를 시작했어요."),
@@ -247,10 +253,31 @@ def _dept_import_notice(value: str) -> Notice | None:
     return None
 
 
+def _bulk_notice(value: str) -> Notice | None:
+    """`<반영 수>.<건너뛴 수>` → "고른 제안 3건을 반영했어요. 1건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요." (AI 제안함 "고른 n건 반영", 클릭 줄이기 2026-12-21)"""
+    parts = value.split(".")
+    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
+        return None
+    done, skipped = int(parts[0]), int(parts[1])
+    text = f"고른 제안 {done}건을 반영했어요." if done else "반영한 제안이 없어요."
+    if skipped:
+        text += f" {skipped}건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요."
+    return Notice("warn" if skipped else "ok", text)
+
+
+def _memo_batch_notice(value: str) -> Notice | None:
+    """`<만든 수>` → "메모 3건을 활동 기록으로 남겼어요." (메모함 여러 건 기록, 클릭 줄이기 2026-12-21)"""
+    if not (value.isascii() and value.isdecimal()) or len(value) > 4:
+        return None
+    return Notice("ok", f"메모 {int(value)}건을 활동 기록으로 남겼어요.")
+
+
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "dept_import": _dept_import_notice,
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,
+    "ai_bulk": _bulk_notice,
+    "memo_batch": _memo_batch_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14

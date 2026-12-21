@@ -7,7 +7,7 @@
 솔박스는 회사 PC 한 대(Windows)에서 도는 파이썬 웹 서버(FastAPI)예요. 직원은 사내망에서 브라우저로 접속하고, 데이터는 그 PC 의 SQLite 파일과 `data_dir` 폴더에 있어요. AI 는 같은 PC 에 설치한 Claude CLI 를 불러서 써요. 회사 PC 는 저장소 `main` 을 pull 만 해서 새 판을 받아요.
 
 - 무엇을 하는 앱인지는 [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md), 화면 값은 [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), 작업 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md)에 있어요.
-- 업무 대상과 관계(R1~R58)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
+- 업무 대상과 관계(R1~R63)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
 
 ## 1. 한눈에 보기
 
@@ -75,7 +75,7 @@ flowchart LR
 | `app/templates/` | 화면 틀 (매크로 `_macros.html`, 연결 카드 `_related.html`, 셸 `base.html`) |
 | `app/static/` | `app.css` 하나·`app.js`·`htmx.min.js`, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 글과 함께. 바깥 주소·CDN 을 부르지 않아요 |
 | `app/ui.py`, `notices.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 전체 검색, 캐시·압축 |
-| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R58 의 단일 정의 |
+| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R63 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
 | `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`), 팀, 로그인·비밀번호 |
@@ -90,8 +90,10 @@ flowchart LR
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
-| `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 |
+| `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
+| `app/contracts.py`, `routers/contracts.py` | 계약 기록: 상대방(고객·파트너 하나)·폼 검사·상태 이력·계약서 판과 판마다 검토 의견·요청 자료·첨부(주소 글)·회신 대기 일수·알림 날짜(해지 통지 기한·만료 30일 전)·수주 영업기회에서 채운 초안 (2026-12-21) |
+| `app/memo_batch.py` | 메모함 여러 건 기록: 메모마다 활동 기록 초안(고객·종류·날짜, 규칙으로)과 한 번에 남기기 (클릭 줄이기 2026-12-21) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
@@ -130,7 +132,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 60개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos` …), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
+| `app.db` | SQLite DB (원본). 모델 표 62개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `knowledge/` | DB 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
 | `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
@@ -164,6 +166,8 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-21 | 계약 기록: 3번 `contracts.py`·`routers/contracts.py`, 5번 새 표 `contracts`·`opportunity_contracts`·`project_contracts`(시작 때 `create_all` 이 만듦, 옛 표는 그대로) | 이 PR |
+| 2026-12-21 | 클릭 줄이기: 3번 `memo_batch.py`, `ai_inbox.py` 묶음·고른 제안, `routers/cowork.apply_one`. DB 변경 없음 | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 이어서 묻기(`start_follow_up`, `follow_ups`, 의뢰 `request.follow_up_of`·`context`, `POST /research/runs/{id}/follow-up`). DB 변경 없음(JSON 칸) | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 웹 화면 질문 리서치 의뢰(`routers/research.py` `/research/ask`, 로그인 사용자, `via="web"`, 세션 CSRF 토큰), 사내망 주소 거절(`internal_net.py`, 설정 `research_internal_domains`), `clean_url`·`clean_question` 이 사내망 출처·답을 뺌 | #46 |
 | 2026-12-16 | 명함 수신함 가져오기(#27 을 MCP 없이 다시): 3번 `card_inbox.py`·`card_pending.py`, 5번 `pending_cards`, 6번 명함 수신함 | #39 |

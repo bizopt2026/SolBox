@@ -1164,6 +1164,67 @@
     });
   });
 
+  // 요약 확인 창 (클릭 줄이기 2026-12-21): form[data-summary] 를 보내면 폼 안의 요약 상자(.summary-confirm)를 창으로 띄워 한 번 묻는다.
+  // 첫 단추(data-summary 값, 없으면 누른 버튼 글자)는 그대로 보내고, "돌아가서 고치기"는 창만 닫는다. 스크립트가 없으면 바로 보낸다 (화면의 상자가 요약).
+  function summaryFields(form, name) { // form="…" 로 폼 밖에 둔 칸(AI 제안함의 줄 체크)도 함께 (form.elements)
+    return Array.prototype.filter.call(form.elements, function (f) { return f.name === name; });
+  }
+  function summaryCounts(form, root) {
+    root.querySelectorAll("[data-count-checked]").forEach(function (b) {
+      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(function (f) { return f.checked; }).length;
+    });
+    root.querySelectorAll("[data-count-filled]").forEach(function (b) {
+      b.textContent = summaryFields(form, b.getAttribute("data-count-filled")).filter(function (f) { return (f.value || "").trim(); }).length;
+    });
+    root.querySelectorAll("[data-show-checked]").forEach(function (li) {
+      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(function (f) { return f.checked; });
+    });
+  }
+  document.querySelectorAll("form[data-summary]").forEach(function (form) {
+    var box = form.querySelector("[data-summary-box]");
+    if (!box) return;
+    summaryCounts(form, box);
+    document.addEventListener("change", function (e) { if (e.target.form === form) summaryCounts(form, box); });
+    document.addEventListener("input", function (e) { if (e.target.form === form) summaryCounts(form, box); });
+  });
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.matches || !form.matches("form[data-summary]") || form.dataset.confirmed === "1" || e.defaultPrevented) return;
+    var box = form.querySelector("[data-summary-box]");
+    if (!box || typeof HTMLDialogElement === "undefined") return;
+    e.preventDefault();
+    var submitter = e.submitter || form.querySelector('button[type="submit"]');
+    if (submitter && submitter.hasAttribute("data-summary-skip")) { form.dataset.confirmed = "1"; send(); return; }
+    var dlg = document.createElement("dialog");
+    dlg.className = "summary-dialog";
+    var inner = box.cloneNode(true);
+    inner.removeAttribute("data-summary-box");
+    summaryCounts(form, inner);
+    dlg.appendChild(inner);
+    var bar = document.createElement("div");
+    bar.className = "row summary-actions";
+    var yes = document.createElement("button");
+    yes.type = "button"; yes.className = "primary";
+    yes.textContent = (submitter && submitter.getAttribute("data-summary-ok")) || form.dataset.summary || (submitter ? submitter.textContent.trim() : "저장");
+    var no = document.createElement("button");
+    no.type = "button"; no.textContent = "돌아가서 고치기";
+    bar.appendChild(yes); bar.appendChild(no);
+    dlg.appendChild(bar);
+    document.body.appendChild(dlg);
+    var close = function () { dlg.close(); if (dlg.parentNode) dlg.parentNode.removeChild(dlg); if (submitter) submitter.focus(); };
+    no.addEventListener("click", close);
+    dlg.addEventListener("cancel", function (ev) { ev.preventDefault(); close(); });
+    yes.addEventListener("click", function () { yes.disabled = true; form.dataset.confirmed = "1"; dlg.close(); send(); });
+    dlg.showModal();
+    yes.focus();
+    function send() {
+      if (form.requestSubmit) { form.requestSubmit(submitter || undefined); return; }
+      if (submitter && submitter.name) { var h = document.createElement("input"); h.type = "hidden"; h.name = submitter.name; h.value = submitter.value; form.appendChild(h); }
+      form.submit();
+    }
+  });
+  window.addEventListener("pageshow", function () { document.querySelectorAll("form[data-summary]").forEach(function (f) { delete f.dataset.confirmed; }); });
+
   // 글 칸 높이: 쓰는 만큼 늘어나고 (CSS 의 최대 높이에서 멈추고 그 뒤로는 스크롤), 접힌 칸이 열릴 때·HTMX 로 바뀔 때도 맞춘다
   function fit(t) {
     if (!t || t.tagName !== "TEXTAREA" || !t.offsetParent) return; // 숨겨진 칸은 열릴 때 맞춘다

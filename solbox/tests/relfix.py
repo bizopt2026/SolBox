@@ -147,5 +147,12 @@ def build(db, owner: User | None = None) -> SimpleNamespace:
     db.flush()
     w.d_hvac.candidates = [DeptOppSolution(solution_id=w.s_hvac.id, reason="공조 제어", source="manual")]
     w.a_kick.dept_opportunities = [w.d_hvac]
+    # 계약 기록 (R59~R62): 대성과 맺은 공급 계약 하나 (대성 영업기회·프로젝트가 가리킨다), 센스웍스와 맺은 파트너 계약 하나
+    from app.models import Contract
+
+    w.k_daesung = Contract(name="대성 온도 관제 공급 계약", customer_id=w.c_daesung.id, kind="supply", status="signed")
+    w.k_sense = Contract(name="센스웍스 SI파트너 계약", partner_id=w.p_sense.id, kind="partner", status="reviewing")
+    db.add_all([w.k_daesung, w.k_sense])
+    w.o_daesung.contracts, w.pr_daesung.contracts = [w.k_daesung], [w.k_daesung]
     db.commit()
     return w

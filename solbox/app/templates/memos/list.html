@@ -1,8 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, form_token, ai_attrs %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, form_token, ai_attrs, summary_box %}
 {% block title %}메모함{% endblock %}
 {# 메모함 (2026-12-08): 띵즈 업무 할 일. 남길 메모 → "활동 기록으로 남기기" (쓰기 화면이 메모 내용으로 채워져 열린다), 남긴 메모는 기록함.
-   회의 녹음 메모(제목 [회의], 2026-12-09)는 "회의 정리"로 바로 AI 정리에 건다. 제목을 누르면 전사본이 채워진 쓰기 화면. #}
+   회의 녹음 메모(제목 [회의], 2026-12-09)는 "회의 정리"로 바로 AI 정리에 건다. 제목을 누르면 전사본이 채워진 쓰기 화면.
+   여러 건 기록 (클릭 줄이기 2026-12-21, 시안 A안): 남길 메모마다 초안(고객·종류·날짜) 줄 + 체크 → "고른 메모 기록" 한 번 → 요약 확인.
+   고객을 찾은 줄은 처음부터 체크, 못 찾은 줄은 "고객 고르기"가 열려 있다. 체크·초안 칸은 줄의 작은 폼과 겹치지 않게 form="memo-bulk" 로 묶는다. #}
 {% set aig = ai_gate() %}
 {% macro status_text(m) %}{% if m.status == "done" %}완료{% if m.completed_on %} · {{ kdate(m.completed_on) }}{% endif %}{% else %}{{ status_labels.get(m.status, m.status) }}{% endif %}{% endmacro %}
 {% block content %}
@@ -10,11 +12,13 @@
 {% if not connected %}<p class="notice" role="status">아직 띵즈와 연결하지 않았어요. <a href="/account#thingz">내 정보 › 띵즈 연결</a>에서 연결 열쇠를 만들어 띵즈 설정 › 솔박스에 넣어 주세요.</p>{% endif %}
 {{ list_tools(request, tabs, "메모", q, none, "제목, 내용, 프로젝트로 찾기") }}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>메모</th><th class="col-sec">띵즈 상태</th><th class="col-sec">받은 때</th><th class="col-sec">활동 기록</th></tr></thead>
+<div class="tablewrap"><table class="list-table memo-table">
+  <thead><tr>{% if drafts %}<th class="col-pick"><span class="sr-only">고르기</span></th>{% endif %}<th>메모</th><th class="col-sec">띵즈 상태</th><th class="col-sec">받은 때</th><th class="col-sec">활동 기록</th></tr></thead>
   <tbody>
   {% for m in pg.items %}
+    {% set d = drafts.get(m.id) %}
     <tr>
+      {% if drafts %}<td class="col-pick">{% if d %}<label><input type="checkbox" name="pick" value="{{ m.id }}" form="memo-bulk"{% if d.confident %} checked{% endif %}><span class="sr-only">고르기: {{ m.title or "(제목 없음)" }}</span></label>{% endif %}</td>{% endif %}
       {% call title_cell(("/activities/" ~ m.activity_id) if m.activity_id else ("/activities/new?memo=" ~ m.id), m.title or "(제목 없음)", (m.notes | first_line) or none, ((["회의 녹음"] if is_meeting(m) else []) + ([place(m)] if place(m) else [])) or none) %}
         <span>{{ status_text(m) }}</span>{% if m.activity_id %}<span>기록함</span>{% endif %}
       {% endcall %}
@@ -22,9 +26,35 @@
       <td class="col-sec num">{{ kdatetime(m.received_at) }}</td>
       <td class="col-sec">{% if m.activity_id %}<a href="/activities/{{ m.activity_id }}">기록 보기</a>{% elif is_meeting(m) %}<form method="post" action="/activities/draft/memo/{{ m.id }}" class="inline">{{ form_token() }}<button type="submit" class="small"{{ ai_attrs(aig) }}>회의 정리</button></form>{% else %}<a class="button small" href="/activities/new?memo={{ m.id }}">활동 기록으로 남기기</a>{% endif %}</td>
     </tr>
+    {% if d %}
+    <tr class="memo-draft">
+      {% if drafts %}<td class="col-pick"></td>{% endif %}
+      <td colspan="4">
+        <details class="memo-draft-box"{% if not d.confident %} open{% endif %}>
+          <summary><span class="muted">초안:</span> {% if d.customer_id %}{{ d.customer_name }}{% else %}<span class="badge tone-warn">고객 고르기</span>{% endif %} · {{ kinds.get(d.kind, d.kind) }} · {{ kdate(d.day) }}{% if d.confident %} <span class="badge tone-ok">고객 찾음</span>{% endif %}</summary>
+          <div class="row memo-draft-fields">
+            <label>고객 <input name="customer_{{ m.id }}" value="{{ d.customer_name }}" list="memo-customers" autocomplete="off" form="memo-bulk" placeholder="고객 이름 (비워도 돼요)"></label>
+            <label>종류 <select name="kind_{{ m.id }}" form="memo-bulk">{% for code, text in kinds.items() %}<option value="{{ code }}"{{ " selected" if code == d.kind }}>{{ text }}</option>{% endfor %}</select></label>
+            <label>날짜 <input type="date" name="date_{{ m.id }}" value="{{ d.day.isoformat() }}" form="memo-bulk"></label>
+          </div>
+        </details>
+      </td>
+    </tr>
+    {% endif %}
   {% endfor %}
   </tbody>
 </table></div>
+{% if drafts %}
+<datalist id="memo-customers">{% for name in customer_names %}<option value="{{ name }}">{% endfor %}</datalist>
+<form method="post" action="/memos/record" id="memo-bulk" class="inbox-bulk-bar" data-summary>
+  {{ form_token() }}
+  {% call summary_box(note="고객 이름은 등록된 고객 하나와 정확히 맞을 때만 이어져요. 원문은 메모 내용 그대로 들어가고 정리본은 비어 있어요 (기록 화면에서 AI 정리를 할 수 있어요).") %}
+    <li>활동 기록 <b data-count-checked="pick">{{ drafts.values() | selectattr("confident") | list | length }}</b>건 새로 만듦</li>
+    <li>메모함에서 같은 수만큼 기록함으로 옮김</li>
+  {% endcall %}
+  <div class="row"><button type="submit" class="primary">고른 메모 기록</button> <span class="muted small">고객을 찾은 메모는 처음부터 골라 두었어요</span></div>
+</form>
+{% endif %}
 {{ pager(pg, request) }}
 {% else %}{{ empty_list(q, "남길 메모가 없어요. 띵즈의 업무 영역 할 일이 저절로 여기에 모여요." if box == "todo" else ("아직 활동 기록으로 남긴 메모가 없어요." if box == "recorded" else "아직 받은 메모가 없어요."), clear_url="/memos?box=" ~ box) }}{% endif %}
 {% endblock %}

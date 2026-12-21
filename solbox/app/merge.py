@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app import aliases, backup, same_company
 from app.models import (
     Contact,
-    Activity, Customer, CustomerNeed, DuplicateDismissal, DeptOpportunity, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
+    Activity, Contract, Customer, CustomerNeed, DuplicateDismissal, DeptOpportunity, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
     activity_customers, activity_partners, proposal_customers, initiative_customers, initiative_partners, Initiative,
 )
 
@@ -68,6 +68,7 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
             ("같은 회사 고객", "R25", Partner.id, (Partner.customer_id.is_not(None),)),
             ("과제", "R43", initiative_partners.c.partner_id, ()),
             ("담당자", "R51", Contact.partner_id, ()),
+            ("계약 기록", "R60", Contract.partner_id, ()),
             files,
         ]
     return [
@@ -82,6 +83,7 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
         ("업무 보고 계획 항목", "R38", ReportPlanItem.customer_id, ()),
         ("과제", "R44", initiative_customers.c.customer_id, ()),
         ("담당자", "R50", Contact.customer_id, ()),
+        ("계약 기록", "R59", Contract.customer_id, ()),
         files,
     ]
 
@@ -303,9 +305,22 @@ def _merge_texts(kind: str, keep, absorb, today: date) -> None:
             keep.memo = merged_text(keep.memo, f"업종: {ai}", absorb, today)
 
 
+def _move_contracts(db: Session, kind: str, keep, absorb) -> None:
+    """계약 기록의 주 상대방(R59·R60)과 3자 계약의 추가 당사자 줄(`kind`·`ref`·`name`)을 남는 기록으로 옮긴다."""
+    col = Contract.partner_id if kind == "partner" else Contract.customer_id
+    for c in list(db.scalars(select(Contract).where(col == absorb.id))):
+        setattr(c, "partner_id" if kind == "partner" else "customer_id", keep.id)
+    hit = lambda r: r.get("kind") == kind and r.get("ref") == absorb.id  # noqa: E731
+    for c in list(db.scalars(select(Contract).where(Contract.extra_parties.is_not(None)))):
+        rows = list(c.extra_parties or [])
+        if any(hit(r) for r in rows):
+            c.extra_parties = [{**r, "ref": keep.id, "name": keep.name} if hit(r) else dict(r) for r in rows]  # JSON 칸은 새 list 를 대입한다
+
+
 def _move(db: Session, kind: str, keep, absorb) -> None:
     """모든 연결을 남는 기록으로 옮긴다 (관계를 거쳐 바꿔 양쪽 컬렉션과 고침 표시가 맞게). 겹치는 연결 줄은 하나로.
     옮긴 연결은 연결 이력 처리기(app/link_history.py)가 "합치기" 출처로 "사라진 쪽 풂 + 남는 쪽 이음" 을 남긴다 (2026-12-02)."""
+    _move_contracts(db, kind, keep, absorb)
     for person in list(absorb.contacts):  # 담당자 (영업 D): 회사 칸만 남는 쪽으로
         if kind == "partner":
             person.partner = keep

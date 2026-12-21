@@ -59,7 +59,7 @@ def test_summary_job_writes_summary(app, user_client, db, settings, fake_claude,
     assert r.status_code == 303 and r.headers["location"] == f"/reports/{rep.id}?step=result#summary"
     db.refresh(rep)
     assert rep.active_job_id is not None
-    assert "AI가 실적 요약 글을" in user_client.get(f"/reports/{rep.id}").text  # 진행 상자
+    assert "AI가 실적 요약 글을" in user_client.get(f"/reports/{rep.id}?step=result").text  # 진행 상자
     _run(app, settings)
     db.refresh(rep)
     assert rep.summary_md == "- 한빛시청 **수주**\n- 이슈: 견적 지연" and rep.active_job_id is None
@@ -67,11 +67,11 @@ def test_summary_job_writes_summary(app, user_client, db, settings, fake_claude,
     assert "--tools" in call["argv"] and call["argv"][call["argv"].index("--tools") + 1] == ""  # 도구 없이
     prompt = call["stdin"]
     assert "한빛시청 CCTV 협의" in prompt and "계약 단계 확정" in prompt and "계약 단계 확정 · 둘째 줄" in prompt and "셋째 줄" not in prompt  # 제목·정리본 앞 두 줄
-    page = user_client.get(f"/reports/{rep.id}").text
+    page = user_client.get(f"/reports/{rep.id}?step=result").text
     assert "AI 초안" in page and "AI 요약 다시 쓰기" in page
     rep.summary_md = "직접 쓴 글"
     db.commit()
-    assert "직접 고침" in user_client.get(f"/reports/{rep.id}").text
+    assert "직접 고침" in user_client.get(f"/reports/{rep.id}?step=result").text
 
 
 def test_plan_job_makes_draft_not_items(app, user_client, db, settings, fake_claude):
@@ -240,7 +240,7 @@ def test_note_number_warning(db, user_client):
     assert reports.note_warnings(check_notes, data, check=[item, other]) == {"check": ["70%"]}
     # 화면: 경고가 있는 문장 옆에 "숫자 확인"
     rep = _report(db, section_notes={"kpi": ["활동 기록 15건이에요."]})
-    page = user_client.get(f"/reports/{rep.id}").text
+    page = user_client.get(f"/reports/{rep.id}?step=result").text
     assert "숫자 확인" in page
 
 
@@ -349,4 +349,4 @@ def test_summary_job_keeps_text_a_person_saved_meanwhile(app, user_client, db, s
     rep = db.get(Report, rep.id)
     assert rep.summary_md == "사람이 고친 글" and rep.active_job_id is None
     assert db.query(AIJob).one().status == "done"
-    assert "AI 초안" not in user_client.get(f"/reports/{rep.id}").text  # 버린 AI 결과로 "AI 초안" 을 달지 않는다
+    assert "AI 초안" not in user_client.get(f"/reports/{rep.id}?step=result").text  # 버린 AI 결과로 "AI 초안" 을 달지 않는다

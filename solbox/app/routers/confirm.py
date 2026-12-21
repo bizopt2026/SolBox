@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import cowork, impact as impact_lib, ontology, opportunities as opps, solution_fields as sfields, ui
 from app.db import get_db
 from app.main import render
-from app.models import BM, Activity, DeptOpportunity, Contact, Customer, Intake, Opportunity, Partner, Project, Proposal, Report, ResearchRun, ResearchTopic, Solution, SolutionField, SolutionFile, Team, User, Strategy, Initiative, WorkspaceFile, AIThread
+from app.models import BM, Activity, Contract, DeptOpportunity, Contact, Customer, Intake, Opportunity, Partner, Project, Proposal, Report, ResearchRun, ResearchTopic, Solution, SolutionField, SolutionFile, Team, User, Strategy, Initiative, WorkspaceFile, AIThread
 from app.routers._common import get_deletable_or_404, get_or_404
 from app.security import ensure_can_delete, require_admin, require_user
 
@@ -148,6 +148,7 @@ SPECS: tuple[Spec, ...] = (
     Spec("/customers/{obj_id}/delete", "customer", _owned(Customer), lambda o: o.name, lambda o: f"/customers/{o.id}", _crumb("customer"), "고객",
          blocker=_customer_blocker),
     Spec("/projects/{obj_id}/delete", "project", _owned(Project), lambda o: o.name, lambda o: f"/projects/{o.id}", _crumb("project"), "프로젝트"),
+    Spec("/contracts/{obj_id}/delete", "contract", _owned(Contract), lambda o: o.name, lambda o: f"/contracts/{o.id}", _crumb("contract"), "계약 기록"),
     Spec("/needs/{obj_id}/delete", "customer_need", _load_need, lambda o: ui.first_line(o.content, 60), lambda o: f"/needs/{o.id}", _crumb("customer_need"), "고객 니즈"),
     Spec("/bms/{obj_id}/delete", "bm", _owned(BM), lambda o: o.name, lambda o: f"/bms/{o.id}", _bm_crumb, "사업 모델",
          blocker=lambda db, o: opps.bm_delete_problem(db, o)),

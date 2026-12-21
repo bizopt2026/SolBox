@@ -244,6 +244,18 @@
 {% endmacro %}
 
 {# 만들기 폼 안: 한 번 쓰는 폼 표 (같은 표로 다시 제출되면 처음 결과로 보낸다) #}
+{# 요약 확인 (클릭 줄이기 2026-12-21, 디자인팀 시안 "공통: 저장은 요약 확인 한 번"): 여러 건을 한 번에 저장하는 폼 안에 두고 폼에 data-summary 를 단다.
+   스크립트가 있으면 보낼 때 이 상자를 창(dialog)으로 띄워 "저장 / 돌아가서 고치기" 를 묻고, 없으면 화면의 이 상자가 그대로 요약이다 (바로 보낸다).
+   줄 안의 <b data-count-checked="칸이름"> 는 그 이름의 체크된 칸 수, <b data-count-filled="칸이름"> 는 그 이름의 비지 않은 칸 수로 바뀐다.
+   줄에 data-show-checked="칸이름" 을 달면 그 칸이 체크됐을 때만 보인다. #}
+{% macro summary_box(title="이렇게 저장할까요?", note=none) %}
+<div class="summary-confirm" data-summary-box role="group" aria-label="{{ title }}">
+  <p class="summary-h">{{ title }}</p>
+  <ul class="summary-lines">{{ caller() }}</ul>
+  {% if note %}<p class="muted small summary-note">{{ note }}</p>{% endif %}
+</div>
+{% endmacro %}
+
 {% macro form_token() %}<input type="hidden" name="_tok" value="{{ new_token() }}">{% endmacro %}
 
 {# 맨 밑 저장 막대: 저장(주) + 취소. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다 #}

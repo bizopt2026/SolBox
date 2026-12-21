@@ -432,7 +432,7 @@ TEXT_HISTORY_RECENT = 10  # 상세 화면 "글 이력" 에 보이는 줄 수
 # 묶음에 딸린 올린 파일·리서치 보고서, AI 작업은 넣지 않는다 (부모 기록의 일부).
 DELETION_TRACKED = ("solution", "partner", "customer", "contact", "project", "opportunity", "bm", "activity", "customer_need", "proposal",
                     "report", "strategy", "initiative", "solution_file", "workspace_file", "solution_field", "intake", "research_run",
-                    "research_topic", "user", "team")  # 본부 영업기회는 지우는 화면이 없어 넣지 않는다 (엑셀에서 빠지면 active=False)
+                    "research_topic", "user", "team", "contract")  # 본부 영업기회는 지우는 화면이 없어 넣지 않는다 (엑셀에서 빠지면 active=False)
 DELETION_TEXT_MAX = 2000  # 칸 하나에 남기는 글 길이
 DELETION_SECRET_WORDS = ("password", "hash", "token", "secret")  # 이 말이 든 칸은 남기지 않는다
 
@@ -532,7 +532,8 @@ REPORT_STATUS_PLANNING = "planning"
 REPORT_STATUS_CONFIRMED = "confirmed"
 PLAN_RESULTS = {"done": "완료", "doing": "진행 중", "todo": "미착수", "dropped": "취소"}  # 계획 항목의 점검 결과 (빈 값 = 아직 점검 안 함)
 PLAN_CARRY_RESULTS = ("doing", "todo", "")  # 다음 계획으로 넘어가는 결과 (완료·취소는 넘기지 않는다)
-REPORT_STEPS = (("result", "실적"), ("check", "지난 계획 점검"), ("plan", "다음 계획"), ("files", "확정·파일"))  # 보고 화면의 단계 띠 (순서 강제 없음)
+REPORT_STEPS = (("overview", "한눈에"), ("result", "실적"), ("check", "지난 계획 점검"), ("plan", "다음 계획"), ("files", "확정·파일"))  # 보고 화면의 단계 띠 (순서 강제 없음)
+# "한눈에"(클릭 줄이기 2026-12-21, 디자인팀 시안 A안): 실적·지난 계획 점검·다음 계획 3칸을 한 화면에 두고 한 번에 저장·확정한다. 확정 전 보고의 기본 단계
 
 # AI 코워크 ①: 사업 방향·과제 (docs/superpowers/specs/2026-11-26-ai-cowork-design.md)
 STRATEGY_STATUSES = {"draft": "초안", "agreed": "합의", "closed": "종료"}  # 사업 방향 상태
@@ -608,6 +609,18 @@ def dept_opp_order_key(kind: str, value: str) -> tuple:
     return (order.index(value), "") if value in order else (len(order), value)
 
 
+# 계약 기록 (2026-12-21, BD팀 설계 초안 "솔박스 계약 기록 설계 초안", 온톨로지 9장 "계약 기록은 만들고 견적·정산·매출은 만들지 않는다")
+CONTRACT_KINDS = {"partner": "파트너", "supply": "공급·구매", "service": "용역", "maintenance": "유지보수", "nda_mou": "비밀유지·MOU",
+                  "amendment": "변경 계약", "other": "기타"}  # 계약 종류
+CONTRACT_ROLES = {"si_partner": "SI파트너사", "supplier": "공급사", "contractor": "수급사", "orderer": "발주사", "other": "기타"}  # 우리 쪽 입장
+CONTRACT_STATUSES = {"reviewing": "검토 중", "negotiating": "협상 중", "waiting": "회신 대기", "signed": "체결", "valid": "유효",
+                     "ended": "만료·해지", "hold": "보류"}  # 계약 상태 (순서 강제 없음, 바꾸면 상태 이력)
+CONTRACT_STATUS_DEFAULT = "reviewing"
+CONTRACT_STATUS_GROUPS = {"open": ("reviewing", "negotiating", "waiting"), "active": ("signed", "valid"), "closed": ("ended", "hold")}  # 목록 구분 탭
+CONTRACT_GRADES = {"critical": "치명", "high": "높음", "medium": "중간", "low": "낮음"}  # 검토 의견(위험 조항) 등급
+CONTRACT_CURRENCY_DEFAULT = "KRW"
+
+
 CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("stage", "발굴 단계", STAGES, STAGE_DEFAULT, STAGE_DESCRIPTIONS),
     CodeList("activity_kind", "활동 종류", ACTIVITY_KINDS, ACTIVITY_KIND_DEFAULT),
@@ -650,6 +663,10 @@ CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("bm_kind", "BM 구분", BM_KINDS, BM_KIND_EXISTING),
     CodeList("bm_op_status", "BM 운영 상태", BM_OP_STATUSES),
     CodeList("bm_dev_stage", "신규 사업 개발 단계", BM_DEV_STAGES, BM_DEV_STAGE_DEFAULT, BM_DEV_STAGE_DESCRIPTIONS),
+    CodeList("contract_status", "계약 상태", CONTRACT_STATUSES, CONTRACT_STATUS_DEFAULT),
+    CodeList("contract_kind", "계약 종류", CONTRACT_KINDS),
+    CodeList("contract_role", "계약에서 우리 쪽 입장", CONTRACT_ROLES),
+    CodeList("contract_grade", "계약 검토 등급", CONTRACT_GRADES),
 )}
 
 # 배지 색: 코드 값마다 한 가지 색조 (app.css 의 `.badge.tone-*`). 모든 코드 목록의 배지가 이 표 하나를 따른다 (`pill` 매크로, `tone_class`).
@@ -687,6 +704,8 @@ CODE_TONES: dict[str, dict[str, str]] = {
     "dept_opp_bucket": {"open": "brand", "won": "ok", "dropped": "slate"},
     "dept_opp_review": {"unreviewed": "violet", "candidate": "ok", "skip": "slate"},
     "confidence": {"high": "ok", "mid": "warn", "low": "slate"},
+    "contract_status": {"reviewing": "violet", "negotiating": "warn", "waiting": "warn", "signed": "brand", "valid": "ok", "ended": "slate", "hold": "slate"},
+    "contract_grade": {"critical": "bad", "high": "warn", "medium": "brand", "low": "slate"},
 }
 
 
@@ -730,6 +749,7 @@ COLUMN_CODES = {
     ("initiatives", "kind"): "initiative_kind",
     ("initiatives", "status"): "initiative_status",
     ("alignment_notes", "verdict"): "alignment_verdict",
+    ("contracts", "status"): "contract_status",
 }
 
 # ======================================================================================
@@ -821,6 +841,17 @@ _TYPE_LIST = [
                "bm": "사업 모델", "opportunity": "영업기회"},
         physical={"fk_column": "business_id", "link_table": "activity_businesses"},
         description="특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요",
+    ),
+    # 계약 기록 (2026-12-21): 지식 사본을 만들지 않는다 (계약 내용은 보안팀 검토 전이라 AI가 읽는 폴더에 넣지 않는다, UNMIRRORED)
+    ObjectType(
+        "contract", "계약 기록", "핵심", "Contract", "contracts", "/contracts", "/contracts/{id}", nav="계약", nav_group="sales",
+        props={"name": "계약 이름", "party": "상대방", "customer": "상대방(고객)", "partner": "상대방(파트너)", "extra_parties": "추가 당사자",
+               "kind": "계약 종류", "our_role": "우리 쪽 입장", "status": "상태", "start_on": "시작일", "end_on": "종료일", "amount": "금액",
+               "currency": "통화", "vat_included": "부가세", "unit_price": "단가형", "auto_renew": "자동 갱신", "notice_days": "해지 통지 기한(일)",
+               "termination_note": "갱신·해지 조건", "owner": "BD 담당", "reviewers": "법무·기술 검토자", "waiting_to": "회신 받을 곳",
+               "waiting_what": "보낸 것", "waiting_since": "보낸 날", "storage_note": "보관 조건", "memo": "메모", "parent": "원 계약",
+               "versions": "계약서 판", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
+        description="파트너·고객과 맺는 계약 한 건을 검토부터 만료까지 담아요. 견적·정산은 담지 않아요",
     ),
     ObjectType(
         "opportunity", "영업기회", "핵심", "Opportunity", "opportunities", "/opportunities", "/opportunities/{id}",
@@ -1019,7 +1050,7 @@ NAV_ITEMS = (
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10, 사용자 결정: 소스 묶음)
     _type_nav_item("customer"), _type_nav_item("opportunity"),
-    _type_nav_item("proposal"), _type_nav_item("project"),
+    _type_nav_item("proposal"), _type_nav_item("project"), _type_nav_item("contract"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in
                         (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리"), ("deletions", "삭제 기록")))
@@ -1046,6 +1077,7 @@ NAV_ICONS = {
     "dept-opportunities": '<circle cx="12" cy="12" r="8"/><path d="M12 7v10M8.5 10.5h7M8.5 13.5h7"/>',
     "proposals": '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 14l3-3 3 2 4-5"/><path d="M8 21h8"/>',
     "projects": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "contracts": '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h4"/><path d="M14 18l1.5 1.5L18 17"/>',
     "bms": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     "bm-lab": '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
     "strategies": '<path d="M12 21V3"/><path d="M12 4h7l-2 3 2 3h-7"/><path d="M8 21h8"/>',
@@ -1356,6 +1388,12 @@ RELATIONS: tuple[Relation, ...] = (
     _r("R57", "관련된다", "activity", "dept_opportunity", "N:M", "link", "activity_dept_opportunities"),
     _r("R58", "의 것이다", "dept_opportunity", "customer", "N:1", "fk", "dept_opportunities.customer_id",
        "선택. 발주처명이 같아도 자동으로 잇지 않고 사람이 고른다. 고객을 지우면 비운다"),
+    # 계약 기록 (2026-12-21): 주 상대방은 고객·파트너 중 하나, 영업기회·프로젝트가 계약을 가리킨다 (둘 다 여러 개). 3자 계약의 추가 당사자는 계약 안의 줄
+    _r("R59", "맺는다", "contract", "customer", "N:1", "fk", "contracts.customer_id", "주 상대방이 고객일 때. 고객을 지우면 비운다"),
+    _r("R60", "맺는다", "contract", "partner", "N:1", "fk", "contracts.partner_id", "주 상대방이 파트너일 때. 파트너를 지우면 비운다"),
+    _r("R61", "관련된다", "opportunity", "contract", "N:M", "link", "opportunity_contracts", "기본 계약 하나를 영업기회 여러 건이 함께 가리킬 수 있다"),
+    _r("R62", "맺었다", "project", "contract", "N:M", "link", "project_contracts", "물리 열은 business_id. 본계약·유지보수 계약처럼 여럿"),
+    _r("R63", "바꾼다", "contract", "contract", "N:1", "fk", "contracts.parent_id", "서명 뒤 변경 계약 → 원 계약. 원 계약을 지우면 비운다"),
 )
 
 # ======================================================================================
@@ -1369,6 +1407,7 @@ HOLDERS = {"suggestion": "research_report", "direction": "proposal"}
 
 # 따라가지 않는 저장된 관계와 그 이유 (비어 있지 않아야 한다)
 UNTRAVERSED = {
+    "R63": "변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다",
     "R16": "방향은 제안 건의 JSON 안에만 있어 따라갈 대상 기록이 없다 (선택한 방향의 솔루션은 R14 로 따라간다)",
     "R17": "근거는 방향·장·제안 안의 지식 사본 경로 글자라 대상 기록이 없다. 해석은 parse_rel / sources.py",
     "R36": "분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다",
@@ -1377,6 +1416,7 @@ UNTRAVERSED = {
 # 화면의 "연결된 것" 에는 보이지만 지식 사본의 "## 연결" 에는 적지 않는 관계와 그 이유 (knowledge.CARD_EXCLUDE 가 읽는다)
 UNMIRRORED = {key: "업무 보고는 사본을 만들지 않는다 (팀 내부 보고라 AI가 읽는 지식 폴더에 넣지 않는다)" for key in ("R37", "R38", "R39", "R40")}
 UNMIRRORED.update({key: "다른 부서 영업 데이터라 AI가 읽는 지식 폴더에 넣지 않는다" for key in ("R56", "R57", "R58")})
+UNMIRRORED.update({key: "계약 기록은 사본을 만들지 않는다 (계약 내용은 보안팀 검토 전이라 AI가 읽는 지식 폴더에 넣지 않는다)" for key in ("R59", "R60", "R61", "R62")})
 # 연결 목록에 올리지 않는 관계 (모든 대상에 붙어 소음이 된다). 따라가기(path_query)는 된다.
 QUIET_RELATIONS = {"R24": "작성자는 모든 핵심 대상에 붙어 연결 목록에 올리지 않는다"}
 
@@ -1450,6 +1490,10 @@ for _key, _pairs in {
     "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 본부 영업기회"},
     "R57": {("activity", "dept_opportunity"): "본부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
     "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "본부 영업기회"},
+    "R59": {("contract", "customer"): "상대방(고객)", ("customer", "contract"): "계약 기록"},
+    "R60": {("contract", "partner"): "상대방(파트너)", ("partner", "contract"): "계약 기록"},
+    "R61": {("opportunity", "contract"): "관련 계약", ("contract", "opportunity"): "영업기회"},
+    "R62": {("project", "contract"): "계약", ("contract", "project"): "프로젝트"},
 }.items():
     VIEW_LABELS.update(_vl(_key, _pairs))
 
@@ -1517,6 +1561,7 @@ RELATED_EXCLUDE: dict[str, tuple[str, ...]] = {
     "project": ("R2", "R31"),
     "opportunity": ("R27", "R30", "R32", "R52"),
     "dept_opportunity": ("R56", "R58"),  # R56 은 상세 왼쪽 후보 카드, R58 고객은 검토 카드의 속성 줄로 보인다
+    "contract": ("R59", "R60"),  # 상대방은 기본 정보 카드의 속성 줄로 보인다
     "contact": ("R50", "R51"),
     "customer_need": ("R9", "R10", "R26"),  # 고객니즈 상세의 기본 정보 줄(고객·나온 곳·영업기회)로 보인다
     "bm": (),
@@ -1556,6 +1601,7 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
         MainGroup("R13:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&project_id={id}"), True),
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?project_id={id}"), True),
         MainGroup("R30:opportunity"),
+        MainGroup("R62:contract", ("+ 계약 기록 만들기", "/contracts/new?project_id={id}"), aside=True),
         MainGroup("D15"),
         MainGroup("D16"),
         MainGroup("D17"),
@@ -1571,6 +1617,7 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
         MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
+        MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),
     ),
     "solution": (
         MainGroup("R14:proposal"),
@@ -1633,6 +1680,10 @@ LIST_FILTERS: dict[tuple[str, str], tuple[str, str]] = {
     ("initiative", "project_id"): ("project", "R46"),
     ("initiative", "bm_id"): ("bm", "R55"),
     ("customer_need", "customer_id"): ("customer", "R10"),
+    ("contract", "customer_id"): ("customer", "R59"),
+    ("contract", "partner_id"): ("partner", "R60"),
+    ("contract", "opportunity_id"): ("opportunity", "R61"),
+    ("contract", "project_id"): ("project", "R62"),
 }
 
 # 목록의 `?sort=` 정렬: 유형 -> ((코드, 이름), …). 첫 항목이 지금의 기본 순서이고 (`?sort` 가 없거나 틀리면 이것), 나머지는 고르는 순서다.
@@ -1650,6 +1701,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "initiative": (("recent", "최근 수정순"), ("due", "기한순"), ("name", "제목순")),
     "dept_opportunity": (("amount", "금액 큰 순"), ("expected", "예상수주일 가까운 순"), ("recent", "최근 생긴 순")),
     "customer_need": (("created", "최신순"), ("customer", "고객 이름순"), ("recent", "최근 수정순")),
+    "contract": (("recent", "최근 수정순"), ("name", "이름순")),
     "ai_thread": (("recent", "최근 대화순"), ("created", "만든 순")),  # 유형이 아니라 주소(SORT_PATHS)로 찾는다
 }
 SORT_PATHS = {"/ai/threads": "ai_thread"}  # 유형 목록이 아닌데 정렬이 있는 화면: 주소 -> LIST_SORTS 키
@@ -1670,6 +1722,7 @@ LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "activity": (("고객", "R5", "customer"), ("솔루션", "R4", "solution"), ("후속 조치", "R8", "follow_up")),
     "strategy": (("과제", "R41", "initiative"), ("자료", "R47", "workspace_file")),
     "initiative": (("신규 사업", "R55", "bm"), ("솔루션", "R42", "solution"), ("영업기회", "R45", "opportunity"), ("자료", "R48", "workspace_file")),
+    "contract": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project")),
 }
 # 목록의 "최근 활동" 칸이 보는 관계 (연결된 활동 기록의 가장 늦은 일자). 여기 없는 유형은 "수정일" 을 보인다.
 LIST_LATEST_ACTIVITY: dict[str, str] = {"solution": "R4", "customer": "R5", "partner": "R7", "project": "R6", "opportunity": "R6"}
@@ -1820,6 +1873,8 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
+    "contract": ("계약서 판·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
+                 "이 계약을 원 계약으로 가리키던 변경 계약은 남고 원 계약 칸만 비워져요."),
     "bm": ("솔루션과의 연결이 풀려요 (솔루션은 남아요).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워져요."),
     "customer_need": ("이 니즈 한 줄과 상태 이력이 지워져요. 묶여 있던 영업기회에서도 빠져요 (영업기회는 남아요).",
                       "나온 활동 기록과 고객 기록은 그대로예요."),
@@ -1868,6 +1923,7 @@ DELETE_IMPACT: dict[str, dict] = {
     "strategy": {"cut": (("과제", "R41", "initiative"),), "gone": (("자료", "R47", "workspace_file"),)},
     "initiative": {"cut": (("솔루션", "R42", "solution"), ("파트너", "R43", "partner"), ("고객", "R44", "customer"), ("영업기회", "R45", "opportunity"),
                            ("프로젝트", "R46", "project"), ("신규 사업", "R55", "bm")), "gone": (("자료", "R48", "workspace_file"),)},
+    "contract": {"cut": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project"))},
     "proposal": {"cut": (("고객", "R12", "customer"), ("붙인 고객", "R34", "customer"), ("프로젝트", "R13", "project"), ("영업기회", "R29", "opportunity"),
                          ("신규 사업(사업 모델)", "R35", "bm"), ("솔루션", "R14", "solution"))},
 }

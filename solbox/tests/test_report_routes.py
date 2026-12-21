@@ -99,7 +99,7 @@ def test_detail_steps_render(user_client, db):
     db.add_all([Activity(title=f"회의 {i}", raw_text="x", kind="meeting", date=date(2026, 11, 24), customers=[c]) for i in range(7)])
     db.commit()
     rep = _report(db, W2)
-    res = user_client.get(f"/reports/{rep.id}")
+    res = user_client.get(f"/reports/{rep.id}?step=result")
     assert res.status_code == 200
     assert re.search(r'data-kpi="activities">7<', res.text)
     assert "7건 모두 보기" in res.text and res.text.count("회의 ") >= 5
@@ -113,8 +113,8 @@ def test_detail_steps_render(user_client, db):
 
 
 def test_default_step_follows_status(user_client, db):
-    rep = _report(db, W2, status="planning")
-    assert re.search(r'class="step current[^"]*"><a href="\?step=plan"', user_client.get(f"/reports/{rep.id}").text)
+    rep = _report(db, W2, status="planning")  # 확정 전은 "한눈에" (클릭 줄이기 2026-12-21)
+    assert re.search(r'class="step current[^"]*"><a href="\?step=overview"', user_client.get(f"/reports/{rep.id}").text)
     rep.status = "confirmed"
     db.commit()
     assert re.search(r'class="step current[^"]*"><a href="\?step=files"', user_client.get(f"/reports/{rep.id}").text)

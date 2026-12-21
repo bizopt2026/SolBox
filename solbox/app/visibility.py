@@ -29,14 +29,14 @@ from fastapi import HTTPException, Request
 from sqlalchemy import and_, event, or_, select, true, update
 from sqlalchemy.orm import Session, with_loader_criteria
 
-from app.models import AIThread, Activity, AppSetting, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, User
+from app.models import AIThread, Activity, AppSetting, Contract, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, User
 
 VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
 OFF_KEY = "team_viewer_off"  # 세션 info: 잠시 거르지 않는다 (`unfiltered`)
 BACKFILL_KEY = "team_scope_backfill"  # app_settings: 옛 기록의 팀을 한 번 채웠다는 표시
 
-STAMPED = (Activity, Proposal, Project, Report)  # 만들 때 팀을 적는 기록 (`team_id` 칸)
-STAMP_ON_CREATE = (Activity, Proposal, Project)  # 만든 사람의 팀을 저절로 적는 기록 (업무 보고는 만들 때 팀을 고른다: routers/reports.py)
+STAMPED = (Activity, Proposal, Project, Report, Contract)  # 만들 때 팀을 적는 기록 (`team_id` 칸)
+STAMP_ON_CREATE = (Activity, Proposal, Project, Contract)  # 만든 사람의 팀을 저절로 적는 기록 (업무 보고는 만들 때 팀을 고른다: routers/reports.py)
 SCOPED = (*STAMPED, Opportunity, FollowUp)  # 팀 공유 기록 전부
 READ_SCOPED = (*SCOPED, AIThread, OpportunityInsight)  # GET 세션의 ORM 읽기에 보기 조건을 거는 모델 (`_scope_reads`)
 # 손으로 거를 때(`visible_ids`: 연결 따라가기 걸음·폼 저장) 보는 모델. 업무 보고 계획 항목은 그 보고를 볼 수 있을 때만 보인다.
