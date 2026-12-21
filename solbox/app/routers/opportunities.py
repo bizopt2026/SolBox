@@ -576,12 +576,14 @@ def toggle_check(
     return RedirectResponse(f"/opportunities/{opp.id}#checks", status_code=303)
 
 
-def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = "", note: str = "", error: str | None = None, back: str = "", qs: str = "", conflict=None):
+def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = "", note: str = "", error: str | None = None, back: str = "", qs: str = "", conflict=None,
+                make_project: bool = True, project_name: str | None = None):
     back = "board" if back == "board" else ""
     return render(
         request, "opportunities/close.html", status_code=409 if conflict else (400 if error else 200),
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
+        make_project=make_project, project_name=opp.name if project_name is None else project_name,
     )
 
 
@@ -597,24 +599,42 @@ def close_form(opportunity_id: int, request: Request, to: str = "", back: str = 
 @router.post("/{opportunity_id}/close")
 def close(
     opportunity_id: int, request: Request, stage: str = Form(""), reason: str = Form(""), note: str = Form(""),
-    back: str = Form(""), qs: str = Form(""),
+    back: str = Form(""), qs: str = Form(""), project_offer: str = Form(""), make_project: str = Form(""), project_name: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
     rev: Rev = Depends(rev_form),
 ):
     """수주·실패로 바꾸면서 사유(필수)와 메모를 한 번에 저장한다. 사유 화면을 연 뒤 다른 곳에서 바뀌었으면 충돌 화면 (베타 점검 2026-11-27:
-    두 탭에서 수주·실패를 따로 열면 늦은 쪽이 알림 없이 덮어썼다)."""
+    두 탭에서 수주·실패를 따로 열면 늦은 쪽이 알림 없이 덮어썼다).
+    수주 화면의 "프로젝트도 만들기"(클릭 줄이기 2026-12-21, `project_offer` 가 있는 폼에서 `make_project` 체크)는 수주를 저장한 다음
+    "프로젝트로 전환 › 새로 만들기" 와 같은 `opps.convert_create` 로 프로젝트를 만든다 (전환 규칙·한 번만 규칙 그대로)."""
     opp = get_or_404(db, Opportunity, opportunity_id)
+    want_project = bool(project_offer) and bool(make_project) and stage == ontology.OPPORTUNITY_STAGE_WON
+    name = project_name.strip()
+    keep = {"make_project": want_project or not project_offer, "project_name": project_name}
     if conflict := guards.check_rev(opp, rev):
-        return _close_page(request, opp, stage, reason, note, back=back, qs=qs, conflict=conflict)
+        return _close_page(request, opp, stage, reason, note, back=back, qs=qs, conflict=conflict, **keep)
     if error := opps.close_problem(stage, reason):
         if not opps.needs_reason(stage):
             raise HTTPException(status_code=400, detail=error)
-        return _close_page(request, opp, stage, reason, note, error, back=back, qs=qs)
+        return _close_page(request, opp, stage, reason, note, error, back=back, qs=qs, **keep)
+    if want_project and opp.project_id is None and not name:
+        return _close_page(request, opp, stage, reason, note, ui.FieldError(opps.NAME_REQUIRED, "project_name"), back=back, qs=qs, **keep)
     opps.apply_stage(opp, stage, reason, note)
     db.commit()
     db.refresh(opp)
     mirror.sync(opp)
     resync_objects(db, mirror, [opp.customer, opp.bm])
+    if want_project and opps.convert_problem(opp) is None:
+        project = opps.convert_create(db, opp, name, user)
+        if project is None:  # 그 사이 다른 요청이 먼저 전환했다: 수주는 저장됐고 있던 프로젝트를 보여 준다
+            db.refresh(opp)
+            return notices.redirect(f"/projects/{opp.project_id}" if opp.project_id else f"/opportunities/{opp.id}", f"opportunity_stage.{stage}")
+        db.commit()
+        db.refresh(opp)
+        mirror.sync(project)
+        mirror.sync(opp)
+        resync_objects(db, mirror, [opp.customer, opp.bm])
+        return notices.redirect(f"/projects/{project.id}", "won_converted")
     return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 

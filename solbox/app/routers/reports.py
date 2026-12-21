@@ -34,7 +34,7 @@ from app.security import require_user
 router = APIRouter(prefix="/reports")
 
 STEP_KEYS = tuple(k for k, _ in ontology.REPORT_STEPS)
-DEFAULT_STEP = {ontology.REPORT_STATUS_DEFAULT: "result", ontology.REPORT_STATUS_PLANNING: "plan", ontology.REPORT_STATUS_CONFIRMED: "files"}
+DEFAULT_STEP = {ontology.REPORT_STATUS_DEFAULT: "overview", ontology.REPORT_STATUS_PLANNING: "overview", ontology.REPORT_STATUS_CONFIRMED: "files"}  # 확정 전은 "한눈에" (클릭 줄이기 2026-12-21)
 NOTE_STEP = {"kpi": "result", "opps": "result", "proposals": "result", "issues": "result", "check": "check", "plan": "plan"}  # 구역 문구가 놓인 단계
 ACTIVITY_PREVIEW = 5  # 실적 단계의 "주요 활동" 에 보이는 수 (나머지는 활동 기록 목록에서)
 PLAN_LOCKED = "확정한 계획은 고칠 수 없어요. 확정·파일 단계에서 확정을 먼저 풀어 주세요. 저장하지 않았어요."
@@ -316,6 +316,51 @@ def save_plan(
     reports.start_planning(r)
     db.commit()
     return _back(r, "plan", "report_planned_unlinked" if unlinked else "report_planned")
+
+
+@router.post("/{report_id}/quick")
+async def save_quick(
+    report_id: int, request: Request,
+    user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form), once: Once = Depends(form_once),
+):
+    """"한눈에" 한 번 저장 (클릭 줄이기 2026-12-21, 디자인팀 시안 업무 보고 A안): 다음 계획 표(`pi_*`)와 지난 계획 점검(`item_id`·`result_<번호>`·`note_<번호>`)을
+    한 트랜잭션에 저장하고, `act=confirm` 이면 이어서 확정한다 ("계획 확정" 과 같은 규칙: 기본 문장 채우기 + AI 보고 문구 한 번).
+    계획을 먼저 저장하고 점검을 뒤에 저장한다: 점검 결과로 넘어온 줄이 빠지거나 더해지는 것(`sync_carry`)이 마지막에 맞춰지게.
+    확정한 보고는 409 (계획·점검 저장과 같다). 고침 표시가 다르면 쓴 값 그대로 409 로 다시 그린다."""
+    r = get_or_404(db, Report, report_id)
+    if r.status == ontology.REPORT_STATUS_CONFIRMED:
+        raise HTTPException(status_code=409, detail=PLAN_LOCKED)
+    form = await request.form()
+    act = str(form.get("act") or "save")
+    results: dict[int, tuple[str, str]] = {}
+    for raw in form.getlist("item_id"):
+        item_id = parse_id(raw)
+        if item_id is not None:
+            results[item_id] = (str(form.get(f"result_{item_id}") or ""), str(form.get(f"note_{item_id}") or ""))
+    cols = [[str(x) for x in form.getlist(name)] for name in ("pi_task", "pi_owner", "pi_due", "pi_note", "pi_customer")]
+    pi_id = [str(x) for x in form.getlist("pi_id")]
+    lines = form_rows(*cols)
+    existing = list(r.plan_items)
+    ids = [parse_id(i) for i in pi_id] if len(pi_id) == len(lines) else [existing[n].id if n < len(existing) else None for n in range(len(lines))]
+    if conflict := guards.check_rev(r, rev):
+        typed = {"check": {k: v[0] for k, v in results.items()},
+                 "plan": [{"id": i, "task": t, "owner": o, "due": d, "note": no, "customer": c} for i, (t, o, d, no, c) in zip(ids, lines)]}
+        return _detail_page(request, db, r, "overview", 409, {"which": "quick", "conflict": conflict, "values": typed})
+    unlinked = reports.save_plan(r, ids, lines, activity_rows.load_index(db))
+    db.flush()
+    if results:
+        reports.save_check(db, r, results)
+    reports.start_planning(r)
+    db.commit()
+    if act != "confirm":
+        return once.done(_back(r, "overview", "report_planned_unlinked" if unlinked else "report_planned"))
+    before = reports.notes_of(r)
+    reports.confirm(db, r, user)
+    db.commit()
+    filled = {k: v for k, v in reports.notes_of(r).items() if not before.get(k)}
+    if filled and not gate.ai_is_off(request):
+        reports.start_job(db, r, "report_notes", user, {"replace": filled})
+    return once.done(_back(r, "files", "report_confirmed"))
 
 
 @router.post("/{report_id}/confirm")

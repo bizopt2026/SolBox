@@ -290,6 +290,14 @@
       "css": ".ds-confirm{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 6px 4px 10px;border:1px solid #f0b4ae;border-radius:8px;background:#fde4e1} .ds-confirm>span{font-size:13px;font-weight:600;color:#b3261e} .ds-confirm button{font:inherit;font-size:13px;min-height:28px;padding:2px 10px;border:1px solid #c9d1e0;border-radius:8px;background:#fff;color:#141a2b;cursor:pointer} .ds-confirm button.yes{background:#b3261e;border-color:#b3261e;color:#fff} .ds-confirm button.yes:hover{background:#8f1d17;border-color:#8f1d17}"
     },
     {
+      "name": "Summary Confirm",
+      "kind": "custom",
+      "refersTo": "summary-confirm",
+      "description": "요약 확인 (2026-12-21): 여러 건을 한 번에 저장하기 전 무엇이 몇 건 생기고 바뀌는지 보이는 상자. 스크립트가 있으면 같은 내용을 창으로 한 번 묻는다.",
+      "html": "<div class=\"ds-summary\" role=\"group\"><p>이렇게 저장할까요?</p><ul><li>활동 기록 <b>3</b>건 새로 만듦</li><li>메모함에서 같은 수만큼 기록함으로 옮김</li></ul></div>",
+      "css": ".ds-summary{font-family:\"Pretendard Variable\",\"Pretendard\",\"Malgun Gothic\",\"Apple SD Gothic Neo\",sans-serif;padding:12px 16px;border:1px solid #c9d4fb;border-left-width:4px;border-radius:8px;background:#f5f6ff;color:#141a2b;font-size:14px} .ds-summary>p{margin:0 0 6px;font-weight:600} .ds-summary ul{margin:0;padding-left:20px}"
+    },
+    {
       "name": "Provenance & AI Badges",
       "kind": "chip",
       "refersTo": "badge",

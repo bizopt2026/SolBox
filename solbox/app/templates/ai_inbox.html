@@ -1,32 +1,33 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, ai_off_line %}
+{% from "_macros.html" import page_header, ai_off_line, summary_box %}
 {% block title %}AI 제안함{% endblock %}
+{# 클릭 줄이기 (2026-12-21, 디자인팀 시안 A안): 종류별 묶음 + 줄마다 체크 → "고른 제안 반영" 한 번 → 요약 확인.
+   확신 높은 제안(근거를 원문에서 찾은 것)은 처음부터 체크돼 있다. 줄의 [반영]·[무시]도 그대로 있다.
+   체크 칸은 줄의 작은 폼들과 겹치지 않게 폼 밖에 두고 form="inbox-bulk" 로 묶는다. #}
 {% block content %}
-{{ page_header("AI 제안함", sub="영업기회 분석·AI 대화·명함에서 나온, 반영을 기다리는 제안이에요. [반영]을 눌러야 기록이 바뀌고 변경 이력에 \"AI 제안\"으로 남아요.") }}
+{{ page_header("AI 제안함", sub="영업기회 분석·AI 대화·명함에서 나온, 반영을 기다리는 제안이에요. 반영해야 기록이 바뀌고 변경 이력에 \"AI 제안\"으로 남아요.") }}
 {% if rows %}
-{% if rows | selectattr("source", "equalto", "contact") | rejectattr("person") | list %}
-<form method="post" action="/contacts/suggestions/apply-all" class="row inbox-bulk"><input type="hidden" name="back" value="{{ back }}">
-  <button type="submit" class="small">담당자 정보 제안 모두 반영</button> <span class="muted">명함에서 바뀐 직함·휴대폰·이메일만 (같은 이름의 새 명함은 하나씩 골라 주세요)</span></form>
-{% endif %}
-<section class="card">
+{% set pickable = rows | selectattr("pick") | list %}
+{% set ns = namespace(n=0) %}{% for r in pickable if checked(r) %}{% set ns.n = ns.n + 1 %}{% endfor %}{% set checked_n = ns.n %}
+{% for code, name, group in groups %}
+<section class="card inbox-group" aria-labelledby="g-{{ code }}">
+  <div class="card-head"><h2 id="g-{{ code }}">{{ name }} <span class="count muted">{{ group | length }}</span></h2></div>
   <ul class="inbox">
-  {% for r in rows %}
+  {% for r in group %}
     <li class="inbox-row">
+      {% if r.pick %}<label class="inbox-pick"><input type="checkbox" name="pick" value="{{ r.pick }}" form="inbox-bulk"{% if checked(r) %} checked{% endif %}><span class="sr-only">고르기: {{ r.title }} {{ r.text }}</span></label>{% else %}<span class="inbox-pick" aria-hidden="true"></span>{% endif %}
       <div class="inbox-main">
         <small class="muted">{{ ont.label(r.target_type) }} · <a href="{{ r.url }}">{{ r.title }}</a>{% if r.thread %} · 대화 "{{ r.thread }}"{% endif %} · {{ kdatetime(r.when) }}</small>
         <b>{{ r.text }}</b>
-        {% if r.evidence %}<small class="muted">근거: “{{ r.evidence }}”{% if not r.verified %} · <span class="warn">원문에서 근거를 찾지 못했어요</span>{% endif %}</small>{% endif %}
+        {% if r.evidence %}<small class="muted">근거: “{{ r.evidence }}”{% if not r.verified %} · <span class="warn">원문에서 근거를 찾지 못했어요</span>{% endif %}</small>{% elif r.pick and not r.verified %}<small class="muted"><span class="badge tone-warn">확신 낮음</span></small>{% endif %}
       </div>
       <div class="inbox-act">
         {% if r.source == "contact" and r.person %}
         <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">같은 사람: 정보 반영</button></form>
         <form method="post" action="{{ r.new }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small">다른 사람: 새 담당자로 추가</button></form>
         <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
-        {% elif r.source == "opportunity" %}
-        <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">반영</button></form>
-        <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
         {% else %}
-        <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">{{ "찾아보기" if r.web else "반영" }}</button></form>
+        <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small">{{ "찾아보기" if r.web else "반영" }}</button></form>
         <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
         {% endif %}
         <a class="button small" href="{{ r.url }}">보러 가기</a>
@@ -35,6 +36,15 @@
   {% endfor %}
   </ul>
 </section>
+{% endfor %}
+{% if pickable %}
+<form method="post" action="/ai/inbox/apply" id="inbox-bulk" class="inbox-bulk-bar" data-summary>
+  {% call summary_box(note="그 사이 바뀌었거나 이미 처리한 제안은 반영하지 않고 건너뛰어요. 다른 제안은 그대로 남아요.") %}
+    <li>고른 제안 <b data-count-checked="pick">{{ checked_n }}</b>건을 기록에 반영함</li>
+  {% endcall %}
+  <div class="row"><button type="submit" class="primary">고른 제안 반영</button> <span class="muted small">근거를 원문에서 찾은 제안은 처음부터 골라 두었어요</span></div>
+</form>
+{% endif %}
 {% else %}
 <div class="empty"><p class="muted">반영을 기다리는 AI 제안이 없어요. 영업기회의 활동 기록을 저장하거나 AI와 대화하면 제안이 여기에 모여요.</p></div>
 {% endif %}

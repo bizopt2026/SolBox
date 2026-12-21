@@ -90,8 +90,9 @@ flowchart LR
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
-| `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 |
+| `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
+| `app/memo_batch.py` | 메모함 여러 건 기록: 메모마다 활동 기록 초안(고객·종류·날짜, 규칙으로)과 한 번에 남기기 (클릭 줄이기 2026-12-21) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |

@@ -244,6 +244,11 @@ components:
     textColor: "{colors.bad}"
     rounded: "{rounded.sm}"
     padding: "4px 6px 4px 10px"
+  summary-confirm:
+    backgroundColor: "{colors.brand-wash}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sm}"
+    padding: "12px 16px"
   job-box:
     backgroundColor: "{colors.sunken}"
     textColor: "{colors.ink-2}"
@@ -462,6 +467,11 @@ components:
 - 스크립트가 없으면 서버가 그린 확인 화면(`confirm.html`, 640px 카드 + 지우면 일어나는 일 목록)에서 POST 한다.
 - 폼도 `data-confirm="질문"`(+ `data-ok`)이면 보내기 버튼 자리에서 같은 모양으로 되묻는다(예: 시스템 업데이트 적용). 서버가 "확인했다"를 알아야 하는 폼은 `data-confirm-field="칸 이름"` 을 달아, 확인하면 스크립트가 그 숨은 칸(값 1)을 붙여 보내고 스크립트가 없으면 칸이 없어 서버가 되묻는 줄을 그린다(업무 보고 요약 다시 쓰기의 `overwrite`).
 - `window.confirm` 같은 브라우저 기본 창은 쓰지 않는다.
+
+### Summary Confirm (요약 확인, 2026-12-21)
+- 여러 건을 한 번에 저장하는 폼(메모함 "고른 메모 기록", AI 제안함 "고른 제안 반영", 업무 보고 "한눈에" 확정, 수주 + 프로젝트)은 폼 안에 `summary_box` 상자("이렇게 저장할까요?" + 무엇이 몇 건 생기고·바뀌고·옮겨지는지)를 두고 `data-summary` 를 단다. 상자는 `brand-wash` 바탕, `brand-line` 1px + 왼쪽 4px 띠, 8px.
+- 스크립트가 있으면 보낼 때 같은 내용을 창(`dialog.summary-dialog`, 420px, `shadow-pop`)으로 한 번 묻는다: 주 버튼 [저장(누른 버튼 글자)] + [돌아가서 고치기], Esc 는 고치기. 숫자는 체크·입력에 따라 바뀐다. 스크립트가 없으면 화면의 상자가 요약이고 바로 보낸다.
+- 체크 줄을 모은 고르기 막대(`.inbox-bulk-bar`)는 목록 밑에 붙어 따라오는 흰 상자(`shadow-pop`)다.
 
 ### AI Status & AI Areas
 - **AI 상태 점** (`.aistat`): 위쪽 줄 오른쪽의 8px 점 + 13px 글. 사용 가능 초록, 작업 중 호박(1.4초 깜빡임), 실패 호박, 사용 불가 빨강, 꺼짐 회색. 1100~1319px 은 점만(정상이 아니면 점 + 짧은 글), 600px 이하는 점(12px) + 짧은 글("AI 꺼짐"·"AI 불가"·"AI 작업 중"·"AI 실패")을 주의·위험 옅은 알약에 담는다. 관리자에게는 AI 작업 목록 링크다.

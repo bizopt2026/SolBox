@@ -1,0 +1,68 @@
+{# 한눈에 (클릭 줄이기 2026-12-21, 디자인팀 시안 업무 보고 A안 "한 화면 3칸"): 지난 실적(자동) · 넘어온 계획(지난 계획 점검) · 이번 계획을 한 화면에서 보고,
+   "검토한 것 모두 저장하고 확정" 한 번(요약 확인 한 번)으로 점검·계획 저장과 확정을 함께 한다 (`POST /reports/<번호>/quick`).
+   자세한 표(실적 카드·점검 메모·계획의 담당·고객·메모)는 그대로 다른 단계에 있고, 여기서 손대지 않은 칸은 지금 값 그대로 보낸다. #}
+{% from "_macros.html" import rev_fields, form_token, pill, summary_box %}
+{% set k = data.kpis %}
+{% set typed = form["values"] if form.which == "quick" else none %}
+{% set check_vals = typed.check if typed is not none else {} %}
+{% set plan_rows = typed.plan if typed is not none else none %}
+{% set carried_ids = plan | selectattr("carried_from_id") | map(attribute="id") | list %}
+<form method="post" action="/reports/{{ report.id }}/quick" class="report-quick" data-summary>
+  {{ rev_fields(report, form.conflict if typed is not none else none, "/reports/" ~ report.id ~ "?step=overview") }}
+  {{ form_token() }}
+  {% if confirmed %}<p class="notice" role="note">확정한 보고예요. 고치려면 확정·파일 단계에서 먼저 확정을 풀어 주세요.</p>{% endif %}
+  <fieldset class="bare"{% if confirmed %} disabled{% endif %}>
+  <div class="cols3">
+    <section class="card col" aria-labelledby="ov-result-h">
+      <div class="card-head"><h2 id="ov-result-h">지난 실적 <span class="badge tone-ok">자동</span></h2><a class="small" href="?step=result">자세히</a></div>
+      <ul class="ov-kpis">
+        <li><b>{{ k.activities }}</b> 활동 기록</li>
+        <li><b>{{ data.opportunities | length }}</b> {{ ont.label("opportunity") }} 진전</li>
+        <li><b>{{ k.won }}</b> 수주</li>
+        <li><b>{{ k.proposals_active }}</b> 제안 진행</li>
+        <li><b>{{ k.followups_done }}</b> 후속 조치 완료</li>
+        <li{% if k.followups_overdue %} class="bad"{% endif %}><b>{{ k.followups_overdue }}</b> 기한 지난 후속 조치</li>
+      </ul>
+      {% if data.activities %}
+      <ul class="ov-lines">{% for a in data.activities[-activity_preview:] | reverse %}<li><span class="muted">{{ kdate(a.date) }}</span> {{ a.title or "(제목 없음)" }}{% if a.customers %} <span class="muted">· {{ a.customers | join(", ") }}</span>{% endif %}</li>{% endfor %}</ul>
+      {% if data.activities | length > activity_preview %}<p class="muted small">외 {{ data.activities | length - activity_preview }}건은 <a href="?step=result">실적</a>에서</p>{% endif %}
+      {% else %}<p class="muted">이 기간에 남긴 활동 기록이 없어요.</p>{% endif %}
+    </section>
+
+    <section class="card col" aria-labelledby="ov-check-h">
+      <div class="card-head"><h2 id="ov-check-h">지난 계획 점검 {% if check %}<span class="badge tone-violet">{{ check | length }}개</span>{% endif %}</h2>{% if check %}<a class="small" href="?step=check">메모 쓰기</a>{% endif %}</div>
+      {% if check %}
+      <p class="muted small">진행 중·미착수와 고르지 않은 항목은 이번 계획 맨 앞으로 넘어와요.</p>
+      <ul class="ov-lines ov-check">{% for it in check %}
+        {% set cur = check_vals.get(it.id, it.result) if typed is not none else it.result %}
+        <li><input type="hidden" name="item_id" value="{{ it.id }}"><input type="hidden" name="note_{{ it.id }}" value="{{ it.result_note }}">
+          <label for="ov-r-{{ it.id }}">{{ it.task }}{% if it.owner %} <span class="muted">· {{ it.owner }}</span>{% endif %}</label>
+          <select id="ov-r-{{ it.id }}" name="result_{{ it.id }}"><option value="">골라 주세요</option>{% for code, text in ont.PLAN_RESULTS.items() %}<option value="{{ code }}"{{ " selected" if cur == code }}>{{ text }}</option>{% endfor %}</select></li>
+      {% endfor %}</ul>
+      {% else %}<p class="muted">{% if prev %}지난 보고에 세운 계획이 없어요.{% else %}처음 보고라 점검할 계획이 없어요.{% endif %}</p>{% endif %}
+    </section>
+
+    <section class="card col" aria-labelledby="ov-plan-h">
+      <div class="card-head"><h2 id="ov-plan-h">다음 계획 <span class="muted small">{{ next_text }}</span></h2><a class="small" href="?step=plan">담당·고객까지</a></div>
+      <ul class="ov-lines ov-plan" id="ov-plan-rows">
+      {% for it in (plan_rows if plan_rows is not none else plan) %}
+        {% if plan_rows is not none %}{% set v = it %}{% else %}{% set v = {"id": it.id, "task": it.task, "owner": it.owner, "due": it.due.isoformat() if it.due else "", "note": it.note, "customer": it.customer.name if it.customer else ""} %}{% endif %}
+        <li><input type="hidden" name="pi_id" value="{{ v.id or '' }}"><input type="hidden" name="pi_owner" value="{{ v.owner }}"><input type="hidden" name="pi_note" value="{{ v.note }}"><input type="hidden" name="pi_customer" value="{{ v.customer }}">
+          {% if v.id in carried_ids %}<span class="badge tone-violet" data-code="carried">지난 계획</span>{% endif %}
+          <input name="pi_task" value="{{ v.task }}" aria-label="할 일"> <input type="date" name="pi_due" value="{{ v.due }}" aria-label="기한"></li>
+      {% endfor %}
+        <li><input type="hidden" name="pi_id" value=""><input type="hidden" name="pi_owner" value=""><input type="hidden" name="pi_note" value=""><input type="hidden" name="pi_customer" value="">
+          <input name="pi_task" placeholder="+ 새 할 일" aria-label="새 할 일"> <input type="date" name="pi_due" aria-label="기한"></li>
+      </ul>
+      <p class="help">할 일을 비운 줄은 지워져요. 담당·고객·메모는 "다음 계획" 단계에서 고쳐요.</p>
+    </section>
+  </div>
+  {% if report.plan_draft %}<p class="notice" role="note">표에 옮기지 않은 AI 계획 초안이 있어요. 확정은 지금 표대로 해요. 초안을 쓰려면 <a href="?step=plan">다음 계획</a>에서 "이 초안 쓰기"를 먼저 눌러 주세요.</p>{% endif %}
+  {% call summary_box(note="확정하면 숫자가 지금 값으로 고정돼요. 확정 뒤에도 확정·파일 단계에서 풀 수 있어요.") %}
+    {% if check %}<li>지난 계획 {{ check | length }}개 점검 결과 저장</li>{% endif %}
+    <li>다음 계획 <b data-count-filled="pi_task">{{ plan | length }}</b>개 저장</li>
+    <li>보고 확정 (활동 기록 {{ k.activities }}건 · 수주 {{ k.won }}건 기준)</li>
+  {% endcall %}
+  <div class="row savebar"><button type="submit" name="act" value="confirm" class="primary">검토한 것 모두 저장하고 확정</button> <button type="submit" name="act" value="save" data-summary-skip>저장만</button></div>
+  </fieldset>
+</form>

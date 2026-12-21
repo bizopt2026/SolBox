@@ -532,7 +532,8 @@ REPORT_STATUS_PLANNING = "planning"
 REPORT_STATUS_CONFIRMED = "confirmed"
 PLAN_RESULTS = {"done": "완료", "doing": "진행 중", "todo": "미착수", "dropped": "취소"}  # 계획 항목의 점검 결과 (빈 값 = 아직 점검 안 함)
 PLAN_CARRY_RESULTS = ("doing", "todo", "")  # 다음 계획으로 넘어가는 결과 (완료·취소는 넘기지 않는다)
-REPORT_STEPS = (("result", "실적"), ("check", "지난 계획 점검"), ("plan", "다음 계획"), ("files", "확정·파일"))  # 보고 화면의 단계 띠 (순서 강제 없음)
+REPORT_STEPS = (("overview", "한눈에"), ("result", "실적"), ("check", "지난 계획 점검"), ("plan", "다음 계획"), ("files", "확정·파일"))  # 보고 화면의 단계 띠 (순서 강제 없음)
+# "한눈에"(클릭 줄이기 2026-12-21, 디자인팀 시안 A안): 실적·지난 계획 점검·다음 계획 3칸을 한 화면에 두고 한 번에 저장·확정한다. 확정 전 보고의 기본 단계
 
 # AI 코워크 ①: 사업 방향·과제 (docs/superpowers/specs/2026-11-26-ai-cowork-design.md)
 STRATEGY_STATUSES = {"draft": "초안", "agreed": "합의", "closed": "종료"}  # 사업 방향 상태

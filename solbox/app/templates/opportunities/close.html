@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, rev_fields %}
+{% from "_macros.html" import page_header, form_error, rev_fields, summary_box %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
 {% block title %}{{ action_name }}{% endblock %}
 {% block content %}
 {{ page_header(action_name, crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, action_name), sub=opp.name ~ " · " ~ opp.customer.name) }}
 {{ form_error(error) }}
-<form method="post" action="/opportunities/{{ opp.id }}/close" class="form-page">
+{% set offer_project = stage == ont.OPPORTUNITY_STAGE_WON and opp.project_id is none %}
+<form method="post" action="/opportunities/{{ opp.id }}/close" class="form-page"{% if offer_project %} data-summary{% endif %}>
   {{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}
   <input type="hidden" name="stage" value="{{ stage }}">
   {% if back %}<input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="qs" value="{{ qs }}">{% endif %}
@@ -24,6 +25,18 @@
     </div>
     <p class="muted help">사유는 나중에 이기고 지는 까닭을 모아 보는 데 써요. 진행 중 단계로 되돌리면 사유는 비워지고 변경 이력에는 남아요.</p>
   </section>
+  {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21, 디자인팀 시안 A안): 기본 켬. 끄면 지금처럼 수주만 저장하고 전환은 나중에 #}
+  <section class="card stack project-too">
+    <input type="hidden" name="project_offer" value="1">
+    <label class="check"><input type="checkbox" name="make_project" value="1"{% if make_project %} checked{% endif %}> <b>{{ ont.label("project") }}도 만들기</b></label>
+    <div class="fld"><label for="f-project_name">{{ ont.prop("project", "name") }}</label><input id="f-project_name" name="project_name" value="{{ project_name }}" maxlength="200"></div>
+    <p class="muted help">같은 고객으로 새 {{ josa(ont.label("project"), "을/를") }} 만들고 이 {{ josa(ont.label("opportunity"), "을/를") }} 이어요{% if opp.bm %} ({{ josa(ont.label("bm"), "은/는") }} 이어받아요){% endif %}. 기존 {{ ont.label("project") }}에 이으려면 체크를 끄고 저장한 뒤 "{{ ont.label("project") }}로 전환"에서 골라 주세요.</p>
+    {% call summary_box() %}
+      <li>{{ ont.label("opportunity") }} "{{ opp.name }}" 단계를 수주로 바꿈</li>
+      <li data-show-checked="make_project"{% if not make_project %} hidden{% endif %}>{{ ont.label("project") }} 1건 새로 만듦 (고객 {{ opp.customer.name }})</li>
+    {% endcall %}
+  </section>
+  {% endif %}
   <div class="row savebar"><button type="submit" class="{{ 'danger danger-fill' if stage == ont.OPPORTUNITY_STAGE_LOST else 'primary' }}">{{ action_name }}</button> <a class="button" href="{{ cancel_url }}">취소</a></div>
 </form>
 {% endblock %}

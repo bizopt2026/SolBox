@@ -116,5 +116,5 @@ def test_report_page_shows_workspace_card(user_client, db):
     r = Report(unit="week", period_start=START, period_end=END)
     db.add(r)
     db.commit()
-    page = user_client.get(f"/reports/{r.id}").text
+    page = user_client.get(f"/reports/{r.id}?step=result").text
     assert 'id="workspace"' in page and "부지 인허가 지연" in page and "실증 추진" in page
