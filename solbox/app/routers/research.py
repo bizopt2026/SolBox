@@ -1,26 +1,29 @@
-"""웹 리서치: 실행 목록·상세, 솔루션 후보 등록, 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
+"""웹 리서치: 실행 목록·상세, 질문 리서치 의뢰(로그인한 누구나), 솔루션 후보 등록, 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
 from __future__ import annotations
 
+import secrets
 from dataclasses import replace
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import cowork, ontology, origin, ui
-from app.ai.gate import require_ai_on
+from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
 from app.db import get_db
+from app.guards import Once, form_once
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS
 from app.main import render
 from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
 from app.research import (
-    QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_TRIGGER, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
-    register_item, running_weekly, start_run,
+    QUESTION_DAILY_PER_USER, QUESTION_DUE_MAX_DAYS, QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_MAX_COUNT, QUESTION_OPEN_PER_USER,
+    QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
+    register_item, running_weekly, start_question, start_run,
 )
 from app.routers._common import paginate
 from app.security import require_admin, require_user
@@ -120,6 +123,70 @@ def list_runs(request: Request, q: str = "", area: str = "", page: str = "1", us
     pg = replace(pg, items=[run_summary(r) for r in pg.items])
     tabs = ui.seg_tabs(request, "area", list(RESEARCH_AREAS.items()), counts, area, total)
     return render(request, "research/list.html", pg=pg, q=q, area=area, tabs=tabs)
+
+
+ASK_URL = "/research/ask"
+ASK_CSRF_KEY = "research_ask_csrf"  # 세션에 둔 의뢰 폼의 CSRF 토큰 (보안팀 2026-12-21)
+ASK_CSRF_FIELD = "csrf"
+
+
+def _ask_csrf(request: Request) -> str:
+    """로그인 세션의 의뢰 폼 CSRF 토큰 (없으면 만든다). 폼의 숨은 칸에 넣고 POST 에서 맞춰 본다."""
+    token = request.session.get(ASK_CSRF_KEY)
+    if not isinstance(token, str) or len(token) < 16:
+        token = secrets.token_urlsafe(24)
+        request.session[ASK_CSRF_KEY] = token
+    return token
+
+
+async def require_ask_csrf(request: Request, user: User = Depends(require_user)) -> None:
+    """의뢰 POST 의 CSRF 검사: 로그인을 먼저 보고(로그인하지 않은 요청은 로그인 화면으로), 세션 토큰과 폼의 `csrf` 가 같아야 한다.
+    AI 꺼짐 검사(`require_ai_on`)보다 앞에 둔다."""
+    expected = request.session.get(ASK_CSRF_KEY)
+    try:
+        given = (await request.form()).get(ASK_CSRF_FIELD)
+    except Exception:  # noqa: BLE001  (폼이 아니면 토큰 없음)
+        given = None
+    if not isinstance(expected, str) or not isinstance(given, str) or not secrets.compare_digest(expected, given):
+        raise HTTPException(status_code=403, detail="의뢰 화면을 다시 열어 주세요 (보안 확인 값이 맞지 않아요).")
+
+
+def _ask_page(request: Request, *, status_code: int = 200, error: str | None = None, form: dict | None = None, flash=None) -> Response:
+    """질문 리서치 의뢰 화면 (2026-12-21): 로그인한 누구나 주제·질문(한 줄에 하나)·기한을 적어 서버의 AI 웹 조사를 맡긴다.
+    오류·AI 꺼짐으로 다시 그릴 때도 쓴 글을 잃지 않는다."""
+    form = form or {"topic": "", "questions": "", "due": ""}
+    limits = {"topic": QUESTION_TOPIC_MAX, "count": QUESTION_MAX_COUNT, "text": QUESTION_TEXT_MAX, "daily": QUESTION_DAILY_PER_USER,
+              "open": QUESTION_OPEN_PER_USER, "due_days": QUESTION_DUE_MAX_DAYS}
+    kw = {"flash": flash} if flash is not None else {}
+    return render(request, "research/ask.html", status_code=status_code, error=error, form=form, limits=limits, csrf=_ask_csrf(request), **kw)
+
+
+@router.get("/ask")
+def ask_page(request: Request, user: User = Depends(require_user)):
+    return _ask_page(request)
+
+
+def _ask_ai_off(request: Request, exc) -> Response | None:
+    """AI 꺼짐: 쓴 주제·질문·기한을 채운 의뢰 화면을 다시 그린다 (알림 `ai_off`)."""
+    form = {k: exc.first(k) for k in ("topic", "questions", "due")}
+    if not any(v.strip() for v in form.values()):
+        return None  # 쓴 글이 없으면 보통의 돌려보내기
+    return _ask_page(request, status_code=409, form=form, flash=notices.inline("ai_off", ASK_URL))
+
+
+@router.post("/ask", dependencies=[Depends(require_ask_csrf), Depends(require_ai_on)])
+@keeps_text(_ask_ai_off)
+def ask(
+    request: Request, topic: str = Form(""), questions: str = Form(""), due: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
+):
+    """질문 리서치 의뢰를 받는다 (명령줄 `research-ask` 와 같은 `start_question`: 같은 글 검사·남용 제한, 의뢰한 사람 이름으로 남는다)."""
+    try:
+        report = start_question(db, user.id, topic, questions, due, via=QUESTION_VIA_WEB,
+                                internal_domains=request.app.state.settings.research_internal_domains)
+    except QuestionProblem as e:
+        return _ask_page(request, status_code=400, error=str(e), form={"topic": topic, "questions": questions, "due": due})
+    return once.done(notices.redirect(f"/research/runs/{report.run_id}", "question_started"))
 
 
 @router.get("/runs/{run_id}")

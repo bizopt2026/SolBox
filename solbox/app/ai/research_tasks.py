@@ -124,7 +124,7 @@ def _research_question(db: Session, input: dict, runner: ClaudeRunner, settings:
     empty_work_folder(settings.research_work_dir)
     out = run_json(db, runner, prompt, QuestionOut, settings, allowed_tools=WEB_TOOLS,
                    timeout_s=settings.research_timeout_s, cwd=settings.research_work_dir)
-    cleaned = clean_question(out, request)
+    cleaned = clean_question(out, request, settings.research_internal_domains)
     if not any(a["answer"] for a in cleaned["answers"]):
         raise ClaudeError("bad_output", EMPTY_ANSWERS)
     report = db.get(ResearchReport, report_id)  # 긴 실행 동안 지워졌을 수 있다.

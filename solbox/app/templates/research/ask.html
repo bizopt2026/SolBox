@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, form_error, text_field, save_bar, form_token, ai_note %}
+{% block title %}질문 리서치 의뢰{% endblock %}
+{% block content %}
+{{ page_header("질문 리서치 의뢰", crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("리서치", "/research"), ("질문 리서치 의뢰", none)], sub="궁금한 것을 적으면 서버의 AI가 웹에서 질문별로 조사해 출처와 함께 리서치 화면에 남겨요.") }}
+{{ ai_note(ai_gate()) }}
+{{ form_error(error) }}
+<form method="post" action="/research/ask" class="form-page">
+  {{ form_token() }}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="card stack">
+    <p class="notice" role="note"><b>고객사명·개인정보는 넣지 마세요</b> (결과 전체 공개, 외부 검색됨). 사내망 주소(사설 IP·localhost·사내 도메인)가 든 질문은 받지 않아요.</p>
+    {{ text_field("주제", "topic", form.topic, required=true, help="예: EdgeDC 사업 검토 (" ~ limits.topic ~ "자까지)") }}
+    {{ text_field("질문", "questions", form.questions, required=true, rows=6, help="한 줄에 질문 하나, " ~ limits.count ~ "개까지 (질문 하나는 " ~ limits.text ~ "자까지)") }}
+    {{ text_field("결과가 필요한 날", "due", form.due, type="date", help="선택. 오늘부터 " ~ limits.due_days ~ "일 안") }}
+    <p class="muted">의뢰는 내 이름으로 남고, 결과는 솔박스 사용자 모두가 리서치 목록에서 볼 수 있어요. 한 사람이 하루 {{ limits.daily }}건, 동시에 {{ limits.open }}건까지 의뢰할 수 있어요.</p>
+  </section>
+  {{ save_bar("/research", "의뢰") }}
+</form>
+{% endblock %}

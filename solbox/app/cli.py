@@ -143,7 +143,8 @@ def _research_ask(session_factory, settings, args) -> None:
         raise SystemExit(AI_OFF)
     with _as_user(session_factory, args.user, write=True) as (db, user):
         try:
-            report = research.start_question(db, user.id, args.topic, args.question or [], args.due or "", via=research.QUESTION_VIA_CLI)
+            report = research.start_question(db, user.id, args.topic, args.question or [], args.due or "", via=research.QUESTION_VIA_CLI,
+                                             internal_domains=settings.research_internal_domains)
         except research.QuestionProblem as e:
             raise SystemExit(str(e)) from None
         req = report.request or {}

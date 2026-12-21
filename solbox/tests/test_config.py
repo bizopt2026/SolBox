@@ -45,3 +45,15 @@ def test_retired_mcp_switch_owner_is_ignored(tmp_path):
     cfg.write_text('data_dir = "data"\nsecret_key = "k"\nmcp_owner = "admin"\n', encoding="utf-8")
     with pytest.raises(SystemExit, match="알 수 없는 설정 키: mcp_owner"):
         load_settings(cfg)
+
+
+def test_research_internal_domains(tmp_path):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('data_dir = "data"\nsecret_key = "k"\n', encoding="utf-8")
+    assert load_settings(cfg).research_internal_domains == []
+    cfg.write_text('data_dir = "data"\nsecret_key = "k"\nresearch_internal_domains = [" .Intra.Example.test "]\n', encoding="utf-8")
+    assert load_settings(cfg).research_internal_domains == ["intra.example.test"]
+    for bad in ('"intra.example.test"', '[""]', '["a b"]', "[1]"):
+        cfg.write_text(f'data_dir = "data"\nsecret_key = "k"\nresearch_internal_domains = {bad}\n', encoding="utf-8")
+        with pytest.raises(SystemExit, match="research_internal_domains"):
+            load_settings(cfg)

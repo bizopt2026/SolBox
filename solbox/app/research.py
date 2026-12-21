@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.labels import ERROR_KINDS, RESEARCH_AREAS
 from app.models import AIJob, AppSetting, ResearchReport, ResearchRun, ResearchTopic, Solution, User
-from app import checks, ontology
+from app import checks, internal_net, ontology
 from app.proposals import check_sources
 from app.sources import describe_source
 
@@ -148,7 +148,7 @@ _QUERY_IN_PATH = re.compile(r"&[A-Za-z0-9_.\-]+=")
 
 
 def clean_url(url: str) -> str | None:
-    """http(s) 주소만 돌려준다. 공백·제어문자가 있거나 호스트가 없거나 너무 길면 None."""
+    """http(s) 주소만 돌려준다. 공백·제어문자가 있거나 호스트가 없거나 너무 길거나 사내망 주소(`internal_net.internal_host`)면 None."""
     url = (url or "").strip()
     if not url.startswith(("http://", "https://")) or len(url) > URL_MAX:
         return None
@@ -160,6 +160,8 @@ def clean_url(url: str) -> str | None:
     except ValueError:
         return None
     if not host or parts.username is not None or parts.password is not None:
+        return None
+    if internal_net.internal_host(host):  # 사내망 주소는 출처·링크로 남기지 않는다 (보안팀 2026-12-21: 결과가 모두에게 보인다)
         return None
     # "…/market&gsessionid=abc" 처럼 '?' 없이 '&이름=값' 이 경로에 붙은 주소는 첫 '&' 를 '?' 로 바로잡는다 (쿼리 값은 그대로 둔다)
     if not parts.query and (m := _QUERY_IN_PATH.search(parts.path)):
@@ -542,7 +544,7 @@ def item_text(db: Session, report: ResearchReport, item_key: str) -> str:
     return "\n".join(out)
 
 
-# ---------- 질문 리서치 (명령줄 `python -m app.cli research-ask` 로 의뢰한 질문별 웹 조사) ----------
+# ---------- 질문 리서치 (웹 화면 `/research/ask` 나 명령줄 `python -m app.cli research-ask` 로 의뢰한 질문별 웹 조사) ----------
 # 주간 분야 조사와 같은 실행·보고서 표를 쓰고, 실행 하나에 `kind="question"` 보고서 하나다. 작업은 AI 대기열(`research_question`)로 서버의
 # 처리기가 웹 도구(WebSearch·WebFetch)만으로 조사하고, 결과는 보고서·지식 사본(`research/<날짜>-question-<번호>.md`)·리서치 화면에 남는다.
 
@@ -551,6 +553,7 @@ QUESTION_KIND = "question"  # ResearchReport.kind
 QUESTION_JOB_KIND = "research_question"
 QUESTION_VIA_MCP = "mcp"  # 2026-12-16 없앤 MCP 서버로 의뢰한 옛 기록의 값 (기록에만 남는다)
 QUESTION_VIA_CLI = "cli"
+QUESTION_VIA_WEB = "web"  # 웹 리서치 화면의 "질문 리서치 의뢰" (2026-12-21, 관리자가 아니어도 의뢰)
 QUESTION_TOPIC_MAX = 100  # 주제 글자 수
 QUESTION_MAX_COUNT = 5  # 한 의뢰의 질문 수
 QUESTION_TEXT_MAX = 300  # 질문 하나의 글자 수
@@ -564,6 +567,8 @@ MAX_UNVERIFIED = 5  # 질문마다 남기는 "확인 못 한 점" 수
 SOURCE_DATE_MAX = 30
 NO_ANSWER_NOTE = "이 질문의 답을 찾지 못했어요."
 _DUE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# 사내망 주소 (보안팀 2026-12-21): 질문은 웹 검색어로 나가고 결과는 모두에게 보이므로, 회사 망 안의 주소를 적은 의뢰는 받지 않는다 (`app/internal_net.py`)
+INTERNAL_ADDRESS = "사내망 주소(사설 IP·localhost·사내 도메인)는 질문에 넣을 수 없어요. 질문은 외부 웹 검색어로 나가고 결과는 모두에게 보여요."
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
@@ -578,8 +583,14 @@ def _plain(text) -> str:
     return " ".join(text.split())
 
 
-def clean_question_request(topic, questions, due, today: date | None = None) -> dict:
-    """의뢰 글을 검사해 저장할 모양 `{"topic", "questions", "due"}` 으로. 받지 않으면 `QuestionProblem`."""
+def internal_address(text: str, internal_domains=()) -> str | None:
+    """글 속의 사내망 주소 하나 (없으면 None). 규칙은 `app/internal_net.py` (사설·IPv6·숫자 IP 변형·점 없는 호스트·사내 이름·설정 도메인)."""
+    return internal_net.find_internal(text, internal_domains)
+
+
+def clean_question_request(topic, questions, due, today: date | None = None, internal_domains=()) -> dict:
+    """의뢰 글을 검사해 저장할 모양 `{"topic", "questions", "due"}` 으로. 받지 않으면 `QuestionProblem`.
+    사내망 주소가 들어 있으면 받지 않는다 (`internal_address`)."""
     today = today or date.today()
     name = _plain(topic)
     if len(name) < 2:
@@ -601,6 +612,8 @@ def clean_question_request(topic, questions, due, today: date | None = None) -> 
         raise QuestionProblem(f"질문 하나는 {QUESTION_TEXT_MAX}자까지예요.")
     if len(name) + sum(len(q) for q in items) > QUESTION_TOTAL_MAX:
         raise QuestionProblem(f"주제와 질문을 합쳐 {QUESTION_TOTAL_MAX}자까지예요.")
+    if any(internal_address(text, internal_domains) for text in (name, *items)):
+        raise QuestionProblem(INTERNAL_ADDRESS)
     raw_due = (due or "").strip() if isinstance(due, str) else ""
     if due not in (None, "") and not isinstance(due, str):
         raise QuestionProblem("기한(due)은 YYYY-MM-DD 글로 주세요.")
@@ -621,11 +634,11 @@ def clean_question_request(topic, questions, due, today: date | None = None) -> 
 
 
 def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_CLI,
-                   now: datetime | None = None) -> ResearchReport:
+                   now: datetime | None = None, internal_domains=()) -> ResearchReport:
     """질문 리서치 의뢰를 받아 실행·보고서·AI 작업을 한 트랜잭션으로 만든다. 남용 제한(진행 중 수·하루 수)은 쓰기 잠금 안에서 센다.
     받지 않으면 `QuestionProblem` (아무것도 남기지 않는다). 작업은 서버의 AI 처리기가 집는다."""
     now = now or datetime.now()
-    request = clean_question_request(topic, questions, due, now.date())
+    request = clean_question_request(topic, questions, due, now.date(), internal_domains)
     db.rollback()  # 첫 문장이 쓰기여야 SQLite 쓰기 잠금을 먼저 잡는다 (동시에 와도 한도를 넘지 않게)
     run = ResearchRun(trigger=QUESTION_TRIGGER, requester_id=user_id, status="running", started_at=now)
     db.add(run)
@@ -659,9 +672,18 @@ def _source_date(raw) -> str:
     return _plain(raw)[:SOURCE_DATE_MAX]
 
 
-def clean_question(out: "QuestionOut", request: dict) -> dict:
+INTERNAL_HIDDEN_NOTE = "답에 사내망 주소가 들어 있어 숨겼어요."
+
+
+def clean_question(out: "QuestionOut", request: dict, internal_domains=()) -> dict:
     """AI가 만든 질문별 답을 저장할 모양으로: 의뢰한 질문 순서대로 한 줄씩 (번호 `no` 로 맞추고, 번호가 없으면 순서로),
-    출처는 안전한 http(s) 주소만·중복 없이·최대 8개, 확인 못 한 점은 최대 5개. 답이 없는 질문은 빈 답과 "답을 찾지 못했어요"."""
+    출처는 안전한 http(s) 주소만·중복 없이·최대 8개, 확인 못 한 점은 최대 5개. 답이 없는 질문은 빈 답과 "답을 찾지 못했어요".
+    결과는 모두에게 보이므로 (보안팀 2026-12-21) 사내망 주소인 출처와 사내망 주소가 든 출처 제목·확인 못 한 점·시사점은 빼고,
+    사내망 주소가 든 답은 숨긴다 (`internal_net`, 설정 `research_internal_domains` 포함)."""
+    domains = list(internal_domains)
+
+    def inside(text) -> bool:
+        return internal_address(str(text or ""), domains) is not None
     asked = [q for q in request.get("questions") or [] if isinstance(q, str)]
     by_no: dict[int, object] = {}
     for a in out.answers:
@@ -674,10 +696,13 @@ def clean_question(out: "QuestionOut", request: dict) -> dict:
         if a is None and unnumbered:
             a = unnumbered.pop(0)
         text = (a.answer if a is not None else "").strip()
+        hidden = bool(text) and inside(text)
+        if hidden:
+            text = ""
         by_url: dict[str, dict] = {}
         for s in (a.sources if a is not None else []):
             url = clean_url(s.url)
-            if url is None:
+            if url is None or internal_net.internal_host(urlsplit(url).hostname or "", domains) or inside(s.title):
                 continue
             if url in by_url:
                 by_url[url]["opened"] = by_url[url]["opened"] or bool(s.opened)
@@ -685,9 +710,9 @@ def clean_question(out: "QuestionOut", request: dict) -> dict:
                 continue
             by_url[url] = {"title": s.title.strip(), "url": url, "date": _source_date(s.date), "opened": bool(s.opened)}
         sources = list(by_url.values())[:MAX_ANSWER_SOURCES]
-        unverified = list(dict.fromkeys(u.strip() for u in (a.unverified if a is not None else []) if u.strip()))[:MAX_UNVERIFIED]
+        unverified = list(dict.fromkeys(u.strip() for u in (a.unverified if a is not None else []) if u.strip() and not inside(u)))[:MAX_UNVERIFIED]
         if not text:
-            unverified = [NO_ANSWER_NOTE, *unverified][:MAX_UNVERIFIED]
+            unverified = [INTERNAL_HIDDEN_NOTE if hidden else NO_ANSWER_NOTE, *unverified][:MAX_UNVERIFIED]
         if not text:
             needs_check = []
         elif not sources:
@@ -697,5 +722,6 @@ def clean_question(out: "QuestionOut", request: dict) -> dict:
         else:
             needs_check = []
         answers.append({"question": question, "answer": text, "sources": sources, "unverified": unverified, "needs_check": needs_check})
-    insights = [i.strip() for i in out.insights if i.strip()]
-    return {"title": out.title.strip(), "answers": answers, "insights": insights[:MAX_INSIGHTS]}
+    insights = [i.strip() for i in out.insights if i.strip() and not inside(i)]
+    title = out.title.strip()
+    return {"title": "" if inside(title) else title, "answers": answers, "insights": insights[:MAX_INSIGHTS]}
