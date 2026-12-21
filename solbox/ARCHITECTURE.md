@@ -93,7 +93,7 @@ flowchart LR
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
 | `app/contracts.py`, `routers/contracts.py` | 계약 기록: 상대방(고객·파트너 하나)·폼 검사·상태 이력·계약서 판과 판마다 검토 의견·요청 자료·첨부(주소 글)·회신 대기 일수·알림 날짜(해지 통지 기한·만료 30일 전)·수주 영업기회에서 채운 초안 (2026-12-21) |
-| `app/contract_upload.py`, `ai/contract_tasks.py`, `prompts/contract_extract.md` | 계약서 올리기: 올린 파일에서 글을 읽고 원본은 바로 지움, 글은 작업 폴더 `contract_work/` 에 AI 작업이 끝날 때까지만, AI 작업 `contract_extract`(도구 없음)가 기본 항목·특이사항을 뽑고, 확인 화면(`/contracts/draft/{작업}`)에서 사람이 고쳐 저장 (2026-12-21) |
+| `app/contract_upload.py`, `ai/contract_tasks.py`, `prompts/contract_extract.md` | 계약서 올리기: 글을 뽑을 수 있는 파일(PDF·Word·한글 .hwpx·글)은 글을 읽고 원본은 바로 지움(글 길, 도구 없음), 스캔 PDF·사진은 작업마다 만든 폴더에 두고 Claude CLI 가 그 폴더 안 Read 로 직접 봄(파일 길, `file_scope`), 작업 폴더 `contract_work/` 는 AI 작업이 끝나면 지움, AI 작업 `contract_extract` 가 기본 항목·특이사항을 뽑고, 확인 화면(`/contracts/draft/{작업}`)에서 사람이 고쳐 저장 (2026-12-21) |
 | `app/memo_batch.py` | 메모함 여러 건 기록: 메모마다 활동 기록 초안(고객·종류·날짜, 규칙으로)과 한 번에 남기기 (클릭 줄이기 2026-12-21) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |

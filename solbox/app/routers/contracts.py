@@ -156,11 +156,14 @@ def upload(request: Request, file: UploadFile | None = None, opportunity_id: str
     opp = _upload_opportunity(db, user, opportunity_id)
     settings = request.app.state.settings
     try:
-        text, name, cut = cu.read_upload(settings, file if hasattr(file, "filename") else None)
+        read = cu.read_upload(settings, file if hasattr(file, "filename") else None)
     except cu.UploadProblem as e:
         return _upload_page(request, opp, e.message)
-    stored = cu.store_text(settings, text)
-    job = enqueue(db, cu.KIND, cu.job_input(stored, name, opp, cut), user.id)
+    try:
+        job = enqueue(db, cu.KIND, cu.job_input(read, opp), user.id)
+    except BaseException:
+        cu.discard_input(settings, read)  # 작업을 넣지 못했으면 읽어 둔 글·파일을 남기지 않는다
+        raise
     return once.done(RedirectResponse(f"/contracts/draft/{job.id}", status_code=303))
 
 

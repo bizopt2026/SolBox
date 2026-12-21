@@ -135,9 +135,15 @@ def test_orderer_matches_customer_without_opportunity(app, user_client, db, sett
 def test_bad_files_are_refused_and_leave_nothing(user_client, db, settings):
     _c, o = _world(db)
     r = _upload(user_client, o, name="계약서.hwp", body=b"HWP")
-    assert r.status_code == 400 and "PDF 로 저장해서" in r.text
+    assert r.status_code == 400 and ".hwpx 나 PDF 로 저장해서" in r.text
     r = _upload(user_client, o, name="빈.txt", body=b"   ")
     assert r.status_code == 400 and "글을 읽지 못했어요" in r.text
+    r = _upload(user_client, o, name="계약서.exe", body=b"MZ")
+    assert r.status_code == 400 and cu.BAD_EXT in r.text
+    r = _upload(user_client, o, name="깨진.hwpx", body=b"not a zip")
+    assert r.status_code == 400 and "글을 읽지 못했어요" in r.text
+    r = _upload(user_client, o, name="사진.png", body=b"not an image")
+    assert r.status_code == 400 and cu.BAD_IMAGE in r.text
     r = user_client.post("/contracts/upload", data={"opportunity_id": str(o.id)}, follow_redirects=False)
     assert r.status_code == 400 and cu.NO_FILE in r.text
     assert db.scalar(select(AIJob.id)) is None and _work_files(settings) == []
@@ -203,3 +209,84 @@ def test_clean_and_paths_and_sweep(settings):
 
 def test_prompt_cut_note():
     assert "앞부분만" in cu.build_prompt("글", True) and "앞부분만" not in cu.build_prompt("글", False)
+
+
+def _blank_pdf() -> bytes:
+    import io
+
+    from pypdf import PdfWriter
+
+    w = PdfWriter()
+    w.add_blank_page(width=595, height=842)
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+def _hwpx(paragraphs) -> bytes:
+    import io
+    import zipfile
+
+    ns = 'xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section"'
+    body = "".join(f"<hp:p><hp:run><hp:t>{a}</hp:t><hp:t>{b}</hp:t></hp:run></hp:p>" for a, b in paragraphs)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("mimetype", "application/hwp+zip")
+        z.writestr("Contents/section1.xml", f'<?xml version="1.0" encoding="UTF-8"?><hs:sec {ns}>{body}</hs:sec>')
+        z.writestr("Contents/section0.xml", f'<?xml version="1.0" encoding="UTF-8"?><hs:sec {ns}><hp:p><hp:run><hp:t>용역 계약서</hp:t></hp:run></hp:p></hs:sec>')
+    return buf.getvalue()
+
+
+def test_hwpx_text_is_read_in_order(user_client, db, settings):
+    _c, o = _world(db)
+    r = _upload(user_client, o, name="계약서.hwpx", body=_hwpx([("계약금액: ", "금 일억원정"), ("발주처: ", "가나전자")]))
+    assert r.status_code == 303
+    job = db.scalars(select(AIJob)).one()
+    text = cu.text_path(settings, job.input["text_file"]).read_text(encoding="utf-8")
+    assert text == "용역 계약서\n계약금액: 금 일억원정\n발주처: 가나전자" and "work_dir" not in job.input
+
+
+def test_scanned_pdf_goes_to_claude_cli_file_read(app, user_client, db, settings, fake_claude):
+    _c, o = _world(db)
+    r = _upload(user_client, o, name="스캔 계약서.pdf", body=_blank_pdf())
+    assert r.status_code == 303
+    job = db.scalars(select(AIJob)).one()
+    assert job.input["doc"] == "계약서.pdf" and "text_file" not in job.input and job.input["file_name"] == "스캔 계약서.pdf"
+    folder = settings.contract_work_dir / job.input["work_dir"]
+    assert [p.name for p in folder.iterdir()] == ["계약서.pdf"] and _work_files(settings) == [job.input["work_dir"]]  # 올린 원본 이름의 파일은 없다
+    fake_claude.set(mode="ok", result=json.dumps(ANSWER, ensure_ascii=False))
+    assert _run(app, settings)
+    call = fake_claude.calls()[-1]
+    assert "`계약서.pdf` 파일(PDF)" in call["stdin"] and "Read 도구로" in call["stdin"]
+    assert "Read(./**)" in " ".join(call["argv"]) and "WebFetch" not in " ".join(call["argv"])  # 작업 폴더 안 Read 만
+    assert call["cwd"] == str(folder)
+    assert _work_files(settings) == []  # 작업이 끝나면 폴더째 지운다
+    db.expire_all()
+    assert "기본 항목 8개 중 8개" in user_client.get(f"/contracts/draft/{job.id}").text
+
+
+def test_photo_is_shrunk_copy_in_work_folder(user_client, db, settings):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (3000, 1500), "white").save(buf, "JPEG")
+    _world(db)
+    assert _upload(user_client, name="계약서 사진.jpg", body=buf.getvalue()).status_code == 303
+    job = db.scalars(select(AIJob)).one()
+    doc = cu.doc_path(settings, job.input["work_dir"], job.input["doc"])
+    with Image.open(doc) as im:
+        size = im.size
+    assert doc.name == "계약서.jpg" and max(size) == 2000
+    assert cu.doc_path(settings, "../x", "계약서.pdf") is None and cu.doc_path(settings, job.input["work_dir"], "../app.db") is None
+    assert cu.build_file_prompt("계약서.jpg").count("파일(사진)") == 1
+
+
+def test_old_work_folders_are_swept(settings):
+    d = settings.contract_work_dir / ("b" * 32)
+    d.mkdir(parents=True)
+    (d / "계약서.pdf").write_bytes(b"x")
+    past = time.time() - (cu.WORK_KEEP_HOURS + 1) * 3600
+    os.utime(d, (past, past))
+    assert cu.sweep(settings) == 1 and not d.exists()

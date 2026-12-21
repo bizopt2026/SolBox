@@ -11,13 +11,13 @@
   {% if opp %}<input type="hidden" name="opportunity_id" value="{{ opp.id }}">{% endif %}
   <section class="card stack">
     <div class="fld{{ ' has-error' if error }}"><label for="f-file">계약서 파일<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
-      {{ filepick("file", id="f-file", required=true, accept=exts | join(","), describedby="h-file") }}
-      <p class="help" id="h-file">PDF·Word(.docx)·글(.txt), {{ max_mb }}MB 까지. 한글(.hwp) 계약서는 PDF 로 저장해서 올려 주세요.</p>
+      {{ filepick("file", id="f-file", required=true, accept=(exts | join(",")) ~ ",.hwp", describedby="h-file") }}
+      <p class="help" id="h-file">PDF(스캔한 것도)·Word(.docx)·한글(.hwpx)·사진(.png·.jpg)·글(.txt), {{ max_mb }}MB 까지. 한글 옛 형식(.hwp)은 .hwpx 나 PDF 로 저장해서 올려 주세요.</p>
     </div>
     <ul class="plain muted small">
       <li>기본 항목({% for k in ["name", "orderer", "signed_on", "start_on", "end_on", "amount", "vat_included", "payment_terms"] %}{{ ont.prop("contract", k) }}{{ ", " if not loop.last }}{% endfor %})은 AI가 채우고, 그 밖의 조항은 특이사항으로 요약해요.</li>
       <li>저장하기 전에 확인 화면에서 고칠 수 있어요. 저장하기 전에는 아무것도 기록되지 않아요.</li>
-      <li>원본 파일은 보관하지 않아요. 글만 읽고 바로 지우고, 읽은 글도 AI가 다 읽으면 지워요. 계약 기록에는 고른 값과 파일 이름만 남아요.</li>
+      <li>원본 파일은 보관하지 않아요. 글을 뽑을 수 있는 파일은 글만 읽고 바로 지우고, 스캔한 PDF·사진은 AI가 직접 보는 동안만 두었다가 지워요. 계약 기록에는 고른 값과 파일 이름만 남아요.</li>
     </ul>
     {{ ai_note(aig, id="ai-note-contract") }}
   </section>
