@@ -272,6 +272,7 @@ class Project(Stamped, Base):
     customer: Mapped[Customer] = relationship(back_populates="projects")
     bm: Mapped[BM | None] = relationship(back_populates="projects")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="project")
+    contracts: Mapped[list[Contract]] = relationship(secondary="project_contracts", back_populates="projects")  # 고객과 맺은 계약 (R62, 2026-12-21)
 
 
 class BM(Stamped, Base):
@@ -369,6 +370,7 @@ class Opportunity(Stamped, Base):
     solutions: Mapped[list[Solution]] = relationship(secondary=opportunity_solutions, back_populates="opportunities")
     activities: Mapped[list[Activity]] = relationship(secondary=activity_opportunities, back_populates="opportunities")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="opportunity")
+    contracts: Mapped[list[Contract]] = relationship(secondary="opportunity_contracts", back_populates="opportunities")  # 관련 계약 (R61, 2026-12-21)
     stage_changes: Mapped[list[OpportunityStageChange]] = relationship(
         back_populates="opportunity", cascade="all, delete-orphan", passive_deletes=True, order_by="OpportunityStageChange.changed_at",
     )
@@ -1448,3 +1450,64 @@ class PendingCard(Base):
 
     def expire(self, now: datetime) -> None:
         self.decide(self.EXPIRED, "", "30일 동안 처리하지 않아 내용을 지웠어요", now)
+
+
+# ---- 계약 기록 (2026-12-21, BD팀 설계 초안·온톨로지 9장 "계약 기록은 만들고 견적·정산·매출은 만들지 않는다") ----
+# 영업기회·프로젝트가 계약을 가리킨다 (둘 다 여러 개). 규칙은 app/contracts.py
+opportunity_contracts = Table(
+    "opportunity_contracts",
+    Base.metadata,
+    Column("opportunity_id", ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True),
+    Column("contract_id", ForeignKey("contracts.id", ondelete="CASCADE"), primary_key=True),
+)
+project_contracts = Table(
+    "project_contracts",
+    Base.metadata,
+    Column("business_id", ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True),  # 프로젝트의 물리 열 이름 규칙(business_id) 그대로
+    Column("contract_id", ForeignKey("contracts.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Contract(Stamped, Base):
+    """계약 기록: 파트너·고객과 맺는 계약 한 건을 검토부터 만료까지. 주 상대방은 고객 또는 파트너 한 곳, 3자 계약의 다른 당사자는 `extra_parties` 줄.
+    판·검토 의견·요청 자료·첨부·이력은 이 기록 안의 JSON 줄 목록이다 (고칠 때는 새 목록을 대입한다). 팀 공유 기록 (app/visibility.py)."""
+
+    __tablename__ = "contracts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String)
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), nullable=True, index=True)  # 주 상대방 (고객, R59)
+    partner_id: Mapped[int | None] = mapped_column(ForeignKey("partners.id", ondelete="SET NULL"), nullable=True, index=True)  # 주 상대방 (파트너, R60)
+    kind: Mapped[str] = mapped_column(String, default="", server_default="")  # ontology.CONTRACT_KINDS (빈 값 = 모름)
+    our_role: Mapped[str] = mapped_column(String, default="", server_default="")  # ontology.CONTRACT_ROLES
+    status: Mapped[str] = mapped_column(String, default=ontology.CONTRACT_STATUS_DEFAULT)  # ontology.CONTRACT_STATUSES
+    start_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    amount: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 총액 (원 단위 정수, 통화는 currency)
+    currency: Mapped[str] = mapped_column(String, default=ontology.CONTRACT_CURRENCY_DEFAULT, server_default=ontology.CONTRACT_CURRENCY_DEFAULT)
+    vat_included: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # None = 확인 필요
+    unit_price: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # 단가형 (총액 없음)
+    auto_renew: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    notice_days: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 해지 통지 기한 (종료일 며칠 전)
+    termination_note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 임의해지 가능한 쪽 등 갱신·해지 조건
+    owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)  # BD 담당
+    reviewers: Mapped[str] = mapped_column(String, default="", server_default="")  # 법무·기술 검토자 (글)
+    waiting_to: Mapped[str] = mapped_column(String, default="", server_default="")  # 회신 대기: 누구에게
+    waiting_what: Mapped[str] = mapped_column(Text, default="", server_default="")  # 무엇을 보냈는지
+    waiting_since: Mapped[date | None] = mapped_column(Date, nullable=True)  # 보낸 날 (대기 일수는 화면이 센다)
+    storage_note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 보관 조건 (보안팀 검토 대상, 자리만)
+    memo: Mapped[str] = mapped_column(Text, default="", server_default="")
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True)  # 원 계약 (서명 뒤 변경 계약, R63)
+    extra_parties: Mapped[list] = mapped_column(JSON, default=list)  # [{id, kind: customer|partner, ref, name, role}]
+    versions: Mapped[list] = mapped_column(JSON, default=list)  # 계약서 판 [{id, name, received_on, clauses, annex_received, reviews: [{id, clause, summary, grade, ask}]}]
+    requests: Mapped[list] = mapped_column(JSON, default=list)  # 요청 자료 [{id, item, received}]
+    attachments: Mapped[list] = mapped_column(JSON, default=list)  # 첨부 [{id, label, url, note}] (파일은 두지 않는다)
+    review_log: Mapped[list] = mapped_column(JSON, default=list)  # 검토 이력 (검토 의견 저장 때 저절로) [{at, by, version, version_name, summary}]
+    status_log: Mapped[list] = mapped_column(JSON, default=list)  # 상태 이력 [{at, by, from, to}]
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만든 사람의 팀, guards 가 채운다)
+
+    customer: Mapped[Customer | None] = relationship()
+    partner: Mapped[Partner | None] = relationship()
+    parent: Mapped[Contract | None] = relationship(remote_side="Contract.id")
+    opportunities: Mapped[list[Opportunity]] = relationship(secondary=opportunity_contracts, back_populates="contracts")
+    projects: Mapped[list[Project]] = relationship(secondary=project_contracts, back_populates="contracts")

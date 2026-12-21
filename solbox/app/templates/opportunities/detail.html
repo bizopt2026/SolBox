@@ -38,6 +38,7 @@
     {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
     {% call props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on) if opp.won_approved_on else ""), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") %}
     {% if not opp.won_approved_on %}<p class="notice" role="note">품의 결재일이 없어 '27 목표 수주 실적에 아직 들어가지 않아요. <a href="/opportunities/{{ opp.id }}/edit#win">품의 결재일 적기</a></p>{% endif %}
+    {% if offer_contract %}<p class="notice" role="note">고객 계약 기록을 만들까요? 이 영업기회의 고객·금액을 채운 초안이 열리고, 저장해야 만들어져요. <a class="button small" href="/contracts/new?opportunity_id={{ opp.id }}">계약 기록 초안 열기</a></p>{% endif %}
     {% endcall %}
     {% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}

@@ -655,7 +655,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,
-        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router, goals as goals_router,
+        follow_ups, proposals, research, search, solutions, solution_fields as solution_fields_router, confirm, help as help_router, account, health, duplicates, reports, strategies, initiatives, workspace_files, cowork, alignment as alignment_router, ai_inbox as ai_inbox_router, ai_chat, needs as needs_router, bm_lab, pwa, memos, bids as bids_router, goals as goals_router, contracts as contracts_router,
     )  # 지연 임포트: 라우터가 render 를 쓴다
 
     app.include_router(health.router)
@@ -689,6 +689,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(ai_chat.router)  # AI 대화 전용 화면 /ai/{대상}/{번호} (2026-12-10)
     app.include_router(projects.router)
     app.include_router(projects.legacy_router)
+    app.include_router(contracts_router.router)  # 영업 › 계약 기록 (2026-12-21)
     app.include_router(solutions.router)
     app.include_router(files.router)
     app.include_router(intake.router)

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
+from app import contracts
 from app import business_types as bts, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
 from app import alignment, contact_history, history
@@ -119,7 +120,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra,
         opp=opp, error=error, **relations.page_related(db, opp, user),
-        can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
+        can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp), offer_contract=contracts.offer_contract(opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money,
         stale=opps.stale_badges(opp, now, touch), decision_gaps=opps.decision_gaps(db, opp, now),
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),

@@ -96,6 +96,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했어요."),
     "won_converted": ("ok", "수주로 바꾸고 프로젝트를 만들었어요."),
+    "contract_version_added": ("ok", "계약서 판을 더했어요. 검토 의견을 적어 주세요."),
+    "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
+    "contract_version_gone": ("warn", "그 계약서 판을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
     "ai_bulk_none": ("warn", "반영할 제안을 골라 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기

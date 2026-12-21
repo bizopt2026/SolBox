@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import sort_th, list_head, list_tools, empty_list, pager, links_text, none_dash, pill %}
+{% block title %}{{ ont.label("contract") }}{% endblock %}
+{# 계약 기록 목록 (2026-12-21): 상태 구분 탭(진행 중·체결·유효·끝남·보류), 검색(계약 이름·상대방), 걸러 보기·정렬 #}
+{% block content %}
+{% set cur_sort = current_sort(request) %}
+{{ list_head(ont.label("contract"), pg, q or flt, "/contracts/new", type="contract") }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", q, flt, "계약 이름, 상대방으로 찾기") }}{% endif %}
+{% if pg.items %}
+<div class="tablewrap"><table class="list-table">
+  <thead><tr>{{ sort_th(ont.prop("contract", "name"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("contract", "status") }}</th><th class="col-sec">{{ ont.prop("contract", "end_on") }}</th><th class="col-sec">{{ ont.prop("contract", "amount") }}</th><th class="col-sec">연결</th></tr></thead>
+  <tbody>
+  {% for c in pg.items %}
+    {% set cp = counterparty(c) %}{% set i = info[c.id] %}
+    <tr>
+      <td class="c-title"><a href="/contracts/{{ c.id }}" class="row-title">{{ c.name }}</a>
+        <small class="row-sub">{% if cp %}{{ cp.name }}{% endif %}{% if c.kind %} · {{ ont.CONTRACT_KINDS.get(c.kind, c.kind) }}{% endif %}</small>
+        <div class="row-meta">{{ pill("contract_status", c.status) }}<span>{{ links_text(i) }}</span></div>
+      </td>
+      <td class="col-sec">{{ pill("contract_status", c.status) }}</td>
+      <td class="col-sec num">{% if c.end_on %}{{ kdate(c.end_on) }}{% else %}<span class="muted">확인 필요</span>{% endif %}</td>
+      <td class="col-sec num">{{ amount_text(c) or none_dash() }}</td>
+      <td class="col-sec num">{{ links_text(i) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pg, request) }}
+{% else %}{{ empty_list(q or flt, "아직 계약 기록이 없어요. 수주한 영업기회 화면에서 \"계약 기록 만들기\"로 시작할 수 있어요.", "/contracts/new", "+ 계약 기록 만들기", clear_url="/contracts") }}{% endif %}
+{% endblock %}
