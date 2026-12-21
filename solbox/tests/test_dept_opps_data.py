@@ -32,15 +32,15 @@ def test_names_and_order():
 def test_ontology_registration():
     t = ontology.TYPES["dept_opportunity"]
     assert (t.label, t.table, t.list_url, t.detail_url, t.nav_group, t.mirror_path) == (
-        "본부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "sales", None)
+        "본부 영업기회", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}", "source", None)
     assert t.nav == "본부 영업기회"  # 5차: 메뉴·대상 이름 하나로
-    # 2026-12-21 사용자 결정 "왼쪽 메뉴로 되돌려": 영업 묶음의 메뉴 항목 (12/3 의 영업기회 안 보기 탭은 없앰)
+    # 2026-12-21 사용자 결정: 왼쪽 메뉴 항목("왼쪽 메뉴로 되돌려"), 소스 묶음("소스로 옮겨줘"). 12/3 의 영업기회 안 보기 탭은 없앰
     item = next(i for i in ontology.NAV_ITEMS if i.path == "dept-opportunities")
-    assert (item.label, item.group, item.href) == ("본부 영업기회", "sales", "/dept-opportunities")
+    assert (item.label, item.group, item.href) == ("본부 영업기회", "source", "/dept-opportunities")
     assert "opportunities" not in ontology.NAV_SCOPES and "dept-opportunities" not in ontology.NAV_ALIASES
     for url in ("/dept-opportunities", "/dept-opportunities/list", "/dept-opportunities/themes", "/dept-opportunities/import", "/dept-opportunities/7", "/dept-opportunities/7/edit"):
         assert ontology.nav_current(url) == "dept-opportunities", url
-    assert ontology.nav_current("/opportunities") == "opportunities" and ontology.nav_group_label("dept-opportunities") == "영업"
+    assert ontology.nav_current("/opportunities") == "opportunities" and ontology.nav_group_label("dept-opportunities") == "소스"
     assert "dept-opportunities" in ontology.NAV_ICONS
     for k in ("dept_opp_upsell", "dept_opp_for_solution", "dept_opp_briefing", "dept_opp_themes"):
         assert k in ontology.JOB_KINDS and k in ontology.JOB_EXPECTED
