@@ -29,7 +29,7 @@ def test_side_has_every_group_in_order(user_client):
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)
     assert groups == ["today", "planning", "source", "sales"], "직원에게는 관리 묶음이 없다"
     today = side.split('data-group="today"')[1].split("</nav>")[0]
-    assert re.findall(r'href="([^"]*)"', today) == ["/", "/memos", "/activities", "/intake", "/ai/inbox", "/ai/threads", "/reports"]  # (메모함 →) 기록 → 확인 → 보고 (2026-12-02, 메모함 2026-12-08)
+    assert re.findall(r'href="([^"]*)"', today) == ["/", "/memos", "/activities", "/ai/threads"]  # 홈 · 받은 함 · 기록·보고 · AI (2026-12-21)
     assert side.count('aria-current="page"') == 1 and 'href="/activities" aria-current="page"' in side
     assert side.index('class="cta" href="/intake/new"') < side.index('data-group="today"')
     assert 'class="side-help" href="/help"' in side
@@ -60,5 +60,33 @@ def test_feature_settings_live_on_their_feature_screens(admin_client, user_clien
 
 def test_ai_threads_page_highlights_its_own_menu_item(user_client):
     side = _side(user_client.get("/ai/threads").text)
-    assert 'href="/ai/threads" aria-current="page"' in side and 'href="/ai/inbox" aria-current="page"' not in side
-    assert 'href="/ai/inbox" aria-current="page"' in _side(user_client.get("/ai/inbox").text)
+    assert 'href="/ai/threads" aria-current="page"' in side and 'href="/ai/inbox"' not in side
+    assert 'href="/ai/threads" aria-current="page"' in _side(user_client.get("/ai/inbox").text)  # AI 제안함은 AI 메뉴 안 (2026-12-21)
+
+
+TODAY_SCOPES = {  # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정): 메뉴 항목 -> 탭 (이름, 주소)
+    "/memos": [("받은 메모", "/memos"), ("올린 파일", "/intake")],
+    "/activities": [("기록", "/activities"), ("보고", "/reports")],
+    "/ai/threads": [("대화", "/ai/threads"), ("반영 대기", "/ai/inbox")],
+}
+
+
+def _tabs(html):
+    m = re.search(r'<nav class="viewtog scope-tog" aria-label="보기">(.*?)</nav>', html, re.S)
+    return m and [(re.sub(r"<[^>]+>|\s*\d+$", "", t).strip(), h, bool(cur)) for h, cur, t in re.findall(r'<a href="([^"]+)"( aria-current="page")?>(.*?)</a>', m.group(1), re.S)]
+
+
+def test_today_menu_tabs_join_the_old_screens(user_client):
+    """묶인 화면마다 메뉴 안 탭이 있고, 지금 화면 탭이 켜지며 메뉴는 묶은 항목이 켜진다. 옛 주소는 그대로 열린다."""
+    for menu, tabs in TODAY_SCOPES.items():
+        for name, href in tabs:
+            r = user_client.get(href)
+            assert r.status_code == 200, href
+            assert _tabs(r.text) == [(n, h, h == href) for n, h in tabs], href
+            assert f'href="{menu}" aria-current="page"' in _side(r.text), href
+
+
+def test_scope_tabs_only_on_list_screens(user_client):
+    for url in ("/intake/new", "/activities/new", "/reports/new", "/"):
+        r = user_client.get(url)
+        assert r.status_code == 200 and _tabs(r.text) is None, url

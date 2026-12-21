@@ -1003,12 +1003,26 @@ NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 �
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
-NAV_ALIASES = {"follow-ups": "", "ai": "ai/inbox", "bm-lab": "bms", "bid-plans": "bids"}  # 신규 사업은 사업 모델, 발주계획은 입찰 공고 메뉴 안 (4차 개선). 본부 영업기회는 2026-12-21 다시 메뉴 항목
+NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규 사업은 사업 모델, 발주계획은 입찰 공고 메뉴 안 (4차 개선). 본부 영업기회는 2026-12-21 다시 메뉴 항목
+               # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 올린 파일은 받은 함, 업무 보고는 기록·보고, AI 제안함(/ai/…)은 AI 메뉴 안
+               "intake": "memos", "reports": "activities", "ai": "ai/threads"}
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
     "bids": (("입찰 공고", "/bids", "bids"), ("발주계획", "/bid-plans", "bid-plans")),  # 2026-12-10 2단계
+    # 오늘 묶음 정리 (2026-12-21): 각 처리 화면·주소는 그대로 두고 메뉴만 묶는다
+    "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake")),
+    "activities": (("기록", "/activities", "activities"), ("보고", "/reports", "reports")),
+    "ai/threads": (("대화", "/ai/threads", "ai/threads"), ("반영 대기", "/ai/inbox", "ai/inbox")),
 }
+
+
+def nav_scope_here(menu: str | None, path: str) -> str | None:
+    """메뉴 `menu` 가 품은 보기 가운데 지금 주소(`path`)가 그 목록 화면인 것의 앞 조각. 보기 전환 탭은 목록 화면에서만 그린다 (상세·폼 화면은 None)."""
+    for _name, href, key in NAV_SCOPES.get(menu or "", ()):
+        if path == href:
+            return key
+    return None
 
 
 class NavItem(NamedTuple):
@@ -1036,14 +1050,11 @@ def _type_nav_item(code: str) -> NavItem:
 # 묶음 안의 차례. 오늘 = 홈·활동 기록·올리기 묶음·AI 제안함·업무 보고 (기록 → 확인 → 보고), 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
 # 소스 = 고객니즈·솔루션·파트너·사업 모델·리서치·입찰 공고·본부 영업기회, 영업 = 고객관리·영업기회·제안·프로젝트·계약 (2026-12-02 업무 절차 재편, 본부 영업기회는 2026-12-21)
 NAV_ITEMS = (
-    NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
-    NavItem("memos", "메모함", "today"),  # 띵즈 업무 할 일이 모이는 곳 → 골라서 활동 기록으로 (2026-12-08)
-    # 오늘 순서 (2026-12-02): 기록하기(활동 기록·올리기 묶음) → 확인하기(AI 제안함) → 보고하기(업무 보고, 주 1회)
-    _type_nav_item("activity"),
-    NavItem("intake", TERMS["intake_nav"], "today", badge="ready"),
-    NavItem("ai/inbox", "AI 제안함", "today"),
-    NavItem("ai/threads", "AI 대화", "today"),  # 모든 대상의 AI 대화를 한곳에서 (2026-12-10)
-    _type_nav_item("report"),
+    NavItem("", "홈", "today"),  # 오늘 묶음. AI 제안 건수는 홈 '확인할 것' 에 보인다
+    # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 홈 · 받은 함 · 기록·보고 · AI. 묶인 화면은 메뉴 안 탭(NAV_SCOPES)
+    NavItem("memos", "받은 함", "today", badge="ready"),  # 받은 메모(띵즈 업무 할 일, 2026-12-08) / 올린 파일. 배지 = 올린 파일 확인 대기 수
+    NavItem("activities", "기록·보고", "today"),  # 기록(활동 기록) / 보고(업무 보고, 기록을 모아 쓴다)
+    NavItem("ai/threads", "AI", "today"),  # 대화(모든 대상의 AI 대화, 2026-12-10) / 반영 대기(AI 제안함). 상세 화면의 AI 대화 입구는 그대로
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     NavItem("goals", "목표 진척", "planning"),  # 연간 목표 대비 실적 ('27 목표, 2026-12-15, app/goals.py)
     # 소스 순서 (2026-12-02): 수요(고객니즈) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
@@ -1064,10 +1075,8 @@ ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "s
 # 메뉴 항목마다 다른 작은 선 그림 (24×24, 외부 파일 없이 SVG 조각 그대로). 키 = NavItem.path. 새 메뉴 항목은 여기에도 더한다 (tests/test_beta_d.py 가 빠짐·겹침을 본다).
 NAV_ICONS = {
     "": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
-    "ai/inbox": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
     "ai/threads": '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
-    "intake": '<path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/>',
-    "memos": '<path d="M5 4h14v16l-4-3H5z"/><path d="M8 9h8M8 13h5"/>',
+    "memos": '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',  # 받은 함 (2026-12-21, 받은 편지함 모양)
     "bids": '<path d="M4 20h10"/><path d="M6 16l6-6"/><path d="M10 6l4-4 6 6-4 4z"/>',
     "activities": '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',
     "reports": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h3"/>',

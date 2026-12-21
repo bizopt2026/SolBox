@@ -2261,6 +2261,7 @@ fieldset.cust-swap[hidden] { display: none; }
 .scope-tog a { padding: 6px 2px; background: none; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--ink-3); font-size: var(--fs-body); }
 .scope-tog a[aria-current="page"] { background: none; color: var(--ink); border-bottom-color: var(--brand); font-weight: var(--fw-strong); }
 .scope-tog a:hover { color: var(--ink); text-decoration: none; }
+.scope-tog .nav-badge { margin-left: 4px; vertical-align: 1px; }  /* 받은 함 › 올린 파일 탭의 확인 대기 수 (2026-12-21) */
 .viewtog:not(.scope-tog) a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-deep); }
 /* 6차 비평 F28: 휴대폰 목록은 카드 모양이라 머리글 줄(제목 칸 하나)을 숨기고(화면 읽기에는 남긴다), 제목 줄의 보기 전환은 제목 밑 한 줄로 */
 @media (max-width: 600px) {

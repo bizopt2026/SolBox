@@ -25,7 +25,7 @@ def test_every_nav_item_has_a_known_group():
             assert t.nav_group in groups, f"{t.code}: 메뉴에 있는 대상은 묶음(nav_group)이 있어야 한다"
             path = t.list_url.strip("/").removesuffix("/list")
             in_menu = any(i.path in (t.list_url.strip("/"), path) and i.label == t.nav for i in ontology.NAV_ITEMS)
-            in_scope = path in ontology.NAV_ALIASES and any(path in [k for _n, _h, k in v] for v in ontology.NAV_SCOPES.values())  # 다른 메뉴 안의 보기 (4차 개선)
+            in_scope = any(path in [k for _n, _h, k in v] for v in ontology.NAV_SCOPES.values())  # 메뉴 안의 보기 (4차 개선, 오늘 묶음 2026-12-21)
             assert in_menu or in_scope, f"{t.code}: 메뉴 정의에 빠졌다"
         else:
             assert t.nav_group is None, t.code
@@ -34,7 +34,7 @@ def test_every_nav_item_has_a_known_group():
 def test_nav_groups_order_and_labels():
     out = ontology.nav_groups(is_admin=False)
     assert [(g.label, [i.label for i in g.items]) for g in out] == [
-        ("오늘", ["홈", "메모함", "활동 기록", "올린 파일", "AI 제안함", "AI 대화", "업무 보고"]),  # 기록 → 확인 → 보고 (2026-12-02)
+        ("오늘", ["홈", "받은 함", "기록·보고", "AI"]),  # 7개 → 4개, 묶인 화면은 메뉴 안 탭 (2026-12-21 사용자 결정)
         ("사업기획", ["사업 방향", "과제", "목표 진척"]),  # 목표 진척 (2026-12-15)  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)  # 업무 절차 순서 (2026-12-02)
         ("소스", ["고객 니즈", "솔루션", "파트너", "사업 모델", "리서치", "입찰 공고", "본부 영업기회"]),  # 본부 영업기회: 소스 맨 끝 (2026-12-21)  # 입찰 공고: 바깥에서 찾기 (2026-12-10, 사용자 결정) # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
         ("영업", ["고객", "영업기회", "제안", "프로젝트", "계약"]),
@@ -47,10 +47,12 @@ def test_nav_groups_order_and_labels():
 def test_current_nav_item():
     cur = ontology.nav_current
     assert cur("/") == "" and cur("/solutions") == "solutions" and cur("/solutions/3/edit") == "solutions"
-    assert cur("/intake/new") == "intake" and cur("/research/runs/2") == "research"
+    assert cur("/intake/new") == "memos" and cur("/research/runs/2") == "research"  # 올린 파일은 받은 함 안 (2026-12-21)
     assert cur("/admin/jobs") == "admin/jobs" and cur("/admin/research") == "research"  # 기능 설정은 그 기능의 항목 (2026-11-27)
     assert cur("/search") is None and cur("/nothing") is None
-    assert cur("/ai/threads") == "ai/threads" and cur("/ai/inbox") == "ai/inbox" and cur("/ai/solution/3") == "ai/inbox"  # 두 마디 항목이 별칭보다 먼저
+    assert cur("/ai/threads") == "ai/threads" and cur("/ai/threads/4") == "ai/threads"
+    assert cur("/ai/inbox") == "ai/threads" and cur("/ai/solution/3") == "ai/threads"  # AI 제안함은 AI 메뉴의 "반영 대기" 탭 (2026-12-21)
+    assert cur("/memos") == "memos" and cur("/intake/3") == "memos" and cur("/reports/2") == "activities" and cur("/activities/new") == "activities"
     assert cur("/follow-ups") == ""  # 후속 조치 목록은 홈 구역
 
 
@@ -98,7 +100,9 @@ def test_logged_out_pages_have_no_sidebar(client):
 def test_ready_badge_stays_in_sidebar(user_client, db):
     db.add(Intake(status="ready", created_by_id=1))
     db.commit()
-    assert re.search(r'<a href="/intake"[^>]*>.*?class="nav-badge"', _side(user_client.get("/").text), re.S)
+    assert re.search(r'<a href="/memos"[^>]*>.*?받은 함 <span class="nav-badge"', _side(user_client.get("/").text), re.S)  # 받은 함 메뉴 (2026-12-21)
+    tabs = re.search(r'<nav class="viewtog scope-tog".*?</nav>', user_client.get("/intake").text, re.S).group(0)
+    assert re.search(r'<a href="/intake" aria-current="page">올린 파일 <span class="nav-badge"[^>]*>1</span>', tabs)
 
 
 # --- AI 상태 -------------------------------------------------------------------------------------------------------
