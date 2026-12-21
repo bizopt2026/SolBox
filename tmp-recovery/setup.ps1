@@ -1,4 +1,4 @@
-# 자동 시작 점검 스크립트 시험 준비: 새 폴더 솔박스 + 일부러 틀린 작업 설정(꺼짐·트리거 꺼짐·배터리·네트워크·72시간 제한)
+﻿# 자동 시작 점검 스크립트 시험 준비: 새 폴더 솔박스 + 일부러 틀린 작업 설정(꺼짐·트리거 꺼짐·배터리·네트워크·72시간 제한)
 $ErrorActionPreference = 'Stop'
 $ws = $env:GITHUB_WORKSPACE
 $app = 'C:\Apps\SolBox\solbox'

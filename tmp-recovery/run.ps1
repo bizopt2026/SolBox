@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Continue'
+﻿$ErrorActionPreference = 'Continue'
 $f = Join-Path $env:GITHUB_WORKSPACE 'tmp-recovery\autostart.ps1'
 $app = 'C:\Apps\SolBox\solbox'
 $fail = 0
