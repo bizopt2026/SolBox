@@ -114,7 +114,7 @@ def test_internal_address_found(text):
 
 
 @pytest.mark.parametrize("text", [
-    "KT클라우드의 모듈형 DC 계획은?", "8.8.8.8 은 누구의 DNS 인가?", "172.32.0.1 대역", "버전 1.2.3 출시일", "https://www.kt.com 공지",
+    "KT클라우드의 모듈형 DC 계획은?", "8.8.8.8 은 누구의 DNS 인가?", "172.32.0.1 대역", "버전 1.2.3 출시일", "https://news.example.test 공지",
     "localhosting 업체", "2026.12.21 발표",
 ])
 def test_public_text_not_internal(text):
@@ -122,11 +122,11 @@ def test_public_text_not_internal(text):
 
 
 def test_internal_domains_from_settings():
-    assert internal_address("https://wiki.intra.example.co.kr/x 정리", ["intra.example.co.kr"]) == "intra.example.co.kr"
-    assert internal_address("intra.example.co.kr 소개", [".INTRA.example.co.kr"]) == "intra.example.co.kr"
-    assert internal_address("myintra.example.co.kr", ["intra.example.co.kr"]) is None  # 다른 도메인
+    assert internal_address("https://wiki.intra.example.test/x 정리", ["intra.example.test"]) is not None
+    assert internal_address("intra.example.test 소개", [".INTRA.example.test"]) is not None
+    assert internal_address("myintra.example.test", ["intra.example.test"]) is None  # 다른 도메인
     with pytest.raises(QuestionProblem, match="사내망 주소"):
-        clean_question_request("주제", ["사내 위키 wiki.intra.example.co.kr 요약"], "", internal_domains=["intra.example.co.kr"])
+        clean_question_request("주제", ["사내 위키 wiki.intra.example.test 요약"], "", internal_domains=["intra.example.test"])
     with pytest.raises(QuestionProblem, match="사내망 주소"):
         clean_question_request("10.0.0.5 서버", ["질문"], "")  # 주제도 본다
 
@@ -134,8 +134,8 @@ def test_internal_domains_from_settings():
 def test_web_ask_refuses_internal_address_and_keeps_text(app, user_client, db):
     r = user_client.post("/research/ask", data=_form(user_client, questions="http://192.168.10.20/erp 매출 화면 요약"))
     assert r.status_code == 400 and "사내망 주소" in r.text and "192.168.10.20/erp" in r.text
-    app.state.settings.research_internal_domains = ["intra.example.co.kr"]
-    r = user_client.post("/research/ask", data=_form(user_client, questions="wiki.intra.example.co.kr 정리"))
+    app.state.settings.research_internal_domains = ["intra.example.test"]
+    r = user_client.post("/research/ask", data=_form(user_client, questions="wiki.intra.example.test 정리"))
     assert r.status_code == 400 and "사내망 주소" in r.text
     assert db.query(ResearchRun).count() == 0 and db.query(AIJob).count() == 0
 
@@ -152,3 +152,75 @@ def test_question_text_is_escaped(user_client, db):
     # 오류로 다시 그린 폼도 쓴 글을 이스케이프한다
     r = user_client.post("/research/ask", data=_form(user_client, questions=evil + "\n" + "\n".join(f"질문 {i}" for i in range(5))))
     assert r.status_code == 400 and "<script>alert" not in r.text and "&lt;script&gt;" in r.text
+
+
+# ---------- 보안팀 2차 (2026-12-21): 점 없는 호스트·IPv6·숫자 IP 변형·결과 출처 ----------
+
+@pytest.mark.parametrize("text", [
+    "http://sapprd:8000/sap/bc 화면", "http://intranet/ 공지", "https://groupware/mail", "//erp/login", "sapprd:8000 접속",
+    "http://user@sapprd/x", "http://[::1]:8443/", "[fe80::1] 장비", "fd12:3456:789a::1 서버", "::1 로 접속", "http://[::ffff:10.0.0.1]/",
+    "::ffff:192.168.0.1", "fec0::1", "http://2130706433/", "2130706433", "http://0x7f000001/", "0x7f000001", "http://0177.0.0.1/",
+    "0177.0.0.1", "http://127.1/", "127.1 에서", "127.0.1 주소", "http://10.1/", "http://0xa.0x1.0x2.0x3/", "http://3232235777:80/",
+    "http://LOCALHOST./", "http://0/", "http://[::]/", "ff02::1",
+])
+def test_internal_variants_found(text):
+    assert internal_address(text) is not None, text
+
+
+@pytest.mark.parametrize("text", [
+    "https://news.example.test:443/news", "https://example.test:8443/a", "news.example.test:443", "회의는 10:30 시작", "12:30:45 기록", "비율 3:2",
+    "10.5% 성장", "1.0 버전", "2026.12.21 발표", "C++ :: 연산자", "가격 1230:45", "http://8.8.8.8/", "http://[2001:4860:4860::8888]/",
+    "매출 20261221원", "8.8.4.4 DNS", "Q1:2026 실적",
+])
+def test_public_variants_not_internal(text):
+    assert internal_address(text) is None, text
+
+
+def test_loose_ipv4_reads_like_inet_aton():
+    from app.internal_net import loose_ipv4
+
+    assert str(loose_ipv4("127.1")) == "127.0.0.1"
+    assert str(loose_ipv4("2130706433")) == "127.0.0.1"
+    assert str(loose_ipv4("0x7f000001")) == "127.0.0.1"
+    assert str(loose_ipv4("0177.0.0.1")) == "127.0.0.1"
+    assert str(loose_ipv4("10.1.2")) == "10.1.0.2"
+    assert loose_ipv4("256.1.1.1") is None and loose_ipv4("1.2.3.4.5") is None and loose_ipv4("4294967296") is None and loose_ipv4("08.1") is None
+
+
+def test_web_ask_refuses_dotless_v6_and_numeric_variants(user_client, db):
+    for q in ("http://sapprd:8000/ 매출", "http://[::1]/", "http://2130706433/", "http://0x7f000001/", "http://127.1/"):
+        r = user_client.post("/research/ask", data=_form(user_client, questions=q))
+        assert r.status_code == 400 and "사내망 주소" in r.text, q
+    assert db.query(ResearchRun).count() == 0
+
+
+def test_clean_url_drops_internal_hosts():
+    from app.research import clean_url
+
+    for url in ("http://sapprd:8000/x", "http://10.0.0.1/", "http://[::1]/", "http://2130706433/", "http://127.1/", "http://wiki.corp/a"):
+        assert clean_url(url) is None, url
+    assert clean_url("https://news.example.test/news") == "https://news.example.test/news"
+
+
+def test_question_results_drop_internal_sources_and_hide_answers():
+    from app.ai.research_tasks import QuestionOut
+    from app.research import INTERNAL_HIDDEN_NOTE, clean_question
+
+    out = QuestionOut.model_validate({
+        "title": "검토",
+        "answers": [
+            {"no": 1, "answer": "공개 기사 내용이에요.", "unverified": ["사내 위키 http://intranet/x 는 못 열었어요", "공식 기준 없음"],
+             "sources": [{"title": "기사", "url": "https://news.example.test/a", "opened": True},
+                         {"title": "사내", "url": "http://sapprd:8000/sap", "opened": True},
+                         {"title": "도메인", "url": "https://wiki.intra.example.test/p", "opened": True},
+                         {"title": "http://10.0.0.5 사본", "url": "https://news.example.test/b", "opened": True}]},
+            {"no": 2, "answer": "자세한 건 http://192.168.0.10/erp 에서 봐요.", "sources": [{"title": "기사", "url": "https://news.example.test/c", "opened": True}]},
+        ],
+        "insights": ["공개 시사점", "http://[fd00::1]/ 참고"],
+    })
+    cleaned = clean_question(out, {"questions": ["질문 하나", "질문 둘"]}, ["intra.example.test"])
+    first, second = cleaned["answers"]
+    assert [s["url"] for s in first["sources"]] == ["https://news.example.test/a"]
+    assert first["unverified"] == ["공식 기준 없음"]
+    assert second["answer"] == "" and second["unverified"][0] == INTERNAL_HIDDEN_NOTE
+    assert cleaned["insights"] == ["공개 시사점"]

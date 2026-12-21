@@ -37,7 +37,7 @@ class Settings:
     # card-pending 의 --user 를 생략할 수 있고, 모든 --user 명령이 이 아이디로만 실행된다 (다른 아이디를 주면 거절).
     # 환경 변수·명령 인자로는 바꿀 수 없고 이 설정 파일에서만 바꾼다. 비우면 지금처럼 --user 를 꼭 적는다.
     cli_user: str = ""
-    research_internal_domains: list[str] = field(default_factory=list)  # 질문 리서치가 거절할 사내 도메인 (예: ["corp.example.co.kr"]). 사설 IP·localhost·.local 등은 늘 거절
+    research_internal_domains: list[str] = field(default_factory=list)  # 질문 리서치가 거절할 사내 도메인 (예: ["corp.example.test"]). 사설 IP·localhost·.local 등은 늘 거절
     transcriber: str = "none"
     transcribe_model: str = "small"
     transcribe_language: str = "ko"
@@ -233,7 +233,7 @@ def load_settings(path: Path | None = None) -> Settings:
     if "research_internal_domains" in raw:
         v = raw["research_internal_domains"]
         if not isinstance(v, list) or not all(isinstance(d, str) and d.strip() and " " not in d.strip() for d in v):
-            raise _bad("research_internal_domains", f"{v!r} (도메인 글 목록. 예: [\"intra.example.co.kr\"])")
+            raise _bad("research_internal_domains", f"{v!r} (도메인 글 목록. 예: [\"intra.example.test\"])")
         raw["research_internal_domains"] = [d.strip().lower().lstrip(".") for d in v]
     if "card_inbox_interval_min" in raw:
         v = raw["card_inbox_interval_min"]
