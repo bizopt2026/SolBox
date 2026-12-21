@@ -318,6 +318,7 @@ from tests.test_beta_e import AI_POSTS
 F8_URLS = {
     "/research/ask": "/research/ask",  # 로그인 검사가 CSRF 검사보다 먼저 (2026-12-21)
     "/research/runs/{run_id}/follow-up": "/research/runs/1/follow-up",
+    "/contracts/upload": "/contracts/upload",  # 계약서 올리기 (2026-12-21)
     "/opportunities/analysis/ai": "/opportunities/analysis/ai", "/bms/{bm_id}/ideas": "/bms/1/ideas",
     "/dept-opportunities/{dept_id}/ai": "/dept-opportunities/1/ai", "/dept-opportunities/ai-batch": "/dept-opportunities/ai-batch",
     "/solutions/{solution_id}/dept-search": "/solutions/1/dept-search",

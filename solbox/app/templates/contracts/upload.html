@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, form_token, filepick, ai_attrs, ai_note %}
 {% block title %}계약서 올리기{% endblock %}
-{# 계약서 올리기 (2026-12-21): 파일 하나 → 글만 읽고 원본은 바로 지움 → AI 가 기본 항목을 채우고 특이사항을 요약한 확인 화면 (규칙 app/contract_upload.py) #}
+{# 계약서 올리기 (2026-12-21): 파일 하나 → 글만 읽고 원본은 바로 지움 → AI가 기본 항목을 채우고 특이사항을 요약한 확인 화면 (규칙 app/contract_upload.py) #}
 {% block content %}
 {% set aig = ai_gate() %}
 {{ page_header("계약서 올리기", crumbs=ui.crumbs("contract", last="계약서 올리기"), sub=(opp.name ~ " · " ~ opp.customer.name) if opp else "계약서를 올리면 계약 기록을 채워 드려요") }}
