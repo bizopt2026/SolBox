@@ -174,6 +174,7 @@ def test_full_proposal_page_shows_stalled_notice_when_off(app, admin_client, db,
 
 # AI 작업을 새로 만드는 POST 라우트 (require_ai_on 을 다는 곳). 새 것이 생기면 여기와 알림 표를 함께 고친다.
 AI_POSTS = {
+    "/research/ask",
     "/opportunities/{opportunity_id}/ai/review", "/opportunities/analysis/ai", "/solutions/{solution_id}/draft", "/activities/draft", "/activities/draft/memo/{memo_id}", "/activities/draft/{job_id}/retry", "/admin/system/ai-check",
     "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages", "/cowork/threads/{thread_id}/retry", "/alignment/{code}/{target_id}/check",
     "/cowork/{code}/{target_id}/threads/web", "/cowork/threads/{thread_id}/web", "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search",
@@ -265,10 +266,18 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
         "/solutions/{solution_id}/dept-search": "/solutions/1/dept-search",
         "/dept-opportunities/imports/{imp_id}/briefing": "/dept-opportunities/imports/1/briefing",
         "/dept-opportunities/themes": "/dept-opportunities/themes",
+        "/research/ask": "/research/ask",
     }
     assert set(paths) == AI_POSTS
     before = db.query(AIJob).count()
     for route, url in paths.items():
+        if route == "/research/ask":  # 질문 리서치 의뢰: CSRF 토큰(세션)을 먼저 맞춘 뒤 AI 꺼짐을 보고, 쓴 글을 채운 같은 폼을 돌려준다 (2026-12-21)
+            import re
+
+            tok = re.search(r'name="csrf" value="([^"]+)"', admin_client.get("/research/ask").text).group(1)
+            r = admin_client.post(url, data={"csrf": tok, "topic": "주제", "questions": "질문"}, follow_redirects=False)
+            assert r.status_code == 409 and "AI가 꺼져 있어" in r.text, (route, r.status_code)
+            continue
         r = admin_client.post(url, data={"message": "x", "raw_text": "메모"}, headers={"referer": "http://testserver/proposals/1"}, follow_redirects=False)
         if route in ("/activities/draft", "/proposals/{proposal_id}/chat", "/reports/{report_id}/chat", "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages", "/cowork/{code}/{target_id}/threads/web", "/cowork/threads/{thread_id}/web"):  # 베타 F: 쓴 글이 있는 라우트는 글을 채운 같은 폼을 돌려준다 (test_beta_f)
             assert r.status_code == 409 and "AI가 꺼져 있어" in r.text, (route, r.status_code)

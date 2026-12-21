@@ -1,6 +1,7 @@
 """웹 리서치: 주제와 실행 주기 설정."""
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 from dataclasses import asdict, dataclass
@@ -542,7 +543,7 @@ def item_text(db: Session, report: ResearchReport, item_key: str) -> str:
     return "\n".join(out)
 
 
-# ---------- 질문 리서치 (명령줄 `python -m app.cli research-ask` 로 의뢰한 질문별 웹 조사) ----------
+# ---------- 질문 리서치 (웹 화면 `/research/ask` 나 명령줄 `python -m app.cli research-ask` 로 의뢰한 질문별 웹 조사) ----------
 # 주간 분야 조사와 같은 실행·보고서 표를 쓰고, 실행 하나에 `kind="question"` 보고서 하나다. 작업은 AI 대기열(`research_question`)로 서버의
 # 처리기가 웹 도구(WebSearch·WebFetch)만으로 조사하고, 결과는 보고서·지식 사본(`research/<날짜>-question-<번호>.md`)·리서치 화면에 남는다.
 
@@ -551,6 +552,7 @@ QUESTION_KIND = "question"  # ResearchReport.kind
 QUESTION_JOB_KIND = "research_question"
 QUESTION_VIA_MCP = "mcp"  # 2026-12-16 없앤 MCP 서버로 의뢰한 옛 기록의 값 (기록에만 남는다)
 QUESTION_VIA_CLI = "cli"
+QUESTION_VIA_WEB = "web"  # 웹 리서치 화면의 "질문 리서치 의뢰" (2026-12-21, 관리자가 아니어도 의뢰)
 QUESTION_TOPIC_MAX = 100  # 주제 글자 수
 QUESTION_MAX_COUNT = 5  # 한 의뢰의 질문 수
 QUESTION_TEXT_MAX = 300  # 질문 하나의 글자 수
@@ -564,6 +566,10 @@ MAX_UNVERIFIED = 5  # 질문마다 남기는 "확인 못 한 점" 수
 SOURCE_DATE_MAX = 30
 NO_ANSWER_NOTE = "이 질문의 답을 찾지 못했어요."
 _DUE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# 사내망 주소 (보안팀 2026-12-21): 질문은 웹 검색어로 나가고 결과는 모두에게 보이므로, 회사 망 안의 주소를 적은 의뢰는 받지 않는다
+_IPV4 = re.compile(r"(?<![0-9.])(\d{1,3}(?:\.\d{1,3}){3})(?![0-9])")
+_LOCAL_HOST = re.compile(r"(?<![\w.-])(?:localhost|[\w-]+(?:\.[\w-]+)*\.(?:local|lan|internal|intranet|corp|localdomain|home\.arpa))(?![\w-])", re.I)
+INTERNAL_ADDRESS = "사내망 주소(사설 IP·localhost·사내 도메인)는 질문에 넣을 수 없어요. 질문은 외부 웹 검색어로 나가고 결과는 모두에게 보여요."
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 
@@ -578,8 +584,30 @@ def _plain(text) -> str:
     return " ".join(text.split())
 
 
-def clean_question_request(topic, questions, due, today: date | None = None) -> dict:
-    """의뢰 글을 검사해 저장할 모양 `{"topic", "questions", "due"}` 으로. 받지 않으면 `QuestionProblem`."""
+def internal_address(text: str, internal_domains=()) -> str | None:
+    """글 속의 사내망 주소 하나 (없으면 None): 사설·루프백·링크 로컬·예약 IPv4, localhost, .local·.lan·.internal·.intranet·.corp 등
+    사내 전용 이름, 설정 `research_internal_domains` 의 도메인과 그 하위 도메인."""
+    for m in _IPV4.finditer(text):
+        try:
+            ip = ipaddress.IPv4Address(m.group(1))
+        except ValueError:
+            continue
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified:
+            return m.group(1)
+    m = _LOCAL_HOST.search(text)
+    if m:
+        return m.group(0)
+    low = text.lower()
+    for domain in internal_domains:
+        d = domain.strip().lower().lstrip(".")
+        if d and re.search(r"(?<![\w-])(?:[\w-]+\.)*" + re.escape(d) + r"(?![\w-])", low):
+            return d
+    return None
+
+
+def clean_question_request(topic, questions, due, today: date | None = None, internal_domains=()) -> dict:
+    """의뢰 글을 검사해 저장할 모양 `{"topic", "questions", "due"}` 으로. 받지 않으면 `QuestionProblem`.
+    사내망 주소가 들어 있으면 받지 않는다 (`internal_address`)."""
     today = today or date.today()
     name = _plain(topic)
     if len(name) < 2:
@@ -601,6 +629,8 @@ def clean_question_request(topic, questions, due, today: date | None = None) -> 
         raise QuestionProblem(f"질문 하나는 {QUESTION_TEXT_MAX}자까지예요.")
     if len(name) + sum(len(q) for q in items) > QUESTION_TOTAL_MAX:
         raise QuestionProblem(f"주제와 질문을 합쳐 {QUESTION_TOTAL_MAX}자까지예요.")
+    if any(internal_address(text, internal_domains) for text in (name, *items)):
+        raise QuestionProblem(INTERNAL_ADDRESS)
     raw_due = (due or "").strip() if isinstance(due, str) else ""
     if due not in (None, "") and not isinstance(due, str):
         raise QuestionProblem("기한(due)은 YYYY-MM-DD 글로 주세요.")
@@ -621,11 +651,11 @@ def clean_question_request(topic, questions, due, today: date | None = None) -> 
 
 
 def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_CLI,
-                   now: datetime | None = None) -> ResearchReport:
+                   now: datetime | None = None, internal_domains=()) -> ResearchReport:
     """질문 리서치 의뢰를 받아 실행·보고서·AI 작업을 한 트랜잭션으로 만든다. 남용 제한(진행 중 수·하루 수)은 쓰기 잠금 안에서 센다.
     받지 않으면 `QuestionProblem` (아무것도 남기지 않는다). 작업은 서버의 AI 처리기가 집는다."""
     now = now or datetime.now()
-    request = clean_question_request(topic, questions, due, now.date())
+    request = clean_question_request(topic, questions, due, now.date(), internal_domains)
     db.rollback()  # 첫 문장이 쓰기여야 SQLite 쓰기 잠금을 먼저 잡는다 (동시에 와도 한도를 넘지 않게)
     run = ResearchRun(trigger=QUESTION_TRIGGER, requester_id=user_id, status="running", started_at=now)
     db.add(run)

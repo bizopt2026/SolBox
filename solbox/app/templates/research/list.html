@@ -2,7 +2,7 @@
 {% from "_macros.html" import list_head, list_tools, empty_list, pager, pill, title_cell, none_dash %}
 {% block title %}리서치{% endblock %}
 {% block content %}
-{{ list_head("리서치", pg, q or area, type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
+{{ list_head("리서치", pg, q or area, new_url="/research/ask", new_label="+ 질문 리서치 의뢰", type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}{# 로그인한 누구나 질문 리서치를 의뢰한다 (2026-12-21) #}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점, 질문으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
@@ -30,5 +30,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or area, "아직 리서치 결과가 없어요. 주간 조사가 끝나면 여기에 쌓여요.", clear_url="/research") }}{% endif %}
+{% else %}{{ empty_list(q or area, "아직 리서치 결과가 없어요. 주간 조사가 끝나거나 질문 리서치를 의뢰하면 여기에 쌓여요.", clear_url="/research") }}{% endif %}
 {% endblock %}
