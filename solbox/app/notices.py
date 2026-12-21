@@ -160,6 +160,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "research_started": ("ok", "조사를 시작했어요. 끝나면 목록에 나타나요."),
     "research_retry": ("ok", "다시 조사를 시작했어요."),
     "research_busy": ("warn", "이미 조사가 진행 중이에요."),
+    "follow_up_started": ("ok", "이어서 물었어요. 서버의 AI가 앞선 답을 바탕으로 조사하고, 끝나면 아래 '이어서 묻기'에 답이 붙어요."),
     "question_started": ("ok", "질문 리서치를 의뢰했어요. 서버의 AI가 웹에서 조사하고, 끝나면 이 화면에 답이 나타나요."),
     "no_topics": ("warn", "사용 중인 리서치 주제가 없어요."),
     "field_created": ("ok", "분야를 더했어요."),

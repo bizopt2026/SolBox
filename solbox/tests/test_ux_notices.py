@@ -180,7 +180,7 @@ POST_NOTICES = {
     "/intake/cards": "cards_read, cards_need_map", "/intake/{intake_id}/cards-map": "cards_read, not_ready", "/intake/{intake_id}/cards-remap": "cards_remap",
     "/jobs/{job_id}/retry": "ai_off, (JSON 응답: 화면이 새 작업 번호로 이어 감)",
     "/research/runs/{run_id}/candidate": "candidate_registered, already_registered", "/research/runs/{run_id}/delete": "deleted",
-    "/research/run": "research_started, research_busy, no_topics, ai_off", "/research/ask": "question_started, ai_off", "/research/reports/{report_id}/retry": "research_retry, research_busy, ai_off",
+    "/research/run": "research_started, research_busy, no_topics, ai_off", "/research/ask": "question_started, ai_off", "/research/runs/{run_id}/follow-up": "follow_up_started, ai_off", "/research/reports/{report_id}/retry": "research_retry, research_busy, ai_off",
     "/admin/solution-fields": "field_created", "/admin/solution-fields/{field_id}": "field_renamed", "/admin/solution-fields/{field_id}/move": "field_moved",
     "/admin/solution-fields/{field_id}/active": "field_on, field_off", "/admin/solution-fields/{field_id}/delete": "field_deleted",
     "/admin/users": "created", "/admin/users/{user_id}": "saved",

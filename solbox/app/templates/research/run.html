@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill, confirm_link, ai_attrs, ai_note, check_badge %}
+{% from "_macros.html" import page_header, pill, confirm_link, ai_attrs, ai_note, check_badge, form_error, form_token, text_field %}
 {% block title %}{{ "질문 리서치" if question else "리서치" }} {{ kdate(run.started_at) }}{% endblock %}
 {% block content %}
 {% set n_trends = areas | map(attribute="trends") | map("length") | sum %}
@@ -31,12 +31,8 @@
   {% if user.role != "admin" %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}
 </section>
 {% endif %}
-{% if question %}{% set qr = question.report %}
-<section class="card stack" id="answers">
-  <div class="section-head"><h2>{{ question.topic }}</h2></div>
-  <p class="muted">{{ ont.RUN_TRIGGERS.get(run.trigger, run.trigger) }}{% if requester %} · {{ requester.name or requester.username }}{% endif %} · {{ kdatetime(run.started_at) }}{% if question.due %} · 기한 {{ question.due }}{% endif %}</p>
-  {% if qr.status == "done" %}
-    {% if question.answers %}<ul class="trends">{% for a in question.answers %}
+{% macro answer_list(q) %}
+    {% if q.answers %}<ul class="trends">{% for a in q.answers %}
     <li class="trend">
       <details class="trend-card" open>
         <summary><strong class="trend-title">질문 {{ loop.index }}. {{ a.question }}</strong>{% set notes = check_items(a.needs_check) %}<span class="trend-badges"><span class="muted">출처 {{ a.sources | length }}개</span>{% if notes %}{{ check_badge(notes[0].kind, notes[0].text) }}{% endif %}</span></summary>
@@ -49,13 +45,42 @@
         </div>
       </details>
     </li>{% endfor %}</ul>{% endif %}
-    {% if question.insights %}<h3>시사점</h3><ul>{% for i in question.insights %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+    {% if q.insights %}<h3>시사점</h3><ul>{% for i in q.insights %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+{% endmacro %}
+{% if question %}{% set qr = question.report %}
+<section class="card stack" id="answers">
+  <div class="section-head"><h2>{{ question.topic }}</h2></div>
+  <p class="muted">{{ ont.RUN_TRIGGERS.get(run.trigger, run.trigger) }}{% if requester %} · {{ requester.name or requester.username }}{% endif %} · {{ kdatetime(run.started_at) }}{% if question.due %} · 기한 {{ question.due }}{% endif %}</p>
+  {% if qr.status == "done" %}
+    {{ answer_list(question) }}
   {% elif qr.status == "failed" %}
     <p class="error" role="alert">조사하지 못했어요. {{ qr.error }}</p>
   {% else %}
     <p class="muted">조사 중이에요. 끝나면 이 자리에 질문마다 답이 나타나요.</p>
   {% endif %}
   {% if qr.status != "done" %}<h3>의뢰한 질문</h3><ol>{% for q in question.questions %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
+</section>
+<section class="card stack" id="follow-up">{# 이어서 묻기 (2026-12-21): 결과를 바탕으로 후속 질문 → 후속 조사 → 이 화면에 이어 붙는다 #}
+  <div class="section-head"><h2>이어서 묻기{% if follow_ups %} <span class="count">{{ follow_ups | length }}건</span>{% endif %}</h2></div>
+  {% for f in follow_ups %}{% set fr = f.report %}
+  <article class="stack fu-item" id="fu-{{ fr.id }}">
+    <p class="muted">{% if f.asker %}{{ f.asker.name or f.asker.username }} · {% endif %}{{ kdatetime(f.run.started_at) if f.run else "" }} · {{ pill("run_status", f.run.status) if f.run else "" }}</p>
+    {% if fr.status == "done" %}{{ answer_list(f) }}
+    {% elif fr.status == "failed" %}<p class="error" role="alert">조사하지 못했어요. {{ fr.error }}</p><ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol>
+    {% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p><ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
+  </article>
+  {% endfor %}
+  {% if qr.status == "done" %}
+  {{ ai_note(ai_gate()) }}
+  {{ form_error(fu_error) }}
+  <form method="post" action="/research/runs/{{ run.id }}/follow-up" class="stack">
+    {{ form_token() }}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="notice" role="note"><b>고객사명·개인정보는 넣지 마세요</b> (결과 전체 공개, 외부 검색됨). 후속 질문과 답도 원래 결과처럼 솔박스 사용자 모두가 봐요. 사내망 주소(사설 IP·localhost·사내 도메인)가 든 질문은 받지 않아요.</p>
+    {{ text_field("후속 질문", "questions", fu_text, required=true, rows=3, help="위 답을 바탕으로 더 알고 싶은 것을 한 줄에 하나씩, " ~ fu_limits.count ~ "개까지. 한 사람 하루 " ~ fu_limits.daily ~ "건·동시 " ~ fu_limits.open ~ "건 한도에 같이 세요.") }}
+    <div class="row"><button type="submit" class="primary">이어서 조사</button></div>
+  </form>
+  {% else %}<p class="muted">조사가 끝나면 결과를 바탕으로 이어서 물을 수 있어요.</p>{% endif %}
 </section>
 {% endif %}
 {% macro toggle_all(target) %}<span class="toggle-all" data-target="{{ target }}" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>{% endmacro %}

@@ -23,7 +23,7 @@ from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, U
 from app.research import (
     QUESTION_DAILY_PER_USER, QUESTION_DUE_MAX_DAYS, QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_MAX_COUNT, QUESTION_OPEN_PER_USER,
     QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
-    register_item, running_weekly, start_question, start_run,
+    follow_ups, register_item, root_report_id, running_weekly, start_follow_up, start_question, start_run,
 )
 from app.routers._common import paginate
 from app.security import require_admin, require_user
@@ -106,9 +106,21 @@ def run_summary(run: ResearchRun) -> dict:
     }
 
 
+def _follow_up_root(run: ResearchRun) -> int | None:
+    """후속 질문 실행이면 원래 보고서 번호."""
+    return next((rid for rid in (root_report_id(r) for r in run.reports if r.kind == QUESTION_KIND) if rid is not None), None)
+
+
+def _without_follow_ups(db: Session, runs: list[ResearchRun]) -> list[ResearchRun]:
+    roots = {rid for rid in (_follow_up_root(r) for r in runs) if rid is not None}
+    alive = set(db.scalars(select(ResearchReport.id).where(ResearchReport.id.in_(roots)))) if roots else set()
+    return [r for r in runs if _follow_up_root(r) not in alive]
+
+
 @router.get("")
 def list_runs(request: Request, q: str = "", area: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
     runs = db.query(ResearchRun).options(selectinload(ResearchRun.reports)).order_by(ResearchRun.started_at.desc(), ResearchRun.id.desc()).all()
+    runs = _without_follow_ups(db, runs)  # 후속 질문은 원래 조사 화면에 이어 붙어 보인다 (2026-12-21)
     q = q.strip()
     if q:
         runs = [r for r in runs if q.lower() in _search_text(r)]
@@ -189,11 +201,59 @@ def ask(
     return once.done(notices.redirect(f"/research/runs/{report.run_id}", "question_started"))
 
 
+def _root_run(db: Session, run_id: int) -> tuple[ResearchRun, ResearchReport]:
+    run = db.get(ResearchRun, run_id)
+    root = next((r for r in run.reports if r.kind == QUESTION_KIND), None) if run is not None else None
+    if run is None or root is None or root_report_id(root) is not None:
+        raise HTTPException(status_code=404, detail="이어서 물을 질문 리서치를 찾을 수 없어요.")
+    return run, root
+
+
+def _follow_up_ai_off(request: Request, exc) -> Response | None:
+    """AI 꺼짐: 쓴 후속 질문을 채운 실행 화면을 다시 그린다 (알림 `ai_off`)."""
+    text = exc.first("questions")
+    if not text.strip():
+        return None
+    with request.app.state.session_factory() as db:
+        try:
+            run, _root = _root_run(db, int(request.path_params.get("run_id")))
+        except (HTTPException, TypeError, ValueError):
+            return None
+        return _run_page(request, db, run, status_code=409, fu_text=text, flash=notices.inline("ai_off", f"/research/runs/{run.id}"))
+
+
+@router.post("/runs/{run_id}/follow-up", dependencies=[Depends(require_ask_csrf), Depends(require_ai_on)])
+@keeps_text(_follow_up_ai_off)
+def follow_up(
+    run_id: int, request: Request, questions: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
+):
+    """결과 화면에서 이어서 묻기 (2026-12-21): 앞선 질문·답을 맥락으로 넘긴 후속 질문 리서치. 의뢰와 같은 한도·사내망 거절·CSRF,
+    결과는 원래 결과와 같이 모두에게 보이고 원래 실행 화면에 이어 붙는다."""
+    run, root = _root_run(db, run_id)
+    try:
+        report = start_follow_up(db, user.id, root, questions, QUESTION_VIA_WEB,
+                                 internal_domains=request.app.state.settings.research_internal_domains)
+    except QuestionProblem as e:
+        run, _root = _root_run(db, run_id)  # start_follow_up 이 되돌린 뒤 다시 읽는다
+        return _run_page(request, db, run, status_code=400, fu_error=str(e), fu_text=questions)
+    return once.done(notices.redirect(f"/research/runs/{run_id}#fu-{report.id}", "follow_up_started"))
+
+
 @router.get("/runs/{run_id}")
 def run_page(run_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     run = db.get(ResearchRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="조사 실행을 찾을 수 없어요.")
+    root_id = _follow_up_root(run)
+    root = db.get(ResearchReport, root_id) if root_id is not None else None
+    if root is not None:  # 후속 질문은 원래 조사 화면의 그 자리로
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{run.reports[0].id if run.reports else ''}", status_code=303)
+    return _run_page(request, db, run)
+
+
+def _run_page(request: Request, db: Session, run: ResearchRun, *, status_code: int = 200, fu_error: str | None = None, fu_text: str = "", flash=None):
     suggest = next((r for r in run.reports if r.kind == "suggest" and r.status == "done"), None)
     suggestions = []
     for index, s in enumerate(suggest.suggestions if suggest else []):
@@ -220,9 +280,18 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     # 일부만 실패한 조사: 무엇이 실패했는지와 (관리자에게) 다시 시도 (베타 점검 2026-11-27: 배지만 "일부 실패"였다)
     failed = [{"report": r, "name": report_name(r)} for r in run.reports if r.status == "failed"]
     chats = item_thread_counts(db, report_ids)
-    question = question_view(next((r for r in run.reports if r.kind == QUESTION_KIND), None))
+    question_report = next((r for r in run.reports if r.kind == QUESTION_KIND), None)
+    question = question_view(question_report)
     requester = db.get(User, run.requester_id) if run.requester_id else None
-    return render(request, "research/run.html", question=question, requester=requester, chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
+    fus = []
+    if question_report is not None:
+        for rep in follow_ups(db, question_report.id):
+            asker = db.get(User, rep.run.requester_id) if rep.run is not None and rep.run.requester_id else None
+            fus.append({**question_view(rep), "asker": asker, "run": rep.run})
+    kw = {"flash": flash} if flash is not None else {}
+    return render(request, "research/run.html", status_code=status_code, follow_ups=fus, fu_error=fu_error, fu_text=fu_text,
+                  csrf=_ask_csrf(request), fu_limits={"count": QUESTION_MAX_COUNT, "daily": QUESTION_DAILY_PER_USER, "open": QUESTION_OPEN_PER_USER},
+                  **kw, question=question, requester=requester, chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
                   suggest_insights=suggest_insights, src=SourceLookup(db, ui=True), registered=registered)
 
 

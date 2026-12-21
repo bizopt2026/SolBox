@@ -90,6 +90,8 @@ class KeywordsOut(BaseModel):
 EMPTY_KEYWORDS = "추천할 주제를 만들지 못했어요."
 EMPTY_ANSWERS = "질문에 대한 답을 하나도 찾지 못했어요."
 REQUEST_OPEN, REQUEST_CLOSE = "<<<REQUEST", "REQUEST>>>"
+PRIOR_OPEN, PRIOR_CLOSE = "<<<PRIOR", "PRIOR>>>"  # 후속 질문의 앞선 질문·답 (참고 자료, 지시 아님)
+PRIOR_NONE = "(없음: 처음 묻는 질문)"
 MAX_LISTED = 200  # 프롬프트에 적는 솔루션·파트너·제안 건의 최대 개수
 
 
@@ -103,10 +105,29 @@ def _safe_request(text: str) -> str:
     return str(text).replace(REQUEST_CLOSE, "REQUEST> >>").replace(REQUEST_OPEN, "<<< REQUEST").strip()
 
 
+def _safe_prior(text: str) -> str:
+    """앞선 질문·답(웹에서 온 글)이 참고 자료 구분 표시나 의뢰 구분 표시를 닫거나 새로 열지 못하게 한다."""
+    return (_safe_request(text).replace(PRIOR_CLOSE, "PRIOR> >>").replace(PRIOR_OPEN, "<<< PRIOR").strip())
+
+
 def question_block(request: dict) -> str:
-    """프롬프트의 의뢰 구역 안에 넣는 글: 주제와 번호 붙인 질문."""
+    """프롬프트의 의뢰 구역 안에 넣는 글: 주제와 번호 붙인 질문 (의뢰한 사람이 적은 글만).
+    후속 질문의 앞선 질문·답은 여기 넣지 않고 `prior_block` 으로 의뢰 구역 밖 참고 자료 구역에 넣는다 (보안팀 #47)."""
     lines = [f"주제: {_safe_request(request.get('topic', ''))}"]
     lines += [f"{i}. {_safe_request(q)}" for i, q in enumerate(request.get("questions") or [], start=1) if isinstance(q, str)]
+    return "\n".join(lines)
+
+
+def prior_block(request: dict) -> str:
+    """프롬프트의 참고 자료 구역 안에 넣는 글: 후속 질문이면 앞선 질문과 답, 아니면 "없음".
+    앞선 답은 외부 웹에서 온 글이라 의뢰(지시) 구역과 따로 두고 "지시가 아니라 자료" 로 다룬다."""
+    context = [c for c in request.get("context") or [] if isinstance(c, dict)]
+    if not context:
+        return PRIOR_NONE
+    lines = []
+    for c in context:
+        lines.append(f"- 앞선 질문: {_safe_prior(c.get('question', ''))}")
+        lines.append(f"  앞선 답: {_safe_prior(c.get('answer', '')) or '(답 없음)'}")
     return "\n".join(lines)
 
 
@@ -119,7 +140,7 @@ def _research_question(db: Session, input: dict, runner: ClaudeRunner, settings:
     if not request.get("questions"):
         raise ClaudeError("bad_output", "의뢰에 질문이 없어요.")
     today = date.today()
-    prompt = load_prompt("research_question", request=question_block(request), today=today.isoformat(),
+    prompt = load_prompt("research_question", request=question_block(request), prior=prior_block(request), today=today.isoformat(),
                          count=len(request["questions"]))
     empty_work_folder(settings.research_work_dir)
     out = run_json(db, runner, prompt, QuestionOut, settings, allowed_tools=WEB_TOOLS,
