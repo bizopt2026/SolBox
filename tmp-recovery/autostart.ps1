@@ -104,9 +104,11 @@ foreach ($lf in @((Join-Path $repo 'data\logs\server-console.log'), (Join-Path $
   if (-not (Test-Path $lf)) { continue }
   try { $tail = @(Get-Content -LiteralPath $lf -Tail 400 -Encoding UTF8 -ErrorAction Stop) } catch { continue }
   foreach ($ln in $tail) {
-    if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$' -and $Matches[2] -match $noteRx) {
-      $when = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', $null)
-      if ($when -ge $since.AddDays(-3)) { $notes += [pscustomobject]@{ When = $when; Text = $Matches[2] } }
+    if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$') {
+      $ws = $Matches[1]; $wt = $Matches[2]
+      if ($wt -notmatch $noteRx) { continue }
+      $when = [datetime]::ParseExact($ws, 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
+      if ($when -ge $since.AddDays(-3)) { $notes += [pscustomobject]@{ When = $when; Text = $wt } }
     }
   }
 }
@@ -163,6 +165,9 @@ if ($ranThisLogon) {
     4 { $finds.Add("마지막 실행($lr)은 돌았지만 포트를 다른 프로그램이 쓰고 있어 시작하지 않았어요 (종료 코드 4)") }
     0 { if ($task.State -ne 'Running') { $finds.Add("마지막 실행($lr)은 돌았지만 반복이 끝났어요 (멈춤 신호를 받았거나 누가 껐어요)") } }
     267009 { }
+    267011 { $finds.Add('작업이 한 번도 실행된 적이 없어요') }
+    267014 { $finds.Add("마지막 실행($lr)은 누가 작업을 멈춰 끝났어요 (0x41306: 작업 스케줄러에서 끝내기·포트 관리자 끄기 등)") }
+    3221225786 { $finds.Add("마지막 실행($lr)은 창이 닫히거나 Ctrl+C 로 끝났어요 (0xC000013A)") }
     1 { $finds.Add("마지막 실행($lr)은 돌았지만 run_server 가 오류로 끝났어요 (결과 1: 실행 정책이나 PowerShell 오류일 수 있어요)") }
     default { $finds.Add("마지막 실행($lr)은 돌았지만 결과가 $r ($(Hex $r)) 이에요") }
   }
@@ -251,7 +256,7 @@ if ($o -and $who) {
     $why = switch ([int64]$info2.LastTaskResult) { 2 { '관리자 권한이라 시작 안 함 (종료 코드 2)' } 3 { '같은 폴더 반복이 이미 있음 (종료 코드 3)' } 4 { '포트를 다른 프로그램이 씀 (종료 코드 4)' } 267009 { '반복은 돌지만 서버가 포트를 못 엶' } default { "작업 결과 $($info2.LastTaskResult) ($(Hex $info2.LastTaskResult))" } }
     $nn = @()
     foreach ($lf in @((Join-Path $repo 'data\logs\server-console.log'), (Join-Path $repo 'server-console.log'), (Join-Path $env:TEMP 'solbox-run_server.log'))) {
-      if (Test-Path $lf) { foreach ($ln in @(Get-Content -LiteralPath $lf -Tail 100 -Encoding UTF8 -ErrorAction SilentlyContinue)) { if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$' -and [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', $null) -ge $t0.AddSeconds(-2)) { $nn += $Matches[2] } } }
+      if (Test-Path $lf) { foreach ($ln in @(Get-Content -LiteralPath $lf -Tail 100 -Encoding UTF8 -ErrorAction SilentlyContinue)) { if ($ln -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$' -and [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) -ge $t0.AddSeconds(-2)) { $nn += $Matches[2] } } }
     }
     $pick = @($nn | Where-Object { $_ -match '시작하지 않았|서버가 끝났|기다립니다|열 수 없' } | Select-Object -Last 1)
     if (-not $pick.Count) { $pick = @($nn | Select-Object -Last 1) }
