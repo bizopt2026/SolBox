@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header %}
+{% block title %}계약서 읽는 중{% endblock %}
+{# 계약서 올리기의 진행·실패 화면 (끝나면 jobs/_status 가 확인 화면으로 다시 부른다). 실패하면 계약서를 다시 올린다 (읽은 글은 이미 지웠다) #}
+{% block content %}
+{{ page_header("계약서 읽기", crumbs=ui.crumbs("contract", last="계약서 읽기"), sub=file_name or none) }}
+{% if job.status in ontology.JOB_ACTIVE %}
+<p class="muted">AI가 계약서를 읽고 기본 항목을 채우는 중이에요. 이 화면을 열어 두면 끝나는 대로 확인 화면이 나타나요.</p>
+{% include "jobs/_status.html" %}
+{% else %}
+<div class="card stack" role="alert">
+  <p class="error">{% if job.status == "done" %}{{ labels.ERROR_KINDS["bad_output"] }}{% elif job.error and job.error_kind == "unknown" and "다시 올려" in job.error %}{{ job.error }}{% else %}{{ labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }}{% endif %}</p>
+  <p class="muted">읽은 글은 지웠어요. 계약서를 다시 올리거나 직접 입력해 주세요.</p>
+  <div class="row"><a class="button primary" href="/contracts/upload{{ ('?opportunity_id=' ~ opp.id) if opp else '' }}">계약서 다시 올리기</a>
+    <a class="button" href="/contracts/new{{ ('?opportunity_id=' ~ opp.id) if opp else '' }}">직접 입력</a></div>
+</div>
+{% endif %}
+{% endblock %}

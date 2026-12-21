@@ -156,6 +156,7 @@ POST_NOTICES = {
     "/contracts/{contract_id}/versions": "contract_version_added",
     "/contracts/{contract_id}/versions/{version_id}/reviews": "contract_reviews_saved",
     "/contracts/{contract_id}/requests": "saved", "/contracts/{contract_id}/attachments": "saved",
+    "/contracts/upload": "ai_off, (계약서 읽기 진행 화면)",
     "/businesses": "(옛 주소: 307 로 /projects 에 넘김)", "/businesses/{rest:path}": "(옛 주소: 307 로 /projects 에 넘김)",
     "/bms": "created", "/bms/{bm_id}": "saved", "/bms/{bm_id}/delete": "deleted",
     "/needs": "created", "/needs/{need_id}": "saved", "/needs/{need_id}/delete": "deleted",

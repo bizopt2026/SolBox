@@ -203,4 +203,5 @@ from app.ai import bm_tasks  # noqa: E402,F401  (처리기 등록용, 신규 사
 from app.ai import cowork_tasks  # noqa: E402,F401  (처리기 등록용)
 from app.ai import cowork_web_tasks  # noqa: E402,F401  (처리기 등록용, AI 대화 웹 보강 조사)
 from app.ai import alignment_tasks  # noqa: E402,F401  (처리기 등록용)
+from app.ai import contract_tasks  # noqa: E402,F401  (처리기 등록용, 계약서 읽기)
 from app.ai import dept_opp_tasks  # noqa: E402,F401  (처리기 등록용, 본부 영업기회 AI 추천)

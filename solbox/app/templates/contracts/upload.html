@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, form_error, form_token, filepick, ai_attrs, ai_note %}
+{% block title %}계약서 올리기{% endblock %}
+{# 계약서 올리기 (2026-12-21): 파일 하나 → 글만 읽고 원본은 바로 지움 → AI가 기본 항목을 채우고 특이사항을 요약한 확인 화면 (규칙 app/contract_upload.py) #}
+{% block content %}
+{% set aig = ai_gate() %}
+{{ page_header("계약서 올리기", crumbs=ui.crumbs("contract", last="계약서 올리기"), sub=(opp.name ~ " · " ~ opp.customer.name) if opp else "계약서를 올리면 계약 기록을 채워 드려요") }}
+{{ form_error(error) }}
+<form method="post" action="/contracts/upload" enctype="multipart/form-data" class="form-page">
+  {{ form_token() }}
+  {% if opp %}<input type="hidden" name="opportunity_id" value="{{ opp.id }}">{% endif %}
+  <section class="card stack">
+    <div class="fld{{ ' has-error' if error }}"><label for="f-file">계약서 파일<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
+      {{ filepick("file", id="f-file", required=true, accept=(exts | join(",")) ~ ",.hwp", describedby="h-file") }}
+      <p class="help" id="h-file">PDF(스캔한 것도)·Word(.docx)·한글(.hwpx)·사진(.png·.jpg)·글(.txt), {{ max_mb }}MB 까지. 한글 옛 형식(.hwp)은 .hwpx 나 PDF 로 저장해서 올려 주세요.</p>
+    </div>
+    <ul class="plain muted small">
+      <li>기본 항목({% for k in ["name", "orderer", "signed_on", "start_on", "end_on", "amount", "vat_included", "payment_terms"] %}{{ ont.prop("contract", k) }}{{ ", " if not loop.last }}{% endfor %})은 AI가 채우고, 그 밖의 조항은 특이사항으로 요약해요.</li>
+      <li>저장하기 전에 확인 화면에서 고칠 수 있어요. 저장하기 전에는 아무것도 기록되지 않아요.</li>
+      <li>원본 파일은 보관하지 않아요. 글을 뽑을 수 있는 파일은 글만 읽고 바로 지우고, 스캔한 PDF·사진은 AI가 직접 보는 동안만 두었다가 지워요. 계약 기록에는 고른 값과 파일 이름만 남아요.</li>
+    </ul>
+    {{ ai_note(aig, id="ai-note-contract") }}
+  </section>
+  <div class="row savebar"><button type="submit" class="primary"{{ ai_attrs(aig, "ai-note-contract") }} data-busy-label="읽는 중…">계약서 읽기</button>
+    <a class="button" href="{{ ('/contracts/new?opportunity_id=' ~ opp.id) if opp else '/contracts/new' }}">계약서 없이 직접 입력</a>
+    <a class="button" href="{{ ('/opportunities/' ~ opp.id) if opp else '/contracts' }}">취소</a></div>
+</form>
+{% endblock %}
