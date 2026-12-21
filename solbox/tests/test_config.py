@@ -51,7 +51,7 @@ def test_research_internal_domains(tmp_path):
     cfg = tmp_path / "config.toml"
     cfg.write_text('data_dir = "data"\nsecret_key = "k"\n', encoding="utf-8")
     assert load_settings(cfg).research_internal_domains == []
-    cfg.write_text('data_dir = "data"\nsecret_key = "k"\nresearch_internal_domains = [" .Intra.Example.co.kr "]\n', encoding="utf-8")
+    cfg.write_text('data_dir = "data"\nsecret_key = "k"\nresearch_internal_domains = [" .Intra.Example.test "]\n', encoding="utf-8")
     assert load_settings(cfg).research_internal_domains == ["intra.example.test"]
     for bad in ('"intra.example.test"', '[""]', '["a b"]', "[1]"):
         cfg.write_text(f'data_dir = "data"\nsecret_key = "k"\nresearch_internal_domains = {bad}\n', encoding="utf-8")
