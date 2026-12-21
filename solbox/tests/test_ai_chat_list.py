@@ -1,4 +1,5 @@
 """AI 대화 넓히기 Task 11: "AI 대화" 모아보기 `/ai/threads`."""
+import re
 from datetime import datetime, timedelta
 
 from sqlalchemy import event
@@ -80,8 +81,9 @@ def test_threads_list_hides_deleted_targets_and_shows_research_items(user_client
 
 def test_nav_has_ai_threads(user_client):
     home = user_client.get("/").text
-    assert 'href="/ai/threads"' in home
-    assert home.index('href="/ai/inbox"') < home.index('href="/ai/threads"')
+    side = home.split('<aside class="side"', 1)[1].split("</aside>", 1)[0]
+    assert re.search(r'<a href="/ai/threads"[^>]*><svg class="ni".*?</svg>AI( <span class="nav-off">\(AI 꺼짐\)</span>)?</a>', side, re.S)  # AI 메뉴 = 대화 / 반영 대기 탭 (2026-12-21)
+    assert 'href="/ai/inbox"' not in side
 
 
 def test_threads_list_empty_and_bad_params(user_client):

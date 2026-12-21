@@ -96,9 +96,9 @@ def test_carried_from_unique(db):
 
 def test_report_in_nav_today(app):
     today = next(g for g in ontology.nav_groups() if g.label == "오늘")
-    paths = [i.path for i in today.items]
-    assert "reports" in paths
-    assert paths[-1] == "reports"  # 주 1회 보고라 오늘 묶음 맨 끝 (2026-12-02 기록 → 확인 → 보고)
+    assert "activities" in [i.path for i in today.items]
+    assert [k for _n, _h, k in ontology.NAV_SCOPES["activities"]] == ["activities", "reports"]  # 기록·보고 메뉴의 "보고" 탭 (2026-12-21)
+    assert ontology.nav_current("/reports") == "activities" and ontology.nav_current("/reports/3") == "activities"
 
 
 def test_report_routes_minimal(user_client, db):
