@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit, urlunsplit
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.labels import ERROR_KINDS, RESEARCH_AREAS
@@ -633,8 +633,54 @@ def clean_question_request(topic, questions, due, today: date | None = None, int
     return {"topic": name, "questions": items, "due": due_text}
 
 
+FOLLOW_UP_KEY = "follow_up_of"  # 후속 질문(이어서 묻기, 2026-12-21)의 의뢰 칸: 원래 질문 리서치 보고서 번호
+FOLLOW_UP_CONTEXT_MAX = 12  # 후속 조사에 넘기는 앞선 질문·답 수 (최근 것부터)
+FOLLOW_UP_ANSWER_MAX = 400  # 앞선 답 하나에서 넘기는 글자 수
+FOLLOW_UP_DONE_ONLY = "원래 조사가 끝난 뒤에 이어서 물을 수 있어요."
+
+
+def root_report_id(report: ResearchReport | None) -> int | None:
+    """후속 질문 보고서면 원래 보고서 번호, 아니면 None."""
+    value = (report.request or {}).get(FOLLOW_UP_KEY) if report is not None and isinstance(report.request, dict) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def follow_ups(db: Session, root_id: int) -> list[ResearchReport]:
+    """원래 질문 리서치 보고서에 이어 붙은 후속 질문 보고서들 (의뢰한 순서)."""
+    stmt = (select(ResearchReport).where(ResearchReport.kind == QUESTION_KIND,
+                                         func.json_extract(ResearchReport.request, f"$.{FOLLOW_UP_KEY}") == root_id)
+            .order_by(ResearchReport.id))
+    return list(db.scalars(stmt))
+
+
+def follow_up_context(db: Session, root: ResearchReport) -> list[dict]:
+    """후속 조사에 넘길 앞선 질문·답 (원래 보고서와 끝난 후속 보고서, 최근 `FOLLOW_UP_CONTEXT_MAX` 개). 답은 줄여서."""
+    pairs: list[dict] = []
+    for rep in [root, *follow_ups(db, root.id)]:
+        if rep.status != "done":
+            continue
+        for a in rep.answers or []:
+            if isinstance(a, dict) and a.get("question"):
+                pairs.append({"question": str(a["question"])[:QUESTION_TEXT_MAX], "answer": str(a.get("answer") or "")[:FOLLOW_UP_ANSWER_MAX]})
+    return pairs[-FOLLOW_UP_CONTEXT_MAX:]
+
+
+def start_follow_up(db: Session, user_id: int, root: ResearchReport, questions, via: str, now: datetime | None = None,
+                    internal_domains=()) -> ResearchReport:
+    """끝난 질문 리서치에 이어서 묻는다: 원래 주제·앞선 답을 맥락으로 넘긴 새 질문 리서치 하나 (`start_question` 과 같은 검사·한도·사내망 거절).
+    결과는 원래 실행 화면에 이어 붙어 보인다 (공개 범위도 원래 결과와 같다: 모두)."""
+    if root.kind != QUESTION_KIND or root_report_id(root) is not None:
+        raise QuestionProblem("질문 리서치 결과에만 이어서 물을 수 있어요.")
+    if root.status != "done":
+        raise QuestionProblem(FOLLOW_UP_DONE_ONLY)
+    topic = (root.request or {}).get("topic") or root.title or "질문 리서치"
+    context = follow_up_context(db, root)
+    return start_question(db, user_id, topic, questions, "", via=via, now=now, internal_domains=internal_domains,
+                          extra={FOLLOW_UP_KEY: root.id, "context": context})
+
+
 def start_question(db: Session, user_id: int, topic, questions, due="", via: str = QUESTION_VIA_CLI,
-                   now: datetime | None = None, internal_domains=()) -> ResearchReport:
+                   now: datetime | None = None, internal_domains=(), extra: dict | None = None) -> ResearchReport:
     """질문 리서치 의뢰를 받아 실행·보고서·AI 작업을 한 트랜잭션으로 만든다. 남용 제한(진행 중 수·하루 수)은 쓰기 잠금 안에서 센다.
     받지 않으면 `QuestionProblem` (아무것도 남기지 않는다). 작업은 서버의 AI 처리기가 집는다."""
     now = now or datetime.now()
@@ -657,7 +703,7 @@ def start_question(db: Session, user_id: int, topic, questions, due="", via: str
         db.rollback()
         raise QuestionProblem(f"질문 리서치는 한 사람이 하루 {QUESTION_DAILY_PER_USER}건까지 의뢰할 수 있어요.")
     report = ResearchReport(run_id=run.id, kind=QUESTION_KIND, status="pending", title=request["topic"],
-                            request={**request, "via": via}, created_at=now)
+                            request={**request, "via": via, **(extra or {})}, created_at=now)
     db.add(report)
     db.flush()
     job = AIJob(kind=QUESTION_JOB_KIND, input={"report_id": report.id}, requester_id=user_id, priority=10, status="pending")

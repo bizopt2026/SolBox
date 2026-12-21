@@ -104,8 +104,15 @@ def _safe_request(text: str) -> str:
 
 
 def question_block(request: dict) -> str:
-    """프롬프트의 의뢰 구역 안에 넣는 글: 주제와 번호 붙인 질문."""
+    """프롬프트의 의뢰 구역 안에 넣는 글: 주제, (후속 질문이면) 앞선 질문과 답, 번호 붙인 질문."""
     lines = [f"주제: {_safe_request(request.get('topic', ''))}"]
+    context = [c for c in request.get("context") or [] if isinstance(c, dict)]
+    if context:
+        lines.append("앞선 조사 (이번 질문은 이 결과에 이어서 묻는 후속 질문):")
+        for c in context:
+            lines.append(f"- 앞선 질문: {_safe_request(c.get('question', ''))}")
+            lines.append(f"  앞선 답: {_safe_request(c.get('answer', '')) or '(답 없음)'}")
+        lines.append("이번 후속 질문:")
     lines += [f"{i}. {_safe_request(q)}" for i, q in enumerate(request.get("questions") or [], start=1) if isinstance(q, str)]
     return "\n".join(lines)
 
