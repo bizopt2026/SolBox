@@ -40,7 +40,7 @@
 | `customer` | 고객 | 솔루션을 제안받는 회사 | `Customer` / `customers` | `/customers` · `/customers/{id}` | `customers/{id}.md` | 영업 › 고객 |
 | `project` | 프로젝트 | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요 | `Project` / `businesses` | `/projects` · `/projects/{id}` | `projects/{id}.md` | 영업 › 프로젝트 |
 | `opportunity` | 영업기회 | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요 | `Opportunity` / `opportunities` | `/opportunities` · `/opportunities/{id}` | `opportunities/{id}.md` | 영업 › 영업기회 |
-| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 영업 › 본부 영업기회 |
+| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 소스 › 본부 영업기회 |
 | `bm` | 사업 모델 | 고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭) | `BM` / `bms` | `/bms` · `/bms/{id}` | `bms/{id}.md` | 소스 › 사업 모델 |
 | `activity` | 활동 기록 | 회의, 통화, 태핑, 수요조사 등 한 번의 활동 | `Activity` / `activities` | `/activities` · `/activities/{id}` | `activities/{year}/{id}.md` | 오늘 › 활동 기록 |
 | `proposal` | 제안 건 | 특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` | `/proposals` · `/proposals/{id}` | 없음 | 영업 › 제안 |
@@ -91,7 +91,7 @@
 - **프로젝트**(옛 "기존 사업")는 코드 이름이 `Project`·`project_id`·`/projects` 이지만 물리 표·열은 `businesses`·`business_id`·`activity_businesses` 그대로다 (`physical`). 옛 주소 `/businesses` 는 옮기고(`LEGACY_URL_PREFIXES`), 옛 사본 경로 `businesses/N.md` 도 읽는다.
 - **올리기 묶음**(`intake`)과 **올린 파일**(`intake_file`)은 화면 이름이 둘 다 "올린 파일"이다 (메뉴 이름 `TERMS["intake_nav"]`, 짧게 "묶음"). 이 문서는 묶음과 파일을 가리려고 "올리기 묶음"이라 쓴다.
 - **제안 건**은 대상 이름, 메뉴는 "제안"(`TERMS["proposal_nav"]`), 완성한 PPT 파일만 "제안서"다.
-- **영업기회**(`opportunity`, TF 가 직접 영업하는 건)와 **본부 영업기회**(`dept_opportunity`, 사업부서가 SAP 로 받는 남의 건)는 다른 유형이다. 본부 영업기회는 영업 묶음의 메뉴 항목 "본부 영업기회"다 (영업기회 다음, 2026-12-21. 2026-12-03~12-21 에는 영업기회 메뉴 안의 보기였다).
+- **영업기회**(`opportunity`, TF 가 직접 영업하는 건)와 **본부 영업기회**(`dept_opportunity`, 사업부서가 SAP 로 받는 남의 건)는 다른 유형이다. 본부 영업기회는 소스 묶음의 메뉴 항목 "본부 영업기회"다 (입찰 공고 다음, 2026-12-21. 2026-12-03~12-21 에는 영업기회 메뉴 안의 보기였다).
 - **입찰 공고**(`bid_notice`)는 유형이지만 메뉴는 유형이 아닌 `NavItem("bids")`(소스 › 입찰 공고)이고, 같은 메뉴 안에 발주계획 보기(`/bid-plans`)가 있다. AI 대화 대상과 경로·상세 주소를 위해서만 유형이다: 관계·지식 사본·전체 검색·고침 이력이 없다.
 - **겹치는 코드 값**: 발굴 단계 `intake`(아이템 접수)와 유형 `intake`, 활동 종류 `partner`(파트너 미팅)와 유형 `partner`, `tapping`(단계 "사전 태핑" / 활동 종류 "고객 태핑")은 저장된 값을 그대로 두고 정의의 이름 공간(코드 목록)으로 가린다.
 - **리서치 항목**은 유형이 아니다: 리서치 보고서 안 JSON 한 줄(`suggestion:N`·`trend:N`)이고, AI 대화는 `ai_threads.target_item` 으로 가리킨다.
@@ -532,7 +532,7 @@
 | 2026-11-27 | 고객 니즈 관리: 니즈는 활동 기록 없이도 있다(R9 선택), 상태·분야(R54)·메모, 메뉴 소스 › 고객 니즈. 메뉴 재편(발굴 → 소스, 사업기획 묶음) |
 | 2026-12-02 | 칸 이력·연결 이력·글 이력·삭제 기록 (6.3) |
 | 2026-12-02 | 사업기획 업무 절차: 사업 방향 → 과제 → 신규 사업, R55. BM 구분 `existing` 의 이름 "운영 사업" → 이후 "사업 모델"로 바뀜 (유형 이름도 "사업 모델") |
-| 2026-12-02 | **본부 영업기회**(`dept_opportunity`, R56~R58): TF 영업기회와 분리해 업셀링 후보를 찾는 재료로만 쓴다. 사본을 만들지 않는다. 원본은 SAP, 솔박스는 연결·메모·검토 상태만. AI 는 초안. 고객 자동 연결 없음. 메뉴는 소스 › 파이프라인 → 이후 2026-12-03 영업 › 영업기회 안의 "본부 영업기회" 보기로 바뀜 → 2026-12-21 영업 › 본부 영업기회 메뉴 항목으로 되돌림(사용자 결정) |
+| 2026-12-02 | **본부 영업기회**(`dept_opportunity`, R56~R58): TF 영업기회와 분리해 업셀링 후보를 찾는 재료로만 쓴다. 사본을 만들지 않는다. 원본은 SAP, 솔박스는 연결·메모·검토 상태만. AI 는 초안. 고객 자동 연결 없음. 메뉴는 소스 › 파이프라인 → 이후 2026-12-03 영업 › 영업기회 안의 "본부 영업기회" 보기로 바뀜 → 2026-12-21 왼쪽 메뉴 항목으로 되돌리고 소스 › 본부 영업기회로 옮김(사용자 결정) |
 | 2026-12-08 | 메모함: 띵즈 업무 할 일을 받아 본인만 보고 골라서 활동 기록으로 남긴다 (유형 아님) |
 | 2026-12-10 | AI 대화 넓히기: 유형 **입찰 공고**(`bid_notice`, 관계·사본 없음). AI 대화 대상 열 가지(`COWORK_TARGETS`), 리서치 항목은 유형이 아니라 `target_item`. 메뉴 "AI 대화"(옛 "AI 동료"). 입찰 공고는 소스 묶음, 발주계획 보기 |
 | 2026-12-11 | 1.0.0: 규칙·문서를 현행본으로 정리했다 (이 문서 포함) |

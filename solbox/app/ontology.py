@@ -868,7 +868,7 @@ _TYPE_LIST = [
     ),
     ObjectType(
         "dept_opportunity", "본부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="본부 영업기회", nav_group="sales",  # 영업 묶음의 메뉴 항목(영업기회 다음, 입구는 대시보드 /dept-opportunities). 2026-12-21 사용자 결정으로 영업기회 안 보기에서 왼쪽 메뉴로 되돌림. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
+        nav="본부 영업기회", nav_group="source",  # 소스 묶음의 메뉴 항목(입찰 공고 다음, 입구는 대시보드 /dept-opportunities). 2026-12-21 사용자 결정: 영업기회 안 보기 → 왼쪽 메뉴(영업) → 소스. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -1034,7 +1034,7 @@ def _type_nav_item(code: str) -> NavItem:
 
 
 # 묶음 안의 차례. 오늘 = 홈·활동 기록·올리기 묶음·AI 제안함·업무 보고 (기록 → 확인 → 보고), 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
-# 소스 = 고객니즈·솔루션·파트너·사업 모델·리서치·입찰 공고, 영업 = 고객관리·영업기회·본부 영업기회·제안·프로젝트·계약 (2026-12-02 업무 절차 재편, 본부 영업기회는 2026-12-21)
+# 소스 = 고객니즈·솔루션·파트너·사업 모델·리서치·입찰 공고·본부 영업기회, 영업 = 고객관리·영업기회·제안·프로젝트·계약 (2026-12-02 업무 절차 재편, 본부 영업기회는 2026-12-21)
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음 = 넓은 화면 위쪽 줄 탭. 자주 쓰는 차례 (2026-11-27 메뉴 개편)
     NavItem("memos", "메모함", "today"),  # 띵즈 업무 할 일이 모이는 곳 → 골라서 활동 기록으로 (2026-12-08)
@@ -1050,9 +1050,9 @@ NAV_ITEMS = (
     _type_nav_item("customer_need"),
     _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
     NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10, 사용자 결정: 소스 묶음)
+    # 본부 영업기회: 소스 맨 끝 (2026-12-21 사용자 결정 "본부 영업기회는 소스로 옮겨줘"). 리서치·입찰 공고처럼 바깥(사업부서 SAP)에서 들어오는 정보라 그 뒤에 둔다. 입구는 대시보드, 목록 주소는 /dept-opportunities/list
+    NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "source"),
     _type_nav_item("customer"), _type_nav_item("opportunity"),
-    # 본부 영업기회: 영업기회 바로 다음 메뉴 항목 (2026-12-21 사용자 결정 "왼쪽 메뉴로 되돌려". 12/3 에는 영업기회 안 보기였다). 입구는 대시보드, 목록 주소는 /dept-opportunities/list
-    NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "sales"),
     _type_nav_item("proposal"), _type_nav_item("project"), _type_nav_item("contract"),
 )
 ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name in
