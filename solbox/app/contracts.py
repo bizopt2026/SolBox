@@ -11,7 +11,9 @@
 - 회신 대기: 누구에게 무엇을 언제 보냈는지만 적으면 대기 일수는 화면이 센다. 알림 날짜(해지 통지 기한, 만료 30일 전)는 기간·조건에서 계산해 보이기만 한다
   (띵즈로 보내기는 아직 없다).
 - 첨부는 링크·글 줄만 둔다 (파일을 솔박스에 둘지는 보안팀 검토 뒤 정한다). "보관 조건" 칸은 자리만 둔다 (보안팀 검토 대상).
-- 견적·정산은 만들지 않는다. 수주 때 계약을 저절로 만들지 않고, 영업기회 화면에서 "고객 계약 기록을 만들까요?" 로 묻고 미리 채운 만들기 화면을 연다.
+- 견적·정산은 만들지 않는다. 수주 때 계약을 저절로 만들지 않는다. 수주한 영업기회 화면에서 "계약서 올리기"로 계약서를 올리면
+  AI 가 기본 항목(계약 이름·발주처·계약일·기간·금액·부가세·대금 지급 조건)을 채우고 그 밖의 조항은 특이사항으로 요약한 확인 화면을 연다
+  (규칙은 `app/contract_upload.py`). 사람이 고쳐 저장해야 만들어진다. 계약서 없이 "직접 입력"도 된다.
 - 줄 목록(판·검토 의견·요청 자료·첨부·추가 당사자·이력)은 계약 기록의 JSON 칸이다: 따로 찾아 따라갈 대상이 아니고, 고칠 때는 새 목록을 대입한다.
   줄마다 번호(`id`)가 있어 화면에서 고친 줄을 번호로 맞춘다 (같은 번호는 고치고, 빠진 번호는 지우고, 새 줄은 만든다).
 """
@@ -104,7 +106,7 @@ def bool3_value(v: bool | None) -> str:
 
 FORM_FIELDS = ("name", "party", "kind", "our_role", "status", "start_on", "end_on", "amount", "currency", "vat_included", "unit_price",
                "auto_renew", "notice_days", "termination_note", "owner_user_id", "reviewers", "waiting_to", "waiting_what", "waiting_since",
-               "storage_note", "memo", "parent_id")
+               "storage_note", "memo", "parent_id", "signed_on", "payment_terms", "special_notes")
 
 
 def form_of(c: Contract | None) -> dict:
@@ -120,6 +122,7 @@ def form_of(c: Contract | None) -> dict:
         "termination_note": c.termination_note, "owner_user_id": str(c.owner_user_id or ""), "reviewers": c.reviewers,
         "waiting_to": c.waiting_to, "waiting_what": c.waiting_what, "waiting_since": c.waiting_since.isoformat() if c.waiting_since else "",
         "storage_note": c.storage_note, "memo": c.memo, "parent_id": str(c.parent_id or ""),
+        "signed_on": c.signed_on.isoformat() if c.signed_on else "", "payment_terms": c.payment_terms or "", "special_notes": c.special_notes or "",
         "opportunity_ids": [o.id for o in c.opportunities], "project_ids": [p.id for p in c.projects],
         "parties": [dict(p) for p in c.extra_parties or []],
     }
@@ -148,7 +151,7 @@ def parse_form(db: Session, raw: dict, current: Contract | None = None) -> tuple
     if status not in ontology.CONTRACT_STATUSES:
         return v, BAD_STATUS
     v["status"] = status
-    for key in ("start_on", "end_on", "waiting_since"):
+    for key in ("start_on", "end_on", "waiting_since", "signed_on"):
         try:
             v[key] = _day(raw.get(key, ""))
         except ValueError:
@@ -170,7 +173,7 @@ def parse_form(db: Session, raw: dict, current: Contract | None = None) -> tuple
         v["notice_days"] = int(nd)
     else:
         v["notice_days"] = None
-    for key in ("termination_note", "reviewers", "waiting_to", "waiting_what", "storage_note", "memo"):
+    for key in ("termination_note", "reviewers", "waiting_to", "waiting_what", "storage_note", "memo", "payment_terms", "special_notes"):
         v[key] = _text(raw.get(key))
     owner = parse_id(raw.get("owner_user_id", ""))
     v["owner_user_id"] = owner if owner is not None and db.get(User, owner) is not None else None
@@ -354,7 +357,7 @@ def contracts_of_opportunity(opp: Opportunity) -> list[Contract]:
 
 
 def offer_contract(opp: Opportunity) -> bool:
-    """영업기회 화면에 "고객 계약 기록을 만들까요?" 를 물을지: 수주했고 아직 이어진 계약이 없을 때 (설계안 추천: 저절로 만들지 않고 묻는다)."""
+    """영업기회 화면에 "계약서 올리기"(와 직접 입력)를 보일지: 수주했고 아직 이어진 계약이 없을 때 (저절로 만들지 않고 계약서를 올리게 한다)."""
     return opp.stage == ontology.OPPORTUNITY_STAGE_WON and not opp.contracts
 
 

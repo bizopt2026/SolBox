@@ -91,6 +91,11 @@ class Settings:
         return self.data_dir / "intake_work"
 
     @property
+    def contract_work_dir(self) -> Path:
+        """계약서 올리기의 작업 폴더: 계약서에서 읽은 글을 AI 작업이 끝날 때까지만 둔다 (원본 파일은 글을 읽은 뒤 바로 지운다)."""
+        return self.data_dir / "contract_work"
+
+    @property
     def models_dir(self) -> Path:
         return self.data_dir / "models"
 

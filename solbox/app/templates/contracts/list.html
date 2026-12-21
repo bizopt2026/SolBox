@@ -4,7 +4,7 @@
 {# 계약 기록 목록 (2026-12-21): 상태 구분 탭(진행 중·체결·유효·끝남·보류), 검색(계약 이름·상대방), 걸러 보기·정렬 #}
 {% block content %}
 {% set cur_sort = current_sort(request) %}
-{{ list_head(ont.label("contract"), pg, q or flt, "/contracts/new", type="contract") }}
+{{ list_head(ont.label("contract"), pg, q or flt, "/contracts/upload", "+ 계약서 올리기", "/contracts/new", "직접 입력", type="contract") }}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "상태", q, flt, "계약 이름, 상대방으로 찾기") }}{% endif %}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
@@ -26,5 +26,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or flt, "아직 계약 기록이 없어요. 수주한 영업기회 화면에서 \"계약 기록 만들기\"로 시작할 수 있어요.", "/contracts/new", "+ 계약 기록 만들기", clear_url="/contracts") }}{% endif %}
+{% else %}{{ empty_list(q or flt, "아직 계약 기록이 없어요. 수주한 영업기회 화면에서 \"계약서 올리기\"로 시작할 수 있어요.", "/contracts/upload", "+ 계약서 올리기", clear_url="/contracts") }}{% endif %}
 {% endblock %}

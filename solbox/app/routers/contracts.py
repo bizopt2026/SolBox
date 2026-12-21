@@ -1,22 +1,27 @@
 """계약 기록 화면 (2026-12-21, BD팀 설계 초안). 규칙은 `app/contracts.py`, 이 파일은 부르기만 한다.
 
 - 목록 `/contracts`(상태 구분 탭·검색·정렬·`?customer_id=`·`?partner_id=`·`?opportunity_id=`·`?project_id=` 걸러 보기), 만들기·고치기·지우기.
-- 만들기 `/contracts/new?opportunity_id=|project_id=|customer_id=|partner_id=`: 있는 기록이고 볼 수 있을 때만 미리 채운다 (수주한 영업기회의 "계약 기록 초안").
+- 만들기 `/contracts/new?opportunity_id=|project_id=|customer_id=|partner_id=`: 있는 기록이고 볼 수 있을 때만 미리 채운다 ("직접 입력").
+- 계약서 올리기 `/contracts/upload?opportunity_id=` → AI 작업 → 확인 화면 `/contracts/draft/{작업}`(만들기 폼에 채운 값·못 찾은 칸 표시·요약 확인 창)
+  → `POST /contracts`(숨은 칸 `draft_job`). 규칙은 `app/contract_upload.py`.
 - 상세의 작은 폼: 계약서 판 더하기, 판마다 검토 의견 저장(검토 이력이 저절로 쌓임), 요청 자료, 첨부. 모두 계약 기록의 고침 표시를 쓴다.
 - 팀 공유 기록이다 (`visibility.SCOPED`): 같은 팀끼리만 본다. 지식 사본(`knowledge/`)은 만들지 않는다 (계약 내용은 보안팀 검토 전이라 AI가 읽는 폴더에 넣지 않는다).
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import contracts as ct, guards, notices, ontology, relations, ui, visibility
+from app import contract_upload as cu, contracts as ct, guards, notices, ontology, relations, ui, visibility
+from app.ai.gate import require_ai_on
+from app.ai.queue import enqueue, queue_position
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.main import render
-from app.models import Contract, Customer, Opportunity, Partner, Project, User
+from app.models import AIJob, Contract, Customer, Opportunity, Partner, Project, User
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, row_info, sort_rows
 from app.security import can_delete, require_user
 
@@ -45,9 +50,9 @@ def _picks(db: Session, user: User):
     }
 
 
-def _form_page(request: Request, db: Session, user: User, form: dict, contract: Contract | None = None, error=None, conflict=None):
+def _form_page(request: Request, db: Session, user: User, form: dict, contract: Contract | None = None, error=None, conflict=None, draft=None):
     return render(request, "contracts/form.html", status_code=409 if conflict else 400 if error else 200,
-                  form=form, contract=contract, error=error, conflict=conflict, **_picks(db, user))
+                  form=form, contract=contract, error=error, conflict=conflict, draft=draft, **_picks(db, user))
 
 
 async def _read_form(request: Request) -> dict:
@@ -58,6 +63,7 @@ async def _read_form(request: Request) -> dict:
     raw["party_kinds"] = [str(x) for x in data.getlist("xp_party")]
     raw["party_roles"] = [str(x) for x in data.getlist("xp_role")]
     raw["parties"] = [{"value": k, "role": r} for k, r in zip(raw["party_kinds"], raw["party_roles"])]
+    raw["draft_job"] = str(data.get("draft_job") or "")
     return raw
 
 
@@ -110,16 +116,97 @@ def new_form(request: Request, opportunity_id: str = "", project_id: str = "", c
 @router.post("")
 async def create(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once)):
     raw = await _read_form(request)
+    job = _usable_draft(db, user, parse_id(raw["draft_job"]))
     values, error = ct.parse_form(db, raw)
     if error:
-        return _form_page(request, db, user, raw, error=error)
+        return _form_page(request, db, user, raw, error=error, draft=_draft_ctx(db, job) if job is not None else None)
     c = Contract(created_by_id=user.id)
     db.add(c)
     ct.apply_values(c, values, user)
     c.extra_parties = ct.parse_parties(db, raw["party_kinds"], raw["party_roles"])
     _links(db, user, c, raw)
+    if job is not None:  # 계약서 올리기의 확인 화면에서 저장: 파일 이름만 남기고 작업 결과(뽑은 값)는 지운다
+        c.source_file = cu.clean_file_name(str((job.input or {}).get("file_name") or ""))
+        db.flush()
+        cu.consume(job, c.id)
     db.commit()
     return once.done(notices.redirect(f"/contracts/{c.id}", "created"))
+
+
+# ---- 계약서 올리기 (2026-12-21): 올림 → AI 작업 → 확인 화면 → 저장 ----
+
+def _upload_opportunity(db: Session, user: User, raw_id: str) -> Opportunity | None:
+    opp = db.get(Opportunity, n) if (n := parse_id(raw_id)) is not None else None
+    return opp if opp is not None and visibility.sees(db, user, opp) else None
+
+
+def _upload_page(request: Request, opp: Opportunity | None, error: str | None = None):
+    return render(request, "contracts/upload.html", status_code=400 if error else 200, opp=opp, error=error, exts=cu.EXTS,
+                  max_mb=request.app.state.settings.max_upload_mb)
+
+
+@router.get("/upload")
+def upload_form(request: Request, opportunity_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return _upload_page(request, _upload_opportunity(db, user, opportunity_id))
+
+
+@router.post("/upload", dependencies=[Depends(require_ai_on)])
+def upload(request: Request, file: UploadFile | None = None, opportunity_id: str = Form(""), user: User = Depends(require_user),
+           db: Session = Depends(get_db), once: Once = Depends(form_once)):
+    opp = _upload_opportunity(db, user, opportunity_id)
+    settings = request.app.state.settings
+    try:
+        text, name, cut = cu.read_upload(settings, file if hasattr(file, "filename") else None)
+    except cu.UploadProblem as e:
+        return _upload_page(request, opp, e.message)
+    stored = cu.store_text(settings, text)
+    job = enqueue(db, cu.KIND, cu.job_input(stored, name, opp, cut), user.id)
+    return once.done(RedirectResponse(f"/contracts/draft/{job.id}", status_code=303))
+
+
+def _draft_job(db: Session, user: User, job_id: int) -> AIJob:
+    job = db.get(AIJob, job_id)
+    if job is None or job.kind != cu.KIND or job.requester_id != user.id:  # 본인이 올린 계약서만 (다른 사람에게는 없는 작업)
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없어요.")
+    return job
+
+
+def _usable_draft(db: Session, user: User, job_id: int | None) -> AIJob | None:
+    """저장에 쓸 수 있는 확인 화면의 작업: 본인이 올린 끝난 작업이고 아직 저장에 쓰지 않은 것. 아니면 None (보통의 만들기로 저장)."""
+    job = db.get(AIJob, job_id) if job_id is not None else None
+    if job is None or job.kind != cu.KIND or job.requester_id != user.id or job.status != "done" or cu.result_of(job) is None:
+        return None
+    return job
+
+
+def _draft_opportunity(db: Session, user: User, job: AIJob) -> Opportunity | None:
+    oid = (job.input or {}).get("opportunity_id")
+    opp = db.get(Opportunity, oid) if isinstance(oid, int) else None
+    return opp if opp is not None and visibility.sees(db, user, opp) else None
+
+
+def _draft_ctx(db: Session, job: AIJob, opp: Opportunity | None = None) -> dict:
+    data = cu.result_of(job) or {"values": {}, "missing": list(cu.BASIC_FIELDS)}
+    _form, marks, lines = cu.draft_form(db, data, opp)
+    inp = job.input or {}
+    return {"job": job, "marks": marks, "lines": lines, "file_name": str(inp.get("file_name") or ""), "cut": bool(inp.get("cut")),
+            "found": len(cu.BASIC_FIELDS) - len(data.get("missing") or []), "total": len(cu.BASIC_FIELDS),
+            "notes": len([x for x in (data.get("values") or {}).get("special_notes", "").splitlines() if x.strip()])}
+
+
+@router.get("/draft/{job_id}")
+def draft_page(job_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    job = _draft_job(db, user, job_id)
+    if (saved := cu.saved_contract_id(job)) is not None:
+        return RedirectResponse(f"/contracts/{saved}", status_code=303)
+    inp = job.input or {}
+    opp = _draft_opportunity(db, user, job)
+    data = cu.result_of(job) if job.status == "done" else None
+    if data is None:  # 진행 중·실패 (또는 모양이 틀린 결과)
+        return render(request, "contracts/draft.html", job=job, opp=opp, file_name=str(inp.get("file_name") or ""),
+                      position=queue_position(db, job), next=f"/contracts/draft/{job.id}")
+    form, _marks, _lines = cu.draft_form(db, data, opp)
+    return _form_page(request, db, user, form, draft=_draft_ctx(db, job, opp))
 
 
 # ---- 상세 ----

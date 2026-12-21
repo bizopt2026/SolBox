@@ -1497,6 +1497,10 @@ class Contract(Stamped, Base):
     waiting_since: Mapped[date | None] = mapped_column(Date, nullable=True)  # 보낸 날 (대기 일수는 화면이 센다)
     storage_note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 보관 조건 (보안팀 검토 대상, 자리만)
     memo: Mapped[str] = mapped_column(Text, default="", server_default="")
+    signed_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 계약일 (계약서에 적힌 날, 2026-12-21 계약서 올리기)
+    payment_terms: Mapped[str] = mapped_column(Text, default="", server_default="")  # 대금 지급 조건 (선급금·기성·준공 등 글)
+    special_notes: Mapped[str] = mapped_column(Text, default="", server_default="")  # 특이사항 요약 (기본 항목 밖의 조항, 계약서 올리기의 AI 요약을 사람이 고쳐 저장)
+    source_file: Mapped[str] = mapped_column(String, default="", server_default="")  # 정보를 뽑은 계약서 파일 이름 (원본은 보관하지 않는다)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True)  # 원 계약 (서명 뒤 변경 계약, R63)
     extra_parties: Mapped[list] = mapped_column(JSON, default=list)  # [{id, kind: customer|partner, ref, name, role}]
     versions: Mapped[list] = mapped_column(JSON, default=list)  # 계약서 판 [{id, name, received_on, clauses, annex_received, reviews: [{id, clause, summary, grade, ask}]}]

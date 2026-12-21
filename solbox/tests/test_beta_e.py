@@ -188,6 +188,7 @@ AI_POSTS = {
     "/solutions/{solution_id}/dept-search",  # 솔루션 기준 본부 건 찾기
     "/dept-opportunities/imports/{imp_id}/briefing",  # 가져오기 뒤 업셀링 브리핑 만들기·다시 만들기
     "/dept-opportunities/themes",  # 업셀링 테마·공백 발굴 (다시 찾기)
+    "/contracts/upload",  # 계약서 올리기 (2026-12-21): 계약서 읽기 작업
 }
 # 처리기가 꺼져 있으면 일은 하되 작업을 넣지 않는 라우트 (알림으로 알린다)
 AI_KEEPS = {"/intake", "/proposals", "/reports/{report_id}/confirm", "/reports/{report_id}/quick", "/bm-lab", "/proposals/{proposal_id}/deck"}  # /deck: 옛 형식 구성안이면 구성안을 새 양식으로 다시 만들고, 꺼져 있으면 옛 모양 PPT 를 그대로 만든다  # /bm-lab: 꺼져 있으면 신규 사업만 등록  # 업무 보고 확정(한눈에 quick 포함): 꺼져 있으면 AI 보고 문구를 넣지 않고 기본 문장 그대로
@@ -267,6 +268,7 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
         "/dept-opportunities/imports/{imp_id}/briefing": "/dept-opportunities/imports/1/briefing",
         "/dept-opportunities/themes": "/dept-opportunities/themes",
         "/research/ask": "/research/ask", "/research/runs/{run_id}/follow-up": "/research/runs/1/follow-up",
+        "/contracts/upload": "/contracts/upload",
     }
     assert set(paths) == AI_POSTS
     before = db.query(AIJob).count()

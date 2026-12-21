@@ -137,14 +137,14 @@ def test_prefill_from_won_opportunity_and_offer(user_client, db):
     o.project_id = pr.id
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert f"/contracts/new?opportunity_id={o.id}" in page and "고객 계약 기록을 만들까요?" in page
+    assert f"/contracts/upload?opportunity_id={o.id}" in page and f"/contracts/new?opportunity_id={o.id}" in page and "계약서 올리기" in page
     form = user_client.get(f"/contracts/new?opportunity_id={o.id}").text
     assert 'value="가나 ESL 도입 계약"' in form and f'value="customer:{c.id}" selected' in form and 'value="3.5억"' in form
     assert f'name="opportunity_ids" value="{o.id}" checked' in form and f'name="project_ids" value="{pr.id}" checked' in form
     bad = user_client.get("/contracts/new?opportunity_id=abc&project_id=99999").text
     assert 'value="가나 ESL 도입 계약"' not in bad
     _create(user_client, f"customer:{c.id}", opportunity_ids=[str(o.id)])
-    assert "고객 계약 기록을 만들까요?" not in user_client.get(f"/opportunities/{o.id}").text
+    assert "계약서 올리기" not in user_client.get(f"/opportunities/{o.id}").text
 
 
 def test_other_team_contract_is_hidden(app, user_client, db):

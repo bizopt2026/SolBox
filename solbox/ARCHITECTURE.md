@@ -93,6 +93,7 @@ flowchart LR
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
 | `app/contracts.py`, `routers/contracts.py` | 계약 기록: 상대방(고객·파트너 하나)·폼 검사·상태 이력·계약서 판과 판마다 검토 의견·요청 자료·첨부(주소 글)·회신 대기 일수·알림 날짜(해지 통지 기한·만료 30일 전)·수주 영업기회에서 채운 초안 (2026-12-21) |
+| `app/contract_upload.py`, `ai/contract_tasks.py`, `prompts/contract_extract.md` | 계약서 올리기: 올린 파일에서 글을 읽고 원본은 바로 지움, 글은 작업 폴더 `contract_work/` 에 AI 작업이 끝날 때까지만, AI 작업 `contract_extract`(도구 없음)가 기본 항목·특이사항을 뽑고, 확인 화면(`/contracts/draft/{작업}`)에서 사람이 고쳐 저장 (2026-12-21) |
 | `app/memo_batch.py` | 메모함 여러 건 기록: 메모마다 활동 기록 초안(고객·종류·날짜, 규칙으로)과 한 번에 남기기 (클릭 줄이기 2026-12-21) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
@@ -138,7 +139,7 @@ flowchart LR
 | `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
 | `reports/` | 업무 보고 파일 |
 | `logs/` | 로그 |
-| `research_work/`, `cowork_web_work/`, `intake_work/` | AI 작업 폴더 (웹 조사는 빈 폴더, 올리기 정리는 묶음마다) |
+| `research_work/`, `cowork_web_work/`, `intake_work/`, `contract_work/` | AI 작업 폴더 (웹 조사는 빈 폴더, 올리기 정리는 묶음마다, 계약서 올리기는 읽은 글을 작업이 끝날 때까지만 두고 24시간 넘은 것은 다음 올리기 때 지움. 백업하지 않음) |
 | `dept_inbox/` | 본부 영업기회 엑셀 받는 폴더 기본값 (`dept_inbox_dir`) |
 | `models/` | 받아쓰기 모델 (백업하지 않음) |
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
@@ -167,6 +168,7 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2026-12-21 | 계약 기록: 3번 `contracts.py`·`routers/contracts.py`, 5번 새 표 `contracts`·`opportunity_contracts`·`project_contracts`(시작 때 `create_all` 이 만듦, 옛 표는 그대로) | 이 PR |
+| 2026-12-21 | 계약서 올리기: 3번 `contract_upload.py`·`ai/contract_tasks.py`, 5번 `contract_work/`, `contracts` 표에 칸 4개(`signed_on`·`payment_terms`·`special_notes`·`source_file`, 시작 때 `migrate.add_missing_columns` 가 더함) | 계약서 올리기 PR |
 | 2026-12-21 | 클릭 줄이기: 3번 `memo_batch.py`, `ai_inbox.py` 묶음·고른 제안, `routers/cowork.apply_one`. DB 변경 없음 | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 이어서 묻기(`start_follow_up`, `follow_ups`, 의뢰 `request.follow_up_of`·`context`, `POST /research/runs/{id}/follow-up`). DB 변경 없음(JSON 칸) | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 웹 화면 질문 리서치 의뢰(`routers/research.py` `/research/ask`, 로그인 사용자, `via="web"`, 세션 CSRF 토큰), 사내망 주소 거절(`internal_net.py`, 설정 `research_internal_domains`), `clean_url`·`clean_question` 이 사내망 출처·답을 뺌 | #46 |

@@ -21,17 +21,27 @@
         {% if parties %}<dt>{{ ont.prop("contract", "extra_parties") }}</dt><dd>{% for p in parties %}<a href="/{{ 'customers' if p.kind == 'customer' else 'partners' }}/{{ p.ref }}">{{ p.name or "(지워진 기록)" }}</a>{% if p.role %} <span class="muted">· {{ p.role }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
         <dt>{{ ont.prop("contract", "kind") }}</dt><dd>{{ need(ont.CONTRACT_KINDS.get(c.kind)) }}</dd>
         <dt>{{ ont.prop("contract", "our_role") }}</dt><dd>{{ need(ont.CONTRACT_ROLES.get(c.our_role)) }}</dd>
+        <dt>{{ ont.prop("contract", "signed_on") }}</dt><dd>{{ need(kdate(c.signed_on) if c.signed_on else "") }}</dd>
         <dt>기간</dt><dd>{{ need(kdate(c.start_on) if c.start_on else "") }} ~ {{ need(kdate(c.end_on) if c.end_on else "") }}</dd>
         <dt>{{ ont.prop("contract", "amount") }}</dt><dd>{{ need(amount) }}</dd>
+        <dt>{{ ont.prop("contract", "payment_terms") }}</dt><dd class="memo-text">{{ need(c.payment_terms) }}</dd>
         <dt>{{ ont.prop("contract", "auto_renew") }}</dt><dd>{{ need({true: "자동 갱신", false: "자동 갱신 아님"}.get(c.auto_renew)) }}{% if c.notice_days is not none %} · 해지 통지 {{ c.notice_days }}일 전{% endif %}</dd>
         {% if c.termination_note %}<dt>{{ ont.prop("contract", "termination_note") }}</dt><dd>{{ c.termination_note }}</dd>{% endif %}
         <dt>{{ ont.prop("contract", "owner") }}</dt><dd>{{ need(user_names.get(c.owner_user_id)) }}{% if c.reviewers %} · 검토 {{ c.reviewers }}{% endif %}</dd>
         {% if c.parent %}<dt>{{ ont.prop("contract", "parent") }}</dt><dd><a href="/contracts/{{ c.parent_id }}">{{ c.parent.name }}</a></dd>{% endif %}
         {% if children %}<dt>변경 계약</dt><dd>{% for x in children %}<a href="/contracts/{{ x.id }}">{{ x.name }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
         {% if c.memo %}<dt>{{ ont.prop("contract", "memo") }}</dt><dd>{{ c.memo }}</dd>{% endif %}
+        {% if c.source_file %}<dt>{{ ont.prop("contract", "source_file") }}</dt><dd>{{ c.source_file }} <span class="muted small">(원본은 보관하지 않아요)</span></dd>{% endif %}
         <dt>{{ ont.prop("contract", "storage_note") }}</dt><dd>{% if c.storage_note %}{{ c.storage_note }}{% else %}<span class="muted">보안팀 검토 뒤 정해요</span>{% endif %}</dd>
       </dl>
     </section>
+
+    {% if c.special_notes %}
+    <section class="card" aria-labelledby="c-notes">
+      <div class="card-head"><h2 id="c-notes">{{ ont.prop("contract", "special_notes") }}</h2><a class="small" href="/contracts/{{ cid }}/edit">수정</a></div>
+      <p class="memo-text">{{ c.special_notes }}</p>
+    </section>
+    {% endif %}
 
     <section class="card" aria-labelledby="c-wait">
       <div class="card-head"><h2 id="c-wait">회신 대기·알림 날짜</h2></div>
