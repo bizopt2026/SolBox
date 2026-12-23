@@ -1,7 +1,9 @@
 """사용자 관리 (관리자 전용)."""
 from __future__ import annotations
 
+import hmac
 import json
+import secrets
 import sqlite3
 import threading
 from datetime import datetime, timedelta
@@ -11,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, ontology, research, scheduler, teams, transcribe, ui, update
+from app import backup, ontology, research, sap_account, scheduler, teams, transcribe, ui, update
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
@@ -543,6 +545,7 @@ def _system_page(request: Request, db: Session, error: str | None = None, status
         upd=_update_ctx(request),
         fresh_backup=request.query_params.get("notice") == "backup_done",
         error=error,
+        sap=sap_account.status(), sap_here=sap_account.on_this_pc(request.scope), sap_csrf=_sap_csrf(request),
     )
 
 
@@ -601,6 +604,48 @@ def update_status(admin: User = Depends(require_admin)):
     st = update.state()
     return JSONResponse({"state": st["state"], "steps": [{"text": t, "status": s} for t, s in st["steps"]], "error": st["error"], "to": st["to"], "from": st["from"]},
                         headers={"Cache-Control": "no-store"})
+
+
+# ---- SAP 계정 (2026-12-23, app/sap_account.py): Windows 자격 증명 관리자에만 저장 ----
+
+SAP_CSRF_KEY = "sap_csrf"  # 세션에 둔 SAP 계정 폼의 CSRF 토큰
+
+
+def _sap_csrf(request: Request) -> str:
+    token = request.session.get(SAP_CSRF_KEY)
+    if not isinstance(token, str) or not token:
+        token = request.session[SAP_CSRF_KEY] = secrets.token_urlsafe(32)
+    return token
+
+
+def _sap_change(request: Request, csrf: str, act) -> RedirectResponse:
+    """저장·옮기기·지우기 공통: 폼 토큰과 "이 PC 에서 연 화면" 을 본 뒤 한다. 결과는 알림 코드로만 (받은 값은 어디에도 되돌려 그리지 않는다)."""
+    expected = request.session.get(SAP_CSRF_KEY)
+    if not isinstance(expected, str) or not expected or not hmac.compare_digest(expected.encode(), csrf.encode("utf-8", "replace")):
+        raise HTTPException(status_code=403, detail="화면이 오래됐어요. 시스템 화면을 다시 연 뒤 해 주세요.")
+    if not sap_account.on_this_pc(request.scope):
+        code = "sap_not_here"
+    else:
+        try:
+            code = act()
+        except sap_account.SapAccountError as e:
+            code = e.code
+    return notices.redirect("/admin/system#sap-account", code)
+
+
+@router.post("/system/sap")
+def sap_save(request: Request, sap_user: str = Form(""), sap_password: str = Form(""), csrf: str = Form(""), admin: User = Depends(require_admin)):
+    return _sap_change(request, csrf, lambda: sap_account.save(sap_user, sap_password, admin.id))
+
+
+@router.post("/system/sap/move")
+def sap_move(request: Request, csrf: str = Form(""), admin: User = Depends(require_admin)):
+    return _sap_change(request, csrf, lambda: sap_account.move_from_file(admin.id))
+
+
+@router.post("/system/sap/clear")
+def sap_clear(request: Request, csrf: str = Form(""), admin: User = Depends(require_admin)):
+    return _sap_change(request, csrf, lambda: sap_account.clear(admin.id))
 
 
 # ---- 삭제 기록 (2026-12-02, app/deletions.py) ----

@@ -56,6 +56,18 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "bid_partner_exists": ("ok", "이미 등록된 파트너사예요. 새로 만들지 않았어요."),
     "bid_partner_gone": ("warn", "그 후보를 찾지 못했어요. 후보를 다시 찾은 뒤 등록해 주세요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
+    # SAP 계정 (2026-12-23, app/sap_account.py)
+    "sap_saved": ("ok", "SAP 계정을 저장했어요. 다음 SAP 받기부터 써요."),
+    "sap_saved_cleared": ("ok", "SAP 계정을 저장하고, 설정 파일에 있던 비밀번호는 비웠어요."),
+    "sap_saved_file_left": ("warn", "SAP 계정은 저장했지만 설정 파일(sap-config.ini)의 비밀번호를 비우지 못했어요. 메모장으로 열어 PASSWD= 뒤를 지워 주세요."),
+    "sap_file_cleared": ("ok", "설정 파일에 있던 비밀번호를 비웠어요. 저장한 SAP 계정은 그대로예요."),
+    "sap_cleared": ("ok", "저장한 SAP 계정을 지웠어요. SAP 받기는 미리 로그인해 둔 SAP 창을 써요."),
+    "sap_nothing_saved": ("warn", "저장된 SAP 계정이 없어요."),
+    "sap_nothing_to_move": ("warn", "설정 파일에 옮길 비밀번호가 없어요."),
+    "sap_bad_input": ("error", "저장하지 않았어요. SAP 아이디와 비밀번호를 40자 안으로 모두 넣어 주세요."),
+    "sap_not_here": ("error", "저장하지 않았어요. 솔박스가 도는 PC에서 이 화면을 열어야 해요."),
+    "sap_not_windows": ("error", "Windows PC에서 돌 때만 저장할 수 있어요."),
+    "sap_store_failed": ("error", "Windows 자격 증명 관리자를 쓰지 못했어요. 솔박스를 로그온한 계정으로 다시 켠 뒤 해 보고, 안 되면 PowerShell에서 .\\scripts\\sap_account.ps1 -Save 를 실행해 주세요."),
     # 연결·자료
     "same_company": ("ok", "같은 회사로 연결했어요."),
     "contacts_split": ("ok", "연락처 메모를 담당자로 나눴어요. 연락처 메모는 그대로 남아 있어요."),

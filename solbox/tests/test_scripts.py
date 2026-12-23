@@ -6,7 +6,8 @@ SCRIPTS = sorted((Path(__file__).parent.parent / "scripts").glob("*.ps1"))
 
 
 def test_scripts_exist():
-    assert {p.name for p in SCRIPTS} == {"run_server.ps1", "server_control.ps1", "install_autostart.ps1", "open_firewall.ps1", "sap_sync.ps1", "install_sap_sync.ps1"}
+    assert {p.name for p in SCRIPTS} == {"run_server.ps1", "server_control.ps1", "install_autostart.ps1", "open_firewall.ps1", "sap_sync.ps1", "install_sap_sync.ps1",
+                                          "sap_credential.ps1", "sap_account.ps1"}
 
 
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.name)

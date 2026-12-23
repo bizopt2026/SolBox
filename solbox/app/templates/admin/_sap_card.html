@@ -1,0 +1,26 @@
+{# SAP 계정 (2026-12-23, app/sap_account.py): 저장 여부와 바꾼 때만 보인다. 아이디·비밀번호는 어디에도 다시 그리지 않는다. 솔박스가 도는 PC 에서 연 화면에서만 저장한다 #}
+<section class="card stack" id="sap-account" aria-labelledby="sap-h">
+<h2 id="sap-h">SAP 계정</h2>
+<p class="muted help">본부 영업기회를 SAP에서 받을 때 로그인하는 계정이에요. 이 PC의 Windows 자격 증명 관리자에만 저장하고, 솔박스 데이터와 백업에는 남기지 않아요.</p>
+<p class="sap-state" role="status">{% if not sap.supported %}<span class="badge tone-slate">쓸 수 없음</span> Windows PC에서 돌 때만 저장할 수 있어요.
+{% elif sap.error %}<span class="badge tone-bad">확인 못 함</span> Windows 자격 증명 관리자를 읽지 못했어요. 솔박스를 로그온한 계정으로 다시 켠 뒤 확인해 주세요.
+{% elif sap.saved %}<span class="badge tone-ok">저장됨</span>{% if sap.changed_at %} {{ kdatetime(sap.changed_at) }}에 바꿨어요.{% endif %}
+{% elif sap.plain_in_file %}<span class="badge tone-warn">설정 파일에 있음</span> 아직 Windows 자격 증명 관리자에 저장하지 않았어요.
+{% else %}<span class="badge tone-slate">저장 안 됨</span> SAP 받기는 미리 로그인해 둔 SAP 창을 써요.{% endif %}</p>
+{% if sap.plain_in_file %}<div class="notice" role="alert"><p>설정 파일(<code>sap-config.ini</code>)에 비밀번호가 글자 그대로 남아 있어요.{% if not (sap_here and sap.supported) %} 솔박스가 도는 PC에서 이 화면을 열면 옮길 수 있어요.{% endif %}</p>
+{% if sap_here and sap.supported %}<form method="post" action="/admin/system/sap/move"><input type="hidden" name="csrf" value="{{ sap_csrf }}"><button type="submit">{{ "파일에서 비우기" if sap.saved else "안전한 곳으로 옮기고 파일에서 비우기" }}</button></form>{% endif %}</div>{% endif %}
+{% if sap.supported and sap_here %}
+<form method="post" action="/admin/system/sap" class="sap-form" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ sap_csrf }}">
+  <label>SAP 아이디 <input type="text" name="sap_user" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"{% if sap.saved %} placeholder="비우면 그대로 써요"{% endif %}></label>
+  <label>SAP 비밀번호 <input type="password" name="sap_password" maxlength="40" autocomplete="new-password" required></label>
+  <button type="submit">{{ "바꾸기" if sap.saved else "저장" }}</button>
+</form>
+{% if sap.saved %}<form method="post" action="/admin/system/sap/clear" data-confirm="저장한 SAP 계정을 지울까요? 지우면 미리 로그인해 둔 SAP 창을 써요." data-ok="지우기"><input type="hidden" name="csrf" value="{{ sap_csrf }}"><button type="submit" class="ghost danger">저장한 계정 지우기</button></form>{% endif %}
+{% if sap.windows_user %}<p class="muted small">Windows 계정 <b>{{ sap.windows_user }}</b>에 저장돼요. SAP 받기 작업도 같은 계정으로 돌아야 이 값을 쓸 수 있어요.</p>{% endif %}
+{% elif sap.supported %}
+<p>비밀번호는 솔박스가 도는 PC에서 이 화면을 열었을 때만 저장할 수 있어요. 비밀번호가 망을 지나지 않게 하려는 거예요.</p>
+{% endif %}
+<details class="sap-other"><summary>다른 PC에서 SAP를 받을 때</summary>
+<p>비밀번호는 PC마다 그 PC에 저장해요. SAP를 받는 PC에서 솔박스 폴더를 PowerShell로 열고 <code>.\scripts\sap_account.ps1 -Save</code>를 실행하면 Windows 입력 창이 떠요.</p></details>
+</section>

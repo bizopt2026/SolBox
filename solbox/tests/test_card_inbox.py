@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from sqlalchemy import func, select
 
-from app import card_inbox, card_pending, scheduler
+from app import card_inbox, card_pending, scheduler, wincred
 from app.card_inbox import PullError
 from app.config import load_settings
 from app.card_pending import split_phones
@@ -76,7 +76,7 @@ def test_token_from_blob_reads_utf16_and_utf8_only_when_shaped():
 
 
 def test_read_token_off_windows_is_none(monkeypatch):
-    monkeypatch.setattr(card_inbox.sys, "platform", "linux")
+    monkeypatch.setattr(wincred.sys, "platform", "linux")
     assert card_inbox.read_token() is None
 
 

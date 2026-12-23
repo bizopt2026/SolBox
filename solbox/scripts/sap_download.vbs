@@ -8,7 +8,11 @@
 ' Config (KEY=VALUE, '#' comments, UTF-16 LE like the sales-pipeline's
 ' tools\sap-config.ini, which can be reused as is; NOT in git - it holds the
 ' SAP password): CONN, USERID, PASSWD, LANGU. See sap-config.sample.ini.
-' PASSWD may be empty when a logged-in SAP GUI session is already open.
+' PASSWD should stay empty: sap_sync.ps1 passes the account saved in Windows
+' Credential Manager through standard input when the third argument is "stdin"
+' (one line, "<user>|<password>", each character as 4 hex digits; empty line =
+' nothing saved). It wins over the config. Never on the command line or in logs.
+' With no saved account, a logged-in SAP GUI session must already be open.
 '
 ' Output: <inbox>\ZPSE0001_<yyyymmdd>_<hhmmss>.xlsx. Written as a dot-prefixed
 ' name first and renamed when complete, so the SolBox server never picks up a
@@ -35,6 +39,13 @@ End If
 INI = WScript.Arguments(0)
 OUTDIR = WScript.Arguments(1)
 ReadConfig
+If WScript.Arguments.Count > 2 Then
+    If WScript.Arguments(2) = "stdin" Then ReadSavedAccount
+End If
+If CONN = "" Or (USERID = "" And PASSWD <> "") Then
+    WScript.Echo "FAIL|config incomplete (CONN required; save the file as UTF-16 LE, Notepad: 'UTF-16 LE')"
+    WScript.Quit 1
+End If
 If Not fso.FolderExists(OUTDIR) Then fso.CreateFolder OUTDIR
 Set logFile = fso.OpenTextFile(fso.BuildPath(OUTDIR, "sap-download.log"), 8, True, -1) ' append, unicode
 
@@ -183,12 +194,29 @@ Sub ReadConfig()
         End If
     Loop
     f.Close
-    If CONN = "" Or USERID = "" Then
-        WScript.Echo "FAIL|config incomplete (CONN/USERID required; save the file as UTF-16 LE, Notepad: 'UTF-16 LE')"
-        WScript.Quit 1
-    End If
     If LANGU = "" Then LANGU = "KO"
 End Sub
+
+' --- saved account from standard input (tests\windows\scripts_smoke.ps1 runs this block on its own) ---
+Sub ReadSavedAccount()
+    Dim line, cut
+    If WScript.StdIn.AtEndOfStream Then Exit Sub
+    line = Trim(WScript.StdIn.ReadLine)
+    cut = InStr(line, "|")
+    If cut < 2 Or cut = Len(line) Then Exit Sub
+    USERID = FromHex(Left(line, cut - 1))
+    PASSWD = FromHex(Mid(line, cut + 1))
+End Sub
+
+Function FromHex(h)
+    Dim n, out
+    out = ""
+    For n = 1 To Len(h) - 3 Step 4
+        out = out & ChrW(CLng("&H" & Mid(h, n, 4)))
+    Next
+    FromHex = out
+End Function
+' --- end of saved account ---
 
 Function Pad2(x)
     Pad2 = Right("0" & x, 2)
@@ -229,9 +257,10 @@ End Function
 
 Sub DoLogin()
     If C("wnd[0]/usr/txtRSYST-BNAME") Is Nothing Then Exit Sub
-    If PASSWD = "" Then Fail "SAP login screen is open but PASSWD is empty in config."
+    If PASSWD = "" Then Fail "SAP login screen is open but no SAP account is saved on this PC (SolBox admin > system, or scripts\sap_account.ps1 -Save)."
     C("wnd[0]/usr/txtRSYST-BNAME").Text = USERID
     C("wnd[0]/usr/pwdRSYST-BCODE").Text = PASSWD
+    PASSWD = ""
     If Not (C("wnd[0]/usr/txtRSYST-LANGU") Is Nothing) Then C("wnd[0]/usr/txtRSYST-LANGU").Text = LANGU
     C("wnd[0]").sendVKey 0
     WScript.Sleep 1500

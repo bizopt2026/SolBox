@@ -75,4 +75,4 @@ jobs:
       - name: 설치
         run: python -m pip install -e ".[dev]"
       - name: 명령줄 시험
-        run: python -m pytest -q -W error tests/test_cli.py tests/test_card_lookup.py tests/test_research_question.py tests/test_config.py tests/test_card_inbox.py
+        run: python -m pytest -q -W error tests/test_cli.py tests/test_card_lookup.py tests/test_research_question.py tests/test_config.py tests/test_card_inbox.py tests/test_sap_account.py

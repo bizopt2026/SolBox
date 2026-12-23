@@ -125,6 +125,57 @@ if ((Test-Elevated) -and (Get-Command Register-ScheduledTask -ErrorAction Silent
     }
 }
 
+# 5) SAP 계정 (2026-12-23): Windows 자격 증명 관리자에 저장한 가짜 계정이 표준 입력으로만 VBS 에 닿는다. 실제 SAP 는 부르지 않는다.
+. (Join-Path $scripts "sap_credential.ps1")
+if ([SolBox.SapCred]::WrittenAt($SapCredTarget)) {
+    Write-Host "이 PC 에 저장된 SAP 계정이 있어 SAP 계정 시험은 건너뜁니다."
+} else {
+    $lab = Join-Path $env:TEMP "solbox sap 시험"   # 빈칸·한글이 든 경로
+    $labScripts = Join-Path $lab "scripts"
+    Remove-Item -Recurse -Force -Path $lab -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path $labScripts | Out-Null
+    foreach ($n in "sap_sync.ps1", "sap_credential.ps1", "sap_account.ps1") { Copy-Item (Join-Path $scripts $n) $labScripts }
+    $labIni = Join-Path $lab "sap-config.ini"
+    $utf16 = New-Object System.Text.UnicodeEncoding($false, $true)
+    $fakeUser = "TESTUSER01"; $fakePw = "Fake|Pw 한글#9"
+    # sap_download.vbs 의 "표준 입력 읽기" 부분만 떼어, 받은 값이 맞는지만 알리는 가짜 VBS 를 만든다
+    $vbsText = [System.IO.File]::ReadAllText((Join-Path $scripts "sap_download.vbs"))
+    $block = [regex]::Match($vbsText, "(?s)' --- saved account from standard input.*?' --- end of saved account ---").Value
+    Check ($block.Length -gt 100) "sap_download.vbs 에서 저장한 계정 읽기 부분을 찾는다"
+    $expect = { param($s) (($s.ToCharArray() | ForEach-Object { "ChrW(" + [int]$_ + ")" }) -join " & ") }
+    $fakeVbs = "Option Explicit`r`nDim USERID, PASSWD`r`nIf WScript.Arguments(2) = ""stdin"" Then ReadSavedAccount`r`n" +
+        "If USERID = """" And PASSWD = """" Then`r`n WScript.Echo ""FAIL|login failed: none given""`r`nElseIf USERID = $(& $expect $fakeUser) And PASSWD = $(& $expect $fakePw) Then`r`n" +
+        " WScript.Echo ""OK|C:\x\test.xlsx|3""`r`nElse`r`n WScript.Echo ""FAIL|wrong value""`r`nEnd If`r`n$block`r`n"
+    [System.IO.File]::WriteAllText((Join-Path $labScripts "sap_download.vbs"), $fakeVbs, [System.Text.Encoding]::ASCII)
+    $sync = Join-Path $labScripts "sap_sync.ps1"
+    $account = Join-Path $labScripts "sap_account.ps1"
+    $inbox = Join-Path $lab "data\dept_inbox"
+    try {
+        [System.IO.File]::WriteAllText($labIni, "CONN=x`r`nUSERID=y`r`nPASSWD=old-fake`r`n", $utf16)
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
+        Check ($r -match "FAIL\|login failed: none given - ") "저장한 계정이 없으면 빈 줄을 넘기고, 로그인 실패에 할 일을 붙인다 ($($r.Trim()))"
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
+        Check ($r -match "저장 안 됨" -and $r -notmatch "old-fake") "sap_account.ps1 이 저장 안 됨을 보이고 비밀번호는 보이지 않는다"
+        [SolBox.SapCred]::Save($SapCredTarget, $fakeUser, (ConvertTo-SecureString $fakePw -AsPlainText -Force))
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
+        Check ($r -match "OK\|C:\\x\\test.xlsx\|3") "저장한 아이디·비밀번호가 VBS 에 그대로 닿는다 ($($r.Trim()))"
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
+        Check ($r -match "저장됨" -and $r -notmatch $fakeUser) "sap_account.ps1 이 저장됨과 바꾼 때만 보인다"
+        $traces = (Get-ChildItem -Recurse -File $inbox | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+        $hex = -join ($fakePw.ToCharArray() | ForEach-Object { ([int]$_).ToString("X4") })
+        Check (-not $traces.Contains($fakePw) -and -not $traces.Contains($hex) -and -not $traces.Contains($fakeUser)) "기록·상태 파일에 아이디·비밀번호가 없다"
+        # sap_account.ps1 -Save 의 입력 창만 가짜로 바꿔 돌린다: 저장하고 옛 설정 파일의 비밀번호를 비운다
+        function Get-Credential { New-Object System.Management.Automation.PSCredential("NEWUSER", (ConvertTo-SecureString "new-fake" -AsPlainText -Force)) }
+        . $account -Save
+        Check ([System.IO.File]::ReadAllText($labIni) -eq "CONN=x`r`nUSERID=y`r`nPASSWD=`r`n") "저장하면 설정 파일의 비밀번호만 비운다"
+        . $account -Remove
+        Check ($null -eq [SolBox.SapCred]::WrittenAt($SapCredTarget)) "sap_account.ps1 -Remove 가 지운다"
+    } finally {
+        [SolBox.SapCred]::Remove($SapCredTarget) | Out-Null
+        Remove-Item -Recurse -Force -Path $lab -ErrorAction SilentlyContinue
+    }
+}
+
 Get-Content -Path $log -Encoding UTF8 -ErrorAction SilentlyContinue | Select-Object -Last 20
 if ($failures -gt 0) { Write-Host "$failures 개 실패" -ForegroundColor Red; exit 1 }
 Write-Host "모두 통과"
