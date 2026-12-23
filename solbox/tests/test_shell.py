@@ -34,7 +34,7 @@ def test_every_nav_item_has_a_known_group():
 def test_nav_groups_order_and_labels():
     out = ontology.nav_groups(is_admin=False)
     assert [(g.label, [i.label for i in g.items]) for g in out] == [
-        ("오늘", ["홈", "받은 함", "기록·보고", "AI"]),  # 7개 → 4개, 묶인 화면은 메뉴 안 탭 (2026-12-21 사용자 결정)
+        ("오늘", ["홈", "받은 함", "기록·보고", "AI 대화"]),  # 7개 → 4개, 묶인 화면은 메뉴 안 탭 (2026-12-21 사용자 결정)
         ("사업기획", ["사업 방향", "과제", "목표 진척"]),  # 목표 진척 (2026-12-15)  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)  # 업무 절차 순서 (2026-12-02)
         ("소스", ["고객 니즈", "솔루션", "파트너", "사업 모델", "리서치", "입찰 공고", "본부 영업기회"]),  # 본부 영업기회: 소스 맨 끝 (2026-12-21)  # 입찰 공고: 바깥에서 찾기 (2026-12-10, 사용자 결정) # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
         ("영업", ["고객", "영업기회", "제안", "프로젝트", "계약"]),
@@ -51,7 +51,7 @@ def test_current_nav_item():
     assert cur("/admin/jobs") == "admin/jobs" and cur("/admin/research") == "research"  # 기능 설정은 그 기능의 항목 (2026-11-27)
     assert cur("/search") is None and cur("/nothing") is None
     assert cur("/ai/threads") == "ai/threads" and cur("/ai/threads/4") == "ai/threads"
-    assert cur("/ai/inbox") == "ai/threads" and cur("/ai/solution/3") == "ai/threads"  # AI 제안함은 AI 메뉴의 "반영 대기" 탭 (2026-12-21)
+    assert cur("/ai/inbox") == "ai/threads" and cur("/ai/solution/3") == "ai/threads"  # AI 제안함은 AI 대화 메뉴의 "반영 대기" 탭 (2026-12-21)
     assert cur("/memos") == "memos" and cur("/intake/3") == "memos" and cur("/reports/2") == "activities" and cur("/activities/new") == "activities"
     assert cur("/follow-ups") == ""  # 후속 조치 목록은 홈 구역
 

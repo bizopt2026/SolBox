@@ -90,7 +90,7 @@ def test_prefill_chip_can_be_removed(user_client, db):
 def test_admin_sees_how_to_turn_ai_on(admin_client):  # 시험 서버는 처리기가 꺼져 있다 (conftest)
     page = admin_client.get("/bm-lab").text
     assert 'href="/admin/system#ai-note">켜는 법</a>' in page
-    assert "(AI 꺼짐)" in admin_client.get("/").text
+    assert 'AI 대화 <span class="nav-off">(꺼짐)</span>' in admin_client.get("/").text
 
 
 def test_system_page_keeps_backup_button_with_folder(admin_client):

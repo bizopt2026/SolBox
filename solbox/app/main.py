@@ -19,7 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from jinja2 import pass_context
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
@@ -144,7 +144,7 @@ def _ai_status_data(session_factory, settings) -> dict:
     if failed is not None and failed.error_kind in AI_HARD_PROBLEMS:
         return {"state": "down", "text": "AI 사용 불가"}
     if running:
-        return {"state": "busy", "text": f"AI 작업 중 {running}" + (f" · 대기 {pending}" if pending else "")}
+        return {"state": "busy", "text": f"AI 작업 중 {running}" + (f" · 대기 {pending}" if pending else ""), "active": pending + running}
     if failed is not None:
         return {"state": "warn", "text": f"마지막 AI 작업 실패 ({labels.JOB_KINDS.get(failed.kind, 'AI 작업')})"}
     return {"state": "ok", "text": f"AI 사용 가능 · 대기 {pending}"}
@@ -164,7 +164,7 @@ TRAY_HOURS, TRAY_LIMIT = 24, 6
 
 
 def job_link(session_factory, job) -> str | None:
-    """작업이 다루는 화면 (위쪽 줄의 "내 AI 작업" 목록에서 누르면 갈 곳). 모르면 None."""
+    """작업이 다루는 화면 (위쪽 줄의 "AI 진행" 목록에서 누르면 갈 곳). 모르면 None."""
     inp = job.input or {}
     if job.kind.startswith("research_"):  # 리서치 작업의 report_id 는 리서치 보고서 번호다 (업무 보고가 아니다, 베타 점검 2026-11-27)
         from app.models import ResearchReport
@@ -212,15 +212,24 @@ def _dept_search_view(db, solution) -> dict:
 
 
 def _my_jobs(session_factory, user) -> list[dict]:
-    """내가 시작한 최근 AI 작업 (24시간, 6개): 진행 중·대기가 먼저, 그다음 방금 끝난 것 (UX 개선 2026-11-26). 읽지 못하면 빈 목록."""
+    """내가 시작한 최근 AI 작업 (24시간, 6개): 진행 중·대기가 먼저, 그다음 방금 끝난 것 (UX 개선 2026-11-26). 읽지 못하면 빈 목록.
+
+    왼쪽 메뉴 숫자 = 내가 확인할 것, 위쪽 숫자 = 지금 AI 가 하는 것 (2026-12-23 사용자 "동일 내용으로 알림이 옴 … 정리해줘").
+    그래서 끝난 올린 파일 정리는 빼고 받은 함(확인 대기 배지)에만 보인다. 정리가 실패해 묶음이 지금도 실패로 남아 있으면 여기에 "실패" 로 남긴다
+    (받은 함 배지에는 실패가 없다. 다시 정리했거나 버린 묶음의 옛 실패는 빠진다)."""
     if user is None:
         return []
     try:
         since = datetime.now() - timedelta(hours=TRAY_HOURS)
         with session_factory() as db:
-            rows = db.scalars(select(AIJob).where(AIJob.requester_id == user.id, AIJob.created_at >= since)
-                              .order_by(AIJob.id.desc()).limit(TRAY_LIMIT)).all()
-            jobs = [{"id": j.id, "kind": labels.JOB_KINDS.get(j.kind, "AI 작업"), "status": j.status, "finished_at": j.finished_at, "job": j} for j in rows]
+            active = AIJob.status.in_(ontology.JOB_ACTIVE)
+            intake_failed = select(Intake.id).where(Intake.job_id == AIJob.id, Intake.status == "failed").exists()
+            rows = db.scalars(select(AIJob).where(AIJob.requester_id == user.id, AIJob.created_at >= since,
+                                                  or_(AIJob.kind != "intake_analyze", active, intake_failed))
+                              .order_by(case((active, 0), else_=1), AIJob.id.desc()).limit(TRAY_LIMIT)).all()
+            # 음성을 받아쓰지 못한 정리는 작업이 "완료" 로 끝나고 묶음만 실패다: 끝난 채 여기 남은 정리는 모두 실패로 적는다
+            jobs = [{"id": j.id, "kind": labels.JOB_KINDS.get(j.kind, "AI 작업"), "finished_at": j.finished_at, "job": j,
+                     "status": ontology.JOB_FAILED if j.kind == "intake_analyze" and j.status not in ontology.JOB_ACTIVE else j.status} for j in rows]
         for j in jobs:
             href = job_link(session_factory, j.pop("job"))
             if href:  # "?from=tray" 를 붙인다: 화면의 링크 수를 세는 곳(목록·연결 카드)과 섞이지 않게 (조각 `#…` 앞에)
