@@ -1953,6 +1953,11 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .jobtray li a { flex: 1 1 auto; }
 .jobtray .jobtray-head { padding: 4px 12px 2px; color: var(--ink-3); font-size: var(--fs-small); font-weight: var(--fw-strong); }
 .jobtray li:not(.jobtray-head) + .jobtray-head { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.jobtray + .aistat { margin-left: 0; }  /* 쟁반과 AI 상태를 오른쪽에 나란히 (둘 다 auto 라 쟁반이 가운데 떠 있었다) */
+@media (max-width: 759px) {  /* 휴대폰: 펼친 목록의 기준을 위쪽 줄로 (쟁반 기준이면 왼쪽이 화면 밖으로 잘렸다) */
+  .jobtray { position: static; }
+  .jobtray ul { left: var(--s3); right: var(--s3); min-width: 0; }
+}
 .aistat.quiet .aistat-text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .aistat.quiet .aistat-short { display: none; }  /* 도는 작업이 모두 내 것: "AI 진행" 숫자 옆에서 같은 말을 되풀이하지 않고 점만 (2026-12-23) */
 .jumpnav { display: flex; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; z-index: 5; padding: 8px 0; background: var(--bg); }
