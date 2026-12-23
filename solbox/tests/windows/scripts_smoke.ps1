@@ -153,12 +153,20 @@ if ([SolBox.SapCred]::WrittenAt($SapCredTarget)) {
     try {
         [System.IO.File]::WriteAllText($labIni, "CONN=x`r`nUSERID=y`r`nPASSWD=old-fake`r`n", $utf16)
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
-        Check ($r -match "FAIL\|login failed: none given - ") "저장한 계정이 없으면 빈 줄을 넘기고, 로그인 실패에 할 일을 붙인다 ($($r.Trim()))"
+        $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $why = [System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-status.txt"))   # 화면 출력은 코드 페이지에 따라 한글이 깨진다
+        Check ($r -match "FAIL\|login failed: none given - " -and $why.Contains("Windows 계정($me)에 저장된 SAP 계정이 없어요")) "저장한 계정이 없으면 빈 줄을 넘기고, 어느 Windows 계정에 없는지와 할 일을 알린다 ($why)"
+        Check ([System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-account.txt")).EndsWith("|$env:COMPUTERNAME|$me|0")) "돈 PC·Windows 계정과 저장 안 됨을 남긴다"
+        Check ([System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync.log")).Contains("Windows 계정 $me 로 실행")) "받기 기록에 Windows 계정이 남는다"
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
         Check ($r -match "저장 안 됨" -and $r -notmatch "old-fake") "sap_account.ps1 이 저장 안 됨을 보이고 비밀번호는 보이지 않는다"
         [SolBox.SapCred]::Save($SapCredTarget, $fakeUser, (ConvertTo-SecureString $fakePw -AsPlainText -Force))
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
         Check ($r -match "OK\|C:\\x\\test.xlsx\|3") "저장한 아이디·비밀번호가 VBS 에 그대로 닿는다 ($($r.Trim()))"
+        Check ([System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-account.txt")).EndsWith("|$me|1")) "저장한 계정을 썼음을 남긴다"
+        Push-Location $lab
+        try { $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -InboxDir "rel box" -ConfigPath "sap-config.ini" 2>&1 | Out-String } finally { Pop-Location }
+        Check ($r -match "OK\|C:\\x\\test.xlsx\|3" -and (Test-Path (Join-Path $lab "rel box\sap-sync.log"))) "상대 경로로 준 폴더도 지금 폴더 기준으로 쓴다 ($($r.Trim()))"
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
         Check ($r -match "저장됨" -and $r -notmatch $fakeUser) "sap_account.ps1 이 저장됨과 바꾼 때만 보인다"
         $traces = (Get-ChildItem -Recurse -File $inbox | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"

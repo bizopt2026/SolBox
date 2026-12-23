@@ -3,6 +3,7 @@
 - 값은 이 프로세스를 돌리는 **Windows 계정**의 보관함에만 있다: 다른 계정·다른 PC 에서는 읽지 못한다 (로밍하지 않게 LOCAL_MACHINE 으로 저장).
 - Windows 가 아니면 `available()` 이 False 이고 읽기는 None, 쓰기·지우기는 `CredError`.
 - 오류 글에는 Windows 오류 번호만 넣는다 (비밀값·아이디를 넣지 않는다).
+`account()` 는 이 프로세스를 돌리는 계정 이름(`도메인\\이름`)이다.
 쓰는 곳: 명함 수신함 토큰(`app/card_inbox.py`), SAP 계정(`app/sap_account.py`). PowerShell 쪽 같은 일은 `scripts/sap_credential.ps1`."""
 from __future__ import annotations
 
@@ -51,6 +52,22 @@ def _api():
         ]
 
     return ctypes, ctypes.WinDLL("advapi32", use_last_error=True), CREDENTIALW
+
+
+def account() -> str:
+    """이 프로세스를 돌리는 Windows 계정 `도메인\\이름` (PowerShell 의 WindowsIdentity 이름과 같은 꼴). Windows 가 아니거나 못 읽으면 빈 글."""
+    if not available():
+        return ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        size = wintypes.ULONG(512)
+        buf = ctypes.create_unicode_buffer(size.value)
+        ok = ctypes.WinDLL("secur32").GetUserNameExW(2, buf, ctypes.byref(size))  # 2 = NameSamCompatible
+        return buf.value if ok & 0xFF else ""  # BOOLEAN(1바이트)
+    except (OSError, AttributeError, ValueError):
+        return ""
 
 
 def read(target: str) -> Credential | None:

@@ -260,7 +260,7 @@ End Function
 
 Sub DoLogin()
     If C("wnd[0]/usr/txtRSYST-BNAME") Is Nothing Then Exit Sub
-    If PASSWD = "" Then Fail "SAP login screen is open but no SAP account is saved on this PC (SolBox admin > system, or scripts\sap_account.ps1 -Save)."
+    If PASSWD = "" Then Fail "SAP login screen is open but no SAP account is saved for this Windows account (SolBox admin > system, or scripts\sap_account.ps1 -Save)."
     C("wnd[0]/usr/txtRSYST-BNAME").Text = USERID
     C("wnd[0]/usr/pwdRSYST-BCODE").Text = PASSWD
     PASSWD = ""

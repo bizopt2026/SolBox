@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, ontology, research, sap_account, scheduler, teams, transcribe, ui, update
+from app import backup, dept_inbox, ontology, research, sap_account, scheduler, teams, transcribe, ui, update
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
@@ -545,7 +545,7 @@ def _system_page(request: Request, db: Session, error: str | None = None, status
         upd=_update_ctx(request),
         fresh_backup=request.query_params.get("notice") == "backup_done",
         error=error,
-        sap=sap_account.status(), sap_here=sap_account.on_this_pc(request.scope), sap_csrf=_sap_csrf(request),
+        sap=sap_account.status(dept_inbox.read_sync_account(dept_inbox.inbox_dir(s))), sap_here=sap_account.on_this_pc(request.scope), sap_csrf=_sap_csrf(request),
     )
 
 

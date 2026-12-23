@@ -86,7 +86,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - 화면 문구는 한국어이고 말투는 "-어요/-해요"예요(고객용 PPT·보고서 파일·AI 지시문은 격식체). 경로는 `pathlib`, 파일은 `encoding="utf-8"`. Windows와 Linux 모두 동작해야 해요.
 - 데이터는 `data_dir` 아래에만 써요. 주소·포트·경로를 코드에 박지 않아요(모두 `config.toml`).
 - JSON 컬럼은 새 list/dict 를 대입해요(제자리 수정 금지). DB 컬럼 추가는 `migrate.py` 가 시작 때 자동 처리해요.
-- 바깥 시스템의 비밀번호·토큰(SAP 계정, 명함 수신함)은 `app/wincred.py` 로 그 PC 의 Windows 자격 증명 관리자에만 둬요. DB·설정 파일·로그·명령줄·환경 변수에 넣지 않고, 화면에는 저장 여부만 보여요. 비밀번호를 받는 화면은 `sap_account.on_this_pc` 처럼 솔박스가 도는 PC 에서 온 요청만 받아요.
+- 바깥 시스템의 비밀번호·토큰(SAP 계정, 명함 수신함)은 `app/wincred.py` 로 그 PC 의 Windows 자격 증명 관리자에만 둬요. DB·설정 파일·로그·명령줄·환경 변수에 넣지 않고, 화면에는 저장 여부만 보여요. 비밀값을 다른 프로그램에 넘길 때는 프로그램과 스크립트를 코드에 고정하고 부르는 쪽이 고르게 하지 않아요(`sap_credential.ps1` 의 `RunSapDownload`). 비밀번호를 받는 화면은 `sap_account.on_this_pc` 처럼 솔박스가 도는 PC 에서 온 요청만 받아요.
 - `secret_key`, 비밀번호, 인증서 키, `config.toml`, `data/`, `certs/`, `backups/` 를 커밋하지 않아요.
 - `scripts/` 의 Windows 스크립트(PowerShell·VBS)는 Linux에서 작성돼 Windows 실행 검증이 안 됐어요. 고치면 저장소에 반영해요.
 - 파이썬 3.11 에서도 돌아요(`pyproject` `>=3.11`). f-string 안에서 같은 따옴표를 다시 쓰거나 치환 칸에 역슬래시·주석을 넣지 않아요(3.12 문법). `tests/test_beta_e.py` 가 토큰으로 앱 전체를 훑고, `python3.11` 이 있으면 컴파일도 해요. `itertools.batched`·`Path.walk`·`type` 문·`def f[T]` 같은 3.12+ 기능도 쓰지 않아요.

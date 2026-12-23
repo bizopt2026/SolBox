@@ -10,6 +10,7 @@ from __future__ import annotations
 import getpass
 import ipaddress
 import logging
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -95,10 +96,11 @@ def _blank_password(path: Path) -> bool:
 # ---------- 화면이 쓰는 것 ----------
 
 
-def status() -> dict:
-    """화면에 보일 것만: 저장 여부·바꾼 때·설정 파일에 비밀번호가 남았는지. 아이디·비밀번호는 넣지 않는다."""
+def status(last_run: dict | None = None) -> dict:
+    """화면에 보일 것만: 저장 여부·바꾼 때·설정 파일에 비밀번호가 남았는지. 아이디·비밀번호는 넣지 않는다.
+    `last_run` 은 SAP 받기 작업이 마지막으로 돈 PC·계정(dept_inbox.read_sync_account): 여기와 다르면 `other_run` 으로 알린다."""
     out = {"supported": wincred.available(), "saved": False, "changed_at": None, "error": False, "plain_in_file": "PASSWD" in _file_values(INI_PATH),
-           "windows_user": _windows_user()}
+           "windows_user": _windows_user(), "other_run": _other_run(last_run)}
     try:
         cred = wincred.read(TARGET)
     except wincred.CredError:
@@ -108,9 +110,19 @@ def status() -> dict:
     return out
 
 
+def _other_run(run: dict | None) -> dict | None:
+    """받기 작업이 이 화면과 다른 PC·Windows 계정으로 돌았으면 그 정보와 `same_pc`. 같거나 모르면 None.
+    자격 증명 관리자는 계정마다 따로라, 다르면 여기서 저장한 값을 그 작업이 찾지 못한다."""
+    me, pc = wincred.account(), os.environ.get("COMPUTERNAME", "")
+    if not run or not me or not pc:
+        return None
+    same_pc = run["pc"].casefold() == pc.casefold()
+    return None if same_pc and run["user"].casefold() == me.casefold() else {**run, "same_pc": same_pc}
+
+
 def _windows_user() -> str:
     try:
-        return getpass.getuser()
+        return wincred.account() or getpass.getuser()
     except Exception:  # noqa: BLE001  (계정 이름을 못 읽어도 화면은 뜬다)
         return ""
 
