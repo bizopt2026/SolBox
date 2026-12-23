@@ -10,8 +10,8 @@
 ' SAP password): CONN, USERID, PASSWD, LANGU. See sap-config.sample.ini.
 ' PASSWD should stay empty: sap_sync.ps1 passes the account saved in Windows
 ' Credential Manager through standard input when the third argument is "stdin"
-' (one line, "<user>|<password>", each character as 4 hex digits; empty line =
-' nothing saved). It wins over the config. Never on the command line or in logs.
+' (one line, "SAP:<user>|<password>", each character as 4 hex digits; empty line
+' = nothing saved). It wins over the config. Never on the command line or in logs.
 ' With no saved account, a logged-in SAP GUI session must already be open.
 '
 ' Output: <inbox>\ZPSE0001_<yyyymmdd>_<hhmmss>.xlsx. Written as a dot-prefixed
@@ -202,6 +202,9 @@ Sub ReadSavedAccount()
     Dim line, cut
     If WScript.StdIn.AtEndOfStream Then Exit Sub
     line = Trim(WScript.StdIn.ReadLine)
+    cut = InStr(line, "SAP:")   ' skip a byte-order mark that .NET may write first (UTF-8 console)
+    If cut = 0 Then Exit Sub
+    line = Mid(line, cut + 4)
     cut = InStr(line, "|")
     If cut < 2 Or cut = Len(line) Then Exit Sub
     USERID = FromHex(Left(line, cut - 1))

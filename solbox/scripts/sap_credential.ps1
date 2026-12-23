@@ -78,7 +78,7 @@ namespace SolBox {
             return b.ToString();
         }
 
-        // 명령을 띄우고 표준 입력으로만 "아이디|비밀번호"(글자마다 16진수 4자리)를 준다. 저장된 것이 없으면 빈 줄.
+        // 명령을 띄우고 표준 입력으로만 "SAP:아이디|비밀번호"(글자마다 16진수 4자리)를 준다. 저장된 것이 없으면 빈 줄.
         // 명령줄·환경 변수·임시 파일에는 놓이지 않는다. 표준 출력을 돌려준다 (비밀번호는 들어 있지 않다).
         public static string Run(string target, string file, string arguments, out int exitCode) {
             string line = "";
@@ -87,7 +87,7 @@ namespace SolBox {
                 try {
                     CREDENTIAL c = (CREDENTIAL)Marshal.PtrToStructure(p, typeof(CREDENTIAL));
                     string pw = c.CredentialBlobSize > 0 ? Marshal.PtrToStringUni(c.CredentialBlob, c.CredentialBlobSize / 2) : "";
-                    line = Hex(c.UserName ?? "") + "|" + Hex(pw);
+                    line = "SAP:" + Hex(c.UserName ?? "") + "|" + Hex(pw);
                 } finally { CredFree(p); }
             }
             ProcessStartInfo info = new ProcessStartInfo(file, arguments);
