@@ -1108,6 +1108,7 @@
   // 되돌릴 수 없는 동작의 그 자리 되묻기: "정말 삭제할까요? [삭제] [취소]". 키보드로 쓸 수 있고(처음 초점은 취소, Esc 로 취소) 브라우저 기본 확인창을 쓰지 않는다.
   // 스크립트가 없으면 링크(data-confirm-post)가 서버의 확인 화면으로 가고, 폼(data-confirm)은 바로 보낸다.
   function askInline(trigger, ask, ok, onOk) {
+    var row = trigger.closest ? trigger.closest("td.c-act") && trigger.closest("tr") : null; // 목록 줄의 삭제: 확인은 그 줄 밑 한 줄에 놓는다 (좁은 칸에서 글이 눌리지 않게)
     var header = trigger.closest ? trigger.closest(".page-header") : null; // 제목 줄의 삭제: 확인은 제목 줄 밑 따로 선 줄에 놓는다 (제목을 좁히지 않는다)
     if (header ? header.querySelector(":scope > .confirm-inline") : (trigger.nextElementSibling && trigger.nextElementSibling.classList.contains("confirm-inline"))) return;
     var box = document.createElement("span");
@@ -1127,8 +1128,17 @@
     no.textContent = "취소";
     box.appendChild(q); box.appendChild(yes); box.appendChild(no);
     trigger.hidden = true;
-    if (header) header.appendChild(box); else trigger.parentNode.insertBefore(box, trigger.nextSibling);
-    var close = function () { if (box.parentNode) box.parentNode.removeChild(box); trigger.hidden = false; trigger.focus(); };
+    var line = null;
+    if (row) {
+      line = document.createElement("tr");
+      line.className = "confirm-row";
+      var cell = document.createElement("td");
+      cell.colSpan = Array.prototype.filter.call(row.children, function (td) { return td.offsetParent !== null; }).length || 1;  // 보이는 칸만 (휴대폰은 .col-sec 가 숨는다)
+      cell.appendChild(box);
+      line.appendChild(cell);
+      row.parentNode.insertBefore(line, row.nextSibling);
+    } else if (header) header.appendChild(box); else trigger.parentNode.insertBefore(box, trigger.nextSibling);
+    var close = function () { var out = line || box; if (out.parentNode) out.parentNode.removeChild(out); trigger.hidden = false; trigger.focus(); };
     no.addEventListener("click", close);
     yes.addEventListener("click", function () { yes.disabled = true; onOk(); });
     box.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.preventDefault(); close(); } });

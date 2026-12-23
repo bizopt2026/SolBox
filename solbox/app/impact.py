@@ -12,25 +12,19 @@ def type_code(obj) -> str | None:
     return next((t.code for t in ontology.TYPES.values() if t.model_name == type(obj).__name__), None)
 
 
-def counts(db: Session, code: str, obj) -> dict[str, list[tuple[str, int]]]:
-    """{"cut": [(이름, 건수)], "gone": [...], "inside": [(문장, 건수)]} (0건은 뺀다)."""
+def counts_many(db: Session, code: str, ids) -> dict[int, dict[str, list[tuple[str, int]]]]:
+    """번호마다 {"cut": [(이름, 건수)], "gone": [...], "inside": [(문장, 건수)]} (0건은 뺀다). 질의 수는 번호 수와 무관하다 (목록의 줄마다 쓴다)."""
     spec = ontology.DELETE_IMPACT.get(code, {})
-    out: dict[str, list] = {"cut": [], "gone": [], "inside": []}
-    for kind in ("cut", "gone"):
-        for label, key, to in spec.get(kind, ()):
-            n = relations.link_counts(db, code, [obj.id], key, to).get(obj.id, 0)
-            if n:
-                out[kind].append((label, n))
-    for key, template in spec.get("inside", ()):
-        n = relations.link_counts(db, code, [obj.id], key, "proposal").get(obj.id, 0)
-        if n:
-            out["inside"].append((template, n))
+    out: dict[int, dict[str, list]] = {i: {"cut": [], "gone": [], "inside": []} for i in ids}
+    wanted = [(kind, label, key, to) for kind in ("cut", "gone") for label, key, to in spec.get(kind, ())]
+    wanted += [("inside", template, key, "proposal") for key, template in spec.get("inside", ())]
+    for kind, text, key, to in wanted:
+        for i, n in relations.link_counts(db, code, list(out), key, to).items():
+            out[i][kind].append((text, n))
     return out
 
 
-def sentences(db: Session, code: str, obj) -> list[str]:
-    """영향 문장들 (없으면 연결된 기록이 없다는 한 줄)."""
-    c = counts(db, code, obj)
+def _lines(c: dict[str, list[tuple[str, int]]]) -> list[str]:
     lines = []
     if c["cut"]:
         lines.append(", ".join(f"{label} {n}건" for label, n in c["cut"]) + "과의 연결이 끊겨요.")
@@ -38,6 +32,16 @@ def sentences(db: Session, code: str, obj) -> list[str]:
         lines.append(", ".join(f"{label} {n}건" for label, n in c["gone"]) + "이 함께 지워져요.")
     lines += [template.format(n=n) for template, n in c["inside"]]
     return lines or ["연결된 다른 기록이 없어 다른 기록에는 영향이 없어요."]
+
+
+def sentences(db: Session, code: str, obj) -> list[str]:
+    """영향 문장들 (없으면 연결된 기록이 없다는 한 줄)."""
+    return _lines(counts_many(db, code, [obj.id])[obj.id])
+
+
+def texts_many(db: Session, code: str, ids) -> dict[int, str]:
+    """목록의 줄마다 붙는 되묻기 글: {번호: 영향 글}."""
+    return {i: " ".join(_lines(c)) for i, c in counts_many(db, code, ids).items()}
 
 
 def text_for(obj) -> str:

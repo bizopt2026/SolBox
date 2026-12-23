@@ -269,6 +269,12 @@
         <li>목록 맨 위가 "마지막 확인 실패"이면 관리자에게 알려 주세요. {% if is_admin %}인증키와 조건은 <a href="/admin/bids">입찰 공고 설정</a>에서 바꾸고, "지금 확인"으로 바로 받아 볼 수 있어요.{% endif %}</li>
       </ol>
     </details>
+    <details id="solution-delete"><summary>등록한 솔루션 지우기</summary>
+      <ol>
+        <li><a href="/solutions">솔루션</a> 목록의 줄 끝이나 솔루션 화면 위쪽의 <b>삭제</b>를 눌러요. 내가 등록한 솔루션에만 보이고, 관리자는 모두 지울 수 있어요.</li>
+        <li>함께 지워지는 자료 파일과 끊기는 연결을 확인하고 한 번 더 "삭제"를 눌러요. 지운 솔루션은 되살릴 수 없어요.</li>
+      </ol>
+    </details>
     <details id="solution-fields"><summary>솔루션을 분야별로 묶어 보기</summary>
       <ol>
         <li>{{ ont.label("solution") }}를 등록하거나 고칠 때 "{{ ont.prop("solution", "field") }}"를 하나 고를 수 있어요 (고르지 않으면 "{{ ont.SOLUTION_FIELD_NONE }}"). AI로 소개 초안을 받거나 올리기로 새 솔루션을 만들면 AI가 분야를 제안할 수 있고, 미리 골라져 보이지만 저장은 사람이 해요.</li>

@@ -1919,6 +1919,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
 # 제안 건 안에 들어 있는 경우의 문장 [(관계 키, 문장 틀 "{n}")]). 건수는 relations.link_counts 로 센다 (지우는 규칙은 바꾸지 않고 알려 주기만 한다).
 DELETE_IMPACT: dict[str, dict] = {
     "solution": {"cut": (("영업기회", "R28", "opportunity"), ("사업 모델", "R33", "bm"), ("활동 기록", "R4", "activity")),
+                 "gone": (("자료 파일", "R3", "solution_file"),),  # 목록에서도 지우므로 함께 지워지는 파일 수를 알린다 (2026-12-23)
                  "inside": (("R14", "제안 건 {n}건의 방향에 이 솔루션이 들어 있어요."),)},
     "partner": {"cut": (("솔루션의 파트너 칸", "R1", "solution"), ("활동 기록", "R7", "activity"), ("같은 회사 고객", "R25", "customer")),
                 "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없어요" 뒤에 "담당자가 함께 지워져요"가 나왔다)

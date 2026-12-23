@@ -679,6 +679,12 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 
 /* --- 되묻기: 지우기 링크가 그 자리에서 "정말 삭제할까요? [삭제] [취소]" 로 바뀐다 (스크립트 없으면 서버의 확인 화면) --- */
 .confirm-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 4px 6px 4px 10px; border: 1px solid var(--bad-line); border-radius: var(--r-sm); background: var(--bad-soft); }
+.list-table .c-act { width: 1%; white-space: nowrap; text-align: right; padding-left: 0; }  /* 줄마다 삭제 (솔루션 목록 2026-12-23) */
+.list-table tbody tr.confirm-row, .list-table.row-click tbody tr.confirm-row:is(:hover, :focus-within) { background: var(--bad-soft); box-shadow: none; cursor: default; }
+.list-table .confirm-row td { white-space: normal; }
+@media (max-width: 600px) { .list-table:has(.c-act) col:not(.c-title, .c-act) { display: none; } }  /* 숨은 칸의 열 자리가 오른쪽에 남지 않게 */
+.list-table .confirm-row .confirm-inline { display: flex; padding: 0; border: 0; background: none; }
+.list-table .confirm-row .confirm-q { flex: 0 1 auto; }
 .confirm-q { font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--bad); }
 .confirm-inline button.danger, .confirm-actions button.danger { background: var(--bad); border-color: var(--bad); color: var(--brand-ink); }
 .confirm-inline button.danger:hover, .confirm-actions button.danger:hover { background: var(--bad-deep); border-color: var(--bad-deep); }
@@ -1595,7 +1601,7 @@ dd.new-biz strong { color: var(--brand-deep); }
 @media (min-width: 601px) {
   .list-table.grouped { table-layout: fixed; width: 100%; }
   .list-table.grouped col.c-stage { width: 104px; } .list-table.grouped col.c-bt { width: 96px; } .list-table.grouped col.c-field { width: 120px; }
-  .list-table.grouped col.c-partner { width: 130px; } .list-table.grouped col.c-origin { width: 84px; } .list-table.grouped col.c-links { width: 200px; } .list-table.grouped col.c-active { width: 96px; }
+  .list-table.grouped col.c-partner { width: 130px; } .list-table.grouped col.c-origin { width: 84px; } .list-table.grouped col.c-links { width: 200px; } .list-table.grouped col.c-active { width: 96px; } .list-table.grouped col.c-act { width: 72px; }
   .list-table.grouped td.col-sec { overflow-wrap: anywhere; }
 }
 .group-tools .seg a { padding: 0 10px; }
