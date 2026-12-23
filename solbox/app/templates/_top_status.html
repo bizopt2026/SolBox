@@ -1,4 +1,4 @@
-{# 위쪽 줄의 "내 AI 작업" 쟁반과 AI 상태 점. 진행·대기 중인 작업이 있으면 15초마다 이 조각만 다시 받아 바뀐다 (베타 점검 3차 2026-11-27:
+{# 위쪽 줄의 "AI 진행" 쟁반(숫자 = 지금 AI가 하는 내 작업, 끝난 올린 파일 정리는 받은 함에만: main._my_jobs)과 AI 상태 점. 진행·대기 중인 작업이 있으면 15초마다 이 조각만 다시 받아 바뀐다 (베타 점검 3차 2026-11-27:
    화면의 진행 상자는 바뀌는데 위쪽은 끝난 뒤에도 "작업 중"으로 남았다). base.html 과 GET /ui/top-status 가 같이 쓴다. display: contents 라 자리는 그대로다 #}
 {% set ai = ai_status() if ai_status else None %}
 {% set locked = user.must_change_password if user else true %}
@@ -7,12 +7,13 @@
 {% set live = active_n or (ai and ai.state == "busy") %}
 <span id="top-status" class="top-status"{% if live %} hx-get="/ui/top-status" hx-trigger="every 15s [!document.querySelector('.jobtray[open]')]" hx-swap="outerHTML"{% endif %}>{# 쟁반을 열어 보는 동안은 바꾸지 않는다 #}
     {% if mj %}
-    <details class="jobtray"><summary><span class="jobtray-long">내 AI</span>작업{% if active_n %} <span class="more-dot" role="img" aria-label="진행 중 {{ active_n }}개">{{ active_n }}</span>{% endif %}</summary>
-      <ul>{% for j in mj %}<li>{% if j.href %}<a href="{{ j.href }}" data-tray>{{ j.kind }}</a>{% else %}{{ j.kind }}{% endif %}<span class="badge {{ ont.tone_class('job_status', j.status) }}">{{ ont.JOB_STATUSES.get(j.status, j.status) }}</span>{% if j.finished_at %} <small class="muted">{{ kdatetime(j.finished_at) }}</small>{% endif %}</li>{% endfor %}</ul>
+    <details class="jobtray"><summary>AI 진행{% if active_n %} <span class="more-dot" role="img" aria-label="진행 중 {{ active_n }}개">{{ active_n }}</span>{% endif %}</summary>
+      <ul>{% for j in mj %}{% if loop.first or loop.index0 == active_n %}<li class="jobtray-head">{{ "진행 중" if loop.index0 < active_n else "최근 끝난 작업" }}</li>{% endif %}<li>{% if j.href %}<a href="{{ j.href }}" data-tray>{{ j.kind }}</a>{% else %}{{ j.kind }}{% endif %}<span class="badge {{ ont.tone_class('job_status', j.status) }}">{{ ont.JOB_STATUSES.get(j.status, j.status) }}</span>{% if j.finished_at %} <small class="muted">{{ kdatetime(j.finished_at) }}</small>{% endif %}</li>{% endfor %}</ul>
     </details>
     {% endif %}
     {% if ai %}{% set short = {"off": "AI 꺼짐", "down": "AI 불가", "busy": "AI 작업 중", "warn": "AI 실패", "ok": "AI"}.get(ai.state, "AI") %}
-    {% if user.role == "admin" %}<a class="aistat {{ ai.state }}" href="/admin/jobs" title="{{ ai.text }} · AI 작업 보기"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></a>
-    {% else %}<span class="aistat {{ ai.state }}" title="{{ ai.text }}"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></span>{% endif %}
+    {% set quiet = " quiet" if ai.state == "busy" and active_n and ai.active == active_n else "" %}{# 도는 작업이 모두 내 것이면 옆의 "AI 진행" 숫자와 같은 말이라 점만 보인다 (글은 title·화면 읽기용, 2026-12-23) #}
+    {% if user.role == "admin" %}<a class="aistat {{ ai.state }}{{ quiet }}" href="/admin/jobs" title="{{ ai.text }} · AI 작업 보기"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></a>
+    {% else %}<span class="aistat {{ ai.state }}{{ quiet }}" title="{{ ai.text }}"><i class="pulse" aria-hidden="true"></i><span class="aistat-text">{{ ai.text }}</span><span class="aistat-short" aria-hidden="true">{{ short }}</span></span>{% endif %}
     {% endif %}
 </span>

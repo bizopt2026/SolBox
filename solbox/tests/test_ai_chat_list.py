@@ -82,7 +82,7 @@ def test_threads_list_hides_deleted_targets_and_shows_research_items(user_client
 def test_nav_has_ai_threads(user_client):
     home = user_client.get("/").text
     side = home.split('<aside class="side"', 1)[1].split("</aside>", 1)[0]
-    assert re.search(r'<a href="/ai/threads"[^>]*><svg class="ni".*?</svg>AI( <span class="nav-off">\(AI 꺼짐\)</span>)?</a>', side, re.S)  # AI 메뉴 = 대화 / 반영 대기 탭 (2026-12-21)
+    assert re.search(r'<a href="/ai/threads"[^>]*><svg class="ni".*?</svg>AI 대화( <span class="nav-off">\(꺼짐\)</span>)?</a>', side, re.S)  # AI 대화 메뉴 = 대화 / 반영 대기 탭 (2026-12-21)
     assert 'href="/ai/inbox"' not in side
 
 

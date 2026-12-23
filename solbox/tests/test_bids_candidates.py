@@ -133,7 +133,7 @@ def test_partial_when_call_cap_hit(app, db, user_client):
     big = json.loads(json.dumps(AWARDS))
     body = big["response"]["body"]
     body["items"] = body["items"] * 25  # 100줄
-    body["totalCount"] = 1500  # 조각마다 15쪽
+    body["totalCount"] = 1000  # 조각마다 10쪽: 한 번에 7조각이라 날짜와 상관없이(한 달은 많아야 5조각) 첫 번째는 한 달, 두 번째는 한 달을 더 채운다
     row = ready(app, db, Opener(rest=big))
     assert bids.start_candidates(app, row.id) == "started"
     wait(app)

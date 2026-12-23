@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sort_th, list_head, list_tools, origin_cell, origin_note, empty_list, pager, stage_badge, title_cell, links_text, date_text, none_dash, bt_badges, type_box, group_box %}
+{% from "_macros.html" import sort_th, list_head, list_tools, origin_cell, origin_note, empty_list, pager, stage_badge, title_cell, links_text, date_text, none_dash, bt_badges, type_box, group_box, confirm_link %}
 {% block title %}솔루션{% endblock %}
-{% macro thead(cur_sort) %}<colgroup><col class="c-title"><col class="c-stage"><col class="c-bt"><col class="c-field"><col class="c-partner"><col class="c-origin"><col class="c-links"><col class="c-active"></colgroup><thead><tr>{{ sort_th("솔루션", "name", cur_sort, "") }}<th class="col-sec">발굴 단계</th><th class="col-sec">{{ ont.prop("solution", "business_types") }}</th><th class="col-sec">{{ ont.prop("solution", "field") }}</th><th class="col-sec">파트너</th><th class="col-sec">유래</th><th class="col-sec">연결</th>{{ sort_th("최근 활동", "active", cur_sort) }}</tr></thead>{% endmacro %}
+{% macro thead(cur_sort) %}<colgroup><col class="c-title"><col class="c-stage"><col class="c-bt"><col class="c-field"><col class="c-partner"><col class="c-origin"><col class="c-links"><col class="c-active">{% if dels %}<col class="c-act">{% endif %}</colgroup><thead><tr>{{ sort_th("솔루션", "name", cur_sort, "") }}<th class="col-sec">발굴 단계</th><th class="col-sec">{{ ont.prop("solution", "business_types") }}</th><th class="col-sec">{{ ont.prop("solution", "field") }}</th><th class="col-sec">파트너</th><th class="col-sec">유래</th><th class="col-sec">연결</th>{{ sort_th("최근 활동", "active", cur_sort) }}{% if dels %}<th class="c-act"><span class="sr-only">삭제</span></th>{% endif %}</tr></thead>{% endmacro %}
 {# 한 줄의 모양은 묶지 않은 목록과 묶어 본 목록이 같다 #}
 {% macro rows(items, info) %}
   {% for s in items %}
@@ -17,6 +17,7 @@
       <td class="col-sec">{{ origin_cell(s) }}</td>
       <td class="col-sec num">{{ links_text(i) }}</td>
       <td class="col-sec num">{{ date_text(i.latest) }}</td>
+      {% if dels %}<td class="c-act">{% if s.id in dels %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ dels[s.id] ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</td>{% endif %}{# 줄마다 삭제 (2026-12-23 사용자 요청): 본인이 등록한 줄·관리자만. 되묻기는 줄 밑 한 줄로 (app.js askInline) #}
     </tr>
   {% endfor %}
 {% endmacro %}

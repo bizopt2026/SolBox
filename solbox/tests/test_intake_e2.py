@@ -112,7 +112,7 @@ def test_nav_badge_is_one_cheap_count_and_login_page_is_safe(app, user_client, d
 
     @event.listens_for(app.state.engine, "before_cursor_execute")
     def grab(conn, cursor, statement, params, context, executemany):
-        if "intakes" in statement:
+        if "intakes" in statement and "FROM ai_jobs" not in statement:  # 위쪽 "AI 진행" 의 작업 조회는 묶음이 실패인지만 곁들여 본다 (2026-12-23)
             statements.append(statement)
 
     try:

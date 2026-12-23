@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 from collections import Counter
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, labels, ontology, origin, relations, solution_fields as sfields, ui
+from app import business_types as bts, impact, labels, ontology, origin, relations, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, notices
@@ -100,21 +101,24 @@ def list_solutions(
     group, explicit = sfields.group_param(request)
     ctx = dict(q=q.strip(), stage=stage, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, type_tabs=type_tabs, type_now=type_now,
                group=group, group_choices=_group_choices(request, group))
+
+    def dels(shown) -> dict[int, str]:
+        """지울 수 있는 줄(본인이 등록했거나 관리자)의 번호 → 되묻기에 넣을 영향 글. 없는 줄에는 "삭제"를 그리지 않는다."""
+        return impact.texts_many(db, "solution", [s.id for s in shown if can_delete(user, s)])
+
     if group:  # 묶어 보기: 걸러진 목록 전부를 묶는다 (쪽 나누기 없음 — 한 묶음이 쪽에 걸려 잘리지 않게)
         groups = sfields.build_groups(db, group, solutions)
         info = row_info(db, "solution", solutions)
-        response = render(request, "solutions/list.html", pg=paginate(solutions, 1, max(len(solutions), 1)), groups=groups, info=info, **ctx)
+        response = render(request, "solutions/list.html", pg=paginate(solutions, 1, max(len(solutions), 1)), groups=groups, info=info, dels=dels(solutions), **ctx)
     else:
         pg = paginate(solutions, page)
-        response = render(request, "solutions/list.html", pg=pg, groups=None, info=row_info(db, "solution", pg.items), **ctx)
+        response = render(request, "solutions/list.html", pg=pg, groups=None, info=row_info(db, "solution", pg.items), dels=dels(pg.items), **ctx)
     _remember_group(response, group, explicit, request)
     return response
 
 
 def _group_choices(request: Request, current: str) -> list[dict]:
     """"묶어 보기" 선택 링크: 없음 + 기준들. 다른 조건(검색어·구분·걸러 보기·정렬)은 그대로 두고 쪽 번호만 버린다. 없음은 `group=none` (기억한 값을 지운다)."""
-    from urllib.parse import urlencode
-
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (ontology.SOLUTION_GROUP_PARAM, "page", "fu_toggled", "notice", "nt", "undo_id", "prev")]
 
     def href(code: str) -> str:
@@ -329,4 +333,13 @@ def delete(
     resync_objects(db, mirror, review_links)
     if partner is not None:
         mirror.sync(partner)
-    return notices.redirect("/solutions", "deleted")
+    return notices.redirect(_list_back(request), "deleted")
+
+
+def _list_back(request: Request) -> str:
+    """지운 뒤 갈 목록: 목록에서 지웠으면 보던 조건(단계·검색·정렬·쪽)을 그대로 둔 목록, 아니면 처음 목록."""
+    ref = urlsplit(request.headers.get("referer", ""))
+    if ref.netloc != request.url.netloc or ref.path != "/solutions":
+        return "/solutions"
+    keep = [(k, v) for k, v in parse_qsl(ref.query) if k not in ("notice", "nt", "undo_id", "prev")]
+    return "/solutions" + (f"?{urlencode(keep)}" if keep else "")
