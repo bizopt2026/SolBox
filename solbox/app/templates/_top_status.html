@@ -1,4 +1,4 @@
-{# 위쪽 줄의 "AI 진행" 쟁반(숫자 = 지금 AI 가 하는 내 작업, 끝난 올린 파일 정리는 받은 함에만: main._my_jobs)과 AI 상태 점. 진행·대기 중인 작업이 있으면 15초마다 이 조각만 다시 받아 바뀐다 (베타 점검 3차 2026-11-27:
+{# 위쪽 줄의 "AI 진행" 쟁반(숫자 = 지금 AI가 하는 내 작업, 끝난 올린 파일 정리는 받은 함에만: main._my_jobs)과 AI 상태 점. 진행·대기 중인 작업이 있으면 15초마다 이 조각만 다시 받아 바뀐다 (베타 점검 3차 2026-11-27:
    화면의 진행 상자는 바뀌는데 위쪽은 끝난 뒤에도 "작업 중"으로 남았다). base.html 과 GET /ui/top-status 가 같이 쓴다. display: contents 라 자리는 그대로다 #}
 {% set ai = ai_status() if ai_status else None %}
 {% set locked = user.must_change_password if user else true %}
