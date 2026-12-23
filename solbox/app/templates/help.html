@@ -354,6 +354,14 @@
       </ol>
     </details>
     {% if is_admin %}
+    {% if is_admin %}    <details id="sap-account"><summary>(관리자) SAP 비밀번호 저장하기</summary>
+      <ol>
+        <li>솔박스가 도는 PC에서 <a href="/admin/system#sap-account">시스템</a>의 "SAP 계정"에 아이디와 비밀번호를 넣고 "저장"을 눌러요. 다른 PC에서 열면 저장 여부만 보여요.</li>
+        <li>SAP 비밀번호를 바꿨으면 같은 곳에서 "바꾸기"를 눌러 새 비밀번호를 넣어요. 저장한 비밀번호는 다시 볼 수 없어요.</li>
+        <li>다른 PC에서 SAP를 받는다면 그 PC의 솔박스 폴더에서 PowerShell로 <code>.\scripts\sap_account.ps1 -Save</code>를 실행해요.</li>
+        <li>저장한 값은 저장한 Windows 계정만 읽어요. SAP 받기가 다른 Windows 계정으로 돌았으면 이 칸에 그 계정과 할 일이 보여요.</li>
+      </ol>
+    </details>{% endif %}
     {% if is_admin %}    <details><summary>(관리자) 새 버전으로 업데이트하기</summary>
       <p><a href="/admin/system#update">시스템</a>의 "시스템 업데이트" 카드에서 "업데이트 확인"을 누르면 GitHub의 새 변경이 보여요. 막힘 사유가 없으면 "지금 업데이트"로 백업 → 받기 → 서버 다시 시작(약 10~20초)까지 한 번에 해요. AI 작업이 진행 중이면 끝난 뒤에 하세요. 실패하면 이전 버전으로 되돌리고 서버는 그대로 켜져 있어요. 자세한 것은 운영가이드 9번.</p>
     </details>{% endif %}

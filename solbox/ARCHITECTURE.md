@@ -108,7 +108,8 @@ flowchart LR
 | `app/card_lookup.py` | 명령줄(`app/cli.py`)의 명함 확인 읽기(`contact-find`·`contact-history`: 찾기·활동 기록·등록 구분 제안·전화/이메일 가리기). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "명령줄" (로컬 MCP 는 2026-12-16 없앰) |
 | `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
 | `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
-| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부, 로그온 없는 부팅 작업은 예외), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`)와 개발용 그림 Node 스크립트(`render_*.js`) |
+| `app/sap_account.py`, `app/wincred.py` | SAP 계정 저장: 이 PC 의 Windows 자격 증명 관리자(`SolBox/sap`)에 저장·바꾸기·지우기, 솔박스가 도는 PC 에서 온 요청만(`on_this_pc`), 옛 `sap-config.ini` 의 비밀번호 비우기, 받기 작업이 다른 PC·Windows 계정으로 돌았으면 알리기(`dept_inbox.read_sync_account`). `wincred.py` 는 명함 수신함 토큰도 읽음 |
+| `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부, 로그온 없는 부팅 작업은 예외), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`, SAP 계정 `sap_credential.ps1`(함수)·`sap_account.ps1`(다른 PC 에서 저장))와 개발용 그림 Node 스크립트(`render_*.js`) |
 | `docs/` | 문서 ([`AI-AGENTS.md`](AI-AGENTS.md) 2번 표) |
 | 저장소 `.github/workflows/` | `solbox-tests.yml`(`solbox/**` 가 바뀐 push·PR 에서 전체 시험, `scripts-windows` 작업은 Windows PowerShell 5.1 로 스크립트 시험), `cleanup-merged-branches.yml`(main 에 push 될 때 다 들어간 `claude/*` 브랜치 지우기) |
 
@@ -120,7 +121,7 @@ flowchart LR
 4. **AI 작업:** 화면이 작업을 `ai_jobs` 에 넣으면 작업자가 `ai/runner.py` 로 Claude CLI 를 띄워요. 지식 폴더를 읽는 작업은 파일 도구만, 웹 조사는 웹 도구만 써요. 결과는 초안·제안으로 저장되고 사람이 확인해야 기록이 돼요. AI 가 꺼져도 조회·직접 입력은 돼요.
 5. **올리기:** 파일 묶음 → `intake_analyze` 작업이 정리안을 만들고(음성은 이 작업 안에서 받아쓰기) → 사람이 확인하면 `intake.apply` 가 한 번만 저장해요.
 6. **정해진 때 도는 일:** 앱 안 스케줄러가 1분마다 주간 리서치, 일일 작업(백업, 폼 표 정리), 조달청 입찰 공고·발주계획(하루 한 번), 받는 폴더 확인(본부 영업기회 엑셀)을 봐요. 일일 작업이 실패하면 `daily_last_error` 를 적고, `app/ops_warnings.py` 가 그것과 백업 나이·입찰 공고 마지막 성공을 읽어 관리자의 홈·관리 화면에 운영 경고 줄을 보여요.
-7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
+7. **본부 영업기회:** 서버 밖 Windows 작업(`scripts/sap_sync.ps1`, 매주 목요일, SAP GUI 가 있는 로그온 세션)이 그 PC 의 자격 증명 관리자에 저장한 SAP 계정으로 로그인해(표준 입력으로만 전달, 받는 쪽은 System32 의 `cscript.exe` 와 `sap_download.vbs` 로 고정) 엑셀을 받는 폴더에 놓으면 `dept_inbox.py` 가 가장 새 파일을 가져와요.
 8. **띵즈 메모:** 회사 PC 브라우저에서 켠 띵즈 앱이 사람마다의 연결 열쇠로 `/api/thingz/*` 에 할 일을 보내면 그 사람의 메모함에 쌓여요. 솔박스는 바깥에 접속하지 않아요.
 9. **업데이트:** 관리자가 관리 › 시스템에서 확인하면 `update.py` 가 `git fetch` 로 `origin/main` 과 견줘 새 커밋을 보여 줘요. 적용하면 백업 → `git pull --ff-only` → (pyproject 가 바뀌었으면) `pip install -e` → 다시 시작이에요. 실패하면 이전 커밋으로 되돌리고 다시 시작하지 않아요. 다시 시작한 서버는 DB 를 바꿔야 하면 `app.db.before-migrate-<시각>` 복사본을 먼저 만들어요.
 10. **회사 PC 의 Claude Code:** 솔박스 MCP 서버는 2026-12-16 없앴어요. Claude Code 는 웹 화면을 쓰거나 `python -m app.cli` 명령을 불러요. `contact-find`·`contact-history` 는 `--user` 의 팀 보기 범위로 DB 를 읽기만 하고(전화·이메일 가림), `research-ask` 는 AI 작업(`research_question`) 하나를 큐에 넣어요. 서버의 처리기가 웹 도구만으로 조사해 리서치 보고서(`research_reports.kind="question"`, `request`·`answers` 칸)로 저장해요.
@@ -172,6 +173,7 @@ flowchart LR
 | 2026-12-21 | 클릭 줄이기: 3번 `memo_batch.py`, `ai_inbox.py` 묶음·고른 제안, `routers/cowork.apply_one`. DB 변경 없음 | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 이어서 묻기(`start_follow_up`, `follow_ups`, 의뢰 `request.follow_up_of`·`context`, `POST /research/runs/{id}/follow-up`). DB 변경 없음(JSON 칸) | 이 PR |
 | 2026-12-21 | 3번 `research.py`: 웹 화면 질문 리서치 의뢰(`routers/research.py` `/research/ask`, 로그인 사용자, `via="web"`, 세션 CSRF 토큰), 사내망 주소 거절(`internal_net.py`, 설정 `research_internal_domains`), `clean_url`·`clean_question` 이 사내망 출처·답을 뺌 | #46 |
+| 2026-12-23 | SAP 계정을 Windows 자격 증명 관리자에: 3번 `sap_account.py`·`wincred.py`·`sap_credential.ps1`·`sap_account.ps1`, 4번 7 | SAP 계정 PR |
 | 2026-12-16 | 명함 수신함 가져오기(#27 을 MCP 없이 다시): 3번 `card_inbox.py`·`card_pending.py`, 5번 `pending_cards`, 6번 명함 수신함 | #39 |
 | 2026-12-16 | 로컬 MCP 없앰(`mcp_*.py`, `mcp_switch_logs` 모델, 관리 화면 스위치): 1번 그림, 3번 모듈(`card_lookup.py`), 4번 10, 5번 표, 6번 | #37 |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |

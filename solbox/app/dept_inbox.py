@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 SETTLE = timedelta(seconds=30)  # 받는 쪽이 아직 쓰고 있을 수 있는 파일은 이만큼 기다린다
 EXTS = (".xlsx", ".xlsm")
 STATUS_FILE = "sap-sync-status.txt"  # scripts/sap_sync.ps1 이 마지막 결과를 한 줄로 적는 파일 (`시각|OK·FAIL|글`)
+ACCOUNT_FILE = "sap-sync-account.txt"  # 받기 작업이 돈 PC·Windows 계정·저장한 SAP 계정이 있었는지 (`시각|PC|도메인\\이름|1·0`). SAP 아이디·비밀번호는 없다
 LAST_KEY = "dept_inbox_last"  # {"at", "file", "import_id", "sig"}
 AUTO_IDS_KEY = "dept_inbox_import_ids"  # 자동으로 가져온 가져오기 번호 (최근 AUTO_IDS_KEEP 개, 이력의 "사람" 칸에 "자동")
 AUTO_IDS_KEEP = 100
@@ -163,6 +164,18 @@ def read_sync_status(folder: Path) -> dict | None:
     if len(parts) < 2:
         return None
     return {"at": _when(parts[0]), "ok": parts[1].strip().upper() == "OK", "message": parts[2].strip() if len(parts) > 2 else ""}
+
+
+def read_sync_account(folder: Path) -> dict | None:
+    """SAP 받기 작업이 마지막으로 돈 PC·Windows 계정: {"at", "pc", "user", "saved"}. 없거나 읽을 수 없으면 None."""
+    try:
+        with (folder / ACCOUNT_FILE).open(encoding="utf-8-sig", errors="replace") as f:
+            parts = [p.strip()[:120] for p in f.readline(600).split("|")]
+    except OSError:
+        return None
+    if len(parts) != 4 or not parts[1] or not parts[2]:
+        return None
+    return {"at": _when(parts[0]), "pc": parts[1], "user": parts[2], "saved": parts[3] == "1"}
 
 
 def auto_import_ids(db: Session) -> set[int]:

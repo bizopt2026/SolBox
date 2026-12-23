@@ -688,6 +688,13 @@ sup a { padding: 0 2px; font-weight: var(--fw-strong); }
 .confirm-q { font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--bad); }
 .confirm-inline button.danger, .confirm-actions button.danger { background: var(--bad); border-color: var(--bad); color: var(--brand-ink); }
 .confirm-inline button.danger:hover, .confirm-actions button.danger:hover { background: var(--bad-deep); border-color: var(--bad-deep); }
+/* 관리 › 시스템 "SAP 계정" (2026-12-23) */
+.sap-state { margin: 0; }
+.sap-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.sap-form label { display: grid; gap: 4px; flex: 1 1 200px; max-width: 280px; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink-2); }
+.sap-form input { width: 100%; }
+#sap-account .notice p { margin: 0 0 var(--s2); }
+#sap-account .notice p:last-child { margin-bottom: 0; }
 .confirm-card { max-width: 640px; }
 .confirm-effects { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .confirm-actions { align-items: center; }

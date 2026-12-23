@@ -17,7 +17,6 @@ import json
 import logging
 import re
 import ssl
-import sys
 import threading
 import urllib.error
 import urllib.parse
@@ -28,6 +27,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import wincred
 from app.models import AppSetting, PendingCard
 
 log = logging.getLogger(__name__)
@@ -55,34 +55,11 @@ class PullError(Exception):
 
 def read_token() -> str | None:
     """Windows 자격 증명 관리자에서 회사 PC 토큰을 읽는다. Windows 가 아니거나 없거나 모양이 틀리면 None."""
-    if sys.platform != "win32":
-        return None
     try:
-        import ctypes
-        from ctypes import wintypes
-
-        class FILETIME(ctypes.Structure):
-            _fields_ = [("dwLowDateTime", wintypes.DWORD), ("dwHighDateTime", wintypes.DWORD)]
-
-        class CREDENTIALW(ctypes.Structure):
-            _fields_ = [
-                ("Flags", wintypes.DWORD), ("Type", wintypes.DWORD), ("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
-                ("LastWritten", FILETIME), ("CredentialBlobSize", wintypes.DWORD), ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
-                ("Persist", wintypes.DWORD), ("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
-                ("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR),
-            ]
-
-        advapi = ctypes.WinDLL("advapi32", use_last_error=True)
-        cred = ctypes.POINTER(CREDENTIALW)()
-        if not advapi.CredReadW(CRED_TARGET, 1, 0, ctypes.byref(cred)):  # 1 = CRED_TYPE_GENERIC
-            return None
-        try:
-            blob = ctypes.string_at(cred.contents.CredentialBlob, cred.contents.CredentialBlobSize)
-        finally:
-            advapi.CredFree(cred)
-    except (OSError, AttributeError, ValueError):
+        cred = wincred.read(CRED_TARGET)
+    except wincred.CredError:
         return None
-    return token_from_blob(blob)
+    return token_from_blob(cred.blob) if cred is not None else None
 
 
 def token_from_blob(blob: bytes) -> str | None:
