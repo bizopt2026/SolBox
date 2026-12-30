@@ -2,6 +2,7 @@
 
 해결 = 같은 작업이 나중에 성공함. 같은 작업 = 종류 + 대상 기록이다 ("다시 시도"는 새 `AIJob` 을 만들지만 입력의 기록 번호가 같아 옛 실패와 이어진다).
 종류만 보면 A 보고서의 실패가 B 보고서의 성공에 가려지므로 대상까지 본다. 다만
+- 구성안 한 장 다시 쓰기는 제안 건 + 장 번호로 본다 (3번 장의 실패가 5번 장의 성공에 가려지지 않게).
 - 주간 조사는 매주 새 보고서를 만들므로 분야 조사는 분야로, 발굴 방향 제안은 종류로 본다 (지난주 실패가 이번 주 성공 뒤에도 남지 않게).
 - 돌아갈 기록이 없는 작업(메모 글 정리, 계약서 읽기, 주제 추천, 테마 찾기 등 `RECORDS` 에 없는 종류)은 종류로 본다.
 - 대상 기록이 지워졌거나 끝나 다시 할 수 없으면 해결할 길이 없으므로 보이지 않는다.
@@ -15,10 +16,11 @@ from app import alignment, ontology
 from app.models import BM, AIJob, AIThread, Intake, Opportunity, Proposal, Report, ResearchReport, Solution
 
 AREA_KIND = "research_area"
+SLIDE_KIND = "proposal_slide"
 
 # 작업 종류 → (작업 입력에서 대상 번호가 든 칸, 그 번호의 기록). 여기에 없는 종류는 종류 하나를 같은 작업으로 본다.
 RECORDS = {
-    **dict.fromkeys(("proposal_directions", "proposal_chat", "proposal_outline", "proposal_slide"), ("proposal_id", Proposal)),
+    **dict.fromkeys(("proposal_directions", "proposal_chat", "proposal_outline", SLIDE_KIND), ("proposal_id", Proposal)),
     **dict.fromkeys(("report_summary", "report_plan", "report_chat", "report_notes"), ("report_id", Report)),
     **dict.fromkeys((AREA_KIND, "research_question"), ("report_id", ResearchReport)),
     **dict.fromkeys(("cowork_chat", "cowork_web"), ("thread_id", AIThread)),
@@ -32,18 +34,22 @@ RECORDS = {
 def _target_columns(kind: str) -> list:
     if kind == alignment.KIND:  # 대상이 여러 유형이라 유형 코드와 번호로 가린다
         return [AIJob.input["target_type"].as_string(), AIJob.input["target_id"].as_integer()]
+    if kind == SLIDE_KIND:  # 장 번호가 없는 줄은 None 으로 남아 다른 장과 섞이지 않는다
+        return [AIJob.input["proposal_id"].as_integer(), AIJob.input["index"].as_integer()]
     return [AIJob.input[RECORDS[kind][0]].as_integer()] if kind in RECORDS else []
 
 
 def _closed(db: Session, kind: str, target: tuple) -> bool:
     """대상 기록이 지워졌거나 끝나서 그 작업을 다시 할 수 없는가. 대상을 알 수 없는 작업은 아니라고 본다 (실패를 숨기지 않는다)."""
-    if not target or None in target:
+    if not target or target[0] is None:
         return False
     if kind == alignment.KIND:
         model = alignment.MODELS.get(target[0])
         obj = db.get(model, target[1]) if model is not None else None
         return obj is None or not alignment.is_target(obj)
     obj = db.get(RECORDS[kind][1], target[0])
+    if kind == SLIDE_KIND and obj is not None and target[1] is not None:  # 구성안이 짧아져 그 장이 없으면 다시 쓸 수 없다
+        return target[1] >= len((obj.outline or {}).get("slides") or [])
     if isinstance(obj, Intake):
         return obj.status in ("applied", "discarded")
     if isinstance(obj, Report):

@@ -10,7 +10,7 @@ from app import labels
 from app.ai import queue  # noqa: F401  (처리기 등록)
 from app.ai.failures import RECORDS, latest_unresolved
 from app.ai.queue import process_next
-from app.models import AIJob, Intake, Opportunity, ResearchReport, ResearchRun
+from app.models import AIJob, Intake, Opportunity, Proposal, ResearchReport, ResearchRun
 from app.research import start_question
 from tests.conftest import make_proposal_world, make_user
 
@@ -131,6 +131,72 @@ def test_same_record_other_kind_is_other_work(db, settings):
     _job(db, "proposal_chat", "done", proposal_id=p.id)
     assert _shown(db) == bad.id
     _job(db, "proposal_outline", "done", proposal_id=p.id, instruction="짧게")  # 지시가 달라도 같은 제안 건의 같은 작업
+    assert _shown(db) is None
+
+
+def _slides(p, n):
+    p.outline = {"title": "제안서", "slides": [{"kind": "bullets", "title": f"{i}장"} for i in range(n)]}
+
+
+def test_slide_rewrite_is_matched_by_slide_number(admin_client, db, settings):
+    p, *_ = make_proposal_world(db, settings)
+    _slides(p, 8)
+    db.commit()
+    bad = _job(db, "proposal_slide", "failed", proposal_id=p.id, index=3, instruction="", base={})
+    _job(db, "proposal_slide", "done", proposal_id=p.id, index=5, instruction="", base={})  # 같은 제안 건의 다른 장
+    assert _shown(db) == bad.id
+    assert LINK in admin_client.get("/admin/system").text
+    _job(db, "proposal_slide", "done", proposal_id=p.id, index=3, instruction="더 짧게", base={"title": "x"})  # 지시·원본이 달라도 같은 장
+    assert _shown(db) is None
+    assert LINK not in admin_client.get("/admin/system").text
+
+
+def test_same_slide_number_of_another_proposal_is_other_work(db, settings):
+    p, c, *_ = make_proposal_world(db, settings)
+    other = Proposal(customer_id=c.id)
+    db.add(other)
+    _slides(p, 8)
+    db.commit()
+    bad = _job(db, "proposal_slide", "failed", proposal_id=p.id, index=3)
+    _job(db, "proposal_slide", "done", proposal_id=other.id, index=3)
+    assert _shown(db) == bad.id
+
+
+def test_slide_job_without_a_number_is_not_hidden(db, settings):
+    """장 번호가 없는 옛 줄: 어느 장인지 모르므로 다른 장의 성공으로 지우지 않고, 그 줄의 성공이 다른 장의 실패를 지우지도 않는다."""
+    p, *_ = make_proposal_world(db, settings)
+    _slides(p, 8)
+    db.commit()
+    third = _job(db, "proposal_slide", "failed", proposal_id=p.id, index=3)
+    _job(db, "proposal_slide", "done", proposal_id=p.id)
+    assert _shown(db) == third.id
+    unknown = _job(db, "proposal_slide", "failed", proposal_id=p.id)
+    _job(db, "proposal_slide", "done", proposal_id=p.id, index=3)
+    assert _shown(db) == unknown.id
+    db.delete(p)  # 제안 건이 지워지면 장 번호를 몰라도 다시 할 수 없다
+    db.commit()
+    assert _shown(db) is None
+
+
+@pytest.mark.parametrize("kind", ["proposal_directions", "proposal_chat", "proposal_outline"])
+def test_proposal_work_without_slides_is_not_hidden_by_a_slide(db, settings, kind):
+    """장이 없는 제안서 작업은 지금처럼 제안 건으로 견준다. 구성안이 아직 없어도 실패가 보이고, 한 장 다시 쓰기의 성공이 지우지 않는다."""
+    p, *_ = make_proposal_world(db, settings)
+    bad = _job(db, kind, "failed", proposal_id=p.id)
+    _job(db, "proposal_slide", "done", proposal_id=p.id, index=3)
+    assert p.outline is None and _shown(db) == bad.id
+    _job(db, kind, "done", proposal_id=p.id)
+    assert _shown(db) is None
+
+
+def test_slide_that_no_longer_exists_is_not_shown(db, settings):
+    p, *_ = make_proposal_world(db, settings)
+    _slides(p, 4)
+    db.commit()
+    bad = _job(db, "proposal_slide", "failed", proposal_id=p.id, index=3)
+    assert _shown(db) == bad.id  # 마지막 장
+    _slides(p, 3)
+    db.commit()
     assert _shown(db) is None
 
 
