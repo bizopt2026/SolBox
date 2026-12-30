@@ -212,7 +212,7 @@ def test_dark_closing(tmp_path):
     from app import deck_art
     assert _named(last, "표지 그림")[0].image.sha1 == hashlib.sha1(deck_art.art_path("datacenter").read_bytes()).hexdigest()
     t = _texts(last)
-    assert "NEXT STEPS" in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
+    assert "다음 단계" in t and "NEXT STEPS" not in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
     assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["협의", "1월"]
 
 

@@ -638,7 +638,7 @@ def _draw_comparison(slide, data, top, bottom):
             text = cols[c] if r == 0 else (rows[r - 1][c] if c < len(rows[r - 1]) else "")
             ours = c == 1
             cell.fill.solid()
-            cell.fill.fore_color.rgb = (D.BRAND if ours else D.SURFACE2) if r == 0 else (D.BRAND_PALE if ours else D.WHITE)
+            cell.fill.fore_color.rgb = (D.BRAND_DEEP if ours else D.MUTE if c == 0 else D.STEP_RAMP[0]) if r == 0 else (D.BRAND_PALE if ours else D.WHITE)
             cell.margin_left = cell.margin_right = Inches(0.15)
             D._cell_border(cell, bottom=0 < r < n_r - 1)
             tf = cell.text_frame
@@ -649,7 +649,7 @@ def _draw_comparison(slide, data, top, bottom):
             if r > 0 and c > 0 and text.strip() in _MARK:
                 marks.append((r, c, _MARK[text.strip()]))
                 continue
-            color = D.WHITE if (r == 0 and ours) else (D.MUTE if r == 0 else (D.BRAND_DEEP if ours else (D.INK if c == 0 else D.TEXT)))
+            color = D.WHITE if r == 0 else D.BRAND_DEEP if ours else D.INK if c == 0 else D.TEXT
             D._write(p, text, head_pt if r == 0 else D.T_BODY, bold=(r == 0) or c == 0 or ours, color=color)
     for r, c, kind in marks:
         x = D.MARGIN + sum(widths[:c])

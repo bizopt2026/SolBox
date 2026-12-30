@@ -519,3 +519,89 @@ def test_prompts_teach_band_names_and_endings():
     for name in ("proposal_outline.md", "proposal_outline_review.md"):
         text = (folder / name).read_text(encoding="utf-8")
         assert "할 수 있습니다" in text and "같은 방식·제품·단계" in text and "before_after" in text and "SO WHAT" not in text
+
+
+# ---------------------------------------------------------------- 목차 쪽 번호 · 마무리 이름표 · 비교표 머리
+
+def _deck_of(tmp_path, body, sections=("과제", "제안", "실행"), **closing):
+    end = {"kind": "closing", "variant": "dark", "title": "함께 시작하겠습니다", "bullets": ["범위 확정: 1월"], **closing}
+    return _build(tmp_path, [*body, end], sections=[{"name": s, "summary": f"{s} 요약"} for s in sections])
+
+
+def _agenda(slides):
+    """목차에 적힌 {섹션: 쪽 글}."""
+    page = next(s for s in slides if _named(s, "목차"))
+    names, pages = _named(page, "목차 섹션"), _named(page, "목차 쪽")
+    assert len(names) == len(pages)
+    return {n.text_frame.text: p.text_frame.text for n, p in zip(names, pages)}
+
+
+def _real_pages(slides):
+    """파일을 다시 읽어 센 {섹션: 쪽 번호들}: 본문 장의 섹션 이름표와 간지 제목으로 찾는다."""
+    out: dict = {}
+    for no, s in enumerate(slides, start=1):
+        for sh in _named(s, "챕터", "간지 제목"):
+            text = sh.text_frame.text if sh.has_text_frame else ""
+            name = text.split("  ")[-1].strip()
+            if name and name != "핵심 요약":
+                out.setdefault(name, []).append(no)
+    return out
+
+
+def _expand(text):
+    out = []
+    for part in text.split(", "):
+        a, _, b = part.partition("~")
+        out += range(int(a), int(b or a) + 1)
+    return out
+
+
+def _plain(section, i, **extra):
+    return {"kind": "bullets", "title": f"{section} 이야기 {i}", "section": section, "bullets": ["가: 나", "다: 라"], **extra}
+
+
+SUMMARY = {"kind": "bullets", "variant": "summary_flow", "title": "요약입니다", "bullets": ["과제: 가", "제안: 나", "효과: 다"]}
+
+
+@pytest.mark.parametrize("counts", [(1, 1, 1), (1, 4, 2), (5, 5, 4)])
+@pytest.mark.parametrize("summary_at", [None, 0, 2])
+def test_agenda_pages_match_the_file(tmp_path, counts, summary_at):
+    """장이 늘거나 줄고(간지가 끼는 긴 덱까지) 핵심 요약이 뒤에 적혀 옮겨져도 목차의 쪽 번호가 파일의 쪽과 같다. 넘쳐서 나뉜 장도 센다."""
+    body = [_plain(s, i) for s, n in zip(("과제", "제안", "실행"), counts) for i in range(n)]
+    body[-1]["bullets"] = [f"항목 {i}: 설명" for i in range(23)]  # 세 장으로 나뉜다
+    if summary_at is not None:
+        body.insert(summary_at, {**SUMMARY, "section": "과제" if summary_at else "핵심 요약"})
+    slides, quality = _deck_of(tmp_path, body)
+    shown, real = _agenda(slides), _real_pages(slides)
+    assert {k: _expand(v) for k, v in shown.items()} == real and list(shown) == ["과제", "제안", "실행"]
+    assert len(slides) not in real["실행"]  # 마무리 장은 세지 않는다
+    assert not [f for f in quality if f["level"] == "error" or f["gate"] in ("#28-W 글자 넘침", "글자 크기 체계")], quality
+
+
+def test_agenda_pages_of_a_section_that_returns(tmp_path):
+    """손으로 순서를 바꿔 섹션이 떨어져 있어도 맞는 쪽을 쓴다."""
+    slides, _ = _deck_of(tmp_path, [_plain("과제", 1), _plain("과제", 2), _plain("제안", 1), _plain("과제", 3), _plain("실행", 1)])
+    assert _agenda(slides) == {"과제": "3~4, 6", "제안": "5", "실행": "7"}
+    assert {k: _expand(v) for k, v in _agenda(slides).items()} == _real_pages(slides)
+    assert deck._page_ranges([3, 5, 7, 9]) == "3" and deck._page_ranges([4]) == "4" and deck._page_ranges([]) == ""
+
+
+def test_old_outline_without_sections_has_no_agenda(tmp_path):
+    slides, _ = _build(tmp_path, [{"kind": "bullets", "title": "옛 장입니다", "key_message": KM, "bullets": ["가: 나", "다: 라"]}, {"kind": "closing", "title": "감사합니다"}])
+    assert len(slides) == 3 and not [s for s in slides if _named(s, "목차", "목차 쪽")]
+
+
+def test_closing_label_is_korean_and_not_repeated(tmp_path):
+    slides, _ = _deck_of(tmp_path, [_plain("과제", 1)])
+    assert [sh.text_frame.text for sh in _named(slides[-1], "마무리 라벨")] == ["다음 단계"]
+    slides, _ = _deck_of(tmp_path, [_plain("과제", 1)], title="다음 단계")
+    assert not _named(slides[-1], "마무리 라벨") and "NEXT" not in _text(slides[-1])
+
+
+def test_comparison_head_colours(tmp_path):
+    slides, quality = _build(tmp_path, [_slide("comparison", SPARSE["comparison"])])
+    table = next(sh for s in slides for sh in _named(s, "비교표")).table
+    head = [table.cell(0, c) for c in range(3)]
+    assert [str(c.fill.fore_color.rgb) for c in head] == ["66717D", "2E4359", "5A7690"]
+    assert {str(c.text_frame.paragraphs[0].runs[0].font.color.rgb) for c in head} == {"FFFFFF"}
+    assert not [f for f in quality if f["level"] == "error" or f["gate"].startswith("#14")]

@@ -2574,6 +2574,19 @@ def summary_points(summary: dict, slides: list[dict]) -> list[list[str]]:
     return out
 
 
+def _page_ranges(numbers: list[int]) -> str:
+    """쪽 번호 목록 → 목차에 쓰는 글: `4`, `6~9`, 떨어져 있으면 `4~6, 11`. 세 토막이 넘으면(손으로 순서를 많이 섞은 구성안) 시작 쪽만 쓴다."""
+    runs: list[list[int]] = []
+    for n in sorted(numbers):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    if len(runs) > 3:
+        runs = [[runs[0][0], runs[0][0]]]
+    return ", ".join(str(a) if a == b else f"{a}~{b}" for a, b in runs)
+
+
 def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cover_art: str) -> list[dict]:
     """섹션이 있는 덱: 장마다 이름표 글을 달고, 표지 바로 뒤에 목차를, 본문이 길면 섹션 첫 장 앞에 간지를 끼운다."""
     from app.ontology import SUMMARY_SECTION
@@ -2601,11 +2614,16 @@ def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cov
         out.append(page)
     if not placed:
         out.append(agenda)
+    numbers: dict[str, list[int]] = {}
+    for no, page in enumerate(out, start=1):  # 목차·간지·나뉜 장까지 다 놓은 뒤에 센다: 파일의 쪽 번호와 늘 같다
+        if page.get("kind") not in ("cover", "closing", "_agenda"):
+            numbers.setdefault(_clean(page.get("section")).strip(), []).append(no)
+    agenda["sections"] = [{**s, "pages": _page_ranges(numbers.get(s["name"], []))} for s in sections]
     return out
 
 
 def _draw_agenda(slide, data: dict, deck_title: str):
-    """목차 (시안 2번): 왼쪽 짙은 면(CONTENTS·목차·제안서 이름) + 오른쪽 번호 타일 줄. 왼쪽 면 이름은 "표지 카드" (품질 검사가 표지처럼 본다)."""
+    """목차 (시안 2번): 왼쪽 짙은 면(CONTENTS·목차·제안서 이름) + 오른쪽 번호 타일 줄(섹션 이름·요약, 오른쪽 끝에 쪽 번호). 왼쪽 면 이름은 "표지 카드" (품질 검사가 표지처럼 본다)."""
     left_w = 3.4
     _rect(slide, 0, 0, left_w, SLIDE_H, BRAND_DEEP, name="표지 카드")
     box = _textbox(slide, 0.6, 1.2, left_w - 1.0, 0.3, name="목차 라벨")
@@ -2630,9 +2648,15 @@ def _draw_agenda(slide, data: dict, deck_title: str):
         p.alignment = PP_ALIGN.CENTER
         _write(p, f"{i + 1:02d}", T_H1, bold=True, color=WHITE)
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        _fit_box(slide, x0 + 1.3, y + row_h * 0.16, w - 1.6, row_h * 0.38, sec["name"], (T_H2, T_BODY), name="목차 섹션", bold=True)
+        page_w = 1.5 if sec.get("pages") else 0.0
+        if page_w:
+            box = _textbox(slide, x0 + w - 0.3 - page_w, y, page_w, row_h, name="목차 쪽")
+            box.text_frame.paragraphs[0].alignment = PP_ALIGN.RIGHT
+            _write(box.text_frame.paragraphs[0], sec["pages"], T_BODY, color=MUTE)
+        text_w = w - 1.6 - page_w
+        _fit_box(slide, x0 + 1.3, y + row_h * 0.16, text_w, row_h * 0.38, sec["name"], (T_H2, T_BODY), name="목차 섹션", bold=True)
         if sec.get("summary"):
-            _fit_box(slide, x0 + 1.3, y + row_h * 0.54, w - 1.6, row_h * 0.34, sec["summary"], (T_BODY, T_SMALL), name="목차 요약", color=MUTE)
+            _fit_box(slide, x0 + 1.3, y + row_h * 0.54, text_w, row_h * 0.34, sec["summary"], (T_BODY, T_SMALL), name="목차 요약", color=MUTE)
 
 
 def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
@@ -2657,8 +2681,11 @@ def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
 CLOSING_PILL_CHARS = 8  # 둥근 칸(0.9인치)에 들어가는 시기 글자 수
 
 
+CLOSING_LABEL = "다음 단계"
+
+
 def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[str], cover_art: str, art_dir: Path | None = None) -> bool:
-    """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "NEXT STEPS" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
+    """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "다음 단계" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
     from app import deck_art
 
     path = deck_art.art_path(deck_art.clean_art(cover_art), art_dir)
@@ -2675,8 +2702,9 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
     title_pt = next((pt for pt in (T_DISPLAY, T_H1) if _text_h(title, pt, COVER_TITLE_W) <= 1.42), T_H1)
     title_h = min(1.42, max(_line_h(title_pt, 1.0), _text_h(title, title_pt, COVER_TITLE_W)))
     title_y = 3.25 - title_h  # 제목은 아래 끝을 맞춘다 (표지와 같다)
-    box = _textbox(slide, COVER_X, title_y - 0.38, 6.0, 0.3, name="마무리 라벨")
-    _write(box.text_frame.paragraphs[0], "NEXT STEPS", LABEL_PT, bold=True, color=ACCENT, spacing=4)
+    if title != CLOSING_LABEL:  # 제목이 같은 말이면 되풀이하지 않는다
+        box = _textbox(slide, COVER_X, title_y - 0.38, 6.0, 0.3, name="마무리 라벨")
+        _write(box.text_frame.paragraphs[0], CLOSING_LABEL, LABEL_PT, bold=True, color=ACCENT)
     _fit_box(slide, COVER_X, title_y, COVER_TITLE_W, title_h, title, (title_pt,), name="대제목", bold=True, color=WHITE, wrap=True)
     items = [(text.strip(), when.strip()) for text, _, when in (_clean(b).partition(":") for b in _list(data, "bullets")[:5])]
     top, room = 3.6, 6.45 - 3.6
