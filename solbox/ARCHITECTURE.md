@@ -107,7 +107,7 @@ flowchart LR
 | `app/startup_checks.py` | 서버를 띄우기 전 로그·DB 파일을 이 계정이 쓸 수 있는지 보고, 못 쓰면 이유를 남기고 끝내기 |
 | `app/card_inbox.py`, `app/card_pending.py` | 명함 수신함(기본 꺼짐): 스케줄러가 바깥 수신함에서 명함을 가져와(나가는 https 만, 토큰은 Windows 자격 증명 관리자 `SolBox/card-inbox`) 등록 대기 `pending_cards` 에 넣고 커밋한 뒤에만 수신함에서 지움. 명령줄 `card-pending`(읽기, 가림)·`card-done`(웹에서 등록한 뒤 처리 표시) |
 | `app/card_lookup.py` | 명령줄(`app/cli.py`)의 명함 확인 읽기(`contact-find`·`contact-history`: 찾기·활동 기록·등록 구분 제안·전화/이메일 가리기). 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md) 7번 "명령줄" (로컬 MCP 는 2026-12-16 없앰) |
-| `app/ai/` | `queue.py` 대기열, `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
+| `app/ai/` | `queue.py` 대기열, `failures.py` 해결되지 않은 실패 찾기(관리 › 시스템 "최근 AI 오류"), `runner.py` CLI 실행기, `tasks.py` 등록·`run_json`, `gate.py` AI 문, 처리기 `*_tasks.py`, `prompts/`, 제안서 작성 지침 `skills/*.md`·`skills.py` |
 | `tests/` | pytest (가짜 CLI `tests/fake_claude.py`), Windows PowerShell 스크립트 시험 `tests/windows/scripts_smoke.ps1` |
 | `app/sap_account.py`, `app/wincred.py` | SAP 계정 저장: 이 PC 의 Windows 자격 증명 관리자(`SolBox/sap`)에 저장·바꾸기·지우기, 솔박스가 도는 PC 에서 온 요청만(`on_this_pc`), 옛 `sap-config.ini` 의 비밀번호 비우기, 받기 작업이 다른 PC·Windows 계정으로 돌았으면 알리기(`dept_inbox.read_sync_account`). `wincred.py` 는 명함 수신함 토큰도 읽음 |
 | `scripts/` | Windows 스크립트(PowerShell·VBS: `run_server.ps1`(관리자 권한이면 시작 거부, 로그온 없는 부팅 작업은 예외), `server_control.ps1`(끄기·켜기·다시 시작·상태, 켜기 최대 180초 대기), `install_autostart.ps1`, `open_firewall.ps1`, `install_sap_sync.ps1`, SAP 받기 `sap_sync.ps1`·`sap_download.vbs`, SAP 계정 `sap_credential.ps1`(함수)·`sap_account.ps1`(다른 PC 에서 저장))와 개발용 그림 Node 스크립트(`render_*.js`) |
@@ -170,6 +170,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-30 | 3번 `ai/failures.py`: "최근 AI 오류"를 해결되지 않은 실패로. DB 변경 없음 | 최근 AI 오류 PR |
 | 2026-12-21 | 계약 기록: 3번 `contracts.py`·`routers/contracts.py`, 5번 새 표 `contracts`·`opportunity_contracts`·`project_contracts`(시작 때 `create_all` 이 만듦, 옛 표는 그대로) | 이 PR |
 | 2026-12-21 | 계약서 올리기: 3번 `contract_upload.py`·`ai/contract_tasks.py`, 5번 `contract_work/`, `contracts` 표에 칸 4개(`signed_on`·`payment_terms`·`special_notes`·`source_file`, 시작 때 `migrate.add_missing_columns` 가 더함) | 계약서 올리기 PR |
 | 2026-12-21 | 클릭 줄이기: 3번 `memo_batch.py`, `ai_inbox.py` 묶음·고른 제안, `routers/cowork.apply_one`. DB 변경 없음 | 이 PR |

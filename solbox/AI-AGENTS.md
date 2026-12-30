@@ -98,7 +98,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 
 - 새 POST: `tests/test_ux_notices.py` 의 `POST_NOTICES` 에 알림 코드(또는 알림이 없는 이유)를 적어요. 지우는 POST 는 `routers/confirm.py` 의 `SPECS` 한 줄.
 - 새 고치기 폼: 숨은 칸 `rev_fields` + `guards.check_rev` + 시험. 새 만들기 폼: `form_token()` + `Depends(form_once)` + `once.done(…)` (`docs/rules/저장과-동시성.md`).
-- 새 AI 버튼·POST: `ai_attrs`·`ai_note` + `Depends(require_ai_on)` + `tests/test_beta_e.py` 의 `AI_POSTS` + 알림 코드 (`docs/rules/AI-작업과-오류.md`).
+- 새 AI 버튼·POST: `ai_attrs`·`ai_note` + `Depends(require_ai_on)` + `tests/test_beta_e.py` 의 `AI_POSTS` + 알림 코드 (`docs/rules/AI-작업과-오류.md`). 기록을 대상으로 하는 새 작업 종류는 `ai/failures.py` 의 `RECORDS` 에도 한 줄.
 - 새 대상 유형·관계·목록·이름표: `app/ontology.py` 한 곳(7번 "온톨로지" 의 ①~④). DB 칸 추가는 `migrate.py` (DB 마이그레이션·`pyproject.toml` 변경은 병합 전에 사용자에게 알려요, 6번). 지식 사본 형식이 바뀌면 `KNOWLEDGE_FORMAT` 을 올려요.
 - 코드는 파이썬 3.11 문법, 문장 속 조사는 `korean.josa` 를 써요. 시험 소스에 비밀 모양 글자를 그대로 두지 않아요. 템플릿은 시작 때 읽어 두므로 고친 뒤 서버를 다시 시작해야 보여요.
 - 화면이 바뀌면 `docs/화면구성도.md`·`help.html`, 결정은 `docs/ontology.md`, 운영에 닿으면 `docs/운영가이드.md` 의 해당 장만 고쳐요. 화면 값(색·글꼴·크기·간격·부품)이 바뀌면 `DESIGN-SYSTEM.md` 와 함께 `docs/디자인컨셉.md`·`DESIGN.md`(곁 파일 `.impeccable/design.json`)도 같이 고쳐요(6번 3).

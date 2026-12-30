@@ -23,7 +23,7 @@
       {% else %}백업 없음{% endif %}
       <a class="row-act" href="#backup-card">지금 백업</a>{# 버튼은 아래 "백업" 카드 한 곳 (6차 비평 F20) #}
     {% endcall %}
-    {% call row("최근 AI 오류", "bad" if last_failed else "ok", "오류 있음" if last_failed else "없음", "아래 'AI 연결 확인'으로 지금 연결이 되는지 확인해 보세요." if last_failed else none, id="row-ai-error") %}
+    {% call row("최근 AI 오류", "bad" if last_failed else "ok", "오류 있음" if last_failed else "없음", "같은 작업이 다시 성공하면 이 줄에서 사라져요. 아래 'AI 연결 확인'으로 지금 연결이 되는지 확인해 보세요." if last_failed else none, id="row-ai-error") %}
       {% if last_failed %}{{ kdatetime(last_failed.finished_at) if last_failed.finished_at else "" }} {{ labels.JOB_KINDS.get(last_failed.kind, last_failed.kind) }}: {{ failed_text }}
       {% else %}없음{% endif %}
     {% endcall %}

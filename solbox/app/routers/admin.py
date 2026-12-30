@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import backup, dept_inbox, ontology, research, sap_account, scheduler, teams, transcribe, ui, update
+from app.ai import failures
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
@@ -522,9 +523,7 @@ def _system_page(request: Request, db: Session, error: str | None = None, status
     now = datetime.now()
     schedule = get_schedule(db)
     next_run = _next_run(schedule, s)  # 서버 설정으로 예약 작업이 꺼져 있으면 예정 없음 (베타 점검 4차)
-    last_failed = (
-        db.query(AIJob).filter(AIJob.status == "failed", AIJob.kind != PING_KIND).order_by(AIJob.id.desc()).first()
-    )
+    last_failed = failures.latest_unresolved(db, skip=(PING_KIND,))  # 같은 작업이 나중에 성공했으면 보이지 않는다 (2026-12-30)
     return render(
         request,
         "admin/system.html",
