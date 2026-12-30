@@ -19,7 +19,7 @@ from app import aliases, business_types as bts, labels, ontology, origin, soluti
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft, name_key, normalize_name, rel_key
 from app.config import Settings
 from app.extract import ExtractResult, extract_text
-from app.knowledge import KnowledgeMirror, file_markdown, safe_name
+from app.knowledge import KnowledgeMirror, safe_name
 from app.models import AIJob, Activity, Customer, Intake, IntakeFile, Partner, Project, Solution, User
 
 if TYPE_CHECKING:
@@ -387,11 +387,22 @@ def has_audio_to_transcribe(db: Session, intake_id: int) -> bool:
     ) > 0
 
 
-def _prepare_file(settings: Settings, f: IntakeFile, number: int, src: Path, folder: Path, transcriber: transcribe.Transcriber) -> str:
-    """파일 하나의 작업 폴더 사본을 만들고 읽기 상태를 정한다. 사본 이름(없으면 빈 글)."""
+def _first_text(path: Path) -> str:
+    """전에 뽑아 둔 문서 글 사본의 본문 (`# 이름` 머리줄을 뺀 것). 없거나 못 읽으면 빈 글."""
+    try:
+        return path.read_text(encoding="utf-8").partition("\n\n")[2].strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _prepare_file(settings: Settings, f: IntakeFile, number: int, src: Path, folder: Path, transcriber: transcribe.Transcriber, first: str = "") -> str:
+    """파일 하나의 작업 폴더 사본을 만들고 읽기 상태를 정한다. 사본 이름(없으면 빈 글). `first` 는 전에 뽑아 둔 글
+    ("다시 정리" 때 원본에 DRM 이 걸려 읽지 못하면 이것을 쓴다)."""
     copy_name = ""
     if f.kind == "document":
         result = extract_text(src)
+        if result.status != "ok" and first:
+            result = ExtractResult("ok", first)
         f.read_status = result.status
         if result.status == "ok":
             name = doc_copy_name(number, f)
@@ -416,13 +427,14 @@ def prepare_workdir(settings: Settings, intake: Intake) -> None:
     """`intake_work/<id>/` 를 비우고 다시 만든다: 문서는 글 사본(.md), 사진은 줄인 사본, 파일목록.md.
     한 파일의 사본을 만들지 못해도(어떤 오류든) 그 파일만 읽지 못함으로 두고 나머지를 계속한다."""
     folder = work_dir(settings, intake)
+    first = {f.id: _first_text(folder / doc_copy_name(file_number(intake, f), f)) for f in intake.files if f.kind == "document"}
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True, exist_ok=True)
     transcriber = transcribe.get(settings)
     for f in sorted(intake.files, key=lambda x: x.id):
         number = file_number(intake, f)
         try:
-            _prepare_file(settings, f, number, stored_path(settings, f), folder, transcriber)
+            _prepare_file(settings, f, number, stored_path(settings, f), folder, transcriber, first.get(f.id, ""))
         except Exception:  # noqa: BLE001 - 파일 하나가 깨져도 묶음 전체의 준비를 멈추지 않는다
             log.exception("올리기 묶음 %s 의 파일 %s 사본을 만들지 못했어요", intake.id, f.id)
             f.read_status = "failed"
@@ -1348,7 +1360,11 @@ class _Run:
                 saved = records.new_solution_file(self.db, self.settings, solution, f.original_name, v["kinds"][number], self.user,
                                                   write, extracted=self.extracted.get(f.id))
             except records.DuplicateFile as dup:  # 같은 내용의 자료가 이미 이 솔루션에 있다: 건너뛰고 알린다
-                self.same_files.append(f"{f.original_name} (이미 있는 자료 {dup.existing.original_name})")
+                note = ""
+                if dup.recovered is not None:  # 그 자료에 글이 없었다: 이번에 뽑은 글만 채운다
+                    self.file_texts.append((dup.existing, dup.recovered))
+                    note = ", 비어 있던 글을 채움"
+                self.same_files.append(f"{f.original_name} (이미 있는 자료 {dup.existing.original_name}{note})")
                 self.attached.add((solution.id, f.id))
                 continue
             sf, extract = saved  # 크기 제한 없이 복사하므로 None 이 아니다
@@ -1424,7 +1440,13 @@ def _extract_for_solutions(settings: Settings, intake: Intake, chosen: list[tupl
             f = by_number.get(number)
             if f is None or f.read_status != "ok" or f.id in out:
                 continue
-            out[f.id] = extract_text(stored_path(settings, f)) if f.kind == "document" else ExtractResult("unsupported", "")
+            if f.kind != "document":
+                out[f.id] = ExtractResult("unsupported", "")
+                continue
+            result = extract_text(stored_path(settings, f))
+            if result.status != "ok" and (first := _first_text(work_dir(settings, intake) / doc_copy_name(number, f))):
+                result = ExtractResult("ok", first)  # 올린 뒤 원본에 DRM 이 걸렸다: 정리할 때 뽑아 둔 글을 쓴다
+            out[f.id] = result
     return out
 
 
@@ -1728,7 +1750,7 @@ def _sync_knowledge(db: Session, mirror: KnowledgeMirror, run: _Run) -> None:
         db.refresh(obj)
     for sf, extract in run.file_texts:
         if extract.status == "ok":
-            mirror.write_file_text(sf, file_markdown(sf, extract.text))
+            mirror.keep_file_text(run.settings.uploads_dir, sf, extract.text)
     for obj in objs:
         mirror.sync(obj)
 

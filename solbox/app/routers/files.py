@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app import labels
+from app import file_texts, labels
 from app import notices
 from app.db import get_db
 from app.extract import extract_text
@@ -31,9 +31,11 @@ def _stored_path(request: Request, f: SolutionFile) -> Path:
 
 
 def _save_upload(db: Session, mirror: KnowledgeMirror, request: Request, solution: Solution,
-                 upload: UploadFile, name: str, kind: str, user: User, limit: int, same: list[str] | None = None) -> str:
+                 upload: UploadFile, name: str, kind: str, user: User, limit: int, same: list[str] | None = None,
+                 refilled: list[str] | None = None) -> str:
     """파일 하나를 저장한다. 돌려주는 값: `"saved"`(저장함), `"too_big"`(크기 제한을 넘어 아무것도 남기지 않음),
-    `"duplicate"`(같은 솔루션에 내용이 같은 자료가 있어 새로 만들지 않음: `same` 에 "올린 이름 (이미 있는 자료 이름)" 을 적는다. 실패도 저장도 아니다)."""
+    `"duplicate"`(같은 솔루션에 내용이 같은 자료가 있어 새로 만들지 않음: `same` 에 "올린 이름 (이미 있는 자료 이름)" 을 적는다. 실패도 저장도 아니다),
+    `"refilled"`(그 같은 자료에 글이 없어 올린 파일에서 뽑은 글만 채움: `refilled` 에 이름을 적는다)."""
     saved = None
     try:
         saved = new_solution_file(db, request.app.state.settings, solution, name, kind, user,
@@ -43,6 +45,16 @@ def _save_upload(db: Session, mirror: KnowledgeMirror, request: Request, solutio
             return "too_big"
         db.commit()
     except DuplicateFile as e:
+        if e.recovered is not None:
+            try:
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+            mirror.keep_file_text(request.app.state.settings.uploads_dir, e.existing, e.recovered.text)
+            if refilled is not None:
+                refilled.append(e.existing.original_name)
+            return "refilled"
         try:
             db.commit()  # 옛 파일의 해시만 채워졌을 수 있다 (못 채워도 중복 판정은 그대로다: 다음에 비교할 때 다시 채운다)
         except (OperationalError, WriteBusy):
@@ -57,7 +69,7 @@ def _save_upload(db: Session, mirror: KnowledgeMirror, request: Request, solutio
         raise
     f, result = saved
     if result.status == "ok":
-        mirror.write_file_text(f, file_markdown(f, result.text))
+        mirror.keep_file_text(request.app.state.settings.uploads_dir, f, result.text)
     return "saved"
 
 
@@ -74,6 +86,7 @@ def upload_files(
     max_mb = request.app.state.settings.max_upload_mb
     skipped: list[str] = []
     same: list[str] = []
+    refilled: list[str] = []
     busy: list[str] = []  # 파일마다 따로 커밋한다: 중간에 잠금에 막히면 앞 파일은 저장돼 있다 (503 "아무것도 저장되지 않았다" 가 거짓이 된다)
     saved_n = 0
     for upload in files:
@@ -86,7 +99,7 @@ def upload_files(
             busy.append(name)
             continue
         try:
-            outcome = _save_upload(db, mirror, request, solution, upload, name, kind, user, max_mb * 1024 * 1024, same)
+            outcome = _save_upload(db, mirror, request, solution, upload, name, kind, user, max_mb * 1024 * 1024, same, refilled)
         except (OperationalError, WriteBusy) as e:
             # 쓰기 잠금에 막혔다 (`WriteBusy`: 번호 표시 잠금, `OperationalError`: 저장·커밋 잠금). 실제로 저장된 파일이 없으면(건너뛴 중복·큰 파일은 저장이 아니다) 그대로 503,
             # 앞 파일이 저장됐으면 어디까지 저장됐는지 알린다.
@@ -94,13 +107,15 @@ def upload_files(
                 busy.append(name)
                 continue
             raise
-        if outcome == "saved":
+        if outcome in ("saved", "refilled"):
             saved_n += 1
         elif outcome == "too_big":
             skipped.append(name)
     db.refresh(solution)
     mirror.sync(solution)
     notice = ""
+    if refilled:
+        notice += f"글이 없던 자료에 글을 채웠어요: {', '.join(refilled)} (보관하던 원본은 그대로예요). "
     if same:
         notice += f"이미 같은 내용의 자료가 있어 건너뛴 파일: {', '.join(same)}. "
     if busy:
@@ -123,10 +138,16 @@ def change_kind(
         raise HTTPException(status_code=400, detail=BAD_KIND)
     f.kind = kind
     db.commit()
-    if f.extract_status == "ok":  # 사본 첫 줄에 종류 이름이 들어 있다. 다시 읽기에 실패하면 기존 사본을 그대로 둔다
-        result = extract_text(_stored_path(request, f))
-        if result.status == "ok":
-            mirror.write_file_text(f, file_markdown(f, result.text))
+    if f.extract_status == "ok":  # 사본 첫 줄에 종류 이름이 들어 있다. 글은 보관본에서 가져온다 (원본에는 그 사이 DRM 이 걸렸을 수 있다)
+        try:
+            text = file_texts.load(request.app.state.settings.uploads_dir, f)
+        except OSError:
+            text = None
+        if text is None:  # 보관본이 아직 없다. 다시 읽기에 실패하면 기존 사본을 그대로 둔다
+            result = extract_text(_stored_path(request, f))
+            text = result.text if result.status == "ok" else None
+        if text is not None:
+            mirror.write_file_text(f, file_markdown(f, text))
     mirror.sync(f.solution)
     return notices.redirect(f"/solutions/{f.solution_id}", "file_kind")
 
@@ -159,6 +180,7 @@ def delete_file(
     _stored_path(request, f).unlink(missing_ok=True)
     db.delete(f)
     db.commit()
+    file_texts.remove(request.app.state.settings.uploads_dir, solution.id, file_id, solution.name)  # 자료를 지우면 뽑아 둔 글도 지운다 (커밋한 뒤: `_save_if_alive`)
     db.refresh(solution)
     mirror.sync(solution)
     return notices.redirect(f"/solutions/{solution.id}", "file_deleted")

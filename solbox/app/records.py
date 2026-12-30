@@ -40,11 +40,13 @@ def sha256_of(path: Path) -> str:
 
 
 class DuplicateFile(Exception):
-    """같은 솔루션에 내용이 같은 자료가 이미 있다. `existing` 은 그 자료."""
+    """같은 솔루션에 내용이 같은 자료가 이미 있다. `existing` 은 그 자료. `recovered` 는 그 자료에 글이 없어 이번에 올린 파일에서 뽑은 글
+    (상태는 이미 "ok" 로 바꿨다: 호출자가 커밋한 뒤 `KnowledgeMirror.keep_file_text` 로 남긴다)."""
 
-    def __init__(self, existing: SolutionFile):
+    def __init__(self, existing: SolutionFile, recovered: ExtractResult | None = None):
         super().__init__(existing.original_name)
         self.existing = existing
+        self.recovered = recovered
 
 
 def stored_sha(path: Path, f) -> str | None:
@@ -133,10 +135,15 @@ def new_solution_file(
         f.sha256 = sha256_of(path)
         for other in db.scalars(select(SolutionFile).where(SolutionFile.solution_id == solution.id, SolutionFile.id != f.id).order_by(SolutionFile.id)):
             if stored_sha(solution_file_path(settings, other), other) == f.sha256:  # 같은 솔루션에 내용이 같은 자료가 이미 있으면 새로 만들지 않는다
+                recovered = None
+                if other.extract_status in ("failed", "drm"):  # 글이 없는 자료를 다시 올렸다: 버리지 않고 글만 채운다 (사용자 2026-12-30)
+                    again = extracted if extracted is not None else extract_text(path)
+                    if again.status == "ok":
+                        recovered, other.extract_status = again, "ok"
                 path.unlink(missing_ok=True)
                 db.delete(f)
                 db.flush()
-                raise DuplicateFile(other)
+                raise DuplicateFile(other, recovered)
         result = extracted if extracted is not None else extract_text(path)
         f.extract_status = result.status
     except BaseException:

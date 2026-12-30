@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 STAMP_FORMAT = "%Y%m%d-%H%M%S"
 _STAMP_RE = re.compile(r"\d{8}-\d{6}")
 PARTIAL_MAX_AGE = timedelta(days=1)
-_COPIED_FOLDERS = ("uploads", "decks", "reports")  # knowledge/ 는 다시 만들 수 있으므로 복사하지 않는다
+_COPIED_FOLDERS = ("uploads", "decks", "reports")  # knowledge/ 는 다시 만들 수 있으므로 복사하지 않는다 (솔루션 자료에서 뽑은 글은 uploads/solutions/*/자료글.md 에 있어 함께 복사된다)
 
 
 def _stamp(name: str) -> datetime | None:

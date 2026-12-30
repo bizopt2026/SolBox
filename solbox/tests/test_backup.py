@@ -34,10 +34,11 @@ def test_backup_contents(app, user_client, db, settings):
     assert path == settings.backup_dir / "20261118-020000"
     assert _query(path / "app.db", "select name from solutions") == [("A",)]
     assert len(list((path / "uploads").rglob("*.txt"))) == 1 and not (path / "knowledge").exists()
+    assert "hello" in (path / "uploads" / "solutions" / str(s.id) / "자료글.md").read_text(encoding="utf-8")  # 뽑아 둔 글도 원본과 함께
     assert (path / "decks").is_dir()
     assert verify(path) == []
     meta = json.loads((path / "backup.json").read_text(encoding="utf-8"))
-    assert meta["files"] == 1 and meta["db_bytes"] == (path / "app.db").stat().st_size and meta["created_at"]
+    assert meta["files"] == 2 and meta["db_bytes"] == (path / "app.db").stat().st_size and meta["created_at"]
     assert not list(settings.backup_dir.glob("*.partial"))
     assert sorted(p.name for p in path.iterdir()) == ["app.db", "backup.json", "decks", "reports", "uploads"]
 

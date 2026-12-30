@@ -201,6 +201,7 @@ def test_change_kind_keeps_text_copy_when_reextraction_fails(user_client, db, se
     f = db.query(SolutionFile).one()
     copy = settings.knowledge_dir / "solutions" / str(s.id) / "files" / f"{f.id}-a.txt.md"
     before = copy.read_text(encoding="utf-8")
+    (settings.uploads_dir / "solutions" / str(s.id) / "자료글.md").unlink()  # 보관본이 아직 없는 옛 자료 (있으면 그 글을 쓴다: test_file_texts)
     monkeypatch.setattr(files_router, "extract_text", lambda path: extract.ExtractResult(status="failed", text=""))
     r = user_client.post(f"/files/{f.id}/kind", data={"kind": "spec"}, follow_redirects=False)
     assert r.status_code == 303
