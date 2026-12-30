@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import guards, notices, ontology, relations, ui, workspaces as ws
+from app import file_texts, guards, notices, ontology, relations, ui, workspaces as ws
 from app import alignment, visibility
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -19,6 +19,7 @@ from app.main import render
 from app.models import BM, Customer, Initiative, Opportunity, Partner, Project, Solution, Strategy, User
 from app.records import pick, remove_workspace_files
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, resync_objects, row_info, sort_rows
+from app.routers.workspace_files import text_folder
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/initiatives")
@@ -231,6 +232,7 @@ def update(
     db.commit()
     db.refresh(item)
     mirror.sync(item)
+    file_texts.retitle(text_folder(request, item), item.title)
     resync_objects(db, mirror, [*before, *_linked(item), item.strategy])
     alignment.request(db, item, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
     return notices.redirect(f"/initiatives/{item.id}", "saved")
@@ -266,10 +268,12 @@ def delete(
     item = get_deletable_or_404(db, Initiative, item_id, user)
     related = [*_linked(item), item.strategy]
     paths = remove_workspace_files(request.app.state.settings, item)
+    texts = text_folder(request, item)
     mirror.remove(item)
     db.delete(item)  # 연결 줄·자료·이력은 함께 지워지고, 연결된 기록은 남는다
     db.commit()
+    text_left = not file_texts.drop_all(texts)  # 뽑아 둔 글도 함께. 잠겨서 못 지웠으면 화면에 알리고 다음 시작 때 지운다
     for p in paths:
         p.unlink(missing_ok=True)
     resync_objects(db, mirror, related)
-    return notices.redirect("/initiatives", "deleted")
+    return notices.redirect("/initiatives", "deleted_text_left" if text_left else "deleted")

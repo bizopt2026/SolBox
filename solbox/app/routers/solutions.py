@@ -300,7 +300,7 @@ def update(
         bts.apply_solution(solution, selection)
     db.commit()
     mirror.sync(solution)
-    file_texts.retitle(request.app.state.settings.uploads_dir, solution)
+    file_texts.retitle(file_texts.folder_of(request.app.state.settings.uploads_dir, "solution", solution.id), solution.name)
     db.refresh(solution)
     resync_related(db, mirror, solution)  # 새 파트너 사본과 활동 기록
     if old_partner is not None and old_partner.id != solution.partner_id:  # 옛 파트너 사본
@@ -330,7 +330,7 @@ def delete(
     db.delete(solution)
     db.commit()
     with file_texts.LOCK:  # 원본과 뽑아 둔 글(자료글.md)을 함께. 커밋한 뒤에 지워 뒤에서 도는 글 옮기기가 되살리지 않게 한다
-        folder = file_texts.folder_of(request.app.state.settings.uploads_dir, solution_id)
+        folder = file_texts.folder_of(request.app.state.settings.uploads_dir, "solution", solution_id)
         shutil.rmtree(folder, ignore_errors=True)
         text_left = not file_texts.drop_all(folder)  # 잠겨서 못 지운 글이 남았다: 화면에 알리고 다음 시작 때 지운다
     resync_activities(db, mirror, activities)

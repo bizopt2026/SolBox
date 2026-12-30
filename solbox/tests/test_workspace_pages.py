@@ -112,7 +112,7 @@ def test_initiative_delete_keeps_linked_records(user_client, db):
     db.add_all([sol, item])
     db.commit()
     item_id, sol_id = item.id, sol.id
-    assert "올린 자료 파일과 대화가" in user_client.get(f"/initiatives/{item_id}/delete").text
+    assert "올린 자료 파일과 뽑아 둔 글, 대화가" in user_client.get(f"/initiatives/{item_id}/delete").text
     assert user_client.post(f"/initiatives/{item_id}/delete", follow_redirects=False).status_code == 303
     db.expire_all()
     assert db.get(Initiative, item_id) is None and db.get(Solution, sol_id) is not None

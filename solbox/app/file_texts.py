@@ -1,4 +1,5 @@
-"""솔루션 자료에서 뽑은 글의 보관본: 솔루션마다 하나인 `uploads/solutions/<솔루션 번호>/자료글.md` (사용자 결정 2026-12-30).
+"""올린 자료에서 뽑은 글의 보관본: 솔루션·사업 방향·과제마다 하나인 `자료글.md`. 원본과 같은 폴더(`uploads/solutions/<번호>/`,
+`uploads/workspaces/<strategy|initiative>/<번호>/`)에 둔다 (사용자 결정 2026-12-30).
 
 원본 파일은 PC 에 둔 뒤 문서 보안(DRM)이 걸려 다시 읽지 못할 수 있다. 그래서 처음 올릴 때 뽑은 글을 출처와 함께 여기에 남기고,
 그 뒤로는 원본을 다시 읽지 않고 이 글을 쓴다. `knowledge/` 의 자료 사본은 이 글에서 만든다. 원본 옆(`uploads/`)에 두어
@@ -22,6 +23,7 @@ log = logging.getLogger(__name__)
 
 FILE_NAME = "자료글.md"
 ASIDE_GLOB = "자료글-못읽음-*.md"
+FOLDERS = {"solution": "solutions", "strategy": "workspaces/strategy", "initiative": "workspaces/initiative"}  # 자료가 붙는 대상 → `uploads/` 아래 폴더
 LOCK = threading.RLock()  # 읽고-고쳐-쓰기 한 번에 하나 (서버는 한 프로세스)
 _MARK = re.compile(r"^<!-- solbox:(?:(file|end) (\d+)|text) -->$", re.M)
 _TITLE = re.compile(r"\A(?:# .*: 올린 자료에서 뽑은 글\n)?\n*(?:솔박스가 자료를 처음 올릴 때 뽑아 둔 글이에요\..*(?:\n|\Z))?")
@@ -40,12 +42,21 @@ class Unreadable(Exception):
     """보관본 자체를 읽을 수 없다 (DRM 이 걸렸거나 글이 아님). 덮어쓰지 않고 이름을 바꿔 남긴다."""
 
 
-def folder_of(uploads_dir: Path, solution_id: int) -> Path:
-    return Path(uploads_dir) / "solutions" / str(solution_id)
+def folder_of(uploads_dir: Path, kind: str, number: int) -> Path:
+    """올린 원본과 글 보관본이 함께 있는 폴더. `kind` 는 `FOLDERS` 의 솔루션·사업 방향·과제."""
+    return Path(uploads_dir) / FOLDERS[kind] / str(number)
 
 
-def path_of(uploads_dir: Path, solution_id: int) -> Path:
-    return folder_of(uploads_dir, solution_id) / FILE_NAME
+def folder_for(uploads_dir: Path, f) -> Path:
+    """자료 행(`SolutionFile`·`WorkspaceFile`)의 폴더."""
+    for kind in FOLDERS:
+        if (number := getattr(f, f"{kind}_id", None)) is not None:
+            return folder_of(uploads_dir, kind, number)
+    raise ValueError(f"붙은 곳이 없는 자료: {type(f).__name__} {f.id}")
+
+
+def _title_of(f) -> str:
+    return f.solution.name if getattr(f, "solution_id", None) is not None else f.owner.title
 
 
 def made_files(folder: Path) -> list[Path]:
@@ -178,7 +189,7 @@ def _aside_name(path: Path) -> Path:
 
 def _set_aside(path: Path, rest: str) -> None:
     aside = _aside_name(path)
-    log.warning("자료 글 보관본의 표시 줄이 깨져 어느 자료 것인지 모르는 글을 %s 에 따로 남겨요 (솔루션 %s번)", aside.name, path.parent.name)
+    log.warning("자료 글 보관본의 표시 줄이 깨져 어느 자료 것인지 모르는 글을 따로 남겨요: %s", aside)
     _put(aside, rest)
 
 
@@ -196,7 +207,7 @@ def _source(f, note: str) -> str:
 
 def load(uploads_dir: Path, f) -> str | None:
     """자료 하나의 보관 글. 없거나 보관본을 글로 읽을 수 없으면 None (로그에 남긴다). 잠깐 잠긴 것 같은 OSError 는 "글이 없음" 과 다르므로 올린다."""
-    path = path_of(uploads_dir, f.solution_id)
+    path = folder_for(uploads_dir, f) / FILE_NAME
     with LOCK:
         try:
             found = _read(path)[0].get(f.id)
@@ -207,8 +218,8 @@ def load(uploads_dir: Path, f) -> str | None:
 
 
 def save(uploads_dir: Path, f, text: str, *, note: str = "글 뽑은 때") -> None:
-    """자료 하나의 글을 솔루션 md 에 넣는다 (있으면 바꾼다). 다른 자료의 글은 그대로다."""
-    path = path_of(uploads_dir, f.solution_id)
+    """자료 하나의 글을 그 대상의 md 에 넣는다 (있으면 바꾼다). 다른 자료의 글은 그대로다."""
+    path = folder_for(uploads_dir, f) / FILE_NAME
     with LOCK:
         try:
             blocks, rest = _read(path)
@@ -221,16 +232,16 @@ def save(uploads_dir: Path, f, text: str, *, note: str = "글 뽑은 때") -> No
         if rest:
             _set_aside(path, rest)
         blocks[f.id] = (_source(f, note), text.replace("\r\n", "\n"))
-        _write(path, f.solution.name, blocks)
+        _write(path, _title_of(f), blocks)
 
 
-def remove(uploads_dir: Path, solution_id: int, file_id: int, title: str) -> str:
+def remove(folder: Path, file_id: int, title: str) -> str:
     """지운 자료의 글을 뺀다. 남은 자료가 없으면 md 도 지운다. 돌려주는 값: `""`(다 지웠다), `"locked"`(파일이 잠겨 아직 남았다: 다음 시작 때
     `sweep` 이 지운다), `"unknown"`(누구 것인지 모르는 글이 남아 있어 그 안에 있을 수 있다)."""
-    main = path_of(uploads_dir, solution_id)
+    main = folder / FILE_NAME
     found = set()
     with LOCK:
-        for path in [main, *sorted(main.parent.glob(ASIDE_GLOB))]:
+        for path in [main, *sorted(folder.glob(ASIDE_GLOB))]:
             try:
                 blocks, rest = _read(path)
                 gone = blocks.pop(file_id, None) is not None
@@ -274,7 +285,7 @@ def numbers_in(folder: Path) -> set[int]:
 
 
 def sweep(folder: Path, title: str, live: set[int], deleted: set[int]) -> None:
-    """서버를 시작할 때 솔루션 하나의 글 파일을 정리한다: 지운 자료(`deleted`)의 글을 빼고, "못읽음" 파일에 섞인 살아 있는 자료(`live`)의 글은
+    """서버를 시작할 때 솔루션·사업 방향·과제 하나의 글 파일을 정리한다: 지운 자료(`deleted`)의 글을 빼고, "못읽음" 파일에 섞인 살아 있는 자료(`live`)의 글은
     보관본으로 되돌린다. 어느 쪽도 아닌 번호와 누구 것인지 모르는 글은 그대로 둔다. 올린 원본은 건드리지 않는다."""
     main = folder / FILE_NAME
     with LOCK:
@@ -311,23 +322,23 @@ def sweep(folder: Path, title: str, live: set[int], deleted: set[int]) -> None:
 
 
 def drop_all(folder: Path) -> bool:
-    """지운 솔루션의 글 파일을 모두 지운다 (올린 원본은 건드리지 않는다). 하나라도 남으면 False."""
+    """지운 솔루션·사업 방향·과제의 글 파일을 모두 지운다 (올린 원본은 건드리지 않는다). 하나라도 남으면 False."""
     with LOCK:
         for path in made_files(folder):
             try:
                 _unlink(path)
             except OSError:
-                log.exception("지운 솔루션의 자료 글을 지우지 못했어요 (다음 시작 때 다시 해요): %s", path)
+                log.exception("함께 지운 자료의 글을 지우지 못했어요 (다음 시작 때 다시 해요): %s", path)
         return not made_files(folder)
 
 
-def retitle(uploads_dir: Path, solution) -> None:
-    """솔루션 이름을 바꾼 뒤 md 의 제목을 맞춘다."""
-    path = path_of(uploads_dir, solution.id)
+def retitle(folder: Path, title: str) -> None:
+    """솔루션·사업 방향·과제의 이름을 바꾼 뒤 md 의 제목을 맞춘다."""
+    path = folder / FILE_NAME
     with LOCK:
         try:
             blocks, rest = _read(path)
             if blocks and not rest:
-                _write(path, solution.name, blocks)
+                _write(path, title, blocks)
         except (Unreadable, OSError):
             log.exception("자료 글 보관본의 제목을 바꾸지 못했어요: %s", path)  # 이름은 이미 저장됐다
