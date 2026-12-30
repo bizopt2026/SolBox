@@ -148,6 +148,7 @@ def extract_text(path: Path) -> ExtractResult:
         text = reader(path)
     except Exception:
         return ExtractResult("failed", "")
+    text = text.encode("utf-8", errors="replace").decode("utf-8")  # PDF 에서 나온 짝 없는 대리 문자는 파일로 쓸 수 없다
     if not check(text):
         return ExtractResult("failed", "")
     return ExtractResult("ok", text.strip())

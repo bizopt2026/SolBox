@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, impact, labels, ontology, origin, relations, solution_fields as sfields, ui
+from app import business_types as bts, file_texts, impact, labels, ontology, origin, relations, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, notices
@@ -300,6 +300,7 @@ def update(
         bts.apply_solution(solution, selection)
     db.commit()
     mirror.sync(solution)
+    file_texts.retitle(request.app.state.settings.uploads_dir, solution)
     db.refresh(solution)
     resync_related(db, mirror, solution)  # 새 파트너 사본과 활동 기록
     if old_partner is not None and old_partner.id != solution.partner_id:  # 옛 파트너 사본
@@ -325,15 +326,18 @@ def delete(
     partner = solution.partner
     review_links = [*solution.bms, *solution.opportunities]  # 이 솔루션이 적힌 BM·영업기회 사본 (연결 행은 함께 지워진다)
     mirror.remove(solution)
-    shutil.rmtree(request.app.state.settings.uploads_dir / "solutions" / str(solution.id), ignore_errors=True)
     clear_file_targets(db, "solution", solution.id)
     db.delete(solution)
     db.commit()
+    with file_texts.LOCK:  # 원본과 뽑아 둔 글(자료글.md)을 함께. 커밋한 뒤에 지워 뒤에서 도는 글 옮기기가 되살리지 않게 한다
+        folder = file_texts.folder_of(request.app.state.settings.uploads_dir, solution_id)
+        shutil.rmtree(folder, ignore_errors=True)
+        text_left = not file_texts.drop_all(folder)  # 잠겨서 못 지운 글이 남았다: 화면에 알리고 다음 시작 때 지운다
     resync_activities(db, mirror, activities)
     resync_objects(db, mirror, review_links)
     if partner is not None:
         mirror.sync(partner)
-    return notices.redirect(_list_back(request), "deleted")
+    return notices.redirect(_list_back(request), "deleted_text_left" if text_left else "deleted")
 
 
 def _list_back(request: Request) -> str:
