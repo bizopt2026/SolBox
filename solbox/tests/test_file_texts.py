@@ -10,7 +10,7 @@ from app import extract, file_texts, knowledge
 from app.backup import run_backup, verify
 from app.extract import ExtractResult
 from app.knowledge import KnowledgeMirror, rebuild_if_stale
-from app.models import AppSetting, IntakeFile, Solution, SolutionFile
+from app.models import AppSetting, DeletionLog, IntakeFile, Solution, SolutionFile
 from tests.conftest import form_from_page, ready_bundle
 
 LOCKED = b"SCDSA004" + b"\x00\x01" * 40
@@ -292,12 +292,10 @@ def test_text_comes_back_exactly(tmp_path, text):
     assert not list(tmp_path.rglob("*.tmp"))
 
 
-@pytest.mark.parametrize("broken", [LOCKED, b"\xff\xfe\x00bad", "사람이 새로 쓴 글".encode(), None], ids=["DRM", "깨짐", "다른 글", "끝 표시 지움"])
+@pytest.mark.parametrize("broken", [LOCKED, b"\xff\xfe\x00bad", "사람이 새로 쓴 글\n".encode()], ids=["DRM", "깨짐", "다른 글"])
 def test_unreadable_md_is_set_aside_not_overwritten(tmp_path, broken):
     file_texts.save(tmp_path, _F(1), "첫 글")
     path = file_texts.path_of(tmp_path, 1)
-    if broken is None:
-        broken = path.read_bytes().replace(b"<!-- solbox:end 1 -->", b"")
     path.write_bytes(broken)
     assert file_texts.load(tmp_path, _F(1)) is None
     file_texts.save(tmp_path, _F(2), "둘째")
@@ -311,3 +309,191 @@ def test_lone_surrogates_from_a_pdf_do_not_break_saving(tmp_path, monkeypatch):
     path = tmp_path / "a.pdf"
     path.write_bytes(b"%PDF-1.4")
     assert extract.extract_text(path) == ExtractResult("ok", "앞 ? 뒤")
+
+
+# ---------- 표시 줄이 깨졌을 때 (보안팀 의견 2026-12-30) ----------
+
+def _drop_line(path, line):
+    text = path.read_text(encoding="utf-8")
+    assert text.count(line + "\n") == 1
+    path.write_text(text.replace(line + "\n", ""), encoding="utf-8")
+
+
+MARKS = ["<!-- solbox:file {n} -->", "<!-- solbox:text -->", "<!-- solbox:end {n} -->"]
+
+
+@pytest.mark.parametrize("which", [0, 1, 2], ids=["시작", "본문", "끝"])
+@pytest.mark.parametrize("how", ["지움", "고침"])
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_broken_mark_still_finds_every_text(tmp_path, which, how, n):
+    texts = {1: "첫 글\n\n둘째 문단", 2: "가운데\n- 목록", 3: "끝 글"}
+    for i, t in texts.items():
+        file_texts.save(tmp_path, _F(i), t)
+    path = file_texts.path_of(tmp_path, 1)
+    content = path.read_text(encoding="utf-8")
+    at = content.index(f"<!-- solbox:file {n} -->")
+    mark = MARKS[which].format(n=n) + "\n"
+    head, tail = content[:at], content[at:]
+    path.write_text(head + tail.replace(mark, "" if how == "지움" else mark.replace(" -->", " --"), 1), encoding="utf-8")
+    assert {i: file_texts.load(tmp_path, _F(i)) for i in texts} == texts
+    assert file_texts.remove(tmp_path, 1, n, "솔루션") == ""  # 그 자료의 글만 빠지고 남는 글이 없다
+    left = "".join(p.read_text(encoding="utf-8") for p in file_texts.made_files(path.parent))
+    assert texts.pop(n) not in left and all(t in left for t in texts.values())
+
+
+def test_deleting_with_broken_marks_leaves_nothing_even_after_the_next_upload(user_client, db, settings):
+    s = _solution(db)
+    _upload(user_client, s, ("비밀.txt", "지울 글".encode()), ("남김.txt", "남길 글".encode()))
+    f = _row(db, "비밀.txt")
+    _drop_line(_md(settings, s), f"<!-- solbox:end {f.id} -->")
+    r = user_client.post(f"/files/{f.id}/delete")
+    assert "자료를 삭제했어요." in r.text
+    _upload(user_client, s, ("새것.txt", "새 글".encode()))
+    folder = _md(settings, s).parent
+    everything = "".join(p.read_text(encoding="utf-8") for p in folder.glob("*.md"))
+    assert "지울 글" not in everything and "남길 글" in everything and "새 글" in everything
+    assert not list(folder.glob("자료글-못읽음-*"))
+
+
+def test_text_of_unknown_owner_is_kept_and_told_on_screen(user_client, db, settings, app):
+    s = _solution(db)
+    _upload(user_client, s, ("비밀.txt", "지울 글".encode()), ("남김.txt", "남길 글".encode()))
+    f = _row(db, "비밀.txt")
+    md = _md(settings, s)
+    _drop_line(md, f"<!-- solbox:end {f.id} -->")
+    md.write_text(md.read_text(encoding="utf-8").replace("지울 글", "지울 글을 사람이 고침"), encoding="utf-8")  # 글자 수도 맞지 않는다
+    r = user_client.post(f"/files/{f.id}/delete")
+    assert "뽑아 둔 글이 일부 남아 있을 수 있어요" in r.text and "자료를 삭제했어요." not in r.text
+    aside, = md.parent.glob("자료글-못읽음-*.md")
+    assert "지울 글을 사람이 고침" in aside.read_text(encoding="utf-8") and "남길 글" not in aside.read_text(encoding="utf-8")
+    assert "사람이 고침" not in md.read_text(encoding="utf-8") and "남길 글" in md.read_text(encoding="utf-8")
+    before = aside.read_bytes()
+    rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
+    assert aside.read_bytes() == before  # 누구 것인지 모르는 글은 저절로 지우지 않는다
+
+
+# ---------- 잠겨서 못 지운 글과 시작할 때 정리 ----------
+
+def _locked(monkeypatch):
+    def busy(*a, **kw):
+        raise PermissionError("다른 프로그램이 씀")
+
+    monkeypatch.setattr(file_texts, "_TRIES", 1)
+    monkeypatch.setattr(file_texts.os, "replace", busy)
+    monkeypatch.setattr(file_texts, "_unlink", busy)
+
+
+@pytest.mark.parametrize("alone", [True, False], ids=["마지막 자료", "다른 자료도 있음"])
+def test_locked_at_delete_is_told_and_cleaned_at_next_start(user_client, db, settings, app, monkeypatch, alone):
+    s = _solution(db)
+    _upload(user_client, s, ("비밀.txt", "지울 글".encode()), *([] if alone else [("남김.txt", "남길 글".encode())]))
+    f = _row(db, "비밀.txt")
+    with monkeypatch.context() as m:
+        _locked(m)
+        r = user_client.post(f"/files/{f.id}/delete")
+    assert r.status_code == 200 and "솔박스를 다시 시작하면 지워요" in r.text
+    assert "지울 글" in _md(settings, s).read_text(encoding="utf-8")
+    db.expire_all()
+    rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
+    if alone:
+        assert not _md(settings, s).exists()
+    else:
+        text = _md(settings, s).read_text(encoding="utf-8")
+        assert "지울 글" not in text and "남길 글" in text
+
+
+def test_solution_delete_with_locked_text_is_told_and_cleaned(admin_client, db, settings, app, monkeypatch):
+    s = _solution(db)
+    _upload(admin_client, s, ("비밀.txt", "지울 글".encode()))
+    md, sid = _md(settings, s), s.id
+    with monkeypatch.context() as m:
+        _locked(m)
+        m.setattr("app.routers.solutions.shutil.rmtree", lambda *a, **kw: None)
+        r = admin_client.post(f"/solutions/{sid}/delete")
+    assert "솔박스를 다시 시작하면 지워요" in r.text and md.exists()
+    original = md.parent / "1.txt"
+    db.expire_all()
+    rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
+    assert not md.exists() and original.exists()  # 정리는 앱이 만든 글만 지운다
+    assert db.query(DeletionLog).filter_by(target_type="solution", target_id=sid).count() == 1
+
+
+def test_sweep_returns_live_text_from_an_aside_file_before_removing_it(user_client, db, settings, app):
+    s = _solution(db)
+    _upload(user_client, s, ("비밀.txt", "지울 글".encode()), ("남김.txt", "남길 글".encode()))
+    gone, kept = _row(db, "비밀.txt"), _row(db, "남김.txt")
+    md = _md(settings, s)
+    old = md.read_bytes()
+    user_client.post(f"/files/{gone.id}/delete")
+    aside = md.with_name("자료글-못읽음-20261230-110000.md")
+    aside.write_bytes(old)  # DRM 이 풀려 다시 읽히는 옛 보관본
+    md.unlink()  # 보관본을 잃고 못읽음 파일에만 남았다
+    KnowledgeMirror(settings.knowledge_dir).sweep_texts(db, settings.uploads_dir)
+    assert file_texts.load(settings.uploads_dir, kept) == "남길 글" and not aside.exists()
+
+
+def test_sweep_drops_deleted_text_mixed_in_an_aside_file(user_client, db, settings, app):
+    s = _solution(db)
+    _upload(user_client, s, ("비밀.txt", "지울 글".encode()), ("남김.txt", "남길 글".encode()))
+    md, f = _md(settings, s), _row(db, "비밀.txt")
+    old = md.read_text(encoding="utf-8")
+    user_client.post(f"/files/{f.id}/delete")
+    aside = md.with_name("자료글-못읽음-20261230-110000.md")
+    aside.write_text(old + "\n누구 것인지 모르는 줄\n", encoding="utf-8")
+    KnowledgeMirror(settings.knowledge_dir).sweep_texts(db, settings.uploads_dir)
+    assert aside.read_text(encoding="utf-8").strip() == "누구 것인지 모르는 줄"
+    assert file_texts.load(settings.uploads_dir, _row(db, "남김.txt")) == "남길 글"
+
+
+def test_nothing_is_swept_when_the_db_looks_empty_or_older(user_client, db, settings, app, tmp_path):
+    """DB 가 새로 만들어졌거나 옛 백업이면 자료 행이 없어 보인다: 삭제 기록이 없는 글은 하나도 지우지 않는다."""
+    from app.db import Base, make_engine, make_session_factory
+
+    s = _solution(db)
+    _upload(user_client, s, ("소개.txt", "지키는 글".encode()))
+    before = {p: p.read_bytes() for p in settings.uploads_dir.rglob("*") if p.is_file()}
+    engine = make_engine(tmp_path / "empty.db")
+    Base.metadata.create_all(engine)
+    try:
+        with make_session_factory(engine)() as empty:
+            KnowledgeMirror(settings.knowledge_dir).sweep_texts(empty, settings.uploads_dir)
+            empty.add(Solution(id=s.id, name="되돌린 솔루션"))  # 솔루션은 있고 자료 행만 없는 옛 백업
+            empty.commit()
+            KnowledgeMirror(settings.knowledge_dir).sweep_texts(empty, settings.uploads_dir)
+    finally:
+        engine.dispose()
+    md = _md(settings, s)
+    assert "지키는 글" in md.read_text(encoding="utf-8")
+    assert {p: p.read_bytes() for p in settings.uploads_dir.rglob("*") if p.is_file() and p != md} == {p: b for p, b in before.items() if p != md}
+
+
+def test_nothing_is_swept_when_the_db_cannot_be_read(user_client, db, settings, app, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    s = _solution(db)
+    _upload(user_client, s, ("소개.txt", "지키는 글".encode()))
+    before = _md(settings, s).read_bytes()
+
+    real = db.get
+
+    def broken(model, *a, **kw):
+        if model is Solution:
+            raise OperationalError("select", {}, Exception("disk I/O error"))
+        return real(model, *a, **kw)
+
+    monkeypatch.setattr(db, "get", broken)
+    assert rebuild_if_stale(app.state.mirror, db, settings.uploads_dir) is False
+    assert _md(settings, s).read_bytes() == before
+
+
+def test_delete_screens_tell_how_long_backups_keep_it(user_client, db, settings, app):
+    app.state.settings.backup_keep_days = 30
+    s = Solution(name="가상", created_by_id=1)
+    db.add(s)
+    db.commit()
+    _upload(user_client, s, ("소개.txt", "글".encode()))
+    f = _row(db, "소개.txt")
+    note = "이미 만든 백업에는 최대 30일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요."
+    for url in (f"/files/{f.id}/delete", f"/solutions/{s.id}/delete", "/solutions"):  # 스크립트 없는 확인 화면, 목록의 되묻기
+        assert user_client.get(url).text.count(note) == 1, url
+    assert user_client.get(f"/solutions/{s.id}").text.count(note) == 2  # 솔루션 삭제와 자료 삭제의 되묻기

@@ -65,6 +65,11 @@ def _copy_database(src_path: Path, dst_path: Path) -> None:
         src.close()
 
 
+def left_note(settings: Settings) -> str:
+    """지우기 전에 알리는 글: 지운 자료와 글이 이미 만든 백업에 남는 기간 (설정 `backup_keep_days`, `prune` 의 규칙)."""
+    return f"이미 만든 백업에는 최대 {settings.backup_keep_days}일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요."
+
+
 def run_backup(settings: Settings, now: datetime | None = None) -> Path:
     now = now or datetime.now()
     if not settings.db_path.is_file():

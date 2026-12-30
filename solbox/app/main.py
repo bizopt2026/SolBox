@@ -612,8 +612,9 @@ def create_app(settings: Settings) -> FastAPI:
     from app.checks import is_unopened as _is_unopened
 
     app.state.templates.env.globals["is_unopened"] = _is_unopened
-    from app import impact as _impact
+    from app import backup as _backup, impact as _impact
 
+    app.state.templates.env.globals["backup_left_note"] = lambda: _backup.left_note(settings)  # 지운 자료·글이 백업에 남는 기간 (설정 값)
     app.state.templates.env.globals["delete_impact"] = _impact.text_for  # 상세 화면 삭제 버튼의 "연결이 끊겨요" 안내
     from app.intake import is_archived as _intake_archived
 

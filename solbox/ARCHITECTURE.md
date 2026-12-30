@@ -137,7 +137,7 @@ flowchart LR
 | --- | --- |
 | `app.db` | SQLite DB (원본). 모델 표 62개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
-| `uploads/solutions/<번호>/자료글.md` | 그 솔루션 자료에서 처음 올릴 때 뽑은 글과 출처 (`app/file_texts.py`). 원본에 나중에 DRM 이 걸려도 이 글을 써요. 평문이고, 원본과 함께 백업되고 자료·솔루션을 지우면 함께 지워져요 |
+| `uploads/solutions/<번호>/자료글.md` | 그 솔루션 자료에서 처음 올릴 때 뽑은 글과 출처 (`app/file_texts.py`). 원본에 나중에 DRM 이 걸려도 이 글을 써요. 평문이고, 원본과 함께 백업되고 자료·솔루션을 지우면 함께 지워져요(못 지운 것은 다음 시작 때 삭제 기록을 보고 정리). `자료글-못읽음-<시각>.md` 는 어느 자료 것인지 모르는 글이에요 |
 | `knowledge/` | DB 와 `자료글.md` 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
 | `decks/` | 만든 제안서 PPT (고객용·내부 검토용) |
 | `reports/` | 업무 보고 파일 |

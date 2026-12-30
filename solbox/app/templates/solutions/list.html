@@ -17,7 +17,7 @@
       <td class="col-sec">{{ origin_cell(s) }}</td>
       <td class="col-sec num">{{ links_text(i) }}</td>
       <td class="col-sec num">{{ date_text(i.latest) }}</td>
-      {% if dels %}<td class="c-act">{% if s.id in dels %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ dels[s.id] ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</td>{% endif %}{# 줄마다 삭제 (2026-12-23 사용자 요청): 본인이 등록한 줄·관리자만. 되묻기는 줄 밑 한 줄로 (app.js askInline) #}
+      {% if dels %}<td class="c-act">{% if s.id in dels %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ dels[s.id] ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</td>{% endif %}{# 줄마다 삭제 (2026-12-23 사용자 요청): 본인이 등록한 줄·관리자만. 되묻기는 줄 밑 한 줄로 (app.js askInline) #}
     </tr>
   {% endfor %}
 {% endmacro %}

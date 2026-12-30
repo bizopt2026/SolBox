@@ -16,7 +16,7 @@ from app import aliases, business_types as bts, checks, file_texts, labels, onto
 from app.extract import DRM_HEADERS, extract_text, extract_text_limited
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
 from app.models import (
-    BM, Activity, AppSetting, Customer, CustomerNeed, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
+    BM, Activity, AppSetting, Customer, CustomerNeed, DeletionLog, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
 )
 
 log = logging.getLogger(__name__)
@@ -215,6 +215,33 @@ class KnowledgeMirror:
                     db.commit()
             elif f.extract_status == "ok":
                 self._rebuild_solution_text(db, f, uploads_dir, extract_timeout_s)
+
+    def sweep_texts(self, db: Session, uploads_dir: Path) -> None:
+        """지울 때 못 지운 글을 서버를 시작할 때 정리한다 (`file_texts.sweep`). **삭제 기록(`deletion_logs`)에 남은 자료·솔루션의 글만** 지운다:
+        DB 에 없다는 것만으로는 지우지 않는다 (DB 가 비었거나 옛 백업으로 되돌린 때 모두 사라지지 않게). 앱이 만든 md 와 사본만 지우고 올린 원본은 건드리지 않는다."""
+        def logged(kind: str, ids: set[int]) -> set[int]:
+            return {i for i in ids if db.scalar(select(DeletionLog.id).where(DeletionLog.target_type == kind, DeletionLog.target_id == i).limit(1)) is not None}
+
+        root = Path(uploads_dir) / "solutions"
+        folders = {int(p.name): p for p in root.iterdir() if p.is_dir() and p.name.isdecimal()} if root.is_dir() else {}
+        copies = self.root / mirror_folder("solution")
+        copied = {int(p.name) for p in copies.iterdir() if p.is_dir() and p.name.isdecimal()} if copies.is_dir() else set()
+        for number in sorted(set(folders) | copied):
+            folder = root / str(number)
+            try:
+                solution = db.get(Solution, number)
+                if solution is None:
+                    if logged("solution", {number}):
+                        file_texts.drop_all(folder)
+                        shutil.rmtree(copies / str(number), ignore_errors=True)
+                    continue
+                if not file_texts.made_files(folder):
+                    continue
+                numbers = file_texts.numbers_in(folder)
+                live = {i for i in numbers if (f := db.get(SolutionFile, i)) is not None and f.solution_id == number}
+                file_texts.sweep(folder, solution.name, live, logged("solution_file", numbers - live))
+            except OSError:
+                log.exception("솔루션 %s번의 자료 글을 정리하지 못했어요 (다음 시작 때 다시 해요)", number)
 
     def _rebuild_solution_text(self, db: Session, f: SolutionFile, uploads_dir: Path, extract_timeout_s: float | None) -> None:
         """솔루션 자료 하나의 사본을 쓴다. 보관본에 글이 있으면 원본은 열지 않는다 (나중에 DRM 이 걸려도 글과 상태가 남는다).
@@ -647,11 +674,12 @@ def rebuild_if_stale(mirror: KnowledgeMirror, db: Session, uploads_dir: Path, *,
     if not needs_rebuild(mirror, db):
         try:
             mirror.keep_texts(db, uploads_dir, stop=stop, extract_timeout_s=extract_timeout_s)  # 보관본이 생기기 전에 뽑아 둔 글을 옮긴다 (2026-12-30)
+            mirror.sweep_texts(db, uploads_dir)
         except RebuildStopped:
             db.rollback()
         except Exception:  # noqa: BLE001 - 다음 시작 때 다시 한다 (사본은 그대로다)
             db.rollback()
-            log.exception("뽑아 둔 자료 글을 보관본에 옮기지 못했어요")
+            log.exception("뽑아 둔 자료 글을 옮기거나 정리하지 못했어요")
         return False
     setting = db.get(AppSetting, FORMAT_KEY)
     try:
@@ -665,6 +693,7 @@ def rebuild_if_stale(mirror: KnowledgeMirror, db: Session, uploads_dir: Path, *,
             setting.value = value
         db.commit()
         log.info("지식 사본을 다시 만들었어요")
+        mirror.sweep_texts(db, uploads_dir)
     except RebuildStopped:
         db.rollback()
         log.info("서버가 끝나 지식 사본 다시 만들기를 멈췄어요 (다음 시작 때 다시 해요)")

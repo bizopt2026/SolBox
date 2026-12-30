@@ -55,6 +55,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "bid_partner_created": ("ok", "파트너사로 등록했어요. 파트너 메뉴에서 연락처와 소개를 채워 주세요."),
     "bid_partner_exists": ("ok", "이미 등록된 파트너사예요. 새로 만들지 않았어요."),
     "bid_partner_gone": ("warn", "그 후보를 찾지 못했어요. 후보를 다시 찾은 뒤 등록해 주세요."),
+    "deleted_text_left": ("warn", "삭제했지만 자료에서 뽑아 둔 글은 파일이 잠겨 있어 아직 남아 있어요. 솔박스를 다시 시작하면 지워요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
     # SAP 계정 (2026-12-23, app/sap_account.py)
     "sap_saved": ("ok", "SAP 계정을 저장했어요. 다음 SAP 받기부터 써요."),
@@ -87,6 +88,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "files_uploaded": ("ok", "자료를 올렸어요."),
     "file_kind": ("ok", "자료 종류를 바꿨어요."),
     "file_deleted": ("ok", "자료를 삭제했어요."),
+    "file_deleted_locked": ("warn", "자료는 삭제했지만 뽑아 둔 글은 파일이 잠겨 있어 아직 남아 있어요. 솔박스를 다시 시작하면 지워요."),
+    "file_deleted_unknown": ("warn", "자료는 삭제했지만 뽑아 둔 글이 일부 남아 있을 수 있어요. 솔박스 PC에서 이 솔루션 자료 폴더의 '자료글'로 시작하는 파일을 확인해 주세요."),
     "linked_project": ("ok", "기존 프로젝트에 연결했어요."),
     # 본부 영업기회
     "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였어요."),

@@ -330,12 +330,14 @@ def delete(
     db.delete(solution)
     db.commit()
     with file_texts.LOCK:  # 원본과 뽑아 둔 글(자료글.md)을 함께. 커밋한 뒤에 지워 뒤에서 도는 글 옮기기가 되살리지 않게 한다
-        shutil.rmtree(request.app.state.settings.uploads_dir / "solutions" / str(solution_id), ignore_errors=True)
+        folder = file_texts.folder_of(request.app.state.settings.uploads_dir, solution_id)
+        shutil.rmtree(folder, ignore_errors=True)
+        text_left = not file_texts.drop_all(folder)  # 잠겨서 못 지운 글이 남았다: 화면에 알리고 다음 시작 때 지운다
     resync_activities(db, mirror, activities)
     resync_objects(db, mirror, review_links)
     if partner is not None:
         mirror.sync(partner)
-    return notices.redirect(_list_back(request), "deleted")
+    return notices.redirect(_list_back(request), "deleted_text_left" if text_left else "deleted")
 
 
 def _list_back(request: Request) -> str:
