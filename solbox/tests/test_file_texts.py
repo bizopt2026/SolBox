@@ -408,10 +408,10 @@ def test_solution_delete_with_locked_text_is_told_and_cleaned(admin_client, db, 
     md, sid = _md(settings, s), s.id
     with monkeypatch.context() as m:
         _locked(m)
-        m.setattr("app.routers.solutions.shutil.rmtree", lambda *a, **kw: None)
         r = admin_client.post(f"/solutions/{sid}/delete")
     assert "솔박스를 다시 시작하면 지워요" in r.text and md.exists()
     original = md.parent / "1.txt"
+    original.write_bytes(b"x")  # 원본은 `leftovers` 가 맡는다 (`test_leftovers.py`)
     db.expire_all()
     rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
     assert not md.exists() and original.exists()  # 정리는 앱이 만든 글만 지운다
