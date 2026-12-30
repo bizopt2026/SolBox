@@ -30,13 +30,15 @@
   <div class="fld wide" data-kinds="bullets two_column steps kpi diagram"><label for="s{{ i }}-icons">아이콘 (항목 순서대로 한 줄에 하나, 비우면 번호)</label><textarea id="s{{ i }}-icons" name="icons" rows="2">{{ f.icons }}</textarea>
     <p class="help">아이콘 카드·위험 카드·로드맵·육각 배지·해결 링 모양에서 써요. 이름은 영문(예: <code>zap</code>, <code>truck</code>, <code>shield-check</code>).</p></div>
   <div class="fld wide"><label for="s{{ i }}-km">핵심 메시지</label><input id="s{{ i }}-km" type="text" name="key_message" value="{{ f.key_message }}"></div>
-  <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-sub">한 줄 요약</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
+  <div class="fld wide" data-kinds="cover bullets two_column table steps kpi chart diagram"><label for="s{{ i }}-sub">부제 (제목 아래 한 줄, 비워도 돼요)</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
   <div class="fld" data-kinds="cover"><label for="s{{ i }}-art">표지 그림</label>
     <select id="s{{ i }}-art" name="cover_art">{% for k, name in cover_arts %}<option value="{{ k }}"{% if k == (f.cover_art or "engineering") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
     <p class="help">표지 오른쪽에 들어가는 주제 그림이에요.</p></div>
   <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-facts">핵심 세 마디 (한 줄에 <code>값 | 이름</code>, 3줄까지)</label><textarea id="s{{ i }}-facts" name="cover_facts" rows="3">{{ f.cover_facts }}</textarea>
     <p class="help">예: <code>2곳 | 실증 청사</code>. 값은 8자, 이름은 10자 안쪽. 본문에 없는 숫자를 쓰면 제안서를 만들 때 품질 검사가 알려 줘요.</p></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-bul">글머리 (한 줄에 하나)</label><textarea id="s{{ i }}-bul" name="bullets" rows="4">{{ f.bullets }}</textarea></div>
+  <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-rem">남는 문제 (아이콘 카드, 글머리 순서대로 한 줄에 하나)</label><textarea id="s{{ i }}-rem" name="remains" rows="2">{{ f.remains }}</textarea>
+    <p class="help">글머리마다 그대로 두면 남는 문제예요. 자료에 있는 것만 쓰고, 비울 자리에는 <code>-</code> 를 쓰세요.</p></div>
   {% set cur_dtype = f.diagram_type or "layers" %}
   <div data-kinds="kpi" class="fgrid wide">
     <div class="fld wide"><label for="s{{ i }}-kpis">핵심 수치 (한 줄에 <code>값 | 단위 | 이름 | 설명</code>, 2~4개)</label><textarea id="s{{ i }}-kpis" name="kpis" rows="4">{{ f.kpis }}</textarea>
@@ -77,6 +79,28 @@
     <div class="fld wide"><label for="s{{ i }}-steps">단계 (한 줄에 <code>단계 이름: 설명</code>, 최대 5단계)</label><textarea id="s{{ i }}-steps" name="steps" rows="4">{{ f.steps }}</textarea>
       <p class="help">단계 이름 안에는 <code>:</code>를 쓸 수 없어요. 설명에는 쓸 수 있어요.</p></div>
   </div>
+  <div data-kinds="two_column" class="fgrid wide">
+    <div class="fld"><label for="s{{ i }}-dec">정할 것 (위험과 대응 카드, 위험 순서대로)</label><textarea id="s{{ i }}-dec" name="decide" rows="3">{{ f.decide }}</textarea></div>
+    <div class="fld"><label for="s{{ i }}-how">정하는 방법 (위험과 대응 카드, 위험 순서대로)</label><textarea id="s{{ i }}-how" name="how" rows="3">{{ f.how }}</textarea></div>
+    <p class="help wide">예: 정할 것 <code>설치 날짜</code>, 정하는 방법 <code>생산 계획표로 함께 정함</code>. 한 줄에 하나, 비울 자리에는 <code>-</code> 를 쓰세요.</p>
+  </div>
+  <div data-kinds="steps" class="fgrid wide">
+    <div class="fld"><label for="s{{ i }}-stt">단계별 하는 일 (로드맵, 단계 순서대로)</label><textarea id="s{{ i }}-stt" name="step_tasks" rows="4">{{ f.step_tasks }}</textarea></div>
+    <div class="fld"><label for="s{{ i }}-sto">단계별 결과물 (로드맵, 단계 순서대로)</label><textarea id="s{{ i }}-sto" name="step_outputs" rows="4">{{ f.step_outputs }}</textarea></div>
+    <p class="help wide">한 줄이 한 단계예요. 하는 일은 2개까지 <code> / </code> 로 나눠 써요(예: <code>배전반 확인 / 계측 지점 선정</code>). 비울 자리에는 <code>-</code> 를 쓰세요.</p>
+  </div>
+  <details class="wide" data-kinds="bullets steps kpi"{% if f.aux_kpis or f.aux_chart_data %} open{% endif %}>
+    <summary>카드 아래 보조 숫자·그래프 (선택)</summary>
+    <div class="fgrid">
+      <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-axk">보조 숫자 띠 (한 줄에 <code>값 | 단위 | 이름</code>, 4개까지)</label><textarea id="s{{ i }}-axk" name="aux_kpis" rows="3">{{ f.aux_kpis }}</textarea></div>
+      <div class="fld"><label for="s{{ i }}-axt">보조 그래프 종류</label>
+        <select id="s{{ i }}-axt" name="aux_chart_type">{% for k, name in chart_types.items() %}<option value="{{ k }}"{% if k == (f.aux_chart_type or "column") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+      <div class="fld"><label for="s{{ i }}-axu">보조 그래프 단위</label><input id="s{{ i }}-axu" type="text" name="aux_unit" value="{{ f.aux_unit }}"></div>
+      <div class="fld wide"><label for="s{{ i }}-axd">보조 그래프 값 (첫 줄은 <code>항목 | 계열 이름</code>, 다음 줄부터 <code>항목 이름 | 값</code>)</label><textarea id="s{{ i }}-axd" name="aux_chart_data" rows="4">{{ f.aux_chart_data }}</textarea></div>
+      <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-axn">보조 그래프 기준 (예: 지난해 7월 기준)</label><input id="s{{ i }}-axn" type="text" name="aux_note" value="{{ f.aux_note }}"></div>
+      <p class="help wide">숫자 띠와 그래프는 하나만 쓰고, 아이콘 카드·로드맵 모양에서 그려요 (육각 배지는 그래프만). 자료에서 확인한 값만 쓰고 출처 칸에 그 자료를 적어 주세요.</p>
+    </div>
+  </details>
   <div class="fld wide"><label for="s{{ i }}-src">출처 (한 줄에 하나, 입력한 그대로 저장돼요)</label><textarea id="s{{ i }}-src" name="sources" rows="2">{{ f.sources }}</textarea>
     <p class="help">자료 이름은 저장 후 자동으로 표시돼요.</p></div>
   <div class="fld wide"><label for="s{{ i }}-nc">확인 항목 (한 줄에 하나)</label><textarea id="s{{ i }}-nc" name="needs_check" rows="2">{{ f.needs_check }}</textarea></div>

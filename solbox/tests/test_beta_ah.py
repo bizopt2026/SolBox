@@ -51,7 +51,7 @@ def test_so_what_band_is_brand_with_white_bold_text(tmp_path):
     label, _, message = band.text_frame.paragraphs[0].runs
     assert str(label.font.color.rgb) == "FFFFFF" and label.font.name == deck.FONT_B
     assert str(message.font.color.rgb) == "FFFFFF" and message.font.name == deck.FONT_B and message.font.size.pt == 14
-    assert abs(band.top / EMU - 6.20) < 0.001 and abs(band.height / EMU - 0.50) < 0.001
+    assert abs(band.top / EMU - 6.20) < 0.001 and abs(band.height / EMU - 0.54) < 0.001
     assert _layout(stats) == []
 
 
@@ -91,7 +91,7 @@ def test_body_rises_only_without_subtitle_and_with_one_line_title(tmp_path):
                                   ("kpi", {"kpis": [{"value": "1", "unit": "개", "label": "이름", "note": ""}]}))]
     prs, stats = _build(tmp_path, slides)
     for slide, data in zip(list(prs.slides)[1:], slides):
-        expected = 1.75 if not data["subtitle"] and data["title"] != long_title else 2.20
+        expected = 1.65 if not data["subtitle"] and data["title"] != long_title else 1.98
         assert deck._body_top(data) == expected
         tops = [sh.top / EMU for sh in slide.shapes if sh.name not in ("배경", "챕터", "대제목", "부제", "결론 띠", "쪽 번호", "출처")]
         assert abs(min(tops) - expected) < 0.001, (data["kind"], data["title"], data["subtitle"], min(tops))

@@ -29,7 +29,7 @@ def test_export_carries_rules_and_content():
     t = _text()
     assert t.startswith("# 제안서 PPT 만들기: 에너지 제안")
     assert "내용은 바꾸거나 더하지 마세요" in t and "슬라이드에 넣지 마세요" in t and "PPT 스킬" in t
-    for size in (deck.T_KPI, deck.T_DISPLAY, deck.T_H1, deck.T_H2, deck.T_BODY, deck.T_SMALL, deck.T_CAPTION):
+    for size in deck.TYPE_SCALE:
         assert f" {size}" in t  # 글자 크기 체계를 그대로 알린다
     assert f"#{deck.BRAND}" in t and deck.FONT in t
     assert "- 제안 대상: OO제조" in t and "- 제안일: 2026. 11. 26." in t and "- 장 수: 8장" in t

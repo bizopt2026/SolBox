@@ -390,6 +390,11 @@ def test_layers_chips_and_before_after(tmp_path):
     chips = [sh.text_frame.text for sh in prs.slides[1].shapes if sh.name == "칩"]
     assert chips == ["수집", "분석", "알림"] and "설명 글" in _texts(prs.slides[1])
     names = [sh.name for sh in prs.slides[2].shapes]
+    assert names.count("줄 이름 칸") == 2 and names.count("줄 설명 칸") == 2  # 글이 적으면 두 카드를 늘리지 않고 위아래 줄로 놓는다 (2026-12-30)
+    wide = {**ba, "left": ["수동 점검: 담당자가 하루 두 번 돌며 계기판을 보고 종이에 적습니다", "고장 뒤 대응: 설비가 멈춘 뒤에 원인을 찾느라 생산이 늦어집니다", "월말 집계: 고지서를 받은 뒤에야 사용량을 압니다"] * 2,
+            "right": ["자동 감시: 설비별 전력을 1분마다 모아 한 화면에서 봅니다", "먼저 알림: 평소와 다른 흐름을 찾아 담당자에게 알립니다", "실시간 집계: 오늘 사용량을 바로 보고 조정합니다"] * 2}
+    full, _, _ = _build(tmp_path, [wide], name="wide.pptx")
+    names = [sh.name for sh in full.slides[1].shapes]
     assert names.count("전후 화살표") == 1 and names.count("카드") == 2 and names.count("머리 표시") == 2
     text = _texts(prs.slides[2])
     assert "도입 전" in text and "도입 뒤" in text and "수동 점검" in text and "자동 감시" in text  # 왼쪽 제목이 비면 "도입 전"

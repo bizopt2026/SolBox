@@ -57,12 +57,13 @@ def test_edit_cover_and_kind_rules(user_client, db, settings):
 
 def test_steps_parsing():
     s = slide_from_form("steps", {"title": "일정", "steps": "1단계: 진단: 2주\n2단계\n\n"})
-    assert s["steps"] == [{"name": "1단계", "detail": "진단: 2주"}, {"name": "2단계", "detail": ""}]
+    assert s["steps"] == [{"name": "1단계", "detail": "진단: 2주", "tasks": [], "output": ""}, {"name": "2단계", "detail": "", "tasks": [], "output": ""}]
 
 
 def test_form_clears_other_kind_fields():
     s = slide_from_form("bullets", {"title": "t", "bullets": "a\n\nb", "columns": "x | y", "subtitle": "z"})
-    assert s["bullets"] == ["a", "b"] and s["columns"] == [] and s["subtitle"] == ""
+    assert s["bullets"] == ["a", "b"] and s["columns"] == [] and s["subtitle"] == "z"  # 부제는 본문 장도 쓴다 (2026-12-30)
+    assert slide_from_form("closing", {"title": "t", "subtitle": "z"})["subtitle"] == ""
     assert set(s) == set(Slide(kind="x").model_dump())
 
 
@@ -76,7 +77,7 @@ def test_form_round_trip():
     assert kinds == {"cover", "bullets", "two_column", "table", "steps", "closing"}
     for s in full:
         assert slide_from_form(s["kind"], slide_to_form(s)) == s
-    assert slide_from_form("steps", {"steps": "A: x\nB"})["steps"] == [{"name": "A", "detail": "x"}, {"name": "B", "detail": ""}]
+    assert slide_from_form("steps", {"steps": "A: x\nB"})["steps"] == [{"name": "A", "detail": "x", "tasks": [], "output": ""}, {"name": "B", "detail": "", "tasks": [], "output": ""}]
     # 값에 | 나 : 가 있어도 허용되는 자리(글머리, 단계 설명)는 그대로 돌아온다
     t = Slide(kind="bullets", title="a|b: c", bullets=["x | y: z"]).model_dump()
     assert slide_from_form("bullets", slide_to_form(t)) == t

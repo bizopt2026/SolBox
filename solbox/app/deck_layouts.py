@@ -1,13 +1,18 @@
-"""제안서 장 모양 7종 (제안서 스킬 3): 아이콘 카드·핵심 요약 흐름·위험과 대응 카드·비교표·로드맵 화살표·육각 배지·해결 링.
+"""제안서 장 모양 7종: 아이콘 카드·핵심 요약 흐름·위험과 대응 카드·비교표·로드맵 화살표·육각 배지·해결 링.
 
-`deck._draw_body` 가 장에 `variant` 가 있고 `fits` 가 참이면 여기서 그린다. 한도를 넘는 장은 `deck.paginate` 가 `variant` 를 비워
-기본 모양으로 그린다. 모든 모양은 본문 영역(머리 아래 ~ 결론 띠 위)의 폭과 높이를 채운다 (사용자 지적 2026-12-02).
+`deck._draw_body` 가 장에 `variant` 가 있고 `fits` 가 참이면 여기서 그린다. 한도를 넘거나 글이 들어가지 않는 장은 `deck.paginate` 가 `variant` 를 비워
+기본 모양으로 그린다 (보조 내용은 `fold_extras` 가 본문 줄에 접어 넣어 글이 사라지지 않는다).
+
+배치 원칙 (사용자 요청 2026-12-30: "큰 카드에 짧은 글만 떠 있다"):
+- 글자 크기는 역할마다 하나다 (`deck.T_*`): 이름 18, 설명 14, 이름표 12, 큰 숫자 40.
+- 설명은 글 높이만큼의 상자에 위쪽 정렬로 이름 바로 아래에 붙인다. 이름이 두 줄이면 설명이 그만큼 내려간다 (높이는 모두 `_text_h` 로 재서 쌓는다).
+- 카드 높이는 글에 맞춘다. 남는 자리는 보조 구역(숫자 띠·그래프)이 쓰고, 보조 내용이 없고 글이 적으면 카드 대신 **가로 줄**(이름 칸 → 설명 칸)로 바꿔 채운다.
 도형 이름: 모양마다 맨 처음 그리는 도형 하나가 `모양 <variant>` (시험·검사용), 아이콘 그림은 `아이콘`, 아이콘이 없을 때의 번호는 `아이콘 번호`.
 """
 from __future__ import annotations
 
 from pptx.enum.shapes import MSO_SHAPE
-from pptx.enum.text import PP_ALIGN
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
 from app import deck as D
@@ -16,6 +21,20 @@ from app import deck_icons
 LIMITS = {
     "icon_cards": (3, 5), "summary_flow": (3, 3), "risk_cards": (2, 4), "roadmap": (3, 5), "hex": (2, 4), "ring": (4, 4),
 }
+
+# --- 간격 (인치): 모양 7종이 같이 쓴다. 다듬을 때는 여기만 고친다 ---
+PAD = 0.25            # 카드 안 좌우 여백
+PAD_V = 0.22          # 카드 안 위아래 여백
+NAME_GAP = 0.04       # 이름과 설명 사이
+BLOCK_GAP = 0.16      # 카드 안 덩어리 사이, 카드와 보조 구역 사이
+LABEL_H = 0.26        # 이름표(12pt) 한 줄
+DESC_LS = 1.25        # 설명 줄 간격
+ICON_D = 0.6          # 카드 머리의 아이콘 원
+FILL_MIN = D.FILL_MIN       # 카드 글이 쓸 자리의 이 비율보다 적게 차면 가로 줄 배치로 바꾼다
+STRETCH = 1.2         # 카드를 글 높이보다 이만큼까지만 늘린다
+ROW_MAX = {2: 1.65, 3: 1.3}  # 가로 줄 하나의 높이 상한 (줄 수마다, 없으면 1.05)
+STRIP_H = 1.1         # 숫자 띠 높이
+AUX_CHART_MIN = 1.7   # 카드 아래 그래프의 최소 높이
 
 
 def _items(slide: dict) -> list:
@@ -33,26 +52,66 @@ def _items(slide: dict) -> list:
     return []
 
 
+def aligned(slide: dict, key: str, count: int) -> list[str]:
+    """항목과 같은 순서의 보조 글 목록 (`remains`·`decide`·`how`). 모자란 자리는 빈 글. 옛 구성안에는 이 키가 없다."""
+    values = [D._clean(v).strip() for v in D._list(slide, key)]
+    return (values + [""] * count)[:count]
+
+
+def step_tasks(step: dict) -> list[str]:
+    return [t for t in (D._clean(x).strip() for x in D._list(step, "tasks")) if t]
+
+
+def step_output(step: dict) -> str:
+    return D._clean(step.get("output")).strip()
+
+
 def fits(slide: dict) -> bool:
-    """이 장을 그 모양으로 그릴 수 있는가 (항목 수 한도, 종류 조건)."""
+    """이 장을 그 모양으로 그릴 수 있는가 (항목 수 한도, 종류 조건, 글이 자리에 들어가는지)."""
     v, kind = slide.get("variant") or "", slide.get("kind")
     if not v or v not in D.ontology.SLIDE_VARIANTS.get(kind, {}) or kind == "closing":
         return False
+    room = D.BODY_BOTTOM - D._body_top(slide) - D._message_shift(slide)
     if v == "comparison":
         cols, rows = D._list(slide, "columns"), D._list(slide, "rows")
         if not (3 <= len(cols) <= 4 and 2 <= len(rows) <= 7):
             return False
-        avail = D.BODY_BOTTOM - D._body_top(slide) - COMPARISON_HEAD_H  # 결론 띠가 자라면 조금 더 좁지만 어림으로 충분하다
-        return _comparison_row_need(slide) <= min(COMPARISON_ROW_MAX, avail / len(rows))
+        return _comparison_row_need(slide) <= min(COMPARISON_ROW_MAX, (room - COMPARISON_HEAD_H) / len(rows))
     if v == "ring" and slide.get("diagram_type") != "hub":
         return False
     if v == "risk_cards" and len(D._list(slide, "right")) < len(D._list(slide, "left")):
         return False
     lo, hi = LIMITS[v]
-    return lo <= len(_items(slide)) <= hi
+    if not lo <= len(_items(slide)) <= hi:
+        return False
+    return _PLAN[v](slide, room) is not None
 
 
-COMPARISON_HEAD_H = 0.5   # 비교표 머리 행 높이
+def fold_extras(slide: dict) -> dict:
+    """모양으로 그리지 못하는 장: 보조 내용을 본문 줄에 접어 넣는다 (기본 모양에는 보조 칸 자리가 없다). 보조 그래프·숫자는 `deck.paginate` 가 따로 한 장으로 뺀다."""
+    out = dict(slide)
+    v, kind = slide.get("variant") or "", slide.get("kind")
+    if kind == "bullets" and any(D._list(slide, "remains")):
+        items = D._list(slide, "bullets")
+        out["bullets"] = [f"{b} (남는 문제: {r})" if r else b for b, r in zip(items, aligned(slide, "remains", len(items)))]
+    if kind == "steps":
+        steps = []
+        for st in D._list(slide, "steps"):
+            if isinstance(st, dict) and (step_tasks(st) or step_output(st)):
+                lines = [D._clean(st.get("detail")).strip(), *(f"- {t}" for t in step_tasks(st)), f"결과물: {step_output(st)}" if step_output(st) else ""]
+                st = {"name": st.get("name"), "detail": "\n".join(x for x in lines if x)}
+            steps.append(st)
+        out["steps"] = steps
+    if kind == "two_column" and v == "risk_cards" and (any(D._list(slide, "decide")) or any(D._list(slide, "how"))):
+        right = D._list(slide, "right")
+        rows = zip(right, aligned(slide, "decide", len(right)), aligned(slide, "how", len(right)))
+        out["right"] = [" / ".join(x for x in (a, f"정할 것: {b}" if b else "", f"정하는 방법: {c}" if c else "") if x) for a, b, c in rows]
+    for key in ("remains", "decide", "how"):
+        out[key] = []
+    return out
+
+
+COMPARISON_HEAD_H = 0.55   # 비교표 머리 행 높이
 COMPARISON_ROW_MAX = 1.0  # 비교표 행 높이 상한 (본문을 채우되 이보다 늘리지 않는다)
 
 
@@ -73,12 +132,25 @@ def _split(item: str) -> tuple[str, str]:
     return (head.strip(), rest.strip()) if sep else (D._clean(item).strip(), "")
 
 
+def _name_h(text, w: float) -> float:
+    return max(D._text_h(text, D.T_H2, w), D._line_h(D.T_H2, 1.0))
+
+
+def _desc_h(text, w: float) -> float:
+    return D._text_h(text, D.T_BODY, w, DESC_LS)
+
+
 def _icon_circle(slide, x, y, d, icon: str, index: int, *, fill=None, tone="white", outline=None):
     """아이콘 원: 채운 원(또는 흰 원 + 테두리) 안에 아이콘 그림. 아이콘이 없으면 번호 글."""
     circle = D._rect(slide, x, y, d, d, fill if fill is not None else D.BRAND, shape=MSO_SHAPE.OVAL, name="아이콘 원")
     if outline is not None:
         circle.line.color.rgb = outline
         circle.line.width = Pt(1.5)
+    _icon_mark(slide, x, y, d, icon, index, tone=tone)
+
+
+def _icon_mark(slide, x, y, d, icon: str, index: int, *, tone="white"):
+    """지름 d 자리 한가운데의 아이콘 그림. 아이콘이 없으면 번호 글."""
     path = deck_icons.icon_path(deck_icons.clean_icon(icon), tone)
     if path is not None:
         s = d * 0.52
@@ -91,12 +163,8 @@ def _icon_circle(slide, x, y, d, icon: str, index: int, *, fill=None, tone="whit
         D._write(tf.paragraphs[0], str(index + 1), D.T_H2, bold=True, color=D.WHITE if tone == "white" else D.BRAND)
 
 
-def _icons(slide: dict) -> list[str]:
-    return list(slide.get("icons") or [])
-
-
 def _icon(slide: dict, i: int) -> str:
-    icons = _icons(slide)
+    icons = list(slide.get("icons") or [])
     return icons[i] if i < len(icons) else ""
 
 
@@ -113,80 +181,405 @@ def _marker(slide, variant: str, x, y, w, h):
     return shp
 
 
-def _draw_icon_cards(slide, data, top, bottom):
-    items = D._list(data, "bullets")
-    n = len(items)
-    gap = D.GAP_X
-    w = (D.CONTENT_W - gap * (n - 1)) / n
-    h = bottom - top
-    _marker(slide, "icon_cards", D.MARGIN, top, D.CONTENT_W, h)
+def _tones(n: int) -> list:
+    return [[D.BRAND, D.ACCENT, D.COMPANY_GREY, D.BRAND_DEEP][i % 4] for i in range(n)]
+
+
+def _name(slide, x, y, w, text, *, name, align=None, color=D.INK, h=None):
+    """소제목(18). 상자 높이는 글 줄 수만큼이고, 그 아래 끝 y 를 돌려준다."""
+    height = h if h is not None else _name_h(text, w)
+    D._fit_box(slide, x, y, w, height, text, (D.T_H2,), name=name, bold=True, color=color, align=align)
+    return y + height
+
+
+def _desc(slide, x, y, w, text, *, name, align=None, color=D.TEXT, bold=False):
+    """설명(14, 위쪽 정렬). 상자 높이는 글 줄 수만큼이고, 그 아래 끝 y 를 돌려준다. 빈 글이면 그리지 않는다."""
+    height = _desc_h(text, w)
+    if height:
+        D._fit_box(slide, x, y, w, height, text, (D.T_BODY,), name=name, color=color, ls=DESC_LS, align=align, bold=bold)
+    return y + height
+
+
+def _label(slide, x, y, w, text, *, name="이름표", color=D.MUTE):
+    D._fit_box(slide, x, y, w, LABEL_H, text, (D.T_SMALL,), name=name, color=color)
+    return y + LABEL_H
+
+
+def _bullets(slide, x, y, w, items: list[str], *, name: str):
+    """짧은 줄 목록(14, 위쪽 정렬). 아래 끝 y 를 돌려준다."""
+    height = _bullets_h(items, w)
+    if not items:
+        return y
+    box = D._textbox(slide, x, y, w, height, name=name)
+    box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
     for i, item in enumerate(items):
-        name, desc = _split(item)
-        x = D.MARGIN + i * (w + gap)
+        p = box.text_frame.paragraphs[0] if i == 0 else box.text_frame.add_paragraph()
+        p.line_spacing = DESC_LS
+        D._write(p, item, D.T_BODY, color=D.TEXT)
+        D._bullet(p, D.T_BODY)
+    return y + height
+
+
+def _bullets_h(items: list[str], w: float) -> float:
+    return sum(_desc_h(t, w - D._indent_in(D.T_BODY)) for t in items)
+
+
+# ---------------------------------------------------------------- 보조 구역: 숫자 띠 · 그래프
+
+AUX_VARIANTS = ("icon_cards", "roadmap", "hex")
+
+
+def aux_kind(slide: dict) -> str:
+    """이 장이 카드 아래에 그릴 보조 내용: "chart"(항목·계열이 든 그래프)·"facts"(숫자 띠)·""(없음). 옛 구성안에는 없다."""
+    if slide.get("variant") not in AUX_VARIANTS:
+        return ""
+    if D._chart_plan(slide) is not None:
+        return "chart"
+    return "facts" if slide.get("kind") != "kpi" and D._kpis(slide) else ""
+
+
+def without_aux(slide: dict) -> dict:
+    """보조 그래프·숫자 띠를 뺀 장 (카드만)."""
+    out = {**slide, "categories": [], "series": [], "unit": "", "note": slide.get("note") if slide.get("kind") == "kpi" else ""}
+    return out if slide.get("kind") == "kpi" else {**out, "kpis": []}
+
+
+def aux_slide(slide: dict) -> dict | None:
+    """보조 내용만 담은 그래프·핵심 수치 장. 보조 내용이 없으면 None. 출처·확인 항목은 앞 장에 남는다."""
+    kind = aux_kind(slide)
+    if not kind:
+        return None
+    base = {"title": f"{slide.get('title') or ''} (2)".strip(), "section": slide.get("section") or "", "key_message": "", "unit": slide.get("unit") or "", "note": slide.get("note") or ""}
+    if kind == "chart":
+        return {**base, "kind": "chart", "chart_type": slide.get("chart_type"), "categories": D._list(slide, "categories"), "series": D._list(slide, "series")}
+    return {**base, "kind": "kpi", "kpis": D._list(slide, "kpis")}
+
+
+def _strip(slide, facts: list[tuple[str, str]], y: float):
+    """숫자 띠: 진한 띠 하나에 값(26)과 이름(12)."""
+    D._card(slide, D.MARGIN, y, D.CONTENT_W, STRIP_H, fill=D.BRAND_DEEP, name="숫자 띠")
+    cw = D.CONTENT_W / len(facts)
+    for k, (value, label) in enumerate(facts):
+        x = D.MARGIN + k * cw
+        if k:
+            D._line(slide, x, y + 0.2, x, y + STRIP_H - 0.2, D.COVER_RULE, 0.75, name="구분선")
+        D._fit_box(slide, x + 0.35, y + 0.16, cw - 0.5, 0.48, value, (D.T_H1, D.T_H2), name="숫자 띠 값", bold=True, color=D.WHITE)
+        if label:
+            D._fit_box(slide, x + 0.35, y + 0.66, cw - 0.5, LABEL_H, label, (D.T_SMALL,), name="숫자 띠 이름", color=D.COVER_SUB)
+
+
+def _aux_facts(data: dict) -> list[tuple[str, str]]:
+    return [(f"{k['value']}{k['unit']}" if len(k["unit"]) <= 1 else f"{k['value']} {k['unit']}".strip(), k["label"]) for k in D._kpis(data)[:D.MAX_KPIS]]
+
+
+def _aux_chart(slide, data: dict, y: float, bottom: float):
+    """카드 아래 그래프: 계열이 하나면 왼쪽에 이름·단위, 오른쪽에 그래프. 둘 이상이면 단위 한 줄 아래 풀폭 그래프(범례 포함)."""
+    ctype, categories, series = D._chart_plan(data)
+    limit = D.CHART_POINTS[ctype]
+    categories, series = categories[:limit], [(n, v[:limit]) for n, v in series]
+    unit, note = D._clean(data.get("unit")).strip(), D._clean(data.get("note")).strip()
+    h = bottom - y
+    D._card(slide, D.MARGIN, y, D.CONTENT_W, h, name="그래프 카드")
+    x, w = D.MARGIN + 0.2, D.CONTENT_W - 0.4
+    caption = " · ".join(v for v in (f"단위: {unit}" if unit else "", note) if v)
+    if len(series) == 1:
+        side = 2.6
+        name = series[0][0]
+        need = (_name_h(name, side) if name else 0) + (D._text_h(caption, D.T_SMALL, side, DESC_LS) if caption else 0)
+        cy = y + max(0.1, (h - need) / 2)
+        if name:
+            cy = _name(slide, x + 0.1, cy, side, name, name="그래프 이름")
+        if caption:
+            D._fit_box(slide, x + 0.1, cy, side, D._text_h(caption, D.T_SMALL, side, DESC_LS), caption, (D.T_SMALL,), name="단위", color=D.MUTE, ls=DESC_LS)
+        if name or caption:
+            D._line(slide, x + side + 0.25, y + 0.25, x + side + 0.25, bottom - 0.25, D.GRID_GREY, 0.75)
+            x, w = x + side + 0.4, w - side - 0.4
+        D._native_chart(slide, ctype, categories, series, unit, x, y + 0.1, w, h - 0.2, compact=True)
+        return
+    cap = 0.0
+    if caption:
+        D._fit_box(slide, x + 0.1, y + 0.1, w - 0.2, LABEL_H, caption, (D.T_SMALL,), name="단위", color=D.MUTE)
+        cap = LABEL_H
+    D._native_chart(slide, ctype, categories, series, unit, x, y + 0.1 + cap, w, h - 0.2 - cap, compact=True)
+
+
+def _draw_aux(slide, data: dict, y: float, bottom: float):
+    if aux_kind(data) == "chart":
+        _aux_chart(slide, data, y, bottom)
+    else:
+        _strip(slide, _aux_facts(data), bottom - STRIP_H)
+
+
+def _card_room(slide: dict, room: float) -> float:
+    """보조 구역을 뺀, 카드가 쓸 수 있는 가장 큰 높이."""
+    kind = aux_kind(slide)
+    return room - (AUX_CHART_MIN + BLOCK_GAP if kind == "chart" else STRIP_H + BLOCK_GAP if kind == "facts" else 0.0)
+
+
+# ---------------------------------------------------------------- 가로 줄 배치 (글이 적을 때)
+
+ROW_NAME_W, ROW_GAP, ROW_ARROW_W = 3.5, 0.15, 0.35
+
+
+def _rows_need(rows: list[dict]) -> float:
+    """줄 하나에 필요한 높이 (줄마다 같은 높이를 쓴다)."""
+    desc_w = _row_widths(rows)[0]
+    extra_w = _row_widths(rows)[1]
+    return max(max(_name_h(r["name"], ROW_NAME_W - 1.2), _desc_h(r["desc"], desc_w), _extras_h(r["extras"], extra_w)) for r in rows) + 2 * 0.14
+
+
+def _row_widths(rows: list[dict]) -> tuple[float, float]:
+    """(설명 폭, 보조 칸 폭). 보조 내용이 있는 줄이 하나라도 있으면 설명 칸을 반으로 나눈다."""
+    inner = D.CONTENT_W - ROW_NAME_W - ROW_ARROW_W - 2 * 0.3
+    if not any(t for r in rows for _, t in r["extras"]):
+        return inner, 0.0
+    if not any(r["desc"] for r in rows):
+        return 0.0, inner
+    return inner * 0.48 - 0.2, inner * 0.52 - 0.2
+
+
+PILL_W, PILL_H, EXTRA_GAP = 1.15, 0.3, 0.04
+RISK_PAD_V, RISK_GAP = 0.12, 0.15  # 2×2 위험 카드: 안쪽 위아래 여백, 위아래 카드 사이
+
+
+def _extras_h(extras: list[tuple[str, str]], w: float) -> float:
+    shown = [t for _, t in extras if t]
+    return sum(max(PILL_H, _desc_h(t, w - PILL_W - 0.15)) for t in shown) + EXTRA_GAP * max(len(shown) - 1, 0) if shown else 0.0
+
+
+def _draw_extras(slide, x, y, w, extras: list[tuple[str, str]], *, tone=None):
+    """이름표(둥근 칸, 12) + 글(14) 줄들. 아래 끝 y 를 돌려준다."""
+    for i, (label, text) in enumerate([e for e in extras if e[1]]):
+        h = max(PILL_H, _desc_h(text, w - PILL_W - 0.15))
+        first = i == 0
+        pill = D._card(slide, x, y, PILL_W, PILL_H, fill=D.BRAND_PALE if first else D.BRAND, radius=PILL_H / 2, shadow=False, name="보조 이름표")
+        D._shape_text(pill, label, (D.T_SMALL,), color=D.BRAND_DEEP if first else D.WHITE, pad=0.05)
+        D._fit_box(slide, x + PILL_W + 0.15, y, w - PILL_W - 0.15, h, text, (D.T_BODY,), name="보조 글", color=D.TEXT, ls=DESC_LS)
+        y += h + EXTRA_GAP
+    return y
+
+
+def _rows_height(rows: list[dict], room: float) -> float | None:
+    """가로 줄 하나의 높이. 들어가지 않으면 None."""
+    n = len(rows)
+    limit = (room - ROW_GAP * (n - 1)) / n
+    need = _rows_need(rows)
+    return None if need > limit + 0.005 else min(limit, max(need, ROW_MAX.get(n, 1.05)))
+
+
+def _draw_rows(slide, rows: list[dict], top: float, room: float, *, names: tuple[str, str], arrow_tiles: bool = False):
+    """가로 줄: 왼쪽 이름 칸(아이콘 + 이름) → 오른쪽 칸(설명, 보조 내용). `arrow_tiles` 면 이름 칸을 진해지는 색의 화살표로 (단계)."""
+    h = _rows_height(rows, room)
+    desc_w, extra_w = _row_widths(rows)
+    n = len(rows)
+    colors = _step_colors(n) if arrow_tiles else _tones(n)
+    for i, r in enumerate(rows):
+        y = top + i * (h + ROW_GAP)
+        if arrow_tiles:
+            D._rect(slide, D.MARGIN, y, ROW_NAME_W + 0.2, h, colors[i], shape=MSO_SHAPE.PENTAGON, name="로드맵 막대").adjustments[0] = min(0.5, 0.22 / h)
+            _icon_mark(slide, D.MARGIN + 0.15, y + (h - ICON_D) / 2, ICON_D, r["icon"], i)
+        else:
+            D._card(slide, D.MARGIN, y, ROW_NAME_W, h, fill=D.BRAND_PALE, radius=D.RADIUS_SMALL, shadow=False, name="줄 이름 칸")
+            _icon_circle(slide, D.MARGIN + 0.25, y + (h - ICON_D) / 2, ICON_D, r["icon"], i, fill=colors[i])
+            D._rect(slide, D.MARGIN + ROW_NAME_W + 0.09, y + h / 2 - 0.12, 0.17, 0.24, D.BRAND_T3, shape=MSO_SHAPE.CHEVRON, name="흐름 화살표")
+        nx = D.MARGIN + (0.85 if arrow_tiles else 1.05)
+        nh = _name_h(r["name"], ROW_NAME_W - 1.2)
+        _name(slide, nx, y + (h - nh) / 2, ROW_NAME_W - 1.2, r["name"], name=names[0], color=D.WHITE if arrow_tiles else D.INK, h=nh)
+        cx = D.MARGIN + ROW_NAME_W + ROW_ARROW_W
+        D._card(slide, cx, y, D.RIGHT - cx, h, radius=D.RADIUS_SMALL, name="줄 설명 칸")
+        x = cx + 0.3
+        if r["desc"]:
+            _desc(slide, x, y + (h - _desc_h(r["desc"], desc_w)) / 2, desc_w, r["desc"], name=names[1])
+            x += desc_w + 0.2
+            if extra_w and any(t for _, t in r["extras"]):
+                D._line(slide, x, y + 0.18, x, y + h - 0.18, D.GRID_GREY, 0.75)
+                x += 0.2
+        elif desc_w:
+            x += desc_w + 0.4
+        if extra_w:
+            _draw_extras(slide, x, y + (h - _extras_h(r["extras"], extra_w)) / 2, extra_w, r["extras"])
+
+
+# ---------------------------------------------------------------- 아이콘 카드
+
+def _icon_card_rows(data: dict) -> list[dict]:
+    items = D._list(data, "bullets")
+    return [{"icon": _icon(data, i), "name": _split(b)[0], "desc": _split(b)[1], "extras": [("남는 문제", r)]}
+            for i, (b, r) in enumerate(zip(items, aligned(data, "remains", len(items))))]
+
+
+def _card_geometry(rows: list[dict]) -> dict:
+    """세로 카드의 높이 재기: 아이콘 옆 이름(좁으면 아이콘 아래 이름) → 설명 → 남는 문제 상자."""
+    n = len(rows)
+    w = (D.CONTENT_W - D.GAP_X * (n - 1)) / n
+    text_w = w - 2 * PAD
+    beside_w = text_w - ICON_D - 0.15
+    beside = all(D._est_lines(r["name"], D.T_H2, beside_w) <= 1 for r in rows)
+    name_h = max(_name_h(r["name"], beside_w if beside else text_w) for r in rows)
+    head_h = max(ICON_D, name_h) if beside else ICON_D + 0.1 + name_h
+    desc_h = max(_desc_h(r["desc"], text_w) for r in rows)
+    extra_h = max(D._text_h(r["extras"][0][1], D.T_BODY, text_w - 0.1, DESC_LS) for r in rows)
+    box_h = LABEL_H + extra_h + 0.16 if extra_h else 0.0
+    need = 2 * PAD_V + head_h + (0.1 + desc_h if desc_h else 0) + (BLOCK_GAP + box_h if box_h else 0)
+    return {"w": w, "beside": beside, "name_h": name_h, "head_h": head_h, "desc_h": desc_h, "box_h": box_h, "need": need}
+
+
+def _plan_icon_cards(data: dict, room: float):
+    """("cards", 카드 높이) 또는 ("rows", 줄 자리 높이). 어느 쪽도 안 들어가면 None."""
+    rows = _icon_card_rows(data)
+    geo = _card_geometry(rows)
+    space = _card_room(data, room)
+    chart = aux_kind(data) == "chart"
+    if geo["need"] <= space + 0.005 and (chart or geo["need"] >= space * FILL_MIN):  # 그래프는 남는 자리를 다 쓴다
+        return "cards", geo["need"] if chart else min(space, geo["need"] * STRETCH)
+    if _rows_height(rows, space) is not None:
+        return "rows", space
+    return ("cards", min(space, geo["need"] * STRETCH)) if geo["need"] <= space + 0.005 else None
+
+
+def _draw_icon_cards(slide, data, top, bottom):
+    rows = _icon_card_rows(data)
+    _marker(slide, "icon_cards", D.MARGIN, top, D.CONTENT_W, bottom - top)
+    mode, h = _plan_icon_cards(data, bottom - top) or ("cards", bottom - top)
+    if mode == "rows":
+        _draw_rows(slide, rows, top, h, names=("카드 이름", "카드 설명"))
+        if aux_kind(data):
+            _draw_aux(slide, data, top + h + BLOCK_GAP, bottom)
+        return
+    geo = _card_geometry(rows)
+    w = geo["w"]
+    slack = max(0.0, h - geo["need"])
+    pad_v = PAD_V + slack * 0.25
+    for i, r in enumerate(rows):
+        x = D.MARGIN + i * (w + D.GAP_X)
         D._card(slide, x, top, w, h, name="아이콘 카드")
-        D._rect(slide, x + 0.25, top, w - 0.5, 0.05, D.BRAND, name="카드 머리 선")
-        d = 0.8
-        cy = top + h * 0.16
-        _icon_circle(slide, x + (w - d) / 2, cy, d, _icon(data, i), i, fill=[D.BRAND, D.ACCENT, D.COMPANY_GREY, D.BRAND_DEEP, D.SERIES_MID][i % 5])
-        D._fit_box(slide, x + 0.2, cy + d + 0.25, w - 0.4, 0.42, name, (D.T_H2, D.T_BODY), name="카드 이름", bold=True)._element  # noqa: B018
-        if desc:
-            box = D._fit_box(slide, x + 0.2, cy + d + 0.72, w - 0.4, h - (cy - top) - d - 0.9, desc, (D.T_SMALL, D.T_CAPTION), name="카드 설명", color=D.MUTE, ls=1.3)
-            box.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
-        for sh in list(slide.shapes)[-3:]:
-            if sh.name == "카드 이름":
-                sh.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+        D._rect(slide, x + PAD, top, w - 2 * PAD, 0.05, _tones(4)[i % 4], name="카드 머리 선")
+        y = top + pad_v
+        _icon_circle(slide, x + PAD, y, ICON_D, r["icon"], i, fill=_tones(4)[i % 4])
+        if geo["beside"]:
+            _name(slide, x + PAD + ICON_D + 0.15, y, w - 2 * PAD - ICON_D - 0.15, r["name"], name="카드 이름", h=geo["head_h"])
+        else:
+            _name(slide, x + PAD, y + ICON_D + 0.1, w - 2 * PAD, r["name"], name="카드 이름")
+        y += geo["head_h"] + 0.1
+        if not geo["beside"]:  # 이름이 한 줄인 카드도 설명은 바로 아래에 붙인다
+            y -= geo["name_h"] - _name_h(r["name"], w - 2 * PAD)
+        _desc(slide, x + PAD, y, w - 2 * PAD, r["desc"], name="카드 설명")
+        remain = r["extras"][0][1]
+        if remain:
+            by = top + h - pad_v - geo["box_h"]
+            D._card(slide, x + PAD - 0.1, by, w - 2 * PAD + 0.2, geo["box_h"], fill=D.BRAND_PALE, radius=D.RADIUS_SMALL, shadow=False, name="보조 상자")
+            _label(slide, x + PAD + 0.05, by + 0.08, w - 2 * PAD - 0.1, r["extras"][0][0])
+            D._fit_box(slide, x + PAD + 0.05, by + 0.08 + LABEL_H, w - 2 * PAD - 0.1, _desc_h(remain, w - 2 * PAD - 0.1), remain, (D.T_BODY,), name="보조 글", color=D.INK, ls=DESC_LS)
+    if aux_kind(data):
+        _draw_aux(slide, data, top + h + BLOCK_GAP, bottom)
+
+
+# ---------------------------------------------------------------- 핵심 요약 흐름
+
+_SUMMARY_ICONS = ("search-check", "lightbulb", "trending-up")
+_FLOW_W = 0.4
+
+
+def _summary_parts(data: dict, room: float):
+    items = [_split(b) for b in D._list(data, "bullets")]
+    w = (D.CONTENT_W - 2 * _FLOW_W) / 3
+    text_w = w - 2 * 0.3
+    space = room - (STRIP_H + BLOCK_GAP if data.get("_facts") else 0.0)
+    head = 2 * PAD_V + ICON_D + BLOCK_GAP
+    text_h = max(_desc_h(t, text_w) for _, t in items)
+    points = [[D._clean(p).strip() for p in v if D._clean(p).strip()] for v in (list(data.get("_points") or []) + [[], [], []])[:3]]
+    if not all(points):  # 세 칸에 고르게 있을 때만 (한 칸만 길면 어긋나 보인다)
+        points = [[], [], []]
+    while any(points) and head + text_h + 0.12 + max(_bullets_h(p, text_w) for p in points) > space:  # 들어가는 만큼만
+        points = [p[:max(len(q) for q in points) - 1] for p in points]
+    points_h = max((_bullets_h(p, text_w) for p in points), default=0.0)
+    return items, w, space, text_h, points, head + text_h + (0.12 + points_h if points_h else 0.0)
+
+
+def _summary_rows(data: dict) -> list[dict]:
+    return [{"icon": _icon(data, i) or _SUMMARY_ICONS[i], "name": _split(b)[0], "desc": _split(b)[1], "extras": []} for i, b in enumerate(D._list(data, "bullets"))]
+
+
+def _plan_summary(data: dict, room: float):
+    _, _, space, _, _, need = _summary_parts(data, room)
+    if need <= space + 0.005 and need >= space * FILL_MIN:
+        return "cards", min(space, need * STRETCH)
+    if _rows_height(_summary_rows(data), space) is not None:
+        return "rows", space
+    return ("cards", min(space, need * STRETCH)) if need <= space + 0.005 else None
 
 
 def _draw_summary_flow(slide, data, top, bottom):
-    items = D._list(data, "bullets")
-    facts = data.get("_facts") or []
-    strip_h = 0.95 if facts else 0.0
-    card_h = (bottom - top) - (strip_h + 0.25 if facts else 0)
-    arrow_w = 0.45
-    w = (D.CONTENT_W - 2 * arrow_w) / 3
     _marker(slide, "summary_flow", D.MARGIN, top, D.CONTENT_W, bottom - top)
-    defaults = ["search-check", "lightbulb", "trending-up"]
-    for i, item in enumerate(items):
-        label, text = _split(item)
-        x = D.MARGIN + i * (w + arrow_w)
-        D._card(slide, x, top, w, card_h, name="요약 카드")
-        _icon_circle(slide, x + 0.35, top + 0.35, 0.7, _icon(data, i) or defaults[i], i, fill=[D.BRAND, D.ACCENT, D.COMPANY_GREY][i])
-        D._fit_box(slide, x + 0.35, top + 1.2, w - 0.7, 0.32, label, (D.T_SMALL,), name="요약 이름", bold=True, color=D.BRAND)
-        D._fit_box(slide, x + 0.35, top + 1.55, w - 0.7, card_h - 1.75, text, (D.T_H2, D.T_BODY, D.T_SMALL), name="요약 글", ls=1.3)
-        if i < 2:
-            D._line(slide, x + w + 0.08, top + card_h / 2, x + w + arrow_w - 0.08, top + card_h / 2, D.BRAND_T3, 1.5, arrow=True, name="흐름 화살표")
-    if facts:
-        y = top + card_h + 0.25
-        D._card(slide, D.MARGIN, y, D.CONTENT_W, strip_h, fill=D.BRAND_DEEP, name="숫자 띠")
-        cw = D.CONTENT_W / len(facts)
-        for k, (value, label) in enumerate(facts):
-            x = D.MARGIN + k * cw
-            if k:
-                D._line(slide, x, y + 0.18, x, y + strip_h - 0.18, D.COVER_RULE, 0.75, name="구분선")
-            D._fit_box(slide, x + 0.35, y + 0.1, cw - 0.5, 0.48, value, (D.T_H1, D.T_H2), name="숫자 띠 값", bold=True, color=D.WHITE)
-            if label:
-                D._fit_box(slide, x + 0.35, y + 0.6, cw - 0.5, 0.26, label, (D.T_CAPTION,), name="숫자 띠 이름", color=D.COVER_SUB)
+    items, w, space, text_h, points, need = _summary_parts(data, bottom - top)
+    mode, h = _plan_summary(data, bottom - top) or ("cards", space)
+    if mode == "rows":
+        _draw_rows(slide, _summary_rows(data), top, h, names=("요약 이름", "요약 글"))
+    else:
+        for i, (label, text) in enumerate(items):
+            x = D.MARGIN + i * (w + _FLOW_W)
+            D._card(slide, x, top, w, h, name="요약 카드")
+            D._rect(slide, x + 0.3, top, w - 0.6, 0.05, _tones(3)[i], name="카드 머리 선")
+            y = top + PAD_V
+            _icon_circle(slide, x + 0.3, y, ICON_D, _icon(data, i) or _SUMMARY_ICONS[i], i, fill=_tones(3)[i])
+            _name(slide, x + 0.3 + ICON_D + 0.15, y, w - 0.6 - ICON_D - 0.15, label, name="요약 이름", h=ICON_D)
+            y += ICON_D + BLOCK_GAP
+            _desc(slide, x + 0.3, y, w - 0.6, text, name="요약 글", color=D.INK)
+            _bullets(slide, x + 0.3, y + text_h + 0.12, w - 0.6, points[i], name="요약 항목")
+            if i < 2:
+                D._rect(slide, x + w + _FLOW_W / 2 - 0.09, top + h / 2 - 0.13, 0.18, 0.26, D.BRAND_T3, shape=MSO_SHAPE.CHEVRON, name="흐름 화살표")
+    if data.get("_facts"):
+        _strip(slide, data["_facts"], bottom - STRIP_H)
+
+
+# ---------------------------------------------------------------- 위험과 대응
+
+def _risk_rows(data: dict) -> list[dict]:
+    left, right = D._list(data, "left"), D._list(data, "right")
+    n = len(left)
+    return [{"icon": _icon(data, i), "name": D._clean(left[i]).strip(), "desc": D._clean(right[i]).strip() if i < len(right) else "", "extras": [("정할 것", d), ("정하는 방법", h)]}
+            for i, (d, h) in enumerate(zip(aligned(data, "decide", n), aligned(data, "how", n)))]
+
+
+def _risk_need(r: dict, w: float) -> float:
+    text_w = w - 0.3 - ICON_D - 0.2 - PAD
+    top = max(ICON_D, _name_h(r["name"], text_w) + (NAME_GAP + _desc_h(r["desc"], text_w) if r["desc"] else 0))
+    extra = _extras_h(r["extras"], w - 0.3 - PAD)
+    return 2 * RISK_PAD_V + top + (0.06 + extra if extra else 0)
+
+
+def _plan_risk(data: dict, room: float):
+    """보조 내용이 있는 위험 넷은 2×2 카드, 그 밖은 가로 줄. 안 들어가면 None."""
+    rows = _risk_rows(data)
+    w = (D.CONTENT_W - D.GAP_X) / 2
+    card_h = (room - RISK_GAP) / 2
+    grid_ok = max(_risk_need(r, w) for r in rows) <= card_h + 0.005
+    if len(rows) == 4 and grid_ok and any(t for r in rows for _, t in r["extras"]):
+        return "grid", card_h
+    if _rows_height(rows, room) is not None:
+        return "rows", room
+    return ("grid", card_h) if len(rows) > 2 and grid_ok else None
 
 
 def _draw_risk_cards(slide, data, top, bottom):
-    risks, answers = D._list(data, "left"), D._list(data, "right")
-    n = len(risks)
-    rows = 1 if n <= 2 else 2
-    cols = 2
-    gx, gy = D.GAP_X, 0.2
-    w = (D.CONTENT_W - gx) / cols
-    h = ((bottom - top) - gy * (rows - 1)) / rows
+    rows = _risk_rows(data)
     _marker(slide, "risk_cards", D.MARGIN, top, D.CONTENT_W, bottom - top)
-    for i, risk in enumerate(risks):
-        r, c = divmod(i, cols)
-        x, y = D.MARGIN + c * (w + gx), top + r * (h + gy)
+    mode, h = _plan_risk(data, bottom - top) or ("rows", bottom - top)
+    if mode == "rows":
+        _draw_rows(slide, rows, top, h, names=("위험 이름", "위험 대응"))
+        return
+    w = (D.CONTENT_W - D.GAP_X) / 2
+    text_w = w - 0.3 - ICON_D - 0.2 - PAD
+    for i, r in enumerate(rows):
+        x, y = D.MARGIN + (i % 2) * (w + D.GAP_X), top + (i // 2) * (h + RISK_GAP)
         D._card(slide, x, y, w, h, name="위험 카드")
-        D._rect(slide, x, y + 0.15, 0.06, h - 0.3, D.ACCENT, name="카드 머리 선")
-        d = 0.75
-        _icon_circle(slide, x + 0.4, y + (h - d) / 2, d, _icon(data, i), i, fill=[D.BRAND, D.ACCENT, D.COMPANY_GREY, D.BRAND_DEEP][i % 4])
-        tx = x + 0.4 + d + 0.3
-        D._fit_box(slide, tx, y + h / 2 - 0.5, w - (tx - x) - 0.3, 0.42, D._clean(risk), (D.T_H2, D.T_BODY), name="위험 이름", bold=True)
-        D._fit_box(slide, tx, y + h / 2 - 0.02, w - (tx - x) - 0.3, 0.6, D._clean(answers[i]) if i < len(answers) else "", (D.T_BODY, D.T_SMALL), name="위험 대응", color=D.MUTE, ls=1.25)
+        D._rect(slide, x, y + 0.15, 0.06, h - 0.3, _tones(4)[i], name="카드 머리 선")
+        slack = max(0.0, h - _risk_need(r, w))
+        ty = y + RISK_PAD_V + slack * 0.35
+        _icon_circle(slide, x + 0.3, ty, ICON_D, r["icon"], i, fill=_tones(4)[i])
+        end = _name(slide, x + 0.3 + ICON_D + 0.2, ty, text_w, r["name"], name="위험 이름")
+        end = _desc(slide, x + 0.3 + ICON_D + 0.2, end + NAME_GAP, text_w, r["desc"], name="위험 대응") if r["desc"] else end
+        _draw_extras(slide, x + 0.3, max(ty + ICON_D, end) + 0.06 + slack * 0.3, w - 0.3 - PAD, r["extras"])
 
 
 _MARK = {"✓": "check", "✔": "check", "O": "check", "o": "check", "○": "check", "✗": "x", "✕": "x", "X": "x", "x": "x"}
@@ -213,6 +606,7 @@ def _draw_comparison(slide, data, top, bottom):
     tbl_pr.set("firstRow", "0")
     tbl_pr.set("bandRow", "0")
     marks = []
+    head_pt = D.T_H2 if all(D._est_lines(c, D.T_H2, w - 0.3) <= 1 for c, w in zip(cols, widths)) else D.T_BODY
     for r in range(n_r):
         for c in range(n_c):
             cell = table.cell(r, c)
@@ -226,14 +620,12 @@ def _draw_comparison(slide, data, top, bottom):
             tf.word_wrap = True
             p = tf.paragraphs[0]
             p.alignment = PP_ALIGN.LEFT if c == 0 else PP_ALIGN.CENTER
-            from pptx.enum.text import MSO_ANCHOR
-
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             if r > 0 and c > 0 and text.strip() in _MARK:
                 marks.append((r, c, _MARK[text.strip()]))
                 continue
             color = D.WHITE if (r == 0 and ours) else (D.MUTE if r == 0 else (D.BRAND_DEEP if ours else (D.INK if c == 0 else D.TEXT)))
-            D._write(p, text, D.T_SMALL if r == 0 else D.T_BODY, bold=(r == 0) or c == 0 or ours, color=color)
+            D._write(p, text, head_pt if r == 0 else D.T_BODY, bold=(r == 0) or c == 0 or ours, color=color)
     for r, c, kind in marks:
         x = D.MARGIN + sum(widths[:c])
         y = top + head_h + (r - 1) * row_h
@@ -244,78 +636,187 @@ def _draw_comparison(slide, data, top, bottom):
             pic.name = "비교 표시"
 
 
-def _draw_roadmap(slide, data, top, bottom):
+# ---------------------------------------------------------------- 로드맵
+
+def _step_colors(n: int) -> list:
+    """단계 색: 옅은 쪽에서 진한 쪽으로 (흰 글자가 읽히는 색만)."""
+    return {3: [D.SERIES_MID, D.BRAND, D.BRAND_DEEP], 4: [D.COMPANY_GREY, D.SERIES_MID, D.BRAND, D.BRAND_DEEP],
+            5: [D.COMPANY_GREY, D.SERIES_MID, D.SERIES_MID, D.BRAND, D.BRAND_DEEP]}.get(n, [D.BRAND] * n)
+
+
+def _step_rows(data: dict) -> list[dict]:
+    return [{"icon": _icon(data, i), "name": D._clean(st.get("name")).strip(), "desc": D._clean(st.get("detail")).strip(),
+             "extras": [("하는 일", ", ".join(step_tasks(st))), ("결과물", step_output(st))]} for i, st in enumerate(_items(data))]
+
+
+def _road_geometry(data: dict) -> dict:
     steps = _items(data)
     n = len(steps)
-    tip = 0.4
-    seg = (D.CONTENT_W - tip) / n
+    gap = 0.14
+    w = (D.CONTENT_W - gap * (n - 1)) / n
+    text_w = w - 2 * 0.2
+    name_w = w - 0.62 - 0.3
+    bar_h = max(0.6, max(_name_h(st.get("name"), name_w) for st in steps) + 0.14)
+    detail_h = max(_desc_h(D._clean(st.get("detail")).strip(), text_w) for st in steps)
+    tasks_h = max(_bullets_h(step_tasks(st), text_w) for st in steps)
+    out_h = max(_desc_h(step_output(st), text_w - 0.1) for st in steps)
+    box_h = LABEL_H + out_h + 0.16 if out_h else 0.0
+    parts = [v for v in (detail_h, LABEL_H + tasks_h if tasks_h else 0.0, box_h) if v]
+    card = 2 * 0.2 + sum(parts) + BLOCK_GAP * max(len(parts) - 1, 0) if parts else 0.0
+    return {"w": w, "gap": gap, "name_w": name_w, "bar_h": bar_h, "detail_h": detail_h, "tasks_h": tasks_h, "box_h": box_h, "card": card,
+            "need": bar_h + (0.14 + card if card else 0.0)}
+
+
+def _plan_roadmap(data: dict, room: float):
+    geo = _road_geometry(data)
+    space = _card_room(data, room)
+    chart = aux_kind(data) == "chart"
+    if geo["need"] <= space + 0.005 and (chart or geo["need"] >= space * FILL_MIN):
+        return "cards", geo["need"] if chart else min(space, geo["need"] * STRETCH)
+    if _rows_height(_step_rows(data), space) is not None:
+        return "rows", space
+    return ("cards", min(space, geo["need"] * STRETCH)) if geo["need"] <= space + 0.005 else None
+
+
+def _draw_roadmap(slide, data, top, bottom):
     _marker(slide, "roadmap", D.MARGIN, top, D.CONTENT_W, bottom - top)
-    area = bottom - top
-    icon_d = 0.72
-    icon_y = top + area * 0.08
-    bar_y = icon_y + icon_d + 0.3
-    bar_h = 0.46
-    colors = [D.BRAND_T3, D.COMPANY_GREY, D.SERIES_MID, D.BRAND, D.BRAND_DEEP][-n:]
-    for i, st in enumerate(steps):
-        x = D.MARGIN + i * seg
-        _icon_circle(slide, x + (seg - icon_d) / 2, icon_y, icon_d, _icon(data, i), i, fill=D.BRAND_PALE, tone="slate")
-        last = i == n - 1
-        shp = D._rect(slide, x, bar_y, seg + (tip if last else 0), bar_h, colors[i], shape=MSO_SHAPE.PENTAGON if last else MSO_SHAPE.RECTANGLE, name="로드맵 막대")
-        tf = D._frame(shp.text_frame)
-        tf.paragraphs[0].alignment = PP_ALIGN.CENTER
-        D._write(tf.paragraphs[0], f"PHASE {i + 1}", D.T_CAPTION, bold=True, color=D.WHITE, spacing=2)
-        D._fit_box(slide, x + 0.15, bar_y + bar_h + 0.3, seg - 0.3, 0.42, st.get("name"), (D.T_H2, D.T_BODY), name="로드맵 이름", bold=True)
-        if D._clean(st.get("detail")).strip():
-            D._fit_box(slide, x + 0.15, bar_y + bar_h + 0.75, seg - 0.3, bottom - (bar_y + bar_h + 0.8), st.get("detail"), (D.T_SMALL, D.T_CAPTION), name="로드맵 설명", color=D.MUTE, ls=1.3)
+    mode, h = _plan_roadmap(data, bottom - top) or ("cards", bottom - top)
+    if mode == "rows":
+        _draw_rows(slide, _step_rows(data), top, h, names=("로드맵 이름", "로드맵 설명"), arrow_tiles=True)
+    else:
+        geo = _road_geometry(data)
+        w, colors = geo["w"], _step_colors(len(_items(data)))
+        for i, st in enumerate(_items(data)):
+            x = D.MARGIN + i * (w + geo["gap"])
+            last = i == len(colors) - 1
+            bar = D._rect(slide, x, top, w + (0 if last else 0.06), geo["bar_h"], colors[i], shape=MSO_SHAPE.PENTAGON, name="로드맵 막대")
+            bar.adjustments[0] = min(0.5, 0.18 / geo["bar_h"])
+            _icon_mark(slide, x + 0.06, top + (geo["bar_h"] - ICON_D) / 2, ICON_D, _icon(data, i), i)
+            _name(slide, x + 0.62, top + 0.05, geo["name_w"], D._clean(st.get("name")).strip(), name="로드맵 이름", color=D.WHITE, h=geo["bar_h"] - 0.1)
+            if not geo["card"]:
+                continue
+            cy, ch = top + geo["bar_h"] + 0.14, h - geo["bar_h"] - 0.14
+            slack = max(0.0, ch - geo["card"])
+            D._card(slide, x, cy, w, ch, radius=D.RADIUS_SMALL, name="로드맵 카드")
+            y = cy + 0.2 + slack * 0.2
+            tx, tw = x + 0.2, w - 0.4
+            detail = D._clean(st.get("detail")).strip()
+            if detail:
+                _desc(slide, tx, y, tw, detail, name="로드맵 설명")
+            if geo["detail_h"]:
+                y += geo["detail_h"] + BLOCK_GAP
+            if step_tasks(st):
+                _label(slide, tx, y, tw, "하는 일")
+                _bullets(slide, tx, y + LABEL_H, tw, step_tasks(st), name="로드맵 할 일")
+            if step_output(st):
+                by = cy + ch - 0.15 - slack * 0.2 - geo["box_h"]
+                D._card(slide, tx - 0.05, by, tw + 0.1, geo["box_h"], fill=D.BRAND_PALE, radius=D.RADIUS_SMALL, shadow=False, name="보조 상자")
+                _label(slide, tx + 0.05, by + 0.08, tw - 0.1, "결과물")
+                D._fit_box(slide, tx + 0.05, by + 0.08 + LABEL_H, tw - 0.1, _desc_h(step_output(st), tw - 0.1), step_output(st), (D.T_BODY,), name="보조 글", color=D.INK, ls=DESC_LS)
+    if aux_kind(data):
+        _draw_aux(slide, data, top + h + BLOCK_GAP, bottom)
+
+
+# ---------------------------------------------------------------- 육각 배지
+
+def _hex_geometry(data: dict) -> dict:
+    kpis = D._kpis(data)
+    n = len(kpis)
+    w = (D.CONTENT_W - D.GAP_X * (n - 1)) / n
+    text_w = w - 2 * 0.2
+    pt = next((p for p in D.KPI_SIZES if all((D.value_em(k["value"]) * p + (D.value_em(k["unit"]) + 0.3 if k["unit"] else 0) * D.T_H2) / 72 <= text_w for k in kpis)), D.KPI_SIZES[-1])
+    label_w = text_w - (0.6 if aux_kind(data) else 0)
+    return {"w": w, "text_w": text_w, "pt": pt, "value_h": D._line_h(pt, 1.0), "label_w": label_w,
+            "label_h": max(0.52 if aux_kind(data) else 0.0, *(_name_h(k["label"], label_w) for k in kpis)), "note_h": max(_desc_h(k["note"], text_w) for k in kpis),
+            "fits": all((D.value_em(k["value"]) * pt + (D.value_em(k["unit"]) + 0.3 if k["unit"] else 0) * D.T_H2) / 72 <= text_w for k in kpis)}
+
+
+HEX_D = 1.2
+
+
+def _plan_hex(data: dict, room: float):
+    """("tall", 카드 높이): 배지가 위에 크게, ("compact", 카드 높이): 보조 그래프가 있을 때 낮은 카드. 값이 폭을 넘거나 안 들어가면 None."""
+    if len(D._kpis(data)) != len(_items(data)):  # 값이 빈 항목이 있으면 자리(아이콘)가 밀린다
+        return None
+    geo = _hex_geometry(data)
+    if not geo["fits"]:
+        return None
+    text = geo["value_h"] + geo["label_h"] + (NAME_GAP + geo["note_h"] if geo["note_h"] else 0)
+    space = _card_room(data, room)
+    if aux_kind(data):
+        need = 2 * 0.16 + text
+        return ("compact", need) if need <= space + 0.005 else None
+    need = 2 * PAD_V + HEX_D + 0.12 + text
+    return ("tall", min(space, need * STRETCH)) if need <= space + 0.005 else None
+
+
+def _hexagon(slide, cx: float, cy: float, d: float, fill, icon: str, index: int):
+    hh, hw = d, d * 0.885
+    shp = slide.shapes.add_shape(MSO_SHAPE.HEXAGON, Inches(cx - hh / 2), Inches(cy - hw / 2), Inches(hh), Inches(hw))
+    shp.rotation = 90
+    shp.name = "육각 배지"
+    D._plain(shp)
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = fill
+    shp.line.fill.background()
+    _icon_mark(slide, cx - d * 0.4, cy - d * 0.4, d * 0.8, icon, index)
 
 
 def _draw_hex(slide, data, top, bottom):
-    kpis = _items(data)
-    n = len(kpis)
-    w = D.CONTENT_W / n
+    kpis = D._kpis(data)
     _marker(slide, "hex", D.MARGIN, top, D.CONTENT_W, bottom - top)
-    area = bottom - top
-    hw, hh = 1.15, 1.3
-    hy = top + area * 0.06
-    fills = [D.BRAND, D.ACCENT, D.COMPANY_GREY, D.BRAND_DEEP]
+    mode, h = _plan_hex(data, bottom - top) or ("tall", bottom - top)
+    geo = _hex_geometry(data)
+    w, text_w = geo["w"], geo["text_w"]
     for i, k in enumerate(kpis):
-        cx = D.MARGIN + i * w + w / 2
-        shp = slide.shapes.add_shape(MSO_SHAPE.HEXAGON, Inches(cx - hh / 2), Inches(hy + (hh - hw) / 2), Inches(hh), Inches(hw))
-        shp.rotation = 90
-        shp.name = "육각 배지"
-        D._plain(shp)
-        shp.fill.solid()
-        shp.fill.fore_color.rgb = fills[i % 4]
-        s = 0.5
-        path = deck_icons.icon_path(deck_icons.clean_icon(_icon(data, i)), "white")
-        if path is not None:
-            pic = slide.shapes.add_picture(str(path), Inches(cx - s / 2), Inches(hy + (hh - s) / 2), Inches(s), Inches(s))
-            pic.name = "아이콘"
-        else:
-            box = D._textbox(slide, cx - 0.4, hy + hh / 2 - 0.3, 0.8, 0.6, name="아이콘 번호")
-            tf = D._frame(box.text_frame)
-            tf.paragraphs[0].alignment = PP_ALIGN.CENTER
-            D._write(tf.paragraphs[0], str(i + 1), D.T_H2, bold=True, color=D.WHITE)
-        vy = hy + hh + 0.25
-        box = D._textbox(slide, cx - w / 2 + 0.15, vy, w - 0.3, 0.72, name="배지 값")  # T_DISPLAY 한 줄 높이
+        x = D.MARGIN + i * (w + D.GAP_X)
+        D._card(slide, x, top, w, h, name="배지 카드")
+        tall = mode == "tall"
+        align = PP_ALIGN.CENTER if tall else PP_ALIGN.LEFT
+        text = geo["value_h"] + geo["label_h"] + (NAME_GAP + geo["note_h"] if geo["note_h"] else 0)
+        y = top + (h - text - (HEX_D + 0.12 if tall else 0)) / 2
+        if tall:
+            _hexagon(slide, x + w / 2, y + HEX_D / 2, HEX_D, _tones(4)[i], _icon(data, i), i)
+            y += HEX_D + 0.12
+        box = D._textbox(slide, x + 0.2, y, text_w, geo["value_h"], name="배지 값")
         p = box.text_frame.paragraphs[0]
-        p.alignment = PP_ALIGN.CENTER
-        D._write(p, D._clean(k.get("value")), D.T_DISPLAY if len(D._clean(k.get("value"))) <= 5 else D.T_H1, bold=True, color=D.BRAND_DEEP)
-        unit = D._clean(k.get("unit")).strip()
-        if unit:
-            D._write(p, " " + unit, D.T_H2, bold=True, color=D.BRAND_DEEP)
-        lb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 0.78, w - 0.3, 0.36, k.get("label"), (D.T_H2, D.T_BODY), name="배지 이름", bold=True)
-        lb.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
-        if D._clean(k.get("note")).strip():
-            nb = D._fit_box(slide, cx - w / 2 + 0.15, vy + 1.16, w - 0.3, max(0.3, bottom - (vy + 1.2)), k.get("note"), (D.T_SMALL, D.T_CAPTION), name="배지 설명", color=D.MUTE)
-            nb.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+        p.alignment = align
+        D._write(p, k["value"], geo["pt"], bold=True, color=D.BRAND_DEEP)
+        if k["unit"]:
+            D._write(p, " " + k["unit"], D.T_H2, bold=True, color=D.BRAND_DEEP)
+        y += geo["value_h"]
+        lx = x + 0.2
+        if not tall:
+            _hexagon(slide, x + 0.2 + 0.24, y + geo["label_h"] / 2, 0.48, _tones(4)[i], _icon(data, i), i)
+            lx += 0.6
+        end = _name(slide, lx, y, geo["label_w"], k["label"], name="배지 이름", align=align, h=geo["label_h"] if not tall else None)
+        _desc(slide, x + 0.2, end + NAME_GAP, text_w, k["note"], name="배지 설명", align=align)
+    if aux_kind(data):
+        _draw_aux(slide, data, top + h + BLOCK_GAP, bottom)
+
+
+# ---------------------------------------------------------------- 해결 링
+
+def _ring_geometry(data: dict, room: float) -> dict:
+    d = min(room - 0.1, 3.5)
+    card_w = (D.CONTENT_W - d) / 2 - 0.3
+    text_w = card_w - 0.25 - ICON_D - 0.2 - 0.2
+    need = max(_name_h(n.get("label"), text_w) + (NAME_GAP + _desc_h(D._clean(n.get("detail")).strip(), text_w) if D._clean(n.get("detail")).strip() else 0) for n in _items(data)) + 2 * 0.18
+    return {"d": d, "card_w": card_w, "text_w": text_w, "need": need}
+
+
+def _plan_ring(data: dict, room: float):
+    geo = _ring_geometry(data, room)
+    return ("ring", max(geo["need"], 1.1)) if geo["need"] <= room / 2 - 0.08 else None
 
 
 def _draw_ring(slide, data, top, bottom):
     nodes = _items(data)
     _marker(slide, "ring", D.MARGIN, top, D.CONTENT_W, bottom - top)
     area = bottom - top
-    d = min(area - 0.1, 3.4)
+    geo = _ring_geometry(data, area)
+    d, card_w, text_w = geo["d"], geo["card_w"], geo["text_w"]
+    card_h = (_plan_ring(data, area) or ("ring", area / 2 - 0.1))[1]
     cx, cy = D.SLIDE_W / 2, top + area / 2
     fills = [D.BRAND, D.ACCENT, D.COMPANY_GREY, D.BRAND_DEEP]
     for i in range(4):  # 4등분 링 (위 오른쪽부터 시계 방향)
@@ -329,21 +830,23 @@ def _draw_ring(slide, data, top, bottom):
         arc.adjustments[1] = ((start + 87) % 360) * 0.6
         arc.adjustments[2] = 0.22
     hole = d * 0.56
-    D._rect(slide, cx - hole / 2, cy - hole / 2, hole, hole, D.WHITE, shape=D.MSO_SHAPE.OVAL, name="링 가운데")
-    D._fit_box(slide, cx - hole / 2 + 0.1, cy - 0.3, hole - 0.2, 0.6, data.get("center"), (D.T_H2, D.T_BODY), name="링 이름", bold=True).text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
-    card_w = (D.CONTENT_W - d) / 2 - 0.5
-    card_h = min(1.15, area / 2 - 0.15)
-    spots = [(D.RIGHT - card_w, top), (D.RIGHT - card_w, bottom - card_h), (D.MARGIN, bottom - card_h), (D.MARGIN, top)]  # 링 조각 순서(오른쪽 위→오른쪽 아래→왼쪽 아래→왼쪽 위)
+    D._rect(slide, cx - hole / 2, cy - hole / 2, hole, hole, D.WHITE, shape=MSO_SHAPE.OVAL, name="링 가운데")
+    D._fit_box(slide, cx - hole / 2 + 0.2, cy - 0.5, hole - 0.4, 1.0, data.get("center"), (D.T_H2, D.T_BODY), name="링 이름", bold=True, align=PP_ALIGN.CENTER, wrap=True)
+    up = max(top, cy - area / 4 - card_h / 2)      # 위아래 카드는 링의 위·아래 조각 높이에 맞춘다
+    down = min(bottom - card_h, cy + area / 4 - card_h / 2)
+    spots = [(D.RIGHT - card_w, up), (D.RIGHT - card_w, down), (D.MARGIN, down), (D.MARGIN, up)]  # 링 조각 순서(오른쪽 위→오른쪽 아래→왼쪽 아래→왼쪽 위)
     for i, node in enumerate(nodes):
         x, y = spots[i]
+        detail = D._clean(node.get("detail")).strip()
         D._card(slide, x, y, card_w, card_h, name="링 칸")
-        dd = 0.62
-        _icon_circle(slide, x + 0.3, y + (card_h - dd) / 2, dd, _icon(data, i), i, fill=fills[i])
-        tx = x + 0.3 + dd + 0.25
-        D._fit_box(slide, tx, y + card_h / 2 - 0.42, card_w - (tx - x) - 0.2, 0.38, node.get("label"), (D.T_H2, D.T_BODY), name="링 칸 이름", bold=True)
-        if D._clean(node.get("detail")).strip():
-            D._fit_box(slide, tx, y + card_h / 2 - 0.02, card_w - (tx - x) - 0.2, 0.42, node.get("detail"), (D.T_SMALL, D.T_CAPTION), name="링 칸 설명", color=D.MUTE)
+        _icon_circle(slide, x + 0.25, y + (card_h - ICON_D) / 2, ICON_D, _icon(data, i), i, fill=fills[i])
+        tx = x + 0.25 + ICON_D + 0.2
+        text = _name_h(node.get("label"), text_w) + (NAME_GAP + _desc_h(detail, text_w) if detail else 0)
+        end = _name(slide, tx, y + (card_h - text) / 2, text_w, node.get("label"), name="링 칸 이름")
+        _desc(slide, tx, end + NAME_GAP, text_w, detail, name="링 칸 설명")
 
+
+_PLAN = {"icon_cards": _plan_icon_cards, "summary_flow": _plan_summary, "risk_cards": _plan_risk, "roadmap": _plan_roadmap, "hex": _plan_hex, "ring": _plan_ring}
 
 _DRAW = {"icon_cards": _draw_icon_cards, "summary_flow": _draw_summary_flow, "risk_cards": _draw_risk_cards, "comparison": _draw_comparison,
          "roadmap": _draw_roadmap, "hex": _draw_hex, "ring": _draw_ring}

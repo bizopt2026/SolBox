@@ -91,8 +91,8 @@ def test_tokens_match_design_system():
     assert [str(c) for c in (deck.BRAND, deck.BRAND_DEEP, deck.ACCENT, deck.INK, deck.TEXT, deck.MUTE, deck.CAPTION, deck.SOURCE, deck.SURFACE2)] == [
         "4A6580", "2E4359", "6FA3B3", "1E2B38", "34404D", "66717D", "8A949E", "66717D", "EEF3F6"]
     assert (deck.SLIDE_W, deck.SLIDE_H, deck.MARGIN, deck.CONTENT_W) == (13.333, 7.5, 0.422, 12.49)
-    assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.306, 0.851, 1.472, 2.20, 6.05, 6.20, 0.50, 6.85)
-    assert deck.BODY_Y_TIGHT == 1.75  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (2026-11-26)
+    assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.306, 0.80, 1.38, 1.98, 6.05, 6.20, 0.54, 6.85)
+    assert deck.BODY_Y_TIGHT == 1.65  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (2026-11-26)
     assert {str(deck.PAGE_BG)} <= deck_gates.PALETTE and {str(c) for c in (deck.GRID_GREY, deck.HAIRLINE, deck.BRAND_T3, deck.BRAND_PALE)} <= deck_gates.PALETTE
 
 
@@ -109,7 +109,7 @@ def test_header_band_and_page_number(tmp_path):
     assert by["챕터"].text_frame.text == "02 · 전력비 절감 제안"
     assert by["대제목"].text_frame.text == "전력비를 연 12% 줄입니다"  # 제목은 마침표로 끝내지 않는다 (베타 AG, 사용자 결정 2026-11-24)
     assert next(sh for sh in s3.shapes if sh.name == "대제목").text_frame.text == "끝이 물음표인가?"
-    for name, (x, y, w, h) in {"챕터": (0.422, 0.306, 8.0, 0.3), "대제목": (0.422, 0.851, 12.262, 0.55), "결론 띠": (0.422, 6.20, 12.49, 0.50),
+    for name, (x, y, w, h) in {"챕터": (0.422, 0.306, 8.0, 0.3), "대제목": (0.422, 0.80, 12.262, 0.55), "결론 띠": (0.422, 6.20, 12.49, 0.54),
                                "쪽 번호": (12.45, 6.85, 0.5, 0.3)}.items():
         sh = by[name]
         got = (sh.left / EMU, sh.top / EMU, sh.width / EMU, sh.height / EMU)
@@ -123,17 +123,21 @@ def test_header_band_and_page_number(tmp_path):
     for i, slide in enumerate((s2, s3), start=2):
         fields = slide._element.findall(f".//{A}fld")
         assert len(fields) == 1 and fields[0].get("type") == "slidenum" and fields[0].find(f"{A}t").text == str(i)
-        assert fields[0].find(f"{A}rPr").get("sz") == "800"
+        assert fields[0].find(f"{A}rPr").get("sz") == "1200"
     assert not any(sh.name == "결론 띠" for sh in s3.shapes)
-    assert [f["gate"] for f in stats["quality"] if f["slide"] == 3] == ["#13 SO WHAT 띠"]
-    assert not [f for f in stats["quality"] if f["slide"] == 2]
+    few = {"글이 적은 장", "빈 카드"}  # 한두 글자짜리 시험 글이라 늘 나온다 (글이 넉넉한 덱은 test_proposal_quality 가 본다)
+    assert [f["gate"] for f in stats["quality"] if f["slide"] == 3 and f["gate"] not in few] == ["#13 SO WHAT 띠"]
+    assert not [f for f in stats["quality"] if f["slide"] == 2 and f["gate"] not in few]
     # 카드는 선 없이 그림자만, 모든 글상자는 세로 가운데
     card = next(sh for sh in s2.shapes if sh.name == "카드")
     sp_pr = card._element.spPr
     assert sp_pr.find(f"{A}ln/{A}noFill") is not None and sp_pr.find(f"{A}effectLst/{A}outerShdw/{A}srgbClr/{A}alpha").get("val") == "5000"
     for slide in prs.slides:
         for body_pr in slide._element.iter(f"{A}bodyPr"):
-            assert body_pr.get("anchor") == "ctr" and body_pr.get("tIns") == body_pr.get("bIns")
+            assert body_pr.get("tIns") == body_pr.get("bIns")
+        for sh in slide.shapes:  # 이름 바로 아래에 붙는 설명만 위쪽 정렬
+            if sh.has_text_frame and sh.text_frame.text.strip() and sh.name not in deck.TOP_TEXT:
+                assert sh._element.find(f".//{A}bodyPr").get("anchor") == "ctr", sh.name
 
 
 def test_long_headline_and_key_message_stay_in_their_bands(tmp_path):
@@ -142,8 +146,8 @@ def test_long_headline_and_key_message_stay_in_their_bands(tmp_path):
     prs, stats, _ = _build(tmp_path, {"title": "t", "slides": [{"kind": "bullets", "title": title, "key_message": message, "bullets": ["가", "나"]}]})
     by = {sh.name: sh for sh in prs.slides[0].shapes}
     head, band = by["대제목"], by["결론 띠"]
-    assert (head.top + head.height) / EMU <= 2.20 - 0.2
-    assert abs((band.top + band.height) / EMU - 6.70) < 0.001 and band.height / EMU > 0.50  # 띠는 위로 자란다
+    assert (head.top + head.height) / EMU <= deck.BODY_Y
+    assert abs((band.top + band.height) / EMU - 6.74) < 0.001 and band.height / EMU > 0.54  # 띠는 위로 자란다
     assert all(_box(sh)[3] <= band.top / EMU - 0.15 + TOL for sh in prs.slides[0].shapes if sh.name == "카드")
     gates = {f["gate"] for f in stats["quality"]}
     assert "헤드라인 30자" in gates and not _layout_gates(stats["quality"])
@@ -222,9 +226,9 @@ def test_pagination_by_height_keeps_every_item(tmp_path):
     prs, stats, _ = _build(tmp_path, {"title": "t", "slides": cases})
     assert not _layout_gates(stats["quality"])
     # 짧은 글은 개수 한도 그대로: 글머리 10, 2단 한쪽 8, 단계 6, 표 8행
-    assert [len(p["bullets"]) for p in paginate({"kind": "bullets", "bullets": [f"b{i}" for i in range(23)]})] == [8, 8, 7]  # 베타 AL: 14pt 로 세어 한 장 8개
+    assert [len(p["bullets"]) for p in paginate({"kind": "bullets", "bullets": [f"b{i}" for i in range(23)]})] == [9, 9, 5]  # 14pt 로 세어 한 장 9개 (본문이 위로 넓어졌다, 2026-12-30)
     assert [len(p["steps"]) for p in paginate({"kind": "steps", "steps": [{"name": f"s{i}", "detail": "d"} for i in range(8)]})] == [6, 2]
-    assert [len(p["left"]) for p in paginate({"kind": "two_column", "left": [f"l{i}" for i in range(9)], "right": ["r"]})] == [7, 2]  # 베타 AL: 14pt 로 세어 한쪽 7개
+    assert [len(p["left"]) for p in paginate({"kind": "two_column", "left": [f"l{i}" for i in range(9)], "right": ["r"]})] == [8, 1]  # 14pt 로 세어 한쪽 8개
 
 
 def test_layout_by_bullet_count(tmp_path):
@@ -352,9 +356,9 @@ def test_gates_report_a_bad_outline_without_blocking(tmp_path):
     assert deck_gates.counts(stats["quality"])["total"] == len(stats["quality"]) and deck_gates.counts(None) == {"total": 0, "errors": 0, "warns": 0}
     good, good_stats, _ = _build(tmp_path, {"title": "좋은 예", "slides": [
         {"kind": "cover", "title": "좋은 예"},
-        {"kind": "bullets", "title": "전력비를 줄입니다", "key_message": "설비 교체 없이 전력비를 줄입니다.", "bullets": ["운전 최적화", "고장 예방"], "sources": [], "needs_check": []},
+        {"kind": "bullets", "title": "전력비를 줄입니다", "key_message": "설비 교체 없이 전력비를 줄입니다.", "bullets": ["운전 최적화: 설비별 전력을 보고 켜고 끄는 시간을 조정합니다", "고장 예방: 평소와 다른 전력 흐름을 찾아 먼저 알려 드립니다", "보고 자동화: 월간 보고서를 설비별 사용량으로 바로 만듭니다"], "variant": "icon_cards", "sources": [], "needs_check": []},
         # 베타 AG: 본문 장의 절반 이상이 시각 자료 장이어야 "시각 자료 비율" 경고가 없다
-        {"kind": "steps", "title": "두 단계로 도입합니다", "key_message": "별관에서 먼저 확인합니다.", "steps": [{"name": "시범", "detail": "별관"}, {"name": "확대", "detail": "본관"}]},
+        {"kind": "steps", "title": "두 단계로 도입합니다", "key_message": "별관에서 먼저 확인합니다.", "variant": "roadmap", "steps": [{"name": "시범", "detail": "별관에 계측기를 달고 석 달 동안 전력 사용을 견줍니다"}, {"name": "확대", "detail": "별관에서 확인한 방법으로 본관 설비까지 넓힙니다"}, {"name": "운영", "detail": "매달 결과를 함께 보고 기준을 다듬습니다"}]},
         {"kind": "closing", "title": "감사합니다"}]}, name="good.pptx")
     assert good_stats["quality"] == []
 
@@ -382,7 +386,7 @@ def test_gates_catch_design_violations_in_a_hand_made_deck(tmp_path):
     shape.fill.solid()
     shape.fill.fore_color.rgb = RGBColor(0x3B, 0x5B, 0xA9)
     gates = {f["gate"] for f in deck_gates.check_presentation(prs)}
-    assert gates >= {"#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5c-2 윤곽선 없는 텍스트 런", "최소 글자 8pt", "#8f 강조색 글자", "#14 팔레트 밖 파란 계열",
+    assert gates >= {"#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5c-2 윤곽선 없는 텍스트 런", "최소 글자 12pt", "#8f 강조색 글자", "#14 팔레트 밖 파란 계열",
                      "슬라이드 밖 도형", "본문 최대 y 6.05", "#28-b 세로 가운데 아님", "#4 자동 슬라이드번호"}
     prs.slide_width = Inches(10)
     assert "슬라이드 크기" in {f["gate"] for f in deck_gates.check_presentation(prs)}
@@ -421,7 +425,7 @@ def test_customer_deck_has_no_notes_or_internal_paths_and_internal_keeps_notes(t
     assert "02  근거\nsolutions/1/card.md 참고" in body and "절감률 수치" not in body  # 번호 카드: 번호·굵은 머리말 한 줄, 설명 아래 줄 (2026-11-26)
     source = next(sh for sh in internal.slides[1].shapes if sh.name == "출처")
     assert source.text_frame.text == "Source: AI 공조 최적제어"  # 이름을 아는 출처만 슬라이드에, 경로는 노트에만
-    assert abs(source.left / EMU - 0.535) < 0.001 and abs(source.top / EMU - 6.85) < 0.001
+    assert abs(source.left / EMU - 0.422) < 0.001 and abs(source.top / EMU - 6.85) < 0.001
     assert not [sh for sh in internal.slides[2].shapes if sh.name == "출처"] and not internal.slides[3].has_notes_slide
     assert "kim@example.com" in _texts(internal.slides[3])
     # 고객용 챕터 라벨에도 내부 경로가 든 제목은 쓰지 않는다

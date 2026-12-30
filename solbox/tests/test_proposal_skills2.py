@@ -188,7 +188,7 @@ def test_cover_layout(tmp_path):
     cover = prs.slides[0]
     assert len(_named(cover, "로고")) == 1 and len(_named(cover, "표지 그림")) == 1
     assert _text(cover, "고객 줄") == "한빛시청 귀중 · 공공청사 에너지 효율화"
-    assert _text(cover, "표지 제목") == "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감"
+    assert _text(cover, "표지 제목").replace("\v", " ") == "공공청사 2곳 BEMS 실증으로 시작하는 전력비 절감"
     assert _text(cover, "표지 요약") == "예산 편성 전에 효과를 확인해요"
     assert [sh.text_frame.text for sh in _named(cover, "세 마디 값")] == ["2곳", "2주", "6월 전"]
     assert [sh.text_frame.text for sh in _named(cover, "세 마디 이름")] == ["실증 청사", "설치 기간", "결과 보고"]
@@ -206,7 +206,7 @@ def test_cover_long_texts_fit(tmp_path):
     o = _cover_outline(title="가" * 80, subtitle="나" * 120)
     prs, _ = _build(tmp_path, o, customer_line="다" * 40 + " 귀중")
     cover = prs.slides[0]
-    for name, pt_min in (("표지 제목", deck.T_H1), ("표지 요약", deck.T_SMALL), ("고객 줄", deck.T_CAPTION)):
+    for name, pt_min in (("표지 제목", deck.T_H1), ("표지 요약", deck.T_SMALL), ("고객 줄", deck.T_SMALL)):
         sh = _named(cover, name)[0]
         size = sh.text_frame.paragraphs[0].runs[0].font.size.pt
         fit = sh.text_frame._txBody.find(f"{_A}bodyPr/{_A}normAutofit")
