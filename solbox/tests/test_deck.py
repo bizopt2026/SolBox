@@ -69,7 +69,7 @@ def test_bullets_overflow_splits(tmp_path):
          {"kind": "bullets", "title": "목록", "key_message": "핵심", "bullets": [f"항목 {i}" for i in range(15)], "needs_check": ["확인"]}]}
     build_deck(o, tmp_path / "b.pptx"); prs = Presentation(tmp_path / "b.pptx")
     assert len(prs.slides) == 3
-    assert "항목 8" in texts(prs.slides[1]) and "항목 9" in texts(prs.slides[2]) and "목록 (2)" in texts(prs.slides[2])  # 베타 AL: 14pt 로 세어 한 장 9개
+    assert "항목 9" in texts(prs.slides[1]) and "항목 10" in texts(prs.slides[2]) and "목록 (2)" in texts(prs.slides[2])  # 결론 띠가 없는 장은 띠 자리까지 써서 한 장 10개 (2026-12-30)
     assert "핵심" in texts(prs.slides[1]) and "핵심" not in texts(prs.slides[2])
     assert "확인" in notes(prs.slides[1]) and not prs.slides[2].has_notes_slide
 
@@ -228,8 +228,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
     short = "짧은 핵심 메시지입니다"
     long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다 " * 2
     slides = []
-    for kind, extra in (("bullets", {"bullets": ["본문항목"]}), ("two_column", {"left_title": "L", "left": ["본문항목"], "right_title": "R", "right": ["x"]}),
-                        ("table", {"columns": ["a", "b"], "rows": [["본문항목", "y"]]}), ("steps", {"steps": [{"name": "본문항목", "detail": "d"}]})):
+    for kind, extra in (("two_column", {"left_title": "L", "left": ["본문항목"], "right_title": "R", "right": ["x"]}), ("table", {"columns": ["a", "b"], "rows": [["본문항목", "y"]]})):  # 결론 띠를 두는 장
         slides += [{"kind": kind, "title": "t", "key_message": short, **extra}, {"kind": kind, "title": "t", "key_message": long, **extra}]
     build_deck({"title": "t", "slides": slides}, tmp_path / "m.pptx")
     prs = Presentation(tmp_path / "m.pptx")
@@ -239,7 +238,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
 
     def band(slide):
         return next(sh for sh in slide.shapes if sh.name == "결론 띠")
-    for i in range(0, 8, 2):
+    for i in range(0, 4, 2):
         a, b = prs.slides[i], prs.slides[i + 1]
         assert abs(band(a).top - Inches(6.2)) <= 10 and abs(band(a).height - Inches(0.54)) <= 10
         assert band(b).top < band(a).top and abs(band(b).top + band(b).height - band(a).top - band(a).height) <= 10, slides[i]["kind"]
@@ -248,7 +247,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
         assert max(c.top + c.height for c in cards(b)) <= band(b).top - Inches(0.15) + 10
         for slide in (a, b):
             tops = [c.top for c in cards(slide)]
-            assert min(tops) >= Inches(1.65) - 10 and (abs(min(tops) - Inches(1.65)) <= 10 or slides[i]["kind"] == "steps")  # 부제 없는 한 줄 제목: 본문이 1.65 로 올라온다
+            assert min(tops) >= Inches(1.65) - 10 and (abs(min(tops) - Inches(1.65)) <= 10)  # 부제 없는 한 줄 제목: 본문이 1.65 로 올라온다
 
 
 def test_two_column_boxes_have_equal_height(tmp_path):
@@ -263,7 +262,7 @@ def test_two_column_boxes_have_equal_height(tmp_path):
 
 
 def test_table_stays_in_body_with_long_key_message(tmp_path):
-    from app.deck import BODY_BOTTOM, TABLE_H as BODY_H, _table_row_heights  # 베타 AF: 표 높이 한도는 카드 안쪽(TABLE_H), 가장 작은 글자 9pt
+    from app.deck import BODY_BOTTOM, BODY_BOTTOM_FREE, TABLE_H as BODY_H, _table_row_heights  # 베타 AF: 표 높이 한도는 카드 안쪽(TABLE_H), 가장 작은 글자 9pt
     long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다"
     rows, n = [], 0
     while True:  # 핵심 메시지 없이는 9pt 로 꼭 들어가는 가장 큰 표
@@ -277,4 +276,4 @@ def test_table_stays_in_body_with_long_key_message(tmp_path):
         prs = Presentation(tmp_path / "k.pptx")
         for slide in prs.slides:
             for t in [sh for sh in slide.shapes if getattr(sh, "has_table", False) and sh.has_table]:
-                assert (t.top + sum(r.height for r in t.table.rows)) <= Inches(BODY_BOTTOM) + 10
+                assert (t.top + sum(r.height for r in t.table.rows)) <= Inches(BODY_BOTTOM if any(sh.name == "결론 띠" for sh in slide.shapes) else BODY_BOTTOM_FREE) + 10

@@ -290,7 +290,7 @@ def test_kpi_slide(tmp_path):
     first = boxes[0].text_frame.paragraphs[0].runs
     assert first[0].text == "10" and first[0].font.size.pt >= 40 and str(first[0].font.color.rgb) == "2E4359" and first[0].font.name == "나눔스퀘어_ac Bold"
     assert first[1].text.strip() == "분" and first[1].font.size.pt < first[0].font.size.pt
-    assert "이름 1" in _texts(slide) and "설명" in _texts(slide) and any(sh.name == "결론 띠" for sh in slide.shapes)
+    assert "이름 1" in _texts(slide) and "설명" in _texts(slide) and not any(sh.name == "결론 띠" for sh in slide.shapes)  # 숫자 장에는 결론 띠를 두지 않는다
     assert _layout(stats["quality"]) == []
     assert [len(p["kpis"]) for p in paginate(_kpi(6))] == [4, 2]
 
@@ -365,7 +365,7 @@ def test_diagram_types_draw_their_shapes(tmp_path, dtype):
     assert names.count(DIAGRAM_SHAPES[dtype]) == {"layers": n, "hub": 1, "timeline": n, "matrix": 4, "cycle": n}[dtype]
     for i in range(n):
         assert f"항목 {i + 1}" in text
-    assert "설명 글" in text and "덧붙이는 말" in text and "결론 띠" in names and "대제목" in names
+    assert "설명 글" in text and "덧붙이는 말" in text and ("결론 띠" in names) == (dtype == "matrix") and "대제목" in names
     if dtype in ("hub", "cycle"):
         assert "가운데 이름" in text
     if dtype == "matrix":
@@ -452,7 +452,7 @@ def test_random_sizes_stay_inside_the_slide(tmp_path):
     assert bad == [], bad[:5]
     for slide in list(prs.slides)[1:]:
         band = next((sh for sh in slide.shapes if sh.name == "결론 띠"), None)
-        limit = min(deck.BODY_BOTTOM, band.top / EMU - deck.BAND_GAP) if band is not None else deck.BODY_BOTTOM
+        limit = min(deck.BODY_BOTTOM, band.top / EMU - deck.BAND_GAP) if band is not None else deck.BODY_BOTTOM_FREE
         for sh in slide.shapes:
             x0, y0, x1, y1 = sh.left / EMU, sh.top / EMU, (sh.left + sh.width) / EMU, (sh.top + sh.height) / EMU
             assert -0.011 <= x0 and x1 <= deck.SLIDE_W + 0.011 and -0.011 <= y0 and y1 <= deck.SLIDE_H + 0.011, (sh.name, x0, y0, x1, y1)

@@ -33,7 +33,7 @@ def test_export_carries_rules_and_content():
         assert f" {size}" in t  # 글자 크기 체계를 그대로 알린다
     assert f"#{deck.BRAND}" in t and deck.FONT in t
     assert "- 제안 대상: OO제조" in t and "- 제안일: 2026. 11. 26." in t and "- 장 수: 8장" in t
-    assert "### 2. 과제가 큽니다\n- 종류: 글머리\n- 결론: 관리가 필요합니다.\n- 내용:\n  - 사용량: 실시간으로 못 봅니다" in t
+    assert "### 2. 과제가 큽니다\n- 종류: 글머리\n- 부제: 관리가 필요합니다\n- 내용:\n  - 사용량: 실시간으로 못 봅니다" in t
     assert "| 구분 | A｜B |" in t and "| 비용 | 없음 |" in t  # 표 칸의 | 는 바꿔 쓴다
     assert "**12%** 절감 (첫해)" in t
     assert "- 그래프: 가로 막대, 단위 백만원" in t and "| 1월 | 1,200 |" in t and "| 2월 | 1,100.5 |" in t

@@ -29,7 +29,8 @@
   {% endfor %}
   <div class="fld wide" data-kinds="bullets two_column steps kpi diagram"><label for="s{{ i }}-icons">아이콘 (항목 순서대로 한 줄에 하나, 비우면 번호)</label><textarea id="s{{ i }}-icons" name="icons" rows="2">{{ f.icons }}</textarea>
     <p class="help">아이콘 카드·위험 카드·로드맵·육각 배지·해결 링 모양에서 써요. 이름은 영문(예: <code>zap</code>, <code>truck</code>, <code>shield-check</code>).</p></div>
-  <div class="fld wide"><label for="s{{ i }}-km">핵심 메시지</label><input id="s{{ i }}-km" type="text" name="key_message" value="{{ f.key_message }}"></div>
+  <div class="fld wide"><label for="s{{ i }}-km">핵심 메시지</label><input id="s{{ i }}-km" type="text" name="key_message" value="{{ f.key_message }}">
+    <p class="help">표·그래프·좌우 비교·도입 전후·2×2 위치 장과 카드 아래에 그래프가 있는 장에서 맨 아래 결론 띠로 들어가요. 다른 장에서는 부제가 비어 있을 때 부제로 보여요.</p></div>
   <div class="fld wide" data-kinds="cover bullets two_column table steps kpi chart diagram"><label for="s{{ i }}-sub">부제 (제목 아래 한 줄, 비워도 돼요)</label><input id="s{{ i }}-sub" type="text" name="subtitle" value="{{ f.subtitle }}"></div>
   <div class="fld" data-kinds="cover"><label for="s{{ i }}-art">표지 그림</label>
     <select id="s{{ i }}-art" name="cover_art">{% for k, name in cover_arts %}<option value="{{ k }}"{% if k == (f.cover_art or "engineering") %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>

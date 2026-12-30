@@ -57,6 +57,7 @@ BRAND_T4 = RGBColor(0xD6, 0xE1, 0xEA)
 BRAND_PALE = RGBColor(0xEA, 0xF0, 0xF5)
 INK = RGBColor(0x1E, 0x2B, 0x38)         # 대제목, 본문 핵심 글자
 TEXT = RGBColor(0x34, 0x40, 0x4D)        # 부제, 보조 본문
+STEP_RAMP = (RGBColor(0x5A, 0x76, 0x90), RGBColor(0x52, 0x70, 0x8A), BRAND, RGBColor(0x3B, 0x53, 0x6C), BRAND_DEEP)  # 순서가 있는 단계만: 뒤로 갈수록 진하게 (모두 흰 글자가 읽힌다)
 MUTE = RGBColor(0x66, 0x71, 0x7D)        # 설명문, 비교군
 CAPTION = RGBColor(0x8A, 0x94, 0x9E)     # 쪽 번호
 SOURCE = RGBColor(0x66, 0x71, 0x7D)      # 출처 줄
@@ -82,9 +83,10 @@ HEAD_Y, HEAD_W, HEAD_H = 0.80, 12.262, 0.55
 SUB_Y, SUB_H = 1.38, 0.34
 BODY_Y = 1.98
 BODY_Y_TIGHT = 1.65                  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (대제목 아래 0.30)
-BODY_BOTTOM = 6.05                   # 본문 콘텐츠 최대 y
+BODY_BOTTOM = 6.05                   # 본문 콘텐츠 최대 y (결론 띠가 있는 장)
+BODY_BOTTOM_FREE = 6.59              # 결론 띠가 없는 장의 본문 최대 y (띠 자리까지 쓴다)
 BODY_H = BODY_BOTTOM - BODY_Y
-BAND_Y, BAND_H = 6.20, 0.54          # 결론(SO WHAT) 띠. 위 카드와 0.15 띄운다. 브랜드 블루 면에 흰 글자 (장의 결론이 가장 먼저 읽히게)
+BAND_Y, BAND_H = 6.20, 0.54          # 결론 띠. 위 카드와 0.15 띄운다. 견주거나 근거를 읽는 장에만 (`wants_band`)
 BAND_GAP = 0.15
 STRIP_Y, STRIP_H = 6.85, 0.3         # 출처 · 쪽 번호
 SOURCE_X, SOURCE_W = 0.422, 11.6
@@ -235,7 +237,7 @@ def _line_h(pt: float, ls: float = BODY_LS) -> float:
 
 def _band_height(message: str) -> float:
     """결론 띠의 높이. 한 줄이면 0.40 이고, 글이 길어 줄이 늘면 위로 자란다 (아래 끝 6.60 은 그대로)."""
-    lines = _est_lines("SO WHAT      " + message, BAND_PT, CONTENT_W - 2 * CARD_PAD)
+    lines = _est_lines(message, BAND_PT, CONTENT_W - 2 * CARD_PAD)
     return BAND_H if lines <= 1 else 0.16 + lines * _line_h(BAND_PT, 1.0) + 0.04
 
 
@@ -249,14 +251,53 @@ def _body_top(slide: dict) -> float:
     return BODY_Y_TIGHT
 
 
+def wants_band(slide: dict) -> bool:
+    """결론 띠를 두는 장인가 (사용자 요청 2026-12-30: 꼭 필요한 장에만). 읽는 사람이 둘 이상을 견주거나 숫자를 읽고 결론을 내려야 하는 장만 그렇다:
+    표, 그래프, 좌우 비교, 도입 전후, 2×2 위치, 카드 아래에 보조 그래프가 있는 장. 요약·원인·단계·위험·숫자 장은 제목과 부제가 이미 결론이라 두지 않는다."""
+    if "_band" in slide:  # `settle_message` 가 정한 값: 모양이 기본 모양으로 바뀌어도 그대로
+        return bool(slide["_band"])
+    kind = slide.get("kind")
+    if kind in ("table", "chart"):
+        return True
+    if kind == "two_column":
+        return slide.get("variant") != "risk_cards"
+    if kind == "diagram" and slide.get("diagram_type") in ("before_after", "matrix"):
+        return True
+    if slide.get("variant"):
+        from app import deck_layouts
+
+        return deck_layouts.aux_kind(slide) == "chart"
+    return False
+
+
 def _has_band(slide: dict) -> bool:
-    return slide.get("kind") not in ("cover", "closing") and bool(_clean(slide.get("key_message")).strip())
+    return wants_band(slide) and bool(_clean(slide.get("key_message")).strip())
+
+
+def settle_message(slide: dict) -> tuple[dict, str]:
+    """띠를 두지 않는 장에 적힌 결론 문장(옛 구성안)을 잃지 않게 옮긴다: 제목이 한 줄이고 부제가 비었으며 한 줄에 들어가면 부제로 쓴다.
+    그 밖에는 그리지 않고 문장을 돌려준다 (품질 검사가 그 문장을 알리고, 내부 검토용 노트에 남는다). 제목과 같은 문장이면 뺀다."""
+    message = _clean(slide.get("key_message")).strip()
+    if slide.get("kind") in ("cover", "closing") or wants_band(slide):
+        return slide, ""
+    out = {**slide, "key_message": "", "_band": False}
+    if not message:
+        return out, ""
+    same = _headline_text(message)
+    if same in (_headline_text(_clean(slide.get("title"))), _headline_text(_clean(slide.get("subtitle")))):
+        return out, ""
+    one_line = _est_lines(_headline_text(_clean(slide.get("title"))), HEAD_PT, HEAD_W) <= 1  # 두 줄 제목 아래에는 부제 자리가 없다
+    if one_line and not _clean(slide.get("subtitle")).strip() and _est_lines(same, SUB_PT, HEAD_W) <= 1:
+        return {**out, "subtitle": same, "_message_subtitle": True}, ""
+    return {**out, "_unused_message": message}, message
 
 
 def _message_shift(slide: dict) -> float:
-    """핵심 메시지(결론 띠)가 여러 줄일 때 본문이 줄어드는 만큼(인치). 띠가 위로 자라므로 본문 아래 끝이 그만큼 올라간다."""
-    if not _has_band(slide):
+    """본문 아래 끝이 `BODY_BOTTOM` 에서 올라가는 만큼(인치). 결론 띠가 여러 줄이면 띠가 위로 자란 만큼이고, 띠가 없는 장은 띠 자리까지 쓰므로 음수다."""
+    if slide.get("kind") in ("cover", "closing"):
         return 0.0
+    if not _has_band(slide):
+        return BODY_BOTTOM - BODY_BOTTOM_FREE
     return _band_height(_clean(slide.get("key_message")).strip()) - BAND_H
 
 
@@ -488,7 +529,7 @@ def paginate(slide: dict) -> list[dict]:
     """넘치는 장을 여러 장으로 나눈다. 빈 목록은 돌려주지 않는다.
 
     나뉜 장은 제목에 `(2)`, `(3)` … 이 붙고, key_message / sources / needs_check 는 첫 장에만 남는다.
-    개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05)에 들어가는 만큼만 한 장에 담는다.
+    개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05, 결론 띠가 없는 장은 6.59)에 들어가는 만큼만 한 장에 담는다.
     """
     kind = slide.get("kind")
     if slide.get("variant") and kind != "closing":  # 모양 (제안서 스킬 3): 한도 안이면 한 장 그대로, 넘으면 기본 모양으로 나눈다
@@ -501,13 +542,14 @@ def paginate(slide: dict) -> list[dict]:
             return [*paginate(deck_layouts.without_aux(slide)), *paginate(aux)]
         slide = {**deck_layouts.fold_extras(slide), "variant": ""}
     shift = _message_shift(slide)
+    first_shift = shift - _message_shift({**slide, "key_message": ""})  # 목록: 이어지는 장(띠 없음)보다 첫 장이 낮은 만큼
     if kind == "table":
         weights = _col_weights(_list(slide, "columns"), _list(slide, "rows"))
         parts = [{"rows": c, "_col_weights": weights} for c in _table_chunks(_list(slide, "columns"), _list(slide, "rows"), shift)]
     elif kind == "two_column":
         width, height = _column_area({**slide, "key_message": ""})
-        left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, shift)
-        right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, shift)
+        left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, first_shift)
+        right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, first_shift)
         count = max(len(left), len(right))
         parts = [{"left": left[i] if i < len(left) else [], "right": right[i] if i < len(right) else []} for i in range(count)]
     elif kind == "steps":
@@ -516,7 +558,7 @@ def paginate(slide: dict) -> list[dict]:
         parts = [{"steps": c} for c in (_step_chunks(dicts, shift) if dicts else _chunks(steps, MAX_STEPS))]
     elif kind in ("bullets", "closing"):
         width, height = _list_area({**slide, "key_message": ""} if kind == "bullets" else slide)
-        parts = [{"bullets": c} for c in _height_chunks(_list(slide, "bullets"), MAX_BULLETS_PER_SLIDE, width, height, shift)]
+        parts = [{"bullets": c} for c in _height_chunks(_list(slide, "bullets"), MAX_BULLETS_PER_SLIDE, width, height, first_shift if kind == "bullets" else 0.0)]
     elif kind == "kpi":
         parts = [{"kpis": c} for c in _chunks([i for i in _list(slide, "kpis") if isinstance(i, dict)], MAX_KPIS)]
     elif kind == "chart":
@@ -529,7 +571,7 @@ def paginate(slide: dict) -> list[dict]:
                  for i in range(0, len(categories), size)]
     elif kind == "diagram" and slide.get("diagram_type") == "before_after":
         width, height = _ba_area({**slide, "key_message": "", "note": ""})
-        first = shift + _note_shift(slide)
+        first = first_shift + _note_shift(slide)
         left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, first)
         right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, first)
         parts = [{"left": left[i] if i < len(left) else [], "right": right[i] if i < len(right) else []} for i in range(max(len(left), len(right)))]
@@ -545,6 +587,9 @@ def paginate(slide: dict) -> list[dict]:
         if i:
             page["title"] = f"{slide.get('title') or ''} ({i + 1})".strip()
             page["key_message"] = ""
+            page.pop("_unused_message", None)
+            if page.pop("_message_subtitle", None):  # 부제로 옮긴 결론 문장도 첫 장에만
+                page["subtitle"] = ""
             if "note" in page:
                 page["note"] = ""
             page["sources"] = []
@@ -768,7 +813,7 @@ def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
             _shrink(box.text_frame, 1 / _est_lines(subtitle, SUB_PT, HEAD_W))
 
 
-def _so_what(slide, message: str) -> float:
+def _conclusion_band(slide, message: str) -> float:
     """결론 띠: 풀폭, 브랜드 블루 면에 흰 글자(14pt Bold 페이스), 가로·세로 가운데. 장에서 가장 먼저 읽혀야 할 문장이라 본문보다 약해 보이지 않게 한다.
     띠의 위 끝 y 를 돌려준다."""
     height = _band_height(message)
@@ -777,8 +822,6 @@ def _so_what(slide, message: str) -> float:
     tf = _frame(band.text_frame, pad_x=CARD_PAD, pad_y=0.0)
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
-    _write(p, "SO WHAT", LABEL_PT, bold=True, color=WHITE, spacing=2)
-    _write(p, "     ", BAND_PT, color=WHITE)
     _write(p, message, BAND_PT, bold=True, color=WHITE)
     return y
 
@@ -786,8 +829,8 @@ def _so_what(slide, message: str) -> float:
 def _body_bottom(slide, data: dict) -> float:
     """결론 띠를 그리고(핵심 메시지가 있을 때) 본문이 쓸 수 있는 아래 끝 y 를 돌려준다."""
     if not _has_band(data):
-        return BODY_BOTTOM
-    return min(BODY_BOTTOM, _so_what(slide, _clean(data.get("key_message")).strip()) - BAND_GAP)
+        return BODY_BOTTOM if data.get("kind") == "closing" else BODY_BOTTOM_FREE
+    return min(BODY_BOTTOM, _conclusion_band(slide, _clean(data.get("key_message")).strip()) - BAND_GAP)
 
 
 def _page_number(slide, number: int):
@@ -1221,7 +1264,7 @@ def _draw_paired_rows(slide, data: dict, rows: list[tuple[str, str, str]], top: 
     need = max(max(_text_h(a, T_H2, name_w - 0.5), _text_h(b, T_BODY, side_w - 0.5), _text_h(c, T_BODY, side_w - 0.5)) for a, b, c in rows) + 0.24
     if need > room:
         return False
-    row_h = min(room, max(need, 1.0))
+    row_h = min(room, max(need, 0.8))
     left_x = MARGIN + name_w + 0.15
     right_x = left_x + side_w + arrow_w
     for x, head, fill in ((left_x, heads[0], MUTE), (right_x, heads[1], BRAND)):
@@ -1248,7 +1291,7 @@ def _draw_stacked(slide, sides: dict, heads: tuple[str, str], top: float, bottom
     needs = [_list_need(items, pt, text_w)[0] + max(len(items) - 1, 0) * pt * 0.6 / 72 + 2 * CARD_PAD_V for items in sides.values()]
     if not all(sides.values()) or not all(heads) or max(needs) > room:
         return False
-    height = min(room, max(1.65, *needs))
+    height = min(room, max(1.0, *needs))
     for i, items in enumerate(sides.values()):
         y = top + i * (height + gap)
         _card(slide, MARGIN, y, name_w, height, fill=BRAND if i else MUTE, radius=RADIUS_SMALL, shadow=False, name="줄 이름 칸")
@@ -2478,10 +2521,6 @@ DIVIDER_MIN_BODY = 12      # 본문 장(표지·마무리 제외)이 이만큼 �
 DIVIDER_ARTS = ("smart-city", "datacenter", "road-its", "building-energy", "ai-platform", "fiber", "safety-disaster", "water")
 
 
-def _agenda_colors() -> list:
-    return [BRAND_DEEP, BRAND, SERIES_MID, ACCENT, COMPANY_GREY, BRAND_T3, BRAND_T4]
-
-
 def deck_sections(outline: dict, slides: list[dict], audience: str = "internal") -> list[dict]:
     """덱의 섹션 목록 [{name, summary}]: 구성안 맨 위 `sections` 순서에 장에만 있는 섹션을 처음 나온 순서로 더한다.
     핵심 요약과 본문 장이 하나도 없는 섹션은 넣지 않는다. 고객용은 내부 경로가 든 이름·요약을 뺀다 (목차·간지에 보인다)."""
@@ -2582,11 +2621,10 @@ def _draw_agenda(slide, data: dict, deck_title: str):
     row_h = min(0.95, (bottom - top - gap * (n - 1)) / n)
     y0 = top + ((bottom - top) - (row_h * n + gap * (n - 1))) / 2
     x0, w = left_w + 0.7, SLIDE_W - left_w - 1.4
-    colors = _agenda_colors()
     for i, sec in enumerate(items):
         y = y0 + i * (row_h + gap)
         _card(slide, x0, y, w, row_h, name="목차 줄")
-        tile = _rect(slide, x0, y, 1.0, row_h, colors[i % len(colors)], name="목차 번호")
+        tile = _rect(slide, x0, y, 1.0, row_h, BRAND, name="목차 번호")
         tf = _frame(tile.text_frame)
         p = tf.paragraphs[0]
         p.alignment = PP_ALIGN.CENTER
@@ -2688,13 +2726,15 @@ def _notes(slide, data: dict, source_labels: dict[str, str] | None = None):
         blocks.append("\n".join([f"[{ontology.term('check_item')}]", *[c for c in checks if c not in done]]))
     if [c for c in checks if c in done]:
         blocks.append("\n".join(["[확인함]", *[c for c in checks if c in done]]))
+    if _clean(data.get("_unused_message")).strip():
+        blocks.append("\n".join(["[장에 쓰지 않은 결론 문장]", _clean(data["_unused_message"]).strip()]))
     if blocks:
         slide.notes_slide.notes_text_frame.text = "\n\n".join(blocks)
 
 
 
 def _draw_body(slide, data: dict, number: int = 1, deck_title: str = ""):
-    """종류별로 그린다. 그릴 내용이 없는 장은 헤더 + 결론 띠만 남는다. 모양(`variant`)이 있고 한도 안이면 `deck_layouts` 가 그린다 (제안서 스킬 3)."""
+    """종류별로 그린다. 그릴 내용이 없는 장은 헤더(와 결론 띠)만 남는다. 모양(`variant`)이 있고 한도 안이면 `deck_layouts` 가 그린다 (제안서 스킬 3)."""
     kind = data.get("kind")
     if data.get("variant") and kind != "closing":
         from app import deck_layouts
@@ -2770,6 +2810,8 @@ def build_deck(
     slides = [s if s.get("variant") == "dark" else _with_contact(s, contact) for s in source if isinstance(s, dict)]  # 짙은 마무리는 연락처를 따로 그린다
     if audience == "customer":
         slides = [_scrub_customer(s, stats) for s in slides]  # 쪽을 나누기 전에 한 번: 줄 수가 쪽마다 겹쳐 세어지지 않는다
+    settled = [settle_message(s) for s in slides]  # 띠를 두지 않는 장의 결론 문장은 부제로 옮긴다 (쪽을 나누기 전에: 부제 자리만큼 본문이 내려간다)
+    slides = [s for s, _ in settled]
     if any(s.get("section") for s in slides):  # 핵심 요약은 목차 바로 뒤, 첫 섹션 앞 (AI가 요약 장의 섹션을 다르게 적은 옛 구성안도)
         slides = [*[s for s in slides if s.get("kind") == "cover"], *[{**s, "section": ontology.SUMMARY_SECTION} for s in slides if s.get("kind") != "cover" and _is_summary(s)],
                   *[s for s in slides if s.get("kind") != "cover" and not _is_summary(s)]]
@@ -2821,7 +2863,9 @@ def build_deck(
 
         stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
                                                          logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None) or (bool(logo_white) and white_data is None),
-                                                         art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides))
+                                                         art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides),
+                                                         bands=[wants_band(p) for p in pages],
+                                                         unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")})
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)

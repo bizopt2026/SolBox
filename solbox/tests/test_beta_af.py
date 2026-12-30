@@ -101,8 +101,8 @@ def test_tokens_match_design_system():
 def test_header_band_and_page_number(tmp_path):
     o = {"title": "전력비 절감 제안", "slides": [
         {"kind": "cover", "title": "전력비 절감 제안", "subtitle": "고객사 귀중"},
-        {"kind": "bullets", "title": "전력비를 연 12% 줄입니다", "key_message": "설비를 바꾸지 않고 줄입니다.", "bullets": ["가", "나", "다"]},
-        {"kind": "bullets", "title": "끝이 물음표인가?", "bullets": ["가"]}]}
+        {"kind": "table", "title": "전력비를 연 12% 줄입니다", "key_message": "설비를 바꾸지 않고 줄입니다.", "columns": ["a", "b"], "rows": [["가", "나"], ["다", "라"]]},
+        {"kind": "table", "title": "끝이 물음표인가?", "columns": ["a", "b"], "rows": [["가", "나"]]}]}
     prs, stats, _ = _build(tmp_path, o)
     cover, s2, s3 = prs.slides
     by = {sh.name: sh for sh in s2.shapes}
@@ -114,9 +114,7 @@ def test_header_band_and_page_number(tmp_path):
         sh = by[name]
         got = (sh.left / EMU, sh.top / EMU, sh.width / EMU, sh.height / EMU)
         assert all(abs(a - b) < 0.001 for a, b in zip(got, (x, y, w, h))), (name, got)
-    assert by["결론 띠"].text_frame.text == "SO WHAT     설비를 바꾸지 않고 줄입니다."
-    label = by["결론 띠"].text_frame.paragraphs[0].runs[0]
-    assert label._r.find(f"{A}rPr").get("spc") == "200"  # 영문 대문자 라벨만 자간 +2
+    assert by["결론 띠"].text_frame.text == "설비를 바꾸지 않고 줄입니다."
     assert by["챕터"].text_frame.paragraphs[0].runs[0]._r.find(f"{A}rPr").get("spc") is None  # 한글이 섞이면 0
     # 쪽 번호는 자동 슬라이드 번호 필드. 표지에는 없다
     assert not cover._element.findall(f".//{A}fld")
@@ -126,7 +124,7 @@ def test_header_band_and_page_number(tmp_path):
         assert fields[0].find(f"{A}rPr").get("sz") == "1200"
     assert not any(sh.name == "결론 띠" for sh in s3.shapes)
     few = {"글이 적은 장", "빈 카드"}  # 한두 글자짜리 시험 글이라 늘 나온다 (글이 넉넉한 덱은 test_proposal_quality 가 본다)
-    assert [f["gate"] for f in stats["quality"] if f["slide"] == 3 and f["gate"] not in few] == ["#13 SO WHAT 띠"]
+    assert [f["gate"] for f in stats["quality"] if f["slide"] == 3 and f["gate"] not in few] == ["#13 결론 띠"]
     assert not [f for f in stats["quality"] if f["slide"] == 2 and f["gate"] not in few]
     # 카드는 선 없이 그림자만, 모든 글상자는 세로 가운데
     card = next(sh for sh in s2.shapes if sh.name == "카드")
@@ -143,7 +141,7 @@ def test_header_band_and_page_number(tmp_path):
 def test_long_headline_and_key_message_stay_in_their_bands(tmp_path):
     title = "별관에서 먼저 검증하고 성과를 확인한 다음 본관으로 단계적으로 넓혀 가는 통합 제안의 전체 그림"
     message = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다 " * 3
-    prs, stats, _ = _build(tmp_path, {"title": "t", "slides": [{"kind": "bullets", "title": title, "key_message": message, "bullets": ["가", "나"]}]})
+    prs, stats, _ = _build(tmp_path, {"title": "t", "slides": [{"kind": "table", "title": title, "key_message": message, "columns": ["a", "b"], "rows": [["가", "나"]]}]})
     by = {sh.name: sh for sh in prs.slides[0].shapes}
     head, band = by["대제목"], by["결론 띠"]
     assert (head.top + head.height) / EMU <= deck.BODY_Y
@@ -192,12 +190,12 @@ def test_random_outlines_stay_inside_slide_and_body(tmp_path):
         audience = "customer" if i % 2 else "internal"
         prs, stats, n = _build(tmp_path, o, name=f"r{i}.pptx", audience=audience, customer_name="한빛종합병원", contact=["담당: 김대리", "02-000-0000", "kim@example.com"])
         assert n == len(prs.slides)
-        pages = [p for s in o["slides"] for p in paginate(s if s["kind"] != "closing" else deck._with_contact(s, ["담당: 김대리", "02-000-0000", "kim@example.com"]))]
+        pages = [p for s in o["slides"] for p in paginate(deck.settle_message(s)[0] if s["kind"] != "closing" else deck._with_contact(s, ["담당: 김대리", "02-000-0000", "kim@example.com"]))]
         assert len(pages) == n
         for slide, page in zip(prs.slides, pages):
             kinds_seen.add(page["kind"])
             band = next((sh for sh in slide.shapes if sh.name == "결론 띠"), None)
-            limit = min(6.05, band.top / EMU - 0.15) if band is not None else 6.05
+            limit = min(6.05, band.top / EMU - 0.15) if band is not None else 6.05 if page["kind"] == "closing" else 6.59
             for sh in slide.shapes:
                 x1, y1, x2, y2 = _box(sh)
                 assert -TOL <= x1 and -TOL <= y1 and x2 <= 13.333 + TOL and y2 <= 7.5 + TOL, (i, page["kind"], sh.name)
@@ -226,7 +224,7 @@ def test_pagination_by_height_keeps_every_item(tmp_path):
     prs, stats, _ = _build(tmp_path, {"title": "t", "slides": cases})
     assert not _layout_gates(stats["quality"])
     # 짧은 글은 개수 한도 그대로: 글머리 10, 2단 한쪽 8, 단계 6, 표 8행
-    assert [len(p["bullets"]) for p in paginate({"kind": "bullets", "bullets": [f"b{i}" for i in range(23)]})] == [9, 9, 5]  # 14pt 로 세어 한 장 9개 (본문이 위로 넓어졌다, 2026-12-30)
+    assert [len(p["bullets"]) for p in paginate({"kind": "bullets", "bullets": [f"b{i}" for i in range(23)]})] == [10, 10, 3]  # 14pt 로 세어도 한 장 10개 (결론 띠가 없는 장은 띠 자리까지 쓴다, 2026-12-30)
     assert [len(p["steps"]) for p in paginate({"kind": "steps", "steps": [{"name": f"s{i}", "detail": "d"} for i in range(8)]})] == [6, 2]
     assert [len(p["left"]) for p in paginate({"kind": "two_column", "left": [f"l{i}" for i in range(9)], "right": ["r"]})] == [8, 1]  # 14pt 로 세어 한쪽 8개
 
@@ -342,14 +340,14 @@ def test_gates_report_a_bad_outline_without_blocking(tmp_path):
         {"kind": "cover", "title": "나쁜 예"},
         {"kind": "bullets", "title": "솔직히 말하면 — 이건 정말 너무너무 길게 늘여 쓴 대제목이라서 서른 자를 훌쩍 넘습니다", "key_message": "",
          "bullets": ["① 첫째 항목", "둘째 😀 항목", "근본적으로 되어지는 구조", "「낫표」 쓰기", "정말입니다!!"]},
-        {"kind": "bullets", "title": "대조", "key_message": "비용이 아니라 투자입니다.", "bullets": ["단순 교체가 아니라 전환입니다", "지출이 아니라 절감입니다", "사실은 그렇습니다"]},
+        {"kind": "table", "title": "대조", "key_message": "", "columns": ["가", "나"], "rows": [["단순 교체가 아니라 전환입니다", "지출이 아니라 절감입니다"], ["비용이 아니라 투자입니다", "사실은 그렇습니다"]]},
         {"kind": "bullets", "title": "넘침", "key_message": "m", "bullets": ["가나다라 " * 1500]},
     ]}
     prs, stats, n = _build(tmp_path, bad)
     assert n == 4 and len(prs.slides) == 4  # 막지 않는다
     found = {(f["slide"], f["gate"]) for f in stats["quality"]}
     for expected in [(2, "#1 줄표"), (2, "#2 원형숫자"), (2, "#3 이모지"), (2, "카피 · 솔직히 류"), (2, "카피 · 군더더기 부사"), (2, "카피 · 이중피동"), (2, "문장부호"),
-                     (2, "카피 · 느낌표 남발"), (2, "헤드라인 30자"), (2, "#13 SO WHAT 띠"), (None, "카피 · 대조말투 남발"),
+                     (2, "카피 · 느낌표 남발"), (2, "헤드라인 30자"), (3, "#13 결론 띠"), (None, "카피 · 대조말투 남발"),
                      (None, "카피 · 군더더기 표현"), (4, "#28-W 글자 넘침")]:
         assert expected in found, expected
     assert {f["level"] for f in stats["quality"]} == {"error", "warn"} and stats["quality"][0]["level"] == "error"
@@ -387,7 +385,7 @@ def test_gates_catch_design_violations_in_a_hand_made_deck(tmp_path):
     shape.fill.fore_color.rgb = RGBColor(0x3B, 0x5B, 0xA9)
     gates = {f["gate"] for f in deck_gates.check_presentation(prs)}
     assert gates >= {"#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5c-2 윤곽선 없는 텍스트 런", "최소 글자 12pt", "#8f 강조색 글자", "#14 팔레트 밖 파란 계열",
-                     "슬라이드 밖 도형", "본문 최대 y 6.05", "#28-b 세로 가운데 아님", "#4 자동 슬라이드번호"}
+                     "슬라이드 밖 도형", "본문 최대 y", "#28-b 세로 가운데 아님", "#4 자동 슬라이드번호"}
     prs.slide_width = Inches(10)
     assert "슬라이드 크기" in {f["gate"] for f in deck_gates.check_presentation(prs)}
 

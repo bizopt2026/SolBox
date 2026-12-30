@@ -29,7 +29,7 @@ MAX_FINDINGS = 60        # 저장·표시하는 항목 수 한도
 HEADLINE_MAX_CHARS = 30  # 대제목은 30자 안쪽 (DESIGN-SYSTEM §3)
 
 # 승인 팔레트 (GATES §7, 제안서 스킬 2 개정 2026-12-02: 본문 P1 미스트 슬레이트 + 표지 남색 글자색)
-PALETTE_BRAND = {"4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5"}
+PALETTE_BRAND = {"5A7690", "52708A", "3B536C", "4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5"}
 PALETTE_NEUTRAL = {
     "FFFFFF", "000000", "1E2B38", "34404D", "66717D", "8A949E", "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA",
     "0B1626", "B8C4D0", "9AA8B6", "3A4A5C",
@@ -229,11 +229,10 @@ def _check_colors(slide_no: int, root, out: list[dict]):
 
 
 DESIGNED_LINES = {"다음 단계 시기", "아이콘 원"}  # 테두리가 디자인인 도형 (짙은 마무리의 시기 칸, 흰 원 + 테두리 아이콘): #9 에서 뺀다
-DESIGNED_FILLS = {"아이콘 원", "카드 머리 선", "로드맵 막대", "육각 배지", "해결 링"}  # 항목마다 다른 색이 디자인인 도형: 면 색 개수에서 뺀다
-DESIGNED_BARS = {"카드 머리 선"}  # 위험 카드 왼쪽 강조 선 (시안 8번): #15 에서 뺀다
+DESIGNED_FILLS = {"로드맵 막대"}  # 단계 순서대로 진해지는 색이 디자인인 도형: 면 색 개수에서 뺀다
 
 
-def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list[dict]):
+def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list[dict], free_bottom: bool = True):
     slide_w, slide_h, tol = deck.SLIDE_W, deck.SLIDE_H, 0.01
     ids = [s.id for s in shapes]
     if len(ids) != len(set(ids)):
@@ -243,20 +242,20 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
         out.append(_finding("error", "슬라이드 밖 도형", slide_no, f"슬라이드 밖으로 나간 도형이 {len(outside)}개 있습니다 ({outside[0].name})"))
     band = next((s for s in shapes if s.name == "결론 띠"), None)
     if not is_cover:
-        # 본문 콘텐츠 최대 y 6.05 (DESIGN-SYSTEM §4 RESERVED Y BANDS, §6 콘텐츠 max y). 결론 띠가 위로 자랐으면 띠 위 0.15 까지
-        limit = min(deck.BODY_BOTTOM, band.y - deck.BAND_GAP) if band is not None else deck.BODY_BOTTOM
+        # 본문 콘텐츠 최대 y 6.05 (DESIGN-SYSTEM §4 RESERVED Y BANDS, §6 콘텐츠 max y). 결론 띠가 위로 자랐으면 띠 위 0.15 까지, 띠가 없는 장은 6.59 까지
+        limit = min(deck.BODY_BOTTOM, band.y - deck.BAND_GAP) if band is not None else (deck.BODY_BOTTOM_FREE if free_bottom else deck.BODY_BOTTOM)
         # 본문 위 끝: 부제가 없고 대제목이 한 줄(높이 그대로)이면 빈 부제 자리까지 본문이 올라온다 (`deck._body_top`)
         title = next((s for s in shapes if s.name == "대제목"), None)
         tight = not any(s.name == "부제" for s in shapes) and (title is None or title.bottom <= deck.HEAD_Y + deck.HEAD_H + tol)
         top = deck.BODY_Y_TIGHT if tight else deck.BODY_Y
         low = [s for s in shapes if s is not band and s.name != "배경" and s.y < deck.BAND_Y and s.bottom > limit + tol and s.y >= top - tol]
         if low:
-            out.append(_finding("error", "본문 최대 y 6.05", slide_no, f"본문이 아래 한계({limit:.2f}in)를 넘습니다: {low[0].name} 아래 끝 {max(s.bottom for s in low):.2f}in"))
+            out.append(_finding("error", "본문 최대 y", slide_no, f"본문이 아래 한계({limit:.2f}in)를 넘습니다: {low[0].name} 아래 끝 {max(s.bottom for s in low):.2f}in"))
         high = [s for s in shapes if s.name not in ("배경", "챕터", "대제목", "부제", "로고") and s.y < top - tol and s.bottom > deck.CHAPTER_Y]
         if high and any(s.name == "대제목" for s in shapes if s.y < 1.0):
             out.append(_finding("error", "헤더 띠 침범", slide_no, f"본문 도형이 헤더 자리로 올라왔습니다: {high[0].name}"))
         if band is not None and (abs(band.x - deck.MARGIN) > 0.01 or abs(band.w - deck.CONTENT_W) > 0.01 or abs(band.bottom - (deck.BAND_Y + deck.BAND_H)) > 0.01):
-            out.append(_finding("warn", "#13 SO WHAT 띠", slide_no, "결론 띠의 자리·크기가 규격과 다릅니다"))
+            out.append(_finding("warn", "#13 결론 띠", slide_no, "결론 띠의 자리·크기가 규격과 다릅니다"))
     # 텍스트 박스끼리 겹침 (#25-b): 가로 겹침이 좁은 쪽 폭의 25% 초과이고 세로 겹침이 0.05in 초과
     boxes = [s for s in shapes if s.is_textbox and s.text.strip()]
     for i, a in enumerate(boxes):
@@ -292,13 +291,14 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
     if lined:
         out.append(_finding("warn", "#9 카드 라인", slide_no, f"테두리 선이 있는 도형이 {len(lined)}개 있습니다. 카드는 선 없이 그림자만 씁니다"))
     # 세로 컬러바 (#15): 폭 0.15 미만, 높이 1 이상인 면 도형
-    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1 and s.name not in DESIGNED_BARS]
+    bars = [s for s in shapes if s.tag == "sp" and s.w < 0.15 and s.h >= 1]
     if bars:
         out.append(_finding("warn", "#15 세로 컬러바", slide_no, "카드 옆 세로 색 띠로 보이는 도형이 있습니다"))
     # 좌우 라인 정렬 (#21): 큰 카드의 좌우 끝은 공통 마진(0.422 / 12.912)에 맞춘다
-    agenda = any(s.name == "목차" for s in shapes)  # 목차는 왼쪽 짙은 면 + 번호 타일 색 사다리로 그린 장 (시안 2번)
+    agenda = any(s.name == "목차" for s in shapes)  # 목차는 왼쪽 짙은 면 + 번호 타일로 그린 장 (시안 2번)
     cards = [s for s in shapes if s.tag == "sp" and s.geom == "roundRect" and s.w >= 2.5]
-    if cards and not agenda and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
+    short_rows = [s for s in shapes if s.name == "줄 설명 칸"]  # 글이 짧은 가로 줄은 칸 너비를 글에 맞춰 줄인다
+    if cards and not agenda and not short_rows and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
         out.append(_finding("warn", "#21 좌우 라인 정렬", slide_no, "카드의 좌우 끝이 공통 마진과 어긋납니다"))
     fills = {c.get("val") for s in shapes if s.tag == "sp" and s.name not in DESIGNED_FILLS for c in s.el.findall("p:spPr/a:solidFill/a:srgbClr", _NS)}
     if len(fills) > 5 and not agenda:
@@ -306,7 +306,7 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
 
 
 def _check_header(slide_no: int, shapes: list[_Shape], root, out: list[dict], band_optional: bool = False):
-    """헤더 3요소와 쪽 번호 (#4 자동 슬라이드번호, #10 헤드라인 폰트, #11 대제목 마침표, #12 챕터 형식, #13 SO WHAT 띠)."""
+    """헤더 3요소와 쪽 번호 (#4 자동 슬라이드번호, #10 헤드라인 폰트, #11 대제목 마침표, #12 챕터 형식, #13 결론 띠)."""
     if root.find(f".//{{{_A}}}fld[@type='slidenum']") is None:
         out.append(_finding("error", "#4 자동 슬라이드번호", slide_no, "쪽 번호가 자동 번호 필드가 아닙니다"))
     head = next((s for s in shapes if s.name == "대제목"), None)
@@ -327,7 +327,7 @@ def _check_header(slide_no: int, shapes: list[_Shape], root, out: list[dict], ba
     if title[-1] in ".。．":  # 사용자 결정 2026-11-24: 장 제목은 마침표로 끝내지 않는다 (만들 때 떼지만, 손으로 고친 파일까지 본다)
         out.append(_finding("warn", "#11 대제목 마침표", slide_no, f"대제목이 마침표로 끝납니다. 제목 끝의 마침표를 지우세요: “{_quote(title)}”"))
     if not band_optional and not any(s.name in ("결론 띠", "강조 카드") for s in shapes) and any(s.name not in ("배경", "챕터", "대제목", "부제", "쪽 번호", "출처", "강조 막대") for s in shapes):
-        out.append(_finding("warn", "#13 SO WHAT 띠", slide_no, "결론 띠가 없습니다. 이 장의 핵심 메시지(결론 한 문장)를 채우세요"))
+        out.append(_finding("warn", "#13 결론 띠", slide_no, "견주거나 숫자를 읽는 장인데 결론 문장이 없습니다. 이 장에서 고객이 내릴 결론 한 문장을 핵심 메시지에 쓰세요"))
 
 
 def _check_charts(slide_no: int, slide, out: list[dict]):
@@ -390,7 +390,7 @@ def _check_text_amount(slide_no: int, shapes: list, kind: str, out: list[dict]):
     if count > TEXT_AMOUNT_MAX:
         out.append(_finding("warn", "글 분량", slide_no, f"본문 글이 {count}자입니다. {TEXT_AMOUNT_MAX}자 안쪽으로 줄이면 발표에 더 좋습니다 (넘치는 설명은 노트나 다음 장으로)"))
     elif 0 < count < (TEXT_AMOUNT_MIN_DIAGRAM if kind == "diagram" else TEXT_AMOUNT_MIN) and not chart and kind not in _FEW_TEXT_OK and not kind.startswith("_"):
-        out.append(_finding("warn", "글이 적은 장", slide_no, f"본문 글이 {count}자뿐입니다. 자료에 있는 설명이나 보조 내용(남는 문제, 하는 일, 결과물, 정하는 방법)을 더하거나 앞뒤 장과 합치세요"))
+        out.append(_finding("warn", "글이 적은 장", slide_no, f"본문 글이 {count}자뿐입니다. 앞뒤 장과 합치세요. 자료에 근거가 있는 숫자·그래프나 보조 내용이 있을 때만 그것으로 채우고, 지어내지 마세요"))
 
 
 CARD_FILL_MIN, CARD_FILL_FROM = 0.4, 1.5  # 높이 1.5in 이상 카드에서 글·아이콘이 차지하는 세로 비율의 하한
@@ -465,6 +465,19 @@ _INTERNAL_STATE = re.compile(
     r"(?:확인|검증|보완|내부\s*(?:검토|협의|확인))\s*필요|내부용|내부\s*(?:검토|보고|공유)용|대외비|(?<![가-힣])가안(?![가-힣])|(?<![A-Za-z])TB[DC](?![A-Za-z])")
 
 
+CAN_ENDING_MAX = 2  # "~할 수 있습니다" 로 끝나는 문장: 덱 전체에서 이만큼까지
+_CAN_ENDING = re.compile(r"[가-힣]\s*수\s*(?:있습니다|있어요|있다)(?=$|[\s.,!?)”\"'])")
+
+
+def _check_can_ending(pages: list[str], out: list[dict]):
+    """"~할 수 있습니다" 의 되풀이: 결론이 흐려지고 읽는 맛이 같아진다. 몇 쪽에 있는지 한 번만 알린다."""
+    found = [(no, len(_CAN_ENDING.findall(text))) for no, text in enumerate(pages, start=1)]
+    total = sum(n for _, n in found)
+    if total > CAN_ENDING_MAX:
+        where = ", ".join(str(no) for no, n in found if n)
+        out.append(_finding("warn", "같은 끝맺음", None, f"'~할 수 있습니다' 가 {total}번 나옵니다 ({where}쪽). 하는 일이나 결과를 바로 말하는 문장으로 바꾸고 {CAN_ENDING_MAX}번까지만 쓰세요"))
+
+
 def _check_internal_words(slide_no: int, text: str, out: list[dict]):
     m = _INTERNAL_STATE.search(text)
     if m:
@@ -472,7 +485,7 @@ def _check_internal_words(slide_no: int, text: str, out: list[dict]):
 
 
 def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,
-                       cover_numbers_missing: list | None = None) -> list[dict]:
+                       cover_numbers_missing: list | None = None, bands: list | None = None, unused_messages: dict[int, str] | None = None) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
     out: list[dict] = []
     if background_missing:
@@ -485,12 +498,15 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         out.append(_finding("warn", "표지 세 마디", 1, "표지 핵심 세 마디의 숫자가 본문에 없습니다: " + ", ".join(cover_numbers_missing)))
     if (prs.slide_width, prs.slide_height) != (Inches(13.333), Inches(7.5)):
         out.append(_finding("error", "슬라이드 크기", None, "슬라이드가 13.333 × 7.5 인치(16:9)가 아닙니다"))
-    all_text, role_pages = [], []
+    for no, message in (unused_messages or {}).items():
+        out.append(_finding("warn", "쓰지 않은 결론 문장", no, f"이 장은 결론 띠를 두지 않는 장이라 핵심 메시지를 그리지 않았습니다. 필요하면 제목이나 부제로 옮기세요: “{_quote(message)}”"))
+    all_text, role_pages, page_texts = [], [], []
     for slide_no, slide in enumerate(prs.slides, start=1):
         root = slide._element
         tree = root.find("p:cSld/p:spTree", _NS)
         shapes = [_Shape(el) for el in tree if el.tag.split("}")[1] in ("sp", "pic", "graphicFrame", "cxnSp")]
         is_cover = any(s.name in ("표지 카드", "표지 그림", "표지 그림 면") for s in shapes)
+        page_texts.append("\n".join("".join(t.text or "" for t in p.iter(f"{{{_A}}}t")) for p in root.iter(f"{{{_A}}}p")))
         for p in root.iter(f"{{{_A}}}p"):
             if p.find("a:fld", _NS) is not None:
                 continue
@@ -500,7 +516,8 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
             all_text.append(text)
         _check_runs(slide_no, root, out)
         _check_colors(slide_no, root, out)
-        _check_layout(slide_no, shapes, is_cover, out)
+        kind_now = kinds[slide_no - 1] if kinds and slide_no <= len(kinds) else ""
+        _check_layout(slide_no, shapes, is_cover, out, free_bottom=kind_now != "closing")
         _check_charts(slide_no, slide, out)
         cover_like = is_cover or (bool(kinds) and slide_no <= len(kinds) and kinds[slide_no - 1] in ("closing", "_divider"))
         role_pages.append({} if cover_like else _role_sizes(shapes))  # 표지·간지·마무리의 큰 제목은 다른 역할이다
@@ -512,12 +529,13 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
                 out.append(_finding("warn", "#11 대제목 마침표", slide_no, f"표지 제목이 마침표로 끝납니다. 제목 끝의 마침표를 지우세요: “{_quote(cover_title)}”"))
         if not is_cover:
             kind = str(kinds[slide_no - 1] or "") if kinds and slide_no <= len(kinds) else ""
-            _check_header(slide_no, shapes, root, out, band_optional=kind == "closing")
+            _check_header(slide_no, shapes, root, out, band_optional=kind == "closing" or bool(bands) and slide_no <= len(bands) and not bands[slide_no - 1])
             _check_text_amount(slide_no, shapes, kind, out)
             if kind not in _FILL_SKIP and not kind.startswith("_"):
                 _check_card_fill(slide_no, shapes, out)
     _check_visual_ratio(kinds, out)
     _check_role_sizes(role_pages, out)
+    _check_can_ending(page_texts, out)
     whole = "\n".join(all_text)
     contrast = len(_CONTRAST.findall(whole))
     if contrast >= 3:

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 from pptx import Presentation
@@ -404,3 +405,117 @@ def test_clean_outline_adds_price_note_and_review_may_fix_it(prices):
     assert any(checks.is_price_mixed(c) for c in same["slides"][1]["needs_check"])  # 고치지 않았으면 확인할 점은 남는다
     rejected, why = accept_review(draft, outline("표시 장치: 77만 원"))
     assert rejected is None and "77" in why
+
+
+# ---------------------------------------------------------------- 디자인팀이 다듬은 기준 (2026-12-30)
+
+NODES = [{"label": f"영역 {i}", "detail": "한 곳에서 봅니다"} for i in range(4)]
+BAND_CASES = [
+    ({"kind": "table", "columns": ["항목", "이번 제안", "개별 발주"], "rows": [["창구", "하나", "여럿"], ["기간", "6주", "12주"]], "variant": "comparison"}, True),
+    ({"kind": "chart", "chart_type": "column", "categories": ["1월", "2월"], "series": [{"name": "값", "values": [3, 2]}]}, True),
+    ({"kind": "two_column", "left_title": "지금", "left": ["집계: 손으로"], "right_title": "제안", "right": ["집계: 자동"]}, True),
+    ({"kind": "diagram", "diagram_type": "before_after", "left_title": "전", "left": ["집계: 손으로"], "right_title": "후", "right": ["집계: 자동"]}, True),
+    ({"kind": "diagram", "diagram_type": "matrix", "nodes": NODES}, True),
+    ({**RICH["hex"], "variant": "hex", "chart_type": "column", "categories": ["1월", "2월", "3월"], "series": [{"name": "값", "values": [3, 2, 1]}]}, True),
+    ({**RICH["icon_cards"], "variant": "icon_cards"}, False),
+    ({**RICH["summary_flow"], "variant": "summary_flow"}, False),
+    ({**RICH["risk_cards"], "variant": "risk_cards"}, False),
+    ({**RICH["roadmap"], "variant": "roadmap"}, False),
+    ({**RICH["ring"], "variant": "ring"}, False),
+    ({"kind": "kpi", "kpis": FACTS}, False),
+    ({"kind": "bullets", "bullets": ["가: 나", "다: 라"]}, False),
+    ({"kind": "diagram", "diagram_type": "layers", "nodes": NODES}, False),
+]
+
+
+@pytest.mark.parametrize("data,wanted", BAND_CASES, ids=[f"{d['kind']}-{d.get('variant') or d.get('diagram_type') or ''}" for d, _ in BAND_CASES])
+def test_band_only_where_the_reader_compares(tmp_path, data, wanted):
+    """결론 띠는 견주거나 숫자를 읽는 장에만. 다른 장에 적힌 결론 문장은 부제로 옮겨져 사라지지 않는다. 영어 머리표는 없다."""
+    base = {"title": "공장마다 줄일 곳을 먼저 찾습니다", "key_message": KM, **data}
+    assert deck.wants_band(base) is wanted
+    slides, quality = _build(tmp_path, [base])
+    bands = [sh for s in slides for sh in _named(s, "결론 띠")]
+    assert [b.text_frame.text for b in bands] == ([KM] if wanted else [])
+    assert [sh.text_frame.text for s in slides for sh in _named(s, "부제")] == ([] if wanted else [KM.rstrip(".")])
+    assert "SO WHAT" not in "".join(_text(s) for s in slides)
+    assert not [f for f in quality if f["level"] == "error" or f["gate"] in ("#13 결론 띠", "쓰지 않은 결론 문장")], quality
+
+
+def test_old_message_is_never_lost_silently(tmp_path):
+    """부제도 결론 문장도 있는 옛 구성안: 부제를 두고, 쓰지 않은 문장은 품질 검사와 내부 노트에 남긴다. 구성안 자체는 고치지 않는다."""
+    old = {"kind": "bullets", "title": "원인은 두 가지입니다", "subtitle": "지난달 점검 기준", "key_message": KM, "bullets": ["가: 나", "다: 라"]}
+    before = dict(old)
+    slides, quality = _build(tmp_path, [old])
+    assert old == before
+    assert "지난달 점검 기준" in _text(slides[-1]) and KM not in _text(slides[-1])
+    (found,) = [f for f in quality if f["gate"] == "쓰지 않은 결론 문장"]
+    assert found["level"] == "warn" and found["slide"] and KM[:10] in found["text"]
+    assert deck.settle_message({**old, "subtitle": "", "key_message": old["title"] + "."})[1] == ""  # 제목과 같은 문장
+    moved, unused = deck.settle_message({**old, "subtitle": ""})
+    assert moved["subtitle"] == KM.rstrip(".") and moved["key_message"] == "" and unused == ""
+    assert deck.settle_message({"kind": "closing", "title": "끝", "key_message": KM})[0]["key_message"] == KM
+
+
+def test_message_follows_its_chart_when_split():
+    """카드와 보조 그래프가 한 장에 안 들어가 나뉘면 결론 문장은 그래프 장으로 간다."""
+    data = {**RICH["icon_cards"], "kind": "bullets", "variant": "icon_cards", "title": "원인", "key_message": KM, "chart_type": "column", "categories": ["1월", "2월", "3월"], "series": [{"name": "값", "values": [3, 2, 1]}],
+            "bullets": [b + " " + "그래서 월말까지 원인을 알 수 없는 날이 많습니다 " * 5 for b in RICH["icon_cards"]["bullets"]]}
+    pages = deck.paginate(data)
+    assert len(pages) > 1
+    assert [p["kind"] for p in pages if p.get("key_message")] == ["chart"]
+
+
+def test_missing_message_warns_only_on_band_slides(tmp_path):
+    _, quality = _build(tmp_path, [{"kind": "table", "title": "견줍니다", "columns": ["가", "나"], "rows": [["1", "2"]]}, {"kind": "kpi", "title": "숫자입니다", "kpis": FACTS}])
+    assert len([f for f in quality if f["gate"] == "#13 결론 띠"]) == 1
+
+
+def test_repeated_can_ending_warns_once(tmp_path):
+    def gates(*lines):
+        _, quality = _build(tmp_path, [{"kind": "bullets", "title": "할 일입니다", "bullets": [f"항목 {i}: {t}" for i, t in enumerate(lines)]}])
+        return [f for f in quality if f["gate"] == "같은 끝맺음"]
+    assert gates("바로 볼 수 있습니다", "함께 고를 수 있습니다", "바로 봅니다") == []
+    (found,) = gates("바로 볼 수 있습니다", "함께 고를 수 있습니다", "줄일 수 있습니다")
+    assert found["level"] == "warn" and "3번" in found["text"]
+
+
+def test_icon_colour_is_one_and_steps_darken(tmp_path):
+    slides, _ = _build(tmp_path, [_slide(v, d[v]) for v in SPARSE for d in (SPARSE, RICH)])
+    fills = {str(sh.fill.fore_color.rgb) for s in slides for sh in _named(s, "아이콘 원", "육각 배지", "해결 링", "목차 번호")}
+    assert fills == {str(deck.BRAND)}
+    assert not [sh for s in slides for sh in _named(s, "카드 머리 선")]
+    for s in slides:
+        bars = [sh.fill.fore_color.rgb for sh in _named(s, "로드맵 막대")]
+        light = [sum(c) for c in bars]
+        assert light == sorted(light, reverse=True) and len(set(light)) == len(light)  # 뒤로 갈수록 진하게
+
+
+def test_summary_label_beside_icon_and_headline_below(tmp_path):
+    data = _slide("summary_flow", {"kind": "bullets", "bullets": ["과제: 공장별 수기 집계", "제안: 통합 계측", "효과: 피크 전력 절감"]})
+    slides, quality = _build(tmp_path, [data])
+    body = next(s for s in slides if _named(s, "요약 카드"))
+    icons, labels, heads = _named(body, "아이콘 원"), _named(body, "요약 이름표"), _named(body, "요약 소제목")
+    assert [x.text_frame.text for x in labels] == ["과제", "제안", "효과"] and len(icons) == len(heads) == 3
+    for icon, label, head in zip(icons, labels, heads):
+        assert label.left >= icon.left + icon.width and abs(label.top - icon.top) < 0.02 * EMU  # 아이콘 옆
+        assert head.top >= icon.top + icon.height and head.left == icon.left                     # 그 아래 한 줄
+        assert label.text_frame.paragraphs[0].runs[0].font.size.pt == 12 and head.text_frame.paragraphs[0].runs[0].font.size.pt == 18
+    assert _overlaps(body) == [] and not [f for f in quality if f["level"] == "error"]
+
+
+def test_sparse_rows_shrink_to_the_text(tmp_path):
+    """글이 아주 적은 장: 줄 높이와 칸 너비를 글에 맞추고, 합치라고 알린다."""
+    slides, quality = _build(tmp_path, [_slide("icon_cards", {"kind": "bullets", "bullets": ["집계: 월 1회", "대응: 늦음", "자료: 흩어짐"]})])
+    body = next(s for s in slides if _named(s, "줄 설명 칸"))
+    cells = _named(body, "줄 설명 칸")
+    assert all(c.height / EMU < 0.95 for c in cells) and max(c.left + c.width for c in cells) / EMU < deck.RIGHT - 2
+    (few,) = [f for f in quality if f["gate"] == "글이 적은 장"]
+    assert "합치세요" in few["text"] and "지어내지 마세요" in few["text"]
+    assert not [f for f in quality if f["gate"].startswith("#21")]
+
+
+def test_prompts_teach_band_names_and_endings():
+    folder = Path(__file__).resolve().parent.parent / "app/ai/prompts"
+    for name in ("proposal_outline.md", "proposal_outline_review.md"):
+        text = (folder / name).read_text(encoding="utf-8")
+        assert "할 수 있습니다" in text and "같은 방식·제품·단계" in text and "before_after" in text and "SO WHAT" not in text
