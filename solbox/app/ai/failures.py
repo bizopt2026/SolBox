@@ -55,7 +55,7 @@ def _open_failures(db: Session, kind: str) -> list[int]:
     """이 종류에서 같은 작업마다 마지막으로 끝난 것이 실패인 작업의 번호. 대기·진행 중인 다시 시도는 아직 해결이 아니다."""
     rows = db.execute(select(AIJob.id, AIJob.status, *_target_columns(kind))
                       .where(AIJob.kind == kind, AIJob.status.in_((ontology.JOB_DONE, ontology.JOB_FAILED))).order_by(AIJob.id)).all()
-    areas = dict(db.execute(select(ResearchReport.id, ResearchReport.area)).tuples().all()) if kind == AREA_KIND else {}
+    areas = {rid: area for rid, area in db.execute(select(ResearchReport.id, ResearchReport.area))} if kind == AREA_KIND else {}
     last: dict[tuple, tuple] = {}
     for job_id, status, *found in rows:
         target = tuple(found)
