@@ -212,6 +212,7 @@ def test_same_numbers_in_other_places_are_not_mixed_up(user_client, db, settings
     user_client.post(f"/solutions/{s.id}/files", files=[("files", ("소개.txt", "소개 글".encode(), "text/plain"))])
     old = a.md.read_bytes()
     user_client.post(f"{a.url}/delete")
+    a.folder.mkdir()  # 다 지우면 폴더도 없어진다
     a.md.write_bytes(old)  # 지울 때 못 지운 모습
     b.start(app)
     assert not a.md.exists() and b.kept("과제.txt") == "과제 글"

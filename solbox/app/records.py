@@ -121,11 +121,6 @@ def new_workspace_file(
     return f, result
 
 
-def remove_workspace_files(settings: Settings, owner: Strategy | Initiative) -> list[Path]:
-    """공간을 지울 때 지울 원본 파일 경로들 (호출자가 커밋한 뒤에 지운다). 폴더는 비면 지운다."""
-    return [workspace_file_path(settings, f) for f in owner.files]
-
-
 def new_solution_file(
     db: Session, settings: Settings, solution: Solution, name: str, kind: str, user: User,
     write: Callable[[Path], int | None], extracted: ExtractResult | None = None,
