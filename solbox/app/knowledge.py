@@ -70,6 +70,19 @@ def _section(title: str, body: str) -> list[str]:
     return ["", f"## {title}", "", body] if body else []
 
 
+TEXT_OWNERS = (  # 글 보관본(`자료글.md`)이 있는 대상: (유형, 모델, 자료 모델, 자료 행에서 대상을 가리키는 칸)
+    ("solution", Solution, SolutionFile, "solution_id"),
+    ("strategy", Strategy, WorkspaceFile, "strategy_id"),
+    ("initiative", Initiative, WorkspaceFile, "initiative_id"),
+)
+
+
+def _uploaded_files(db: Session) -> list:
+    """글을 뽑아 보관하는 자료 모두. 붙은 곳이 없는 공간 자료 행(있어서는 안 된다)은 폴더가 없어 뺀다."""
+    return [f for model in (SolutionFile, WorkspaceFile) for f in db.scalars(select(model).order_by(model.id))
+            if isinstance(f, SolutionFile) or f.strategy_id is not None or f.initiative_id is not None]
+
+
 class KnowledgeMirror:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -174,12 +187,12 @@ class KnowledgeMirror:
     def remove_file_text(self, f: SolutionFile | WorkspaceFile) -> None:
         self.path_for(f).unlink(missing_ok=True)
 
-    def keep_file_text(self, uploads_dir: Path, f: SolutionFile, text: str) -> None:
-        """솔루션 자료에서 뽑은 글을 보관본(솔루션마다 하나인 md, `app/file_texts.py`)에 남기고 AI 가 읽는 사본을 쓴다 (커밋한 뒤에 부른다)."""
+    def keep_file_text(self, uploads_dir: Path, f: SolutionFile | WorkspaceFile, text: str) -> None:
+        """올린 자료에서 뽑은 글을 보관본(솔루션·사업 방향·과제마다 하나인 md, `app/file_texts.py`)에 남기고 AI 가 읽는 사본을 쓴다 (커밋한 뒤에 부른다)."""
         file_texts.save(uploads_dir, f, text)
         self.write_file_text(f, file_markdown(f, text))
 
-    def _copied_text(self, f: SolutionFile) -> str | None:
+    def _copied_text(self, f: SolutionFile | WorkspaceFile) -> str | None:
         """이미 있는 사본의 본문 (보관본이 생기기 전에 올린 자료). 없거나 글이 아니면 None, 잠겨 못 읽으면 OSError."""
         try:
             raw = self.path_for(f).read_bytes()
@@ -192,17 +205,17 @@ class KnowledgeMirror:
         except UnicodeDecodeError:
             return None
 
-    def _save_if_alive(self, db: Session, uploads_dir: Path, f: SolutionFile, text: str, note: str) -> None:
+    def _save_if_alive(self, db: Session, uploads_dir: Path, f: SolutionFile | WorkspaceFile, text: str, note: str) -> None:
         """그 사이 지운 자료의 글을 되살리지 않게, 지우기와 같은 잠금 안에서 행이 아직 있는지 보고 남긴다."""
         with file_texts.LOCK, Session(db.get_bind()) as reader:
-            row = reader.get(SolutionFile, f.id)
+            row = reader.get(type(f), f.id)
             if row is not None:
                 file_texts.save(uploads_dir, row, text, note=note)
 
     def keep_texts(self, db: Session, uploads_dir: Path, *, stop: threading.Event | None = None, extract_timeout_s: float | None = None) -> None:
-        """보관본에 없는 솔루션 자료의 글을 채운다: 이미 있는 사본에서 옮기고, 읽었다고 적혔는데 사본도 없으면 원본에서 한 번 읽는다.
+        """보관본에 없는 자료의 글을 채운다: 이미 있는 사본에서 옮기고, 읽었다고 적혔는데 사본도 없으면 원본에서 한 번 읽는다.
         서버를 시작할 때마다, 그리고 사본을 지우기 전에 부른다. 옮기지 못하면(잠김·디스크) 예외를 올려 사본을 지우지 않게 한다."""
-        for f in list(db.scalars(select(SolutionFile).order_by(SolutionFile.id))):
+        for f in _uploaded_files(db):
             if stop is not None and stop.is_set():
                 raise RebuildStopped
             if file_texts.load(uploads_dir, f) is not None:
@@ -214,42 +227,44 @@ class KnowledgeMirror:
                     f.extract_status = "ok"
                     db.commit()
             elif f.extract_status == "ok":
-                self._rebuild_solution_text(db, f, uploads_dir, extract_timeout_s)
+                self._rebuild_file_text(db, f, uploads_dir, extract_timeout_s)
 
     def sweep_texts(self, db: Session, uploads_dir: Path) -> None:
-        """지울 때 못 지운 글을 서버를 시작할 때 정리한다 (`file_texts.sweep`). **삭제 기록(`deletion_logs`)에 남은 자료·솔루션의 글만** 지운다:
+        """지울 때 못 지운 글을 서버를 시작할 때 정리한다 (`file_texts.sweep`). **삭제 기록(`deletion_logs`)에 남은 자료·솔루션·사업 방향·과제의 글만** 지운다:
         DB 에 없다는 것만으로는 지우지 않는다 (DB 가 비었거나 옛 백업으로 되돌린 때 모두 사라지지 않게). 앱이 만든 md 와 사본만 지우고 올린 원본은 건드리지 않는다."""
         def logged(kind: str, ids: set[int]) -> set[int]:
             return {i for i in ids if db.scalar(select(DeletionLog.id).where(DeletionLog.target_type == kind, DeletionLog.target_id == i).limit(1)) is not None}
 
-        root = Path(uploads_dir) / "solutions"
-        folders = {int(p.name): p for p in root.iterdir() if p.is_dir() and p.name.isdecimal()} if root.is_dir() else {}
-        copies = self.root / mirror_folder("solution")
-        copied = {int(p.name) for p in copies.iterdir() if p.is_dir() and p.name.isdecimal()} if copies.is_dir() else set()
-        for number in sorted(set(folders) | copied):
-            folder = root / str(number)
-            try:
-                solution = db.get(Solution, number)
-                if solution is None:
-                    if logged("solution", {number}):
-                        file_texts.drop_all(folder)
-                        shutil.rmtree(copies / str(number), ignore_errors=True)
-                    continue
-                if not file_texts.made_files(folder):
-                    continue
-                numbers = file_texts.numbers_in(folder)
-                live = {i for i in numbers if (f := db.get(SolutionFile, i)) is not None and f.solution_id == number}
-                file_texts.sweep(folder, solution.name, live, logged("solution_file", numbers - live))
-            except OSError:
-                log.exception("솔루션 %s번의 자료 글을 정리하지 못했어요 (다음 시작 때 다시 해요)", number)
+        def numbers(folder: Path) -> set[int]:
+            return {int(p.name) for p in folder.iterdir() if p.is_dir() and p.name.isdecimal()} if folder.is_dir() else set()
 
-    def _rebuild_solution_text(self, db: Session, f: SolutionFile, uploads_dir: Path, extract_timeout_s: float | None) -> None:
-        """솔루션 자료 하나의 사본을 쓴다. 보관본에 글이 있으면 원본은 열지 않는다 (나중에 DRM 이 걸려도 글과 상태가 남는다).
+        for kind, model, file_model, column in TEXT_OWNERS:
+            root, copies = Path(uploads_dir) / file_texts.FOLDERS[kind], self.root / file_texts.FOLDERS[kind]  # 사본도 같은 이름의 폴더에 있다
+            for number in sorted(numbers(root) | numbers(copies)):
+                folder = root / str(number)
+                try:
+                    owner = db.get(model, number)
+                    if owner is None:
+                        if logged(kind, {number}):
+                            file_texts.drop_all(folder)
+                            shutil.rmtree(copies / str(number), ignore_errors=True)
+                        continue
+                    if not file_texts.made_files(folder):
+                        continue
+                    found = file_texts.numbers_in(folder)
+                    live = {i for i in found if (f := db.get(file_model, i)) is not None and getattr(f, column) == number}
+                    file_texts.sweep(folder, owner.name if kind == "solution" else owner.title, live,
+                                     logged("solution_file" if file_model is SolutionFile else "workspace_file", found - live))
+                except OSError:
+                    log.exception("%s %s번의 자료 글을 정리하지 못했어요 (다음 시작 때 다시 해요)", ontology.label(kind), number)
+
+    def _rebuild_file_text(self, db: Session, f: SolutionFile | WorkspaceFile, uploads_dir: Path, extract_timeout_s: float | None) -> None:
+        """자료 하나의 사본을 쓴다. 보관본에 글이 있으면 원본은 열지 않는다 (나중에 DRM 이 걸려도 글과 상태가 남는다).
         글이 없을 때만 원본을 읽어 보관본까지 채운다."""
         text = file_texts.load(uploads_dir, f)
         status = "ok"
         if text is None:
-            path = Path(uploads_dir) / "solutions" / str(f.solution_id) / f.stored_name
+            path = file_texts.folder_for(uploads_dir, f) / f.stored_name
             result = extract_text(path) if extract_timeout_s is None else extract_text_limited(path, extract_timeout_s)
             status = result.status
             if status == "ok":
@@ -263,7 +278,7 @@ class KnowledgeMirror:
 
     def rebuild_all(self, db: Session, uploads_dir: Path, *, stop: threading.Event | None = None,
                     extract_timeout_s: float | None = None) -> None:
-        """사본 폴더를 비우고 DB 의 모든 항목과 자료 텍스트를 새로 쓴다. 솔루션 자료의 글은 비우기 전에 보관본에 옮기고 거기서 다시 쓴다.
+        """사본 폴더를 비우고 DB 의 모든 항목과 자료 텍스트를 새로 쓴다. 자료의 글은 비우기 전에 보관본에 옮기고 거기서 다시 쓴다.
 
         `stop` 이 세워지면 다음 항목 앞에서 `RebuildStopped` 로 멈춘다 (서버 종료). `extract_timeout_s` 가 있으면 자료 파일 하나의
         글 읽기를 그 초까지만 기다린다 (서버 시작 뒤 뒤에서 돌 때). 자료의 읽기 상태는 파일마다 바로 커밋해 쓰기 잠금을 길게 잡지 않는다."""
@@ -282,23 +297,10 @@ class KnowledgeMirror:
         for report in db.scalars(select(ResearchReport).where(ResearchReport.status == "done").order_by(ResearchReport.id)):
             self.sync(report)
         db.commit()
-        for f in list(db.scalars(select(SolutionFile).order_by(SolutionFile.id))):
+        for f in _uploaded_files(db):
             check_stop()
-            self._rebuild_solution_text(db, f, uploads_dir, extract_timeout_s)
-        for f in list(db.scalars(select(WorkspaceFile).order_by(WorkspaceFile.id))):
-            check_stop()
-            owner, owner_id = workspace_owner(f)
-            self._rebuild_file_text(db, f, Path(uploads_dir) / "workspaces" / owner / str(owner_id) / f.stored_name, extract_timeout_s)
+            self._rebuild_file_text(db, f, uploads_dir, extract_timeout_s)
         db.commit()
-
-    def _rebuild_file_text(self, db: Session, f, path: Path, extract_timeout_s: float | None) -> None:
-        """공간 자료 하나의 글을 다시 읽어 사본을 쓰고 읽기 상태를 바로 커밋한다 (DRM 문서는 `extract_text` 가 머리글만 보고 건너뛴다)."""
-        result = extract_text(path) if extract_timeout_s is None else extract_text_limited(path, extract_timeout_s)
-        if f.extract_status != result.status:
-            f.extract_status = result.status
-            db.commit()
-        if result.status == "ok":
-            self.write_file_text(f, file_markdown(f, result.text))
 
     # ----- 연결 구역: 화면의 "연결된 것" 과 같은 related() 에서 만든다 -----
     def _item_ref(self, item) -> str:

@@ -141,7 +141,7 @@
 {% macro detail_head(title, path, obj, can_delete, crumbs=none, sub=none, status=none, primary=none, edit=true) %}
 {% set extra_actions = caller() if caller is defined else "" %}{# 안쪽 call 이 caller 를 가리므로 먼저 받아 둔다 #}
 {% call page_header(title, crumbs=crumbs, sub=sub, status=status, cls="detail") %}
-  {% if can_delete %}<span class="actions-danger">{{ confirm_link(path ~ "/" ~ obj.id ~ "/delete", cls="ghost danger", ask=((delete_impact(obj) ~ " ") if delete_impact(obj) else "") ~ ((backup_left_note() ~ " ") if path == "/solutions" else "") ~ "정말 삭제할까요?") }}</span>{% endif %}
+  {% if can_delete %}<span class="actions-danger">{{ confirm_link(path ~ "/" ~ obj.id ~ "/delete", cls="ghost danger", ask=((delete_impact(obj) ~ " ") if delete_impact(obj) else "") ~ ((backup_left_note() ~ " ") if path in ("/solutions", "/strategies", "/initiatives") else "") ~ "정말 삭제할까요?") }}</span>{% endif %}
   {% if edit %}<a class="button" href="{{ path }}/{{ obj.id }}/edit">수정</a>{% endif %}
   {{ extra_actions }}
   {% if primary %}<a class="button primary" href="{{ primary[1] }}"{% if primary[1].startswith("/activities/new?") %} data-write-here{% endif %}>{{ primary[0] }}</a>{% endif %}{# 활동 기록 쓰기가 주 동작이면 w 키·휴대폰 "+"가 그 주소를 쓴다 #}

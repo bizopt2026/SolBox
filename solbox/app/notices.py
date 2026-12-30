@@ -89,7 +89,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "file_kind": ("ok", "자료 종류를 바꿨어요."),
     "file_deleted": ("ok", "자료를 삭제했어요."),
     "file_deleted_locked": ("warn", "자료는 삭제했지만 뽑아 둔 글은 파일이 잠겨 있어 아직 남아 있어요. 솔박스를 다시 시작하면 지워요."),
-    "file_deleted_unknown": ("warn", "자료는 삭제했지만 뽑아 둔 글이 일부 남아 있을 수 있어요. 솔박스 PC에서 이 솔루션 자료 폴더의 '자료글'로 시작하는 파일을 확인해 주세요."),
+    "file_deleted_unknown": ("warn", "자료는 삭제했지만 뽑아 둔 글이 일부 남아 있을 수 있어요. 솔박스 PC에서 이 자료가 있던 폴더의 '자료글'로 시작하는 파일을 확인해 주세요."),
     "linked_project": ("ok", "기존 프로젝트에 연결했어요."),
     # 본부 영업기회
     "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였어요."),

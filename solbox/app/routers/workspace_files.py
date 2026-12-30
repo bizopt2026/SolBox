@@ -8,11 +8,11 @@ from fastapi.responses import FileResponse
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app import notices
+from app import file_texts, notices
 from app.db import get_db
 from app.guards import WriteBusy, is_busy_error
 from app.intake import clean_name, write_upload
-from app.knowledge import KnowledgeMirror, file_markdown, get_mirror
+from app.knowledge import KnowledgeMirror, get_mirror
 from app.models import Initiative, Strategy, User, WorkspaceFile
 from app.records import DuplicateFile, new_workspace_file, workspace_file_path
 from app.routers._common import get_or_404
@@ -21,13 +21,18 @@ from app.security import ensure_can_delete, require_user
 router = APIRouter()
 
 
+def text_folder(request: Request, owner):
+    """그 공간의 원본과 글 보관본(`자료글.md`)이 있는 폴더."""
+    return file_texts.folder_of(request.app.state.settings.uploads_dir, "strategy" if isinstance(owner, Strategy) else "initiative", owner.id)
+
+
 def _owner_url(owner) -> str:
     return f"/strategies/{owner.id}" if isinstance(owner, Strategy) else f"/initiatives/{owner.id}"
 
 
 def _save_one(db: Session, mirror: KnowledgeMirror, request: Request, owner, upload: UploadFile, name: str, user: User,
-              limit: int, same: list[str]) -> str:
-    """파일 하나: "saved" / "too_big" / "duplicate"."""
+              limit: int, same: list[str], refilled: list[str]) -> str:
+    """파일 하나: "saved" / "too_big" / "duplicate" / "refilled"(같은 자료에 글이 없어 글만 채움)."""
     saved = None
     try:
         saved = new_workspace_file(db, request.app.state.settings, owner, name, user, lambda path: write_upload(upload, path, limit))
@@ -36,6 +41,15 @@ def _save_one(db: Session, mirror: KnowledgeMirror, request: Request, owner, upl
             return "too_big"
         db.commit()
     except DuplicateFile as e:
+        if e.recovered is not None:
+            try:
+                db.commit()
+            except BaseException:
+                db.rollback()
+                raise
+            mirror.keep_file_text(request.app.state.settings.uploads_dir, e.existing, e.recovered.text)
+            refilled.append(e.existing.original_name)
+            return "refilled"
         try:
             db.commit()  # 옛 파일의 해시만 채워졌을 수 있다
         except (OperationalError, WriteBusy):
@@ -49,7 +63,7 @@ def _save_one(db: Session, mirror: KnowledgeMirror, request: Request, owner, upl
         raise
     f, result = saved
     if result.status == "ok":
-        mirror.write_file_text(f, file_markdown(f, result.text))
+        mirror.keep_file_text(request.app.state.settings.uploads_dir, f, result.text)
     return "saved"
 
 
@@ -57,6 +71,7 @@ def _upload(request: Request, db: Session, mirror: KnowledgeMirror, user: User, 
     max_mb = request.app.state.settings.max_upload_mb
     skipped: list[str] = []
     same: list[str] = []
+    refilled: list[str] = []
     busy: list[str] = []
     saved_n = 0
     for upload in files:
@@ -69,19 +84,21 @@ def _upload(request: Request, db: Session, mirror: KnowledgeMirror, user: User, 
             busy.append(name)
             continue
         try:
-            outcome = _save_one(db, mirror, request, owner, upload, name, user, max_mb * 1024 * 1024, same)
+            outcome = _save_one(db, mirror, request, owner, upload, name, user, max_mb * 1024 * 1024, same, refilled)
         except (OperationalError, WriteBusy) as e:
             if saved_n and (isinstance(e, WriteBusy) or is_busy_error(e)):
                 busy.append(name)
                 continue
             raise
-        if outcome == "saved":
+        if outcome in ("saved", "refilled"):
             saved_n += 1
         elif outcome == "too_big":
             skipped.append(name)
     db.refresh(owner)
     mirror.sync(owner)
     notice = ""
+    if refilled:
+        notice += f"글이 없던 자료에 글을 채웠어요: {', '.join(refilled)} (보관하던 원본은 그대로예요). "
     if same:
         notice += f"이미 같은 내용의 자료가 있어 건너뛴 파일: {', '.join(same)}. "
     if busy:
@@ -137,6 +154,7 @@ def delete_file(
     workspace_file_path(request.app.state.settings, f).unlink(missing_ok=True)
     db.delete(f)
     db.commit()
+    left = file_texts.remove(text_folder(request, owner), file_id, owner.title)  # 커밋한 뒤에 (솔루션 자료와 같다)
     db.refresh(owner)
     mirror.sync(owner)
-    return notices.redirect(_owner_url(owner) + "#files", "file_deleted")
+    return notices.redirect(_owner_url(owner) + "#files", f"file_deleted_{left}" if left else "file_deleted")

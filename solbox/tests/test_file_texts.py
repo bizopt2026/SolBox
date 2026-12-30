@@ -32,7 +32,7 @@ def _original(settings, f):
 
 
 def _md(settings, s):
-    return file_texts.path_of(settings.uploads_dir, s.id)
+    return file_texts.folder_of(settings.uploads_dir, "solution", s.id) / "자료글.md"
 
 
 def _copy(settings, f):
@@ -287,7 +287,7 @@ def test_text_comes_back_exactly(tmp_path, text):
     file_texts.save(tmp_path, _F(2, "이름\n<!-- solbox:text -->.txt"), "둘째")
     assert file_texts.load(tmp_path, _F(1)) == text and file_texts.load(tmp_path, _F(2)) == "둘째"
     file_texts.save(tmp_path, _F(1), "바꾼 글")
-    file_texts.remove(tmp_path, 1, 2, "솔루션")
+    file_texts.remove(file_texts.folder_of(tmp_path, "solution", 1), 2, "솔루션")
     assert file_texts.load(tmp_path, _F(1)) == "바꾼 글" and file_texts.load(tmp_path, _F(2)) is None
     assert not list(tmp_path.rglob("*.tmp"))
 
@@ -295,7 +295,7 @@ def test_text_comes_back_exactly(tmp_path, text):
 @pytest.mark.parametrize("broken", [LOCKED, b"\xff\xfe\x00bad", "사람이 새로 쓴 글\n".encode()], ids=["DRM", "깨짐", "다른 글"])
 def test_unreadable_md_is_set_aside_not_overwritten(tmp_path, broken):
     file_texts.save(tmp_path, _F(1), "첫 글")
-    path = file_texts.path_of(tmp_path, 1)
+    path = file_texts.folder_of(tmp_path, "solution", 1) / "자료글.md"
     path.write_bytes(broken)
     assert file_texts.load(tmp_path, _F(1)) is None
     file_texts.save(tmp_path, _F(2), "둘째")
@@ -329,14 +329,14 @@ def test_broken_mark_still_finds_every_text(tmp_path, which, how, n):
     texts = {1: "첫 글\n\n둘째 문단", 2: "가운데\n- 목록", 3: "끝 글"}
     for i, t in texts.items():
         file_texts.save(tmp_path, _F(i), t)
-    path = file_texts.path_of(tmp_path, 1)
+    path = file_texts.folder_of(tmp_path, "solution", 1) / "자료글.md"
     content = path.read_text(encoding="utf-8")
     at = content.index(f"<!-- solbox:file {n} -->")
     mark = MARKS[which].format(n=n) + "\n"
     head, tail = content[:at], content[at:]
     path.write_text(head + tail.replace(mark, "" if how == "지움" else mark.replace(" -->", " --"), 1), encoding="utf-8")
     assert {i: file_texts.load(tmp_path, _F(i)) for i in texts} == texts
-    assert file_texts.remove(tmp_path, 1, n, "솔루션") == ""  # 그 자료의 글만 빠지고 남는 글이 없다
+    assert file_texts.remove(path.parent, n, "솔루션") == ""  # 그 자료의 글만 빠지고 남는 글이 없다
     left = "".join(p.read_text(encoding="utf-8") for p in file_texts.made_files(path.parent))
     assert texts.pop(n) not in left and all(t in left for t in texts.values())
 
