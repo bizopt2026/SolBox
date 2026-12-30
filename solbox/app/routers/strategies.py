@@ -7,13 +7,12 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
-from app import file_texts, guards, notices, ontology, relations, ui, workspaces as ws
+from app import file_texts, guards, leftovers, notices, ontology, relations, ui, workspaces as ws
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Strategy, User
-from app.records import remove_workspace_files
 from app.routers._common import get_deletable_or_404, get_or_404, paginate, resync_objects, row_info, sort_rows
 from app.routers.workspace_files import text_folder
 from app.security import can_delete, require_user
@@ -144,13 +143,10 @@ def delete(
 ):
     s = get_deletable_or_404(db, Strategy, strategy_id, user)
     related = list(s.initiatives)
-    paths = remove_workspace_files(request.app.state.settings, s)
-    texts = text_folder(request, s)
+    names = [f.stored_name for f in s.files]
     mirror.remove(s)
     db.delete(s)  # 과제의 사업 방향 칸은 비워지고(ON DELETE SET NULL) 자료·이력 줄은 함께 지워진다
     db.commit()
-    text_left = not file_texts.drop_all(texts)  # 뽑아 둔 글도 함께. 잠겨서 못 지웠으면 화면에 알리고 다음 시작 때 지운다
-    for p in paths:
-        p.unlink(missing_ok=True)
+    notice = leftovers.after_delete(db, request.app.state.settings.uploads_dir, "strategy", strategy_id, names)  # 원본과 뽑아 둔 글. 남아도 아래 갱신은 한다
     resync_objects(db, mirror, related)
-    return notices.redirect("/strategies", "deleted_text_left" if text_left else "deleted")
+    return notices.redirect("/strategies", notice)

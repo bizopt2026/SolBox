@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import guards, labels, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import guards, labels, leftovers, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -477,6 +477,7 @@ def start_knowledge_rebuild(app: FastAPI) -> threading.Thread:
             with app.state.session_factory() as db:
                 rebuild_if_stale(app.state.mirror, db, app.state.settings.uploads_dir, stop=stop,
                                  extract_timeout_s=app.state.settings.extract_timeout_s)
+                leftovers.clean_at_start(db, app.state.settings.uploads_dir, stop=stop)
         except Exception:  # noqa: BLE001 - 뒤 스레드 밖으로 올리지 않는다 (서버는 그대로)
             logging.getLogger("app").exception("지식 사본 다시 만들기 스레드가 실패했어요")
 
@@ -518,6 +519,7 @@ def create_app(settings: Settings) -> FastAPI:
         with app.state.session_factory() as db:
             if not settings.knowledge_rebuild_background:
                 rebuild_if_stale(app.state.mirror, db, settings.uploads_dir)
+                leftovers.clean_at_start(db, settings.uploads_dir)
             fail_stale_running(db)
             recover_runs(db, worker_on=settings.ai_worker_enabled)
             recover_intakes(db)
