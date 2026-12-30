@@ -98,8 +98,8 @@ def _source(f, note: str) -> str:
     name = " ".join(f.original_name.split())
     lines = [f"## {name}", "", f"- 출처 파일: {name} (자료 {f.id}번, 보관 이름 {f.stored_name})"]
     if f.created_at is not None:
-        lines.append(f"- 올린 때: {f.created_at:%Y-%m-%d %H:%M}")
-    lines.append(f"- {note}: {datetime.now():%Y-%m-%d %H:%M}")
+        lines.append(f"- 올린 때: {f.created_at.isoformat(' ', 'minutes')}")
+    lines.append(f"- {note}: {datetime.now().isoformat(' ', 'minutes')}")
     if f.sha256:
         lines.append(f"- 글을 뽑은 파일의 SHA-256: {f.sha256}")
     return "\n".join(lines) + "\n"

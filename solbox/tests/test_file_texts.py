@@ -53,7 +53,7 @@ def test_upload_keeps_text_and_source_in_one_md_per_solution(user_client, db, se
     assert text.startswith("# 가상 솔루션: ")
     assert "첫 자료 글" in text and "220V" in text and "남의 글" not in text
     assert f"- 출처 파일: 소개.txt (자료 {f.id}번, 보관 이름 {f.stored_name})" in text
-    assert "- 올린 때: " in text and "- 글 뽑은 때: " in text and f.sha256 in text
+    assert f"- 올린 때: {f.created_at.isoformat(' ', 'minutes')}\n" in text and "- 글 뽑은 때: " in text and f.sha256 in text
     assert [p.name for p in _md(settings, s).parent.glob("*.md")] == ["자료글.md"]
 
 

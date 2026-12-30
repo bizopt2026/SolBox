@@ -88,7 +88,7 @@ def test_superseded_apply_deletes_its_copied_files(app, user_client, db, setting
 
     _hook_create_records(monkeypatch, interfere)
     user_client.post(f"/intake/{it.id}/apply", data=form, follow_redirects=False)
-    files = [p for p in (settings.uploads_dir).rglob("*") if p.is_file() and "intake" not in p.parts]
+    files = [p for p in (settings.uploads_dir).rglob("*") if p.is_file() and "intake" not in p.parts and p.name != "자료글.md"]  # 자료글.md: 뽑아 둔 글
     assert len(files) == db.query(SolutionFile).count() == 2  # 밀려난 저장이 복사한 파일은 남지 않는다
 
 

@@ -516,7 +516,7 @@ def test_solution_material_upload_skips_identical_file(user_client, db, settings
     assert names == ["새.txt", "소개서.txt"]
     assert all(f.sha256 for f in db.query(SolutionFile))
     folder = settings.uploads_dir / "solutions" / str(s.id)
-    assert len(list(folder.iterdir())) == 2  # 건너뛴 파일은 디스크에도 남지 않는다
+    assert len([p for p in folder.iterdir() if p.name != "자료글.md"]) == 2  # 건너뛴 파일은 디스크에도 남지 않는다
 
 
 def test_old_files_without_hash_are_compared_lazily(user_client, db, settings):
