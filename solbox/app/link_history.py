@@ -14,7 +14,7 @@ from __future__ import annotations
 from sqlalchemy import event, inspect as sa_inspect, or_, select
 from sqlalchemy.orm import Session
 
-from app import candidates, ontology
+from app import candidates, ontology, visibility
 from app.models import Base, LinkChange, User
 
 _PENDING = "_link_changes_pending"
@@ -214,18 +214,34 @@ def _name(code: str, o) -> str:
     return getattr(o, "name", None) or getattr(o, "title", None) or "(제목 없음)"
 
 
+def _others(rows, code: str, oid: int) -> dict[str, set[int]]:
+    """이력 줄들의 상대: 유형 -> 번호."""
+    out: dict[str, set[int]] = {}
+    for r in rows:
+        t, i = _other(r, code, oid)
+        out.setdefault(t, set()).add(i)
+    return out
+
+
+def _other(r: LinkChange, code: str, oid: int) -> tuple[str, int]:
+    return (r.b_type, r.b_id) if (r.a_type, r.a_id) == (code, oid) else (r.a_type, r.a_id)
+
+
 def rows_for(db: Session, obj, limit: int = ontology.LINK_HISTORY_RECENT) -> list[dict]:
-    """이 기록이 낀 연결 이력 (최신이 위): [{"when", "action", "label", "other", "url", "by", "source"}]."""
+    """이 기록이 낀 연결 이력 (최신이 위): [{"when", "action", "label", "other", "url", "by", "source"}].
+    상대를 볼 수 없는 줄은 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""
     code = ontology.type_of(obj)
-    rows = db.scalars(select(LinkChange).where(or_((LinkChange.a_type == code) & (LinkChange.a_id == obj.id),
-                                                   (LinkChange.b_type == code) & (LinkChange.b_id == obj.id)))
-                      .order_by(LinkChange.id.desc()).limit(limit)).all()
+    stmt = select(LinkChange).where(or_((LinkChange.a_type == code) & (LinkChange.a_id == obj.id),
+                                        (LinkChange.b_type == code) & (LinkChange.b_id == obj.id))).order_by(LinkChange.id.desc())
+
+    def shown(batch) -> list:
+        hidden = {(t, i) for t, ids in _others(batch, code, obj.id).items() if (m := _model_of(t)) is not None for i in visibility.history_hidden(db, m, ids)}
+        return [r for r in batch if _other(r, code, obj.id) not in hidden]
+
+    rows = visibility.recent_shown(db, stmt, LinkChange, limit, shown)
     if not rows:
         return []
-    others: dict[str, set[int]] = {}
-    for r in rows:
-        t, i = (r.b_type, r.b_id) if (r.a_type, r.a_id) == (code, obj.id) else (r.a_type, r.a_id)
-        others.setdefault(t, set()).add(i)
+    others = _others(rows, code, obj.id)
     names: dict[tuple[str, int], str] = {}
     for t, ids in others.items():
         model = _model_of(t)
@@ -237,8 +253,7 @@ def rows_for(db: Session, obj, limit: int = ontology.LINK_HISTORY_RECENT) -> lis
     users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}
     out = []
     for r in rows:
-        mine_a = (r.a_type, r.a_id) == (code, obj.id)
-        t, i = (r.b_type, r.b_id) if mine_a else (r.a_type, r.a_id)
+        t, i = _other(r, code, obj.id)
         name = names.get((t, i))
         label = ontology.TYPES[t].label
         out.append({"when": r.changed_at, "action": ontology.LINK_ACTIONS.get(r.action, r.action), "added": r.action == "added",

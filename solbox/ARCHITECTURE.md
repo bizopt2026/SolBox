@@ -80,7 +80,7 @@ flowchart LR
 | `app/file_texts.py` | 솔루션·사업 방향·과제 자료에서 뽑은 글의 보관본(대상마다 하나인 `자료글.md`) 읽기·쓰기·빼기 |
 | `app/leftovers.py` | 통째로 지운 솔루션·사업 방향·과제의 올린 원본 지우기: 지울 때(`after_delete`, 파일마다 따로)와 시작할 때(`clean_at_start`, 삭제 기록과 꼭 맞는 것만). 남은 것은 `AppSetting` `leftover_originals` → 운영 경고 줄 |
 | `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
-| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`), 팀, 로그인·비밀번호 |
+| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`, 이력 줄 `history_hidden`), 팀, 로그인·비밀번호 |
 | `app/redraw.py` | POST 가 다시 그리는 화면을 GET 과 같은 보기 범위로 그림(`@redraws`), 빠뜨린 화면 알아내기(`check`, `main.render` 가 부름) |
 | `app/origin.py`, `impact.py`, `deletions.py`, `history.py`, `link_history.py` | 등록 경로, 지우기 영향·삭제 기록, 칸·연결 이력 |
 | `app/checks.py`, `markdown_lite.py`, `korean.py`, `idparse.py` | 시스템이 붙이는 확인 항목 문구, AI 답변 Markdown, 조사, 주소 번호 |
