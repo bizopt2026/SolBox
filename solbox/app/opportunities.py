@@ -681,10 +681,10 @@ STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 
 
-def stale_detail(db: Session, opps: Iterable[Opportunity], today) -> dict[int, list[tuple[str, str, str]]]:
-    """{번호: [(사유 코드, 배지 색, 사유 글)]} (멈추지 않은 건은 빈 목록). 질의 수는 건수와 무관하다."""
+def stale_detail(db: Session, opps: Iterable[Opportunity], today, touches: dict | None = None) -> dict[int, list[tuple[str, str, str]]]:
+    """{번호: [(사유 코드, 배지 색, 사유 글)]} (멈추지 않은 건은 빈 목록). 질의 수는 건수와 무관하다. `touches` 는 이미 구한 `last_touches`."""
     opps = list(opps)
-    touches = last_touches(db, opps)
+    touches = last_touches(db, opps) if touches is None else touches
     return {o.id: [(c, ontology.OPPORTUNITY_STALE_TONES[c], stale_text(c, o, today, touches[o.id]))
                    for c in stale_reasons(o, today, touches[o.id])] for o in opps}
 

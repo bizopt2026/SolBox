@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, source_chip, check_badge, pill, confirm_link, ai_attrs, ai_note %}
+{% from "_macros.html" import page_header, source_chip, check_badge, confirm_link, ai_attrs, ai_note %}
 {% block title %}구성안 · {{ title }}{% endblock %}
 {% block content %}
-{{ page_header("구성안 검토·수정", crumbs=ui.crumbs("proposal", title, "/proposals/" ~ proposal.id, "구성안"), sub="슬라이드를 열어 고치고, 확인할 점을 하나씩 체크해 주세요.", status=pill("proposal_status", proposal.status)) }}
+{{ page_header("구성안 검토·수정", crumbs=ui.crumbs("proposal", title, "/proposals/" ~ proposal.id, "구성안"), sub="읽고 맞으면 \"확인함\"을 눌러요. 다음 장이 열려요.") }}
 {% set job = proposal.active_job %}
 {% if busy and job.kind == "proposal_slide" %}{% with section="outline" %}{% include "proposals/_job_box.html" %}{% endwith %}
 {% elif busy %}<p class="error" role="alert">AI 작업이 진행 중이에요. 끝난 뒤에 수정해 주세요.</p>
@@ -14,9 +14,7 @@
 <div class="outline-bar">
   <div class="outline-summary">
     <p class="ob-total"><strong>{{ cards | length }}장</strong>{% if proposal.outline_updated_at %} <span class="muted">· 마지막 저장 {{ kdatetime(proposal.outline_updated_at) }}</span>{% endif %}</p>
-    <p class="check-summary">
-      <span class="count-evidence">근거 문제 {{ summary.evidence }}장</span> · <span class="count-decide">확인할 점 {{ summary.decide }}장</span> · <span class="count-done">확인 끝 {{ summary.done }}장</span>
-    </p>
+    {% set checks = check_progress(proposal.outline) %}<p class="check-progress"{% if not checks.total %} hidden{% endif %}>{{ checks.text }}</p>
   </div>
   <div class="outline-tools">
     <button type="button" class="small remaining-toggle" aria-pressed="false" hidden>남은 장만 보기</button>
@@ -40,8 +38,8 @@
     </span>
     <span class="slide-badges">
       <span class="badge tone-slate">{{ slide_kinds.get(s.kind, s.kind) }}</span>
-      {% if st.evidence %}<span class="badge tone-bad">근거 문제 {{ st.evidence }}</span>{% endif %}
-      {% if st.decide %}<span class="badge tone-warn">확인할 점 {{ st.decide }}</span>{% endif %}
+      {% if st.evidence %}<span class="badge tone-bad">{{ ont.CHECK_KINDS.evidence }}</span>{% endif %}
+      {% if st.evidence or st.decide %}<span class="badge tone-{{ "bad" if st.evidence else "warn" }}">확인할 곳 {{ st.evidence + st.decide }}곳</span>{% endif %}
       {% if not st.evidence and not st.decide and st.done %}<span class="badge tone-ok">확인 끝</span>{% endif %}
     </span>
   </summary>
@@ -97,10 +95,10 @@
   {% if card.checks %}
   <div class="checks check-{{ st.level }}">
     <div class="checks-head">
-      <strong>확인할 점</strong>
+      <strong>확인할 곳</strong>
       {% if not busy %}
       {% if card.unchecked >= 2 %}
-      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="1"><button type="submit" class="small">이 장의 항목 모두 확인함</button></form>
+      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="1"><button type="submit" class="small">이 장 모두 확인함</button></form>
       {% elif card.unchecked == 0 and card.checks | length >= 2 %}
       <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="0"><button type="submit" class="small linklike">확인 모두 취소</button></form>
       {% endif %}
@@ -112,10 +110,10 @@
         {% if not busy %}
         <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check" class="tick-form" data-ajax-check>
           <input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}"><input type="hidden" name="done" value="{{ 0 if it.checked else 1 }}">
-          <button type="submit" class="tick" aria-label="확인함" aria-pressed="{{ 'true' if it.checked else 'false' }}" title="{{ '확인함 취소' if it.checked else '확인함으로 표시' }}">{% if it.checked %}&#10003;{% endif %}</button>
+          <button type="submit" class="tick" aria-label="확인함" aria-pressed="{{ 'true' if it.checked else 'false' }}" title="{{ '다시 누르면 취소돼요' if it.checked else '맞으면 눌러요' }}">{% if it.checked %}<span aria-hidden="true">&#10003;</span> {% endif %}확인함</button>
         </form>
         {% endif %}
-        {{ check_badge(it.kind, it.text) }} <span class="check-text">{{ it.text }}</span>
+        {% if it.kind == "evidence" %}{{ check_badge(it.kind, it.text) }} {% endif %}<span class="check-text">{{ it.text }}</span>
       </li>
       {% endfor %}
     </ul>

@@ -37,7 +37,7 @@ def test_home_numbers_match_direct_counts(user_client, db, world, monkeypatch):
     db.add(Intake(note="정리중", status="analyzing", created_by_id=kim.id))
     db.add(FollowUp(activity_id=world.a_kick.id, task="지난 일", due=TODAY - timedelta(days=4), position=9))
     db.commit()
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     for code in ontology.STAGE_FLOW:
         n = db.scalar(select(func.count()).select_from(Solution).where(Solution.stage == code))
         cell = re.search(rf'<a class="flow-cell[^"]*" href="/solutions\?stage={code}".*?</a>', page, re.S).group(0)
@@ -89,7 +89,7 @@ def test_home_query_count_is_bounded(app, user_client, db, world):
         db.add(Intake(note=f"B{i}", status="ready", created_by_id=kim.id))
     db.commit()
     large = _count_queries(app, lambda: user_client.get("/"))
-    assert large <= small + 4 and large <= 32, (small, large)  # 31: 새 입찰 공고 수 한 번, 32: 관심 발주계획 공고 수 한 번 (2026-12-10, 기록 수와 무관)  # 조건부 질의(묶음 파일 수 등)만 더해지고 기록 수와는 무관
+    assert large <= small + 4 and large <= 34, (small, large)  # 31: 새 입찰 공고 수 한 번, 32: 관심 발주계획 공고 수 한 번 (2026-12-10, 기록 수와 무관), 34: 처음 안내의 끝낸 단계 한 번, 보이는 줄의 띠 (2027-01-01)  # 조건부 질의(묶음 파일 수 등)만 더해지고 기록 수와는 무관
 
 
 def test_home_empty_database_renders_intentionally(user_client, db):

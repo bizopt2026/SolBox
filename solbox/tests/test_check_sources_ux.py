@@ -10,7 +10,7 @@ from app.checks import check_kind
 from app.deck import build_deck
 from app.knowledge import KnowledgeMirror
 from app.models import Activity, Project, Customer, Partner, Proposal, ResearchReport, ResearchRun, Solution, SolutionFile
-from app.proposals import deck_is_stale, outline_check_summary, section_summaries, slide_check_state
+from app.proposals import check_progress, deck_is_stale, next_open_slide, section_summaries, slide_check_state
 from app.sources import SourceLookup, describe_source
 from tests.conftest import finished_run, outlined_proposal, sample_outline
 
@@ -42,8 +42,10 @@ def test_slide_check_state_and_summary():
     assert slide_check_state({"needs_check": ["x"], "checked": ["x"]}) == {"evidence": 0, "decide": 0, "done": 1, "level": "clear"}
     assert slide_check_state({})["level"] == "clear"
     outline = {"slides": [s, {"needs_check": ["근거 자료 없음"]}, {"needs_check": ["x"], "checked": ["x"]}, {}]}
-    assert outline_check_summary(outline) == {"evidence": 1, "decide": 1, "done": 1, "open": 2}
-    assert outline_check_summary(None)["open"] == 0
+    assert check_progress(outline) == {"done": 2, "total": 5, "left": 3, "text": "2/5 확인함"}  # 수는 확인할 곳 하나로만 센다
+    assert check_progress(None) == {"done": 0, "total": 0, "left": 0, "text": ""}
+    assert [next_open_slide(outline, i) for i in range(4)] == [0, 1, 0, 0]  # 그 장에 남았으면 그 장, 없으면 뒤, 뒤에 없으면 앞
+    assert next_open_slide({"slides": [{"needs_check": ["x"], "checked": ["x"]}]}, 0) is None
 
 
 def test_check_route_toggles_and_redirects(user_client, db, settings):
@@ -51,7 +53,7 @@ def test_check_route_toggles_and_redirects(user_client, db, settings):
     before = p.outline_updated_at
     url = f"/proposals/{p.id}/outline/slides/2/check"
     r = user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?open=2#slide-2"
+    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline#to-check"  # 하나뿐인 곳을 다 봤다: 맨 위의 "PPT 만들기"로
     db.refresh(p)
     assert p.outline["slides"][2]["checked"] == ["절감률 수치"] and p.outline_updated_at > before
     user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"})
@@ -87,7 +89,7 @@ def test_old_outline_without_checked_key_renders(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     assert 'aria-label="확인함"' in page
-    assert "확인할 곳이 1곳 남아 있어요. 3장 1곳" in re.sub(r"<[^>]+>", "", page)
+    assert "확인할 곳이 1곳 있어요." in page and "0/1 확인함" in page
 
 
 def test_edit_drops_checked_for_removed_text(user_client, db, settings):
@@ -112,14 +114,15 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     text = re.sub(r"<[^>]+>", "", page)
-    assert "근거 문제 1장 · 확인할 점 2장 · 확인 끝 1장" in text
+    assert "1/5 확인함" in text and "확인할 곳이 4곳 있어요." in text and not re.search(r"(근거 문제|확인할 점|확인 끝) \d", text)  # 수는 한 가지로만
     card = lambda i: re.search(rf'<details class="card slide-card([^"]*)" id="slide-{i}"', page).group(1)
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
     assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
     assert "남은 장만 보기" in page
-    assert "1장은 근거를 찾지 못했어요." in text and "보내기 전에 확인해 주세요." in text
-    assert "확인할 곳이 4곳 남아 있어요. 2장 1곳, 3장 1곳, 4장 2곳" in text
-    assert section_summaries(p, [])["outline"] == "8장 · 근거 문제 1장 · 확인할 점 2장"
+    assert "남은 장: 2장 1곳, 3장 1곳, 4장 2곳" in text and "보내기 전에 확인해 주세요." in text
+    detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
+    assert "확인할 곳: 2장 1곳 (근거 문제), 3장 1곳, 4장 2곳." in detail and "보내기 전에 확인해 주세요." in detail  # 근거를 못 찾은 장도 그대로 알린다
+    assert section_summaries(p, [])["outline"] == "8장 · 1/5 확인함"
 
 
 def test_detail_page_notice_counts_unchecked_only(user_client, db, settings):
@@ -312,11 +315,11 @@ def test_mixed_slide_shown_consistently(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     text = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}/outline").text)
-    assert "확인할 곳이 1곳 남아 있어요. 3장 1곳" in text and "근거 문제 0장 · 확인할 점 1장 · 확인 끝 0장" in text
+    assert "확인할 곳이 1곳 있어요." in text and "1/2 확인함" in text
     assert "check-decide" in re.search(r'<details class="card slide-card([^"]*)" id="slide-2"', user_client.get(f"/proposals/{p.id}/outline").text).group(1)
-    assert section_summaries(p, [])["outline"] == "8장 · 확인할 점 1장"
+    assert section_summaries(p, [])["outline"] == "8장 · 1/2 확인함"
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
-    assert "확인할 곳이 1곳 남아 있어요. 3장 1곳" in detail and "8장 · 확인할 점 1장" in detail
+    assert "확인할 곳: 3장 1곳." in detail and "8장 · 1/2 확인함" in detail
 
 
 # ---------------------------------------------------------------- 4묶음: 방향 카드와 출처 번호
@@ -386,7 +389,7 @@ def test_direction_full_summary_and_roles_inside_details(user_client, db, settin
     assert f'title="{long.strip()}"' in page
 
 
-def test_slide_summary_shows_both_counts(user_client, db, settings):
+def test_slide_summary_shows_one_count_and_the_evidence_mark(user_client, db, settings):
     p = outlined_proposal(db, settings)
     slides = [dict(s) for s in p.outline["slides"]]
     slides[1]["needs_check"] = ["근거 자료 없음: x", "값 a", "값 b"]
@@ -394,7 +397,7 @@ def test_slide_summary_shows_both_counts(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     s = re.findall(r'<summary class="slide-summary">(.*?)</summary>', page, re.S)[1]
-    assert "근거 문제 1" in s and "확인할 점 2" in s
+    assert "근거 문제" in s and "확인할 곳 3곳" in s
 
 
 def test_rebuild_button_class_only_with_directions(user_client, db, settings):
