@@ -16,7 +16,7 @@ def _make(db, stage, name="S"):
 def test_list_shows_a_badge_per_stage(user_client, db):
     for i, stage in enumerate(("intake", "tapping", "survey", "boxed", "hold")):
         _make(db, stage, f"S{i}")
-    html = user_client.get("/solutions").text
+    html = user_client.get("/solutions?view=table").text
     for stage, name in (("intake", "아이템 접수"), ("tapping", "사전 태핑"), ("survey", "수요조사"), ("boxed", "박스 등록"), ("hold", "보류")):
         assert f'<span class="badge {ontology.tone_class("stage", stage)}" data-code="{stage}" title="{ontology.code_help("stage", stage)}">{name}</span>' in html
 

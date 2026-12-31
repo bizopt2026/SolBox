@@ -148,7 +148,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
     var key = e.key;
     if (key === "j" || key === "k") {
-      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title"))
+      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title, .ov-board a.ov-item:not(.dim)"))
         .filter(function (a) { return a.tagName === "A" && a.offsetParent !== null; });
       if (!links.length) return;
       e.preventDefault();
@@ -1449,4 +1449,78 @@
     document.body.appendChild(form);
     form.submit();
   });
+})();
+
+// 솔루션 한눈판 (2026-12-31): 솔루션을 누르면 상세로 가는 대신 미리보기를 연다. 위아래 화살표로 다음 솔루션의 미리보기, 다시 누르거나 ✕·Esc 로 닫기.
+// 새 탭으로 열기(Ctrl·⌘·Shift·가운데 단추)는 링크 그대로다. 조각을 못 받으면(로그인 끝남·지워진 솔루션·연결 끊김) 상세 주소로 보낸다.
+(function () {
+  var board = document.querySelector("[data-solution-board]");
+  var panel = document.getElementById("solution-preview");
+  var scrim = document.querySelector("[data-ov-scrim]");
+  if (!board || !panel || !scrim) return;
+  document.body.appendChild(scrim);
+  document.body.appendChild(panel);
+  var current = null, turn = 0;
+  function isSheet() { return window.matchMedia("(max-width: 759px)").matches; }
+  // 카드 세로줄: 서버는 셋으로 나눠 보낸다. 태블릿(601~1099px)은 둘로 다시 나눈다: 차례대로 가장 짧은 줄에 (app/solution_board.py 의 spread 와 같은 셈)
+  var cols = Array.prototype.slice.call(board.querySelectorAll(".ov-col"));
+  var cards = Array.prototype.slice.call(board.querySelectorAll(".ov-card")).sort(function (a, b) { return a.dataset.order - b.dataset.order; });
+  var tablet = window.matchMedia("(min-width: 601px) and (max-width: 1099px)");
+  function spread() {
+    var n = tablet.matches ? 2 : cols.length, heights = cols.slice(0, n).map(function () { return 0; });
+    cards.forEach(function (c) {
+      var at = heights.indexOf(Math.min.apply(null, heights));
+      cols[at].appendChild(c);
+      heights[at] += 62 + 26 * c.dataset.rows;
+    });
+    cols.forEach(function (c, i) { c.hidden = i >= n; });
+  }
+  if (tablet.matches) spread();
+  tablet.addEventListener("change", spread);
+  function mark(item) {
+    if (current) { current.classList.remove("on"); current.removeAttribute("aria-current"); }
+    current = item;
+    if (item) { item.classList.add("on"); item.setAttribute("aria-current", "true"); }
+  }
+  function close(back) {
+    var item = current;
+    turn++;
+    mark(null);
+    panel.hidden = scrim.hidden = true;
+    if (back && item) item.focus({ preventScroll: true });
+  }
+  function open(item, intoPanel) {
+    var mine = ++turn;
+    mark(item);
+    fetch(item.getAttribute("data-preview"), { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error("preview");
+      return r.text();
+    }).then(function (html) {
+      if (mine !== turn) return;  // 그사이 다른 솔루션을 눌렀거나 닫았다
+      panel.classList.toggle("left", item.getBoundingClientRect().right > document.documentElement.clientWidth - 344);  // 오른쪽 칸이 누른 줄을 가리면 왼쪽에서
+      panel.innerHTML = html;
+      panel.scrollTop = 0;
+      panel.hidden = scrim.hidden = false;
+      if (intoPanel || isSheet()) panel.focus({ preventScroll: true });
+    }).catch(function () { if (mine === turn) window.location.href = item.href; });
+  }
+  board.addEventListener("click", function (e) {
+    var item = e.target.closest("a.ov-item");
+    if (!item || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (item === current && !panel.hidden) close(true);
+    else open(item, e.detail === 0);  // 키보드(Enter)로 열면 초점도 미리보기로
+  });
+  board.addEventListener("keydown", function (e) {
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.ctrlKey || e.metaKey || e.altKey || !e.target.matches("a.ov-item")) return;
+    var items = Array.prototype.filter.call(board.querySelectorAll("a.ov-item:not(.dim)"), function (a) { return a.offsetParent !== null; });
+    var next = items[items.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)];
+    e.preventDefault();
+    if (!next) return;
+    next.focus();
+    open(next, false);
+  });
+  panel.addEventListener("click", function (e) { if (e.target.closest("[data-ov-close]")) close(true); });
+  scrim.addEventListener("click", function () { close(true); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden && !e.defaultPrevented) { e.preventDefault(); close(true); } });
 })();

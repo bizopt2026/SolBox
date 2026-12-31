@@ -47,10 +47,10 @@ def test_stage_change_and_invalid_stage(user_client, db):
 
 def test_list_filters_by_stage_and_query(user_client, db):
     db.add_all([Solution(name="에너지 절감", stage="boxed"), Solution(name="안전 관제", stage="hold", tags="CCTV", summary="영상 분석")]); db.commit()
-    assert "안전 관제" not in user_client.get("/solutions?stage=boxed").text
-    assert "안전 관제" in user_client.get("/solutions?q=CCTV").text
-    assert "안전 관제" in user_client.get("/solutions?q=영상").text
-    assert "에너지 절감" not in user_client.get("/solutions?q=CCTV").text
+    assert "안전 관제" not in user_client.get("/solutions?view=table&stage=boxed").text
+    assert "안전 관제" in user_client.get("/solutions?view=table&q=CCTV").text
+    assert "안전 관제" in user_client.get("/solutions?view=table&q=영상").text
+    assert "에너지 절감" not in user_client.get("/solutions?view=table&q=CCTV").text
 
 
 def test_detail_lists_activities_newest_first(user_client, db):

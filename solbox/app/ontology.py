@@ -457,6 +457,11 @@ SOLUTION_GROUP_PARAM = "group"  # 솔루션 목록 `?group=field|stage|business_
 SOLUTION_GROUP_COOKIE = "solution_group"  # 사용자가 고른 묶어 보기를 기억하는 쿠키 (DB 에 두지 않는다)
 SOLUTION_GROUPS = {"field": "분야", "stage": "발굴 단계", "business_type": "사업방식", "partner": "파트너"}  # 묶어 볼 기준 (이 순서로 보인다)
 SOLUTION_GROUP_NONE_LABELS = {"field": SOLUTION_FIELD_NONE, "business_type": "사업방식 미지정", "partner": "파트너 없음"}
+# 솔루션 목록의 보기 (사용자 결정 2026-12-31): 한눈판(기본, 분야 카드마다 솔루션·파트너 이름을 펼친다) / 표
+SOLUTION_VIEW_PARAM = "view"  # `?view=board|table` (값이 없으면 기억한 값, 그것도 없으면 첫 항목)
+SOLUTION_VIEW_COOKIE = "solution_view"  # 사용자가 고른 보기를 기억하는 쿠키 (DB 에 두지 않는다)
+SOLUTION_VIEWS = {"board": "한눈판", "table": "표 보기"}
+SOLUTION_BOARD_GROUP = "field"  # 한눈판에서 묶는 기준을 고르지 않았을 때
 
 
 def clean_business_types(raw) -> list[str]:

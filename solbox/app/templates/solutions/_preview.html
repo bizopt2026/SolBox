@@ -1,0 +1,18 @@
+{# 한눈판 미리보기 조각 (GET /solutions/<번호>/preview). 목록과 상세에 이미 보이는 값만 쓴다. 삭제는 본인이 등록했거나 관리자일 때만, 목록 줄과 같은 되묻기 #}
+{% from "_macros.html" import stage_badge, links_text, date_text, none_dash, origin_cell, confirm_link %}
+<div class="ov-prev-head"><h2>{{ s.name }}</h2><button type="button" class="ghost ov-x" data-ov-close aria-label="미리보기 닫기">✕</button></div>
+{% if s.summary %}<p class="ov-sum">{{ s.summary }}</p>{% endif %}
+<p class="ov-tags">{{ stage_badge(s.stage) }}<span>{% if s.field %}{{ s.field.name }}{% if not s.field.active %} {{ ont.SOLUTION_FIELD_INACTIVE }}{% endif %}{% else %}{{ ont.SOLUTION_FIELD_NONE }}{% endif %}</span></p>
+<div class="ov-acts"><a class="button ov-go" href="/solutions/{{ s.id }}">상세 열기</a><a class="button" href="/proposals/new?solution_id={{ s.id }}">제안 만들기</a></div>
+<dl>
+  <dt>파트너</dt><dd>{% if s.partner %}<a href="/partners/{{ s.partner.id }}">{{ s.partner.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
+  {% if s.business_type_codes %}<dt>사업방식</dt><dd>{% for c in s.business_type_codes %}{{ ont.BUSINESS_TYPES[c] }}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
+  {% if s.usage_direction %}<dt>활용 방향</dt><dd>{{ s.usage_direction }}</dd>{% endif %}
+  {% if s.applicable_types %}<dt>적용 유형</dt><dd>{{ s.applicable_types }}</dd>{% endif %}
+  <dt>연결</dt><dd>{{ links_text(i) }}</dd>
+  <dt>자료</dt><dd>{{ s.files | length }}건</dd>
+  <dt>최근 활동</dt><dd>{{ date_text(i.latest) }}</dd>
+  {% if s.origin_type in ont.ORIGINS_SHOWN %}<dt>유래</dt><dd>{{ origin_cell(s) }}</dd>{% endif %}
+  {% set tags = (s.tags or "").split(",") | map("trim") | select | list %}{% if tags %}<dt>태그</dt><dd>{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</dd>{% endif %}
+</dl>
+<div class="ov-foot"><a class="button small" href="/solutions/{{ s.id }}/edit">수정</a>{% if can_delete %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ ask ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</div>

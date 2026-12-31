@@ -158,20 +158,20 @@ def test_memo_is_html_escaped(user_client, db):
 def test_solution_list_badges_and_filter(user_client, db):
     for name, types in (("A 솔루션", ["build"]), ("B 솔루션", ["build", "invest"]), ("C 솔루션", []), ("D 솔루션", ["lease"])):
         user_client.post("/solutions", data=_solution_form(name=name, types=types), follow_redirects=False)
-    page = user_client.get("/solutions").text
+    page = user_client.get("/solutions?view=table").text
     assert "사업방식" in page and "구축형" in page and "투자형" in page and 'data-code="invest"' in page
     for code, expect in (("build", {"A 솔루션", "B 솔루션"}), ("invest", {"B 솔루션"}), ("lease", {"D 솔루션"})):
-        page = user_client.get(f"/solutions?business_type={code}").text
+        page = user_client.get(f"/solutions?view=table&business_type={code}").text
         assert {n for n in ("A 솔루션", "B 솔루션", "C 솔루션", "D 솔루션") if f">{n}</a>" in page} == expect, code
     # 알 수 없는 값은 전체, 탭의 건수는 걸러 보기 전 목록 기준
-    page = user_client.get("/solutions?business_type=zzz").text
+    page = user_client.get("/solutions?view=table&business_type=zzz").text
     assert all(f">{n} 솔루션</a>" in page for n in "ABCD")
-    tabs = re.search(r'aria-label="사업방식">(.*?)</nav>', user_client.get("/solutions").text, re.S).group(1)
+    tabs = re.search(r'aria-label="사업방식">(.*?)</nav>', user_client.get("/solutions?view=table").text, re.S).group(1)
     assert re.findall(r"(구축형|임대형|투자형)<b>(\d+)</b>", tabs) == [("구축형", "2"), ("임대형", "1"), ("투자형", "1")]
     # 다른 걸러 보기와 함께 쓰면 탭 링크가 조건을 이어 간다
-    page = user_client.get("/solutions?q=" + "솔루션").text
+    page = user_client.get("/solutions?view=table&q=" + "솔루션").text
     assert re.search(r'href="[^"]*q=%EC%86%94%EB%A3%A8%EC%85%98[^"]*business_type=invest|href="[^"]*business_type=invest[^"]*q=%EC%86%94%EB%A3%A8%EC%85%98', page)
-    assert "business_type=invest" not in user_client.get("/solutions?q=B").text  # 결과 1건이면 모든 탭이 같은 건수라 숨김 (6차 비평 F5)
+    assert "business_type=invest" not in user_client.get("/solutions?view=table&q=B").text  # 결과 1건이면 모든 탭이 같은 건수라 숨김 (6차 비평 F5)
 
 
 def test_solution_guard_detects_concurrent_type_change(user_client, db):
