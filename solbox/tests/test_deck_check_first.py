@@ -1,6 +1,8 @@
 """PPT 화면 (2027-01-01 직관성 개선): 고객에게 보내기 전에 확인할 곳 먼저, 안내 상자 하나, 같은 버튼 한 번. 이름은 모두 지어낸 것이다."""
 import re
 
+import pytest
+
 from app.proposals import OUTLINE_STANDARD
 from tests.conftest import outlined_proposal
 from tests.test_next_step_screens import _blue, _press, _strip
@@ -45,6 +47,35 @@ def test_deck_box_has_no_button_the_strip_already_has(user_client, db, settings)
     assert "내부 검토용 PPT" in more and "고객에게 보내지 마세요" in more and "다시 만들기</button>" in more and "<button" not in head
     page = user_client.get(f"/proposals/{p.id}/outline").text  # 구성안 화면에는 띠가 없어 여기가 파란 버튼
     assert _box(page).split('<details class="deck-more">')[0].count('class="button primary"') == 1
+
+
+BEFORE_SENDING = "확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요."
+
+
+def _outline_blue(html):
+    """구성안 화면의 PPT 상자에 있는 파란 버튼들의 글 (띠가 없는 화면)."""
+    return [m for pair in re.findall(r'<a class="button primary"[^>]*>([^<]+)</a>|<button[^>]*class="primary"[^>]*>([^<]+)</button>', _box(html)) for m in pair if m]
+
+
+@pytest.mark.parametrize("checks", [True, False])
+def test_both_screens_put_checking_before_sending(user_client, db, settings, checks):
+    p = _built(user_client, db, settings, checks=checks)
+    detail, outline = (user_client.get(f"/proposals/{p.id}{tail}").text for tail in ("", "/outline"))
+    first = f"/proposals/{p.id}/outline?open=2#slide-2"
+    assert _blue(detail) == [("a", first if checks else f"/proposals/{p.id}/deck")]
+    assert _outline_blue(outline) == (["확인하기"] if checks else ["고객용 PPT 내려받기"])
+    assert _box(outline).count("고객용 PPT 내려받기") == 1  # 확인할 곳이 남아도 내려받기는 있다
+    assert (f'<a class="button primary" href="{first}">확인하기</a>' in _box(outline)) == checks
+    for html in (detail, outline):
+        assert _box(html).count(BEFORE_SENDING) == (1 if checks else 0)
+
+
+def test_outline_page_asks_to_check_before_making_too(user_client, db, settings):
+    p = outlined_proposal(db, settings)
+    assert _outline_blue(user_client.get(f"/proposals/{p.id}/outline").text) == ["확인하기"]
+    p.outline = {**p.outline, "slides": [{**s, "needs_check": []} for s in p.outline["slides"]]}
+    db.commit()
+    assert _outline_blue(user_client.get(f"/proposals/{p.id}/outline").text) == ["PPT 만들기"]
 
 
 def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):

@@ -12,7 +12,7 @@ from app.models import AIJob, Proposal
 from app.proposals import deck_is_stale, display_title
 from tests.conftest import _logged_in_client, outlined_proposal, nloc
 
-STALE = "구성안이 바뀌었어요. 다시 생성하세요."
+STALE = "구성안이 바뀌었어요. 다시 만들어 주세요."
 FAILED = "PPT 파일을 만들지 못했어요."
 
 
@@ -115,12 +115,12 @@ def test_deck_refused_while_ai_busy(user_client, db, settings):
 
 def test_needs_check_notice(user_client, db, settings):
     p = outlined_proposal(db, settings)
-    assert "확인할 항목이 남은 장: 확인할 점 1장" in user_client.get(f"/proposals/{p.id}").text
-    assert "확인할 항목이 남은 장: 확인할 점 1장" in user_client.get(f"/proposals/{p.id}/outline").text
+    assert "확인할 곳이 1곳 남아 있어요" in user_client.get(f"/proposals/{p.id}").text
+    assert "확인할 곳이 1곳 남아 있어요" in user_client.get(f"/proposals/{p.id}/outline").text
     slides = [dict(s, needs_check=[]) for s in p.outline["slides"]]
     p.outline = {**p.outline, "slides": slides}
     db.commit()
-    assert "확인할 항목이 남은 장" not in user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
+    assert "확인할 곳이" not in user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
 
 
 def test_works_without_ai(tmp_path, db, settings):

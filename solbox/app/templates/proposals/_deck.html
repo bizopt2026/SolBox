@@ -24,7 +24,7 @@
   {% if outline_old %}<div class="deck-outline-old"><p><b>구성안을 먼저 다시 만들어야 새 품질이 들어가요.</b> 예전 기준으로 만든 구성안이라, PPT만 다시 만들면 글과 그래프는 그대로예요.</p>
     <p>다시 만들면 직접 고친 내용과 확인 표시는 없어져요. 남길 내용은 <a href="/proposals/{{ proposal.id }}#outline">4번 슬라이드 구성안</a>의 "추가 지시"에 적고 거기서 다시 만들어 주세요.</p>
     {% if not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/outline" data-confirm="구성안을 다시 만들까요? 직접 고친 내용과 확인 표시는 없어져요." data-ok="다시 만들기"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="만드는 중…">구성안 다시 만들기</button></form>{% endif %}</div>{% endif %}
-  {% if open_checks %}<p class="deck-warn"><b>확인할 곳이 {{ open_checks }}곳 남아 있어요.</b> <span class="deck-open-slides">{% for o in slides_open %}<a href="/proposals/{{ proposal.id }}/outline?open={{ o.index }}#slide-{{ o.index }}" title="{{ o.title }}">{{ o.index + 1 }}장 {{ o.open }}곳</a>{{ ", " if not loop.last }}{% endfor %}</span>{% if cs.evidence %} {{ cs.evidence }}장은 근거를 찾지 못했어요.{% endif %}</p>{% endif %}
+  {% if open_checks %}<p class="deck-warn"><b>확인할 곳이 {{ open_checks }}곳 남아 있어요.</b> <span class="deck-open-slides">{% for o in slides_open %}<a href="/proposals/{{ proposal.id }}/outline?open={{ o.index }}#slide-{{ o.index }}" title="{{ o.title }}">{{ o.index + 1 }}장 {{ o.open }}곳</a>{{ ", " if not loop.last }}{% endfor %}</span>{% if cs.evidence %} {{ cs.evidence }}장은 근거를 찾지 못했어요.{% endif %} 확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요.</p>{% endif %}
   {% if held %}<p class="deck-held"><b>{{ held | length }}장은 고객용 파일에 넣지 않아요.</b> 확인하지 않은 리서치 자료를 근거로 쓴 장이에요: {% for i in held %}<a href="/proposals/{{ proposal.id }}/outline?open={{ i }}#slide-{{ i }}">{{ i + 1 }}장</a>{{ ", " if not loop.last }}{% endfor %}. 원문을 보고 "확인함"을 누르면 들어가요.</p>{% endif %}
   {% if retitled %}<p class="deck-title"><b>고객용 파일의 제목은 "{{ sent_title }}"로 넣어요.</b> 제안 제목에 확인하지 않은 리서치 자료의 숫자가 있어요.{% if 0 in held %} <a href="/proposals/{{ proposal.id }}/outline?open=0#slide-0">표지</a>를 확인하면 원래 제목이 들어가요.{% endif %}</p>{% endif %}
 </div>
@@ -50,7 +50,9 @@
       <button type="submit" data-busy-label="만드는 중…"{% if primary %} class="primary"{% endif %}>{{ "다시 만들기" if proposal.deck_name else "PPT 만들기" }}</button>
     </form>{% endmacro %}
   {% if deck_busy %}<div class="file-actions"><span class="muted">AI 작업이 끝난 뒤 만들 수 있어요.</span></div>
-  {% elif not in_strip %}<div class="file-actions">{% if ready %}<a class="button primary" href="/proposals/{{ proposal.id }}/deck">고객용 PPT 내려받기</a>{% else %}{{ build_form(true) }}{% endif %}</div>{% endif %}
+  {% elif not in_strip %}{% set first = slides_open | first if slides_open else none %}{# 확인할 곳이 남았으면 띠와 같은 차례: 확인하기가 파란 버튼, 만들기·내려받기는 막지 않고 옆에 #}
+  <div class="file-actions">{% if first %}<a class="button primary" href="/proposals/{{ proposal.id }}/outline?open={{ first.index }}#slide-{{ first.index }}">확인하기</a>{% endif %}
+    {% if ready %}<a class="button{{ " primary" if not first }}" href="/proposals/{{ proposal.id }}/deck">고객용 PPT 내려받기</a>{% else %}{{ build_form(not first) }}{% endif %}</div>{% endif %}
 </div>
 {% if ready %}{% set pdf = deck_pdf(proposal) %}
 <details class="deck-more">
