@@ -131,7 +131,7 @@
 | 파트너 (`partner`) | 이름 `name`, 다른 이름 `aliases`, 연락처 메모 `contact`, 소개 `description`, 메모 `memo`, 솔루션 `solutions`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 고객 `customer` |
 | 고객 (`customer`) | 이름 `name`, 다른 이름 `aliases`, 업종 `industry`, 연락처 메모 `contact`, 메모 `memo`, 프로젝트 `projects`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 파트너 `partner`, 영업기회 `opportunities` |
 | 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity` |
-| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 예상 수주일 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 사유 `close_reason`, 사유 메모 `close_note`, 확인 항목 `checks`, 고객 담당자 `contacts` |
+| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 예상 수주일 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 사유 `close_reason`, 사유 메모 `close_note`, 수주 품의 결재일 `won_approved_on`, 수주 확정 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts` |
 | 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
 | 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 다수 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
 | 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 유래 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
@@ -319,6 +319,16 @@
 | R61 | 영업기회 | 관련된다 | 계약 기록 | N:M | 연결 표 | `opportunity_contracts` | 기본 계약 하나를 영업기회 여러 건이 함께 가리킬 수 있다. 사본에 적지 않는다 |
 | R62 | 프로젝트 | 맺었다 | 계약 기록 | N:M | 연결 표 | `project_contracts` | 물리 열은 `business_id`. 사본에 적지 않는다 |
 | R63 | 계약 기록 | 바꾼다 | 계약 기록 | N:1 | 키 | `contracts.parent_id` | 변경 계약 → 원 계약. 원 계약을 지우면 비운다. 따라가지 않는다 |
+
+**관계 표에 없는 저장된 연결**: 리서치 자료가 쓰인 곳은 `material_uses`(자료, 대상 유형, 대상 번호, 붙인 때 `attached_at`, AI 가 근거로 든 때 `cited_at`, 뺀 때 `excluded_at`)에 있다. 대상 유형이 여럿(`ontology.MATERIAL_TARGETS`)이라 관계 번호를 두지 않고 `app/materials.py` 가 읽고 쓴다.
+
+수주에서 거꾸로 묻는 질문은 `app/lineage.py`·`app/pipeline_stats.py` 가 답한다 (시험 `tests/test_lineage.py`):
+
+| 조합 질문 | 따라가는 연결 | 화면 |
+|---|---|---|
+| 이 수주는 어느 활동에서 시작됐나? | 영업기회 ←R26— 니즈 ←R9— 활동 기록 ∪ 영업기회 ←R6— 활동 기록, 가장 이른 것 | 영업기회 상세 "이 수주의 출발점", 분석 |
+| 이 리서치 자료가 수주로 이어졌나? | 자료 → (`material_uses` ∪ R14 ∪ R28) → 제안 건 —R29→ 영업기회 ∪ 영업기회, 수주만 | 리서치 자료의 "쓰인 곳" 아래 |
+| 함께 수주된 솔루션 조합은? | 수주한 영업기회 —R28→ 솔루션 둘씩 | 분석 "함께 수주된 솔루션 조합" |
 
 ### 4.1 따라가기 규칙
 
