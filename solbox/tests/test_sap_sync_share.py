@@ -83,9 +83,27 @@ def test_copies_todays_newest_excel_once(lab):
 
 
 @needs_shell
+def test_picks_dated_name_first_then_newest(lab):
+    """이름이 오늘 날짜로 끝나는 것이 먼저, 없으면 가장 새 것. 무엇을 골랐는지 기록에 남긴다."""
+    other = lab.pipe / "SAP 내려받기.xlsx"
+    other.write_bytes(b"plain")
+    dated = lab.file(data=b"dated", age_s=120)  # 더 오래됐어도 먼저
+    st = lab.run()
+    assert st["ok"] and dated.name in st["message"] and "오늘 엑셀 2개 가운데 이름이 오늘 날짜로 끝나는" in lab.log()
+    assert [(lab.inbox / n).read_bytes() for n in lab.taken()] == [b"dated"]
+    dated.unlink()
+    older = lab.pipe / "먼저 받은 것.xlsx"
+    older.write_bytes(b"older")
+    t = (datetime.now() - timedelta(seconds=200)).timestamp()
+    os.utime(older, (t, t))
+    st = lab.run()
+    assert st["ok"] and other.name in st["message"] and "오늘 엑셀 2개 가운데 가장 새 것" in lab.log()
+    assert b"plain" in [(lab.inbox / n).read_bytes() for n in lab.taken()]
+
+
+@needs_shell
 def test_no_file_today_fails_without_sap_login(lab):
     lab.file(day=datetime.now() - timedelta(days=7))  # 지난주 것
-    (lab.pipe / "따로받은것.xlsx").write_bytes(b"x")  # 조건을 바꿔 따로 받은 엑셀
     (lab.pipe / f"~$12월5주차_{datetime.now():%Y%m%d}.xlsx").write_bytes(b"x")
     (lab.pipe / f".12월5주차_{datetime.now():%Y%m%d}.xlsx").write_bytes(b"x")
     st = lab.run()

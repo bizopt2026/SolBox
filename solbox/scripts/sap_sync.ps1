@@ -15,7 +15,7 @@ param(
     [string]$InboxDir = "",
     # SAP 접속 설정 (UTF-16). 생략하면 <저장소>\sap-config.ini (config.toml 옆, 저장소에 올리지 않는다)
     [string]$ConfigPath = "",
-    # 영업기회 파이프라인 앱이 SAP 엑셀을 받아 두는 폴더 (읽기만 한다). 이름이 <주차>_<yyyyMMdd>.xlsx 인 오늘 파일만 쓴다
+    # 영업기회 파이프라인 앱이 SAP 엑셀을 받아 두는 폴더 (읽기만 한다). 오늘 받은 가장 새 엑셀을 쓴다
     [string]$PipelineDir = "C:\Apps\Sales_Pipeline\data\sap",
     # 오늘 파일을 기다리는 시간(분). 두 작업이 같은 시각에 시작해도 파이프라인이 받기를 마칠 만큼. 작업 제한 시간(20분)보다 짧아야 한다
     [ValidateRange(0, 17)][double]$WaitMinutes = 10,
@@ -84,11 +84,14 @@ function NoPipelineHere {
     return $true
 }
 
-# 오늘 받은 가장 새 엑셀. 파이프라인 앱이 올리는 이름(<주차>_<yyyyMMdd>.xlsx)만 본다: 조건을 바꿔 따로 받은 엑셀을 넣지 않게.
+# 오늘 받은(바뀐 날이 오늘인) 가장 새 엑셀. 여럿이면 이름이 오늘 날짜로 끝나는 것(<주차>_<yyyyMMdd>.xlsx)을 먼저 고르고, 없으면 가장 새 것.
 function TodayFile($day) {
     $files = @([System.IO.DirectoryInfo]::new($PipelineDir).GetFiles("*.xlsx") | Where-Object {
-        $_.Name -notmatch '^(\.|~\$)' -and $_.Name -like "*_$($day.ToString('yyyyMMdd')).xlsx" -and $_.LastWriteTime.Date -eq $day })
-    return $files | Sort-Object LastWriteTime | Select-Object -Last 1
+        $_.Name -notmatch '^(\.|~\$)' -and $_.LastWriteTime.Date -eq $day } | Sort-Object LastWriteTime)
+    $dated = @($files | Where-Object { $_.BaseName.EndsWith($day.ToString('yyyyMMdd')) })
+    $script:picked = "오늘 엑셀 $($files.Count)개 가운데 " + $(if ($dated.Count) { "이름이 오늘 날짜로 끝나는 가장 새 것" } else { "가장 새 것" })
+    if ($dated.Count) { return $dated[-1] }
+    if ($files.Count) { return $files[-1] }
 }
 
 # 점 이름으로 복사하고 ZPSE0001_<날짜>_<시각>.xlsx 로 이름을 바꾼다 (서버는 점 이름을 건너뛴다). 누가 쓰고 있으면 열리지 않아 예외가 난다. 원본은 읽기만 한다.
@@ -129,8 +132,8 @@ function UsePipelineFile {
                 $why = "파이프라인이 오늘 엑셀($($file.Name))을 아직 쓰는 중이거나 다른 프로그램이 잡고 있어요"
                 if ($file.Length -gt 0 -and $sig -eq $before) {
                     $new = TakeFile $file
-                    if ($new) { Log "가져옴: $($file.Name) -> $new ($($file.Length) 바이트)"; Status $true "$($file.Name) (영업기회 파이프라인이 받은 엑셀) - 솔박스가 1분 안에 가져와요" }
-                    else { Log "이미 넣은 파일: $($file.Name)"; Status $true "$($file.Name) (영업기회 파이프라인이 받은 엑셀) - 이미 넣은 파일이라 다시 넣지 않았어요" }
+                    if ($new) { Log "가져옴: $($file.Name) -> $new ($($file.Length) 바이트, $picked)"; Status $true "$($file.Name) (영업기회 파이프라인이 받은 엑셀) - 솔박스가 1분 안에 가져와요" }
+                    else { Log "이미 넣은 파일: $($file.Name) ($picked)"; Status $true "$($file.Name) (영업기회 파이프라인이 받은 엑셀) - 이미 넣은 파일이라 다시 넣지 않았어요" }
                     Write-Output "OK|$(if ($new) { $new } else { "already taken" })"
                     return
                 }

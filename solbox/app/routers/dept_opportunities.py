@@ -55,6 +55,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
         imp=imp, brief=dept_opps.briefing_view(db, imp) if imp is not None else None, brief_job=job, brief_running=running,
         position=queue_position(db, job) if running else 0, next=f"/dept-opportunities?imp={imp.id}" if imp is not None else "",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),
+        held=dept_inbox.open_error(db) if user.role == "admin" else None,
     )
 
 

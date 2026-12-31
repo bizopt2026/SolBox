@@ -39,7 +39,7 @@ LAST_KEY = "dept_inbox_last"  # {"at", "file", "import_id", "sig"}
 AUTO_IDS_KEY = "dept_inbox_import_ids"  # 자동으로 가져온 가져오기 번호 (최근 AUTO_IDS_KEEP 개, 이력의 "사람" 칸에 "자동")
 AUTO_IDS_KEEP = 100
 LOST_MIN, LOST_SHARE = 20, 0.3  # 지금 목록에서 이만큼 넘게(건수와 비율 모두) 사라지면 조건이 다른 엑셀로 본다
-ERROR_KEY = "dept_inbox_error"  # {"at", "file", "message", "sig"}
+ERROR_KEY = "dept_inbox_error"  # {"at", "file", "message", "sig", "path"}
 _LOCK = threading.Lock()
 
 
@@ -88,16 +88,17 @@ def _put(db: Session, key: str, value) -> None:
         row.value = value
 
 
-def _move(p: Path, dest: Path) -> bool:
+def _move(p: Path, dest: Path) -> Path | None:
+    """옮긴 자리. 옮기지 못했으면 None."""
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():
             dest = dest.with_name(f"{dest.stem}-{datetime.now():%H%M%S%f}{dest.suffix}")
         p.replace(dest)
-        return True
+        return dest
     except OSError:
         log.warning("본부 영업기회 자동 가져오기: 파일을 옮기지 못했어요 (%s)", p.name)
-        return False
+        return None
 
 
 def _digest(p: Path) -> str:
@@ -131,8 +132,7 @@ def why_not(db: Session, parsed: dept_opps.Parsed) -> str | None:
     have = set(db.scalars(select(DeptOpportunity.code).where(DeptOpportunity.active.is_(True))))
     lost = len(have - {r.code for r in parsed.rows})
     if lost > LOST_MIN and lost > len(have) * LOST_SHARE:
-        return (f"지금 목록 {len(have):,}건 가운데 {lost:,}건이 이 엑셀에 없어요. 본부나 기간 조건이 다른 엑셀일 수 있어 가져오지 않았어요. "
-                "맞는 파일이면 위에서 손으로 올려 주세요.")
+        return (f"지금 목록 {len(have):,}건 가운데 {lost:,}건이 이 엑셀에 없어요. 본부나 기간 조건이 다른 엑셀일 수 있어 가져오지 않았어요.")
     return None
 
 
@@ -171,9 +171,12 @@ def _run(app, now: datetime) -> int | None:
             if why := why_not(db, parsed):
                 raise dept_opps.DeptImportError(why)
         except dept_opps.DeptImportError as e:
-            _put(db, ERROR_KEY, {"at": now.isoformat(), "file": newest.name, "message": e.message, "sig": sig})
+            err = {"at": now.isoformat(), "file": newest.name, "message": e.message, "sig": sig, "path": str(newest)}
+            _put(db, ERROR_KEY, err)
             db.commit()
-            _move(newest, folder / "failed" / newest.name)
+            if moved := _move(newest, folder / "failed" / newest.name):
+                _put(db, ERROR_KEY, {**err, "path": str(moved)})  # 화면이 "어느 파일을 손으로 올릴지" 알려 준다
+                db.commit()
             log.warning("본부 영업기회 자동 가져오기 실패 (%s): %s", newest.name, e.message)
             return None
         imp = dept_opps.apply_import(db, parsed, filename=newest.name, user_id=None, now=now)
@@ -230,6 +233,15 @@ def auto_import_ids(db: Session) -> set[int]:
     return {i for i in ids if isinstance(i, int)} if isinstance(ids, list) else set()
 
 
+def open_error(db: Session) -> dict | None:
+    """아직 풀리지 않은 자동 가져오기 오류. 그 뒤에 손으로든 저절로든 가져왔으면 끝난 일이다."""
+    err = _get(db, ERROR_KEY)
+    if not isinstance(err, dict):
+        return None
+    at, imp = _when(err.get("at")), dept_opps.latest_import(db)
+    return None if at and imp is not None and imp.created_at > at else {**err, "at": at}
+
+
 def status(db: Session, settings) -> dict:
     """가져오기 화면의 "자동 가져오기" 카드에 쓰는 값."""
     folder = inbox_dir(settings)
@@ -238,12 +250,11 @@ def status(db: Session, settings) -> dict:
     done = {v.get("sig") for v in (last, err) if isinstance(v, dict)}
     left = [p for p in waiting(folder, datetime.now()) if _sig(p) not in done]
     last = {**last, "at": _when(last.get("at"))} if isinstance(last, dict) else None
-    err = {**err, "at": _when(err.get("at"))} if isinstance(err, dict) else None
     return {
         "folder": str(folder),
         "exists": folder.is_dir(),
         "last": last,
-        "error": err,
+        "error": open_error(db),
         "sync": read_sync_status(folder),
         "waiting": len(left),
     }

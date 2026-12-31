@@ -104,7 +104,7 @@ def test_same_excel_again_is_skipped(app, db, settings):
     assert dept_inbox.run(app, datetime.now()) is not None
 
 
-def test_excel_with_other_conditions_is_held(app, db, settings):
+def test_excel_with_other_conditions_is_held(app, admin_client, user_client, db, settings):
     """조회 조건(본부·기간)이 다른 엑셀이면 많은 건이 "빠짐"이 된다: 저절로 가져오지 않는다."""
     folder = _inbox(settings)
     codes = [f"C{i}" for i in range(100)]
@@ -115,7 +115,18 @@ def test_excel_with_other_conditions_is_held(app, db, settings):
     st = dept_inbox.status(db, settings)
     assert "100건 가운데 40건이 이 엑셀에 없어요" in st["error"]["message"] and (folder / "failed" / "b.xlsx").is_file()
     assert len(list(db.scalars(select(DeptOpportunity).where(DeptOpportunity.active.is_(True))))) == 100
-    _drop(folder, "c.xlsx", [row(c) for c in codes[:75]])  # 보통 있는 만큼은 가져온다
+    page = admin_client.get("/dept-opportunities/import").text  # 까닭·파일 자리·손으로 올리는 길이 맨 위에
+    note = page.split('id="auto-error"')[1].split("</section>")[0]
+    assert "40건이 이 엑셀에 없어요" in note and str(folder / "failed" / "b.xlsx") in note and 'href="#f-file"' in note
+    assert page.index('id="auto-error"') < page.index('id="f-file"')
+    assert 'id="auto-error"' in admin_client.get("/dept-opportunities").text and 'id="auto-error"' not in user_client.get("/dept-opportunities").text
+    with (folder / "failed" / "b.xlsx").open("rb") as f:  # 그대로 손으로 올리면 막지 않는다
+        r = admin_client.post("/dept-opportunities/import", files={"file": ("b.xlsx", f)}, follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert len(list(db.scalars(select(DeptOpportunity).where(DeptOpportunity.active.is_(True))))) == 60
+    assert dept_inbox.status(db, settings)["error"] is None and 'id="auto-error"' not in admin_client.get("/dept-opportunities/import").text
+    _drop(folder, "c.xlsx", [row(c) for c in codes[:50]])  # 보통 있는 만큼은 가져온다
     assert dept_inbox.run(app, datetime.now()) is not None
 
 
