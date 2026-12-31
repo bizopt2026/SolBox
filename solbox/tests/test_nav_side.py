@@ -61,6 +61,7 @@ def test_ai_status_line_always_has_words(app, user_client, db):
     part = user_client.get("/ui/top-status").text  # 15초마다 받는 조각은 두 자리를 함께 바꾼다
     assert re.findall(r'id="(ai-status[^"]*)" hx-swap-oob="true"', part) == ["ai-status", "ai-status-m"] and "만드는 중" in part
     assert set(ontology.AI_STATUS_SAY) == {"ok", "busy", "off", "down", "warn"}
+    assert part.count('class="ai-state"') == 2 and "ai-line" not in part  # "AI가 썼어요" 줄(.ai-line)과 이름을 나눠 모양이 섞이지 않게
 
 
 def test_new_bids_show_on_the_folded_group(user_client, monkeypatch):

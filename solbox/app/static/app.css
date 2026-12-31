@@ -168,7 +168,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .logout { margin: 0; }
 .av { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--violet-soft); color: var(--violet); display: grid; place-items: center; font-weight: var(--fw-display); }
 /* AI 상태 한 줄: 점(켜짐 초록, 일하는 중 파랑) 또는 느낌표와 빨간 글자. 늘 글자를 함께 둔다. 자세한 글은 title */
-.ai-line { display: block; min-height: 20px; }
+.ai-state { display: block; min-height: 20px; }
 .aistat { display: inline-flex; align-items: center; gap: var(--s15); color: var(--ink-2); font-size: var(--fs-small); line-height: 20px; }
 a.aistat:hover { color: var(--brand); text-decoration: none; }
 .pulse { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ok); }
@@ -273,7 +273,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .side { display: none; }
   .side[data-locked] { position: static; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: auto; padding: var(--s2) var(--page-x); border-right: 0; border-bottom: 1px solid var(--line); }
   .side[data-locked] .who { margin: 0; padding: 0; border: 0; }
-  .side[data-locked] .ai-line { display: none; }
+  .side[data-locked] .ai-state { display: none; }
   .top:has(.m-menu[open]) { z-index: 50; }  /* 펼친 메뉴가 아래 탭 위로 온다 */
   .search { flex: 1 1 0; min-width: 0; }
   .search input { font-size: var(--fs-field); }
