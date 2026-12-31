@@ -137,6 +137,7 @@ MAX_ACTIVITIES, MAX_ACTIVITY_CHARS, MAX_TOTAL_CHARS = 10, 4000, 30000
 MAX_EVIDENCE, MAX_BRIEF_TEXT, MAX_BRIEF_ITEMS = 300, 300, 5
 MAX_NEXT_STEP = 200
 MAX_AMOUNT = 10 ** 15  # 천조 원: SQLite 정수 범위 안에서 말이 되는 상한 (AI가 터무니없는 수를 내면 버린다)
+MATERIAL_DAYS = 180  # 다음 행동의 근거로 저절로 고르는 리서치 자료: 최근 이만큼 안에 나온 조사 (사람이 붙인 것은 날짜와 상관없이)
 INSIGHTS_KEPT = 20  # 영업기회마다 남기는 분석 수
 
 
@@ -168,7 +169,7 @@ def _activities(opp: Opportunity, db: Session | None = None) -> list:
     return sorted(found.values(), key=lambda a: (a.date is not None, a.date.toordinal() if a.date else 0, a.id), reverse=True)[:MAX_ACTIVITIES]
 
 
-def build_prompt(db: Session, opp: Opportunity, today_) -> tuple[str, dict[int, str]]:
+def build_prompt(db: Session, opp: Opportunity, today_, found=()) -> tuple[str, dict[int, str]]:
     """프롬프트와 {활동 번호: AI에게 보인 글} (근거 확인에 쓴다). 활동 글은 최근 10건, 한 건 4,000자, 합계 30,000자."""
     from app import money
     from app.ai.tasks import load_prompt
@@ -213,7 +214,9 @@ def build_prompt(db: Session, opp: Opportunity, today_) -> tuple[str, dict[int, 
         texts[a.id] = body
         head = f"{ACT_OPEN} id={a.id} 일자={a.date.isoformat() if a.date else '모름'} 제목={_safe(a.title)[:100]}"
         blocks.append(f"{head}\n{_safe(body)}\n{ACT_CLOSE}")
-    prompt = load_prompt("opportunity_review", today=today_.isoformat(), opportunity="\n".join(lines), checklist=checklist, needs=needs,
+    from app import materials
+
+    prompt = load_prompt("opportunity_review", materials=materials.prompt_block(found, numbered=True), today=today_.isoformat(), opportunity="\n".join(lines), checklist=checklist, needs=needs,
                          follow_ups=fus, activities="\n\n".join(blocks),
                          stage_codes=", ".join(f"`{c}`({ontology.OPPORTUNITY_STAGES[c]})" for c in ontology.OPPORTUNITY_OPEN_STAGES))
     return prompt, texts
@@ -284,14 +287,32 @@ def clean_suggestions(out, opp: Opportunity, texts: dict[int, str], today_) -> l
     return found
 
 
-def clean_briefing(out) -> dict:
+def clean_briefing(out, given=()) -> dict:
+    """브리핑 글. `action_materials` 는 다음 행동마다의 근거 리서치 자료 번호 (AI 에게 준 `given` 안의 것만, 하나도 없으면 칸을 두지 않는다)."""
     b = out.briefing
 
     def one(t) -> str:
         return " ".join(str(t or "").split())[:MAX_BRIEF_TEXT]
 
-    return {"situation": one(b.situation), "risks": [one(x) for x in b.risks if one(x)][:MAX_BRIEF_ITEMS],
-            "next_actions": [one(x) for x in b.next_actions if one(x)][:MAX_BRIEF_ITEMS], "outlook": one(b.outlook)}
+    actions = []
+    for x in b.next_actions:
+        text, ids = (one(x.get("text")), x.get("material_ids")) if isinstance(x, dict) else (one(x), None)
+        if text:
+            actions.append((text, list(dict.fromkeys(i for i in (ids if isinstance(ids, list) else []) if isinstance(i, int) and i in given))))
+    actions = actions[:MAX_BRIEF_ITEMS]
+    out_ = {"situation": one(b.situation), "risks": [one(x) for x in b.risks if one(x)][:MAX_BRIEF_ITEMS], "next_actions": [t for t, _ in actions], "outlook": one(b.outlook)}
+    if any(ids for _, ids in actions):
+        out_["action_materials"] = [ids for _, ids in actions]
+    return out_
+
+
+def action_places(briefing: dict) -> dict[int, list[str]]:
+    """브리핑이 근거로 쓴 리서치 자료의 자리 `{번호: ["다음 행동 1"]}` (쓰인 곳에 남긴다)."""
+    places: dict[int, list[str]] = {}
+    for n, ids in enumerate(briefing.get("action_materials") or [], 1):
+        for i in ids:
+            places.setdefault(i, []).append(f"다음 행동 {n}")
+    return places
 
 
 def latest_insight(db: Session, opp_id: int):

@@ -1,6 +1,7 @@
 {# 1단계 실적: 숫자 카드 8칸 → 실적 요약 글(+ 이슈·건의) → 영업기회 단계 변화 → 제안 진행 → 주요 활동. 구역마다 아래에 접힌 "보고 문구". #}
 {% from "_macros.html" import ai_attrs, pill, rev_fields, none_dash %}
 {% from "reports/_notes.html" import notes_box with context %}
+{% from "_materials.html" import material_chip, material_picker %}
 {% set k = data.kpis %}
 {% set vs = {"day": "앞 평일 대비", "week": "지난주 대비", "month": "지난달 대비"} %}
 {% macro mmdd(d) %}{% set t = (d | string)[5:10] %}{{ t[:2] | int }}월 {{ t[3:5] | int }}일{% endmacro %}{# 화면 날짜 규칙 "11월 23일" (8차 F5) #}
@@ -20,6 +21,21 @@
   </ul>
   {{ notes_box("kpi", "요약 숫자") }}
 </section>
+
+{% if report.unit == "week" %}
+{% set t = data.market_trend %}{% set locked = report.status == ont.REPORT_STATUS_CONFIRMED %}{% set rest = [] if locked else material_options(report) | rejectattr("id", "equalto", t.id if t else 0) | selectattr("citable") | list %}
+{% if t or rest %}
+<section class="card stack" id="materials" aria-labelledby="trend-h">
+  <div class="card-head"><h2 id="trend-h">이번 주 시장 동향</h2>
+    {% if t and not locked %}<form method="post" action="/materials/report/{{ report.id }}/remove"><input type="hidden" name="material_id" value="{{ t.id }}"><button type="submit" class="small">빼기</button></form>{% endif %}</div>
+  {% if t %}{% set mi = material_infos(report, [t.id]) %}<p class="trend-line">{{ t.text }} <a href="{{ t.url }}" target="_blank" rel="noopener noreferrer">{{ t.source }}</a>{% if t.id in mi %} {{ material_chip(mi[t.id]) }}{% endif %}</p>
+  <p class="help">본문을 확인한 리서치 자료에서 한 줄만 보고서에 넣어요.</p>
+  {% else %}<p class="muted">보고서에 넣지 않아요. 넣으려면 아래에서 골라 주세요.</p>{% endif %}
+  {% if rest %}<details class="material-more"><summary>{{ "다른 자료로 바꾸기" if t else "자료 고르기" }}</summary>
+    <form method="post" action="/materials/report/{{ report.id }}/add" class="row"><label class="sr-only" for="f-trend">시장 동향 자료</label>
+      <select id="f-trend" name="material_ids">{% for m in rest %}<option value="{{ m.id }}">{{ m.name }} · {{ m.day_text }}</option>{% endfor %}</select><button type="submit" class="small">넣기</button></form></details>{% endif %}
+</section>
+{% endif %}{% endif %}
 
 {% set sf = form["values"] if form.which == "summary" else none %}
 <section class="card" id="summary" aria-labelledby="summary-h">

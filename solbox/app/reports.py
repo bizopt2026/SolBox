@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
-from app import ontology, report_periods
+from app import materials, ontology, report_periods
 from app.visibility import belongs
 from app.models import (
     AIJob, Activity, Customer, CustomerNeed, FollowUp, Opportunity, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, User,
@@ -490,8 +490,10 @@ def legacy_default_line(line: str) -> str:
 
 def confirm(db: Session, report: Report, user) -> None:
     """계획 확정: 지금의 집계를 스냅숏으로 굳히고 비어 있는 구역 문구를 기본 문장으로 채운다. 커밋은 부르는 쪽이 한다."""
-    data = _jsonable(aggregate(db, report.unit, report.period_start, report.period_end, report.team_id))
+    data = _jsonable(data_of(db, report))
     report.snapshot = data
+    if trend := data.get(TREND):  # 확정한 보고에 실제로 들어간 자료만 쓰인 곳에 남긴다
+        materials.record_citations(db, "report", report.id, {trend["id"]: [TREND_LABEL]})
     report.status = ontology.REPORT_STATUS_CONFIRMED
     report.confirmed_at = datetime.now()
     notes = notes_of(report)
@@ -502,6 +504,15 @@ def confirm(db: Session, report: Report, user) -> None:
                 notes[k] = defaults[k]
     store_notes(report, notes, ai_note_keys(report))  # JSON 칸은 새 값을 넣어야 변경으로 잡힌다 (AI 표시는 그대로)
     db.flush()
+
+
+TREND, TREND_LABEL = "market_trend", "이번 주 시장 동향"  # 주간 보고에 한 줄 (materials.week_trend). 확정하면 스냅숏에 굳는다
+
+
+def trend_line(data: dict) -> dict | None:
+    """보고서 파일에 넣는 시장 동향 한 줄 {text, source, url, day} (주간 보고가 아니거나 확인된 자료가 없으면 None)."""
+    t = data.get(TREND)
+    return {"label": TREND_LABEL, "text": t["text"], "source": t["source"], "url": t["url"], "day": _md_day(t["day"])} if t else None
 
 
 NOT_CONFIRMED = "확정된 보고가 아니라서 풀 것이 없어요."
@@ -531,6 +542,7 @@ def unconfirm(db: Session, report: Report) -> str | None:
         return problem
     report.status = ontology.REPORT_STATUS_PLANNING
     report.snapshot = None
+    materials.record_citations(db, "report", report.id, {})
     report.confirmed_at = None
     db.flush()
     return None
@@ -545,7 +557,7 @@ def data_of(db: Session, report: Report) -> dict:
     """보고서에 보일 숫자: 확정이면 그때의 스냅숏, 아니면 지금 새로 센 집계."""
     if report.status == ontology.REPORT_STATUS_CONFIRMED and report.snapshot is not None:
         return report.snapshot
-    return aggregate(db, report.unit, report.period_start, report.period_end, report.team_id)
+    return {**aggregate(db, report.unit, report.period_start, report.period_end, report.team_id), TREND: materials.week_trend(db, report)}
 
 
 def default_notes(data: dict, check: list[ReportPlanItem], plan: list[ReportPlanItem]) -> dict[str, list[str]]:
@@ -669,6 +681,7 @@ def report_content(db: Session, report: Report) -> dict:
         "issues": _text_lines(report.highlights_md),
         "notes": {key: notes.get(key) or defaults[key] for key in NOTE_KEYS},
         "legacy_undated": int(data.get("legacy_undated") or 0),
+        "trend": trend_line(data),
         "workspace": workspace_rows(data),
         **digest(data, check, plan, notes, defaults, report.unit, report.summary_md, report.highlights_md),
     }

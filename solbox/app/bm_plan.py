@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import ontology
+from app import materials, ontology
 from app.models import BM, CustomerNeed, Opportunity, Project, Solution, SolutionField, User
 
 MAX_NEEDS = 40
@@ -156,6 +156,7 @@ def prompt_values(db: Session, bm: BM) -> dict:
         "title": _one_line(bm.name, 120), "request_memo": safe(plan.get("memo") or "") or "(없음)",
         "field_line": f"이 기획의 분야: {field.name}" if field else "분야를 정하지 않았습니다.",
         "needs": need_lines, "solutions": sol_lines, "business_type_hint": hint,
+        "materials": materials.prompt_block(materials.attached_for_ai(db, "bm", bm.id), numbered=True),
         "existing_bms": "\n".join(f"- {_one_line(n, 80)}" for n in others) or "(없음)",
     }
 
@@ -165,6 +166,7 @@ def clean_ideas(db: Session, bm: BM, raw_ideas: list) -> list[dict]:
     plan = dict(bm.plan_input or {})
     allowed = {s.id for s in candidate_solutions(db, plan)}
     need_ok = {n.id for n in material_needs(db, plan)}
+    given = {m.id for m in materials.attached_for_ai(db, "bm", bm.id)}
     out: list[dict] = []
     for item in raw_ideas or []:
         if not isinstance(item, dict):
@@ -181,10 +183,45 @@ def clean_ideas(db: Session, bm: BM, raw_ideas: list) -> list[dict]:
             "revenue_model": str(item.get("revenue_model") or "").strip()[:1000],
             "need_ids": [i for i in _ids(item.get("need_ids")) if i in need_ok],
             "rationale": str(item.get("rationale") or "").strip()[:2000],
+            "why_now": _why_now(item.get("why_now"), given),
         })
         if len(out) >= MAX_IDEAS:
             break
     return out
+
+
+MAX_WHY_NOW = 4
+
+
+def _why_now(raw, given: set[int]) -> list[dict]:
+    """"지금 해야 하는 이유" 문장과 그 근거 자료 번호: 고르지 않은 자료 번호는 버리고, 근거가 남지 않은 문장도 버린다 (출처 없는 시장 이야기를 두지 않게)."""
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        text = _one_line(str(x.get("text") or ""), 300) if isinstance(x, dict) else ""
+        ids = [i for i in _ids(x.get("material_ids") if isinstance(x.get("material_ids"), list) else []) if i in given] if isinstance(x, dict) else []
+        if text and ids:
+            out.append({"text": text, "material_ids": ids})
+    return out[:MAX_WHY_NOW]
+
+
+def idea_materials(idea: dict) -> list[int]:
+    """안 하나가 근거로 쓴 자료 번호 (나온 순서). 화면의 출처 번호는 이 순서다."""
+    return list(dict.fromkeys(i for x in idea.get("why_now") or [] for i in x.get("material_ids") or []))
+
+
+def record_materials(db: Session, bm: BM) -> None:
+    """AI 초안이 쓴 자료를 쓰인 곳에 남긴다 ("AI 초안 1"). 새 초안을 받으면 다시 센다. AI 대화의 인용은 그대로 둔다. 커밋은 부르는 쪽."""
+    places: dict[int, list[str]] = {}
+    for row in materials.view(db, "bm", bm.id):
+        if kept := [p for p in row.places if not p.startswith(IDEA_PLACE)]:
+            places[row.info.id] = kept
+    for n, idea in enumerate(bm.ideas or [], 1):
+        for i in idea_materials(idea):
+            places.setdefault(i, []).append(f"{IDEA_PLACE} {n}")
+    materials.record_citations(db, "bm", bm.id, places)
+
+
+IDEA_PLACE = "AI 초안"
 
 
 def start_ideas(db: Session, bm: BM, user: User):
@@ -235,8 +272,9 @@ def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str |
     if idea.get("business_type") in ontology.BUSINESS_TYPES:
         bm.business_type = idea["business_type"]
     bm.solutions = [s for s in (db.get(Solution, i) for i in idea.get("solution_ids", [])) if s is not None]
-    if idea.get("rationale"):
-        note = f"[AI 안 \"{idea['name']}\"의 이유] {idea['rationale']}"
+    why = " ".join(x["text"] for x in idea.get("why_now") or [])
+    if idea.get("rationale") or why:
+        note = f"[AI 안 \"{idea['name']}\"의 이유] " + "\n".join(x for x in (idea.get("rationale"), f"지금 해야 하는 이유: {why}" if why else "") if x)
         bm.memo = f"{bm.memo.rstrip()}\n\n{note}".strip() if bm.memo else note
     bm.ideas = [{**x, "used": i == index} for i, x in enumerate(ideas)]  # 새 목록을 대입한다 (제자리 수정 금지)
     return None

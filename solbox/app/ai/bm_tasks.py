@@ -35,6 +35,7 @@ def _ideas(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     if not cleaned:
         raise ClaudeError("bad_output", bm_plan.TOO_FEW_IDEAS)
     bm.ideas = cleaned
+    bm_plan.record_materials(db, bm)
     bm.active_job_id = None
     db.commit()
     return "ok"

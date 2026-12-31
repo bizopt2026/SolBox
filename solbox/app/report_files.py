@@ -98,6 +98,8 @@ def _md(c: dict) -> str:
     out = [f"# {c['title']}", "", f"- 기간: {c['period']}", f"- 다음 기간: {c['next_period']}",
            f"- 작성: {c['author']} ({made})" if c["author"] else f"- 작성: {made}", ""]
     out += ["## 핵심 요약", ""] + [f"- {s}" for s in c["headline"]] + [""]
+    if t := c.get("trend"):
+        out += [f"**{t['label']}**: {t['text']} (출처: [{t['source'].replace('[', '(').replace(']', ')')}](<{t['url'].replace('>', '%3E')}>), {t['day']} 조사)", ""]
     out += _md_table([t[0] for t in c["top"]], [[f"{v} ({d})" if d else v for _, v, d, _ in c["top"]]])
     if c["others"]:
         out += [f"그 밖의 숫자: {c['others']}", ""]
@@ -251,6 +253,8 @@ def _docx(c: dict, path: Path) -> None:
     for s in c["headline"]:
         _set_font(cell.add_paragraph().add_run("• " + s), 10)
     doc.add_paragraph()
+    if t := c.get("trend"):
+        line(f"{t['label']}: {t['text']} (출처: {t['source']} {t['url']}, {t['day']} 조사)", 9.5)
     table([t[0] for t in c["top"]], [[f"{v} ({d})" if d else v for _, v, d, _ in c["top"]]], [4.25] * 4)
     if c["others"]:
         line("그 밖의 숫자: " + c["others"], 9.5, MUTED)
@@ -409,6 +413,8 @@ def _pptx(c: dict, path: Path) -> None:
         progress(sl, Inches(3.1), Inches(y1 + 0.1), Inches(9.6))
     if c["others"]:
         text(sl, Inches(0.6), Inches(y1 + 0.45), Inches(12), Inches(0.4), "그 밖의 숫자: " + c["others"], 11, color=muted)
+    if t := c.get("trend"):
+        text(sl, Inches(0.6), Inches(y1 + (0.71 if c["others"] else 0.45)), Inches(12), Inches(0.3), f"{t['label']}: {_cut(t['text'], 70)} (출처: {_cut(t['source'], 40)}, {t['day']} 조사)", 11, color=muted)
 
     # 2 계획 대비 실적
     sl = frame(_check_title(c))

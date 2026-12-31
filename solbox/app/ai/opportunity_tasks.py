@@ -10,7 +10,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
-from app import ontology, opportunity_ai as oai
+from app import materials, ontology, opportunity_ai as oai
 from app.ai.runner import ClaudeRunner
 from app.ai.tasks import HANDLERS, run_json
 from app.config import Settings
@@ -24,7 +24,7 @@ class _Loose(BaseModel):
 class Briefing(_Loose):
     situation: str = ""
     risks: list[str] = []
-    next_actions: list[str] = []
+    next_actions: list[Any] = []  # 글 하나, 또는 {"text", "material_ids"} (모양은 opportunity_ai.clean_briefing 이 다듬는다)
     outlook: str = ""
 
 
@@ -54,14 +54,17 @@ def _review(db: Session, job_input: dict, runner: ClaudeRunner, settings: Settin
     if opp is None or opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES or not oai.has_activities(db, opp):  # 니즈가 나온 기록도 재료 (베타 점검 4차)
         return json.dumps({"skipped": True}, ensure_ascii=False)
     today = oai.today()
-    prompt, texts = oai.build_prompt(db, opp, today)
+    found = materials.for_ai(db, "opportunity", opp.id, materials.text_of("opportunity", opp), recent_days=oai.MATERIAL_DAYS)
+    prompt, texts = oai.build_prompt(db, opp, today, found)
+    given = {m.id for m in found}
     basis = oai.basis_of(opp, texts)
     out = run_json(db, runner, prompt, ReviewOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
     opp = db.get(Opportunity, oid)  # 실행하는 동안 지워졌거나 닫혔을 수 있다
     if opp is None or opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return json.dumps({"skipped": True}, ensure_ascii=False)
     suggestions = oai.clean_suggestions(out, opp, texts, today)
-    insight = oai.save_insight(db, opp, job_input.get("_job_id"), oai.clean_briefing(out), suggestions, basis)
+    insight = oai.save_insight(db, opp, job_input.get("_job_id"), briefing := oai.clean_briefing(out, given), suggestions, basis)
+    materials.record_citations(db, "opportunity", opp.id, oai.action_places(briefing))
     db.commit()
     return json.dumps({"insight_id": insight.id, "suggestions": len(suggestions)}, ensure_ascii=False)
 

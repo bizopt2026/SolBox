@@ -79,6 +79,16 @@ class Info:
         return ontology.MATERIAL_STATE_TONES.get(self.state, "")
 
     @property
+    def link(self) -> dict | None:
+        """본문을 열어 확인한 웹 출처 하나 (보고서 파일에 붙이는 링크). 우리 기록이나 확인하지 못한 링크는 쓰지 않는다."""
+        return next((x for x in (self.found.sources if self.found is not None else ()) if isinstance(x, dict) and x.get("opened", True) and str(x.get("url") or "").startswith(("https://", "http://"))), None)
+
+    @property
+    def citable(self) -> bool:
+        """출처 링크와 함께 보고서에 한 줄로 적어도 되는가 (본문을 확인한 웹 출처가 있다)."""
+        return self.proven and self.link is not None
+
+    @property
     def text(self) -> str:
         """프롬프트에 넣는 글: 조사 항목의 글과 출처 제목, 사람이 덧붙인 메모. 나온 조사를 모르면 설명 그대로."""
         f, memo = self.found, (self.solution.candidate_memo or "").strip()
@@ -283,6 +293,16 @@ def related(db: Session, text: str, limit: int = SUGGEST_LIMIT, *, exclude=(), r
     return Picker(db, recent_days, only_ok).related(text, limit, exclude)
 
 
+def infos(db: Session, ids) -> dict[int, Info]:
+    """번호로 읽은 자료 정보 `{번호: Info}` (지워졌거나 자료가 아닌 번호는 빠진다)."""
+    return describe(db, by_ids(db, ids))
+
+
+def attached_for_ai(db: Session, target_type: str, target_id: int) -> list[Info]:
+    """사람이 붙인 자료만 AI 재료로 (고르지 않으면 쓰지 않는 작업: 신규 사업 기획)."""
+    return for_ai(db, target_type, target_id, "", limit=0)
+
+
 def for_ai(db: Session, target_type: str, target_id: int | None, text: str, limit: int = AI_LIMIT, *, picker: Picker | None = None,
            recent_days: int | None = None) -> list[Info]:
     """AI 재료로 줄 자료: 사람이 붙인 것 먼저, 모자라면 관련 있는 것으로 `limit` 건까지. 보관한 것과 이 기록에서 뺀 것은 주지 않는다."""
@@ -294,6 +314,26 @@ def for_ai(db: Session, target_type: str, target_id: int | None, text: str, limi
         skip = {i.id for i in out} | {u.solution_id for u in uses if u.excluded_at}
         out += (picker or Picker(db, recent_days)).related(text, limit - len(out), skip)
     return out
+
+
+def week_trend(db: Session, report) -> dict | None:
+    """주간 업무 보고의 "이번 주 시장 동향" 한 줄: 보고 기간에 나온 시장 동향 가운데 본문을 확인한 자료 하나 (AI 를 부르지 않는다).
+    사람이 붙인 자료가 있으면 그것, 없으면 가장 최근 것. 사람이 뺀 적이 있으면 저절로 고르지 않는다. 확정하면 스냅숏에 굳는다. 없으면 None."""
+    if report.unit != "week":
+        return None
+    rows = _uses(db, "report", report.id)
+    attached = [i for i in infos(db, [u.solution_id for u in sorted((u for u in rows if u.attached_at), key=lambda u: u.attached_at)]).values() if i.citable]
+    if attached:
+        chosen = attached[-1]
+    elif any(u.excluded_at for u in rows):
+        return None
+    else:
+        fresh = [i for i in describe(db, active(db)).values() if i.kind == ontology.CANDIDATE_AREAS["market"] and report.period_start <= i.day <= report.period_end and i.citable]
+        chosen = max(fresh, key=lambda i: (i.day, i.id), default=None)
+    if chosen is None:
+        return None
+    source = chosen.link
+    return {"id": chosen.id, "text": " ".join(chosen.name.split()), "day": chosen.day.isoformat(), "source": " ".join(str(source.get("title") or "").split())[:120] or source["url"], "url": source["url"]}
 
 
 def customer_safe(infos) -> list[Info]:
@@ -533,6 +573,8 @@ def targets(db: Session, user: User, solution_id: int, target_type: str, q: str 
         query = query.where(visibility.visible(model, viewer))
     if target_type == "dept_opportunity":
         query = query.where(model.active.is_(True))
+    elif target_type == "bm":  # 자료 화면의 탭 이름이 "신규 사업"이다 (사업 모델은 그 화면의 카드에서 붙인다)
+        query = query.where(model.kind == ontology.BM_KIND_NEW)
     column = getattr(model, "title", None) if hasattr(model, "title") else getattr(model, "name", None)
     if needle and column is not None:
         query = query.where(column.contains(needle, autoescape=True))

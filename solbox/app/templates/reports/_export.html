@@ -80,6 +80,8 @@ summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 </header>
 
 <section class="verdict" aria-label="핵심 요약"><ul>{% for line in c.headline %}<li>{{ line }}</li>{% endfor %}</ul></section>
+{% if c.trend %}<p class="others"><b>{{ c.trend.label }}</b> {{ c.trend.text }} (출처: <a href="{{ c.trend.url }}" rel="noopener noreferrer">{{ c.trend.source }}</a>, {{ c.trend.day }} 조사)</p>
+{% endif %}
 <div class="kpis">{% for label, value, sub, tone in c.top %}
   <div class="kpi {{ tone }}"><div class="v">{{ value }}</div><div class="l">{{ label }}</div><div class="d">{{ sub }}</div></div>{% endfor %}
 </div>
