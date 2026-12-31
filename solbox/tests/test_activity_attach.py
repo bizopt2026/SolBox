@@ -56,7 +56,7 @@ def test_one_press_links_the_record_and_all_its_needs_and_undo_puts_everything_b
     assert a.opportunities == [] and o.contacts == [] and [n.opportunity_id for n in a.needs] == [None, None]
     assert [n.status for n in a.needs] == ["new" if s in ("", None, "new") else s for s in before]
     r = world["me"].post(f"/activities/{a.id}/attach/undo", data=undo, follow_redirects=False)
-    assert "need_attach_gone" in nloc(r)
+    assert "need_attach_undo_gone" in nloc(r)
 
 
 def test_undo_leaves_what_was_linked_before(world, db):
@@ -122,7 +122,7 @@ def test_other_team_cannot_reach_the_record_or_undo_with_its_number(world, db):
     page = world["me"].get(f"/activities/{mine.id}?attached={secret.id}.0.{mine.needs[0].id}..&notice=need_attached.1").text
     assert "비밀 사업" not in page and "attach/undo" not in page and f"/opportunities/{secret.id}" not in page
     r = world["me"].post(f"/activities/{mine.id}/attach/undo", data={"attached": f"{secret.id}.0.{mine.needs[0].id}.."}, follow_redirects=False)
-    assert "need_attach_gone" in nloc(r)
+    assert "need_attach_undo_gone" in nloc(r)
     db.expire_all()
     assert mine.needs[0].opportunity_id == secret.id
 

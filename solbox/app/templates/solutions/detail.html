@@ -5,6 +5,7 @@
 {% block content %}
 {% set sub = [solution.summary, solution.partner.name if solution.partner else none] | select | join(" · ") %}
 {{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.crumbs("solution", solution.name), sub=sub or none) }}{# 다음 동작은 띠에 하나 (직관성 개선 2027-01-01) #}
+{% set ns_stage = solution.stage %}
 {% include "_next_step.html" %}
 {% include "_flow.html" %}
 {% include "team_chat/_entry.html" %}

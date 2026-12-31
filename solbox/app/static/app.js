@@ -1878,7 +1878,7 @@
     var form = document.createElement("form");
     form.method = "post";
     form.action = "/opportunities/" + encodeURIComponent(dragId) + "/stage";
-    [["stage", stage], ["back", "board"], ["qs", qs]].forEach(function (kv) {
+    [["stage", stage], ["seen", fromStage], ["back", "board"], ["qs", qs]].forEach(function (kv) {
       var input = document.createElement("input");
       input.type = "hidden"; input.name = kv[0]; input.value = kv[1];
       form.appendChild(input);

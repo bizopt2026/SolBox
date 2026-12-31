@@ -545,13 +545,15 @@ def update(
 
 @router.post("/{opportunity_id}/stage")
 def change_stage(
-    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""),
+    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), seen: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     opp = get_or_404(db, Opportunity, opportunity_id)
     if error := opps.stage_problem(stage):
         raise HTTPException(status_code=400, detail=error)
+    if guards.stage_moved(db, opp, "stage", seen, stage):
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     if opp.stage != stage and opps.needs_reason(stage):  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
 

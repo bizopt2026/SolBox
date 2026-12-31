@@ -24,7 +24,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from fastapi import Depends, Form, HTTPException, Request
-from sqlalchemy import event, select, text
+from sqlalchemy import event, select, text, update as sa_update
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, object_session
@@ -260,6 +260,24 @@ def _verify_checks(session: Session) -> None:
             now = now.partition(".")[0]
         if now != expected:
             raise StaleWrite()
+
+
+NO_STAGE_SEEN = "-"  # 단계를 고르지 않은 기록을 보고 있었다
+
+
+def stage_moved(db: Session, obj, field: str, seen: str, wanted: str) -> bool:
+    """단계 버튼이 옛 화면에서 눌렸나 (2027-01-01): 화면이 본 단계 `seen` 과 저장된 단계가 다르면 참이고, 부르는 쪽은 바꾸지 않고 알린다.
+    `seen` 이 비면 (보내지 않는 옛 화면) 보지 않는다. 이미 `wanted` 인 것은 바꿀 것이 없어 막지 않는다.
+    쓰기 잠금을 먼저 잡고 다시 읽는다."""
+    if not seen:
+        return False
+    db.execute(sa_update(type(obj)).where(type(obj).id == obj.id).values(id=obj.id).execution_options(synchronize_session=False))
+    db.refresh(obj, [field])
+    stored = getattr(obj, field) or NO_STAGE_SEEN
+    if stored in (seen, wanted):
+        return False
+    db.rollback()
+    return True
 
 
 def touch(obj, user: User | None = None) -> None:

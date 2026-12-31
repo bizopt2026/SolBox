@@ -36,6 +36,7 @@ def _ro(word: str) -> str:
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "등록했어요."),
+    "stage_moved": ("warn", "그 사이 단계가 바뀌어 옮기지 않았어요. 지금 단계를 보고 다시 골라 주세요."),
     "thingz_disconnected": ("ok", "띵즈 연결을 끊었어요. 띵즈가 더는 메모를 보낼 수 없어요."),
     # 사업기획 (2026-11-27)
     "bm_ideas_started": ("ok", "사업 모델 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
@@ -165,6 +166,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_made": ("ok", "이미 여기서 만든 영업기회가 있어요. 새로 만들지 않았어요."),
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
     "need_attach_gone": ("warn", "붙이지 못했어요. 그 사이 다른 곳에 이어졌거나 바뀌었어요. 아래에서 다시 골라 주세요."),
+    "need_attach_undo_gone": ("warn", "되돌리지 않았어요. 그 사이 풀렸거나 다른 사람이 다시 이었어요. 지금 연결을 확인해 주세요."),
     "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "다음 할 일을 적었어요."),
@@ -200,6 +202,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "report_planned": ("ok", "계획을 저장했어요."),
     "report_planned_unlinked": ("warn", "계획을 저장했어요. 등록된 고객 하나와 정확히 맞지 않는 고객 이름은 연결하지 않았어요."),
     "report_confirmed": ("ok", "보고를 확정했어요. 이제 보고서 파일을 만들 수 있어요."),
+    "report_confirmed_unlinked": ("warn", "보고를 확정했어요. 등록된 고객 하나와 정확히 맞지 않는 고객 이름은 연결하지 않았어요."),
     "report_unconfirmed": ("ok", "확정을 풀었어요. 숫자는 지금 기록으로 다시 계산해요."),
     "report_unconfirm_blocked": ("warn", "확정을 풀지 못했어요. 아래 안내를 확인해 주세요."),
     "report_file_built": ("ok", "보고서 파일을 만들었어요. 아래에서 내려받을 수 있어요."),

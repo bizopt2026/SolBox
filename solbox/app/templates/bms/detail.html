@@ -5,6 +5,7 @@
 {% block title %}{{ bm.name }}{% endblock %}
 {% block content %}
 {{ detail_head(bm.name, "/bms", bm, can_delete, crumbs=crumbs, sub=bm.summary or none, status=pill("bm_kind", bm.kind)) }}
+{% set ns_stage = bm.dev_stage or "-" %}
 {% include "_next_step.html" %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if is_new %}

@@ -84,6 +84,16 @@ def _tracked_props(mapper) -> list:
     return [p for p in mapper.relationships if p.secondary is not None and p.secondary.name in TABLE_RELATIONS]
 
 
+def last_change(db: Session, relation: str, a_type: str, a_ids, b_type: str, b_id: int) -> dict[int, LinkChange]:
+    """`b` 하나와 `a` 여럿 사이의 연결마다 마지막 이력 줄 {a 번호: 줄}: 지금 연결을 누가 이었는지 가릴 때 쓴다."""
+    ids = list(a_ids)
+    if not ids:
+        return {}
+    rows = db.scalars(select(LinkChange).where(LinkChange.relation == relation, LinkChange.a_type == a_type, LinkChange.a_id.in_(ids), LinkChange.b_type == b_type, LinkChange.b_id == b_id)
+                      .order_by(LinkChange.id))
+    return {r.a_id: r for r in rows}  # 뒤의 줄이 앞의 줄을 덮는다
+
+
 def _collect(session: Session) -> list[tuple]:
     seen: set[tuple] = set()
     out: list[tuple] = []
