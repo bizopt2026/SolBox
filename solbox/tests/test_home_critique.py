@@ -36,11 +36,11 @@ def test_form_rejects_due_date_without_step_text(user_client, db):
 
 def test_home_lists_date_only_step_as_fix_link(user_client, db):
     _, o = _opp(db, stage="proposing", next_step="", next_step_due=date.today() - timedelta(days=3))
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     card = page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
     row = card.split(f'data-opp="{o.id}"', 1)[1].split("</li>", 1)[0]
-    assert f'href="/opportunities/{o.id}?do=next#next-step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
-    assert "다음 할 일을 적어 주세요" in row and "3일 지남" in row
+    assert f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}" aria-label="제안 만들기: 관제 도입">제안 만들기</a>' in row  # 상세의 띠와 같은 글과 버튼
+    assert "고객에게 보일 제안을 만들어요." in row and "3일 지남" in row
 
 
 # ---- F2·F3·F16·F17·F23: 챙겨야 할 영업기회 줄 (2027-01-01 부터 "오늘 할 일" 카드 안) ----
@@ -72,8 +72,8 @@ def test_warn_only_reason_is_text_not_badge(user_client, db):
     _, o = _opp(db, stage="discovery", owner_user_id=me.id, next_step="")
     row = _row(user_client.get("/").text, o)
     assert "badge" not in row and "late" not in row and '<b>' not in row.replace('<b class="todo-kind">', "")
-    assert '<span class="todo-due">날짜 없음</span>' in row and "다음 할 일을 적어 주세요" in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
-    assert f'href="/opportunities/{o.id}?do=next#next-step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
+    assert '<span class="todo-due">날짜 없음</span>' in row and "고객에게 보일 제안을 만들어요." in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
+    assert f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}" aria-label="제안 만들기: 관제 도입">제안 만들기</a>' in row  # 상세의 띠와 같은 글과 버튼
 
 
 def test_stale_chip_hidden_when_card_is_shown(user_client, db):
@@ -103,7 +103,7 @@ def _blank_fu(db, *owners):
 def test_take_band_says_what_it_does_and_shows_the_rows(user_client, db):
     """받기 띠는 "내 할 일" 탭에만 있고, 무엇을 받는지 펴서 볼 수 있다. 남의 이름이 적힌 것은 넣지 않는다."""
     _blank_fu(db, "", "kim", "lee")
-    assert "건 받기</button>" not in user_client.get("/").text  # 전체 보기의 줄은 읽기 쉽게 둔다
+    assert "건 받기</button>" not in user_client.get("/?opp=all").text  # 전체 보기의 줄은 읽기 쉽게 둔다
     page = user_client.get("/?fu=mine").text
     assert "내 담당으로 2건 받기</button>" in page and "담당이 정해지지 않은 후속 조치 2건" in page
     band = page.split('class="fu-bulk"', 1)[1].split("</form>", 1)[0]
@@ -175,13 +175,13 @@ def test_toggle_returns_to_the_row(user_client, db):
     assert r.headers["location"].endswith(f"#fu-{fid}")
     r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver/?fu_toggled=1"}, follow_redirects=False)
     assert r.headers["location"].endswith(f"&fu_undo=1#fu-{fid}")
-    assert f'id="fu-{fid}"' in user_client.get("/").text
+    assert f'id="fu-{fid}"' in user_client.get("/?opp=all").text
     assert 'sessionStorage.setItem("fu-scroll"' in _js() and ".fu-notice.is-floating" in _css()
 
 
 def test_task_text_links_to_activity_and_check_names_the_task(user_client, db):
     a = _blank_fu(db, "")
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     assert f'<a class="fu-task" href="/activities/{a.id}">일 0</a>' in page
     assert 'aria-label="완료로 표시: 일 0"' in page
     assert 'key === "x"' in _js() and "[data-fu-toggle]" in _js()
@@ -197,7 +197,7 @@ def test_overdue_link_counts_the_visible_list(user_client, db):
     a.follow_ups[0].owner_user_id = _me(db).id
     db.commit()
     head = lambda url: user_client.get(url).text.split('id="h-fu"', 1)[1].split("</header>", 1)[0]
-    assert "기한 지남 2건" in head("/")
+    assert "기한 지남 2건" in head("/?opp=all")
     mine = head("/?fu=mine")
     assert "기한 지남 1건" in mine and "owner=me" in mine and "badge" not in mine
 

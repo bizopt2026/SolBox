@@ -2019,6 +2019,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .guide-start li:first-child .guide-no { background: var(--brand); color: var(--brand-ink); }
 .guide-start .guide-act { align-items: center; gap: var(--s2) var(--s4); margin: var(--s3) 0 var(--s2); }
 .guide-start .guide-alt { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-note); }
+.guide-steps .guide-did { color: var(--ok); }
+.guide-flow .did .guide-no { background: var(--ok-soft); color: var(--ok); } .guide-flow .did b, .guide-flow .later b { font-weight: 500; }
+.guide-flow .now .guide-no { background: var(--brand); color: var(--brand-ink); }
+.guide-flow .later .guide-no { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
 .guide-start .later b { color: var(--ink-3); font-weight: 500; }
 .guide-start .later .guide-no { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
 .results { margin: 0 0 var(--gap); }
@@ -2063,6 +2067,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
   .fu.todo { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 4px var(--s2); }
   .todo-due { padding: 1px 7px; }
   .todo-act .small { min-height: 36px; }
+  .fu.todo.long-act { grid-template-columns: 68px minmax(0, 1fr); }  /* 이름이 긴 버튼은 글 밑 한 줄로: 옆에 두면 할 일 글이 세 글자씩 꺾인다 */
+  .todo.long-act > .todo-act { grid-column: 2; justify-self: start; }
   .todo-act .small::after { content: ""; position: absolute; inset: -4px 0; }  /* 누르는 자리는 44px (디자인팀 기준 10장) */
 }
 .inbox { list-style: none; margin: 0; padding: 0; }
