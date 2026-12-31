@@ -28,7 +28,7 @@ from app.korean import josa
 from app.models import (
     AIJob, BM, Contract, Customer, CustomerNeed, Intake, Opportunity, Partner, Project, Proposal, Solution, Strategy, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
-from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, unresolved_check_count
+from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, check_progress
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,11 @@ class NextStep:
     tone: str = ""  # "warn" = 날짜가 지나 먼저 챙길 것
     note: str = ""  # 문장 밑 작은 글 (보조 버튼을 언제 누르는지)
     go: Action | None = None  # 목록의 짧은 말이 파란 버튼과 다른 일이면 그 일 (비면 파란 버튼)
+
+    @property
+    def plain(self) -> "NextStep":
+        """작은 글(`note`)을 뺀 띠: 같은 말을 바로 옆에서 하는 화면(구성안의 붙어 있는 막대)이 쓴다."""
+        return replace(self, note="")
 
     @property
     def link(self) -> str:
@@ -155,21 +160,21 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
             return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"))
         return step("directions", "AI가 제안 방향 3가지를 만들어 줘요.", "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True))
     confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
-    left, first = unresolved_check_count(p.outline), next(iter(open_check_slides(p.outline)), None)
-    check = Action("확인하기", f"{url}/outline" + (f"?open={first['index']}#slide-{first['index']}" if first else ""))  # 확인할 첫 장이 펴진 구성안
-    if not p.deck_name:
-        build = Action("PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
-        if left:
-            return step("check", f"확인할 곳이 {left}곳 있어요. 보고 나서 PPT를 만들어요.", f"확인할 곳 {left}곳", check, build)
-        return step("deck", "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
-    rebuild = Action("PPT 다시 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
-    if deck_is_stale(p):
-        return step("deck_stale", "구성안이 바뀌었어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
-    if deck_is_old(p, decks_dir):  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
-        return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
+    checks, first = check_progress(p.outline), next(iter(open_check_slides(p.outline)), None)
+    left, stale, old = checks["left"], bool(p.deck_name) and deck_is_stale(p), bool(p.deck_name) and deck_is_old(p, decks_dir)
+    build = Action("PPT 다시 만들기" if p.deck_name else "PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
-    if left:  # 만들 수는 있어도, 고객에게 보내기 전에 볼 곳이 먼저다. 내려받기는 막지 않는다
-        return step("check_deck", f"고객에게 보내기 전에 확인할 곳이 {left}곳 있어요.", f"확인할 곳 {left}곳", check, download)
+    if left:  # 확인하다 만 곳부터 이어서 본다. 확인할 때마다 구성안이 바뀐 것이 되므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
+        ready = bool(p.deck_name) and not stale and not old
+        text = f"고객에게 보내기 전에 확인할 곳이 {left}곳 있어요." if ready else f"확인할 곳이 {left}곳 있어요. 보고 나서 PPT를 {'다시 ' if p.deck_name else ''}만들어요."
+        check = Action("이어서 확인하기" if checks["done"] else "확인하기", f"{url}/outline?open={first['index']}#slide-{first['index']}")  # 확인할 첫 장이 펴진 구성안
+        return NextStep("check_deck" if ready else "check", text, f"확인할 곳 {left}곳", url, check, download if ready else build, note=checks["text"] if checks["done"] else "")
+    if not p.deck_name:
+        return step("deck", "다 확인했어요. 이제 PPT를 만들어요." if checks["total"] else "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
+    if stale:
+        return step("deck_stale", "구성안이 바뀌었어요. PPT를 다시 만들어요.", "PPT 다시 만들기", build, outline)
+    if old:  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
+        return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", build, outline)
     if is_group(p):  # 다수 고객 제안은 한 고객의 영업기회에 잇지 않는다
         return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", "/activities/new"))
     if opportunity is HIDDEN:

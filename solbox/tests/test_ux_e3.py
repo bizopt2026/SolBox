@@ -53,8 +53,8 @@ def test_slide_badges_use_check_wording(user_client, db, settings):
     _mark(db, p, {1: ["근거 자료 없음: x", "값 a", "값 b"], 3: ["c"]}, {3: ["c"]})
     page = _page(user_client, p)
     s = re.findall(r'<summary class="slide-summary">(.*?)</summary>', page, re.S)
-    assert "근거 문제 1" in s[1] and "확인할 점 2" in s[1]
-    assert "확인 끝" in s[3] and "확인할 점" not in s[3]
+    assert "근거 문제" in s[1] and "확인할 곳 3곳" in s[1]
+    assert "확인 끝" in s[3] and "확인할 곳" not in s[3]
 
 
 def test_check_all_requires_login(client, db, settings):

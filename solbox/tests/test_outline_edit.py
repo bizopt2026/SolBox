@@ -184,8 +184,8 @@ def test_outline_summary_row_has_no_buttons_and_shows_status(user_client, db, se
     page = user_client.get(f"/proposals/{p.id}/outline").text
     summaries = re.findall(r"<summary class=\"slide-summary\">(.*?)</summary>", page, re.S)
     assert len(summaries) == 8 and not any("<button" in x or "<form" in x or "<a " in x for x in summaries)
-    assert "근거 문제 1" in summaries[1] and "확인할 점 2" in summaries[2] and "확인 끝" in summaries[3]
-    assert "badge" in summaries[4] and not re.search(r"확인할 점|확인 끝|근거 문제", summaries[4])
+    assert "근거 문제" in summaries[1] and "확인할 곳 1곳" in summaries[1] and "확인할 곳 2곳" in summaries[2] and "확인 끝" in summaries[3]
+    assert "badge" in summaries[4] and not re.search(r"확인할 곳|확인 끝|근거 문제", summaries[4])
 
 
 def test_redirects_open_the_touched_slide(user_client, db, settings):
@@ -209,13 +209,13 @@ def test_check_all_route(user_client, db, settings):
     db.commit()
     url = f"/proposals/{p.id}/outline/slides/3/check-all"
     r = user_client.post(url, data={"done": "1"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?open=3#slide-3"
+    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?open=2#slide-2"  # 다음 확인할 장이 열린다 (뒤에 없으면 앞)
     assert sorted(_slides(db, p)[3]["checked"]) == sorted(slides[3]["needs_check"])
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert "확인 모두 취소" in page and "이 장의 항목 모두 확인함" not in page.split('id="slide-3"')[1].split("</details>")[0]
+    assert "확인 모두 취소" in page and "이 장 모두 확인함" not in page.split('id="slide-3"')[1].split("</details>")[0]
     user_client.post(url, data={"done": "0"})
     assert _slides(db, p)[3]["checked"] == []
-    assert "이 장의 항목 모두 확인함" in user_client.get(f"/proposals/{p.id}/outline").text.split('id="slide-3"')[1]
+    assert "이 장 모두 확인함" in user_client.get(f"/proposals/{p.id}/outline").text.split('id="slide-3"')[1]
     assert user_client.post(url, data={"done": "x"}).status_code == 400
     assert user_client.post(f"/proposals/{p.id}/outline/slides/99/check-all", data={"done": "1"}).status_code == 404
 
@@ -228,7 +228,7 @@ def test_check_all_button_only_with_two_unchecked(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert page.count("이 장의 항목 모두 확인함") == 1 and "slides/2/check-all" in page
+    assert page.count("이 장 모두 확인함") == 1 and "slides/2/check-all" in page
 
 
 def test_check_all_blocked_while_busy(user_client, db, settings):

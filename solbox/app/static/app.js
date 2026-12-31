@@ -742,10 +742,8 @@
           var pressed = document.querySelector(".remaining-toggle[aria-pressed=true]");
           fresh.hidden = !!pressed && !fresh.dataset.remaining;
           card.replaceWith(fresh);
-          [".count-evidence", ".count-decide", ".count-done"].forEach(function (sel) {
-            var from = doc.querySelector(sel), to = document.querySelector(sel);
-            if (from && to) to.textContent = from.textContent;
-          });
+          var from = doc.querySelector(".check-progress"), to = document.querySelector(".check-progress"); // 위에 붙은 막대의 "3/8 확인함"
+          if (from && to) { to.textContent = from.textContent; to.hidden = from.hidden; }
           var deck = doc.getElementById("deck"), curDeck = document.getElementById("deck");
           if (deck && curDeck) curDeck.innerHTML = deck.innerHTML;
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
@@ -756,6 +754,7 @@
             var all = getCards(), at = all.indexOf(fresh);
             var next = all.slice(at + 1).concat(all.slice(0, at)).filter(function (c) { return c.dataset.remaining; })[0];
             if (next) { next.open = true; next.scrollIntoView({ block: "nearest" }); }
+            else if (curTodo) curTodo.scrollIntoView({ block: "nearest" }); // 다 봤다: 맨 위에 "PPT 만들기"가 있다
           }
           saveOpen();
         });

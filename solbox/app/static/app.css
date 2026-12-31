@@ -1064,22 +1064,20 @@ dd .button + .muted { margin-left: var(--s2); }
 .checks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--s3); }
 .checks-head form { margin: 0; }
 .tick-form { display: inline-flex; margin: 0; }
-button.tick { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; flex: none; border: 1.5px solid var(--ink-3); border-radius: 4px; background: var(--surface); color: var(--brand-ink); font-size: var(--fs-body); line-height: 1; }
-button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); }
+button.tick { min-height: 28px; padding: 0 10px; flex: none; border: 1.5px solid var(--ink-3); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-note); font-weight: var(--fw-strong); line-height: 1; white-space: nowrap; }
+button.tick[aria-pressed="true"] { background: var(--sunken); border-color: var(--line); color: var(--ink-2); font-weight: 500; }
 
 /* 구성안 검토 화면: 위에 붙는 막대(장 수·확인 건수·보기 도구) + 번호 붙은 슬라이드 목록. 열린 장의 폼은 폼 화면과 같은 .fgrid */
 .outline-bar { position: sticky; top: var(--top-h); z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0 0 var(--gap); padding: 10px var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
 .outline-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s4); margin: 0; }
 .outline-summary p { margin: 0; }
-.to-check-list { margin: 0; padding-left: 20px; }
-.to-check-list li { padding: 4px 0; overflow-wrap: anywhere; }
+#to-check { margin: 0 0 var(--gap); scroll-margin-top: calc(var(--top-h) + 88px); }
+#to-check > .nextstep { margin-bottom: 0; }
+.to-check-list { margin: var(--s2) 0 0; color: var(--ink-2); overflow-wrap: anywhere; }
 #export > summary h2 { display: inline; }
 .outline-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; }
 .outline-tools .toggle-slides { display: inline-flex; gap: 6px; }
-.check-summary .count-evidence { color: var(--bad); font-weight: var(--fw-strong); }
-.check-summary .count-decide { color: var(--warn); font-weight: var(--fw-strong); }
-.check-summary .count-done { color: var(--ok); font-weight: var(--fw-strong); }
-.check-summary button { margin-left: var(--s2); }
+.check-progress { font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 .slide-list { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--gap); }
 .slide-card { padding: 0; margin: 0; scroll-margin-top: calc(var(--top-h) + 88px); }
 .slide-card.check-evidence { border-color: var(--bad-line); box-shadow: inset 4px 0 0 var(--bad), var(--shadow); }
