@@ -182,7 +182,7 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project) -> list[WinT
     """수주한 뒤 마무리할 일 셋, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다)."""
     url = f"/opportunities/{opp.id}"
     out = [
-        WinTask("date", "품의 결재일 적기", opp.won_approved_on is not None, Action("품의 결재일 적기", f"{url}?do=win#win", form="win")),
+        WinTask("date", "품의 결재일 적기", opp.won_approved_on is not None, Action("품의 결재일 적기", f"{url}?do=win#next-step", form="win")),
         WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts)),
     ]
     if project is not HIDDEN:

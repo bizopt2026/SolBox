@@ -356,11 +356,6 @@ def contracts_of_opportunity(opp: Opportunity) -> list[Contract]:
     return sorted(opp.contracts, key=lambda c: c.id)
 
 
-def offer_contract(opp: Opportunity) -> bool:
-    """영업기회 화면에 "계약서 올리기"(와 직접 입력)를 보일지: 수주했고 아직 이어진 계약이 없을 때 (저절로 만들지 않고 계약서를 올리게 한다)."""
-    return opp.stage == ontology.OPPORTUNITY_STAGE_WON and not opp.contracts
-
-
 def iso_day(value) -> date | None:
     """JSON 줄에 문자열로 둔 날짜("2027-01-05")를 날짜로. 틀린 값은 None (화면은 "확인 필요")."""
     if isinstance(value, date):

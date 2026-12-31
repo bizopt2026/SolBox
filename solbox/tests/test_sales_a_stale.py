@@ -160,7 +160,7 @@ def test_detail_shows_summary_alert_history_and_open_follow_ups(user_client, db)
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
     assert "변경 이력" in page and "12억" in page and "15억" in page and "예상 금액" in page
-    assert "멈춘 건" in page and "다음 할 일 400일 지남" in page
+    assert "다음 할 일 고치기" in page and "날짜가 400일 지났어요" in page  # 멈춘 까닭은 띠가 말한다 (직관성 개선 2027-01-01)
     assert "구조 진단 업체 섭외" in page and "끝난 일" not in page
     assert 'class="sumband"' in page
 
@@ -172,7 +172,8 @@ def test_detail_without_problems_has_no_alert(user_client, db):
     a.opportunities = [o]
     db.add(a)
     db.commit()
-    assert "멈춘 건" not in user_client.get(f"/opportunities/{o.id}").text
+    page = user_client.get(f"/opportunities/{o.id}").text
+    assert "함께 챙길 것" not in page and 'class="nextstep warn"' not in page
 
 
 def test_last_touches_uses_activity_or_created_date(db):

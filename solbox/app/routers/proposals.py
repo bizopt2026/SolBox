@@ -318,9 +318,12 @@ def _detail_page(
     status_code: int = 200, **extra,
 ):
     candidates = candidate_solutions(db, proposal)
+    ask_date = request.method == "GET" and request.query_params.get("do") == "date"  # 흐름 줄 밑의 "날짜 적기": 대상 수정 폼을 펴서 연다
     # 방금 실패한 폼이 들어 있는 구역은 열어 둔다
     open_key = ("chat" if extra.get("chat_error") or extra.get("chat_text") else "outline" if extra.get("instruction_text") else "deck" if extra.get("deck_error") else "target" if extra.get("target_conflict") or extra.get("target_error")
-                else open_section(proposal))
+                else "target" if ask_date else open_section(proposal))
+    settings = request.app.state.settings
+    ns = next_step.for_proposals(db, user, [proposal], settings.decks_dir, ai_off=not settings.ai_worker_enabled).get(proposal.id)
     return render(
         request, "proposals/detail.html", status_code=status_code, proposal=proposal, title=display_title(proposal),
         candidates=candidates, extra_candidates=_extra_candidates(db),
@@ -328,7 +331,8 @@ def _detail_page(
         position=_position(db, proposal), steps=step_states(proposal), open_key=open_key,
         customer_opportunities=[] if is_group(proposal) else opps.opportunities_of_customer(db, proposal.customer_id),
         all_customers=search_by_name(db, Customer) if is_group(proposal) else [], all_bms=search_by_name(db, BM) if is_group(proposal) else [],
-        related=relations.related_for_page(db, proposal, user),
+        related=relations.related_for_page(db, proposal, user), ns=ns, flow_steps=next_step.flow(db, user, proposal),
+        edit_target=bool(ask_date or extra.get("target_conflict") or extra.get("target_error")),
         summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True), **extra,
     )
 
@@ -381,7 +385,9 @@ def chat_live(
     finished = not _is_busy(proposal)
     if not finished:  # 아직 대기·진행: 맨 끝 말풍선 한 덩어리만 돌려준다 (앞선 메시지·펼침·입력칸은 그대로)
         return render(request, "proposals/_chat_tail.html", proposal=proposal, src=SourceLookup(db, ui=True))
-    extra = dict(steps=step_states(proposal), summaries=section_summaries(proposal, candidate_solutions(db, proposal)))
+    settings = request.app.state.settings
+    extra = dict(steps=step_states(proposal), summaries=section_summaries(proposal, candidate_solutions(db, proposal)),
+                 ns=next_step.for_proposals(db, user, [proposal], settings.decks_dir, ai_off=not settings.ai_worker_enabled).get(proposal.id))
     response = render(request, "proposals/_chat_live.html", proposal=proposal, oob_done=True, src=SourceLookup(db, ui=True), **extra)
     # 끝났다: 대화 구역 전체(입력칸 켜짐·최종 말풍선)로 바꾸고, 위쪽 안내·단계 표시줄·요약도 같은 응답으로 바꾼다
     response.headers["HX-Retarget"] = "#chat-live"

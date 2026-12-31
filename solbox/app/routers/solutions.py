@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
+from app import business_types as bts, candidates, file_texts, impact, labels, next_step, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, leftovers, notices
@@ -54,8 +54,9 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
     changes = history.change_rows(db, solution)  # 발굴 단계·분야 이력
     if candidates.is_candidate(solution):  # 등록할 때의 첫 단계 줄은 리서치 자료에 뜻이 없다. 솔루션일 때 바꾼 단계는 보인다
         changes = [c for c in changes if c["old"] or c["field"] != ontology.HISTORY_LABELS["solution"]["stage"]]
+    steps = {} if candidates.is_candidate(solution) else {"ns": next_step.for_solutions(db, user, [solution]).get(solution.id), "flow_steps": next_step.flow(db, user, solution)}
     return render(
-        request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra,
+        request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra, **steps,
         nav_item="research" if candidates.is_candidate(solution) else None,
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},

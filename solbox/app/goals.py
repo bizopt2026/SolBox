@@ -6,6 +6,7 @@
 - 수주: 영업기회의 수주 품의 결재일(`won_approved_on`)이 그해인 건. 금액은 수주 확정 금액(`won_amount`)을 더한다 (비면 0, 빈 칸 알림).
   공동 수주도 금액 전부를 센다 (배분 칸 없음). 단계는 보지 않는다: 결재가 확정이다 (단계가 수주가 아니면 알림만).
 - 공동 수주: 수주로 센 건 중 `joint_win` 인 건.
+- 목표 값을 다시 정하는 중인 지표(`ontology.GOAL_PENDING`)도 실적은 똑같이 센다. 화면만 목표 값 대신 '재설정 중' 을 보인다 (`Metric.pending`).
 - 팀 보기 범위: 영업기회·제안 건은 팀 공유 기록이라 GET 세션의 ORM 읽기가 보는 사람의 범위로 거른다 (`visibility`). 그래서 다른 팀 기록을
   못 보는 사람에게는 자기 범위 안의 숫자만 보인다. 솔루션은 팀 공유 기록이 아니라 모두에게 같다.
 - 기록 하나씩 읽어 파이썬에서 센다 (질의 수는 건수와 무관)."""
@@ -28,6 +29,7 @@ class Metric:
     rule: str
     target: int
     due: date
+    pending: bool = False  # 목표 값을 다시 정하는 중 (`ontology.GOAL_PENDING`): 화면은 목표 값·% 를 보이지 않는다. 실적은 그대로 센다
     done: int = 0  # 건수 지표는 건수, 금액 지표는 원
     count: int = 0  # 센 기록 수 (금액 지표도 건수를 같이 보인다)
     rows: list[dict] = field(default_factory=list)  # 센 기록: {name, url, on, amount?, note?} 날짜순
@@ -123,7 +125,8 @@ def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None =
     targets = {code: v for code, v in ontology.GOAL_TARGETS.get(year, {}).items() if only is None or code in only}
     if not targets:
         return None
-    metrics = {code: Metric(code, label, ontology.GOAL_METRIC_RULES[code], targets[code][0], _due(year, targets[code][1]))
+    metrics = {code: Metric(code, label, ontology.GOAL_METRIC_RULES[code], targets[code][0], _due(year, targets[code][1]),
+                           pending=code in ontology.GOAL_PENDING.get(year, ()))
                for code, label in ontology.GOAL_METRICS.items() if code in targets}
     if "discovery" in metrics:
         _discovery(db, metrics["discovery"], year)
