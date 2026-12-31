@@ -5,7 +5,7 @@
 {# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·개찰 결과·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾고 사용자정보로 업체 정보를 붙인다) #}
 {% block content %}
 {% set on = mark and mark.starred %}
-{% call page_header(n.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
+{% call page_header(n.title, crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
   <form method="post" action="/bids/{{ n.id }}/star" class="inline"><input type="hidden" name="next" value="/bids/{{ n.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
   {% if n.url %}<a class="button" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
   {{ our_opp_button(our_opps, "bid_notice_id", n.id) }}

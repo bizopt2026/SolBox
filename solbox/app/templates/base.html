@@ -19,7 +19,7 @@
 </head>
 <body class="{{ 'shell' if user else 'auth' }}"{% if instance_label %} data-instance="{{ instance_label }}"{% endif %}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b><small>솔루션 사업 워크스페이스</small></span></a>{% endmacro %}
+{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b>{% set team_name = (nav_team_name() if nav_team_name else "") or "솔루션 사업 워크스페이스" %}<small title="{{ team_name }}">{{ team_name }}</small>{# 로그인하면 내 팀 이름 (팀이 없거나 로그인 전이면 제품 설명) #}</span></a>{% endmacro %}
 {% if user %}
 {% set path = request.url.path if request else "/" %}
 {% set cur = nav_item if nav_item is defined and nav_item else ont.nav_current(path) %}{# 같은 주소가 구분에 따라 다른 메뉴에 속하면 화면이 nav_item 을 건넨다 (BM: 신규 사업 / 사업 모델) #}

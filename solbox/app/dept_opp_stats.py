@@ -17,6 +17,7 @@ from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Sol
 LIST_URL = "/dept-opportunities/list"
 BIG = 10 * 100_000_000  # 대형건 (ListParams amt=big 과 같은 기준)
 SHOWN = 3  # "먼저 볼 건" 한 묶음의 줄 수
+FIRST_SHOWN = 5  # 첫 화면의 "먼저 볼 건" 줄 수
 SOLUTION_BARS = 8
 MONTHS = 6
 
@@ -66,6 +67,14 @@ class Group:
 
 
 @dataclass
+class First:
+    """첫 화면의 "먼저 볼 건" 한 줄: 아직 검토하지 않은 건과 먼저 볼 까닭들."""
+
+    pick: Pick
+    why: list[str]
+
+
+@dataclass
 class SolutionBar:
     solution_id: int
     name: str
@@ -111,6 +120,7 @@ class Dashboard:
     closing_big: Group
     new_big: Group
     ai_waiting: Group
+    first: list[First]
     by_solution: list[SolutionBar]
     unattached_solutions: int
     matrix: Matrix
@@ -135,6 +145,20 @@ def _pick(d: DeptOpportunity) -> Pick:
 def _group(rows: list[DeptOpportunity], url: str) -> Group:
     top = sorted(rows, key=lambda d: (-(d.amount or 0), d.id))[:SHOWN]
     return Group([_pick(d) for d in top], _count(rows, url))
+
+
+def _first(unreviewed: list[DeptOpportunity], closing: list[DeptOpportunity], new: list[DeptOpportunity], ai: list[DeptOpportunity]) -> list[First]:
+    """먼저 볼 건을 한 줄로: 곧 마감하는 큰 건(마감이 가까운 순) → 이번에 새로 온 건 → AI 추천이 있는 건(금액 순). 한 건은 한 번만, 까닭은 모두 적는다. 검토한 건은 뺀다."""
+    todo = {d.id for d in unreviewed}
+    by_amount = lambda d: (-(d.amount or 0), d.id)  # noqa: E731
+    why: dict[int, list[str]] = {}
+    rows: dict[int, DeptOpportunity] = {}
+    for label, group in (("곧 마감", sorted(closing, key=lambda d: (d.expected_date, *by_amount(d)))), ("새로 온 건", sorted(new, key=by_amount)), ("AI 추천 있음", sorted(ai, key=by_amount))):
+        for d in group:
+            if d.id in todo:
+                rows.setdefault(d.id, d)
+                why.setdefault(d.id, []).append(label)
+    return [First(_pick(d), why[i]) for i, d in list(rows.items())[:FIRST_SHOWN]]
 
 
 def _pct(v: int, top: int) -> int:
@@ -189,6 +213,7 @@ def dashboard(db: Session, today: date) -> Dashboard:
 
     return Dashboard(
         empty=not active and latest is None, latest=latest, tiles=tiles, closing_big=groups[0], new_big=groups[1], ai_waiting=groups[2],
+        first=_first(unreviewed, closing, new, ai_waiting),
         by_solution=bars, unattached_solutions=unattached, matrix=_matrix(rows, cands), months=_months(rows, today),
         no_date=_count((d for d in rows if d.expected_date is None), list_url(month="none")),
         late=_count((d for d in rows if d.expected_date and d.expected_date < today), list_url(month="late")),

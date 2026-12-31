@@ -70,6 +70,39 @@ def test_dept_opportunity_fills_the_form(db, world):
     assert _fields(world["park"].get(_new(world, "dept_opportunity")).text, "/opportunities")["expected_close"] == [""]  # 지난 날짜는 옮기지 않는다
 
 
+def test_dept_opportunity_is_marked_when_made(db, world):
+    """영업기회를 만들면 본부 건의 검토 상태와 고객도 채운다 (2027-01-01): 비어 있을 때만."""
+    kim, d = world["kim"], world["dept"]
+    assert (d.review_status, d.customer_id) == ("unreviewed", None)
+    kim.post("/opportunities", data=_fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities"), follow_redirects=False)
+    db.expire_all()
+    assert (d.review_status, d.customer_id) == ("candidate", world["other"].id)
+    page = kim.get(f"/dept-opportunities/{d.id}").text
+    box = page[page.index('id="h-mine"'):]
+    assert "미검토" not in box[:box.index("</section>")] and "다른 고객" in box[:box.index("</section>")]
+
+
+def test_dept_opportunity_keeps_what_people_decided(db, world):
+    kim, d = world["kim"], world["dept"]
+    d.review_status, d.customer_id = "skip", world["cust"].id
+    db.commit()
+    f = {**_fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities"), "customer_id": str(world["other"].id)}
+    kim.post("/opportunities", data=f, follow_redirects=False)
+    db.expire_all()
+    assert (d.review_status, d.customer_id) == ("skip", world["cust"].id) and _all(db)[0].customer_id == world["other"].id
+
+
+def test_dept_opportunity_with_a_new_customer_is_marked(db, world):
+    kim, d = world["kim"], world["dept"]
+    d.client = "처음 보는 공사"
+    db.commit()
+    f = _fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities")  # 새 고객 이름이 채워진 채 그대로 저장
+    kim.post("/opportunities", data=f, follow_redirects=False)
+    db.expire_all()
+    [o] = _all(db)
+    assert o.customer.name == "처음 보는 공사" and (d.review_status, d.customer_id) == ("candidate", o.customer_id)
+
+
 def test_dept_opportunity_memo_fill(db, settings, world):
     """본부 건에서 만든 영업기회의 메모 채우기 맞춤: 지식 사본 전부와 AI 지시문에 원본 칸의 글이 없다."""
     from app import cowork, opportunity_ai

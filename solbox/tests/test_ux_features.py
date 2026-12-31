@@ -416,5 +416,27 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     assert "/admin/system" not in page and "/admin/system" in admin_client.get("/help").text
 
 
+def test_help_starts_with_five_questions(user_client, admin_client):
+    """도움말은 자주 묻는 다섯 가지만 먼저, 나머지는 접는다 (2027-01-01). 접힌 것은 스크립트 없이도 펴진다."""
+    page = user_client.get("/help").text
+    faq = page[page.index('class="card stack help-faq"'):]
+    faq = faq[:faq.index("</section>")]
+    assert faq.count("<h3>") == 5 and page.index("help-faq") < page.index('id="h-how"') < page.index("help-flow")
+    for target in re.findall(r'href="#([^"]+)"', page):
+        assert f'id="{target}"' in page, target
+    main = page[page.index('<main id="main"'):]
+    assert main.count("<details") == main.count("</details>") > 30 and not re.search(r"<details[^>]* open", main)
+    assert len(re.findall(r'<details class="help-group"', admin_client.get("/help").text)) == 5
+    js = user_client.get("/static/app.js").text
+    assert '.howto-list > details' in js and '.howto > details' not in js
+
+
+def test_help_says_what_the_screens_say(user_client):
+    page = user_client.get("/help").text
+    assert "메모함" not in page and "TF 가" not in page and "대상 종류를" not in page
+    assert "여러 고객에게 같은 제안 만들기" in page and "여러 고객에게 같은 제안 만들기" in user_client.get("/proposals/new").text
+    assert "띵즈를 연결해 두었다면 새 열쇠를 만들어 다시 넣어요." in page and "재료 모으기 › " in page and "소스 › " not in page
+
+
 def test_help_is_reachable_from_the_first_screen(user_client):
     assert 'href="/help"' in user_client.get("/").text  # 시작 카드가 아니라 위쪽 줄에 있다 (2027-01-01)

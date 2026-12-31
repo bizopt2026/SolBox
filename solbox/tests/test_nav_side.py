@@ -36,6 +36,24 @@ def test_every_menu_says_what_it_is_for(admin_client):
         assert re.search(rf'<a href="{i.href}"[^>]* title="{ontology.NAV_HINTS[i.path]}">', side), i.path
 
 
+def test_the_line_under_the_logo_is_my_team(app, user_client, client, db):
+    from app.models import Team, User
+
+    line = lambda html: re.search(r'<span class="brand-text">.*?<small title="([^"]*)">([^<]*)</small>', html, re.S).groups()  # noqa: E731
+    assert line(user_client.get("/activities").text) == ("솔루션 사업 워크스페이스",) * 2  # 팀이 없으면 제품 설명
+    team = Team(name="가상 사업팀")
+    db.add(team)
+    db.flush()
+    db.query(User).filter_by(username="kim").one().team_id = team.id
+    db.commit()
+    assert line(user_client.get("/activities").text) == ("가상 사업팀",) * 2
+    assert line(user_client.get("/customers/999999").text) == ("가상 사업팀",) * 2  # 오류 화면도
+    team.name = "이름 바꾼 팀"
+    db.commit()
+    assert line(user_client.get("/activities").text)[1] == "이름 바꾼 팀"
+    assert "가상 사업팀" not in client.get("/login").text
+
+
 def test_side_has_every_group_in_order(user_client):
     side = _side(user_client.get("/activities").text)
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)

@@ -143,7 +143,7 @@ def _customer_named(db: Session, *names: str) -> int | None:
     return None
 
 
-def _outside(db: Session, user: User | None, code: str, row, form: dict, customer_name: str = "") -> Source:
+def _outside(db: Session, user: User | None, code: str, row, form: dict, customer_name: str = "", after: Callable[[Session, Opportunity], None] | None = None) -> Source:
     number = row.id
     made = made_from(db, user, code, number)
 
@@ -152,6 +152,8 @@ def _outside(db: Session, user: User | None, code: str, row, form: dict, custome
         if any(o.id != opp.id for o in made_from(session, user, code, number)):
             return False
         opp.source_type, opp.source_id = code, number
+        if after is not None:
+            after(session, opp)
         return True
 
     return Source(
@@ -176,12 +178,21 @@ def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
     d = db.get(DeptOpportunity, number)
     if d is None:
         return None
+
+    def after(session: Session, opp: Opportunity) -> None:
+        """본부 건에도 검토한 것과 고객을 적는다 (2027-01-01): 비어 있을 때만 채우고, 사람이 정해 둔 값은 바꾸지 않는다."""
+        session.refresh(d, ["review_status", "customer_id"])
+        if d.review_status == ontology.DEPT_OPP_REVIEW_DEFAULT:
+            d.review_status = "candidate"
+        if d.customer_id is None:
+            d.customer_id = opp.customer_id
+
     ahead = d.expected_date is not None and d.expected_date >= date.today()  # 지난 날짜는 옮기지 않는다
     # 메모는 채우지 않는다: 영업기회의 메모는 지식 사본에 가고, 본부 건의 원본 칸은 사본에 두지 않는다. 어디서 나왔는지는 "나온 곳"이 보여 준다
     return _outside(db, user, "dept_opportunity", d, {
         "name": d.name.strip(), "customer_id": str(d.customer_id or _customer_named(db, d.client) or ""), "amount": money.edit_text(d.amount),
         "expected_close": d.expected_date.isoformat() if ahead else "",
-        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]}, d.client or "")
+        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]}, d.client or "", after)
 
 
 SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {

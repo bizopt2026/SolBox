@@ -2,50 +2,37 @@
 {% from "_macros.html" import page_header %}
 {% block title %}도움말{% endblock %}
 {% block content %}
-{# 이름·단계·용어는 온톨로지(ont)에서 읽는다. 아래 "이럴 땐 이렇게" 의 글만 손으로 쓴 안내다 (화면 이름은 ont.label 로 붙인다). #}
-{{ page_header("도움말", crumbs=[("도움말", none)], sub="솔박스가 다루는 것의 흐름, 용어, 자주 하는 일을 한곳에 모았어요.") }}
-{# 목차와 찾기 (UX 2026-12-02 F21): 찾기는 "이럴 땐 이렇게" 항목 중 글이 맞는 것만 펼쳐 보인다 (스크립트가 없으면 칸이 숨어 있고 목차만 쓴다) #}
+{# 이름·단계·용어는 온톨로지(ont)에서 읽는다. 아래 "모든 안내" 의 글만 손으로 쓴 안내다 (화면 이름은 ont.label 로 붙인다). #}
+{{ page_header("도움말", crumbs=[("도움말", none)], sub="궁금한 것을 고르거나 찾아보세요.") }}
+{# 목차와 찾기 (UX 2026-12-02 F21): 찾기는 "모든 안내" 항목 중 글이 맞는 것만 펼쳐 보인다 (스크립트가 없으면 칸이 숨어 있고 목차만 쓴다) #}
 <nav class="help-toc" aria-label="도움말 목차">
-  <a href="#h-flow">업무 흐름</a><a href="#h-how">이럴 땐 이렇게</a><a href="#h-terms">용어</a><a href="#h-stages">단계</a><a href="#h-keys">단축키</a>
+  <a href="#h-faq">자주 묻는 것</a><a href="#h-how">모든 안내</a><a href="#h-flow">업무 흐름</a><a href="#h-terms">용어</a>
   <label class="help-find" hidden><span class="sr-only">도움말에서 찾기</span><input type="search" id="help-find" placeholder="도움말에서 찾기 (예: 담당, 제안서, 업데이트)" autocomplete="off"></label>
 </nav>
 <p class="muted help-find-count" id="help-find-count" role="status" aria-live="polite"></p>
 <p class="muted help-find-none" id="help-find-none" role="status" hidden>도움말에 맞는 안내가 없어요. <a id="help-find-search" href="/search">기록 전체에서 찾기</a></p>{# 0건이면 다음 길 (7차 비평 F18) #}
 
-<section class="card stack help-flow" aria-labelledby="h-flow">
-  <h2 id="h-flow">업무 흐름</h2>
-  <p class="muted">위 줄은 솔루션을 찾아 제안에 쓸 수 있게 준비하는 흐름, 아래 줄은 고객과 이야기해 수주와 사업까지 가는 흐름이에요. 두 줄은 솔루션에서 만나요.</p>
-  <div class="flowrow" role="group" aria-label="솔루션 준비 흐름">
-    <span class="flow-title">준비</span>
-    <ol class="flowline">
-      <li><a class="fnode" href="/partners">{{ ont.label("partner") }}</a></li>
-      <li><a class="fnode" href="/solutions">{{ ont.label("solution") }}</a>
-        <ol class="substeps" aria-label="준비 단계">{% for code in ont.STAGE_FLOW %}<li><a href="/solutions?stage={{ code }}">{{ ont.STAGES[code] }}</a></li>{% endfor %}</ol></li>
-    </ol>
-  </div>
-  <div class="flowrow" role="group" aria-label="영업 흐름">
-    <span class="flow-title">영업</span>
-    <ol class="flowline">
-      <li><a class="fnode" href="/activities">{{ ont.label("activity") }}</a></li>
-      <li><a class="fnode" href="/needs">{{ ont.label("customer_need") }}</a></li>
-      <li><a class="fnode" href="/opportunities">{{ ont.label("opportunity") }}</a></li>
-      <li><a class="fnode" href="/proposals">{{ ont.label("proposal") }}</a></li>
-      <li><a class="fnode" href="/opportunities?stage=won">{{ ont.OPPORTUNITY_STAGES["won"] }}</a></li>
-      <li><a class="fnode" href="/contracts">{{ ont.label("contract") }}</a></li>
-      <li><a class="fnode" href="/projects">{{ ont.label("project") }}</a></li>
-    </ol>
-  </div>
-  <p class="flow-bm"><a class="fnode alt" href="/bms">{{ ont.label("bm") }}</a>
-    <span class="muted">{{ ont.TYPES["bm"].description }}. {{ ont.label("solution") }}·{{ ont.label("opportunity") }}·{{ josa(ont.label("project"), "와/과") }} 이어 둘 수 있어요.</span></p>
-  <p class="muted flow-sum">{{ josa(ont.label("opportunity"), "이/가") }} 수주되면 품의 결재일을 적고, 계약서를 올리고, {{ josa(ont.label("project"), "을/를") }} 만들어요. 순서를 꼭 지킬 필요는 없어요. {{ josa(ont.label("proposal"), "은/는") }} 고객(과 {{ ont.label("opportunity") }}·{{ ont.label("project") }})을 대상으로 만들어요. {{ josa(ont.label("solution"), "은/는") }} {{ ont.label("activity") }}·{{ ont.label("opportunity") }}·{{ ont.label("proposal") }}에서 다시 만나요.</p>
+{# 자주 묻는 다섯 가지 (직관성 개선 2027-01-01): 처음 온 사람은 여기까지만 봐도 된다. 나머지는 아래에 묶음별로 접는다. 다섯 개를 넘기지 않는다 #}
+<section class="card stack help-faq" aria-labelledby="h-faq">
+  <h2 id="h-faq">자주 묻는 다섯 가지</h2>
+  <ol class="faq">
+    {% for q, a, label, href, more in (
+      ("미팅한 내용은 어디에 적나요?", "활동 기록에 메모를 붙여 넣어요. AI가 고객과 할 일을 정리해 주고, 확인한 뒤 저장해요.", "활동 기록 쓰기", "/activities/new", "memo"),
+      ("오늘은 무엇부터 하나요?", "홈의 \"오늘 할 일\" 첫 줄부터 해요. 기록을 열면 제목 밑의 \"다음 할 일\"이 이어서 할 일을 알려 줘요.", "홈 열기", "/", "next-step-help"),
+      ("제안서는 어떻게 만드나요?", "고객을 고르면 AI가 제안 방향을 내요. 하나를 고르고 구성안을 확인하면 PPT를 만들 수 있어요.", "제안 만들기", "/proposals/new", "proposal"),
+      ("수주하면 무엇을 적나요?", "영업기회의 단계를 수주로 바꾸고 품의 결재일을 적어요. 그래야 목표 실적에 들어가요.", "영업기회 보기", "/opportunities", "win"),
+      ("찾는 기록이 안 보여요", "활동 기록, 영업기회, 제안은 같은 팀끼리만 보여요. 같은 팀 것인데 안 보이면 이름으로 찾아보고, 그래도 없으면 관리자에게 내 팀을 확인해요.", "이름으로 찾기", "/search", "find")) %}
+    <li><div class="faq-main"><h3>{{ q }}</h3><p>{{ a }} <a href="#{{ more }}">자세히<span class="sr-only">: {{ q }}</span></a></p></div><a class="button small" href="{{ href }}">{{ label }}</a></li>
+    {% endfor %}
+  </ol>
 </section>
 
 <section class="card stack" aria-labelledby="h-how">
-  <h2 id="h-how">이럴 땐 이렇게</h2>
+  <h2 id="h-how">모든 안내</h2>
   <div class="howto">
     {# 묶음별로 (5차 F20: 34개 항목이 한 줄로 늘어서 있었다). 묶음 안에서는 자주 하는 일이 앞. 찾기는 묶음과 상관없이 모든 항목에서 #}
-    <h3 class="howto-group" id="g-record">기록하기</h3>
-    <details open id="memo"><summary>미팅 메모 남기기</summary>
+    <details class="help-group" id="g-record"><summary>기록하기 <span class="muted">미팅 메모 · 파일 올리기 · 명함 · 할 일 · 검색</span></summary><div class="howto-list">
+    <details id="memo"><summary>미팅 메모 남기기</summary>
       <ol>
         <li><a href="/activities/new">{{ ont.label("activity") }} 쓰기</a>에서 메모를 붙여 넣거나 텍스트 파일(.txt, .md)을 골라요.</li>
         <li>"AI로 정리"는 제목·연결·후속 조치·{{ ont.label("customer_need") }} 초안을 만들어 주고, "원문만 저장"은 메모만 바로 저장해요. "칸을 직접 채우기"로 모든 칸을 손으로 채울 수도 있어요.</li>
@@ -57,7 +44,7 @@
     <details id="thingz"><summary>띵즈 업무 할 일을 받은 함에 모아 활동 기록으로 남기기</summary>
       <ol>
         <li><a href="/account#thingz">내 정보 › 띵즈 연결</a>에서 "연결 열쇠 만들기"를 누르고, 보이는 솔박스 주소와 연결 열쇠를 띵즈 설정 › 솔박스에 넣어요. 열쇠는 그때 한 번만 보여요.</li>
-        <li>그다음부터 회사 PC에서 띵즈가 켜져 있으면 업무 영역의 할 일(진행 중·완료)이 저절로 <a href="/memos">받은 함</a>의 "받은 메모" 탭에 모여요. 띵즈에서 고치면 메모도 바뀌고, 지우면 메모함에서 숨겨져요. 메모는 나만 봐요.</li>
+        <li>그다음부터 회사 PC에서 띵즈가 켜져 있으면 업무 영역의 할 일(진행 중·완료)이 저절로 <a href="/memos">받은 함</a>의 "받은 메모" 탭에 모여요. 띵즈에서 고치면 메모도 바뀌고, 지우면 이 목록에서도 숨겨져요. 메모는 나만 봐요.</li>
         <li>받은 메모에서 "기록"을 누르면 AI가 회의록으로 정리해 활동 기록으로 저장해요. 창을 닫아도 저장되고, 메모는 "기록함"으로 옮겨요. 내용이 짧은 메모는 AI 없이 그대로 저장해요.</li>
         <li>저장된 회의록에는 "확인 전" 표시가 붙어요. "확인하기"에서 읽고 할 일과 고객을 고른 뒤 "확인함"을 누르면 후속 조치가 생기고 표시가 없어져요.</li>
         <li>회의록은 팀이 함께 보고, 전사록 원문은 기록한 사람만 봐요. AI에 보내고 싶지 않은 회의는 메모를 펼쳐 "원문만 보관"을 누르세요.</li>
@@ -90,18 +77,19 @@
     </details>
     <details id="my-work"><summary>내 할 일 보기</summary>
       <ol>
-        <li><a href="/">홈</a>의 <b>오늘 할 일</b>에 후속 조치와 챙겨야 할 {{ josa(ont.label("opportunity"), "이/가") }} 한 목록으로 보여요. 다섯 줄까지 보이고 나머지는 "모두 보기"로 펴요. "내 할 일"을 누르면 내가 맡은 것만 남아요. 내일부터의 일은 "곧 할 일"에 접혀 있어요.</li>
+        <li><a href="/">홈</a>의 <b>오늘 할 일</b>에 후속 조치와 챙겨야 할 {{ josa(ont.label("opportunity"), "이/가") }} 한 목록으로 보여요. 다섯 줄까지 보이고 나머지는 "모두 보기"로 펴요. 내가 맡은 것부터 보이고, 모두 보려면 "전체"를 눌러요. 내일부터의 일은 "곧 할 일"에 접혀 있어요.</li>
         <li>내 것이 되려면 활동 기록의 후속 조치 "담당" 칸이 내 이름(뒤에 대리·과장·팀장·님 같은 직함이 붙어도 돼요)이어야 하고, 같은 이름의 사용자가 하나뿐일 때만 이어져요. 담당이 비었거나 다르게 적혔다면 후속 조치 화면에서 그 줄의 "내 담당으로" 버튼으로 내 이름으로 바꿀 수 있어요. 홈의 "내 할 일" 탭에서는 담당이 비었거나 내 이름으로만 적힌 일을 "내 담당으로 n건 받기" 한 번으로 받고(받은 뒤 위쪽 알림의 "되돌리기"로 처음대로 돌릴 수 있어요), 후속 조치 화면에서는 "여러 개 고르기"로 고른 줄을 한꺼번에 완료하거나 내 담당으로 받아요. 내 담당인 줄은 "담당 나"로 보여요. AI가 정리할 때는 메모에서 "제가 …하기로" 처럼 글쓴이가 맡은 일에 글쓴이(올린 사람) 이름을 담당으로 적어요. 전체는 <a href="/follow-ups">{{ ont.label("follow_up") }}</a> 화면에서 봐요.</li>
       </ol>
     </details>
-    <details><summary>검색하기</summary>
+    <details id="find"><summary>검색하기</summary>
       <ol>
         <li>위쪽 검색칸에 이름이나 제목을 쓰고 Enter를 눌러요. 입력칸 밖에서 <kbd>/</kbd> 키를 눌러도 검색칸으로 옮겨 가요.</li>
         <li>솔루션·고객·파트너·담당자·프로젝트·영업기회·사업 모델·제안·활동 기록의 이름과 제목은 물론 소개·설명·메모·연락처·담당자의 직함·전화·이메일·정리본·원문과 후속 조치·고객 니즈의 글에서도 찾고, 이름이 아닌 칸에서 맞았으면 그 칸의 이름과 맞은 글 둘레를 보여 줘요. 각 목록 화면에는 따로 검색칸이 있어요.</li>
         <li>솔루션·활동 기록·고객·파트너 목록에서 "조건 고르기"를 펴면 나오는 "등록 경로"(전체 / 올리기 / 리서치 / 직접 입력)로 올리기나 리서치로 만든 기록만 모아 볼 수 있어요.</li>
       </ol>
     </details>
-    <h3 class="howto-group" id="g-sales">영업기회</h3>{# 6차 F24: 한 묶음 13개를 둘로 #}
+    </div></details>
+    <details class="help-group" id="g-sales"><summary>영업기회 <span class="muted">진행 관리 · 계약 · 본부 영업기회 · 보드와 분석 · 수주 마무리</span></summary><div class="howto-list">
     <details id="sales"><summary>{{ ont.label("opportunity") }} 진행 관리하기 (금액·담당·다음 할 일·챙겨야 할 건)</summary>
       <ol>
         <li>{{ ont.label("opportunity") }} 만들기 화면에서 다음 할 일과 날짜를 바로 적고, "더 적기"를 펴면 예상 금액("3.5억", "5천만"처럼 적어도 돼요)·예상 수주일·담당도 적어요. 나중에는 수정 화면의 <b>진행</b> 구역에서 고쳐요. 모두 선택이고, 새로 만들면 만든 사람이 담당이에요.</li>
@@ -132,20 +120,20 @@
     {% if is_admin %}    <details id="dept-opps"><summary>매주 SAP 영업기회 엑셀 올리기 (관리자)</summary>
       <ol>
         <li>사업부서가 SAP로 받는 주간 영업기회 엑셀(.xlsx)을 PC에 둬요. 영업기회 파이프라인 앱이 내보낸 엑셀이 아니라 SAP 원본이어야 해요.</li>
-        <li>소스 › <a href="/dept-opportunities">{{ ont.label("dept_opportunity") }}</a> 위쪽의 <b>엑셀 가져오기</b>에서 파일을 골라 올려요. 관리자만 보이고, 확인 화면 없이 바로 저장되고, "새 · 바뀜 · 빠짐 · 건너뜀" 건수는 대시보드 위쪽 한 줄에 나와요. "바뀜"은 금액·상태·예상수주일이 바뀐 건만 세요.</li>
+        <li>{{ ont.NAV_GROUP_LABELS["source"] }} › <a href="/dept-opportunities">{{ ont.label("dept_opportunity") }}</a> 위쪽의 <b>엑셀 가져오기</b>에서 파일을 골라 올려요. 관리자만 보이고, 확인 화면 없이 바로 저장되고, "새 · 바뀜 · 빠짐 · 건너뜀" 건수는 대시보드의 "숫자와 표"에 나와요. "바뀜"은 금액·상태·예상수주일이 바뀐 건만 세요.</li>
         <li>엑셀 값은 덮어쓰지만, 사람이 정한 고객·검토 상태·메모·솔루션 후보·활동 기록 연결은 그대로 남아요. 이번 파일에 없는 건은 지워지지 않고 "빠짐"으로 보여요.</li>
         <li>문서보안(DRM)이 걸린 파일은 열리지 않아요. 보안을 푼 뒤 올려 주세요. 잘못된 파일을 올렸다면 맞는 파일을 다시 올리면 바로잡혀요.</li>
-        <li>AI가 켜져 있으면 가져온 뒤 대시보드의 "먼저 볼 건" 바로 아래에 "AI 업셀링 브리핑"이 저절로 나타나요.</li>
+        <li>AI가 켜져 있으면 가져온 뒤 대시보드의 "먼저 볼 건" 아래 "AI 업셀링 브리핑"이 저절로 만들어져요. 눌러서 펴요.</li>
         <li><b>자동으로 받기:</b> 서버 담당자가 SAP 받기 작업을 등록해 두면 매주 목요일 영업기회 파이프라인 앱이 SAP에서 받은 엑셀을 저절로 가져와요. 가져오기 화면의 "자동 가져오기 (SAP)"에서 마지막 받기 결과를 볼 수 있어요. 실패했으면 그 주는 위 방법으로 손으로 올려 주세요.</li>
       </ol>
     </details>{% endif %}
     <details id="upsell"><summary>본부 영업기회에서 업셀링 포인트 찾기</summary>
       <ol>
-        <li>왼쪽 메뉴 소스 › <a href="/dept-opportunities">본부 영업기회</a>(대시보드)에서 시작해요. <b>AI 업셀링 브리핑</b>과 <b>먼저 볼 건</b>(곧 마감하는 큰 건·이번에 새로 생긴 큰 건·AI 추천이 있는 건)을 보고, 숫자 카드나 막대를 누르면 그 조건의 목록이 열려요. 목록의 "사업분류로 묶기"는 사업분류별로 접어 보여 줘요.</li>
+        <li>왼쪽 메뉴 {{ ont.NAV_GROUP_LABELS["source"] }} › <a href="/dept-opportunities">본부 영업기회</a>에서 시작해요. <b>먼저 볼 건</b>에 아직 검토하지 않은 건이 다섯 줄까지 까닭(곧 마감, 새로 온 건, AI 추천 있음)과 함께 나와요. 첫 줄부터 열어요. "AI 업셀링 브리핑"과 "숫자와 표"는 그 아래에 접혀 있고, 숫자를 누르면 그 조건의 목록이 열려요. 목록의 "사업분류로 묶기"는 사업분류별로 접어 보여 줘요.</li>
         <li>건을 열어 <b>업셀링 후보 솔루션</b>을 붙여요. "+ 후보 추가"로 고르고 이유를 한 줄 적거나, "AI 업셀링 포인트"(목록의 "미검토 건 AI 추천"은 한 번에 30건)가 낸 초안에서 <b>반영</b>을 눌러요. AI는 초안만 내고, 반영해야 후보가 돼요. 반대로 솔루션 상세의 "본부 건 찾기"는 그 솔루션을 붙일 만한 건을 찾아 줘요.</li>
-        <li>맞는 건이 있으면 건 상세의 <b>영업기회 만들기</b>로 우리 영업기회를 만들어요. 이름·금액·발주처가 채워져 있어요. 이야기만 나눴으면 <b>활동 기록 쓰기</b>로 그 건과 솔루션이 미리 이어진 활동 기록을 남겨요. 해당 없는 건은 검토 상태를 "해당 없음"으로 둬요. 발주처와 이름이 비슷한 고객은 안내만 하니 맞으면 [잇기]를 눌러요.</li>
+        <li>맞는 건이 있으면 건 상세의 <b>영업기회 만들기</b>로 우리 영업기회를 만들어요. 이름·금액·발주처가 채워져 있어요. 금액처럼 접힌 값은 "더 적기" 줄에 "채워 둔 값"으로 보여요. 저장하면 이 건의 검토 상태와 고객도 비어 있던 곳만 채워져요. 이야기만 나눴으면 <b>활동 기록 쓰기</b>로 그 건과 솔루션이 미리 이어진 활동 기록을 남겨요. 해당 없는 건은 검토 상태를 "해당 없음"으로 둬요. 발주처와 이름이 비슷한 고객은 안내만 하니 맞으면 [잇기]를 눌러요.</li>
         <li><b>업셀링 테마</b> 탭의 "테마 다시 찾기"는 영업중 건 전체에서 비슷한 흐름을 묶어 줘요. 우리 솔루션이 없는 테마는 "발굴 아이디어"로 나오고, <b>솔루션 접수로 보내기</b>는 솔루션 만들기 화면을, <b>리서치 키워드에 더하기</b>(관리자)는 리서치 설정의 "주제 추가"를 미리 채워 열어 줘요. 저장은 사람이 해요.</li>
-        <li>본부 영업기회는 TF 가 직접 영업하는 {{ ont.label("opportunity") }}와 따로 세어서, 영업기회 숫자·업무 보고에는 들어가지 않아요.</li>
+        <li>본부 영업기회는 본부가 영업하는 건이라 우리 {{ ont.label("opportunity") }} 숫자와 업무 보고에 세지 않아요. "영업기회 만들기"로 만든 우리 {{ ont.label("opportunity") }}부터 세요.</li>
       </ol>
     </details>
     <details id="pipeline"><summary>파이프라인 보드와 분석 보기</summary>
@@ -153,7 +141,7 @@
         <li>{{ ont.label("opportunity") }} 목록 위의 <b>[표 | 보드]</b>에서 보드를 고르면 발굴·제안 중·협상 열에 카드가 놓여요. 열마다 건수와 금액 합이 보이고, 내 담당·챙겨야 할 건 칩과 "조건 고르기"는 그대로 쓸 수 있어요.</li>
         <li>카드를 다른 열로 끌어다 놓으면 단계가 바뀌어요. 오른쪽 수주·실패 칸에 놓으면 사유 화면이 먼저 열려요. 끌기가 안 되는 환경(휴대폰 등)에서는 카드의 "단계 바꾸기"를 눌러요.</li>
         <li>목록 위 <b>분석</b>에서 기간(최근 90일·분기·올해 …)과 팀을 골라 수주율·단계마다 머문 날·다음 단계로 넘어간 비율·월별 수주·사유·팀별 비교를 봐요. 숫자를 세는 방법은 화면 맨 아래 "숫자는 이렇게 세요"에 있어요.</li>
-        <li>분석의 <b>함께 수주된 솔루션 조합</b>과 <b>수주는 어디서 시작됐나</b>에서 이긴 건을 돌아봐요. 조합은 영업기회에서 검토하거나 제안에서 고른 솔루션 기준이에요. 고객 니즈 화면에서도 맞는 조합을 권해요. 수주한 영업기회를 열면 <b>이 수주의 출발점</b>이 보여요.</li>
+        <li>분석의 <b>함께 수주된 솔루션 조합</b>과 <b>수주는 어디서 시작됐나</b>에서 이긴 건을 돌아봐요. 조합은 제안에서 고른 방향의 솔루션으로 세고, 고른 방향이 없으면 검토한 솔루션으로 세요. 고객 니즈 화면에서도 맞는 조합을 권해요. 수주한 영업기회를 열면 <b>이 수주의 출발점</b>이 보여요.</li>
         <li><b>AI 해석 받기</b>를 누르면 AI가 그 화면의 숫자만 읽고 주목할 점·원인 추정·권하는 행동을 써요. 숫자가 바뀌면 "다시 받기"를 안내해요.</li>
       </ol>
       <p class="muted">수주·실패는 단계를 바꾼 일 단위로 세요 (업무 보고와 같은 기준). 단계 이력이 쌓이기 전의 기간은 머문 날에서 빠져요.</p>
@@ -174,14 +162,15 @@
         <li><b>다음 할 일 적기</b>는 수정 화면으로 가지 않고 그 자리에서 할 일과 날짜 두 칸만 적어요. 적어 둔 할 일이 있으면 그 일이 먼저 보이고, 마쳤으면 <b>끝냈어요</b>를 눌러 다음 할 일을 적어요. 더 없으면 비운 채 저장해요.</li>
       </ol>
     </details>
-    <details><summary>수주 후 마무리하기 (품의 결재일·계약서·프로젝트)</summary>
+    <details id="win"><summary>수주 후 마무리하기 (품의 결재일·계약서·프로젝트)</summary>
       <ol>
         <li><a href="/opportunities">{{ ont.label("opportunity") }}</a> 상세에서 단계를 "{{ ont.OPPORTUNITY_STAGES["won"] }}"로 바꿔요.</li>
         <li>화면에 <b>수주 마무리</b> 카드가 생겨요. 품의 결재일을 적으면 목표 실적에 들어가고, 계약서를 올리면 AI가 기본 항목을 채워요. 끝난 줄에는 체크와 값이 보여요. 수주 금액이 계약 금액과 다르면 "금액 맞추기"가 나와요.</li>
         <li>"프로젝트 만들기"를 눌러 새 {{ josa(ont.label("project"), "을/를") }} 만들거나 같은 고객의 기존 {{ ont.label("project") }}에 이어요. 전환은 영업기회마다 한 번만 돼요.</li>
       </ol>
     </details>
-    <h3 class="howto-group" id="g-customer">고객·제안·프로젝트</h3>
+    </div></details>
+    <details class="help-group" id="g-customer"><summary>고객·제안·프로젝트 <span class="muted">담당자 · 고객 니즈 · 제안서 · 프로젝트</span></summary><div class="howto-list">
     <details id="contacts"><summary>고객·파트너의 담당자(사람) 관리하기</summary>
       <ol>
         <li>고객·파트너 상세의 <b>담당자</b> 카드에서 [+ 담당자 만들기]로 이름·직함·역할(의사결정자·실무자·영향자·기타)·휴대폰·사무실 전화·이메일·메모를 적어요. 같은 회사에 휴대폰이나 이메일이 같은 담당자가 있으면 먼저 알려 주고, [그래도 저장]으로 저장할 수 있어요.</li>
@@ -194,7 +183,7 @@
         <li>의사결정자로 표시한 담당자와 30일 넘게 회의 기록이 없으면 {{ ont.label("opportunity") }} 브리핑에 한 줄로 알려 드려요.</li>
       </ol>
     </details>
-    <details id="needs"><summary>고객 니즈 챙기기 (소스 › 고객 니즈)</summary>
+    <details id="needs"><summary>고객 니즈 챙기기 ({{ ont.NAV_GROUP_LABELS["source"] }} › 고객 니즈)</summary>
       <ol>
         <li><a href="/needs">고객 니즈</a>에 활동 기록에서 나온 니즈와 직접 추가한 니즈가 모두 모여요. 상태({{ ont.NEED_STATUSES.values() | join(" · ") }})로 나눠 보고, 고객이나 분야로 묶어 볼 수 있어요.</li>
         <li>분야는 솔루션 분야 목록을 같이 써요. 같은 분야로 묶어 보면 여러 고객의 비슷한 니즈가 모여 새 사업의 재료가 돼요.</li>
@@ -207,12 +196,12 @@
     <details id="proposal"><summary>제안서 만들기</summary>
       <ol>
         <li><a href="/proposals/new">{{ ont.label("proposal") }} 만들기</a>에서 <b>고객</b>과 <b>솔루션</b>을 골라요. 솔루션을 비워 두면 AI가 골라요. 이미 진행 중인 {{ josa(ont.label("opportunity"), "이/가") }} 있으면 고객 밑에서 고르고, 사업방식·요청 메모·참고 자료·{{ ont.label("project") }}는 "더 적기"에 있어요. 고객이나 솔루션 화면에서 시작하면 미리 골라져 있어요.</li>
-        <li><b>다수 고객 제안:</b> 만들 때 "더 적기"에서 대상 종류를 "다수 고객"으로 고르면 고객 한 곳이 아니라 "전국 지자체" 같은 대상 그룹(이름 필수, 60자까지) 하나를 위한 공통 제안서를 만들어요. 신규 사업으로 삼을 {{ ont.label("bm") }}(선택, 그 {{ ont.label("bm") }}의 솔루션이 후보 앞쪽에 와요)과 AI가 예시로 읽을 등록된 고객(선택, 여러 곳)을 붙일 수 있고, 제안서 표지·제목·파일 이름에는 그룹 이름이 쓰여요. 고객별 진행 상태는 따로 두지 않고, {{ ont.label("opportunity") }}·{{ ont.label("project") }}는 연결하지 않아요. 대상 종류는 만든 뒤에 바꿀 수 없어요.</li>
+        <li><b>여러 고객에게 같은 제안:</b> 제안 만들기의 "더 적기"에서 "여러 고객에게 같은 제안 만들기"를 체크하고 대상 그룹 이름("전국 지자체"처럼)을 적어요. 그 이름이 표지와 파일 이름에 쓰여요. 신규 사업과 보낼 고객은 골라도 되고 비워도 돼요. {{ ont.label("opportunity") }}와 {{ josa(ont.label("project"), "은/는") }} 잇지 않고, 체크는 만든 뒤에 바꿀 수 없어요.</li>
         <li>AI가 제안 방향을 몇 가지 만들면 하나를 골라 "이 방향으로 다듬기"를 누르고, 대화로 범위·강조점을 다듬어요.</li>
         <li>방향을 고르면 그 솔루션이 이어진 영업기회의 검토 솔루션에도 들어가요. 그래서 이긴 조합과 사유가 다음 제안에 쓰여요. 이미 수주나 실패로 끝난 영업기회는 바꾸지 않아요.</li>
         <li>"구성안 만들기"를 누르면 "슬라이드 구성안" 구역 맨 위에 AI 진행 상황(대기 순번, 지금 단계와 쓰고 있는 장, 어림 비율)이 보이고, 끝나면 저절로 새 구성안이 나타나요. AI는 먼저 이 제안에 맞는 작성 지침(예: 임원 보고형, 실증 우선, 공공·지자체)을 골라 장 순서와 메시지를 그 지침대로 짜요 (고른 지침과 이유는 오른쪽 "적용한 작성 지침"에 보이고, 추가 지시에 "임원 보고형으로"처럼 적으면 그에 맞는 지침을 골라요). AI가 초안을 만든 뒤 한 번 더 검토해 이야기 흐름·핵심 요약 장·결론 제목을 다듬으므로 2분쯤 걸리고, 구성안 구역에 "AI 검토에서 고친 점"이 보여요 (검토는 초안에 없는 숫자를 넣을 수 없고, 어기면 초안을 그대로 둬요). 한 장만 마음에 들지 않으면 구성안 화면에서 그 장의 "AI로 다시 쓰기"에 요청(예: "표로 바꿔 줘")을 적어 그 장만 다시 쓰게 하고, 마음에 들지 않으면 "다시 쓰기 전으로 되돌리기"를 눌러요. PPT를 만든 뒤 "다른 파일과 다시 만들기"의 "고객용 PDF 만들기"를 누르면 브라우저에서 바로 열어 볼 수 있고, 고객에게는 PDF로 보내는 것이 안전해요 (서버 PC에 PowerPoint나 LibreOffice가 있을 때만 보여요). 디자인을 더 공들이고 싶으면 구성안 화면의 "Claude로 디자인하기"에서 글을 복사(또는 .md 파일로 받기)해 Claude 데스크톱 앱이나 claude.ai에 붙여 넣고 PPT를 만들어 달라고 하세요. 내용·디자인 규칙이 함께 들어 있고 내부 경로는 빠져 있어요. PPT를 만들면 PPT 상자에 "PPT 파일을 만들었어요"가 보이고, 확인하지 않은 항목 경고의 "n장" 링크로 해당 장에 갈 수 있어요.</li>
         <li>"구성안 만들기" 뒤 장별 내용을 고치고 확인 항목을 확인한 다음 "PPT 만들기"로 PPT 파일을 받아요 ({{ ont.PROPOSAL_STEPS.values() | join(" → ") }}). 새 양식(목차·섹션·장 모양·아이콘) 전에 만든 구성안이면 "PPT 만들기"가 먼저 구성안을 새 양식으로 다시 만들고, 끝나면 한 번 더 눌러요. PPT 상자에 "구성안을 먼저 다시 만들어야 새 품질이 들어가요"가 보이면, PPT만 다시 만들어도 글과 그래프는 그대로예요. "구성안 다시 만들기"를 먼저 누르세요 (직접 고친 내용은 없어져요).</li>
-        <li><b>고객에게는 "고객용 PPT 내려받기"로 받은 파일을 보내요</b> (발표자 노트가 없어요). 확인할 곳이 남았으면 <b>확인하기</b>가 먼저 나와요. "내부 검토용 PPT"("다른 파일과 다시 만들기" 안)는 노트에 출처와 확인할 점이 들어 있어 보내면 안 돼요. <b>보내기 전에 고객용 PPT를 처음부터 끝까지 직접 읽어 보세요.</b> 앱은 작성자에게 하는 말처럼 보이는 줄("확인 필요" 같은 말투)과 채우지 않은 자리표시(XX%, ○○, "(수치 입력)" 같은 괄호 표시)만 옮기고 내부 경로를 빼 줘요. "초안"·"내부 검토용" 같은 내부 낱말은 걸러 내지 않으니 직접 읽어 확인해 주세요. 마무리 장의 담당·연락처는 제안서를 만든 사람의 이름과 <a href="/account">내 정보</a>의 연락처로 채워져요.</li>
+        <li><b>고객에게는 "고객용 PPT 내려받기"로 받은 파일을 보내요</b> (발표자 노트가 없어요). 확인할 곳이 남았으면 <b>확인하기</b>가 먼저 나와요. "확인함"을 누르면 다음 장이 열리고, 다 보면 맨 위 버튼이 "PPT 만들기"로 바뀌어요. "내부 검토용 PPT"("다른 파일과 다시 만들기" 안)는 노트에 출처와 확인할 점이 들어 있어 보내면 안 돼요. <b>보내기 전에 고객용 PPT를 처음부터 끝까지 직접 읽어 보세요.</b> 앱은 작성자에게 하는 말처럼 보이는 줄("확인 필요" 같은 말투)과 채우지 않은 자리표시(XX%, ○○, "(수치 입력)" 같은 괄호 표시)만 옮기고 내부 경로를 빼 줘요. "초안"·"내부 검토용" 같은 내부 낱말은 걸러 내지 않으니 직접 읽어 확인해 주세요. 마무리 장의 담당·연락처는 제안서를 만든 사람의 이름과 <a href="/account">내 정보</a>의 연락처로 채워져요.</li>
         <li><b>장 종류:</b> {{ ont.SLIDE_KINDS.values() | join(" · ") }}. 고객에게 보여 주는 자료라 글머리보다 도식·표·그래프를 먼저 써요. "핵심 수치"는 큰 숫자 2~4개, "그래프"는 {{ ont.CHART_TYPES.values() | join("·") }}(파워포인트에서 값을 고칠 수 있어요), "도식"은 {{ ont.DIAGRAM_TYPES.values() | join("·") }} 가운데 골라요. 구성안 화면에서 장의 종류를 바꾸면 그 종류의 칸과 적는 방법이 나와요. 핵심 수치와 그래프에는 자료에서 확인한 값만 쓰세요 (출처가 없으면 확인 항목이 붙어요).</li>
         <li>PPT를 만들면 PPT 상자의 "다른 파일과 다시 만들기" 안에 "디자인이 어긋난 곳 N군데"가 보일 수 있어요. 펼치면 몇 쪽의 무엇이 디자인·문구 규칙(줄표·원형숫자, 30자를 넘는 대제목, 비교·숫자 장에 결론 한 문장이 없는지, "~할 수 있습니다"의 되풀이, 글이 너무 적거나 많은 장, 빈 카드, "미정" 같은 내부 상태 표현 등)에 어긋나는지 나와요. 파일은 그대로 쓸 수 있고, 구성안을 고친 뒤 다시 만들면 사라져요. PPT는 "나눔스퀘어_ac" 글꼴이 설치된 PC에서 디자인대로 보여요.</li>
         <li><b>섹션·모양·아이콘:</b> 제안서는 섹션(기본: 과제·제안·실행·효과·왜 우리인가, 작성 지침에 따라 다름)으로 나뉘어 표지 뒤에 목차가 붙고, 본문이 12장 이상이면 섹션마다 이름만 적힌 나눔 장이 들어가요. 장마다 "모양"(아이콘 카드·로드맵 화살표·비교표·육각 배지·해결 링·위험과 대응 카드·핵심 요약 흐름·숫자와 까닭·경계와 원인·원인과 방법 짝·단계와 근거)과 항목별 아이콘을 AI가 고르고, 구성안 화면의 장 "편집"에서 섹션·모양·아이콘을 바꿀 수 있어요. 표에서 권하는 열이 있으면 "추천 열"에 그 이름을 적어요. 모양의 한도(예: 아이콘 카드 3~5개)를 넘으면 기본 모양으로 그려져요. 장마다 본문은 60자에서 240자 사이가 좋고, 벗어나면 품질 검사가 알려 줘요.</li>
@@ -226,9 +215,10 @@
         <li>예전에 직접 적어 둔 상태는 지워지지 않고 "(이전 입력)" 이 붙어 보여요. 고칠 때 그대로 두면 유지되고, 목록 값으로 바꿀 수도 있어요.</li>
       </ol>
     </details>
-    <h3 class="howto-group" id="g-plan">사업기획·발굴</h3>
+    </div></details>
+    <details class="help-group" id="g-plan"><summary>사업기획·발굴 <span class="muted">사업 방향 · AI 대화 · 팀 대화 · 입찰 공고 · 리서치 · 분야</span></summary><div class="howto-list">
     <details id="work"><summary>사업기획: {{ ont.label("strategy") }} → {{ ont.label("initiative") }} → 신규 사업</summary>
-      <p>사업기획 메뉴는 업무 절차 순서예요. 팀이 <b>사업 방향</b>을 합의하고, 그 방향 아래 <b>과제</b>로 검토·실행하고, 과제에서 <b>신규 사업</b>(소스 › 사업 모델의 "신규 사업" 탭)을 기획해요. 사업화한 신규 사업은 같은 메뉴의 <b>"운영 중 사업 모델"</b> 탭으로 옮겨지고, 영업은 소스(고객 니즈·솔루션·파트너·사업 모델)를 조합해 고객·영업기회·제안·프로젝트를 진행해요. 운영 중 생기는 이슈도 과제(종류 "이슈")로 적어요.</p>
+      <p>사업기획 메뉴는 업무 절차 순서예요. 팀이 <b>사업 방향</b>을 합의하고, 그 방향 아래 <b>과제</b>로 검토·실행하고, 과제에서 <b>신규 사업</b>({{ ont.NAV_GROUP_LABELS["source"] }} › 사업 모델의 "신규 사업" 탭)을 기획해요. 사업화한 신규 사업은 같은 메뉴의 <b>"운영 중 사업 모델"</b> 탭으로 옮겨지고, 영업은 재료(고객 니즈·솔루션·파트너·사업 모델)를 조합해 고객·영업기회·제안·프로젝트를 진행해요. 운영 중 생기는 이슈도 과제(종류 "이슈")로 적어요.</p>
       <ol>
         <li>팀이 합의한 사업개발 방향은 <a href="/strategies/new">{{ ont.label("strategy") }}</a>에 적어요. <b>합의 내용</b>에 몇 줄로 기준을 적고 상태를 "합의"로 바꾸면, 기간 안에서는 다른 기록이 방향과 맞는지 보는 기준이 돼요 (초안·종료이거나 기간 밖이면 쓰지 않아요).</li>
         <li>이슈 보고나 개별 과제는 <a href="/initiatives/new">{{ ont.label("initiative") }}</a>로 만들어요. 종류(과제·이슈), 담당, 기한, 속한 방향을 고르고, 관련된 신규 사업·솔루션·영업기회·고객·파트너·프로젝트를 이어 둬요. 과제 상세의 "+ 신규 사업 기획"으로 시작하면 만든 신규 사업이 그 과제에 이어지고, AI가 과제 설명을 재료로 써요. 이은 기록의 상세 화면 "연결된 것"에도 과제가 보여요.</li>
@@ -271,7 +261,7 @@
     </details>
     <details id="bids"><summary>나라장터 입찰 공고 보고 파트너사 찾기</summary>
       <ol>
-        <li><a href="/bids">소스 › 입찰 공고</a>에 조건(기본: 공고명에 "전기"·"통신", 추정가격 10억 원 이상, 전국)에 맞는 조달청 공고가 매일 새벽 모여요. 목록을 마지막으로 연 뒤 들어온 공고에는 "새"가 붙고, 홈의 "그 밖의 현황"에 "새 입찰 공고" 칩이 보여요. 같은 공고가 정정되면 다시 "새"로 세지 않고 "정정됨"만 붙어요.</li>
+        <li><a href="/bids">{{ ont.NAV_GROUP_LABELS["source"] }} › 입찰 공고</a>에 조건(기본: 공고명에 "전기"·"통신", 추정가격 10억 원 이상, 전국)에 맞는 조달청 공고가 매일 새벽 모여요. 목록을 마지막으로 연 뒤 들어온 공고에는 "새"가 붙고, 홈의 "그 밖의 현황"에 "새 입찰 공고" 칩이 보여요. 같은 공고가 정정되면 다시 "새"로 세지 않고 "정정됨"만 붙어요.</li>
         <li>쓸 만한 공고는 ☆를 눌러 별표를 달고, 상세의 <b>내 메모</b>에 적어 둬요. 별표와 메모는 나만 봐요. "별표" 탭에서 모아 봐요.</li>
         <li>함께할 업체는 공고 상세 오른쪽 <b>파트너 후보</b>의 "후보 찾기"로 찾아요. 같은 종류·같은 검색어로 지난 12개월 동안 비슷한 금액(이 공고의 1/3~3배)을 낙찰받은 업체를 발주 지역 업체 먼저, 다음 인접 지역, 그다음 다른 지역 순으로, 같은 지역 안에서는 낙찰 수 순으로 보여 줘요. 발주 지역은 지역 제한(참가 가능 지역)이 있으면 그 지역, 없으면 수요기관, 그것도 모르면 공고기관 이름으로 정해요(지방조달청은 입찰 절차만 맡아서 수요기관을 먼저 봐요). 지역 제한 입찰이면 그 지역 밖 업체에 "지역 제한 밖"을 붙여 맨 아래에 둬요. 위쪽 업체에는 나라장터에 등록된 대표·지역·전화·기업 구분과 업종이 붙고, 공고의 검색어에 맞는 유효한 업종(예: 전기공사업)이 있으면 "업종 맞음", 업종은 확인됐는데 맞는 것이 없으면 "업종 없음"이 붙어 아래로 내려가요. 줄은 두 줄로 접혀 있고, 업체 이름을 누르면 대표·소재지·전화·업종·낙찰 합계·평균 낙찰률·최근 낙찰을 펼쳐 볼 수 있어요. 같은 종류·검색어로 한 번 찾은 낙찰 결과는 저장해 두어 다른 공고에서는 바로 나와요. 마음에 드는 업체는 오른쪽 "등록"을 누르면 파트너에 들어가요(연락처에 대표 전화, 메모에 낙찰 이력·사업자번호·업종이 적혀요). 이미 같은 이름이나 같은 사업자번호의 파트너가 있으면 새로 만들지 않고 링크만 보여요.</li>
         <li>개찰이 지난 공고는 매일 새벽 조달청 낙찰 결과를 확인해 상세에 <b>개찰 결과</b>(낙찰 업체·금액·낙찰률·참가 업체 수)를 붙이고 목록에 "낙찰" 표시를 달아요. 개찰 뒤 2주가 지나도 결과가 없으면 유찰·재공고일 수 있다고 알려 줘요. 마감 지난 공고는 "조건 고르기"에서 "마감 지난 것도"를 켜면 보여요.</li>
@@ -305,7 +295,7 @@
         {% if is_admin %}<li>분야 목록은 관리자가 <a href="/admin/solution-fields">솔루션 목록의 "분야 관리"</a>에서 더하고, 이름을 고치고, 순서를 바꾸고, 사용을 끄거나 지워요. 사용을 끈 분야는 새로 고를 수 없지만 이미 붙은 솔루션에는 "(사용 안 함)"으로 남고, 쓰는 솔루션이 있는 분야는 지울 수 없어요.</li>{% endif %}
       </ol>
     </details>
-    <details><summary>신규 사업 기획하기 (소스 › 사업 모델 › 신규 사업 탭)</summary>
+    <details><summary>신규 사업 기획하기 ({{ ont.NAV_GROUP_LABELS["source"] }} › 사업 모델 › 신규 사업 탭)</summary>
       <ol>
         <li><a href="/bm-lab/new">AI로 신규 사업 기획</a>(또는 과제 상세의 "+ 신규 사업 기획")에서 기획 제목과 생각을 적고, 분야·고객 니즈·솔루션·검토할 사업방식을 골라요 (고르지 않으면 AI가 알아서 재료를 모아요). AI는 합의된 사업 방향과 이 기획을 낸 과제도 함께 읽어요.</li>
         <li>AI가 솔루션 패키지와 사업방식을 조합한 안을 2~3개 만들어요. 안은 초안이라 마음에 드는 안의 "이 안 쓰기"를 눌러야 그 신규 사업에 들어가고, 수정 화면에서 다듬어요.</li>
@@ -318,7 +308,8 @@
         <li>"AI 추천 받기"를 누르면 AI가 솔루션·파트너·제안 이력·니즈를 읽고 분야마다 3개쯤 주제와 키워드를 이유와 함께 추천해요. 추천은 저장되지 않으니 마음에 드는 것만 이름·키워드·분야를 고쳐 "주제로 추가"를 눌러 주세요.</li>
       </ol>
     </details>{% endif %}
-    <h3 class="howto-group" id="g-etc">보고·계정·문제 해결</h3>
+    </div></details>
+    <details class="help-group" id="g-etc"><summary>보고·계정·문제 해결 <span class="muted">업무 보고 · 앱 설치 · 비밀번호 · 표시의 뜻 · AI가 답하지 않을 때</span></summary><div class="howto-list">
     <details id="report"><summary>팀 업무 보고 만들기 (일간·주간·월간)</summary>
       <ol>
         <li><b>한눈에</b>: 확정 전 보고는 이 화면으로 열려요. 지난 실적(자동), 지난 계획 점검(결과만 고르기), 다음 계획(할 일·기한)을 한 화면에서 보고 "검토한 것 모두 저장하고 확정"을 누르면 한 번 확인한 뒤 저장과 확정을 함께 해요. 담당·고객·메모나 AI 초안은 아래 단계에서 다뤄요.</li>
@@ -359,6 +350,7 @@
         <li>왼쪽 메뉴 맨 아래 내 이름(또는 <a href="/account">내 정보</a>)을 눌러요.</li>
         <li>현재 비밀번호와 새 비밀번호(8자 이상, 아이디와 같거나 같은 글자 하나로만 된 것은 안 됨)를 두 번 쓰고 "비밀번호 바꾸기"를 눌러요. 다른 곳에서 로그인한 상태는 끝나고 지금 화면은 그대로 쓸 수 있어요.</li>
         <li>비밀번호를 잊었다면 관리자에게 알려 새 비밀번호를 받아요. 관리자가 정해 준 비밀번호로 로그인하면 먼저 비밀번호를 바꾸는 화면이 나와요.</li>
+        <li>띵즈를 연결해 두었다면 새 열쇠를 만들어 다시 넣어요.</li>
       </ol>
     </details>
     <details id="counts"><summary>왼쪽 숫자와 위쪽 숫자의 뜻</summary>
@@ -389,20 +381,51 @@
       <p><a href="/admin/system#update">시스템</a>의 "시스템 업데이트" 카드에서 "업데이트 확인"을 누르면 새 버전이 있는지 알려 줘요. 막는 까닭이 없으면 "지금 업데이트"로 백업 → 받기 → 서버 다시 시작(약 10~20초)까지 한 번에 해요. AI 작업이 진행 중이면 끝난 뒤에 하세요. 실패하면 이전 버전으로 되돌리고 서버는 그대로 켜져 있어요. 자세한 것은 운영가이드 9번.</p>
     </details>{% endif %}
     {% endif %}
+    </div></details>
   </div>
 </section>
 
+<section class="card stack help-flow" aria-labelledby="h-flow">
+  <details class="help-sec"><summary><h2 id="h-flow">업무 흐름</h2> <span class="muted">파트너에서 프로젝트까지</span></summary>
+  <p class="muted">위 줄은 솔루션을 찾아 제안에 쓸 수 있게 준비하는 흐름, 아래 줄은 고객과 이야기해 수주와 사업까지 가는 흐름이에요. 두 줄은 솔루션에서 만나요.</p>
+  <div class="flowrow" role="group" aria-label="솔루션 준비 흐름">
+    <span class="flow-title">준비</span>
+    <ol class="flowline">
+      <li><a class="fnode" href="/partners">{{ ont.label("partner") }}</a></li>
+      <li><a class="fnode" href="/solutions">{{ ont.label("solution") }}</a>
+        <ol class="substeps" aria-label="준비 단계">{% for code in ont.STAGE_FLOW %}<li><a href="/solutions?stage={{ code }}">{{ ont.STAGES[code] }}</a></li>{% endfor %}</ol></li>
+    </ol>
+  </div>
+  <div class="flowrow" role="group" aria-label="영업 흐름">
+    <span class="flow-title">영업</span>
+    <ol class="flowline">
+      <li><a class="fnode" href="/activities">{{ ont.label("activity") }}</a></li>
+      <li><a class="fnode" href="/needs">{{ ont.label("customer_need") }}</a></li>
+      <li><a class="fnode" href="/opportunities">{{ ont.label("opportunity") }}</a></li>
+      <li><a class="fnode" href="/proposals">{{ ont.label("proposal") }}</a></li>
+      <li><a class="fnode" href="/opportunities?stage=won">{{ ont.OPPORTUNITY_STAGES["won"] }}</a></li>
+      <li><a class="fnode" href="/contracts">{{ ont.label("contract") }}</a></li>
+      <li><a class="fnode" href="/projects">{{ ont.label("project") }}</a></li>
+    </ol>
+  </div>
+  <p class="flow-bm"><a class="fnode alt" href="/bms">{{ ont.label("bm") }}</a>
+    <span class="muted">{{ ont.TYPES["bm"].description }}. {{ ont.label("solution") }}·{{ ont.label("opportunity") }}·{{ josa(ont.label("project"), "와/과") }} 이어 둘 수 있어요.</span></p>
+  <p class="muted flow-sum">{{ josa(ont.label("opportunity"), "이/가") }} 수주되면 품의 결재일을 적고, 계약서를 올리고, {{ josa(ont.label("project"), "을/를") }} 만들어요. 순서를 꼭 지킬 필요는 없어요. {{ josa(ont.label("proposal"), "은/는") }} 고객(과 {{ ont.label("opportunity") }}·{{ ont.label("project") }})을 대상으로 만들어요. {{ josa(ont.label("solution"), "은/는") }} {{ ont.label("activity") }}·{{ ont.label("opportunity") }}·{{ ont.label("proposal") }}에서 다시 만나요.</p>
+  </details>
+</section>
+
 <section class="card stack" aria-labelledby="h-terms">
-  <h2 id="h-terms">용어</h2>
+  <details class="help-sec"><summary><h2 id="h-terms">용어</h2> <span class="muted">솔루션, 영업기회, 제안 건</span></summary>
   <dl class="glossary">
     {% for g in glossary %}
     <div class="gl-row"><dt>{% if g.url %}<a href="{{ g.url }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</dt><dd>{{ g.text }}</dd></div>
     {% endfor %}
   </dl>
+  </details>
 </section>
 
 <section class="card stack" aria-labelledby="h-stages">
-  <h2 id="h-stages">단계</h2>
+  <details class="help-sec"><summary><h2 id="h-stages">단계</h2> <span class="muted">준비 단계, 영업 단계, 사업방식</span></summary>
   {% for b in stage_blocks %}
   <h3>{{ b.title }}</h3>
   <dl class="glossary" id="help-{{ b.key }}">
@@ -414,10 +437,11 @@
   <dl class="glossary" id="help-relation-words">
     {% for name, text in relation_words %}<div class="gl-row"><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}
   </dl>
+  </details>
 </section>
 
 <section class="card stack" aria-labelledby="h-keys">
-  <h2 id="h-keys">단축키</h2>
+  <details class="help-sec"><summary><h2 id="h-keys">단축키</h2> <span class="muted">키보드로 빠르게</span></summary>
   <dl class="keys">
     <div><dt><kbd>/</kbd></dt><dd>전체 검색칸으로 이동 (입력칸 밖에서)</dd></div>
     <div><dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>어디서든 전체 검색칸으로 이동 (Mac은 <kbd>⌘</kbd> + <kbd>K</kbd>). "과제", "보고"처럼 적으면 검색 미리보기 맨 아래에 "+ 과제 만들기", "+ 업무 보고 만들기" 같은 줄이 나와요</dd></div>
@@ -429,5 +453,6 @@
     <div><dt><kbd>w</kbd></dt><dd>활동 기록 쓰기 (고객·솔루션 같은 상세 화면이면 그 기록이 미리 이어져요)</dd></div>
     <div><dt><kbd>?</kbd></dt><dd>어디서든 단축키 표 열기</dd></div>
   </dl>
+  </details>
 </section>
 {% endblock %}

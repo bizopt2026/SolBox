@@ -47,9 +47,9 @@ def test_bm_pages_follow_their_kind_in_crumbs_and_side_menu(user_client, db):
     new, model = BM(name="개발 BM", kind="new", dev_stage="idea"), BM(name="운영 BM", op_status="running")
     db.add_all([new, model]); db.commit()
     page = user_client.get(f"/bms/{new.id}").text
-    assert _crumbs(page) == "소스 › 사업 모델 › 신규 사업 › 개발 BM" and _current(page) == ["/bms"]  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)
+    assert _crumbs(page) == "재료 모으기 › 사업 모델 › 신규 사업 › 개발 BM" and _current(page) == ["/bms"]  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)
     page = user_client.get(f"/bms/{model.id}").text
-    assert _crumbs(page) == "소스 › 사업 모델 › 운영 BM" and _current(page) == ["/bms"]
+    assert _crumbs(page) == "재료 모으기 › 사업 모델 › 운영 BM" and _current(page) == ["/bms"]
     assert _current(user_client.get(f"/bms/{new.id}/edit").text) == ["/bms"]
     assert _current(user_client.get("/bms/new?kind=new").text) == ["/bms"]
     assert _crumbs(user_client.get("/strategies/new").text).startswith("사업기획 › 사업 방향")
