@@ -259,6 +259,21 @@ def test_next_step_is_written_in_the_strip(db, world):
     r = me.post(f"{url}/next-step", data={**f, "next_step": "늦은 저장"})  # 그 사이 바뀌었다
     db.refresh(o)
     assert r.status_code == 409 and "늦은 저장" in r.text and o.next_step == "현장 방문"
+    html = me.get(f"{url}?do=due").text  # 날짜 바꾸기: 할 일은 그대로
+    assert 'id="ns-due" open' in html and len(_blue(html)) == 1
+    due = re.search(r'<details class="ns-form" id="ns-due".*?</details>', html, re.S).group(0)
+    f = _fields(due, f"{url}/next-step")
+    assert f["next_step"] == ["현장 방문"] and f["which"] == ["due"]
+    me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-04-01"})
+    db.refresh(o)
+    assert (o.next_step, o.next_step_due) == ("현장 방문", date(2099, 4, 1))
+    html = me.get(f"{url}?do=done").text  # 끝냈어요: 두 칸이 비어 펴지고, 비운 채 저장하면 날짜도 함께 비운다
+    done = re.search(r'<details class="ns-form" id="ns-done" open.*?</details>', html, re.S).group(0)
+    f = _fields(done, f"{url}/next-step")
+    assert "방금 끝낸 일: 현장 방문" in done and (f["next_step"], f["next_step_due"], f["which"]) == ([""], [""], ["done"])
+    r = me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-05-01"}, follow_redirects=False)
+    db.refresh(o)
+    assert nloc(r) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)
     assert world["other"].post(f"{url}/next-step", data={"next_step": "남의 것"}).status_code == 404
 
 
@@ -290,7 +305,7 @@ def test_win_card_collects_the_three_leftovers(db, world):
     card = lambda: re.search(r'<section class="card win-card".*?</section>', me.get(url).text, re.S).group(0)  # noqa: E731
     html = card()
     assert html.count('class="todo"') == 3 and "primary" not in html and "0/3 끝남" in html
-    assert [m for m in re.findall(r'class="button" href="([^"]+)"', html)] == [f"{url}?do=win#next-step", f"/contracts/upload?opportunity_id={o.id}", f"{url}/convert"]
+    assert re.findall(r'<b><a href="([^"]+)"', html) == [f"{url}?do=win#next-step", f"/contracts/upload?opportunity_id={o.id}", f"{url}/convert"]
     o.won_approved_on = date(2027, 2, 10)
     j, c = Project(name="가나시 사업", customer_id=o.customer_id, created_by_id=world["hana"].id), Contract(name="가나시 계약", customer_id=o.customer_id, created_by_id=world["hana"].id)
     c.opportunities = [o]
@@ -432,11 +447,12 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     o = db.scalars(select(Opportunity)).one()
     url = f"/opportunities/{o.id}"
     r = me.post(f"{url}/next-step", data={**_fields(r.text, f"{url}/next-step"), "next_step": "제안서 전하기"})
+    assert '"제안서 전하기"' in _strip(r.text).replace("&#34;", '"')
     r = _press(me, r.text, "협상으로 바꾸기")
     r = _press(me, r.text, "수주로 바꾸기")
     f = {k: v for k, v in _fields(r.text, f"{url}/close").items() if k != "make_project"}
     r = me.post(f"{url}/close", data={**f, "reason": "other"})
-    assert "마무리할 일이 3개" in _strip(r.text)
+    assert "수주를 축하해요" in _strip(r.text) and "0/3 끝남" in r.text
     r = me.post(f"{url}/win-date", data={**_fields(r.text, f"{url}/win-date"), "won_approved_on": "2027-02-10", "won_amount": "3억"})
     assert _press(me, r.text, "계약서 올리기").status_code == 200
     db.refresh(o)
@@ -449,6 +465,6 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     j = db.scalars(select(Project)).one()
     assert r.url.path == f"/projects/{j.id}"
     html = me.get(url).text
-    assert "수주 마무리가 끝났어요" in _strip(html) and _press(me, html, "프로젝트 보기").status_code == 200
+    assert "마무리가 끝났어요" in _strip(html) and _press(me, html, "프로젝트 보기").status_code == 200
     flow = _text(re.search(r'<ol class="fl-row">.*?</ol>', html, re.S).group(0))
     assert "아직 없음" not in flow and "주차장 태양광" in flow and "가나시 계약" in flow

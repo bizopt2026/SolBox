@@ -119,14 +119,21 @@ def _today():
 OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 
 
-STRIP_FORMS = {"next": "다음 할 일 고치기", "win": "품의 결재일 적기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
+STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
     """주소의 `?do=` 가 펴 달라는 폼 (목록·홈과 마무리 카드의 링크). 지금 단계에 맞지 않으면 무시한다."""
     asked = request.query_params.get("do", "") if request.method == "GET" else ""
-    fits = {"next": opp.stage in ontology.OPPORTUNITY_OPEN_STAGES, "win": opp.stage == ontology.OPPORTUNITY_STAGE_WON}
+    going = opp.stage in ontology.OPPORTUNITY_OPEN_STAGES
+    fits = {"next": going, "done": going and bool(opp.next_step), "due": going and bool(opp.next_step), "win": opp.stage == ontology.OPPORTUNITY_STAGE_WON}
     return asked if fits.get(asked) else ""
+
+
+def _without_strip_actions(related: dict, ns) -> dict:
+    """띠에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
+    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
+    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
 
 
 @redraws
@@ -137,15 +144,15 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     ns = next_steps.for_opportunities(db, user, [opp], now).get(opp.id)
     # 띠가 이미 말한 까닭(날짜 지남, 할 일 없음)은 빼고, 남은 까닭만 띠의 작은 글로 보인다
-    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code != ns.code]
+    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next")]
     ns_open = extra.pop("ns_open", "") or _asked_form(request, opp)
-    if ns is not None and ns_open and ns_open not in (ns.primary.form if ns.primary else "", ns.secondary.form if ns.secondary else ""):
-        # 편 폼이 지금 띠의 버튼이 아니면(충돌로 그 사이 바뀌었거나, 적어 둔 할 일을 고치러 왔다) 그 폼을 띠에 놓는다. 쓴 값이 사라지지 않게
-        ns = replace(ns, primary=next_steps.Action(STRIP_FORMS[ns_open], f"/opportunities/{opp.id}?do={ns_open}#next-step", form=ns_open), secondary=None)
+    if ns is not None and ns_open:
+        # 폼을 펴서 열면 그 폼만 띠에 놓는다: 파란 버튼은 하나이고, 충돌로 그 사이 띠가 바뀌었어도 쓴 값은 그대로
+        ns = replace(ns, primary=next_steps.Action(STRIP_FORMS[ns_open], f"/opportunities/{opp.id}?do={ns_open}#next-step", form=ns_open), secondary=None, note="")
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **relations.page_related(db, opp, user), ns=ns, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **_without_strip_actions(relations.page_related(db, opp, user), ns), ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
@@ -580,14 +587,16 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 @router.post("/{opportunity_id}/next-step")
 def save_next_step(
-    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""),
+    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
-    """띠의 "다음 할 일 적기·고치기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다."""
+    """띠의 "다음 할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
+    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
-    values, problem = opps.parse_next_step(next_step, next_step_due)
+    which = which if which in ("done", "due") else "next"
+    values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
-    return _save_small(request, db, user, mirror, opp, rev, "next", typed, opps.progress_form(opp), values, problem, "opp_next_saved")
+    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
 
 
 @router.post("/{opportunity_id}/win-date")
@@ -682,7 +691,7 @@ def toggle_check(
         mirror.sync(opp)
     if request.headers.get("HX-Request"):
         return _checks_part(request, db, opp)
-    return RedirectResponse(f"/opportunities/{opp.id}#checks", status_code=303)
+    return RedirectResponse(f"/opportunities/{opp.id}?more=1#checks", status_code=303)
 
 
 @redraws
@@ -694,7 +703,7 @@ def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = ""
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
         make_project=make_project, project_name=opp.name if project_name is None else project_name,
-        win=win if win is not None else opps.win_form(opp),
+        win=win if win is not None else {**opps.win_form(opp), "won_amount": (first := opps.won_amount_first(opp))["text"], "guess": first["guess"]}, WON_GUESS=opps.WON_GUESS,
     )
 
 
@@ -747,14 +756,14 @@ def close(
         project = opps.convert_create(db, opp, name, user)
         if project is None:  # 그 사이 다른 요청이 먼저 전환했다: 수주는 저장됐고 있던 프로젝트를 보여 준다
             db.refresh(opp)
-            return notices.redirect(f"/projects/{opp.project_id}" if opp.project_id else f"/opportunities/{opp.id}", f"opportunity_stage.{stage}")
+            return notices.redirect(f"/opportunities/{opp.id}", f"opportunity_stage.{stage}")
         db.commit()
         db.refresh(opp)
         mirror.sync(project)
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
-        return notices.redirect(f"/projects/{project.id}", "won_converted")
-    return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
+        return notices.redirect(f"/opportunities/{opp.id}", "won_converted")  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
+    return notices.redirect(f"/opportunities/{opp.id}" if stage == ontology.OPPORTUNITY_STAGE_WON else opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 
 @redraws
