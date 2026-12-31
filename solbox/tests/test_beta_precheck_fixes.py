@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app import records
 from app.models import Customer, CustomerNeed, Report
+from tests.css_tokens import expand
 
 CSS = (Path(__file__).resolve().parents[1] / "app" / "static" / "app.css").read_text(encoding="utf-8")
 
@@ -54,7 +55,7 @@ def test_auto_title_does_not_cut_words():
 def test_layout_fixes_from_the_precheck():
     assert ".sumband dd.num { white-space: normal; }" in CSS, "영업기회 요약 칸의 남은 날이 휴대폰에서 넘치지 않게"
     assert ".sr-only { position: absolute; left: 0; top: 0;" in CSS, "숨은 글이 가로 넘침을 만들지 않게"
-    assert ".kind-opts { display: flex;" in CSS and ".kind-opts .kind-opt { flex: 1 1 200px; margin: 0; gap: 10px; padding: 10px 12px;" in CSS
+    assert ".kind-opts { display: flex;" in CSS and ".kind-opts .kind-opt { flex: 1 1 200px; margin: 0; gap: 10px; padding: 10px 12px;" in expand(CSS)
 
 
 def test_proposal_title_and_subtitle_do_not_repeat_the_customer(user_client, db):
