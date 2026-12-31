@@ -7,6 +7,7 @@
 - 파트너: 솔루션의 파트너 칸 R1, 활동 기록 R7(겹치면 하나로), 같은 회사 고객 R25, 올린 파일의 대상 표시 R21.
 - 고객: 프로젝트 R2, 영업기회 R27, 제안 건의 고객 R12, 다수 고객 제안에 붙인 고객 R34(겹치면 하나로), 활동 기록 R5(겹치면 하나로),
   고객 니즈 R10, 같은 회사 파트너 R25, 올린 파일의 대상 표시 R21.
+- 팀 대화: 팀마다 한 대화로 모은다 (`team_chat.merge_targets`). 건수에는 넣지 않는다: 합치는 관리자도 다른 팀 대화가 있는지 볼 수 없고, 건수는 메모에 남는다.
 - 옮기지 않고 없어지는 것: 사라지는 기록의 유래(R22, 한 기록에 유래 하나)와 만든 사람(R24). 이름과 다른 이름은 남는 기록의 다른 이름이 된다.
 - 같은 회사 연결이 양쪽에 모두 다른 기록으로 있으면 어느 쪽을 버릴지 짐작하지 않고 막는다.
 - 제안 건 방향·구성안 안의 사본 경로 글(R17)과 아직 확인하지 않은 올리기 정리안의 번호는 고치지 않는다 (기록을 지울 때와 같다: 저장할 때 다시 확인한다)."""
@@ -19,7 +20,7 @@ from datetime import date, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app import aliases, backup, candidates, same_company
+from app import aliases, backup, candidates, same_company, team_chat
 from app.models import (
     Contact,
     Activity, Contract, Customer, CustomerNeed, DuplicateDismissal, DeptOpportunity, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
@@ -369,4 +370,6 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
             partner.customer = keep
     db.execute(update(IntakeFile).where(IntakeFile.target_type == kind, IntakeFile.target_id == absorb.id).values(target_id=keep.id))
     db.execute(update(AIThread).where(AIThread.target_type == kind, AIThread.target_id == absorb.id).values(target_id=keep.id))  # AI 동료 대화도 남는 쪽으로
+    if kind in team_chat.TARGETS:
+        team_chat.merge_targets(db, kind, keep.id, absorb.id)
     db.flush()

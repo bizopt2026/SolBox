@@ -98,6 +98,7 @@ flowchart LR
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
+| `app/team_chat.py`, `routers/team_chat.py`, `templates/team_chat/` | 팀 대화(기록 옆 대화): 기록 하나와 팀 하나에 하나, 쓰기 잠금 안에서 저장, 내 글 지우기, 읽은 곳, 합치기·지우기 처리. 볼 수 있는 조건은 `visibility.chat_visible`(관리자도 자기 팀 것만) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
 | `app/minutes.py`, `ai/minutes_tasks.py` | 받은 메모 → 회의록: 기록 누르기(`press`), 작업이 끝나면 저장(`save_minutes`, 메모마다 작업 하나 `memo_minutes`), 확인함(`confirm`), 기록 안 함, 원문을 읽는 단 한 곳(`transcript_for`), AI 재료에서 뺄 기록(`for_ai`) |
 | `app/contracts.py`, `routers/contracts.py` | 계약 기록: 상대방(고객·파트너 하나)·폼 검사·상태 이력·계약서 판과 판마다 검토 의견·요청 자료·첨부(주소 글)·회신 대기 일수·알림 날짜(해지 통지 기한·만료 30일 전)·수주 영업기회에서 채운 초안 (2026-12-21) |
@@ -142,7 +143,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 65개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `activity_transcripts`(받은 메모의 전사록 원문, 기록한 본인만), `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 리서치 자료(`candidate_items`, `material_uses`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
+| `app.db` | SQLite DB (원본). 모델 표 69개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `activity_transcripts`(받은 메모의 전사록 원문, 기록한 본인만), `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 리서치 자료(`candidate_items`, `material_uses`), 팀 대화(`team_chats`, `team_chat_messages`, `team_chat_mentions`, `team_chat_reads`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `uploads/solutions/<번호>/자료글.md`, `uploads/workspaces/<strategy\|initiative>/<번호>/자료글.md` | 그 솔루션·사업 방향·과제의 자료에서 처음 올릴 때 뽑은 글과 출처 (`app/file_texts.py`). 원본에 나중에 DRM 이 걸려도 이 글을 써요. 평문이고, 원본과 함께 백업되고 자료나 그 대상을 지우면 함께 지워져요(못 지운 것은 다음 시작 때 삭제 기록을 보고 정리). `자료글-못읽음-<시각>.md` 는 어느 자료 것인지 모르는 글이에요 |
 | `knowledge/` | DB 와 `자료글.md` 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
@@ -184,6 +185,7 @@ flowchart LR
 | 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |
 | 2026-12-30 | 3번 `leftovers.py`: 통째로 지울 때 남는 원본 정리, 시작 때 `rebuild_if_stale` 다음에 한 번. DB 변경 없음 | 남은 원본 정리 PR |
+| 2026-12-31 | 팀 대화 ①: 3번 `team_chat.py`·`routers/team_chat.py`, 5번 새 표 네 개(시작 때 `create_all` 이 만듦)와 새 칸 `activities.from_team_chat`(시작 때 `migrate` 가 옛 DB 에 더함, 팀 대화의 후속 조치를 모을 기록의 표시로 아직 쓰지 않음) | 팀 대화 ① PR |
 | 2026-12-31 | 3번 `ai/failures.py`: "확인함"을 누른 실패 번호를 `app_settings.ai_failures_seen` 에 둠. DB 칸 변경 없음 | 최근 AI 오류 확인함 PR |
 | 2026-12-30 | 3번 `ai/failures.py`: "최근 AI 오류"를 해결되지 않은 실패로. DB 변경 없음 | 최근 AI 오류 PR |
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |

@@ -1,0 +1,19 @@
+{# 팀 대화 칸 (규칙 app/team_chat.py). PC 는 옆 칸 맨 위 카드, 휴대폰은 _entry.html 을 누르면 이 칸이 화면 전체로 열린다 (app.js). chat = team_chat.View #}
+{% from "_macros.html" import form_token %}
+<section class="card t-card" id="team-chat" aria-labelledby="h-chat"{% if chat.team_id %} data-chat="{{ chat.url }}" data-team="{{ chat.team_id }}"{% endif %}>
+  <div class="t-top"><button type="button" class="t-back" data-chat-back aria-label="뒤로">‹</button><div><b>{{ chat.name }}</b><small>팀 대화{% if chat.team_id %} · {{ chat.note }}{% endif %}</small></div></div>
+  <div class="card-head"><h2 id="h-chat">팀 대화 <span class="count" data-chat-count{% if not chat.count %} hidden{% endif %}>{{ chat.count }}</span></h2></div>
+  {% if chat.team_id %}
+  <p class="t-note">{{ chat.note }}</p>
+  {% include "team_chat/_list.html" %}
+  <form method="post" action="{{ chat.url }}" class="t-comp" data-chat-form>
+    {{ form_token() }}<input type="hidden" name="team" value="{{ chat.team_id }}">
+    <label class="sr-only" for="chat-text">팀에 남길 글</label>
+    <textarea id="chat-text" name="text" rows="2" maxlength="4000" placeholder="팀에 남길 글"{% if chat.error %} aria-invalid="true" aria-describedby="chat-error"{% endif %}>{{ chat.text }}</textarea>
+    <p class="error" id="chat-error" role="alert" data-chat-error{% if not chat.error %} hidden{% endif %}>{{ chat.error }}</p>
+    <div class="row"><span class="muted" data-chat-hint>Enter로 보내기</span><button type="submit">보내기</button></div>
+  </form>
+  {% else %}
+  <p class="t-no">소속 팀이 정해지면 팀 대화를 쓸 수 있어요.</p>
+  {% endif %}
+</section>
