@@ -197,6 +197,11 @@ def test_recommended_column_is_marked(tmp_path):
     assert _fill(t.cell(3, 1)) == str(deck.BEST_LAST) and _fill(t.cell(3, 2)) == str(deck.PAGE_BG)
 
 
+def test_marked_table_passes_the_quality_check(tmp_path):
+    _, quality = _build(tmp_path, [PLANS])
+    assert not [q for q in quality if q["level"] == "error"] and not [q for q in quality if "팔레트" in q["gate"]], quality
+
+
 def test_no_recommended_column_means_no_mark(tmp_path):
     t = _table(_build(tmp_path, [{**PLANS, "center": ""}])[0])
     assert {_fill(t.cell(r, c)) for r in range(1, 4) for c in (1, 2)} == {str(deck.WHITE)}
