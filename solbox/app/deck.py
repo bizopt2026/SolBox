@@ -257,7 +257,9 @@ def wants_band(slide: dict) -> bool:
     if "_band" in slide:  # `settle_message` 가 정한 값: 모양이 기본 모양으로 바뀌어도 그대로
         return bool(slide["_band"])
     kind = slide.get("kind")
-    if kind in ("table", "chart"):
+    if slide.get("variant") in ("split_causes", "cause_method", "steps_evidence"):  # 원인·방법·얻는 것이 줄마다 있거나 카드가 띠 자리까지 쓴다
+        return False
+    if kind in ("table", "chart") or slide.get("variant") == "chart_reasons":
         return True
     if kind == "two_column":
         return slide.get("variant") != "risk_cards"
@@ -540,6 +542,11 @@ def paginate(slide: dict) -> list[dict]:
         aux = deck_layouts.aux_slide(slide)
         if aux is not None:  # 카드와 보조 그래프·숫자 띠가 한 장에 안 들어가면 보조 내용을 바로 뒤의 한 장으로 뺀다
             return [*paginate(deck_layouts.without_aux(slide)), *paginate(aux)]
+        from app import deck_evidence
+
+        apart = deck_evidence.split_off(slide)
+        if apart:  # 근거를 함께 보이는 모양: 그래프·목록을 따로 뺀 장들로 나눈다
+            return [page for part in apart for page in paginate(part)]
         slide = {**deck_layouts.fold_extras(slide), "variant": ""}
     shift = _message_shift(slide)
     first_shift = shift - _message_shift({**slide, "key_message": ""})  # 목록: 이어지는 장(띠 없음)보다 첫 장이 낮은 만큼
@@ -2439,7 +2446,8 @@ def has_internal_mark(text) -> bool:
     return False
 
 
-ICON_ITEMS = {"icon_cards": "bullets", "summary_flow": "bullets", "risk_cards": "left", "roadmap": "steps", "hex": "kpis", "ring": "nodes"}  # 모양마다 아이콘이 짝짓는 목록
+ICON_ITEMS = {"icon_cards": "bullets", "summary_flow": "bullets", "risk_cards": "left", "roadmap": "steps", "hex": "kpis", "ring": "nodes",
+              "chart_reasons": "bullets", "split_causes": "bullets", "cause_method": "rows", "steps_evidence": "steps"}  # 모양마다 아이콘이 짝짓는 목록
 
 
 def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
@@ -2468,6 +2476,7 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
         removed += sum(1 for a, b in zip(columns, cleaned) if a != b)
         out["columns"] = cleaned
     rows = _list(out, "rows")
+    dropped["rows"] = {i for i, r in enumerate(rows) if any(has_internal_mark(c) for c in (r if isinstance(r, (list, tuple)) else [r]))}
     out["rows"] = [r for r in rows if not any(has_internal_mark(c) for c in (r if isinstance(r, (list, tuple)) else [r]))]
     removed += len(rows) - len(out["rows"])
     steps = _list(out, "steps")
@@ -2508,6 +2517,8 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
             out[key] = ""
             removed += 1
     gone = dropped.get(ICON_ITEMS.get(out.get("variant") or "", ""), set())
+    if out.get("variant") == "steps_evidence":  # 아이콘 줄은 단계 다음에 목록 순서로 이어진다
+        gone = gone | {len(steps) + i for i in dropped["right"]}
     if gone and _list(out, "icons"):  # 아이콘은 항목과 같은 순서: 뺀 항목 자리의 아이콘도 빼야 뒤 항목의 아이콘이 밀리지 않는다
         out["icons"] = [ic for i, ic in enumerate(_list(out, "icons")) if i not in gone]
     if stats is not None:

@@ -229,7 +229,7 @@ def _check_colors(slide_no: int, root, out: list[dict]):
 
 
 DESIGNED_LINES = {"다음 단계 시기", "아이콘 원"}  # 테두리가 디자인인 도형 (짙은 마무리의 시기 칸, 흰 원 + 테두리 아이콘): #9 에서 뺀다
-DESIGNED_FILLS = {"로드맵 막대"}  # 단계 순서대로 진해지는 색이 디자인인 도형: 면 색 개수에서 뺀다
+DESIGNED_FILLS = {"로드맵 막대", "단계 띠", "경계 띠"}  # 단계 순서대로 진해지는 색이 디자인인 도형: 면 색 개수에서 뺀다
 
 
 def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list[dict], free_bottom: bool = True):

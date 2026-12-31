@@ -63,6 +63,14 @@ def _slide_lines(s: dict) -> list[str]:
             out.append(f"- {_md(s.get(f'{side}_title')) or ('왼쪽' if side == 'left' else '오른쪽')}:")
             extras = (("decide", "정할 것"), ("how", "정하는 방법")) if side == "right" else ()
             out += [f"  - {_md(b)}" + _extra(s, i, *extras) for i, b in enumerate(s.get(side) or [])]
+    if s.get("variant") in ("chart_reasons", "steps_evidence") and s.get("left_title"):  # 근거를 함께 보이는 모양의 칸
+        out.append(f"- 그래프 제목: {_md(s['left_title'])}")
+    if s.get("variant") == "steps_evidence" and s.get("right"):
+        out.append(f"- {_md(s.get('right_title')) or '목록'}:")
+        out += [f"  - {_md(b)}" for b in s["right"]]
+    if s.get("variant") == "split_causes" and s.get("nodes"):
+        out.append("- 두 구간 (왼쪽 → 오른쪽):")
+        out += [f"  - {_md(n.get('label'))}" + (f" [{_md(n['group'])}]" if n.get("group") else "") + (f": {_md(n['detail'])}" if n.get("detail") else "") for n in s["nodes"]]
     if kind == "table" and s.get("columns"):
         cols = [_md(c) for c in s["columns"]]
         out += ["", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]

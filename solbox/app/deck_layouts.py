@@ -20,6 +20,7 @@ from app import deck_icons
 
 LIMITS = {
     "icon_cards": (3, 5), "summary_flow": (3, 3), "risk_cards": (2, 4), "roadmap": (3, 5), "hex": (2, 4), "ring": (4, 4),
+    "chart_reasons": (2, 4), "split_causes": (2, 4), "cause_method": (2, 5), "steps_evidence": (3, 5),
 }
 
 # --- 간격 (인치): 모양 7종이 같이 쓴다. 다듬을 때는 여기만 고친다 ---
@@ -40,11 +41,13 @@ AUX_CHART_MIN = 1.7   # 카드 아래 그래프의 최소 높이
 
 def _items(slide: dict) -> list:
     v = slide.get("variant")
-    if v in ("icon_cards", "summary_flow"):
+    if v in ("icon_cards", "summary_flow", "chart_reasons", "split_causes"):
         return D._list(slide, "bullets")
+    if v == "cause_method":
+        return D._list(slide, "rows")
     if v == "risk_cards":
         return D._list(slide, "left")
-    if v == "roadmap":
+    if v in ("roadmap", "steps_evidence"):
         return [s for s in D._list(slide, "steps") if isinstance(s, dict)]
     if v == "hex":
         return [k for k in D._list(slide, "kpis") if isinstance(k, dict)]
@@ -874,6 +877,17 @@ _PLAN = {"icon_cards": _plan_icon_cards, "summary_flow": _plan_summary, "risk_ca
 
 _DRAW = {"icon_cards": _draw_icon_cards, "summary_flow": _draw_summary_flow, "risk_cards": _draw_risk_cards, "comparison": _draw_comparison,
          "roadmap": _draw_roadmap, "hex": _draw_hex, "ring": _draw_ring}
+
+
+def _evidence():
+    from app import deck_evidence  # 순환 참조를 피해 늦게 불러온다
+
+    return deck_evidence
+
+
+for _v in ("chart_reasons", "split_causes", "cause_method", "steps_evidence"):  # 근거를 함께 보이는 모양은 `deck_evidence` 가 그린다
+    _PLAN[_v] = lambda data, room, v=_v: _evidence().PLAN[v](data, room)
+    _DRAW[_v] = lambda slide, data, top, bottom, v=_v: _evidence().DRAW[v](slide, data, top, bottom)
 
 
 def draw(slide, data: dict, number: int, deck_title: str) -> bool:

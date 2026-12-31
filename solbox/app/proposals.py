@@ -748,16 +748,18 @@ def _move_instructions(s: dict) -> int:
 
 
 # 보조 칸 (2026-12-30): 본문 줄과 같은 순서로 짝을 이루는 글. {칸: (장 종류, 모양, 짝이 되는 본문 칸)}. 근거가 없는 자리는 빈 글로 둔다
-EXTRA_FIELDS = {"remains": ("bullets", "icon_cards", "bullets"), "decide": ("two_column", "risk_cards", "left"), "how": ("two_column", "risk_cards", "left")}
+EXTRA_FIELDS = {"remains": ("bullets", ("icon_cards", "split_causes"), "bullets"), "decide": ("two_column", ("risk_cards",), "left"), "how": ("two_column", ("risk_cards",), "left")}
+# 근거를 함께 보이는 모양이 쓰는 칸 (`app/deck_evidence.py`): 그 모양이 아니면 폼에서 저장하지 않는다
+EVIDENCE_KEYS = {"chart_reasons": ("left_title",), "steps_evidence": ("left_title", "right_title", "right"), "split_causes": ("nodes",)}
 
 
 def _align_extras(s: dict) -> None:
     """보조 칸을 본문 줄과 짝 맞춘다 (AI 구성안): 그 모양이 아니면 비우고, 본문에서 빠질 줄(빈 줄, 작성자에게 하는 말)의 자리는 함께 뺀다.
     보조 글이 작성자에게 하는 말이면 확인할 점으로 옮긴다. 채운 자리가 하나도 없으면 빈 목록."""
-    for key, (kind, variant, main) in EXTRA_FIELDS.items():
+    for key, (kind, variants, main) in EXTRA_FIELDS.items():
         values = [str(v or "").strip() for v in s.get(key) or []]
         s[key] = []
-        if s["kind"] != kind or clean_variant(kind, s.get("variant")) != variant:
+        if s["kind"] != kind or clean_variant(kind, s.get("variant")) not in variants:
             continue
         kept = []
         for i, line in enumerate(s[main]):
@@ -774,9 +776,23 @@ def _align_extras(s: dict) -> None:
 def aux_kinds(kind: str, variant) -> tuple[str, ...]:
     """이 장이 카드 아래에 함께 그릴 수 있는 보조 내용: 숫자 띠("facts")·그래프("chart"). 핵심 수치 장은 자기 수치가 있으므로 그래프만."""
     v = clean_variant(kind, variant)
-    if (kind, v) in (("bullets", "icon_cards"), ("steps", "roadmap")):
+    if (kind, v) in (("bullets", "icon_cards"), ("steps", "roadmap"), ("bullets", "chart_reasons")):
         return ("facts", "chart")
-    return ("chart",) if (kind, v) == ("kpi", "hex") else ()
+    return ("chart",) if (kind, v) in (("kpi", "hex"), ("steps", "steps_evidence")) else ()
+
+
+def _fit_evidence(s: dict, nodes: list[dict]) -> None:
+    """근거를 함께 보이는 모양 (AI 구성안): 근거가 없으면 지금 있던 모양으로 돌린다. 두 구간은 정확히 2개일 때만 쓴다."""
+    v = clean_variant(s["kind"], s.get("variant"))
+    if v == "split_causes" and nodes:
+        if len(nodes) == 2:
+            s["nodes"] = nodes
+        else:
+            s["needs_check"].append("두 구간으로 나뉘지 않아 구간 띠를 뺐어요. 빠진 구간: " + ", ".join(n["label"] for n in nodes))
+    elif v == "chart_reasons" and not (s["series"] or s["kpis"]):
+        s["variant"] = "icon_cards"
+    elif v == "steps_evidence" and not (s["series"] or s["right"]):
+        s["variant"] = "roadmap"
 
 
 def _chart_values(categories: list[str], series: list[dict]) -> list[dict] | None:
@@ -868,10 +884,16 @@ def _clean_visuals(s: dict) -> None:
         else:
             s["categories"], s["series"], s["chart_type"] = categories, values, _chart_type(s["chart_type"])
     if "facts" in aux and kpis:  # 카드 아래 숫자 띠. 그래프와 함께는 자리가 없어 그래프만 남긴다
-        if s["series"]:
+        if clean_variant(kind, s.get("variant")) == "chart_reasons":  # 숫자와 까닭: 그래프 아래 숫자 둘까지 함께 둔다
+            s["kpis"] = kpis[:2]
+            if kpis[2:]:
+                s["needs_check"].append("그래프 아래에는 숫자를 2개까지 둬요. 빠진 수치: " + ", ".join(i["label"] or i["value"] for i in kpis[2:]))
+        elif s["series"]:
             s["needs_check"].append("보조 그래프와 숫자 띠를 함께 둘 수 없어 그래프만 담았어요. 빠진 수치: " + ", ".join(i["label"] or i["value"] for i in kpis))
         else:
             s["kpis"] = kpis[:ontology.MAX_KPIS]
+    if s["kind"] == kind:
+        _fit_evidence(s, nodes)
     if s["kind"] != "chart" and not s["series"]:
         s["chart_type"] = s["unit"] = ""
     if s["kind"] != "diagram":
@@ -1153,11 +1175,12 @@ def slide_from_form(kind: str, form) -> dict:
             s["center"] = text("center")
         if dtype == "matrix":
             s["axis_x"], s["axis_y"] = text("axis_x"), text("axis_y")
-    for key, (k, variant, main) in EXTRA_FIELDS.items():
-        if kind == k and s["variant"] == variant:
+    for key, (k, variants, main) in EXTRA_FIELDS.items():
+        if kind == k and s["variant"] in variants:
             values = _aligned_lines(form.get(key), len(s[main]), EXTRA_FORM_NAMES[key], "본문 줄")
             s[key] = values if any(values) else []
     _aux_from_form(s, form)
+    _evidence_from_form(s, form)
     return s
 
 
@@ -1174,6 +1197,29 @@ def _aligned_lines(raw, count: int, name: str, of: str) -> list[str]:
     return values + [""] * (count - len(values))
 
 
+def _evidence_from_form(s: dict, form) -> None:
+    """근거를 함께 보이는 모양의 칸(그래프 제목, 오른쪽 목록, 두 구간). 그 모양이 아니면 저장하지 않고 알린다."""
+    if s["kind"] not in ("bullets", "steps"):
+        return
+    allowed = EVIDENCE_KEYS.get(s["variant"], ())
+    for name, key in ontology.EVIDENCE_FIELDS.items():
+        raw = str(form.get(name) or "").strip()
+        if not raw:
+            continue
+        if key not in allowed:
+            raise ValueError(f"{ontology.SLIDE_FORM_LABELS[name]} 칸은 {'·'.join(ontology.SLIDE_VARIANTS[k][v].split(' (')[0] for v, keys in EVIDENCE_KEYS.items() if key in keys for k in ('bullets', 'steps') if v in ontology.SLIDE_VARIANTS[k])} 모양에서만 써요. 모양을 바꾸거나 칸을 비우세요.")
+        if key == "right":
+            s[key] = _lines(raw)
+            if len(s[key]) > 4:
+                raise ValueError("오른쪽 목록은 4줄까지 써요.")
+        elif key == "nodes":
+            s[key] = _nodes_from_form(raw, "timeline")
+            if len(s[key]) != 2:
+                raise ValueError("두 구간은 정확히 2줄로 써요 (앞 구간, 뒤 구간).")
+        else:
+            s[key] = raw
+
+
 def _aux_from_form(s: dict, form) -> None:
     """카드 아래 보조 내용(숫자 띠·그래프) 칸. 그 모양이 아니면 저장하지 않고 알린다 (쓴 값이 말없이 사라지지 않게)."""
     facts, chart = str(form.get("aux_kpis") or "").strip(), str(form.get("aux_chart_data") or "").strip()
@@ -1181,12 +1227,16 @@ def _aux_from_form(s: dict, form) -> None:
         return
     allowed = aux_kinds(s["kind"], s["variant"])
     if (facts and "facts" not in allowed) or (chart and "chart" not in allowed):
-        raise ValueError("보조 숫자 띠는 아이콘 카드·로드맵, 보조 그래프는 아이콘 카드·로드맵·육각 배지 모양에서만 써요. 모양을 바꾸거나 보조 칸을 비우세요.")
-    if facts and chart:
+        raise ValueError("보조 숫자 띠는 아이콘 카드·로드맵·숫자와 까닭, 보조 그래프는 아이콘 카드·로드맵·육각 배지·숫자와 까닭·단계와 근거 모양에서만 써요. 모양을 바꾸거나 보조 칸을 비우세요.")
+    both = s["variant"] == "chart_reasons"
+    if facts and chart and not both:
         raise ValueError("보조 숫자 띠와 보조 그래프는 한 장에 하나만 써요.")
     if facts:
         s["kpis"] = _kpis_from_form(facts)
-        return
+        if both and len(s["kpis"]) > 2:
+            raise ValueError("숫자와 까닭 모양에는 숫자를 2개까지 써요.")
+        if not chart:
+            return
     chart_type = str(form.get("aux_chart_type") or "").strip() or ontology.CHART_TYPE_DEFAULT
     if chart_type not in ontology.CHART_TYPES:
         raise ValueError("알 수 없는 그래프 종류예요.")
@@ -1308,6 +1358,11 @@ def slide_to_form(slide: dict) -> dict:
     aux = {"aux_kpis": "kpis", "aux_chart_type": "chart_type", "aux_chart_data": "chart_data", "aux_unit": "unit", "aux_note": "note"}
     for name, key in aux.items():  # 카드·단계 장에서는 같은 자료가 보조 칸에 보인다 (핵심 수치 장은 그래프만)
         own = slide.get("kind") in ("bullets", "steps") or (slide.get("kind") == "kpi" and key not in ("kpis", "note"))
+        out[name] = out[key] if own else ""
+        if own:
+            out[key] = ""
+    for name, key in ontology.EVIDENCE_FIELDS.items():
+        own = slide.get("kind") in ("bullets", "steps") and key in EVIDENCE_KEYS.get(slide.get("variant") or "", ())
         out[name] = out[key] if own else ""
         if own:
             out[key] = ""
