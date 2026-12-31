@@ -399,7 +399,8 @@ def draft_form(db: Session, data: dict, opportunity: Opportunity | None) -> tupl
         if hit is not None:
             form["party"] = ct.party_value("customer", hit.id)
         else:
-            marks["party"] = f"계약서의 발주처 \"{orderer}\"와 맞는 고객이 없어요. 골라 주세요 (고객은 고객 화면에서 먼저 만들어요)."
+            marks["party"] = f"계약서의 발주처 \"{orderer}\"와 맞는 고객이 없어요. 고르거나 \"새 고객으로 등록\"을 골라 주세요."
+            form["new_party_name"] = orderer  # "+ 고객 만들기"에 채워 둘 이름 (사람이 골라야 만든다)
     else:
         marks["party"] = NOT_FOUND
     found = [ontology.prop("contract", k) for k in BASIC_FIELDS if k not in missing]

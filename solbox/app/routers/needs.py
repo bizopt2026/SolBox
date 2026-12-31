@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import guards, history, matching, needs as needs_lib, next_step, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
+from app import guards, history, matching, needs as needs_lib, new_customer, next_step, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -147,19 +147,24 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
 def new_form(request: Request, customer_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     cid = parse_id(customer_id) if customer_id else None
     pre = str(cid) if cid is not None and db.get(Customer, cid) is not None else ""
-    return _form(request, db, {"customer_id": pre, "content": "", "field_id": "", "status": needs_lib.STATUS_NEW, "memo": ""})
+    return _form(request, db, {"customer_id": pre, "new_customer": new_customer.Draft(pre), "content": "", "field_id": "", "status": needs_lib.STATUS_NEW, "memo": ""})
 
 
 @router.post("")
 def create(
     request: Request, customer_id: str = Form(""), content: str = Form(""), field_id: str = Form(""), status: str = Form(""), memo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once),
+    typed: new_customer.Typed = Depends(new_customer.typed),
 ):
-    form = {"customer_id": customer_id, "content": content, "field_id": field_id, "status": status, "memo": memo}
-    if not content.strip():
-        return _form(request, db, form, error=CONTENT_REQUIRED)
-    customer, st, fid, err = _lookup(db, customer_id, status, field_id, None, direct=True)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    form = {"customer_id": nc.pick, "new_customer": nc, "content": content, "field_id": field_id, "status": status, "memo": memo}
+    if nc.error or not content.strip():
+        return _form(request, db, form, error=nc.error or CONTENT_REQUIRED)
+    customer, st, fid, err = _lookup(db, "" if nc.wanted else customer_id, status, field_id, None, direct=not nc.wanted)
+    if not err and nc.wanted:
+        customer, err = nc.make(db, user)
     if err:
+        db.rollback()
         return _form(request, db, form, error=err)
     need = CustomerNeed(customer_id=customer.id, customer_name=customer.name, content=content.strip(), status=st, field_id=fid,
                         memo=memo.strip(), created_by_id=user.id)

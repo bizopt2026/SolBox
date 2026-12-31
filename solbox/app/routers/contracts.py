@@ -16,12 +16,13 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import contract_upload as cu, contracts as ct, guards, next_step, notices, ontology, relations, ui, visibility
+from app import contract_upload as cu, contracts as ct, guards, new_customer, next_step, notices, ontology, relations, ui, visibility
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue, queue_position
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
+from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import AIJob, Contract, Customer, Opportunity, Partner, Project, User
 from app.redraw import redraws
@@ -29,6 +30,7 @@ from app.routers._common import get_deletable_or_404, get_or_404, list_filter, p
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/contracts")
+CUSTOMER_PARTY = "customer:"  # 상대방 칸에서 고객을 뜻하는 값의 앞붙임 (`contracts.party_value`)
 
 STATUS_TABS = (("open", "진행 중"), ("active", "체결·유효"), ("closed", "끝남·보류"))
 
@@ -68,6 +70,7 @@ async def _read_form(request: Request) -> dict:
     raw["party_roles"] = [str(x) for x in data.getlist("xp_role")]
     raw["parties"] = [{"value": k, "role": r} for k, r in zip(raw["party_kinds"], raw["party_roles"])]
     raw["draft_job"] = str(data.get("draft_job") or "")
+    raw["typed"] = new_customer.Typed(str(data.get("new_customer") or ""), str(data.get("new_customer_seen") or ""))
     return raw
 
 
@@ -114,16 +117,24 @@ def new_form(request: Request, opportunity_id: str = "", project_id: str = "", c
             form["party"] = ct.party_value("customer", n)
         elif (n := parse_id(partner_id)) is not None and db.get(Partner, n) is not None:
             form["party"] = ct.party_value("partner", n)
-    return _form_page(request, db, user, form)
+    return _form_page(request, db, user, {**form, "new_customer": new_customer.Draft(form.get("party") or "", prefix=CUSTOMER_PARTY)})
 
 
 @router.post("")
-async def create(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once)):
+async def create(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
+                 mirror: KnowledgeMirror = Depends(get_mirror)):
     raw = await _read_form(request)
     job = _usable_draft(db, user, parse_id(raw["draft_job"]))
-    values, error = ct.parse_form(db, raw)
+    nc = new_customer.read(db, raw["party"], raw["typed"].name, raw["typed"].seen, "party", CUSTOMER_PARTY)
+    values, error = ct.parse_form(db, raw, new_party=nc.wanted)
+    error, customer = nc.error or error, None
+    if not error and nc.wanted:
+        customer, error = nc.make(db, user, "party")
     if error:
-        return _form_page(request, db, user, raw, error=error, draft=_draft_ctx(db, job) if job is not None else None)
+        db.rollback()
+        return _form_page(request, db, user, {**raw, "party": nc.pick, "new_customer": nc}, error=error, draft=_draft_ctx(db, job) if job is not None else None)
+    if customer is not None:
+        values["customer_id"] = customer.id
     c = Contract(created_by_id=user.id)
     db.add(c)
     ct.apply_values(c, values, user)
@@ -134,6 +145,8 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
         db.flush()
         cu.consume(job, c.id)
     db.commit()
+    if customer is not None:
+        mirror.sync(customer)
     return once.done(notices.redirect(f"/contracts/{c.id}", "created"))
 
 
@@ -214,6 +227,8 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
         return render(request, "contracts/draft.html", job=job, opp=opp, file_name=str(inp.get("file_name") or ""),
                       position=queue_position(db, job), next=f"/contracts/draft/{job.id}")
     form, _marks, _lines = cu.draft_form(db, data, opp)
+    orderer = form.pop("new_party_name", "")
+    form["new_customer"] = new_customer.offer(db, orderer, CUSTOMER_PARTY, choose=False) if orderer else new_customer.Draft(form.get("party") or "", prefix=CUSTOMER_PARTY)
     return _form_page(request, db, user, form, draft=_draft_ctx(db, job, opp))
 
 
