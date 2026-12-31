@@ -1411,7 +1411,6 @@ html:has(.plan-savebar) { scroll-padding-bottom: calc(88px + var(--tab-h)); }
   .section, .chat-msg { scroll-margin-top: var(--s4); }
   .slide-card { scroll-margin-top: var(--s4); }
 }
-.primary-action { display: contents; }
 .run-status ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .run-status .inline-form { display: inline; margin: 0 0 0 var(--s2); }
 .list-note { margin: var(--s2) 0 0; font-size: var(--fs-note); }
@@ -2948,6 +2947,10 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ns-form-body form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); }
 .ns-form-body .fld { flex: 1 1 160px; min-width: 0; margin: 0; }
 .ns-form-body .fld.grow { flex: 3 1 260px; }
+.ns-form-body .grow-2 { flex: 3 1 260px; min-width: 0; }
+.ns-form-body .ns-hint { flex: 1 1 100%; order: 1; margin: 0; font-size: var(--fs-small); }
+.ns-form-body .conflict { flex: 1 1 100%; }
+.from-note { margin: 0 0 var(--s4); padding: 10px 14px; background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: var(--r-sm); word-break: keep-all; }
 .bizflow { margin: 0 0 var(--gap); }
 .fl-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: var(--s3) 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
 .fl-step { position: relative; min-width: 0; padding: 0 var(--s4); }
@@ -2985,4 +2988,19 @@ a.fl-v:hover { color: var(--brand); }
   .ns-form-body .fld, .ns-form-body .fld.grow { flex: 1 1 100%; }
   .fl-all > summary, .fl-row > .fl-step a.fl-v, .fl-row > .fl-step summary { min-height: 44px; line-height: 44px; }
   .fl-row > .fl-step .fl-v { line-height: 44px; }
+}
+/* 수주 마무리 카드와 흐름 줄 밑의 한 줄 */
+.flow-hint { margin: calc(var(--s2) - var(--gap)) 0 var(--gap); color: var(--ink-2); font-size: var(--fs-note); }
+.win-tasks { margin: 0; padding: 0; list-style: none; }
+.win-tasks > li { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 10px 0; }
+.win-tasks > li + li { border-top: 1px solid var(--line); }
+.win-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line-2); border-radius: 50%; color: var(--ink-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+.win-tasks > .done .win-mark { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-deep); }
+.win-main { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.win-value { color: var(--ink-2); font-size: var(--fs-note); }
+.win-act { flex: none; display: inline-flex; align-items: center; gap: var(--s3); }
+@media (max-width: 600px) {
+  .win-tasks > li { flex-wrap: wrap; }
+  .win-tasks > .todo > .win-act { flex: 1 1 100%; justify-content: flex-end; }
+  .win-act a { display: inline-flex; align-items: center; min-height: 44px; }
 }
