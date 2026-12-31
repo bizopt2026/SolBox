@@ -1,6 +1,8 @@
 """다음 할 일을 바로 알려 주기 (2027-01-01): 적어 둔 할 일 먼저, 맞지 않는 수주 금액, 프로젝트에서 이어지는 수주 마무리,
 짧아진 수주·실패 화면. 이름과 금액은 모두 지어낸 것이다."""
 import re
+import subprocess
+import sys
 from datetime import date
 from html import unescape
 
@@ -134,3 +136,10 @@ def test_waiting_ai_suggestions_fold_into_one_line(db, world):
     db.commit()
     html = me.get(url).text
     assert '<details class="ai-band" id="ai-band">' in html and "<summary>AI 제안 1건 보기</summary>" in html
+
+
+@pytest.mark.parametrize("name", ["app.next_step", "app.lineage", "app.opportunity_sources"])
+def test_each_module_opens_on_its_own(name):
+    """서로 쓰는 세 파일은 어느 것을 먼저 불러도 열린다 (앱이 켜지는 순서가 바뀌어도)."""
+    r = subprocess.run([sys.executable, "-c", f"import {name}"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-300:]
