@@ -2,6 +2,6 @@
 {% if gaps or blank_needs %}
 <div class="match-note muted" id="match-gaps">
   {% if gaps %}<p>솔루션이 없는 분야예요: {% for g in gaps[:5] %}<a href="/needs?field_id={{ g.field.id }}">{{ g.field.name }} {{ g.needs }}건</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if gaps | length > 5 %} 외 {{ gaps | length - 5 }}곳{% endif %}</p>{% endif %}
-  {% if blank_needs %}<p>분야가 비어 솔루션과 맞춰 보지 못하는 니즈가 <a href="/needs?group=field#field-none">{{ blank_needs }}건</a> 있어요.</p>{% endif %}
+  {% if blank_needs %}<p>분야가 비어 솔루션과 맞춰 보지 못하는 니즈가 <a href="/needs?group=field#field-none">{{ blank_needs }}건</a> 있어요. <a href="/needs?field_id=none">맞을 것 같은 분야 고르기</a></p>{% endif %}
 </div>
 {% endif %}

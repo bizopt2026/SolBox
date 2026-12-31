@@ -91,6 +91,7 @@ flowchart LR
 | `app/opportunities.py`, `opportunity_ai.py`, `pipeline_stats.py`, `money.py` | 영업기회·BM 조건, 영업기회 AI, 통계, 금액 |
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/matching.py` | 니즈와 솔루션 맞춰 보기: 니즈에 권할 솔루션(`for_need`), 솔루션을 제안해 볼 고객(`for_solution`), 솔루션이 없는 분야(`gaps`). 기준은 분야, 저장하지 않음 |
+| `app/need_fields.py` | 분야를 안 적은 니즈: 맞을 것 같은 분야 권하기(`Fields.suggest`), 낱말이 비슷한 니즈(`for_need`, `for_solution`). AI 를 부르지 않고 겹친 낱말만 세며, 권한 분야는 사람이 눌러야 적힘 |
 | `app/solution_board.py` | 솔루션 카드 보기: 카드 묶기, 파트너사명 순서, 회사 꼴 떼기, 열에 고루 나누기 |
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
@@ -240,6 +241,7 @@ flowchart LR
 | 2026-12-15 | 3번 `regions.py`(파트너 후보 발주 지역 우선) | #25 |
 | 2026-12-16 | 3번 `bids.doc_files`(공고서 확인하기 단추) | #34 |
 | 2026-12-17 | 3번 스크립트·4번 11: 부팅 때 시작 작업(세션 0)의 관리자 권한 허용, 서버의 멈춤 신호 보기, PID 파일 폴더 줄 (솔박스 폴더 이동 중 회사 PC 문제) | 이 PR |
+| 2027-01-01 | 3번 `need_fields.py`. DB 변경 없음 | 분야를 안 적은 니즈 챙기기 PR |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |

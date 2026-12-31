@@ -1641,6 +1641,8 @@ dd.new-biz strong { color: var(--brand-deep); }
 .group-note { margin: var(--s3) 0; font-size: var(--fs-note); }
 .match-note { margin: var(--s3) 0; font-size: var(--fs-note); }
 .match-note p { margin: 2px 0; }
+.field-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } /* 맞을 것 같은 분야 단추 줄 (needs/_field_pick.html) */
+.field-picks form { margin: 0; } .field-picks button { max-width: 100%; white-space: normal; }
 .same-field h3 { margin: 0 0 6px; font-size: var(--fs-note); }
 details.group-sec { margin: var(--s4) 0; scroll-margin-top: 16px; }
 details.group-sec > summary { display: flex; align-items: baseline; gap: 8px; padding: 6px 2px; cursor: pointer; }

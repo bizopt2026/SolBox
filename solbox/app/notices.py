@@ -140,6 +140,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "already_applied": ("warn", "이미 저장된 묶음이에요."),
     "not_ready": ("error", "이 묶음은 지금 저장할 수 없는 상태예요. 화면을 새로 고쳐 상태를 확인해 주세요."),
     # 제안
+    "need_created_no_field": ("ok", "등록했어요. 분야를 적으면 맞는 솔루션을 찾아 드려요. 아래 '맞춰 볼 솔루션'에서 고를 수 있어요."),
+    "need_field_set": ("ok", "분야를 적었어요."),
+    "need_field_taken": ("warn", "그 사이 분야가 적혀 있어 그대로 두었어요."),
     "direction_selected": ("ok", "방향을 골랐어요."),
     "deck_built": ("ok", "PPT 파일을 만들었어요."),
     "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중이에요. 끝나면 'PPT 만들기'를 다시 눌러 주세요."),
