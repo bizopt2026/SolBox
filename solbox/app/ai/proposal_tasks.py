@@ -9,12 +9,13 @@ from datetime import datetime
 
 from typing import Any, NamedTuple
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
 from app.ai import skills as skill_files
+from app.ai.review_merge import merge_review
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS, load_prompt, run_json
 from app.config import Settings
@@ -315,8 +316,25 @@ class Outline(BaseModel):
     sections: list[SectionInfo] = []
 
 
+class ReviewedSlide(AISlide):
+    """검토가 돌려주는 장: 그대로 두는 장은 `keep`(초안의 장 번호)만, 고친 장은 `draft`(바탕이 된 초안의 장 번호들, 새 장이면 빈 목록)와 전체 칸.
+    안 적은 칸과 빈 값을 적은 칸은 다르다 (`review_merge`)."""
+    kind: str = ""
+    keep: int | None = None
+    draft: list[int] | None = None
+    no: int | None = None  # 초안에 단 번호를 그대로 옮긴 답
+
+    @field_validator("draft", mode="before")
+    @classmethod
+    def _one_number(cls, value):
+        return [value] if isinstance(value, int) else value
+
+
 class ReviewedOutline(Outline):
-    """AI 검토가 돌려주는 구성안: 같은 구조에 고친 점(`changes`)을 더한다."""
+    """AI 검토가 돌려주는 구성안: 장마다 그대로(`keep`)인지 고쳤는지, 뺀 장의 번호(`removed`), 고친 점(`changes`)."""
+    title: str = ""
+    slides: list[ReviewedSlide]
+    removed: list[int] = []
     changes: list[str] = []
 
 
@@ -655,11 +673,17 @@ def _filled(value):
     return [_filled(v) for v in value] if isinstance(value, list) else value
 
 
-def draft_text(draft: dict) -> str:
-    """검토에 넘기는 초안 글: 장마다 한 줄, 값이 없는 칸은 뺀다 (내용은 같고 글 길이만 준다)."""
+def draft_text(draft: dict, numbered: bool = False) -> str:
+    """검토에 넘기는 초안 글: 장마다 한 줄, 값이 없는 칸은 뺀다 (내용은 같고 글 길이만 준다). `numbered` 면 장마다 번호 `no` 를 앞에 단다."""
     head = {"title": draft["title"], "sections": draft.get("sections") or []}
-    slides = ",\n".join(json.dumps(_filled(s), ensure_ascii=False) for s in draft["slides"])
+    slides = ",\n".join(json.dumps({**({"no": n} if numbered else {}), **_filled(s)}, ensure_ascii=False) for n, s in enumerate(draft["slides"], 1))
     return json.dumps(head, ensure_ascii=False)[:-1] + ', "slides": [\n' + slides + "\n]}"
+
+
+def _reason(why: str) -> str:
+    """기록에 남길 이유: 쌍점 뒤의 값은 남기지 않고 개수만 적는다."""
+    head, _, values = why.partition(": ")
+    return f"{head} ({len(values.split(', '))}개)" if values else head
 
 
 def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)",
@@ -670,7 +694,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
     prompt = load_prompt(
         "proposal_outline_review",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
-        draft=_material(draft_text(draft)),
+        draft=_material(draft_text(draft, numbered=True)),
         skills_section=skills_text,
     )
     try:
@@ -679,13 +703,16 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
     except ClaudeError as e:
         log.warning("구성안 AI 검토 실패, 초안을 써요 (작업 %s, %s): %s", job_id, e.kind, e.message)
         return {**draft, "review": {"status": "failed", "changes": []}}
-    reviewed = clean_outline(out, settings.knowledge_dir, sections=sections)
-    if not OUTLINE_MIN_SLIDES <= len(reviewed["slides"]) <= OUTLINE_MAX_SLIDES:
+    merged, why = merge_review(draft, out)
+    reviewed = clean_outline(merged, settings.knowledge_dir, sections=sections) if merged is not None else {"slides": []}
+    if merged is None:
+        accepted = None
+    elif not OUTLINE_MIN_SLIDES <= len(reviewed["slides"]) <= OUTLINE_MAX_SLIDES:
         accepted, why = None, "슬라이드 수가 범위를 벗어났어요"
     else:
         accepted, why = accept_review(draft, reviewed)
     if accepted is None:
-        log.warning("구성안 AI 검토를 버리고 초안을 써요 (작업 %s): %s", job_id, why)
+        log.warning("구성안 AI 검토를 버리고 초안을 써요 (작업 %s): %s", job_id, _reason(why))
         return {**draft, "review": {"status": "rejected", "changes": []}}
     return {**accepted, "review": {"status": "applied", "changes": review_changes(out.changes)}}
 
