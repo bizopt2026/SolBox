@@ -757,6 +757,9 @@
           if (deck && curDeck) curDeck.innerHTML = deck.innerHTML;
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
           if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
+          var said = doc.querySelector("main > .flash"), main = document.querySelector("main"), old = main && main.querySelector(":scope > .flash"); // 확인할 곳이 그사이 바뀌었을 때의 안내
+          if (old && said) old.remove();
+          if (said && main) { main.insertBefore(said, main.firstChild); said.scrollIntoView({ block: "nearest" }); }
           initSlideForms(fresh);
           if (!fresh.dataset.remaining && wasOpen) {
             fresh.open = false;

@@ -148,6 +148,8 @@ def test_notice_ignores_a_bad_or_unknown_number(user_client):
 
 def test_notice_param_is_not_carried_into_tab_links(user_client, db):
     fu = _follow_up(db)
+    fu.done = True
+    db.commit()
     html = user_client.get(f"/follow-ups?fu_toggled={fu.id}").text
     assert "fu_toggled=" not in html.split("되돌리기", 1)[1]
 
