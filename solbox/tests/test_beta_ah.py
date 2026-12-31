@@ -43,15 +43,14 @@ def test_split_head(text, expected):
     assert deck._split_head(text) == expected
 
 
-def test_so_what_band_is_brand_with_white_bold_text(tmp_path):
-    prs, stats = _build(tmp_path, [{"kind": "bullets", "title": "효과", "key_message": KM, "bullets": ["가", "나"]}])
+def test_conclusion_band_is_brand_with_white_bold_text(tmp_path):
+    prs, stats = _build(tmp_path, [{"kind": "table", "title": "효과", "key_message": KM, "columns": ["a", "b"], "rows": [["가", "나"]]}])
     band = _shape(prs.slides[1], "결론 띠")
     assert str(band.fill.fore_color.rgb) == "4A6580"
-    assert band.text_frame.text == "SO WHAT     " + KM
-    label, _, message = band.text_frame.paragraphs[0].runs
-    assert str(label.font.color.rgb) == "FFFFFF" and label.font.name == deck.FONT_B
+    assert band.text_frame.text == KM  # 영어 머리표 없이 결론 문장만 (2026-12-30)
+    (message,) = band.text_frame.paragraphs[0].runs
     assert str(message.font.color.rgb) == "FFFFFF" and message.font.name == deck.FONT_B and message.font.size.pt == 14
-    assert abs(band.top / EMU - 6.20) < 0.001 and abs(band.height / EMU - 0.50) < 0.001
+    assert abs(band.top / EMU - 6.20) < 0.001 and abs(band.height / EMU - 0.54) < 0.001
     assert _layout(stats) == []
 
 
@@ -91,7 +90,8 @@ def test_body_rises_only_without_subtitle_and_with_one_line_title(tmp_path):
                                   ("kpi", {"kpis": [{"value": "1", "unit": "개", "label": "이름", "note": ""}]}))]
     prs, stats = _build(tmp_path, slides)
     for slide, data in zip(list(prs.slides)[1:], slides):
-        expected = 1.75 if not data["subtitle"] and data["title"] != long_title else 2.20
+        data = deck.settle_message(data)[0]  # 띠를 두지 않는 장의 결론 문장은 부제가 된다
+        expected = 1.65 if not data["subtitle"] and data["title"] != long_title else 1.98
         assert deck._body_top(data) == expected
         tops = [sh.top / EMU for sh in slide.shapes if sh.name not in ("배경", "챕터", "대제목", "부제", "결론 띠", "쪽 번호", "출처")]
         assert abs(min(tops) - expected) < 0.001, (data["kind"], data["title"], data["subtitle"], min(tops))

@@ -147,7 +147,7 @@ def test_outline_prompt_teaches_sections_variants_icons(app, user_client, db, se
     assert "과제 → 제안 → 실행 → 효과 → 왜 우리인가" in stdin and "`section` 은 `핵심 요약`" in stdin
     for v in ("icon_cards", "summary_flow", "risk_cards", "comparison", "roadmap", "hex", "ring"):
         assert f"`{v}`" in stdin, v
-    assert "zap(전력·에너지)" in stdin and "150자 안쪽" in stdin and '"sections": [{"name"' in stdin
+    assert "zap(전력·에너지)" in stdin and "80~240자" in stdin and '"sections": [{"name"' in stdin
     from app.ai.proposal_tasks import SLIDE_RULES_START, slide_prompt_parts, _outline_prompt  # 한 장 다시 쓰기의 규칙 구역에도 모양·아이콘 안내가 든다
     _, rules = slide_prompt_parts(_outline_prompt(db, p, p.directions[0], "", ""))
     assert rules.startswith(SLIDE_RULES_START) and "### 장 모양" in rules and "zap(" in rules
@@ -212,7 +212,7 @@ def test_dark_closing(tmp_path):
     from app import deck_art
     assert _named(last, "표지 그림")[0].image.sha1 == hashlib.sha1(deck_art.art_path("datacenter").read_bytes()).hexdigest()
     t = _texts(last)
-    assert "NEXT STEPS" in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
+    assert "다음 단계" in t and "NEXT STEPS" not in t and "함께 시작하겠습니다" in t and "진단 일정 협의" in t and "담당 홍길동" in t
     assert [sh.text_frame.text for sh in _named(last, "다음 단계 시기")] == ["협의", "1월"]
 
 
@@ -309,11 +309,12 @@ def test_variant_missing_icon_uses_number(tmp_path):
 
 
 def test_gate_text_amount(tmp_path):
-    long = {"kind": "bullets", "title": "긴 장", "key_message": "결론", "bullets": [("가나다라마바사아자차" * 4) + f" {i}" for i in range(5)]}
+    long = {"kind": "bullets", "title": "긴 장", "key_message": "결론", "bullets": [("가나다라마바사아자차" * 5) + f" {i}" for i in range(5)]}
     short = {"kind": "bullets", "title": "짧은 장", "key_message": "결론", "bullets": ["항목: 짧은 설명", "항목: 짧은 설명"]}
     prs, stats = _build(tmp_path, {"title": "t", "slides": [{"kind": "cover", "title": "x"}, long, short]})
     found = [f for f in stats["quality"] if f["gate"] == "글 분량"]
     assert [f["slide"] for f in found] == [2] and "자입니다" in found[0]["text"]
+    assert [f["slide"] for f in stats["quality"] if f["gate"] == "글이 적은 장"] == [3]  # 60자보다 적은 장 (2026-12-30)
 
 
 def test_dark_closing_long_detail_not_pill(tmp_path):

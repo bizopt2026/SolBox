@@ -206,8 +206,12 @@ class DirectionsOut(BaseModel):
 
 
 class Step(BaseModel):
+    """단계 하나. `tasks`(하는 일 2개까지)와 `output`(그 단계가 끝나면 남는 결과물)은 근거가 있을 때만 채운다."""
+
     name: str
     detail: str = ""
+    tasks: list[str] = []
+    output: str = ""
 
 
 class Kpi(BaseModel):
@@ -247,17 +251,20 @@ class AISlide(BaseModel):
     kind: str
     title: str = ""
     key_message: str = ""
-    subtitle: str = ""
+    subtitle: str = ""             # 제목 아래 한 줄 (표지와 본문 장, 근거가 있을 때만)
     bullets: list[str] = []
+    remains: list[str | None] = []  # icon_cards: `bullets` 와 같은 순서의 "남는 문제" (근거가 없는 자리는 빈 글)
     left_title: str = ""
     left: list[str] = []
     right_title: str = ""
     right: list[str] = []
+    decide: list[str | None] = []  # risk_cards: `left` 와 같은 순서의 "정할 것"
+    how: list[str | None] = []     # risk_cards: `left` 와 같은 순서의 "정하는 방법"
     columns: list[str] = []
     rows: list[list[str]] = []
     steps: list[Step] = []
-    kpis: list[Kpi] = []           # kind="kpi"
-    chart_type: str = ""           # kind="chart": column | bar | line | doughnut
+    kpis: list[Kpi] = []           # kind="kpi". icon_cards·roadmap 에서는 카드 아래 숫자 띠
+    chart_type: str = ""           # kind="chart": column | bar | line | doughnut. icon_cards·roadmap·hex 에서는 카드 아래 보조 그래프
     categories: list[str] = []
     series: list[Series] = []
     unit: str = ""

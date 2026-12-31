@@ -40,7 +40,7 @@ def _sizes(prs):
 
 
 def test_scale_is_small_and_ordered():
-    assert deck.TYPE_SCALE == (8, 10, 12, 14, 18, 26, 44, 56)
+    assert deck.TYPE_SCALE == (12, 14, 18, 26, 40)  # 보조 · 본문 · 소제목 · 장 제목 · 큰 숫자·표지 제목 (2026-12-30)
     for sizes in (deck.LIST_SIZES, deck.GRID_SIZES, deck.TABLE_SIZES, deck.STEP_NAME_SIZES, deck.STEP_DETAIL_SIZES, deck.COVER_SIZES, deck.KPI_SIZES, deck.HEAD_SIZES):
         assert set(sizes) <= set(deck.TYPE_SCALE) and len(sizes) <= 3 and list(sizes) == sorted(sizes, reverse=True)
     for pair in (*deck.BLOCK_SIZES, *deck.MATRIX_SIZES, *deck.DETAIL_SIZES, *deck.AXIS_SIZES):

@@ -290,7 +290,7 @@ def test_kpi_slide(tmp_path):
     first = boxes[0].text_frame.paragraphs[0].runs
     assert first[0].text == "10" and first[0].font.size.pt >= 40 and str(first[0].font.color.rgb) == "2E4359" and first[0].font.name == "나눔스퀘어_ac Bold"
     assert first[1].text.strip() == "분" and first[1].font.size.pt < first[0].font.size.pt
-    assert "이름 1" in _texts(slide) and "설명" in _texts(slide) and any(sh.name == "결론 띠" for sh in slide.shapes)
+    assert "이름 1" in _texts(slide) and "설명" in _texts(slide) and not any(sh.name == "결론 띠" for sh in slide.shapes)  # 숫자 장에는 결론 띠를 두지 않는다
     assert _layout(stats["quality"]) == []
     assert [len(p["kpis"]) for p in paginate(_kpi(6))] == [4, 2]
 
@@ -365,7 +365,7 @@ def test_diagram_types_draw_their_shapes(tmp_path, dtype):
     assert names.count(DIAGRAM_SHAPES[dtype]) == {"layers": n, "hub": 1, "timeline": n, "matrix": 4, "cycle": n}[dtype]
     for i in range(n):
         assert f"항목 {i + 1}" in text
-    assert "설명 글" in text and "덧붙이는 말" in text and "결론 띠" in names and "대제목" in names
+    assert "설명 글" in text and "덧붙이는 말" in text and ("결론 띠" in names) == (dtype == "matrix") and "대제목" in names
     if dtype in ("hub", "cycle"):
         assert "가운데 이름" in text
     if dtype == "matrix":
@@ -390,6 +390,11 @@ def test_layers_chips_and_before_after(tmp_path):
     chips = [sh.text_frame.text for sh in prs.slides[1].shapes if sh.name == "칩"]
     assert chips == ["수집", "분석", "알림"] and "설명 글" in _texts(prs.slides[1])
     names = [sh.name for sh in prs.slides[2].shapes]
+    assert names.count("줄 이름 칸") == 2 and names.count("줄 설명 칸") == 2  # 글이 적으면 두 카드를 늘리지 않고 위아래 줄로 놓는다 (2026-12-30)
+    wide = {**ba, "left": ["수동 점검: 담당자가 하루 두 번 돌며 계기판을 보고 종이에 적습니다", "고장 뒤 대응: 설비가 멈춘 뒤에 원인을 찾느라 생산이 늦어집니다", "월말 집계: 고지서를 받은 뒤에야 사용량을 압니다"] * 2,
+            "right": ["자동 감시: 설비별 전력을 1분마다 모아 한 화면에서 봅니다", "먼저 알림: 평소와 다른 흐름을 찾아 담당자에게 알립니다", "실시간 집계: 오늘 사용량을 바로 보고 조정합니다"] * 2}
+    full, _, _ = _build(tmp_path, [wide], name="wide.pptx")
+    names = [sh.name for sh in full.slides[1].shapes]
     assert names.count("전후 화살표") == 1 and names.count("카드") == 2 and names.count("머리 표시") == 2
     text = _texts(prs.slides[2])
     assert "도입 전" in text and "도입 뒤" in text and "수동 점검" in text and "자동 감시" in text  # 왼쪽 제목이 비면 "도입 전"
@@ -447,7 +452,7 @@ def test_random_sizes_stay_inside_the_slide(tmp_path):
     assert bad == [], bad[:5]
     for slide in list(prs.slides)[1:]:
         band = next((sh for sh in slide.shapes if sh.name == "결론 띠"), None)
-        limit = min(deck.BODY_BOTTOM, band.top / EMU - deck.BAND_GAP) if band is not None else deck.BODY_BOTTOM
+        limit = min(deck.BODY_BOTTOM, band.top / EMU - deck.BAND_GAP) if band is not None else deck.BODY_BOTTOM_FREE
         for sh in slide.shapes:
             x0, y0, x1, y1 = sh.left / EMU, sh.top / EMU, (sh.left + sh.width) / EMU, (sh.top + sh.height) / EMU
             assert -0.011 <= x0 and x1 <= deck.SLIDE_W + 0.011 and -0.011 <= y0 and y1 <= deck.SLIDE_H + 0.011, (sh.name, x0, y0, x1, y1)

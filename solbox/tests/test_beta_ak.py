@@ -36,7 +36,8 @@ def test_cover_motif_stays_in_card_and_info_row(tmp_path):
     cover = prs.slides[0]
     assert not _named(cover, "표지 장식") and len(_named(cover, "표지 그림")) == 1
     title = _named(cover, "표지 제목")[0]
-    assert title.left + title.width <= int(7.1 * EMU)  # 제목 글은 그림 왼쪽의 짙은 그라데이션 위에 (제안서 스킬 2 개정: 그림이 장 전체를 덮는다)
+    shade = _named(cover, "표지 그늘")[0]  # 제목 글은 그림 왼쪽의 짙은 그늘 위에 (2026-12-30: 두 줄 제목이 들어가게 폭을 넓히고 그늘을 더했다)
+    assert shade.left == 0 and title.left + title.width <= shade.left + shade.width
     assert _named(cover, "고객 줄")[0].text_frame.text == "OO제조 귀중" and _named(cover, "날짜")[0].text_frame.text == "제안일  2026. 11. 26."
     assert _layout(stats) == []
 

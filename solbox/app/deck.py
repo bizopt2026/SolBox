@@ -31,6 +31,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION, XL_MARKER_STYLE, XL_TICK_MARK
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
+from pptx.oxml import parse_xml
 from pptx.util import Emu, Inches, Pt
 
 from app import ontology
@@ -56,6 +57,7 @@ BRAND_T4 = RGBColor(0xD6, 0xE1, 0xEA)
 BRAND_PALE = RGBColor(0xEA, 0xF0, 0xF5)
 INK = RGBColor(0x1E, 0x2B, 0x38)         # 대제목, 본문 핵심 글자
 TEXT = RGBColor(0x34, 0x40, 0x4D)        # 부제, 보조 본문
+STEP_RAMP = (RGBColor(0x5A, 0x76, 0x90), RGBColor(0x52, 0x70, 0x8A), BRAND, RGBColor(0x3B, 0x53, 0x6C), BRAND_DEEP)  # 순서가 있는 단계만: 뒤로 갈수록 진하게 (모두 흰 글자가 읽힌다)
 MUTE = RGBColor(0x66, 0x71, 0x7D)        # 설명문, 비교군
 CAPTION = RGBColor(0x8A, 0x94, 0x9E)     # 쪽 번호
 SOURCE = RGBColor(0x66, 0x71, 0x7D)      # 출처 줄
@@ -77,16 +79,17 @@ MARGIN = 0.422                       # 좌 마진. 오른쪽 끝은 12.912
 CONTENT_W = 12.49
 RIGHT = MARGIN + CONTENT_W
 CHAPTER_Y, CHAPTER_W, CHAPTER_H = 0.306, 8.0, 0.3
-HEAD_Y, HEAD_W, HEAD_H = 0.851, 12.262, 0.55
-SUB_Y, SUB_H = 1.472, 0.303
-BODY_Y = 2.20
-BODY_Y_TIGHT = 1.75                  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (대제목 아래 0.35)
-BODY_BOTTOM = 6.05                   # 본문 콘텐츠 최대 y
+HEAD_Y, HEAD_W, HEAD_H = 0.80, 12.262, 0.55
+SUB_Y, SUB_H = 1.38, 0.34
+BODY_Y = 1.98
+BODY_Y_TIGHT = 1.65                  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (대제목 아래 0.30)
+BODY_BOTTOM = 6.05                   # 본문 콘텐츠 최대 y (결론 띠가 있는 장)
+BODY_BOTTOM_FREE = 6.59              # 결론 띠가 없는 장의 본문 최대 y (띠 자리까지 쓴다)
 BODY_H = BODY_BOTTOM - BODY_Y
-BAND_Y, BAND_H = 6.20, 0.50          # 결론(SO WHAT) 띠. 위 카드와 0.15 띄운다. 브랜드 블루 면에 흰 글자 (장의 결론이 가장 먼저 읽히게)
+BAND_Y, BAND_H = 6.20, 0.54          # 결론 띠. 위 카드와 0.15 띄운다. 견주거나 근거를 읽는 장에만 (`wants_band`)
 BAND_GAP = 0.15
 STRIP_Y, STRIP_H = 6.85, 0.3         # 출처 · 쪽 번호
-SOURCE_X, SOURCE_W = 0.535, 11.0
+SOURCE_X, SOURCE_W = 0.422, 11.6
 NUM_X, NUM_W = 12.45, 0.5
 GAP_X, GAP_Y = 0.20, 0.15            # 카드 사이
 CARD_PAD = 0.30                      # 카드 안 좌우 여백
@@ -97,40 +100,35 @@ TABLE_H = BODY_H - 2 * TABLE_PAD     # 표가 쓸 수 있는 높이
 STEP_TRACK_H = 0.55                  # 단계 장: 번호 원과 화살표가 놓이는 윗줄
 STEP_DOT = 0.36
 
-# --- 글자 크기 (pt): 역할별 고정 체계 (베타 AL) ---
-# 사용자 결정 2026-11-26: "폰트 크기가 일관성이 없는게 가장 큼". 전에는 장마다 "칸에 들어가는 가장 큰 글자"를 골라 한 덱에 15종(9~56pt)이 섞였다.
-# 이제 글자는 아래 단계에서만 고른다. 역할마다 기본 크기 하나와 (꼭 필요할 때만) 한 단계 아래 하나뿐이고, 넘치는 내용은 글자를 줄이지 않고 장을 나눈다
-# (쪽 나누기는 기본 크기로 센다). 한 항목이 혼자서도 안 들어갈 때만 `_shrink` 로 줄이고 품질 검사가 알린다.
-T_KPI = 56       # 핵심 수치의 큰 숫자
-T_DISPLAY = 44   # 표지 제목, 마무리 큰 제목
-T_H1 = 26        # 장 대제목, 마무리 강조 글
-T_H2 = 18        # 항목 제목: 번호 카드 머리말, 단계 이름, 카드 제목, 2×2 이름, 중심 이름, 표지 부제·정보 값
-T_BODY = 14      # 본문: 글머리·목록, 단계 설명, 도식 이름, 결론 띠
-T_SMALL = 12     # 보조: 설명, 표, 칩, 축 이름, 부제
-T_CAPTION = 10   # 캡션: 라벨, 단위, 주석, 그래프 글자, 축 끝, 기간
-T_STRIP = 8      # 출처·쪽 번호
-TYPE_SCALE = (T_STRIP, T_CAPTION, T_SMALL, T_BODY, T_H2, T_H1, T_DISPLAY, T_KPI)
+# --- 글자 크기 (pt): 역할마다 하나 (사용자 요청 2026-12-30: "장마다 글자 크기가 다르다") ---
+# 바꿀 때는 이 다섯 줄만 고친다. 모든 장 종류와 모양(`deck_layouts`)은 이 이름만 쓴다. 넘치는 내용은 글자를 줄이지 않고 배치를 바꾸거나 장을 나눈다.
+T_DISPLAY = 40   # 큰 숫자, 표지·간지·마무리 제목
+T_H1 = 26        # 장 대제목, 띠 숫자, 마무리 강조 글
+T_H2 = 18        # 소제목: 카드·단계·위험·항목 이름, 표지 한 줄 요약, 숫자 옆 단위
+T_BODY = 14      # 본문·설명: 글머리·목록·카드 설명·표 칸·결론 띠·부제
+T_SMALL = 12     # 보조: 이름표·단위·출처·쪽 번호·그래프 축과 값
+TYPE_SCALE = (T_SMALL, T_BODY, T_H2, T_H1, T_DISPLAY)
 
 HEAD_PT = T_H1
 HEAD_SIZES = (T_H1,)                 # 대제목은 26 하나 (길면 두 줄, 그래도 넘치면 줄이고 검사가 30자 경고)
-SUB_PT = T_SMALL
-LABEL_PT = T_CAPTION                 # 챕터 라벨, 결론 띠 라벨
+SUB_PT = T_BODY
+LABEL_PT = T_SMALL                 # 챕터 라벨, 결론 띠 라벨
 BAND_PT = T_BODY
-STRIP_PT = T_STRIP
+STRIP_PT = T_SMALL
 CARD_HEAD_PT = T_H2
-LIST_SIZES = (T_BODY, T_SMALL)       # 카드 안 목록
+LIST_SIZES = (T_BODY,)                # 카드 안 목록
 COLUMN_SIZES = LIST_SIZES            # 좌우 비교·도입 전후 (베타 AK 의 "적으면 크게" 를 거뒀다)
-GRID_SIZES = (T_BODY, T_SMALL)       # 번호 카드 안 글
-TABLE_SIZES = (T_SMALL, T_CAPTION)
+GRID_SIZES = (T_BODY,)                # 번호 카드 안 글
+TABLE_SIZES = (T_BODY, T_SMALL)      # 표 칸은 14. 열이 7개 이상인 촘촘한 표만 12
 STEP_NAME_SIZES = (T_H2, T_BODY)
-STEP_DETAIL_SIZES = (T_BODY, T_SMALL)
+STEP_DETAIL_SIZES = (T_BODY, T_BODY)
 COVER_SIZES = (T_DISPLAY, T_H1)
-MIN_FONT_PT = 8                      # 강의·마케팅 모드의 최소 글자
-KPI_SIZES = (T_KPI, T_DISPLAY, T_H1)  # 핵심 수치의 큰 숫자 (길면 한 단계씩)
-NOTE_PT, NOTE_H = T_CAPTION, 0.30    # 그림 아래 덧붙이는 말 한 줄
-BLOCK_SIZES = ((T_BODY, T_SMALL), (T_SMALL, T_CAPTION))  # 도식 안 (이름, 설명) 글자 크기
-DETAIL_SIZES = ((0, T_SMALL), (0, T_CAPTION))            # 도식 안 설명만 쓰는 상자
-AXIS_SIZES = ((T_SMALL, 0), (T_CAPTION, 0))
+MIN_FONT_PT = T_SMALL                # 최소 글자 (본문 장에 8·10pt 를 쓰지 않는다)
+KPI_SIZES = (T_DISPLAY, T_H1)  # 핵심 수치의 큰 숫자 (길면 한 단계씩)
+NOTE_PT, NOTE_H = T_SMALL, 0.30    # 그림 아래 덧붙이는 말 한 줄
+BLOCK_SIZES = ((T_H2, T_BODY), (T_BODY, T_BODY), (T_BODY, T_SMALL))  # 도식 안 (이름, 설명) 글자 크기
+DETAIL_SIZES = ((0, T_BODY), (0, T_SMALL))            # 도식 안 설명만 쓰는 상자
+AXIS_SIZES = ((T_SMALL, 0),)
 
 # --- 넘침 규칙 ---
 MAX_BULLETS_PER_SLIDE = 10
@@ -198,6 +196,35 @@ def _wrap_count(line: str, avail: float) -> int:
     return lines
 
 
+def _wrap_words(text, pt: float, width_in: float) -> str:
+    """제목처럼 큰 글자가 여러 줄이면 낱말 사이에 줄바꿈(\n)을 넣어 준다: 보는 프로그램이 낱말 가운데("초기 비/용")를 끊지 않게.
+    줄 수는 어림(`_est_lines`)과 같고, 줄 길이는 되도록 고르게 나눈다. 한 줄이면 글 그대로, 한 줄보다 긴 낱말이 있으면 손대지 않는다."""
+    text = _clean(text).strip()
+    lines = _est_lines(text, pt, width_in)
+    words = text.split()
+    if lines <= 1 or "\n" in text or len(words) < lines:
+        return text
+    em = [sum(_char_em(ch) for ch in w) for w in words]
+    avail = max(width_in, 0.3) * 72 / pt
+    if max(em) > avail:
+        return text
+
+    def split(limit: float) -> list[str]:
+        out, current, used = [], [], 0.0
+        for word, w in zip(words, em):
+            if current and used + 0.3 + w > limit:
+                out.append(" ".join(current))
+                current, used = [], 0.0
+            used += w + (0.3 if current else 0.0)
+            current.append(word)
+        return out + [" ".join(current)]
+
+    limit = max(max(em), (sum(em) + 0.3 * (len(em) - 1)) / lines)
+    while limit < avail and len(split(limit)) > lines:  # 줄 수를 늘리지 않는 가장 좁은 폭 = 가장 고른 줄
+        limit += 0.5
+    return "\n".join(split(min(limit, avail)))
+
+
 def _est_lines(text, pt: float, width_in: float) -> int:
     """`text` 가 폭 `width_in`(인치) 에 `pt` 크기로 들어갈 때 줄 수를 어림한다. 줄바꿈 문자는 새 줄이다."""
     avail = max(width_in, 0.3) * 72 / pt
@@ -210,7 +237,7 @@ def _line_h(pt: float, ls: float = BODY_LS) -> float:
 
 def _band_height(message: str) -> float:
     """결론 띠의 높이. 한 줄이면 0.40 이고, 글이 길어 줄이 늘면 위로 자란다 (아래 끝 6.60 은 그대로)."""
-    lines = _est_lines("SO WHAT      " + message, BAND_PT, CONTENT_W - 2 * CARD_PAD)
+    lines = _est_lines(message, BAND_PT, CONTENT_W - 2 * CARD_PAD)
     return BAND_H if lines <= 1 else 0.16 + lines * _line_h(BAND_PT, 1.0) + 0.04
 
 
@@ -224,19 +251,59 @@ def _body_top(slide: dict) -> float:
     return BODY_Y_TIGHT
 
 
+def wants_band(slide: dict) -> bool:
+    """결론 띠를 두는 장인가 (사용자 요청 2026-12-30: 꼭 필요한 장에만). 읽는 사람이 둘 이상을 견주거나 숫자를 읽고 결론을 내려야 하는 장만 그렇다:
+    표, 그래프, 좌우 비교, 도입 전후, 2×2 위치, 카드 아래에 보조 그래프가 있는 장. 요약·원인·단계·위험·숫자 장은 제목과 부제가 이미 결론이라 두지 않는다."""
+    if "_band" in slide:  # `settle_message` 가 정한 값: 모양이 기본 모양으로 바뀌어도 그대로
+        return bool(slide["_band"])
+    kind = slide.get("kind")
+    if kind in ("table", "chart"):
+        return True
+    if kind == "two_column":
+        return slide.get("variant") != "risk_cards"
+    if kind == "diagram" and slide.get("diagram_type") in ("before_after", "matrix"):
+        return True
+    if slide.get("variant"):
+        from app import deck_layouts
+
+        return deck_layouts.aux_kind(slide) == "chart"
+    return False
+
+
 def _has_band(slide: dict) -> bool:
-    return slide.get("kind") not in ("cover", "closing") and bool(_clean(slide.get("key_message")).strip())
+    return wants_band(slide) and bool(_clean(slide.get("key_message")).strip())
+
+
+def settle_message(slide: dict) -> tuple[dict, str]:
+    """띠를 두지 않는 장에 적힌 결론 문장(옛 구성안)을 잃지 않게 옮긴다: 제목이 한 줄이고 부제가 비었으며 한 줄에 들어가면 부제로 쓴다.
+    그 밖에는 그리지 않고 문장을 돌려준다 (품질 검사가 그 문장을 알리고, 내부 검토용 노트에 남는다). 제목과 같은 문장이면 뺀다."""
+    message = _clean(slide.get("key_message")).strip()
+    if slide.get("kind") in ("cover", "closing") or wants_band(slide):
+        return slide, ""
+    out = {**slide, "key_message": "", "_band": False}
+    if not message:
+        return out, ""
+    same = _headline_text(message)
+    if same in (_headline_text(_clean(slide.get("title"))), _headline_text(_clean(slide.get("subtitle")))):
+        return out, ""
+    one_line = _est_lines(_headline_text(_clean(slide.get("title"))), HEAD_PT, HEAD_W) <= 1  # 두 줄 제목 아래에는 부제 자리가 없다
+    if one_line and not _clean(slide.get("subtitle")).strip() and _est_lines(same, SUB_PT, HEAD_W) <= 1:
+        return {**out, "subtitle": same, "_message_subtitle": True}, ""
+    return {**out, "_unused_message": message}, message
 
 
 def _message_shift(slide: dict) -> float:
-    """핵심 메시지(결론 띠)가 여러 줄일 때 본문이 줄어드는 만큼(인치). 띠가 위로 자라므로 본문 아래 끝이 그만큼 올라간다."""
-    if not _has_band(slide):
+    """본문 아래 끝이 `BODY_BOTTOM` 에서 올라가는 만큼(인치). 결론 띠가 여러 줄이면 띠가 위로 자란 만큼이고, 띠가 없는 장은 띠 자리까지 쓰므로 음수다."""
+    if slide.get("kind") in ("cover", "closing"):
         return 0.0
+    if not _has_band(slide):
+        return BODY_BOTTOM - BODY_BOTTOM_FREE
     return _band_height(_clean(slide.get("key_message")).strip()) - BAND_H
 
 
 def _table_font(columns: list, rows: list) -> int:
-    return 9 if len(columns) > 6 else 12 if len(columns) <= 4 and len(rows) <= 6 else 11
+    """표 칸의 글자 크기: 14, 열이 7개 이상이면 12."""
+    return TABLE_SIZES[1] if len(columns) > 6 else TABLE_SIZES[0]
 
 
 def _col_weights(columns: list, rows: list) -> list[float]:
@@ -272,7 +339,7 @@ def _table_row_heights(columns: list, rows: list, pt: float, weights=None) -> li
 
 
 def _fit_table_font(columns: list, rows: list, avail: float = TABLE_H, weights=None) -> tuple[int, list[float]]:
-    """처음 글자 크기에서 표가 카드를 넘으면 12 → 11 → 10 → 9 로 내린다."""
+    """표 칸의 글자 크기와 행 높이. 14 로 넘치면 12 로 내린다 (쪽 나누기가 14 로 세므로 한 행이 아주 길 때만)."""
     start = _table_font(columns, rows)
     sizes = [s for s in TABLE_SIZES if s <= start] or [TABLE_SIZES[-1]]
     for pt in sizes:
@@ -283,8 +350,8 @@ def _fit_table_font(columns: list, rows: list, avail: float = TABLE_H, weights=N
 
 
 def _table_chunks(columns: list, rows: list, first_shift: float = 0.0) -> list[list]:
-    """표 행을 장별로 나눈다. 장당 MAX_TABLE_ROWS 행 이하이고, 가장 작은 글자(9pt)로도 카드 안에 들어가게 한다."""
-    small = TABLE_SIZES[0]  # 베타 AL: 기본 크기로 센다 (넘치면 글자를 줄이지 않고 쪽을 나눈다)
+    """표 행을 장별로 나눈다. 장당 MAX_TABLE_ROWS 행 이하이고, 기본 글자로 카드 안에 들어가게 한다."""
+    small = _table_font(columns, rows)  # 기본 크기로 센다 (넘치면 글자를 줄이지 않고 쪽을 나눈다)
     weights = _col_weights(columns, rows)
     chunks, current, used = [], [], 0.0
     budget = TABLE_H - first_shift  # 첫 장만 결론 띠가 여러 줄이면 그만큼 좁다
@@ -368,7 +435,7 @@ def _steps_fit(steps: list, height: float) -> tuple[int, int, bool]:
     names = [_clean(s.get("name")) for s in steps]
     details = [_clean(s.get("detail")) for s in steps]
     for name_pt, detail_pt in zip(STEP_NAME_SIZES, STEP_DETAIL_SIZES):
-        if n > 5 and name_pt > 14:
+        if n > 5 and name_pt > T_BODY:
             continue
         need = max(_est_lines(a, name_pt, text_w) * _line_h(name_pt, 1.0) + 0.12 + (_est_lines(b, detail_pt, text_w) * _line_h(detail_pt) if b else 0)
                    for a, b in zip(names, details))
@@ -462,7 +529,7 @@ def paginate(slide: dict) -> list[dict]:
     """넘치는 장을 여러 장으로 나눈다. 빈 목록은 돌려주지 않는다.
 
     나뉜 장은 제목에 `(2)`, `(3)` … 이 붙고, key_message / sources / needs_check 는 첫 장에만 남는다.
-    개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05)에 들어가는 만큼만 한 장에 담는다.
+    개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05, 결론 띠가 없는 장은 6.59)에 들어가는 만큼만 한 장에 담는다.
     """
     kind = slide.get("kind")
     if slide.get("variant") and kind != "closing":  # 모양 (제안서 스킬 3): 한도 안이면 한 장 그대로, 넘으면 기본 모양으로 나눈다
@@ -470,15 +537,19 @@ def paginate(slide: dict) -> list[dict]:
 
         if deck_layouts.fits(slide):
             return [slide]
-        slide = {**slide, "variant": ""}
+        aux = deck_layouts.aux_slide(slide)
+        if aux is not None:  # 카드와 보조 그래프·숫자 띠가 한 장에 안 들어가면 보조 내용을 바로 뒤의 한 장으로 뺀다
+            return [*paginate(deck_layouts.without_aux(slide)), *paginate(aux)]
+        slide = {**deck_layouts.fold_extras(slide), "variant": ""}
     shift = _message_shift(slide)
+    first_shift = shift - _message_shift({**slide, "key_message": ""})  # 목록: 이어지는 장(띠 없음)보다 첫 장이 낮은 만큼
     if kind == "table":
         weights = _col_weights(_list(slide, "columns"), _list(slide, "rows"))
         parts = [{"rows": c, "_col_weights": weights} for c in _table_chunks(_list(slide, "columns"), _list(slide, "rows"), shift)]
     elif kind == "two_column":
         width, height = _column_area({**slide, "key_message": ""})
-        left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, shift)
-        right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, shift)
+        left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, first_shift)
+        right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, first_shift)
         count = max(len(left), len(right))
         parts = [{"left": left[i] if i < len(left) else [], "right": right[i] if i < len(right) else []} for i in range(count)]
     elif kind == "steps":
@@ -487,7 +558,7 @@ def paginate(slide: dict) -> list[dict]:
         parts = [{"steps": c} for c in (_step_chunks(dicts, shift) if dicts else _chunks(steps, MAX_STEPS))]
     elif kind in ("bullets", "closing"):
         width, height = _list_area({**slide, "key_message": ""} if kind == "bullets" else slide)
-        parts = [{"bullets": c} for c in _height_chunks(_list(slide, "bullets"), MAX_BULLETS_PER_SLIDE, width, height, shift)]
+        parts = [{"bullets": c} for c in _height_chunks(_list(slide, "bullets"), MAX_BULLETS_PER_SLIDE, width, height, first_shift if kind == "bullets" else 0.0)]
     elif kind == "kpi":
         parts = [{"kpis": c} for c in _chunks([i for i in _list(slide, "kpis") if isinstance(i, dict)], MAX_KPIS)]
     elif kind == "chart":
@@ -500,7 +571,7 @@ def paginate(slide: dict) -> list[dict]:
                  for i in range(0, len(categories), size)]
     elif kind == "diagram" and slide.get("diagram_type") == "before_after":
         width, height = _ba_area({**slide, "key_message": "", "note": ""})
-        first = shift + _note_shift(slide)
+        first = first_shift + _note_shift(slide)
         left = _height_chunks(_list(slide, "left"), MAX_COLUMN_ITEMS, width, height, first)
         right = _height_chunks(_list(slide, "right"), MAX_COLUMN_ITEMS, width, height, first)
         parts = [{"left": left[i] if i < len(left) else [], "right": right[i] if i < len(right) else []} for i in range(max(len(left), len(right)))]
@@ -516,6 +587,9 @@ def paginate(slide: dict) -> list[dict]:
         if i:
             page["title"] = f"{slide.get('title') or ''} ({i + 1})".strip()
             page["key_message"] = ""
+            page.pop("_unused_message", None)
+            if page.pop("_message_subtitle", None):  # 부제로 옮긴 결론 문장도 첫 장에만
+                page["subtitle"] = ""
             if "note" in page:
                 page["note"] = ""
             page["sources"] = []
@@ -562,7 +636,10 @@ def _style_run(run, size: float, *, bold=False, color=INK, spacing: float = 0):
 
 
 def _write(paragraph, text, size, *, bold=False, color=INK, spacing: float = 0):
-    """문단에 글자를 쓴다. 줄바꿈은 같은 문단 안의 줄 바꿈이 된다."""
+    """문단에 글자를 쓴다. 줄바꿈은 같은 문단 안의 줄 바꿈이 된다. 한글도 낱말(어절) 단위로만 줄을 바꾼다."""
+    ppr = paragraph._p.get_or_add_pPr()
+    ppr.set("eaLnBrk", "0")      # 한글 낱말 가운데에서 끊지 않는다
+    ppr.set("latinLnBrk", "0")
     for i, line in enumerate(_clean(text).split("\n")):
         if i:
             paragraph.add_line_break()
@@ -709,7 +786,7 @@ def _est_width(text: str, pt: float) -> float:
 
 
 def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
-    """헤더 3요소: 챕터 라벨(`NN · 제안서 제목`, 섹션이 있으면 섹션 이름표) + 대제목(26pt) + 부제(12pt, 있을 때만). 자리는 장마다 같다."""
+    """헤더 3요소: 챕터 라벨(`NN · 제안서 제목`, 섹션이 있으면 섹션 이름표) + 대제목(26pt) + 부제(14pt, 있을 때만). 자리는 장마다 같다."""
     if data.get("_section_label"):
         _section_tag(slide, data["_section_label"])
     else:
@@ -724,10 +801,10 @@ def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
         size = next((pt for pt in HEAD_SIZES if _est_lines(title, pt, HEAD_W) <= max_lines), HEAD_SIZES[-1])
         lines = _est_lines(title, size, HEAD_W)
         height = HEAD_H if lines <= 1 else lines * _line_h(size, HEAD_LS) + 0.06
-        limit = (SUB_Y - 0.03 if subtitle else BODY_Y - 0.25) - HEAD_Y
+        limit = (SUB_Y - 0.03 if subtitle else BODY_Y - 0.15) - HEAD_Y
         box = _textbox(slide, MARGIN, HEAD_Y, HEAD_W, min(height, limit), name="대제목")
-        _write(box.text_frame.paragraphs[0], title, size, bold=True, color=INK)
-        if height > limit:
+        _write(box.text_frame.paragraphs[0], _wrap_words(title, size, HEAD_W), size, bold=True, color=INK)
+        if height > limit + 0.005:
             _shrink(box.text_frame, limit / height)
     if subtitle:
         box = _textbox(slide, MARGIN, SUB_Y, HEAD_W, SUB_H, name="부제")
@@ -736,7 +813,7 @@ def _header(slide, data: dict, number: int, deck_title: str = "") -> None:
             _shrink(box.text_frame, 1 / _est_lines(subtitle, SUB_PT, HEAD_W))
 
 
-def _so_what(slide, message: str) -> float:
+def _conclusion_band(slide, message: str) -> float:
     """결론 띠: 풀폭, 브랜드 블루 면에 흰 글자(14pt Bold 페이스), 가로·세로 가운데. 장에서 가장 먼저 읽혀야 할 문장이라 본문보다 약해 보이지 않게 한다.
     띠의 위 끝 y 를 돌려준다."""
     height = _band_height(message)
@@ -745,8 +822,6 @@ def _so_what(slide, message: str) -> float:
     tf = _frame(band.text_frame, pad_x=CARD_PAD, pad_y=0.0)
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
-    _write(p, "SO WHAT", LABEL_PT, bold=True, color=WHITE, spacing=2)
-    _write(p, "     ", BAND_PT, color=WHITE)
     _write(p, message, BAND_PT, bold=True, color=WHITE)
     return y
 
@@ -754,8 +829,8 @@ def _so_what(slide, message: str) -> float:
 def _body_bottom(slide, data: dict) -> float:
     """결론 띠를 그리고(핵심 메시지가 있을 때) 본문이 쓸 수 있는 아래 끝 y 를 돌려준다."""
     if not _has_band(data):
-        return BODY_BOTTOM
-    return min(BODY_BOTTOM, _so_what(slide, _clean(data.get("key_message")).strip()) - BAND_GAP)
+        return BODY_BOTTOM if data.get("kind") == "closing" else BODY_BOTTOM_FREE
+    return min(BODY_BOTTOM, _conclusion_band(slide, _clean(data.get("key_message")).strip()) - BAND_GAP)
 
 
 def _page_number(slide, number: int):
@@ -880,11 +955,11 @@ def load_background(path, what: str = "배경 그림") -> bytes | None:
 
 # --- 표지 (제안서 스킬 2): 왼쪽 흰 면(회사·제안 글) + 오른쪽 주제 그림 면 + 아래 빨간 띠 ---
 COVER_X, COVER_W = 0.8, 6.2          # 왼쪽 글 칸 (그림 왼쪽의 짙은 그라데이션 위)
+COVER_TITLE_W = 9.0                  # 제목·한 줄 요약의 폭 (40pt 로 두 줄에 30자 안팎)
 COVER_LOGO_Y, COVER_LOGO_H = 0.64, 0.52
-COVER_LINE_Y = 2.12                  # 고객 줄
-COVER_TITLE_Y, COVER_TITLE_H = 2.5, 1.5
+COVER_TITLE_BOTTOM, COVER_TITLE_H = 3.95, 2.1  # 제목은 아래 끝을 맞추고 줄 수만큼 위로 자란다. 고객 줄은 제목 바로 위
 COVER_SUM_Y, COVER_SUM_H = 4.1, 0.7
-COVER_FACT_Y, COVER_FACT_W = 5.0, 1.95
+COVER_FACT_Y, COVER_FACT_W = 5.0, 2.2
 COVER_FOOT_Y = 6.55
 COVER_FACTS_MAX = 3
 
@@ -917,15 +992,40 @@ def cover_facts(data: dict) -> list[tuple[str, str]]:
     return out[:COVER_FACTS_MAX]
 
 
-def _fit_box(slide, x, y, w, h, text, sizes, *, name, bold=False, color=INK, ls=1.0):
-    """글 상자 하나: `sizes` 중 칸에 들어가는 가장 큰 글자, 그래도 넘치면 비율로 줄인다."""
-    size = next((pt for pt in sizes if _est_lines(text, pt, w) * _line_h(pt, ls) <= h), sizes[-1])
+TOP_TEXT = {"카드 설명", "요약 글", "요약 항목", "로드맵 설명", "로드맵 할 일", "배지 설명", "위험 대응", "링 칸 설명", "목록", "핵심 수치"}  # 이름 바로 아래에 위쪽 정렬로 붙이는 글상자 (그 밖은 모두 세로 가운데)
+
+
+def _text_h(text, pt: float, w: float, ls: float = 1.0) -> float:
+    """글 한 덩어리의 높이 어림(인치). 빈 글은 0."""
+    return _est_lines(text, pt, w) * _line_h(pt, ls) if _clean(text).strip() else 0.0
+
+
+def _fit_box(slide, x, y, w, h, text, sizes, *, name, bold=False, color=INK, ls=1.0, wrap=False, align=None):
+    """글 상자 하나: `sizes` 중 칸에 들어가는 가장 큰 글자, 그래도 넘치면 비율로 줄인다. `TOP_TEXT` 이름은 위쪽 정렬이다.
+    `wrap` 이면 낱말 사이에 줄바꿈을 넣는다 (제목)."""
+    size = next((pt for pt in sizes if _est_lines(text, pt, w) * _line_h(pt, ls) <= h + 0.005), sizes[-1])
     box = _textbox(slide, x, y, w, h, name=name)
-    _write(box.text_frame.paragraphs[0], text, size, bold=bold, color=color)
+    p = box.text_frame.paragraphs[0]
+    if name in TOP_TEXT:
+        box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+    if ls != 1.0:
+        p.line_spacing = ls
+    if align is not None:
+        p.alignment = align
+    _write(p, _wrap_words(text, size, w) if wrap else text, size, bold=bold, color=color)
     need = _est_lines(text, size, w) * _line_h(size, ls)
-    if need > h:
+    if need > h + 0.005:
         _shrink(box.text_frame, h / need)
     return box
+
+
+def _shade(slide, x, y, w, h):
+    """그림 위 글자 자리의 그늘: 왼쪽이 짙고 오른쪽으로 사라지는 면. 밝은 그림(막대, 점) 위에서도 두 줄 제목이 읽히게 한다."""
+    shape = _rect(slide, x, y, w, h, COVER_BG, name="표지 그늘")
+    solid = shape._element.spPr.find(f"{{{_A}}}solidFill")
+    stops = "".join(f'<a:gs pos="{pos}"><a:srgbClr val="{COVER_BG}"><a:alpha val="{alpha}"/></a:srgbClr></a:gs>' for pos, alpha in ((0, 70000), (65000, 62000), (100000, 0)))
+    solid.addprevious(parse_xml(f'<a:gradFill xmlns:a="{_A}" rotWithShape="1"><a:gsLst>{stops}</a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill>'))
+    shape._element.spPr.remove(solid)
 
 
 def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_line: str = "", logo: bytes | None = None,
@@ -941,6 +1041,7 @@ def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_
         pic = slide.shapes.add_picture(str(path), 0, 0, Inches(SLIDE_W), Inches(SLIDE_H))
         pic.name = "표지 그림"
         drawn = True
+        _shade(slide, 0, 0, COVER_X + COVER_TITLE_W + 1.2, SLIDE_H)
     else:
         _rect(slide, 0, 0, SLIDE_W, SLIDE_H, COVER_BG, name="표지 그림 면")
     if logo:
@@ -951,20 +1052,24 @@ def _draw_cover(slide, data: dict, customer_name: str, today: date, *, customer_
         pic.name = "로고"
     name = _clean(customer_name).strip()
     line = _clean(customer_line).strip() or (f"{name} 귀중" if name else "")
+    title = _headline_text(data.get("title"))
+    title_pt = next((pt for pt in COVER_SIZES if _text_h(title, pt, COVER_TITLE_W) <= COVER_TITLE_H), COVER_SIZES[-1])
+    title_h = min(COVER_TITLE_H, max(_text_h(title, title_pt, COVER_TITLE_W), _line_h(title_pt, 1.0)))
+    title_y = COVER_TITLE_BOTTOM - title_h
     if line:
-        _rect(slide, COVER_X, COVER_LINE_Y + 0.14, 0.27, 0.03, ACCENT, name="강조 막대")
-        _fit_box(slide, COVER_X + 0.4, COVER_LINE_Y, COVER_W - 0.4, 0.3, line, (T_SMALL, T_CAPTION), name="고객 줄", bold=True, color=ACCENT)
-    _fit_box(slide, COVER_X, COVER_TITLE_Y, COVER_W, COVER_TITLE_H, _headline_text(data.get("title")), COVER_SIZES, name="표지 제목", bold=True, color=WHITE)
+        _rect(slide, COVER_X, title_y - 0.36, 0.27, 0.03, ACCENT, name="강조 막대")
+        _fit_box(slide, COVER_X + 0.4, title_y - 0.5, COVER_W - 0.4, 0.3, line, (T_SMALL,), name="고객 줄", bold=True, color=ACCENT)
+    _fit_box(slide, COVER_X, title_y, COVER_TITLE_W, title_h, title, (title_pt,), name="표지 제목", bold=True, color=WHITE, wrap=True)
     summary = _clean(data.get("subtitle")).strip()
     if summary and not _old_subtitle(summary, name):  # 옛 구성안의 "고객명 · 날짜" 부제는 그리지 않는다 (고객 줄과 겹친다)
-        _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_W, COVER_SUM_H, summary, (T_H2, T_BODY, T_SMALL), name="표지 요약", color=COVER_SUB, ls=1.15)
+        _fit_box(slide, COVER_X, COVER_SUM_Y, COVER_TITLE_W, COVER_SUM_H, summary, (T_H2, T_BODY), name="표지 요약", color=COVER_SUB, ls=1.15, wrap=True)
     for k, (value, label) in enumerate(cover_facts(data)):
         x = COVER_X + k * COVER_FACT_W
         if k:
             _line(slide, x - 0.22, COVER_FACT_Y + 0.05, x - 0.22, COVER_FACT_Y + 0.8, COVER_RULE, 0.75, name="구분선")
         _fit_box(slide, x, COVER_FACT_Y, COVER_FACT_W - 0.35, 0.5, value, (T_H1, T_H2), name="세 마디 값", bold=True, color=WHITE)
         if label:
-            _fit_box(slide, x, COVER_FACT_Y + 0.52, COVER_FACT_W - 0.35, 0.28, label, (T_CAPTION,), name="세 마디 이름", color=COVER_LABEL)
+            _fit_box(slide, x, COVER_FACT_Y + 0.52, COVER_FACT_W - 0.35, 0.28, label, (T_SMALL,), name="세 마디 이름", color=COVER_LABEL)
     who = " ".join(v for v in (_clean(company).strip(), _clean(team).strip()) if v)
     cells = [("날짜", "제안일", f"{today.year}. {today.month}. {today.day}.", 2.4)] + ([("제안 부서", "제안", who, COVER_W - 2.4)] if who else [])
     x = COVER_X
@@ -1029,8 +1134,8 @@ def _grid_plan(items: list, height: float):
 
 
 def _grid_head_pt(pt: float) -> int:
-    """번호 카드의 머리말 크기: 본문이 기본(14)이면 18, 한 단계 작으면(12) 14 (글자 체계 안에서 한 단계 위)."""
-    return T_H2 if pt >= T_BODY else T_BODY
+    """번호 카드의 머리말 크기: 소제목 18."""
+    return T_H2
 
 
 def _grid_need(item, num_pt: float, pt: float, text_w: float) -> float:
@@ -1109,7 +1214,7 @@ def _draw_closing(slide, data: dict, number: int, deck_title: str):
         title = _headline_text(data.get("title"))
         size = next((pt for pt in (T_DISPLAY, T_H1) if _est_lines(title, pt, 11.4) * _line_h(pt, 1.0) <= 2.4), T_H1)
         box = _textbox(slide, 0.95, 3.2, 11.4, max(0.9, _est_lines(title, size, 11.4) * _line_h(size, 1.0) + 0.1), name="대제목")
-        _write(box.text_frame.paragraphs[0], title, size, bold=True, color=INK)
+        _write(box.text_frame.paragraphs[0], _wrap_words(title, size, 11.4), size, bold=True, color=INK)
         return
     _header(slide, data, number, deck_title)
     body_y = _body_top(data)
@@ -1131,13 +1236,89 @@ def _draw_closing(slide, data: dict, number: int, deck_title: str):
         _draw_list_body(slide, items, body_y, BODY_BOTTOM, numbered=False, x=x, w=w)
 
 
+FILL_MIN = 0.68      # 좌우 카드가 본문 높이의 이 비율도 못 채우면 위아래 줄 배치로 바꾼다 (`_draw_stacked`)
+LIST_CARD_MIN = 0.6  # 좌우 카드의 최소 높이 (본문 높이의 비율): 글이 아주 적을 때만 이만큼은 둔다
+
+
+def _pair_height(sides: dict, width: float, height: float) -> float:
+    """좌우 목록 카드의 높이: 글 높이(항목 사이를 벌린 것)에 맞추고 본문 끝까지 늘리지 않는다."""
+    pt = LIST_SIZES[0]
+    need = max((_list_need(items, pt, width)[0] + max(len(items) - 1, 0) * pt * 1.2 / 72 for items in sides.values() if items), default=0.0)
+    return min(height, max(height * LIST_CARD_MIN, _COLUMN_HEAD_H + need + CARD_PAD_V + 0.1))
+
+
+def _paired_rows(data: dict) -> list[tuple[str, str, str]] | None:
+    """좌우 목록이 줄마다 짝이면 [(머리말, 왼쪽 설명, 오른쪽 설명)]: 줄 수가 같고(2~5) 머리말이 차례대로 같다. 아니면 None."""
+    left, right = [_split_head(x) for x in _list(data, "left")], [_split_head(x) for x in _list(data, "right")]
+    if len(left) != len(right) or not 2 <= len(left) <= 5 or not all(a[0] and a[0] == b[0] for a, b in zip(left, right)):
+        return None
+    return [(a[0], a[1], b[1]) for a, b in zip(left, right)]
+
+
+def _draw_paired_rows(slide, data: dict, rows: list[tuple[str, str, str]], top: float, bottom: float, heads: tuple[str, str]) -> bool:
+    """짝이 맞는 좌우 비교·도입 전후: 줄마다 항목 이름 → 왼쪽 → 화살표 → 오른쪽을 나란히 놓는다. 글이 들어가지 않으면 그리지 않고 False."""
+    name_w, arrow_w, gap, head_h = 2.3, 0.55, 0.14, 0.42
+    side_w = (CONTENT_W - name_w - 0.15 - arrow_w) / 2
+    n = len(rows)
+    room = (bottom - top - head_h - gap * n) / n
+    need = max(max(_text_h(a, T_H2, name_w - 0.5), _text_h(b, T_BODY, side_w - 0.5), _text_h(c, T_BODY, side_w - 0.5)) for a, b, c in rows) + 0.24
+    if need > room:
+        return False
+    row_h = min(room, max(need, 0.8))
+    left_x = MARGIN + name_w + 0.15
+    right_x = left_x + side_w + arrow_w
+    for x, head, fill in ((left_x, heads[0], MUTE), (right_x, heads[1], BRAND)):
+        pill = _card(slide, x, top, side_w, head_h, fill=fill, radius=0.21, shadow=False, name="머리 표시")
+        _shape_text(pill, head, (T_BODY,), pad=0.12)
+    for i, (name, a, b) in enumerate(rows):
+        y = top + head_h + gap + i * (row_h + gap)
+        _card(slide, MARGIN, y, name_w, row_h, radius=RADIUS_SMALL, name="짝 이름 칸")
+        _fit_box(slide, MARGIN + 0.25, y + 0.08, name_w - 0.4, row_h - 0.16, name, (T_H2, T_BODY), name="짝 이름", bold=True)
+        _card(slide, left_x, y, side_w, row_h, fill=SURFACE2, radius=RADIUS_SMALL, shadow=False, name="짝 칸")
+        _fit_box(slide, left_x + 0.25, y + 0.08, side_w - 0.5, row_h - 0.16, a, (T_BODY,), name="짝 글", color=TEXT)
+        _rect(slide, left_x + side_w + 0.13, y + row_h / 2 - 0.14, arrow_w - 0.26, 0.28, BRAND, shape=MSO_SHAPE.RIGHT_ARROW, name="전후 화살표")
+        _card(slide, right_x, y, side_w, row_h, fill=BRAND_PALE, radius=RADIUS_SMALL, shadow=False, name="짝 칸")
+        _fit_box(slide, right_x + 0.25, y + 0.08, side_w - 0.5, row_h - 0.16, b, (T_BODY,), name="짝 글", bold=True)
+    return True
+
+
+def _draw_stacked(slide, sides: dict, heads: tuple[str, str], top: float, bottom: float) -> bool:
+    """글이 적은 좌우 비교: 카드 둘을 위아래로 놓고 이름 칸 → 내용 칸으로 폭을 채운다. 글이 많으면 그리지 않고 False."""
+    pt, name_w, gap = LIST_SIZES[0], 3.5, 0.15
+    room = (bottom - top - gap) / 2
+    x = MARGIN + name_w + 0.35
+    text_w = RIGHT - x - 2 * CARD_PAD
+    needs = [_list_need(items, pt, text_w)[0] + max(len(items) - 1, 0) * pt * 0.6 / 72 + 2 * CARD_PAD_V for items in sides.values()]
+    if not all(sides.values()) or not all(heads) or max(needs) > room:
+        return False
+    height = min(room, max(1.0, *needs))
+    for i, items in enumerate(sides.values()):
+        y = top + i * (height + gap)
+        _card(slide, MARGIN, y, name_w, height, fill=BRAND if i else MUTE, radius=RADIUS_SMALL, shadow=False, name="줄 이름 칸")
+        _fit_box(slide, MARGIN + 0.3, y + 0.15, name_w - 0.6, height - 0.3, heads[i], (T_H2, T_BODY), name="카드 제목", bold=True, color=WHITE)
+        _rect(slide, MARGIN + name_w + 0.09, y + height / 2 - 0.12, 0.17, 0.24, BRAND_T3, shape=MSO_SHAPE.CHEVRON, name="흐름 화살표")
+        _card(slide, x, y, RIGHT - x, height, radius=RADIUS_SMALL, name="줄 설명 칸")
+        need = needs[i] - 2 * CARD_PAD_V
+        box = _textbox(slide, x + CARD_PAD, y + (height - need) / 2, text_w, need, name="목록")
+        box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
+        _fill_list(box.text_frame, items, pt, pt * 0.6)
+    return True
+
+
 def _draw_two_column(slide, data: dict, number: int, deck_title: str):
-    """좌우 비교: 같은 폭 카드 둘. 제목 앞 작은 네모로 가른다 (왼쪽은 비교군 회색, 오른쪽은 브랜드 블루). 두 카드는 높이와 글자 크기를 같이 쓴다."""
+    """좌우 비교: 같은 폭 카드 둘. 제목 앞 작은 네모로 가른다 (왼쪽은 비교군 회색, 오른쪽은 브랜드 블루). 두 카드는 높이와 글자 크기를 같이 쓴다.
+    줄마다 머리말이 같은 짝이면 카드 둘 대신 줄마다 나란히 견준다 (`_draw_paired_rows`)."""
     _header(slide, data, number, deck_title)
     body_y = _body_top(data)
     bottom = _body_bottom(slide, data)
-    height = bottom - body_y
+    titles = tuple(_clean(data.get(k)).strip() for k in ("left_title", "right_title"))
+    rows = _paired_rows(data) if all(titles) else None
+    if rows and _draw_paired_rows(slide, data, rows, body_y, bottom, titles):
+        return
     sides = {side: _list(data, side) for side in ("left", "right")}
+    height = _pair_height(sides, _COLUMN_W - 2 * CARD_PAD, bottom - body_y)
+    if height < (bottom - body_y) * FILL_MIN and _draw_stacked(slide, sides, titles, body_y, bottom):
+        return
     text_w = _COLUMN_W - 2 * CARD_PAD
     inner_h = height - _COLUMN_HEAD_H - CARD_PAD_V
     fits = {side: _list_fit(items, text_w, inner_h, COLUMN_SIZES) for side, items in sides.items() if items}
@@ -1159,6 +1340,7 @@ def _draw_two_column(slide, data: dict, number: int, deck_title: str):
             _line(slide, x + CARD_PAD, body_y + 0.62, x + _COLUMN_W - CARD_PAD, body_y + 0.62)
         if items:
             box = _textbox(slide, x + CARD_PAD, body_y + _COLUMN_HEAD_H, text_w, inner_h, name="목록")
+            box.text_frame.vertical_anchor = MSO_ANCHOR.TOP  # 제목 줄 바로 아래에 붙인다
             _fill_list(box.text_frame, items, size, gap)
             if not fits[side][2]:
                 _shrink(box.text_frame, inner_h / _list_need(items, size, text_w)[1])
@@ -1342,9 +1524,14 @@ def _text_em(text: str) -> float:
     return sum(_char_em(ch) for ch in text)
 
 
+def value_em(text: str) -> float:
+    """큰 숫자의 폭 어림(em): 숫자는 글자 어림(0.62)보다 좁고 쉼표·마침표는 더 좁다."""
+    return sum(0.3 if ch in ",. " else 0.58 if ch.isdigit() else _char_em(ch) for ch in text)
+
+
 def _kpi_unit_pt(size: float) -> int:
-    """큰 숫자 옆 단위: 56·44 면 18, 26 이면 14 (글자 체계 안)."""
-    return T_H2 if size >= T_DISPLAY else T_BODY
+    """큰 숫자 옆 단위: 18."""
+    return T_H2
 
 
 def _draw_kpi(slide, data: dict, number: int, deck_title: str):
@@ -1361,42 +1548,47 @@ def _draw_kpi(slide, data: dict, number: int, deck_title: str):
     text_w = card_w - 2 * CARD_PAD
     top_pad = 0.55
     inner_h = card_h - top_pad - CARD_PAD_V
+
+    def need(item, size, label_pt, note_pt) -> float:
+        unit_pt = _kpi_unit_pt(size)
+        lines = max(1, math.ceil((_text_em(item["value"]) * size + (_text_em(item["unit"]) * unit_pt + 4 if item["unit"] else 0)) / 72 / text_w))
+        total = lines * _line_h(size, 1.0)
+        if item["label"]:
+            total += 0.12 + _est_lines(item["label"], label_pt, text_w) * _line_h(label_pt, 1.0)
+        if item["note"]:
+            total += 0.07 + _est_lines(item["note"], note_pt, text_w) * _line_h(note_pt)
+        return total
+
+    def one_line(item, size) -> bool:
+        return (_text_em(item["value"]) * size + _text_em(item["unit"]) * _kpi_unit_pt(size)) / 72 <= text_w
+
+    # 카드마다 따로 고르지 않는다: 숫자 크기와 시작 높이가 한 장 안에서 같아야 나란히 읽힌다
+    options = [(size, T_H2, T_BODY) for size in KPI_SIZES]
+    fit = [o for o in options if all(need(it, *o) <= inner_h for it in items)]
+    size, label_pt, note_pt = next((o for o in fit if all(one_line(it, o[0]) for it in items)), None) or (fit[0] if fit else options[-1])
+    block_h = min(inner_h, max(need(it, size, label_pt, note_pt) for it in items) + 0.05)
     for i, item in enumerate(items):
         x = MARGIN + i * (card_w + GAP_X)
         _card(slide, x, body_y, card_w, card_h, radius=RADIUS if n <= 3 else RADIUS_SMALL)
         _rect(slide, x + CARD_PAD, body_y + 0.32, 0.46, 0.055, ACCENT, name="강조 막대")
-        value, unit, label, note = item["value"], item["unit"], item["label"], item["note"]
-
-        def need(size, label_pt, note_pt):
-            unit_pt = _kpi_unit_pt(size)
-            lines = max(1, math.ceil((_text_em(value) * size + (_text_em(unit) * unit_pt + 4 if unit else 0)) / 72 / text_w))
-            total = lines * _line_h(size, 1.0)
-            if label:
-                total += 0.12 + _est_lines(label, label_pt, text_w) * _line_h(label_pt, 1.0)
-            if note:
-                total += 0.07 + _est_lines(note, note_pt, text_w) * _line_h(note_pt)
-            return total
-
-        options = [(size, T_BODY, T_SMALL) for size in KPI_SIZES] + [(KPI_SIZES[-1], T_SMALL, T_CAPTION)]
-        size, label_pt, note_pt = next((o for o in options if need(*o) <= inner_h and (_text_em(value) * o[0] + _text_em(unit) * _kpi_unit_pt(o[0])) / 72 <= text_w), None) \
-            or next((o for o in options if need(*o) <= inner_h), options[-1])
-        box = _textbox(slide, x + CARD_PAD, body_y + top_pad, text_w, inner_h, name="핵심 수치")
+        box = _textbox(slide, x + CARD_PAD, body_y + top_pad + (inner_h - block_h) / 2, text_w, block_h, name="핵심 수치")
         tf = box.text_frame
+        tf.vertical_anchor = MSO_ANCHOR.TOP
         p = tf.paragraphs[0]
-        _write(p, value, size, bold=True, color=BRAND_DEEP, spacing=-1 if size >= 40 else 0)
-        if unit:
-            _write(p, " " + unit, _kpi_unit_pt(size), bold=True, color=TEXT)
-        if label:
+        _write(p, item["value"], size, bold=True, color=BRAND_DEEP, spacing=-1 if size >= 40 else 0)
+        if item["unit"]:
+            _write(p, " " + item["unit"], _kpi_unit_pt(size), bold=True, color=TEXT)
+        if item["label"]:
             p = tf.add_paragraph()
             p.space_before = Pt(8)
-            _write(p, label, label_pt, bold=True, color=INK)
-        if note:
+            _write(p, item["label"], label_pt, bold=True, color=INK)
+        if item["note"]:
             p = tf.add_paragraph()
             p.space_before = Pt(5)
             p.line_spacing = BODY_LS
-            _write(p, note, note_pt, color=MUTE)
-        if need(size, label_pt, note_pt) > inner_h:
-            _shrink(tf, inner_h / need(size, label_pt, note_pt))
+            _write(p, item["note"], note_pt, color=MUTE)
+        if need(item, size, label_pt, note_pt) > inner_h:
+            _shrink(tf, inner_h / need(item, size, label_pt, note_pt))
 
 
 def _number_text(value) -> str:
@@ -1414,16 +1606,16 @@ def _number_format(series: list, unit: str = "") -> str:
     return "#,##0" if whole else "#,##0.0#"
 
 
-UNIT_CAPTION_H = 0.28
+UNIT_SMALL_H = 0.28
 
 
 def _unit_caption(slide, x: float, y: float, w: float, unit: str) -> float:
     """그래프 카드 왼쪽 위의 "단위: …" 한 줄. 쓴 높이를 돌려준다 (단위가 없으면 0)."""
     if not unit:
         return 0.0
-    box = _textbox(slide, x, y, w, UNIT_CAPTION_H, name="단위")
-    _write(box.text_frame.paragraphs[0], f"단위: {unit}", T_CAPTION, color=MUTE)
-    return UNIT_CAPTION_H
+    box = _textbox(slide, x, y, w, UNIT_SMALL_H, name="단위")
+    _write(box.text_frame.paragraphs[0], f"단위: {unit}", T_SMALL, color=MUTE)
+    return UNIT_SMALL_H
 
 
 def _series_colors(count: int) -> list:
@@ -1501,7 +1693,7 @@ def _chart_clean(chart):
     rounded.set("val", "0")
 
 
-def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, x: float, y: float, w: float, h: float):
+def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, x: float, y: float, w: float, h: float, *, compact: bool = False):
     """파워포인트에서 고칠 수 있는 진짜 그래프를 넣는다 (그림이 아니다). 모든 값에 데이터 라벨이 붙고, 눈금선은 값 축만 아주 옅게, 눈금 표시는 없다."""
     fmt = _number_format(series, unit)
     data = CategoryChartData(number_format=fmt)
@@ -1514,12 +1706,12 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
     frame.name = "그래프"
     chart = frame.chart
     chart.has_title = False
-    _chart_font(chart.font, 10, FONT, TEXT)
+    _chart_font(chart.font, T_SMALL, FONT, TEXT)
     chart.has_legend = len(series) > 1
     if chart.has_legend:
         chart.legend.position = XL_LEGEND_POSITION.BOTTOM
         chart.legend.include_in_layout = False
-        _chart_font(chart.legend.font, 10, FONT, TEXT)
+        _chart_font(chart.legend.font, T_SMALL, FONT, TEXT)
     plot = chart.plots[0]
     plot.has_data_labels = True
     labels = plot.data_labels
@@ -1528,7 +1720,7 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
     if ctype == "doughnut":
         labels.number_format = "0%"
         labels.show_percentage, labels.show_value, labels.show_category_name = True, False, False
-        _chart_font(labels.font, 10, FONT_B, WHITE)
+        _chart_font(labels.font, T_SMALL, FONT_B, WHITE)
         for i in range(len(categories)):
             point = plot.series[0].points[i]
             point.format.fill.solid()
@@ -1541,7 +1733,7 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
         labels.number_format = fmt
         labels.show_value = True
         labels.position = XL_LABEL_POSITION.ABOVE if ctype == "line" else XL_LABEL_POSITION.OUTSIDE_END
-        _chart_font(labels.font, T_CAPTION, FONT_B, INK)
+        _chart_font(labels.font, T_SMALL, FONT_B, INK)
         for i, item in enumerate(plot.series):
             color = colors[i % len(colors)]
             if ctype == "line":
@@ -1566,7 +1758,7 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
         cat.major_tick_mark = cat.minor_tick_mark = XL_TICK_MARK.NONE
         cat.format.line.color.rgb = AXIS_GREY
         cat.format.line.width = Pt(0.75)
-        _chart_font(cat.tick_labels.font, 10, FONT_B, INK)
+        _chart_font(cat.tick_labels.font, T_SMALL, FONT_B, INK)
         val.has_major_gridlines, val.has_minor_gridlines = True, False
         val.major_gridlines.format.line.color.rgb = GRID_GREY
         val.major_gridlines.format.line.width = Pt(0.5)
@@ -1575,9 +1767,12 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
         val.format.line.width = Pt(0.75)
         val.tick_labels.number_format = fmt
         val.tick_labels.number_format_is_linked = False
-        _chart_font(val.tick_labels.font, T_CAPTION, FONT, MUTE)
+        _chart_font(val.tick_labels.font, T_SMALL, FONT, MUTE)
         if min(v for _, values in series for v in values) >= 0:
             val.minimum_scale = 0
+        if compact:  # 카드 아래 낮은 그래프: 막대마다 값이 적혀 있으므로 값 축과 눈금선을 숨기고 그림에 자리를 준다
+            val.visible = False
+            val.has_major_gridlines = False
     _chart_clean(chart)
     return frame
 
@@ -1642,11 +1837,11 @@ def _draw_chart(slide, data: dict, number: int, deck_title: str):
         _native_chart(slide, ctype, categories, series, unit, cx - size / 2, cy - size / 2, size, size)
         name = series[0][0]
         hole_w = size * 0.56 * 0.72
-        if name and _est_lines(name, 14, hole_w) <= 1:  # 도넛 가운데는 "무엇의 비율인지" (숫자를 되풀이하지 않는다)
+        if name and _est_lines(name, T_BODY, hole_w) <= 1:  # 도넛 가운데는 "무엇의 비율인지" (숫자를 되풀이하지 않는다)
             box = _textbox(slide, cx - hole_w / 2, cy - 0.2, hole_w, 0.4, name="도넛 가운데")
             p = box.text_frame.paragraphs[0]
             p.alignment = PP_ALIGN.CENTER
-            _write(p, name, 14, bold=True, color=BRAND_DEEP)
+            _write(p, name, T_BODY, bold=True, color=BRAND_DEEP)
     else:
         cap = _unit_caption(slide, MARGIN + 0.3, body_y + 0.12, chart_w - 0.6, unit)
         _native_chart(slide, ctype, categories, series, unit, MARGIN + 0.2, body_y + 0.15 + cap, chart_w - 0.4, height - 0.3 - cap)
@@ -1660,7 +1855,7 @@ _ITEM_SPLIT = re.compile(r"\s*[,，、]\s*")
 
 def _chips(slide, x, y, w, h, parts: list) -> bool:
     """짧은 낱말들을 칩(옅은 블루 알약)으로 한 줄에 놓는다. 한 줄에 안 들어가면 그리지 않고 False."""
-    for pt in (T_SMALL, T_CAPTION):
+    for pt in (T_BODY, T_SMALL):
         widths = [_text_em(part) * pt / 72 + 0.4 for part in parts]
         if sum(widths) + 0.12 * (len(parts) - 1) <= w:
             break
@@ -1735,10 +1930,17 @@ def _draw_hub(slide, data: dict, nodes: list, top: float, bottom: float):
 
 
 def _draw_before_after(slide, data: dict, top: float, bottom: float):
-    """도입 전후: 같은 폭 카드 둘과 그 사이 화살표. 제목은 알약 이름표(왼쪽은 비교군 회색, 오른쪽은 브랜드 블루)."""
-    height = bottom - top
+    """도입 전후: 같은 폭 카드 둘과 그 사이 화살표. 제목은 알약 이름표(왼쪽은 비교군 회색, 오른쪽은 브랜드 블루).
+    줄마다 머리말이 같은 짝이면 줄마다 나란히 견준다 (`_draw_paired_rows`)."""
+    heads = (_clean(data.get("left_title")).strip() or "도입 전", _clean(data.get("right_title")).strip() or "도입 후")
+    rows = _paired_rows(data)
+    if rows and _draw_paired_rows(slide, data, rows, top, bottom, heads):
+        return
     sides = {side: _list(data, side) for side in ("left", "right")}
     text_w = _BA_W - 2 * CARD_PAD
+    height = _pair_height(sides, text_w, bottom - top)
+    if height < (bottom - top) * FILL_MIN and _draw_stacked(slide, sides, heads, top, bottom):
+        return
     inner_h = height - _COLUMN_HEAD_H - CARD_PAD_V
     fits = {side: _list_fit(items, text_w, inner_h, COLUMN_SIZES) for side, items in sides.items() if items}
     size = min((f[0] for f in fits.values()), default=LIST_SIZES[0])
@@ -1747,13 +1949,14 @@ def _draw_before_after(slide, data: dict, top: float, bottom: float):
         x = MARGIN + i * (_BA_W + _BA_ARROW_W)
         _card(slide, x, top, _BA_W, height)
         head = _clean(data.get(f"{side}_title")).strip() or ("도입 후" if i else "도입 전")
-        pill_w = min(text_w, _text_em(head) * 12 / 72 + 0.5)
+        pill_w = min(text_w, _text_em(head) * T_SMALL / 72 + 0.5)
         pill = _card(slide, x + CARD_PAD, top + 0.17, pill_w, 0.34, fill=BRAND if i else MUTE, radius=0.17, shadow=False, name="머리 표시")
-        _shape_text(pill, head, (T_SMALL, T_CAPTION), pad=0.12)
+        _shape_text(pill, head, (T_SMALL,), pad=0.12)
         _line(slide, x + CARD_PAD, top + 0.62, x + _BA_W - CARD_PAD, top + 0.62)
         items = sides[side]
         if items:
             box = _textbox(slide, x + CARD_PAD, top + _COLUMN_HEAD_H, text_w, inner_h, name="목록")
+            box.text_frame.vertical_anchor = MSO_ANCHOR.TOP
             _fill_list(box.text_frame, items, size, gap, color=INK if i else TEXT)
             if not fits[side][2]:
                 _shrink(box.text_frame, inner_h / _list_need(items, size, text_w)[1])
@@ -1798,13 +2001,13 @@ def _draw_timeline(slide, nodes: list, top: float, bottom: float):
             box = _textbox(slide, xs, top + 0.18, width, head_h - 0.04, name="기간")
             p = box.text_frame.paragraphs[0]
             p.alignment = PP_ALIGN.CENTER
-            _write(p, node["group"], T_CAPTION, bold=True, color=BRAND)
-            lines = _est_lines(node["group"], 11, width)
+            _write(p, node["group"], T_SMALL, bold=True, color=BRAND)
+            lines = _est_lines(node["group"], T_SMALL, width)
             if lines > 1:
                 _shrink(box.text_frame, 1 / lines)
         row_y = rows_top + i * row_h
         bar = _card(slide, xs + 0.04, row_y + (row_h - bar_h) / 2, width - 0.08, bar_h, fill=BRAND, radius=0.08, shadow=False, name="일정 막대")
-        _shape_text(bar, node["label"], (T_SMALL, T_CAPTION), pad=0.1)
+        _shape_text(bar, node["label"], (T_BODY, T_SMALL), pad=0.1)
         if node["detail"]:
             left_w = xs - x0 - 0.15
             right_w = x0 + inner_w - (xs + width) - 0.15
@@ -1819,7 +2022,7 @@ def _pair_need(items: list, pt: float, width: float) -> float:
     return sum(_est_lines(n["label"] + ("  " + n["detail"] if n["detail"] else ""), pt, text_w) * _line_h(pt) for n in items) + max(len(items) - 1, 0) * pt * 0.4 / 72
 
 
-MATRIX_SIZES = ((T_H2, T_SMALL), (T_BODY, T_SMALL), (T_SMALL, T_CAPTION))  # 2×2 칸 안 (이름, 설명) 글자 크기
+MATRIX_SIZES = ((T_H2, T_BODY), (T_BODY, T_BODY), (T_BODY, T_SMALL))  # 2×2 칸 안 (이름, 설명) 글자 크기
 
 
 def _matrix_need(items: list, name_pt: float, detail_pt: float, width: float) -> float:
@@ -1887,14 +2090,14 @@ def _draw_matrix(slide, data: dict, nodes: list, top: float, bottom: float):
         for label, ty in (("높음", gy), ("낮음", gy + gh - 0.26)):
             box = _textbox(slide, MARGIN + 0.25, ty, left_w - 0.32, 0.26, name="축 끝")
             box.text_frame.paragraphs[0].alignment = PP_ALIGN.RIGHT
-            _write(box.text_frame.paragraphs[0], label, T_CAPTION, color=MUTE)
+            _write(box.text_frame.paragraphs[0], label, T_SMALL, color=MUTE)
     if axis_x:
         _line(slide, gx, gy + gh + 0.1, gx + gw, gy + gh + 0.1, MUTE, 1.0, arrow=True, name="가로축")
         _block(slide, gx + 0.8, gy + gh + 0.13, gw - 1.6, foot_h - 0.13, axis_x, "", sizes=AXIS_SIZES, name="가로축 이름", color=INK, align=PP_ALIGN.CENTER)
         for label, tx, align in (("낮음", gx, PP_ALIGN.LEFT), ("높음", gx + gw - 0.7, PP_ALIGN.RIGHT)):
             box = _textbox(slide, tx, gy + gh + 0.13, 0.7, foot_h - 0.13, name="축 끝")
             box.text_frame.paragraphs[0].alignment = align
-            _write(box.text_frame.paragraphs[0], label, T_CAPTION, color=MUTE)
+            _write(box.text_frame.paragraphs[0], label, T_SMALL, color=MUTE)
 
 
 def _clip(cx: float, cy: float, half_w: float, half_h: float, tx: float, ty: float) -> tuple[float, float]:
@@ -1939,7 +2142,7 @@ def _draw_cycle(slide, data: dict, nodes: list, top: float, bottom: float):
         tf.word_wrap = False
         p = tf.paragraphs[0]
         p.alignment = PP_ALIGN.CENTER
-        _write(p, str(k + 1), T_CAPTION, bold=True, color=WHITE)
+        _write(p, str(k + 1), T_SMALL, bold=True, color=WHITE)
         _block(slide, x + 0.6, y + 0.07, box_w - 0.6 - 0.16, box_h - 0.14, node["label"], node["detail"], sizes=BLOCK_SIZES)
     center = _clean(data.get("center")).strip()
     if center and n > 1:
@@ -2248,6 +2451,12 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     bad_lines = {key: {i for i, x in enumerate(_list(out, key)) if has_internal_mark(x)} for key in ("bullets", "left", "right")}
     if out.get("variant") == "risk_cards":  # 위험 카드는 left[i]·right[i] 가 한 짝: 한쪽만 빼면 짝이 밀린다
         bad_lines["left"] = bad_lines["right"] = bad_lines["left"] | bad_lines["right"]
+    for key, main in (("remains", "bullets"), ("decide", "left"), ("how", "left")):  # 항목과 같은 순서의 보조 글: 내부 경로가 든 칸은 비우고, 뺀 항목의 자리는 함께 뺀다
+        values = _list(out, key)
+        if values:
+            cleaned = ["" if has_internal_mark(v) else v for v in values]
+            removed += sum(1 for a, b in zip(values, cleaned) if a != b)
+            out[key] = [v for i, v in enumerate(cleaned) if i not in bad_lines[main]]
     for key in ("bullets", "left", "right"):
         items = _list(out, key)
         out[key] = [x for i, x in enumerate(items) if i not in bad_lines[key]]
@@ -2265,6 +2474,14 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     out["steps"] = [st for st in steps if isinstance(st, dict) and not has_internal_mark(st.get("name")) and not has_internal_mark(st.get("detail"))]
     dropped["steps"] = {i for i, st in enumerate(steps) if isinstance(st, dict) and (has_internal_mark(st.get("name")) or has_internal_mark(st.get("detail")))}
     removed += len(steps) - len(out["steps"])
+    for st in out["steps"]:
+        tasks = [t for t in _list(st, "tasks") if not has_internal_mark(t)]
+        removed += len(_list(st, "tasks")) - len(tasks)
+        if "tasks" in st:
+            st["tasks"] = tasks
+        if has_internal_mark(st.get("output")):
+            st["output"] = ""
+            removed += 1
     # 시각 자료 장 (베타 AG): 내부 경로가 든 항목은 통째로 뺀다. 그래프의 항목 이름이면 그 자리의 값도 함께 뺀다
     for key, fields in (("kpis", ("value", "unit", "label", "note")), ("nodes", ("label", "detail", "group")), ("cover_facts", ("value", "label"))):
         items = _list(out, key)
@@ -2304,10 +2521,6 @@ DIVIDER_MIN_BODY = 12      # 본문 장(표지·마무리 제외)이 이만큼 �
 DIVIDER_ARTS = ("smart-city", "datacenter", "road-its", "building-energy", "ai-platform", "fiber", "safety-disaster", "water")
 
 
-def _agenda_colors() -> list:
-    return [BRAND_DEEP, BRAND, SERIES_MID, ACCENT, COMPANY_GREY, BRAND_T3, BRAND_T4]
-
-
 def deck_sections(outline: dict, slides: list[dict], audience: str = "internal") -> list[dict]:
     """덱의 섹션 목록 [{name, summary}]: 구성안 맨 위 `sections` 순서에 장에만 있는 섹션을 처음 나온 순서로 더한다.
     핵심 요약과 본문 장이 하나도 없는 섹션은 넣지 않는다. 고객용은 내부 경로가 든 이름·요약을 뺀다 (목차·간지에 보인다)."""
@@ -2326,6 +2539,52 @@ def deck_sections(outline: dict, slides: list[dict], audience: str = "internal")
     if audience == "customer":
         out = [{**x, "summary": "" if has_internal_mark(x["summary"]) else x["summary"]} for x in out if not has_internal_mark(x["name"])]
     return out
+
+
+def _is_summary(slide: dict) -> bool:
+    return slide.get("variant") == "summary_flow" or _clean(slide.get("section")).strip() == ontology.SUMMARY_SECTION
+
+
+SUMMARY_POINT_CHARS = 16  # 핵심 요약 칸에 되풀이해 보이는 항목 이름의 길이 상한
+
+
+def _point_names(slide: dict) -> list[str]:
+    """장의 항목 이름들 (핵심 요약 칸의 짧은 줄): 카드 머리말·도식 항목·단계 이름·수치 이름. 새 글을 만들지 않고 그 장에 있는 이름만 옮긴다."""
+    kind = slide.get("kind")
+    if kind == "bullets":
+        names = [_split_head(b)[0] for b in _list(slide, "bullets")]
+    elif kind == "kpi":
+        names = [" ".join(x for x in (k["label"], f"{k['value']}{k['unit']}") if x) if k["label"] else "" for k in _kpis(slide)]
+    elif kind == "diagram":
+        names = [n["label"] for n in _nodes(slide)]
+    elif kind == "steps":
+        names = [_clean(st.get("name")).strip() for st in _list(slide, "steps") if isinstance(st, dict)]
+    else:
+        names = []
+    return [n for n in names if n and len(n) <= SUMMARY_POINT_CHARS]
+
+
+def summary_points(summary: dict, slides: list[dict]) -> list[list[str]]:
+    """핵심 요약 세 칸(`과제: …`·`제안: …`·`효과: …`)마다, 같은 이름의 섹션에서 항목 이름이 둘 이상인 첫 장의 이름 3개까지."""
+    out = []
+    for line in _list(summary, "bullets")[:3]:
+        label = _clean(line).partition(":")[0].strip()
+        found = [_point_names(s) for s in slides if label and _clean(s.get("section")).strip() == label and not _is_summary(s)]
+        out.append(next((names[:3] for names in found if len(names) >= 2), []))
+    return out
+
+
+def _page_ranges(numbers: list[int]) -> str:
+    """쪽 번호 목록 → 목차에 쓰는 글: `4`, `6~9`, 떨어져 있으면 `4~6, 11`. 세 토막이 넘으면(손으로 순서를 많이 섞은 구성안) 시작 쪽만 쓴다."""
+    runs: list[list[int]] = []
+    for n in sorted(numbers):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    if len(runs) > 3:
+        runs = [[runs[0][0], runs[0][0]]]
+    return ", ".join(str(a) if a == b else f"{a}~{b}" for a, b in runs)
 
 
 def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cover_art: str) -> list[dict]:
@@ -2355,11 +2614,16 @@ def _arrange_pages(pages: list[dict], sections: list[dict], body_count: int, cov
         out.append(page)
     if not placed:
         out.append(agenda)
+    numbers: dict[str, list[int]] = {}
+    for no, page in enumerate(out, start=1):  # 목차·간지·나뉜 장까지 다 놓은 뒤에 센다: 파일의 쪽 번호와 늘 같다
+        if page.get("kind") not in ("cover", "closing", "_agenda"):
+            numbers.setdefault(_clean(page.get("section")).strip(), []).append(no)
+    agenda["sections"] = [{**s, "pages": _page_ranges(numbers.get(s["name"], []))} for s in sections]
     return out
 
 
 def _draw_agenda(slide, data: dict, deck_title: str):
-    """목차 (시안 2번): 왼쪽 짙은 면(CONTENTS·목차·제안서 이름) + 오른쪽 번호 타일 줄. 왼쪽 면 이름은 "표지 카드" (품질 검사가 표지처럼 본다)."""
+    """목차 (시안 2번): 왼쪽 짙은 면(CONTENTS·목차·제안서 이름) + 오른쪽 번호 타일 줄(섹션 이름·요약, 오른쪽 끝에 쪽 번호). 왼쪽 면 이름은 "표지 카드" (품질 검사가 표지처럼 본다)."""
     left_w = 3.4
     _rect(slide, 0, 0, left_w, SLIDE_H, BRAND_DEEP, name="표지 카드")
     box = _textbox(slide, 0.6, 1.2, left_w - 1.0, 0.3, name="목차 라벨")
@@ -2375,19 +2639,24 @@ def _draw_agenda(slide, data: dict, deck_title: str):
     row_h = min(0.95, (bottom - top - gap * (n - 1)) / n)
     y0 = top + ((bottom - top) - (row_h * n + gap * (n - 1))) / 2
     x0, w = left_w + 0.7, SLIDE_W - left_w - 1.4
-    colors = _agenda_colors()
     for i, sec in enumerate(items):
         y = y0 + i * (row_h + gap)
         _card(slide, x0, y, w, row_h, name="목차 줄")
-        tile = _rect(slide, x0, y, 1.0, row_h, colors[i % len(colors)], name="목차 번호")
+        tile = _rect(slide, x0, y, 1.0, row_h, BRAND, name="목차 번호")
         tf = _frame(tile.text_frame)
         p = tf.paragraphs[0]
         p.alignment = PP_ALIGN.CENTER
         _write(p, f"{i + 1:02d}", T_H1, bold=True, color=WHITE)
         tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-        _fit_box(slide, x0 + 1.3, y + row_h * 0.16, w - 1.6, row_h * 0.38, sec["name"], (T_H2, T_BODY), name="목차 섹션", bold=True)
+        page_w = 1.5 if sec.get("pages") else 0.0
+        if page_w:
+            box = _textbox(slide, x0 + w - 0.3 - page_w, y, page_w, row_h, name="목차 쪽")
+            box.text_frame.paragraphs[0].alignment = PP_ALIGN.RIGHT
+            _write(box.text_frame.paragraphs[0], sec["pages"], T_BODY, color=MUTE)
+        text_w = w - 1.6 - page_w
+        _fit_box(slide, x0 + 1.3, y + row_h * 0.16, text_w, row_h * 0.38, sec["name"], (T_H2, T_BODY), name="목차 섹션", bold=True)
         if sec.get("summary"):
-            _fit_box(slide, x0 + 1.3, y + row_h * 0.54, w - 1.6, row_h * 0.34, sec["summary"], (T_SMALL, T_CAPTION), name="목차 요약", color=MUTE)
+            _fit_box(slide, x0 + 1.3, y + row_h * 0.54, text_w, row_h * 0.34, sec["summary"], (T_BODY, T_SMALL), name="목차 요약", color=MUTE)
 
 
 def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
@@ -2402,7 +2671,7 @@ def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
         _rect(slide, 0, 0, SLIDE_W, SLIDE_H, COVER_BG, name="표지 그림 면")
     box = _textbox(slide, COVER_X, 2.45, 6.0, 0.3, name="간지 번호")
     _write(box.text_frame.paragraphs[0], f"PART {data.get('no', 1):02d}", LABEL_PT, bold=True, color=ACCENT, spacing=4)
-    _fit_box(slide, COVER_X, 2.8, 6.4, 1.2, data.get("section"), (T_DISPLAY + 12, T_DISPLAY, T_H1), name="간지 제목", bold=True, color=WHITE)
+    _fit_box(slide, COVER_X, 2.8, 6.4, 1.2, data.get("section"), (T_DISPLAY, T_H1), name="간지 제목", bold=True, color=WHITE, wrap=True)
     if data.get("summary"):
         _fit_box(slide, COVER_X, 4.1, 6.0, 0.8, data["summary"], (T_H2, T_BODY), name="간지 요약", color=COVER_SUB, ls=1.2)
     _rect(slide, COVER_X, 5.05, 0.75, 0.04, ACCENT, name="강조 막대")
@@ -2412,8 +2681,11 @@ def _draw_divider(slide, data: dict, art_dir: Path | None = None) -> bool:
 CLOSING_PILL_CHARS = 8  # 둥근 칸(0.9인치)에 들어가는 시기 글자 수
 
 
+CLOSING_LABEL = "다음 단계"
+
+
 def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[str], cover_art: str, art_dir: Path | None = None) -> bool:
-    """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "NEXT STEPS" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
+    """짙은 마무리 (시안 13번): 표지 그림 + 흰색 로고 + "다음 단계" + 큰 제목 + 다음 단계 번호 목록(`할 일: 시기`, 시기는 둥근 칸) + 연락처."""
     from app import deck_art
 
     path = deck_art.art_path(deck_art.clean_art(cover_art), art_dir)
@@ -2426,32 +2698,39 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
         w, h = _picture_size(logo)
         pic = slide.shapes.add_picture(io.BytesIO(logo), Inches(COVER_X), Inches(COVER_LOGO_Y), Inches(min(COVER_W, 0.45 * w / h)), Inches(0.45 if 0.45 * w / h <= COVER_W else COVER_W * h / w))
         pic.name = "로고"
-    box = _textbox(slide, COVER_X, 1.75, 6.0, 0.3, name="마무리 라벨")
-    _write(box.text_frame.paragraphs[0], "NEXT STEPS", LABEL_PT, bold=True, color=ACCENT, spacing=4)
-    _fit_box(slide, COVER_X, 2.1, 6.4, 1.3, _headline_text(data.get("title")), (T_DISPLAY, T_H1), name="대제목", bold=True, color=WHITE)
-    y = 3.65
-    for k, item in enumerate(_list(data, "bullets")[:5]):
-        if y + 0.4 > 6.45:  # 연락처 줄(6.55)과 겹치지 않게
-            break
-        text, _, when = _clean(item).partition(":")
-        num = _textbox(slide, COVER_X, y, 0.55, 0.38, name="다음 단계 번호")
-        _write(num.text_frame.paragraphs[0], f"{k + 1:02d}", T_SMALL, bold=True, color=ACCENT)
-        _fit_box(slide, COVER_X + 0.6, y + 0.02, 4.6, 0.36, text.strip(), (T_BODY, T_SMALL), name="다음 단계", color=WHITE)
-        if len(when.strip()) > CLOSING_PILL_CHARS:  # 시기가 아니라 설명: 둥근 칸 대신 할 일 아래 작은 글
-            _fit_box(slide, COVER_X + 0.6, y + 0.36, 5.6, 0.28, when.strip(), (T_CAPTION,), name="다음 단계 설명", color=COVER_LABEL)
-            y += 0.68
-            continue
-        if when.strip():
-            pill = _rect(slide, COVER_X + 5.3, y + 0.05, 0.9, 0.28, COVER_BG, shape=MSO_SHAPE.ROUNDED_RECTANGLE, name="다음 단계 시기")
+    title = _headline_text(data.get("title"))
+    title_pt = next((pt for pt in (T_DISPLAY, T_H1) if _text_h(title, pt, COVER_TITLE_W) <= 1.42), T_H1)
+    title_h = min(1.42, max(_line_h(title_pt, 1.0), _text_h(title, title_pt, COVER_TITLE_W)))
+    title_y = 3.25 - title_h  # 제목은 아래 끝을 맞춘다 (표지와 같다)
+    if title != CLOSING_LABEL:  # 제목이 같은 말이면 되풀이하지 않는다
+        box = _textbox(slide, COVER_X, title_y - 0.38, 6.0, 0.3, name="마무리 라벨")
+        _write(box.text_frame.paragraphs[0], CLOSING_LABEL, LABEL_PT, bold=True, color=ACCENT)
+    _fit_box(slide, COVER_X, title_y, COVER_TITLE_W, title_h, title, (title_pt,), name="대제목", bold=True, color=WHITE, wrap=True)
+    items = [(text.strip(), when.strip()) for text, _, when in (_clean(b).partition(":") for b in _list(data, "bullets")[:5])]
+    top, room = 3.6, 6.45 - 3.6
+    pitch = min(0.86, room / max(len(items), 1))  # 줄이 적으면 넓게, 다섯 줄이면 좁게: 연락처 줄(6.55)과 겹치지 않는다
+    wide = pitch >= 0.68
+    text_pt, text_h = (T_H2, 0.36) if wide else (T_BODY, 0.29)
+    for k, (text, when) in enumerate(items):
+        y = top + k * pitch
+        num = _textbox(slide, COVER_X, y, 0.55, text_h, name="다음 단계 번호")
+        _write(num.text_frame.paragraphs[0], f"{k + 1:02d}", text_pt if wide else T_SMALL, bold=True, color=WHITE if wide else ACCENT)
+        long = len(when) > CLOSING_PILL_CHARS  # 시기가 아니라 설명: 둥근 칸 대신 할 일 아래 작은 글
+        _fit_box(slide, COVER_X + 0.6, y, 7.0, text_h, text, (text_pt,), name="다음 단계", bold=wide, color=WHITE)
+        if long:
+            _fit_box(slide, COVER_X + 0.6, y + text_h, 7.0, 0.27, when, (T_BODY, T_SMALL) if wide else (T_SMALL,), name="다음 단계 설명", color=COVER_SUB)
+        elif when:
+            pill = _rect(slide, COVER_X + 7.8, y + (text_h - 0.3) / 2, 1.2, 0.3, COVER_BG, shape=MSO_SHAPE.ROUNDED_RECTANGLE, name="다음 단계 시기")
             pill.line.color.rgb = COVER_RULE
             pill.line.width = Pt(0.75)
             tf = _frame(pill.text_frame)
             tf.paragraphs[0].alignment = PP_ALIGN.CENTER
-            _write(tf.paragraphs[0], when.strip(), T_CAPTION, color=COVER_LABEL)
-        y += 0.5
+            _write(tf.paragraphs[0], when, T_SMALL, color=COVER_SUB)
+        if k < len(items) - 1:
+            _line(slide, COVER_X, y + pitch - (0.12 if wide else 0.02), COVER_X + COVER_TITLE_W, y + pitch - (0.12 if wide else 0.02), COVER_RULE, 0.75)
     lines = [_clean(c).strip() for c in contact or [] if _clean(c).strip()]
     if lines:
-        _fit_box(slide, COVER_X, 6.55, 6.4, 0.32, " · ".join(lines), (T_SMALL, T_CAPTION), name="연락처", color=COVER_LABEL)
+        _fit_box(slide, COVER_X, 6.55, 6.4, 0.32, " · ".join(lines), (T_SMALL,), name="연락처", color=COVER_LABEL)
     return path is not None
 
 
@@ -2475,13 +2754,15 @@ def _notes(slide, data: dict, source_labels: dict[str, str] | None = None):
         blocks.append("\n".join([f"[{ontology.term('check_item')}]", *[c for c in checks if c not in done]]))
     if [c for c in checks if c in done]:
         blocks.append("\n".join(["[확인함]", *[c for c in checks if c in done]]))
+    if _clean(data.get("_unused_message")).strip():
+        blocks.append("\n".join(["[장에 쓰지 않은 결론 문장]", _clean(data["_unused_message"]).strip()]))
     if blocks:
         slide.notes_slide.notes_text_frame.text = "\n\n".join(blocks)
 
 
 
 def _draw_body(slide, data: dict, number: int = 1, deck_title: str = ""):
-    """종류별로 그린다. 그릴 내용이 없는 장은 헤더 + 결론 띠만 남는다. 모양(`variant`)이 있고 한도 안이면 `deck_layouts` 가 그린다 (제안서 스킬 3)."""
+    """종류별로 그린다. 그릴 내용이 없는 장은 헤더(와 결론 띠)만 남는다. 모양(`variant`)이 있고 한도 안이면 `deck_layouts` 가 그린다 (제안서 스킬 3)."""
     kind = data.get("kind")
     if data.get("variant") and kind != "closing":
         from app import deck_layouts
@@ -2557,12 +2838,17 @@ def build_deck(
     slides = [s if s.get("variant") == "dark" else _with_contact(s, contact) for s in source if isinstance(s, dict)]  # 짙은 마무리는 연락처를 따로 그린다
     if audience == "customer":
         slides = [_scrub_customer(s, stats) for s in slides]  # 쪽을 나누기 전에 한 번: 줄 수가 쪽마다 겹쳐 세어지지 않는다
+    settled = [settle_message(s) for s in slides]  # 띠를 두지 않는 장의 결론 문장은 부제로 옮긴다 (쪽을 나누기 전에: 부제 자리만큼 본문이 내려간다)
+    slides = [s for s, _ in settled]
+    if any(s.get("section") for s in slides):  # 핵심 요약은 목차 바로 뒤, 첫 섹션 앞 (AI가 요약 장의 섹션을 다르게 적은 옛 구성안도)
+        slides = [*[s for s in slides if s.get("kind") == "cover"], *[{**s, "section": ontology.SUMMARY_SECTION} for s in slides if s.get("kind") != "cover" and _is_summary(s)],
+                  *[s for s in slides if s.get("kind") != "cover" and not _is_summary(s)]]
+    facts = next((cover_facts(s) for s in slides if s.get("kind") == "cover"), [])  # 핵심 요약 흐름의 숫자 띠 = 표지 세 마디
+    slides = [{**s, "_facts": facts, "_points": summary_points(s, slides)} if s.get("variant") == "summary_flow" else s for s in slides]
     pages = [page for s in slides for page in paginate(s)]
     if not pages:
         raise ValueError("구성안에 슬라이드가 없습니다.")
     cover_art = next((s.get("cover_art") for s in slides if s.get("kind") == "cover"), "") or ""
-    facts = next((cover_facts(s) for s in slides if s.get("kind") == "cover"), [])
-    pages = [{**pg, "_facts": facts} if pg.get("variant") == "summary_flow" else pg for pg in pages]  # 핵심 요약 흐름의 숫자 띠 = 표지 세 마디
     pages = _arrange_pages(pages, deck_sections(outline, slides, audience), sum(1 for s in slides if s.get("kind") not in ("cover", "closing")), cover_art)
     image = load_background(background)
     logo_data = load_logo(logo)
@@ -2605,7 +2891,9 @@ def build_deck(
 
         stats["quality"] = deck_gates.check_presentation(prs, kinds=[p.get("kind") for p in pages], background_missing=bool(background) and image is None,
                                                          logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None) or (bool(logo_white) and white_data is None),
-                                                         art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides))
+                                                         art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides),
+                                                         bands=[wants_band(p) for p in pages],
+                                                         unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")})
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)

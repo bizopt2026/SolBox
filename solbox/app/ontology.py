@@ -1977,6 +1977,8 @@ SLIDE_FORM_LABELS = {
     "kpis": "핵심 수치", "chart_type": "그래프 종류", "chart_data": "그래프 값", "unit": "단위", "note": "덧붙이는 말",
     "diagram_type": "도식 종류", "nodes": "도식 항목", "center": "가운데 이름", "axis_x": "가로축", "axis_y": "세로축",
     "cover_art": "표지 그림", "cover_facts": "핵심 세 마디",
+    "remains": "남는 문제", "decide": "정할 것", "how": "정하는 방법", "step_tasks": "단계별 하는 일", "step_outputs": "단계별 결과물",
+    "aux_kpis": "보조 숫자 띠", "aux_chart_type": "보조 그래프 종류", "aux_chart_data": "보조 그래프 값", "aux_unit": "보조 그래프 단위", "aux_note": "보조 그래프 기준",
     "section": "섹션", "icons": "아이콘", **{f"variant_{k}": "모양" for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram")},
 }
 # 장 모양 (제안서 스킬 3): 종류마다 기본("")과 고를 수 있는 모양. 빈 값은 지금 모양(기본)이다. 한도를 넘으면 그릴 때 기본 모양으로 돌아간다 (`deck.paginate`).
@@ -1990,12 +1992,12 @@ SLIDE_VARIANTS: dict[str, dict[str, str]] = {
     "closing": {"dark": "짙은 마무리"},
 }
 SLIDE_VARIANT_HELP = {
-    "icon_cards": "항목 3~5개, 한 줄에 `이름: 설명`, 아이콘 줄과 순서를 맞춰요",
+    "icon_cards": "항목 3~5개, 한 줄에 `이름: 설명`, 아이콘 줄과 순서를 맞춰요. 항목마다 남는 문제, 카드 아래 숫자 띠나 그래프를 더할 수 있어요",
     "summary_flow": "정확히 3줄 (`과제: …`, `제안: …`, `효과: …`), 아래 숫자 띠는 표지 핵심 세 마디",
-    "risk_cards": "왼쪽에 위험 이름, 오른쪽에 같은 순서로 대응 (2~4쌍)",
+    "risk_cards": "왼쪽에 위험 이름, 오른쪽에 같은 순서로 대응 (2~4쌍). 정할 것과 정하는 방법을 더할 수 있어요",
     "comparison": "열 3~4개(첫 열 항목, 둘째 열 우리 제안), 칸에 ✓·✗ 또는 짧은 값, 행 2~7개",
-    "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춰요",
-    "hex": "핵심 수치 2~4개, 아이콘 줄과 순서를 맞춰요",
+    "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춰요. 단계마다 하는 일 2개와 결과물을 더할 수 있어요",
+    "hex": "핵심 수치 2~4개, 아이콘 줄과 순서를 맞춰요. 배지 아래 그래프를 더할 수 있어요",
     "ring": "도식 종류가 중심과 주변(hub)이고 항목이 정확히 4개일 때",
 }
 DEFAULT_SECTIONS = ("과제", "제안", "실행", "효과", "왜 우리인가")

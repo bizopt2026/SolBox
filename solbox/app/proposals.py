@@ -24,6 +24,7 @@ MAX_DIRECTIONS = 3
 SLIDE_KINDS = tuple(ontology.SLIDE_KINDS)  # 정의는 ontology
 CK = ontology.CHECK_KINDS
 MAX_STEPS = 5
+MAX_STEP_TASKS = 2  # 단계마다 적는 하는 일 수
 MAX_SLIDES = 16  # 구성안 장 수 상한 (목차·간지는 서버가 더하므로 세지 않는다, 제안서 스킬 3)
 NO_COLUMNS = "표의 열 이름을 입력해 주세요."
 VISUAL_TEXT_FIELDS = ("chart_type", "unit", "note", "diagram_type", "center", "axis_x", "axis_y")  # 시각 자료 장의 한 줄 칸 (베타 AG)
@@ -270,6 +271,97 @@ def unverified_numbers(texts: list[str], knowledge_dir: Path, sources: list[str]
 
 
 NUMBER_NOTE_MAX = 5  # 확인할 점 한 줄에 적는 숫자 개수
+
+
+# ---- 규격별 가격 (2026-12-30): 서로 다른 규격의 최저값과 최고값을 이어 "80~150만 원" 처럼 자료에 없는 범위를 만들지 않는다 ----
+_AMOUNT = r"\d[\d,]*(?:\.\d+)?"
+_MONEY = r"(?:[천백십]?만|억|천|백만)?\s*원"
+_PRICE_RANGE = re.compile(rf"(?<![\d.,])({_AMOUNT})\s*(?:[천백십]?만|억|천|백만)?\s*원?\s*[~∼～]\s*({_AMOUNT})(?![\d.,]*\s*(?:개월|주|일|년|월|시간|분|명|인치|%))\s*({_MONEY})?")
+_PRICE_WORD = re.compile(r"가격|단가|금액|요금|비용|견적|구축비|설치비|이용료|사용료|월정액|[\d만억천]\s*원(?![장소칙격])")
+_PRICE_ONE = re.compile(rf"(?<![\d.,~∼～])({_AMOUNT})\s*{_MONEY}(?!\s*[~∼～])")
+_SPEC = re.compile(r"(?<![\d.,A-Za-z])(?:\d+(?:\.\d+)?\s*(?:인치|kWh|kW|MW|TB|GB|mm|cm|평|채널|회선|포트|구역|\"|″)|\d+\s*[A-Z]{1,3}/[A-Z]{1,3}|[A-Z]{1,6}-?\d{1,5}[A-Z]?)(?![A-Za-z\d])")
+
+
+def _norm_number(text: str) -> str:
+    return next(iter(_numbers([text])), "")
+
+
+def _specs(text: str) -> set[str]:
+    """글 속 규격 이름 (`43인치`, `100kW`, `3A/C`, `AB-200`): 빈칸을 떼고 견준다."""
+    return {re.sub(r"\s+", "", m).replace("″", "인치").replace('"', "인치").casefold() for m in _SPEC.findall(text)}
+
+
+def _fact_lines(slide: dict) -> list[str]:
+    """규격과 가격이 함께 적히는 단위: 표는 행 하나, 핵심 수치는 하나, 나머지는 줄 하나."""
+    rows = [" ".join(str(c) for c in row) for row in slide.get("rows") or []]
+    kpis = [" ".join(str(i.get(k) or "") for k in ("label", "value", "unit", "note")) for i in slide.get("kpis") or [] if isinstance(i, dict)]
+    return [t for t in _visible_texts({**slide, "rows": [], "kpis": []}) + rows + kpis if t.strip()]
+
+
+def _source_lines(knowledge_dir: Path, sources: list[str], cache: dict) -> list[str]:
+    root = Path(knowledge_dir).resolve()
+    out: list[str] = []
+    for source in sources:
+        key = ("lines", source)
+        if key not in cache:
+            path = _source_file(root, source)
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")[:SOURCE_READ_MAX] if path else ""
+            except OSError:
+                text = ""
+            cache[key] = [line for line in text.splitlines() if any(ch.isdigit() for ch in line)]
+        out += cache[key]
+    return out
+
+
+def _line_ranges(line: str) -> list[tuple[str, str]]:
+    return [(_norm_number(a), _norm_number(b)) for a, b, _ in _PRICE_RANGE.findall(line)]
+
+
+def _line_pairs(line: str) -> set[tuple[str, str]]:
+    """한 줄에서 이웃한 두 수 (표에서 최저·최고가 다른 칸에 적힌 경우까지 한 범위로 본다)."""
+    values = [_norm_number(m) for m in _REVIEW_NUMBER.findall(line)]
+    return set(zip(values, values[1:]))
+
+
+def price_spec_notes(slide: dict, knowledge_dir: Path, sources: list[str], cache: dict | None = None) -> list[str]:
+    """고객 글의 가격이 자료의 규격별 가격과 다르게 섞였으면 확인할 점을 돌려준다.
+    1) 범위의 두 값은 자료에 있는데 그 둘이 한 범위로 적힌 줄이 없다 (두 규격을 섞은 범위).
+    2) 규격 이름과 함께 적은 가격이 자료에서는 다른 규격의 줄에 있다.
+    값 자체가 자료에 없으면 여기서 보지 않는다 (`unverified_numbers` 가 알린다). 출처가 없으면 빈 목록."""
+    lines = [t for t in _fact_lines(slide) if _PRICE_WORD.search(t)]
+    if not sources or not lines:
+        return []
+    cache = {} if cache is None else cache
+    source_lines = _source_lines(knowledge_dir, sources, cache)
+    have = _source_numbers(knowledge_dir, sources, cache)
+    notes: list[str] = []
+    for text in lines:
+        specs = _specs(text)
+        for a, b in _line_ranges(text):
+            if not {a, b} <= have:
+                continue
+            hit = [x for x in source_lines if (a, b) in _line_pairs(x)]
+            if not hit:
+                near = list(dict.fromkeys(f"{x}~{y}" for line in source_lines for x, y in _line_ranges(line) if a in (x, y) or b in (x, y)))
+                notes.append(checks.price_mixed(f"{a}~{b}", near[:PRICE_NEAR_MAX]))
+            elif specs and not any(specs & _specs(x) for x in hit) and any(specs & _specs(x) and _line_ranges(x) for x in source_lines):
+                right = list(dict.fromkeys(f"{x}~{y}" for line in source_lines if specs & _specs(line) for x, y in _line_ranges(line)))
+                notes.append(checks.price_mixed(f"{a}~{b}", right[:PRICE_NEAR_MAX]))
+        if len(specs) != 1:  # 규격이 여럿이면 어느 값이 어느 규격의 것인지 글만으로 정할 수 없다
+            continue
+        for m in _PRICE_ONE.findall(text):
+            n = _norm_number(m)
+            hit = [x for x in source_lines if n in _numbers([x]) and _specs(x)]
+            if not n or not hit or any(specs & _specs(x) for x in hit):
+                continue
+            right = list(dict.fromkeys(_norm_number(v) for line in source_lines if specs & _specs(line) for v in _PRICE_ONE.findall(line)))
+            if right:
+                notes.append(checks.price_mixed(n, right[:PRICE_NEAR_MAX]))
+    return _unique(notes)
+
+
+PRICE_NEAR_MAX = 3  # 확인할 점에 적는 자료의 가격 개수
 
 
 def clean_directions(db: Session, p: Proposal, out: "DirectionsOut", knowledge_dir: Path) -> list[dict]:
@@ -598,9 +690,15 @@ def _move_instructions(s: dict) -> int:
         s[key] = keep(s[key])
     s["rows"] = [[("" if is_author_instruction(c) and not moved.append(c) else c) for c in row] for row in s["rows"]]
     for st in s["steps"]:
-        if is_author_instruction(st["detail"]):
-            moved.append(st["detail"])
-            st["detail"] = ""
+        for key in ("detail", "output"):
+            if is_author_instruction(st.get(key)):
+                moved.append(st[key])
+                st[key] = ""
+        if st.get("tasks"):
+            st["tasks"] = keep(st["tasks"])
+    if is_author_instruction(s.get("subtitle")):
+        moved.append(s["subtitle"])
+        s["subtitle"] = ""
     if is_author_instruction(s["key_message"]):
         moved.append(s["key_message"])
         s["key_message"] = ""
@@ -646,6 +744,53 @@ def _move_instructions(s: dict) -> int:
     return len(moved)
 
 
+# 보조 칸 (2026-12-30): 본문 줄과 같은 순서로 짝을 이루는 글. {칸: (장 종류, 모양, 짝이 되는 본문 칸)}. 근거가 없는 자리는 빈 글로 둔다
+EXTRA_FIELDS = {"remains": ("bullets", "icon_cards", "bullets"), "decide": ("two_column", "risk_cards", "left"), "how": ("two_column", "risk_cards", "left")}
+
+
+def _align_extras(s: dict) -> None:
+    """보조 칸을 본문 줄과 짝 맞춘다 (AI 구성안): 그 모양이 아니면 비우고, 본문에서 빠질 줄(빈 줄, 작성자에게 하는 말)의 자리는 함께 뺀다.
+    보조 글이 작성자에게 하는 말이면 확인할 점으로 옮긴다. 채운 자리가 하나도 없으면 빈 목록."""
+    for key, (kind, variant, main) in EXTRA_FIELDS.items():
+        values = [str(v or "").strip() for v in s.get(key) or []]
+        s[key] = []
+        if s["kind"] != kind or clean_variant(kind, s.get("variant")) != variant:
+            continue
+        kept = []
+        for i, line in enumerate(s[main]):
+            if not line.strip() or is_author_instruction(line.strip()):
+                continue
+            value = values[i] if i < len(values) else ""
+            if value and is_author_instruction(value):
+                s["needs_check"] = [*s["needs_check"], value]
+                value = ""
+            kept.append(value)
+        s[key] = kept if any(kept) else []
+
+
+def aux_kinds(kind: str, variant) -> tuple[str, ...]:
+    """이 장이 카드 아래에 함께 그릴 수 있는 보조 내용: 숫자 띠("facts")·그래프("chart"). 핵심 수치 장은 자기 수치가 있으므로 그래프만."""
+    v = clean_variant(kind, variant)
+    if (kind, v) in (("bullets", "icon_cards"), ("steps", "roadmap")):
+        return ("facts", "chart")
+    return ("chart",) if (kind, v) == ("kpi", "hex") else ()
+
+
+def _chart_values(categories: list[str], series: list[dict]) -> list[dict] | None:
+    """그래프로 그릴 수 있는 계열 (값을 숫자로). 항목·계열이 없거나 개수가 안 맞거나 숫자가 아니면 None."""
+    if not (categories and all(categories) and series and len(series) <= ontology.MAX_CHART_SERIES and len(categories) <= ontology.MAX_CHART_POINTS):
+        return None
+    numbers = [[parse_number(v) for v in x["values"]] for x in series]
+    if not all(len(n) == len(categories) and None not in n for n in numbers):
+        return None
+    return [{"name": x["name"], "values": n} for x, n in zip(series, numbers)]
+
+
+def _chart_type(value) -> str:
+    v = str(value or "").strip().lower()
+    return v if v in ontology.CHART_TYPES else ontology.CHART_TYPE_DEFAULT
+
+
 def strip_title_period(title: str) -> str:
     """장 제목 끝의 마침표를 뗀다 (사용자 결정 2026-11-24: 제목은 마침표로 끝내지 않는다). 물음표·느낌표는 둔다."""
     return str(title or "").strip().rstrip(".。．").rstrip()
@@ -681,13 +826,10 @@ def _clean_visuals(s: dict) -> None:
         else:
             _to_bullets(s, [])
     elif kind == "chart":
-        numbers = [[parse_number(v) for v in x["values"]] for x in series]
-        ok = (bool(categories) and all(categories) and bool(series) and len(series) <= ontology.MAX_CHART_SERIES and len(categories) <= ontology.MAX_CHART_POINTS
-              and all(len(n) == len(categories) and None not in n for n in numbers))
-        if ok:
-            s["categories"] = categories
-            s["series"] = [{"name": x["name"], "values": n} for x, n in zip(series, numbers)]
-            s["chart_type"] = s["chart_type"].lower() if s["chart_type"].lower() in ontology.CHART_TYPES else ontology.CHART_TYPE_DEFAULT
+        values = _chart_values(categories, series)
+        if values is not None:
+            s["categories"], s["series"] = categories, values
+            s["chart_type"] = _chart_type(s["chart_type"])
         elif categories or series:  # 값이 숫자가 아니거나 개수가 안 맞는다: 그래프로 그리지 않고 받은 글 그대로 표에 담는다
             width = max([len(categories), *(len(x["values"]) for x in series)])
             s["kind"] = "table"
@@ -715,11 +857,23 @@ def _clean_visuals(s: dict) -> None:
             if dtype == "matrix":
                 for node in s["nodes"]:
                     node["group"] = matrix_quadrant(node["group"]) or ""
-    if s["kind"] != "chart":
+    aux = aux_kinds(kind, s.get("variant")) if s["kind"] == kind else ()
+    if "chart" in aux and (categories or series):  # 카드 아래 보조 그래프: 그릴 수 없으면 빼고 알린다 (카드는 그대로)
+        values = _chart_values(categories, series)
+        if values is None:
+            s["needs_check"].append(checks.AUX_CHART_DROPPED_NOTE)
+        else:
+            s["categories"], s["series"], s["chart_type"] = categories, values, _chart_type(s["chart_type"])
+    if "facts" in aux and kpis:  # 카드 아래 숫자 띠. 그래프와 함께는 자리가 없어 그래프만 남긴다
+        if s["series"]:
+            s["needs_check"].append("보조 그래프와 숫자 띠를 함께 둘 수 없어 그래프만 담았어요. 빠진 수치: " + ", ".join(i["label"] or i["value"] for i in kpis))
+        else:
+            s["kpis"] = kpis[:ontology.MAX_KPIS]
+    if s["kind"] != "chart" and not s["series"]:
         s["chart_type"] = s["unit"] = ""
     if s["kind"] != "diagram":
         s["diagram_type"] = s["center"] = s["axis_x"] = s["axis_y"] = ""
-    if s["kind"] not in ("kpi", "chart", "diagram"):
+    if s["kind"] not in ("kpi", "chart", "diagram") and not s["series"]:
         s["note"] = ""
 
 
@@ -815,6 +969,9 @@ def _arrange_sections(slides: list[dict], sections: tuple[str, ...], ai_sections
     cover = [s for s in slides if s["kind"] == "cover"]
     closing = [s for s in slides if s["kind"] == "closing"]
     rest = [s for s in slides if s["kind"] not in ("cover", "closing")]
+    for s in rest:
+        if s.get("variant") == "summary_flow":  # 핵심 요약 모양이면 AI가 다른 섹션 이름을 적었어도 핵심 요약 장이다 (목차 뒤, 첫 섹션 앞)
+            s["section"] = ontology.SUMMARY_SECTION
     summary = [s for s in rest if s.get("section") == ontology.SUMMARY_SECTION]
     body = [s for s in rest if s.get("section") != ontology.SUMMARY_SECTION]
     prev = allowed[0] if allowed else ""
@@ -853,10 +1010,11 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
             s[key] = s[key].strip()
         s["kind"] = s["kind"].lower()
         s["section"] = " ".join(str(s.get("section") or "").split())[:20]
-        for key in ("bullets", "left", "right", "needs_check"):
-            s[key] = _strip_list(s[key])
         if s["kind"] not in SLIDE_KINDS:
             s["kind"] = "bullets"
+        _align_extras(s)  # 본문 줄을 추리기 전에: 보조 글은 본문 줄과 같은 자리에 있다
+        for key in ("bullets", "left", "right", "needs_check"):
+            s[key] = _strip_list(s[key])
         if s["kind"] == "cover" and slides:
             s["kind"] = "bullets"  # 표지는 맨 앞 한 장만
         _clean_visuals(s)
@@ -871,7 +1029,8 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
             s["rows"] = [(row + [""] * n)[:n] for row in rows]
         else:
             s["columns"], s["rows"] = [], []
-        steps = [{"name": st["name"].strip(), "detail": st["detail"].strip()} for st in s["steps"]]
+        steps = [{"name": st["name"].strip(), "detail": st["detail"].strip(), "tasks": _strip_list(st.get("tasks") or [])[:MAX_STEP_TASKS], "output": st.get("output", "").strip()}
+                 for st in s["steps"]]
         s["steps"] = [st for st in steps if st["name"]][:MAX_STEPS]
         s["checked"] = []  # AI가 새로 만든 구성안은 확인한 항목이 없다
         if s["kind"] == "closing":  # 연락처는 AI가 쓰지 않는다: 지어내거나 자료 속 사람을 옮겨 오기 쉽다. 제안서를 만드는 사람 정보로 서버가 채운다
@@ -886,9 +1045,10 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
         s["needs_check"] = _unique(s["needs_check"] + [checks.source_unverified(m) for m in missing])
         if nums := unverified_numbers(_visible_texts({**s, "cover_facts": []}), knowledge_dir, found, cache):  # 표지 세 마디는 `clean_cover_facts` 가 본다
             s["needs_check"] = _unique(s["needs_check"] + [checks.number_unverified(nums[:NUMBER_NOTE_MAX])])
+        s["needs_check"] = _unique(s["needs_check"] + price_spec_notes(s, knowledge_dir, found, cache))
         if any(src.startswith(_WEB_FOLDER) for src in found):
             s["needs_check"] = _unique(s["needs_check"] + [checks.WEB_RESEARCH_CHECK])
-        if s["kind"] in ("kpi", "chart") and not s["sources"]:  # 수치는 읽은 자료에 있는 값만 쓴다: 출처가 없으면 늘 근거 문제로 알린다
+        if (s["kind"] in ("kpi", "chart") or s["kpis"] or s["series"]) and not s["sources"]:  # 수치는 읽은 자료에 있는 값만 쓴다: 출처가 없으면 늘 근거 문제로 알린다
             s["needs_check"] = _unique(s["needs_check"] + [checks.NO_FIGURE_SOURCE_NOTE])
         if s["kind"] not in ("cover", "closing") and not s["sources"] and not s["needs_check"]:
             s["needs_check"] = [NO_SOURCE_NOTE]
@@ -935,6 +1095,7 @@ def slide_from_form(kind: str, form) -> dict:
 
     s = Slide(kind=kind).model_dump()
     s["title"], s["key_message"] = text("title"), text("key_message")
+    s["subtitle"] = text("subtitle") if kind != "closing" else ""  # 마무리 장에는 부제 자리가 없다
     s["section"] = " ".join(text("section").split())[:20] if kind not in ("cover", "closing") else ""  # 표지·마무리는 섹션이 없다
     s["variant"] = clean_variant(kind, form.get(f"variant_{kind}")) if kind != "closing" else ""
     s["icons"] = clean_icons(str(form.get("icons") or "").splitlines())
@@ -942,7 +1103,6 @@ def slide_from_form(kind: str, form) -> dict:
     if kind == "cover":
         from app import deck_art
 
-        s["subtitle"] = text("subtitle")
         s["cover_art"] = deck_art.clean_art(text("cover_art"))
         s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
     elif kind == "bullets":
@@ -965,6 +1125,9 @@ def slide_from_form(kind: str, form) -> dict:
             if name.strip():
                 steps.append({"name": name.strip(), "detail": detail.strip()})
         s["steps"] = steps[:MAX_STEPS]
+        for key, form_key in (("tasks", "step_tasks"), ("output", "step_outputs")):
+            for st, value in zip(s["steps"], _aligned_lines(form.get(form_key), len(s["steps"]), STEP_FORM_NAMES[key], "단계")):
+                st[key] = [t for t in (x.strip() for x in value.split(" / ")) if t][:MAX_STEP_TASKS] if key == "tasks" else value
     elif kind == "kpi":
         s["kpis"], s["note"] = _kpis_from_form(form.get("kpis")), text("note")
     elif kind == "chart":
@@ -987,7 +1150,47 @@ def slide_from_form(kind: str, form) -> dict:
             s["center"] = text("center")
         if dtype == "matrix":
             s["axis_x"], s["axis_y"] = text("axis_x"), text("axis_y")
+    for key, (k, variant, main) in EXTRA_FIELDS.items():
+        if kind == k and s["variant"] == variant:
+            values = _aligned_lines(form.get(key), len(s[main]), EXTRA_FORM_NAMES[key], "본문 줄")
+            s[key] = values if any(values) else []
+    _aux_from_form(s, form)
     return s
+
+
+STEP_FORM_NAMES = {"tasks": "단계별 하는 일", "output": "단계별 결과물"}
+EXTRA_FORM_NAMES = {"remains": "남는 문제", "decide": "정할 것", "how": "정하는 방법"}
+BLANK_LINE = "-"  # 짝을 이루는 칸에서 비워 두는 줄
+
+
+def _aligned_lines(raw, count: int, name: str, of: str) -> list[str]:
+    """본문 줄과 순서가 같은 칸: 한 줄에 하나, 비울 자리는 `-`. 본문보다 줄이 많으면 어느 줄의 것인지 알 수 없으므로 ValueError."""
+    values = ["" if line == BLANK_LINE else line for line in _lines(raw)]
+    if len(values) > count:
+        raise ValueError(f"{name}: 줄 수({len(values)})가 {of} 수({count})보다 많아요. 순서를 맞춰 한 줄에 하나씩 쓰고, 비울 자리에는 '-' 를 쓰세요.")
+    return values + [""] * (count - len(values))
+
+
+def _aux_from_form(s: dict, form) -> None:
+    """카드 아래 보조 내용(숫자 띠·그래프) 칸. 그 모양이 아니면 저장하지 않고 알린다 (쓴 값이 말없이 사라지지 않게)."""
+    facts, chart = str(form.get("aux_kpis") or "").strip(), str(form.get("aux_chart_data") or "").strip()
+    if s["kind"] not in ("bullets", "steps", "kpi") or not (facts or chart):
+        return
+    allowed = aux_kinds(s["kind"], s["variant"])
+    if (facts and "facts" not in allowed) or (chart and "chart" not in allowed):
+        raise ValueError("보조 숫자 띠는 아이콘 카드·로드맵, 보조 그래프는 아이콘 카드·로드맵·육각 배지 모양에서만 써요. 모양을 바꾸거나 보조 칸을 비우세요.")
+    if facts and chart:
+        raise ValueError("보조 숫자 띠와 보조 그래프는 한 장에 하나만 써요.")
+    if facts:
+        s["kpis"] = _kpis_from_form(facts)
+        return
+    chart_type = str(form.get("aux_chart_type") or "").strip() or ontology.CHART_TYPE_DEFAULT
+    if chart_type not in ontology.CHART_TYPES:
+        raise ValueError("알 수 없는 그래프 종류예요.")
+    s["chart_type"], s["unit"] = chart_type, str(form.get("aux_unit") or "").strip()
+    if s["kind"] != "kpi":  # 핵심 수치 장의 `note` 는 그 장의 기준·조건 한 줄이다
+        s["note"] = str(form.get("aux_note") or "").strip()
+    s["categories"], s["series"] = _chart_from_form(chart)
 
 
 def _kpis_from_form(raw) -> list[dict]:
@@ -1069,6 +1272,14 @@ def _join_cells(cells: list[str]) -> str:
     return " | ".join(cells)
 
 
+def _join_aligned(values: list[str]) -> str:
+    """본문 줄과 순서가 같은 칸의 글: 빈 자리는 `-` 로 (뒤쪽 빈 자리는 뺀다)."""
+    values = list(values)
+    while values and not values[-1]:
+        values.pop()
+    return "\n".join(v or BLANK_LINE for v in values)
+
+
 def slide_to_form(slide: dict) -> dict:
     """슬라이드 dict 를 편집 폼에 보일 문자열로 바꾼다 (slide_from_form 의 역변환)."""
     out = {k: slide.get(k, "") for k in ("title", "key_message", "subtitle", "left_title", "right_title")}
@@ -1086,6 +1297,17 @@ def slide_to_form(slide: dict) -> dict:
     for r, category in enumerate(slide.get("categories") or []):
         lines.append(" | ".join([str(category), *(number_text((x.get("values") or [])[r]) if r < len(x.get("values") or []) else "" for x in series)]))
     out["chart_data"] = "\n".join(lines)
+    for key, (_, _, main) in EXTRA_FIELDS.items():
+        out[key] = _join_aligned([str(v or "") for v in slide.get(key) or []])
+    steps = [st for st in slide.get("steps") or [] if isinstance(st, dict)]
+    out["step_tasks"] = _join_aligned([" / ".join(st.get("tasks") or []) for st in steps])
+    out["step_outputs"] = _join_aligned([st.get("output") or "" for st in steps])
+    aux = {"aux_kpis": "kpis", "aux_chart_type": "chart_type", "aux_chart_data": "chart_data", "aux_unit": "unit", "aux_note": "note"}
+    for name, key in aux.items():  # 카드·단계 장에서는 같은 자료가 보조 칸에 보인다 (핵심 수치 장은 그래프만)
+        own = slide.get("kind") in ("bullets", "steps") or (slide.get("kind") == "kpi" and key not in ("kpis", "note"))
+        out[name] = out[key] if own else ""
+        if own:
+            out[key] = ""
     out["section"] = slide.get("section") or ""
     out["icons"] = "\n".join(slide.get("icons") or [])
     for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram"):
@@ -1352,10 +1574,11 @@ def _visible_texts(slide: dict) -> list[str]:
     """고객에게 보이는 글 (출처·확인 항목은 뺀다)."""
     out = [str(slide.get(k) or "") for k in ("title", "key_message", "subtitle", "left_title", "right_title", "unit", "note", "center", "axis_x", "axis_y")]
     out += [str(f.get(k) or "") for f in slide.get("cover_facts") or [] if isinstance(f, dict) for k in ("value", "label")]  # 표지 세 마디 (제안서 스킬 2)
-    for key in ("bullets", "left", "right", "columns", "categories"):
+    for key in ("bullets", "left", "right", "columns", "categories", "remains", "decide", "how"):
         out += [str(v) for v in slide.get(key) or []]
     out += [str(c) for row in slide.get("rows") or [] for c in row]
-    out += [str(st.get(k) or "") for st in slide.get("steps") or [] if isinstance(st, dict) for k in ("name", "detail")]
+    out += [str(st.get(k) or "") for st in slide.get("steps") or [] if isinstance(st, dict) for k in ("name", "detail", "output")]
+    out += [str(t) for st in slide.get("steps") or [] if isinstance(st, dict) for t in st.get("tasks") or []]
     out += [str(i.get(k) or "") for i in slide.get("kpis") or [] if isinstance(i, dict) for k in ("value", "unit", "label", "note")]
     out += [str(n.get(k) or "") for n in slide.get("nodes") or [] if isinstance(n, dict) for k in ("label", "detail", "group")]
     for s in slide.get("series") or []:
@@ -1403,6 +1626,14 @@ def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
     return {**outline, "slides": slides}
 
 
+def _mixed_price_left(note: str, texts: str, numbers: set[str]) -> bool:
+    """`checks.price_mixed` 항목이 가리키는 가격이 글에 아직 있는가."""
+    value = checks.price_mixed_value(note)
+    if "~" in value:
+        return any("~".join(pair) == value for line in texts.splitlines() for pair in _line_ranges(line))
+    return value in numbers
+
+
 def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     """AI 검토가 고친 구성안을 받아들일지 정한다. 받으면 (구성안, ""), 버리면 (None, 이유).
 
@@ -1413,7 +1644,8 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     if not slides:
         return None, "검토본에 슬라이드가 없어요"
     draft_slides = draft.get("slides") or []
-    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)] + _section_texts(draft))
+    price_notes = [c for s in draft_slides for c in s.get("needs_check") or [] if checks.is_price_mixed(c)]  # 서버가 자료에서 찾아 적은 올바른 가격으로는 고칠 수 있다
+    allowed = _numbers([t for s in draft_slides for t in _visible_texts(s)] + _section_texts(draft) + price_notes)
     new = sorted(_numbers([t for s in slides for t in _visible_texts(s)] + _section_texts(reviewed)) - allowed)
     if new:
         return None, "초안에 없는 숫자가 들어갔어요: " + ", ".join(new[:5])
@@ -1421,6 +1653,9 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     for s in slides:
         s["sources"] = [src for src in s.get("sources") or [] if src in draft_sources]
     present = {c for s in slides for c in s.get("needs_check") or []}
+    seen = _numbers([t for s in slides for t in _visible_texts(s)])
+    texts = "\n".join(t for s in slides for t in _visible_texts(s))
+    present |= {c for c in price_notes if not _mixed_price_left(c, texts, seen)}  # 고친 가격의 확인 항목은 되돌려 붙이지 않는다
     body = [i for i, s in enumerate(slides) if s.get("kind") not in ("cover", "closing")] or list(range(len(slides)))
     by_title = {s.get("title"): i for i, s in enumerate(slides) if s.get("title")}
     for pos, s in enumerate(draft_slides):

@@ -69,7 +69,7 @@ def test_bullets_overflow_splits(tmp_path):
          {"kind": "bullets", "title": "목록", "key_message": "핵심", "bullets": [f"항목 {i}" for i in range(15)], "needs_check": ["확인"]}]}
     build_deck(o, tmp_path / "b.pptx"); prs = Presentation(tmp_path / "b.pptx")
     assert len(prs.slides) == 3
-    assert "항목 7" in texts(prs.slides[1]) and "항목 8" in texts(prs.slides[2]) and "목록 (2)" in texts(prs.slides[2])  # 베타 AL: 14pt 로 세어 한 장 8개
+    assert "항목 9" in texts(prs.slides[1]) and "항목 10" in texts(prs.slides[2]) and "목록 (2)" in texts(prs.slides[2])  # 결론 띠가 없는 장은 띠 자리까지 써서 한 장 10개 (2026-12-30)
     assert "핵심" in texts(prs.slides[1]) and "핵심" not in texts(prs.slides[2])
     assert "확인" in notes(prs.slides[1]) and not prs.slides[2].has_notes_slide
 
@@ -91,8 +91,8 @@ def test_table_font_size_by_column_count(tmp_path):
     wide = {"kind": "table", "title": "넓은 표", "columns": [f"c{i}" for i in range(7)], "rows": [[str(i) for i in range(7)]]}
     narrow = {"kind": "table", "title": "좁은 표", "columns": ["a", "b"], "rows": [["1", "2"]]}
     build_deck({"title": "t", "slides": [wide, narrow]}, tmp_path / "w.pptx"); prs = Presentation(tmp_path / "w.pptx")
-    assert tables(prs.slides[0])[0].cell(1, 0).text_frame.paragraphs[0].runs[0].font.size.pt == 10  # 7열 이상 (베타 AL: 표 글자는 12 아니면 10)
-    assert tables(prs.slides[1])[0].cell(1, 0).text_frame.paragraphs[0].runs[0].font.size.pt == 12  # 4열 이하, 6행 이하
+    assert tables(prs.slides[0])[0].cell(1, 0).text_frame.paragraphs[0].runs[0].font.size.pt == 12  # 7열 이상만 12 (2026-12-30: 표 글자는 본문과 같은 14)
+    assert tables(prs.slides[1])[0].cell(1, 0).text_frame.paragraphs[0].runs[0].font.size.pt == 14
 
 
 def test_two_column_overflow(tmp_path):
@@ -100,8 +100,8 @@ def test_two_column_overflow(tmp_path):
          "left_title": "현재", "left": [f"왼{i}" for i in range(12)], "right_title": "제안", "right": ["오1"]}]}
     build_deck(o, tmp_path / "c.pptx"); prs = Presentation(tmp_path / "c.pptx")
     assert len(prs.slides) == 2
-    assert "왼6" in texts(prs.slides[0]) and "왼7" not in texts(prs.slides[0])  # 베타 AL: 14pt 로 세어 나눈다
-    assert "왼7" in texts(prs.slides[1]) and "왼11" in texts(prs.slides[1]) and "비교 (2)" in texts(prs.slides[1])
+    assert "왼7" in texts(prs.slides[0]) and "왼8" not in texts(prs.slides[0])  # 베타 AL: 14pt 로 세어 나눈다
+    assert "왼8" in texts(prs.slides[1]) and "왼11" in texts(prs.slides[1]) and "비교 (2)" in texts(prs.slides[1])
     assert "오1" in texts(prs.slides[0])
 
 
@@ -202,12 +202,12 @@ def _table_size(tmp_path, columns, rows):
 
 def test_table_font_16_small_14_larger_and_steps_down_when_tall(tmp_path):
     cols4 = ["a", "b", "c", "d"]
-    assert _table_size(tmp_path, cols4, [["1"] * 4] * 6) == {12}  # 베타 AL: 표 글자는 12, 많거나 넓으면 10 (둘뿐)
-    assert _table_size(tmp_path, cols4, [["1"] * 4] * 7) == {10}
-    assert _table_size(tmp_path, cols4 + ["e"], [["1"] * 5] * 2) == {10}
-    assert _table_size(tmp_path, [f"c{i}" for i in range(7)], [["1"] * 7]) == {10}
-    tall = [["가나다 " * 60, "x"]] * 5  # 긴 칸: 베타 AL 부터는 글자를 줄이지 않고 쪽을 나눈다 (12 그대로)
-    assert _table_size(tmp_path, ["a", "b"], tall) == {12}
+    assert _table_size(tmp_path, cols4, [["1"] * 4] * 6) == {14}  # 2026-12-30: 표 글자는 본문과 같은 14, 7열 이상만 12
+    assert _table_size(tmp_path, cols4, [["1"] * 4] * 7) == {14}
+    assert _table_size(tmp_path, cols4 + ["e"], [["1"] * 5] * 2) == {14}
+    assert _table_size(tmp_path, [f"c{i}" for i in range(7)], [["1"] * 7]) == {12}
+    tall = [["가나다 " * 60, "x"]] * 5  # 긴 칸: 글자를 줄이지 않고 쪽을 나눈다
+    assert _table_size(tmp_path, ["a", "b"], tall) == {14}
 
 
 def test_long_table_cells_paginate_before_overflowing(tmp_path):
@@ -224,30 +224,30 @@ def _body_top(slide, needle):
 
 
 def test_body_bottom_higher_when_key_message_wraps(tmp_path):
-    """베타 AF: 세로 띠는 고정이다. 본문은 2.20(부제가 없고 제목이 한 줄이면 1.75)에서 시작하고, 핵심 메시지(결론 띠)가 여러 줄이면 띠가 위로 자라 본문 아래 끝이 올라간다."""
+    """베타 AF: 세로 띠는 고정이다. 본문은 1.98(부제가 없고 제목이 한 줄이면 1.65)에서 시작하고, 핵심 메시지(결론 띠)가 여러 줄이면 띠가 위로 자라 본문 아래 끝이 올라간다."""
     short = "짧은 핵심 메시지입니다"
     long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다 " * 2
     slides = []
-    for kind, extra in (("bullets", {"bullets": ["본문항목"]}), ("two_column", {"left_title": "L", "left": ["본문항목"], "right_title": "R", "right": ["x"]}),
-                        ("table", {"columns": ["a", "b"], "rows": [["본문항목", "y"]]}), ("steps", {"steps": [{"name": "본문항목", "detail": "d"}]})):
+    for kind, extra in (("two_column", {"left_title": "L", "left": ["본문항목"], "right_title": "R", "right": ["x"]}), ("table", {"columns": ["a", "b"], "rows": [["본문항목", "y"]]})):  # 결론 띠를 두는 장
         slides += [{"kind": kind, "title": "t", "key_message": short, **extra}, {"kind": kind, "title": "t", "key_message": long, **extra}]
     build_deck({"title": "t", "slides": slides}, tmp_path / "m.pptx")
     prs = Presentation(tmp_path / "m.pptx")
 
     def cards(slide):
-        return [sh for sh in slide.shapes if sh.name == "카드"]
+        return [sh for sh in slide.shapes if sh.name in ("카드", "줄 설명 칸")]
 
     def band(slide):
         return next(sh for sh in slide.shapes if sh.name == "결론 띠")
-    for i in range(0, 8, 2):
+    for i in range(0, 4, 2):
         a, b = prs.slides[i], prs.slides[i + 1]
-        assert abs(band(a).top - Inches(6.2)) <= 10 and abs(band(a).height - Inches(0.5)) <= 10
+        assert abs(band(a).top - Inches(6.2)) <= 10 and abs(band(a).height - Inches(0.54)) <= 10
         assert band(b).top < band(a).top and abs(band(b).top + band(b).height - band(a).top - band(a).height) <= 10, slides[i]["kind"]
-        assert abs(max(c.top + c.height for c in cards(a)) - Inches(6.05)) <= 10
+        low = max(c.top + c.height for c in cards(a))
+        assert low <= Inches(6.05) + 10 and (abs(low - Inches(6.05)) <= 10 or slides[i]["kind"] == "two_column")  # 글이 적은 2단 비교는 본문 끝까지 늘리지 않는다 (2026-12-30)
         assert max(c.top + c.height for c in cards(b)) <= band(b).top - Inches(0.15) + 10
         for slide in (a, b):
             tops = [c.top for c in cards(slide)]
-            assert min(tops) >= Inches(1.75) - 10 and (abs(min(tops) - Inches(1.75)) <= 10 or slides[i]["kind"] == "steps")  # 부제 없는 한 줄 제목: 본문이 1.75 로 올라온다
+            assert min(tops) >= Inches(1.65) - 10 and (abs(min(tops) - Inches(1.65)) <= 10)  # 부제 없는 한 줄 제목: 본문이 1.65 로 올라온다
 
 
 def test_two_column_boxes_have_equal_height(tmp_path):
@@ -262,7 +262,7 @@ def test_two_column_boxes_have_equal_height(tmp_path):
 
 
 def test_table_stays_in_body_with_long_key_message(tmp_path):
-    from app.deck import BODY_BOTTOM, TABLE_H as BODY_H, _table_row_heights  # 베타 AF: 표 높이 한도는 카드 안쪽(TABLE_H), 가장 작은 글자 9pt
+    from app.deck import BODY_BOTTOM, BODY_BOTTOM_FREE, TABLE_H as BODY_H, _table_row_heights  # 베타 AF: 표 높이 한도는 카드 안쪽(TABLE_H), 가장 작은 글자 9pt
     long = "이미 본관과 별관 설비를 24시간 상주 운영하고 있어 새 솔루션을 기존 운영 범위 안에서 바로 확장할 수 있습니다"
     rows, n = [], 0
     while True:  # 핵심 메시지 없이는 9pt 로 꼭 들어가는 가장 큰 표
@@ -276,4 +276,4 @@ def test_table_stays_in_body_with_long_key_message(tmp_path):
         prs = Presentation(tmp_path / "k.pptx")
         for slide in prs.slides:
             for t in [sh for sh in slide.shapes if getattr(sh, "has_table", False) and sh.has_table]:
-                assert (t.top + sum(r.height for r in t.table.rows)) <= Inches(BODY_BOTTOM) + 10
+                assert (t.top + sum(r.height for r in t.table.rows)) <= Inches(BODY_BOTTOM if any(sh.name == "결론 띠" for sh in slide.shapes) else BODY_BOTTOM_FREE) + 10

@@ -13,11 +13,13 @@ EVIDENCE_PREFIXES = (NO_EVIDENCE, SOURCE_UNVERIFIED, NO_LINK, UNOPENED, UNKNOWN_
 NO_EVIDENCE_NOTE = f"{NO_EVIDENCE}: 내용 확인 필요"  # 출처 없는 장
 NO_FIGURE_SOURCE_NOTE = f"{NO_EVIDENCE}: 핵심 수치·그래프의 값이 읽은 자료에 있는 값인지 확인 필요"  # 출처 없는 핵심 수치·그래프 장 (베타 AG)
 CHART_TO_TABLE_NOTE = "그래프 값이 숫자가 아니거나 항목 수와 맞지 않아 표로 바꿨어요. 값을 확인해 주세요"
+AUX_CHART_DROPPED_NOTE = "보조 그래프의 값이 숫자가 아니거나 항목 수와 맞지 않아 뺐어요. 값을 확인해 주세요"
 UNKNOWN_SOLUTION_NOTE = f"{UNKNOWN_SOLUTION}이 언급됨"
 NO_LINK_NOTE = f"{NO_LINK}, 확인 필요"  # 링크 없는 동향
 # 출처는 있지만 고객에게 보이는 글의 숫자가 그 출처 파일 글에 없을 때 (확인할 점: 단위를 바꿔 쓴 같은 값일 수도 있다)
 NUMBER_UNVERIFIED = "출처 자료에서 확인되지 않은 숫자"
 EFFECT_UNVERIFIED = "출처 자료에서 확인되지 않은 기대 효과"
+PRICE_MIXED = "규격별 가격 확인"  # 두 규격의 가격을 섞은 범위, 다른 규격의 가격 (`proposals.price_spec_notes`)
 WEB_RESEARCH_CHECK = "웹 조사 자료: 원문 확인"  # 출처에 웹 리서치 사본이 있는 장 (웹 숫자가 고객용 장에 그대로 들어가지 않게)
 
 
@@ -31,6 +33,20 @@ def no_evidence(text: str = "") -> str:
 
 def number_unverified(numbers) -> str:
     return f"{NUMBER_UNVERIFIED}: {', '.join(numbers)}"
+
+
+def price_mixed(value: str, right: list[str]) -> str:
+    """자료에 한 규격의 값으로 없는 가격. `right` 는 자료에 적힌 가격."""
+    return f"{PRICE_MIXED}: '{value}' 는 자료에 한 규격의 가격으로 없어요. 규격마다 나눠 적으세요" + (f" (자료의 가격: {', '.join(right)})" if right else "")
+
+
+def is_price_mixed(text: str) -> bool:
+    return str(text or "").startswith(PRICE_MIXED)
+
+
+def price_mixed_value(text: str) -> str:
+    """`price_mixed` 문구가 가리키는 가격."""
+    return str(text or "").partition("'")[2].partition("'")[0]
 
 
 def effect_unverified(text: str) -> str:
