@@ -2272,3 +2272,35 @@
     gone = setTimeout(function () { var t = document.getElementById("r-toast"); if (t) t.textContent = ""; }, 10000);
   });
 })();
+
+// 핵심 정보에서 바로 고치기: 연필을 누르면 그 줄만 입력 칸으로 바뀐다. Enter 는 저장(폼 그대로), Esc 와 "그만두기" 는 처음 값으로
+(function () {
+  function part(el, name) { var row = el.closest(".ki-quick"); return row && row.querySelector(name); }
+  function shut(el, focus) {
+    var form = part(el, "[data-quick-form]"), show = part(el, "[data-quick-show]");
+    if (!form || form.hidden) return;
+    form.reset();
+    form.hidden = true;
+    show.hidden = false;
+    if (focus) show.querySelector("[data-quick]").focus();
+  }
+  document.addEventListener("click", function (e) {
+    var pen = e.target.closest("[data-quick]"), stop = e.target.closest("[data-quick-close]");
+    if (stop) { shut(stop, true); return; }
+    if (!pen || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var form = part(pen, "[data-quick-form]");
+    if (!form) return;
+    e.preventDefault();
+    document.querySelectorAll("[data-quick-form]:not([hidden])").forEach(function (f) { shut(f, false); });
+    part(pen, "[data-quick-show]").hidden = true;
+    form.hidden = false;
+    var field = form.querySelector("select, input:not([type=hidden])");
+    field.focus();
+    if (field.type === "text") field.select();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented || !e.target.closest || !e.target.closest("[data-quick-form]")) return;
+    e.preventDefault();
+    shut(e.target, true);
+  });
+})();

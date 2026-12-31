@@ -165,6 +165,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
         decision_gaps=opps.decision_gaps(db, opp, now),
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
+        quick=_stored_form(db, opp), owners=teams.grouped_users(db, keep=opp.owner), quick_undo=opps.quick_undo(opp, request.query_params.get("did", "") if request.method == "GET" else "", user),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
@@ -476,11 +477,16 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
     return _detail_page(request, db, user, get_or_404(db, Opportunity, opportunity_id))
 
 
+def _stored_form(db: Session, opp: Opportunity) -> dict:
+    """저장된 값으로 채운 폼 값: 수정 화면과 바로 고치기가 같은 것을 쓴다."""
+    return {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
+            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
+
+
 @router.get("/{opportunity_id}/edit")
 def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, opportunity_id)
-    form = {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
-            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
+    form = _stored_form(db, opp)
     # 활동 기록의 "영업기회에 붙이기" (UX 2026-12-02 F12): 같은 고객의 아직 묶이지 않은 니즈면 미리 체크해 둔다 (저장해야 묶인다, 틀린 값은 무시)
     nid = opps.parse_id(need_id)
     need = db.get(CustomerNeed, nid) if nid is not None else None
@@ -497,9 +503,11 @@ def update(
     contact_ids: list[str] = Form([]), contact_field: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(), wf: WinForm = Depends(),
+    pf: ProgressForm = Depends(), wf: WinForm = Depends(), quick: str = Form(""),
 ):
+    """수정 화면과 상세의 "핵심 정보에서 바로 고치기"(`quick` = 고친 칸 이름)가 함께 쓰는 저장. `quick` 은 저장한 뒤 돌아갈 자리만 정한다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
+    before_quick = opps.stored_text(opp, quick) if quick in opps.QUICK_FIELDS else None
     values, error = _parse(db, name, customer_id, bm_id, memo)
     form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp)),
             **(wf.typed if wf.present else opps.win_form(opp))}
@@ -547,6 +555,8 @@ def update(
     mirror.sync(opp)
     resync_objects(db, mirror, [*before, *opps.dependents(db, opp)])
     alignment.request(db, opp, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
+    if before_quick is not None and before_quick != opps.stored_text(opp, quick):  # 바뀐 줄에서 "바꿨어요 · 되돌리기" 를 보인다
+        return RedirectResponse(f"/opportunities/{opp.id}?did={quick}#ki-{quick}", status_code=303)
     return notices.redirect(f"/opportunities/{opp.id}", "saved")
 
 
