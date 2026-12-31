@@ -46,7 +46,7 @@ def test_list_badge_and_ai_chip(user_client, db):
 
 def test_home_card_badge(user_client, db):
     _world(db)
-    card = re.search(r'aria-labelledby="h-stale">.*?</section>', user_client.get("/").text, re.S).group(0)
+    card = re.search(r'aria-labelledby="h-fu">.*?</section>', user_client.get("/").text, re.S).group(0)
     assert "AI 제안 2" in card
 
 

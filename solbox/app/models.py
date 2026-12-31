@@ -110,6 +110,7 @@ class User(Base):
     must_change_password: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 관리자가 정해 준 비밀번호: 다음 로그인 뒤 바꿔야 쓸 수 있다
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, active_history=True)  # 소속 팀 (바뀌면 `user_team_changes` 에 남는다. 하나 또는 없음, 관리자가 정한다). 옛 DB 는 migrate 가 칸을 더한다
     view_all_teams: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 다른 팀 기록 보기 (관리자가 켠다, 팀 보기 범위: app/visibility.py). 관리자는 늘 전부 본다
+    guide_closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 홈 "처음 안내"를 닫은 때 (사람마다). 비면 아직 보인다. 옛 DB 는 migrate 가 칸을 더하고, 옛 코드는 이 칸을 모른 채 그대로 돈다
 
     team: Mapped[Team | None] = relationship(back_populates="members", foreign_keys=[team_id])
 

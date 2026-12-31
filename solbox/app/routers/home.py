@@ -1,59 +1,34 @@
-"""홈 화면(오늘 할 일): 발굴 흐름, 후속 조치, 올리기 현황, 영업기회 단계, 제안 건, 최근 활동, 최신 리서치. 질의 수는 기록 수와 무관하다."""
+"""홈 화면: 처음 안내 → 사업 성과 한 줄 → 오늘 할 일(`app/today_work.py`) → 이어서 하기 → 접힌 "그 밖의 현황"(영업기회 단계·제안·최근 활동·리서치·솔루션 흐름).
+질의 수는 기록 수와 무관하다."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import follow_ups as fu_lib
-from app import bid_plans, bids, candidates, labels, money, ontology, opportunities as opps, research, team_chat, transcribe, ui
+from app import bid_plans, bids, candidates, goals, labels, money, next_step, notices, ontology, opportunities as opps, research, team_chat, today_work, ui, visibility
 from app.db import get_db
 from app.main import render
-from app import intake as intake_lib
 from app.models import AIJob, Activity, Customer, CustomerNeed, FollowUp, Intake, IntakeFile, Opportunity, Proposal, ResearchRun, Solution, User
+from app.routers._common import proposal_title_of
 from app.security import require_user
+from app.today_work import upcoming_follow_ups  # noqa: F401  (예전부터 여기서 불러 쓰던 이름)
 
 router = APIRouter()
 RECENT_LIMIT = 8  # 왼쪽 열이 오른쪽보다 길어지지 않게 (나머지는 "모두 보기")
 OPEN_PROPOSAL_LIMIT = 5
-FOLLOW_UP_DAYS = fu_lib.SOON_DAYS  # 목록 "14일 이내" 탭과 같은 기준
 LATEST_INSIGHTS, LATEST_SUGGESTIONS = 5, 3
 INTAKE_LINK_LIMIT = 5
 INTAKE_ANALYZING_LIMIT = 3
-FOLLOW_UP_SHOWN = 8
-STALE_SHOWN = 6  # 홈 "챙길 영업기회" 카드 (나머지는 목록의 멈춘 건 걸러 보기)
-STALE_VIEWS = {"": "mine", "team": "team", "all": "all"}  # 주소 ?opp= -> 보기 (기본 내 건)
+GOAL_METRICS_SHOWN = ("won", "joint", "proposal")  # 성과 한 줄이 쓰는 목표 지표 (세는 법은 `app/goals.py` 그대로)
 AI_PROBLEMS = ("not_installed", "auth", "limit", "network")
 
 
 def today() -> date:
     return date.today()
-
-
-class ActivityRef(NamedTuple):
-    """후속 조치 줄이 가리키는 활동 기록 (카드는 번호·제목만 쓴다)."""
-    id: int
-    title: str
-
-
-def upcoming_follow_ups(db: Session, today: date, days: int = FOLLOW_UP_DAYS) -> list[dict]:
-    """끝나지 않은 후속 조치 중 기한이 `today + days` 이내(지난 것 포함)인 것. 기한순. 줄마다 상대 기한 글(`rel`)도 담는다.
-    기한 지난 할 일은 계속 쌓이므로 필요한 칸만 읽는다 (속도 개선 2026-12-10: 활동 기록 원문까지 줄마다 읽었다)."""
-    limit = today + timedelta(days=days)
-    stmt = (
-        select(FollowUp.id, FollowUp.position, FollowUp.task, FollowUp.owner, FollowUp.due, FollowUp.owner_user_id, Activity.id, Activity.title)
-        .join(Activity, FollowUp.activity_id == Activity.id)
-        .where(FollowUp.done.is_(False), FollowUp.due.is_not(None), FollowUp.due <= limit)
-        .order_by(FollowUp.due, Activity.id, FollowUp.position, FollowUp.id)
-    )
-    return [
-        {"activity": ActivityRef(aid, title or ""), "id": fid, "index": pos, "task": task, "owner": owner, "due": due, "overdue": due < today,
-         "done": False, "rel": ui.relative_due(due, today), "customers": [], "owner_user_id": owner_user_id}
-        for fid, pos, task, owner, due, owner_user_id, aid, title in db.execute(stmt)
-    ]
 
 
 def stage_flow(db: Session, today: date) -> dict:
@@ -71,7 +46,7 @@ def stage_flow(db: Session, today: date) -> dict:
 
 def opportunity_bars(db: Session) -> dict:
     """영업기회: 진행 중 단계 + 수주의 건수(막대 길이는 가장 많은 단계 = 100%)와 금액 합, 진행 중 합계(건수·금액·금액 없는 건수), 전체. 질의 한 번.
-    금액 합은 늘 전체 기준이다 (챙길 영업기회 카드의 내 건·우리 팀 탭을 따르지 않는다)."""
+    금액 합은 늘 전체 기준이다 (오늘 할 일 카드의 보기 탭을 따르지 않는다)."""
     rows = db.execute(select(Opportunity.stage, func.count(), func.sum(Opportunity.amount), func.count(Opportunity.amount)).group_by(Opportunity.stage)).all()
     count = {r[0]: r[1] for r in rows}
     amount = {r[0]: r[2] or 0 for r in rows}
@@ -87,33 +62,6 @@ def opportunity_bars(db: Session) -> dict:
     open_codes = ontology.OPPORTUNITY_OPEN_STAGES
     return {"bars": bars, "by_amount": by_amount, "open": sum(count.get(c, 0) for c in open_codes), "total": sum(count.values()),
             "open_amount": money.format_amount(sum(amount.get(c, 0) for c in open_codes) or None), "open_missing": sum(missing.get(c, 0) for c in open_codes)}
-
-
-def stale_opportunities(db: Session, user: User, now: date, view: str) -> dict:
-    """홈 "챙길 영업기회": 진행 중이고 멈춘 영업기회. view = mine / team / all. 질의 수는 건수와 무관하다
-    (진행 중 영업기회 한 번 + 담당·팀 미리 읽기 + 마지막 접촉). 날짜가 지난 사유가 있는 건 → 금액 큰 건 순."""
-    rows = list(db.scalars(select(Opportunity).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
-                           .options(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team))))
-    detail = opps.stale_detail(db, rows, now)
-    badges = {i: [(t, x) for _, t, x in d] for i, d in detail.items()}
-    stale = [o for o in rows if badges[o.id]]
-    mine = [o for o in stale if o.owner_user_id == user.id]
-    team = [o for o in stale if user.team_id is not None and opps.team_id_of(o) == user.team_id]
-    picked = {"mine": mine, "team": team, "all": stale}[view]
-    picked.sort(key=lambda o: (not any(t == "bad" for t, _ in badges[o.id]), -(o.amount or 0), o.id))
-    from app import opportunity_ai
-
-    shown = picked[:STALE_SHOWN]
-    ai = opportunity_ai.pending_counts(db, [o.id for o in shown]) if shown else {}
-    items = []
-    for o in shown:
-        # 가장 심한 사유 하나만 앞에 (위험이면 배지, 주의면 흐린 글), 나머지는 흐린 글로 (홈 비평 2026-12-04 F2: 모든 줄이 배지 벽이었다)
-        (code, tone, text), *rest = detail[o.id]
-        fix_label, fix_href = opps.STALE_FIX[code]
-        items.append({"opp": o, "badges": badges[o.id], "lead": {"code": code, "tone": tone, "text": text}, "rest": [x for _, _, x in rest],
-                      "fix": {"label": fix_label, "href": fix_href.format(id=o.id)}, "amount": money.format_amount(o.amount), "ai": ai.get(o.id, 0)})
-    return {"items": items, "counts": {"mine": len(mine), "team": len(team), "all": len(stale)}, "who": view, "more": max(0, len(picked) - STALE_SHOWN),
-            "has_team": user.team_id is not None}
 
 
 def ai_problem(db: Session) -> str | None:
@@ -173,24 +121,19 @@ def recent_activities(db: Session) -> list[dict]:
     return [{"a": a, "needs": needs.get(a.id, 0), "follow_ups": fus.get(a.id, 0)} for a in rows]
 
 
-def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_count: int, now: date, bids_new: int = 0, plans_noticed: int = 0, called: int = 0) -> list[dict]:
-    """홈 맨 위 "내 할 일" 띠 (UX 개선 2026-11-26): 지금 챙길 것의 건수와 바로 가기. 화면에는 0 이 아닌 칸만 보인다
-    (UX 2026-12-02 F1: 0 칸이 첫 화면을 차지하지 않게. 기한 지난 후속 조치는 후속 조치 카드 머리에도 보인다).
-    질의 수는 기록 수와 무관하다 (과제 한 번, AI 제안함, 정렬 판단 두 번)."""
+def my_work(db: Session, user: User, now: date, ai_n: int | None = None, bids_new: int = 0, plans_noticed: int = 0, called: int = 0) -> list[dict]:
+    """홈 "그 밖에 챙길 것" 칩: 오늘 할 일 목록에 없는 것의 건수와 바로 가기. 화면에는 0 이 아닌 칸만 보인다. 후속 조치·챙겨야 할 영업기회는
+    오늘 할 일에, 올린 파일의 확인 대기는 이어서 하기에 있으므로 여기 다시 두지 않는다 (2027-01-01). 질의 수는 기록 수와 무관하다 (과제 한 번, AI 제안함, 정렬 판단 한 번)."""
     from app import ai_inbox, alignment
     from app.models import Initiative
 
     mine = [i for i in db.scalars(select(Initiative).where(Initiative.owner_user_id == user.id, Initiative.status.in_(ontology.INITIATIVE_OPEN)))]
     late = sum(1 for i in mine if i.due and i.due < now)
-    off = len(alignment.misaligned_ids(db, "initiative")) + len(alignment.misaligned_ids(db, "opportunity"))
-    overdue = sum(1 for f in follow_ups if f["overdue"])
+    off = sum(len(ids) for ids in alignment.misaligned_by(db, ("initiative", "opportunity")).values())
     return [
-        {"key": "fu", "label": "기한 지난 후속 조치", "n": overdue, "href": "/follow-ups", "tone": "bad" if overdue else ""},
         {"key": "initiative", "label": "내 열린 과제", "n": len(mine), "sub": f"기한 지남 {late}" if late else "", "href": "/initiatives?who=mine", "tone": "bad" if late else ""},
-        {"key": "stale", "label": "멈춘 내 영업기회", "n": stale["counts"]["mine"], "href": "/opportunities?stale=1&who=mine", "tone": "warn" if stale["counts"]["mine"] else ""},
-        {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db), "href": "/ai/inbox", "tone": "brand"},
+        {"key": "ai", "label": "반영 대기 AI 제안", "n": ai_inbox.pending_count(db, ai_n), "href": "/ai/inbox", "tone": "brand"},
         {"key": "align", "label": "사업 방향과 안 맞는 기록", "n": off, "href": "/initiatives?align=off", "tone": "warn" if off else ""},
-        {"key": "intake", "label": f"{ontology.label('intake')} 확인 대기", "n": ready_count, "href": "/intake", "tone": "brand" if ready_count else ""},
         {"key": "chat", "label": "나를 부른 글", "n": called, "href": "/team-chat", "tone": "brand"},  # 팀 대화 (2026-12-31)
         {"key": "bids", "label": "새 입찰 공고", "n": bids_new, "href": "/bids", "tone": "brand"},  # 목록을 마지막으로 연 뒤 들어온 공고 (2026-12-10)
         {"key": "bid_plans", "label": "관심 발주계획 공고", "n": plans_noticed, "href": "/bid-plans?view=starred", "tone": "brand"},  # 별표한 발주계획이 공고됨 (2026-12-10 2단계)
@@ -198,8 +141,21 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
 
 
 def is_fresh_install(db: Session) -> bool:
-    """솔루션·활동 기록·고객이 하나도 없으면 막 설치한 상태다 (홈에 "처음 시작하기" 안내를 보인다)."""
-    return not any(db.scalar(select(func.count()).select_from(m).execution_options(**candidates.WITH)) for m in (Solution, Activity, Customer))
+    """솔루션·활동 기록·고객이 하나도 없으면 막 설치한 상태다 (홈에 "처음 시작하기" 안내를 보인다). 질의 한 번."""
+    found = [select(m.id).limit(1).scalar_subquery() for m in (Solution, Activity, Customer)]
+    return not any(x is not None for x in db.execute(select(*found).execution_options(**candidates.WITH)).one())
+
+
+def business_results(db: Session, user: User, now: date) -> dict | None:
+    """홈 "사업 성과 한 줄": 목표 진척 화면(`/goals`)과 같은 해·같은 계산(`goals.progress`)에서 수주·공동 수주·제안 기획만 뽑는다. 목표가 없으면 None.
+    세는 기록은 보는 사람의 범위라 `scope` 글로 그 점을 밝힌다."""
+    year = goals.default_year(now)
+    data = goals.progress(db, year, now, GOAL_METRICS_SHOWN) if year is not None else None
+    if data is None:
+        return None
+    m = {x.code: x for x in data["metrics"]}
+    return {"year": year, "won": m.get("won"), "joint": m.get("joint"), "proposal": m.get("proposal"), "gaps": len(m["won"].gaps) if "won" in m else 0,
+            "scope": "모든 팀의 기록 기준" if visibility.sees_all(user) else "내가 볼 수 있는 기록 기준"}
 
 
 def summary_sentence(overdue: int, ready: int, called: int = 0) -> str:
@@ -216,81 +172,60 @@ def summary_sentence(overdue: int, ready: int, called: int = 0) -> str:
     return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
 
 
-OPP_STEPS_SHOWN = 5
+GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이어지는 순서 그대로 (디자인팀 기준 6장)
+    ("솔루션 고르기", "고객에게 권할 솔루션을 찾아요.", "/solutions"),
+    ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
+    ("영업기회로 관리", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
+    ("수주 적기", "품의 결재일을 적으면 목표 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"),
+)
 
 
-def opportunity_steps(db: Session, today: date, user: User, mine_only: bool, days: int = FOLLOW_UP_DAYS) -> list[dict]:
-    """진행 중 영업기회의 "다음 할 일" 중 기한이 `today + days` 이내(지난 것 포함)인 것 (6차 F3: 홈 "오늘 할 일"에 견적 기한이 안 보였다).
-    후속 조치와 같은 기간·같은 "내 할 일" 기준(담당 계정 = 나). 기한순, 질의 한 번 (고객 이름은 함께 읽는다).
-    날짜만 있고 할 일 글이 빈 옛 자료도 넣는다: 화면은 "다음 할 일 적기"로 고칠 곳에 잇는다 (홈 비평 2026-12-04 F1: 기한이 목록에서 사라졌다)."""
-    from sqlalchemy.orm import joinedload
-
-    stmt = (select(Opportunity).options(joinedload(Opportunity.customer))
-            .where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES),
-                   Opportunity.next_step_due.is_not(None), Opportunity.next_step_due <= today + timedelta(days=days))
-            .order_by(Opportunity.next_step_due, Opportunity.id))
-    if mine_only:
-        stmt = stmt.where(Opportunity.owner_user_id == user.id)
-    return [{"id": o.id, "name": o.name, "step": o.next_step, "due": o.next_step_due, "customer": o.customer.name if o.customer else "",
-             "rel": ui.relative_due(o.next_step_due, today, False)} for o in db.scalars(stmt.limit(OPP_STEPS_SHOWN)).unique()]
+def todo_view(fu: str, opp: str) -> str:
+    """주소 -> 오늘 할 일의 보기. `?fu=mine`(내 할 일)·`?opp=team`(우리 팀)·`?opp=all`(전체)은 예전 주소 그대로다. 그 밖에는 전체."""
+    return "mine" if fu == "mine" else "team" if opp == "team" else "all"
 
 
 @router.get("/")
 def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    now = today()
-    follow_ups = upcoming_follow_ups(db, now)
-    mine_only = fu == "mine"  # 후속 조치 카드의 "내 할 일" 보기: 주소로만 기억한다. 내 것 = 담당 칸이 내 이름과 정확히 일치해 연결된 것 (owner_user_id)
-    mine_count = sum(1 for f in follow_ups if f["owner_user_id"] == user.id)
-    all_count = len(follow_ups)
-    overdue = sum(1 for f in follow_ups if f["overdue"])  # 제목 줄 문장은 보기와 상관없이 전체 기준
-    if mine_only:
-        follow_ups = [f for f in follow_ups if f["owner_user_id"] == user.id]
-    fu_tabs = [ui.SegTab("", f"{FOLLOW_UP_DAYS}일 이내", all_count, "/", not mine_only), ui.SegTab("mine", "내 할 일", mine_count, "/?fu=mine", mine_only, keep=True)]
-    intake = intake_summary(db, user)
-    view = STALE_VIEWS.get(opp, "mine")
-    if view == "team" and user.team_id is None:
-        view = "mine"
-    stale = stale_opportunities(db, user, now, view)
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("opp", "notice", "nt", "fu_toggled", "undo_id", "prev", fu_lib.TAKEN_PARAM, fu_lib.BLANK_PARAM)]
-    from urllib.parse import urlencode
-
-    def stale_href(code: str) -> str:
-        pairs = keep + ([("opp", code)] if code else [])
-        return "/" + (f"?{urlencode(pairs)}" if pairs else "")
-
-    stale_tabs = [ui.SegTab("", "내 건", stale["counts"]["mine"], stale_href(""), view == "mine")]
-    if stale["has_team"]:
-        stale_tabs.append(ui.SegTab("team", "우리 팀", stale["counts"]["team"], stale_href("team"), view == "team"))
-    stale_tabs.append(ui.SegTab("all", "전체", stale["counts"]["all"], stale_href("all"), view == "all"))
-    stale_list = "/opportunities?stale=1" + {"mine": "&who=mine", "team": "&who=team", "all": ""}[view]
-    flow, opp = stage_flow(db, now), opportunity_bars(db)
-    recent = recent_activities(db)
-    fresh_install = is_fresh_install(db)
-    shown_fu = follow_ups[:FOLLOW_UP_SHOWN]
-    unowned = [f["id"] for f in shown_fu if f["owner_user_id"] is None and not (f["owner"] or "").strip()]
     from app.activity_rows import owner_matches_name
 
+    now = today()
+    todo = today_work.build(db, user, now, todo_view(fu, opp))
+    view = todo["view"]
+    todo_tabs = [ui.SegTab("", "전체", todo["counts"]["all"], "/", view == "all"), ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/?fu=mine", view == "mine", keep=True)]
+    if todo["has_team"]:
+        todo_tabs.append(ui.SegTab("team", "우리 팀", todo["counts"]["team"], "/?opp=team", view == "team"))
+    intake = intake_summary(db, user)
+    flow, bars = stage_flow(db, now), opportunity_bars(db)
+    unlinked = [f for f in todo["follow_ups"] if f["owner_user_id"] is None]
+    unowned = [f["id"] for f in unlinked if not (f["owner"] or "").strip()]
     # 담당 글이 내 이름인데 계정과 이어지지 않은 줄 (재비평 F3: "담당 김관리"인데 "내 할 일 0"이라 헷갈렸다) — 한 번에 잇기를 권한다
-    same_name = [f["id"] for f in shown_fu if f["owner_user_id"] is None and (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
-    work = my_work(db, user, upcoming_follow_ups(db, now) if mine_only else follow_ups, stale_opportunities(db, user, now, "mine") if view != "mine" else stale,
-                   intake["ready_count"], now, bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
+    same_name = [f["id"] for f in unlinked if (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
+    work = my_work(db, user, now, todo["ai_n"], bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
+    fresh_install, mine, opened, settings = is_fresh_install(db), today_work.my_proposals(db, user), open_proposals(db), request.app.state.settings
     return render(
         request, "home.html",
-        today=now, date_line=ui.today_line(now), summary=summary_sentence(overdue, intake["ready_count"], called), fresh_install=fresh_install,
-        recent=recent, follow_ups=shown_fu, fu_tabs=fu_tabs, mine_only=mine_only,
-        follow_up_more=max(0, len(follow_ups) - FOLLOW_UP_SHOWN),
-        intake=intake, max_files=intake_lib.MAX_FILES,
-        max_mb=request.app.state.settings.max_upload_mb, max_note=intake_lib.MAX_NOTE, max_paste=intake_lib.MAX_PASTE,
-        transcriber_ready=transcribe.get(request.app.state.settings).available(),
-        flow=flow, opp=opp, stale=stale, quiet_days=ontology.OPPORTUNITY_QUIET_DAYS, stale_tabs=stale_tabs, stale_list=stale_list, research=latest_research(db), proposals=open_proposals(db), ai_problem=ai_problem(db),
+        today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["overdue_all"], intake["ready_count"], called), fresh_install=fresh_install,
+        guide=GUIDE_STEPS if user.guide_closed_at is None and not fresh_install else None,
+        results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS, quiet_days=ontology.OPPORTUNITY_QUIET_DAYS,
+        unowned=unowned, same_name=same_name, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
+        recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
         taken_undo=fu_lib.taken_undo(request),
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
-        work=[w for w in work if w["n"] and w["key"] != "fu" and not (w["key"] == "stale" and stale["counts"]["all"])],  # 멈춘 건 카드가 보이면 같은 건수 칩은 빼요 (F3)
-        overdue=overdue, fu_overdue=sum(1 for f in follow_ups if f["overdue"]), unowned=unowned, same_name=same_name,
-        opp_steps=opportunity_steps(db, now, user, mine_only),
+        work=[w for w in work if w["n"]],
         nav_called_count=lambda: called,
+        nav_ready_count=lambda: intake["ready_count"],
         nav_bids_count=lambda: bids_new,  # 메뉴 숫자도 같은 값 (질의 한 번)
     )
+
+
+@router.post("/home/guide/close")
+def close_guide(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """홈 "처음 안내" 닫기: 누른 사람에게만 다시 보이지 않는다. 두 번 눌러도 처음 닫은 때가 남는다."""
+    if user.guide_closed_at is None:
+        user.guide_closed_at = datetime.now()
+        db.commit()
+    return notices.redirect("/", "guide_closed")
 
 
 @router.get("/ui/top-status")

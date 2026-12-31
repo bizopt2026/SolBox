@@ -224,7 +224,7 @@ def test_home_my_follow_ups_switch(user_client, db, kim):
     db.commit()
     all_card = _home_fu(user_client.get("/").text)
     assert "내 일" in all_card and "남의 일" in all_card and "담당 없음" in all_card
-    assert re.search(r'<a href="/\?fu=mine">내 할 일<b>1</b></a>', all_card) and re.search(r'<a href="/" aria-current="page">14일 이내<b>3</b></a>', all_card)
+    assert re.search(r'<a href="/\?fu=mine">내 할 일<b>1</b></a>', all_card) and re.search(r'<a href="/" aria-current="page">전체<b>3</b></a>', all_card)
     mine = _home_fu(user_client.get("/?fu=mine").text)
     assert "내 일" in mine and "남의 일" not in mine and "담당 없음" not in mine
     assert re.search(r'<a href="/\?fu=mine" aria-current="page">내 할 일<b>1</b></a>', mine)

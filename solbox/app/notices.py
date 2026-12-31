@@ -152,6 +152,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "pdf_built": ("ok", "PDF 를 만들었어요. 'PDF 미리보기'로 열어 보세요."),
     "pdf_failed": ("error", "PDF 를 만들지 못했어요. PPT 는 그대로 쓸 수 있어요 (관리자는 logs\\app.log 에서 원인을 볼 수 있어요)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없어요."),
+    "guide_closed": ("ok", "처음 안내를 닫았어요. 쓰는 법은 도움말에서 언제든 볼 수 있어요."),  # 홈 (2027-01-01)
     "fu_mine": ("ok", "내 할 일로 바꿨어요."),
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),

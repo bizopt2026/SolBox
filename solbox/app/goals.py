@@ -117,9 +117,10 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int) -> None:
         won.gaps.append({"name": o.name, "url": f"/opportunities/{o.id}/edit#win", "why": "수주 단계인데 수주 품의 결재일이 비어 있어 세지 않았어요"})
 
 
-def progress(db: Session, year: int, today: date) -> dict | None:
-    """그해 지표들. 목표가 없는 해면 None. elapsed = 그해가 지난 비율(%) — 올해면 오늘까지, 지난해 100, 앞으로의 해 0."""
-    targets = ontology.GOAL_TARGETS.get(year)
+def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None = None) -> dict | None:
+    """그해 지표들. 목표가 없는 해면 None. elapsed = 그해가 지난 비율(%) — 올해면 오늘까지, 지난해 100, 앞으로의 해 0.
+    `only` 는 그 지표들만 센다 (홈의 성과 한 줄: 세는 법은 같고 쓰지 않는 지표의 질의만 뺀다)."""
+    targets = {code: v for code, v in ontology.GOAL_TARGETS.get(year, {}).items() if only is None or code in only}
     if not targets:
         return None
     metrics = {code: Metric(code, label, ontology.GOAL_METRIC_RULES[code], targets[code][0], _due(year, targets[code][1]))

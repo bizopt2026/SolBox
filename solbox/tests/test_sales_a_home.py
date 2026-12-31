@@ -1,11 +1,11 @@
-"""영업 A 단계: 홈의 "챙길 영업기회" 카드와 영업기회 카드의 금액 합계."""
+"""영업 A 단계: 홈의 챙겨야 할 영업기회(2027-01-01 부터 "오늘 할 일" 카드 안)와 영업기회 카드의 금액 합계."""
 import re
 from datetime import date, timedelta
 
 from sqlalchemy import event, select
 
+from app import today_work
 from app.models import Customer, Opportunity, Team, User
-from app.routers import home
 from tests.conftest import make_user
 
 TODAY = date.today()
@@ -33,20 +33,24 @@ def _world(db, n_mine=2):
 
 
 def _card(page):
-    return re.search(r'<section class="card[^"]*" aria-labelledby="h-stale">.*?</section>', page, re.S).group(0)
+    return re.search(r'<section class="card[^"]*" aria-labelledby="h-fu">.*?</section>', page, re.S).group(0)
 
 
-def test_card_defaults_to_mine_with_tab_counts(user_client, db):
+def test_card_shows_everything_with_mine_first_and_tab_counts(user_client, db):
     _world(db)
     card = _card(user_client.get("/").text)
-    assert "챙길 영업기회" in card
-    assert "내 멈춘 건 0" in card and "팀 멈춘 건" not in card and "괜찮은 건" not in card and "수주 건" not in card
-    assert re.search(r"내 건<b>2</b>", card) and re.search(r"우리 팀<b>3</b>", card) and re.search(r"전체<b>4</b>", card)
-    assert "다음 할 일 없음" in card and "1억" in card
+    assert all(x in card for x in ("내 멈춘 건 0", "내 멈춘 건 1", "팀 멈춘 건", "남의 멈춘 건")) and "수주 건" not in card
+    assert max(card.index("내 멈춘 건 0"), card.index("내 멈춘 건 1")) < min(card.index("팀 멈춘 건"), card.index("남의 멈춘 건"))  # 내 것이 먼저
+    # 건수는 14일 안의 다음 할 일(괜찮은 건, 3일 뒤)까지 함께 센다
+    assert re.search(r"내 할 일<b>3</b>", card) and re.search(r"우리 팀<b>4</b>", card) and re.search(r"전체<b>5</b>", card)
+    assert "다음 할 일을 적어 주세요" in card and "1억" in card
+    assert "괜찮은 건" not in card.split('class="todo-soon"')[0] and "괜찮은 건" in card.split('class="todo-soon"')[1]  # 앞으로의 일은 접힌 줄에
 
 
-def test_card_team_and_all_views(user_client, db):
+def test_card_mine_team_and_all_views(user_client, db):
     _world(db)
+    mine = _card(user_client.get("/?fu=mine").text)
+    assert "내 멈춘 건 0" in mine and "팀 멈춘 건" not in mine and "남의 멈춘 건" not in mine
     team = _card(user_client.get("/?opp=team").text)
     assert "팀 멈춘 건" in team and "남의 멈춘 건" not in team
     every = _card(user_client.get("/?opp=all").text)
@@ -55,14 +59,17 @@ def test_card_team_and_all_views(user_client, db):
 
 def test_card_empty_mine_message(user_client, db):
     _world(db, n_mine=0)
-    card = _card(user_client.get("/").text)
-    assert "멈춘 내 영업기회가 없어요" in card
+    ok = db.scalar(select(Opportunity).where(Opportunity.name == "괜찮은 건"))
+    ok.next_step_due = TODAY + timedelta(days=60)
+    db.commit()
+    card = _card(user_client.get("/?fu=mine").text)
+    assert "내 담당 후속 조치가 없어요" in card and "data-opp=" not in card
 
 
-def test_card_shows_at_most_six_and_links_to_list(user_client, db):
-    _world(db, n_mine=8)
-    card = _card(user_client.get("/").text)
-    assert card.count('class="opp-row"') == 6
+def test_card_shows_at_most_ten_and_links_to_list(user_client, db):
+    _world(db, n_mine=12)
+    card = _card(user_client.get("/?fu=mine").text)
+    assert card.split('class="todo-soon"')[0].count("data-opp=") == today_work.TODAY_SHOWN == 10 and "외 2건" in card
     assert 'href="/opportunities?stale=1&amp;who=mine"' in card
 
 
@@ -99,8 +106,9 @@ def test_query_count_does_not_grow_with_opportunities(app, user_client, db):
     assert large == small, (small, large)
 
 
-def test_stale_opportunities_helper_counts(db):
+def test_today_build_counts(db):
     make_user(db, "kim", name="김영업")
     me = _world(db)
-    got = home.stale_opportunities(db, me, TODAY, "all")
-    assert got["counts"] == {"mine": 2, "team": 3, "all": 4} and got["who"] == "all" and len(got["items"]) == 4
+    got = today_work.build(db, me, TODAY, "all")
+    assert got["counts"] == {"mine": 3, "team": 4, "all": 5} and got["view"] == "all" and len(got["today"]) == 4 and len(got["soon"]) == 1
+    assert got["stale_n"] == 4 and got["today_n"] == 4 and got["soon_n"] == 1

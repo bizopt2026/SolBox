@@ -110,12 +110,14 @@ def checked_by_default(row: dict) -> bool:
     return bool(row.get("pick")) and bool(row.get("verified"))
 
 
-def pending_count(db: Session) -> int:
-    """반영 대기 제안 수 (홈 "내 할 일"). 질의 수는 기록 수와 무관하다 (대상 기록을 하나씩 읽지 않는다: 대상을 지우면 대화도 지워진다)."""
+def pending_count(db: Session, opportunities_n: int | None = None) -> int:
+    """반영 대기 제안 수 (홈 "그 밖에 챙길 것"). `opportunities_n` 은 홈이 이미 센 진행 중 영업기회의 대기 제안 수 (같은 것을 다시 묻지 않게). 질의 수는 기록 수와 무관하다 (대상 기록을 하나씩 읽지 않는다: 대상을 지우면 대화도 지워진다)."""
     from app import opportunity_ai
 
-    open_ids = list(db.scalars(select(Opportunity.id).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))))
-    n = sum(opportunity_ai.pending_counts(db, open_ids).values())
+    if opportunities_n is None:
+        open_ids = list(db.scalars(select(Opportunity.id).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))))
+        opportunities_n = sum(opportunity_ai.pending_counts(db, open_ids).values())
+    n = opportunities_n
     # 대화(AIThread)와 이어 읽는다: 볼 수 없는 팀 기록의 대화는 세지 않는다 (팀 보기 범위, app/visibility.py)
     for sugs in db.scalars(select(AIMessage.suggestions).join(AIThread, AIThread.id == AIMessage.thread_id)
                            .where(AIMessage.role == "assistant", func.json_array_length(AIMessage.suggestions) > 0)):

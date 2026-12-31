@@ -280,6 +280,23 @@ def row_info(db: Session, type_code: str, items) -> dict[int, dict]:
     return {i: {"links": links[i], "latest": latest.get(i)} for i in ids}
 
 
+def next_href(step) -> str:
+    """목록의 "다음 할 일" 이 여는 주소. 파란 버튼이 파일 내려받기인 상태(제안서 완성)는 받지 않고 그 기록의 화면으로 간다: 목록에서 눌렀는데 파일이 내려오면
+    짧은 말("영업기회 만들기")과 다른 일이 된다. 나머지는 규칙이 준 주소 그대로 (`next_step.NextStep.link`)."""
+    return step.url if step.link == f"{step.url}/deck" else step.link
+
+
+def proposal_title_of(db: Session, user, proposals):
+    """목록·홈이 쓰는 제안 이름 함수. 제목이 빈 제안은 프로젝트 이름으로 짓는데, 그 프로젝트를 볼 수 없는 사람에게는 대상 이름만 쓴다 (`next_step.proposal_titles`).
+    찾기·정렬도 이 이름으로 한다 (볼 수 없는 이름이 찾기에 걸리지 않게). 이름을 지어야 하는 제안만 한 번에 읽는다."""
+    from app import next_step
+    from app.proposals import target_name
+
+    named = [p for p in proposals if not p.title and p.project_id is not None]
+    titles = next_step.proposal_titles(db, user, named) if named else {}
+    return lambda p: p.title or titles.get(p.id) or f"{target_name(p)} 제안"
+
+
 def newest_first(activities) -> list[Activity]:
     """날짜 최신순. 날짜 없는 활동은 맨 뒤."""
     return sorted(
