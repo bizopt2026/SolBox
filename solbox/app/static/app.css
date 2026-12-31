@@ -2975,7 +2975,8 @@ a.fl-v:hover { color: var(--brand); }
 @media (max-width: 600px) {
   .nextstep { flex-direction: column; align-items: stretch; }
   .ns-say { flex: none; }
-  .ns-acts, .nextstep:has(.ns-form[open]) .ns-acts { flex: none; flex-direction: column; align-items: stretch; }
+  .ns-acts { flex: none; flex-direction: column; align-items: stretch; }
+  .nextstep:has(.ns-form[open]) .ns-acts { flex: none; flex-direction: column; align-items: stretch; }
   .ns-acts form, .ns-acts .button, .ns-acts button { width: 100%; }
   .ns-acts .button, .ns-acts button, .ns-form-body input { min-height: 44px; }
   .ns-form-body .fld, .ns-form-body .fld.grow { flex: 1 1 100%; }
