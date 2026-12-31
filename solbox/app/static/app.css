@@ -1701,6 +1701,9 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); }
 .seg-radio label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .unit-pick { border: 0; margin: 0; padding: 0; }
 .unit-pick legend { padding: 0; margin-bottom: 6px; font-weight: var(--fw-strong); }
+.next-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } /* 목록 위의 "지금 할 일" 한 줄: 글과 작은 단추 하나 */
+@media (scripting: enabled) { .only-noscript { display: none; } } /* 스크립트가 대신 하는 단추 */
+.report-guide { margin: 0 0 var(--s3); }
 .report-preview { margin: var(--s3) 0 0; font-size: var(--fs-note); }
 .check-table td, .plan-table td { vertical-align: top; }
 .check-table td:nth-child(2), .check-table td:nth-child(3) { white-space: nowrap; }

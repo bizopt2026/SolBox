@@ -28,7 +28,7 @@
     </table></div>
     {% set counts = {} %}{% for it in check %}{% set _ = counts.update({it.result: counts.get(it.result, 0) + 1}) %}{% endfor %}
     {% set left = check | selectattr("result", "in", ont.PLAN_CARRY_RESULTS) | list | length %}
-    <div class="row check-foot"><button type="submit" class="primary">점검 저장</button>
+    <div class="row check-foot"><button type="submit" name="go" value="plan" class="primary">저장하고 다음 계획으로</button> <button type="submit">저장만</button>
       <span class="muted">{% for code, text in ont.PLAN_RESULTS.items() if counts.get(code) %}{{ text }} {{ counts[code] }}{{ " · " if not loop.last }}{% endfor %}{% if counts.get("") %}{{ " · " if counts | length > 1 }}점검 안 함 {{ counts[""] }}{% endif %} → {{ left }}개가 다음 계획으로 넘어가요</span></div>
     </fieldset>
   </form>

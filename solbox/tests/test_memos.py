@@ -105,7 +105,7 @@ def test_memos_belong_to_their_owner(app, client, user_client, db):
 
 def test_memo_box_in_today_menu_and_tabs(user_client, client, db):
     page = user_client.get("/memos").text
-    assert 'href="/memos"' in page and "메모함" in page
+    assert 'href="/memos"' in page and "<h1>받은 메모" in page
     assert "내 정보 › 띵즈 연결" in page  # 아직 연결하지 않았다
     key = _key(db)
     _send(client, key, [TODO, {"id": "t2", "title": "회의 준비", "status": "open"}])
@@ -136,7 +136,7 @@ def test_memo_prefills_activity_and_raw_save_links_it(user_client, client, db):
     _send(client, _key(db), [TODO])
     m = db.query(Memo).one()
     page = user_client.get(f"/activities/new?memo={m.id}").text
-    assert f'name="memo_id" value="{m.id}"' in page and "메모함의 띵즈 메모에서 채웠어요" in page
+    assert f'name="memo_id" value="{m.id}"' in page and "받은 메모에서 채웠어요" in page
     assert "견적서 보내기\n프로젝트: 한빛병원 제안\n완료: 2026-12-08\n\n김과장 메일로\n\n[x] 단가 확인\n\n견적 양식 https://example.com/a</textarea>" in page
     r = user_client.post("/activities/raw", data={"raw_text": thingz.memo_text(m), "memo_id": str(m.id)}, follow_redirects=False)
     a = db.query(Activity).one()

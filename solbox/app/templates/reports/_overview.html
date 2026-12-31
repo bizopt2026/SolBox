@@ -7,6 +7,7 @@
 {% set check_vals = typed.check if typed is not none else {} %}
 {% set plan_rows = typed.plan if typed is not none else none %}
 {% set carried_ids = plan | selectattr("carried_from_id") | map(attribute="id") | list %}
+{% if not confirmed %}<p class="muted report-guide">세 칸을 보고 아래 버튼을 누르면 보고가 끝나요. 2~4단계는 더 자세히 고칠 때만 열어요.</p>{% endif %}
 <form method="post" action="/reports/{{ report.id }}/quick" class="report-quick" data-summary>
   {{ rev_fields(report, form.conflict if typed is not none else none, "/reports/" ~ report.id ~ "?step=overview") }}
   {{ form_token() }}
@@ -26,7 +27,7 @@
       {% if data.activities %}
       <ul class="ov-lines">{% for a in data.activities[-activity_preview:] | reverse %}<li><span class="muted">{{ kdate(a.date) }}</span> {{ a.title or "(제목 없음)" }}{% if a.customers %} <span class="muted">· {{ a.customers | join(", ") }}</span>{% endif %}</li>{% endfor %}</ul>
       {% if data.activities | length > activity_preview %}<p class="muted small">외 {{ data.activities | length - activity_preview }}건은 <a href="?step=result">실적</a>에서</p>{% endif %}
-      {% else %}<p class="muted">이 기간에 남긴 활동 기록이 없어요.</p>{% endif %}
+      {% else %}<p class="muted">이 기간에 남긴 활동 기록이 없어요. <a href="/activities/new">활동 기록 쓰기</a></p>{% endif %}
     </section>
 
     <section class="card col" aria-labelledby="ov-check-h">
@@ -44,7 +45,7 @@
 
     <section class="card col" aria-labelledby="ov-plan-h">
       <div class="card-head"><h2 id="ov-plan-h">다음 계획 <span class="muted small">{{ next_text }}</span></h2><a class="small" href="?step=plan">담당·고객까지</a></div>
-      <ul class="ov-lines ov-plan" id="ov-plan-rows">
+      <ul class="ov-lines ov-plan" id="ov-plan-rows" data-row-focus>
       {% for it in (plan_rows if plan_rows is not none else plan) %}
         {% if plan_rows is not none %}{% set v = it %}{% else %}{% set v = {"id": it.id, "task": it.task, "owner": it.owner, "due": it.due.isoformat() if it.due else "", "note": it.note, "customer": it.customer.name if it.customer else ""} %}{% endif %}
         <li><input type="hidden" name="pi_id" value="{{ v.id or '' }}"><input type="hidden" name="pi_owner" value="{{ v.owner }}"><input type="hidden" name="pi_note" value="{{ v.note }}"><input type="hidden" name="pi_customer" value="{{ v.customer }}">
@@ -52,8 +53,9 @@
           <input name="pi_task" value="{{ v.task }}" aria-label="할 일"> <input type="date" name="pi_due" value="{{ v.due }}" aria-label="기한"></li>
       {% endfor %}
         <li><input type="hidden" name="pi_id" value=""><input type="hidden" name="pi_owner" value=""><input type="hidden" name="pi_note" value=""><input type="hidden" name="pi_customer" value="">
-          <input name="pi_task" placeholder="+ 새 할 일" aria-label="새 할 일"> <input type="date" name="pi_due" aria-label="기한"></li>
+          <input name="pi_task" placeholder="새 할 일" aria-label="새 할 일"> <input type="date" name="pi_due" aria-label="기한"></li>
       </ul>
+      <div><button type="button" class="small" data-add-row="ov-plan-rows">+ 할 일 더하기</button></div>
       <p class="help">할 일을 비운 줄은 지워져요. 담당·고객·메모는 "다음 계획" 단계에서 고쳐요.</p>
     </section>
   </div>

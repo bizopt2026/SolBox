@@ -616,6 +616,7 @@
       var box = document.getElementById(btn.dataset.addRow);
       if (!box || !box.children.length) return;
       var rows = box.querySelectorAll(".gridrow"); // AI 초안의 줄은 "고치기"·"추가" 안에 들어 있다
+      if (!rows.length) rows = box.children; // 표와 목록(업무 보고의 계획)은 줄이 곧 자식이다
       var last = rows[rows.length - 1];
       if (!last) return;
       var copy = last.cloneNode(true);
@@ -624,6 +625,8 @@
         if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = i.dataset.default || ""; }  // 새 후속 조치 줄의 담당은 기본 "나"
       });
       last.insertAdjacentElement("afterend", copy);
+      var first = copy.querySelector("input:not([type=hidden]):not([type=checkbox])");
+      if (first && box.dataset.rowFocus !== undefined) first.focus(); // 업무 보고의 계획: 누른 다음 바로 쓴다
     });
   });
   // AI 초안: 빈 줄을 펼치면 "줄 추가" 단추를 보이고, "고치기"를 닫으면 위의 글을 칸 값으로 맞춘다
