@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import business_types as bts, candidates, checks, ontology, ui
+from app import business_types as bts, candidates, checks, ontology, past_results, ui
 from app.checks import NO_EVIDENCE_NOTE as NO_SOURCE_NOTE, check_kind  # noqa: F401  (다른 곳에서 여기서 불러다 쓴다)
 from app.models import AIJob, CustomerNeed, Proposal, Solution, User
 
@@ -1811,6 +1811,21 @@ def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
         checks = list(s.get("needs_check") or [])
         if any(w in text for w in words) and SKILL_LEAK_CHECK not in checks:
             s = {**s, "needs_check": checks + [SKILL_LEAK_CHECK]}
+        slides.append(s)
+    return {**outline, "slides": slides}
+
+
+PAST_RESULT_CHECK = "우리의 지난 수주나 실패를 말하는 글인지 확인해 주세요"
+
+
+def flag_past_results(outline: dict) -> dict:
+    """우리의 지난 결과를 말하는 것일 수도 있는 글이 있는 장의 확인할 점에 `PAST_RESULT_CHECK` 를 한 번 더한다 (2027-01-01, `past_results.maybe`).
+    줄은 지우지 않는다: 고객 설비의 실패처럼 보통 글일 수도 있다. 분명한 글은 고객용 파일을 만들 때 `deck.has_internal_mark` 가 뺀다. 새 dict 를 돌려준다."""
+    slides = []
+    for s in outline.get("slides") or []:
+        checks = list(s.get("needs_check") or [])
+        if PAST_RESULT_CHECK not in checks and any(past_results.maybe(x) for x in _visible_texts(s)):
+            s = {**s, "needs_check": checks + [PAST_RESULT_CHECK]}
         slides.append(s)
     return {**outline, "slides": slides}
 
