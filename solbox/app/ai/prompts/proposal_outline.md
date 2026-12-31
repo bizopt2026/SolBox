@@ -94,11 +94,11 @@ MATERIAL>>>
 - `diagram` (도식): `title`, `key_message`, `diagram_type`, `note`, 그리고 종류별로:
   - `layers` (구성도): `nodes` 2~5개. 위에서 아래로 쌓는 층이고, `label` 은 층 이름, `detail` 은 그 층에 든 것을 쉼표로 나눠 씁니다 (예: 현장 장치 → 수집 장치 → 플랫폼 → 사용자).
   - `hub` (중심과 주변): `center` (가운데 이름), `nodes` 3~6개 (`label`, `detail`).
-  - `before_after` (도입 전후): `left_title`, `left`, `right_title`, `right` (왼쪽이 도입 전, 오른쪽이 도입 후. 한쪽 4줄 안팎).
+  - `before_after` (도입 전후): `left_title`, `left`, `right_title`, `right` (왼쪽이 도입 전, 오른쪽이 도입 후. 한쪽 4줄 안팎이고 두 쪽의 머리말은 차례대로 같게). `how` 에 `right` 순서로 그 줄의 결론을 최대 12자로 쓰세요 (예: `점검 부담 감소`). 자료에 근거가 없으면 비웁니다.
   - `timeline` (일정): `nodes` 2~6개. `label` 단계 이름, `detail` 하는 일, `group` 기간(자료에 있을 때만, 예: `2주`).
   - `matrix` (2×2 위치): `axis_x`, `axis_y` (가로축·세로축 이름), `nodes` 2~8개. `group` 에 자리(`왼쪽 위`, `오른쪽 위`, `왼쪽 아래`, `오른쪽 아래`)를 쓰고, 우리 제안을 첫 항목으로 쓰세요 (그 칸이 강조됩니다).
   - `cycle` (순환): `center` (가운데 이름, 없어도 됨), `nodes` 3~6개 (`label`, `detail`). 마지막 단계가 첫 단계로 이어집니다.
-- `closing` (마무리): `title`, `bullets` (다음 단계 3개를 `할 일: 시기` 꼴로. 연락처는 쓰지 마세요: 서버가 넣습니다)
+- `closing` (마무리): `title`, `bullets` (다음 단계 3개를 `할 일: 시기` 꼴로), `how` (`bullets` 순서로 그 할 일을 어떻게 하는지 한 줄, 최대 30자. 예: `배관 도면과 점검 기록을 함께 봅니다`. 앞의 장에 있는 내용만. 연락처는 쓰지 마세요: 서버가 넣습니다)
 
 모든 장(표지·마무리 제외)에 `section`(위 "덱 섹션" 의 이름 그대로)을 쓰세요.
 본문 장의 `subtitle` 은 제목 아래 한 줄(40자 안쪽)입니다. 제목의 결론을 받쳐 주는 조건·범위·근거를 쓰고, 제목이나 `key_message` 를 되풀이할 뿐이면 비우세요.
@@ -126,12 +126,12 @@ MATERIAL>>>
 - `roadmap`: `steps` 의 각 단계에 `tasks`(하는 일 2개, 각 15자 안쪽)와 `output`(그 단계가 끝나면 남는 결과물, 15자 안쪽)을 씁니다.
 - `risk_cards`: `decide` 에 "정할 것", `how` 에 "정하는 방법"을 `left` 순서로 씁니다 (각 20자 안쪽). 아직 정하지 않은 일은 "미정" 이라고 쓰지 말고 이 두 칸으로 나눠 쓰세요 (예: 정할 것 `설치 날짜`, 정하는 방법 `생산 계획표로 함께 정함`).
 - 카드 아래 숫자 띠: `icon_cards`·`roadmap` 장에 `kpis` 2~4개(`value`, `unit`, `label`)를 함께 쓰면 카드 아래에 띠로 그립니다.
-- 카드 아래 그래프: `icon_cards`·`roadmap`·`hex` 장에 `chart_type`, `categories`, `series`, `unit`, `note` 를 함께 쓰면 카드 아래에 그래프로 그립니다. 항목은 3~8개, 계열은 1~2개로 쓰세요. 숫자 띠와 그래프는 한 장에 하나만 씁니다.
+- 카드 아래 그래프: `icon_cards`·`roadmap`·`hex` 장에 `chart_type`, `categories`, `series`, `unit`, `note` 를 함께 쓰면 카드 아래에 그래프로 그립니다. 항목은 3~8개, 계열은 1~2개로 쓰세요. `hex` 에서는 `left_title` 에 그래프 제목을 쓰세요 (예: `공장별 점검 인력`, 최대 18자). 숫자 띠와 그래프는 한 장에 하나만 씁니다.
 - 숫자 띠와 그래프의 값도 읽은 파일에 적힌 값만 쓰고 `sources` 를 적으세요.
 
 ### 아이콘 (`icons`)
 
-모양 `summary_flow`·`comparison` 을 뺀 모든 모양의 장에는 `icons` 에 항목과 같은 순서로 아이콘 이름을 하나씩 쓰세요 (`icon_cards` 는 `bullets` 순서, `risk_cards` 는 `left` 순서, `roadmap` 은 `steps` 순서, `hex` 는 `kpis` 순서, `ring` 은 `nodes` 순서, `chart_reasons`·`split_causes` 는 `bullets` 순서, `cause_method` 는 `rows` 순서, `steps_evidence` 는 `steps` 다음에 `right` 순서). 아래 목록의 영문 이름만 씁니다 (괄호 안은 뜻). 맞는 것이 없으면 그 자리는 빈 글 `""`. 한 묶음에 빈 자리가 하나라도 있으면 그 묶음은 모두 번호로 그려지므로, 되도록 뜻이 가까운 이름을 골라 다 채우세요.
+모양 `summary_flow`·`comparison` 을 뺀 모든 모양의 장에는 `icons` 에 항목과 같은 순서로 아이콘 이름을 하나씩 쓰세요 (`icon_cards` 는 `bullets` 순서, `risk_cards` 는 `left` 순서, `roadmap` 은 `steps` 순서, `hex` 는 `kpis` 순서, `ring` 은 `nodes` 순서, `chart_reasons`·`split_causes` 는 `bullets` 순서, `cause_method` 는 `rows` 순서, `steps_evidence` 는 `steps` 다음에 `right` 순서). 도입 전후(`before_after`)도 `left` 순서로 씁니다. 아래 목록의 영문 이름만 씁니다 (괄호 안은 뜻). 맞는 것이 없으면 그 자리는 빈 글 `""`. 한 묶음에 빈 자리가 하나라도 있으면 그 묶음은 모두 번호로 그려지므로, 되도록 뜻이 가까운 이름을 골라 다 채우세요.
 {{icon_list}}
 
 ## 지켜야 할 규칙

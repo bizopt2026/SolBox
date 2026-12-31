@@ -931,21 +931,25 @@ def _record_chart(slide, data: dict, y: float, bottom: float):
     """실적 카드 아래 그래프: 왼쪽에 이름·합계·기준, 오른쪽에 그래프. 합계는 계열이 하나이고 더해도 뜻이 있는 단위일 때만 적힌 값을 더해 보인다."""
     ctype, categories, series = D._chart_plan(data)
     unit = D._clean(data.get("unit")).strip()
-    if len(series) != 1 or unit not in SUM_UNITS or ctype not in ("column", "bar") or len(categories) > D.CHART_POINTS[ctype] or not series[0][0]:
+    if len(series) != 1 or unit not in SUM_UNITS or ctype not in ("column", "bar") or len(categories) > D.CHART_POINTS[ctype] or not (series[0][0] or D._clean(data.get("left_title")).strip()):
         _aux_chart(slide, data, y, bottom)
         return
-    name, values = series[0]
+    name, values = D._clean(data.get("left_title")).strip() or series[0][0], series[0][1]  # 그래프 제목이 있으면 그것, 없으면 계열 이름
     h, side = bottom - y, 2.7
     D._card(slide, D.MARGIN, y, D.CONTENT_W, h, name="그래프 카드")
     x, note = D.MARGIN + 0.3, D._clean(data.get("note")).strip()
     if D._est_lines(note, D.T_BODY, side) > 3:
         note = ""
     note_h = D._text_h(note, D.T_BODY, side, 1.15) if note else 0.0
-    cy = y + max(0.12, (h - 0.36 - 0.66 - note_h) / 2)
-    _name(slide, x, cy, side, name, name="그래프 이름", h=0.36)
+    name_h = max(0.36, D._text_h(name, D.T_H2, side))
+    if name_h + 0.66 + note_h > h - 0.24:
+        note, note_h = "", 0.0
+    cy = y + max(0.12, (h - name_h - 0.66 - note_h) / 2)
+    _name(slide, x, cy, side, name, name="그래프 이름", h=name_h)
+    cy += name_h - 0.36
     box = D._textbox(slide, x, cy + 0.38, side, 0.64, name="그래프 합계")
     D._write(box.text_frame.paragraphs[0], D._number_text(sum(values)), D.T_DISPLAY, bold=True, color=D.BRAND)
-    D._write(box.text_frame.paragraphs[0], unit, D.T_H2, bold=True, color=D.BRAND)
+    D._write(box.text_frame.paragraphs[0], unit, D.T_DISPLAY, bold=True, color=D.BRAND)
     if note:
         D._fit_box(slide, x, cy + 1.04, side, note_h, note, (D.T_BODY,), name="그래프 기준", color=D.TEXT, ls=1.15)
     D._line(slide, x + side + 0.2, y + 0.28, x + side + 0.2, bottom - 0.28, D.GRID_GREY, 1.0)

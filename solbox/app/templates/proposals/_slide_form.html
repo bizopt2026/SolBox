@@ -2,6 +2,7 @@
 {% from "_macros.html" import rev_fields %}
 {% set f = card.form %}
 {% set i = card.index %}
+{% macro how_field(label) %}<div class="fld"><label for="s{{ i }}-how">{{ label }}</label><textarea id="s{{ i }}-how" name="how" rows="3">{{ f.how }}</textarea></div>{% endmacro %}
 {% set cur_kind = f.kind if f.kind is defined and f.kind else card.slide.kind %}
 <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}" class="slide-form fgrid">
   <div class="wide">{{ rev_fields(none, card.conflict, "/proposals/" ~ proposal.id ~ "/outline?open=" ~ i, card.rev) }}</div>
@@ -37,7 +38,7 @@
     <p class="help">표지 오른쪽에 들어가는 주제 그림이에요.</p></div>
   <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-facts">핵심 세 마디 (한 줄에 <code>값 | 이름</code>, 3줄까지)</label><textarea id="s{{ i }}-facts" name="cover_facts" rows="3">{{ f.cover_facts }}</textarea>
     <p class="help">예: <code>2곳 | 실증 청사</code>. 값은 8자, 이름은 10자 안쪽. 본문에 없는 숫자를 쓰면 제안서를 만들 때 품질 검사가 알려 줘요.</p></div>
-  <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-bul">글머리 (한 줄에 하나)</label><textarea id="s{{ i }}-bul" name="bullets" rows="4">{{ f.bullets }}</textarea></div>
+  <div class="fld wide" data-kinds="bullets closing"><label for="s{{ i }}-bul">{% if cur_kind == "closing" %}다음 단계 (한 줄에 <code>할 일: 시기</code>){% else %}글머리 (한 줄에 하나){% endif %}</label><textarea id="s{{ i }}-bul" name="bullets" rows="4">{{ f.bullets }}</textarea></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-smr">요약 항목 (핵심 요약 흐름, 카드 순서대로 한 줄에 <code>항목 | 항목 | 항목</code>)</label><textarea id="s{{ i }}-smr" name="summary_rows" rows="2">{{ f.summary_rows }}</textarea>
     <p class="help">카드마다 3개까지, 문장처럼 읽히게 써요. 비워 두면 뒤 장의 글에서 골라 넣어요. 한 카드만 비울 때는 <code>-</code> 를 쓰세요.</p></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-rem">남는 문제 (아이콘 카드, 글머리 순서대로 한 줄에 하나)</label><textarea id="s{{ i }}-rem" name="remains" rows="2">{{ f.remains }}</textarea>
@@ -86,9 +87,11 @@
   </div>
   <div data-kinds="two_column" class="fgrid wide">
     <div class="fld"><label for="s{{ i }}-dec">정할 것 (위험과 대응 카드, 위험 순서대로)</label><textarea id="s{{ i }}-dec" name="decide" rows="3">{{ f.decide }}</textarea></div>
-    <div class="fld"><label for="s{{ i }}-how">정하는 방법 (위험과 대응 카드, 위험 순서대로)</label><textarea id="s{{ i }}-how" name="how" rows="3">{{ f.how }}</textarea></div>
+    {% if cur_kind == "two_column" %}{{ how_field("정하는 방법 (위험과 대응 카드, 위험 순서대로)") }}{% endif %}
     <p class="help wide">예: 정할 것 <code>설치 날짜</code>, 정하는 방법 <code>생산 계획표로 함께 정함</code>. 한 줄에 하나, 비울 자리에는 <code>-</code> 를 쓰세요.</p>
   </div>
+  {% if cur_kind == "diagram" %}<div data-kinds="diagram" data-dtypes="before_after" class="wide">{{ how_field("줄마다 굵은 결론 (도입 전후, 오른쪽 줄 순서대로)") }}</div>
+  {% elif cur_kind == "closing" %}<div class="wide">{{ how_field("할 일 설명 (다음 단계 순서대로)") }}</div>{% endif %}
   <div data-kinds="steps" class="fgrid wide">
     <div class="fld"><label for="s{{ i }}-stt">단계별 하는 일 (로드맵, 단계 순서대로)</label><textarea id="s{{ i }}-stt" name="step_tasks" rows="4">{{ f.step_tasks }}</textarea></div>
     <div class="fld"><label for="s{{ i }}-sto">단계별 결과물 (로드맵, 단계 순서대로)</label><textarea id="s{{ i }}-sto" name="step_outputs" rows="4">{{ f.step_outputs }}</textarea></div>
@@ -103,7 +106,7 @@
       <div class="fld"><label for="s{{ i }}-axu">보조 그래프 단위</label><input id="s{{ i }}-axu" type="text" name="aux_unit" value="{{ f.aux_unit }}"></div>
       <div class="fld wide"><label for="s{{ i }}-axd">보조 그래프 값 (첫 줄은 <code>항목 | 계열 이름</code>, 다음 줄부터 <code>항목 이름 | 값</code>)</label><textarea id="s{{ i }}-axd" name="aux_chart_data" rows="4">{{ f.aux_chart_data }}</textarea></div>
       <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-axn">보조 그래프 기준 (예: 지난해 7월 기준)</label><input id="s{{ i }}-axn" type="text" name="aux_note" value="{{ f.aux_note }}"></div>
-      <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-evc">그래프 제목 (숫자와 까닭 · 단계와 근거)</label><input id="s{{ i }}-evc" type="text" name="ev_chart_title" value="{{ f.ev_chart_title }}"></div>
+      <div class="fld wide"><label for="s{{ i }}-evc">그래프 제목 (숫자와 까닭 · 단계와 근거 · 육각 배지)</label><input id="s{{ i }}-evc" type="text" name="ev_chart_title" value="{{ f.ev_chart_title }}"></div>
       <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-evs">두 구간 (경계와 원인: 한 줄에 <code>띠 글 | 설명 | 머리말</code>, 2줄)</label><textarea id="s{{ i }}-evs" name="ev_sides" rows="2">{{ f.ev_sides }}</textarea>
         <p class="help">예: <code>2024년 이전 창고 | 원하면 스스로 설치 | 설치 의무 없음</code></p></div>
       <div class="fld wide" data-kinds="steps"><label for="s{{ i }}-evt">오른쪽 목록 제목 (단계와 근거)</label><input id="s{{ i }}-evt" type="text" name="ev_list_title" value="{{ f.ev_list_title }}"></div>

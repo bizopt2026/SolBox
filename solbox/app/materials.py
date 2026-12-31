@@ -811,8 +811,8 @@ def withheld(outline: dict | None) -> list[int]:
 
 
 def _without_numbers(slide: dict, numbers: set[str]) -> dict:
-    """글머리에서 이 숫자가 든 줄을 빼고, 줄과 짝을 이루는 칸(요약 항목 `rows`, 남는 문제 `remains`)도 같은 기준으로 거른다. 남은 줄과 짝의 순서는 그대로다."""
-    from app.proposals import _numbers
+    """글머리에서 이 숫자가 든 줄을 빼고, 줄과 짝을 이루는 칸(요약 항목 `rows`, 보조 칸 `remains`·`decide`·`how`)도 같은 기준으로 거른다. 남은 줄과 짝의 순서는 그대로다."""
+    from app.proposals import _numbers, extra_main
 
     def ok(text) -> bool:
         return not _numbers([str(text or "")]) & numbers
@@ -823,9 +823,11 @@ def _without_numbers(slide: dict, numbers: set[str]) -> dict:
     if slide.get("kind") == "bullets" and (rows := slide.get("rows")):
         rows = [[c for c in rows[i] if ok(c)] if i < len(rows) else [] for i in keep]
         out["rows"] = rows if any(rows) else []
-    if remains := slide.get("remains"):
-        remains = [remains[i] if i < len(remains) and ok(remains[i]) else "" for i in keep]
-        out["remains"] = remains if any(remains) else []
+    for key in ("remains", "decide", "how"):
+        if values := slide.get(key):
+            at = keep if extra_main(key, slide) == "bullets" else range(len(values))
+            values = [values[i] if i < len(values) and ok(values[i]) else "" for i in at]
+            out[key] = values if any(values) else []
     if slide.get("kind") == "bullets" and slide.get("icons"):  # 아이콘도 글머리와 같은 순서다
         out["icons"] = [ic for i, ic in enumerate(slide["icons"]) if i in keep or i >= len(lines)]
     if slide.get("needs_check"):  # 내보내기의 작성자 확인 사항

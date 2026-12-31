@@ -572,6 +572,7 @@ def paginate(slide: dict) -> list[dict]:
     개수 한도(글머리 10, 표 8행, 2단 한쪽 8, 단계 6)와 함께 글 높이도 본다: 가장 작은 글자로도 본문 카드(아래 끝 6.05, 결론 띠가 없는 장은 6.59)에 들어가는 만큼만 한 장에 담는다.
     """
     kind = slide.get("kind")
+    slide = fold_conclusions(slide)
     if slide.get("variant") and kind != "closing":  # 모양 (제안서 스킬 3): 한도 안이면 한 장 그대로, 넘으면 기본 모양으로 나눈다
         from app import deck_layouts
 
@@ -1316,14 +1317,48 @@ def _paired_rows(data: dict) -> list[tuple[str, str, str]] | None:
     return [(a[0], a[1], b[1]) for a, b in zip(left, right)]
 
 
+def _conclusions(data: dict, count: int) -> list[str]:
+    """도입 전후의 줄마다 굵은 결론(`how`, 오른쪽 줄 순서). 모든 줄에 있을 때만 쓴다 (한 줄만 비면 빠뜨린 것처럼 보인다)."""
+    out = [_clean(v).strip() for v in _list(data, "how")]
+    return out if data.get("diagram_type") == "before_after" and len(out) == count and all(out) else []
+
+
+PAIR_LEFT_W, PAIR_RIGHT_X, PAIR_GAP, PAIR_HEAD_H = 4.35, MARGIN + 7.55, 0.12, 0.42
+
+
+def _pair_row_room(count: int, height: float) -> float:
+    return (height - PAIR_HEAD_H - PAIR_GAP * count) / count
+
+
+def fold_conclusions(slide: dict) -> dict:
+    """줄마다 나란히 그리지 못하는 도입 전후: 굵은 결론을 오른쪽 줄의 설명 앞에 붙여 잃지 않게 한다."""
+    if slide.get("diagram_type") != "before_after" or not any(_list(slide, "how")):
+        return slide
+    rows = _paired_rows(slide)
+    if rows:
+        heads = _conclusions(slide, len(rows))
+        room = _pair_row_room(len(rows), BODY_BOTTOM - _message_shift(slide) - _note_shift(slide) - _body_top(slide))
+        width = RIGHT - PAIR_RIGHT_X - 0.5
+        if heads and all(_est_lines(h, T_H2, width) <= 1 for h in heads) and max(_line_h(T_H2, 1.0) + _text_h(c, T_BODY, width) for _, _, c in rows) + 0.12 <= room:
+            return slide
+    right = _list(slide, "right")
+    out = []
+    for i, line in enumerate(right):
+        told = _clean((_list(slide, "how") + [""] * len(right))[i]).strip()
+        head, rest = _split_head(line)
+        out.append(line if not told else f"{head}: {told}, {rest}" if head else f"{told}: {line}")
+    return {**slide, "right": out, "how": []}
+
+
 def _draw_paired_rows(slide, data: dict, rows: list[tuple[str, str, str]], top: float, bottom: float, heads: tuple[str, str]) -> bool:
     """짝이 맞는 좌우 비교·도입 전후: 줄마다 항목 이름 → 왼쪽 → 화살표 → 오른쪽을 나란히 놓는다. 글이 들어가지 않으면 그리지 않고 False."""
-    name_w, left_x, left_w, right_x, gap, head_h = 2.5, MARGIN + 2.65, 4.35, MARGIN + 7.55, 0.12, 0.42
+    name_w, left_x, left_w, right_x, gap, head_h = 2.5, MARGIN + 2.65, PAIR_LEFT_W, PAIR_RIGHT_X, PAIR_GAP, PAIR_HEAD_H
+    told = _conclusions(data, len(rows))
     right_w = RIGHT - right_x
     icons = [str(v or "") for v in _list(data, "icons")]
     pad = 1.0 if len(icons) == len(rows) and all(icons) else 0.25  # 아이콘이 줄마다 있을 때만 그린다
     n = len(rows)
-    room = (bottom - top - head_h - gap * n) / n
+    room = _pair_row_room(n, bottom - top)
     need = max(max(_text_h(a, T_H2, name_w - pad - 0.1), _text_h(b, T_BODY, left_w - 0.5), _text_h(c, T_BODY, right_w - 0.5)) for a, b, c in rows) + 0.24
     if need > room:
         return False
@@ -1343,6 +1378,12 @@ def _draw_paired_rows(slide, data: dict, rows: list[tuple[str, str, str]], top: 
         _fit_box(slide, left_x + 0.3, y + 0.08, left_w - 0.5, row_h - 0.16, a, (T_BODY,), name="짝 글", color=TEXT)
         _rect(slide, left_x + left_w + 0.12, y + row_h / 2 - 0.15, 0.32, 0.3, BRAND, shape=MSO_SHAPE.RIGHT_ARROW, name="전후 화살표")
         _card(slide, right_x, y, right_w, row_h, fill=BRAND_PALE, radius=RADIUS_BAND, shadow=False, name="짝 칸")
+        if told:  # 굵은 결론 한 줄과 그 아래 설명
+            dh = _text_h(b, T_BODY, right_w - 0.5)
+            ty = y + (row_h - 0.34 - dh) / 2
+            _fit_box(slide, right_x + 0.3, ty, right_w - 0.5, 0.34, told[i], (T_H2,), name="짝 결론", bold=True, color=BRAND_DEEP)
+            _fit_box(slide, right_x + 0.3, ty + 0.35, right_w - 0.5, dh, b, (T_BODY,), name="짝 글", color=TEXT)
+            continue
         _fit_box(slide, right_x + 0.3, y + 0.08, right_w - 0.5, row_h - 0.16, b, (T_BODY,), name="짝 글", bold=True, color=BRAND_DEEP)
     return True
 
@@ -2535,7 +2576,7 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
     bad_lines = {key: {i for i, x in enumerate(_list(out, key)) if has_internal_mark(x)} for key in ("bullets", "left", "right")}
     if out.get("variant") == "risk_cards":  # 위험 카드는 left[i]·right[i] 가 한 짝: 한쪽만 빼면 짝이 밀린다
         bad_lines["left"] = bad_lines["right"] = bad_lines["left"] | bad_lines["right"]
-    for key, main in (("remains", "bullets"), ("decide", "left"), ("how", "left")):  # 항목과 같은 순서의 보조 글: 내부 경로가 든 칸은 비우고, 뺀 항목의 자리는 함께 뺀다
+    for key, main in (("remains", "bullets"), ("decide", "left"), ("how", {"closing": "bullets", "diagram": "right"}.get(out.get("kind"), "left"))):  # 항목과 같은 순서의 보조 글: 내부 경로가 든 칸은 비우고, 뺀 항목의 자리는 함께 뺀다
         values = _list(out, key)
         if values:
             cleaned = ["" if has_internal_mark(v) else v for v in values]
@@ -2877,6 +2918,7 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
         _write(box.text_frame.paragraphs[0], CLOSING_LABEL, T_H2, bold=True, color=COVER_NAME)
     _fit_box(slide, COVER_X, title_y, COVER_TITLE_W, title_h, title, (title_pt,), name="대제목", bold=True, color=WHITE, wrap=True)
     items = [(text.strip(), when.strip()) for text, _, when in (_clean(b).partition(":") for b in _list(data, "bullets")[:5])]
+    tells = ([_clean(v).strip() for v in _list(data, "how")] + [""] * len(items))[:len(items)]
     top, room = 3.35, 6.42 - 3.35
     pitch = min(0.93, room / max(len(items), 1))  # 할 일마다 카드 하나. 줄이 많으면 카드가 낮아진다: 연락처 줄(6.5)과 겹치지 않는다
     h = pitch - 0.13
@@ -2887,6 +2929,9 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
         _card(slide, COVER_X, y, 8.1, h, fill=DARK_CARD, radius=RADIUS_BAND, shadow=False, name="할 일 상자")
         num = _textbox(slide, COVER_X + 0.25, y, 0.7, h, name="다음 단계 번호")
         _write(num.text_frame.paragraphs[0], f"{k + 1:02d}", text_pt, bold=True, color=COVER_NAME)
+        tell = tells[k]
+        if tell and len(when) > CLOSING_PILL_CHARS:  # 쌍점 뒤가 시기가 아니라 설명인데 설명 칸도 있다: 이어 쓴다
+            when, tell = f"{when}, {tell}", ""
         long = len(when) > CLOSING_PILL_CHARS  # 시기가 아니라 설명: 이름표 대신 할 일 아래(자리가 없으면 옆) 글
         x, w = COVER_X + 0.95, 5.9 if when and not long else 6.95
         if long and tall:
@@ -2898,6 +2943,17 @@ def _draw_dark_closing(slide, data: dict, *, logo: bytes | None, contact: list[s
             _write(par, text + "   ", text_pt, bold=True, color=WHITE)
             _write(par, when, T_BODY, color=COVER_SUB)
             lines = _est_lines(text + "   " + when, T_BODY, w)
+            if lines * _line_h(T_BODY, 1.0) > h:
+                _shrink(box.text_frame, h / (lines * _line_h(T_BODY, 1.0)))
+        elif tell and tall:
+            _fit_box(slide, x, y + (h - 0.64) / 2, w, 0.34, text, (text_pt,), name="다음 단계", bold=True, color=WHITE)
+            _fit_box(slide, x, y + (h - 0.64) / 2 + 0.35, w, 0.29, tell, (T_BODY, T_SMALL), name="다음 단계 설명", color=COVER_SUB)
+        elif tell:
+            box = _textbox(slide, x, y, w, h, name="다음 단계")
+            par = box.text_frame.paragraphs[0]
+            _write(par, text + "   ", text_pt, bold=True, color=WHITE)
+            _write(par, tell, T_BODY, color=COVER_SUB)
+            lines = _est_lines(text + "   " + tell, T_BODY, w)
             if lines * _line_h(T_BODY, 1.0) > h:
                 _shrink(box.text_frame, h / (lines * _line_h(T_BODY, 1.0)))
         else:

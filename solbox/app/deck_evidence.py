@@ -74,7 +74,17 @@ def _chart(data: dict):
 
 
 def _facts(data: dict) -> list[dict]:
-    return D._kpis(data)
+    """그래프 아래 숫자. 바로 위 그래프에 이미 적힌 값은 되풀이하지 않는다 (디자인팀 2026-12-31)."""
+    chart, unit = _chart(data), D._clean(data.get("unit")).strip()
+    shown = {float(v) for _, values in chart[2] for v in values} if chart else set()
+    return [k for k in D._kpis(data) if not (k["unit"] in ("", unit) and _number(k["value"]) in shown)]
+
+
+def _number(text: str) -> float | None:
+    try:
+        return float(text.replace(",", ""))
+    except ValueError:
+        return None
 
 
 def _caption(data: dict) -> str:
@@ -96,7 +106,7 @@ def is_share(categories: list, series: list) -> bool:
 
 def _stacked(slide, categories: list, series: list, x, y, w, h):
     """가로 100% 누적 막대: 앞 계열이 진하다. 폭이 6% 보다 좁은 조각에는 숫자를 쓰지 않는다."""
-    fmt = "General"  # 82.5 와 35 처럼 섞여도 적힌 값 그대로
+    fmt = D._number_format(series)  # 하나라도 소수면 모두 소수로 (44.0 과 92.3)
     cd = CategoryChartData(number_format=fmt)
     cd.categories = list(reversed(categories))
     for name, values in series:
