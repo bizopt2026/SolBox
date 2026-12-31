@@ -7,8 +7,9 @@
   솔루션이던 때 이미 이어져 있던 기록(`candidates.LINKS`)도 "붙여 둠"으로 함께 보인다. 볼 수 없는 팀 기록은 이름 없이 종류만 보인다.
 - **출처**: AI 는 자료를 지식 사본 경로(`solutions/<번호>/card.md`)로 인용한다. 화면은 이미 있는 출처 칩(`source_chip`, `md` 거르개)이 그 경로를
   "리서치 자료 | 이름 · 12/28 조사" 로 바꿔 자료로 잇고, 자료에서 원래 조사로 간다 (두 번 눌러 원래 조사까지).
-- **근거 상태** (`Info.state`): 원래 조사의 출처를 서버가 열어 봤으면 ok, 링크만 있으면 unopened(본문 미확인), 링크가 없으면 none(출처 없음). 쓰는 곳까지 따라가 표시되고,
-  ok 가 아닌 자료는 고객에게 보이는 글의 근거로 주지 않는다 (`customer_safe`).
+- **근거 상태** (`Info.state`): 원래 조사의 출처를 서버가 열어 봤으면 ok, 링크만 있으면 unopened(본문 미확인), 링크가 없으면 none(출처 없음). 쓰는 곳까지 따라가 표시된다.
+  발굴 제안은 근거로 든 조사에 확인된 본문이 하나라도 있으면 ok 다 (사용자에게 보이는 배지는 이 값 하나).
+  고객에게 보이는 글의 근거로는 더 엄하게, 근거로 든 동향이 **모두** 확인된 자료만 준다 (`Info.proven`, `customer_safe`).
 - 자료의 글은 웹에서 온 데이터다. 프롬프트에는 `prompt_block` 의 울타리 안에만 넣고, 그 안의 지시를 따르지 않게 한다."""
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ class Info:
     day: date  # 가장 최근에 나온 조사의 날 (나온 조사를 모르면 설명에 남은 날, 그것도 없으면 등록한 날)
     state: str  # ontology.MATERIAL_STATES
     found: research_materials.Found | None  # 글과 출처를 읽는 조사 항목 (본문을 확인한 것 먼저)
+    proven: bool = False  # 고객에게 보이는 글의 근거로 써도 되는가 (근거로 든 동향이 모두 확인됨)
 
     @property
     def id(self) -> int:
@@ -106,22 +108,22 @@ def _text_state(description: str | None) -> str:
     return "none" if not lines else "ok" if any(UNOPENED_LABEL not in ln for ln in lines) else "unopened"
 
 
-def _worst(states) -> str:
-    states = set(states)
-    return "none" if not states else "ok" if states == {"ok"} else "unopened"
-
-
-def _found_state(found: research_materials.Found, cited: dict[int, ResearchReport]) -> str:
-    """조사 항목 하나의 근거 상태. 발굴 제안은 AI 가 자료를 읽고 낸 생각이라, 근거로 든 조사 보고서의 동향이 모두 확인된 것일 때만 ok (우리 기록만 근거로 들었으면 ok)."""
+def _found_state(found: research_materials.Found, cited: dict[int, ResearchReport]) -> tuple[str, bool]:
+    """조사 항목 하나의 `(근거 상태, 고객용으로 써도 되는가)`. 발굴 제안은 조사 보고서를 근거로 든 생각이라 그 보고서의 동향으로 본다: 확인된 본문이 하나라도 있으면 ok,
+    고객용은 어느 동향에 기댄 말인지 알 수 없으므로 모두 확인됐을 때만. 우리 기록만 근거로 들었으면 둘 다 된다. 지워진 보고서는 확인하지 못한 것으로 본다."""
     paths = [x["path"] for x in found.sources if isinstance(x, dict) and x.get("path")]
     if not paths:
-        return _state(found.sources)
-    states = []
-    for p in paths:
-        report_id = _report_id(p)
-        report = cited.get(report_id) if report_id is not None else None
-        states.append("ok" if report_id is None else "unopened" if report is None else _worst(_state(t.get("sources")) for t in report.trends or [] if isinstance(t, dict)))
-    return _worst(states)
+        state = _state(found.sources)
+        return state, state == "ok"
+    states: list[str] = []
+    for report_id in dict.fromkeys(_report_id(p) for p in paths):
+        if report_id is None:
+            continue
+        report = cited.get(report_id)
+        states += [_state(t.get("sources")) for t in report.trends or [] if isinstance(t, dict)] or ["none"] if report is not None else ["unopened"]
+    if not states:
+        return "ok", True
+    return "ok" if "ok" in states else "unopened" if "unopened" in states else "none", set(states) == {"ok"}
 
 
 def _report_id(path: str) -> int | None:
@@ -139,9 +141,10 @@ def describe(db: Session, solutions) -> dict[int, Info]:
     for s in solutions:
         found = seen[s.id]
         states = [_found_state(f, cited) for f in found]
-        best = next((i for i, state in enumerate(states) if state == "ok"), 0 if found else None)
+        best = min(range(len(found)), key=lambda i: (not states[i][1], states[i][0] != "ok", i), default=None)  # 고객용으로도 되는 조사, 본문을 확인한 조사, 최근 조사 순
+        state, proven = states[best] if best is not None else ((t := _text_state(s.description)), t == "ok")
         out[s.id] = Info(s, found[0].area_name if found else ontology.CANDIDATE_PLACES["candidate"], (found[0].day if found else None) or _day(s),
-                         _text_state(s.description) if best is None else states[best], found[best] if best is not None else None)
+                         state, found[best] if best is not None else None, proven)
     return out
 
 
@@ -213,7 +216,7 @@ class Picker:
         rows = active(db)
         infos = describe(db, rows)
         today = date.today()
-        self.infos = [i for s in rows if (i := infos[s.id]) and (recent_days is None or (today - i.day).days <= recent_days) and (not only_ok or i.state == "ok")]
+        self.infos = [i for s in rows if (i := infos[s.id]) and (recent_days is None or (today - i.day).days <= recent_days) and (not only_ok or i.proven)]
         self._docs = [((i.name or "").lower(), f"{i.solution.summary or ''} {i.solution.tags or ''}".lower(), f"{i.solution.description or ''} {i.solution.candidate_memo or ''}".lower(), words(i.name)) for i in self.infos]
         self._today = today
 
@@ -265,8 +268,8 @@ def for_ai(db: Session, target_type: str, target_id: int | None, text: str, limi
 
 
 def customer_safe(infos) -> list[Info]:
-    """고객에게 보이는 글의 근거로 써도 되는 자료만 (원래 조사의 본문을 확인한 것)."""
-    return [i for i in infos if i.state == "ok"]
+    """고객에게 보이는 글의 근거로 써도 되는 자료만 (근거로 든 동향의 본문을 모두 확인한 것)."""
+    return [i for i in infos if i.proven]
 
 
 # ---- 쓰는 기록 ----
@@ -542,11 +545,11 @@ def _forget_deleted(session: Session, _ctx, _instances) -> None:
 
 def _unverified(db: Session, paths) -> dict[int, Info]:
     """출처 경로 가운데 본문을 확인하지 않은 리서치 자료 `{번호: Info}`."""
-    return {i: m for i, m in describe(db, by_ids(db, cited_ids(paths))).items() if m.state != "ok"}
+    return {i: m for i, m in describe(db, by_ids(db, cited_ids(paths))).items() if not m.proven}
 
 
 def _note(m: Info) -> str:
-    return checks.material_unverified(m.name, m.state != "none")
+    return checks.material_unverified(m.name, m.state != "none") + (" (근거로 든 조사 일부)" if m.state == "ok" else "")
 
 
 def flag_directions(db: Session, directions: list[dict]) -> list[dict]:

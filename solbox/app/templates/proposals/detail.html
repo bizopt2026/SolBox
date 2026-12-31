@@ -123,7 +123,7 @@
   {% if ns.paths %}
   <section class="card stack ctx-sources" aria-label="출처">
     <div class="card-head"><h2>출처</h2><span class="count">{{ ns.paths | length }}</span></div>
-    <ol class="src-rows">{% for path in ns.paths %}{% set d = src(path) %}<li>{% if d.url %}<a href="{{ d.url }}">{% else %}<span class="src-row">{% endif %}<span class="src-label">{{ d.label }}</span>{% if d.kind %}<small class="muted">{{ d.kind }}</small>{% endif %}{% if d.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ol>
+    <ol class="src-rows">{% for path in ns.paths %}{% set d = src(path) %}<li>{% if d.url %}<a href="{{ d.url }}">{% else %}<span class="src-row">{% endif %}<span class="src-label">{{ d.label }}{% if d.flag %} <span class="badge {{ d.tone }}">{{ d.flag }}</span>{% endif %}</span>{% if d.kind %}<small class="muted">{{ d.kind }}</small>{% endif %}{% if d.url %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ol>
   </section>
   {% endif %}
   {{ material_card("proposal", proposal, add=false) }}
