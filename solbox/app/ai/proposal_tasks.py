@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, deck_icons, ontology
+from app import business_types as bts, deck_art, deck_icons, materials, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
@@ -165,6 +165,21 @@ def _solution_lines(db: Session, direction: dict) -> str:
     return "\n".join(out) or "- (없음)"
 
 
+def _materials(db: Session, p: Proposal, direction: dict | None = None) -> list[materials.Info]:
+    """이 제안에 줄 리서치 자료 몇 건 (`materials.for_ai`): 사람이 고른 것 먼저, 모자라면 고객·메모·고른 방향과 맞는 것."""
+    text = materials.text_of("proposal", p)
+    if direction:
+        text += "\n" + "\n".join(str(direction.get(k) or "") for k in ("title", "summary"))
+    return materials.for_ai(db, "proposal", p.id, text)
+
+
+def _unverified_rule(found: list[materials.Info]) -> str:
+    """구성안 프롬프트의 규칙 한 줄: 본문을 확인하지 않은 자료는 고객에게 가는 글의 근거로 쓰지 않는다. 그 자료의 경로를 적어 읽어서 쓰는 일도 막는다."""
+    bad = [i for i in found if i.state != "ok"]
+    rule = "본문을 확인하지 않은 리서치 자료(\"본문 미확인\", \"출처 없음\")의 내용은 대화나 방향에 나와도 슬라이드에 쓰지 마세요."
+    return rule + (" 다음 파일이 그런 자료이므로 근거로 쓰지 마세요: " + ", ".join(f"`{i.path}`" for i in bad) if bad else "")
+
+
 def directions_prompt(db: Session, p: Proposal) -> str:
     """제안 방향 만들기 프롬프트. 후보 솔루션은 영업기회의 검토 솔루션 → BM 의 솔루션 → 나머지 순서다."""
     candidates = candidate_solutions(db, p)
@@ -178,6 +193,7 @@ def directions_prompt(db: Session, p: Proposal) -> str:
         solutions=_candidate_lines(candidates),
         priority_section=_priority_section(db, p),
         business_type_section=_business_type_section(p, directions=True),
+        research_materials=materials.prompt_block(_materials(db, p)),
     )
 
 
@@ -323,11 +339,12 @@ def _directions(db: Session, input: dict, runner: ClaudeRunner, settings: Settin
     if len(cleaned) < 2:
         raise ClaudeError("bad_output", "제안 방향을 충분히 만들지 못했어요.")
     reset_for_new_direction(p, settings.decks_dir)
-    p.directions = cleaned
+    p.directions = materials.flag_directions(db, cleaned)
     p.selected_index = None
     p.solutions = []
     p.status = "directions"
     p.active_job_id = None
+    materials.record_proposal(db, p)
     db.commit()
     return "ok"
 
@@ -407,6 +424,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         project_line=_project_line(p),
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
+        research_materials=materials.prompt_block(_materials(db, p, direction)),
         conversation=conversation or "(없음)",
     )
     pid, job_id, bind = p.id, input.get("_job_id"), db.get_bind()
@@ -421,6 +439,8 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         return "superseded"
     db.add(ProposalMessage(proposal_id=pid, role="assistant", content=text))
     p.active_job_id = None
+    db.flush()
+    materials.record_proposal(db, p)
     db.commit()
     return text
 
@@ -439,7 +459,9 @@ def deck_sections(chosen: list) -> tuple[str, ...]:
 
 def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, skills_text: str = "(없음)",
                     sections: tuple[str, ...] | None = None) -> str:
-    """구성안 프롬프트 (구성안 만들기와 한 장 다시 쓰기가 같은 글을 쓴다: 한 장 다시 쓰기는 이 글에서 자료·규칙 구역을 잘라 쓴다)."""
+    """구성안 프롬프트 (구성안 만들기와 한 장 다시 쓰기가 같은 글을 쓴다: 한 장 다시 쓰기는 이 글에서 자료·규칙 구역을 잘라 쓴다).
+    고객에게 가는 글이라 리서치 자료는 본문을 확인한 것만 준다."""
+    found = _materials(db, p, direction)
     return load_prompt(
         "proposal_outline",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
@@ -448,6 +470,8 @@ def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
         invest_rule=(INVEST_SLIDE_RULE if ontology.BUSINESS_TYPE_INVEST in _types_of(p) or direction.get("business_type") == ontology.BUSINESS_TYPE_INVEST else f"(해당 없음: {josa(_INVEST, '을/를')} 검토하지 않아요)"),
+        research_materials=materials.prompt_block(materials.customer_safe(found)),
+        unverified_rule=_unverified_rule(found),
         conversation=conversation if conversation else "(없음)",
         instruction=_material(instruction) if instruction else "(없음)",
         subtitle_example="이 제안을 한 문장으로 (예: 예산 편성 전에 효과를 확인하고 전 청사로 넓힙니다)",
@@ -526,7 +550,7 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     i = p.selected_index
     if i is None or not 0 <= i < len(directions):
         raise ClaudeError("bad_output", "먼저 제안 방향을 선택해 주세요.")
-    direction = directions[i]
+    direction = materials.customer_direction(db, directions[i])
     recent = _recent_messages(db, p)
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_material(m.content or '')}" for m in recent)
     instruction = str(input.get("instruction") or "").strip()
@@ -548,6 +572,7 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     if p.active_job_id != job_id:
         return "superseded"
     outline = clean_outline(out, settings.knowledge_dir, sections=sections)
+    outline["slides"] = materials.flag_slides(db, outline["slides"])
     if not OUTLINE_MIN_SLIDES <= len(outline["slides"]) <= OUTLINE_MAX_SLIDES:
         raise ClaudeError("bad_output", "슬라이드 수가 범위를 벗어났어요.")
     if settings.proposal_review:
@@ -558,12 +583,14 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
         if p.active_job_id != job_id:
             return "superseded"
     outline = flag_skill_leaks(outline, skills_record["items"])
+    outline = {**outline, "slides": materials.flag_slides(db, outline["slides"])}
     p.outline = {**outline, "skills": skills_record}  # 검토(`accept_review`)는 이 키를 모르므로 검토 뒤에 붙인다
     p.outline_updated_at = datetime.now()
     p.status = "outlined"
     if not p.title:
         p.title = outline["title"]
     p.active_job_id = None
+    materials.record_proposal(db, p)
     db.commit()
     return "ok"
 
@@ -630,8 +657,8 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     slides = list((p.outline or {}).get("slides") or [])
     if not isinstance(index, int) or not 0 < index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
-    direction = directions[i]
-    materials, rules = slide_prompt_parts(_outline_prompt(db, p, direction, "", ""))
+    direction = materials.customer_direction(db, directions[i])
+    material_part, rules = slide_prompt_parts(_outline_prompt(db, p, direction, "", ""))
     skill_items = [x for x in ((p.outline or {}).get("skills") or {}).get("items") or [] if isinstance(x, dict) and x.get("id")]
     skills_text = skill_files.skills_section(skill_files.skills_by_id([x["id"] for x in skill_items]))  # 다시 고르지 않는다: 구성안을 만들 때 고른 것
     titles = "\n".join(f"{'>> ' if k == index else ''}{k + 1}. [{s.get('kind', '')}] {s.get('title') or '(제목 없음)'}" for k, s in enumerate(slides))
@@ -641,7 +668,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         "proposal_slide",
         count=str(len(slides)), number=str(index + 1),
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
-        materials=materials, rules=rules, titles=_material(titles),
+        materials=material_part, rules=rules, titles=_material(titles),
         slide=_material(json.dumps({k: v for k, v in base.items() if k != "checked"}, ensure_ascii=False, indent=1)),
         instruction=_material(instruction) if instruction else "(없음)",
         skills_section=skills_text,
@@ -663,7 +690,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
-    slides[index] = keep_checked(base, new)
+    slides[index] = keep_checked(base, materials.flag_slides(db, [new])[0])
     p.active_job_id = None
     save_outline(db, p, slides, undo={"index": index, "slide": base})
     return "ok"

@@ -650,6 +650,11 @@ def create_app(settings: Settings) -> FastAPI:
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
     app.state.templates.env.globals["is_candidate"] = candidate_rules.is_candidate  # 리서치 자료인가 (app/candidates.py)
+    app.state.templates.env.globals["material_options"] = lambda obj, selected=(): materials.options(object_session(obj), selected)  # 고르는 칸의 리서치 자료 (app/materials.py)
+    app.state.templates.env.globals["material_ids_of"] = lambda code, obj: materials.attached_ids(object_session(obj), code, obj.id)
+    app.state.templates.env.globals["material_rows"] = lambda code, obj: materials.view(object_session(obj), code, obj.id)
+    app.state.templates.env.globals["material_matches"] = lambda code, obj, have=(): materials.matches(object_session(obj), code, obj, have)
+    app.state.templates.env.globals["withheld_slides"] = materials.withheld
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))

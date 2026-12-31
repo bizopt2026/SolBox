@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import deck_art, guards, labels, ontology, outline_export
+from app import deck_art, guards, labels, materials, ontology, outline_export
 from app import notices
 from app.guards import Rev, rev_form
 from app.db import get_db
@@ -70,7 +70,7 @@ def _back(p: Proposal, index: int, renumber: bool = False, notice: str = "") -> 
 
 def _export_text(p: Proposal, user: User) -> str:
     """Claude 용 내보내기 글 (베타 AM, `app/outline_export.py`). 화면의 복사 칸과 파일 내려받기가 같은 글을 쓴다."""
-    return outline_export.export_markdown(p.outline, deck_title=display_title(p), target=target_name(p), contact=contact_lines(user), today=date.today())
+    return outline_export.export_markdown(materials.customer_outline(p.outline), deck_title=display_title(p), target=target_name(p), contact=contact_lines(user), today=date.today())
 
 
 def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None):
@@ -145,7 +145,7 @@ def save_slide(
         raise HTTPException(status_code=400, detail=str(e)) from None
     if kind == "closing" and slides[index].get("kind") == "closing":
         new["variant"] = slides[index].get("variant") or ""  # 마무리 모양(짙은 마무리)은 폼에 칸이 없다: 옛 장의 모양을 지킨다
-    slides[index] = keep_checked(slides[index], new)
+    slides[index] = materials.flag_slides(db, [keep_checked(slides[index], new)])[0]  # 확인하지 않은 자료를 출처로 적으면 확인할 점이 붙는다 (지워도 다시 붙는다)
     save_outline(db, p, slides)
     return _back(p, index, notice="slide_saved")
 

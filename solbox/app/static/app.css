@@ -2477,3 +2477,19 @@ button.star.on { color: var(--warn); }
   .ov-x { width: 44px; min-height: 44px; margin: -8px -10px 0 0; }
   .ov-acts .button, .ov-foot .button, .ov-foot button { min-height: 44px; }
 }
+
+/* 리서치 자료 쓰기 (2026-12-31): 고르는 칸과 "참고한 리서치 자료" 카드 */
+.material-picker .picker-list { max-height: 236px; }
+.material-picker .picker-list label { gap: 6px 8px; }
+.material-picker .pname { min-width: 0; overflow-wrap: anywhere; }
+.material-picker .material-day { margin-left: auto; flex: none; font-size: var(--fs-small); }
+.material-rows .li-row { flex-wrap: nowrap; align-items: flex-start; }
+.material-rows .li-row .grow { flex: 1 1 auto; }
+.material-rows .grow > a { color: var(--ink); font-weight: 500; }
+.material-rows .grow > a:hover { color: var(--brand); }
+.material-near h3 { margin: 0 0 4px; font-size: var(--fs-note); color: var(--ink-3); font-weight: 600; }
+.material-more > form { margin-top: 8px; }
+@media (max-width: 600px) {
+  .material-picker .picker-list label { min-height: 44px; }
+  .material-rows .li-row button { min-height: 44px; }
+}

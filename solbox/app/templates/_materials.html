@@ -1,0 +1,67 @@
+{# 리서치 자료 쓰기의 화면 조각 (2026-12-31, 규칙은 app/materials.py): 고르는 칸, "참고한 리서치 자료" 카드, 자료 한 줄. 다른 화면은 이 매크로만 쓴다. #}
+
+{# 자료 이름 · 조사한 날 · 근거 배지. info = materials.Info #}
+{% macro material_flag(info) %}{% if info.flag %} <span class="badge {{ info.tone }}">{{ info.flag }}</span>{% endif %}{% endmacro %}
+{% macro material_chip(info) %}<a class="chip" href="{{ info.url }}"><span class="chip-kind">{{ ont.CANDIDATE_PLACES["candidate"] }}</span>{{ info.name }} · {{ info.day_text }}</a>{{ material_flag(info) }}{% endmacro %}
+
+{# 고르는 칸: 고른 것이 맨 위, 찾기, 본문 미확인 배지, 조사한 날. options = materials.options(db, 고른 번호) #}
+{% macro material_picker(options, selected, help) %}
+{% if options %}
+<fieldset class="picker material-picker{{ ' scroll' if options | length > 4 }}" data-field="material_ids">
+  <legend>참고할 리서치 자료 (선택)<span class="picked-count muted" data-count>{% if selected %} · {{ selected | length }}개 선택{% endif %}</span></legend>
+  <input type="hidden" name="materials_shown" value="1">
+  {% if options | length > 4 %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="리서치 자료 찾기" hidden>{% endif %}
+  <div class="picker-list">
+    {% for m in options %}
+    <label class="check"><input type="checkbox" name="material_ids" value="{{ m.id }}"{% if m.id in selected %} checked{% endif %}> <span class="pname">{{ m.name }}</span>{{ material_flag(m) }}<small class="muted material-day">{{ m.day_text }}</small></label>
+    {% endfor %}
+  </div>
+  <p class="help">{{ help }}</p>
+</fieldset>
+{% endif %}
+{% endmacro %}
+
+{# 옆 칸 카드: 붙인 자료와 AI 가 인용한 자료. add = 여기서 바로 고르는 칸도 보인다 (제안은 "대상 수정"에 고르는 칸이 있어 끈다) #}
+{% macro material_card(code, obj, add=true, help="") %}
+{% set rows = material_rows(code, obj) %}
+{% if rows or add %}
+<section class="card stack materials" id="materials" aria-labelledby="h-materials">
+  <div class="card-head"><h2 id="h-materials">참고한 리서치 자료</h2>{% if rows %}<span class="count">{{ rows | length }}</span>{% endif %}</div>
+  {% if rows %}
+  <ul class="sub-list material-rows">
+    {% for r in rows %}
+    <li class="li-row"><span class="grow"><a href="{{ r.info.url }}">{{ r.info.name }}</a>{{ material_flag(r.info) }}
+      <span class="li-meta">{{ r.info.day_text }} · {% if r.places %}{{ r.places | join(", ") }}에 인용{% elif r.cited %}{{ ont.MATERIAL_HOW["ai"] }}{% else %}{{ ont.MATERIAL_HOW["user"] }}{% endif %}</span></span>
+      {% if r.attached %}<form method="post" action="/materials/{{ code }}/{{ obj.id }}/remove"><input type="hidden" name="material_id" value="{{ r.info.id }}"><button type="submit" class="small" aria-label="{{ r.info.name }} 빼기">빼기</button></form>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% elif not add %}{% else %}<p class="muted">아직 붙인 자료가 없어요.</p>{% endif %}
+  {% if add %}{{ material_add(code, obj, rows, help) }}{% endif %}
+</section>
+{% endif %}
+{% endmacro %}
+
+{% macro material_add(code, obj, rows, help="") %}
+{% set have = rows | map(attribute="info.id") | list %}
+{% set near = material_matches(code, obj, have) %}
+{% if near %}
+<div class="material-near"><h3>맞는 자료</h3>
+  <ul class="sub-list material-rows">{% for m in near %}<li class="li-row"><span class="grow"><a href="{{ m.url }}">{{ m.name }}</a>{{ material_flag(m) }}<span class="li-meta">{{ m.day_text }}</span></span>
+    <form method="post" action="/materials/{{ code }}/{{ obj.id }}/add"><input type="hidden" name="material_ids" value="{{ m.id }}"><button type="submit" class="small" aria-label="{{ m.name }} 붙이기">붙이기</button></form></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% set rest = material_options(obj) | rejectattr("id", "in", have) | list %}
+{% if rest %}
+<details class="material-more"><summary>자료 고르기</summary>
+  <form method="post" action="/materials/{{ code }}/{{ obj.id }}/add" class="stack">
+    <fieldset class="picker material-picker{{ ' scroll' if rest | length > 4 }}" data-field="material_ids">
+      <legend class="sr-only">붙일 리서치 자료</legend>
+      {% if rest | length > 4 %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="리서치 자료 찾기" hidden>{% endif %}
+      <div class="picker-list">{% for m in rest %}<label class="check"><input type="checkbox" name="material_ids" value="{{ m.id }}"> <span class="pname">{{ m.name }}</span>{{ material_flag(m) }}<small class="muted material-day">{{ m.day_text }}</small></label>{% endfor %}</div>
+    </fieldset>
+    <button type="submit" class="small">붙이기</button>
+  </form>
+</details>
+{% elif not have %}<p class="muted">담은 리서치 자료가 없어요. <a href="/research">조사 내용</a>에서 자료로 담으면 여기서 고를 수 있어요.</p>{% endif %}
+{% if help %}<p class="help">{{ help }}</p>{% endif %}
+{% endmacro %}
