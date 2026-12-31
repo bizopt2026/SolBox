@@ -3141,7 +3141,7 @@ a.fl-v:hover { color: var(--brand); }
 @media (min-width: 1100px) { .tools-plain > .sort-select ~ .tool-more:not([open]) { margin-left: 0; } }
 .only-phone { display: none; }
 .tools-plain > .fu-bulk-mode { margin: 0; }
-.tools-plain > .fu-bulk-mode > summary { padding: 0 var(--s2); }
+.tools-plain > .fu-bulk-mode > summary { padding: 0 var(--s2); white-space: nowrap; }
 .tools-plain:has(> .fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
 .tools-plain:has(> .fu-bulk-mode[open]) > :not(.fu-bulk-mode) { display: none; }  /* 고르는 동안은 고르기 줄 하나만 */
 .tools-plain > .fu-bulk-mode[open] { position: relative; flex: 1 1 100%; }
