@@ -11,6 +11,7 @@ from app import candidates, cowork, cowork_items, ontology, ui
 from app.db import get_db
 from app.main import render
 from app.models import AIJob, AIMessage, AIThread, ResearchReport, Solution, User
+from app.redraw import redraws
 from app.routers._common import paginate
 from app.search import like_pattern
 from app.security import require_user
@@ -31,6 +32,7 @@ def _research_origin(db: Session, obj) -> dict | None:
     return {"label": f"리서치 {report.run.started_at.date().isoformat()} 보고서", "url": f"/research/runs/{report.run_id}"}
 
 
+@redraws
 def chat_page(request: Request, db: Session, user: User, code: str, obj, status_code: int = 200, item: str = "", **extra):
     """전용 대화 화면. `extra` 는 대화 칸 값(`cowork_text`·`cowork_error`·`cowork_thread`): 오류로 다시 그릴 때 쓴 글을 지킨다."""
     target = cowork.TARGETS[code]

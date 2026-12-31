@@ -14,6 +14,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Strategy, User
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, paginate, resync_objects, row_info, sort_rows
 from app.routers.workspace_files import text_folder
 from app.security import can_delete, require_user
@@ -22,11 +23,13 @@ router = APIRouter(prefix="/strategies")
 FIELDS = ("title", "body", "consensus", "instructions", "period_start", "period_end", "status")
 
 
+@redraws
 def _form_page(request: Request, form: dict, strategy: Strategy | None = None, error=None, conflict=None, mat_options=()):
     return render(request, "strategies/form.html", mat_options=mat_options, status_code=409 if conflict else 400 if error else 200,
                   form=form, strategy=strategy, error=error, conflict=conflict)
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, s: Strategy, status_code: int = 200, **extra):
     return render(request, "strategies/detail.html", status_code=status_code, s=s, **extra, today=date.today(), changes=ws.change_rows(db, s),
                   active=ontology.strategy_is_active(s, date.today()), files=s.files,

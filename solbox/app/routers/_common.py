@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import aliases, ontology, relations, ui
+from app import aliases, ontology, relations, ui, visibility
 from app.search import like_pattern
 from app.knowledge import KnowledgeMirror
 from app.opportunities import dependents
@@ -82,11 +82,14 @@ def duplicate_warning(db: Session, model, name: str, confirm: str = "", exclude:
         if exclude is not None and i == exclude.id:
             continue
         if normalize_name(n or "", company) == key:
-            records.append({"name": n, "url": ontology.detail_url(code, i), "similar": _same_text(n) != _same_text(typed)})
+            records.append({"id": i, "name": n, "url": ontology.detail_url(code, i), "similar": _same_text(n) != _same_text(typed)})
             continue
         via = next((a for a in aliases.parse(rest[0] if rest else "") if normalize_name(a, company) == key), None)  # 다른 이름이 같다 (베타 AE)
         if via is not None:
-            records.append({"name": n, "url": ontology.detail_url(code, i), "similar": True, "via": via})
+            records.append({"id": i, "name": n, "url": ontology.detail_url(code, i), "similar": True, "via": via})
+    if model in visibility.SCOPED and "user_id" in db.info:  # 볼 수 없는 팀 기록은 이름을 보이지 않는다
+        seen = visibility.visible_ids(db, model, [r["id"] for r in records], visibility.viewer_of(db.get(User, db.info["user_id"])))
+        records = [r for r in records if r["id"] in seen]
     if not records:
         return None
     records.sort(key=lambda r: r["similar"])  # 글자까지 같은 것이 위
