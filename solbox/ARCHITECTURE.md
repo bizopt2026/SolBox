@@ -80,7 +80,7 @@ flowchart LR
 | `app/file_texts.py` | 솔루션·사업 방향·과제 자료에서 뽑은 글의 보관본(대상마다 하나인 `자료글.md`) 읽기·쓰기·빼기 |
 | `app/leftovers.py` | 통째로 지운 솔루션·사업 방향·과제의 올린 원본 지우기: 지울 때(`after_delete`, 파일마다 따로)와 시작할 때(`clean_at_start`, 삭제 기록과 꼭 맞는 것만). 남은 것은 `AppSetting` `leftover_originals` → 운영 경고 줄 |
 | `app/guards.py`, `idmarks.py` | 고침 표시·폼 표·고친 사람, 지운 번호 다시 쓰지 않기 |
-| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`), 팀, 로그인·비밀번호 |
+| `app/visibility.py`, `teams.py`, `security.py` | 팀 보기 범위(GET 읽기 거르기, POST 의 번호 칸 `sees`·일괄 처리 `visible_rows`, 이력 줄 `history_hidden`), 팀, 로그인·비밀번호 |
 | `app/redraw.py` | POST 가 다시 그리는 화면을 GET 과 같은 보기 범위로 그림(`@redraws`), 빠뜨린 화면 알아내기(`check`, `main.render` 가 부름) |
 | `app/origin.py`, `impact.py`, `deletions.py`, `history.py`, `link_history.py` | 등록 경로, 지우기 영향·삭제 기록, 칸·연결 이력 |
 | `app/checks.py`, `markdown_lite.py`, `korean.py`, `idparse.py` | 시스템이 붙이는 확인 항목 문구, AI 답변 Markdown, 조사, 주소 번호 |
@@ -98,7 +98,7 @@ flowchart LR
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
-| `app/today_work.py`, `routers/home.py` | 홈: 오늘 할 일(후속 조치·영업기회를 한 목록으로)과 이어서 하기는 `today_work`, 성과 한 줄은 `goals.progress` 그대로, 다음 할 일은 `next_step`. 질의 수는 기록 수와 무관 |
+| `app/today_work.py`, `routers/home.py` | 홈: 오늘 할 일(후속 조치·영업기회를 한 목록으로)과 이어서 하기는 `today_work`, 성과 한 줄은 `goals.progress` 그대로, 다음 할 일과 영업기회 줄의 말은 `next_step`(`todo_line`). 질의 수는 기록 수와 무관 |
 | `app/proposals.py` | 제안 건 |
 | `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 화면은 `_new_customer.html` |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |

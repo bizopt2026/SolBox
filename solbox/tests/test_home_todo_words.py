@@ -1,0 +1,145 @@
+"""홈이 "내 할 일"부터 열리고, 줄의 말이 상세의 띠와 같으며, 처음 안내가 끝낸 단계를 표시하는지 (직관성 개선 2027-01-01). 이름은 모두 지어낸 것이다."""
+import re
+from datetime import date, datetime, timedelta
+
+import pytest
+
+from app import next_step, today_work
+from app.models import Activity, Intake, Opportunity, Proposal, Solution
+from tests.conftest import fu_rows, make_user
+from tests.test_home_lists_flow import TODAY, _add, _blue, _cust, _kim, _main, _part, _today
+from tests.test_next_step_screens import _strip
+
+
+def _opp(db, name="가나시 태양광", **kw):
+    me = _kim(db)
+    return _add(db, Opportunity(**{"name": name, "customer_id": _cust(db, name + " 고객").id, "stage": "discovery", "next_step": "", "owner_user_id": me.id,
+                                   "created_by_id": me.id, "created_at": datetime(2027, 3, 25), **kw}))
+
+
+def _row(page, o):
+    return _part(page, "h-fu").split(f'data-opp="{o.id}"', 1)[1].split("</li>", 1)[0]
+
+
+def test_home_opens_on_my_work_and_points_to_the_rest(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    lee = make_user(db, "lee")
+    his = _opp(db, "동료 건", owner_user_id=lee.id, created_by_id=lee.id)
+    card = _part(user_client.get("/").text, "h-fu")
+    assert "동료 건" not in card and 'aria-current="page">내 할 일<b>0</b>' in card and '<a href="/?opp=all">전체 할 일 1건 보기</a>' in card
+    assert _row(user_client.get("/?opp=all").text, his)
+    mine = _opp(db, "내 건")
+    card = _part(user_client.get("/").text, "h-fu")
+    assert "내 건" in card and "동료 건" not in card and card.index("내 할 일<b>") < card.index("전체<b>2</b>")
+    assert _part(user_client.get("/?fu=mine").text, "h-fu").count("data-opp=") == 1 and mine  # 예전 주소도 내 할 일
+
+
+def test_longest_overdue_comes_first_in_every_view(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    lee = make_user(db, "lee")
+    late = lambda n: {"next_step": "전화", "next_step_due": TODAY - timedelta(days=n)}  # noqa: E731
+    _opp(db, "이틀", **late(2))
+    _opp(db, "열흘", owner_user_id=lee.id, **late(10))
+    _opp(db, "닷새", **late(5))
+    _opp(db, "수주일 이레", next_step="방문", next_step_due=TODAY + timedelta(days=3), expected_close=TODAY - timedelta(days=7))
+    order = lambda url: re.findall(r"· (이틀|열흘|닷새|수주일 이레) ·", _part(user_client.get(url).text, "h-fu"))  # noqa: E731
+    assert order("/") == ["수주일 이레", "닷새", "이틀"] and order("/?opp=all") == ["열흘", "수주일 이레", "닷새", "이틀"]
+    _opp(db, "오래 조용", created_at=datetime(2027, 1, 5))
+    _opp(db, "어제 만듦", created_at=datetime(2027, 3, 31))
+    names = [r["opp"].name for r in today_work.build(db, _kim(db), TODAY)["today"] if r["type"] == "opportunity"]
+    assert names[-2:] == ["오래 조용", "어제 만듦"]
+
+
+@pytest.mark.parametrize("stage,deck,words,button", [
+    ("discovery", None, "고객에게 보일 제안을 만들어요.", "제안 만들기"),
+    ("discovery", "direction", "만들던 제안이 있어요.", "제안 이어 하기"),
+    ("discovery", "deck", "제안서를 고객에게 전했나요?", "제안 중으로 바꾸기"),
+    ("proposing", "deck", "다음에 할 일과 날짜를 적어요.", "다음 할 일 적기"),
+])
+def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck, words, button):
+    _today(monkeypatch)
+    o = _opp(db, stage=stage, expected_close=TODAY - timedelta(days=4))  # 예상 수주일이 지났어도 띠의 말이 먼저다
+    if deck:
+        _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=_kim(db).id))
+    row, strip = _row(user_client.get("/").text, o), _strip(user_client.get(f"/opportunities/{o.id}").text)
+    assert words in row and words in strip and f">{button}</" in row and button in strip and "예상 수주일 지남" in row
+    assert next_step.for_opportunities(db, _kim(db), [o], TODAY)[o.id].text == words
+
+
+def test_stage_button_works_from_home_and_an_old_screen_changes_nothing(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    o = _opp(db)
+    _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status="deck", created_by_id=_kim(db).id))
+    row = _row(user_client.get("/").text, o)
+    send = dict(re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">', row))
+    assert f'action="/opportunities/{o.id}/stage"' in row and send == {"stage": "proposing", "seen": "discovery"}
+    r = user_client.post(f"/opportunities/{o.id}/stage", data=send, follow_redirects=False)
+    db.expire_all()
+    assert o.stage == "proposing" and r.headers["location"].startswith(f"/opportunities/{o.id}") and "prev=discovery" in r.headers["location"]  # 되돌리기는 상세에서
+    o.stage = "negotiating"
+    db.commit()
+    user_client.post(f"/opportunities/{o.id}/stage", data=send)
+    db.expire_all()
+    assert o.stage == "negotiating"
+
+
+# ---- 처음 안내 ----
+
+def _steps(page):
+    guide = page.split('class="card guide guide-flow"', 1)[1].split("</section>", 1)[0]
+    return re.findall(r'<li class="(did|now|later)"', guide), guide
+
+
+def test_guide_checks_what_i_finished_and_points_at_the_next(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    lee, me = make_user(db, "lee"), _kim(db)
+    c = _cust(db)
+    _add(db, Activity(raw_text="x", title="동료 기록", created_by_id=lee.id), Proposal(title="동료 제안", customer_id=c.id, created_by_id=lee.id))
+    assert _steps(user_client.get("/").text)[0] == ["now", "later", "later", "later"]  # 동료가 한 일은 내가 끝낸 것이 아니다
+    _add(db, Activity(raw_text="x", title="내 기록", created_by_id=me.id))
+    kinds, guide = _steps(user_client.get("/").text)
+    assert kinds == ["did", "now", "later", "later"] and "✓" in guide and "끝냈어요" in guide and "4단계 중 1단계 끝" in guide and guide.count('aria-current="step"') == 1
+    o = _opp(db)
+    assert _steps(user_client.get("/").text)[0] == ["did", "now", "did", "later"]  # 순서를 바꿔 해도 한 것은 한 것이다
+    _add(db, Proposal(title="내 제안", customer_id=c.id, created_by_id=me.id))
+    o.stage, o.won_approved_on = "won", TODAY
+    db.commit()
+    assert "guide-flow" not in user_client.get("/").text  # 네 단계를 다 하면 스스로 사라진다
+
+
+def test_applied_upload_counts_as_the_first_step(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    _add(db, Solution(name="주차장 태양광"), Intake(note="소개서", status="applied", created_by_id=_kim(db).id))
+    assert _steps(user_client.get("/").text)[0][0] == "did"
+
+
+def test_writing_without_a_file_goes_to_the_activity_form(user_client, db):
+    page = user_client.get("/").text
+    assert re.search(r'<a class="guide-alt" href="/activities/new">파일 없이 직접 적기</a>', _main(page)) and _blue(page) == ["파일 올리기"]
+
+
+def test_take_band_sits_under_my_list(user_client, db, monkeypatch):
+    _today(monkeypatch)
+    _opp(db, next_step="전화", next_step_due=TODAY)
+    _add(db, Activity(raw_text="x", title="회의", follow_ups=fu_rows(("담당 없는 일", "", date(2027, 4, 1).isoformat(), False))))
+    card = _part(user_client.get("/").text, "h-fu")
+    assert card.index("todo-list") < card.index("fu-bulk")  # 첫 할 일이 먼저 보인다
+
+
+def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch):
+    """탭의 수, "전체 할 일 n건 보기"의 수, 누른 뒤 제목의 수가 모두 같다. 곧 할 일은 세지 않는다."""
+    _today(monkeypatch)
+    lee = make_user(db, "lee")
+    _opp(db, "내 다음 주", next_step="방문", next_step_due=TODAY + timedelta(days=5))
+    card = _part(user_client.get("/").text, "h-fu")
+    assert "오늘 할 일 <span class=\"count\">0건</span>" in card and "다른 사람의 곧 할 일" not in card
+    _opp(db, "동료 다음 주", owner_user_id=lee.id, next_step="방문", next_step_due=TODAY + timedelta(days=5))
+    assert "다른 사람의 곧 할 일 보기" in _part(user_client.get("/").text, "h-fu")
+    for n in (1, 2):
+        _opp(db, f"동료 {n}", owner_user_id=lee.id)
+    said = re.search(r"전체 할 일 (\d+)건 보기", _part(user_client.get("/").text, "h-fu"))[1]
+    for url in ("/", "/?opp=all"):
+        card = _part(user_client.get(url).text, "h-fu")
+        title, tab = re.search(r'<span class="count">(\d+)건', card)[1], re.search(r'aria-current="page"[^>]*>[^<]*<b>(\d+)</b>', card)[1]
+        assert title == tab, url
+    assert title == said == "2"
