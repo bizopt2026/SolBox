@@ -850,6 +850,31 @@ def week_moved_ids(db: Session, today) -> set[int]:
     return set(db.scalars(select(Ch.opportunity_id).where(Ch.changed_at >= since, Ch.from_stage != Ch.to_stage)).all())
 
 
+def urgent_key(opp, today) -> tuple:
+    """목록의 기본 순서: 진행 중이 위이고, 그 안에서 할 일 날짜가 지난 건(오래된 것부터) → 할 일이 없는 건 → 날짜가 가까운 건 → 날짜 없는 건. 같으면 받은 순서 그대로."""
+    if opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
+        return (1, 0, 0)
+    due = opp.next_step_due.toordinal() if opp.next_step and opp.next_step_due else None
+    if due is not None and due < today.toordinal():
+        return (0, 0, due)
+    if not opp.next_step:
+        return (0, 1, 0)
+    return (0, 2, due) if due is not None else (0, 3, 0)
+
+
+def stage_cells(tabs, rows) -> list[dict]:
+    """목록 위 "건수 고르기": 전체와 단계 막대의 네 단계, 그리고 지금 고른 다른 구분. 금액은 예상 금액(수주는 확정 금액)의 합, 전체 칸은 진행 중인 건의 합이다. `rows` 는 단계로 거르기 전 목록."""
+    from app.pipeline_stats import won_amount
+
+    def cell(tab) -> dict:
+        code = tab.code or ontology.OPPORTUNITY_FILTER_OPEN  # 전체 칸의 금액은 진행 중인 건만 (끝난 건을 더하면 예상 금액이 아니다)
+        mine = [o for o in rows if (o.stage in ontology.OPPORTUNITY_OPEN_STAGES if code == ontology.OPPORTUNITY_FILTER_OPEN else o.stage == code)]
+        paid = [won_amount(o) if code == ontology.OPPORTUNITY_STAGE_WON else o.amount for o in mine]
+        return {"tab": tab, "amount": sum(a or 0 for a in paid), "unpriced": sum(1 for a in paid if not a), "open_only": not tab.code}
+
+    return [cell(t) for t in tabs if not t.code or t.code in ontology.OPPORTUNITY_FLOW or t.active]
+
+
 def board_columns(rows, today, moves: dict | None = None) -> list[dict]:
     """진행 중 단계별 열: 카드는 다음 할 일 날짜 빠른 순(없으면 뒤) → 금액 큰 순. 열마다 건수·금액 합·금액 없는 건 수."""
     cols = []

@@ -1771,7 +1771,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "bm": (("name", "이름순"), ("recent", "최근 수정순")),
-    "opportunity": (("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
     "proposal": (("recent", "최근 수정순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 수정순"), ("name", "제목순")),
     "strategy": (("recent", "최근 수정순"), ("name", "제목순")),
