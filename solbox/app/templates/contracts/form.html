@@ -68,7 +68,7 @@
     <h2>연결</h2>
     {{ check_picker("opportunity_ids", ont.label("opportunity"), opportunity_options, form.opportunity_ids) }}
     {{ check_picker("project_ids", ont.label("project"), project_options, form.project_ids) }}
-    <div class="fgrid">{{ select_field(ont.prop("contract", "parent"), "parent_id", parent_choices, form.parent_id, error=error, help="서명 뒤 변경 계약이면 원 계약을 골라요 (서명 전 판이 바뀌면 상세 화면의 \"계약서 판\"에 한 줄 더해요).") }}</div>
+    <div class="fgrid">{{ select_field(ont.prop("contract", "parent"), "parent_id", parent_choices, form.parent_id, error=error, help="서명 뒤 변경 계약이면 원 계약을 골라요 (서명 전 버전이 바뀌면 상세 화면의 \"계약서 판\"에 한 줄 더해요).") }}</div>
     <fieldset class="stack">
       <legend>{{ ont.prop("contract", "extra_parties") }} <span class="muted">(3자 계약일 때만)</span></legend>
       <div id="xp-rows" class="stack">

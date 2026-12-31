@@ -129,7 +129,7 @@
   {% if al.checked or al.unchecked %}
   <h3>방향과의 정렬</h3>
   <p class="muted small">이번 기간에 움직인 진행 중 영업기회·과제 중 AI 점검 {{ al.checked }}건, 점검 전 {{ al.unchecked }}건 (AI 판단이니 참고로만 보세요).</p>
-  {% if al.misaligned %}<ul>{% for m in al.misaligned %}<li><span class="badge tone-bad">방향 밖</span> <a href="{{ ont.TYPES[m.type].url(m.id) }}">{{ m.title }}</a> <span class="muted">{{ m.reason }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">방향 밖으로 본 기록이 없어요.</p>{% endif %}
+  {% if al.misaligned %}<ul>{% for m in al.misaligned %}<li><span class="badge tone-bad">사업 방향과 다름</span> <a href="{{ ont.TYPES[m.type].url(m.id) }}">{{ m.title }}</a> <span class="muted">{{ m.reason }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">사업 방향과 다름으로 본 기록이 없어요.</p>{% endif %}
   {% endif %}
   {% if wsd.initiatives_changed %}
   <h3>과제 진행</h3>

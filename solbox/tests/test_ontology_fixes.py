@@ -76,7 +76,10 @@ def test_need_customer_edit_detaches_from_opportunity(user_client, db, settings)
     _edit_need_customer(user_client, a, "남도물산")
     db.expire_all()
     assert n.customer_id == c2.id and n.opportunity_id is None
-    assert "전기요금 절감" not in user_client.get(f"/opportunities/{o.id}").text
+    before, log, after = user_client.get(f"/opportunities/{o.id}").text.partition('<section class="card hist-card link-hist"')
+    history, _, after = after.partition("</section>")
+    assert "전기요금 절감" not in before + after
+    assert log and "전기요금 절감" in history  # 연결 이력만 묶었다 푼 니즈의 글을 말한다 (2027-01-01)
     card = next((settings.data_dir / "knowledge").rglob(f"*opportunities*/{o.id}*.md"), None) or next((settings.data_dir / "knowledge" / "opportunities").glob("*.md"))
     assert "전기요금 절감" not in card.read_text(encoding="utf-8")
 
@@ -178,7 +181,7 @@ def test_link_unique_violation_shows_korean_message_not_500(user_client, db, mon
 # ---- I4: 시작 한 번에 DB 복사본 하나 ----
 
 def _old_db_all_steps(settings):
-    """칸 추가·JSON 복사·유래 채우기가 모두 할 일이 있는 옛 DB."""
+    """칸 추가·JSON 복사·등록 경로 채우기가 모두 할 일이 있는 옛 DB."""
     import json
     import sqlite3
 
@@ -210,7 +213,7 @@ def test_one_before_migrate_copy_per_startup_shared_by_all_steps(settings):
     _start(settings)
     copies = list(settings.db_path.parent.glob("app.db.before-migrate-*"))
     assert len(copies) == 1
-    con = sqlite3.connect(copies[0])  # 모든 단계 전의 상태: 아직 유래 칸도, 복사된 행도 없다
+    con = sqlite3.connect(copies[0])  # 모든 단계 전의 상태: 아직 등록 경로 칸도, 복사된 행도 없다
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(activities)")]
         assert "origin_type" not in cols

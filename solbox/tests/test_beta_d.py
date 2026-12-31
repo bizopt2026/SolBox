@@ -357,7 +357,7 @@ def test_diff_fields_labels_codes_and_skips_unlabelled(db):
 
     s = Solution(name="조명", stage="survey", summary="소개")
     d = guards.diff_fields(s, {"name": "조명", "stage": "tapping", "summary": "소개 ", "partner_id": 5})
-    assert [x[0] for x in d] == ["발굴 단계"] and d[0][1] == "수요조사"
+    assert [x[0] for x in d] == ["준비 단계"] and d[0][1] == "수요조사"
 
 
 # ---- D10 휴대폰 ----

@@ -108,7 +108,7 @@ def test_areas_tags_and_days(db):
     sales = c["areas"][0]["rows"]
     assert [(r[1], r[4]) for r in sales] == [("스마트 창고 관제", "plan"), ("매장 동선 분석", "extra")]
     contact = {r[1]: r[4] for r in c["areas"][1]["rows"]}
-    assert contact == {"고객 태핑 · 매장 분석 관심 확인": "extra", "회의 · 계약 조건 협의": "plan", "파트너 미팅 · 파트너 소개": ""}
+    assert contact == {"고객 반응 확인 · 매장 분석 관심 확인": "extra", "회의 · 계약 조건 협의": "plan", "파트너 미팅 · 파트너 소개": ""}
     sourcing = {r[1]: (r[3], r[4]) for r in c["areas"][2]["rows"]}
     assert sourcing["매장 동선 분석"] == ("고객 니즈", "extra") and sourcing["AI 외관 검사"] == ("새 솔루션", "")
     assert sourcing["새고객<b>"] == ("새 고객", "extra")

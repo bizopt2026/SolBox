@@ -9,12 +9,14 @@
 """
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import contract_upload as cu, contracts as ct, guards, notices, ontology, relations, ui, visibility
+from app import contract_upload as cu, contracts as ct, guards, next_step, notices, ontology, relations, ui, visibility
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue, queue_position
 from app.db import get_db
@@ -22,6 +24,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.main import render
 from app.models import AIJob, Contract, Customer, Opportunity, Partner, Project, User
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, row_info, sort_rows
 from app.security import can_delete, require_user
 
@@ -50,6 +53,7 @@ def _picks(db: Session, user: User):
     }
 
 
+@redraws
 def _form_page(request: Request, db: Session, user: User, form: dict, contract: Contract | None = None, error=None, conflict=None, draft=None):
     return render(request, "contracts/form.html", status_code=409 if conflict else 400 if error else 200,
                   form=form, contract=contract, error=error, conflict=conflict, draft=draft, **_picks(db, user))
@@ -140,6 +144,7 @@ def _upload_opportunity(db: Session, user: User, raw_id: str) -> Opportunity | N
     return opp if opp is not None and visibility.sees(db, user, opp) else None
 
 
+@redraws
 def _upload_page(request: Request, opp: Opportunity | None, error: str | None = None):
     return render(request, "contracts/upload.html", status_code=400 if error else 200, opp=opp, error=error, exts=cu.EXTS,
                   max_mb=request.app.state.settings.max_upload_mb)
@@ -214,6 +219,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
 
 # ---- 상세 ----
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, c: Contract, status_code: int = 200, form: dict | None = None):
     names = {u.id: (u.name or u.username) for u in db.scalars(select(User))}
     children = list(db.scalars(select(Contract).where(Contract.parent_id == c.id).order_by(Contract.id)))
@@ -223,6 +229,8 @@ def _detail_page(request: Request, db: Session, user: User, c: Contract, status_
         children=visibility.visible_rows(db, user, children), parties=[{**p, "name": ct.party_name(db, p.get("kind"), p.get("ref")) or p.get("name", "")} for p in c.extra_parties or []],
         review_summary=ct.review_summary, iso_day=ct.iso_day, form=form or {}, **relations.page_related(db, c, user),
         can_delete=can_delete(user, c), meta=ui.stamp_info(db, c),
+        ns=next_step.for_contracts(db, user, [c], date.today()).get(c.id), flow_steps=next_step.flow(db, user, c),
+        ask=request.query_params.get("do", "") if request.method == "GET" else "",  # 띠의 버튼이 펴 달라는 입력 칸 (version · review)
     )
 
 
@@ -266,9 +274,17 @@ def delete(contract_id: int, user: User = Depends(require_user), db: Session = D
 
 # ---- 상세의 작은 폼 (계약 기록의 고침 표시를 쓴다) ----
 
-def _locked(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, values):
+def _locked(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, values: dict):
     if conflict := guards.check_rev(c, rev):
         return _detail_page(request, db, user, c, 409, {"which": which, "conflict": conflict, "values": values})
+    return None
+
+
+def _locked_rows(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, label: str, ids: list[str], rows: list[dict | None], stored: list[dict]):
+    """줄 목록 폼의 충돌 검사: 쓴 줄을 번호와 함께 그대로 다시 그리고(저장하지 않은 내용이 사라지지 않게), 저장된 줄이 다르면 무엇이 저장돼 있는지 보인다."""
+    typed = [{**row, "id": rid} for rid, row in zip(ids, rows) if row is not None]
+    if conflict := guards.check_rev(c, rev, values={"rows": ct.rows_line(typed)}, stored={"rows": ct.rows_line(stored)}, labels={"rows": label}):
+        return _detail_page(request, db, user, c, 409, {"which": which, "conflict": conflict, "rows": typed})
     return None
 
 
@@ -285,7 +301,7 @@ async def add_version(contract_id: int, request: Request, user: User = Depends(r
     except ValueError:
         return _detail_page(request, db, user, c, 400, {"which": "version", "error": ct.BAD_DATE, "values": values})
     if not name:
-        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "판 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
+        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "버전 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
     n = int(clauses) if clauses.isascii() and clauses.isdigit() and len(clauses) <= 5 else None
     ct.add_version(c, name, received, n, values["v_annex"])
     db.commit()
@@ -301,7 +317,8 @@ async def save_reviews(contract_id: int, version_id: int, request: Request, user
     n = max(len(x) for x in cols)
     cols = [x + [""] * (n - len(x)) for x in cols]
     rows = [ct.review_row(cl, su, gr, ask) for cl, su, gr, ask in zip(*cols[1:])]
-    if page := _locked(request, db, user, c, rev, f"reviews-{version_id}", rows):
+    stored = next((v.get("reviews") or [] for v in c.versions or [] if v.get("id") == version_id), [])
+    if page := _locked_rows(request, db, user, c, rev, f"reviews-{version_id}", "검토 의견", cols[0], rows, stored):
         return page
     if not ct.save_reviews(c, version_id, cols[0], rows, user):
         return notices.redirect(f"/contracts/{c.id}#versions", "contract_version_gone")
@@ -324,9 +341,9 @@ def _rows_post(kind: str):
             pad = lambda xs: xs + [""] * (n - len(xs))  # noqa: E731
             rows = [ct.attachment_row(a, b, d) for a, b, d in zip(pad(labels), pad(urls), pad(notes_))]
         ids = ids + [""] * (len(rows) - len(ids))
-        if page := _locked(request, db, user, c, rev, kind, rows):
-            return page
         field = "requests" if kind == "rq" else "attachments"
+        if page := _locked_rows(request, db, user, c, rev, kind, ontology.prop("contract", field), ids, rows, list(getattr(c, field) or [])):
+            return page
         setattr(c, field, ct.match_rows(list(getattr(c, field) or []), ids, rows))
         db.commit()
         return notices.redirect(f"/contracts/{c.id}#{field}", "saved")

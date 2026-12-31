@@ -5,7 +5,8 @@
 {% block title %}{{ s.title }}{% endblock %}
 {% block content %}
 {% set status_badges %}{{ pill("strategy_status", s.status) }}{% if active %} <span class="badge tone-ok">잣대로 쓰는 중</span>{% endif %}{% endset %}
-{{ detail_head(s.title, "/strategies", s, can_delete, crumbs=ui.crumbs("strategy", s.title), status=status_badges, primary=("+ 과제 만들기", "/initiatives/new?strategy_id=" ~ s.id)) }}
+{{ detail_head(s.title, "/strategies", s, can_delete, crumbs=ui.crumbs("strategy", s.title), status=status_badges) }}
+{% include "_next_step.html" %}
 <div class="dgrid">
   <div class="dmain">
     {% set cw_code, cw_obj = "strategy", s %}{% include "cowork/_panel.html" %}

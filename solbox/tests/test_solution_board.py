@@ -93,10 +93,10 @@ def test_board_basis_choice(user_client, db):
     _add(db, "솔루션", "가온전기", stage="boxed", field_id=_field(db))
     page = user_client.get("/solutions?stage=boxed").text
     pick = re.search(r'<select data-nav aria-label="묶는 기준">(.*?)</select>', page).group(1)
-    assert re.findall(r">([^<]+)</option>", pick) == ["분야별", "발굴 단계별", "사업방식별", "파트너별"] and pick.count(" selected") == 1
+    assert re.findall(r">([^<]+)</option>", pick) == ["분야별", "준비 단계별", "사업방식별", "파트너별"] and pick.count(" selected") == 1
     assert "stage=boxed&amp;group=none" in pick, "기본 기준은 기억하지 않는다: 표로 바꾸면 묶지 않은 목록"
     user_client.get("/solutions?group=stage")
-    assert list(_cards(user_client.get("/solutions").text)) == ["박스 등록"]
+    assert list(_cards(user_client.get("/solutions").text)) == ["제안 준비됨"]
     user_client.get("/solutions?group=none")
     assert list(_cards(user_client.get("/solutions").text)) == ["환경"]
     assert 'aria-label="정렬"' not in page, "순서가 하나라 정렬 칸이 없다"
@@ -168,8 +168,8 @@ def test_stage_dims_the_rest_and_counts_only_matches(user_client, db):
     assert {n: d for n, _p, d in _items(page)} == {"맞음": False, "안 맞음": True, "다른 분야": True}
     assert _cards(page)["환경"][0] == 1 and _cards(page)[ontology.SOLUTION_FIELD_NONE][0] == 0
     assert page.count('class="ov-card is-miss"') == 1 and page.count("(조건에 맞지 않음)") == 2 and "검색 결과 1건" in page
-    tabs = re.search(r'<nav class="seg" aria-label="발굴 단계">(.*?)</nav>', page, re.S).group(1)
-    assert '<i class="dot tone-ok" aria-hidden="true"></i>박스 등록<b>1</b>' in tabs and '<i class="dot tone-slate" aria-hidden="true"></i>보류<b>2</b>' in tabs
+    tabs = re.search(r'<nav class="seg" aria-label="준비 단계">(.*?)</nav>', page, re.S).group(1)
+    assert '<i class="dot tone-ok" aria-hidden="true"></i>제안 준비됨<b>1</b>' in tabs and '<i class="dot tone-slate" aria-hidden="true"></i>보류<b>2</b>' in tabs
     none = user_client.get("/solutions?q=없는말").text
     assert "조건에 맞는 항목이 없어요" in none and "조건 지우기" in none and "ov-item" not in none
 
@@ -222,7 +222,7 @@ def test_preview_shows_what_the_list_shows(user_client, db):
     db.add(Activity(title="회의", raw_text="x", date=date(2026, 12, 3), solutions=[s]))
     db.commit()
     r = _preview(user_client, s)
-    for text in ("실내 공기질", "환기를 조절해요", "(주)가온전기", "박스 등록", "환경", "구축형", "건물에 제안", "오피스", "12월 3일", ">공기</span>", f'href="/solutions/{s.id}">상세 열기',
+    for text in ("실내 공기질", "환기를 조절해요", "(주)가온전기", "제안 준비됨", "환경", "구축형", "건물에 제안", "오피스", "12월 3일", ">공기</span>", f'href="/solutions/{s.id}">상세 열기',
                  f'href="/proposals/new?solution_id={s.id}">제안 만들기', "data-ov-save disabled>수정", "data-ov-close"):
         assert text in r.text, text
     assert "메모는 상세에서" not in r.text and "<html" not in r.text and "delete" not in r.text

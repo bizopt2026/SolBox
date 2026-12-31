@@ -33,7 +33,7 @@ def test_chat_page_shows_threads_and_context(user_client, db):
     assert r.status_code == 200 and "AI 대화" in r.text and "기록으로 돌아가기" in r.text
     assert 'id="cowork-thread"' in r.text and "비어 있음" in r.text  # 빈 칸 표시 (요약이 비었다)
     assert f'href="/solutions/{s.id}"' in r.text  # 기록으로 돌아가기·경로
-    assert "태핑" in r.text and "지난 질문" in r.text and "빈 칸 채우기" in r.text
+    assert "고객 반응 확인" in r.text and "지난 질문" in r.text and "빈 칸 채우기" in r.text
     assert f'href="/ai/solution/{s.id}?thread={t.id}"' in r.text and f'href="/ai/solution/{s.id}?thread=new"' in r.text
     crumbs = r.text.split('class="breadcrumb')[1].split("</nav>")[0]
     assert "솔루션" in crumbs and "스마트 배전반" in crumbs and "AI 대화" in crumbs

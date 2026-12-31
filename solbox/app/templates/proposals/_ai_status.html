@@ -4,7 +4,7 @@
   {% if job is not none and job.status in ontology.JOB_ACTIVE %}
     {% include "proposals/_status.html" %}
   {% elif job is not none and job.status == "failed" and job.kind == "proposal_chat" %}
-    <p class="error" role="alert">대화 답변을 만들지 못했어요. <a href="#chat">대화로 구체화</a>에서 다시 시도할 수 있어요.</p>
+    <p class="error" role="alert">대화 답변을 만들지 못했어요. <a href="#chat">대화로 다듬기</a>에서 다시 시도할 수 있어요.</p>
   {% elif job is not none and job.status == "failed" %}
     {% set retry_paths = {"proposal_directions": "directions", "proposal_chat": "chat/retry", "proposal_outline": "outline"} %}
     <div class="error" role="alert">

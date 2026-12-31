@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id, real_ids
-from app import needs as needs_lib, solution_fields as sfields
+from app import needs as needs_lib, next_step, solution_fields as sfields
 from app import follow_ups as fu_lib
 from app import candidates, customer_links, labels, minutes, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
@@ -32,6 +32,7 @@ from app.models import AIJob, Activity, Project, Customer, DeptOpportunity, Foll
 from app.records import (
     LINK_TYPES, NEW_TYPES, ambiguous_view, apply_activity_fields, auto_link_contacts, first_line, link_contacts, linked, rows, spread_contacts, sync_all,
 )
+from app.redraw import redraws
 from app.routers._common import (
     clear_file_targets, get_deletable_or_404, get_or_404, list_filter, newest_first, origin_filter, paginate, row_info, submitted_fields, sort_rows,
 )
@@ -88,6 +89,8 @@ def prefill_chips(db: Session, selected: dict[str, list[int]]) -> list[dict]:
     chips = []
     for code, ids in selected.items():
         obj = db.get(ontology.TYPES[code].model, ids[0])
+        if obj is None:  # 다시 그리는 화면에서 볼 수 없는 기록 (app/redraw.py)
+            continue
         chips.append({"code": code, "label": ontology.label(code), "name": obj.name, "param": param_of[code], "value": ids[0]})
     return chips
 
@@ -171,6 +174,7 @@ def pending_values(db: Session, a: Activity) -> dict:
     return values
 
 
+@redraws
 def _form_page(request: Request, db: Session, values: dict, activity: Activity | None = None, error: str | None = None, conflict=None):
     apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
@@ -372,6 +376,7 @@ PREFILL_TEXT_LIMIT = 4000  # `?text=` 로 받는 글의 최대 길이 (주소로
 MEMO_CUSTOMER_LIMIT = 1000  # 메모 화면 "고객(선택)" 목록 (이보다 많으면 칸을 직접 채우기에서 찾는다)
 
 
+@redraws
 def _memo_page(request: Request, db: Session, selected: dict, *, status_code: int = 200, error: str | None = None, raw_text: str = "", flash=None, memo=None, chat=None) -> Response:
     """메모 화면(`activities/new.html`): 미리 고른 연결 칩 + 고객을 아직 고르지 않았으면 "고객(선택)" 칸 (UX 2026-12-02 F10: 현장 메모가
     어느 고객에 붙는지 보이게, AI가 꺼진 날에도 고객에 이어진 기록이 남게). 오류로 다시 그릴 때도 칩·고른 고객을 잃지 않는다."""
@@ -674,7 +679,7 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
     apart = minutes.has_transcript(db, a)
     return render(request, "activities/detail.html", activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
-                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
+                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach, ns=next_step.for_activity(a, attach),
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 

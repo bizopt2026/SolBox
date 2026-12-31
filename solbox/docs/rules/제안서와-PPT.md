@@ -3,14 +3,15 @@
 제안 건(특정 고객·다수 고객)·구성안 만들기와 AI 검토·작성 지침(skills)·한 장 다시 쓰기·PPT 만들기(`deck.py`·`deck_layouts.py`·`deck_art.py`·`deck_icons.py`)·품질 검사(`deck_gates.py`)·PDF·"Claude로 디자인하기" 내보내기·고객용 PPT 의 내부 경로 가리기·작성자 메모 어림을 다룬다. 제안 화면·제안 프롬프트(`prompts/proposal_*.md`)·작성 지침 파일·`deck*.py`·`deck_gates.py`·`proposals.py`·`outline_export.py`·`pdf_export.py`·`routers/proposals.py`·`routers/proposal_outline.py` 를 고칠 때 읽는다. 여기 적힌 것은 모두 지금 유효한 규칙이다. 규칙이 바뀌면 해당 구역을 직접 고친다(묶음 제목을 덧붙이지 않는다).
 
 ## 1. 제안 건의 대상
-- 제안 건은 `target_kind` = `customer`(특정 고객) 또는 `group`(다수 고객)이다. 다수 고객은 `group_name`(필수, 60자까지, 줄바꿈·연속 공백은 한 칸으로 다듬음 `normalize_group_name`), 붙인 고객 0..n(`proposal_customers`, R34, 모두 등록된 고객), 신규 사업 BM(`proposals.bm_id`, R35, 선택)을 가지고 `customer_id` 는 NULL 이다.
+- 제안 건은 `target_kind` = `customer`(특정 고객) 또는 `group`(다수 고객)이다. 다수 고객은 `group_name`(필수, 60자까지, 줄바꿈·연속 공백은 한 칸으로 다듬음 `normalize_group_name`), 보낼 고객 0..n(`proposal_customers`, R34, 모두 등록된 고객), 신규 사업 BM(`proposals.bm_id`, R35, 선택)을 가지고 `customer_id` 는 NULL 이다.
 - 규칙은 `app/proposals.py`(`is_group`·`target_name`·`display_title`·`priority_groups`)와 `routers/proposals.py`(`_create_group`·`update_target`) 한 곳이다. 대상 이름이 보이는 곳(프롬프트 `_target_line`·제안서 표지·파일 이름·목록·검색·홈·연결·사본)은 `target_name` 을 쓴다. **대상 이름을 보이는 곳에서 `proposal.customer.name` 을 직접 쓰지 않는다** (그룹 제안에서 None 이다).
 - 영업기회·프로젝트는 특정 고객 제안에만 쓴다. 다수 고객 제안에는 화면에서 숨기고, 서버는 와도 무시한다(400 이 아니다). 종류는 만든 뒤 바꿀 수 없다(고치기 폼은 종류 칸을 읽지 않는다: 방향·구성안·제안서가 대상에 묶여 있다). 고객별 진행 상태는 두지 않는다.
-- 제안 후보 = 보류가 아닌 모든 솔루션 + 직접 추가한 솔루션(`candidate_condition`). 순서는 `priority_groups` 이고, 그룹 제안은 BM 의 솔루션이 앞선다.
-- 고침 표시(`guards._change_of`)는 그룹 제안에서 그룹 이름·BM 도 본다(붙인 고객은 연결 표라 뺀다).
+- 제안 후보 = 보류가 아닌 모든 솔루션 + 직접 추가한 솔루션(`candidate_condition`). 순서는 `priority_groups` 이고, 그룹 제안은 BM 의 솔루션이 앞선다. 영업기회에서 만든 제안은 검토 솔루션 → BM 의 솔루션 → 묶은 니즈와 분야가 같은 솔루션(10개까지, `matching.py` 와 같은 기준) 순이다.
+- 고침 표시(`guards._change_of`)는 그룹 제안에서 그룹 이름·BM 도 본다(보낼 고객은 연결 표라 뺀다).
 - DB: `proposals.customer_id` 의 NOT NULL 은 `migrate.rebuild_proposals_nullable_customer` 가 시작 때 `add_missing_columns` 보다 먼저 SQLite 12단계 방법으로 푼다(복사본 → `foreign_keys=OFF` → 한 트랜잭션: 지금 CREATE 글에서 이름과 NOT NULL 만 바꿔 `proposals_new` → 모든 열 `INSERT…SELECT` → 옛 표 지우기 → 이름 바꾸기 → `sqlite_master` 에서 읽은 색인·트리거 다시 만들기 → 새 `foreign_key_check` 위반이 있으면 되돌림 → 커밋 → `foreign_keys=ON`). 이미 풀렸는지는 표 구조(`customer_id` notnull=0)로 가린다(새 DB 는 처음부터 풀려 있다). 모르는 CREATE 모양이면 아무것도 건드리지 않고 멈춘다. 옛 DB 시험은 `tests/fixtures/schema_before_beta_w.sql` 로 만든다.
 - `target_kind`·`group_name`·`bm_id`·`proposal_customers` 는 보통의 추가 방식이라 `bm_id` 는 옛 DB 에서 외래 키 제약이 없다. 그래서 신규 사업으로 삼은 BM 은 삭제할 수 없다(`opportunities.bm_delete_problem`).
 - 지식 사본: 붙은 고객·BM 의 "## 연결" 에 그룹 제안 이름이 적히도록 만들기·고치기·지우기 뒤 그 사본을 다시 쓴다(`resync_objects`). 시험 `tests/test_beta_w.py`.
+- **고객 니즈를 지시문에** (`need_texts.prompt_section`, 2027-01-01): 방향·대화·구성안(한 장 다시 쓰기 포함) 지시문에 진행 중인 니즈(보류·해결 빼고)를 적는다. 이 제안의 영업기회가 묶은 것이 먼저이고, 다수 고객 제안은 붙인 고객들의 것을 고객 이름 없이 사본 경로와 함께 적는다. 울타리 안의 자료이고 지시가 아니라고 적는다. 한도는 30줄·한 줄 200자·모두 3,000자이고, 넘친 건수와 찾을 사본을 마지막 줄에 적는다. 니즈가 없으면 한 글자도 더하지 않는다.
 
 ## 2. 제안 화면의 진행 표시
 - **구역 안 진행 상자**: "제안 방향"·"슬라이드 구성안" 구역은 그 구역의 AI 작업이 대기·진행 중이면 구역 맨 위에 `_job_box.html`(`role="status"`, "AI가 슬라이드 구성안을 만드는 중…" + 경과, 대기면 "AI 대기 n번째" + 앞 작업, 걸린 시간은 아래 "단계·비율·시간")을 그린다. 쪽 맨 위 진행 줄(`_status.html`)은 `#outline` 로 돌아오면 화면 밖이라 따로 둔다.
@@ -25,6 +26,13 @@
 - **제안서 만들기 성공 표시**: `notice=deck_built` 로 돌아온 화면의 제안서 상자 맨 위에 "PPT 파일을 만들었어요 (시각)"(`.deck-done`, `_deck.html`; 구성안 화면의 상자도 같다).
 - **구성안 화면 순서** (2027-01-01): 요약 줄 → "먼저 확인할 장"(`_to_check.html`, `open_check_slides`) → 장 목록 → 장 추가 → PPT 상자(`#deck`) → 접힌 "Claude로 디자인하기"(`#export`). "확인함"을 누르면 `app.js` 가 맨 위 상자와 PPT 상자를 새 글로 바꾼다. PPT 만들기는 확인할 장이 남아도 막지 않는다.
 - **확인 항목이 남은 장 바로가기**: 제안서 상자의 "확인하지 않은 항목이 N개 남아 있어요" 줄에 `proposals.open_check_slides` 가 만든 "n장(개수)" 링크(`/proposals/{id}/outline?open=n#slide-n`)가 붙는다 (항목이 한 개뿐인 장은 "이 장의 항목 모두 확인함" 단추가 없어 찾기 어렵다). 시험 `tests/test_beta_u.py`.
+
+### 같은 솔루션의 지난 결과 (`app/past_results.py`, 2027-01-01)
+- 제안 방향과 대화의 지시문에, 후보(대화는 고른 방향의) 솔루션을 검토했던 영업기회의 수주·실패 **사유 이름**(`ontology.close_reasons`)을 많이 나온 순서로 적는다. "기타"와 목록에 없는 값은 뺀다. 솔루션 12개까지이고, 적을 것이 없으면 한 글자도 더하지 않는다.
+- 사유 메모·고객·영업기회 이름·금액·날짜·건수는 넣지 않는다 (사유 메모는 자유 글이라 거르지 않고 아예 읽지 않는다).
+- 보는 범위는 **그 제안을 보는 사람이 모두 볼 수 있는 영업기회**다(`scope`): 팀이 정해지지 않은 것과 그 제안의 팀 것. 만든 사람이 관리자여도 넓어지지 않는다. 이 제안이 위한 영업기회는 뺀다.
+- 고객에게 가는 글에는 나오지 않는다: 구성안 지시문에는 이 구역이 없고, 고객용 파일과 내보내기는 지난 수주·실패 이야기가 든 줄을 뺀다(`past_results.mentions`, `deck.has_internal_mark`; 뺀 줄 수에 센다). **우리가 졌거나 이긴 이야기를 말하는 꼴만** 뺀다: 수주·실주의 까닭, "지난 제안·입찰이 … 실패했다·밀렸다·채택되지 않았다". 영업 낱말과 "실패"가 한 문장에 함께 있을 뿐이면(설비 실패, 통신 실패율, 입찰 실패 시 환불) 남긴다.
+- 애매한 글("실패 사유: 가격", "제안이 채택되지 않았습니다", 고객이나 발주처의 일일 수 있는 말)은 지우지 않고 그 장의 확인할 점에 적는다(`past_results.maybe`, `proposals.flag_past_results`: AI 가 구성안이나 한 장을 쓴 뒤 한 번). 규칙을 고치면 `tests/test_past_results.py` 의 세 목록(`TELLS`·`UNSURE`·`ORDINARY`)에 문장을 더한다.
 
 ## 3. 구성안 만들기 (`proposal_outline`)
 - 순서: 작성 지침 고르기(§5) → 구성안 프롬프트(`prompts/proposal_outline.md`, 지식 폴더 읽기 도구) → `clean_outline` 정리 → AI 검토(§4) → 저장.

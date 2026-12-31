@@ -7,7 +7,7 @@ from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import contact_history, customer_links
+from app import contact_history, customer_links, next_step
 from app import contacts, ontology, opportunities as opps, origin, proposals, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
@@ -15,6 +15,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Activity, Customer, CustomerNeed, Partner, User
+from app.redraw import redraws
 from app.routers._common import (
     activities_linked_to, alias_error, activities_with_needs_of, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning,
     resync_activities, resync_objects, resync_related, search_by_name, paginate, row_info, sort_rows, origin_filter,
@@ -30,6 +31,7 @@ HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없어요."
 HAS_OPPORTUNITIES = opps.HAS_OPPORTUNITIES
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, customer: Customer | None = None, error: str | None = None, conflict=None, duplicate=None):
     return render(
         request, "customers/form.html", status_code=409 if conflict else 400 if error else 200,
@@ -49,6 +51,7 @@ def _contact_line(db: Session, customer: Customer, today) -> str:
     return " · ".join(parts)
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, customer: Customer, error: str | None = None):
     from app.routers.home import today
 
@@ -62,7 +65,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
     fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], today()) if fus else []
     return render(
         request, "customers/detail.html", status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
-        customer=customer, **rel, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer),
+        customer=customer, **rel, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer), ns=next_step.for_customers(db, user, [customer]).get(customer.id),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_line=_contact_line(db, customer, today()), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),

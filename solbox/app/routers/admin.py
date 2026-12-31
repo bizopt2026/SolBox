@@ -22,6 +22,7 @@ from app.db import get_db
 from app.main import job_link, render
 from app.labels import ERROR_KINDS, RESEARCH_AREAS, WEEKDAYS
 from app.models import AIJob, ResearchRun, ResearchTopic, Team, User
+from app.redraw import redraws
 from app.research import KEYWORDS_JOB_KIND, Schedule, get_schedule, set_schedule
 from app import guards
 from app.guards import Once, Rev, form_once, rev_form
@@ -36,6 +37,7 @@ ROLES = ontology.USER_ROLES  # 정의는 ontology
 USER_CHANGED = "이 사용자 정보가 다른 곳에서 바뀌었거나 다른 계정으로 바뀌었어요. 저장하지 않았어요. 아래 목록에서 현재 내용을 확인한 뒤 다시 고쳐 주세요."
 
 
+@redraws
 def _page(request: Request, db: Session, error: str | None = None, status_code: int = 200, team_error_id: int | None = None, typed: str = ""):
     role = request.query_params.get("role", "")
     counts = dict(db.execute(select(User.role, func.count()).group_by(User.role)).all())
@@ -297,6 +299,7 @@ def _keywords_view(db: Session, topics: list[ResearchTopic]) -> dict:
             "groups": groups, "count": sum(len(v) for v in groups.values())}
 
 
+@redraws
 def _research_page(request: Request, db: Session, error: str | None = None, status_code: int = 200, form: dict | None = None):
     topics = db.query(ResearchTopic).order_by(ResearchTopic.id).all()
     groups = research.topic_groups(topics)
@@ -527,6 +530,7 @@ def _failed_href(request: Request, job: AIJob | None) -> str | None:
     return job_link(request.app.state.session_factory, job)
 
 
+@redraws
 def _system_page(request: Request, db: Session, error: str | None = None, status_code: int = 200):
     s = request.app.state.settings
     now = datetime.now()
@@ -671,6 +675,7 @@ def deletions_page(request: Request, type: str = "", q: str = "", page: str = "1
     return deletions_view(request, db, type, q, page)
 
 
+@redraws
 def deletions_view(request: Request, db: Session, type: str, q: str, page: str, mine: User | None = None):
     """지운 기록의 흔적: 종류 탭·이름 검색, 최신이 위. 칸 값은 줄마다 접어 둔다. `mine` 이면 그 사람이 지운 것만 (내 정보 › 내가 지운 기록, UX 2026-12-02 F20)."""
     from app.models import DeletionLog

@@ -1734,6 +1734,22 @@
     });
   });
 
+  // 새 제안: 영업기회 목록을 고른 고객의 것만 보인다 (스크립트가 없으면 모두 보이고, 다른 고객의 것은 서버가 막는다)
+  document.querySelectorAll("select[data-of-customer]").forEach(function (sel) {
+    var cust = document.getElementById(sel.getAttribute("data-of-customer"));
+    if (!cust) return;
+    var all = Array.prototype.slice.call(sel.options);
+    var sync = function () {
+      var now = sel.value;
+      all.forEach(function (o) { if (o.parentNode) o.remove(); });
+      all.forEach(function (o) { if (!o.value || (cust.value && o.getAttribute("data-customer") === cust.value)) sel.appendChild(o); });
+      sel.value = now;
+      if (sel.value !== now || sel.selectedIndex < 0) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    };
+    cust.addEventListener("change", sync);
+    sync();
+  });
+
   // 제안 만들기: 사업방식 칸을 직접 고치지 않았으면 고른 영업기회·BM 의 사업방식으로 미리 체크한다 (서버도 같은 규칙으로 정한다)
   var btBox = document.querySelector("[data-bt-picker]");
   var btData = document.getElementById("bt-defaults");

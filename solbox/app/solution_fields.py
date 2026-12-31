@@ -15,7 +15,7 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app import ontology, ui
-from app.models import AppSetting, Solution, SolutionField
+from app.models import AppSetting, Customer, CustomerNeed, Solution, SolutionField
 
 SEEDED_KEY = "solution_fields_seeded"  # AppSetting 표시: 처음 채우기를 이미 했다
 
@@ -160,6 +160,11 @@ def delete_problem(db: Session, field: SolutionField) -> str | None:
 
 def solutions_of(db: Session, field: SolutionField) -> list[Solution]:
     return list(db.scalars(select(Solution).where(Solution.field_id == field.id).execution_options(with_candidates=True)))  # 분야 이름이 바뀌면 리서치 자료의 사본도 다시 쓴다
+
+
+def need_customers_of(db: Session, field: SolutionField) -> list[Customer]:
+    """이 분야를 단 니즈가 있는 고객 (고객 사본의 니즈 줄에 분야 이름이 적힌다)."""
+    return list(db.scalars(select(Customer).where(Customer.id.in_(select(CustomerNeed.customer_id).where(CustomerNeed.field_id == field.id)))))
 
 
 # ---- AI 제안 (저장하지 않는다) ----

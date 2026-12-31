@@ -24,5 +24,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(searching, "아직 AI 대화가 없어요. 기록 상세 화면의 AI 칸에서 대화를 시작하면 여기에 모여요.", clear_url="/ai/threads") }}{% endif %}
+{% else %}{{ empty_list(searching, "아직 AI 대화가 없어요. 기록 상세 화면의 AI 칸에서 대화를 시작하면 여기에 모여요.", "/solutions", "솔루션 보기", clear_url="/ai/threads") }}{% endif %}
 {% endblock %}

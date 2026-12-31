@@ -3,8 +3,8 @@
 {% from "_related.html" import related_card, main_cards %}
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
-{% call detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none,
-               primary=("활동 기록 쓰기", "/activities/new?customer_id=" ~ customer.id)) %}<a class="button" href="/opportunities/new?customer_id={{ customer.id }}">+ {{ ont.label("opportunity") }} 만들기</a>{# 주 동작은 가장 자주 하는 일(활동 기록 쓰기): 6차 비평 "생각해 볼 질문" 1 #}{# 방문 직후 가장 흔한 일 (5차 F10) #}{% endcall %}
+{{ detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none) }}
+{% include "_next_step.html" %}{# 진행 중 영업기회 → 니즈 → 활동 기록 차례로 하나 (직관성 개선 2027-01-01). 활동 기록 쓰기는 늘 띠에 있다 #}
 {% include "team_chat/_entry.html" %}
 {% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}

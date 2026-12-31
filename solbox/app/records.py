@@ -206,8 +206,9 @@ def need_rows(customer, content, field=None) -> list[tuple]:
 
 
 def linked(a: Activity) -> list:
-    """활동 기록에 연결된 항목과, 이 기록의 니즈가 묶인 영업기회 (이들의 사본이 이 기록과 같이 바뀐다)."""
+    """활동 기록에 연결된 항목과, 이 기록의 니즈가 묶인 영업기회·니즈의 고객 (이들의 사본이 이 기록과 같이 바뀐다)."""
     out = [obj for _, rel in LINK_TYPES.values() for obj in getattr(a, rel)] + list(a.opportunities)
+    out += [c for c in dict.fromkeys(n.customer for n in a.needs) if c is not None and c not in out]
     session = object_session(a)
     ids = {n.opportunity_id for n in a.needs if n.opportunity_id is not None}
     if session is not None and ids:

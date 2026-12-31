@@ -242,7 +242,7 @@ def test_origin_filter_on_lists(user_client, db, path, intake_names, manual_name
     assert all(n in page for n in manual_names) and not any(n in page for n in intake_names)
     all_page = user_client.get(f"{path}?origin=bogus").text  # 화이트리스트 밖은 전체
     assert all(n in all_page for n in intake_names + manual_names)
-    assert 'aria-label="유래"' in all_page
+    assert 'aria-label="등록 경로"' in all_page
 
 
 def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
@@ -250,20 +250,20 @@ def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
     page = user_client.get("/solutions?view=table&origin=intake&q=솔&stage=idea&sort=name").text
     import re
 
-    bar = re.search(r'<nav class="seg" aria-label="유래">(.*?)</nav>', user_client.get("/solutions?view=table").text, re.S).group(1)
+    bar = re.search(r'<nav class="seg" aria-label="등록 경로">(.*?)</nav>', user_client.get("/solutions?view=table").text, re.S).group(1)
     assert re.findall(r"([가-힣 ]+)<b>(\d+)</b>", bar) == [("전체", "5"), ("올리기", "2"), ("리서치", "1"), ("직접 입력", "2")]
-    link = re.search(r'<nav class="seg" aria-label="유래">.*?</nav>', page, re.S).group(0)
+    link = re.search(r'<nav class="seg" aria-label="등록 경로">.*?</nav>', page, re.S).group(0)
     assert "origin=research" in link and "q=" in link and "sort=name" in link and "page=" not in link
     # 검색 폼은 origin 을 숨은 칸으로 들고 간다
     assert 'name="origin" value="intake"' in page
-    stage_tabs = re.search(r'<nav class="seg" aria-label="발굴 단계">.*?</nav>', page, re.S).group(0)
+    stage_tabs = re.search(r'<nav class="seg" aria-label="준비 단계">.*?</nav>', page, re.S).group(0)
     assert "origin=intake" in stage_tabs
 
 
 def test_origin_column_shown(user_client, db):
     _origin_world(db)
     page = user_client.get("/solutions?view=table").text
-    assert "<th class=\"col-sec\">유래</th>" in page
+    assert "<th class=\"col-sec\">등록 경로</th>" in page
 
 
 def test_intake_list_for_non_admin_says_own_only(user_client, admin_client):
@@ -620,10 +620,10 @@ def test_stage_tooltips_legend_and_help_blocks(user_client, db):
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
     assert 'title="기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요."' in page
-    assert '<details class="stage-legend" data-legend="stage">' in page and "<summary>단계 설명</summary>" in page and "박스 등록" in page
+    assert '<details class="stage-legend" data-legend="stage">' in page and "<summary>단계 설명</summary>" in page and "제안 준비됨" in page
     assert 'data-legend="opportunity_stage"' in user_client.get(f"/opportunities/{o.id}").text
     h = user_client.get("/help").text
-    assert 'id="help-stage"' in h and 'id="help-opportunity_stage"' in h and "발굴 단계" in h and "영업기회 단계" in h and "아이템 접수" in h
+    assert 'id="help-stage"' in h and 'id="help-opportunity_stage"' in h and "준비 단계" in h and "영업기회 단계" in h and "아이템 접수" in h
     assert "이야기된" in h and "검토한" in h and "제안된" in h
 
 

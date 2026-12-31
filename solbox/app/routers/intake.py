@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
-from app import cardfile, cardplan
+from app import cardfile, cardplan, next_step
 from app import intake as intake_lib
 from app import labels, origin, solution_fields as sfields, transcribe, ui
 from app.ai import gate
@@ -26,6 +26,7 @@ from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Activity, Customer, Intake, IntakeFile, Partner, Project, Solution, User
+from app.redraw import redraws
 from app.routers._common import get_or_404, paginate
 from app.routers.home import ai_problem
 from app.security import require_user
@@ -72,6 +73,7 @@ def _result_of(intake: Intake, wanted) -> list[dict]:
     return [e for e in intake.result or [] if wanted(e.get("type"))]
 
 
+@redraws
 def detail_page(request: Request, user: User, intake: Intake, db: Session, notice: str = "",
                 skipped: list[str] | None = None, status_code: int = 200, form: FormData | None = None, note_value: str | None = None):
     ready = intake.status == "ready"
@@ -102,6 +104,7 @@ def detail_page(request: Request, user: User, intake: Intake, db: Session, notic
         saved=_result_of(intake, lambda t: t not in ("skipped", "unsaved")),
         not_saved=_result_of(intake, lambda t: t == "skipped"),
         unsaved_files=_result_of(intake, lambda t: t == "unsaved"),
+        ns=next_step.for_intake(db, intake, intake_lib.is_archived(intake), can_transcribe),
         **ctx,
     )
 
@@ -160,6 +163,11 @@ def cards_page(request: Request, user: User = Depends(require_user)):
     return render(request, "intake/cards.html", user=user, error="", default_kind="customer", **cards_context(request))
 
 
+@redraws
+def _cards_again(request: Request, db: Session, user: User, error: str, default_kind: str):
+    return render(request, "intake/cards.html", status_code=400, user=user, error=error, default_kind=default_kind, **cards_context(request))
+
+
 @router.post("/cards")
 def cards_create(
     request: Request, file: list[UploadFile | str] = [], default_kind: str = Form("customer"),
@@ -170,7 +178,7 @@ def cards_create(
     default_kind = default_kind if default_kind in cardplan.KIND_CHOICES else "customer"
 
     def again(error: str):
-        return render(request, "intake/cards.html", status_code=400, user=user, error=error, default_kind=default_kind, **cards_context(request))
+        return _cards_again(request, db, user, error, default_kind)
 
     uploads = [u for u in file if not isinstance(u, str) and (u.filename or "").strip()]
     if not uploads:
@@ -264,6 +272,12 @@ def cards_remap(intake_id: int, user: User = Depends(require_user), db: Session 
     return notices.redirect(f"/intake/{intake.id}", "cards_remap")
 
 
+@redraws
+def _new_again(request: Request, db: Session, user: User, error: str, note: str, pasted_text: str, pasted_title: str):
+    return render(request, "intake/new.html", status_code=400, user=user, error=error, note=note, pasted_text=pasted_text, pasted_title=pasted_title,
+                  recent=_recent(db, user), **upload_context(request, db))
+
+
 @router.post("")
 def create(
     request: Request, files: list[UploadFile | str] = [], note: str = Form(""),
@@ -273,9 +287,7 @@ def create(
     settings = request.app.state.settings
 
     def again(error: str):
-        return render(request, "intake/new.html", status_code=400, user=user, error=error, note=note,
-                      pasted_text=pasted_text, pasted_title=pasted_title,
-                      recent=_recent(db, user), **upload_context(request, db))
+        return _new_again(request, db, user, error, note, pasted_text, pasted_title)
 
     if len(note.strip()) > intake_lib.MAX_NOTE:
         return again(NOTE_TOO_LONG)

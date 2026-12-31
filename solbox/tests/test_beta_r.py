@@ -1,6 +1,6 @@
-"""베타 R: AI가 만든 기록(유래가 올리기·리서치)은 화면과 지식 사본에 "AI 생성" 으로 표시한다 (사용자 결정 2026-11-22).
+"""베타 R: AI가 만든 기록(등록 경로가 올리기·리서치)은 화면과 지식 사본에 "AI 생성" 으로 표시한다 (사용자 결정 2026-11-22).
 
-기준은 기록의 유래 하나다(`ontology.is_ai_generated`). 직접 입력·유래 모름은 표시하지 않는다. 열이 새로 생기지 않는다."""
+기준은 기록의 등록 경로 하나다(`ontology.is_ai_generated`). 직접 입력·등록 경로 모름은 표시하지 않는다. 열이 새로 생기지 않는다."""
 import re
 from datetime import datetime
 from pathlib import Path
@@ -33,7 +33,7 @@ def _make(db, kind, name, origin_type, origin_id=None):
 
 
 def _origins(db):
-    """올리기 묶음 하나와 리서치 보고서 하나 (유래 링크가 그려지게)."""
+    """올리기 묶음 하나와 리서치 보고서 하나 (등록 경로 링크가 그려지게)."""
     owner = make_user(db, "lee", name="이영희")
     intake = Intake(created_by_id=owner.id, status="applied", note="")
     run = ResearchRun(trigger="manual", status="done", started_at=datetime(2026, 11, 20, 9, 0))
@@ -52,7 +52,7 @@ def test_helper_definition():
 
     assert ontology.is_ai_generated(Row("intake")) and ontology.is_ai_generated(Row("research"))
     assert not ontology.is_ai_generated(Row("manual")) and not ontology.is_ai_generated(Row(None)) and not ontology.is_ai_generated(Row(""))
-    assert not ontology.is_ai_generated(object())  # 유래 열이 없는 유형 (프로젝트 …)
+    assert not ontology.is_ai_generated(object())  # 등록 경로 열이 없는 유형 (프로젝트 …)
     assert ontology.AI_GENERATED_LABEL == "AI 생성"
 
 
@@ -63,13 +63,13 @@ def test_badge_on_list_and_detail_for_ai_origin(user_client, db, kind, origin_ty
     obj = _make(db, kind, "AI기록", origin_type, intake.id if origin_type == "intake" else report.id)
     base = TYPES[kind][0]
     listing = user_client.get(base).text
-    assert listing.count(BADGE) == 2  # 좁은 화면의 보조 줄 + 넓은 화면의 유래 칸
+    assert listing.count(BADGE) == 2  # 좁은 화면의 보조 줄 + 넓은 화면의 등록 경로 칸
     assert listing.count(ontology.AI_GENERATED_LABEL) >= 2
-    assert f"{ontology.ORIGINS[origin_type]} <span class=\"badge" in listing  # 기존 유래 글자 바로 옆
+    assert f"{ontology.ORIGINS[origin_type]} <span class=\"badge" in listing  # 기존 등록 경로 글자 바로 옆
     detail = user_client.get(f"{base.split('?')[0]}/{obj.id}").text
     assert detail.count(BADGE) == 1
     line = re.search(r'<p class="origin muted">(.*?)</p>', detail, re.S).group(1)
-    assert line.startswith("유래:") and BADGE in line  # 기존 "유래:" 줄 안에서 유래 글 뒤에
+    assert line.startswith("등록 경로:") and BADGE in line  # 기존 "등록 경로:" 줄 안에서 등록 경로 글 뒤에
 
 
 @pytest.mark.parametrize("kind", list(TYPES))
@@ -86,7 +86,7 @@ def test_origin_text_stays_and_deleted_bundle_still_marked(user_client, db, kind
     intake, _ = _origins(db)
     obj = _make(db, kind, "올린기록", "intake", intake.id)
     detail = user_client.get(f"{TYPES[kind][0].split('?')[0]}/{obj.id}").text
-    assert f"올린 파일 {intake.id}번" in detail and "유래 올리기" in user_client.get(TYPES[kind][0]).text
+    assert f"올린 파일 {intake.id}번" in detail and "등록 경로 올리기" in user_client.get(TYPES[kind][0]).text
     gone = _make(db, kind, "묶음잃은기록", "intake", None)  # 묶음이 지워져 번호가 빈 기록도 AI가 만든 것이다
     assert BADGE in user_client.get(f"{TYPES[kind][0].split('?')[0]}/{gone.id}").text
 
@@ -101,7 +101,7 @@ def test_only_marked_rows_get_badge_in_mixed_list(user_client, db):
 
 
 def test_related_lists_do_not_show_the_badge(user_client, db):
-    """연결된 것 카드는 유래를 보이지 않으므로 배지도 더하지 않는다."""
+    """연결된 것 카드는 등록 경로를 보이지 않으므로 배지도 더하지 않는다."""
     intake, _ = _origins(db)
     partner = _make(db, "partner", "만든파트너", "manual")
     s = _make(db, "solution", "올린솔", "intake", intake.id)
@@ -111,7 +111,7 @@ def test_related_lists_do_not_show_the_badge(user_client, db):
 
 
 def test_name_shown_next_to_badge_is_escaped(user_client, db):
-    """열 수 없는 묶음의 올린 사람 이름이 유래 글에 들어가므로 이스케이프를 확인한다."""
+    """열 수 없는 묶음의 올린 사람 이름이 등록 경로 글에 들어가므로 이스케이프를 확인한다."""
     evil = make_user(db, "evil", name="<i>x</i>&")
     intake = Intake(created_by_id=evil.id, status="applied", note="")
     db.add(intake)
@@ -156,7 +156,7 @@ def test_knowledge_line_without_number_when_origin_deleted(db, tmp_path):
 
 
 def test_existing_copy_changes_only_when_saved_again(db, tmp_path):
-    """유래가 있는 옛 기록의 사본은 다시 저장(sync)·`rebuild_all` 때 바뀐다 (형식 번호를 올리지 않는다)."""
+    """등록 경로가 있는 옛 기록의 사본은 다시 저장(sync)·`rebuild_all` 때 바뀐다 (형식 번호를 올리지 않는다)."""
     m = KnowledgeMirror(tmp_path)
     s = _make(db, "solution", "옛기록", "intake", None)
     path = m.path_for(s)

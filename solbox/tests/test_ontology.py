@@ -91,7 +91,7 @@ def test_model_column_defaults_are_defined_codes():
 def test_namespaces_distinguish_colliding_codes():
     assert "intake" in ontology.STAGES and "intake" in ontology.TYPES
     assert "partner" in ontology.ACTIVITY_KINDS and "partner" in ontology.TYPES
-    assert ontology.STAGES["tapping"] != ontology.ACTIVITY_KINDS["tapping"]
+    assert "tapping" in ontology.STAGES and "tapping" in ontology.ACTIVITY_KINDS  # 화면 글은 같다(고객 반응 확인, 2027-01-01). 코드 목록이 갈라 준다
     assert ontology.CODE_LISTS["stage"].label != ontology.CODE_LISTS["activity_kind"].label
 
 
@@ -140,7 +140,7 @@ def _source_files():
 
 # 정의가 ontology.py 한 곳에만 있어야 하는 글자 (코드 값 이름표와 옛 용어). labels.py 는 다시 내보낼 뿐이다.
 SINGLE_DEFINITION = [
-    "아이템 접수", "사전 태핑", "수요조사\"", "박스 등록\"", "파트너 미팅", "고객 태핑", "\"솔루션에 자료 추가\"", "연락처 추가\"",
+    "아이템 접수", "고객 반응 확인", "수요조사\"", "제안 준비됨\"", "파트너 미팅", "\"솔루션에 자료 추가\"", "연락처 추가\"",
     "\"받아쓰기 대기\"", "보관만 함", "일반 사용자", "제안서 완료", "방향 검토", "2단 비교", "새로 찾을 솔루션", "기존 솔루션 밀기",
     "대상 지정", "\"저장 완료\"", "정리하지 못한 파일\"",
 ]

@@ -1,10 +1,13 @@
 """계약 기록 (2026-12-21, BD팀 설계 초안): 만들기·고치기·충돌, 상태 이력, 판마다 검토 의견과 검토 이력, 요청 자료·첨부 줄 맞추기,
 대기 일수·알림 날짜, 영업기회에서 미리 채우기, 팀 보기 범위, 연결, 지우기."""
+import re
 from datetime import date, timedelta
+from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
-from app import contracts as ct, ontology
+from app import contracts as ct, guards, ontology
 from app.models import Contract, Customer, Opportunity, Partner, Project, Team, User
 from tests.conftest import make_user, nloc
 
@@ -205,3 +208,96 @@ def test_merge_moves_contract_parties(db):
     db.commit()
     assert main.partner_id == keep.id
     assert three.extra_parties == [{"id": 1, "kind": "partner", "ref": keep.id, "name": "한빛테크", "role": "공급"}]
+
+
+# ---- 상세의 작은 폼 넷: 두 사람이 차례로 저장 (2027-01-01) ----
+
+def _detail_forms(page: str) -> dict[str, str]:
+    """상세 화면의 폼들: {보내는 주소: 폼 안의 글}."""
+    return dict(re.findall(r'<form method="post" action="(/contracts/\d+/[^"]+)"[^>]*>(.*?)</form>', page, re.S))
+
+
+def _rev_in(form: str) -> str:
+    return re.search(r'name="_rev" value="([^"]*)"', form).group(1)
+
+
+def _row(**cells) -> dict:
+    return {k: [*v, ""] for k, v in cells.items()}
+
+
+SMALL_FORMS = [
+    # (주소 끝, 먼저 저장한 사람의 칸, 나중 사람의 칸, 저장된 글을 읽는 함수, 먼저 쓴 글, 나중에 쓴 글)
+    ("versions", {"v_name": "먼저 적은 판"}, {"v_name": "나중에 적은 판", "v_clauses": "12"},
+     lambda c: [v["name"] for v in c.versions if v["name"] != "첫 판"], "먼저 적은 판", "나중에 적은 판"),
+    ("versions/1/reviews", _row(rv_id=[""], rv_clause=["3조"], rv_summary=["먼저 적은 의견"], rv_grade=["high"], rv_ask=[""]),
+     _row(rv_id=[""], rv_clause=["5조"], rv_summary=["나중에 적은 의견"], rv_grade=["low"], rv_ask=[""]),
+     lambda c: [r["summary"] for r in c.versions[0]["reviews"]], "먼저 적은 의견", "나중에 적은 의견"),
+    ("requests", {"rq_id": ["", ""], "rq_item": ["먼저 적은 자료", ""], "rq_received": ["0"]}, {"rq_id": ["", ""], "rq_item": ["나중에 적은 자료", ""]},
+     lambda c: [r["item"] for r in c.requests or []], "먼저 적은 자료", "나중에 적은 자료"),
+    ("attachments", _row(at_id=[""], at_label=["먼저 적은 첨부"], at_url=[""], at_note=[""]), _row(at_id=[""], at_label=["나중에 적은 첨부"], at_url=[""], at_note=[""]),
+     lambda c: [r["label"] for r in c.attachments or []], "먼저 적은 첨부", "나중에 적은 첨부"),
+]
+
+
+def _contract_with_version(client, db) -> Contract:
+    c, p, o, pr = _world(db)
+    _create(client, f"partner:{p.id}")
+    contract = db.scalars(select(Contract)).one()
+    client.post(f"/contracts/{contract.id}/versions", data={"v_name": "첫 판"})
+    db.refresh(contract)
+    return contract
+
+
+def test_detail_small_forms_carry_the_stamp_and_no_warning(user_client, db):
+    contract = _contract_with_version(user_client, db)
+    page = user_client.get(f"/contracts/{contract.id}").text
+    forms = _detail_forms(page)
+    assert set(forms) == {f"/contracts/{contract.id}/{tail}" for tail, *_ in SMALL_FORMS}
+    assert {_rev_in(f) for f in forms.values()} == {guards.rev_of(contract)}
+    assert "저장하지 않았어요" not in page and "data-conflict" not in page
+
+
+@pytest.mark.parametrize("tail,first,second,stored,first_text,second_text", SMALL_FORMS, ids=[f[0].replace("/", "-") for f in SMALL_FORMS])
+def test_two_people_save_in_turn(user_client, db, tail, first, second, stored, first_text, second_text):
+    """두 사람이 같은 화면을 열어 두고 차례로 저장: 먼저 저장한 내용이 남고, 나중 사람은 쓴 내용 그대로 알림을 받는다."""
+    contract = _contract_with_version(user_client, db)
+    url = f"/contracts/{contract.id}/{tail}"
+    opened = _rev_in(_detail_forms(user_client.get(f"/contracts/{contract.id}").text)[url])  # 두 사람이 같은 때 연 화면
+    assert user_client.post(url, data={"_rev": opened, **first}, follow_redirects=False).status_code == 303
+    late = user_client.post(url, data={"_rev": opened, **second}, follow_redirects=False)
+    assert late.status_code == 409
+    db.refresh(contract)
+    assert stored(contract) == [first_text]
+    forms = _detail_forms(late.text)
+    assert late.text.count("저장하지 않았어요") == 1 and "저장하지 않았어요" in forms[url]  # 그 폼에만 알린다
+    assert _rev_in(forms[url]) == opened and f'value="{second_text}"' in forms[url]  # 쓴 내용이 칸에 남아 있다
+    if tail != "versions":  # 줄 목록: 저장돼 있는 줄도 보인다 (버전 추가는 덮어쓸 것이 없다)
+        assert first_text in forms[url].split('class="conflict-diff"')[1].split("</div>")[0]
+    # 다른 폼은 지금 저장된 표시를 그대로 가진다
+    assert {_rev_in(f) for u, f in forms.items() if u != url} == {guards.rev_of(contract)}
+    # "그래도 내 내용으로 저장": 화면에 남은 내 내용이 저장된다
+    assert user_client.post(url, data={"_rev": opened, "_force": "1", **second}, follow_redirects=False).status_code == 303
+    db.refresh(contract)
+    assert second_text in stored(contract)
+
+
+def test_conflict_keeps_row_numbers_and_received_mark(user_client, db):
+    """충돌로 다시 그린 요청 자료: 있던 줄의 번호와 "받음" 표시도 쓴 그대로다 (강제 저장이 새 줄로 바꾸지 않는다)."""
+    contract = _contract_with_version(user_client, db)
+    url = f"/contracts/{contract.id}/requests"
+    user_client.post(url, data={"rq_id": ["", ""], "rq_item": ["별첨", "평가표"]})
+    opened = _rev_in(_detail_forms(user_client.get(f"/contracts/{contract.id}").text)[url])
+    user_client.post(url, data={"_rev": opened, "rq_id": ["1", "2"], "rq_item": ["별첨", "평가표 고침"]})
+    late = user_client.post(url, data={"_rev": opened, "rq_id": ["1", "2", ""], "rq_item": ["", "평가표", "일정표"], "rq_received": ["1"]})
+    form = _detail_forms(late.text)[url]
+    assert late.status_code == 409 and re.findall(r'name="rq_id" value="(\d*)"', form) == ["2", "", ""]
+    assert re.findall(r'name="rq_received" value="(\d)"( checked)?', form) == [("0", " checked"), ("1", ""), ("2", "")]
+
+
+def test_templates_do_not_pass_a_macro_as_the_conflict():
+    """Jinja 매크로는 늘 글자를 돌려준다: 충돌 칸에 매크로를 넘기면 충돌이 없어도 참이 되고 고침 표시가 빈다."""
+    root = Path(__file__).resolve().parents[1] / "app" / "templates"
+    macros = {m for f in root.rglob("*.html") for m in re.findall(r"{%-?\s*macro\s+(\w+)\(", f.read_text(encoding="utf-8"))}
+    bad = [(f.name, call) for f in root.rglob("*.html") for call in re.findall(r"rev_fields\((?!obj)(.*?)\)\s*}}", f.read_text(encoding="utf-8"))
+           if set(re.findall(r"(\w+)\(", call)) & macros]
+    assert bad == []

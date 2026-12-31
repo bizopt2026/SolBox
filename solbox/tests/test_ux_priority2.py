@@ -113,6 +113,7 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     page = user_client.get(f"/activities/{a.id}").text
     head = page.split('<header class="page-header')[1].split("</header>")[0]
     assert "한빛" in head and "primary" not in head, "니즈가 없으면 주 버튼 없음"
+    assert 'class="nextstep"' not in page, "니즈가 없으면 다음 할 일 띠도 없음"
     assert "기본 정보" not in page and 'id="h-attendees"' not in page
 
     linked = CustomerNeed(activity_id=a.id, position=0, customer_name="한빛", customer_id=c.id, content="이미 묶인 니즈", opportunity_id=o.id)
@@ -124,7 +125,7 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     a.contacts = [hong]
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    head = page.split('<header class="page-header')[1].split("</header>")[0]
+    head = page.split('<section class="nextstep"')[1].split("</section>")[0]  # 제목 줄 밑 띠 (직관성 개선 2027-01-01)
     # UX 2026-12-02 F12: 그 고객에게 진행 중인 영업기회가 있으면 "붙이기"가 다음 동작, 새로 만들기는 니즈 줄의 보조 링크
     assert f'class="button primary" href="/opportunities/{o.id}/edit?need_id={open_need.id}">영업기회에 붙이기</a>' in head
     assert f'/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}' in page

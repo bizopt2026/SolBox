@@ -865,7 +865,7 @@ def digest(data: dict, check: list, plan: list, notes: dict, defaults: dict, uni
     for i in ws.get("issues_open") or []:
         issues.append(("warn", f"열린 이슈 · {i.get('title', '')}", _joined([init_st.get(i.get("status"), i.get("status") or ""), f"담당 {i['owner']}" if i.get("owner") else ""])))
     for m in (ws.get("alignment") or {}).get("misaligned") or []:
-        issues.append(("warn", f"방향 밖 판단 · {m.get('title', '')}", _joined([m.get("reason", ""), "AI 판단, 참고용"])))
+        issues.append(("warn", f"사업 방향과 다름 · {m.get('title', '')}", _joined([m.get("reason", ""), "AI 판단, 참고용"])))
     issues += [("ask", "건의", line) for line in _text_lines(highlights_md)]
 
     headline = _text_lines(summary_md) or [ln for key in ("kpi", "check", "issues") for ln in (notes.get(key) or defaults[key])]

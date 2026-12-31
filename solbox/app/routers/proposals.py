@@ -31,6 +31,7 @@ from app.proposals import (
     candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, next_href, paginate, proposal_title_of, resync_objects, search_by_name, submitted_fields, sort_rows
 from app.security import can_delete, require_user
 
@@ -40,17 +41,18 @@ CUSTOMER_REQUIRED = ui.FieldError("고객을 선택해 주세요.", "customer_id
 TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택해 주세요 (특정 고객 / 다수 고객).", "target_kind")
 GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력해 주세요 (예: 전국 지자체).", "group_name")
 GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
-GROUP_CUSTOMER_INVALID = ui.FieldError("붙일 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
+GROUP_CUSTOMER_INVALID = ui.FieldError("보낼 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
 GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다시 골라 주세요.", "bm_id")
 BAD_FEASIBILITY_DATE = ui.FieldError("사업성 검토 완료일은 2027-03-31 처럼 적어 주세요.", "feasibility_done_on")
-PROJECT_MISMATCH = "선택한 고객의 프로젝트가 아니에요."
-OPPORTUNITY_MISMATCH = opps.OPPORTUNITY_MISMATCH
+PROJECT_MISMATCH = ui.FieldError("선택한 고객의 프로젝트가 아니에요.", "project_id")
+OPPORTUNITY_MISMATCH = ui.FieldError(opps.OPPORTUNITY_MISMATCH, "opportunity_id")
+SOLUTION_GONE = ui.FieldError("고른 솔루션을 찾지 못했어요. 다시 골라 주세요.", "solution_id")
 NO_DIRECTION = "먼저 제안 방향을 선택해 주세요."
 EMPTY_MESSAGE = "메시지를 입력해 주세요."
 MAX_MESSAGE, MAX_INSTRUCTION, MAX_MEMO = 4000, 500, 2000
 TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
 TOO_LONG_INSTRUCTION = f"추가 지시는 {MAX_INSTRUCTION}자까지 쓸 수 있어요."
-TOO_LONG_MEMO = f"요청 메모는 {MAX_MEMO}자까지 쓸 수 있어요."
+TOO_LONG_MEMO = ui.FieldError(f"요청 메모는 {MAX_MEMO}자까지 쓸 수 있어요.", "request_memo")
 DECK_BUSY = "AI 작업이 끝난 뒤 생성하세요."
 DECK_FAILED = "PPT 파일을 만들지 못했어요."
 DECK_FAILED_LOCKED = "PPT 파일을 만들지 못했어요. 파일이 다른 프로그램(PowerPoint, 백신 검사 등)에 잡혀 있어 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."
@@ -128,10 +130,24 @@ def _id_list(raw) -> list[int]:
     return [n for r in raw or [] if (n := _parse_id(str(r).strip())) is not None]
 
 
-def _new_page(request: Request, db: Session, form: dict, error: str | None = None, prefill_note: str | None = None):
+def _with_focus(form: dict, focus: Solution | None) -> dict:
+    """새 제안의 "솔루션" 칸 → 저장할 값. 칸을 따로 두지 않고 요청 메모 첫 줄에 "<이름> 중심으로 제안" 을 적는다 (AI가 방향을 만들 때 읽는 글).
+    보류 단계 솔루션은 "직접 추가" 에도 넣어야 후보가 된다."""
+    if focus is None:
+        return form
+    line, memo, extra = f"{focus.name} 중심으로 제안", form["request_memo"], form["extra_solution_ids"]
+    if line not in memo:
+        memo = f"{line}\n{memo}" if memo else line
+    if focus.stage == ontology.STAGE_HOLD and focus.id not in extra:
+        extra = [*extra, focus.id]
+    return {**form, "request_memo": memo, "extra_solution_ids": extra}
+
+
+@redraws
+def _new_page(request: Request, db: Session, form: dict, error: str | None = None):
     customers = search_by_name(db, Customer)
     projects = search_by_name(db, Project)
-    form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, "material_ids": [], **form}
+    form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, "material_ids": [], "solution_id": "", **form}
     form["group_customer_ids"] = _id_list(form["group_customer_ids"])
     all_opportunities = opps.opportunities_of_customer(db, None)
     all_bms = search_by_name(db, BM)
@@ -141,7 +157,7 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
     return render(
         request, "proposals/new.html", status_code=400 if error else 200,
         form=form, error=error, customers=customers, projects=projects, opportunities=all_opportunities,
-        bms=all_bms, extra_candidates=_extra_candidates(db), prefill_note=prefill_note, bt_defaults=bt_defaults,
+        bms=all_bms, extra_candidates=_extra_candidates(db), focus_options=candidates.choices(db), bt_defaults=bt_defaults,
         mat_options=materials.options(db, form["material_ids"]),
     )
 
@@ -182,23 +198,14 @@ def new_form(
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     """`?customer_id=`·`?project_id=`·`?opportunity_id=`·`?solution_id=` 는 다른 화면의 "+ 제안 만들기": 있는 기록일 때만 미리 채우고 틀린 값은 무시한다.
-    `solution_id`: 제안 후보 규칙은 그대로다. 보류 단계 솔루션이면 "직접 추가" 칸에 미리 체크하고(그래야 후보가 된다),
-    아니면 이미 후보이므로 요청 메모에 "<이름> 중심으로 제안" 을 적어 둔다 (AI가 방향을 만들 때 읽는 글이다. 후보 순서는 바뀌지 않는다)."""
+    `solution_id`: "솔루션" 칸에 미리 고른다. 저장할 때 `_with_focus` 가 요청 메모에 "<이름> 중심으로 제안" 을 적고, 보류 단계면 후보에도 넣는다 (후보 순서는 바뀌지 않는다)."""
     cid = _parse_id(customer_id)
     pid = _parse_id(project_id)
     form = {"customer_id": str(cid) if cid is not None and db.get(Customer, cid) is not None else "",
             "project_id": str(pid) if pid is not None and db.get(Project, pid) is not None else "",
             "opportunity_id": "", "request_memo": "", "extra_solution_ids": []}
-    note = None
-    sid = _parse_id(solution_id)
-    focus = candidates.get_solution(db, sid)
-    if focus is not None:
-        form["request_memo"] = f"{focus.name} 중심으로 제안"
-        if focus.stage == ontology.STAGE_HOLD:
-            form["extra_solution_ids"] = [focus.id]
-            note = f"'{focus.name}' 은 {ontology.STAGES[ontology.STAGE_HOLD]} 단계라 아래 \"직접 추가\" 칸에서 미리 골라 두었어요. 요청 메모에도 중심으로 적었어요."
-        else:
-            note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었어요 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI가 방향을 만들 때 메모를 참고해요."
+    focus = candidates.get_solution(db, _parse_id(solution_id))
+    form["solution_id"] = str(focus.id) if focus is not None else ""
     form["material_ids"] = [s.id for s in materials.by_ids(db, [_parse_id(material_id)])]  # 리서치 자료의 "+ 이 자료로 새 제안 만들기"
     oid = _parse_id(opportunity_id)
     opp = db.get(Opportunity, oid) if oid is not None else None
@@ -210,7 +217,7 @@ def new_form(
     chosen_opp = db.get(Opportunity, int(form["opportunity_id"])) if form["opportunity_id"] else None
     chosen_project = db.get(Project, int(form["project_id"])) if form["project_id"] else None
     form["business_types"] = _default_types(db, chosen_opp, chosen_project)  # 영업기회에서 만들면 그 사업방식이 미리 체크된다 (바꿀 수 있다)
-    return _new_page(request, db, form, prefill_note=note)
+    return _new_page(request, db, form)
 
 
 @router.post("")
@@ -219,7 +226,7 @@ def create(
     customer_id: str = Form(""), project_id: str = Form(""), opportunity_id: str = Form(""), request_memo: str = Form(""),
     extra_solution_ids: list[str] = Form([]),
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
-    material_ids: list[str] = Form([]),
+    material_ids: list[str] = Form([]), solution_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
     bt: bts.BTForm = Depends(bts.bt_form),
 ):
@@ -228,18 +235,22 @@ def create(
         "request_memo": request_memo.strip(), "extra_solution_ids": _solution_ids(db, extra_solution_ids),
         "target_kind": target_kind.strip(), "group_name": group_name.strip(), "group_customer_ids": [r.strip() for r in group_customer_ids if r.strip()], "bm_id": bm_id.strip(),
         "business_types": ontology.clean_business_types(bt.codes), "business_types_auto": bt.auto,
-        "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))],
+        "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))], "solution_id": solution_id.strip(),
     }
+    focus = candidates.get_solution(db, _parse_id(form["solution_id"]))
+    saved = _with_focus(form, focus)  # 오류로 다시 그릴 때는 적은 그대로(form)를 보인다
     if form["target_kind"] not in ontology.PROPOSAL_TARGETS:
         return _new_page(request, db, {**form, "target_kind": ontology.PROPOSAL_TARGET_DEFAULT}, TARGET_KIND_INVALID)
-    if len(form["request_memo"]) > MAX_MEMO:
+    if len(saved["request_memo"]) > MAX_MEMO:
         return _new_page(request, db, form, TOO_LONG_MEMO)
+    if form["solution_id"] and focus is None:
+        return _new_page(request, db, form, SOLUTION_GONE)
     if (bt_problem := bts.codes_problem(bt.codes)):
         return _new_page(request, db, form, bt_problem)
     # 사업방식을 직접 고르지 않았으면(칸이 없거나 건드리지 않은 채 비어 있으면) 영업기회·BM 의 것을 기본값으로 쓴다. 직접 고른 값은 그대로 따른다
     use_default = not form["business_types"] and (bt.auto or not bt.present)
     if form["target_kind"] == ontology.PROPOSAL_TARGET_GROUP:
-        return _create_group(request, db, form, user, once, mirror, use_default)
+        return _create_group(request, db, form, saved, user, once, mirror, use_default)
     cid = _parse_id(form["customer_id"])
     customer = db.get(Customer, cid) if cid is not None else None
     if customer is None:
@@ -259,7 +270,7 @@ def create(
     types = _default_types(db, opportunity, project) if use_default else form["business_types"]
     proposal = Proposal(
         customer_id=customer.id, project_id=project.id if project else None, opportunity_id=opportunity.id if opportunity else None,
-        request_memo=form["request_memo"], extra_solution_ids=form["extra_solution_ids"], business_types=",".join(types),
+        request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types),
         created_by_id=user.id,
     )
     db.add(proposal)
@@ -272,7 +283,7 @@ def create(
     return once.done(notices.redirect(f"/proposals/{proposal.id}", "created"))
 
 
-def _create_group(request: Request, db: Session, form: dict, user: User, once: Once, mirror: KnowledgeMirror, use_default: bool = False):
+def _create_group(request: Request, db: Session, form: dict, saved: dict, user: User, once: Once, mirror: KnowledgeMirror, use_default: bool = False):
     """다수 고객 제안 만들기: 대상 그룹 이름 필수(60자까지), 붙일 고객 0..n(모두 등록된 고객이어야 한다), 신규 사업 BM 선택.
     특정 고객 칸(고객·프로젝트·영업기회)은 와도 무시한다: 영업기회·프로젝트는 한 고객의 것이라 다수 고객 제안에는 연결하지 않는다."""
     name, problem = _group_name_problem(form["group_name"])
@@ -288,7 +299,7 @@ def _create_group(request: Request, db: Session, form: dict, user: User, once: O
     types = bts.proposal_default(None, bm) if use_default else form["business_types"]  # 다수 고객 제안은 영업기회가 없다: 신규 사업 BM 의 대표 사업방식
     proposal = Proposal(
         target_kind=ontology.PROPOSAL_TARGET_GROUP, group_name=name, customer_id=None, bm_id=bm.id if bm else None,
-        request_memo=form["request_memo"], extra_solution_ids=form["extra_solution_ids"], business_types=",".join(types), created_by_id=user.id,
+        request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types), created_by_id=user.id,
     )
     proposal.group_customers = customers
     db.add(proposal)
@@ -313,6 +324,7 @@ def detail(
     return _detail_page(request, db, proposal, user)
 
 
+@redraws
 def _detail_page(
     request: Request, db: Session, proposal: Proposal, user: User, notice: str | None = None,
     status_code: int = 200, **extra,

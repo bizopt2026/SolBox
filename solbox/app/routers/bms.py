@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import business_types as bts, candidates, ontology, opportunities as opps, relations, ui
+from app import business_types as bts, candidates, next_step, ontology, opportunities as opps, relations, ui
 from app import alignment, bm_plan, guards, money, notices
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
@@ -17,6 +17,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, AIJob, CustomerNeed, Solution, User
 from app.records import pick
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, name_error, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows, submitted_fields
 from app.security import can_delete, require_user
 
@@ -26,6 +27,7 @@ BAD_OP_STATUS = "알 수 없는 운영 상태예요. 목록에서 다시 골라 
 BAD_DEV_STAGE = "알 수 없는 개발 단계예요. 목록에서 다시 골라 주세요."
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, error: str | None = None, conflict=None, duplicate=None):
     kind = bm.kind if bm is not None else (form.get("kind") if form.get("kind") in ontology.BM_KINDS else ontology.BM_KIND_EXISTING)
     return render(
@@ -35,6 +37,7 @@ def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, 
     )
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str | None = None):
     job = db.get(AIJob, bm.active_job_id) if bm.active_job_id else None
     sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})).execution_options(**candidates.WITH))} if bm.ideas else {}
@@ -45,7 +48,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
         idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, idea_materials=bm_plan.idea_materials, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
-        **relations.page_related(db, bm, user), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
+        **relations.page_related(db, bm, user), ns=next_step.for_bms(db, user, [bm]).get(bm.id), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
     )
 
 

@@ -6,13 +6,14 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import contacts, ontology, origin, relations, same_company, ui
+from app import contacts, next_step, ontology, origin, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Activity, Customer, Partner, User
+from app.redraw import redraws
 from app.routers._common import (
     activities_linked_to, alias_error, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning,
     resync_activities, resync_related, row_info, search_by_name, paginate, sort_rows, origin_filter,
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/partners")
 FIELDS = ("name", "aliases", "contact", "description", "memo")
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, partner: Partner | None = None, error: str | None = None, conflict=None, duplicate=None):
     return render(
         request, "partners/form.html", status_code=409 if conflict else 400 if error else 200,
@@ -30,10 +32,11 @@ def _form_page(request: Request, db: Session, form: dict, partner: Partner | Non
     )
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, partner: Partner, error: str | None = None, status_code: int | None = None, **extra):
     return render(
         request, "partners/detail.html", status_code=status_code or (400 if error else 200), partner=partner, **extra,
-        **relations.page_related(db, partner, user),
+        **relations.page_related(db, partner, user), ns=next_step.for_partners(db, user, [partner]).get(partner.id),
         can_delete=can_delete(user, partner), error=error, origin=origin.view(db, user, partner), meta=ui.stamp_info(db, partner),
         same_name=same_company.candidate_customer(db, partner), contact_split=contacts.pending_split_count(partner), contact_memo=contacts.memo_view(partner),
     )

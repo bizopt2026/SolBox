@@ -13,6 +13,7 @@
 - 화면을 그리는 GET 요청의 DB 세션에는 보는 사람을 달아 두고, 그 세션의 모든 ORM 읽기(목록·홈·검색·연결된 것·건수·연결 따라 읽기)에 `with_loader_criteria` 로 보기 조건을 더한다 (`_scope_reads`).
   코어 질의(연결 따라가기의 걸음 `relations.Edge.pairs`, 단계 이동 세기)는 걸러지지 않으므로 그 자리에서 `current`·`visible_ids` 로 거른다.
   POST 는 거르지 않는다: 지우기 전 딸린 기록 세기·연쇄 삭제·지식 사본 쓰기가 전부를 봐야 해서다 (대상 기록 자체는 위의 주소 검사가 막는다).
+  POST 가 화면을 다시 그릴 때(오류·충돌 알림)는 새 세션에서 GET 과 같은 범위로 그린다 (`app/redraw.py` 의 `@redraws`).
   연결 목록을 통째로 바꾸는 폼 저장은 `relink` 로: 볼 수 없는 번호는 잇지 않고, 지금 이어진 것 중 볼 수 없는 것은 그대로 둔다.
   폼이 보낸 번호 하나를 잇는 칸(제안 건의 영업기회·프로젝트, 수주 전환의 기존 프로젝트)은 `sees` 로, 목록의 일괄 처리(영업기회 단계,
   후속 조치 완료·담당)는 `visible_rows` 로 거른다 (2026-12-15 검토: 일괄 처리가 다른 팀 기록을 바꿨다).
@@ -312,16 +313,21 @@ def attach(request: Request, db: Session, user: User) -> None:
     """로그인한 요청에 보기 범위를 단다: 주소 검사(모든 방법) + GET 의 읽기 거르기."""
     _check_numbers(request)
     path = request.scope["path"]  # 주소를 화면에 이어 준 그 값 (`request.url` 은 다시 조립한 것이다)
-    chat = db.info[CHAT_KEY] = chat_viewer_of(user)  # 팀 대화는 모두 보는 사람도 거친다: 아래의 이른 돌아가기보다 먼저
+    request.state.scope_db = db  # POST 가 다시 그리는 화면에 보기 범위가 빠졌을 때 쓴다 (app/redraw.py)
+    chat = db.info[CHAT_KEY] = chat_viewer_of(user)  # 팀 대화는 모두 보는 사람도 거친다
     _guard_chat(db, path, chat)
+    if (viewer := viewer_of(user)) is not None:
+        _guard_path(db, path, viewer)
+    db.info.pop(VIEWER_KEY, None)
     if request.method in ("GET", "HEAD"):
-        db.info[CHAT_READS_KEY] = tuple(with_loader_criteria(m, chat_visible(m, chat), include_aliases=True) for m in CHAT_MODELS)
-    viewer = viewer_of(user)
-    if viewer is None:
-        db.info.pop(VIEWER_KEY, None)
-        return
-    _guard_path(db, path, viewer)
-    if request.method in ("GET", "HEAD"):
+        scope_reads(db, user)
+
+
+def scope_reads(db: Session, user: User) -> None:
+    """이 세션의 읽기를 `user` 가 볼 수 있는 것으로 거른다: GET 요청의 세션과, POST 가 화면을 다시 그리는 세션 (app/redraw.py)."""
+    chat = db.info[CHAT_KEY] = chat_viewer_of(user)
+    db.info[CHAT_READS_KEY] = tuple(with_loader_criteria(m, chat_visible(m, chat), include_aliases=True) for m in CHAT_MODELS)
+    if (viewer := viewer_of(user)) is not None:
         db.info[VIEWER_KEY] = viewer
 
 

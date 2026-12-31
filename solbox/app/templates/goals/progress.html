@@ -38,7 +38,7 @@
   {% endif %}
   {% if m.rows %}
   <div class="tablewrap"><table class="list-table">
-    <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("사업성 검토 완료일" if m.code == "proposal" else "박스 등록일") }}</th>{% if m.code in ("won", "joint") %}<th class="col-sec">수주 확정 금액</th><th class="col-sec">공동 수주</th>{% endif %}</tr></thead>
+    <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("사업성 검토 완료일" if m.code == "proposal" else "제안 준비됨(박스 등록) 날") }}</th>{% if m.code in ("won", "joint") %}<th class="col-sec">수주 확정 금액</th><th class="col-sec">공동 수주</th>{% endif %}</tr></thead>
     <tbody>
     {% for r in m.rows %}
       <tr>

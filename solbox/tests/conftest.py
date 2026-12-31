@@ -31,6 +31,14 @@ def _no_daily_jobs(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _strict_redraw(monkeypatch):
+    """POST 가 보기 범위를 맞추지 않고 화면을 그리면 어느 시험에서든 바로 실패한다 (app/redraw.py)."""
+    from app import redraw
+
+    monkeypatch.setattr(redraw, "STRICT", True)
+
+
+@pytest.fixture(autouse=True)
 def _fast_password_hash(monkeypatch):
     """운영의 argon2 기본값은 해시 한 번에 0.1초가 넘어 로그인 클라이언트를 쓰는 수천 개 시험이 몇 분씩 늘어난다.
     시험에서만 같은 argon2id 를 가장 가벼운 값으로 바꾼다 (만든 해시 형식·확인 동작은 같고, 운영 코드는 그대로다)."""
@@ -185,7 +193,7 @@ def fake_claude(tmp_path, monkeypatch):
 
 
 def make_proposal_world(db, settings):
-    """제안 건 시험용 세계: 고객·프로젝트, 박스 등록 솔루션 둘과 보류 솔루션 하나(보류는 제안 후보가 아니다), 지식 사본, 제안 건."""
+    """제안 건 시험용 세계: 고객·프로젝트, 제안 준비됨 솔루션 둘과 보류 솔루션 하나(보류는 제안 후보가 아니다), 지식 사본, 제안 건."""
     from app.knowledge import KnowledgeMirror
     from app.models import Project, Customer, Proposal, Solution
 
@@ -208,7 +216,7 @@ def make_proposal_world(db, settings):
 
 
 def refining_proposal(db, settings):
-    """방향 둘을 저장하고 첫 번째(전력비 절감 패키지)를 선택해 구체화 단계가 된 제안 건."""
+    """방향 둘을 저장하고 첫 번째(전력비 절감 패키지)를 선택해 다듬기 단계가 된 제안 건."""
     p, c, b, s1, s2, s3 = make_proposal_world(db, settings)
     p.directions = [
         {"title": "전력비 절감 패키지", "summary": "", "effects": [], "needs_check": [], "rationale": [],

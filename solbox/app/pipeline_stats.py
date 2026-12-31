@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app import ontology
-from app.models import Opportunity, User
+from app.models import Opportunity, Solution, User, opportunity_solutions
 
 PERIODS = {"90d": "최근 90일", "q": "이번 분기", "lq": "지난 분기", "y": "올해", "12m": "최근 12개월"}
 PERIOD_DEFAULT = "90d"
@@ -235,6 +235,58 @@ def compute(db: Session, period: str, team, today: date) -> dict:
               "teams": [{k: v for k, v in r.items() if k != "stale"} for r in team_rows]}
     result["numbers_hash"] = hashlib.sha256(json.dumps(steady, default=str, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
     return result
+
+
+# ---- 이긴 건과 솔루션 조합 (2027-01-01) ----
+
+COMBOS_SHOWN = 5  # 화면에 먼저 보이는 조합 수
+WINS_SHOWN = 10  # 출발점을 보이는 수주 건 수
+
+
+@dataclass
+class Combo:
+    """함께 검토해 수주한 솔루션 둘. 금액은 그 영업기회들의 수주 금액 전체다 (솔루션마다 나누지 않는다)."""
+    solutions: tuple
+    opps: list
+    amount: int
+
+
+def won_amount(opp: Opportunity) -> int | None:
+    """수주 확정 금액, 비었으면 예상 금액."""
+    return opp.won_amount if opp.won_amount is not None else opp.amount
+
+
+def wins(db: Session, user: User | None, period: str, team, today: date) -> list[Opportunity]:
+    """기간 안에 수주했고 지금도 수주인 영업기회, 최근 것부터 (다시 연 건은 빠진다). 보는 사람이 볼 수 있는 것만."""
+    from app import visibility
+
+    start, end = period_range(period if period in PERIODS else PERIOD_DEFAULT, today)
+    lo, hi = _bounds(start, end)
+    rows = db.scalars(select(Opportunity).where(Opportunity.stage == ontology.OPPORTUNITY_STAGE_WON,
+                                                visibility.visible(Opportunity, visibility.viewer_of(user) if user is not None else None))
+                      .options(selectinload(Opportunity.stage_changes), selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team)))
+    dated = [(max((c.changed_at for c in o.stage_changes if c.to_stage == o.stage), default=None), o) for o in rows if _matches(o, team)]
+    return [o for at, o in sorted(((at, o) for at, o in dated if at is not None and lo <= at < hi), key=lambda x: (x[0], x[1].id), reverse=True)]
+
+
+def combos(db: Session, won: list[Opportunity]) -> dict:
+    """함께 수주된 솔루션 조합: 수주한 영업기회에서 **함께 검토한 솔루션** 둘씩 (R28). 실제로 납품한 것인지는 기록에 없어 화면이 그렇게 밝힌다.
+    리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 하나."""
+    from itertools import combinations
+
+    by: dict[int, list] = {o.id: [] for o in won}
+    if by:
+        link = opportunity_solutions.c
+        for oid, s in db.execute(select(link.opportunity_id, Solution).join(Solution, Solution.id == link.solution_id).where(link.opportunity_id.in_(by)).order_by(Solution.name, Solution.id)):
+            by[oid].append(s)
+    found: dict[tuple[int, int], Combo] = {}
+    for o in won:
+        for a, b in combinations(by[o.id], 2):
+            c = found.setdefault((a.id, b.id), Combo((a, b), [], 0))
+            c.opps.append(o)
+            c.amount += won_amount(o) or 0
+    rows = sorted(found.values(), key=lambda c: (-len(c.opps), -c.amount, c.solutions[0].name, c.solutions[1].name))
+    return {"rows": rows, "won": len(won), "one": sum(len(v) == 1 for v in by.values()), "none": sum(not v for v in by.values())}
 
 
 def _nice_max(v: float) -> float:
