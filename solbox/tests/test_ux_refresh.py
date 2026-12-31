@@ -74,8 +74,13 @@ def test_opportunity_list_filters_live_in_one_disclosure(user_client, db):
     db.commit()
     html = user_client.get("/opportunities").text
     more = html.split('<details class="tool-more"')[1].split("</details>")[0]
-    assert "멈춘 건" in more and "방향 밖" in more and "정렬" in more
-    assert 'open' in user_client.get("/opportunities?stale=1").text.split('<details class="tool-more"')[1].split(">")[0]
+    assert "사업 방향과 다름" in more and "정렬" in more and "방향 밖" not in html
+    # 자주 쓰는 둘(내 담당·챙겨야 할 건)만 밖에, 나머지는 접은 칸 안에 (디자인팀 기준 5장, 2027-01-01)
+    chips = html.split('class="tool-chips"')[1].split("</div>")[0]
+    assert "내 담당" in chips and "챙겨야 할 건" in chips and "챙겨야 할 건" not in more
+    opened = lambda url: "open" in user_client.get(url).text.split('<details class="tool-more"')[1].split(">")[0]  # noqa: E731
+    assert opened("/opportunities?align=off") and opened("/opportunities?moved=week") and not opened("/opportunities")
+    assert not opened("/opportunities?stale=1") and 'aria-current' in user_client.get("/opportunities?stale=1").text.split('class="tool-chips"')[1].split("</div>")[0]  # 밖에 있는 것은 그 자리에서 켜진 것이 보인다
 
 
 def test_empty_progress_band_becomes_one_line(user_client, db):
