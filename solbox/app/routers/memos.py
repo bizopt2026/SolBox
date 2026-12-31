@@ -27,7 +27,7 @@ from app.main import render
 from app.models import Activity, Customer, Memo, ThingzKey, User
 from app import ontology
 from app.routers._common import paginate
-from app.security import current_user, require_user
+from app.security import require_user
 from app import ui
 
 router = APIRouter()
@@ -187,7 +187,7 @@ async def unskip_memos(request: Request, user: User = Depends(require_user), db:
 # ---------- 내 정보 › 띵즈 연결 ----------
 
 @router.post("/account/thingz-key")
-def make_key(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def make_key(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """새 연결 열쇠 (전 열쇠는 바로 못 쓴다). 열쇠는 이 응답에만 보인다 (다시 보여 줄 수 없다)."""
     from app.routers.account import _page
 
@@ -196,7 +196,7 @@ def make_key(request: Request, user: User = Depends(current_user), db: Session =
 
 
 @router.post("/account/thingz-key/disconnect")
-def delete_key(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def delete_key(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     thingz.drop_key(db, user)
     return notices.redirect("/account", "thingz_disconnected")
 

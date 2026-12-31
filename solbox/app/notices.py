@@ -241,6 +241,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "created_ai_off": ("warn", "등록했어요. AI가 꺼져 있어 방향 만들기는 시작하지 않았어요. AI가 켜진 뒤 \"방향 만들기\"를 눌러 주세요."),
     "intake_kept_ai_off": ("warn", "파일을 보관했어요. AI가 꺼져 있어 정리는 시작하지 않았어요. AI가 켜진 뒤 \"정리 시작\"을 눌러 주세요."),
     "password_changed": ("ok", "비밀번호를 바꿨어요. 다른 곳에서 로그인한 상태는 끝났어요."),
+    "password_changed_key": ("ok", "비밀번호를 바꿨어요. 띵즈 연결이 끊겼으니 아래 '띵즈 연결'에서 새 열쇠를 만들어 띵즈에 넣어 주세요."),
     "weak_password": ("warn", "지금 쓰는 비밀번호가 새 규칙(8자 이상 등)에 맞지 않아요. 아래에서 새 비밀번호로 바꿔 주세요."),
     "backup_done": ("ok", "백업을 만들었어요."),
     "update_checked": ("ok", "업데이트를 확인했어요. 결과는 '시스템 업데이트' 카드에 있어요."),

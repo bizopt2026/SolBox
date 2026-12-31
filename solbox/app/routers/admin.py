@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, dept_inbox, ontology, research, sap_account, scheduler, teams, transcribe, ui, update
+from app import backup, dept_inbox, ontology, research, sap_account, scheduler, teams, thingz, transcribe, ui, update
 from app.ai import failures
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
@@ -127,6 +127,7 @@ def update_user(
             db.rollback()
             return _page(request, db, f"{target.username}: {problem}", 400)
         target.password_hash = hash_password(password)
+        thingz.forget_key(db, target)  # 띵즈 연결은 새 열쇠로 다시 한다
         if target.id == admin.id:  # 내가 내 비밀번호를 정했다: 이 로그인은 그대로, 바꿔야 하는 표시는 달지 않는다
             request.session["pv"] = password_version(target)
         else:  # 정해 준 비밀번호: 이 사용자는 다음 로그인 뒤 바꿔야 한다
