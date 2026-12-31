@@ -100,7 +100,7 @@ def test_registering_from_research_goes_to_the_candidate_list_only(user_client, 
     page = user_client.get("/research/candidates").text
     assert s.name in page and f"/research/runs/{run.id}#suggestions" in page
     run_page = user_client.get(f"/research/runs/{run.id}").text
-    assert "후보로 등록됨" in run_page and f"/research/candidates/{s.id}" in run_page
+    assert "자료로 담음" in run_page and f"/research/candidates/{s.id}" in run_page
     again = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     assert "already_registered" in again.headers["location"]
     chat = user_client.get(f"/ai/solution/{s.id}").text

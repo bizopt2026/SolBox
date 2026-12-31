@@ -436,7 +436,7 @@ def is_index(raw: str) -> bool:
 
 
 def can_register(item: dict) -> bool:
-    """후보로 등록할 수 있는 줄인가: 기존 솔루션을 밀자는 제안(`push`)은 등록하지 않는다 (실행 화면도 등록 단추를 내지 않는다)."""
+    """자료로 담을 수 있는 줄인가: 기존 솔루션을 밀자는 제안(`push`)은 등록하지 않는다 (실행 화면도 등록 단추를 내지 않는다)."""
     return item.get("kind") != "push"
 
 

@@ -455,6 +455,8 @@ CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값
 # 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
 CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
 CANDIDATE_PLACE_LABEL = "구분"
+CANDIDATE_ACTION = "자료로 담기"  # 조사 항목을 리서치 자료로 만드는 단추·AI 제안 이름 (화면 글은 여기서 바꾼다)
+CANDIDATE_DONE = "자료로 담음"  # 이미 담은 항목의 표시
 CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
 CANDIDATE_TONE = "tone-violet"
 GOAL_COUNTS_MOVED = True  # 목표 진척의 발굴: 박스 등록에 들어갔던 것을 리서치 자료로 옮겨도 이미 센 실적으로 둔다 (False 면 옮긴 것을 뺀다)
@@ -573,7 +575,7 @@ COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
     "solution": ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘", "이 솔루션을 팀 방향에 비춰 평가해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "opportunity": ("다음 할 일을 제안해 줘", "이 건이 팀 방향에 맞는지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
-    "research_report": ("이 항목을 후보로 등록할 만한지 봐 줘", "출처를 확인해 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "research_report": ("이 항목을 자료로 담을 만한지 봐 줘", "출처를 확인해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "bid_notice": ("참여할 만한지 봐 줘", "맞는 솔루션·파트너는?", "지금까지 대화로 결론을 정리해 줘"),
     "customer_need": ("어떤 솔루션으로 풀 수 있을까?", "영업기회로 만들 만한지 봐 줘", "지금까지 대화로 결론을 정리해 줘"),
     "customer": ("이 고객에 어떻게 접근할까?", "다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
@@ -1020,7 +1022,7 @@ NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
-    "research": (("조사 내용", "/research", "research"), ("리서치 자료", "/research/candidates", "research/candidates")),  # 조사한 내용과 후보로 등록한 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
+    "research": (("조사 내용", "/research", "research"), ("리서치 자료", "/research/candidates", "research/candidates")),  # 조사한 내용과 담은 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
     "bids": (("입찰 공고", "/bids", "bids"), ("발주계획", "/bid-plans", "bid-plans")),  # 2026-12-10 2단계
     # 오늘 묶음 정리 (2026-12-21): 각 처리 화면·주소는 그대로 두고 메뉴만 묶는다
     "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake")),
@@ -1911,7 +1913,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
     "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
-    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "보고서에서 등록한 리서치 자료는 남고 유래 표시만 비워져요."),
+    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "보고서에서 담은 리서치 자료는 남고 유래 표시만 비워져요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),
     "research_topic": ("이 주제는 체크한 모든 분야에서 다음 조사부터 빠져요. 이미 끝난 조사 결과는 남아요.",),
     "contact": ("이 담당자와 이어진 영업기회의 연결만 풀려요 (영업기회는 남아요).",),

@@ -1,4 +1,4 @@
-"""웹 리서치: 실행 목록·상세, 질문 리서치 의뢰(로그인한 누구나), 후보 등록과 리서치 자료 목록·상세·옮기기(app/candidates.py), 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
+"""웹 리서치: 실행 목록·상세, 질문 리서치 의뢰(로그인한 누구나), 자료로 담기와 리서치 자료 목록·상세·옮기기(app/candidates.py), 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
 from __future__ import annotations
 
 import secrets
@@ -312,7 +312,7 @@ def register_candidate(
     if not 0 <= index < len(items or []):
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     if not isinstance(items[index], dict) or not can_register(items[index]):
-        raise HTTPException(status_code=400, detail="기존 솔루션을 밀자는 제안은 후보로 등록하지 않아요.")
+        raise HTTPException(status_code=400, detail="기존 솔루션을 밀자는 제안은 자료로 담지 않아요.")
     solution, created = register_item(db, report, source, index, user)
     moved = move_item_threads(db, report.id, f"{source}:{index}", solution)  # 그 항목의 대화는 솔루션으로 따라간다 (대화 화면 등록과 같은 규칙)
     if not created:
@@ -346,7 +346,7 @@ def _sources(db: Session, rows: list[Solution]) -> dict[int, dict]:
 
 @router.get("/candidates")
 def list_candidates(request: Request, q: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """리서치 › 리서치 자료: 후보로 등록한 것 (조사 내용과 나눠 본다, 사용자 결정 2026-12-31)."""
+    """리서치 › 리서치 자료: 조사에서 담은 것 (조사 내용과 나눠 본다, 사용자 결정 2026-12-31)."""
     rows = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field))
     q = q.strip()
     if q:

@@ -1,7 +1,7 @@
 """지식 사본이 없는 대화 대상의 글 (AI 대화 넓히기 2026-12-10): 리서치 보고서 안의 제안·동향 한 줄, 입찰 공고(`bid_text`), 고객 니즈(`need_text`).
 
 대화는 `AIThread(target_type="research_report", target_id=보고서 번호, target_item="suggestion:3")` 이다. 보고서는 고치지 않으므로
-고침 표시가 없고(`basis_rev` 는 ""), 받을 수 있는 제안은 솔루션 후보 등록(`register`)과 웹 질문뿐이다."""
+고침 표시가 없고(`basis_rev` 는 ""), 받을 수 있는 제안은 자료로 담기(`register`)과 웹 질문뿐이다."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -85,7 +85,7 @@ def record_text(db: Session, mirror, item: ResearchItem) -> str:
         extra.append("이 제안이 가리키는 등록된 솔루션: " + ", ".join(names))
     reg = registered_solution(db, item)
     if reg is not None:
-        extra.append(f"이 항목은 이미 리서치 자료로 등록됐어요: {reg.name}")
+        extra.append(f"이 항목은 이미 리서치 자료로 담겼어요: {reg.name}")
     return text + ("\n\n" + "\n".join(extra) if extra else "")
 
 
