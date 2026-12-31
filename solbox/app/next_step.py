@@ -1,0 +1,387 @@
+"""다음 할 일 띠와 사업 흐름 줄의 규칙 (직관성 개선 2027-01-01, 디자인팀 기준). 상세·목록·홈이 모두 이 파일만 부른다.
+
+- **다음 할 일**: 기록의 지금 상태에서 할 일 하나 (`NextStep`: 문장, 파란 버튼 하나, 보조 버튼 최대 하나). 표의 줄을 위에서부터 보고 처음 맞는 하나를 준다.
+  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
+  목록·홈은 `short`(짧은 말)와 `link`(눌러도 아무것도 바뀌지 않는 주소)를, 상세는 `_next_step.html` 이 `text`·`primary`·`secondary` 를 쓴다.
+- **수주 마무리**: `win_tasks` (품의 결재일 → 계약서 → 프로젝트). 띠와 상세의 마무리 카드가 같은 목록을 쓴다.
+- **사업 흐름**: `flow` (솔루션 · 제안 · 영업기회 · 수주 · 계약 · 프로젝트). 저장된 연결만 따라간다. 활동 기록을 거쳐 이어진 것은 넣지 않는다.
+
+팀 보기 범위 (`app/visibility.py`): 부르는 쪽이 무엇을 읽어 왔든 여기서 `visibility.visible_rows` 로 한 번 더 거른다. 그래서 거르지 않는 세션(POST 가 다시 그린 화면)에서도
+볼 수 없는 기록의 이름·건수·주소가 나오지 않는다. 볼 수 없는 기록에 이어진 자리(제안의 영업기회, 영업기회의 프로젝트)는 버튼도 문장도 그 사실을 말하지 않는다 (`HIDDEN`).
+이 앱에는 "보기만 하는" 권한이 없다: 볼 수 있으면 고칠 수 있다. 그런 권한이 생기면 `NextStep.without_buttons` 로 버튼을 뺀다.
+
+여기 함수는 읽기만 한다. 화면 글은 해요체다."""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from datetime import date
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, defer, selectinload
+
+from app import contracts as contracts_lib, ontology, visibility
+from app.models import (
+    AIJob, Contract, Opportunity, Project, Proposal, Solution, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
+)
+from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, unresolved_check_count
+
+
+@dataclass(frozen=True)
+class Action:
+    """버튼 하나. `post` 가 비면 링크(`href`), 있으면 그 주소로 보내는 버튼(숨은 칸 `fields`)이고 `href` 는 그 일을 하는 화면이다."""
+
+    label: str
+    href: str
+    post: str = ""
+    fields: tuple[tuple[str, str], ...] = ()
+    ai: bool = False  # AI 를 쓰는 버튼 (AI 가 꺼졌으면 누를 수 없다: `ai_attrs`)
+    confirm: str = ""  # 누르기 전에 되묻는 글
+    form: str = ""  # 띠 안에서 펴는 작은 폼의 이름 ("next": 다음 할 일과 날짜). 폼을 넘기지 않은 화면에서는 링크다
+
+
+@dataclass(frozen=True)
+class NextStep:
+    code: str  # 맞은 줄의 이름 (시험·목록의 걸러 보기용. 화면에 보이지 않는다)
+    text: str  # 띠의 한 문장
+    short: str  # 목록·홈의 짧은 말
+    url: str  # 이 기록의 상세 주소
+    primary: Action | None = None
+    secondary: Action | None = None
+    tone: str = ""  # "warn" = 날짜가 지나 먼저 챙길 것
+
+    @property
+    def link(self) -> str:
+        """목록·홈의 줄이 여는 주소. 보내는 버튼은 여기서 바로 누르지 않고 그 화면으로 간다."""
+        return self.primary.href if self.primary is not None else self.url
+
+    def without_buttons(self) -> NextStep:
+        return replace(self, primary=None, secondary=None)
+
+
+@dataclass(frozen=True)
+class WinTask:
+    code: str  # date / contract / project
+    label: str
+    done: bool
+    action: Action
+    records: tuple = ()  # 끝난 줄이 가리키는 기록 (계약·프로젝트)
+
+
+@dataclass(frozen=True)
+class FlowItem:
+    name: str
+    url: str
+
+
+@dataclass(frozen=True)
+class FlowStep:
+    key: str
+    label: str
+    here: bool = False  # 지금 보는 화면
+    near: bool = False  # 좁은 화면에서도 보이는 칸 (지금 화면과 앞뒤 하나)
+    items: tuple[FlowItem, ...] = ()
+    note: str = ""  # 이름 대신 보일 글 (수주한 날)
+
+
+HIDDEN = object()  # 이어진 기록이 있지만 이 사람이 볼 수 없다
+FLOW = (("solution", "솔루션"), ("proposal", "제안"), ("opportunity", "영업기회"), ("won", "수주"), ("contract", "계약"), ("project", "프로젝트"))
+FLOW_HERE = {Solution: "solution", Proposal: "proposal", Opportunity: "opportunity", Contract: "contract", Project: "project"}
+RESTYLE_CONFIRM = "이 구성안은 옛 양식이라 구성안부터 다시 만들어요. 직접 고친 내용과 확인 표시는 없어져요. 계속할까요?"
+_CHUNK = 500
+
+
+# ---- 읽기 ----
+
+def _chunks(ids: Iterable[int]):
+    ordered = sorted({i for i in ids if i is not None})
+    for i in range(0, len(ordered), _CHUNK):
+        yield ordered[i:i + _CHUNK]
+
+
+def _seen(db: Session, user: User | None, rows) -> list:
+    """볼 수 있는 기록만, 번호순으로 한 번씩."""
+    rows = sorted({r.id: r for r in rows}.values(), key=lambda r: r.id)
+    return visibility.visible_rows(db, user, rows)
+
+
+def _by_ids(db: Session, user: User | None, model, ids, *options) -> dict[int, object]:
+    rows = [r for chunk in _chunks(ids) for r in db.scalars(select(model).where(model.id.in_(chunk)).options(*options))]
+    return {r.id: r for r in _seen(db, user, rows)}
+
+
+_LIGHT = (defer(Proposal.outline), defer(Proposal.directions), selectinload(Proposal.customer), selectinload(Proposal.project))  # 큰 JSON 칸은 읽지 않는다
+
+
+# ---- 제안 ----
+
+def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path, ai_off: bool) -> NextStep:
+    url = f"/proposals/{p.id}"
+
+    def step(code, text, short, primary=None, secondary=None):
+        return NextStep(code, text, short, url, primary, secondary)
+
+    if job_status in ontology.JOB_ACTIVE:
+        if ai_off and job_status == ontology.JOB_PENDING:  # 작업 처리기가 꺼져 시작되지 않는다
+            return step("ai_waiting", "AI가 꺼져 있어 기다리고 있어요. 켜지면 이어서 만들어요.", "AI를 기다리는 중")
+        return step("ai_busy", "AI가 만들고 있어요. 다른 화면에 가도 계속돼요.", "AI가 만드는 중")
+    directions = p.directions or []
+    picked = p.selected_index is not None and 0 <= p.selected_index < len(directions)
+    has_outline = bool(p.outline and p.outline.get("slides"))
+    outline = Action("구성안 보기", f"{url}/outline")
+    if not has_outline:
+        if picked:
+            return step("outline", "더할 내용은 아래 대화에 적고, 다 됐으면 구성안을 만들어요.", "구성안 만들기", Action("구성안 만들기", f"{url}#outline", post=f"{url}/outline", ai=True))
+        if directions:
+            return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"))
+        return step("directions", "AI가 제안 방향 3가지를 만들어 줘요.", "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True))
+    confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
+    if not p.deck_name:
+        build = Action("PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
+        if left := unresolved_check_count(p.outline):
+            return step("check", f"확인할 항목이 {left}개 있어요. 보고 나서 PPT를 만들어요.", f"확인할 항목 {left}개", replace(outline, label="구성안 확인하기"), build)
+        return step("deck", "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
+    rebuild = Action("PPT 다시 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
+    if deck_is_stale(p):
+        return step("deck_stale", "구성안이 바뀌었어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
+    if deck_is_old(p, decks_dir):  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
+        return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
+    download = Action("고객용 PPT 내려받기", f"{url}/deck")
+    if is_group(p):  # 다수 고객 제안은 한 고객의 영업기회에 잇지 않는다
+        return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", "/activities/new"))
+    if opportunity is HIDDEN:
+        return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", f"/activities/new?customer_id={p.customer_id}"))
+    if opportunity is None:
+        return step("no_opportunity", "제안서가 완성됐어요. 고객에게 전하고 영업기회로 관리해요.", "영업기회 만들기", download, Action("영업기회 만들기", f"/opportunities/new?proposal_id={p.id}"))
+    return step("done", "제안서가 완성됐어요. 고객 반응은 영업기회에 적어요.", "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"))
+
+
+def for_proposals(db: Session, user: User | None, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:
+    """`ai_off`: AI 작업 처리기가 꺼진 서버인가 (화면의 `ai_off` 값)."""
+    proposals = list(proposals)
+    seen = _by_ids(db, user, Opportunity, [p.opportunity_id for p in proposals])
+    jobs = {i: status for chunk in _chunks(p.active_job_id for p in proposals) for i, status in db.execute(select(AIJob.id, AIJob.status).where(AIJob.id.in_(chunk)))}
+    return {p.id: _proposal(p, None if p.opportunity_id is None else seen.get(p.opportunity_id, HIDDEN), jobs.get(p.active_job_id), decks_dir, ai_off) for p in proposals}
+
+
+# ---- 영업기회 ----
+
+def win_tasks(opp: Opportunity, contracts: list[Contract], project) -> list[WinTask]:
+    """수주한 뒤 마무리할 일 셋, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다)."""
+    url = f"/opportunities/{opp.id}"
+    out = [
+        WinTask("date", "품의 결재일 적기", opp.won_approved_on is not None, Action("품의 결재일 적기", f"{url}?do=win#win", form="win")),
+        WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts)),
+    ]
+    if project is not HIDDEN:
+        out.append(WinTask("project", "프로젝트 만들기", project is not None, Action("프로젝트 만들기", f"{url}/convert"), (project,) if project is not None else ()))
+    return out
+
+
+def _opportunity(o: Opportunity, proposals: list[Proposal], contracts: list[Contract], project, today: date) -> NextStep:
+    url = f"/opportunities/{o.id}"
+
+    def step(code, text, short, primary=None, secondary=None, tone=""):
+        return NextStep(code, text, short, url, primary, secondary, tone)
+
+    def stage(label, code):
+        if code in ontology.OPPORTUNITY_CLOSED_STAGES:  # 수주·실패는 사유 화면을 거친다
+            return Action(label, f"{url}/close?to={code}")
+        return Action(label, url, post=f"{url}/stage", fields=(("stage", code),))
+
+    if o.stage == ontology.OPPORTUNITY_STAGE_WON:
+        left = [t for t in win_tasks(o, contracts, project) if not t.done]
+        if left:
+            return step("won_left", f"수주를 축하해요. 마무리할 일이 {len(left)}개 남았어요.", left[0].label, left[0].action)
+        if project is HIDDEN:
+            return step("won_done", "수주 마무리가 끝났어요.", "마무리 끝남")
+        return step("won_done", "수주 마무리가 끝났어요. 이제 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"))
+    if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
+        return step("closed", "지금은 진행하지 않는 건이에요. 다시 진행하려면 아래 단계를 골라요.", "진행하지 않음")
+    note = Action("활동 기록 쓰기", f"/activities/new?opportunity_id={o.id}")
+    propose = Action("제안 만들기", f"/proposals/new?customer_id={o.customer_id}&opportunity_id={o.id}")
+    if o.next_step and o.next_step_due is not None and o.next_step_due < today:
+        days = (today - o.next_step_due).days
+        return step("overdue", f'"{o.next_step}" 날짜가 {days}일 지났어요. 끝났으면 새로 적어요.', f"{days}일 지남", Action("다음 할 일 고치기", f"{url}?do=next#next-step", form="next"), note, "warn")
+    if not o.next_step:
+        return step("no_next", "고객과 다음에 할 일과 날짜를 적어요.", "다음 할 일 적기", Action("다음 할 일 적기", f"{url}?do=next#next-step", form="next"), None if proposals else propose)
+    making = [p for p in proposals if p.status != ontology.PROPOSAL_STATUS_DECK]
+    if making:
+        return step("proposal_open", "만들던 제안이 있어요. 이어서 완성해요.", "제안 이어 하기", Action("제안 이어 하기", f"/proposals/{making[-1].id}"), note)
+    if o.stage == "negotiating":
+        return step("negotiating", "결과가 나오면 적어요.", "결과 적기", stage("수주로 바꾸기", "won"), stage("실패로 바꾸기", "lost"))
+    if not proposals:
+        return step("no_proposal", "고객에게 보일 제안을 만들어요.", "제안 만들기", propose, note)
+    return step("proposal_done", "제안서를 전했으면 협상으로 넘겨요.", "협상으로 바꾸기", stage("협상으로 바꾸기", "negotiating"), Action("제안서 보기", f"/proposals/{proposals[-1].id}"))
+
+
+def _proposals_of(db: Session, user: User | None, opportunity_ids) -> dict[int, list[Proposal]]:
+    rows = [p for chunk in _chunks(opportunity_ids) for p in db.scalars(select(Proposal).where(Proposal.opportunity_id.in_(chunk)).options(*_LIGHT))]
+    out: dict[int, list[Proposal]] = {}
+    for p in _seen(db, user, rows):
+        out.setdefault(p.opportunity_id, []).append(p)
+    return out
+
+
+def _contracts_of(db: Session, user: User | None, opportunity_ids) -> dict[int, list[Contract]]:
+    cols = opportunity_contracts.c
+    pairs = [tuple(r) for chunk in _chunks(opportunity_ids) for r in db.execute(select(cols.opportunity_id, cols.contract_id).where(cols.opportunity_id.in_(chunk)))]
+    seen = _by_ids(db, user, Contract, [c for _, c in pairs])
+    out: dict[int, list[Contract]] = {}
+    for oid, cid in sorted(pairs):
+        if cid in seen:
+            out.setdefault(oid, []).append(seen[cid])
+    return out
+
+
+def won_state(db: Session, user: User | None, opp: Opportunity) -> list[WinTask]:
+    """영업기회 상세의 수주 마무리 카드 (띠와 같은 목록)."""
+    return win_tasks(opp, _contracts_of(db, user, [opp.id]).get(opp.id, []), _project_of(opp, _by_ids(db, user, Project, [opp.project_id])))
+
+
+def _project_of(o: Opportunity, seen: dict):
+    return None if o.project_id is None else seen.get(o.project_id, HIDDEN)
+
+
+def for_opportunities(db: Session, user: User | None, opportunities: Iterable[Opportunity], today: date) -> dict[int, NextStep]:
+    opportunities = list(opportunities)
+    won = [o for o in opportunities if o.stage == ontology.OPPORTUNITY_STAGE_WON]
+    proposals = _proposals_of(db, user, [o.id for o in opportunities if o.stage in ontology.OPPORTUNITY_OPEN_STAGES])
+    contracts = _contracts_of(db, user, [o.id for o in won])
+    projects = _by_ids(db, user, Project, [o.project_id for o in won])
+    return {o.id: _opportunity(o, proposals.get(o.id, []), contracts.get(o.id, []), _project_of(o, projects), today) for o in opportunities}
+
+
+# ---- 솔루션 ----
+
+def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
+    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다."""
+    url = f"/solutions/{s.id}"
+    new = Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
+    if making:
+        return NextStep("proposal_open", "만들던 제안이 있어요. 이어서 완성해요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new)
+    ready = [p for p in mine if p.opportunity_id is None and not is_group(p)]
+    if ready:
+        return NextStep("no_opportunity", "제안서가 있어요. 영업기회로 만들어 진행을 관리해요.", "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new)
+    return NextStep("propose", "이 솔루션이 필요한 고객을 골라 제안을 만들어요.", "제안 만들기", url, replace(new, label="제안 만들기"))
+
+
+def for_solutions(db: Session, user: User | None, solutions: Iterable[Solution]) -> dict[int, NextStep]:
+    solutions = list(solutions)
+    mine: dict[int, list[Proposal]] = {}
+    if user is not None:
+        for chunk in _chunks(s.id for s in solutions):
+            stmt = (select(proposal_solutions.c.solution_id, Proposal).join(Proposal, Proposal.id == proposal_solutions.c.proposal_id)
+                    .where(proposal_solutions.c.solution_id.in_(chunk), Proposal.created_by_id == user.id).options(*_LIGHT).order_by(Proposal.id))
+            for sid, p in db.execute(stmt):  # 내가 만든 제안은 늘 내가 볼 수 있다 (`visibility.visible`)
+                mine.setdefault(sid, []).append(p)
+    return {s.id: _solution(s, mine.get(s.id, [])) for s in solutions}
+
+
+# ---- 계약, 프로젝트 ----
+
+def contract_blanks(c: Contract) -> list[str]:
+    """계약 상세가 "확인 필요" 로 보이는 칸의 이름. 계약일은 체결한 뒤에만 빈 값으로 본다."""
+    signed = c.status in ontology.CONTRACT_STATUS_GROUPS["active"]
+    checks = [("kind", c.kind), ("our_role", c.our_role), ("signed_on", c.signed_on or not signed), ("start_on", c.start_on), ("end_on", c.end_on),
+              ("amount", contracts_lib.amount_text(c)), ("payment_terms", c.payment_terms), ("auto_renew", c.auto_renew is not None), ("owner", c.owner_user_id)]
+    return [name for name, value in checks if not value]
+
+
+def _contract(c: Contract, today: date) -> NextStep:
+    from app import ui
+
+    url = f"/contracts/{c.id}"
+    if c.status in ontology.CONTRACT_STATUS_GROUPS["closed"]:
+        return NextStep("closed", f"지금은 '{ontology.CONTRACT_STATUSES[c.status]}' 상태인 계약이에요.", ontology.CONTRACT_STATUSES[c.status], url)
+    if blanks := contract_blanks(c):
+        return NextStep("blanks", f"아직 비어 있는 값이 {len(blanks)}개 있어요. 계약서를 보고 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit"))
+    if c.status == "waiting":
+        return NextStep("waiting", "상대 회신을 기다려요. 받으면 새 계약서를 올려요.", "회신 기다리는 중", url, Action("새 계약서 올리기", f"{url}?do=version#version-add"))
+    if c.status in ontology.CONTRACT_STATUS_GROUPS["open"]:
+        if not c.versions:
+            return NextStep("no_version", "받은 계약서를 더하면 검토 의견을 적을 수 있어요.", "계약서 더하기", url, Action("받은 계약서 더하기", f"{url}?do=version#version-add"))
+        return NextStep("review", "검토 의견을 적고, 합의되면 상태를 체결로 바꿔요.", "검토 의견 적기", url, Action("검토 의견 적기", f"{url}#versions"))
+    days = contracts_lib.alerts(c, today)
+    ahead = [a for a in days if not a.past]
+    if ahead:
+        return NextStep("watch", f"지켜볼 날짜는 {ui.short_date(ahead[0].day, today)}이에요 ({ahead[0].label}).", ui.short_date(ahead[0].day, today), url)
+    return NextStep("watch_past", "지켜볼 날짜가 모두 지났어요. 연장하거나 끝낼지 확인해요.", "연장 확인", url, tone="warn")
+
+
+def for_contracts(db: Session, user: User | None, rows: Iterable[Contract], today: date) -> dict[int, NextStep]:
+    return {c.id: _contract(c, today) for c in rows}
+
+
+def for_projects(db: Session, user: User | None, rows: Iterable[Project]) -> dict[int, NextStep]:
+    return {p.id: NextStep("log", "진행한 일을 기록해요.", "활동 기록 쓰기", f"/projects/{p.id}", Action("활동 기록 쓰기", f"/activities/new?project_id={p.id}"),
+                           Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}")) for p in rows}
+
+
+# ---- 사업 흐름 ----
+
+def _linked_ids(db: Session, table, src: str, dst: str, ids) -> set[int]:
+    return {i for chunk in _chunks(ids) for i in db.scalars(select(table.c[dst]).where(table.c[src].in_(chunk)))}
+
+
+def flow(db: Session, user: User | None, obj) -> list[FlowStep]:
+    """`obj`(솔루션·제안·영업기회·계약·프로젝트)에서 저장된 연결로 닿는 기록을 단계마다 모은다. 볼 수 있는 기록만 거쳐 간다."""
+    here = FLOW_HERE[type(obj)]
+    found: dict[str, dict[int, object]] = {key: {} for key in ("solution", "proposal", "opportunity", "contract", "project")}
+    found[here][obj.id] = obj
+
+    def add(key, rows):
+        found[key].update({r.id: r for r in _seen(db, user, rows) if r.id not in found[key]})
+
+    def find(key, ids):
+        model = {"solution": Solution, "proposal": Proposal, "opportunity": Opportunity, "contract": Contract, "project": Project}[key]
+        options = _LIGHT if model is Proposal else ()
+        add(key, [r for chunk in _chunks(ids) for r in db.scalars(select(model).where(model.id.in_(chunk)).options(*options))])  # 리서치 자료는 솔루션이 아니라 빠진다 (`candidates`)
+
+    # 먼저 영업기회와 제안을 찾는다: 나머지는 그 둘에서 이어진다
+    if here == "solution":
+        find("proposal", _linked_ids(db, proposal_solutions, "solution_id", "proposal_id", [obj.id]))
+        find("opportunity", _linked_ids(db, opportunity_solutions, "solution_id", "opportunity_id", [obj.id]) | {p.opportunity_id for p in found["proposal"].values()})
+    elif here == "proposal":
+        find("opportunity", {obj.opportunity_id})
+    elif here == "project":
+        find("opportunity", db.scalars(select(Opportunity.id).where(Opportunity.project_id == obj.id)))
+        find("proposal", db.scalars(select(Proposal.id).where(Proposal.project_id == obj.id)))
+    elif here == "contract":
+        find("opportunity", _linked_ids(db, opportunity_contracts, "contract_id", "opportunity_id", [obj.id]))
+        find("project", _linked_ids(db, project_contracts, "contract_id", "business_id", [obj.id]))
+    opps = found["opportunity"]
+    if here not in ("proposal", "solution"):  # 제안·솔루션 화면에서 같은 영업기회의 다른 제안까지 넓히지 않는다
+        for chunk in _chunks(opps):
+            find("proposal", db.scalars(select(Proposal.id).where(Proposal.opportunity_id.in_(chunk))))
+    if here != "project":
+        find("project", {o.project_id for o in opps.values()} | ({obj.project_id} if here == "proposal" else set()))
+    if here != "contract":
+        find("contract", _linked_ids(db, opportunity_contracts, "opportunity_id", "contract_id", opps)
+             | (_linked_ids(db, project_contracts, "business_id", "contract_id", [obj.id]) if here == "project" else set()))
+    if here != "solution":  # 제안 화면은 그 제안의 솔루션만
+        find("solution", _linked_ids(db, proposal_solutions, "proposal_id", "solution_id", found["proposal"])
+             | (_linked_ids(db, opportunity_solutions, "opportunity_id", "solution_id", opps) if here != "proposal" else set()))
+    return _flow_steps(found, here)
+
+
+def _flow_steps(found: dict, here: str) -> list[FlowStep]:
+    from app import ui
+
+    today = date.today()
+    at = [key for key, _ in FLOW].index(here)
+    steps = []
+    for n, (key, label) in enumerate(FLOW):
+        note = ""
+        if key == "won":
+            rows = [o for o in found["opportunity"].values() if o.stage == ontology.OPPORTUNITY_STAGE_WON]
+            if len(rows) == 1:
+                note = f"{ui.short_date(rows[0].won_approved_on, today)} 확정" if rows[0].won_approved_on else "결재일 적기 전"
+            items = tuple(FlowItem(o.name, f"/opportunities/{o.id}#win") for o in rows)
+        else:
+            name = display_title if key == "proposal" else (lambda r: r.name)
+            items = tuple(FlowItem(name(r), ontology.detail_url(key, r.id)) for r in sorted(found[key].values(), key=lambda r: r.id))
+        steps.append(FlowStep(key, label, key == here, abs(n - at) <= 1 or (at == 0 and n == 2) or (at == len(FLOW) - 1 and n == at - 2), items, note))
+    return steps
