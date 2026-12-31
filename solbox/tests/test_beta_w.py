@@ -255,7 +255,7 @@ def test_list_shows_badge_group_name_and_customer_count(user_client, db):
     db.add(Proposal(customer_id=c3.id))
     db.commit()
     page = user_client.get("/proposals").text
-    assert page.count("다수 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
+    assert page.count("다수 고객") >= 1 and f"{GROUP} 제안" in page and "붙인 고객 2곳" in page and bm.name in page
     assert "None" not in page
     assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
     assert GROUP not in user_client.get("/proposals?q=" + quote("한빛병원")).text
@@ -295,7 +295,7 @@ def test_attached_customer_and_bm_detail_show_the_group_proposal(user_client, db
     p = _group(db, c1, c2, bm)
     for c in (c1, c2):
         page = user_client.get(f"/customers/{c.id}").text
-        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "붙은 다수 고객 제안 건" in page, c.name
+        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "이 고객에게 보낼 다수 고객 제안 건" in page, c.name
     assert f"{GROUP} 제안" not in user_client.get(f"/customers/{c3.id}").text
     page = user_client.get(f"/bms/{bm.id}").text
     assert f"{GROUP} 제안" in page and "신규 사업으로 삼은 다수 고객 제안 건" in page

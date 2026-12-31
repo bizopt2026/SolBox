@@ -349,7 +349,7 @@ def test_backfill_rules(app, db, settings, caplog):
     assert summary["total"] == 6 and summary["set"] == {"partner": 1, "customer": 1, "solution": 2, "activity": 2}
     assert (summary["missing"], summary["already"], summary["outside_window"], summary["linked_only"]) == (1, 1, 2, 3)
     assert db.get(AppSetting, ORIGINS_FILLED_KEY).value == summary
-    assert any("등록 경로" in r.getMessage() and "6" in r.getMessage() for r in caplog.records)
+    assert any("유래" in r.getMessage() and "6" in r.getMessage() for r in caplog.records)
     assert len(list(settings.db_path.parent.glob("app.db.before-migrate-*"))) == 1  # 고치기 전 복사본
 
 

@@ -83,7 +83,8 @@ def test_new_form_prefills_and_lists_only_hold_for_manual_add(user_client, db):
     r = user_client.get(f"/proposals/new?customer_id={c.id}&project_id={b.id}")
     assert r.status_code == 200
     assert "한빛병원 – 설비 유지보수" in r.text
-    assert "보류솔루션" in r.text and "조사솔루션" not in r.text and "박스솔루션" not in r.text  # 보류가 아니면 이미 후보다
+    extra = r.text.split('class="wide extra-pick"')[1].split("</details>")[0]
+    assert "보류솔루션" in extra and "조사솔루션" not in extra and "박스솔루션" not in extra  # 보류가 아니면 이미 후보다
     assert "보류 단계 솔루션도 직접 추가하기" in r.text and "제안 준비됨이 아닌" not in r.text
 
 

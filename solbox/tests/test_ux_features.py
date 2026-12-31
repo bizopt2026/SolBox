@@ -131,15 +131,19 @@ def test_proposal_new_prefill_for_a_solution_on_hold_checks_the_extra_picker(use
     world.s_sensor.stage = "hold"
     db.commit()
     page = user_client.get(f"/proposals/new?customer_id={world.c_hanbit.id}&solution_id={world.s_sensor.id}").text
-    assert _selected(page, "extra_solution_ids") == [world.s_sensor.id]
-    assert "아래 &#34;직접 추가&#34; 칸에서 미리 골라 두었어요" in page or "직접 추가" in page
-    assert "설비 예지보전 센서 중심으로 제안" in page and '<details class="wide extra-pick" open>' in page
+    assert f'<option value="{world.s_sensor.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]  # 솔루션 칸에 골라 둔다
+    r = user_client.post("/proposals", data={"customer_id": world.c_hanbit.id, "solution_id": world.s_sensor.id}, follow_redirects=False)
+    p = db.get(Proposal, int(r.headers["location"].split("/")[2].split("?")[0]))  # 저장하면 직접 추가와 요청 메모에 들어간다
+    assert p.extra_solution_ids == [world.s_sensor.id] and p.request_memo == "설비 예지보전 센서 중심으로 제안"
     assert f'<option value="{world.c_hanbit.id}" selected>' in page
 
 
-def test_proposal_new_prefill_for_a_candidate_solution_writes_the_request_memo(user_client, world):
+def test_proposal_new_prefill_for_a_candidate_solution_writes_the_request_memo(user_client, db, world):
     page = user_client.get(f"/proposals/new?solution_id={world.s_hvac.id}").text
-    assert "이 솔루션을 우선 검토하도록 요청 메모에 적었어요" in page and "AI 공조 최적제어 중심으로 제안</textarea>" in page
+    assert "요청 메모에 함께 적혀요" in page and f'<option value="{world.s_hvac.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]
+    r = user_client.post("/proposals", data={"customer_id": world.c_hanbit.id, "solution_id": world.s_hvac.id}, follow_redirects=False)
+    p = db.get(Proposal, int(r.headers["location"].split("/")[2].split("?")[0]))
+    assert p.request_memo == "AI 공조 최적제어 중심으로 제안" and not p.extra_solution_ids
     assert _selected(page, "extra_solution_ids") == []
 
 

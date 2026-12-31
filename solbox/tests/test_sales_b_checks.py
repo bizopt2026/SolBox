@@ -49,7 +49,7 @@ def test_detail_shows_current_stage_items_counts_and_leftovers(user_client, db):
     page = user_client.get(f"/opportunities/{o.id}").text
     card = page.split('id="checks"')[1].split("</section>")[0]
     assert "제안서 전달" in card and "현장 조사·기술 검토 완료" in card and "1/4" in card
-    assert "준비 단계에서 확인하지 않은 항목 3개" in card and "의사결정 구조(실무 담당·결재자) 파악" in card
+    assert "발굴 단계에서 확인하지 않은 항목 3개" in card and "의사결정 구조(실무 담당·결재자) 파악" in card
     assert "확인 1/4" in page.split('class="stagebar"')[1].split("</form>")[0]
 
 
@@ -65,7 +65,7 @@ def test_forward_move_reports_leftovers(user_client, db):
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing"}, follow_redirects=False)
     loc = nloc(r)
     assert re.fullmatch(rf"/opportunities/{o.id}\?prev=discovery&notice=opportunity_stage_open\.discovery\.proposing\.3", loc), loc  # prev: 되돌리기 (재비평 3차) + 수정 시각 (7차 F31)
-    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨어요. 준비 단계의 확인하지 않은 항목 3개가 남았어요."
+    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요."
     assert notices.lookup("opportunity_stage_open.discovery.nope.3") is None and notices.lookup("opportunity_stage_open.discovery.proposing.x") is None
 
 

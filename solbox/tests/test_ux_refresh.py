@@ -74,7 +74,7 @@ def test_opportunity_list_filters_live_in_one_disclosure(user_client, db):
     db.commit()
     html = user_client.get("/opportunities").text
     more = html.split('<details class="tool-more"')[1].split("</details>")[0]
-    assert "멈춘 건" in more and "사업 방향과 다름" in more and "정렬" in more
+    assert "멈춘 건" in more and "방향 밖" in more and "정렬" in more
     assert 'open' in user_client.get("/opportunities?stale=1").text.split('<details class="tool-more"')[1].split(">")[0]
 
 

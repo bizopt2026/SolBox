@@ -476,7 +476,7 @@ def test_merge_preview_counts_partner(admin_client, db):
 def test_merge_preview_customer_lists_every_relation(admin_client, db):
     k, a, w = customer_world(db)
     t = text_of(admin_client.get(f"/customers/{k.id}/merge?other={a.id}&keep={k.id}").text)
-    for label in ("프로젝트 1", "영업기회 1", "제안 건 1", "다수 고객 제안에 보낼 고객 2 그중 1건은", "활동 기록 2 그중 1건은", "고객 니즈 1", "같은 회사 파트너 1", "올린 파일의 대상 표시 1"):
+    for label in ("프로젝트 1", "영업기회 1", "제안 건 1", "다수 고객 제안의 보낼 고객 2 그중 1건은", "활동 기록 2 그중 1건은", "고객 니즈 1", "같은 회사 파트너 1", "올린 파일의 대상 표시 1"):
         assert label in t, label
     assert "업종" in t and "제조" in t
 
