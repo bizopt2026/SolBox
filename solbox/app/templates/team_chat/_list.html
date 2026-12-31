@@ -1,0 +1,18 @@
+{# 글 목록 조각: 화면을 열 때와 15초마다 새 글을 받을 때 같은 모양 (GET /team-chat/{유형}/{번호}/list). 글은 글자 그대로 그린다 (|safe 금지) #}
+{% from "_macros.html" import confirm_link %}
+<div class="t-list" tabindex="0" role="region" aria-label="팀 대화 글" data-chat-list data-v="{{ chat.version }}" data-n="{{ chat.shown }}" data-last="{{ chat.last_id }}" data-new="{{ chat.new }}" data-count="{{ chat.count }}" data-latest="{% if chat.latest %}{{ chat.latest.name }}: {{ chat.latest.body[:80] }}{% endif %}" data-tok="{{ new_token() }}">
+  {% if chat.older %}<p class="t-older"><a class="button small" href="{{ chat.page }}?chat_n={{ chat.shown + 100 }}#team-chat" data-chat-older="{{ chat.shown + 100 }}">이전 글 {{ chat.older }}개 더 보기</a></p>{% endif %}
+  {% for label, lines in chat.days %}
+  <div class="t-day">{{ label }}</div>
+  {% for m in lines %}
+  <article class="t-m" id="chat-m-{{ m.id }}">
+    <span class="av" aria-hidden="true">{{ m.initial }}</span>
+    <div class="t-b"><div class="t-h"><b>{{ m.name }}</b><time>{{ m.time }}</time></div><p class="t-x">{{ m.body }}</p>
+      {% if m.mine %}<details class="t-more"><summary aria-label="글 메뉴">⋯</summary><div class="t-menu">{{ confirm_link("/team-chat/messages/" ~ m.id ~ "/delete", "내 글 지우기", "이 글을 지울까요?", ok="지우기") }}</div></details>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+  {% else %}
+  <p class="t-no">아직 글이 없어요. 첫 글을 남겨 보세요.</p>
+  {% endfor %}
+</div>

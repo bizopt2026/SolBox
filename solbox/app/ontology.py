@@ -583,6 +583,7 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 
 
 # AI 코워크 ②: AI 동료 칸이 붙는 대상 (대상 유형 코드). 사업 방향·과제는 공간(지침·자료가 있다)
+TEAM_CHAT_TARGETS = ("opportunity", "customer", "solution")  # 팀 대화가 있는 대상 (2026-12-31 사용자 결정, app/team_chat.py)
 COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report", "bid_notice", "customer_need", "customer", "bm")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
@@ -1905,23 +1906,24 @@ OPPORTUNITY_RULES = {
 REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워져요 (항목 글은 남아요)."
 # ---- 삭제 확인 화면의 "지우면 이렇게 돼요" (각 삭제 라우터의 규칙을 그대로 옮겨 적은 것. 확인 화면 `routers/confirm.py` 가 읽는다) ----
 DELETE_KEEPS_BACKUP = ("solution", "solution_file", "strategy", "initiative", "workspace_file")  # 자료 원본·뽑아 둔 글이 백업에 남는 기간도 알리는 대상 (`backup.left_note`, 보안팀 의견 2026-12-30)
+TEAM_CHAT_EFFECT = "이 기록에 남긴 팀 대화가 함께 지워져요 (다른 팀 것도)."  # 다른 팀 대화가 있는지는 알리지 않는다: 늘 같은 글
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "solution": ("올린 자료 파일과 뽑아 둔 글, 지식 사본, 발굴 단계 이력이 함께 지워져요.",
-                 "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
+                 "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요).", TEAM_CHAT_EFFECT),
     "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워져요.",
                 "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
                 "활동 기록과의 연결이 풀려요."),
     "customer": ("고객 니즈 줄은 남고 고객 연결만 풀려요 (적힌 고객 이름은 그대로).",
                  "다수 고객 제안 건에 붙은 것이 빠져요 (제안 건은 남아요).",
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
-                 REPORT_PLAN_LINK_EFFECT),
+                 REPORT_PLAN_LINK_EFFECT, TEAM_CHAT_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
     "contract": ("계약서 판·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
                  "이 계약을 원 계약으로 가리키던 변경 계약은 남고 원 계약 칸만 비워져요."),
     "bm": ("솔루션과의 연결이 풀려요 (솔루션은 남아요).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워져요."),
     "customer_need": ("이 니즈 한 줄과 상태 이력이 지워져요. 묶여 있던 영업기회에서도 빠져요 (영업기회는 남아요).",
                       "나온 활동 기록과 고객 기록은 그대로예요."),
-    "opportunity": (OPPORTUNITY_RULES["delete"] + ".", REPORT_PLAN_LINK_EFFECT),
+    "opportunity": (OPPORTUNITY_RULES["delete"] + ".", REPORT_PLAN_LINK_EFFECT, TEAM_CHAT_EFFECT),
     "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남아요.",
                  "연결된 솔루션·고객·파트너·프로젝트는 남아요.",
                  "이 기록을 만든 올린 원본 파일은 남아요."),
@@ -1937,6 +1939,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "outline_slide": ("이 슬라이드의 내용이 지워져요.", "이미 만든 제안서 파일은 그대로이고, 다시 만들 때 반영돼요."),
     "strategy": ("이 방향의 과제는 남고 \"사업 방향\" 칸만 비워져요.", "올린 자료 파일과 뽑아 둔 글, 대화가 함께 지워져요."),
     "initiative": ("올린 자료 파일과 뽑아 둔 글, 대화가 함께 지워져요.", "연결된 솔루션·파트너·고객·영업기회·프로젝트는 남아요."),
+    "team_chat_message": ("이 글이 우리 팀 모두의 화면에서 사라져요. 되돌릴 수 없어요.",),
     "cowork_thread": ("이 대화의 메시지와 AI 제안이 함께 지워져요.", "이미 반영한 제안으로 바뀐 기록 값과 변경 이력은 그대로예요."),
     "workspace_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "사업 방향·과제 기록은 남아요."),
     "report": ("이 보고의 계획 항목·계획 대화와 만든 보고서 파일이 함께 지워져요.",

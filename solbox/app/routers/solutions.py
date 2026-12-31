@@ -49,13 +49,15 @@ def _form_page(
 
 def detail_page(request: Request, db: Session, user: User, solution: Solution, notice: str | None = None, status_code: int = 200, **extra):
     """솔루션 상세. 리서치 자료면 같은 값으로 리서치 자료 상세를 그린다 (`research/candidate.html`: 단계·본부 건 찾기·정렬 점검이 없다)."""
+    from app.routers.team_chat import view_for
+
     changes = history.change_rows(db, solution)  # 발굴 단계 이력 (2026-12-02)
     if candidates.is_candidate(solution):  # 등록할 때의 첫 단계 줄은 리서치 자료에 뜻이 없다. 솔루션일 때 바꾼 단계는 보인다
         changes = [c for c in changes if c["old"] or c["field"] != ontology.HISTORY_LABELS["solution"]["stage"]]
     return render(
         request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra,
         nav_item="research" if candidates.is_candidate(solution) else None,
-        solution=solution, notice=notice,
+        solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),

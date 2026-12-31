@@ -7,6 +7,7 @@
 {# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다 #}
 {{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge(),
                primary=("AI 대화", "/ai/solution/" ~ solution.id)) }}
+{% if chat.count %}{% include "team_chat/_entry.html" %}{% endif %}{# 리서치 자료로 옮기기 전에 솔루션에서 나눈 대화가 있을 때만 #}
 <div class="dgrid">
   <div class="dmain">
     {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
@@ -26,6 +27,7 @@
     {{ main_cards(main, show_empty=false) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
+    {% if chat.count %}{% include "team_chat/_card.html" %}{% endif %}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}

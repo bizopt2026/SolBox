@@ -94,6 +94,18 @@ def _workspace_crumbs(f, name):
     return ui.crumbs(code, owner.title if owner else "", _workspace_back(f), "자료 삭제")
 
 
+def _load_chat_message(db, user, p):
+    """내가 쓴 팀 대화 글: (글, 대상 유형, 기록 주소, 기록 이름). 남의 글이나 다른 팀 글은 없는 것으로 본다."""
+    from app import team_chat
+
+    m = team_chat.own_message(db, user, _num(p["obj_id"]))
+    if m is None:
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
+    code, target_id = team_chat.target_of(db, m)
+    obj = db.get(ontology.TYPES[code].model, target_id)
+    return m, code, ontology.detail_url(code, target_id), obj.name
+
+
 def _load_intake(db, user, p):
     from app.routers.intake import get_intake
 
@@ -181,6 +193,8 @@ SPECS: tuple[Spec, ...] = (
     Spec("/cowork/threads/{obj_id}/delete", "cowork_thread", _owned(AIThread), lambda o: o.title or "대화",
          lambda o: cowork.thread_home(o),  # 취소하면 그 대화로 (공간은 상세의 대화 칸, 그 밖은 전용 대화 화면)
          lambda o, name: [("AI 대화", "/ai/threads"), (name, cowork.thread_home(o)), ("삭제", None)], "AI 대화"),
+    Spec("/team-chat/messages/{obj_id}/delete", "team_chat_message", _load_chat_message, lambda o: ui.first_line(o[0].body, 60) or "내 글", lambda o: o[2] + "#team-chat",
+         lambda o, name: ui.crumbs(o[1], o[3], o[2], "팀 대화 글 지우기"), "팀 대화 글", verb="지우기"),
     Spec("/workspace-files/{obj_id}/delete", "workspace_file", _load_workspace_file, lambda o: o.original_name, _workspace_back, _workspace_crumbs, "자료"),
     Spec("/intake/{obj_id}/discard", "intake_discard", _load_intake, lambda o: f"올린 파일 {o.id}번", lambda o: f"/intake/{o.id}",
          lambda o, name: [(ontology.nav_group_label("intake"), None), (ontology.label("intake"), "/intake"), (name, f"/intake/{o.id}"), ("버리기", None)], "올린 파일", verb="버리기", blocker=_intake_blocker),
