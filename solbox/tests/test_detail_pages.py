@@ -48,7 +48,7 @@ def test_header_actions_respect_delete_permission(user_client, db):
 def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
     expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/", "/projects": "/activities/new?project_id=",
-                "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
+                "/partners": "/proposals/new?solution_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
     objs["/opportunities"].next_step = "견적 보내기"
     db.commit()
     in_strip = ("/solutions", "/opportunities", "/projects", "/customers", "/partners", "/bms")  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다

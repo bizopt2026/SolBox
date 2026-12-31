@@ -58,7 +58,12 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
     changes = history.change_rows(db, solution)  # 발굴 단계·분야 이력
     if candidates.is_candidate(solution):  # 등록할 때의 첫 단계 줄은 리서치 자료에 뜻이 없다. 솔루션일 때 바꾼 단계는 보인다
         changes = [c for c in changes if c["old"] or c["field"] != ontology.HISTORY_LABELS["solution"]["stage"]]
-    steps = {} if candidates.is_candidate(solution) else {"ns": next_step.for_solutions(db, user, [solution]).get(solution.id), "flow_steps": next_step.flow(db, user, solution)}
+    if candidates.is_candidate(solution):
+        from app.routers.research import detail_ctx
+
+        steps = {} if "ns" in extra else detail_ctx(db, user, solution)
+    else:
+        steps = {"ns": next_step.for_solutions(db, user, [solution]).get(solution.id), "flow_steps": next_step.flow(db, user, solution)}
     return render(
         request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra, **steps,
         nav_item="research" if candidates.is_candidate(solution) else None,

@@ -301,9 +301,9 @@ def test_use_works_without_script_on_the_detail_page(user_client, db):
     ids = _targets(db)
     _r, _p, s = _material(user_client, db)
     page = user_client.get(f"/research/candidates/{s.id}").text
-    assert f'href="/research/candidates/{s.id}?use=proposal"' in page and re.search(r'id="r-use"[^>]* hidden', page)
+    assert f'href="/research/candidates/{s.id}?use=proposal"' in page and '<details class="ns-form" id="ns-use">' in page
     page = user_client.get(f"/research/candidates/{s.id}?use=strategy").text
-    assert not re.search(r'id="r-use"[^>]* hidden', page) and f'action="/materials/strategy/{ids["strategy"]}/add"' in page and "hx-post=\"/materials" not in page
+    assert '<details class="ns-form" id="ns-use" open>' in page and f'action="/materials/strategy/{ids["strategy"]}/add"' in page and "hx-post=\"/materials" not in page
 
 
 def test_use_tabs_wait_for_the_screens_that_take_materials(user_client, db, monkeypatch):
