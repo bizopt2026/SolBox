@@ -1,6 +1,9 @@
 {# 만들기 화면의 고객 칸 (직관성 개선 2027-01-01, 규칙은 app/new_customer.py): 고르기 칸 + 밑에 "+ 고객 만들기". 저장하면 고객과 그 기록이 함께 생긴다.
    options = [(값, 글)] 맨 앞은 "선택해 주세요", nc = new_customer.Draft. 채워진 이름은 고르기 칸에 "새 고객으로 등록: 이름"으로 보이므로 이름 칸을 펴지 않는다. 스크립트가 없어도 이름만 적으면 되고, 있으면 고르기와 이름 중 하나만 남긴다 (app.js data-new-customer) #}
-{% from "_macros.html" import field_shell %}
+{% from "_macros.html" import field_shell, known %}
+{# 열고 온 고객을 이미 알면 묻지 않고 글로 보인다 (이름이 새것이거나 비슷한 고객이 있으면 그대로 묻는다) #}
+{% macro known_customer(options, nc, error=none, name="customer_id") %}{% if nc.pick and not nc.name and not nc.similar and not (error and error_field(error) in (name, "new_customer")) %}{% for value, text in options if value | string == nc.pick | string %}{{ text }}{% endfor %}{% endif %}{% endmacro %}
+{% macro customer_row(label, options, nc, name="customer_id", error=none, no_customers=false) %}{% call known("고객", known_customer(options, nc, error, name) | trim, name, error) %}{{ customer_select(label, options, nc, name=name, wide=true, error=error, no_customers=no_customers) }}{% endcall %}{% endmacro %}
 {% macro customer_select(label, options, nc, name="customer_id", help=none, wide=false, error=none, no_customers=false) %}
 {% set near = nc.similar %}{% set near_ids = near | map(attribute=0) | list %}
 {% set failed = error and error_field(error) == name %}

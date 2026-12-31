@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning, ai_attrs, ai_note, bt_picker %}
+{% from "_macros.html" import later, known, page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning, ai_attrs, ai_note, bt_picker %}
 {% block title %}{{ ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션" }} {{ "수정" if solution else "만들기" }}{% endblock %}
 {% block content %}
 {{ page_header((ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션") ~ " " ~ ("수정" if solution else "만들기"), crumbs=ui.candidate_crumbs(solution.name, "/research/candidates/" ~ solution.id, "수정") if is_candidate(solution) else ui.crumbs("solution", solution.name if solution else none, ("/solutions/" ~ solution.id) if solution else none, "수정" if solution else "만들기"), sub=(solution.name if solution else ont.TYPES["solution"].description)) }}
@@ -15,28 +15,30 @@
   {% call ai_note(ai_gate(), id="ai-note") %}소개는 아래 칸에 직접 쓸 수 있어요.{% endcall %}
 </div>
 {% endif %}
-<form method="post" action="{{ "/solutions/" ~ solution.id if solution else "/solutions" }}" class="form-page">
+<form method="post" action="{{ "/solutions/" ~ solution.id if solution else "/solutions" }}" class="form-page ask">
   {% if solution %}{{ rev_fields(solution, conflict, "/solutions/" ~ solution.id) }}{% else %}{{ form_token() }}{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if solution else "그래도 새로 만들기") }}
-  <section class="card boxed">
-    <div class="fgrid">
-      {{ text_field("이름", "name", form.name, required=true, native_required=true, wide=true, error=error) }}
-      {{ text_field("한 줄 소개", "summary", form.summary, wide=true) }}
+  <div class="fgrid">
+    {{ text_field("이름", "name", form.name, required=true, native_required=true, error=error, placeholder="예: 주차장 태양광") }}
+    {{ text_field("한 줄 소개", "summary", form.summary, placeholder="예: 주차장 지붕에 태양광을 얹어 전기료를 줄여요" if not solution else none) }}
+  </div>
+  {% if not is_candidate(solution) %}{% set stage_name = labels.STAGES.get(form.stage) if not solution else none %}{% call known("준비 단계", stage_name, "stage", error) %}{{ select_field("단계", "stage", labels.STAGES.items() | list, form.stage, error=error) }}{% endcall %}{% endif %}{# 리서치 자료에는 발굴 단계가 없다 #}
+  <input type="hidden" name="field_present" value="1">
+  {% set rest %}<div class="fgrid">
       {% set popts = [("", "(없음)")] %}{% for p in partners %}{% set _ = popts.append((p.id, p.name)) %}{% endfor %}
       {{ select_field("파트너", "partner_id", popts, form.partner_id, error=error) }}
-      {% if not is_candidate(solution) %}{{ select_field("단계", "stage", labels.STAGES.items() | list, form.stage, error=error) }}{% endif %}{# 리서치 자료에는 발굴 단계가 없다 #}
-      <input type="hidden" name="field_present" value="1">
       {{ select_field(ont.prop("solution", "field"), "field_id", field_options, form.field_id, error=error,
-                      help=("AI가 이 분야를 제안했어요. 맞는지 확인하고 저장해 주세요." if field_suggest is defined and field_suggest else "솔루션을 묶어 볼 때 쓰는 분류예요. 분야 목록은 관리자가 고쳐요.")) }}
+                      help=("AI가 이 분야를 제안했어요. 맞는지 확인하고 저장해 주세요." if field_suggest is defined and field_suggest else "솔루션을 묶어 볼 때 쓰는 분류예요.")) }}
       {{ text_field("상세 설명", "description", form.description, rows=4) }}
       {{ text_field("활용 방향", "usage_direction", form.usage_direction, rows=3) }}
       {{ text_field("적용 가능 유형", "applicable_types", form.applicable_types) }}
       <div class="wide">{{ bt_picker(bt.business_types, ont.prop("solution", "business_types"), bt.bt_memos, error, bt_suggest if bt_suggest is defined else none,
-                                     help="이 솔루션으로 고객에게 내놓을 수 있는 사업방식을 모두 골라 주세요. 방식마다 조건을 메모로 남길 수 있어요.") }}</div>
+                                     help="고객에게 내놓을 수 있는 방식을 모두 골라요. 조건은 메모로 남겨요.") }}</div>
       {{ text_field("태그", "tags", form.tags, help="쉼표로 구분해요.") }}
-    </div>
-  </section>
-  {{ save_bar("/solutions/" ~ solution.id if solution else "/solutions") }}
+    </div>{% endset %}
+  {% set filled = ["파트너" if form.partner_id else "", "분야" if form.field_id else "", "상세 설명" if form.description else "", "활용 방향" if form.usage_direction else "", "적용 가능 유형" if form.applicable_types else "", "사업방식 " ~ (bt.business_types | length) ~ "개" if bt.business_types else "", "태그" if form.tags else ""] | select | list %}
+  {{ later("파트너 · 분야 · 상세 설명 · 활용 방향 · 맞는 곳 · 사업방식 · 태그", rest, filled, ("name", "summary", "stage"), error, edit=solution) }}
+  {{ save_bar("/solutions/" ~ solution.id if solution else "/solutions", "저장" if solution else "솔루션 만들기", after=none if solution else "만들면 솔루션 화면이 열려요. 분야를 고르면 맞는 고객 니즈도 보여 드려요.") }}
 </form>
 {% endif %}
 {% endblock %}

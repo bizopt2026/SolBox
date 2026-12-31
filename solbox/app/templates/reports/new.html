@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, form_token, save_bar, field_shell %}
+{% from "_macros.html" import page_header, form_error, form_token, save_bar, field_shell, known %}
 {% block title %}{{ ont.label("report") }} 만들기{% endblock %}
 {% block content %}
 {{ page_header(ont.label("report") ~ " 만들기", crumbs=ui.crumbs("report", none, none, "만들기"), sub="기간만 고르면 돼요. 실적 숫자와 지난 계획은 우리 팀 기록에서 저절로 채워져요.") }}
 {{ form_error(error) }}
-<form method="post" action="/reports" class="form-page report-new">
+<form method="post" action="/reports" class="form-page ask report-new">
   {{ form_token() }}
-  <section class="card boxed">
     <div class="fgrid" id="report-when" hx-get="/reports/new" hx-trigger="change" hx-include="this" hx-params="unit,day,team" hx-target="#period-box" hx-select="#period-box" hx-swap="outerHTML">{# 고르면 아래 기간이 바로 바뀐다. 스크립트가 없으면 "기간 보기" 단추 #}
       <fieldset class="fld unit-pick">
         <legend>{{ ont.CODE_LISTS["report_unit"].label }}</legend>
@@ -15,15 +14,16 @@
         </div>
       </fieldset>
       {% if team_choices %}
-      {% call(err) field_shell("팀", "team", required=true, error=error, help="이 팀의 기록으로 실적을 세고, 이 팀의 지난 보고에서 계획을 가져와요.") %}
+      {% set tname = namespace(v=none) %}{% for code, text in team_choices if code == team_value %}{% set tname.v = text %}{% endfor %}
+      {% call known("팀", tname.v, "team", error) %}{% call(err) field_shell("팀", "team", required=true, error=error, help="이 팀의 기록으로 실적을 세고, 이 팀의 지난 보고에서 계획을 가져와요.") %}
       <select id="f-team" name="team"{% if err %} aria-invalid="true" aria-describedby="e-team"{% endif %}>
         {% for code, text in team_choices %}<option value="{{ code }}"{{ " selected" if code == team_value }}>{{ text }}</option>{% endfor %}
       </select>
-      {% endcall %}
+      {% endcall %}{% endcall %}
       {% endif %}
-      {% call(err) field_shell("기준 날짜", "day", required=true, error=error, help="이 날짜가 든 기간으로 만들어요 (일간=그날, 주간=월~일, 월간=그 달).") %}
+      {% call known("날짜", kdate(day) ~ (" (오늘)" if day == today else ""), "day", error) %}{% call(err) field_shell("기준 날짜", "day", required=true, error=error, help="이 날짜가 든 기간으로 만들어요 (일간=그날, 주간=월~일, 월간=그 달).") %}
       <input id="f-day" name="day" type="date" value="{{ day.isoformat() }}" aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-day"{% endif %}>
-      {% endcall %}
+      {% endcall %}{% endcall %}
     </div>
     <div id="period-box" aria-live="polite">
     <p class="report-preview muted" id="period-preview">{% if not team_choices %}팀: {{ team_name }} · {% endif %}기간: {{ preview.period }} · 다음 기간 {{ preview.next }} ·
@@ -31,7 +31,6 @@
       <button type="submit" class="small only-noscript" formmethod="get" formaction="/reports/new">기간 보기</button></p>
     {% if preview.existing %}<p class="notice" role="note">이미 있는 보고: <a href="/reports/{{ preview.existing.id }}">{{ report_label(preview.existing) }}</a> (만들기를 누르면 그 보고로 가요).</p>{% endif %}
     </div>
-  </section>
-  {{ save_bar("/reports", "만들기") }}
+  {{ save_bar("/reports", ont.label("report") ~ " 만들기", after="이 기간의 기록을 모아 초안을 만들어요.") }}
 </form>
 {% endblock %}

@@ -182,11 +182,14 @@ def ask(
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     """질문 리서치 의뢰를 받는다 (명령줄 `research-ask` 와 같은 `start_question`: 같은 글 검사·남용 제한, 의뢰한 사람 이름으로 남는다)."""
+    topic = topic.strip() or next((q for q in map(str.strip, questions.splitlines()) if q), "")[:QUESTION_TOPIC_MAX]  # 주제를 비우면 첫 질문이 주제다 (입력 쉽게 2027-01-01)
     try:
         report = start_question(db, user.id, topic, questions, due, via=QUESTION_VIA_WEB,
                                 internal_domains=request.app.state.settings.research_internal_domains)
     except QuestionProblem as e:
-        return _ask_page(request, status_code=400, error=str(e), form={"topic": topic, "questions": questions, "due": due})
+        said = str(e)  # 고칠 칸을 가리킨다: 접힌 칸이면 화면이 그 줄을 펴서 보낸다
+        field = next((f for word, f in (("질문", "questions"), ("주제는", "topic"), ("기한", "due")) if said.startswith(word)), None)
+        return _ask_page(request, status_code=400, error=ui.FieldError(said, field) if field else said, form={"topic": topic, "questions": questions, "due": due})
     return once.done(notices.redirect(f"/research/runs/{report.run_id}", "question_started"))
 
 

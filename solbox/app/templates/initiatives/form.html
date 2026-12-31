@@ -1,35 +1,35 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token %}
+{% from "_macros.html" import later, known, page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token %}
 {% block title %}{{ ont.label("initiative") }} {{ "수정" if item else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("initiative") %}
 {{ page_header(label ~ " " ~ ("수정" if item else "만들기"), crumbs=ui.crumbs("initiative", item.title if item else none, ("/initiatives/" ~ item.id) if item else none, "수정" if item else "만들기"), sub=(item.title if item else ont.TYPES["initiative"].description)) }}
 {{ form_error(error) }}
-<form method="post" action="{{ "/initiatives/" ~ item.id if item else "/initiatives" }}" class="form-page">
+<form method="post" action="{{ "/initiatives/" ~ item.id if item else "/initiatives" }}" class="form-page ask">
   {% if item %}{{ rev_fields(item, conflict, "/initiatives/" ~ item.id) }}{% else %}{{ form_token() }}{% endif %}
-  <section class="card boxed">
-    <h2>기본 정보</h2>
-    <div class="fgrid">
-      {{ text_field(ont.prop("initiative", "title"), "title", form.title, required=true, error=error, wide=true) }}
-      {{ select_field(ont.prop("initiative", "kind"), "kind", ont.INITIATIVE_KINDS.items() | list, form.kind, error=error) }}
-      {{ select_field(ont.prop("initiative", "status"), "status", ont.INITIATIVE_STATUSES.items() | list, form.status, error=error) }}
-      {{ select_field(ont.prop("initiative", "owner"), "owner_user_id", [("", "없음")] + users, form.owner_user_id, error=error) }}
+  {% set owner_name = namespace(v="담당 없음") %}{% for uid, uname in users %}{% if uid | string == form.owner_user_id | string %}{% set owner_name.v = uname ~ (" (나)" if uid | string == user.id | string else "") %}{% endif %}{% endfor %}
+  <div class="fgrid">
+    {{ text_field(ont.prop("initiative", "title") if item else "무엇을 하나요?", "title", form.title, required=true, error=error, placeholder="예: 주차장 태양광 표준 제안서 만들기" if not item else none) }}
+    {% call known(ont.prop("initiative", "owner"), none if item else owner_name.v, "owner_user_id", error) %}{{ select_field(ont.prop("initiative", "owner"), "owner_user_id", [("", "없음")] + users, form.owner_user_id, error=error) }}{% endcall %}
+    {% call known(ont.prop("initiative", "status"), none if item else ont.INITIATIVE_STATUSES.get(form.status), "status", error) %}{{ select_field(ont.prop("initiative", "status"), "status", ont.INITIATIVE_STATUSES.items() | list, form.status, error=error) }}{% endcall %}
+  </div>
+  {% set rest %}<div class="fgrid">
       {{ text_field(ont.prop("initiative", "due"), "due", form.due, type="date", error=error) }}
-      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, wide=true, help="이 과제가 따르는 사업 방향 (선택). AI가 대화와 정렬 점검에서 이 방향을 먼저 봐요.") }}
+      {{ select_field(ont.prop("initiative", "kind"), "kind", ont.INITIATIVE_KINDS.items() | list, form.kind, error=error) }}
+      {{ select_field(ont.prop("initiative", "strategy"), "strategy_id", [("", "없음")] + strategies, form.strategy_id, error=error, help="AI가 대화와 정렬 점검에서 이 방향을 먼저 봐요.") }}
       {{ text_field(ont.prop("initiative", "description"), "description", form.description, rows=4) }}
       {{ text_field(ont.prop("initiative", "progress"), "progress", form.progress, rows=4, help="최근 진행을 위에서부터 적어요. 첫 줄이 업무 보고에 실려요.") }}
-      {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제 공간의 대화에서 AI가 지킬 것 (예: 보고는 숫자 먼저).") }}
-    </div>
-  </section>
-  <section class="card boxed">
-    <h2>연결</h2>
-    {{ check_picker("bm_ids", ont.prop("initiative", "bms"), bms, form.bm_ids) }}
-    {{ check_picker("solution_ids", ont.prop("initiative", "solutions"), solutions, form.solution_ids) }}
-    {{ check_picker("opportunity_ids", ont.prop("initiative", "opportunities"), opportunities, form.opportunity_ids) }}
-    {{ check_picker("customer_ids", ont.prop("initiative", "customers"), customers, form.customer_ids) }}
-    {{ check_picker("partner_ids", ont.prop("initiative", "partners"), partners, form.partner_ids) }}
-    {{ check_picker("project_ids", ont.prop("initiative", "projects"), projects, form.project_ids) }}
-  </section>
-  {{ save_bar("/initiatives/" ~ item.id if item else "/initiatives") }}
+      {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제의 대화에서 AI가 지킬 것 (예: 보고는 숫자 먼저).") }}
+      {{ check_picker("bm_ids", ont.prop("initiative", "bms"), bms, form.bm_ids) }}
+      {{ check_picker("solution_ids", ont.prop("initiative", "solutions"), solutions, form.solution_ids) }}
+      {{ check_picker("opportunity_ids", ont.prop("initiative", "opportunities"), opportunities, form.opportunity_ids) }}
+      {{ check_picker("customer_ids", ont.prop("initiative", "customers"), customers, form.customer_ids) }}
+      {{ check_picker("partner_ids", ont.prop("initiative", "partners"), partners, form.partner_ids) }}
+      {{ check_picker("project_ids", ont.prop("initiative", "projects"), projects, form.project_ids) }}
+    </div>{% endset %}
+  {% set linked = (form.bm_ids | length) + (form.solution_ids | length) + (form.opportunity_ids | length) + (form.customer_ids | length) + (form.partner_ids | length) + (form.project_ids | length) %}
+  {% set filled = ["기한 " ~ form.due if form.due else "", ont.label("strategy") if form.strategy_id else "", "설명" if form.description else "", "진행" if form.progress else "", "AI 지침" if form.instructions else "", "이어질 것 " ~ linked ~ "건" if linked else ""] | select | list %}
+  {{ later("기한 · 종류 · " ~ ont.label("strategy") ~ " · 설명 · 진행 · AI 지침 · 이어질 것", rest, filled, ("title", "owner_user_id", "status"), error, edit=item) }}
+  {{ save_bar("/initiatives/" ~ item.id if item else "/initiatives", "저장" if item else label ~ " 만들기", after=none if item else "만들면 업무 보고에 함께 실려요.") }}
 </form>
 {% endblock %}
