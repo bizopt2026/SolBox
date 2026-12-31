@@ -25,6 +25,7 @@ from app.routers._common import (
     activities_linked_to, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning, paginate,
     resync_activities, resync_objects, resync_related, row_info, search_by_name, sort_rows,
 )
+from app import matching
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/solutions")
@@ -61,6 +62,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
+        matches=None if candidates.is_candidate(solution) else matching.for_solution(db, user, solution),  # 리서치 자료는 솔루션으로 맞춰 보지 않는다
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
         changes=changes, can_undo_move=can_delete(user, solution) and candidates.can_undo_one(db, solution),
     )
