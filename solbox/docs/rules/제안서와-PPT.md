@@ -108,7 +108,7 @@
 - `proposals.outline_is_legacy`: 맨 위 `sections` 도 없고 본문 장의 `section`·`variant` 도 하나도 없는 구성안(마무리의 `dark` 는 정리가 늘 붙이므로 보지 않는다). 이런 구성안에서 `POST /proposals/{id}/deck` 은 처리기가 켜져 있으면 PPT 를 만들지 않고 `proposal_outline` 작업(추가 지시: 이전 구성안의 주제·흐름을 이어 새 양식으로)을 시작해 `notice=deck_restyle` 로 `#outline` 에 보낸다(대기열이 차 있으면 `busy`). 끝나면 사용자가 "PPT 만들기" 를 다시 누른다. 구성안을 새로 쓰므로 손으로 고친 내용은 남지 않아, 이런 구성안의 PPT 단추는 보내기 전에 되묻는다. 처리기가 꺼져 있으면 옛 모양으로 만든다. 시험 `tests/test_proposal_deck3.py` 끝.
 
 ## 7. PPT 만들기 (라우터와 `build_deck`)
-- 한 구성안에서 두 파일을 쓴다(`routers/proposals._write_deck_pair`): 고객용(`build_deck(audience="customer")`: 발표자 노트 없음, 출처 줄 없음, 내부 경로가 든 줄 제거 `_scrub_customer`)과 내부 검토용(`internal_deck_path`, `-internal` 파일: 노트에 `[출처]`(이름을 아는 출처는 이름)·확인 항목·`[확인함]`, 이름을 아는 출처는 슬라이드 아래 출처 줄에도). 고객용에서 뺀 줄 수는 `proposals.deck_removed`, 고객용 파일의 품질 검사 결과는 `proposals.deck_quality`(JSON 열, `migrate.py` 가 더함)에 적는다.
+- 한 구성안에서 두 파일을 쓴다(`routers/proposals._write_deck_pair`): 고객용(`build_deck(audience="customer")`: 발표자 노트 없음, 출처 줄은 통계·가격 장의 "자료:"만, 내부 경로가 든 줄 제거 `_scrub_customer`)과 내부 검토용(`internal_deck_path`, `-internal` 파일: 노트에 `[출처]`(이름을 아는 출처는 이름)·확인 항목·`[확인함]`, 이름을 아는 출처는 슬라이드 아래 출처 줄에도). 고객용에서 뺀 줄 수는 `proposals.deck_removed`, 고객용 파일의 품질 검사 결과는 `proposals.deck_quality`(JSON 열, `migrate.py` 가 더함)에 적는다.
 - 파일 이름 `deck-<날짜>-<시각>-<6자>.pptx`(`decks_dir/<번호>/`). 내려받기 `GET /proposals/{id}/deck?version=customer|internal`(기본 고객용, 이름 `<제목>_고객용.pptx`·`_내부검토용.pptx`). 고객용의 제목과 파일 이름은 `materials.customer_title`(확인하지 않은 리서치 자료의 숫자가 든 제목은 바꿔 넣는다).
 - 서버가 채우는 것: 마무리 장 연락처는 AI 가 아니라 만든 사용자(`users.contact`, `/account`)로 `proposals.contact_lines` 가 채운다(구성안에는 저장하지 않는다). 표지 고객 줄은 `<대상 이름> 귀중 · <프로젝트 이름>`(프로젝트가 있을 때), 제안 부서는 `deck_company` + 만든 사람의 팀.
 - **바꿔치기**: `build_deck` 은 `.part` 에 쓴 뒤 바꾸고, 라우터는 `.tmp` 이름으로 두 파일을 만든 뒤 최종 이름으로 바꾼다. 둘 다 `deck.replace_retry`(PermissionError 만 0.25초 간격 12번까지 다시: Windows 백신·인덱서가 방금 쓴 파일을 잠깐 잡는 경우)를 쓴다.
@@ -224,7 +224,11 @@
 ### 하지 못한 것
 - 실제 PowerPoint 렌더 확인(LibreOffice 렌더만 봤다; 그래프 글자의 투명 윤곽선이 PowerPoint 에서 어떻게 보이는지 포함).
 - 그래프·핵심 수치는 구성안에 수치가 있을 때만이다. "직전 장과 다른 판" 은 강제하지 않는다.
-- 출처 줄은 내부 검토용에만, 이름을 아는 출처만 쓴다(고객용에는 없다: 출처가 내부 기록 이름이다).
+- 내부 검토용의 출처 줄은 이름을 아는 출처만 쓴다.
+- **고객용 "자료:" 줄** (사용자 결정 2026-12-31 "통계·가격 장에만 넣어", `app/deck_sources.py`): 그래프나 핵심 수치를 그리는 장(통계)과 보이는 글에 금액이 있는 장(가격)의 쪽마다 아래에 12pt 한 줄. 그 밖의 장에는 없다.
+  - 고객에게 보여도 된다고 확인되는 이름만 쓴다: 박스에 등록했고 그 이름이 이 파일의 본문에 이미 보이는 솔루션, 모든 출처의 본문을 확인했고 이름이 조사 결과 그대로인 시장·기술·정책 동향.
+  - 다른 고객·파트너·사람·프로젝트·영업기회·활동 기록의 이름, 경로·파일 이름·주소·연락처, 사내용으로 보이는 말(검토, 원가, 초안 등), 본문에 없는 숫자가 들었거나 한 줄에 들어가지 않는 이름은 쓰지 않는다. 의심스러우면 보이지 않는 쪽이다.
+  - 쓰지 않은 출처가 있으면 이름 없이 개수만 품질 검사 `자료 줄` 이 알린다. 구성안 내보내기에는 넣지 않는다.
 
 ## 9. 품질 검사 (`app/deck_gates.py`)
 - `build_deck` 이 저장 직전에 `check_presentation(prs, kinds=…)` 을 부르고 결과를 `stats["quality"]` 로 돌려준다. **만들기를 막지 않는다**(검사가 예외를 내도 파일은 만든다). 항목은 `{"level": "error"|"warn", "gate", "slide", "text"}`, 같은 것은 한 번만·오류 먼저(`dedupe`), 60개까지(`MAX_FINDINGS`). 제안서 상자가 "품질 검사: 경고 N건"(펼치면 쪽 번호와 고칠 점) 또는 "경고 없음" 을 보인다.

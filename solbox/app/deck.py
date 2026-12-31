@@ -896,8 +896,16 @@ def _page_number(slide, number: int):
     p._p.remove(run)
 
 
-def _source_line(slide, data: dict, source_labels: dict[str, str] | None):
-    """출처 줄 (내부 검토용만): 근거로 읽은 기록의 이름. 이름을 모르는 경로는 슬라이드에 쓰지 않는다 (노트에는 그대로 있다)."""
+CUSTOMER_SOURCE = "자료: "
+
+
+def fits_source_line(name: str) -> bool:
+    """고객용 "자료:" 줄에 12pt 한 줄로 들어가는 이름인가."""
+    return _est_lines(f"{CUSTOMER_SOURCE}{name} 외 99건", STRIP_PT, SOURCE_W) <= 1
+
+
+def _source_line(slide, data: dict, source_labels: dict[str, str] | None, prefix: str = "Source: "):
+    """출처 줄: 근거로 읽은 기록의 이름. 이름을 모르는 경로는 슬라이드에 쓰지 않는다 (내부 검토용의 노트에는 그대로 있다). 고객용은 통계·가격 장에만, 보여도 되는 이름만 (`app/deck_sources.py`)."""
     labels = source_labels or {}
     names = []
     for s in _list(data, "sources"):
@@ -908,7 +916,7 @@ def _source_line(slide, data: dict, source_labels: dict[str, str] | None):
         return
     text, shown = "", 0
     for name in names:  # 한 줄에 들어가는 만큼만
-        candidate = f"{text}, {name}" if text else f"Source: {name}"
+        candidate = f"{text}, {name}" if text else f"{prefix}{name}"
         if shown and _est_lines(candidate + " 외 99건", STRIP_PT, SOURCE_W) > 1:
             break
         text, shown = candidate, shown + 1
@@ -3063,16 +3071,32 @@ def _chapter_title(outline: dict, audience: str) -> str:
     return title if len(title) <= 44 else title[:43].rstrip() + "…"
 
 
+def _customer_pages(slides: list[dict], labels: dict[str, str]) -> list[dict]:
+    """고객용 쪽: 통계·가격 쪽마다 "자료:" 줄에 쓸 출처를 단다 (한 장이 여러 쪽이 되면 숫자가 있는 쪽마다). 쓰지 않은 출처 수는 그 장의 첫 통계·가격 쪽에 적는다."""
+    from app import deck_sources
+
+    out = []
+    for s in slides:
+        pages, first = paginate(s), True
+        for page in pages:
+            if _list(s, "sources") and deck_sources.wants_line(page):
+                page = {**page, "_line_sources": [x for x in _list(s, "sources") if x in labels], "_hidden_sources": deck_sources.hidden_count(s, labels) if first else 0}
+                first = False
+            out.append(page)
+    return out
+
+
 def build_deck(
     outline: dict, out_path: Path, *, customer_name: str = "", today: date | None = None,
     source_labels: dict[str, str] | None = None, audience: str = "internal", contact: list[str] | None = None, stats: dict | None = None,
     background: Path | str | None = None, logo: Path | str | None = None, logo_small: Path | str | None = None, logo_white: Path | str | None = None,
-    company: str = "", team: str = "", customer_line: str = "", art_dir: Path | None = None,
+    company: str = "", team: str = "", customer_line: str = "", art_dir: Path | None = None, customer_sources: dict[str, str] | None = None,
 ) -> int:
     """구성안으로 .pptx 를 쓰고 만든 슬라이드 수를 돌려준다.
 
     `audience="customer"`(고객용)는 발표자 노트를 비워 두고 내부 경로가 든 줄도 뺀다. `"internal"`(내부 검토용)은 노트에 출처(`source_labels`:
     경로→이름이 있으면 이름)와 확인 항목을 적고, 이름을 아는 출처는 슬라이드 아래 출처 줄에도 적는다. `contact` 는 마무리 장 맨 아래에 붙는 연락처 줄(서버가 만든 사람 정보로 채운다).
+    `customer_sources`(경로→이름, `deck_sources.customer_labels`)를 주면 고객용의 통계·가격 장 아래에 "자료:" 줄을 적고, 쓰지 않은 출처가 있는 장은 품질 검사에 알린다.
     `stats` 를 주면 고객용에서 뺀 줄 수를 `stats["removed"]` 로, 품질 검사 결과를 `stats["quality"]`(목록. 검사를 못 했으면 None)로 돌려준다.
     `background` 는 모든 장 맨 아래에 까는 배경 그림 파일(설정 `deck_background`). 없거나 읽지 못하면 옅은 회색 바탕으로 만든다.
     파일은 임시 파일에 쓴 뒤 바꿔치기한다 (쓰다 멈춰도 반쪽 파일이 남지 않는다)."""
@@ -3095,7 +3119,7 @@ def build_deck(
                   *[s for s in slides if s.get("kind") != "cover" and not _is_summary(s)]]
     facts = next((cover_facts(s) for s in slides if s.get("kind") == "cover"), [])  # 핵심 요약 흐름의 숫자 띠 = 표지 세 마디
     slides = [{**s, "_facts": facts, "_points": summary_points(s, slides)} if s.get("variant") == "summary_flow" else s for s in slides]
-    pages = [page for s in slides for page in paginate(s)]
+    pages = [page for s in slides for page in paginate(s)] if audience == "internal" or customer_sources is None else _customer_pages(slides, customer_sources)
     if not pages:
         raise ValueError("구성안에 슬라이드가 없습니다.")
     cover_art = next((s.get("cover_art") for s in slides if s.get("kind") == "cover"), "") or ""
@@ -3133,6 +3157,8 @@ def build_deck(
             _body_logo(slide, body_logo)
             if audience == "internal":
                 _source_line(slide, data, source_labels)
+            elif data.get("_line_sources"):
+                _source_line(slide, {"sources": data["_line_sources"]}, customer_sources, CUSTOMER_SOURCE)
             _page_number(slide, number)
         if audience == "internal":
             _notes(slide, data, source_labels)
@@ -3145,6 +3171,7 @@ def build_deck(
                                                          art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides),
                                                          bands=[wants_band(p) for p in pages],
                                                          unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")},
+                                                         hidden_sources={i: p["_hidden_sources"] for i, p in enumerate(pages, start=1) if p.get("_hidden_sources")},
                                                          cut={i: p["_cut"] for i, p in enumerate(pages, start=1) if p.get("_cut")}, left_out=(outline or {}).get("_left_out"))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")

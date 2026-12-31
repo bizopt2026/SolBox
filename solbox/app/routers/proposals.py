@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, labels, materials, ontology, opportunities as opps, relations, ui, visibility
+from app import business_types as bts, candidates, deck_sources, labels, materials, ontology, opportunities as opps, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -576,7 +576,8 @@ def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settin
                   logo_small=getattr(settings, "deck_logo_small", None), logo_white=getattr(settings, "deck_logo_white", None),
                   company=getattr(settings, "deck_company", ""))
     stats: dict = {}
-    build_deck(materials.customer_deck(db, p), customer_path, audience="customer", stats=stats, **common)
+    outline = materials.customer_deck(db, p)
+    build_deck(outline, customer_path, audience="customer", stats=stats, customer_sources=deck_sources.customer_labels(db, p, outline), **common)
     build_deck(p.outline, internal_deck_path(customer_path), audience="internal", source_labels=SourceLookup(db).labels(paths), **common)
     return stats.get("removed", 0), stats.get("quality")
 
