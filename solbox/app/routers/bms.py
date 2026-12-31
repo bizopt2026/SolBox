@@ -44,7 +44,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
         request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error,
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
-        idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
+        idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, idea_materials=bm_plan.idea_materials, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
         **relations.page_related(db, bm, user), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
     )
 
@@ -208,11 +208,12 @@ def apply_idea(
     before = opps.dependents(db, bm)
     if error := bm_plan.apply_idea(db, bm, index, sig):
         return _detail_page(request, db, user, bm, error)
+    held = bm_plan.held_reasons(db, bm, index)
     db.commit()
     db.refresh(bm)
     mirror.sync(bm)
     resync_objects(db, mirror, [*before, *opps.dependents(db, bm)])
-    return notices.redirect(f"/bms/{bm.id}", "bm_idea_applied")
+    return notices.redirect(f"/bms/{bm.id}", f"bm_idea_held.{held}" if held else "bm_idea_applied")
 
 
 @router.post("/{bm_id}/stage")

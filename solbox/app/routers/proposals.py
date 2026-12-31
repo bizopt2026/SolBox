@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, labels, ontology, opportunities as opps, relations, ui, visibility
+from app import business_types as bts, candidates, labels, materials, ontology, opportunities as opps, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -131,7 +131,7 @@ def _id_list(raw) -> list[int]:
 def _new_page(request: Request, db: Session, form: dict, error: str | None = None, prefill_note: str | None = None):
     customers = search_by_name(db, Customer)
     projects = search_by_name(db, Project)
-    form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, **form}
+    form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, "material_ids": [], **form}
     form["group_customer_ids"] = _id_list(form["group_customer_ids"])
     all_opportunities = opps.opportunities_of_customer(db, None)
     all_bms = search_by_name(db, BM)
@@ -142,6 +142,7 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
         request, "proposals/new.html", status_code=400 if error else 200,
         form=form, error=error, customers=customers, projects=projects, opportunities=all_opportunities,
         bms=all_bms, extra_candidates=_extra_candidates(db), prefill_note=prefill_note, bt_defaults=bt_defaults,
+        mat_options=materials.options(db, form["material_ids"]),
     )
 
 
@@ -174,7 +175,7 @@ def list_proposals(
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", project_id: str = "", opportunity_id: str = "", solution_id: str = "",
+    request: Request, customer_id: str = "", project_id: str = "", opportunity_id: str = "", solution_id: str = "", material_id: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     """`?customer_id=`·`?project_id=`·`?opportunity_id=`·`?solution_id=` 는 다른 화면의 "+ 제안 만들기": 있는 기록일 때만 미리 채우고 틀린 값은 무시한다.
@@ -195,6 +196,7 @@ def new_form(
             note = f"'{focus.name}' 은 {ontology.STAGES[ontology.STAGE_HOLD]} 단계라 아래 \"직접 추가\" 칸에서 미리 골라 두었어요. 요청 메모에도 중심으로 적었어요."
         else:
             note = f"이 솔루션을 우선 검토하도록 요청 메모에 적었어요 ('{focus.name}' 중심으로 제안). 후보 순서가 바뀌지는 않고, AI가 방향을 만들 때 메모를 참고해요."
+    form["material_ids"] = [s.id for s in materials.by_ids(db, [_parse_id(material_id)])]  # 리서치 자료의 "+ 이 자료로 새 제안 만들기"
     oid = _parse_id(opportunity_id)
     opp = db.get(Opportunity, oid) if oid is not None else None
     if opp is not None and (not customer_id.strip() or customer_id.strip() == str(opp.customer_id)):
@@ -214,6 +216,7 @@ def create(
     customer_id: str = Form(""), project_id: str = Form(""), opportunity_id: str = Form(""), request_memo: str = Form(""),
     extra_solution_ids: list[str] = Form([]),
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
+    material_ids: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
     bt: bts.BTForm = Depends(bts.bt_form),
 ):
@@ -222,6 +225,7 @@ def create(
         "request_memo": request_memo.strip(), "extra_solution_ids": _solution_ids(db, extra_solution_ids),
         "target_kind": target_kind.strip(), "group_name": group_name.strip(), "group_customer_ids": [r.strip() for r in group_customer_ids if r.strip()], "bm_id": bm_id.strip(),
         "business_types": ontology.clean_business_types(bt.codes), "business_types_auto": bt.auto,
+        "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))],
     }
     if form["target_kind"] not in ontology.PROPOSAL_TARGETS:
         return _new_page(request, db, {**form, "target_kind": ontology.PROPOSAL_TARGET_DEFAULT}, TARGET_KIND_INVALID)
@@ -255,11 +259,13 @@ def create(
         request_memo=form["request_memo"], extra_solution_ids=form["extra_solution_ids"], business_types=",".join(types),
         created_by_id=user.id,
     )
+    db.add(proposal)
+    db.flush()
+    materials.attach(db, "proposal", proposal.id, form["material_ids"], user)  # 방향 만들기 작업이 읽기 전에 붙인다
     if gate.ai_is_off(request):  # 처리기가 꺼져 있으면 방향 만들기 작업을 넣지 않는다 (제안 건은 등록된다)
-        db.add(proposal)
         db.commit()
         return once.done(notices.redirect(f"/proposals/{proposal.id}", "created_ai_off"))
-    start_job(db, proposal, "proposal_directions", user)  # 제안 건과 작업을 한 번에 커밋한다
+    start_job(db, proposal, "proposal_directions", user, new=True)  # 제안 건과 작업을 한 번에 커밋한다
     return once.done(notices.redirect(f"/proposals/{proposal.id}", "created"))
 
 
@@ -282,12 +288,14 @@ def _create_group(request: Request, db: Session, form: dict, user: User, once: O
         request_memo=form["request_memo"], extra_solution_ids=form["extra_solution_ids"], business_types=",".join(types), created_by_id=user.id,
     )
     proposal.group_customers = customers
+    db.add(proposal)
+    db.flush()
+    materials.attach(db, "proposal", proposal.id, form["material_ids"], user)
     if gate.ai_is_off(request):
-        db.add(proposal)
         db.commit()
         notice = "created_ai_off"
     else:
-        start_job(db, proposal, "proposal_directions", user)
+        start_job(db, proposal, "proposal_directions", user, new=True)
         notice = "created"
     resync_objects(db, mirror, [*customers, bm])  # 붙은 고객·신규 사업의 지식 사본 "연결" 에 이 제안 건(그룹 이름)이 적히도록
     return once.done(notices.redirect(f"/proposals/{proposal.id}", notice))
@@ -568,7 +576,7 @@ def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settin
                   logo_small=getattr(settings, "deck_logo_small", None), logo_white=getattr(settings, "deck_logo_white", None),
                   company=getattr(settings, "deck_company", ""))
     stats: dict = {}
-    build_deck(p.outline, customer_path, audience="customer", stats=stats, **common)
+    build_deck(materials.customer_outline(p.outline), customer_path, audience="customer", stats=stats, **common)
     build_deck(p.outline, internal_deck_path(customer_path), audience="internal", source_labels=SourceLookup(db).labels(paths), **common)
     return stats.get("removed", 0), stats.get("quality")
 
@@ -652,6 +660,7 @@ def update_target(
     proposal_id: int, request: Request,
     request_memo: str = Form(""), extra_solution_ids: list[str] = Form([]), opportunity_id: str = Form(""),
     group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""), feasibility_done_on: str = Form(""),
+    material_ids: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), fields: frozenset = Depends(submitted_fields),
     rev: Rev = Depends(rev_form), mirror: KnowledgeMirror = Depends(get_mirror), bt: bts.BTForm = Depends(bts.bt_form),
 ):
@@ -668,7 +677,7 @@ def update_target(
     if conflict := guards.check_rev(proposal, rev, values=typed, stored=stored):  # 대상 폼: 쓴 내용을 그대로 두고 다시 보여 준다
         return _detail_page(request, db, proposal, user, status_code=409, target_conflict=conflict,
                             target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
-                                         "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(),
+                                         "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "material_ids": _id_list(material_ids),
                                          "business_types": shown_types})
     if len(request_memo.strip()) > MAX_MEMO:
         raise HTTPException(status_code=400, detail=TOO_LONG_MEMO)
@@ -679,12 +688,12 @@ def update_target(
         except ValueError:
             return _detail_page(request, db, proposal, user, status_code=400, target_error=BAD_FEASIBILITY_DATE,
                                 target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
-                                             "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(),
+                                             "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "material_ids": _id_list(material_ids),
                                              "business_types": shown_types, "feasibility_done_on": feasibility_done_on})
     if bt.present and (bt_problem := bts.codes_problem(bt.codes)):
         return _detail_page(request, db, proposal, user, status_code=400, target_error=bt_problem,
                             target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
-                                         "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "business_types": shown_types})
+                                         "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "material_ids": _id_list(material_ids), "business_types": shown_types})
     if group:
         # 다수 고객 제안: 그룹 이름(필수)·붙인 고객·신규 사업. 영업기회는 칸이 와도 무시한다 (이 제안은 한 고객의 영업기회에 묶이지 않는다)
         name, problem = _group_name_problem(group_name)
@@ -695,7 +704,7 @@ def update_target(
             db.rollback()
             return _detail_page(request, db, proposal, user, status_code=400, target_error=problem,
                                 target_form={"request_memo": request_memo, "opportunity_id": "", "extra_solution_ids": _solution_ids(db, extra_solution_ids),
-                                             "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(),
+                                             "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "material_ids": _id_list(material_ids),
                                              "business_types": shown_types})
         proposal.group_name = name
         proposal.group_customers = customers
@@ -724,6 +733,8 @@ def update_target(
         proposal.business_types = ",".join(ontology.clean_business_types(bt.codes))
     if feasibility:
         proposal.feasibility_done_on = done_on
+    if "materials_shown" in fields:  # 고르는 칸이 온 폼만 (없으면 붙인 자료를 그대로 둔다)
+        materials.set_attached(db, "proposal", proposal.id, _id_list(material_ids), user)
     db.commit()
     if group:
         resync_objects(db, mirror, [*before, *proposal.group_customers, proposal.bm])

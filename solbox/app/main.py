@@ -581,6 +581,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.state.templates.env.globals["code_changed_on_disk"] = code_changed_on_disk
     from app.markdown_lite import render_markdown
+    from app.sources import SourceLookup
     from app.proposals import check_items, check_summary_text, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_check_summary, target_name, unresolved_check_count
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
@@ -650,6 +651,12 @@ def create_app(settings: Settings) -> FastAPI:
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
     app.state.templates.env.globals["is_candidate"] = candidate_rules.is_candidate  # 리서치 자료인가 (app/candidates.py)
+    app.state.templates.env.globals["material_options"] = lambda obj, selected=(): materials.options(object_session(obj), selected)  # 고르는 칸의 리서치 자료 (app/materials.py)
+    app.state.templates.env.globals["material_ids_of"] = lambda code, obj: materials.attached_ids(object_session(obj), code, obj.id)
+    app.state.templates.env.globals["material_rows"] = lambda code, obj: materials.view(object_session(obj), code, obj.id)
+    app.state.templates.env.globals["material_matches"] = lambda code, obj, have=(): materials.matches(object_session(obj), code, obj, have)
+    app.state.templates.env.globals["material_infos"] = lambda obj, ids: materials.infos(object_session(obj), ids)
+    app.state.templates.env.globals["withheld_slides"] = materials.withheld
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))
@@ -665,6 +672,16 @@ def create_app(settings: Settings) -> FastAPI:
         return render_markdown(text, ctx.get("src"))
 
     app.state.templates.env.filters["md"] = md_filter
+
+    @pass_context
+    def material_md(ctx, text):
+        """AI 대화의 답: 리서치 자료를 인용한 답이면 사본 경로를 출처 칩으로 (그 밖의 답은 `md` 그대로)."""
+        target = (ctx.get("cw") or {}).get("target")
+        if not materials.cited_ids(text) or target is None or (session := object_session(target)) is None:
+            return render_markdown(text)
+        return render_markdown(text, SourceLookup(session, ui=True))
+
+    app.state.templates.env.filters["material_md"] = material_md
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,

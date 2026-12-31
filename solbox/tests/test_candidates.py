@@ -114,7 +114,7 @@ def test_pages_of_a_candidate_live_under_research(user_client, db, settings):
     r = user_client.get(f"/solutions/{s.id}?x=1", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/research/candidates/{s.id}?x=1"
     page = user_client.get(f"/research/candidates/{s.id}").text
-    assert "리서치 자료 상세" in page and LABEL in page and "발굴 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page
+    assert "리서치 자료 상세" in page and LABEL in page and "발굴 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page.replace("이 자료로 새 제안 만들기", "")  # 솔루션으로 제안을 만드는 단추는 없고, 근거로 쓰는 단추만 있다
     form = user_client.get(f"/solutions/{s.id}/edit").text
     assert 'name="stage"' not in form and "리서치" in form
     assert user_client.post(f"/solutions/{s.id}/stage", data={"stage": "boxed"}).status_code == 400
@@ -329,10 +329,11 @@ def test_new_links_to_candidates_are_refused(admin_client, db, settings):
     d = DeptOpportunity(code="GA-2", name="본부건", status_bucket="open", active=True)
     db.add(d)
     db.commit()
-    assert "잇지 않을 것" not in admin_client.get(f"/dept-opportunities/{d.id}").text
+    assert not re.search(r"<option[^>]*>[^<]*잇지 않을 것", admin_client.get(f"/dept-opportunities/{d.id}").text)  # 업셀링 후보 솔루션으로는 못 고른다 (근거 자료 고르기에는 있다)
     assert admin_client.post(f"/dept-opportunities/{d.id}/candidates", data={"solution_id": s.id}).status_code == 400
     assert "잇지 않을 것" not in admin_client.get(f"/activities/new?solution_id={s.id}").text
-    assert "잇지 않을 것" not in admin_client.get(f"/proposals/new?solution_id={s.id}").text
+    page = admin_client.get(f"/proposals/new?solution_id={s.id}").text
+    assert f'name="solution_ids" value="{s.id}"' not in page and f'name="material_ids" value="{s.id}"' in page  # 솔루션이 아니라 참고할 자료로만 고른다
     ini = Initiative(title="과제")
     t = AIThread(target_type="solution", target_id=s.id, title="대화")
     db.add_all([ini, t])

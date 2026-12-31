@@ -98,9 +98,10 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였어요."),
     "dept_candidate_removed": ("ok", "업셀링 후보에서 뺐어요. 다시 붙일 수 있어요."),
     "dept_customer_linked": ("ok", "고객과 이었어요."),
-    "dept_ai_started": ("ok", "AI 추천을 시작했어요. 보통 1분 안에 끝나고, 결과는 건마다 'AI 추천' 구역에 초안으로 보여요."),
+    "dept_ai_started": ("ok", "AI 추천을 시작했어요. 보통 1분 안에 끝나고, 결과는 건마다 'AI 업셀링 포인트' 구역에 초안으로 보여요."),
     "dept_ai_none": ("warn", "AI 추천을 받을 건이 없어요 (영업중·미검토·후보 없음·AI 초안 없음인 건이 대상이에요)."),
     "dept_suggestion_applied": ("ok", "AI 추천을 업셀링 후보로 저장했어요."),
+    "dept_point_applied": ("ok", "근거 자료를 이 건에 붙였어요. 권할 말도 함께 남겼어요."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
     "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
@@ -299,6 +300,13 @@ def _bulk_notice(value: str) -> Notice | None:
     return Notice("warn" if skipped else "ok", text)
 
 
+def _idea_held_notice(value: str) -> Notice | None:
+    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
+    if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 2 and int(value)):
+        return None
+    return Notice("warn", f"AI 초안을 이 사업 모델에 썼어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
+
+
 def _memo_batch_notice(value: str) -> Notice | None:
     """`<만든 수>` → "메모 3건을 활동 기록으로 남겼어요." (메모함 여러 건 기록, 클릭 줄이기 2026-12-21)"""
     if not (value.isascii() and value.isdecimal()) or len(value) > 4:
@@ -311,6 +319,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,
     "ai_bulk": _bulk_notice,
+    "bm_idea_held": _idea_held_notice,
     "memo_batch": _memo_batch_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),

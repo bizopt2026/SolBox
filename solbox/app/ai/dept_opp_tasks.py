@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import candidates, dept_opps, ontology
+from app import candidates, dept_opps, materials, ontology
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
@@ -39,21 +39,24 @@ def _upsell(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) 
     if not rows:
         return "superseded"
     sols = dept_opps.solution_material(db)
-    if not sols:
-        raise ClaudeError("bad_output", dept_opps.NO_SOLUTIONS)
+    found = dept_opps.point_materials(db, rows)  # 리서치 자료 몇 건: 솔루션이 없어도 자료만으로 포인트가 된다 (사용자 결정 2026-12-31)
+    if not sols and not found:
+        raise ClaudeError("bad_output", dept_opps.NO_SOLUTIONS_OR_MATERIALS)
     prompt = load_prompt(
         "dept_opp_upsell", opportunities=dept_opps.fence(dept_opps.opportunity_text(rows)),
-        solutions=dept_opps.fence(dept_opps.material_text(sols)), max_per=str(dept_opps.SUGGEST_MAX),
+        solutions=dept_opps.fence(dept_opps.material_text(sols) or "(없음)"), max_per=str(dept_opps.SUGGEST_MAX),
+        research_materials=materials.prompt_block(found, numbered=True),
     )
-    sent_solutions = {s.id for s in sols}
+    sent_solutions, sent_materials = {s.id for s in sols}, {m.id for m in found}
     out = run_json(db, runner, prompt, UpsellOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
     rows = _mine(db, ids, job_id)  # 실행 중 바뀐 것을 다시 읽는다
     if not rows:
         return "superseded"
-    cleaned = dept_opps.clean_suggestions(db, out.items, opp_ids={d.id for d in rows}, solution_ids=sent_solutions)
+    cleaned = dept_opps.clean_suggestions(db, out.items, opp_ids={d.id for d in rows}, solution_ids=sent_solutions, material_ids=sent_materials)
     now = datetime.now()
     for d in rows:
         dept_opps.set_suggestions(d, cleaned.get(d.id, []), now)
+        dept_opps.record_points(db, d)
         d.ai_job_id = None
     db.commit()
     return "ok"

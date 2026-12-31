@@ -15,7 +15,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import aliases, candidates, guards, money, ontology
+from . import aliases, candidates, guards, materials, money, ontology
 from .ai.tasks import normalize_name
 from .models import AIJob, Customer, DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, ResearchTopic, Solution, activity_dept_opportunities
 from .search import like_pattern
@@ -440,6 +440,19 @@ BATCH_MAX = 30  # 목록 "미검토 건 AI 추천" 한 번의 상한
 SUGGEST_MAX = 3  # 건마다 추천 수 상한
 UPSELL_KIND = "dept_opp_upsell"
 NO_SOLUTIONS = "추천할 솔루션이 없어요 (보류가 아닌 솔루션이 하나도 없어요)."
+NO_SOLUTIONS_OR_MATERIALS = "추천할 재료가 없어요 (보류가 아닌 솔루션도, 이 건에 맞는 리서치 자료도 없어요)."
+POINT_MATERIALS = 4  # 한 건을 볼 때 함께 주는 리서치 자료 수
+POINT_MATERIALS_BATCH = 20  # 여러 건을 한꺼번에 볼 때 자료 수 상한 (건마다 두 건씩 고른다)
+CITED_PLACE = "AI 업셀링 포인트"  # 쓰인 곳에 적는 자리
+
+
+def point_materials(db: Session, rows: list[DeptOpportunity]) -> list[materials.Info]:
+    """업셀링 포인트의 근거로 줄 리서치 자료 (중복 없이): 건마다 사람이 붙인 것과 맞는 것."""
+    picker, each, out = materials.Picker(db), POINT_MATERIALS if len(rows) == 1 else 2, {}
+    for d in rows:
+        for m in materials.for_ai(db, "dept_opportunity", d.id, materials.text_of("dept_opportunity", d), each, picker=picker):
+            out.setdefault(m.id, m)
+    return list(out.values())[:max(POINT_MATERIALS_BATCH, each)]
 
 
 def solution_material(db: Session) -> list[Solution]:
@@ -486,8 +499,19 @@ def _as_id(v) -> int | None:
     return None
 
 
-def clean_suggestions(db: Session, raw: list, *, opp_ids: set[int], solution_ids: set[int]) -> dict[int, list[dict]]:
-    """AI 결과를 다듬는다: 보낸 영업기회·보낸 솔루션(지금도 보류가 아닌 것) 번호만, 이미 후보인 솔루션·중복은 빼고, 건마다 최대 3개.
+def _material_ids(raw, sent: set[int]) -> list[int]:
+    return list(dict.fromkeys(i for v in (raw if isinstance(raw, list) else []) if (i := _as_id(v)) in sent))[:3]
+
+
+def lead_material(item: dict) -> int | None:
+    """솔루션 없이 자료만으로 낸 포인트를 가리키는 자료 번호 (첫 근거 자료). 솔루션이 있는 포인트면 None."""
+    ids = item.get("material_ids")
+    return ids[0] if item.get("solution_id") is None and isinstance(ids, list) and ids and isinstance(ids[0], int) else None
+
+
+def clean_suggestions(db: Session, raw: list, *, opp_ids: set[int], solution_ids: set[int], material_ids: set[int] = frozenset()) -> dict[int, list[dict]]:
+    """근거 자료는 보낸 번호만 `material_ids` 에 남긴다. 솔루션 번호가 비어 있어도 근거 자료가 있으면 "아직 맞는 솔루션 없음" 포인트로 받는다 (2026-12-31).
+    AI 결과를 다듬는다: 보낸 영업기회·보낸 솔루션(지금도 보류가 아닌 것) 번호만, 이미 후보인 솔루션·중복은 빼고, 건마다 최대 3개.
     확신을 모르면 `low`. 보낸 건은 모두 키가 있다 (맞는 것이 없으면 빈 목록)."""
     ok = set(db.scalars(select(Solution.id).where(Solution.id.in_(solution_ids), Solution.stage != ontology.STAGE_HOLD))) if solution_ids else set()
     taken: set[tuple[int, int]] = set()
@@ -507,12 +531,17 @@ def clean_suggestions(db: Session, raw: list, *, opp_ids: set[int], solution_ids
                 break
             if not isinstance(sug, dict):
                 continue
-            sid = _as_id(sug.get("solution_id"))
-            if sid not in ok or (oid, sid) in taken or any(x["solution_id"] == sid for x in items):
+            sid, cited = _as_id(sug.get("solution_id")), _material_ids(sug.get("material_ids"), material_ids)
+            reason = _line(str(sug.get("reason") or ""), 300)
+            if sug.get("solution_id") in (None, "", 0):  # 자료만으로 낸 포인트
+                sid = None
+                if not cited or not reason or any(lead_material(x) == cited[0] for x in items):
+                    continue
+            elif sid not in ok or (oid, sid) in taken or any(x["solution_id"] == sid for x in items):
                 continue
             conf = sug.get("confidence")
-            items.append({"solution_id": sid, "reason": _line(str(sug.get("reason") or ""), 300),
-                          "confidence": conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low"})
+            items.append({"solution_id": sid, "reason": reason, "confidence": conf if isinstance(conf, str) and conf in ontology.CONFIDENCE else "low",
+                          **({"material_ids": cited} if cited else {})})
     return out
 
 
@@ -532,10 +561,47 @@ def discard_suggestion(opp: DeptOpportunity, solution_id: int) -> bool:
     return True
 
 
+def discard_point(opp: DeptOpportunity, material_id: int) -> bool:
+    """초안에서 자료만으로 낸 포인트를 뺀다 (새 list 대입). 없으면 False."""
+    items = list(opp.ai_suggestions or [])
+    rest = [x for x in items if not (isinstance(x, dict) and lead_material(x) == material_id)]
+    if len(rest) == len(items):
+        return False
+    opp.ai_suggestions = rest
+    return True
+
+
+def apply_point(db: Session, opp: DeptOpportunity, material_id: int, user) -> str:
+    """자료만으로 낸 포인트를 반영한다: 근거 자료를 이 건에 붙이고 권할 말을 이유로 적는다 (커밋은 부른 쪽). 자료가 지워졌거나 보관했으면 `gone`."""
+    item = next((x for x in (opp.ai_suggestions or []) if isinstance(x, dict) and lead_material(x) == material_id), None)
+    if item is None:
+        return GONE
+    discard_point(opp, material_id)
+    if material_id not in {m.id for m in materials.active(db)}:
+        return GONE
+    attach_evidence(db, opp, item, user)
+    guards.touch(opp)
+    return APPLIED
+
+
+def attach_evidence(db: Session, opp: DeptOpportunity, item: dict, user) -> None:
+    """반영한 포인트의 근거 자료를 이 건에 붙인다 (쓰인 곳에 남는다). 권할 말은 첫 자료의 이유로 적는다."""
+    ids = [m.id for m in materials.by_ids(db, item.get("material_ids") or []) if m.candidate_shelved_at is None]
+    if ids:
+        materials.attach(db, "dept_opportunity", opp.id, ids[1:], user)
+        materials.attach(db, "dept_opportunity", opp.id, ids[:1], user, note=item.get("reason") or "")
+
+
+def record_points(db: Session, opp: DeptOpportunity) -> None:
+    """지금 초안이 근거로 든 자료를 쓰인 곳에 "AI가 근거로 인용"으로 남긴다 (초안이 바뀌면 다시 센다). 커밋은 부르는 쪽."""
+    ids = {i for x in opp.ai_suggestions or [] if isinstance(x, dict) for i in x.get("material_ids") or [] if isinstance(i, int)}
+    materials.record_citations(db, "dept_opportunity", opp.id, {i: [CITED_PLACE] for i in ids})
+
+
 APPLIED, EXISTS, GONE = "applied", "exists", "gone"  # apply_suggestion 의 결과
 
 
-def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> str:
+def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int, user=None) -> str:
     """초안 항목을 업셀링 후보로 저장한다(`source="ai"`, 커밋은 부른 쪽). 어떤 경우든 항목은 초안에서 지운다.
     `applied`: 후보가 생겼다. `exists`: 이미 그 솔루션이 후보라 그대로 둔다. `gone`: 항목이 없거나 솔루션이 지워졌거나 보류가 되었다."""
     item = next((x for x in (opp.ai_suggestions or []) if x.get("solution_id") == solution_id), None)
@@ -545,31 +611,43 @@ def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> str
     sol = candidates.get_solution(db, solution_id)
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return GONE
-    return APPLIED if add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai") else EXISTS
+    attach_evidence(db, opp, item, user)
+    reason = materials.marked(item.get("reason") or "", materials.describe(db, materials.by_ids(db, item.get("material_ids") or [])).values())  # 근거를 확인하지 않은 말은 표시째 옮긴다
+    return APPLIED if add_candidate(db, opp, solution_id, reason, source="ai") else EXISTS
 
 
 def live_draft_exists():
-    """초안에 지금도 쓸 수 있는(지워지거나 보류가 되지 않은) 솔루션 항목이 하나라도 있다 (`shown_suggestions` 와 같은 규칙, SQL 쪽)."""
+    """초안에 지금도 쓸 수 있는 포인트가 하나라도 있다 (`shown_suggestions` 와 같은 규칙, SQL 쪽): 지워지거나 보류가 되지 않은 솔루션, 또는 솔루션 없이 쓸 수 있는 근거 자료."""
     je = func.json_each(DeptOpportunity.ai_suggestions).table_valued("value")
-    return exists().select_from(je).where(
-        Solution.id == func.json_extract(je.c.value, "$.solution_id"), Solution.stage != ontology.STAGE_HOLD)
+    t = Solution.__table__.alias("draft_target")  # 표로 읽는다: ORM 읽기 거르기(candidates)는 자료를 빼므로 조건을 여기에 다 적는다
+    sid, lead = func.json_extract(je.c.value, "$.solution_id"), func.json_extract(je.c.value, "$.material_ids[0]")
+    return exists().select_from(je).where(or_(
+        exists().where(t.c.id == sid, t.c.stage != ontology.STAGE_HOLD, t.c.candidate_since.is_(None)),
+        and_(sid.is_(None), exists().where(t.c.id == lead, t.c.candidate_since.is_not(None), t.c.candidate_shelved_at.is_(None)))))
 
 
 def usable_solution_ids(db: Session) -> set[int]:
-    """초안 항목으로 보일 수 있는 솔루션 번호 (보류가 아닌 것)."""
-    return set(db.scalars(select(Solution.id).where(Solution.stage != ontology.STAGE_HOLD)))
+    """초안 항목으로 보일 수 있는 솔루션 번호 (보류가 아닌 것). 자료만으로 낸 포인트의 자료 번호는 음수로 함께 준다 (`live_draft_count` 가 읽는다)."""
+    return set(db.scalars(select(Solution.id).where(Solution.stage != ontology.STAGE_HOLD))) | {-m.id for m in materials.active(db)}
 
 
 def live_draft_count(opp: DeptOpportunity, usable: set[int]) -> int:
-    return sum(1 for x in (opp.ai_suggestions or []) if isinstance(x, dict) and x.get("solution_id") in usable)
+    return sum(1 for x in (opp.ai_suggestions or []) if isinstance(x, dict) and (x["solution_id"] if x.get("solution_id") is not None else -(lead_material(x) or 0)) in usable)
 
 
 def shown_suggestions(db: Session, opp: DeptOpportunity) -> list[dict]:
-    """화면에 보일 초안: 솔루션이 지워졌거나 보류가 된 항목은 뺀다. 항목마다 `solution` 을 붙인다."""
+    """화면에 보일 초안: 솔루션이 지워졌거나 보류가 된 항목, 근거 자료가 지워지거나 보관된 자료 포인트는 뺀다.
+    항목마다 `solution`(자료만으로 낸 포인트는 None), `materials`(근거 자료 `materials.Info`), `lead`(자료 포인트의 번호)를 붙인다."""
     items = [x for x in (opp.ai_suggestions or []) if isinstance(x, dict)]
     ids = {x.get("solution_id") for x in items}
     sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(ids), Solution.stage != ontology.STAGE_HOLD))} if ids else {}
-    return [{**x, "solution": sols[x["solution_id"]]} for x in items if x.get("solution_id") in sols]
+    infos = materials.describe(db, [m for m in materials.by_ids(db, [i for x in items for i in x.get("material_ids") or []]) if m.candidate_shelved_at is None])
+    out = []
+    for x in items:
+        lead = lead_material(x)
+        if x.get("solution_id") in sols or lead in infos:
+            out.append({**x, "solution": sols.get(x.get("solution_id")), "materials": [infos[i] for i in x.get("material_ids") or [] if i in infos], "lead": lead})
+    return out
 
 
 def _active_job_ids():
