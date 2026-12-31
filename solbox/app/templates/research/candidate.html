@@ -6,9 +6,6 @@
 {# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다 #}
 {{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge(),
                primary=("AI 대화", "/ai/solution/" ~ solution.id)) }}
-{% if flash and request.query_params.get("prev") == "solution" %}
-<form method="post" action="/research/candidates/{{ solution.id }}/undo" class="row"><button type="submit" class="small">옮긴 것 되돌리기</button></form>
-{% endif %}
 <div class="dgrid">
   <div class="dmain">
     {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
@@ -25,6 +22,7 @@
     {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}
     {% include "_workspace_changes.html" %}
     {{ meta_card(meta, origin) }}
+    {% if can_undo_move %}<form method="post" action="/research/candidates/{{ solution.id }}/undo" class="to-candidate" data-confirm="이 자료를 솔루션으로 되돌릴까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">솔루션으로 되돌리기</button></form>{% endif %}{# 손으로 옮긴 옛 등록만. 언제 다시 열어도 보인다 #}
   </aside>
 </div>
 {% endblock %}

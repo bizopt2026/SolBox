@@ -253,6 +253,11 @@ def undo_one(db: Session, solution_id: int, user_id: int | None) -> bool:
     return True
 
 
+def can_undo_one(db: Session, solution: Solution) -> bool:
+    """이 리서치 자료에 "솔루션으로 되돌리기"를 보일 수 있나: 유래가 빈 옛 등록을 손으로 옮긴 것 (누가 누를 수 있는지는 라우터·화면이 `can_delete` 로 본다)."""
+    return solution.origin_type is None and is_candidate(solution) and solution.id in ((move_state(db) or {}).get("moved") or [])
+
+
 def suspects(db: Session) -> list[Solution]:
     """유래가 비어 있지만 설명 끝에 "리서치(날짜)에서 등록" 줄이 남아 있는 솔루션 (유래 칸이 생기기 전의 등록)."""
     return [s for s in db.scalars(select(Solution).where(Solution.origin_type.is_(None), Solution.description.like("%에서 등록%")).order_by(Solution.name, Solution.id))

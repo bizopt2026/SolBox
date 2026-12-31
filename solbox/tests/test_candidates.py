@@ -11,7 +11,7 @@ from app import candidates, dept_opp_stats, dept_opps, goals, ontology, relation
 from app.knowledge import KnowledgeMirror
 from app.models import (
     BM, Activity, AIMessage, AIThread, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, Initiative, Opportunity, Partner, Proposal,
-    ResearchReport, Solution, SolutionChange, SolutionField, SolutionFile,
+    ResearchReport, Solution, SolutionChange, SolutionField, SolutionFile, User,
 )
 from app.proposals import candidate_solutions, keywords_by_customer
 from tests.test_research_pages import finished_run
@@ -413,14 +413,18 @@ def test_leftover_sweep_never_touches_files_of_candidates(app, db, settings):
 
 # ---- 손으로 옮기기 ----
 
+def me(db, username="kim"):
+    return db.scalars(select(User).where(User.username == username)).one().id
+
+
 def test_old_registrations_are_suggested_and_moved_by_hand(user_client, db):
-    old = make(db, "옛 등록", origin=None, description="내용\n\n리서치(2026-11-19)에서 등록", stage="tapping")
-    make(db, "그냥 옛것", origin=None, description="리서치(2026-11-19)에서 등록 했다고 들음")
+    old = make(db, "옛 등록", origin=None, description="내용\n\n리서치(2026-11-19)에서 등록", stage="tapping", created_by_id=me(db))
+    make(db, "그냥 옛것", origin=None, description="리서치(2026-11-19)에서 등록 했다고 들음", created_by_id=me(db))
     page = user_client.get("/research/candidates").text
-    assert "옛 등록" in page and "그냥 옛것" not in page
+    assert "옛 등록" in page and "그냥 옛것" not in page and f'action="/research/candidates/{old.id}/move"' in page
     assert "리서치 자료로 옮기기" in user_client.get(f"/solutions/{old.id}").text
-    r = user_client.post(f"/research/candidates/{old.id}/move")
-    assert r.status_code == 200 and "되돌리기" in r.text
+    assert user_client.post(f"/research/candidates/{old.id}/move").status_code == 200
+    assert "솔루션으로 되돌리기" in user_client.get(f"/research/candidates/{old.id}").text  # 나중에 다시 열어도 보인다
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{old.id}/move", follow_redirects=False).headers["location"]
     db.expire_all()
     assert candidates.is_candidate(db.get(Solution, old.id)) and candidates.undoable(db) == [old.id]
@@ -430,11 +434,30 @@ def test_old_registrations_are_suggested_and_moved_by_hand(user_client, db):
     assert back.candidate_since is None and back.stage == "tapping" and candidates.undoable(db) == []
 
 
+def test_only_the_creator_or_an_admin_moves_one(user_client, admin_client, db):
+    """한 건 옮기기·되돌리기는 만든 사람과 관리자만 (보안팀 의견, 2026-12-31). 만든 사람을 모르는 것은 관리자만."""
+    others = [make(db, "남의 것", origin=None, description="리서치(2026-11-19)에서 등록", created_by_id=me(db, "admin")),
+              make(db, "주인 모름", origin=None, description="리서치(2026-11-19)에서 등록")]
+    page = user_client.get("/research/candidates").text
+    for s in others:
+        assert s.name in page and f"/research/candidates/{s.id}/move" not in page
+        assert "리서치 자료로 옮기기" not in user_client.get(f"/solutions/{s.id}").text
+        assert user_client.post(f"/research/candidates/{s.id}/move").status_code == 403
+        assert admin_client.post(f"/research/candidates/{s.id}/move").status_code == 200
+        assert "솔루션으로 되돌리기" not in user_client.get(f"/research/candidates/{s.id}").text
+        assert user_client.post(f"/research/candidates/{s.id}/undo").status_code == 403
+        assert "솔루션으로 되돌리기" in admin_client.get(f"/research/candidates/{s.id}").text
+        assert admin_client.post(f"/research/candidates/{s.id}/undo").status_code == 200
+    db.expire_all()
+    assert names(db) == {"남의 것", "주인 모름"}
+
+
 def test_hand_move_refuses_records_that_did_not_come_from_research(user_client, db):
-    s = make(db, "직접 입력", origin="manual")
+    s = make(db, "직접 입력", origin="manual", created_by_id=me(db))
     assert "리서치 자료로 옮기기" not in user_client.get(f"/solutions/{s.id}").text
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{s.id}/move", follow_redirects=False).headers["location"]
-    fresh = make(db, "새로 등록한 리서치 자료", candidate_since=datetime.now())  # 조사에서 바로 등록한 것은 솔루션으로 가는 길이 없다
+    fresh = make(db, "새로 등록한 리서치 자료", candidate_since=datetime.now(), created_by_id=me(db))  # 조사에서 바로 등록한 것은 솔루션으로 가는 길이 없다
+    assert "솔루션으로 되돌리기" not in user_client.get(f"/research/candidates/{fresh.id}").text
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{fresh.id}/undo", follow_redirects=False).headers["location"]
     db.expire_all()
     assert names(db) == {"직접 입력"}

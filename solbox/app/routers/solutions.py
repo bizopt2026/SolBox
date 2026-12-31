@@ -59,7 +59,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
-        changes=changes,
+        changes=changes, can_undo_move=can_delete(user, solution) and candidates.can_undo_one(db, solution),
     )
 
 
