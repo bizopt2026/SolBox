@@ -274,7 +274,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
             first, see = left[0], None
             if first.code == "amount":  # 계약이 여럿이면 그 목록이 있는 마무리 카드로
                 see = Action("계약 보기", f"/contracts/{first.records[0].id}") if len(first.records) == 1 else Action("계약 모두 보기", f"{url}#win")
-            return step("won_left", first.say, first.label, first.action, see, when=f"{'수주를 축하해요 · ' if len(left) == len(tasks) else ''}수주 마무리 {len(tasks) - len(left)}/{len(tasks)}")
+            return step("won_left", first.say, first.label, first.action, see, when=f"{'수주를 축하해요 · ' if first.code == 'date' else ''}수주 마무리 {len(tasks) - len(left)}/{len(tasks)}")
         note = next((t.say for t in tasks if t.check), "")
         if project is HIDDEN:
             return step("won_done", "마무리가 끝났어요.", "마무리 끝남", note=note)
