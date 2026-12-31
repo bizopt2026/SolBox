@@ -352,6 +352,10 @@ GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 �
 GOAL_TARGETS: dict[int, dict[str, tuple[int, str | None]]] = {
     2027: {"discovery": (20, None), "proposal": (8, "06-30"), "won": (4_000_000_000, None), "joint": (4, None)},
 }
+# 목표 값을 다시 정하는 중인 지표 (해 -> 지표 코드들). 여기 있는 지표는 화면이 목표 값 대신 '재설정 중' 을 보이고 % 와 막대를 뺀다. 실적은 그대로 센다.
+# `GOAL_TARGETS` 의 값은 지우지 않는다: 새 값이 정해지면 그 값을 고치고 여기서 지표를 뺀다
+GOAL_PENDING: dict[int, tuple[str, ...]] = {2027: ("won",)}
+GOAL_PENDING_TEXT = "재설정 중"
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "챙겨야 할 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
@@ -909,7 +913,8 @@ _TYPE_LIST = [
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
-               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳"},
+               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
     ObjectType(
@@ -1589,14 +1594,14 @@ class Derived:
 
 DERIVED: tuple[Derived, ...] = (
     Derived("D1", "이야기된 솔루션", "customer", "solution", ((_b("R5"), _f("R4")),)),
-    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")),)),
+    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")), (_b("R34"), _f("R14")))),  # 다수 고객 제안에 붙인 고객도 제안한 곳이다
     Derived("D3", "솔루션이 들어간 제안 건", "partner", "proposal", ((_f("R1"), _b("R14")),)),
     Derived("D4", "솔루션이 닿은 고객", "partner", "customer", ((_f("R1"), "D7"),)),
     Derived("D5", "이야기된 프로젝트", "solution", "project", ((_b("R4"), _f("R6", "project")),)),
     Derived("D5b", "활동에서 이야기된 영업기회", "solution", "opportunity", ((_b("R4"), _f("R6", "opportunity")),)),
     Derived("D6", "남은 후속 조치", "customer", "follow_up", ((_b("R5"), _f("R8", where=(("done", False),))),)),
     Derived("D7", "관심을 보인 고객", "solution", "customer",
-            ((_b("R4"), _f("R5")), (_b("R14"), _f("R12")), (_b("R28"), _f("R27")))),
+            ((_b("R4"), _f("R5")), (_b("R14"), _f("R12")), (_b("R14"), _f("R34")), (_b("R28"), _f("R27")))),
     Derived("D8", "따르는 프로젝트의 고객", "bm", "customer", ((_b("R31"), _b("R2")),)),
     Derived("D9", "니즈가 나온 활동 기록", "opportunity", "activity", ((_b("R26"), _b("R9")),)),
     Derived("D10", "같은 회사 고객의 프로젝트", "partner", "project", ((_f("R25"), _f("R2")),)),
@@ -1784,6 +1789,7 @@ LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "contract": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project")),
 }
 # 목록의 "최근 활동" 칸이 보는 관계 (연결된 활동 기록의 가장 늦은 일자). 여기 없는 유형은 "수정일" 을 보인다.
+# 영업기회는 그 니즈가 나온 활동 기록(D9)도 만난 것으로 센다 (2027-01-01, `relations._last_met`).
 LIST_LATEST_ACTIVITY: dict[str, str] = {"solution": "R4", "customer": "R5", "partner": "R7", "project": "R6", "opportunity": "R6"}
 
 # ---- JSON·글에 든 관계의 해석기 ----

@@ -1,0 +1,138 @@
+"""홈의 할 일 (직관성 개선 PR 2, 2027-01-01): "오늘 할 일" 한 목록과 "이어서 하기".
+
+- **오늘 할 일** = ① 날짜가 지난 것 → ② 오늘 것 → ③ 다음 할 일이 없거나 소식이 끊긴 영업기회. 예전의 세 묶음(후속 조치·영업기회 다음 할 일·
+  챙길 영업기회)을 합친 것이고, 영업기회 하나는 한 줄만 나온다 (가장 급한 까닭 하나가 줄의 글, 나머지는 흐린 글).
+- **곧 할 일** = 내일부터 `SOON_DAYS` 일 안의 후속 조치와 영업기회 다음 할 일. 접힌 채 아래에 둔다.
+- 멈춘 까닭을 정하는 규칙은 `opportunities.stale_reasons` 한 곳이다. 여기서 새로 정하지 않는다.
+- 보기(`VIEWS`): 전체 / 내 할 일 / 우리 팀. 어느 보기든 같은 묶음 안에서는 내 것이 먼저다.
+- 읽는 세션이 보는 사람의 범위로 거른다 (`visibility`): 볼 수 없는 기록은 줄에도 건수에도 들어가지 않는다. 확인 전 회의록의 후속 조치는
+  "확인함" 때 만들어지므로 여기 나올 것이 없다.
+- 질의 수는 기록 수와 무관하다: 후속 조치 한 번, 진행 중 영업기회 한 번 + 미리 읽기, 마지막 접촉, AI 제안 수 한 번."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from typing import NamedTuple
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app import follow_ups as fu_lib, money, ontology, opportunities as opps, ui
+from app.models import Activity, FollowUp, Opportunity, Proposal, User
+
+SOON_DAYS = fu_lib.SOON_DAYS  # 후속 조치 목록 "14일 이내" 탭과 같은 기준
+TODAY_SHOWN, SOON_SHOWN = 10, 8
+CONTINUE_SHOWN = 3
+VIEWS = ("all", "mine", "team")
+LATE, TODAY, UNDATED, SOON = range(4)  # 줄의 묶음 (보이는 순서)
+KIND_FOLLOW_UP, KIND_OPPORTUNITY = "후속 조치", ontology.label("opportunity")
+# 까닭 -> (줄의 글, 버튼에 보일 짧은 이름). 버튼의 온전한 이름과 주소는 `opportunities.STALE_FIX`. 글이 None 이면 적어 둔 다음 할 일
+_ASK = {"overdue": (None, "고치기"), "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"),
+        "no_next": ("다음 할 일을 적어 주세요", "적기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
+
+
+class ActivityRef(NamedTuple):
+    """후속 조치 줄이 가리키는 활동 기록 (화면은 번호·제목만 쓴다)."""
+    id: int
+    title: str
+
+
+def upcoming_follow_ups(db: Session, today: date, days: int = SOON_DAYS) -> list[dict]:
+    """끝나지 않은 후속 조치 중 기한이 `today + days` 이내(지난 것 포함)인 것. 기한순. 줄마다 상대 기한 글(`rel`)도 담는다.
+    기한 지난 할 일은 계속 쌓이므로 필요한 칸만 읽는다 (속도 개선 2026-12-10: 활동 기록 원문까지 줄마다 읽었다)."""
+    limit = today + timedelta(days=days)
+    stmt = (
+        select(FollowUp.id, FollowUp.position, FollowUp.task, FollowUp.owner, FollowUp.due, FollowUp.owner_user_id, Activity.id, Activity.title,
+               Activity.team_id, User.team_id)
+        .join(Activity, FollowUp.activity_id == Activity.id)
+        .outerjoin(User, FollowUp.owner_user_id == User.id)
+        .where(FollowUp.done.is_(False), FollowUp.due.is_not(None), FollowUp.due <= limit)
+        .order_by(FollowUp.due, Activity.id, FollowUp.position, FollowUp.id)
+    )
+    return [
+        {"activity": ActivityRef(aid, title or ""), "id": fid, "index": pos, "task": task, "owner": owner, "due": due, "overdue": due < today,
+         "done": False, "rel": ui.relative_due(due, today), "customers": [], "owner_user_id": owner_user_id,
+         "team_id": owner_team if owner_user_id is not None else activity_team}
+        for fid, pos, task, owner, due, owner_user_id, aid, title, activity_team, owner_team in db.execute(stmt)
+    ]
+
+
+def open_opportunities(db: Session) -> list[Opportunity]:
+    """진행 중 영업기회와 고객·담당·담당의 팀 (볼 수 있는 것만)."""
+    return list(db.scalars(select(Opportunity).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)).order_by(Opportunity.id)
+                           .options(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team))))
+
+
+def _follow_up_row(f: dict, today: date, user: User) -> dict:
+    group = LATE if f["due"] < today else TODAY if f["due"] == today else SOON
+    # 담당 계정이 없는 줄은 그 활동 기록의 팀이 우리 팀이거나 팀이 없을 때 우리 팀 것으로 본다
+    team = f["team_id"] == user.team_id or (f["owner_user_id"] is None and f["team_id"] is None)
+    return {"type": "follow_up", "group": group, "day": f["due"], "due": f["rel"], "fu": f, "mine": f["owner_user_id"] == user.id, "team": team, "size": 0}
+
+
+def _opportunity_row(o: Opportunity, detail: list[tuple[str, str, str]], today: date, user: User) -> dict | None:
+    """영업기회 한 건 -> 한 줄. 지금 할 것이 없으면 None. `detail` 은 `opportunities.stale_detail` 의 한 항목."""
+    codes = [c for c, _, _ in detail]
+    due = o.next_step_due
+    if "overdue" in codes:
+        code, group, day = "overdue", LATE, due
+    elif o.next_step and due == today:
+        code, group, day = "step", TODAY, due
+    elif "close_past" in codes:
+        code, group, day = "close_past", LATE, o.expected_close
+    elif "no_next" in codes:  # 날짜만 남은 옛 자료는 그 날짜의 자리에 (홈 비평 2026-12-04 F1)
+        code, group, day = "no_next", UNDATED if due is None or due > today else LATE if due < today else TODAY, due
+    elif "quiet" in codes:
+        code, group, day = "quiet", UNDATED, None
+    elif o.next_step and due is not None and due <= today + timedelta(days=SOON_DAYS):
+        code, group, day = "step", SOON, due
+    else:
+        return None
+    title, short = _ASK["overdue" if code == "step" else code]
+    label, href = opps.STALE_FIX["overdue" if code == "step" else code]
+    if day is not None:
+        badge = ui.relative_due(day, today)
+    else:
+        badge = ui.RelDue("소식 없음" if code == "quiet" else "날짜 없음", "")
+    said = code in ("overdue", "no_next")  # 배지와 글이 이미 말한 까닭은 되풀이하지 않는다. 예상 수주일·소식 없음은 숫자가 든 글을 남긴다
+    return {"type": "opportunity", "group": group, "day": day, "due": badge, "opp": o, "code": code, "title": title or o.next_step,
+            "why": [t for c, _, t in detail if not (said and c == code)], "fix": {"label": label, "short": short, "href": href.format(id=o.id)},
+            "amount": money.format_amount(o.amount), "mine": o.owner_user_id == user.id,
+            "team": user.team_id is not None and opps.team_id_of(o) == user.team_id, "size": o.amount or 0, "ai": 0}
+
+
+def build(db: Session, user: User, today: date, view: str = "all") -> dict:
+    """홈 "오늘 할 일" 카드에 그릴 것: {"today", "soon", "today_n", "soon_n", "counts", "stale_n", …}. 건수는 모두 보는 사람의 범위 안이다."""
+    from app import opportunity_ai
+
+    if view not in VIEWS or (view == "team" and user.team_id is None):
+        view = "all"
+    follow_ups, rows = upcoming_follow_ups(db, today), open_opportunities(db)
+    detail = opps.stale_detail(db, rows, today)
+    every = [_follow_up_row(f, today, user) for f in follow_ups]
+    every += [r for o in rows if (r := _opportunity_row(o, detail[o.id], today, user)) is not None]
+    picks = {"all": lambda r: True, "mine": lambda r: r["mine"], "team": lambda r: r["team"]}
+    picked = [r for r in every if picks[view](r)]
+    # 묶음 → 내 것 먼저 → 날짜 빠른 것 → 금액 큰 것 → 후속 조치 먼저
+    picked.sort(key=lambda r: (r["group"], not r["mine"], r["day"] or date.max, -r["size"], r["type"] != "follow_up"))
+    now_rows, soon_rows = [r for r in picked if r["group"] != SOON], [r for r in picked if r["group"] == SOON]
+    today_shown, soon_shown = now_rows[:TODAY_SHOWN], soon_rows[:SOON_SHOWN]
+    pending = opportunity_ai.pending_counts(db, [o.id for o in rows])
+    for r in (*today_shown, *soon_shown):
+        if r["type"] == "opportunity":
+            r["ai"] = pending.get(r["opp"].id, 0)
+    return {
+        "view": view, "today": today_shown, "soon": soon_shown, "today_n": len(now_rows), "soon_n": len(soon_rows),
+        "counts": {v: sum(1 for r in every if picks[v](r)) for v in VIEWS}, "has_team": user.team_id is not None,
+        "ai_n": sum(pending.values()),  # 진행 중 영업기회의 반영 대기 AI 제안 (챙길 것 칩이 다시 묻지 않게)
+        "stale_n": sum(1 for o in rows if detail[o.id]),  # 성과 줄의 "챙겨야 할 건" (목록의 같은 걸러 보기와 같은 수)
+        "follow_ups": [r["fu"] for r in (*today_shown, *soon_shown) if r["type"] == "follow_up"],
+        "follow_ups_n": len(follow_ups), "overdue_all": sum(1 for f in follow_ups if f["overdue"]),
+        "overdue_n": sum(1 for r in picked if r["type"] == "follow_up" and r["fu"]["overdue"]),
+    }
+
+
+def my_proposals(db: Session, user: User, limit: int = CONTINUE_SHOWN) -> list[Proposal]:
+    """내가 만들던(만든 사람이 나이고 PPT 를 아직 만들지 않은) 제안, 최근 고친 순. 다른 사람이 만든 것은 넣지 않는다."""
+    stmt = (select(Proposal).where(Proposal.created_by_id == user.id, Proposal.status != ontology.PROPOSAL_STATUS_DECK)
+            .options(selectinload(Proposal.customer)).order_by(Proposal.updated_at.desc(), Proposal.id.desc()).limit(limit))
+    return list(db.scalars(stmt))

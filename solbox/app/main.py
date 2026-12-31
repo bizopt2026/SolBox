@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import candidates as candidate_rules, guards, job_progress as _job_progress, labels, leftovers, materials, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, job_progress as _job_progress, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -295,6 +295,7 @@ def _queue_ahead(session_factory, job, min_wait_s: float = 0) -> dict:
 
 def render(request: Request, template: str, status_code: int = 200, **ctx) -> HTMLResponse:
     """템플릿을 그린다. `user`, `labels` 는 항상 넣어 준다."""
+    redraw.check(request, template, ctx)
     ctx.setdefault("user", getattr(request.state, "user", None))
     ctx.setdefault("labels", labels)
     ctx.setdefault("queue_ahead", functools.partial(_queue_ahead, request.app.state.session_factory))

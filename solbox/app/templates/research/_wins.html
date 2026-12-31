@@ -1,0 +1,3 @@
+{# 리서치 자료가 수주로 이어졌나 (app/lineage.py `material_wins`): 이 자료를 쓴 영업기회나 제안에서 수주한 건 #}
+{% if wins %}<p class="r-no" id="material-wins"><b>수주로 이어진 건 {{ wins | length }}건</b>: {% for o in wins[:5] %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% if wins | length > 5 %} 외 {{ wins | length - 5 }}건{% endif %}</p>
+{% elif uses %}<p class="muted r-no">내가 볼 수 있는 기록에서는 아직 수주로 이어진 건이 없어요.</p>{% endif %}

@@ -1,0 +1,31 @@
+{# 니즈 상세의 "맞춰 볼 솔루션" 카드 (app/matching.py `for_need`). 보류·해결된 니즈면 그리지 않는다. 스크립트 없이 링크만으로 움직인다 #}
+{% from "_macros.html" import pill %}
+{% if matches %}
+<section class="card stack main-rel" id="matches" aria-labelledby="h-matches">
+  <div class="card-head"><h2 id="h-matches">맞춰 볼 솔루션{% if matches.field %}<span class="count">{{ matches.total }}개</span>{% endif %}</h2></div>
+  {% if not matches.field %}
+  <p class="muted">이 니즈에 분야가 없어 맞춰 볼 솔루션을 찾지 못해요. <a href="/needs/{{ need.id }}/edit">분야 고르기</a></p>
+  {% else %}
+  <p class="muted help">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니니 열어서 확인해 주세요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>
+  {% if matches.items %}
+  <ul class="sub-list">
+    {% for m in matches.items %}
+    <li>
+      <div class="li-row"><span class="grow"><a href="/solutions/{{ m.obj.id }}">{{ m.obj.name }}</a></span>{{ pill("stage", m.obj.stage) }}{% if m.action %}<a class="button small item-act" href="{{ m.action[1] }}" aria-label="{{ m.obj.name }} · {{ m.action[0] }}">{{ m.action[0] }}</a>{% endif %}</div>
+      {% if m.marks or m.obj.summary %}<small class="li-meta">{{ (m.marks + [m.obj.summary]) | select | join(" · ") }}</small>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if matches.hidden %}<p class="muted rel-more">외 {{ matches.hidden }}개 · <a href="/solutions?view=table&amp;group=field#field-{{ matches.field.id }}">같은 분야 모두 보기</a></p>{% endif %}
+  {% if not customer %}<p class="muted">등록된 고객과 이으면 여기서 바로 영업기회를 만들 수 있어요. <a href="/needs/{{ need.id }}/edit">고객 잇기</a></p>{% endif %}
+  {% else %}
+  <p>이 분야에는 아직 솔루션이 없어요. <a href="/solutions/new">+ 솔루션 만들기</a></p>
+  {% endif %}
+  {% if matches.others %}
+  <div class="same-field"><h3>같은 분야의 니즈가 있는 다른 고객 <span class="count">{{ matches.others_total }}곳</span></h3>
+  <ul class="rel-list">{% for cid, name, n in matches.others %}<li><span class="rel-main"><a href="/customers/{{ cid }}">{{ name }}</a></span> <small class="muted">니즈 {{ n }}건</small></li>{% endfor %}</ul>
+  {% if matches.others_total > matches.others | length %}<p class="muted rel-more">외 {{ matches.others_total - matches.others | length }}곳 · <a href="/needs?field_id={{ matches.field.id }}&amp;group=customer">모두 보기</a></p>{% endif %}</div>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}

@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -39,6 +39,10 @@ class LinkIndex:
 
     customers: dict[str, list[int]]  # normalize_name(이름, 회사 표지 무시) -> 고객 번호들
     users: dict[str, list[int]]  # 이름(앞뒤 공백만 뺌, 그대로 비교) -> 활성 사용자 번호들
+
+    def with_picked(self, picked: dict[str, int]) -> LinkIndex:
+        """사람이 화면에서 고른 고객(이름의 정규형 → 번호)을 이름 비교보다 먼저 쓰는 조회."""
+        return LinkIndex({**self.customers, **{key: [cid] for key, cid in picked.items()}}, self.users)
 
     def customer_id(self, name: str) -> int | None:
         key = normalize_name(name or "", True)
@@ -110,9 +114,11 @@ def reconcile_follow_ups(
 
 
 def reconcile_needs(
-    a: Activity, raw_ids: Sequence[str], rows: Sequence[tuple], index: LinkIndex, db=None,
+    a: Activity, raw_ids: Sequence[str], rows: Sequence[tuple], index: LinkIndex, db=None, joined: Collection[int] = (),
 ) -> None:
-    """`rows` = 올라온 줄 전체 (고객 글, 내용) 를 활동 기록의 고객 니즈에 맞춘다 (`reconcile_follow_ups` 와 같은 방식)."""
+    """`rows` = 올라온 줄 전체 (고객 글, 내용) 를 활동 기록의 고객 니즈에 맞춘다 (`reconcile_follow_ups` 와 같은 방식).
+    `joined` = 이번 저장에서 이 활동 기록에 새로 이어진 고객: 글이 그대로여도 고객이 비어 있고 이름이 같은 니즈를 함께 잇는다. 처음부터 이어져 있던 고객은 넣지 않는다
+    (사람이 일부러 비워 둔 니즈를 다음 저장이 몰래 되돌리지 않게)."""
     existing = list(a.needs)
     by_id = {n.id: n for n in existing if n.id is not None}
     ids = _pair_ids(raw_ids, len(rows), existing)
@@ -132,6 +138,8 @@ def reconcile_needs(
             need.field_id = None if err else fid  # 틀린 값·새로 고를 수 없는 분야는 비운다 (줄 저장을 막지 않는다)
         if need.id is not None and (need.customer_name or "").strip() != customer.strip():
             opportunities.retarget_need_customer(need, index.customer_id(customer))  # 고객이 달라지면 묶인 영업기회에서 푼다
+        elif need.id is not None and need.customer_id is None and joined and index.customer_id(customer) in joined:
+            need.customer_id = index.customer_id(customer)
         need.customer_name, need.content = customer, content
         need.position = len(result)
         result.append(need)

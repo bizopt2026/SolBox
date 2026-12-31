@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import select
 
-from app import goals, ontology
+from app import goals, money, ontology
 from app.guards import rev_of
 from app.models import Customer, Opportunity, OpportunityFieldChange, Proposal, Solution, SolutionChange, Team, User
 
@@ -94,6 +94,42 @@ def test_goal_screen_shows_numbers_and_rules(user_client, db):
     assert "가 건" in html and 'role="progressbar"' in html
     assert ontology.GOAL_METRIC_RULES["won"] in html
     assert "내 팀이 볼 수 있는" in html  # 다른 팀 기록을 못 보는 사람에게는 범위 안내
+
+
+def _band(html, label):
+    """요약 띠에서 그 지표 한 칸의 HTML."""
+    band = html.split('<dl class="sumband"', 1)[1].split("</dl>", 1)[0]
+    return next(cell for cell in band.split("<div>")[1:] if f"<dt>{label}</dt>" in cell)
+
+
+def test_pending_target_hides_value_and_percent_but_keeps_actuals(user_client, db):
+    """'27 수주 목표는 다시 정하는 중: 목표 값·%·막대는 없고 확정 금액과 건수는 그대로. 다른 지표는 전과 같다."""
+    c = _customer(db)
+    db.add(Opportunity(name="가 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 2), won_amount=1_500_000_000, joint_win=True))
+    db.commit()
+    data = goals.progress(db, 2027, TODAY)
+    assert [m.code for m in data["metrics"] if m.pending] == ["won"]
+    html = user_client.get("/goals?year=2027").text
+    won = _band(html, "수주")
+    assert "재설정 중" in won and "15억" in won and "1건" in won
+    assert "%" not in won and "progressbar" not in won
+    assert money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0]) not in html  # 목표 값은 화면 어디에도 없다
+    for code in ("discovery", "proposal", "joint"):
+        cell = _band(html, ontology.GOAL_METRICS[code])
+        assert "재설정" not in cell and "progressbar" in cell and "%" in cell and f"/ {ontology.GOAL_TARGETS[2027][code][0]}건" in cell
+
+
+def test_pending_mark_removed_brings_target_back(user_client, db, monkeypatch):
+    monkeypatch.setattr(ontology, "GOAL_PENDING", {})
+    html = user_client.get("/goals?year=2027").text
+    won = _band(html, "수주")
+    assert money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0]) in won and "progressbar" in won and "%" in won
+    assert "재설정 중" not in html
+
+
+def test_pending_marks_name_real_metrics():
+    for year, codes in ontology.GOAL_PENDING.items():
+        assert set(codes) <= set(ontology.GOAL_TARGETS[year])
 
 
 def test_goal_screen_for_admin_has_no_partial_notice(admin_client):

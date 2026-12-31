@@ -7,6 +7,7 @@
 {% set on = mark and mark.starred %}
 {% call page_header(n.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
   <form method="post" action="/bids/{{ n.id }}/star" class="inline"><input type="hidden" name="next" value="/bids/{{ n.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
+  {% if not our_opps %}<a class="button" href="/opportunities/new?bid_notice_id={{ n.id }}">영업기회 만들기</a>{% endif %}
   {% if n.url %}<a class="button primary" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
 {% endcall %}
 <div class="dgrid">
@@ -24,6 +25,7 @@
         <dt>마감</dt><dd>{{ time_tag(n.closes_at, clock=true) }}</dd>
         {% if n.opens_at %}<dt>개찰</dt><dd>{{ time_tag(n.opens_at, clock=true) }}</dd>{% endif %}
         {% for label, value in raw_rows %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+        {% for o in our_opps %}<dt>{{ "우리 영업기회" if loop.first else "" }}</dt><dd><a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <span class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</span></dd>{% endfor %}
         <dt>걸린 검색어</dt><dd>{{ n.keyword }}</dd>
         {% for p in plans %}<dt>{{ "발주계획" if loop.first else "" }}</dt><dd><a href="/bid-plans/{{ p.id }}">{{ p.title }}</a>{% if when_text(p) %} <span class="muted">({{ when_text(p) }} 계획{% if p.amount is not none %}, {{ eok(p.amount) }}{% endif %})</span>{% endif %}</dd>{% endfor %}
       </dl>

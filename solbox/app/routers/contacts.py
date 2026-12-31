@@ -15,6 +15,7 @@ from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Contact, Customer, Partner, User
+from app.redraw import redraws
 from app.routers._common import NOT_FOUND, get_deletable_or_404, get_or_404
 from app.security import can_delete, require_admin, require_user
 
@@ -59,6 +60,7 @@ def _role_options():
     return [("", "정하지 않음")] + list(ontology.CONTACT_ROLES.items())
 
 
+@redraws
 def _form_page(request, company, form: dict, person: Contact | None = None, error=None, conflict=None, same=None):
     return render(
         request, "contacts/form.html", status_code=409 if conflict else 400 if error else 200,
@@ -169,6 +171,7 @@ def delete(
     return notices.redirect(back, "deleted")
 
 
+@redraws
 def _split_page(request, company, rows, error=None):
     return render(
         request, "contacts/split.html", status_code=400 if error else 200, company=company, company_url=_url(company), rows=rows, roles=_role_options(),

@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, lineage, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -21,6 +21,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS, WEEKDAYS
 from app.main import render
 from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
+from app.redraw import redraws
 from app.research import (
     QUESTION_DAILY_PER_USER, QUESTION_DUE_MAX_DAYS, QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_MAX_COUNT, QUESTION_OPEN_PER_USER,
     QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, item_thread_counts, move_item_threads,
@@ -150,6 +151,7 @@ async def require_ask_csrf(request: Request, user: User = Depends(require_user))
         raise HTTPException(status_code=403, detail="의뢰 화면을 다시 열어 주세요 (보안 확인 값이 맞지 않아요).")
 
 
+@redraws
 def _ask_page(request: Request, *, status_code: int = 200, error: str | None = None, form: dict | None = None, flash=None) -> Response:
     """질문 리서치 의뢰 화면 (2026-12-21): 로그인한 누구나 주제·질문(한 줄에 하나)·기한을 적어 서버의 AI 웹 조사를 맡긴다.
     오류·AI 꺼짐으로 다시 그릴 때도 쓴 글을 잃지 않는다."""
@@ -263,6 +265,7 @@ def _run_ctx(db: Session, run: ResearchRun, item: str = "") -> dict:
             "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
+@redraws
 def _run_page(request: Request, db: Session, run: ResearchRun, *, status_code: int = 200, fu_error: str | None = None, fu_text: str = "", flash=None):
     ctx = _run_ctx(db, run, request.query_params.get("item", ""))
     question = question_view(ctx["question_report"])
@@ -292,6 +295,7 @@ def _undo_pick(request: Request, db: Session, ctx: dict) -> dict | None:
     return {"material": entry.material, "entry": entry, "shelf": raw.endswith("-shelf")}
 
 
+@redraws
 def _reader(request: Request, db: Session, run_id: int, item: str, **extra):
     """읽기 칸 조각 (app.js 와 htmx 가 갈아 끼운다)."""
     run = db.get(ResearchRun, run_id)
@@ -479,7 +483,7 @@ def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str 
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
     info = using.info(db, s)
     return {"s": s, "found": found, "info": info, "partly": using.partly(info.state, info.sources_total, info.sources_unopened),
-            "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+            "uses": using.uses(db, [s], user)[s.id], "wins": lineage.material_wins(db, user, s.id), "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")

@@ -73,6 +73,7 @@
   </section>
 </div>
 
+{% include "opportunities/_wins.html" %}
 {% if team_key is none and s.teams %}
 <section class="card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀별 비교</h2>
@@ -109,6 +110,7 @@
     <li><b>다음 단계로 / 실패로</b>: 기간 안에 그 단계를 떠난 건 중 뒤 단계(협상은 수주)로 간 비율 / 실패로 간 비율. 나머지는 보류·되돌림이에요.</li>
     <li><b>지금 머무는 건</b>: 지금 그 단계에 있는 건이 들어온 지 지난 날의 평균.</li>
     <li><b>평균 수주 기간</b>: 기간 안에 수주한 건의 만든 날부터 수주한 날까지.</li>
+    <li><b>솔루션 조합</b>: 기간 안에 수주해 지금도 수주인 건에서 함께 검토한 솔루션 둘씩. 금액은 수주 확정 금액이고, 비었으면 예상 금액이에요.</li>
     <li><b>팀</b>: 지금 담당의 팀.</li>
   </ul>
 </details>

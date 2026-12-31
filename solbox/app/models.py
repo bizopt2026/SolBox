@@ -110,6 +110,7 @@ class User(Base):
     must_change_password: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 관리자가 정해 준 비밀번호: 다음 로그인 뒤 바꿔야 쓸 수 있다
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, active_history=True)  # 소속 팀 (바뀌면 `user_team_changes` 에 남는다. 하나 또는 없음, 관리자가 정한다). 옛 DB 는 migrate 가 칸을 더한다
     view_all_teams: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 다른 팀 기록 보기 (관리자가 켠다, 팀 보기 범위: app/visibility.py). 관리자는 늘 전부 본다
+    guide_closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 홈 "처음 안내"를 닫은 때 (사람마다). 비면 아직 보인다. 옛 DB 는 migrate 가 칸을 더하고, 옛 코드는 이 칸을 모른 채 그대로 돈다
 
     team: Mapped[Team | None] = relationship(back_populates="members", foreign_keys=[team_id])
 
@@ -377,6 +378,9 @@ class Opportunity(Stamped, Base):
     won_approval_ref: Mapped[str] = mapped_column(String, default="", server_default="")  # 품의 근거 (문서 이름·번호 메모)
     joint_win: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", active_history=True)  # 공동 수주 표시
     joint_with: Mapped[str] = mapped_column(String, default="", server_default="")  # 함께 수주한 곳 (부서·영업채널 이름)
+    # 이 영업기회가 나온 바깥 정보 (2027-01-01, app/opportunity_sources.py): 유형 코드 "bid_notice"·"dept_opportunity" 와 그 번호. 직접 만들었거나 옛 기록이면 비어 있다
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 응용 수준 키 (유형이 둘이라 제약이 없다)
 
     @property
     def business_type_codes(self) -> list[str]:

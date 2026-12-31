@@ -131,14 +131,21 @@ def view(db: Session, obj) -> dict:
 
 def misaligned_ids(db: Session, code: str) -> set[int]:
     """최신 판단이 "방향 밖"이고 지금도 점검 대상(진행 중 영업기회 등)인 번호 (목록의 걸러 보기)."""
-    latest_rows: dict[int, str] = {}
-    for tid, verdict in db.execute(select(AlignmentNote.target_id, AlignmentNote.verdict).where(AlignmentNote.target_type == code).order_by(AlignmentNote.id)):
-        latest_rows[tid] = verdict
-    off = {tid for tid, v in latest_rows.items() if v == "misaligned"}
-    if not off:
-        return off
-    model = MODELS[code]
-    return {o.id for o in db.scalars(select(model).where(model.id.in_(off))) if is_target(o)}
+    return misaligned_by(db, (code,))[code]
+
+
+def misaligned_by(db: Session, codes: tuple[str, ...]) -> dict[str, set[int]]:
+    """`misaligned_ids` 를 여러 유형에 한 번에 (홈의 칩: 판단을 읽는 질의가 하나). {유형: 번호들}."""
+    latest_rows: dict[tuple[str, int], str] = {}
+    for code, tid, verdict in db.execute(select(AlignmentNote.target_type, AlignmentNote.target_id, AlignmentNote.verdict)
+                                         .where(AlignmentNote.target_type.in_(codes)).order_by(AlignmentNote.id)):
+        latest_rows[(code, tid)] = verdict
+    out: dict[str, set[int]] = {}
+    for code in codes:
+        off = {tid for (c, tid), v in latest_rows.items() if c == code and v == "misaligned"}
+        model = MODELS[code]
+        out[code] = {o.id for o in db.scalars(select(model).where(model.id.in_(off))) if is_target(o)} if off else off
+    return out
 
 
 # 대상을 지우면 판단도 지우고, 방향을 지우면 "가장 가까운 방향" 번호를 비운다 (cowork 처리기와 같은 자리)

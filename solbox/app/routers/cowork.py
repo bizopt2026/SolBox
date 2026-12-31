@@ -275,6 +275,8 @@ def apply_one(db: Session, mirror: KnowledgeMirror, t: AIThread, obj, m: AIMessa
         mirror.sync(obj)
     if code == "opportunity":
         resync_objects(db, mirror, [obj.customer, obj.bm])
+    if code == "customer_need":  # 고객 사본에 니즈의 상태와 분야가 적힌다
+        resync_objects(db, mirror, [obj.customer])
     return "cowork_applied"
 
 

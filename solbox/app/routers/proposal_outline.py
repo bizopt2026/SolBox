@@ -16,6 +16,7 @@ from app.db import get_db
 from app.idparse import real_ids
 from app.main import render
 from app.models import Proposal, User
+from app.redraw import redraws
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines
@@ -77,6 +78,7 @@ def _export_text(db: Session, p: Proposal, user: User) -> str:
     return outline_export.export_markdown(materials.customer_deck(db, p), deck_title=materials.customer_title(db, p), target=target_name(p), contact=contact_lines(user), today=date.today())
 
 
+@redraws
 def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None):
     """구성안 화면. `conflict`·`submitted` 가 있으면 그 장의 폼은 저장하지 않은 충돌 상태(쓴 값 그대로 + 알림)로 그린다."""
     slides = p.outline["slides"]

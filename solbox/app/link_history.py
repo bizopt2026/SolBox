@@ -189,12 +189,18 @@ def _model_of(code: str):
     return Base.registry._class_registry.get(ontology.TYPES[code].model_name)
 
 
+NEED_NAME_CHARS = 60  # 연결 이력 줄에 보이는 니즈 글의 길이
+
+
 def _name(code: str, o) -> str:
-    """연결 이력 줄의 상대 이름 (연결된 것 카드와 같은 이름: 제안 건은 보이는 제목, 활동 기록·방향·과제는 제목)."""
+    """연결 이력 줄의 상대 이름 (연결된 것 카드와 같은 이름: 제안 건은 보이는 제목, 활동 기록·방향·과제는 제목, 니즈는 내용)."""
     if code == "proposal":
         from app.proposals import display_title
 
         return display_title(o)
+    if code == "customer_need":  # 니즈는 이름이 없다: 연결된 것 카드처럼 내용으로 부른다
+        text = " ".join(o.content.split())
+        return text if len(text) <= NEED_NAME_CHARS else text[:NEED_NAME_CHARS - 1].rstrip() + "…"
     return getattr(o, "name", None) or getattr(o, "title", None) or "(제목 없음)"
 
 
