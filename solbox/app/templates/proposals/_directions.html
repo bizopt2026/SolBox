@@ -1,16 +1,16 @@
-{% from "_macros.html" import source_chip, check_badge, ai_attrs, pill %}{% set aig = ai_gate() %}
+{% from "_macros.html" import source_chip, check_badge, ai_attrs, pill, unsourced, ai_line %}{% set aig = ai_gate() %}
 {% set job = proposal.active_job %}
 {% set busy = job is not none and job.status in ontology.JOB_ACTIVE %}
 {% set directions = proposal.directions or [] %}
 {% set confirm_change = "방향을 바꾸면 만들어 둔 구성안과 제안서가 지워져요. 계속할까요?" if proposal.outline else "" %}
 {% set FOLD = 5 %}
-{% macro rationale_li(ev, i) %}<li>{{ ev.text }}{% for n in ev.refs %}<sup><a href="#d{{ i }}-src-{{ n }}">{{ n }}</a></sup>{% endfor %}{% if not ev.refs %} <span class="badge tone-bad">출처 없음</span>{% endif %}</li>{% endmacro %}
+{% macro rationale_li(ev, i) %}<li>{% if ev.refs %}{{ ev.text }}{% else %}{{ unsourced(ev.text) }}{% endif %}{% for n in ev.refs %}<sup><a href="#d{{ i }}-src-{{ n }}">{{ n }}</a></sup>{% endfor %}</li>{% endmacro %}
 {% macro check_li(it) %}<li class="{{ it.kind }}">{{ check_badge(it.kind, it.text) }}<span class="check-text">{{ it.text }}</span></li>{% endmacro %}
 {% macro card(d, i, expanded=False) %}
   {% set num = number_sources(d) %}
   {% set checks = check_items(d.needs_check) %}
   {% set bad = checks | selectattr("kind", "equalto", "evidence") | list | length %}
-  <article class="card dir-card{% if proposal.selected_index == i %} selected{% endif %}">
+  <article class="card dir-card boxed{% if proposal.selected_index == i %} selected{% endif %}">
     <h3>{{ d.title }}{% if proposal.selected_index == i %} <span class="badge tone-brand">선택됨</span>{% endif %}</h3>
     {% if d.business_type in ont.BUSINESS_TYPES %}<p class="dir-bt">{{ pill("business_type", d.business_type) }}</p>{% endif %}
     {% if d.summary %}<p class="dir-summary" title="{{ d.summary }}">{{ d.summary }}</p>{% endif %}
@@ -36,7 +36,7 @@
         {% endif %}
         {% if d.effects %}
         <dt>기대 효과</dt>
-        <dd><ul>{% for e in d.effects %}<li>{{ e }}{% if e in (d.unverified_effects or []) %} <span class="badge tone-bad">출처 없음</span>{% endif %}</li>{% endfor %}</ul></dd>{# 숫자가 든 효과가 근거 출처 글에서 확인되지 않으면 (clean_directions) #}
+        <dd><ul>{% for e in d.effects %}<li>{% if e in (d.unverified_effects or []) %}{{ unsourced(e) }}{% else %}{{ e }}{% endif %}</li>{% endfor %}</ul></dd>{# 숫자가 든 효과가 근거 출처 글에서 확인되지 않으면 (clean_directions) #}
         {% endif %}
         {% if checks %}
         <dt>확인이 필요한 점</dt>
@@ -80,7 +80,7 @@
   </details>
   {% endif %}
   {% else %}
-  <div class="dir-grid">{% for d in directions %}{{ card(d, loop.index0) }}{% endfor %}</div>
+  <div class="ai-draft">{{ ai_line("근거를 보고 하나를 골라 주세요.") }}<div class="dir-grid">{% for d in directions %}{{ card(d, loop.index0) }}{% endfor %}</div></div>
   {% endif %}
 </div>
 {% else %}

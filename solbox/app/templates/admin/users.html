@@ -6,7 +6,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% for c in self_changes %}<p class="notice"><b>{{ c.user_name }}</b> 님이 {{ kdatetime(c.changed_at) }}에 자기 소속 팀을 {{ c.old_team or "팀 없음" }}에서 {{ josa(c.new_team, "으로/로") }} 바꿨어요. 팀을 바꾸면 그 팀의 지난 팀 대화를 볼 수 있어요.</p>{% endfor %}
 
-<section class="card stack">
+<section class="card stack boxed">
   <h2>사용자 추가</h2>
   <form method="post" action="/admin/users" class="row compact-form">
     <input type="hidden" name="_tok" value="{{ new_token() }}">
@@ -54,7 +54,7 @@
 </table></div>
 <p class="help muted">팀 공유 기록(활동 기록·영업기회·제안·프로젝트·업무 보고)은 같은 팀끼리만 봐요. 팀이 정해지지 않은 기록과 내가 만든 기록은 늘 보여요. "다른 팀 보기"를 켠 사람과 관리자는 모든 팀의 기록을 봐요.</p>
 
-<section class="card stack team-card" aria-labelledby="h-teams">
+<section class="card stack team-card boxed" aria-labelledby="h-teams">
   <h2 id="h-teams">팀</h2>
   <p class="help muted">영업기회 담당을 팀으로 묶어 영업기회 목록과 홈에서 "우리 팀"으로 모아 봐요. 한 사람은 팀 하나에만 속하고, 사람의 팀은 위 표의 "팀" 칸에서 골라요.</p>
   {% if teams %}

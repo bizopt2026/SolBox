@@ -17,7 +17,7 @@
   </section>
   {% if not must_change %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 쓸 수 없는 칸이라 보이지 않는다 #}
   <form method="post" action="/account/contact" class="stack">
-    <section class="card stack">
+    <section class="card stack boxed">
       <h2>연락처</h2>
       {% call(err) field_shell("연락처", "contact", false, "제안서 마무리 장에 이름과 함께 들어가요. 전화나 이메일을 한 줄로 쓰세요. 비워 두면 이름만 들어가요.", false, error) %}
       <input id="f-contact" name="contact" type="text" maxlength="200" value="{{ user.contact or '' }}" autocomplete="tel"{% if err %} aria-invalid="true" aria-describedby="e-contact"{% else %} aria-describedby="h-contact"{% endif %}>
@@ -53,7 +53,7 @@
   </section>
   {% endif %}
   <form method="post" action="/account/password" class="stack">
-    <section class="card stack">
+    <section class="card stack boxed">
       <h2>비밀번호 바꾸기</h2>
       <div class="fgrid">
         {% for name, label, auto, help in (("current_password", "현재 비밀번호", "current-password", none), ("new_password", "새 비밀번호", "new-password", rule), ("confirm_password", "새 비밀번호 확인", "new-password", none)) %}

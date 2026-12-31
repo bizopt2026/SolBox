@@ -1,7 +1,7 @@
 {# 활동 기록 카드. 컨텍스트: card, choices #}
 {% from "_macros.html" import plan_head, plan_meta, check_picker %}
 {% set k = card.item.key %}{% set v = card.v %}{% set b = card.brief %}
-<section class="card plan-item" id="item-{{ k }}">
+<section class="card plan-item boxed" id="item-{{ k }}">
   {{ plan_head(card) }}
   <p class="plan-facts">
     <span data-sum="date">{{ b.date | kdate_text }}</span> · <span data-sum="kind">{{ b.kind_label }}</span>

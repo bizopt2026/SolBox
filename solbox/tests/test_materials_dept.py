@@ -97,7 +97,7 @@ def test_point_without_material_says_no_source(app, user_client, db):
     db.add(s)
     db.commit()
     d = opp(db, ai_suggestions=[{"solution_id": s.id, "reason": "이유", "confidence": "low"}])
-    assert '<span class="badge tone-bad">출처 없음</span>' in user_client.get(f"/dept-opportunities/{d.id}").text
+    assert '<b class="no-src">출처 없음</b>' in user_client.get(f"/dept-opportunities/{d.id}").text
 
 
 def test_batch_sends_few_materials(app, db):

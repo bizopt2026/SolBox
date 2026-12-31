@@ -18,7 +18,7 @@
   {{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}
   <input type="hidden" name="stage" value="{{ stage }}">
   {% if back %}<input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="qs" value="{{ qs }}">{% endif %}
-  <section class="card stack close-card">
+  <section class="card stack close-card boxed">
     <fieldset class="reason-pick{{ ' has-error' if err_at == 'reason' }}"{% if err_at == 'reason' %} aria-invalid="true" aria-describedby="e-reason"{% endif %}>
       <legend>{{ "왜 이겼나요?" if winning else "왜 놓쳤나요?" }}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></legend>
       {% if not winning %}<p class="muted help">다음 제안에서 참고해요.</p>{% endif %}

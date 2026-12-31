@@ -469,7 +469,7 @@ def test_delete_actions_are_marked_so_the_phone_layout_can_separate_them(user_cl
 def test_phone_top_row_is_one_line_with_a_dot_only_status():
     css = _css()
     narrow = css.split("@media (max-width: 1099px)")[1]
-    assert re.search(r"\.top \{ position: static; padding: 8px 16px; flex-wrap: nowrap;", expand(narrow))
+    assert re.search(r"\.top \{ position: static; padding: 8px 24px; flex-wrap: nowrap;", expand(narrow))
     phone = css.split("@media (max-width: 600px)")[1]
     assert ".aistat-text { position: absolute" in phone and "min-height: 36px" in phone.split(".aistat {")[1].split("}")[0]
     assert "min-height: 32px" in phone.split(".card-head > a, .head-actions a")[1].split("}")[0]

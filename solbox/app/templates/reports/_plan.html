@@ -5,7 +5,7 @@
 {% set typed = form["values"] if form.which == "plan" else none %}
 {% set rows = typed if typed is not none else plan %}
 {% set carried_ids = plan | selectattr("carried_from_id") | map(attribute="id") | list %}
-<section class="card" id="plan" aria-labelledby="plan-h">
+<section class="card boxed" id="plan" aria-labelledby="plan-h">
   <div class="card-head"><h2 id="plan-h">다음 계획 <span class="count muted">{{ plan | length }}</span></h2><span class="muted small">다음 기간 {{ next_text }}</span>
     {% if not confirmed %}<form method="post" action="/reports/{{ report.id }}/ai/plan"><button type="submit" class="small"{% if busy %} disabled{% endif %}{{ ai_attrs(aig, by="ai-note-report") }} data-busy-label="만드는 중…">{{ "AI 계획 초안 다시" if report.plan_draft or plan or report.messages else "AI 계획 초안" }}</button></form>{% endif %}
   </div>

@@ -47,7 +47,7 @@
       {% else %}<p class="muted">개찰이 끝났어요. 낙찰 결과는 매일 새벽 조달청에서 확인해 여기에 붙여요.</p>{% endif %}
     </section>
     {% endif %}
-    <section class="card stack" aria-labelledby="h-memo">
+    <section class="card stack boxed" aria-labelledby="h-memo">
       <div class="card-head"><h2 id="h-memo">내 메모</h2><span class="muted">나만 봐요</span></div>
       <form method="post" action="/bids/{{ n.id }}/memo" class="stack">
         {{ rev_fields(mark, conflict, "/bids/" ~ n.id) }}

@@ -9,9 +9,9 @@
 {% set flags = note_flags.get(key, []) %}
 {% set warned = flags | select | list %}
 {% set by_ai = key in ai_notes %}
-<details class="report-notes" id="notes-{{ key }}"{% if mine or warned %} open{% endif %}>
+<details class="report-notes{% if by_ai %} ai-draft{% endif %}" id="notes-{{ key }}"{% if mine or warned %} open{% endif %}>
   <summary>보고 문구{% if lines %} <span class="muted">· {{ lines | length }}줄</span>{% endif %}{% if by_ai %} {{ ai_note_badge() }}{% endif %}{% if warned %} <span class="badge tone-warn" data-code="number-check">숫자 확인</span>{% endif %}</summary>
-  {% if by_ai %}<p class="help">AI가 쓴 문구예요. 맞는지 보고 "문구 저장"을 누르면 확인한 문구가 돼요 (고치지 않아도 돼요).</p>{% endif %}
+  {% if by_ai %}<p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">맞는지 보고 "문구 저장"을 누르면 확인한 문구가 돼요 (고치지 않아도 돼요).</span></p>{% endif %}
   {% if warned %}
   <ul class="note-lines">{% for line in lines %}<li>{{ line }}{% if flags[loop.index0] %} <span class="badge tone-warn" title="집계에 없는 숫자: {{ flags[loop.index0] | join(', ') }}">숫자 확인</span>{% endif %}</li>{% endfor %}</ul>
   <p class="help">"숫자 확인" 문장의 숫자({{ warned | sum(start=[]) | unique | join(", ") }})가 이 구역 집계에 없어요. 맞는지 확인하고 고쳐 주세요 (지우지는 않았어요).</p>

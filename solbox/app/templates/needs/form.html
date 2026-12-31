@@ -7,7 +7,7 @@
 {{ form_error(error) }}
 <form method="post" action="{{ "/needs/" ~ need.id if need else "/needs" }}" class="form-page">
   {% if need %}{{ rev_fields(need, conflict, "/needs/" ~ need.id) }}{% else %}{{ form_token() }}{% endif %}
-  <section class="card">
+  <section class="card boxed">
     <h2>기본 정보</h2>
     <div class="fgrid">
       {% set direct = not need or (need.activity_id is none and need.customer_id) %}

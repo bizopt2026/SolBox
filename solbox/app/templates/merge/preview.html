@@ -6,7 +6,7 @@
 {{ page_header(label ~ " 합치기 미리 보기", crumbs=ui.crumbs(kind, a.name, "/" ~ plural ~ "/" ~ a.id, "합치기"), sub="아직 아무것도 바뀌지 않았어요. 아래 내용을 확인한 뒤 맨 밑에서 합쳐 주세요.") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
-<form method="get" action="/{{ plural }}/{{ a.id }}/merge" class="card stack merge-keep">
+<form method="get" action="/{{ plural }}/{{ a.id }}/merge" class="card stack merge-keep boxed">
   <input type="hidden" name="other" value="{{ b.id }}">
   <fieldset class="merge-choice">
     <legend>어느 쪽을 남길까요?</legend>
@@ -60,7 +60,7 @@
 </section>
 
 {% if not pv.conflict %}
-<form method="post" action="/{{ plural }}/{{ a.id }}/merge" class="card stack merge-go">
+<form method="post" action="/{{ plural }}/{{ a.id }}/merge" class="card stack merge-go boxed">
   {{ form_token() }}
   <input type="hidden" name="other" value="{{ b.id }}"><input type="hidden" name="keep" value="{{ keep.id }}">
   <h2>합치기</h2>

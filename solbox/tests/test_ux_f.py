@@ -57,7 +57,7 @@ def _dup_bundle(db, settings, second=None):
 
 
 def _card(page, key):
-    cards = re.findall(r'<section class="card plan-item".*?</section>', page, re.S)
+    cards = re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S)
     card = next(c for c in cards if f'id="item-{key}"' in c)
     i = card.index('<details class="plan-edit"')
     return card[:i], card[i:]
