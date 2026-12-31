@@ -10,7 +10,7 @@
   {{ form_token() }}
   {% if opp %}<input type="hidden" name="opportunity_id" value="{{ opp.id }}">{% endif %}
   <section class="card stack">
-    <div class="fld{{ ' has-error' if error }}"><label for="f-file">계약서 파일<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
+    <div class="fld{{ ' has-error' if error }}"><label for="f-file">계약서 파일 <span class="req">꼭 적기</span></label>
       {{ filepick("file", id="f-file", required=true, accept=(exts | join(",")) ~ ",.hwp", describedby="h-file") }}
       <p class="help" id="h-file">PDF(스캔한 것도)·Word(.docx)·한글(.hwpx)·사진(.png·.jpg)·글(.txt), {{ max_mb }}MB 까지. 한글 옛 형식(.hwp)은 .hwpx 나 PDF 로 저장해서 올려 주세요.</p>
     </div>

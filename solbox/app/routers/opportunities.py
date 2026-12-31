@@ -404,7 +404,7 @@ def create(
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
-    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="영업기회 만들기")
     values, error = _parse(db, name, customer_id, bm_id, memo, new=nc.wanted)
     form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id)),
             "customer_id": nc.pick, "new_customer": nc}

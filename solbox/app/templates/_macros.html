@@ -209,7 +209,7 @@
 {% macro field_shell(label, name, required=false, help=none, wide=false, error=none, label_sr=false) %}
 {% set err = error if error and error_field(error) == name else none %}
 <div class="fld{{ ' wide' if wide }}{{ ' has-error' if err }}">
-  <label for="f-{{ name }}"{% if label_sr %} class="sr-only"{% endif %}>{{ label }}{% if required %}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span>{% endif %}</label>
+  <label for="f-{{ name }}"{% if label_sr %} class="sr-only"{% endif %}>{{ label }}{% if required %} <span class="req">꼭 적기</span>{% endif %}</label>
   {{ caller(err) }}
   {% if help %}<p class="help" id="h-{{ name }}">{{ help }}</p>{% endif %}
   {% if err %}<p class="field-err" id="e-{{ name }}">{{ err }}</p>{% endif %}
@@ -270,16 +270,38 @@
 
 {% macro form_token() %}<input type="hidden" name="_tok" value="{{ new_token() }}">{% endmacro %}
 
-{# 맨 밑 저장 막대: 저장(주) + 취소. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다 #}
-{% macro save_bar(cancel_url, save_label="저장", sticky=true) %}
-<div class="row savebar{{ "" if sticky else " static" }}">
+{# 맨 밑 저장 막대: 하는 일(주) + 그만두기. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다.
+   after = 저장 뒤에 일어날 일 한 줄. 만들기 화면은 이 줄을 주고, 그러면 막대가 떠 있지 않고 칸 바로 밑에 큰 버튼으로 놓인다 (입력 쉽게 2027-01-01) #}
+{% macro save_bar(cancel_url, save_label="저장", sticky=true, after=none) %}
+<div class="row savebar{{ " go" if after else ("" if sticky else " static") }}">
+  {% if after %}<p class="after-save">{{ after }}</p>{% endif %}
   <button type="submit" class="primary">{{ save_label }}</button>
-  <a class="button" href="{{ cancel_url }}">취소</a>
+  <a class="button{{ " ghost" if after }}" href="{{ cancel_url }}">그만두기</a>
 </div>
 {% endmacro %}
 
-{# 만들기 화면의 "더 적기" 접힘 제목 (직관성 개선 2027-01-01). 채워진 값이 있으면 펴는 대신 한 줄로 말한다: filled = ["금액 3억", "고객 니즈 2건"]. 접힌 안을 고치면 app.js 가 이 줄을 바꾼다 (낡은 값을 말하지 않게) #}
-{% macro more_summary(names, filled=()) %}<summary>더 적기 {% if filled %}<span class="muted more-filled">채워 둔 값: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+{# 만들기 화면의 접힌 줄 "나중에 채워도 돼요" (입력 쉽게 2027-01-01, 그전 이름은 "더 적기"). 접혀 있어도 안의 값은 그대로 보낸다. 채워진 값이 있으면 펴는 대신
+   "채운 칸 N개: 금액 3억 · 고객 니즈 2건" 으로 말한다. 접힌 안을 고치면 app.js 가 이 줄을 다시 센다 (낡은 값을 말하지 않게). fix = 이 안에서 고칠 칸 수 #}
+{% macro more_summary(names, filled=(), fix=0) %}<summary><span class="more-t">나중에 채워도 돼요</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+
+{# 그 접힌 줄과 안의 칸. body = {% set rest %}…{% endset %} 로 모은 칸들, first = 접히지 않고 보이는 칸의 이름들 (오류가 그 밖의 칸이면 서버가 펴서 보낸다: 스크립트가 없어도 고칠 칸이 보인다).
+   edit = 고치기 화면이면 접지 않고 그대로 보인다 #}
+{% macro later(names, body, filled=(), first=(), error=none, more=false, edit=false) %}
+{% set at = error_field(error) if error else none %}{% set is_open = more or (error and at not in first) %}
+{% if edit %}{{ body }}{% else %}<details class="formsec form-more" id="more"{% if is_open %} open{% endif %}>
+    {{ more_summary(names, () if is_open else filled, 1 if at and at not in first else 0) }}
+    {{ body }}
+  </details>{% endif %}
+{% endmacro %}
+
+{# 이미 아는 값 (고객·담당·날짜): 묻지 않고 글로 보이고 "바꾸기" 를 누르면 그 줄이 칸으로 바뀐다. 칸은 늘 이 안에 있어 접혀 있어도 그대로 보낸다 (스크립트 없이도 펴진다).
+   value 가 비었거나 오류가 이 칸이면 처음부터 칸으로 보인다 #}
+{% macro known(label, value, name, error=none, go="바꾸기") %}
+{% if value and not (error and error_field(error) == name) %}<details class="known" data-known>
+  <summary><span class="known-l">{{ label }}</span> <span class="known-v">{{ value }}</span> <span class="known-go">{{ go }}</span></summary>
+  {{ caller() }}
+</details>{% else %}{{ caller() }}{% endif %}
+{% endmacro %}
 
 {# 같은 이름이 이미 있다는 경고 (폼 안, 맨 위): 기존 것 열기(링크) / 그래도 등록(같은 폼을 확인 칸과 함께 다시 보냄). duplicate = _common.duplicate_warning 의 결과 #}
 {% macro dup_warning(duplicate, go_label="그래도 새로 등록") %}

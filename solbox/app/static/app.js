@@ -1091,6 +1091,8 @@
   // 서버가 폼 오류로 다시 그린 화면: 오류가 가리키는 첫 칸으로 초점을 옮긴다 (8차 비평 F16: 초점이 BODY 에 남았다)
   (function () {
     var bad = document.querySelector('main [aria-invalid="true"]');
+    var said = document.querySelector("main .form-page .field-err"), top = document.querySelector("main p.error[role=alert]");
+    if (said && top && said.textContent.trim() === top.textContent.trim()) top.classList.add("sr-only"); // 칸 옆에 적힌 말을 화면 맨 위에서 되풀이하지 않는다 (화면 읽기에는 알린다)
     if (bad && (!document.activeElement || document.activeElement === document.body)) {
       try { bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: "center" }); } catch (e) { /* 옛 브라우저 */ }
     }
@@ -1782,12 +1784,29 @@
     if (cust.value !== (drawn ? drawn.value : "")) fill(); // 뒤로 가기로 브라우저가 고객을 되살렸다
   });
 
-  // "더 적기" 접힘: 안의 값을 고치면 접힌 줄이 옛 값을 말하지 않게 바꾼다. 접힌 칸의 값이 틀려 브라우저가 저장을 막으면 펴서 그 칸을 보인다
+  // "나중에 채워도 돼요" 접힘: 안의 값을 고치면 접힌 줄이 옛 값을 말하지 않게 채운 칸을 다시 센다. 접힌 칸의 값이 틀려 브라우저가 저장을 막으면 펴서 그 칸을 보인다
   document.querySelectorAll("details.form-more").forEach(function (box) {
+    var line = box.querySelector("summary .muted"), names = line && !line.classList.contains("more-filled") ? line.textContent : "";
     box.addEventListener("change", function () {
-      var line = box.querySelector("summary .muted");
-      if (line) line.textContent = "고친 값이 들어 있어요";
+      if (!line) return;
+      var n = Array.prototype.filter.call(box.querySelectorAll(".fld, fieldset.picker"), function (cell) {
+        return Array.prototype.some.call(cell.querySelectorAll("input[name], select, textarea"), function (el) {
+          if (el.type === "hidden") return false;
+          if (el.type === "checkbox" || el.type === "radio") return el.checked;
+          return el.tagName === "SELECT" ? el.selectedIndex > 0 : !!el.value.trim();
+        });
+      }).length;
+      line.textContent = n ? "채운 칸 " + n + "개" : (names || "채운 칸이 없어요");
     });
+  });
+  // 이미 아는 값 줄(고객·담당·날짜): "바꾸기" 를 누르면 그 칸으로 바로 간다. 칸의 값이 글과 달라지면(뒤로 가기로 되살린 값, 다른 칸을 따라 바뀐 값) 칸을 펴서 보인다
+  document.querySelectorAll("details[data-known]").forEach(function (row) {
+    var el = row.querySelector("select, input:not([type=hidden]), textarea");
+    if (!el) return;
+    var same = function () { return el.tagName === "SELECT" ? !el.options.length || !!(el.options[el.selectedIndex] || {}).defaultSelected || (el.selectedIndex === 0 && !el.querySelector("option[selected]")) : el.value === el.defaultValue; };
+    if (!same()) row.open = true;
+    el.addEventListener("change", function () { row.open = true; });
+    row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;

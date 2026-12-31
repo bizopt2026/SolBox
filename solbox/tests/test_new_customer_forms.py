@@ -280,7 +280,7 @@ def test_new_proposal_screen(me, db):
 
 def _opportunity_box(page):
     """ "이어 갈 영업기회" 칸: (감췄는지, [고를 수 있는 건])."""
-    m = re.search(r'<div class="wide only-customer ask-step" data-hide-empty="f-opportunity_id"( hidden)?>(.*?)</select>', page, re.S)
+    m = re.search(r'<div class="wide only-customer" data-hide-empty="f-opportunity_id"( hidden)?>(.*?)</select>', page, re.S)
     return bool(m.group(1)), re.findall(r"<option value=\"\d+\"[^>]*>([^<]*)<", m.group(2))
 
 
@@ -306,7 +306,7 @@ def test_only_the_chosen_customers_opportunities_are_offered(me, db):
 def test_words_name_the_button_that_is_there(me, db):
     """이미 등록된 고객이라는 안내가 그 화면의 버튼 이름을 말한다."""
     name = db.query(Customer).one().name
-    for path, button in (("/proposals", "제안 만들기"), ("/opportunities", "저장")):
+    for path, button in (("/proposals", "제안 만들기"), ("/opportunities", "영업기회 만들기"), ("/projects", "프로젝트 만들기"), ("/needs", "고객 니즈 만들기")):
         r = me.post(path, data={**_open(me, path), "name": "새 건", "new_customer": name})
         text = html.unescape(r.text)
         assert r.status_code == 400 and f'맞으면 아래 "{button}"' in text and f">{button}</button>" in text and "저장해 주세요" not in text

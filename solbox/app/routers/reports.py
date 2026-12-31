@@ -132,7 +132,7 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
 
 @redraws
 def _new_page(request: Request, db: Session, user: User, unit: str, day: date, team_id: int | None, error: str | None = None, status_code: int = 200):
-    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, error=error, preview=_preview(db, unit, day, team_id),
+    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, today=date.today(), error=error, preview=_preview(db, unit, day, team_id),
                   team_choices=_team_choices(db, user), team_value=TEAM_NONE if team_id is None else str(team_id), team_name=_team_name(db, team_id))
 
 
