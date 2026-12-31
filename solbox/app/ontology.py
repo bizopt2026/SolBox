@@ -454,6 +454,12 @@ HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "upsell", "contact":
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
 # 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
 CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
+# 리서치 화면의 이름은 모두 여기서 바꾼다 (디자인팀 시안 2026-12-31)
+RESEARCH_RUNS_LABEL = "조사 내용"
+CANDIDATE_SHORT = "자료"  # 배지·건수에 쓰는 짧은 이름
+CANDIDATE_SHELF = "보관"
+CANDIDATE_AREAS = {"suggest": "발굴 제안", "market": "시장 동향", "tech": "기술 동향", "policy": "정책 동향"}  # 자료·조사 항목의 종류 (보이는 순서)
+CANDIDATE_AREAS_SHORT = {"suggest": "발굴 제안", **RESEARCH_AREAS}
 CANDIDATE_PLACE_LABEL = "구분"
 CANDIDATE_ACTION = "자료로 담기"  # 조사 항목을 리서치 자료로 만드는 단추·AI 제안 이름 (화면 글은 여기서 바꾼다)
 CANDIDATE_DONE = "자료로 담음"  # 이미 담은 항목의 표시
@@ -1022,7 +1028,7 @@ NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
-    "research": (("조사 내용", "/research", "research"), ("리서치 자료", "/research/candidates", "research/candidates")),  # 조사한 내용과 담은 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
+    "research": ((RESEARCH_RUNS_LABEL, "/research", "research"), (CANDIDATE_PLACES["candidate"], "/research/candidates", "research/candidates")),  # 조사한 내용과 담은 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
     "bids": (("입찰 공고", "/bids", "bids"), ("발주계획", "/bid-plans", "bid-plans")),  # 2026-12-10 2단계
     # 오늘 묶음 정리 (2026-12-21): 각 처리 화면·주소는 그대로 두고 메뉴만 묶는다
     "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake")),

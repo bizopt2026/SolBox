@@ -562,6 +562,8 @@ class Solution(Stamped, Origin, Base):
     origin_item: Mapped[str | None] = mapped_column(String, nullable=True)  # 리서치에서 등록했다면 보고서 안의 위치 ("suggestion:3", "trend:1")
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id"), nullable=True)  # 솔루션 분야 (선택, 비면 "분야 미지정"). 베타 AD
     candidate_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 리서치 자료가 된 때 (있으면 솔루션이 아니라 리서치 자료, app/candidates.py)
+    candidate_shelved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 리서치 자료를 보관한 때 (비면 쓰는 자료, app/research_materials.py)
+    candidate_memo: Mapped[str] = mapped_column(Text, default="", server_default="")  # 리서치 자료에 사람이 덧붙인 메모
 
     partner: Mapped[Partner | None] = relationship(back_populates="solutions")
     field: Mapped[SolutionField | None] = relationship(back_populates="solutions")
@@ -594,6 +596,24 @@ class Solution(Stamped, Origin, Base):
     dept_candidates: Mapped[list[DeptOppSolution]] = relationship(
         back_populates="solution", cascade="all, delete-orphan", passive_deletes=True,
     )  # 이 솔루션을 업셀링 후보로 붙인 본부 영업기회 줄 (R56)
+
+
+class CandidateItem(Base):
+    """리서치 자료가 나온 조사 항목 (표 `candidate_items`, 2026-12-31): 같은 자료에 묶은 다른 조사의 항목, 그리고 조사를 지우기 전에 떠 둔 원래 항목.
+    자료를 처음 만든 항목은 `solutions.origin_*` 에 있고 여기 적지 않는다. `report_id` 는 제약 없는 번호이고 조사를 지우면 비운다 (글은 `data` 에 남는다)."""
+
+    __tablename__ = "candidate_items"
+    __table_args__ = (UniqueConstraint("report_id", "item_key", name="ux_candidate_items_item"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)
+    report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    item_key: Mapped[str] = mapped_column(String, default="")  # "suggestion:3" / "trend:1"
+    area: Mapped[str] = mapped_column(String, default="")  # suggest / market / tech / policy
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)  # 조사한 날
+    data: Mapped[dict] = mapped_column(JSON, default=dict)  # 그때의 항목 글 {"title", "body", "reason", "sources", "flag"}
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+    created_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class SolutionField(Base):

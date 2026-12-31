@@ -2,33 +2,32 @@
 from __future__ import annotations
 
 import secrets
-from dataclasses import replace
-from urllib.parse import urlsplit
+from datetime import date
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, ontology, origin, ui
+from app import candidates, cowork, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
 from app.db import get_db
 from app.guards import Once, form_once
 from app.knowledge import KnowledgeMirror, get_mirror
-from app.labels import RESEARCH_AREAS
+from app.labels import RESEARCH_AREAS, WEEKDAYS
 from app.main import render
 from app.models import AIJob, AIThread, ResearchReport, ResearchRun, Solution, User
 from app.research import (
     QUESTION_DAILY_PER_USER, QUESTION_DUE_MAX_DAYS, QUESTION_JOB_KIND, QUESTION_KIND, QUESTION_MAX_COUNT, QUESTION_OPEN_PER_USER,
-    QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
-    follow_ups, register_item, root_report_id, running_weekly, start_follow_up, start_question, start_run,
+    QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, item_thread_counts, move_item_threads,
+    follow_ups, get_schedule, register_item, root_report_id, running_weekly, start_follow_up, start_question, start_run,
 )
-from app.routers._common import get_or_404, paginate, resync_related, row_info
+from app.routers._common import clear_file_targets, get_or_404, paginate, resync_related
 from app.routers.solutions import detail_page
-from app.security import require_admin, require_user
-from app.checks import is_unopened
+from app.security import can_delete, require_admin, require_user
 from app.sources import SourceLookup
 
 router = APIRouter(prefix="/research")
@@ -42,16 +41,6 @@ def _link(url: str) -> dict:
     """화면에 낼 출처 주소. 안전한 http(s) 주소가 아니면 `href` 를 비워 글자만 보이게 한다."""
     safe = clean_url(url) if isinstance(url, str) else None
     return {"href": safe, "host": urlsplit(safe).hostname if safe else ""}
-
-
-def _trend_view(trend: dict) -> dict:
-    sources = []
-    for s in trend.get("sources") or []:
-        url = s.get("url", "") if isinstance(s, dict) else ""
-        title = s.get("title", "") if isinstance(s, dict) else ""
-        opened = s.get("opened", True) if isinstance(s, dict) else True  # 옛 기록은 열어 본 것으로 본다
-        sources.append({"title": title or url, "url": url, "opened": bool(opened), **_link(url)})
-    return {**trend, "sources": sources}
 
 
 def report_name(report: ResearchReport) -> str:
@@ -91,22 +80,6 @@ def _search_text(run: ResearchRun) -> str:
     return "\n".join(parts).lower()
 
 
-def run_summary(run: ResearchRun) -> dict:
-    if run.trigger == QUESTION_TRIGGER:  # 질문 리서치: 주제, 질문 수, 첫 답
-        q = next((r for r in run.reports if r.kind == QUESTION_KIND), None)
-        view = question_view(q)
-        first = next((a["answer"] for a in (view["answers"] if view else []) if a.get("answer")), "")
-        return {"run": run, "question": view, "counts": [], "insight": first}
-    done = [r for r in run.reports if r.kind == "area" and r.status == "done"]
-    insights = [i for r in done for i in r.insights or []]
-    return {
-        "run": run,
-        "question": None,
-        "counts": [(RESEARCH_AREAS.get(r.area, r.area), len(r.trends or [])) for r in done],
-        "insight": insights[0] if insights else "",
-    }
-
-
 def _follow_up_root(run: ResearchRun) -> int | None:
     """후속 질문 실행이면 원래 보고서 번호."""
     return next((rid for rid in (root_report_id(r) for r in run.reports if r.kind == QUESTION_KIND) if rid is not None), None)
@@ -118,24 +91,36 @@ def _without_follow_ups(db: Session, runs: list[ResearchRun]) -> list[ResearchRu
     return [r for r in runs if _follow_up_root(r) not in alive]
 
 
+def _tab_counts(db: Session) -> dict[str, int]:
+    """구역 탭의 숫자: 조사 수(이어서 물은 것은 원래 조사에 든다)와 보관을 뺀 자료 수."""
+    runs = _without_follow_ups(db, db.query(ResearchRun).options(selectinload(ResearchRun.reports)).all())
+    return {"research": len(runs), "research/candidates": materials.active_count(db)}
+
+
+def _keep_tabs(tabs):
+    return [t._replace(keep=True) for t in tabs]  # 0건이어도 늘 같은 자리에 (휴대폰은 칸을 똑같이 나눈다)
+
+
 @router.get("")
-def list_runs(request: Request, q: str = "", area: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+def list_runs(request: Request, q: str = "", kind: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """리서치 › 조사 내용: 핵심 한 줄이 제목인 조사 목록 (시안 2026-12-31)."""
     runs = db.query(ResearchRun).options(selectinload(ResearchRun.reports)).order_by(ResearchRun.started_at.desc(), ResearchRun.id.desc()).all()
     runs = _without_follow_ups(db, runs)  # 후속 질문은 원래 조사 화면에 이어 붙어 보인다 (2026-12-21)
+    everything = len(runs)
     q = q.strip()
     if q:
-        runs = [r for r in runs if q.lower() in _search_text(r)]
-    # 구분 탭의 건수: 검색어를 적용한 목록에서 그 분야 보고서가 있는 조사 수
-    counts = {code: sum(1 for r in runs if any(rep.kind == "area" and rep.area == code for rep in r.reports)) for code in RESEARCH_AREAS}
+        runs = [r for r in runs if q.lower() in _search_text(r) or q.casefold() in view.headline(db, r).casefold()]
+    counts = {code: sum(1 for r in runs if view.run_kind(r) == code) for code in view.RUN_KINDS}  # 구분 탭의 건수: 검색어를 적용한 목록 기준
     total = len(runs)
-    if area in RESEARCH_AREAS:
-        runs = [r for r in runs if any(rep.kind == "area" and rep.area == area for rep in r.reports)]
-    else:
-        area = ""
+    kind = kind if kind in view.RUN_KINDS else ""
+    if kind:
+        runs = [r for r in runs if view.run_kind(r) == kind]
     pg = paginate(runs, page)
-    pg = replace(pg, items=[run_summary(r) for r in pg.items])
-    tabs = ui.seg_tabs(request, "area", list(RESEARCH_AREAS.items()), counts, area, total)
-    return render(request, "research/list.html", pg=pg, q=q, area=area, tabs=tabs)
+    picked = materials.counts_by_run(db, [r.id for r in pg.items])
+    schedule = get_schedule(db)
+    return render(request, "research/list.html", pg=pg, months=view.by_month([view.run_row(db, r, picked.get(r.id, 0), q) for r in pg.items]), q=q, kind=kind,
+                  tabs=_keep_tabs(ui.seg_tabs(request, "kind", list(view.RUN_KINDS.items()), counts, kind, total)), everything=everything, view=view,
+                  schedule_day=WEEKDAYS[schedule.weekday] if schedule.enabled else None, scope_counts=_tab_counts(db), scope_in_page=True)
 
 
 ASK_URL = "/research/ask"
@@ -254,54 +239,77 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     return _run_page(request, db, run)
 
 
-def _run_page(request: Request, db: Session, run: ResearchRun, *, status_code: int = 200, fu_error: str | None = None, fu_text: str = "", flash=None):
-    suggest = next((r for r in run.reports if r.kind == "suggest" and r.status == "done"), None)
-    suggestions = []
-    for index, s in enumerate(suggest.suggestions if suggest else []):
-        ids = [i for i in s.get("solution_ids") or [] if isinstance(i, int)]
-        solutions = [x for x in (db.get(Solution, i) for i in ids) if x is not None]
-        shown = {k: humanize_ids(db, s.get(k) or "") for k in ("title", "detail", "reason")}
-        suggestions.append({**s, **shown, "index": index, "solutions": solutions})
-    report_ids = [r.id for r in run.reports]  # 이 조사에서 등록된 솔루션 (유래 키로 찾는다)
-    registered = {}
-    if report_ids:
-        for sol in db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id.in_(report_ids)).order_by(Solution.id.desc()).execution_options(**candidates.WITH)):
-            registered[f"{sol.origin_id}:{sol.origin_item}"] = sol  # 같은 항목이 둘이면 가장 먼저 등록한 것
-    areas = []
-    for r in run.reports:
-        if r.kind != "area":
-            continue
-        trends = [{**_trend_view(t), "index": i} for i, t in enumerate(r.trends or [])]
-        insights = [humanize_ids(db, i) for i in r.insights or []]
-        areas.append({"report": r, "name": RESEARCH_AREAS.get(r.area, r.area), "trends": trends, "insights": insights})
-    suggest_insights = [humanize_ids(db, i) for i in (suggest.insights if suggest else None) or []]
-    all_trends = [t for a in areas if a["report"].status == "done" for t in a["trends"]]
-    # 모든 동향이 같은 "본문 미확인" 이유뿐이면 줄마다 배지를 달지 않고 조사 전체에 안내 한 번 (서버가 웹 페이지를 열 수 없을 때는 늘 이렇다)
-    unopened_all = bool(all_trends) and all(t.get("needs_check") and all(is_unopened(n) for n in t["needs_check"]) for t in all_trends)
-    # 일부만 실패한 조사: 무엇이 실패했는지와 (관리자에게) 다시 시도 (베타 점검 2026-11-27: 배지만 "일부 실패"였다)
-    failed = [{"report": r, "name": report_name(r)} for r in run.reports if r.status == "failed"]
-    chats = item_thread_counts(db, report_ids)
+def _run_ctx(db: Session, run: ResearchRun, item: str = "") -> dict:
+    """조사 상세의 목차·읽기 칸에 필요한 값 (전체 화면과 읽기 칸 조각이 함께 쓴다). `item` 이 없거나 틀리면 첫 항목."""
+    report_ids = [r.id for r in run.reports]
     question_report = next((r for r in run.reports if r.kind == QUESTION_KIND), None)
-    question = question_view(question_report)
-    requester = db.get(User, run.requester_id) if run.requester_id else None
     fus = []
-    if question_report is not None:
-        for rep in follow_ups(db, question_report.id):
-            asker = db.get(User, rep.run.requester_id) if rep.run is not None and rep.run.requester_id else None
-            fus.append({**question_view(rep), "asker": asker, "run": rep.run})
+    for rep in follow_ups(db, question_report.id) if question_report is not None else []:
+        asker = db.get(User, rep.run.requester_id) if rep.run is not None and rep.run.requester_id else None
+        name = (asker.name or asker.username) if asker else ""
+        day = ui.short_datetime(rep.run.started_at, date.today()) if rep.run is not None else ""
+        fus.append({"report": rep, "run": rep.run, "who": " · ".join(x for x in (name, day) if x), "questions": [x for x in (rep.request or {}).get("questions") or [] if isinstance(x, str)]})
+    rows = view.entries(db, run, fus, materials.registered(db, report_ids), item_thread_counts(db, report_ids))
+    chosen = view.find_entry(rows, item)
+    trends = [e for e in rows if e.group in RESEARCH_AREAS]
+    # 모든 동향이 같은 "본문 미확인" 이유뿐이면 줄마다 배지를 달지 않고 조사 전체에 안내 한 번 (서버가 웹 페이지를 열 수 없을 때는 늘 이렇다)
+    unopened_all = bool(trends) and all(e.flag == "unopened" and not e.notes for e in trends)
+    return {"run": run, "rows": rows, "groups": view.grouped(rows), "entry": chosen or (rows[0] if rows else None), "chosen": chosen is not None, "follow_ups": fus,
+            "question_report": question_report, "unopened_all": unopened_all, "picked": len({e.material.id for e in rows if e.material is not None}),
+            "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+
+
+def _run_page(request: Request, db: Session, run: ResearchRun, *, status_code: int = 200, fu_error: str | None = None, fu_text: str = "", flash=None):
+    ctx = _run_ctx(db, run, request.query_params.get("item", ""))
+    question = question_view(ctx["question_report"])
+    requester = db.get(User, run.requester_id) if run.requester_id else None
+    failed = [{"report": r, "name": report_name(r), "area": materials.area_of(r)} for r in run.reports if r.status == "failed" and r.kind != QUESTION_KIND]
+    waiting = [{"report": r, "name": report_name(r)} for r in run.reports if r.status not in ("done", "failed") and r.kind != QUESTION_KIND]
     kw = {"flash": flash} if flash is not None else {}
-    return render(request, "research/run.html", status_code=status_code, follow_ups=fus, fu_error=fu_error, fu_text=fu_text,
-                  csrf=_ask_csrf(request), fu_limits={"count": QUESTION_MAX_COUNT, "daily": QUESTION_DAILY_PER_USER, "open": QUESTION_OPEN_PER_USER},
-                  **kw, question=question, requester=requester, chats=chats, failed=failed, unopened_all=unopened_all, run=run, suggest=suggest, suggestions=suggestions, areas=areas,
-                  suggest_insights=suggest_insights, src=SourceLookup(db, ui=True), registered=registered)
+    return render(request, "research/run.html", status_code=status_code, fu_error=fu_error, fu_text=fu_text, title=view.headline(db, run), counts=view.counts_text(run),
+                  insights=view.insights(db, run), csrf=_ask_csrf(request), fu_limits={"count": QUESTION_MAX_COUNT, "daily": QUESTION_DAILY_PER_USER, "open": QUESTION_OPEN_PER_USER},
+                  question=question, requester=requester, failed=failed, waiting=waiting, undo=_undo_pick(request, db, ctx),
+                  similar=_asking(request, db, ctx), **kw, **ctx)
+
+
+def _asking(request: Request, db: Session, ctx: dict) -> dict | None:
+    """스크립트 없이 담기를 눌러 돌아왔을 때(`?ask=1`) 비슷한 자료를 묻는다."""
+    entry = ctx["entry"]
+    if request.query_params.get("ask") != "1" or entry is None or not entry.pickable or entry.material is not None:
+        return None
+    return _similar_view(db, db.get(ResearchReport, entry.report_id), entry.key)
+
+
+def _undo_pick(request: Request, db: Session, ctx: dict) -> dict | None:
+    """방금 담은 것의 "되돌리기" (알림이 보이는 동안만): 담기가 돌려보낸 주소의 `undo_id` 가 이 항목의 자료일 때."""
+    entry, raw = ctx["entry"], request.query_params.get("undo_id", "")
+    if entry is None or entry.material is None or str(entry.material.id) != raw.partition("-")[0]:
+        return None
+    return {"material": entry.material, "entry": entry, "shelf": raw.endswith("-shelf")}
+
+
+def _reader(request: Request, db: Session, run_id: int, item: str, **extra):
+    """읽기 칸 조각 (app.js 와 htmx 가 갈아 끼운다)."""
+    run = db.get(ResearchRun, run_id)
+    ctx = _run_ctx(db, run, item) if run is not None else None
+    if ctx is None or not ctx["chosen"]:
+        raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
+    return render(request, "research/_reader.html", **ctx, **extra)
+
+
+@router.get("/runs/{run_id}/read")
+def read_item(run_id: int, request: Request, item: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return _reader(request, db, run_id, item)
 
 
 @router.post("/runs/{run_id}/candidate")
 def register_candidate(
-    run_id: int, source: str = Form(""), report_id: int = Form(...), index: int = Form(...),
+    run_id: int, request: Request, source: str = Form(""), report_id: int = Form(...), index: int = Form(...), choice: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
+    """조사 항목을 리서치 자료로 담는다. 보던 자리에 남는다. 비슷한 자료가 있으면 먼저 묻고(`choice` 가 비어 있을 때),
+    `choice` 가 "new" 면 따로 담고 자료 번호면 그 자료에 묶는다."""
     if source not in ("suggestion", "trend"):
         raise HTTPException(status_code=400, detail="알 수 없는 등록 종류예요.")
     report = db.get(ResearchReport, report_id)
@@ -312,50 +320,184 @@ def register_candidate(
     if not 0 <= index < len(items or []):
         raise HTTPException(status_code=404, detail="항목을 찾을 수 없어요.")
     if not isinstance(items[index], dict) or not can_register(items[index]):
-        raise HTTPException(status_code=400, detail="기존 솔루션을 밀자는 제안은 자료로 담지 않아요.")
-    solution, created = register_item(db, report, source, index, user)
-    moved = move_item_threads(db, report.id, f"{source}:{index}", solution)  # 그 항목의 대화는 솔루션으로 따라간다 (대화 화면 등록과 같은 규칙)
+        raise HTTPException(status_code=400, detail=f"기존 솔루션을 밀자는 제안은 {ontology.CANDIDATE_SHORT}로 담지 않아요.")
+    key, fragment = f"{source}:{index}", bool(request.headers.get("HX-Request"))
+    param = materials.item_param(report.id, key)
+    back = f"/research/runs/{run_id}?item={param}"
+    if not choice and materials.registered(db, [report.id]).get(f"{report.id}:{key}") is None and materials.similar(db, report, key) is not None:
+        return _reader(request, db, run_id, param, similar=_similar_view(db, report, key)) if fragment else RedirectResponse(f"{back}&ask=1", status_code=303)
+    shelf = False
+    if choice.isascii() and choice.isdigit():
+        material = db.get(Solution, int(choice))
+        if material is None or not candidates.is_candidate(material):
+            raise HTTPException(status_code=404, detail="묶을 자료를 찾을 수 없어요.")
+        shelf = material.candidate_shelved_at is not None
+        created, code = materials.join(db, material, report, key, user.id), "candidate_joined"
+        if not created:
+            material = materials.registered(db, [report.id]).get(f"{report.id}:{key}") or material
+    else:
+        material, created = register_item(db, report, source, index, user)
+        code = "candidate_registered"
+        if not created and materials.shelve(db, material, False):  # 보관해 둔 그 자료를 다시 꺼낸다
+            created, shelf, code = True, True, "candidate_unshelved"
+    moved = move_item_threads(db, report.id, key, material)  # 그 항목의 대화는 자료를 따라간다 (대화 화면 등록과 같은 규칙)
+    if created or moved:
+        db.commit()
+        mirror.sync(material)
+    else:
+        db.rollback()
     if not created:
-        if moved:
-            db.commit()
-        else:
-            db.rollback()
-        return notices.redirect(cowork.chat_url("solution", solution.id), "already_registered")
-    db.commit()
-    mirror.sync(solution)
-    return notices.redirect(cowork.chat_url("solution", solution.id), "candidate_registered")
+        code = "already_registered"
+    if fragment:
+        db.expire_all()
+        return _reader(request, db, run_id, param, done=notices.lookup(code), undo_shelf=shelf, undoable=created)
+    return notices.redirect(back + (f"&undo_id={material.id}{'-shelf' if shelf else ''}" if created else ""), code)
+
+
+def _similar_view(db: Session, report: ResearchReport, key: str) -> dict | None:
+    found = materials.similar(db, report, key)
+    if found is None:
+        return None
+    first = next(iter(materials.seen(db, [found])[found.id]), None)
+    return {"material": found, "found": first}
+
+
+@router.post("/runs/{run_id}/candidate/undo")
+def undo_candidate(
+    run_id: int, request: Request, material_id: int = Form(...), item: str = Form(""), shelf: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """방금 담은 것을 되돌린다: 묶었으면 풀고, 다시 꺼낸 것이면 도로 보관하고, 새로 만들었으면 지운다(그 사이 메모·첨부·연결이 생겼으면 지우지 않는다)."""
+    material = get_or_404(db, Solution, material_id)
+    report_id, _, rest = item.partition("-")
+    key = rest.replace("-", ":", 1)
+    if not report_id.isdigit() or not candidates.is_candidate(material):
+        raise HTTPException(status_code=404, detail="되돌릴 자료를 찾을 수 없어요.")
+    rid, code = int(report_id), "candidate_unpicked"
+    if materials.unjoin(db, material, rid, key, shelve_again=bool(shelf)):
+        db.commit()
+        mirror.sync(material)
+    elif shelf and materials.shelve(db, material, True):
+        db.commit()
+        mirror.sync(material)
+    elif can_delete(user, material) and materials.can_unpick(db, material, rid, key):
+        materials.threads_back(db, material)
+        db.flush()
+        mirror.remove(material)
+        clear_file_targets(db, "solution", material.id)
+        db.delete(material)
+        db.commit()
+    else:
+        db.rollback()
+        code = "candidate_unpick_kept"
+    if request.headers.get("HX-Request"):
+        db.expire_all()
+        return _reader(request, db, run_id, item, done=notices.lookup(code))
+    return notices.redirect(f"/research/runs/{run_id}?item={item}", code)
 
 
 CANDIDATES = "/research/candidates"
 
 
-def _sources(db: Session, rows: list[Solution]) -> dict[int, dict]:
-    """리서치 자료마다 어느 조사에서 나왔나: {번호: {"label", "url", "day"}}. 유래가 없거나 조사가 지워졌으면 주소 없이 이름만. 질의 한 번."""
-    ids = {s.origin_id for s in rows if s.origin_type == ontology.ORIGIN_RESEARCH and s.origin_id}
-    reports = {r.id: r for r in db.scalars(select(ResearchReport).where(ResearchReport.id.in_(ids)).options(selectinload(ResearchReport.run)))} if ids else {}
-    out = {}
-    for s in rows:
-        r = reports.get(s.origin_id) if s.origin_type == ontology.ORIGIN_RESEARCH else None
-        if r is None:
-            out[s.id] = {"label": "조사 삭제됨" if s.origin_type == ontology.ORIGIN_RESEARCH else "옛 등록", "url": None, "day": None}
-            continue
-        anchor = "#suggestions" if r.kind == "suggest" else f"#{r.area}"
-        out[s.id] = {"label": report_name(r), "url": f"/research/runs/{r.run_id}{anchor}", "day": r.run.started_at}
-    return out
+MOVED_SEEN_COOKIE = "research_moved_seen"  # 옮겨 온 안내를 닫은 때 (옮긴 때와 같으면 다시 보이지 않는다)
+
+
+def _group_choices(request: Request, current: str) -> list[dict]:
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("group", "page", "notice", "nt", "undo_id", "pick")]
+    return [{"code": c, "label": label, "href": f"{CANDIDATES}?{urlencode([*keep, ('group', c)])}", "active": c == current} for c, label in view.MATERIAL_GROUPS.items()]
 
 
 @router.get("/candidates")
-def list_candidates(request: Request, q: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """리서치 › 리서치 자료: 조사에서 담은 것 (조사 내용과 나눠 본다, 사용자 결정 2026-12-31)."""
-    rows = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field))
-    q = q.strip()
-    if q:
-        needle = q.casefold()
-        rows = [s for s in rows if needle in "\n".join((s.name, s.summary or "", s.description or "", s.tags or "")).casefold()]
-    pg = paginate(rows, page)
-    return render(request, "research/candidates.html", pg=pg, q=q, info=row_info(db, "solution", pg.items), sources=_sources(db, pg.items),
-                  suspects=[] if q else candidates.suspects(db), waiting=candidates.waiting_count(db) if user.role == ontology.USER_ROLE_ADMIN else 0,
-                  undoable=len(candidates.undoable(db)) if user.role == ontology.USER_ROLE_ADMIN else 0)
+def list_candidates(request: Request, q: str = "", show: str = "", group: str = "kind", run: str = "", moved: str = "",
+                    user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """리서치 › 리서치 자료 한눈판: 담은 자료를 종류나 조사로 묶어 모두 펼친다 (시안 2026-12-31)."""
+    state = candidates.move_state(db) or {}
+    if moved == "seen":  # "옮겨 왔어요" 안내의 확인
+        response = RedirectResponse(CANDIDATES, status_code=303)
+        response.set_cookie(MOVED_SEEN_COOKIE, state.get("at", ""), max_age=60 * 60 * 24 * 400, path=CANDIDATES, httponly=True, samesite="lax")
+        return response
+    everything = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field), selectinload(Solution.business_types), selectinload(Solution.files))
+    seen, uses = materials.seen(db, everything), materials.uses(db, everything)
+    q, show, group = q.strip(), show if show in view.MATERIAL_SHOW else "", group if group in view.MATERIAL_GROUPS else "kind"
+    only = db.get(ResearchRun, int(run)) if run.isascii() and run.isdigit() and len(run) < 18 else None
+    needle = q.casefold()
+
+    def match(s: Solution) -> bool:
+        if only is not None and not any(f.run_id == only.id for f in seen[s.id]):
+            return False
+        text = [s.name, s.summary, s.description, s.candidate_memo, s.tags, *(u.name or "" for u in uses[s.id]), *(f"{f.title}\n{f.body}\n{f.reason}" for f in seen[s.id])]
+        return not needle or needle in "\n".join(x or "" for x in text).casefold()
+
+    rows = [s for s in everything if match(s)]
+    active = [s for s in rows if s.candidate_shelved_at is None]
+    lists = {"": active, "used": [s for s in active if uses[s.id]], "unused": [s for s in active if not uses[s.id]], "shelf": [s for s in rows if s.candidate_shelved_at is not None]}
+    if only is not None and not show and not active and lists["shelf"]:  # 그 조사의 자료를 모두 보관했으면 보관을 보여 준다
+        show = "shelf"
+    tabs = _keep_tabs(ui.seg_tabs(request, "show", list(view.MATERIAL_SHOW.items()), {k: len(v) for k, v in lists.items()}, show, len(active)))
+    admin = user.role == ontology.USER_ROLE_ADMIN
+    undo = request.query_params.get("undo_id", "")
+    undo = next((s for s in everything if str(s.id) == undo and s.candidate_shelved_at is not None), None)
+    return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses,
+                  q=q, show=show, tabs=tabs, group=group, group_choices=_group_choices(request, group), only=only, view=view, undo=undo,
+                  moved=len(candidates.undoable(db)) if state.get("moved") and request.cookies.get(MOVED_SEEN_COOKIE) != state.get("at") else 0,
+                  suspects=[] if q or show or only else candidates.suspects(db), waiting=candidates.waiting_count(db) if admin else 0,
+                  undoable=len(candidates.undoable(db)) if admin else 0, scope_counts=_tab_counts(db), scope_in_page=True)
+
+
+def _candidate(db: Session, solution_id: int) -> Solution:
+    solution = get_or_404(db, Solution, solution_id)
+    if not candidates.is_candidate(solution):
+        raise HTTPException(status_code=404, detail="리서치 자료를 찾을 수 없어요.")
+    return solution
+
+
+def _candidate_ctx(db: Session, s: Solution) -> dict:
+    found = materials.seen(db, [s])[s.id]
+    chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
+    return {"s": s, "found": found, "uses": materials.uses(db, [s])[s.id], "added": materials.added(db, s, found), "chats": chats, "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+
+
+@router.get("/candidates/{solution_id}/preview")
+def candidate_preview(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """한눈판 미리보기 조각."""
+    return render(request, "research/_material.html", **_candidate_ctx(db, _candidate(db, solution_id)))
+
+
+def _shelf_back(request: Request, solution_id: int) -> str:
+    """보관·꺼내기 뒤 갈 곳: 보던 한눈판(조건 그대로), 아니면 그 자료."""
+    ref = urlsplit(request.headers.get("referer", ""))
+    if ref.netloc != request.url.netloc or ref.path != CANDIDATES:
+        return candidates.url(solution_id)
+    keep = [(k, v) for k, v in parse_qsl(ref.query) if k not in ("notice", "nt", "undo_id", "prev")]
+    return CANDIDATES + (f"?{urlencode(keep)}" if keep else "")
+
+
+@router.post("/candidates/{solution_id}/shelf")
+def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+                    mirror: KnowledgeMirror = Depends(get_mirror)):
+    """보관하기(on=1)·다시 꺼내기. 지우지 않으므로 묻지 않고, 보관한 뒤에는 되돌리기를 준다."""
+    solution = _candidate(db, solution_id)
+    if materials.shelve(db, solution, on == "1"):
+        db.commit()
+        mirror.sync(solution)
+    back = _shelf_back(request, solution_id)
+    if on == "1":
+        back += ("&" if "?" in back else "?") + f"undo_id={solution_id}"
+    return notices.redirect(back, "candidate_shelved" if on == "1" else "candidate_unshelved")
+
+
+@router.post("/candidates/{solution_id}/memo")
+def candidate_memo(solution_id: int, request: Request, memo: str = Form(""), was: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+                   mirror: KnowledgeMirror = Depends(get_mirror)):
+    """자료에 사람이 덧붙이는 메모. 여는 동안 다른 사람이 고쳤으면(`was` 가 지금 글과 다르면) 지우지 않고 뒤에 이어 붙인다."""
+    solution = _candidate(db, solution_id)
+    text, was, now = (x.replace("\r\n", "\n").strip() for x in (memo, was, solution.candidate_memo or ""))
+    if was != now and now and now not in text:
+        text = f"{now}\n{text}" if text else now
+    solution.candidate_memo = text[:materials.MEMO_MAX]
+    db.commit()
+    mirror.sync(solution)
+    return notices.redirect(_shelf_back(request, solution_id), "saved")
 
 
 def _resync(db: Session, mirror: KnowledgeMirror, ids: list[int]) -> None:
@@ -393,7 +535,8 @@ def candidate_page(solution_id: int, request: Request, user: User = Depends(requ
     solution = get_or_404(db, Solution, solution_id)
     if not candidates.is_candidate(solution):
         return RedirectResponse(f"/solutions/{solution.id}" + (f"?{request.url.query}" if request.url.query else ""), status_code=303)
-    return detail_page(request, db, user, solution)
+    ctx = _candidate_ctx(db, solution)
+    return detail_page(request, db, user, solution, **{k: v for k, v in ctx.items() if k != "s"})
 
 
 @router.post("/candidates/{solution_id}/move")
@@ -431,6 +574,7 @@ def delete_run(run_id: int, admin: User = Depends(require_admin), db: Session = 
     for report in list(run.reports):  # 사본 경로는 보고서 행에서 나오므로 지우기 전에 먼저 지운다
         mirror.remove(report)
     report_ids = [r.id for r in run.reports]
+    materials.keep_items(db, report_ids)  # 담은 자료의 내용·출처·날짜는 남긴다 (조사를 지워도 자료는 지워지지 않는다)
     origin.clear_dangling(db, ontology.ORIGIN_RESEARCH, report_ids)  # 같은 트랜잭션에서 유래의 번호를 비운다
     # 일부러 Core delete 로 직접 지운다 (cowork 의 ORM before_flush 처리기도 지운 보고서의 대화를 지우지만, 실행→보고서 연쇄 삭제에 기대지 않는다)
     if report_ids:  # 리서치 항목 대화도 같은 트랜잭션에서 (솔루션으로 옮긴 대화는 남는다)
