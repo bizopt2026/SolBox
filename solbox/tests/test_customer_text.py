@@ -207,13 +207,17 @@ def test_author_is_told(tmp_path):
 # ---------------------------------------------------------------- 연락처
 
 @pytest.mark.parametrize("text", ["02-123-4567", "(02) 1234-5678", "031.123.4567", "010 1234 5678", "01012345678", "070-1234-5678", "+82 10-1234-5678", "0505-123-4567", "전화02-123-4567", "T.02-123-4567로",
-                                  "대표번호 1588-1234", "문의: 1600 1234", "hong@example.test", "메일은 hong.g@mail.example.test 입니다"])
+                                  "대표번호 1588-1234", "문의: 1600 1234", "hong@example.test", "메일은 hong.g@mail.example.test 입니다",
+                                  "02–123–4567", "010 — 1234 — 5678", "02 - 123 - 4567", "０２－１２３－４５６７", "０１０ １２３４ ５６７８", "1588-1234", "１５８８–１２３４", "1577 - 0100", "가맹 문의 1600–1800",
+                                  "+1 415-555-0100", "+44 20 7946 0958", "+81-3-1234-5678", "+1 (415) 555-0100", "Tel. 415-555-0100", "phone: (415) 555-0100"])
 def test_contacts_are_found(text):
     assert has_contact(text) and has_contact(f"가나 {text}")
 
 
 @pytest.mark.parametrize("text", ["2026-12-31", "2026.01.02 ~ 2027.02.2028", "2026. 1. 2.", "20261231", "120만 원", "1,200,000,000원", "3000000000원", "1000 2000 3000", "0.021 1234 5678", "1500-2000 kWh", "1600-1800명",
-                                  "024 1234원", "설비 AB-02-123-4567", "2027-02-1234-5678", "담당: 시설팀", "담당: 사람마다 다릅니다", "24시간 365일", "연락처를 한곳에 모읍니다", "2026년 1588 1234", "02 1억 2000만 원", "단계 01 2027 2028"])
+                                  "024 1234원", "설비 AB-02-123-4567", "2027-02-1234-5678", "담당: 시설팀", "담당: 사람마다 다릅니다", "24시간 365일", "연락처를 한곳에 모읍니다", "2026년 1588 1234", "02 1억 2000만 원", "단계 01 2027 2028",
+                                  "2019–2023", "2019 – 2023년", "２０１９－２０２３", "1600–1800", "1588-1600", "1800 - 2400", "1,500–2,000만 원", "1588-1234mm", "규격 1588-1234", "모델: 1588-1234", "AB-1588-1234", "1588-1234-01", "문서 번호 1544-0001",
+                                  "+15 000 000 000원", "+3.2%p", "+120 000 000 원", "415-555-0100", "문의 2026-12-31", "문의: 2026. 12. 31. 까지", "2027-01-15 ~ 2027-02-28", "₩1588-", "250–300–4000"])
 def test_dates_amounts_and_codes_are_not_contacts(text):
     assert not has_contact(text)
     slide = {**_full("table"), "rows": [["첫째", text, "둘"], ["둘째", "셋", "넷"]]}
@@ -247,6 +251,32 @@ def test_title_with_contact_is_replaced(db, settings):
     db.commit()
     out = materials.customer_deck(db, p)
     assert "5555" not in json.dumps(out) and "5555" not in materials.customer_title(db, p) and out["slides"][0]["title"] == out["title"] != ""
+
+
+def test_long_text_is_read_quickly():
+    import time
+
+    start = time.perf_counter()
+    for text in ("a" * 60000, "a.b-" * 15000, "0" * 60000, "+1 " * 20000, "문의 " * 20000, "1588-" * 12000):
+        assert not has_contact(text)
+    assert time.perf_counter() - start < 3
+
+
+def test_title_never_takes_a_section_name_with_the_other_kind():
+    s = {**_full("steps"), "title": CONTACT, "section": "7.3% 과제"}
+    for slide in (s, {**s, "title": BAD, "section": CONTACT}, {**s, "sources": ["y"]}):
+        out = json.dumps(materials.customer_outline(_outline(slide)), ensure_ascii=False)
+        assert "7.3" not in out and "@" not in out
+
+
+def test_person_line_is_told_not_removed(tmp_path):
+    outline = {"title": "제안", "slides": [{"kind": "cover", "title": "표지"}, {**_full("bullets"), "bullets": ["담당: 김가상", "점검: 달마다"]}, {**_full("bullets"), "bullets": ["담당: 시설팀", "점검: 달마다"]}]}
+    out, stats = materials.customer_outline(outline), {}
+    assert out is outline
+    build_deck(out, tmp_path / "a.pptx", audience="customer", stats=stats, contact=["담당: 이우리"], today=date(2026, 12, 31))
+    assert len([f for f in stats["quality"] if f["gate"] == "담당 이름"]) == 1
+    build_deck(out, tmp_path / "b.pptx", audience="internal", stats=stats, today=date(2026, 12, 31))
+    assert not [f for f in stats["quality"] if f["gate"] == "담당 이름"]
 
 
 @pytest.mark.parametrize("attached", [True, False])
