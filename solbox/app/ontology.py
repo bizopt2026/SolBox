@@ -56,6 +56,11 @@ ACTIVITY_KINDS = {  # 활동 종류
     "survey": "수요조사",
     "other": "기타",
 }
+# 받은 메모로 만든 기록의 상태 (2026-12-31, app/minutes.py). 빈 값은 해당 없음 (사람이 쓴 기록, 짧은 메모, 옛 기록)
+# pending: AI가 정리해 저장했고 기록한 사람이 아직 읽지 않았다 / done: 읽고 "확인함"을 눌렀다 / kept: AI 없이 원문만 보관했다 (팀에는 제목·고객·날짜만)
+ACTIVITY_REVIEWS = {"pending": "확인 전", "done": "확인함", "kept": "원문만"}
+REVIEW_PENDING, REVIEW_DONE, REVIEW_KEPT = "pending", "done", "kept"
+REVIEW_NOT_FOR_AI = (REVIEW_PENDING, REVIEW_KEPT)  # AI가 읽는 곳(지식 사본·분석·보고 문구·대화·리서치)에 넣지 않는 상태
 ACTIVITY_KIND_DEFAULT = "meeting"
 ACTIVITY_KIND_OTHER = "other"
 
@@ -174,6 +179,7 @@ JOB_ACTIVE = (JOB_PENDING, JOB_RUNNING)  # 아직 끝나지 않은 상태
 
 JOB_KINDS = {
     "activity_structure": "활동 기록 AI 정리",
+    "memo_minutes": "받은 메모 회의록 정리",
     "solution_draft": "솔루션 소개 초안",
     "proposal_directions": "제안 방향 만들기",
     "proposal_chat": "제안 채팅 답변",
@@ -206,6 +212,7 @@ JOB_KINDS = {
 # AI 작업 종류별 예상 시간 (대기 안내에 쓴다)
 JOB_EXPECTED = {
     "activity_structure": "보통 20초 안에",
+    "memo_minutes": "보통 1분 안에 (긴 전사록은 더 걸려요)",
     "solution_draft": "보통 30초 안에",
     "proposal_directions": "보통 1분 안에",
     "proposal_chat": "보통 1분 안에",
@@ -656,6 +663,7 @@ CONTRACT_CURRENCY_DEFAULT = "KRW"
 CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("stage", "발굴 단계", STAGES, STAGE_DEFAULT, STAGE_DESCRIPTIONS),
     CodeList("activity_kind", "활동 종류", ACTIVITY_KINDS, ACTIVITY_KIND_DEFAULT),
+    CodeList("activity_review", "회의록 확인 상태", ACTIVITY_REVIEWS),
     CodeList("file_kind", "자료 종류", FILE_KINDS, FILE_KIND_DEFAULT),
     CodeList("proposal_status", "제안 진행 단계", PROPOSAL_STATUSES, PROPOSAL_STATUS_DEFAULT),
     CodeList("proposal_step", "제안 단계 표시줄", PROPOSAL_STEPS),
@@ -711,6 +719,7 @@ CODE_TONES: dict[str, dict[str, str]] = {
     "activity_kind": {"meeting": "slate", "partner": "violet", "tapping": "warn", "survey": "brand", "other": "slate"},
     "proposal_status": {"new": "slate", "directions": "brand", "refining": "violet", "outlined": "warn", "deck": "ok"},
     "intake_status": {"uploaded": "brand", "analyzing": "warn", "ready": "violet", "applying": "warn", "applied": "ok", "failed": "bad", "discarded": "slate"},
+    "activity_review": {"pending": "warn", "done": "ok", "kept": "slate"},
     "read_status": {"ok": "ok", "failed": "bad", "unsupported": "slate", "drm": "warn", "needs_transcript": "warn", "pending_transcript": "brand"},
     "plan_item_kind": {"new_solution": "violet", "add_to_solution": "violet", "add_contact": "ok", "activity": "brand", "new_customer": "ok",
                        "new_partner": "ok", "unplaced": "slate"},

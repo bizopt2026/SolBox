@@ -100,9 +100,10 @@ flowchart LR
 | `app/cowork.py`, `cowork_items.py`, `ai_inbox.py` | AI 대화, AI 제안함 (종류별 묶음·고른 제안 한 번에 반영은 `routers/ai_inbox.py`) |
 | `app/team_chat.py`, `routers/team_chat.py`, `templates/team_chat/` | 팀 대화(기록 옆 대화): 기록 하나와 팀 하나에 하나, 쓰기 잠금 안에서 저장, 내 글 지우기, 읽은 곳, @부르기(사용자 번호로 저장), 후속 조치로 만들기·활동 기록으로 남기기, 합치기·지우기 처리. 볼 수 있는 조건은 `visibility.chat_visible`(관리자도 자기 팀 것만) |
 | `app/thingz.py` | 메모함 (띵즈 할 일 받기) |
+| `app/minutes.py`, `ai/minutes_tasks.py` | 받은 메모 → 회의록: 기록 누르기(`press`), 작업이 끝나면 저장(`save_minutes`, 메모마다 작업 하나 `memo_minutes`), 확인함(`confirm`), 기록 안 함, 원문을 읽는 단 한 곳(`transcript_for`), AI 재료에서 뺄 기록(`for_ai`) |
 | `app/contracts.py`, `routers/contracts.py` | 계약 기록: 상대방(고객·파트너 하나)·폼 검사·상태 이력·계약서 판과 판마다 검토 의견·요청 자료·첨부(주소 글)·회신 대기 일수·알림 날짜(해지 통지 기한·만료 30일 전)·수주 영업기회에서 채운 초안 (2026-12-21) |
 | `app/contract_upload.py`, `ai/contract_tasks.py`, `prompts/contract_extract.md` | 계약서 올리기: 글을 뽑을 수 있는 파일(PDF·Word·한글 .hwpx·글)은 글을 읽고 원본은 바로 지움(글 길, 도구 없음), 스캔 PDF·사진은 작업마다 만든 폴더에 두고 Claude CLI 가 그 폴더 안 Read 로 직접 봄(파일 길, `file_scope`), 작업 폴더 `contract_work/` 는 AI 작업이 끝나면 지움, AI 작업 `contract_extract` 가 기본 항목·특이사항을 뽑고, 확인 화면(`/contracts/draft/{작업}`)에서 사람이 고쳐 저장 (2026-12-21) |
-| `app/memo_batch.py` | 메모함 여러 건 기록: 메모마다 활동 기록 초안(고객·종류·날짜, 규칙으로)과 한 번에 남기기 (클릭 줄이기 2026-12-21) |
+| `app/memo_batch.py` | 받은 메모의 처음 값(고객·종류·날짜)을 규칙으로 짐작 (AI가 꺼져도 됨) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
@@ -142,7 +143,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 69개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 리서치 자료(`candidate_items`, `material_uses`), 팀 대화(`team_chats`, `team_chat_messages`, `team_chat_mentions`, `team_chat_reads`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
+| `app.db` | SQLite DB (원본). 모델 표 70개: 사용자·팀(`users`, `teams`, `user_team_changes`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `activity_transcripts`(받은 메모의 전사록 원문, 기록한 본인만), `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 리서치 자료(`candidate_items`, `material_uses`), 팀 대화(`team_chats`, `team_chat_messages`, `team_chat_mentions`, `team_chat_reads`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `uploads/solutions/<번호>/자료글.md`, `uploads/workspaces/<strategy\|initiative>/<번호>/자료글.md` | 그 솔루션·사업 방향·과제의 자료에서 처음 올릴 때 뽑은 글과 출처 (`app/file_texts.py`). 원본에 나중에 DRM 이 걸려도 이 글을 써요. 평문이고, 원본과 함께 백업되고 자료나 그 대상을 지우면 함께 지워져요(못 지운 것은 다음 시작 때 삭제 기록을 보고 정리). `자료글-못읽음-<시각>.md` 는 어느 자료 것인지 모르는 글이에요 |
 | `knowledge/` | DB 와 `자료글.md` 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
@@ -181,6 +182,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |
 | 2026-12-30 | 3번 `leftovers.py`: 통째로 지울 때 남는 원본 정리, 시작 때 `rebuild_if_stale` 다음에 한 번. DB 변경 없음 | 남은 원본 정리 PR |
 | 2026-12-31 | 팀 대화 ①: 3번 `team_chat.py`·`routers/team_chat.py`, 5번 새 표 네 개(시작 때 `create_all` 이 만듦)와 새 칸 `activities.from_team_chat`(시작 때 `migrate` 가 옛 DB 에 더함, 팀 대화의 후속 조치를 모을 기록의 표시로 아직 쓰지 않음) | 팀 대화 ① PR |

@@ -1180,23 +1180,28 @@
   function summaryFields(form, name) { // form="…" 로 폼 밖에 둔 칸(AI 제안함의 줄 체크)도 함께 (form.elements)
     return Array.prototype.filter.call(form.elements, function (f) { return f.name === name; });
   }
+  function summaryOnly(el) { // data-count-only="long": 그 표시(data-long="1")가 있는 칸만 센다 (받은 메모의 긴 메모·짧은 메모)
+    var only = el.getAttribute("data-count-only");
+    return function (f) { return f.checked && (!only || f.getAttribute("data-" + only) === "1"); };
+  }
   function summaryCounts(form, root) {
     root.querySelectorAll("[data-count-checked]").forEach(function (b) {
-      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(function (f) { return f.checked; }).length;
+      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
     });
     root.querySelectorAll("[data-count-filled]").forEach(function (b) {
       b.textContent = summaryFields(form, b.getAttribute("data-count-filled")).filter(function (f) { return (f.value || "").trim(); }).length;
     });
     root.querySelectorAll("[data-show-checked]").forEach(function (li) {
-      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(function (f) { return f.checked; });
+      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(summaryOnly(li));
     });
   }
   document.querySelectorAll("form[data-summary]").forEach(function (form) {
     var box = form.querySelector("[data-summary-box]");
     if (!box) return;
-    summaryCounts(form, box);
-    document.addEventListener("change", function (e) { if (e.target.form === form) summaryCounts(form, box); });
-    document.addEventListener("input", function (e) { if (e.target.form === form) summaryCounts(form, box); });
+    var refresh = function () { summaryCounts(form, form); }; // 상자와, 폼의 막대에 있는 건수까지
+    refresh();
+    document.addEventListener("change", function (e) { if (e.target.form === form) refresh(); });
+    document.addEventListener("input", function (e) { if (e.target.form === form) refresh(); });
   });
   document.addEventListener("submit", function (e) {
     var form = e.target;
@@ -1235,6 +1240,86 @@
     }
   });
   window.addEventListener("pageshow", function () { document.querySelectorAll("form[data-summary]").forEach(function (f) { delete f.dataset.confirmed; }); });
+
+  // 받은 메모 (2026-12-31): 줄 펼치기, 고객 이름 확인, 저장 뒤 하던 자리 지키기
+  (function () {
+    var list = document.querySelector(".memo-list");
+    var bulk = document.getElementById("memo-bulk");
+    if (!list || !bulk) return;
+    var KEY = "memo-keep";
+    function here() { // 알림을 뺀 주소: 같은 탭·찾는 말·쪽에서만 되살린다
+      var p = new URLSearchParams(location.search);
+      return location.pathname + "|" + ["box", "q", "page"].map(function (k) { var v = p.get(k) || ""; return (k === "box" && v === "todo") || (k === "page" && v === "1") ? "" : v; }).join("|");
+    }
+    function toggle(row, open) {
+      var btn = row.querySelector("[data-memo-toggle]");
+      if (open) list.querySelectorAll(".memo-row.is-open").forEach(function (o) { if (o !== row) toggle(o, false); }); // 한 번에 하나
+      row.classList.toggle("is-open", open);
+      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+      var x = row.querySelector(".memo-x-review");
+      if (open && x && window.htmx) window.htmx.trigger(x, "memo-open");
+    }
+    list.addEventListener("click", function (e) {
+      var row = e.target.closest(".memo-row");
+      if (!row) return;
+      var link = e.target.closest("[data-memo-open]");
+      if (link && (e.metaKey || e.ctrlKey || e.shiftKey || !window.htmx)) return; // 새 탭으로 열기는 그대로
+      if (link || e.target.closest("[data-memo-toggle]")) { e.preventDefault(); toggle(row, link ? true : !row.classList.contains("is-open")); }
+    });
+    list.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      var row = list.querySelector(".memo-row.is-open");
+      if (!row) return;
+      toggle(row, false);
+      var btn = row.querySelector("[data-memo-toggle]");
+      if (btn) btn.focus();
+    });
+    function checkCustomer(input) { // 등록된 고객인지 (다른 이름까지, 서버 규칙). 막지 않고 알리기만
+      var name = input.value.trim(), warn = document.getElementById(input.getAttribute("aria-describedby"));
+      function show(bad) { input.classList.toggle("is-unknown", bad); if (warn) warn.hidden = !bad; }
+      if (!name) { show(false); return; }
+      fetch("/memos/customer?name=" + encodeURIComponent(name), { credentials: "same-origin" }).then(function (r) { return r.json(); })
+        .then(function (d) { if (input.value.trim() === name) show(d.known === false); }).catch(function () { show(false); });
+    }
+    function phoneLine(row) { // 휴대폰 둘째 줄 "고객 · 12/31" 을 칸의 값과 맞춘다
+      var c = row.querySelector("[data-memo-customer]"), d = row.querySelector("[data-memo-date]");
+      var who = row.querySelector("[data-memo-who]"), day = row.querySelector("[data-memo-day]");
+      if (c && who && c.value.trim()) who.textContent = c.value.trim();
+      if (d && day && d.value) day.textContent = d.value.slice(5).split("-").map(Number).join("/");
+    }
+    list.addEventListener("change", function (e) {
+      if (e.target.matches("[data-memo-customer]")) checkCustomer(e.target);
+      if (e.target.matches(".memo-f")) phoneLine(e.target.closest(".memo-row"));
+    });
+    // 한 건을 기록하면 화면을 새로 그린다: 다른 줄에 적던 값·체크와 스크롤 자리를 되살린다
+    document.addEventListener("submit", function (e) {
+      if (e.target !== bulk || e.defaultPrevented) return;
+      var only = e.submitter && (e.submitter.name === "only" || e.submitter.name === "keep") ? e.submitter.value : null;
+      var keep = { at: here(), y: window.scrollY, values: {}, picks: [] };
+      Array.prototype.forEach.call(bulk.elements, function (f) {
+        if (f.name === "pick") { if (f.checked && only !== null && f.value !== only) keep.picks.push(f.value); return; }
+        if (!/^(customer|kind|date)_\d+$/.test(f.name)) return;
+        var first = f.tagName === "SELECT" ? (Array.prototype.filter.call(f.options, function (o) { return o.defaultSelected; })[0] || {}).value : f.defaultValue;
+        if (f.value !== first) keep.values[f.name] = f.value;
+      });
+      try { sessionStorage.setItem(KEY, JSON.stringify(keep)); } catch (err) { /* 저장하지 못해도 기록은 된다 */ }
+    });
+    (function () {
+      var saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (err) { saved = null; }
+      if (!saved || saved.at !== here()) return;
+      Object.keys(saved.values).forEach(function (name) {
+        var f = bulk.elements.namedItem(name);
+        if (!f || !f.closest) return;
+        f.value = saved.values[name];
+        f.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      list.querySelectorAll('input[name="pick"]').forEach(function (b) { if (saved.picks.indexOf(b.value) >= 0) { b.checked = true; b.dispatchEvent(new Event("change", { bubbles: true })); } });
+      window.scrollTo(0, saved.y);
+    })();
+    var target = /^#memo-\d+$/.test(location.hash) && document.querySelector(location.hash);
+    if (target && target.classList.contains("memo-row")) toggle(target, true);
+  })();
 
   // 글 칸 높이: 쓰는 만큼 늘어나고 (CSS 의 최대 높이에서 멈추고 그 뒤로는 스크롤), 접힌 칸이 열릴 때·HTMX 로 바뀔 때도 맞춘다
   function fit(t) {

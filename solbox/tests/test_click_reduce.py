@@ -123,16 +123,19 @@ def test_guess_customer_needs_exactly_one():
     assert memo_batch.guess_customer(idx, "아무 고객 없음") is None
 
 
-def test_memo_list_shows_drafts_and_checks_confident(user_client, db):
+def test_memo_list_picks_nothing_and_fills_what_rules_find(user_client, db):
+    """처음에는 아무것도 고르지 않는다 (2026-12-31: AI가 쓴 글이 팀에 바로 보이니 직접 고른다). 고객·날짜의 처음 값은 규칙으로."""
     kim = _kim(db)
     db.add(Customer(name="가나시청"))
     db.commit()
     a = _memo(db, kim, "a", "가나시청 통화, 부지 자료 요청", completed_on=date(2026, 12, 14), status="done")
     b = _memo(db, kim, "b", "견적 다시 보내기")
     page = user_client.get("/memos").text
-    assert f'name="pick" value="{a.id}" form="memo-bulk" checked' in page
-    assert f'name="pick" value="{b.id}" form="memo-bulk">' in page and "고객 고르기" in page
-    assert f'name="date_{a.id}" value="2026-12-14"' in page and "고른 메모 기록" in page and "data-summary" in page
+    for m in (a, b):
+        assert f'name="pick" value="{m.id}" form="memo-bulk"' in page
+    assert " checked" not in page.split('class="memo-list"')[1].split("</ul>\n<datalist")[0]
+    assert f'name="customer_{a.id}" value="가나시청"' in page and f'name="customer_{b.id}" value=""' in page
+    assert f'name="date_{a.id}" value="2026-12-14"' in page and "data-summary" in page and "건 기록" in page
 
 
 def test_memo_record_creates_activities_and_links(user_client, db):
@@ -146,16 +149,16 @@ def test_memo_record_creates_activities_and_links(user_client, db):
     r = user_client.post("/memos/record", data={"pick": [str(a.id), str(b.id), str(other.id), "x"], f"customer_{a.id}": "가나시청", f"kind_{a.id}": "meeting",
                                                 f"date_{a.id}": "2026-12-15", f"customer_{b.id}": "없는 고객", f"kind_{b.id}": "nope", f"date_{b.id}": "bad"},
                          follow_redirects=False)
-    assert nloc(r) == "/memos?box=recorded&notice=memo_batch.2"
-    db.refresh(a)
-    db.refresh(b)
-    db.refresh(other)
+    assert nloc(r) == "/memos?notice=memo_batch.2.0.1.0"  # 바로 저장 2, AI 0, 등록되지 않은 고객 이름 1
+    for m in (a, b, other):
+        db.refresh(m)
     act_a, act_b = db.get(Activity, a.activity_id), db.get(Activity, b.activity_id)
     assert act_a.kind == "meeting" and act_a.date == date(2026, 12, 15) and [x.id for x in act_a.customers] == [c.id] and "다음 주 현장" in act_a.raw_text
     assert act_b.kind == ontology.ACTIVITY_KIND_OTHER and act_b.customers == [] and act_b.date == date(2026, 12, 15)
     assert other.activity_id is None
     again = user_client.post("/memos/record", data={"pick": [str(a.id)]}, follow_redirects=False)
-    assert nloc(again) == "/memos?notice=memo_batch_none" and db.scalar(select(Activity.id).order_by(Activity.id.desc())) == act_b.id
+    assert nloc(again) == "/memos?notice=memo_again" and db.scalar(select(Activity.id).order_by(Activity.id.desc())) == act_b.id
+    assert nloc(user_client.post("/memos/record", data={}, follow_redirects=False)) == "/memos?notice=memo_batch_none"
 
 
 def make_other_memo(db):

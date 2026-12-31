@@ -348,16 +348,16 @@ def link_contacts(db: Session, user: User, a: Activity, contact_ids, new_people,
     return made
 
 
-def auto_link_contacts(db: Session, a: Activity, attendees=()) -> int:
+def auto_link_contacts(db: Session, a: Activity, attendees=(), text: str | None = None) -> int:
     """피커가 없는 저장(메모 "저장"·직접 입력 새 폼·올리기)의 자동 연결: AI 참석자 중 정확히 맞은 사람 + 글에 이름이 나온 사람 (같은 이름이 둘이면 잇지 않는다).
-    이미 이어진 사람은 그대로. 더한 수를 돌려준다."""
+    이미 이어진 사람은 그대로. 더한 수를 돌려준다. `text` 는 이름을 찾을 글 (전사록처럼 기록에 넣지 않는 글일 때. 없으면 원문·정리본)."""
     from app import contacts as ct
 
     db.flush()
     scope = contact_scope(a)
     by_id = {p.id: p for p in scope}
     found = [by_id[m["contact_id"]] for m in ct.match_attendees(scope, ct.attendee_list(attendees), ct.staff_names(db)) if m["status"] == "matched"]
-    found += ct.found_in_text(scope, f"{a.raw_text or ''}\n{a.summary_md or ''}", ct.staff_names(db))
+    found += ct.found_in_text(scope, text if text is not None else f"{a.raw_text or ''}\n{a.summary_md or ''}", ct.staff_names(db))
     added = [p for p in dict.fromkeys(found) if p not in a.contacts]
     a.contacts = list(a.contacts) + added
     return len(added)

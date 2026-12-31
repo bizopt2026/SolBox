@@ -15,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import alignment, ontology
-from app.models import BM, AIJob, AIThread, AppSetting, Intake, Opportunity, Proposal, Report, ResearchReport, Solution
+from app.models import BM, AIJob, AIThread, AppSetting, Intake, Memo, Opportunity, Proposal, Report, ResearchReport, Solution
 
 AREA_KIND = "research_area"
 SLIDE_KIND = "proposal_slide"
@@ -31,6 +31,7 @@ RECORDS = {
     "intake_analyze": ("intake_id", Intake),
     "opportunity_review": ("opportunity_id", Opportunity),
     "bm_ideas": ("bm_id", BM),
+    "memo_minutes": ("memo_id", Memo),
 }
 
 
@@ -53,6 +54,8 @@ def _closed(db: Session, kind: str, target: tuple) -> bool:
     obj = db.get(RECORDS[kind][1], target[0])
     if kind == SLIDE_KIND and obj is not None and target[1] is not None:  # 구성안이 짧아져 그 장이 없으면 다시 쓸 수 없다
         return target[1] >= len((obj.outline or {}).get("slides") or [])
+    if isinstance(obj, Memo):  # 원문만 보관했거나 "기록 안 함"으로 옮겼으면 다시 할 일이 없다
+        return obj.record_job_id is None
     if isinstance(obj, Intake):
         return obj.status in ("applied", "discarded")
     if isinstance(obj, Report):

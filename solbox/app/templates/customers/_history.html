@@ -7,7 +7,7 @@
       <ul class="sub-list history">
         {% for r in hrows %}{% set a = r.activity %}
         <li>
-          <div class="li-row"><span class="num">{{ kdate(a.date) if a.date else "날짜 없음" }}</span> {{ pill("activity_kind", a.kind) }} <span class="grow"><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a></span></div>
+          <div class="li-row"><span class="num">{{ kdate(a.date) if a.date else "날짜 없음" }}</span> {{ pill("activity_kind", a.kind) }} <span class="grow"><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a></span>{% if a.review_state in ont.REVIEW_NOT_FOR_AI %}{{ pill("activity_review", a.review_state) }}{% endif %}</div>
           {% if r.attendees or r.opportunities %}<small class="li-meta">{% if r.attendees %}참석 {% for p in r.attendees %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}{% if r.attendees and r.opportunities %} · {% endif %}{% if r.opportunities %}{{ ont.label("opportunity") }} {% for o in r.opportunities %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}</small>{% endif %}
         </li>
         {% endfor %}

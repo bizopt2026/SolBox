@@ -222,7 +222,7 @@ def _research_suggest(db: Session, input: dict, runner: ClaudeRunner, settings: 
     solutions = db.query(Solution).filter_by(stage=ontology.STAGE_BOXED).order_by(Solution.id).all()
     taken = candidates.listing(db)[:MAX_LISTED]
     since = date.today() - timedelta(days=ACTIVITY_DAYS)
-    activities = (db.query(Activity).filter(Activity.date >= since).order_by(Activity.date.desc(), Activity.id.desc())
+    activities = (db.query(Activity).filter(Activity.date >= since, Activity.review_state.not_in(ontology.REVIEW_NOT_FOR_AI)).order_by(Activity.date.desc(), Activity.id.desc())
                   .limit(MAX_ACTIVITIES).all())
     prompt = load_prompt(
         "research_suggest", today=date.today().isoformat(), reports="\n".join(copies),

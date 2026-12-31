@@ -18,6 +18,7 @@
 <details class="cust-more"><summary>다른 고객 고르기</summary>{{ select_field("다른 고객", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}</details></div>{# 최근 고객 칩이 고객 칸이고 고르기 칸은 접힌 "다른 고객" (8차 비평 F22: 둘이 메모 칸을 밀어냈다) #}
 {% else %}{{ select_field("고객 (선택)", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}{% endif %}{% if customer_fixed %}</fieldset>{% endif %}{% endif %}
       {{ text_field("메모", "raw_text", raw_text, rows=10, help="미팅·통화 메모를 붙여 넣어 주세요. 한글 약 30만 자까지 쓸 수 있고, 더 긴 녹취록은 .txt 파일로 올려 주세요.", error=error) }}
+      {% if long_memo %}<p class="fld wide memo-shared-note">여기에 저장한 글은 팀이 함께 봐요. 원문을 나만 보려면 <a href="/memos">받은 메모</a>에서 기록해 주세요.</p>{% endif %}
 
       <div class="fld wide"><label for="f-memo_file">텍스트 파일</label>{{ filepick("memo_file", id="f-memo_file", accept=".txt,.md", describedby="h-memo_file") }}<p class="help" id="h-memo_file">.txt, .md 파일만 올릴 수 있어요. 메모 칸의 글과 파일 내용이 이어 붙어요.</p></div>
     </div>

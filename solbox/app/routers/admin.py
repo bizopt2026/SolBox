@@ -522,7 +522,7 @@ def _update_ctx(request: Request) -> dict:
 def _failed_href(request: Request, job: AIJob | None) -> str | None:
     """"최근 AI 오류" 줄에서 그 작업의 화면으로 가는 주소. 후속 질문은 실행 주소가 원래 조사의 그 질문 자리로 보낸다 (`research.run_page`).
     활동 기록 초안은 요청한 사람만 열 수 있어 남의 것이면 링크를 두지 않는다."""
-    if job is None or (job.kind == "activity_structure" and job.requester_id != request.state.user.id):
+    if job is None or (job.kind in ("activity_structure", "memo_minutes") and job.requester_id != request.state.user.id):
         return None
     return job_link(request.app.state.session_factory, job)
 

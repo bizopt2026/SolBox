@@ -175,7 +175,7 @@ def test_full_proposal_page_shows_stalled_notice_when_off(app, admin_client, db,
 # AI 작업을 새로 만드는 POST 라우트 (require_ai_on 을 다는 곳). 새 것이 생기면 여기와 알림 표를 함께 고친다.
 AI_POSTS = {
     "/research/ask", "/research/runs/{run_id}/follow-up",
-    "/opportunities/{opportunity_id}/ai/review", "/opportunities/analysis/ai", "/solutions/{solution_id}/draft", "/activities/draft", "/activities/draft/memo/{memo_id}", "/activities/draft/{job_id}/retry", "/admin/system/ai-check",
+    "/opportunities/{opportunity_id}/ai/review", "/opportunities/analysis/ai", "/solutions/{solution_id}/draft", "/activities/draft", "/activities/draft/{job_id}/retry", "/admin/system/ai-check",
     "/cowork/{code}/{target_id}/threads", "/cowork/threads/{thread_id}/messages", "/cowork/threads/{thread_id}/retry", "/alignment/{code}/{target_id}/check",
     "/cowork/{code}/{target_id}/threads/web", "/cowork/threads/{thread_id}/web", "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search",
     "/jobs/{job_id}/retry", "/proposals/{proposal_id}/directions", "/proposals/{proposal_id}/chat",
@@ -252,7 +252,6 @@ def test_every_ai_post_refuses_when_off(app, admin_client, db, settings):
         "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search": f"/cowork/threads/{th.id}/messages/1/suggestions/1/search",
         "/solutions/{solution_id}/draft": "/solutions/1/draft", "/activities/draft": "/activities/draft",
         "/activities/draft/{job_id}/retry": "/activities/draft/1/retry", "/admin/system/ai-check": "/admin/system/ai-check",
-        "/activities/draft/memo/{memo_id}": "/activities/draft/memo/1",  # 없는 메모: 보통의 돌려보내기 (메모가 있으면 전사본을 채운 화면, test_memos)
         "/jobs/{job_id}/retry": "/jobs/1/retry", "/proposals/{proposal_id}/directions": f"/proposals/{sol.id}/directions",
         "/proposals/{proposal_id}/chat": f"/proposals/{sol.id}/chat", "/proposals/{proposal_id}/chat/retry": f"/proposals/{sol.id}/chat/retry",
         "/proposals/{proposal_id}/outline": f"/proposals/{sol.id}/outline", "/research/run": "/research/run",
