@@ -66,7 +66,7 @@
     <section class="card stack" aria-labelledby="h-mine">
       <div class="card-head"><h2 id="h-mine">검토</h2><a class="button small" href="{{ base }}/edit">수정</a></div>
       <dl class="props">
-        <dt>{{ P.review_status }}</dt><dd>{{ pill("dept_opp_review", d.review_status) }}</dd>
+        <dt>{{ P.review_status }}</dt><dd>{% if our_opps %}<span class="badge tone-ok">{{ ont.DEPT_OPP_JOINED }}</span>{% endif %}{% if not our_opps or d.review_status != ont.DEPT_OPP_REVIEW_DEFAULT %} {{ pill("dept_opp_review", d.review_status) }}{% endif %}</dd>
         <dt>{{ P.customer }}</dt><dd>{% if d.customer %}<a href="/customers/{{ d.customer_id }}">{{ d.customer.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
         <dt>우리 영업기회</dt><dd>{% for o in our_opps %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <span class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</span>{{ ", " if not loop.last }}{% else %}<span class="muted">아직 없음</span>{% endfor %}</dd>
         <dt>{{ P.memo }}</dt><dd>{% if d.memo %}{{ d.memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>

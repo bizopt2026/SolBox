@@ -11,6 +11,7 @@ from sqlalchemy import func, inspect, select
 from app import impact, merge, ontology, team_chat, teams, visibility
 from app.models import (Activity, Customer, Opportunity, Partner, Solution, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User)
 from tests.conftest import make_user, nloc
+from tests.css_tokens import expand
 from tests.test_team_visibility import _login, _world
 
 JS = {"X-Team-Chat": "1"}
@@ -474,6 +475,6 @@ def test_script_keeps_its_promises():
     assert "innerHTML = fresh.innerHTML" in js and "area.innerHTML" not in js  # 받은 조각은 글 목록에만 넣는다
     css = (APP / "static/app.css").read_text(encoding="utf-8").split("/* ---- 팀 대화")[1]
     assert "document.fonts.ready.then(keepBottom)" in js and "stuck = atBottom()" in js  # 글꼴이 늦게 떠도 마지막 줄까지, 위쪽을 읽는 중이면 그대로
-    assert "padding-bottom: 8px" in css and "max-height: 460px" in css
-    assert "max-height: 236px" in css and "font-size: 16px" in css and "min-height: 60px" in css
+    assert "padding-bottom: 8px" in expand(css) and "max-height: 460px" in css
+    assert "max-height: 236px" in css and "font-size: 16px" in expand(css) and "min-height: 60px" in css
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b", css)  # 새 색 없음

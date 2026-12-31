@@ -188,7 +188,8 @@ def world(app, db, settings):
         kind="question", status="done", title="공용질문", request={"topic": "공용질문", "questions": ["무엇"], "due": "", "via": "web"},
         answers=[{"question": "무엇", "answer": "답", "sources": [], "unverified": False, "needs_check": []}])])
     material = Solution(name="공용자료", candidate_since=datetime.now(), created_by_id=kim.id)
-    db.add_all([lead, won, talk, before, asked, material])
+    loose = Activity(kind="other", title="우리팀통화", raw_text="통화", created_by_id=kim.id, team_id=a.id)  # 고객이 없는 기록
+    db.add_all([lead, won, talk, before, asked, material, loose])
     db.commit()
     ours.report.plan_draft = {"direction": "", "items": [{"task": "새 일", "owner": "", "due": None, "customer": "", "note": "", "carried_from": None}]}
     db.commit()
@@ -205,7 +206,7 @@ def world(app, db, settings):
         "/activities": ours.activity.id, "/reports": ours.report.id,
     }
     return SimpleNamespace(kim=kim, park=park, a=a, b=b, ids=ids, ours=ours, theirs=theirs, common=common, run=run, lead=lead, won=won, before=before, asked=asked, material=material, line=line, cards=cards,
-                           ready=ready)
+                           ready=ready, loose=loose)
 
 
 # ---- 화면마다 폼을 눌러 보기 ----
@@ -387,6 +388,7 @@ def _by_hand(w) -> dict[str, tuple]:
     twice = {"times": 2, "files": [("files", ("a.txt", "같은 글".encode(), "text/plain"))]}
     old = {"data": {"_rev": _own_old(c)}}
     return {
+        "activities.pick_customer": (f"/activities/{w.loose.id}/customer", {"data": {"customer_id": "999"}}, 400),
         "bms.apply_idea": (f"/bms/{i['/bms']}/ideas/9/apply", {}, 400),
         "bms.delete": (f"/bms/{i['/bms']}/delete", {}, 400),
         "bms.launch": (f"/bms/{i['/bms']}/launch", {"times": 2}, 400),

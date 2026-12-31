@@ -6,8 +6,9 @@
   - 리서치 자료: 영업기회와 그 제안 건에 붙였거나 AI 가 근거로 든 것(`material_uses`), 솔루션이던 때 이은 것(R28·R14).
   - 솔루션: 영업기회에서 검토한 것(R28). 실제로 납품한 것이 아니므로 화면이 "검토한 솔루션"이라고 밝힌다.
 - 활동 기록·제안 건·계약 기록은 보는 사람이 볼 수 있는 것만 쓴다 (질의마다 보기 조건을 건다: `_seen`).
-- **계약 금액과 견주기** (`amount_note`): 그 고객과 맺은 원화 계약 하나가 이 영업기회 하나에만 이어졌을 때만 견준다. 단가 계약, 다른 돈, 변경 계약이 있거나
-  여러 건이 함께 쓰는 계약은 어느 금액이 맞는지 앱이 알 수 없어 말하지 않는다. 고치지 않고 알리기만 한다.
+- **계약 금액과 견주기** (`amount_notes`): 그 고객과 맺은 원화 계약이 이 영업기회에만 이어졌을 때 견준다. 계약이 둘 이상이면 합계와 견준다.
+  단가 계약, 다른 돈, 변경 계약이 있거나 여러 건이 함께 쓰는 계약은 어느 금액이 맞는지 앱이 알 수 없어 견주지 않는다. 그런 계약이 섞였거나 계약 하나하고만 맞으면
+  "다르다"가 아니라 확인하라고 말한다 (`AmountNote.sure`). 고치지 않고 알리기만 한다.
 - 질의 수는 영업기회 수와 상관없이 같다 (`tests/test_lineage.py`)."""
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from app.models import (Activity, Contract, CustomerNeed, MaterialUse, Opportuni
                         opportunity_solutions, proposal_solutions)
 
 WON = ontology.OPPORTUNITY_STAGE_WON
+NO_AMOUNT_KINDS = ("nda_mou",)  # 금액이 없는 것이 당연한 계약 종류: 금액을 견줄 때 세지 않는다
 SHOWN = 5  # 한 줄(활동·니즈·자료·솔루션·제안)에 보이는 수
 
 
@@ -110,16 +112,32 @@ def material_wins(db: Session, user: User | None, solution_id: int) -> list[Oppo
 
 @dataclass
 class AmountNote:
-    contract: Contract
+    """수주 확정 금액과 견준 결과. `sure` 가 아니면 고칠 일이 아니라 확인할 일이다: 마무리를 막지 않고 목표·계약 화면에도 올리지 않는다."""
+    contracts: tuple[Contract, ...]  # 견준 계약
     won: int | None  # 수주 확정 금액 (비었으면 None)
+    sure: bool = True
+    blind: int = 0  # 이어졌고 금액이나 단가가 있지만 견줄 수 없는 계약 수
+
+    @property
+    def contract(self) -> Contract:
+        return self.contracts[0]
+
+    @property
+    def total(self) -> int:
+        return sum(c.amount for c in self.contracts)
 
     @property
     def text(self) -> str:
-        """"수주 확정 금액 3억과 계약 금액 3.2억이 달라요" (고치지 않고 알리기만 한다)."""
-        amount = _exact(self.contract.amount, self.won) + (" (부가세 포함)" if self.contract.vat_included else "")
+        """"수주 확정 금액 3억, 계약 금액 3.2억으로 서로 달라요" (고치지 않고 알리기만 한다)."""
+        n, total = len(self.contracts), self.total
+        name = "계약 금액" if n == 1 else f"계약 {n}건의 합계"
+        amount = _exact(total, self.won) + (" (부가세 포함)" if any(c.vat_included for c in self.contracts) else "")
         if self.won is None:
-            return f"계약 금액은 {amount}인데 수주 확정 금액이 비어 있어요."
-        return f"수주 확정 금액 {_exact(self.won, self.contract.amount)}, 계약 금액 {amount}으로 서로 달라요."
+            return f"{name}{'은' if n == 1 else '는'} {amount}인데 수주 확정 금액이 비어 있어요."
+        both = f"수주 확정 금액 {_exact(self.won, total)}, {name} {amount}"
+        if self.sure:
+            return f"{both}으로 서로 달라요."
+        return f"{both}이에요. " + (f"금액을 견줄 수 없는 계약이 {self.blind}건 더 있어요. " if self.blind else "") + "수주 금액이 맞는지 확인해 주세요."
 
 
 def _exact(value: int, other: int | None) -> str:
@@ -133,22 +151,42 @@ def _differs(c: Contract, won: int | None) -> bool:
     return c.amount != won and not (c.vat_included is not False and abs(c.amount - won * 1.1) < 1)  # 부가세만큼만 다르면 같은 금액으로 본다 (포함인지 적지 않은 계약도)
 
 
+def _sum_differs(group: list[Contract], won: int) -> bool:
+    """계약 여럿의 합계가 수주 금액과 다른가. 부가세를 뺀 합계와 같아도 같은 금액으로 본다 (포함이라고 적은 계약만 뺀 합계, 적지 않은 계약까지 뺀 합계)."""
+    sums = [sum(c.amount for c in group), sum(c.amount / 1.1 if c.vat_included else c.amount for c in group),
+            sum(c.amount if c.vat_included is False else c.amount / 1.1 for c in group)]
+    return all(abs(s - won) >= len(group) for s in sums)
+
+
+def _amount_note(group: list[Contract], blind: int, won: int | None) -> AmountNote | None:
+    """이 수주에 이어진, 견줄 수 있는 계약들(번호순)과 수주 금액. 같으면 None."""
+    if not group:
+        return None
+    if won is None:
+        return AmountNote(tuple(group), None)
+    if not (_differs(group[0], won) if len(group) == 1 else _sum_differs(group, won)):
+        return None
+    alone = len(group) > 1 and any(not _differs(c, won) for c in group)  # 계약 하나하고만 맞는다: 나머지가 이 수주의 몫인지는 사람이 안다
+    return AmountNote(tuple(group), won, sure=not (alone or blind), blind=blind)
+
+
 def amount_notes(db: Session, user: User | None, opps) -> dict[int, AmountNote]:
-    """영업기회 번호 -> 계약과 다른 금액. 수주한 건만 보고, 견줄 수 없거나 같으면 빠진다."""
+    """영업기회 번호 -> 계약과 다르거나 확인할 금액 (`AmountNote`). 수주한 건만 보고, 견줄 수 없거나 같으면 빠진다. 볼 수 없는 계약은 있다는 것도 말하지 않는다."""
     won = {o.id: o for o in opps if o.stage == WON}
     if not won:
         return {}
     link = opportunity_contracts.c
     pairs = db.execute(select(link.opportunity_id, link.contract_id).where(link.opportunity_id.in_(won))).all()
-    shared = select(link.contract_id).group_by(link.contract_id).having(func.count() > 1)
-    changed = select(Contract.parent_id).where(Contract.parent_id.is_not(None), _seen(Contract, user))
-    found = {c.id: c for c in db.scalars(select(Contract).where(
-        Contract.id.in_({c for _, c in pairs}), _seen(Contract, user), Contract.id.not_in(shared), Contract.id.not_in(changed), Contract.parent_id.is_(None),
-        Contract.unit_price.is_(False), Contract.amount.is_not(None), Contract.currency == ontology.CONTRACT_CURRENCY_DEFAULT,
-        Contract.status.in_(ontology.CONTRACT_STATUS_GROUPS["active"])))}
+    linked = {c for _, c in pairs}
+    shared = set(db.scalars(select(link.contract_id).where(link.contract_id.in_(linked)).group_by(link.contract_id).having(func.count() > 1)))
+    changed = set(db.scalars(select(Contract.parent_id).where(Contract.parent_id.in_(linked), _seen(Contract, user))))
+    found = {c.id: c for c in db.scalars(select(Contract).where(Contract.id.in_(linked), _seen(Contract, user), Contract.status.in_(ontology.CONTRACT_STATUS_GROUPS["active"])))}
+    fits = {i for i, c in found.items() if i not in shared and i not in changed and c.parent_id is None and not c.unit_price and c.amount is not None
+            and c.currency == ontology.CONTRACT_CURRENCY_DEFAULT}
     out = {}
     for oid, group in _group(pairs).items():
-        mine = [found[c] for c in group if c in found and found[c].customer_id == won[oid].customer_id]
-        if len(mine) == 1 and _differs(mine[0], won[oid].won_amount):
-            out[oid] = AmountNote(mine[0], won[oid].won_amount)
+        mine = [found[c] for c in sorted(group) if c in found and found[c].customer_id == won[oid].customer_id and found[c].kind not in NO_AMOUNT_KINDS]
+        note = _amount_note([c for c in mine if c.id in fits], sum(c.id not in fits and (c.unit_price or c.amount is not None) for c in mine), won[oid].won_amount)
+        if note is not None:
+            out[oid] = note
     return out

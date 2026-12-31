@@ -1,6 +1,7 @@
 """후속 조치 조회: 홈 카드와 목록 화면이 같은 줄 만들기를 쓴다 (활동 기록·담당·연결된 고객을 한꺼번에 읽는다)."""
 from __future__ import annotations
 
+import re
 from datetime import date
 from typing import Sequence
 
@@ -33,16 +34,17 @@ NOTICE_PAGES = ("/", "/follow-ups")
 
 
 def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
-    """완료 표시를 바꾼 요청이 홈·후속 조치 목록에서 왔으면 그 화면으로 돌아갈 주소(안내 번호 포함), 아니면 None (활동 기록 화면 등은 줄이 그대로 보여 안내가 필요 없다)."""
+    """완료 표시를 바꾼 요청이 홈·후속 조치 목록·활동 기록 상세에서 왔으면 그 화면으로 돌아갈 주소(안내 번호 포함), 아니면 None."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
 
     if not referer:
         return None
     parts = urlsplit(referer)
-    if parts.path not in NOTICE_PAGES:
+    record = re.fullmatch(r"/activities/[1-9][0-9]{0,17}", parts.path, re.ASCII)  # 활동 기록 상세: 띠의 "완료" (2027-01-01). 안내가 맨 위에 있어 줄로 내려가지 않는다
+    if parts.path not in NOTICE_PAGES and not record:
         return None
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
-    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
+    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id and not record else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
 
 
 TAKEN_PARAM = "fu_taken"  # "내 담당으로 받기" 뒤: 방금 받은 줄 번호들 (점으로 잇는다). 알림의 "되돌리기"가 쓴다 (홈 비평 2026-12-04 F7)

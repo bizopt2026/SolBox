@@ -6,8 +6,8 @@
 {% set sub = [opp.customer.name, opp.bm.name if opp.bm else none] | select | join(" · ") %}
 {{ detail_head(opp.name, "/opportunities", opp, can_delete, crumbs=ui.crumbs("opportunity", opp.name), sub=sub or none) }}{# 단계는 바로 밑 단계 막대가 보여 준다 (재비평 F10). 다음 동작은 띠에 하나 (직관성 개선 2027-01-01) #}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form with context %}
-{% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form()} %}
+{% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form, amount_form with context %}
+{% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form(), "amount": amount_form()} %}
 {% set ns_note = ("함께 챙길 것: " ~ stale_rest | join(" · ")) if stale_rest else "" %}
 {% set ns_stage = opp.stage %}
 {% include "_next_step.html" %}

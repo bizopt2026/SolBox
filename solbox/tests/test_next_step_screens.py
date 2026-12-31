@@ -286,7 +286,8 @@ def test_next_step_is_written_in_the_strip(db, world):
     assert world["other"].post(f"{url}/next-step", data={"next_step": "남의 것"}).status_code == 404
 
 
-def test_win_date_in_the_strip_moves_the_goal(db, world):
+def test_win_date_in_the_strip_moves_the_goal(db, world, monkeypatch):
+    monkeypatch.setattr("app.routers.home.today", lambda: date(2027, 6, 1))  # 알림은 올해 실적인지 말한다: 실제 날짜가 흘러도 같은 결과
     o = _opp(db, world, stage="won", won_approval_ref="품의 7", joint_win=True, joint_with="협력사", amount=100_000_000)
     me, url = world["me"], f"/opportunities/{o.id}"
     won = lambda: next(m for m in goals.progress(db, 2027, date(2027, 6, 1))["metrics"] if m.code == "won")  # noqa: E731

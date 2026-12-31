@@ -5,6 +5,7 @@ import pytest
 
 from app.idparse import parse_id
 from app.models import Partner, Solution
+from tests.css_tokens import expand
 
 BIG = "9" * 19
 
@@ -133,10 +134,11 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     assert "다시 남은 일로 표시했어요" in user_client.get(r2.headers["location"]).text
 
 
-def test_toggle_from_the_activity_page_has_no_notice_param(user_client, db):
+def test_toggle_from_the_activity_page_offers_undo(user_client, db):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver/activities/{fu.activity_id}"}, follow_redirects=False)
-    assert "fu_toggled" not in r.headers["location"]
+    assert r.headers["location"] == f"/activities/{fu.activity_id}?fu_toggled={fu.id}"  # 맨 위 알림이 보이게 줄로 내려가지 않는다
+    assert "완료로 표시했어요" in user_client.get(r.headers["location"]).text
 
 
 def test_notice_ignores_a_bad_or_unknown_number(user_client):
@@ -424,7 +426,7 @@ def test_compact_selects_keep_the_arrow_gutter():
     css = _css()
     rule = _css_rule(css, ".file-actions select")
     assert not re.search(r"(^|[;\s])padding:", rule)  # 한 줄 padding 이 오른쪽 여백(화살표 자리)을 덮어쓰지 않는다
-    assert "padding-right: 32px" in re.search(r"\nselect \{[^}]*\}", css).group(0)
+    assert "padding-right: 32px" in expand(re.search(r"\nselect \{[^}]*\}", css).group(0))
 
 
 def test_plan_skip_is_a_plain_checkbox_that_dims_the_card_with_a_fallback():
@@ -467,7 +469,7 @@ def test_delete_actions_are_marked_so_the_phone_layout_can_separate_them(user_cl
 def test_phone_top_row_is_one_line_with_a_dot_only_status():
     css = _css()
     narrow = css.split("@media (max-width: 1099px)")[1]
-    assert re.search(r"\.top \{ position: static; padding: 8px var\(--s4\); flex-wrap: nowrap;", narrow)
+    assert re.search(r"\.top \{ position: static; padding: 8px 16px; flex-wrap: nowrap;", expand(narrow))
     phone = css.split("@media (max-width: 600px)")[1]
     assert ".aistat-text { position: absolute" in phone and "min-height: 36px" in phone.split(".aistat {")[1].split("}")[0]
     assert "min-height: 32px" in phone.split(".card-head > a, .head-actions a")[1].split("}")[0]

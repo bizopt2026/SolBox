@@ -169,10 +169,10 @@ def test_strip_always_says_what_is_next(world, db):
     a.follow_ups = [FollowUp(task="견적 보내기", position=0)]
     db.commit()
     page = _page(world, a)
-    assert "할 일이 1건 남았어요" in _strip(page) and _blue(page) == [] and "할 일<span" in page
+    assert "견적 보내기" in _strip(page) and _blue(page) == [("button", "")] and "할 일<span" in page
     a.needs = [CustomerNeed(position=0, customer_name="모르는 곳", content="이름만 적은 니즈")]
     db.commit()
-    assert _blue(_page(world, a)) == [("a", f"/activities/{a.id}/edit#needs-sec")]
+    assert 'id="ns-customer"' in _strip(_page(world, a)) and "모르는 곳" in _strip(_page(world, a))  # 띠 안에서 고객을 고른다
     a.needs, a.follow_ups = [], []
     o = _opp(db, world)
     db.commit()

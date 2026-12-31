@@ -64,7 +64,7 @@
   <div class="link-pickers">
   {% for key, title, field in ont.activity_form_link_fields() %}
   <div class="link-picker">
-  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "고른 고객의 " ~ title ~ "예요") }}
+  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "고른 고객의 " ~ ("진행 중인 " if key == "opportunity") ~ title ~ "예요", (choices.opportunity | selectattr("closed") | map(attribute="id") | list) if key == "opportunity" else (), "이 고객의 진행 중인 건이 하나라 골라 두었어요. 아니면 체크를 빼 주세요." if key == "opportunity" and f.auto_opportunity else "") }}
   {% else %}{{ check_picker(field, title, choices[key], f.selected[key]) }}{% endif %}
   {% for amb in (f.ambiguous or {}).get(key, []) %}
   <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>
@@ -85,9 +85,10 @@
     {% for name in f.contacts.ambiguous %}<p class="muted ambiguous-hint">“{{ name }}”: 같은 이름의 담당자가 여럿이라 미리 고르지 않았어요. 맞는 사람을 직접 골라 주세요.</p>{% endfor %}
     {% if f.contacts.new_people %}<div class="new-people"><p class="muted">회의에 나왔지만 아직 담당자가 아닌 사람이에요. 체크하면 담당자로 더하고 이어요.</p>
       {% for p in f.contacts.new_people %}<label class="check"><input type="checkbox" name="new_people" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> + {{ p.label }} <span class="muted">(새 담당자: {{ p.company }})</span></label>{% endfor %}</div>{% endif %}
-    <p class="muted help">{% if f.contacts.draft %}AI가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>
+    {% if f.contacts.options or f.contacts.new_people %}<p class="muted help">{% if f.contacts.draft %}AI가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>{% endif %}
   </div>
   {% endif %}
+  {% if f.auto_opportunity %}<input type="hidden" name="auto_opportunity" value="{{ f.auto_opportunity }}">{% endif %}
   <input type="hidden" name="opportunity_ids" value=""><!-- 영업기회를 모두 풀어도 이 칸은 온다: 칸이 아예 안 오면 (이 칸이 없던 옛 화면) 연결을 그대로 둔다 -->
   <input type="hidden" name="dept_opportunity_ids" value=""><!-- 본부 영업기회도 같다 -->
   {% set _has_new = (f.new_names.values() | select | list) or ((f.new_candidates or {}).values() | select | list) %}
@@ -160,7 +161,7 @@
   <summary><h2>{{ ont.prop("activity", "demand_signals") }} (선택)</h2></summary>
   <div id="ds-rows" class="rows">
     {% for ds in dss %}
-    {% if compact %}{% call fold_row("ds_content", ds.content, [("ds_customer", "고객", ds.customer, "적지 않음"), ("ds_field", "분야", need_field_name(ds.field_id), "분야 미지정")]) %}
+    {% if compact %}{% call fold_row("ds_content", ds.content, [("ds_customer", "고객", ds.customer, "적지 않음"), ("ds_field", "분야", need_field_name(ds.field_id), "정하지 않음")]) %}
     <div class="gridrow ds-row">
       <input type="hidden" name="ds_id" value="{{ ds.id if ds.id else '' }}">
       <label>고객 <input name="ds_customer" value="{{ ds.customer }}" list="ds-customer-list" autocomplete="off"></label>

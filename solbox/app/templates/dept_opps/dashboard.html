@@ -5,9 +5,9 @@
 {% set dept_tab = "dash" %}
 {% set import_btn = user.role == "admin" %}
 {% set lat = dash.latest %}
-{% set sub = (kdate(lat.created_at) ~ " 가져옴 · 새 " ~ lat.created ~ " · 바뀜 " ~ lat.updated ~ " · 빠짐 " ~ lat.removed ~ " · 건너뜀 " ~ lat.skipped) if lat else ont.TYPES["dept_opportunity"].description %}{# 비었을 때는 정의 한 줄: 빈 상자와 같은 말을 두 번 하지 않는다 (6차 비평 F36) #}
+{% set sub = (kdate(lat.created_at) ~ " 가져옴 · 새 " ~ lat.created ~ "건") if lat else ont.TYPES["dept_opportunity"].description %}{# 비었을 때는 정의 한 줄: 빈 상자와 같은 말을 두 번 하지 않는다 (6차 비평 F36). 나머지 건수는 "숫자와 표" 안에 #}
 {% call page_header(ont.TYPES["dept_opportunity"].nav, sub=sub) %}
-{% if import_btn and not dash.empty %}<a class="button primary" href="/dept-opportunities/import">엑셀 가져오기</a>{% endif %}{# 목록은 아래 탭, 비었을 때 가져오기는 빈 칸 한 곳 (5차 F4) #}
+{% if import_btn and not dash.empty %}<a class="button{{ " primary" if not dash.first }}" href="/dept-opportunities/import">엑셀 가져오기</a>{% endif %}{# 볼 건이 있으면 파란 버튼은 그 첫 줄 하나 (2027-01-01). 목록은 아래 탭, 비었을 때 가져오기는 빈 칸 한 곳 (5차 F4) #}
 {% endcall %}
 {% if held %}<p class="notice" id="auto-error" role="alert">SAP에서 온 엑셀({{ held.file }})을 저절로 가져오지 않았어요. <a href="/dept-opportunities/import#auto-error">왜 멈췄는지 보고 손으로 올리기</a></p>{% endif %}
 {% if not dash.empty %}{% include "dept_opps/_tabs.html" %}{% endif %}{# 아무것도 없으면 하위 탭 없이 빈 칸과 가져오기 하나 (6차 F12) #}
@@ -17,29 +17,35 @@
 {% set t = dash.tiles %}
 {% macro amt(v) %}{{ money.format_amount(v) if v else "0원" }}{% endmacro %}{# 0 도 단위를 붙여 건수와 헷갈리지 않게 (unslop 2026-12-09) #}
 
-{# 오늘 할 일이 먼저: 볼 건을 고른 카드가 맨 위, 요약과 숫자는 그 아래 (2027-01-01) #}
-<section class="card" aria-labelledby="dept-first">
+{# 첫 화면은 "먼저 볼 건" 하나 (직관성 개선 2027-01-01): 아직 검토하지 않은 건을 까닭과 함께 다섯 줄까지. AI 브리핑과 숫자는 아래에 접는다 #}
+<section class="card stack" aria-labelledby="dept-first">
   <h2 id="dept-first" class="card-title">먼저 볼 건</h2>
-  {% if dash.closing_big.picks or dash.new_big.picks or dash.ai_waiting.picks %}
-  <div class="dept-picks">
-    {% for title, g, hint in (("곧 마감 · 미검토 대형건", dash.closing_big, "예상수주일 오늘~3개월, 10억 이상"), ("이번 신규 중 큰 건", dash.new_big, "이번 가져오기에서 생긴 건"), ("AI 추천 있음", dash.ai_waiting, "미검토, 반영 대기")) %}
-    <div class="dept-pick-group">
-      <h3>{{ title }} <span class="muted">{{ hint }}</span></h3>
-      {% if g.picks %}
-      <ul class="dept-pick-list">
-        {% for p in g.picks %}<li><a href="{{ p.url }}">{{ p.name }}</a><span class="muted">{{ p.client or "발주처 없음" }}{% if p.expected_date %} · {{ kdate(p.expected_date) }}{% endif %}</span><span class="num">{{ amt(p.amount) }}</span></li>{% endfor %}
-      </ul>
-      <p class="dept-pick-all"><a href="{{ g.total.url }}">{{ g.total.count }}건 모두 ({{ amt(g.total.amount) }})</a></p>
-      {% else %}<p class="muted">해당하는 건이 없어요.</p>{% endif %}
-    </div>
+  {% if dash.first %}
+  <p class="muted help">건을 열어 권할 솔루션을 붙여요. 우리가 할 일이면 "영업기회 만들기"를 눌러요.</p>
+  <ul class="dept-first">
+    {% for f in dash.first %}{% set p = f.pick %}
+    <li><div class="df-main"><a href="{{ p.url }}">{{ p.name }}</a>
+        <small class="muted">{{ f.why | join(" · ") }} · {{ p.client or "발주처 없음" }}{% if p.expected_date %} · {{ kdate(p.expected_date) }} 수주 예상{% endif %}</small></div>
+      <span class="num">{{ amt(p.amount) }}</span>
+      <a class="button small{{ " primary" if loop.first }}" href="{{ p.url }}" aria-label="{{ p.name }} 열기">열기</a></li>
     {% endfor %}
-  </div>
-  {% else %}<p class="muted">지금 먼저 볼 건이 없어요. 아래 숫자를 누르면 그 목록으로 가요.</p>{% endif %}
+  </ul>
+  {% else %}<p class="muted">지금 먼저 볼 건이 없어요.</p>{% endif %}
+  <p class="dept-pick-all">{% for label, g in (("곧 마감하는 큰 건", dash.closing_big.total), ("이번에 새로 온 건", dash.new_big.total), ("AI 추천 있는 건", dash.ai_waiting.total)) if g.count %}<a href="{{ g.url }}">{{ label }} {{ g.count }}건</a> · {% endfor %}<a href="{{ t.unreviewed.url if t.unreviewed.count else t.open.url }}">{{ "검토 안 한 건 " ~ t.unreviewed.count if t.unreviewed.count else "영업중 " ~ t.open.count }}건 모두 보기</a></p>
 </section>
 
-{# AI 브리핑 카드: 가져온 적이 없으면 비어 있어 숨는다 (:empty) #}
-<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% if imp %}{% include "dept_opps/_briefing.html" %}{% endif %}</section>
+{# AI 브리핑: 이 브리핑을 보러 왔거나(imp) 만드는 중·실패면 펴 둔다 #}
+{% if imp %}
+<details class="formsec more-fold dept-fold" id="briefing"{% if imp_id is not none or brief_running or (brief_job and brief_job.status == "failed") %} open{% endif %}>
+  <summary>AI 업셀링 브리핑 <span class="muted">{{ "만드는 중" if brief_running else "만들지 못했어요" if brief_job and brief_job.status == "failed" else "권할 만한 건 " ~ (brief.picks | length) ~ "개" if brief else "아직 없어요" }}</span></summary>
+  <div class="more-body"><section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% include "dept_opps/_briefing.html" %}</section></div>
+</details>
+{% endif %}
 
+<details class="formsec more-fold dept-fold" id="numbers" data-remember="dept-numbers">
+  <summary>숫자와 표 <span class="muted">영업중 {{ t.open.count }}건 · {{ amt(t.open.amount) }}</span></summary>
+  <div class="more-body">
+{% if lat %}<p class="muted">{{ kdate(lat.created_at) }} 엑셀: 새 {{ lat.created }} · 바뀜 {{ lat.updated }} · 빠짐 {{ lat.removed }} · 건너뜀 {{ lat.skipped }}</p>{% endif %}
 <div class="stat-tiles dept-tiles">
   <a class="stat-tile" href="{{ t.open.url }}"><small>영업중</small><strong>{{ t.open.count }}건</strong><span class="muted">{{ amt(t.open.amount) }}</span></a>
   <a class="stat-tile" href="{{ t.new.url }}"><small>이번 가져오기 신규</small><strong>{{ t.new.count }}건</strong><span class="muted">{{ amt(t.new.amount) }}</span></a>
@@ -85,5 +91,7 @@
     <a href="{{ dash.late.url }}">지난 날짜 {{ dash.late.count }}건 · {{ amt(dash.late.amount) }}</a>
   </p>
 </section>
+  </div>
+</details>
 {% endif %}
 {% endblock %}

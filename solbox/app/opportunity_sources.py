@@ -106,6 +106,12 @@ def made_from(db: Session, user: User | None, code: str, number: int) -> list[Op
     return visibility.visible_rows(db, user, list(rows))
 
 
+def joined(db: Session, user: User | None, code: str) -> set[int]:
+    """`user` 가 볼 수 있는 영업기회로 이어진 이 유형의 번호들. 모두가 보는 기록에는 이어졌다는 것을 적지 않고, 화면마다 보는 사람에 맞춰 이 값으로 표시한다."""
+    rows = db.scalars(select(Opportunity).where(Opportunity.source_type == code, Opportunity.source_id.is_not(None)))
+    return {o.source_id for o in visibility.visible_rows(db, user, list(rows))}
+
+
 def origin_of(db: Session, opp: Opportunity) -> dict | None:
     """영업기회 상세의 "나온 곳": {"label", "name", "url"}. 직접 만들었으면 None, 그 기록이 지워졌으면 주소가 없다."""
     return origins_of(db, [opp]).get(opp.id)

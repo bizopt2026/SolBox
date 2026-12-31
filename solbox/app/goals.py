@@ -98,9 +98,9 @@ def _proposal(db: Session, m: Metric, year: int) -> None:
     m.count = m.done = len(m.rows)
 
 
-def _win_url(o: Opportunity) -> str:
-    """결재일과 확정 금액을 적는 곳: 수주한 건은 상세의 띠에서 바로, 아직 수주 단계가 아니면 수정 화면."""
-    return f"/opportunities/{o.id}?do=win#next-step" if o.stage == ontology.OPPORTUNITY_STAGE_WON else f"/opportunities/{o.id}/edit#win"
+def _win_url(o: Opportunity, form: str = "win") -> str:
+    """수주 확정 칸을 적는 곳: 수주한 건은 상세의 띠에서 바로(`win` 결재일·금액·공동 수주, `amount` 금액만), 아직 수주 단계가 아니면 수정 화면."""
+    return f"/opportunities/{o.id}?do={form}#next-step" if o.stage == ontology.OPPORTUNITY_STAGE_WON else f"/opportunities/{o.id}/edit#win"
 
 
 def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -> None:
@@ -110,16 +110,16 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -
     opps = db.scalars(select(Opportunity).options(selectinload(Opportunity.customer)).where(
         Opportunity.won_approved_on >= date(year, 1, 1), Opportunity.won_approved_on <= won.due)
         .order_by(Opportunity.won_approved_on, Opportunity.id)).all()
-    differ = lineage.amount_notes(db, user, opps) if user is not None else {}  # 볼 수 있는 계약과만 견준다. 누가 보는지 모르면 (홈의 한 줄) 견주지 않는다
+    differ = {i: n for i, n in lineage.amount_notes(db, user, opps).items() if n.sure} if user is not None else {}  # 볼 수 있는 계약과만 견준다. 누가 보는지 모르면 (홈의 한 줄) 견주지 않는다
     for o in opps:
         row = {"name": o.name, "url": f"/opportunities/{o.id}", "on": o.won_approved_on, "amount": o.won_amount,
-               "customer": o.customer.name if o.customer else "", "joint": bool(o.joint_win), "joint_with": o.joint_with or ""}
+               "customer": o.customer.name if o.customer else "", "joint": bool(o.joint_win), "joint_with": o.joint_with or "", "win_url": _win_url(o)}
         won.rows.append(row)
         won.done += o.won_amount or 0
         if o.won_amount is None:
-            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o), "why": "수주 확정 금액이 비어 0원으로 셌어요", "lost": True})
+            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": "수주 확정 금액이 비어 0원으로 셌어요", "lost": True})
         elif o.id in differ:
-            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o), "why": amount_say(differ[o.id]), "lost": False})
+            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": amount_say(differ[o.id]), "lost": False})
         if o.stage != ontology.OPPORTUNITY_STAGE_WON:
             stage = ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage)
             won.gaps.append({"id": o.id, "name": o.name, "url": f"/opportunities/{o.id}", "why": f"결재일로 셌는데 아직 '{stage}' 단계예요", "lost": False})
@@ -162,10 +162,14 @@ def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None =
 
 
 class Ask(NamedTuple):
-    """0건인 지표의 할 일: 무엇을 하면 세는지 한 문장과 버튼 하나."""
+    """0건인 지표의 할 일: 무엇을 하면 세는지 한 문장과 버튼 하나. `picks` 가 있으면 버튼 앞에 고를 기록 (이름, 그 칸이 펴지는 주소)."""
     say: str
     label: str
     href: str
+    picks: tuple[tuple[str, str], ...] = ()
+
+
+PICKS_SHOWN = 3  # 공동 수주를 표시할 최근 수주
 
 
 OPEN_OPPORTUNITIES = f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"
@@ -183,7 +187,6 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
     if data["year"] < today.year:
         return {}
     empty = {m.code for m in data["metrics"] if not m.count}
-    won_n = next((m.count for m in data["metrics"] if m.code == "won"), 0)
     out: dict[str, Ask] = {}
     if "discovery" in empty:
         say = f'솔루션을 "{ontology.STAGES[ontology.STAGE_BOXED]}"으로 바꾸면 실적에 들어가요.'
@@ -200,8 +203,14 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
         say, first = "수주한 영업기회에 품의 결재일을 적으면 실적에 들어가요.", _first_open(db)
         out["won"] = Ask(say, "수주에 가장 가까운 건 열기", f"/opportunities/{first.id}") if first is not None else Ask(say, "영업기회 만들기", "/opportunities/new")
     if "joint" in empty:
-        say = '수주할 때 "공동 수주"를 표시하면 실적에 들어가요.'
-        out["joint"] = Ask(say, "수주한 건 보기", f"/opportunities?stage={ontology.OPPORTUNITY_STAGE_WON}") if won_n else Ask(say, "함께할 파트너 보기", "/partners")
+        counted = next((m.rows for m in data["metrics"] if m.code == "won"), [])  # 결재일 순서: 최근 것부터 보인다
+        picks = tuple((r["name"], r["win_url"]) for r in reversed(counted[-PICKS_SHOWN:]))
+        if len(counted) == 1:
+            out["joint"] = Ask('함께 수주한 건이면 "공동 수주"를 표시해요. 실적에 들어가요.', "공동 수주 표시하기", picks[0][1])
+        elif counted:
+            out["joint"] = Ask('함께 수주한 건을 골라 "공동 수주"를 표시해요. 실적에 들어가요.', "수주한 건 모두 보기", f"/opportunities?stage={ontology.OPPORTUNITY_STAGE_WON}", picks)
+        else:
+            out["joint"] = Ask('수주로 바꿀 때 "공동 수주"를 표시하면 실적에 들어가요.', "함께할 파트너 보기", "/partners")
     return out
 
 

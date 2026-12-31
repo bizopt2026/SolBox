@@ -32,7 +32,7 @@ from app.ai.runner import ClaudeRunner
 from app.config import Settings
 from app.db import Base, make_engine, make_session_factory
 from app.knowledge import KnowledgeMirror, rebuild_if_stale
-from app.models import AIJob, Intake
+from app.models import AIJob, Intake, Team
 from app.intake import recover as recover_intakes
 from app.intake import recover_applying
 from app.research import recover_runs
@@ -99,6 +99,19 @@ def _intake_ready_count(session_factory, user) -> int:
             return db.scalar(select(func.count()).select_from(Intake).where(Intake.status == "ready", Intake.created_by_id == user.id)) or 0
     except Exception:  # noqa: BLE001
         return 0
+
+
+def _team_name(session_factory, user) -> str:
+    """사이드 메뉴 로고 밑의 글: 내 팀 이름 (2027-01-01). 팀이 없거나 읽지 못하면 빈 글이라 제품 설명이 보인다. 오류 화면에서는 요청의 세션이 이미 닫혀 있어 따로 읽는다."""
+    if user is None:
+        return ""
+    try:
+        if user.team_id is None:
+            return ""
+        with session_factory() as db:
+            return db.scalar(select(Team.name).where(Team.id == user.team_id)) or ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _chat_called_count(session_factory, user) -> int:
@@ -300,6 +313,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
     ctx.setdefault("labels", labels)
     ctx.setdefault("queue_ahead", functools.partial(_queue_ahead, request.app.state.session_factory))
     ctx.setdefault("nav_ready_count", functools.partial(_intake_ready_count, request.app.state.session_factory, ctx["user"]))
+    ctx.setdefault("nav_team_name", functools.partial(_team_name, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("nav_called_count", functools.partial(_chat_called_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("nav_bids_count", functools.partial(_bids_new_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("ops_warnings", functools.partial(_ops_warnings, request.app, ctx["user"]))

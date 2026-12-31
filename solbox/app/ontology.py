@@ -642,6 +642,7 @@ DEPT_OPP_BUCKETS = {"open": "영업중", "won": "수주완료", "dropped": "제�
 DEPT_OPP_STATUS_TO_BUCKET = {"영업기회": "open", "수주전": "won", "수주완료": "won", "계약완료": "won", "수주실패": "dropped", "영업기회 Drop": "dropped"}
 DEPT_OPP_REVIEW = {"unreviewed": "미검토", "candidate": "후보 있음", "skip": "해당 없음"}
 DEPT_OPP_REVIEW_DEFAULT = "unreviewed"
+DEPT_OPP_JOINED = "영업기회로 이어짐"  # 저장하는 값이 아니다: 이어진 영업기회를 볼 수 있는 사람의 화면에만 보인다 (`opportunity_sources.joined`)
 CONFIDENCE = {"high": "높음", "mid": "보통", "low": "낮음"}  # AI 후보의 확신
 DEPT_OPP_DEPT_ORDER = ("NW", "B2B", "MEP")  # 본부 (값은 엑셀 원문 그대로)
 DEPT_OPP_CATEGORY_ORDER = ("무선", "유선", "미디어", "사내망", "B2B(본사)", "B2B(전국)", "ECO", "기업통화", "MEP")  # 사업분류
@@ -930,7 +931,7 @@ _TYPE_LIST = [
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
-        description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭)",
+        description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (재료 모으기 › 사업 모델의 두 탭)",
     ),
     ObjectType(
         "activity", "활동 기록", "핵심", "Activity", "activities", "/activities", "/activities/{id}",
@@ -1048,9 +1049,9 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 # 메뉴: 묶음(NAV_GROUPS) 안의 항목. 대상 유형의 `nav`·`nav_group` 에서 만들고, 대상이 아닌 항목(홈·올리기 묶음)과 관리 항목만 여기서 적는다.
 # 사이드 메뉴(base.html)는 이 정의만 그린다: 새 항목은 묶음이 없으면 안 된다 (tests/test_shell.py).
 # 메뉴 재편 (2026-11-27): 발굴 → 소스, BM 은 새 묶음 사업기획으로, 영업의 고객은 메뉴 이름만 "고객관리" (대상 이름은 "고객")
-NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "소스"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로
+NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "재료 모으기"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로. "소스" → 하는 일로 (2027-01-01 직관성)
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
-NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "팔 거리 모으기", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름 옆의 흐린 한마디 (2027-01-01)
+NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·솔루션·공고", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름 옆의 흐린 한마디 (2027-01-01)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"

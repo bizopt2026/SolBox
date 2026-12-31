@@ -66,10 +66,10 @@ def test_primary_actions_link_to_working_routes(user_client, db):
         href = re.search(r'<a class="button primary" href="([^"]+)"', head).group(1).replace("&amp;", "&")
         assert href.startswith(prefix), (path, href)
         assert user_client.get(href).status_code == 200, href
-    for path in ("/activities",):  # 자연스러운 다음 동작이 없다
+    for path in ("/activities",):  # 고객도 다른 연결도 없는 기록은 띠 안에서 고객을 고른다 (2027-01-01)
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
         strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
-        assert "button primary" not in head and "더 할 일은 없어요" in strip and "button" not in strip
+        assert "button primary" not in head and "어느 고객의 이야기인지 골라요." in strip and '<summary class="button primary">고객 고르기</summary>' in strip
 
 
 def test_won_opportunity_leads_to_convert_and_works(user_client, db):

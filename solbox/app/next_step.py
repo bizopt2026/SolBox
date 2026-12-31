@@ -80,6 +80,7 @@ class WinTask:
     records: tuple = ()  # 끝난 줄이 가리키는 기록 (계약·프로젝트). 금액 맞추기는 견준 계약
     say: str = ""  # 띠가 이 일 하나를 권할 때의 문장
     detail: str = ""  # 카드의 그 줄에만 보이는 자세한 말 (두 금액)
+    check: bool = False  # 고칠 일이 아니라 확인할 일: 마무리를 막지 않는다 (`done` 과 함께 쓴다)
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,7 @@ def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_
 
 def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None) -> list[WinTask]:
     """수주한 뒤 마무리할 일, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다).
-    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다."""
+    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다."""
     url = f"/opportunities/{opp.id}"
     win = f"{url}?do=win#next-step"
     out = [
@@ -204,7 +205,7 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lin
         WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts), say="계약서를 올려요. AI가 기본 항목을 채워요."),
     ]
     if amount is not None and (opp.won_approved_on is not None or amount.won is not None):
-        out.append(WinTask("amount", "금액 맞추기", False, Action("금액 적기" if amount.won is None else "금액 고치기", win, form="win"), (amount.contract,), say=amount_say(amount), detail=amount.text))
+        out.append(WinTask("amount", "금액 맞추기" if amount.sure else "금액 확인하기", not amount.sure, Action(amount_label(amount.won), f"{url}?do=amount#next-step", form="amount"), amount.contracts, say=amount_say(amount), detail=amount.text, check=not amount.sure))
     if project is not HIDDEN:
         out.append(WinTask("project", "프로젝트 만들기", project is not None, Action("프로젝트 만들기", f"{url}/convert"), (project,) if project is not None else (), say="이제 프로젝트를 만들어 이어 가요."))
     return out
@@ -212,7 +213,16 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lin
 
 def amount_say(note: "lineage.AmountNote") -> str:
     """수주 확정 금액과 계약 금액이 다르다는 말. 영업기회·계약·프로젝트·목표 화면이 같은 글을 쓴다."""
-    return "수주 금액이 비어 있어요. 계약 금액을 보고 적어요." if note.won is None else "수주 금액과 계약 금액이 달라요. 맞는 금액으로 고쳐요."
+    if note.won is None:
+        return "수주 금액이 비어 있어요. 계약 금액을 보고 적어요."
+    if not note.sure:
+        return note.text
+    return f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요. 맞는 금액으로 고쳐요."
+
+
+def amount_label(won: int | None) -> str:
+    """확정 금액 한 칸을 펴는 버튼과 그 폼의 이름."""
+    return "금액 적기" if won is None else "금액 고치기"
 
 
 def _stage_action(o: Opportunity, label: str, code: str) -> Action:
@@ -252,11 +262,14 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     if o.stage == ontology.OPPORTUNITY_STAGE_WON:
         left = [t for t in tasks if not t.done]
         if left:
-            first, see = left[0], Action("계약 보기", f"/contracts/{left[0].records[0].id}") if left[0].code == "amount" else None
+            first, see = left[0], None
+            if first.code == "amount":  # 계약이 여럿이면 그 목록이 있는 마무리 카드로
+                see = Action("계약 보기", f"/contracts/{first.records[0].id}") if len(first.records) == 1 else Action("계약 모두 보기", f"{url}#win")
             return step("won_left", first.say, first.label, first.action, see)
+        note = next((t.say for t in tasks if t.check), "")
         if project is HIDDEN:
-            return step("won_done", "마무리가 끝났어요.", "마무리 끝남")
-        return step("won_done", "마무리가 끝났어요. 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"))
+            return step("won_done", "마무리가 끝났어요.", "마무리 끝남", note=note)
+        return step("won_done", "마무리가 끝났어요. 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"), note=note)
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", "지금은 멈춘 건이에요. 다시 하려면 아래에서 단계를 골라요.", "진행하지 않음")
     write = Action("다음 할 일 적기", f"{url}?do=next#next-step", form="next")
@@ -380,7 +393,7 @@ def _contract(c: Contract, today: date, amount: "tuple[int, lineage.AmountNote] 
         return NextStep("closed", f"지금은 '{ontology.CONTRACT_STATUSES[c.status]}' 상태인 계약이에요.", ontology.CONTRACT_STATUSES[c.status], url)
     if amount is not None:
         oid, note = amount
-        fix = Action("수주 금액 적기" if note.won is None else "수주 금액 고치기", f"/opportunities/{oid}?do=win#next-step")
+        fix = Action("수주 " + amount_label(note.won), f"/opportunities/{oid}?do=amount#next-step")
         return NextStep("amount", amount_say(note), "금액 맞추기", url, *((fix,) if note.won is None else (Action("계약 금액 고치기", f"{url}/edit"), fix)))
     if blanks := contract_blanks(c):
         return NextStep("blanks", f"아직 비어 있는 값이 {len(blanks)}개 있어요. 계약서를 보고 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit"))
@@ -402,7 +415,7 @@ def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date
     link = opportunity_contracts.c
     linked = {i for chunk in _chunks(c.id for c in rows) for i in db.scalars(select(link.opportunity_id).where(link.contract_id.in_(chunk)))}
     won = [o for o in _by_ids(db, user, Opportunity, linked).values() if o.stage == ontology.OPPORTUNITY_STAGE_WON]
-    differ = {note.contract.id: (oid, note) for oid, note in lineage.amount_notes(db, user, won).items()}
+    differ = {c.id: (oid, note) for oid, note in lineage.amount_notes(db, user, won).items() if note.sure for c in note.contracts}
     return {c.id: _contract(c, today, differ.get(c.id)) for c in rows}
 
 
@@ -519,12 +532,14 @@ def for_strategies(db: Session, user: User, rows: Iterable[Strategy]) -> dict[in
             for s in _seen(db, user, rows)}
 
 
-def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False) -> NextStep | None:
+def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None) -> NextStep | None:
     """활동 기록 하나 (볼 수 있는 기록만 넘긴다). 위에서부터 처음 맞는 줄. `choices` = 이 기록을 붙일 수 있는 영업기회(`activity_attach.choices`),
-    `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만."""
-    from app.activity_attach import waiting
+    `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만. 남은 할 일은 기한이 빠른 것 하나를 "완료" 버튼과 함께 말하고, 그동안 할 수 있는 다른 일은 보조 버튼에 둔다."""
+    from app import ui
+    from app.activity_attach import no_customer, waiting
 
-    url, needs = f"/activities/{activity.id}", waiting(activity)
+    url, needs, today = f"/activities/{activity.id}", waiting(activity), today or date.today()
+    who = Action("고객 고르기", f"{url}?do=customer#next-step", form="customer")
     if mine_to_review:  # 파란 버튼은 본문의 "확인함" 하나
         return NextStep("review", "AI가 정리했어요. 읽고 맞으면 아래 \"확인함\"을 눌러요.", "확인하기", url)
     if activity.review_state == "pending":
@@ -538,9 +553,18 @@ def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportun
             return NextStep("attach", f"니즈 {n}건을 \"{choices[0].name}\"에 붙여요.", "영업기회에 붙이기", url, _attach(url, choices[0]), new)
         return NextStep("attach_pick", f"니즈 {n}건을 어느 영업기회에 붙일까요?", "영업기회에 붙이기", url, Action("붙이기", f"{url}#next-step", form="attach"), new)
     if any(x.customer_id is None for x in activity.needs):
-        return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, Action("고객 고르기", f"{url}/edit#needs-sec"))
-    if left := sum(1 for f in activity.follow_ups if not f.done):
-        return NextStep("tasks", f"할 일이 {left}건 남았어요. 끝낸 것은 아래에서 완료로 표시해요.", "할 일 끝내기", url)
+        return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, who)
+    if left := sorted((f for f in activity.follow_ups if not f.done), key=lambda f: (f.due is None, f.due or date.max, f.id)):
+        first, late = left[0], left[0].due is not None and left[0].due < today
+        task = ui.first_line(first.task, TASK_SHOWN) or first.task
+        by = "" if first.due is None or late else "오늘까지 " if first.due == today else f"{ui.short_date(first.due, today)}까지 "
+        also = who if no_customer(activity) else None
+        if also is None and choices:
+            also = replace(_attach(url, choices[0]), label="영업기회에 붙이기") if len(choices) == 1 else Action("영업기회에 붙이기", f"{url}#next-step", form="attach")
+        return NextStep("tasks", f'"{task}" 날짜가 {(today - first.due).days}일 지났어요.' if late else f'{by}"{task}"', "할 일 끝내기", url,
+                        Action("완료", url, post=f"/follow-ups/{first.id}/toggle", fields=(("done", "1"),)), also, "warn" if late else "", note=f"할 일이 {len(left)}건 남았어요." if len(left) > 1 else "")
+    if no_customer(activity):
+        return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, who, note="고객 이야기가 아니면 그대로 두어도 돼요.")
     if to := next(iter(linked), None):
         return NextStep("linked", "니즈가 영업기회에 이어졌어요." if activity.needs else "이 기록은 영업기회에 이어져 있어요.", "영업기회 보기", url, Action("영업기회 보기", f"/opportunities/{to.id}"))
     if len(choices) == 1:
