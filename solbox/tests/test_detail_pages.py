@@ -31,6 +31,8 @@ def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client
         # 연결 그룹은 왼쪽 내용 칸의 카드(main-rel, 빈 것은 한 장 empty-rels)가 맡고, 옆 칸 "연결된 것" 은 다른 기록으로 이어진 것이 있을 때만 있다
         main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
         assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or ("main-rel" in aside and path == "/customers") or path in ("/activities", "/bms", "/solutions", "/opportunities"), path
+        if path == "/opportunities":  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
+            aside = main.split('id="more"')[1]
         assert "기록 정보" in aside and "작성자" in aside
 
 
@@ -49,7 +51,11 @@ def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
     expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/", "/projects": "/activities/new?project_id=",
                 "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
-    objs["/opportunities"].next_step = "견적 보내기"
+    objs["/opportunities"].next_step = "견적 보내기"  # 적어 둔 할 일이 있으면 파란 버튼은 "끝냈어요"이고 다음 걸음은 옆 버튼이다 (2027-01-01)
+    db.commit()
+    strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"/opportunities/{objs['/opportunities'].id}").text, re.S).group(0)
+    assert '<summary class="button primary">끝냈어요</summary>' in strip and '<a class="button" href="/proposals/new?customer_id=' in strip
+    objs["/opportunities"].next_step = ""
     db.commit()
     in_strip = ("/solutions", "/opportunities", "/projects", "/customers", "/partners", "/bms")  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다
     for path, prefix in expected.items():
@@ -72,7 +78,7 @@ def test_won_opportunity_leads_to_convert_and_works(user_client, db):
     o.stage = "won"
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert f'class="button" href="/opportunities/{o.id}/convert"' in re.search(r'<section class="card win-card".*?</section>', page, re.S).group(0)
+    assert f'<b><a href="/opportunities/{o.id}/convert">프로젝트 만들기</a></b>' in re.search(r'<section class="card win-card".*?</section>', page, re.S).group(0)
     from datetime import date
 
     from app.models import Contract
