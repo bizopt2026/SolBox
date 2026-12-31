@@ -71,7 +71,7 @@ def test_numbers_on_the_menu_tab_and_home(app, db, world):
     page = lee.get("/team-chat").text
     assert re.search(r'<a href="/team-chat" aria-current="page">팀 대화 <span class="nav-badge" role="img" aria-label="나를 부른 글 2개">2</span>', page)
     assert page.index('<a href="/memos">받은 메모') < page.index('<a href="/intake">올린 파일') < page.index('<a href="/team-chat" aria-current="page">팀 대화')
-    assert re.search(r'메뉴 <span class="nav-badge"[^>]*>2</span></summary>', page)
+    assert re.search(r'<span class="m-open">메뉴</span><span class="m-close">닫기</span> <span class="nav-badge m-open"[^>]*>2</span></summary>', page)
     assert _badge(_login(app, "kim")) is None  # 부른 사람에게는 없다
     from app.models import Intake
 

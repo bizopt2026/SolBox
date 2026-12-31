@@ -28,7 +28,7 @@
 {% set inbox_n = ready_n + called_n %}
 {% set bids_n = nav_bids_count() if nav_bids_count else 0 %}
 {% set locked = user.must_change_password %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 다른 화면이 열리지 않으므로 메뉴를 숨긴다 #}
-{% set team_name = (nav_team_name() if nav_team_name else "") %}
+{% set my_team = (nav_team_name() if nav_team_name else "") %}{# 여기서 정한 이름은 화면이 건넨 같은 이름을 덮어쓴다: 화면이 쓰는 이름(team_name 등)과 겹치지 않게 (tests/test_nav_side.py) #}
 {% set me = user.name or user.username %}
 {% set help_url = "/help" ~ (("#" ~ ont.NAV_HELP[cur]) if cur in ont.NAV_HELP and path != "/help" else "") %}{# 그 화면의 도움말 자리로 바로 간다 (모양 규칙 7-0) #}
 <aside class="side" aria-label="사이드 메뉴"{% if locked %} data-locked{% endif %}>
@@ -38,7 +38,7 @@
     {% for g in ont.nav_groups(user.role == "admin") %}
     {% set fold = g.code in ont.FOLDED_NAV_GROUPS %}
     {% set links %}{% for item in g.items %}
-      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %} title="{{ ont.NAV_HINTS[item.path] }}">{% if not fold %}{{ ont.nav_icon(item.path) }}{% endif %}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and inbox_n %} <span class="nav-badge" role="img" aria-label="{% if ready_n %}확인 대기 {{ ready_n }}건{% endif %}{% if ready_n and called_n %}, {% endif %}{% if called_n %}나를 부른 글 {{ called_n }}개{% endif %}">{{ inbox_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
+      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %} title="{{ ont.NAV_HINTS[item.path] }}">{% if not fold %}{{ ont.nav_icon(item.path) }}{% endif %}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="sr-only">(꺼짐)</span>{% endif %}{# AI가 꺼진 날: 눈에는 맨 아래 AI 상태 하나, 여기는 화면 읽기용 (6차 비평 F11, 2027-01-01) #}{% if item.badge == "ready" and inbox_n %} <span class="nav-badge" role="img" aria-label="{% if ready_n %}확인 대기 {{ ready_n }}건{% endif %}{% if ready_n and called_n %}, {% endif %}{% if called_n %}나를 부른 글 {{ called_n }}개{% endif %}">{{ inbox_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
     {% if fold %}{# 재료 모으기·사업기획·관리 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     {% if g.code == ont.FOLDED_NAV_GROUPS[0] %}<span class="navg-title" aria-hidden="true">{{ ont.NAV_FOLD_TITLE }}</span>{% endif %}
@@ -59,7 +59,7 @@
     <div class="who-row">
     {% if locked %}<span class="who-name"><span>{{ me }}</span></span><form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form>
     {% else %}<details class="who-menu"><summary class="who-name" aria-label="{{ me }}, 내 정보와 로그아웃"><span>{{ me }}</span></summary>
-      <div class="who-pop"><small>{{ ont.USER_ROLES.get(user.role, user.role) }}{% if team_name %} · {{ team_name }}{% endif %}</small>
+      <div class="who-pop"><small>{{ ont.USER_ROLES.get(user.role, user.role) }}{% if my_team %} · {{ my_team }}{% endif %}</small>
         <a class="who-link" href="/account" title="내 정보 (비밀번호 바꾸기)"{% if path == '/account' %} aria-current="page"{% endif %}>내 정보</a>
         <form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form></div></details>
       <a class="side-help" href="{{ help_url }}"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>{% endif %}

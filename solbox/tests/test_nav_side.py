@@ -172,3 +172,55 @@ def test_scope_tabs_only_on_list_screens(user_client):
     for url in ("/intake/new", "/activities/new", "/reports/new", "/"):
         r = user_client.get(url)
         assert r.status_code == 200 and _tabs(r.text) is None, url
+
+
+# ---- 틀이 정하는 이름과 화면이 건네는 이름 (2027-01-01) ----
+
+FRAMES = ("base.html", "_top_status.html", "_ai_status.html")
+APP = Path(__file__).resolve().parents[1] / "app"
+
+
+def _names_set_by(template):
+    """틀이 맨 위(반복문·매크로 밖)에서 `{% set %}` 으로 정하는 이름."""
+    from jinja2 import Environment, nodes
+
+    out = set()
+
+    def walk(body):
+        for n in body:
+            if isinstance(n, (nodes.Assign, nodes.AssignBlock)):
+                out.update(t.name for t in ([n.target] if isinstance(n.target, nodes.Name) else n.target.find_all(nodes.Name)))
+            elif isinstance(n, nodes.If):
+                walk(n.body), walk(n.elif_), walk(n.else_)
+
+    walk(Environment(extensions=["jinja2.ext.do", "jinja2.ext.loopcontrols"]).parse((APP / "templates" / template).read_text(encoding="utf-8")).body)
+    return out
+
+
+def _names_given_to_pages():
+    """화면이 건네는 이름: `….html` 을 받는 호출의 이름 붙인 값 + 화면 값을 모으는 함수(…ctx·…context·…common)의 사전 열쇠."""
+    import ast
+
+    out = {}
+    for path in APP.rglob("*.py"):
+        for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(n, ast.Call) and any(isinstance(a, ast.Constant) and str(a.value).endswith(".html") for a in n.args):
+                found = [k.arg for k in n.keywords if k.arg]
+            elif isinstance(n, ast.FunctionDef) and re.search(r"(ctx|context|common)$", n.name):
+                found = [k.value for d in ast.walk(n) if isinstance(d, ast.Dict) for k in d.keys if isinstance(k, ast.Constant)]
+                found += [k.arg for c in ast.walk(n) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "dict" for k in c.keywords if k.arg]
+            else:
+                continue
+            for name in found:
+                out.setdefault(name, path.name)
+    return out
+
+
+def test_the_frame_never_reuses_a_name_a_page_gives():
+    """틀이 정한 이름은 화면이 건넨 같은 이름을 덮어쓴다. 겹치면 화면에 다른 값이 나온다."""
+    given = _names_given_to_pages()
+    assert "team_name" in given and len(given) > 200  # 찾는 방법이 아직 맞는지
+    mine = _names_set_by("base.html")
+    assert "my_team" in mine and "cur" in mine
+    for template in FRAMES:
+        assert {n: given[n] for n in _names_set_by(template) if n in given} == {}, template
