@@ -1,7 +1,7 @@
 """다음 할 일 띠와 사업 흐름 줄의 규칙 (직관성 개선 2027-01-01, 디자인팀 기준). 상세·목록·홈이 모두 이 파일만 부른다.
 
 - **다음 할 일**: 기록의 지금 상태에서 할 일 하나 (`NextStep`: 문장, 파란 버튼 하나, 보조 버튼 최대 하나). 표의 줄을 위에서부터 보고 처음 맞는 하나를 준다.
-  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects`·`for_needs`·`for_customers`·`for_partners`·`for_bms`·`for_strategies` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
+  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects`·`for_needs`·`for_customers`·`for_partners`·`for_bms`·`for_materials`·`for_strategies` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
   목록·홈은 `short`(짧은 말)와 `link`(눌러도 아무것도 바뀌지 않는 주소)를, 상세는 `_next_step.html` 이 `text`·`primary`·`secondary` 를 쓴다.
 - **사람이 적어 둔 할 일이 먼저다**: 진행 중인 영업기회에 `next_step` 이 있으면 그것을 말하고, 단계를 보고 정한 일(`_flow_action`)은 보조 버튼과 작은 글(`note`)로 둔다. 목록은 적어 둔 일을 따로 보이므로 `short`·`link` 는 단계의 일을 가리킨다.
 - **수주 마무리**: `win_tasks` (품의 결재일 → 계약서 → 금액 맞추기 → 프로젝트). 띠와 상세의 마무리 카드, 그 수주의 프로젝트 화면이 같은 목록을 쓴다. "금액 맞추기" 는 수주 확정 금액이 계약 금액과 다를 때만 있다 (`lineage.amount_notes`).
@@ -429,17 +429,65 @@ def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int
 def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, NextStep]:
     out = {}
     for p in _seen(db, user, rows):
-        have = [s for s in p.solutions if s.candidate_since is None]
-        see = Action("솔루션 보기", f"/solutions/{have[0].id}" if len(have) == 1 else f"/solutions?view=table&partner_id={p.id}") if have else None
-        out[p.id] = NextStep("solution", "이 파트너의 솔루션을 더 등록해요." if have else "이 파트너의 솔루션을 등록해요. 그래야 제안에 쓸 수 있어요.", "솔루션 등록", f"/partners/{p.id}",
-                             Action("+ 솔루션 등록", f"/solutions/new?partner_id={p.id}"), see)
+        url, have, add = f"/partners/{p.id}", [s for s in p.solutions if s.candidate_since is None], Action("+ 솔루션 만들기", f"/solutions/new?partner_id={p.id}")
+        if not have:
+            out[p.id] = NextStep("solution", "이 파트너의 솔루션을 등록해요. 그래야 제안에 쓸 수 있어요.", "솔루션 등록", url, add)
+        elif len(have) == 1:
+            out[p.id] = NextStep("propose", "이 파트너의 솔루션으로 고객에게 보일 제안을 만들어요.", "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={have[0].id}"), add)
+        else:
+            out[p.id] = NextStep("pick", "이 파트너의 솔루션 하나를 골라 제안을 만들어요.", "솔루션 고르기", url, Action("솔루션 고르기", f"/solutions?view=table&partner_id={p.id}"), add)
     return out
 
 
-def for_bms(db: Session, user: User, rows: Iterable[BM]) -> dict[int, NextStep]:
-    """운영 중인 사업 모델만. 신규 사업은 개발 단계 막대와 AI 초안이 다음 할 일을 말한다."""
+NEW_BM_STEPS = {  # 신규 사업의 지금 단계 -> (문장, 넘길 단계). 단계를 고르지 않은 옛 기록은 첫 단계로 본다
+    "idea": ("내용을 적었어요. 솔루션 조합과 대상 고객을 따져 볼 차례면 검토로 넘겨요.", "review"),
+    "review": ("시범으로 해 볼 고객이 정해지면 파일럿으로 넘겨요.", "pilot"),
+    "pilot": ("시범이 잘됐으면 사업화로 넘겨요.", "launch"),
+}
+
+
+def _new_bm(b: BM, making: bool, ai_off: bool) -> NextStep:
+    """신규 사업 하나: AI 초안이나 직접 적은 내용을 채우고, 단계를 하나씩 넘기고, 사업화되면 사업 모델로 옮긴다."""
+    url = f"/bms/{b.id}"
+    if b.dev_stage == "launch":
+        return NextStep("launch", "사업화했어요. 사업 모델로 옮기면 영업이 제안에 쓸 수 있어요.", "사업 모델로 옮기기", url, Action("사업 모델로 옮기기", url, post=f"{url}/launch"))
+    if b.dev_stage == "dropped":
+        return NextStep("dropped", "더 진행하지 않기로 한 사업이에요. 다시 하려면 아래 단계를 골라요.", "중단", url)
+    if making:
+        return NextStep("making", "AI가 초안을 만들고 있어요. 다른 화면에 가도 계속돼요.", "AI가 만드는 중", url)
+    write = Action("직접 적기", f"{url}/edit")
+    if not (b.summary or b.target_customers or b.revenue_model or b.solutions):
+        if b.ideas:
+            return NextStep("choose", "AI 초안에서 마음에 드는 안 하나를 골라요.", "초안 고르기", url, Action("초안 보기", f"{url}#ai-ideas"), write)
+        if ai_off:
+            return NextStep("write", "어떤 사업인지 한 줄 설명과 대상 고객부터 적어요.", "직접 적기", url, write)
+        return NextStep("ideas", "솔루션을 어떻게 묶어 팔지 AI 초안을 받아요.", "AI 초안 받기", url, Action("AI 초안 받기", url, post=f"{url}/ideas", ai=True), write)
+    text, to = NEW_BM_STEPS.get(b.dev_stage or "", NEW_BM_STEPS["idea"])
+    name = ontology.BM_DEV_STAGES[to]
+    label = f"{josa(name, '으로/로')} 넘기기"
+    return NextStep("stage", text, label, url, Action(label, url, post=f"{url}/stage", fields=(("stage", to),)))
+
+
+def for_bms(db: Session, user: User, rows: Iterable[BM], ai_off: bool = False) -> dict[int, NextStep]:
+    """운영 중인 사업 모델은 영업기회로, 신규 사업은 개발 단계를 하나씩 (`_new_bm`)."""
+    seen = _seen(db, user, rows)
+    jobs = {b.active_job_id for b in seen if b.active_job_id}
+    busy = set(db.scalars(select(AIJob.id).where(AIJob.id.in_(jobs), AIJob.status.in_(ontology.JOB_ACTIVE)))) if jobs else set()
     return {b.id: NextStep("opportunity", "이 사업 모델로 제안할 고객을 찾아 영업기회를 만들어요.", "영업기회 만들기", f"/bms/{b.id}", Action("영업기회 만들기", f"/opportunities/new?from_bm_id={b.id}"))
-            for b in _seen(db, user, rows) if b.kind == ontology.BM_KIND_EXISTING}
+            if b.kind == ontology.BM_KIND_EXISTING else _new_bm(b, b.active_job_id in busy, ai_off) for b in seen}
+
+
+def for_materials(db: Session, user: User, rows: Iterable[Solution], used: dict[int, int]) -> dict[int, NextStep]:
+    """리서치 자료: 쓸 곳에 붙인다. `used` = {번호: 쓰인 곳 수} (`research_materials.uses` 가 센 것)."""
+    out = {}
+    for s in _seen(db, user, rows):
+        url, n = f"/research/candidates/{s.id}", used.get(s.id, 0)
+        if s.candidate_shelved_at is not None:
+            out[s.id] = NextStep("shelved", "보관한 자료예요. 다시 쓰려면 꺼내요.", "다시 꺼내기", url, Action("다시 꺼내기", url, post=f"{url}/shelf"))
+        else:
+            out[s.id] = NextStep("use", f"{n}곳에 쓰고 있어요. 더 붙일 곳이 있으면 골라요." if n else "이 자료를 근거로 쓸 제안이나 사업 방향을 골라 붙여요.", "쓸 곳 고르기", url,
+                                 Action("쓸 곳 고르기", f"{url}?use=proposal", form="use"))
+    return out
 
 
 def for_strategies(db: Session, user: User, rows: Iterable[Strategy]) -> dict[int, NextStep]:
