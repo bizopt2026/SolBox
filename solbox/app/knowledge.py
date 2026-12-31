@@ -12,9 +12,10 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
-from app import aliases, business_types as bts, checks, file_texts, labels, ontology, relations, solution_fields as sfields, visibility
+from app import aliases, business_types as bts, candidates, checks, file_texts, labels, ontology, relations, solution_fields as sfields, visibility
 from app.extract import DRM_HEADERS, extract_text, extract_text_limited
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
+from app.db import AppSession
 from app.models import (
     BM, Activity, AppSetting, Customer, CustomerNeed, DeletionLog, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
 )
@@ -124,7 +125,9 @@ class KnowledgeMirror:
         return visibility.team_name(session, obj)
 
     def _where(self, obj) -> str:
-        """연결 줄 괄호 안: 사본 경로, 팀 공유 기록이면 뒤에 팀 ("opportunities/2.md, B팀")."""
+        """연결 줄 괄호 안: 사본 경로, 팀 공유 기록이면 뒤에 팀 ("opportunities/2.md, B팀"), 리서치 자료면 그 이름표."""
+        if candidates.is_candidate(obj):
+            return f"{self._rel(obj)}, {ontology.CANDIDATE_PLACES['candidate']}"
         team = self._team(obj)
         return f"{self._rel(obj)}, {team}" if team else self._rel(obj)
 
@@ -291,7 +294,7 @@ class KnowledgeMirror:
         self.root.mkdir(parents=True, exist_ok=True)
         for model in (Solution, Customer, Project, Opportunity, BM, Partner, Activity, Strategy, Initiative):
             check_stop()
-            for obj in db.scalars(select(model).order_by(model.id)):
+            for obj in db.scalars(select(model).order_by(model.id).execution_options(**candidates.WITH)):  # 리서치 자료의 사본도 둔다 (AI 대화가 읽는다)
                 self.sync(obj)
         check_stop()
         for report in db.scalars(select(ResearchReport).where(ResearchReport.status == "done").order_by(ResearchReport.id)):
@@ -334,7 +337,7 @@ class KnowledgeMirror:
         session = object_session(obj)
         if session is None:
             return []
-        with Session(session.get_bind()) as reader:
+        with AppSession(session.get_bind()) as reader:
             found = reader.get(type(obj), obj.id)
             if found is None:  # 아직 커밋 전인 새 항목: 연결 구역은 다음에 다시 쓸 때 채워진다
                 return []
@@ -378,8 +381,9 @@ class KnowledgeMirror:
     def _solution(self, s: Solution) -> list[str]:
         out = [f"# {s.name}", ""]
         out += _lines(
+            f"- {ontology.CANDIDATE_PLACE_LABEL}: {ontology.CANDIDATE_PLACES['candidate']} ({ontology.CANDIDATE_NOTE})" if candidates.is_candidate(s) else None,
             self._ai_line(s),
-            _item(P("solution", "stage"), labels.STAGES.get(s.stage, s.stage)),
+            _item(P("solution", "stage"), labels.STAGES.get(s.stage, s.stage)) if not candidates.is_candidate(s) else None,
             f"- {P('solution', 'partner')}: {self._ref(s.partner.name, s.partner)}" if s.partner else None,
             _item(P("solution", "tags"), s.tags),
             _item(P("solution", "summary"), s.summary),

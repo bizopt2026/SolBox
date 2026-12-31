@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
+from app import business_types as bts, candidates, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, leftovers, notices
@@ -30,6 +30,7 @@ from app.security import can_delete, require_user
 router = APIRouter(prefix="/solutions")
 FIELDS = ("name", "summary", "description", "partner_id", "stage", "usage_direction", "applicable_types", "tags")
 BAD_STAGE = ui.FieldError("알 수 없는 단계예요.", "stage")
+NO_STAGE = "리서치 자료에는 발굴 단계가 없어요."
 BAD_PARTNER = ui.FieldError("존재하지 않는 파트너예요.", "partner_id")
 PREFILL_NAME_MAX, PREFILL_SUMMARY_MAX = 100, 300  # 주소로 미리 채우는 이름·한 줄 소개 상한
 
@@ -39,7 +40,7 @@ def _form_page(
     conflict=None, duplicate=None, bt: dict | None = None, **extra,
 ):
     return render(
-        request, "solutions/form.html", status_code=409 if conflict else 400 if error else 200,
+        request, "solutions/form.html", status_code=409 if conflict else 400 if error else 200, nav_item="research" if candidates.is_candidate(solution) else None,
         form=form, solution=solution, partners=search_by_name(db, Partner), error=error, conflict=conflict, duplicate=duplicate,
         bt=bt if bt is not None else bts.form_value_of(solution),
         field_options=sfields.select_options(db, solution, form.get("field_id")), **extra,
@@ -47,13 +48,18 @@ def _form_page(
 
 
 def detail_page(request: Request, db: Session, user: User, solution: Solution, notice: str | None = None, status_code: int = 200, **extra):
+    """솔루션 상세. 리서치 자료면 같은 값으로 리서치 자료 상세를 그린다 (`research/candidate.html`: 단계·본부 건 찾기·정렬 점검이 없다)."""
+    changes = history.change_rows(db, solution)  # 발굴 단계 이력 (2026-12-02)
+    if candidates.is_candidate(solution):  # 등록할 때의 첫 단계 줄은 리서치 자료에 뜻이 없다. 솔루션일 때 바꾼 단계는 보인다
+        changes = [c for c in changes if c["old"] or c["field"] != ontology.HISTORY_LABELS["solution"]["stage"]]
     return render(
-        request, "solutions/detail.html", status_code=status_code, **extra,
+        request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra,
+        nav_item="research" if candidates.is_candidate(solution) else None,
         solution=solution, notice=notice,
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
-        changes=history.change_rows(db, solution),  # 발굴 단계 이력 (2026-12-02)
+        changes=changes,
     )
 
 
@@ -203,7 +209,10 @@ def create(
 
 @router.get("/{solution_id}")
 def detail(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    return detail_page(request, db, user, get_or_404(db, Solution, solution_id))
+    solution = get_or_404(db, Solution, solution_id)
+    if candidates.is_candidate(solution):  # 옛 주소·연결된 기록의 링크로 열어도 리서치 메뉴의 화면으로
+        return RedirectResponse(candidates.url(solution.id) + (f"?{request.url.query}" if request.url.query else ""), status_code=303)
+    return detail_page(request, db, user, solution)
 
 
 @router.get("/{solution_id}/preview")
@@ -284,6 +293,8 @@ def change_stage(
     solution = get_or_404(db, Solution, solution_id)
     if stage not in labels.STAGES:
         raise HTTPException(status_code=400, detail=BAD_STAGE)
+    if candidates.is_candidate(solution):
+        raise HTTPException(status_code=400, detail=NO_STAGE)
     prev, stamp = solution.stage, history.undo_stamp(solution)
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage
@@ -306,6 +317,8 @@ def update(
     mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form), bt: bts.BTForm = Depends(bts.bt_form),
 ):
     solution = get_or_404(db, Solution, solution_id)
+    if candidates.is_candidate(solution):  # 리서치 자료의 폼에는 단계 칸이 없다: 저장된 값을 그대로 둔다
+        stage = solution.stage
     values, error = _parse(db, name, summary, description, partner_id, stage, usage_direction, applicable_types, tags)
     # 분야 칸이 폼에 왔는지는 숨은 칸 `field_present` 로 안다 (빈 선택 "" 은 폼 읽기에서 없는 값과 같아진다). 칸이 오지 않으면 그대로 둔다 (옛 화면·API)
     present = field_present is not None or field_id is not None
@@ -359,6 +372,7 @@ def delete(
     partner = solution.partner
     review_links = [*solution.bms, *solution.opportunities]  # 이 솔루션이 적힌 BM·영업기회 사본 (연결 행은 함께 지워진다)
     names = [f.stored_name for f in solution.files]
+    back = "/research/candidates" if candidates.is_candidate(solution) else _list_back(request)
     mirror.remove(solution)
     clear_file_targets(db, "solution", solution.id)
     db.delete(solution)
@@ -368,7 +382,7 @@ def delete(
     resync_objects(db, mirror, review_links)
     if partner is not None:
         mirror.sync(partner)
-    return notices.redirect(_list_back(request), notice)
+    return notices.redirect(back, notice)
 
 
 def _list_back(request: Request) -> str:

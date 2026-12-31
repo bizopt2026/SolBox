@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app import ontology
+from app import candidates, ontology
 from app.ai.runner import DEFAULT_TOOLS, WEB_TOOLS, ClaudeError, ClaudeRunner, empty_work_folder
 from app.ai.tasks import AFTER_JOB, HANDLERS, load_prompt, run_json
 from app.config import Settings
@@ -220,12 +220,14 @@ def _research_suggest(db: Session, input: dict, runner: ClaudeRunner, settings: 
             _write_copy(db, r, settings)
         copies.append(f"- {RESEARCH_AREAS.get(r.area, r.area)}: `{mirror.rel_path(r)}`")
     solutions = db.query(Solution).filter_by(stage=ontology.STAGE_BOXED).order_by(Solution.id).all()
+    taken = candidates.listing(db)[:MAX_LISTED]
     since = date.today() - timedelta(days=ACTIVITY_DAYS)
     activities = (db.query(Activity).filter(Activity.date >= since).order_by(Activity.date.desc(), Activity.id.desc())
                   .limit(MAX_ACTIVITIES).all())
     prompt = load_prompt(
         "research_suggest", today=date.today().isoformat(), reports="\n".join(copies),
         solutions="\n".join(f"- id {s.id}: {s.name} ({STAGES.get(s.stage, s.stage)}, `{mirror.rel_path(s)}`)" for s in solutions) or "- (없음)",
+        candidates="\n".join(f"- {_safe(s.name)}" for s in taken) or "- (없음)",
         activities="\n".join(f"- {a.date.isoformat()} {a.title or '(제목 없음)'} (`{mirror.rel_path(a)}`)" for a in activities) or "- (없음)",
         days=ACTIVITY_DAYS,
     )

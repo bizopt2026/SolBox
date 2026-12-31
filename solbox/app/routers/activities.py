@@ -19,7 +19,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
 from app import needs as needs_lib, solution_fields as sfields
 from app import follow_ups as fu_lib
-from app import labels, ontology, origin, relations, ui, visibility
+from app import candidates, labels, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft
 from app import guards, notices
@@ -63,7 +63,8 @@ def prefill_from(db: Session, params) -> dict[str, list[int]]:
     out: dict[str, list[int]] = {}
     for param, code in ontology.ACTIVITY_PREFILL.items():
         n = parse_id(params.get(param))
-        if n is not None and db.get(ontology.TYPES[code].model, n) is not None:
+        found = db.get(ontology.TYPES[code].model, n) if n is not None else None
+        if found is not None and not candidates.is_candidate(found):
             out[code] = [n]
     if "dept_opportunity" in out:  # 본부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션, 이어진 고객이 있으면 그 고객도 (직접 준 값이 먼저)
         d = db.get(DeptOpportunity, out["dept_opportunity"][0])
@@ -102,7 +103,7 @@ def _dept_choices(db: Session, keep=()) -> list[SimpleNamespace]:
 def _choices(db: Session, selected: dict | None = None) -> dict:
     return {
         "dept_opportunity": _dept_choices(db, (selected or {}).get("dept_opportunity", ())),
-        "solution": list(db.scalars(select(Solution).order_by(Solution.name))),
+        "solution": candidates.choices(db, (selected or {}).get("solution", ())),
         "customer": list(db.scalars(select(Customer).order_by(Customer.name))),
         "project": list(db.scalars(select(Project).order_by(Project.name))),
         "partner": list(db.scalars(select(Partner).order_by(Partner.name))),

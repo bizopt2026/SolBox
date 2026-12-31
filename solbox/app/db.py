@@ -38,6 +38,8 @@ class AppSession(Session):
     def get(self, entity, ident, *args, **kwargs):
         if isinstance(ident, int) and not -SQLITE_INT_MAX - 1 <= ident <= SQLITE_INT_MAX:
             return None
+        # 번호로 여는 읽기는 리서치 자료도 연다 (목록·건수에서만 뺀다, app/candidates.py)
+        kwargs["execution_options"] = {**(kwargs.get("execution_options") or {}), "with_candidates": True}
         return super().get(entity, ident, *args, **kwargs)
 
 

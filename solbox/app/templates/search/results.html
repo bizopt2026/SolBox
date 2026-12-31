@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill %}
+{% from "_macros.html" import page_header, pill, candidate_badge %}
 {% block title %}검색{% endblock %}
 {% block content %}
 {{ page_header("검색", sub=("‘" ~ result.q ~ "’ 이름·제목과 소개·설명·메모·정리본·후속 조치에서 " ~ ("찾았어요." if result.state == "found" else "찾아봤어요.") if result.state in ("found", "none") else "솔루션, 고객, 파트너, 프로젝트, 영업기회, 사업 모델, 제안, 활동 기록의 이름·제목과 소개·설명·메모·연락처·정리본·원문, 후속 조치·고객 니즈의 글을 찾아요.")) }}
@@ -19,7 +19,7 @@
   <ul class="result-list">
     {% for i in g.rows %}
     <li><div class="rr-main">{% if i.url %}<a class="row-title" href="{{ i.url }}">{{ i.label_html }}</a>{% else %}<span class="row-title">{{ i.label_html }}</span>{% endif %}{% if i.sub %}<small class="row-sub">{{ i.sub }}</small>{% endif %}{% if i.hit %}<small class="row-hit">{% if i.hit.paren %}({{ i.hit.field }}: {{ i.hit.excerpt }}){% else %}<span class="hit-field">{{ i.hit.field }}</span> {{ i.hit.excerpt }}{% endif %}</small>{% endif %}</div>
-      {% if i.badge %}{{ pill(i.badge[0], i.badge[1]) }}{% endif %}{% if i.note and not i.badge %}<span class="muted">{{ i.note }}</span>{% elif i.badge and i.badge[0] == "activity_kind" and i.note %}<span class="muted num">{{ i.note }}</span>{% endif %}</li>
+      {% if i.tag %}{{ candidate_badge() }}{% elif i.badge %}{{ pill(i.badge[0], i.badge[1]) }}{% endif %}{% if i.note and not i.badge and not i.tag %}<span class="muted">{{ i.note }}</span>{% elif i.badge and i.badge[0] == "activity_kind" and i.note %}<span class="muted num">{{ i.note }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
 </section>

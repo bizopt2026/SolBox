@@ -51,9 +51,10 @@ def active_fields(db: Session) -> list[SolutionField]:
     return [f for f in all_fields(db) if f.active]
 
 
-def usage_counts(db: Session) -> dict[int, int]:
-    """분야 번호 -> 그 분야를 쓰는 솔루션 수 (질의 하나)."""
-    return dict(db.execute(select(Solution.field_id, func.count()).where(Solution.field_id.is_not(None)).group_by(Solution.field_id)).all())
+def usage_counts(db: Session, with_candidates: bool = False) -> dict[int, int]:
+    """분야 번호 -> 그 분야를 쓰는 솔루션 수 (질의 하나). `with_candidates` 면 리서치 자료도 센다 (지울 수 있는지 볼 때)."""
+    return dict(db.execute(select(Solution.field_id, func.count()).where(Solution.field_id.is_not(None)).group_by(Solution.field_id)
+                           .execution_options(with_candidates=with_candidates)).all())
 
 
 def none_count(db: Session) -> int:
@@ -149,15 +150,16 @@ def need_usage_counts(db: Session) -> dict[int, int]:
 def delete_problem(db: Session, field: SolutionField) -> str | None:
     """지울 수 없는 이유 (쓰는 솔루션·고객 니즈가 있을 때): 몇 건인지와 대신 할 일. 없으면 None."""
     n = usage_counts(db).get(field.id, 0)
+    c = usage_counts(db, with_candidates=True).get(field.id, 0) - n
     m = need_usage_counts(db).get(field.id, 0)
-    if not (n or m):
+    if not (n or c or m):
         return None
-    used = " · ".join(x for x in (f"솔루션 {n}건" if n else "", f"고객 니즈 {m}건" if m else "") if x)
+    used = " · ".join(x for x in (f"솔루션 {n}건" if n else "", f"{ontology.CANDIDATE_PLACES['candidate']} {c}건" if c else "", f"고객 니즈 {m}건" if m else "") if x)
     return f"이 분야를 쓰는 {used}이 있어 지울 수 없어요. 사용을 끄면 새로 고를 수 없고 이미 붙은 기록은 그대로 둘 수 있어요."
 
 
 def solutions_of(db: Session, field: SolutionField) -> list[Solution]:
-    return list(db.scalars(select(Solution).where(Solution.field_id == field.id)))
+    return list(db.scalars(select(Solution).where(Solution.field_id == field.id).execution_options(with_candidates=True)))  # 분야 이름이 바뀌면 리서치 자료의 사본도 다시 쓴다
 
 
 # ---- AI 제안 (저장하지 않는다) ----

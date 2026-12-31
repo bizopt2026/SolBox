@@ -8,10 +8,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import business_types as bts, checks, ontology, ui
+from app import business_types as bts, candidates, checks, ontology, ui
 from app.checks import NO_EVIDENCE_NOTE as NO_SOURCE_NOTE, check_kind  # noqa: F401  (다른 곳에서 여기서 불러다 쓴다)
 from app.models import AIJob, Proposal, Solution, User
 
@@ -95,14 +95,14 @@ def target_search_names(p: Proposal) -> list[str]:
 
 def candidate_condition(extra_ids):
     """제안 후보 규칙 (한 곳): 보류가 아닌 모든 단계의 솔루션 + 제안 건에 직접 추가한 솔루션 (`extra_solution_ids`)."""
-    cond = Solution.stage != ontology.STAGE_HOLD
+    cond = and_(Solution.stage != ontology.STAGE_HOLD, Solution.candidate_since.is_(None))  # 리서치 자료는 직접 더한 것만
     ids = [i for i in (extra_ids or []) if isinstance(i, int)]
     return or_(cond, Solution.id.in_(ids)) if ids else cond
 
 
 def _base_candidates(db: Session, p: Proposal) -> list[Solution]:
     ids = [i for i in (p.extra_solution_ids or []) if isinstance(i, int)]
-    return list(db.scalars(select(Solution).where(candidate_condition(ids)).options(selectinload(Solution.business_types)).order_by(Solution.name, Solution.id)))
+    return list(db.scalars(select(Solution).where(candidate_condition(ids)).options(selectinload(Solution.business_types)).order_by(Solution.name, Solution.id).execution_options(**candidates.WITH)))
 
 
 def priority_groups(db: Session, p: Proposal, candidates: list[Solution] | None = None) -> list[dict]:

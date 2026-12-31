@@ -1,4 +1,4 @@
-"""웹 리서치: 실행 목록·상세, 질문 리서치 의뢰(로그인한 누구나), 솔루션 후보 등록, 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
+"""웹 리서치: 실행 목록·상세, 질문 리서치 의뢰(로그인한 누구나), 후보 등록과 리서치 자료 목록·상세·옮기기(app/candidates.py), 지금 조사, 실행 상태, 실패한 분야 다시 시도, 실행 삭제."""
 from __future__ import annotations
 
 import secrets
@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import cowork, ontology, origin, ui
+from app import candidates, cowork, ontology, origin, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -25,7 +25,8 @@ from app.research import (
     QUESTION_TEXT_MAX, QUESTION_TOPIC_MAX, QUESTION_TRIGGER, QUESTION_VIA_WEB, QuestionProblem, can_register, clean_url, humanize_ids, item_thread_counts, move_item_threads,
     follow_ups, register_item, root_report_id, running_weekly, start_follow_up, start_question, start_run,
 )
-from app.routers._common import paginate
+from app.routers._common import get_or_404, paginate, resync_related, row_info
+from app.routers.solutions import detail_page
 from app.security import require_admin, require_user
 from app.checks import is_unopened
 from app.sources import SourceLookup
@@ -264,7 +265,7 @@ def _run_page(request: Request, db: Session, run: ResearchRun, *, status_code: i
     report_ids = [r.id for r in run.reports]  # 이 조사에서 등록된 솔루션 (유래 키로 찾는다)
     registered = {}
     if report_ids:
-        for sol in db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id.in_(report_ids)).order_by(Solution.id.desc())):
+        for sol in db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id.in_(report_ids)).order_by(Solution.id.desc()).execution_options(**candidates.WITH)):
             registered[f"{sol.origin_id}:{sol.origin_item}"] = sol  # 같은 항목이 둘이면 가장 먼저 등록한 것
     areas = []
     for r in run.reports:
@@ -323,6 +324,100 @@ def register_candidate(
     db.commit()
     mirror.sync(solution)
     return notices.redirect(cowork.chat_url("solution", solution.id), "candidate_registered")
+
+
+CANDIDATES = "/research/candidates"
+
+
+def _sources(db: Session, rows: list[Solution]) -> dict[int, dict]:
+    """리서치 자료마다 어느 조사에서 나왔나: {번호: {"label", "url", "day"}}. 유래가 없거나 조사가 지워졌으면 주소 없이 이름만. 질의 한 번."""
+    ids = {s.origin_id for s in rows if s.origin_type == ontology.ORIGIN_RESEARCH and s.origin_id}
+    reports = {r.id: r for r in db.scalars(select(ResearchReport).where(ResearchReport.id.in_(ids)).options(selectinload(ResearchReport.run)))} if ids else {}
+    out = {}
+    for s in rows:
+        r = reports.get(s.origin_id) if s.origin_type == ontology.ORIGIN_RESEARCH else None
+        if r is None:
+            out[s.id] = {"label": "조사 삭제됨" if s.origin_type == ontology.ORIGIN_RESEARCH else "옛 등록", "url": None, "day": None}
+            continue
+        anchor = "#suggestions" if r.kind == "suggest" else f"#{r.area}"
+        out[s.id] = {"label": report_name(r), "url": f"/research/runs/{r.run_id}{anchor}", "day": r.run.started_at}
+    return out
+
+
+@router.get("/candidates")
+def list_candidates(request: Request, q: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """리서치 › 리서치 자료: 후보로 등록한 것 (조사 내용과 나눠 본다, 사용자 결정 2026-12-31)."""
+    rows = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field))
+    q = q.strip()
+    if q:
+        needle = q.casefold()
+        rows = [s for s in rows if needle in "\n".join((s.name, s.summary or "", s.description or "", s.tags or "")).casefold()]
+    pg = paginate(rows, page)
+    return render(request, "research/candidates.html", pg=pg, q=q, info=row_info(db, "solution", pg.items), sources=_sources(db, pg.items),
+                  suspects=[] if q else candidates.suspects(db), waiting=candidates.waiting_count(db) if user.role == ontology.USER_ROLE_ADMIN else 0,
+                  undoable=len(candidates.undoable(db)) if user.role == ontology.USER_ROLE_ADMIN else 0)
+
+
+def _resync(db: Session, mirror: KnowledgeMirror, ids: list[int]) -> None:
+    """구분이 바뀐 기록과 그 이름이 적힌 사본을 다시 쓴다 (커밋한 뒤에 부른다)."""
+    for i in ids:
+        solution = db.get(Solution, i)
+        if solution is not None:
+            db.refresh(solution)
+            mirror.sync(solution)
+            resync_related(db, mirror, solution)
+
+
+@router.get("/candidates/move")
+def move_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """옮기기 전 미리보기 (관리자): 몇 건을 옮기고 그중 이어진 것·발굴 실적에 든 것이 몇 건인지. 아무것도 바꾸지 않는다."""
+    return render(request, "research/candidates_move.html", preview=candidates.preview(db), state=candidates.move_state(db), undoable=len(candidates.undoable(db)))
+
+
+@router.post("/candidates/move")
+def move_all(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
+    ids = candidates.move_all(db, admin.id, request.app.state.settings.db_path)
+    _resync(db, mirror, ids)
+    return notices.redirect(CANDIDATES if ids else f"{CANDIDATES}/move", "candidates_moved" if ids else "candidates_none")
+
+
+@router.post("/candidates/move/undo")
+def undo_move(admin: User = Depends(require_admin), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
+    ids = candidates.undo_move(db, admin.id)
+    _resync(db, mirror, ids)
+    return notices.redirect(f"{CANDIDATES}/move", "candidates_undone" if ids else "candidates_undo_none")
+
+
+@router.get("/candidates/{solution_id}")
+def candidate_page(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    solution = get_or_404(db, Solution, solution_id)
+    if not candidates.is_candidate(solution):
+        return RedirectResponse(f"/solutions/{solution.id}" + (f"?{request.url.query}" if request.url.query else ""), status_code=303)
+    return detail_page(request, db, user, solution)
+
+
+@router.post("/candidates/{solution_id}/move")
+def move_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
+    """유래가 빈 옛 솔루션을 손으로 옮긴다. 유래가 있는 것(직접 입력·올리기)은 리서치에서 온 것이 아니라 옮기지 않는다."""
+    solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    if solution.origin_type is not None or not candidates.move_one(db, solution_id, user_id):
+        db.rollback()
+        return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")
+    db.commit()
+    _resync(db, mirror, [solution_id])
+    return notices.redirect(f"{candidates.url(solution_id)}?prev=solution", "candidate_moved")
+
+
+@router.post("/candidates/{solution_id}/undo")
+def undo_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
+    """방금 손으로 옮긴 것을 되돌린다."""
+    solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    if solution.origin_type is not None or not candidates.undo_one(db, solution_id, user_id):
+        db.rollback()
+        return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")
+    db.commit()
+    _resync(db, mirror, [solution_id])
+    return notices.redirect(f"/solutions/{solution_id}", "candidate_move_undone")
 
 
 @router.post("/runs/{run_id}/delete")

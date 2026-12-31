@@ -12,7 +12,7 @@
       {% if s.kind == "push" %}
         {% for sol in s.solutions %}<div>솔루션: <a href="/solutions/{{ sol.id }}">{{ sol.name }}</a></div>{% endfor %}
       {% else %}
-      {% if reg %}<p class="trend-reg"><span class="badge tone-ok">후보로 등록됨</span> <a href="/solutions/{{ reg.id }}">{{ reg.name }}</a></p>
+      {% if reg %}<p class="trend-reg"><span class="badge tone-ok">후보로 등록됨</span> <a href="{{ "/research/candidates/" if is_candidate(reg) else "/solutions/" }}{{ reg.id }}">{{ reg.name }}</a></p>
       {% else %}
       <form method="post" action="/research/runs/{{ run.id }}/candidate" class="inline-form">
         <input type="hidden" name="source" value="suggestion"><input type="hidden" name="report_id" value="{{ suggest.id }}"><input type="hidden" name="index" value="{{ s.index }}">

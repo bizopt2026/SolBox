@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
-from app import ontology
+from app import candidates, ontology
 from app.labels import RESEARCH_AREAS
 from app.models import BidNotice, CustomerNeed, Opportunity, ResearchReport, Solution
 
@@ -62,7 +62,7 @@ def research_item_of(report: ResearchReport | None, key: str) -> ResearchItem | 
 def registered_solution(db: Session, item: ResearchItem) -> Solution | None:
     """이 항목에서 등록한 솔루션 (같은 항목이 둘이면 먼저 등록한 것)."""
     return db.scalar(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id == item.report.id,
-                                            Solution.origin_item == item.key).order_by(Solution.id))
+                                            Solution.origin_item == item.key).order_by(Solution.id).execution_options(**candidates.WITH))
 
 
 def area_label(report: ResearchReport) -> str:
@@ -85,7 +85,7 @@ def record_text(db: Session, mirror, item: ResearchItem) -> str:
         extra.append("이 제안이 가리키는 등록된 솔루션: " + ", ".join(names))
     reg = registered_solution(db, item)
     if reg is not None:
-        extra.append(f"이 항목은 이미 솔루션 후보로 등록됐어요: {reg.name}")
+        extra.append(f"이 항목은 이미 리서치 자료로 등록됐어요: {reg.name}")
     return text + ("\n\n" + "\n".join(extra) if extra else "")
 
 

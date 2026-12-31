@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, stage_badge, none_dash %}
+{% block title %}리서치 자료로 옮기기{% endblock %}
+{% block content %}
+{# 옮기기 전 미리보기 (관리자, app/candidates.preview): 건수를 보고 누른다. 누르기 전에는 아무것도 바뀌지 않는다 #}
+{{ page_header("리서치 자료로 옮기기", crumbs=ui.candidate_crumbs("옮기기"), sub="솔루션 목록에 있는 것 중 리서치에서 등록한 것을 리서치 › 리서치 자료로 옮겨요.") }}
+{% if preview.total %}
+<section class="card stack" id="move-summary">
+  <h2>옮길 것 {{ preview.total }}건</h2>
+  <dl class="props">
+    <dt>다른 기록과 이어진 것</dt><dd><b>{{ preview.linked }}건</b>{% if preview.by_link %} <span class="muted">({% for label, n in preview.by_link %}{{ label }} {{ n }}건{{ ", " if not loop.last }}{% endfor %})</span>{% endif %}. 옮겨도 연결은 끊기지 않고, 그 화면에서 "리서치 자료"로 보여요.</dd>
+    <dt>발굴 실적에 든 것</dt><dd><b>{{ preview.boxed }}건</b>. {% if not preview.boxed %}옮겨도 목표 진척의 숫자는 바뀌지 않아요.{% elif ont.GOAL_COUNTS_MOVED %}목표 진척의 발굴 실적으로 이미 셌고, 옮겨도 그대로 둬요.{% else %}목표 진척의 발굴 실적에서 빠져요.{% endif %}</dd>
+  </dl>
+  <p class="muted">옮기기 전에 DB를 복사해 두고, 번호, AI 대화, 자료, 이력은 그대로 남겨요. 옮긴 뒤 이 화면에서 한꺼번에 되돌릴 수 있어요. 솔루션 목록, 홈의 발굴 흐름, 업무 보고의 새 솔루션, 파트너와 분야별 솔루션 수는 옮긴 만큼 줄어요.</p>
+  <form method="post" action="/research/candidates/move" data-confirm="{{ preview.total }}건을 리서치 자료로 옮길까요?"><button type="submit" class="primary">{{ preview.total }}건 모두 옮기기</button></form>
+</section>
+<div class="tablewrap"><table class="list-table">
+  <thead><tr><th>이름</th><th>단계</th><th>이어진 것</th><th>발굴 실적</th></tr></thead>
+  <tbody>{% for r in preview.rows %}
+    <tr><td class="c-title"><a class="row-title" href="/solutions/{{ r.solution.id }}">{{ r.solution.name }}</a></td><td>{{ stage_badge(r.solution.stage) }}</td>
+      <td>{% for label, n in r.links %}{{ label }} {{ n }}{{ " · " if not loop.last }}{% else %}{{ none_dash() }}{% endfor %}</td><td>{% if r.boxed %}들어 있음{% else %}{{ none_dash() }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="empty"><p class="muted">옮길 것이 없어요. 솔루션 목록에 리서치에서 등록한 것이 남아 있지 않아요.</p><a class="button" href="/research/candidates">리서치 자료 보기</a></div>
+{% endif %}
+{% if undoable %}
+<section class="card stack" id="move-undo">
+  <h2>되돌리기</h2>
+  <p>솔루션에서 옮긴 {{ undoable }}건을 다시 솔루션으로 돌려요. 옮긴 뒤 조사에서 새로 등록한 리서치 자료는 그대로 둬요.</p>
+  <form method="post" action="/research/candidates/move/undo" data-confirm="옮긴 {{ undoable }}건을 모두 솔루션으로 되돌릴까요?"><button type="submit">모두 되돌리기</button></form>
+</section>
+{% endif %}
+{% endblock %}

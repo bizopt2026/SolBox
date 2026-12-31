@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
-from app import dept_inbox, dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
+from app import candidates, dept_inbox, dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.db import get_db
@@ -377,7 +377,7 @@ def add_candidate(
     """업셀링 후보 추가: 같은 솔루션을 두 번 보내도 하나만 (이미 있으면 이유는 그대로 두고 같은 알림)."""
     d = _get(db, dept_id)
     sid = parse_id(solution_id)
-    sol = db.get(Solution, sid) if sid is not None else None
+    sol = candidates.get_solution(db, sid)
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return _detail_page(request, db, user, d, NO_SOLUTION, {"solution_id": solution_id, "reason": reason})
     dept_opps.add_candidate(db, d, sol.id, reason)
@@ -461,7 +461,7 @@ def discard_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get
 @solution_router.post("/solutions/{solution_id}/dept-search", dependencies=[Depends(require_ai_on)])
 def dept_search(solution_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
     """그 솔루션에 맞는 본부 영업기회를 찾는다 (결과는 각 건의 AI 추천 초안). 보류 솔루션은 안 하고, 진행 중이면 새 작업을 넣지 않는다."""
-    sol = db.get(Solution, solution_id)
+    sol = candidates.get_solution(db, solution_id)
     if sol is None:
         raise HTTPException(404)
     url = f"/solutions/{sol.id}"

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import detail_head, props_card, meta_card, pill, candidate_badge %}
+{% from "_related.html" import related_card, main_cards %}
+{% block title %}{{ solution.name }}{% endblock %}
+{% block content %}
+{# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다 #}
+{{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge(),
+               primary=("AI 대화", "/ai/solution/" ~ solution.id)) }}
+{% if flash and request.query_params.get("prev") == "solution" %}
+<form method="post" action="/research/candidates/{{ solution.id }}/undo" class="row"><button type="submit" class="small">옮긴 것 되돌리기</button></form>
+{% endif %}
+<div class="dgrid">
+  <div class="dmain">
+    {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
+    {% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
+    {% set origin_link %}{% if origin %}{% if origin.href %}<a href="{{ origin.href }}">{{ origin.label }}</a>{% else %}{{ origin.label }}{% endif %}{% endif %}{% endset %}
+    {% set bt_cell %}{% if solution.business_type_rows %}<ul class="bt-list">{% for r in solution.business_type_rows %}<li>{{ pill("business_type", r.business_type) }}{% if r.memo %} <span class="bt-note">{{ r.memo }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endset %}
+    {{ props_card("내용", [("한 줄 소개", solution.summary), ("상세 설명", solution.description), ("나온 조사", origin_link | trim), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), bt_cell | trim), ("태그", tag_chips)], "/solutions/" ~ solution.id ~ "/edit") }}
+    {% include "solutions/_files_card.html" %}
+    {{ main_cards(main, show_empty=false) }}
+  </div>
+  <aside class="daside" aria-label="연결과 기록 정보">
+    {{ related_card(related, hide_empty=true) }}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
+    {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}
+    {% include "_workspace_changes.html" %}
+    {{ meta_card(meta, origin) }}
+  </aside>
+</div>
+{% endblock %}

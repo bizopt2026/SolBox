@@ -15,7 +15,7 @@ from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import aliases, guards, money, ontology
+from . import aliases, candidates, guards, money, ontology
 from .ai.tasks import normalize_name
 from .models import AIJob, Customer, DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, ResearchTopic, Solution, activity_dept_opportunities
 from .search import like_pattern
@@ -542,7 +542,7 @@ def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int) -> str
     if item is None:
         return GONE
     discard_suggestion(opp, solution_id)
-    sol = db.get(Solution, solution_id)
+    sol = candidates.get_solution(db, solution_id)
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return GONE
     return APPLIED if add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai") else EXISTS

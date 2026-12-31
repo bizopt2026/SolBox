@@ -19,7 +19,7 @@ from datetime import date, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app import aliases, backup, same_company
+from app import aliases, backup, candidates, same_company
 from app.models import (
     Contact,
     Activity, Contract, Customer, CustomerNeed, DuplicateDismissal, DeptOpportunity, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
@@ -100,7 +100,7 @@ def link_counts_many(db: Session, kind: str, ids) -> dict[int, list[tuple[str, s
     for start in range(0, len(ids), ID_CHUNK):
         chunk = ids[start:start + ID_CHUNK]
         for k, (_label, _rel, col, where) in enumerate(specs):
-            for i, n in db.execute(select(col, func.count()).where(col.in_(chunk), *where).group_by(col)):
+            for i, n in db.execute(select(col, func.count()).where(col.in_(chunk), *where).group_by(col).execution_options(**candidates.WITH)):
                 counts[k][i] = n
     return {i: [(label, rel, counts[k].get(i, 0)) for k, (label, rel, _c, _w) in enumerate(specs)] for i in ids}
 

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import dept_opps, ontology
+from app import candidates, dept_opps, ontology
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt, run_json
 from app.config import Settings
@@ -68,7 +68,7 @@ def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Sett
     """AI ② 솔루션 기준 역방향 찾기: 결과를 각 영업기회의 초안(`ai_suggestions`)에 그 솔루션 항목으로 넣는다.
     `ai_checked_at`·`ai_job_id` 는 ①의 몫이라 건드리지 않는다."""
     sid = input.get("solution_id")
-    sol = db.get(Solution, sid) if isinstance(sid, int) and not isinstance(sid, bool) else None
+    sol = candidates.get_solution(db, sid) if isinstance(sid, int) and not isinstance(sid, bool) else None
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         raise ClaudeError("bad_output", NO_SOLUTION)
     rows = dept_opps.reverse_material(db, sol.id)
@@ -80,7 +80,7 @@ def _for_solution(db: Session, input: dict, runner: ClaudeRunner, settings: Sett
     )
     sent = {d.id for d in rows}
     out = run_json(db, runner, prompt, UpsellOut, settings, allowed_tools=(), timeout_s=settings.ai_timeout_s)
-    sol = db.get(Solution, sol.id)  # 실행 중 지워지거나 보류가 되었을 수 있다
+    sol = candidates.get_solution(db, sol.id)  # 실행 중 지워지거나 보류가 되었을 수 있다
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return "superseded"
     items = dept_opps.clean_reverse(out.items, opp_ids=sent)

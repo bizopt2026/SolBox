@@ -400,7 +400,7 @@ BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_
 # 칸 이력 (2026-12-02): 대상 유형 -> 바뀌면 한 줄씩 남는 칸. 표는 bm_changes·solution_changes·customer_need_changes (app/history.py 가 읽는다).
 # 사업 방향·과제(workspace_changes)·영업기회(opportunity_*_changes)는 따로 있던 이력이라 여기 넣지 않는다.
 HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage",), "customer_need": ("status", "opportunity_id")}
-HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
+HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계", "place": "구분"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
 HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
 LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_changes)의 동작. 남기는 관계는 RELATIONS 중 저장이 연결 표(link)인 것 모두
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
@@ -452,6 +452,12 @@ HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "upsell", "contact":
                 "initiative": "work", "bm": "work", "customer": "merge", "partner": "merge", "solution": "solution-fields", "customer_need": "needs",
                 "follow_up": "my-work", "proposal": "proposal", "activity": "memo", "intake": "upload"}
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
+# 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
+CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
+CANDIDATE_PLACE_LABEL = "구분"
+CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
+CANDIDATE_TONE = "tone-violet"
+GOAL_COUNTS_MOVED = True  # 목표 진척의 발굴: 박스 등록에 들어갔던 것을 리서치 자료로 옮겨도 이미 센 실적으로 둔다 (False 면 옮긴 것을 뺀다)
 SOLUTION_FIELD_INACTIVE = "(사용 안 함)"  # 사용을 끈 분야의 표시
 SOLUTION_GROUP_PARAM = "group"  # 솔루션 목록 `?group=field|stage|business_type|partner` (없음은 `none`, 값이 없으면 기억한 값)
 SOLUTION_GROUP_COOKIE = "solution_group"  # 사용자가 고른 묶어 보기를 기억하는 쿠키 (DB 에 두지 않는다)
@@ -1014,6 +1020,7 @@ NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
+    "research": (("조사 내용", "/research", "research"), ("리서치 자료", "/research/candidates", "research/candidates")),  # 조사한 내용과 후보로 등록한 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
     "bids": (("입찰 공고", "/bids", "bids"), ("발주계획", "/bid-plans", "bid-plans")),  # 2026-12-10 2단계
     # 오늘 묶음 정리 (2026-12-21): 각 처리 화면·주소는 그대로 두고 메뉴만 묶는다
     "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake")),
@@ -1904,7 +1911,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
     "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
-    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "보고서에서 등록한 솔루션은 남고 유래 표시만 비워져요."),
+    "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "보고서에서 등록한 리서치 자료는 남고 유래 표시만 비워져요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),
     "research_topic": ("이 주제는 체크한 모든 분야에서 다음 조사부터 빠져요. 이미 끝난 조사 결과는 남아요.",),
     "contact": ("이 담당자와 이어진 영업기회의 연결만 풀려요 (영업기회는 남아요).",),

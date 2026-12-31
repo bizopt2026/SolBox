@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import guards, labels, leftovers, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, labels, leftovers, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -649,6 +649,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["cowork_from_chat"] = cowork_rules.FROM_CHAT_EVIDENCE
     from app import alignment as alignment_rules  # 정렬 점검 카드 (AI 코워크 ③)
 
+    app.state.templates.env.globals["is_candidate"] = candidate_rules.is_candidate  # 리서치 자료인가 (app/candidates.py)
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
     app.state.templates.env.globals["move_choices"] = lambda target: cowork_rules.move_choices(object_session(target))

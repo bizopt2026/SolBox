@@ -350,6 +350,9 @@
 
 {# 체크 상자 목록. 선택된 항목이 위로 오고, 항목이 8개를 넘으면 걸러 보기 입력칸(스크립트가 켜 준다)과 스크롤 상자가 붙는다.
    options 의 각 항목은 id, name (stage 가 있고 show_stage 가 참이면 단계 배지도). #}
+{# 리서치 자료 이름표 (사용자 결정 2026-12-31): 솔루션 이름이 나오는 자리에서 리서치 자료를 가른다 #}
+{% macro candidate_badge() %}<span class="badge {{ ont.CANDIDATE_TONE }}">{{ ont.CANDIDATE_PLACES["candidate"] }}</span>{% endmacro %}
+
 {% macro check_picker(field, title, options, selected, show_stage=False) %}
 {% set picked = options | selectattr("id", "in", selected) | list %}
 {% set rest = options | rejectattr("id", "in", selected) | list %}
@@ -359,7 +362,7 @@
   {% if many %}<input type="search" class="picker-filter" placeholder="이름으로 걸러 보기" aria-label="{{ title }} 걸러 보기" hidden>{% endif %}
   <div class="picker-list{{ ' is-empty' if not options }}">
     {% for o in picked + rest %}
-    <label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}</span>{% if show_stage %} {{ stage_badge(o.stage) }}{% endif %}</label>
+    <label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}</span>{% if is_candidate(o) %} {{ candidate_badge() }}{% elif show_stage %} {{ stage_badge(o.stage) }}{% endif %}</label>
     {% else %}<p class="muted">고를 수 있는 항목이 없어요.</p>
     {% endfor %}
   </div>

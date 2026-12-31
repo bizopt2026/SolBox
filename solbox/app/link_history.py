@@ -14,7 +14,7 @@ from __future__ import annotations
 from sqlalchemy import event, inspect as sa_inspect, or_, select
 from sqlalchemy.orm import Session
 
-from app import ontology
+from app import candidates, ontology
 from app.models import Base, LinkChange, User
 
 _PENDING = "_link_changes_pending"
@@ -215,7 +215,7 @@ def rows_for(db: Session, obj, limit: int = ontology.LINK_HISTORY_RECENT) -> lis
         model = _model_of(t)
         if model is None:
             continue
-        for o in db.scalars(select(model).where(model.id.in_(ids))):
+        for o in db.scalars(select(model).where(model.id.in_(ids)).execution_options(**candidates.WITH)):
             names[(t, o.id)] = _name(t, o)
     uids = {r.changed_by_id for r in rows if r.changed_by_id}
     users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}

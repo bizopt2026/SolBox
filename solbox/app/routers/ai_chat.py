@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import cowork, cowork_items, ontology, ui
+from app import candidates, cowork, cowork_items, ontology, ui
 from app.db import get_db
 from app.main import render
 from app.models import AIJob, AIMessage, AIThread, ResearchReport, Solution, User
@@ -36,8 +36,13 @@ def chat_page(request: Request, db: Session, user: User, code: str, obj, status_
     target = cowork.TARGETS[code]
     chosen = extra.get("cowork_thread") or request.query_params.get("thread")
     cw = cowork.panel(db, code, obj, chosen, item)
+    name, back = target.name(obj), target.detail_url(obj)
+    crumbs = ui.crumbs(CRUMB_CODES.get(code, code), name, back, "AI 대화")
+    if candidates.is_candidate(obj):  # 리서치 자료: 리서치 메뉴 아래의 화면이다
+        back = candidates.url(obj.id)
+        crumbs = ui.candidate_crumbs(name, back, "AI 대화")
     return render(request, "cowork/page.html", status_code=status_code, cw=cw, cw_code=code, cw_obj=obj,
-                  name=target.name(obj), back=target.detail_url(obj), crumb_code=CRUMB_CODES.get(code, code), facts=target.facts(obj), origin=_research_origin(db, obj), **extra)
+                  name=name, back=back, crumbs=crumbs, facts=target.facts(obj), origin=_research_origin(db, obj), **extra)
 
 
 def _open(request: Request, db: Session, user: User, code: str, target_id: int, item: str = ""):
@@ -59,7 +64,7 @@ def _visible_targets(db: Session, threads: list[AIThread]) -> dict[int, object]:
             by_type.setdefault(t.target_type, []).append(t)
     for code, group in by_type.items():
         model = ontology.TYPES[code].model
-        found = {o.id: o for o in db.scalars(select(model).where(model.id.in_({t.target_id for t in group})))}
+        found = {o.id: o for o in db.scalars(select(model).where(model.id.in_({t.target_id for t in group})).execution_options(**candidates.WITH))}
         for t in group:
             obj = found.get(t.target_id)
             if obj is None:

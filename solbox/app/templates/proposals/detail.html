@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, pill, source_chip, val, confirm_link, rev_fields, text_field, select_field, check_picker, bt_badges %}
+{% from "_macros.html" import candidate_badge, page_header, pill, source_chip, val, confirm_link, rev_fields, text_field, select_field, check_picker, bt_badges %}
 {% from "_related.html" import related_card %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
@@ -42,7 +42,7 @@
     {% endif %}
     <dt>{{ ont.prop("proposal", "business_types") }}</dt><dd class="bt-row">{% if proposal.business_type_codes %}{{ bt_badges(proposal.business_type_codes) }}{% else %}<span class="muted">지정하지 않았어요 (대상 수정에서 고를 수 있어요)</span>{% endif %}</dd>
     <dt>요청 메모</dt><dd>{% if proposal.request_memo %}{{ proposal.request_memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
-    <dt>후보 솔루션 {{ candidates | length }}개</dt><dd>{% for s in candidates %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{{ ", " if not loop.last }}{% else %}<span class="muted">제안 후보가 될 솔루션이 없어요.</span>{% endfor %}</dd>
+    <dt>후보 솔루션 {{ candidates | length }}개</dt><dd>{% for s in candidates %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{% if is_candidate(s) %} {{ candidate_badge() }}{% endif %}{{ ", " if not loop.last }}{% else %}<span class="muted">제안 후보가 될 솔루션이 없어요.</span>{% endfor %}</dd>
   </dl>
   {% set tf = target_form if target_form is defined else none %}
   <details class="edit-target"{% if target_conflict is defined and target_conflict %} open{% endif %}>

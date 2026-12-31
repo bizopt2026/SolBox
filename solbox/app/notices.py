@@ -213,9 +213,16 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "weak_password": ("warn", "지금 쓰는 비밀번호가 새 규칙(8자 이상 등)에 맞지 않아요. 아래에서 새 비밀번호로 바꿔 주세요."),
     "backup_done": ("ok", "백업을 만들었어요."),
     "update_checked": ("ok", "업데이트를 확인했어요. 결과는 '시스템 업데이트' 카드에 있어요."),
-    "candidate_registered": ("ok", "솔루션 후보로 등록했어요. 이 화면에서 AI와 이어서 다듬을 수 있어요."),
-    "already_registered": ("warn", "이미 등록된 솔루션이라 그 화면으로 왔어요."),
-    "cowork_registered": ("ok", "AI 제안대로 솔루션 후보로 등록했어요. 이 항목의 대화도 솔루션으로 옮겼어요."),
+    "candidate_registered": ("ok", "리서치 자료로 등록했어요. 리서치 › 리서치 자료에서 모아 보고, 이 화면에서 AI와 이어서 다듬을 수 있어요."),
+    "already_registered": ("warn", "이미 등록한 항목이라 그 화면으로 왔어요."),
+    "cowork_registered": ("ok", "AI 제안대로 리서치 자료로 등록했어요. 이 항목의 대화도 리서치 자료로 옮겼어요."),
+    "candidates_moved": ("ok", "리서치에서 등록했던 솔루션을 모두 리서치 자료로 옮겼어요."),
+    "candidates_none": ("warn", "옮길 것이 없어요. 이미 모두 옮겼어요."),
+    "candidates_undone": ("ok", "옮긴 것을 모두 솔루션으로 되돌렸어요."),
+    "candidates_undo_none": ("warn", "되돌릴 것이 없어요."),
+    "candidate_moved": ("ok", "리서치 자료로 옮겼어요. AI 대화와 자료, 연결은 그대로예요."),
+    "candidate_move_undone": ("ok", "솔루션으로 되돌렸어요."),
+    "candidate_not_moved": ("warn", "이미 바뀌었거나 옮길 수 없는 기록이에요."),
 }.items()}
 
 

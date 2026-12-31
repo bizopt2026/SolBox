@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import cowork, cowork_items, guards, notices, ontology
+from app import candidates, cowork, cowork_items, guards, notices, ontology
 from app.ai.gate import keeps_text, require_ai_on
 from app.db import get_db
 from app.guards import Once, form_once, rev_form, Rev
@@ -350,6 +350,8 @@ def move(thread_id: int, initiative_id: str = Form(""), user: User = Depends(req
         raise HTTPException(status_code=400, detail="이미 공간에 있는 대화예요.")
     if t.target_type not in cowork.MOVABLE:
         raise HTTPException(status_code=400, detail="이 대화는 과제로 옮길 수 없어요.")
+    if candidates.is_candidate(obj):  # 옮기면 리서치 자료가 과제에 이어진다: 리서치 자료의 대화는 리서치에 둔다
+        raise HTTPException(status_code=400, detail="리서치 자료의 대화는 과제로 옮길 수 없어요.")
     iid = parse_id(initiative_id)
     item = db.get(Initiative, iid) if iid is not None else None
     if item is None:

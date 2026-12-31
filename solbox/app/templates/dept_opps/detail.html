@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, pill, meta_card, select_field, text_field, form_error, ai_attrs, ai_note, confirm_link %}
+{% from "_macros.html" import candidate_badge, detail_head, pill, meta_card, select_field, text_field, form_error, ai_attrs, ai_note, confirm_link %}
 {% from "_related.html" import related_card %}
 {% block title %}{{ d.name or d.code }}{% endblock %}
 {% block content %}
@@ -42,7 +42,7 @@
       {% if d.candidates %}
       <ul class="rel-list dept-cands">
         {% for c in d.candidates %}
-        <li><span class="rel-main"><a href="/solutions/{{ c.solution_id }}">{{ c.solution.name }}</a></span>
+        <li><span class="rel-main"><a href="/solutions/{{ c.solution_id }}">{{ c.solution.name }}</a>{% if is_candidate(c.solution) %} {{ candidate_badge() }}{% endif %}</span>
           {% if c.reason %}<small class="muted rel-note">“{{ c.reason }}”</small>{% endif %}
           {% if c.source == "ai" %}<span class="badge tone-brand">AI</span>{% endif %}
           <form method="post" action="{{ base }}/candidates/{{ c.solution_id }}/remove" class="dept-inline"><button type="submit" class="ghost small" aria-label="{{ c.solution.name }} 후보에서 빼기">빼기</button></form>

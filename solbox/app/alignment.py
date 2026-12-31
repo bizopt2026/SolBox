@@ -28,7 +28,7 @@ def is_target(obj) -> bool:
     if isinstance(obj, Opportunity):
         return obj.stage in ontology.OPPORTUNITY_OPEN_STAGES
     if isinstance(obj, Solution):
-        return obj.stage != ontology.STAGE_HOLD
+        return obj.stage != ontology.STAGE_HOLD and obj.candidate_since is None  # 리서치 자료는 점검하지 않는다
     return isinstance(obj, Initiative)
 
 

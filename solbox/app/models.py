@@ -561,6 +561,7 @@ class Solution(Stamped, Origin, Base):
     tags: Mapped[str] = mapped_column(String, default="")  # 쉼표 구분
     origin_item: Mapped[str | None] = mapped_column(String, nullable=True)  # 리서치에서 등록했다면 보고서 안의 위치 ("suggestion:3", "trend:1")
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id"), nullable=True)  # 솔루션 분야 (선택, 비면 "분야 미지정"). 베타 AD
+    candidate_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 리서치 자료가 된 때 (있으면 솔루션이 아니라 리서치 자료, app/candidates.py)
 
     partner: Mapped[Partner | None] = relationship(back_populates="solutions")
     field: Mapped[SolutionField | None] = relationship(back_populates="solutions")

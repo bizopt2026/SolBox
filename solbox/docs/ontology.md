@@ -21,7 +21,7 @@
              └──관련된다──▶ 고객 ◀──┴──────────────────┘                                    ▲
                                                        사업 모델 ──구성된다────────────────────┘
 사업기획: 사업 방향 ◀──속한다── 과제 ──기획한다──▶ 신규 사업(사업 모델, 구분 new) ──사업화──▶ 사업 모델(구분 existing)
-바깥:     본부 영업기회 ──후보로 붙는다──▶ 솔루션 (업셀링),  리서치 제안 ──민다/등록된다──▶ 솔루션
+바깥:     본부 영업기회 ──후보로 붙는다──▶ 솔루션 (업셀링),  리서치 제안 ──민다──▶ 솔루션,  리서치 제안·동향 ──등록된다──▶ 리서치 자료
 ```
 
 - AI 는 정리·연결·검토로 돕고, 기록은 사람이 확인해 저장하거나 [반영]할 때만 바뀐다. 관계도 같다: AI 가 영업기회·사업 모델·본부 영업기회 연결을 스스로 만들지 않는다.
@@ -271,7 +271,7 @@
 | R16 | 제안 방향 | 쓴다 | 솔루션 | N:M | JSON | `proposals.directions` | 역할 글과 함께. 따라가지 않는다 |
 | R17 | 제안 방향·구성안 장·리서치 제안 | 근거로 삼는다 | 솔루션·자료·고객·프로젝트·파트너·활동 기록·리서치 보고서·영업기회·사업 모델 | N:M | 글 | `proposals.directions` `proposals.outline` `research_reports.suggestions` | 지식 사본 경로 글자. 해석 `ontology.parse_rel`(옛 `businesses/N.md` 도 읽는다), 표시 `sources.describe_source`, 존재 확인 `proposals.check_sources`. 따라가지 않는다 |
 | R18 | 리서치 제안 | 민다 | 솔루션 | N:M | JSON | `research_reports.suggestions` | 해석기로 따라간다. 솔루션을 지워도 낡은 번호가 남는다 |
-| R19 | 리서치 보고서 | 등록된다 | 솔루션 | 1:N | 키 | `solutions.origin_type` `solutions.origin_id` `solutions.origin_item` | `origin_type='research'`, `origin_id` = 보고서 번호, `origin_item` = `suggestion:N`/`trend:N`. 제약 없는 번호라 조사를 지우면 응용 코드가 비운다. 같은 항목은 두 번 등록되지 않는다 |
+| R19 | 리서치 보고서 | 등록된다 | 솔루션 | 1:N | 키 | `solutions.origin_type` `solutions.origin_id` `solutions.origin_item` | `origin_type='research'`, `origin_id` = 보고서 번호, `origin_item` = `suggestion:N`/`trend:N`. 제약 없는 번호라 조사를 지우면 응용 코드가 비운다. 같은 항목은 두 번 등록되지 않는다. 등록한 것은 솔루션 표에 있지만 `candidate_since` 가 있어 솔루션이 아니라 **리서치 자료**이다 (2026-12-31) |
 | R20 | 올리기 묶음 | 담는다 | 올린 파일 | 1:N | 키 | `intake_files.intake_id` |  |
 | R21 | 올린 파일 | 원본이다 | 활동 기록·솔루션·파트너·고객 | N:1 | 글 | `intake_files.target_type` `intake_files.target_id` | 종류+번호. 네 유형 모두 해석기로 따라간다. 대상을 지우면 비운다 (`clear_file_targets`) |
 | R22 | 올리기 묶음 | 만들어진다 | 솔루션·활동 기록·고객·파트너 | 1:N | 키 | `solutions.origin_type` `solutions.origin_id` `activities.origin_type` `activities.origin_id` `customers.origin_type` `customers.origin_id` `partners.origin_type` `partners.origin_id` | `origin_type` 이 `intake`·`import`(`ORIGINS_OF_INTAKE`), `origin_id` = 묶음 번호. 새로 만든 기록만 (연결·덧붙임 제외). 묶음 쪽 그룹은 열 수 있는 사람만 보인다 |
@@ -425,7 +425,8 @@
 | 메모함 | 활동 기록으로 남기기 | 본인 메모만. 남기면 `activity_id` 가 생긴다 | 본인 |
 | 입찰 공고 | 별표·메모 | 사람마다 따로 (AI 가 읽지 않는다). 조건 설정·지금 받기는 관리자 | 누구나 / 관리자 |
 | 리서치 | 지금 조사 / 주제 관리 / 일정 / AI 주제 추천 | 한 번에 한 실행. 주제는 분야 체크 상자마다 하나씩 만든다 (이름 중복 규칙 없음). 추천은 저장하지 않는다 | 관리자 |
-| 리서치 제안 | 후보로 등록 | 솔루션을 "아이템 접수" 단계로 만든다 (R19) | 누구나 |
+| 리서치 제안·동향 | 후보로 등록 | 리서치 자료로 만든다 (R19, `solutions.candidate_since`). 솔루션으로 올리는 행위는 없다 | 누구나 |
+| 리서치 자료 | 옛 등록 옮기기 / 모두 되돌리기 | 유래가 리서치인 솔루션을 리서치 자료로. 건수를 보고 누른다. 유래를 모르는 옛 등록은 하나씩 옮긴다(누구나) | 관리자 |
 | 팀 | 만들기·이름·지우기 | 지우면 그 팀으로 적힌 기록의 팀을 비운다 (`visibility.clear_team`) | 관리자 |
 
 ### 6.2 AI 가 만든 것의 표시와 정확성 장치

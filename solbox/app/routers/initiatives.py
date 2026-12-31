@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import file_texts, guards, leftovers, notices, ontology, relations, ui, workspaces as ws
+from app import candidates, file_texts, guards, leftovers, notices, ontology, relations, ui, workspaces as ws
 from app import alignment, visibility
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -32,7 +32,7 @@ BAD_OWNER = ui.FieldError("담당은 목록의 사용자여야 해요.", "owner_
 BAD_STRATEGY = ui.FieldError("없는 사업 방향이에요.", "strategy_id")
 
 
-def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=()) -> dict:
+def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=(), keep_solution_ids=()) -> dict:
     """폼의 고르는 칸 목록. 연결 고르기는 이름(name) 속성으로 그린다."""
     users = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.name, User.id)).all()
     return {
@@ -40,7 +40,7 @@ def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=()) -
         "strategies": [(str(s.id), s.title + ("" if s.status == ontology.STRATEGY_STATUS_AGREED else f" ({ontology.STRATEGY_STATUSES.get(s.status, s.status)})"))
                        for s in db.scalars(select(Strategy).where(or_(Strategy.status != "closed", Strategy.id == keep_strategy_id))
                                            .order_by(Strategy.title, Strategy.id))],  # 종료한 방향은 새로 고를 수 없지만 지금 속한 방향은 남긴다
-        "solutions": db.scalars(select(Solution).order_by(Solution.name, Solution.id)).all(),
+        "solutions": candidates.choices(db, keep_solution_ids),  # 이미 이은 리서치 자료는 남긴다
         "partners": db.scalars(select(Partner).order_by(Partner.name, Partner.id)).all(),
         "customers": db.scalars(select(Customer).order_by(Customer.name, Customer.id)).all(),
         "opportunities": db.scalars(select(Opportunity).order_by(Opportunity.name, Opportunity.id)).all(),
@@ -54,7 +54,8 @@ def _form_page(request: Request, db: Session, form: dict, item: Initiative | Non
     return render(request, "initiatives/form.html", status_code=409 if conflict else 400 if error else 200,
                   form=form, item=item, error=error, conflict=conflict,
                   **_choices(db, parse_id(str(form.get("strategy_id") or "")) or (item.strategy_id if item else None),
-                             [*form.get("bm_ids", []), *([b.id for b in item.bms] if item else [])]))
+                             [*form.get("bm_ids", []), *([b.id for b in item.bms] if item else [])],
+                             [*form.get("solution_ids", []), *([s.id for s in item.solutions] if item else [])]))
 
 
 def _detail_page(request: Request, db: Session, user: User, item: Initiative, status_code: int = 200, conflict=None, **extra):

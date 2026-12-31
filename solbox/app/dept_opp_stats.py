@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import dept_opps, ontology
+from . import candidates, dept_opps, ontology
 from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, activity_dept_opportunities
 
 LIST_URL = "/dept-opportunities/list"
@@ -147,13 +147,14 @@ def dashboard(db: Session, today: date) -> Dashboard:
     rows = [d for d in active if d.status_bucket == "open"]
     pairs = list(db.execute(select(DeptOppSolution.dept_opportunity_id, DeptOppSolution.solution_id)))
     with_act = set(db.scalars(select(activity_dept_opportunities.c.dept_opportunity_id).distinct()))
-    solutions = list(db.scalars(select(Solution).order_by(Solution.name, Solution.id)))
+    everything = list(db.scalars(select(Solution).order_by(Solution.name, Solution.id).execution_options(**candidates.WITH)))
+    solutions = [s for s in everything if not candidates.is_candidate(s)]
     latest = dept_opps.latest_import(db)
 
     cands: dict[int, set[int]] = {}
     for oid, sid in pairs:
         cands.setdefault(oid, set()).add(sid)
-    sol_name = {s.id: s.name for s in solutions}
+    sol_name = {s.id: candidates.name_with_place(s) for s in everything}
 
     new = [d for d in rows if latest is not None and d.first_seen_at == latest.created_at]
     unreviewed = [d for d in rows if d.review_status == "unreviewed"]

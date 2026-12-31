@@ -12,7 +12,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
-from app import bids, cowork_items, ontology, workspaces
+from app import bids, candidates, cowork_items, ontology, workspaces
 from app.models import BM, AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Customer, CustomerNeed, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
@@ -127,7 +127,7 @@ def _solution_facts(s: Solution) -> list[tuple[str, str]]:
 
 def _partner_facts(p: Partner) -> list[tuple[str, str]]:
     return [(ontology.prop("partner", "description"), (p.description or "").strip()),
-            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions)),
+            (ontology.prop("partner", "solutions"), ", ".join(candidates.name_with_place(x) for x in p.solutions)),
             (ontology.prop("partner", "contact"), (p.contact or "").strip()),
             (ontology.prop("partner", "memo"), (p.memo or "").strip())]
 
@@ -171,7 +171,7 @@ def _solution_web_facts(s: Solution) -> list[tuple[str, str]]:
 
 def _partner_web_facts(p: Partner) -> list[tuple[str, str]]:
     return [(ontology.prop("partner", "description"), (p.description or "").strip()),
-            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions))]
+            (ontology.prop("partner", "solutions"), ", ".join(candidates.name_with_place(x) for x in p.solutions))]
 
 
 def _opportunity_web_facts(o: Opportunity) -> list[tuple[str, str]]:
@@ -217,6 +217,12 @@ TARGETS: dict[str, TargetDef] = {
     "bm": _record_target("bm", BM, ("memo", "summary", "target_customers", "revenue_model", WEB_KIND), _bm_facts, _bm_web_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
+
+
+def kinds_of(code: str, target=None) -> tuple[str, ...]:
+    """이 대상이 받을 수 있는 제안 종류. 리서치 자료는 발굴 단계가 없어 `stage` 를 받지 않는다."""
+    kinds = TARGETS[code].kinds if code in TARGETS else ()
+    return tuple(k for k in kinds if k != "stage") if candidates.is_candidate(target) else kinds
 
 
 def target_code(obj) -> str:
@@ -536,7 +542,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
     """AI가 낸 제안 목록을 대상에 맞게 거른다: 받을 수 없는 종류·빈 값·틀린 값·지금 값과 같은 것은 버린다.
     근거를 기록 사본·자료 글에서 찾았으면 `verified`, 대화에서 사용자가 한 말에서만 찾았으면 `from_chat` (원문 근거로 치지 않는다).
     `basis_rev` 는 AI가 읽은 때의 기록 고침 표시: 그 뒤 기록이 바뀌었으면 반영하지 않는다."""
-    allowed = TARGETS[code].kinds if code in TARGETS else ()
+    allowed = kinds_of(code, current)
     out = []
     src, said = _norm(source), _norm(chat)
     for item in raw if isinstance(raw, list) else []:
@@ -721,7 +727,7 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
             raise SuggestionError(kind)
         target.field_id = found.id
     elif kind == "stage":
-        if value not in ontology.STAGES:
+        if value not in ontology.STAGES or candidates.is_candidate(target):  # 리서치 자료에는 발굴 단계가 없다
             raise SuggestionError(kind)
         target.stage = value  # 단계 이력(SolutionChange)은 flush 처리기가 남긴다
     else:

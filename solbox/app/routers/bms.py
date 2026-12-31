@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import business_types as bts, ontology, opportunities as opps, relations, ui
+from app import business_types as bts, candidates, ontology, opportunities as opps, relations, ui
 from app import alignment, bm_plan, guards, money, notices
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
@@ -30,14 +30,14 @@ def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, 
     kind = bm.kind if bm is not None else (form.get("kind") if form.get("kind") in ontology.BM_KINDS else ontology.BM_KIND_EXISTING)
     return render(
         request, "bms/form.html", status_code=409 if conflict else 400 if error else 200,
-        form=form, bm=bm, error=error, solutions=search_by_name(db, Solution), conflict=conflict, duplicate=duplicate,
+        form=form, bm=bm, error=error, solutions=candidates.choices(db, form.get("solution_ids")), conflict=conflict, duplicate=duplicate,
         kind=kind, nav_item=bm_plan.nav_item(bm, kind), crumbs=bm_plan.crumbs(bm, kind, (bm.name, f"/bms/{bm.id}") if bm else ("", None), ("수정" if bm else "만들기", None)),
     )
 
 
 def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str | None = None):
     job = db.get(AIJob, bm.active_job_id) if bm.active_job_id else None
-    sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})))} if bm.ideas else {}
+    sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})).execution_options(**candidates.WITH))} if bm.ideas else {}
     need_ids = {i for x in (bm.ideas or []) for i in x.get("need_ids", [])}
     needs = {n.id: n for n in db.scalars(select(CustomerNeed).where(CustomerNeed.id.in_(need_ids)))} if need_ids else {}
     return render(
