@@ -19,7 +19,7 @@
 </head>
 <body class="{{ 'shell' if user else 'auth' }}"{% if instance_label %} data-instance="{{ instance_label }}"{% endif %}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span><span class="brand-text"><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b>{% set team_name = (nav_team_name() if nav_team_name else "") or "솔루션 사업 워크스페이스" %}<small title="{{ team_name }}">{{ team_name }}</small>{# 로그인하면 내 팀 이름 (팀이 없거나 로그인 전이면 제품 설명) #}</span></a>{% endmacro %}
+{% macro brand() %}<a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span><b>솔박스{% if instance_label %} <span class="instance-tag">{{ instance_label }}</span>{% endif %}</b></a>{% endmacro %}
 {% if user %}
 {% set path = request.url.path if request else "/" %}
 {% set cur = nav_item if nav_item is defined and nav_item else ont.nav_current(path) %}{# 같은 주소가 구분에 따라 다른 메뉴에 속하면 화면이 nav_item 을 건넨다 (BM: 신규 사업 / 사업 모델) #}
@@ -28,66 +28,72 @@
 {% set inbox_n = ready_n + called_n %}
 {% set bids_n = nav_bids_count() if nav_bids_count else 0 %}
 {% set locked = user.must_change_password %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 다른 화면이 열리지 않으므로 메뉴를 숨긴다 #}
+{% set team_name = (nav_team_name() if nav_team_name else "") %}
+{% set me = user.name or user.username %}
+{% set help_url = "/help" ~ (("#" ~ ont.NAV_HELP[cur]) if cur in ont.NAV_HELP and path != "/help" else "") %}{# 그 화면의 도움말 자리로 바로 간다 (모양 규칙 7-0) #}
 <aside class="side" aria-label="사이드 메뉴"{% if locked %} data-locked{% endif %}>
   {{ brand() }}
-  {% if not locked %}<a class="cta" href="/intake/new">+ 파일 올리기</a>
+  {% if not locked %}
   {% set navblock %}
     {% for g in ont.nav_groups(user.role == "admin") %}
+    {% set fold = g.code in ont.FOLDED_NAV_GROUPS %}
     {% set links %}{% for item in g.items %}
-      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %} title="{{ ont.NAV_HINTS[item.path] }}">{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and inbox_n %} <span class="nav-badge" role="img" aria-label="{% if ready_n %}확인 대기 {{ ready_n }}건{% endif %}{% if ready_n and called_n %}, {% endif %}{% if called_n %}나를 부른 글 {{ called_n }}개{% endif %}">{{ inbox_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
+      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %} title="{{ ont.NAV_HINTS[item.path] }}">{% if not fold %}{{ ont.nav_icon(item.path) }}{% endif %}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and inbox_n %} <span class="nav-badge" role="img" aria-label="{% if ready_n %}확인 대기 {{ ready_n }}건{% endif %}{% if ready_n and called_n %}, {% endif %}{% if called_n %}나를 부른 글 {{ called_n }}개{% endif %}">{{ inbox_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
-    {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
+    {% if fold %}{# 재료 모으기·사업기획·관리 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
+    {% if g.code == ont.FOLDED_NAV_GROUPS[0] %}<span class="navg-title" aria-hidden="true">{{ ont.NAV_FOLD_TITLE }}</span>{% endif %}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>
-      <summary class="navg-title">{{ g.label }} <small>{{ ont.NAV_GROUP_HINTS[g.code] }}</small> <span class="sr-only">(메뉴 {{ g.items | length }}개)</span></summary>{{ links }}{# 펼치는 묶음임은 꺾쇠로 (5차 F8). 항목 수는 알림 수처럼 보여 화면 읽기용으로만 (8차 비평 F21) #}
+      <summary class="fold" title="{{ ont.NAV_GROUP_HINTS[g.code] }}">{{ g.label }} <span class="sr-only">(메뉴 {{ g.items | length }}개)</span>{% if bids_n and g.items | selectattr("badge", "equalto", "bids") | list %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</summary>{{ links }}{# 접었을 때만 묶음 줄에 새 공고 수 (모양 규칙 7-1). 항목 수는 알림 수처럼 보여 화면 읽기용으로만 (8차 비평 F21) #}
     </details></nav>
     {% else %}
     <nav class="navg" data-group="{{ g.code }}" aria-label="{{ g.label }}">
-      <span class="navg-title" aria-hidden="true">{{ g.label }} <small>{{ ont.NAV_GROUP_HINTS[g.code] }}</small></span>{{ links }}
+      {% if g.code != ont.CRUMBLESS_NAV_GROUP %}<span class="navg-title" aria-hidden="true">{{ g.label }}</span>{% endif %}{{ links }}
     </nav>
     {% endif %}
     {% endfor %}
   {% endset %}
   <div class="side-nav">
-{{ navblock }}    <a class="side-help in-nav" href="/help"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>{# 좁은 화면에서만 (위쪽 줄이 비좁아 메뉴 줄 끝으로 옮긴다) #}
-  </div>
-  <a class="side-help{{ ' current' if path == '/help' }}" href="/help"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>
+{{ navblock }}  </div>
   {% endif %}
   <div class="who">
-    <a class="who-link" href="/account" title="내 정보 (비밀번호 바꾸기)" aria-label="내 정보: {{ user.name or user.username }}"{% if path == '/account' %} aria-current="page"{% endif %}>
-      <span class="av" aria-hidden="true">{{ (user.name or user.username)[:1] }}</span>
-      <span class="who-name"><span>{{ user.name or user.username }}</span><small>{{ ont.USER_ROLES.get(user.role, user.role) }}</small></span>
-    </a>
-    <form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form>
+    <div class="who-row">
+    {% if locked %}<span class="who-name"><span>{{ me }}</span></span><form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form>
+    {% else %}<details class="who-menu"><summary class="who-name" aria-label="{{ me }}, 내 정보와 로그아웃"><span>{{ me }}</span></summary>
+      <div class="who-pop"><small>{{ ont.USER_ROLES.get(user.role, user.role) }}{% if team_name %} · {{ team_name }}{% endif %}</small>
+        <a class="who-link" href="/account" title="내 정보 (비밀번호 바꾸기)"{% if path == '/account' %} aria-current="page"{% endif %}>내 정보</a>
+        <form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form></div></details>
+      <a class="side-help" href="{{ help_url }}"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>{% endif %}
+    </div>
+    {% with where = "", oob = false %}{% include "_ai_status.html" %}{% endwith %}
   </div>
 </aside>
 {% endif %}
 <div class="main">
   {% if user %}
-  {% set ai = ai_status() if ai_status else None %}
   <div class="top">
     {% if not locked %}<a class="m-mark" href="/" aria-label="솔박스{{ ' ' ~ instance_label if instance_label }} 홈"><span class="mark" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M2.5 8v4.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V8M1.5 8h13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="1.8" width="5" height="4.6" rx="1" fill="currentColor"/></svg></span>{% if instance_label %}<span class="instance-tag" aria-hidden="true">{{ instance_label }}</span>{% endif %}</a>{% endif %}
-    {# 위쪽 줄은 도구만(검색·AI 상태). 화면을 옮기는 메뉴는 넓은 화면에서도 모두 사이드 한 곳에 둔다 (2026-11-30 메뉴 한곳 모으기: 위 탭·옆 메뉴로 나뉘어 찾기 어려웠다) #}
+    {# 위쪽 줄은 도구만(찾기·AI 작업·올리기·활동 기록). 화면을 옮기는 메뉴는 넓은 화면에서도 모두 사이드 한 곳에 둔다 (2026-11-30 메뉴 한곳 모으기: 위 탭·옆 메뉴로 나뉘어 찾기 어려웠다) #}
     {% if not locked %}<form class="search" role="search" method="get" action="/search">
       <label class="sr-only" for="global-search">전체 검색</label>
       <input id="global-search" type="search" name="q" value="{{ request.query_params.get('q', '') if path == '/search' else '' }}" placeholder="솔루션, 고객, 기록 찾기" autocomplete="off" aria-keyshortcuts="/ Control+K Meta+K" title="찾기·바로 만들기 (/ 또는 Ctrl+K)"
              hx-get="/search/suggest" hx-trigger="input changed delay:250ms" hx-target="#search-suggest" hx-swap="innerHTML" aria-controls="search-suggest">
-      <kbd aria-hidden="true">/</kbd>
       <div id="search-suggest" class="search-suggest" aria-live="polite"></div>{# 입력하는 동안 미리보기 (UX 2026-12-02 F18). Esc·바깥 누르기로 닫는다 #}
     </form>{% endif %}
-    {% if not locked %}<a class="top-up" href="/intake/new">+ 파일 올리기</a>{% endif %}{# 태블릿(760~1099px)에서만 보인다: 메뉴 펼침 안에 숨어 있었다 (홈 비평 2026-12-04 F13) #}
     {% include "_top_status.html" %}
-    {% if not locked %}{# 휴대폰(759px 이하): 사이드 메뉴(브랜드·올리기·가로로 미는 메뉴 줄·사용자) 세 줄 대신 이 위쪽 줄 하나에 작은 표지 + 검색 + AI 상태 + "메뉴" 펼침
-       (머리가 세 줄이라 메모 칸이 첫 화면에 안 보였다, UX 1순위 2026-11-27). 같은 메뉴를 한 벌 더 그리고 CSS 가 폭에 맞는 한 벌만 보인다. 스크립트 없이 <details> 로 동작한다 #}
+    {% if not locked %}{% if path != "/intake/new" %}<a class="button top-up" href="/intake/new">파일 올리기</a>{% endif %}{% if path != "/activities/new" %}<a class="button top-write" href="/activities/new">+ 활동 기록</a>{% endif %}{% endif %}{# 휴대폰에서는 숨긴다: 올리기는 메뉴 맨 위, 활동 기록은 아래 탭의 ＋ #}
+    {% if not locked %}{# 1099px 이하: 왼쪽 메뉴 대신 이 위쪽 줄 하나에 표지 + 찾기 + "메뉴"(펼치면 휴대폰은 화면을 다 덮는다, 모양 규칙 7-1). 같은 메뉴를 한 벌 더 그리고 CSS 가 폭에 맞는 한 벌만 보인다. 스크립트 없이 <details> 로 동작한다 #}
     <details class="m-menu">
-      <summary><i class="m-menu-icon" aria-hidden="true"></i>메뉴{% if inbox_n %} <span class="nav-badge" role="img" aria-label="받은 함 {{ inbox_n }}건">{{ inbox_n }}</span>{% endif %}</summary>
+      <summary><span class="m-open">메뉴</span><span class="m-close">닫기</span>{% if inbox_n %} <span class="nav-badge m-open" role="img" aria-label="받은 함 {{ inbox_n }}건">{{ inbox_n }}</span>{% endif %}</summary>
       <div class="m-menu-panel">
-        <a class="cta" href="/intake/new">+ 파일 올리기</a>
+        <p class="m-menu-head" aria-hidden="true">메뉴</p>
         <div class="m-menu-groups">
+        <a class="button" href="/intake/new">파일 올리기</a>
 {{ navblock }}        </div>
-        <div class="m-menu-foot">
-          <a class="who-link" href="/account"{% if path == '/account' %} aria-current="page"{% endif %}><span class="av" aria-hidden="true">{{ (user.name or user.username)[:1] }}</span><span>내 정보 · {{ user.name or user.username }}</span></a>
-          <a class="side-help" href="/help"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>
-          <form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form>
+        <div class="m-menu-foot"><div class="m-menu-foot-row">
+          <a class="who-link" href="/account"{% if path == '/account' %} aria-current="page"{% endif %}><b>{{ me }}</b> · 내 정보</a>
+          <a class="side-help" href="{{ help_url }}"{% if path == '/help' %} aria-current="page"{% endif %}>도움말</a>
+          <form class="logout" method="post" action="/logout"><button type="submit">로그아웃</button></form></div>
+          {% with where = "-m", oob = false %}{% include "_ai_status.html" %}{% endwith %}
         </div>
       </div>
     </details>
@@ -99,7 +105,7 @@
   {% if user and not locked %}{# 휴대폰 아래 고정 탭 (UX 개선 2026-11-26): 가장 많이 쓰는 곳과 활동 기록 쓰기. 넓은 화면에서는 숨긴다 #}
   <nav class="tabbar" aria-label="빠른 이동">
     <a href="/"{% if cur == '' %} aria-current="page"{% endif %}>{{ ont.nav_icon("") }}<span>홈</span></a>
-    <a href="/activities"{% if cur == 'activities' %} aria-current="page"{% endif %}>{{ ont.nav_icon("activities") }}<span>활동</span></a>
+    <a href="/activities"{% if cur == 'activities' %} aria-current="page"{% endif %}>{{ ont.nav_icon("activities") }}<span>기록·보고</span></a>
     <a class="tab-add" href="/activities/new" aria-label="활동 기록 쓰기"><span aria-hidden="true">＋</span></a>
     <a href="/opportunities"{% if cur == 'opportunities' %} aria-current="page"{% endif %}>{{ ont.nav_icon("opportunities") }}<span>영업기회</span></a>
     <a href="/customers"{% if cur == 'customers' %} aria-current="page"{% endif %}>{{ ont.nav_icon("customers") }}<span>고객</span></a>{# 현장 영업이 가장 자주 찾는 곳 (UX 2026-12-02 F14: 과제 → 고객, 과제는 메뉴에) #}

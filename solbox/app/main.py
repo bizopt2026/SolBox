@@ -190,7 +190,7 @@ TRAY_HOURS, TRAY_LIMIT = 24, 6
 
 
 def job_link(session_factory, job) -> str | None:
-    """작업이 다루는 화면 (위쪽 줄의 "AI 진행" 목록에서 누르면 갈 곳). 모르면 None."""
+    """작업이 다루는 화면 (위쪽 줄의 "AI 작업" 목록에서 누르면 갈 곳). 모르면 None."""
     inp = job.input or {}
     if job.kind.startswith("research_"):  # 리서치 작업의 report_id 는 리서치 보고서 번호다 (업무 보고가 아니다, 베타 점검 2026-11-27)
         from app.models import ResearchReport

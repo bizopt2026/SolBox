@@ -382,7 +382,7 @@ def test_help_requires_login_and_is_linked_from_the_sidebar(client, user_client)
     r = client.get("/help", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].split("?")[0] == "/login"
     home = user_client.get("/").text
-    assert re.search(r'<a class="side-help" href="/help">도움말</a>\s*<div class="who">', home)
+    assert '<a class="side-help" href="/help#my-work">도움말</a>' in home
     assert 'aria-current="page"' in user_client.get("/help").text.split('class="side-help')[1][:120]
 
 
@@ -439,4 +439,4 @@ def test_help_says_what_the_screens_say(user_client):
 
 
 def test_help_is_reachable_from_the_first_screen(user_client):
-    assert 'href="/help"' in user_client.get("/").text  # 시작 카드가 아니라 위쪽 줄에 있다 (2027-01-01)
+    assert 'href="/help#my-work"' in user_client.get("/").text  # 왼쪽 메뉴 맨 아래 (2027-01-01)
