@@ -1403,6 +1403,7 @@ class Memo(Base):
     removed: Mapped[bool] = mapped_column(Boolean, default=False)  # 띵즈에서 지웠거나 업무 영역 밖으로 옮겼다: 목록에서 숨긴다
     activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)
     skipped_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # "기록 안 함"을 누른 때 (띵즈가 다시 보내도 그대로다. `removed` 와 다르다)
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 활동 기록을 지워 돌아온 때(또는 띵즈에서 지운 뒤 "기록 안 함"으로 옮긴 때): 띵즈에서 지웠어도 보인다 (minutes.visible_memos)
     record_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 회의록으로 정리하는 작업 (`ai_jobs`). 끝나 저장되면 비운다. 실패면 남아 "다시 시도"를 보인다
     received_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)  # 마지막으로 띵즈에서 받은 때
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
