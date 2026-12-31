@@ -758,6 +758,9 @@ def pick_customer(
         nc = replace(nc, error=ui.FieldError("고객을 골라 주세요.", "customer_id"))
     if nc.error is not None:
         return _detail_page(request, db, user, a, status_code=400, customer=nc)
+    if not activity_attach.hold(db, user, a):  # 쓰기 잠금을 잡고 다시 본다: 그 사이 다른 사람이 정했으면 새 고객도 만들지 않는다
+        db.rollback()
+        return notices.redirect(url, "activity_customer_gone")
     customer, problem = nc.make(db, user) if nc.wanted else (db.get(Customer, parse_id(nc.pick)), None)
     if problem is not None:
         db.rollback()
@@ -826,7 +829,8 @@ def delete(
 
 
 def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
-    fu.done = only_done or not fu.done  # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
+    fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
+    # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)

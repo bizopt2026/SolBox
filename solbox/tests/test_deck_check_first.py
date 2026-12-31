@@ -129,7 +129,7 @@ def test_taking_a_check_back_stays_on_the_slide(user_client, db, settings):
     to = lambda i, **d: user_client.post(f"{base}/slides/{i}/{'check' if d.get('text') else 'check-all'}", data=d, follow_redirects=False).headers["location"]
     assert to(1, item="0", text="가", done="1") == f"{base}?open=3#slide-3"
     assert to(1, item="0", text="가", done="0") == f"{base}?open=1#slide-1"
-    assert to(3, done="1") == f"{base}?open=1#slide-1" and to(1, done="1") == f"{base}#to-check" and to(3, done="0") == f"{base}?open=3#slide-3"
+    assert to(3, done="1", seen=["다"]) == f"{base}?open=1#slide-1" and to(1, done="1", seen=["가"]) == f"{base}#to-check" and to(3, done="0") == f"{base}?open=3#slide-3"
 
 
 def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):
