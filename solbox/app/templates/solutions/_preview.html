@@ -5,7 +5,7 @@
 <p class="ov-tags">{{ stage_badge(s.stage) }}</p>
 <div class="ov-acts"><a class="button ov-go" href="/solutions/{{ s.id }}">상세 열기</a><a class="button" href="/proposals/new?solution_id={{ s.id }}">제안 만들기</a></div>
 <dl>
-  <dt><label for="ov-field">{{ ont.prop("solution", "field") }}</label></dt><dd><select id="ov-field" data-ov-field data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}">{% for value, label in field_options %}<option value="{{ value }}"{% if value == (s.field_id or "") | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></dd>{# 고르면 바로 저장 (app.js): 휴대폰·키보드로 분야를 옮기는 길 #}
+  <dt><label for="ov-field">{{ ont.prop("solution", "field") }}</label></dt><dd><select id="ov-field" data-ov-field data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}" data-saved="{{ s.field_id or "" }}">{% for value, label in field_options %}<option value="{{ value }}"{% if value == (s.field_id or "") | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></dd>{# 고르고 아래 "수정"을 눌러야 저장 (사용자 요청 2026-12-31, app.js). 다른 값은 상세의 "수정"에서 고친다 #}
   <dt>파트너</dt><dd>{% if s.partner %}<a href="/partners/{{ s.partner.id }}">{{ s.partner.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
   {% if s.business_type_codes %}<dt>사업방식</dt><dd>{% for c in s.business_type_codes %}{{ ont.BUSINESS_TYPES[c] }}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
   {% if s.usage_direction %}<dt>활용 방향</dt><dd>{{ s.usage_direction }}</dd>{% endif %}
@@ -16,4 +16,4 @@
   {% if s.origin_type in ont.ORIGINS_SHOWN %}<dt>유래</dt><dd>{{ origin_cell(s) }}</dd>{% endif %}
   {% set tags = (s.tags or "").split(",") | map("trim") | select | list %}{% if tags %}<dt>태그</dt><dd>{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</dd>{% endif %}
 </dl>
-<div class="ov-foot"><a class="button small" href="/solutions/{{ s.id }}/edit">수정</a>{% if can_delete %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ ask ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</div>
+<div class="ov-foot"><button type="button" class="button small" data-ov-save disabled>수정</button>{% if can_delete %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ ask ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</div>

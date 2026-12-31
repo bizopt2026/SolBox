@@ -1847,13 +1847,21 @@
   if (tablet.matches) spread();
   tablet.addEventListener("change", spread);
 
-  // 분야 옮기기 (사용자 요청 2026-12-31): 분야별로 묶었을 때 줄을 다른 카드에 끌어 놓거나, 미리보기의 "분야"에서 고르면 바로 저장한다.
+  // 분야 옮기기 (사용자 요청 2026-12-31): 분야별로 묶었을 때 줄을 다른 카드에 끌어 놓거나, 미리보기의 "분야"에서 고르고 "수정"을 눌러 저장한다.
   // 순서·이름·건수는 서버가 돌려준 값으로 맞춘다. 카드 자리는 다시 나누지 않는다 (다음에 화면을 열 때 정리된다).
-  var bar = document.querySelector("[data-ov-bar]"), toast = document.querySelector("[data-ov-toast]"), toastTimer = 0;
+  var bar = document.querySelector("[data-ov-bar]"), toast = document.querySelector("[data-ov-toast]"), toastTimer = 0, saving = {};
   if (bar) document.body.appendChild(bar);
   if (toast) document.body.appendChild(toast);
   function rowOf(id) { return board.querySelector('a.ov-item[data-id="' + id + '"]'); }
   function picker() { return panel.hidden ? null : panel.querySelector("[data-ov-field]"); }
+  function changed(pick) { return pick.value !== pick.dataset.saved; }
+  function sync() {  // "수정"은 저장된 분야와 다른 것을 골랐을 때만 눌린다. 저장하는 동안에는 둘 다 잠근다
+    var pick = picker(), btn = pick && panel.querySelector("[data-ov-save]");
+    if (!btn) return;
+    pick.disabled = !!saving[pick.dataset.id];
+    btn.disabled = pick.disabled || !changed(pick);
+    btn.classList.toggle("primary", !btn.disabled);
+  }
   function say(text, tone, undo) {
     var box = document.createElement("div"), msg = document.createElement("span");
     clearTimeout(toastTimer);
@@ -1902,11 +1910,13 @@
     return card;
   }
   function settle(now, flash) {  // 저장된 값에 화면을 맞춘다
-    var item = rowOf(now.id), pick = picker();
+    var item = rowOf(now.id), pick = picker(), keep;
     if (pick && pick.dataset.id === String(now.id)) {
+      keep = !flash && changed(pick);  // 저장하지 못했으면 고른 값은 그대로 둔다
       pick.dataset.rev = now.rev;
+      pick.dataset.saved = now.field;
       if (!Array.prototype.some.call(pick.options, function (o) { return o.value === now.field; })) pick.add(new Option(now.label, now.field));
-      pick.value = now.field;
+      if (!keep) pick.value = now.field;
     }
     if (!item) return;
     board.querySelectorAll('a.ov-item[data-id="' + now.id + '"]').forEach(function (x) { x.dataset.rev = now.rev; });  // 사업방식별로는 같은 솔루션이 여러 카드에 있다
@@ -1921,14 +1931,14 @@
     if (had) item.focus({ preventScroll: true });
     if (flash) { item.classList.add("just"); setTimeout(function () { item.classList.remove("just"); }, 1500); }
   }
-  var saving = {};
   function save(id, rev, field, undo) {
-    var body = new URLSearchParams({ field_id: field, _rev: rev }), item = rowOf(id), pick = picker(), was = document.activeElement;
+    var body = new URLSearchParams({ field_id: field, _rev: rev }), item = rowOf(id), was = document.activeElement;
     if (saving[id]) return;
     if (undo) { body.set("undo", "1"); body.set("seen", undo.seen); }
+    was = was && was.matches("[data-ov-field], [data-ov-save]") ? was : null;
     saving[id] = true;
     if (item) item.classList.add("saving");
-    if (pick && pick.dataset.id === String(id)) pick.disabled = true; else pick = null;
+    sync();
     fetch("/solutions/" + id + "/field", { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {
       if (r.redirected) throw new Error("login");
       return r.json().then(function (d) { if (!d.text) throw new Error("field"); return { ok: r.ok, d: d }; });
@@ -1937,26 +1947,23 @@
       if (now) settle(now, x.ok);
       say(x.d.text, x.ok ? "ok" : "warn", x.ok && "back" in x.d ? function () { save(id, now.rev, x.d.back, { seen: now.field }); } : null);
     }).catch(function () {
-      if (pick) pick.value = Array.prototype.filter.call(pick.options, function (o) { return o.defaultSelected; })[0].value;
       say("옮기지 못했어요. 다시 시도해 주세요.", "error");
     }).then(function () {
       delete saving[id];
       if (item) item.classList.remove("saving");
-      if (!pick) return;
-      Array.prototype.forEach.call(pick.options, function (o) { o.defaultSelected = o.selected; });
-      pick.disabled = false;
-      if (was === pick) pick.focus({ preventScroll: true });
+      sync();
+      if (was && panel.contains(was)) (was.disabled ? picker() || was : was).focus({ preventScroll: true });  // 저장하고 나면 "수정"이 잠긴다: 초점은 고르기 칸으로
     });
   }
-  // 닫힌 고르기 칸에서 화살표를 누르면 브라우저가 한 칸마다 change 를 보낸다: 키보드로 고를 때는 멈춘 뒤 한 번만 저장한다
-  var keyed = false;
-  panel.addEventListener("keydown", function (e) { if (e.target.matches("[data-ov-field]")) keyed = e.key !== "Tab"; });
-  panel.addEventListener("pointerdown", function () { keyed = false; });
-  panel.addEventListener("change", function (e) {
-    var pick = e.target;
-    if (!pick.matches("[data-ov-field]")) return;
-    clearTimeout(pick.wait);
-    pick.wait = setTimeout(function () { save(pick.dataset.id, pick.dataset.rev, pick.value); }, keyed ? 700 : 0);
+  function commit() {
+    var pick = picker();
+    if (pick && !pick.disabled && changed(pick)) save(pick.dataset.id, pick.dataset.rev, pick.value);
+  }
+  panel.addEventListener("change", function (e) { if (e.target.matches("[data-ov-field]")) sync(); });
+  panel.addEventListener("keydown", function (e) {  // 고르기 칸에서 Enter: 바꾼 것이 있으면 "수정"과 같다 (없으면 브라우저대로 목록을 연다)
+    if (e.key !== "Enter" || e.isComposing || !e.target.matches("[data-ov-field]") || !changed(e.target)) return;
+    e.preventDefault();
+    if (!e.repeat) commit();
   });
 
   // 끌기: 마우스로, 601px 이상에서만. 5px 넘게 움직여야 끌기이고 그 전에는 누르기(미리보기)다.
@@ -2057,6 +2064,7 @@
       if (window.htmx) window.htmx.process(panel);
       panel.scrollTop = 0;
       panel.hidden = scrim.hidden = false;
+      sync();
       if (intoPanel || isSheet()) panel.focus({ preventScroll: true });
     }).catch(function () { if (mine === turn) window.location.href = item.href; });
   }
@@ -2076,7 +2084,7 @@
     next.focus();
     open(next, false);
   });
-  panel.addEventListener("click", function (e) { if (e.target.closest("[data-ov-close]")) close(true); });
+  panel.addEventListener("click", function (e) { if (e.target.closest("[data-ov-close]")) close(true); else if (e.target.closest("[data-ov-save]")) commit(); });
   scrim.addEventListener("click", function () { close(true); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden && !e.defaultPrevented) { e.preventDefault(); close(true); } });
 })();
