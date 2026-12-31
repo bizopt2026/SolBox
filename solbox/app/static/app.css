@@ -3174,32 +3174,32 @@ a.fl-v:hover { color: var(--brand); }
   .win-act a { display: inline-flex; align-items: center; min-height: var(--tap); }
 }
 
-/* ------------------------------------------------------------ 영업기회 상세의 새 모양 (2027-01-01, 디자인팀 모양 규칙 3·4번)
-   이 화면에만 쓰는 배치와 부품. 토큰과 공통 부품(.card, .button, .nextstep, .badge)은 여기서 고치지 않는다. 모두 .opp-look 안에서만 듣는다. */
-.opp-look .dgrid { grid-template-columns: minmax(0, 1fr); }
+/* ------------------------------------------------------------ 상세 화면의 새 모양 (2027-01-01, 디자인팀 모양 규칙 3·4·7번). 영업기회 상세부터
+   두 단 배치와 줄 부품. 토큰과 공통 부품(.card, .button, .nextstep, .badge)은 여기서 고치지 않는다. 모두 .detail-look 안에서만 듣는다. */
+.detail-look .dgrid { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 1100px) {
-  .opp-look .dgrid { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto 1fr; column-gap: var(--s7); }
-  .opp-look .dgrid > .key-info { grid-column: 2; grid-row: 1; }
-  .opp-look .dgrid > .dmain { grid-column: 1; grid-row: 1 / span 2; }
-  .opp-look .dgrid > .daside { grid-column: 2; grid-row: 2 / span 2; }
-  .opp-look .dgrid > .more-fold { grid-column: 1; grid-row: 3; }  /* 왼쪽 단의 맨 아래. 휴대폰에서는 화면의 맨 아래 */
+  .detail-look .dgrid { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto 1fr; column-gap: var(--s7); }
+  .detail-look .dgrid > .key-info { grid-column: 2; grid-row: 1; }
+  .detail-look .dgrid > .dmain { grid-column: 1; grid-row: 1 / span 2; }
+  .detail-look .dgrid > .daside { grid-column: 2; grid-row: 2 / span 2; }
+  .detail-look .dgrid > .more-fold { grid-column: 1; grid-row: 3; }  /* 왼쪽 단의 맨 아래. 휴대폰에서는 화면의 맨 아래 */
 }
-.opp-look .dgrid > .more-fold { min-width: 0; }
-.opp-look:has(> .nextstep) > .page-header h1 { font-size: var(--fs-name); }
+.detail-look .dgrid > .more-fold { min-width: 0; }
+.detail-look:has(> .nextstep) > .page-header h1 { font-size: var(--fs-name); }
 /* 단계 길: 공통 단계 막대(.stagebar)의 동그라미와 선 위에 ✓, 이름, 들어간 날을 얹는다 */
-.opp-look .stage-path { margin-bottom: var(--gap); }
-.opp-look .stage-path .stagebar { margin: 0; }
+.detail-look .stage-path { margin-bottom: var(--gap); }
+.detail-look .stage-path .stagebar { margin: 0; }
 .stage-path .sp-dot { position: absolute; z-index: 2; top: 0; left: 0; display: grid; place-items: center; width: 19px; height: 19px; color: var(--brand-ink); font-size: var(--fs-mini); font-weight: var(--fw-strong); line-height: 1; }
 .stage-path .step.skipped > .sp-dot { color: var(--brand); }
 .stagebar .steps .step.skipped::before { border-color: var(--brand); }
 .stagebar .steps .step.skipped::after { background: var(--brand); }
-.opp-look .stage-path .step.skipped { text-decoration: none; }
-.opp-look .stage-path .step-note { margin-top: var(--s05); color: var(--ink-3); font-weight: var(--fw-text); opacity: 1; }
-@media (max-width: 759px) { .opp-look .stage-path .steps .step { flex: 1 1 0; min-width: 0; padding: 0 var(--s1) var(--s1) 0; } }
+.detail-look .stage-path .step.skipped { text-decoration: none; }
+.detail-look .stage-path .step-note { margin-top: var(--s05); color: var(--ink-3); font-weight: var(--fw-text); opacity: 1; }
+@media (max-width: 759px) { .detail-look .stage-path .steps .step { flex: 1 1 0; min-width: 0; padding: 0 var(--s1) var(--s1) 0; } }
 .stage-side-now { margin: 0 0 var(--gap); color: var(--ink-2); }
 .side-stages > form { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
 /* 핵심 정보·이어진 것·활동 기록의 줄 */
-.opp-look .card:is(.key-info, .linked, .rows-card) > * + * { margin-top: 0; }
+.detail-look .card:is(.key-info, .linked, .rows-card) > * + * { margin-top: 0; }
 .ki { display: block; margin: 0; }
 .ki-row { display: flex; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
 .ki-row > dt { flex: none; width: 96px; margin: 0; color: var(--ink-3); font-size: var(--fs-note); font-weight: var(--fw-text); }
@@ -3212,10 +3212,10 @@ a.fl-v:hover { color: var(--brand); }
 .ki-row .lk-add { display: inline-block; font-size: var(--fs-note); }
 .ki-row ul + .lk-add, .ki-row .lk-more + .lk-add { margin-top: var(--s2); }
 .ki-row .lk-more { margin-top: var(--s15); }
-.key-info .props-blank { margin-top: var(--s3); }
+.detail-look .key-info > .props-blank { margin-top: var(--s3); }
 .ki-edit { display: none; }
 @media (max-width: 759px) {
-  .opp-look .page-header.detail .actions { display: none; }
+  .detail-look .page-header.detail .actions { display: none; }
   .key-info .card-head > .ki-edit { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -10px; }
 }
 .look-rows { margin: 0; padding: 0; list-style: none; }
