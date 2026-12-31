@@ -9,10 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from app import checks
 from app.ai.queue import process_next
 from app.config import load_settings
-from app import checks
+from app import checks, materials
 from app.ai.proposal_tasks import ReviewedOutline
 from app.ai.review_merge import merge_review
 from app.proposals import NO_SOURCE_NOTE, accept_review, review_changes
@@ -367,3 +366,92 @@ def test_config_proposal_review(tmp_path):
 
 def test_no_source_note_is_shared():
     assert NO_SOURCE_NOTE == checks.NO_EVIDENCE_NOTE
+
+
+# ---------------------------------------------------------------- 확인하지 않은 자료의 표시는 숫자를 따라간다
+
+HELD = checks.material_unverified("가상 자료", True)
+
+
+def _held_draft():
+    """확인하지 않은 자료의 장(37%)이 하나 있는 초안. 30% 는 출처가 있는 장에도 있다."""
+    draft = _draft()
+    draft["slides"].insert(3, {"kind": "bullets", "title": "전망", "bullets": ["수요 37% 증가", "효과 30%"], "sources": [], "needs_check": [HELD]})
+    draft["slides"].insert(4, {"kind": "bullets", "title": "일정", "bullets": ["진단: 두 주"], "sources": [], "needs_check": ["일정 확인"]})
+    return draft
+
+
+def _marked_titles(out):
+    return [s["title"] for s in out["slides"] if HELD in s["needs_check"]]
+
+
+@pytest.mark.parametrize("target", [1, 2, 3])
+@pytest.mark.parametrize("numbered", [True, False])
+def test_mark_follows_the_number_of_a_removed_slide(target, numbered):
+    """뺀 장의 숫자를 쓴 장이 표시를 받고 고객용에 그 숫자가 없다 (출처가 있는 장, 없는 장, 새 장)."""
+    draft = _held_draft()
+    if numbered:
+        slides = [{"keep": 1}, {"keep": 2}, {"keep": 3}, {"keep": 5}, {"keep": 6}]
+        slides[target] = {"draft": [slides[target]["keep"]], "kind": "bullets", "title": "옮긴 장", "bullets": ["수요 37% 증가"]}
+        merged, why = merge_review(draft, ReviewedOutline.model_validate({"slides": slides, "removed": [4]}))
+        reviewed = merged.model_dump()
+    else:
+        reviewed = copy.deepcopy(draft)
+        del reviewed["slides"][3]
+        reviewed["slides"][target].update(kind="bullets", title="옮긴 장", bullets=["수요 37% 증가"], kpis=[])
+    out, why = accept_review(draft, reviewed)
+    assert why == "" and _marked_titles(out) == ["옮긴 장"]
+    assert "37" not in json.dumps(materials.customer_outline(out)["slides"], ensure_ascii=False)
+
+
+def test_mark_also_follows_a_number_moved_from_a_slide_that_stays():
+    draft = _held_draft()
+    reviewed = copy.deepcopy(draft)
+    reviewed["slides"][1]["bullets"].append("수요 37% 증가")
+    out, _ = accept_review(draft, reviewed)
+    assert _marked_titles(out) == ["과제", "전망"] and out["slides"][1]["needs_check"] == ["증가율 출처 확인", HELD]
+    reviewed = copy.deepcopy(draft)
+    reviewed["slides"][4]["bullets"].append("수요 37% 증가")  # 출처 없는 장: 표시가 있는 장이 남아 있어 그 줄만 걸러진다
+    out, _ = accept_review(draft, reviewed)
+    assert _marked_titles(out) == ["전망"] and "37" not in json.dumps(materials.customer_outline(out)["slides"], ensure_ascii=False)
+
+
+def test_unmoved_marks_stay_and_shared_numbers_do_not_spread():
+    draft = _held_draft()
+    out, _ = accept_review(draft, _reviewed(draft))
+    assert _marked_titles(out) == ["전망"]  # 30% 는 출처가 있는 장의 숫자다
+
+
+@pytest.mark.parametrize("where", ["none", "title", "section"])
+def test_mark_without_a_place_keeps_the_draft(where):
+    draft = _held_draft()
+    reviewed = copy.deepcopy(draft)
+    del reviewed["slides"][3]
+    if where == "title":
+        draft["title"] = reviewed["title"] = "수요 37% 시대의 제안"
+    if where == "section":
+        draft["sections"] = reviewed["sections"] = [{"name": "전망", "summary": "수요 37% 증가"}]
+    out, why = accept_review(draft, reviewed)
+    assert out is None and "표시를 옮길 장" in why
+
+
+def test_mark_moves_to_the_slide_with_the_same_title():
+    draft = _held_draft()
+    reviewed = copy.deepcopy(draft)
+    reviewed["slides"][3].update(bullets=["수요가 늡니다"], needs_check=[])
+    out, _ = accept_review(draft, reviewed)
+    assert _marked_titles(out) == ["전망"]
+
+
+def test_review_log_reaches_the_log_file(settings):
+    """맞춘 장의 개수가 app.log 에 남고, 장의 글은 남지 않는다."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    app = create_app(settings)
+    with TestClient(app):
+        assert isinstance(_merge({"keep": 1}, {"draft": [2], "title": "새 과제"}, *({"keep": n} for n in range(3, 6))), list)
+    app.state.engine.dispose()
+    text = (settings.data_dir / "logs" / "app.log").read_text(encoding="utf-8")
+    assert "app.ai.review_merge: 구성안 검토 맞추기: 그대로 4장, 고침 1장" in text and "새 과제" not in text
