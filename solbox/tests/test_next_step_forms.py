@@ -250,3 +250,9 @@ def test_help_flow_has_win_and_contract_and_clean_particles(world):
     assert names[names.index("제안 건"):names.index("제안 건") + 4] == ["제안 건", "수주", "계약 기록", "프로젝트"]
     for wrong in ("영업기회을", "솔루션를", "프로젝트을", "유래", "박스 등록에", "사전 태핑", "고객 태핑"):
         assert wrong not in page
+
+
+def test_solution_table_puts_management_columns_last(world):
+    page = world["me"].get("/solutions?view=table").text
+    heads = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)]
+    assert [h.split("\n")[0].strip() for h in heads][:8][-2:] == ["연결", "등록 경로"]
