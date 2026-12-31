@@ -130,9 +130,24 @@ def test_first_question_becomes_the_topic(world, worker_on, monkeypatch):
     monkeypatch.setattr(research, "start_question", start)
     me = world["me"]
     f = _fields(me.get("/research/ask").text, "/research/ask")
-    for topic, questions in (("", "\n주차장 태양광 지원 사업은?\n둘째 질문"), ("내 주제", "질문 하나"), ("", "가" * 300), ("", "")):
+    for topic, questions in (("", "\n주차장 태양광 지원 사업은?\n둘째 질문"), ("내 주제", "질문 하나"), ("", "가" * 300)):
         me.post("/research/ask", data={**f, "topic": topic, "questions": questions})
-    assert asked == ["주차장 태양광 지원 사업은?", "내 주제", "가" * 100, ""]
+    assert asked == ["주차장 태양광 지원 사업은?", "내 주제", "가" * 100]
+
+
+def test_a_blank_topic_comes_back_blank_when_the_question_is_refused(world, worker_on):
+    me = world["me"]
+    f = _fields(me.get("/research/ask").text, "/research/ask")
+    r = me.post("/research/ask", data={**f, "topic": "", "questions": "주차장 태양광 지원 사업은?", "due": "언젠가"})
+    assert r.status_code == 400 and _fields(r.text, "/research/ask")["topic"] == [""] and "주차장 태양광 지원 사업은?" in r.text and 'id="e-due"' in r.text
+
+
+@pytest.mark.parametrize("topic, questions", [("", ""), ("", " \n "), ("내 주제", ""), ("", "가")])
+def test_an_empty_question_is_asked_for_by_name(world, worker_on, topic, questions):
+    me = world["me"]
+    r = me.post("/research/ask", data={**_fields(me.get("/research/ask").text, "/research/ask"), "topic": topic, "questions": questions})
+    assert r.status_code == 400 and f'id="e-questions">{"질문은 2글자 이상" if questions == "가" else "질문을"} 적어 주세요.' in r.text and "topic)" not in r.text
+    assert _fields(r.text, "/research/ask")["topic"] == [topic]
 
 
 def test_contact_and_need_boxes_stay_after_loading(world, db):
