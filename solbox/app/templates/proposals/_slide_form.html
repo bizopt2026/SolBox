@@ -90,8 +90,8 @@
     <div class="fld"><label for="s{{ i }}-sto">단계별 결과물 (로드맵, 단계 순서대로)</label><textarea id="s{{ i }}-sto" name="step_outputs" rows="4">{{ f.step_outputs }}</textarea></div>
     <p class="help wide">한 줄이 한 단계예요. 하는 일은 2개까지 <code> / </code> 로 나눠 써요(예: <code>배전반 확인 / 계측 지점 선정</code>). 비울 자리에는 <code>-</code> 를 쓰세요.</p>
   </div>
-  <details class="wide" data-kinds="bullets steps kpi"{% if f.aux_kpis or f.aux_chart_data %} open{% endif %}>
-    <summary>카드 아래 보조 숫자·그래프 (선택)</summary>
+  <details class="wide" data-kinds="bullets steps kpi"{% if f.aux_kpis or f.aux_chart_data or f.ev_list or f.ev_sides %} open{% endif %}>
+    <summary>보조 숫자·그래프·목록 (선택)</summary>
     <div class="fgrid">
       <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-axk">보조 숫자 띠 (한 줄에 <code>값 | 단위 | 이름</code>, 4개까지)</label><textarea id="s{{ i }}-axk" name="aux_kpis" rows="3">{{ f.aux_kpis }}</textarea></div>
       <div class="fld"><label for="s{{ i }}-axt">보조 그래프 종류</label>
@@ -99,7 +99,12 @@
       <div class="fld"><label for="s{{ i }}-axu">보조 그래프 단위</label><input id="s{{ i }}-axu" type="text" name="aux_unit" value="{{ f.aux_unit }}"></div>
       <div class="fld wide"><label for="s{{ i }}-axd">보조 그래프 값 (첫 줄은 <code>항목 | 계열 이름</code>, 다음 줄부터 <code>항목 이름 | 값</code>)</label><textarea id="s{{ i }}-axd" name="aux_chart_data" rows="4">{{ f.aux_chart_data }}</textarea></div>
       <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-axn">보조 그래프 기준 (예: 지난해 7월 기준)</label><input id="s{{ i }}-axn" type="text" name="aux_note" value="{{ f.aux_note }}"></div>
-      <p class="help wide">숫자 띠와 그래프는 하나만 쓰고, 아이콘 카드·로드맵 모양에서 그려요 (육각 배지는 그래프만). 자료에서 확인한 값만 쓰고 출처 칸에 그 자료를 적어 주세요.</p>
+      <div class="fld wide" data-kinds="bullets steps"><label for="s{{ i }}-evc">그래프 제목 (숫자와 까닭 · 단계와 근거)</label><input id="s{{ i }}-evc" type="text" name="ev_chart_title" value="{{ f.ev_chart_title }}"></div>
+      <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-evs">두 구간 (경계와 원인: 한 줄에 <code>띠 글 | 설명 | 머리말</code>, 2줄)</label><textarea id="s{{ i }}-evs" name="ev_sides" rows="2">{{ f.ev_sides }}</textarea>
+        <p class="help">예: <code>2024년 이전 창고 | 원하면 스스로 설치 | 설치 의무 없음</code></p></div>
+      <div class="fld wide" data-kinds="steps"><label for="s{{ i }}-evt">오른쪽 목록 제목 (단계와 근거)</label><input id="s{{ i }}-evt" type="text" name="ev_list_title" value="{{ f.ev_list_title }}"></div>
+      <div class="fld wide" data-kinds="steps"><label for="s{{ i }}-evl">오른쪽 목록 (단계와 근거: 한 줄에 <code>이름: 설명</code>, 4줄까지)</label><textarea id="s{{ i }}-evl" name="ev_list" rows="3">{{ f.ev_list }}</textarea></div>
+      <p class="help wide">숫자 띠와 그래프는 하나만 쓰고, 아이콘 카드·로드맵 모양에서 그려요 (육각 배지는 그래프만, 숫자와 까닭은 그래프와 숫자 2개까지 함께, 단계와 근거는 그래프와 목록). 자료에서 확인한 값만 쓰고 출처 칸에 그 자료를 적어 주세요.</p>
     </div>
   </details>
   <div class="fld wide"><label for="s{{ i }}-src">출처 (한 줄에 하나, 입력한 그대로 저장돼요)</label><textarea id="s{{ i }}-src" name="sources" rows="2">{{ f.sources }}</textarea>
