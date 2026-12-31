@@ -47,11 +47,11 @@ def test_header_actions_respect_delete_permission(user_client, db):
 
 def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
-    expected = {"/solutions": "/proposals/new", "/customers": "/activities/new?customer_id=", "/projects": "/activities/new?project_id=",
-                "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id="}
+    expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/", "/projects": "/activities/new?project_id=",
+                "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
     objs["/opportunities"].next_step = "견적 보내기"
     db.commit()
-    in_strip = ("/solutions", "/opportunities", "/projects")  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다
+    in_strip = ("/solutions", "/opportunities", "/projects", "/customers", "/partners", "/bms")  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다
     for path, prefix in expected.items():
         html = user_client.get(f"{path}/{objs[path].id}").text
         strip = r'<section class="nextstep.*?</section>' if path in in_strip else r'<header class="page-header detail">.*?</header>'
@@ -60,9 +60,9 @@ def test_primary_actions_link_to_working_routes(user_client, db):
         href = re.search(r'<a class="button primary" href="([^"]+)"', head).group(1).replace("&amp;", "&")
         assert href.startswith(prefix), (path, href)
         assert user_client.get(href).status_code == 200, href
-    for path in ("/bms", "/activities"):  # 자연스러운 다음 동작이 없다
+    for path in ("/activities",):  # 자연스러운 다음 동작이 없다
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
-        assert "button primary" not in head
+        assert "button primary" not in head and 'class="nextstep"' not in user_client.get(f"{path}/{objs[path].id}").text
 
 
 def test_won_opportunity_leads_to_convert_and_works(user_client, db):

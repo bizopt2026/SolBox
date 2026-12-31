@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id, real_ids
-from app import needs as needs_lib, solution_fields as sfields
+from app import needs as needs_lib, next_step, solution_fields as sfields
 from app import follow_ups as fu_lib
 from app import candidates, customer_links, labels, minutes, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
@@ -679,7 +679,7 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
     apart = minutes.has_transcript(db, a)
     return render(request, "activities/detail.html", activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
-                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
+                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach, ns=next_step.for_activity(a, attach),
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 

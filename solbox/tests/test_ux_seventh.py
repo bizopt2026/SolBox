@@ -66,8 +66,8 @@ def test_customer_detail_primary_is_activity_and_follow_ups_are_rows(user_client
                  follow_ups=[FollowUp(task="견적 보내기", due=date.today() + timedelta(days=2), position=0)])
     db.add(a); db.commit()
     page = user_client.get(f"/customers/{c.id}").text
-    head = re.search(r'<header class="page-header detail">.*?</header>', page, re.S).group(0)
-    assert f'href="/activities/new?customer_id={c.id}"' in head and "활동 기록 쓰기" in head
+    head = re.search(r'<section class="nextstep".*?</section>', page, re.S).group(0)  # 제목 줄 밑 띠 (직관성 개선 2027-01-01)
+    assert f'class="button primary" href="/activities/new?customer_id={c.id}"' in head and "활동 기록 쓰기" in head
     assert "영업기회 만들기" in head
     card = page.split('id="rel-D6"')[1].split("</section>")[0]
     assert "견적 보내기" in card and "내 담당으로" in card

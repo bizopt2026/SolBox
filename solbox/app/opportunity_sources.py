@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app import aliases, candidates, money, ontology, ui, visibility
 from app.idparse import parse_id
-from app.models import BidNotice, Customer, DeptOpportunity, Opportunity, Proposal, User
+from app.models import BM, BidNotice, Customer, DeptOpportunity, Opportunity, Proposal, User
 from app.next_step import proposal_titles
 from app.proposals import is_group
 from app.ui import FieldError
@@ -77,6 +77,18 @@ def _from_proposal(db: Session, user: User | None, number: int) -> Source | None
         stage="proposing", notice="opp_from_proposal",  # 제안을 이미 만들었으니 "발굴" 이 아니라 "제안 중" 에서 시작한다
         form={"name": _title_as_opportunity(title), "customer_id": str(p.customer_id or ""), "business_types": p.business_type_codes,
               "solution_ids": [s.id for s in p.solutions if not candidates.is_candidate(s)]},
+    )
+
+
+def _from_bm(db: Session, user: User | None, number: int) -> Source | None:
+    """사업 모델: 여러 영업기회가 같은 사업 모델을 따를 수 있어 막지 않는다 (두 번 눌러 둘 생기는 것은 폼 표 `guards.form_once` 가 막는다).
+    연결은 폼의 사업 모델 칸이 한다: 사람이 다른 것으로 바꿨으면 그 값을 따른다."""
+    bm = db.get(BM, number)
+    if not visibility.sees(db, user, bm):
+        return None
+    return Source(
+        param="from_bm_id", id=bm.id, label="사업 모델", name=bm.name, url=f"/bms/{bm.id}", customer_id=None, link=lambda session, opp: True, notice="created",
+        form={"bm_id": bm.id, "business_types": [bm.business_type] if bm.business_type else [], "solution_ids": [s.id for s in bm.solutions if not candidates.is_candidate(s)]},
     )
 
 
@@ -164,7 +176,7 @@ def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
 
 
 SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {
-    "proposal_id": _from_proposal, "bid_notice_id": _from_bid, "dept_opportunity_id": _from_dept}
+    "proposal_id": _from_proposal, "from_bm_id": _from_bm, "bid_notice_id": _from_bid, "dept_opportunity_id": _from_dept}
 
 
 def asked(params: Mapping) -> dict[str, str]:

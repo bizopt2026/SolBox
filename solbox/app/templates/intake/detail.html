@@ -9,16 +9,8 @@
 {% set flow = [] %}{% for c in (("uploaded", "ready", "applied") if is_cards else ("uploaded", "analyzing", "ready", "applied")) %}{% set _ = flow.append((c, ont.INTAKE_STATUSES[c])) %}{% endfor %}
 {% set at = ({"uploaded": 0, "ready": 1, "applying": 2, "applied": 3, "discarded": -1} if is_cards else {"uploaded": 0, "analyzing": 1, "failed": 1, "ready": 2, "applying": 3, "applied": 4, "discarded": -1}).get(st, 0) %}
 {% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.TERMS["intake_nav"], "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
-  {% if archived %}
-  {% if can_transcribe %}<form method="post" action="/intake/{{ intake.id }}/analyze"><button type="submit" class="button primary"{{ ai_attrs(aig) }}>다시 정리</button></form>
-  {% else %}<a class="button primary" href="/intake/new">글자로 풀어 올리기</a>{% endif %}
-  {% elif is_cards and st == "uploaded" %}<a class="button primary" href="#cards-map">열 고르기</a>
-  {% elif st == "uploaded" %}
-  <form method="post" action="/intake/{{ intake.id }}/analyze"><button type="submit" class="button primary"{{ ai_attrs(aig) }}>정리 시작</button></form>
-  {% elif st == "failed" %}<a class="button primary" href="#retry">다시 정리</a>
-  {% elif st == "ready" %}<a class="button primary" href="#plan-cards">정리안 확인</a>
-  {% elif st in ("applied", "discarded") %}<a class="button primary" href="/intake/new">+ 더 올리기</a>{% endif %}
 {% endcall %}
+{% include "_next_step.html" %}
 <ol class="timeline" aria-label="진행 단계" data-status="{{ st }}">
   {% for code, name in flow %}
   {% set state = "failed" if (st == "failed" and not archived and loop.index0 == 1) else "done" if loop.index0 < at else "current" if loop.index0 == at else "todo" %}
