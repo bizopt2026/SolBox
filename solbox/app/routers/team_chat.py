@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from app import notices, team_chat
+from app import notices, team_chat, ui
 from app.db import get_db
 from app.guards import Once, form_once
 from app.idparse import parse_id
 from app.main import render
 from app.models import User
+from app.routers._common import PER_PAGE, Page
 from app.security import require_user
 
 router = APIRouter(prefix="/team-chat")
@@ -62,6 +63,26 @@ def _failed(request: Request, db: Session, user: User, code: str, target_id: int
     response = _page(request, db, user, code, obj)
     response.status_code = problem.status
     return response
+
+
+@router.get("")
+def inbox(request: Request, view: str = "me", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """받은 함 › 팀 대화: 나를 부른 글(처음) / 내가 낀 대화 / 우리 팀 전체."""
+    view = view if view in dict(team_chat.INBOX_VIEWS) else "me"
+    counts = team_chat.inbox_counts(db, user)
+    new = team_chat.called_count(db, user)
+    pages = max(1, -(-counts[view] // PER_PAGE))
+    at = min(max(parse_id(page) or 1, 1), pages)
+    pg = Page(items=team_chat.inbox(db, user, view, PER_PAGE, (at - 1) * PER_PAGE), page=at, pages=pages, total=counts[view], per_page=PER_PAGE)
+    tabs = [ui.SegTab(code, name, counts[code], "/team-chat" if code == "me" else f"/team-chat?view={code}", code == view, keep=True, badge=new if code == "me" else 0)
+            for code, name in team_chat.INBOX_VIEWS]
+    return render(request, "team_chat/inbox.html", pg=pg, tabs=tabs, view=view, new=new, team=user.team, no_team=team_chat.NO_TEAM, nav_called_count=lambda: new)
+
+
+@router.post("/read-all")
+def read_all(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    team_chat.mark_all_read(db, user)
+    return notices.redirect("/team-chat", "chat_all_read")
 
 
 @router.get("/{code}/{target_id}")

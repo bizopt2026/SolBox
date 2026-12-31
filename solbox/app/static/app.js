@@ -1373,6 +1373,7 @@
     var list = card.querySelector("[data-chat-list]"), form = card.querySelector("[data-chat-form]");
     var entry = document.querySelector("[data-chat-open]"), errorLine = card.querySelector("[data-chat-error]");
     var home = document.createComment("team-chat"), scrollY = 0, readTo = 0, sending = false, stopped = false;
+    var here = /^#chat-m-\d+$/.test(location.hash) ? location.hash.slice(1) : ""; // 받은 함에서 온 글: 그 글을 옅은 바탕으로 보여 준다
     var stuck = true; // 맨 아래를 보고 있나 (사람이 위로 올리면 자리를 지킨다)
     var EVERY = 15000, HEAD = { "X-Team-Chat": "1" };
 
@@ -1380,6 +1381,13 @@
     function isShown() { return !phone.matches || isOpen(); }
     function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
     function toBottom() { if (list) { stuck = true; list.scrollTop = list.scrollHeight; } }
+    function showHere() { // 주소가 가리키는 글로. 없으면(지워진 글) 맨 아래로
+      var m = here && document.getElementById(here);
+      if (!m || !list.contains(m)) { here = ""; toBottom(); return; }
+      stuck = false;
+      m.classList.add("is-here");
+      list.scrollTop += m.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+    }
     function keepBottom() { if (list && stuck && isShown()) toBottom(); } // 글꼴이 늦게 떠서 글이 길어졌거나 칸 높이가 바뀌었을 때: 마지막 줄이 잘리지 않게
     function say(text) { if (errorLine) { errorLine.textContent = text || ""; errorLine.hidden = !text; } }
     function get(more) { return fetch(url + "/list?chat_n=" + (more || list.dataset.n) + "&team=" + team + (more ? "" : "&v=" + list.dataset.v), { headers: HEAD, credentials: "same-origin", cache: "no-store" }); }
@@ -1395,6 +1403,7 @@
       list.innerHTML = fresh.innerHTML;
       if (writing && document.getElementById(post)) document.getElementById(post).querySelector(".t-b").appendChild(writing);
       Object.keys(fresh.dataset).forEach(function (k) { list.dataset[k] = fresh.dataset[k]; });
+      if (here && document.getElementById(here)) document.getElementById(here).classList.add("is-here");
       list.scrollTop = stick ? list.scrollHeight : how === "older" ? list.scrollHeight - fromEnd : top; stuck = atBottom(); // 위쪽을 읽는 중이면 자리를 지킨다
       var n = card.querySelector("[data-chat-count]");
       if (n) { n.textContent = list.dataset.count; n.hidden = list.dataset.count === "0"; }
@@ -1430,7 +1439,7 @@
     }
 
     if (list) {
-      toBottom();
+      if (isShown()) showHere(); // 휴대폰은 펼칠 때 (open)
       if (list.querySelector(".t-task")) { stuck = false; list.querySelector(".t-task").scrollIntoView({ block: "nearest" }); } // 폼을 펼친 채 열린 화면
       read();
       list.addEventListener("scroll", function () { stuck = atBottom(); }, { passive: true });
@@ -1597,11 +1606,11 @@
       others(true); size();
       if (push) history.pushState({ teamChat: 1 }, "", "#team-chat");
       card.querySelector("[data-chat-back]").focus({ preventScroll: true });
-      toBottom(); read(); tick();
+      if (list) { showHere(); read(); tick(); }
     }
     function close() {
       if (!isOpen()) return;
-      drawEntry();
+      here = ""; drawEntry();
       card.classList.remove("is-open");
       card.removeAttribute("role"); card.removeAttribute("aria-modal");
       document.body.classList.remove("chat-open");
@@ -1617,7 +1626,7 @@
     var wide = function () { if (!phone.matches && isOpen()) history.back(); };
     if (phone.addEventListener) phone.addEventListener("change", wide);
     if (window.visualViewport) { window.visualViewport.addEventListener("resize", size); window.visualViewport.addEventListener("scroll", size); }
-    if (phone.matches && location.hash === "#team-chat") { // 이 주소로 바로 왔다: 뒤로 가면 기록 화면이 되게 한 칸을 먼저 둔다
+    if (phone.matches && (location.hash === "#team-chat" || (here && list && list.querySelector("#" + here)))) { // 이 주소로 바로 왔다: 뒤로 가면 기록 화면이 되게 한 칸을 먼저 둔다
       history.replaceState(null, "", location.pathname + location.search);
       open(true);
     }

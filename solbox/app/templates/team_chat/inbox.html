@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import list_head, seg, pager %}
+{% block title %}팀 대화{% endblock %}
+{# 받은 함 › 팀 대화 (2026-12-31, 디자인팀 기준 5번). 줄을 누르면 그 기록이 열리고 그 글이 옅은 바탕으로 보인다 (주소의 #chat-m-번호). 글은 글자 그대로 그린다 (|safe 금지) #}
+{% block content %}
+{{ list_head("팀 대화", pg, "", sub=(team.name ~ "만 봐요.") if team else no_team) }}
+{% if team %}
+<div class="t-inbox-tools">{{ seg(tabs, "팀 대화") }}
+  <form method="post" action="/team-chat/read-all" class="inline-form"><button type="submit" class="ghost"{% if not new %} disabled{% endif %}>모두 읽음</button></form></div>
+{% if pg.items %}
+<ul class="t-inbox">
+  {% for r in pg.items %}<li><a href="{{ r.href }}">
+    <span class="av" aria-hidden="true">{{ r.initial }}</span>
+    <span class="t-inbox-main"><b>{{ r.name }}</b><span>{{ r.who }}: {{ r.text }}</span><small>{{ r.kind }}</small></span>
+    <span class="t-inbox-side"><time datetime="{{ r.at.isoformat() }}">{{ r.time }}</time>{% if r.new %}<span class="badge tone-brand">새 글</span>{% elif r.made %}<span class="badge tone-ok">처리함</span>{% endif %}</span>
+  </a></li>{% endfor %}
+</ul>
+{{ pager(pg, request) }}
+{% else %}<div class="empty"><p class="muted">{{ {"me": "나를 부른 글이 없어요.", "joined": "아직 낀 대화가 없어요.", "team": "우리 팀 대화가 아직 없어요. 영업기회나 고객을 열어 첫 글을 남겨 보세요."}[view] }}</p></div>{% endif %}
+{% endif %}
+{% endblock %}

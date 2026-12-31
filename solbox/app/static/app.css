@@ -2802,6 +2802,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-older { margin: 4px 0; text-align: center; }
 .t-day { display: flex; align-items: center; gap: 10px; margin: 10px 8px 4px; font-size: var(--fs-small); color: var(--ink-3); }
 .t-day::before, .t-day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.t-m:target, .t-m.is-here { background: var(--brand-wash); }  /* 받은 함에서 온 글 */
 .t-m { position: relative; flex: none; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 10px; padding: 8px; border-radius: var(--r-sm); }
 .t-b { min-width: 0; }
 .t-h { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-right: 28px; }
@@ -2834,6 +2835,20 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-comp .row { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .t-comp .row .muted { flex: 1; min-width: 0; font-size: var(--fs-small); }
 .t-top, .t-in { display: none; }
+/* 받은 함 › 팀 대화 */
+.t-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 var(--s3); }
+.t-inbox-tools .seg { margin: 0; }
+.t-inbox { list-style: none; margin: 0 0 var(--gap); padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.t-inbox > li + li { border-top: 1px solid var(--line); }
+.t-inbox a { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 64px; padding: 10px 14px; color: var(--ink); }
+.t-inbox a:hover { background: var(--brand-wash); text-decoration: none; }
+.t-inbox-main { display: grid; min-width: 0; }
+.t-inbox-main > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-inbox-main b { font-weight: var(--fw-strong); }
+.t-inbox-main small, .t-inbox-side time { font-size: var(--fs-small); color: var(--ink-3); }
+.t-inbox-side { display: grid; justify-items: end; gap: 4px; }
+.t-inbox-side time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m-menu > summary .nav-badge { margin-left: 0; }
 @media (max-width: 759px) {
   a.t-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; min-height: 60px; margin: 0 0 var(--gap); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
   a.t-in:hover { text-decoration: none; }

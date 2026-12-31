@@ -24,6 +24,8 @@
 {% set path = request.url.path if request else "/" %}
 {% set cur = nav_item if nav_item is defined and nav_item else ont.nav_current(path) %}{# 같은 주소가 구분에 따라 다른 메뉴에 속하면 화면이 nav_item 을 건넨다 (BM: 신규 사업 / 사업 모델) #}
 {% set ready_n = nav_ready_count() if nav_ready_count else 0 %}
+{% set called_n = nav_called_count() if nav_called_count else 0 %}{# 팀 대화에서 나를 부른 새 글 #}
+{% set inbox_n = ready_n + called_n %}
 {% set bids_n = nav_bids_count() if nav_bids_count else 0 %}
 {% set locked = user.must_change_password %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 다른 화면이 열리지 않으므로 메뉴를 숨긴다 #}
 <aside class="side" aria-label="사이드 메뉴"{% if locked %} data-locked{% endif %}>
@@ -32,7 +34,7 @@
   {% set navblock %}
     {% for g in ont.nav_groups(user.role == "admin") %}
     {% set links %}{% for item in g.items %}
-      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and ready_n %} <span class="nav-badge" role="img" aria-label="확인 대기 {{ ready_n }}건">{{ ready_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
+      <a href="{{ item.href }}"{% if cur == item.path %} aria-current="page"{% elif ont.nav_prefetch(item.path) %} data-prefetch{% endif %}>{{ ont.nav_icon(item.path) }}{{ item.label }}{% if item.path == "ai/threads" and ai_gate() and ai_gate().blocked %} <span class="nav-off">(꺼짐)</span>{% endif %}{# AI가 꺼진 날 (6차 비평 F11) #}{% if item.badge == "ready" and inbox_n %} <span class="nav-badge" role="img" aria-label="{% if ready_n %}확인 대기 {{ ready_n }}건{% endif %}{% if ready_n and called_n %}, {% endif %}{% if called_n %}나를 부른 글 {{ called_n }}개{% endif %}">{{ inbox_n }}</span>{% endif %}{% if item.badge == "bids" and bids_n %} <span class="nav-badge" role="img" aria-label="새 입찰 공고 {{ bids_n }}건">{{ bids_n }}</span>{% endif %}</a>
       {% endfor %}{% endset %}
     {% if g.code in ont.FOLDED_NAV_GROUPS %}{# 관리·사업기획 묶음은 접어 둔다 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억): 매일 쓰는 메뉴가 한눈에 들어오게 (재비평 F8) #}
     <nav class="navg navg-fold" data-group="{{ g.code }}" aria-label="{{ g.label }}"><details{% if g.items | selectattr("path", "equalto", cur) | list %} open{% else %} data-remember="nav-{{ g.code }}"{% endif %}>
@@ -77,7 +79,7 @@
     {% if not locked %}{# 휴대폰(759px 이하): 사이드 메뉴(브랜드·올리기·가로로 미는 메뉴 줄·사용자) 세 줄 대신 이 위쪽 줄 하나에 작은 표지 + 검색 + AI 상태 + "메뉴" 펼침
        (머리가 세 줄이라 메모 칸이 첫 화면에 안 보였다, UX 1순위 2026-11-27). 같은 메뉴를 한 벌 더 그리고 CSS 가 폭에 맞는 한 벌만 보인다. 스크립트 없이 <details> 로 동작한다 #}
     <details class="m-menu">
-      <summary><i class="m-menu-icon" aria-hidden="true"></i>메뉴</summary>
+      <summary><i class="m-menu-icon" aria-hidden="true"></i>메뉴{% if inbox_n %} <span class="nav-badge" role="img" aria-label="받은 함 {{ inbox_n }}건">{{ inbox_n }}</span>{% endif %}</summary>
       <div class="m-menu-panel">
         <a class="cta" href="/intake/new">+ 파일 올리기</a>
         <div class="m-menu-groups">
@@ -107,7 +109,7 @@
 {% if user and user.role == "admin" %}{% set cc = code_changed_on_disk() %}{% if cc %}<div class="flash error" role="alert"><span class="flash-text">서버 폴더의 코드가 바뀌었지만 서버는 아직 옛 코드({{ cc.running }})로 돌고 있어요 (폴더: {{ cc.disk }}). 서버를 다시 시작해야 새 기능이 적용되고 화면 오류가 나지 않아요. <a href="/admin/system">시스템 화면</a></span></div>{% endif %}{% endif %}
 {% if user and user.role == "admin" and not user.must_change_password and (path == "/" or path.startswith("/admin")) %}{% set ow = ops_warnings() if ops_warnings else [] %}{% if ow %}<div class="flash warn ops-bar" role="status"><span class="flash-text"><b>운영 확인 {{ ow | length }}개</b> · {% for w in ow %}<a href="{{ w.href }}">{{ w.text }}</a>{{ " · " if not loop.last }}{% endfor %}</span></div>{% endif %}{% endif %}{# 운영 경고 줄 (app/ops_warnings.py, 2026-12-15): 관리자의 홈·관리 화면에만, 닫기 없이 원인이 풀리면 사라진다 #}
 {% if flash %}<div class="flash {{ flash.tone }}" data-flash role="{{ 'alert' if flash.tone == 'error' else 'status' }}"><span class="flash-text">{{ flash.text }}</span><a class="flash-x" href="{{ flash.dismiss }}" aria-label="알림 닫기">닫기</a></div>{% endif %}
-{% set scope_here = ont.nav_scope_here(cur, path) if user else none %}{% if scope_here and not scope_in_page %}{% from "_macros.html" import scope_tabs %}{{ scope_tabs(cur, scope_here, {"intake": ready_n}) }}{% endif %}{# 메뉴 하나가 품은 화면 사이 전환 (4차 개선 메뉴 정리, 오늘 묶음 2026-12-21). 목록 화면에서만. 올린 파일 탭에도 확인 대기 수 #}
+{% set scope_here = ont.nav_scope_here(cur, path) if user else none %}{% if scope_here and not scope_in_page %}{% from "_macros.html" import scope_tabs %}{{ scope_tabs(cur, scope_here, {"intake": ready_n, "team-chat": called_n}) }}{% endif %}{# 메뉴 하나가 품은 화면 사이 전환 (4차 개선 메뉴 정리, 오늘 묶음 2026-12-21). 목록 화면에서만. 올린 파일 탭에도 확인 대기 수 #}
 {% block content %}{% endblock %}
   </main>
 </div>

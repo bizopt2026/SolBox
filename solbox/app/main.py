@@ -101,6 +101,19 @@ def _intake_ready_count(session_factory, user) -> int:
         return 0
 
 
+def _chat_called_count(session_factory, user) -> int:
+    """받은 함 배지에 더하는 수: 팀 대화에서 나를 부른 새 글. 못 읽으면 0."""
+    if user is None:
+        return 0
+    try:
+        from app import team_chat
+
+        with session_factory() as db:
+            return team_chat.called_count(db, user)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def _ops_warnings(app, user) -> list:
     """관리자 운영 경고 줄 (app/ops_warnings.py). 관리자가 아니거나 못 읽으면 빈 목록."""
     if user is None or user.role != "admin":
@@ -286,6 +299,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
     ctx.setdefault("labels", labels)
     ctx.setdefault("queue_ahead", functools.partial(_queue_ahead, request.app.state.session_factory))
     ctx.setdefault("nav_ready_count", functools.partial(_intake_ready_count, request.app.state.session_factory, ctx["user"]))
+    ctx.setdefault("nav_called_count", functools.partial(_chat_called_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("nav_bids_count", functools.partial(_bids_new_count, request.app.state.session_factory, ctx["user"]))
     ctx.setdefault("ops_warnings", functools.partial(_ops_warnings, request.app, ctx["user"]))
     ctx.setdefault("ai_off", not request.app.state.settings.ai_worker_enabled)  # 대기 작업이 시작되지 않는다: 화면은 계속 다시 불러오지 않는다
