@@ -17,19 +17,10 @@
 {% set t = dash.tiles %}
 {% macro amt(v) %}{{ money.format_amount(v) if v else "0원" }}{% endmacro %}{# 0 도 단위를 붙여 건수와 헷갈리지 않게 (unslop 2026-12-09) #}
 
-{# AI 브리핑 카드: 가져온 적이 없으면 비어 있어 숨는다 (:empty) #}
-<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% if imp %}{% include "dept_opps/_briefing.html" %}{% endif %}</section>
-
-<div class="stat-tiles dept-tiles">
-  <a class="stat-tile" href="{{ t.open.url }}"><small>영업중</small><strong>{{ t.open.count }}건</strong><span class="muted">{{ amt(t.open.amount) }}</span></a>
-  <a class="stat-tile" href="{{ t.new.url }}"><small>이번 가져오기 신규</small><strong>{{ t.new.count }}건</strong><span class="muted">{{ amt(t.new.amount) }}</span></a>
-  <a class="stat-tile" href="{{ t.unreviewed.url }}"><small>미검토</small><strong>{{ t.unreviewed.count }}건</strong><span class="muted">{{ amt(t.unreviewed.amount) }}{% if t.ai_waiting.count %} · AI 초안 대기 {{ t.ai_waiting.count }}{% endif %}</span></a>
-  <a class="stat-tile" href="{{ t.candidate.url }}"><small>업셀링 후보 있음</small><strong>{{ t.candidate.count }}건</strong><span class="muted">{{ amt(t.candidate.amount) }} · 솔루션 {{ t.candidate_solutions }}개</span></a>
-  <a class="stat-tile" href="{{ t.with_activity.url }}"><small>활동 기록 있음</small><strong>{{ t.with_activity.count }}건</strong><span class="muted">{{ amt(t.with_activity.amount) }}</span></a>
-</div>
-
+{# 오늘 할 일이 먼저: 볼 건을 고른 카드가 맨 위, 요약과 숫자는 그 아래 (2027-01-01) #}
 <section class="card" aria-labelledby="dept-first">
   <h2 id="dept-first" class="card-title">먼저 볼 건</h2>
+  {% if dash.closing_big.picks or dash.new_big.picks or dash.ai_waiting.picks %}
   <div class="dept-picks">
     {% for title, g, hint in (("곧 마감 · 미검토 대형건", dash.closing_big, "예상수주일 오늘~3개월, 10억 이상"), ("이번 신규 중 큰 건", dash.new_big, "이번 가져오기에서 생긴 건"), ("AI 추천 있음", dash.ai_waiting, "미검토, 반영 대기")) %}
     <div class="dept-pick-group">
@@ -43,7 +34,19 @@
     </div>
     {% endfor %}
   </div>
+  {% else %}<p class="muted">지금 먼저 볼 건이 없어요. 아래 숫자를 누르면 그 목록으로 가요.</p>{% endif %}
 </section>
+
+{# AI 브리핑 카드: 가져온 적이 없으면 비어 있어 숨는다 (:empty) #}
+<section class="card dept-brief" id="dept-briefing" aria-label="AI 업셀링 브리핑">{% if imp %}{% include "dept_opps/_briefing.html" %}{% endif %}</section>
+
+<div class="stat-tiles dept-tiles">
+  <a class="stat-tile" href="{{ t.open.url }}"><small>영업중</small><strong>{{ t.open.count }}건</strong><span class="muted">{{ amt(t.open.amount) }}</span></a>
+  <a class="stat-tile" href="{{ t.new.url }}"><small>이번 가져오기 신규</small><strong>{{ t.new.count }}건</strong><span class="muted">{{ amt(t.new.amount) }}</span></a>
+  <a class="stat-tile" href="{{ t.unreviewed.url }}"><small>미검토</small><strong>{{ t.unreviewed.count }}건</strong><span class="muted">{{ amt(t.unreviewed.amount) }}{% if t.ai_waiting.count %} · AI 초안 대기 {{ t.ai_waiting.count }}{% endif %}</span></a>
+  <a class="stat-tile" href="{{ t.candidate.url }}"><small>업셀링 후보 있음</small><strong>{{ t.candidate.count }}건</strong><span class="muted">{{ amt(t.candidate.amount) }} · 솔루션 {{ t.candidate_solutions }}개</span></a>
+  <a class="stat-tile" href="{{ t.with_activity.url }}"><small>활동 기록 있음</small><strong>{{ t.with_activity.count }}건</strong><span class="muted">{{ amt(t.with_activity.amount) }}</span></a>
+</div>
 
 <section class="card" aria-labelledby="dept-sol">
   <h2 id="dept-sol" class="card-title">솔루션별 업셀링 후보 <span class="muted">후보로 붙은 영업중 건 · 금액 합</span></h2>

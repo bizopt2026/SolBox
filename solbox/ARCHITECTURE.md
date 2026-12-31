@@ -89,9 +89,11 @@ flowchart LR
 | `app/needs.py` | 고객 니즈 |
 | `app/opportunities.py`, `opportunity_ai.py`, `pipeline_stats.py`, `money.py` | 영업기회·BM 조건, 영업기회 AI, 통계, 금액 |
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
+| `app/matching.py` | 니즈와 솔루션 맞춰 보기: 니즈에 권할 솔루션(`for_need`), 솔루션을 제안해 볼 고객(`for_solution`), 솔루션이 없는 분야(`gaps`). 기준은 분야, 저장하지 않음 |
 | `app/solution_board.py` | 솔루션 카드 보기: 카드 묶기, 파트너사명 순서, 회사 꼴 떼기, 열에 고루 나누기 |
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
+| `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 오늘 할 일(후속 조치·영업기회를 한 목록으로)과 이어서 하기는 `today_work`, 성과 한 줄은 `goals.progress` 그대로, 다음 할 일은 `next_step`. 질의 수는 기록 수와 무관 |
@@ -99,6 +101,7 @@ flowchart LR
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
+| `app/lineage.py` | 수주의 출발점: 이긴 영업기회가 온 활동·니즈·조사·솔루션·제안(`origins`), 리서치 자료가 이어진 수주(`material_wins`), 계약과 다른 수주 금액(`amount_notes`). 저장된 연결만 따라가고 저장하지 않음 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
@@ -207,6 +210,7 @@ flowchart LR
 | 2026-12-30 | 3번 `ai/failures.py`: "최근 AI 오류"를 해결되지 않은 실패로. DB 변경 없음 | 최근 AI 오류 PR |
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |
 | 2026-12-31 | 리서치 자료 쓰기: 3번 `materials.py`, 5번 새 표 `material_uses`(시작 때 만들어짐), 주소 `POST /materials/{유형}/{번호}/add·remove`, `/dept-opportunities/{번호}/points/{자료}/apply·discard`. 제안·본부 영업기회·AI 대화 프롬프트에 자료 구역 | 리서치 자료 쓰기 PR |
+| 2027-01-01 | 3번 `past_results.py`. DB 변경 없음 | 지난 결과 PR |
 | 2026-12-31 | 리서치 자료 쓰기 2: 새 표·주소 없음. `BM.ideas[].why_now`, `opportunity_insights.briefing.action_materials`, `reports.snapshot.market_trend` 칸(JSON 안, 옛 값에는 없음), `bm_ideas`·`opportunity_review` 프롬프트의 자료 구역 | 리서치 자료 쓰기 2 PR |
 | 2026-12-31 | 리서치 화면: 3번 `research_materials.py`·`research_view.py`, 5번 새 표 `candidate_items`(표 `material_uses` 의 틀도 함께)와 새 칸 둘(시작 때 저절로), 주소 `/research/runs/{번호}/read`, `…/candidate/undo`, `/research/candidates/{번호}/preview·use·shelf·memo` | 리서치 화면 PR |
 | 2026-12-31 | 분야 변경 이력: `history.py` 가 `solution_changes` 에 분야 이름을 남김. DB 변경 없음 | 분야 변경 이력 PR |
@@ -221,6 +225,7 @@ flowchart LR
 | 2026-12-23 | SAP 계정을 Windows 자격 증명 관리자에: 3번 `sap_account.py`·`wincred.py`·`sap_credential.ps1`·`sap_account.ps1`, 4번 7 | SAP 계정 PR |
 | 2026-12-31 | SAP 받기가 영업기회 파이프라인이 받은 엑셀을 같이 씀: 4번 7, `sap_sync.ps1`·`dept_inbox.py` | SAP 받기 같이 쓰기 PR |
 | 2026-12-16 | 명함 수신함 가져오기(#27 을 MCP 없이 다시): 3번 `card_inbox.py`·`card_pending.py`, 5번 `pending_cards`, 6번 명함 수신함 | #39 |
+| 2027-01-01 | 3번 `lineage.py`, `pipeline_stats.wins`·`combos`. DB 변경 없음 | 수주 출발점 PR |
 | 2026-12-16 | 로컬 MCP 없앰(`mcp_*.py`, `mcp_switch_logs` 모델, 관리 화면 스위치): 1번 그림, 3번 모듈(`card_lookup.py`), 4번 10, 5번 표, 6번 | #37 |
 | 2026-12-15 | 3번 모듈에 `app/mcp_people.py`(명함 확인·등록 MCP 도구) | #24 |
 | 2026-12-15 | 3번 `research.py`, 4번 10, 6번 MCP 에 질문 리서치 의뢰 | #22 |
@@ -230,4 +235,5 @@ flowchart LR
 | 2026-12-17 | 3번 스크립트·4번 11: 부팅 때 시작 작업(세션 0)의 관리자 권한 허용, 서버의 멈춤 신호 보기, PID 파일 폴더 줄 (솔박스 폴더 이동 중 회사 PC 문제) | 이 PR |
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
+| 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |

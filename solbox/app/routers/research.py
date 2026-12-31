@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, lineage, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -483,7 +483,7 @@ def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str 
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
     info = using.info(db, s)
     return {"s": s, "found": found, "info": info, "partly": using.partly(info.state, info.sources_total, info.sources_unopened),
-            "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+            "uses": using.uses(db, [s], user)[s.id], "wins": lineage.material_wins(db, user, s.id), "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")

@@ -1,0 +1,25 @@
+{# 솔루션 상세의 "제안해 볼 고객" 카드 (app/matching.py `for_solution`). 보류 솔루션이면 그리지 않는다. 스크립트 없이 링크만으로 움직인다 #}
+{% if matches %}
+<section class="card stack main-rel" id="matches" aria-labelledby="h-matches">
+  <div class="card-head"><h2 id="h-matches">제안해 볼 고객<span class="count">{{ matches.total }}곳</span></h2></div>
+  {% if matches.field %}
+  <p class="muted help">같은 분야({{ matches.field.name }})의 니즈가 있거나 이 솔루션을 이야기한 고객이에요. 니즈는 분야로만 맞춘 것이니 내용을 확인해 주세요.{% if matches.blank %} 분야가 비어 견주지 못한 니즈가 {{ matches.blank }}건 있어요.{% endif %}</p>
+  {% else %}
+  <p class="muted help">이 솔루션에 분야가 없어 고객 니즈와 맞춰 보지 못해요. <a href="/solutions/{{ solution.id }}/edit">분야 고르기</a></p>
+  {% endif %}
+  {% if matches.items %}
+  <ul class="sub-list">
+    {% for m in matches.items %}
+    <li>
+      <div class="li-row"><span class="grow"><a href="/customers/{{ m.obj.id }}">{{ m.obj.name }}</a></span>{% if m.action %}<a class="button small item-act" href="{{ m.action[1] }}" aria-label="{{ m.obj.name }} · {{ m.action[0] }}">{{ m.action[0] }}</a>{% endif %}</div>
+      {% if m.needs %}<small class="li-meta">니즈: <a href="/needs/{{ m.needs[0].id }}">{{ m.needs[0].content | replace("\n", " ") | truncate(60, true) }}</a>{% if m.needs | length > 1 %} 외 {{ m.needs | length - 1 }}건{% endif %}</small>{% endif %}
+      {% if m.marks %}<small class="li-meta">{{ m.marks | join(" · ") }}</small>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if matches.hidden %}<p class="muted rel-more">외 {{ matches.hidden }}곳{% if matches.field %} · <a href="/needs?field_id={{ matches.field.id }}&amp;group=customer">같은 분야 니즈 보기</a>{% endif %}</p>{% endif %}
+  {% elif matches.field %}<p>아직 맞는 고객이 없어요. <a href="/needs/new">+ 고객 니즈 만들기</a></p>{% endif %}
+  {% set notes = [("이미 제안한 고객 " ~ matches.skipped ~ "곳은 뺐어요") if matches.skipped, ("등록된 고객과 이어지지 않은 니즈가 " ~ matches.unlinked ~ "건 있어요") if matches.unlinked] | select | list %}
+  <p class="muted rel-more">{% for n in notes %}{{ n }}. {% endfor %}제안·활동 기록·영업기회는 내가 볼 수 있는 것만 봐요.</p>
+</section>
+{% endif %}

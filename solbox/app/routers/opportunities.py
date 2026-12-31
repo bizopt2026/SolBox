@@ -22,6 +22,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app import next_step
 from app.models import BM, Customer, CustomerNeed, Opportunity, Project, Solution, User
+from app.proposals import display_title
 from app.records import pick
 from app.redraw import redraws
 from app.routers._common import (
@@ -29,6 +30,7 @@ from app.routers._common import (
     get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows,
 )
 from app.ai.gate import require_ai_on
+from app import lineage
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/opportunities")
@@ -155,6 +157,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
+        origin=lineage.origins(db, user, [opp])[opp.id] if opp.stage == lineage.WON else None, amount_note=lineage.amount_notes(db, user, [opp]).get(opp.id), origin_shown=lineage.SHOWN, origin_day=lineage.activity_day, proposal_title=display_title,
     )
 
 
@@ -285,7 +288,10 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     ai_job, ai_done = pipeline_tasks.find_jobs(db, stats["period"], team_raw)
     team_name = "전체" if team_key is None else (ps.NO_TEAM if team_key == ps.TEAM_NONE else next(t.name for t in team_list if t.id == team_key))
     now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 파이프라인 (6차 비평 F29)
-    return render(request, "opportunities/analysis.html", stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
+    won = ps.wins(db, user, stats["period"], team_key, now)  # 이긴 건의 솔루션 조합과 출발점 (2027-01-01). AI 해석에 주는 숫자(stats)에는 넣지 않는다
+    wins = {"combos": ps.combos(db, won), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
+            "names": {o.id: o.name for o in won}, "shown": ps.COMBOS_SHOWN, "amount": ps.won_amount, "day": lineage.activity_day}
+    return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
                   team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now,
                   team_raw=team_raw, ai_job=ai_job, ai_done=ai_done)
 
@@ -346,7 +352,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", need_id: str = "",
+    request: Request, customer_id: str = "", need_id: str = "", solution_id: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     cid = opps.parse_id(customer_id)
@@ -363,6 +369,8 @@ def new_form(
         form["need_ids"] = [nid]  # 고객 니즈에서 만들기: 그 니즈를 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
         # 이름 칸도 비워 두지 않는다: 니즈 첫 줄을 고쳐 쓰면 된다. 고객 이름은 화면마다 따로 붙으므로 넣지 않는다 (베타 점검 1·4차 2026-11-27)
         form["name"] = ui.first_line(need.content, 40)
+    if (picked := candidates.get_solution(db, opps.parse_id(solution_id))) is not None:
+        form["solution_ids"] = [picked.id]  # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다. 리서치 자료·없는 번호는 무시한다
     return _form_page(request, db, form)
 
 
