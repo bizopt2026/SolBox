@@ -352,6 +352,10 @@ GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 �
 GOAL_TARGETS: dict[int, dict[str, tuple[int, str | None]]] = {
     2027: {"discovery": (20, None), "proposal": (8, "06-30"), "won": (4_000_000_000, None), "joint": (4, None)},
 }
+# 목표 값을 다시 정하는 중인 지표 (해 -> 지표 코드들). 여기 있는 지표는 화면이 목표 값 대신 '재설정 중' 을 보이고 % 와 막대를 뺀다. 실적은 그대로 센다.
+# `GOAL_TARGETS` 의 값은 지우지 않는다: 새 값이 정해지면 그 값을 고치고 여기서 지표를 뺀다
+GOAL_PENDING: dict[int, tuple[str, ...]] = {2027: ("won",)}
+GOAL_PENDING_TEXT = "재설정 중"
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "멈춘 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
