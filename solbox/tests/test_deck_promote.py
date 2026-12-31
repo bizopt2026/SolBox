@@ -175,6 +175,25 @@ def test_summary_items_from_the_outline_come_first(tmp_path):
         slide_from_form("bullets", {**form, "variant_bullets": "icon_cards"})
 
 
+def test_customer_copy_keeps_summary_cards_in_place(tmp_path):
+    s = {**SUMMARY, "rows": [["옛 배관은 점검 목록에 없습니다", "customers/12/card.md 참고"], ["solutions/1/card.md"], ["손실을 석 달 안에 줄입니다"]]}
+    stats = {}
+    out = deck._scrub_customer(s, stats)
+    assert out["rows"] == [["옛 배관은 점검 목록에 없습니다"], [], ["손실을 석 달 안에 줄입니다"]] and stats["removed"] == 2
+    out = deck._scrub_customer({**s, "bullets": ["과제: customers/12/card.md", *SUMMARY["bullets"][1:]]})
+    assert out["bullets"] == SUMMARY["bullets"][1:] and out["rows"] == [[], ["손실을 석 달 안에 줄입니다"]]
+    # 빈 카드는 거른 뒤의 장에서만 채운다
+    cards = {"kind": "bullets", "variant": "icon_cards", "section": "제안", "title": "분기마다 봅니다", "bullets": ["점검: customers/12/card.md 에서 봅니다", "수리: 전담 기사가 옵니다", "기록: 구역별로 쌓입니다", "요금: 달마다 냅니다"]}
+    page = _page(_build(tmp_path, [s, cards])[0], "summary_flow")
+    text = _text(page)
+    assert "card.md" not in text and "수리: 전담 기사가 옵니다" in text and "옛 배관은 점검 목록에 없습니다" in text
+
+
+def test_recommended_column_name_is_filtered_with_the_header():
+    out = deck._scrub_customer({**PLANS, "columns": ["견줄 항목", "customers/12/card.md", "구축형"], "center": "customers/12/card.md"})
+    assert out["columns"][1] == "" and out["center"] == "" and deck.best_column(out) == 0
+
+
 # ---------------------------------------------------------------- 추천 열
 
 PLANS = {"kind": "table", "variant": "", "section": "제안", "title": "예산이 빠듯하면 대여형이 맞습니다", "key_message": "예산이 빠듯하면 대여형으로 시작합니다", "columns": ["견줄 항목", "대여형", "구축형"], "center": "대여형",

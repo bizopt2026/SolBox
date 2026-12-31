@@ -2551,6 +2551,11 @@ def _scrub_customer(slide: dict, stats: dict | None = None) -> dict:
         cleaned = ["" if has_internal_mark(c) else c for c in columns]
         removed += sum(1 for a, b in zip(columns, cleaned) if a != b)
         out["columns"] = cleaned
+    if out.get("kind") == "bullets" and _list(out, "rows"):  # 핵심 요약 카드의 항목: 글머리와 같은 순서라 줄은 두고 칸만 뺀다 (뺀 글머리의 줄은 함께 뺀다)
+        cards = [[c for c in (r if isinstance(r, (list, tuple)) else [r])] for r in _list(out, "rows")]
+        cleaned = [[c for c in r if not has_internal_mark(c)] for r in cards]
+        removed += sum(len(a) - len(b) for a, b in zip(cards, cleaned))
+        rows = out["rows"] = [r for i, r in enumerate(cleaned) if i not in bad_lines["bullets"]]
     rows = _list(out, "rows")
     dropped["rows"] = {i for i, r in enumerate(rows) if any(has_internal_mark(c) for c in (r if isinstance(r, (list, tuple)) else [r]))}
     out["rows"] = [r for r in rows if not any(has_internal_mark(c) for c in (r if isinstance(r, (list, tuple)) else [r]))]
