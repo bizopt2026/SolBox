@@ -292,6 +292,16 @@ def attachment_row(label: str, url: str, note: str) -> dict | None:
     return {"label": label, "url": url, "note": note} if (label or url or note) else None
 
 
+def rows_line(rows: list[dict]) -> str:
+    """요청 자료·첨부·검토 의견 줄들을 한 줄 글로 (충돌 알림에서 저장된 줄과 쓴 줄을 견주고 보일 때)."""
+    out = []
+    for r in rows:
+        words = [r.get("item"), "(받음)" if r.get("received") else "", r.get("clause"), r.get("summary"), ontology.CONTRACT_GRADES.get(r.get("grade")), r.get("ask"),
+                 r.get("label"), r.get("url"), r.get("note")]
+        out.append(" ".join(str(w) for w in words if w))
+    return ", ".join(out)
+
+
 # ---- 보기: 대기 일수·알림 날짜 ----
 
 def waiting_days(c: Contract, today: date | None = None) -> int | None:

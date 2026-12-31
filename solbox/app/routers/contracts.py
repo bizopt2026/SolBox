@@ -266,9 +266,17 @@ def delete(contract_id: int, user: User = Depends(require_user), db: Session = D
 
 # ---- 상세의 작은 폼 (계약 기록의 고침 표시를 쓴다) ----
 
-def _locked(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, values):
+def _locked(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, values: dict):
     if conflict := guards.check_rev(c, rev):
         return _detail_page(request, db, user, c, 409, {"which": which, "conflict": conflict, "values": values})
+    return None
+
+
+def _locked_rows(request: Request, db: Session, user: User, c: Contract, rev: Rev, which: str, label: str, ids: list[str], rows: list[dict | None], stored: list[dict]):
+    """줄 목록 폼의 충돌 검사: 쓴 줄을 번호와 함께 그대로 다시 그리고(저장하지 않은 내용이 사라지지 않게), 저장된 줄이 다르면 무엇이 저장돼 있는지 보인다."""
+    typed = [{**row, "id": rid} for rid, row in zip(ids, rows) if row is not None]
+    if conflict := guards.check_rev(c, rev, values={"rows": ct.rows_line(typed)}, stored={"rows": ct.rows_line(stored)}, labels={"rows": label}):
+        return _detail_page(request, db, user, c, 409, {"which": which, "conflict": conflict, "rows": typed})
     return None
 
 
@@ -301,7 +309,8 @@ async def save_reviews(contract_id: int, version_id: int, request: Request, user
     n = max(len(x) for x in cols)
     cols = [x + [""] * (n - len(x)) for x in cols]
     rows = [ct.review_row(cl, su, gr, ask) for cl, su, gr, ask in zip(*cols[1:])]
-    if page := _locked(request, db, user, c, rev, f"reviews-{version_id}", rows):
+    stored = next((v.get("reviews") or [] for v in c.versions or [] if v.get("id") == version_id), [])
+    if page := _locked_rows(request, db, user, c, rev, f"reviews-{version_id}", "검토 의견", cols[0], rows, stored):
         return page
     if not ct.save_reviews(c, version_id, cols[0], rows, user):
         return notices.redirect(f"/contracts/{c.id}#versions", "contract_version_gone")
@@ -324,9 +333,9 @@ def _rows_post(kind: str):
             pad = lambda xs: xs + [""] * (n - len(xs))  # noqa: E731
             rows = [ct.attachment_row(a, b, d) for a, b, d in zip(pad(labels), pad(urls), pad(notes_))]
         ids = ids + [""] * (len(rows) - len(ids))
-        if page := _locked(request, db, user, c, rev, kind, rows):
-            return page
         field = "requests" if kind == "rq" else "attachments"
+        if page := _locked_rows(request, db, user, c, rev, kind, ontology.prop("contract", field), ids, rows, list(getattr(c, field) or [])):
+            return page
         setattr(c, field, ct.match_rows(list(getattr(c, field) or []), ids, rows))
         db.commit()
         return notices.redirect(f"/contracts/{c.id}#{field}", "saved")
