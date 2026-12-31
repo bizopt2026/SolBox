@@ -264,6 +264,15 @@ def test_next_step_is_written_in_the_strip(db, world):
     due = re.search(r'<details class="ns-form" id="ns-due".*?</details>', html, re.S).group(0)
     f = _fields(due, f"{url}/next-step")
     assert f["next_step"] == ["현장 방문"] and f["which"] == ["due"]
+    assert f["next_step_due"] == ["2099-03-02"]  # 화면의 칸에 이름과 지금 날짜가 있다
+    assert me.post(f"{url}/next-step", data=f, follow_redirects=False).status_code == 303
+    db.refresh(o)
+    assert o.next_step_due == date(2099, 3, 2)  # 그대로 보내면 그대로다
+    f = _fields(re.search(r'<details class="ns-form" id="ns-due".*?</details>', me.get(f"{url}?do=due").text, re.S).group(0), f"{url}/next-step")
+    for blank in ({**f, "next_step_due": ""}, {k: v for k, v in f.items() if k != "next_step_due"}):  # 날짜가 비면 지우지 않고 다시 묻는다
+        r = me.post(f"{url}/next-step", data=blank)
+        db.refresh(o)
+        assert r.status_code == 400 and "새 날짜를 적어 주세요" in r.text and 'id="ns-due" open' in r.text and o.next_step_due == date(2099, 3, 2)
     me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-04-01"})
     db.refresh(o)
     assert (o.next_step, o.next_step_due) == ("현장 방문", date(2099, 4, 1))

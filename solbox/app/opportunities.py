@@ -443,13 +443,19 @@ NEXT_STEP_REQUIRED = FieldError("다음에 할 일을 적어 주세요.", "next_
 WIN_DATE_ONLY_REQUIRED = FieldError("품의 결재일을 적어 주세요.", "won_approved_on")
 
 
-def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게)."""
+NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due")
+
+
+def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
     if not values["next_step"] and may_clear:
         return {"next_step": "", "next_step_due": None}, None
     if not values["next_step"]:
         return values, NEXT_STEP_REQUIRED
+    if need_due and not (next_step_due or "").strip():
+        return values, NEW_DUE_REQUIRED
     values["next_step_due"], problem = _parse_date(next_step_due, "next_step_due")
     return values, problem
 

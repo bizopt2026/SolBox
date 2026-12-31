@@ -116,6 +116,8 @@ def test_detail_says_each_thing_once(db, world):
     db.commit()
     head = me.get(url).text.split('id="more"')[0]
     assert "수정 견적 보내기" in _strip(head) and "수정 견적 보내기" not in _text(head.split('class="sumband"')[-1].split("</dl>")[0])
+    o.next_step_due = date(2026, 1, 2)  # 날짜가 지났으면 띠에 폼이 둘이다: 칸의 id 가 겹치지 않는다
+    db.commit()
     ids = re.findall(r'\sid="([^"]+)"', me.get(url).text)
     assert sorted({i for i in ids if ids.count(i) > 1}) == []
 
@@ -138,8 +140,8 @@ def test_waiting_ai_suggestions_fold_into_one_line(db, world):
     assert '<details class="ai-band" id="ai-band">' in html and "<summary>AI 제안 1건 보기</summary>" in html
 
 
-@pytest.mark.parametrize("name", ["app.next_step", "app.lineage", "app.opportunity_sources"])
+@pytest.mark.parametrize("name", ["app.main", "app.next_step", "app.lineage", "app.opportunity_sources"])
 def test_each_module_opens_on_its_own(name):
-    """서로 쓰는 세 파일은 어느 것을 먼저 불러도 열린다 (앱이 켜지는 순서가 바뀌어도)."""
+    """새 파이썬에서 앱과, 서로 쓰는 세 파일을 하나씩 불러 본다. 부르는 순서가 물리면 앱이 켜지지 않는다."""
     r = subprocess.run([sys.executable, "-c", f"import {name}"], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-300:]

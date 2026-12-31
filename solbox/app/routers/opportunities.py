@@ -246,13 +246,13 @@ def list_opportunities(
     keep_mv = [(k, v) for k, v in request.query_params.multi_items() if k not in ("moved", "page", "notice", "nt", "undo_id", "prev")]
     moved_href = ("/opportunities?" + urlencode(keep_mv + ([] if moved_on else [("moved", "week")]))).rstrip("?")
     board = view == "board"
-    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
-    shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
-                          if c not in ("overdue", "no_next")] for o in (board_rows if board else pg.items)}
-    view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
-    common = dict(view_qs=view_qs, board=board)
     columns = opps.board_columns(board_rows, now, opps.week_moves(db, now)) if board else []
     nexts = next_step.for_opportunities(db, user, [o for col in columns for o in col["cards"]] if board else pg.items, now)  # 그리는 줄만 한 번에
+    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
+    shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
+                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else pg.items)}
+    view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
+    common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
     if board:
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
@@ -594,7 +594,7 @@ def save_next_step(
     `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     which = which if which in ("done", "due") else "next"
-    values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done")
+    values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done", need_due=which == "due")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
     return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
 
