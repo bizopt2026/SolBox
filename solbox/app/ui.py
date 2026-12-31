@@ -190,6 +190,7 @@ class SegTab(NamedTuple):
     href: str
     active: bool
     keep: bool = False  # 0건이어도 늘 보인다 (도움말이 안내하는 탭, 6차 F8)
+    badge: int = 0  # 그 탭에서 내가 확인할 수 (이름 옆 파란 숫자, 받은 메모의 "기록함")
 
 
 def seg_tabs(request, param: str, choices, counts: dict, current: str, total: int, all_label: str = "전체", with_all: bool = True) -> list[SegTab]:

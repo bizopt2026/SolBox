@@ -329,7 +329,7 @@ F8_URLS = {
     "/cowork/{code}/{target_id}/threads/web": "/cowork/initiative/1/threads/web", "/cowork/threads/{thread_id}/web": "/cowork/threads/1/web",
     "/cowork/threads/{thread_id}/messages/{message_id}/suggestions/{sid}/search": "/cowork/threads/1/messages/1/suggestions/1/search",
     "/opportunities/{opportunity_id}/ai/review": "/opportunities/1/ai/review",
-    "/solutions/{solution_id}/draft": "/solutions/1/draft", "/activities/draft": "/activities/draft", "/activities/draft/memo/{memo_id}": "/activities/draft/memo/1",
+    "/solutions/{solution_id}/draft": "/solutions/1/draft", "/activities/draft": "/activities/draft",
     "/activities/draft/{job_id}/retry": "/activities/draft/1/retry", "/admin/system/ai-check": "/admin/system/ai-check", "/admin/research/keywords": "/admin/research/keywords",
     "/jobs/{job_id}/retry": "/jobs/1/retry", "/proposals/{proposal_id}/directions": "/proposals/1/directions",
     "/proposals/{proposal_id}/chat": "/proposals/1/chat", "/proposals/{proposal_id}/chat/retry": "/proposals/1/chat/retry",

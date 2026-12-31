@@ -19,7 +19,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
 from app import needs as needs_lib, solution_fields as sfields
 from app import follow_ups as fu_lib
-from app import candidates, labels, ontology, origin, relations, ui, visibility
+from app import candidates, labels, minutes, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft
 from app import guards, notices
@@ -157,10 +157,23 @@ def form_values(a: Activity) -> dict:
     return values
 
 
+def pending_values(db: Session, a: Activity) -> dict:
+    """"확인 전" 회의록을 기록한 사람이 고칠 때: 저장된 값에 AI 가 찾은 할 일·니즈·새 이름을 더해 채운다 (저장하면 확인한 것으로 본다)."""
+    values, d = form_values(a), minutes.draft_of(a)
+    values["follow_ups"] += [{**f.model_dump(), "id": None, "done": False} for f in d.follow_ups if f.task.strip()]
+    values["demand_signals"] += [{"customer": s.customer, "content": s.content, "field_id": sfields.suggest_id(db, s.field), "id": None}
+                                 for s in d.demand_signals if s.content.strip()]
+    for n in minutes.new_names(a):
+        values["new_candidates"][n["rel"]].append(n["name"])
+    return values
+
+
 def _form_page(request: Request, db: Session, values: dict, activity: Activity | None = None, error: str | None = None, conflict=None):
+    apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db, values["selected"]), error=error, conflict=conflict, need_fields=sfields.active_fields(db),
+        activity=activity, f=values, choices=_choices(db, values["selected"]), error=error, conflict=conflict,
+        transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, need_fields=sfields.active_fields(db),
     )
 
 
@@ -239,10 +252,13 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     if activity is not None and rev is not None and (conflict := guards.check_rev(activity, rev, values={k: submitted[k] for k in ("kind", "date", "title", "raw_text", "summary_md")})):
         # 그 사이 다른 곳에서 바뀌었거나 같은 번호의 다른 기록이다: 후속 조치·니즈 줄까지 쓴 내용 그대로 보여 주고 저장하지 않는다
         return _form_page(request, db, submitted, activity, conflict=conflict)
-    try:
-        text = read_memo(raw_text, memo_file, RAW_REQUIRED)
-    except HTTPException as e:
-        return _form_page(request, db, submitted, activity, e.detail)
+    if activity is not None and minutes.has_transcript(db, activity):  # 원문을 따로 둔 기록: 누가 고쳐도 원문은 그대로이고 원문 칸 없이 저장한다
+        text = activity.raw_text
+    else:
+        try:
+            text = read_memo(raw_text, memo_file, RAW_REQUIRED)
+        except HTTPException as e:
+            return _form_page(request, db, submitted, activity, e.detail)
     old = linked(activity) if activity is not None else []
     is_new = activity is None
     if activity is None:
@@ -261,6 +277,8 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     elif is_new:  # 칸이 없는 새 폼: 글에 이름이 나온 담당자를 잇는다
         auto_link_contacts(db, activity)
     spread_contacts(activity)
+    if minutes.can_review(user, activity) or (activity.review_state == ontology.REVIEW_KEPT and activity.summary_md):  # 본인이 고쳐 저장하면 읽고 확인한 것, "원문만" 기록에 정리본을 쓰면 회의록이 된 것
+        minutes.mark_reviewed(activity)
     db.commit()
     if is_new:
         _link_memo(db, user, memo_id, activity)
@@ -321,6 +339,8 @@ def new_form(request: Request, user: User = Depends(require_user), db: Session =
     from app import thingz
 
     memo = thingz.own_memo(db, user, request.query_params.get("memo"))
+    if memo is not None and (memo.activity_id is not None or memo.record_job_id is not None):  # 이미 기록한 메모는 그 기록으로, 정리 중이면 받은 메모로
+        return RedirectResponse(f"/activities/{memo.activity_id}" if memo.activity_id is not None else "/memos", status_code=303)
     if memo is not None:
         return _memo_page(request, db, selected, raw_text=thingz.memo_text(memo), memo=memo)
     return _memo_page(request, db, selected, raw_text=request.query_params.get("text", "")[:PREFILL_TEXT_LIMIT])
@@ -346,7 +366,7 @@ def _memo_page(request: Request, db: Session, selected: dict, *, status_code: in
         recent = [] if customer_fixed else _recent_customers(db)
     kw = {"flash": flash} if flash is not None else {}
     return render(request, "activities/new.html", status_code=status_code, error=error, raw_text=raw_text, chips=chips, manual_url=manual, memo=memo,
-                  customer_options=customer_options, recent_customers=recent, customer_fixed=customer_fixed, **kw)
+                  long_memo=memo is not None and minutes.needs_ai(memo), customer_options=customer_options, recent_customers=recent, customer_fixed=customer_fixed, **kw)
 
 
 MEMO_RECENT_CUSTOMERS = 4  # 메모 화면 위 "최근 고객" 칩 수 (5차 F9: 휴대폰에서 고객 칸이 저장 막대 뒤로 숨었다)
@@ -488,48 +508,19 @@ def start_draft(
         return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id))
     prefill = prefill_from(db, pre)
     memo = _own_memo(db, user, memo_id)
+    if memo is not None and (memo.activity_id is not None or memo.record_job_id is not None):  # 이미 기록했거나 정리 중인 메모를 옛 화면에서 다시 보냈다: AI 에 보내지 않는다 ("원문만" 보관한 글이 나가지 않게)
+        return once.done(RedirectResponse(f"/activities/{memo.activity_id}" if memo.activity_id is not None else "/memos", status_code=303))
     job = enqueue(db, DRAFT_KIND, {"raw_text": text, **({"prefill": prefill} if prefill else {}), **({"memo_id": memo.id} if memo else {}), **_transcript_input(memo)}, user.id)
     return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
 
 
 def _transcript_input(memo) -> dict:
-    """회의 녹음 메모(제목 `[회의]`)에서 시작한 AI 정리에 싣는 것: 받아쓰기 규칙 표시와 녹음한 날 (`ai.tasks._structure_activity`)."""
-    from app import thingz
+    """받은 메모(짧은 메모가 아니면 모두 전사록, 2026-12-31)에서 시작한 AI 정리에 싣는 것: 받아쓰기 규칙 표시와 회의 날 (`ai.tasks._structure_activity`)."""
+    from app import memo_batch, minutes
 
-    if memo is None or not thingz.is_meeting(memo):
+    if memo is None or not minutes.needs_ai(memo):
         return {}
-    day = thingz.meeting_day(memo)
-    return {"transcript": True, **({"day": day.isoformat()} if day else {})}
-
-
-def _meeting_ai_off(request: Request, exc) -> Response | None:
-    """AI 꺼짐: 회의 메모의 전사본을 채운 메모 화면을 보여 준다 (알림 `ai_off`). 원문만 저장하거나 나중에 다시 정리할 수 있다."""
-    from app import thingz
-
-    with request.app.state.session_factory() as db:
-        user = db.get(User, request.session.get("user_id")) if request.session.get("user_id") else None
-        memo = thingz.own_memo(db, user, request.path_params.get("memo_id")) if user is not None else None
-        if memo is None or memo.removed or memo.activity_id is not None:
-            return None  # 보통의 돌려보내기
-        return _memo_page(request, db, prefill_from(db, {}), status_code=409, raw_text=thingz.memo_text(memo), flash=notices.inline("ai_off", "/activities/new"), memo=memo)
-
-
-@router.post("/draft/memo/{memo_id}", dependencies=[Depends(require_ai_on)])
-@keeps_text(_meeting_ai_off)
-def start_meeting_draft(memo_id: str, user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once)):
-    """메모함의 "회의 정리" (2026-12-09): 회의 녹음 메모(제목 `[회의]`)의 전사본을 메모 화면을 거치지 않고 바로 AI 정리에 건다.
-    받아쓰기 규칙과 녹음한 날을 작업에 실어 보낸다 (`ai.tasks._structure_activity`). 정리안은 사람이 확인하고 저장한다."""
-    from app import thingz
-
-    memo = thingz.own_memo(db, user, memo_id)
-    if memo is None or memo.removed:
-        raise HTTPException(status_code=404, detail="메모를 찾을 수 없어요.")
-    if memo.activity_id is not None:  # 이미 남긴 메모: 그 기록으로
-        return once.done(RedirectResponse(f"/activities/{memo.activity_id}", status_code=303))
-    if not thingz.is_meeting(memo):  # 회의 녹음이 아니면 보통의 길 (메모 화면)
-        return once.done(RedirectResponse(f"/activities/new?memo={memo.id}", status_code=303))
-    job = enqueue(db, DRAFT_KIND, {"raw_text": thingz.memo_text(memo), "memo_id": memo.id, **_transcript_input(memo)}, user.id)
-    return once.done(RedirectResponse(f"/activities/draft/{job.id}", status_code=303))
+    return {"transcript": True, "day": memo_batch.guess_day(memo).isoformat()}
 
 
 @router.get("/draft/{job_id}")
@@ -619,7 +610,9 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
             attach.setdefault(o.customer_id, o)
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
-    return render(request, "activities/detail.html", activity=a, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
+    apart = minutes.has_transcript(db, a)
+    return render(request, "activities/detail.html", activity=a, review=minutes.review_view(db, user, a), transcript_apart=apart,
+                  transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
@@ -627,7 +620,38 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
 @router.get("/{activity_id}/edit")
 def edit_form(activity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     a = get_or_404(db, Activity, activity_id)
-    return _form_page(request, db, form_values(a), a)
+    return _form_page(request, db, pending_values(db, a) if minutes.can_review(user, a) else form_values(a), a)
+
+
+@router.get("/{activity_id}/review")
+def review_part(activity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """기록함 줄을 펼칠 때 부르는 "확인하기" 조각 (활동 기록 상세 맨 위와 같은 조각)."""
+    a = get_or_404(db, Activity, activity_id)
+    return render(request, "activities/_review.html", activity=a, review=minutes.review_view(db, user, a), in_list=True)
+
+
+@router.post("/{activity_id}/review")
+async def confirm_review(
+    activity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
+):
+    """"확인함": 기록한 본인만. 고른 할 일·니즈·새 이름을 저장하고 "확인 전"을 뗀다. 두 번 눌러도 한 번만 저장한다."""
+    a = get_or_404(db, Activity, activity_id)
+    form = await request.form()
+    back = "/memos?box=recorded" if form.get("back") == "memos" else f"/activities/{a.id}"
+    if a.created_by_id != user.id:
+        raise HTTPException(status_code=403, detail="회의록은 기록한 사람만 확인할 수 있어요.")
+    if a.review_state != ontology.REVIEW_PENDING:
+        return notices.redirect(back, "review_already")
+    if guards.check_rev(a, rev) is not None:
+        return notices.redirect(f"/activities/{a.id}", "review_changed")
+    old = linked(a)
+    done = minutes.confirm(db, user, a, form)
+    if done is None:
+        return notices.redirect(back, "review_already")
+    sync_all(mirror, a, old)
+    review_linked(db, a, user, request)
+    return notices.redirect(back, f"review_done.{done[0]}.{done[1]}")
 
 
 @router.post("/{activity_id}")

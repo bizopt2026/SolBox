@@ -116,7 +116,7 @@
       {% for r in recent %}
       <a href="/activities/{{ r.a.id }}">
         <time datetime="{{ r.a.date.isoformat() if r.a.date }}">{{ kdate(r.a.date) if r.a.date else "일자 없음" }}</time>
-        <span><b>{{ r.a.title or "(제목 없음)" }}</b>{% if r.needs or r.follow_ups %}<small>{% if r.needs %}{{ ont.TERMS["customer_need"] }} {{ r.needs }}건{% endif %}{% if r.needs and r.follow_ups %} · {% endif %}{% if r.follow_ups %}후속 조치 {{ r.follow_ups }}건{% endif %}</small>{% endif %}</span>
+        <span><b>{{ r.a.title or "(제목 없음)" }}</b>{% if r.a.review_state == "pending" %} {{ pill("activity_review", "pending") }}{% endif %}{% if r.needs or r.follow_ups %}<small>{% if r.needs %}{{ ont.TERMS["customer_need"] }} {{ r.needs }}건{% endif %}{% if r.needs and r.follow_ups %} · {% endif %}{% if r.follow_ups %}후속 조치 {{ r.follow_ups }}건{% endif %}</small>{% endif %}</span>
         {{ pill("activity_kind", r.a.kind) }}
       </a>
       {% endfor %}

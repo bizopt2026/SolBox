@@ -1,0 +1,5 @@
+{# 정리 중인 줄만 2초마다 다시 읽는다 (GET /memos/busy): 바뀐 줄만 바꿔 끼우고 남은 것이 있으면 다시 묻는다. 입력하던 칸과 체크는 건드리지 않는다 #}
+{% from "memos/_rows.html" import memo_row, busy_text with context %}
+{% set aig = ai_gate() %}
+<div id="memo-poll" role="status" class="sr-only"{% if busy and not (aig and aig.blocked) %} hx-get="/memos/busy?at={% for r in busy %}{{ r.mark }}{{ "," if not loop.last }}{% endfor %}" hx-trigger="load delay:2s" hx-swap="outerHTML"{% endif %}>{% if saved %}회의록 {{ saved }}건을 저장했어요.{% endif %}</div>
+{% for r in changed or [] %}{% if r.state == "busy" %}<small class="memo-state" id="memo-state-{{ r.memo.id }}" hx-swap-oob="true">{{ busy_text(r, aig) }}</small>{% else %}{{ memo_row(r, aig, oob=true) }}{% endif %}{% endfor %}

@@ -84,6 +84,12 @@ def _uploaded_files(db: Session) -> list:
             if isinstance(f, SolutionFile) or f.strategy_id is not None or f.initiative_id is not None]
 
 
+def _for_ai(a: Activity) -> bool:
+    from app import minutes  # 순환을 피해 늦게
+
+    return minutes.for_ai(a)
+
+
 class KnowledgeMirror:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -150,6 +156,8 @@ class KnowledgeMirror:
         if isinstance(obj, Activity):
             for old in (self.root / mirror_folder("activity")).glob(f"*/{obj.id}.md"):
                 old.unlink(missing_ok=True)
+            if not _for_ai(obj):  # 확인 전 회의록·"원문만" 기록은 AI 가 읽는 사본에 두지 않는다 (2026-12-31, app/minutes.py)
+                return
         self._write(self.path_for(obj), self.render_text(obj))
 
     def render_text(self, obj) -> str:
@@ -346,13 +354,17 @@ class KnowledgeMirror:
                 return []
             out = ["", f"## {CONNECTIONS_HEADING}", ""]
             for g in groups:
+                items = [i for i in g.items if not isinstance(i.obj, Activity) or _for_ai(i.obj)]
+                if not items:
+                    continue
                 more = f" 외 {g.hidden}건" if g.hidden else ""
                 title = f"{g.label} (건너서)" if g.derived else g.label
-                out.append(f"- {title}: " + ", ".join(self._item_ref(i) for i in g.items) + more)
-            return out
+                out.append(f"- {title}: " + ", ".join(self._item_ref(i) for i in items) + more)
+            return out if len(out) > 3 else []
 
     # ----- 항목별 본문 -----
     def _activity_log(self, activities: list[Activity]) -> list[str]:
+        activities = [a for a in activities if _for_ai(a)]
         if not activities:
             return []
         # 최신순, 날짜 없는 활동은 맨 뒤
