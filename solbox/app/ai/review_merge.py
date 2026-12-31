@@ -11,7 +11,7 @@ from app import checks
 if TYPE_CHECKING:
     from app.ai.proposal_tasks import Outline, ReviewedOutline, ReviewedSlide
 
-log = logging.getLogger("solbox.ai")
+log = logging.getLogger(__name__)
 REFS = {"keep", "draft", "no"}
 BODY = {"bullets", "left", "right", "columns", "rows", "steps", "kpis", "categories", "series", "nodes", "cover_facts"}  # 장의 내용이 되는 칸
 NEEDS = {"two_column": ("left", "right"), "table": ("rows",), "steps": ("steps",), "kpi": ("kpis",), "chart": ("series",), "diagram": ("nodes", "left", "right"), "cover": (), "closing": ()}  # 하나는 있어야 하는 칸 (그 밖의 장은 글머리)

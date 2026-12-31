@@ -1806,12 +1806,36 @@ def _mixed_price_left(note: str, texts: str, numbers: set[str]) -> bool:
     return value in numbers
 
 
+LOST_MARK = "확인하지 않은 자료의 표시를 옮길 장을 정할 수 없어요"
+
+
+def _follow_marks(draft: dict, reviewed: dict, slides: list[dict]) -> bool:
+    """초안에서 미확인 자료의 장에만 있던 숫자를 검토가 다른 장에 썼으면 그 장에도 같은 확인할 점을 붙인다 (`slides` 를 고친다).
+    표시가 있는 장에 그 숫자가 남아 있어 고객용에서 어차피 걸러지는 장은 그대로 둔다. 표시를 붙일 수 없는 자리(제목, 섹션 글)에 남으면 False."""
+    from app import materials  # 순환 참조를 피해 늦게 불러온다
+
+    old = draft.get("slides") or []
+    marked = [(_numbers(_visible_texts(old[i])), [c for c in old[i].get("needs_check") or [] if checks.is_material_unverified(c)]) for i in materials.withheld(draft)]
+    guarded = materials._held_numbers(draft)
+
+    def loose() -> set[str]:
+        return guarded - materials._held_numbers({"slides": slides})
+
+    for s in sorted(slides, key=lambda x: not x.get("sources")):  # 출처가 있는 장부터: 그 장이 막히면 숫자가 다시 걸러진다
+        if any(checks.is_material_unverified(c) for c in s.get("needs_check") or []):
+            continue
+        if used := _numbers(_visible_texts(s)) & loose():
+            s["needs_check"] = _unique([*(s.get("needs_check") or []), *(c for numbers, notes in marked if numbers & used for c in notes)])
+    return not _numbers([str(reviewed.get("title") or ""), *_section_texts(reviewed), *(str(s.get("section") or "") for s in slides)]) & loose()
+
+
 def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     """AI 검토가 고친 구성안을 받아들일지 정한다. 받으면 (구성안, ""), 버리면 (None, 이유).
 
     검토자는 자료 파일을 읽지 않으므로 새 사실을 더할 수 없다: 초안에 없는 숫자가 고객에게 보이는 글에 있으면 통째로 버린다.
     출처는 초안에 있던 경로만 남긴다. 초안의 확인 항목 중 검토본에서 빠진 것은 같은 제목의 장(없으면 같은 자리의 본문 장)에 되돌려 붙인다:
-    확인 항목은 근거 문제를 알리는 장치라 검토가 지울 수 없다. 확인한 표시(`checked`)는 새 구성안이라 비어 있다."""
+    확인 항목은 근거 문제를 알리는 장치라 검토가 지울 수 없다. 확인한 표시(`checked`)는 새 구성안이라 비어 있다.
+    확인하지 않은 리서치 자료의 표시는 고객용에서 그 장과 숫자를 막으므로 자리로 짐작하지 않는다: 그 장의 숫자를 쓴 장에 옮기고(`_follow_marks`), 없으면 같은 제목의 장에, 그것도 없으면 검토를 버린다."""
     slides = [dict(s) for s in reviewed.get("slides") or []]
     if not slides:
         return None, "검토본에 슬라이드가 없어요"
@@ -1824,6 +1848,8 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
     draft_sources = {src for s in draft_slides for src in s.get("sources") or []}
     for s in slides:
         s["sources"] = [src for src in s.get("sources") or [] if src in draft_sources]
+    if not _follow_marks(draft, reviewed, slides):
+        return None, LOST_MARK
     present = {c for s in slides for c in s.get("needs_check") or []}
     seen = _numbers([t for s in slides for t in _visible_texts(s)])
     texts = "\n".join(t for s in slides for t in _visible_texts(s))
@@ -1835,6 +1861,8 @@ def accept_review(draft: dict, reviewed: dict) -> tuple[dict | None, str]:
         if not missing:
             continue
         target = by_title.get(s.get("title"))
+        if target is None and any(checks.is_material_unverified(c) for c in missing):
+            return None, LOST_MARK
         if target is None:
             target = min(body, key=lambda i: abs(i - pos))
         slides[target]["needs_check"] = _unique(list(slides[target].get("needs_check") or []) + missing)
