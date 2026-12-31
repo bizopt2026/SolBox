@@ -564,7 +564,7 @@ def create_app(settings: Settings) -> FastAPI:
             logger.setLevel(previous_level)
             loop.set_exception_handler(previous_loop_handler)
 
-    app = FastAPI(title="솔박스", lifespan=lifespan)
+    app = FastAPI(title="솔박스", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)  # 주소 목록 화면은 열지 않는다 (2027-01-01). 시험은 `app.openapi()` 를 바로 부른다
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)

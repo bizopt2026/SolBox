@@ -4,7 +4,7 @@
 <section class="card stack" id="combos" aria-labelledby="h-combos">
   <h2 id="h-combos">함께 수주된 솔루션 조합</h2>
   {% set c = wins.combos %}
-  <p class="muted help">수주한 영업기회에서 함께 검토한 솔루션 기준이고, 제안에서 고른 솔루션도 넣었어요. 실제로 납품한 솔루션과 다를 수 있고, 금액은 그 영업기회 전체 금액이에요.</p>
+  <p class="muted help">제안에서 고른 방향의 솔루션으로 세고, 고른 방향이 없으면 함께 검토한 솔루션 기준이에요. 실제로 납품한 솔루션과 다를 수 있고, 금액은 그 영업기회 전체 금액이에요.</p>
   {% if c.rows %}
   <ol class="sub-list">
     {% for r in c.rows[:wins.shown] %}

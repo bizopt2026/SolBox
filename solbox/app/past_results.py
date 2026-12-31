@@ -5,6 +5,7 @@
 - **그 제안을 보는 사람이 모두 볼 수 있는 영업기회만** 본다: 팀이 정해지지 않은 것과 그 제안의 팀 것 (`scope`). 시킨 사람이 관리자여도 넓어지지 않는다.
 - **다시 제안하는 그 실패 건**도 본다: 이 제안이 이어진 영업기회가 실패였으면 (지금 실패이거나, 실패했다가 다시 연 것이면) 그 사유가 가장 먼저 풀 점이다.
   이 제안으로 수주한 결과는 스스로를 가리키므로 넣지 않는다.
+- **실제로 낸 솔루션에만** 사유를 붙인다 (`sent_solutions.of`): 고른 방향이 있던 제안이 있으면 그 방향의 솔루션, 없으면 검토 솔루션. 버린 방향의 솔루션은 이기거나 진 적이 없다.
 - 제안 방향과 대화의 지시문에만 넣고, 고객에게 가는 구성안에는 넣지 않는다. 대화나 방향을 거쳐 온 말은 `mentions` 로 고객용 파일에서 빼고, 애매한 말은 `maybe` 로 확인할 점에 적는다.
 """
 from __future__ import annotations
@@ -15,8 +16,8 @@ from collections import Counter
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import ontology, pipeline_stats, visibility
-from app.models import LinkChange, Opportunity, Proposal, opportunity_solutions
+from app import ontology, pipeline_stats, sent_solutions, visibility
+from app.models import LinkChange, Opportunity, Proposal, opportunity_solutions, proposal_solutions
 
 MAX_SOLUTIONS = 12  # 지시문에 적는 솔루션 수 (후보가 많아도 길이가 정해지게)
 SKIP = ("other",)  # 기타: 배울 것이 없는 사유
@@ -50,10 +51,10 @@ _UNSURE = [re.compile(x) for x in (
 _SENTENCE = re.compile(r"(?<=[.!?。])\s+|[\n;]+")
 
 
-def scope(p: Proposal):
-    """이 제안을 보는 사람이면 누구나 볼 수 있는 영업기회의 조건."""
-    shared = visibility.belongs(Opportunity, None)
-    return shared if p.team_id is None else or_(shared, visibility.belongs(Opportunity, p.team_id))
+def scope(p: Proposal, model=Opportunity):
+    """이 제안을 보는 사람이면 누구나 볼 수 있는 영업기회(`model` 을 주면 그 기록)의 조건."""
+    shared = visibility.belongs(model, None)
+    return shared if p.team_id is None else or_(shared, visibility.belongs(model, p.team_id))
 
 
 def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[str]]]:
@@ -61,15 +62,22 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
     ids = list(dict.fromkeys(solution_ids))
     if not ids:
         return {}
-    query = (
-        select(opportunity_solutions.c.solution_id, Opportunity.stage, Opportunity.close_reason)
-        .join(Opportunity, Opportunity.id == opportunity_solutions.c.opportunity_id)
-        .where(opportunity_solutions.c.solution_id.in_(ids), Opportunity.stage.in_(STAGES), scope(p))
-    )
+    link, part = opportunity_solutions.c, proposal_solutions.c
+    seen = scope(p, Proposal)
+    reviewed = select(link.opportunity_id).where(link.solution_id.in_(ids))
+    proposed = select(Proposal.opportunity_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(part.solution_id.in_(ids), Proposal.opportunity_id.is_not(None), seen)
+    query = select(Opportunity.id, Opportunity.stage, Opportunity.close_reason).where(
+        Opportunity.stage.in_(STAGES), scope(p), or_(Opportunity.id.in_(reviewed), Opportunity.id.in_(proposed)))
     if p.opportunity_id is not None:
         query = query.where(or_(Opportunity.id != p.opportunity_id, Opportunity.stage == LOST))
+    closed = db.execute(query).all()
+    sent = sent_solutions.of(db, {o.id: o.stage for o in closed}, seen)
+    talked: dict[int, set[int]] = {}
+    for oid, sid in db.execute(select(link.opportunity_id, link.solution_id).where(link.opportunity_id.in_([o.id for o in closed if o.id not in sent]), link.solution_id.in_(ids))):
+        talked.setdefault(oid, set()).add(sid)
     counts: dict[tuple[int, str], Counter] = {}
-    for sid, stage, code in [*db.execute(query), *_reopened(db, p, ids)]:
+    found = [(sid, o.stage, o.close_reason) for o in closed for sid in sent.get(o.id, talked.get(o.id, ())) if sid in ids]
+    for sid, stage, code in [*found, *_reopened(db, p, ids)]:
         if code in ontology.close_reasons(stage) and code not in SKIP:
             counts.setdefault((sid, stage), Counter())[code] += 1
     out: dict[int, dict[str, list[str]]] = {}
@@ -86,13 +94,16 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
 
 def _reopened(db: Session, p: Proposal, ids: list[int]) -> list[tuple[int, str, str]]:
     """이 제안의 영업기회가 실패했다가 다시 열렸으면 (솔루션, 실패, 마지막 실패 사유). 단계를 되돌리면 사유 칸이 비워지므로 이력에서 읽는다.
-    실패한 뒤에 이은 솔루션은 뺀다 (그 솔루션이 실패한 것이 아니다)."""
+    실패할 때 고른 방향이 있었으면 그 방향의 솔루션만, 없었으면 검토 솔루션에서 실패한 뒤에 이은 것을 뺀다 (그 솔루션이 실패한 것이 아니다)."""
     if p.opportunity_id is None:
         return []
     opp = db.scalar(select(Opportunity).where(Opportunity.id == p.opportunity_id, Opportunity.stage.not_in(STAGES), scope(p)))
     lost = [c for c in pipeline_stats.closes(opp) if c.stage == LOST] if opp is not None else []
     if not lost or not (code := next((c for c, name in ontology.close_reasons(LOST).items() if name == lost[-1].reason), "")):
         return []
+    sent = sent_solutions.of(db, {opp.id: LOST}, scope(p, Proposal), {opp.id: lost[-1].at})
+    if opp.id in sent:
+        return [(sid, LOST, code) for sid in ids if sid in sent[opp.id]]
     later = set(db.scalars(select(LinkChange.b_id).where(LinkChange.relation == "R28", LinkChange.a_id == opp.id, LinkChange.action == "added", LinkChange.changed_at > lost[-1].at)))
     linked = set(db.scalars(select(opportunity_solutions.c.solution_id).where(opportunity_solutions.c.opportunity_id == opp.id)))
     return [(sid, LOST, code) for sid in ids if sid in linked - later]
