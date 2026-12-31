@@ -93,7 +93,7 @@ flowchart LR
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/proposals.py` | 제안 건 |
-| `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(지금은 제안)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
+| `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
@@ -159,6 +159,7 @@ flowchart LR
 | `models/` | 받아쓰기 모델 (백업하지 않음) |
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
 | `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 수주 품의 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
+| `opportunities.source_type`·`source_id` (2027-01-01) | 영업기회가 나온 입찰 공고나 본부 영업기회 (유형 코드와 번호, 제약 없음). 비어도 되는 칸이고 시작 때 `migrate` 가 더해요. 85번 코드로도 열려요 |
 | `solutions.candidate_since` (2026-12-31) | 비면 솔루션, 날짜가 있으면 리서치 자료(그때부터). 표를 나누지 않아 번호·연결·자료·대화가 그대로예요. 시작 때 `migrate.add_missing_columns` 가 더하고 값은 건드리지 않아요. 한꺼번에 옮긴 기록(번호들·시각·복사본 위치)은 `app_settings` 의 `candidates_moved` |
 | `material_uses` (2026-12-31) | 리서치 자료 하나와 쓰는 기록 하나가 한 줄 (`target_type`·`target_id`, 제약 없는 번호). `attached_at` 사람이 붙임, `cited_at`·`cited_places` AI 가 인용한 때와 자리, `excluded_at` 사람이 뺌, `note` 붙인 이유. 자료를 지우면 함께, 대상을 지우면 `materials` 의 flush 처리기가 지워요. 옛 버전은 읽지 않아요. |
 | `solutions.candidate_shelved_at`·`candidate_memo` (2026-12-31) | 리서치 자료를 보관한 때(비면 쓰는 자료)와 사람이 덧붙인 메모. 시작 때 `migrate.add_missing_columns` 가 더해요 |
@@ -187,6 +188,7 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2027-01-01 | 솔루션·제안·영업기회 상세가 `next_step.py` 를 씀. 3번 `opportunity_sources.py`, 주소 `/opportunities/new?proposal_id=`, `POST /opportunities/{번호}/next-step`·`/win-date`. `proposals/_primary.html` 없앰(띠가 대신함). DB 변경 없음 | 상세 화면 띠 PR |
+| 2027-01-01 | 3번 `opportunity_sources.py` 에 입찰 공고·본부 영업기회, 주소 `/opportunities/new?bid_notice_id=`·`?dept_opportunity_id=`, 5번 칸 `opportunities.source_type`·`source_id` | 공고·본부 건에서 영업기회 만들기 PR |
 | 2027-01-01 | 3번 `next_step.py`(다음 할 일·사업 흐름 규칙), 틀 `_next_step.html`·`_flow.html`. 아직 부르는 화면 없음. DB 변경 없음 | 다음 할 일 공통 부품 PR |
 | 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`·`returned_at`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |

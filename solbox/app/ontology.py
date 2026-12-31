@@ -909,7 +909,8 @@ _TYPE_LIST = [
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
-               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳"},
+               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
     ObjectType(

@@ -7,6 +7,8 @@
 {{ form_error(error) }}
 {% if not opp and not customer %}
 <form method="get" action="/opportunities/new" class="form-page">
+  {% if source %}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
+  <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>에서 만들어요. 고객을 고르면 나머지 칸을 채워 드려요.</p>{% endif %}
   <section class="card">
     <p class="form-steps" aria-label="2단계 중 1단계"><b>1</b> 고객 고르기 <span aria-hidden="true">→</span> <span class="muted">2 내용 쓰기</span></p>{# 두 쪽인 것을 알린다 (7차 비평 F16) #}
     <p class="form-lead">먼저 고객을 골라 주세요. 그 고객의 {{ josa(ont.label("customer_need"), "을/를") }} 묶을 수 있어요.</p>

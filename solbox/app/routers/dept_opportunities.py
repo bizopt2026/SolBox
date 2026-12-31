@@ -22,6 +22,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.intake import clean_name, write_upload
 from app.main import render
+from app.opportunity_sources import made_from
 from app.models import AIJob, Customer, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
@@ -318,7 +319,7 @@ def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, 
         request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
         job=job, ai_running=running, position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/{d.id}#ai",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),  # 진행 조각(/jobs/…/status)은 요청한 사람·관리자만 볼 수 있다
-        suggestions=dept_opps.shown_suggestions(db, d),
+        suggestions=dept_opps.shown_suggestions(db, d), our_opps=made_from(db, user, "dept_opportunity", d.id),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
         link_history=link_history.rows_for(db, d), text_history=history.text_rows(db, d),  # 연결 이력·글 이력 (main 2026-12-02)
