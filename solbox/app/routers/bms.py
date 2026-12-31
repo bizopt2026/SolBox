@@ -221,13 +221,15 @@ def apply_idea(
 
 
 @router.post("/{bm_id}/stage")
-def change_stage(bm_id: int, request: Request, stage: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+def change_stage(bm_id: int, request: Request, stage: str = Form(""), seen: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
                  mirror: KnowledgeMirror = Depends(get_mirror)):
     bm = get_or_404(db, BM, bm_id)
     if not bm_plan.is_new(bm):
         raise HTTPException(status_code=400, detail=bm_plan.NOT_NEW)
     if stage not in ontology.BM_DEV_STAGES:
         raise HTTPException(status_code=400, detail=BAD_DEV_STAGE)
+    if guards.stage_moved(db, bm, "dev_stage", seen, stage):
+        return notices.redirect(f"/bms/{bm_id}", "stage_moved")
     if bm.dev_stage != stage:
         bm.dev_stage = stage
         db.commit()

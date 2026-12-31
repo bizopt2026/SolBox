@@ -321,12 +321,13 @@ def save_plan(
     reports.start_planning(r)
     db.commit()
     if act == "confirm":
-        return _confirm(request, db, r, user)
+        return _confirm(request, db, r, user, unlinked)
     return _back(r, "plan", "report_planned_unlinked" if unlinked else "report_planned")
 
 
-def _confirm(request: Request, db: Session, r: Report, user: User):
-    """확정하고 확정·파일 단계로 ("계획 확정", "한눈에", 다음 계획의 "저장하고 확정"이 함께 쓴다). 이미 확정이면 그대로 둔다."""
+def _confirm(request: Request, db: Session, r: Report, user: User, unlinked: int = 0):
+    """확정하고 확정·파일 단계로 ("계획 확정", "한눈에", 다음 계획의 "저장하고 확정"이 함께 쓴다). 이미 확정이면 그대로 둔다.
+    `unlinked` = 함께 저장한 계획에서 등록된 고객과 맞지 않아 잇지 않은 이름 수: 저장만 할 때처럼 알린다."""
     if r.status != ontology.REPORT_STATUS_CONFIRMED:
         before = reports.notes_of(r)
         reports.confirm(db, r, user)
@@ -334,7 +335,7 @@ def _confirm(request: Request, db: Session, r: Report, user: User):
         filled = {k: v for k, v in reports.notes_of(r).items() if not before.get(k)}
         if filled and not gate.ai_is_off(request):
             reports.start_job(db, r, "report_notes", user, {"replace": filled})  # 다른 AI 작업 중이면 넣지 않는다 (기본 문장 그대로)
-    return _back(r, "files", "report_confirmed")
+    return _back(r, "files", "report_confirmed_unlinked" if unlinked else "report_confirmed")
 
 
 @router.post("/{report_id}/quick")
@@ -373,7 +374,7 @@ async def save_quick(
     db.commit()
     if act != "confirm":
         return once.done(_back(r, "overview", "report_planned_unlinked" if unlinked else "report_planned"))
-    return once.done(_confirm(request, db, r, user))
+    return once.done(_confirm(request, db, r, user, unlinked))
 
 
 @router.post("/{report_id}/confirm")

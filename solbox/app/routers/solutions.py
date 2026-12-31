@@ -301,7 +301,7 @@ def edit_form(
 
 @router.post("/{solution_id}/stage")
 def change_stage(
-    solution_id: int, stage: str = Form(""), undo: str = Form(""),
+    solution_id: int, stage: str = Form(""), undo: str = Form(""), seen: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -310,6 +310,8 @@ def change_stage(
         raise HTTPException(status_code=400, detail=BAD_STAGE)
     if candidates.is_candidate(solution):
         raise HTTPException(status_code=400, detail=NO_STAGE)
+    if guards.stage_moved(db, solution, "stage", seen, stage):
+        return notices.redirect(f"/solutions/{solution_id}", "stage_moved")
     prev = solution.stage
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage

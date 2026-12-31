@@ -749,7 +749,7 @@ def undo_attach(
     old, done = linked(a), activity_attach.Attached.read(attached)
     if done is None or activity_attach.detach(db, user, a, done) is None:
         db.rollback()
-        return notices.redirect(f"/activities/{a.id}", "need_attach_gone")
+        return notices.redirect(f"/activities/{a.id}", "need_attach_undo_gone")
     _attached(request, db, user, mirror, a, old)
     return notices.redirect(f"/activities/{a.id}", "need_attach_undone")
 

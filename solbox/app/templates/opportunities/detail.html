@@ -9,6 +9,7 @@
 {% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form with context %}
 {% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form()} %}
 {% set ns_note = ("함께 챙길 것: " ~ stale_rest | join(" · ")) if stale_rest else "" %}
+{% set ns_stage = opp.stage %}
 {% include "_next_step.html" %}
 {% include "_flow.html" %}
 {% include "team_chat/_entry.html" %}

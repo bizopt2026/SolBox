@@ -2,7 +2,8 @@
 
 - 한 번에 한 고객: 묶지 않은 첫 니즈의 고객 것만 다루고(`waiting`), 저장한 뒤 띠가 다음 고객으로 넘어간다. 니즈가 없는 기록은 이어진 고객의 영업기회에 기록만 붙인다.
 - 고를 수 있는 것은 그 고객의 진행 중 영업기회 중 보는 사람이 볼 수 있는 것뿐이다 (`choices`). 화면(GET)과 저장(POST)이 같은 함수로 찾아, 폼이 다른 번호를 보내면 아무것도 바꾸지 않는다.
-- 되돌리기(`detach`)는 방금 이은 것만 푼다: 무엇을 이었는지는 돌아온 주소의 `attached` 에 있고, 이 기록과 그 영업기회에 지금도 이어진 것인지 다시 본다."""
+- 되돌리기(`detach`)는 방금 이은 것만 푼다: 무엇을 이었는지는 돌아온 주소의 `attached` 에 있고, 이 기록과 그 영업기회에 지금도 이어진 것인지, 그 연결을 마지막으로 이은 사람이
+  나인지 이력으로 다시 본다 (`_mine`: 니즈는 칸 이력 `customer_need_changes`, 기록과 담당자는 연결 이력 `link_changes`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,8 +11,8 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import guards, needs as needs_lib, ontology, visibility
-from app.models import Activity, CustomerNeed, Opportunity, User
+from app import guards, link_history, needs as needs_lib, ontology, visibility
+from app.models import Activity, CustomerNeed, CustomerNeedChange, Opportunity, User
 from app.records import spread_contacts
 
 PARAM = "attached"  # 돌아온 주소의 칸: <영업기회>.<기록도 이었나 1/0>.<이은 니즈>.<그중 새 니즈였던 것>.<더한 담당자> (번호는 - 로 잇는다)
@@ -94,8 +95,24 @@ def attach(db: Session, user: User, activity: Activity, opportunity_id: int | No
     return Attached(opp.id, record, tuple(n.id for n in needs), tuple(fresh), tuple(c.id for c in opp.contacts if c.id not in before))
 
 
+def _mine(db: Session, user: User, activity: Activity, opp: Opportunity, done: Attached) -> Attached:
+    """`done` 가운데 지금도 이어져 있고 마지막으로 이은 사람이 나인 것만 (AI·합치기가 이은 것도 내가 이은 것이 아니다)."""
+    def by_me(row) -> bool:
+        return row is not None and row.changed_by_id == user.id and not row.source
+
+    last: dict[tuple[int, str], CustomerNeedChange] = {}
+    if done.needs:
+        for row in db.scalars(select(CustomerNeedChange).where(CustomerNeedChange.need_id.in_(done.needs), CustomerNeedChange.field.in_(("opportunity_id", "status"))).order_by(CustomerNeedChange.id)):
+            last[(row.need_id, row.field)] = row
+    needs = tuple(n.id for n in activity.needs if n.id in done.needs and n.opportunity_id == opp.id and by_me(last.get((n.id, "opportunity_id"))))
+    linked = link_history.last_change(db, "R6", "activity", [activity.id], "opportunity", opp.id)
+    people = link_history.last_change(db, "R52", "contact", done.contacts, "opportunity", opp.id)
+    return Attached(opp.id, done.record and opp in activity.opportunities and by_me(linked.get(activity.id)), needs,
+                    tuple(i for i in done.fresh if i in needs and by_me(last.get((i, "status")))), tuple(i for i in done.contacts if by_me(people.get(i))))
+
+
 def detach(db: Session, user: User, activity: Activity, done: Attached) -> Opportunity | None:
-    """방금 붙인 것을 되돌린다. 볼 수 없는 영업기회면 None. 그 사이 다른 영업기회로 옮긴 니즈는 건드리지 않는다. 커밋은 부르는 쪽이 한다."""
+    """방금 붙인 것을 되돌린다. 볼 수 없는 영업기회이거나 내가 이은 것이 남아 있지 않으면 None. 그 사이 다른 영업기회로 옮겼거나 동료가 다시 이은 것은 건드리지 않는다. 커밋은 부르는 쪽이 한다."""
     opp = db.get(Opportunity, done.opportunity_id)
     if not visibility.sees(db, user, opp):
         return None
@@ -103,15 +120,17 @@ def detach(db: Session, user: User, activity: Activity, done: Attached) -> Oppor
     guards.touch(activity, user)
     db.flush()
     db.refresh(activity, ["opportunities", "needs"])
-    linked = {n.id for n in activity.needs if n.id in done.needs and n.opportunity_id == opp.id}
-    if not linked and not (done.record and opp in activity.opportunities):
+    for n in activity.needs:
+        db.refresh(n, ["opportunity_id", "status"])
+    done = _mine(db, user, activity, opp, done)  # 쓰기 잠금을 잡은 뒤에 본다
+    if not (done.needs or done.record):
         return None
     for n in activity.needs:
-        if n.id in linked:
+        if n.id in done.needs:
             n.opportunity_id = None
             if n.id in done.fresh and n.status == needs_lib.STATUS_REVIEWING:
                 n.status = needs_lib.STATUS_NEW
-    if done.record and opp in activity.opportunities:
+    if done.record:
         activity.opportunities.remove(opp)
     came = {c.id for c in activity.contacts} & set(done.contacts)
     if came:
@@ -120,10 +139,10 @@ def detach(db: Session, user: User, activity: Activity, done: Attached) -> Oppor
 
 
 def undo_view(db: Session, user: User, activity: Activity, raw: str) -> dict | None:
-    """돌아온 화면의 "되돌리기": {"to": 영업기회, "n": 니즈 수, "value": 숨은 칸}. 지금도 이어져 있을 때만."""
+    """돌아온 화면의 "되돌리기": {"to": 영업기회, "n": 니즈 수, "value": 숨은 칸}. 내가 이은 것이 지금도 이어져 있을 때만."""
     done = Attached.read(raw)
     opp = db.get(Opportunity, done.opportunity_id) if done is not None else None
     if opp is None or not visibility.sees(db, user, opp):
         return None
-    n = sum(1 for x in activity.needs if x.id in done.needs and x.opportunity_id == opp.id)
-    return {"to": opp, "n": n, "value": raw} if n or (done.record and opp in activity.opportunities) else None
+    left = _mine(db, user, activity, opp, done)
+    return {"to": opp, "n": len(left.needs), "value": raw} if left.needs or left.record else None
