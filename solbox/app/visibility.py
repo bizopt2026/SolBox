@@ -29,9 +29,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import and_, event, false, or_, select, true, update
 from sqlalchemy.orm import Session, with_loader_criteria
 
+from app.idparse import path_number
 from app.models import AIThread, Activity, AppSetting, Contract, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
 
 VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
@@ -155,7 +157,7 @@ def chat_visible(model, who: ChatViewer):
     return model.chat_id.in_(select(TeamChat.id).where(chat_visible(TeamChat, who)))
 
 
-_CHAT_PATH = re.compile(r"^/team-chat/messages/(\d+)(?:/|$)")
+_CHAT_PATH = re.compile(r"^/team-chat/messages/([0-9]+)(?:/|$)")
 
 
 def _guard_chat(db: Session, path: str, who: ChatViewer) -> None:
@@ -163,8 +165,8 @@ def _guard_chat(db: Session, path: str, who: ChatViewer) -> None:
     m = _CHAT_PATH.match(path)
     if m is None:
         return
-    message_id = int(m.group(1))
-    if message_id > 2**63 - 1 or db.scalar(select(TeamChatMessage.id).where(TeamChatMessage.id == message_id, chat_visible(TeamChatMessage, who))) is None:
+    message_id = path_number(m.group(1))
+    if message_id is None or db.scalar(select(TeamChatMessage.id).where(TeamChatMessage.id == message_id, chat_visible(TeamChatMessage, who))) is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
 
 
@@ -177,12 +179,12 @@ def _path_targets() -> list[tuple[re.Pattern, type]]:
     for code, model in _scoped_codes().items():
         url = ontology.TYPES[code].detail_url
         if url:
-            out.append((re.compile("^" + re.escape(url).replace(re.escape("{id}"), r"(\d+)") + r"(?:/|$)"), model))
-            out.append((re.compile(rf"^/(?:cowork|ai)/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 AI 대화
-        out.append((re.compile(rf"^/team-chat/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 팀 대화 (기록을 볼 수 없으면 대화도 404)
-        out.append((re.compile(rf"^/alignment/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 정렬 점검 (다시 점검·진행 조각)
-    out.append((re.compile(r"^/follow-ups/(\d+)(?:/|$)"), FollowUp))
-    out.append((re.compile(r"^/cowork/threads/(\d+)(?:/|$)"), AIThread))
+            out.append((re.compile("^" + re.escape(url).replace(re.escape("{id}"), r"([0-9]+)") + r"(?:/|$)"), model))
+            out.append((re.compile(rf"^/(?:cowork|ai)/{re.escape(code)}/([0-9]+)(?:/|$)"), model))  # 대상의 AI 대화
+        out.append((re.compile(rf"^/team-chat/{re.escape(code)}/([0-9]+)(?:/|$)"), model))  # 대상의 팀 대화 (기록을 볼 수 없으면 대화도 404)
+        out.append((re.compile(rf"^/alignment/{re.escape(code)}/([0-9]+)(?:/|$)"), model))  # 대상의 정렬 점검 (다시 점검·진행 조각)
+    out.append((re.compile(r"^/follow-ups/([0-9]+)(?:/|$)"), FollowUp))
+    out.append((re.compile(r"^/cowork/threads/([0-9]+)(?:/|$)"), AIThread))
     return out
 
 
@@ -198,8 +200,8 @@ def _guard_path(db: Session, path: str, viewer: Viewer) -> None:
         m = pattern.match(path)
         if m is None:
             continue
-        obj_id = int(m.group(1))
-        if obj_id > 2**63 - 1:  # SQLite 정수 밖: 없는 기록이다 (화면이 404 를 낸다)
+        obj_id = path_number(m.group(1))
+        if obj_id is None:  # 번호가 될 수 없는 수: 없는 기록이다 (화면이 404 를 낸다)
             return
         with unfiltered(db):
             exists = db.scalar(select(model.id).where(model.id == obj_id)) is not None
@@ -208,17 +210,36 @@ def _guard_path(db: Session, path: str, viewer: Viewer) -> None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
 
 
+_INT = TypeAdapter(int)
+
+
+def _check_numbers(request: Request) -> None:
+    """주소의 번호 칸은 숫자만 받는다 (`idparse.path_number`): 화면이 번호로 읽을 수 있는 글이 아래의 주소 검사에는 다르게 보이는 일이 없게. 번호로 읽을 수 없는 글은 원래대로 입력 검증이 답한다."""
+    dependant = getattr(request.scope.get("route"), "dependant", None)
+    texts = {p.name for p in dependant.path_params if p.field_info.annotation is str} if dependant is not None else set()
+    for name, raw in request.path_params.items():
+        if name in texts or not isinstance(raw, str) or path_number(raw) is not None:
+            continue
+        try:
+            _INT.validate_python(raw)
+        except ValidationError:
+            continue
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+
+
 def attach(request: Request, db: Session, user: User) -> None:
     """로그인한 요청에 보기 범위를 단다: 주소 검사(모든 방법) + GET 의 읽기 거르기."""
+    _check_numbers(request)
+    path = request.scope["path"]  # 주소를 화면에 이어 준 그 값 (`request.url` 은 다시 조립한 것이다)
     chat = db.info[CHAT_KEY] = chat_viewer_of(user)  # 팀 대화는 모두 보는 사람도 거친다: 아래의 이른 돌아가기보다 먼저
-    _guard_chat(db, request.url.path, chat)
+    _guard_chat(db, path, chat)
     if request.method in ("GET", "HEAD"):
         db.info[CHAT_READS_KEY] = tuple(with_loader_criteria(m, chat_visible(m, chat), include_aliases=True) for m in CHAT_MODELS)
     viewer = viewer_of(user)
     if viewer is None:
         db.info.pop(VIEWER_KEY, None)
         return
-    _guard_path(db, request.url.path, viewer)
+    _guard_path(db, path, viewer)
     if request.method in ("GET", "HEAD"):
         db.info[VIEWER_KEY] = viewer
 

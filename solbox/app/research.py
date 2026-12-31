@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.labels import ERROR_KINDS, RESEARCH_AREAS
 from app.models import AIJob, AppSetting, ResearchReport, ResearchRun, ResearchTopic, Solution, User
+from app.idparse import parse_id
 from app import candidates, checks, internal_net, ontology
 from app.proposals import check_sources
 from app.sources import describe_source
@@ -432,7 +433,7 @@ REGISTER_NAME_MAX = 80
 def is_index(raw: str) -> bool:
     """항목 번호 글: ASCII 숫자만, 앞에 0 을 붙이지 않은 모양만 (`str.isdigit` 은 "²"·"①" 도 받아 `int()` 가 오류를 내고,
     "00" 은 0 번 항목의 다른 이름이 되어 대화가 두 키로 갈라진다)."""
-    return bool(raw) and raw.isascii() and raw.isdigit() and raw == str(int(raw))
+    return parse_id(raw) is not None and raw == str(parse_id(raw))
 
 
 def can_register(item: dict) -> bool:

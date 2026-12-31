@@ -143,8 +143,11 @@ def candidate_solutions(db: Session, p: Proposal) -> list[Solution]:
 
 
 def display_title(p: Proposal) -> str:
-    if p.title:
-        return p.title
+    return p.title or plain_title(p)
+
+
+def plain_title(p: Proposal) -> str:
+    """대상 이름으로 지은 제목 (제목이 아직 없거나, AI가 지은 제목을 고객에게 보일 수 없을 때: `materials.customer_title`)."""
     if is_group(p):
         return f"{target_name(p)} 제안"
     if p.project is not None:

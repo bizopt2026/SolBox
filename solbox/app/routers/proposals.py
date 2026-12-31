@@ -576,7 +576,7 @@ def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settin
                   logo_small=getattr(settings, "deck_logo_small", None), logo_white=getattr(settings, "deck_logo_white", None),
                   company=getattr(settings, "deck_company", ""))
     stats: dict = {}
-    build_deck(materials.customer_outline(p.outline), customer_path, audience="customer", stats=stats, **common)
+    build_deck(materials.customer_deck(db, p), customer_path, audience="customer", stats=stats, **common)
     build_deck(p.outline, internal_deck_path(customer_path), audience="internal", source_labels=SourceLookup(db).labels(paths), **common)
     return stats.get("removed", 0), stats.get("quality")
 
@@ -603,7 +603,8 @@ def download(
         return notices.redirect(f"/proposals/{p.id}#deck", "deck_old")
     path = customer_path if version == "customer" else internal_path
     suffix = f"_{DECK_VERSIONS[version]}.pptx"
-    disposition = f'attachment; filename="proposal-{p.id}-{DECK_ASCII[version]}.pptx"; filename*=UTF-8\'\'' + quote(safe_name(display_title(p)) + suffix)
+    title = materials.customer_title(db, p) if version == "customer" else display_title(p)
+    disposition = f'attachment; filename="proposal-{p.id}-{DECK_ASCII[version]}.pptx"; filename*=UTF-8\'\'' + quote(safe_name(title) + suffix)
     return FileResponse(path, media_type=PPTX_TYPE, headers={"Content-Disposition": disposition})
 
 
@@ -651,7 +652,7 @@ def download_pdf(
     if pdf is None or not pdf.is_file():
         raise HTTPException(status_code=404, detail="만든 PDF 가 없어요.")
     mode = "attachment" if download else "inline"
-    disposition = f'{mode}; filename="proposal-{p.id}-customer.pdf"; filename*=UTF-8\'\'' + quote(safe_name(display_title(p)) + "_고객용.pdf")
+    disposition = f'{mode}; filename="proposal-{p.id}-customer.pdf"; filename*=UTF-8\'\'' + quote(safe_name(materials.customer_title(db, p)) + "_고객용.pdf")
     return FileResponse(pdf, media_type="application/pdf", headers={"Content-Disposition": disposition})
 
 

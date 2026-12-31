@@ -16,6 +16,7 @@
   {% endif %}
   {% include "proposals/_primary.html" %}
 {% endcall %}
+{% if has_outline %}{% include "proposals/_unverified.html" %}{% endif %}{# 제목 줄의 주 단추가 고객용 만들기·내려받기일 때 #}
 {% include "proposals/_stepbar.html" %}
 {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
 {% include "proposals/_ai_status.html" %}

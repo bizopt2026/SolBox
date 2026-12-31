@@ -1,0 +1,2 @@
+{# 고객용 만들기·내려받기 단추 곁의 안내 (보안팀 확인 2026-12-31): 표시 없이 들어간 주장은 서버가 가려낼 수 없으므로 뺀 장이 없어도 보인다 #}
+{% if leans_unverified(proposal) %}<p class="notice deck-unverified" role="status"><b>확인 안 된 자료를 참고한 제안입니다. 내용을 확인해 주세요.</b></p>{% endif %}
