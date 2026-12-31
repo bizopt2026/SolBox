@@ -4,6 +4,9 @@ from http.server import HTTPServer
 from app import card_inbox
 from tests import old_card_inbox as old, test_card_inbox as new
 
+import ssl
+_ctx = ssl.create_default_context()
+ssl.create_default_context = lambda *a, **k: _ctx  # 부를 때마다 인증서를 읽어 느리다
 N = int(sys.argv[1])
 bad = {}
 for name, mod in (("old", old), ("new", new), ("old2", old), ("new2", new)):
