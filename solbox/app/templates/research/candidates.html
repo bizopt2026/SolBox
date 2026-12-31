@@ -38,8 +38,8 @@
 <section class="card stack" id="suspects" aria-labelledby="h-suspects">
   <h2 id="h-suspects">리서치에서 온 것 같은 솔루션 <span class="count">{{ suspects | length }}건</span></h2>
   <p class="muted">유래가 남아 있지 않지만 설명에 "리서치에서 등록"이 적힌 옛 솔루션이에요. 리서치에서 온 것이 맞으면 옮겨 주세요. AI 대화, 자료, 연결은 그대로 남아요.</p>
-  <ul class="sub-list">{% for s in suspects %}<li class="li-row"><span class="grow"><a href="/solutions/{{ s.id }}">{{ s.name }}</a></span>
-    <form method="post" action="/research/candidates/{{ s.id }}/move"><button type="submit" class="small" aria-label="{{ s.name }} 옮기기">옮기기</button></form></li>{% endfor %}</ul>
+  <ul class="sub-list">{% for s, can_move in suspects %}<li class="li-row"><span class="grow"><a href="/solutions/{{ s.id }}">{{ s.name }}</a></span>
+    {% if can_move %}<form method="post" action="/research/candidates/{{ s.id }}/move"><button type="submit" class="small" aria-label="{{ s.name }} 옮기기">옮기기</button></form>{% else %}<small class="muted">등록한 사람이나 관리자가 옮겨요</small>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

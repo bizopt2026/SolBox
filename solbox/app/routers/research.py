@@ -440,7 +440,7 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
     return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses, infos=infos,
                   q=q, show=show, tabs=tabs, group=group, group_choices=_group_choices(request, group), only=only, view=view, undo=undo,
                   moved=len(candidates.undoable(db)) if state.get("moved") and request.cookies.get(MOVED_SEEN_COOKIE) != state.get("at") else 0,
-                  suspects=[] if q or show or only else candidates.suspects(db), waiting=candidates.waiting_count(db) if admin else 0,
+                  suspects=[] if q or show or only else [(s, can_delete(user, s)) for s in candidates.suspects(db)], waiting=candidates.waiting_count(db) if admin else 0,
                   undoable=len(candidates.undoable(db)) if admin else 0, scope_counts=_tab_counts(db), scope_in_page=True)
 
 
@@ -567,22 +567,30 @@ def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = 
     return detail_page(request, db, user, solution, use_open=bool(use), **{k: v for k, v in ctx.items() if k != "s"})
 
 
+def _ensure_can_move(user: User, solution: Solution) -> None:
+    """한 건 옮기기·되돌리기는 만든 사람과 관리자만 (지우기와 같은 기준, 2026-12-31)."""
+    if not can_delete(user, solution):
+        raise HTTPException(status_code=403, detail="본인이 등록한 것만 옮길 수 있어요.")
+
+
 @router.post("/candidates/{solution_id}/move")
 def move_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
     """유래가 빈 옛 솔루션을 손으로 옮긴다. 유래가 있는 것(직접 입력·올리기)은 리서치에서 온 것이 아니라 옮기지 않는다."""
     solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    _ensure_can_move(user, solution)
     if solution.origin_type is not None or not candidates.move_one(db, solution_id, user_id):
         db.rollback()
         return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")
     db.commit()
     _resync(db, mirror, [solution_id])
-    return notices.redirect(f"{candidates.url(solution_id)}?prev=solution", "candidate_moved")
+    return notices.redirect(candidates.url(solution_id), "candidate_moved")
 
 
 @router.post("/candidates/{solution_id}/undo")
 def undo_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
-    """방금 손으로 옮긴 것을 되돌린다."""
+    """손으로 옮긴 것 하나를 되돌린다 (나중에 다시 열어도 된다)."""
     solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    _ensure_can_move(user, solution)
     if solution.origin_type is not None or not candidates.undo_one(db, solution_id, user_id):
         db.rollback()
         return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")

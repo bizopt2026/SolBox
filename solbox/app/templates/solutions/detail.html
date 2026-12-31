@@ -57,7 +57,7 @@
     </details>
     {% include "_workspace_changes.html" %}{# 발굴 단계 이력 (2026-12-02, history.change_rows) #}
     {{ meta_card(meta, origin) }}
-    {% if solution.origin_type is none %}{# 유래가 없는 옛 등록: 리서치에서 온 것이면 사람이 옮긴다 (app/candidates.py) #}
+    {% if solution.origin_type is none and can_delete %}{# 유래가 없는 옛 등록: 리서치에서 온 것이면 사람이 옮긴다 (app/candidates.py) #}
     <form method="post" action="/research/candidates/{{ solution.id }}/move" class="to-candidate" data-confirm="이 솔루션을 리서치 자료로 옮길까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">리서치 자료로 옮기기</button></form>
     {% endif %}
   </aside>
