@@ -1,6 +1,7 @@
 """영업기회 상세의 새 모양 (2027-01-01): 지금 할 일의 큰 글과 버튼, 단계 길, 핵심 정보와 이어진 것, AI 글의 표시, "더 보기" 하나."""
 import re
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +10,7 @@ from app.models import Activity, OpportunityStageChange, Proposal
 from tests.test_next_step_screens import _blue, _opp, _strip, _text, world  # noqa: F401
 
 T = date(2027, 1, 4)
+ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(autouse=True)
@@ -44,10 +46,10 @@ def _insight(db, o, verified=False):
     ({"next_step": "견적 보내기", "next_step_due": T - timedelta(days=3)}, "deck", "3일 지났어요", "견적 보내기", ["끝냈어요", "날짜 바꾸기"]),
     ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
-    ({"stage": "proposing"}, "outlined", "다음 할 일", "만들던 제안을 이어서 써요.", ["제안 이어 하기", "할 일 적기"]),
+    ({"stage": "proposing"}, "outlined", "제안 중", "만들던 제안을 이어서 써요", ["제안 이어 하기", "할 일 적기"]),
     ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 예상 수주일까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
     ({"expected_close": T - timedelta(days=3)}, "deck", "예상 수주일이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
-    ({"stage": "discovery"}, None, "다음 할 일", "고객에게 보일 제안을 만들어요.", ["제안 만들기", "할 일 적기"]),
+    ({"stage": "discovery"}, None, "발굴", "고객에게 보일 제안을 만들어요", ["제안 만들기", "할 일 적기"]),
 ])
 def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big, labels):
     o = _opp(db, world, **{"next_step": "", "stage": "negotiating", **kw})
@@ -152,3 +154,35 @@ def test_words_without_a_source_say_so(db, world, verified):
     _insight(db, o, verified)
     band = _page(world, o).split('id="ai-band"')[1].split("</section>")[0]
     assert band.count("원문에서 근거를 찾지 못했어요") == (0 if verified else 2) == band.count('class="unsourced"') == band.count("no-src")
+
+
+def test_the_big_words_end_without_a_period_and_are_never_cut_by_a_name(db, world):
+    from app.next_step import NextStep, Say
+
+    def parts(code, text):
+        return NextStep(code, text, "", "/").parts
+    both = Say("계약서를 올려요.", "AI가 기본 항목을 채워요.")
+    assert parts("won_left", both) == ("계약서를 올려요", "AI가 기본 항목을 채워요.") and both == "계약서를 올려요. AI가 기본 항목을 채워요."  # 한 줄로 쓰는 곳은 이은 글 그대로
+    assert parts("proposal", "고객에게 보일 제안을 만들어요.") == ("고객에게 보일 제안을 만들어요", "")
+    assert parts("negotiating", "결과가 나왔나요?") == ("결과가 나왔나요?", "")
+    assert parts("mine", "견적을 보내요. 전화도 해요.") == ("견적을 보내요. 전화도 해요.", "")  # 사람이 쓴 할 일은 그대로
+
+
+def test_a_name_with_a_sentence_in_it_stays_in_one_piece(db, world):
+    o = _opp(db, world, name="좋아요. 가자", next_step="")
+    a = Activity(kind="meeting", date=T, title="회의", raw_text="견적을 냈다", created_by_id=o.owner_user_id)
+    a.customers = [o.customer]
+    db.add(a)
+    db.commit()
+    strip = _strip(world["me"].get(f"/activities/{a.id}").text)
+    assert '<p class="ns-text">이 기록을 &#34;좋아요. 가자&#34;에 붙여요</p>' in strip and '<p class="ns-note">영업기회에서 함께 보여요.</p>' in strip
+
+
+def test_the_line_runs_through_the_middle_of_the_dots():
+    """테두리를 폭 안에 넣어야 동그라미가 19px 이고, 8px 아래에서 시작하는 3px 선이 그 가운데를 지난다 (제안의 단계 길은 22px 와 10px)."""
+    css = (ROOT / "app/static/app.css").read_text(encoding="utf-8")
+    dot = re.search(r"\.stagebar \.steps \.step::before \{([^}]*)\}", css).group(1)
+    line = re.search(r"\.stagebar \.steps \.step::after \{([^}]*)\}", css).group(1)
+    assert "box-sizing: border-box" in dot
+    size, top, thick = (float(re.search(rf"(?<![-\w]){k}: ([\d.]+)px", v).group(1)) for k, v in (("width", dot), ("top", line), ("height", line)))
+    assert abs(top + thick / 2 - size / 2) <= 0.5

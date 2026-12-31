@@ -14,7 +14,7 @@ from tests.conftest import nloc
 from tests.test_next_step_screens import _blue, _fields, _opp, _strip, _text, world  # noqa: F401  (world 는 고정 장치)
 
 EOK = 100_000_000
-DIFFER = "수주 금액과 계약 금액이 달라요. 맞는 금액으로 고쳐요."
+DIFFER = "수주 금액과 계약 금액이 달라요"  # 띠는 큰 글이라 마침표가 없고, 다른 화면은 있다
 
 
 def _won(db, w, by="hana", contract_by="hana", amount=3 * EOK, won_amount=2 * EOK, **kw):
@@ -34,7 +34,7 @@ def test_different_amounts_are_the_next_thing_to_do_on_every_screen(db, world):
     o, c, j = _won(db, world)
     me = world["me"]
     html = me.get(f"/opportunities/{o.id}").text
-    assert DIFFER in _text(_strip(html)) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
+    assert f"{DIFFER} 맞는 금액으로 고쳐요." in _text(_strip(html)) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
     assert "2억" in html and "3억" in html and _text(html).count(DIFFER) == 1  # 두 금액은 카드에, 같은 말은 한 번
     assert DIFFER in _text(_strip(me.get(f"/contracts/{c.id}").text)) and DIFFER in _text(_strip(me.get(f"/projects/{j.id}").text))
     assert DIFFER in me.get("/goals?year=2027").text
@@ -92,7 +92,7 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     r = me.post(f"{url}/close", data={**f, "won_amount": "3.2억"})  # 고쳐 쓴 금액은 말없이 버리지 않는다
     db.refresh(o)
-    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "품의 결재일을 적어요. 적으면 실적에 들어가요." in _text(_strip(r.text))
+    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "품의 결재일을 적어요 적으면 실적에 들어가요." in _text(_strip(r.text))
     p = _opp(db, world, name="다른 건", amount=35 * EOK // 10)
     url = f"/opportunities/{p.id}"
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
