@@ -41,7 +41,7 @@
     </div>
   </section>
   <details class="formsec form-more" id="more"{% if more_open %} open{% endif %}>
-    {{ more_summary("여러 고객에게 같은 제안 · 사업방식 · 요청 메모 · 참고 자료 · " ~ ont.label("project"), filled) }}
+    {{ more_summary("여러 고객에게 같은 제안 · 사업방식 · 요청 메모 · 참고 자료 · " ~ ont.label("project"), () if more_open else filled) }}
     <div class="fgrid">
       <div class="fld wide">
         <label class="check"><input type="checkbox" name="target_kind" value="group"{{ " checked" if is_group_form }} aria-describedby="h-target_kind"> 여러 고객에게 같은 제안 만들기</label>

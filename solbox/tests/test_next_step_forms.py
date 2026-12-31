@@ -71,7 +71,7 @@ def test_more_opens_only_for_an_error_inside_and_says_its_values_in_one_line(wor
     assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 · 예상 수주일 2027-05-01 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
     assert _fields(r.text, "/opportunities")["amount"] == ["3억"]
     r = world["me"].post("/opportunities", data={**base, "name": "가", "expected_close": "언젠가"})
-    assert r.status_code == 400 and _more(r.text)[0] and 'id="e-expected_close"' in _more(r.text)[1]
+    assert r.status_code == 400 and _more(r.text)[0] and 'id="e-expected_close"' in _more(r.text)[1] and _filled(r.text) == ""  # 펴져 있으면 칸이 말한다
     n = CustomerNeed(customer_id=world["customer"].id, content="전기료")
     db.add(n)
     db.commit()

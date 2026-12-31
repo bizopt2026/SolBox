@@ -93,7 +93,7 @@
     </div>
   </section>
   <details class="formsec form-more" id="more"{% if more_open %} open{% endif %}>
-    {{ more_summary("금액 · 담당 · 사업방식 · 솔루션 · 니즈 · 메모", filled) }}
+    {{ more_summary("금액 · 담당 · 사업방식 · 솔루션 · 니즈 · 메모", () if more_open else filled) }}
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
       {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error) }}
