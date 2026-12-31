@@ -170,8 +170,8 @@ def _list(slide: dict, key: str) -> list:
 # ---------------------------------------------------------------- 줄 수 어림
 
 NATURAL_LINE = 1.25  # 글꼴이 정한 한 줄 높이 어림 (em). 나눔스퀘어는 약 1.1 이고, 글꼴이 없어 바뀌어 보이는 PC 를 생각해 넉넉히 잡는다
-BODY_LS = 1.3        # 본문 줄 간격 배수 (본문 행간은 글자 크기의 약 1.45배)
-HEAD_LS = 1.0        # 대제목은 글꼴 기본 줄 간격 (약 1.2배)
+BODY_LS = 1.2        # 12·14 글의 줄 간격 (디자인팀 네 모양 기준 2판: 120%)
+HEAD_LS = 1.0        # 18·26·40 글의 줄 간격 (100%)
 LINE_SPACING = NATURAL_LINE * BODY_LS
 
 
@@ -240,6 +240,25 @@ def _est_lines(text, pt: float, width_in: float) -> int:
 
 def _line_h(pt: float, ls: float = BODY_LS) -> float:
     return pt * NATURAL_LINE * ls / 72
+
+
+def _set_line_spacing(slide):
+    """글 상자의 줄 간격을 한 규칙으로 맞춘다: 12·14 는 `BODY_LS`, 18 이상은 `HEAD_LS` (디자인팀 네 모양 기준 2판). 도형 안의 글과 표는 글꼴 기본이다.
+    칸이 100% 로 딱 맞춰진 여러 줄 글은 넓히면 넘치므로 그대로 둔다."""
+    for shape in slide.shapes:
+        if not shape.has_text_frame or shape._element.find(f".//{{*}}cNvSpPr[@txBox='1']") is None:
+            continue
+        tf = shape.text_frame
+        for p in tf.paragraphs:
+            sizes = [r.font.size.pt for r in p.runs if r.font.size]
+            if not sizes:
+                continue
+            small = max(sizes) <= T_BODY
+            if small and p.line_spacing is None:
+                lines = _est_lines("".join(r.text for r in p.runs), max(sizes), (shape.width - tf.margin_left - tf.margin_right) / 914400)
+                if lines > 1 and lines * _line_h(max(sizes)) > shape.height / 914400 + 0.005:
+                    continue
+            p.line_spacing = BODY_LS if small else HEAD_LS
 
 
 def _band_height(message: str) -> float:
@@ -2990,6 +3009,7 @@ def build_deck(
             _page_number(slide, number)
         if audience == "internal":
             _notes(slide, data, source_labels)
+        _set_line_spacing(slide)
     try:  # 품질 검사는 결과만 돌려준다: 검사가 실패해도 파일은 만든다
         from app import deck_gates
 

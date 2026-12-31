@@ -29,7 +29,7 @@ PAD_V = 0.22          # 카드 안 위아래 여백
 NAME_GAP = 0.04       # 이름과 설명 사이
 BLOCK_GAP = 0.16      # 카드 안 덩어리 사이, 카드와 보조 구역 사이
 LABEL_H = 0.26        # 이름표(12pt) 한 줄
-DESC_LS = 1.25        # 설명 줄 간격
+DESC_LS = D.BODY_LS   # 설명 줄 간격
 ICON_D = 0.6          # 카드 머리의 아이콘 원
 FILL_MIN = D.FILL_MIN       # 카드 글이 쓸 자리의 이 비율보다 적게 차면 가로 줄 배치로 바꾼다
 STRETCH = 1.12        # 카드를 글 높이보다 이만큼까지만 늘린다
@@ -638,7 +638,7 @@ def _draw_risk_cards(slide, data, top, bottom):
             for k, ((label, text), ah) in enumerate(zip(r["extras"], _ask_heights(r, w))):
                 pill = D._card(slide, x + 0.32, ay + (ah - _ASK_H) / 2, _ASK_W, _ASK_H, fill=D.BRAND if k else D.BRAND_PALE, radius=D.RADIUS_SMALL, shadow=False, name="물음 이름표")
                 D._shape_text(pill, label, (D.T_SMALL,), color=D.WHITE if k else D.BRAND_DEEP, pad=0.05)
-                D._fit_box(slide, x + 0.32 + _ASK_W + 0.2, ay, w - 0.32 - _ASK_W - 0.2 - PAD, ah, text, (D.T_BODY,), name="보조 글", bold=bool(k), color=D.INK if k else D.TEXT, ls=1.1)
+                D._fit_box(slide, x + 0.32 + _ASK_W + 0.2, ay, w - 0.32 - _ASK_W - 0.2 - PAD, ah, text, (D.T_BODY,), name="보조 글", bold=bool(k), color=D.INK if k else D.TEXT, ls=DESC_LS)
                 ay += ah + 0.16 + spare * 0.5
             continue
         slack = max(0.0, h - _risk_need(r, w))
