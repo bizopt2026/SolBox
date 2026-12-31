@@ -31,7 +31,7 @@ def test_what_is_left_to_check_comes_before_the_customer_file(user_client, db, s
     p = _built(user_client, db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
     strip = _strip(html)
-    assert "고객에게 보내기 전에 확인할 곳이 1곳 있어요." in strip and len(_blue(html)) == 1 and "flow-hint" not in html
+    assert "보내기 전에 1곳을 확인해요<" in strip and "PPT가 나왔어요" in strip and len(_blue(html)) == 1 and "flow-hint" not in html
     r = _press(user_client, html, "확인하기")
     assert r.status_code == 200 and 'id="to-check"' in r.text and re.search(r'<details[^>]*id="slide-2"[^>]*open', r.text)
     assert _press(user_client, html, "고객용 PPT 내려받기").content[:2] == b"PK"  # 막지는 않는다
@@ -106,7 +106,7 @@ def test_checking_opens_the_next_slide_until_the_deck_is_made(user_client, db, s
         page = r.text
         seen.append((_open_slides(page), re.search(r'class="check-progress">([^<]*)<', page).group(1), _label(page)))
     assert seen == [([5], "1/4 확인함", "이어서 확인하기"), ([1], "2/4 확인함", "이어서 확인하기"), ([1], "3/4 확인함", "이어서 확인하기"), ([], "4/4 확인함", "PPT 만들기")]
-    assert "다 확인했어요. 이제 PPT를 만들어요." in _strip(page) and not re.search(r"확인할 곳 \d|확인할 곳이|남은 장:", page)
+    assert "구성안을 모두 확인했어요" in _strip(page) and "PPT를 만들어요<" in _strip(page) and not re.search(r"확인할 곳 \d|\d곳을 확인해요|남은 장:", page)
     r = _press(user_client, page, "PPT 만들기")
     assert r.status_code == 200 and _label(r.text) == "고객용 PPT 내려받기"
 
@@ -117,7 +117,7 @@ def test_leaving_midway_and_coming_back_continues(user_client, db, settings):
     _check(user_client, user_client.get(f"/proposals/{p.id}/outline").text)
     html = user_client.get(f"/proposals/{p.id}").text  # 만든 뒤에 확인해 구성안이 바뀐 것이 되어도, 남은 곳을 먼저 이어서 본다
     strip = _strip(html)
-    assert _label(html) == "이어서 확인하기" and "1/2 확인함" in strip and "확인할 곳이 1곳 있어요" in strip and "PPT 다시 만들기" in strip
+    assert _label(html) == "이어서 확인하기" and "1/2 확인함" in strip and "확인할 곳 1곳을 봐요<" in strip and "장이 남았어요" in strip and "PPT 다시 만들기" in strip
     page = _check(user_client, _press(user_client, html, "이어서 확인하기").text).text
     assert _label(page) == "PPT 다시 만들기" and _open_slides(page) == []
 
@@ -129,7 +129,7 @@ def test_taking_a_check_back_stays_on_the_slide(user_client, db, settings):
     to = lambda i, **d: user_client.post(f"{base}/slides/{i}/{'check' if d.get('text') else 'check-all'}", data=d, follow_redirects=False).headers["location"]
     assert to(1, item="0", text="가", done="1") == f"{base}?open=3#slide-3"
     assert to(1, item="0", text="가", done="0") == f"{base}?open=1#slide-1"
-    assert to(3, done="1") == f"{base}?open=1#slide-1" and to(1, done="1") == f"{base}#to-check" and to(3, done="0") == f"{base}?open=3#slide-3"
+    assert to(3, done="1", seen=["다"]) == f"{base}?open=1#slide-1" and to(1, done="1", seen=["가"]) == f"{base}#to-check" and to(3, done="0") == f"{base}?open=3#slide-3"
 
 
 def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):

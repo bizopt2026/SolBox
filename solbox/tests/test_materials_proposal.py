@@ -2,6 +2,7 @@
 import json
 import zipfile
 from dataclasses import replace
+from datetime import date
 from urllib.parse import unquote
 
 import pytest
@@ -19,6 +20,7 @@ from tests.test_proposal_directions import _run, _set
 pytestmark = pytest.mark.usefixtures("worker_on")
 
 SECRET = "전력 요금이 31.7퍼센트 오른다"  # 확인하지 않은 자료의 주장
+SURVEYED = "12/28" if date.today().year == 2026 else "2026/12/28"  # `survey` 의 조사 날. 올해가 아니면 화면이 연도를 붙인다
 
 
 @pytest.fixture
@@ -78,7 +80,7 @@ def test_directions_read_materials_and_link_back(app, user_client, db, settings,
     note = checks.material_unverified(shut.name, True)
     assert note in p.directions[0]["needs_check"] and not any(good.name in n for n in p.directions[0]["needs_check"])
     page = user_client.get(f"/proposals/{p.id}").text
-    assert f'href="/research/candidates/{good.id}"' in page and "에너지 절감 의무 확대 · 12/28 조사" in page
+    assert f'href="/research/candidates/{good.id}"' in page and f"에너지 절감 의무 확대 · {SURVEYED} 조사" in page
     assert "참고한 리서치 자료" in page and "방향 1에 인용" in page
     assert [(u.by, u.where) for u in materials.uses(db, [good])[good.id]] == [("ai", "방향 1")]
 
@@ -317,7 +319,8 @@ def checked_slide(client, db, settings, world):
     p = outlined_proposal(db, settings)
     path = materials.path_of(world[1].id)
     client.post(f"/proposals/{p.id}/outline/slides/1", data={"kind": "bullets", "title": "제목", "bullets": "가: 나", "sources": path})
-    client.post(f"/proposals/{p.id}/outline/slides/1/check-all", data={"done": "1"})
+    db.expire_all()
+    client.post(f"/proposals/{p.id}/outline/slides/1/check-all", data={"done": "1", "seen": p.outline["slides"][1]["needs_check"]})
     db.expire_all()
     assert materials.withheld(p.outline) == []
     return p, path
@@ -453,7 +456,7 @@ def test_checked_cover_or_a_new_cover_title_gives_the_title(app, user_client, db
     db.commit()
     assert materials.withheld(p.outline) == [0]
     assert materials.customer_title(db, p) == plain_title(p)
-    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1"})
+    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1", "seen": p.outline["slides"][0]["needs_check"]})
     db.expire_all()
     assert materials.customer_title(db, p) == BAD_TITLE and all("31.7" in text for text in customer_files(user_client, db, settings, p)[0])
     user_client.post(f"/proposals/{p.id}/outline/slides/0", data={"kind": "cover", "title": "요금 인상에 대비하는 제안", "needs_check": ""})

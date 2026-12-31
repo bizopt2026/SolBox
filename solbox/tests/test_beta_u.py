@@ -146,7 +146,7 @@ def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, mo
 def test_u2_warning_links_to_slides_with_open_checks(user_client, db, settings):
     p = outlined_proposal(db, settings)  # 2번 장(색인 2)에만 확인할 점 하나
     html = user_client.get(f"/proposals/{p.id}").text
-    assert "확인할 곳이 1곳 있어요" in html
+    assert "확인할 곳 1곳을 봐요<" in html
     assert f'href="/proposals/{p.id}/outline?open=2#slide-2"' in html and "3장 1곳" in html
     page = user_client.get(f"/proposals/{p.id}/outline?open=2")
     assert 'id="slide-2"' in page.text

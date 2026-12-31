@@ -62,7 +62,7 @@ def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck
     if deck:
         _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=_kim(db).id))
     row, strip = _row(user_client.get("/").text, o), _strip(user_client.get(f"/opportunities/{o.id}").text)
-    assert words in row and words in strip and f">{button}</" in row and button in strip and "예상 수주일 지남" in row
+    assert words in row and f">{words.removesuffix('.')}<" in strip and f">{button}</" in row and button in strip and "예상 수주일 지남" in row
     assert next_step.for_opportunities(db, _kim(db), [o], TODAY)[o.id].text == words
 
 
