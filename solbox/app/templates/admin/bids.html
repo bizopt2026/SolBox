@@ -9,7 +9,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% include "admin/_bids_status.html" %}
 <form method="post" action="/admin/bids" class="form-page stack">
-  <section class="card stack">
+  <section class="card stack boxed">
     <h2>조달청 인증키</h2>
     <p class="muted help">공공데이터포털(data.go.kr)에서 "조달청_나라장터 입찰공고정보서비스"(End Point 가 <code>…/ad/BidPublicInfoService02</code>)와 "조달청_나라장터 낙찰정보서비스"(<code>…/as/ScsbidInfoService</code>, 계약정보서비스와 달라요)를 활용 신청한 뒤 받은 <b>일반 인증키(Decoding)</b>를 넣어요. 넣은 키는 다시 보여 주지 않아요.</p>
     <p>지금 키: {% if key_tail %}<b>…{{ key_tail }}</b> <span class="muted">(끝 4자)</span>{% else %}<span class="muted">아직 넣지 않았어요</span>{% endif %}</p>
@@ -18,7 +18,7 @@
       <p class="help" id="h-key">{{ "바꿀 때만 넣어요. 비워 두면 지금 키를 그대로 써요." if key_tail else "붙여 넣은 공백은 저절로 빠져요." }}</p></div>
     {% if key_tail %}<label class="check"><input type="checkbox" name="clear_key" value="1"> 인증키 지우기 (공고를 더 받지 않아요)</label>{% endif %}
   </section>
-  <section class="card stack">
+  <section class="card stack boxed">
     <h2>조건</h2>
     <div class="fld wide"><label for="f-keywords">검색어<span class="req" aria-hidden="true"> *</span></label>
       <input id="f-keywords" name="keywords" value="{{ form.keywords }}" aria-describedby="h-keywords">

@@ -328,12 +328,12 @@ def test_draft_unknown_or_bad_field_is_ignored_and_inactive_not_offered(app, adm
         url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
         _run(app, settings)
         page = user_client.get(url).text
-        assert "AI 초안이에요" in page and not re.search(r'<option value="\d+" selected', re.search(r'<select id="f-field_id".*?</select>', page, re.S).group(0)), bad
+        assert "AI가 썼어요 · 아직 확인 안 함" in page and not re.search(r'<option value="\d+" selected', re.search(r'<select id="f-field_id".*?</select>', page, re.S).group(0)), bad
     assert "- 환경" not in fake_claude.calls()[-1]["stdin"]  # 사용 안 하는 분야는 목록에 주지 않는다
     fake_claude.set(mode="ok", result=json.dumps({"summary": "한 줄"}))  # field 칸이 아예 없어도 된다
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
-    assert "AI 초안이에요" in user_client.get(url).text
+    assert "AI가 썼어요 · 아직 확인 안 함" in user_client.get(url).text
 
 
 def test_draft_does_not_override_existing_field(app, user_client, db, settings, fake_claude, worker_on):

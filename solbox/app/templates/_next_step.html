@@ -14,7 +14,7 @@
 {% if ns %}{% set _aig = ai_gate() %}
 <section class="nextstep{{ " " ~ ns.tone if ns.tone }}" id="{{ ns_id if ns_id is defined and ns_id else "next-step" }}"{% if oob is defined and oob %} hx-swap-oob="true"{% endif %} aria-label="다음 할 일" data-next="{{ ns.code }}">
   <div class="ns-say">
-    <p class="ns-head">{% if ns.when and ns.tone == "warn" %}<i class="late-mark" aria-hidden="true">!</i>{% endif %}{{ ns.when or "다음 할 일" }}</p>
+    <p class="ns-head">{{ ns.when or "다음 할 일" }}</p>
     <p class="ns-text">{{ ns.text }}</p>
     {% if ns.note %}<p class="ns-note">{{ ns.note }}</p>{% endif %}
     {% if ns_note is defined and ns_note %}<p class="ns-note">{{ ns_note }}</p>{% endif %}

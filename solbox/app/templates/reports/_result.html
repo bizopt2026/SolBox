@@ -51,7 +51,7 @@
   </div>
   {% endif %}
   {% with kinds=("report_summary",) %}{% include "reports/_job_here.html" %}{% endwith %}
-  {% if report.summary_md %}<div class="md">{{ report.summary_md | md }}</div>
+  {% if report.summary_md %}{% set ai_raw = summary_job and not confirmed and report.summary_md.strip() == (summary_job.result or "").strip() %}<div class="md{% if ai_raw %} ai-draft{% endif %}">{% if ai_raw %}<p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b></p>{% endif %}{{ report.summary_md | md }}</div>
   {% if summary_flags %}
   <div class="summary-check" data-code="summary-number-check">
     <p class="help"><span class="badge tone-warn">숫자 확인</span> 아래 줄의 숫자가 이 보고의 집계에 없어요. 보고서 파일 맨 위 "핵심 요약"이 되는 글이니 맞는지 확인하고 "직접 고치기"에서 고쳐 주세요 (지우지는 않았어요).</p>

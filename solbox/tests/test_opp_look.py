@@ -57,8 +57,8 @@ def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big,
     html = _page(world, o)
     strip = _strip(html)
     head, text = (re.search(rf'<p class="{c}">(.*?)</p>', strip, re.S).group(1) for c in ("ns-head", "ns-text"))
-    assert (_text(head).lstrip("! "), text) == (when, big)
-    assert ('class="late-mark"' in head) == ("지났어요" in when)  # 늦음은 색만이 아니라 느낌표와 글자로도 말한다
+    assert (_text(head), text) == (when, big)
+    assert ('class="nextstep warn"' in strip) == ("지났어요" in when)  # 늦음은 느낌표(app.css `.nextstep.warn .ns-head`)와 글자로 말한다
     assert re.findall(r'class="button(?: primary)?"[^>]*>([^<]+)</(?:summary|a|button)>', strip.split('class="ns-acts"')[1])[0] == labels[0]
     assert labels[1] in strip and len(_blue(html)) == 1
 
@@ -142,7 +142,7 @@ def test_unread_ai_words_are_marked_wherever_they_are(db, world):
     db.commit()
     html = _page(world, o)
     assert mark not in html.split('id="more"')[0]
-    box = _more(html).split('class="ai-unread"')[1].split("</section>")[0]
+    box = _more(html).split('class="ai-draft"')[1].split("</section>")[0]
     assert mark in box and box.index(mark) < box.index("견적을 기다려요.") < box.index("늦어질 수 있어요")
 
 
@@ -151,4 +151,4 @@ def test_words_without_a_source_say_so(db, world, verified):
     o = _opp(db, world, stage="negotiating")
     _insight(db, o, verified)
     band = _page(world, o).split('id="ai-band"')[1].split("</section>")[0]
-    assert band.count("근거 없음") == (0 if verified else 2) == band.count('class="no-ev-text"')
+    assert band.count("원문에서 근거를 찾지 못했어요") == (0 if verified else 2) == band.count('class="unsourced"') == band.count("no-src")

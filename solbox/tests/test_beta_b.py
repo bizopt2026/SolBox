@@ -654,7 +654,7 @@ def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):
     page = user_client.get(f"/research/runs/{run.id}").text
     assert "이번 조사의 동향은 모두" not in page
     assert 'class="badge tone-warn" data-code="unopened"' in page
-    assert re.search(r'<span class="badge tone-bad" data-code="nolink"[^>]*>출처 없음</span>', page)
+    assert re.search(r'<b class="no-src alone" data-code="nolink"[^>]*>출처 없음</b>', page)
 
 
 # ---- B8 ----

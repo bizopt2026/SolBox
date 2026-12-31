@@ -20,7 +20,7 @@
 <div class="dgrid">
   <div class="dmain">
     {# 받은 메모로 만든 기록 (2026-12-31): 기록한 본인에게는 맨 위에 "확인하기", 남에게는 "확인 전" 표시만. 원문은 본인만 본다 (app/minutes.py) #}
-    {% if activity.review_state == "pending" %}<section class="card stack memo-review-card" aria-label="회의록 확인">{% if review.mine %}<div class="card-head"><h2>회의록 확인하기<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span></h2></div>{% endif %}{% include "activities/_review.html" %}</section>
+    {% if activity.review_state == "pending" %}<section class="card stack memo-review-card boxed" aria-label="회의록 확인">{% if review.mine %}<div class="card-head"><h2>회의록 확인하기<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span></h2></div>{% endif %}{% include "activities/_review.html" %}</section>
     {% elif activity.review_state == "kept" %}<p class="memo-wait"><span class="badge {{ ont.tone_class("activity_review", "kept") }}">원문만</span> {% if transcript is not none %}AI 없이 보관한 기록이에요. 원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.{% else %}정리한 회의록이 없는 기록이에요.{% endif %}</p>{% endif %}
     {% if activity.summary_md and not review.mine %}
     <section class="card stack"><div class="card-head"><h2>{{ ont.prop("activity", "summary_md") }}</h2></div><div class="md">{{ activity.summary_md | md }}</div></section>

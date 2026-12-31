@@ -18,8 +18,8 @@
       {% if r.pick %}<label class="inbox-pick"><input type="checkbox" name="pick" value="{{ r.pick }}" form="inbox-bulk"{% if checked(r) %} checked{% endif %}><span class="sr-only">고르기: {{ r.title }} {{ r.text }}</span></label>{% else %}<span class="inbox-pick" aria-hidden="true"></span>{% endif %}
       <div class="inbox-main">
         <small class="muted">{{ ont.label(r.target_type) }} · <a href="{{ r.url }}">{{ r.title }}</a>{% if r.thread %} · 대화 "{{ r.thread }}"{% endif %} · {{ kdatetime(r.when) }}</small>
-        <b>{{ r.text }}</b>
-        {% if r.evidence %}<small class="muted">근거: “{{ r.evidence }}”{% if not r.verified %} · <span class="warn">원문에서 근거를 찾지 못했어요</span>{% endif %}</small>{% elif r.pick and not r.verified %}<small class="muted"><span class="badge tone-warn">확신 낮음</span></small>{% endif %}
+        <b{% if r.evidence and not r.verified %} class="unsourced"{% endif %}>{{ r.text }}</b>
+        {% if r.evidence %}<small class="muted">근거: “{{ r.evidence }}”{% if not r.verified %} <b class="no-src">원문에서 근거를 찾지 못했어요</b>{% endif %}</small>{% elif r.pick and not r.verified %}<small class="muted"><span class="badge tone-warn">확신 낮음</span></small>{% endif %}
       </div>
       <div class="inbox-act">
         {% if r.source == "contact" and r.person %}

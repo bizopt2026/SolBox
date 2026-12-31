@@ -38,17 +38,17 @@
         {% else %}
           {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 업셀링 포인트를 받지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 위 버튼으로 다시 시도해 주세요.</p>{% endif %}
           {% if suggestions %}
-          <p class="muted">AI 초안이에요. 근거 자료를 확인한 뒤 반영해 주세요.</p>
+          <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">근거 자료를 확인한 뒤 반영해 주세요.</span></p>
           <ul class="dept-points">
             {% for x in suggestions %}{% set name = x.solution.name if x.solution else x.materials[0].name %}{% set at = base ~ ("/suggestions/" ~ x.solution.id if x.solution else "/points/" ~ x.lead) %}
             <li>
-              {% if x.reason %}<p class="point-text">{{ x.reason }}</p>{% endif %}
-              <div class="point-meta">{% for m in x.materials %}<span>{{ material_chip(m) }}</span>{% else %}<span class="badge tone-bad">출처 없음</span>{% endfor %}{{ pill("confidence", x.confidence, "확신 " ~ ont.CONFIDENCE.get(x.confidence, "낮음")) }}{% if x.solution %}<a href="/solutions/{{ x.solution.id }}">{{ x.solution.name }}</a>{% else %}<span class="muted">아직 맞는 솔루션 없음</span>{% endif %}</div>
+              {% if x.reason %}<p class="point-text{% if not x.materials %} unsourced{% endif %}">{{ x.reason }}</p>{% endif %}
+              <div class="point-meta">{% for m in x.materials %}<span>{{ material_chip(m) }}</span>{% else %}<b class="no-src">출처 없음</b>{% endfor %}{{ pill("confidence", x.confidence, "확신 " ~ ont.CONFIDENCE.get(x.confidence, "낮음")) }}{% if x.solution %}<a href="/solutions/{{ x.solution.id }}">{{ x.solution.name }}</a>{% else %}<span class="muted">아직 맞는 솔루션 없음</span>{% endif %}</div>
               <div class="point-acts"><form method="post" action="{{ at }}/apply"><button type="submit" class="small" aria-label="{{ name }} 반영">반영</button></form>
               {{ confirm_link(at ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=name ~ " AI 추천 버리기") }}</div>
             </li>
             {% endfor %}
-          </ul>
+          </ul></div>
           {% elif d.ai_checked_at and not (job and job.status == "failed") %}<p class="muted">남은 포인트가 없어요. 모두 반영·버렸거나 맞는 솔루션과 자료를 찾지 못했어요 (마지막 확인 {{ kdatetime(d.ai_checked_at) }}).</p>
           {% elif not d.ai_checked_at and not job %}<p class="muted">"포인트 받기"를 누르면 이 건에 권할 말을 우리 솔루션과 리서치 자료를 근거로 초안으로 받아요.</p>{% endif %}
         {% endif %}

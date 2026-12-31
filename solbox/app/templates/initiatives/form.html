@@ -7,7 +7,7 @@
 {{ form_error(error) }}
 <form method="post" action="{{ "/initiatives/" ~ item.id if item else "/initiatives" }}" class="form-page">
   {% if item %}{{ rev_fields(item, conflict, "/initiatives/" ~ item.id) }}{% else %}{{ form_token() }}{% endif %}
-  <section class="card">
+  <section class="card boxed">
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("initiative", "title"), "title", form.title, required=true, error=error, wide=true) }}
@@ -21,7 +21,7 @@
       {{ text_field(ont.prop("initiative", "instructions"), "instructions", form.instructions, rows=3, help="이 과제 공간의 대화에서 AI가 지킬 것 (예: 보고는 숫자 먼저).") }}
     </div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>연결</h2>
     {{ check_picker("bm_ids", ont.prop("initiative", "bms"), bms, form.bm_ids) }}
     {{ check_picker("solution_ids", ont.prop("initiative", "solutions"), solutions, form.solution_ids) }}

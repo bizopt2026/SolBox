@@ -1,7 +1,7 @@
 {# 새 고객 · 새 파트너 카드. 컨텍스트: card #}
 {% from "_macros.html" import plan_head, plan_meta %}
 {% set k = card.item.key %}{% set v = card.v %}{% set b = card.brief %}
-<section class="card plan-item" id="item-{{ k }}">
+<section class="card plan-item boxed" id="item-{{ k }}">
   {{ plan_head(card) }}
   {% if card.item.from_cards %}
   <div class="plan-kind"><label>분류

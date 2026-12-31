@@ -36,7 +36,7 @@ def test_every_token_used_is_defined():
     known = set(tokens(CSS)) | set(re.findall(r"(--[\w-]+):", text))
     used = set(re.findall(r"var\((--[\w-]+)", CSS))
     assert used <= known, used - known
-    assert not re.search(r"var\(--(?:s\d+|fs-|fw-|r\)|r-|shadow)", resolved())  # 값으로 끝까지 풀린다
+    assert not re.search(r"var\(--(?:s\d+|fs-(?!do\b)|fw-|r\)|r-|shadow)", resolved())  # 값으로 끝까지 풀린다 (폭마다 값이 다른 --fs-do 는 이름으로 남는다)
 
 
 def test_reports_file_uses_the_same_colours():
