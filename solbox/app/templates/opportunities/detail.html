@@ -1,32 +1,33 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, props_card, opportunity_badge, stage_stepper, meta_card, bt_badges, ai_attrs, ai_note, ai_off_line %}
-{% from "_related.html" import related_card, main_cards %}
+{% from "_macros.html" import page_header, props_card, confirm_link, meta_card, ai_attrs, ai_note %}
+{% from "_related.html" import related_card %}
 {% block title %}{{ opp.name }}{% endblock %}
 {% block content %}
-{% set sub = [opp.customer.name, opp.bm.name if opp.bm else none] | select | join(" · ") %}
-{{ detail_head(opp.name, "/opportunities", opp, can_delete, crumbs=ui.crumbs("opportunity", opp.name), sub=sub or none) }}{# 단계는 바로 밑 단계 막대가 보여 준다 (재비평 F10). 다음 동작은 띠에 하나 (직관성 개선 2027-01-01) #}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% from "opportunities/_stage_path.html" import stage_path, side_stages with context %}
 {% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form, amount_form with context %}
+{# 새 모양 (2027-01-01, 디자인팀 모양 규칙): 지금 할 일 → 단계 길 → 핵심 정보(PC 는 오른쪽) → 내용 → 이어진 것·팀 대화. 자주 안 쓰는 것과 실패·보류·삭제는 "더 보기" 안 #}
+<div class="detail-look">
+{% call page_header(opp.name, crumbs=[(ont.label("opportunity"), "/opportunities"), (opp.customer.name, "/customers/" ~ opp.customer_id)], cls="detail") %}
+  <a class="button ghost" href="/opportunities/{{ opp.id }}/edit">수정</a>
+{% endcall %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form(), "amount": amount_form()} %}
 {% set ns_note = ("함께 챙길 것: " ~ stale_rest | join(" · ")) if stale_rest else "" %}
 {% set ns_stage = opp.stage %}
-{% include "_next_step.html" %}
-{% include "_flow.html" %}
-{% include "team_chat/_entry.html" %}
-{{ stage_stepper("/opportunities/" ~ opp.id ~ "/stage", ont.OPPORTUNITY_FLOW, ont.OPPORTUNITY_STAGES, opp.stage, ont.OPPORTUNITY_SIDE_STAGES, ont.prop("opportunity", "stage"), "opportunity_stage", notes=step_notes, skipped=step_skipped, undo=(request.query_params.get("prev") if flash else none)) }}
-{% include "opportunities/_ai.html" %}{# 돌고 있는 분석과 반영을 기다리는 제안이 있을 때만 (한 줄, 누르면 펴진다) #}
-{% set owner_name = (opp.owner.name or opp.owner.username) if opp.owner else "" %}
-{% if opp.amount or opp.expected_close or opp.owner %}{# 다음 할 일은 위 띠가 말한다: 같은 말을 두 번 적지 않는다 (직관성 개선 2027-01-01) #}
-<dl class="sumband" aria-label="진행 요약">
-  <div><dt>{{ ont.prop("opportunity", "amount") }}</dt><dd class="num big">{{ money.format_amount(opp.amount) or "–" }}</dd></div>
-  <div><dt>{{ ont.prop("opportunity", "expected_close") }}</dt><dd class="num big">{% if opp.expected_close %}{{ ui.short_date(opp.expected_close, today) }} {% set left = (opp.expected_close - today).days %}<small class="muted">{{ (left ~ "일 남음") if left >= 0 else ((-left) ~ "일 지남") }}</small>{% else %}–{% endif %}</dd></div>
-  <div><dt>{{ ont.prop("opportunity", "owner") }}</dt><dd>{% if opp.owner %}{{ owner_name }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} · {{ owner_team }}{% endif %}{% else %}–{% endif %}</dd></div>
-</dl>
-{% endif %}
+{% if ns and (ns_open or ns.note or ns.code not in ("won_done", "closed")) %}{% include "_next_step.html" %}{% endif %}{# 할 일이 없는 화면(마무리까지 끝난 수주, 실패·보류)은 띠를 두지 않는다. 확인할 말(note)이 남은 수주는 둔다 #}
+{{ stage_path() }}
+{% if opp.stage not in ont.OPPORTUNITY_FLOW %}<p class="stage-side-now">지금은 <b>{{ ont.OPPORTUNITY_STAGES[opp.stage] }}</b> 상태예요. 다시 하려면 위에서 단계를 골라요.</p>{% endif %}
+{% set brief_top = opp.stage in ont.OPPORTUNITY_OPEN_STAGES and (insight or ai_failed) %}
+{% set acts, needs = cards.get("R6:activity"), cards.get("R26:customer_need") %}
+{% set linked_cards = {"solution": cards.get("R28:solution"), "proposal": cards.get("R29:proposal"), "contract": cards.get("R61:contract")} %}
 <div class="dgrid">
+  {% include "opportunities/_key_info.html" %}
+  {% include "team_chat/_entry.html" %}
   <div class="dmain">
     {% if win_tasks %}{% include "opportunities/_win_card.html" %}{% endif %}
-    {{ main_cards(main) }}
+    {% if brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
+    {% include "opportunities/_ai.html" %}{# 돌고 있는 분석과 반영을 기다리는 제안이 있을 때만 (한 줄, 누르면 펴진다) #}
+    {% include "opportunities/_acts.html" %}
     {% if open_fus %}
     <section class="card" aria-labelledby="h-ofu">
       <header class="card-head"><h2 id="h-ofu">연결된 활동의 열린 후속 조치</h2></header>
@@ -35,22 +36,20 @@
       </ul>
     </section>
     {% endif %}
-    {% set cust_link %}<a href="/customers/{{ opp.customer_id }}">{{ opp.customer.name }}</a>{% endset %}
-    {% set bm_link %}{% if opp.bm %}<a href="/bms/{{ opp.bm_id }}">{{ opp.bm.name }}</a>{% endif %}{% endset %}
-    {% set project_cell %}{% if opp.project %}<a href="/projects/{{ opp.project_id }}">{{ opp.project.name }}</a>{% endif %}{% endset %}
-    {% set contacts_cell %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
-    {% set reason_cell %}{% if close_reason %}{{ close_reason }}{% if opp.close_note %} · {{ opp.close_note }}{% endif %}{% endif %}{% endset %}
-    {% set from_cell %}{% if came_from %}{{ came_from.label }} {% if came_from.url %}<a href="{{ came_from.url }}">{{ came_from.name }}</a>{% else %}<span class="muted">{{ came_from.name }}</span>{% endif %}{% endif %}{% endset %}
-    {{ props_card("기본 정보", [(ont.prop("opportunity", "customer"), cust_link), (ont.prop("opportunity", "contacts"), contacts_cell | trim), (ont.prop("opportunity", "bm"), bm_link), (ont.prop("opportunity", "business_types"), bt_badges(opp.business_type_codes) | trim), (ont.prop("opportunity", "project"), project_cell | trim)] + ([(ont.OPPORTUNITY_STAGES[opp.stage] ~ " " ~ ont.prop("opportunity", "close_reason"), reason_cell | trim)] if close_reason else []) + ([(ont.prop("opportunity", "source"), from_cell | trim)] if came_from else []) + [(ont.prop("opportunity", "memo"), opp.memo)], "/opportunities/" ~ opp.id ~ "/edit") }}
     {% if not win_tasks and opp.won_approved_on %}{# 수주 단계가 아닌데 결재일이 적힌 건: 목표 집계는 결재일만 보므로 값을 보인다 #}
     {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
     {{ props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
     {% endif %}
+  </div>
+  <aside class="daside" aria-label="이어진 것과 팀 대화">
+    {% include "opportunities/_linked.html" %}
+    {% include "team_chat/_card.html" %}
+  </aside>
     {# 자주 보지 않는 것은 한곳에 접는다 (직관성 개선 2027-01-01). 스크립트 없이 펴지고, 이 안을 가리키는 주소(#checks, #origin)로 오면 브라우저가 편다 #}
     <details class="formsec more-fold" id="more"{% if request.query_params.get("more") or ai_failed %} open{% endif %}>
-      <summary>더 보기 <span class="muted">{{ "이 수주의 출발점" if win_tasks else "브리핑 · 확인 항목" }} · 최근 접촉 · 변경 이력</span></summary>
+      <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 {{ checks.done }}/{{ checks.total }} · {% endif %}변경 이력 · AI · 다른 단계로 · 삭제</span></summary>
       <div class="more-body">
-    {% include "opportunities/_brief.html" %}
+    {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% include "opportunities/_lineage.html" %}
     {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4) #}
@@ -68,13 +67,12 @@
     {% set al, al_obj = alignment_view(opp), opp %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj = "opportunity", opp %}{% include "cowork/_entry.html" %}
     </details>
+    {{ related_card(related, hide_empty=true) }}
+    {{ side_stages() }}
     {{ meta_card(meta) }}
+    {% if can_delete %}<p class="more-delete">{{ confirm_link("/opportunities/" ~ opp.id ~ "/delete", cls="ghost danger", ask=((delete_impact(opp) ~ " ") if delete_impact(opp) else "") ~ "정말 삭제할까요?") }}</p>{% endif %}
       </div>
     </details>
-  </div>
-  <aside class="daside" aria-label="팀 대화와 연결">
-    {% include "team_chat/_card.html" %}
-    {{ related_card(related, hide_empty=true) }}
-  </aside>
+</div>
 </div>
 {% endblock %}

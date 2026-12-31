@@ -123,7 +123,7 @@ OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
 
 
-STRIP_SAYS = {"win": "수주 확정 내용을 적어요. 결재한 해의 실적에 들어가요.", "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
+STRIP_SAYS = {"win": next_steps.Say("수주 확정 내용을 적어요.", "결재한 해의 실적에 들어가요."), "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
@@ -148,7 +148,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     ns = next_steps.for_opportunities(db, user, [opp], now).get(opp.id)
     # 띠가 이미 말한 까닭(날짜 지남, 할 일 없음)은 빼고, 남은 까닭만 띠의 작은 글로 보인다
-    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next")]
+    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next") and not (code == "close_past" and ns.code == "negotiating")]
     ns_open = extra.pop("ns_open", "") or _asked_form(request, opp)
     if ns is not None and ns_open:
         # 폼을 펴서 열면 그 폼만 띠에 놓는다: 파란 버튼은 하나이고, 충돌로 그 사이 띠가 바뀌었어도 쓴 값은 그대로
@@ -159,7 +159,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **_without_strip_actions(relations.page_related(db, opp, user), ns), ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **(related := _without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
@@ -167,7 +167,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
-        step_notes={s: f"확인 {d}/{t}" for s, (d, t) in oai.stage_counts(opp).items()},
+        step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,

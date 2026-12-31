@@ -216,20 +216,20 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
 
 def band(db: Session, data: dict, today: date):
     """화면 맨 위 띠 하나 (`next_step.NextStep`, 없으면 None): 고칠 기록이 있으면 그것부터, 없고 올해 수주가 0건이면 진행 중인 건으로."""
-    from app.next_step import Action, NextStep
+    from app.next_step import Action, NextStep, Say
 
     gaps = [g for m in data["metrics"] for g in m.gaps]
     lost = {g["id"]: g for g in reversed(gaps) if g["lost"]}
     fix = lost or {g["id"]: g for g in reversed(gaps)}
     if fix:
         first = next(g for g in gaps if g["id"] in fix and (not lost or g["lost"]))
-        text = f"{len(fix)}건만 고치면 실적에 들어가요. 빈 날짜를 적으면 바로 세요." if lost else f"맞지 않는 수주 기록 {len(fix)}건을 고쳐요. 첫 기록부터 열어요."
+        text = Say(f"{len(fix)}건만 고치면 실적에 들어가요.", "빈 날짜를 적으면 바로 세요.") if lost else Say(f"맞지 않는 수주 기록 {len(fix)}건을 고쳐요.", "첫 기록부터 열어요.")
         return NextStep("goal_fix", text, "고치러 가기", "/goals", Action("고치러 가기", first["url"]), when="고칠 기록이 있어요", hue="check")
     won = next((m for m in data["metrics"] if m.code == "won"), None)
     if won is not None and not won.count and data["year"] == today.year:
         if db.scalar(select(Opportunity.id).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)).limit(1)) is not None:
-            return NextStep("goal_first_win", "올해 첫 수주를 챙겨요. 진행 중인 영업기회부터 봐요.", "영업기회 보기", "/goals", Action("진행 중 영업기회 보기", OPEN_OPPORTUNITIES), when="아직 올해 수주가 없어요")
-        return NextStep("goal_first_opportunity", "영업기회부터 만들어요. 올해 첫 수주로 이어져요.", "영업기회 만들기", "/goals", Action("영업기회 만들기", "/opportunities/new"), when="아직 올해 수주가 없어요")
+            return NextStep("goal_first_win", Say("올해 첫 수주를 챙겨요.", "진행 중인 영업기회부터 봐요."), "영업기회 보기", "/goals", Action("진행 중 영업기회 보기", OPEN_OPPORTUNITIES), when="아직 올해 수주가 없어요")
+        return NextStep("goal_first_opportunity", Say("영업기회부터 만들어요.", "올해 첫 수주로 이어져요."), "영업기회 만들기", "/goals", Action("영업기회 만들기", "/opportunities/new"), when="아직 올해 수주가 없어요")
     return None
 
 

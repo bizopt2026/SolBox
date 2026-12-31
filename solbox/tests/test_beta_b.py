@@ -68,7 +68,7 @@ def test_deck_routes_serve_two_versions(user_client, db, settings):
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요." in page
+    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요<" in page
     c = user_client.get(f"/proposals/{p.id}/deck")
     i = user_client.get(f"/proposals/{p.id}/deck?version=internal")
     assert "_%EA%B3%A0%EA%B0%9D%EC%9A%A9.pptx" in c.headers["content-disposition"]
