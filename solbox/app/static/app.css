@@ -3052,6 +3052,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .nextstep.warn .ns-text { color: var(--bad-deep); }
 .ns-acts { flex: none; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: var(--s2); }  /* 파란 버튼이 오른쪽 끝, 휴대폰에서는 위 */
 .ns-acts form { margin: 0; }
+@media (min-width: 601px) { .ns-acts > .button, .ns-acts > form, .ns-acts > form > button, .ns-form > summary { flex: none; white-space: nowrap; } }  /* 넓은 화면에서 띠의 버튼 글자가 꺾이지 않는다. 휴대폰은 밑의 600px 규칙이 한 줄씩 채운다 */
 .ns-form > summary { list-style: none; cursor: pointer; }
 .ns-form > summary::-webkit-details-marker { display: none; }
 .nextstep:has(.ns-form[open]) { flex-wrap: wrap; }
