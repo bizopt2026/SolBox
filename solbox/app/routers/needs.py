@@ -5,7 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update as sa_update
 from sqlalchemy.orm import Session, selectinload
 
 from app import guards, history, matching, needs as needs_lib, next_step, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
@@ -17,6 +17,7 @@ from app.main import render
 from app.models import Customer, CustomerNeed, Opportunity, SolutionField, User, activity_light
 from app.redraw import redraws
 from app.routers._common import PER_PAGE, get_or_404, paginate, resync_objects, search_by_name
+from app import need_fields
 from app.security import require_user
 
 router = APIRouter(prefix="/needs")
@@ -27,6 +28,7 @@ BAD_CUSTOMER = ui.FieldError("알 수 없는 고객이에요. 목록에서 다�
 BAD_STATUS = ui.FieldError("알 수 없는 상태예요. 목록에서 다시 골라 주세요.", "status")
 GROUPS = {"customer": "고객", "field": "분야"}
 NO_CUSTOMER = "고객 미연결"
+NO_FIELD = "none"  # 목록 주소의 `?field_id=none`: 분야를 안 적은 니즈
 
 
 def title_of(need: CustomerNeed) -> str:
@@ -69,7 +71,7 @@ def _related_objects(db: Session, need: CustomerNeed, extra=()) -> list:
     return [x for x in (need.activity, opp, customer, *extra) if x is not None]
 
 
-def _rows(db: Session, q: str, customer_id, field_id) -> list[CustomerNeed]:
+def _rows(db: Session, q: str, customer_id, field_id, blank: bool = False) -> list[CustomerNeed]:
     stmt = select(CustomerNeed).options(selectinload(CustomerNeed.activity).options(*activity_light()), selectinload(CustomerNeed.field))  # 나온 활동 기록은 제목·번호만 쓴다
     text = q.strip()
     if text:
@@ -79,6 +81,8 @@ def _rows(db: Session, q: str, customer_id, field_id) -> list[CustomerNeed]:
         stmt = stmt.where(CustomerNeed.customer_id == customer_id)
     if field_id is not None:
         stmt = stmt.where(CustomerNeed.field_id == field_id)
+    if blank:  # `?field_id=none`: 분야를 안 적은 열린 니즈 (추천 카드의 건수와 같은 조건)
+        stmt = stmt.where(CustomerNeed.field_id.is_(None), matching.OPEN)
     return list(db.scalars(stmt.order_by(CustomerNeed.created_at.desc(), CustomerNeed.id.desc())))
 
 
@@ -109,10 +113,11 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     if customer_id.strip():
         cid = parse_id(customer_id)
         bad_filter = cid is None
-    if field_id.strip():
+    blank = field_id.strip() == NO_FIELD
+    if field_id.strip() and not blank:
         fid = parse_id(field_id)
         bad_filter = bad_filter or fid is None
-    rows = [] if bad_filter else _rows(db, q, cid, fid)
+    rows = [] if bad_filter else _rows(db, q, cid, fid, blank)
     counts: dict[str, int] = {}
     for n in rows:
         counts[needs_lib.effective_status(n)] = counts.get(needs_lib.effective_status(n), 0) + 1
@@ -136,10 +141,12 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
                     "href": request.url.path + (("?" + urlencode(keep + ([("group", code)] if code else []))) if keep or code else "")}
                    for code, label in (("", "없음"), *GROUPS.items())]
     counts_by_field = matching.solution_counts(db)
-    plain = not (q.strip() or status_now or cid or fid or bad_filter)  # 찾거나 걸러 본 목록에는 알림을 그리지 않는다 (그 조건의 수가 아니다)
-    return render(request, "needs/list.html", gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
+    plain = not (q.strip() or status_now or cid or fid or blank or bad_filter)  # 찾거나 걸러 본 목록에는 알림을 그리지 않는다 (그 조건의 수가 아니다)
+    fields = need_fields.Fields(db) if blank and pg.items else None  # 분야를 안 적은 것만 볼 때: 줄마다 맞을 것 같은 분야를 권한다
+    return render(request, "needs/list.html", blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
+                  gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
                   solution_counts=counts_by_field, pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
-                  group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or bad_filter),
+                  group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or blank or bad_filter),
                   source_label=needs_lib.source_label, effective_status=needs_lib.effective_status, title_of=title_of)
 
 
@@ -167,7 +174,7 @@ def create(
     db.commit()
     db.refresh(need)
     resync_objects(db, mirror, _related_objects(db, need))
-    return once.done(notices.redirect(f"/needs/{need.id}", "created"))
+    return once.done(notices.redirect(f"/needs/{need.id}", "created" if need.field_id is not None else "need_created_no_field"))
 
 
 @router.get("/{need_id}")
@@ -175,7 +182,7 @@ def detail(need_id: int, request: Request, user: User = Depends(require_user), d
     need = get_or_404(db, CustomerNeed, need_id)
     opp = db.get(Opportunity, need.opportunity_id) if need.opportunity_id is not None else None
     customer = db.get(Customer, need.customer_id) if need.customer_id is not None else None
-    return render(request, "needs/detail.html", need=need, opp=opp, customer=customer, title=title_of(need), matches=matching.for_need(db, user, need),
+    return render(request, "needs/detail.html", picks=need_fields.Fields(db).suggest(need.content) if need.field_id is None else [], similar=need_fields.for_need(db, need), blank_needs=matching.blank_needs(db), need=need, opp=opp, customer=customer, title=title_of(need), matches=matching.for_need(db, user, need),
                   status=needs_lib.effective_status(need), source=needs_lib.source_label(need),
                   can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user),
                   changes=history.change_rows(db, need), ns=next_step.for_needs(db, user, [need]).get(need.id))  # 상태·영업기회 이력 (2026-12-02)
@@ -234,6 +241,27 @@ def update(
     db.refresh(need)
     resync_objects(db, mirror, [*before, *_related_objects(db, need)])
     return notices.redirect(f"/needs/{need.id}", "saved")
+
+
+@router.post("/{need_id}/field")
+def set_field(need_id: int, field_id: str = Form(""), back: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+              mirror: KnowledgeMirror = Depends(get_mirror)):
+    """권한 분야를 눌러 적는다. **비어 있을 때만** 적는다: 그 사이 다른 사람이 적은 분야는 바꾸지 않는다."""
+    need = get_or_404(db, CustomerNeed, need_id)
+    url = f"/needs?field_id={NO_FIELD}" if back == "list" else f"/needs/{need.id}#matches"
+    fid, err = sfields.resolve_form(db, field_id)
+    if err or fid is None:
+        raise HTTPException(status_code=400, detail=str(err or sfields.BAD_FIELD))
+    db.execute(sa_update(CustomerNeed).where(CustomerNeed.id == need.id).values(id=need.id).execution_options(synchronize_session=False))  # 쓰기 잠금을 먼저 잡고 다시 읽는다
+    db.refresh(need)
+    if need.field_id is not None:
+        db.rollback()
+        return notices.redirect(url, "need_field_taken")
+    need.field_id = fid
+    db.commit()
+    db.refresh(need)
+    resync_objects(db, mirror, _related_objects(db, need))
+    return notices.redirect(url, "need_field_set")
 
 
 def load_deletable(db: Session, user: User, need_id) -> CustomerNeed:
