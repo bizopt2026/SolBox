@@ -159,3 +159,28 @@ def test_last_contact_includes_where_the_need_came_from(db):
     db.commit()
     assert opps.activity_touches(db, [opp, plain]) == {opp.id: date(2026, 12, 20), plain.id: None}
     assert relations.latest_activity_dates(db, "opportunity", [opp.id]) == {opp.id: date(2026, 12, 20)}
+
+
+def test_last_contact_leaves_out_activities_the_viewer_cannot_see(app, db):
+    from app import visibility
+    from tests.conftest import make_user
+    from tests.test_team_visibility import _team
+
+    a, b = _team(db, "A팀"), _team(db, "B팀")
+    kim, park = make_user(db, "kim"), make_user(db, "park")
+    kim.team_id, park.team_id = a.id, b.id
+    c = Customer(name="한빛병원")
+    db.add(c)
+    db.flush()
+    opp = Opportunity(name="냉방", customer_id=c.id, owner_user_id=kim.id)
+    db.add(opp)
+    db.flush()
+    for who, day in ((kim, date(2026, 12, 1)), (park, date(2026, 12, 20))):
+        act = Activity(raw_text="회의", title="회의", date=day, created_by_id=who.id)
+        act.needs = [CustomerNeed(position=0, customer_id=c.id, content=f"니즈 {day}", opportunity_id=opp.id)]
+        db.add(act)
+    db.commit()
+    with app.state.session_factory() as s:
+        assert relations.latest_activity_dates(s, "opportunity", [opp.id]) == {opp.id: date(2026, 12, 20)}
+        s.info[visibility.VIEWER_KEY] = visibility.viewer_of(s.get(type(kim), kim.id))
+        assert relations.latest_activity_dates(s, "opportunity", [opp.id]) == {opp.id: date(2026, 12, 1)}

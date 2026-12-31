@@ -1788,8 +1788,8 @@ LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "contract": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project")),
 }
 # 목록의 "최근 활동" 칸이 보는 관계 (연결된 활동 기록의 가장 늦은 일자). 여기 없는 유형은 "수정일" 을 보인다.
+# 영업기회는 그 니즈가 나온 활동 기록(D9)도 만난 것으로 센다 (2027-01-01, `relations._last_met`).
 LIST_LATEST_ACTIVITY: dict[str, str] = {"solution": "R4", "customer": "R5", "partner": "R7", "project": "R6", "opportunity": "R6"}
-LATEST_ACTIVITY_ALSO: dict[str, tuple[str, ...]] = {"opportunity": ("D9",)}  # 이 영업기회의 니즈가 나온 활동 기록도 만난 것이다 (2027-01-01)
 
 # ---- JSON·글에 든 관계의 해석기 ----
 # (관계 키, 출발 유형, 도착 유형) -> 함수(db, 출발 번호들) -> [(출발 번호, 도착 번호, 덧붙임|None)]. 모델은 늦게 불러온다.
