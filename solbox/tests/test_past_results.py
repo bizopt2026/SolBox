@@ -2,7 +2,7 @@
 고객에게 가는 글에는 나오지 않게."""
 import pytest
 
-from app import deck, ontology, past_results
+from app import deck, ontology, past_results, proposals
 from app.ai.proposal_tasks import _outline_values, directions_prompt
 from app.models import Customer, Opportunity, Solution
 from tests.conftest import make_user, refining_proposal
@@ -90,7 +90,24 @@ def test_outline_never_gets_past_results(db, settings):
     assert LOST["competitor"] not in "\n".join(str(v) for v in _outline_values(db, p, p.directions[0]).values())
 
 
-@pytest.mark.parametrize("text", ["지난 제안은 가격 때문에 실패했습니다", "이전 고객에서 탈락한 까닭", "실패 사유: 가격", "수주 사유는 기술", "다른 고객 건의 실패를 넘어"])
+TELLS = [  # 우리의 지난 결과를 말하는 글: 고객용 파일에서 뺀다
+    "지난번에는 가격 때문에 수주하지 못했습니다", "실주 사유: 가격", "수주에 실패한 원인", "이전 제안은 경쟁사에 밀렸습니다", "지난 제안은 가격 때문에 실패했습니다",
+    "이전 고객에서 탈락한 까닭", "수주 사유는 기술", "다른 고객 건의 실패를 넘어", "지난 입찰 탈락 사유", "지난번 입찰에서 떨어졌습니다", "과거 제안이 채택되지 못한 점을 보완",
+    "수주를 놓친 까닭은 납기", "수주 실패 이유는 일정", "앞선 공모에서 선정되지 않았습니다", "이전 제안은 가격이 높아 탈락했습니다",
+]
+UNSURE = [  # 애매한 글: 지우지 않고 확인할 점에 적는다
+    "실패 이유는 가격", "실패 원인: 가격", "실패 사유: 가격", "실패 사유를 화면에 보여 줍니다", "다른 고객의 실패에서 배운 점", "귀사가 수주에 실패한 원인을 분석합니다",
+    "제안이 채택되지 않았습니다", "입찰에 실패한 업체도 지원합니다", "지난 제안 이후 장비가 통신에 실패했습니다", "이전 제안은 현장 통신이 실패한 원인을 담았습니다",
+]
+ORDINARY = [  # 보통 제안의 말: 그대로 두고 표시도 하지 않는다
+    "다른 고객의 통신 실패율 0.1%", "이전 영업점의 결제 실패를 줄입니다", "결제 실패 사유 안내", "이 제안은 설비 실패 위험을 줄입니다", "경쟁사 장비의 통신 실패율", "입찰 실패 시 환불",
+    "지난 사업의 수주 실적 10건", "통신 실패가 줄어듭니다", "고장 원인을 가립니다", "다른 고객의 도입 사례", "지난해 같은 기간보다 20% 절감", "결제 실패 원인 분석",
+    "지난 제안에서 말씀드리지 못했던 점을 더했습니다", "매실주 제조 공정", "실주행 거리 1만 km", "실주소 확인", "지난 제안 이후 통신 실패율을 낮췄습니다",
+    "영업시간 중 결제 실패 원인을 찾습니다", "타일 탈락 방지 공법을 제안합니다", "이전 설비는 실패가 잦습니다. 이번 제안은 이중화합니다",
+]
+
+
+@pytest.mark.parametrize("text", TELLS)
 def test_customer_file_drops_talk_of_past_results(text):
     slide = {"kind": "bullets", "title": "제안", "bullets": ["전력비 10% 절감", text], "icons": ["bolt", "shield"]}
     stats = {}
@@ -98,6 +115,15 @@ def test_customer_file_drops_talk_of_past_results(text):
     assert out["bullets"] == ["전력비 10% 절감"] and stats["removed"] == 1
 
 
-@pytest.mark.parametrize("text", ["지난 사업의 수주 실적 10건", "통신 실패가 줄어듭니다", "고장 원인을 가립니다", "다른 고객의 도입 사례", "지난해 같은 기간보다 20% 절감", "결제 실패 원인 분석"])
+@pytest.mark.parametrize("text", UNSURE + ORDINARY)
 def test_customer_file_keeps_ordinary_words(text):
     assert not deck.has_internal_mark(text)
+
+
+@pytest.mark.parametrize("text", TELLS + UNSURE + ORDINARY)
+def test_slide_is_marked_only_when_unsure(text):
+    slide = {"title": "제안", "bullets": ["전력비 10% 절감", text], "needs_check": ["다른 점"]}
+    once = proposals.flag_past_results({"slides": [slide]})
+    want = ["다른 점"] + ([] if text in ORDINARY else [proposals.PAST_RESULT_CHECK])
+    assert once["slides"][0]["needs_check"] == want and once["slides"][0]["bullets"] == slide["bullets"]
+    assert proposals.flag_past_results(once) == once and slide["needs_check"] == ["다른 점"]

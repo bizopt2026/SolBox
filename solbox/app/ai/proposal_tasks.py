@@ -23,7 +23,7 @@ from app.job_progress import StepProgress
 from app.korean import josa
 from app import past_results
 from app.models import AIJob, Proposal, ProposalMessage
-from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
+from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_past_results, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
 
 
@@ -654,7 +654,7 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
             return "deleted"
         if p.active_job_id != job_id:
             return "superseded"
-    outline = flag_skill_leaks(outline, skills_record["items"])
+    outline = flag_past_results(flag_skill_leaks(outline, skills_record["items"]))
     slides, raised = deck_promote.promote(materials.flag_ai_slides(db, p, outline["slides"]))  # 글을 다 확인한 뒤 한 번 (검토를 쓰든 버리든): 이미 있는 내용으로 새 모양을 그릴 수 있으면 모양만 바꾼다
     log.info("outline layouts: %d raised, %d with evidence (job %s)", raised, deck_promote.evidence_count(slides), job_id)
     outline = {**outline, "slides": slides}
@@ -781,7 +781,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     if not index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
-    new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
+    new = flag_past_results(flag_skill_leaks({"slides": [new]}, skill_items))["slides"][0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
