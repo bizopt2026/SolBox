@@ -117,7 +117,7 @@ def test_u2_success_line_on_outline_page(user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/deck", data={"back": "outline"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and "고객용 PPT 내려받기" in page.split('id="deck"')[1]
+    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
 
 
 def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, monkeypatch, caplog):
