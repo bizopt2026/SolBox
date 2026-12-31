@@ -62,7 +62,8 @@ def _review(db: Session, job_input: dict, runner: ClaudeRunner, settings: Settin
     opp = db.get(Opportunity, oid)  # 실행하는 동안 지워졌거나 닫혔을 수 있다
     if opp is None or opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return json.dumps({"skipped": True}, ensure_ascii=False)
-    suggestions = oai.clean_suggestions(out, opp, texts, today)
+    suggestions = [{**s, "value": materials.marked(s["value"], found, oai.MAX_NEXT_STEP)} if s.get("field") == "next_step" and materials.leans([s["value"]], found) else s
+                   for s in oai.clean_suggestions(out, opp, texts, today)]
     insight = oai.save_insight(db, opp, job_input.get("_job_id"), briefing := oai.clean_briefing(out, given), suggestions, basis)
     materials.record_citations(db, "opportunity", opp.id, oai.action_places(briefing))
     db.commit()

@@ -297,6 +297,13 @@ def _bulk_notice(value: str) -> Notice | None:
     return Notice("warn" if skipped else "ok", text)
 
 
+def _idea_held_notice(value: str) -> Notice | None:
+    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
+    if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 2 and int(value)):
+        return None
+    return Notice("warn", f"AI 초안을 이 사업 모델에 썼어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
+
+
 def _memo_batch_notice(value: str) -> Notice | None:
     """`<만든 수>` → "메모 3건을 활동 기록으로 남겼어요." (메모함 여러 건 기록, 클릭 줄이기 2026-12-21)"""
     if not (value.isascii() and value.isdecimal()) or len(value) > 4:
@@ -309,6 +316,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,
     "ai_bulk": _bulk_notice,
+    "bm_idea_held": _idea_held_notice,
     "memo_batch": _memo_batch_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),

@@ -50,8 +50,10 @@ def test_new_business_uses_only_picked_materials(app, user_client, db, settings,
     part = page.split('id="ai-ideas"')[1].split("</section>")[0]
     assert "지금 해야 하는 이유" in part and "근거 자료" in part and f'href="/research/candidates/{m.id}"' in part and part.count("본문 미확인") == 1
     assert places(db, m) == [("bm", "ai", "AI 초안 1")] and places(db, other) == []
-    user_client.post(f"/bms/{b.id}/ideas/0/apply")
+    page = user_client.post(f"/bms/{b.id}/ideas/0/apply").text
     db.expire_all()
+    assert "문장 1개는 메모로 옮기지 않았어요" in page and "요금이 올라요" not in b.memo
+    assert "요금이 올라요" not in (settings.knowledge_dir / "bms" / f"{b.id}.md").read_text(encoding="utf-8")  # 제안 AI 가 읽는 사본에도 없다
     assert "지금 해야 하는 이유: 교체 시기가 몰려요" in b.memo and places(db, m) == [("bm", "ai", "AI 초안 1")]  # 안을 쓴 뒤에도 근거는 이어져 있다
 
 
@@ -211,3 +213,36 @@ def test_only_weekly_reports_get_the_line(user_client, db):
     r = report(db, "month", date(2026, 12, 1), date(2026, 12, 31))
     assert reports.data_of(db, r)["market_trend"] is None and reports.report_content(db, r)["trend"] is None
     assert "이번 주 시장 동향" not in user_client.get(f"/reports/{r.id}?step=result").text
+
+
+# ---- 보안팀 확인 2026-12-31 ----
+
+def test_numbers_of_unverified_material_are_marked_when_an_idea_is_used(app, user_client, db, settings, fake_claude):
+    shut = found(db, "전력 요금 인상 전망", SHUT, "요금이 31.7퍼센트 오른다")
+    b = plan(app, user_client, db, settings, fake_claude, [{"text": "요금이 31.7% 올라요", "material_ids": [shut.id]}], shut)
+    b.ideas = [{**b.ideas[0], "revenue_model": "31.7% 인상분을 나눈다", "rationale": "묶어 판다"}]
+    db.commit()
+    user_client.post(f"/bms/{b.id}/ideas/0/apply")
+    db.expire_all()
+    assert b.revenue_model == f"31.7% 인상분을 나눈다 {materials.MARK}" and "31.7" not in b.memo and materials.MARK not in b.memo
+
+
+def test_next_step_suggestion_with_an_unverified_number_is_marked(app, user_client, db, settings, fake_claude):
+    c = Customer(name="가상공장", industry="변압기 제조")
+    o = Opportunity(name="가상공장 설비 진단", customer=c, stage=ontology.OPPORTUNITY_OPEN_STAGES[0])
+    db.add_all([c, o, Activity(title="회의", kind="meeting", date=date(2026, 12, 20), raw_text="요금 이야기를 하기로 함", opportunities=[o])])
+    db.commit()
+    found(db, "변압기 전력 요금 전망", SHUT, "요금이 31.7퍼센트 오른다")
+    fake_claude.set(mode="ok", result=json.dumps({"briefing": {}, "fields": {"next_step": {"value": "31.7% 인상을 설명한다", "evidence": "요금 이야기를 하기로 함"}}}, ensure_ascii=False))
+    user_client.post(f"/opportunities/{o.id}/ai/review")
+    work(app, settings, db)
+    assert opportunity_ai.latest_insight(db, o.id).suggestions[0]["value"] == f"31.7% 인상을 설명한다 {materials.MARK}"
+
+
+def test_report_files_do_not_carry_links_or_tags_from_material_names(db, tmp_path):
+    found(db, "[눌러요](https://bad.example.test) <img src=x> 동향", {**OPEN, "title": "<b>기사</b> [1]"})
+    c = reports.report_content(db, report(db))
+    text = write(c, "md", tmp_path, "보고").read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if "이번 주 시장 동향" in x)
+    assert "](https://bad" not in line and "<img" not in line and "<b>" not in line and f"](<{OPEN['url']}>)" in line
+    assert "<img" not in write(c, "html", tmp_path, "보고").read_text(encoding="utf-8")

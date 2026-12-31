@@ -92,6 +92,11 @@ def _md_table(head: list[str], rows: list) -> list[str]:
     return out + [""]
 
 
+def _md_plain(text: str) -> str:
+    """웹에서 온 글을 MD 에 한 줄로 넣을 때: 링크 문법과 HTML 태그로 읽히지 않게 대괄호와 꺾쇠를 다른 글자로 바꾼다."""
+    return _cell(text).translate(str.maketrans("[]<>", "()〈〉"))
+
+
 def _md(c: dict) -> str:
     notes = c["notes"]
     made = "솔박스 기록 기준" + (f", {c['confirmed_at']} 확정" if c["confirmed_at"] else "")
@@ -99,7 +104,7 @@ def _md(c: dict) -> str:
            f"- 작성: {c['author']} ({made})" if c["author"] else f"- 작성: {made}", ""]
     out += ["## 핵심 요약", ""] + [f"- {s}" for s in c["headline"]] + [""]
     if t := c.get("trend"):
-        out += [f"**{t['label']}**: {t['text']} (출처: [{t['source'].replace('[', '(').replace(']', ')')}](<{t['url'].replace('>', '%3E')}>), {t['day']} 조사)", ""]
+        out += [f"**{t['label']}**: {_md_plain(t['text'])} (출처: [{_md_plain(t['source'])}](<{t['url'].replace('<', '%3C').replace('>', '%3E')}>), {t['day']} 조사)", ""]
     out += _md_table([t[0] for t in c["top"]], [[f"{v} ({d})" if d else v for _, v, d, _ in c["top"]]])
     if c["others"]:
         out += [f"그 밖의 숫자: {c['others']}", ""]

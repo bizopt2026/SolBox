@@ -249,6 +249,21 @@ def idea_sig(idea: dict) -> str:
     return hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
 
+def _movable(db: Session, idea: dict) -> tuple[list, str, int]:
+    """메모로 옮길 "지금 해야 하는 이유": (안이 근거로 쓴 자료들, 옮길 글, 옮기지 않은 문장 수). 메모는 지식 사본을 거쳐 제안 AI 가 읽으므로,
+    본문을 확인하지 않은 자료(지워진 자료도)를 근거로 든 문장은 옮기지 않는다 (보안팀 확인 2026-12-31). 안에는 그대로 남아 화면에서 표시와 함께 보인다."""
+    infos = materials.infos(db, idea_materials(idea))
+    rows = idea.get("why_now") or []
+    kept = [x["text"] for x in rows if all(i in infos and infos[i].proven for i in x.get("material_ids") or [])]
+    return list(infos.values()), " ".join(kept), len(rows) - len(kept)
+
+
+def held_reasons(db: Session, bm: BM, index: int) -> int:
+    """이 안을 쓰면 옮기지 않는 문장 수 (알림에 적는다)."""
+    ideas = bm.ideas or []
+    return _movable(db, ideas[index])[2] if 0 <= index < len(ideas) else 0
+
+
 def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str | None:
     """"이 안 쓰기": 한 줄 설명·대상 고객·수익 구조·대표 사업방식·솔루션을 그 안으로, 이름이 비었으면 이름도, 이유는 메모 끝에. 오류면 글.
     `sig` 는 화면에 보인 안의 지문: 그 사이 안이 바뀌었으면 쓰지 않는다. 새 안을 만드는 중이어도 쓰지 않는다."""
@@ -265,16 +280,21 @@ def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str |
     if sig is not None and sig != idea_sig(ideas[index]):
         return IDEA_CHANGED
     idea = ideas[index]
+    given, why, _held = _movable(db, idea)
+
+    def moved(key: str) -> str:
+        text = idea.get(key) or ""
+        return materials.marked(text, given, limit=1100) if materials.leans([text], given) else text  # 미확인 자료의 숫자를 옮겨 적은 칸에는 표시를 남긴다
+
     bm.name = bm.name.strip() or idea["name"]
-    bm.summary = idea.get("summary") or bm.summary
-    bm.target_customers = idea.get("target_customers") or bm.target_customers
-    bm.revenue_model = idea.get("revenue_model") or bm.revenue_model
+    bm.summary = moved("summary") or bm.summary
+    bm.target_customers = moved("target_customers") or bm.target_customers
+    bm.revenue_model = moved("revenue_model") or bm.revenue_model
     if idea.get("business_type") in ontology.BUSINESS_TYPES:
         bm.business_type = idea["business_type"]
     bm.solutions = [s for s in (db.get(Solution, i) for i in idea.get("solution_ids", [])) if s is not None]
-    why = " ".join(x["text"] for x in idea.get("why_now") or [])
     if idea.get("rationale") or why:
-        note = f"[AI 안 \"{idea['name']}\"의 이유] " + "\n".join(x for x in (idea.get("rationale"), f"지금 해야 하는 이유: {why}" if why else "") if x)
+        note = f"[AI 안 \"{idea['name']}\"의 이유] " + "\n".join(x for x in (moved("rationale"), f"지금 해야 하는 이유: {why}" if why else "") if x)
         bm.memo = f"{bm.memo.rstrip()}\n\n{note}".strip() if bm.memo else note
     bm.ideas = [{**x, "used": i == index} for i, x in enumerate(ideas)]  # 새 목록을 대입한다 (제자리 수정 금지)
     return None

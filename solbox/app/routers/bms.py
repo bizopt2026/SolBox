@@ -208,11 +208,12 @@ def apply_idea(
     before = opps.dependents(db, bm)
     if error := bm_plan.apply_idea(db, bm, index, sig):
         return _detail_page(request, db, user, bm, error)
+    held = bm_plan.held_reasons(db, bm, index)
     db.commit()
     db.refresh(bm)
     mirror.sync(bm)
     resync_objects(db, mirror, [*before, *opps.dependents(db, bm)])
-    return notices.redirect(f"/bms/{bm.id}", "bm_idea_applied")
+    return notices.redirect(f"/bms/{bm.id}", f"bm_idea_held.{held}" if held else "bm_idea_applied")
 
 
 @router.post("/{bm_id}/stage")
