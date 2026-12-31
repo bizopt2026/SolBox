@@ -1,4 +1,4 @@
-"""기록의 유래(origin): 코드 목록·관계 정의, 쓰는 곳, 화면 표시, 지울 때 정리, 한 번의 되짚어 채우기."""
+"""기록의 등록 경로(origin): 코드 목록·관계 정의, 쓰는 곳, 화면 표시, 지울 때 정리, 한 번의 되짚어 채우기."""
 import logging
 import sqlite3
 from datetime import datetime, timedelta
@@ -39,7 +39,7 @@ def test_origin_code_list_and_relations_are_defined():
     for table in ("solutions", "activities", "customers", "partners"):
         assert f"{table}.origin_type" in rel["R22"].physical.split() and f"{table}.origin_id" in rel["R22"].physical.split()
     for code in ("solution", "partner", "customer", "activity"):
-        assert ontology.prop(code, "origin") == "유래"
+        assert ontology.prop(code, "origin") == "등록 경로"
 
 
 def test_columns_exist_and_are_nullable(app):
@@ -71,7 +71,7 @@ def test_new_names_inside_activity_save_are_manual_and_existing_are_untouched(us
     user_client.post("/activities", data={"raw_text": "메모", "new_customers": ["기존 고객", "새 고객"],
                                           "new_solutions": ["새 솔루션"], "new_partners": ["새 파트너"]})
     db.expire_all()
-    assert db.query(Customer).filter_by(name="기존 고객").one().origin_type is None  # 연결만: 유래를 바꾸지 않는다
+    assert db.query(Customer).filter_by(name="기존 고객").one().origin_type is None  # 연결만: 등록 경로를 바꾸지 않는다
     for model, name in ((Customer, "새 고객"), (Solution, "새 솔루션"), (Partner, "새 파트너")):
         assert db.query(model).filter_by(name=name).one().origin_type == "manual"
 
@@ -114,7 +114,7 @@ def test_add_contact_changes_no_origin(app, user_client, db, settings):
     assert user_client.post(f"/intake/{it.id}/apply", data=form_from_page(user_client, it), follow_redirects=False).status_code == 303
     db.expire_all()
     assert db.get(Partner, p.id).origin_type == "manual" and db.get(Customer, c.id).origin_type is None
-    person = db.get(Partner, p.id).contacts[0]  # 사람은 담당자 기록으로 (영업 D): 회사의 유래는 그대로, 담당자의 유래는 이 묶음
+    person = db.get(Partner, p.id).contacts[0]  # 사람은 담당자 기록으로 (영업 D): 회사의 등록 경로는 그대로, 담당자의 등록 경로는 이 묶음
     assert person.phone == "010-1234-5678" and (person.origin_type, person.origin_id) == ("intake", it.id)
 
 
@@ -171,7 +171,7 @@ def test_run_page_marks_registered_suggestions_and_trends(user_client, db, setti
 # ---- 화면 ----
 
 def _line(html: str) -> str:
-    """'유래:' 줄의 글자 (없으면 빈 글자). 베타 R 의 "AI 생성" 배지는 빼고 본다 (배지는 tests/test_beta_r.py 가 본다)."""
+    """'등록 경로:' 줄의 글자 (없으면 빈 글자). 베타 R 의 "AI 생성" 배지는 빼고 본다 (배지는 tests/test_beta_r.py 가 본다)."""
     import re
 
     m = re.search(r'<p class="origin[^"]*">(.*?)</p>', html, re.S)
@@ -204,9 +204,9 @@ def test_detail_pages_show_intake_origin_with_link_for_owner_and_admin_only(app,
     for url in pages:
         for client in (user_client, admin_client):  # 올린 사람과 관리자: 링크
             html = client.get(url).text
-            assert _line(html) == f"유래: 올린 파일 {it.id}번" and f'<a href="/intake/{it.id}">' in html, url
+            assert _line(html) == f"등록 경로: 올린 파일 {it.id}번" and f'<a href="/intake/{it.id}">' in html, url
         html = stranger.get(url).text  # 그 밖의 사용자: 올린 사람 이름이 든 글자만
-        assert _line(html) == f"유래: {owner.name or owner.username}님이 올린 파일 {it.id}번" and f'href="/intake/{it.id}"' not in html, url
+        assert _line(html) == f"등록 경로: {owner.name or owner.username}님이 올린 파일 {it.id}번" and f'href="/intake/{it.id}"' not in html, url
 
 
 def test_detail_pages_show_research_origin_and_nothing_for_manual_or_unknown(user_client, db, settings):
@@ -220,7 +220,7 @@ def test_detail_pages_show_research_origin_and_nothing_for_manual_or_unknown(use
     db.commit()
     for url in pages:
         html = user_client.get(url).text
-        assert _line(html) == f"유래: 리서치 {day} 발굴 방향 제안" and f'href="/research/runs/{run.id}"' in html, url
+        assert _line(html) == f"등록 경로: 리서치 {day} 발굴 방향 제안" and f'href="/research/runs/{run.id}"' in html, url
     for obj in pages.values():
         obj.origin_type, obj.origin_id = "manual", None
     db.commit()
@@ -242,7 +242,7 @@ def test_deleting_research_run_clears_origin_ids_and_shows_deleted(user_client, 
     assert db.query(ResearchRun).count() == 0
     assert (sol.origin_type, sol.origin_id) == ("research", None)  # 유형은 남기고 번호만 비운다
     assert kept.origin_id == 99999  # 다른 보고서를 가리키는 값은 건드리지 않는다
-    assert _line(user_client.get(f"/solutions/{sol.id}").text) == "유래: 리서치 (조사 삭제됨)"
+    assert _line(user_client.get(f"/solutions/{sol.id}").text) == "등록 경로: 리서치 (조사 삭제됨)"
     listed = user_client.get("/research/candidates").text  # 조사를 지워도 담은 자료는 남고 AI 대화도 열린다
     assert sol.name in listed and user_client.get(f"/ai/solution/{sol.id}").status_code == 200
     preview = user_client.get(f"/research/candidates/{sol.id}/preview").text
@@ -253,7 +253,7 @@ def test_dangling_research_origin_without_clearing_still_reads_as_deleted(user_c
     s = Solution(name="x", origin_type="research", origin_id=424242)
     db.add(s)
     db.commit()
-    assert _line(user_client.get(f"/solutions/{s.id}").text) == "유래: 리서치 (조사 삭제됨)"
+    assert _line(user_client.get(f"/solutions/{s.id}").text) == "등록 경로: 리서치 (조사 삭제됨)"
 
 
 def test_clear_dangling_for_intake_rows(user_client, db):
@@ -270,7 +270,7 @@ def test_clear_dangling_for_intake_rows(user_client, db):
     assert all((o.origin_type, o.origin_id) == ("intake", None) for o in pages.values())
     assert other.origin_id == 6
     url = next(iter(pages))
-    assert _line(user_client.get(url).text) == "유래: 올리기 (묶음 삭제됨)"
+    assert _line(user_client.get(url).text) == "등록 경로: 올리기 (묶음 삭제됨)"
 
 
 def test_no_intake_delete_route_exists(app):
@@ -322,7 +322,7 @@ def test_backfill_rules(app, db, settings, caplog):
     later_record = _rec(db, Customer, after, name="저장 뒤에 생긴 고객")  # 저장이 끝난 뒤 같은 번호로 생긴 기록
     appended_to = _rec(db, Solution, inside, name="자료만 더한 솔루션")  # 묶음을 올린 뒤 직접 만든 기록에 자료만 더했다
     contact_to = _rec(db, Customer, inside, name="연락처만 더한 고객")
-    has_origin = _rec(db, Partner, inside, name="이미 유래가 있다", origin_type="manual")
+    has_origin = _rec(db, Partner, inside, name="이미 등록 경로가 있다", origin_type="manual")
     result = [_entry(ok_partner), _entry(ok_customer), _entry(ok_solution), _entry(renamed, "원래 이름"), _entry(ok_activity),
               {"type": "activity", "id": untitled.id, "label": "(제목 없음)"},
               _entry(old_record), _entry(later_record),
@@ -345,11 +345,11 @@ def test_backfill_rules(app, db, settings, caplog):
     assert all((o.origin_type, o.origin_id) == ("intake", it.id) for o in done)
     for o in (old_record, later_record, appended_to, contact_to, discarded):
         assert o.origin_type is None and o.origin_id is None, o.id
-    assert (has_origin.origin_type, has_origin.origin_id) == ("manual", None)  # 이미 있는 유래는 덮어쓰지 않는다
+    assert (has_origin.origin_type, has_origin.origin_id) == ("manual", None)  # 이미 있는 등록 경로는 덮어쓰지 않는다
     assert summary["total"] == 6 and summary["set"] == {"partner": 1, "customer": 1, "solution": 2, "activity": 2}
     assert (summary["missing"], summary["already"], summary["outside_window"], summary["linked_only"]) == (1, 1, 2, 3)
     assert db.get(AppSetting, ORIGINS_FILLED_KEY).value == summary
-    assert any("유래" in r.getMessage() and "6" in r.getMessage() for r in caplog.records)
+    assert any("등록 경로" in r.getMessage() and "6" in r.getMessage() for r in caplog.records)
     assert len(list(settings.db_path.parent.glob("app.db.before-migrate-*"))) == 1  # 고치기 전 복사본
 
 
@@ -365,7 +365,7 @@ def test_backfill_is_idempotent_and_never_overwrites_later_edits(app, db, settin
     assert backfill_origins(app.state.engine, settings.db_path) is None
     db.refresh(p)
     assert p.origin_type == "manual"
-    # 표시를 잃어도 이미 유래가 있는 기록은 그대로다
+    # 표시를 잃어도 이미 등록 경로가 있는 기록은 그대로다
     _fresh_flag(db)
     summary = backfill_origins(app.state.engine, settings.db_path)
     db.refresh(p)
@@ -409,7 +409,7 @@ def test_backfill_failure_leaves_nothing_and_retries(app, db, settings):
 
 
 def test_old_database_gets_columns_and_backfill_at_startup(settings):
-    """새 열이 없는 옛 DB 로 서버를 시작하면 열이 더해지고, 되짚을 수 있는 기록에 유래가 채워진다."""
+    """새 열이 없는 옛 DB 로 서버를 시작하면 열이 더해지고, 되짚을 수 있는 기록에 등록 경로가 채워진다."""
     app = create_app(settings)
     engine = app.state.engine
     with engine.begin() as conn:

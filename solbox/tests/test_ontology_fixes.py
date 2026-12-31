@@ -178,7 +178,7 @@ def test_link_unique_violation_shows_korean_message_not_500(user_client, db, mon
 # ---- I4: 시작 한 번에 DB 복사본 하나 ----
 
 def _old_db_all_steps(settings):
-    """칸 추가·JSON 복사·유래 채우기가 모두 할 일이 있는 옛 DB."""
+    """칸 추가·JSON 복사·등록 경로 채우기가 모두 할 일이 있는 옛 DB."""
     import json
     import sqlite3
 
@@ -210,7 +210,7 @@ def test_one_before_migrate_copy_per_startup_shared_by_all_steps(settings):
     _start(settings)
     copies = list(settings.db_path.parent.glob("app.db.before-migrate-*"))
     assert len(copies) == 1
-    con = sqlite3.connect(copies[0])  # 모든 단계 전의 상태: 아직 유래 칸도, 복사된 행도 없다
+    con = sqlite3.connect(copies[0])  # 모든 단계 전의 상태: 아직 등록 경로 칸도, 복사된 행도 없다
     try:
         cols = [r[1] for r in con.execute("PRAGMA table_info(activities)")]
         assert "origin_type" not in cols

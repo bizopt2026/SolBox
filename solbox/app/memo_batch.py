@@ -22,7 +22,7 @@ MAX_BATCH = 50  # 한 번에 남기는 메모 수
 CUSTOMER_LIST_MAX = 1000  # 고객 칸 고르기 목록 (메모 화면 MEMO_CUSTOMER_LIMIT 와 같은 값)
 MIN_KEY = 2  # 이 글자 수보다 짧은 고객 이름은 글 속에서 찾지 않는다 (한 글자 이름이 아무 데나 맞지 않게)
 # 활동 종류를 고르는 낱말 (앞에서부터 본다). 종류 이름은 ontology.ACTIVITY_KINDS 에서 읽는다 (이름표를 다시 적지 않는다)
-KIND_WORDS = (("tapping", ("태핑",)), ("survey", (ontology.ACTIVITY_KINDS["survey"],)),
+KIND_WORDS = (("tapping", ("태핑", "반응 확인")), ("survey", (ontology.ACTIVITY_KINDS["survey"],)),
               ("partner", (ontology.ACTIVITY_KINDS["partner"], ontology.ACTIVITY_KINDS["partner"].replace(" ", ""))), ("meeting", ("회의", "미팅")))
 
 

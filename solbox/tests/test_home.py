@@ -26,7 +26,7 @@ def test_home_shows_stage_counts_and_recent(user_client, db):
     page = user_client.get("/").text
     assert "지난주 회의록" in page
     assert 'href="/solutions?stage=boxed"' in page and 'href="/solutions?stage=intake"' in page
-    for code, name in (("boxed", "박스 등록"), ("intake", "아이템 접수"), ("hold", "보류")):
+    for code, name in (("boxed", "제안 준비됨"), ("intake", "아이템 접수"), ("hold", "보류")):
         assert name in page
     cell = lambda code: re.search(rf'<a[^>]*href="/solutions\?stage={code}"[^>]*>.*?</a>', page, re.S).group(0)
     assert "<b>2</b>" in cell("boxed") and "<b>0</b>" in cell("intake") and "<b>1</b>" in cell("hold")  # 흐름 띠의 칸(보류는 띠 옆 링크)

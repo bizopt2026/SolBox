@@ -40,7 +40,7 @@ def test_discovery_counts_each_solution_once_a_year(db):
     _boxed(db, a, datetime(2027, 2, 1))
     _boxed(db, a, datetime(2027, 3, 1))  # 내려갔다 다시 들어옴: 한 번만
     _boxed(db, b, datetime(2026, 12, 30))  # 지난해 발굴은 '27 실적이 아니다
-    _boxed(db, c, datetime(2027, 1, 5), old="")  # 만들 때부터 박스 등록
+    _boxed(db, c, datetime(2027, 1, 5), old="")  # 만들 때부터 제안 준비됨
     m = _metric(goals.progress(db, 2027, TODAY), "discovery")
     assert m.done == 2 and [r["name"] for r in m.rows] == ["C 솔루션", "A 솔루션"]
     assert m.rows[1]["on"] == date(2027, 2, 1)

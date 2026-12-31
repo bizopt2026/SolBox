@@ -56,7 +56,7 @@ def test_save_queues_one_low_priority_check_and_job_saves_note(app, user_client,
     note = db.scalars(select(AlignmentNote)).one()
     assert (note.verdict, note.strategy_id, note.verified) == ("misaligned", s.id, True)
     page = user_client.get(f"/initiatives/{item.id}").text
-    assert "방향 밖" in page and "민간 제조를 기존 고객만으로" in page and "다시 점검" in page
+    assert "사업 방향과 다름" in page and "민간 제조를 기존 고객만으로" in page and "다시 점검" in page
     lst = user_client.get("/initiatives?align=off").text
     assert "민간 제조 신규 영업" in lst
     # 방향이 바뀌면 다시 점검 필요 표시
@@ -114,14 +114,14 @@ def test_deleting_target_or_strategy_cleans_notes(user_client, db):
 def test_report_alignment_summary(db):
     s = _agreed(db)
     c = Customer(name="한빛")
-    o1, o2 = Opportunity(name="방향 밖 건", customer=c), Opportunity(name="점검 전 건", customer=c)
+    o1, o2 = Opportunity(name="사업 방향과 다름 건", customer=c), Opportunity(name="점검 전 건", customer=c)
     db.add_all([c, o1, o2])
     db.commit()
     alignment.save(db, "opportunity", o1.id, {"verdict": "misaligned", "reason": "민간 신규"}, "", {s.id}, "b", None)
     db.commit()
     today = date.today()
     w = reports.aggregate(db, "day", today, today)["workspace"]["alignment"]
-    assert w["checked"] == 1 and w["unchecked"] == 1 and [m["title"] for m in w["misaligned"]] == ["방향 밖 건"]
+    assert w["checked"] == 1 and w["unchecked"] == 1 and [m["title"] for m in w["misaligned"]] == ["사업 방향과 다름 건"]
 
 
 # ---- 검토 반영 ----

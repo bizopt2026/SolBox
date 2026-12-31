@@ -228,7 +228,7 @@ def test_solution_new_prefill_and_research_prefill(admin_client, user_client, db
     page = user_client.get("/solutions/new?name=주차 결제&summary=무인 정산").text
     assert 'value="주차 결제"' in page  # 이름 칸이 미리 채워진다
     assert "무인 정산" in page  # 소개 글이 미리 채워진다
-    assert "아이템 접수" in page  # 발굴 단계 기본값
+    assert "아이템 접수" in page  # 준비 단계 기본값
     long = user_client.get("/solutions/new?name=" + "가" * 500).text
     assert "가" * 101 not in long
     r = admin_client.get("/admin/research?name=주차 결제&keywords=주차, 정산&area=market").text

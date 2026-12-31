@@ -185,7 +185,7 @@ def fake_claude(tmp_path, monkeypatch):
 
 
 def make_proposal_world(db, settings):
-    """제안 건 시험용 세계: 고객·프로젝트, 박스 등록 솔루션 둘과 보류 솔루션 하나(보류는 제안 후보가 아니다), 지식 사본, 제안 건."""
+    """제안 건 시험용 세계: 고객·프로젝트, 제안 준비됨 솔루션 둘과 보류 솔루션 하나(보류는 제안 후보가 아니다), 지식 사본, 제안 건."""
     from app.knowledge import KnowledgeMirror
     from app.models import Project, Customer, Proposal, Solution
 
@@ -208,7 +208,7 @@ def make_proposal_world(db, settings):
 
 
 def refining_proposal(db, settings):
-    """방향 둘을 저장하고 첫 번째(전력비 절감 패키지)를 선택해 구체화 단계가 된 제안 건."""
+    """방향 둘을 저장하고 첫 번째(전력비 절감 패키지)를 선택해 다듬기 단계가 된 제안 건."""
     p, c, b, s1, s2, s3 = make_proposal_world(db, settings)
     p.directions = [
         {"title": "전력비 절감 패키지", "summary": "", "effects": [], "needs_check": [], "rationale": [],

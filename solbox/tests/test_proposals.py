@@ -84,7 +84,7 @@ def test_new_form_prefills_and_lists_only_hold_for_manual_add(user_client, db):
     assert r.status_code == 200
     assert "한빛병원 – 설비 유지보수" in r.text
     assert "보류솔루션" in r.text and "조사솔루션" not in r.text and "박스솔루션" not in r.text  # 보류가 아니면 이미 후보다
-    assert "보류 단계 솔루션도 직접 추가하기" in r.text and "박스 등록이 아닌" not in r.text
+    assert "보류 단계 솔루션도 직접 추가하기" in r.text and "제안 준비됨이 아닌" not in r.text
 
 
 def test_create_with_extra_solutions(user_client, db):

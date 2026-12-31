@@ -17,7 +17,7 @@ def test_solution_card_written_with_korean_labels(db, tmp_path):
     m.sync(s)
     text = (tmp_path / "solutions" / str(s.id) / "card.md").read_text(encoding="utf-8")
     assert text.startswith("# AI 에너지 절감")
-    assert "박스 등록" in text and "그린테크" in text and f"partners/{p.id}.md" in text
+    assert "제안 준비됨" in text and "그린테크" in text and f"partners/{p.id}.md" in text
 
 
 def test_activity_moves_when_year_changes(db, tmp_path):
@@ -79,7 +79,7 @@ def test_activity_md_sections_and_links(db, tmp_path):
     db.add(a); db.commit()
     m.sync(a)
     text = _read(tmp_path / "activities" / "2026" / f"{a.id}.md")
-    assert text.startswith("# 태핑") and "고객 태핑" in text
+    assert text.startswith("# 태핑") and "고객 반응 확인" in text
     assert f"한빛병원 (customers/{c.id}.md)" in text
     assert f"AI 에너지 절감 (solutions/{s.id}/card.md)" in text
     order = [text.index(h) for h in ("## 정리본", "## 후속 조치", "## 고객 니즈", "## 원문")]

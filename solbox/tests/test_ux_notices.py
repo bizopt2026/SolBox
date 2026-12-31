@@ -23,8 +23,8 @@ def test_known_codes_have_korean_text_and_tone():
 
 
 def test_valued_codes_use_the_ontology_labels():
-    assert notices.lookup("stage.tapping").text == "발굴 단계를 '사전 태핑'으로 바꿨어요."
-    assert notices.lookup("stage.boxed").text == "발굴 단계를 '박스 등록'으로 바꿨어요."
+    assert notices.lookup("stage.tapping").text == "준비 단계를 '고객 반응 확인'으로 바꿨어요."
+    assert notices.lookup("stage.boxed").text == "준비 단계를 '제안 준비됨'으로 바꿨어요."
     assert notices.lookup("opportunity_stage.won").text == "영업기회 단계를 '수주'로 바꿨어요."
     assert notices.lookup("opportunity_stage.negotiating").text == "영업기회 단계를 '협상'으로 바꿨어요."
 
@@ -100,7 +100,7 @@ def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
     db.add(o)
     db.commit()
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "tapping"}, follow_redirects=False)
-    assert "발굴 단계를 &#39;사전 태핑&#39;으로 바꿨어요." in _follow(user_client, r)
+    assert "준비 단계를 &#39;고객 반응 확인&#39;으로 바꿨어요." in _follow(user_client, r)
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"}, follow_redirects=False)
     assert "영업기회 단계를 &#39;수주&#39;로 바꿨어요." in _follow(user_client, r)
 

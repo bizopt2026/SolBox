@@ -33,7 +33,7 @@ def test_history_limit_and_customer_page(user_client, db):
     rows, total = contact_history.history(db, c, limit=1)
     assert len(rows) == 1 and total == 3
     page = user_client.get(f"/customers/{c.id}").text
-    assert "접촉 이력" in page and "김공장장" in page and "방문" in page and "고객 태핑" in page
+    assert "접촉 이력" in page and "김공장장" in page and "방문" in page and "고객 반응 확인" in page
     assert f"/activities/new?customer_id={c.id}" in page
     assert page.index("접촉 이력") < page.index("rel-R27-opportunity")  # 최근 접촉이 맨 위, 그다음 지금 할 것 (UX 2026-12-02 재비평 F4)
 

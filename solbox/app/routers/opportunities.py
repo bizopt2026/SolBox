@@ -32,13 +32,13 @@ from app.security import can_delete, require_user
 router = APIRouter(prefix="/opportunities")
 
 
-def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None):
+def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False):
     cid = opps.parse_id(form.get("customer_id"))
     customer = db.get(Customer, cid) if cid is not None else None
     needs = [SimpleNamespace(id=n.id, name=opps.need_label(n)) for n in opps.bundlable_needs(db, cid, opp)]
     return render(
         request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
-        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, customer=customer, customers=search_by_name(db, Customer),
+        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, more=more, customer=customer, customers=search_by_name(db, Customer),
         bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
         owners=teams.grouped_users(db, keep=opp.owner if opp is not None else None),
@@ -361,7 +361,7 @@ def create(
     request: Request,
     name: str = Form(""), customer_id: str = Form(""), bm_id: str = Form(""), memo: str = Form(""),
     need_ids: list[str] = Form([]), solution_ids: list[str] = Form([]), confirm_dup: str = Form(""),
-    contact_ids: list[str] = Form([]), contact_field: str = Form(""), proposal_id: str = Form(""),
+    contact_ids: list[str] = Form([]), contact_field: str = Form(""), proposal_id: str = Form(""), reload: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once), bt: bts.BTForm = Depends(bts.bt_form),
     pf: ProgressForm = Depends(),
@@ -372,6 +372,8 @@ def create(
         return once.done(notices.redirect(*source.blocked))
     values, error = _parse(db, name, customer_id, bm_id, memo)
     form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id))}
+    if reload:  # "고른 고객의 니즈와 담당자 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다 (스크립트 없이도 한 쪽에서 끝나게)
+        return _form_page(request, db, form, source=source, more=True)
     error = error or (bts.codes_problem(bt.codes) if bt.present else None)
     progress, problem = pf.parse(db) if pf.present else ({"owner_user_id": user.id}, None)
     error = error or problem
@@ -660,13 +662,14 @@ def toggle_check(
 
 
 def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = "", note: str = "", error: str | None = None, back: str = "", qs: str = "", conflict=None,
-                make_project: bool = True, project_name: str | None = None):
+                make_project: bool = True, project_name: str | None = None, win: dict | None = None):
     back = "board" if back == "board" else ""
     return render(
         request, "opportunities/close.html", status_code=409 if conflict else (400 if error else 200),
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
         make_project=make_project, project_name=opp.name if project_name is None else project_name,
+        win=win if win is not None else opps.win_form(opp),
     )
 
 
@@ -683,17 +686,20 @@ def close_form(opportunity_id: int, request: Request, to: str = "", back: str = 
 def close(
     opportunity_id: int, request: Request, stage: str = Form(""), reason: str = Form(""), note: str = Form(""),
     back: str = Form(""), qs: str = Form(""), project_offer: str = Form(""), make_project: str = Form(""), project_name: str = Form(""),
+    won_approved_on: str = Form(""), won_amount: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
     rev: Rev = Depends(rev_form),
 ):
     """수주·실패로 바꾸면서 사유(필수)와 메모를 한 번에 저장한다. 사유 화면을 연 뒤 다른 곳에서 바뀌었으면 충돌 화면 (베타 점검 2026-11-27:
     두 탭에서 수주·실패를 따로 열면 늦은 쪽이 알림 없이 덮어썼다).
     수주 화면의 "프로젝트도 만들기"(클릭 줄이기 2026-12-21, `project_offer` 가 있는 폼에서 `make_project` 체크)는 수주를 저장한 다음
-    "프로젝트로 전환 › 새로 만들기" 와 같은 `opps.convert_create` 로 프로젝트를 만든다 (전환 규칙·한 번만 규칙 그대로)."""
+    "프로젝트로 전환 › 새로 만들기" 와 같은 `opps.convert_create` 로 프로젝트를 만든다 (전환 규칙·한 번만 규칙 그대로).
+    품의 결재일과 확정 금액(선택)도 같이 저장한다 (직관성 개선 2027-01-01). 비워 두면 지금 값을 건드리지 않는다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     want_project = bool(project_offer) and bool(make_project) and stage == ontology.OPPORTUNITY_STAGE_WON
     name = project_name.strip()
-    keep = {"make_project": want_project or not project_offer, "project_name": project_name}
+    typed_win = {"won_approved_on": won_approved_on.strip(), "won_amount": won_amount.strip()} if stage == ontology.OPPORTUNITY_STAGE_WON else {}
+    keep = {"make_project": want_project or not project_offer, "project_name": project_name, "win": typed_win}
     if conflict := guards.check_rev(opp, rev):
         return _close_page(request, opp, stage, reason, note, back=back, qs=qs, conflict=conflict, **keep)
     if error := opps.close_problem(stage, reason):
@@ -702,7 +708,12 @@ def close(
         return _close_page(request, opp, stage, reason, note, error, back=back, qs=qs, **keep)
     if want_project and opp.project_id is None and not name:
         return _close_page(request, opp, stage, reason, note, ui.FieldError(opps.NAME_REQUIRED, "project_name"), back=back, qs=qs, **keep)
+    won, problem = opps.parse_win_optional(opp, **typed_win) if typed_win else ({}, None)
+    if problem:
+        return _close_page(request, opp, stage, reason, note, problem, back=back, qs=qs, **keep)
     opps.apply_stage(opp, stage, reason, note)
+    for field, value in won.items():
+        setattr(opp, field, value)
     db.commit()
     db.refresh(opp)
     mirror.sync(opp)

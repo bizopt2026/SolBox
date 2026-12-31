@@ -1,4 +1,4 @@
-"""베타 W: 다수 고객 제안 (2026-11-23 결정). 특정 고객 제안은 그대로이고, 다수 고객 제안은 대상 그룹 이름·붙인 고객 0..n·신규 사업(BM)을 가진다.
+"""베타 W: 다수 고객 제안 (2026-11-23 결정). 특정 고객 제안은 그대로이고, 다수 고객 제안은 대상 그룹 이름·보낼 고객 0..n·신규 사업(BM)을 가진다.
 `proposals.customer_id` NOT NULL 풀기(표 다시 만들기) 이관, 프롬프트·제안서·목록·연결·사본에서 그룹 이름이 대상 이름으로 쓰이는지를 본다."""
 import json
 import sqlite3
@@ -255,9 +255,9 @@ def test_list_shows_badge_group_name_and_customer_count(user_client, db):
     db.add(Proposal(customer_id=c3.id))
     db.commit()
     page = user_client.get("/proposals").text
-    assert page.count("다수 고객") >= 1 and f"{GROUP} 제안" in page and "붙인 고객 2곳" in page and bm.name in page
+    assert page.count("다수 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
     assert "None" not in page
-    assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 붙인 고객 이름으로도 찾는다
+    assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
     assert GROUP not in user_client.get("/proposals?q=" + quote("한빛병원")).text
     assert GROUP in user_client.get("/proposals?q=" + quote("전국 지자체")).text
 
@@ -370,7 +370,7 @@ def _run(app, settings):
 def _assert_group_prompt(prompt, c1, c2, bm):
     assert GROUP in prompt and "None" not in prompt
     assert "고객 한 곳이 아니라" in prompt and "고객 여러 곳" in prompt and "{{" not in prompt
-    assert f"customers/{c1.id}.md" in prompt and f"customers/{c2.id}.md" in prompt  # 붙인 고객은 예시로 읽는다
+    assert f"customers/{c1.id}.md" in prompt and f"customers/{c2.id}.md" in prompt  # 보낼 고객은 예시로 읽는다
     assert f"bms/{bm.id}.md" in prompt
     assert "고객 사본: `customers/" not in prompt
 
@@ -397,7 +397,7 @@ def test_directions_prompt_without_customers_or_bm_has_no_none(db):
     db.add(p)
     db.commit()
     prompt = directions_prompt(db, p)
-    assert GROUP in prompt and "None" not in prompt and "붙인 고객: 없음" in prompt and "고객 한 곳이 아니라" in prompt
+    assert GROUP in prompt and "None" not in prompt and "보낼 고객: 없음" in prompt and "고객 한 곳이 아니라" in prompt
 
 
 def test_directions_prompt_for_customer_proposal_is_unchanged(db, settings):

@@ -114,7 +114,7 @@ def test_pages_of_a_candidate_live_under_research(user_client, db, settings):
     r = user_client.get(f"/solutions/{s.id}?x=1", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/research/candidates/{s.id}?x=1"
     page = user_client.get(f"/research/candidates/{s.id}").text
-    assert "리서치 자료 상세" in page and LABEL in page and "발굴 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page.replace("이 자료로 새 제안 만들기", "")  # 솔루션으로 제안을 만드는 단추는 없고, 근거로 쓰는 단추만 있다
+    assert "리서치 자료 상세" in page and LABEL in page and "준비 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page.replace("이 자료로 새 제안 만들기", "")  # 솔루션으로 제안을 만드는 단추는 없고, 근거로 쓰는 단추만 있다
     form = user_client.get(f"/solutions/{s.id}/edit").text
     assert 'name="stage"' not in form and "리서치" in form
     assert user_client.post(f"/solutions/{s.id}/stage", data={"stage": "boxed"}).status_code == 400
@@ -393,7 +393,7 @@ def test_mirror_marks_candidates(app, db, settings):
     mirror = KnowledgeMirror(settings.knowledge_dir)
     mirror.rebuild_all(db, settings.uploads_dir)
     text = mirror.path_for(w["used"]).read_text(encoding="utf-8")
-    assert f"- 구분: {LABEL}" in text and "발굴 단계" not in text and "가상영업" in text
+    assert f"- 구분: {LABEL}" in text and "준비 단계" not in text and "가상영업" in text
     assert f", {LABEL})" in mirror.path_for(w["opp"]).read_text(encoding="utf-8")
     assert "구분:" not in mirror.path_for(w["plain"]).read_text(encoding="utf-8")
 

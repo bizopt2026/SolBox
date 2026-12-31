@@ -1,4 +1,4 @@
-"""칸 이력 (2026-12-02): 솔루션 발굴 단계, 고객 니즈의 상태·묶인 영업기회. 남기기는 guards → app/history.py 한 곳."""
+"""칸 이력 (2026-12-02): 솔루션 준비 단계, 고객 니즈의 상태·묶인 영업기회. 남기기는 guards → app/history.py 한 곳."""
 import pytest
 from sqlalchemy import select
 
@@ -21,7 +21,7 @@ def test_solution_stage_history_from_button_and_form(user_client, db):
     kim = db.scalars(select(User).where(User.username == "kim")).one()
     assert db.scalars(select(SolutionChange).order_by(SolutionChange.id.desc())).first().changed_by_id == kim.id
     card = user_client.get(f"/solutions/{s.id}").text.split('id="h-hist"')[1].split("</section>")[0]
-    assert "발굴 단계" in card and "사전 태핑" in card and "보류" in card and "kim" in card
+    assert "준비 단계" in card and "고객 반응 확인" in card and "보류" in card and "kim" in card
 
 
 def test_need_status_and_opportunity_history_including_release(user_client, db):
@@ -85,7 +85,7 @@ def test_field_changes_are_kept_from_the_board_and_the_form(user_client, db):
     _move(user_client, s, a)
     assert _field_rows(db, s) == [("가 분야", "나 <b>분야"), ("나 <b>분야", "분야 미지정"), ("분야 미지정", "가 분야")]
     card = user_client.get(f"/solutions/{s.id}").text.split('id="h-hist"')[1].split("</section>")[0]
-    assert card.count("분야 <span") == 3 and "나 &lt;b&gt;분야" in card and "<b>분야</b>" not in card and "분야 미지정" in card and "kim" in card and "발굴 단계" in card
+    assert card.count("분야 <span") == 3 and "나 &lt;b&gt;분야" in card and "<b>분야</b>" not in card and "분야 미지정" in card and "kim" in card and "준비 단계" in card
 
 
 def test_field_history_keeps_the_name_of_that_day(user_client, admin_client, db):
