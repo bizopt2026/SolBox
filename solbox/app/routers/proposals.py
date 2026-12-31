@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, deck_sources, labels, materials, next_step, ontology, opportunities as opps, relations, ui, visibility
+from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -149,7 +149,9 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
     projects = search_by_name(db, Project)
     form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, "material_ids": [], "solution_id": "", **form}
     form["group_customer_ids"] = _id_list(form["group_customer_ids"])
-    all_opportunities = opps.opportunities_of_customer(db, None)
+    form.setdefault("new_customer", new_customer.Draft(str(form.get("customer_id") or "")))
+    chosen = str(form.get("opportunity_id") or "")
+    all_opportunities = [o for o in opps.opportunities_of_customer(db, None) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES or str(o.id) == chosen]  # 진행 중인 건과 이미 고른 건
     all_bms = search_by_name(db, BM)
     # 사업방식 기본값을 폼에서 바로 따라가게 하는 자료 (JS 보강용. 서버도 같은 규칙으로 정한다: bts.proposal_default)
     bt_defaults = {"opportunities": {str(o.id): {"types": o.business_type_codes, "bm": str(o.bm_id or "")} for o in all_opportunities},
@@ -228,10 +230,11 @@ def create(
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
     material_ids: list[str] = Form([]), solution_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
-    bt: bts.BTForm = Depends(bts.bt_form),
+    bt: bts.BTForm = Depends(bts.bt_form), typed: new_customer.Typed = Depends(new_customer.typed),
 ):
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
     form = {
-        "customer_id": customer_id.strip(), "project_id": project_id.strip(), "opportunity_id": opportunity_id.strip(),
+        "customer_id": nc.pick, "new_customer": nc, "project_id": project_id.strip(), "opportunity_id": opportunity_id.strip(),
         "request_memo": request_memo.strip(), "extra_solution_ids": _solution_ids(db, extra_solution_ids),
         "target_kind": target_kind.strip(), "group_name": group_name.strip(), "group_customer_ids": [r.strip() for r in group_customer_ids if r.strip()], "bm_id": bm_id.strip(),
         "business_types": ontology.clean_business_types(bt.codes), "business_types_auto": bt.auto,
@@ -251,23 +254,31 @@ def create(
     use_default = not form["business_types"] and (bt.auto or not bt.present)
     if form["target_kind"] == ontology.PROPOSAL_TARGET_GROUP:
         return _create_group(request, db, form, saved, user, once, mirror, use_default)
+    if nc.error:
+        return _new_page(request, db, form, nc.error)
     cid = _parse_id(form["customer_id"])
     customer = db.get(Customer, cid) if cid is not None else None
-    if customer is None:
+    if customer is None and not nc.wanted:
         return _new_page(request, db, form, CUSTOMER_REQUIRED)
+    owner = customer.id if customer is not None else None  # 저장할 때 함께 만들 고객이면 비어 있다: 있던 프로젝트·영업기회는 이을 수 없다
     project = None
     if form["project_id"]:
         bid = _parse_id(form["project_id"])
         project = db.get(Project, bid) if bid is not None else None
-        if not visibility.sees(db, user, project) or project.customer_id != customer.id:  # 다른 팀 프로젝트는 고를 수 없다
+        if not visibility.sees(db, user, project) or project.customer_id != owner:  # 다른 팀 프로젝트는 고를 수 없다
             return _new_page(request, db, form, PROJECT_MISMATCH)
     opportunity = None
     if form["opportunity_id"]:
         oid = _parse_id(form["opportunity_id"])
         opportunity = db.get(Opportunity, oid) if oid is not None else None
-        if not visibility.sees(db, user, opportunity) or opportunity.customer_id != customer.id:  # 다른 팀 영업기회는 고를 수 없다 (2026-12-15 검토)
+        if not visibility.sees(db, user, opportunity) or opportunity.customer_id != owner:  # 다른 팀 영업기회는 고를 수 없다 (2026-12-15 검토)
             return _new_page(request, db, form, OPPORTUNITY_MISMATCH)
     types = _default_types(db, opportunity, project) if use_default else form["business_types"]
+    if nc.wanted:  # 다른 칸의 검사가 모두 끝난 뒤에 만든다: 제안 건과 한 번에 커밋한다
+        customer, problem = nc.make(db, user)
+        if problem:
+            db.rollback()
+            return _new_page(request, db, form, problem)
     proposal = Proposal(
         customer_id=customer.id, project_id=project.id if project else None, opportunity_id=opportunity.id if opportunity else None,
         request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types),
@@ -278,8 +289,12 @@ def create(
     materials.attach(db, "proposal", proposal.id, form["material_ids"], user)  # 방향 만들기 작업이 읽기 전에 붙인다
     if gate.ai_is_off(request):  # 처리기가 꺼져 있으면 방향 만들기 작업을 넣지 않는다 (제안 건은 등록된다)
         db.commit()
+        if nc.wanted:
+            mirror.sync(customer)
         return once.done(notices.redirect(f"/proposals/{proposal.id}", "created_ai_off"))
     start_job(db, proposal, "proposal_directions", user, new=True)  # 제안 건과 작업을 한 번에 커밋한다
+    if nc.wanted:
+        mirror.sync(customer)
     return once.done(notices.redirect(f"/proposals/{proposal.id}", "created"))
 
 
@@ -345,7 +360,8 @@ def _detail_page(
         all_customers=search_by_name(db, Customer) if is_group(proposal) else [], all_bms=search_by_name(db, BM) if is_group(proposal) else [],
         related=relations.related_for_page(db, proposal, user), ns=ns, flow_steps=next_step.flow(db, user, proposal),
         edit_target=bool(ask_date or extra.get("target_conflict") or extra.get("target_error")),
-        summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True), **extra,
+        summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True),
+        **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},
     )
 
 
@@ -427,7 +443,7 @@ def make_directions(
 @router.post("/{proposal_id}/select")
 def select_direction(
     proposal_id: int, request: Request, index: str = Form(""),
-    user: User = Depends(require_user), db: Session = Depends(get_db),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     proposal = get_or_404(db, Proposal, proposal_id)
     job = proposal.active_job
@@ -448,8 +464,13 @@ def select_direction(
     proposal.solutions = solutions
     if not proposal.title:
         proposal.title = chosen.get("title", "")
+    guards.touch(proposal, user)
+    db.flush()  # 쓰기 잠금을 먼저 잡는다: 아래에서 다시 읽은 영업기회의 솔루션이 커밋할 때까지 바뀌지 않는다
+    opp, added = opps.add_proposal_solutions(db, user, proposal)
     db.commit()
-    return notices.redirect(f"/proposals/{proposal.id}", "direction_selected")
+    if added:
+        resync_objects(db, mirror, [opp, *opps.dependents(db, opp)])
+    return notices.redirect(f"/proposals/{proposal.id}", f"direction_linked.{added}" if added else "direction_selected")
 
 
 def _has_selection(p: Proposal) -> bool:

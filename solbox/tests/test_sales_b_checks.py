@@ -25,7 +25,7 @@ def _items(db, o):
 def test_check_and_uncheck_with_history(user_client, db):
     o = _opp(db)
     r = user_client.post(f"/opportunities/{o.id}/checks", data={"item": "discovery.need", "checked": "1"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/opportunities/{o.id}#checks"
+    assert r.status_code == 303 and r.headers["location"] == f"/opportunities/{o.id}?more=1#checks"  # 접힌 "더 보기"를 편 채 돌아온다
     assert _items(db, o) == ["discovery.need"]
     user_client.post(f"/opportunities/{o.id}/checks", data={"item": "discovery.need", "checked": "1"})  # 다시 눌러도 하나
     assert _items(db, o) == ["discovery.need"]

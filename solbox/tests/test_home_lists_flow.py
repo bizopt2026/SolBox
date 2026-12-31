@@ -261,7 +261,7 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
     c = _cust(db)
     late = date.today() - timedelta(days=2)
     _add(db, Opportunity(name="적은 건", customer_id=c.id, stage="proposing", next_step="설명회 잡기", next_step_due=late),
-         Opportunity(name="빈 건", customer_id=c.id, stage="discovery", next_step=""))
+         Opportunity(name="빈 건", customer_id=c.id, stage="negotiating", next_step=""))
     for url in ("/opportunities", "/opportunities?view=board"):
         page = user_client.get(url).text
         assert "설명회 잡기" in page and 'class="num due overdue"' in page and ">다음 할 일 적기</a>" in page, url

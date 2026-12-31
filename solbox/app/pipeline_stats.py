@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from statistics import median
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import ontology
-from app.models import Opportunity, Solution, User, opportunity_solutions
+from app.models import Opportunity, Proposal, Solution, User, opportunity_solutions, proposal_solutions
 
 PERIODS = {"90d": "최근 90일", "q": "이번 분기", "lq": "지난 분기", "y": "올해", "12m": "최근 12개월"}
 PERIOD_DEFAULT = "90d"
@@ -269,16 +269,29 @@ def wins(db: Session, user: User | None, period: str, team, today: date) -> list
     return [o for at, o in sorted(((at, o) for at, o in dated if at is not None and lo <= at < hi), key=lambda x: (x[0], x[1].id), reverse=True)]
 
 
-def combos(db: Session, won: list[Opportunity]) -> dict:
-    """함께 수주된 솔루션 조합: 수주한 영업기회에서 **함께 검토한 솔루션** 둘씩 (R28). 실제로 납품한 것인지는 기록에 없어 화면이 그렇게 밝힌다.
-    리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 하나."""
+def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dict:
+    """함께 수주된 솔루션 조합: 수주한 영업기회에서 **함께 검토한 솔루션**(R28)과 그 영업기회의 마지막 제안에서 고른 솔루션(R29→R14)을 합쳐 둘씩.
+    둘 다에 있어도 한 번만 센다. 방향을 고르지 않은 제안과 먼저 낸 다른 제안은 넣지 않는다 (함께 낸 적이 없는 솔루션이 짝이 되지 않게).
+    제안은 `user` 가 볼 수 있는 것만 쓴다. 실제로 납품한 것인지는 기록에 없어 화면이 그렇게 밝힌다.
+    리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 수는 수주 건수와 상관없이 같다."""
     from itertools import combinations
+
+    from app import visibility
 
     by: dict[int, list] = {o.id: [] for o in won}
     if by:
         link = opportunity_solutions.c
-        for oid, s in db.execute(select(link.opportunity_id, Solution).join(Solution, Solution.id == link.solution_id).where(link.opportunity_id.in_(by)).order_by(Solution.name, Solution.id)):
-            by[oid].append(s)
+        part = proposal_solutions.c
+        last = (select(func.max(Proposal.id)).where(Proposal.opportunity_id.in_(by), Proposal.id.in_(select(part.proposal_id)),
+                                                    visibility.visible(Proposal, visibility.viewer_of(user) if user is not None else None)).group_by(Proposal.opportunity_id))
+        pairs = {*db.execute(select(link.opportunity_id, link.solution_id).where(link.opportunity_id.in_(by))),
+                 *db.execute(select(Proposal.opportunity_id, part.solution_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(Proposal.id.in_(last)))}
+        where: dict[int, list[int]] = {}
+        for oid, sid in {tuple(r) for r in pairs}:
+            where.setdefault(sid, []).append(oid)
+        for s in db.scalars(select(Solution).where(Solution.id.in_(where)).order_by(Solution.name, Solution.id)):
+            for oid in where[s.id]:
+                by[oid].append(s)
     found: dict[tuple[int, int], Combo] = {}
     for o in won:
         for a, b in combinations(by[o.id], 2):

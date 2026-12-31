@@ -99,9 +99,10 @@ flowchart LR
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 오늘 할 일(후속 조치·영업기회를 한 목록으로)과 이어서 하기는 `today_work`, 성과 한 줄은 `goals.progress` 그대로, 다음 할 일은 `next_step`. 질의 수는 기록 수와 무관 |
 | `app/proposals.py` | 제안 건 |
+| `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 화면은 `_new_customer.html` |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
-| `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
+| `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/lineage.py` | 수주의 출발점: 이긴 영업기회가 온 활동·니즈·조사·솔루션·제안(`origins`), 리서치 자료가 이어진 수주(`material_wins`), 계약과 다른 수주 금액(`amount_notes`). 저장된 연결만 따라가고 저장하지 않음 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
@@ -196,6 +197,7 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2027-01-01 | 3번 `activity_attach.py`, 주소 `POST /activities/{번호}/attach`·`/attach/undo`, `/opportunities/new` 의 `need_id` 를 여러 번 받음. DB 변경 없음 | 큰 버튼 하나로 PR |
+| 2027-01-01 | `next_step.py` 의 영업기회 차례(적은 할 일 먼저, 단계는 한 칸씩)와 금액 맞추기, 프로젝트의 수주 마무리. `POST /opportunities/{번호}/next-step` 의 `which`(`done` 이면 비운 채 저장), `?do=done`·`?do=due`, `/close` 가 영업기회 상세로 돌아옴, `goals.progress(…, user=)`. DB 변경 없음 | 영업기회 상세·수주로 바꾸기 PR |
 | 2027-01-01 | 고객·파트너·사업 모델·사업 방향·활동 기록·올린 파일 상세도 `next_step.py` 를 씀. 영업기회 출처에 사업 모델(`from_bm_id`) 더함. DB 변경 없음 | 나머지 화면 PR |
 | 2027-01-01 | 계약·프로젝트·고객 니즈 상세도 `next_step.py` 를 씀(`for_needs` 더함). `POST /opportunities` 의 `reload`(저장하지 않고 다시 그림), `/close` 의 `won_approved_on`·`won_amount`(선택), `POST /proposals` 의 `solution_id`(요청 메모로 저장), `/contracts/{번호}?do=version\|review`. 지식 사본 형식 22(이름표만 바뀜). DB 변경 없음 | 만들기·계약·말 PR |
 | 2027-01-01 | 솔루션·제안·영업기회 상세가 `next_step.py` 를 씀. 3번 `opportunity_sources.py`, 주소 `/opportunities/new?proposal_id=`, `POST /opportunities/{번호}/next-step`·`/win-date`. `proposals/_primary.html` 없앰(띠가 대신함). DB 변경 없음 | 상세 화면 띠 PR |
@@ -203,6 +205,7 @@ flowchart LR
 | 2027-01-01 | 3번 `next_step.py`(다음 할 일·사업 흐름 규칙), 틀 `_next_step.html`·`_flow.html`. 아직 부르는 화면 없음. DB 변경 없음 | 다음 할 일 공통 부품 PR |
 | 2027-01-01 | `app/today_work.py`(홈의 오늘 할 일·이어서 하기), `POST /home/guide/close`, 새 칸 `users.guide_closed_at`(비어도 되는 칸, 시작 때 `migrate` 가 옛 DB 에 더함) | 홈·목록 직관성 PR |
 | 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`·`returned_at`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
+| 2027-01-01 | 3번 `new_customer.py`. DB 변경 없음 | 새 고객 그 자리 등록 PR |
 | 2027-01-01 | 3번 `customer_links.py`. DB 변경 없음 | 새 고객 잇기 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |
 | 2026-12-31 | AI 작업에 `progress`(JSON, 비어 있을 수 있음) 칸을 더함: 구성안 만들기의 단계·장 번호·단계별 걸린 초. 시작 때 `migrate.add_missing_columns` 가 더하고 옛 행은 비어 있음. 구성안 JSON 에 `made`(만든 기준·지침 고르기 지문)를 더함 | 구성안 진행 표시 PR |
@@ -242,4 +245,5 @@ flowchart LR
 | 2026-12-15 | MCP 쓰기 스위치를 환경 변수에서 관리 › 시스템 화면으로(`mcp_switch.py`, `mcp_switch_logs` 표): 1번 그림, 3번 모듈, 4번 10, 5번 표, 6번 MCP | #26 |
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |
+| 2027-01-01 | `opportunities.add_proposal_solutions`, `matching.won_combos`, `opportunity_sources.origins_of`. `/opportunities/new` 가 `solution_id` 를 여러 개 받음. DB 변경 없음 | 제안 솔루션 잇기 PR |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |

@@ -92,7 +92,9 @@ def test_related_card_comes_before_ai_dock(user_client, db):
     o = Opportunity(name="한빛 관제", customer=c)
     db.add_all([c, p, s, o, Activity(kind="meeting", date=date.today(), title="미팅", raw_text="x", customers=[c], solutions=[s], opportunities=[o])])
     db.commit()
-    for url in (f"/solutions/{s.id}", f"/partners/{p.id}", f"/opportunities/{o.id}"):
+    html = user_client.get(f"/opportunities/{o.id}").text  # 영업기회의 AI 칸은 접힌 "더 보기" 안이고, 옆 칸에는 연결된 것만 있다 (2027-01-01)
+    assert 'class="ai-dock"' in html.split('id="more"')[1].split('<aside class="daside"')[0] and "연결된 것" in _aside(html) and 'class="ai-dock"' not in _aside(html)
+    for url in (f"/solutions/{s.id}", f"/partners/{p.id}"):
         aside = _aside(user_client.get(url).text)
         assert 'class="ai-dock"' in aside, url
         rel = aside.find('class="card rel-card') if 'class="card rel-card' in aside else aside.find("연결된 것")

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.idparse import parse_id, real_ids
 from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
-from app import alignment, contact_history, history, next_step as next_steps, opportunity_sources as sources
+from app import alignment, contact_history, history, new_customer, next_step as next_steps, opportunity_sources as sources
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
@@ -51,7 +51,7 @@ def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | Non
 
 
 def _blank_form(customer_id: str = "", owner_id: int | None = None) -> dict:
-    return {"name": "", "customer_id": customer_id, "bm_id": "", "memo": "", "need_ids": [], "solution_ids": [], "contact_ids": [], "business_types": [],
+    return {"name": "", "customer_id": customer_id, "new_customer": new_customer.Draft(customer_id), "bm_id": "", "memo": "", "need_ids": [], "solution_ids": [], "contact_ids": [], "business_types": [],
             **opps.progress_form(None, owner_id)}
 
 
@@ -83,15 +83,15 @@ class WinForm:
         return opps.parse_win(t["won_approved_on"], t["won_amount"], t["won_approval_ref"], t["joint_win"], t["joint_with"])
 
 
-def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str) -> tuple[dict, str | None]:
-    """폼 값을 다듬고 오류 문구를 돌려준다. 고객은 필수이고 BM 은 있으면 등록된 것이어야 한다."""
+def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str, new: bool = False) -> tuple[dict, str | None]:
+    """폼 값을 다듬고 오류 문구를 돌려준다. 고객은 필수이고 BM 은 있으면 등록된 것이어야 한다. `new`: 고객을 저장할 때 함께 만든다 (고객 번호는 아직 비어 있다)."""
     values = {"name": name.strip(), "customer_id": customer_id.strip(), "bm_id": bm_id.strip(), "memo": memo.strip()}
     if not values["name"]:
         return values, opps.NAME_REQUIRED
     cid = opps.parse_id(values["customer_id"])
-    if cid is None or db.get(Customer, cid) is None:
+    if not new and (cid is None or db.get(Customer, cid) is None):
         return values, opps.CUSTOMER_REQUIRED
-    values["customer_id"] = cid
+    values["customer_id"] = None if new else cid
     if values["bm_id"]:
         bid = opps.parse_id(values["bm_id"])
         if bid is None or db.get(BM, bid) is None:
@@ -119,14 +119,21 @@ def _today():
 OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 
 
-STRIP_FORMS = {"next": "다음 할 일 고치기", "win": "품의 결재일 적기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
+STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
     """주소의 `?do=` 가 펴 달라는 폼 (목록·홈과 마무리 카드의 링크). 지금 단계에 맞지 않으면 무시한다."""
     asked = request.query_params.get("do", "") if request.method == "GET" else ""
-    fits = {"next": opp.stage in ontology.OPPORTUNITY_OPEN_STAGES, "win": opp.stage == ontology.OPPORTUNITY_STAGE_WON}
+    going = opp.stage in ontology.OPPORTUNITY_OPEN_STAGES
+    fits = {"next": going, "done": going and bool(opp.next_step), "due": going and bool(opp.next_step), "win": opp.stage == ontology.OPPORTUNITY_STAGE_WON}
     return asked if fits.get(asked) else ""
+
+
+def _without_strip_actions(related: dict, ns) -> dict:
+    """띠에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
+    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
+    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
 
 
 @redraws
@@ -137,15 +144,15 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     ns = next_steps.for_opportunities(db, user, [opp], now).get(opp.id)
     # 띠가 이미 말한 까닭(날짜 지남, 할 일 없음)은 빼고, 남은 까닭만 띠의 작은 글로 보인다
-    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code != ns.code]
+    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next")]
     ns_open = extra.pop("ns_open", "") or _asked_form(request, opp)
-    if ns is not None and ns_open and ns_open not in (ns.primary.form if ns.primary else "", ns.secondary.form if ns.secondary else ""):
-        # 편 폼이 지금 띠의 버튼이 아니면(충돌로 그 사이 바뀌었거나, 적어 둔 할 일을 고치러 왔다) 그 폼을 띠에 놓는다. 쓴 값이 사라지지 않게
-        ns = replace(ns, primary=next_steps.Action(STRIP_FORMS[ns_open], f"/opportunities/{opp.id}?do={ns_open}#next-step", form=ns_open), secondary=None)
+    if ns is not None and ns_open:
+        # 폼을 펴서 열면 그 폼만 띠에 놓는다: 파란 버튼은 하나이고, 충돌로 그 사이 띠가 바뀌었어도 쓴 값은 그대로
+        ns = replace(ns, primary=next_steps.Action(STRIP_FORMS[ns_open], f"/opportunities/{opp.id}?do={ns_open}#next-step", form=ns_open), secondary=None, note="")
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **relations.page_related(db, opp, user), ns=ns, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **_without_strip_actions(relations.page_related(db, opp, user), ns), ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
@@ -239,13 +246,13 @@ def list_opportunities(
     keep_mv = [(k, v) for k, v in request.query_params.multi_items() if k not in ("moved", "page", "notice", "nt", "undo_id", "prev")]
     moved_href = ("/opportunities?" + urlencode(keep_mv + ([] if moved_on else [("moved", "week")]))).rstrip("?")
     board = view == "board"
-    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
-    shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
-                          if c not in ("overdue", "no_next")] for o in (board_rows if board else pg.items)}
-    view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
-    common = dict(view_qs=view_qs, board=board)
     columns = opps.board_columns(board_rows, now, opps.week_moves(db, now)) if board else []
     nexts = next_step.for_opportunities(db, user, [o for col in columns for o in col["cards"]] if board else pg.items, now)  # 그리는 줄만 한 번에
+    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
+    shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
+                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else pg.items)}
+    view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
+    common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
     if board:
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
@@ -289,7 +296,7 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     team_name = "전체" if team_key is None else (ps.NO_TEAM if team_key == ps.TEAM_NONE else next(t.name for t in team_list if t.id == team_key))
     now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 파이프라인 (6차 비평 F29)
     won = ps.wins(db, user, stats["period"], team_key, now)  # 이긴 건의 솔루션 조합과 출발점 (2027-01-01). AI 해석에 주는 숫자(stats)에는 넣지 않는다
-    wins = {"combos": ps.combos(db, won), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
+    wins = {"combos": ps.combos(db, won, user), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
             "names": {o.id: o.name for o in won}, "shown": ps.COMBOS_SHOWN, "amount": ps.won_amount, "day": lineage.activity_day}
     return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
                   team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now,
@@ -352,7 +359,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", need_id: list[str] = Query([]), solution_id: str = "",
+    request: Request, customer_id: str = "", need_id: list[str] = Query([]), solution_id: list[str] = Query([]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     cid = opps.parse_id(customer_id)
@@ -362,14 +369,16 @@ def new_form(
         if source.blocked:
             return notices.redirect(*source.blocked)
         form.update({k: v for k, v in source.form.items() if k != "customer_id" or not form["customer_id"]})  # 이미 고른 고객은 그대로
+        form["new_customer"] = new_customer.offer(db, source.customer_name) if source.customer_name and not form["customer_id"] else new_customer.Draft(form["customer_id"])
         return _form_page(request, db, form, source=source)
     asked = {n for raw in need_id if (n := opps.parse_id(raw)) is not None}
     if needs := [n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id in asked]:
         form["need_ids"], need = [n.id for n in needs], needs[0]  # 고객 니즈·활동 기록에서 만들기: 그 니즈들을 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
         # 이름 칸도 비워 두지 않는다: 니즈 첫 줄을 고쳐 쓰면 된다. 고객 이름은 화면마다 따로 붙으므로 넣지 않는다 (베타 점검 1·4차 2026-11-27)
         form["name"] = ui.first_line(need.content, 40)
-    if (picked := candidates.get_solution(db, opps.parse_id(solution_id))) is not None:
-        form["solution_ids"] = [picked.id]  # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다. 리서치 자료·없는 번호는 무시한다
+    # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다 (함께 수주된 조합이면 여럿). 리서치 자료·없는 번호는 무시한다
+    if picked := [s.id for raw in dict.fromkeys(solution_id[:10]) if (s := candidates.get_solution(db, opps.parse_id(raw))) is not None]:
+        form["solution_ids"] = picked
     return _form_page(request, db, form)
 
 
@@ -382,17 +391,19 @@ def create(
     bid_notice_id: str = Form(""), dept_opportunity_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(),
+    pf: ProgressForm = Depends(), typed: new_customer.Typed = Depends(new_customer.typed),
 ):
     given = {"proposal_id": proposal_id, "from_bm_id": from_bm_id, "bid_notice_id": bid_notice_id, "dept_opportunity_id": dept_opportunity_id}
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
-    values, error = _parse(db, name, customer_id, bm_id, memo)
-    form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id))}
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    values, error = _parse(db, name, customer_id, bm_id, memo, new=nc.wanted)
+    form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id)),
+            "customer_id": nc.pick, "new_customer": nc}
     if reload:  # "고른 고객의 니즈와 담당자 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다 (스크립트 없이도 한 쪽에서 끝나게)
         return _form_page(request, db, form, source=source, more=True)
-    error = error or (bts.codes_problem(bt.codes) if bt.present else None)
+    error = nc.error or error or (bts.codes_problem(bt.codes) if bt.present else None)
     progress, problem = pf.parse(db) if pf.present else ({"owner_user_id": user.id}, None)
     error = error or problem
     if sources.asked(given) and source is None:
@@ -403,6 +414,12 @@ def create(
         return _form_page(request, db, form, error=error, source=source)
     if dup := duplicate_warning(db, Opportunity, name, confirm_dup):
         return _form_page(request, db, form, duplicate=dup, source=source)
+    if nc.wanted:  # 다른 칸의 검사가 모두 끝난 뒤에 만든다: 아래에서 하나라도 실패하면 고객도 함께 되돌린다
+        customer, problem = nc.make(db, user)
+        if problem:
+            db.rollback()
+            return _form_page(request, db, form, error=problem, source=source)
+        values["customer_id"] = customer.id
     opp = Opportunity(**values, **progress, business_types=",".join(ontology.clean_business_types(bt.codes)) if bt.present else "", created_by_id=user.id,
                       **({"stage": source.stage} if source is not None and source.stage else {}))
     db.add(opp)
@@ -579,14 +596,16 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 @router.post("/{opportunity_id}/next-step")
 def save_next_step(
-    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""),
+    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
-    """띠의 "다음 할 일 적기·고치기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다."""
+    """띠의 "다음 할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
+    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
-    values, problem = opps.parse_next_step(next_step, next_step_due)
+    which = which if which in ("done", "due") else "next"
+    values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done", need_due=which == "due")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
-    return _save_small(request, db, user, mirror, opp, rev, "next", typed, opps.progress_form(opp), values, problem, "opp_next_saved")
+    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
 
 
 @router.post("/{opportunity_id}/win-date")
@@ -681,7 +700,7 @@ def toggle_check(
         mirror.sync(opp)
     if request.headers.get("HX-Request"):
         return _checks_part(request, db, opp)
-    return RedirectResponse(f"/opportunities/{opp.id}#checks", status_code=303)
+    return RedirectResponse(f"/opportunities/{opp.id}?more=1#checks", status_code=303)
 
 
 @redraws
@@ -693,7 +712,7 @@ def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = ""
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
         make_project=make_project, project_name=opp.name if project_name is None else project_name,
-        win=win if win is not None else opps.win_form(opp),
+        win=win if win is not None else {**opps.win_form(opp), "won_amount": (first := opps.won_amount_first(opp))["text"], "guess": first["guess"]}, WON_GUESS=opps.WON_GUESS,
     )
 
 
@@ -746,14 +765,14 @@ def close(
         project = opps.convert_create(db, opp, name, user)
         if project is None:  # 그 사이 다른 요청이 먼저 전환했다: 수주는 저장됐고 있던 프로젝트를 보여 준다
             db.refresh(opp)
-            return notices.redirect(f"/projects/{opp.project_id}" if opp.project_id else f"/opportunities/{opp.id}", f"opportunity_stage.{stage}")
+            return notices.redirect(f"/opportunities/{opp.id}", f"opportunity_stage.{stage}")
         db.commit()
         db.refresh(opp)
         mirror.sync(project)
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
-        return notices.redirect(f"/projects/{project.id}", "won_converted")
-    return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
+        return notices.redirect(f"/opportunities/{opp.id}", "won_converted")  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
+    return notices.redirect(f"/opportunities/{opp.id}" if stage == ontology.OPPORTUNITY_STAGE_WON else opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 
 @redraws

@@ -1,0 +1,30 @@
+{# 만들기 화면의 고객 칸 (직관성 개선 2027-01-01, 규칙은 app/new_customer.py): 고르기 칸 + 밑에 "+ 고객 만들기". 저장하면 고객과 그 기록이 함께 생긴다.
+   options = [(값, 글)] 맨 앞은 "선택해 주세요", nc = new_customer.Draft. 스크립트가 없어도 이름만 적으면 되고, 있으면 고르기와 이름 중 하나만 남긴다 (app.js data-new-customer) #}
+{% from "_macros.html" import field_shell %}
+{% macro customer_select(label, options, nc, name="customer_id", help=none, wide=false, error=none, no_customers=false) %}
+{% set near = nc.similar %}{% set near_ids = near | map(attribute=0) | list %}
+{% set failed = error and error_field(error) == name %}
+{% set hint = none if failed or not nc.name else (("이름이 " ~ ("같은" if nc.ask.same else "비슷한") ~ " 고객이 있어요: " ~ (near[:3] | map(attribute=1) | join(", "))) if near else (("파트너로 등록된 이름이에요: " ~ nc.ask.partner) if nc.ask and nc.ask.partner else none)) %}
+<div class="new-cust{{ " wide" if wide }}" data-new-customer>
+  {% if no_customers and not nc.name %}
+  <p class="new-cust-none">아직 등록된 고객이 없어요.</p>
+  {% if failed %}<p class="field-err" id="e-{{ name }}">{{ error }}</p>{% endif %}
+  {% else %}
+  {% call(err) field_shell(label, name, true, hint or help, wide, error) %}
+  <select id="f-{{ name }}" name="{{ name }}" aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-{{ name }}"{% elif hint or help %} aria-describedby="h-{{ name }}"{% endif %}>
+    {% for value, text in options[:1] %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+    {% if nc.name %}<option value="{{ nc.new_value }}"{{ " selected" if nc.pick == nc.new_value }}>새 고객으로 등록</option>{% endif %}
+    {% if near %}<optgroup label="이름이 {{ "같은" if nc.ask.same else "비슷한" }} 고객">{% for value, text in near %}<option value="{{ value }}"{{ " selected" if nc.pick == value }}>{{ text }}</option>{% endfor %}</optgroup>{% endif %}
+    {% for value, text in options[1:] if value | string not in near_ids %}<option value="{{ value }}"{{ " selected" if nc.pick == value | string }}>{{ text }}</option>{% endfor %}
+  </select>
+  {% endcall %}
+  {% endif %}
+  <details class="add-fold"{% if nc.name or no_customers or (error and error_field(error) == "new_customer") %} open{% endif %}>
+    <summary>+ 고객 만들기</summary>
+    {% call(err) field_shell("새 고객 이름", "new_customer", help="저장하면 고객으로도 등록해요.", error=error) %}
+    <input id="f-new_customer" name="new_customer" value="{{ nc.name }}" maxlength="200" autocomplete="off"{% if err %} aria-invalid="true" aria-describedby="e-new_customer"{% else %} aria-describedby="h-new_customer"{% endif %}>
+    {% endcall %}
+    <input type="hidden" name="new_customer_seen" value="{{ nc.name }}">
+  </details>
+</div>
+{% endmacro %}

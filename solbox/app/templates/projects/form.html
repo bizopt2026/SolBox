@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning %}
+{% from "_new_customer.html" import customer_select %}
 {% block title %}{{ ont.label("project") }} {{ "수정" if project else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("project") %}
@@ -12,7 +13,8 @@
     <div class="fgrid">
       {{ text_field(ont.prop("project", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
-      {{ select_field("고객", "customer_id", copts, form.customer_id, required=true, error=error) }}
+      {% if project %}{{ select_field("고객", "customer_id", copts, form.customer_id, required=true, error=error) }}
+      {% else %}{{ customer_select("고객", copts, form.new_customer, error=error, no_customers=not customers) }}{% endif %}
       {% set bopts = [("", "선택 안 함")] %}{% for b in bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}
       {{ select_field(ont.prop("project", "bm"), "bm_id", bopts, form.bm_id, help="선택 사항이에요.") }}
       {{ text_field("기간", "period", form.period) }}

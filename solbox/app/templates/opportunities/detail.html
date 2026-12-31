@@ -6,29 +6,34 @@
 {% set sub = [opp.customer.name, opp.bm.name if opp.bm else none] | select | join(" · ") %}
 {{ detail_head(opp.name, "/opportunities", opp, can_delete, crumbs=ui.crumbs("opportunity", opp.name), sub=sub or none) }}{# 단계는 바로 밑 단계 막대가 보여 준다 (재비평 F10). 다음 동작은 띠에 하나 (직관성 개선 2027-01-01) #}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% from "opportunities/_step_forms.html" import next_form, win_form with context %}
-{% set ns_forms = {"next": next_form(), "win": win_form()} %}
+{% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form with context %}
+{% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form()} %}
 {% set ns_note = ("함께 챙길 것: " ~ stale_rest | join(" · ")) if stale_rest else "" %}
 {% include "_next_step.html" %}
 {% include "_flow.html" %}
 {% include "team_chat/_entry.html" %}
-{% include "opportunities/_ai.html" %}
 {{ stage_stepper("/opportunities/" ~ opp.id ~ "/stage", ont.OPPORTUNITY_FLOW, ont.OPPORTUNITY_STAGES, opp.stage, ont.OPPORTUNITY_SIDE_STAGES, ont.prop("opportunity", "stage"), "opportunity_stage", notes=step_notes, skipped=step_skipped, undo=(request.query_params.get("prev") if flash else none)) }}
+{% include "opportunities/_ai.html" %}{# 돌고 있는 분석과 반영을 기다리는 제안이 있을 때만 (한 줄, 누르면 펴진다) #}
 {% set owner_name = (opp.owner.name or opp.owner.username) if opp.owner else "" %}
-{% if opp.amount or opp.expected_close or opp.owner or opp.next_step %}
+{% if opp.amount or opp.expected_close or opp.owner %}{# 다음 할 일은 위 띠가 말한다: 같은 말을 두 번 적지 않는다 (직관성 개선 2027-01-01) #}
 <dl class="sumband" aria-label="진행 요약">
   <div><dt>{{ ont.prop("opportunity", "amount") }}</dt><dd class="num big">{{ money.format_amount(opp.amount) or "–" }}</dd></div>
   <div><dt>{{ ont.prop("opportunity", "expected_close") }}</dt><dd class="num big">{% if opp.expected_close %}{{ ui.short_date(opp.expected_close, today) }} {% set left = (opp.expected_close - today).days %}<small class="muted">{{ (left ~ "일 남음") if left >= 0 else ((-left) ~ "일 지남") }}</small>{% else %}–{% endif %}</dd></div>
   <div><dt>{{ ont.prop("opportunity", "owner") }}</dt><dd>{% if opp.owner %}{{ owner_name }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} · {{ owner_team }}{% endif %}{% else %}–{% endif %}</dd></div>
-  <div><dt>{{ ont.prop("opportunity", "next_step") }}</dt><dd>{% if opp.next_step %}{% if opp.next_step_due %}<span class="num{{ ' overdue' if opp.next_step_due < today }}">{{ ui.short_date(opp.next_step_due, today) }}</span> {% endif %}{{ opp.next_step }}{% else %}<span class="muted">없음</span>{% endif %}</dd></div>
 </dl>
-{% else %}{# 네 칸이 모두 비면 큰 대시 넷 대신 한 줄 안내 (UX 개선 2026-11-26) #}
-<p class="sumband-empty muted">예상 금액·예상 수주일·담당·다음 할 일이 비어 있어요. <a href="/opportunities/{{ opp.id }}/edit#progress">진행 정보 입력하기</a></p>
 {% endif %}
 <div class="dgrid">
   <div class="dmain">
     {% if win_tasks %}{% include "opportunities/_win_card.html" %}{% endif %}
-    {% include "opportunities/_brief.html" %}
+    {{ main_cards(main) }}
+    {% if open_fus %}
+    <section class="card" aria-labelledby="h-ofu">
+      <header class="card-head"><h2 id="h-ofu">연결된 활동의 열린 후속 조치</h2></header>
+      <ul class="fu-mini">
+        {% for f in open_fus %}<li>{% if f.due %}<span class="num{{ ' overdue' if f.due < today }}">{{ ui.short_date(f.due, today) }}</span> {% endif %}{{ f.task }} <span class="muted">· {% if f.owner %}{{ f.owner }} · {% endif %}<a href="/activities/{{ f.activity_id }}">{{ f.activity.title or "활동 기록" }}</a></span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
     {% set cust_link %}<a href="/customers/{{ opp.customer_id }}">{{ opp.customer.name }}</a>{% endset %}
     {% set bm_link %}{% if opp.bm %}<a href="/bms/{{ opp.bm_id }}">{{ opp.bm.name }}</a>{% endif %}{% endset %}
     {% set project_cell %}{% if opp.project %}<a href="/projects/{{ opp.project_id }}">{{ opp.project.name }}</a>{% endif %}{% endset %}
@@ -40,22 +45,14 @@
     {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
     {{ props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
     {% endif %}
-    {% include "opportunities/_lineage.html" %}
+    {# 자주 보지 않는 것은 한곳에 접는다 (직관성 개선 2027-01-01). 스크립트 없이 펴지고, 이 안을 가리키는 주소(#checks, #origin)로 오면 브라우저가 편다 #}
+    <details class="formsec more-fold" id="more"{% if request.query_params.get("more") or ai_failed %} open{% endif %}>
+      <summary>더 보기 <span class="muted">{{ "이 수주의 출발점" if win_tasks else "브리핑 · 확인 항목" }} · 최근 접촉 · 변경 이력</span></summary>
+      <div class="more-body">
+    {% include "opportunities/_brief.html" %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
-    {% if open_fus %}
-    <section class="card" aria-labelledby="h-ofu">
-      <header class="card-head"><h2 id="h-ofu">연결된 활동의 열린 후속 조치</h2></header>
-      <ul class="fu-mini">
-        {% for f in open_fus %}<li>{% if f.due %}<span class="num{{ ' overdue' if f.due < today }}">{{ ui.short_date(f.due, today) }}</span> {% endif %}{{ f.task }} <span class="muted">· {% if f.owner %}{{ f.owner }} · {% endif %}<a href="/activities/{{ f.activity_id }}">{{ f.activity.title or "활동 기록" }}</a></span></li>{% endfor %}
-      </ul>
-    </section>
-    {% endif %}
-    {{ main_cards(main) }}
-    {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4: 팀장이 "언제 마지막으로 만났나"를 보려면 고객 화면으로 가야 했다) #}
-    {% set _aigb = ai_gate() %}{# AI가 꺼진 안내는 오른쪽 "AI (꺼짐)" 한 곳 (7차 비평 F11: 한 화면에 안내 줄은 하나) #}
-  </div>
-  <aside class="daside" aria-label="연결과 기록 정보">
-    {% include "team_chat/_card.html" %}
+    {% include "opportunities/_lineage.html" %}
+    {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4) #}
     {% if history %}
     <section class="card hist-card" aria-labelledby="h-hist">
       <h2 id="h-hist">변경 이력</h2>
@@ -64,7 +61,6 @@
       {% if history | length > history_shown %}<details class="hist-more"><summary>이전 기록 {{ history | length - history_shown }}건 더 보기</summary><ul class="hist">{% for r in history[history_shown:] %}{{ hist_line(r) }}{% endfor %}</ul></details>{% endif %}
     </section>
     {% endif %}
-    {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
@@ -72,6 +68,12 @@
     {% set cw_code, cw_obj = "opportunity", opp %}{% include "cowork/_entry.html" %}
     </details>
     {{ meta_card(meta) }}
+      </div>
+    </details>
+  </div>
+  <aside class="daside" aria-label="팀 대화와 연결">
+    {% include "team_chat/_card.html" %}
+    {{ related_card(related, hide_empty=true) }}
   </aside>
 </div>
 {% endblock %}

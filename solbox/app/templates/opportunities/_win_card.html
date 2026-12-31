@@ -1,5 +1,5 @@
-{# 수주 마무리 카드 (직관성 개선 2027-01-01): 흩어져 있던 셋(품의 결재일, 계약서, 프로젝트)을 한 곳에. 값: opp, win_tasks (next_step.won_state)
-   끝난 줄은 체크와 값, 남은 줄은 회색 버튼이다 (파란 버튼은 위 띠에 하나) #}
+{# 수주 마무리 카드 (직관성 개선 2027-01-01): 흩어져 있던 것(품의 결재일, 맞지 않는 금액, 계약서, 프로젝트)을 한 곳에. 값: opp, win_tasks (next_step.won_state)
+   끝난 줄은 체크와 값, 남은 줄은 이름이 링크다: 띠가 하나씩 권하므로 버튼을 또 두지 않고, 차례를 바꿔 할 수는 있게 한다 #}
 {% set left = win_tasks | rejectattr("done") | list %}
 <section class="card win-card" id="win" aria-labelledby="h-win">
   <header class="card-head"><h2 id="h-win">수주 마무리</h2><span class="muted">{{ "모두 끝났어요" if not left else (win_tasks | length - left | length) ~ "/" ~ win_tasks | length ~ " 끝남" }}</span></header>
@@ -8,17 +8,18 @@
     <li class="{{ "done" if t.done else "todo" }}" data-task="{{ t.code }}">
       <span class="win-mark" aria-hidden="true">{{ "✓" if t.done else loop.index }}</span>
       <div class="win-main">
-        <b>{{ {"date": ont.prop("opportunity", "won_approved_on"), "contract": "계약서", "project": ont.label("project")}[t.code] if t.done else t.label }}</b>{% if t.done %}<span class="sr-only"> (끝남)</span>{% endif %}
+        <b>{% if t.done %}{{ {"date": ont.prop("opportunity", "won_approved_on"), "contract": "계약서", "project": ont.label("project")}[t.code] }}{% else %}<a href="{{ t.action.href }}">{{ t.label }}</a>{% endif %}</b>{% if t.done %}<span class="sr-only"> (끝남)</span>{% endif %}
         {% if t.code == "date" %}
-        <span class="win-value">{% if t.done %}{{ kdate(opp.won_approved_on) }}{% if opp.won_amount %} · {{ money.format_amount(opp.won_amount) }}{% else %} · 확정 금액이 없어 실적 금액에는 0원으로 들어가요{% endif %}{% if opp.won_approval_ref %} · {{ opp.won_approval_ref }}{% endif %}{% if opp.joint_win %} · 공동 수주{% if opp.joint_with %} ({{ opp.joint_with }}){% endif %}{% endif %}{% else %}품의 결재일이 없어 '27 목표 수주 실적에 아직 들어가지 않아요.{% endif %}</span>
+        <p class="win-value">{% if t.done %}{{ kdate(opp.won_approved_on) }}{% if opp.won_amount %} · {{ money.format_amount(opp.won_amount) }}{% else %} · 확정 금액이 없어 실적 금액에는 0원으로 들어가요{% endif %}{% if opp.won_approval_ref %} · {{ opp.won_approval_ref }}{% endif %}{% if opp.joint_win %} · 공동 수주{% if opp.joint_with %} ({{ opp.joint_with }}){% endif %}{% endif %}{% else %}아직 목표 실적에 들어가지 않았어요.{% endif %}</p>
+        {% elif t.code == "amount" %}
+        <p class="win-value" id="amount-note">{{ t.detail }}{% for c in t.records %} <a href="/contracts/{{ c.id }}">계약 보기</a>{% endfor %}</p>
         {% elif t.code == "contract" %}
-        <span class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. 확인하고 저장해야 만들어져요.{% endif %}</span>
+        <p class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. <a href="/contracts/new?opportunity_id={{ opp.id }}">직접 입력</a>할 수도 있어요.{% endif %}</p>
         {% else %}
-        <span class="win-value">{% if t.done %}{% for p in t.records %}<a href="/projects/{{ p.id }}">{{ p.name }}</a>{% endfor %}{% else %}새로 만들거나 있던 {{ josa(ont.label("project"), "을/를") }} 이어요.{% endif %}</span>
+        <p class="win-value">{% if t.done %}{% for p in t.records %}<a href="/projects/{{ p.id }}">{{ p.name }}</a>{% endfor %}{% else %}새로 만들거나 있던 {{ josa(ont.label("project"), "을/를") }} 이어요.{% endif %}</p>
         {% endif %}
       </div>
-      {% if t.done %}{% if t.code == "date" %}<a class="win-act" href="/opportunities/{{ opp.id }}/edit#win">수정</a>{% endif %}
-      {% else %}<span class="win-act">{% if t.code == "contract" %}<a href="/contracts/new?opportunity_id={{ opp.id }}">직접 입력</a> {% endif %}<a class="button" href="{{ t.action.href }}">{{ t.label }}</a></span>{% endif %}
+      {% if t.done and t.code == "date" %}<a class="win-act" href="/opportunities/{{ opp.id }}/edit#win">수정</a>{% endif %}
     </li>
     {% endfor %}
   </ol>

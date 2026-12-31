@@ -2,6 +2,7 @@
 
 - **저장된 연결만 따라간다**: 짐작하거나 이름으로 맞추지 않고 AI 도 부르지 않는다. 아무것도 저장하지 않는다.
   - 활동 기록: 묶은 니즈가 나온 기록(R26→R9)과 영업기회에 이은 기록(R6). 날짜가 가장 이른 것이 "시작한 활동"이다 (날짜가 없으면 만든 날).
+  - 나온 곳: 입찰 공고·본부 영업기회에서 만든 영업기회의 `source_type`·`source_id` (`opportunity_sources.origins_of`). 활동 기록이 없어도 어디서 왔는지 말한다.
   - 리서치 자료: 영업기회와 그 제안 건에 붙였거나 AI 가 근거로 든 것(`material_uses`), 솔루션이던 때 이은 것(R28·R14).
   - 솔루션: 영업기회에서 검토한 것(R28). 실제로 납품한 것이 아니므로 화면이 "검토한 솔루션"이라고 밝힌다.
 - 활동 기록·제안 건·계약 기록은 보는 사람이 볼 수 있는 것만 쓴다 (질의마다 보기 조건을 건다: `_seen`).
@@ -16,7 +17,7 @@ from datetime import date
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import candidates, money, ontology, visibility
+from app import candidates, money, ontology, opportunity_sources, visibility
 from app.models import (Activity, Contract, CustomerNeed, MaterialUse, Opportunity, Proposal, Solution, User, activity_opportunities, opportunity_contracts,
                         opportunity_solutions, proposal_solutions)
 
@@ -32,6 +33,7 @@ class Origin:
     materials: list[Solution] = field(default_factory=list)
     solutions: list[Solution] = field(default_factory=list)
     proposals: list[Proposal] = field(default_factory=list)
+    source: dict | None = None  # 나온 곳 (입찰 공고·본부 영업기회): {"label", "name", "url"}
 
     @property
     def start(self) -> Activity | None:
@@ -59,6 +61,8 @@ def origins(db: Session, user: User | None, opps) -> dict[int, Origin]:
     out = {i: Origin() for i in ids}
     if not ids:
         return out
+    for oid, came in opportunity_sources.origins_of(db, opps).items():
+        out[oid].source = came
     needs = list(db.scalars(select(CustomerNeed).where(CustomerNeed.opportunity_id.in_(ids)).order_by(CustomerNeed.id)))
     acts = _group(db.execute(select(activity_opportunities.c.opportunity_id, activity_opportunities.c.activity_id).where(activity_opportunities.c.opportunity_id.in_(ids))))
     for n in needs:

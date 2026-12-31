@@ -128,14 +128,14 @@ def form_of(c: Contract | None) -> dict:
     }
 
 
-def parse_form(db: Session, raw: dict, current: Contract | None = None) -> tuple[dict, FieldError | str | None]:
+def parse_form(db: Session, raw: dict, current: Contract | None = None, new_party: bool = False) -> tuple[dict, FieldError | str | None]:
     """폼 글 → 저장할 값과 오류. 값은 글 그대로도 돌려줘 오류 화면이 쓴 값을 다시 채운다 (`raw` 에 덧붙인다)."""
     v: dict = {}
     name = _text(raw.get("name"), NAME_MAX)
     if not name:
         return v, NAME_REQUIRED
     v["name"] = name
-    party = parse_party(db, raw.get("party", ""))
+    party = ("customer", None) if new_party else parse_party(db, raw.get("party", ""))  # new_party: 상대방 고객을 저장할 때 함께 만든다 (번호는 부르는 쪽이 채운다)
     if party is None:
         return v, PARTY_REQUIRED
     v["customer_id"], v["partner_id"] = (party[1], None) if party[0] == "customer" else (None, party[1])

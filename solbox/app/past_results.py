@@ -3,6 +3,8 @@
 - **정해진 사유 이름만** 넘긴다 (`ontology.close_reasons`). 사유 메모는 자유 글이라 고객 이름이나 금액이 섞일 수 있어 읽지 않는다.
   고객·영업기회 이름, 금액, 날짜, 건수도 넣지 않는다. 사유는 많이 나온 순서로만 적는다.
 - **그 제안을 보는 사람이 모두 볼 수 있는 영업기회만** 본다: 팀이 정해지지 않은 것과 그 제안의 팀 것 (`scope`). 시킨 사람이 관리자여도 넓어지지 않는다.
+- **다시 제안하는 그 실패 건**도 본다: 이 제안이 이어진 영업기회가 실패였으면 (지금 실패이거나, 실패했다가 다시 연 것이면) 그 사유가 가장 먼저 풀 점이다.
+  이 제안으로 수주한 결과는 스스로를 가리키므로 넣지 않는다.
 - 제안 방향과 대화의 지시문에만 넣고, 고객에게 가는 구성안에는 넣지 않는다. 대화나 방향을 거쳐 온 말은 `mentions` 로 고객용 파일에서 빼고, 애매한 말은 `maybe` 로 확인할 점에 적는다.
 """
 from __future__ import annotations
@@ -13,12 +15,13 @@ from collections import Counter
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import ontology, visibility
-from app.models import Opportunity, Proposal, opportunity_solutions
+from app import ontology, pipeline_stats, visibility
+from app.models import LinkChange, Opportunity, Proposal, opportunity_solutions
 
 MAX_SOLUTIONS = 12  # 지시문에 적는 솔루션 수 (후보가 많아도 길이가 정해지게)
 SKIP = ("other",)  # 기타: 배울 것이 없는 사유
 STAGES = ontology.OPPORTUNITY_CLOSED_STAGES
+LOST = ontology.OPPORTUNITY_STAGE_LOST
 
 # ---- 고객용 글에서 가려내기 (2027-01-01) ----
 # "우리가 지난번에 왜 졌는지"를 말하는 꼴만 지운다(`mentions`). 영업 낱말과 "실패"가 한 문장에 우연히 있을 뿐이면 남기고, 애매하면 확인할 점으로 표시한다(`maybe`).
@@ -54,7 +57,7 @@ def scope(p: Proposal):
 
 
 def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[str]]]:
-    """솔루션마다 {"won": [사유 이름 …], "lost": […]} (많이 나온 순서). 이 제안이 위한 영업기회는 뺀다."""
+    """솔루션마다 {"won": [사유 이름 …], "lost": […]} (많이 나온 순서). 이 제안이 위한 영업기회는 실패였을 때만 넣는다."""
     ids = list(dict.fromkeys(solution_ids))
     if not ids:
         return {}
@@ -64,9 +67,9 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
         .where(opportunity_solutions.c.solution_id.in_(ids), Opportunity.stage.in_(STAGES), scope(p))
     )
     if p.opportunity_id is not None:
-        query = query.where(Opportunity.id != p.opportunity_id)
+        query = query.where(or_(Opportunity.id != p.opportunity_id, Opportunity.stage == LOST))
     counts: dict[tuple[int, str], Counter] = {}
-    for sid, stage, code in db.execute(query):
+    for sid, stage, code in [*db.execute(query), *_reopened(db, p, ids)]:
         if code in ontology.close_reasons(stage) and code not in SKIP:
             counts.setdefault((sid, stage), Counter())[code] += 1
     out: dict[int, dict[str, list[str]]] = {}
@@ -79,6 +82,20 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
         if found:
             out[sid] = found
     return out
+
+
+def _reopened(db: Session, p: Proposal, ids: list[int]) -> list[tuple[int, str, str]]:
+    """이 제안의 영업기회가 실패했다가 다시 열렸으면 (솔루션, 실패, 마지막 실패 사유). 단계를 되돌리면 사유 칸이 비워지므로 이력에서 읽는다.
+    실패한 뒤에 이은 솔루션은 뺀다 (그 솔루션이 실패한 것이 아니다)."""
+    if p.opportunity_id is None:
+        return []
+    opp = db.scalar(select(Opportunity).where(Opportunity.id == p.opportunity_id, Opportunity.stage.not_in(STAGES), scope(p)))
+    lost = [c for c in pipeline_stats.closes(opp) if c.stage == LOST] if opp is not None else []
+    if not lost or not (code := next((c for c, name in ontology.close_reasons(LOST).items() if name == lost[-1].reason), "")):
+        return []
+    later = set(db.scalars(select(LinkChange.b_id).where(LinkChange.relation == "R28", LinkChange.a_id == opp.id, LinkChange.action == "added", LinkChange.changed_at > lost[-1].at)))
+    linked = set(db.scalars(select(opportunity_solutions.c.solution_id).where(opportunity_solutions.c.opportunity_id == opp.id)))
+    return [(sid, LOST, code) for sid in ids if sid in linked - later]
 
 
 def prompt_section(db: Session, p: Proposal, solutions) -> str:

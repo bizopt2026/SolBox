@@ -148,7 +148,7 @@ def test_edit_saves_win_fields_and_history(user_client, db):
     db.add(opp)
     db.commit()
     assert 'id="win"' in user_client.get(f"/opportunities/{opp.id}/edit").text
-    assert "품의 결재일이 없어" in user_client.get(f"/opportunities/{opp.id}").text
+    assert "아직 목표 실적에 들어가지 않았어요" in user_client.get(f"/opportunities/{opp.id}").text
     data = {"name": "건", "customer_id": str(c.id), "_rev": rev_of(opp), "win": "1", "won_approved_on": "2027-02-10",
             "won_amount": "3.5억", "won_approval_ref": "품의 12", "joint_win": "on", "joint_with": "협력사"}
     assert user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False).status_code == 303

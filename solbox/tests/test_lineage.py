@@ -136,9 +136,12 @@ def _contract(db, w, amount=32 * EOK // 10, opps=None, **kw):
 
 
 def test_tells_when_the_contract_amount_differs(user_client, db, w):
+    w.o.won_approved_on = date(2026, 12, 1)  # 결재일이 비었으면 그것이 먼저다 (`next_step.win_tasks` 의 차례)
     c = _contract(db, w)
     html = section(user_client.get(f"/opportunities/{w.o.id}").text, "amount-note")
-    assert "수주 확정 금액 3억, 계약 금액 3.2억으로 서로 달라요" in html and f"/contracts/{c.id}" in html and "/edit#win" in html
+    assert "수주 확정 금액 3억, 계약 금액 3.2억으로 서로 달라요" in html and f"/contracts/{c.id}" in html
+    strip = section(user_client.get(f"/opportunities/{w.o.id}").text, "next-step")
+    assert "수주 금액과 계약 금액이 달라요" in strip and "금액 고치기" in strip
     assert "병동 냉방" in section(user_client.get("/opportunities/analysis").text, "win-gaps")
     w.o.won_amount = None
     db.commit()
