@@ -21,8 +21,11 @@
       {% call(err) field_shell(ont.label("opportunity") ~ " (선택)", "opportunity_id", help="이 고객의 " ~ ont.label("opportunity") ~ "만 저장돼요. 고르면 그 건에서 검토하는 솔루션이 제안 후보 앞쪽에 와요.", error=error) %}
       <select id="f-opportunity_id" name="opportunity_id" data-of-customer="f-customer_id"{% if err %} aria-invalid="true" aria-describedby="e-opportunity_id"{% else %} aria-describedby="h-opportunity_id"{% endif %}>
         <option value="">선택 안 함</option>
-        {% for o in opportunities %}<option value="{{ o.id }}" data-customer="{{ o.customer_id }}"{{ " selected" if form.opportunity_id | string == o.id | string }}>{{ o.customer.name }} – {{ o.name }}</option>{% endfor %}
+        {% for o in opportunities %}<option value="{{ o.id }}" data-customer="{{ o.customer_id }}"{{ " selected" if form.opportunity_id | string == o.id | string }}>{{ o.customer.name }} – {{ o.name }}{{ " (" ~ ont.OPPORTUNITY_STAGES.lost ~ "한 건)" if o.stage == "lost" }}</option>{% endfor %}
       </select>
+      {% for o in opportunities if o.stage == "lost" and form.opportunity_id | string == o.id | string %}
+      <p class="notice" role="note" id="lost-opportunity">실패한 영업기회에 다시 제안해요{% set why = ont.close_reasons("lost").get(o.close_reason) %}{% if why %} (사유: {{ why }}){% endif %}.{% if why and o.close_reason != "other" %} AI가 그 사유를 이번에 미리 풀어 둘 점으로 읽어요.{% endif %} 영업을 다시 진행하려면 <a href="/opportunities/{{ o.id }}">영업기회</a>의 단계를 먼저 바꿔 주세요.</p>
+      {% endfor %}
       {% endcall %}
       </div>
       <div class="wide only-group">

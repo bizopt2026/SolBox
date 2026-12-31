@@ -105,13 +105,19 @@ def made_from(db: Session, user: User | None, code: str, number: int) -> list[Op
 
 def origin_of(db: Session, opp: Opportunity) -> dict | None:
     """영업기회 상세의 "나온 곳": {"label", "name", "url"}. 직접 만들었으면 None, 그 기록이 지워졌으면 주소가 없다."""
-    model = OUTSIDE.get(opp.source_type or "")
-    if model is None or opp.source_id is None:
-        return None
-    label, row = ontology.label(opp.source_type), db.get(model, opp.source_id)
-    if row is None:
-        return {"label": label, "name": "지워진 기록", "url": None}
-    return {"label": label, "name": _outside_name(row), "url": _outside_url(opp.source_type, row.id)}
+    return origins_of(db, [opp]).get(opp.id)
+
+
+def origins_of(db: Session, opps) -> dict[int, dict]:
+    """영업기회 번호 -> `origin_of` 의 값 (직접 만든 것은 빠진다). 종류마다 질의 하나라 건수와 상관없다."""
+    out: dict[int, dict] = {}
+    for code, model in OUTSIDE.items():
+        mine = {o.id: o.source_id for o in opps if o.source_type == code and o.source_id is not None}
+        rows = {r.id: r for r in db.scalars(select(model).where(model.id.in_(set(mine.values()))))} if mine else {}
+        for oid, number in mine.items():
+            row = rows.get(number)
+            out[oid] = {"label": ontology.label(code), "name": _outside_name(row) if row is not None else "지워진 기록", "url": _outside_url(code, row.id) if row is not None else None}
+    return out
 
 
 def _outside_name(row) -> str:
