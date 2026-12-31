@@ -77,12 +77,17 @@ class Edge:
         """보는 사람이 달린 세션(GET 화면)이면 도착 기록 중 볼 수 없는 팀 공유 기록을 뺀다 (코어 질의라 `_scope_reads` 가 거르지 않는다).
         그래야 건수("외 N건", 목록의 "연결")와 건너서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 걸음마다 질의 하나를 더할 뿐이다."""
         viewer = visibility.current(db)
-        if viewer is None or not pairs:
+        if not pairs:
             return pairs
         model = ontology.TYPES[self.dst].model
-        if model not in visibility.FILTERED:
+        if viewer is None:  # 거르지 않는 세션(관리자·AI 작업·사본)도 팀 대화에서 나온 일은 뺀다
+            if model not in visibility.CHAT_WORK:
+                return pairs
+            keep = visibility.loadable_ids(db, model, {b for _, b, _m in pairs})
+        elif model not in visibility.FILTERED:
             return pairs
-        keep = visibility.visible_ids(db, model, {b for _, b, _m in pairs}, viewer)
+        else:
+            keep = visibility.visible_ids(db, model, {b for _, b, _m in pairs}, viewer)
         return [p for p in pairs if p[1] in keep]
 
     def _pairs(self, db: Session, ids: list) -> list[tuple[int, int, dict | None]]:
@@ -790,7 +795,7 @@ def latest_activity_dates(db: Session, start: str, ids) -> dict:
     activity_ids = set().union(*reach.values()) if reach else set()
     dates: dict[int, object] = {}
     for chunk in _chunks(activity_ids):
-        dates.update((a, d) for a, d in db.execute(select(Activity.id, Activity.date).where(Activity.id.in_(chunk), Activity.date.is_not(None))))
+        dates.update((a, d) for a, d in db.execute(select(Activity.id, Activity.date).where(Activity.id.in_(chunk), Activity.date.is_not(None), Activity.from_team_chat.is_not(True))))
     out = {}
     for i, acts in reach.items():
         found = [dates[a] for a in acts if a in dates]

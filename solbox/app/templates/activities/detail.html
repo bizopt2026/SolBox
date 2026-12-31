@@ -12,6 +12,7 @@
 {% set attach_to = attach_opportunities.get(open_need.customer_id) if open_need else none %}
 {% set next_step = ((ont.label("opportunity") ~ "에 붙이기", "/opportunities/" ~ attach_to.id ~ "/edit?need_id=" ~ open_need.id) if attach_to else (ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ open_need.customer_id ~ "&need_id=" ~ open_need.id)) if open_need else none %}
 {{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none, primary=next_step) }}
+{% if activity.from_team_chat %}<p class="notice">팀 대화에서 만든 후속 조치를 모은 기록이에요. 이 팀만 보고, AI와 업무 보고에는 들어가지 않아요.</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
     {# 받은 메모로 만든 기록 (2026-12-31): 기록한 본인에게는 맨 위에 "확인하기", 남에게는 "확인 전" 표시만. 원문은 본인만 본다 (app/minutes.py) #}

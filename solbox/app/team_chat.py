@@ -5,9 +5,13 @@
   (GET 세션의 읽기 거르기가 한 번 더 막는다. POST 세션은 거르지 않으므로 여기 조건이 유일한 막이다).
 - 글은 글자 그대로 저장하고 글자 그대로 그린다. AI 가 읽는 지식 사본·전체 검색·삭제 기록에는 넣지 않는다.
 - 쓰기는 **쓰기 잠금을 먼저 잡고** 팀·기록·대화를 다시 읽는다: 동시에 첫 글을 써도 대화는 하나다 (유일 제약 `uq_team_chats` 은 마지막 막이).
+- **부르기**: 부른 사람은 사용자 번호로 남긴다 (`TeamChatMention`). 목록에서 골라 보낸 번호 중 같은 팀의 사용 중인 사람이고 글에 "@이름"이 남아 있는 것만 받는다. 이름만 쓴 글은 부른 것이 아니다.
+- **업무로 바꾸기**: 후속 조치는 대화마다 하나인 활동 기록("팀 대화에서 나온 일", `Activity.from_team_chat`) 아래에 모은다. 그 기록과 후속 조치는 그 팀만 보고 AI·업무 보고·삭제 기록·연결 이력에는 나가지 않는다
+  (`visibility.chat_work_visible`). "활동 기록으로 남기기"는 사람이 활동 기록 쓰기 화면에서 저장하는 보통 기록이라 이 규칙을 받지 않는다. 글 하나로 각각 한 번만 만든다.
 - 여기 함수는 커밋하지 않는다 (`mark_read` 만 스스로 커밋한다)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
@@ -16,16 +20,28 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import ontology, ui, visibility
-from app.models import TeamChat, TeamChatMessage, TeamChatRead, User
+from app.models import Activity, FollowUp, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
 
 TARGETS = ontology.TEAM_CHAT_TARGETS
-MAX_BODY = 4000  # 활동 기록 `?text=` 와 같은 길이 (다음 PR 의 "활동 기록으로 남기기")
+MAX_BODY = 4000
+MAX_TASK = 300
+TASK_CUT = 200  # 할 일 칸에 미리 채우는 첫 문장의 길이
+MAX_MENTIONS = 50
+WORK_TITLE = "팀 대화에서 나온 일"
+WORK_TEXT = "팀 대화에서 만든 후속 조치를 모은 기록이에요."
 SHOWN = 100  # 처음 보이는 글 수. "이전 글 더 보기" 가 이만큼씩 늘린다
 SHOWN_MAX = 2000
 EMPTY = "글을 적어 주세요."
 TOO_LONG = f"글은 {MAX_BODY:,}자까지 쓸 수 있어요."
 NO_TEAM = "소속 팀이 정해지면 팀 대화를 쓸 수 있어요."
 TEAM_CHANGED = "소속 팀이 바뀌었어요. 화면을 새로 고친 뒤 다시 써 주세요."
+
+
+NO_TASK = "할 일을 적어 주세요."
+LONG_TASK = f"할 일은 {MAX_TASK}자까지 쓸 수 있어요."
+BAD_OWNER = "담당은 우리 팀 사람 중에서 골라 주세요."
+BAD_DUE = "기한은 날짜로 골라 주세요."
+MADE_ALREADY = "이미 후속 조치로 만든 글이에요."
 
 
 class ChatProblem(Exception):
@@ -44,6 +60,21 @@ class Line:
     initial: str
     time: str
     body: str
+    parts: list[tuple[str, str]] = field(default_factory=list)  # (글, "" | "at" 부른 이름 | "me" 나를 부름)
+    called: bool = False  # 나를 부른 글
+    task: dict | None = None  # 이 글로 만든 후속 조치 {"text", "url", "done"}
+    record: dict | None = None  # 이 글로 남긴 활동 기록 {"title", "url"}
+    form: "TaskForm | None" = None  # 글 아래에 펼친 "후속 조치로 만들기" 폼
+
+
+@dataclass
+class TaskForm:
+    message_id: int
+    task: str
+    owner_id: int | None
+    due: str
+    owners: list[tuple[int, str]]
+    error: str = ""
 
 
 @dataclass
@@ -61,6 +92,8 @@ class View:
     days: list[tuple[str, list[Line]]] = field(default_factory=list)
     text: str = ""  # 저장하지 못한 글 (폼에 그대로 남긴다)
     error: str = ""
+    mates: list[tuple[int, str, str]] = field(default_factory=list)  # 부를 수 있는 사람 (번호, 목록의 이름, 글에 넣는 이름). 나는 뺀다
+    state: str = ""  # 업무로 바꾼 것들의 상태 (`version` 에 든다)
 
     @property
     def url(self) -> str:
@@ -76,8 +109,8 @@ class View:
 
     @property
     def version(self) -> str:
-        """글 목록이 그대로인지 보는 값: 글이 더해지거나 지워지면 바뀐다."""
-        return f"{self.count}-{self.last_id}"
+        """글 목록이 그대로인지 보는 값: 글이 더해지거나 지워지거나 업무로 바뀌면 바뀐다."""
+        return f"{self.count}-{self.last_id}-{self.state}"
 
     @property
     def note(self) -> str:
@@ -113,13 +146,62 @@ def _day_label(d: date, today: date) -> str:
     return "오늘" if d == today else f"{ui.short_date(d, today)} {ui.WEEKDAYS[d.weekday()]}요일"
 
 
-def view(db: Session, user: User, code: str, obj, shown: int = SHOWN, text: str = "", error: str = "") -> View:
+def who_name(user: User | None) -> str:
+    return (user.name or user.username) if user is not None else "없는 사용자"
+
+
+def teammates(db: Session, team_id: int | None) -> list[tuple[int, str]]:
+    """그 팀의 사용 중인 사람 [(번호, 이름)] 이름순. 이름이 같으면 아이디를 붙인다."""
+    if team_id is None:
+        return []
+    rows = list(db.scalars(select(User).where(User.team_id == team_id, User.is_active.is_(True))))
+    names = [who_name(u) for u in rows]
+    return sorted(((u.id, n if names.count(n) == 1 else f"{n} ({u.username})") for u, n in zip(rows, names)), key=lambda x: (x[1], x[0]))
+
+
+def split_mentions(body: str, called: list[tuple[int, str]], me: int) -> list[tuple[str, str]]:
+    """글을 부른 이름에서 나눈다: [(글, "" | "at" | "me")]. 긴 이름부터 맞춰 "@김가" 가 "@김가람" 의 앞을 잘라 가지 않게."""
+    kind = {}
+    for user_id, name in called:
+        if name:
+            kind["@" + name] = "me" if user_id == me or kind.get("@" + name) == "me" else "at"
+    if not kind:
+        return [(body, "")]
+    pattern = "(" + "|".join(re.escape(k) for k in sorted(kind, key=len, reverse=True)) + ")"
+    return [(p, kind.get(p, "")) for p in re.split(pattern, body) if p]
+
+
+def _called(db: Session, message_ids) -> dict[int, list[tuple[int, str]]]:
+    out: dict[int, list[tuple[int, str]]] = {}
+    for mid, u in db.execute(select(TeamChatMention.message_id, User).join(User, User.id == TeamChatMention.user_id)
+                             .where(TeamChatMention.message_id.in_(list(message_ids))).order_by(User.id)):
+        out.setdefault(mid, []).append((u.id, who_name(u)))
+    return out
+
+
+def _state(db: Session, chat_id: int) -> str:
+    """업무로 바꾼 것이 그대로인지: 만든 후속 조치·활동 기록 수와 후속 조치를 마지막으로 고친 때."""
+    made, kept, at = db.execute(select(func.count(TeamChatMessage.follow_up_id), func.count(TeamChatMessage.activity_id), func.max(FollowUp.updated_at))
+                                .select_from(TeamChatMessage).outerjoin(FollowUp, FollowUp.id == TeamChatMessage.follow_up_id)
+                                .where(TeamChatMessage.chat_id == chat_id)).one()
+    return f"{made}-{kept}-{at:%y%m%d%H%M%S%f}" if at is not None else f"{made}-{kept}"
+
+
+def _task_line(f: FollowUp, today: date) -> dict:
+    bits = [f.task, f.owner or "담당 없음", ui.short_date(f.due, today) if f.due else "기한 없음"]
+    return {"text": " · ".join(bits), "url": ontology.detail_url("activity", f.activity_id), "done": f.done}
+
+
+def view(db: Session, user: User, code: str, obj, shown: int = SHOWN, text: str = "", error: str = "", form: "int | TaskForm | None" = None) -> View:
     """대화 칸에 그릴 값. 질의 수는 글 수와 무관하다."""
     v = View(code=code, obj_id=obj.id, name=obj.name, team_id=user.team_id, shown=max(SHOWN, min(shown, SHOWN_MAX)), text=text, error=error)
     if user.team is None:
         v.team_id = None
         return v
     v.team = user.team.name
+    team = teammates(db, user.team_id)
+    raw = dict(db.execute(select(User.id, func.coalesce(func.nullif(User.name, ""), User.username)).where(User.id.in_([i for i, _n in team]))).all())
+    v.mates = [(i, label, raw[i]) for i, label in team if i != user.id]
     chat = _chat(db, user, code, obj.id)
     if chat is None:
         return v
@@ -134,24 +216,27 @@ def view(db: Session, user: User, code: str, obj, shown: int = SHOWN, text: str 
     v.new = db.scalar(select(func.count(TeamChatMessage.id)).where(
         TeamChatMessage.chat_id == chat.id, TeamChatMessage.id > read, TeamChatMessage.author_id.is_distinct_from(user.id))) or 0
     today = date.today()
+    v.state = _state(db, chat.id)
+    called = _called(db, [m.id for m in rows])
+    tasks = {f.id: f for f in db.scalars(select(FollowUp).where(FollowUp.id.in_([m.follow_up_id for m in rows if m.follow_up_id is not None])))}
+    titles = dict(db.execute(select(Activity.id, Activity.title).where(Activity.id.in_([m.activity_id for m in rows if m.activity_id is not None]))).all())
+    open_id = form.message_id if isinstance(form, TaskForm) else form
     for m in rows:
         label = _day_label(m.created_at.date(), today)
         if not v.days or v.days[-1][0] != label:
             v.days.append((label, []))
-        name = (m.author.name or m.author.username) if m.author is not None else "없는 사용자"
+        name = who_name(m.author)
         mine = m.author_id == user.id
-        v.days[-1][1].append(Line(m.id, mine, "나" if mine else name, name[:1], f"{m.created_at:%H:%M}", m.body))
+        line = Line(m.id, mine, "나" if mine else name, name[:1], f"{m.created_at:%H:%M}", m.body,
+                    parts=split_mentions(m.body, called.get(m.id, []), user.id), called=any(i == user.id for i, _n in called.get(m.id, [])))
+        if m.follow_up_id is not None:
+            line.task = _task_line(tasks[m.follow_up_id], today) if m.follow_up_id in tasks else {"text": "만든 후속 조치", "url": "", "done": False}
+        if m.activity_id is not None:  # 활동 기록의 팀이 우리 팀이 아니면 (다른 팀으로 옮긴 사람이 남긴 것) 제목을 보이지 않는다
+            line.record = {"title": titles.get(m.activity_id) or "(제목 없음)", "url": ontology.detail_url("activity", m.activity_id)} if m.activity_id in titles else {"title": "남긴 활동 기록", "url": ""}
+        if m.id == open_id and line.task is None:
+            line.form = form if isinstance(form, TaskForm) else task_form(m, called.get(m.id, []), team, user)
+        v.days[-1][1].append(line)
     return v
-
-
-def counts(db: Session, code: str, ids) -> dict[int, int]:
-    """지우기 전에 알리는 **우리 팀** 대화의 글 수 (0은 뺀다). 다른 팀 대화가 있는지는 숫자로도 드러내지 않는다."""
-    who = db.info.get(visibility.CHAT_KEY)
-    if code not in TARGETS or who is None or not ids:
-        return {}
-    return dict(db.execute(select(TeamChat.target_id, func.count(TeamChatMessage.id)).join(TeamChatMessage, TeamChatMessage.chat_id == TeamChat.id)
-                           .where(TeamChat.target_type == code, TeamChat.target_id.in_(list(ids)), visibility.chat_visible(TeamChat, who))
-                           .group_by(TeamChat.target_id)).all())
 
 
 # ---- 쓰기 ----
@@ -161,9 +246,10 @@ def _lock(db: Session, user: User) -> None:
     db.rollback()
     db.execute(update(TeamChat).where(TeamChat.id == -1).values(last_message_at=None).execution_options(synchronize_session=False))
     db.refresh(user)
+    db.info[visibility.CHAT_KEY] = visibility.chat_viewer_of(user)  # 잠근 뒤의 팀으로 읽는다
 
 
-def send(db: Session, user: User, code: str, obj_id: int, body: str, team_id: int | None) -> TeamChatMessage:
+def send(db: Session, user: User, code: str, obj_id: int, body: str, team_id: int | None, call=()) -> TeamChatMessage:
     """글 하나를 넣는다. `team_id` 는 화면을 그릴 때의 팀: 그 사이 팀을 옮겼으면 새 팀에 잘못 쓰지 않게 막는다."""
     body = clean(body)
     if text := problem(body):
@@ -184,13 +270,29 @@ def send(db: Session, user: User, code: str, obj_id: int, body: str, team_id: in
     chat.last_message_at = m.created_at
     db.add(m)
     db.flush()
+    for u in _callable(db, user, body, call):
+        db.add(TeamChatMention(message_id=m.id, user_id=u.id))
+    db.flush()
     return m
+
+
+def _callable(db: Session, user: User, body: str, ids) -> list[User]:
+    """부를 수 있는 사람만: 같은 팀의 사용 중인 다른 사람이고 글에 "@이름"이 남아 있다."""
+    ids = list(dict.fromkeys(i for i in ids if i is not None))[:MAX_MENTIONS]
+    rows = db.scalars(select(User).where(User.id.in_(ids), User.team_id == user.team_id, User.is_active.is_(True), User.id != user.id).order_by(User.id)) if ids else []
+    return [u for u in rows if "@" + who_name(u) in body]
 
 
 def own_message(db: Session, user: User, message_id: int) -> TeamChatMessage | None:
     """지울 수 있는 글: 내 팀 대화에 내가 쓴 글만 (관리자도 남의 글은 지우지 못한다)."""
     return db.scalar(select(TeamChatMessage).where(TeamChatMessage.id == message_id, TeamChatMessage.author_id == user.id,
                                                    visibility.chat_visible(TeamChatMessage, visibility.chat_viewer_of(user))))
+
+
+def reach_of(db: Session, m: TeamChatMessage) -> int:
+    """이 글이 보이려면 몇 개를 보여야 하나 (오래된 글의 폼을 펼친 화면)."""
+    newer = db.scalar(select(func.count(TeamChatMessage.id)).where(TeamChatMessage.chat_id == m.chat_id, TeamChatMessage.created_at >= m.created_at)) or 0
+    return min(SHOWN_MAX, max(SHOWN, newer))
 
 
 def target_of(db: Session, message: TeamChatMessage) -> tuple[str, int]:
@@ -222,6 +324,11 @@ def mark_read(db: Session, user: User, code: str, obj_id: int, up_to: int) -> No
     last = min(up_to, db.scalar(select(func.max(TeamChatMessage.id)).where(TeamChatMessage.chat_id == chat_id)) or 0)
     if last <= 0:
         return
+    called = (TeamChatMention.user_id == user_id, TeamChatMention.read_at.is_(None), TeamChatMention.message_id.in_(
+        select(TeamChatMessage.id).where(TeamChatMessage.chat_id == chat_id, TeamChatMessage.id <= last)))
+    if db.scalar(select(TeamChatMention.message_id).where(*called).limit(1)) is not None:
+        db.execute(update(TeamChatMention).where(*called).values(read_at=datetime.now()).execution_options(synchronize_session=False))
+        db.commit()  # 나를 부른 글도 읽은 것으로 (받은 함의 숫자가 이 값을 센다)
     mine = (TeamChatRead.chat_id == chat_id, TeamChatRead.user_id == user_id)
     for _ in range(2):
         before = db.scalar(select(TeamChatRead.last_message_id).where(*mine))
@@ -236,6 +343,104 @@ def mark_read(db: Session, user: User, code: str, obj_id: int, up_to: int) -> No
             return
         except IntegrityError:  # 창 두 개가 동시에 처음 읽었거나(다시 돌며 앞선 쪽을 남긴다) 대화가 막 지워졌다
             db.rollback()
+
+
+# ---- 업무로 바꾸기 ----
+
+_DATE = re.compile(r"(?:(\d{4})년\s*)?(?<!\d)(\d{1,2})월\s*(\d{1,2})일")
+_SENTENCE_END = re.compile(r"[.!?。](?=\s|$)|\n")
+
+
+def due_in(body: str, day: date) -> date | None:
+    """글에 "1월 5일"처럼 적힌 첫 날짜. 연도가 없고 글을 쓴 날(`day`)보다 앞이면 다음 해로 본다."""
+    for m in _DATE.finditer(body):
+        try:
+            found = date(int(m[1] or day.year), int(m[2]), int(m[3]))
+            return found.replace(year=found.year + 1) if m[1] is None and found < day else found
+        except ValueError:
+            continue
+    return None
+
+
+def first_sentence(body: str, called: list[tuple[int, str]]) -> str:
+    """할 일 칸에 미리 채울 첫 문장 (부른 이름은 뺀다). 문장이 끝나는 점은 뗀다."""
+    text = "".join(p for p, k in split_mentions(body, called, 0) if not k)
+    for part in _SENTENCE_END.split(text):
+        if part := " ".join(part.split()).strip(" ,"):
+            return part[:TASK_CUT]
+    return ""
+
+
+def message(db: Session, user: User, message_id) -> TeamChatMessage | None:
+    """내 팀 대화의 글 (쓴 사람과 상관없이). 다른 팀 글이면 None."""
+    if message_id is None:
+        return None
+    return db.scalar(select(TeamChatMessage).where(TeamChatMessage.id == message_id, visibility.chat_visible(TeamChatMessage, visibility.chat_viewer_of(user))))
+
+
+def task_form(m: TeamChatMessage, called: list[tuple[int, str]], owners: list[tuple[int, str]], user: User) -> TaskForm:
+    """미리 채운 폼: 할 일 = 첫 문장, 담당 = 불린 사람, 없으면 글쓴이 (팀을 떠났으면 나), 기한 = 글에 적힌 날짜. AI 는 쓰지 않는다."""
+    ids = {i for i, _n in owners}
+    owner = next((i for i in [*(i for i, _n in called), m.author_id, user.id] if i in ids), None)
+    due = due_in(m.body, m.created_at.date())
+    return TaskForm(m.id, first_sentence(m.body, called), owner, due.isoformat() if due else "", owners)
+
+
+def open_task_form(db: Session, user: User, message_id: int) -> TaskForm | None:
+    m = message(db, user, message_id)
+    return None if m is None or m.follow_up_id is not None else task_form(m, _called(db, [m.id]).get(m.id, []), teammates(db, user.team_id), user)
+
+
+def make_task(db: Session, user: User, message_id: int, task: str, owner_id: int | None, due: str) -> tuple[str, int]:
+    """글로 후속 조치를 만들고 대상 (유형, 번호)를 돌려준다. 대화마다 하나인 활동 기록이 없으면(처음이거나 지워졌으면) 함께 만든다."""
+    task = " ".join((task or "").split())
+    if not task:
+        raise ChatProblem(NO_TASK)
+    if len(task) > MAX_TASK:
+        raise ChatProblem(LONG_TASK)
+    try:
+        day = date.fromisoformat(due.strip()) if (due or "").strip() else None
+    except ValueError:
+        raise ChatProblem(BAD_DUE)
+    _lock(db, user)
+    m = message(db, user, message_id)
+    if m is None:
+        raise LookupError(message_id)
+    if m.follow_up_id is not None:
+        raise ChatProblem(MADE_ALREADY, 409)
+    owner = db.scalar(select(User).where(User.id == owner_id, User.team_id == user.team_id, User.is_active.is_(True))) if owner_id is not None else None
+    if owner is None:
+        raise ChatProblem(BAD_OWNER)
+    chat = db.get(TeamChat, m.chat_id)
+    work = db.get(Activity, chat.activity_id) if chat.activity_id is not None else None
+    if work is None:
+        target = db.get(ontology.TYPES[chat.target_type].model, chat.target_id)
+        work = Activity(kind=ontology.ACTIVITY_KIND_OTHER, date=date.today(), title=WORK_TITLE, raw_text=WORK_TEXT, summary_md="", created_by_id=user.id,
+                        origin_type=ontology.ORIGIN_MANUAL, team_id=chat.team_id, from_team_chat=True)
+        db.add(work)
+        getattr(work, _LINK[chat.target_type]).append(target)
+        db.flush()
+        chat.activity_id = work.id
+    last = db.scalar(select(func.max(FollowUp.position)).where(FollowUp.activity_id == work.id))
+    f = FollowUp(activity_id=work.id, position=0 if last is None else last + 1, task=task, owner=who_name(owner), owner_user_id=owner.id, due=day)
+    db.add(f)
+    db.flush()
+    m.follow_up_id = f.id
+    db.flush()
+    return chat.target_type, chat.target_id
+
+
+_LINK = {"opportunity": "opportunities", "customer": "customers", "solution": "solutions"}  # 대상 유형 -> Activity 관계
+
+
+def link_record(db: Session, user: User, message_id: int | None, activity: Activity) -> None:
+    """활동 기록 쓰기 화면에서 저장까지 했으면 그 글에 잇는다. 이미 다른 기록을 남긴 글은 그대로 둔다. 스스로 커밋한다."""
+    m = message(db, user, message_id)
+    if m is None or activity.id is None:
+        return
+    db.execute(update(TeamChatMessage).where(TeamChatMessage.id == m.id, TeamChatMessage.activity_id.is_(None)).values(activity_id=activity.id)
+               .execution_options(synchronize_session=False))
+    db.commit()
 
 
 # ---- 합치기·지우기 ----

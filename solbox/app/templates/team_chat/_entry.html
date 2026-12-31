@@ -1,7 +1,7 @@
 {# 휴대폰(759px 이하)의 팀 대화 입구 한 줄: 제목 줄 바로 아래. 누르면 대화 칸(_card.html)이 화면 전체로 열린다 (app.js). 스크립트가 없으면 그 칸으로 내려간다 #}
 {% set last = chat.latest %}
 <a class="t-in" href="#team-chat" data-chat-open>
-  <b>팀 대화{% if chat.count %} <small class="muted">{{ chat.count }}</small>{% endif %}{% if chat.new %} <span class="nav-badge" role="img" aria-label="새 글 {{ chat.new }}개">{{ chat.new }}</span>{% endif %}</b>
+  <b>팀 대화{% if chat.count %} <small class="muted">{{ chat.count }}</small>{% endif %}{% if chat.new %} <span class="nav-badge" data-chat-new>새 글 {{ chat.new }}</span>{% endif %}</b>
   <i aria-hidden="true">›</i>
   <span>{% if last %}{{ last.name }}: {{ last.body }}{% elif chat.team_id %}첫 글을 남겨 보세요{% else %}소속 팀이 정해지면 쓸 수 있어요{% endif %}</span>
 </a>

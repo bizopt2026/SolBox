@@ -23,7 +23,7 @@ class Row:
 
 
 def _condition(customer: Customer):
-    return or_(
+    return Activity.from_team_chat.is_not(True), or_(  # 팀 대화에서 나온 일은 고객을 만난 기록이 아니다
         Activity.customers.any(Customer.id == customer.id),
         Activity.contacts.any(Contact.customer_id == customer.id),
         Activity.needs.any(CustomerNeed.customer_id == customer.id),
@@ -33,7 +33,7 @@ def _condition(customer: Customer):
 def history(db: Session, customer: Customer, limit: int | None = LIMIT) -> tuple[list[Row], int]:
     """(보일 줄, 전체 건수). `limit` 이 None 이면 모두 (고객관리 › 접촉 이력 전체 화면)."""
     ids = [r[0] for r in db.execute(
-        select(Activity.id).where(_condition(customer))
+        select(Activity.id).where(*_condition(customer))
         .order_by(Activity.date.is_(None), Activity.date.desc(), Activity.id.desc())).all()]
     shown = ids if limit is None else ids[:limit]
     if not shown:

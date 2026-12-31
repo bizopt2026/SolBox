@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, object_session
 
-from app import candidates, ontology, relations, team_chat
+from app import candidates, ontology, relations
 
 
 def type_code(obj) -> str | None:
@@ -23,29 +23,28 @@ def counts_many(db: Session, code: str, ids) -> dict[int, dict[str, list[tuple[s
             counts = relations.link_counts(db, code, list(out), key, to)
         for i, n in counts.items():
             out[i][kind].append((text, n))
-    for i, n in team_chat.counts(db, code, list(out)).items():
-        out[i]["inside"].append(("팀 대화 글 {n}개도 지워져요.", n))  # 우리 팀 것만 센다 (다른 팀 것은 있는지도 알리지 않는다)
     return out
 
 
-def _lines(c: dict[str, list[tuple[str, int]]]) -> list[str]:
+def _lines(code: str, c: dict[str, list[tuple[str, int]]]) -> list[str]:
     lines = []
     if c["cut"]:
         lines.append(", ".join(f"{label} {n}건" for label, n in c["cut"]) + "과의 연결이 끊겨요.")
     if c["gone"]:
         lines.append(", ".join(f"{label} {n}건" for label, n in c["gone"]) + "이 함께 지워져요.")
     lines += [template.format(n=n) for template, n in c["inside"]]
-    return lines or ["연결된 다른 기록이 없어 다른 기록에는 영향이 없어요."]
+    lines = lines or ["연결된 다른 기록이 없어 다른 기록에는 영향이 없어요."]
+    return [*lines, ontology.TEAM_CHAT_EFFECT] if code in ontology.TEAM_CHAT_TARGETS else lines  # 팀 대화는 세지 않고 늘 같은 글로 알린다
 
 
 def sentences(db: Session, code: str, obj) -> list[str]:
     """영향 문장들 (없으면 연결된 기록이 없다는 한 줄)."""
-    return _lines(counts_many(db, code, [obj.id])[obj.id])
+    return _lines(code, counts_many(db, code, [obj.id])[obj.id])
 
 
 def texts_many(db: Session, code: str, ids) -> dict[int, str]:
     """목록의 줄마다 붙는 되묻기 글: {번호: 영향 글}."""
-    return {i: " ".join(_lines(c)) for i, c in counts_many(db, code, ids).items()}
+    return {i: " ".join(_lines(code, c)) for i, c in counts_many(db, code, ids).items()}
 
 
 def text_for(obj) -> str:

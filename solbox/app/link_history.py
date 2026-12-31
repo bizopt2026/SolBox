@@ -127,7 +127,7 @@ def _collect(session: Session) -> list[tuple]:
                         add_row(row, "removed")
 
     for obj in [*session.new, *session.dirty]:
-        if id(obj) in deleted:
+        if id(obj) in deleted or getattr(obj, "from_team_chat", False):  # 팀 대화에서 나온 일은 연결 이력에도 남기지 않는다 (다른 팀과 관리자가 보는 화면이다)
             continue
         state = sa_inspect(obj)
         fks = FK_COLUMNS.get(state.mapper.local_table.name, ())
@@ -154,7 +154,7 @@ def _collect(session: Session) -> list[tuple]:
             rel = TABLE_RELATIONS[prop.secondary.name]
             for action, items in (("added", hist.added), ("removed", hist.deleted)):
                 for other in items:
-                    if other is None or id(other) in deleted or getattr(other, "id", None) is None or obj.id is None:
+                    if other is None or id(other) in deleted or getattr(other, "from_team_chat", False) or getattr(other, "id", None) is None or obj.id is None:
                         continue
                     add(rel, code, obj.id, ontology.type_of(other), other.id, action)
     return out

@@ -107,6 +107,7 @@
 | 전사록 원문 | `ActivityTranscript` / `activity_transcripts` | 받은 메모에서 만든 활동 기록의 원문. **기록한 사람만** 읽는다 (관리자도 못 본다). 읽는 곳은 `minutes.transcript_for` 하나 | 활동 기록과 1:1 (활동 기록을 지우면 함께 지워진다) |
 | AI 대화 | `AIThread`·`AIMessage` / `ai_threads`·`ai_messages` | 기록 하나에 붙는 AI 대화와 메시지(역할 `user`·`assistant`·`web`, 웹 출처 `sources`, AI 제안 `suggestions`) | 대상 = `target_type`·`target_id`(·`target_item`), 대상은 `COWORK_TARGETS` 열 가지. 대상 기록을 볼 수 있거나 내가 시작한 것만 보인다 |
 | 팀 대화 | `TeamChat`·`TeamChatMessage`·`TeamChatMention`·`TeamChatRead` / `team_chats`·`team_chat_messages`·`team_chat_mentions`·`team_chat_reads` | 기록 하나와 팀 하나에 붙는 팀 사람끼리의 글, 부름, 읽은 곳 | 대상 = `target_type`·`target_id`, `TEAM_CHAT_TARGETS` 세 가지. 관리자도 자기 팀 것만 보인다 (`visibility.chat_visible`) |
+| 소속 팀을 바꾼 기록 | `UserTeamChange` / `user_team_changes` | 누가 누구의 소속 팀을 언제 어디서 어디로 바꿨나 (팀 대화를 볼 수 있는 사람이 바뀌므로) | 관리 › 사용자에서만 본다. 이름을 글로 남겨 사람·팀을 지워도 읽힌다 |
 | 정렬 점검 | `AlignmentNote` / `alignment_notes` | 기록이 합의된 사업 방향과 맞는지 AI 가 근거와 함께 판단한 것 (`verdict`: `alignment_verdict`) | 대상 = `ALIGNMENT_TARGETS`(과제·영업기회·솔루션·신규 사업), `strategy_id`(제약 없는 번호), 대상마다 `ALIGNMENT_KEPT`개 |
 | 영업기회 AI 분석·확인 항목 | `OpportunityInsight`·`OpportunityCheck` | 브리핑과 제안 목록(영업기회마다 20개), 확인한 항목 한 줄 (`OPPORTUNITY_CHECKLIST`) | 영업기회에 딸림 |
 | 담당자 변경 제안 | `ContactSuggestion` | 명함·올리기에서 온 같은 사람의 바뀐 정보 (`CONTACT_SUGGESTION_FIELDS`) | 담당자에 딸림 |
@@ -421,7 +422,7 @@
 | 업무 보고 | 만들기·점검·계획·확정·풀기 | 팀·단위·기간마다 하나. 확정은 집계를 스냅숏으로 굳힌다. 다음 보고가 이미 점검했으면 확정을 풀 수 없다 (`docs/rules/업무-보고.md`) | 누구나 / 삭제는 작성자·관리자 |
 | 사업 방향·과제 | 등록·수정·삭제 | 과제는 사업 방향(R41)·담당(R49)·연결(R42~R46, R55)을 고른다. 과제 폼의 연결 칸은 `visibility.relink` 로 저장한다 | 누구나 / 작성자·관리자 |
 | AI 대화 | 묻기 · [반영] · [웹에서 찾기] | 대상은 `COWORK_TARGETS`. 제안은 [반영]해야 기록이 바뀐다. 웹 조사는 사람이 눌러야 돈다 | 누구나 |
-| 팀 대화 | 글 쓰기 · 내 글 지우기 | 대상은 `TEAM_CHAT_TARGETS`. 4,000자까지. 소속 팀이 있어야 쓴다 | 같은 팀 (그 기록을 볼 수 있는 사람) |
+| 팀 대화 | 글 쓰기 · @부르기 · 내 글 지우기 · 후속 조치로 만들기 · 활동 기록으로 남기기 | 대상은 `TEAM_CHAT_TARGETS`. 4,000자까지. 소속 팀이 있어야 쓴다. 글 하나로 후속 조치와 활동 기록을 각각 한 번 | 같은 팀 (그 기록을 볼 수 있는 사람) |
 | 정렬 점검 | 점검 | 저장하면 자동으로(낮은 우선순위) 또는 사람이 눌러 돈다. 판단은 참고다 | 누구나 |
 | 올리기 묶음 | 올리기 → 정리 → 저장 / 버리기 | 한 번만 저장. AI 는 추가만 (예외: 연락처 추가). 사람 이름이 있는 연락처는 담당자 기록으로 | 올린 사람·관리자 |
 | 올리기 묶음 (명함 파일) | 올리기 → (열 지정) → 저장 / 버리기 | `.vcf`·`.csv`·`.xlsx` 하나, 2,000장까지. AI 를 쓰지 않고 파서가 정리안을 만든다 (`Intake.source = "cards"`). 유래는 `import` 라 "AI 생성"이 붙지 않는다 | 올린 사람·관리자 |
@@ -484,7 +485,7 @@
 
 - 기준: "누가 무엇을 했나"를 적은 업무 기록은 팀 공유, "무엇이 있나"를 적은 참조 자료는 공용.
 - **누가 보나**: 관리자와 "다른 팀 보기"(`users.view_all_teams`)를 켠 사람은 모두. 그 밖에는 팀이 정해지지 않은 기록 + 내 팀 기록 + 내가 만든(영업기회는 담당인, 후속 조치는 담당이 나인) 기록. 딸린 기록(AI 대화·영업기회 분석, 보고 계획 항목)은 대상 기록을 따른다.
-- **팀 대화만 다르다** (사용자 결정 2026-12-31): 관리자와 "다른 팀 보기"를 켠 사람도 자기 팀 대화만 보고, 팀이 빈 대화는 아무도 못 본다.
+- **팀 대화만 다르다** (사용자 결정 2026-12-31): 관리자와 "다른 팀 보기"를 켠 사람도 자기 팀 대화만 보고, 팀이 빈 대화는 아무도 못 본다. 대화에서 만든 활동 기록(`activities.from_team_chat`)과 그 후속 조치도 같다 (`visibility.chat_work_visible`, 모든 세션에서 기본으로 뺀다).
 - **거르는 곳**: 팀 공유 기록 주소는 볼 수 없으면 GET·POST 모두 404, GET 세션의 ORM 읽기는 저절로 걸러진다. 코어 질의(연결 따라가기 걸음 `relations.Edge.pairs` 등)는 `visibility.current`·`visible_ids` 로 직접 거른다. 그래서 "연결된 것"의 건수·목록 "연결" 건수·따라가서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 연결 목록을 통째로 바꾸는 폼은 `visibility.relink`(볼 수 없는 연결은 남긴다). POST·AI 작업·예약 작업은 거르지 않는다.
 - **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R63 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
 - **지식 사본은 팀 간 공유한다** (사용자 결정 2026-12-11). AI 가 읽는 `knowledge/` 사본은 거르지 않는 회사 공용 자산이고, 대신 팀 공유 기록 사본 머리에 `- 팀: B팀` 줄, 연결 줄과 "## 연결" 줄 괄호에 `(opportunities/2.md, B팀)` 처럼 팀을 적어 출처를 밝힌다 (`knowledge.KnowledgeMirror._where`, `visibility.team_name`, 사본 형식 21). 그래서 AI 답과 초안에는 다른 팀 기록 내용이 들어갈 수 있다.

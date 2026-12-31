@@ -2,10 +2,12 @@
 규칙은 여기 한 곳이고 라우터·템플릿은 이 함수만 부른다. 여기 함수는 커밋하지 않는다."""
 from __future__ import annotations
 
-from sqlalchemy import func, select, update
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
-from app.models import Team, User
+from app.models import Team, User, UserTeamChange
 from app.ui import FieldError
 
 NAME_MAX = 30
@@ -14,6 +16,46 @@ NAME_TOO_LONG = FieldError(f"팀 이름은 {NAME_MAX}자까지 쓸 수 있어요
 DUPLICATE = FieldError("같은 이름의 팀이 이미 있어요.", "name")
 BAD_TEAM = FieldError("존재하지 않는 팀이에요.", "team_id")
 NO_TEAM = "팀 없음"
+SOURCE_KEY = "team_change_source"  # 세션 info: 팀이 바뀌는 까닭 (`UserTeamChange.source`)
+CHANGES_SHOWN = 10  # 사용자 관리 화면에 보이는 기록 수 (나머지는 접어 둔다)
+CHANGES_MAX = 200
+SELF_NOTICE_DAYS = 30  # 본인이 자기 팀을 바꾼 것을 화면 맨 위에 알리는 기간
+
+
+# ---- 팀을 바꾼 기록 (보안팀 권고 2026-12-31) ----
+
+def _name(user: User | None) -> str:
+    return (user.name or user.username) if user is not None else ""
+
+
+def record_changes(session: Session, uid: int | None, now: datetime) -> None:
+    """이번 flush 에서 소속 팀이 바뀐 사람마다 한 줄 (`guards` 의 flush 처리기가 부른다). 처음부터 팀을 정해 만든 계정도 남긴다."""
+    rows = []
+    for user in [*session.new, *session.dirty]:
+        if not isinstance(user, User):
+            continue
+        hist = sa_inspect(user).attrs.team_id.history
+        old = next((v for v in hist.deleted if v is not None), None)
+        if hist.has_changes() and old != user.team_id:
+            rows.append((user, old))
+    if not rows:
+        return
+    with session.no_autoflush:
+        by = session.get(User, uid) if uid is not None else None
+        for user, old in rows:
+            names = {i: getattr(session.get(Team, i), "name", "") if i is not None else "" for i in (old, user.team_id)}
+            session.add(UserTeamChange(user_id=user.id, user_name=_name(user), old_team=names[old], new_team=names[user.team_id], changed_at=now,
+                                       changed_by_id=uid, changed_by_name=_name(by), by_self=uid is not None and user.id == uid,
+                                       source=session.info.get(SOURCE_KEY) or ""))
+
+
+def changes(db: Session) -> list[UserTeamChange]:
+    return list(db.scalars(select(UserTeamChange).order_by(UserTeamChange.changed_at.desc(), UserTeamChange.id.desc()).limit(CHANGES_MAX)))
+
+
+def recent_self_changes(rows: list[UserTeamChange], now: datetime) -> list[UserTeamChange]:
+    """화면 맨 위에 알릴 것: 요즘 본인이 자기 팀을 다른 팀으로 바꾼 줄."""
+    return [r for r in rows if r.by_self and r.new_team and r.changed_at >= now - timedelta(days=SELF_NOTICE_DAYS)]
 
 
 def clean_name(name: str) -> str:
@@ -48,11 +90,17 @@ def add(db: Session, name: str) -> Team:
 
 
 def remove(db: Session, team: Team) -> None:
-    """팀을 지운다. 그 팀 사람의 팀은 비워지고, 그 팀으로 적힌 기록(활동 기록·제안 건·프로젝트·업무 보고)의 팀도 비워져 모두가 보는 기록이 된다 (영업기회는 그대로)."""
+    """팀을 지운다. 그 팀 사람의 팀은 비워지고, 그 팀으로 적힌 기록(활동 기록·제안 건·프로젝트·업무 보고)의 팀도 비워져 모두가 보는 기록이 된다 (영업기회는 그대로).
+    팀 대화와 팀 대화에서 나온 일은 반대로 아무에게도 보이지 않는다 (`visibility.chat_visible`·`chat_work_visible`)."""
     from app import visibility
 
     visibility.clear_team(db, team.id)
-    db.execute(update(User).where(User.team_id == team.id).values(team_id=None).execution_options(synchronize_session="fetch"))
+    before = db.info.get(SOURCE_KEY)
+    db.info[SOURCE_KEY] = "team_delete"
+    for user in db.scalars(select(User).where(User.team_id == team.id)):  # 한 사람씩: 팀을 바꾼 기록이 남게
+        user.team_id = None
+    db.flush()  # 팀이 있는 동안 기록한다 (이름을 읽어야 한다)
+    db.info[SOURCE_KEY] = before
     db.delete(team)
 
 

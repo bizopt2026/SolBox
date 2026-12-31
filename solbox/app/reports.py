@@ -53,6 +53,14 @@ def activity_brief(summary_md: str | None, raw_text: str | None = None) -> str:
 
 
 def aggregate(db: Session, unit: str, start: date, end: date, team_id: int | None = None) -> dict:
+    """기간 실적 (`_aggregate`). 팀 대화에서 나온 일은 넣지 않는다: 보고서는 관리자와 다른 팀도 보고 파일로 밖에 나간다 (2026-12-31)."""
+    from app.visibility import without_chat_work
+
+    with without_chat_work(db):
+        return _aggregate(db, unit, start, end, team_id)
+
+
+def _aggregate(db: Session, unit: str, start: date, end: date, team_id: int | None = None) -> dict:
     """`team_id` 팀의 [start, end] 기간 실적 (팀 단위 보고 2026-12-11: 팀 공유 기록은 그 팀 것, 공용 기록은 그 팀 사람이 만든 것만 센다 —
     `visibility.belongs`. 팀이 None 이면 팀이 정해지지 않은 기록이라 팀을 만들기 전에는 예전처럼 전부다). 사업 방향·과제 구역은 팀과 상관없이 TF 전체다. 날짜 기준: 활동은 `Activity.date`(없으면 만든 날), 니즈·영업기회·제안·솔루션·고객·파트너는 `created_at`,
     수주는 단계 변경 기록, 완료는 `done_at`, 기한 지남은 기간 마지막 날 기준 (다시 열어도 같은 값)."""

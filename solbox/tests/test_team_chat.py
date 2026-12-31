@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, inspect, select
 
-from app import impact, merge, team_chat, teams, visibility
-from app.models import (Activity, Customer, Opportunity, Solution, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User)
+from app import impact, merge, ontology, team_chat, teams, visibility
+from app.models import (Activity, Customer, Opportunity, Partner, Solution, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User)
 from tests.conftest import make_user, nloc
 from tests.test_team_visibility import _login, _world
 
@@ -268,7 +268,7 @@ def test_new_message_count_and_read_mark(app, db, world):
     for t in ("하나", "둘"):
         _say(lee, "customer", w["cust"], t, w["a"])
     assert new(kim) == 2 and new(lee) == 0  # 내가 쓴 글은 새 글이 아니다
-    assert 'aria-label="새 글 2개"' in kim.get(page).text
+    assert "새 글 2</span>" in kim.get(page).text
     ids = list(db.scalars(select(TeamChatMessage.id).order_by(TeamChatMessage.id)))
     assert kim.post(f"{url}/read", data={"last": str(ids[0])}).status_code == 204
     assert new(kim) == 1
@@ -376,8 +376,8 @@ def test_deleting_the_record_deletes_every_teams_chat(app, db, world, code):
     db.commit()
     path = {"customer": "customers", "opportunity": "opportunities", "solution": "solutions"}[code]
     page = kim.get(f"/{path}/{obj.id}/delete").text
-    assert "팀 대화 글 1개도 지워져요." in page and "이 기록에 남긴 팀 대화가 함께 지워져요 (다른 팀 것도)." in page  # 건수는 우리 팀 것만
-    assert "팀 대화 글 1개도 지워져요." in kim.get(f"/{path}/{obj.id}").text  # 그 자리에서 되묻는 글에도
+    assert page.count(ontology.TEAM_CHAT_EFFECT) == 1 and "팀 대화 글" not in page  # 건수는 알리지 않는다
+    assert ontology.TEAM_CHAT_EFFECT in kim.get(f"/{path}/{obj.id}").text  # 그 자리에서 되묻는 글에도
     assert kim.post(f"/{path}/{obj.id}/delete", follow_redirects=False).status_code == 303
     assert _bodies(db) == ["남을 글"]
     assert db.scalar(select(func.count()).select_from(TeamChatMention)) == db.scalar(select(func.count()).select_from(TeamChatRead)) == 0
@@ -425,14 +425,29 @@ def test_tables_for_the_next_steps_exist(app, db):
     assert a.from_team_chat is False
 
 
-def test_impact_counts_only_when_a_person_is_attached(db, world):
+def test_delete_notice_is_the_same_with_or_without_a_chat(app, db, world):
+    """대화가 있든 없든 늘 같은 글이라, 다른 팀 대화가 있다는 것이 드러나지 않는다 (보안팀 권고 2026-12-31). 목록의 줄마다 붙는 글도 같다."""
     c = world["cust"]
+    before = impact.sentences(db, "customer", c)
     chat = TeamChat(target_type="customer", target_id=c.id, team_id=world["b"].id)
     db.add(chat)
     db.flush()
     db.add(TeamChatMessage(chat_id=chat.id, author_id=world["park"].id, body="B팀 글"))
     db.commit()
-    assert not any("팀 대화" in s for s in impact.sentences(db, "customer", c))  # 보는 사람을 모르면 세지 않는다
+    assert impact.sentences(db, "customer", c) == before and before[-1] == ontology.TEAM_CHAT_EFFECT
+    sol = world["sol"]
+    listed = impact.texts_many(db, "solution", [sol.id])[sol.id]
+    assert listed.endswith(ontology.TEAM_CHAT_EFFECT)
+    _say(_login(app, "park"), "solution", sol, "B팀 글", world["b"])
+    assert impact.texts_many(db, "solution", [sol.id])[sol.id] == listed
+    assert ontology.TEAM_CHAT_EFFECT not in " ".join(impact.sentences(db, "partner", _partner(db)))  # 팀 대화가 없는 대상에는 붙이지 않는다
+
+
+def _partner(db):
+    p = Partner(name="지울 파트너")
+    db.add(p)
+    db.commit()
+    return p
 
 
 # ---- 화면 틀·스크립트 약속 ----
@@ -447,7 +462,7 @@ def test_card_is_first_in_the_side_column_and_entry_is_under_the_title(app, db, 
         assert html.index("</header>") < html.index("data-chat-open") < html.index('<div class="dgrid">')
         card = side.split("</section>")[0]
         assert '<button type="submit">보내기</button>' in card  # 보조 버튼: 꽉 찬 남색은 제목 줄에 하나
-        assert "후속 조치로 만들기" not in card and "활동 기록으로 남기기" not in card and "부르기" not in card  # 아직 안 되는 버튼은 두지 않는다
+        assert "data-chat-at-open hidden" in card  # 스크립트가 있어야 되는 버튼은 숨겨 둔다
 
 
 def test_script_keeps_its_promises():
@@ -456,5 +471,7 @@ def test_script_keeps_its_promises():
     assert "e.shiftKey" in js and "phone.matches" in js and "history.pushState" in js and "popstate" in js
     assert "innerHTML = fresh.innerHTML" in js and "area.innerHTML" not in js  # 받은 조각은 글 목록에만 넣는다
     css = (APP / "static/app.css").read_text(encoding="utf-8").split("/* ---- 팀 대화")[1]
+    assert "document.fonts.ready.then(keepBottom)" in js and "stuck = atBottom()" in js  # 글꼴이 늦게 떠도 마지막 줄까지, 위쪽을 읽는 중이면 그대로
+    assert "padding-bottom: 8px" in css and "max-height: 460px" in css
     assert "max-height: 236px" in css and "font-size: 16px" in css and "min-height: 60px" in css
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b", css)  # 새 색 없음

@@ -5,6 +5,7 @@ import logging
 import re
 import shutil
 import threading
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
@@ -156,7 +157,7 @@ class KnowledgeMirror:
         if isinstance(obj, Activity):
             for old in (self.root / mirror_folder("activity")).glob(f"*/{obj.id}.md"):
                 old.unlink(missing_ok=True)
-            if not _for_ai(obj):  # 확인 전 회의록·"원문만" 기록은 AI 가 읽는 사본에 두지 않는다 (2026-12-31, app/minutes.py)
+            if visibility.is_chat_work(obj) or not _for_ai(obj):  # 팀 대화에서 나온 일, 확인 전 회의록·"원문만" 기록은 AI 가 읽는 사본에 두지 않는다 (2026-12-31, app/minutes.py)
                 return
         self._write(self.path_for(obj), self.render_text(obj))
 
@@ -176,9 +177,11 @@ class KnowledgeMirror:
         }.get(type(obj))
         if render is None:
             raise TypeError(f"지원하지 않는 항목: {type(obj).__name__}")
-        lines = render(obj)
-        if type(obj) in CONNECTED:
-            lines = lines + self._connections(obj)
+        session = object_session(obj)
+        with visibility.without_chat_work(session) if session is not None else nullcontext():  # 사본과 AI 대화 글에는 우리 팀 것이라도 팀 대화에서 나온 일을 넣지 않는다
+            lines = render(obj)
+            if type(obj) in CONNECTED:
+                lines = lines + self._connections(obj)
         return "\n".join(lines).rstrip() + "\n"
 
     def remove(self, obj) -> None:
@@ -364,7 +367,7 @@ class KnowledgeMirror:
 
     # ----- 항목별 본문 -----
     def _activity_log(self, activities: list[Activity]) -> list[str]:
-        activities = [a for a in activities if _for_ai(a)]
+        activities = [a for a in activities if _for_ai(a) and not visibility.is_chat_work(a)]  # 이미 읽어 둔 연결에 남아 있을 수 있다
         if not activities:
             return []
         # 최신순, 날짜 없는 활동은 맨 뒤
@@ -485,7 +488,7 @@ class KnowledgeMirror:
         if needs:
             out += ["", f"## {P('opportunity', 'needs')}", ""]
             for n in needs:
-                out.append(f"- {' '.join(n.content.split())} ({self._where(n.activity) if n.activity is not None else ontology.NEED_SOURCE_DIRECT})")
+                out.append(f"- {' '.join(n.content.split())} ({self._where(n.activity) if n.activity is not None and not visibility.is_chat_work(n.activity) else ontology.NEED_SOURCE_DIRECT})")
         if o.solutions:
             out += ["", f"## {P('opportunity', 'solutions')}", ""]
             out += [f"- {self._ref(s.name, s)}" for s in sorted(o.solutions, key=lambda s: s.id)]

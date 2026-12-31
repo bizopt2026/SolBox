@@ -1,0 +1,14 @@
+{# "후속 조치로 만들기" 폼: 글 바로 아래에 펼친다 (GET /team-chat/messages/{번호}/task). form = team_chat.TaskForm. 할 일·담당·기한은 글에서 미리 채운다 (AI 없음) #}
+{% from "_macros.html" import form_token %}
+<form method="post" action="/team-chat/messages/{{ form.message_id }}/task" class="t-task" data-chat-task-form aria-label="후속 조치로 만들기">
+  {{ form_token() }}
+  <label for="t-task-{{ form.message_id }}">할 일</label>
+  <textarea id="t-task-{{ form.message_id }}" name="task" rows="2" maxlength="300"{% if form.error %} aria-invalid="true" aria-describedby="t-err-{{ form.message_id }}"{% endif %}>{{ form.task }}</textarea>
+  <p class="error" id="t-err-{{ form.message_id }}" role="alert" data-chat-task-error{% if not form.error %} hidden{% endif %}>{{ form.error }}</p>
+  <div class="t-two">
+    <div><label for="t-owner-{{ form.message_id }}">담당</label><select id="t-owner-{{ form.message_id }}" name="owner_id">{% for id, name in form.owners %}<option value="{{ id }}"{{ " selected" if id == form.owner_id }}>{{ name }}</option>{% endfor %}</select></div>
+    <div><label for="t-due-{{ form.message_id }}">기한</label><input type="date" id="t-due-{{ form.message_id }}" name="due" value="{{ form.due }}"></div>
+  </div>
+  <p class="help">우리 팀만 보고 AI는 읽지 않아요.</p>
+  <div class="row"><button type="submit" class="small">만들기</button><a class="button small ghost" href="?#team-chat" data-chat-task-close>취소</a></div>
+</form>

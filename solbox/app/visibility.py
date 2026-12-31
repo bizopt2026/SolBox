@@ -19,6 +19,10 @@
 - **팀 대화** (`chat_visible`, 2026-12-31 사용자 결정)만 규칙이 다르다: 관리자와 "다른 팀 기록 보기"를 켠 사람도 **자기 팀 대화만** 보고, 팀이 빈 대화는 아무도 못 본다.
   그래서 `SCOPED`·`READ_SCOPED` 에 넣지 않고 따로 건다: 주소 검사(`_guard_chat`)와 GET 읽기 거르기를 모든 로그인 사용자에게 하고, `unfiltered` 로도 풀리지 않는다.
   POST 는 `app/team_chat.py` 가 같은 조건을 쓰기 잠금 안에서 다시 확인한다.
+- **팀 대화에서 나온 일** (`activities.from_team_chat` 표시가 있는 활동 기록과 그 후속 조치, 2026-12-31)은 팀 대화와 같다: 대화의 팀 사람만 보고, 관리자도 다른 팀 것은 못 보며,
+  팀이 비면 아무도 못 본다. **모든 세션의 읽기에서 기본으로 뺀다** (`_scope_chat_work`): 보는 사람이 달린 요청에서만 자기 팀 것이 보인다. 그래서 AI 작업·예약 작업·지식 사본·명령줄은
+  새 코드가 이 규칙을 몰라도 읽지 못한다. 요청 안에서 AI 가 읽을 글이나 밖으로 나가는 글(사본·업무 보고)을 만들 때는 `without_chat_work` 로 감싼다.
+  팀과 상관없이 전부를 옮겨야 하는 곳(고객 합치기)만 `all_chat_work` 를 쓴다.
 - AI 작업·예약 작업·지식 사본(`knowledge/`)은 거르지 않는다 (요청 세션이 아니다). AI 가 읽는 지식은 팀 간 공유하고(사용자 결정 2026-12-11),
   사본에 팀 공유 기록의 팀을 적어 출처를 밝힌다 (`team_name`, `knowledge.py`).
 """
@@ -27,6 +31,7 @@ from __future__ import annotations
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 
 from fastapi import HTTPException, Request
 from pydantic import TypeAdapter, ValidationError
@@ -40,6 +45,7 @@ VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
 OFF_KEY = "team_viewer_off"  # 세션 info: 잠시 거르지 않는다 (`unfiltered`)
 CHAT_KEY = "chat_viewer"  # 세션 info: 팀 대화를 보는 사람 (ChatViewer). 관리자도 단다
 CHAT_READS_KEY = "chat_reads"  # 세션 info: GET 의 읽기에 거는 팀 대화 조건 (요청마다 한 번 만든다)
+WORK_KEY = "chat_work"  # 세션 info: 팀 대화에서 나온 일을 "none" 모두 빼거나 "all" 모두 읽는다 (없으면 보는 사람의 팀 것만)
 BACKFILL_KEY = "team_scope_backfill"  # app_settings: 옛 기록의 팀을 한 번 채웠다는 표시
 
 STAMPED = (Activity, Proposal, Project, Report, Contract)  # 만들 때 팀을 적는 기록 (`team_id` 칸)
@@ -51,6 +57,7 @@ READ_SCOPED = (*SCOPED, AIThread, OpportunityInsight)  # GET 세션의 ORM 읽�
 # 별칭 둘의 조건이 바르게 옮겨지지 않아 SQL 오류가 났다. 업무 보고 화면은 보고 자체가 주소 검사로 막히고, 다른 화면은 연결 따라가기로만 읽는다.
 FILTERED = (*READ_SCOPED, ReportPlanItem)
 CHAT_MODELS = (TeamChat, TeamChatMessage, TeamChatMention, TeamChatRead)  # 팀 대화 (`chat_visible`)
+CHAT_WORK = (Activity, FollowUp)  # 팀 대화에서 나온 일이 섞여 있는 모델 (`chat_work_visible`)
 NOT_FOUND = "항목을 찾을 수 없어요."
 
 
@@ -155,6 +162,80 @@ def chat_visible(model, who: ChatViewer):
     if model is TeamChatMention:
         return TeamChatMention.message_id.in_(select(TeamChatMessage.id).where(chat_visible(TeamChatMessage, who)))
     return model.chat_id.in_(select(TeamChat.id).where(chat_visible(TeamChat, who)))
+
+
+# ---- 팀 대화에서 나온 일 ----
+
+def chat_work_visible(model, team_id: int | None):
+    """보통 기록이거나, `team_id` 팀의 대화에서 나온 일이라는 조건 (team_id 가 None 이면 보통 기록만).
+    `is_not(True)`: 칸이 새로 생긴 옛 줄의 빈 값도 보통 기록으로 본다."""
+    if model is Activity:
+        plain = Activity.from_team_chat.is_not(True)
+        return plain if team_id is None else or_(plain, Activity.team_id == team_id)
+    t = Activity.__table__  # 표를 바로 쓴다: 모델로 쓰면 이 안쪽 질의에도 위의 활동 기록 조건이 걸려 숨길 것을 찾지 못한다
+    hidden = select(t.c.id).where(t.c.from_team_chat.is_(True))
+    if team_id is not None:
+        hidden = hidden.where(or_(t.c.team_id.is_(None), t.c.team_id != team_id))
+    return FollowUp.activity_id.not_in(hidden)
+
+
+@lru_cache(maxsize=256)
+def _work_options(team_id: int | None) -> tuple:
+    return tuple(with_loader_criteria(m, chat_work_visible(m, team_id), include_aliases=True, propagate_to_loaders=False) for m in CHAT_WORK)
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _scope_chat_work(state) -> None:
+    if not state.is_select or state.is_column_load:
+        return
+    info = state.session.info
+    mode = info.get(WORK_KEY)
+    if mode == "all":
+        return
+    who = info.get(CHAT_KEY) if mode is None else None
+    state.statement = state.statement.options(*_work_options(who.team_id if who is not None else None))
+
+
+@contextmanager
+def _work_mode(db: Session, mode: str):
+    before = db.info.get(WORK_KEY)
+    db.info[WORK_KEY] = mode
+    try:
+        yield db
+    finally:
+        if before is None:
+            db.info.pop(WORK_KEY, None)
+        else:
+            db.info[WORK_KEY] = before
+
+
+def without_chat_work(db: Session):
+    """이 안에서는 우리 팀 것이라도 팀 대화에서 나온 일을 읽지 않는다: AI 가 읽을 글, 지식 사본, 업무 보고를 만들 때.
+    이미 읽어 둔 연결(`opp.activities`)은 세션에 남아 있으므로 그 자리에서 `is_chat_work` 로도 거른다."""
+    return _work_mode(db, "none")
+
+
+def all_chat_work(db: Session):
+    """이 안에서는 모든 팀의 팀 대화에서 나온 일을 읽는다: 고객 합치기처럼 연결을 빠짐없이 옮겨야 하는 곳만. 화면에 그리는 값에는 쓰지 않는다."""
+    return _work_mode(db, "all")
+
+
+def is_chat_work(obj) -> bool:
+    """팀 대화에서 나온 활동 기록이거나 그 후속 조치인가."""
+    if isinstance(obj, FollowUp):
+        obj = obj.activity
+    return isinstance(obj, Activity) and bool(obj.from_team_chat)
+
+
+def loadable_ids(db: Session, model, ids) -> set[int]:
+    """코어 질의가 준 번호 중 이 세션이 읽을 수 있는 것 (팀 대화에서 나온 일을 뺀다). 그 밖의 모델은 그대로."""
+    ids = set(ids)
+    if model not in CHAT_WORK or not ids or db.info.get(WORK_KEY) == "all":
+        return ids
+    out, ordered = set(), sorted(ids)
+    for i in range(0, len(ordered), 500):
+        out.update(db.scalars(select(model.id).where(model.id.in_(ordered[i:i + 500]))))
+    return out
 
 
 _CHAT_PATH = re.compile(r"^/team-chat/messages/([0-9]+)(?:/|$)")

@@ -159,12 +159,14 @@ def _norm(text: str) -> str:
 def _activities(opp: Opportunity, db: Session | None = None) -> list:
     """분석이 읽는 활동 기록: 이 영업기회에 연결한 기록 + 묶인 고객 니즈가 나온 기록 (니즈로 만든 영업기회도 분석할 수 있게, 베타 점검 3차 2026-11-27:
     화면의 "연결된 것"에는 니즈가 나온 기록이 보이는데 분석은 "연결된 활동 기록이 없다"고 했다). 최신순 MAX_ACTIVITIES 개."""
-    found = {a.id: a for a in opp.activities}
+    from app.visibility import is_chat_work  # 팀 대화에서 나온 일은 AI 가 읽지 않는다 (2026-12-31)
+
+    found = {a.id: a for a in opp.activities if not is_chat_work(a)}
     if db is not None:
         from app.opportunities import needs_of
 
         for n in needs_of(db, opp):
-            if n.activity is not None:
+            if n.activity is not None and not is_chat_work(n.activity):
                 found.setdefault(n.activity.id, n.activity)
     from app import minutes
 
@@ -176,6 +178,7 @@ def build_prompt(db: Session, opp: Opportunity, today_, found=()) -> tuple[str, 
     from app import money
     from app.ai.tasks import load_prompt
     from app.opportunities import needs_of, open_follow_ups
+    from app.visibility import is_chat_work
 
     P = lambda k: ontology.prop("opportunity", k)  # noqa: E731
     lines = [f"- {P('name')}: {_safe(opp.name)}", f"- {P('customer')}: {_safe(opp.customer.name)}",
@@ -202,7 +205,7 @@ def build_prompt(db: Session, opp: Opportunity, today_, found=()) -> tuple[str, 
     checklist = "\n".join(f"{code} | {name} | {'확인함' if code in done else '아직'}"
                           for stage in ontology.OPPORTUNITY_OPEN_STAGES for code, name in items_of(stage))
     needs = "\n".join(f"- {_safe(' '.join(n.content.split()))[:300]}" for n in needs_of(db, opp)) or "(없음)"
-    fus = "\n".join(f"- {_safe(f.task)[:200]}" + (f" (기한 {f.due.isoformat()})" if f.due else "") for f in open_follow_ups(opp)[:20]) or "(없음)"
+    fus = "\n".join(f"- {_safe(f.task)[:200]}" + (f" (기한 {f.due.isoformat()})" if f.due else "") for f in [f for f in open_follow_ups(opp) if not is_chat_work(f)][:20]) or "(없음)"
     texts: dict[int, str] = {}
     blocks, total = [], 0
     for a in _activities(opp, db):
