@@ -98,7 +98,7 @@
       <strong>확인할 곳</strong>
       {% if not busy %}
       {% if card.unchecked >= 2 %}
-      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="1"><button type="submit" class="small">이 장 모두 확인함</button></form>
+      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="1">{% for it in card.checks %}<input type="hidden" name="seen" value="{{ it.text }}">{% endfor %}<button type="submit" class="small">이 장 모두 확인함</button></form>
       {% elif card.unchecked == 0 and card.checks | length >= 2 %}
       <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="0"><button type="submit" class="small linklike">확인 모두 취소</button></form>
       {% endif %}

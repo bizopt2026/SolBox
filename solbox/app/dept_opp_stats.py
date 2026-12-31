@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import candidates, dept_opps, ontology
-from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, activity_dept_opportunities
+from .models import DeptOppSolution, DeptOpportunity, DeptOpportunityImport, Solution, User
 
 LIST_URL = "/dept-opportunities/list"
 BIG = 10 * 100_000_000  # 대형건 (ListParams amt=big 과 같은 기준)
@@ -166,13 +166,13 @@ def _pct(v: int, top: int) -> int:
     return round(v * 100 / top) if top > 0 else 0
 
 
-def dashboard(db: Session, today: date, joined: Collection[int] = ()) -> Dashboard:
-    """`joined`: 보는 사람의 영업기회로 이어진 건. 그 사람의 "미검토"와 "먼저 볼 건"에서만 뺀다 (`list_query` 와 같은 조건)."""
+def dashboard(db: Session, today: date, joined: Collection[int] = (), user: User | None = None) -> Dashboard:
+    """`joined`: 보는 사람의 영업기회로 이어진 건. 그 사람의 "미검토"와 "먼저 볼 건"에서만 뺀다 (`list_query` 와 같은 조건). `user`: 활동 기록이 있는 건은 그 사람이 볼 수 있는 기록으로 센다."""
     D = DeptOpportunity
     active = list(db.scalars(select(D).where(D.active.is_(True))))
     rows = [d for d in active if d.status_bucket == "open"]
     pairs = list(db.execute(select(DeptOppSolution.dept_opportunity_id, DeptOppSolution.solution_id)))
-    with_act = set(db.scalars(select(activity_dept_opportunities.c.dept_opportunity_id).distinct()))
+    with_act = dept_opps.with_activity(db, user)
     everything = list(db.scalars(select(Solution).order_by(Solution.name, Solution.id).execution_options(**candidates.WITH)))
     solutions = [s for s in everything if not candidates.is_candidate(s)]
     latest = dept_opps.latest_import(db)
