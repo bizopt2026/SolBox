@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app import labels
+from app import labels, ontology
 from app.ai.queue import enqueue
 from app.models import User
 
@@ -24,7 +24,8 @@ def test_expected_texts_cover_every_job_kind():
     assert labels.JOB_EXPECTED["solution_draft"] == "보통 30초 안에"
     assert labels.JOB_EXPECTED["research_area"] == "분야마다 1~2분"
     assert labels.JOB_EXPECTED["ai_ping"] == "보통 10초 안에"
-    assert set(labels.JOB_EXPECTED) == set(labels.JOB_KINDS)
+    assert set(labels.JOB_EXPECTED) | set(ontology.JOB_TIMED) == set(labels.JOB_KINDS)
+    assert not set(labels.JOB_EXPECTED) & set(ontology.JOB_TIMED)  # 제안 작업은 끝난 작업의 실제 시간을 보인다 (`app/job_progress.py`)
 
 
 @pytest.mark.parametrize("seconds, text", [(0, "0초"), (35, "35초"), (59, "59초"), (60, "1분"), (95, "1분 35초"), (-5, "0초")])
@@ -36,8 +37,8 @@ def test_elapsed_text(seconds, text):
 def test_wait_detail_combines_expected_and_elapsed():
     now = datetime(2026, 11, 18, 12, 0, 0)
     class J:  # noqa: D401
-        kind = "proposal_outline"; started_at = now - timedelta(seconds=35)
-    assert labels.wait_detail(J, now) == "(보통 2분 안에 끝나요 · 35초 경과)"  # 구성안은 AI 검토까지 (베타 AI)
+        kind = "activity_structure"; started_at = now - timedelta(seconds=35)
+    assert labels.wait_detail(J, now) == "(보통 20초 안에 끝나요 · 35초 경과)"
     J.kind = "research_area"
     assert labels.wait_detail(J, now) == "(분야마다 1~2분 · 35초 경과)"
     J.kind = "nope"

@@ -1,12 +1,13 @@
 """제안 건 AI 작업 처리기. `queue` 가 이 모듈을 불러와 처리기를 등록한다."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
 from datetime import datetime
 
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel
 from sqlalchemy import select, update
@@ -15,11 +16,12 @@ from sqlalchemy.orm import Session
 from app import business_types as bts, deck_art, deck_icons, materials, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
-from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, load_prompt, run_json
+from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS, load_prompt, run_json
 from app.config import Settings
+from app.job_progress import StepProgress
 from app.korean import josa
 from app.models import AIJob, Proposal, ProposalMessage
-from app.proposals import (accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
+from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
 
 
@@ -376,9 +378,6 @@ def _recent_messages(db: Session, p: Proposal) -> list[ProposalMessage]:
     return list(db.scalars(stmt.order_by(ProposalMessage.id.desc()).limit(CHAT_HISTORY_LIMIT)))[::-1]
 
 
-STREAM_FALLBACK_KINDS = ("bad_output", "unknown")  # 인증·한도·네트워크·시간 초과는 다시 실행해도 같으니 대체 실행하지 않는다
-
-
 def _chat_answer(runner: ClaudeRunner, prompt: str, bind, job_id: int | None, timeout_s: int, allowed_tools: tuple[str, ...] | None = None) -> str:
     """실시간(스트리밍)으로 답을 받는다. 글이 한 글자도 오기 전에 스트리밍이 깨졌으면(CLI 버전·환경 문제 등) 한 번만
     스트리밍 없는 실행으로 다시 받는다. 사용자는 실시간 타이핑만 못 볼 뿐 답을 받는다.
@@ -514,15 +513,22 @@ def clean_skill_picks(picks: SkillPicks, available: list) -> list[dict]:
     return out
 
 
-def _select_skills(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, runner: ClaudeRunner, settings: Settings) -> dict:
-    """구성안을 만들기 전에 이 제안에 맞는 작성 지침을 AI가 고른다. 기록 `{"status", "items"}` 를 돌려준다.
-    고르기는 덧붙이는 단계라 실패해도(`failed`) 구성안 만들기를 멈추지 않는다. 도구 없이 짧게 돈다.
-    AI를 부르면 `run_json` 이 DB 읽기 트랜잭션을 끝내므로 호출자는 그 뒤 제안 건을 다시 읽어야 한다."""
+class SkillAsk(NamedTuple):
+    """작성 지침 고르기에 넘기는 것 전부. `key` 는 그 지문이다: 지시문에 넣는 값(방향·대상·요청 메모·대화 글·추가 지시·지침 목록)과
+    지시문 틀, 지침 파일의 내용(본문·섹션)이 하나라도 바뀌면 달라진다."""
+
+    prompt: str
+    available: list
+    key: str
+
+
+def skill_ask(p: Proposal, direction: dict, conversation: str, instruction: str, settings: Settings) -> SkillAsk | None:
+    """고르기 지시문을 만든다. 고르지 않는 경우(설정 끔·지침 파일 없음)는 None."""
     if not settings.proposal_skills:
-        return {"status": "off", "items": []}
+        return None
     available = [s for s in skill_files.load_skills()[0] if s.kind == "content"]
     if not available:
-        return {"status": "none", "items": []}
+        return None
     prompt = load_prompt(
         "proposal_skills",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
@@ -534,12 +540,31 @@ def _select_skills(db: Session, p: Proposal, direction: dict, conversation: str,
         instruction=_material(instruction) if instruction else "(없음)",
         skill_list="\n".join(f"- id: {s.id} / 이름: {s.name} / 언제: {s.when}" for s in available),
     )
+    parts = [prompt, *([s.id, s.name, s.when, s.body, *s.sections] for s in available)]
+    return SkillAsk(prompt, available, hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode("utf-8")).hexdigest())
+
+
+def reusable_skills(outline: dict | None, ask: SkillAsk | None) -> dict | None:
+    """지금 구성안을 만들 때 고른 지침을 그대로 쓸 수 있으면 그 기록, 아니면 None. 넘기는 것이 하나도 바뀌지 않았고 고르기가 잘 끝났을 때만 쓴다
+    (실패해서 지침 없이 만든 결과는 다시 쓰지 않는다)."""
+    record, made = (outline or {}).get("skills"), (outline or {}).get("made")
+    if ask is None or not isinstance(record, dict) or not isinstance(made, dict) or made.get("skills_key") != ask.key:
+        return None
+    return record if record.get("status") in ("applied", "none") else None
+
+
+def _select_skills(db: Session, p: Proposal, ask: SkillAsk | None, runner: ClaudeRunner, settings: Settings, on_retry=None) -> dict:
+    """구성안을 만들기 전에 이 제안에 맞는 작성 지침을 AI가 고른다. 기록 `{"status", "items"}` 를 돌려준다.
+    고르기는 덧붙이는 단계라 실패해도(`failed`) 구성안 만들기를 멈추지 않는다. 도구 없이 짧게 돈다.
+    AI를 부르면 `run_json` 이 DB 읽기 트랜잭션을 끝내므로 호출자는 그 뒤 제안 건을 다시 읽어야 한다."""
+    if ask is None:
+        return {"status": "none" if settings.proposal_skills else "off", "items": []}
     try:
-        out = run_json(db, runner, prompt, SkillPicks, settings, allowed_tools=(), timeout_s=SKILL_SELECT_TIMEOUT_S)
+        out = run_json(db, runner, ask.prompt, SkillPicks, settings, allowed_tools=(), timeout_s=SKILL_SELECT_TIMEOUT_S, on_retry=on_retry)
     except ClaudeError as e:
         log.warning("작성 지침 고르기 실패, 지침 없이 만들어요 (제안 %s, %s): %s", p.id, e.kind, e.message)
         return {"status": "failed", "items": []}
-    items = clean_skill_picks(out, available)
+    items = clean_skill_picks(out, ask.available)
     return {"status": "applied" if items else "none", "items": items}
 
 
@@ -556,8 +581,26 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     said = materials.customer_messages(db, p, [(m.role, m.content or "") for m in recent])  # 확인하지 않은 자료를 근거로 한 말은 구성안에 넘기지 않는다
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(role, role)}]\n{_material(text)}" for role, text in said)
     instruction = str(input.get("instruction") or "").strip()
-    pid, job_id = p.id, input.get("_job_id")
-    skills_record = _select_skills(db, p, direction, conversation, instruction, runner, settings)
+    ask = skill_ask(p, direction, conversation, instruction, settings)
+    kept = reusable_skills(p.outline, ask)
+    plan = [*(["skills"] if ask is not None and kept is None else []), "draft", *(["review"] if settings.proposal_review else [])]
+    steps = StepProgress(db.get_bind(), input.get("_job_id"), plan, {"skills": "앞서 고른 것"} if kept is not None else None)
+    try:
+        return _write_outline(db, p, direction, conversation, instruction, ask, kept, steps, input.get("_job_id"), runner, settings)
+    finally:
+        steps.finish()
+
+
+def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, ask: SkillAsk | None, kept: dict | None,
+                   steps: StepProgress, job_id, runner: ClaudeRunner, settings: Settings) -> str:
+    """지침 고르기 → 초안 → 검토 → 저장. 단계를 시작할 때마다 `steps` 에 적는다."""
+    pid = p.id
+    if kept is None:
+        if ask is not None:
+            steps.start("skills")
+        skills_record = _select_skills(db, p, ask, runner, settings, on_retry=steps.on_retry)
+    else:
+        skills_record = kept
     p = db.get(Proposal, pid)
     if p is None:
         return "deleted"
@@ -567,7 +610,8 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     skills_text = skill_files.skills_section(chosen)
     sections = deck_sections(chosen)
     prompt = _outline_prompt(db, p, direction, conversation, instruction, skills_text, sections)
-    out = run_json(db, runner, prompt, Outline, settings)  # 읽기 트랜잭션은 여기서 끝난다
+    steps.start("draft")
+    out = run_json(db, runner, prompt, Outline, settings, on_text=steps.on_text, on_retry=steps.on_retry)  # 읽기 트랜잭션은 여기서 끝난다
     p = db.get(Proposal, pid)
     if p is None:
         return "deleted"
@@ -578,7 +622,8 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     if not OUTLINE_MIN_SLIDES <= len(outline["slides"]) <= OUTLINE_MAX_SLIDES:
         raise ClaudeError("bad_output", "슬라이드 수가 범위를 벗어났어요.")
     if settings.proposal_review:
-        outline = _review_outline(db, runner, settings, direction, outline, job_id, skills_text, sections)
+        steps.start("review", total=len(outline["slides"]))
+        outline = _review_outline(db, runner, settings, direction, outline, job_id, skills_text, sections, steps)
         p = db.get(Proposal, pid)
         if p is None:
             return "deleted"
@@ -586,7 +631,8 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
             return "superseded"
     outline = flag_skill_leaks(outline, skills_record["items"])
     outline = {**outline, "slides": materials.flag_ai_slides(db, p, outline["slides"])}
-    p.outline = {**outline, "skills": skills_record}  # 검토(`accept_review`)는 이 키를 모르므로 검토 뒤에 붙인다
+    made = {"standard": OUTLINE_STANDARD, **({"skills_key": ask.key} if ask is not None else {})}
+    p.outline = {**outline, "skills": skills_record, "made": made}  # 검토(`accept_review`)는 이 키들을 모르므로 검토 뒤에 붙인다
     p.outline_updated_at = datetime.now()
     p.status = "outlined"
     if not p.title:
@@ -600,19 +646,34 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
 HANDLERS["proposal_outline"] = _outline
 
 
+def _filled(value):
+    """값이 있는 칸만 남긴 사본. 목록 안의 빈 글은 그대로 둔다 (같은 순서로 짝을 맞추는 칸이 있다)."""
+    if isinstance(value, dict):
+        return {k: _filled(v) for k, v in value.items() if v not in ("", None) and v != [] and v != {}}
+    return [_filled(v) for v in value] if isinstance(value, list) else value
+
+
+def draft_text(draft: dict) -> str:
+    """검토에 넘기는 초안 글: 장마다 한 줄, 값이 없는 칸은 뺀다 (내용은 같고 글 길이만 준다)."""
+    head = {"title": draft["title"], "sections": draft.get("sections") or []}
+    slides = ",\n".join(json.dumps(_filled(s), ensure_ascii=False) for s in draft["slides"])
+    return json.dumps(head, ensure_ascii=False)[:-1] + ', "slides": [\n' + slides + "\n]}"
+
+
 def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)",
-                    sections: tuple[str, ...] | None = None) -> dict:
+                    sections: tuple[str, ...] | None = None, steps: StepProgress | None = None) -> dict:
     """구성안 초안을 두 번째 AI가 검토해 고친다 (이야기 흐름·핵심 요약 장·결론 제목·장 종류·문구). 도구 없이 초안 글만 본다.
     검토가 실패하거나(시간 초과·형식 오류 …) 규칙을 어기면(`proposals.accept_review`) 초안을 그대로 쓴다: 검토는 덧붙이는 단계라 작업을 실패시키지 않는다.
     결과 구성안의 `review` 에 검토 상태(`applied`·`rejected`·`failed`)와 고친 점을 적는다 (구성안 화면이 보여 준다)."""
     prompt = load_prompt(
         "proposal_outline_review",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
-        draft=_material(json.dumps({"title": draft["title"], "sections": draft.get("sections") or [], "slides": draft["slides"]}, ensure_ascii=False, indent=1)),
+        draft=_material(draft_text(draft)),
         skills_section=skills_text,
     )
     try:
-        out = run_json(db, runner, prompt, ReviewedOutline, settings, allowed_tools=())
+        out = run_json(db, runner, prompt, ReviewedOutline, settings, allowed_tools=(),
+                       on_text=steps.on_text if steps else None, on_retry=steps.on_retry if steps else None)
     except ClaudeError as e:
         log.warning("구성안 AI 검토 실패, 초안을 써요 (작업 %s, %s): %s", job_id, e.kind, e.message)
         return {**draft, "review": {"status": "failed", "changes": []}}
