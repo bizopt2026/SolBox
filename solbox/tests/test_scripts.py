@@ -122,3 +122,12 @@ def test_sap_task_is_interactive_and_stops_on_error():
     assert len(calls) == 2
     for call in calls:
         assert "-ErrorAction Stop" in call, call
+
+
+def test_sap_install_guide_leaves_the_password_empty():
+    """설정 파일에는 연결 이름만 적고, 아이디·비밀번호는 저장한 계정을 쓴다. 비워 두어도 받기가 도는지는 받는 스크립트의 조건으로 본다."""
+    text = (ROOT / "scripts" / "install_sap_sync.ps1").read_text(encoding="utf-8-sig")
+    assert "CONN 만 채우고 USERID·PASSWD 는 비워 두세요" in text and "관리 > 시스템" in text and "PASSWD 를 채우" not in text
+    vbs = (ROOT / "scripts" / "sap_download.vbs").read_text(encoding="utf-8-sig")
+    assert 'If CONN = "" Or (USERID = "" And PASSWD <> "") Then' in vbs  # 둘 다 비어 있으면 통과한다
+    assert 'If WScript.Arguments(2) = "stdin" Then ReadSavedAccount' in vbs

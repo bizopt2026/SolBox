@@ -32,8 +32,9 @@ if (-not (Test-Path $script)) { throw "sap_sync.ps1 을 찾을 수 없습니다:
 $cfg = if ($ConfigPath) { $ConfigPath } else { Join-Path $repo "sap-config.ini" }
 if (-not (Test-Path $cfg)) {
     Write-Host "SAP 접속 설정 파일이 없습니다: $cfg" -ForegroundColor Yellow
-    Write-Host "scripts\sap-config.sample.ini 를 그 위치로 복사해 CONN·USERID·PASSWD 를 채우세요 (메모장에서 인코딩 'UTF-16 LE' 그대로 저장)." -ForegroundColor Yellow
-    Write-Host "영업기회 파이프라인 앱의 tools\sap-config.ini 를 그대로 복사해도 됩니다." -ForegroundColor Yellow
+    Write-Host "scripts\sap-config.sample.ini 를 그 위치로 복사해 CONN 만 채우고 USERID·PASSWD 는 비워 두세요 (메모장에서 인코딩 'UTF-16 LE' 그대로 저장)." -ForegroundColor Yellow
+    Write-Host "SAP 아이디와 비밀번호는 솔박스 관리 > 시스템의 'SAP 계정' 에 저장하세요. 솔박스 서버가 아닌 PC 면 .\scripts\sap_account.ps1 -Save 로 저장하세요." -ForegroundColor Yellow
+    Write-Host "영업기회 파이프라인 앱의 tools\sap-config.ini 를 복사해도 됩니다. 그 파일에 비밀번호가 적혀 있으면 PASSWD= 뒤를 지우세요." -ForegroundColor Yellow
     exit 1
 }
 

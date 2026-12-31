@@ -6,5 +6,5 @@
   {% if stalled %}<span class="error">{{ labels.AI_OFF_NOTICE }}</span>
   {% elif job.kind == "proposal_chat" %}AI가 대화 답변을 만들고 있어요. <a href="#chat">대화로 구체화</a>에서 볼 수 있어요.
   {% elif job.status == "pending" %}AI 대기 {{ position }}번째 {{ "(앞 작업이 끝나면 시작해요)" if queue_ahead(job).count else "(곧 시작해요)" }}{% set ahead = queue_ahead(job, 5) %}{% if ahead.lines %} <span class="muted">· 앞: {{ ahead.lines | join(", ") }}</span>{% endif %}
-  {% else %}AI가 작성 중이에요… {{ wait_detail(job) }}{% endif %}
+  {% else %}{% set jp = job_progress(job) %}AI가 작성 중이에요… <span class="muted">{% if jp.step %}{{ jp.step }} · {% endif %}{% if jp.percent is not none %}약 {{ jp.percent }}% · {% endif %}{% if job.started_at %}{{ labels.elapsed_text(job.started_at) }}{% endif %}</span>{% endif %}
 </div>

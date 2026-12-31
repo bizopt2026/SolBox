@@ -1,5 +1,6 @@
 {# 제안서(PPT) 만들기·내려받기. 구성안이 있을 때만 그린다. 상세 화면과 구성안 화면이 함께 쓴다. #}
 {% if proposal.outline and proposal.outline.slides %}
+{% from "_macros.html" import ai_attrs %}
 {% set job = proposal.active_job %}
 {% set deck_busy = job is not none and job.status in ontology.JOB_ACTIVE %}
 {% set cs = outline_check_summary(proposal.outline) %}
@@ -19,6 +20,9 @@
 {% if sent_title != display_title(proposal) %}<p class="notice deck-title" role="status"><b>고객용 파일의 제목은 "{{ sent_title }}"로 넣어요.</b> 제안 제목에 본문을 확인하지 않은 리서치 자료의 숫자가 있어요.{% if 0 in held %} 원문을 확인하고 <a href="/proposals/{{ proposal.id }}/outline?open=0#slide-0">표지</a>의 확인할 점에 "확인함"을 누르면 원래 제목이 들어가요.{% endif %}</p>{% endif %}
 {% include "proposals/_unverified.html" %}
 {% if cs.evidence %}<p class="error">근거 문제가 남은 장이 {{ cs.evidence }}장 있어요. 고객에게 보내기 전에 확인해 주세요.</p>{% endif %}
+{% if outline_is_old(proposal.outline) %}<div class="notice deck-outline-old" role="status"><p><b>구성안을 먼저 다시 만들어야 새 품질이 들어가요.</b> 이 구성안은 예전 기준으로 만든 것이라, PPT만 다시 만들면 글과 그래프는 그대로예요.</p>
+  <p>구성안을 다시 만들면 직접 고친 내용과 확인 표시는 없어져요. 남길 내용이 있으면 <a href="/proposals/{{ proposal.id }}#outline">4번 슬라이드 구성안</a>의 "추가 지시"에 적고 거기서 다시 만들어 주세요.</p>
+  {% if not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/outline" data-confirm="구성안을 다시 만들까요? 직접 고친 내용과 확인 표시는 없어져요." data-ok="다시 만들기"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="만드는 중…">구성안 다시 만들기</button></form>{% endif %}</div>{% endif %}
 <div class="file deck-file">
   <span class="ext" aria-hidden="true">PPT</span>
   <div class="file-main">
@@ -50,7 +54,7 @@
     {% if deck_busy %}
     <span class="muted">AI 작업이 끝난 뒤 생성할 수 있어요.</span>
     {% else %}
-    <form method="post" action="/proposals/{{ proposal.id }}/deck">
+    <form method="post" action="/proposals/{{ proposal.id }}/deck"{% if outline_is_legacy(proposal.outline) and not ai_off %} data-confirm="이 구성안은 옛 양식이라 구성안부터 다시 만들어요. 직접 고친 내용과 확인 표시는 없어져요. 계속할까요?" data-ok="다시 만들기"{% endif %}>
       {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
       <button type="submit" data-busy-label="만드는 중…"{% if not proposal.deck_name or stale or old %} class="primary"{% endif %}>{{ "다시 만들기" if proposal.deck_name else "PPT 만들기" }}</button>
     </form>

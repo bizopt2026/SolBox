@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import candidates as candidate_rules, guards, labels, leftovers, materials, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, job_progress as _job_progress, labels, leftovers, materials, models, notices, ontology, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -604,7 +604,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["code_changed_on_disk"] = code_changed_on_disk
     from app.markdown_lite import render_markdown
     from app.sources import SourceLookup
-    from app.proposals import check_items, check_summary_text, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_check_summary, target_name, unresolved_check_count
+    from app.proposals import check_items, check_summary_text, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_check_summary, outline_is_legacy, outline_is_old, target_name, unresolved_check_count
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
     app.state.templates.env.globals["display_title"] = display_title
@@ -649,6 +649,10 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["ontology"] = ontology  # 대상 이름·속성 이름표·목록은 템플릿도 여기서 읽는다
     app.state.templates.env.globals["ont"] = ontology
     app.state.templates.env.globals["wait_detail"] = labels.wait_detail
+    app.state.templates.env.globals["job_progress"] = lambda job: _job_progress.view(object_session(job), job)  # 제안 작업의 단계·비율·지난 시간 (app/job_progress.py)
+    app.state.templates.env.globals["job_times"] = _job_progress.times_text  # 관리 › AI 작업의 단계별 시간
+    app.state.templates.env.globals["outline_is_old"] = outline_is_old
+    app.state.templates.env.globals["outline_is_legacy"] = outline_is_legacy
     from app.proposals import open_check_slides
     app.state.templates.env.globals["open_check_slides"] = open_check_slides
     app.state.templates.env.globals["kdate"] = lambda d: ui.short_date(d, date.today())  # "11월 24일" (올해가 아니면 연도도)
