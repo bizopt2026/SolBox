@@ -252,7 +252,7 @@ def test_contract_rows(db, world):
     def step():
         return ns.for_contracts(db, world["hana"], [c], TODAY)[c.id]
 
-    assert step().code == "blanks" and "8개" in step().text  # 체결 전에는 계약일을 빈 값으로 세지 않는다
+    assert step().code == "blanks" and step().when == "빈 값 8개"  # 체결 전에는 계약일을 빈 값으로 세지 않는다
     c.kind, c.our_role, c.start_on, c.end_on, c.amount, c.payment_terms, c.auto_renew, c.owner_user_id = (
         "supply", "supplier", date(2027, 1, 1), date(2027, 12, 31), 1000, "준공 후 30일", False, world["hana"].id)
     assert step().code == "no_version"

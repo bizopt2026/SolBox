@@ -89,7 +89,7 @@ def test_old_outline_without_checked_key_renders(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     assert 'aria-label="확인함"' in page
-    assert "확인할 곳이 1곳 있어요." in page and "0/1 확인함" in page
+    assert "확인할 곳 1곳을 봐요." in page and "0/1 확인함" in page
 
 
 def test_edit_drops_checked_for_removed_text(user_client, db, settings):
@@ -114,7 +114,7 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     text = re.sub(r"<[^>]+>", "", page)
-    assert "1/5 확인함" in text and "확인할 곳이 4곳 있어요." in text and not re.search(r"(근거 문제|확인할 점|확인 끝) \d", text)  # 수는 한 가지로만
+    assert "1/5 확인함" in text and "확인할 곳 4곳을 봐요." in text and not re.search(r"(근거 문제|확인할 점|확인 끝) \d", text)  # 수는 한 가지로만
     card = lambda i: re.search(rf'<details class="card slide-card([^"]*)" id="slide-{i}"', page).group(1)
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
     assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
@@ -129,7 +129,7 @@ def test_detail_page_notice_counts_unchecked_only(user_client, db, settings):
     p = outlined_proposal(db, settings)
     user_client.post(f"/proposals/{p.id}/outline/slides/2/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "확인할 곳이" not in page and "8장" in page and "확인할 점 0장" not in page
+    assert not re.search(r"확인할 곳 \d|\d곳을 확인해요", page) and "8장" in page and "확인할 점 0장" not in page
 
 
 def test_direction_and_trend_colors(user_client, db, settings):
@@ -315,7 +315,7 @@ def test_mixed_slide_shown_consistently(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     text = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}/outline").text)
-    assert "확인할 곳이 1곳 있어요." in text and "1/2 확인함" in text
+    assert "확인할 곳 1곳을 봐요." in text and "1/2 확인함" in text
     assert "check-decide" in re.search(r'<details class="card slide-card([^"]*)" id="slide-2"', user_client.get(f"/proposals/{p.id}/outline").text).group(1)
     assert section_summaries(p, [])["outline"] == "8장 · 1/2 확인함"
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
