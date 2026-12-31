@@ -15,7 +15,7 @@ from sqlalchemy import func, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import needs as needs_lib, ontology
+from app import candidates, needs as needs_lib, ontology, visibility
 from app.ai.tasks import aliases_of, normalize_name
 from app.korean import josa
 from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, Project, Proposal, User
@@ -515,6 +515,41 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
 
 def close_reason_label(opp: Opportunity) -> str:
     return ontology.close_reasons(opp.stage).get(opp.close_reason, "")
+
+
+# ---- 제안에서 고른 솔루션 잇기 (2027-01-01) ----
+
+def _proposal_opportunity(db: Session, user: User | None, p: Proposal) -> Opportunity | None:
+    """제안이 이어진 영업기회. 여러 고객 제안이거나 `user` 가 볼 수 없으면 None (부르는 화면도 그 사실을 말하지 않는다)."""
+    if p.opportunity_id is None or p.target_kind == ontology.PROPOSAL_TARGET_GROUP:
+        return None
+    opp = db.get(Opportunity, p.opportunity_id)
+    return opp if visibility.sees(db, user, opp) else None
+
+
+def add_proposal_solutions(db: Session, user: User, p: Proposal) -> tuple[Opportunity | None, int]:
+    """방향을 고를 때: 그 방향의 솔루션을 이어진 영업기회의 검토 솔루션(R28)에 더한다. (영업기회, 더한 수).
+    있는 것은 그대로 두고 빼지 않는다. 리서치 자료는 솔루션으로 잇지 않는다. 수주·실패로 닫은 영업기회는 바꾸지 않는다:
+    닫은 까닭이 그때 검토하지 않은 솔루션의 것이 되면 지난 결과(`past_results.py`)가 틀린다.
+    ORM 으로 더해 연결 이력과 고친 때가 남는다. 부르는 쪽이 제안을 먼저 flush 해 쓰기 잠금을 잡고, 커밋도 한다."""
+    opp = _proposal_opportunity(db, user, p)
+    if opp is None or opp.stage in ontology.OPPORTUNITY_CLOSED_STAGES:
+        return None, 0
+    db.refresh(opp, ["solutions"])
+    have = {s.id for s in opp.solutions}
+    new = [s for s in p.solutions if s.id not in have and not candidates.is_candidate(s)]
+    opp.solutions.extend(new)
+    return opp, len(new)
+
+
+def proposal_solutions_view(db: Session, user: User | None, p: Proposal) -> dict | None:
+    """제안 화면의 한 줄: 고른 방향의 솔루션이 이어진 영업기회에 들어 있나. {"opp", "have", "missing", "closed"}."""
+    chosen = [s for s in p.solutions if not candidates.is_candidate(s)] if p.selected_index is not None else []
+    opp = _proposal_opportunity(db, user, p) if chosen else None
+    if opp is None:
+        return None
+    ids = {s.id for s in opp.solutions}
+    return {"opp": opp, "have": [s for s in chosen if s.id in ids], "missing": [s for s in chosen if s.id not in ids], "closed": opp.stage in ontology.OPPORTUNITY_CLOSED_STAGES}
 
 
 # ---- 영업 A 단계: 멈춘 건 ----

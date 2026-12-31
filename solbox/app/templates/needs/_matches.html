@@ -7,6 +7,18 @@
   <p class="muted">이 니즈에 분야가 없어 맞춰 볼 솔루션을 찾지 못해요. <a href="/needs/{{ need.id }}/edit">분야 고르기</a></p>
   {% else %}
   <p class="muted help">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니니 열어서 확인해 주세요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>
+  {% if matches.combos %}
+  <div class="same-field" id="won-combos"><h3>함께 수주된 조합 <span class="count">{{ matches.combos_total }}개</span></h3>
+  <ul class="sub-list">
+    {% for c, act in matches.combos %}
+    <li>
+      <div class="li-row"><span class="grow">{% for s in c.solutions %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{{ " + " if not loop.last }}{% endfor %}</span><b class="num">수주 {{ c.opps | length }}건</b>{% if act %}<a class="button small item-act" href="{{ act[1] }}" aria-label="{{ c.solutions | map(attribute="name") | join(" + ") }} · {{ act[0] }}">{{ act[0] }}</a>{% endif %}</div>
+      <small class="li-meta">근거: {% for o in c.opps[:2] %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% if c.opps | length > 2 %} 외 {{ c.opps | length - 2 }}건{% endif %}</small>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted help">내가 볼 수 있는 수주에서 함께 검토하거나 제안한 솔루션이에요. 실제로 납품한 것과 다를 수 있어요.</p></div>
+  {% endif %}
   {% if matches.items %}
   <ul class="sub-list">
     {% for m in matches.items %}

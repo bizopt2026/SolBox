@@ -200,7 +200,7 @@ POST_NOTICES = {
     "/admin/system/sap": "sap_saved, sap_saved_cleared, sap_saved_file_left, sap_bad_input, sap_not_here, sap_not_windows, sap_store_failed",
     "/admin/system/sap/move": "sap_saved_cleared, sap_file_cleared, sap_nothing_to_move", "/admin/system/sap/clear": "sap_cleared, sap_nothing_saved",
     "/admin/system/update/check": "update_checked", "/admin/system/update/apply": "(진행 화면 /admin/system/update/progress 으로 이동)",
-    "/proposals": "created, created_ai_off", "/proposals/{proposal_id}/directions": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/select": "direction_selected, busy",
+    "/proposals": "created, created_ai_off", "/proposals/{proposal_id}/directions": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/select": "direction_selected, direction_linked.2, busy",
     "/proposals/{proposal_id}/chat": "ai_off, (대화창에 내 글이 바로 보임)", "/proposals/{proposal_id}/chat/retry": "ai_off, (대화창에 진행이 보임)",
     "/proposals/{proposal_id}/outline": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/deck": "deck_built, deck_restyle", "/proposals/{proposal_id}/target": "target_saved",
     "/proposals/{proposal_id}/delete": "deleted",

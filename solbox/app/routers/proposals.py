@@ -345,7 +345,8 @@ def _detail_page(
         all_customers=search_by_name(db, Customer) if is_group(proposal) else [], all_bms=search_by_name(db, BM) if is_group(proposal) else [],
         related=relations.related_for_page(db, proposal, user), ns=ns, flow_steps=next_step.flow(db, user, proposal),
         edit_target=bool(ask_date or extra.get("target_conflict") or extra.get("target_error")),
-        summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True), **extra,
+        summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True),
+        **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},
     )
 
 
@@ -427,7 +428,7 @@ def make_directions(
 @router.post("/{proposal_id}/select")
 def select_direction(
     proposal_id: int, request: Request, index: str = Form(""),
-    user: User = Depends(require_user), db: Session = Depends(get_db),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     proposal = get_or_404(db, Proposal, proposal_id)
     job = proposal.active_job
@@ -448,8 +449,13 @@ def select_direction(
     proposal.solutions = solutions
     if not proposal.title:
         proposal.title = chosen.get("title", "")
+    guards.touch(proposal, user)
+    db.flush()  # 쓰기 잠금을 먼저 잡는다: 아래에서 다시 읽은 영업기회의 솔루션이 커밋할 때까지 바뀌지 않는다
+    opp, added = opps.add_proposal_solutions(db, user, proposal)
     db.commit()
-    return notices.redirect(f"/proposals/{proposal.id}", "direction_selected")
+    if added:
+        resync_objects(db, mirror, [opp, *opps.dependents(db, opp)])
+    return notices.redirect(f"/proposals/{proposal.id}", f"direction_linked.{added}" if added else "direction_selected")
 
 
 def _has_selection(p: Proposal) -> bool:
