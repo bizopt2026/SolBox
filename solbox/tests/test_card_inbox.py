@@ -1,6 +1,7 @@
 """명함 수신함 가져오기 (app/card_inbox.py)·등록 대기 (app/card_pending.py)·설정·스케줄러."""
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import threading
@@ -206,22 +207,23 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def _reply(self):
-        type(self).seen.append({"path": self.path, "auth": self.headers.get("authorization"), "method": self.command})
+        # 본문을 다 읽고 답한다: 읽지 않은 자료가 남은 채 닫으면 Windows 는 연결을 강제로 끊어, 보낸 쪽이 답을 받기 전에 끊길 수 있다 (2027-01-01)
+        got = self.rfile.read(int(self.headers.get("content-length") or 0))
+        type(self).seen.append({"path": self.path, "auth": self.headers.get("authorization"), "method": self.command, "body": json.loads(got) if got else None})
         if self.mode == "redirect":
-            self.send_response(302)
-            self.send_header("location", "http://127.0.0.1:9/steal")
-            self.end_headers()
-            return
-        if self.mode == "big":
-            body = b"[" + b"1," * 600_000 + b"1]"
+            self._send(302, location="http://127.0.0.1:9/steal")
         elif self.mode == "401":
-            self.send_response(401)
-            self.end_headers()
-            return
+            self._send(401)
+        elif self.mode == "big":
+            with contextlib.suppress(ConnectionError):  # 받는 쪽이 상한까지만 읽고 먼저 닫는다
+                self._send(200, b"[" + b"1," * 600_000 + b"1]")
         else:
-            body = json.dumps({"cards": [raw_card(1)]} if self.command == "GET" else {"deleted": ["c_abcdefgh0001"]}).encode()
-        self.send_response(200)
-        self.send_header("content-type", "application/json")
+            self._send(200, json.dumps({"cards": [raw_card(1)]} if self.command == "GET" else {"deleted": ["c_abcdefgh0001"]}).encode())
+
+    def _send(self, status: int, body: bytes = b"", **headers):
+        self.send_response(status)
+        for name, value in {"content-type": "application/json", **headers, "content-length": str(len(body))}.items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -244,14 +246,16 @@ def test_http_call_end_to_end(app, db, local_inbox):
     assert card_inbox.pull_once(db, local_inbox, TOKEN, now=NOW) == {"pulled": 1, "added": 1, "acked": 1}
     assert [(s["method"], s["path"], s["auth"]) for s in _Handler.seen] == [
         ("GET", "/pc/pull?limit=20", f"Bearer {TOKEN}"), ("POST", "/pc/ack", f"Bearer {TOKEN}")]
+    assert [s["body"] for s in _Handler.seen] == [None, {"ids": ["c_abcdefgh0001"]}]
 
 
 @pytest.mark.parametrize("mode,words", [("redirect", "302"), ("big", "너무 커요"), ("401", "토큰")])
 def test_http_call_refuses_redirects_big_bodies_and_reports_401(local_inbox, mode, words):
     _Handler.mode = mode
-    with pytest.raises(PullError) as e:
-        card_inbox.http_call("GET", local_inbox + "/pc/pull?limit=20", TOKEN)
-    assert words in str(e.value) and TOKEN not in str(e.value)
+    for method, path, body in (("GET", "/pc/pull?limit=20", None), ("POST", "/pc/ack", {"ids": ["c_abcdefgh0001"]})):
+        with pytest.raises(PullError) as e:
+            card_inbox.http_call(method, local_inbox + path, TOKEN, body)
+        assert words in str(e.value) and TOKEN not in str(e.value)
     assert all(s["path"] != "/steal" for s in _Handler.seen)
 
 
