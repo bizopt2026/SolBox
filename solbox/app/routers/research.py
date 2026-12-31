@@ -234,8 +234,11 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     root_id = _follow_up_root(run)
     root = db.get(ResearchReport, root_id) if root_id is not None else None
     if root is not None:  # 후속 질문은 원래 조사 화면의 그 자리로
+        rep = run.reports[0] if run.reports else None
         query = f"?{request.url.query}" if request.url.query else ""
-        return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{run.reports[0].id if run.reports else ''}", status_code=303)
+        if not query and rep is not None and rep.status == "done":  # 끝난 답은 읽기 칸에 바로 편다
+            query = f"?item={rep.id}-answer-0"
+        return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{rep.id if rep else ''}", status_code=303)
     return _run_page(request, db, run)
 
 

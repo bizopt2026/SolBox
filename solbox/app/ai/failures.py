@@ -6,17 +6,20 @@
 - 주간 조사는 매주 새 보고서를 만들므로 분야 조사는 분야로, 발굴 방향 제안은 종류로 본다 (지난주 실패가 이번 주 성공 뒤에도 남지 않게).
 - 돌아갈 기록이 없는 작업(메모 글 정리, 계약서 읽기, 주제 추천, 테마 찾기 등 `RECORDS` 에 없는 종류)은 종류로 본다.
 - 대상 기록이 지워졌거나 끝나 다시 할 수 없으면 해결할 길이 없으므로 보이지 않는다.
+- 관리자가 "확인함"을 누른 실패는 그 작업 번호만 `app_settings` 에 적어 두고 보이지 않는다. 같은 작업이 또 실패하면 새 번호라 다시 보인다 (사용자 요청 2026-12-31).
 실패 기록(`ai_jobs`)은 읽기만 하고 바꾸지 않는다: 관리 › AI 작업에는 그대로 남는다."""
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import alignment, ontology
-from app.models import BM, AIJob, AIThread, Intake, Opportunity, Proposal, Report, ResearchReport, Solution
+from app.models import BM, AIJob, AIThread, AppSetting, Intake, Opportunity, Proposal, Report, ResearchReport, Solution
 
 AREA_KIND = "research_area"
 SLIDE_KIND = "proposal_slide"
+SEEN_KEY = "ai_failures_seen"  # app_settings: 관리자가 "확인함"을 누른 실패 작업 번호 목록
 
 # 작업 종류 → (작업 입력에서 대상 번호가 든 칸, 그 번호의 기록). 여기에 없는 종류는 종류 하나를 같은 작업으로 본다.
 RECORDS = {
@@ -70,8 +73,36 @@ def _open_failures(db: Session, kind: str) -> list[int]:
     return [job_id for job_id, status, target in last.values() if status == ontology.JOB_FAILED and not _closed(db, kind, target)]
 
 
+def _seen(db: Session) -> set[int]:
+    row = db.get(AppSetting, SEEN_KEY)
+    return set(row.value) if row is not None and isinstance(row.value, list) else set()
+
+
+def mark_seen(db: Session, job_id: int) -> bool:
+    """이 실패를 확인한 것으로 적는다 (여러 번 눌러도 같다). 실패한 작업이 아니면 False. 작업 줄은 바꾸지 않는다."""
+    for attempt in (1, 2):
+        job = db.get(AIJob, job_id)
+        if job is None or job.status != ontology.JOB_FAILED:
+            return False
+        value = sorted(_seen(db) | {job_id})
+        row = db.get(AppSetting, SEEN_KEY)
+        if row is None:
+            db.add(AppSetting(key=SEEN_KEY, value=value))
+        else:
+            row.value = value
+        try:
+            db.commit()
+            return True
+        except IntegrityError:  # 처음 누르는 두 요청이 겹쳐 줄이 막 생겼다: 다시 읽고 더한다
+            db.rollback()
+            if attempt == 2:
+                raise
+    return False
+
+
 def latest_unresolved(db: Session, skip: tuple[str, ...] = ()) -> AIJob | None:
-    """해결되지 않은 실패 중 가장 최근 작업. `skip` 의 종류는 보지 않는다. 질의 수는 실패한 적이 있는 종류 수와 아직 열린 실패 수만큼이다."""
+    """해결되지 않았고 "확인함"도 누르지 않은 실패 중 가장 최근 작업. `skip` 의 종류는 보지 않는다. 질의 수는 실패한 적이 있는 종류 수와 아직 열린 실패 수만큼이다."""
     kinds = db.scalars(select(AIJob.kind).where(AIJob.status == ontology.JOB_FAILED, AIJob.kind.not_in(skip)).distinct()).all()
-    found = [job_id for kind in kinds for job_id in _open_failures(db, kind)]
+    seen = _seen(db)
+    found = [job_id for kind in kinds for job_id in _open_failures(db, kind) if job_id not in seen]
     return db.get(AIJob, max(found)) if found else None
