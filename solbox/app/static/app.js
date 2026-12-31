@@ -1846,6 +1846,192 @@
   }
   if (tablet.matches) spread();
   tablet.addEventListener("change", spread);
+
+  // 분야 옮기기 (사용자 요청 2026-12-31): 분야별로 묶었을 때 줄을 다른 카드에 끌어 놓거나, 미리보기의 "분야"에서 고르면 바로 저장한다.
+  // 순서·이름·건수는 서버가 돌려준 값으로 맞춘다. 카드 자리는 다시 나누지 않는다 (다음에 화면을 열 때 정리된다).
+  var bar = document.querySelector("[data-ov-bar]"), toast = document.querySelector("[data-ov-toast]"), toastTimer = 0;
+  if (bar) document.body.appendChild(bar);
+  if (toast) document.body.appendChild(toast);
+  function rowOf(id) { return board.querySelector('a.ov-item[data-id="' + id + '"]'); }
+  function picker() { return panel.hidden ? null : panel.querySelector("[data-ov-field]"); }
+  function say(text, tone, undo) {
+    var box = document.createElement("div"), msg = document.createElement("span");
+    clearTimeout(toastTimer);
+    box.className = "flash " + tone + " fu-notice is-floating";
+    msg.className = "flash-text"; msg.textContent = text;
+    box.appendChild(msg);
+    if (undo) {
+      var b = document.createElement("button"), wrap = document.createElement("span");
+      b.type = "button"; b.className = "linklike"; b.textContent = "되돌리기";
+      b.addEventListener("click", function () { b.disabled = true; undo(); });
+      wrap.className = "flash-undo"; wrap.appendChild(b); box.appendChild(wrap);
+    }
+    toast.textContent = "";
+    toast.appendChild(box);
+    function wait() { clearTimeout(toastTimer); toastTimer = setTimeout(function () { if (box.parentNode) toast.removeChild(box); }, 8000); }
+    box.addEventListener("mouseenter", function () { clearTimeout(toastTimer); });
+    box.addEventListener("mouseleave", wait);
+    wait();
+  }
+  function count(card) {  // 건수는 조건에 맞는 줄만 (서버가 그릴 때와 같다)
+    var all = card.querySelectorAll("a.ov-item"), hit = card.querySelectorAll("a.ov-item:not(.dim)").length, none = card.querySelector(".ov-none");
+    card.dataset.rows = all.length;
+    card.querySelector(".ov-count").firstChild.nodeValue = hit;
+    card.classList.toggle("is-miss", !hit && all.length > 0);
+    if (none) card.removeChild(none);
+    if (!all.length) {
+      none = document.createElement("p");
+      none.className = "ov-none muted"; none.textContent = "솔루션이 없어요";
+      card.appendChild(none);
+    }
+  }
+  function cardOf(key) { return document.getElementById("field-" + (key || "none")); }
+  function newCard(now) {  // 빈 분야에 처음 놓였다: 가장 짧은 세로줄 끝에 카드를 만든다
+    var card = cards[0].cloneNode(true), h = card.querySelector("h2"), live = cols.filter(function (c) { return !c.hidden; });
+    card.querySelectorAll("a.ov-item, .ov-none").forEach(function (x) { card.removeChild(x); });
+    card.id = "field-" + (now.field || "none");
+    card.open = true;
+    card.classList.remove("drop-on", "is-miss");
+    card.dataset.order = card.style.order = Math.max.apply(null, cards.map(function (c) { return +c.dataset.order; })) + 1;
+    if (now.open) card.dataset.drop = now.field; else delete card.dataset.drop;
+    h.textContent = h.title = now.label;
+    h.classList.toggle("muted", !now.field);
+    var tall = live.map(function (c) { return Array.prototype.reduce.call(c.children, function (sum, x) { return sum + 62 + 26 * x.dataset.rows; }, 0); });
+    live[tall.indexOf(Math.min.apply(null, tall))].appendChild(card);
+    cards.push(card);
+    return card;
+  }
+  function settle(now, flash) {  // 저장된 값에 화면을 맞춘다
+    var item = rowOf(now.id), pick = picker();
+    if (pick && pick.dataset.id === String(now.id)) {
+      pick.dataset.rev = now.rev;
+      if (!Array.prototype.some.call(pick.options, function (o) { return o.value === now.field; })) pick.add(new Option(now.label, now.field));
+      pick.value = now.field;
+    }
+    if (!item) return;
+    board.querySelectorAll('a.ov-item[data-id="' + now.id + '"]').forEach(function (x) { x.dataset.rev = now.rev; });  // 사업방식별로는 같은 솔루션이 여러 카드에 있다
+    if (board.dataset.group === "partner") item.querySelector(".ov-side").textContent = now.label;
+    if (board.dataset.group !== "field") return;
+    var from = item.closest(".ov-card"), to = cardOf(now.field) || newCard(now);
+    var after = now.order.slice(now.order.indexOf(now.id) + 1).map(rowOf).filter(function (x) { return x && x.closest(".ov-card") === to; })[0];
+    var had = document.activeElement === item;
+    to.insertBefore(item, after || null);
+    count(to);
+    if (from !== to) count(from);
+    if (had) item.focus({ preventScroll: true });
+    if (flash) { item.classList.add("just"); setTimeout(function () { item.classList.remove("just"); }, 1500); }
+  }
+  var saving = {};
+  function save(id, rev, field, undo) {
+    var body = new URLSearchParams({ field_id: field, _rev: rev }), item = rowOf(id), pick = picker(), was = document.activeElement;
+    if (saving[id]) return;
+    if (undo) { body.set("undo", "1"); body.set("seen", undo.seen); }
+    saving[id] = true;
+    if (item) item.classList.add("saving");
+    if (pick && pick.dataset.id === String(id)) pick.disabled = true; else pick = null;
+    fetch("/solutions/" + id + "/field", { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } }).then(function (r) {
+      if (r.redirected) throw new Error("login");
+      return r.json().then(function (d) { if (!d.text) throw new Error("field"); return { ok: r.ok, d: d }; });
+    }).then(function (x) {
+      var now = x.d.now;
+      if (now) settle(now, x.ok);
+      say(x.d.text, x.ok ? "ok" : "warn", x.ok && "back" in x.d ? function () { save(id, now.rev, x.d.back, { seen: now.field }); } : null);
+    }).catch(function () {
+      if (pick) pick.value = Array.prototype.filter.call(pick.options, function (o) { return o.defaultSelected; })[0].value;
+      say("옮기지 못했어요. 다시 시도해 주세요.", "error");
+    }).then(function () {
+      delete saving[id];
+      if (item) item.classList.remove("saving");
+      if (!pick) return;
+      Array.prototype.forEach.call(pick.options, function (o) { o.defaultSelected = o.selected; });
+      pick.disabled = false;
+      if (was === pick) pick.focus({ preventScroll: true });
+    });
+  }
+  // 닫힌 고르기 칸에서 화살표를 누르면 브라우저가 한 칸마다 change 를 보낸다: 키보드로 고를 때는 멈춘 뒤 한 번만 저장한다
+  var keyed = false;
+  panel.addEventListener("keydown", function (e) { if (e.target.matches("[data-ov-field]")) keyed = e.key !== "Tab"; });
+  panel.addEventListener("pointerdown", function () { keyed = false; });
+  panel.addEventListener("change", function (e) {
+    var pick = e.target;
+    if (!pick.matches("[data-ov-field]")) return;
+    clearTimeout(pick.wait);
+    pick.wait = setTimeout(function () { save(pick.dataset.id, pick.dataset.rev, pick.value); }, keyed ? 700 : 0);
+  });
+
+  // 끌기: 마우스로, 601px 이상에서만. 5px 넘게 움직여야 끌기이고 그 전에는 누르기(미리보기)다.
+  var wide = window.matchMedia("(min-width: 601px)"), drag = null, ate = false;
+  if (board.dataset.group === "field") board.classList.add("can-drag");
+  function dropAt(x, y) {
+    var hit = document.elementFromPoint(x, y), t = hit && hit.closest ? hit.closest("[data-drop]") : null;
+    return t && t !== drag.from ? t : null;
+  }
+  function aim() {
+    var t = dropAt(drag.x, drag.y);
+    if (t === drag.to) return;
+    if (drag.to) drag.to.classList.remove("drop-on");
+    if (t) t.classList.add("drop-on");
+    drag.to = t;
+  }
+  function roll() {  // 화면 위아래 끝 60px 안이면 천천히 따라 움직인다. 막대가 떠 있으면 막대 바로 위가 끝이다
+    if (!drag || !drag.ghost) return;
+    var top = drag.top + 60, end = (bar.hidden ? window.innerHeight : bar.getBoundingClientRect().top) - 60, by = 0;
+    if (drag.y < top) by = -Math.min(14, (top - drag.y) / 4);
+    else if (drag.y > end && drag.y < end + (bar.hidden ? 200 : 60)) by = Math.min(14, (drag.y - end) / 4);
+    if (by) { window.scrollBy(0, by); aim(); }
+    window.requestAnimationFrame(roll);
+  }
+  function lift() {
+    var g = document.createElement("div"), head = document.querySelector(".top"), slots = bar.querySelectorAll("[data-drop]"), free = 0;
+    g.className = "ov-ghost"; g.textContent = drag.item.querySelector(".ov-name").textContent;
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+    if (!panel.hidden) close(false);
+    drag.item.classList.add("dragging");
+    document.body.classList.add("ov-dragging");
+    slots.forEach(function (x) { x.hidden = !!cardOf(x.dataset.drop); if (!x.hidden) free++; });
+    bar.hidden = !free;
+    window.requestAnimationFrame(roll);
+  }
+  function end(drop) {
+    var d = drag;
+    drag = null;
+    if (!d || !d.ghost) return;
+    document.body.removeChild(d.ghost);
+    document.body.classList.remove("ov-dragging");
+    d.item.classList.remove("dragging");
+    if (d.to) d.to.classList.remove("drop-on");
+    bar.hidden = true;
+    ate = true;  // 끌고 난 뒤 따라오는 click 은 미리보기를 열지 않는다
+    setTimeout(function () { ate = false; }, 60);
+    if (drop && d.to) save(d.item.dataset.id, d.item.dataset.rev, d.to.dataset.drop);
+  }
+  if (board.dataset.group === "field" && bar) {
+    board.addEventListener("dragstart", function (e) { if (wide.matches && e.target.closest && e.target.closest("a.ov-item")) e.preventDefault(); });  // 링크를 끄는 브라우저 기본 동작 대신
+    board.addEventListener("pointerdown", function (e) {
+      var item = e.target.closest("a.ov-item");
+      if (!item || e.pointerType !== "mouse" || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !wide.matches || saving[item.dataset.id]) return;
+      drag = { item: item, from: item.closest(".ov-card"), sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, to: null, ghost: null };
+    });
+    document.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      if (!(e.buttons & 1)) { end(false); return; }  // 창 밖에서 단추를 놓았다
+      drag.x = e.clientX; drag.y = e.clientY;
+      if (!drag.ghost) {
+        if (Math.abs(drag.x - drag.sx) <= 5 && Math.abs(drag.y - drag.sy) <= 5) return;
+        lift();
+      }
+      drag.ghost.style.transform = "translate(" + (drag.x + 12) + "px, " + (drag.y + 10) + "px)";
+      aim();
+    });
+    document.addEventListener("pointerup", function (e) { if (drag) { if (drag.ghost) { drag.x = e.clientX; drag.y = e.clientY; aim(); } end(true); } });
+    document.addEventListener("pointercancel", function () { end(false); });
+    window.addEventListener("blur", function () { end(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && drag && drag.ghost) { e.preventDefault(); e.stopPropagation(); end(false); } }, true);
+    board.addEventListener("click", function (e) { if (ate) { ate = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  }
+
   function mark(item) {
     if (current) { current.classList.remove("on"); current.removeAttribute("aria-current"); }
     current = item;

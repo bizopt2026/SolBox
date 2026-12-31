@@ -3,10 +3,10 @@ import re
 from datetime import date
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, func, select
 
-from app import ontology, solution_board
-from app.models import Activity, Customer, Opportunity, Partner, Solution, SolutionBusinessType, SolutionField, Team, User
+from app import alignment, guards, ontology, solution_board
+from app.models import AIJob, Activity, Customer, Opportunity, Partner, Solution, SolutionBusinessType, SolutionField, Team, User
 from conftest import make_user
 
 
@@ -15,7 +15,12 @@ def _me(db):
 
 
 def _field(db, name="환경"):
-    return db.scalars(select(SolutionField).where(SolutionField.name == name)).one().id
+    found = db.scalars(select(SolutionField).where(SolutionField.name == name)).first()
+    if found is None:
+        found = SolutionField(name=name, sort_order=99, active=True)
+        db.add(found)
+        db.commit()
+    return found.id
 
 
 def _add(db, name, partner=None, **kw):
@@ -291,3 +296,125 @@ def test_queries_do_not_grow_with_solutions(app, user_client, db, url):
     db.commit()
     assert _count_queries(app, user_client, url) <= few + 1
     assert len(_items(user_client.get(url).text)) == 243, "쪽을 나누지 않고 모두 보인다"
+
+
+# ---- 끌어서 분야 옮기기 (사용자 요청 2026-12-31) ----
+
+def _move(client, s, field_id, rev=None, **more):
+    return client.post(f"/solutions/{s.id}/field", data={"field_id": field_id or "", "_rev": guards.rev_of(s) if rev is None else rev, **more}, follow_redirects=False)
+
+
+def test_move_saves_only_the_field_and_tells_where_the_row_goes(user_client, db, app):
+    a, b = _field(db, "환경"), _field(db, "안전")
+    s = _add(db, "센서", "(주)나루", field_id=a, stage="boxed", tags="가,나")
+    first, last = _add(db, "카메라", "가람", field_id=b), _add(db, "점검", None, field_id=b)
+    out = _move(user_client, s, b).json()
+    assert out["text"] == "‘센서’ · ‘안전’ 분야로 옮겼어요." and out["back"] == str(a)
+    assert out["now"]["order"] == [first.id, s.id, last.id] and out["now"]["label"] == "안전" and out["now"]["open"]
+    db.refresh(s)
+    assert (s.field_id, s.stage, s.tags, s.partner.name) == (b, "boxed", "가,나", "(주)나루") and out["now"]["rev"] == guards.rev_of(s)
+    assert s.updated_by_id is not None
+    card = next((app.state.settings.knowledge_dir / "solutions").glob(f"{s.id}*/card.md")).read_text(encoding="utf-8")
+    assert "안전" in card and "환경" not in card, "지식 사본도 새 분야로"
+    undone = _move(user_client, s, a, undo="1", seen=str(b)).json()
+    assert undone["text"] == "‘센서’의 분야를 되돌렸어요." and "back" not in undone and undone["now"]["order"] == [s.id]
+
+
+def test_move_to_no_field_and_back(user_client, db):
+    a = _field(db)
+    s = _add(db, "센서", field_id=a)
+    out = _move(user_client, s, None).json()
+    assert out["text"] == "‘센서’의 분야를 비웠어요." and out["now"]["field"] == "" and out["now"]["label"] == "분야 미지정"
+    db.refresh(s)
+    assert s.field_id is None
+    again = _move(user_client, s, a).json()
+    assert again["back"] == "" and again["now"]["field"] == str(a), "분야 없음에서 왔으면 되돌릴 곳도 분야 없음"
+    db.refresh(s)
+    assert _move(user_client, s, a).json()["text"] == "이미 그 분야에 있어요."
+
+
+def test_move_never_overwrites_someone_else(user_client, admin_client, db):
+    a, b, c = _field(db, "환경"), _field(db, "안전"), _field(db, "통신")
+    s = _add(db, "센서", field_id=a)
+    old = guards.rev_of(s)
+    moved = _move(user_client, s, b).json()
+    r = _move(admin_client, s, c, rev=old)
+    assert r.status_code == 409 and "옮기지 않았어요" in r.json()["text"] and r.json()["now"]["field"] == str(b), "화면은 저장된 값에 맞춘다"
+    db.refresh(s)
+    _move(admin_client, s, c)
+    late = _move(user_client, s, a, rev=moved["now"]["rev"], undo="1", seen=str(b))
+    assert late.status_code == 409 and late.json()["text"] == "다른 사람이 분야를 바꿔서 되돌리지 않았어요."
+    db.refresh(s)
+    assert s.field_id == c
+    before = guards.rev_of(s)
+    s.name = "센서 2"
+    db.commit()
+    other = _move(user_client, s, a, rev=before, undo="1", seen=str(c))
+    assert other.status_code == 409 and "다른 곳에서 이 솔루션이 바뀌어" in other.json()["text"]
+    forced = _move(user_client, s, a, rev=before, _force="1")
+    assert forced.status_code == 409, "강제 저장은 없다"
+    assert _move(user_client, s, a, rev="").status_code == 400, "고침 표시가 없으면 받지 않는다"
+    db.refresh(s)
+    assert s.field_id == c
+
+
+def test_move_checks_the_field_like_the_edit_form(user_client, db):
+    a, off = _field(db, "환경"), _field(db, "옛 분야")
+    s, kept = _add(db, "센서", field_id=a), _add(db, "카메라", field_id=off)
+    db.get(SolutionField, off).active = False
+    db.commit()
+    for bad in (off, 999999, "9" * 30, "²", "-1", "1 or 1", "<b>"):
+        r = _move(user_client, s, bad)
+        assert r.status_code == 400 and "<b>" not in r.text and r.json()["now"]["field"] == str(a), bad
+    page = user_client.get("/solutions").text
+    assert f'data-drop="{a}"' in page and f'data-drop="{off}"' not in page, "사용을 끈 분야의 카드·막대에는 놓지 못한다"
+    out = _move(user_client, kept, a).json()
+    assert "back" not in out and "되돌릴 수 없어요" in out["text"]
+
+
+def test_move_needs_a_login_a_real_number_and_a_solution(client, user_client, db):
+    a, b = _field(db, "환경"), _field(db, "안전")
+    s = _add(db, "센서", field_id=a)
+    for number in ("999999", "9" * 30, "²"):
+        assert user_client.post(f"/solutions/{number}/field", data={"field_id": b, "_rev": "x"}).status_code in (404, 422), number
+    s.candidate_since = s.created_at
+    db.commit()
+    assert _move(user_client, s, b).status_code in (400, 404), "리서치 자료는 여기서 바꾸지 않는다"
+    s.candidate_since = None
+    db.commit()
+    user_client.post("/logout")
+    assert _move(client, s, b).status_code in (303, 401)
+    db.refresh(s)
+    assert s.field_id == a
+
+
+def test_moves_do_not_ask_for_ai_checks(app, user_client, db, monkeypatch):
+    calls = []
+    monkeypatch.setattr(alignment, "request", lambda *a, **k: calls.append(a))
+    a, b = _field(db, "환경"), _field(db, "안전")
+    rows = [_add(db, f"솔루션 {n}", field_id=a) for n in range(5)]
+    for s in rows:
+        assert _move(user_client, s, b).status_code == 200
+    assert calls == [] and db.scalar(select(func.count()).select_from(AIJob)) == 0
+
+
+def test_only_the_field_board_has_places_to_drop(user_client, db):
+    a, empty = _field(db, "환경"), _field(db, "<i>빈 분야</i>")
+    s = _add(db, "센서", field_id=a)
+    page = user_client.get("/solutions?group=none").text
+    bar = page[page.index("data-ov-bar"):page.index("data-ov-toast")]
+    assert f'data-drop="{empty}" title="&lt;i&gt;빈 분야' in bar and re.search(rf'data-drop="{a}" hidden', bar) and re.search(r'data-drop="">분야 미지정', bar)
+    assert f'data-id="{s.id}" data-rev="{guards.rev_of(s)}"' in page
+    for group in ("stage", "business_type", "partner"):
+        other = user_client.get(f"/solutions?group={group}").text
+        assert "data-drop" not in other and "data-ov-bar" not in other and f'data-group="{group}"' in other
+
+
+def test_preview_picks_the_field(user_client, db):
+    a, empty, off = _field(db, "환경"), _field(db, "빈 분야"), _field(db, "옛 분야")
+    db.get(SolutionField, off).active = False
+    s = _add(db, "센서", field_id=a)
+    page = _preview(user_client, s).text
+    pick = page[page.index("<select"):page.index("</select>")]
+    assert f'data-rev="{guards.rev_of(s)}"' in pick and f'<option value="{a}" selected>환경' in pick and f'value="{empty}">빈 분야' in pick
+    assert "옛 분야" not in pick and '<option value="">(분야 미지정)' in pick and '<label for="ov-field">' in page

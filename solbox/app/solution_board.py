@@ -11,7 +11,7 @@ import re
 import unicodedata
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import solution_fields as sfields
 from app.models import Partner, Solution
@@ -52,6 +52,12 @@ def groups(db: Session, kind: str, solutions: list[Solution]) -> list[sfields.Gr
         out = sorted((g._replace(label=partner_label(g.items[0].partner) or g.label) for g in out),
                      key=lambda g: (g.muted, order_key(g.label), g.items[0].partner_id or 0))
     return out
+
+
+def card_order(db: Session, field_id: int | None) -> list[int]:
+    """분야 카드 하나의 솔루션 번호를 이 화면의 순서대로 (끌어서 옮긴 줄이 들어갈 자리를 화면이 찾는다)."""
+    rows = db.scalars(select(Solution).where(Solution.field_id == field_id if field_id else Solution.field_id.is_(None)).options(selectinload(Solution.partner)))
+    return [s.id for s in sorted(rows, key=_by_partner)]
 
 
 def spread(cards: list[sfields.Group], columns: int = COLUMNS) -> list[list[tuple[int, sfields.Group]]]:

@@ -5,7 +5,7 @@ from collections import Counter
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
@@ -119,7 +119,8 @@ def list_solutions(
         base = group or ontology.SOLUTION_BOARD_GROUP
         narrowed = bool(q.strip() or stage or flt or origin_now or type_now)
         cards = solution_board.groups(db, base, search_by_name(db, Solution, loaders=loaders) if narrowed else solutions)
-        response = render(request, "solutions/board.html", pg=paginate(solutions, 1, max(len(solutions), 1)), hits={s.id for s in solutions},
+        fields = sfields.active_fields(db) if base == "field" else []
+        response = render(request, "solutions/board.html", drops={"": ontology.SOLUTION_FIELD_NONE, **{str(f.id): f.name for f in fields}}, shown_keys={g.key for g in cards}, pg=paginate(solutions, 1, max(len(solutions), 1)), hits={s.id for s in solutions},
                           columns=solution_board.spread(cards), partner_label=solution_board.partner_label, group=base, group_choices=_board_choices(request, base), **ctx)
     elif group:  # 묶어 보기: 걸러진 목록 전부를 묶는다 (쪽 나누기 없음 — 한 묶음이 쪽에 걸려 잘리지 않게)
         groups = sfields.build_groups(db, group, solutions)
@@ -223,7 +224,7 @@ def preview(solution_id: int, request: Request, user: User = Depends(require_use
     solution = get_or_404(db, Solution, solution_id)
     can = can_delete(user, solution)
     return render(request, "solutions/_preview.html", s=solution, i=row_info(db, "solution", [solution])[solution.id],
-                  can_delete=can, ask=impact.texts_many(db, "solution", [solution.id])[solution.id] if can else "")
+                  field_options=sfields.select_options(db, solution), can_delete=can, ask=impact.texts_many(db, "solution", [solution.id])[solution.id] if can else "")
 
 
 DRAFT_KIND = "solution_draft"
@@ -307,6 +308,62 @@ def change_stage(
         mirror.sync(solution)
     back = f"/solutions/{solution.id}" + (f"?prev={prev}~{stamp}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
     return notices.redirect(back, f"stage{'_undone' if undo else ''}.{stage}")
+
+
+FIELD_NO_REV = "화면이 오래됐어요. 새로 고친 뒤 다시 시도해 주세요."
+FIELD_CANDIDATE = "리서치 자료의 분야는 리서치 메뉴에서 바꿔 주세요."
+FIELD_CHANGED = "다른 곳에서 이 솔루션이 바뀌어 옮기지 않았어요. 지금 분야에 맞춰 두었어요."
+FIELD_UNDO_TAKEN = "다른 사람이 분야를 바꿔서 되돌리지 않았어요."
+FIELD_UNDO_CHANGED = "다른 곳에서 이 솔루션이 바뀌어 되돌리지 않았어요."
+
+
+def _field_reply(db: Session, solution: Solution, text: str, status: int = 200, **more) -> JSONResponse:
+    """한눈판에 돌려주는 답: 알림 글과 지금 저장된 분야·고침 표시·카드 안 순서 (충돌이어도 화면이 저장된 값에 맞춘다)."""
+    found = solution.field
+    return JSONResponse({"text": text, **more, "now": {
+        "id": solution.id, "rev": guards.rev_of(solution), "field": str(found.id) if found else "",
+        "label": (found.name if found.active else f"{found.name} {ontology.SOLUTION_FIELD_INACTIVE}") if found else ontology.SOLUTION_FIELD_NONE,
+        "open": found is None or found.active, "order": solution_board.card_order(db, solution.field_id)}}, status_code=status)
+
+
+@router.post("/{solution_id}/field")
+def change_field(
+    solution_id: int, field_id: str = Form(""), undo: str = Form(""), seen: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
+):
+    """한눈판에서 분야만 바꾼다 (끌어 놓기·미리보기의 고르기·되돌리기, 2026-12-31). 수정 폼과 같은 사람·분야 검사·고침 표시를 쓰고, 답은 JSON 이다.
+    고침 표시가 없는 요청은 받지 않고 `_force` 도 쓰지 않는다. 방향 정렬 점검은 부르지 않는다: 단계 바꾸기처럼 분류만 바뀌고, 여러 건을 이어 옮기면 AI 작업이 그만큼 쌓인다.
+    `seen` 은 되돌리기를 누른 화면이 알던 분야다: 그 뒤 분야가 또 바뀌었는지, 다른 칸만 바뀌었는지 글을 가른다."""
+    solution = get_or_404(db, Solution, solution_id)
+    if candidates.is_candidate(solution):
+        return JSONResponse({"text": FIELD_CANDIDATE}, status_code=400)
+    if not rev.value.strip():
+        return _field_reply(db, solution, FIELD_NO_REV, 400)
+    if guards.check_rev(solution, Rev(rev.value, False)):
+        text = (FIELD_UNDO_CHANGED if seen.strip() == str(solution.field_id or "") else FIELD_UNDO_TAKEN) if undo else FIELD_CHANGED
+        return _field_reply(db, solution, text, 409)
+    new_field, error = sfields.resolve_form(db, field_id, solution)
+    if error:
+        return _field_reply(db, solution, str(error), 400)
+    before = solution.field
+    if new_field == solution.field_id:
+        return _field_reply(db, solution, "이미 그 분야에 있어요.")
+    solution.field_id = new_field
+    db.expire(solution, ["field"])
+    try:
+        db.commit()
+    except HTTPException as e:  # 검사와 저장 사이에 다른 곳이 바꿨거나(409) 쓰기가 밀렸다(503): 저장되지 않았다
+        db.rollback()
+        return _field_reply(db, solution, FIELD_CHANGED if e.status_code == 409 else str(e.detail), e.status_code)
+    db.refresh(solution)
+    mirror.sync(solution)  # 분야 이름은 이 솔루션의 사본에만 적힌다
+    if undo:
+        return _field_reply(db, solution, f"‘{solution.name}’의 분야를 되돌렸어요.")
+    text = f"‘{solution.name}’ · ‘{solution.field.name}’ 분야로 옮겼어요." if solution.field else f"‘{solution.name}’의 분야를 비웠어요."
+    if before is not None and not before.active:
+        return _field_reply(db, solution, f"{text} 원래 분야({before.name})는 사용이 꺼져 있어 되돌릴 수 없어요.")
+    return _field_reply(db, solution, text, back=str(before.id) if before else "")
 
 
 @router.post("/{solution_id}")
