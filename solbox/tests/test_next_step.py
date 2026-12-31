@@ -199,7 +199,8 @@ def test_hidden_project_and_proposal_are_not_mentioned(db, world):
     o2 = _opp(db, world)
     _prop(db, world, by="sechan", title="비밀제안", opportunity_id=o2.id)
     assert _o(db, world, o2).code == "no_proposal"  # 볼 수 없는 제안은 없는 것과 같다
-    assert _o(db, world, o2, who="sechan").code == "proposal_open"
+    world["boss"] = make_user(db, "boss2", role="admin")
+    assert _o(db, world, o2, who="boss").code == "proposal_open"  # 둘 다 볼 수 있는 사람에게는 그 제안이 보인다
 
 
 # ---- 솔루션, 계약, 프로젝트 ----
@@ -344,4 +345,48 @@ def test_rule_covers_every_stage(db, world):
     db.commit()
     for status in ontology.CONTRACT_STATUSES:
         c.status = status
-        assert ns.for_contracts(db, None, [c], TODAY)[c.id].text
+        assert ns.for_contracts(db, world["hana"], [c], TODAY)[c.id].text
+
+
+# ---- 보기 범위: 거르지 않는 세션에서도 ----
+
+def test_flow_names_stay_within_what_the_viewer_can_see(db, world):
+    """제목이 빈 제안의 이름도, 물어본 기록 자체도 보는 사람의 범위 안이다 (시험 세션은 거르지 않는다)."""
+    theirs = Project(name="나팀 비공개 사업", customer_id=world["customer"].id, created_by_id=world["sechan"].id)
+    db.add(theirs)
+    db.commit()
+    o = _opp(db, world)
+    p = _prop(db, world, title="", opportunity_id=o.id, project_id=theirs.id)
+    p.solutions = [world["solution"]]
+    db.commit()
+    for obj in (o, world["solution"]):
+        shown = {x.key: x for x in ns.flow(db, world["hana"], obj)}
+        assert [i.name for i in shown["proposal"].items] == ["가나시 제안"]
+        assert "비공개" not in repr(shown)
+    assert ns.proposal_titles(db, world["hana"], [p]) == {p.id: "가나시 제안"}
+    admin = make_user(db, "boss", role="admin")
+    assert "비공개" in ns.proposal_titles(db, admin, [p])[p.id]
+
+
+def test_records_out_of_range_are_left_out(db, settings, world):
+    c, u = world["customer"], world["sechan"]
+    o = _opp(db, world)
+    p = _prop(db, world, opportunity_id=o.id)
+    j = Project(name="가나시 사업", customer_id=c.id, created_by_id=world["hana"].id)
+    k = Contract(name="기본 계약", customer_id=c.id, created_by_id=world["hana"].id)
+    db.add_all([j, k])
+    db.commit()
+    assert ns.for_proposals(db, u, [p], settings.decks_dir) == {} == ns.for_opportunities(db, u, [o], TODAY)
+    assert ns.for_projects(db, u, [j]) == {} == ns.for_contracts(db, u, [k], TODAY)
+    assert all(ns.flow(db, u, x) == [] for x in (o, p, j, k)) and ns.proposal_titles(db, u, [p]) == {}
+    o.stage = "won"
+    assert ns.won_state(db, u, o) == []
+    assert ns.for_projects(db, world["duri"], [j])[j.id].code == "log"
+
+
+def test_viewer_is_required(db, settings, world):
+    o = _opp(db, world)
+    for call in (lambda: ns.for_opportunities(db, None, [o], TODAY), lambda: ns.for_solutions(db, None, [world["solution"]]), lambda: ns.for_contracts(db, None, [], TODAY),
+                 lambda: ns.for_projects(db, None, []), lambda: ns.for_proposals(db, None, [], settings.decks_dir), lambda: ns.flow(db, None, o), lambda: ns.won_state(db, None, o)):
+        with pytest.raises(ValueError):
+            call()

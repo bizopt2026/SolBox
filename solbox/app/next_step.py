@@ -6,8 +6,9 @@
 - **수주 마무리**: `win_tasks` (품의 결재일 → 계약서 → 프로젝트). 띠와 상세의 마무리 카드가 같은 목록을 쓴다.
 - **사업 흐름**: `flow` (솔루션 · 제안 · 영업기회 · 수주 · 계약 · 프로젝트). 저장된 연결만 따라간다. 활동 기록을 거쳐 이어진 것은 넣지 않는다.
 
-팀 보기 범위 (`app/visibility.py`): 부르는 쪽이 무엇을 읽어 왔든 여기서 `visibility.visible_rows` 로 한 번 더 거른다. 그래서 거르지 않는 세션(POST 가 다시 그린 화면)에서도
-볼 수 없는 기록의 이름·건수·주소가 나오지 않는다. 볼 수 없는 기록에 이어진 자리(제안의 영업기회, 영업기회의 프로젝트)는 버튼도 문장도 그 사실을 말하지 않는다 (`HIDDEN`).
+팀 보기 범위 (`app/visibility.py`): `user` 는 로그인한 사용자다. None 이면 오류를 낸다 (None 은 "모두 봄" 이라 빠뜨리면 거르지 않게 된다). 부르는 쪽이 무엇을 읽어 왔든 여기서 `visibility.visible_rows` 로 한 번 더 거른다. 그래서 거르지 않는 세션(POST 가 다시 그린 화면)에서도
+볼 수 없는 기록의 이름·건수·주소가 나오지 않는다. 물어본 기록 자체도 볼 수 없으면 결과 사전에 없다: 부르는 쪽은 `[번호]` 대신 `.get(번호)` 로 받고 없으면 그리지 않는다
+(`flow` 는 빈 목록). 볼 수 없는 기록에 이어진 자리(제안의 영업기회, 영업기회의 프로젝트)는 버튼도 문장도 그 사실을 말하지 않는다 (`HIDDEN`).
 이 앱에는 "보기만 하는" 권한이 없다: 볼 수 있으면 고칠 수 있다. 그런 권한이 생기면 `NextStep.without_buttons` 로 버튼을 뺀다.
 
 여기 함수는 읽기만 한다. 화면 글은 해요체다."""
@@ -25,7 +26,7 @@ from app import contracts as contracts_lib, ontology, visibility
 from app.models import (
     AIJob, Contract, Opportunity, Project, Proposal, Solution, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
-from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, unresolved_check_count
+from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, unresolved_check_count
 
 
 @dataclass(frozen=True)
@@ -100,13 +101,15 @@ def _chunks(ids: Iterable[int]):
         yield ordered[i:i + _CHUNK]
 
 
-def _seen(db: Session, user: User | None, rows) -> list:
+def _seen(db: Session, user: User, rows) -> list:
     """볼 수 있는 기록만, 번호순으로 한 번씩."""
+    if user is None:
+        raise ValueError("다음 할 일은 로그인한 사용자를 알아야 구할 수 있어요 (보기 범위)")
     rows = sorted({r.id: r for r in rows}.values(), key=lambda r: r.id)
     return visibility.visible_rows(db, user, rows)
 
 
-def _by_ids(db: Session, user: User | None, model, ids, *options) -> dict[int, object]:
+def _by_ids(db: Session, user: User, model, ids, *options) -> dict[int, object]:
     rows = [r for chunk in _chunks(ids) for r in db.scalars(select(model).where(model.id.in_(chunk)).options(*options))]
     return {r.id: r for r in _seen(db, user, rows)}
 
@@ -115,6 +118,14 @@ _LIGHT = (defer(Proposal.outline), defer(Proposal.directions), selectinload(Prop
 
 
 # ---- 제안 ----
+
+def proposal_titles(db: Session, user: User, proposals: Iterable[Proposal]) -> dict[int, str]:
+    """제안의 이름. 제목이 빈 제안은 프로젝트 이름으로 짓는데(`plain_title`), 그 프로젝트를 볼 수 없는 사람에게는 대상 이름만 쓴다.
+    대상 고객은 모두가 보는 기록이고 그룹 이름은 제안 자신의 칸이라 거를 것이 없다."""
+    proposals = _seen(db, user, proposals)
+    seen = _by_ids(db, user, Project, [p.project_id for p in proposals if not p.title])
+    return {p.id: display_title(p) if p.title or p.project_id is None or p.project_id in seen else f"{target_name(p)} 제안" for p in proposals}
+
 
 def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path, ai_off: bool) -> NextStep:
     url = f"/proposals/{p.id}"
@@ -157,9 +168,9 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
     return step("done", "제안서가 완성됐어요. 고객 반응은 영업기회에 적어요.", "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"))
 
 
-def for_proposals(db: Session, user: User | None, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:
+def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:
     """`ai_off`: AI 작업 처리기가 꺼진 서버인가 (화면의 `ai_off` 값)."""
-    proposals = list(proposals)
+    proposals = _seen(db, user, proposals)
     seen = _by_ids(db, user, Opportunity, [p.opportunity_id for p in proposals])
     jobs = {i: status for chunk in _chunks(p.active_job_id for p in proposals) for i, status in db.execute(select(AIJob.id, AIJob.status).where(AIJob.id.in_(chunk)))}
     return {p.id: _proposal(p, None if p.opportunity_id is None else seen.get(p.opportunity_id, HIDDEN), jobs.get(p.active_job_id), decks_dir, ai_off) for p in proposals}
@@ -216,7 +227,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], contracts: list[Cont
     return step("proposal_done", "제안서를 전했으면 협상으로 넘겨요.", "협상으로 바꾸기", stage("협상으로 바꾸기", "negotiating"), Action("제안서 보기", f"/proposals/{proposals[-1].id}"))
 
 
-def _proposals_of(db: Session, user: User | None, opportunity_ids) -> dict[int, list[Proposal]]:
+def _proposals_of(db: Session, user: User, opportunity_ids) -> dict[int, list[Proposal]]:
     rows = [p for chunk in _chunks(opportunity_ids) for p in db.scalars(select(Proposal).where(Proposal.opportunity_id.in_(chunk)).options(*_LIGHT))]
     out: dict[int, list[Proposal]] = {}
     for p in _seen(db, user, rows):
@@ -224,7 +235,7 @@ def _proposals_of(db: Session, user: User | None, opportunity_ids) -> dict[int, 
     return out
 
 
-def _contracts_of(db: Session, user: User | None, opportunity_ids) -> dict[int, list[Contract]]:
+def _contracts_of(db: Session, user: User, opportunity_ids) -> dict[int, list[Contract]]:
     cols = opportunity_contracts.c
     pairs = [tuple(r) for chunk in _chunks(opportunity_ids) for r in db.execute(select(cols.opportunity_id, cols.contract_id).where(cols.opportunity_id.in_(chunk)))]
     seen = _by_ids(db, user, Contract, [c for _, c in pairs])
@@ -235,8 +246,10 @@ def _contracts_of(db: Session, user: User | None, opportunity_ids) -> dict[int, 
     return out
 
 
-def won_state(db: Session, user: User | None, opp: Opportunity) -> list[WinTask]:
-    """영업기회 상세의 수주 마무리 카드 (띠와 같은 목록)."""
+def won_state(db: Session, user: User, opp: Opportunity) -> list[WinTask]:
+    """영업기회 상세의 수주 마무리 카드 (띠와 같은 목록). 볼 수 없는 영업기회면 빈 목록."""
+    if not _seen(db, user, [opp]):
+        return []
     return win_tasks(opp, _contracts_of(db, user, [opp.id]).get(opp.id, []), _project_of(opp, _by_ids(db, user, Project, [opp.project_id])))
 
 
@@ -244,8 +257,8 @@ def _project_of(o: Opportunity, seen: dict):
     return None if o.project_id is None else seen.get(o.project_id, HIDDEN)
 
 
-def for_opportunities(db: Session, user: User | None, opportunities: Iterable[Opportunity], today: date) -> dict[int, NextStep]:
-    opportunities = list(opportunities)
+def for_opportunities(db: Session, user: User, opportunities: Iterable[Opportunity], today: date) -> dict[int, NextStep]:
+    opportunities = _seen(db, user, opportunities)
     won = [o for o in opportunities if o.stage == ontology.OPPORTUNITY_STAGE_WON]
     proposals = _proposals_of(db, user, [o.id for o in opportunities if o.stage in ontology.OPPORTUNITY_OPEN_STAGES])
     contracts = _contracts_of(db, user, [o.id for o in won])
@@ -268,15 +281,14 @@ def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
     return NextStep("propose", "이 솔루션이 필요한 고객을 골라 제안을 만들어요.", "제안 만들기", url, replace(new, label="제안 만들기"))
 
 
-def for_solutions(db: Session, user: User | None, solutions: Iterable[Solution]) -> dict[int, NextStep]:
-    solutions = list(solutions)
+def for_solutions(db: Session, user: User, solutions: Iterable[Solution]) -> dict[int, NextStep]:
+    solutions = _seen(db, user, solutions)
     mine: dict[int, list[Proposal]] = {}
-    if user is not None:
-        for chunk in _chunks(s.id for s in solutions):
-            stmt = (select(proposal_solutions.c.solution_id, Proposal).join(Proposal, Proposal.id == proposal_solutions.c.proposal_id)
-                    .where(proposal_solutions.c.solution_id.in_(chunk), Proposal.created_by_id == user.id).options(*_LIGHT).order_by(Proposal.id))
-            for sid, p in db.execute(stmt):  # 내가 만든 제안은 늘 내가 볼 수 있다 (`visibility.visible`)
-                mine.setdefault(sid, []).append(p)
+    for chunk in _chunks(s.id for s in solutions):
+        stmt = (select(proposal_solutions.c.solution_id, Proposal).join(Proposal, Proposal.id == proposal_solutions.c.proposal_id)
+                .where(proposal_solutions.c.solution_id.in_(chunk), Proposal.created_by_id == user.id).options(*_LIGHT).order_by(Proposal.id))
+        for sid, p in db.execute(stmt):  # 내가 만든 제안은 늘 내가 볼 수 있다 (`visibility.visible`)
+            mine.setdefault(sid, []).append(p)
     return {s.id: _solution(s, mine.get(s.id, [])) for s in solutions}
 
 
@@ -311,13 +323,13 @@ def _contract(c: Contract, today: date) -> NextStep:
     return NextStep("watch_past", "지켜볼 날짜가 모두 지났어요. 연장하거나 끝낼지 확인해요.", "연장 확인", url, tone="warn")
 
 
-def for_contracts(db: Session, user: User | None, rows: Iterable[Contract], today: date) -> dict[int, NextStep]:
-    return {c.id: _contract(c, today) for c in rows}
+def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date) -> dict[int, NextStep]:
+    return {c.id: _contract(c, today) for c in _seen(db, user, rows)}
 
 
-def for_projects(db: Session, user: User | None, rows: Iterable[Project]) -> dict[int, NextStep]:
+def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:
     return {p.id: NextStep("log", "진행한 일을 기록해요.", "활동 기록 쓰기", f"/projects/{p.id}", Action("활동 기록 쓰기", f"/activities/new?project_id={p.id}"),
-                           Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}")) for p in rows}
+                           Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}")) for p in _seen(db, user, rows)}
 
 
 # ---- 사업 흐름 ----
@@ -326,8 +338,10 @@ def _linked_ids(db: Session, table, src: str, dst: str, ids) -> set[int]:
     return {i for chunk in _chunks(ids) for i in db.scalars(select(table.c[dst]).where(table.c[src].in_(chunk)))}
 
 
-def flow(db: Session, user: User | None, obj) -> list[FlowStep]:
+def flow(db: Session, user: User, obj) -> list[FlowStep]:
     """`obj`(솔루션·제안·영업기회·계약·프로젝트)에서 저장된 연결로 닿는 기록을 단계마다 모은다. 볼 수 있는 기록만 거쳐 간다."""
+    if not _seen(db, user, [obj]):
+        return []
     here = FLOW_HERE[type(obj)]
     found: dict[str, dict[int, object]] = {key: {} for key in ("solution", "proposal", "opportunity", "contract", "project")}
     found[here][obj.id] = obj
@@ -364,10 +378,10 @@ def flow(db: Session, user: User | None, obj) -> list[FlowStep]:
     if here != "solution":  # 제안 화면은 그 제안의 솔루션만
         find("solution", _linked_ids(db, proposal_solutions, "proposal_id", "solution_id", found["proposal"])
              | (_linked_ids(db, opportunity_solutions, "opportunity_id", "solution_id", opps) if here != "proposal" else set()))
-    return _flow_steps(found, here)
+    return _flow_steps(found, here, proposal_titles(db, user, found["proposal"].values()))
 
 
-def _flow_steps(found: dict, here: str) -> list[FlowStep]:
+def _flow_steps(found: dict, here: str, titles: dict[int, str]) -> list[FlowStep]:
     from app import ui
 
     today = date.today()
@@ -381,7 +395,6 @@ def _flow_steps(found: dict, here: str) -> list[FlowStep]:
                 note = f"{ui.short_date(rows[0].won_approved_on, today)} 확정" if rows[0].won_approved_on else "결재일 적기 전"
             items = tuple(FlowItem(o.name, f"/opportunities/{o.id}#win") for o in rows)
         else:
-            name = display_title if key == "proposal" else (lambda r: r.name)
-            items = tuple(FlowItem(name(r), ontology.detail_url(key, r.id)) for r in sorted(found[key].values(), key=lambda r: r.id))
+            items = tuple(FlowItem(titles[r.id] if key == "proposal" else r.name, ontology.detail_url(key, r.id)) for r in sorted(found[key].values(), key=lambda r: r.id))
         steps.append(FlowStep(key, label, key == here, abs(n - at) <= 1 or (at == 0 and n == 2) or (at == len(FLOW) - 1 and n == at - 2), items, note))
     return steps
