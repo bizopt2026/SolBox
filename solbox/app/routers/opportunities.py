@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id, real_ids
-from app import contracts, lineage
+from app import contracts
 from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
 from app import alignment, contact_history, history
@@ -28,6 +28,7 @@ from app.routers._common import (
     get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows,
 )
 from app.ai.gate import require_ai_on
+from app import lineage
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/opportunities")
