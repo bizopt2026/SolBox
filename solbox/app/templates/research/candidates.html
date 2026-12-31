@@ -13,7 +13,7 @@
 <div class="empty"><p class="muted">아직 담은 자료가 없어요.<br>조사 내용을 읽다가 ‘{{ ont.CANDIDATE_ACTION }}’를 누르면 여기에 모이고,<br class="r-wide"> 제안·사업 방향·영업기회에서 꺼내 쓸 수 있어요.</p><a class="button" href="/research">조사 내용 보기</a></div>
 {% else %}
 {{ tools(request, tabs, "쓰인 정도", q, "이름, 내용, 쓰인 곳으로 찾기", pick=board_pick(group_choices)) }}
-{% if only %}<p class="filter-chips"><a class="chip chip-x" href="/research/candidates"><span>{{ kdate(only.started_at) }} 조사에서 나온 것만</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">걸러 보기 풀기</span></a></p>{% endif %}
+{% if only %}<p class="filter-chips"><a class="chip chip-x" href="/research/candidates"><span>{{ kdate(only.started_at) }} 조사에서 나온 것만</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">조건 지우기</span></a></p>{% endif %}
 {% if shown %}
 <div class="ov-board r-board" data-ov-board data-row="32">
 {% for cards in columns %}<div class="ov-col">

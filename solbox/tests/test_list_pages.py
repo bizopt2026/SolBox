@@ -66,7 +66,7 @@ def test_counts_follow_search_text(user_client, world):
 def test_filter_chip_is_removable(user_client, world):
     html = user_client.get(f"/activities?customer_id={world.c_hanbit.id}").text
     chip = re.search(r'<a class="chip chip-x filter-note" href="([^"]*)".*?</a>', html, re.S)
-    assert chip.group(1) == "/activities" and "한빛병원" in chip.group(0) and "걸러 보기 해제" in chip.group(0)
+    assert chip.group(1) == "/activities" and "한빛병원" in chip.group(0) and "조건 지우기" in chip.group(0)
 
 
 def test_connection_column_has_real_counts(user_client, world):

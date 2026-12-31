@@ -61,7 +61,7 @@
 {%- else %}<nav class="sortbar{{ " " ~ cls if cls }}" aria-label="정렬"><span class="sort-label">정렬</span>{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
 {% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0, dots=none, pick=none, outside=none) %}{# outside: 도구줄에 늘 보이는 걸러 보기 칩 (영업기회의 내 담당·챙겨야 할 건). 펼침 안의 켜진 수(extra_on)에는 넣지 않는다 #}
 {% set sorts = [] if pick else ui.sort_options(request) %}
-{# 도구줄은 한 줄: 구분 탭 + 검색 + "걸러 보기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다
+{# 도구줄은 한 줄: 구분 탭 + 검색 + "조건 고르기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다
    (UX 개선 2026-11-26: 탭·칩이 세 줄로 쌓이던 것을 접는다). 기본이 아닌 걸러 보기·정렬이 걸려 있으면 펼친 채로 두고 이름 옆에 개수를 보인다.
    `extra_on` 은 extra 안에서 켜진 걸러 보기 수 (부르는 쪽이 센다). 스크립트 없이 <details> 로 동작한다.
    `pick` 은 도구줄에 늘 보일 고르기 칸(한눈판의 "묶는 기준"): 순서가 하나라 정렬 칸은 그리지 않는다. `dots` 는 구분 탭의 색 점 (seg). #}
@@ -79,7 +79,7 @@
   {% if pick %}{{ pick }}{% elif sorts %}{{ sort_box(sorts, "sort-wide") }}{% endif %}{# 넓은 화면은 정렬을 늘 보인다 (재비평 F17), 좁은 화면은 아래 펼침 안 #}
   {% if origin_tabs or sorts or extra %}
   <details class="tool-more{{ " only-sort" if sorts and not (origin_tabs or extra) }}"{% if more_n %} data-active="{{ more_n }}" open{% endif %}>
-    <summary>걸러 보기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
+    <summary>조건 고르기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
     <div class="tool-more-body">
       {% if origin_tabs %}{{ origin_box(origin_tabs) }}{% endif %}
       {% if sorts %}{{ sort_box(sorts, "sort-narrow") }}{% endif %}
@@ -360,7 +360,7 @@
 {% set many = options | length > 4 %}{# 다섯 개부터 "찾아서 고르기" (5차 F11: 체크 목록 여섯 개가 벽이 됐다) #}
 <fieldset class="picker{{ ' scroll' if many }}" data-field="{{ field }}">
   <legend>{{ title }}<span class="picked-count muted" data-count>{% if picked %} · {{ picked | length }}개 선택{% endif %}</span></legend>
-  {% if many %}<input type="search" class="picker-filter" placeholder="이름으로 걸러 보기" aria-label="{{ title }} 걸러 보기" hidden>{% endif %}
+  {% if many %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="{{ title }} 찾기" hidden>{% endif %}
   <div class="picker-list{{ ' is-empty' if not options }}">
     {% for o in picked + rest %}
     <label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}</span>{% if is_candidate(o) %} {{ candidate_badge() }}{% elif show_stage %} {{ stage_badge(o.stage) }}{% endif %}</label>
@@ -413,7 +413,7 @@
 {% endmacro %}
 
 {# 목록의 걸러 보기 안내 (?customer_id= 같은 연결 목록의 "모두 보기"): 지울 수 있는 칩. flt 는 routers._common.list_filter 의 안내들 #}
-{% macro filter_note(flt) %}{% if flt %}<p class="filter-chips">{% for f in flt %}<a class="chip chip-x filter-note" href="{{ f["clear"] }}"><span>{{ f.label }}에 연결된 것만 보는 중</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">걸러 보기 해제</span></a>{% endfor %}</p>{% endif %}{% endmacro %}
+{% macro filter_note(flt) %}{% if flt %}<p class="filter-chips">{% for f in flt %}<a class="chip chip-x filter-note" href="{{ f["clear"] }}"><span>{{ f.label }}에 연결된 것만 보는 중</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">조건 지우기</span></a>{% endfor %}</p>{% endif %}{% endmacro %}
 
 {# 파일 고르기 칸: 브라우저 기본 버튼 글씨 대신 "파일 고르기". 파일 입력칸은 위에 투명하게 겹쳐 있어 스크립트 없이도 동작하고, 스크립트는 고른 이름만 보여 준다. #}
 {% macro filepick(name, id=none, multiple=false, required=false, accept=none, describedby=none) %}
