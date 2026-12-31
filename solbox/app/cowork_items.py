@@ -203,7 +203,7 @@ def _need_customer(need: CustomerNeed) -> str:
 
 def need_text(db: Session, need: CustomerNeed) -> str:
     """AI가 읽는 고객 니즈 글: 내용·고객·분야·상태(`needs.effective_status` 이름)·메모·묶인 영업기회·나온 활동 기록 요지(300자)."""
-    from app import needs, visibility
+    from app import minutes, needs, visibility
 
     opp = _need_opportunity(db, need)
 
@@ -220,7 +220,7 @@ def need_text(db: Session, need: CustomerNeed) -> str:
              f"- {_np('opportunity')}: {opp.name + team(opp) if opp is not None else '(묶이지 않음)'}",
              f"- {_np('activity')}: {needs.source_label(need)}{team(need.activity)}"]
     a = need.activity
-    if a is not None:
+    if a is not None and minutes.for_ai(a):
         gist = " ".join((a.summary_md or a.raw_text or "").split())
         if gist:
             cut = gist[:NEED_SOURCE_CAP] + ("…" if len(gist) > NEED_SOURCE_CAP else "")

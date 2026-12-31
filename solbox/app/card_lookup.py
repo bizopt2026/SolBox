@@ -281,6 +281,10 @@ def activity_line(a: Activity) -> str:
     """언제 · 종류 · 제목 — 무엇을(정리본 첫 줄, 없으면 원문 첫 줄)."""
     when = a.date.isoformat() if a.date else "날짜 없음"
     what = _first_line(redact(a.summary_md)) or _first_line(redact(a.raw_text))  # 자르기 전에 가린다 (잘린 번호가 남지 않게)
+    if a.review_state == ontology.REVIEW_KEPT and not what:
+        what = "정리한 회의록이 없는 기록이에요"
+    elif a.review_state == ontology.REVIEW_PENDING:  # AI 정리본을 아직 아무도 읽지 않았다
+        what = "아직 확인 전인 회의록이에요"
     title = redact((a.title or "").strip())
     head = " · ".join(x for x in (when, ontology.ACTIVITY_KINDS.get(a.kind, a.kind), title) if x)
     return f"- {head}" + (f" — {what}" if what and what != title else "") + f" ({_url('activity', a.id)})"

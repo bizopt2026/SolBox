@@ -478,6 +478,8 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
         elif code == "activity":
             it.label = o.title or "(제목 없음)"
             it.note = _date_text(o.date)
+            if o.review_state in ontology.REVIEW_NOT_FOR_AI:  # 받은 메모 회의록: 확인 전·원문만
+                it.badge = (ontology.tone_class("activity_review", o.review_state), ontology.ACTIVITY_REVIEWS[o.review_state])
         elif code == "customer_need":
             it.label = " ".join(o.content.split())
             it.url = f"/needs/{o.id}"  # 고객니즈 상세 (2026-11-27)

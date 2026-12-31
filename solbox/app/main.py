@@ -197,6 +197,14 @@ def job_link(session_factory, job) -> str | None:
         return f"/dept-opportunities?imp={inp['import_id']}"
     if job.kind == "dept_opp_themes" and isinstance(inp.get("run_id"), int):
         return f"/dept-opportunities/themes?run={inp['run_id']}"
+    if job.kind == "memo_minutes":  # 받은 메모 회의록: 저장됐으면 그 기록, 아니면 받은 메모의 그 줄 (본인만 보는 화면이다)
+        from app.models import Memo
+
+        with session_factory() as db:
+            memo = db.get(Memo, inp["memo_id"]) if isinstance(inp.get("memo_id"), int) else None
+            if memo is None:
+                return "/memos"
+            return f"/activities/{memo.activity_id}" if memo.activity_id is not None else f"/memos#memo-{memo.id}"
     if job.kind == "activity_structure" or job.kind.startswith("activity"):
         return f"/activities/draft/{job.id}"
     return None

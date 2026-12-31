@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import ontology, report_periods, reports, ui
+from app import minutes, ontology, report_periods, reports, ui
 from app.ai.parsing import parse_json_output
 from app.ai.proposal_tasks import CHAT_HISTORY_LIMIT, ROLE_LABELS, _chat_answer
 from app.ai.runner import ClaudeError, ClaudeRunner
@@ -58,7 +58,7 @@ def material(db: Session, r: Report) -> dict:
     data = reports.data_of(db, r)
     acts = data.get("activities") or []
     shown = acts[-ACTIVITY_CAP:]
-    first = {a.id: _first_line(a.summary_md) for a in db.scalars(select(Activity).where(Activity.id.in_([a["id"] for a in shown])))} if shown else {}
+    first = {a.id: _first_line(a.summary_md) if minutes.for_ai(a) else "" for a in db.scalars(select(Activity).where(Activity.id.in_([a["id"] for a in shown])))} if shown else {}
     nxt = report_periods.next_period(r.unit, r.period_start, r.period_end)
     return {
         "보고": {"단위": ontology.REPORT_UNITS.get(r.unit, r.unit), "기간": report_periods.label(r.unit, r.period_start, r.period_end),

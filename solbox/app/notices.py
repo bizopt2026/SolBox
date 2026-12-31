@@ -119,6 +119,11 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
     "contract_version_gone": ("warn", "그 계약서 판을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
     "ai_bulk_none": ("warn", "반영할 제안을 골라 주세요."),
+    "memo_unskipped": ("ok", "'남길 메모'로 되돌렸어요."),
+    "memo_skip_none": ("warn", "옮긴 메모가 없어요. 정리 중이거나 이미 기록한 메모는 옮길 수 없어요."),
+    "memo_again": ("warn", "이미 정리 중이거나 기록한 메모예요. 새로 만들지 않았어요."),
+    "review_already": ("ok", "이미 확인한 회의록이에요."),
+    "review_changed": ("warn", "그 사이 회의록이 바뀌었어요. 다시 읽고 확인함을 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸어요."),
@@ -307,11 +312,45 @@ def _idea_held_notice(value: str) -> Notice | None:
     return Notice("warn", f"AI 초안을 이 사업 모델에 썼어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
 
 
-def _memo_batch_notice(value: str) -> Notice | None:
-    """`<만든 수>` → "메모 3건을 활동 기록으로 남겼어요." (메모함 여러 건 기록, 클릭 줄이기 2026-12-21)"""
-    if not (value.isascii() and value.isdecimal()) or len(value) > 4:
+def _numbers(value: str, count: int) -> list[int] | None:
+    parts = value.split(".")
+    if len(parts) != count or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
         return None
-    return Notice("ok", f"메모 {int(value)}건을 활동 기록으로 남겼어요.")
+    return [int(p) for p in parts]
+
+
+def _memo_batch_notice(value: str) -> Notice | None:
+    """`<바로 저장>.<AI 정리에 건 수>.<잇지 못한 고객 이름>.<AI가 꺼져 남긴 수>` (받은 메모의 기록, 2026-12-31)."""
+    n = _numbers(value, 4)
+    if n is None:
+        return None
+    saved, queued, unlinked, off = n
+    parts = []
+    if queued:
+        parts.append(f"메모 {queued}건을 AI가 회의록으로 정리하고 있어요. 창을 닫아도 저장돼요.")
+    if saved:
+        parts.append(f"메모 {saved}건을 활동 기록으로 저장했어요.")
+    if unlinked:
+        parts.append(f"고객 이름 {unlinked}건은 등록된 고객이 아니라 잇지 않았어요.")
+    if off:
+        parts.append(f"AI가 꺼져 있어 긴 메모 {off}건은 기록하지 않았어요.")
+    return Notice("warn" if unlinked or off else "ok", " ".join(parts)) if parts else None
+
+
+def _memo_skipped_notice(value: str) -> Notice | None:
+    n = _numbers(value, 1)
+    if not n or not n[0]:
+        return None
+    return Notice("ok", ("" if n[0] == 1 else f"메모 {n[0]}건을 ") + "'기록 안 함'으로 옮겼어요. 띵즈의 할 일은 그대로예요.")
+
+
+def _review_done_notice(value: str) -> Notice | None:
+    """`<후속 조치>.<고객 니즈>` → "확인했어요. 후속 조치 2건을 저장했어요." """
+    n = _numbers(value, 2)
+    if n is None:
+        return None
+    parts = [f"{name} {k}건" for name, k in (("후속 조치", n[0]), ("고객 니즈", n[1])) if k]
+    return Notice("ok", "확인했어요." + (f" {', '.join(parts)}을 저장했어요." if parts else ""))
 
 
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
@@ -321,6 +360,8 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "ai_bulk": _bulk_notice,
     "bm_idea_held": _idea_held_notice,
     "memo_batch": _memo_batch_notice,
+    "memo_skipped": _memo_skipped_notice,
+    "review_done": _review_done_notice,
     "stage": _stage_notice("stage", "발굴 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14

@@ -62,6 +62,8 @@ def aggregate(db: Session, unit: str, start: date, end: date, team_id: int | Non
     def team(model):
         return belongs(model, team_id)
 
+    from app import minutes  # 순환을 피해 늦게
+
     # 활동
     acts = db.scalars(
         select(Activity).where(_activity_in(start, end), team(Activity))
@@ -73,7 +75,7 @@ def aggregate(db: Session, unit: str, start: date, end: date, team_id: int | Non
         by_kind[a.kind] = by_kind.get(a.kind, 0) + 1
         activities.append({
             "id": a.id, "date": a.date or a.created_at.date(), "kind": a.kind, "title": a.title,
-            "customers": [c.name for c in a.customers], "brief": activity_brief(a.summary_md, a.raw_text),
+            "customers": [c.name for c in a.customers], "brief": activity_brief(a.summary_md, a.raw_text) if minutes.for_ai(a) else "",  # 확인 전 회의록은 세기만 하고 글은 싣지 않는다
             "customer_ids": [c.id for c in a.customers], "opportunity_ids": [o.id for o in a.opportunities], "project_ids": [b.id for b in a.projects],
         })
     activities.sort(key=lambda x: (x["date"], x["id"]))

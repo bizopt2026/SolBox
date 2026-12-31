@@ -14,13 +14,16 @@
 {{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none, primary=next_step) }}
 <div class="dgrid">
   <div class="dmain">
+    {# 받은 메모로 만든 기록 (2026-12-31): 기록한 본인에게는 맨 위에 "확인하기", 남에게는 "확인 전" 표시만. 원문은 본인만 본다 (app/minutes.py) #}
+    {% if activity.review_state == "pending" %}<section class="card stack memo-review-card" aria-label="회의록 확인">{% if review.mine %}<div class="card-head"><h2>회의록 확인하기<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span></h2></div>{% endif %}{% include "activities/_review.html" %}</section>
+    {% elif activity.review_state == "kept" %}<p class="memo-wait"><span class="badge {{ ont.tone_class("activity_review", "kept") }}">원문만</span> {% if transcript is not none %}AI 없이 보관한 기록이에요. 원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.{% else %}정리한 회의록이 없는 기록이에요.{% endif %}</p>{% endif %}
     {# 일자·종류·고객은 제목 밑 한 줄에 있으므로 따로 "기본 정보" 카드를 두지 않는다. 참석 담당자가 있을 때만 그 카드 (UX 다듬기 2026-11-27) #}
     {% if activity.contacts %}
     <section class="card stack" aria-labelledby="h-attendees"><div class="card-head"><h2 id="h-attendees">{{ ont.prop("activity", "contacts") }}<span class="count">{{ activity.contacts | length }}명</span></h2><a href="/activities/{{ activity.id }}/edit">수정</a></div>
       <p class="attendees">{% for p in activity.contacts %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{% if p.title %} <span class="muted">{{ p.title }}</span>{% endif %}{{ " · " if not loop.last }}{% endfor %}</p>
     </section>
     {% endif %}
-    {% if activity.summary_md %}
+    {% if activity.summary_md and not review.mine %}
     <section class="card stack"><div class="card-head"><h2>{{ ont.prop("activity", "summary_md") }}</h2></div><div class="md">{{ activity.summary_md | md }}</div></section>
     {% endif %}
     <section class="card stack">
@@ -43,10 +46,18 @@
       </ul>
     </section>
     {% endif %}
+    {% if transcript_apart %}{% if transcript is not none and not review.mine %}
+    <section class="card stack">
+      <div class="card-head"><h2>전사록 원문</h2></div>
+      <details><summary>원문 보기</summary><div class="raw-text">{{ transcript }}</div></details>
+      <p class="help">원문은 나만 봐요</p>
+    </section>
+    {% endif %}{% else %}
     <section class="card stack">
       <div class="card-head"><h2>{{ ont.prop("activity", "raw_text") }}</h2></div>
       <details><summary>원문 보기</summary><div class="raw-text">{{ activity.raw_text }}</div></details>
     </section>
+    {% endif %}
     {% if originals %}
     <section class="card stack">
       <div class="card-head"><h2>원본 파일<span class="count">{{ originals | length }}건</span></h2></div>

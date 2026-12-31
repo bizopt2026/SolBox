@@ -669,6 +669,10 @@ class Activity(Stamped, Origin, Base):
     summary_md: Mapped[str] = mapped_column(Text, default="")
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
     from_team_chat: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # 팀 대화의 후속 조치를 모아 두는 기록 (표시만 먼저 만든다: 대화가 지워져도 남아야 해서 활동 기록 쪽에 둔다)
+    # 받은 메모를 AI 가 회의록으로 정리해 저장한 기록 (2026-12-31, app/minutes.py): "" 해당 없음 / pending 확인 전 / done 확인함 / kept 원문만 (ontology.ACTIVITY_REVIEWS)
+    review_state: Mapped[str] = mapped_column(String, default="", server_default="")
+    review_draft: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True, deferred=True)  # 확인 전에만: AI 정리안(후속 조치·니즈·새 이름). "확인함"에서 고른 것만 저장하고 비운다
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # 옛 JSON 열 (물리 열 이름 follow_ups / demand_signals 그대로). 단위 2 이후 읽지도 쓰지도 않는다: 복사 이관(migrate.copy_activity_json)만 읽는다.
     # 후속 조치·고객 니즈는 follow_ups / customer_needs 표(아래 `follow_ups`·`needs` 관계)에 있다.
     # 읽지 않는 열이라 ORM 은 처음부터 불러오지 않는다 (deferred): 목록·홈이 활동 기록을 읽을 때마다 JSON 을 풀던 시간을 던다 (속도 개선 2026-12-10)
@@ -712,6 +716,19 @@ def load_summaries(db, activities) -> None:
     if todo:
         for aid, text in db.execute(select(Activity.id, Activity.summary_md).where(Activity.id.in_(list(todo)))):
             set_committed_value(todo[aid], "summary_md", text)
+
+
+class ActivityTranscript(Base):
+    """받은 메모로 만든 활동 기록의 원문(전사록). 기록한 사람만 읽는다 (사용자 결정 2026-12-31): 관리자·"다른 팀 기록 보기"도 못 본다.
+    `activities.raw_text` 와 따로 두어 검색·내보내기·지식 사본·글 이력·AI 가 읽는 곳에 원문이 섞이지 않게 한다. 읽는 곳은 `app.minutes.transcript_for` 하나.
+    이 줄이 있는 기록만 해당한다: 이 표가 생기기 전의 활동 기록은 원문이 `raw_text` 에 그대로 있다."""
+
+    __tablename__ = "activity_transcripts"
+
+    activity_id: Mapped[int] = mapped_column(ForeignKey("activities.id", ondelete="CASCADE"), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 
 
 class FollowUp(Base):
@@ -1385,6 +1402,9 @@ class Memo(Base):
     completed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     removed: Mapped[bool] = mapped_column(Boolean, default=False)  # 띵즈에서 지웠거나 업무 영역 밖으로 옮겼다: 목록에서 숨긴다
     activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)
+    skipped_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # "기록 안 함"을 누른 때 (띵즈가 다시 보내도 그대로다. `removed` 와 다르다)
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 활동 기록을 지워 돌아온 때(또는 띵즈에서 지운 뒤 "기록 안 함"으로 옮긴 때): 띵즈에서 지웠어도 보인다 (minutes.visible_memos)
+    record_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 회의록으로 정리하는 작업 (`ai_jobs`). 끝나 저장되면 비운다. 실패면 남아 "다시 시도"를 보인다
     received_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)  # 마지막으로 띵즈에서 받은 때
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 

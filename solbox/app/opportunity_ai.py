@@ -166,7 +166,9 @@ def _activities(opp: Opportunity, db: Session | None = None) -> list:
         for n in needs_of(db, opp):
             if n.activity is not None:
                 found.setdefault(n.activity.id, n.activity)
-    return sorted(found.values(), key=lambda a: (a.date is not None, a.date.toordinal() if a.date else 0, a.id), reverse=True)[:MAX_ACTIVITIES]
+    from app import minutes
+
+    return sorted((a for a in found.values() if minutes.for_ai(a)), key=lambda a: (a.date is not None, a.date.toordinal() if a.date else 0, a.id), reverse=True)[:MAX_ACTIVITIES]
 
 
 def build_prompt(db: Session, opp: Opportunity, today_, found=()) -> tuple[str, dict[int, str]]:
