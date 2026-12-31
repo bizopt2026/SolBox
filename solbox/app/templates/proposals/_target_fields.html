@@ -2,7 +2,7 @@
 <div class="wide">{{ bt_picker(bt_selected or [], ont.prop("proposal", "business_types"), none, bt_err if bt_err is defined else none, none, bt_help if bt_help is defined else none, bt_auto if bt_auto is defined else none) }}</div>
 {{ text_field("요청 메모", "request_memo", memo, rows=4, wide=true, placeholder="고객이 요청한 내용, 강조할 점 등") }}
 {% from "_materials.html" import material_picker %}
-<div class="wide">{{ material_picker(mat_options, mat_selected or [], "고른 자료는 AI가 먼저 읽고, 쓴 문장마다 출처를 달아요. 고르지 않아도 제안은 만들 수 있어요.") }}</div>
+<div class="wide">{{ material_picker(mat_options, mat_selected or [], "고른 자료만 AI가 읽고, 쓴 문장마다 출처를 달아요. 고르지 않으면 리서치 자료 없이 제안을 만들어요.") }}</div>
 <details class="wide extra-pick"{% if selected_ids %} open{% endif %}>
   <summary>보류 단계 솔루션도 직접 추가하기</summary>
   {% if extra_candidates %}

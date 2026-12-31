@@ -17,7 +17,7 @@ from app.main import render
 from app.models import Proposal, User
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
-from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, keep_checked, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form
+from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form
 from app.routers._common import get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
@@ -145,7 +145,7 @@ def save_slide(
         raise HTTPException(status_code=400, detail=str(e)) from None
     if kind == "closing" and slides[index].get("kind") == "closing":
         new["variant"] = slides[index].get("variant") or ""  # 마무리 모양(짙은 마무리)은 폼에 칸이 없다: 옛 장의 모양을 지킨다
-    slides[index] = materials.flag_slides(db, [keep_checked(slides[index], new)])[0]  # 확인하지 않은 자료를 출처로 적으면 확인할 점이 붙는다 (지워도 다시 붙는다)
+    slides[index] = materials.recheck(slides[index], materials.flag_slides(db, [new])[0])  # 확인하지 않은 자료를 출처로 적으면 확인할 점이 붙는다 (지워도 다시 붙는다)
     save_outline(db, p, slides)
     return _back(p, index, notice="slide_saved")
 

@@ -21,7 +21,7 @@
 {% endif %}
 {% endmacro %}
 
-{# 옆 칸 카드: 붙인 자료와 AI 가 인용한 자료. add = 여기서 바로 고르는 칸도 보인다 (제안은 "대상 수정"에 고르는 칸이 있어 끈다) #}
+{# 옆 칸 카드: 붙인 자료와 AI가 인용한 자료. add = 여기서 바로 고르는 칸도 보인다 (제안은 "대상 수정"에 고르는 칸이 있어 끈다) #}
 {% macro material_card(code, obj, add=true, help="") %}
 {% set rows = material_rows(code, obj) %}
 {% if rows or add %}
