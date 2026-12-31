@@ -1621,6 +1621,9 @@ dd.new-biz strong { color: var(--brand-deep); }
 }
 .group-tools .seg a { padding: 0 10px; }
 .group-note { margin: var(--s3) 0; font-size: var(--fs-note); }
+.match-note { margin: var(--s3) 0; font-size: var(--fs-note); }
+.match-note p { margin: 2px 0; }
+.same-field h3 { margin: 0 0 6px; font-size: var(--fs-note); }
 details.group-sec { margin: var(--s4) 0; scroll-margin-top: 16px; }
 details.group-sec > summary { display: flex; align-items: baseline; gap: 8px; padding: 6px 2px; cursor: pointer; }
 details.group-sec > summary .group-name { font-weight: var(--fw-strong); }

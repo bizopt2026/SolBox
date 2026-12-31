@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
+from app import business_types as bts, candidates, file_texts, impact, labels, matching, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, leftovers, notices
@@ -60,6 +60,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
         **relations.page_related(db, solution, user),
+        matches=None if candidates.is_candidate(solution) else matching.for_solution(db, user, solution),  # 리서치 자료는 솔루션으로 맞춰 보지 않는다
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
         changes=changes, can_undo_move=can_delete(user, solution) and candidates.can_undo_one(db, solution),
     )

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import guards, history, needs as needs_lib, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
+from app import guards, history, matching, needs as needs_lib, notices, ontology, opportunities as opps, relations, solution_fields as sfields, ui
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
@@ -133,7 +133,10 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     group_links = [{"code": code, "label": label, "active": code == group_now,
                     "href": request.url.path + (("?" + urlencode(keep + ([("group", code)] if code else []))) if keep or code else "")}
                    for code, label in (("", "없음"), *GROUPS.items())]
-    return render(request, "needs/list.html", pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
+    counts_by_field = matching.solution_counts(db)
+    plain = not (q.strip() or status_now or cid or fid or bad_filter)  # 찾거나 걸러 본 목록에는 알림을 그리지 않는다 (그 조건의 수가 아니다)
+    return render(request, "needs/list.html", gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
+                  solution_counts=counts_by_field, pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
                   group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or bad_filter),
                   source_label=needs_lib.source_label, effective_status=needs_lib.effective_status, title_of=title_of)
 
@@ -170,7 +173,7 @@ def detail(need_id: int, request: Request, user: User = Depends(require_user), d
     need = get_or_404(db, CustomerNeed, need_id)
     opp = db.get(Opportunity, need.opportunity_id) if need.opportunity_id is not None else None
     customer = db.get(Customer, need.customer_id) if need.customer_id is not None else None
-    return render(request, "needs/detail.html", need=need, opp=opp, customer=customer, title=title_of(need),
+    return render(request, "needs/detail.html", need=need, opp=opp, customer=customer, title=title_of(need), matches=matching.for_need(db, user, need),
                   status=needs_lib.effective_status(need), source=needs_lib.source_label(need),
                   can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user),
                   changes=history.change_rows(db, need))  # 상태·영업기회 이력 (2026-12-02)
