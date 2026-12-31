@@ -849,7 +849,7 @@ def customer_outline(outline: dict) -> dict:
         if not isinstance(slide, dict):
             out.append(slide)
             continue
-        s = slide
+        s = {**slide, "section": ""} if bad(slide.get("section")) else slide  # 먼저: 거른 제목의 자리에 섹션 이름이 들어간다
         for why, test in (("number", unchecked if only and not _confirmed(slide) else None), ("contact", has_contact)):
             if test is None:
                 continue
@@ -860,7 +860,7 @@ def customer_outline(outline: dict) -> dict:
             if any(test(c) for c in s.get("needs_check") or []):  # 내보내기의 작성자 확인 사항
                 s = {**s, "needs_check": [c for c in s["needs_check"] if not test(c)]}
         if s is not None:
-            out.append({**s, "section": ""} if bad(s.get("section")) else s)
+            out.append(s)
     sections = (outline or {}).get("sections") or []
     clean = [{**x, "summary": ""} if bad(x.get("summary")) else x for x in sections if isinstance(x, dict) and not bad(x.get("name"))]
     if not held and not left_out and all(a is b for a, b in zip(out, outline.get("slides") or [])) and len(clean) == len(sections) and all(a is b for a, b in zip(clean, sections)):

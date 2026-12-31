@@ -3071,6 +3071,14 @@ def _chapter_title(outline: dict, audience: str) -> str:
     return title if len(title) <= 44 else title[:43].rstrip() + "…"
 
 
+def _names_person(page: dict, contact: list[str] | None) -> bool:
+    """이 쪽에 "담당: 이름" 꼴의 글이 있는가 (서버가 채운 우리 쪽 연락처 줄은 빼고)."""
+    from app.proposals import _visible_texts, names_person
+
+    ours = {_clean(c).strip() for c in contact or []}
+    return any(names_person(t) for t in _visible_texts(page) if t.strip() not in ours)
+
+
 def _customer_pages(slides: list[dict], labels: dict[str, str]) -> list[dict]:
     """고객용 쪽: 통계·가격 쪽마다 "자료:" 줄에 쓸 출처를 단다 (한 장이 여러 쪽이 되면 숫자가 있는 쪽마다). 쓰지 않은 출처 수는 그 장의 첫 통계·가격 쪽에 적는다."""
     from app import deck_sources
@@ -3172,6 +3180,7 @@ def build_deck(
                                                          bands=[wants_band(p) for p in pages],
                                                          unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")},
                                                          hidden_sources={i: p["_hidden_sources"] for i, p in enumerate(pages, start=1) if p.get("_hidden_sources")},
+                                                         person_lines=[i for i, p in enumerate(pages, start=1) if audience == "customer" and _names_person(p, contact)],
                                                          cut={i: p["_cut"] for i, p in enumerate(pages, start=1) if p.get("_cut")}, left_out=(outline or {}).get("_left_out"))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
