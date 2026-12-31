@@ -42,6 +42,7 @@
     {% if offer_contract %}<p class="notice" role="note">계약서를 올리면 계약 기록을 채워 드려요. 기본 항목은 AI가 채우고 특이사항은 요약해요. 확인하고 저장해야 만들어져요. <a class="button small primary" href="/contracts/upload?opportunity_id={{ opp.id }}">계약서 올리기</a> <a class="small" href="/contracts/new?opportunity_id={{ opp.id }}">직접 입력</a></p>{% endif %}
     {% endcall %}
     {% endif %}
+    {% include "opportunities/_lineage.html" %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% if open_fus %}
     <section class="card" aria-labelledby="h-ofu">

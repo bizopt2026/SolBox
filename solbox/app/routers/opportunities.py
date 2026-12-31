@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id, real_ids
-from app import contracts
+from app import contracts, lineage
 from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
 from app import alignment, contact_history, history
@@ -21,6 +21,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, Customer, CustomerNeed, Opportunity, Project, Solution, User
+from app.proposals import display_title
 from app.records import pick
 from app.routers._common import (
     list_filter,
@@ -132,6 +133,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
+        origin=lineage.origins(db, user, [opp])[opp.id] if opp.stage == lineage.WON else None, amount_note=lineage.amount_notes(db, user, [opp]).get(opp.id), origin_shown=lineage.SHOWN, origin_day=lineage.activity_day, proposal_title=display_title,
     )
 
 
@@ -256,7 +258,10 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     ai_job, ai_done = pipeline_tasks.find_jobs(db, stats["period"], team_raw)
     team_name = "전체" if team_key is None else (ps.NO_TEAM if team_key == ps.TEAM_NONE else next(t.name for t in team_list if t.id == team_key))
     now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 파이프라인 (6차 비평 F29)
-    return render(request, "opportunities/analysis.html", stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
+    won = ps.wins(db, user, stats["period"], team_key, now)  # 이긴 건의 솔루션 조합과 출발점 (2027-01-01). AI 해석에 주는 숫자(stats)에는 넣지 않는다
+    wins = {"combos": ps.combos(db, won), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
+            "names": {o.id: o.name for o in won}, "shown": ps.COMBOS_SHOWN, "amount": ps.won_amount, "day": lineage.activity_day}
+    return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
                   team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now,
                   team_raw=team_raw, ai_job=ai_job, ai_done=ai_done)
 
