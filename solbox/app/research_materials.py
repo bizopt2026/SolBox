@@ -16,13 +16,20 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import candidates, checks, ontology
-from app.models import AIThread, CandidateItem, ResearchReport, Solution
+from app.models import AIThread, CandidateItem, ResearchReport, ResearchRun, Solution
 from app.sources import describe_source
 
 MEMO_MAX = 2000
 SIMILAR_NAME = 0.72  # 이름의 두 글자 조각이 이만큼 겹치면 비슷한 자료로 보고 묻는다
 SIMILAR_WITH_SOURCE = 0.4  # 같은 출처를 함께 가리키면 이만큼만 겹쳐도 묻는다
 REPORT_CODE = "research_report"  # AI 대화의 대상 코드 (보고서 안의 항목)
+
+
+RUN_KINDS = {"regular": "정기 조사", "question": "질문 조사"}
+
+
+def run_kind(run: ResearchRun) -> str:
+    return "question" if run.trigger == "question" else "regular"
 
 
 def usable():
@@ -43,6 +50,7 @@ class Found:
     sources: list = field(default_factory=list)  # 웹 출처 {"title", "url", "opened"} 또는 우리 기록 {"path"}
     flag: str = ""  # "unopened" 본문 미확인 / "nolink" 출처 없음
     run_id: int | None = None
+    run_name: str = ""  # 정기 조사 / 질문 조사
     report_id: int | None = None
     item_key: str = ""
     row_id: int | None = None  # 묶은 줄이면 그 번호
@@ -101,7 +109,7 @@ def _found(db: Session, report: ResearchReport | None, item_key: str) -> Found |
     data = item_data(db, report, item_key) if report is not None else None
     if data is None:
         return None
-    return Found(area_of(report), report.run.started_at.date(), **data, run_id=report.run_id, report_id=report.id, item_key=item_key)
+    return Found(area_of(report), report.run.started_at.date(), **data, run_id=report.run_id, run_name=RUN_KINDS[run_kind(report.run)], report_id=report.id, item_key=item_key)
 
 
 def _reports(db: Session, ids) -> dict[int, ResearchReport]:

@@ -454,7 +454,7 @@ def _candidate(db: Session, solution_id: int) -> Solution:
 def _candidate_ctx(db: Session, s: Solution) -> dict:
     found = materials.seen(db, [s])[s.id]
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
-    return {"s": s, "found": found, "uses": materials.uses(db, [s])[s.id], "added": materials.added(db, s, found), "chats": chats, "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+    return {"s": s, "found": found, "uses": materials.uses(db, [s])[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": None, "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")

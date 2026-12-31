@@ -1,0 +1,17 @@
+{# 리서치 자료 한눈판의 미리보기 조각 (GET /research/candidates/<번호>/preview): 디자인팀 시안 2026-12-31 #}
+{% from "research/_parts.html" import flag %}
+{% from "_macros.html" import confirm_link %}
+{% set shelved = s.candidate_shelved_at is not none %}
+<div class="ov-prev-head"><h2>{{ s.name }}</h2><button type="button" class="ghost ov-x" data-ov-close aria-label="미리보기 닫기">✕</button></div>
+<p class="r-bs">{% if shelved %}<span class="badge tone-slate">{{ ont.CANDIDATE_SHELF }}</span>{% endif %}{% if found | length > 1 %}<span class="badge tone-slate">{{ found | length }}번 나옴</span>{% endif %}{% if found %}{{ flag(found[0].flag) }}{% endif %}</p>
+{% set shelf_url = "/research/candidates/" ~ s.id ~ "/shelf" %}
+{% if shelved %}<div class="ov-acts"><form method="post" action="{{ shelf_url }}"><button type="submit">다시 꺼내기</button></form></div>
+{% else %}<div class="ov-acts">{% if use %}<button type="button" class="primary" data-use aria-expanded="false" aria-controls="r-use">쓰기</button>{% endif %}<a class="button" href="/ai/solution/{{ s.id }}">{{ ("AI 대화 " ~ chats) if chats else "AI와 검토" }}</a></div>
+{% if use %}<div class="r-use" id="r-use" hidden>{% include "research/_use.html" %}</div>{% endif %}{% endif %}
+{% include "research/_material_body.html" %}
+<details class="r-write"><summary class="button small ghost">메모 쓰기</summary>
+  <form method="post" action="/research/candidates/{{ s.id }}/memo" class="stack"><input type="hidden" name="was" value="{{ s.candidate_memo }}">
+    <label class="sr-only" for="r-memo-{{ s.id }}">메모</label><textarea id="r-memo-{{ s.id }}" name="memo" rows="3" maxlength="{{ memo_max }}" placeholder="이 자료에 덧붙일 내용">{{ s.candidate_memo }}</textarea>
+    <div class="row"><button type="submit" class="small primary">저장</button></div></form>
+</details>
+<div class="ov-foot"><a class="button small ghost" href="/research/candidates/{{ s.id }}">상세 열기</a>{% if not shelved %}<form method="post" action="{{ shelf_url }}"><input type="hidden" name="on" value="1"><button type="submit" class="small ghost">{{ ont.CANDIDATE_SHELF }}하기</button></form>{% endif %}</div>

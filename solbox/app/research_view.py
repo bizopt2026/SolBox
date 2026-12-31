@@ -12,18 +12,14 @@ from sqlalchemy.orm import Session
 
 from app import ontology, research_materials as materials, ui
 from app.models import ResearchReport, ResearchRun, Solution
-from app.research import QUESTION_KIND, QUESTION_TRIGGER, humanize_ids
+from app.research import QUESTION_KIND, humanize_ids
+from app.research_materials import RUN_KINDS, run_kind
 from app.solution_board import order_key
 
-RUN_KINDS = {"regular": "정기 조사", "question": "질문 조사"}
 QUESTION_GROUPS = {"question": "질문과 답", "follow": "이어서 물은 것"}
 CARD_BASE, ROW = 62, 32  # 자료 카드 높이 어림: 머리·여백 + 한 줄 (app.css `.r-cd`)
 MATERIAL_GROUPS = {"kind": "종류별", "run": "조사별"}
 MATERIAL_SHOW = {"used": "쓰임", "unused": "아직 안 씀", "shelf": ontology.CANDIDATE_SHELF}
-
-
-def run_kind(run: ResearchRun) -> str:
-    return "question" if run.trigger == QUESTION_TRIGGER else "regular"
 
 
 def run_name(run: ResearchRun) -> str:
