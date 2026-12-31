@@ -168,10 +168,10 @@ def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
     if d is None:
         return None
     ahead = d.expected_date is not None and d.expected_date >= date.today()  # 지난 날짜는 옮기지 않는다
-    memo = " · ".join(x for x in (f"본부 영업기회 {d.code}", " ".join(x for x in (d.dept, d.team) if x), f"발주처 {d.client}" if d.client else "") if x)
+    # 메모는 채우지 않는다: 영업기회의 메모는 지식 사본에 가고, 본부 건의 원본 칸은 사본에 두지 않는다. 어디서 나왔는지는 "나온 곳"이 보여 준다
     return _outside(db, user, "dept_opportunity", d, {
         "name": d.name.strip(), "customer_id": str(d.customer_id or _customer_named(db, d.client) or ""), "amount": money.edit_text(d.amount),
-        "expected_close": d.expected_date.isoformat() if ahead else "", "memo": memo,
+        "expected_close": d.expected_date.isoformat() if ahead else "",
         "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]})
 
 
