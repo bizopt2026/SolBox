@@ -6,8 +6,8 @@ from datetime import date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import bids, opportunity_sources
-from app.models import BidNotice, Customer, DeptOpportunity, DeptOppSolution, Opportunity, Project, Solution, User
+from app import bids, ontology, opportunity_sources
+from app.models import BidNotice, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, LinkChange, Opportunity, Project, Solution, User
 from tests.conftest import make_user, nloc
 from tests.test_next_step_forms import _filled, _more
 from tests.test_next_step_screens import _fields
@@ -70,6 +70,73 @@ def test_dept_opportunity_fills_the_form(db, world):
     d.expected_date = date(2020, 1, 1)
     db.commit()
     assert _fields(world["park"].get(_new(world, "dept_opportunity")).text, "/opportunities")["expected_close"] == [""]  # 지난 날짜는 옮기지 않는다
+
+
+def _dept_screens(client, d) -> dict[str, str]:
+    """본부 건이 나오는 화면들의 본문 (메뉴의 팀 이름은 빼고, 가져온 때처럼 사람과 상관없는 것은 그대로)."""
+    urls = {"dash": "/dept-opportunities", "todo": "/dept-opportunities/list?review=unreviewed", "list": "/dept-opportunities/list", "group": "/dept-opportunities/list?view=group",
+            "detail": f"/dept-opportunities/{d.id}", "edit": f"/dept-opportunities/{d.id}/edit"}
+    out = {}
+    for key, url in urls.items():
+        page = client.get(url).text
+        out[key] = page[page.index("<main"):]
+    return out
+
+
+@pytest.mark.parametrize("customer", ["known", "new"])
+def test_dept_opportunity_marks_fit_the_viewer(db, world, customer):
+    """본부 건 표시 맞춤 (2027-01-01): 만든 사람과 같은 팀, 관리자에게는 "영업기회로 이어짐", 다른 사람의 화면은 만들기 전과 글자 하나까지 같다."""
+    kim, lee, park, d = world["kim"], world["lee"], world["park"], world["dept"]
+    now = datetime.now()
+    d.first_seen_at, d.expected_date = now, date.today() + timedelta(days=30)
+    db.add(DeptOpportunityImport(created_at=now, filename="a.xlsx", total=2, created=2, updated=0, removed=0, skipped=0))
+    db.add(DeptOpportunity(code="D2", name="남은 건", dept="본부", client="다른고객", amount=1_500_000_000, expected_date=d.expected_date, first_seen_at=now))
+    if customer == "new":
+        d.client = "처음 보는 공사"
+    make_user(db, "boss", role="admin")
+    db.commit()
+    boss = _login(kim.app, "boss")
+    urls = [f"/customers/{world['other'].id}", f"/customers/{world['cust'].id}"]
+    before, mine = _dept_screens(park, d), _dept_screens(kim, d)
+    cust_before = [(p := park.get(u).text)[p.index("<main"):] for u in urls]
+    assert "물류센터 구축" in mine["dash"] and "미검토</small><strong>2건" in mine["dash"] and ontology.DEPT_OPP_JOINED not in "".join(mine.values())
+    links = select(LinkChange.id).where((LinkChange.a_type == "dept_opportunity") | (LinkChange.b_type == "dept_opportunity"))
+    links_before = db.scalars(links).all()
+    kept = (d.review_status, d.customer_id, d.updated_at)
+    kim.post("/opportunities", data=_fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities"), follow_redirects=False)
+    [o] = _all(db)
+    assert (d.review_status, d.customer_id, d.updated_at) == kept == ("unreviewed", None, kept[2])
+    assert db.scalars(links).all() == links_before
+    after = _dept_screens(park, d)
+    same = list(after) if customer == "known" else ["dash", "todo", "list", "group"]  # 새 고객은 모두가 보는 기록이라 고객을 고르는 칸에는 나온다
+    assert {k: after[k] for k in same} == {k: before[k] for k in same}
+    assert not any(t in "".join(after.values()) for t in (ontology.DEPT_OPP_JOINED, f"/opportunities/{o.id}"))
+    if customer == "known":
+        assert "물류센터" not in "".join(cust_before) and all("물류센터" not in _dept_part(park.get(u).text) for u in urls)
+    for c in (kim, lee, boss):
+        now_ = _dept_screens(c, d)
+        assert "물류센터 구축" not in now_["dash"] and "남은 건" in now_["dash"] and "미검토</small><strong>1건" in now_["dash"]
+        assert "물류센터 구축" not in now_["todo"] and "남은 건" in now_["todo"]
+        assert "물류센터 구축" in now_["list"] and ontology.DEPT_OPP_JOINED in now_["list"] and "미검토 1" in now_["group"]
+        box = now_["detail"][now_["detail"].index('id="h-mine"'):]
+        assert ontology.DEPT_OPP_JOINED in box[:box.index("</section>")] and "미검토" not in box[:box.index("</section>")] and f"/opportunities/{o.id}" in box
+
+
+def _dept_part(page: str) -> str:
+    """고객 화면에서 본부 영업기회를 가리키는 줄만."""
+    return " ".join(line for line in page.splitlines() if "dept-opportunities/" in line)
+
+
+def test_dept_opportunity_keeps_what_people_decided(db, world):
+    kim, d = world["kim"], world["dept"]
+    d.review_status, d.customer_id = "skip", world["cust"].id
+    db.commit()
+    f = {**_fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities"), "customer_id": str(world["other"].id)}
+    kim.post("/opportunities", data=f, follow_redirects=False)
+    db.expire_all()
+    assert (d.review_status, d.customer_id) == ("skip", world["cust"].id) and _all(db)[0].customer_id == world["other"].id
+    page = kim.get(f"/dept-opportunities/{d.id}").text
+    assert ontology.DEPT_OPP_JOINED in page and "해당 없음" in page  # 사람이 고른 상태는 함께 보인다
 
 
 def test_started_elsewhere_still_shows_four_boxes_and_one_line(db, world):

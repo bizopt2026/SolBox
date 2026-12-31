@@ -4,7 +4,7 @@
 {# 발주계획 상세 (2026-12-10 2단계): 계획 정보, 담당 부서·연락처, 이어진 입찰 공고 #}
 {% block content %}
 {% set on = mark and mark.starred %}
-{% call page_header(p.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), ("발주계획", "/bid-plans"), (p.title, none)], cls="detail", status=('<span class="badge tone-ok" data-code="noticed">공고됨</span>' | safe if p.notice_nos else none)) %}
+{% call page_header(p.title, crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("입찰 공고", "/bids"), ("발주계획", "/bid-plans"), (p.title, none)], cls="detail", status=('<span class="badge tone-ok" data-code="noticed">공고됨</span>' | safe if p.notice_nos else none)) %}
   <form method="post" action="/bid-plans/{{ p.id }}/star" class="inline"><input type="hidden" name="next" value="/bid-plans/{{ p.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
 {% endcall %}
 <div class="dgrid">

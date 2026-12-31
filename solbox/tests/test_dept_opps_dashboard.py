@@ -137,13 +137,40 @@ def test_what_to_look_at_comes_first(user_client, db):
     assert at == sorted(at) and page.count('id="dept-first"') == 1 and "먼저 볼 건이 없어요" not in page
 
 
+def test_first_list_is_short_unreviewed_and_says_why(user_client, admin_client, db):
+    """첫 화면은 먼저 볼 건 하나 (2027-01-01): 검토한 건은 빼고, 한 건은 한 번만, 까닭은 모두, 파란 버튼은 첫 줄 하나."""
+    a, c = _seed(db)
+    d = dept_opp_stats.dashboard(db, TODAY)
+    assert [(f.pick.name, f.why) for f in d.first] == [
+        ("건 A", ["곧 마감", "새로 온 건"]), ("건 C", ["곧 마감", "새로 온 건", "AI 추천 있음"]), ("건 D", ["새로 온 건"]), ("건 E", ["새로 온 건"])]
+    page = admin_client.get("/dept-opportunities").text
+    main = page[page.index('<main id="main"'):]
+    assert re.findall(r'class="button small primary" href="([^"]+)"', main) == [f"/dept-opportunities/{a.id}"] and 'class="button primary"' not in main
+    top = main[main.index('id="dept-first"'):main.index("</section>")]
+    assert "곧 마감 · 새로 온 건" in top and "이번에 새로 온 건 6건" in top and "검토 안 한 건 5건 모두 보기" in top
+    for i in range(9):
+        _add(db, f"Z{i}", amount=EOK, expected_date=TODAY + timedelta(days=9))
+    db.commit()
+    assert len(dept_opp_stats.dashboard(db, TODAY).first) == dept_opp_stats.FIRST_SHOWN
+
+
+def test_numbers_and_briefing_are_folded(user_client, db):
+    _seed(db)
+    page = user_client.get("/dept-opportunities").text
+    folds = dict(re.findall(r'<details class="formsec more-fold dept-fold" id="(\w+)"([^>]*)>', page))
+    assert set(folds) == {"briefing", "numbers"} and all(" open" not in x for x in folds.values())
+    assert page.index('id="numbers"') < page.index("dept-tiles") and "바뀜 2 · 빠짐 1 · 건너뜀 3" in page[page.index('id="numbers"'):]
+    imp = db.scalar(select(DeptOpportunityImport))
+    assert ' id="briefing" open>' in user_client.get(f"/dept-opportunities?imp={imp.id}").text  # 브리핑을 보러 온 주소
+
+
 def test_nothing_to_look_at_is_one_line(user_client, db):
     _seed(db)
     for d in db.scalars(select(DeptOpportunity)):  # 모두 살펴봤고 새로 온 것도 아니다
         d.review_status, d.first_seen_at, d.ai_suggestions = "skip", datetime(2020, 1, 1), []
     db.commit()
     page = user_client.get("/dept-opportunities").text
-    assert "지금 먼저 볼 건이 없어요." in page and page.count("해당하는 건이 없어요.") == 0 and "dept-picks" not in page
+    assert "지금 먼저 볼 건이 없어요." in page and page.count("해당하는 건이 없어요.") == 0 and '<ul class="dept-first">' not in page
 
 
 def test_new_list_filters(user_client, db):

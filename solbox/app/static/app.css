@@ -116,9 +116,9 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
 .brand:hover { text-decoration: none; }
 .mark { width: 30px; height: 30px; flex: none; border-radius: var(--r-sm); background: var(--brand); display: grid; place-items: center; }
 .mark svg { display: block; width: 18px; height: 18px; color: var(--brand-ink); }  /* 표지: 열린 상자 위로 솔루션 하나가 올라온 모양 = 솔루션 박스 (unslop 2026-12-04, 파비콘과 같은 그림) */
-.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .brand b { font-size: var(--fs-lead); font-weight: var(--fw-display); letter-spacing: 0; }
-.brand small { color: var(--ink-3); font-size: var(--fs-small); margin-top: 1px; }
+.brand small { color: var(--ink-3); font-size: var(--fs-small); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 팀 이름이 길면 줄여 보인다 (전체는 title) */
 /* 올리기는 어디서나 닿는 보조 동작: 꽉 찬 브랜드색은 화면 제목 줄의 다음 동작 하나만 쓴다 (디자인컨셉 원칙 2, UX 2026-12-02 F2) */
 .cta { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 36px; background: var(--surface); color: var(--brand); border: 1px solid var(--brand-line); border-radius: var(--r); padding: 0 var(--s3); font-weight: var(--fw-strong); }
 .cta:hover { background: var(--brand-soft); border-color: var(--brand); text-decoration: none; }
@@ -1506,10 +1506,22 @@ button.chip.starter:hover { border-color: var(--brand); background: var(--brand-
 .gl-row:first-child { border-top: 0; }
 .glossary dt { font-weight: var(--fw-strong); }
 .glossary dd { margin: 0; color: var(--ink-2); }
-.howto { display: grid; gap: var(--s2); }
+.howto, .howto-list { display: grid; gap: var(--s2); }
+.help-group > .howto-list { padding-bottom: var(--s4); }
+.help-group > summary, .help-sec > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); word-break: keep-all; }
+.help-group > summary > .muted, .help-sec > summary > .muted { font-size: var(--fs-note); font-weight: var(--fw-text); }
+.help-sec > summary { min-height: 32px; cursor: pointer; }
+.help-sec > summary h2 { margin: 0; }
+.help-sec[open] > summary { margin-bottom: var(--s3); }
+.faq { list-style: none; margin: 0; padding: 0; }
+.faq > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.faq > li:first-child { border-top: 0; padding-top: 0; }
+.faq-main { flex: 1 1 320px; min-width: 0; }
+.faq h3 { margin: 0 0 var(--s05); font-size: var(--fs-card); }
+.faq p { margin: 0; color: var(--ink-2); word-break: keep-all; }
 .howto details { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 var(--s4); background: var(--surface); }
 .howto summary { cursor: pointer; padding: var(--s3) 0; min-height: var(--tap); font-weight: var(--fw-strong); }
-.howto details[open] summary { border-bottom: 1px solid var(--line); margin-bottom: var(--s3); }
+.howto details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: var(--s3); }
 .howto ol { margin: 0 0 var(--s3); padding-left: 22px; display: grid; gap: var(--s15); }
 .howto p { margin: 0 0 var(--s3); }
 .keys { gap: var(--s2); }
@@ -2190,7 +2202,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .dept-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dept-tiles a.stat-tile { color: inherit; text-decoration: none; }
 .dept-tiles a.stat-tile:hover { border-color: var(--brand); }
-.dept-brief:empty { display: none; }
 .dept-brief-summary { margin: 0 0 var(--s3); }
 .dept-brief-picks { list-style: none; margin: 0 0 var(--s3); padding: 0; }
 .dept-brief-picks li { display: grid; gap: var(--s1); padding: var(--s2) 0; border-top: 1px solid var(--line); }
@@ -2202,14 +2213,13 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .dept-brief-watch { margin: 0; padding-left: 1.2em; }
 .card-title { margin: 0 0 var(--s3); font-size: var(--fs-section); }
 .card-title .muted { font-size: var(--fs-small); font-weight: var(--fw-text); margin-left: var(--s15); }
-.dept-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
-.dept-pick-group h3 { margin: 0 0 var(--s2); font-size: var(--fs-body); }
-.dept-pick-group h3 .muted { display: block; font-size: var(--fs-small); font-weight: var(--fw-text); }
-.dept-pick-list { list-style: none; margin: 0; padding: 0; }
-.dept-pick-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s2); padding: var(--s15) 0; border-top: 1px solid var(--line); }
-.dept-pick-list li a { overflow-wrap: anywhere; }
-.dept-pick-list li .muted { grid-column: 1; font-size: var(--fs-small); }
-.dept-pick-list li .num { grid-row: 1; grid-column: 2; }
+.dept-first { list-style: none; margin: 0; padding: 0; }
+.dept-first li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s1) var(--s3); padding: var(--s25) 0; border-top: 1px solid var(--line); }
+.dept-first li:first-child { border-top: 0; }
+.dept-first .df-main > a { font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.dept-first small { display: block; font-size: var(--fs-small); word-break: keep-all; overflow-wrap: anywhere; }
+.dept-fold { margin-top: var(--s3); }
+.dept-fold[open] > summary { margin-bottom: var(--gap); }
 .dept-pick-all { margin: var(--s2) 0 0; font-size: var(--fs-note); }
 .dept-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s15); }
 .dept-bars a { display: grid; grid-template-columns: minmax(80px, 200px) minmax(0, 1fr) auto; align-items: center; gap: var(--s3); color: inherit; text-decoration: none; }
@@ -2229,7 +2239,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .dept-months a:hover .dept-month-fill { background: var(--brand-deep); }
 @media (max-width: 860px) {
   .dept-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dept-picks { grid-template-columns: minmax(0, 1fr); }
+  .dept-first li { grid-template-columns: minmax(0, 1fr) auto; }
+  .dept-first .df-main { grid-column: 1 / -1; }
   .dept-bars a { grid-template-columns: minmax(0, 1fr) auto; }
   .dept-bar-track { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -2253,7 +2264,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .help-find input { width: 100%; min-height: 36px; }
 .help-find-none { margin: 0 0 var(--gap); }
 .ph-help { margin-left: var(--s1); font-size: var(--fs-note); white-space: nowrap; }
-[id^="h-"], .howto > details { scroll-margin-top: 132px; }
+[id^="h-"], .howto details { scroll-margin-top: 132px; }
 @media (max-width: 759px) { .help-toc { top: 0; } }
 /* 터치 기기 문구 (UX 2026-12-02 재비평 F19): 마우스가 없으면 "끌어다 놓기"·Ctrl+V 대신 누르기 안내 */
 .for-touch { display: none; }
@@ -2351,8 +2362,6 @@ button.chip.pick-cust[aria-pressed="true"] { border-color: var(--brand); backgro
 .wk-move .wk-in { color: var(--ok); font-weight: var(--fw-strong); }
 .wk-move .wk-out { color: var(--ink-2); font-weight: var(--fw-strong); }
 /* 5차 F20: 도움말 묶음 제목, ? 단축키 표 */
-.howto-group { margin: var(--s5) 0 var(--s2); font-size: var(--fs-card); color: var(--ink-2); scroll-margin-top: 80px; }
-.howto-group:first-child { margin-top: 0; }
 .keys-dialog { max-width: min(480px, calc(100vw - 32px)); padding: var(--s5); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); }
 .keys-dialog::backdrop { background: var(--scrim); }
 .keys-dialog h2 { margin-top: 0; }

@@ -433,11 +433,13 @@
   // 도움말 (UX 2026-12-02 F21): 주소 조각(#sales 등)의 항목을 펼치고, 찾기 칸은 글이 맞는 항목만 펼쳐 보인다
   var helpFind = document.getElementById("help-find");
   if (helpFind) {
-    var howto = Array.prototype.slice.call(document.querySelectorAll(".howto > details"));
+    var howto = Array.prototype.slice.call(document.querySelectorAll(".howto-list > details"));
     var openHash = function () {
       var id = decodeURIComponent((location.hash || "").slice(1));
       var d = id && document.getElementById(id);
-      if (d && d.tagName === "DETAILS") { d.open = true; d.scrollIntoView({ block: "start" }); }
+      if (!d) return;
+      for (var up = d; up; up = up.parentElement) { if (up.tagName === "DETAILS") up.open = true; }  // 묶음 안의 항목이면 묶음도 편다 (2027-01-01)
+      if (d.tagName === "DETAILS") d.scrollIntoView({ block: "start" });
     };
     openHash();
     window.addEventListener("hashchange", openHash);
@@ -446,7 +448,8 @@
     helpFind.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
     // 용어·단계 표의 줄도 거르고, 맞는 것이 없는 구역은 숨긴다. 맞은 수를 알린다 (4차 개선: "이럴 땐 이렇게"만 걸렀다)
     var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
-    var flowCard = document.querySelector(".help-flow");
+    var flowCard = document.querySelector(".help-flow"), faqCard = document.querySelector(".help-faq");
+    var folds = Array.prototype.slice.call(document.querySelectorAll("details.help-group, details.help-sec"));  // 찾는 동안만 펴고, 지우면 다시 접는다
     var countBox = document.getElementById("help-find-count");
     var keyRows = Array.prototype.slice.call(document.querySelectorAll("dl.keys > div"));  // 단축키 표도 거른다 (7차 비평 F18)
     var findSearch = document.getElementById("help-find-search");
@@ -521,6 +524,12 @@
         sec.hidden = !!q && !shown;
       });
       if (flowCard) flowCard.hidden = !!q;
+      if (faqCard) faqCard.hidden = !!q;
+      folds.forEach(function (g) {
+        if (g.classList.contains("help-group")) g.hidden = !!q && !g.querySelector(".howto-list > details:not([hidden])");
+        g.open = !!q;
+      });
+      if (!q) howto.forEach(function (d) { d.open = false; });
       var nothing = q && hits === 0 && rowHits === 0 && keyHits === 0;
       if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
       if (none) none.hidden = !nothing;
