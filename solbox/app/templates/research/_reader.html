@@ -1,0 +1,42 @@
+{# 조사 상세의 읽기 칸 (조각: GET /research/runs/<번호>/read?item=, 담기·되돌리기의 htmx 답). 좁은 화면에서는 app.js 가 아래에서 올라오는 판에 넣는다.
+   값: _run_ctx (entry, rows …) + similar(비슷한 자료를 물을 때), done(방금 한 일의 알림), undoable·undo_shelf #}
+{% from "research/_parts.html" import flag, mark, material_url, source_items %}
+{% set e = entry %}
+<article class="r-read" id="r-read" aria-label="읽기" tabindex="-1"{% if e %} data-item="{{ e.param }}"{% endif %}>
+{% if e %}{% set at = rows.index(e) %}{% set prev = rows[at - 1] if at else none %}{% set next = rows[at + 1] if at + 1 < rows | length else none %}
+  <p class="r-k">{{ e.group_name }}{% if e.who %} · {{ e.who }}{% endif %} {% if e.push %}<span class="badge tone-slate">기존 솔루션</span>{% endif %}{% if not (unopened_all and e.flag == "unopened") %}{{ flag(e.flag) }}{% endif %}</p>
+  <h2>{{ e.title }}</h2>
+  {% if e.body %}<p class="r-s">{{ e.body }}</p>{% endif %}
+  {% if e.reason %}<h3>제안한 이유</h3><p class="r-s">{{ e.reason }}</p>{% endif %}
+  {% if e.unverified %}<h3>확인하지 못한 점</h3><ul class="r-uv">{% for u in e.unverified %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+  <h3>출처{% if e.sources %} {{ e.sources | length }}개{% endif %}</h3>
+  {% if e.sources %}{{ source_items(e.sources, src, link, quiet=e.flag == "unopened") }}{% else %}<p class="muted">출처가 없어요. 내용을 그대로 쓰지 마세요.</p>{% endif %}
+  {% if e.flag == "unopened" and not unopened_all %}<p class="r-un">검색 결과의 제목과 요약만 보고 정리했어요. 링크를 열어 확인해 주세요.</p>{% endif %}
+  {% for n in e.notes %}<p class="r-un">{{ n }}</p>{% endfor %}
+  {% if e.push %}
+  <div class="r-act">{% for s in e.solutions %}<a class="button" href="{{ material_url(s) }}">{{ s.name if e.solutions | length > 1 else "솔루션 열기" }}</a>{% endfor %}<span class="muted">이미 있는 솔루션 이야기라 {{ ont.CANDIDATE_SHORT }}로 담지 않아요.</span></div>
+  {% elif e.material %}
+  <div class="r-act r-done">{{ mark(e.material) }}<span>{% if not is_candidate(e.material) %}솔루션 목록에 있어요.{% elif e.material.candidate_shelved_at %}보관한 {{ ont.CANDIDATE_SHORT }}예요.{% else %}{{ ont.CANDIDATE_SHORT }}로 담았어요.{% endif %}</span><a class="button" href="{{ material_url(e.material) }}">{{ ont.CANDIDATE_SHORT if is_candidate(e.material) else "솔루션" }} 보기</a></div>
+  {% elif e.pickable %}{% set kind, index = e.source_kind %}{% set action = "/research/runs/" ~ run.id ~ "/candidate" %}
+  {% macro hidden() %}<input type="hidden" name="source" value="{{ kind }}"><input type="hidden" name="report_id" value="{{ e.report_id }}"><input type="hidden" name="index" value="{{ index }}">{% endmacro %}
+  {% if similar %}{% set m, f = similar.material, similar.found %}
+  <div class="r-dup" role="group" aria-labelledby="r-dup-t"><p id="r-dup-t"><b>비슷한 {{ ont.CANDIDATE_SHORT }}가 이미 있어요.</b></p>
+    <p class="r-dn">{% if m.candidate_shelved_at %}{{ mark(m) }} {% endif %}<b>{{ m.name }}</b>{% if f and f.day %}<br><span class="muted">{{ view.short_day(f.day) }} 조사에서 나왔어요</span>{% endif %}</p>
+    <form class="r-act" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#r-read" hx-swap="outerHTML">{{ hidden() }}
+      <button type="submit" class="primary" name="choice" value="{{ m.id }}">{{ "다시 꺼내서 묶기" if m.candidate_shelved_at else "이 자료에 묶기" }}</button><button type="submit" name="choice" value="new">따로 담기</button><a class="button ghost" href="/research/runs/{{ run.id }}?item={{ e.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ e.param }}">취소</a></form></div>
+  {% else %}
+  <div class="r-act"><form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#r-read" hx-swap="outerHTML">{{ hidden() }}<button type="submit" class="primary">{{ ont.CANDIDATE_ACTION }}</button></form><a class="button" href="/ai/research_report/{{ e.report_id }}/{{ e.key }}">{{ ("AI 대화 " ~ e.chats) if e.chats else "AI와 검토" }}</a></div>
+  {% endif %}{% endif %}
+  <nav class="r-pn" aria-label="항목 넘기기">
+    {% if prev %}<a class="button ghost" href="/research/runs/{{ run.id }}?item={{ prev.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ prev.param }}">← 이전</a>{% else %}<span class="button ghost" aria-disabled="true">← 이전</span>{% endif %}
+    <span class="muted">{{ at + 1 }} / {{ rows | length }}</span>
+    {% if next %}<a class="button ghost" href="/research/runs/{{ run.id }}?item={{ next.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ next.param }}">다음 →</a>{% else %}<span class="button ghost" aria-disabled="true">다음 →</span>{% endif %}
+  </nav>
+{% else %}<p class="muted">읽을 항목이 없어요.</p>{% endif %}
+</article>
+{% if done and e %}{# htmx 로 담았을 때 목차의 표시·제목 줄의 건수·알림도 함께 바꾼다 #}
+<span class="r-mark" id="mark-{{ e.param }}" hx-swap-oob="true">{{ mark(e.material) }}</span>
+<span id="r-picked" hx-swap-oob="true">{% if picked %}<a class="button" href="/research/candidates?run={{ run.id }}">이 조사의 {{ ont.CANDIDATE_SHORT }} {{ picked }}건</a>{% endif %}</span>
+<div id="r-toast" hx-swap-oob="true" role="status"><div class="flash {{ done.tone }} fu-notice is-floating"><span class="flash-text">{{ done.text }}</span>{% if undoable and e.material %}{% set undo_url = "/research/runs/" ~ run.id ~ "/candidate/undo" %}
+  <form method="post" action="{{ undo_url }}" hx-post="{{ undo_url }}" hx-target="#r-read" hx-swap="outerHTML" class="inline-form flash-undo"><input type="hidden" name="material_id" value="{{ e.material.id }}"><input type="hidden" name="item" value="{{ e.param }}">{% if undo_shelf %}<input type="hidden" name="shelf" value="1">{% endif %}<button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div></div>
+{% endif %}
