@@ -159,12 +159,12 @@ def test_pdf_button_make_preview_download(app, user_client, db, settings, monkey
     p, deck = _built(user_client, db, settings)
     _fake_convert(monkeypatch)
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "PDF 만들기 (미리보기)" in page and "PDF 미리보기" not in page
+    assert "고객용 PDF 만들기" in page and "PDF 미리보기" not in page
     r = user_client.post(f"/proposals/{p.id}/deck/pdf", data={"back": "outline"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith(f"/proposals/{p.id}/outline?notice=pdf_built")
     assert pdf_export.pdf_path(deck).is_file()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "PDF 미리보기" in page and "고객용 PDF 내려받기" in page and "PDF 만들기 (미리보기)" not in page
+    assert "PDF 미리보기" in page and "고객용 PDF 내려받기" in page and "고객용 PDF 만들기" not in page
     r = user_client.get(f"/proposals/{p.id}/deck/pdf")
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf" and r.headers["content-disposition"].startswith("inline;")
     assert user_client.get(f"/proposals/{p.id}/deck/pdf?download=1").headers["content-disposition"].startswith("attachment;")

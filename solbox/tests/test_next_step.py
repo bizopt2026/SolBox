@@ -74,8 +74,8 @@ def test_proposal_rows_in_order(db, settings, world):
     assert (s.code, s.primary.post, s.primary.ai) == ("outline", f"{u}/outline", True)
     p.outline = {**OUTLINE, "slides": [{"title": "표지", "needs_check": ["금액 확인", "기간 확인"]}]}
     s = _p(db, settings, world, p)
-    assert (s.code, s.primary.label, s.primary.href, s.secondary.label, s.secondary.post) == ("check", "구성안 확인하기", f"{u}/outline", "PPT 만들기", f"{u}/deck")
-    assert "2개" in s.text and "2개" in s.short
+    assert (s.code, s.primary.label, s.primary.href, s.secondary.label, s.secondary.post) == ("check", "확인하기", f"{u}/outline?open=0#slide-0", "PPT 만들기", f"{u}/deck")
+    assert "2곳" in s.text and "2곳" in s.short
     p.outline = OUTLINE
     s = _p(db, settings, world, p)
     assert (s.code, s.primary.post, s.primary.ai, s.secondary.label) == ("deck", f"{u}/deck", False, "구성안 보기")
@@ -83,6 +83,10 @@ def test_proposal_rows_in_order(db, settings, world):
     p.outline_updated_at = datetime(2027, 1, 3)
     assert _p(db, settings, world, p).code == "deck_stale"
     p.outline_updated_at = datetime(2027, 1, 1)
+    p.outline = {**OUTLINE, "slides": [{"title": "표지"}, {"title": "효과", "needs_check": ["금액 확인"]}]}  # 만든 뒤에도 확인할 곳이 남았으면 내려받기보다 먼저
+    s = _p(db, settings, world, p)
+    assert (s.code, s.primary.href, s.secondary.label, s.secondary.href) == ("check_deck", f"{u}/outline?open=1#slide-1", "고객용 PPT 내려받기", f"{u}/deck") and "1곳" in s.text
+    p.outline = OUTLINE
     s = _p(db, settings, world, p)
     assert (s.code, s.primary.href, s.secondary.href) == ("no_opportunity", f"{u}/deck", f"/opportunities/new?proposal_id={p.id}")
     o = _opp(db, world)

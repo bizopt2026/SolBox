@@ -28,7 +28,7 @@ from app.korean import josa
 from app.models import (
     AIJob, BM, Contract, Customer, CustomerNeed, Intake, Opportunity, Partner, Project, Proposal, Solution, Strategy, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
-from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, unresolved_check_count
+from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, unresolved_check_count
 
 
 @dataclass(frozen=True)
@@ -155,10 +155,12 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
             return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"))
         return step("directions", "AI가 제안 방향 3가지를 만들어 줘요.", "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True))
     confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
+    left, first = unresolved_check_count(p.outline), next(iter(open_check_slides(p.outline)), None)
+    check = Action("확인하기", f"{url}/outline" + (f"?open={first['index']}#slide-{first['index']}" if first else ""))  # 확인할 첫 장이 펴진 구성안
     if not p.deck_name:
         build = Action("PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
-        if left := unresolved_check_count(p.outline):
-            return step("check", f"확인할 항목이 {left}개 있어요. 보고 나서 PPT를 만들어요.", f"확인할 항목 {left}개", replace(outline, label="구성안 확인하기"), build)
+        if left:
+            return step("check", f"확인할 곳이 {left}곳 있어요. 보고 나서 PPT를 만들어요.", f"확인할 곳 {left}곳", check, build)
         return step("deck", "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
     rebuild = Action("PPT 다시 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     if deck_is_stale(p):
@@ -166,13 +168,15 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
     if deck_is_old(p, decks_dir):  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
         return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
+    if left:  # 만들 수는 있어도, 고객에게 보내기 전에 볼 곳이 먼저다. 내려받기는 막지 않는다
+        return step("check_deck", f"고객에게 보내기 전에 확인할 곳이 {left}곳 있어요.", f"확인할 곳 {left}곳", check, download)
     if is_group(p):  # 다수 고객 제안은 한 고객의 영업기회에 잇지 않는다
         return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", "/activities/new"))
     if opportunity is HIDDEN:
         return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", f"/activities/new?customer_id={p.customer_id}"))
     if opportunity is None:
         return step("no_opportunity", "제안서가 완성됐어요. 고객에게 전하고 영업기회로 관리해요.", "영업기회 만들기", download, Action("영업기회 만들기", f"/opportunities/new?proposal_id={p.id}"))
-    return step("done", "제안서가 완성됐어요. 고객 반응은 영업기회에 적어요.", "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"))
+    return step("done", "제안서가 완성됐어요. 전한 뒤 영업기회에 적어요.", "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"))
 
 
 def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:
