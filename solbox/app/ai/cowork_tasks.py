@@ -108,7 +108,8 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     )
     tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
-    source, said = ctx.source + "\n" + cowork.web_evidence(thread) + "\n" + material_text, "\n".join(m.content or "" for m in recent if m.role == "user")
+    # 근거 확인 원문에는 본문을 확인한 자료만 넣는다 (웹 메모의 열지 못한 사실과 같은 규칙: 확인하지 않은 글로 "근거 확인됨"이 되지 않게)
+    source, said = ctx.source + "\n" + cowork.web_evidence(thread) + "\n" + "\n".join(m.text for m in found if m.proven), "\n".join(m.content or "" for m in recent if m.role == "user")
     basis_rev = cowork.basis_rev(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다 (리서치 항목은 고치지 않아 "")
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡지 않는다
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
@@ -124,7 +125,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     moved = (thread.target_type, thread.target_id, thread.target_item) != (code, target_id, item)  # 답을 쓰는 동안 과제로 옮겨졌다: 옛 대상의 제안은 붙이지 않는다
     target = None if moved else cowork.get_target(db, code, target_id, item)
     db.add(AIMessage(thread_id=tid, role="assistant", content=answer, user_id=asker,
-                     suggestions=[] if target is None else cowork.clean_suggestions(raw, code, source, said, basis_rev, target)))
+                     suggestions=[] if target is None else materials.mark_suggestions(cowork.clean_suggestions(raw, code, source, said, basis_rev, target), answer, found)))
     thread.active_job_id = None
     cited = [i for i in materials.cited_ids(answer) if i in material_ids]
     if cited and target is not None:

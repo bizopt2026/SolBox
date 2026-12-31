@@ -612,6 +612,33 @@ def _forget_deleted(session: Session, _ctx, _instances) -> None:
         session.execute(delete(MaterialUse).where(MaterialUse.target_type == code, MaterialUse.target_id == i))
 
 
+# ---- 다른 기록으로 옮겨 적을 때 미확인 표시가 따라가게 (보안팀 확인 2026-12-31) ----
+
+MARK = "(리서치 자료 본문 미확인)"  # AI 가 확인하지 않은 자료를 근거로 쓴 글을 기록의 칸에 옮길 때 끝에 붙는 표시. 지식 사본에도 남아 다른 AI 가 읽는다
+MARKED_KINDS = ("memo", "summary", "description", "usage_direction", "target_customers", "revenue_model", "next_step", "progress")  # AI 대화의 제안 가운데 글을 옮기는 종류
+
+
+def marked(text: str, infos, limit: int = 300) -> str:
+    """`infos` 가운데 확인하지 않은 자료가 있으면 글 끝에 `MARK` 를 붙인다 (이미 있으면 그대로, 표시가 잘리지 않게 글을 먼저 줄인다)."""
+    text = (text or "").strip()
+    if not text or MARK in text or all(i.proven for i in infos):
+        return text
+    return f"{text[:limit - len(MARK) - 1].rstrip()} {MARK}"
+
+
+def mark_suggestions(suggestions: list[dict], answer: str, given: list[Info]) -> list[dict]:
+    """AI 대화가 낸 반영 제안: 확인하지 않은 자료에 기댄 글이면 값 끝에 표시를 붙인다 (사람이 [반영]을 누르면 표시째 기록에 들어간다).
+    그 답이 미확인 자료를 인용했고 근거를 확인된 글에서 찾지 못했거나, 값이나 근거에 그 자료에만 나오는 숫자가 있으면 기댄 것으로 본다. 새 목록."""
+    shut = [m for m in given if not m.proven]
+    if not shut:
+        return suggestions
+    cited = set(cited_ids(answer))
+    leaning = any(m.id in cited for m in shut)
+    numbers = _claim_numbers(t for m in shut for t in (m.name, m.text)) - _claim_numbers(m.text for m in given if m.proven)
+    return [{**s, "value": marked(s["value"], shut)} if s.get("kind") in MARKED_KINDS
+            and (leaning and not (s.get("verified") or s.get("from_chat")) or _claim_numbers([s["value"], s.get("evidence")]) & numbers) else s for s in suggestions]
+
+
 # ---- 제안: 확인하지 않은 자료가 고객에게 사실로 가지 않게 ----
 
 def _unverified(db: Session, paths) -> dict[int, Info]:

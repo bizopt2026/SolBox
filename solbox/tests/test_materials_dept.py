@@ -48,6 +48,7 @@ def test_point_with_solution_and_material(app, user_client, db, settings, fake_c
     assert [(u.by, u.where) for u in materials.uses(db, [m])[m.id]] == [("ai", dept_opps.CITED_PLACE)]
     user_client.post(f"/dept-opportunities/{d.id}/suggestions/{s.id}/apply")
     db.expire_all()
+    assert d.candidates[0].reason == f"교체 전에 진단부터 권해요 {materials.MARK}"  # 근거를 확인하지 않은 말은 표시째 옮긴다
     assert [c.solution_id for c in d.candidates] == [s.id] and materials.attached_ids(db, "dept_opportunity", d.id) == [m.id]
     assert [u.by for u in materials.uses(db, [m])[m.id]] == ["user"]
 

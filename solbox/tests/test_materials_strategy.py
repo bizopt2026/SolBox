@@ -1,9 +1,12 @@
 """사업 방향에서 리서치 자료 쓰기: 만들 때 고르기, 옆 칸 카드, AI 대화가 읽고 출처를 다는 것."""
+import json
+
 import pytest
 
 from app import materials
+from app.ai.cowork_tasks import SUGGEST_CLOSE, SUGGEST_OPEN
 from app.ai.queue import process_next
-from app.models import AIThread, Initiative, Strategy
+from app.models import BM, AIMessage, AIThread, Initiative, Strategy
 from tests.test_materials import OPEN, SHUT, material, survey
 
 pytestmark = pytest.mark.usefixtures("worker_on")
@@ -55,3 +58,21 @@ def test_other_targets_do_not_get_materials_by_themselves(app, user_client, db, 
     fake_claude.set(mode="ok", result="답")
     ask(app, settings, user_client, f"/cowork/initiative/{i.id}/threads")
     assert "공공 태양광 의무화" not in fake_claude.calls()[0]["stdin"] and db.query(AIThread).count() == 1
+
+
+def test_suggestion_on_unverified_material_keeps_the_mark(app, user_client, db, settings, fake_claude):
+    """AI 대화의 제안을 [반영]해 기록으로 옮겨도 본문 미확인 표시가 따라간다. 미확인 자료의 글은 "근거 확인됨"이 되지 않는다."""
+    shut, good = found(db, "태양광 구독 전망", SHUT, "구독 수요가 31.7퍼센트 늘어난다"), found(db, "태양광 구독 제도", OPEN, "제도가 구독을 허용한다")
+    b = BM(name="태양광 구독", kind="existing")
+    db.add(b)
+    db.commit()
+    body = [{"kind": "memo", "value": "구독 수요가 크게 는다", "evidence": "구독 수요가 31.7퍼센트 늘어난다"}, {"kind": "summary", "value": "제도가 허용한 구독", "evidence": "제도가 구독을 허용한다"}]
+    fake_claude.set(mode="ok", result=f"권해요 ({materials.path_of(shut.id)}).\n{SUGGEST_OPEN}\n{json.dumps(body, ensure_ascii=False)}\n{SUGGEST_CLOSE}")
+    ask(app, settings, user_client, f"/cowork/bm/{b.id}/threads")
+    m = db.query(AIMessage).filter_by(role="assistant").one()
+    memo, summary = m.suggestions
+    assert memo["value"].endswith(materials.MARK) and not memo["verified"]
+    assert summary["value"] == "제도가 허용한 구독" and summary["verified"]
+    user_client.post(f"/cowork/threads/{m.thread_id}/messages/{m.id}/suggestions/{memo['id']}/apply")
+    db.expire_all()
+    assert materials.MARK in b.memo
