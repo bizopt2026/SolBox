@@ -2028,14 +2028,16 @@ SLIDE_FORM_LABELS = {
     "cover_art": "표지 그림", "cover_facts": "핵심 세 마디",
     "remains": "남는 문제", "decide": "정할 것", "how": "정하는 방법", "step_tasks": "단계별 하는 일", "step_outputs": "단계별 결과물",
     "aux_kpis": "보조 숫자 띠", "aux_chart_type": "보조 그래프 종류", "aux_chart_data": "보조 그래프 값", "aux_unit": "보조 그래프 단위", "aux_note": "보조 그래프 기준",
+    "ev_chart_title": "그래프 제목", "ev_list_title": "목록 제목", "ev_list": "오른쪽 목록", "ev_sides": "두 구간",
     "section": "섹션", "icons": "아이콘", **{f"variant_{k}": "모양" for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram")},
 }
 # 장 모양 (제안서 스킬 3): 종류마다 기본("")과 고를 수 있는 모양. 빈 값은 지금 모양(기본)이다. 한도를 넘으면 그릴 때 기본 모양으로 돌아간다 (`deck.paginate`).
 SLIDE_VARIANTS: dict[str, dict[str, str]] = {
-    "bullets": {"": "번호 카드 (기본)", "icon_cards": "아이콘 카드", "summary_flow": "핵심 요약 흐름 (과제→제안→효과)"},
+    "bullets": {"": "번호 카드 (기본)", "icon_cards": "아이콘 카드", "summary_flow": "핵심 요약 흐름 (과제→제안→효과)",
+                "chart_reasons": "숫자와 까닭 (그래프 + 까닭 카드)", "split_causes": "경계와 원인 (두 구간 + 원인 카드)"},
     "two_column": {"": "두 카드 (기본)", "risk_cards": "위험과 대응 카드"},
-    "table": {"": "표 (기본)", "comparison": "비교표 (✓·✗, 둘째 열 강조)"},
-    "steps": {"": "단계 카드 (기본)", "roadmap": "로드맵 화살표"},
+    "table": {"": "표 (기본)", "comparison": "비교표 (✓·✗, 둘째 열 강조)", "cause_method": "원인과 방법 짝 (원인 → 방법 → 얻는 것)"},
+    "steps": {"": "단계 카드 (기본)", "roadmap": "로드맵 화살표", "steps_evidence": "단계와 근거 (단계 + 그래프 + 목록)"},
     "kpi": {"": "숫자 카드 (기본)", "hex": "육각 배지"},
     "diagram": {"": "기본", "ring": "해결 링 (중심과 주변 4개)"},
     "closing": {"dark": "짙은 마무리"},
@@ -2048,7 +2050,13 @@ SLIDE_VARIANT_HELP = {
     "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춰요. 단계마다 하는 일 2개와 결과물을 더할 수 있어요",
     "hex": "핵심 수치 2~4개, 아이콘 줄과 순서를 맞춰요. 배지 아래 그래프를 더할 수 있어요",
     "ring": "도식 종류가 중심과 주변(hub)이고 항목이 정확히 4개일 때",
+    "chart_reasons": "까닭 2~4개를 `이름: 설명` 으로 쓰고, 왼쪽 그래프는 아래 보조 칸에 넣어요. 그래프 아래 숫자는 2개까지예요",
+    "split_causes": "원인 2~4개를 `이름: 설명` 으로 쓰고 남는 문제를 짝지어요. 앞뒤를 가르는 두 구간은 아래 보조 칸에 2줄로 써요 (없어도 돼요)",
+    "cause_method": "열 3개(원인, 도입 방법, 얻는 것), 줄 2~5개. 가운데 칸은 `방법 이름: 설명` 으로 쓰고 아이콘 줄과 순서를 맞춰요",
+    "steps_evidence": "단계 3~5개, 아래 보조 칸에 그래프와 오른쪽 목록 2~4개를 넣어요. 아이콘은 단계 다음에 목록 순서로 써요",
 }
+# 근거를 함께 보이는 모양의 칸 (2026-12-31): 폼 칸 이름 -> 구성안 키. 새 키를 만들지 않고 다른 장이 쓰던 칸을 그 모양에서 다시 쓴다
+EVIDENCE_FIELDS = {"ev_chart_title": "left_title", "ev_list_title": "right_title", "ev_list": "right", "ev_sides": "nodes"}
 DEFAULT_SECTIONS = ("과제", "제안", "실행", "효과", "왜 우리인가")
 SUMMARY_SECTION = "핵심 요약"
 # 충돌 비교에서 값을 코드 이름으로 바꿀 칸: (대상 유형, 칸) -> 코드 목록

@@ -123,13 +123,13 @@ def test_every_role_has_one_size_across_the_deck(tmp_path):
 # ---------------------------------------------------------------- 2) 카드 높이와 보조 구역
 
 def test_description_sits_right_below_its_name(tmp_path):
-    for variant, name, desc in (("icon_cards", "카드 이름", "카드 설명"), ("hex", "배지 이름", "배지 설명"), ("roadmap", "로드맵 카드", "로드맵 설명")):
+    for variant, name, desc in (("icon_cards", "카드 이름", "카드 설명"), ("hex", "배지 이름", "배지 설명"), ("roadmap", "아이콘 원", "로드맵 설명")):
         slides, _ = _build(tmp_path, [_slide(variant, RICH[variant])], name=f"{variant}.pptx")
         body = slides[-1]
         for d in _named(body, desc):
             assert d._element.find(f".//{A}bodyPr").get("anchor") == "t"
             above = [_box(n) for n in _named(body, name) if n.left <= d.left + 9525 and n.left + n.width >= d.left]
-            gap = min(abs(d.top / EMU - (n[1] if variant == "roadmap" else n[3])) for n in above)
+            gap = min(abs(d.top / EMU - n[3]) for n in above)
             assert gap <= 0.45, (variant, gap)  # 이름과 설명이 멀리 떨어지지 않는다 (전에는 상자 가운데로 밀려 1in 넘게 벌어졌다)
 
 
@@ -482,7 +482,9 @@ def test_repeated_can_ending_warns_once(tmp_path):
 def test_icon_colour_is_one_and_steps_darken(tmp_path):
     slides, _ = _build(tmp_path, [_slide(v, d[v]) for v in SPARSE for d in (SPARSE, RICH)])
     fills = {str(sh.fill.fore_color.rgb) for s in slides for sh in _named(s, "아이콘 원", "육각 배지", "해결 링", "목차 번호")}
-    assert fills == {str(deck.BRAND)}
+    assert fills == {str(deck.BRAND), str(deck.BRAND_PALE)}
+    pale = {str(sh.fill.fore_color.rgb) for s in slides if _named(s, "로드맵 막대") for sh in _named(s, "아이콘 원")}
+    assert pale == {str(deck.BRAND_PALE)}  # 로드맵은 진한 단계 띠 아래 카드 안에 옅은 원 (2026-12-31)
     assert not [sh for s in slides for sh in _named(s, "카드 머리 선")]
     for s in slides:
         bars = [sh.fill.fore_color.rgb for sh in _named(s, "로드맵 막대")]

@@ -336,7 +336,10 @@ def _aged(outline):
 def test_old_outline_shows_notice_and_asks_before_remaking(user_client, db, settings, worker_on):
     p = outlined_proposal(db, settings)
     page = f"/proposals/{p.id}"
-    assert not outline_is_old(p.outline) and "deck-outline-old" not in user_client.get(page).text  # 표시가 없어도 새 칸이 있으면 새 기준
+    assert outline_is_old(p.outline)  # 새 칸만 있고 표시가 없으면 기준 2: 근거를 함께 보이는 모양(기준 3) 전이다
+    p.outline = {**p.outline, "made": {"standard": OUTLINE_STANDARD}}
+    db.commit()
+    assert not outline_is_old(p.outline) and "deck-outline-old" not in user_client.get(page).text 
     p.outline = _aged(p.outline)
     db.commit()
     for url in (page, page + "/outline"):
