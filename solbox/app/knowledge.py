@@ -393,6 +393,7 @@ class KnowledgeMirror:
             _item(P("solution", "field"), sfields.name_of(s)),
         )
         out += _section(P("solution", "description"), s.description)
+        out += _section("담당자 메모", s.candidate_memo)  # 리서치 자료에 사람이 덧붙인 글 (AI 대화가 함께 읽는다)
         if s.files:
             out += ["", f"## {ontology.label('solution_file')}", ""]
             out += [

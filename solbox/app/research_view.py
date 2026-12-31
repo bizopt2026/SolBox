@@ -190,10 +190,10 @@ def entries(db: Session, run: ResearchRun, follow_ups: list[dict] = (), picked: 
             sols = [s for s in (db.get(Solution, n) for n in item.get("solution_ids") or [] if isinstance(n, int)) if s is not None] if push else []
             out.append(Entry(materials.area_of(r), **data, report_id=r.id, key=key, notes=_other_notes(item.get("needs_check") or [], data["flag"]), push=push, solutions=sols,
                              material=picked.get(f"{r.id}:{key}"), chats=chats.get(f"{r.id}:{key}", 0)))
-    from app.materials import evidence
+    from app.materials import item_proofs, partly
 
-    for e, ev in zip(out, evidence(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
-        e.flag, e.partly = {"unopened": "unopened", "none": "nolink"}.get(ev.state, ""), ev.partly
+    for e, ev in zip(out, item_proofs(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
+        e.flag, e.partly = {"unopened": "unopened", "none": "nolink"}.get(ev.state, ""), partly(ev.state, ev.total, ev.unopened)
     return out
 
 

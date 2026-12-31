@@ -201,11 +201,12 @@ def test_shelf_hides_from_the_board_and_comes_back(user_client, db):
     assert _all(db)[0].candidate_shelved_at is None
 
 
-def test_memo_does_not_lose_what_someone_else_wrote(user_client, db):
+def test_memo_does_not_lose_what_someone_else_wrote(user_client, db, settings):
     _r, _p, s = _material(user_client, db)
     user_client.post(f"/research/candidates/{s.id}/memo", data={"memo": "먼저 쓴 글", "was": ""})
     user_client.post(f"/research/candidates/{s.id}/memo", data={"memo": "나중에 쓴 글", "was": ""})  # 먼저 쓴 글을 못 본 채 저장
     assert _all(db)[0].candidate_memo == "먼저 쓴 글\n나중에 쓴 글"
+    assert "## 담당자 메모\n\n먼저 쓴 글" in (settings.knowledge_dir / "solutions" / str(s.id) / "card.md").read_text(encoding="utf-8")  # AI 대화가 읽는 사본에도
     user_client.post(f"/research/candidates/{s.id}/memo", data={"memo": "", "was": "먼저 쓴 글\n나중에 쓴 글"})
     assert _all(db)[0].candidate_memo == ""
 
@@ -248,7 +249,7 @@ def test_run_and_board_show_the_same_flag(user_client, db, settings):
     run = finished_run(db, settings)
     tech = next(r for r in run.reports if r.area == "tech")
     sug = next(r for r in run.reports if r.kind == "suggest")
-    tech.trends = [_trend("확인한 것"), _trend("못 본 것", opened=False)]
+    tech.trends = [_trend("확인한 것"), _trend("못 본 것", url="https://b.example.test/2", opened=False)]
     from app.knowledge import KnowledgeMirror
 
     sug.suggestions = [{**sug.suggestions[0], "sources": [KnowledgeMirror(settings.knowledge_dir).rel_path(tech)]}]

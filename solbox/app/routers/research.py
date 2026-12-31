@@ -474,7 +474,7 @@ def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str 
     found = materials.seen(db, [s])[s.id]
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
     info = using.info(db, s)
-    return {"s": s, "found": found, "info": info, "partly": using.evidence(db, [info.found])[0].partly if info.found is not None else "",
+    return {"s": s, "found": found, "info": info, "partly": using.partly(info.state, info.sources_total, info.sources_unopened),
             "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
