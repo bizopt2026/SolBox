@@ -106,7 +106,7 @@ def test_record_without_a_customer_asks_and_one_choice_settles_it(world, db):
     _opp(db, world)
     a = _record(db, world)
     page = _page(world, a)
-    assert "어느 고객의 이야기인지 골라요." in _strip(page) and "그대로 두어도 돼요" in _strip(page)
+    assert "어느 고객의 이야기인지 골라요<" in _strip(page) and "그대로 두어도 돼요" in _strip(page)
     r = world["me"].post(f"/activities/{a.id}/customer", data={"customer_id": str(world["customer"].id)}, follow_redirects=False)
     assert "activity_customer" in nloc(r)
     db.expire_all()
@@ -222,7 +222,7 @@ def test_a_hidden_link_gives_the_same_answer_on_screen_and_on_save(world, db):
     o = _opp(db, world, by="sechan", name="옆 팀 건")
     a = _record(db, world, opportunities=[o])
     page = _page(world, a)
-    assert "어느 고객의 이야기인지 골라요." in _strip(page) and "옆 팀 건" not in page
+    assert "어느 고객의 이야기인지 골라요<" in _strip(page) and "옆 팀 건" not in page
     r = world["me"].post(f"/activities/{a.id}/customer", data={"customer_id": str(world["customer"].id)}, follow_redirects=False)
     assert nloc(r).endswith("notice=activity_customer")
     db.expire_all()
