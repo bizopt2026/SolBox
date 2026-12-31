@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, breadcrumb, rev_fields, form_error, time_tag, none_dash %}
+{% from "_macros.html" import page_header, breadcrumb, rev_fields, form_error, time_tag, none_dash, our_opp_button %}
 {% from "_materials.html" import material_card %}
 {% block title %}{{ n.title }}{% endblock %}
 {# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·개찰 결과·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾고 사용자정보로 업체 정보를 붙인다) #}
@@ -7,8 +7,8 @@
 {% set on = mark and mark.starred %}
 {% call page_header(n.title, crumbs=[("소스", none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", status=('<span class="badge tone-warn" data-code="corrected">정정됨</span>' | safe if n.corrected else none)) %}
   <form method="post" action="/bids/{{ n.id }}/star" class="inline"><input type="hidden" name="next" value="/bids/{{ n.id }}"><button type="submit" class="button{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ "★ 별표 빼기" if on else "☆ 별표" }}</button></form>
-  {% if not our_opps %}<a class="button" href="/opportunities/new?bid_notice_id={{ n.id }}">영업기회 만들기</a>{% endif %}
-  {% if n.url %}<a class="button primary" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
+  {% if n.url %}<a class="button" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
+  {{ our_opp_button(our_opps, "bid_notice_id", n.id) }}
 {% endcall %}
 <div class="dgrid">
   <div class="dmain">
@@ -54,7 +54,7 @@
         {{ form_error(error) }}
         <label class="sr-only" for="f-memo">메모</label>
         <textarea id="f-memo" name="memo" rows="4" maxlength="{{ memo_max }}" placeholder="같이 볼 업체, 확인할 점 …">{{ memo }}</textarea>
-        <div class="row"><button type="submit" class="primary">메모 저장</button></div>
+        <div class="row"><button type="submit">메모 저장</button></div>
       </form>
     </section>
     {# AI 대화는 내 메모 바로 아래 (12/16 실장님: 오른쪽은 파트너 후보만) #}

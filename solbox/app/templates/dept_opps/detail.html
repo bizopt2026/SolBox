@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import candidate_badge, detail_head, pill, meta_card, select_field, text_field, form_error, ai_attrs, ai_note, confirm_link %}
+{% from "_macros.html" import candidate_badge, detail_head, pill, meta_card, select_field, text_field, form_error, ai_attrs, ai_note, confirm_link, our_opp_button %}
 {% from "_related.html" import related_card %}
 {% from "_materials.html" import material_card, material_chip %}
 {% block title %}{{ d.name or d.code }}{% endblock %}
 {% block content %}
 {% set base = "/dept-opportunities/" ~ d.id %}
 {% set P = ont.TYPES["dept_opportunity"].props %}
-{# 삭제 없음 (원본은 SAP: 엑셀에서 빠지면 "빠짐"으로 남는다). 다음 동작은 활동 기록 쓰기 #}
-{{ detail_head(d.name or d.code, "/dept-opportunities", d, false, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), sub=d.code ~ (" · 최근 엑셀에서 빠짐" if not d.active else ""),
-               status=pill("dept_opp_bucket", d.status_bucket), primary=("활동 기록 쓰기", "/activities/new?dept_opportunity_id=" ~ d.id)) }}
+{# 삭제 없음 (원본은 SAP: 엑셀에서 빠지면 "빠짐"으로 남는다). 큰 버튼은 영업기회 하나 (직관성 개선 2027-01-01) #}
+{% call detail_head(d.name or d.code, "/dept-opportunities", d, false, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), sub=d.code ~ (" · 최근 엑셀에서 빠짐" if not d.active else ""),
+               status=pill("dept_opp_bucket", d.status_bucket)) %}<a class="button" href="/activities/new?dept_opportunity_id={{ d.id }}" data-write-here>활동 기록 쓰기</a>
+  {{ our_opp_button(our_opps, "dept_opportunity_id", d.id) }}{% endcall %}
 {{ form_error(error) }}
 <div class="dgrid">
   <div class="dmain">
@@ -67,7 +68,7 @@
       <dl class="props">
         <dt>{{ P.review_status }}</dt><dd>{{ pill("dept_opp_review", d.review_status) }}</dd>
         <dt>{{ P.customer }}</dt><dd>{% if d.customer %}<a href="/customers/{{ d.customer_id }}">{{ d.customer.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
-        <dt>우리 영업기회</dt><dd>{% for o in our_opps %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <span class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</span>{{ ", " if not loop.last }}{% else %}<a class="button small" href="/opportunities/new?dept_opportunity_id={{ d.id }}">영업기회 만들기</a>{% endfor %}</dd>
+        <dt>우리 영업기회</dt><dd>{% for o in our_opps %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <span class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</span>{{ ", " if not loop.last }}{% else %}<span class="muted">아직 없음</span>{% endfor %}</dd>
         <dt>{{ P.memo }}</dt><dd>{% if d.memo %}{{ d.memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
       </dl>
     </section>

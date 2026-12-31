@@ -234,7 +234,8 @@ def test_form_shows_ids_and_linked_chip_and_datalist(user_client, db):
     assert page.count("need-linked") >= 1 and f'href="/customers/{c.id}"' in page and "연결됨" in page
     assert '<datalist id="ds-customer-list">' in page and '<option value="한빛병원">' in page
     detail = user_client.get(f"/activities/{a.id}").text
-    assert detail.count(">고객 연결됨<") == 1 and f'href="/customers/{c.id}"' in detail
+    needs = detail.split('id="h-needs"')[1].split("</section>")[0]  # 등록된 고객은 이름이 링크, 아니면 글 (2027-01-01)
+    assert f'<a href="/customers/{c.id}">한빛병원</a>' in needs and "미등록" in needs and needs.count('href="/customers/') == 1
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in detail
 
 

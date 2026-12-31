@@ -68,7 +68,8 @@ def test_primary_actions_link_to_working_routes(user_client, db):
         assert user_client.get(href).status_code == 200, href
     for path in ("/activities",):  # 자연스러운 다음 동작이 없다
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
-        assert "button primary" not in head and 'class="nextstep"' not in user_client.get(f"{path}/{objs[path].id}").text
+        strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
+        assert "button primary" not in head and "더 할 일은 없어요" in strip and "button" not in strip
 
 
 def test_won_opportunity_leads_to_convert_and_works(user_client, db):

@@ -359,7 +359,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", need_id: str = "", solution_id: list[str] = Query([]),
+    request: Request, customer_id: str = "", need_id: list[str] = Query([]), solution_id: list[str] = Query([]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     cid = opps.parse_id(customer_id)
@@ -371,10 +371,9 @@ def new_form(
         form.update({k: v for k, v in source.form.items() if k != "customer_id" or not form["customer_id"]})  # 이미 고른 고객은 그대로
         form["new_customer"] = new_customer.offer(db, source.customer_name) if source.customer_name and not form["customer_id"] else new_customer.Draft(form["customer_id"])
         return _form_page(request, db, form, source=source)
-    nid = opps.parse_id(need_id)
-    need = next((n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id == nid), None) if nid is not None else None
-    if need is not None:
-        form["need_ids"] = [nid]  # 고객 니즈에서 만들기: 그 니즈를 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
+    asked = {n for raw in need_id if (n := opps.parse_id(raw)) is not None}
+    if needs := [n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id in asked]:
+        form["need_ids"], need = [n.id for n in needs], needs[0]  # 고객 니즈·활동 기록에서 만들기: 그 니즈들을 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
         # 이름 칸도 비워 두지 않는다: 니즈 첫 줄을 고쳐 쓰면 된다. 고객 이름은 화면마다 따로 붙으므로 넣지 않는다 (베타 점검 1·4차 2026-11-27)
         form["name"] = ui.first_line(need.content, 40)
     # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다 (함께 수주된 조합이면 여럿). 리서치 자료·없는 번호는 무시한다

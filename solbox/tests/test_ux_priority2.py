@@ -115,9 +115,8 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
     head = page.split('<header class="page-header')[1].split("</header>")[0]
-    assert "한빛" in head and "primary" not in head, "니즈가 없으면 주 버튼 없음"
-    assert 'class="nextstep"' not in page, "니즈가 없으면 다음 할 일 띠도 없음"
-    assert "기본 정보" not in page and 'id="h-attendees"' not in page
+    assert "한빛" in head and "primary" not in head, "주 버튼은 띠에만"
+    assert "기본 정보" not in page
 
     linked = CustomerNeed(activity_id=a.id, position=0, customer_name="한빛", customer_id=c.id, content="이미 묶인 니즈", opportunity_id=o.id)
     nameless = CustomerNeed(activity_id=a.id, position=1, customer_name="모름", content="고객 없는 니즈")
@@ -129,13 +128,13 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
     head = page.split('<section class="nextstep"')[1].split("</section>")[0]  # 제목 줄 밑 띠 (직관성 개선 2027-01-01)
-    # UX 2026-12-02 F12: 그 고객에게 진행 중인 영업기회가 있으면 "붙이기"가 다음 동작, 새로 만들기는 니즈 줄의 보조 링크
-    assert f'class="button primary" href="/opportunities/{o.id}/edit?need_id={open_need.id}">영업기회에 붙이기</a>' in head
-    assert f'/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}' in page
+    # UX 2026-12-02 F12: 그 고객에게 진행 중인 영업기회가 있으면 "붙이기"가 다음 동작 (2027-01-01: 한 번 눌러 저장, 새로 만들기는 띠의 보조 버튼)
+    assert f'action="/activities/{a.id}/attach"' in head and ">붙이기</button>" in head
+    assert f'/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}' in head and "need-new" not in page
     form = user_client.get(f"/opportunities/{o.id}/edit?need_id={open_need.id}").text
-    assert re.search(rf'value="{open_need.id}"[^>]*checked', form), "붙이기: 그 니즈를 미리 체크"
-    card = page.split('id="h-attendees"')[1].split("</section>")[0]
-    assert "홍길동" in card and "부장" in card and "1명" in card
+    assert re.search(rf'value="{open_need.id}"[^>]*checked', form), "수정 화면의 미리 체크는 그대로"
+    title = page.split('<header class="page-header')[1].split("</header>")[0]
+    assert "홍길동" in title and f'<a href="/contacts/{hong.id}">홍길동</a>' in page.split('id="h-info"')[1]
 
 
 def test_ai_dock_summary_says_ai(user_client, db):

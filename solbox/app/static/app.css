@@ -1795,6 +1795,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .link-hist > details > summary { cursor: pointer; }
 .link-hist > details > summary h2 { display: inline; margin: 0; font-size: var(--fs-card); }
 .link-hist > details > .hist { margin-top: var(--s3); } /* 연결 이력 (2026-12-02): 접어 둔다 */
+/* 활동 기록 상세의 접힌 카드 둘: "원문과 파일", 이력까지 모은 "기록 정보" (2027-01-01) */
+.raw-fold > details > :not(summary), .info-fold > details > :not(summary) { margin-top: var(--s3); }
+.raw-fold h3 { margin-bottom: 0; font-size: var(--fs-body); }
+.info-fold .card { padding: var(--s3) 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
 .fu-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-note); }
 @media (max-width: 860px) {
   .sumband { grid-template-columns: repeat(2, minmax(0, 1fr)); }

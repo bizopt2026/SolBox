@@ -224,3 +224,15 @@ def test_bid_with_an_opportunity_is_kept_and_a_gone_one_is_said(db, world):
     [o] = _all(db)
     page = kim.get(f"/opportunities/{o.id}")
     assert page.status_code == 200 and "지워진 기록" in page.text
+
+
+def test_one_big_button_on_bid_and_dept_pages(db, world):
+    """상세의 파란 버튼은 하나: 영업기회 만들기, 볼 수 있는 것이 이미 나왔으면 그리로 (2027-01-01)."""
+    from tests.test_next_step_screens import _blue
+
+    for kind, url in (("bid_notice", f"/bids/{world['bid'].id}"), ("dept_opportunity", f"/dept-opportunities/{world['dept'].id}")):
+        assert _blue(world["kim"].get(url).text) == [("a", _new(world, kind))], url
+        world["kim"].post("/opportunities", data=_fields(world["kim"].get(_new(world, kind)).text, "/opportunities"))
+        made = _all(db)[-1]
+        assert _blue(world["lee"].get(url).text) == [("a", f"/opportunities/{made.id}")], url
+        assert _blue(world["park"].get(url).text) == [("a", _new(world, kind))], url  # 다른 팀에는 있다고 알리지 않는다

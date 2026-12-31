@@ -1,73 +1,72 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, meta_card %}
+{% from "_macros.html" import detail_head, meta_rows, origin_line %}
 {% from "_related.html" import related_card %}
 {% from "_followups.html" import fu_item %}
 {% block title %}{{ shown_title if activity.title else "활동 기록" }}{% endblock %}
+{# 순서 (직관성 개선 2027-01-01): 띠 → 정리한 내용 → 할 일 → 고객 니즈 → 접힌 "원문과 파일". 비어 있는 카드는 그리지 않는다. 다음 동작은 띠에 하나뿐이라 니즈 줄에는 버튼이 없다 #}
 {% block content %}
 {% set title = shown_title %}
-{% set sub = [kdate(activity.date) if activity.date else none, labels.ACTIVITY_KINDS.get(activity.kind, activity.kind), (activity.customers | map(attribute="name") | join(", ")) or none] | select | join(" · ") %}
+{% set who = activity.contacts %}
+{% set sub = [(activity.customers | map(attribute="name") | join(", ")) or none, kdate(activity.date) if activity.date else none, labels.ACTIVITY_KINDS.get(activity.kind, activity.kind), (who[0].name ~ (" 외 " ~ (who | length - 1) ~ "명" if who | length > 1 else "")) if who else none] | select | join(" · ") %}
 {{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none) }}
-{% include "_next_step.html" %}{# 묶지 않은 고객 니즈가 있을 때만 (app/next_step.py 의 for_activity) #}
-{% if activity.from_team_chat %}<p class="notice">팀 대화에서 만든 후속 조치를 모은 기록이에요. 이 팀만 보고, AI와 업무 보고에는 들어가지 않아요.</p>{% endif %}
+{% if attach_undo and flash %}<form method="post" action="/activities/{{ activity.id }}/attach/undo" class="stage-undo" data-flash-undo><input type="hidden" name="attached" value="{{ attach_undo.value }}"><span class="muted">붙인 곳: {{ attach_undo.to.name }}</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+{% set pick_form %}<form method="post" action="/activities/{{ activity.id }}/attach"><div class="fld grow"><label for="f-attach">{{ ont.label("opportunity") }}</label><select id="f-attach" name="opportunity_id">{% for o in attach_choices %}<option value="{{ o.id }}">{{ o.name }} · {{ ont.OPPORTUNITY_STAGES[o.stage] }}</option>{% endfor %}</select></div><button type="submit" class="primary">붙이기</button></form>{% endset %}
+{% set ns_forms = {"attach": pick_form} %}
+{% include "_next_step.html" %}{# app/next_step.py 의 for_activity #}
+{% if activity.from_team_chat %}<p class="notice">팀 대화에서 만든 할 일을 모은 기록이에요. 이 팀만 보고, AI와 업무 보고에는 들어가지 않아요.</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
     {# 받은 메모로 만든 기록 (2026-12-31): 기록한 본인에게는 맨 위에 "확인하기", 남에게는 "확인 전" 표시만. 원문은 본인만 본다 (app/minutes.py) #}
     {% if activity.review_state == "pending" %}<section class="card stack memo-review-card" aria-label="회의록 확인">{% if review.mine %}<div class="card-head"><h2>회의록 확인하기<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span></h2></div>{% endif %}{% include "activities/_review.html" %}</section>
     {% elif activity.review_state == "kept" %}<p class="memo-wait"><span class="badge {{ ont.tone_class("activity_review", "kept") }}">원문만</span> {% if transcript is not none %}AI 없이 보관한 기록이에요. 원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.{% else %}정리한 회의록이 없는 기록이에요.{% endif %}</p>{% endif %}
-    {# 일자·종류·고객은 제목 밑 한 줄에 있으므로 따로 "기본 정보" 카드를 두지 않는다. 참석 담당자가 있을 때만 그 카드 (UX 다듬기 2026-11-27) #}
-    {% if activity.contacts %}
-    <section class="card stack" aria-labelledby="h-attendees"><div class="card-head"><h2 id="h-attendees">{{ ont.prop("activity", "contacts") }}<span class="count">{{ activity.contacts | length }}명</span></h2><a href="/activities/{{ activity.id }}/edit">수정</a></div>
-      <p class="attendees">{% for p in activity.contacts %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{% if p.title %} <span class="muted">{{ p.title }}</span>{% endif %}{{ " · " if not loop.last }}{% endfor %}</p>
-    </section>
-    {% endif %}
     {% if activity.summary_md and not review.mine %}
     <section class="card stack"><div class="card-head"><h2>{{ ont.prop("activity", "summary_md") }}</h2></div><div class="md">{{ activity.summary_md | md }}</div></section>
     {% endif %}
-    <section class="card stack">
-      <div class="card-head"><h2>{{ ont.prop("activity", "follow_ups") }}{% if activity.follow_ups %}<span class="count">{{ activity.follow_ups | length }}건</span>{% endif %}</h2></div>
-      {% if activity.follow_ups %}
+    {% if activity.follow_ups %}
+    <section class="card stack" aria-labelledby="h-tasks">
+      <div class="card-head"><h2 id="h-tasks">할 일<span class="count">{{ activity.follow_ups | length }}건</span></h2></div>
       <ul class="fu-list">
         {% for f in fu_rows %}{{ fu_item(f, show_source=false) }}{% endfor %}
       </ul>
-      {% else %}<p class="muted">{{ "확인하면 여기에 저장돼요." if activity.review_state == "pending" else "후속 조치가 없어요." }}</p>{% endif %}
     </section>
+    {% endif %}
     {% if activity.needs %}
-    <section class="card stack">
-      <div class="card-head"><h2>{{ ont.prop("activity", "demand_signals") }}<span class="count">{{ activity.needs | length }}건</span></h2></div>
+    <section class="card stack" aria-labelledby="h-needs">
+      <div class="card-head"><h2 id="h-needs">{{ ont.label("customer_need") }}<span class="count">{{ activity.needs | length }}건</span></h2></div>
       <ul class="sub-list need-list">{% for n in activity.needs %}
         <li class="need-item">
-          <div>{% if n.customer_name %}<span class="need-who">{{ n.customer_name }}</span>{% if n.customer_id %} <a class="chip" href="/customers/{{ n.customer_id }}" title="등록된 고객 기록과 연결됨">고객 연결됨</a>{% endif %}<br>{% endif %}{{ n.content }}</div>
-          {% if n.opportunity_id and n.opportunity_id in need_opportunities %}<div class="need-act">→ <a class="chip" href="/opportunities/{{ n.opportunity_id }}">{{ ont.label("opportunity") }} · {{ need_opportunities[n.opportunity_id].name }}</a></div>
-          {% elif n.customer_id %}{% set to = attach_opportunities.get(n.customer_id) %}<div class="need-act">{% if to %}<a class="button small" href="/opportunities/{{ to.id }}/edit?need_id={{ n.id }}" title="{{ to.name }}에 이 니즈를 묶어요">{{ to.name | truncate(18) }}에 붙이기</a> <a class="need-new" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">+ {{ ont.label("opportunity") }} 만들기</a>{% else %}<a class="button small" href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}">{{ ont.label("opportunity") }} 만들기</a>{% endif %}</div>{% endif %}
+          <div>{% if n.customer_name %}<span class="need-who">{% if n.customer_id %}<a href="/customers/{{ n.customer_id }}">{{ n.customer_name }}</a>{% else %}{{ n.customer_name }}{% endif %}</span><br>{% endif %}<a href="/needs/{{ n.id }}">{{ n.content }}</a></div>
+          {% if n.opportunity_id and n.opportunity_id in need_opportunities %}<div class="need-act">→ <a class="chip" href="/opportunities/{{ n.opportunity_id }}">{{ ont.label("opportunity") }} · {{ need_opportunities[n.opportunity_id].name }}</a></div>{% endif %}
         </li>{% endfor %}
       </ul>
     </section>
     {% endif %}
-    {% if transcript_apart %}{% if transcript is not none and not review.mine %}
-    <section class="card stack">
-      <div class="card-head"><h2>전사록 원문</h2></div>
-      <details><summary>원문 보기</summary><div class="raw-text">{{ transcript }}</div></details>
-      <p class="help">원문은 나만 봐요</p>
-    </section>
-    {% endif %}{% else %}
-    <section class="card stack">
-      <div class="card-head"><h2>{{ ont.prop("activity", "raw_text") }}</h2></div>
-      <details><summary>원문 보기</summary><div class="raw-text">{{ activity.raw_text }}</div></details>
-    </section>
-    {% endif %}
-    {% if originals %}
-    <section class="card stack">
-      <div class="card-head"><h2>원본 파일<span class="count">{{ originals | length }}건</span></h2></div>
-      <ul class="files">{% for f in originals %}{% set ext = f.original_name.rsplit(".", 1)[1] if "." in f.original_name else "" %}
-        <li class="file"><span class="ext" aria-hidden="true">{{ (ext[:4] | upper) if ext else "파일" }}</span><div class="file-main"><b>{{ f.original_name }}</b></div><div class="file-actions"><a class="button small" href="/intake/files/{{ f.id }}/download">내려받기</a></div></li>{% endfor %}
-      </ul>
+    {# 원문과 올린 파일은 한 카드에 접어 둔다. 전사록 원문은 기록한 본인에게만 온다 (transcript) #}
+    {% set show_script = transcript_apart and transcript is not none and not review.mine %}
+    {% if show_script or not transcript_apart or originals %}
+    <section class="card link-hist raw-fold" aria-labelledby="h-raw">
+      <details>
+        <summary><h2 id="h-raw">원문과 파일</h2></summary>
+        {% if show_script %}<h3>전사록 원문</h3><p class="help">원문은 나만 봐요</p><div class="raw-text">{{ transcript }}</div>
+        {% elif not transcript_apart %}<div class="raw-text">{{ activity.raw_text }}</div>{% endif %}
+        {% if originals %}<h3>원본 파일 <span class="count">{{ originals | length }}건</span></h3>
+        <ul class="files">{% for f in originals %}{% set ext = f.original_name.rsplit(".", 1)[1] if "." in f.original_name else "" %}
+          <li class="file"><span class="ext" aria-hidden="true">{{ (ext[:4] | upper) if ext else "파일" }}</span><div class="file-main"><b>{{ f.original_name }}</b></div><div class="file-actions"><a class="button small" href="/intake/files/{{ f.id }}/download">내려받기</a></div></li>{% endfor %}
+        </ul>{% endif %}
+      </details>
     </section>
     {% endif %}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
-    {{ related_card(related) }}
-    {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {{ meta_card(meta, origin) }}
+    {{ related_card(related, hide_empty=true) }}
+    <section class="card link-hist info-fold" aria-labelledby="h-info">
+      <details>
+        <summary><h2 id="h-info">기록 정보</h2></summary>
+        {% set people %}{% if who %}<dt>{{ ont.prop("activity", "contacts") }}</dt><dd>{% for p in who %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{% if p.title %} <span class="muted">{{ p.title }}</span>{% endif %}{{ " · " if not loop.last }}{% endfor %}</dd>{% endif %}{% endset %}
+        {{ origin_line(origin) }}{{ meta_rows(meta, people) }}
+        {% include "_link_history.html" %}{% include "_text_history.html" %}
+      </details>
+    </section>
   </aside>
 </div>
 {% endblock %}
