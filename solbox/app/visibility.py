@@ -395,12 +395,14 @@ def history_hidden(db: Session, model, ids) -> set[int]:
     - 있는 기록: 이 세션이 읽을 수 없으면 뺀다 (다른 팀 기록, 다른 팀 대화에서 나온 일).
     - 지운 기록: 누구 팀 것이었는지 알 수 없으므로 팀 공유 기록이면 모두 보는 사람에게만 보인다. 팀 대화에서 나온 일을 지운 것은 누구에게도 보이지 않는다."""
     ids = set(ids)
-    if model not in SCOPED or not ids:
+    if model not in FILTERED or not ids:
         return set()
     ordered = sorted(ids)
     seen: set[int] = set()
     for i in range(0, len(ordered), 500):
         seen.update(db.scalars(select(model.id).where(model.id.in_(ordered[i:i + 500]))))
+    if model not in READ_SCOPED:  # 세션이 스스로 거르지 않는 모델 (업무 보고의 계획 항목)
+        seen = visible_ids(db, model, seen, current(db))
     left = sorted(ids - seen)
     if not left or current(db) is not None:
         return set(left)
