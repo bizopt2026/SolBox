@@ -1912,7 +1912,7 @@
   function settle(now, flash) {  // 저장된 값에 화면을 맞춘다
     var item = rowOf(now.id), pick = picker(), keep;
     if (pick && pick.dataset.id === String(now.id)) {
-      keep = !flash && changed(pick);  // 저장하지 못했으면 고른 값은 그대로 둔다
+      keep = !flash && pick.dataset.rev === now.rev && changed(pick);  // 저장하지 못했어도 기록이 그대로면 고른 값을 남긴다. 그사이 바뀌었으면 지금 분야로 돌려 다시 고르게 한다
       pick.dataset.rev = now.rev;
       pick.dataset.saved = now.field;
       if (!Array.prototype.some.call(pick.options, function (o) { return o.value === now.field; })) pick.add(new Option(now.label, now.field));
