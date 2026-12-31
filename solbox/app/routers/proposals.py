@@ -31,6 +31,7 @@ from app.proposals import (
     candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, next_href, paginate, proposal_title_of, resync_objects, search_by_name, submitted_fields, sort_rows
 from app.security import can_delete, require_user
 
@@ -128,6 +129,7 @@ def _id_list(raw) -> list[int]:
     return [n for r in raw or [] if (n := _parse_id(str(r).strip())) is not None]
 
 
+@redraws
 def _new_page(request: Request, db: Session, form: dict, error: str | None = None, prefill_note: str | None = None):
     customers = search_by_name(db, Customer)
     projects = search_by_name(db, Project)
@@ -313,6 +315,7 @@ def detail(
     return _detail_page(request, db, proposal, user)
 
 
+@redraws
 def _detail_page(
     request: Request, db: Session, proposal: Proposal, user: User, notice: str | None = None,
     status_code: int = 200, **extra,

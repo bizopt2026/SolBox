@@ -18,6 +18,7 @@ from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import AIJob, User
+from app.redraw import redraws
 from app.routers._common import get_or_404, resync_related, search_by_name
 from app.security import require_admin
 
@@ -53,6 +54,7 @@ def _ai_view(db: Session, kind: str) -> dict:
     return {"done": done, "active": active, "failed": failed, "failed_text": text, "count": len(ai)}
 
 
+@redraws
 def _page(request: Request, db: Session, kind: str):
     rows, hidden = duplicates.candidates(db, kind)
     other = "customer" if kind == "partner" else "partner"
@@ -113,6 +115,7 @@ def undismiss(kind: str = Form(""), a: str = Form(""), b: str = Form(""), admin_
 
 # ---- 합치기 (고객·파트너 상세에서) ----
 
+@redraws
 def _preview_page(request: Request, db: Session, kind: str, a, b, keep, error: str | None = None, status_code: int = 200):
     absorb = b if keep.id == a.id else a
     pv = merge.preview(db, kind, keep, absorb)
@@ -121,6 +124,7 @@ def _preview_page(request: Request, db: Session, kind: str, a, b, keep, error: s
                   links={a.id: merge.total_links(db, kind, a), b.id: merge.total_links(db, kind, b)})
 
 
+@redraws
 def _choose_page(request: Request, db: Session, kind: str, record, q: str, error: str | None = None):
     model = merge.KINDS[kind]
     found = [o for o in search_by_name(db, model, q) if o.id != record.id]

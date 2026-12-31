@@ -20,6 +20,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import AIJob, Activity, Partner, Solution, SolutionField, User
+from app.redraw import redraws
 from app.routers._common import (
     list_filter, origin_filter,
     activities_linked_to, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning, paginate,
@@ -36,6 +37,7 @@ BAD_PARTNER = ui.FieldError("존재하지 않는 파트너예요.", "partner_id"
 PREFILL_NAME_MAX, PREFILL_SUMMARY_MAX = 100, 300  # 주소로 미리 채우는 이름·한 줄 소개 상한
 
 
+@redraws
 def _form_page(
     request: Request, db: Session, form: dict, solution: Solution | None = None, error: str | None = None,
     conflict=None, duplicate=None, bt: dict | None = None, **extra,
@@ -48,6 +50,7 @@ def _form_page(
     )
 
 
+@redraws
 def detail_page(request: Request, db: Session, user: User, solution: Solution, notice: str | None = None, status_code: int = 200, **extra):
     """솔루션 상세. 리서치 자료면 같은 값으로 리서치 자료 상세를 그린다 (`research/candidate.html`: 단계·본부 건 찾기·정렬 점검이 없다)."""
     from app.routers.team_chat import view_for
