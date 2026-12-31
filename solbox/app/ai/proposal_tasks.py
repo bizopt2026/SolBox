@@ -13,7 +13,7 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
+from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, need_texts, ontology
 from app.ai import skills as skill_files
 from app.ai.review_merge import merge_review
 from app.ai.runner import ClaudeError, ClaudeRunner
@@ -194,6 +194,7 @@ def directions_prompt(db: Session, p: Proposal) -> str:
         target_line=_target_line(p),
         project_line=_project_line(p),
         opportunity_line=_opportunity_line(p),
+        customer_needs=need_texts.prompt_section(db, p),
         request_memo=memo.strip() or "(없음)",
         solutions=_candidate_lines(candidates),
         priority_section=_priority_section(db, p),
@@ -442,6 +443,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         target_line=_target_line(p),
         project_line=_project_line(p),
+        customer_needs=need_texts.prompt_section(db, p, cite="근거 괄호에"),
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
         research_materials=materials.prompt_block(_materials(db, p)),
@@ -492,6 +494,7 @@ def _outline_values(db: Session, p: Proposal, direction: dict, conversation: str
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         target_line=_target_line(p),
         project_line=_project_line(p),
+        customer_needs=need_texts.prompt_section(db, p),
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
         invest_rule=(INVEST_SLIDE_RULE if ontology.BUSINESS_TYPE_INVEST in _types_of(p) or direction.get("business_type") == ontology.BUSINESS_TYPE_INVEST else f"(해당 없음: {josa(_INVEST, '을/를')} 검토하지 않아요)"),

@@ -11,7 +11,7 @@
 {{target_line}}
 {{project_line}}
 
-방향에 든 솔루션 폴더 (가능한 사업방식이 적혀 있으면 함께):
+{{customer_needs}}방향에 든 솔루션 폴더 (가능한 사업방식이 적혀 있으면 함께):
 
 {{solutions}}
 

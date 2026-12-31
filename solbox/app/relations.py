@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.orm import Session
 
@@ -783,14 +783,31 @@ def link_counts(db: Session, start: str, ids, key: str, to: str | None = None) -
     return {i: len(v) for i, v in _reach(db, start, ids, key, to).items() if v}
 
 
+def _last_met(db: Session, ids: list[int]) -> dict:
+    """영업기회마다 만난 활동 기록의 가장 늦은 일자: 바로 이은 것(R6)과 이 영업기회의 니즈가 나온 것(D9). 홈과 목록이 늘 세므로 질의 하나로 읽는다."""
+    from app.models import Activity, CustomerNeed, activity_opportunities as link
+
+    out: dict = {}
+    seen = visibility.visible(Activity, visibility.current(db))  # 코어 질의라 보는 사람의 범위를 여기서 건다
+    for chunk in _chunks(ids):
+        met = union(select(link.c.opportunity_id, link.c.activity_id).where(link.c.opportunity_id.in_(chunk)),
+                    select(CustomerNeed.opportunity_id, CustomerNeed.activity_id).where(CustomerNeed.opportunity_id.in_(chunk))).subquery()
+        rows = db.execute(select(met.c.opportunity_id, func.max(Activity.date)).join(Activity, Activity.id == met.c.activity_id)
+                              .where(seen, Activity.date.is_not(None), Activity.from_team_chat.is_not(True)).group_by(met.c.opportunity_id))
+        out.update({opp: day for opp, day in rows})
+    return out
+
+
 def latest_activity_dates(db: Session, start: str, ids) -> dict:
-    """`ids` 각각에 연결된 활동 기록 중 가장 늦은 일자 (ontology.LIST_LATEST_ACTIVITY 의 관계). 일자가 있는 활동이 없으면 빠진다."""
+    """`ids` 각각에 연결된 활동 기록 중 가장 늦은 일자 (ontology.LIST_LATEST_ACTIVITY 의 관계, 영업기회는 `_last_met`). 일자가 있는 활동이 없으면 빠진다."""
     from app.models import Activity
 
     ids = list(dict.fromkeys(ids))
     key = ontology.LIST_LATEST_ACTIVITY.get(start)
     if not ids or key is None:
         return {}
+    if start == "opportunity":
+        return _last_met(db, ids)
     reach = _reach(db, start, ids, key, "activity")
     activity_ids = set().union(*reach.values()) if reach else set()
     dates: dict[int, object] = {}

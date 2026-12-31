@@ -35,8 +35,8 @@ def _get(db: Session, field_id: int) -> SolutionField:
 
 
 def _resync(db: Session, mirror: KnowledgeMirror, field: SolutionField) -> None:
-    """이 분야가 적힌 솔루션 사본을 다시 쓴다 (이름이 바뀌거나 사용을 끈 뒤)."""
-    resync_objects(db, mirror, sfields.solutions_of(db, field))
+    """이 분야가 적힌 솔루션 사본과 고객 사본(니즈 줄)을 다시 쓴다 (이름이 바뀌거나 사용을 끈 뒤)."""
+    resync_objects(db, mirror, [*sfields.solutions_of(db, field), *sfields.need_customers_of(db, field)])
 
 
 @router.get("")

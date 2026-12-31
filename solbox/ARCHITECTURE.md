@@ -86,6 +86,7 @@ flowchart LR
 | `app/records.py`, `activity_rows.py`, `follow_ups.py` | 활동 기록·자료 저장 공용, 후속 조치 |
 | `app/customer_links.py` | 메모에 나온 고객 이름 잇기: 초안에서 물을 이름(`draft_asks`), 답대로 찾거나 만들기(`resolve`, 쓰기 잠금 안에서 다시 견줌), 고객 화면의 이름이 같은 니즈(`same_name_needs`·`link_same_name`) |
 | `app/needs.py` | 고객 니즈 |
+| `app/need_texts.py` | AI 가 읽는 고객 니즈: 고객 사본의 줄(빠짐없이), 제안 지시문의 구역(한도 안에서) |
 | `app/opportunities.py`, `opportunity_ai.py`, `pipeline_stats.py`, `money.py` | 영업기회·BM 조건, 영업기회 AI, 통계, 금액 |
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/matching.py` | 니즈와 솔루션 맞춰 보기: 니즈에 권할 솔루션(`for_need`), 솔루션을 제안해 볼 고객(`for_solution`), 솔루션이 없는 분야(`gaps`). 기준은 분야, 저장하지 않음 |
@@ -209,6 +210,7 @@ flowchart LR
 | 2027-01-01 | 3번 `past_results.py`. DB 변경 없음 | 지난 결과 PR |
 | 2026-12-31 | 리서치 자료 쓰기 2: 새 표·주소 없음. `BM.ideas[].why_now`, `opportunity_insights.briefing.action_materials`, `reports.snapshot.market_trend` 칸(JSON 안, 옛 값에는 없음), `bm_ideas`·`opportunity_review` 프롬프트의 자료 구역 | 리서치 자료 쓰기 2 PR |
 | 2026-12-31 | 리서치 화면: 3번 `research_materials.py`·`research_view.py`, 5번 새 표 `candidate_items`(표 `material_uses` 의 틀도 함께)와 새 칸 둘(시작 때 저절로), 주소 `/research/runs/{번호}/read`, `…/candidate/undo`, `/research/candidates/{번호}/preview·use·shelf·memo` | 리서치 화면 PR |
+| 2027-01-01 | 3번 `need_texts.py`: 사본 형식 22(시작 때 한 번 다시 만듦). DB 변경 없음 | AI 재료 PR |
 | 2026-12-31 | 분야 변경 이력: `history.py` 가 `solution_changes` 에 분야 이름을 남김. DB 변경 없음 | 분야 변경 이력 PR |
 | 2026-12-31 | 한눈판에서 분야 옮기기: `POST /solutions/{번호}/field`(JSON 답), 3번 `solution_board.card_order`. DB 변경 없음 | 끌어서 분야 옮기기 PR |
 | 2026-12-31 | 솔루션 한눈판: 3번 `solution_board.py`, 미리보기 조각 `GET /solutions/{번호}/preview`, 보기 쿠키 `solution_view`. DB 변경 없음 | 솔루션 한눈판 PR |

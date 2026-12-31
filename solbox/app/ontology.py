@@ -1593,14 +1593,14 @@ class Derived:
 
 DERIVED: tuple[Derived, ...] = (
     Derived("D1", "이야기된 솔루션", "customer", "solution", ((_b("R5"), _f("R4")),)),
-    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")),)),
+    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")), (_b("R34"), _f("R14")))),  # 다수 고객 제안에 붙인 고객도 제안한 곳이다
     Derived("D3", "솔루션이 들어간 제안 건", "partner", "proposal", ((_f("R1"), _b("R14")),)),
     Derived("D4", "솔루션이 닿은 고객", "partner", "customer", ((_f("R1"), "D7"),)),
     Derived("D5", "이야기된 프로젝트", "solution", "project", ((_b("R4"), _f("R6", "project")),)),
     Derived("D5b", "활동에서 이야기된 영업기회", "solution", "opportunity", ((_b("R4"), _f("R6", "opportunity")),)),
     Derived("D6", "남은 후속 조치", "customer", "follow_up", ((_b("R5"), _f("R8", where=(("done", False),))),)),
     Derived("D7", "관심을 보인 고객", "solution", "customer",
-            ((_b("R4"), _f("R5")), (_b("R14"), _f("R12")), (_b("R28"), _f("R27")))),
+            ((_b("R4"), _f("R5")), (_b("R14"), _f("R12")), (_b("R14"), _f("R34")), (_b("R28"), _f("R27")))),
     Derived("D8", "따르는 프로젝트의 고객", "bm", "customer", ((_b("R31"), _b("R2")),)),
     Derived("D9", "니즈가 나온 활동 기록", "opportunity", "activity", ((_b("R26"), _b("R9")),)),
     Derived("D10", "같은 회사 고객의 프로젝트", "partner", "project", ((_f("R25"), _f("R2")),)),
@@ -1788,6 +1788,7 @@ LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "contract": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project")),
 }
 # 목록의 "최근 활동" 칸이 보는 관계 (연결된 활동 기록의 가장 늦은 일자). 여기 없는 유형은 "수정일" 을 보인다.
+# 영업기회는 그 니즈가 나온 활동 기록(D9)도 만난 것으로 센다 (2027-01-01, `relations._last_met`).
 LIST_LATEST_ACTIVITY: dict[str, str] = {"solution": "R4", "customer": "R5", "partner": "R7", "project": "R6", "opportunity": "R6"}
 
 # ---- JSON·글에 든 관계의 해석기 ----
