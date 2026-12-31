@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app import bids, opportunity_sources
-from app.models import BidNotice, Customer, DeptOpportunity, DeptOppSolution, Opportunity, Solution
+from app.models import BidNotice, Customer, DeptOpportunity, DeptOppSolution, Opportunity, Project, Solution, User
 from tests.conftest import make_user, nloc
 from tests.test_next_step_screens import _fields
 from tests.test_team_visibility import _login, _team
@@ -112,6 +112,40 @@ def test_other_team_is_neither_told_nor_stopped(db, world):
     r = park.post("/opportunities", data=_fields(park.get(url).text, "/opportunities"), follow_redirects=False)
     rows = _all(db)
     assert len(rows) == 2 and nloc(r) == f"/opportunities/{rows[1].id}?notice=opp_from_outside" and rows[1].source_id == world["bid"].id
+
+
+@pytest.mark.parametrize("kind", ["bid_notice", "dept_opportunity"])
+def test_same_name_stays_in_scope(db, world, kind):
+    """채워 준 이름을 바꾸지 않고 그대로 저장해도 자기 보기 범위 안에서만 견준다."""
+    kim, lee, park, url = world["kim"], world["lee"], world["park"], _new(world, kind)
+    kim.post("/opportunities", data=_fields(kim.get(url).text, "/opportunities"), follow_redirects=False)
+    [first] = _all(db)
+    r = park.post("/opportunities", data=_fields(park.get(url).text, "/opportunities"), follow_redirects=False)
+    rows = _all(db)
+    assert r.status_code == 303 and nloc(r) == f"/opportunities/{rows[1].id}?notice=opp_from_outside"
+    assert [o.name for o in rows] == [first.name] * 2 and rows[1].source_id == first.source_id
+    same = lee.post("/opportunities", data={"name": first.name, "customer_id": str(first.customer_id)}, follow_redirects=False)
+    assert same.status_code == 200 and f"/opportunities/{first.id}" in same.text and f"/opportunities/{rows[1].id}" not in same.text  # 같은 팀 것은 전처럼 묻는다
+
+
+def test_same_name_on_edit_and_projects_stays_in_scope(db, world):
+    kim, cust = world["kim"], str(world["cust"].id)
+    park_id, lee_id = (db.scalar(select(User.id).where(User.username == n)) for n in ("park", "lee"))
+    db.add_all([*(Opportunity(name=n, customer_id=world["cust"].id, owner_user_id=park_id, created_by_id=park_id) for n in ("겹치는 하나", "겹치는 둘")),
+                *(Project(name=n, customer_id=world["cust"].id, created_by_id=park_id, team_id=db.get(User, park_id).team_id) for n in ("겹치는 하나", "겹치는 둘")),
+                Opportunity(name="우리 이름", customer_id=world["cust"].id, owner_user_id=lee_id, created_by_id=lee_id),
+                Project(name="우리 이름", customer_id=world["cust"].id, created_by_id=lee_id, team_id=db.get(User, lee_id).team_id)])
+    db.commit()
+    for path, model in (("/opportunities", Opportunity), ("/projects", Project)):
+        assert kim.post(path, data={"name": f"처음 {path}", "customer_id": cust}, follow_redirects=False).status_code == 303
+        made = db.scalar(select(model.id).where(model.name == f"처음 {path}"))
+        data = _fields(kim.get(f"{path}/{made}/edit").text, f"{path}/{made}")
+        asked = kim.post(f"{path}/{made}", data={**data, "name": "우리 이름"}, follow_redirects=False)
+        assert asked.status_code == 200 and "우리 이름" in asked.text and "겹치는" not in asked.text, path  # 볼 수 있는 것은 전처럼 묻는다
+        assert kim.post(f"{path}/{made}", data={**data, "name": "겹치는 하나"}, follow_redirects=False).status_code == 303, path
+        assert kim.post(path, data={"name": "겹치는 둘", "customer_id": cust}, follow_redirects=False).status_code == 303, path
+        db.expire_all()
+        assert db.get(model, made).name == "겹치는 하나", path
 
 
 def test_missing_number_makes_nothing_linked(db, world):
