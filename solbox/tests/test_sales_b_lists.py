@@ -46,8 +46,9 @@ def test_list_badge_and_ai_chip(user_client, db):
 
 def test_home_card_badge(user_client, db):
     _world(db)
-    card = re.search(r'aria-labelledby="h-fu">.*?</section>', user_client.get("/").text, re.S).group(0)
-    assert "AI 제안 2" in card
+    page = user_client.get("/").text
+    assert "AI 제안 2" in re.search(r'id="do-now".*?</section>', page, re.S).group(0)  # 맨 위 하나의 밑줄 글 (2027-01-01)
+    assert "AI 제안 2" in re.search(r'aria-labelledby="h-fu">.*?</section>', user_client.get("/?rows=all").text, re.S).group(0)
 
 
 def _count(app, fn):
