@@ -5,7 +5,7 @@
 {{ page_header("솔루션 분야", crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("솔루션", "/solutions"), ("분야 관리", none)], sub=ont.TYPES["solution_field"].description, count=(fields | length) ~ "개") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
-<section class="card stack">
+<section class="card stack boxed">
   <h2>분야 더하기</h2>
   <form method="post" action="/admin/solution-fields" class="row compact-form">
     <input type="hidden" name="_tok" value="{{ new_token() }}">

@@ -217,7 +217,7 @@ def test_solution_draft_suggests_types_as_prechecked_but_does_not_save(app, user
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
     page = user_client.get(url).text
-    assert "AI 초안이에요" in page
+    assert "AI가 썼어요 · 아직 확인 안 함" in page
     assert 'value="invest" checked' in page and 'value="lease" checked' in page and 'value="build" checked' in page  # 제안 + 이미 있던 선택
     assert page.count("AI 제안</span>") == 2 and "IPP 방식 언급" in page and "bogus" not in page
     assert 'value="기존 메모"' in page  # 있던 메모는 지우지 않는다
@@ -239,7 +239,7 @@ def test_draft_without_types_or_with_garbage_keeps_form_working(app, user_client
         url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
         _run(app, settings)
         page = user_client.get(url).text
-        assert "AI 초안이에요" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
+        assert "AI가 썼어요 · 아직 확인 안 함" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
 
 
 # ---- 올리기 (정리안): 제안만 ----

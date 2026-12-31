@@ -5,7 +5,7 @@
 {{ page_header(ont.label("project") ~ "로 전환", crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, ont.label("project") ~ "로 전환"), sub=opp.name) }}
 {{ form_error(error) }}
 <form method="post" action="/opportunities/{{ opp.id }}/convert" class="form-page">
-  <section class="card stack">
+  <section class="card stack boxed">
     <p class="muted">{{ ont.OPPORTUNITY_RULES.convert }}.</p>
     <p>{{ ont.label("opportunity") }}: <strong>{{ opp.name }}</strong> · {{ ont.prop("opportunity", "customer") }}: <a href="/customers/{{ opp.customer_id }}">{{ opp.customer.name }}</a>{% if opp.bm %} · {{ ont.label("bm") }}: {{ opp.bm.name }}{% endif %}</p>
     <fieldset class="stack methods">

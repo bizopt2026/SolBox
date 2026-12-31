@@ -549,6 +549,7 @@ ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화�
 # "AI 생성" 표기 (사용자 결정 2026-11-22): 유래가 올리기 묶음이나 리서치 보고서인 기록(= AI가 정리·제안해 만든 기록)에만 붙인다.
 # 직접 입력·유래 모름은 붙이지 않는다. 유래 열이 있는 유형(솔루션·활동 기록·고객·파트너)에만 해당한다. 사람이 직접 만든 기록을 "AI 초안 받기"·"AI 정리"
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
+AI_UNCHECKED = "AI가 썼어요 · 아직 확인 안 함"  # 사람이 아직 확인하지 않은 AI 글의 맨 위 줄 (app.css `.ai-draft`: 왼쪽 점선). 문구는 여기 한 곳
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
 AI_GENERATED_HELP = "올리기로 AI가 정리했거나 리서치 보고서에서 AI가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
@@ -762,9 +763,17 @@ CODE_TONES: dict[str, dict[str, str]] = {
 }
 
 
+# 배지에 색이 필요한 목록: 사람이 확인하거나 손봐야 하는 상태만. 나머지(단계·종류·구분)의 주황·빨강은 뜻이 "급함"이 아니라 배지를 회색으로 둔다
+# (모양 규칙 2판, 2027-01-01: 색 배지는 늦음·오류와 확인 필요 둘만). 색조 이름은 그대로라 점·차트는 달라지지 않는다.
+ALERT_LISTS = frozenset({"activity_review", "read_status", "run_status", "job_status", "check_kind", "alignment_verdict", "contract_grade"})
+ALERT_CODES = frozenset({("intake_status", "failed"), ("initiative_status", "blocked")})
+
+
 def tone_class(list_key: str, code: str) -> str:
-    """배지 CSS 클래스 (`tone-ok` …). 정해지지 않은 값은 중립."""
-    return "tone-" + CODE_TONES.get(list_key, {}).get(code, "slate")
+    """배지 CSS 클래스 (`tone-ok` …). 정해지지 않은 값은 중립. 급하지 않은 주황·빨강에는 `quiet` 를 붙여 회색 배지로."""
+    tone = CODE_TONES.get(list_key, {}).get(code, "slate")
+    calm = tone in ("warn", "bad") and list_key not in ALERT_LISTS and (list_key, code) not in ALERT_CODES
+    return f"tone-{tone} quiet" if calm else f"tone-{tone}"
 
 
 OPPORTUNITY_STAGE_CLASS = {c: tone_class("opportunity_stage", c) for c in OPPORTUNITY_STAGES}  # 단계 -> 배지 CSS 클래스

@@ -203,7 +203,7 @@ def test_renamed_target_is_skipped_with_changed_reason_and_warned(app, user_clie
     p.name = "완전 다른 이름"
     db.commit()
     page = user_client.get(f"/intake/{it.id}").text
-    card = next(x for x in re.findall(r'<section class="card plan-item".*?</section>', page, re.S) if 'id="item-ct1"' in x)
+    card = next(x for x in re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S) if 'id="item-ct1"' in x)
     assert "이름이 바뀌었어요" in card and "다시 골라 주세요" in card and "(대상을 골라 주세요)" in card
     assert 'value="' + str(p.id) + '" selected' not in card
     _apply(user_client, it, form)
@@ -400,7 +400,7 @@ def test_summaries_have_context_for_screen_readers(app, user_client, db, setting
 def test_unplaced_card_shows_read_status_next_to_name(app, user_client, db, settings):
     it = ready_bundle(db, settings, [("빈파일.txt", b"x"), ("b.txt", b"y")], contacts=[])
     page = user_client.get(f"/intake/{it.id}").text
-    card = next(x for x in re.findall(r'<section class="card plan-item".*?</section>', page, re.S) if "빈파일.txt" in x)
+    card = next(x for x in re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S) if "빈파일.txt" in x)
     li = re.search(r"<li>[^<]*빈파일\.txt.*?</li>", card, re.S).group(0)
     assert "badge" in li
 

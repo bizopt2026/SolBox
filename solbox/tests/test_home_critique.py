@@ -247,4 +247,4 @@ def test_small_text_and_tap_targets():
     css = _css()
     assert ".search kbd { font: inherit; font-size: var(--fs-small);" in css
     assert ".flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px;" in css
-    assert ".todo-act .small { min-height: 32px;" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css
+    assert ".todo-act .small { min-height: var(--ctl-sm);" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css

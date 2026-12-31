@@ -12,7 +12,7 @@ APP_JS = Path(__file__).resolve().parent.parent / "app" / "static" / "app.js"
 
 
 def _cards(page: str) -> list[str]:
-    return re.findall(r'<section class="card plan-item".*?</section>', page, re.S)
+    return re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S)
 
 
 def _card(page: str, key: str) -> str:

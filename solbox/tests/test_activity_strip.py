@@ -139,7 +139,7 @@ def _draft(db, w, customer="가나시"):
     db.add(j)
     db.commit()
     page = w["me"].get(f"/activities/draft/{j.id}").text
-    assert "AI가 만든 초안" in page
+    assert "AI가 썼어요 · 아직 확인 안 함" in page
     return page
 
 

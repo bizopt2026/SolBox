@@ -6,7 +6,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
-    <form method="post" action="/intake/cards" enctype="multipart/form-data" class="card stack upload-card" id="cards-form">
+    <form method="post" action="/intake/cards" enctype="multipart/form-data" class="card stack upload-card boxed" id="cards-form">
       <input type="hidden" name="_tok" value="{{ new_token() }}">
       <div class="fld wide"><label for="cards-file">명함 파일</label>{{ filepick("file", id="cards-file", required=true, accept=".vcf,.csv,.xlsx", describedby="cards-file-help") }}
         <p class="help" id="cards-file-help">.xlsx(엑셀), .csv, .vcf(vCard) 파일 하나. 크기는 {{ max_mb }}MB까지, 명함은 {{ "{:,}".format(max_rows) }}장까지 가져올 수 있어요.</p></div>

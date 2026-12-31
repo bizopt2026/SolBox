@@ -1,5 +1,5 @@
 {# SAP 계정 (2026-12-23, app/sap_account.py): 저장 여부와 바꾼 때만 보인다. 아이디·비밀번호는 어디에도 다시 그리지 않는다. 솔박스가 도는 PC 에서 연 화면에서만 저장한다 #}
-<section class="card stack" id="sap-account" aria-labelledby="sap-h">
+<section class="card stack boxed" id="sap-account" aria-labelledby="sap-h">
 <h2 id="sap-h">SAP 계정</h2>
 <p class="muted help">영업기회 파이프라인 앱이 없는 PC에서 본부 영업기회를 SAP에서 직접 받을 때만 로그인하는 계정이에요. 이 PC의 Windows 자격 증명 관리자에만 저장하고, 솔박스 데이터와 백업에는 남기지 않아요.</p>
 <p class="sap-state" role="status">{% if not sap.supported %}<span class="badge tone-slate">쓸 수 없음</span> Windows PC에서 돌 때만 저장할 수 있어요.

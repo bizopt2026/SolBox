@@ -8,7 +8,7 @@
 <form method="post" action="/research/ask" class="form-page">
   {{ form_token() }}
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <section class="card stack">
+  <section class="card stack boxed">
     <p class="notice" role="note"><b>고객사명·개인정보는 넣지 마세요</b> (결과 전체 공개, 외부 검색됨). 사내망 주소(사설 IP·localhost·사내 도메인)가 든 질문은 받지 않아요.</p>
     {{ text_field("주제", "topic", form.topic, required=true, help="예: EdgeDC 사업 검토 (" ~ limits.topic ~ "자까지)") }}
     {{ text_field("질문", "questions", form.questions, required=true, rows=6, help="한 줄에 질문 하나, " ~ limits.count ~ "개까지 (질문 하나는 " ~ limits.text ~ "자까지)") }}

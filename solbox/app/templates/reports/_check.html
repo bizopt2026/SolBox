@@ -2,7 +2,7 @@
 {% from "_macros.html" import rev_fields %}
 {% from "reports/_notes.html" import notes_box with context %}
 {% set typed = form["values"] if form.which == "check" else none %}
-<section class="card" id="check" aria-labelledby="check-h">
+<section class="card boxed" id="check" aria-labelledby="check-h">
   <div class="card-head"><h2 id="check-h">지난 계획 점검</h2>{% if prev %}<span class="muted small">{{ report_label(prev) }} 보고에서 세운 계획 {{ check | length }}개</span>{% endif %}</div>
   {% if not check %}
   <p class="muted">{% if prev %}지난 보고({{ report_label(prev) }})에 세운 계획이 없어 점검할 항목이 없어요.{% else %}처음 보고예요. 같은 단위의 확정한 지난 보고가 없어 점검할 계획이 없어요. 다음 계획으로 넘어가세요.{% endif %}</p>

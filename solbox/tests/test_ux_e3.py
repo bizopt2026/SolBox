@@ -107,7 +107,7 @@ def test_slide_without_sources_shows_red_marker(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     page = _page(user_client, p)
-    assert 'class="badge tone-bad">출처 없음' in page.split('id="slide-3"')[1].split("</details>")[0]
+    assert 'class="no-src alone">출처 없음' in page.split('id="slide-3"')[1].split("</details>")[0]
     assert "출처 없음" not in page.split('id="slide-0"')[1].split('id="slide-1"')[0]  # 표지는 해당 없음
 
 
@@ -122,7 +122,7 @@ def test_direction_without_source_keeps_inline_marker(user_client, db, settings)
     d = dict(p.directions[0], rationale=[{"text": "근거 있음", "sources": ["solutions/1/card.md"]}, {"text": "근거 없음 문장", "sources": []}])
     p.directions = [d, p.directions[1]]
     page = _directions_page(user_client, db, p)
-    assert re.search(r"근거 없음 문장\s*<span class=\"badge tone-bad\">출처 없음</span>", page)
+    assert re.search(r"<span class=\"unsourced\">근거 없음 문장</span>\s*<b class=\"no-src\">출처 없음</b>", page)
     assert '<sup><a href="#d0-src-1">1</a></sup>' in page
 
 

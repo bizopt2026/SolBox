@@ -393,7 +393,7 @@ def test_intake_review_redo_is_collapsed_disclosure(user_client, db, settings):
 
     it = ready_bundle(db, settings, [("a.txt", b"x")])
     page = user_client.get(f"/intake/{it.id}").text
-    assert '<details class="card redo-box">' in page and "<summary>다시 정리하거나 버리기</summary>" in page
+    assert '<details class="card redo-box boxed">' in page and "<summary>다시 정리하거나 버리기</summary>" in page
     assert ".plan-form { padding-bottom: 0; }" in user_client.get("/static/app.css").text
 
 
