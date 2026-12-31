@@ -1194,6 +1194,9 @@
     root.querySelectorAll("[data-show-checked]").forEach(function (li) {
       li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(summaryOnly(li));
     });
+    root.querySelectorAll("[data-need-checked]").forEach(function (b) { // 셀 것이 0건이면 누를 수 없다
+      b.disabled = !summaryFields(form, b.getAttribute("data-need-checked")).some(summaryOnly(b));
+    });
   }
   document.querySelectorAll("form[data-summary]").forEach(function (form) {
     var box = form.querySelector("[data-summary-box]");
@@ -1240,6 +1243,17 @@
     }
   });
   window.addEventListener("pageshow", function () { document.querySelectorAll("form[data-summary]").forEach(function (f) { delete f.dataset.confirmed; }); });
+
+  // 회의록 확인하기 (2026-12-31): 새 고객 이름을 이어야 그 고객의 니즈를 고를 수 있다 (서버도 고객 없는 니즈는 저장하지 않는다)
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches(".memo-review select[data-need-customer]")) return;
+    e.target.form.querySelectorAll("input[data-need-of]").forEach(function (box) {
+      if (box.getAttribute("data-need-of") !== e.target.name) return;
+      box.disabled = !e.target.value;
+      var hint = box.closest("label").querySelector("[data-need-hint]");
+      if (hint) hint.hidden = !box.disabled;
+    });
+  });
 
   // 받은 메모 (2026-12-31): 줄 펼치기, 고객 이름 확인, 저장 뒤 하던 자리 지키기
   (function () {

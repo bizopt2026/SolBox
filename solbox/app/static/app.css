@@ -2460,6 +2460,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .memo-ok legend { padding: 0; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink-2); }
 .memo-ok .check { align-items: flex-start; margin-top: 6px; font-weight: 400; color: var(--ink); }
 .memo-ok .check small { display: block; color: var(--ink-3); }
+.memo-ok .check small[hidden] { display: none; }
 .memo-ok p { margin: 0; }
 .memo-ok-act { display: flex; gap: 8px; }
 .memo-review-card .card-head h2 .badge { margin-left: 8px; }
@@ -2474,9 +2475,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .memo-pick { min-height: 48px; }
   .memo-t { display: block; grid-column: 2 / 4; min-height: 48px; padding: 4px 0; }
   .memo-tt { display: inline-block; max-width: 100%; vertical-align: bottom; font-size: 15px; line-height: 1.45; }
-  .memo-t:has(.badge:not(.memo-short)) .memo-tt { max-width: calc(100% - 64px); }
-  .memo-t:has(.badge + .badge) .memo-tt { max-width: calc(100% - 160px); }
-  .memo-sub, .memo-t .memo-short { display: none; }
+  .memo-sub, .memo-t .badge { display: none; }  /* 배지는 둘째 줄 글로 (제목이 두 글자만 남았다) */
   .memo-sub2, .memo-state { display: block; max-width: 100%; line-height: 1.45; }
   .memo-act { display: contents; }
   .memo-act .memo-go { grid-row: 1; grid-column: 4; min-width: 56px; min-height: 44px; padding: 0 12px; font-size: var(--fs-body); }

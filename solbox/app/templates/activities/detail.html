@@ -2,9 +2,9 @@
 {% from "_macros.html" import detail_head, meta_card %}
 {% from "_related.html" import related_card %}
 {% from "_followups.html" import fu_item %}
-{% block title %}{{ activity.title or "활동 기록" }}{% endblock %}
+{% block title %}{{ shown_title if activity.title else "활동 기록" }}{% endblock %}
 {% block content %}
-{% set title = activity.title or "(제목 없음)" %}
+{% set title = shown_title %}
 {% set sub = [kdate(activity.date) if activity.date else none, labels.ACTIVITY_KINDS.get(activity.kind, activity.kind), (activity.customers | map(attribute="name") | join(", ")) or none] | select | join(" · ") %}
 {# 다음 동작 하나: 아직 영업기회로 묶이지 않은 (고객이 이어진) 니즈가 있으면 첫 니즈로 "영업기회 만들기" (UX 다듬기 2026-11-27). 없으면 주 버튼 없음 #}
 {% set open_need = activity.needs | selectattr("customer_id") | rejectattr("opportunity_id") | first %}
@@ -32,7 +32,7 @@
       <ul class="fu-list">
         {% for f in fu_rows %}{{ fu_item(f, show_source=false) }}{% endfor %}
       </ul>
-      {% else %}<p class="muted">후속 조치가 없어요.</p>{% endif %}
+      {% else %}<p class="muted">{{ "확인하면 여기에 저장돼요." if activity.review_state == "pending" else "후속 조치가 없어요." }}</p>{% endif %}
     </section>
     {% if activity.needs %}
     <section class="card stack">

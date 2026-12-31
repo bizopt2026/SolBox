@@ -87,6 +87,7 @@
   <p class="help muted">마크다운으로 적을 수 있어요 (## 제목, - 목록).</p>
 </details>
 
+{% if rows_locked %}<p class="help">후속 조치와 고객 니즈는 기록한 사람이 회의록을 확인할 때 저장돼요.</p>{% else %}
 <section class="formsec">
   <h2>후속 조치</h2>
   <div id="fu-rows" class="rows">
@@ -134,7 +135,7 @@
   {# 고른 고객이 목록 맨 앞에 오게 (고르기 쉬움) #}
   <datalist id="ds-customer-list">{% for c in _picked %}<option value="{{ c.name }}">{% endfor %}{% for c in choices.customer if c not in _picked %}<option value="{{ c.name }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="ds-rows">+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
-</details>
+</details>{% endif %}
 
 
 

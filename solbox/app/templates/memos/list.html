@@ -6,6 +6,7 @@
    처음에는 아무것도 고르지 않는다. 고른 것이 있을 때만 아래 막대가 보이고(CSS :has), 여러 건은 한 번 묻는다(data-summary). 한 건은 묻지 않는다. #}
 {% set aig = ai_gate() %}
 {% set off = aig and aig.blocked %}
+{% set can %}{% if off %} data-count-only="short"{% endif %}{% endset %}{# 지금 기록할 수 있는 것만 센다: AI가 꺼졌으면 짧은 메모만 #}
 {% set desc %}<span class="memo-desc-wide">기록하면 AI가 회의록으로 정리해요. 회의록은 팀이 함께 보고, 전사록 원문은 나만 봐요.</span><span class="memo-desc-phone">회의록은 팀이 보고, 전사록 원문은 나만 봐요.</span>{% endset %}
 {% block content %}
 {{ list_head("메모함", pg, q, sub=desc) }}
@@ -27,7 +28,7 @@
 <form method="post" action="/memos/record" id="memo-bulk" class="inbox-bulk-bar memo-bar" data-summary>
   <input type="hidden" name="box" value="{{ box }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="page" value="{{ pg.page }}">
   <div class="summary-confirm memo-ask" data-summary-box role="group" aria-label="기록할까요?">
-    <p class="summary-h"><span data-count-checked="pick">0</span>건을 기록할까요?</p>
+    <p class="summary-h"><span data-count-checked="pick"{{ can }}>0</span>건을 기록할까요?</p>
     <ul class="summary-lines">
       <li data-show-checked="pick" data-count-only="long"><b data-count-checked="pick" data-count-only="long">0</b>건은 {{ "AI가 꺼져 있어 지금 기록할 수 없어요" if off else "AI가 회의록으로 정리해 저장해요" }}</li>
       <li data-show-checked="pick" data-count-only="short"><b data-count-checked="pick" data-count-only="short">0</b>건은 짧은 메모라 내용 그대로 저장해요. 내용도 팀이 함께 봐요</li>
@@ -36,7 +37,7 @@
     </ul>
   </div>
   <div class="memo-bar-row"><p class="memo-bar-n"><b><span data-count-checked="pick">0</span>건 골랐어요</b>{% if off %}<small data-show-checked="pick" data-count-only="long">AI가 꺼져 있어 긴 메모 <span data-count-checked="pick" data-count-only="long">0</span>건은 지금 기록할 수 없어요</small>{% endif %}</p>
-    <button type="submit" class="primary"><span data-count-checked="pick">0</span>건 기록</button>
+    <button type="submit" class="primary" data-need-checked="pick"{{ can }}><span><span data-count-checked="pick"{{ can }}>0</span>건 기록</span></button>
     <button type="submit" class="ghost" formaction="/memos/skip" data-summary-skip>기록 안 함</button></div>
 </form>
 {% with busy = rows | selectattr("state", "equalto", "busy") | list, changed = [], saved = 0 %}{% include "memos/_busy.html" %}{% endwith %}

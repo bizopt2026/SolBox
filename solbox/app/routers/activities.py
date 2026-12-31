@@ -173,7 +173,7 @@ def _form_page(request: Request, db: Session, values: dict, activity: Activity |
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
         activity=activity, f=values, choices=_choices(db, values["selected"]), error=error, conflict=conflict,
-        transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, need_fields=sfields.active_fields(db),
+        transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, rows_locked=minutes.rows_locked(request.state.user, activity), need_fields=sfields.active_fields(db),
     )
 
 
@@ -271,6 +271,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         project_ids=project_ids, partner_ids=partner_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
         fu_id=fu_id, ds_id=ds_id, opportunity_ids=opportunity_ids, ds_field=ds_field, dept_opportunity_ids=dept_opportunity_ids,
+        keep_rows=minutes.rows_locked(user, activity),
     )  # 새 이름으로 만든 기록은 직접 입력 유래 (기본값)
     if contact_ids is not None:  # 참석한 담당자 칸이 있는 폼: 체크가 정본 (푼 사람은 다시 붙지 않는다)
         link_contacts(db, user, activity, contact_ids, new_people)
@@ -309,7 +310,7 @@ def list_activities(
     pg = paginate(rows, page)
     load_summaries(db, pg.items)
     tabs = ui.seg_tabs(request, "kind", list(labels.ACTIVITY_KINDS.items()), counts, kind, total)
-    return render(request, "activities/list.html", pg=pg, q=q, kind=kind, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, info=row_info(db, "activity", pg.items),
+    return render(request, "activities/list.html", pg=pg, q=q, kind=kind, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, info=row_info(db, "activity", pg.items), record_title=minutes.record_title,
                   customers=customer_names(db, [a.id for a in pg.items]))
 
 
@@ -611,7 +612,7 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    return render(request, "activities/detail.html", activity=a, review=minutes.review_view(db, user, a), transcript_apart=apart,
+    return render(request, "activities/detail.html", activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
