@@ -12,8 +12,8 @@ from tests.conftest import finished_run, make_research_world, outlined_proposal,
 
 
 def _primary(html):
-    """제목 줄의 다음 동작 덩어리."""
-    return re.search(r'<span id="primary-action".*?</span>', html, re.S).group(0)
+    """다음 할 일 띠 (대화 답변이 끝나면 이 덩어리째 바뀐다)."""
+    return re.search(r'<section class="nextstep[^>]*id="primary-action".*?</section>', html, re.S).group(0)
 
 
 # ---- 제안: 제목 줄의 다음 동작 ----
@@ -62,14 +62,15 @@ def test_header_primary_deck_downloads_then_rebuilds_when_stale(user_client, db,
     assert "PPT 내려받기" not in html and "PPT 다시 만들기" in _primary(html)
 
 
-def test_header_primary_disabled_while_ai_works(user_client, db, settings):
+def test_strip_has_no_button_while_ai_works(user_client, db, settings):
     p = refining_proposal(db, settings)
     job = AIJob(kind="proposal_chat", input={"proposal_id": p.id}, status="running", priority=0)
     db.add(job)
     db.flush()
     p.active_job_id = job.id
     db.commit()
-    assert "disabled" in _primary(user_client.get(f"/proposals/{p.id}").text)
+    block = _primary(user_client.get(f"/proposals/{p.id}").text)
+    assert "<button" not in block and "<a " not in block and "AI가 꺼져 있어 기다리고" not in block and "AI가 만들고 있어요" in block
 
 
 # ---- 제안: 단계 막대·맥락 카드 ----
@@ -86,7 +87,7 @@ def test_stepper_steps_are_in_page_anchors_with_state(user_client, db, settings)
 def test_context_cards_when_a_direction_is_selected(user_client, db, settings):
     p = refining_proposal(db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    for label in ("선택한 방향", "대상 요약", "연결된 것"):
+    for label in ("선택한 방향", "연결된 것"):
         assert f'aria-label="{label}"' in html
     side = html.split('<aside class="daside"', 1)[1]
     assert "전력비 절감 패키지" in side and 'href="#directions"' in side and "바꾸기" in side and "근거 0 · 확인할 점 0" in side
@@ -97,7 +98,7 @@ def test_context_cards_without_selection_have_no_direction_card(user_client, db,
     p.selected_index, p.status = None, "directions"
     db.commit()
     html = user_client.get(f"/proposals/{p.id}").text
-    assert 'aria-label="선택한 방향"' not in html and 'aria-label="대상 요약"' in html
+    assert 'aria-label="선택한 방향"' not in html and 'aria-label="대상 요약"' not in html  # 왼쪽 "대상" 구역과 겹쳐 뺐다
 
 
 def test_chat_bubbles_carry_time_meta(user_client, db, settings):
