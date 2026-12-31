@@ -13,8 +13,9 @@
       <dt>아이디</dt><dd>{{ user.username }}</dd>
       <dt>권한</dt><dd>{{ ont.USER_ROLES.get(user.role, user.role) }}</dd>
     </dl>
-    <p class="help muted">이름과 권한은 관리자가 바꿔요. 내가 지운 기록은 <a href="/account/deletions">내가 지운 기록</a>에서 볼 수 있어요.</p>
+    <p class="help muted">이름과 권한은 관리자가 바꿔요.{% if not must_change %} 내가 지운 기록은 <a href="/account/deletions">내가 지운 기록</a>에서 볼 수 있어요.{% endif %}</p>
   </section>
+  {% if not must_change %}{# 관리자가 정해 준 비밀번호를 바꾸기 전에는 쓸 수 없는 칸이라 보이지 않는다 #}
   <form method="post" action="/account/contact" class="stack">
     <section class="card stack">
       <h2>연락처</h2>
@@ -50,6 +51,7 @@
     <div class="row savebar static"><form method="post" action="/account/thingz-key"><button type="submit">연결 열쇠 만들기</button></form>{# 주 버튼은 연락처 저장 하나 (unslop 2026-12-09) #}</div>
     {% endif %}
   </section>
+  {% endif %}
   <form method="post" action="/account/password" class="stack">
     <section class="card stack">
       <h2>비밀번호 바꾸기</h2>
@@ -61,6 +63,7 @@
         {% endfor %}
       </div>
       <p class="help muted">바꾸면 다른 곳(다른 기기·브라우저)에서 로그인한 상태는 끝나고, 지금 화면은 그대로 쓸 수 있어요.</p>
+      {% if thingz_key %}<p class="help"><b>띵즈 연결이 끊겨요.</b> 새 열쇠를 다시 넣어 주세요.</p>{% endif %}
       <div class="row savebar static"><button type="submit"{% if must_change %} class="primary"{% endif %}>비밀번호 바꾸기</button></div>{# 비밀번호를 꼭 바꿔야 할 때만 주 버튼 #}
     </section>
   </form>
