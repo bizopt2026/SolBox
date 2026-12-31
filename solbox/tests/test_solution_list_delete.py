@@ -30,19 +30,19 @@ def _asks(page):
 
 def test_delete_shows_only_on_rows_i_may_delete(user_client, admin_client, db):
     mine, other = _solution(db, "내 솔루션", _me(db)), _solution(db, "남의 솔루션")
-    assert list(_asks(user_client.get("/solutions").text)) == [f"/solutions/{mine.id}/delete"]
-    assert set(_asks(admin_client.get("/solutions").text)) == {f"/solutions/{mine.id}/delete", f"/solutions/{other.id}/delete"}
+    assert list(_asks(user_client.get("/solutions?view=table").text)) == [f"/solutions/{mine.id}/delete"]
+    assert set(_asks(admin_client.get("/solutions?view=table").text)) == {f"/solutions/{mine.id}/delete", f"/solutions/{other.id}/delete"}
     assert user_client.post(f"/solutions/{other.id}/delete").status_code == 403, "권한은 그대로 서버가 막는다"
 
 
 def test_no_delete_column_when_nothing_can_be_deleted(user_client, db):
     _solution(db, "남의 솔루션")
-    assert 'class="c-act"' not in user_client.get("/solutions").text
+    assert 'class="c-act"' not in user_client.get("/solutions?view=table").text
 
 
 def test_question_names_the_solution_and_what_goes_with_it(user_client, db):
     s = _solution(db, "조명 <제어>", _me(db), files=2, activities=3)
-    page = user_client.get("/solutions").text
+    page = user_client.get("/solutions?view=table").text
     ask = _asks(page)[f"/solutions/{s.id}/delete"]
     assert ask == "‘조명 &lt;제어&gt;’ · 활동 기록 3건과의 연결이 끊겨요. 자료 파일 2건이 함께 지워져요. 이미 만든 백업에는 최대 14일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요. 정말 삭제할까요?"
     assert 'aria-label="조명 &lt;제어&gt; 삭제"' in page
@@ -64,7 +64,7 @@ def test_delete_from_the_list_keeps_the_list_conditions(user_client, db):
 
 def test_grouped_list_has_delete_too(user_client, db):
     s = _solution(db, "묶음", _me(db))
-    assert f"/solutions/{s.id}/delete" in _asks(user_client.get("/solutions?group=stage").text)
+    assert f"/solutions/{s.id}/delete" in _asks(user_client.get("/solutions?view=table&group=stage").text)
 
 
 def test_queries_do_not_grow_with_rows(app, user_client, db):
@@ -75,7 +75,7 @@ def test_queries_do_not_grow_with_rows(app, user_client, db):
             seen.append(a[2])
         event.listen(app.state.engine, "before_cursor_execute", grab)
         try:
-            assert user_client.get("/solutions").status_code == 200
+            assert user_client.get("/solutions?view=table").status_code == 200
         finally:
             event.remove(app.state.engine, "before_cursor_execute", grab)
         return len(seen)

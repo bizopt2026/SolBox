@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, file_texts, impact, labels, ontology, origin, relations, solution_fields as sfields, ui
+from app import business_types as bts, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, leftovers, notices
@@ -88,7 +88,8 @@ def list_solutions(
     request: Request, q: str = "", stage: str = "", page: str = "1",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    solutions = search_by_name(db, Solution, q, Solution.summary, Solution.tags, loaders=(selectinload(Solution.partner), selectinload(Solution.business_types)))
+    loaders = (selectinload(Solution.partner), selectinload(Solution.field), selectinload(Solution.business_types))
+    solutions = search_by_name(db, Solution, q, Solution.summary, Solution.tags, *solution_board.PARTNER_COLUMNS, loaders=loaders)
     solutions, flt = list_filter(db, request, "solution", sort_rows(request, "solution", solutions, db=db))
     solutions, origin_tabs, origin_now = origin_filter(request, solutions)
     solutions, type_tabs, type_now = bts.type_tabs(request, solutions, lambda s: s.business_type_codes)
@@ -98,42 +99,66 @@ def list_solutions(
         solutions = [s for s in solutions if s.stage == stage]
     tabs = ui.seg_tabs(request, "stage", list(labels.STAGES.items()), counts, stage, total)
     group, explicit = sfields.group_param(request)
+    view, view_explicit = sfields.view_param(request)
     ctx = dict(q=q.strip(), stage=stage, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, type_tabs=type_tabs, type_now=type_now,
-               group=group, group_choices=_group_choices(request, group))
+               view=view, view_links=_view_links(request, view))
 
     def dels(shown) -> dict[int, str]:
         """지울 수 있는 줄(본인이 등록했거나 관리자)의 번호 → 되묻기에 넣을 영향 글. 없는 줄에는 "삭제"를 그리지 않는다."""
         return impact.texts_many(db, "solution", [s.id for s in shown if can_delete(user, s)])
 
-    if group:  # 묶어 보기: 걸러진 목록 전부를 묶는다 (쪽 나누기 없음 — 한 묶음이 쪽에 걸려 잘리지 않게)
+    if view == "board":  # 한눈판: 등록된 솔루션을 모두 펼치고, 조건에 맞지 않는 것은 흐리게 (휴대폰은 숨긴다, app.css)
+        base = group or ontology.SOLUTION_BOARD_GROUP
+        narrowed = bool(q.strip() or stage or flt or origin_now or type_now)
+        cards = solution_board.groups(db, base, search_by_name(db, Solution, loaders=loaders) if narrowed else solutions)
+        response = render(request, "solutions/board.html", pg=paginate(solutions, 1, max(len(solutions), 1)), hits={s.id for s in solutions},
+                          columns=solution_board.spread(cards), partner_label=solution_board.partner_label, group=base, group_choices=_board_choices(request, base), **ctx)
+    elif group:  # 묶어 보기: 걸러진 목록 전부를 묶는다 (쪽 나누기 없음 — 한 묶음이 쪽에 걸려 잘리지 않게)
         groups = sfields.build_groups(db, group, solutions)
         info = row_info(db, "solution", solutions)
-        response = render(request, "solutions/list.html", pg=paginate(solutions, 1, max(len(solutions), 1)), groups=groups, info=info, dels=dels(solutions), **ctx)
+        response = render(request, "solutions/list.html", pg=paginate(solutions, 1, max(len(solutions), 1)), groups=groups, info=info, dels=dels(solutions),
+                          group=group, group_choices=_group_choices(request, group), **ctx)
     else:
         pg = paginate(solutions, page)
-        response = render(request, "solutions/list.html", pg=pg, groups=None, info=row_info(db, "solution", pg.items), dels=dels(pg.items), **ctx)
-    _remember_group(response, group, explicit, request)
+        response = render(request, "solutions/list.html", pg=pg, groups=None, info=row_info(db, "solution", pg.items), dels=dels(pg.items),
+                          group=group, group_choices=_group_choices(request, group), **ctx)
+    _remember(response, ontology.SOLUTION_GROUP_COOKIE, group, explicit)
+    _remember(response, ontology.SOLUTION_VIEW_COOKIE, view, view_explicit)
     return response
 
 
-def _group_choices(request: Request, current: str) -> list[dict]:
-    """"묶어 보기" 선택 링크: 없음 + 기준들. 다른 조건(검색어·구분·걸러 보기·정렬)은 그대로 두고 쪽 번호만 버린다. 없음은 `group=none` (기억한 값을 지운다)."""
-    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (ontology.SOLUTION_GROUP_PARAM, "page", "fu_toggled", "notice", "nt", "undo_id", "prev")]
+def _link_with(request: Request, param: str, value: str) -> str:
+    """지금 조건(검색어·구분·걸러 보기·정렬)은 그대로 두고 `param` 만 바꾼 목록 주소. 쪽 번호와 결과 알림은 버린다."""
+    keep = [(k, v) for k, v in request.query_params.multi_items() if k not in (param, "page", "fu_toggled", "notice", "nt", "undo_id", "prev")]
+    return request.url.path + "?" + urlencode(keep + [(param, value)])
 
-    def href(code: str) -> str:
-        return request.url.path + "?" + urlencode(keep + [(ontology.SOLUTION_GROUP_PARAM, code or "none")])
-    return [{"code": c, "label": label, "href": href(c), "active": c == current}
+
+def _group_choices(request: Request, current: str) -> list[dict]:
+    """"묶어 보기" 선택 링크: 없음 + 기준들. 없음은 `group=none` (기억한 값을 지운다)."""
+    return [{"code": c, "label": label, "href": _link_with(request, ontology.SOLUTION_GROUP_PARAM, c or "none"), "active": c == current}
             for c, label in (("", "없음"), *ontology.SOLUTION_GROUPS.items())]
 
 
-def _remember_group(response, group: str, explicit: bool, request: Request) -> None:
-    """주소에 `group` 이 있으면 그 선택을 쿠키에 기억한다 (`none` 은 기억을 지운다). 없으면 쿠키를 건드리지 않는다. DB 에는 두지 않는다."""
+def _board_choices(request: Request, current: str) -> list[dict]:
+    """한눈판의 "묶는 기준". 기본 기준(분야)은 `group=none` 이라 표로 바꿔도 묶지 않은 목록이 나온다."""
+    return [{"label": f"{label}별", "active": c == current,
+             "href": _link_with(request, ontology.SOLUTION_GROUP_PARAM, "none" if c == ontology.SOLUTION_BOARD_GROUP else c)}
+            for c, label in ontology.SOLUTION_GROUPS.items()]
+
+
+def _view_links(request: Request, current: str) -> list[dict]:
+    """제목 줄의 보기 전환(한눈판 / 표 보기). 검색어·걸러 보기·정렬을 그대로 이어 간다."""
+    return [{"label": label, "href": _link_with(request, ontology.SOLUTION_VIEW_PARAM, c), "active": c == current} for c, label in ontology.SOLUTION_VIEWS.items()]
+
+
+def _remember(response, cookie: str, value: str, explicit: bool) -> None:
+    """주소에 값이 있으면 그 선택을 쿠키에 기억한다 (빈 값은 기억을 지운다). 없으면 쿠키를 건드리지 않는다. DB 에는 두지 않는다."""
     if not explicit:
         return
-    if group:
-        response.set_cookie(ontology.SOLUTION_GROUP_COOKIE, group, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax", path="/solutions")
+    if value:
+        response.set_cookie(cookie, value, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax", path="/solutions")
     else:
-        response.delete_cookie(ontology.SOLUTION_GROUP_COOKIE, path="/solutions")
+        response.delete_cookie(cookie, path="/solutions")
 
 
 @router.get("/new")
@@ -179,6 +204,15 @@ def create(
 @router.get("/{solution_id}")
 def detail(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     return detail_page(request, db, user, get_or_404(db, Solution, solution_id))
+
+
+@router.get("/{solution_id}/preview")
+def preview(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """한눈판에서 솔루션을 눌렀을 때의 미리보기 조각. 연결 건수·최근 활동은 목록과 같은 `row_info` 라 다른 팀 기록은 세지 않는다."""
+    solution = get_or_404(db, Solution, solution_id)
+    can = can_delete(user, solution)
+    return render(request, "solutions/_preview.html", s=solution, i=row_info(db, "solution", [solution])[solution.id],
+                  can_delete=can, ask=impact.texts_many(db, "solution", [solution.id])[solution.id] if can else "")
 
 
 DRAFT_KIND = "solution_draft"

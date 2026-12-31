@@ -197,6 +197,15 @@ def group_param(request: Request) -> tuple[str, bool]:
     return (raw if raw in ontology.SOLUTION_GROUPS else ""), explicit
 
 
+def view_param(request: Request) -> tuple[str, bool]:
+    """(목록의 보기, 주소에 `view` 가 있었는가). 주소에 없으면 쿠키에 기억한 값, 모르는 값은 기본(한눈판)."""
+    raw = request.query_params.get(ontology.SOLUTION_VIEW_PARAM)
+    explicit = raw is not None
+    if raw is None:
+        raw = request.cookies.get(ontology.SOLUTION_VIEW_COOKIE, "")
+    return (raw if raw in ontology.SOLUTION_VIEWS else next(iter(ontology.SOLUTION_VIEWS))), explicit
+
+
 def build_groups(db: Session, kind: str, solutions: list[Solution]) -> list[Group]:
     """걸러진 솔루션 전부를 `kind` 기준의 묶음으로 (빈 묶음은 만들지 않는다). 묶음 안의 순서는 들어온 순서(정렬 선택)를 그대로 지킨다.
     - field: 분야 순서(`sort_order`)대로, 사용을 끈 분야도 쓰는 솔루션이 있으면 "(사용 안 함)" 표시로, 분야 미지정은 맨 뒤.

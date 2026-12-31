@@ -234,6 +234,8 @@ def _origin_world(db):
 ])
 def test_origin_filter_on_lists(user_client, db, path, intake_names, manual_names):
     _origin_world(db)
+    if path == "/solutions":  # 한눈판은 맞지 않는 솔루션도 흐리게 남긴다 (test_solution_board.py)
+        user_client.cookies.set("solution_view", "table")
     page = user_client.get(f"{path}?origin=intake").text
     assert all(n in page for n in intake_names) and not any(n in page for n in manual_names)
     page = user_client.get(f"{path}?origin=manual").text
@@ -245,10 +247,10 @@ def test_origin_filter_on_lists(user_client, db, path, intake_names, manual_name
 
 def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
     _origin_world(db)
-    page = user_client.get("/solutions?origin=intake&q=솔&stage=idea&sort=name").text
+    page = user_client.get("/solutions?view=table&origin=intake&q=솔&stage=idea&sort=name").text
     import re
 
-    bar = re.search(r'<nav class="seg" aria-label="유래">(.*?)</nav>', user_client.get("/solutions").text, re.S).group(1)
+    bar = re.search(r'<nav class="seg" aria-label="유래">(.*?)</nav>', user_client.get("/solutions?view=table").text, re.S).group(1)
     assert re.findall(r"([가-힣 ]+)<b>(\d+)</b>", bar) == [("전체", "5"), ("올리기", "2"), ("리서치", "1"), ("직접 입력", "2")]
     link = re.search(r'<nav class="seg" aria-label="유래">.*?</nav>', page, re.S).group(0)
     assert "origin=research" in link and "q=" in link and "sort=name" in link and "page=" not in link
@@ -260,7 +262,7 @@ def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
 
 def test_origin_column_shown(user_client, db):
     _origin_world(db)
-    page = user_client.get("/solutions").text
+    page = user_client.get("/solutions?view=table").text
     assert "<th class=\"col-sec\">유래</th>" in page
 
 
@@ -1008,7 +1010,7 @@ def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_clien
     # 휴대폰은 사이드 줄의 올리기가 "메뉴" 펼침 안으로 들어가므로 제목 줄의 올리기를 감추지 않는다 (UX 2순위 2026-11-27)
     assert ".page-header .actions a.to-intake { display: none; }" not in css
     assert ".plan-form { padding-bottom: 0; }" in css and "scroll-margin-bottom" in css
-    assert 'class="button" href="/intake/new">+ 파일 올리기</a>' in user_client.get("/solutions").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27, 이름은 7차 F10)
+    assert 'class="button" href="/intake/new">+ 파일 올리기</a>' in user_client.get("/solutions?view=table").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27, 이름은 7차 F10)
 
 
 def test_research_source_chips_have_one_kind_word_and_their_own_anchor(user_client, db, settings):
@@ -1040,13 +1042,13 @@ def test_sort_options_match_visible_columns_and_mark_the_sorted_one(user_client,
     db.flush()
     act.solutions = [b]
     db.commit()
-    page = user_client.get("/solutions").text
+    page = user_client.get("/solutions?view=table").text
     assert "최근 활동순" in page and "최근 수정순" in page
-    page = user_client.get("/solutions?sort=active").text
+    page = user_client.get("/solutions?view=table&sort=active").text
     assert page.index("나솔") < page.index("가솔")  # 활동이 있는 줄이 위, 없는 줄이 뒤
     assert 'aria-sort="descending">최근 활동<' in page
-    assert 'aria-sort="ascending"' in user_client.get("/solutions?sort=name").text  # 이름 칸 머리에 표시
-    assert "aria-sort" not in user_client.get("/solutions?sort=recent").text  # 수정일은 표에 칸이 없다
+    assert 'aria-sort="ascending"' in user_client.get("/solutions?view=table&sort=name").text  # 이름 칸 머리에 표시
+    assert "aria-sort" not in user_client.get("/solutions?view=table&sort=recent").text  # 수정일은 표에 칸이 없다
     from app.models import BM, Customer
 
     db.add_all([Customer(name="고객"), BM(name="모델")])  # 빈 목록에는 정렬이 없다 (6차 F14)

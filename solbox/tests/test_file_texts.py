@@ -494,6 +494,6 @@ def test_delete_screens_tell_how_long_backups_keep_it(user_client, db, settings,
     _upload(user_client, s, ("소개.txt", "글".encode()))
     f = _row(db, "소개.txt")
     note = "이미 만든 백업에는 최대 30일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요."
-    for url in (f"/files/{f.id}/delete", f"/solutions/{s.id}/delete", "/solutions"):  # 스크립트 없는 확인 화면, 목록의 되묻기
+    for url in (f"/files/{f.id}/delete", f"/solutions/{s.id}/delete", "/solutions?view=table"):  # 스크립트 없는 확인 화면, 목록의 되묻기
         assert user_client.get(url).text.count(note) == 1, url
     assert user_client.get(f"/solutions/{s.id}").text.count(note) == 2  # 솔루션 삭제와 자료 삭제의 되묻기

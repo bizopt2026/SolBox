@@ -24,13 +24,13 @@ def rows(html):
 
 
 @pytest.mark.parametrize("url,param", [
-    ("/solutions", "stage"), ("/opportunities", "stage"), ("/proposals", "status"), ("/activities", "kind"),
+    ("/solutions?view=table", "stage"), ("/opportunities", "stage"), ("/proposals", "status"), ("/activities", "kind"),
 ])
 def test_tab_counts_equal_list_totals(user_client, world, url, param):
     tabs = seg(user_client.get(url).text)
     assert tabs[0][3] == str(rows(user_client.get(url).text))  # 전체
     for href, current, label, n in tabs:
-        page = user_client.get(href).text
+        page = user_client.get(href.replace("&amp;", "&")).text
         assert int(n) == rows(page), (url, label)
         assert (' aria-current="page"' in current) == (page.count('aria-current="page"') >= 1 and bool(current))
     assert sum(1 for t in tabs if t[1]) == 1
@@ -50,14 +50,14 @@ def test_tab_links_keep_search_and_filters(user_client, world):
         assert f"customer_id={world.c_daesung.id}" in href and "q=%EB%8C%80%EC%84%B1" in href and "page=" not in href
     assert int(seg(html)[0][3]) == rows(html) == 2
     # 검색 칸은 지금의 구분·걸러 보기를 숨은 칸으로 들고 간다
-    html = user_client.get("/solutions?stage=boxed&q=AI").text
+    html = user_client.get("/solutions?view=table&stage=boxed&q=AI").text
     form = re.search(r'<form class="search tool-search".*?</form>', html, re.S).group(0)
     assert 'name="stage" value="boxed"' in form and 'for="list-q"' in form and 'class="sr-only"' in form and 'name="page"' not in form
 
 
 def test_counts_follow_search_text(user_client, world):
-    all_n = int(seg(user_client.get("/solutions").text)[0][3])
-    html = user_client.get("/solutions?q=공조").text
+    all_n = int(seg(user_client.get("/solutions?view=table").text)[0][3])
+    html = user_client.get("/solutions?view=table&q=공조").text
     n = rows(html)
     assert n < all_n and f"검색 결과 {n}건" in html
     # 걸러진 구분이 모두 같은 건수면 구분 탭은 숨는다 (6차 비평 F5: 골라도 결과가 같다) — test_seg_hides_when_counts_equal
@@ -70,7 +70,7 @@ def test_filter_chip_is_removable(user_client, world):
 
 
 def test_connection_column_has_real_counts(user_client, world):
-    html = user_client.get("/solutions").text
+    html = user_client.get("/solutions?view=table").text
     row = re.search(rf'<tr>\s*<td class="c-title"><a href="/solutions/{world.s_hvac.id}".*?</tr>', html, re.S).group(0)
     assert "고객 1 · 제안 1 · 영업기회 1" in row and "11월 14일" in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
     html = user_client.get("/customers").text
@@ -85,7 +85,7 @@ def test_connection_column_has_real_counts(user_client, world):
 def test_titles_have_secondary_text_and_tags(user_client, world, db):
     world.s_hvac.summary, world.s_hvac.tags = "냉난방 자동 제어", "에너지,공조"
     db.commit()
-    html = user_client.get("/solutions").text
+    html = user_client.get("/solutions?view=table").text
     assert "냉난방 자동 제어" in html and '<span class="tag">에너지</span>' in html
     assert "한빛병원" in user_client.get("/proposals").text and "한빛병원" in user_client.get("/projects").text
 
@@ -96,7 +96,7 @@ def test_empty_states_variants(user_client, db):
         assert text in html and 'class="empty"' in html and "조건 지우기" not in html
         filtered = user_client.get(url + "?q=없는말").text
         assert "조건에 맞는 항목이 없어요." in filtered and "조건 지우기" in filtered and 'class="empty"' not in filtered and text not in filtered
-    html = user_client.get("/solutions?stage=boxed").text
+    html = user_client.get("/solutions?view=table&stage=boxed").text
     assert "조건 지우기" in html and 'href="/solutions"' in html
 
 

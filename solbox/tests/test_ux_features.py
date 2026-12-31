@@ -312,10 +312,10 @@ def test_default_sorts_match_the_lists_current_order():
 def test_sort_control_links_keep_other_conditions(user_client, db):
     db.add(Solution(name="가 솔루션", stage="tapping"))
     db.commit()
-    page = user_client.get("/solutions?stage=tapping&q=가&sort=recent").text
+    page = user_client.get("/solutions?view=table&stage=tapping&q=가&sort=recent").text
     nav = page.split('class="sortbar sort-wide"')[1].split("</nav>")[0]
-    assert 'href="/solutions?stage=tapping&amp;q=%EA%B0%80"' in nav  # 기본(이름순) 링크에는 sort 가 없다
-    assert re.search(r'href="/solutions\?stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 수정순', nav)
+    assert 'href="/solutions?view=table&amp;stage=tapping&amp;q=%EA%B0%80"' in nav  # 기본(이름순) 링크에는 sort 가 없다
+    assert re.search(r'href="/solutions\?view=table&amp;stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 수정순', nav)
     tabs = page.split('class="seg"')[1].split("</nav>")[0]
     assert "sort=recent" in tabs  # 구분 탭으로 옮겨도 정렬이 남는다
     assert 'name="sort" value="recent"' in page  # 목록 검색도
@@ -348,7 +348,7 @@ def test_activity_sorts(user_client, db):
 def test_empty_optional_cells_show_a_muted_dash(user_client, db):
     db.add(Solution(name="파트너 없는 솔루션"))
     db.commit()
-    row = user_client.get("/solutions").text.split("<tbody>")[1]
+    row = user_client.get("/solutions?view=table").text.split("<tbody>")[1]
     assert '<span class="dash-none muted" role="img" aria-label="없음">–</span>' in row
     assert "없음</span>" not in row.replace('aria-label="없음">–</span>', "")
 

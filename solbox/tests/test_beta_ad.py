@@ -416,7 +416,7 @@ def _groups(html):
 
 def test_group_by_field_order_and_unassigned_last(user_client, db):
     _world(db)
-    g = _groups(user_client.get("/solutions?group=field").text)
+    g = _groups(user_client.get("/solutions?view=table&group=field").text)
     assert [x[0] for x in g] == ["에너지 효율", "신재생·발전", "환경", "분야 미지정"]  # 분야 순서, 미지정은 맨 뒤, 빈 분야(안전·방재 …)는 숨김
     assert [x[1] for x in g] == ["2건", "1건", "1건", "1건"]
     assert sorted(g[0][2]) == ["에너지B", "에너지C"] and g[3][2] == ["무분야D"]
@@ -430,61 +430,61 @@ def test_group_by_field_follows_admin_order_and_marks_inactive(admin_client, use
     admin_client.post(f"/admin/solution-fields/{_fid(db, '환경')}/move", data={"direction": "up"})
     admin_client.post(f"/admin/solution-fields/{_fid(db, '환경')}/move", data={"direction": "up"})
     admin_client.post(f"/admin/solution-fields/{_fid(db, '신재생·발전')}/active", data={"active": "0"})
-    g = _groups(user_client.get("/solutions?group=field").text)
+    g = _groups(user_client.get("/solutions?view=table&group=field").text)
     assert [x[0] for x in g] == ["환경", "에너지 효율", "신재생·발전 (사용 안 함)", "분야 미지정"]
 
 
 def test_group_by_stage_in_stage_order(user_client, db):
     _world(db)
-    g = _groups(user_client.get("/solutions?group=stage").text)
+    g = _groups(user_client.get("/solutions?view=table&group=stage").text)
     assert [x[0] for x in g] == [ontology.STAGES[c] for c in ("intake", "tapping", "boxed", "hold")]
     assert [x[1] for x in g] == ["1건", "1건", "2건", "1건"]
 
 
 def test_group_by_business_type_multi_type_note_and_none_last(user_client, db):
     _world(db)
-    html = user_client.get("/solutions?group=business_type").text
+    html = user_client.get("/solutions?view=table&group=business_type").text
     g = _groups(html)
     assert [x[0] for x in g] == ["구축형", "임대형", "투자형", "사업방식 미지정"]  # 코드 순서
     assert sorted(g[0][2]) == ["솔라A", "에너지C"] and g[2][2] == ["솔라A"]  # 솔라A 는 두 묶음에 모두
     assert sorted(g[3][2]) == ["무분야D", "환경E"]
     assert "여러 사업방식을 가진 솔루션은 해당하는 묶음마다 나타나서" in html
-    assert "여러 사업방식을 가진" not in user_client.get("/solutions?group=field").text  # 다른 기준에는 없다
+    assert "여러 사업방식을 가진" not in user_client.get("/solutions?view=table&group=field").text  # 다른 기준에는 없다
 
 
 def test_group_by_partner_name_order_and_none_last(user_client, db):
     _world(db)
-    g = _groups(user_client.get("/solutions?group=partner").text)
+    g = _groups(user_client.get("/solutions?view=table&group=partner").text)
     assert [x[0] for x in g] == ["가람전자", "바다테크", "파트너 없음"]  # 이름순 (바다테크를 먼저 만들었어도)
     assert sorted(g[0][2]) == ["무분야D", "에너지B"] and g[1][2] == ["솔라A"] and sorted(g[2][2]) == ["에너지C", "환경E"]
 
 
 def test_group_is_collapsible_details_open_without_js_and_same_row_markup(user_client, db):
     _world(db)
-    html = user_client.get("/solutions?group=field").text
+    html = user_client.get("/solutions?view=table&group=field").text
     assert html.count('<details class="group-sec" open') == 4
-    flat = user_client.get("/solutions").text
+    flat = user_client.get("/solutions?view=table").text
     assert 'class="list-table grouped"' in html and html.count('class="row-title"') == 5 == flat.count('class="row-title"')
     assert 'class="row-meta"' in html  # 좁은 화면 카드 줄 (같은 title_cell)
 
 
 def test_group_with_filters_search_and_sort(user_client, db):
     _world(db)
-    g = _groups(user_client.get("/solutions?group=field&stage=boxed").text)  # 단계 탭
+    g = _groups(user_client.get("/solutions?view=table&group=field&stage=boxed").text)  # 단계 탭
     assert [(x[0], x[2]) for x in g] == [("신재생·발전", ["솔라A"]), ("분야 미지정", ["무분야D"])]
-    g = _groups(user_client.get("/solutions?group=field&business_type=build").text)  # 사업방식 걸러 보기
+    g = _groups(user_client.get("/solutions?view=table&group=field&business_type=build").text)  # 사업방식 걸러 보기
     assert sorted(x[0] for x in g) == ["신재생·발전", "에너지 효율"] and [x[1] for x in g] == ["1건", "1건"]
-    g = _groups(user_client.get("/solutions?group=stage&q=에너지").text)  # 검색
+    g = _groups(user_client.get("/solutions?view=table&group=stage&q=에너지").text)  # 검색
     assert [(x[0], x[2]) for x in g] == [(ontology.STAGES["intake"], ["에너지C"]), (ontology.STAGES["tapping"], ["에너지B"])]
-    g = _groups(user_client.get("/solutions?group=field&sort=name").text)  # 정렬은 묶음 안에서
+    g = _groups(user_client.get("/solutions?view=table&group=field&sort=name").text)  # 정렬은 묶음 안에서
     assert g[0][2] == ["에너지B", "에너지C"]
-    assert _groups(user_client.get("/solutions?group=field&origin=research").text) == []  # 맞는 것이 없으면 묶음도 없다
-    assert "조건에 맞는 항목이 없어요" in user_client.get("/solutions?group=field&origin=research").text
+    assert _groups(user_client.get("/solutions?view=table&group=field&origin=research").text) == []  # 맞는 것이 없으면 묶음도 없다
+    assert "조건에 맞는 항목이 없어요" in user_client.get("/solutions?view=table&group=field&origin=research").text
 
 
 def test_group_control_links_keep_other_conditions(user_client, db):
     _world(db)
-    html = user_client.get("/solutions?stage=boxed&q=솔라&group=field").text
+    html = user_client.get("/solutions?view=table&stage=boxed&q=솔라&group=field").text
     nav = re.search(r'<nav class="seg" aria-label="묶어 보기">(.*?)</nav>', html, re.S).group(1)
     links = re.findall(r'<a href="([^"]+)"( aria-current="page")?>(.*?)</a>', nav)
     assert [l[2] for l in links] == ["없음", "분야", "발굴 단계", "사업방식", "파트너"]
@@ -495,41 +495,41 @@ def test_group_control_links_keep_other_conditions(user_client, db):
 def test_grouped_view_shows_all_rows_without_pagination(user_client, db):
     for i in range(55):
         _sol(db, f"대량{i:02d}", "환경" if i % 2 else "에너지 효율")
-    html = user_client.get("/solutions?group=field").text
+    html = user_client.get("/solutions?view=table&group=field").text
     assert html.count('class="row-title"') == 55 and 'class="pager"' not in html and "55건을 모두" in html
-    flat = user_client.get("/solutions?group=none").text
+    flat = user_client.get("/solutions?view=table&group=none").text
     assert flat.count('class="row-title"') == 50 and 'class="pager"' in flat  # 묶지 않은 목록은 그대로 쪽을 나눈다
-    assert user_client.get("/solutions?group=field&page=2").text.count('class="row-title"') == 55
+    assert user_client.get("/solutions?view=table&group=field&page=2").text.count('class="row-title"') == 55
 
 
 def test_group_memory_cookie_and_none_clears(user_client, db):
     _world(db)
-    r = user_client.get("/solutions?group=field")
+    r = user_client.get("/solutions?view=table&group=field")
     assert "solution_group=field" in r.headers.get("set-cookie", "")
-    assert _groups(user_client.get("/solutions").text) and [x[0] for x in _groups(user_client.get("/solutions").text)][0] == "에너지 효율"  # 주소에 없어도 기억한 값
-    assert [x[0] for x in _groups(user_client.get("/solutions?q=솔라").text)] == ["신재생·발전"]
-    r = user_client.get("/solutions?group=stage")  # 다른 기준으로 바꾸면 그것을 기억한다
+    assert _groups(user_client.get("/solutions?view=table").text) and [x[0] for x in _groups(user_client.get("/solutions?view=table").text)][0] == "에너지 효율"  # 주소에 없어도 기억한 값
+    assert [x[0] for x in _groups(user_client.get("/solutions?view=table&q=솔라").text)] == ["신재생·발전"]
+    r = user_client.get("/solutions?view=table&group=stage")  # 다른 기준으로 바꾸면 그것을 기억한다
     assert "solution_group=stage" in r.headers.get("set-cookie", "")
-    r = user_client.get("/solutions?group=none")
+    r = user_client.get("/solutions?view=table&group=none")
     assert _groups(r.text) == [] and 'class="row-title"' in r.text
-    assert _groups(user_client.get("/solutions").text) == []  # 지워졌다
+    assert _groups(user_client.get("/solutions?view=table").text) == []  # 지워졌다
     assert user_client.cookies.get("solution_group") is None
 
 
 def test_unknown_group_value_is_none_and_never_500(user_client, db):
     _world(db)
-    user_client.get("/solutions?group=field")
+    user_client.get("/solutions?view=table&group=field")
     for bad in ("bogus", "", "FIELD", "field%00", "' OR 1=1"):
-        r = user_client.get("/solutions", params={"group": bad})
+        r = user_client.get("/solutions", params={"view": "table", "group": bad})
         assert r.status_code == 200 and _groups(r.text) == [], bad
     user_client.cookies.set("solution_group", "<script>")  # 쿠키가 엉터리여도 무시
-    assert user_client.get("/solutions").status_code == 200
+    assert user_client.get("/solutions?view=table").status_code == 200
 
 
 def test_group_memory_is_per_browser_not_stored_in_db(app, user_client, admin_client, db):
     _world(db)
-    user_client.get("/solutions?group=field")
-    assert _groups(admin_client.get("/solutions").text) == []  # 다른 사용자(브라우저)는 영향 없음
+    user_client.get("/solutions?view=table&group=field")
+    assert _groups(admin_client.get("/solutions?view=table").text) == []  # 다른 사용자(브라우저)는 영향 없음
     from app.models import User
 
     assert all("group" not in c.name for c in User.__table__.columns)  # 사용자 표에 기억 칸을 두지 않았다
@@ -540,7 +540,7 @@ def test_group_headings_and_list_escape_html(user_client, admin_client, db):
     s = Solution(name="<u>이름</u>", stage="boxed", field_id=_fid(db, "<i>분야</i>"))
     db.add(s)
     db.commit()
-    for url in ("/solutions?group=field", "/solutions", f"/solutions/{s.id}", f"/solutions/{s.id}/edit"):
+    for url in ("/solutions?view=table&group=field", "/solutions?view=table", "/solutions?view=board", f"/solutions/{s.id}", f"/solutions/{s.id}/edit"):
         page = user_client.get(url).text
         assert "<i>분야</i>" not in page and "&lt;i&gt;분야&lt;/i&gt;" in page, url
     p = Partner(name="<b>파트너</b>")
@@ -548,18 +548,18 @@ def test_group_headings_and_list_escape_html(user_client, admin_client, db):
     db.commit()
     s.partner_id = p.id
     db.commit()
-    page = user_client.get("/solutions?group=partner").text
+    page = user_client.get("/solutions?view=table&group=partner").text
     assert "<b>파트너</b>" not in page and "&lt;b&gt;파트너&lt;/b&gt;" in page
 
 
 def test_empty_solution_list_with_group_still_ok(user_client):
-    r = user_client.get("/solutions?group=field")
+    r = user_client.get("/solutions?view=table&group=field")
     assert r.status_code == 200 and "아직 등록된 솔루션이 없어요" in r.text
 
 
 def test_list_shows_field_column(user_client, db):
     _sol(db, "A", "환경")
-    page = user_client.get("/solutions").text
+    page = user_client.get("/solutions?view=table").text
     assert "<th class=\"col-sec\">분야</th>" in page and "환경" in page
 
 
@@ -586,7 +586,7 @@ def test_migration_on_old_database_adds_table_and_column_once_and_keeps_rows(set
         con.close()
         c = TestClient(app)
         assert c.post("/login", data={"username": "kim", "password": "pw1234"}, follow_redirects=False).status_code == 303
-        for url in ("/solutions", "/solutions?group=field", "/solutions/1", "/solutions/1/edit", "/solutions/new"):
+        for url in ("/solutions", "/solutions?view=table", "/solutions?view=table&group=field", "/solutions/1", "/solutions/1/edit", "/solutions/new"):
             assert c.get(url).status_code == 200, url
         con = sqlite3.connect(settings.db_path)
         fid = con.execute("SELECT id FROM solution_fields WHERE name='환경'").fetchone()[0]

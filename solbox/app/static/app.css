@@ -2403,3 +2403,77 @@ button.star.on { color: var(--warn); }
 .ov-check label { flex: 1 1 140px; }
 .ov-plan input[name="pi_task"] { flex: 1 1 140px; min-width: 0; }
 .ov-plan input[type="date"] { width: 140px; }
+
+/* --- 솔루션 한눈판 (사용자 결정 2026-12-31, solutions/board.html): 한 줄 = 단계 점 · 이름 · 파트너사. 점 색 = 발굴 단계 (CODE_TONES 의 글자색) --- */
+.dot { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.dot.tone-violet { color: var(--violet); } .dot.tone-warn { color: var(--warn); } .dot.tone-brand { color: var(--brand); } .dot.tone-ok { color: var(--ok); } .dot.tone-slate { color: var(--ink-3); }
+.seg .dot { margin-right: 7px; }
+.board-pick { margin-left: auto; white-space: nowrap; }
+.tools:has(> .board-pick) > .tool-search { flex: 1 1 130px; }  /* 1280px 창에서도 단계 탭·찾기·묶는 기준·걸러 보기가 한 줄 */
+@media (max-width: 1399px) { .board-pick .sort-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }  /* 좁으면 이름표는 화면 읽기용: 고르기 칸 글이 "분야별"이라 뜻이 남는다 */
+.ov-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ov-col { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.ov-card { padding: 10px 6px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.ov-card > summary { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px 5px; border-radius: 6px; cursor: pointer; list-style: none; }
+.ov-card > summary::before { content: none !important; }  /* 펼침 표시는 건수 옆에 (카드 이름을 점과 같은 자리에서 시작) */
+.ov-card > summary::-webkit-details-marker { display: none; }
+.ov-card > summary::after { content: ""; flex: none; width: 6px; height: 6px; margin-top: -3px; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.ov-card:not([open]) > summary::after { margin-top: 0; transform: rotate(-45deg); }
+.ov-card > summary h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-count { flex: none; color: var(--ink-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.ov-item { position: relative; display: grid; grid-template-columns: 15px minmax(0, 1fr) minmax(0, 34%); align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; color: var(--ink); }
+.ov-item:hover { background: var(--sunken); text-decoration: none; }
+.ov-item:focus-visible { outline-offset: -2px; }
+.ov-item .dot { justify-self: start; }
+.ov-name, .ov-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-name { font-weight: 500; }
+.ov-side { padding-left: 10px; font-size: var(--fs-note); color: var(--ink-2); }  /* 이름 길이와 상관없이 같은 세로줄: 위아래로 훑으며 파트너를 찾는다 */
+.ov-item.on { background: var(--brand-soft); color: var(--brand-deep); }
+.ov-item.on .ov-name { font-weight: var(--fw-strong); }
+.ov-item.on .ov-side { color: inherit; }
+.ov-item.dim { opacity: .28; }
+.ov-item.dim:is(:hover, :focus-visible, .on) { opacity: 1; }
+@media (max-width: 1099px) { .ov-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .ov-board { display: flex; flex-direction: column; align-items: stretch; }
+  .ov-col { display: contents; }  /* 세로줄을 풀고 카드의 order(묶음 차례)로 한 줄로 잇는다 */
+  .ov-card.is-miss, .ov-item.dim { display: none; }
+  .ov-card > summary { min-height: 40px; padding-bottom: 0; }
+  .ov-item { height: 40px; }
+  .tools > .board-pick { order: -2; flex: 0 0 auto; margin: 0; }  /* 첫 줄: 찾기 + 묶는 기준 + 걸러 보기, 둘째 줄: 단계 탭이 한 줄을 다 쓴다 (디자인팀 의견 2026-12-31) */
+  .tools:has(> .board-pick) > .tool-search { order: -3; flex: 1 1 110px; min-width: 0; }
+  .tools:has(> .board-pick) > .seg { flex: 1 1 100%; min-width: 0; }
+  .tools:has(> .board-pick) > .tool-more:not([open]) { order: -1; flex: 0 0 auto; }
+  .tools:has(> .board-pick) > .tool-more > summary { gap: 6px; white-space: nowrap; }
+  .board-pick select { min-height: 42px; field-sizing: content; }  /* 고른 글만큼만 넓게: 찾기 칸 자리를 남긴다 (모르는 브라우저는 가장 긴 글만큼) */
+  /* 솔루션 제목 줄: 제목 + 만들기, 그 밑에 보기 전환. "+ 파일 올리기"·도움말은 메뉴 펼침에 있어 뺀다. 버튼이 셋 이상이면 한 칸에 겹쳐 놓이던 틀이라 자리를 따로 정한다 */
+  .page-header:not(.detail):has(> .actions > .view-solution) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "crumb crumb" "title actions" "view view" "sub sub"; }
+  .page-header:not(.detail):has(> .actions > .view-solution):has(> .actions > .setting-link) { grid-template-areas: "crumb crumb" "title actions" "view setting" "sub sub"; }
+  .page-header .actions:has(> .view-solution) > .button:not(.primary):not(.setting-link) { display: none; }
+  .page-header:not(.detail) .actions:has(> .view-solution) > .setting-link { grid-area: setting; margin-top: var(--s2); }
+}
+/* 미리보기: 넓은 화면은 오른쪽 칸(누른 줄을 가리면 왼쪽), 휴대폰은 아래에서 올라온 판. app.js 가 body 끝으로 옮긴다 (.page 는 컨테이너라 fixed 의 기준이 달라질 수 있다) */
+.ov-prev { position: fixed; z-index: 15; top: var(--top-h); right: 0; bottom: 0; width: 340px; padding: 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: solid var(--line); border-width: 0 0 0 1px; box-shadow: var(--shadow-pop); outline: none; }
+.ov-prev.left { right: auto; left: 0; border-width: 0 1px 0 0; }
+@media (min-width: 1100px) { .ov-prev.left { left: var(--side-w); } }
+.ov-prev-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ov-prev-head h2 { margin: 3px 0 0; }
+.ov-x { flex: none; width: 32px; min-height: 32px; padding: 0; margin: -2px -6px 0 0; }
+.ov-sum { margin: 6px 0 10px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ov-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 14px; font-size: var(--fs-note); color: var(--ink-2); }
+.ov-acts { display: flex; gap: 8px; margin-bottom: 16px; }
+.ov-acts .button { flex: 1; }
+.ov-acts .ov-go { border-color: var(--brand); color: var(--brand); font-weight: var(--fw-strong); }
+.ov-acts .ov-go:hover { background: var(--brand-soft); }
+.ov-prev dl { grid-template-columns: 68px minmax(0, 1fr); gap: 7px 10px; padding-top: 14px; border-top: 1px solid var(--line); font-size: var(--fs-note); }
+.ov-prev dt { margin: 0; font-size: inherit; }
+.ov-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ov-foot .confirm-inline { flex: 1 1 100%; }
+.ov-scrim { display: none; }
+@media (max-width: 759px) {
+  .ov-scrim { display: block; position: fixed; inset: 0; z-index: 48; background: var(--scrim); }
+  .ov-prev, .ov-prev.left { z-index: 50; top: auto; left: 0; right: 0; width: auto; max-height: 78vh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
+  .ov-prev dl { grid-template-columns: 68px minmax(0, 1fr); }
+  .ov-x { width: 44px; min-height: 44px; margin: -8px -10px 0 0; }
+  .ov-acts .button, .ov-foot .button, .ov-foot button { min-height: 44px; }
+}

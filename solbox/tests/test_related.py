@@ -311,6 +311,7 @@ def _count_rows(html):
 
 
 def test_list_filters_match_group_totals(admin_client, db, world):
+    admin_client.cookies.set("solution_view", "table")  # 솔루션 줄은 표 보기에서 센다
     for (list_type, param), (owner, key) in ontology.LIST_FILTERS.items():
         owner_obj = _owner(world, owner, key)
         if owner_obj is None:

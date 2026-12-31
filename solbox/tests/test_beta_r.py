@@ -16,7 +16,7 @@ BADGE = 'data-code="ai_generated"'
 APP = Path(__file__).resolve().parent.parent / "app"
 
 TYPES = {  # 경로, 모델, 이름 칸
-    "solution": ("/solutions", Solution, {"name": "{n}"}),
+    "solution": ("/solutions?view=table", Solution, {"name": "{n}"}),
     "activity": ("/activities", Activity, {"title": "{n}", "raw_text": "원문"}),
     "customer": ("/customers", Customer, {"name": "{n}"}),
     "partner": ("/partners", Partner, {"name": "{n}"}),
@@ -66,7 +66,7 @@ def test_badge_on_list_and_detail_for_ai_origin(user_client, db, kind, origin_ty
     assert listing.count(BADGE) == 2  # 좁은 화면의 보조 줄 + 넓은 화면의 유래 칸
     assert listing.count(ontology.AI_GENERATED_LABEL) >= 2
     assert f"{ontology.ORIGINS[origin_type]} <span class=\"badge" in listing  # 기존 유래 글자 바로 옆
-    detail = user_client.get(f"{base}/{obj.id}").text
+    detail = user_client.get(f"{base.split('?')[0]}/{obj.id}").text
     assert detail.count(BADGE) == 1
     line = re.search(r'<p class="origin muted">(.*?)</p>', detail, re.S).group(1)
     assert line.startswith("유래:") and BADGE in line  # 기존 "유래:" 줄 안에서 유래 글 뒤에
@@ -78,17 +78,17 @@ def test_no_badge_for_manual_or_empty_origin(user_client, db, kind, origin_type)
     obj = _make(db, kind, "손기록", origin_type)
     base = TYPES[kind][0]
     assert BADGE not in user_client.get(base).text
-    assert BADGE not in user_client.get(f"{base}/{obj.id}").text
+    assert BADGE not in user_client.get(f"{base.split('?')[0]}/{obj.id}").text
 
 
 @pytest.mark.parametrize("kind", list(TYPES))
 def test_origin_text_stays_and_deleted_bundle_still_marked(user_client, db, kind):
     intake, _ = _origins(db)
     obj = _make(db, kind, "올린기록", "intake", intake.id)
-    detail = user_client.get(f"{TYPES[kind][0]}/{obj.id}").text
+    detail = user_client.get(f"{TYPES[kind][0].split('?')[0]}/{obj.id}").text
     assert f"올린 파일 {intake.id}번" in detail and "유래 올리기" in user_client.get(TYPES[kind][0]).text
     gone = _make(db, kind, "묶음잃은기록", "intake", None)  # 묶음이 지워져 번호가 빈 기록도 AI가 만든 것이다
-    assert BADGE in user_client.get(f"{TYPES[kind][0]}/{gone.id}").text
+    assert BADGE in user_client.get(f"{TYPES[kind][0].split('?')[0]}/{gone.id}").text
 
 
 def test_only_marked_rows_get_badge_in_mixed_list(user_client, db):
@@ -97,7 +97,7 @@ def test_only_marked_rows_get_badge_in_mixed_list(user_client, db):
     _make(db, "solution", "리서치솔", "research", report.id)
     _make(db, "solution", "직접솔", "manual")
     _make(db, "solution", "모름솔", None)
-    assert user_client.get("/solutions").text.count(BADGE) == 4  # 두 기록 x (보조 줄 + 칸)
+    assert user_client.get("/solutions?view=table").text.count(BADGE) == 4  # 두 기록 x (보조 줄 + 칸)
 
 
 def test_related_lists_do_not_show_the_badge(user_client, db):
@@ -172,7 +172,7 @@ def test_label_comes_from_the_single_constant(user_client, db, tmp_path, monkeyp
     intake, _ = _origins(db)
     s = _make(db, "solution", "이름바꿈", "intake", intake.id)
     assert ">AI 작성</span>" in user_client.get(f"/solutions/{s.id}").text
-    assert ">AI 작성</span>" in user_client.get("/solutions").text
+    assert ">AI 작성</span>" in user_client.get("/solutions?view=table").text
     m = KnowledgeMirror(tmp_path)
     m.sync(s)
     assert "- AI 작성: 예 (" in m.path_for(s).read_text(encoding="utf-8")
