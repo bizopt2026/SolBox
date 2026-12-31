@@ -661,3 +661,77 @@ def test_after_the_last_page_is_emptied_stay_on_the_new_last_page(user_client, d
     oldest = min(ms, key=lambda m: (m.received_at, m.id))
     r = user_client.post("/memos/skip", data={"only": str(oldest.id), "box": "todo", "page": "2"}, follow_redirects=False)
     assert "page=2" in r.headers["location"] and "메모 50" in user_client.get(r.headers["location"]).text
+
+
+# ---------- 정리하는 AI 의 도구와 재료, 지운 뒤 되살리기 (2026-12-31 보안팀 확인) ----------
+
+@pytest.mark.parametrize("path", ["memo", "draft"])
+def test_structuring_runs_without_tools_and_still_gets_the_names(app, user_client, db, settings, fake_claude, path):
+    """글만 읽는 정리라 파일 도구를 주지 않는다. 이름 맞추기에 쓰는 등록된 이름은 입력에 그대로 들어간다."""
+    from app.models import Solution
+
+    db.add_all([Customer(name="가나시청"), Solution(name="예시솔루션"), Partner(name="예시파트너")])
+    db.commit()
+    fake_claude.set(mode="ok", result=json.dumps(DRAFT))
+    if path == "memo":
+        _record(user_client, _memo(db))
+    else:
+        user_client.post("/activities/draft", data={"raw_text": TALK})
+    assert _work(app, settings) == 1
+    sent = fake_claude.calls()[0]
+    assert sent["argv"][sent["argv"].index("--tools") + 1] == ""
+    assert not {"Read", "Glob", "Grep"} & set(" ".join(sent["argv"]).replace(",", " ").split())
+    assert all(f"- {n}" in sent["stdin"] for n in ("가나시청", "예시솔루션", "예시파트너"))
+
+
+def test_other_teams_project_names_are_not_given_to_the_structuring(app, user_client, db, settings, fake_claude):
+    _team_world(app, db)
+    c = Customer(name="가나시청")
+    db.add(c)
+    db.flush()
+    team = {n: db.scalar(select(User).where(User.username == n)) for n in ("kim", "park")}
+    db.add_all([Project(name="우리팀사업", customer_id=c.id, created_by_id=team["kim"].id, team_id=team["kim"].team_id),
+                Project(name="다른팀사업", customer_id=c.id, created_by_id=team["park"].id, team_id=team["park"].team_id)])
+    db.commit()
+    fake_claude.set(mode="ok", result=json.dumps(DRAFT))
+    _record(user_client, _memo(db))
+    _work(app, settings)
+    text = fake_claude.calls()[0]["stdin"]
+    assert "- 우리팀사업" in text and "다른팀사업" not in text
+
+
+@pytest.mark.parametrize("notes", [TALK, "짧은 글"])
+def test_deleting_the_record_brings_back_a_memo_removed_in_things(app, user_client, db, settings, fake_claude, notes):
+    """기록한 뒤 띵즈에서 할 일을 지웠어도, 활동 기록을 (관리자가) 지우면 메모가 남길 메모로 돌아온다. 띵즈가 지움을 다시 보내도 그대로다."""
+    fake_claude.set(mode="ok", result=json.dumps(DRAFT))
+    m = _memo(db, notes=notes)
+    _record(user_client, m)
+    _work(app, settings)
+    kim = db.scalar(select(User).where(User.username == "kim"))
+    gone = [{"id": m.source_id, "removed": True}]
+    thingz.save_items(db, kim, gone)
+    db.expire_all()
+    boss = _logged_in_client(app, db, "boss", "admin")
+    assert boss.post(f"/activities/{m.activity_id}/delete", follow_redirects=False).status_code == 303
+    db.expire_all()
+    here = f'name="only" value="{m.id}"'
+    assert m.activity_id is None and here in user_client.get("/memos").text and here not in boss.get("/memos").text
+    thingz.save_items(db, kim, gone)
+    db.expire_all()
+    assert here in user_client.get("/memos").text and m.notes == notes
+    user_client.post("/memos/skip", data={"only": str(m.id)})
+    assert here not in user_client.get("/memos").text and here in user_client.get("/memos?box=skipped").text
+
+
+def test_memo_removed_in_things_can_be_undone_after_skipping_a_failure(app, user_client, db, settings, fake_claude):
+    """정리에 실패한 메모를 띵즈에서 지운 뒤 '기록 안 함'을 눌러도 '기록 안 함'에 남아 되돌릴 수 있다."""
+    fake_claude.set(mode="error", stderr="Please run /login", exit_code=1)
+    m = _memo(db)
+    _record(user_client, m)
+    _work(app, settings)
+    thingz.save_items(db, db.scalar(select(User).where(User.username == "kim")), [{"id": m.source_id, "removed": True}])
+    user_client.post("/memos/skip", data={"only": str(m.id)})
+    here = f'name="only" value="{m.id}"'
+    assert here in user_client.get("/memos?box=skipped").text
+    user_client.post("/memos/unskip", data={"only": str(m.id)})
+    assert here in user_client.get("/memos").text

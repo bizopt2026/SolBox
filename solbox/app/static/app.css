@@ -2849,6 +2849,11 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-inbox-side { display: grid; justify-items: end; gap: 4px; }
 .t-inbox-side time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .m-menu > summary .nav-badge { margin-left: 0; }
+@media (max-width: 600px) {
+  .t-inbox-tools .seg { width: 100%; }
+  .t-inbox-tools .seg a { flex: 1 1 auto; justify-content: center; min-height: 36px; padding: 0 6px; }
+  .t-inbox-tools form { margin-left: auto; }
+}
 @media (max-width: 759px) {
   a.t-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; min-height: 60px; margin: 0 0 var(--gap); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
   a.t-in:hover { text-decoration: none; }

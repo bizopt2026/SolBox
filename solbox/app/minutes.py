@@ -71,9 +71,9 @@ def default_kind(memo: Memo) -> str:
 
 
 def visible_memos(user: User):
-    """그 사람의 메모 중 화면에 보일 것: 띵즈에서 지웠어도 정리 중·실패·확인 전이면 보인다 (누른 것의 결과를 잃지 않게)."""
+    """그 사람의 메모 중 화면에 보일 것: 띵즈에서 지웠어도 정리 중·실패·확인 전이거나 활동 기록을 지워 돌아온 것이면 보인다 (누른 것의 결과와 원문을 잃지 않게)."""
     waiting = select(Activity.id).where(Activity.id == Memo.activity_id, Activity.review_state == ontology.REVIEW_PENDING).exists()
-    return select(Memo).where(Memo.owner_id == user.id, or_(Memo.removed.is_(False), Memo.record_job_id.is_not(None), waiting))
+    return select(Memo).where(Memo.owner_id == user.id, or_(Memo.removed.is_(False), Memo.returned_at.is_not(None), Memo.record_job_id.is_not(None), waiting))
 
 
 def jobs_of(db: Session, memos) -> dict[int, AIJob]:
@@ -300,9 +300,17 @@ def skip(db: Session, user: User, ids) -> list[int]:
         if memo.activity_id is None and state_of(memo, jobs.get(memo.record_job_id)) in (TODO, FAILED):
             _forget_text(db, memo.record_job_id, memo.id)
             memo.skipped_at, memo.record_job_id = datetime.now(), None
+            if memo.removed:
+                memo.returned_at = memo.skipped_at  # 띵즈에서 지운 메모도 '기록 안 함'에 남아 되돌릴 수 있게
             moved.append(memo.id)
     db.commit()
     return moved
+
+
+def bring_back(db: Session, activity: Activity) -> None:
+    """활동 기록을 지우기 전에: 이어진 메모를 받은 메모로 돌려보낸다. 원문은 기록과 함께 지워지니, 띵즈에서 할 일을 지웠어도 메모는 보여야 한다. 저장은 부르는 쪽이."""
+    for memo in db.scalars(select(Memo).where(Memo.activity_id == activity.id)):
+        memo.activity_id, memo.record_job_id, memo.returned_at = None, None, datetime.now()
 
 
 def unskip(db: Session, user: User, ids) -> int:

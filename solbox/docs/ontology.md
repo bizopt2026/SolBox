@@ -103,7 +103,7 @@
 
 | 기록 | 모델 / 표 | 무엇 | 누구 것 · 연결 |
 |---|---|---|---|
-| 메모함 | `Memo` / `memos`, `ThingzKey` | 띵즈 업무 할 일 한 줄 (같은 `source_id` 는 고쳐 쓴다). 기록하면 활동 기록이 된다 (긴 메모는 AI가 회의록으로 정리해 저장) | 개인. `activity_id`(활동 기록을 지우면 비어 "남길 메모"로), `record_job_id`(정리하는 작업), `skipped_at`(기록 안 함) |
+| 메모함 | `Memo` / `memos`, `ThingzKey` | 띵즈 업무 할 일 한 줄 (같은 `source_id` 는 고쳐 쓴다). 기록하면 활동 기록이 된다 (긴 메모는 AI가 회의록으로 정리해 저장) | 개인. `activity_id`(활동 기록을 지우면 비어 "남길 메모"로), `record_job_id`(정리하는 작업), `skipped_at`(기록 안 함), `returned_at`(활동 기록을 지워 돌아온 때: 띵즈에서 지웠어도 보임) |
 | 전사록 원문 | `ActivityTranscript` / `activity_transcripts` | 받은 메모에서 만든 활동 기록의 원문. **기록한 사람만** 읽는다 (관리자도 못 본다). 읽는 곳은 `minutes.transcript_for` 하나 | 활동 기록과 1:1 (활동 기록을 지우면 함께 지워진다) |
 | AI 대화 | `AIThread`·`AIMessage` / `ai_threads`·`ai_messages` | 기록 하나에 붙는 AI 대화와 메시지(역할 `user`·`assistant`·`web`, 웹 출처 `sources`, AI 제안 `suggestions`) | 대상 = `target_type`·`target_id`(·`target_item`), 대상은 `COWORK_TARGETS` 열 가지. 대상 기록을 볼 수 있거나 내가 시작한 것만 보인다 |
 | 팀 대화 | `TeamChat`·`TeamChatMessage`·`TeamChatMention`·`TeamChatRead` / `team_chats`·`team_chat_messages`·`team_chat_mentions`·`team_chat_reads` | 기록 하나와 팀 하나에 붙는 팀 사람끼리의 글, 부름, 읽은 곳 | 대상 = `target_type`·`target_id`, `TEAM_CHAT_TARGETS` 세 가지. 관리자도 자기 팀 것만 보인다 (`visibility.chat_visible`) |
