@@ -148,8 +148,8 @@ def test_outline_prompt_teaches_sections_variants_icons(app, user_client, db, se
     for v in ("icon_cards", "summary_flow", "risk_cards", "comparison", "roadmap", "hex", "ring"):
         assert f"`{v}`" in stdin, v
     assert "zap(전력·에너지)" in stdin and "80~240자" in stdin and '"sections": [{"name"' in stdin
-    from app.ai.proposal_tasks import SLIDE_RULES_START, slide_prompt_parts, _outline_prompt  # 한 장 다시 쓰기의 규칙 구역에도 모양·아이콘 안내가 든다
-    _, rules = slide_prompt_parts(_outline_prompt(db, p, p.directions[0], "", ""))
+    from app.ai.proposal_tasks import SLIDE_RULES_START, slide_prompt_parts  # 한 장 다시 쓰기의 규칙 구역에도 모양·아이콘 안내가 든다
+    _, rules = slide_prompt_parts(db, p, p.directions[0])
     assert rules.startswith(SLIDE_RULES_START) and "### 장 모양" in rules and "zap(" in rules
 
 

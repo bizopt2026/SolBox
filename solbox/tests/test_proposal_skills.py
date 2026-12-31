@@ -282,7 +282,7 @@ def test_outline_flags_leak(app, user_client, db, settings, fake_claude, skill_d
 
 def test_prompt_markers_intact(db, settings):
     p = refining_proposal(db, settings)
-    materials, rules = pt.slide_prompt_parts(pt._outline_prompt(db, p, p.directions[0], "", "", skills_text="### X\n\n본문"))
+    materials, rules = pt.slide_prompt_parts(db, p, p.directions[0])
     assert "슬라이드 종류" in rules and "## 대상과 자료" in materials
 
 

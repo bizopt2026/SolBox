@@ -68,7 +68,7 @@
             {% for x in suggestions %}{% set name = x.solution.name if x.solution else x.materials[0].name %}{% set at = base ~ ("/suggestions/" ~ x.solution.id if x.solution else "/points/" ~ x.lead) %}
             <li>
               {% if x.reason %}<p class="point-text">{{ x.reason }}</p>{% endif %}
-              <div class="point-meta">{% for m in x.materials %}<span>{{ material_chip(m) }}</span>{% else %}<span class="badge tone-bad">출처 없음</span>{% endfor %}<span class="sr-only">확신</span>{{ pill("confidence", x.confidence) }}{% if x.solution %}<a href="/solutions/{{ x.solution.id }}">{{ x.solution.name }}</a>{% else %}<span class="muted">아직 맞는 솔루션 없음</span>{% endif %}</div>
+              <div class="point-meta">{% for m in x.materials %}<span>{{ material_chip(m) }}</span>{% else %}<span class="badge tone-bad">출처 없음</span>{% endfor %}{{ pill("confidence", x.confidence, "확신 " ~ ont.CONFIDENCE.get(x.confidence, "낮음")) }}{% if x.solution %}<a href="/solutions/{{ x.solution.id }}">{{ x.solution.name }}</a>{% else %}<span class="muted">아직 맞는 솔루션 없음</span>{% endif %}</div>
               <div class="point-acts"><form method="post" action="{{ at }}/apply"><button type="submit" class="small" aria-label="{{ name }} 반영">반영</button></form>
               {{ confirm_link(at ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=name ~ " AI 추천 버리기") }}</div>
             </li>
