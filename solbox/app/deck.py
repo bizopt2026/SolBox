@@ -34,7 +34,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml import parse_xml
 from pptx.util import Emu, Inches, Pt
 
-from app import ontology
+from app import ontology, past_results
 from app.pptx_template import blank_presentation
 
 log = logging.getLogger(__name__)
@@ -2555,8 +2555,10 @@ def _has_mirror_file(t: str) -> bool:
 
 
 def has_internal_mark(text) -> bool:
-    """고객에게 보이면 안 되는 내부 표시(사본 경로)가 든 글인가."""
+    """고객에게 보이면 안 되는 내부 표시(사본 경로, 우리의 지난 수주·실패 이야기)가 든 글인가."""
     t = _normalize(_clean(text))
+    if past_results.mentions(t):
+        return True
     if _has_mirror_file(t):
         return True
     if not _FOLDER_AT.search(t):

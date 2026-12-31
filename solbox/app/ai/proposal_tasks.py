@@ -21,6 +21,7 @@ from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS,
 from app.config import Settings
 from app.job_progress import StepProgress
 from app.korean import josa
+from app import past_results
 from app.models import AIJob, Proposal, ProposalMessage
 from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
@@ -168,6 +169,10 @@ def _solution_lines(db: Session, direction: dict) -> str:
     return "\n".join(out) or "- (없음)"
 
 
+def _direction_solutions(direction: dict) -> list[tuple[int, str]]:
+    return [(s["solution_id"], s.get("name", "")) for s in direction.get("solutions", []) if isinstance(s.get("solution_id"), int)]
+
+
 def _materials(db: Session, p: Proposal) -> list[materials.Info]:
     """이 제안에 줄 리서치 자료: 사람이 고른 것만 (디자인 기준 2026-12-31). 맞는 자료가 있어도 저절로 넣지 않는다."""
     return materials.attached_for_ai(db, "proposal", p.id)
@@ -192,6 +197,7 @@ def directions_prompt(db: Session, p: Proposal) -> str:
         request_memo=memo.strip() or "(없음)",
         solutions=_candidate_lines(candidates),
         priority_section=_priority_section(db, p),
+        past_results=past_results.prompt_section(db, p, [(s.id, s.name) for s in candidates]),
         business_type_section=_business_type_section(p, directions=True),
         research_materials=materials.prompt_block(_materials(db, p)),
     )
@@ -440,6 +446,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         business_type_section=_business_type_section(p, direction),
         research_materials=materials.prompt_block(_materials(db, p)),
         conversation=conversation or "(없음)",
+        past_results=past_results.prompt_section(db, p, _direction_solutions(direction)),
     )
     pid, job_id, bind = p.id, input.get("_job_id"), db.get_bind()
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡고 있지 않는다
