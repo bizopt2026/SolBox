@@ -54,7 +54,7 @@
       <form method="post" action="/research/runs/{{ run.id }}/follow-up">
         {{ form_token() }}<input type="hidden" name="csrf" value="{{ csrf }}">
         {{ text_field("후속 질문", "questions", fu_text, required=true, rows=3, label_sr=true, placeholder="더 알고 싶은 것을 한 줄에 하나씩") }}
-        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과 전체 공개, 외부 검색됨). 사내망 주소가 든 질문은 받지 않아요. {{ fu_limits.count }}개까지, 한 사람 하루 {{ fu_limits.daily }}건·동시 {{ fu_limits.open }}건이에요.</p>
+        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과는 솔박스 사용자 모두가 봐요, 외부에서 검색돼요). 사내망 주소가 든 질문은 받지 않아요. {{ fu_limits.count }}개까지, 한 사람 하루 {{ fu_limits.daily }}건·동시 {{ fu_limits.open }}건이에요.</p>
         <button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>이어서 조사</button>
       </form>
     </section>

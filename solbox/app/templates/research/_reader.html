@@ -11,7 +11,7 @@
   {% if e.unverified %}<h3>확인하지 못한 점</h3><ul class="r-uv">{% for u in e.unverified %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
   <h3>출처{% if e.sources %} {{ e.sources | length }}개{% endif %}</h3>
   {% if e.sources %}{{ source_items(e.sources, src, link, quiet=e.flag == "unopened") }}{% else %}<p class="muted">출처가 없어요. 내용을 그대로 쓰지 마세요.</p>{% endif %}
-  {% if e.flag == "unopened" and not unopened_all %}<p class="r-un">검색 결과의 제목과 요약만 보고 정리했어요. 링크를 열어 확인해 주세요.</p>{% endif %}
+  {% if e.flag == "unopened" and not unopened_all %}<p class="r-un">{% if e.group == "suggest" %}근거로 든 조사에 본문을 확인하지 못한 동향이 있어요. 출처를 열어 확인해 주세요.{% else %}검색 결과의 제목과 요약만 보고 정리했어요. 링크를 열어 확인해 주세요.{% endif %}</p>{% endif %}
   {% for n in e.notes %}<p class="r-un">{{ n }}</p>{% endfor %}
   {% if e.push %}
   <div class="r-act">{% for s in e.solutions %}<a class="button" href="{{ material_url(s) }}">{{ s.name if e.solutions | length > 1 else "솔루션 열기" }}</a>{% endfor %}<span class="muted">이미 있는 솔루션 이야기라 {{ ont.CANDIDATE_SHORT }}로 담지 않아요.</span></div>

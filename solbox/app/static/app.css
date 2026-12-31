@@ -2536,6 +2536,8 @@ button.star.on { color: var(--warn); }
 .r-read .r-s { font-size: 15px; line-height: 1.7; }
 .r-read .sources, .r-prev .sources, .r-body .sources { margin: 0; padding-left: 18px; font-size: var(--fs-note); overflow-wrap: anywhere; }
 .r-read .sources li, .r-prev .sources li, .r-body .sources li { margin: 2px 0; }
+.sources li.r-own { list-style: none; margin-left: -18px; }  /* 우리 기록은 칩이라 점을 찍지 않는다 */
+.r-i.on .badge.tone-brand { background: var(--surface); }
 .r-uv { padding-left: 18px; font-size: var(--fs-note); }
 .r-un { margin: 8px 0 0; font-size: var(--fs-note); color: var(--warn); }
 .r-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 0; }
@@ -2617,7 +2619,8 @@ button.star.on { color: var(--warn); }
   .tools.r-tools { gap: 8px; margin-bottom: 12px; }
   .r-tools > .seg.r-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: 0 0 100%; width: 100%; order: 0; }
   .r-seg a { justify-content: center; min-height: 36px; padding: 0 4px; }
-  .r-tools > .tool-search, .tools.r-tools:has(> .board-pick) > .tool-search { order: 1; flex: 1 1 0; min-width: 0; max-width: none; }
+  .r-tools > .tool-search { order: 1; flex: 1 1 0; min-width: 0; max-width: none; }
+  .tools.r-tools:has(> .board-pick) > .tool-search { order: 1; flex: 1 1 0; min-width: 0; max-width: none; }
   .r-tools > .tool-search input { min-height: 38px; }
   .tools.r-tools > .board-pick { order: 2; flex: 0 0 auto; margin: 0; }
   .r-tools .board-pick select { width: 92px; min-height: 40px; padding: 0 28px 0 10px; field-sizing: fixed; }

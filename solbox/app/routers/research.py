@@ -451,17 +451,23 @@ def _candidate(db: Session, solution_id: int) -> Solution:
     return solution
 
 
-USE_NEW: dict[str, str] = {}  # 유형마다 "이 자료로 새로 만들기" 주소 ({id} = 자료 번호). 그 화면이 자료를 받을 수 있을 때만 적는다
+USE_ROWS = 5  # "쓰기" 칸에 보이는 최근 기록 수 (더 있을 때만 찾기 칸을 보인다)
+
+
+def _use_kinds() -> dict[str, str]:
+    """"쓰기"의 탭: 자료를 받을 수 있는 유형만 (눌러도 아무 일이 없는 탭을 두지 않는다)."""
+    return {code: label for code, label in ontology.MATERIAL_PICKS.items() if code in ontology.MATERIAL_PICKS_ON}
 
 
 def _use_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict | None:
     """"쓰기" 칸: 고른 유형의 최근 기록과 붙어 있는지. 보관한 자료는 쓰지 않으므로 None. 붙이기는 `POST /materials/<유형>/<번호>/add` 가 한다."""
     if s.candidate_shelved_at is not None:
         return None
-    kind = kind if kind in ontology.MATERIAL_PICKS else next(iter(ontology.MATERIAL_PICKS))
-    new = USE_NEW.get(kind)
-    return {"kind": kind, "label": ontology.MATERIAL_PICKS[kind], "kinds": list(ontology.MATERIAL_PICKS.items()), "q": q.strip(),
-            "rows": using.targets(db, user, s.id, kind, q), "new": new.format(id=s.id) if new else None}
+    kinds = _use_kinds()
+    kind = kind if kind in kinds else next(iter(kinds))
+    new, rows = ontology.MATERIAL_NEW.get(kind), using.targets(db, user, s.id, kind, q, limit=USE_ROWS + 1)
+    return {"kind": kind, "label": kinds[kind], "kinds": list(kinds.items()), "q": q.strip(),
+            "rows": rows[:USE_ROWS], "find": bool(q.strip()) or len(rows) > USE_ROWS, "new": new.format(id=s.id) if new else None}
 
 
 def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict:
@@ -561,7 +567,7 @@ def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = 
     if request.headers.get("X-In-Panel") == "1":  # 미리보기의 "쓰기"에서 붙이고 돌아왔다: 화면을 옮기지 않고 미리보기만 다시 그린다
         kind, _, target = request.headers.get("X-Used", "").partition(":")
         code = notices.lookup(notice)
-        return render(request, "research/_material.html", use_open=True, done=code, put=(kind, target) if code and notice == "material_attached" and kind in ontology.MATERIAL_PICKS and target.isdigit() else None,
+        return render(request, "research/_material.html", use_open=True, done=code, put=(kind, target) if code and notice == "material_attached" and kind in _use_kinds() and target.isdigit() else None,
                       **_candidate_ctx(db, user, solution, kind))
     ctx = _candidate_ctx(db, user, solution, use, uq)
     return detail_page(request, db, user, solution, use_open=bool(use), **{k: v for k, v in ctx.items() if k != "s"})

@@ -145,6 +145,13 @@ def describe(db: Session, solutions) -> dict[int, Info]:
     return out
 
 
+def item_states(db: Session, founds) -> list[str]:
+    """조사 항목들의 근거 상태 (받은 순서): 자료로 담기 전의 항목도 `describe` 와 같은 기준으로 본다. 조사 상세의 목차와 자료 화면의 표시가 갈리지 않게."""
+    founds = list(founds)
+    cited = research_materials._reports(db, {r for f in founds for x in f.sources if isinstance(x, dict) and x.get("path") and (r := _report_id(x["path"])) is not None})
+    return [_found_state(f, cited) for f in founds]
+
+
 def _day(s: Solution) -> date:
     if m := _DAY.search(s.description or ""):
         try:

@@ -467,7 +467,10 @@ CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
 CANDIDATE_TONE = "tone-violet"
 # 리서치 자료를 쓰는 기록 (사용자 결정 2026-12-31, app/materials.py `material_uses`). 순서 = 쓰인 곳에 보이는 순서
 MATERIAL_TARGETS = ("proposal", "strategy", "dept_opportunity", "opportunity", "bm", "bid_notice", "report")
-MATERIAL_PICKS = {"proposal": "제안", "strategy": "사업 방향", "dept_opportunity": "본부 영업기회"}  # 자료 화면의 "쓰기"에서 골라 붙이는 유형 (보이는 순서)
+# 자료 화면의 "쓰기"에서 골라 붙이는 유형과 이름 (보이는 순서). MATERIAL_PICKS_ON 에 없는 유형은 탭이 보이지 않는다
+MATERIAL_PICKS = {"proposal": "제안", "strategy": "사업 방향", "bm": "신규 사업", "dept_opportunity": "본부 영업기회"}
+MATERIAL_PICKS_ON = {"proposal", "strategy", "dept_opportunity"}  # 자료를 붙일 수 있는 유형. 신규 사업 기획이 자료를 재료로 받게 되면 "bm" 을 더한다
+MATERIAL_NEW: dict[str, str] = {}  # 유형마다 "이 자료로 새로 만들기" 주소 ({id} = 자료 번호). 그 만들기 화면이 자료를 받을 수 있게 된 뒤에 적는다: {"proposal": "/proposals/new?material_id={id}"}
 MATERIAL_HOW = {"ai": "AI가 근거로 인용", "user": "붙여 둠"}  # 쓰인 곳 한 줄의 쓰임 (`research_materials.Use.by`)
 MATERIAL_STATES = {"ok": "본문 확인", "unopened": "본문 미확인", "none": "출처 없음"}  # 자료의 근거 상태 (원래 조사의 출처를 열어 봤는가)
 MATERIAL_STATE_TONES = {"unopened": "tone-warn", "none": "tone-bad"}

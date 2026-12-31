@@ -96,12 +96,13 @@ def test_registering_from_research_goes_to_the_candidate_list_only(user_client, 
     sug = db.query(ResearchReport).filter_by(run_id=run.id, kind="suggest").one()
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     s = db.scalars(select(Solution).where(Solution.candidate_since.is_not(None)).execution_options(**candidates.WITH)).one()
-    assert s.candidate_since is not None and f"/ai/solution/{s.id}" in r.headers["location"]
+    assert s.candidate_since is not None and f"/research/runs/{run.id}?item={sug.id}-suggestion-0" in r.headers["location"]
     assert s.name not in user_client.get("/solutions").text and s.name not in user_client.get("/solutions?view=table").text
     page = user_client.get("/research/candidates").text
-    assert s.name in page and f"/research/runs/{run.id}#suggestions" in page
+    assert s.name in page
+    assert f"/research/runs/{run.id}?item={sug.id}-suggestion-0" in user_client.get(f"/research/candidates/{s.id}/preview").text
     run_page = user_client.get(f"/research/runs/{run.id}").text
-    assert "자료로 담음" in run_page and f"/research/candidates/{s.id}" in run_page
+    assert "자료로 담았어요" in run_page and f"/research/candidates/{s.id}" in run_page
     again = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     assert "already_registered" in again.headers["location"]
     chat = user_client.get(f"/ai/solution/{s.id}").text

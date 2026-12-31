@@ -20,13 +20,13 @@ def _post(client, run, report, source="suggestion", index=0):
     return client.post(f"/research/runs/{run.id}/candidate", data={"source": source, "report_id": report.id, "index": index}, follow_redirects=False)
 
 
-def test_register_goes_to_chat_page(user_client, db, settings):
+def test_register_stays_on_the_run(user_client, db, settings):
     run = finished_run(db, settings)
     r = _post(user_client, run, _suggest(run))
     sol = db.query(Solution).execution_options(**candidates.WITH).filter_by(name="수요반응(DR) 솔루션 발굴").one()
-    assert nloc(r) == f"/ai/solution/{sol.id}?notice=candidate_registered"
+    assert nloc(r) == f"/research/runs/{run.id}?item={_suggest(run).id}-suggestion-0&undo_id={sol.id}&notice=candidate_registered"
     again = _post(user_client, run, _suggest(run))
-    assert nloc(again) == f"/ai/solution/{sol.id}?notice=already_registered"
+    assert nloc(again) == f"/research/runs/{run.id}?item={_suggest(run).id}-suggestion-0&notice=already_registered"
     assert db.query(Solution).execution_options(**candidates.WITH).filter_by(name=sol.name).count() == 1
 
 
@@ -217,16 +217,19 @@ def test_run_page_links_to_item_chat(user_client, db, settings):
     run = finished_run(db, settings)
     rep = _suggest(run)
     tech = next(r for r in run.reports if r.area == "tech")
-    _item_thread(db, rep, key="suggestion:1", title="a")
-    _item_thread(db, rep, key="suggestion:1", title="b")
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert f'href="{_item_url(rep)}">AI와 검토</a>' in page
-    assert f'href="{_item_url(rep, "suggestion:1")}">대화 2</a>' in page
-    assert f'href="{_item_url(tech, "trend:0")}">AI와 검토</a>' in page
+    _item_thread(db, tech, key="trend:1", title="a")
+    _item_thread(db, tech, key="trend:1", title="b")
+
+    def read(report, key):
+        return user_client.get(f"/research/runs/{run.id}/read?item={report.id}-{key}").text
+
+    assert f'href="{_item_url(rep)}">AI와 검토</a>' in read(rep, "suggestion-0")
+    assert f'href="{_item_url(tech, "trend:1")}">AI 대화 2</a>' in read(tech, "trend-1")
+    assert f'href="{_item_url(tech, "trend:0")}">AI와 검토</a>' in read(tech, "trend-0")
     _post(user_client, run, rep)
     sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id).execution_options(**candidates.WITH)).one()
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert f'href="/ai/solution/{sol.id}"' in page and f'href="{_item_url(rep)}"' not in page  # 등록한 줄은 솔루션 대화로
+    page = read(rep, "suggestion-0")
+    assert f'href="/research/candidates/{sol.id}"' in page and f'href="{_item_url(rep)}"' not in page  # 담은 항목은 자료로 간다
 
 
 def test_delete_run_deletes_item_threads(admin_client, db, settings):

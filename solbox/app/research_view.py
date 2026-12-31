@@ -189,6 +189,10 @@ def entries(db: Session, run: ResearchRun, follow_ups: list[dict] = (), picked: 
             sols = [s for s in (db.get(Solution, n) for n in item.get("solution_ids") or [] if isinstance(n, int)) if s is not None] if push else []
             out.append(Entry(materials.area_of(r), **data, report_id=r.id, key=key, notes=_other_notes(item.get("needs_check") or [], data["flag"]), push=push, solutions=sols,
                              material=picked.get(f"{r.id}:{key}"), chats=chats.get(f"{r.id}:{key}", 0)))
+    from app.materials import item_states
+
+    for e, state in zip(out, item_states(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
+        e.flag = {"unopened": "unopened", "none": "nolink"}.get(state, "")
     return out
 
 
