@@ -152,6 +152,9 @@
 {% endcall %}
 {% endmacro %}
 
+{# 입찰 공고·본부 건 상세의 큰 버튼 하나 (2027-01-01): 볼 수 있는 우리 영업기회가 이미 나왔으면 그리로, 아니면 이 기록으로 만들기. opps = opportunity_sources.made_from 의 결과 #}
+{% macro our_opp_button(opps, param, id) %}{% if opps %}<a class="button primary" href="/opportunities/{{ opps[-1].id }}">우리 영업기회 보기</a>{% else %}<a class="button primary" href="/opportunities/new?{{ param }}={{ id }}">영업기회 만들기</a>{% endif %}{% endmacro %}
+
 {# 지우기·버리기 같은 되돌릴 수 없는 동작: 링크다. 스크립트가 없으면 서버가 그린 확인 화면(GET, routers/confirm.py)으로 가서 거기서 POST 하고,
    스크립트가 있으면 그 자리에서 "정말 삭제할까요? [삭제] [취소]" 로 바뀐다 (app.js). url 은 삭제 POST 라우터와 같은 주소. #}
 {% macro confirm_link(url, label="삭제", ask="정말 삭제할까요?", ok=none, cls="ghost danger", aria=none) %}<a class="button {{ cls }}" href="{{ url }}" data-confirm-post="{{ url }}" data-ask="{{ ask }}" data-ok="{{ ok or label }}"{% if aria %} aria-label="{{ aria }}"{% endif %}>{{ label }}</a>{% endmacro %}
@@ -187,14 +190,19 @@
 <section class="card meta stack" aria-label="기록 정보">
   <h2>기록 정보</h2>
   {{ origin_line(origin) }}
-  <dl class="props compact">
-    {% if caller is defined %}{{ caller() }}{% endif %}
-    {% if meta.author %}<dt>작성자</dt><dd>{{ meta.author }}</dd>{% endif %}
-    <dt>만든 날</dt><dd>{{ time_tag(meta.created) }}</dd>
-    {% if meta.editor %}<dt>고친 사람</dt><dd>{{ meta.editor }}</dd>{% endif %}
-    <dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>
-  </dl>
+  {{ meta_rows(meta, caller() if caller is defined else "") }}
 </section>
+{% endmacro %}
+
+{# 작성자·만든 날·고친 사람·고친 날 줄 (meta_card 와 접힌 "기록 정보" 가 같이 쓴다). extra = 앞에 붙일 <dt>·<dd> #}
+{% macro meta_rows(meta, extra="") %}
+<dl class="props compact">
+  {{ extra }}
+  {% if meta.author %}<dt>작성자</dt><dd>{{ meta.author }}</dd>{% endif %}
+  <dt>만든 날</dt><dd>{{ time_tag(meta.created) }}</dd>
+  {% if meta.editor %}<dt>고친 사람</dt><dd>{{ meta.editor }}</dd>{% endif %}
+  <dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>
+</dl>
 {% endmacro %}
 
 {# 폼 칸 한 개의 틀(이름표 위, 도움말·오류 아래). 조절 칸 본문은 caller 가 id="f-<name>" 로 그린다. err 가 이 칸을 가리키면 칸 옆에도 오류를 보인다 #}

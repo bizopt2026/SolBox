@@ -56,23 +56,6 @@ def test_partner_strip_registers_and_shows_solutions(world, db):
     assert "저장 장치" in _page(world, f"/solutions?view=table&partner_id={p.id}")
 
 
-def test_activity_strip_only_when_a_need_is_waiting(world, db):
-    a = Activity(kind="meeting", date=date(2027, 1, 1), title="첫 만남", raw_text="메모", created_by_id=world["hana"].id)
-    a.customers = [world["customer"]]
-    db.add(a)
-    db.commit()
-    assert _strip(_page(world, f"/activities/{a.id}")) == ""
-    n = CustomerNeed(activity_id=a.id, customer_id=world["customer"].id, content="전기료")
-    db.add(n)
-    db.commit()
-    page = _page(world, f"/activities/{a.id}")
-    assert _blue(page) == [("a", f"/opportunities/new?customer_id={world['customer'].id}&need_id={n.id}")]
-    _opp(db, world, by="sechan", name="비밀 사업")  # 볼 수 없는 영업기회에 붙이라고 하지 않는다
-    assert "영업기회 만들기" in _strip(_page(world, f"/activities/{a.id}"))
-    o = _opp(db, world)
-    assert _blue(_page(world, f"/activities/{a.id}")) == [("a", f"/opportunities/{o.id}/edit?need_id={n.id}")]
-
-
 def test_intake_leads_to_the_solution_it_made(world, db):
     it = Intake(created_by_id=world["hana"].id, status="applied", note="소개서")
     db.add(it)

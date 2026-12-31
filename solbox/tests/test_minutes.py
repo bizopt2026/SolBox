@@ -756,7 +756,7 @@ def test_someone_else_cannot_add_rows_before_the_recorder_confirms(app, made, us
     a = db.get(Activity, a.id)
     assert (a.title, a.review_state) == ("고친 제목", "pending") and minutes.draft_of(a).follow_ups
     assert db.scalars(select(FollowUp)).all() == [] and db.scalars(select(CustomerNeed)).all() == []
-    assert "남이 넣은 일" not in user_client.get("/").text and "확인하면 여기에 저장돼요." in other.get(f"/activities/{a.id}").text
+    assert "남이 넣은 일" not in user_client.get("/").text and "아직 확인 전이에요" in other.get(f"/activities/{a.id}").text
     assert 'name="fu_task"' in user_client.get(f"/activities/{a.id}/edit").text  # 본인은 고치면서 확인한다
     user_client.post(f"/activities/{a.id}", data=sent)
     db.expire_all()

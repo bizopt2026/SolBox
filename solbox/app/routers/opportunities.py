@@ -7,7 +7,7 @@ from datetime import datetime
 from urllib.parse import urlencode
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -352,7 +352,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", need_id: str = "", solution_id: str = "",
+    request: Request, customer_id: str = "", need_id: list[str] = Query([]), solution_id: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     cid = opps.parse_id(customer_id)
@@ -363,10 +363,9 @@ def new_form(
             return notices.redirect(*source.blocked)
         form.update({k: v for k, v in source.form.items() if k != "customer_id" or not form["customer_id"]})  # 이미 고른 고객은 그대로
         return _form_page(request, db, form, source=source)
-    nid = opps.parse_id(need_id)
-    need = next((n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id == nid), None) if nid is not None else None
-    if need is not None:
-        form["need_ids"] = [nid]  # 고객 니즈에서 만들기: 그 니즈를 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
+    asked = {n for raw in need_id if (n := opps.parse_id(raw)) is not None}
+    if needs := [n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id in asked]:
+        form["need_ids"], need = [n.id for n in needs], needs[0]  # 고객 니즈·활동 기록에서 만들기: 그 니즈들을 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
         # 이름 칸도 비워 두지 않는다: 니즈 첫 줄을 고쳐 쓰면 된다. 고객 이름은 화면마다 따로 붙으므로 넣지 않는다 (베타 점검 1·4차 2026-11-27)
         form["name"] = ui.first_line(need.content, 40)
     if (picked := candidates.get_solution(db, opps.parse_id(solution_id))) is not None:

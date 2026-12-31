@@ -392,15 +392,39 @@ def for_strategies(db: Session, user: User, rows: Iterable[Strategy]) -> dict[in
             for s in _seen(db, user, rows)}
 
 
-def for_activity(activity, attach: dict) -> NextStep | None:
-    """활동 기록 하나 (볼 수 있는 기록만 넘긴다): 묶지 않은 고객 니즈가 있을 때만. `attach` = {고객 번호: 붙일 수 있는 영업기회} (볼 수 있는 것만)."""
-    need = next((n for n in activity.needs if n.customer_id is not None and n.opportunity_id is None), None)
-    if need is None:
+def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False) -> NextStep | None:
+    """활동 기록 하나 (볼 수 있는 기록만 넘긴다). 위에서부터 처음 맞는 줄. `choices` = 이 기록을 붙일 수 있는 영업기회(`activity_attach.choices`),
+    `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만."""
+    from app.activity_attach import waiting
+
+    url, needs = f"/activities/{activity.id}", waiting(activity)
+    if mine_to_review:  # 파란 버튼은 본문의 "확인함" 하나
+        return NextStep("review", "AI가 정리했어요. 읽고 맞으면 아래 \"확인함\"을 눌러요.", "확인하기", url)
+    if activity.review_state == "pending":
         return None
-    url, to = f"/activities/{activity.id}", attach.get(need.customer_id)
-    if to is not None:
-        return NextStep("attach", "고객 니즈가 나왔어요. 진행 중인 영업기회에 붙여 함께 관리해요.", "영업기회에 붙이기", url, Action("영업기회에 붙이기", f"/opportunities/{to.id}/edit?need_id={need.id}"))
-    return NextStep("make", "고객 니즈가 나왔어요. 영업기회로 만들어 진행을 관리해요.", "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?customer_id={need.customer_id}&need_id={need.id}"))
+    if needs:
+        n, make = len(needs), f"/opportunities/new?customer_id={needs[0].customer_id}" + "".join(f"&need_id={x.id}" for x in needs)
+        if not choices:
+            return NextStep("make", f"니즈가 {n}건 나왔어요. 영업기회로 만들어요.", "영업기회 만들기", url, Action("영업기회 만들기", make))
+        new = Action("새 영업기회 만들기", make)
+        if len(choices) == 1:
+            return NextStep("attach", f"니즈 {n}건을 \"{choices[0].name}\"에 붙여요.", "영업기회에 붙이기", url, _attach(url, choices[0]), new)
+        return NextStep("attach_pick", f"니즈 {n}건을 어느 영업기회에 붙일까요?", "영업기회에 붙이기", url, Action("붙이기", f"{url}#next-step", form="attach"), new)
+    if any(x.customer_id is None for x in activity.needs):
+        return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, Action("고객 고르기", f"{url}/edit#needs-sec"))
+    if left := sum(1 for f in activity.follow_ups if not f.done):
+        return NextStep("tasks", f"할 일이 {left}건 남았어요. 끝낸 것은 아래에서 완료로 표시해요.", "할 일 끝내기", url)
+    if to := next(iter(linked), None):
+        return NextStep("linked", "니즈가 영업기회에 이어졌어요." if activity.needs else "이 기록은 영업기회에 이어져 있어요.", "영업기회 보기", url, Action("영업기회 보기", f"/opportunities/{to.id}"))
+    if len(choices) == 1:
+        return NextStep("attach", f"이 기록을 \"{choices[0].name}\"에 붙여요. 영업기회에서 함께 보여요.", "영업기회에 붙이기", url, _attach(url, choices[0]))
+    if choices:
+        return NextStep("attach_pick", "이 기록을 어느 영업기회에 붙일까요?", "영업기회에 붙이기", url, Action("붙이기", f"{url}#next-step", form="attach"))
+    return NextStep("done", "기록을 저장했어요. 더 할 일은 없어요.", "기록함", url)
+
+
+def _attach(url: str, to: Opportunity) -> Action:
+    return Action("붙이기", url, post=f"{url}/attach", fields=(("opportunity_id", str(to.id)),))
 
 
 def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool) -> NextStep | None:

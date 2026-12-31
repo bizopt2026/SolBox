@@ -938,7 +938,7 @@ _TYPE_LIST = [
         props={"kind": "종류", "date": "일자", "title": "제목", "raw_text": "원문", "summary_md": "정리본",
                "follow_ups": "후속 조치", "demand_signals": "고객 니즈", "solutions": "솔루션", "customers": "고객",
                "projects": "프로젝트", "partners": "파트너", "origin": "등록 경로", "opportunities": "영업기회", "contacts": "참석한 담당자"},
-        description="회의, 통화, 태핑, 수요조사 등 한 번의 활동",
+        description="회의, 통화, 고객 반응 확인, 수요조사 같은 한 번의 활동",
     ),
     ObjectType(
         "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
@@ -2015,7 +2015,7 @@ PROPOSAL_CHAT_STARTERS: tuple[str, ...] = (
 RELATION_WORDS: tuple[tuple[str, str], ...] = (
     ("이야기된", "활동 기록(미팅·통화 메모)에서 언급된 것이에요."),
     ("검토한", "영업기회에서 고객 니즈에 맞춰 검토한 것이에요."),
-    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"선택한 방향의 솔루션\"으로 보여요)."),
+    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"이 방향의 솔루션\"으로 보여요)."),
 )
 
 
