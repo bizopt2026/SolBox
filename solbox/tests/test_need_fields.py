@@ -192,10 +192,12 @@ def test_hidden_activity_does_not_change_the_list(app, db, w):
     """남의 팀 활동에서 이 솔루션을 이야기한 고객이라고 목록에서 빠지면 그 활동이 있다는 것을 짐작하게 된다."""
     me, you = make_user(db, "me"), make_user(db, "you")
     me.team_id, you.team_id = _team(db, "가상 1팀").id, _team(db, "가상 2팀").id
+    db.commit()  # 기록의 팀은 만든 사람의 그때 팀이다
     act = Activity(raw_text="원문", title="가상 미팅", created_by_id=you.id)
     act.customers, act.solutions = [w.a], [w.box]
     db.add(act)
     db.commit()
+    assert act.team_id == you.team_id
     assert "가상병원" in similar(_login(app, "me").get(f"/solutions/{w.box.id}").text)
     assert "가상병원" not in similar(_login(app, "you").get(f"/solutions/{w.box.id}").text)
 
