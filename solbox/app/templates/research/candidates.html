@@ -20,14 +20,15 @@
 {% for n, c in cards %}{% set lead = seen[c.items[0].id][0] if seen[c.items[0].id] else none %}
 <section class="ov-card r-card" id="{{ group }}-{{ c.key }}" style="order:{{ n }}" data-order="{{ n }}" data-rows="{{ c.items | length }}">
   <h2><span>{{ c.label or (kdate(lead.day) ~ " " ~ lead.run_name) }}</span><b>{{ c.items | length }}<span class="sr-only">건</span></b></h2>
-  {% for s in c.items %}{% set found = seen[s.id] %}{% set f = found[0] if found else none %}{% set n_use = uses[s.id] | length %}
-  <a class="ov-item r-cd" href="/research/candidates/{{ s.id }}" data-preview="/research/candidates/{{ s.id }}/preview"><span class="r-cn" title="{{ s.name }}">{{ s.name }}</span><span class="r-cb">{% if found | length > 1 %}<span class="badge tone-slate">{{ found | length }}번 나옴</span>{% endif %}{% if f %}{{ flag(f.flag) }}{% endif %}{% if n_use %}<span class="r-u">{{ n_use }}곳에 씀</span>{% endif %}</span><small>{% if group == "run" %}{{ f.area_short if f else "–" }}{% elif f and f.day %}{{ view.short_day(f.day) }} 조사{% else %}옛 등록{% endif %}</small></a>
+  {% for s in c.items %}{% set found = seen[s.id] %}{% set f = found[0] if found else none %}{% set info = infos[s.id] %}{% set n_use = uses[s.id] | length %}
+  <a class="ov-item r-cd" href="/research/candidates/{{ s.id }}" data-preview="/research/candidates/{{ s.id }}/preview"><span class="r-cn" title="{{ s.name }}">{{ s.name }}</span><span class="r-cb">{% if found | length > 1 %}<span class="badge tone-slate">{{ found | length }}번 나옴</span>{% endif %}{{ flag(info.state) }}<span class="r-u" id="r-u-{{ s.id }}">{% if n_use %}{{ n_use }}곳에 씀{% endif %}</span></span><small>{% if group == "run" %}{{ f.area_short if f else "–" }}{% else %}{{ info.day_text }}{% endif %}</small></a>
   {% endfor %}
 </section>
 {% endfor %}
 </div>{% endfor %}
 </div>
 <div class="ov-scrim" data-ov-scrim hidden></div>
+<div id="r-toast" role="status"></div>
 <aside class="ov-prev r-prev" data-ov-panel aria-label="{{ ont.CANDIDATE_PLACES["candidate"] }} 미리보기" tabindex="-1" hidden></aside>
 {% elif q or only %}<div class="empty filtered"><p class="muted">조건에 맞는 항목이 없어요.</p><a class="button" href="/research/candidates">조건 지우기</a></div>
 {% else %}<div class="empty"><p class="muted">{{ {"": "담은 자료가 모두 보관에 있어요.", "used": "아직 쓰인 자료가 없어요.", "unused": "담은 자료를 모두 한 번 이상 썼어요.", "shelf": "보관한 자료가 없어요."}[show] }}</p></div>{% endif %}

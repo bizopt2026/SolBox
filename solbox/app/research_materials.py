@@ -1,9 +1,9 @@
-"""리서치 자료의 보관·묶기·메모·쓰인 곳 (디자인팀 시안 2026-12-31, 화면 `research/candidates.html`·`run.html`). 무엇이 리서치 자료인지는 `app/candidates.py` 가 정한다.
+"""리서치 자료의 보관·묶기·메모·나온 조사 (디자인팀 시안 2026-12-31, 화면 `research/candidates.html`·`run.html`). 무엇이 리서치 자료인지는 `app/candidates.py` 가 정한다.
 
 - **보관** (`shelve`): 지우지 않고 치워 둔다 (`solutions.candidate_shelved_at`). 이어진 곳은 그대로다. 고르는 칸과 AI 재료는 `usable()` 조건을 써서 보관한 것을 뺀다.
 - **묶기** (`join`): 같은 이야기가 다른 조사에 또 나오면 새로 만들지 않고 그 자료에 묶는다 (`candidate_items` 한 줄). 자동으로 묶지 않고, 담을 때 `similar` 가 찾으면 물어본다.
 - **나온 조사** (`seen`): 처음 만든 항목(`solutions.origin_*`)과 묶은 항목을 함께, 최근 조사부터. 조사를 지우면 `keep_items` 가 지우기 전에 글을 떠 둬서 내용과 출처가 남는다.
-- **쓰인 곳** (`uses`): 이미 이어진 기록(제안·영업기회·본부 영업기회 …). 볼 수 없는 기록은 이름 없이 종류만 준다."""
+- **쓰인 곳**: 한 줄의 모양(`Use`)만 여기 있고, 읽기·붙이기·빼기는 `app/materials.py` 가 한다."""
 from __future__ import annotations
 
 import re
@@ -274,7 +274,10 @@ def can_unpick(db: Session, material: Solution, report_id: int, item_key: str) -
     """담기를 되돌려도 잃는 것이 없는가: 그 항목으로 만들었고, 묶은 것·메모·첨부·이어진 기록이 없고, 솔루션에서 옮겨 온 것이 아니다."""
     if not candidates.is_candidate(material) or (material.origin_type, material.origin_id, material.origin_item) != (ontology.ORIGIN_RESEARCH, report_id, item_key):
         return False
-    if material.candidate_memo or material.files or _rows(db, [material.id]) or candidates.links_of(db, [material.id]):
+    from app import materials
+
+    used = materials.use_counts(db, [material.id])
+    if material.candidate_memo or material.files or _rows(db, [material.id]) or used:
         return False
     return material.id not in ((candidates.move_state(db) or {}).get("moved") or [])
 
@@ -299,31 +302,6 @@ class Use:
     href: str | None = None
     by: str = "user"  # "ai" AI가 근거로 인용 / "user" 사람이 붙여 둠
     where: str = ""  # 어디에 ("방향 1", "구성안 3쪽")
-
-
-def uses(db: Session, materials: list[Solution]) -> dict[int, list[Use]]:
-    """자료마다 쓰인 곳. 팀 보기 범위에 걸린 기록은 이름 없이 센다. 같은 기록은 한 번만."""
-    from app import relations, visibility
-
-    ids = [s.id for s in materials]
-    out: dict[int, list[Use]] = {i: [] for i in ids}
-    if not ids:
-        return out
-    reach: dict[tuple[str, int], set[int]] = defaultdict(set)  # (유형, 자료) -> 이어진 번호
-    with visibility.unfiltered(db), candidates.included(db):
-        for _label, key, to in candidates.LINKS:
-            for start in range(0, len(ids), candidates.CHUNK):
-                for i, found in relations._reach(db, "solution", ids[start:start + candidates.CHUNK], key, to).items():
-                    reach[to, i] |= found
-    for kind in dict.fromkeys(to for _l, _k, to in candidates.LINKS):
-        wanted = set().union(*(v for (k, _i), v in reach.items() if k == kind))
-        shown = {o.id: o for o in relations._load(db, kind, wanted)} if wanted else {}
-        items = relations._describe(db, kind, list(shown.values()), "solution") if shown else {}
-        for i in ids:
-            for target in sorted(reach.get((kind, i), ()), reverse=True):
-                it = items.get(target)
-                out[i].append(Use(kind, ontology.TYPES[kind].label, target if it else None, it.label if it else None, it.url if it else None))
-    return out
 
 
 def added(db: Session, material: Solution, found: list[Found]) -> list[tuple[str, str]]:

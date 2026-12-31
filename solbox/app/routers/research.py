@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -417,7 +417,7 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
         response.set_cookie(MOVED_SEEN_COOKIE, state.get("at", ""), max_age=60 * 60 * 24 * 400, path=CANDIDATES, httponly=True, samesite="lax")
         return response
     everything = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field), selectinload(Solution.business_types), selectinload(Solution.files))
-    seen, uses = materials.seen(db, everything), materials.uses(db, everything)
+    seen, uses, infos = materials.seen(db, everything), using.uses(db, everything, user), using.describe(db, everything)
     q, show, group = q.strip(), show if show in view.MATERIAL_SHOW else "", group if group in view.MATERIAL_GROUPS else "kind"
     only = db.get(ResearchRun, int(run)) if run.isascii() and run.isdigit() and len(run) < 18 else None
     needle = q.casefold()
@@ -437,7 +437,7 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
     admin = user.role == ontology.USER_ROLE_ADMIN
     undo = request.query_params.get("undo_id", "")
     undo = next((s for s in everything if str(s.id) == undo and s.candidate_shelved_at is not None), None)
-    return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses,
+    return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses, infos=infos,
                   q=q, show=show, tabs=tabs, group=group, group_choices=_group_choices(request, group), only=only, view=view, undo=undo,
                   moved=len(candidates.undoable(db)) if state.get("moved") and request.cookies.get(MOVED_SEEN_COOKIE) != state.get("at") else 0,
                   suspects=[] if q or show or only else candidates.suspects(db), waiting=candidates.waiting_count(db) if admin else 0,
@@ -451,16 +451,39 @@ def _candidate(db: Session, solution_id: int) -> Solution:
     return solution
 
 
-def _candidate_ctx(db: Session, s: Solution) -> dict:
+USE_NEW: dict[str, str] = {}  # 유형마다 "이 자료로 새로 만들기" 주소 ({id} = 자료 번호). 그 화면이 자료를 받을 수 있을 때만 적는다
+
+
+def _use_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict | None:
+    """"쓰기" 칸: 고른 유형의 최근 기록과 붙어 있는지. 보관한 자료는 쓰지 않으므로 None. 붙이기는 `POST /materials/<유형>/<번호>/add` 가 한다."""
+    if s.candidate_shelved_at is not None:
+        return None
+    kind = kind if kind in ontology.MATERIAL_PICKS else next(iter(ontology.MATERIAL_PICKS))
+    new = USE_NEW.get(kind)
+    return {"kind": kind, "label": ontology.MATERIAL_PICKS[kind], "kinds": list(ontology.MATERIAL_PICKS.items()), "q": q.strip(),
+            "rows": using.targets(db, user, s.id, kind, q), "new": new.format(id=s.id) if new else None}
+
+
+def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict:
     found = materials.seen(db, [s])[s.id]
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
-    return {"s": s, "found": found, "uses": materials.uses(db, [s])[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": None, "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+    return {"s": s, "found": found, "info": using.info(db, s), "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")
 def candidate_preview(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """한눈판 미리보기 조각."""
-    return render(request, "research/_material.html", **_candidate_ctx(db, _candidate(db, solution_id)))
+    return render(request, "research/_material.html", **_candidate_ctx(db, user, _candidate(db, solution_id)))
+
+
+@router.get("/candidates/{solution_id}/use")
+def candidate_use(solution_id: int, request: Request, kind: str = "", uq: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """"쓰기" 칸 조각: 유형을 바꾸거나 이름으로 찾을 때."""
+    s = _candidate(db, solution_id)
+    use = _use_ctx(db, user, s, kind, uq)
+    if use is None:
+        raise HTTPException(status_code=404, detail="보관한 자료예요. 다시 꺼낸 뒤에 쓸 수 있어요.")
+    return render(request, "research/_use.html", s=s, use=use, in_panel=request.headers.get("X-In-Panel") == "1")
 
 
 def _shelf_back(request: Request, solution_id: int) -> str:
@@ -531,12 +554,17 @@ def undo_move(admin: User = Depends(require_admin), db: Session = Depends(get_db
 
 
 @router.get("/candidates/{solution_id}")
-def candidate_page(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = "", notice: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     solution = get_or_404(db, Solution, solution_id)
     if not candidates.is_candidate(solution):
         return RedirectResponse(f"/solutions/{solution.id}" + (f"?{request.url.query}" if request.url.query else ""), status_code=303)
-    ctx = _candidate_ctx(db, solution)
-    return detail_page(request, db, user, solution, **{k: v for k, v in ctx.items() if k != "s"})
+    if request.headers.get("X-In-Panel") == "1":  # 미리보기의 "쓰기"에서 붙이고 돌아왔다: 화면을 옮기지 않고 미리보기만 다시 그린다
+        kind, _, target = request.headers.get("X-Used", "").partition(":")
+        code = notices.lookup(notice)
+        return render(request, "research/_material.html", use_open=True, done=code, put=(kind, target) if code and notice == "material_attached" and kind in ontology.MATERIAL_PICKS and target.isdigit() else None,
+                      **_candidate_ctx(db, user, solution, kind))
+    ctx = _candidate_ctx(db, user, solution, use, uq)
+    return detail_page(request, db, user, solution, use_open=bool(use), **{k: v for k, v in ctx.items() if k != "s"})
 
 
 @router.post("/candidates/{solution_id}/move")

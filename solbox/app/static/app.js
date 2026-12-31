@@ -1603,9 +1603,19 @@
   narrow.addEventListener("change", function () { place(false); });
   place(/[?&]item=/.test(location.search));
   if (!narrow.matches && /[?&]item=/.test(location.search)) { var on = root.querySelector(".r-i.on"); if (on) on.scrollIntoView({ block: "nearest" }); }
-  // 담기·되돌리기 알림은 잠시 뒤 사라진다 (되돌리기가 든 알림은 조금 더 오래)
+})();
+
+// 리서치 화면의 "쓰기" 칸 여닫기, 그리고 담기·붙이기 알림은 잠시 뒤 사라진다 (되돌리기를 누를 시간은 준다)
+(function () {
   var gone;
-  document.body.addEventListener("htmx:oobAfterSwap", function (e) {
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-use]"), box = b && document.getElementById(b.getAttribute("aria-controls"));
+    if (!box || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    box.hidden = !box.hidden;
+    b.setAttribute("aria-expanded", String(!box.hidden));
+  });
+  document.addEventListener("htmx:oobAfterSwap", function (e) {
     if (!e.target || e.target.id !== "r-toast") return;
     clearTimeout(gone);
     gone = setTimeout(function () { var t = document.getElementById("r-toast"); if (t) t.textContent = ""; }, 10000);

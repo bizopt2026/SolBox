@@ -19,7 +19,7 @@
 </div>{% endmacro %}
 
 {# 확인 표시: 본문 미확인(노랑) / 출처 없음(빨강) #}
-{% macro flag(code) %}{% if code == "unopened" %}<span class="badge tone-warn" data-code="unopened" title="출처는 있지만 서버가 본문을 열어 보지 못했어요">본문 미확인</span>{% elif code == "nolink" %}<span class="badge tone-bad" data-code="nolink" title="출처 링크가 없어요">출처 없음</span>{% endif %}{% endmacro %}
+{% macro flag(code) %}{% if code == "unopened" %}<span class="badge tone-warn" data-code="unopened" title="출처는 있지만 서버가 본문을 열어 보지 못했어요">본문 미확인</span>{% elif code in ("nolink", "none") %}<span class="badge tone-bad" data-code="nolink" title="출처 링크가 없어요">출처 없음</span>{% endif %}{% endmacro %}
 
 {# 자료로 담긴 항목의 표시 #}
 {% macro mark(material) %}{% if material %}{% if not is_candidate(material) %}<span class="badge tone-slate" data-m>{{ ont.CANDIDATE_PLACES["solution"] }}</span>{% elif material.candidate_shelved_at %}<span class="badge tone-slate" data-m>{{ ont.CANDIDATE_SHELF }}</span>{% else %}<span class="badge tone-brand" data-m>{{ ont.CANDIDATE_SHORT }}</span>{% endif %}{% endif %}{% endmacro %}

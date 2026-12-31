@@ -1,0 +1,11 @@
+{# 자료의 "쓰기" 칸: 쓸 곳(제안·사업 방향·본부 영업기회)을 고르고 최근 기록에 붙인다 (디자인팀 시안 2026-12-31). 값은 routers/research._use_ctx, 붙이기는 routers/materials.
+   한눈판 미리보기(in_panel)에서는 화면을 옮기지 않고 미리보기만 다시 그린다. 상세에서는 붙인 뒤 상세로 돌아온다 #}
+{% set part = "/research/candidates/" ~ s.id %}
+{% set panel_headers %}{% if in_panel %} hx-headers='{"X-In-Panel": "1"}'{% endif %}{% endset %}
+<nav class="seg r-seg" aria-label="쓸 곳">{% for code, label in use.kinds %}<a href="{{ part }}?use={{ code }}" hx-get="{{ part }}/use?kind={{ code }}" hx-target="#r-use"{{ panel_headers }}{% if code == use.kind %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<form class="search r-uq" method="get" action="{{ part }}" role="search" hx-get="{{ part }}/use?kind={{ use.kind }}" hx-target="#r-use"{{ panel_headers }}>
+  <input type="hidden" name="use" value="{{ use.kind }}"><input type="search" name="uq" value="{{ use.q }}" aria-label="{{ use.label }} 찾기" placeholder="이름으로 찾기" autocomplete="off"></form>
+{% if use.rows %}<ul>{% for t in use.rows %}<li><span>{{ t.title }}{% if t.sub and t.sub not in t.title %} <small class="muted">{{ t.sub }}</small>{% endif %}</span>
+  {% if t.attached %}<span class="muted">붙어 있어요</span>{% else %}{% set add_url = "/materials/" ~ use.kind ~ "/" ~ t.id ~ "/add" %}<form method="post" action="{{ add_url }}"{% if in_panel %} hx-post="{{ add_url }}" hx-target="closest [data-ov-panel]" hx-headers='{"X-In-Panel": "1", "X-Used": "{{ use.kind }}:{{ t.id }}"}'{% endif %}><input type="hidden" name="material_ids" value="{{ s.id }}"><input type="hidden" name="back" value="material"><button type="submit" class="small" aria-label="{{ t.title }}에 붙이기">붙이기</button></form>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p class="muted r-no">{{ "찾는 이름의" if use.q else "아직 붙일 수 있는" }} {{ josa(use.label, "이/가") }} 없어요.</p>{% endif %}
+{% if use.new %}<a class="button small ghost" href="{{ use.new }}">+ 이 자료로 새 {{ use.label }} 만들기</a>{% endif %}

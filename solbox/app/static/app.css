@@ -2592,6 +2592,11 @@ button.star.on { color: var(--warn); }
 .r-use li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .r-use li form, .r-use li > .muted { flex: none; margin: 0; font-size: var(--fs-note); }
 .r-use > .button { margin-top: 6px; }
+.r-use .r-uq { margin: 8px 0 0; max-width: none; }
+.r-use .r-no { margin: 8px 0 0; }
+.r-u:empty { display: none; }
+.r-body > .ov-acts { margin: 0 0 12px; }
+.r-body > .ov-acts .button { flex: 0 0 auto; }
 .r-sheet { display: none; }
 @media (max-width: 1099px) {
   .r-split { grid-template-columns: minmax(0, 1fr); }

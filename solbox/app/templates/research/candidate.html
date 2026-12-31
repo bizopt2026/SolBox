@@ -16,7 +16,8 @@
     {% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
     {% set origin_link %}{% if origin %}{% if origin.href %}<a href="{{ origin.href }}">{{ origin.label }}</a>{% else %}{{ origin.label }}{% endif %}{% endif %}{% endset %}
     {% set bt_cell %}{% if solution.business_type_rows %}<ul class="bt-list">{% for r in solution.business_type_rows %}<li>{{ pill("business_type", r.business_type) }}{% if r.memo %} <span class="bt-note">{{ r.memo }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endset %}
-    <section class="card r-body" id="content">{% include "research/_material_body.html" %}</section>
+    <section class="card r-body" id="content">{% if use %}<p class="ov-acts"><a class="button primary" href="/research/candidates/{{ s.id }}?use={{ use.kind }}" data-use aria-expanded="{{ "true" if use_open else "false" }}" aria-controls="r-use">쓰기</a></p>
+      <div class="r-use" id="r-use" role="group" aria-label="어디에 쓸까요"{% if not use_open %} hidden{% endif %}>{% include "research/_use.html" %}</div>{% endif %}{% include "research/_material_body.html" %}</section>
     <section class="card stack" id="memo" aria-labelledby="h-memo"><h2 id="h-memo">메모</h2>
       <form method="post" action="/research/candidates/{{ solution.id }}/memo" class="stack"><input type="hidden" name="was" value="{{ solution.candidate_memo }}">
         <label class="sr-only" for="r-memo">메모</label><textarea id="r-memo" name="memo" rows="3" maxlength="{{ memo_max }}" placeholder="이 자료에 덧붙일 내용">{{ solution.candidate_memo }}</textarea>

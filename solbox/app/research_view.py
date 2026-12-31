@@ -60,7 +60,7 @@ def headline(db: Session, run: ResearchRun) -> str:
         for r in (*_reports(run, "area"), *_reports(run, "suggest")):
             first = next((i for i in r.insights or [] if i), None)
             if first:
-                return humanize_ids(db, first)
+                return humanize_ids(db, first).strip().removesuffix(".")  # 제목이라 마침표를 뗀다
     return f"{ui.short_date(run.started_at, date.today())} {run_name(run)}"
 
 
