@@ -8,6 +8,13 @@
 {% include "team_chat/_entry.html" %}
 {% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if name_needs[0] and not name_needs[1] %}<form method="post" action="/customers/{{ customer.id }}/link-needs" class="card stack need-join" aria-labelledby="h-need-join">
+  <h2 id="h-need-join">이름이 같은 고객 니즈가 {{ name_needs[0] | length }}건 있어요</h2>
+  <p class="help">고객이 비어 있던 니즈예요. 이으면 이 고객의 니즈로 보이고 영업기회로 묶을 수 있어요.</p>
+  <ul class="plain">{% for n in name_needs[0] %}<li><input type="hidden" name="need_ids" value="{{ n.id }}"><a href="/needs/{{ n.id }}">{{ n.content | truncate(80) }}</a></li>{% endfor %}</ul>
+  <div><button type="submit">이름이 같은 니즈 {{ name_needs[0] | length }}건 잇기</button></div>
+</form>
+{% elif name_needs[0] %}<p class="notice">이름이 같은 고객이 또 있어서, 고객이 비어 있는 니즈 {{ name_needs[0] | length }}건을 한 번에 잇지 않았어요. 니즈에서 고객을 하나씩 골라 주세요: {% for n in name_needs[0][:5] %}<a href="/needs/{{ n.id }}/edit">{{ n.content | truncate(30) }}</a>{{ ", " if not loop.last }}{% endfor %}{% if name_needs[0] | length > 5 %} 외 {{ name_needs[0] | length - 5 }}건{% endif %}</p>{% endif %}
 {% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
 <div class="dgrid">
   <div class="dmain">
