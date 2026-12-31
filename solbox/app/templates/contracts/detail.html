@@ -11,7 +11,9 @@
 {% set sub = [counterparty.name if counterparty else none, ont.CONTRACT_KINDS.get(c.kind) if c.kind else none] | select | join(" · ") %}
 {{ detail_head(c.name, "/contracts", c, can_delete, crumbs=ui.crumbs("contract", c.name), sub=sub or none, status=st) }}
 {% macro need(v) %}{% if v %}{{ v }}{% else %}<span class="muted">확인 필요</span>{% endif %}{% endmacro %}
-{% macro conflict_of(which) %}{{ form.conflict if form.which == which else none }}{% endmacro %}
+{# 충돌은 매크로로 고르지 않고 값(cf)으로 바로 넘긴다: Jinja 매크로는 늘 글자를 돌려주어 충돌이 없어도 참이 된다.
+   충돌로 다시 그린 폼은 쓴 줄(form.rows)을 그대로 보인다: "그래도 내 내용으로 저장" 이 그 줄을 보낸다. #}
+{% set cf = form.conflict or none %}
 <div class="dgrid">
   <div class="dmain">
     <section class="card" aria-labelledby="c-basic">
@@ -57,11 +59,11 @@
       <details class="contract-version" id="v-{{ v.id }}"{% if loop.first or form.which == which %} open{% endif %}>
         <summary><b>{{ v.name }}</b> <span class="muted">· 받은 날 {% set rd = iso_day(v.received_on) %}{{ kdate(rd) if rd else "확인 필요" }}{% if v.clauses %} · {{ v.clauses }}개조{% endif %} · 별첨 {{ "받음" if v.annex_received else "못 받음" }} · {{ review_summary(v.reviews or []) }}</span></summary>
         <form method="post" action="/contracts/{{ cid }}/versions/{{ v.id }}/reviews">
-          {{ rev_fields(c, conflict_of(which), "/contracts/" ~ cid) }}
+          {{ rev_fields(c, cf if form.which == which else none, "/contracts/" ~ cid) }}
           <div class="tablewrap"><table class="plan-table review-table">
             <thead><tr><th>조항</th><th>요약</th><th>등급</th><th>우리 요구</th></tr></thead>
             <tbody id="rv-rows-{{ v.id }}">
-            {% for r in v.reviews or [] %}
+            {% for r in (form.rows if cf and form.which == which else v.reviews) or [] %}
               <tr><td><input type="hidden" name="rv_id" value="{{ r.id }}"><input name="rv_clause" value="{{ r.clause }}" aria-label="조항" class="narrow"></td>
                 <td><input name="rv_summary" value="{{ r.summary }}" aria-label="요약"></td>
                 <td><select name="rv_grade" aria-label="등급"><option value="">-</option>{% for code, text in ont.CONTRACT_GRADES.items() %}<option value="{{ code }}"{{ " selected" if r.grade == code }}>{{ text }}</option>{% endfor %}</select></td>
@@ -80,7 +82,7 @@
       {% else %}<p class="muted">아직 계약서 판이 없어요. 받은 계약서 판을 아래에 더하면 판마다 검토 의견을 적을 수 있어요.</p>{% endfor %}
       {% set vf = form["values"] if form.which == "version" else {} %}
       <form method="post" action="/contracts/{{ cid }}/versions" class="row version-add">
-        {{ rev_fields(c, conflict_of("version"), "/contracts/" ~ cid) }}
+        {{ rev_fields(c, cf if form.which == "version" else none, "/contracts/" ~ cid) }}
         {% if form.which == "version" and form.error %}<p class="error" role="alert">{{ form.error }}</p>{% endif %}
         <label>판 이름 <input name="v_name" value="{{ vf.v_name }}" placeholder="예: 26.10.22안" required></label>
         <label>받은 날 <input type="date" name="v_received_on" value="{{ vf.v_received_on }}"></label>
@@ -93,10 +95,11 @@
     <section class="card" id="requests" aria-labelledby="c-req">
       <div class="card-head"><h2 id="c-req">{{ ont.prop("contract", "requests") }}</h2>{% set got = (c.requests or []) | selectattr("received") | list | length %}<span class="muted small">{{ got }} / {{ (c.requests or []) | length }} 받음</span></div>
       <form method="post" action="/contracts/{{ cid }}/requests">
-        {{ rev_fields(c, conflict_of("rq"), "/contracts/" ~ cid) }}
+        {{ rev_fields(c, cf if form.which == "rq" else none, "/contracts/" ~ cid) }}
+        {% set rq_rows = (form.rows if cf and form.which == "rq" else c.requests) or [] %}
         <ul class="plain stack" id="rq-rows">
-        {% for r in c.requests or [] %}<li class="row"><input type="hidden" name="rq_id" value="{{ r.id }}"><label class="check"><input type="checkbox" name="rq_received" value="{{ loop.index0 }}"{% if r.received %} checked{% endif %}><span class="sr-only">받음</span></label> <input name="rq_item" value="{{ r.item }}" aria-label="요청 자료"></li>{% endfor %}
-          <li class="row"><input type="hidden" name="rq_id" value=""><label class="check"><input type="checkbox" name="rq_received" value="{{ (c.requests or []) | length }}"><span class="sr-only">받음</span></label> <input name="rq_item" placeholder="+ 요청한 자료 (예: 별첨 1~5)" aria-label="새 요청 자료"></li>
+        {% for r in rq_rows %}<li class="row"><input type="hidden" name="rq_id" value="{{ r.id }}"><label class="check"><input type="checkbox" name="rq_received" value="{{ loop.index0 }}"{% if r.received %} checked{% endif %}><span class="sr-only">받음</span></label> <input name="rq_item" value="{{ r.item }}" aria-label="요청 자료"></li>{% endfor %}
+          <li class="row"><input type="hidden" name="rq_id" value=""><label class="check"><input type="checkbox" name="rq_received" value="{{ rq_rows | length }}"><span class="sr-only">받음</span></label> <input name="rq_item" placeholder="+ 요청한 자료 (예: 별첨 1~5)" aria-label="새 요청 자료"></li>
         </ul>
         <div class="row"><button type="submit" class="small">요청 자료 저장</button></div>
       </form>
@@ -105,9 +108,9 @@
     <section class="card" id="attachments" aria-labelledby="c-att">
       <div class="card-head"><h2 id="c-att">{{ ont.prop("contract", "attachments") }}</h2><span class="muted small">링크·위치만 적어요 (파일 보관은 보안팀 검토 뒤)</span></div>
       <form method="post" action="/contracts/{{ cid }}/attachments">
-        {{ rev_fields(c, conflict_of("at"), "/contracts/" ~ cid) }}
+        {{ rev_fields(c, cf if form.which == "at" else none, "/contracts/" ~ cid) }}
         <ul class="plain stack">
-        {% for a in c.attachments or [] %}<li class="row"><input type="hidden" name="at_id" value="{{ a.id }}"><input name="at_label" value="{{ a.label }}" aria-label="이름" placeholder="이름"> <input name="at_url" value="{{ a.url }}" aria-label="링크" placeholder="https://…"> <input name="at_note" value="{{ a.note }}" aria-label="메모" placeholder="위치·메모">{% if a.url %} <a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">열기</a>{% endif %}</li>{% endfor %}
+        {% for a in (form.rows if cf and form.which == "at" else c.attachments) or [] %}<li class="row"><input type="hidden" name="at_id" value="{{ a.id }}"><input name="at_label" value="{{ a.label }}" aria-label="이름" placeholder="이름"> <input name="at_url" value="{{ a.url }}" aria-label="링크" placeholder="https://…"> <input name="at_note" value="{{ a.note }}" aria-label="메모" placeholder="위치·메모">{% if a.url %} <a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">열기</a>{% endif %}</li>{% endfor %}
           <li class="row"><input type="hidden" name="at_id" value=""><input name="at_label" aria-label="새 이름" placeholder="+ 이름 (예: 계약서 26.10.22안)"> <input name="at_url" aria-label="새 링크" placeholder="https://…"> <input name="at_note" aria-label="새 메모" placeholder="위치·메모"></li>
         </ul>
         <div class="row"><button type="submit" class="small">첨부 저장</button></div>
