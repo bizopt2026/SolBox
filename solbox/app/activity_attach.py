@@ -73,6 +73,16 @@ def can_name(db: Session, user: User, activity: Activity) -> bool:
     return activity.review_state != ontology.REVIEW_PENDING and (bool(nameless(activity)) or no_customer(activity, lambda rows: visibility.visible_rows(db, user, list(rows))))
 
 
+def hold(db: Session, user: User, activity: Activity) -> bool:
+    """쓰기 잠금을 잡고 다시 읽은 뒤에도 고객을 정할 수 있나. 여기서부터 커밋까지는 다른 요청이 이 기록의 고객을 정할 수 없다."""
+    guards.touch(activity, user)
+    db.flush()
+    db.refresh(activity, ["customers", "partners", "projects", "opportunities", "dept_opportunities", "needs"])
+    for n in activity.needs:
+        db.refresh(n, ["customer_id", "customer_name"])
+    return can_name(db, user, activity)
+
+
 def set_customer(user: User, activity: Activity, customer: Customer) -> int:
     """이 기록과 고객이 빈 니즈에 고객을 정한다. 정한 니즈 수를 돌려준다. 커밋은 부르는 쪽이 한다."""
     needs = nameless(activity)

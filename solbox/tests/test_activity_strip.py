@@ -52,6 +52,41 @@ def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     assert not f.done and "되돌렸어요" in world["me"].get(r.headers["location"]).text
 
 
+def test_undo_always_means_left_to_do(world, db):
+    """되돌리기는 두 번 눌러도, 그 사이 누가 먼저 되돌렸어도 남은 일로 둔다. 남은 일로 돌린 알림에는 되돌리기가 없다."""
+    a = _record(db, world, [("견적 보내기", TODAY)], customers=[world["customer"]])
+    f, here = a.follow_ups[0], {"referer": "http://testserver/follow-ups"}
+    world["me"].post(f"/follow-ups/{f.id}/toggle", data={"done": "1"}, headers=here)
+    for _ in range(2):
+        world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1"}, headers=here)
+        db.expire_all()
+        assert f.done is False
+    page = world["me"].get(f"/follow-ups?fu_toggled={f.id}").text
+    assert "다시 남은 일로 표시했어요" in page and ">되돌리기</button>" not in page
+
+
+def test_customer_picked_meanwhile_is_kept(world, db, monkeypatch):
+    """고객을 고르는 사이 다른 사람이 정했으면 그대로 두고, 적은 새 고객도 만들지 않는다."""
+    from app.routers import activities as route
+
+    a, other, read = _record(db, world), Customer(name="먼저 정한 고객"), route.new_customer.read
+    db.add(other)
+    db.commit()
+
+    def meanwhile(*args, **kw):
+        out = read(*args, **kw)
+        db.expire_all()
+        a.customers.append(other)
+        db.commit()
+        return out
+
+    monkeypatch.setattr(route.new_customer, "read", meanwhile)
+    r = world["me"].post(f"/activities/{a.id}/customer", data={"customer_id": "new", "new_customer": "새봄물산", "new_customer_seen": "새봄물산"}, follow_redirects=False)
+    assert "activity_customer_gone" in nloc(r)
+    db.expire_all()
+    assert a.customers == [other] and db.scalar(select(Customer).where(Customer.name == "새봄물산")) is None
+
+
 def test_another_records_task_is_not_announced(world, db):
     a, b = _record(db, world, customers=[world["customer"]]), _record(db, world, [("남의 할 일", None)], customers=[world["customer"]])
     assert "표시했어요" not in _page(world, a, f"?fu_toggled={b.follow_ups[0].id}")
