@@ -74,10 +74,10 @@ def _chart(data: dict):
 
 
 def _facts(data: dict) -> list[dict]:
-    """그래프 아래 숫자. 바로 위 그래프에 이미 적힌 값은 되풀이하지 않는다 (디자인팀 2026-12-31)."""
+    """그래프 아래 숫자. 바로 위 그래프에 이미 적힌 값(단위까지 같은 것)은 되풀이하지 않는다 (디자인팀 2026-12-31)."""
     chart, unit = _chart(data), D._clean(data.get("unit")).strip()
     shown = {float(v) for _, values in chart[2] for v in values} if chart else set()
-    return [k for k in D._kpis(data) if not (k["unit"] in ("", unit) and _number(k["value"]) in shown)]
+    return [k for k in D._kpis(data) if not (k["unit"] == unit and _number(k["value"]) in shown)]
 
 
 def _number(text: str) -> float | None:

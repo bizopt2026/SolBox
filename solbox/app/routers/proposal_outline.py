@@ -18,7 +18,7 @@ from app.main import render
 from app.models import Proposal, User
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
-from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form
+from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines
 from app.routers._common import NOT_FOUND, get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
@@ -145,6 +145,9 @@ def save_slide(
         raise HTTPException(status_code=400, detail="알 수 없는 슬라이드 종류예요.")
     if (index == 0) != (kind == "cover"):
         raise HTTPException(status_code=400, detail="표지는 첫 장만 쓸 수 있고, 첫 장은 표지여야 해요.")
+    old = slides[index]
+    if (kind, values["diagram_type"].strip() if kind == "diagram" else "") != (old.get("kind"), old.get("diagram_type") or "" if old.get("kind") == "diagram" else ""):
+        values["how"] = changed_lines(values["how"], slide_to_form(old).get("how"))  # 종류를 바꾸면 이 칸의 뜻이 달라진다: 옛 글을 새 뜻으로 옮기지 않는다
     try:
         new = slide_from_form(kind, {name: values[name] for name in FIELDS})
     except ValueError as e:

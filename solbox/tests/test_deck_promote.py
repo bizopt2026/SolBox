@@ -5,9 +5,10 @@ import json
 import pytest
 
 from app import deck, deck_evidence, deck_layouts, deck_promote
+from app.ai.proposal_tasks import AISlide
 from app.proposals import _visible_texts, clean_outline, slide_from_form, slide_to_form
 from test_deck_evidence import FOUR, SUMMARY, _build, _clean, _page, _text
-from conftest import refining_proposal, sample_outline
+from conftest import outlined_proposal, refining_proposal, sample_outline
 from test_job_progress import _finish, _start
 
 R = ["solutions/1/card.md"]
@@ -377,3 +378,40 @@ def test_edit_screen_and_export_show_the_descriptions(user_client, db, settings)
     assert p.outline["slides"][-1]["bullets"] == CLOSE["bullets"] and p.outline["slides"][-1]["how"] == ["도면을 함께 봅니다", "", "이음부를 잽니다"]
     text = export_markdown(p.outline, deck_title="제안", target="", contact=[], today=date(2026, 12, 31))
     assert "굵은 결론: " + AFTER["how"][0] in text and "설명: 도면을 함께 봅니다" in text
+
+
+# ---------------------------------------------------------------- 장 종류를 바꾼 저장, 단위까지 같은 값
+
+def _save(client, db, p, index, slide, **change):
+    from app.proposals import slide_to_form
+
+    p.outline = {**p.outline, "slides": [slide if i == index else s for i, s in enumerate(p.outline["slides"])]}
+    db.commit()
+    form = {k: v for k, v in slide_to_form(slide).items() if isinstance(v, str)}
+    r = client.post(f"/proposals/{p.id}/outline/slides/{index}", data={"kind": slide["kind"], **form, **change}, follow_redirects=False)
+    db.expire_all()
+    return r, p.outline["slides"][index]
+
+
+def test_summary_slide_can_become_the_closing(user_client, db, settings):
+    p = outlined_proposal(db, settings)
+    index = len(p.outline["slides"]) - 1
+    full = {**AISlide(kind="bullets").model_dump(), **SUMMARY, "sources": [], "needs_check": [], "checked": [], "rows": [["가"], ["나"], ["다"]]}
+    r, saved = _save(user_client, db, p, index, full, kind="closing")
+    assert r.status_code == 303 and saved["kind"] == "closing" and saved["rows"] == [] and saved["bullets"] == SUMMARY["bullets"]
+
+
+def test_how_is_cleared_when_the_kind_changes(user_client, db, settings):
+    p = outlined_proposal(db, settings)
+    risk = {**AISlide(kind="two_column").model_dump(), "variant": "risk_cards", "title": "위험", "left": ["가: 하나", "나: 둘"], "right": ["가: 셋", "나: 넷"], "how": ["표로 정함", "만나서 정함"], "sources": [], "needs_check": [], "checked": []}
+    assert _save(user_client, db, p, 2, risk)[1]["how"] == ["표로 정함", "만나서 정함"]  # 종류가 그대로면 남는다
+    assert _save(user_client, db, p, 2, risk, kind="diagram", diagram_type="before_after")[1]["how"] == []
+    assert _save(user_client, db, p, 2, risk, kind="diagram", diagram_type="before_after", how="부담 감소\n만나서 정함")[1]["how"] == ["부담 감소", ""]  # 이번에 새로 쓴 줄만
+
+
+def test_facts_drop_only_when_the_unit_is_the_same():
+    from app.deck_evidence import _facts
+
+    data = {"chart_type": "bar", "categories": ["가", "나"], "series": [{"name": "비율", "values": [44, 60]}], "unit": "%",
+            "kpis": [{"value": "44", "unit": "", "label": "곳"}, {"value": "60", "unit": "%", "label": "나"}]}
+    assert [k["value"] for k in _facts(data)] == ["44"]
