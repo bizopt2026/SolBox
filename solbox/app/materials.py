@@ -18,11 +18,11 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import delete, event, or_, select
+from sqlalchemy import delete, event, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import candidates, checks, ontology, research_materials
-from app.models import MaterialUse, ResearchReport, Solution, User
+from app.models import AIJob, MaterialUse, ResearchReport, Solution, User
 from app.research_materials import Use
 
 AI_LIMIT = 4  # AI 에게 저절로 골라 주는 자료 수
@@ -702,8 +702,8 @@ def _claim_numbers(texts) -> set[str]:
 
 
 def _shut_numbers(db: Session, p, paths=()) -> dict[int, tuple[Info, set[str]]]:
-    """이 제안에 붙었거나 인용된 자료 가운데 고객용으로 쓸 수 없는 것과 그 자료에만 나오는 숫자 `{번호: (Info, 숫자)}`."""
-    ids = [*(u.solution_id for u in _uses(db, "proposal", p.id) if _live(u)), *cited_ids(paths)]
+    """이 제안에 붙었거나 인용된 자료 가운데 고객용으로 쓸 수 없는 것과 그 자료에만 나오는 숫자 `{번호: (Info, 숫자)}`. 붙였다가 뺀 자료도 본다 (뺐다고 그 숫자가 확인된 것은 아니다)."""
+    ids = [*(u.solution_id for u in _uses(db, "proposal", p.id)), *cited_ids(paths)]
     found = describe(db, by_ids(db, ids))
     known = _claim_numbers(m.text for m in found.values() if m.proven)
     return {i: (m, _claim_numbers([m.name, m.text]) - known) for i, m in found.items() if not m.proven}
@@ -829,6 +829,49 @@ def customer_outline(outline: dict) -> dict:
     if out and out[0].get("kind") == "cover":
         out[0] = {**out[0], "cover_facts": clean_cover_facts(out[0].get("cover_facts"), out[1:])}
     return {**outline, "slides": out}
+
+
+def _customer_title(db: Session, p, title: str, shut: set[str]) -> str:
+    from app.proposals import _visible_texts, plain_title
+
+    cover = next((s for s in (p.outline or {}).get("slides") or [] if isinstance(s, dict)), {})
+    own, held = str(cover.get("title") or "").strip(), 0 in withheld(p.outline)
+    if held and title.strip() == own:
+        return plain_title(p)
+    risky = _claim_numbers([title]) & (shut | (_claim_numbers(_visible_texts(cover)) if held else set()))
+    if not risky or not held and risky <= _claim_numbers([own]):  # 표지에 같은 숫자가 있고 사람이 확인함을 눌렀다
+        return title
+    return own if own and not held and not _claim_numbers([own]) & shut else plain_title(p)
+
+
+def customer_title(db: Session, p) -> str:
+    """고객에게 가는 파일의 이름과 제목. AI가 지은 제목에 확인하지 않은 자료에만 나오는 숫자가 있으면 표지 제목(그 숫자가 없을 때)이나 대상 이름으로 지은 제목을 쓴다.
+    제목은 장이 아니라 "확인함"을 따로 누를 수 없으므로 표지를 따른다: 표지의 확인할 점을 모두 확인했고 같은 숫자가 표지 제목에 있으면 원래 제목을 쓴다."""
+    from app.proposals import display_title
+
+    return _customer_title(db, p, display_title(p), set().union(*(n for _m, n in _shut_numbers(db, p).values())))
+
+
+def customer_deck(db: Session, p) -> dict:
+    """고객용 파일과 내보내기에 쓰는 구성안: `customer_outline` 에 더해, 장이 아닌 자리에 보이는 글(제안서 제목, 섹션 요약)도 같은 기준으로 본다."""
+    from app.proposals import _visible_texts
+
+    out, shut = customer_outline(p.outline), set().union(*(n for _m, n in _shut_numbers(db, p).values()))
+    held = _claim_numbers(t for n in withheld(p.outline) for t in _visible_texts(p.outline["slides"][n]))
+    bad = (shut | held) - _claim_numbers(t for s in out["slides"] if isinstance(s, dict) for t in _visible_texts(s))  # 고객용에 남는 장에 있는 숫자는 확인한 것이다
+    title = _customer_title(db, p, str(out.get("title") or ""), shut)
+    sections = [{**x, "summary": "" if _claim_numbers([str(x.get("summary") or "")]) & bad else x.get("summary") or ""} if isinstance(x, dict) else x for x in out.get("sections") or []]
+    return {**out, "title": title, **({"sections": sections} if sections else {})}
+
+
+def leans_unverified(db: Session, p) -> bool:
+    """본문을 확인하지 않은 자료를 붙였거나 인용한 제안인가 (고객용 단추 곁의 안내). 한 자리 수, 연도, 숫자 없는 주장은 장에서 가려낼 수 없으므로 뺀 장이 없어도 알린다.
+    방향을 만든 뒤에 뺀 자료도 센다: 그 자료를 읽고 쓴 글은 그대로 남아 있다."""
+    rows = _uses(db, "proposal", p.id)
+    if any(not _live(u) for u in rows):
+        made = db.scalar(select(func.max(AIJob.finished_at)).where(AIJob.kind == "proposal_directions", AIJob.status == ontology.JOB_DONE, AIJob.input["proposal_id"].as_integer() == p.id))
+        rows = [u for u in rows if _live(u) or p.directions and u.excluded_at and (made is None or u.excluded_at >= made)]
+    return any(not i.proven for i in describe(db, by_ids(db, [u.solution_id for u in rows])).values())
 
 
 def record_proposal(db: Session, p) -> None:

@@ -8,3 +8,8 @@ def parse_id(raw) -> int | None:
     """번호로 읽을 수 있으면 정수, 아니면 None."""
     text = str(raw if raw is not None else "").strip()
     return int(text) if text.isascii() and text.isdecimal() and len(text) <= MAX_ID_DIGITS else None
+
+
+def real_ids(numbers) -> list[int]:
+    """여러 개 고르기로 온 정수들 가운데 기록 번호가 될 수 있는 것만 (받은 순서). 범위를 넘는 수를 그대로 조회하면 OverflowError 로 500 이 된다."""
+    return [n for n in numbers if 0 < n < 10**MAX_ID_DIGITS]

@@ -100,7 +100,7 @@
 
 ## 7. PPT 만들기 (라우터와 `build_deck`)
 - 한 구성안에서 두 파일을 쓴다(`routers/proposals._write_deck_pair`): 고객용(`build_deck(audience="customer")`: 발표자 노트 없음, 출처 줄 없음, 내부 경로가 든 줄 제거 `_scrub_customer`)과 내부 검토용(`internal_deck_path`, `-internal` 파일: 노트에 `[출처]`(이름을 아는 출처는 이름)·확인 항목·`[확인함]`, 이름을 아는 출처는 슬라이드 아래 출처 줄에도). 고객용에서 뺀 줄 수는 `proposals.deck_removed`, 고객용 파일의 품질 검사 결과는 `proposals.deck_quality`(JSON 열, `migrate.py` 가 더함)에 적는다.
-- 파일 이름 `deck-<날짜>-<시각>-<6자>.pptx`(`decks_dir/<번호>/`). 내려받기 `GET /proposals/{id}/deck?version=customer|internal`(기본 고객용, 이름 `<제목>_고객용.pptx`·`_내부검토용.pptx`).
+- 파일 이름 `deck-<날짜>-<시각>-<6자>.pptx`(`decks_dir/<번호>/`). 내려받기 `GET /proposals/{id}/deck?version=customer|internal`(기본 고객용, 이름 `<제목>_고객용.pptx`·`_내부검토용.pptx`). 고객용의 제목과 파일 이름은 `materials.customer_title`(확인하지 않은 리서치 자료의 숫자가 든 제목은 바꿔 넣는다).
 - 서버가 채우는 것: 마무리 장 연락처는 AI 가 아니라 만든 사용자(`users.contact`, `/account`)로 `proposals.contact_lines` 가 채운다(구성안에는 저장하지 않는다). 표지 고객 줄은 `<대상 이름> 귀중 · <프로젝트 이름>`(프로젝트가 있을 때), 제안 부서는 `deck_company` + 만든 사람의 팀.
 - **바꿔치기**: `build_deck` 은 `.part` 에 쓴 뒤 바꾸고, 라우터는 `.tmp` 이름으로 두 파일을 만든 뒤 최종 이름으로 바꾼다. 둘 다 `deck.replace_retry`(PermissionError 만 0.25초 간격 12번까지 다시: Windows 백신·인덱서가 방금 쓴 파일을 잠깐 잡는 경우)를 쓴다.
 - **실패**: `log.exception("제안서 %s 파일을 만들지 못했어요")` 로 원인을 app.log 에 남기고, 만들다 만 파일 지우기는 힘껏만 한다. 화면 문구는 `deck_failure_text(exc)`: PermissionError → `DECK_FAILED_LOCKED`(PowerPoint·백신이 파일을 잡고 있음, 잠시 뒤 다시), 그 밖의 OSError → `DECK_FAILED_DISK`(디스크 공간·폴더 권한), 나머지 → `DECK_FAILED` + "(원인: 종류 이름. 관리자는 … logs\\app.log …)". 예외 글(경로 등)은 화면에 내지 않는다.

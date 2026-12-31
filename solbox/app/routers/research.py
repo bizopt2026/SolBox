@@ -16,6 +16,7 @@ from app.ai.queue import queue_position
 from app import notices
 from app.db import get_db
 from app.guards import Once, form_once
+from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.labels import RESEARCH_AREAS, WEEKDAYS
 from app.main import render
@@ -330,8 +331,8 @@ def register_candidate(
     if not choice and materials.registered(db, [report.id]).get(f"{report.id}:{key}") is None and materials.similar(db, report, key) is not None:
         return _reader(request, db, run_id, param, similar=_similar_view(db, report, key)) if fragment else RedirectResponse(f"{back}&ask=1", status_code=303)
     shelf = False
-    if choice.isascii() and choice.isdigit():
-        material = db.get(Solution, int(choice))
+    if choice not in ("", "new"):
+        material = db.get(Solution, wanted) if (wanted := parse_id(choice)) is not None else None
         if material is None or not candidates.is_candidate(material):
             raise HTTPException(status_code=404, detail="묶을 자료를 찾을 수 없어요.")
         shelf = material.candidate_shelved_at is not None
@@ -373,10 +374,10 @@ def undo_candidate(
     """방금 담은 것을 되돌린다: 묶었으면 풀고, 다시 꺼낸 것이면 도로 보관하고, 새로 만들었으면 지운다(그 사이 메모·첨부·연결이 생겼으면 지우지 않는다)."""
     material = get_or_404(db, Solution, material_id)
     report_id, _, rest = item.partition("-")
-    key = rest.replace("-", ":", 1)
-    if not report_id.isdigit() or not candidates.is_candidate(material):
+    rid, key = parse_id(report_id), rest.replace("-", ":", 1)
+    if rid is None or not candidates.is_candidate(material):
         raise HTTPException(status_code=404, detail="되돌릴 자료를 찾을 수 없어요.")
-    rid, code = int(report_id), "candidate_unpicked"
+    code = "candidate_unpicked"
     if materials.unjoin(db, material, rid, key, shelve_again=bool(shelf)):
         db.commit()
         mirror.sync(material)

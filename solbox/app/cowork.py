@@ -12,6 +12,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
+from app.idparse import parse_id
 from app import bids, candidates, cowork_items, ontology, workspaces
 from app.models import BM, AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Customer, CustomerNeed, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
@@ -294,7 +295,7 @@ def panel(db: Session, code: str, target, chosen: str | None = None, item: str =
     if chosen == "new":
         current = None
     elif chosen and chosen.isdigit():
-        current = next((t for t in threads if t.id == int(chosen)), None)
+        current = next((t for t in threads if t.id == parse_id(chosen)), None)
     elif threads:
         current = threads[0]
     pending = pending_count(db, [t.id for t in threads])

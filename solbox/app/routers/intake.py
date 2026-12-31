@@ -22,6 +22,7 @@ from app.ai.queue import queue_position
 from app import notices
 from app.db import get_db
 from app.guards import Once, form_once
+from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Activity, Customer, Intake, IntakeFile, Partner, Project, Solution, User
@@ -224,7 +225,8 @@ def cards_map(
         data = intake_lib.stored_path(settings, f).read_bytes()
         rows = cardfile.read_rows(f.original_name, data)
         header = form.get("header_row", "")
-        hdr = int(header) - 1 if str(header).isascii() and str(header).isdecimal() else 0
+        n = parse_id(header)
+        hdr = n - 1 if n is not None else -1 if str(header).strip().isdigit() else 0
         if not 0 <= hdr < min(len(rows), cardfile.HEADER_SCAN_ROWS):
             return again("머리글 줄 번호가 올바르지 않아요.")
         mapping = cardfile.build_mapping(rows[hdr], {k[len("map_"):]: v for k, v in form.items() if k.startswith("map_") and isinstance(v, str)})

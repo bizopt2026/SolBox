@@ -1,15 +1,17 @@
 """제안에서 리서치 자료 쓰기: 고르는 칸, AI 재료, 출처 칩과 쓰인 곳, 그리고 본문을 확인하지 않은 자료가 고객에게 사실로 가지 않는 것."""
 import json
+import zipfile
 from dataclasses import replace
+from urllib.parse import unquote
 
 import pytest
 from pptx import Presentation
 
-from app import checks, materials
+from app import checks, materials, ontology
 from app.ai.proposal_tasks import directions_prompt
 from app.knowledge import KnowledgeMirror
 from app.models import Proposal, ProposalMessage
-from app.proposals import internal_deck_path
+from app.proposals import internal_deck_path, plain_title
 from tests.conftest import make_proposal_world, outlined_proposal, refining_proposal, sample_outline
 from tests.test_materials import OPEN, SHUT, material, survey
 from tests.test_proposal_directions import _run, _set
@@ -284,3 +286,106 @@ def test_only_picked_materials_are_read(app, user_client, db, settings, fake_cla
     _run(app, settings)
     db.expire_all()
     assert [ev["text"] for ev in p.directions[0]["rationale"]] == ["의무가 넓어져요"] and materials.uses(db, [shut])[shut.id] == []
+
+
+# ---- 보안팀 확인 2026-12-31 (두 번째): 표시 없이 들어간 주장의 안내, 제목 ----
+
+NOTICE = "확인 안 된 자료를 참고한 제안입니다. 내용을 확인해 주세요"
+
+
+@pytest.mark.parametrize("how", ["attached", "cited", "removed"])
+def test_customer_buttons_warn_when_the_proposal_leans_on_unverified_material(app, user_client, db, settings, world, how):
+    """한 자리 수("3배")·연도·숫자 없는 주장은 서버가 가려낼 수 없다: 뺀 장이 없어도 고객용 단추 곁에서 알린다."""
+    p = outlined_proposal(db, settings)
+    p.outline = {**p.outline, "sections": [{"name": ontology.DEFAULT_SECTIONS[0], "summary": ""}]}
+    pages = [f"/proposals/{p.id}", f"/proposals/{p.id}/outline"]
+    materials.attach(db, "proposal", p.id, [world[0].id], None)  # 본문을 확인한 자료만이면 알리지 않는다
+    db.commit()
+    assert all(NOTICE not in user_client.get(u).text for u in pages)
+    shut = world[1].id
+    if how == "cited":
+        materials.record_citations(db, "proposal", p.id, {shut: ["방향 1"]}, merge=True)
+    else:
+        materials.attach(db, "proposal", p.id, [shut], None)
+    if how == "removed":  # 글을 만든 뒤에 뺀 자료: 그 글은 그대로 남아 있다
+        materials.remove(db, "proposal", p.id, shut)
+    db.commit()
+    assert materials.withheld(p.outline) == []
+    assert all(user_client.get(u).text.count(NOTICE) == 2 for u in pages)  # 제목 줄과 제안서 상자, 구성안 화면은 제안서 상자와 Claude 로 내보내기
+    user_client.post(f"/proposals/{p.id}/deck")
+    db.expire_all()
+    assert p.deck_name and all(NOTICE in user_client.get(u).text for u in pages)
+
+
+def test_material_removed_before_any_text_was_made_does_not_warn(app, user_client, db, settings, world):
+    p, *_ = make_proposal_world(db, settings)
+    materials.attach(db, "proposal", p.id, [world[1].id], None)
+    materials.remove(db, "proposal", p.id, world[1].id)
+    db.commit()
+    assert not materials.leans_unverified(db, p)
+
+
+BAD_TITLE = "31.7% 요금 인상에 대비하는 제안"
+
+
+def customer_files(client, db, settings, p):
+    """고객에게 가는 것 모두: 고객용 PPT 의 모든 부분(문서 속성까지)과 그 파일 이름, Claude 용 글과 그 파일 이름."""
+    client.post(f"/proposals/{p.id}/deck")
+    db.expire_all()
+    path = settings.decks_dir / str(p.id) / p.deck_name
+    pdf = path.with_suffix(".pdf")
+    pdf.write_bytes(b"%PDF-1.4 fake")
+    with zipfile.ZipFile(path) as z:
+        parts = "\n".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith((".xml", ".rels")))
+    base, out = f"/proposals/{p.id}", [parts]
+    for url in (f"{base}/deck", f"{base}/deck/pdf?download=1", f"{base}/deck/pdf", f"{base}/outline/export"):
+        r = client.get(url)
+        assert r.status_code == 200
+        out.append(unquote(r.headers["content-disposition"]))
+    return [*out, client.get(f"{base}/outline/export").text], deck_text(internal_deck_path(path))
+
+
+@pytest.mark.parametrize("where", ["direction", "outline", "both", "removed"])
+def test_unverified_number_in_the_title_never_reaches_the_customer(app, user_client, db, settings, fake_claude, world, where):
+    """AI가 지은 제목: 표지를 빼도 장 위 이름표, 파일 이름, 내보내기 글에 남던 것 (제목은 방향에서도, 구성안에서도 온다)."""
+    p = refining_proposal(db, settings)
+    p.title = BAD_TITLE if where in ("direction", "both") else ""
+    materials.attach(db, "proposal", p.id, [world[1].id], None)
+    db.commit()
+    outline = sample_outline(8)
+    outline["sections"] = [{"name": ontology.DEFAULT_SECTIONS[0], "summary": "31.7% 인상 전망"}]
+    outline["slides"][1]["section"] = ontology.DEFAULT_SECTIONS[0]
+    if where != "direction":
+        outline["title"] = outline["slides"][0]["title"] = BAD_TITLE
+    fake_claude.set(mode="ok", result=json.dumps(outline, ensure_ascii=False))
+    user_client.post(f"/proposals/{p.id}/outline")
+    _run(app, settings)
+    db.expire_all()
+    if where == "removed":
+        materials.remove(db, "proposal", p.id, world[1].id)
+        db.commit()
+    assert BAD_TITLE in (p.title, p.outline["title"])
+    customer, internal = customer_files(user_client, db, settings, p)
+    assert [i for i, text in enumerate(customer) if "31.7" in text] == []
+    assert where == "direction" or "31.7" in internal
+    page = user_client.get(f"/proposals/{p.id}/outline").text
+    assert "고객용 파일의 제목은" in page and BAD_TITLE in page  # 솔박스 화면의 이름은 그대로, 바꿔 넣는다고 알린다
+
+
+def test_checked_cover_or_a_new_cover_title_gives_the_title(app, user_client, db, settings, world):
+    """표지에 확인함을 누르면 그 제목이 들어가고, 사람이 표지 제목에서 숫자를 지웠으면 그 제목을 쓴다."""
+    p = outlined_proposal(db, settings)
+    materials.attach(db, "proposal", p.id, [world[1].id], None)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[0]["title"] = p.title = BAD_TITLE
+    p.outline = {**p.outline, "sections": [{"name": ontology.DEFAULT_SECTIONS[0], "summary": ""}], "title": BAD_TITLE, "slides": materials.flag_ai_slides(db, p, slides)}
+    db.commit()
+    assert materials.withheld(p.outline) == [0]
+    assert materials.customer_title(db, p) == plain_title(p)
+    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1"})
+    db.expire_all()
+    assert materials.customer_title(db, p) == BAD_TITLE and all("31.7" in text for text in customer_files(user_client, db, settings, p)[0])
+    user_client.post(f"/proposals/{p.id}/outline/slides/0", data={"kind": "cover", "title": "요금 인상에 대비하는 제안", "needs_check": ""})
+    db.expire_all()
+    assert materials.customer_title(db, p) == "요금 인상에 대비하는 제안"
+    assert not any("31.7" in text for text in customer_files(user_client, db, settings, p)[0])

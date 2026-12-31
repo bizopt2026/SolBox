@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.idparse import parse_id
+from app.idparse import parse_id, real_ids
 from app import contracts
 from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
@@ -135,10 +135,10 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
 def _board_undo(db: Session, request: Request):
     """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계) 또는 None. 틀린 값은 무시."""
-    oid, (prev, stamp) = request.query_params.get("undo_id", ""), ui.split_prev(request.query_params.get("prev", ""))
-    if not oid.isdigit() or prev not in ontology.OPPORTUNITY_STAGES or opps.needs_reason(prev):
+    oid, (prev, stamp) = parse_id(request.query_params.get("undo_id", "")), ui.split_prev(request.query_params.get("prev", ""))
+    if oid is None or prev not in ontology.OPPORTUNITY_STAGES or opps.needs_reason(prev):
         return None
-    opp = db.get(Opportunity, int(oid))
+    opp = db.get(Opportunity, oid)
     return (opp, prev, stamp) if opp and opp.stage != prev else None
 
 
@@ -375,7 +375,7 @@ def bulk_stage(
     if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
         return notices.redirect("/opportunities", "opp_bulk_none")
     # 볼 수 없는 영업기회(다른 팀)는 번호가 와도 건드리지 않는다: 주소로 열면 404 인 기록 (2026-12-15 검토)
-    rows = [o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(ids[:200])))) if o.stage != stage]
+    rows = [o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(real_ids(ids)[:200])))) if o.stage != stage]
     if not rows:
         return notices.redirect("/opportunities", "opp_bulk_none")
     for o in rows:

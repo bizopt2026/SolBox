@@ -191,7 +191,7 @@ def _split_post(kind: str):
     ):
         company = get_or_404(db, COMPANY_MODELS[kind], company_id)
         form = await request.form()
-        picked = {p for p in form.getlist("pick") if str(p).isdecimal()}
+        picked = {p for p in form.getlist("pick") if parse_id(p) is not None}
         made = 0
         for i in sorted(picked, key=int):
             values = ct.clean({f: str(form.get(f"{f}_{i}", "")) for f in ct.FIELDS})
