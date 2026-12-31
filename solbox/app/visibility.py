@@ -40,7 +40,7 @@ from sqlalchemy import and_, event, false, or_, select, true, update
 from sqlalchemy.orm import Session, with_loader_criteria
 
 from app.idparse import path_number
-from app.models import AIThread, Activity, AppSetting, Contract, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
+from app.models import AIThread, Activity, AppSetting, Contract, DeletionLog, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
 
 VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
 OFF_KEY = "team_viewer_off"  # 세션 info: 잠시 거르지 않는다 (`unfiltered`)
@@ -388,6 +388,48 @@ def sees(db: Session, user: User | None, obj) -> bool:
         return False
     viewer = viewer_of(user) if user is not None else None
     return obj.id in visible_ids(db, type(obj), [obj.id], viewer)
+
+
+def history_hidden(db: Session, model, ids) -> set[int]:
+    """이력 줄의 상대 번호 `ids` 중 그 줄을 보이지 않을 것 (칸·연결 이력, 2027-01-01).
+    - 있는 기록: 이 세션이 읽을 수 없으면 뺀다 (다른 팀 기록, 다른 팀 대화에서 나온 일).
+    - 지운 기록: 누구 팀 것이었는지 알 수 없으므로 팀 공유 기록이면 모두 보는 사람에게만 보인다. 팀 대화에서 나온 일을 지운 것은 누구에게도 보이지 않는다."""
+    ids = set(ids)
+    if model not in FILTERED or not ids:
+        return set()
+    ordered = sorted(ids)
+    seen: set[int] = set()
+    for i in range(0, len(ordered), 500):
+        seen.update(db.scalars(select(model.id).where(model.id.in_(ordered[i:i + 500]))))
+    if model not in READ_SCOPED:  # 세션이 스스로 거르지 않는 모델 (업무 보고의 계획 항목)
+        seen = visible_ids(db, model, seen, current(db))
+    left = sorted(ids - seen)
+    if not left or current(db) is not None:
+        return set(left)
+    table, out = model.__table__, set()
+    for i in range(0, len(left), 500):
+        part = left[i:i + 500]
+        out.update(db.connection().scalars(select(table.c.id).where(table.c.id.in_(part))))  # 있는데 읽을 수 없는 것
+        if model is Activity:  # 팀 대화에서 나온 일은 삭제 기록에 칸 값이 없다 (`deletions.record`)
+            logs = db.execute(select(DeletionLog.target_id, DeletionLog.snapshot).where(DeletionLog.target_type == "activity", DeletionLog.target_id.in_(part)))
+            out.update(target for target, snap in logs if not snap)
+    return out
+
+
+HISTORY_BATCH = 50  # 이력 줄을 한 번에 읽는 수
+
+
+def recent_shown(db: Session, stmt, model, limit: int, shown) -> list:
+    """이력 줄을 최신부터 묶음으로 읽어 `shown`(보일 것만 남기는 함수)을 거친 것이 `limit` 줄이 될 때까지 모은다. `stmt` 는 `model.id` 내림차순이다."""
+    out: list = []
+    last = None
+    while len(out) < limit:
+        batch = list(db.scalars((stmt if last is None else stmt.where(model.id < last)).limit(max(limit, HISTORY_BATCH))))
+        if not batch:
+            break
+        out += shown(batch)
+        last = batch[-1].id
+    return out[:limit]
 
 
 def visible_rows(db: Session, user: User | None, rows) -> list:

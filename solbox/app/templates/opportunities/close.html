@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, rev_fields, text_field %}
+{% from "opportunities/_joint.html" import joint_fields with context %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
 {% block title %}{{ action_name }}{% endblock %}
@@ -26,10 +27,11 @@
       </div>
       {% if err_at == 'reason' %}<p class="field-err" id="e-reason">{{ error }}</p>{% endif %}
     </fieldset>
-    {% if winning %}{# 결재일과 금액을 여기서 같이 적으면 한 번에 끝난다. 결재일이 비면 채워 둔 금액은 저장하지 않는다 (`opps.parse_win_optional`) #}
+    {% if winning %}{# 결재일과 금액을 여기서 같이 적으면 한 번에 끝난다. 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="적으면 올해 실적에 들어가요. 아직이면 비워 둬요.") }}
+      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="결재한 해의 실적에 들어가요. 아직이면 비워 둬요.") }}
       {{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}
+      {{ joint_fields(win.joint_win, win.joint_with, error) }}
     </div>
     {% else %}{{ note_field() }}{% endif %}
   </section>

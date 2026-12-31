@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker, more_summary %}
 {% from "_new_customer.html" import customer_select %}
 {% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("opportunity") %}
-{{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else ont.TYPES["opportunity"].description)) }}
+{{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else "이름과 고객만 적으면 만들 수 있어요.")) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
@@ -73,13 +73,18 @@
     </div>
   </section>
   {% else %}
-  {# 만들기는 네 칸만 먼저 보인다: 이름 · 고객 · 다음 할 일 · 날짜. 나머지는 "더 적기" 에 접고, 오류가 있거나 값이 든 접힘은 펴서 연다 (직관성 개선 2027-01-01) #}
-  {% set more_error = error and error_field(error) not in ("name", "customer_id", "next_step", "next_step_due") %}
-  {% set more_open = more_error or more or form.bm_id or form.memo or form.business_types or form.amount or form.expected_close or form.need_ids or form.solution_ids or form.contact_ids or (form.owner_user_id | string) != (user.id | string) %}
+  {# 만들기는 네 칸만 먼저 보인다: 이름 · 고객 · 다음 할 일 · 날짜. 나머지는 "더 적기" 에 접는다. 공고·본부 건·니즈·제안에서 와서 채워진 값은 펴지 않고 접힌 줄에 한 줄로 말한다 (화면을 4점으로 2027-01-01). 접힌 칸에 오류가 있거나 니즈를 불러온 뒤에만 펴서 연다 #}
+  {% set more_open = more or (error and error_field(error) not in ("name", "customer_id", "new_customer", "next_step", "next_step_due")) %}
+  {% set who = namespace(name="") %}{% if form.owner_user_id | string != user.id | string %}{% for _g, members in owners %}{% for u in members if u.id | string == form.owner_user_id | string %}{% set who.name = u.name or u.username %}{% endfor %}{% endfor %}{% endif %}
+  {% set filled = [
+    "금액 " ~ form.amount if form.amount else "", "예상 수주일 " ~ form.expected_close if form.expected_close else "", "담당 " ~ who.name if who.name else "",
+    ont.label("bm") if form.bm_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types else "",
+    "솔루션 " ~ (form.solution_ids | length) ~ "개" if form.solution_ids else "", "고객 니즈 " ~ (form.need_ids | length) ~ "건" if form.need_ids else "",
+    "담당자 " ~ (form.contact_ids | length) ~ "명" if form.contact_ids else "", "메모" if form.memo else ""] | select | list %}
   <section class="card">
     <input type="hidden" name="progress" value="1">
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
+      {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나시 공영주차장 태양광") }}
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
       {% if source and source.customer_id %}{# 제안에서 왔으면 고객은 제안의 고객 그대로다 #}{{ select_field(ont.prop("opportunity", "customer"), "customer_id", copts, form.customer_id, required=true, wide=true, error=error) }}
       {% else %}{{ customer_select(ont.prop("opportunity", "customer"), copts, form.new_customer, wide=true, error=error, no_customers=not customers) }}{% endif %}
@@ -88,7 +93,7 @@
     </div>
   </section>
   <details class="formsec form-more" id="more"{% if more_open %} open{% endif %}>
-    <summary>더 적기 <span class="muted">금액 · 담당 · 사업방식 · 솔루션 · 니즈 · 메모 (나중에 적어도 돼요)</span></summary>
+    {{ more_summary("금액 · 담당 · 사업방식 · 솔루션 · 니즈 · 메모", () if more_open else filled) }}
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
       {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error) }}

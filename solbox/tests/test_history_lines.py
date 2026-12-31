@@ -1,0 +1,211 @@
+"""이력 표시 정리 (2027-01-01): 상세 화면의 연결 이력과 니즈의 상태·영업기회 이력이 줄을 고르고 세는 규칙."""
+from datetime import date
+
+import pytest
+
+from app import history, link_history, ontology, visibility
+from app.models import Activity, Contract, CustomerNeed, CustomerNeedChange, DeptOpportunity, LinkChange, Partner, Report, ReportPlanItem, Solution
+from tests.conftest import make_user
+from tests.test_team_visibility import _login, _world
+
+
+def _by(db, user, work):
+    """`user` 가 이은 것으로 남긴다."""
+    db.info["user_id"] = user.id
+    work()
+    db.commit()
+    db.info.pop("user_id")
+
+
+@pytest.fixture
+def five(app, db):
+    """다섯 공용 화면에 두 팀이 각각 활동 기록과 영업기회를 이었다."""
+    w = _world(app, db)
+    w["park"].name, w["lee"].name = "박비팀", "이에이"
+    s, p, n = Solution(name="공용솔루션"), Partner(name="공용파트너"), CustomerNeed(position=0, customer_id=w["cust"].id, content="공용니즈")
+    d = DeptOpportunity(code="D-1", name="공용본부건")
+    db.add_all([s, p, n, d])
+    db.commit()
+    db.query(CustomerNeed).order_by(CustomerNeed.id).first().content = "처음니즈"
+    for key, who in (("B", w["park"]), ("A", w["lee"])):
+        act, opp = w[key]["activity"], w[key]["opportunity"]
+
+        def link(act=act, opp=opp):
+            act.solutions, act.partners, opp.solutions = [s], [p], [s]
+            act.dept_opportunities = [d]
+            n.opportunity_id = opp.id
+
+        def unlink():
+            n.opportunity_id = None
+
+        _by(db, who, link)
+        if key == "B":
+            _by(db, who, unlink)
+    w.update(solution=s, partner=p, need=n, dept=d)
+    w["urls"] = {"solution": f"/solutions/{s.id}", "need": f"/needs/{n.id}", "partner": f"/partners/{p.id}", "dept": f"/dept-opportunities/{d.id}", "customer": f"/customers/{w['cust'].id}"}
+    return w
+
+
+def _history(page: str) -> str:
+    """화면의 이력 카드들만."""
+    return "".join(part.split("</section>")[0] for part in page.split('<section class="card hist-card')[1:])
+
+
+@pytest.mark.parametrize("screen", ["solution", "need", "partner", "dept", "customer"])
+@pytest.mark.parametrize("who", ["kim", "choi"])  # 다른 팀 사람, 팀 없는 사람
+def test_history_lines_by_screen_and_viewer(app, five, screen, who):
+    page = _login(app, who).get(five["urls"][screen]).text
+    cards = _history(page)
+    b = five["B"]
+    assert "박비팀" not in cards and "B팀" not in cards
+    for t, o in (("활동 기록", b["activity"]), ("영업기회", b["opportunity"])):
+        assert f"(지운 {t} {o.id})" not in page
+    if who == "kim":
+        assert "A팀" in cards and ("이에이" in cards or screen == "customer")
+
+
+@pytest.mark.parametrize("screen", ["solution", "need", "partner", "dept", "customer"])
+def test_history_lines_for_someone_who_sees_all(app, db, five, screen):
+    five["kim"].view_all_teams = True
+    db.commit()
+    cards = _history(_login(app, "kim").get(five["urls"][screen]).text)
+    assert ("박비팀" in cards or screen == "customer") and "B팀" in cards
+
+
+@pytest.mark.parametrize("screen", ["solution", "need", "partner"])
+def test_history_lines_of_deleted_records(app, db, five, screen):
+    make_user(db, "boss", role="admin")
+    ids = (five["B"]["activity"].id, five["B"]["opportunity"].id)
+    for o in (five["B"]["activity"], five["B"]["opportunity"]):
+        db.delete(o)
+    db.commit()
+    kim, boss = (_login(app, u).get(five["urls"][screen]).text for u in ("kim", "boss"))
+    assert "(지운 " not in kim and "박비팀" not in _history(kim)
+    assert any(f"(지운 {t} {i})" in boss for t, i in zip(("활동 기록", "영업기회"), ids))
+
+
+def test_a_deleted_shared_record_still_has_its_line(app, db, five):
+    old = Solution(name="지울솔루션")
+    db.add(old)
+    db.commit()
+    opp = five["A"]["opportunity"]
+    opp.solutions = [five["solution"], old]
+    db.commit()
+    gone = old.id
+    opp.solutions = [five["solution"]]
+    db.commit()
+    db.delete(old)
+    db.commit()
+    assert f"(지운 솔루션 {gone})" in _login(app, "kim").get(f"/opportunities/{opp.id}").text
+
+
+def test_history_lines_of_team_chat_work(app, db, five):
+    make_user(db, "boss", role="admin")
+    b = five["B"]["activity"]
+    b.from_team_chat = True
+    db.commit()
+    boss = _login(app, "boss")
+    url = five["urls"]["partner"]
+    assert "박비팀" not in _history(boss.get(url).text)
+    assert "박비팀" in _history(_login(app, "park").get(url).text)
+    with visibility.all_chat_work(db):
+        db.delete(db.get(Activity, b.id))
+        db.commit()
+    page = boss.get(url).text
+    assert f"(지운 활동 기록 {b.id})" not in page and "박비팀" not in _history(page)
+
+
+def test_history_line_count(app, db, five):
+    s, need = five["solution"], five["need"]
+    mine, other = five["A"]["opportunity"], five["B"]["opportunity"]
+    for _ in range(40):
+        for action in ("removed", "added"):
+            db.add(LinkChange(relation="R28", a_type="opportunity", a_id=other.id, b_type="solution", b_id=s.id, action=action, changed_by_id=five["park"].id))
+        db.add(CustomerNeedChange(need_id=need.id, field="opportunity_id", old_value="", new_value=str(other.id), changed_by_id=five["park"].id))
+    db.commit()
+    page = _login(app, "kim").get(five["urls"]["solution"]).text
+    assert "A팀기회" in _history(page) and "A팀미팅" in _history(page)
+    assert "A팀기회" in _history(_login(app, "kim").get(five["urls"]["need"]).text)
+    visibility.scope_reads(db, five["kim"])
+    assert len(link_history.rows_for(db, s, limit=2)) == 2
+    assert all(str(other.id) not in (r["old"], r["new"]) and "B팀" not in r["old"] + r["new"] for r in history.change_rows(db, need))
+
+
+def _linkable() -> dict[str, type]:
+    """이력에 상대로 나올 수 있는 유형 -> 모델."""
+    kept = {*link_history.TABLE_RELATIONS.values(), *(rel for cols in link_history.FK_COLUMNS.values() for _col, rel, _other in cols)}
+    codes = {c for r in ontology.RELATIONS if r.key in kept for c in (*r.source, *r.target)}
+    return {code: link_history._model_of(code) for code in sorted(codes)}
+
+
+FILTERED_CODES = [code for code, m in _linkable().items() if m in visibility.FILTERED]  # 새 유형이 생기면 저절로 들어온다
+
+
+def _one_of(db, w, code: str, side: str):
+    """그 팀의 `code` 기록 하나. 두 팀 자료에 없는 유형은 여기에 만드는 법을 더한다 (없으면 시험이 멈춘다)."""
+    if code == "report_item":
+        report = Report(unit="week", period_start=date(2027, 1, 4), period_end=date(2027, 1, 8), team_id=w[side]["project"].team_id, created_by_id=w["park" if side == "B" else "lee"].id)
+        db.add(report)
+        db.flush()
+        item = ReportPlanItem(report_id=report.id, task=f"{side}팀계획")
+    elif code == "contract":
+        item = Contract(name=f"{side}팀계약", team_id=w[side]["project"].team_id, created_by_id=w["park" if side == "B" else "lee"].id)
+    else:
+        return w[side][code]
+    db.add(item)
+    db.commit()
+    return item
+
+
+@pytest.mark.parametrize("code", FILTERED_CODES)
+def test_every_filtered_type_follows_the_same_rule(app, db, five, code):
+    """유형마다 같은 규칙: 볼 수 있는 상대의 줄만 보이고, 지운 상대의 줄은 모두 보는 사람에게만 보인다."""
+    s = five["solution"]
+    model = _linkable()[code]
+    mine, other = _one_of(db, five, code, "A"), _one_of(db, five, code, "B")
+    ids = {"A": mine.id, "B": other.id}
+    db.query(LinkChange).delete()
+    for i in (*ids.values(), 9999):
+        db.add(LinkChange(relation="R28", a_type=code, a_id=i, b_type="solution", b_id=s.id, action="added"))
+    db.commit()
+
+    def shown(user) -> list[str]:
+        db.expire_all()
+        for key in (visibility.VIEWER_KEY, visibility.CHAT_KEY, visibility.CHAT_READS_KEY):
+            db.info.pop(key, None)
+        visibility.scope_reads(db, user)
+        assert visibility.history_hidden(db, model, [*ids.values(), 9999]) == ({ids["B"], 9999} if user is five["kim"] else set())
+        return [r["other"] for r in link_history.rows_for(db, s)]
+
+    boss = make_user(db, "boss", role="admin")
+    label = ontology.TYPES[code].label
+    assert len(shown(five["kim"])) == 1 and f"(지운 {label} 9999)" not in shown(five["kim"])
+    rows = shown(boss)
+    assert len(rows) == 3 and f"(지운 {label} 9999)" in rows
+
+
+@pytest.mark.parametrize("field", ["customer_id", "opportunity_id", "project_id"])
+def test_report_plan_lines_on_the_linked_screens(app, db, five, field):
+    make_user(db, "boss", role="admin")
+    code = field.removesuffix("_id")
+    target = five["cust"] if code == "customer" else five["A"][code]
+    item = _one_of(db, five, "report_item", "B")
+    mine = _one_of(db, five, "report_item", "A")
+    for i, who in ((item, five["park"]), (mine, five["lee"])):
+        _by(db, who, lambda i=i: setattr(i, field, target.id))
+    url = ontology.TYPES[code].url(target.id)
+    kim, boss = _login(app, "kim"), _login(app, "boss")
+    assert _history(kim.get(url).text).count("보고 계획 항목") == 1 and _history(boss.get(url).text).count("보고 계획 항목") == 2
+    gone = item.id
+    db.delete(item)
+    db.commit()
+    page = kim.get(url).text
+    assert _history(page).count("보고 계획 항목") == 1 and "박비팀" not in _history(page)
+    assert f"(지운 보고 계획 항목 {gone})" in boss.get(url).text
+
+
+def test_every_record_with_a_viewing_rule_that_can_be_linked_is_covered():
+    """이력에 상대로 나올 수 있고 보기 규칙이 있는 유형은 모두 가려내는 모델이다. 여기에 없는 유형은 모두가 보는 기록이다."""
+    team = {code for code, m in visibility._scoped_codes().items() if code in _linkable()}
+    assert team | {"report_item"} == set(FILTERED_CODES)
+    assert set(_linkable()) - set(FILTERED_CODES) == {"bm", "contact", "customer", "customer_need", "dept_opportunity", "initiative", "partner", "solution", "strategy"}

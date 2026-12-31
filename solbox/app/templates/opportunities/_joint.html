@@ -1,0 +1,10 @@
+{# 공동 수주 두 칸 (2027-01-01): 수주로 바꾸는 화면과 상세의 띠가 같이 쓴다. 함께한 곳은 체크했을 때만 보인다 (스크립트 없이, app.css `.joint-pick`).
+   `joint` 숨은 칸이 있어야 서버가 공동 수주를 바꾼다: 이 칸이 없는 폼은 저장된 표시를 건드리지 않는다 #}
+{% from "_macros.html" import text_field %}
+{% macro joint_fields(joint_win, joint_with, error=none) %}
+<div class="joint-pick">
+  <input type="hidden" name="joint" value="1">
+  <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if joint_win %} checked{% endif %}> 공동 수주예요</label>
+  {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
+</div>
+{% endmacro %}

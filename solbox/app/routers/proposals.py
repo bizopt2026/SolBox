@@ -143,6 +143,11 @@ def _with_focus(form: dict, focus: Solution | None) -> dict:
     return {**form, "request_memo": memo, "extra_solution_ids": extra}
 
 
+def _opportunity_text(o: Opportunity) -> str:
+    """제안 만들기의 "이어 갈 영업기회" 한 줄. 고른 고객의 것만 보이므로 고객 이름은 붙이지 않는다."""
+    return o.name + (f" ({ontology.OPPORTUNITY_STAGES['lost']}한 건)" if o.stage == "lost" else "")
+
+
 @redraws
 def _new_page(request: Request, db: Session, form: dict, error: str | None = None):
     customers = search_by_name(db, Customer)
@@ -152,13 +157,17 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
     form.setdefault("new_customer", new_customer.Draft(str(form.get("customer_id") or "")))
     chosen = str(form.get("opportunity_id") or "")
     all_opportunities = [o for o in opps.opportunities_of_customer(db, None) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES or str(o.id) == chosen]  # 진행 중인 건과 이미 고른 건
+    mine = [o for o in all_opportunities if str(o.customer_id) == str(form.get("customer_id") or "")]  # 고른 고객의 것만 고르기 칸에 그린다
+    by_customer: dict[str, list] = {}  # 고객을 바꾸면 app.js 가 이 자료로 칸을 다시 채운다. 모두 이 사람이 볼 수 있는 건이다
+    for o in all_opportunities:
+        by_customer.setdefault(str(o.customer_id), []).append([str(o.id), _opportunity_text(o)])
     all_bms = search_by_name(db, BM)
     # 사업방식 기본값을 폼에서 바로 따라가게 하는 자료 (JS 보강용. 서버도 같은 규칙으로 정한다: bts.proposal_default)
     bt_defaults = {"opportunities": {str(o.id): {"types": o.business_type_codes, "bm": str(o.bm_id or "")} for o in all_opportunities},
                    "projects": {str(p.id): str(p.bm_id or "") for p in projects}, "bms": {str(b.id): b.business_type or "" for b in all_bms}}
     return render(
         request, "proposals/new.html", status_code=400 if error else 200,
-        form=form, error=error, customers=customers, projects=projects, opportunities=all_opportunities,
+        form=form, error=error, customers=customers, projects=projects, opportunities=mine, opps_by_customer=by_customer, opp_text=_opportunity_text,
         bms=all_bms, extra_candidates=_extra_candidates(db), focus_options=candidates.choices(db), bt_defaults=bt_defaults,
         mat_options=materials.options(db, form["material_ids"]),
     )
@@ -228,11 +237,11 @@ def create(
     customer_id: str = Form(""), project_id: str = Form(""), opportunity_id: str = Form(""), request_memo: str = Form(""),
     extra_solution_ids: list[str] = Form([]),
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
-    material_ids: list[str] = Form([]), solution_id: str = Form(""),
+    material_ids: list[str] = Form([]), solution_id: str = Form(""), reload: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
     bt: bts.BTForm = Depends(bts.bt_form), typed: new_customer.Typed = Depends(new_customer.typed),
 ):
-    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="제안 만들기")
     form = {
         "customer_id": nc.pick, "new_customer": nc, "project_id": project_id.strip(), "opportunity_id": opportunity_id.strip(),
         "request_memo": request_memo.strip(), "extra_solution_ids": _solution_ids(db, extra_solution_ids),
@@ -240,6 +249,8 @@ def create(
         "business_types": ontology.clean_business_types(bt.codes), "business_types_auto": bt.auto,
         "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))], "solution_id": solution_id.strip(),
     }
+    if reload:  # 스크립트가 없을 때의 "고른 고객의 영업기회 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다
+        return _new_page(request, db, form)
     focus = candidates.get_solution(db, _parse_id(form["solution_id"]))
     saved = _with_focus(form, focus)  # 오류로 다시 그릴 때는 적은 그대로(form)를 보인다
     if form["target_kind"] not in ontology.PROPOSAL_TARGETS:

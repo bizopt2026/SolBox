@@ -1,5 +1,5 @@
 {# 홈 "오늘 할 일" 한 줄 (today_work.build 의 줄): 날짜 배지 · 할 일(누르면 그 기록) · 종류와 이름 · 할 동작 하나.
-   후속 조치의 "완료"는 후속 조치 목록과 같은 토글 경로(POST)라 되돌리기가 같이 붙는다. 영업기회의 동작은 상세의 띠에서 그 폼을 펴는 링크다 (GET 이라 누르는 것만으로 바뀌지 않는다).
+   후속 조치의 "완료"는 후속 조치 목록과 같은 토글 경로(POST)라 되돌리기가 같이 붙는다. 영업기회의 글과 버튼은 상세의 띠와 같다 (next_step.todo_line): 폼을 펴는 것은 그 띠로 가는 링크, 단계를 옮기는 것은 띠처럼 바로 보낸다 (되돌리기는 상세에서).
    first: 오늘 할 일의 첫 줄. 그 버튼만 파란색이다 (한 화면에 파란 버튼 하나). 담당 받기는 "내 할 일" 탭의 띠가 맡는다 #}
 {% macro todo_row(r, first=false) %}
 {% if r.type == "follow_up" %}{% set f = r.fu %}
@@ -12,13 +12,14 @@
   <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="small{{ ' primary' if first }}" aria-label="완료로 표시: {{ f.task | truncate(60) }}" data-fu-toggle>완료</button></form>
 </li>
 {% else %}{% set o = r.opp %}
-<li class="fu todo" data-opp="{{ o.id }}">
+<li class="fu todo{{ " long-act" if r.short | length > 5 }}" data-opp="{{ o.id }}">
   <span class="todo-due{{ ' late' if r.due.tone == 'bad' }}{{ ' today' if r.due.tone == 'today' }}"{% if r.day %} title="{{ r.day.isoformat() }}"{% endif %}>{{ r.due.text }}</span>
   <div class="fu-body">
     <a class="fu-task" href="/opportunities/{{ o.id }}">{{ r.title }}</a>
     <small class="fu-src"><b class="todo-kind">{{ ont.label("opportunity") }}</b> · {{ o.name }}{% if o.customer %} · {{ o.customer.name }}{% endif %}{% if r.amount %} · <span class="num">{{ r.amount }}</span>{% endif %}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}{% for t in r.why %} · {{ t }}{% endfor %}{% if r.ai %} <span class="badge tone-brand">AI 제안 {{ r.ai }}</span>{% endif %}</small>
   </div>
-  <span class="todo-act"><a class="button small{{ ' primary' if first }}" href="{{ r.fix.href }}" aria-label="{{ r.fix.label }}: {{ o.name | truncate(60) }}">{{ r.fix.short }}</a></span>
+  {% if r.act.post %}<form method="post" action="{{ r.act.post }}" class="todo-act">{% for name, value in r.act.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="seen" value="{{ o.stage }}"><button type="submit" class="small{{ ' primary' if first }}" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</button></form>
+  {% else %}<span class="todo-act"><a class="button small{{ ' primary' if first }}" href="{{ r.act.href }}" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</a></span>{% endif %}
 </li>
 {% endif %}
 {% endmacro %}

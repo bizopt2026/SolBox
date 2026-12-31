@@ -44,7 +44,7 @@
     </table></div>
   </details>
   {% elif ask %}
-  <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.href %}<a class="button small" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
+  <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.picks %}<ul class="goal-picks">{% for name, href in ask.picks %}<li><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}{% if ask.href %}<a class="button small" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
   {% else %}
   <p class="muted goal-note">센 기록이 없어요.</p>
   {% endif %}

@@ -85,16 +85,19 @@ def test_win_page_starts_with_the_expected_amount_and_says_so(db, world):
     assert nloc(r) == f"{url}?notice=won_converted" and "수주를 축하해요" in _strip(me.get(url).text)
 
 
-def test_win_page_saves_the_amount_with_the_date_and_asks_when_only_the_amount_changed(db, world):
+def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     o = _opp(db, world, amount=35 * EOK // 10)
     me, url = world["me"], f"/opportunities/{o.id}"
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     r = me.post(f"{url}/close", data={**f, "won_amount": "3.2억"})  # 고쳐 쓴 금액은 말없이 버리지 않는다
     db.refresh(o)
-    assert r.status_code == 400 and "품의 결재일을 적어 주세요" in r.text and 'value="3.2억"' in r.text and o.stage != "won"
+    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "결재일을 적으면 실적에 들어가요" in _strip(r.text)
+    p = _opp(db, world, name="다른 건", amount=35 * EOK // 10)
+    url = f"/opportunities/{p.id}"
+    f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     me.post(f"{url}/close", data={**f, "won_approved_on": "2027-01-05"})
-    db.refresh(o)
-    assert (o.won_amount, o.won_approved_on) == (35 * EOK // 10, date(2027, 1, 5))
+    db.refresh(p)
+    assert (p.won_amount, p.won_approved_on) == (35 * EOK // 10, date(2027, 1, 5))
 
 
 def test_losing_page_keeps_the_note_open(db, world):

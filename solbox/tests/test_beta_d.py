@@ -317,12 +317,15 @@ def test_deck_box_merges_old_outline_and_open_checks(admin_client, db, settings,
     slides = [{**s, "needs_check": ["절감률 수치"] if checks and i == 2 else []} for i, s in enumerate(p.outline["slides"])]
     p.outline = {**p.outline, "slides": slides, "made": {"standard": OUTLINE_STANDARD - (1 if old else 0)}}
     db.commit()
+    before = "확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요."
     for url in (f"/proposals/{p.id}", f"/proposals/{p.id}/outline"):
         box = admin_client.get(url).text.split('class="deck-box', 1)[1].split('class="file deck-file"', 1)[0]
         assert box.count('class="notice') == (1 if old or checks else 0)
         assert ("구성안을 먼저 다시 만들어야 새 품질이 들어가요" in box) == old == ("직접 고친 내용과 확인 표시는 없어져요" in box)
-        for text in ("확인할 곳이 1곳 남아 있어요", f'/proposals/{p.id}/outline?open=2#slide-2', "3장 1곳"):
-            assert box.count(text) == (1 if checks else 0), text
+        assert box.count(before) == (1 if checks else 0)
+        if not url.endswith("/outline"):  # 구성안 화면은 맨 위 띠와 막대가 남은 장을 말한다
+            for text in ("확인할 곳:", f'/proposals/{p.id}/outline?open=2#slide-2', "3장 1곳"):
+                assert box.count(text) == (1 if checks else 0), text
 
 
 def test_research_run_has_at_most_one_banner(admin_client, db, settings):

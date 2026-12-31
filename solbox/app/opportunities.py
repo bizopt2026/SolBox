@@ -414,13 +414,15 @@ def progress_form(opp: Opportunity | None, default_owner_id: int | None = None) 
 # ---- '27 목표: 수주 확정 (품의 결재) ----
 # 수주 확정 = 수주 품의 결재 (2026-12-15 결정). 목표 집계는 app/goals.py 가 이 칸만 읽는다
 WIN_FIELDS = ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with")
+WIN_SMALL_FIELDS = ("won_approved_on", "won_amount", "joint_win", "joint_with")  # 수주로 바꾸는 화면과 상세의 띠가 받는 칸 (품의 근거는 수정 화면에서)
 WIN_DATE_REQUIRED = FieldError("확정 금액이나 품의 근거를 적었으면 품의 결재일도 적어 주세요.", "won_approved_on")
 JOINT_CHECK_REQUIRED = FieldError("함께 수주한 곳을 적었으면 공동 수주에도 체크해 주세요.", "joint_win")
 WIN_REF_MAX = 200
 
 
-def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, joint_win: bool, joint_with: str) -> tuple[dict, str | None]:
-    """수주 확정 칸을 모델 값으로. 오류면 (지금까지 읽은 값, 오류 글). 결재일 없이 금액·근거만 적으면 집계에서 빠지므로 막는다."""
+def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, joint_win: bool, joint_with: str, waits: bool = False, kept: int | None = None) -> tuple[dict, str | None]:
+    """수주 확정 칸을 모델 값으로. 오류면 (지금까지 읽은 값, 오류 글). 결재일 없이 금액·근거만 적으면 집계에서 빠지므로 막는다.
+    수주한 건(`waits`)은 금액을 먼저 적어 둘 수 있다: 결재일이 비었다고 "수주 마무리" 와 목표 진척이 알려 준다. 이미 적힌 금액(`kept`)을 그대로 두는 것도 막지 않는다."""
     from app import money
 
     values: dict = {"won_approval_ref": " ".join((won_approval_ref or "").split())[:WIN_REF_MAX],
@@ -432,7 +434,7 @@ def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, join
         values["won_amount"] = money.parse_amount(won_amount)
     except ValueError as e:
         return values, FieldError(str(e), "won_amount")
-    if values["won_approved_on"] is None and (values["won_amount"] is not None or values["won_approval_ref"]):
+    if values["won_approved_on"] is None and ((values["won_amount"] not in (None, kept) and not waits) or values["won_approval_ref"]):
         return values, WIN_DATE_REQUIRED
     if values["joint_with"] and not values["joint_win"]:
         return values, JOINT_CHECK_REQUIRED
@@ -460,21 +462,59 @@ def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False,
     return values, problem
 
 
-def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
-    """띠의 두 칸(품의 결재일, 확정 금액). 품의 근거와 공동 수주는 건드리지 않는다."""
-    if not (won_approved_on or "").strip():
+def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str, joint_win: bool | None = None, joint_with: str = "", closing: bool = False) -> tuple[dict, str | None]:
+    """작은 폼의 수주 확정 칸(품의 결재일, 확정 금액, 공동 수주). 품의 근거는 건드리지 않고, 공동 수주는 그 칸이 있는 폼이 보냈을 때(`joint_win` 이 None 이 아님)만 바꾼다.
+    결재일이 비었으면: 적힌 결재일을 지우지 않는다. 금액이 비었거나 채워 둔 예상 금액 그대로면 확정 금액으로 저장하지 않고, 고쳐 쓴 금액은 결재일 없이도 저장한다.
+    바꿀 것이 하나도 없으면 결재일을 묻는다 (`closing` = 수주로 바꾸는 화면: 두 칸 모두 비워 둘 수 있다)."""
+    dated, typed = bool((won_approved_on or "").strip()), (won_amount or "").strip()
+    joint = bool(opp.joint_win) if joint_win is None else bool(joint_win)
+    # 체크를 풀면 함께한 곳도 비운다 (그 칸은 체크했을 때만 보인다)
+    partner = (opp.joint_with or "") if joint_win is None else (joint_with if joint else "")
+    untouched = not dated and typed in ("", won_amount_first(opp)["text"])
+    if not dated and opp.won_approved_on is not None and not (closing and untouched):
         return {}, WIN_DATE_ONLY_REQUIRED
-    values, problem = parse_win(won_approved_on, won_amount, opp.won_approval_ref or "", bool(opp.joint_win), opp.joint_with or "")
-    return {k: values.get(k) for k in ("won_approved_on", "won_amount")}, problem
+    values, problem = parse_win(won_approved_on, "" if untouched else won_amount, (opp.won_approval_ref or "") if dated else "", joint, partner, waits=True)
+    if problem:
+        return values, problem
+    keep = [f for f in WIN_SMALL_FIELDS if not (f == "won_approved_on" and not dated) and not (f == "won_amount" and untouched) and not (f.startswith("joint") and joint_win is None)]
+    values = {f: values[f] for f in keep}
+    if not dated and not closing and all(values[f] == (getattr(opp, f) or type(values[f])()) for f in values):
+        return {}, WIN_DATE_ONLY_REQUIRED
+    return values, None
 
 
-def parse_win_optional(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
-    """수주로 바꾸는 화면의 두 칸. 결재일이 비고 금액이 비었거나 채워 둔 그대로면 지금 값을 그대로 둔다: 예상 금액이 확정 금액처럼 남지 않게
-    (나중에 "수주 마무리" 에서 적는다). 결재일 없이 금액만 고쳤으면 쓴 값을 버리지 않고 결재일을 묻는다."""
-    typed = (won_amount or "").strip()
-    if not (won_approved_on or "").strip() and typed in ("", won_amount_first(opp)["text"]):
-        return {}, None
-    return parse_win_date(opp, won_approved_on, won_amount)
+WIN_AMOUNT_REQUIRED = FieldError("확정 금액을 적어 주세요.", "won_amount")
+
+
+def parse_win_amount(won_amount: str) -> tuple[dict, str | None]:
+    """띠의 "금액 고치기"·"금액 적기": 확정 금액 한 칸만."""
+    from app import money
+
+    try:
+        value = money.parse_amount(won_amount)
+    except ValueError as e:
+        return {}, FieldError(str(e), "won_amount")
+    return ({"won_amount": value}, None) if value is not None else ({}, WIN_AMOUNT_REQUIRED)
+
+
+def win_notice(opp: Opportunity, before: dict, today, head: str = "", guess: bool = False) -> str:
+    """수주 확정 칸을 저장한 뒤의 알림 코드 (`notices` 의 `opp_win.…`). `before` = 저장하기 전의 값, `head` = 수주로 바꾼 화면이면 "won"·"project".
+    올해가 아닌 결재일은 어느 해 실적인지, 채워 둔 예상 금액을 그대로 저장했으면(`guess`) 그 사실을 함께 말한다. 더 말할 것이 없으면 짧은 코드 그대로."""
+    changed = [f for f in WIN_SMALL_FIELDS if before.get(f) != getattr(opp, f)]
+    year = opp.won_approved_on.year if opp.won_approved_on else None
+    if head and (year is None or year == today.year or "won_approved_on" not in changed) and not guess:
+        return "won_converted" if head == "project" else f"opportunity_stage.{opp.stage}"
+    if not head:
+        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "joint" if opp.joint_win else "alone"
+        if head == "date" and year == today.year and not guess:
+            return "opp_win_saved"
+    return "opp_win." + "-".join([head, str(year) if year and year != today.year else "now" if year else "wait", *(["guess"] if guess else [])])
+
+
+def is_guess(opp: Opportunity, won_amount: str) -> bool:
+    """쓴 확정 금액이 앱이 채워 둔 예상 금액 그대로인가 (저장하기 전에 묻는다)."""
+    first = won_amount_first(opp)
+    return first["guess"] and (won_amount or "").strip() == first["text"]
 
 
 WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
@@ -641,10 +681,10 @@ STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 
 
-def stale_detail(db: Session, opps: Iterable[Opportunity], today) -> dict[int, list[tuple[str, str, str]]]:
-    """{번호: [(사유 코드, 배지 색, 사유 글)]} (멈추지 않은 건은 빈 목록). 질의 수는 건수와 무관하다."""
+def stale_detail(db: Session, opps: Iterable[Opportunity], today, touches: dict | None = None) -> dict[int, list[tuple[str, str, str]]]:
+    """{번호: [(사유 코드, 배지 색, 사유 글)]} (멈추지 않은 건은 빈 목록). 질의 수는 건수와 무관하다. `touches` 는 이미 구한 `last_touches`."""
     opps = list(opps)
-    touches = last_touches(db, opps)
+    touches = last_touches(db, opps) if touches is None else touches
     return {o.id: [(c, ontology.OPPORTUNITY_STALE_TONES[c], stale_text(c, o, today, touches[o.id]))
                    for c in stale_reasons(o, today, touches[o.id])] for o in opps}
 

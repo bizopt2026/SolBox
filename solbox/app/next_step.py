@@ -28,7 +28,7 @@ from app.korean import josa
 from app.models import (
     AIJob, BM, Contract, Customer, CustomerNeed, Intake, Opportunity, Partner, Project, Proposal, Solution, Strategy, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
-from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, unresolved_check_count
+from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, check_progress
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,11 @@ class NextStep:
     go: Action | None = None  # 목록의 짧은 말이 파란 버튼과 다른 일이면 그 일 (비면 파란 버튼)
 
     @property
+    def plain(self) -> "NextStep":
+        """작은 글(`note`)을 뺀 띠: 같은 말을 바로 옆에서 하는 화면(구성안의 붙어 있는 막대)이 쓴다."""
+        return replace(self, note="")
+
+    @property
     def link(self) -> str:
         """목록·홈의 줄이 여는 주소. 보내는 버튼은 여기서 바로 누르지 않고 그 화면으로 간다."""
         action = self.go or self.primary
@@ -75,6 +80,7 @@ class WinTask:
     records: tuple = ()  # 끝난 줄이 가리키는 기록 (계약·프로젝트). 금액 맞추기는 견준 계약
     say: str = ""  # 띠가 이 일 하나를 권할 때의 문장
     detail: str = ""  # 카드의 그 줄에만 보이는 자세한 말 (두 금액)
+    check: bool = False  # 고칠 일이 아니라 확인할 일: 마무리를 막지 않는다 (`done` 과 함께 쓴다)
 
 
 @dataclass(frozen=True)
@@ -155,21 +161,21 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
             return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"))
         return step("directions", "AI가 제안 방향 3가지를 만들어 줘요.", "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True))
     confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
-    left, first = unresolved_check_count(p.outline), next(iter(open_check_slides(p.outline)), None)
-    check = Action("확인하기", f"{url}/outline" + (f"?open={first['index']}#slide-{first['index']}" if first else ""))  # 확인할 첫 장이 펴진 구성안
-    if not p.deck_name:
-        build = Action("PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
-        if left:
-            return step("check", f"확인할 곳이 {left}곳 있어요. 보고 나서 PPT를 만들어요.", f"확인할 곳 {left}곳", check, build)
-        return step("deck", "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
-    rebuild = Action("PPT 다시 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
-    if deck_is_stale(p):
-        return step("deck_stale", "구성안이 바뀌었어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
-    if deck_is_old(p, decks_dir):  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
-        return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", rebuild, outline)
+    checks, first = check_progress(p.outline), next(iter(open_check_slides(p.outline)), None)
+    left, stale, old = checks["left"], bool(p.deck_name) and deck_is_stale(p), bool(p.deck_name) and deck_is_old(p, decks_dir)
+    build = Action("PPT 다시 만들기" if p.deck_name else "PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
-    if left:  # 만들 수는 있어도, 고객에게 보내기 전에 볼 곳이 먼저다. 내려받기는 막지 않는다
-        return step("check_deck", f"고객에게 보내기 전에 확인할 곳이 {left}곳 있어요.", f"확인할 곳 {left}곳", check, download)
+    if left:  # 확인하다 만 곳부터 이어서 본다. 확인할 때마다 구성안이 바뀐 것이 되므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
+        ready = bool(p.deck_name) and not stale and not old
+        text = f"고객에게 보내기 전에 확인할 곳이 {left}곳 있어요." if ready else f"확인할 곳이 {left}곳 있어요. 보고 나서 PPT를 {'다시 ' if p.deck_name else ''}만들어요."
+        check = Action("이어서 확인하기" if checks["done"] else "확인하기", f"{url}/outline?open={first['index']}#slide-{first['index']}")  # 확인할 첫 장이 펴진 구성안
+        return NextStep("check_deck" if ready else "check", text, f"확인할 곳 {left}곳", url, check, download if ready else build, note=checks["text"] if checks["done"] else "")
+    if not p.deck_name:
+        return step("deck", "다 확인했어요. 이제 PPT를 만들어요." if checks["total"] else "구성안이 준비됐어요. PPT를 만들어요.", "PPT 만들기", build, outline)
+    if stale:
+        return step("deck_stale", "구성안이 바뀌었어요. PPT를 다시 만들어요.", "PPT 다시 만들기", build, outline)
+    if old:  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
+        return step("deck_old", "예전에 만든 파일이라 내려받을 수 없어요. PPT를 다시 만들어요.", "PPT 다시 만들기", build, outline)
     if is_group(p):  # 다수 고객 제안은 한 고객의 영업기회에 잇지 않는다
         return step("deliver", "제안서가 완성됐어요. 고객에게 전하고 반응을 활동 기록에 적어요.", "고객에게 전하기", download, Action("활동 기록 쓰기", "/activities/new"))
     if opportunity is HIDDEN:
@@ -191,7 +197,7 @@ def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_
 
 def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None) -> list[WinTask]:
     """수주한 뒤 마무리할 일, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다).
-    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다."""
+    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다."""
     url = f"/opportunities/{opp.id}"
     win = f"{url}?do=win#next-step"
     out = [
@@ -199,7 +205,7 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lin
         WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts), say="계약서를 올려요. AI가 기본 항목을 채워요."),
     ]
     if amount is not None and (opp.won_approved_on is not None or amount.won is not None):
-        out.append(WinTask("amount", "금액 맞추기", False, Action("금액 적기" if amount.won is None else "금액 고치기", win, form="win"), (amount.contract,), say=amount_say(amount), detail=amount.text))
+        out.append(WinTask("amount", "금액 맞추기" if amount.sure else "금액 확인하기", not amount.sure, Action(amount_label(amount.won), f"{url}?do=amount#next-step", form="amount"), amount.contracts, say=amount_say(amount), detail=amount.text, check=not amount.sure))
     if project is not HIDDEN:
         out.append(WinTask("project", "프로젝트 만들기", project is not None, Action("프로젝트 만들기", f"{url}/convert"), (project,) if project is not None else (), say="이제 프로젝트를 만들어 이어 가요."))
     return out
@@ -207,7 +213,16 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lin
 
 def amount_say(note: "lineage.AmountNote") -> str:
     """수주 확정 금액과 계약 금액이 다르다는 말. 영업기회·계약·프로젝트·목표 화면이 같은 글을 쓴다."""
-    return "수주 금액이 비어 있어요. 계약 금액을 보고 적어요." if note.won is None else "수주 금액과 계약 금액이 달라요. 맞는 금액으로 고쳐요."
+    if note.won is None:
+        return "수주 금액이 비어 있어요. 계약 금액을 보고 적어요."
+    if not note.sure:
+        return note.text
+    return f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요. 맞는 금액으로 고쳐요."
+
+
+def amount_label(won: int | None) -> str:
+    """확정 금액 한 칸을 펴는 버튼과 그 폼의 이름."""
+    return "금액 적기" if won is None else "금액 고치기"
 
 
 def _stage_action(o: Opportunity, label: str, code: str) -> Action:
@@ -247,11 +262,14 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     if o.stage == ontology.OPPORTUNITY_STAGE_WON:
         left = [t for t in tasks if not t.done]
         if left:
-            first, see = left[0], Action("계약 보기", f"/contracts/{left[0].records[0].id}") if left[0].code == "amount" else None
+            first, see = left[0], None
+            if first.code == "amount":  # 계약이 여럿이면 그 목록이 있는 마무리 카드로
+                see = Action("계약 보기", f"/contracts/{first.records[0].id}") if len(first.records) == 1 else Action("계약 모두 보기", f"{url}#win")
             return step("won_left", first.say, first.label, first.action, see)
+        note = next((t.say for t in tasks if t.check), "")
         if project is HIDDEN:
-            return step("won_done", "마무리가 끝났어요.", "마무리 끝남")
-        return step("won_done", "마무리가 끝났어요. 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"))
+            return step("won_done", "마무리가 끝났어요.", "마무리 끝남", note=note)
+        return step("won_done", "마무리가 끝났어요. 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"), note=note)
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", "지금은 멈춘 건이에요. 다시 하려면 아래에서 단계를 골라요.", "진행하지 않음")
     write = Action("다음 할 일 적기", f"{url}?do=next#next-step", form="next")
@@ -316,6 +334,21 @@ def for_opportunities(db: Session, user: User, opportunities: Iterable[Opportuni
     return {o.id: _opportunity(o, proposals.get(o.id, []), tasks.get(o.id, []), _project_of(o, projects), today) for o in opportunities}
 
 
+STALE_SAY = {  # 띠가 말하지 않는 두 까닭. 홈 "오늘 할 일" 의 줄만 쓴다: (글, 버튼에 보일 짧은 이름)
+    "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
+
+
+def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Action]:
+    """홈 "오늘 할 일" 한 줄의 글과 버튼. `step` 은 그 영업기회 상세의 띠가 쓰는 것(`for_opportunities`)이라 홈과 상세가 같은 말을 한다.
+    `code` 는 이 줄이 나온 까닭 (`today_work`). 적어 둔 할 일은 날짜 배지가 따로 있으므로 할 일 글만 쓴다."""
+    from app.opportunities import STALE_FIX
+
+    if code in STALE_SAY or step is None or step.primary is None:
+        label, href = STALE_FIX[code if code in STALE_FIX else "overdue"]
+        return STALE_SAY.get(code, (o.next_step or label,))[0], Action(label, href.format(id=o.id))
+    return o.next_step or step.text, step.primary
+
+
 # ---- 솔루션 ----
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
@@ -360,7 +393,7 @@ def _contract(c: Contract, today: date, amount: "tuple[int, lineage.AmountNote] 
         return NextStep("closed", f"지금은 '{ontology.CONTRACT_STATUSES[c.status]}' 상태인 계약이에요.", ontology.CONTRACT_STATUSES[c.status], url)
     if amount is not None:
         oid, note = amount
-        fix = Action("수주 금액 적기" if note.won is None else "수주 금액 고치기", f"/opportunities/{oid}?do=win#next-step")
+        fix = Action("수주 " + amount_label(note.won), f"/opportunities/{oid}?do=amount#next-step")
         return NextStep("amount", amount_say(note), "금액 맞추기", url, *((fix,) if note.won is None else (Action("계약 금액 고치기", f"{url}/edit"), fix)))
     if blanks := contract_blanks(c):
         return NextStep("blanks", f"아직 비어 있는 값이 {len(blanks)}개 있어요. 계약서를 보고 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit"))
@@ -382,7 +415,7 @@ def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date
     link = opportunity_contracts.c
     linked = {i for chunk in _chunks(c.id for c in rows) for i in db.scalars(select(link.opportunity_id).where(link.contract_id.in_(chunk)))}
     won = [o for o in _by_ids(db, user, Opportunity, linked).values() if o.stage == ontology.OPPORTUNITY_STAGE_WON]
-    differ = {note.contract.id: (oid, note) for oid, note in lineage.amount_notes(db, user, won).items()}
+    differ = {c.id: (oid, note) for oid, note in lineage.amount_notes(db, user, won).items() if note.sure for c in note.contracts}
     return {c.id: _contract(c, today, differ.get(c.id)) for c in rows}
 
 

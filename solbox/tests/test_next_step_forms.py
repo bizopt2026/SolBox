@@ -54,17 +54,29 @@ def test_loading_needs_keeps_what_was_typed_and_saves_nothing(world, db):
     assert n.opportunity_id == db.scalars(select(Opportunity)).one().id
 
 
-def test_more_opens_when_it_holds_a_value_or_an_error(world, db):
+def _filled(html):
+    """접힌 줄이 말하는 채워 둔 값 (없으면 빈 글)."""
+    m = re.search(r'<span class="muted more-filled">채워 둔 값: (.*?)</span></summary>', html)
+    return m.group(1) if m else ""
+
+
+def test_more_opens_only_for_an_error_inside_and_says_its_values_in_one_line(world, db):
     form = _fields(world["me"].get("/opportunities/new").text, "/opportunities")
     base = {**form, "customer_id": world["customer"].id}
     r = world["me"].post("/opportunities", data={**base, "name": "가", "amount": "많이"})
     assert r.status_code == 400 and _more(r.text)[0]
     r = world["me"].post("/opportunities", data={**base, "name": ""})
-    assert r.status_code == 400 and not _more(r.text)[0]
+    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == ""
+    r = world["me"].post("/opportunities", data={**base, "name": "", "amount": "3억", "expected_close": "2027-05-01", "owner_user_id": "", "memo": "메모", "solution_ids": [world["solution"].id]})
+    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 · 예상 수주일 2027-05-01 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
+    assert _fields(r.text, "/opportunities")["amount"] == ["3억"]
+    r = world["me"].post("/opportunities", data={**base, "name": "가", "expected_close": "언젠가"})
+    assert r.status_code == 400 and _more(r.text)[0] and 'id="e-expected_close"' in _more(r.text)[1] and _filled(r.text) == ""  # 펴져 있으면 칸이 말한다
     n = CustomerNeed(customer_id=world["customer"].id, content="전기료")
     db.add(n)
     db.commit()
-    assert _more(world["me"].get(f"/opportunities/new?customer_id={world['customer'].id}&need_id={n.id}").text)[0]
+    page = world["me"].get(f"/opportunities/new?customer_id={world['customer'].id}&need_id={n.id}").text
+    assert not _more(page)[0] and _filled(page) == "고객 니즈 1건" and _fields(page, "/opportunities")["need_ids"] == [str(n.id)]
 
 
 # ---- 새 제안 ----
@@ -85,6 +97,18 @@ def test_new_proposal_asks_customer_and_solution_first(world, db):
     assert r.status_code == 303
     p = db.scalars(select(Proposal)).one()
     assert (p.customer_id, p.request_memo) == (world["customer"].id, "주차장 태양광 중심으로 제안")
+
+
+def test_new_proposal_folds_what_another_screen_filled(world, db):
+    pj = Project(name="지붕 태양광", customer_id=world["customer"].id)
+    db.add(pj)
+    db.commit()
+    o = Opportunity(name="주차장 건", customer_id=world["customer"].id, project_id=pj.id, stage="proposing")
+    db.add(o)
+    db.commit()
+    page = world["me"].get(f"/proposals/new?opportunity_id={o.id}").text
+    form = _fields(page, "/proposals")
+    assert not _more(page)[0] and _filled(page) == "프로젝트" and form["project_id"] == [str(pj.id)] and form["opportunity_id"] == [str(o.id)]
 
 
 def test_solution_box_goes_into_the_memo_once_and_a_held_one_becomes_a_candidate(world, db):
