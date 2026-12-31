@@ -19,7 +19,7 @@ from pptx.util import Inches, Pt
 from app import deck as D
 from app import deck_layouts as L
 
-VARIANTS = ("chart_reasons", "split_causes", "cause_method", "steps_evidence")
+VARIANTS = D.ontology.EVIDENCE_VARIANTS
 X0, W0 = D.MARGIN * 72, 899.3      # 본문 왼쪽 끝과 폭 (pt)
 R_CARD, R_SOFT, R_STEP = 7.2, 6.0, 6.1
 STACK_COLORS = {2: (D.BRAND, D.GRID_GREY), 3: (D.BRAND, D.SERIES_LIGHT, D.GRID_GREY)}
@@ -140,7 +140,7 @@ def _hide_axes(chart):
     cat.major_tick_mark = cat.minor_tick_mark = XL_TICK_MARK.NONE
     cat.format.line.color.rgb = D.AXIS_GREY
     cat.format.line.width = Pt(0.75)
-    D._chart_font(cat.tick_labels.font, D.T_BODY, D.FONT_B, D.INK)
+    D._chart_font(cat.tick_labels.font, D.T_BODY, D.FONT, D.INK)
     val.has_major_gridlines = False
     val.major_tick_mark = val.minor_tick_mark = XL_TICK_MARK.NONE
     val.visible = False
@@ -160,7 +160,7 @@ def _bars(slide, data: dict, x, y, w, h):
             for item, color in zip(plot.series, (D.SERIES_LIGHT, D.BRAND)):
                 item.format.fill.fore_color.rgb = color
         D._chart_font(plot.data_labels.font, D.T_BODY, D.FONT_B, D.INK)
-        D._chart_font(chart.category_axis.tick_labels.font, D.T_BODY, D.FONT_B, D.INK)
+        D._chart_font(chart.category_axis.tick_labels.font, D.T_BODY, D.FONT, D.INK)
         if chart.has_legend:
             chart.legend.position = XL_LEGEND_POSITION.TOP
         D._chart_clean(chart)

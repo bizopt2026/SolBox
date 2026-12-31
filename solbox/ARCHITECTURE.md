@@ -106,7 +106,7 @@ flowchart LR
 | `app/memo_batch.py` | 받은 메모의 처음 값(고객·종류·날짜)을 규칙으로 짐작 (AI가 꺼져도 됨) |
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
-| `app/deck.py`, `deck_layouts.py`, `deck_evidence.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종과 근거를 함께 보이는 모양 4종(`deck_evidence.py`), 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
+| `app/deck.py`, `deck_layouts.py`, `deck_evidence.py`, `deck_promote.py`(AI가 옛 모양으로 쓴 장을 새 모양으로 올리기), `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종과 근거를 함께 보이는 모양 4종(`deck_evidence.py`), 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
 | `app/job_progress.py` | 제안 AI 작업의 진행 표시: 단계 기록, 흘러오는 글에서 장 세기, 지난 시간으로 어림 비율 |
 | `app/internal_net.py` | 사내망 주소 찾기(사설·IPv6·숫자 IP 변형·점 없는 호스트·사내 이름·설정 도메인): 질문 리서치 의뢰 거절, 리서치 출처·답 걸러내기 (보안팀 2026-12-21) |
 | `app/research.py` | 주간 웹 리서치, 질문 리서치 의뢰(`start_question`: 웹 `/research/ask` `via="web"`, 명령줄 `research-ask` `via="cli"`), 이어서 묻기(`start_follow_up`: 원래 보고서 번호 `follow_up_of`·앞선 질문과 답 `context` 를 의뢰에 담은 새 질문 리서치) |

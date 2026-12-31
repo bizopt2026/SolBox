@@ -302,7 +302,7 @@ def test_variant_missing_icon_uses_number(tmp_path):
     s = {**VARIANT_SLIDES["icon_cards"], "icons": ["server", "", "없음"]}
     prs, _ = _variant_deck(tmp_path, s)
     slide = list(prs.slides)[2]
-    assert len(_named(slide, "아이콘")) == 1 and len(_named(slide, "아이콘 번호")) == 3
+    assert not _named(slide, "아이콘") and len(_named(slide, "아이콘 번호")) == len(s["bullets"])  # 하나라도 없으면 그 묶음은 모두 번호 (디자인팀 2026-12-31)
 
 
 # ---------------------------------------------------------------- Task 6: 글 분량 검사

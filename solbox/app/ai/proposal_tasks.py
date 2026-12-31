@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, deck_icons, materials, ontology
+from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS, load_prompt, run_json
@@ -629,7 +629,9 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
             return "deleted"
         if p.active_job_id != job_id:
             return "superseded"
-    outline = flag_skill_leaks(outline, skills_record["items"])
+    slides, raised = deck_promote.promote(outline["slides"])  # 검토를 쓰든 버리든 한 번: 이미 있는 내용으로 새 모양을 그릴 수 있으면 모양만 바꾼다
+    log.info("outline layouts: %d raised, %d with evidence (job %s)", raised, deck_promote.evidence_count(slides), job_id)
+    outline = flag_skill_leaks({**outline, "slides": slides}, skills_record["items"])
     outline = {**outline, "slides": materials.flag_ai_slides(db, p, outline["slides"])}
     made = {"standard": OUTLINE_STANDARD, **({"skills_key": ask.key} if ask is not None else {})}
     p.outline = {**outline, "skills": skills_record, "made": made}  # 검토(`accept_review`)는 이 키들을 모르므로 검토 뒤에 붙인다
@@ -745,6 +747,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     if not index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
+    new = deck_promote.drop_sides(new)  # 한 장 다시 쓰기는 고른 모양을 바꾸지 않는다
     new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:

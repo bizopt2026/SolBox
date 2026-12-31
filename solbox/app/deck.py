@@ -310,6 +310,11 @@ def settle_message(slide: dict) -> tuple[dict, str]:
     message = _clean(slide.get("key_message")).strip()
     if slide.get("kind") in ("cover", "closing") or wants_band(slide):
         return slide, ""
+    if message and slide.get("variant") in ("cause_method", "steps_evidence") and _clean(slide.get("subtitle")).strip():  # 부제가 이미 있어 옮길 데가 없다: 띠를 두고도 들어가면 띠로 남긴다
+        from app import deck_layouts
+
+        if _headline_text(message) not in (_headline_text(_clean(slide.get("title"))), _headline_text(_clean(slide.get("subtitle")))) and deck_layouts.fits({**slide, "_band": True}):
+            return {**slide, "_band": True}, ""
     out = {**slide, "key_message": "", "_band": False}
     if not message:
         return out, ""
@@ -1429,9 +1434,20 @@ def _cell_border(cell, bottom: bool):
 _NO_STYLE_TABLE = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"  # 파워포인트의 "스타일 없음, 눈금 없음" 표 서식
 
 
+BEST_LAST = RGBColor(0xD9, 0xE4, 0xED)  # 추천 열의 마지막 결론 칸
+_VERDICT_ROW = re.compile(r"(맞는|알맞은|적합한?|추천)\s*(곳|경우|대상|고객|사업장|상황)?$")
+
+
+def best_column(data: dict) -> int:
+    """권하는 열의 자리 (첫 열은 견주는 항목이라 뺀다). 적힌 이름이 열 이름과 글자까지 같을 때만. 없으면 0."""
+    name = _clean(data.get("center")).strip()
+    columns = [_clean(c).strip() for c in _list(data, "columns")]
+    return columns.index(name) if name and name in columns[1:] else 0
+
+
 def _draw_table(slide, data: dict, number: int, deck_title: str):
     """표: 본문 폭에 꽉 찬 표. 머리 줄은 짙은 면에 흰 글자(18, 한 줄에 안 들어가는 이름이 있으면 14), 첫 열은 옅은 면에 굵은 글자다.
-    어느 열을 권하는지는 구성안에 칸이 없어 강조하지 않는다 (제목 문장을 보고 짐작하지 않는다). 행이 적으면 행 높이를 늘린다."""
+    권하는 열(`center` 에 적힌 열 이름)이 있으면 그 열을 짙은 머리와 옅은 면으로 강조하고, 없으면 강조하지 않는다 (제목 문장을 보고 짐작하지 않는다). 행이 적으면 행 높이를 늘린다."""
     columns, rows = _list(data, "columns"), _list(data, "rows")
     _header(slide, data, number, deck_title)
     body_y = _body_top(data)
@@ -1456,6 +1472,8 @@ def _draw_table(slide, data: dict, number: int, deck_title: str):
         style_id.text = _NO_STYLE_TABLE
     for c in range(count):
         table.columns[c].width = Emu(int(Inches(table_w) * weights[c]))
+    best = best_column(data)
+    last = len(rows) if best and _VERDICT_ROW.match(_clean((list(rows[-1]) or [""])[0] if isinstance(rows[-1], (list, tuple)) else rows[-1]).strip()) else -1  # 결론 줄("맞는 곳")도 함께 강조
     head_pt = T_H2 if size == T_BODY and all(_est_lines(c, T_H2, table_w * w - TABLE_CELL_L - TABLE_CELL_R) <= 1 for c, w in zip(columns, weights)) else size
     for r in range(len(rows) + 1):
         table.rows[r].height = Inches(heights[r])
@@ -1467,11 +1485,19 @@ def _draw_table(slide, data: dict, number: int, deck_title: str):
             cell.margin_left, cell.margin_right = Inches(TABLE_CELL_L), Inches(TABLE_CELL_R)
             cell.margin_top = cell.margin_bottom = Inches(0.04)
             cell.fill.solid()
-            cell.fill.fore_color.rgb = (MUTE if c == 0 else STEP_RAMP[0]) if r == 0 else PAGE_BG if c == 0 else WHITE
+            pick = bool(best) and c == best
+            if r == 0:
+                fill = MUTE if c == 0 else BRAND_DEEP if pick else STEP_RAMP[0]
+            elif pick:
+                fill = BEST_LAST if r == last else BRAND_PALE
+            else:
+                fill = PAGE_BG if c == 0 or r == last else WHITE
+            cell.fill.fore_color.rgb = fill
             _cell_border(cell, bottom=0 < r < len(rows))
             tf = cell.text_frame
             tf.word_wrap = True
-            _write(tf.paragraphs[0], cells[c] if c < len(cells) else "", head_pt if r == 0 else size, bold=r == 0 or c == 0, color=WHITE if r == 0 else INK if c == 0 else TEXT)
+            _write(tf.paragraphs[0], cells[c] if c < len(cells) else "", head_pt if r == 0 else size, bold=r == 0 or c == 0 or pick or r == last,
+                   color=WHITE if r == 0 else INK if c == 0 else BRAND_DEEP if pick else TEXT)
 
 
 def _draw_steps(slide, data: dict, number: int, deck_title: str):
@@ -1815,7 +1841,7 @@ def _native_chart(slide, ctype: str, categories: list, series: list, unit: str, 
         cat.major_tick_mark = cat.minor_tick_mark = XL_TICK_MARK.NONE
         cat.format.line.color.rgb = AXIS_GREY
         cat.format.line.width = Pt(0.75)
-        _chart_font(cat.tick_labels.font, T_SMALL, FONT_B, INK)
+        _chart_font(cat.tick_labels.font, T_SMALL, FONT, INK)
         val.has_major_gridlines, val.has_minor_gridlines = True, False
         val.major_gridlines.format.line.color.rgb = GRID_GREY
         val.major_gridlines.format.line.width = Pt(0.5)
@@ -2606,6 +2632,7 @@ def _is_summary(slide: dict) -> bool:
     return slide.get("variant") == "summary_flow" or _clean(slide.get("section")).strip() == ontology.SUMMARY_SECTION
 
 
+SUMMARY_POINT_W = 3.1  # 핵심 요약 카드에서 항목 글이 놓이는 폭 (인치, 앞점 자리를 뺀 값)
 SUMMARY_POINT_CHARS = 18  # 핵심 요약 칸에 되풀이해 보이는 항목 이름의 길이 상한 (카드 한 줄)
 # 요약 줄 이름과 뜻이 같은 섹션 이름들: 섹션을 '제안' 대신 '해결' 로 부르는 구성안에서도 카드가 비지 않게 (2026-12-31 결함 "카드 아래 글이 빈다")
 SUMMARY_SECTIONS = {
@@ -2641,6 +2668,33 @@ def _point_names(slide: dict) -> list[str]:
     return [n for n in names if n and len(n) <= SUMMARY_POINT_CHARS]
 
 
+def _point_lines(slide: dict) -> tuple[list[str], int]:
+    """요약 카드에 옮길 줄들과, 그 가운데 뜻이 통하는(설명이 붙은) 줄의 수. `이름: 설명` 이 두 줄 안에 들어가면 그대로, 길면 설명만, 그것도 길면 이름만 쓴다.
+    글을 자르거나 새로 쓰지 않는다."""
+    kind = slide.get("kind")
+    if kind == "kpi" or (kind == "diagram" and slide.get("diagram_type") == "before_after"):
+        names = _point_names(slide)
+        return names, len(names)
+    if kind == "bullets":
+        pairs = [_split_head(b) for b in _list(slide, "bullets")]
+    elif kind == "diagram":
+        pairs = [(n["label"], n["detail"]) for n in _nodes(slide)]
+    elif kind == "steps":
+        pairs = [(_clean(st.get("name")).strip(), _clean(st.get("detail")).strip()) for st in _list(slide, "steps") if isinstance(st, dict)]
+    elif kind == "table" and slide.get("variant") == "cause_method":
+        pairs = [_split_head(r[1]) for r in _list(slide, "rows") if isinstance(r, (list, tuple)) and len(r) > 1]
+    else:
+        names = _point_names(slide)
+        return names, 0
+    lines, whole = [], 0
+    for name, detail in pairs:
+        found = next((t for t in ((f"{name}: {detail}" if name and detail else ""), detail) if t and _est_lines(t, T_BODY, SUMMARY_POINT_W) <= 2), "")
+        whole += bool(found) and (bool(name) or len(found) >= 10)  # 머리말도 설명도 아닌 짧은 줄은 이름표나 다름없다
+        if found or (name and len(name) <= SUMMARY_POINT_CHARS):
+            lines.append(found or name)
+    return lines, whole
+
+
 def _summary_pages(label: str, slides: list[dict]) -> list[list[dict]]:
     """요약 줄 이름에 맞는 섹션의 장 묶음들: 글자까지 같은 섹션이 먼저, 그다음 뜻이 같은 이름이 든 섹션 (구성안에 나온 순서)."""
     groups: dict[str, list[dict]] = {}
@@ -2654,14 +2708,20 @@ def _summary_pages(label: str, slides: list[dict]) -> list[list[dict]]:
 
 
 def summary_points(summary: dict, slides: list[dict]) -> list[list[str]]:
-    """핵심 요약 세 칸(`과제: …`·`제안: …`·`효과: …`)마다, 그 섹션에서 항목 이름이 둘 이상인 첫 장의 이름 3개까지.
-    그런 장이 없으면 그 섹션 장들의 제목을 쓴다 (그래프뿐인 섹션). 맞는 섹션이 없으면 빈 목록이고, 그리는 쪽이 카드를 낮춘다."""
+    """핵심 요약 세 칸(`과제: …`·`제안: …`·`효과: …`)의 항목. 구성안에 적힌 요약 항목(`rows`, 카드마다 한 줄)이 있으면 그것을 쓴다.
+    없으면 그 섹션에서 설명이 붙은 줄이 둘 이상인 첫 장의 줄 3개까지, 그런 장이 없으면 장 제목 둘(제목은 결론 문장이다), 그것도 없으면 이름.
+    이름만 옮기면 뜻이 통하지 않는다 (2026-12-31 "높은 온도", "의무 밖"). 맞는 섹션이 없으면 빈 목록이고, 그리는 쪽이 카드를 낮춘다."""
     out = []
-    for line in _list(summary, "bullets")[:3]:
+    own = [[_clean(c).strip() for c in row if _clean(c).strip()][:3] if isinstance(row, (list, tuple)) else [] for row in _list(summary, "rows")]
+    for k, line in enumerate(_list(summary, "bullets")[:3]):
+        if k < len(own) and own[k]:
+            out.append(own[k])
+            continue
         groups = _summary_pages(_clean(line).partition(":")[0].strip(), slides)
-        found = [_point_names(s) for group in groups for s in group]
+        found = [_point_lines(s) for group in groups for s in group]
         titles = [t for group in groups[:1] for t in (_headline_text(_clean(s.get("title"))) for s in group) if t]
-        out.append(next((names[:3] for names in found if len(names) >= 2), titles[:2]))
+        whole = next((lines[:3] for lines, n in found if n >= 2 and n >= min(len(lines), 3)), None)
+        out.append(whole or (titles[:2] if len(titles) >= 2 else next((lines[:3] for lines, _ in found if len(lines) >= 2), titles[:2])))
     return out
 
 
@@ -2877,6 +2937,11 @@ def _notes(slide, data: dict, source_labels: dict[str, str] | None = None):
         blocks.append("\n".join([f"[{ontology.term('check_item')}]", *[c for c in checks if c not in done]]))
     if [c for c in checks if c in done]:
         blocks.append("\n".join(["[확인함]", *[c for c in checks if c in done]]))
+    if data.get("variant") == "risk_cards":
+        from app import deck_layouts
+
+        if lines := deck_layouts.hidden_answers(data):  # 정할 것과 정하는 방법만 보이는 카드: 그리지 않은 대응 문장을 남긴다
+            blocks.append("\n".join(["[카드에 쓰지 않은 대응]", *lines]))
     if _clean(data.get("_unused_message")).strip():
         blocks.append("\n".join(["[장에 쓰지 않은 결론 문장]", _clean(data["_unused_message"]).strip()]))
     if blocks:

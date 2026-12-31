@@ -38,6 +38,8 @@
   <div class="fld wide" data-kinds="cover"><label for="s{{ i }}-facts">핵심 세 마디 (한 줄에 <code>값 | 이름</code>, 3줄까지)</label><textarea id="s{{ i }}-facts" name="cover_facts" rows="3">{{ f.cover_facts }}</textarea>
     <p class="help">예: <code>2곳 | 실증 청사</code>. 값은 8자, 이름은 10자 안쪽. 본문에 없는 숫자를 쓰면 제안서를 만들 때 품질 검사가 알려 줘요.</p></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-bul">글머리 (한 줄에 하나)</label><textarea id="s{{ i }}-bul" name="bullets" rows="4">{{ f.bullets }}</textarea></div>
+  <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-smr">요약 항목 (핵심 요약 흐름, 카드 순서대로 한 줄에 <code>항목 | 항목 | 항목</code>)</label><textarea id="s{{ i }}-smr" name="summary_rows" rows="2">{{ f.summary_rows }}</textarea>
+    <p class="help">카드마다 3개까지, 문장처럼 읽히게 써요. 비워 두면 뒤 장의 글에서 골라 넣어요. 한 카드만 비울 때는 <code>-</code> 를 쓰세요.</p></div>
   <div class="fld wide" data-kinds="bullets"><label for="s{{ i }}-rem">남는 문제 (아이콘 카드, 글머리 순서대로 한 줄에 하나)</label><textarea id="s{{ i }}-rem" name="remains" rows="2">{{ f.remains }}</textarea>
     <p class="help">글머리마다 그대로 두면 남는 문제예요. 자료에 있는 것만 쓰고, 비울 자리에는 <code>-</code> 를 쓰세요.</p></div>
   {% set cur_dtype = f.diagram_type or "layers" %}
@@ -75,6 +77,8 @@
     <div class="fld wide"><label for="s{{ i }}-col">열 이름 (<code>|</code>로 구분)</label><input id="s{{ i }}-col" type="text" name="columns" value="{{ f.columns }}"></div>
     <div class="fld wide"><label for="s{{ i }}-rows">행 (한 줄에 한 행, 칸은 <code>|</code>로 구분)</label><textarea id="s{{ i }}-rows" name="rows" rows="4">{{ f.rows }}</textarea>
       <p class="help">표 칸 안에는 <code>|</code>를 쓸 수 없어요.</p></div>
+    <div class="fld wide"><label for="s{{ i }}-best">추천 열 (선택)</label><input id="s{{ i }}-best" type="text" name="best_column" value="{{ f.best_column }}">
+      <p class="help">권하는 열의 이름을 열 이름과 똑같이 써요. 그 열이 진하게 보여요. 비교표 모양은 늘 둘째 열을 강조해요.</p></div>
   </div>
   <div data-kinds="steps" class="fgrid wide">
     <div class="fld wide"><label for="s{{ i }}-steps">단계 (한 줄에 <code>단계 이름: 설명</code>, 최대 5단계)</label><textarea id="s{{ i }}-steps" name="steps" rows="4">{{ f.steps }}</textarea>

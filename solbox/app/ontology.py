@@ -2028,7 +2028,7 @@ SLIDE_FORM_LABELS = {
     "cover_art": "표지 그림", "cover_facts": "핵심 세 마디",
     "remains": "남는 문제", "decide": "정할 것", "how": "정하는 방법", "step_tasks": "단계별 하는 일", "step_outputs": "단계별 결과물",
     "aux_kpis": "보조 숫자 띠", "aux_chart_type": "보조 그래프 종류", "aux_chart_data": "보조 그래프 값", "aux_unit": "보조 그래프 단위", "aux_note": "보조 그래프 기준",
-    "ev_chart_title": "그래프 제목", "ev_list_title": "목록 제목", "ev_list": "오른쪽 목록", "ev_sides": "두 구간",
+    "ev_chart_title": "그래프 제목", "ev_list_title": "목록 제목", "ev_list": "오른쪽 목록", "ev_sides": "두 구간", "summary_rows": "요약 항목", "best_column": "추천 열",
     "section": "섹션", "icons": "아이콘", **{f"variant_{k}": "모양" for k in ("bullets", "two_column", "table", "steps", "kpi", "diagram")},
 }
 # 장 모양 (제안서 스킬 3): 종류마다 기본("")과 고를 수 있는 모양. 빈 값은 지금 모양(기본)이다. 한도를 넘으면 그릴 때 기본 모양으로 돌아간다 (`deck.paginate`).
@@ -2044,7 +2044,7 @@ SLIDE_VARIANTS: dict[str, dict[str, str]] = {
 }
 SLIDE_VARIANT_HELP = {
     "icon_cards": "항목 3~5개, 한 줄에 `이름: 설명`, 아이콘 줄과 순서를 맞춰요. 항목마다 남는 문제, 카드 아래 숫자 띠나 그래프를 더할 수 있어요",
-    "summary_flow": "정확히 3줄 (`과제: …`, `제안: …`, `효과: …`), 아래 숫자 띠는 표지 핵심 세 마디",
+    "summary_flow": "정확히 3줄 (`과제: …`, `제안: …`, `효과: …`), 카드 안 항목은 요약 항목 칸, 아래 숫자 띠는 표지 핵심 세 마디",
     "risk_cards": "왼쪽에 위험 이름, 오른쪽에 같은 순서로 대응 (2~4쌍). 정할 것과 정하는 방법을 더할 수 있어요",
     "comparison": "열 3~4개(첫 열 항목, 둘째 열 우리 제안), 칸에 ✓·✗ 또는 짧은 값, 행 2~7개",
     "roadmap": "단계 3~5개, 아이콘 줄과 순서를 맞춰요. 단계마다 하는 일 2개와 결과물을 더할 수 있어요",
@@ -2056,6 +2056,7 @@ SLIDE_VARIANT_HELP = {
     "steps_evidence": "단계 3~5개, 아래 보조 칸에 그래프와 오른쪽 목록 2~4개를 넣어요. 아이콘은 단계 다음에 목록 순서로 써요",
 }
 # 근거를 함께 보이는 모양의 칸 (2026-12-31): 폼 칸 이름 -> 구성안 키. 새 키를 만들지 않고 다른 장이 쓰던 칸을 그 모양에서 다시 쓴다
+EVIDENCE_VARIANTS = ("chart_reasons", "split_causes", "cause_method", "steps_evidence")
 EVIDENCE_FIELDS = {"ev_chart_title": "left_title", "ev_list_title": "right_title", "ev_list": "right", "ev_sides": "nodes"}
 DEFAULT_SECTIONS = ("과제", "제안", "실행", "효과", "왜 우리인가")
 SUMMARY_SECTION = "핵심 요약"

@@ -63,6 +63,9 @@ def _slide_lines(s: dict) -> list[str]:
             out.append(f"- {_md(s.get(f'{side}_title')) or ('왼쪽' if side == 'left' else '오른쪽')}:")
             extras = (("decide", "정할 것"), ("how", "정하는 방법")) if side == "right" else ()
             out += [f"  - {_md(b)}" + _extra(s, i, *extras) for i, b in enumerate(s.get(side) or [])]
+    if kind == "bullets" and s.get("rows"):  # 핵심 요약 카드의 항목
+        out.append("- 카드 안 항목:")
+        out += [f"  - {_md((s.get('bullets') or [])[i]).partition(':')[0]}: " + " / ".join(_md(c) for c in row if c) for i, row in enumerate(s["rows"]) if any(row) and i < len(s.get("bullets") or [])]
     if s.get("variant") in ("chart_reasons", "steps_evidence") and s.get("left_title"):  # 근거를 함께 보이는 모양의 칸
         out.append(f"- 그래프 제목: {_md(s['left_title'])}")
     if s.get("variant") == "steps_evidence" and s.get("right"):
@@ -75,6 +78,8 @@ def _slide_lines(s: dict) -> list[str]:
         cols = [_md(c) for c in s["columns"]]
         out += ["", "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
         out += ["| " + " | ".join(_md(c) for c in row) + " |" for row in s.get("rows") or []]
+        if s.get("center"):
+            out += ["", f"- 추천 열(진하게): {_md(s['center'])}"]
         out.append("")
     if kind == "steps" and s.get("steps"):
         out.append("- 단계:")
