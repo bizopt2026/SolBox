@@ -321,10 +321,10 @@ def test_convert_only_when_won_and_once(user_client, db, settings):
     o = _opp_via_post(user_client, db, c, bm_id=str(bm.id))
     assert user_client.post(f"/opportunities/{o.id}/convert", data={"mode": "create", "name": "프로젝트"}).status_code == 400
     assert db.query(Project).count() == 0
-    assert "프로젝트로 전환" not in user_client.get(f"/opportunities/{o.id}").text
+    assert "프로젝트 만들기" not in user_client.get(f"/opportunities/{o.id}").text
     user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"})
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert f'href="/opportunities/{o.id}/convert"' in page and "프로젝트로 전환" in page
+    assert f'href="/opportunities/{o.id}/convert"' in page and "프로젝트 만들기" in page
     form = user_client.get(f"/opportunities/{o.id}/convert").text
     assert 'value="전력 절감 사업"' in form and 'name="mode"' in form  # 이름을 채워 둔다 (고칠 수 있다)
     r = user_client.post(f"/opportunities/{o.id}/convert", data={"mode": "create", "name": "한빛 전력 절감"}, follow_redirects=False)
@@ -342,7 +342,7 @@ def test_convert_only_when_won_and_once(user_client, db, settings):
     user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "hold"})
     db.refresh(o)
     assert o.project_id == p.id and db.query(Project).count() == 1
-    assert "프로젝트로 전환" not in user_client.get(f"/opportunities/{o.id}").text
+    assert "프로젝트 만들기" not in user_client.get(f"/opportunities/{o.id}").text
     assert f'href="/projects/{p.id}"' in user_client.get(f"/opportunities/{o.id}").text
     # 프로젝트 쪽에서도 어느 영업기회에서 왔는지 보인다
     proj = user_client.get(f"/projects/{p.id}").text
