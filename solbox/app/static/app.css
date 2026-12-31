@@ -510,8 +510,8 @@ a.chip-x:hover { border-color: var(--brand); text-decoration: none; }
 summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 /* 펼침 표시는 화면 전체가 같은 꺾쇠 하나 (unslop 2026-12-09: ▶·▸·▾ 글자와 브라우저 삼각형이 섞여 있었다). 자기 표시가 있는 펼침(아래 각 구역)은 빼고, 버튼 모양 펼침에는 붙이지 않는다 */
-details:not(.m-menu, .jobtray, .stage-legend, .cust-more, .tool-more, .card-add, .fu-bulk-mode, .section, .slide-card, .trend-card, .formsec, .home-more, .ai-dock, .navg-fold) > summary:not(.button, .card-head, .navg-title)::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 10px 2px 2px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
-details[open]:not(.m-menu, .jobtray, .stage-legend, .cust-more, .tool-more, .card-add, .fu-bulk-mode, .section, .slide-card, .trend-card, .formsec, .home-more, .ai-dock, .navg-fold) > summary:not(.button, .card-head, .navg-title)::before { margin-bottom: 4px; transform: rotate(45deg); }
+details:not(.m-menu, .jobtray, .stage-legend, .cust-more, .tool-more, .card-add, .fu-bulk-mode, .section, .slide-card, .trend-card, .formsec, .home-more, .ai-dock, .navg-fold, .t-more) > summary:not(.button, .card-head, .navg-title)::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 10px 2px 2px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+details[open]:not(.m-menu, .jobtray, .stage-legend, .cust-more, .tool-more, .card-add, .fu-bulk-mode, .section, .slide-card, .trend-card, .formsec, .home-more, .ai-dock, .navg-fold, .t-more) > summary:not(.button, .card-head, .navg-title)::before { margin-bottom: 4px; transform: rotate(45deg); }
 details.more > summary, details.dir-more > summary, details.dir-rest > summary { color: var(--brand); font-weight: 500; }
 details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: var(--s2); }
 .file-list > summary { margin: var(--s2) 0; font-weight: 500; }
@@ -2667,7 +2667,7 @@ button.star.on { color: var(--warn); }
 .t-h { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-right: 28px; }
 .t-h b { font-weight: var(--fw-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-h time { flex: none; font-size: var(--fs-small); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.t-x { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.t-x { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .t-more > summary { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; list-style: none; border-radius: var(--r-sm); color: var(--ink-3); font-size: 17px; line-height: 1; cursor: pointer; }
 .t-more > summary::-webkit-details-marker { display: none; }
 .t-more > summary:hover, .t-more[open] > summary { background: var(--sunken); color: var(--ink); }
