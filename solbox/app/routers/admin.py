@@ -19,7 +19,7 @@ from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
 from app import notices
 from app.db import get_db
-from app.main import render
+from app.main import job_link, render
 from app.labels import ERROR_KINDS, RESEARCH_AREAS, WEEKDAYS
 from app.models import AIJob, ResearchRun, ResearchTopic, Team, User
 from app.research import KEYWORDS_JOB_KIND, Schedule, get_schedule, set_schedule
@@ -518,6 +518,14 @@ def _update_ctx(request: Request) -> dict:
             "running": update.state()["state"] == "running", "supervised": update.is_supervised()}
 
 
+def _failed_href(request: Request, job: AIJob | None) -> str | None:
+    """"최근 AI 오류" 줄에서 그 작업의 화면으로 가는 주소. 후속 질문은 실행 주소가 원래 조사의 그 질문 자리로 보낸다 (`research.run_page`).
+    활동 기록 초안은 요청한 사람만 열 수 있어 남의 것이면 링크를 두지 않는다."""
+    if job is None or (job.kind == "activity_structure" and job.requester_id != request.state.user.id):
+        return None
+    return job_link(request.app.state.session_factory, job)
+
+
 def _system_page(request: Request, db: Session, error: str | None = None, status_code: int = 200):
     s = request.app.state.settings
     now = datetime.now()
@@ -537,7 +545,7 @@ def _system_page(request: Request, db: Session, error: str | None = None, status
         running=db.query(AIJob).filter_by(status="running").count(),
         schedule=schedule,
         next_run=next_run, scheduler_off=not s.scheduler_enabled,
-        last_failed=last_failed,
+        last_failed=last_failed, failed_href=_failed_href(request, last_failed),
         failed_text=ERROR_KINDS.get(last_failed.shown_error_kind, ERROR_KINDS["unknown"]) if last_failed else None,
         ping=_ping_state(db),
         checks=_check_rows(s),
@@ -564,6 +572,14 @@ def ai_check(admin: User = Depends(require_admin), db: Session = Depends(get_db)
     if waiting is None:  # 한 번에 하나만 확인한다
         enqueue(db, PING_KIND, {}, admin.id)
     return notices.redirect("/admin/system", "ai_check")
+
+
+@router.post("/system/ai-error/{job_id}/seen")
+def ai_error_seen(job_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """"확인함": 그 실패만 "최근 AI 오류" 줄과 맨 위 "확인할 것"에서 뺀다. 작업 기록은 관리 › AI 작업에 그대로 있다."""
+    if not failures.mark_seen(db, job_id):
+        raise HTTPException(status_code=404, detail="실패한 작업을 찾을 수 없어요.")
+    return notices.redirect("/admin/system", "ai_error_seen")
 
 
 @router.post("/system/backup")
