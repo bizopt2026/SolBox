@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, deck_icons, materials, ontology
+from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
 from app.ai import skills as skill_files
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS, load_prompt, run_json
@@ -630,7 +630,9 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
         if p.active_job_id != job_id:
             return "superseded"
     outline = flag_skill_leaks(outline, skills_record["items"])
-    outline = {**outline, "slides": materials.flag_ai_slides(db, p, outline["slides"])}
+    slides, raised = deck_promote.promote(materials.flag_ai_slides(db, p, outline["slides"]))  # 글을 다 확인한 뒤 한 번 (검토를 쓰든 버리든): 이미 있는 내용으로 새 모양을 그릴 수 있으면 모양만 바꾼다
+    log.info("outline layouts: %d raised, %d with evidence (job %s)", raised, deck_promote.evidence_count(slides), job_id)
+    outline = {**outline, "slides": slides}
     made = {"standard": OUTLINE_STANDARD, **({"skills_key": ask.key} if ask is not None else {})}
     p.outline = {**outline, "skills": skills_record, "made": made}  # 검토(`accept_review`)는 이 키들을 모르므로 검토 뒤에 붙인다
     p.outline_updated_at = datetime.now()
@@ -749,7 +751,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
-    slides[index] = materials.recheck(base, materials.flag_ai_slides(db, p, [materials.keep_notes(base, new)])[0])  # 글이 바뀌었으니 미확인 자료의 확인함은 다시 받는다
+    slides[index] = materials.recheck(base, deck_promote.drop_sides(materials.flag_ai_slides(db, p, [materials.keep_notes(base, new)])[0]))  # 글이 바뀌었으니 미확인 자료의 확인함은 다시 받는다. 고른 모양은 바꾸지 않는다
     p.active_job_id = None
     save_outline(db, p, slides, undo={"index": index, "slide": base})
     return "ok"

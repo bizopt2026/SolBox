@@ -19,9 +19,9 @@ from pptx.util import Inches, Pt
 from app import deck as D
 from app import deck_layouts as L
 
-VARIANTS = ("chart_reasons", "split_causes", "cause_method", "steps_evidence")
+VARIANTS = D.ontology.EVIDENCE_VARIANTS
 X0, W0 = D.MARGIN * 72, 899.3      # 본문 왼쪽 끝과 폭 (pt)
-R_CARD, R_SOFT = 7.2, 6.0
+R_CARD, R_SOFT, R_STEP = 7.2, 6.0, 6.1
 STACK_COLORS = {2: (D.BRAND, D.GRID_GREY), 3: (D.BRAND, D.SERIES_LIGHT, D.GRID_GREY)}
 
 
@@ -46,7 +46,7 @@ def _text(slide, x, y, w, h, text, pt, *, name, bold=False, color=D.TEXT, align=
 
 
 def _card(slide, x, y, w, h, *, soft=False, fill=None, name="카드"):
-    return D._card(slide, _p(x), _p(y), _p(w), _p(h), fill=fill if fill is not None else (D.BRAND_PALE if soft else D.WHITE), radius=_p(R_SOFT if soft else R_CARD),
+    return D._card(slide, _p(x), _p(y), _p(w), _p(h), fill=fill if fill is not None else (D.BRAND_PALE if soft else D.WHITE), radius=_p(R_SOFT if soft else R_STEP if fill is not None else R_CARD),
                    shadow=not soft and fill is None, name=name)
 
 
@@ -140,7 +140,7 @@ def _hide_axes(chart):
     cat.major_tick_mark = cat.minor_tick_mark = XL_TICK_MARK.NONE
     cat.format.line.color.rgb = D.AXIS_GREY
     cat.format.line.width = Pt(0.75)
-    D._chart_font(cat.tick_labels.font, D.T_BODY, D.FONT_B, D.INK)
+    D._chart_font(cat.tick_labels.font, D.T_BODY, D.FONT, D.INK)
     val.has_major_gridlines = False
     val.major_tick_mark = val.minor_tick_mark = XL_TICK_MARK.NONE
     val.visible = False
@@ -160,7 +160,7 @@ def _bars(slide, data: dict, x, y, w, h):
             for item, color in zip(plot.series, (D.SERIES_LIGHT, D.BRAND)):
                 item.format.fill.fore_color.rgb = color
         D._chart_font(plot.data_labels.font, D.T_BODY, D.FONT_B, D.INK)
-        D._chart_font(chart.category_axis.tick_labels.font, D.T_BODY, D.FONT_B, D.INK)
+        D._chart_font(chart.category_axis.tick_labels.font, D.T_BODY, D.FONT, D.INK)
         if chart.has_legend:
             chart.legend.position = XL_LEGEND_POSITION.TOP
         D._chart_clean(chart)
@@ -368,7 +368,7 @@ def _plan_methods(data: dict, room: float):
     h, gains = _method_height(data, room), any(r[3] for r in rows)
     desc_w = 364.0 if gains else 570.0
     for cause, name, desc, gain in rows:
-        if not _one(cause, D.T_H2, 194.4) or not _one(name, D.T_H2, 360) or 25.9 + _desc_h(desc, desc_w) > h - 4 or _h(gain, D.T_BODY, 194, 1.2) > h - 4:
+        if not _one(cause, D.T_H2, 194.4) or not _one(name, D.T_H2, 360) or 25.9 + _desc_h(desc, desc_w) > h - 4 or _h(gain, D.T_BODY, 194, L.DESC_LS) > h - 4:
             return None
     return h if h >= 45 else None
 
@@ -397,7 +397,7 @@ def _draw_methods(slide, data, top, bottom):
         _text(slide, 343.6, ty + 25.9 + gap, w, dh, desc, D.T_BODY, name="방법 설명", ls=L.DESC_LS)
         if gain:
             _rule(slide, 714, y + h / 2 - 18.7, 714, y + h / 2 + 18.7)
-            _text(slide, 727, y, 200, h, gain, D.T_BODY, name="얻는 것", bold=True, color=D.BRAND, ls=1.2)
+            _text(slide, 727, y, 200, h, gain, D.T_BODY, name="얻는 것", bold=True, color=D.BRAND, ls=L.DESC_LS)
 
 
 # ---------------------------------------------------------------- D. 단계와 근거

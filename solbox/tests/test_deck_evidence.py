@@ -301,9 +301,10 @@ def test_summary_cards_are_not_empty_when_section_names_differ(tmp_path):
     """결함: '제안' 섹션이 없고 '해결'·'원인' 을 쓰거나, 과제가 그래프뿐이고 효과가 도입 전후뿐이면 카드 아래 글이 비었다."""
     slides, _ = _build(tmp_path, [SUMMARY, CHART, B, C, AFTER])
     page, items = _summary_items(slides)
-    assert items == [["설치 시기", "부분 교체", "높은 구매비"], ["분기 점검", "구축형 묶음", "대여형 이용료"], ["옛 구역까지 계측", "초기 구매 없음", "원격 확인"]]
+    assert items[:2] == [B["bullets"][:3], [r[1] for r in C["rows"][:3]]]  # 이름만 옮기지 않고 설명까지 (2026-12-31 "뜻이 안 통함")
+    assert items[2:] == [["옛 구역까지 계측", "초기 구매 없음", "원격 확인"]]
     everything = _flat("\n".join(_text(s) for s in slides if s is not page))
-    assert all(_flat(x) in everything for card in items for x in card)  # 뒤의 장에 있는 글만 옮긴다
+    assert all(_flat(part) in everything for card in items for x in card for part in x.split(": "))  # 뒤의 장에 있는 글만 옮긴다
 
 
 def test_summary_card_uses_page_titles_when_only_a_chart_is_left(tmp_path):

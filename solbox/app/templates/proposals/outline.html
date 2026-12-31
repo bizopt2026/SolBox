@@ -99,7 +99,9 @@
     <thead><tr>{% for c in s.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
     <tbody>{% for row in s.rows %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
+  {% if s.center %}<p class="muted">추천 열: {{ s.center }}</p>{% endif %}
   {% endif %}
+  {% if s.kind == "bullets" and s.rows %}<p class="muted">카드 안 항목</p><ul>{% for row in s.rows %}{% if row %}<li>{{ row | join(" · ") }}</li>{% endif %}{% endfor %}</ul>{% endif %}
   {% if s.kind == "steps" and s.steps %}<ol>{% for st in s.steps %}<li><strong>{{ st.name }}</strong>{% if st.detail %} — {{ st.detail }}{% endif %}{% if st.tasks %} <span class="muted">하는 일: {{ st.tasks | join(", ") }}</span>{% endif %}{% if st.output %} <span class="muted">결과물: {{ st.output }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
   {% if s.variant in ("chart_reasons", "steps_evidence") and s.left_title %}<p class="muted">그래프 제목: {{ s.left_title }}</p>{% endif %}
   {% if s.variant == "steps_evidence" and s.right %}<p class="muted">{{ s.right_title or "오른쪽 목록" }}</p><ul>{% for b in s.right %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}

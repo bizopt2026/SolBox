@@ -810,8 +810,31 @@ def withheld(outline: dict | None) -> list[int]:
     return out
 
 
+def _without_numbers(slide: dict, numbers: set[str]) -> dict:
+    """글머리에서 이 숫자가 든 줄을 빼고, 줄과 짝을 이루는 칸(요약 항목 `rows`, 남는 문제 `remains`)도 같은 기준으로 거른다. 남은 줄과 짝의 순서는 그대로다."""
+    from app.proposals import _numbers
+
+    def ok(text) -> bool:
+        return not _numbers([str(text or "")]) & numbers
+
+    lines = slide.get("bullets") or []
+    keep = [i for i, b in enumerate(lines) if ok(b)]
+    out = {**slide, "bullets": [lines[i] for i in keep]}
+    if slide.get("kind") == "bullets" and (rows := slide.get("rows")):
+        rows = [[c for c in rows[i] if ok(c)] if i < len(rows) else [] for i in keep]
+        out["rows"] = rows if any(rows) else []
+    if remains := slide.get("remains"):
+        remains = [remains[i] if i < len(remains) and ok(remains[i]) else "" for i in keep]
+        out["remains"] = remains if any(remains) else []
+    if slide.get("kind") == "bullets" and slide.get("icons"):  # 아이콘도 글머리와 같은 순서다
+        out["icons"] = [ic for i, ic in enumerate(slide["icons"]) if i in keep or i >= len(lines)]
+    if slide.get("needs_check"):  # 내보내기의 작성자 확인 사항
+        out["needs_check"] = [n for n in slide["needs_check"] if ok(n)]
+    return out
+
+
 def customer_outline(outline: dict) -> dict:
-    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 요약 장과 표지에서 그 장에만 있던 숫자가 든 줄도 뺀다. 뺄 것이 없으면 그대로."""
+    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 요약 장과 표지에서 그 장에만 있던 숫자가 든 줄과 항목도 뺀다. 뺄 것이 없으면 그대로."""
     from app.proposals import _numbers, _visible_texts, clean_cover_facts
 
     held = withheld(outline)
@@ -823,7 +846,7 @@ def customer_outline(outline: dict) -> dict:
     out = []
     for s in slides:
         if only and not s.get("sources"):
-            s = {**s, "bullets": [b for b in s.get("bullets") or [] if not _numbers([b]) & only]}
+            s = _without_numbers(s, only)
             s |= {k: "" for k in ("subtitle", "key_message") if _numbers([str(s.get(k) or "")]) & only}
         out.append(s)
     if out and out[0].get("kind") == "cover":

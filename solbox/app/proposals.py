@@ -789,6 +789,8 @@ def _fit_evidence(s: dict, nodes: list[dict]) -> None:
             s["nodes"] = nodes
         else:
             s["needs_check"].append("두 구간으로 나뉘지 않아 구간 띠를 뺐어요. 빠진 구간: " + ", ".join(n["label"] for n in nodes))
+    elif s["kind"] == "bullets" and v in ("", "icon_cards") and len(nodes) == 2 and len(s["bullets"]) >= 2:  # 카드 장에 두 구간도 적었다: `deck_promote` 가 경계와 원인으로 올리거나 확인할 점으로 옮긴다
+        s["nodes"] = nodes
     elif v == "chart_reasons" and not (s["series"] or s["kpis"]):
         s["variant"] = "icon_cards"
     elif v == "steps_evidence" and not (s["series"] or s["right"]):
@@ -813,6 +815,15 @@ def _chart_type(value) -> str:
 def strip_title_period(title: str) -> str:
     """장 제목 끝의 마침표를 뗀다 (사용자 결정 2026-11-24: 제목은 마침표로 끝내지 않는다). 물음표·느낌표는 둔다."""
     return str(title or "").strip().rstrip(".。．").rstrip()
+
+
+SUMMARY_ROW_ITEMS = 3
+
+
+def summary_rows(rows: list[list[str]], count: int) -> list[list[str]]:
+    """핵심 요약 카드의 항목: 카드마다 한 줄, 한 줄에 3개까지. 채운 카드가 하나도 없으면 빈 목록."""
+    out = [[c.strip() for c in row if c.strip()][:SUMMARY_ROW_ITEMS] for row in rows[:count]]
+    return out if any(out) else []
 
 
 def _to_bullets(s: dict, lines: list[str]) -> None:
@@ -896,8 +907,15 @@ def _clean_visuals(s: dict) -> None:
         _fit_evidence(s, nodes)
     if s["kind"] != "chart" and not s["series"]:
         s["chart_type"] = s["unit"] = ""
+    if s["kind"] == "table":  # 표의 `center` 는 권하는 열 이름이다: 열 이름과 다르면 어느 열인지 알 수 없다
+        best = s["center"]
+        if best and best not in [c.strip() for c in s["columns"][1:]]:
+            s["needs_check"].append(f"추천 열 이름이 표에 없어 강조하지 않았어요: {best}")
+            best = ""
     if s["kind"] != "diagram":
         s["diagram_type"] = s["center"] = s["axis_x"] = s["axis_y"] = ""
+    if s["kind"] == "table":
+        s["center"] = best
     if s["kind"] not in ("kpi", "chart", "diagram") and not s["series"]:
         s["note"] = ""
 
@@ -1052,6 +1070,8 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
         if s["kind"] == "table":
             n = len(s["columns"])
             s["rows"] = [(row + [""] * n)[:n] for row in rows]
+        elif clean_variant(s["kind"], s.get("variant")) == "summary_flow":
+            s["columns"], s["rows"] = [], summary_rows(rows, len(s["bullets"]))
         else:
             s["columns"], s["rows"] = [], []
         steps = [{"name": st["name"].strip(), "detail": st["detail"].strip(), "tasks": _strip_list(st.get("tasks") or [])[:MAX_STEP_TASKS], "output": st.get("output", "").strip()}
@@ -1132,6 +1152,10 @@ def slide_from_form(kind: str, form) -> dict:
         s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
     elif kind == "bullets":
         s["bullets"] = _lines(form.get("bullets"))
+        if raw := _lines(form.get("summary_rows")):
+            if s["variant"] != "summary_flow":
+                raise ValueError("요약 항목 칸은 핵심 요약 흐름 모양에서만 써요. 모양을 바꾸거나 칸을 비우세요.")
+            s["rows"] = summary_rows([[c for c in _cells("" if line == BLANK_LINE else line)] for line in raw], len(s["bullets"]))
     elif kind == "two_column":
         s["left_title"], s["right_title"] = text("left_title"), text("right_title")
         s["left"], s["right"] = _lines(form.get("left")), _lines(form.get("right"))
@@ -1143,6 +1167,9 @@ def slide_from_form(kind: str, form) -> dict:
             raise ValueError(NO_COLUMNS)
         s["columns"] = columns
         s["rows"] = [(row + [""] * len(columns))[: len(columns)] for row in rows]
+        s["center"] = text("best_column")
+        if s["center"] and s["center"] not in columns[1:]:
+            raise ValueError("추천 열은 둘째 열부터의 열 이름과 똑같이 써 주세요.")
     elif kind == "steps":
         steps = []
         for line in _lines(form.get("steps")):
@@ -1340,6 +1367,11 @@ def slide_to_form(slide: dict) -> dict:
         out[key] = "\n".join(slide.get(key) or [])
     out["columns"] = " | ".join(slide.get("columns") or [])
     out["rows"] = "\n".join(" | ".join(row) for row in slide.get("rows") or [])
+    flow = slide.get("kind") == "bullets"
+    out["summary_rows"] = _join_aligned([" | ".join(c for c in row if c) for row in slide.get("rows") or []]) if flow else ""
+    if flow:
+        out["rows"] = ""
+    out["best_column"] = (slide.get("center") or "") if slide.get("kind") == "table" else ""
     out["steps"] = "\n".join(f"{st['name']}: {st['detail']}" if st["detail"] else st["name"] for st in slide.get("steps") or [])
     for key in VISUAL_TEXT_FIELDS:  # 옛 구성안에는 이 키들이 없다
         out[key] = slide.get(key) or ""

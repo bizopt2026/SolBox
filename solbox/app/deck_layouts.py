@@ -29,7 +29,7 @@ PAD_V = 0.22          # 카드 안 위아래 여백
 NAME_GAP = 0.04       # 이름과 설명 사이
 BLOCK_GAP = 0.16      # 카드 안 덩어리 사이, 카드와 보조 구역 사이
 LABEL_H = 0.26        # 이름표(12pt) 한 줄
-DESC_LS = 1.25        # 설명 줄 간격
+DESC_LS = D.BODY_LS   # 설명 줄 간격
 ICON_D = 0.6          # 카드 머리의 아이콘 원
 FILL_MIN = D.FILL_MIN       # 카드 글이 쓸 자리의 이 비율보다 적게 차면 가로 줄 배치로 바꾼다
 STRETCH = 1.12        # 카드를 글 높이보다 이만큼까지만 늘린다
@@ -79,7 +79,7 @@ def fits(slide: dict) -> bool:
     room = D.BODY_BOTTOM - D._body_top(slide) - D._message_shift(slide)
     if v == "comparison":
         cols, rows = D._list(slide, "columns"), D._list(slide, "rows")
-        if not (3 <= len(cols) <= 4 and 2 <= len(rows) <= 7):
+        if not (3 <= len(cols) <= 4 and 2 <= len(rows) <= 7) or D.best_column(slide) > 1:  # 둘째 열이 아닌 열을 권하는 표는 기본 표로 그린다
             return False
         return _comparison_row_need(slide) <= min(COMPARISON_ROW_MAX, (room - COMPARISON_HEAD_H) / len(rows))
     if v == "ring" and slide.get("diagram_type") != "hub":
@@ -171,6 +171,22 @@ def _icon_mark(slide, x, y, d, icon: str, index: int, *, tone="white"):
 def _icon(slide: dict, i: int) -> str:
     icons = list(slide.get("icons") or [])
     return icons[i] if i < len(icons) else ""
+
+
+def whole_icons(data: dict) -> list[str]:
+    """아이콘 줄을 묶음마다 맞춘다: 나란한 항목 가운데 하나라도 아이콘이 없으면 그 묶음은 모두 번호로 그린다 (아이콘 사이에 번호가 하나 섞이면 오류처럼 보인다)."""
+    counts = [len(_items(data))]
+    if data.get("variant") == "steps_evidence":
+        counts.append(len(D._list(data, "right")))
+    icons = [str(v or "") for v in data.get("icons") or []]
+    if data.get("variant") == "summary_flow":  # 칸마다 정해진 아이콘이 대신한다
+        return icons
+    out, at = [], 0
+    for n in counts:
+        group = (icons[at:at + n] + [""] * n)[:n]
+        out += group if all(deck_icons.icon_path(deck_icons.clean_icon(v), "white") for v in group) else [""] * n
+        at += n
+    return out
 
 
 def _area(slide, data):
@@ -588,6 +604,13 @@ def _risk_both(rows: list[dict]) -> bool:
     return all(t for r in rows for _, t in r["extras"])
 
 
+def hidden_answers(data: dict) -> list[str]:
+    """화면에서 뺀 대응 문장들 (`이름: 대응`). 카드가 정할 것과 정하는 방법만 보일 때만 있다."""
+    if not fits(data) or _plan_risk(data, D.BODY_BOTTOM - D._body_top(data) - D._message_shift(data))[0] != "asks":
+        return []
+    return [f"{r['name']}: {r['desc']}" for r in _risk_rows(data) if r["desc"]]
+
+
 def _ask_heights(r: dict, w: float) -> list[float]:
     return [max(_ASK_H, D._text_h(t, D.T_BODY, w - 0.32 - _ASK_W - 0.2 - PAD, 1.1)) for _, t in r["extras"]]
 
@@ -636,9 +659,9 @@ def _draw_risk_cards(slide, data, top, bottom):
             _name(slide, x + 1.12, y + 0.25 + spare * 0.5, w - 1.4, r["name"], name="위험 이름", h=ICON_D)
             ay = y + 0.25 + ICON_D + 0.22 + spare
             for k, ((label, text), ah) in enumerate(zip(r["extras"], _ask_heights(r, w))):
-                pill = D._card(slide, x + 0.32, ay + (ah - _ASK_H) / 2, _ASK_W, _ASK_H, fill=D.BRAND if k else D.BRAND_PALE, radius=D.RADIUS_SMALL, shadow=False, name="물음 이름표")
+                pill = D._card(slide, x + 0.32, ay + (ah - _ASK_H) / 2, _ASK_W, _ASK_H, fill=D.BRAND if k else D.BRAND_PALE, radius=_ASK_H / 2, shadow=False, name="물음 이름표")
                 D._shape_text(pill, label, (D.T_SMALL,), color=D.WHITE if k else D.BRAND_DEEP, pad=0.05)
-                D._fit_box(slide, x + 0.32 + _ASK_W + 0.2, ay, w - 0.32 - _ASK_W - 0.2 - PAD, ah, text, (D.T_BODY,), name="보조 글", bold=bool(k), color=D.INK if k else D.TEXT, ls=1.1)
+                D._fit_box(slide, x + 0.32 + _ASK_W + 0.2, ay, w - 0.32 - _ASK_W - 0.2 - PAD, ah, text, (D.T_BODY,), name="보조 글", bold=bool(k), color=D.INK if k else D.TEXT, ls=DESC_LS)
                 ay += ah + 0.16 + spare * 0.5
             continue
         slack = max(0.0, h - _risk_need(r, w))
@@ -1005,6 +1028,7 @@ def draw(slide, data: dict, number: int, deck_title: str) -> bool:
     """모양으로 그릴 수 있으면 그리고 True. 아니면 아무것도 그리지 않고 False (기본 모양으로 그린다)."""
     if not fits(data):
         return False
+    data = {**data, "icons": whole_icons(data)}
     D._header(slide, data, number, deck_title)
     top, bottom = _area(slide, data)
     _DRAW[data["variant"]](slide, data, top, bottom)

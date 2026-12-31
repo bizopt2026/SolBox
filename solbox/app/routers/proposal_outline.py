@@ -35,7 +35,7 @@ FIELDS = (
     "cover_art", "cover_facts",  # 표지 그림·핵심 세 마디 (제안서 스킬 2)
     "section", "icons", "variant_bullets", "variant_two_column", "variant_table", "variant_steps", "variant_kpi", "variant_diagram",  # 제안서 스킬 3
     "remains", "decide", "how", "step_tasks", "step_outputs", "aux_kpis", "aux_chart_type", "aux_chart_data", "aux_unit", "aux_note",  # 보조 칸 (2026-12-30)
-    *ontology.EVIDENCE_FIELDS,  # 근거를 함께 보이는 모양 (2026-12-31)
+    *ontology.EVIDENCE_FIELDS, "summary_rows", "best_column",  # 근거를 함께 보이는 모양, 요약 항목, 추천 열 (2026-12-31)
 )
 
 
@@ -127,6 +127,7 @@ def save_slide(
     remains: str = Form(""), decide: str = Form(""), how: str = Form(""), step_tasks: str = Form(""), step_outputs: str = Form(""),
     aux_kpis: str = Form(""), aux_chart_type: str = Form(""), aux_chart_data: str = Form(""), aux_unit: str = Form(""), aux_note: str = Form(""),
     ev_chart_title: str = Form(""), ev_list_title: str = Form(""), ev_list: str = Form(""), ev_sides: str = Form(""),
+    summary_rows: str = Form(""), best_column: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form),
 ):
     p, slides = _load_for_edit(db, proposal_id, index)
