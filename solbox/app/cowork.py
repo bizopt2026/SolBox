@@ -12,7 +12,7 @@ from urllib.parse import quote
 from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.orm import Session, object_session
 
-from app import bids, cowork_items, ontology, workspaces
+from app import bids, candidates, cowork_items, ontology, workspaces
 from app.models import BM, AIJob, AIMessage, AIThread, BidNotice, BidNoticeMark, Customer, CustomerNeed, Initiative, Opportunity, Partner, ResearchReport, Solution, SolutionField, Strategy, User
 
 MAX_MESSAGE = 4000
@@ -28,7 +28,7 @@ FROM_CHAT_EVIDENCE = "대화에서 나온 말"
 
 SUGGESTION_LABELS = {"status": "상태", "due": "기한", "progress": "진행 메모 한 줄", "next_step": "다음 할 일", "memo": "메모 한 줄",
                      "summary": "한 줄 요약", "description": "설명 한 줄", "usage_direction": "활용 방향", "applicable_types": "적용 유형",
-                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": "후보로 등록", "star": "별표",
+                     "tags": "태그", "field": "분야", "stage": "단계", "web": "웹에서 찾아볼 것", "register": ontology.CANDIDATE_ACTION, "star": "별표",
                      "industry": "업종", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조"}
 TARGET_LABELS = {("bid_notice", "memo"): "내 메모 한 줄", ("bid_notice", "star"): "내 별표",  # 입찰 공고는 [반영]을 누른 사람 본인의 별표·메모
                  ("solution", "summary"): ontology.prop("solution", "summary"), ("bm", "summary"): ontology.prop("bm", "summary"),
@@ -42,7 +42,7 @@ def suggestion_label(kind: str, code: str = "") -> str:
 
 REPLACE_KINDS = ("summary", "usage_direction", "applicable_types", "field", "stage", "industry", "target_customers", "revenue_model")  # 값을 통째로 바꾸는 종류: 제안에 "지금 값"(before)을 싣는다
 TARGET_REPLACE_KINDS = {("customer_need", "status")}  # 대상에 따라 바꾸기인 종류 (과제 상태는 "지금 값"을 싣지 않는다)
-REGISTER_KIND = "register"  # 리서치 항목을 솔루션 후보로 등록 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
+REGISTER_KIND = "register"  # 리서치 항목을 리서치 자료로 담기 (값 = 이름, 선택 `summary`). 반영은 routers/cowork 가 research.register_item 으로
 REGISTER_SUMMARY_MAX = 300
 VALUE_MAX = 300  # 제안 값 글자 수 상한: 바꾸기 종류(`REPLACE_KINDS`)는 넘으면 버리고, 덧붙이는 종류는 자른다
 
@@ -127,7 +127,7 @@ def _solution_facts(s: Solution) -> list[tuple[str, str]]:
 
 def _partner_facts(p: Partner) -> list[tuple[str, str]]:
     return [(ontology.prop("partner", "description"), (p.description or "").strip()),
-            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions)),
+            (ontology.prop("partner", "solutions"), ", ".join(candidates.name_with_place(x) for x in p.solutions)),
             (ontology.prop("partner", "contact"), (p.contact or "").strip()),
             (ontology.prop("partner", "memo"), (p.memo or "").strip())]
 
@@ -171,7 +171,7 @@ def _solution_web_facts(s: Solution) -> list[tuple[str, str]]:
 
 def _partner_web_facts(p: Partner) -> list[tuple[str, str]]:
     return [(ontology.prop("partner", "description"), (p.description or "").strip()),
-            (ontology.prop("partner", "solutions"), ", ".join(x.name for x in p.solutions))]
+            (ontology.prop("partner", "solutions"), ", ".join(candidates.name_with_place(x) for x in p.solutions))]
 
 
 def _opportunity_web_facts(o: Opportunity) -> list[tuple[str, str]]:
@@ -193,7 +193,7 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts, web_facts=la
 
 # 받을 수 있는 제안 종류: 사업 방향은 기록을 고치는 제안 없음(합의 내용은 사람만 고친다).
 # `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
-# 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 솔루션 후보 등록(`register`)만 받는다.
+# 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 자료로 담기(`register`)만 받는다.
 # 입찰 공고는 공고 줄을 고치지 않는다: `memo`·`star` 는 [반영]을 누른 사람 본인의 별표·메모(`BidNoticeMark`)에 쓴다 (AI 맥락에는 넣지 않는다).
 # 고객 니즈의 `status` 는 사람이 고르는 상태(`needs.STORED_STATUSES`)만 받고, 영업기회에 묶인 동안은 받지 않는다 (보이는 상태가 "영업기회로").
 # `memo` 는 어느 대상이든 메모 끝에 한 줄을 덧붙이고, 나머지 칸은 통째로 바꾼다 (`REPLACE_KINDS`·`TARGET_REPLACE_KINDS`).
@@ -217,6 +217,12 @@ TARGETS: dict[str, TargetDef] = {
     "bm": _record_target("bm", BM, ("memo", "summary", "target_customers", "revenue_model", WEB_KIND), _bm_facts, _bm_web_facts),
 }
 SUGGESTION_KINDS: dict[str, tuple[str, ...]] = {code: t.kinds for code, t in TARGETS.items()}  # 바깥 이름 (프롬프트·시험)
+
+
+def kinds_of(code: str, target=None) -> tuple[str, ...]:
+    """이 대상이 받을 수 있는 제안 종류. 리서치 자료는 발굴 단계가 없어 `stage` 를 받지 않는다."""
+    kinds = TARGETS[code].kinds if code in TARGETS else ()
+    return tuple(k for k in kinds if k != "stage") if candidates.is_candidate(target) else kinds
 
 
 def target_code(obj) -> str:
@@ -536,7 +542,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
     """AI가 낸 제안 목록을 대상에 맞게 거른다: 받을 수 없는 종류·빈 값·틀린 값·지금 값과 같은 것은 버린다.
     근거를 기록 사본·자료 글에서 찾았으면 `verified`, 대화에서 사용자가 한 말에서만 찾았으면 `from_chat` (원문 근거로 치지 않는다).
     `basis_rev` 는 AI가 읽은 때의 기록 고침 표시: 그 뒤 기록이 바뀌었으면 반영하지 않는다."""
-    allowed = TARGETS[code].kinds if code in TARGETS else ()
+    allowed = kinds_of(code, current)
     out = []
     src, said = _norm(source), _norm(chat)
     for item in raw if isinstance(raw, list) else []:
@@ -550,7 +556,7 @@ def clean_suggestions(raw, code: str, source: str, chat: str = "", basis_rev: st
             if kind in REPLACE_KINDS:  # 칸을 통째로 바꾸는 값은 잘라 넣으면 끝이 떨어진 글로 바뀌므로 버린다
                 continue
             value = value[:VALUE_MAX]  # 덧붙이는 한 줄(메모·설명·진행 메모 …)은 잘라서 싣는다
-        if kind in (WEB_KIND, REGISTER_KIND) and any(x["kind"] == kind for x in out):  # 웹 질문·후보 등록은 한 답에 하나
+        if kind in (WEB_KIND, REGISTER_KIND) and any(x["kind"] == kind for x in out):  # 웹 질문·자료로 담기는 한 답에 하나
             continue
         if kind == REGISTER_KIND and not _registrable(current):
             continue
@@ -599,7 +605,7 @@ def _status_ok(code: str, target, value: str) -> bool:
 
 
 def _registrable(target) -> bool:
-    """후보 등록 제안을 받을 수 있는 리서치 항목인가 (기존 솔루션을 밀자는 `push` 제안은 아니다)."""
+    """자료로 담기 제안을 받을 수 있는 리서치 항목인가 (기존 솔루션을 밀자는 `push` 제안은 아니다)."""
     from app.research import can_register
 
     return isinstance(target, cowork_items.ResearchItem) and can_register(target.data)
@@ -721,7 +727,7 @@ def _apply_solution(db: Session, target: Solution, kind: str, value: str) -> Non
             raise SuggestionError(kind)
         target.field_id = found.id
     elif kind == "stage":
-        if value not in ontology.STAGES:
+        if value not in ontology.STAGES or candidates.is_candidate(target):  # 리서치 자료에는 발굴 단계가 없다
             raise SuggestionError(kind)
         target.stage = value  # 단계 이력(SolutionChange)은 flush 처리기가 남긴다
     else:
@@ -778,7 +784,7 @@ def _apply_bid(db: Session, notice: BidNotice, kind: str, value: str, user: User
 def apply(db: Session, target, s: dict, user: User | None = None) -> None:
     """제안 하나를 대상에 반영한다 (커밋하지 않는다). 칸 이력은 guards 가 남긴다."""
     kind, value = s["kind"], s["value"]
-    if kind in (WEB_KIND, REGISTER_KIND):  # 웹 질문은 [찾아보기]로, 후보 등록은 라우터가 research.register_item 으로 (기록을 고치는 반영이 아니다)
+    if kind in (WEB_KIND, REGISTER_KIND):  # 웹 질문은 [찾아보기]로, 자료로 담기는 라우터가 research.register_item 으로 (기록을 고치는 반영이 아니다)
         raise SuggestionError(kind)
     if isinstance(target, Initiative):
         if kind == "status":

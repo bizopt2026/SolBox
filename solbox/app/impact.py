@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, object_session
 
-from app import ontology, relations
+from app import candidates, ontology, relations
 
 
 def type_code(obj) -> str | None:
@@ -19,7 +19,9 @@ def counts_many(db: Session, code: str, ids) -> dict[int, dict[str, list[tuple[s
     wanted = [(kind, label, key, to) for kind in ("cut", "gone") for label, key, to in spec.get(kind, ())]
     wanted += [("inside", template, key, "proposal") for key, template in spec.get("inside", ())]
     for kind, text, key, to in wanted:
-        for i, n in relations.link_counts(db, code, list(out), key, to).items():
+        with candidates.included(db):  # 지울 때 끊기는 연결은 리서치 자료도 센다
+            counts = relations.link_counts(db, code, list(out), key, to)
+        for i, n in counts.items():
             out[i][kind].append((text, n))
     return out
 

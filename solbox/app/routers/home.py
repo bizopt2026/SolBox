@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import follow_ups as fu_lib
-from app import bid_plans, bids, labels, money, ontology, opportunities as opps, research, transcribe, ui
+from app import bid_plans, bids, candidates, labels, money, ontology, opportunities as opps, research, transcribe, ui
 from app.db import get_db
 from app.main import render
 from app import intake as intake_lib
@@ -198,7 +198,7 @@ def my_work(db: Session, user: User, follow_ups: list[dict], stale: dict, ready_
 
 def is_fresh_install(db: Session) -> bool:
     """솔루션·활동 기록·고객이 하나도 없으면 막 설치한 상태다 (홈에 "처음 시작하기" 안내를 보인다)."""
-    return not any(db.scalar(select(func.count()).select_from(m)) for m in (Solution, Activity, Customer))
+    return not any(db.scalar(select(func.count()).select_from(m).execution_options(**candidates.WITH)) for m in (Solution, Activity, Customer))
 
 
 def summary_sentence(overdue: int, ready: int) -> str:

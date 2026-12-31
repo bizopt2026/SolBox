@@ -168,6 +168,16 @@ def _card_done(session_factory, args) -> None:
             raise SystemExit(str(e)) from None
 
 
+def _candidates_undo(session_factory, settings) -> None:
+    from app import candidates
+    from app.routers.research import _resync
+
+    with session_factory() as db:
+        ids = candidates.undo_move(db, None)
+        _resync(db, KnowledgeMirror(settings.knowledge_dir), ids)
+    print(f"솔루션으로 되돌렸어요: {len(ids)}건" if ids else "되돌릴 것이 없어요.")
+
+
 def _configure_console() -> None:
     """한글을 못 쓰는 콘솔(Windows cp949 등)이나 파일로 돌릴 때 출력이 글자 오류로 끊기지 않게, 못 쓰는 글자는 ?로 바꿔 쓴다.
     표준 라이브러리의 `reconfigure` 만 쓴다 (코드 페이지는 바꾸지 않는다). 없는 스트림은 그대로 둔다."""
@@ -276,6 +286,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--user", required=True, help="처리한 사람의 솔박스 아이디")
     p.add_argument("id", type=int, help="[대기 # 번호]")
     p.add_argument("outcome", help="등록함 또는 넘김")
+    sub.add_parser("candidates-undo", help="리서치 자료로 옮긴 것을 모두 솔루션으로 되돌리기 (웹의 리서치 › 리서치 자료 › 옮기기와 같다)")
     _configure_console()
     args = parser.parse_args(argv)
     if args.cmd == "make-cert":
@@ -321,6 +332,8 @@ def main(argv: list[str] | None = None) -> None:
             _card_pending(session_factory, args)
         elif args.cmd == "card-done":
             _card_done(session_factory, args)
+        elif args.cmd == "candidates-undo":
+            _candidates_undo(session_factory, settings)
         elif args.cmd == "rebuild-knowledge":
             with session_factory() as db:
                 KnowledgeMirror(settings.knowledge_dir).rebuild_all(db, settings.uploads_dir)

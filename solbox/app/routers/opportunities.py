@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
 from app import contracts
-from app import business_types as bts, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
+from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
 from app import alignment, contact_history, history
 from app.db import get_db
@@ -39,7 +39,7 @@ def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | Non
     return render(
         request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
         form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, customer=customer, customers=search_by_name(db, Customer),
-        bms=search_by_name(db, BM), solutions=search_by_name(db, Solution), needs=needs, contact_options=opps.contact_choices(db, cid),
+        bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
         owners=teams.grouped_users(db, keep=opp.owner if opp is not None else None),
     )

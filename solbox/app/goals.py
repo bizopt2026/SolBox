@@ -74,7 +74,9 @@ def _discovery(db: Session, m: Metric, year: int) -> None:
             SolutionChange.changed_at >= start, SolutionChange.changed_at < end)):
         if ch.solution_id not in first or ch.changed_at < first[ch.solution_id]:
             first[ch.solution_id] = ch.changed_at
-    names = {s.id: s.name for s in db.scalars(select(Solution).where(Solution.id.in_(first)))} if first else {}
+    # 이미 센 실적은 리서치 자료로 옮긴 뒤에도 그대로 센다 (`ontology.GOAL_COUNTS_MOVED`). 빼려면 그 값을 False 로
+    found = db.scalars(select(Solution).where(Solution.id.in_(first)).execution_options(with_candidates=ontology.GOAL_COUNTS_MOVED)) if first else ()
+    names = {s.id: s.name for s in found}
     for sid, at in sorted(first.items(), key=lambda kv: (kv[1], kv[0])):
         if sid in names and at.date() <= m.due:
             m.rows.append({"name": names[sid], "url": f"/solutions/{sid}", "on": at.date()})

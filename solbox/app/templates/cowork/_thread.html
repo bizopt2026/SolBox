@@ -54,7 +54,7 @@
   {% for text in cw.starters %}<button type="submit" name="message" value="{{ text }}" class="chip starter"{{ ai_attrs(aig, "cowork-ai-note") }}>{{ text }}</button>{% endfor %}
 </form>
 {% endif %}
-{% set choices = move_choices(cw.target) if thread is not none and cw.code in cowork_movable else [] %}
+{% set choices = move_choices(cw.target) if thread is not none and cw.code in cowork_movable and not is_candidate(cw.target) else [] %}
 {% if choices %}
 <details class="more cowork-move"><summary>이 대화를 과제로 옮기기</summary>
   <form method="post" action="/cowork/threads/{{ thread.id }}/move" class="row">

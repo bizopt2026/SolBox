@@ -15,7 +15,7 @@ from PIL import Image, ImageOps
 from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session, object_session
 
-from app import aliases, business_types as bts, labels, ontology, origin, solution_fields as sfields, transcribe, ui
+from app import aliases, business_types as bts, candidates, labels, ontology, origin, solution_fields as sfields, transcribe, ui
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft, name_key, normalize_name, rel_key
 from app.config import Settings
 from app.extract import ExtractResult, extract_text
@@ -1160,7 +1160,7 @@ def _brief(db: Session, item: dict, v: dict, names: dict[int, str], intake: Inta
         b["field"] = next((o.name for o in sfields.all_fields(db) if str(o.id) == str(v["field"])), "")
     elif kind == "add_to_solution":
         number = _digits(v["solution"])
-        target = db.get(Solution, number) if number is not None else None
+        target = candidates.get_solution(db, number)
         b["title"] = target.name if target is not None else "(대상 솔루션을 골라 주세요)"
     elif kind == "add_contact":
         number = _digits(v["target"])
@@ -1673,7 +1673,7 @@ def _create_records(run: _Run, chosen: list[tuple[dict, dict]]) -> None:
         target, from_plan = _pick_target(run, Solution, v["solution"], item.get("solution_id"))
         reason = TARGET_GONE
         if target is not None and from_plan:
-            current = db.get(Solution, target)
+            current = candidates.get_solution(db, target)
             stored = item.get("solution_name")
             # 번호를 다시 쓰는 다른 솔루션이거나 이름이 바뀐 경우는 대상이 바뀐 것으로 본다
             if current is None or (stored and normalize_name(stored) != normalize_name(current.name)):

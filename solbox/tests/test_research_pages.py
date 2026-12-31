@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 
+from app import candidates
 from app.models import ResearchReport, ResearchRun, Solution
 from tests.conftest import finished_run, nloc
 
@@ -35,7 +36,7 @@ def test_push_suggestion_links_solution_not_candidate(user_client, db, settings)
     s1 = db.query(Solution).filter_by(name="AI 공조 최적제어").one()
     page = user_client.get(f"/research/runs/{run.id}").text
     assert f'href="/solutions/{s1.id}"' in page
-    assert page.count(">후보로 등록</button>") >= 3  # new 제안 1 + 동향 2, push 제안은 없음
+    assert page.count(">자료로 담기</button>") >= 3  # new 제안 1 + 동향 2, push 제안은 없음
     sug = _suggest(run)
     assert f'value="{sug.id}"' in page
 
@@ -54,7 +55,7 @@ def test_candidate_from_suggestion(user_client, db, settings):
     run = finished_run(db, settings)
     sug = _suggest(run)
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
-    s = db.query(Solution).filter_by(name="수요반응(DR) 솔루션 발굴").one()
+    s = db.query(Solution).execution_options(**candidates.WITH).filter_by(name="수요반응(DR) 솔루션 발굴").one()
     assert nloc(r) == f"/ai/solution/{s.id}?notice=candidate_registered" and s.stage == "intake" and "리서치(" in s.description
     assert s.summary == "전기요금 정책 변화" and s.created_by_id is not None
     assert "- 한빛병원 미팅 (" in s.description and "activities/" not in s.description and "DR 사업자 탐색" in s.description
@@ -65,7 +66,7 @@ def test_candidate_from_trend_and_bad_index(user_client, db, settings):
     run = finished_run(db, settings)
     tech = next(r for r in run.reports if r.area == "tech")
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "trend", "report_id": tech.id, "index": 0}, follow_redirects=False)
-    s = db.query(Solution).filter_by(name="AI 공조 제어 확산").one()
+    s = db.query(Solution).execution_options(**candidates.WITH).filter_by(name="AI 공조 제어 확산").one()
     assert r.status_code == 303 and s.summary == "병원 적용 증가"
     assert "- 기사: https://example.com/a" in s.description and "리서치(" in s.description
     for data in ({"source": "trend", "report_id": tech.id, "index": 99},
@@ -82,7 +83,7 @@ def test_candidate_validation(user_client, db, settings):
                              suggestions=[{"kind": "new", "title": "남의 제안", "detail": "", "reason": "", "solution_ids": [], "sources": []}])
     db.add(foreign); db.commit()
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": foreign.id, "index": 0})
-    assert r.status_code == 404 and db.query(Solution).filter_by(name="남의 제안").count() == 0
+    assert r.status_code == 404 and db.query(Solution).execution_options(**candidates.WITH).filter_by(name="남의 제안").count() == 0
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "x", "report_id": _suggest(run).id, "index": 0})
     assert r.status_code == 400
 
@@ -93,7 +94,7 @@ def test_candidate_name_capped_at_80(user_client, db, settings):
     tech.trends = [{"headline": "가" * 120, "summary": "", "sources": [], "needs_check": []}]
     db.commit()
     user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "trend", "report_id": tech.id, "index": 0})
-    assert db.query(Solution).filter_by(name="가" * 80).count() == 1
+    assert db.query(Solution).execution_options(**candidates.WITH).filter_by(name="가" * 80).count() == 1
 
 
 def test_list_search_and_area_filter(user_client, db, settings):

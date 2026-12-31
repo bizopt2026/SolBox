@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, links_text, time_tag %}
+{% block title %}리서치 자료{% endblock %}
+{% block content %}
+{# 리서치 › 리서치 자료 (사용자 결정 2026-12-31): 조사에서 담은 것. 조사 내용(/research)과 나눠 본다. 규칙은 app/candidates.py #}
+{{ list_head("리서치", pg, q, sub="조사에서 담아 둔 자료예요.", new_url="/research/ask", new_label="+ 질문 리서치 의뢰", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
+{% if waiting %}<p class="notice" role="note"><b>솔루션 목록에 리서치에서 등록한 것이 {{ waiting }}건 있어요.</b> <a href="/research/candidates/move">확인하고 옮기기</a></p>{% endif %}
+{% if pg.total or q %}{{ list_tools(request, none, "구분", q, none, "이름, 내용으로 찾기") }}{% endif %}
+{% if pg.items %}
+<div class="tablewrap"><table class="list-table">
+  <thead><tr><th>리서치 자료</th><th class="col-sec">나온 조사</th><th class="col-sec">쓰인 곳</th><th class="col-sec">담은 날</th></tr></thead>
+  <tbody>
+  {% for s in pg.items %}{% set src = sources[s.id] %}
+    <tr>
+      {% call title_cell("/research/candidates/" ~ s.id, s.name, s.summary | first_line(110) or none) %}<span>{{ src.label }}{% if src.day %} {{ kdate(src.day) }}{% endif %}</span>{% endcall %}
+      <td class="col-sec">{% if src.url %}<a href="{{ src.url }}">{{ src.label }}</a> <small class="muted">{{ kdate(src.day) }}</small>{% else %}<span class="muted">{{ src.label }}</span>{% endif %}</td>
+      <td class="col-sec">{{ links_text(info.get(s.id)) }}</td>
+      <td class="col-sec">{{ time_tag(s.candidate_since) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{{ pager(pg, request) }}
+{% else %}{{ empty_list(q, "아직 리서치 자료가 없어요. 조사 내용을 읽다가 '" ~ ont.CANDIDATE_ACTION ~ "'를 누르면 여기에 모여요.", clear_url="/research/candidates") }}{% endif %}
+{% if undoable %}<p class="muted">솔루션에서 {{ undoable }}건을 옮겨 왔어요. <a href="/research/candidates/move#move-undo">되돌리기</a></p>{% endif %}
+{% if suspects %}
+<section class="card stack" id="suspects" aria-labelledby="h-suspects">
+  <h2 id="h-suspects">리서치에서 온 것 같은 솔루션 <span class="count">{{ suspects | length }}건</span></h2>
+  <p class="muted">유래가 남아 있지 않지만 설명에 "리서치에서 등록"이 적힌 옛 솔루션이에요. 리서치에서 온 것이 맞으면 옮겨 주세요. AI 대화, 자료, 연결은 그대로 남아요.</p>
+  <ul class="sub-list">{% for s, can_move in suspects %}<li class="li-row"><span class="grow"><a href="/solutions/{{ s.id }}">{{ s.name }}</a></span>
+    {% if can_move %}<form method="post" action="/research/candidates/{{ s.id }}/move"><button type="submit" class="small" aria-label="{{ s.name }} 옮기기">옮기기</button></form>{% else %}<small class="muted">등록한 사람이나 관리자가 옮겨요</small>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

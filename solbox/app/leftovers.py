@@ -22,7 +22,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import file_texts
+from app import candidates, file_texts
 from app.knowledge import TEXT_OWNERS
 from app.models import AppSetting, DeletionLog, SolutionFile
 
@@ -151,7 +151,7 @@ def _look(db: Session, uploads_dir: Path, stop: threading.Event | None) -> tuple
             if stop is not None and stop.is_set():
                 return locked, unclear
             db.rollback()  # 지금의 DB 를 본다 (서버는 이미 요청을 받고 있다)
-            alive = db.scalar(select(model.id).where(model.id == number)) is not None
+            alive = db.scalar(select(model.id).where(model.id == number).execution_options(**candidates.WITH)) is not None  # 리서치 자료의 원본도 살아 있는 원본이다
             logged = _log_of(db, kind, number) is not None
             if alive and not logged:
                 continue

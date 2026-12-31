@@ -304,6 +304,12 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
     return out
 
 
+def candidate_crumbs(title: str, obj_url: str | None = None, last: str | None = None) -> list[tuple[str, str | None]]:
+    """리서치 자료 화면의 경로: 소스 › 리서치 › 리서치 자료 › 이름 [› 수정 …]."""
+    out = [*crumbs("research_run"), ("리서치 자료", "/research/candidates")]
+    return [*out, (title, obj_url), (last, None)] if last else [*out, (title, None)]
+
+
 def split_prev(value: str | None) -> tuple[str, str]:
     """되돌리기 주소의 `prev=<단계>~<초>~<번호>` → (단계, "초~번호"). 옛 주소처럼 단계만 있으면 (단계, "")."""
     stage, _, stamp = (value or "").partition("~")

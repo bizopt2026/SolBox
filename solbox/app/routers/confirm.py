@@ -11,7 +11,7 @@ from typing import Callable
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app import backup, cowork, impact as impact_lib, ontology, opportunities as opps, solution_fields as sfields, ui
+from app import backup, candidates, cowork, impact as impact_lib, ontology, opportunities as opps, solution_fields as sfields, ui
 from app.db import get_db
 from app.main import render
 from app.models import BM, Activity, Contract, DeptOpportunity, Contact, Customer, Intake, Opportunity, Partner, Project, Proposal, Report, ResearchRun, ResearchTopic, Solution, SolutionField, SolutionFile, Team, User, Strategy, Initiative, WorkspaceFile, AIThread
@@ -60,6 +60,10 @@ def _bm_crumb(obj, name):
 
 def _crumb(code):
     return lambda obj, name: ui.crumbs(code, name, ontology.TYPES[code].url(obj.id), "삭제")
+
+
+def _solution_crumb(obj, name):
+    return ui.candidate_crumbs(name, candidates.url(obj.id), "삭제") if candidates.is_candidate(obj) else _crumb("solution")(obj, name)
 
 
 def _customer_blocker(db, c):
@@ -143,7 +147,7 @@ def _intake_blocker(db, intake):
 
 
 SPECS: tuple[Spec, ...] = (
-    Spec("/solutions/{obj_id}/delete", "solution", _owned(Solution), lambda o: o.name, lambda o: f"/solutions/{o.id}", _crumb("solution"), "솔루션"),
+    Spec("/solutions/{obj_id}/delete", "solution", _owned(Solution), lambda o: o.name, lambda o: candidates.url(o.id) if candidates.is_candidate(o) else f"/solutions/{o.id}", _solution_crumb, "솔루션"),
     Spec("/partners/{obj_id}/delete", "partner", _owned(Partner), lambda o: o.name, lambda o: f"/partners/{o.id}", _crumb("partner"), "파트너"),
     Spec("/customers/{obj_id}/delete", "customer", _owned(Customer), lambda o: o.name, lambda o: f"/customers/{o.id}", _crumb("customer"), "고객",
          blocker=_customer_blocker),
@@ -206,7 +210,7 @@ def _make(spec: Spec):
         name = spec.name(obj)
         impact = impact_lib.sentences(db, spec.effects, obj) if spec.effects in ontology.DELETE_IMPACT and not (spec.blocker and spec.blocker(db, obj)) else []
         return render(
-            request, "confirm.html", impact=impact, obj_name=name, kind=spec.kind_label, verb=spec.verb, action=request.url.path, back=spec.back(obj),
+            request, "confirm.html", impact=impact, obj_name=name, kind=ontology.CANDIDATE_PLACES["candidate"] if candidates.is_candidate(obj) else spec.kind_label, verb=spec.verb, action=request.url.path, back=spec.back(obj),
             effects=ontology.DELETE_EFFECTS[spec.effects] + ((backup.left_note(request.app.state.settings),) if spec.effects in ontology.DELETE_KEEPS_BACKUP else ()), problem=spec.blocker(db, obj) if spec.blocker else None,
             crumbs=spec.crumbs(obj, name),
         )

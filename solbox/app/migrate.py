@@ -110,6 +110,11 @@ def _backup(db_path: Path) -> Path:
     return target
 
 
+def copy_db(db_path: Path) -> Path:
+    """쓰고 있는 DB 를 그대로 복사한다 (`app.db.before-migrate-<때>`). 데이터를 한꺼번에 옮기는 관리자 동작이 바꾸기 전에 부른다."""
+    return _backup(Path(db_path))
+
+
 class MigrationBackup:
     """한 번 시작할 때의 DB 복사본 하나를 모든 이관 단계가 나눠 쓴다. 바꿀 것이 있는 첫 단계가 `take()` 로 (바꾸기 전에) 한 번 만들고,
     뒤 단계는 같은 복사본을 다시 쓴다. 바꿀 것이 없으면 아무 단계도 부르지 않아 복사본이 생기지 않는다.

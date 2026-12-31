@@ -176,4 +176,5 @@ def load_solution_rows(db: Session, solution_ids: list[int]) -> dict[int, Soluti
 
     if not solution_ids:
         return {}
-    return {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(solution_ids)).options(selectinload(Solution.business_types)))}
+    return {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_(solution_ids)).options(selectinload(Solution.business_types))
+                                     .execution_options(with_candidates=True))}  # 이미 고른 방향에 리서치 자료가 있을 수 있다

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import bm_plan, guards, notices, ontology, solution_fields as sfields, ui
+from app import bm_plan, candidates, guards, notices, ontology, solution_fields as sfields, ui
 from app.ai import gate
 from app.db import get_db
 from app.guards import Once, form_once
@@ -44,7 +44,7 @@ def _form(request: Request, db: Session, form: dict, error=None):
     need_rows = list(db.scalars(stmt.order_by(CustomerNeed.created_at.desc(), CustomerNeed.id.desc()).limit(200)))
     needs = [{"id": n.id, "name": f"{ui.first_line(n.content, 70)} · {n.customer_name or '고객 미연결'}"} for n in need_rows]
     keep_sols = set(form.get("solution_ids") or [])
-    sols = [s for s in search_by_name(db, Solution) if s.id in keep_sols or (s.stage != ontology.STAGE_HOLD and (fid is None or s.field_id == fid))]
+    sols = [s for s in candidates.choices(db, keep_sols) if s.id in keep_sols or (s.stage != ontology.STAGE_HOLD and (fid is None or s.field_id == fid))]
     ini_id = parse_id(str(form.get("initiative_id") or "")) if form.get("initiative_id") else None
     initiative = db.get(Initiative, ini_id) if ini_id is not None else None
     form["initiative_id"] = str(initiative.id) if initiative is not None else ""  # 없는 과제 번호는 버린다

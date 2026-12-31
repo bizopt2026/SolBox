@@ -188,6 +188,24 @@ def _item(code: str, obj, q: str = "") -> dict:
     return {"label": label, "label_html": mark_all(label, q) if q else Markup(escape(label)), "url": url, "note": note, "badge": badge, "sub": sub, "hit": hit}
 
 
+def _candidate_group(db: Session, q: str, like: str) -> dict | None:
+    """리서치 자료의 결과 묶음 (누르면 리서치 › 리서치 자료의 화면으로)."""
+    from urllib.parse import urlencode
+
+    from app import candidates
+    from app.models import Solution
+
+    cond, order = _matches("solution", like)
+    stmt = select(Solution).where(cond, Solution.candidate_since.is_not(None)).execution_options(**candidates.WITH)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery()).execution_options(**candidates.WITH)) or 0
+    if not total:
+        return None
+    label = ontology.CANDIDATE_PLACES["candidate"]
+    rows = [{**_item("solution", s, q), "url": candidates.url(s.id), "note": label, "badge": None, "tag": True} for s in db.scalars(stmt.order_by(*order).limit(PER_TYPE))]
+    return {"code": "candidate", "label": label, "total": total, "rows": rows,
+            "more_url": f"/research/candidates?{urlencode({'q': q})}" if total > len(rows) else None}
+
+
 def search(db: Session, q: str) -> dict:
     """{"q", "state": "empty"|"short"|"none"|"found", "groups": [{"code", "label", "total", "shown", "rows", "more_url"}]}"""
     q = (q or "").strip()
@@ -219,6 +237,8 @@ def search(db: Session, q: str) -> dict:
             base = MORE_LIST[code]
             more = f"{base}{'&' if '?' in base else '?'}{urlencode({'q': q})}"
         groups.append({"code": code, "label": t.label, "total": total, "rows": [_item(code, o, q) for o in rows], "more_url": more})
+    if (group := _candidate_group(db, q, like)) is not None:  # 솔루션에서 옮긴 것이 없어진 것으로 보이지 않게 이름표를 붙여 함께 찾는다 (2026-12-31)
+        groups.insert(1 if groups and groups[0]["code"] == "solution" else 0, group)
     return {"q": q, "state": "found" if groups else "none", "groups": groups}
 
 

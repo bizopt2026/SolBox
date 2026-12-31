@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, labels, ontology, opportunities as opps, relations, ui, visibility
+from app import business_types as bts, candidates, labels, ontology, opportunities as opps, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -78,7 +78,7 @@ def _solution_ids(db: Session, raw: list[str]) -> list[int]:
     ids: list[int] = []
     for r in raw:
         sid = _parse_id(r)
-        if sid is not None and sid not in ids and db.get(Solution, sid) is not None:
+        if sid is not None and sid not in ids and candidates.get_solution(db, sid) is not None:
             ids.append(sid)
     return ids
 
@@ -187,7 +187,7 @@ def new_form(
             "opportunity_id": "", "request_memo": "", "extra_solution_ids": []}
     note = None
     sid = _parse_id(solution_id)
-    focus = db.get(Solution, sid) if sid is not None else None
+    focus = candidates.get_solution(db, sid)
     if focus is not None:
         form["request_memo"] = f"{focus.name} 중심으로 제안"
         if focus.stage == ontology.STAGE_HOLD:
@@ -716,7 +716,7 @@ def update_target(
     # 폼에는 보류 단계 솔루션만 나온다. 그 사이 보류에서 풀린 솔루션의 기존 선택은 그대로 둔다.
     for sid in proposal.extra_solution_ids or []:
         solution = db.get(Solution, sid)
-        if solution is not None and solution.stage != ontology.STAGE_HOLD and sid not in ids:
+        if solution is not None and (solution.stage != ontology.STAGE_HOLD or candidates.is_candidate(solution)) and sid not in ids:  # 리서치 자료도 폼에 나오지 않으므로 그대로
             ids.append(sid)
     proposal.request_memo = request_memo.strip()
     proposal.extra_solution_ids = ids

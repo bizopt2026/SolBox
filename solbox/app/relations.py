@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload, selectinload
 from sqlalchemy.orm import Session
 
-from app import ontology, origin, report_periods, visibility
+from app import candidates, ontology, origin, report_periods, visibility
 from app.db import Base
 
 CHUNK = 500  # IN 목록 하나의 최대 길이
@@ -215,7 +215,7 @@ def _apply_where(db: Session, code: str, ids, where) -> set[int]:
     out: set[int] = set()
     for chunk in _chunks(ids):
         stmt = select(model.id).where(model.id.in_(chunk), *(getattr(model, attr) == value for attr, value in where))
-        out.update(db.scalars(stmt))
+        out.update(db.scalars(stmt.execution_options(**candidates.WITH)))
     return out
 
 
@@ -302,14 +302,14 @@ def _load_now(db: Session, code: str, ids: list, *, order: bool = True, limit: i
         if limit is None or limit >= CHUNK:  # 순서 있는 부분 선택이 의미 없는 크기: 모두 읽어 번호순
             objs = []
             for chunk in _chunks(ids):
-                objs.extend(db.scalars(select(model).where(model.id.in_(chunk)).options(*opts)).unique())
+                objs.extend(db.scalars(select(model).where(model.id.in_(chunk)).options(*opts).execution_options(**candidates.WITH)).unique())
             return sorted(objs, key=lambda o: o.id)[:limit]
         keep: list[int] = []
         for chunk in _chunks(ids):
             stmt = select(model.id).where(model.id.in_(chunk))
             if order:
                 stmt = stmt.order_by(*_order(code))
-            keep.extend(db.scalars(stmt.limit(limit)))
+            keep.extend(db.scalars(stmt.limit(limit).execution_options(**candidates.WITH)))
         return _load(db, code, keep, order=order, limit=limit, start=start)
     stmt = select(model).where(model.id.in_(ids))
     if opts:
@@ -318,13 +318,13 @@ def _load_now(db: Session, code: str, ids: list, *, order: bool = True, limit: i
         stmt = stmt.order_by(*_order(code))
     if limit is not None:
         stmt = stmt.limit(limit)
-    return list(db.scalars(stmt).unique())
+    return list(db.scalars(stmt.execution_options(**candidates.WITH)).unique())
 
 
 def _count_existing(db: Session, code: str, ids) -> int:
     """`ids` 중 실제로 있는 기록의 수."""
     model = ontology.TYPES[code].model
-    return sum(db.scalar(select(func.count()).select_from(model).where(model.id.in_(chunk))) or 0 for chunk in _chunks(list(ids)))
+    return sum(db.scalar(select(func.count()).select_from(model).where(model.id.in_(chunk)).execution_options(**candidates.WITH)) or 0 for chunk in _chunks(list(ids)))
 
 
 _ORDER_CACHE: dict[str, tuple] = {}
@@ -459,6 +459,8 @@ def _describe(db: Session, code: str, objs: list, start: str, fmt=_iso) -> dict[
         it = RelatedItem(code, o.id, getattr(o, "name", "") or "", url, obj=o)
         if code == "solution":
             it.badge = (ontology.tone_class("stage", o.stage), ontology.STAGES.get(o.stage, o.stage))
+            if candidates.is_candidate(o):  # 옮긴 뒤에도 연결은 남고, 솔루션이 아니라 리서치 자료로 보인다
+                it.badge = (ontology.CANDIDATE_TONE, ontology.CANDIDATE_PLACES["candidate"])
             it.note = o.summary or ""
         elif code == "opportunity":
             it.badge = (ontology.OPPORTUNITY_STAGE_CLASS.get(o.stage, ""), ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage))
@@ -755,6 +757,10 @@ def _reach(db: Session, start: str, ids: list[int], key: str, to: str | None) ->
         for b, origins in frontier.items():
             for o in origins:
                 out[o].add(b)
+        if cur == "solution" and not db.info.get(candidates.INCLUDED_KEY):  # 건수에서는 리서치 자료를 솔루션으로 세지 않는다
+            hidden = candidates.candidate_ids(db, set().union(*out.values()))
+            for found in out.values() if hidden else ():
+                found -= hidden
     if key in ontology.DERIVED_BY_KEY:
         for gone_key in ontology.DERIVED_BY_KEY[key].minus:  # 차집합
             for o, gone in _reach(db, start, ids, gone_key, None).items():

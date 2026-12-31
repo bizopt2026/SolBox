@@ -10,4 +10,4 @@
   {% if cw_code == "research_report" %}<p class="muted small">보고서 전체는 <a href="{{ back }}">조사 화면</a>에서 봐요.</p>
   {% else %}<p class="muted small">고치기는 <a href="{{ back }}">기록 화면</a>에서 해요.</p>{% endif %}
 </section>
-{% if cw_code in ont.ALIGNMENT_TARGETS %}{% set al, al_obj = alignment_view(cw_obj), cw_obj %}{% include "alignment/_card.html" %}{% endif %}
+{% if cw_code in ont.ALIGNMENT_TARGETS and not is_candidate(cw_obj) %}{% set al, al_obj = alignment_view(cw_obj), cw_obj %}{% include "alignment/_card.html" %}{% endif %}

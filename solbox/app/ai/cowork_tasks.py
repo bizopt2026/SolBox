@@ -57,7 +57,7 @@ KIND_HELP = {
     "target_customers": "대상 고객 유형 전체를 새 글로 바꿉니다",
     "revenue_model": "수익 구조 전체를 새 글로 바꿉니다",
     "star": "이 공고에 별표를 켭니다 (값은 별표를 켤 이유 한 줄, [반영]을 누른 사람 본인의 별표). 참여를 검토할 만할 때만",
-    "register": "이 리서치 항목을 솔루션 후보로 등록 (값은 솔루션 이름 80자 이내, 선택 키 `summary` 에 한 줄 소개 300자 이내). 등록할 만하다고 판단될 때만 1개",
+    "register": "이 리서치 항목을 리서치 자료로 담기 (값은 자료 이름 80자 이내, 선택 키 `summary` 에 한 줄 소개 300자 이내). 담을 만하다고 판단될 때만 1개",
     "web": "웹에서 검색해 확인해 볼 질문 하나(값은 검색 질문 한 문장, 기록은 바뀌지 않음). 기록과 자료만으로는 알 수 없어 웹에서 사실을 확인해야 할 때만, 한 답에 최대 1개. 사람이 [찾아보기]를 눌러야 웹 조사가 돕니다",
 }
 
@@ -70,8 +70,8 @@ def _kind_help(k: str) -> str:
     return text
 
 
-def _kinds_text(code: str) -> str:
-    kinds = cowork.TARGETS[code].kinds if code in cowork.TARGETS else ()
+def _kinds_text(code: str, target=None) -> str:
+    kinds = cowork.kinds_of(code, target)
     if not kinds:
         return "없음 (이 기록에는 제안을 붙이지 말고 글로만 답하세요)"
     return "\n" + "\n".join(f"   - `{k}`({cowork.suggestion_label(k, code)}): {_kind_help(k)}" if _kind_help(k) else f"   - `{k}`({cowork.suggestion_label(k, code)})" for k in kinds)
@@ -92,7 +92,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     prompt = load_prompt(
         "cowork_chat", today=date.today().isoformat(), instructions=_safe(ctx.instructions), strategies=_safe(ctx.strategies),
         record=_safe(ctx.record), files=_safe(ctx.files), web=_safe(cowork.web_memos(thread)) or "(웹 조사 메모 없음)", conversation=conversation or "(없음)",
-        suggest_kinds=_kinds_text(thread.target_type), status_codes=", ".join(f"`{c}`({n})" for c, n in cowork.status_codes(thread.target_type).items()),
+        suggest_kinds=_kinds_text(thread.target_type, target), status_codes=", ".join(f"`{c}`({n})" for c, n in cowork.status_codes(thread.target_type).items()),
     )
     tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)

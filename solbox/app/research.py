@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.labels import ERROR_KINDS, RESEARCH_AREAS
 from app.models import AIJob, AppSetting, ResearchReport, ResearchRun, ResearchTopic, Solution, User
-from app import checks, internal_net, ontology
+from app import candidates, checks, internal_net, ontology
 from app.proposals import check_sources
 from app.sources import describe_source
 
@@ -436,7 +436,7 @@ def is_index(raw: str) -> bool:
 
 
 def can_register(item: dict) -> bool:
-    """후보로 등록할 수 있는 줄인가: 기존 솔루션을 밀자는 제안(`push`)은 등록하지 않는다 (실행 화면도 등록 단추를 내지 않는다)."""
+    """자료로 담을 수 있는 줄인가: 기존 솔루션을 밀자는 제안(`push`)은 등록하지 않는다 (실행 화면도 등록 단추를 내지 않는다)."""
     return item.get("kind") != "push"
 
 
@@ -474,23 +474,23 @@ def _item_lines(db: Session, source: str, item: dict) -> tuple[str, str, list[st
 
 
 def register_item(db: Session, report: ResearchReport, source: str, index: int, user: User) -> tuple[Solution, bool]:
-    """보고서의 제안·동향 하나를 솔루션 후보로 등록한다. `(솔루션, 새로 만들었나)`.
+    """보고서의 제안·동향 하나를 리서치 자료로 등록한다. `(기록, 새로 만들었나)`. 솔루션 목록이 아니라 리서치 › 리서치 자료에 쌓인다 (`app/candidates.py`).
 
     `source`·`index` 는 부르는 쪽이 이미 검사했다고 본다. 같은 항목을 두 번 만들지 않도록 조회 전에 쓰기 잠금을 잡는다
     (보고서 줄에 값을 바꾸지 않는 UPDATE). 커밋과 지식 사본 갱신은 부르는 쪽."""
     db.execute(update(ResearchReport).where(ResearchReport.id == report.id).values(id=ResearchReport.id))
     item_key = f"{source}:{index}"
     already = db.scalar(select(Solution).where(Solution.origin_type == ontology.ORIGIN_RESEARCH, Solution.origin_id == report.id,
-                                               Solution.origin_item == item_key).order_by(Solution.id))
+                                               Solution.origin_item == item_key).order_by(Solution.id).execution_options(**candidates.WITH))
     if already is not None:  # 같은 제안·동향을 두 번 등록하지 않는다 (지워졌으면 다시 등록할 수 있다)
         return already, False
     items = report.suggestions if source == "suggestion" else report.trends
     name, summary, lines = _item_lines(db, source, items[index])
     day = report.run.started_at.date().isoformat()
     lines += ["", f"리서치({day})에서 등록"]
-    solution = Solution(name=(name.strip() or "리서치 후보")[:REGISTER_NAME_MAX], summary=summary.strip(),
+    solution = Solution(name=(name.strip() or ontology.CANDIDATE_PLACES["candidate"])[:REGISTER_NAME_MAX], summary=summary.strip(),
                         description="\n".join(lines), stage=ontology.STAGE_DEFAULT, created_by_id=user.id,
-                        origin_type=ontology.ORIGIN_RESEARCH, origin_id=report.id, origin_item=item_key)
+                        origin_type=ontology.ORIGIN_RESEARCH, origin_id=report.id, origin_item=item_key, candidate_since=datetime.now())
     db.add(solution)
     db.flush()
     return solution, True
