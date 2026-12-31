@@ -709,6 +709,7 @@ def delete(
     related = linked(a)
     mirror.remove(a)
     clear_file_targets(db, "activity", a.id)  # 번호를 다시 쓰는 새 기록이 올린 원본을 물려받지 않게
+    minutes.bring_back(db, a)  # 받은 메모에서 기록했으면 그 메모가 "남길 메모"로 돌아온다
     needs_lib.before_activity_delete(db, a)  # 손댄 고객 니즈는 남긴다 (나온 곳만 비운다)
     db.delete(a)
     db.commit()

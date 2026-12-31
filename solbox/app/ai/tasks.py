@@ -252,8 +252,12 @@ def writer_name(db: Session, user_id: int | None) -> str:
     return ((user.name or user.username).strip() if user else "") or "(알 수 없음)"
 
 
-def _name_list(db: Session, model) -> str:
-    names = [o.name for o in db.scalars(select(model).order_by(model.name))]
+def _name_list(db: Session, model, user: User | None = None) -> str:
+    """등록된 이름 목록. `user` 를 주면 그 사람이 볼 수 있는 것만 (프로젝트는 팀 공유 기록이다)."""
+    from app import visibility
+
+    rows = visibility.visible_rows(db, user, db.scalars(select(model).order_by(model.name)).all()) if user is not None else db.scalars(select(model).order_by(model.name))
+    names = [o.name for o in rows]
     return "\n".join(f"- {n}" for n in names) or "(없음)"
 
 
@@ -270,9 +274,9 @@ def _structure_activity(db: Session, input: dict, runner: ClaudeRunner, settings
     prompt = load_prompt(
         "activity_structure", raw_text=memo, today=day.isoformat(), writer=writer_name(db, job.requester_id if job else None), transcript_rules=rules,
         solutions=_name_list(db, Solution), customers=_name_list(db, Customer),
-        projects=_name_list(db, _MENTION_MODELS["projects"]), partners=_name_list(db, Partner), field_names=sfields.prompt_names(db),
+        projects=_name_list(db, _MENTION_MODELS["projects"], db.get(User, job.requester_id) if job and job.requester_id else None), partners=_name_list(db, Partner), field_names=sfields.prompt_names(db),
     )
-    draft = run_json(db, runner, prompt, ActivityDraft, settings)
+    draft = run_json(db, runner, prompt, ActivityDraft, settings, allowed_tools=())  # 도구 없이: 읽을 것(글과 등록된 이름)은 모두 프롬프트에 있다
     return normalize_draft(draft, day).model_dump_json()
 
 
