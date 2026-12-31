@@ -452,7 +452,7 @@
 | 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
 | 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
 | 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
-| 솔루션 | 발굴 단계 | `solution_changes` |
+| 솔루션 | 발굴 단계·분야(그때의 이름) | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
 
 사업 모델·솔루션·고객 니즈는 `ontology.HISTORY_FIELDS` 와 `app/history.py` 한 곳이 남기고 읽는다. 연결 표 관계 모두와 단일 키 연결(`LINK_HISTORY_FK`)은 `link_changes` 에 잇고 푼 기록이 남는다 (`app/link_history.py`). 자유 글 칸은 `text_changes` (`TEXT_HISTORY_FIELDS`), 지운 기록은 `deletion_logs` (`DELETION_TRACKED`, 관리 › 삭제 기록). 본부 영업기회는 메모만 글 이력에 남기고 원본 칸의 옛 값은 가져오기 이력에 있다.

@@ -406,8 +406,8 @@ BM_FIELD_LABELS = {"kind": "구분", "dev_stage": "개발 단계", "op_status": 
 BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_OP_STATUSES}  # 이력 값 -> 화면 이름
 # 칸 이력 (2026-12-02): 대상 유형 -> 바뀌면 한 줄씩 남는 칸. 표는 bm_changes·solution_changes·customer_need_changes (app/history.py 가 읽는다).
 # 사업 방향·과제(workspace_changes)·영업기회(opportunity_*_changes)는 따로 있던 이력이라 여기 넣지 않는다.
-HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage",), "customer_need": ("status", "opportunity_id")}
-HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계", "place": "구분"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
+HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage", "field_id"), "customer_need": ("status", "opportunity_id")}
+HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계", "field_id": "분야", "place": "구분"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
 HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
 LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_changes)의 동작. 남기는 관계는 RELATIONS 중 저장이 연결 표(link)인 것 모두
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수

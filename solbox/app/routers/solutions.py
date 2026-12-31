@@ -51,7 +51,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
     """솔루션 상세. 리서치 자료면 같은 값으로 리서치 자료 상세를 그린다 (`research/candidate.html`: 단계·본부 건 찾기·정렬 점검이 없다)."""
     from app.routers.team_chat import view_for
 
-    changes = history.change_rows(db, solution)  # 발굴 단계 이력 (2026-12-02)
+    changes = history.change_rows(db, solution)  # 발굴 단계·분야 이력
     if candidates.is_candidate(solution):  # 등록할 때의 첫 단계 줄은 리서치 자료에 뜻이 없다. 솔루션일 때 바꾼 단계는 보인다
         changes = [c for c in changes if c["old"] or c["field"] != ontology.HISTORY_LABELS["solution"]["stage"]]
     return render(
@@ -289,7 +289,7 @@ def edit_form(
 
 @router.post("/{solution_id}/stage")
 def change_stage(
-    solution_id: int, stage: str = Form(""), undo: str = Form(""), was: str = Form(""),
+    solution_id: int, stage: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -298,15 +298,14 @@ def change_stage(
         raise HTTPException(status_code=400, detail=BAD_STAGE)
     if candidates.is_candidate(solution):
         raise HTTPException(status_code=400, detail=NO_STAGE)
-    prev, stamp = solution.stage, history.undo_stamp(solution)
+    prev = solution.stage
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다
         solution.stage = stage
         db.commit()
         if undo and history.cancel_stage_round_trip(db, solution, user.id):  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
-            history.restore_stamp(db, solution, was)  # 고친 때·사람도 바꾸기 전으로 (6차 비평 F31)
             db.commit()
         mirror.sync(solution)
-    back = f"/solutions/{solution.id}" + (f"?prev={prev}~{stamp}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
+    back = f"/solutions/{solution.id}" + (f"?prev={prev}" if prev != stage and not undo else "")  # 알림 옆 "되돌리기" (재비평 3차 F7). 되돌린 결과에는 달지 않는다 (5차 F7: 핑퐁)
     return notices.redirect(back, f"stage{'_undone' if undo else ''}.{stage}")
 
 
@@ -334,7 +333,8 @@ def change_field(
 ):
     """한눈판에서 분야만 바꾼다 (끌어 놓기·미리보기의 고르기·되돌리기, 2026-12-31). 수정 폼과 같은 사람·분야 검사·고침 표시를 쓰고, 답은 JSON 이다.
     고침 표시가 없는 요청은 받지 않고 `_force` 도 쓰지 않는다. 방향 정렬 점검은 부르지 않는다: 단계 바꾸기처럼 분류만 바뀌고, 여러 건을 이어 옮기면 AI 작업이 그만큼 쌓인다.
-    `seen` 은 되돌리기를 누른 화면이 알던 분야다: 그 뒤 분야가 또 바뀌었는지, 다른 칸만 바뀌었는지 글을 가른다."""
+    `seen` 은 되돌리기를 누른 화면이 알던 분야다: 그 뒤 분야가 또 바뀌었는지, 다른 칸만 바뀌었는지 글을 가른다.
+    되돌리면 변경 이력의 왕복 두 줄을 지운다: 단계 되돌리기와 같은 규칙 (고친 때는 되돌린 때 그대로)."""
     solution = get_or_404(db, Solution, solution_id)
     if candidates.is_candidate(solution):
         return JSONResponse({"text": FIELD_CANDIDATE}, status_code=400)
@@ -356,6 +356,8 @@ def change_field(
     except HTTPException as e:  # 검사와 저장 사이에 다른 곳이 바꿨거나(409) 쓰기가 밀렸다(503): 저장되지 않았다
         db.rollback()
         return _field_reply(db, solution, FIELD_CHANGED if e.status_code == 409 else str(e.detail), e.status_code)
+    if undo and history.cancel_field_round_trip(db, solution, user.id):
+        db.commit()
     db.refresh(solution)
     mirror.sync(solution)  # 분야 이름은 이 솔루션의 사본에만 적힌다
     if undo:

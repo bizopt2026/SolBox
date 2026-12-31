@@ -7,7 +7,7 @@
 {{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.crumbs("solution", solution.name), sub=sub or none,
                primary=("이 솔루션으로 제안 만들기", "/proposals/new?solution_id=" ~ solution.id)) }}
 {% include "team_chat/_entry.html" %}
-{{ stage_stepper("/solutions/" ~ solution.id ~ "/stage", ontology.STAGE_FLOW, labels.STAGES, solution.stage, (ontology.STAGE_HOLD,), "발굴 단계", "stage", undo=(ui.split_prev(request.query_params.get("prev"))[0] if flash else none), undo_stamp=ui.split_prev(request.query_params.get("prev"))[1]) }}
+{{ stage_stepper("/solutions/" ~ solution.id ~ "/stage", ontology.STAGE_FLOW, labels.STAGES, solution.stage, (ontology.STAGE_HOLD,), "발굴 단계", "stage", undo=(request.query_params.get("prev") if flash else none)) }}
 <div class="dgrid">
   <div class="dmain">
     {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
@@ -57,7 +57,7 @@
     {% set al, al_obj = alignment_view(solution), solution %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}
     </details>
-    {% include "_workspace_changes.html" %}{# 발굴 단계 이력 (2026-12-02, history.change_rows) #}
+    {% include "_workspace_changes.html" %}{# 발굴 단계·분야 이력 (history.change_rows) #}
     {{ meta_card(meta, origin) }}
     {% if solution.origin_type is none and can_delete %}{# 유래가 없는 옛 등록: 리서치에서 온 것이면 사람이 옮긴다 (app/candidates.py) #}
     <form method="post" action="/research/candidates/{{ solution.id }}/move" class="to-candidate" data-confirm="이 솔루션을 리서치 자료로 옮길까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">리서치 자료로 옮기기</button></form>

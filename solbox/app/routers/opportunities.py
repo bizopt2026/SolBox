@@ -137,11 +137,11 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
 def _board_undo(db: Session, request: Request):
     """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계) 또는 None. 틀린 값은 무시."""
-    oid, (prev, stamp) = parse_id(request.query_params.get("undo_id", "")), ui.split_prev(request.query_params.get("prev", ""))
+    oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
     if oid is None or prev not in ontology.OPPORTUNITY_STAGES or opps.needs_reason(prev):
         return None
     opp = db.get(Opportunity, oid)
-    return (opp, prev, stamp) if opp and opp.stage != prev else None
+    return (opp, prev) if opp and opp.stage != prev else None
 
 
 @router.get("")
@@ -470,7 +470,7 @@ def update(
 
 @router.post("/{opportunity_id}/stage")
 def change_stage(
-    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), was: str = Form(""),
+    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -483,14 +483,13 @@ def change_stage(
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
     code = f"opportunity_stage{'_undone' if undo else ''}.{stage}"
-    prev, stamp = opp.stage, history.undo_stamp(opp)
+    prev = opp.stage
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = (None if undo else oai.leftovers_notice(opp, opp.stage, stage)) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage)
         db.commit()
         undone = bool(undo) and history.cancel_stage_round_trip(db, opp, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
         if undone:
-            history.restore_stamp(db, opp, was)  # 고친 때·사람도 바꾸기 전으로 (6차 비평 F31)
             db.commit()
         db.refresh(opp)
         mirror.sync(opp)
@@ -499,7 +498,7 @@ def change_stage(
             alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③). 취소한 왕복은 다시 점검하지 않는다
     url = opps.back_url(back, qs, opp.id)
     if prev != stage and not undo:  # 알림 옆 "되돌리기" (재비평 3차 F7). 보드에서 옮겨도 단다 (6차 F16). 되돌린 결과에는 달지 않는다 (5차 F7)
-        url += ("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}~{stamp}"
+        url += ("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}"
     return notices.redirect(url, code)
 
 

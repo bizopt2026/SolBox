@@ -1,5 +1,5 @@
 """7차 개선 (2026-12-03, 6차 비평 F1~F37): 같은 건수 구분 탭 숨김, 건너뛴 단계, 되돌린 알림, 원문 메모 필수 문구,
-되돌리기가 고친 때까지 돌림, 고객 상세의 다음 동작·후속 조치 줄, 분석의 지금 파이프라인, 칩 빼기, AI 꺼짐 안내, 백업 카드."""
+되돌리기, 고객 상세의 다음 동작·후속 조치 줄, 분석의 지금 파이프라인, 칩 빼기, AI 꺼짐 안내, 백업 카드."""
 import re
 from datetime import date, datetime, timedelta
 
@@ -38,19 +38,19 @@ def test_undo_notice_says_undone():
     assert notices.lookup("opportunity_stage_undone.discovery").text == "되돌렸어요: '발굴'"
 
 
-def test_undo_restores_updated_at(user_client, db):
+def test_undo_keeps_the_time_moving_forward(user_client, db):
     _c, o = _opp(db)
     db.refresh(o)
     before = o.updated_at
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing"}, follow_redirects=False)
-    prev = re.search(r"prev=([^&]+)", nloc(r)).group(1)
-    stage, _, stamp = prev.partition("~")
-    assert stage == "discovery" and stamp
-    r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "discovery", "undo": "1", "was": stamp}, follow_redirects=False)
+    assert re.search(r"prev=([^&]+)", nloc(r)).group(1) == "discovery"
+    db.refresh(o)
+    moved = o.updated_at
+    r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "discovery", "undo": "1"}, follow_redirects=False)
     assert "opportunity_stage_undone.discovery" in nloc(r)
     db.expire_all()
     o = db.get(Opportunity, o.id)
-    assert o.stage == "discovery" and abs((o.updated_at - before).total_seconds()) < 0.01
+    assert o.stage == "discovery" and before < moved < o.updated_at
 
 
 def test_manual_form_requires_raw_memo_without_file_words(user_client):
