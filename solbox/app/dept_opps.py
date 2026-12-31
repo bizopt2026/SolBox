@@ -612,7 +612,8 @@ def apply_suggestion(db: Session, opp: DeptOpportunity, solution_id: int, user=N
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return GONE
     attach_evidence(db, opp, item, user)
-    return APPLIED if add_candidate(db, opp, solution_id, item.get("reason") or "", source="ai") else EXISTS
+    reason = materials.marked(item.get("reason") or "", materials.describe(db, materials.by_ids(db, item.get("material_ids") or [])).values())  # 근거를 확인하지 않은 말은 표시째 옮긴다
+    return APPLIED if add_candidate(db, opp, solution_id, reason, source="ai") else EXISTS
 
 
 def live_draft_exists():

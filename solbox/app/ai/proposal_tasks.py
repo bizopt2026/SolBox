@@ -173,7 +173,7 @@ def _materials(db: Session, p: Proposal) -> list[materials.Info]:
 def _unverified_rule(found: list[materials.Info]) -> str:
     """구성안 프롬프트의 규칙 한 줄: 본문을 확인하지 않은 자료는 고객에게 가는 글의 근거로 쓰지 않는다. 그 자료의 경로를 적어 읽어서 쓰는 일도 막는다."""
     bad = [i for i in found if not i.proven]
-    rule = "본문을 확인하지 않은 리서치 자료(\"본문 미확인\", \"출처 없음\")의 내용은 대화나 방향에 나와도 슬라이드에 쓰지 마세요."
+    rule = "본문을 확인하지 않은 리서치 자료(\"본문 미확인\", \"출처 없음\")의 내용은 대화나 방향에 나와도 슬라이드에 쓰지 마세요. 읽은 기록에 \"" + materials.MARK + "\" 표시가 붙은 글도 같습니다."
     return rule + (" 다음 파일이 그런 자료이므로 근거로 쓰지 마세요: " + ", ".join(f"`{i.path}`" for i in bad) if bad else "")
 
 
