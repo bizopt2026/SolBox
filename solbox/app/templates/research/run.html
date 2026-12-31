@@ -43,7 +43,7 @@
     {% if found or lost or pending %}
     <section{% if code == "follow" %} id="follow-ups"{% endif %}><h2><span>{{ label }}</span>{% if found %}<b>{{ found | length }}</b>{% endif %}</h2>
       {% for e in found %}<a class="r-i{{ " on" if entry and e.param == entry.param }}" href="/research/runs/{{ run.id }}?item={{ e.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ e.param }}" data-key="{{ e.param }}"{% if entry and e.param == entry.param %} aria-current="true"{% endif %}{% if code == "follow" and (loop.first or loop.previtem.report_id != e.report_id) %} id="fu-{{ e.report_id }}"{% endif %}><span title="{{ e.title }}">{{ e.title }}</span>{% if e.push %}<span class="badge tone-slate">기존 솔루션</span>{% endif %}{% if not (unopened_all and e.flag == "unopened") %}{{ flag(e.flag) }}{% endif %}<span class="r-mark" id="mark-{{ e.param }}">{{ mark(e.material) }}</span></a>{% endfor %}
-      {% for f in pending %}<div class="r-wait" id="fu-{{ f.report.id }}">{% if f.report.status == "failed" %}<p class="r-fail"><span>조사하지 못했어요. {{ f.report.error }}</span></p>{% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p>{% endif %}<ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endfor %}
+      {% for f in pending %}<div class="r-wait" id="fu-{{ f.report.id }}">{% if f.report.status == "failed" %}<p class="r-fail"><span>조사하지 못했어요. {{ f.report.error }}</span></p>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% endif %}{% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p>{% endif %}<ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endfor %}
       {% for f in lost %}<div class="r-fail"><span>AI가 조사를 끝내지 못했어요.{% if f.report.error %} <small>{{ f.report.error }}</small>{% endif %}</span>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% endif %}</div>{% endfor %}
     </section>
     {% endif %}{% endfor %}
@@ -54,7 +54,7 @@
       <form method="post" action="/research/runs/{{ run.id }}/follow-up">
         {{ form_token() }}<input type="hidden" name="csrf" value="{{ csrf }}">
         {{ text_field("후속 질문", "questions", fu_text, required=true, rows=3, label_sr=true, placeholder="더 알고 싶은 것을 한 줄에 하나씩") }}
-        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과 전체 공개, 외부 검색됨). 사내망 주소가 든 질문은 받지 않아요. {{ fu_limits.count }}개까지, 한 사람 하루 {{ fu_limits.daily }}건·동시 {{ fu_limits.open }}건이에요.</p>
+        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과는 솔박스 사용자 모두가 봐요, 외부에서 검색돼요). 사내망 주소가 든 질문은 받지 않아요. {{ fu_limits.count }}개까지, 한 사람 하루 {{ fu_limits.daily }}건·동시 {{ fu_limits.open }}건이에요.</p>
         <button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>이어서 조사</button>
       </form>
     </section>

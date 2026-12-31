@@ -1,4 +1,4 @@
-"""리서치 상세: 접히는 카드, 분야 탭, 내부 번호 숨기기."""
+"""리서치 상세: 목차와 읽기 칸, 내부 번호 숨기기."""
 import re
 
 from conftest import finished_run
@@ -35,35 +35,31 @@ def test_run_page_humanizes_suggestion_text(user_client, db, settings):
     assert "밀기 (AI 공조 최적제어)" in page
 
 
-def test_run_page_cards_are_details_first_three_open(user_client, db, settings):
+def test_run_page_index_lists_every_item_and_first_is_open(user_client, db, settings):
     run = finished_run(db, settings)
     sug = db.query(ResearchReport).filter_by(run_id=run.id, kind="suggest").one()
     sug.suggestions = [{**sug.suggestions[0], "title": f"제안{i}"} for i in range(5)]
     db.commit()
     page = user_client.get(f"/research/runs/{run.id}").text
-    cards = re.findall(r'<details class="trend-card( suggestion)?"( open)?>', page)
-    sugs = [c for c in cards if c[0]]
-    assert len(sugs) == 5 and [bool(c[1]) for c in sugs] == [True, True, True, False, False]
-    assert all(not c[1] for c in cards if not c[0])  # 동향 카드는 접힌 채
-    assert ">자료로 담기</button>" in page and "모두 펼치기" in page and "모두 접기" in page
+    rows = re.findall(r'<a class="r-i( on)?" href="/research/runs/\d+\?item=(\d+-\w+-\d+)" data-read=', page)
+    assert [key for _on, key in rows[:5]] == [f"{sug.id}-suggestion-{i}" for i in range(5)] and len(rows) == 7
+    assert [bool(on) for on, _k in rows] == [True] + [False] * 6 and "1 / 7" in page  # 처음에는 첫 항목을 읽는다
+    third = user_client.get(f"/research/runs/{run.id}?item={sug.id}-suggestion-2").text  # 스크립트가 없어도 링크로 읽는다
+    assert "3 / 7" in third and "<h2>제안2</h2>" in third
 
 
-def test_trend_summary_shows_link_count_and_needs_check(user_client, db, settings):
+def test_index_row_shows_needs_check(user_client, db, settings):
     run = finished_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert "링크 1개" in page and "링크 0개" in page
-    summary = re.search(r"<summary[^>]*>[^<]*<strong class=.trend-title.>출처 없는 동향</strong>.*?</summary>", page, re.S).group(0)
-    assert "근거 문제" in summary  # 출처 없음은 근거 문제(C1)
+    row = re.search(r'<a class="r-i[^>]*><span title="출처 없는 동향">.*?</a>', page, re.S).group(0)
+    assert "출처 없음" in row and re.search(r"[12]건은", page)
 
 
-def test_area_tabs_markup_has_no_roles_without_script(user_client, db, settings):
+def test_index_groups_by_area_with_failed_area(user_client, db, settings):
     run = finished_run(db, settings)
-    page = user_client.get(f"/research/runs/{run.id}").text
-    tabs = re.search(r'<div class="tabs">(.*?)</div>', page, re.S).group(1)
-    assert 'href="#tech"' in tabs and 'id="tab-tech"' in tabs and "기술" in tabs and "2" in tabs
-    assert 'href="#policy"' in tabs and "실패" in tabs
-    assert "role=" not in tabs and "aria-selected" not in tabs  # 역할은 스크립트가 붙인다
-    assert 'id="tech"' in page and 'id="policy"' in page and 'role="tabpanel"' not in page
+    index = user_client.get(f"/research/runs/{run.id}").text.split('class="r-idx"')[1].split('class="r-slot"')[0]
+    assert re.findall(r"<h2><span>(.*?)</span>(?:<b>(\d+)</b>)?</h2>", index) == [("발굴 제안", "2"), ("기술 동향", "2"), ("정책 동향", "")]
+    assert "AI가 조사를 끝내지 못했어요." in index
 
 
 def test_page_loads_shared_script(user_client, db, settings):
@@ -72,11 +68,10 @@ def test_page_loads_shared_script(user_client, db, settings):
     assert user_client.get("/static/app.js").status_code == 200
 
 
-def test_insights_come_before_trends_in_area_panel(user_client, db, settings):
+def test_insights_come_before_items(user_client, db, settings):
     run = finished_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    panel = page[page.index('id="tech"'):]
-    assert panel.index("설비 운영 고객에 제안 기회") < panel.index("AI 공조 제어 확산")
+    assert page.index('id="h-ins"') < page.index("설비 운영 고객에 제안 기회", page.index('id="h-ins"')) < page.index("AI 공조 제어 확산")
 
 
 def test_humanize_ids_drops_reference_right_after_the_name(db):

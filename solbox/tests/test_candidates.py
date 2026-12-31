@@ -5,14 +5,15 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload, lazyload, selectinload, subqueryload
 
-from app import candidates, dept_opp_stats, goals, ontology, relations, reports, solution_fields
+from app import candidates, dept_opp_stats, dept_opps, goals, ontology, relations, solution_fields
 from app.knowledge import KnowledgeMirror
 from app.models import (
-    BM, AIMessage, AIThread, Activity, AppSetting, Customer, DeptOppSolution, DeptOpportunity, Initiative, Opportunity, Partner, Proposal, ResearchReport,
-    Solution, SolutionChange, SolutionField, SolutionFile, User,
+    BM, Activity, AIMessage, AIThread, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, Initiative, Opportunity, Partner, Proposal,
+    ResearchReport, Solution, SolutionChange, SolutionField, SolutionFile, User,
 )
-from app.proposals import candidate_solutions
+from app.proposals import candidate_solutions, keywords_by_customer
 from tests.test_research_pages import finished_run
 
 LABEL = ontology.CANDIDATE_PLACES["candidate"]
@@ -95,12 +96,13 @@ def test_registering_from_research_goes_to_the_candidate_list_only(user_client, 
     sug = db.query(ResearchReport).filter_by(run_id=run.id, kind="suggest").one()
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     s = db.scalars(select(Solution).where(Solution.candidate_since.is_not(None)).execution_options(**candidates.WITH)).one()
-    assert s.candidate_since is not None and f"/ai/solution/{s.id}" in r.headers["location"]
+    assert s.candidate_since is not None and f"/research/runs/{run.id}?item={sug.id}-suggestion-0" in r.headers["location"]
     assert s.name not in user_client.get("/solutions").text and s.name not in user_client.get("/solutions?view=table").text
     page = user_client.get("/research/candidates").text
-    assert s.name in page and f"/research/runs/{run.id}#suggestions" in page
+    assert s.name in page
+    assert f"/research/runs/{run.id}?item={sug.id}-suggestion-0" in user_client.get(f"/research/candidates/{s.id}/preview").text
     run_page = user_client.get(f"/research/runs/{run.id}").text
-    assert "자료로 담음" in run_page and f"/research/candidates/{s.id}" in run_page
+    assert "자료로 담았어요" in run_page and f"/research/candidates/{s.id}" in run_page
     again = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     assert "already_registered" in again.headers["location"]
     chat = user_client.get(f"/ai/solution/{s.id}").text
@@ -112,7 +114,7 @@ def test_pages_of_a_candidate_live_under_research(user_client, db, settings):
     r = user_client.get(f"/solutions/{s.id}?x=1", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/research/candidates/{s.id}?x=1"
     page = user_client.get(f"/research/candidates/{s.id}").text
-    assert "리서치 자료 상세" in page and LABEL in page and "발굴 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page
+    assert "리서치 자료 상세" in page and LABEL in page and "발굴 단계" not in page and "본부 건 찾기" not in page and "제안 만들기" not in page.replace("이 자료로 새 제안 만들기", "")  # 솔루션으로 제안을 만드는 단추는 없고, 근거로 쓰는 단추만 있다
     form = user_client.get(f"/solutions/{s.id}/edit").text
     assert 'name="stage"' not in form and "리서치" in form
     assert user_client.post(f"/solutions/{s.id}/stage", data={"stage": "boxed"}).status_code == 400
@@ -242,6 +244,56 @@ def test_starting_the_server_moves_nothing(app, db, settings):
 
 # ---- 옮긴 뒤에도 이어진 화면 ----
 
+RELATIONS_TO_SOLUTION = sorted(
+    ((m.class_, r.key) for m in Solution.registry.mappers for r in m.relationships if r.mapper.class_ is Solution), key=lambda x: (x[0].__name__, x[1]))
+
+
+@pytest.mark.parametrize("loader", [lazyload, selectinload, joinedload, subqueryload], ids=lambda f: f.__name__)
+@pytest.mark.parametrize("model, key", RELATIONS_TO_SOLUTION, ids=lambda x: getattr(x, "__name__", x))
+def test_following_a_link_always_reads_moved_ones(app, db, settings, loader, model, key):
+    """솔루션으로 가는 모든 관계를 모든 읽는 방법으로: 옮긴 뒤에도 옮기기 전과 같은 것이 나온다 (None 이 되면 화면이 멈춘다)."""
+    linked_world(db)
+
+    def read():
+        db.expunge_all()
+        rows = db.scalars(select(model).options(loader(getattr(model, key))).order_by(*model.__mapper__.primary_key)).unique().all()
+        got = [getattr(r, key) for r in rows if model is not SolutionChange or r.field != "place"]  # 옮긴 이력 줄은 새로 생긴다
+        return [sorted(s.id for s in x) if isinstance(x, list) else x and x.id for x in got]
+
+    before = read()
+    candidates.move_all(db, None, settings.db_path)
+    assert read() == before
+
+
+def test_every_page_opens_the_same_after_moving(admin_client, db, settings):
+    """화면마다 옮기기 앞뒤로 열어 본다: 주소에 값이 없는 모든 GET 화면과, 이어진 기록의 상세·고치기·지우기·AI 대화·보기 바꾸기."""
+    w = linked_world(db)
+    codes = {"opportunities": w["opp"], "activities": w["act"], "bms": w["bm"], "initiatives": w["ini"], "dept-opportunities": w["dept"],
+             "proposals": w["prop"], "partners": w["partner"], "customers": w["customer"], "solutions": w["used"]}
+    urls = sorted(p for p, v in admin_client.app.openapi()["paths"].items() if "get" in v and "{" not in p)
+    urls += [f"/{c}/{o.id}{tail}" for c, o in codes.items() for tail in ("", "/edit", "/delete")]
+    urls += [f"/ai/{c}/{o.id}" for c, o in (("solution", w["used"]), ("opportunity", w["opp"]), ("bm", w["bm"]), ("partner", w["partner"]), ("customer", w["customer"]))]
+    urls += ["/dept-opportunities/list?view=group", "/dept-opportunities/list?solution=1", "/solutions?view=table", "/solutions?view=board", "/search?q=조사품",
+             f"/solutions/{w['used'].id}/preview", f"/solutions/{w['used'].id}/dept-search"]
+    before = {u: admin_client.get(u).status_code for u in urls}
+    assert before["/dept-opportunities/list"] == 200 and sum(c == 200 for c in before.values()) > 60
+    candidates.move_all(db, None, settings.db_path)
+    after = {u: admin_client.get(u).status_code for u in urls}
+    assert {u: (before[u], c) for u, c in after.items() if c != before[u]} == {}
+    for u in ("/dept-opportunities/list", "/dept-opportunities/list?view=group"):
+        assert "이어진 조사품" in admin_client.get(u).text
+
+
+def test_briefing_and_customer_notes_name_moved_ones(app, db, settings):
+    w = linked_world(db)
+    candidates.move_all(db, None, settings.db_path)
+    dept_id, customer_id = w["dept"].id, w["customer"].id
+    db.expunge_all()
+    rows = dept_opps.briefing_material(db, DeptOpportunityImport(changes=[{"id": dept_id, "new": True}]))
+    assert [[c.solution.name for c in d.candidates] for d, _ in rows] == [["이어진 조사품"]] and "후보 있음" in dept_opps.briefing_text(rows)
+    assert "이어진 조사품" in str(keywords_by_customer(db, [customer_id]))
+
+
 def test_linked_pages_keep_showing_moved_ones_with_a_label(admin_client, db, settings):
     w = linked_world(db)
     candidates.move_all(db, None, settings.db_path)
@@ -277,10 +329,11 @@ def test_new_links_to_candidates_are_refused(admin_client, db, settings):
     d = DeptOpportunity(code="GA-2", name="본부건", status_bucket="open", active=True)
     db.add(d)
     db.commit()
-    assert "잇지 않을 것" not in admin_client.get(f"/dept-opportunities/{d.id}").text
+    assert not re.search(r"<option[^>]*>[^<]*잇지 않을 것", admin_client.get(f"/dept-opportunities/{d.id}").text)  # 업셀링 후보 솔루션으로는 못 고른다 (근거 자료 고르기에는 있다)
     assert admin_client.post(f"/dept-opportunities/{d.id}/candidates", data={"solution_id": s.id}).status_code == 400
     assert "잇지 않을 것" not in admin_client.get(f"/activities/new?solution_id={s.id}").text
-    assert "잇지 않을 것" not in admin_client.get(f"/proposals/new?solution_id={s.id}").text
+    page = admin_client.get(f"/proposals/new?solution_id={s.id}").text
+    assert f'name="solution_ids" value="{s.id}"' not in page and f'name="material_ids" value="{s.id}"' in page  # 솔루션이 아니라 참고할 자료로만 고른다
     ini = Initiative(title="과제")
     t = AIThread(target_type="solution", target_id=s.id, title="대화")
     db.add_all([ini, t])
@@ -362,14 +415,18 @@ def test_leftover_sweep_never_touches_files_of_candidates(app, db, settings):
 
 # ---- 손으로 옮기기 ----
 
+def me(db, username="kim"):
+    return db.scalars(select(User).where(User.username == username)).one().id
+
+
 def test_old_registrations_are_suggested_and_moved_by_hand(user_client, db):
-    old = make(db, "옛 등록", origin=None, description="내용\n\n리서치(2026-11-19)에서 등록", stage="tapping")
-    make(db, "그냥 옛것", origin=None, description="리서치(2026-11-19)에서 등록 했다고 들음")
+    old = make(db, "옛 등록", origin=None, description="내용\n\n리서치(2026-11-19)에서 등록", stage="tapping", created_by_id=me(db))
+    make(db, "그냥 옛것", origin=None, description="리서치(2026-11-19)에서 등록 했다고 들음", created_by_id=me(db))
     page = user_client.get("/research/candidates").text
-    assert "옛 등록" in page and "그냥 옛것" not in page
+    assert "옛 등록" in page and "그냥 옛것" not in page and f'action="/research/candidates/{old.id}/move"' in page
     assert "리서치 자료로 옮기기" in user_client.get(f"/solutions/{old.id}").text
-    r = user_client.post(f"/research/candidates/{old.id}/move")
-    assert r.status_code == 200 and "되돌리기" in r.text
+    assert user_client.post(f"/research/candidates/{old.id}/move").status_code == 200
+    assert "솔루션으로 되돌리기" in user_client.get(f"/research/candidates/{old.id}").text  # 나중에 다시 열어도 보인다
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{old.id}/move", follow_redirects=False).headers["location"]
     db.expire_all()
     assert candidates.is_candidate(db.get(Solution, old.id)) and candidates.undoable(db) == [old.id]
@@ -379,11 +436,30 @@ def test_old_registrations_are_suggested_and_moved_by_hand(user_client, db):
     assert back.candidate_since is None and back.stage == "tapping" and candidates.undoable(db) == []
 
 
+def test_only_the_creator_or_an_admin_moves_one(user_client, admin_client, db):
+    """한 건 옮기기·되돌리기는 만든 사람과 관리자만 (보안팀 의견, 2026-12-31). 만든 사람을 모르는 것은 관리자만."""
+    others = [make(db, "남의 것", origin=None, description="리서치(2026-11-19)에서 등록", created_by_id=me(db, "admin")),
+              make(db, "주인 모름", origin=None, description="리서치(2026-11-19)에서 등록")]
+    page = user_client.get("/research/candidates").text
+    for s in others:
+        assert s.name in page and f"/research/candidates/{s.id}/move" not in page
+        assert "리서치 자료로 옮기기" not in user_client.get(f"/solutions/{s.id}").text
+        assert user_client.post(f"/research/candidates/{s.id}/move").status_code == 403
+        assert admin_client.post(f"/research/candidates/{s.id}/move").status_code == 200
+        assert "솔루션으로 되돌리기" not in user_client.get(f"/research/candidates/{s.id}").text
+        assert user_client.post(f"/research/candidates/{s.id}/undo").status_code == 403
+        assert "솔루션으로 되돌리기" in admin_client.get(f"/research/candidates/{s.id}").text
+        assert admin_client.post(f"/research/candidates/{s.id}/undo").status_code == 200
+    db.expire_all()
+    assert names(db) == {"남의 것", "주인 모름"}
+
+
 def test_hand_move_refuses_records_that_did_not_come_from_research(user_client, db):
-    s = make(db, "직접 입력", origin="manual")
+    s = make(db, "직접 입력", origin="manual", created_by_id=me(db))
     assert "리서치 자료로 옮기기" not in user_client.get(f"/solutions/{s.id}").text
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{s.id}/move", follow_redirects=False).headers["location"]
-    fresh = make(db, "새로 등록한 리서치 자료", candidate_since=datetime.now())  # 조사에서 바로 등록한 것은 솔루션으로 가는 길이 없다
+    fresh = make(db, "새로 등록한 리서치 자료", candidate_since=datetime.now(), created_by_id=me(db))  # 조사에서 바로 등록한 것은 솔루션으로 가는 길이 없다
+    assert "솔루션으로 되돌리기" not in user_client.get(f"/research/candidates/{fresh.id}").text
     assert "candidate_not_moved" in user_client.post(f"/research/candidates/{fresh.id}/undo", follow_redirects=False).headers["location"]
     db.expire_all()
     assert names(db) == {"직접 입력"}

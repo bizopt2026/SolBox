@@ -65,9 +65,9 @@ def test_follow_up_runs_with_context_and_appends_to_root(app, db, user_client, d
     assert request_part == "주제: EdgeDC 사업 검토\n1. 첫 모듈은 언제 들어서나?"  # 의뢰 구역에는 사용자가 적은 글만
     assert "앞선 답: KT클라우드가 모듈형 DC 를 발표했어요." in prior_part and "앞선 질문: KT클라우드의 모듈형 DC 계획은?" in prior_part
     page = user_client.get(f"/research/runs/{run_id}").text
-    assert "KT클라우드가 모듈형" in page and "첫 모듈은 2027년에 들어선다고 해요." in page and f'id="fu-{fu[0].id}"' in page
+    assert "KT클라우드가 모듈형" in page and f'id="fu-{fu[0].id}"' in page and "첫 모듈은 2027년에 들어선다고 해요." in user_client.get(f"/research/runs/{run_id}/read?item={fu[0].id}-answer-0").text
     listing = user_client.get("/research").text
-    assert listing.count("질문 리서치 · EdgeDC 사업 검토") == 1  # 후속은 목록에 따로 나오지 않는다
+    assert listing.count(">EdgeDC 사업 검토</strong>") == 1  # 후속은 목록에 따로 나오지 않는다
     r = user_client.get(f"/research/runs/{fu[0].run_id}", follow_redirects=False)  # 후속 실행 주소는 원래 화면의 그 자리로
     assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{run_id}#fu-{fu[0].id}"
 

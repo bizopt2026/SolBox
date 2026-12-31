@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -417,7 +417,7 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
         response.set_cookie(MOVED_SEEN_COOKIE, state.get("at", ""), max_age=60 * 60 * 24 * 400, path=CANDIDATES, httponly=True, samesite="lax")
         return response
     everything = candidates.listing(db, selectinload(Solution.partner), selectinload(Solution.field), selectinload(Solution.business_types), selectinload(Solution.files))
-    seen, uses = materials.seen(db, everything), materials.uses(db, everything)
+    seen, uses, infos = materials.seen(db, everything), using.uses(db, everything, user), using.describe(db, everything)
     q, show, group = q.strip(), show if show in view.MATERIAL_SHOW else "", group if group in view.MATERIAL_GROUPS else "kind"
     only = db.get(ResearchRun, int(run)) if run.isascii() and run.isdigit() and len(run) < 18 else None
     needle = q.casefold()
@@ -437,10 +437,10 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
     admin = user.role == ontology.USER_ROLE_ADMIN
     undo = request.query_params.get("undo_id", "")
     undo = next((s for s in everything if str(s.id) == undo and s.candidate_shelved_at is not None), None)
-    return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses,
+    return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses, infos=infos,
                   q=q, show=show, tabs=tabs, group=group, group_choices=_group_choices(request, group), only=only, view=view, undo=undo,
                   moved=len(candidates.undoable(db)) if state.get("moved") and request.cookies.get(MOVED_SEEN_COOKIE) != state.get("at") else 0,
-                  suspects=[] if q or show or only else candidates.suspects(db), waiting=candidates.waiting_count(db) if admin else 0,
+                  suspects=[] if q or show or only else [(s, can_delete(user, s)) for s in candidates.suspects(db)], waiting=candidates.waiting_count(db) if admin else 0,
                   undoable=len(candidates.undoable(db)) if admin else 0, scope_counts=_tab_counts(db), scope_in_page=True)
 
 
@@ -451,16 +451,45 @@ def _candidate(db: Session, solution_id: int) -> Solution:
     return solution
 
 
-def _candidate_ctx(db: Session, s: Solution) -> dict:
+USE_ROWS = 5  # "쓰기" 칸에 보이는 최근 기록 수 (더 있을 때만 찾기 칸을 보인다)
+
+
+def _use_kinds() -> dict[str, str]:
+    """"쓰기"의 탭: 자료를 받을 수 있는 유형만 (눌러도 아무 일이 없는 탭을 두지 않는다)."""
+    return {code: label for code, label in ontology.MATERIAL_PICKS.items() if code in ontology.MATERIAL_PICKS_ON}
+
+
+def _use_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict | None:
+    """"쓰기" 칸: 고른 유형의 최근 기록과 붙어 있는지. 보관한 자료는 쓰지 않으므로 None. 붙이기는 `POST /materials/<유형>/<번호>/add` 가 한다."""
+    if s.candidate_shelved_at is not None:
+        return None
+    kinds = _use_kinds()
+    kind = kind if kind in kinds else next(iter(kinds))
+    new, rows = ontology.MATERIAL_NEW.get(kind), using.targets(db, user, s.id, kind, q, limit=USE_ROWS + 1)
+    return {"kind": kind, "label": kinds[kind], "kinds": list(kinds.items()), "q": q.strip(),
+            "rows": rows[:USE_ROWS], "find": bool(q.strip()) or len(rows) > USE_ROWS, "new": new.format(id=s.id) if new else None}
+
+
+def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict:
     found = materials.seen(db, [s])[s.id]
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
-    return {"s": s, "found": found, "uses": materials.uses(db, [s])[s.id], "added": materials.added(db, s, found), "chats": chats, "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+    return {"s": s, "found": found, "info": using.info(db, s), "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")
 def candidate_preview(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """한눈판 미리보기 조각."""
-    return render(request, "research/_material.html", **_candidate_ctx(db, _candidate(db, solution_id)))
+    return render(request, "research/_material.html", **_candidate_ctx(db, user, _candidate(db, solution_id)))
+
+
+@router.get("/candidates/{solution_id}/use")
+def candidate_use(solution_id: int, request: Request, kind: str = "", uq: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """"쓰기" 칸 조각: 유형을 바꾸거나 이름으로 찾을 때."""
+    s = _candidate(db, solution_id)
+    use = _use_ctx(db, user, s, kind, uq)
+    if use is None:
+        raise HTTPException(status_code=404, detail="보관한 자료예요. 다시 꺼낸 뒤에 쓸 수 있어요.")
+    return render(request, "research/_use.html", s=s, use=use, in_panel=request.headers.get("X-In-Panel") == "1")
 
 
 def _shelf_back(request: Request, solution_id: int) -> str:
@@ -531,30 +560,43 @@ def undo_move(admin: User = Depends(require_admin), db: Session = Depends(get_db
 
 
 @router.get("/candidates/{solution_id}")
-def candidate_page(solution_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
+def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = "", notice: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     solution = get_or_404(db, Solution, solution_id)
     if not candidates.is_candidate(solution):
         return RedirectResponse(f"/solutions/{solution.id}" + (f"?{request.url.query}" if request.url.query else ""), status_code=303)
-    ctx = _candidate_ctx(db, solution)
-    return detail_page(request, db, user, solution, **{k: v for k, v in ctx.items() if k != "s"})
+    if request.headers.get("X-In-Panel") == "1":  # 미리보기의 "쓰기"에서 붙이고 돌아왔다: 화면을 옮기지 않고 미리보기만 다시 그린다
+        kind, _, target = request.headers.get("X-Used", "").partition(":")
+        code = notices.lookup(notice)
+        return render(request, "research/_material.html", use_open=True, done=code, put=(kind, target) if code and notice == "material_attached" and kind in _use_kinds() and target.isdigit() else None,
+                      **_candidate_ctx(db, user, solution, kind))
+    ctx = _candidate_ctx(db, user, solution, use, uq)
+    return detail_page(request, db, user, solution, use_open=bool(use), **{k: v for k, v in ctx.items() if k != "s"})
+
+
+def _ensure_can_move(user: User, solution: Solution) -> None:
+    """한 건 옮기기·되돌리기는 만든 사람과 관리자만 (지우기와 같은 기준, 2026-12-31)."""
+    if not can_delete(user, solution):
+        raise HTTPException(status_code=403, detail="본인이 등록한 것만 옮길 수 있어요.")
 
 
 @router.post("/candidates/{solution_id}/move")
 def move_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
     """유래가 빈 옛 솔루션을 손으로 옮긴다. 유래가 있는 것(직접 입력·올리기)은 리서치에서 온 것이 아니라 옮기지 않는다."""
     solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    _ensure_can_move(user, solution)
     if solution.origin_type is not None or not candidates.move_one(db, solution_id, user_id):
         db.rollback()
         return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")
     db.commit()
     _resync(db, mirror, [solution_id])
-    return notices.redirect(f"{candidates.url(solution_id)}?prev=solution", "candidate_moved")
+    return notices.redirect(candidates.url(solution_id), "candidate_moved")
 
 
 @router.post("/candidates/{solution_id}/undo")
 def undo_one(solution_id: int, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
-    """방금 손으로 옮긴 것을 되돌린다."""
+    """손으로 옮긴 것 하나를 되돌린다 (나중에 다시 열어도 된다)."""
     solution, user_id = get_or_404(db, Solution, solution_id), user.id
+    _ensure_can_move(user, solution)
     if solution.origin_type is not None or not candidates.undo_one(db, solution_id, user_id):
         db.rollback()
         return notices.redirect(f"/solutions/{solution_id}", "candidate_not_moved")

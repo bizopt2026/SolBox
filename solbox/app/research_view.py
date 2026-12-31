@@ -12,18 +12,14 @@ from sqlalchemy.orm import Session
 
 from app import ontology, research_materials as materials, ui
 from app.models import ResearchReport, ResearchRun, Solution
-from app.research import QUESTION_KIND, QUESTION_TRIGGER, humanize_ids
+from app.research import QUESTION_KIND, humanize_ids
+from app.research_materials import RUN_KINDS, run_kind
 from app.solution_board import order_key
 
-RUN_KINDS = {"regular": "정기 조사", "question": "질문 조사"}
 QUESTION_GROUPS = {"question": "질문과 답", "follow": "이어서 물은 것"}
 CARD_BASE, ROW = 62, 32  # 자료 카드 높이 어림: 머리·여백 + 한 줄 (app.css `.r-cd`)
 MATERIAL_GROUPS = {"kind": "종류별", "run": "조사별"}
 MATERIAL_SHOW = {"used": "쓰임", "unused": "아직 안 씀", "shelf": ontology.CANDIDATE_SHELF}
-
-
-def run_kind(run: ResearchRun) -> str:
-    return "question" if run.trigger == QUESTION_TRIGGER else "regular"
 
 
 def run_name(run: ResearchRun) -> str:
@@ -64,7 +60,7 @@ def headline(db: Session, run: ResearchRun) -> str:
         for r in (*_reports(run, "area"), *_reports(run, "suggest")):
             first = next((i for i in r.insights or [] if i), None)
             if first:
-                return humanize_ids(db, first)
+                return humanize_ids(db, first).strip().removesuffix(".")  # 제목이라 마침표를 뗀다
     return f"{ui.short_date(run.started_at, date.today())} {run_name(run)}"
 
 
@@ -193,6 +189,10 @@ def entries(db: Session, run: ResearchRun, follow_ups: list[dict] = (), picked: 
             sols = [s for s in (db.get(Solution, n) for n in item.get("solution_ids") or [] if isinstance(n, int)) if s is not None] if push else []
             out.append(Entry(materials.area_of(r), **data, report_id=r.id, key=key, notes=_other_notes(item.get("needs_check") or [], data["flag"]), push=push, solutions=sols,
                              material=picked.get(f"{r.id}:{key}"), chats=chats.get(f"{r.id}:{key}", 0)))
+    from app.materials import item_states
+
+    for e, state in zip(out, item_states(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
+        e.flag = {"unopened": "unopened", "none": "nolink"}.get(state, "")
     return out
 
 

@@ -1,34 +1,45 @@
+{# 리서치 › 리서치 자료 한눈판 (디자인팀 시안 2026-12-31): 조사에서 자료로 담은 것을 종류나 조사로 묶어 모두 펼친다. 규칙은 app/candidates.py(무엇이 자료인가)·app/research_materials.py(보관·묶기).
+   솔루션 한눈판과 같은 틀(.ov-*)이고 줄 모양만 다르다(.r-cd). 누르면 미리보기(app.js, _material.html), 스크립트가 없으면 상세로 간다 #}
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, links_text, time_tag %}
-{% block title %}리서치 자료{% endblock %}
+{% from "_macros.html" import board_pick %}
+{% from "research/_parts.html" import head, tools, flag %}
+{% block title %}{{ ont.CANDIDATE_PLACES["candidate"] }}{% endblock %}
 {% block content %}
-{# 리서치 › 리서치 자료 (사용자 결정 2026-12-31): 조사에서 담은 것. 조사 내용(/research)과 나눠 본다. 규칙은 app/candidates.py #}
-{{ list_head("리서치", pg, q, sub="조사에서 담아 둔 자료예요.", new_url="/research/ask", new_label="+ 질문 리서치 의뢰", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}
+{{ head(user, "research/candidates", scope_counts) }}
 {% if waiting %}<p class="notice" role="note"><b>솔루션 목록에 리서치에서 등록한 것이 {{ waiting }}건 있어요.</b> <a href="/research/candidates/move">확인하고 옮기기</a></p>{% endif %}
-{% if pg.total or q %}{{ list_tools(request, none, "구분", q, none, "이름, 내용으로 찾기") }}{% endif %}
-{% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>리서치 자료</th><th class="col-sec">나온 조사</th><th class="col-sec">쓰인 곳</th><th class="col-sec">담은 날</th></tr></thead>
-  <tbody>
-  {% for s in pg.items %}{% set src = sources[s.id] %}
-    <tr>
-      {% call title_cell("/research/candidates/" ~ s.id, s.name, s.summary | first_line(110) or none) %}<span>{{ src.label }}{% if src.day %} {{ kdate(src.day) }}{% endif %}</span>{% endcall %}
-      <td class="col-sec">{% if src.url %}<a href="{{ src.url }}">{{ src.label }}</a> <small class="muted">{{ kdate(src.day) }}</small>{% else %}<span class="muted">{{ src.label }}</span>{% endif %}</td>
-      <td class="col-sec">{{ links_text(info.get(s.id)) }}</td>
-      <td class="col-sec">{{ time_tag(s.candidate_since) }}</td>
-    </tr>
+{% if undo and flash %}<form method="post" action="/research/candidates/{{ undo.id }}/shelf" class="inline-form stage-undo" data-flash-undo><button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+{% if moved %}<div class="notice fu-notice r-note" role="note"><span>솔루션 목록에 있던 리서치 후보 {{ moved }}건을 모두 여기로 옮겼어요. 이어져 있던 제안과 영업기회는 ‘쓰인 곳’에서 볼 수 있어요.</span><a class="button small" href="/research/candidates?moved=seen">확인</a></div>{% endif %}
+{% if not total %}
+<div class="empty"><p class="muted">아직 담은 자료가 없어요.<br>조사 내용을 읽다가 ‘{{ ont.CANDIDATE_ACTION }}’를 누르면 여기에 모이고,<br class="r-wide"> 제안·사업 방향·영업기회에서 꺼내 쓸 수 있어요.</p><a class="button" href="/research">조사 내용 보기</a></div>
+{% else %}
+{{ tools(request, tabs, "쓰인 정도", q, "이름, 내용, 쓰인 곳으로 찾기", pick=board_pick(group_choices)) }}
+{% if only %}<p class="filter-chips"><a class="chip chip-x" href="/research/candidates"><span>{{ kdate(only.started_at) }} 조사에서 나온 것만</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">걸러 보기 풀기</span></a></p>{% endif %}
+{% if shown %}
+<div class="ov-board r-board" data-ov-board data-row="32">
+{% for cards in columns %}<div class="ov-col">
+{% for n, c in cards %}{% set lead = seen[c.items[0].id][0] if seen[c.items[0].id] else none %}
+<section class="ov-card r-card" id="{{ group }}-{{ c.key }}" style="order:{{ n }}" data-order="{{ n }}" data-rows="{{ c.items | length }}">
+  <h2><span>{{ c.label or (kdate(lead.day) ~ " " ~ lead.run_name) }}</span><b>{{ c.items | length }}<span class="sr-only">건</span></b></h2>
+  {% for s in c.items %}{% set found = seen[s.id] %}{% set f = found[0] if found else none %}{% set info = infos[s.id] %}{% set n_use = uses[s.id] | length %}
+  <a class="ov-item r-cd" href="/research/candidates/{{ s.id }}" data-preview="/research/candidates/{{ s.id }}/preview"><span class="r-cn" title="{{ s.name }}">{{ s.name }}</span><span class="r-cb">{% if found | length > 1 %}<span class="badge tone-slate">{{ found | length }}번 나옴</span>{% endif %}{{ flag(info.state) }}<span class="r-u" id="r-u-{{ s.id }}">{% if n_use %}{{ n_use }}곳에 씀{% endif %}</span></span><small>{% if group == "run" %}{{ f.area_short if f else "–" }}{% else %}{{ info.day_text }}{% endif %}</small></a>
   {% endfor %}
-  </tbody>
-</table></div>
-{{ pager(pg, request) }}
-{% else %}{{ empty_list(q, "아직 리서치 자료가 없어요. 조사 내용을 읽다가 '" ~ ont.CANDIDATE_ACTION ~ "'를 누르면 여기에 모여요.", clear_url="/research/candidates") }}{% endif %}
-{% if undoable %}<p class="muted">솔루션에서 {{ undoable }}건을 옮겨 왔어요. <a href="/research/candidates/move#move-undo">되돌리기</a></p>{% endif %}
+</section>
+{% endfor %}
+</div>{% endfor %}
+</div>
+<div class="ov-scrim" data-ov-scrim hidden></div>
+<div id="r-toast" role="status"></div>
+<aside class="ov-prev r-prev" data-ov-panel aria-label="{{ ont.CANDIDATE_PLACES["candidate"] }} 미리보기" tabindex="-1" hidden></aside>
+{% elif q or only %}<div class="empty filtered"><p class="muted">조건에 맞는 항목이 없어요.</p><a class="button" href="/research/candidates">조건 지우기</a></div>
+{% else %}<div class="empty"><p class="muted">{{ {"": "담은 자료가 모두 보관에 있어요.", "used": "아직 쓰인 자료가 없어요.", "unused": "담은 자료를 모두 한 번 이상 썼어요.", "shelf": "보관한 자료가 없어요."}[show] }}</p></div>{% endif %}
+{% endif %}
+{% if undoable %}<p class="muted r-foot">솔루션에서 {{ undoable }}건을 옮겨 왔어요. <a href="/research/candidates/move#move-undo">되돌리기</a></p>{% endif %}
 {% if suspects %}
 <section class="card stack" id="suspects" aria-labelledby="h-suspects">
   <h2 id="h-suspects">리서치에서 온 것 같은 솔루션 <span class="count">{{ suspects | length }}건</span></h2>
   <p class="muted">유래가 남아 있지 않지만 설명에 "리서치에서 등록"이 적힌 옛 솔루션이에요. 리서치에서 온 것이 맞으면 옮겨 주세요. AI 대화, 자료, 연결은 그대로 남아요.</p>
-  <ul class="sub-list">{% for s in suspects %}<li class="li-row"><span class="grow"><a href="/solutions/{{ s.id }}">{{ s.name }}</a></span>
-    <form method="post" action="/research/candidates/{{ s.id }}/move"><button type="submit" class="small" aria-label="{{ s.name }} 옮기기">옮기기</button></form></li>{% endfor %}</ul>
+  <ul class="sub-list">{% for s, can_move in suspects %}<li class="li-row"><span class="grow"><a href="/solutions/{{ s.id }}">{{ s.name }}</a></span>
+    {% if can_move %}<form method="post" action="/research/candidates/{{ s.id }}/move"><button type="submit" class="small" aria-label="{{ s.name }} 옮기기">옮기기</button></form>{% else %}<small class="muted">등록한 사람이나 관리자가 옮겨요</small>{% endif %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

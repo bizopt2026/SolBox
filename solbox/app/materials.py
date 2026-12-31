@@ -43,7 +43,9 @@ class Info:
     day: date  # 가장 최근에 나온 조사의 날 (나온 조사를 모르면 설명에 남은 날, 그것도 없으면 등록한 날)
     state: str  # ontology.MATERIAL_STATES
     found: research_materials.Found | None  # 글과 출처를 읽는 조사 항목 (본문을 확인한 것 먼저)
-    proven: bool = False  # 고객에게 보이는 글의 근거로 써도 되는가 (근거로 든 동향이 모두 확인됨)
+    proven: bool = False  # 고객에게 보이는 글의 근거로 써도 되는가 (근거로 든 동향이 모두 확인됨). 화면 배지는 `flag`, 고객용 판단은 이것
+    sources_total: int = 0  # 근거로 든 웹 출처 수 (발굴 제안은 근거로 든 조사들의 출처를 합친 것)
+    sources_unopened: int = 0  # 그 가운데 본문을 열어 보지 못한 수
 
     @property
     def id(self) -> int:
@@ -108,22 +110,38 @@ def _text_state(description: str | None) -> str:
     return "none" if not lines else "ok" if any(UNOPENED_LABEL not in ln for ln in lines) else "unopened"
 
 
-def _found_state(found: research_materials.Found, cited: dict[int, ResearchReport]) -> tuple[str, bool]:
-    """조사 항목 하나의 `(근거 상태, 고객용으로 써도 되는가)`. 발굴 제안은 조사 보고서를 근거로 든 생각이라 그 보고서의 동향으로 본다: 확인된 본문이 하나라도 있으면 ok,
+@dataclass(frozen=True)
+class _Proof:
+    state: str  # `Info.state`
+    proven: bool
+    total: int = 0
+    unopened: int = 0
+
+
+def _proof(states, groups) -> _Proof:
+    """동향마다의 상태와 출처 묶음으로 셈한다 (같은 주소는 한 번만, 어디서든 열어 봤으면 확인한 것)."""
+    links: dict[str, bool] = {}
+    for x in (x for g in groups for x in g or [] if isinstance(x, dict) and x.get("url")):
+        links[x["url"]] = links.get(x["url"], False) or bool(x.get("opened", True))
+    state = "ok" if "ok" in states else "unopened" if "unopened" in states else "none"
+    return _Proof(state, set(states) == {"ok"}, len(links), sum(not o for o in links.values()))
+
+
+def _found_state(found: research_materials.Found, cited: dict[int, ResearchReport]) -> _Proof:
+    """조사 항목 하나의 근거. 발굴 제안은 조사 보고서를 근거로 든 생각이라 그 보고서의 동향으로 본다: 확인된 본문이 하나라도 있으면 ok,
     고객용은 어느 동향에 기댄 말인지 알 수 없으므로 모두 확인됐을 때만. 우리 기록만 근거로 들었으면 둘 다 된다. 지워진 보고서는 확인하지 못한 것으로 본다."""
     paths = [x["path"] for x in found.sources if isinstance(x, dict) and x.get("path")]
     if not paths:
-        state = _state(found.sources)
-        return state, state == "ok"
-    states: list[str] = []
+        return _proof([_state(found.sources)], [found.sources])
+    states, groups = [], []
     for report_id in dict.fromkeys(_report_id(p) for p in paths):
         if report_id is None:
             continue
         report = cited.get(report_id)
-        states += [_state(t.get("sources")) for t in report.trends or [] if isinstance(t, dict)] or ["none"] if report is not None else ["unopened"]
-    if not states:
-        return "ok", True
-    return "ok" if "ok" in states else "unopened" if "unopened" in states else "none", set(states) == {"ok"}
+        trends = [t.get("sources") for t in (report.trends if report is not None else None) or [] if isinstance(t, dict)]
+        states += [_state(t) for t in trends] or ["none" if report is not None else "unopened"]
+        groups += trends
+    return _proof(states, groups) if states else _Proof("ok", True)
 
 
 def _report_id(path: str) -> int | None:
@@ -141,11 +159,22 @@ def describe(db: Session, solutions) -> dict[int, Info]:
     for s in solutions:
         found = seen[s.id]
         states = [_found_state(f, cited) for f in found]
-        best = min(range(len(found)), key=lambda i: (not states[i][1], states[i][0] != "ok", i), default=None)  # 고객용으로도 되는 조사, 본문을 확인한 조사, 최근 조사 순
-        state, proven = states[best] if best is not None else ((t := _text_state(s.description)), t == "ok")
-        out[s.id] = Info(s, found[0].area_name if found else ontology.CANDIDATE_PLACES["candidate"], (found[0].day if found else None) or _day(s),
-                         state, found[best] if best is not None else None, proven)
+        best = min(range(len(found)), key=lambda i: (not states[i].proven, states[i].state != "ok", i), default=None)  # 고객용으로도 되는 조사, 본문을 확인한 조사, 최근 조사 순
+        if best is None:
+            t = _text_state(s.description)
+            proof = _Proof(t, t == "ok")
+        else:
+            proof = states[best]
+        out[s.id] = Info(s, found[0].area_name if found else ontology.CANDIDATE_PLACES["candidate"], (found[0].day if found else None) or _day(s), proof.state,
+                         found[best] if best is not None else None, proof.proven, proof.total, proof.unopened)
     return out
+
+
+def item_states(db: Session, founds) -> list[str]:
+    """조사 항목들의 근거 상태 (받은 순서): 자료로 담기 전의 항목도 `describe` 와 같은 기준으로 본다. 조사 상세의 목차와 자료 화면의 표시가 갈리지 않게."""
+    founds = list(founds)
+    cited = research_materials._reports(db, {r for f in founds for x in f.sources if isinstance(x, dict) and x.get("path") and (r := _report_id(x["path"])) is not None})
+    return [_found_state(f, cited).state for f in founds]
 
 
 def _day(s: Solution) -> date:

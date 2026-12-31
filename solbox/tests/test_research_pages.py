@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 
 from app import candidates
@@ -12,11 +13,16 @@ def _suggest(run):
 def test_run_page_shows_everything(user_client, db, settings):
     run = finished_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert page.index("발굴 방향 제안") < page.index("AI 공조 제어 확산")
-    assert 'href="https://example.com/a"' in page and 'rel="noopener noreferrer"' in page and "example.com" in page
-    assert "출처 링크 없음, 확인 필요" in page and "AI가 웹에서 수집한 내용이에요" in page
-    assert "설비 운영 고객에 제안 기회" in page and "조사 결과가 비어 있어요." in page
-    assert "다시 조사" not in page  # 일반 사용자
+    assert re.search(r"<h1[^>]*>\s*설비 운영 고객에 제안 기회\s*</h1>", page)  # 제목은 날짜가 아니라 핵심 한 줄
+    index = page[page.index('class="r-idx"'):page.index('class="r-slot"')]
+    assert index.index("발굴 제안") < index.index("수요반응(DR) 솔루션 발굴") < index.index("AI 공조 제어 확산")
+    assert "AI가 웹에서 모은 내용이에요" in page and "조사 결과가 비어 있어요." in index and "출처 없음" in index
+    assert "다시 시도" in page and "다시 시도는 관리자가" in page and "/retry" not in page  # 일반 사용자
+    tech = next(r for r in run.reports if r.area == "tech")
+    read = user_client.get(f"/research/runs/{run.id}/read?item={tech.id}-trend-0").text
+    assert 'href="https://example.com/a"' in read and 'rel="noopener noreferrer"' in read and "example.com" in read and "병원 적용 증가" in read
+    assert "출처가 없어요" in user_client.get(f"/research/runs/{run.id}/read?item={tech.id}-trend-1").text
+    assert user_client.get(f"/research/runs/{run.id}/read?item={tech.id}-trend-9").status_code == 404
 
 
 def test_run_page_unknown_is_404(user_client):
@@ -27,18 +33,18 @@ def test_admin_sees_retry_on_failed_area(admin_client, db, settings):
     run = finished_run(db, settings)
     policy = next(r for r in run.reports if r.area == "policy")
     page = admin_client.get(f"/research/runs/{run.id}").text
-    assert "다시 조사" in page and f'action="/research/reports/{policy.id}/retry"' in page
-    assert "삭제" in page
+    assert ">다시 시도</button>" in page and f'action="/research/reports/{policy.id}/retry"' in page
+    assert "이 조사 삭제" in page
 
 
 def test_push_suggestion_links_solution_not_candidate(user_client, db, settings):
     run = finished_run(db, settings)
     s1 = db.query(Solution).filter_by(name="AI 공조 최적제어").one()
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert f'href="/solutions/{s1.id}"' in page
-    assert page.count(">자료로 담기</button>") >= 3  # new 제안 1 + 동향 2, push 제안은 없음
     sug = _suggest(run)
-    assert f'value="{sug.id}"' in page
+    push = user_client.get(f"/research/runs/{run.id}/read?item={sug.id}-suggestion-1").text
+    assert f'href="/solutions/{s1.id}"' in push and ">자료로 담기</button>" not in push and "기존 솔루션" in push
+    new = user_client.get(f"/research/runs/{run.id}/read?item={sug.id}-suggestion-0").text
+    assert new.count(">자료로 담기</button>") == 1 and f'value="{sug.id}"' in new
 
 
 def test_unsafe_url_not_linked_at_render(user_client, db, settings):
@@ -47,7 +53,7 @@ def test_unsafe_url_not_linked_at_render(user_client, db, settings):
     tech.trends = [{"headline": "위험", "summary": "", "needs_check": [],
                     "sources": [{"title": "나쁜 링크", "url": "javascript:alert(1)"}]}]
     db.commit()
-    page = user_client.get(f"/research/runs/{run.id}").text
+    page = user_client.get(f"/research/runs/{run.id}?item={tech.id}-trend-0").text
     assert 'href="javascript' not in page and "나쁜 링크" in page
 
 
@@ -56,7 +62,7 @@ def test_candidate_from_suggestion(user_client, db, settings):
     sug = _suggest(run)
     r = user_client.post(f"/research/runs/{run.id}/candidate", data={"source": "suggestion", "report_id": sug.id, "index": 0}, follow_redirects=False)
     s = db.query(Solution).execution_options(**candidates.WITH).filter_by(name="수요반응(DR) 솔루션 발굴").one()
-    assert nloc(r) == f"/ai/solution/{s.id}?notice=candidate_registered" and s.stage == "intake" and "리서치(" in s.description
+    assert nloc(r) == f"/research/runs/{run.id}?item={sug.id}-suggestion-0&undo_id={s.id}&notice=candidate_registered" and s.stage == "intake" and "리서치(" in s.description
     assert s.summary == "전기요금 정책 변화" and s.created_by_id is not None
     assert "- 한빛병원 미팅 (" in s.description and "activities/" not in s.description and "DR 사업자 탐색" in s.description
     assert (settings.knowledge_dir / "solutions" / str(s.id) / "card.md").exists()
@@ -97,7 +103,7 @@ def test_candidate_name_capped_at_80(user_client, db, settings):
     assert db.query(Solution).execution_options(**candidates.WITH).filter_by(name="가" * 80).count() == 1
 
 
-def test_list_search_and_area_filter(user_client, db, settings):
+def test_list_search_and_kind_filter(user_client, db, settings):
     run = finished_run(db, settings)
     old = ResearchRun(trigger="schedule", status="done", started_at=datetime.now() - timedelta(days=7), finished_at=datetime.now())
     db.add(old); db.flush()
@@ -107,24 +113,26 @@ def test_list_search_and_area_filter(user_client, db, settings):
     db.commit()
     page = user_client.get("/research").text
     assert f'href="/research/runs/{run.id}"' in page and f'href="/research/runs/{old.id}"' in page
-    assert "설비 운영 고객에 제안 기회" in page and "일부 실패" in page
+    assert "설비 운영 고객에 제안 기회" in page and "정책 조사 실패" in page
     page = user_client.get("/research?q=충전").text
     assert f'href="/research/runs/{old.id}"' in page and f'href="/research/runs/{run.id}"' not in page
     page = user_client.get("/research?q=수요반응").text  # 제안 제목
     assert f'href="/research/runs/{run.id}"' in page and f'href="/research/runs/{old.id}"' not in page
-    page = user_client.get("/research?area=market").text
-    assert f'href="/research/runs/{old.id}"' in page and f'href="/research/runs/{run.id}"' not in page
+    assert "찾은 항목: 수요반응(DR) 솔루션 발굴" in page  # 제목에 없는 말로 찾으면 어디서 찾았는지 보인다
+    page = user_client.get("/research?kind=regular").text
+    assert f'href="/research/runs/{old.id}"' in page and f'href="/research/runs/{run.id}"' in page
+    page = user_client.get("/research?kind=question").text
+    assert f'href="/research/runs/{old.id}"' not in page and "조건에 맞는 항목이 없어요." in page
     assert "조건에 맞는 항목이 없어요." in user_client.get("/research?q=없는말").text
 
 
 def test_list_empty_and_running(user_client, db, settings):
-    assert "아직 리서치 결과가 없어요." in user_client.get("/research").text
+    assert "아직 조사한 내용이 없어요." in user_client.get("/research").text
     run = ResearchRun(trigger="manual", status="running")
     db.add(run); db.flush()
     db.add(ResearchReport(run_id=run.id, kind="area", area="tech", status="pending"))
     db.commit()
-    page = user_client.get("/research").text
-    assert f'hx-get="/research/runs/{run.id}/status"' in page
+    assert "조사 중" in user_client.get("/research").text
     page = user_client.get(f"/research/runs/{run.id}").text
     assert f'hx-get="/research/runs/{run.id}/status"' in page
 
@@ -177,10 +185,9 @@ def test_unopened_links_are_labelled_old_ones_are_not(user_client, db, settings)
         {"title": "옛 기록", "url": "https://example.com/old"}]},
         {"headline": "다른 동향", "summary": "", "needs_check": [], "sources": [{"title": "열어 본 글", "url": "https://example.com/x", "opened": True}]}]  # 모두 미확인이 아니어야 줄마다 보인다
     db.commit()
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert page.count("검색 결과 링크 (본문 미확인)") == 1
-    assert page.index("검색만") < page.index("검색 결과 링크 (본문 미확인)") < page.index("열어 봄")
-    assert "본문을 열어 확인하지 못함" in page
+    page = user_client.get(f"/research/runs/{run.id}/read?item={tech.id}-trend-0").text
+    rows = page[page.index("검색만"):page.index("</ul>", page.index("검색만"))]
+    assert rows.count("본문 미확인") == 1 and rows.index("본문 미확인") < rows.index("열어 봄")
 
 
 def test_unopened_links_are_labelled_in_knowledge_copy(db, settings):
