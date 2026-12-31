@@ -567,6 +567,7 @@ details.more[open] > summary, details.dir-more[open] > summary { margin-bottom: 
 .picker legend { padding: 0; margin-bottom: 6px; }
 .picker-filter { width: 100%; max-width: 320px; }
 .picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
+.picked-note { margin: 0 0 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--brand-soft); color: var(--brand-deep); font-size: var(--fs-note); font-weight: 500; }  /* 화면이 미리 고른 까닭 (AI 초안) */
 .picker-list.is-empty { padding: 0; border: 0; background: none; } /* 고를 것이 없으면 빈 상자 대신 흐린 한 줄 (휴대폰 폼에서 빈 상자 다섯 개가 한 화면을 채웠다) */
 .picker-list.is-empty p { margin: 0; font-size: var(--fs-note); }
 .picked-count { font-weight: 400; }

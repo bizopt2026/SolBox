@@ -1,20 +1,23 @@
 {# AI 초안을 짧게 (2027-01-01): 고른 것과 AI가 채운 값은 글로 보이고, 고치는 칸은 접는다. 접힌 칸도 폼 안에 있어 스크립트 없이 그대로 저장된다.
    규칙: AI가 채운 값은 접힌 채로도 줄에 모두 보인다 (사람이 보지 못한 값이 저장되지 않게). 오류로 다시 그린 폼은 접지 않는다 (`compact` 는 draft.html 만 켠다). #}
 
-{# 연결 고르기 한 칸: 고른 것 → 곁에 둘 것(near: 고른 고객의 영업기회·프로젝트) → 나머지는 "바꾸기"에 접는다 #}
-{% macro link_picker(field, title, options, selected, near=(), near_label="") %}
+{# 연결 고르기 한 칸: 고른 것 → 곁에 둘 것(near: 고른 고객의 진행 중 영업기회·프로젝트) → 나머지는 "바꾸기"에 접는다. closed: 끝난 건의 번호 (맨 밑에 따로 접는다), picked_note: 미리 고른 까닭 #}
+{% macro link_picker(field, title, options, selected, near=(), near_label="", closed=(), picked_note="") %}
 {% set picked = options | selectattr("id", "in", selected) | list %}
-{% set close = options | rejectattr("id", "in", selected) | selectattr("id", "in", near) | list %}
-{% set rest = options | rejectattr("id", "in", selected) | rejectattr("id", "in", near) | list %}
-{% macro item(o) %}<label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}</span></label>{% endmacro %}
+{% set close = options | rejectattr("id", "in", selected) | rejectattr("id", "in", closed) | selectattr("id", "in", near) | list %}
+{% set over = options | rejectattr("id", "in", selected) | selectattr("id", "in", closed) | list %}
+{% set rest = options | rejectattr("id", "in", selected) | rejectattr("id", "in", near) | rejectattr("id", "in", closed) | list %}
+{% macro item(o) %}<label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}{% if o.stage is defined and o.closed is defined %} <small class="muted">{{ o.stage }}</small>{% endif %}</span></label>{% endmacro %}
 <fieldset class="picker fold" data-field="{{ field }}">
   <legend>{{ title }}<span class="picked-count muted" data-count>{% if picked %} · {{ picked | length }}개 선택{% endif %}</span></legend>
+  {% if picked and picked_note %}<p class="picked-note">{{ picked_note }}</p>{% endif %}
   {% if picked %}<div class="picker-list">{% for o in picked %}{{ item(o) }}{% endfor %}</div>{% endif %}
   {% if close %}<p class="muted help">{{ near_label }}</p><div class="picker-list">{% for o in close %}{{ item(o) }}{% endfor %}</div>{% endif %}
   {% if rest %}<details class="pick-more"><summary>{{ "바꾸기" if picked else "고르기" }} <span class="muted">({{ "다른 " if picked or close }}{{ title }} {{ rest | length }}개)</span></summary>
     {% if rest | length > 4 %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="{{ title }} 찾기" hidden>{% endif %}
     <div class="picker-list">{% for o in rest %}{{ item(o) }}{% endfor %}</div>
-  </details>{% elif not picked and not close %}<p class="muted help">고를 수 있는 항목이 없어요.</p>{% endif %}
+  </details>{% elif not picked and not close and not over %}<p class="muted help">고를 수 있는 항목이 없어요.</p>{% endif %}
+  {% if over %}<details class="pick-more"><summary>끝난 건 <span class="muted">({{ over | length }}개)</span></summary><div class="picker-list">{% for o in over %}{{ item(o) }}{% endfor %}</div></details>{% endif %}
 </fieldset>
 {% endmacro %}
 

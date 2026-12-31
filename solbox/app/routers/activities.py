@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from collections import Counter
 from datetime import date
@@ -19,7 +20,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id, real_ids
 from app import activity_attach, needs as needs_lib, next_step, solution_fields as sfields
 from app import follow_ups as fu_lib
-from app import candidates, customer_links, labels, minutes, ontology, origin, relations, ui, visibility
+from app import candidates, customer_links, labels, minutes, new_customer, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft
 from app import guards, notices
@@ -114,7 +115,7 @@ def _choices(db: Session, user: User, selected: dict | None = None) -> dict:
         # 후속 조치 담당 고르기 (재비평 3차 F6): 사용 중인 사용자 이름. 고르면 저장 때 LinkIndex 가 그 계정에 잇는다 (바깥 사람은 글 그대로)
         "user": [n for n in db.scalars(select(User.name).where(User.is_active.is_(True), User.name != "").order_by(User.name))],
         # 영업기회는 이름만으로 새로 만들 수 없고 여기서 고르기만 한다. 같은 이름이 있을 수 있어 고객 이름을 앞에 붙인다
-        "opportunity": [SimpleNamespace(id=o.id, name=f"{o.customer.name} · {o.name}") for o in
+        "opportunity": [SimpleNamespace(id=o.id, name=f"{o.customer.name} · {o.name}", stage=ontology.OPPORTUNITY_STAGES[o.stage], closed=o.stage not in ontology.OPPORTUNITY_OPEN_STAGES) for o in
                         visibility.visible_rows(db, user, list(db.scalars(select(Opportunity).join(Opportunity.customer).order_by(Customer.name, Opportunity.name, Opportunity.id))))],
     }
 
@@ -129,6 +130,7 @@ def blank_values() -> dict:
         "new_candidates": {t: [] for t in NEW_TYPES},   # 체크 해제로 보이는 새 이름 후보 (AI 초안)
         "contacts": None,  # 참석한 담당자 칸 (None 이면 칸이 없다: 직접 입력 새 폼은 저장할 때 자동 연결)
         "customer_asks": [],  # AI 초안 맨 위에서 물을 고객 이름 (customer_links.Ask)
+        "auto_opportunity": "",  # AI 초안이 미리 고른 영업기회 번호 (고른 고객의 진행 중인 건이 하나일 때)
         "sole_customer": "",  # 새 니즈 줄의 고객 칸에 미리 적을 이름 (비면 고른 고객이 하나일 때 그 이름)
     }
 
@@ -245,7 +247,7 @@ def review_linked(db: Session, activity: Activity, user: User, request: Request)
 def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_file, kind, date_, title, summary_md,
           fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content, solution_ids, customer_ids, project_ids,
           partner_ids, new_solutions, new_customers, new_partners, fu_id=(), ds_id=(), opportunity_ids=(),
-          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None, memo_id="", chat_message="", customer_answers=()):
+          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None, memo_id="", chat_message="", customer_answers=(), auto_opportunity=""):
     submitted = _submitted_values(
         kind, date_, title, raw_text, summary_md, fu_task, fu_owner, fu_due, ds_customer, ds_content,
         solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
@@ -256,6 +258,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         submitted["memo_id"] = str(memo_id)
     if chat_message:
         submitted["chat_message"] = str(chat_message)
+    submitted["auto_opportunity"] = auto_opportunity
     submitted["customer_asks"] = customer_links.asks_again(db, customer_answers)
     if contact_ids is not None:  # 오류로 다시 그려도 참석 칸과 고른 값을 그대로 (푼 사람이 자동 연결로 되살아나지 않게)
         submitted["contacts"] = _resubmitted_contacts(db, customer_ids, partner_ids, contact_ids, new_people)
@@ -287,6 +290,8 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         fu_id=fu_id, ds_id=ds_id, opportunity_ids=opportunity_ids, ds_field=ds_field, dept_opportunity_ids=dept_opportunity_ids,
         keep_rows=minutes.rows_locked(user, activity), picked_customers=picked.by_key,
     )  # 새 이름으로 만든 기록은 직접 입력 유래 (기본값)
+    if (auto := parse_id(auto_opportunity)) is not None:  # 화면이 미리 고른 영업기회: 그 고객을 다른 고객으로 바꿨으면 함께 푼다
+        activity.opportunities = [o for o in activity.opportunities if o.id != auto or o.customer_id in {c.id for c in activity.customers}]
     if contact_ids is not None:  # 참석한 담당자 칸이 있는 폼: 체크가 정본 (푼 사람은 다시 붙지 않는다)
         link_contacts(db, user, activity, contact_ids, new_people)
     elif is_new:  # 칸이 없는 새 폼: 글에 이름이 나온 담당자를 잇는다
@@ -604,6 +609,8 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
         ctx["error_kind"] = job.shown_error_kind if job.status == "failed" else "bad_output"
     else:
         values = draft_values(db, draft, raw_text, (job.input or {}).get("prefill"))
+        if not values["selected"]["opportunity"] and not values["customer_asks"] and (one := activity_attach.only_open(db, user, values["selected"]["customer"])) is not None:
+            values["selected"]["opportunity"], values["auto_opportunity"] = [one], str(one)  # 고를 것이 하나뿐이면 골라 두고, 골라 두었다고 말한다
     ctx["choices"] = _choices(db, user, values["selected"])
     return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=0, f=values, **{k: v for k, v in ctx.items() if k != "f"})
 
@@ -632,7 +639,7 @@ def _form_params(
     project_ids: list[str] = Form([]), partner_ids: list[str] = Form([]), opportunity_ids: list[str] = Form([]),
     dept_opportunity_ids: list[str] = Form([]),
     new_solutions: list[str] = Form([]), new_customers: list[str] = Form([]), new_partners: list[str] = Form([]),
-    contact_ids: list[str] = Form([]), new_people: list[str] = Form([]),
+    contact_ids: list[str] = Form([]), new_people: list[str] = Form([]), auto_opportunity: str = Form(""),
     fields: frozenset = Depends(submitted_fields), customer_answers: list = Depends(_customer_answers),
 ) -> dict:
     if "opportunity_ids" not in fields:  # 영업기회 칸이 없던 옛 화면에서 온 저장: 영업기회 연결은 그대로 둔다 (칸이 와서 비어 있으면 비운다)
@@ -647,7 +654,7 @@ def _form_params(
         ds_customer=ds_customer, ds_content=ds_content, solution_ids=solution_ids, customer_ids=customer_ids,
         project_ids=project_ids, partner_ids=partner_ids, opportunity_ids=opportunity_ids, dept_opportunity_ids=dept_opportunity_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
-        contact_ids=contact_ids if "contact_field" in fields else None, new_people=new_people, customer_answers=customer_answers,
+        contact_ids=contact_ids if "contact_field" in fields else None, new_people=new_people, customer_answers=customer_answers, auto_opportunity=auto_opportunity,
     )
 
 
@@ -662,7 +669,12 @@ def create(
 
 @router.get("/{activity_id}")
 def detail(activity_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    a = get_or_404(db, Activity, activity_id)
+    return _detail_page(request, db, user, get_or_404(db, Activity, activity_id))
+
+
+@redraws
+def _detail_page(request: Request, db: Session, user: User, a: Activity, *, status_code: int = 200, customer: new_customer.Draft | None = None) -> Response:
+    """활동 기록 상세. `customer` 는 띠의 "고객 고르기"를 오류로 다시 그릴 때 쓴 값 (그 폼을 편 채 보인다)."""
     originals = list(db.scalars(  # 올리기로 만든 기록이면 올린 원본 파일
         select(IntakeFile).where(IntakeFile.target_type == "activity", IntakeFile.target_id == a.id).order_by(IntakeFile.id)
     ))
@@ -671,11 +683,18 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    return render(request, "activities/detail.html", activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
+    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today())
+    asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
+    names = [n.customer_name for n in activity_attach.nameless(a) if (n.customer_name or "").strip()]
+    toggled = request.query_params.get(fu_lib.NOTICE_PARAM, "")
+    return render(request, "activities/detail.html", status_code=status_code, activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_choices=attachable,
                   attach_undo=activity_attach.undo_view(db, user, a, request.query_params.get(activity_attach.PARAM, "")),
-                  ns=next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a)),
+                  ns=ns, ns_open="customer" if customer is not None or request.query_params.get("do") == "customer" else "",
+                  nc=(customer or new_customer.offer(db, names[0] if names else "")) if asks else None,
+                  customer_options=[("", "선택해 주세요"), *((c.id, c.name) for c in db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id)))] if asks else [],
+                  toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 
@@ -722,6 +741,31 @@ def _attached(request: Request, db: Session, user: User, mirror: KnowledgeMirror
     db.refresh(a)
     sync_all(mirror, a, old)
     review_linked(db, a, user, request)
+
+
+@router.post("/{activity_id}/customer")
+def pick_customer(
+    activity_id: int, request: Request, customer_id: str = Form(""), typed: new_customer.Typed = Depends(new_customer.typed),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """띠의 "고객 고르기": 고객이 없는 이 기록과, 고객이 빈 니즈에 고객을 정한다. 처음 보는 고객은 그 자리에서 등록한다. 이미 고객이 있으면 바꾸지 않는다."""
+    a = get_or_404(db, Activity, activity_id)
+    old, url = linked(a), f"/activities/{a.id}"
+    if not activity_attach.can_name(db, user, a):
+        return notices.redirect(url, "activity_customer_gone")
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    if nc.error is None and not nc.wanted and (parse_id(nc.pick) is None or db.get(Customer, parse_id(nc.pick)) is None):
+        nc = replace(nc, error=ui.FieldError("고객을 골라 주세요.", "customer_id"))
+    if nc.error is not None:
+        return _detail_page(request, db, user, a, status_code=400, customer=nc)
+    customer, problem = nc.make(db, user) if nc.wanted else (db.get(Customer, parse_id(nc.pick)), None)
+    if problem is not None:
+        db.rollback()
+        return _detail_page(request, db, user, a, status_code=400, customer=replace(nc, error=problem))
+    activity_attach.set_customer(user, a, customer)
+    auto_link_contacts(db, a)
+    _attached(request, db, user, mirror, a, old)
+    return notices.redirect(url, "activity_customer")
 
 
 @router.post("/{activity_id}/attach")
@@ -781,8 +825,8 @@ def delete(
     return notices.redirect("/activities", "deleted")
 
 
-def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False) -> RedirectResponse:
-    fu.done = not fu.done
+def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
+    fu.done = only_done or not fu.done  # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
@@ -911,8 +955,8 @@ def take_unowned_follow_ups(
 
 @follow_up_router.post("/{follow_up_id}/toggle")
 def toggle_follow_up(
-    follow_up_id: int, request: Request, undo: str = Form(""),
+    follow_up_id: int, request: Request, undo: str = Form(""), done: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
-    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request, undo=bool(undo))
+    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request, undo=bool(undo), only_done=bool(done))

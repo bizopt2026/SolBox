@@ -133,10 +133,11 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     assert "다시 남은 일로 표시했어요" in user_client.get(r2.headers["location"]).text
 
 
-def test_toggle_from_the_activity_page_has_no_notice_param(user_client, db):
+def test_toggle_from_the_activity_page_offers_undo(user_client, db):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver/activities/{fu.activity_id}"}, follow_redirects=False)
-    assert "fu_toggled" not in r.headers["location"]
+    assert r.headers["location"] == f"/activities/{fu.activity_id}?fu_toggled={fu.id}"  # 맨 위 알림이 보이게 줄로 내려가지 않는다
+    assert "완료로 표시했어요" in user_client.get(r.headers["location"]).text
 
 
 def test_notice_ignores_a_bad_or_unknown_number(user_client):
