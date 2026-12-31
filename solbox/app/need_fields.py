@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -20,7 +21,15 @@ from app.models import Customer, CustomerNeed, Solution, SolutionField, User
 SUGGEST = 3  # 권하는 분야 수
 SHOWN = 4  # 낱말이 비슷한 니즈를 보이는 수
 WHY = 3  # 근거로 적는 낱말 수
-_VERB = ("요", "니다", "싶다", "싶음", "했음", "있음", "없음")  # 풀이말은 근거가 아니다 (더워요, 커요, 줄이고 싶음)
+# 풀이말과 꾸밈말은 근거가 아니다 (더워요, 줄이고, 줄이는, 너무 많이). 형태소 분석기 없이 자주 쓰는 꼴만 가린다: 창고·보고서·화면처럼 끝이 닮은 이름은 남긴다
+_ENDING = re.compile(r"(?:요|니다|싶다|싶음|했음|있음|없음)$|(?<=.)(?:(?:[이하되리추우키치나있없싶않같])고|[이하되리추]?려고|려면|[하되으]면|면서|[아어여려겨워춰쳐져]서|니까|는데|은데|지만|도록|거나|[하되이으]며|[이하되리추]려|[하되있없이]게)$")
+_STEM = re.compile(r"^(?:줄[이인일여]|늘[리린릴려]|높[이인일여]|낮[추춘출춰]|바[꾸꾼꿀꿔]|아[끼낀낄껴]|만들|갖[추춘출춰]|맞[추춘출춰]|나[오온올와]|들어[가오온와간갈]|[있없많같]|막[는을아]|쓰[는고]|찾[는을아]|커[서지]|크[게고])(?:[가-힣]?$|[이기]?[는은을를에도]?$)")
+_FILLER = frozenset("너무 많이 자꾸 자주 계속 매우 아주 조금 정말 빨리 여러 때문 모두 다시 이미 어떻게 이렇게 그리고 그래서 하지만 지금 요즘 것을 것이 것은 하고 하면 되면 싶고 막고".split())
+
+
+def _is_name(word: str) -> bool:
+    """근거로 적을 만한 낱말인가: 풀이말·꾸밈말이 아닌 것."""
+    return word not in _FILLER and not _ENDING.search(word) and not _STEM.match(word)
 
 
 class Text:
@@ -29,7 +38,7 @@ class Text:
 
     def __init__(self, text: str | None):
         self.low = (text or "").lower()
-        self.terms = [w for w in words(text) if not w.endswith(_VERB)]
+        self.terms = [w for w in words(text) if _is_name(w)]
 
 
 def shared(a: Text, b: Text) -> list[str]:

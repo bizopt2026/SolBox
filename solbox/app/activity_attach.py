@@ -2,6 +2,7 @@
 
 - 한 번에 한 고객: 묶지 않은 첫 니즈의 고객 것만 다루고(`waiting`), 저장한 뒤 띠가 다음 고객으로 넘어간다. 니즈가 없는 기록은 이어진 고객의 영업기회에 기록만 붙인다.
 - 고를 수 있는 것은 그 고객의 진행 중 영업기회 중 보는 사람이 볼 수 있는 것뿐이다 (`choices`). 화면(GET)과 저장(POST)이 같은 함수로 찾아, 폼이 다른 번호를 보내면 아무것도 바꾸지 않는다.
+- 고객이 없는 기록은 띠에서 먼저 고객을 고른다 (`can_name`·`set_customer`). 니즈에 적힌 이름이 있으면 그 이름을 물을 칸에 채워 둔다.
 - 되돌리기(`detach`)는 방금 이은 것만 푼다: 무엇을 이었는지는 돌아온 주소의 `attached` 에 있고, 이 기록과 그 영업기회에 지금도 이어진 것인지, 그 연결을 마지막으로 이은 사람이
   나인지 이력으로 다시 본다 (`_mine`: 니즈는 칸 이력 `customer_need_changes`, 기록과 담당자는 연결 이력 `link_changes`)."""
 from __future__ import annotations
@@ -12,7 +13,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import guards, link_history, needs as needs_lib, ontology, visibility
-from app.models import Activity, CustomerNeed, CustomerNeedChange, Opportunity, User
+from app.ai.tasks import name_key
+from app.models import Activity, Customer, CustomerNeed, CustomerNeedChange, Opportunity, User
 from app.records import spread_contacts
 
 PARAM = "attached"  # 돌아온 주소의 칸: <영업기회>.<기록도 이었나 1/0>.<이은 니즈>.<그중 새 니즈였던 것>.<더한 담당자> (번호는 - 로 잇는다)
@@ -47,6 +49,48 @@ def waiting(activity: Activity) -> list[CustomerNeed]:
     """지금 붙일 니즈: 고객이 있고 아직 묶지 않은 첫 니즈와 같은 고객의 것 모두."""
     free = [n for n in activity.needs if n.customer_id is not None and n.opportunity_id is None]
     return [n for n in free if n.customer_id == free[0].customer_id]
+
+
+def nameless(activity: Activity) -> list[CustomerNeed]:
+    """띠의 "고객 고르기" 가 고객을 정할 니즈: 고객이 비어 있는 첫 니즈와 같은 이름으로 적힌 것, 그리고 이름도 비어 있는 것."""
+    free = [n for n in activity.needs if n.customer_id is None]
+    if not free:
+        return []
+    key = next((k for n in free if (k := name_key(n.customer_name or "", Customer))), "")
+    return [n for n in free if name_key(n.customer_name or "", Customer) in ("", key)]
+
+
+def no_customer(activity: Activity, see=list) -> bool:
+    """고객도, 고객을 대신할 연결(파트너·프로젝트·영업기회·본부 건)도 없는 기록. 팀 대화에서 만든 할 일 묶음과 확인 전 회의록은 묻지 않는다.
+    `see`: 볼 수 있는 연결만 남기는 함수 (GET 은 세션이 이미 거르므로 그대로, 저장은 `can_name` 이 넘긴다: 화면과 저장이 같은 답을 한다)."""
+    if activity.from_team_chat or activity.review_state == ontology.REVIEW_PENDING:
+        return False
+    return not (activity.customers or activity.partners or see(activity.projects) or see(activity.opportunities) or activity.dept_opportunities) and not any(n.customer_id for n in activity.needs)
+
+
+def can_name(db: Session, user: User, activity: Activity) -> bool:
+    """지금 이 기록에 고객을 정할 수 있나 (화면과 저장이 같은 물음을 쓴다)."""
+    return activity.review_state != ontology.REVIEW_PENDING and (bool(nameless(activity)) or no_customer(activity, lambda rows: visibility.visible_rows(db, user, list(rows))))
+
+
+def set_customer(user: User, activity: Activity, customer: Customer) -> int:
+    """이 기록과 고객이 빈 니즈에 고객을 정한다. 정한 니즈 수를 돌려준다. 커밋은 부르는 쪽이 한다."""
+    needs = nameless(activity)
+    guards.touch(activity, user)
+    if customer not in activity.customers:
+        activity.customers.append(customer)
+    for n in needs:
+        n.customer_id, n.customer_name = customer.id, customer.name  # 활동 기록 폼이 같은 이름을 보여 다음 저장 때 풀리지 않게
+    return len(needs)
+
+
+def only_open(db: Session, user: User, customer_ids: list[int]) -> int | None:
+    """AI 초안이 미리 고를 영업기회: 고른 고객이 한 곳이고 그 고객의 진행 중 영업기회(볼 수 있는 것)가 하나일 때 그 번호."""
+    if len(set(customer_ids)) != 1:
+        return None
+    rows = db.scalars(select(Opportunity).where(Opportunity.customer_id == customer_ids[0], Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)))
+    rows = visibility.visible_rows(db, user, list(rows))
+    return rows[0].id if len(rows) == 1 else None
 
 
 def choices(db: Session, user: User, activity: Activity) -> list[Opportunity]:

@@ -44,15 +44,23 @@ def new_key(db: Session, user: User) -> str:
     return key
 
 
-def drop_key(db: Session, user: User) -> None:
+def forget_key(db: Session, user: User) -> bool:
+    """열쇠를 지운다 (있었으면 True). 커밋은 부른 쪽이 한다: 비밀번호를 바꾸는 저장과 함께 되거나 함께 안 된다.
+    비밀번호가 바뀌는 곳마다 부른다 (관리자가 정할 때, 본인이 바꿀 때)."""
     row = db.get(ThingzKey, user.id)
-    if row is not None:
-        db.delete(row)
+    if row is None:
+        return False
+    db.delete(row)
+    return True
+
+
+def drop_key(db: Session, user: User) -> None:
+    if forget_key(db, user):
         db.commit()
 
 
 def user_for_key(db: Session, authorization: str | None) -> User | None:
-    """`Authorization: Bearer <열쇠>` 의 주인 (사용 중인 계정만). 맞지 않으면 None."""
+    """`Authorization: Bearer <열쇠>` 의 주인 (사용 중이고 비밀번호를 바꿔야 하는 상태가 아닌 계정만). 맞지 않으면 None."""
     if not authorization or not authorization.lower().startswith("bearer "):
         return None
     key = authorization[7:].strip()
@@ -62,7 +70,7 @@ def user_for_key(db: Session, authorization: str | None) -> User | None:
     if row is None:
         return None
     user = db.get(User, row.user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.must_change_password:
         return None
     row.last_used_at = datetime.now()
     return user

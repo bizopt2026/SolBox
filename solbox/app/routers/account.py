@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
-from app import notices
+from app import notices, thingz
 from app.db import get_db
 from app.main import render
 from app.models import User
@@ -50,7 +50,7 @@ def my_deletions(request: Request, type: str = "", q: str = "", page: str = "1",
 @router.post("/contact")
 def save_contact(
     request: Request, contact: str = Form(""),
-    user: User = Depends(current_user), db: Session = Depends(get_db),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     """제안서 마무리 장에 쓰는 연락처 (전화·이메일 등 한 줄). 비우면 이름만 쓴다."""
     value = " ".join(contact.split())
@@ -77,9 +77,10 @@ def change_password(
         return _page(request, user, error=_field(MISMATCH, "confirm_password"), status_code=400)
     user.password_hash = hash_password(new_password)
     user.must_change_password = None
+    had_key = thingz.forget_key(db, user)
     db.commit()
     request.session["pv"] = password_version(user)  # 이 로그인은 그대로, 다른 곳의 로그인은 끝난다
-    return notices.redirect("/account", "password_changed")
+    return notices.redirect("/account", "password_changed_key" if had_key else "password_changed")
 
 
 def _field(text: str, field: str):

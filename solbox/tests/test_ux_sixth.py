@@ -18,7 +18,7 @@ def _opp(db, **kw):
 
 def test_home_lists_opportunity_next_steps_due_soon(user_client, db):
     _opp(db, next_step="견적 보내기", next_step_due=date.today() + timedelta(days=1))
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     card = page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
     assert '<b class="todo-kind">영업기회</b>' in card and "내일" in card and "견적 보내기" in card and "한빛병원" in card
 

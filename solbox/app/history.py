@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
-from app import ontology
+from app import ontology, visibility
 from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
@@ -72,14 +72,23 @@ def _value(db: Session, code: str, field: str, value: str, opps: dict) -> str:
 
 
 def change_rows(db: Session, obj, limit: int = RECENT) -> list[dict]:
-    """최근 칸 이력 (최신이 위): [{"when", "field", "old", "new", "by", "source", "evidence"}]."""
+    """최근 칸 이력 (최신이 위): [{"when", "field", "old", "new", "by", "source", "evidence"}].
+    볼 수 없는 영업기회로 묶거나 뺀 줄은 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""
     code, change_model, _rel, col = TARGETS[type(obj)]
-    rows = db.scalars(select(change_model).where(getattr(change_model, col) == obj.id).order_by(change_model.id.desc()).limit(limit)).all()
+
+    def linked(r) -> set[int]:
+        return {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} if r.field == "opportunity_id" else set()
+
+    def shown(batch) -> list:
+        hidden = visibility.history_hidden(db, Opportunity, {i for r in batch for i in linked(r)})
+        return [r for r in batch if not linked(r) & hidden]
+
+    rows = visibility.recent_shown(db, select(change_model).where(getattr(change_model, col) == obj.id).order_by(change_model.id.desc()), change_model, limit, shown)
     if not rows:
         return []
     uids = {r.changed_by_id for r in rows if r.changed_by_id}
     users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}
-    oids = {int(v) for r in rows if r.field == "opportunity_id" for v in (r.old_value, r.new_value) if v.isdigit()}
+    oids = {i for r in rows for i in linked(r)}
     opps = {o.id: o.name for o in db.scalars(select(Opportunity).where(Opportunity.id.in_(oids)))} if oids else {}
     labels = ontology.HISTORY_LABELS[code]
     return [{"when": r.changed_at, "field": labels.get(r.field, r.field), "old": _value(db, code, r.field, r.old_value, opps),

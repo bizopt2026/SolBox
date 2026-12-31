@@ -13,19 +13,19 @@
 {% set sent = (intake.ready + intake.analyzing) | first %}{# 이미 올린 파일이 있으면 그 정리안으로 #}
 <section class="card guide guide-start" aria-label="시작하는 순서">
   <ol class="guide-steps">
-    {% for name, text, href in guide %}<li{% if not loop.first %} class="later"{% endif %}><span class="guide-no" aria-hidden="true">{{ loop.index }}</span><div><b>{{ name }}</b><p class="muted">{{ text }}</p>
-      {% if loop.first %}<p class="guide-act">{% if sent %}<a class="button primary" href="/intake/{{ sent.id }}">정리안 확인하기</a>{% else %}<a class="button primary" href="{{ href }}">파일 올리기</a> <a class="guide-alt" href="/solutions/new">파일 없이 직접 적기</a>{% endif %}</p>{% endif %}</div></li>
+    {% for s in guide %}<li{% if not loop.first %} class="later"{% endif %}><span class="guide-no" aria-hidden="true">{{ loop.index }}</span><div><b>{{ s.name }}</b>{% if loop.first and sent %}<p class="guide-did">✓ 파일을 올렸어요. {% if intake.ready %}정리안을 확인하고 저장하면 끝나요.{% else %}AI가 정리하고 있어요.{% endif %}</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}
+      {% if loop.first %}<p class="guide-act">{% if sent %}<a class="button primary" href="/intake/{{ sent.id }}">{{ "정리안 확인하기" if intake.ready else "정리하는 모습 보기" }}</a>{% else %}<a class="button primary" href="{{ s.href }}">파일 올리기</a> <a class="guide-alt" href="/activities/new">파일 없이 직접 적기</a>{% endif %}</p>{% endif %}</div></li>
     {% endfor %}
   </ol>
 </section>
 {% else %}
 {% call page_header(date_line, sub=summary ~ ".") %}<a class="button{{ " primary" if not todo.today }}" href="/activities/new" aria-keyshortcuts="w" title="단축키 w">활동 기록 쓰기</a>{% endcall %}{# 파란 버튼은 한 화면에 하나: 오늘 할 일이 있으면 그 첫 줄, 없으면 기록 쓰기 (2027-01-01) #}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
-{% if guide %}{# 처음 안내: 자료가 있어도 처음 들어온 사람에게 보이고, "닫기"를 누르면 그 사람에게만 사라진다 (users.guide_closed_at) #}
+{% if guide %}{# 처음 안내: 자료가 있어도 처음 들어온 사람에게 보인다. 내가 끝낸 단계에는 ✓, 다음 단계는 진하게. "닫기"를 누르거나 네 단계를 다 하면 그 사람에게만 사라진다 (users.guide_closed_at) #}
 <section class="card guide guide-flow" aria-labelledby="h-guide">
-  <header class="card-head"><h2 id="h-guide">처음 오셨나요? 이 순서로 하면 돼요</h2><form method="post" action="/home/guide/close"><button type="submit" class="small ghost" aria-label="처음 안내 닫기">닫기</button></form></header>
+  <header class="card-head"><h2 id="h-guide">처음 오셨나요? 이 순서로 하면 돼요{% set did = guide | selectattr("done") | list | length %}{% if did %} <span class="count">{{ guide | length }}단계 중 {{ did }}단계 끝</span>{% endif %}</h2><form method="post" action="/home/guide/close"><button type="submit" class="small ghost" aria-label="처음 안내 닫기">닫기</button></form></header>
   <ol class="guide-steps">
-    {% for name, text, href in guide %}<li><span class="guide-no" aria-hidden="true">{{ loop.index }}</span><div><a href="{{ href }}"><b>{{ name }}</b></a><p class="muted">{{ text }}</p></div></li>
+    {% for s in guide %}<li class="{{ "did" if s.done else "now" if s.now else "later" }}"{% if s.now %} aria-current="step"{% endif %}><span class="guide-no" aria-hidden="true">{{ "✓" if s.done else loop.index }}</span><div><a href="{{ s.href }}"><b>{{ s.name }}</b></a>{% if s.done %}<p class="guide-did">끝냈어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}</div></li>
     {% endfor %}
   </ol>
 </section>
@@ -47,18 +47,19 @@
 
 <section class="card today-card" aria-labelledby="h-fu">
   <header class="card-head"><h2 id="h-fu">오늘 할 일 <span class="count">{{ todo.today_n }}건</span></h2><span class="head-actions">{% if todo.overdue_n %}<a class="late-link" href="/follow-ups?status=overdue{{ '&owner=me' if todo.view == "mine" }}" data-work="fu">후속 조치 기한 지남 {{ todo.overdue_n }}건</a>{% endif %}</span></header>{# 기한 지남은 지금 보이는 목록 기준 (홈 비평 2026-12-04 F6·F11) #}
-  {{ seg(todo_tabs, "오늘 할 일 보기") }}
-  {% if take %}{# "내 할 일" 탭에서만: 담당이 비었거나 내 이름만 적힌 후속 조치를 한 번에 받는다. 무엇인지 펴서 볼 수 있고, 받은 뒤 되돌릴 수 있다 #}
-  <form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine">
-    <details><summary>담당이 정해지지 않은 후속 조치 {{ take | length }}건</summary><ul class="fu-mini">{% for f in take[:20] %}<li><a href="/activities/{{ f.activity.id }}">{{ f.task }}</a> <span class="muted">· {{ f.rel.text }}</span></li>{% endfor %}{% if take | length > 20 %}<li class="muted">외 {{ take | length - 20 }}건</li>{% endif %}</ul></details>
-    <button type="submit" class="small">내 담당으로 {{ take | length }}건 받기</button></form>{% endif %}
+  {{ seg(todo_tabs, "오늘 할 일 보기", always=todo.any) }}
   {% if todo.today %}
   <ul class="fu-list todo-list">
     {% for r in todo.today %}{{ todo_row(r, loop.first) }}{% endfor %}
   </ul>
-  {% elif todo.view == "mine" and not todo.soon %}<p class="muted">담당에 내 이름을 적으면 여기에 모여요.</p>
+  {% elif todo.view == "mine" and todo.counts.all > todo.counts.mine %}<p class="muted">내가 할 일은 없어요. 담당에 내 이름을 적으면 여기에 모여요. <a href="/?opp=all">전체 할 일 {{ todo.counts.all }}건 보기</a></p>
+  {% elif todo.others_soon %}<p class="muted">오늘 할 일이 없어요. 담당에 내 이름을 적으면 여기에 모여요. <a href="/?opp=all">다른 사람의 곧 할 일 보기</a></p>
   {% else %}<p class="muted">오늘 할 일이 없어요. 만난 고객이 있으면 기록해요.</p>{% endif %}
   {% if todo.today_n > todo.today | length %}<p class="card-foot">{% if todo.today | length < all_max %}<a href="{{ all_rows }}">오늘 할 일 {{ todo.today_n }}건 모두 보기</a>{% else %}<span class="muted">외 {{ todo.today_n - todo.today | length }}건</span>{% endif %}</p>{% endif %}
+  {% if take %}{# "내 할 일" 탭에서만: 담당이 비었거나 내 이름만 적힌 후속 조치를 한 번에 받는다. 무엇인지 펴서 볼 수 있고, 받은 뒤 되돌릴 수 있다 #}
+  <form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine">
+    <details><summary>담당이 정해지지 않은 후속 조치 {{ take | length }}건</summary><ul class="fu-mini">{% for f in take[:20] %}<li><a href="/activities/{{ f.activity.id }}">{{ f.task }}</a> <span class="muted">· {{ f.rel.text }}</span></li>{% endfor %}{% if take | length > 20 %}<li class="muted">외 {{ take | length - 20 }}건</li>{% endif %}</ul></details>
+    <button type="submit" class="small">내 담당으로 {{ take | length }}건 받기</button></form>{% endif %}
   {% if todo.soon %}{# 내일부터의 일은 접어 둔다. 오늘 할 일이 없으면 펴서 연다 #}
   <details class="todo-soon"{% if not todo.today %} open{% endif %}>
     <summary>곧 할 일 {{ todo.soon_n }}건 <span class="muted">({{ soon_days }}일 이내)</span></summary>

@@ -578,7 +578,7 @@ def create_app(settings: Settings) -> FastAPI:
             logger.setLevel(previous_level)
             loop.set_exception_handler(previous_loop_handler)
 
-    app = FastAPI(title="솔박스", lifespan=lifespan)
+    app = FastAPI(title="솔박스", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)  # 주소 목록 화면은 열지 않는다 (2027-01-01). 시험은 `app.openapi()` 를 바로 부른다
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
@@ -619,7 +619,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["code_changed_on_disk"] = code_changed_on_disk
     from app.markdown_lite import render_markdown
     from app.sources import SourceLookup
-    from app.proposals import check_items, check_summary_text, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_check_summary, outline_is_legacy, outline_is_old, target_name, unresolved_check_count
+    from app.proposals import check_items, check_progress, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, outline_is_old, target_name, unresolved_check_count
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
     app.state.templates.env.globals["display_title"] = display_title
@@ -640,7 +640,6 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["deck_quality_counts"] = _deck_quality_counts  # 제안서 상자의 "품질 검사: 경고 N건"
     app.state.templates.env.globals["check_items"] = check_items
     app.state.templates.env.globals["number_sources"] = number_sources
-    app.state.templates.env.globals["outline_check_summary"] = outline_check_summary
     app.state.templates.env.globals["unresolved_check_count"] = unresolved_check_count
     from app.korean import josa as _josa
 
@@ -659,7 +658,7 @@ def create_app(settings: Settings) -> FastAPI:
     from app.intake import is_archived as _intake_archived
 
     app.state.templates.env.globals["intake_archived"] = _intake_archived
-    app.state.templates.env.globals["check_summary_text"] = check_summary_text
+    app.state.templates.env.globals["check_progress"] = check_progress
     app.state.templates.env.globals["labels"] = labels  # 매크로에서도 쓴다
     app.state.templates.env.globals["ontology"] = ontology  # 대상 이름·속성 이름표·목록은 템플릿도 여기서 읽는다
     app.state.templates.env.globals["ont"] = ontology

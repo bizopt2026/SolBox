@@ -1,10 +1,11 @@
-{# 띠 안에서 펴는 작은 폼: "다음 할 일"(할 일, 날짜), "끝냈어요"(비운 두 칸, 비운 채 저장할 수 있다), "날짜 바꾸기"(날짜만), "결재일"(날짜, 확정 금액). 스크립트 없이 <details> 로 펴진다.
+{# 띠 안에서 펴는 작은 폼: "다음 할 일"(할 일, 날짜), "끝냈어요"(비운 두 칸, 비운 채 저장할 수 있다), "날짜 바꾸기"(날짜만), "결재일"(날짜, 확정 금액, 공동 수주), "금액"(확정 금액만). 스크립트 없이 <details> 로 펴진다.
    값: opp, ns_open, ns_typed(방금 쓴 값), ns_error, ns_conflict #}
 {% from "_macros.html" import rev_fields, text_field %}
+{% from "opportunities/_joint.html" import joint_fields with context %}
 {% macro small_form(which, action) %}
 {% set mine = ns_open is defined and ns_open == which %}
 <form method="post" action="/opportunities/{{ opp.id }}/{{ action }}">
-  {% if which in ("done", "due") %}<input type="hidden" name="which" value="{{ which }}">{% endif %}
+  {% if which in ("done", "due", "amount") %}<input type="hidden" name="which" value="{{ which }}">{% endif %}
   {{ rev_fields(opp, ns_conflict if mine and ns_conflict is defined else none, "/opportunities/" ~ opp.id) }}
   {{ caller() }}
   <div class="row"><button type="submit" class="primary">저장</button> <a class="button" href="/opportunities/{{ opp.id }}">취소</a>{% if which == "done" %} <a class="ns-later" href="/opportunities/{{ opp.id }}?do=due#next-step">아직이면 날짜 바꾸기</a>{% endif %}</div>{# 홈의 할 일에서 바로 이 폼이 열린다: 끝낸 것이 아니라 미루려는 사람의 길 (2027-01-01) #}
@@ -32,7 +33,13 @@
 {% endcall %}{% endmacro %}
 {% macro win_form() %}{% set won_first = won_amount_first(opp) %}{% set v = ns_typed if ns_typed is defined and ns_open == "win" else none %}{% set err = ns_error if ns_error is defined and ns_open == "win" else none %}
 {% call small_form("win", "win-date") %}
-{{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", v.won_approved_on if v else (opp.won_approved_on.isoformat() if opp.won_approved_on else ""), type="date", required=true, native_required=true, error=err) }}
-{{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else won_first.text, error=err, placeholder="예: 3.5억", help=WON_GUESS if won_first.guess and not v else none) }}
+{{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", v.won_approved_on if v else (opp.won_approved_on.isoformat() if opp.won_approved_on else ""), type="date", error=err, help="결재한 해의 실적에 들어가요.") }}
+{{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else won_first.text, error=err, placeholder="예: 3.5억", help=WON_GUESS if won_first.guess and (not v or v.won_amount == won_first.text) else none) }}
+{{ joint_fields(v.joint_win if v and "joint_win" in v else opp.joint_win, v.joint_with if v and "joint_with" in v else (opp.joint_with or ""), err) }}
 <p class="muted ns-hint">금액을 비우면 실적에 0원으로 들어가요.</p>
+{% endcall %}{% endmacro %}
+{% macro amount_form() %}{% set won_first = won_amount_first(opp) %}{% set v = ns_typed if ns_typed is defined and ns_open == "amount" else none %}{% set err = ns_error if ns_error is defined and ns_open == "amount" else none %}
+{% call small_form("amount", "win-date") %}
+{{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else won_first.text, required=true, native_required=true, error=err, placeholder="예: 3.5억", help=WON_GUESS if won_first.guess and (not v or v.won_amount == won_first.text) else none) }}
+{% if amount_note %}<p class="muted ns-hint">{{ amount_note.text }}</p>{% endif %}
 {% endcall %}{% endmacro %}

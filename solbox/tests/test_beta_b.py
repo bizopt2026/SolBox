@@ -996,11 +996,11 @@ def test_outline_anchor_script_and_counts_agree(user_client, db, settings):
     js = (Path(__file__).parent.parent / "app/static/app.js").read_text(encoding="utf-8")
     assert "scrollIntoView({ block: \"start\" })" in js  # 펼친 뒤 방금 만진 장으로 다시 맞춘다
     page = user_client.get(r.headers["location"]).text
-    assert page.count('class="badge tone-ok">확인 끝') == int(re.search(r'class="count-done">확인 끝 (\d+)장', page).group(1))
+    assert page.count('class="badge tone-ok">확인 끝') == 0 and re.search(r'class="check-progress">0/1 확인함', page)
     # 확인을 모두 하면 위쪽 수가 바로 맞는다 (같은 응답 안에서)
     user_client.post(f"/proposals/{p.id}/outline/slides/3/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert page.count('class="badge tone-ok">확인 끝') == int(re.search(r'class="count-done">확인 끝 (\d+)장', page).group(1))
+    assert page.count('class="badge tone-ok">확인 끝') == 1 and re.search(r'class="check-progress">1/1 확인함', page)
 
 
 def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_client):
@@ -1067,9 +1067,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
                            ("먼 일", "", (date.today() + timedelta(days=60)).isoformat(), False))
     db.add(a)
     db.commit()
-    home = user_client.get("/").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert "전체<b>1</b>" in home and "곧 할 일 1건" in home and "(14일 이내)" in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
-    assert 'href="/?fu=mine" class="is-empty">내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
+    home = user_client.get("/?opp=all").text.split('id="h-fu"')[1].split("</section>")[0]
+    assert "전체<b>0</b>" in home and "곧 할 일 1건" in home and "(14일 이내)" in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    assert '내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
     page = user_client.get("/follow-ups").text
     assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
 

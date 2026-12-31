@@ -103,7 +103,7 @@
       <h3>{{ pd.title }}</h3>
       {% if pd.summary %}<p class="dir-text">{{ pd.summary }}</p>{% endif %}
       {% if pd.solutions %}<p class="pills">{% for s in pd.solutions %}<a class="badge tone-brand" href="/solutions/{{ s.solution_id }}"{% if s.role %} title="{{ s.role }}"{% endif %}>{{ s.name }}</a>{% endfor %}</p>{% endif %}
-      <p class="dir-count muted">근거 {{ pnum.rationale | length }} · 확인할 점 {{ pchecks | length }}</p>
+      <p class="dir-count muted">근거 {{ pnum.rationale | length }} {% if not has_outline %}· 확인할 점 {{ pchecks | length }}{% endif %}</p>{# 구성안을 만든 뒤에는 구성안의 확인할 곳만 센다: 화면에 수가 두 가지면 헷갈린다 #}
     </div>
   </section>
   {% endif %}

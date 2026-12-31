@@ -1,5 +1,6 @@
 """입찰 공고·본부 영업기회에서 영업기회 만들기 (2027-01-01, app/opportunity_sources.py): 값을 채우고 나온 곳을 적는다.
 두 번 눌러도 하나이고, 볼 수 없는 팀의 영업기회는 알리지도 막지도 않는다."""
+import re
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from app import bids, ontology, opportunity_sources
 from app.models import BidNotice, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, LinkChange, Opportunity, Project, Solution, User
 from tests.conftest import make_user, nloc
+from tests.test_next_step_forms import _filled, _more
 from tests.test_next_step_screens import _fields
 from tests.test_team_visibility import _login, _team
 
@@ -135,6 +137,25 @@ def test_dept_opportunity_keeps_what_people_decided(db, world):
     assert (d.review_status, d.customer_id) == ("skip", world["cust"].id) and _all(db)[0].customer_id == world["other"].id
     page = kim.get(f"/dept-opportunities/{d.id}").text
     assert ontology.DEPT_OPP_JOINED in page and "해당 없음" in page  # 사람이 고른 상태는 함께 보인다
+
+
+def test_started_elsewhere_still_shows_four_boxes_and_one_line(db, world):
+    """공고나 본부 건에서 와도 네 칸만 펴고, 채운 값은 접힌 줄에 한 줄로. 처음 보는 기관은 고르기 칸에 이름까지 보이고 이름 칸은 접힌다."""
+    world["bid"].demand_agency = world["bid"].agency = "새솔군청"
+    db.commit()
+    line = {}
+    for kind in ("bid_notice", "dept_opportunity"):
+        page = world["kim"].get(_new(world, kind)).text
+        is_open, inside = _more(page)
+        top = page.split('id="more"')[0].split("</header>")[-1]
+        shown = re.sub(r"<details(?![^>]*\bopen)[^>]*>.*?</details>", "", top[top.index('<form method="post" action="/opportunities"'):], flags=re.S)
+        boxes = [n for n in re.findall(r'<(?:input(?![^>]*type="hidden")|select|textarea)[^>]*\bname="(\w+)"', shown)]
+        assert not is_open and boxes == ["name", "customer_id", "next_step", "next_step_due"]
+        assert 'placeholder="예: 가나시 공영주차장 태양광"' in top
+        line[kind] = _filled(page)
+        if kind == "bid_notice":
+            assert ">새 고객으로 등록: 새솔군청</option>" in top and "새 고객 이름 고치기" in top and _fields(page, "/opportunities")["new_customer"] == ["새솔군청"]
+    assert line == {"bid_notice": "금액 3.5억 · 메모", "dept_opportunity": f"금액 12억 · 예상 수주일 {SOON.isoformat()} · 솔루션 1개"}
 
 
 def test_dept_opportunity_memo_fill(db, settings, world):

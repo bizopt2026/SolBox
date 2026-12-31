@@ -130,11 +130,11 @@ def test_other_teams_records_leak_nowhere_on_home(app, db, monkeypatch):
     for url in ("/", "/?fu=mine", "/?opp=team", "/?opp=all"):
         page = kim.get(url).text
         assert not [x for x in ("B팀미팅", "B팀할일", "B팀기회", "B팀제안", "B팀프로젝트", "77억", "78억") if x in page], url
-    page = kim.get("/").text
+    page = kim.get("/?opp=all").text
     assert "A팀할일" in page and "A팀기회" in page and re.search(r"전체<b>2</b>", _part(page, "h-fu"))
     assert "1억" in _result(page, "won") and "<small>1건 · 목표" in _result(page, "won") and "1건" in _result(page, "open")
     boss = make_user(db, "boss", role="admin")
-    page = _login(app, boss.username).get("/").text
+    page = _login(app, boss.username).get("/?opp=all").text
     assert "B팀할일" in page and "78억" in _result(page, "won") and re.search(r"전체<b>4</b>", _part(page, "h-fu"))
 
 
@@ -202,11 +202,11 @@ def test_one_row_per_opportunity_in_late_today_undated_order(user_client, db, mo
     _add(db, a, Opportunity(name="늦고 수주일도 지남", next_step="견적", next_step_due=days(-2), expected_close=days(-9), **kw),
          Opportunity(name="오늘 건", next_step="방문", next_step_due=days(0), **kw), Opportunity(name="빈 건", next_step="", **kw),
          Opportunity(name="다음 주 건", next_step="보고", next_step_due=days(7), **kw), Opportunity(name="먼 건", next_step="먼 일", next_step_due=days(40), **kw))
-    page = user_client.get("/?fu=mine").text  # 내 것만: 담당 없는 후속 조치는 빠진다
-    assert ">늦은 조치</a></div>" not in page and "늦은 조치" not in _part(page, "h-fu").split('class="fu-list todo-list"')[1]
-    card = _part(user_client.get("/").text, "h-fu")
+    page = user_client.get("/").text  # 기본은 내 것만: 담당 없는 후속 조치는 빠진다 (목록 밑의 받기 띠에만 있다)
+    assert ">늦은 조치</a></div>" not in page and "늦은 조치" not in _part(page, "h-fu").split('class="fu-list todo-list"')[1].split("</ul>")[0]
+    card = _part(user_client.get("/?opp=all").text, "h-fu")
     now, soon = card.split('class="todo-soon"')
-    names = ("늦고 수주일도 지남", "늦은 조치", "오늘 건", "오늘 조치", "빈 건")
+    names = ("늦은 조치", "늦고 수주일도 지남", "오늘 건", "오늘 조치", "빈 건")
     assert [now.index(f"· {n}" if "조치" not in n else f">{n}</a>") for n in names] == sorted(now.index(f"· {n}" if "조치" not in n else f">{n}</a>") for n in names)
     assert now.count("data-opp=") == 3 and "다음 주 건" in soon and "먼 건" not in card
     assert '<span class="count">5건</span>' in card.split("</h2>")[0]
@@ -268,7 +268,7 @@ def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
     assert _blue(page) == ["파일 올리기"] and "소개서 하나만 올리면 시작할 수 있어요." in main
     steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")
     assert [main.index(f"<b>{x}</b>") for x in steps] == sorted(main.index(f"<b>{x}</b>") for x in steps)
-    assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/solutions/new"}
+    assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/activities/new"}
     for gone in ('id="h-fu"', 'id="h-results"', "그 밖의 현황", "활동 기록 쓰기"):
         assert gone not in main, gone
 
@@ -277,9 +277,11 @@ def test_empty_server_leads_to_the_upload_that_is_waiting(user_client, db):
     it = _add(db, Intake(note="소개서", status="ready", created_by_id=_kim(db).id))
     page = user_client.get("/").text
     assert _blue(page) == ["정리안 확인하기"] and f'href="/intake/{it.id}"' in _main(page)
+    assert "✓ 파일을 올렸어요. 정리안을 확인하고 저장하면 끝나요." in _main(page)  # 끝낸 일은 끝냈다고 말한다
     it.status = "analyzing"
     db.commit()
-    assert _blue(user_client.get("/").text) == ["정리안 확인하기"]
+    page = user_client.get("/").text
+    assert _blue(page) == ["정리하는 모습 보기"] and "AI가 정리하고 있어요." in _main(page)
 
 
 def test_one_blue_button_and_first_row_wins(user_client, db, monkeypatch):
@@ -295,20 +297,20 @@ def test_one_blue_button_and_first_row_wins(user_client, db, monkeypatch):
     more = re.search(r'<a href="([^"]+)">오늘 할 일 7건 모두 보기</a>', page)[1]
     every = user_client.get(more).text
     assert _part(every, "h-fu").count("data-opp=") == 7 and "모두 보기</a>" not in _part(every, "h-fu") and len(_blue(every)) == 1
-    mine = user_client.get("/?fu=mine").text
-    assert 'href="/?fu=mine&amp;rows=all"' in mine
+    assert more == "/?rows=all" and 'href="/?opp=all&amp;rows=all"' in user_client.get("/?opp=all").text
 
 
 def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypatch):
-    """적어 둔 할 일은 "끝냈어요", 비었으면 "적기": 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
+    """적어 둔 할 일은 "끝냈어요", 비었으면 "다음 할 일 적기": 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
     _today(monkeypatch)
     c, me = _cust(db), _kim(db)
     kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": me.id, "created_at": datetime(2027, 3, 25)}
     late = _add(db, Opportunity(name="늦은 건", next_step="전화하기", next_step_due=TODAY - timedelta(days=2), **kw))
     soon = _add(db, Opportunity(name="다음 건", next_step="방문하기", next_step_due=TODAY + timedelta(days=3), **kw))
-    none = _add(db, Opportunity(name="빈 건", next_step="", **kw))
+    none = _add(db, Opportunity(name="빈 건", next_step="", **kw | {"stage": "negotiating"}))
+    _add(db, Proposal(title="끝낸 제안", customer_id=c.id, opportunity_id=none.id, status="deck", created_by_id=me.id))
     card = _part(user_client.get("/").text, "h-fu")
-    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "적기")):
+    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "다음 할 일 적기")):
         assert re.search(rf'href="/opportunities/{o.id}\?do={do}#next-step"[^>]*>{label}</a>', card), o.name
         page = user_client.get(f"/opportunities/{o.id}?do={do}").text
         form = re.search(rf'<details class="ns-form" id="ns-{do}" open>.*?</details>', page, re.S)[0]
