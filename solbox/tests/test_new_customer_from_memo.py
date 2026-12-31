@@ -51,7 +51,7 @@ def test_one_new_customer_is_asked_first_and_plain_save_links_everything(user_cl
     assert (c.name, c.origin_type) == ("새솔제조", "manual") and a.customers == [c]
     assert [(n.customer_id, n.customer_name, n.content) for n in a.needs] == [(c.id, "새솔제조", "전력비 절감"), (c.id, "새솔제조", "설비 고장 예측")]
     detail = user_client.get(nloc(r)).text
-    assert f'href="/opportunities/new?customer_id={c.id}&amp;need_id={a.needs[0].id}"' in detail  # 저장하면 바로 영업기회로 간다
+    assert f'href="/opportunities/new?customer_id={c.id}' in detail and all(f"need_id={n.id}" in detail for n in a.needs if n.customer_id == c.id)  # 니즈를 모두 넘긴다. 저장하면 바로 영업기회로 간다
     assert "전력비 절감" in user_client.get(f"/customers/{c.id}").text
 
 
