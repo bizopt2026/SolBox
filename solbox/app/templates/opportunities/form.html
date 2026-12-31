@@ -20,9 +20,11 @@
 {% else %}
 <form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
+  {% if source %}{# 다른 기록에서 만들기 (app/opportunity_sources.py): 저장하면 그 기록과 이어진다 #}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
+  <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 저장하면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
   <section class="card">
-    {% if not opp %}<p class="form-steps" aria-label="2단계 중 2단계"><a href="/opportunities/new" class="muted">1 고객 고르기</a> <span aria-hidden="true">→</span> <b>2</b> 내용 쓰기</p>{% endif %}
+    {% if not opp and not source %}<p class="form-steps" aria-label="2단계 중 2단계"><a href="/opportunities/new" class="muted">1 고객 고르기</a> <span aria-hidden="true">→</span> <b>2</b> 내용 쓰기</p>{% endif %}
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
@@ -82,7 +84,7 @@
         <p class="muted help picker-hint">이 고객의 담당자만 고를 수 있어요.{% if customer %} 담당자는 <a href="/customers/{{ customer.id }}#contacts">고객 상세</a>에서 더해요.{% endif %} 고객을 바꾸면 다른 고객의 담당자 연결은 풀려요.</p></div>
     </div>
   </section>
-  {{ save_bar("/opportunities/" ~ opp.id if opp else "/opportunities") }}
+  {{ save_bar("/opportunities/" ~ opp.id if opp else (source.url if source else "/opportunities")) }}
 </form>
 {% endif %}
 {% endblock %}

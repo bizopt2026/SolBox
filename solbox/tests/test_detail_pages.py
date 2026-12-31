@@ -49,9 +49,13 @@ def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
     expected = {"/solutions": "/proposals/new", "/customers": "/activities/new?customer_id=", "/projects": "/proposals/new?customer_id=",
                 "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id="}
+    objs["/opportunities"].next_step = "견적 보내기"
+    db.commit()
     for path, prefix in expected.items():
         html = user_client.get(f"{path}/{objs[path].id}").text
-        head = re.search(r'<header class="page-header detail">.*?</header>', html, re.S).group(0)
+        strip = r'<section class="nextstep.*?</section>' if path in ("/solutions", "/opportunities") else r'<header class="page-header detail">.*?</header>'  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다
+        head = re.search(strip, html, re.S).group(0)
+        assert path not in ("/solutions", "/opportunities") or "primary" not in re.search(r'<header class="page-header detail">.*?</header>', html, re.S).group(0)
         href = re.search(r'<a class="button primary" href="([^"]+)"', head).group(1).replace("&amp;", "&")
         assert href.startswith(prefix), (path, href)
         assert user_client.get(href).status_code == 200, href
@@ -60,13 +64,20 @@ def test_primary_actions_link_to_working_routes(user_client, db):
         assert "button primary" not in head
 
 
-def test_won_opportunity_primary_is_convert_and_works(user_client, db):
+def test_won_opportunity_leads_to_convert_and_works(user_client, db):
     objs = _make(db, 1)
     o = objs["/opportunities"]
     o.stage = "won"
     db.commit()
-    head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
-    assert f'class="button primary" href="/opportunities/{o.id}/convert"' in head
+    page = user_client.get(f"/opportunities/{o.id}").text
+    assert f'class="button" href="/opportunities/{o.id}/convert"' in re.search(r'<section class="card win-card".*?</section>', page, re.S).group(0)
+    from datetime import date
+
+    from app.models import Contract
+    o.won_approved_on = date(2027, 1, 5)
+    o.contracts = [Contract(name="계약", customer_id=o.customer_id)]
+    db.commit()  # 품의 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
+    assert f'class="button primary" href="/opportunities/{o.id}/convert"' in user_client.get(f"/opportunities/{o.id}").text
     assert user_client.get(f"/opportunities/{o.id}/convert").status_code == 200
 
 

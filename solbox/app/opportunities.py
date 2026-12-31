@@ -439,6 +439,27 @@ def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, join
     return values, None
 
 
+NEXT_STEP_REQUIRED = FieldError("다음에 할 일을 적어 주세요.", "next_step")
+WIN_DATE_ONLY_REQUIRED = FieldError("품의 결재일을 적어 주세요.", "won_approved_on")
+
+
+def parse_next_step(next_step: str, next_step_due: str) -> tuple[dict, str | None]:
+    """띠의 두 칸(할 일, 날짜). 수정 화면과 달리 할 일은 꼭 적는다 (비우려면 수정 화면에서)."""
+    values: dict = {"next_step": " ".join((next_step or "").split())}
+    if not values["next_step"]:
+        return values, NEXT_STEP_REQUIRED
+    values["next_step_due"], problem = _parse_date(next_step_due, "next_step_due")
+    return values, problem
+
+
+def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
+    """띠의 두 칸(품의 결재일, 확정 금액). 품의 근거와 공동 수주는 건드리지 않는다."""
+    if not (won_approved_on or "").strip():
+        return {}, WIN_DATE_ONLY_REQUIRED
+    values, problem = parse_win(won_approved_on, won_amount, opp.won_approval_ref or "", bool(opp.joint_win), opp.joint_with or "")
+    return {k: values.get(k) for k in ("won_approved_on", "won_amount")}, problem
+
+
 def win_form(opp: Opportunity | None) -> dict:
     """폼에 채울 수주 확정 칸 글."""
     from app import money
