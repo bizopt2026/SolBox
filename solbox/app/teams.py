@@ -19,7 +19,7 @@ NO_TEAM = "팀 없음"
 SOURCE_KEY = "team_change_source"  # 세션 info: 팀이 바뀌는 까닭 (`UserTeamChange.source`)
 CHANGES_SHOWN = 10  # 사용자 관리 화면에 보이는 기록 수 (나머지는 접어 둔다)
 CHANGES_MAX = 200
-SELF_NOTICE_DAYS = 30  # 본인이 자기 팀을 바꾼 것을 화면 맨 위에 알리는 기간
+SELF_NOTICE_DAYS = 7  # 본인이 자기 팀을 바꾼 것을 화면 맨 위에 알리는 기간
 
 
 # ---- 팀을 바꾼 기록 (보안팀 권고 2026-12-31) ----

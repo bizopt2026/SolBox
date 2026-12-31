@@ -2817,7 +2817,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-task textarea, .t-task select, .t-task input { width: 100%; min-width: 0; }
 .t-task textarea { min-height: 46px; resize: none; }
 .t-task .error, .t-task .help { margin: 0; }
-.t-task .row { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.t-task .help { color: var(--ink-3); font-size: var(--fs-small); }
+.t-task .row { margin-top: 2px; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
 .t-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .t-comp { position: relative; }
 .t-who { position: absolute; z-index: 5; left: 0; right: 0; bottom: 100%; max-height: 190px; overflow-y: auto; padding: 4px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); }
@@ -2828,6 +2829,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-more > summary:hover, .t-more[open] > summary { background: var(--sunken); color: var(--ink); }
 .t-menu { display: grid; justify-items: start; margin-top: 6px; padding: 4px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
 .t-no { margin: 0; padding: 20px 8px; text-align: center; color: var(--ink-3); word-break: keep-all; }
+.t-menu .confirm-q { flex: 1 1 100%; }  /* 되묻는 글은 윗줄, 단추 둘은 아랫줄 */
 .t-comp { display: grid; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .card.t-card > .t-comp { margin-top: 8px; }
 .t-comp textarea { width: 100%; min-height: 46px; max-height: 140px; resize: none; }
@@ -2868,15 +2870,15 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .t-comp button, .t-menu .button, .t-menu button { min-height: 44px; }
   .t-comp [data-chat-hint] { visibility: hidden; }  /* 휴대폰의 Enter 는 줄바꿈 */
   .t-more > summary { top: -3px; right: -2px; width: 44px; height: 44px; }
+  .t-more > summary:hover, .t-more[open] > summary { background: none; }  /* 누르는 자리가 44px 라 바탕을 칠하면 글 첫 줄 끝을 덮는다 */
   .t-h { padding-right: 36px; }
   body.chat-open { overflow: hidden; }
   .card.t-card.is-open { position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 100dvh; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
   .is-open > .t-top { flex: none; display: flex; align-items: center; min-height: 56px; padding: 4px 12px 4px 4px; border-bottom: 1px solid var(--line); }
   .t-top > div { flex: 1; min-width: 0; }
-  .t-top b, .t-top small { display: block; }
-  .t-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-top b, .t-top small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-top b { font-size: var(--fs-section); font-weight: var(--fw-strong); }
-  .t-top small { font-size: var(--fs-small); color: var(--ink-3); word-break: keep-all; }  /* 누가 보는지 알리는 글이라 줄이지 않고 다음 줄로 넘긴다 */
+  .t-top small { font-size: var(--fs-small); color: var(--ink-3); }
   .t-back { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; line-height: 1; }
   .is-open > .card-head, .is-open > .t-note { display: none; }
   .card.t-card.is-open > .t-list { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 4px 6px 8px; }

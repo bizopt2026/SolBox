@@ -192,3 +192,10 @@ def test_long_list_is_paged(app, db, world):
     lee = _login(app, "lee")
     assert len(_rows(lee)) == 50 and "page=2" in lee.get("/team-chat").text
     assert lee.get("/team-chat?page=2").text.count('class="t-inbox-main"') == 11
+
+
+def test_phone_heading_says_who_reads_in_one_short_line(app, db, world):
+    w = world
+    kim = _login(app, "kim")
+    for page in (f"/customers/{w['cust'].id}", f"/solutions/{w['sol'].id}", f"/opportunities/{w['A']['opportunity'].id}"):
+        assert "<small>팀 대화 · A팀만 봐요.</small>" in kim.get(page).text, page
