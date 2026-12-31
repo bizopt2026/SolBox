@@ -18,7 +18,7 @@ from tests.conftest import outlined_proposal, sample_outline
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 FACES = {"나눔스퀘어_ac", "나눔스퀘어_ac Bold"}
 PALETTE = {"4A6580", "2E4359", "1E2B38", "6FA3B3", "5E7B94", "9DB2C3", "7F98AD", "AFC2D1", "D6E1EA", "EAF0F5", "FFFFFF", "000000", "34404D", "66717D", "8A949E",
-           "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA", "0B1626", "B8C4D0", "9AA8B6", "3A4A5C"}  # P1 미스트 슬레이트 + 표지 글자색 (제안서 스킬 2 개정)
+           "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA", "0B1626", "B8C4D0", "9AA8B6", "3A4A5C", "9FCBD8", "5A7088", "142438", "2A3E55", "EEF0F2", "5A7690"}  # P1 미스트 슬레이트 + 표지 글자색 (제안서 스킬 2 개정)
 EMU = 914400
 TOL = 0.011
 
@@ -91,7 +91,7 @@ def test_tokens_match_design_system():
     assert [str(c) for c in (deck.BRAND, deck.BRAND_DEEP, deck.ACCENT, deck.INK, deck.TEXT, deck.MUTE, deck.CAPTION, deck.SOURCE, deck.SURFACE2)] == [
         "4A6580", "2E4359", "6FA3B3", "1E2B38", "34404D", "66717D", "8A949E", "66717D", "EEF3F6"]
     assert (deck.SLIDE_W, deck.SLIDE_H, deck.MARGIN, deck.CONTENT_W) == (13.333, 7.5, 0.422, 12.49)
-    assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.306, 0.80, 1.38, 1.98, 6.05, 6.20, 0.54, 6.85)
+    assert (deck.CHAPTER_Y, deck.HEAD_Y, deck.SUB_Y, deck.BODY_Y, deck.BODY_BOTTOM, deck.BAND_Y, deck.BAND_H, deck.STRIP_Y) == (0.3, 0.80, 1.38, 1.98, 6.05, 6.20, 0.54, 6.85)
     assert deck.BODY_Y_TIGHT == 1.65  # 부제가 없고 대제목이 한 줄인 장의 본문 위 끝 (2026-11-26)
     assert {str(deck.PAGE_BG)} <= deck_gates.PALETTE and {str(c) for c in (deck.GRID_GREY, deck.HAIRLINE, deck.BRAND_T3, deck.BRAND_PALE)} <= deck_gates.PALETTE
 
@@ -109,7 +109,7 @@ def test_header_band_and_page_number(tmp_path):
     assert by["챕터"].text_frame.text == "02 · 전력비 절감 제안"
     assert by["대제목"].text_frame.text == "전력비를 연 12% 줄입니다"  # 제목은 마침표로 끝내지 않는다 (베타 AG, 사용자 결정 2026-11-24)
     assert next(sh for sh in s3.shapes if sh.name == "대제목").text_frame.text == "끝이 물음표인가?"
-    for name, (x, y, w, h) in {"챕터": (0.422, 0.306, 8.0, 0.3), "대제목": (0.422, 0.80, 12.262, 0.55), "결론 띠": (0.422, 6.20, 12.49, 0.54),
+    for name, (x, y, w, h) in {"챕터": (0.422, 0.3, 8.0, 0.34), "대제목": (0.422, 0.80, 12.262, 0.55), "결론 띠": (0.422, 6.20, 12.49, 0.54),
                                "쪽 번호": (12.45, 6.85, 0.5, 0.3)}.items():
         sh = by[name]
         got = (sh.left / EMU, sh.top / EMU, sh.width / EMU, sh.height / EMU)
@@ -126,8 +126,10 @@ def test_header_band_and_page_number(tmp_path):
     few = {"글이 적은 장", "빈 카드"}  # 한두 글자짜리 시험 글이라 늘 나온다 (글이 넉넉한 덱은 test_proposal_quality 가 본다)
     assert [f["gate"] for f in stats["quality"] if f["slide"] == 3 and f["gate"] not in few] == ["#13 결론 띠"]
     assert not [f for f in stats["quality"] if f["slide"] == 2 and f["gate"] not in few]
-    # 카드는 선 없이 그림자만, 모든 글상자는 세로 가운데
-    card = next(sh for sh in s2.shapes if sh.name == "카드")
+    # 카드는 선 없이 그림자만, 모든 글상자는 세로 가운데 (표는 카드 없이 그리므로 글머리 장에서 본다)
+    cards, _, _ = _build(tmp_path, {"title": "t", "slides": [{"kind": "bullets", "title": "카드", "bullets": ["가: 나", "다: 라"]}]}, name="cards.pptx")
+    card = next(sh for sh in cards.slides[0].shapes if sh.name.endswith("칸") or "카드" in sh.name and sh.name != "표지 카드")
+    card = next((sh for sh in cards.slides[0].shapes if sh._element.spPr.find(f"{A}effectLst") is not None), card)
     sp_pr = card._element.spPr
     assert sp_pr.find(f"{A}ln/{A}noFill") is not None and sp_pr.find(f"{A}effectLst/{A}outerShdw/{A}srgbClr/{A}alpha").get("val") == "5000"
     for slide in prs.slides:

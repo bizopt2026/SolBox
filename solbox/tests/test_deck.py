@@ -196,7 +196,7 @@ def test_open_in_default_dir_creates_parent(tmp_path):
 def _table_size(tmp_path, columns, rows):
     build_deck({"title": "t", "slides": [{"kind": "table", "title": "표", "columns": columns, "rows": rows}]}, tmp_path / "ts.pptx")
     prs = Presentation(tmp_path / "ts.pptx")
-    cells = [c for row in tables(prs.slides[0])[0].rows for c in row.cells]
+    cells = [c for row in list(tables(prs.slides[0])[0].rows)[1:] for c in row.cells]  # 머리 줄은 이름이 한 줄에 들어가면 18 (2026-12-31)
     return {r.font.size.pt for c in cells for p in c.text_frame.paragraphs for r in p.runs}
 
 
@@ -234,7 +234,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
     prs = Presentation(tmp_path / "m.pptx")
 
     def cards(slide):
-        return [sh for sh in slide.shapes if sh.name in ("카드", "줄 설명 칸")]
+        return [sh for sh in slide.shapes if sh.name in ("카드", "줄 설명 칸", "표")]  # 표는 흰 카드 없이 본문 폭에 꽉 찬다 (2026-12-31)
 
     def band(slide):
         return next(sh for sh in slide.shapes if sh.name == "결론 띠")
@@ -243,7 +243,7 @@ def test_body_bottom_higher_when_key_message_wraps(tmp_path):
         assert abs(band(a).top - Inches(6.2)) <= 10 and abs(band(a).height - Inches(0.54)) <= 10
         assert band(b).top < band(a).top and abs(band(b).top + band(b).height - band(a).top - band(a).height) <= 10, slides[i]["kind"]
         low = max(c.top + c.height for c in cards(a))
-        assert low <= Inches(6.05) + 10 and (abs(low - Inches(6.05)) <= 10 or slides[i]["kind"] == "two_column")  # 글이 적은 2단 비교는 본문 끝까지 늘리지 않는다 (2026-12-30)
+        assert low <= Inches(6.05) + 10 and (abs(low - Inches(6.05)) <= 10 or len(slides[i].get("rows") or slides[i]["left"]) < 4)  # 글이 적은 2단 비교와 줄이 적은 표는 본문 끝까지 늘리지 않는다 (2026-12-30)
         assert max(c.top + c.height for c in cards(b)) <= band(b).top - Inches(0.15) + 10
         for slide in (a, b):
             tops = [c.top for c in cards(slide)]

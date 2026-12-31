@@ -190,7 +190,8 @@ def _plan_reasons(data: dict, room: float):
     if not 2 <= n <= 4 or len(facts) > 2:
         return None
     if chart is None and not facts:  # 숫자가 하나도 없으면 까닭 카드만 가로로
-        return "cards" if _causes_need(items, [""] * n, (W0 - 14.4 * (n - 1)) / n, stacked=False) is not None else None
+        need = _causes_need(items, [""] * n, (W0 - 14.4 * (n - 1)) / n, stacked=False)
+        return "cards" if need is not None and need <= room else None
     if chart is not None and len(chart[1]) > 6:
         return None
     if not _one(data.get("left_title") or "", D.T_H2, 396) or not _one(_caption(data), D.T_SMALL, 396):
@@ -211,7 +212,8 @@ def _draw_reasons(slide, data, top, bottom):
     items = _pairs(D._list(data, "bullets"))
     n = len(items)
     if _plan_reasons(data, bottom - top) == "cards":
-        _cause_cards(slide, data, items, [""] * n, y, min(H, 200), name="까닭")
+        need = _causes_need(items, [""] * n, (W0 - 14.4 * (n - 1)) / n, stacked=False)
+        _cause_cards(slide, data, items, [""] * n, y, min(H, need * 1.15), name="까닭")
         return
     _card(slide, X0, y, A_LEFT, H, name="그래프 카드")
     facts = [_fact_text(k) for k in _facts(data)]
@@ -226,11 +228,11 @@ def _draw_reasons(slide, data, top, bottom):
     if _chart(data) is None:
         each = (y + H - 14 - cy) / len(facts)
         for i, (value, text) in enumerate(facts):
-            fy = cy + i * each + max(0, (each - 48 - _desc_h(text, 396)) / 2)
+            fy = cy + i * each + max(0, (each - 51 - _desc_h(text, 396)) / 2)
             if i:
                 _rule(slide, 52, cy + i * each, 448, cy + i * each)
-            _text(slide, 52, fy, 396, 48, value, D.T_DISPLAY, name="큰 숫자", bold=True, color=D.BRAND)
-            _text(slide, 52, fy + 48, 396, _desc_h(text, 396), text, D.T_BODY, name="큰 숫자 설명", ls=L.DESC_LS)
+            _text(slide, 52, fy, 396, 51, value, D.T_DISPLAY, name="큰 숫자", bold=True, color=D.BRAND)
+            _text(slide, 52, fy + 51, 396, _desc_h(text, 396), text, D.T_BODY, name="큰 숫자 설명", ls=L.DESC_LS)
     else:
         end = y + H - (69.8 if facts else 5)
         _any_chart(slide, data, 44.8, cy, 410.4, end - 7.2 - cy)
@@ -268,10 +270,9 @@ def _causes_need(items, remains, w: float, *, stacked: bool) -> float | None:
     return 17.4 + 40.3 + (17.3 + desc if desc else 0) + (14 + 56 if any(remains) else 0) + 16
 
 
-def _cause_cards(slide, data, items, remains, y, h, *, name="원인", x=X0, w=None, first=0):
+def _cause_cards(slide, data, items, remains, y, h, *, name="원인", x=X0, w=None, first=0, stacked=False):
     n = len(items)
     w = (W0 - 14.4 * (n - 1)) / n if w is None else w
-    stacked = h < 180 and any(remains)
     for i, (label, desc) in enumerate(items):
         cx = x + i * (w + 14.4)
         _card(slide, cx, y, w, h, name=f"{name} 카드")
@@ -305,11 +306,12 @@ def _plan_causes(data: dict, room: float):
         room -= B_BAND_H + B_GAP
     if not sides and n == 4:
         need = _causes_need(items, remains, (W0 - 14.4) / 2, stacked=True)
-        return ("grid", (room - 14.4) / 2) if need is not None and need <= (room - 14.4) / 2 else None
+        limit = (room - 14.4) / 2
+        return ("grid", limit if any(remains) else min(limit, need * 1.1)) if need is not None and need <= limit else None
     need = _causes_need(items, remains, (W0 - 14.4 * (n - 1)) / n, stacked=False)
     if need is None or need > room + 0.5:
         return None
-    return "row", min(room, 212.0) if any(remains) else min(room, max(need * 1.1, 140.0))
+    return "row", min(room, 212.0) if any(remains) else min(room, need * 1.15)
 
 
 def _draw_causes(slide, data, top, bottom):
@@ -332,7 +334,7 @@ def _draw_causes(slide, data, top, bottom):
         y += B_BAND_H + B_GAP
     if mode == "grid":
         for r in range(2):
-            _cause_cards(slide, data, items[2 * r:2 * r + 2], remains[2 * r:2 * r + 2], y + r * (h + 14.4), h, w=(W0 - 14.4) / 2, first=2 * r)
+            _cause_cards(slide, data, items[2 * r:2 * r + 2], remains[2 * r:2 * r + 2], y + r * (h + 14.4), h, w=(W0 - 14.4) / 2, first=2 * r, stacked=True)
         return
     _cause_cards(slide, data, items, remains, y, h)
 
@@ -434,7 +436,7 @@ def _plan_steps(data: dict, room: float):
         rows = (len(items) + 1) // 2 if wide else len(items)
         head = 50.0 if D._clean(data.get("right_title")).strip() else 16.0
         pitch = (low - head - 8) / rows
-        if not _one(data.get("right_title") or "", D.T_H2, 366) or any(not _one(a, D.T_BODY, text_w) or 21.6 + _desc_h(b, text_w) > pitch - 2 for a, b in items):
+        if not _one(data.get("right_title") or "", D.T_H2, 366) or any(not _one(a, D.T_BODY, text_w) or 21.6 + _desc_h(b, text_w) > pitch - 0.5 for a, b in items):
             return None
     return "ok"
 

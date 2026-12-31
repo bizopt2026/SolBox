@@ -29,10 +29,10 @@ MAX_FINDINGS = 60        # 저장·표시하는 항목 수 한도
 HEADLINE_MAX_CHARS = 30  # 대제목은 30자 안쪽 (DESIGN-SYSTEM §3)
 
 # 승인 팔레트 (GATES §7, 제안서 스킬 2 개정 2026-12-02: 본문 P1 미스트 슬레이트 + 표지 남색 글자색)
-PALETTE_BRAND = {"5A7690", "52708A", "3B536C", "4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5"}
+PALETTE_BRAND = {"5A7690", "52708A", "3B536C", "4A6580", "2E4359", "6FA3B3", "7F98AD", "5E7B94", "9DB2C3", "AFC2D1", "D6E1EA", "EAF0F5", "9FCBD8", "5A7088"}
 PALETTE_NEUTRAL = {
     "FFFFFF", "000000", "1E2B38", "34404D", "66717D", "8A949E", "EEF3F6", "D6DDE3", "EBEFF2", "B9C3CC", "F6F8FA",
-    "0B1626", "B8C4D0", "9AA8B6", "3A4A5C",
+    "0B1626", "B8C4D0", "9AA8B6", "3A4A5C", "142438", "2A3E55", "EEF0F2",
 }
 PALETTE = PALETTE_BRAND | PALETTE_NEUTRAL
 ACCENT_HEX = "6FA3B3"
@@ -296,7 +296,7 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
         out.append(_finding("warn", "#15 세로 컬러바", slide_no, "카드 옆 세로 색 띠로 보이는 도형이 있습니다"))
     # 좌우 라인 정렬 (#21): 큰 카드의 좌우 끝은 공통 마진(0.422 / 12.912)에 맞춘다
     agenda = any(s.name == "목차" for s in shapes)  # 목차는 왼쪽 짙은 면 + 번호 타일로 그린 장 (시안 2번)
-    cards = [s for s in shapes if s.tag == "sp" and s.geom == "roundRect" and s.w >= 2.5]
+    cards = [s for s in shapes if s.tag == "sp" and s.geom == "roundRect" and s.w >= 2.5 and s.name != "할 일 상자"]  # 마무리의 할 일은 왼쪽 글 칸에만 놓는다
     short_rows = [s for s in shapes if s.name == "줄 설명 칸"]  # 글이 짧은 가로 줄은 칸 너비를 글에 맞춰 줄인다
     if cards and not agenda and not short_rows and (abs(min(s.x for s in cards) - deck.MARGIN) > 0.05 or abs(max(s.right for s in cards) - deck.RIGHT) > 0.05):
         out.append(_finding("warn", "#21 좌우 라인 정렬", slide_no, "카드의 좌우 끝이 공통 마진과 어긋납니다"))

@@ -256,7 +256,7 @@ def _variant_deck(tmp_path, *slides, name="v.pptx", facts=None):
 
 def _by_title(prs, title):
     """제목으로 장을 찾는다 (쓰인 섹션이 없으면 목차가 빠져 장 번호가 달라진다)."""
-    return next(s for s in prs.slides if title in _texts(s))
+    return next(s for s in prs.slides if title in _texts(s) and not _named(s, "목차"))  # 목차에도 섹션 첫 장의 제목이 결론 줄로 보인다
 
 
 def _inside(sh):
