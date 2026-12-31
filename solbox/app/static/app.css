@@ -114,6 +114,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
   background: linear-gradient(var(--surface) 30%, transparent) center top / 100% 28px no-repeat local, linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 28px no-repeat local,
     radial-gradient(farthest-side at 50% 0, var(--line-2), transparent) center top / 100% 8px no-repeat scroll, radial-gradient(farthest-side at 50% 100%, var(--line-2), transparent) center bottom / 100% 8px no-repeat scroll; }
 .navg-title { margin: 0; padding: 0 10px 2px; font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: 0; }
+.navg-title small { margin-left: 4px; font-size: inherit; font-weight: 400; white-space: nowrap; }  /* 묶음에서 하는 일 한마디 (2027-01-01) */
 .navg a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; line-height: 20px; border-radius: var(--r-sm); color: var(--ink-2); font-weight: 500; }
 .navg a:hover { background: var(--sunken); text-decoration: none; }
 .navg a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-display); }
@@ -244,6 +245,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .navg { flex: none; flex-direction: row; align-items: center; gap: 2px; padding-left: var(--s3); border-left: 1px solid var(--line); }
   .navg:first-child { padding-left: 0; border-left: 0; }
   .navg-title { padding: 0 6px 0 0; font-size: var(--fs-small); white-space: nowrap; }
+  .navg-title small { display: none; }
   .navg a { flex: none; white-space: nowrap; min-height: 40px; padding: 0 var(--s3); }
   .ni { display: none; }
   .top { position: static; padding: 8px var(--s4); flex-wrap: nowrap; height: auto; }
@@ -289,6 +291,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-menu[open]::before { content: ""; position: fixed; inset: 0; z-index: 44; background: rgb(15 23 42 / .28); }
   .m-menu[open] > summary { position: relative; z-index: 46; }
   .m-menu-groups .navg-title { padding: 0 10px 2px; }
+  .m-menu-groups .navg-title small { display: inline; }
   .m-menu-groups .navg a { min-height: 40px; padding: 0 10px; white-space: normal; }
   .m-menu-groups .ni { display: block; }
   .m-menu-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }

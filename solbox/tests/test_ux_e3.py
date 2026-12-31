@@ -146,6 +146,6 @@ def test_direction_summary_markup(user_client, db, settings):
 
 def test_nav_marks_active_and_css_gives_hint(user_client):
     page = user_client.get("/proposals").text
-    assert re.search(r'<a href="/proposals" aria-current="page">', page)
+    assert re.search(r'<a href="/proposals" aria-current="page" title="[^"]+">', page)
     css = user_client.get("/static/app.css").text
     assert ".navg a { flex: none; white-space: nowrap; min-height: 40px;" in css
