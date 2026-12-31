@@ -1288,12 +1288,14 @@
     var list = card.querySelector("[data-chat-list]"), form = card.querySelector("[data-chat-form]");
     var entry = document.querySelector("[data-chat-open]"), errorLine = card.querySelector("[data-chat-error]");
     var home = document.createComment("team-chat"), scrollY = 0, readTo = 0, sending = false, stopped = false;
+    var stuck = true; // 맨 아래를 보고 있나 (사람이 위로 올리면 자리를 지킨다)
     var EVERY = 15000, HEAD = { "X-Team-Chat": "1" };
 
     function isOpen() { return card.classList.contains("is-open"); }
     function isShown() { return !phone.matches || isOpen(); }
     function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
-    function toBottom() { if (list) list.scrollTop = list.scrollHeight; }
+    function toBottom() { if (list) { stuck = true; list.scrollTop = list.scrollHeight; } }
+    function keepBottom() { if (list && stuck && isShown()) toBottom(); } // 글꼴이 늦게 떠서 글이 길어졌거나 칸 높이가 바뀌었을 때: 마지막 줄이 잘리지 않게
     function say(text) { if (errorLine) { errorLine.textContent = text || ""; errorLine.hidden = !text; } }
     function get(more) { return fetch(url + "/list?chat_n=" + (more || list.dataset.n) + "&team=" + team + (more ? "" : "&v=" + list.dataset.v), { headers: HEAD, credentials: "same-origin", cache: "no-store" }); }
 
@@ -1304,9 +1306,11 @@
       var fresh = box.content.querySelector("[data-chat-list]");
       if (!fresh) return false;
       var stick = how === "bottom" || (how !== "older" && atBottom()), fromEnd = list.scrollHeight - list.scrollTop, top = list.scrollTop;
+      var writing = how !== "made" && list.querySelector(".t-task"), post = writing && writing.closest(".t-m").id; // 후속 조치 폼을 쓰는 중에 글을 보내거나 지웠다: 쓰던 폼을 그대로 둔다
       list.innerHTML = fresh.innerHTML;
+      if (writing && document.getElementById(post)) document.getElementById(post).querySelector(".t-b").appendChild(writing);
       Object.keys(fresh.dataset).forEach(function (k) { list.dataset[k] = fresh.dataset[k]; });
-      list.scrollTop = stick ? list.scrollHeight : how === "older" ? list.scrollHeight - fromEnd : top; // 위쪽을 읽는 중이면 자리를 지킨다
+      list.scrollTop = stick ? list.scrollHeight : how === "older" ? list.scrollHeight - fromEnd : top; stuck = atBottom(); // 위쪽을 읽는 중이면 자리를 지킨다
       var n = card.querySelector("[data-chat-count]");
       if (n) { n.textContent = list.dataset.count; n.hidden = list.dataset.count === "0"; }
       return true;
@@ -1336,13 +1340,18 @@
       }).catch(function () { /* 잠깐 끊긴 것: 다음 차례에 다시 받는다 */ });
     }
     function tick() { // 창이 가려졌거나, 글 메뉴·되묻기가 열려 있거나, 보내는 중이면 쉰다
-      if (document.hidden || !isShown() || sending || !list || list.querySelector("details[open], .confirm-inline")) return;
+      if (document.hidden || !isShown() || sending || !list || list.querySelector("details[open], .confirm-inline, .t-task")) return;
       refresh();
     }
 
     if (list) {
       toBottom();
+      if (list.querySelector(".t-task")) { stuck = false; list.querySelector(".t-task").scrollIntoView({ block: "nearest" }); } // 폼을 펼친 채 열린 화면
       read();
+      list.addEventListener("scroll", function () { stuck = atBottom(); }, { passive: true });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(keepBottom);
+      window.addEventListener("load", keepBottom);
+      window.addEventListener("resize", keepBottom);
       window.setInterval(tick, EVERY);
       document.addEventListener("visibilitychange", function () { if (!document.hidden) { read(); tick(); } });
       list.addEventListener("click", function (e) {
@@ -1350,6 +1359,47 @@
         if (!older || e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
         refresh(older.getAttribute("data-chat-older"), "older");
+      });
+      // 업무로 바꾸기: 글 아래에 폼을 펼친다. 쓰는 동안에는 새 글을 받지 않는다 (tick)
+      list.addEventListener("click", function (e) {
+        var ask = e.target.closest && e.target.closest("[data-chat-task]"), no = e.target.closest && e.target.closest("[data-chat-task-close]");
+        if (e.metaKey || e.ctrlKey || e.shiftKey || !(ask || no)) return;
+        e.preventDefault();
+        var old = list.querySelector(".t-task");
+        if (no) { var home2 = old && old.closest(".t-m").querySelector(".t-more > summary"); if (old) old.remove(); if (home2) home2.focus(); return; }
+        var post = ask.closest(".t-m"), menu = ask.closest("details");
+        fetch(ask.href, { headers: HEAD, credentials: "same-origin", cache: "no-store" }).then(function (r) {
+          if (r.status === 409 || r.status === 404) return refresh(list.dataset.n, "keep"); // 그 사이 다른 사람이 만들었거나 글이 지워졌다
+          if (!r.ok) throw new Error();
+          return r.text().then(function (html) {
+            var box = document.createElement("template");
+            box.innerHTML = html;
+            var made = box.content.querySelector(".t-task");
+            if (!made) throw new Error();
+            if (menu) menu.open = false;
+            if (list.querySelector(".t-task")) list.querySelector(".t-task").remove();
+            post.querySelector(".t-b").appendChild(made);
+            stuck = false;
+            made.scrollIntoView({ block: "nearest" });
+            made.querySelector("textarea").focus({ preventScroll: true });
+          });
+        }).catch(function () { say("폼을 열지 못했어요. 잠시 뒤 다시 해 주세요."); });
+      });
+      list.addEventListener("submit", function (e) {
+        var f = e.target.closest && e.target.closest("[data-chat-task-form]");
+        if (!f) return;
+        e.preventDefault();
+        var err = f.querySelector("[data-chat-task-error]"), go = f.querySelector('button[type="submit"]'), task = f.querySelector('[name="task"]');
+        function tell(text) { err.textContent = text; err.hidden = !text; task.toggleAttribute("aria-invalid", !!text); }
+        if (go.disabled) return;
+        if (!task.value.trim()) { tell("할 일을 적어 주세요."); task.focus(); return; }
+        go.disabled = true; tell("");
+        fetch(f.action + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: new URLSearchParams(new FormData(f)) }).then(function (r) {
+          return r.text().then(function (html) {
+            if (r.ok && put(html, "made")) { say(""); return; }
+            tell(/^text\/plain/.test(r.headers.get("Content-Type") || "") ? html : "만들지 못했어요. 잠시 뒤 다시 해 주세요.");
+          });
+        }).catch(function () { tell("만들지 못했어요. 연결을 확인하고 다시 해 주세요."); }).then(function () { go.disabled = false; });
       });
       list.addEventListener("confirm-post", function (e) { // 내 글 지우기: 화면을 옮기지 않고 그 자리에서
         e.preventDefault();
@@ -1362,8 +1412,62 @@
     }
     if (form) {
       var area = form.querySelector("textarea"), button = form.querySelector('button[type="submit"]');
+      // @부르기: 목록에서 고른 사람만 부른다 (이름이 아니라 번호를 보낸다). 고른 뒤 글에서 이름을 지우면 부르지 않는다
+      var atList = form.querySelector("[data-chat-at]"), atOpen = form.querySelector("[data-chat-at-open]"), picked = {}, at = -1;
+      var people = atList ? Array.prototype.slice.call(atList.children) : [];
+      function shownPeople() { return people.filter(function (p) { return !p.hidden; }); }
+      function mark(i) {
+        var s = shownPeople();
+        at = s.length ? (i + s.length) % s.length : -1;
+        people.forEach(function (p) { p.setAttribute("aria-selected", "false"); });
+        if (at >= 0) { s[at].setAttribute("aria-selected", "true"); s[at].scrollIntoView({ block: "nearest" }); area.setAttribute("aria-activedescendant", s[at].id); } else area.removeAttribute("aria-activedescendant");
+      }
+      function closeAt() { if (atList) { atList.hidden = true; area.setAttribute("aria-expanded", "false"); area.removeAttribute("aria-activedescendant"); } }
+      function word() { return /(^|\s)@([^\s@]*)$/.exec(area.value.slice(0, area.selectionStart)); } // 지금 치고 있는 "@이름"
+      function drawAt() {
+        var w = word();
+        if (!w) { closeAt(); return; }
+        var q = w[2].toLowerCase();
+        people.forEach(function (p) { p.hidden = p.textContent.toLowerCase().indexOf(q) < 0; });
+        if (!shownPeople().length) { closeAt(); return; }
+        atList.hidden = false;
+        area.setAttribute("aria-expanded", "true");
+        mark(0);
+      }
+      function pick(p) {
+        var w = word(), end = area.selectionStart, from = w ? end - w[2].length - 1 : end, name = "@" + p.dataset.name;
+        area.setRangeText(name + " ", from, end, "end");
+        picked[p.dataset.id] = name;
+        closeAt();
+        area.focus();
+        area.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (atList) {
+        area.setAttribute("aria-controls", atList.id); area.setAttribute("aria-expanded", "false"); area.setAttribute("aria-autocomplete", "list");
+        atOpen.hidden = false;
+        atOpen.addEventListener("click", function () {
+          area.focus();
+          if (!word()) {
+            var before = area.value.slice(0, area.selectionStart);
+            area.setRangeText((before && !/\s$/.test(before) ? " " : "") + "@", area.selectionStart, area.selectionEnd, "end");
+            area.dispatchEvent(new Event("input", { bubbles: true }));
+          } else drawAt();
+        });
+        area.addEventListener("input", drawAt);
+        area.addEventListener("blur", function () { window.setTimeout(function () { if (document.activeElement !== area) closeAt(); }, 150); });
+        atList.addEventListener("mousedown", function (e) { e.preventDefault(); }); // 누르는 동안 입력칸이 초점을 잃지 않게
+        atList.addEventListener("click", function (e) { var p = e.target.closest("[data-id]"); if (p) pick(p); });
+        area.addEventListener("keydown", function (e) {
+          if (atList.hidden || isComposing(e)) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") mark(at + (e.key === "ArrowDown" ? 1 : -1));
+          else if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && at >= 0) pick(shownPeople()[at]);
+          else if (e.key === "Escape") closeAt();
+          else return;
+          e.preventDefault();
+        });
+      }
       area.addEventListener("keydown", function (e) { // PC 는 Enter 로 보내고 Shift+Enter 로 줄을 바꾼다. 한글 조합 중 Enter 와 휴대폰은 그대로
-        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.repeat || phone.matches || isComposing(e)) return;
+        if (e.defaultPrevented || e.key !== "Enter" || e.shiftKey || e.altKey || e.repeat || phone.matches || isComposing(e)) return;
         e.preventDefault();
         form.requestSubmit();
       });
@@ -1372,13 +1476,16 @@
         var sent = area.value;
         if (sending) return;
         if (!sent.trim()) { area.focus(); return; }
-        sending = true; button.disabled = true; say("");
-        fetch(url + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: new URLSearchParams(new FormData(form)) }).then(function (r) {
+        sending = true; button.disabled = true; say(""); closeAt();
+        var body = new URLSearchParams(new FormData(form));
+        Object.keys(picked).forEach(function (id) { if (sent.indexOf(picked[id]) >= 0) body.append("to", id); });
+        fetch(url + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: body }).then(function (r) {
           return r.text().then(function (html) {
             if (!r.ok) { say(/^text\/plain/.test(r.headers.get("Content-Type") || "") ? html : "보내지 못했어요. 쓴 글은 그대로 있으니 잠시 뒤 다시 보내 주세요."); return; }
             if (!put(html, "bottom")) { say("로그인이 끝났어요. 쓴 글을 복사해 둔 뒤 화면을 새로 고쳐 주세요."); return; }
             form.querySelector('[name="_tok"]').value = list.dataset.tok; // 다음 글은 새 폼 표로 (같은 말을 또 보내도 새 글)
             area.value = area.value.indexOf(sent) === 0 ? area.value.slice(sent.length) : area.value; // 보내는 사이 더 쓴 글은 남긴다
+            Object.keys(picked).forEach(function (id) { if (area.value.indexOf(picked[id]) < 0) delete picked[id]; });
             area.dispatchEvent(new Event("input", { bubbles: true }));
             read();
           });
@@ -1392,7 +1499,7 @@
     function others(on) { document.querySelectorAll("body > .side, body > .main").forEach(function (el) { el.inert = on; }); }
     function size() { // 자판이 올라오면 보이는 높이에 맞춘다
       var v = window.visualViewport;
-      if (v) { card.style.top = isOpen() ? v.offsetTop + "px" : ""; card.style.height = isOpen() ? v.height + "px" : ""; }
+      if (v) { card.style.top = isOpen() ? v.offsetTop + "px" : ""; card.style.height = isOpen() ? v.height + "px" : ""; keepBottom(); }
     }
     function open(push) {
       if (isOpen()) return;

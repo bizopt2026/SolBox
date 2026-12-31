@@ -12,6 +12,7 @@
 {% set attach_to = attach_opportunities.get(open_need.customer_id) if open_need else none %}
 {% set next_step = ((ont.label("opportunity") ~ "에 붙이기", "/opportunities/" ~ attach_to.id ~ "/edit?need_id=" ~ open_need.id) if attach_to else (ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ open_need.customer_id ~ "&need_id=" ~ open_need.id)) if open_need else none %}
 {{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none, primary=next_step) }}
+{% if activity.from_team_chat %}<p class="notice">팀 대화에서 만든 후속 조치를 모은 기록이에요. 이 팀만 보고, AI와 업무 보고에는 들어가지 않아요.</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
     {# 일자·종류·고객은 제목 밑 한 줄에 있으므로 따로 "기본 정보" 카드를 두지 않는다. 참석 담당자가 있을 때만 그 카드 (UX 다듬기 2026-11-27) #}

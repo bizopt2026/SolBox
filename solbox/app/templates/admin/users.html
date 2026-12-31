@@ -4,6 +4,7 @@
 {% block content %}
 {{ page_header("사용자 관리", crumbs=[("관리", none), ("사용자", none)], sub=ont.TYPES["user"].description ~ "을 추가하고 권한과 사용 여부를 바꿔요", count=tabs[0].count ~ "명") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% for c in self_changes %}<p class="notice"><b>{{ c.user_name }}</b> 님이 {{ kdatetime(c.changed_at) }}에 자기 소속 팀을 {{ c.old_team or "팀 없음" }}에서 {{ josa(c.new_team, "으로/로") }} 바꿨어요. 팀을 바꾸면 그 팀의 지난 팀 대화를 볼 수 있어요.</p>{% endfor %}
 
 <section class="card stack">
   <h2>사용자 추가</h2>
@@ -78,5 +79,18 @@
     <label>새 팀 이름 <input name="name" maxlength="{{ team_name_max }}" required value="{{ typed if error and team_error_id is none and typed else '' }}"></label>
     <button type="submit">팀 추가</button>
   </form>
+</section>
+
+{% macro change_rows(rows) %}{% for c in rows %}<tr><td>{{ kdatetime(c.changed_at) }}</td><td>{{ c.user_name }}</td><td>{{ c.old_team or "팀 없음" }} → {{ c.new_team or "팀 없음" }}</td><td>{{ c.changed_by_name or "명령줄" }}{% if c.by_self %} <span class="badge tone-warn">본인이 바꿈</span>{% endif %}{% if c.source == "team_delete" %} <span class="badge">팀을 지움</span>{% endif %}</td></tr>{% endfor %}{% endmacro %}
+<section class="card stack" id="team-changes" aria-labelledby="h-team-changes">
+  <h2 id="h-team-changes">소속 팀을 바꾼 기록</h2>
+  <p class="help muted">팀을 바꾸면 그 팀의 지난 팀 대화를 볼 수 있어요. 그래서 누가 누구의 팀을 바꿨는지 남겨요. 지울 수 없어요.</p>
+  {% if team_changes %}
+  <div class="tablewrap"><table class="inline-table">
+    <thead><tr><th>때</th><th>사람</th><th>바뀐 팀</th><th>바꾼 사람</th></tr></thead>
+    <tbody>{{ change_rows(team_changes[:team_changes_shown]) }}</tbody>
+  </table></div>
+  {% if team_changes | length > team_changes_shown %}<details><summary>이전 기록 {{ team_changes | length - team_changes_shown }}개</summary><div class="tablewrap"><table class="inline-table"><tbody>{{ change_rows(team_changes[team_changes_shown:]) }}</tbody></table></div></details>{% endif %}
+  {% else %}<p class="muted">아직 없어요.</p>{% endif %}
 </section>
 {% endblock %}

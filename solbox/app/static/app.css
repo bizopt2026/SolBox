@@ -2681,8 +2681,9 @@ button.star.on { color: var(--warn); }
 }
 
 /* ---- 팀 대화 (기록 옆 대화, 2026-12-31): 옆 칸 맨 위 카드. 휴대폰은 제목 줄 아래 입구 한 줄을 누르면 화면 전체로 ---- */
-.t-card .t-note { margin: 4px 0 0; font-size: var(--fs-small); color: var(--ink-3); }
-.t-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.t-card .t-note { margin: 4px 0 0; font-size: var(--fs-small); color: var(--ink-3); word-break: keep-all; }
+.t-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 8px; }  /* 아래 여백: 마지막 줄이 칸 끝에 붙어 잘려 보이지 않게 */
+.t-list:has(.t-task) { max-height: 460px; }
 .card.t-card > .t-list { margin: 10px -8px 0; }
 .t-list:focus-visible { outline-offset: -2px; }
 .t-older { margin: 4px 0; text-align: center; }
@@ -2694,11 +2695,25 @@ button.star.on { color: var(--warn); }
 .t-h b { font-weight: var(--fw-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-h time { flex: none; font-size: var(--fs-small); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .t-x { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.t-at, .t-me { color: var(--brand-deep); font-weight: var(--fw-strong); }
+.t-me { padding: 0 3px; border-radius: 4px; background: var(--brand-soft); }
+.t-made { margin: 6px 0 0; font-size: var(--fs-note); overflow-wrap: anywhere; }
+.t-task { display: grid; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--brand-line); border-radius: var(--r-sm); background: var(--brand-wash); }
+.t-task label { font-size: var(--fs-small); color: var(--ink-2); }
+.t-task textarea, .t-task select, .t-task input { width: 100%; min-width: 0; }
+.t-task textarea { min-height: 46px; resize: none; }
+.t-task .error, .t-task .help { margin: 0; }
+.t-task .row { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.t-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.t-comp { position: relative; }
+.t-who { position: absolute; z-index: 5; left: 0; right: 0; bottom: 100%; max-height: 190px; overflow-y: auto; padding: 4px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); }
+.t-who [role="option"] { padding: 7px 10px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-who [role="option"][aria-selected="true"], .t-who [role="option"]:hover { background: var(--brand-soft); color: var(--brand-deep); }
 .t-more > summary { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; list-style: none; border-radius: var(--r-sm); color: var(--ink-3); font-size: 17px; line-height: 1; cursor: pointer; }
 .t-more > summary::-webkit-details-marker { display: none; }
 .t-more > summary:hover, .t-more[open] > summary { background: var(--sunken); color: var(--ink); }
 .t-menu { display: grid; justify-items: start; margin-top: 6px; padding: 4px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
-.t-no { margin: 0; padding: 20px 8px; text-align: center; color: var(--ink-3); }
+.t-no { margin: 0; padding: 20px 8px; text-align: center; color: var(--ink-3); word-break: keep-all; }
 .t-comp { display: grid; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .card.t-card > .t-comp { margin-top: 8px; }
 .t-comp textarea { width: 100%; min-height: 46px; max-height: 140px; resize: none; }
@@ -2713,7 +2728,9 @@ button.star.on { color: var(--warn); }
   .t-in .nav-badge { margin-left: 4px; vertical-align: 1px; }
   .t-in > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--ink-2); }
   .t-in > i { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; color: var(--ink-3); }
-  .t-comp textarea { font-size: 16px; }
+  .t-comp textarea, .t-task textarea, .t-task select, .t-task input { font-size: 16px; }
+  .t-task .button, .t-task button, .t-task select, .t-task input, .t-made .button, .t-who [role="option"] { min-height: 44px; }
+  .t-who [role="option"] { padding: 11px 10px; }
   .t-comp button, .t-menu .button, .t-menu button { min-height: 44px; }
   .t-comp [data-chat-hint] { visibility: hidden; }  /* 휴대폰의 Enter 는 줄바꿈 */
   .t-more > summary { top: -3px; right: -2px; width: 44px; height: 44px; }
@@ -2727,7 +2744,7 @@ button.star.on { color: var(--warn); }
   .t-top small { font-size: var(--fs-small); color: var(--ink-3); }
   .t-back { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; line-height: 1; }
   .is-open > .card-head, .is-open > .t-note { display: none; }
-  .card.t-card.is-open > .t-list { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 4px 6px; }
+  .card.t-card.is-open > .t-list { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 4px 6px 8px; }
   .card.t-card.is-open > .t-comp { flex: none; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
   .is-open .t-comp button[type="submit"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: var(--fw-strong); }
   .is-open .t-comp button[type="submit"]:hover { background: var(--brand-deep); border-color: var(--brand-deep); }

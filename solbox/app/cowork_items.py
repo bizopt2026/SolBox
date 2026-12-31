@@ -220,7 +220,7 @@ def need_text(db: Session, need: CustomerNeed) -> str:
              f"- {_np('opportunity')}: {opp.name + team(opp) if opp is not None else '(묶이지 않음)'}",
              f"- {_np('activity')}: {needs.source_label(need)}{team(need.activity)}"]
     a = need.activity
-    if a is not None:
+    if a is not None and not visibility.is_chat_work(a):  # 팀 대화에서 나온 일의 글은 AI 에게 보이지 않는다
         gist = " ".join((a.summary_md or a.raw_text or "").split())
         if gist:
             cut = gist[:NEED_SOURCE_CAP] + ("…" if len(gist) > NEED_SOURCE_CAP else "")

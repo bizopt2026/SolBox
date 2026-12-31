@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from app import ontology
@@ -108,10 +108,28 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
     contact: Mapped[str | None] = mapped_column(String, nullable=True)  # 제안서 마무리 장에 쓰는 연락처 (본인이 계정 화면에서 적는다)
     must_change_password: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 관리자가 정해 준 비밀번호: 다음 로그인 뒤 바꿔야 쓸 수 있다
-    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)  # 소속 팀 (하나 또는 없음, 관리자가 정한다). 옛 DB 는 migrate 가 칸을 더한다
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, active_history=True)  # 소속 팀 (바뀌면 `user_team_changes` 에 남는다. 하나 또는 없음, 관리자가 정한다). 옛 DB 는 migrate 가 칸을 더한다
     view_all_teams: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # 다른 팀 기록 보기 (관리자가 켠다, 팀 보기 범위: app/visibility.py). 관리자는 늘 전부 본다
 
     team: Mapped[Team | None] = relationship(back_populates="members", foreign_keys=[team_id])
+
+
+class UserTeamChange(Base):
+    """소속 팀을 바꾼 기록 한 줄 (보안팀 권고 2026-12-31): 팀이 바뀌면 새 팀의 팀 대화를 볼 수 있으므로 누가 누구의 팀을 언제 어디서 어디로 바꿨는지 남긴다.
+    `teams.record_changes` 가 flush 때 남긴다 (관리 화면·팀 지우기·명령줄 모두). 사람이나 팀을 지워도 읽을 수 있게 이름을 글로 적는다."""
+
+    __tablename__ = "user_team_changes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    user_name: Mapped[str] = mapped_column(String, default="")
+    old_team: Mapped[str] = mapped_column(String, default="")  # 팀 이름, 빈 글 = 팀 없음
+    new_team: Mapped[str] = mapped_column(String, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    changed_by_name: Mapped[str] = mapped_column(String, default="")  # 빈 글 = 로그인하지 않은 길 (명령줄)
+    by_self: Mapped[bool] = mapped_column(Boolean, default=False)  # 본인이 자기 팀을 바꿨다
+    source: Mapped[str] = mapped_column(String, default="")  # 빈 글 = 사용자 관리, "team_delete" = 팀을 지워서
 
 
 class Team(Base):
@@ -660,6 +678,7 @@ class SolutionFile(Stamped, Base):
 
 class Activity(Stamped, Origin, Base):
     __tablename__ = "activities"
+    __table_args__ = (Index("ix_activities_team_chat", "id", sqlite_where=text("from_team_chat IS 1")),)  # 팀 대화에서 나온 일만 (읽을 때마다 빼는 번호, app/visibility.py)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String, default=ontology.ACTIVITY_KIND_DEFAULT)
@@ -668,7 +687,7 @@ class Activity(Stamped, Origin, Base):
     raw_text: Mapped[str] = mapped_column(Text)
     summary_md: Mapped[str] = mapped_column(Text, default="")
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
-    from_team_chat: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # 팀 대화의 후속 조치를 모아 두는 기록 (표시만 먼저 만든다: 대화가 지워져도 남아야 해서 활동 기록 쪽에 둔다)
+    from_team_chat: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # 팀 대화의 후속 조치를 모아 두는 기록 (그 팀 사람만 보고 AI 는 읽지 않는다: app/visibility.py. 대화가 지워져도 남아야 해서 활동 기록 쪽에 둔다)
     # 옛 JSON 열 (물리 열 이름 follow_ups / demand_signals 그대로). 단위 2 이후 읽지도 쓰지도 않는다: 복사 이관(migrate.copy_activity_json)만 읽는다.
     # 후속 조치·고객 니즈는 follow_ups / customer_needs 표(아래 `follow_ups`·`needs` 관계)에 있다.
     # 읽지 않는 열이라 ORM 은 처음부터 불러오지 않는다 (deferred): 목록·홈이 활동 기록을 읽을 때마다 JSON 을 풀던 시간을 던다 (속도 개선 2026-12-10)
@@ -1292,7 +1311,7 @@ class TeamChat(Base):
     target_type: Mapped[str] = mapped_column(String)  # ontology.TEAM_CHAT_TARGETS
     target_id: Mapped[int] = mapped_column(Integer)  # 응용 수준 키: 기록을 지우면 app/team_chat.py 가 대화도 지운다
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)
-    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)  # 후속 조치를 모아 둘 활동 기록 (다음 PR 에서 쓴다)
+    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)  # 후속 조치를 모아 둔 활동 기록 (`team_chat.make_task` 가 처음 만들 때 채운다)
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 
@@ -1306,14 +1325,14 @@ class TeamChatMessage(Base):
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     body: Mapped[str] = mapped_column(Text)  # 글자 그대로. 화면도 글자 그대로 그린다
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
-    follow_up_id: Mapped[int | None] = mapped_column(ForeignKey("follow_ups.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 만든 후속 조치 (다음 PR)
-    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 남긴 활동 기록 (다음 PR)
+    follow_up_id: Mapped[int | None] = mapped_column(ForeignKey("follow_ups.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 만든 후속 조치
+    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 남긴 활동 기록
 
     author: Mapped[User | None] = relationship(foreign_keys=[author_id])
 
 
 class TeamChatMention(Base):
-    """글에서 부른 사람 (다음 PR 에서 쓴다). 이름이 아니라 사용자 번호로 남긴다."""
+    """글에서 부른 사람. 이름이 아니라 사용자 번호로 남긴다 (이름이 같거나 바뀌어도 맞게)."""
 
     __tablename__ = "team_chat_mentions"
     __table_args__ = (Index("ix_team_chat_mentions_unread", "user_id", "read_at"),)

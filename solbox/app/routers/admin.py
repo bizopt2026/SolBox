@@ -45,7 +45,8 @@ def _page(request: Request, db: Session, error: str | None = None, status_code: 
     else:
         role = ""
     tabs = ui.seg_tabs(request, "role", list(ROLES.items()), counts, role, total=sum(counts.values()))
-    return render(request, "admin/users.html", status_code=status_code, users=stmt.all(), roles=ROLES, error=error, tabs=tabs, role=role,
+    moved = teams.changes(db)
+    return render(request, "admin/users.html", team_changes=moved, team_changes_shown=teams.CHANGES_SHOWN, self_changes=teams.recent_self_changes(moved, datetime.now()), status_code=status_code, users=stmt.all(), roles=ROLES, error=error, tabs=tabs, role=role,
                   password_rule=PASSWORD_RULE, teams=teams.ordered(db), team_counts=teams.member_counts(db), team_error_id=team_error_id, typed=typed,
                   team_name_max=teams.NAME_MAX)
 

@@ -59,6 +59,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "deleted_files_left": ("warn", "삭제했지만 올린 원본 파일 일부가 솔박스 PC에 아직 남아 있어요. 열려 있는 파일을 닫고 솔박스를 다시 시작하면 지워요."),
     "chat_sent": ("ok", "팀 대화에 글을 남겼어요."),
     "chat_deleted": ("ok", "내 글을 지웠어요."),
+    "chat_task": ("ok", "후속 조치로 만들었어요. 우리 팀만 봐요."),
     "deleted": ("ok", "삭제했어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
     # SAP 계정 (2026-12-23, app/sap_account.py)
     "sap_saved": ("ok", "SAP 계정을 저장했어요. 다음 SAP 받기부터 써요."),

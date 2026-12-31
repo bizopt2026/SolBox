@@ -406,6 +406,9 @@ def _stamp_changes(session: Session, flush_context, instances) -> None:
     from app import deletions  # 삭제 기록 (2026-12-02): 지우는 기록의 이름·칸 값을 남긴다 (새 줄이라 번호 처리기보다 먼저)
 
     deletions.record(session, uid, now)
+    from app import teams  # 소속 팀을 바꾼 기록 (보안팀 권고 2026-12-31)
+
+    teams.record_changes(session, uid, now)
     from app import history  # 글 이력 (2026-12-02): 자유 글 칸의 옛 글·새 글
 
     history.stamp_text(session, uid, now)

@@ -90,5 +90,6 @@ def record(session: Session, uid, now) -> None:
                 break
         if merged and merged.split(":")[0] == code and not parent:
             parent = f"merged:{merged}"
-        session.add(DeletionLog(target_type=code, target_id=obj.id, name=record_name(code, obj)[:300], snapshot=snapshot(obj),
+        session.add(DeletionLog(target_type=code, target_id=obj.id, name=record_name(code, obj)[:300], snapshot={} if getattr(obj, "from_team_chat", False) else snapshot(obj),  # 팀 대화에서 나온 일의 글은 관리자가 보는 삭제 기록에 남기지 않는다
+                               
                                 deleted_at=now, deleted_by_id=uid, with_parent=parent))

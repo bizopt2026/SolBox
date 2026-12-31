@@ -59,13 +59,19 @@ def model_of(kind: str):
     return KINDS[kind]
 
 
+def _no_chat_work(table):
+    """팀 대화에서 나온 활동 기록은 건수에서 뺀다: 합치는 관리자에게 다른 팀 대화가 있다는 것이 드러나지 않게 (옮기기는 모두 옮긴다)."""
+    t = Activity.__table__  # 모델로 쓰면 읽기 거르기가 안쪽에도 걸려 뺄 것을 찾지 못한다
+    return table.c.activity_id.not_in(select(t.c.id).where(t.c.from_team_chat.is_(True)))
+
+
 def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
     """옮겨지는 연결 전부: (보이는 이름, 관계 번호, 기록 번호가 든 열, 더 거를 조건). 건수는 이 열을 기록 번호로 묶어 센다."""
     files = ("올린 파일의 대상 표시", "R21", IntakeFile.target_id, (IntakeFile.target_type == kind,))
     if kind == "partner":
         return [
             ("솔루션 (파트너 칸)", "R1", Solution.partner_id, ()),
-            ("활동 기록", "R7", activity_partners.c.partner_id, ()),
+            ("활동 기록", "R7", activity_partners.c.partner_id, (_no_chat_work(activity_partners),)),
             ("같은 회사 고객", "R25", Partner.id, (Partner.customer_id.is_not(None),)),
             ("과제", "R43", initiative_partners.c.partner_id, ()),
             ("담당자", "R51", Contact.partner_id, ()),
@@ -78,7 +84,7 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
         ("본부 영업기회", "R58", DeptOpportunity.customer_id, ()),
         ("제안 건", "R12", Proposal.customer_id, ()),
         ("다수 고객 제안에 붙인 고객", "R34", proposal_customers.c.customer_id, ()),
-        ("활동 기록", "R5", activity_customers.c.customer_id, ()),
+        ("활동 기록", "R5", activity_customers.c.customer_id, (_no_chat_work(activity_customers),)),
         ("고객 니즈", "R10", CustomerNeed.customer_id, ()),
         ("같은 회사 파트너", "R25", Partner.customer_id, ()),
         ("업무 보고 계획 항목", "R38", ReportPlanItem.customer_id, ()),
@@ -87,6 +93,14 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
         ("계약 기록", "R59", Contract.customer_id, ()),
         files,
     ]
+
+
+def _activities_of(db: Session, cond) -> list[Activity]:
+    """옮길 활동 기록 모두: 다른 팀의 팀 대화에서 나온 일도 연결을 잃지 않게 함께 옮긴다 (화면에는 보이지 않는다)."""
+    from app import visibility
+
+    with visibility.all_chat_work(db):
+        return list(db.scalars(select(Activity).where(cond)))
 
 
 ID_CHUNK = 500  # SQLite 한 질의의 자리 표시 수 한도(옛 판 999) 안에서 번호를 나눠 묻는다
@@ -135,13 +149,13 @@ def _overlap(db: Session, kind: str, keep, absorb) -> dict[str, int]:
         for rel, t, col, key in (("R7", activity_partners, activity_partners.c.partner_id, "activity_id"),
                                  ("R43", initiative_partners, initiative_partners.c.partner_id, "initiative_id")):
             out[rel] = db.scalar(select(func.count()).select_from(t).where(
-                col == absorb.id, t.c[key].in_(select(t.c[key]).where(col == keep.id)))) or 0
+                col == absorb.id, t.c[key].in_(select(t.c[key]).where(col == keep.id)), *((_no_chat_work(t),) if key == "activity_id" else ()))) or 0
     else:
         for rel, t, col, key in (("R5", activity_customers, activity_customers.c.customer_id, "activity_id"),
                                  ("R34", proposal_customers, proposal_customers.c.customer_id, "proposal_id"),
                                  ("R44", initiative_customers, initiative_customers.c.customer_id, "initiative_id")):
             out[rel] = db.scalar(select(func.count()).select_from(t).where(
-                col == absorb.id, t.c[key].in_(select(t.c[key]).where(col == keep.id)))) or 0
+                col == absorb.id, t.c[key].in_(select(t.c[key]).where(col == keep.id)), *((_no_chat_work(t),) if key == "activity_id" else ()))) or 0
     return out
 
 
@@ -330,7 +344,7 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
     if kind == "partner":
         for s in list(absorb.solutions):
             s.partner = keep
-        for a in list(db.scalars(select(Activity).where(Activity.partners.any(id=absorb.id)))):
+        for a in _activities_of(db, Activity.partners.any(id=absorb.id)):
             rest = [p for p in a.partners if p.id != absorb.id]
             a.partners = rest if keep in rest else [*rest, keep]
         for it in list(db.scalars(select(Initiative).where(Initiative.partners.any(id=absorb.id)))):
@@ -355,7 +369,7 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
         for p in list(absorb.group_proposals):
             rest = [c for c in p.group_customers if c.id != absorb.id]
             p.group_customers = rest if keep in rest else [*rest, keep]
-        for a in list(db.scalars(select(Activity).where(Activity.customers.any(id=absorb.id)))):
+        for a in _activities_of(db, Activity.customers.any(id=absorb.id)):
             rest = [c for c in a.customers if c.id != absorb.id]
             a.customers = rest if keep in rest else [*rest, keep]
         for need in list(db.scalars(select(CustomerNeed).where(CustomerNeed.customer_id == absorb.id))):
