@@ -2440,15 +2440,16 @@ button.star.on { color: var(--warn); }
   .ov-card.is-miss, .ov-item.dim { display: none; }
   .ov-card > summary { min-height: 40px; padding-bottom: 0; }
   .ov-item { height: 40px; }
-  .tools > .board-pick { order: -1; flex: 0 0 auto; margin: 0; }  /* 첫 줄: 찾기 + 묶는 기준, 둘째 줄: 단계 탭(옆으로 밀기) + 걸러 보기 */
-  .tools:has(> .board-pick) > .tool-search { order: -2; flex: 1 1 55%; min-width: 0; }
-  .tools:has(> .board-pick) > .seg { flex: 1 1 55%; min-width: 0; }
-  .tools:has(> .board-pick) > .tool-more:not([open]) { flex: 0 0 auto; }
-  .board-pick select { min-height: 42px; }
+  .tools > .board-pick { order: -2; flex: 0 0 auto; margin: 0; }  /* 첫 줄: 찾기 + 묶는 기준 + 걸러 보기, 둘째 줄: 단계 탭이 한 줄을 다 쓴다 (디자인팀 의견 2026-12-31) */
+  .tools:has(> .board-pick) > .tool-search { order: -3; flex: 1 1 110px; min-width: 0; }
+  .tools:has(> .board-pick) > .seg { flex: 1 1 100%; min-width: 0; }
+  .tools:has(> .board-pick) > .tool-more:not([open]) { order: -1; flex: 0 0 auto; }
+  .tools:has(> .board-pick) > .tool-more > summary { gap: 6px; white-space: nowrap; }
+  .board-pick select { min-height: 42px; field-sizing: content; }  /* 고른 글만큼만 넓게: 찾기 칸 자리를 남긴다 (모르는 브라우저는 가장 긴 글만큼) */
   /* 솔루션 제목 줄: 제목 + 만들기, 그 밑에 보기 전환. "+ 파일 올리기"·도움말은 메뉴 펼침에 있어 뺀다. 버튼이 셋 이상이면 한 칸에 겹쳐 놓이던 틀이라 자리를 따로 정한다 */
   .page-header:not(.detail):has(> .actions > .view-solution) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "crumb crumb" "title actions" "view view" "sub sub"; }
   .page-header:not(.detail):has(> .actions > .view-solution):has(> .actions > .setting-link) { grid-template-areas: "crumb crumb" "title actions" "view setting" "sub sub"; }
-  .page-header .actions:has(> .view-solution) > .button:not(.primary, .setting-link) { display: none; }
+  .page-header .actions:has(> .view-solution) > .button:not(.primary):not(.setting-link) { display: none; }
   .page-header:not(.detail) .actions:has(> .view-solution) > .setting-link { grid-area: setting; margin-top: var(--s2); }
 }
 /* 미리보기: 넓은 화면은 오른쪽 칸(누른 줄을 가리면 왼쪽), 휴대폰은 아래에서 올라온 판. app.js 가 body 끝으로 옮긴다 (.page 는 컨테이너라 fixed 의 기준이 달라질 수 있다) */
