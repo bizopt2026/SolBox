@@ -93,6 +93,7 @@ flowchart LR
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
+| `app/today_work.py`, `routers/home.py` | 홈: 오늘 할 일(후속 조치·영업기회를 한 목록으로)과 이어서 하기는 `today_work`, 성과 한 줄은 `goals.progress` 그대로, 다음 할 일은 `next_step`. 질의 수는 기록 수와 무관 |
 | `app/proposals.py` | 제안 건 |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(지금은 제안)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
@@ -189,6 +190,7 @@ flowchart LR
 | --- | --- | --- |
 | 2027-01-01 | 솔루션·제안·영업기회 상세가 `next_step.py` 를 씀. 3번 `opportunity_sources.py`, 주소 `/opportunities/new?proposal_id=`, `POST /opportunities/{번호}/next-step`·`/win-date`. `proposals/_primary.html` 없앰(띠가 대신함). DB 변경 없음 | 상세 화면 띠 PR |
 | 2027-01-01 | 3번 `next_step.py`(다음 할 일·사업 흐름 규칙), 틀 `_next_step.html`·`_flow.html`. 아직 부르는 화면 없음. DB 변경 없음 | 다음 할 일 공통 부품 PR |
+| 2027-01-01 | `app/today_work.py`(홈의 오늘 할 일·이어서 하기), `POST /home/guide/close`, 새 칸 `users.guide_closed_at`(비어도 되는 칸, 시작 때 `migrate` 가 옛 DB 에 더함) | 홈·목록 직관성 PR |
 | 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`·`returned_at`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
 | 2027-01-01 | 3번 `customer_links.py`. DB 변경 없음 | 새 고객 잇기 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |

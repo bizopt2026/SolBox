@@ -1,0 +1,25 @@
+{# 홈 "오늘 할 일" 한 줄 (today_work.build 의 줄): 날짜 배지 · 할 일(누르면 그 기록) · 종류와 이름 · 할 동작 하나.
+   후속 조치의 "완료"는 후속 조치 목록과 같은 토글 경로(POST)라 되돌리기가 같이 붙는다. 영업기회의 동작은 고칠 칸으로 가는 링크다.
+   take: 위 띠가 한 번에 받는 후속 조치 번호 — 그 줄에는 "내 담당으로" 버튼을 다시 두지 않는다 #}
+{% macro todo_row(r, me, take=()) %}
+{% if r.type == "follow_up" %}{% set f = r.fu %}
+<li class="fu todo" id="fu-{{ f.id }}">
+  <span class="todo-due{{ ' late' if r.due.tone == 'bad' }}{{ ' today' if r.due.tone == 'today' }}" title="{{ f.due.isoformat() }}">{{ r.due.text }}</span>
+  <div class="fu-body">
+    <a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>
+    <small class="fu-src"><b class="todo-kind">후속 조치</b> · {{ f.activity.title or "(제목 없음)" }}{% if f.owner %} · 담당 {{ "나" if r.mine else f.owner }}{% if f.owner_user_id is none %} <span class="fu-unlinked" title="담당 글이 사용자 계정과 이어지지 않아 '내 할 일'에 모이지 않아요">{{ "계정 연결 전" if f.id in take else "담당 계정 없음" }}</span>{% endif %}{% elif f.id in take %} · <span class="fu-unlinked">담당 없음</span>{% endif %}</small>
+    {% if f.owner_user_id is none and f.id not in take %}<form method="post" action="/follow-ups/{{ f.id }}/mine" class="todo-mine"><button type="submit" class="linklike" title="담당을 내 이름으로 바꿔 '내 할 일'에 넣어요">내 담당으로</button></form>{% endif %}
+  </div>
+  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="small" aria-label="완료로 표시: {{ f.task | truncate(60) }}" data-fu-toggle>완료</button></form>
+</li>
+{% else %}{% set o = r.opp %}
+<li class="fu todo" data-opp="{{ o.id }}">
+  <span class="todo-due{{ ' late' if r.due.tone == 'bad' }}{{ ' today' if r.due.tone == 'today' }}"{% if r.day %} title="{{ r.day.isoformat() }}"{% endif %}>{{ r.due.text }}</span>
+  <div class="fu-body">
+    <a class="fu-task" href="/opportunities/{{ o.id }}">{{ r.title }}</a>
+    <small class="fu-src"><b class="todo-kind">{{ ont.label("opportunity") }}</b> · {{ o.name }}{% if o.customer %} · {{ o.customer.name }}{% endif %}{% if r.amount %} · <span class="num">{{ r.amount }}</span>{% endif %}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}{% for t in r.why %} · {{ t }}{% endfor %}{% if r.ai %} <span class="badge tone-brand">AI 제안 {{ r.ai }}</span>{% endif %}</small>
+  </div>
+  <span class="todo-act"><a class="button small" href="{{ r.fix.href }}" aria-label="{{ r.fix.label }}: {{ o.name | truncate(60) }}">{{ r.fix.short }}</a></span>
+</li>
+{% endif %}
+{% endmacro %}

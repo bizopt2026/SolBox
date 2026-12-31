@@ -45,7 +45,7 @@ def test_home_follow_up_has_toggle_and_overdue_mark(user_client, db):
         ("견적 보내기", "", (date.today() - timedelta(days=2)).isoformat(), False)))
     db.add(a); db.commit()
     page = user_client.get("/").text
-    assert "견적 보내기" in page and "2일 지남" in page and 'class="due late"' in page  # 상대 기한(나쁜 색)
+    assert "견적 보내기" in page and "2일 지남" in page and 'class="todo-due late"' in page  # 상대 기한(나쁜 색)
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in page
 
 
@@ -124,9 +124,9 @@ def test_home_section_order_and_trimmed_research(user_client, db):
     # 올리기 카드(h-up)는 확인 대기·정리 중 묶음이 있을 때만 (UX 2순위 2026-11-27): test_home_upload_card_only_when_bundles_wait
     # UX 2026-12-02 (오늘 할 일 중심): 후속 조치·챙길 영업기회가 위, 나머지(최근 활동·영업기회 단계·제안 건·리서치·발굴 흐름)는 "그 밖의 현황" 접힘 안
     # 재비평 F2: 영업기회 단계(파이프라인)는 접지 않고 위쪽 옆 칸
-    # 6차 F22: 멈춘 영업기회가 없고 진행 중도 없으면 그 카드(h-stale)는 그리지 않는다
-    assert 'id="h-stale"' not in page
-    heads = [page.index(h) for h in ('id="h-fu"', 'id="h-opp"', 'class="home-more"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
+    # 직관성 개선 2027-01-01: 성과 한 줄 → 오늘 할 일(챙길 영업기회 카드 h-stale 을 합침) → 이어서 하기(있을 때만) → 접힌 그 밖의 현황(영업기회 단계가 맨 위)
+    assert 'id="h-stale"' not in page and 'id="h-cont"' not in page
+    heads = [page.index(h) for h in ('id="h-results"', 'id="h-fu"', 'class="home-more"', 'id="h-opp"', 'id="h-act"', 'id="h-prop"', 'id="h-res"', 'id="h-flow"')]
     assert heads == sorted(heads)
     assert "시사점1" in page and "시사점2" not in page
     assert "제안1" in page and "제안2" not in page
@@ -139,7 +139,7 @@ def test_home_follow_up_row_has_check_button_and_no_bullets(user_client, db):
     page = user_client.get("/").text
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in page
     assert 'aria-label="완료로 표시: ' in page
-    assert 'class="fu-list"' in page and 'class="followups"' not in page
+    assert 'class="fu-list todo-list"' in page and 'class="followups"' not in page
 
 
 def _bundle(db, user, status, note=""):
@@ -151,19 +151,19 @@ def _bundle(db, user, status, note=""):
 
 def test_home_upload_card_only_when_bundles_wait(user_client, db):
     """UX 2순위(2026-11-27): 홈 제목 줄의 주 버튼은 "활동 기록 쓰기", 올리기는 보조 버튼 하나.
-    올리기 카드는 확인 대기·정리 중 묶음이 있을 때만 그 목록을 보인다 (비어 있을 때 안내 글만 있던 카드는 없앴다)."""
+    올린 파일은 확인 대기·정리 중 묶음이 있을 때만 "이어서 하기"에 보인다 (예전 올리기 카드 h-up 을 합침, 2027-01-01)."""
     from sqlalchemy import select
 
     from app.models import User
 
     page = user_client.get("/").text
-    assert 'action="/intake"' not in page and 'id="h-up"' not in page
+    assert 'action="/intake"' not in page and 'id="h-cont"' not in page
     head = page.split('<header class="page-header">')[1].split("</header>")[0]
     assert "/intake/new" not in head, "올리기는 위쪽 줄·사이드 줄·메뉴 펼침에 있다 (2026-11-27 메뉴 개편)"
     assert 'class="button primary" href="/activities/new" aria-keyshortcuts="w" title="단축키 w">활동 기록 쓰기</a>' in head and head.count("primary") == 1
     kim = db.scalars(select(User).where(User.username == "kim")).one()
     _bundle(db, kim, "ready", note="한빛 자료")
-    card = user_client.get("/").text.split('id="h-up"')[1].split("</section>")[0]
+    card = user_client.get("/").text.split('id="h-cont"')[1].split("</section>")[0]
     assert "확인 대기 1건" in card and "한빛 자료" in card and 'href="/intake"' in card
 
 

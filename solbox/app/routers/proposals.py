@@ -31,7 +31,7 @@ from app.proposals import (
     candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
-from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, resync_objects, search_by_name, submitted_fields, sort_rows
+from app.routers._common import get_deletable_or_404, get_or_404, list_filter, next_href, paginate, proposal_title_of, resync_objects, search_by_name, submitted_fields, sort_rows
 from app.security import can_delete, require_user
 
 log = logging.getLogger(__name__)
@@ -160,17 +160,20 @@ def list_proposals(
 ):
     stmt = select(Proposal).options(selectinload(Proposal.customer), selectinload(Proposal.group_customers), selectinload(Proposal.bm))  # 다수 고객 제안은 고객이 없다 (join 하지 않는다)
     proposals = list(db.scalars(stmt.order_by(Proposal.updated_at.desc(), Proposal.id.desc())))
-    q = q.strip()
+    q, title_of = q.strip(), proposal_title_of(db, user, proposals)
     if q:
-        proposals = [p for p in proposals if q in display_title(p) or any(q in n for n in target_search_names(p))]
-    proposals, flt = list_filter(db, request, "proposal", sort_rows(request, "proposal", proposals, display_title))
+        proposals = [p for p in proposals if q in title_of(p) or any(q in n for n in target_search_names(p))]
+    proposals, flt = list_filter(db, request, "proposal", sort_rows(request, "proposal", proposals, title_of))
     counts = Counter(p.status for p in proposals)  # 구분 탭의 건수: 검색어·걸러 보기를 적용한 목록 기준
     total = len(proposals)
     status = status if status in labels.PROPOSAL_STATUSES else ""
     if status:
         proposals = [p for p in proposals if p.status == status]
     tabs = ui.seg_tabs(request, "status", list(labels.PROPOSAL_STATUSES.items()), counts, status, total)
-    return render(request, "proposals/list.html", pg=paginate(proposals, page), q=q, flt=flt, status=status, tabs=tabs)
+    pg = paginate(proposals, page)
+    settings = request.app.state.settings
+    nexts = next_step.for_proposals(db, user, pg.items, settings.decks_dir, ai_off=not settings.ai_worker_enabled)  # 이 쪽의 줄만 한 번에 (질의 수는 줄 수와 무관)
+    return render(request, "proposals/list.html", pg=pg, nexts=nexts, next_href=next_href, title_of=title_of, q=q, flt=flt, status=status, tabs=tabs)
 
 
 @router.get("/new")
