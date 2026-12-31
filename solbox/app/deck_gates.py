@@ -484,8 +484,12 @@ def _check_internal_words(slide_no: int, text: str, out: list[dict]):
         out.append(_finding("warn", "내부 상태 표현", slide_no, f"'{m.group().strip()}' 은 우리 쪽 상태를 말하는 표현입니다. '정할 것'과 '정하는 방법'으로 바꿔 쓰세요: “{_quote(text)}”"))
 
 
+CUT_GATES = {"number": ("확인하지 않은 숫자", "본문을 확인하지 않은 자료의 숫자가 든"), "contact": ("연락처", "전화번호나 이메일이 든")}  # 고객용에서 뺀 까닭 (`materials.customer_outline`)
+
+
 def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,
-                       cover_numbers_missing: list | None = None, bands: list | None = None, unused_messages: dict[int, str] | None = None) -> list[dict]:
+                       cover_numbers_missing: list | None = None, bands: list | None = None, unused_messages: dict[int, str] | None = None,
+                       cut: dict[int, list[str]] | None = None, left_out: dict[str, list[int]] | None = None) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
     out: list[dict] = []
     if background_missing:
@@ -500,6 +504,12 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         out.append(_finding("error", "슬라이드 크기", None, "슬라이드가 13.333 × 7.5 인치(16:9)가 아닙니다"))
     for no, message in (unused_messages or {}).items():
         out.append(_finding("warn", "쓰지 않은 결론 문장", no, f"이 장은 결론 띠를 두지 않는 장이라 핵심 메시지를 그리지 않았습니다. 필요하면 제목이나 부제로 옮기세요: “{_quote(message)}”"))
+    for no, why in (cut or {}).items():
+        for gate, what in (CUT_GATES[w] for w in why):
+            out.append(_finding("warn", gate, no, f"{what} 글을 고객용에서 뺐습니다. 이 장의 제목과 빈 칸을 확인하세요"))
+    for why, numbers in (left_out or {}).items():
+        gate, what = CUT_GATES[why]
+        out.append(_finding("warn", gate, None, f"{what} 글을 빼면 남는 내용이 없어 구성안 {', '.join(map(str, numbers))}장을 고객용에 넣지 않았습니다"))
     all_text, role_pages, page_texts = [], [], []
     for slide_no, slide in enumerate(prs.slides, start=1):
         root = slide._element

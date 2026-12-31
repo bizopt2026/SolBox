@@ -810,59 +810,76 @@ def withheld(outline: dict | None) -> list[int]:
     return out
 
 
-def _without_numbers(slide: dict, numbers: set[str]) -> dict:
-    """글머리에서 이 숫자가 든 줄을 빼고, 줄과 짝을 이루는 칸(요약 항목 `rows`, 보조 칸 `remains`·`decide`·`how`)도 같은 기준으로 거른다. 남은 줄과 짝의 순서는 그대로다."""
-    from app.proposals import _numbers, extra_main
+def _confirmed(slide: dict) -> bool:
+    """이 장의 글을 확인된 것으로 보는가: 근거로 든 출처가 있거나, 미확인 자료의 확인할 점을 사람이 확인했다. (`withheld` 장이 아닌 것 가운데)"""
+    return bool(slide.get("sources")) or any(checks.is_material_unverified(c) for c in slide.get("checked") or [])
 
-    def ok(text) -> bool:
-        return not _numbers([str(text or "")]) & numbers
 
-    lines = slide.get("bullets") or []
-    keep = [i for i, b in enumerate(lines) if ok(b)]
-    out = {**slide, "bullets": [lines[i] for i in keep]}
-    if slide.get("kind") == "bullets" and (rows := slide.get("rows")):
-        rows = [[c for c in rows[i] if ok(c)] if i < len(rows) else [] for i in keep]
-        out["rows"] = rows if any(rows) else []
-    for key in ("remains", "decide", "how"):
-        if values := slide.get(key):
-            at = keep if extra_main(key, slide) == "bullets" else range(len(values))
-            values = [values[i] if i < len(values) and ok(values[i]) else "" for i in at]
-            out[key] = values if any(values) else []
-    if slide.get("kind") == "bullets" and slide.get("icons"):  # 아이콘도 글머리와 같은 순서다
-        out["icons"] = [ic for i, ic in enumerate(slide["icons"]) if i in keep or i >= len(lines)]
-    if slide.get("needs_check"):  # 내보내기의 작성자 확인 사항
-        out["needs_check"] = [n for n in slide["needs_check"] if ok(n)]
-    return out
+def _held_numbers(outline: dict | None) -> set[str]:
+    """고객용에서 뺀 장에만 있는 숫자: 확인한 장에 있는 숫자는 뺀다."""
+    from app.proposals import _numbers, _visible_texts
+
+    held = set(withheld(outline))
+    if not held:
+        return set()
+    slides = list(enumerate(outline["slides"]))
+    return _numbers([t for n, s in slides if n in held for t in _visible_texts(s)]) - _numbers([t for n, s in slides if n not in held and _confirmed(s) for t in _visible_texts(s)])
 
 
 def customer_outline(outline: dict) -> dict:
-    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 요약 장과 표지에서 그 장에만 있던 숫자가 든 줄과 항목도 뺀다. 뺄 것이 없으면 그대로."""
-    from app.proposals import _numbers, _visible_texts, clean_cover_facts
+    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 고객에게 보이는 모든 글과 섹션 이름·요약에서 두 가지를 뺀다 (`customer_text.filtered`). 뺄 것이 없으면 그대로.
+    - 숫자: 확인한 장이 아닌 장에서, `withheld` 장에만 있던 숫자가 든 글.
+    - 연락처: 모든 장에서. 우리 쪽 연락처는 파일을 만들 때 서버가 마무리 장에 따로 채우므로 남는다.
+    글을 뺀 장에는 `_cut`, 그래서 넣지 못한 장의 번호는 구성안의 `_left_out` 에 까닭별로 남긴다 (품질 검사가 알린다)."""
+    from app import customer_text
+    from app.proposals import _numbers, clean_cover_facts, has_contact
 
-    held = withheld(outline)
-    if not held:
+    held, only = withheld(outline), _held_numbers(outline)
+
+    def unchecked(text) -> bool:
+        return bool(only and _numbers([str(text or "")]) & only)
+
+    def bad(text) -> bool:
+        return unchecked(text) or has_contact(text)
+
+    out, left_out = [], {}
+    for n, slide in enumerate((outline or {}).get("slides") or []):
+        if n in held:
+            continue
+        if not isinstance(slide, dict):
+            out.append(slide)
+            continue
+        s = slide
+        for why, test in (("number", unchecked if only and not _confirmed(slide) else None), ("contact", has_contact)):
+            if test is None:
+                continue
+            s = customer_text.filtered(s, test, why)
+            if s is None:
+                left_out.setdefault(why, []).append(n + 1)
+                break
+            if any(test(c) for c in s.get("needs_check") or []):  # 내보내기의 작성자 확인 사항
+                s = {**s, "needs_check": [c for c in s["needs_check"] if not test(c)]}
+        if s is not None:
+            out.append({**s, "section": ""} if bad(s.get("section")) else s)
+    sections = (outline or {}).get("sections") or []
+    clean = [{**x, "summary": ""} if bad(x.get("summary")) else x for x in sections if isinstance(x, dict) and not bad(x.get("name"))]
+    if not held and not left_out and all(a is b for a, b in zip(out, outline.get("slides") or [])) and len(clean) == len(sections) and all(a is b for a, b in zip(clean, sections)):
         return outline
-    slides = [s for n, s in enumerate(outline["slides"]) if n not in held]
-    kept = [s for s in slides if s.get("sources")]
-    only = _numbers([t for n in held for t in _visible_texts(outline["slides"][n])]) - _numbers([t for s in kept for t in _visible_texts(s)])
-    out = []
-    for s in slides:
-        if only and not s.get("sources"):
-            s = _without_numbers(s, only)
-            s |= {k: "" for k in ("subtitle", "key_message") if _numbers([str(s.get(k) or "")]) & only}
-        out.append(s)
-    if out and out[0].get("kind") == "cover":
+    if held and out and out[0].get("kind") == "cover":
         out[0] = {**out[0], "cover_facts": clean_cover_facts(out[0].get("cover_facts"), out[1:])}
-    return {**outline, "slides": out}
+    return {**outline, "slides": out, **({"sections": clean} if sections else {}), **({"_left_out": left_out} if left_out else {})}
 
 
 def _customer_title(db: Session, p, title: str, shut: set[str]) -> str:
-    from app.proposals import _visible_texts, plain_title
+    from app.proposals import _numbers, _visible_texts, has_contact, plain_title
 
     cover = next((s for s in (p.outline or {}).get("slides") or [] if isinstance(s, dict)), {})
     own, held = str(cover.get("title") or "").strip(), 0 in withheld(p.outline)
     if held and title.strip() == own:
         return plain_title(p)
+    only = _held_numbers(p.outline)
+    if _numbers([title]) & only or has_contact(title):
+        return plain_title(p) if held or not own or _numbers([own]) & only or has_contact(own) or _claim_numbers([own]) & shut else own
     risky = _claim_numbers([title]) & (shut | (_claim_numbers(_visible_texts(cover)) if held else set()))
     if not risky or not held and risky <= _claim_numbers([own]):  # 표지에 같은 숫자가 있고 사람이 확인함을 눌렀다
         return title
@@ -886,7 +903,8 @@ def customer_deck(db: Session, p) -> dict:
     bad = (shut | held) - _claim_numbers(t for s in out["slides"] if isinstance(s, dict) for t in _visible_texts(s))  # 고객용에 남는 장에 있는 숫자는 확인한 것이다
     title = _customer_title(db, p, str(out.get("title") or ""), shut)
     sections = [{**x, "summary": "" if _claim_numbers([str(x.get("summary") or "")]) & bad else x.get("summary") or ""} if isinstance(x, dict) else x for x in out.get("sections") or []]
-    return {**out, "title": title, **({"sections": sections} if sections else {})}
+    slides = [{**s, "title": title} if isinstance(s, dict) and s.get("kind") == "cover" and s.get("_cut") and not s.get("title") else s for s in out["slides"]]
+    return {**out, "title": title, "slides": slides, **({"sections": sections} if sections else {})}
 
 
 def leans_unverified(db: Session, p) -> bool:

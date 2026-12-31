@@ -634,6 +634,7 @@ def paginate(slide: dict) -> list[dict]:
             page["title"] = f"{slide.get('title') or ''} ({i + 1})".strip()
             page["key_message"] = ""
             page.pop("_unused_message", None)
+            page.pop("_cut", None)  # 거른 장의 알림은 첫 쪽에만
             if page.pop("_message_subtitle", None):  # 부제로 옮긴 결론 문장도 첫 장에만
                 page["subtitle"] = ""
             if "note" in page:
@@ -3143,7 +3144,8 @@ def build_deck(
                                                          logo_missing=(bool(logo) and logo_data is None) or (bool(logo_small) and small_data is None) or (bool(logo_white) and white_data is None),
                                                          art_missing=art_missing, cover_numbers_missing=_cover_numbers_missing(slides),
                                                          bands=[wants_band(p) for p in pages],
-                                                         unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")})
+                                                         unused_messages={i: p["_unused_message"] for i, p in enumerate(pages, start=1) if p.get("_unused_message")},
+                                                         cut={i: p["_cut"] for i, p in enumerate(pages, start=1) if p.get("_cut")}, left_out=(outline or {}).get("_left_out"))
     except Exception:  # noqa: BLE001
         log.exception("제안서 품질 검사를 하지 못했습니다 (파일은 그대로 만듭니다)")
     out_path = Path(out_path)

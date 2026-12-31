@@ -674,9 +674,18 @@ def is_author_instruction(text: str) -> bool:
 
 
 # 마무리 장에서 AI가 쓴 연락처 줄: 전화번호·이메일이 든 줄, 또는 "담당: 홍길동"/"연락처:" 같은 이름표만 있는 줄. "문의 환영" 같은 인사는 둔다.
+_CONTACT = (  # 이메일, 국내 전화번호(지역번호·휴대전화·070·080·050, +82), 이름표가 있는 대표번호. 날짜·금액·장비 번호의 일부는 아니다
+    r"[\w.+-]+@[\w-]+\.[\w.-]+"
+    r"|(?<!\d)(?<!\d[.,\-])(?<![A-Za-z]-)(?:\+\s?82[-\s.]?\(?0?\)?|\(?0)(?:2|[3-6]\d|1[016-9]|70|80|50\d)\)?[-\s.]?\d{3,4}[-\s.]?\d{4}(?!\d|[.,]\d|\s*(?:원|만|억|k?Wh?|명|개|%))"
+    r"|(?:전화|대표\s*번호|콜센터|고객\s*센터|문의|연락처|Tel|TEL)[^\n]{0,12}?(?<!\d)1[568]\d\d[-\s]\d{4}(?!\d)")
+_HAS_CONTACT = re.compile(_CONTACT)
 _CONTACT_LINE = re.compile(
-    r"[\w.+-]+@[\w-]+\.[\w.-]+|0\d{1,2}[-\s.]?\d{3,4}[-\s.]?\d{4}"
-    r"|^\s*(?:담당자?|담당\s*부서|연락처|문의처?|Tel|TEL|E-?mail|Email|Contact)\s*[:：]\s*(?:[^\s:：]+(?:\s+[^\s:：]+)?)?\s*$")
+    _CONTACT + r"|^\s*(?:담당자?|담당\s*부서|연락처|문의처?|Tel|TEL|E-?mail|Email|Contact)\s*[:：]\s*(?:[^\s:：]+(?:\s+[^\s:：]+)?)?\s*$")
+
+
+def has_contact(text) -> bool:
+    """글에 연락처(이메일, 전화번호)가 있는가. 이름만 적은 "담당: 시설팀"은 연락처로 보지 않는다."""
+    return bool(_HAS_CONTACT.search(str(text or "")))
 
 
 def _move_instructions(s: dict) -> int:
@@ -1167,7 +1176,7 @@ def slide_from_form(kind: str, form) -> dict:
         s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
     elif kind in ("bullets", "closing"):  # 마무리의 글머리는 다음 단계(`할 일: 시기`)다. 전에는 읽지 않아 마무리 장을 고쳐 저장하면 다음 단계가 지워졌다
         s["bullets"] = _lines(form.get("bullets"))
-        if raw := _lines(form.get("summary_rows")):
+        if kind == "bullets" and (raw := _lines(form.get("summary_rows"))):  # 마무리로 바꾼 장에는 숨은 칸에 옛 값이 남아 온다: 쓰지 않는다
             if s["variant"] != "summary_flow":
                 raise ValueError("요약 항목 칸은 핵심 요약 흐름 모양에서만 써요. 모양을 바꾸거나 칸을 비우세요.")
             s["rows"] = summary_rows([[c for c in _cells("" if line == BLANK_LINE else line)] for line in raw], len(s["bullets"]))
@@ -1229,6 +1238,13 @@ def slide_from_form(kind: str, form) -> dict:
 STEP_FORM_NAMES = {"tasks": "단계별 하는 일", "output": "단계별 결과물"}
 EXTRA_FORM_NAMES = {"remains": "남는 문제", "decide": "정할 것", "how": "정하는 방법"}
 BLANK_LINE = "-"  # 짝을 이루는 칸에서 비워 두는 줄
+
+
+def changed_lines(new, old) -> str:
+    """짝을 이루는 칸에서 이번에 새로 쓴 줄만 남긴 글 (그대로인 줄은 비운다). 새로 쓴 줄이 없으면 빈 글."""
+    was, now = _lines(old), _lines(new)
+    kept = [BLANK_LINE if i < len(was) and x == was[i] else x for i, x in enumerate(now)]
+    return "\n".join(kept) if any(x != BLANK_LINE for x in kept) else ""
 
 
 def _aligned_lines(raw, count: int, name: str, of: str) -> list[str]:
