@@ -193,14 +193,14 @@ def list_opportunities(
                            loaders=(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team)))
     found.sort(key=lambda o: (o.updated_at, o.id), reverse=True)  # 기본(최근 수정순)
     found, flt = list_filter(db, request, "opportunity", sort_rows(request, "opportunity", found, db=db))
-    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
-        # 기본 순서는 진행 중이 위이고 급한 건부터 (2027-01-01), 같으면 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
-        found.sort(key=lambda o: opps.urgent_key(o, _today()))
     found, type_tabs, type_now = bts.type_tabs(request, found, lambda o: o.business_type_codes)
     now = _today()
     contacts = opps.activity_touches(db, found)  # 목록·보드의 "마지막 접촉" = 활동 기록 일자만 (6차 F4, 8차 F2)
     touches = opps.last_touches(db, found, contacts)  # 멈춘 사유의 기준일 (활동이 없으면 만든 날)
     stale_all = {o.id: opps.stale_badges(o, now, touches[o.id]) for o in found}  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
+    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
+        # 기본 순서는 진행 중이 위이고 급한 건부터 (2027-01-01), 같으면 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
+        found.sort(key=lambda o: opps.urgent_key(o, now, touches[o.id]))
     stale_on = stale == "1"
     if stale_on:
         found = [o for o in found if stale_all[o.id]]

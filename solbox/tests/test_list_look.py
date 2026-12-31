@@ -1,11 +1,12 @@
 """영업기회 목록의 새 모양 (모양 규칙 7-2, 2027-01-01): 건수 고르기, 급한 순, 네 칸 단계, 할 일과 때, 휴대폰 두 줄."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 
-from app import ontology
-from app.models import Customer, Opportunity, User
+from app import ontology, opportunities as opps
+from app.models import Activity, Customer, Opportunity, User
 from tests.conftest import make_user
 from tests.css_tokens import resolved
 from tests.test_team_visibility import _login, _team
@@ -26,7 +27,7 @@ def world(app, db):
         make_user(db, n).team_id = t.id
     db.commit()
     ids = {u.username: u.id for u in db.query(User)}
-    rows = [("5번", "negotiating", "계약 조건 묻기", 9, 250_000_000), ("2번", "discovery", "견적 보내기", -2, None), ("7번", "won", "", None, 900_000_000), ("1번", "proposing", "일정 잡기", -20, 100_000_000),
+    rows = [("9번", "discovery", "안내 보내기", 30, None), ("5번", "negotiating", "계약 조건 묻기", 9, 250_000_000), ("2번", "discovery", "견적 보내기", -2, None), ("7번", "won", "", None, 900_000_000), ("1번", "proposing", "일정 잡기", -20, 100_000_000),
             ("3번", "discovery", "", None, 50_000_000), ("6번", "proposing", "날짜 없는 일", None, None), ("4번", "proposing", "오늘 할 일", 0, None), ("8번", "lost", "", None, None)]
     for name, stage, step, due, amount in rows:
         c = Customer(name=f"{name} 고객")
@@ -52,19 +53,51 @@ def _row(page, name):
 
 def test_urgent_rows_come_first_and_other_sorts_stay(world):
     kim = world["kim"]
-    assert _names(kim.get("/opportunities").text)[:6] == [f"{n}번" for n in range(1, 7)]
-    assert set(_names(kim.get("/opportunities").text)[6:]) == {"7번", "8번"}  # 끝난 건은 늘 아래
+    assert _names(kim.get("/opportunities").text)[:7] == ["1번", "2번", "3번", "4번", "5번", "9번", "6번"]  # 지남 → 할 일 없음 → 오늘 → 앞날 → 날짜 없음
+    assert set(_names(kim.get("/opportunities").text)[7:]) == {"7번", "8번"}  # 끝난 건은 늘 아래
     recent = _names(kim.get("/opportunities?sort=recent").text)
     assert recent[:2] == ["8번", "4번"]
     assert dict(ontology.LIST_SORTS["opportunity"])["urgent"] == "급한 순"
+
+
+def test_urgent_order_and_needs_care_are_one_judgement(world, db):
+    """급한 순의 맨 위 묶음 = "챙겨야 할 건". 둘 다 stale_reasons 로 판단한다: 지난 할 일 → 지난 예상 수주일 → 할 일 없음 → 소식만 없음 → 오늘 → 앞날."""
+    kim = world["kim"]
+    kim_id = db.scalar(select(User.id).where(User.username == "kim"))
+
+    def add(name, touched, **kw):
+        c = Customer(name=f"{name} 고객")
+        db.add(c)
+        db.flush()
+        o = Opportunity(name=name, customer_id=c.id, stage="proposing", owner_user_id=kim_id, created_by_id=kim_id, **kw)
+        act = Activity(title="만남", raw_text="메모", date=_day(-touched), created_by_id=kim_id)
+        act.opportunities.append(o)
+        db.add_all([o, act])
+        db.flush()
+        o.created_at = datetime.combine(_day(-200), datetime.min.time())
+        db.commit()
+
+    add("조용한 건", 60, next_step="안부 묻기", next_step_due=_day(3))
+    add("더 조용한 건", 90, next_step="안부 묻기", next_step_due=_day(40))
+    add("수주일 지난 건", 1, next_step="결정 묻기", next_step_due=_day(2), expected_close=_day(-5))
+    names = _names(kim.get("/opportunities").text)
+    care = _names(kim.get("/opportunities?stale=1").text)
+    assert care == ["1번", "2번", "수주일 지난 건", "3번", "더 조용한 건", "조용한 건"] and names[:len(care)] == care
+    chip = re.search(r'class="chip stale-chip"[^>]*>챙겨야 할 건 <b>(\d+)</b>', kim.get("/opportunities").text)
+    assert int(chip[1]) == len(care) and names[len(care)] == "4번"
+    rows, touches = db.query(Opportunity).all(), {}
+    touches = opps.last_touches(db, rows, opps.activity_touches(db, rows))
+    for o in rows:
+        assert (opps.urgent_key(o, TODAY, touches[o.id])[0] < 4) == bool(opps.stale_reasons(o, TODAY, touches[o.id])), o.name
 
 
 def test_count_pick_says_count_and_amount_per_stage(world):
     kim = world["kim"]
     page = kim.get("/opportunities").text
     cells = _cells(page)
-    assert {k: v[0] for k, v in cells.items()} == {"전체": 8, "발굴": 2, "제안 중": 3, "협상": 1, "수주": 1}
-    assert cells["전체"][1].startswith("진행 중 4억") and "금액 없는 3건 빼고" in cells["전체"][1]  # 끝난 건의 금액은 더하지 않는다
+    assert {k: v[0] for k, v in cells.items()} == {"전체": 9, "발굴": 3, "제안 중": 3, "협상": 1, "수주": 1}
+    assert cells["전체"][1].startswith("진행 중 4억") and "금액 없는 4건 빼고" in cells["전체"][1]  # 끝난 건의 금액은 더하지 않는다
+    assert cells["전체"][1].endswith("실패 1건 포함") and cells["전체"][0] == sum(v[0] for k, v in cells.items() if k != "전체") + 1  # 칸이 없는 건은 전체 칸이 말한다
     assert cells["수주"][1] == "9억" and cells["협상"][1] == "2.5억"
     nav = re.search(r'<nav class="count-pick.*?</nav>', page, re.S)[0]
     for href, name in re.findall(r'<a href="([^"]+)"[^>]*><span class="cp-name">([^<]+)', nav):
@@ -85,7 +118,7 @@ def test_row_says_the_task_and_when(world):
     page = world["kim"].get("/opportunities").text
     late, empty, today = _row(page, "1번"), _row(page, "3번"), _row(page, "4번")
     assert "일정 잡기" in late and "20일 지남" in late and 'class="late"' in late and "next-link" not in late  # 할 일이 적혀 있으면 그 할 일과 때만
-    assert ">할 일 적기</a>" in empty and "?do=next#next-step" in empty and ">제안 만들기</a>" in empty
+    assert ">할 일 적기</a>" in empty and "?do=next#next-step" in empty and empty.split('class="col-sec c-next"')[1].split("</td>")[0].count("<a ") == 1  # 하나만
     assert "<b>오늘</b>" in today
     assert "badge" not in page[page.index("<tbody>"):page.index("</tbody>")]  # 줄 배지는 없다
 
@@ -118,4 +151,14 @@ def test_phone_shows_two_lines_per_row():
     phone = CSS[CSS.index(".count-pick {"):].split("@media (max-width: 600px)")[1]
     assert ".count-pick small { display: none; }" in phone and "repeat(3, minmax(0, 1fr))" in phone
     assert re.search(r"\.line-table \.lt-low \{ display: flex;", phone) and ".line-table .lt-side { display: block;" in phone
+    assert ":is(.tool-search:not(.has-q), .fu-bulk-mode:not([open])) { display: none; }" in phone  # 찾기 칸은 화면에 하나, 여러 개 고르기는 조건 안
     assert "min-height: 44px" in phone.split(".count-pick a {")[1].split("}")[0]
+
+
+def test_find_row_says_the_order_and_keeps_every_tool(world):
+    page = world["kim"].get("/opportunities").text
+    tools = page[page.index('<div class="tools tools-plain">'):page.index('class="tablewrap"')]
+    assert '<option value="/opportunities" selected>급한 순</option>' in tools and "조건 고르기" in tools and "여러 개 고르기" in tools
+    assert 'class="search tool-search"' in tools and 'class="search tool-search has-q"' in world["kim"].get("/opportunities?q=번").text  # 찾은 말이 있으면 휴대폰에서도 찾기 칸이 보인다
+    for page in (world["kim"].get("/opportunities?sort=name").text,):
+        assert re.search(r'<option value="[^"]*sort=name" selected>이름순</option>', page)

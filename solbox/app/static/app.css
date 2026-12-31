@@ -3133,8 +3133,13 @@ a.fl-v:hover { color: var(--brand); }
 .tools-plain .tool-search { order: -1; }
 .tools-plain .tool-more:not([open]) { margin-left: auto; }
 .tools-plain .tool-more:not([data-active]) > summary { padding: 0 var(--s2); border-color: transparent; background: none; color: var(--brand); }
-.tools-plain .tool-more > summary .sort-narrow-label { display: inline; }
-.tools-plain .tool-more .sortbar.sort-narrow { display: flex; }
+.tools-plain .tool-more > summary { gap: 0; }
+.tools-plain .tool-more > summary::after { margin-left: var(--s2); }
+.tools-plain > .sortbar.sort-select { order: 0; margin-left: auto; }  /* 지금 순서를 적은 글자 버튼 ("급한 순"). 누르면 다른 순서가 나온다 */
+.tools-plain > .sort-select .sort-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tools-plain > .sort-select select { min-height: var(--ctl); padding-left: var(--s2); border-color: transparent; background-color: transparent; color: var(--brand); font-weight: var(--fw-mid); cursor: pointer; }
+@media (min-width: 1100px) { .tools-plain > .sort-select ~ .tool-more:not([open]) { margin-left: 0; } }
+.only-phone { display: none; }
 .tools-plain > .fu-bulk-mode { margin: 0; }
 .tools-plain > .fu-bulk-mode > summary { padding: 0 var(--s2); }
 .tools-plain:has(> .fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
@@ -3166,11 +3171,12 @@ a.fl-v:hover { color: var(--brand); }
 .line-table .next-sub { display: flex; align-items: center; gap: var(--s2); overflow: hidden; color: var(--ink-3); font-size: var(--fs-small); white-space: nowrap; }
 .line-table .next-sub b { color: var(--ink); font-weight: var(--fw-strong); }
 .line-table .next-link { min-height: 0; }
-.line-table a.next-text { font-weight: var(--fw-mid); }
+.line-table a.next-text { font-weight: var(--fw-strong); }
 .line-table td.num, .line-table .c-one { color: var(--ink); white-space: nowrap; }
 .line-table td.amt { min-width: 130px; }
 .line-table .amt { padding-right: var(--s5); }
 .line-table td.c-stage { min-width: 136px; }
+.line-table .c-stage .stage-mark { display: flex; }
 .line-table .c-one small { color: var(--ink-3); }
 @media (max-width: 600px) {
   .count-pick a { min-height: var(--tap); padding-top: var(--s1); }
@@ -3180,7 +3186,9 @@ a.fl-v:hover { color: var(--brand); }
   .count-pick.six { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* 여섯 칸이면 세 칸씩 두 줄, 이름과 건수를 한 줄에 */
   .count-pick.six .cp-name { display: inline; }
   .tools-plain .tool-more:not([open]) { flex: 0 0 auto; }
-  .tools-plain .tool-more > summary .sort-narrow-label { display: none; }
+  .only-phone { display: inline; }
+  .tools-plain .sort-narrow-label { display: none; }
+  .tools-plain:has(> .tool-more:not([open])) > :is(.tool-search:not(.has-q), .fu-bulk-mode:not([open])) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기·정렬·여러 개 고르기는 "조건 고르기" 를 누르면 나온다 */
   .tablewrap > table.line-table { table-layout: fixed; }  /* 한 줄로 줄인 이름이 표를 넓히지 않게 */
   .line-table td { padding: var(--s25) 0; }
   .line-table .lt-top { gap: var(--s3); }
@@ -3189,8 +3197,8 @@ a.fl-v:hover { color: var(--brand); }
   .line-table .row-sub:not(.tells) { display: none; }
   .line-table .lt-low { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 28px; margin-top: var(--s1); font-size: var(--fs-small); }
   .line-table .c-next-m { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s2); min-width: 0; overflow: hidden; }
+  .line-table .c-next-m span.next-text + .next-sub::after { content: "\00b7"; }  /* "21일 지남 · 견적 다시 보내기" */
   .line-table .c-next-m .next-text { flex: 0 1 auto; }
   .line-table .c-next-m .next-sub { flex: none; overflow: visible; }
-  .line-table .c-next-m a.next-text + .next-sub { display: none; }  /* 할 일이 없는 건은 "할 일 적기" 하나만 */
   .hide-phone { display: none; }
 }
