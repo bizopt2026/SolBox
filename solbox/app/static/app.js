@@ -1742,35 +1742,47 @@
     if (!sel || !name) return;
     var isNew = function () { return /(^|:)new$/.test(sel.value); };
     name.addEventListener("input", function () {
-      if (!name.value.trim() || isNew()) return;
+      if (!name.value.trim()) return;
+      if (isNew()) { sel.options[sel.selectedIndex].textContent = "새 고객으로 등록: " + name.value.trim(); return; } // 고친 이름을 고르기 칸도 말한다
       var made = Array.prototype.filter.call(sel.options, function (o) { return /(^|:)new$/.test(o.value); })[0];
       if (sel.value === "" && !made) return;
       sel.value = made ? made.value : "";
       sel.dispatchEvent(new Event("change", { bubbles: true }));
     });
     sel.addEventListener("change", function () {
-      if (isNew()) { if (!name.value) name.value = kept; box.querySelector("details").open = true; }
+      if (isNew()) { if (!name.value) name.value = kept; if (!name.value) box.querySelector("details").open = true; }
       else if (sel.value && name.value) { kept = name.value; name.value = ""; }
     });
   });
 
-  // 새 제안: 영업기회 목록을 고른 고객의 것만 보인다 (스크립트가 없으면 모두 보이고, 다른 고객의 것은 서버가 막는다)
+  // 제안 만들기: 고객을 바꾸면 영업기회 칸을 그 고객의 것으로 바꾼다 (처음 것은 서버가 그린다. 스크립트가 없으면 "불러오기" 버튼)
   document.querySelectorAll("select[data-of-customer]").forEach(function (sel) {
-    var cust = document.getElementById(sel.getAttribute("data-of-customer"));
-    if (!cust) return;
-    var all = Array.prototype.slice.call(sel.options);
-    var sync = function () {
-      var now = sel.value;
-      all.forEach(function (o) { if (o.parentNode) o.remove(); });
-      all.forEach(function (o) { if (!o.value || (cust.value && o.getAttribute("data-customer") === cust.value)) sel.appendChild(o); });
-      sel.value = now;
-      if (sel.value !== now || sel.selectedIndex < 0) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    var cust = document.getElementById(sel.getAttribute("data-of-customer")), src = document.getElementById("opps-by-customer"), byCust = {};
+    if (!cust || !src) return;
+    try { byCust = JSON.parse(src.textContent) || {}; } catch (e) { return; }
+    var fill = function () {
+      while (sel.options.length > 1) sel.remove(1);
+      (byCust[cust.value] || []).forEach(function (o) { sel.add(new Option(o[1], o[0])); });
+      sel.value = "";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
       var row = sel.closest("[data-hide-empty]");
       if (row) row.hidden = sel.options.length < 2; // 고를 것이 없으면 칸도 감춘다
     };
-    cust.addEventListener("change", sync);
-    sync();
+    cust.addEventListener("change", fill);
+    var drawn = Array.prototype.filter.call(cust.options, function (o) { return o.defaultSelected; })[0];
+    if (cust.value !== (drawn ? drawn.value : "")) fill(); // 뒤로 가기로 브라우저가 고객을 되살렸다
   });
+
+  // "더 적기" 접힘: 안의 값을 고치면 접힌 줄이 옛 값을 말하지 않게 바꾼다. 접힌 칸의 값이 틀려 브라우저가 저장을 막으면 펴서 그 칸을 보인다
+  document.querySelectorAll("details.form-more").forEach(function (box) {
+    box.addEventListener("change", function () {
+      var line = box.querySelector("summary .muted");
+      if (line) line.textContent = "고친 값이 들어 있어요";
+    });
+  });
+  document.addEventListener("invalid", function (e) {
+    for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
+  }, true);
 
   // 제안 만들기: 사업방식 칸을 직접 고치지 않았으면 고른 영업기회·BM 의 사업방식으로 미리 체크한다 (서버도 같은 규칙으로 정한다)
   var btBox = document.querySelector("[data-bt-picker]");
