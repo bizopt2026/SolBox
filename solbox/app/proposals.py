@@ -750,16 +750,28 @@ def _move_instructions(s: dict) -> int:
 # 보조 칸 (2026-12-30): 본문 줄과 같은 순서로 짝을 이루는 글. {칸: (장 종류, 모양, 짝이 되는 본문 칸)}. 근거가 없는 자리는 빈 글로 둔다
 EXTRA_FIELDS = {"remains": ("bullets", ("icon_cards", "split_causes"), "bullets"), "decide": ("two_column", ("risk_cards",), "left"), "how": ("two_column", ("risk_cards",), "left")}
 # 근거를 함께 보이는 모양이 쓰는 칸 (`app/deck_evidence.py`): 그 모양이 아니면 폼에서 저장하지 않는다
-EVIDENCE_KEYS = {"chart_reasons": ("left_title",), "steps_evidence": ("left_title", "right_title", "right"), "split_causes": ("nodes",)}
+EVIDENCE_KEYS = {"chart_reasons": ("left_title",), "steps_evidence": ("left_title", "right_title", "right"), "split_causes": ("nodes",), "hex": ("left_title",)}
+
+
+def extra_main(key: str, s: dict) -> str:
+    """이 장에서 보조 칸 `key` 가 짝을 이루는 본문 칸. 그 칸을 쓰지 않는 장이면 빈 글. `how` 는 도입 전후에서 줄마다의 굵은 결론, 마무리에서 할 일의 설명으로도 쓴다."""
+    kind = s.get("kind")
+    if key == "how" and kind == "closing":
+        return "bullets"
+    if key == "how" and kind == "diagram":
+        return "right" if str(s.get("diagram_type") or "").strip().lower() == "before_after" else ""
+    k, variants, main = EXTRA_FIELDS[key]
+    return main if kind == k and clean_variant(k, s.get("variant")) in variants else ""
 
 
 def _align_extras(s: dict) -> None:
     """보조 칸을 본문 줄과 짝 맞춘다 (AI 구성안): 그 모양이 아니면 비우고, 본문에서 빠질 줄(빈 줄, 작성자에게 하는 말)의 자리는 함께 뺀다.
     보조 글이 작성자에게 하는 말이면 확인할 점으로 옮긴다. 채운 자리가 하나도 없으면 빈 목록."""
-    for key, (kind, variants, main) in EXTRA_FIELDS.items():
+    for key in EXTRA_FIELDS:
+        main = extra_main(key, s)
         values = [str(v or "").strip() for v in s.get(key) or []]
         s[key] = []
-        if s["kind"] != kind or clean_variant(kind, s.get("variant")) not in variants:
+        if not main:
             continue
         kept = []
         for i, line in enumerate(s[main]):
@@ -1079,9 +1091,12 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
         s["steps"] = [st for st in steps if st["name"]][:MAX_STEPS]
         s["checked"] = []  # AI가 새로 만든 구성안은 확인한 항목이 없다
         if s["kind"] == "closing":  # 연락처는 AI가 쓰지 않는다: 지어내거나 자료 속 사람을 옮겨 오기 쉽다. 제안서를 만드는 사람 정보로 서버가 채운다
-            kept = [b for b in s["bullets"] if not _CONTACT_LINE.search(b)]
-            dropped_contacts += len(s["bullets"]) - len(kept)
-            s["bullets"] = kept
+            keep = [i for i, b in enumerate(s["bullets"]) if not _CONTACT_LINE.search(b)]
+            dropped_contacts += len(s["bullets"]) - len(keep)
+            tells = [("" if _CONTACT_LINE.search(h) else h) for h in (s["how"] + [""] * len(s["bullets"]))[:len(s["bullets"])]]
+            s["bullets"], s["how"] = [s["bullets"][i] for i in keep], [tells[i] for i in keep]
+            if not any(s["how"]):
+                s["how"] = []
         s["title"] = strip_title_period(s["title"])
         moved_total += _move_instructions(s)
         _drop_empty_visual(s)
@@ -1150,7 +1165,7 @@ def slide_from_form(kind: str, form) -> dict:
 
         s["cover_art"] = deck_art.clean_art(text("cover_art"))
         s["cover_facts"] = _fact_rows({"value": c[0], "label": c[1] if len(c) > 1 else ""} for c in map(_cells, _lines(form.get("cover_facts"))))[:COVER_FACTS_MAX]
-    elif kind == "bullets":
+    elif kind in ("bullets", "closing"):  # 마무리의 글머리는 다음 단계(`할 일: 시기`)다. 전에는 읽지 않아 마무리 장을 고쳐 저장하면 다음 단계가 지워졌다
         s["bullets"] = _lines(form.get("bullets"))
         if raw := _lines(form.get("summary_rows")):
             if s["variant"] != "summary_flow":
@@ -1202,8 +1217,8 @@ def slide_from_form(kind: str, form) -> dict:
             s["center"] = text("center")
         if dtype == "matrix":
             s["axis_x"], s["axis_y"] = text("axis_x"), text("axis_y")
-    for key, (k, variants, main) in EXTRA_FIELDS.items():
-        if kind == k and s["variant"] in variants:
+    for key in EXTRA_FIELDS:
+        if main := extra_main(key, s):
             values = _aligned_lines(form.get(key), len(s[main]), EXTRA_FORM_NAMES[key], "본문 줄")
             s[key] = values if any(values) else []
     _aux_from_form(s, form)
@@ -1226,7 +1241,7 @@ def _aligned_lines(raw, count: int, name: str, of: str) -> list[str]:
 
 def _evidence_from_form(s: dict, form) -> None:
     """근거를 함께 보이는 모양의 칸(그래프 제목, 오른쪽 목록, 두 구간). 그 모양이 아니면 저장하지 않고 알린다."""
-    if s["kind"] not in ("bullets", "steps"):
+    if s["kind"] not in ("bullets", "steps", "kpi"):
         return
     allowed = EVIDENCE_KEYS.get(s["variant"], ())
     for name, key in ontology.EVIDENCE_FIELDS.items():
@@ -1234,7 +1249,7 @@ def _evidence_from_form(s: dict, form) -> None:
         if not raw:
             continue
         if key not in allowed:
-            raise ValueError(f"{ontology.SLIDE_FORM_LABELS[name]} 칸은 {'·'.join(ontology.SLIDE_VARIANTS[k][v].split(' (')[0] for v, keys in EVIDENCE_KEYS.items() if key in keys for k in ('bullets', 'steps') if v in ontology.SLIDE_VARIANTS[k])} 모양에서만 써요. 모양을 바꾸거나 칸을 비우세요.")
+            raise ValueError(f"{ontology.SLIDE_FORM_LABELS[name]} 칸은 {'·'.join(ontology.SLIDE_VARIANTS[k][v].split(' (')[0] for v, keys in EVIDENCE_KEYS.items() if key in keys for k in ('bullets', 'steps', 'kpi') if v in ontology.SLIDE_VARIANTS[k])} 모양에서만 써요. 모양을 바꾸거나 칸을 비우세요.")
         if key == "right":
             s[key] = _lines(raw)
             if len(s[key]) > 4:
@@ -1382,7 +1397,7 @@ def slide_to_form(slide: dict) -> dict:
     for r, category in enumerate(slide.get("categories") or []):
         lines.append(" | ".join([str(category), *(number_text((x.get("values") or [])[r]) if r < len(x.get("values") or []) else "" for x in series)]))
     out["chart_data"] = "\n".join(lines)
-    for key, (_, _, main) in EXTRA_FIELDS.items():
+    for key in EXTRA_FIELDS:
         out[key] = _join_aligned([str(v or "") for v in slide.get(key) or []])
     steps = [st for st in slide.get("steps") or [] if isinstance(st, dict)]
     out["step_tasks"] = _join_aligned([" / ".join(st.get("tasks") or []) for st in steps])
@@ -1394,7 +1409,7 @@ def slide_to_form(slide: dict) -> dict:
         if own:
             out[key] = ""
     for name, key in ontology.EVIDENCE_FIELDS.items():
-        own = slide.get("kind") in ("bullets", "steps") and key in EVIDENCE_KEYS.get(slide.get("variant") or "", ())
+        own = slide.get("kind") in ("bullets", "steps", "kpi") and key in EVIDENCE_KEYS.get(slide.get("variant") or "", ())
         out[name] = out[key] if own else ""
         if own:
             out[key] = ""

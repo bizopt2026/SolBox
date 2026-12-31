@@ -187,6 +187,10 @@ def test_customer_outline_filters_summary_items_and_keeps_their_cards():
     noted = {**outline["slides"][2], "remains": [], "icons": ["a", "b", "c"], "needs_check": ["두 구간을 뺐어요: 요금 9.9%", "담당 확인"]}
     got = materials.customer_outline({"slides": [outline["slides"][0], noted, *outline["slides"][3:]]})["slides"][1]
     assert got["icons"] == ["b", "c"] and got["needs_check"] == ["담당 확인"]
+    end = {"kind": "closing", "title": "다음 단계", "bullets": ["진단: 1주", "계약: 9.9%", "설치: 2주"], "how": ["요금 9.9% 를 봅니다", "함께 정합니다", "밤에 합니다"], "sources": []}
+    sides = {"kind": "diagram", "diagram_type": "before_after", "left": ["가: 하나", "나: 둘"], "right": ["가: 셋", "나: 넷"], "how": ["9.9% 감소", "부담 감소"], "sources": []}
+    got = materials.customer_outline({"slides": [*outline["slides"], sides, end]})["slides"][-2:]
+    assert got[0]["how"] == ["", "부담 감소"] and got[1]["bullets"] == ["진단: 1주", "설치: 2주"] and got[1]["how"] == ["", "밤에 합니다"]
     first = {**outline["slides"][1], "bullets": ["과제: 9.9% 인상", "제안: 대여", "효과: 절감"]}
     out = materials.customer_outline({"slides": [outline["slides"][0], first, *outline["slides"][2:]]})["slides"][1]
     assert out["bullets"] == ["제안: 대여", "효과: 절감"] and out["rows"] == [[], ["2곳부터"]]

@@ -55,13 +55,13 @@ def _slide_lines(s: dict) -> list[str]:
         out.append(f"- 부제: {_md(s['subtitle'])}")
     if s.get("bullets"):
         out.append("- 내용:")
-        out += [f"  - {_md(b)}" + _extra(s, i, ("remains", "남는 문제")) for i, b in enumerate(s["bullets"])]
+        out += [f"  - {_md(b)}" + _extra(s, i, ("remains", "남는 문제"), *((("how", "설명"),) if kind == "closing" else ())) for i, b in enumerate(s["bullets"])]
     if kind == "diagram" and s.get("diagram_type") == "before_after":
         out.append(f"- 도식: {ontology.DIAGRAM_TYPES['before_after']} (왼쪽 카드 → 화살표 → 오른쪽 카드)")
     if kind == "two_column" or (kind == "diagram" and s.get("diagram_type") == "before_after"):
         for side in ("left", "right"):
             out.append(f"- {_md(s.get(f'{side}_title')) or ('왼쪽' if side == 'left' else '오른쪽')}:")
-            extras = (("decide", "정할 것"), ("how", "정하는 방법")) if side == "right" else ()
+            extras = () if side == "left" else (("how", "굵은 결론"),) if kind == "diagram" else (("decide", "정할 것"), ("how", "정하는 방법"))
             out += [f"  - {_md(b)}" + _extra(s, i, *extras) for i, b in enumerate(s.get(side) or [])]
     if kind == "bullets" and s.get("rows"):  # 핵심 요약 카드의 항목
         out.append("- 카드 안 항목:")

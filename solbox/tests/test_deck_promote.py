@@ -277,3 +277,103 @@ def test_line_spacing_and_step_corner_follow_the_standard(tmp_path):
     assert seen == {(True, 1.2), (False, 1.0)}
     step = next(sh for sh in _page(prs, "steps_evidence").shapes if sh.name == "단계 띠")
     assert step.adjustments[0] * min(step.width, step.height) / 12700 == pytest.approx(6.1, abs=0.05)
+
+
+# ---------------------------------------------------------------- 도입 전후의 굵은 결론, 마무리의 설명, 그래프 값과 제목
+
+AFTER = {"kind": "diagram", "diagram_type": "before_after", "section": "효과", "title": "손실과 부담이 함께 줄어듭니다", "key_message": "손실과 부담이 함께 줄어듭니다", "left_title": "도입 전", "right_title": "도입 후",
+         "left": ["점검: 고장 난 뒤에 봄", "기록: 종이에 적음"], "right": ["점검: 분기마다 전 구역을 잼", "기록: 구역별로 쌓임"], "how": ["누설을 먼저 앎", "찾는 시간 감소"], "icons": ["radar", "database"], "sources": R}
+
+
+def _names(page, name):
+    return [sh.text_frame.text for sh in page.shapes if sh.name == name]
+
+
+def _last(slides, text):
+    return next(s for s in slides if text in _text(s) and s is not slides[1])
+
+
+def test_after_side_shows_a_bold_conclusion_and_the_detail(tmp_path):
+    s = _clean(tmp_path, AFTER)[-1]
+    assert s["how"] == AFTER["how"]
+    slides, quality = _build(tmp_path, [s])
+    page = next(p for p in slides if _names(p, "짝 결론"))
+    assert _names(page, "짝 결론") == AFTER["how"] and _names(page, "짝 글")[1::2] == ["분기마다 전 구역을 잼", "구역별로 쌓임"]
+    assert sum(sh.name == "아이콘" for sh in page.shapes) == 2 and not [q for q in quality if q["level"] == "error"]
+    assert slide_from_form("diagram", slide_to_form(s))["how"] == AFTER["how"]
+
+
+@pytest.mark.parametrize("change", [
+    {"how": ["누설을 먼저 앎", ""]},                                    # 한 줄만 있다
+    {"right": ["새 점검: 분기마다 전 구역을 잼", "기록: 구역별로 쌓임"]},    # 머리말이 짝이 아니다
+    {"how": ["누설을 아주 일찍 알아차려 큰 손실로 번지기 전에 이음부부터 막을 수 있게 됩니다", "찾는 시간 감소"]},
+])
+def test_conclusions_that_cannot_be_drawn_join_the_lines(tmp_path, change):
+    s = {**AFTER, **change}
+    slides, _ = _build(tmp_path, [s])
+    text = "\n".join(_text(p) for p in slides)
+    assert not any(_names(p, "짝 결론") for p in slides) and all(h in text for h in s["how"] if h)
+
+
+CLOSE = {"kind": "closing", "variant": "dark", "title": "현장부터 함께 보겠습니다", "bullets": ["배관 현황 공유: 협의", "조건 안내: 1월", "현장 실사: 협의"], "how": ["배관 도면과 점검 기록을 함께 봅니다", "", "이음부를 재고 견적을 드립니다"]}
+
+
+def test_closing_shows_how_under_each_step(tmp_path):
+    slides, quality = _build(tmp_path, [CLOSE])
+    page = slides[-1]
+    assert _names(page, "다음 단계 설명") == [h for h in CLOSE["how"] if h] and _names(page, "다음 단계 시기") == ["협의", "1월", "협의"]
+    assert not [q for q in quality if q["level"] == "error"]
+    form = slide_to_form(CLOSE | {"steps": []})
+    again = slide_from_form("closing", form)
+    assert again["bullets"] == CLOSE["bullets"] and again["how"] == CLOSE["how"]  # 전에는 저장하면 다음 단계가 지워졌다
+
+
+def test_contact_lines_are_dropped_with_their_description(tmp_path):
+    from app.ai.proposal_tasks import Outline
+
+    c = {**CLOSE, "bullets": ["배관 현황 공유: 협의", "담당: 홍길동 010-0000-0000", "현장 실사: 협의"], "how": ["도면을 봅니다", "전화 주세요", "이음부를 잽니다"]}
+    s = clean_outline(Outline(title="t", slides=[{"kind": "cover", "title": "표지"}, c]), tmp_path)["slides"][-1]
+    assert s["bullets"] == ["배관 현황 공유: 협의", "현장 실사: 협의"] and s["how"] == ["도면을 봅니다", "이음부를 잽니다"]
+
+
+def test_number_already_in_the_chart_is_not_repeated(tmp_path):
+    s = copy.deepcopy(FOUR["chart_reasons"])
+    s["kpis"] = [{"value": "82.5", "unit": "%", "label": "이음부 누설의 손실 비중", "note": ""}, {"value": "40", "unit": "곳", "label": "재 본 공장", "note": ""}]
+    page = _page(_build(tmp_path, [s])[0], "chart_reasons")
+    assert _names(page, "그래프 숫자") == ["40곳"] or _names(page, "그래프 숫자") == ["40 곳"]
+    chart = next(sh for sh in page.shapes if sh.has_chart).chart
+    assert chart.plots[0].data_labels.number_format == "#,##0.0#"  # 35 와 82.5 가 섞이면 35.0 과 82.5
+
+
+def test_record_chart_uses_its_own_title(tmp_path):
+    s = {"kind": "kpi", "variant": "hex", "section": "제안", "title": "네 공장을 맡아 왔습니다", "kpis": [{"value": "120", "unit": "곳", "label": "점검한 공장", "note": ""}, {"value": "24", "unit": "시간", "label": "출동", "note": ""}],
+         "left_title": "공장별 점검 인력", "chart_type": "column", "categories": ["가 공장", "나 공장", "다 공장"], "series": [{"name": "인력", "values": [5, 7, 4]}], "unit": "명", "note": "", "icons": ["factory", "clock"], "sources": R}
+    clean = _clean(tmp_path, s)[-1]
+    page = _page(_build(tmp_path, [clean])[0], "hex")
+    assert _names(page, "그래프 이름") == ["공장별 점검 인력"] and _names(page, "그래프 합계") == ["16명"]
+    box = next(sh for sh in page.shapes if sh.name == "그래프 합계")
+    assert {r.font.size.pt for r in box.text_frame.paragraphs[0].runs} == {40}
+    assert slide_from_form("kpi", slide_to_form(clean))["left_title"] == "공장별 점검 인력"
+
+
+def test_edit_screen_and_export_show_the_descriptions(user_client, db, settings):
+    from datetime import date
+
+    from app.outline_export import export_markdown
+    from tests.conftest import outlined_proposal
+
+    p = outlined_proposal(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1], slides[-1] = {**slides[1], **slide_from_form("diagram", slide_to_form(AFTER | {"steps": []}))}, {**slides[-1], "bullets": CLOSE["bullets"], "how": CLOSE["how"]}
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    last = len(slides) - 1
+    for i, label, texts in ((1, "줄마다 굵은 결론", AFTER["how"]), (last, "할 일 설명", CLOSE["bullets"] + [CLOSE["how"][0]])):
+        page = user_client.get(f"/proposals/{p.id}/outline?open={i}").text
+        assert label in page and all(t in page for t in texts)
+    form = {**slide_to_form(slides[-1]), "kind": "closing", "how": "\n".join(["도면을 함께 봅니다", "-", "이음부를 잽니다"])}
+    assert user_client.post(f"/proposals/{p.id}/outline/slides/{last}", data=form, follow_redirects=False).status_code == 303
+    db.refresh(p)
+    assert p.outline["slides"][-1]["bullets"] == CLOSE["bullets"] and p.outline["slides"][-1]["how"] == ["도면을 함께 봅니다", "", "이음부를 잽니다"]
+    text = export_markdown(p.outline, deck_title="제안", target="", contact=[], today=date(2026, 12, 31))
+    assert "굵은 결론: " + AFTER["how"][0] in text and "설명: 도면을 함께 봅니다" in text

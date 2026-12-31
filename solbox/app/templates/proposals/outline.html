@@ -73,7 +73,7 @@
   {% endif %}
   {% if s.key_message %}<p><strong>{{ s.key_message }}</strong></p>{% endif %}
   {% if s.subtitle %}<p>{{ s.subtitle }}</p>{% endif %}
-  {% if s.kind == "bullets" and s.bullets %}<ul>{% for b in s.bullets %}<li>{{ b }}{% if s.remains and loop.index0 < s.remains | length and s.remains[loop.index0] %} <span class="muted">남는 문제: {{ s.remains[loop.index0] }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if s.kind in ("bullets", "closing") and s.bullets %}<ul>{% for b in s.bullets %}<li>{{ b }}{% if s.kind == "closing" and s.how and loop.index0 < s.how | length and s.how[loop.index0] %} <span class="muted">{{ s.how[loop.index0] }}</span>{% endif %}{% if s.remains and loop.index0 < s.remains | length and s.remains[loop.index0] %} <span class="muted">남는 문제: {{ s.remains[loop.index0] }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if s.kind in ("kpi", "bullets", "steps") and s.kpis %}{% if s.kind != "kpi" %}<p class="muted">카드 아래 숫자 띠</p>{% endif %}<ul>{% for k in s.kpis %}<li><strong>{{ k.value }}{{ k.unit }}</strong> {{ k.label }}{% if k.note %} <span class="muted">{{ k.note }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if s.categories and s.series %}
   <p class="muted">{% if s.kind != "chart" %}카드 아래 {% endif %}{{ ont.CHART_TYPES.get(s.chart_type, "") }} 그래프{% if s.unit %} · 단위 {{ s.unit }}{% endif %}</p>
@@ -92,7 +92,7 @@
     <div><h3>{{ s.left_title }}</h3><ul>{% for b in s.left %}<li>{{ b }}</li>{% endfor %}</ul></div>
     <div><h3>{{ s.right_title }}</h3><ul>{% for b in s.right %}<li>{{ b }}</li>{% endfor %}</ul></div>
   </div>
-  {% if s.decide or s.how %}<ul>{% for b in s.left %}{% set d = (s.decide or [])[loop.index0] | default("") %}{% set h = (s.how or [])[loop.index0] | default("") %}{% if d or h %}<li><strong>{{ b }}</strong>{% if d %} <span class="muted">정할 것: {{ d }}</span>{% endif %}{% if h %} <span class="muted">정하는 방법: {{ h }}</span>{% endif %}</li>{% endif %}{% endfor %}</ul>{% endif %}
+  {% if s.kind == "diagram" and s.how %}<p class="muted">줄마다 굵은 결론</p><ul>{% for h in s.how if h %}<li>{{ h }}</li>{% endfor %}</ul>{% elif s.decide or s.how %}<ul>{% for b in s.left %}{% set d = (s.decide or [])[loop.index0] | default("") %}{% set h = (s.how or [])[loop.index0] | default("") %}{% if d or h %}<li><strong>{{ b }}</strong>{% if d %} <span class="muted">정할 것: {{ d }}</span>{% endif %}{% if h %} <span class="muted">정하는 방법: {{ h }}</span>{% endif %}</li>{% endif %}{% endfor %}</ul>{% endif %}
   {% endif %}
   {% if s.kind == "table" and s.columns %}
   <div class="tablewrap"><table>
