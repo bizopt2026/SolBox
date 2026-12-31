@@ -114,6 +114,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
   background: linear-gradient(var(--surface) 30%, transparent) center top / 100% 28px no-repeat local, linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 28px no-repeat local,
     radial-gradient(farthest-side at 50% 0, var(--line-2), transparent) center top / 100% 8px no-repeat scroll, radial-gradient(farthest-side at 50% 100%, var(--line-2), transparent) center bottom / 100% 8px no-repeat scroll; }
 .navg-title { margin: 0; padding: 0 10px 2px; font-size: var(--fs-small); font-weight: var(--fw-strong); color: var(--ink-3); letter-spacing: 0; }
+.navg-title small { margin-left: 4px; font-size: inherit; font-weight: 400; white-space: nowrap; }  /* 묶음에서 하는 일 한마디 (2027-01-01) */
 .navg a { display: flex; align-items: center; gap: 10px; padding: 6px 10px; line-height: 20px; border-radius: var(--r-sm); color: var(--ink-2); font-weight: 500; }
 .navg a:hover { background: var(--sunken); text-decoration: none; }
 .navg a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-display); }
@@ -244,6 +245,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .navg { flex: none; flex-direction: row; align-items: center; gap: 2px; padding-left: var(--s3); border-left: 1px solid var(--line); }
   .navg:first-child { padding-left: 0; border-left: 0; }
   .navg-title { padding: 0 6px 0 0; font-size: var(--fs-small); white-space: nowrap; }
+  .navg-title small { display: none; }
   .navg a { flex: none; white-space: nowrap; min-height: 40px; padding: 0 var(--s3); }
   .ni { display: none; }
   .top { position: static; padding: 8px var(--s4); flex-wrap: nowrap; height: auto; }
@@ -289,6 +291,7 @@ body.auth .page { padding: 0; max-width: 400px; margin: 0; }
   .m-menu[open]::before { content: ""; position: fixed; inset: 0; z-index: 44; background: rgb(15 23 42 / .28); }
   .m-menu[open] > summary { position: relative; z-index: 46; }
   .m-menu-groups .navg-title { padding: 0 10px 2px; }
+  .m-menu-groups .navg-title small { display: inline; }
   .m-menu-groups .navg a { min-height: 40px; padding: 0 10px; white-space: normal; }
   .m-menu-groups .ni { display: block; }
   .m-menu-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
@@ -849,7 +852,6 @@ details.card-add > .add-panel { display: flex; flex-direction: column; gap: var(
 .flow-cell:last-child { border-right: 0; }
 .flow-cell:hover { background: var(--sunken); text-decoration: none; }
 .flow-cell .flow-name { color: var(--ink-2); font-size: var(--fs-small); }
-.home-note { margin: 0; padding: 0 var(--s1); font-size: var(--fs-note); }
 .flow-cell b { font-size: 26px; font-weight: var(--fw-display); font-variant-numeric: tabular-nums; line-height: 1.15; }
 .flow-cell i { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--sunken); }
 .flow-cell i u { display: block; height: 100%; border-radius: 2px; background: var(--bar); }  /* 막대는 회색, 끝 단계(박스 등록)만 완료색. 남색은 주 버튼·현재 위치 몫 (홈 비평 2026-12-04 F10) */
@@ -1795,6 +1797,21 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .link-hist > details > summary { cursor: pointer; }
 .link-hist > details > summary h2 { display: inline; margin: 0; font-size: var(--fs-card); }
 .link-hist > details > .hist { margin-top: var(--s3); } /* 연결 이력 (2026-12-02): 접어 둔다 */
+/* 목표 진척: 지표마다 카드 하나 (2027-01-01) */
+.goal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.goal-card { margin: 0; }
+.goal-card > h2 { margin: 0; font-size: var(--fs-section); }
+.goal-now { margin: var(--s1) 0 0; color: var(--ink-3); }
+.goal-now b { color: var(--ink); font-size: 24px; font-weight: var(--fw-display); line-height: 1.3; }
+.goal-note { margin: 6px 0 0; font-size: var(--fs-note); }
+.goal-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); padding: var(--s3); border-radius: var(--r-sm); background: var(--sunken); }
+.goal-ask p { margin: 0; flex: 1 1 200px; word-break: keep-all; }
+.goal-gaps { list-style: none; margin: var(--s3) 0 0; padding: 0; border-top: 1px solid var(--line); }
+.goal-gaps li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 40px; border-bottom: 1px solid var(--line); word-break: keep-all; }
+.goal-gaps li > a { flex: none; display: inline-flex; align-items: center; min-height: 36px; }
+.goal-fold { margin-top: var(--s3); }
+.goal-fold > :not(summary) { margin-top: var(--s2); }
+@media (max-width: 860px) { .goal-grid { grid-template-columns: 1fr; } }
 /* 활동 기록 상세의 접힌 카드 둘: "원문과 파일", 이력까지 모은 "기록 정보" (2027-01-01) */
 .raw-fold > details > :not(summary), .info-fold > details > :not(summary) { margin-top: var(--s3); }
 .raw-fold h3 { margin-bottom: 0; font-size: var(--fs-body); }
@@ -1994,11 +2011,19 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .guide-flow .card-head { flex-wrap: nowrap; align-items: flex-start; } .guide-flow .card-head form { flex: none; margin: 0; }
 .guide-flow .guide-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-flow .guide-steps a { display: inline-flex; align-items: center; min-height: 28px; }
+/* 막 설치한 서버의 시작 카드: 1번만 또렷하고 나머지는 흐리다 */
+.guide-start .guide-steps { grid-template-columns: 1fr; gap: var(--s4); max-width: 640px; }
+.guide-start li:first-child b { font-size: var(--fs-section); }
+.guide-start li:first-child .guide-no { background: var(--brand); color: var(--brand-ink); }
+.guide-start .guide-act { align-items: center; gap: var(--s2) var(--s4); margin: var(--s3) 0 var(--s2); }
+.guide-start .guide-alt { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-note); }
+.guide-start .later b { color: var(--ink-3); font-weight: 500; }
+.guide-start .later .guide-no { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
 .results { margin: 0 0 var(--gap); }
 .results-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0 0 var(--s2); font-size: var(--fs-note); font-weight: 500; color: var(--ink-2); word-break: keep-all; }
 .results-cap span { color: var(--ink-3); font-weight: 400; }
 .results-cap a { margin-left: auto; display: inline-flex; align-items: center; min-height: 28px; }
-.results-band { margin: 0; }
+.results-band { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .results-band > a { display: block; min-width: 0; padding: var(--s3) var(--s4); border-right: 1px solid var(--line); color: var(--ink); word-break: keep-all; }
 .results-band > a:last-child { border-right: 0; }
 .results-band > a:hover { background: var(--bg); text-decoration: none; }
@@ -2018,20 +2043,19 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .todo-due.today { background: var(--warn-soft); color: var(--warn); }
 .todo-act { position: relative; margin: 0; }
 .todo-act .small { min-height: 32px; white-space: nowrap; }
-.todo-mine button.linklike { min-height: 24px; font-size: var(--fs-small); }
 .card > .seg + .todo-list, .card > .fu-bulk + .todo-list { margin-top: var(--s3); }
 .card > .seg + .muted { margin-top: var(--s3); }
 .todo-soon { margin-top: var(--s3); padding-top: var(--s2); border-top: 1px solid var(--line); }
 .todo-soon > summary { min-height: 32px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-note); font-weight: 500; color: var(--ink-2); cursor: pointer; }
 .todo-foot { word-break: keep-all; } .todo-foot > a { margin-right: var(--s3); }
-.todo-foot .todo-key { display: block; margin-top: 2px; font-size: var(--fs-small); }
 @media (max-width: 1099px) { .guide-flow .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
-  .results-band > a:nth-child(2) { border-right: 0; }
-  .results-band > a:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-  .results-band > a:first-child, .results-band > a:last-child { border-radius: 0; }
+  .fu-bulk > details { flex: 1 1 100%; }
 }
 @media (max-width: 600px) {
+  .results-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .results-band > a:first-child { grid-column: span 2; border-right: 0; border-bottom: 1px solid var(--line); }
+  .results-band > a:first-child, .results-band > a:last-child { border-radius: 0; }
   .guide-flow .guide-steps { grid-template-columns: 1fr; gap: var(--s2); }
   .results-band > a { padding: var(--s3); }
   .fu.todo { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 4px var(--s2); }
@@ -3036,6 +3060,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ns-form-body .grow-2 { flex: 3 1 260px; min-width: 0; }
 .ns-form-body .ns-hint { flex: 1 1 100%; order: 1; margin: 0; font-size: var(--fs-small); }
 .ns-form-body .conflict { flex: 1 1 100%; }
+.ns-form-body .ns-later { display: inline-flex; align-items: center; min-height: 36px; font-size: var(--fs-note); }
 .ns-form-body .ns-was { order: -1; color: var(--ink-2); overflow-wrap: anywhere; }
 /* 영업기회 상세의 "더 보기": 자주 보지 않는 카드를 한곳에 접는다 */
 details.more-fold { padding: 0; border-top: 0; }

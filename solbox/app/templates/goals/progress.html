@@ -1,59 +1,56 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, seg %}
 {% block title %}목표 진척{% endblock %}
-{# 사업기획 › 목표 진척 ('27 목표, 2026-12-15): 지표마다 목표 대비 실적과 센 기록. 세는 법은 app/goals.py 한 곳.
-   초안 화면이에요: 기존 부품(요약 띠 .sumband, 진행 막대 .progress, 목록 표)만 썼고, 지표 카드·기대 진척 표시는 디자인팀 시안을 받아 바꿔요 #}
+{# 사업기획 › 목표 진척: 띠 하나(고칠 기록 → 올해 첫 수주) → 지표마다 카드 하나 (디자인팀 기준 2027-01-01).
+   카드: 실적/목표·막대·%·기한, 고칠 기록, 0건이면 할 일과 버튼 하나(app/goals.py asks), 아니면 접힌 "센 기록". 세는 법은 접어 둔다 #}
 {% block content %}
 {{ page_header("목표 진척", crumbs=[(ont.NAV_GROUP_LABELS["planning"], none), ("목표 진척", none)],
-               sub=(team ~ "의 " ~ data.year ~ "년 목표 대비 실적이에요. 매번 지금 기록으로 다시 세요.") if data else "연간 목표 대비 실적을 보는 곳이에요.") }}
-{{ seg(tabs, "해") }}
+               sub=(year_line ~ (" 내가 볼 수 있는 기록만 셌어요." if partial else "")) if data else "연간 목표 대비 실적을 보는 곳이에요.") }}
+{% if tabs | length > 1 %}{{ seg(tabs, "해") }}{% endif %}
 {% if not data %}
 <p class="sumband-empty muted">아직 정해진 연간 목표가 없어요.</p>
 {% else %}
-{% if partial %}<p class="notice" role="status">내 팀이 볼 수 있는 영업기회·제안 건만 셌어요. 팀 전체 숫자는 관리자 화면에서 보여요.</p>{% endif %}
+{% include "_next_step.html" %}
 {% macro shown(m, v) %}{% if m.money %}{{ money.format_amount(v) or "0원" }}{% else %}{{ v }}건{% endif %}{% endmacro %}
-<dl class="sumband" aria-label="{{ data.year }}년 목표 요약">
-  {% for m in data.metrics %}
-  <div>
-    <dt>{{ m.label }}</dt>
-    <dd class="num big">{{ shown(m, m.done) }} <small class="muted">/ {{ ont.GOAL_PENDING_TEXT if m.pending else shown(m, m.target) }}</small></dd>
-    {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대와 % 를 빼고 실적만 보인다 #}
-    <small class="muted">목표 금액을 다시 정하고 있어요{% if m.money %} · {{ m.count }}건{% endif %}</small>
-    {% else %}
-    {% set pct = [m.percent, 100] | min %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비"><i style="width:{{ pct }}%"></i></div>
-    <small class="muted">{{ m.percent }}%{% if m.due.month != 12 or m.due.day != 31 %} · {{ m.due.month }}월 {{ m.due.day }}일까지{% endif %}{% if m.money %} · {{ m.count }}건{% endif %}</small>
-    {% endif %}
-  </div>
-  {% endfor %}
-</dl>
-<p class="muted help">{{ data.year }}년이 {{ data.elapsed }}% 지났어요.</p>
-{% for m in data.metrics %}
-<section class="card" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
-  <header class="card-head"><h2 id="h-goal-{{ m.code }}">{{ m.label }} <span class="count">{{ m.count }}건</span></h2></header>
-  <p class="muted help">{{ m.rule }}</p>
+<div class="goal-grid">
+{% for m in data.metrics %}{% set ask = asks.get(m.code) %}
+<section class="card goal-card" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
+  <h2 id="h-goal-{{ m.code }}">{{ m.label }}</h2>
+  <p class="goal-now"><b class="num">{{ shown(m, m.done) }}</b>{% if not m.pending %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}{% if m.money and m.count %} <span class="num">· {{ m.count }}건</span>{% endif %}</p>
+  {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대와 % 를 빼고 실적만 보인다 #}
+  <p class="muted goal-note">목표를 다시 정하고 있어요</p>
+  {% else %}
+  {% set pct = [m.percent, 100] | min %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비"><i style="width:{{ pct }}%"></i></div>
+  <p class="muted goal-note">{{ m.percent }}% · {{ m.due.month }}월 {{ m.due.day }}일까지</p>
+  {% endif %}
   {% if m.gaps %}
-  <div class="notice" role="status"><b>고쳐야 셀 수 있는 기록 {{ m.gaps | length }}건</b>
-    <ul class="fu-mini">{% for g in m.gaps %}<li><a href="{{ g.url }}">{{ g.name }}</a> <span class="muted">· {{ g.why }}</span></li>{% endfor %}</ul>
-  </div>
+  <ul class="goal-gaps" aria-label="고칠 기록">{% for g in m.gaps %}<li><span><b>{{ g.name }}</b> <span class="muted">· {{ g.why }}</span></span> <a href="{{ g.url }}" aria-label="고치기: {{ g.name | truncate(60) }}">고치기</a></li>{% endfor %}</ul>
   {% endif %}
   {% if m.rows %}
-  <div class="tablewrap"><table class="list-table">
-    <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("사업성 검토 완료일" if m.code == "proposal" else "제안 준비됨(박스 등록) 날") }}</th>{% if m.code in ("won", "joint") %}<th class="col-sec">수주 확정 금액</th><th class="col-sec">공동 수주</th>{% endif %}</tr></thead>
-    <tbody>
-    {% for r in m.rows %}
-      <tr>
-        <td><a href="{{ r.url }}">{{ r.name }}</a>{% if r.customer %} <span class="muted">· {{ r.customer }}</span>{% endif %}</td>
-        <td class="col-sec num">{{ kdate(r.on) }}</td>
-        {% if m.code in ("won", "joint") %}<td class="col-sec num">{{ money.format_amount(r.amount) or "–" }}</td>
-        <td class="col-sec">{% if r.joint %}공동{% if r.joint_with %} · {{ r.joint_with }}{% endif %}{% else %}<span class="muted" aria-label="없음">–</span>{% endif %}</td>{% endif %}
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
+  <details class="goal-fold">
+    <summary>센 기록 {{ m.count }}건</summary>
+    <div class="tablewrap"><table class="list-table">
+      <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("검토 완료일" if m.code == "proposal" else "준비된 날") }}</th>{% if m.code == "won" %}<th class="col-sec">확정 금액</th>{% elif m.code == "joint" %}<th class="col-sec">함께한 곳</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for r in m.rows %}
+        <tr>
+          <td><a href="{{ r.url }}">{{ r.name }}</a>{% if r.customer %} <span class="muted">· {{ r.customer }}</span>{% endif %}</td>
+          <td class="col-sec num">{{ kdate(r.on) }}</td>
+          {% if m.code == "won" %}<td class="col-sec num">{{ money.format_amount(r.amount) or "–" }}{% if r.joint %} <span class="muted">공동{% if r.joint_with %} · {{ r.joint_with }}{% endif %}</span>{% endif %}</td>
+          {% elif m.code == "joint" %}<td class="col-sec">{{ r.joint_with or "–" }}</td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+  {% elif ask %}
+  <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.href %}<a class="button small" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
   {% else %}
-  <p class="muted">아직 센 기록이 없어요.</p>
+  <p class="muted goal-note">센 기록이 없어요.</p>
   {% endif %}
+  <details class="goal-fold"><summary>세는 법</summary><p class="muted">{{ m.rule }}</p></details>
 </section>
 {% endfor %}
+</div>
 {% endif %}
 {% endblock %}

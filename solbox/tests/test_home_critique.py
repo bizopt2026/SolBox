@@ -39,7 +39,7 @@ def test_home_lists_date_only_step_as_fix_link(user_client, db):
     page = user_client.get("/").text
     card = page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
     row = card.split(f'data-opp="{o.id}"', 1)[1].split("</li>", 1)[0]
-    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
+    assert f'href="/opportunities/{o.id}?do=next#next-step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
     assert "다음 할 일을 적어 주세요" in row and "3일 지남" in row
 
 
@@ -64,8 +64,7 @@ def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
     assert row.count('class="todo-due') == 1 and 'class="todo-due late"' in row and "3일 지남" in row  # 가장 심한 사유 하나만 배지
     small = row.split('class="fu-src"', 1)[1].split("</small>", 1)[0]
     assert "예상 수주일" in small and "지남" in small and "3일 지남" not in small  # 나머지는 흐린 글, 배지가 말한 것은 되풀이하지 않는다
-    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 고치기: 관제 도입">고치기</a>' in row
-    assert "일 넘게 기록이 없는 건이에요" in _stale_card(page)  # "챙겨야 할 건" 기준 (F17)
+    assert f'href="/opportunities/{o.id}?do=done#next-step" aria-label="끝냈어요: 관제 도입">끝냈어요</a>' in row
 
 
 def test_warn_only_reason_is_text_not_badge(user_client, db):
@@ -74,7 +73,7 @@ def test_warn_only_reason_is_text_not_badge(user_client, db):
     row = _row(user_client.get("/").text, o)
     assert "badge" not in row and "late" not in row and '<b>' not in row.replace('<b class="todo-kind">', "")
     assert '<span class="todo-due">날짜 없음</span>' in row and "다음 할 일을 적어 주세요" in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
-    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
+    assert f'href="/opportunities/{o.id}?do=next#next-step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
 
 
 def test_stale_chip_hidden_when_card_is_shown(user_client, db):
@@ -101,12 +100,14 @@ def _blank_fu(db, *owners):
     return a
 
 
-def test_take_band_says_what_it_does_and_marks_rows(user_client, db):
-    _blank_fu(db, "", "")
-    page = user_client.get("/").text
-    assert "내 담당으로 2건 받기</button>" in page and "가져오기" not in page
-    card = page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
-    assert card.count('<span class="fu-unlinked">담당 없음</span>') == 2
+def test_take_band_says_what_it_does_and_shows_the_rows(user_client, db):
+    """받기 띠는 "내 할 일" 탭에만 있고, 무엇을 받는지 펴서 볼 수 있다. 남의 이름이 적힌 것은 넣지 않는다."""
+    _blank_fu(db, "", "kim", "lee")
+    assert "건 받기</button>" not in user_client.get("/").text  # 전체 보기의 줄은 읽기 쉽게 둔다
+    page = user_client.get("/?fu=mine").text
+    assert "내 담당으로 2건 받기</button>" in page and "담당이 정해지지 않은 후속 조치 2건" in page
+    band = page.split('class="fu-bulk"', 1)[1].split("</form>", 1)[0]
+    assert "일 0" in band and "일 1" in band and "일 2" not in band
 
 
 def test_take_notice_has_count_and_undo(user_client, db):
@@ -207,7 +208,8 @@ def test_flash_actions_do_not_wrap():
 
 # ---- F13·F15·F21: 폭별 ----
 
-def test_tablet_top_bar_has_upload_and_phone_header_button_is_secondary(user_client):
+def test_tablet_top_bar_has_upload_and_phone_header_button_is_secondary(user_client, db):
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     page = user_client.get("/").text
     assert '<a class="top-up" href="/intake/new">+ 파일 올리기</a>' in page
     assert 'aria-keyshortcuts="w"' in page.split('class="page-header', 1)[1].split("</header>", 1)[0]
@@ -225,9 +227,10 @@ def test_flow_bars_are_grey_and_only_last_is_done_color():
     assert ".flow-cell.last i u { background: var(--ok); }" in css and ".flow-cell.last { background" not in css
 
 
-def test_empty_research_is_one_line_not_a_card(user_client):
+def test_empty_research_takes_no_room(user_client, db):
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     page = user_client.get("/").text
-    assert 'id="h-res"' not in page and '아직 리서치 결과가 없어요. <a href="/research">리서치 화면 보기</a>' in page
+    assert 'id="h-res"' not in page and "아직 리서치 결과가 없어요" not in page
 
 
 def test_upload_bundle_sits_right_after_today(user_client, db, settings):
@@ -244,4 +247,4 @@ def test_small_text_and_tap_targets():
     css = _css()
     assert ".search kbd { font: inherit; font-size: var(--fs-small);" in css
     assert ".flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px;" in css
-    assert ".todo-act .small { min-height: 32px;" in css and ".todo-mine button.linklike { min-height: 24px;" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css
+    assert ".todo-act .small { min-height: 32px;" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css

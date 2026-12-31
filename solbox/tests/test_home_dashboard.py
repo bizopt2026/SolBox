@@ -23,9 +23,10 @@ def world(db, user_client):
 
 
 def test_summary_sentence_omits_zero_parts():
-    assert summary_sentence(1, 2) == "기한이 지난 후속 조치 1건, 확인 대기 2건"
-    assert summary_sentence(0, 2) == "확인 대기 2건"
-    assert summary_sentence(3, 0) == "기한이 지난 후속 조치 3건"
+    assert summary_sentence(1, 2) == "기한이 지난 일 1건, 확인할 파일 2건이 있어요"
+    assert summary_sentence(0, 2) == "확인할 파일 2건이 있어요"
+    assert summary_sentence(3, 0) == "기한이 지난 일 3건이 있어요"
+    assert summary_sentence(0, 0, now=4) == "오늘 할 일 4건이 있어요"
     assert "없어요" in summary_sentence(0, 0)
 
 
@@ -50,7 +51,7 @@ def test_home_numbers_match_direct_counts(user_client, db, world, monkeypatch):
     open_n = db.scalar(select(func.count()).select_from(Opportunity).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)))
     assert f'?stage=open">{open_n}건' in page
     overdue = db.scalar(select(func.count()).select_from(FollowUp).where(FollowUp.done.is_(False), FollowUp.due < TODAY))
-    assert f"기한이 지난 후속 조치 {overdue}건, 확인 대기 1건" in page and "11월 20일 금요일" in page
+    assert f"기한이 지난 일 {overdue}건, 확인할 파일 1건" in page and "11월 20일 금요일" in page
     assert "4일 지남" in page and "정리 중 1건" in page
 
 
@@ -91,10 +92,13 @@ def test_home_query_count_is_bounded(app, user_client, db, world):
     assert large <= small + 4 and large <= 32, (small, large)  # 31: 새 입찰 공고 수 한 번, 32: 관심 발주계획 공고 수 한 번 (2026-12-10, 기록 수와 무관)  # 조건부 질의(묶음 파일 수 등)만 더해지고 기록 수와는 무관
 
 
-def test_home_empty_database_renders_intentionally(user_client):
+def test_home_empty_database_renders_intentionally(user_client, db):
     page = user_client.get("/").text
-    assert "급한 일은 없어요" in page and "처리할 후속 조치가 없어요." in page and "<b>0</b>" in page
-    assert "소개서·녹취록·사진을 올리면" in page
+    assert "소개서 하나만 올리면 시작할 수 있어요." in page and "급한 일" not in page
+    db.add(Solution(name="첫 솔루션"))
+    db.commit()
+    page = user_client.get("/").text
+    assert "급한 일은 없어요" in page and "오늘 할 일이 없어요." in page and "<b>0</b>" in page
 
 
 class _Links(HTMLParser):

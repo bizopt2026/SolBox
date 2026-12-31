@@ -44,10 +44,10 @@ def test_server_error_page_is_friendly_and_leaks_nothing(app, user_client, caplo
 def test_fresh_install_guide_only_when_nothing_exists(user_client, db):
     assert is_fresh_install(db)
     page = user_client.get("/").text
-    assert "처음 시작하기" in page and "파일 올리기" in page and "정리안 확인" in page and "제안 만들기" in page
+    assert "솔박스 시작하기" in page and "파일 올리기" in page and "제안 만들기" in page and "수주 적기" in page
     db.add(Customer(name="고객")); db.commit()
     assert not is_fresh_install(db)
-    assert "처음 시작하기" not in user_client.get("/").text
+    assert "솔박스 시작하기" not in user_client.get("/").text
 
 
 def test_fresh_install_each_kind_hides_guide(db):

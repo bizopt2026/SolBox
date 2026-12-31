@@ -94,9 +94,9 @@ def test_nav_prefetch_skips_pages_that_record_a_visit():
 def test_menu_links_carry_prefetch_mark(admin_client):
     page = admin_client.get("/activities").text
     assert '<script type="speculationrules">' in page
-    assert '<a href="/customers" data-prefetch>' in page
+    assert '<a href="/customers" data-prefetch ' in page
     assert '<a href="/bids" data-prefetch' not in page and '<a href="/admin/users" data-prefetch' not in page
-    assert '<a href="/activities" aria-current="page">' in page  # 지금 화면은 미리 받지 않는다
+    assert '<a href="/activities" aria-current="page" title=' in page  # 지금 화면은 미리 받지 않는다
     assert 'rel="preload" href="/static/fonts/PretendardVariable.woff2" as="font"' in page
 
 

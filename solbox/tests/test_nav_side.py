@@ -24,6 +24,18 @@ def test_top_bar_holds_tools_only(admin_client):
         assert cls not in top and cls not in CSS
 
 
+def test_every_menu_says_what_it_is_for(admin_client):
+    """묶음 이름 옆 한마디와 메뉴마다 한 줄 (2027-01-01): 새 메뉴를 더하면 설명도 더한다."""
+    from app import ontology
+
+    items = (*ontology.NAV_ITEMS, *ontology.ADMIN_NAV_ITEMS)
+    assert {i.path for i in items} == set(ontology.NAV_HINTS) and set(ontology.NAV_GROUP_LABELS) == set(ontology.NAV_GROUP_HINTS)
+    assert all(len(x) <= 25 for x in ontology.NAV_HINTS.values()) and all(len(x) <= 10 for x in ontology.NAV_GROUP_HINTS.values())
+    side = _side(admin_client.get("/activities").text)
+    for i in items:
+        assert re.search(rf'<a href="{i.href}"[^>]* title="{ontology.NAV_HINTS[i.path]}">', side), i.path
+
+
 def test_side_has_every_group_in_order(user_client):
     side = _side(user_client.get("/activities").text)
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)

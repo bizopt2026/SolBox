@@ -15,7 +15,7 @@ def _kim(db):
 
 def test_home_work_strip_counts(user_client, db):
     kim = _kim(db)
-    db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제")])
+    db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제"), Customer(name="첫 고객")])
     db.commit()
     page = user_client.get("/").text
     strip = page.split('aria-label="그 밖에 챙길 것"')[1].split("</nav>")[0]

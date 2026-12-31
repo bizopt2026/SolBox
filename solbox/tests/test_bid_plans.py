@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app import bid_plans, bids, g2b
-from app.models import BidNotice, BidPlan, BidPlanMark
+from app.models import BidNotice, BidPlan, BidPlanMark, Customer
 from tests.conftest import make_user
 
 FIX = Path(__file__).parent / "fixtures" / "g2b"
@@ -157,6 +157,8 @@ def test_list_detail_and_links(db, user_client):
 
 def test_starred_plan_noticed_shows_on_home(db, user_client):
     lamp, _ = stored(db)
+    db.add(Customer(name="첫 고객"))  # 막 설치한 서버의 시작 카드가 아닌 홈
+    db.commit()
     r = user_client.post(f"/bid-plans/{lamp.id}/star", data={"next": "/bid-plans"}, follow_redirects=False)
     assert "notice=bid_plan_starred" in r.headers["location"]
     assert "관심 발주계획 공고" not in user_client.get("/").text
