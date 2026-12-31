@@ -106,7 +106,7 @@ def memo_list(request: Request, box: str = "todo", q: str = "", page: str = "1",
     undo = [i for i in (request.query_params.get("undo_id") or "").split(",") if parse_id(i) is not None][:memo_batch.MAX_BATCH]
     return render(request, "memos/list.html", pg=pg, rows=rows, q=q, box=box, tabs=tabs, connected=db.get(ThingzKey, user.id) is not None,
                   groups=GROUPS, group_counts={s: sum(1 for i, x in states.items() if x == s and (box == "all" or where[i] == box)) for s in GROUPS},
-                  undo=undo, customer_names=names, **_row_ctx())
+                  undo=undo, customer_names=names, waiting=waiting, todo_count=counts["todo"], **_row_ctx())
 
 
 def _row_ctx() -> dict:

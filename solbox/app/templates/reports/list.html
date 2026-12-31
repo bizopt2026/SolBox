@@ -4,6 +4,7 @@
 {% block content %}
 {{ list_head(ont.label("report"), pg, unit, "/reports/new", type="report") }}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.CODE_LISTS["report_unit"].label, search=false) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% if resume %}<p class="notice next-line" role="note" id="report-resume">아직 확정하지 않은 보고가 있어요: {{ report_label(resume) }} <a class="button small" href="/reports/{{ resume.id }}">이어서 쓰기</a></p>{% endif %}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
   <thead><tr><th>{{ ont.label("report") }}</th>{% if team_names %}<th class="col-sec">팀</th>{% endif %}<th class="col-sec">{{ ont.prop("report", "status") }}</th><th class="col-sec">만든 사람</th><th class="col-sec">수정일</th></tr></thead>

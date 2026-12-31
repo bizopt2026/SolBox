@@ -210,7 +210,7 @@ POST_NOTICES = {
     "/proposals/{proposal_id}/outline/slides/{index}/ai": "busy, ai_off, (작업이 시작되면 진행 상자)", "/proposals/{proposal_id}/outline/slides/{index}/undo": "slide_restored",
     "/proposals/{proposal_id}/deck/pdf": "pdf_built, pdf_failed, pdf_unavailable",
     "/reports": "report_created, report_exists", "/reports/{report_id}/summary": "saved", "/reports/{report_id}/notes": "saved",
-    "/reports/{report_id}/check": "report_checked", "/reports/{report_id}/plan": "report_planned, report_planned_unlinked",
+    "/reports/{report_id}/check": "report_checked", "/reports/{report_id}/plan": "report_planned, report_planned_unlinked, report_confirmed",
     "/reports/{report_id}/quick": "report_planned, report_planned_unlinked, report_confirmed", "/reports/{report_id}/confirm": "report_confirmed", "/reports/{report_id}/unconfirm": "report_unconfirmed, report_unconfirm_blocked",
     "/reports/{report_id}/files": "report_file_built, report_not_confirmed", "/reports/{report_id}/delete": "deleted",
     "/reports/{report_id}/ai/summary": "busy, ai_off, (작업이 시작되면 진행 상자; 요약 글이 있는데 확인하지 않았으면 되묻는 줄을 그린 실적 단계)", "/reports/{report_id}/ai/plan": "busy, ai_off, (작업이 시작되면 진행 상자)",
