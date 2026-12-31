@@ -50,14 +50,14 @@ def test_single_flow(app, user_client, db, settings, fake_claude):
     _sol(db, "보류된 것", stage="hold")
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "AI 추천" in page
+    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "AI 업셀링 포인트" in page
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert nloc(r).startswith(f"/dept-opportunities/{d.id}?notice=dept_ai_started")
     db.expire_all()
     job = db.get(AIJob, db.get(DeptOpportunity, d.id).ai_job_id)
     assert job.kind == "dept_opp_upsell" and job.input == {"ids": [d.id]}
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "AI 추천을 만드는 중" in page and re.search(r'action="/dept-opportunities/%d/ai"[^>]*>\s*<button[^>]*disabled' % d.id, page)
+    assert "AI 업셀링 포인트를 만드는 중" in page and re.search(r'action="/dept-opportunities/%d/ai"[^>]*>\s*<button[^>]*disabled' % d.id, page)
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert "notice=busy" in nloc(r)  # 진행 중이면 새 작업을 넣지 않는다
 
@@ -222,7 +222,7 @@ def test_clean_drops_unknown_ids(app, user_client, db, settings, fake_claude):
     assert d.ai_suggestions == [] and d.ai_checked_at is not None and d.ai_job_id is None
     assert other.ai_suggestions == [] and other.ai_checked_at is None  # 보내지 않은 건은 건드리지 않는다
     assert d.id not in {x.id for x in dept_opps.batch_targets(db)}
-    assert "맞는 솔루션을 찾지 못했어요" in user_client.get(f"/dept-opportunities/{d.id}").text
+    assert "맞는 솔루션과 자료를 찾지 못했어요" in user_client.get(f"/dept-opportunities/{d.id}").text
 
 
 def test_untrusted_fenced(app, user_client, db, settings, fake_claude):

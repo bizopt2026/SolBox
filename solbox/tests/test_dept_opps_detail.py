@@ -42,7 +42,7 @@ def test_detail_shows_source_readonly(user_client, db):
     assert "12.3억" in page or "12억" in page
     assert f'href="/dept-opportunities/{d.id}/edit"' in page
     assert f'href="/activities/new?dept_opportunity_id={d.id}"' in page
-    assert "업셀링 후보 솔루션" in page and "AI 추천" in page
+    assert "업셀링 후보 솔루션" in page and "AI 업셀링 포인트" in page
     assert f"/dept-opportunities/{d.id}/delete" not in page  # 삭제 없음 (원본이 SAP)
     form = user_client.get(f"/dept-opportunities/{d.id}/edit").text
     assert 'name="review_status"' in form and 'name="customer_id"' in form and 'name="memo"' in form and 'name="_rev"' in form

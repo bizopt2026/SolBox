@@ -8,7 +8,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import cowork, ontology
+from app import cowork, materials, ontology
 from app.ai.proposal_tasks import ROLE_LABELS, _chat_answer
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, load_prompt
@@ -77,6 +77,16 @@ def _kinds_text(code: str, target=None) -> str:
     return "\n" + "\n".join(f"   - `{k}`({cowork.suggestion_label(k, code)}): {_kind_help(k)}" if _kind_help(k) else f"   - `{k}`({cowork.suggestion_label(k, code)})" for k in kinds)
 
 
+def _chat_materials(db: Session, thread: AIThread, target, recent: list) -> list[materials.Info]:
+    """이 대화가 읽을 리서치 자료 몇 건: 이 기록에 붙인 것, 사업 방향·사업 모델은 기록과 마지막 질문에 맞는 것도 (`ontology.MATERIAL_CHAT_AUTO`)."""
+    code = thread.target_type
+    if code not in ontology.MATERIAL_TARGETS:
+        return []
+    auto = code in ontology.MATERIAL_CHAT_AUTO
+    asked = next((m.content or "" for m in reversed(recent) if m.role == "user"), "")
+    return materials.for_ai(db, code, target.id, materials.text_of(code, target) + "\n" + asked if auto else "", limit=materials.AI_LIMIT if auto else 0)
+
+
 def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -> str:
     thread = db.get(AIThread, input.get("thread_id"))
     if thread is None:
@@ -89,14 +99,16 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     recent = list(db.scalars(select(AIMessage).where(AIMessage.thread_id == thread.id, AIMessage.role != "web")
                              .order_by(AIMessage.id.desc()).limit(cowork.HISTORY_LIMIT)))[::-1]
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(m.role, m.role)}]\n{_safe(m.content or '')}" for m in recent)
+    found = _chat_materials(db, thread, target, recent)
+    material_text, material_ids = materials.prompt_block(found), {m.id for m in found}
     prompt = load_prompt(
-        "cowork_chat", today=date.today().isoformat(), instructions=_safe(ctx.instructions), strategies=_safe(ctx.strategies),
+        "cowork_chat", research_materials=material_text, today=date.today().isoformat(), instructions=_safe(ctx.instructions), strategies=_safe(ctx.strategies),
         record=_safe(ctx.record), files=_safe(ctx.files), web=_safe(cowork.web_memos(thread)) or "(웹 조사 메모 없음)", conversation=conversation or "(없음)",
         suggest_kinds=_kinds_text(thread.target_type, target), status_codes=", ".join(f"`{c}`({n})" for c, n in cowork.status_codes(thread.target_type).items()),
     )
     tid, code, target_id, item, job_id, bind = thread.id, thread.target_type, thread.target_id, thread.target_item, input.get("_job_id"), db.get_bind()
     asker = next((m.user_id for m in reversed(recent) if m.role == "user"), None)
-    source, said = ctx.source + "\n" + cowork.web_evidence(thread), "\n".join(m.content or "" for m in recent if m.role == "user")
+    source, said = ctx.source + "\n" + cowork.web_evidence(thread) + "\n" + material_text, "\n".join(m.content or "" for m in recent if m.role == "user")
     basis_rev = cowork.basis_rev(target)  # AI가 읽은 때의 기록: 반영할 때 그 뒤 바뀌었으면 막는다 (리서치 항목은 고치지 않아 "")
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡지 않는다
     text = _chat_answer(runner, prompt, bind, job_id, settings.ai_timeout_s, allowed_tools=NO_TOOLS).strip()
@@ -114,6 +126,9 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
     db.add(AIMessage(thread_id=tid, role="assistant", content=answer, user_id=asker,
                      suggestions=[] if target is None else cowork.clean_suggestions(raw, code, source, said, basis_rev, target)))
     thread.active_job_id = None
+    cited = [i for i in materials.cited_ids(answer) if i in material_ids]
+    if cited and target is not None:
+        materials.record_citations(db, code, target_id, {i: ["AI 대화"] for i in cited}, merge=True)
     db.commit()
     return answer
 

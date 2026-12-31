@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import detail_head, meta_card, pill %}
 {% from "_related.html" import related_card, main_cards %}
+{% from "_materials.html" import material_card %}
 {% block title %}{{ s.title }}{% endblock %}
 {% block content %}
 {% set status_badges %}{{ pill("strategy_status", s.status) }}{% if active %} <span class="badge tone-ok">잣대로 쓰는 중</span>{% endif %}{% endset %}
@@ -26,6 +27,7 @@
         <dt>{{ ont.prop("strategy", "instructions") }}</dt><dd>{{ s.instructions or "–" }}</dd>
       </dl>
     </section>
+    {{ material_card("strategy", s, help="붙인 자료는 이 방향의 AI 대화가 먼저 읽고, 쓴 문장마다 출처를 달아요.") }}
     {% set owner_url = "/strategies/" ~ s.id %}{% include "_workspace_files.html" %}
     {% include "_workspace_changes.html" %}
     {{ related_card(related, hide_empty=true) }}

@@ -581,6 +581,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.state.templates.env.globals["code_changed_on_disk"] = code_changed_on_disk
     from app.markdown_lite import render_markdown
+    from app.sources import SourceLookup
     from app.proposals import check_items, check_summary_text, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_check_summary, target_name, unresolved_check_count
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
@@ -670,6 +671,16 @@ def create_app(settings: Settings) -> FastAPI:
         return render_markdown(text, ctx.get("src"))
 
     app.state.templates.env.filters["md"] = md_filter
+
+    @pass_context
+    def material_md(ctx, text):
+        """AI 대화의 답: 리서치 자료를 인용한 답이면 사본 경로를 출처 칩으로 (그 밖의 답은 `md` 그대로)."""
+        target = (ctx.get("cw") or {}).get("target")
+        if not materials.cited_ids(text) or target is None or (session := object_session(target)) is None:
+            return render_markdown(text)
+        return render_markdown(text, SourceLookup(session, ui=True))
+
+    app.state.templates.env.filters["material_md"] = material_md
 
     from app.routers import (
         activities, admin, auth, bms, contacts as contacts_router, customers, files, home, intake, jobs, opportunities, dept_opportunities, partners, projects, proposal_outline,

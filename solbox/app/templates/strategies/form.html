@@ -17,6 +17,9 @@
       {{ text_field(ont.prop("strategy", "consensus"), "consensus", form.consensus, rows=5, help="AI가 다른 기록을 잴 때 읽는 몇 줄이에요. 예: 공공 에너지·지자체 우선, 민간 제조는 기존 고객만.") }}
       {{ text_field(ont.prop("strategy", "body"), "body", form.body, rows=6, help="배경·목표·근거를 자유롭게 적어요.") }}
       {{ text_field(ont.prop("strategy", "instructions"), "instructions", form.instructions, rows=3, help="이 방향 공간의 대화에서 AI가 지킬 것 (예: 숫자를 먼저, 짧게).") }}
+      {% if not strategy %}{# 만든 뒤에는 상세의 "참고한 리서치 자료" 카드에서 붙이고 뺀다 #}
+      {% from "_materials.html" import material_picker %}
+      <div class="wide">{{ material_picker(mat_options, form.material_ids or [], "고른 자료는 이 방향의 AI 대화가 먼저 읽고, 쓴 문장마다 출처를 달아요.") }}</div>{% endif %}
     </div>
   </section>
   {{ save_bar("/strategies/" ~ strategy.id if strategy else "/strategies") }}

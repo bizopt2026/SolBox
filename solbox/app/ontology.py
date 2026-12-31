@@ -467,6 +467,7 @@ CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
 CANDIDATE_TONE = "tone-violet"
 # 리서치 자료를 쓰는 기록 (사용자 결정 2026-12-31, app/materials.py `material_uses`). 순서 = 쓰인 곳에 보이는 순서
 MATERIAL_TARGETS = ("proposal", "strategy", "dept_opportunity", "opportunity", "bm", "bid_notice", "report")
+MATERIAL_CHAT_AUTO = ("strategy", "bm")  # AI 대화가 붙이지 않은 자료도 관련 있으면 함께 읽는 대상. 그 밖의 대상은 사람이 붙인 자료만 읽는다
 MATERIAL_HOW = {"ai": "AI가 근거로 인용", "user": "붙여 둠"}  # 쓰인 곳 한 줄의 쓰임 (`research_materials.Use.by`)
 MATERIAL_STATES = {"ok": "본문 확인", "unopened": "본문 미확인", "none": "출처 없음"}  # 자료의 근거 상태 (원래 조사의 출처를 열어 봤는가)
 MATERIAL_STATE_TONES = {"unopened": "tone-warn", "none": "tone-bad"}
@@ -581,7 +582,7 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report", "bid_notice", "customer_need", "customer", "bm")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
-    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "리서치 자료를 근거로 배경과 방향을 다듬어 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
     "initiative": ("다음 할 일을 정리해 줘", "이 과제가 방향에 맞는지 점검해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "solution": ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘", "이 솔루션을 팀 방향에 비춰 평가해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
