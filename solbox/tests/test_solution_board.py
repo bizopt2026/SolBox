@@ -223,7 +223,7 @@ def test_preview_shows_what_the_list_shows(user_client, db):
     db.commit()
     r = _preview(user_client, s)
     for text in ("실내 공기질", "환기를 조절해요", "(주)가온전기", "박스 등록", "환경", "구축형", "건물에 제안", "오피스", "12월 3일", ">공기</span>", f'href="/solutions/{s.id}">상세 열기',
-                 f'href="/proposals/new?solution_id={s.id}">제안 만들기', f'href="/solutions/{s.id}/edit">수정', "data-ov-close"):
+                 f'href="/proposals/new?solution_id={s.id}">제안 만들기', "data-ov-save disabled>수정", "data-ov-close"):
         assert text in r.text, text
     assert "메모는 상세에서" not in r.text and "<html" not in r.text and "delete" not in r.text
 
@@ -417,4 +417,7 @@ def test_preview_picks_the_field(user_client, db):
     page = _preview(user_client, s).text
     pick = page[page.index("<select"):page.index("</select>")]
     assert f'data-rev="{guards.rev_of(s)}"' in pick and f'<option value="{a}" selected>환경' in pick and f'value="{empty}">빈 분야' in pick
+    assert f'data-saved="{a}"' in pick
+    assert re.search(r"<button[^>]* data-ov-save disabled>수정</button>", page) and f"/solutions/{s.id}/edit" not in page, "미리보기의 수정은 그 자리에서 저장한다 (바꾼 것이 없으면 잠김)"
+    assert f'href="/solutions/{s.id}"' in page and f'href="/solutions/{s.id}/edit">수정</a>' in user_client.get(f"/solutions/{s.id}").text, "다른 값은 상세 → 수정"
     assert "옛 분야" not in pick and '<option value="">(분야 미지정)' in pick and '<label for="ov-field">' in page

@@ -2610,12 +2610,14 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ov-prev dt { margin: 0; font-size: inherit; }
 .ov-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ov-foot .confirm-inline { flex: 1 1 100%; }
+#solution-preview .ov-foot { position: sticky; bottom: 0; margin-bottom: -20px; padding-bottom: 20px; background: var(--surface); }  /* 내용이 길어도 "수정"이 늘 보이게 */
 .ov-scrim { display: none; }
 @media (max-width: 759px) {
   .ov-scrim { display: block; position: fixed; inset: 0; z-index: 48; background: var(--scrim); }
   .ov-prev, .ov-prev.left { z-index: 50; top: auto; left: 0; right: 0; width: auto; max-height: 78vh; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
   .ov-prev dl { grid-template-columns: 68px minmax(0, 1fr); }
   .ov-x { width: 44px; min-height: 44px; margin: -8px -10px 0 0; }
+  #solution-preview .ov-foot { margin-bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
   .ov-acts .button, .ov-foot .button, .ov-foot button { min-height: 44px; }
 }
 
