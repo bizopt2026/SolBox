@@ -127,6 +127,20 @@ def test_other_team_cannot_reach_the_record_or_undo_with_its_number(world, db):
     assert mine.needs[0].opportunity_id == secret.id
 
 
+@pytest.mark.parametrize("needs", [True, False])
+def test_minutes_waiting_for_review_cannot_be_attached(world, db, needs):
+    """확인 전 회의록은 띠에도 없고, 주소를 바로 불러도 이어지지 않는다. 확인한 뒤에는 된다."""
+    o = _opp(db, world)
+    a = _activity(db, world, *([(world["customer"].id, "전기료")] if needs else []), review_state="pending")
+    assert "붙이기" not in _strip(_page(world, a))
+    assert "need_attach_gone" in nloc(_attach(world, a, o.id))
+    db.expire_all()
+    assert a.opportunities == [] and all(n.opportunity_id is None for n in a.needs)
+    a.review_state = "done"
+    db.commit()
+    assert "attached" in nloc(_attach(world, a, o.id))
+
+
 def test_a_colleague_who_linked_first_wins(world, db, monkeypatch):
     cid = world["customer"].id
     o, theirs = _opp(db, world), _opp(db, world, name="동료가 먼저")

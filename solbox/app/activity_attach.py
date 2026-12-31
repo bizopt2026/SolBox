@@ -51,6 +51,8 @@ def waiting(activity: Activity) -> list[CustomerNeed]:
 def choices(db: Session, user: User, activity: Activity) -> list[Opportunity]:
     """이 기록을 붙일 수 있는 영업기회 (최근 고친 순). 니즈가 하나도 없는 기록은 이어진 고객의 것이고, 이미 영업기회에 이어졌으면 없다."""
     needs = waiting(activity)
+    if activity.review_state == ontology.REVIEW_PENDING:  # 확인 전 회의록은 기록한 사람이 읽고 확인한 뒤에 붙인다 (띠도 붙이기를 권하지 않는다)
+        return []
     if needs:
         customers = {needs[0].customer_id}
     elif activity.needs or activity.from_team_chat or visibility.visible_rows(db, user, activity.opportunities):
