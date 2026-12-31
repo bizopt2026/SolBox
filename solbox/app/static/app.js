@@ -1925,7 +1925,7 @@
   function save(id, rev, field, undo) {
     var body = new URLSearchParams({ field_id: field, _rev: rev }), item = rowOf(id), pick = picker(), was = document.activeElement;
     if (saving[id]) return;
-    if (undo) { body.set("undo", "1"); body.set("seen", undo.seen); }
+    if (undo) { body.set("undo", "1"); body.set("seen", undo.seen); body.set("was", undo.was); }
     saving[id] = true;
     if (item) item.classList.add("saving");
     if (pick && pick.dataset.id === String(id)) pick.disabled = true; else pick = null;
@@ -1935,7 +1935,7 @@
     }).then(function (x) {
       var now = x.d.now;
       if (now) settle(now, x.ok);
-      say(x.d.text, x.ok ? "ok" : "warn", x.ok && "back" in x.d ? function () { save(id, now.rev, x.d.back, { seen: now.field }); } : null);
+      say(x.d.text, x.ok ? "ok" : "warn", x.ok && "back" in x.d ? function () { save(id, now.rev, x.d.back, { seen: now.field, was: x.d.stamp || "" }); } : null);
     }).catch(function () {
       if (pick) pick.value = Array.prototype.filter.call(pick.options, function (o) { return o.defaultSelected; })[0].value;
       say("옮기지 못했어요. 다시 시도해 주세요.", "error");

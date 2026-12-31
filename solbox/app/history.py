@@ -1,4 +1,4 @@
-"""칸 이력 (2026-12-02): BM 의 구분·개발 단계·운영 상태, 솔루션의 발굴 단계, 고객 니즈의 상태·묶인 영업기회.
+"""칸 이력 (2026-12-02): BM 의 구분·개발 단계·운영 상태, 솔루션의 발굴 단계·분야, 고객 니즈의 상태·묶인 영업기회.
 
 남기기는 `guards` 의 flush 처리기가 `stamp` 로 한 곳에서 한다 (화면 저장·단계 버튼·올리기·AI 반영 어디서 바뀌어도 남는다).
 칸 목록·이름표·코드 이름은 `ontology.HISTORY_*`. 상세 화면 카드(`_workspace_changes.html`)는 `change_rows` 를 읽는다."""
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import ontology
 from app.idparse import parse_id
-from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, TextChange, User
+from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
 
@@ -21,6 +21,13 @@ TARGETS = {
 }
 # 만들 때 flush 전에 채워 두는 기본값 (이력에 처음 값이 남도록)
 _DEFAULTS = {"bm": {"kind": ontology.BM_KIND_EXISTING}, "solution": {"stage": ontology.STAGE_DEFAULT}, "customer_need": {"status": "new"}}
+
+
+def _field_name(session: Session, field_id) -> str:
+    """분야 이력은 번호가 아니라 그때의 이름을 적는다: 나중에 분야 이름이 바뀌거나 지워져도 줄이 그대로 읽힌다."""
+    with session.no_autoflush:
+        found = session.get(SolutionField, field_id) if field_id else None
+    return found.name if found is not None else ontology.SOLUTION_FIELD_NONE
 
 
 def _text(value) -> str:
@@ -40,7 +47,12 @@ def stamp(session: Session, obj, uid, now) -> None:
     state = sa_inspect(obj)
     source = session.info.get("change_source", "")
     for field_name in ontology.HISTORY_FIELDS[code]:
-        if new_row:
+        if field_name == "field_id":  # 솔루션 분야 (2026-12-31): 만들 때는 남기지 않는다 (처음 값은 바꾼 것이 아니다)
+            hist = state.attrs.field_id.history
+            if new_row or not hist.has_changes():
+                continue
+            old, new = _field_name(session, hist.deleted[0] if hist.deleted else None), _field_name(session, obj.field_id)
+        elif new_row:
             old, new = "", _text(getattr(obj, field_name))
         else:
             hist = state.attrs[field_name].history
@@ -137,6 +149,7 @@ def _keep_old_values() -> None:
             continue
         for field_name in ontology.TEXT_HISTORY_FIELDS[code]:
             event.listen(getattr(mapper.class_, field_name), "set", _noop_set, active_history=True)
+    event.listen(Solution.field_id, "set", _noop_set, active_history=True)
 
 
 _keep_old_values()
@@ -166,6 +179,17 @@ def _drop_pair(db: Session, rows, old_of, new_of, user_id) -> bool:
     return True
 
 
+def _solution_round_trip(db: Session, solution: Solution, field: str, user_id) -> bool:
+    rows = db.scalars(select(SolutionChange).where(SolutionChange.solution_id == solution.id, SolutionChange.field == field)
+                      .order_by(SolutionChange.id.desc()).limit(2)).all()
+    return _drop_pair(db, rows, lambda r: r.old_value, lambda r: r.new_value, user_id)
+
+
+def cancel_field_round_trip(db: Session, solution: Solution, user_id) -> bool:
+    """한눈판의 되돌리기로 분야가 돌아왔으면 그 왕복 두 줄을 지운다 (단계와 같은 규칙). 커밋은 부르는 쪽."""
+    return _solution_round_trip(db, solution, "field_id", user_id)
+
+
 def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
     """되돌리기로 단계가 처음 값으로 돌아왔으면 그 왕복 두 줄을 이력에서 지운다 (솔루션 발굴 단계·영업기회 단계).
     영업기회는 "이번 주 움직임"(`opportunities.week_moves`)이 이 표를 세므로 왕복이 +1 −1 로 남지 않는다. 커밋은 부르는 쪽."""
@@ -176,9 +200,7 @@ def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
                           .order_by(OpportunityStageChange.id.desc()).limit(2)).all()
         return _drop_pair(db, rows, lambda r: r.from_stage, lambda r: r.to_stage, user_id)
     if isinstance(obj, Solution):
-        rows = db.scalars(select(SolutionChange).where(SolutionChange.solution_id == obj.id, SolutionChange.field == "stage")
-                          .order_by(SolutionChange.id.desc()).limit(2)).all()
-        return _drop_pair(db, rows, lambda r: r.old_value, lambda r: r.new_value, user_id)
+        return _solution_round_trip(db, obj, "stage", user_id)
     return False
 
 

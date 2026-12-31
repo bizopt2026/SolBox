@@ -2575,7 +2575,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ov-card.drop-on, .ov-slot.drop-on { outline: 2px dashed var(--brand); outline-offset: -4px; background: var(--brand-soft); }
 .ov-none { margin: 0; padding: 4px 10px; font-size: var(--fs-note); }
 .ov-dragging, .ov-dragging * { cursor: grabbing !important; }
-.ov-dragging .page { padding-bottom: 180px; }  /* 막대가 맨 아래 카드를 가리지 않게 더 내릴 자리 */
+.ov-dragging .page { padding-bottom: 180px; }  /* 끝까지 내렸을 때 맨 아래 카드가 막대(아래 16 + 높이 최대 110)보다 위로 올라올 자리. 끄는 동안만 */
 .ov-ghost { position: fixed; z-index: 70; top: 0; left: 0; max-width: 280px; padding: 5px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; background: var(--surface); border: 1px solid var(--brand-line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); font-weight: 500; }
 .ov-bar { position: fixed; z-index: 40; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); width: max-content; max-width: min(960px, calc(100vw - 32px)); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-pop); }
 .ov-bar[hidden] { display: none; }
@@ -2588,6 +2588,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ov-prev dt label { font-size: inherit; font-weight: inherit; color: inherit; }
 .ov-prev [data-ov-field] { width: 100%; min-height: 36px; }
 @media (max-width: 759px) {
+  .ov-bar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }  /* 좁은 창(601~759px)에서는 아래 탭 위에 */
+  .ov-dragging .page { padding-bottom: 240px; }
   .ov-toast .fu-notice.is-floating { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }  /* 아래에서 올라온 미리보기에 가리지 않게 위쪽에 */
   .ov-prev [data-ov-field] { min-height: 44px; font-size: 16px; }
 }
