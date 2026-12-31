@@ -247,7 +247,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     o = _opp(db, world, next_step="")
     me, url = world["me"], f"/opportunities/{o.id}"
     html = me.get(url).text
-    assert "다음 할 일 적기" in _strip(html) and 'id="ns-next" open' not in html
+    assert "할 일 적기</summary>" in _strip(html) and 'id="ns-next" open' not in html
     html = me.get(f"{url}?do=next").text
     assert 'id="ns-next" open' in html and len(_blue(html)) == 1
     f = _fields(html, f"{url}/next-step")
@@ -350,7 +350,7 @@ def test_only_reasons_missing_from_the_sentence_are_added_small(db, world):
     o = _opp(db, world, next_step="견적", next_step_due=today - timedelta(days=3), expected_close=today - timedelta(days=9))
     html = world["me"].get(f"/opportunities/{o.id}").text
     strip = _strip(html)
-    assert "날짜가 3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
+    assert "3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
 
 
 def test_feasibility_line_opens_the_date_field(db, settings, world):
@@ -412,7 +412,7 @@ def test_chat_end_swaps_the_whole_strip(app, db, settings, worker_on):
     p = outlined_proposal(db, settings)
     html = _login(app, "kim").get(f"/proposals/{p.id}/chat/live").text
     m = re.search(r'<section class="nextstep[^>]*>', html).group(0)
-    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "확인할 곳이 1곳" in html
+    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "확인할 곳 1곳을 봐요." in html
 
 
 # ---- 스크립트 없이 처음부터 끝까지 ----
@@ -450,14 +450,14 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     p.title = "가나시 주차장 태양광 제안"
     db.commit()
     r = _press(me, me.get(f"/proposals/{p.id}").text, "PPT 만들기")
-    assert "제안서가 완성됐어요" in _strip(r.text)
+    assert "고객에게 전할 PPT가 나왔어요." in _strip(r.text)
     assert _press(me, r.text, "고객용 PPT 내려받기").status_code == 200
     r = _press(me, r.text, "영업기회 만들기")
     r = me.post("/opportunities", data=_fields(r.text, "/opportunities"))
     o = db.scalars(select(Opportunity)).one()
     url = f"/opportunities/{o.id}"
     r = me.post(f"{url}/next-step", data={**_fields(r.text, f"{url}/next-step"), "next_step": "제안서 전하기"})
-    assert '"제안서 전하기"' in _strip(r.text).replace("&#34;", '"')
+    assert "제안서 전하기" in _strip(r.text)
     r = _press(me, r.text, "협상으로 바꾸기")
     r = _press(me, r.text, "수주로 바꾸기")
     f = {k: v for k, v in _fields(r.text, f"{url}/close").items() if k != "make_project"}

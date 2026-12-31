@@ -70,7 +70,7 @@ def test_strip_has_no_button_while_ai_works(user_client, db, settings):
     p.active_job_id = job.id
     db.commit()
     block = _primary(user_client.get(f"/proposals/{p.id}").text)
-    assert "<button" not in block and "<a " not in block and "AI가 꺼져 있어 기다리고" not in block and "AI가 만들고 있어요" in block
+    assert "<button" not in block and "<a " not in block and "AI가 켜지기를 기다려요" not in block and "AI가 꺼져 있어요" not in block and "AI가 만들고 있어요" in block
 
 
 # ---- 제안: 단계 막대·맥락 카드 ----
