@@ -4,6 +4,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -305,6 +306,24 @@ def test_deck_box_has_one_merged_yellow_notice(admin_client, db, settings):
     assert box.count('class="notice') <= 1
     if "확인하지 않은 항목이" in box:
         assert "항목은 확인 문구 하나하나이고 장은 그 항목이 든 슬라이드" in box
+
+
+@pytest.mark.parametrize("old, checks", [(True, False), (False, True), (True, True), (False, False)])
+def test_deck_box_merges_old_outline_and_open_checks(admin_client, db, settings, old, checks):
+    """옛 기준 구성안 안내와 확인할 항목 안내가 함께 있으면 한 상자다. 두 안내의 글은 다 남는다 (구성안 화면도 같다)."""
+    from app.proposals import OUTLINE_STANDARD
+    from tests.conftest import outlined_proposal
+
+    p = outlined_proposal(db, settings)
+    slides = [{**s, "needs_check": ["절감률 수치"] if checks and i == 2 else []} for i, s in enumerate(p.outline["slides"])]
+    p.outline = {**p.outline, "slides": slides, "made": {"standard": OUTLINE_STANDARD - (1 if old else 0)}}
+    db.commit()
+    for url in (f"/proposals/{p.id}", f"/proposals/{p.id}/outline"):
+        box = admin_client.get(url).text.split('class="deck-box', 1)[1].split('class="file deck-file"', 1)[0]
+        assert box.count('class="notice') == (1 if old or checks else 0)
+        assert ("구성안을 먼저 다시 만들어야 새 품질이 들어가요" in box) == old == ("직접 고친 내용과 확인 표시는 없어져요" in box)
+        for text in ("확인하지 않은 항목이 1개 남아 있어요", "확인할 항목이 남은 장", f'/proposals/{p.id}/outline?open=2#slide-2', "항목은 확인 문구 하나하나이고", "만들기는 막지 않아요"):
+            assert box.count(text) == (1 if checks else 0), text
 
 
 def test_research_run_has_at_most_one_banner(admin_client, db, settings):
