@@ -174,7 +174,8 @@ def test_missing_next_step_leaves_the_cell_empty(app, db, monkeypatch):
     kim = _login(app, "lee")
     for url, name in (("/", "A팀제안"), ("/proposals", "A팀제안"), ("/opportunities", "A팀기회"), ("/opportunities?view=board", "A팀기회")):
         r = kim.get(url)
-        assert r.status_code == 200 and name in r.text and 'class="next-link' not in r.text, url
+        assert r.status_code == 200 and name in r.text, url
+        assert 'class="next-link' not in re.sub(r'<a class="next-link next-text".*?</a>', "", r.text), url  # "할 일 적기" 는 규칙이 아니라 비어 있는 칸의 말
 
 
 def test_pending_minutes_and_others_drafts_are_not_in_todo_or_continue(app, db, monkeypatch):
@@ -332,7 +333,7 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
          Opportunity(name="빈 건", customer_id=c.id, stage="negotiating", next_step=""))
     for url in ("/opportunities", "/opportunities?view=board"):
         page = user_client.get(url).text
-        assert "설명회 잡기" in page and 'class="num due overdue"' in page and ">다음 할 일 적기</a>" in page, url
+        assert "설명회 잡기" in page and ('class="num due overdue"' in page if "board" in url else "2일 지남" in page) and "할 일 적기</a>" in page, url
         assert "다음 할 일 없음" not in page and "다음 할 일 2일 지남" not in page  # 칸이 말한 것은 배지로 되풀이하지 않는다
     page = user_client.get("/opportunities").text
     heads = re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)

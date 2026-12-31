@@ -872,7 +872,7 @@ def stage_cells(tabs, rows) -> list[dict]:
         paid = [won_amount(o) if code == ontology.OPPORTUNITY_STAGE_WON else o.amount for o in mine]
         return {"tab": tab, "amount": sum(a or 0 for a in paid), "unpriced": sum(1 for a in paid if not a), "open_only": not tab.code}
 
-    return [cell(t) for t in tabs if not t.code or t.code in ontology.OPPORTUNITY_FLOW or t.active]
+    return [cell(t) for t in tabs if not t.code or t.active or (t.code in ontology.OPPORTUNITY_FLOW and t.count)]  # 0건 단계는 숨긴다 (모든 구분 고르기와 같은 규칙)
 
 
 def board_columns(rows, today, moves: dict | None = None) -> list[dict]:

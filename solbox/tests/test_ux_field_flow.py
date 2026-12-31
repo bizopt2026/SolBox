@@ -113,7 +113,8 @@ def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     from app import ontology
     for anchor in set(ontology.HELP_ANCHORS.values()):
         assert f'id="{anchor}"' in page, anchor
-    assert 'class="ph-help" href="/help#sales"' in user_client.get("/opportunities").text
+    page = user_client.get("/opportunities").text  # 제목 밑이 아니라 왼쪽 메뉴 맨 아래 하나 (2027-01-01)
+    assert 'class="side-help" href="/help#sales"' in page and "ph-help" not in page and 'class="ph-sub"' not in page
 
 
 # ---- 3차 비평: 후속 조치 담당 고르기·이름·단계 막대 ----

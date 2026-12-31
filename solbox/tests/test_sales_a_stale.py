@@ -130,11 +130,11 @@ def test_stale_chip_lists_only_stale(user_client, db):
     db.commit()
     page = user_client.get("/opportunities?stale=1").text
     assert "팀 건" in page and "내 건</a>" not in page
-    assert ">제안 만들기</a>" in page and page.count("다음 할 일 없음") == 1  # 칸은 지금 할 일(제안)을, 배지는 챙길 까닭을 말한다
+    assert ">제안 만들기</a>" in page and ">할 일 적기</a>" in page and "다음 할 일 없음" not in page  # 챙길 까닭은 배지가 아니라 그 칸의 "할 일 적기" 가 말한다 (2027-01-01)
     rows["팀 건"].stage = "negotiating"
     db.commit()
     page = user_client.get("/opportunities?stale=1").text
-    assert ">다음 할 일 적기</a>" in page and "다음 할 일 없음" not in page  # 다음 할 일 칸이 말하면 배지로 되풀이하지 않는다 (2027-01-01)
+    assert ">할 일 적기</a>" in page and "다음 할 일 없음" not in page  # 다음 할 일 칸이 말하면 배지로 되풀이하지 않는다 (2027-01-01)
 
 
 def test_amount_sort_puts_blank_last(user_client, db):

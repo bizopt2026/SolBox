@@ -308,7 +308,7 @@ def test_sort_options_default_to_todays_order_and_whitelist(user_client, db):
 
 
 def test_default_sorts_match_the_lists_current_order():
-    assert ontology.LIST_SORTS["opportunity"][0][0] == "recent" and ontology.LIST_SORTS["proposal"][0][0] == "recent"
+    assert ontology.LIST_SORTS["opportunity"][0][0] == "urgent" and "recent" in dict(ontology.LIST_SORTS["opportunity"]) and ontology.LIST_SORTS["proposal"][0][0] == "recent"
     assert ontology.LIST_SORTS["activity"][0][0] == "date" and [c for c, _ in ontology.LIST_SORTS["activity"]] == ["date", "recent", "name"]
     for t in ("solution", "customer", "partner", "project", "bm"):
         assert ontology.LIST_SORTS[t][0][0] == "name"

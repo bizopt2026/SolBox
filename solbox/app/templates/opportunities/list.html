@@ -8,11 +8,11 @@
 {% set narrowed = q or stage or flt or type_now or who or stale_on or ai_on or align_on or moved_on %}
 {# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만 #}
 {% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed else none) %}
-<a class="button ghost help-link" href="/help#{{ ont.HELP_ANCHORS["opportunity"] }}">도움말</a>{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new">+ {{ ont.label("opportunity") }} 만들기</a>
+{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>
 {% endcall %}
 {% set some = pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{# 아무것도 없는 목록에는 고르기·찾기를 그리지 않는다 (6차 F14) #}
 {% if some %}
-<nav class="count-pick" aria-label="단계">
+<nav class="count-pick{{ " six" if cells | length > 5 }}" aria-label="단계">
   {% for c in cells %}<a href="{{ c.tab.href }}"{% if c.tab.active %} aria-current="page"{% endif %}><span class="cp-name">{{ c.tab.label }}</span> <b>{{ c.tab.count }}건</b>
     <small{% if c.unpriced %} title="금액 없는 {{ c.unpriced }}건 빼고"{% endif %}>{% if c.amount %}{{ "진행 중 " if c.open_only }}{{ money.format_amount(c.amount) }}{% if c.unpriced %}<span class="sr-only"> (금액 없는 {{ c.unpriced }}건 빼고)</span>{% endif %}{% else %}&nbsp;{% endif %}</small></a>
   {% endfor %}
@@ -32,7 +32,7 @@
 {{ list_tools(request, none, "단계", q, flt, "이름, 고객으로 찾기", extra=more, outside=chips, extra_on=[who == "team", type_now, ai_on, align_on, moved_on] | select | list | length, fold_sort=true, tail=bulk) }}
 {% endif %}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table opp-table">
+<div class="tablewrap"><table class="list-table line-table">
   <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th><th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th><th class="col-sec num amt">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th><th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th></tr></thead>
   <tbody>
   {% for o in pg.items %}
@@ -40,15 +40,15 @@
     {% set owner_name = (o.owner.name or o.owner.username) if o.owner else "" %}
     {% set tells = y.quiet or ai_counts.get(o.id) or o.id in off_ids %}
     <tr>
-      <td class="c-title"><div class="ot-top"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title" title="{{ o.name }}">{{ o.name }}</a><span class="ot-amt num">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</span></div>
+      <td class="c-title"><div class="lt-top"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title" title="{{ o.name }}">{{ o.name }}</a><span class="lt-side num">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</span></div>
         <small class="row-sub{{ " tells" if tells }}"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a> · {% if y.quiet %}<span class="tell">{{ y.quiet }}</span>{% elif touches[o.id] %}{{ ui.days_ago(touches[o.id], today) }} 연락{% else %}연락 기록 없음{% endif %}{% if ai_counts.get(o.id) %} · <span class="tell">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% if o.id in off_ids %} · <span class="tell">사업 방향과 다름</span>{% endif %}</small>
-        <div class="ot-low"><span class="c-next-m">{{ opp_next_row(o, nexts.get(o.id), today) }}</span>{{ stage_mark(o.stage) }}</div>
+        <div class="lt-low"><span class="c-next-m">{{ opp_next_row(o, nexts.get(o.id), today) }}</span>{{ stage_mark(o.stage) }}</div>
       </td>
       <td class="col-sec c-stage"{% if o.close_reason %} title="{{ ont.close_reasons(o.stage).get(o.close_reason, '') }}"{% endif %}>{{ stage_mark(o.stage) }}</td>
       <td class="col-sec c-next">{{ opp_next_row(o, nexts.get(o.id), today) }}</td>
       <td class="col-sec num amt">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{% if o.expected_close %}{{ ui.short_date(o.expected_close, today) }}{% if y.close_past %}<small>{{ late_mark((today - o.expected_close).days) }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec c-owner">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec c-one">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
