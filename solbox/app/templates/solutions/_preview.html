@@ -2,9 +2,10 @@
 {% from "_macros.html" import stage_badge, links_text, date_text, none_dash, origin_cell, confirm_link %}
 <div class="ov-prev-head"><h2>{{ s.name }}</h2><button type="button" class="ghost ov-x" data-ov-close aria-label="미리보기 닫기">✕</button></div>
 {% if s.summary %}<p class="ov-sum">{{ s.summary }}</p>{% endif %}
-<p class="ov-tags">{{ stage_badge(s.stage) }}<span>{% if s.field %}{{ s.field.name }}{% if not s.field.active %} {{ ont.SOLUTION_FIELD_INACTIVE }}{% endif %}{% else %}{{ ont.SOLUTION_FIELD_NONE }}{% endif %}</span></p>
+<p class="ov-tags">{{ stage_badge(s.stage) }}</p>
 <div class="ov-acts"><a class="button ov-go" href="/solutions/{{ s.id }}">상세 열기</a><a class="button" href="/proposals/new?solution_id={{ s.id }}">제안 만들기</a></div>
 <dl>
+  <dt><label for="ov-field">{{ ont.prop("solution", "field") }}</label></dt><dd><select id="ov-field" data-ov-field data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}">{% for value, label in field_options %}<option value="{{ value }}"{% if value == (s.field_id or "") | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></dd>{# 고르면 바로 저장 (app.js): 휴대폰·키보드로 분야를 옮기는 길 #}
   <dt>파트너</dt><dd>{% if s.partner %}<a href="/partners/{{ s.partner.id }}">{{ s.partner.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
   {% if s.business_type_codes %}<dt>사업방식</dt><dd>{% for c in s.business_type_codes %}{{ ont.BUSINESS_TYPES[c] }}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
   {% if s.usage_direction %}<dt>활용 방향</dt><dd>{{ s.usage_direction }}</dd>{% endif %}

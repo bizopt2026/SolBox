@@ -2564,6 +2564,33 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .page-header .actions:has(> .view-solution) > .button:not(.primary):not(.setting-link) { display: none; }
   .page-header:not(.detail) .actions:has(> .view-solution) > .setting-link { grid-area: setting; margin-top: var(--s2); }
 }
+/* 끌어서 분야 옮기기 (사용자 요청 2026-12-31, app.js): 놓을 칸(.drop-on)과 끄는 줄(.dragging)은 영업기회 보드와 같은 모양 */
+@media (hover: hover) and (min-width: 601px) {
+  .can-drag .ov-item { cursor: grab; -webkit-user-select: none; user-select: none; }
+  .can-drag .ov-item:hover::before { content: ""; position: absolute; left: 1px; top: 50%; width: 7px; height: 12px; margin-top: -6px; background: radial-gradient(circle, var(--ink-3) 1px, transparent 1.3px) 0 0 / 3.5px 4px; }  /* 점 여섯 개 손잡이: 왼쪽 여백에, 글자 자리는 그대로 */
+}
+.ov-item.dragging { opacity: .5; }
+.ov-item.saving { opacity: .5; }
+.ov-item.just { background: var(--brand-soft); }
+.ov-card.drop-on, .ov-slot.drop-on { outline: 2px dashed var(--brand); outline-offset: -4px; background: var(--brand-soft); }
+.ov-none { margin: 0; padding: 4px 10px; font-size: var(--fs-note); }
+.ov-dragging, .ov-dragging * { cursor: grabbing !important; }
+.ov-dragging .page { padding-bottom: 180px; }  /* 막대가 맨 아래 카드를 가리지 않게 더 내릴 자리 */
+.ov-ghost { position: fixed; z-index: 70; top: 0; left: 0; max-width: 280px; padding: 5px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; background: var(--surface); border: 1px solid var(--brand-line); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); font-weight: 500; }
+.ov-bar { position: fixed; z-index: 40; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); width: max-content; max-width: min(960px, calc(100vw - 32px)); padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-pop); }
+.ov-bar[hidden] { display: none; }
+.ov-bar-t { flex: none; font-size: var(--fs-note); color: var(--ink-3); }
+.ov-bar-list { display: flex; flex-wrap: wrap; gap: 8px; max-height: 88px; overflow: auto; }
+.ov-slot { display: inline-flex; align-items: center; height: 40px; max-width: 220px; padding: 0 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--surface); white-space: nowrap; }
+.ov-slot[hidden] { display: none; }
+.ov-toast .fu-notice.is-floating { z-index: 60; }
+.ov-prev dt:has(> label) { align-self: center; }
+.ov-prev dt label { font-size: inherit; font-weight: inherit; color: inherit; }
+.ov-prev [data-ov-field] { width: 100%; min-height: 36px; }
+@media (max-width: 759px) {
+  .ov-toast .fu-notice.is-floating { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }  /* 아래에서 올라온 미리보기에 가리지 않게 위쪽에 */
+  .ov-prev [data-ov-field] { min-height: 44px; font-size: 16px; }
+}
 /* 미리보기: 넓은 화면은 오른쪽 칸(누른 줄을 가리면 왼쪽), 휴대폰은 아래에서 올라온 판. app.js 가 body 끝으로 옮긴다 (.page 는 컨테이너라 fixed 의 기준이 달라질 수 있다) */
 .ov-prev { position: fixed; z-index: 15; top: var(--top-h); right: 0; bottom: 0; width: 340px; padding: 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border: solid var(--line); border-width: 0 0 0 1px; box-shadow: var(--shadow-pop); outline: none; }
 .ov-prev.left { right: auto; left: 0; border-width: 0 1px 0 0; }
