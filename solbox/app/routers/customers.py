@@ -7,7 +7,7 @@ from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import contact_history
+from app import contact_history, customer_links
 from app import contacts, ontology, opportunities as opps, origin, proposals, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
@@ -17,7 +17,7 @@ from app.main import render
 from app.models import Activity, Customer, CustomerNeed, Partner, User
 from app.routers._common import (
     activities_linked_to, alias_error, activities_with_needs_of, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning,
-    resync_activities, resync_related, search_by_name, paginate, row_info, sort_rows, origin_filter,
+    resync_activities, resync_objects, resync_related, search_by_name, paginate, row_info, sort_rows, origin_filter,
 )
 from app.security import can_delete, require_user
 
@@ -62,7 +62,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
     fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], today()) if fus else []
     return render(
         request, "customers/detail.html", status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
-        customer=customer, **rel, fu_rows=fu_rows,
+        customer=customer, **rel, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
         same_name=same_company.candidate_partner(db, customer), contact_line=_contact_line(db, customer, today()), contact_split=contacts.pending_split_count(customer), contact_memo=contacts.memo_view(customer),
@@ -199,6 +199,23 @@ def link_same_company(
     mirror.sync(partner)
     mirror.sync(customer)
     return notices.redirect(f"/customers/{customer.id}", "same_company")
+
+
+@router.post("/{customer_id}/link-needs")
+def link_needs(
+    customer_id: int, need_ids: list[str] = Form([]),
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+    mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """고객이 비어 있고 이름이 같은 니즈를 한 번에 잇는다 (화면에서 본 것만, 두 번 눌러도 한 번)."""
+    customer = get_or_404(db, Customer, customer_id)
+    needs = customer_links.link_same_name(db, customer, need_ids)
+    if not needs:
+        db.rollback()
+        return notices.redirect(f"/customers/{customer_id}", "needs_joined_none")
+    db.commit()
+    resync_objects(db, mirror, [customer, *dict.fromkeys(n.activity for n in needs if n.activity is not None)])
+    return notices.redirect(f"/customers/{customer.id}", f"needs_joined.{len(needs)}")
 
 
 @router.post("/{customer_id}/delete")
