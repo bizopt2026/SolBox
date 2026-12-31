@@ -2739,9 +2739,10 @@ button.star.on { color: var(--warn); }
   .card.t-card.is-open { position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 100dvh; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
   .is-open > .t-top { flex: none; display: flex; align-items: center; min-height: 56px; padding: 4px 12px 4px 4px; border-bottom: 1px solid var(--line); }
   .t-top > div { flex: 1; min-width: 0; }
-  .t-top b, .t-top small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-top b, .t-top small { display: block; }
+  .t-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-top b { font-size: var(--fs-section); font-weight: var(--fw-strong); }
-  .t-top small { font-size: var(--fs-small); color: var(--ink-3); }
+  .t-top small { font-size: var(--fs-small); color: var(--ink-3); word-break: keep-all; }  /* 누가 보는지 알리는 글이라 줄이지 않고 다음 줄로 넘긴다 */
   .t-back { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; line-height: 1; }
   .is-open > .card-head, .is-open > .t-note { display: none; }
   .card.t-card.is-open > .t-list { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 4px 6px 8px; }
