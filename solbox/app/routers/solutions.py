@@ -30,7 +30,7 @@ from app.security import can_delete, require_user
 router = APIRouter(prefix="/solutions")
 FIELDS = ("name", "summary", "description", "partner_id", "stage", "usage_direction", "applicable_types", "tags")
 BAD_STAGE = ui.FieldError("알 수 없는 단계예요.", "stage")
-NO_STAGE = "리서치 자료에는 발굴 단계가 없어요."
+NO_STAGE = "리서치 자료에는 준비 단계가 없어요."
 BAD_PARTNER = ui.FieldError("존재하지 않는 파트너예요.", "partner_id")
 PREFILL_NAME_MAX, PREFILL_SUMMARY_MAX = 100, 300  # 주소로 미리 채우는 이름·한 줄 소개 상한
 

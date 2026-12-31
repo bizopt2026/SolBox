@@ -13,7 +13,7 @@
   <dt>연결</dt><dd>{{ links_text(i) }}</dd>
   <dt>자료</dt><dd>{{ s.files | length }}건</dd>
   <dt>최근 활동</dt><dd>{{ date_text(i.latest) }}</dd>
-  {% if s.origin_type in ont.ORIGINS_SHOWN %}<dt>유래</dt><dd>{{ origin_cell(s) }}</dd>{% endif %}
+  {% if s.origin_type in ont.ORIGINS_SHOWN %}<dt>등록 경로</dt><dd>{{ origin_cell(s) }}</dd>{% endif %}
   {% set tags = (s.tags or "").split(",") | map("trim") | select | list %}{% if tags %}<dt>태그</dt><dd>{% for t in tags %}<span class="tag">{{ t }}</span>{% endfor %}</dd>{% endif %}
 </dl>
 <div class="ov-foot"><button type="button" class="button small" data-ov-save disabled>수정</button>{% if can_delete %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ ask ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</div>

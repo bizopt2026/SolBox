@@ -285,7 +285,7 @@ async def add_version(contract_id: int, request: Request, user: User = Depends(r
     except ValueError:
         return _detail_page(request, db, user, c, 400, {"which": "version", "error": ct.BAD_DATE, "values": values})
     if not name:
-        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "판 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
+        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "버전 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
     n = int(clauses) if clauses.isascii() and clauses.isdigit() and len(clauses) <= 5 else None
     ct.add_version(c, name, received, n, values["v_annex"])
     db.commit()

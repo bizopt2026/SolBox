@@ -117,9 +117,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했어요."),
     "won_converted": ("ok", "수주로 바꾸고 프로젝트를 만들었어요."),
-    "contract_version_added": ("ok", "계약서 판을 더했어요. 검토 의견을 적어 주세요."),
+    "contract_version_added": ("ok", "계약서 버전을 더했어요. 검토 의견을 적어 주세요."),
     "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
-    "contract_version_gone": ("warn", "그 계약서 판을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
+    "contract_version_gone": ("warn", "그 계약서 버전을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
     "ai_bulk_none": ("warn", "반영할 제안을 골라 주세요."),
     "memo_unskipped": ("ok", "'남길 메모'로 되돌렸어요."),
     "memo_skip_none": ("warn", "옮긴 메모가 없어요. 정리 중이거나 이미 기록한 메모는 옮길 수 없어요."),
@@ -370,7 +370,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "memo_batch": _memo_batch_notice,
     "memo_skipped": _memo_skipped_notice,
     "review_done": _review_done_notice,
-    "stage": _stage_notice("stage", "발굴 단계를"),
+    "stage": _stage_notice("stage", "준비 단계를"),
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다

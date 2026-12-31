@@ -37,7 +37,7 @@
       <div class="wide biz-pick">
       {{ select_field("신규 사업 (" ~ ont.label("bm") ~ ")", "bm_id", bopts, form.bm_id, wide=true, error=error, help="이 제안이 내놓으려는 새 사업이에요. 고르면 그 " ~ ont.label("bm") ~ "의 솔루션이 제안 후보 앞쪽에 와요.") }}
       </div>
-      <div class="wide">{{ check_picker("group_customer_ids", "붙일 고객 (선택, 예시로 읽을 고객)", customers, form.group_customer_ids) }}</div>
+      <div class="wide">{{ check_picker("group_customer_ids", "보낼 고객 (선택, 예시로 읽을 고객)", customers, form.group_customer_ids) }}</div>
       <p class="help wide">영업기회·프로젝트는 한 고객의 것이라 다수 고객 제안에는 연결하지 않아요.</p>
     </div>
   </section>

@@ -1695,7 +1695,7 @@ def open_section(p: Proposal) -> str:
 def section_summaries(p: Proposal, candidates: list[Solution]) -> dict[str, str]:
     """접힌 구역에 보이는 한 줄 요약."""
     if is_group(p):
-        who = target_name(p) + (f" · 고객 {len(p.group_customers)}곳 붙임" if p.group_customers else "") + (f" · {p.bm.name}" if p.bm is not None else "")
+        who = target_name(p) + (f" · 보낼 고객 {len(p.group_customers)}곳" if p.group_customers else "") + (f" · {p.bm.name}" if p.bm is not None else "")
     else:
         # 같은 이름(고객 이름이 든 프로젝트, 수주로 이어진 같은 이름의 영업기회)은 한 번만 (베타 점검 3차 2026-11-27)
         names = [target_name(p)]
