@@ -1,0 +1,31 @@
+# 임시: 솔박스를 85번까지의 버전으로 되돌리는 붙여넣기(회사 PC용)를 Windows PowerShell 5.1 에서 시험. 병합하지 않는다.
+name: tmp rollback check
+on:
+  push:
+    branches: [claude/project-thread-r3hml7]
+    paths: ["tmp-rollback/**", ".github/workflows/tmp-rollback-check.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 문법 (PowerShell 5.1)
+        shell: powershell
+        run: |
+          $e = $null; $t = $null
+          $code = [IO.File]::ReadAllText("$env:GITHUB_WORKSPACE\tmp-rollback\rollback.ps1", [Text.Encoding]::UTF8)
+          [System.Management.Automation.Language.Parser]::ParseInput($code, [ref]$t, [ref]$e) | Out-Null
+          $e | ForEach-Object { "$($_.Extent.StartLineNumber): $($_.Message)" }
+          if ($e.Count) { exit 1 }
+          "parse ok"
+      - name: 시험
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tmp-rollback\run.ps1
