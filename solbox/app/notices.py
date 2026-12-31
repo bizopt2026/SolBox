@@ -228,6 +228,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "candidate_moved": ("ok", "리서치 자료로 옮겼어요. AI 대화와 자료, 연결은 그대로예요."),
     "candidate_move_undone": ("ok", "솔루션으로 되돌렸어요."),
     "candidate_not_moved": ("warn", "이미 바뀌었거나 옮길 수 없는 기록이에요."),
+    "material_attached": ("ok", "리서치 자료를 붙였어요. AI가 이 자료를 먼저 읽어요."),
+    "material_removed": ("ok", "리서치 자료를 뺐어요. 이미 만든 글은 그대로예요."),
+    "material_attach_none": ("warn", "새로 붙일 자료가 없어요."),
 }.items()}
 
 

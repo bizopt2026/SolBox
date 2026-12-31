@@ -1101,6 +1101,25 @@ class ResearchReport(Base):
     run: Mapped[ResearchRun] = relationship(back_populates="reports")
 
 
+class MaterialUse(Base):
+    """리서치 자료가 쓰인 곳 한 줄: 자료 하나와 쓰는 기록 하나 (2026-12-31, `app/materials.py`). 사람이 붙인 것과 AI 가 근거로 인용한 것을 한 줄에 함께 적는다.
+    대상 번호는 유형이 여럿이라 제약 없는 응용 수준 키다: 대상을 지우면 `materials` 의 flush 처리기가 이 줄도 지운다."""
+
+    __tablename__ = "material_uses"
+    __table_args__ = (UniqueConstraint("solution_id", "target_type", "target_id", name="uq_material_uses"), Index("ix_material_uses_target", "target_type", "target_id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)  # 리서치 자료 (solutions.candidate_since 가 있는 줄)
+    target_type: Mapped[str] = mapped_column(String)  # ontology.MATERIAL_TARGETS
+    target_id: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 붙인 이유 (본부 영업기회에 반영한 업셀링 포인트의 글)
+    attached_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 사람이 붙인 때
+    attached_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    cited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # AI 가 근거로 인용한 때
+    cited_places: Mapped[list] = mapped_column(JSON, default=list)  # 인용한 자리 ["방향 1", "구성안 3쪽"]. 새 list 를 대입한다
+    excluded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 사람이 이 기록에서 뺀 때 (AI 가 저절로 다시 고르지 않는다)
+
+
 class AppSetting(Base):
     __tablename__ = "app_settings"
 

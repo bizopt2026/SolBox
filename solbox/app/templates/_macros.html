@@ -370,7 +370,7 @@
 {% endmacro %}
 
 {# 출처 한 건: `종류 · 이름` 칩 링크. 링크가 없으면 글자만. src 는 요청마다 만든 조회 함수(app.sources.SourceLookup). #}
-{% macro source_chip(src, path) %}{% set d = src(path) %}{% if d.url %}<a class="chip" href="{{ d.url }}">{% if d.kind and not d.label.startswith(d.kind) %}<span class="chip-kind">{{ d.kind }}</span>{% endif %}{{ d.label }}</a>{% else %}<span class="chip raw">{{ d.label }}</span>{% endif %}{% endmacro %}
+{% macro source_chip(src, path) %}{% set d = src(path) %}{% if d.url %}<a class="chip" href="{{ d.url }}">{% if d.kind and not d.label.startswith(d.kind) %}<span class="chip-kind">{{ d.kind }}</span>{% endif %}{{ d.label }}</a>{% if d.flag %} <span class="badge {{ d.tone }}">{{ d.flag }}</span>{% endif %}{% else %}<span class="chip raw">{{ d.label }}</span>{% endif %}{% endmacro %}
 
 {# 확인 항목 배지: 종류에 따라 빨강(근거 문제) / 노랑(확인할 점) #}
 {% macro check_badge(kind, text=none) %}{% if kind == "evidence" and text and is_unopened(text) %}<span class="badge tone-warn" data-code="unopened" title="{{ ont.code_help('check_kind', 'evidence') }}">본문 미확인</span>{% else %}{{ pill("check_kind", kind) }}{% endif %}{% endmacro %}

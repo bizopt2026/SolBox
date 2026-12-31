@@ -46,7 +46,8 @@ def _chip(path: str, resolve: Callable | None) -> str | None:
     if not d or not d.get("url"):
         return None
     kind = f'<span class="chip-kind">{escape(d["kind"])}</span>' if d.get("kind") else ""
-    return f'<a class="chip" href="{escape(d["url"])}">{kind}{escape(d["label"])}</a>'
+    flag = f' <span class="badge {escape(d.get("tone", ""))}">{escape(d["flag"])}</span>' if d.get("flag") else ""  # 리서치 자료의 본문 미확인·출처 없음
+    return f'<a class="chip" href="{escape(d["url"])}">{kind}{escape(d["label"])}</a>{flag}'
 
 
 def _folder_path(folder: str) -> str:

@@ -465,6 +465,11 @@ CANDIDATE_ACTION = "자료로 담기"  # 조사 항목을 리서치 자료로 �
 CANDIDATE_DONE = "자료로 담음"  # 이미 담은 항목의 표시
 CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
 CANDIDATE_TONE = "tone-violet"
+# 리서치 자료를 쓰는 기록 (사용자 결정 2026-12-31, app/materials.py `material_uses`). 순서 = 쓰인 곳에 보이는 순서
+MATERIAL_TARGETS = ("proposal", "strategy", "dept_opportunity", "opportunity", "bm", "bid_notice", "report")
+MATERIAL_HOW = {"ai": "AI가 근거로 인용", "user": "붙여 둠"}  # 쓰인 곳 한 줄의 쓰임 (`research_materials.Use.by`)
+MATERIAL_STATES = {"ok": "본문 확인", "unopened": "본문 미확인", "none": "출처 없음"}  # 자료의 근거 상태 (원래 조사의 출처를 열어 봤는가)
+MATERIAL_STATE_TONES = {"unopened": "tone-warn", "none": "tone-bad"}
 GOAL_COUNTS_MOVED = True  # 목표 진척의 발굴: 박스 등록에 들어갔던 것을 리서치 자료로 옮겨도 이미 센 실적으로 둔다 (False 면 옮긴 것을 뺀다)
 SOLUTION_FIELD_INACTIVE = "(사용 안 함)"  # 사용을 끈 분야의 표시
 SOLUTION_GROUP_PARAM = "group"  # 솔루션 목록 `?group=field|stage|business_type|partner` (없음은 `none`, 값이 없으면 기억한 값)
