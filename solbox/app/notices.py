@@ -171,7 +171,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "다음 할 일을 적었어요."),
     "opp_next_done": ("ok", "끝낸 일로 정리했어요."),
-    "opp_win_saved": ("ok", "품의 결재일을 적었어요. 목표 실적에 들어가요."),
+    "opp_win_saved": ("ok", "품의 결재일을 적었어요. 올해 실적에 들어가요."),
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),
     "fu_bulk_none": ("warn", "고른 남은 후속 조치가 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
@@ -284,6 +284,28 @@ def _stage_notice(label_key: str, lead: str) -> Callable[[str], Notice | None]:
     return make
 
 
+_WIN_HEADS = {"won": "수주로 바꿨어요.", "project": "수주로 바꿨어요. 프로젝트도 만들었어요.", "date": "품의 결재일을 적었어요.", "amount": "확정 금액을 저장했어요.",
+              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요."}
+_WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
+
+
+def _win_notice(value: str) -> Notice | None:
+    """`<한 일>-<now|wait|해>[-guess]` (`opportunities.win_notice`): 무엇을 저장했는지, 어느 해 실적인지, 금액이 예상 금액 그대로인지."""
+    head, _, rest = value.partition("-")
+    when, _, guess = rest.partition("-")
+    if head not in _WIN_HEADS or guess not in ("", "guess"):
+        return None
+    if when.isascii() and when.isdecimal() and len(when) == 4:
+        say, tone = f" 결재일이 {when}년이라 올해가 아니라 {when}년 실적이에요.", "warn"
+    elif when in ("now", "wait"):
+        say, tone = {"now": " 올해 실적에 들어가요.", "wait": " 품의 결재일을 적으면 실적에 들어가요."}[when], "ok"
+    else:
+        return None
+    if head == "alone":
+        say, tone = "", "ok"
+    return Notice("warn" if guess else tone, _WIN_HEADS[head] + say + (_WIN_GUESS if guess else ""))
+
+
 def _stage_open_notice(value: str) -> Notice | None:
     """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요." (영업 B)"""
     from app import ontology
@@ -391,6 +413,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
+    "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)

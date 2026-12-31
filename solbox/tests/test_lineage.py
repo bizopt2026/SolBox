@@ -163,7 +163,7 @@ def test_says_nothing_when_amounts_match_or_cannot_be_compared(db, w, kw):
     assert lineage.amount_notes(db, None, [w.o]) == {}
 
 
-def test_says_nothing_for_shared_changed_or_several_contracts(db, w):
+def test_says_nothing_for_shared_or_changed_and_adds_up_several_contracts(db, w):
     c = _contract(db, w, opps=[w.o, _win(db, "같은 계약", w.a, won_amount=EOK)])  # 여러 건이 함께 쓰는 기본 계약
     assert lineage.amount_notes(db, None, [w.o]) == {}
     c.opportunities = [w.o]
@@ -176,7 +176,8 @@ def test_says_nothing_for_shared_changed_or_several_contracts(db, w):
     child.parent_id = None
     child.opportunities = [w.o]
     db.commit()
-    assert lineage.amount_notes(db, None, [w.o]) == {}  # 계약이 둘이면 어느 것과 견줄지 모른다
+    note = lineage.amount_notes(db, None, [w.o])[w.o.id]  # 계약이 둘이면 합계와 견준다
+    assert note.sure and note.contracts == (c, child) and "계약 2건의 합계 4.2억" in note.text
 
 
 # ---- 팀 보기 범위 ----

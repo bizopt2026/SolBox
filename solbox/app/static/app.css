@@ -1810,6 +1810,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .goal-note { margin: 6px 0 0; font-size: var(--fs-note); }
 .goal-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); padding: var(--s3); border-radius: var(--r-sm); background: var(--sunken); }
 .goal-ask p { margin: 0; flex: 1 1 200px; word-break: keep-all; }
+.goal-picks { flex: 1 1 100%; order: 1; margin: 0; padding: 0; list-style: none; }
+.goal-picks a { display: inline-flex; align-items: center; min-height: 36px; overflow-wrap: anywhere; }
 .goal-gaps { list-style: none; margin: var(--s3) 0 0; padding: 0; border-top: 1px solid var(--line); }
 .goal-gaps li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 40px; border-bottom: 1px solid var(--line); word-break: keep-all; }
 .goal-gaps li > a { flex: none; display: inline-flex; align-items: center; min-height: 36px; }
@@ -3124,6 +3126,10 @@ a.fl-v:hover { color: var(--brand); }
 .win-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--line-2); border-radius: 50%; color: var(--ink-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 .win-tasks > .done .win-mark { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand-deep); }
 .win-main { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.joint-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); grid-column: 1 / -1; flex: 1 1 100%; }
+.joint-pick > .check { min-height: 44px; }
+.joint-pick > .fld { flex: 1 1 240px; }
+.joint-pick:not(:has(> .check input:checked)):not(:has(.has-error)) > .fld { display: none; }  /* 함께한 곳은 공동 수주일 때만 묻는다 */
 .win-value { margin: 0; color: var(--ink-2); font-size: var(--fs-note); }
 .win-act { flex: none; display: inline-flex; align-items: center; gap: var(--s3); }
 @media (max-width: 600px) {
