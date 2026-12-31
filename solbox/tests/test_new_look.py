@@ -111,3 +111,37 @@ def test_no_source_is_seen_without_colour():
     assert 'content: "?"' in _rule(".unsourced::before, .no-src.alone::before") and "wavy" in _rule(".unsourced")
     macros = _html("_macros.html")
     assert "출처 없음" in macros and 'class="unsourced"' in macros
+
+
+# ---- 새 모양 2: 지금 할 일, 단계 길, 메뉴와 탭, 작은 글자 ----
+
+def test_the_thing_to_do_is_the_biggest_text_and_has_no_box():
+    css = APP_CSS.read_text(encoding="utf-8")
+    strip = _rule(".nextstep")
+    assert "background" not in strip and f"border-bottom: 2px solid {tokens(css)['--ink']}" in strip
+    assert "font-size: var(--fs-do)" in _rule(".ns-text")
+    sizes = {k: float(v[:-2]) for k, v in tokens(css).items() if k.startswith("--fs-") and v.endswith("px")}
+    assert sizes["--fs-do"] > sizes["--fs-title"] > sizes["--fs-name"] and ".page:has(.nextstep) > .page-header h1 { font-size: var(--fs-name); }" in css
+    others = re.findall(r"\n([^{}\n]+) \{[^}]*2px solid #151a26", CSS)
+    assert others == [".nextstep"], "굵은 검은 선은 지금 할 일에만"
+
+
+def test_late_is_said_with_a_shape_not_only_red():
+    assert 'content: "!"' in _rule(".nextstep.warn .ns-head::before")
+
+
+def test_stage_path_tells_past_now_and_next_without_colour():
+    past, now, ahead = (_rule(f".stagebar .steps .step{x}::before") for x in (".done", ".current", ""))
+    brand = tokens(APP_CSS.read_text(encoding="utf-8"))["--brand"]
+    assert f"background: {brand}" in past and "radial-gradient" in now and "background: #ffffff" in ahead
+    assert '"✓ "' in _html("_macros.html") and 'aria-current="step"' in _html("_macros.html")
+
+
+def test_no_text_is_smaller_than_twelve():
+    small = [x for x in re.findall(r"font-size: ([\d.]+)px", CSS) if float(x) < 12]
+    assert small == [] and tokens(APP_CSS.read_text(encoding="utf-8"))["--fs-mini"] == "12px"
+
+
+def test_screen_tabs_share_one_shape():
+    tab = _rule('.scope-tog a[aria-current="page"], .seg.dept-tabs a[aria-current="page"]')
+    assert "font-weight: 600" in tab and "min-height: 42px" in _rule(".scope-tog a, .seg.dept-tabs a") and "3px solid" in _rule(".scope-tog a, .seg.dept-tabs a")
