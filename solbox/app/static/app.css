@@ -1551,6 +1551,7 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 4px; ba
 .job-failed p { margin: 0 0 8px; }
 .deck-outline-old p { margin: 0 0 6px; }
 .deck-outline-old form { margin: 0; }
+.deck-outline-old .deck-old-checks { margin: 10px 0 0; }
 .job-steps { display: block; white-space: normal; }
 .deck-quality summary { cursor: pointer; font-size: 13px; }
 .deck-quality ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
