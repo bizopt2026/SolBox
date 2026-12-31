@@ -304,7 +304,7 @@ def test_deck_box_has_one_merged_yellow_notice(admin_client, db, settings):
     p = outlined_proposal(db, settings)
     box = admin_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
     assert box.count('class="notice') <= 1
-    assert box.count("확인할 곳이") <= 1
+    assert len(re.findall(r"확인할 곳 \d|\d곳을 확인해요", box)) <= 1
 
 
 @pytest.mark.parametrize("old, checks", [(True, False), (False, True), (True, True), (False, False)])
