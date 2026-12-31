@@ -1,5 +1,9 @@
 """팀 보기 범위를 쓰기에도 (2026-12-15 검토): 목록의 일괄 처리와 번호 하나를 잇는 폼 칸이 다른 팀 기록을 바꾸거나 잇지 못한다.
 주소로 열면 404 인 기록은 폼이 번호를 보내도 건드리지 않는다 (app/visibility.py 의 `sees`·`visible_rows`)."""
+from urllib.parse import quote
+
+import pytest
+
 from app import visibility
 from app.routers.proposals import OPPORTUNITY_MISMATCH, PROJECT_MISMATCH
 from app.models import FollowUp, Opportunity, Proposal, User
@@ -131,3 +135,33 @@ def test_sees_and_visible_rows(app, db):
     assert visibility.visible_rows(db, None, [b, a]) == [b, a]  # 사용자 없이(예약 작업) 부르면 거르지 않는다
     cust = w["cust"]
     assert visibility.sees(db, kim, cust)  # 공용 기록은 늘 보인다
+
+
+@pytest.mark.parametrize("form", ["{}", "0{}", "+{}", "{}.0", "{}.", " {}", "{} ", "{}_0", "-{}"])
+def test_address_number_check_matches_the_page(app, db, form):
+    """주소 번호 검사 맞춤: 번호를 어떻게 적어도 볼 수 없는 기록은 열리지 않고 바뀌지 않는다."""
+    w = _world(app, db)
+    kim = _login(app, "kim")
+    opp, fu = w["B"]["opportunity"], w["B"]["follow_up"]
+    for url, data in ((f"/opportunities/{quote(form.format(opp.id))}/stage", {"stage": "proposing"}), (f"/follow-ups/{quote(form.format(fu.id))}/mine", {})):
+        assert kim.post(url, data=data, follow_redirects=False).status_code in (404, 422), url
+    db.expire_all()
+    assert db.get(Opportunity, opp.id).stage == "discovery" and db.get(FollowUp, fu.id).owner_user_id is None
+
+
+@pytest.mark.parametrize("form", ["{}", "0{}", "+{}", "{}.0", " {}", "{} "])
+def test_form_numbers_are_checked_after_reading(app, db, form):
+    """폼으로 온 번호는 읽은 값으로 볼 수 있는지 본다: 적은 모양과 상관없이 다른 팀 기록은 그대로다."""
+    w = _world(app, db)
+    kim = _login(app, "kim")
+    opp, fu = w["B"]["opportunity"], w["B"]["follow_up"]
+    kim.post("/opportunities/bulk-stage", data={"ids": [form.format(opp.id)], "stage": "proposing"}, follow_redirects=False)
+    for action in ("mine", "done"):
+        kim.post("/follow-ups/bulk", data={"ids": [form.format(fu.id)], "action": action}, follow_redirects=False)
+    kim.post("/follow-ups/mine-all", data={"ids": [form.format(fu.id)]}, follow_redirects=False)
+    before = db.query(Proposal).count()
+    kim.post("/proposals", data={"customer_id": w["cust"].id, "opportunity_id": form.format(opp.id)}, follow_redirects=False)
+    db.expire_all()
+    other = db.get(FollowUp, fu.id)
+    assert db.get(Opportunity, opp.id).stage == "discovery" and other.owner_user_id is None and not other.done
+    assert db.query(Proposal).count() == before

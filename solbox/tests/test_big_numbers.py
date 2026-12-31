@@ -1,9 +1,11 @@
 """번호 자리에 아주 큰 수·이상한 글자가 와도 500 이 나지 않는다 (보안팀 확인 2026-12-31).
 모든 주소의 경로·주소 값·폼 칸 가운데 번호를 받는 자리에 하나씩 넣어 본다. 새 주소가 생기면 저절로 함께 본다."""
 import re
+from urllib.parse import quote
 
 import pytest
 
+from app.idparse import path_number
 from app.models import CandidateItem, Customer, Opportunity, Solution
 from tests.conftest import make_proposal_world, outlined_proposal, route_table
 from tests.test_materials import OPEN, material, survey
@@ -37,9 +39,10 @@ def _inputs(app):
     return out
 
 
+@pytest.mark.parametrize("who", ["admin_client", "user_client"])  # 팀 것만 보는 사람은 주소 검사를 하나 더 거친다
 @pytest.mark.parametrize("bad", ["9" * 25, "-" + "9" * 25, "9" * 5000, "²"])
-def test_no_number_input_ends_in_a_server_error(app, admin_client, world, bad):
-    report, m = world
+def test_no_number_input_ends_in_a_server_error(app, request, world, bad, who):
+    client, (report, m) = request.getfixturevalue(who), world
     good = {"target_type": "proposal", "solution_id": m.id, "run_id": report.run_id, "report_id": report.id}
     form = {"report_id": report.id, "index": "0", "source": "trend", "material_id": m.id, "ids": "1", "action": "mine", "stage": "contact", "choice": ""}
     failed, tried = [], 0
@@ -53,12 +56,30 @@ def test_no_number_input_ends_in_a_server_error(app, admin_client, world, bad):
             data = {**form, name: f"{bad}-trend-0" if name == "item" else bad} if where == "body" else form
             tried += 1
             try:
-                status = admin_client.request(method, url, params={name: bad} if where == "query" else None, data=data if method == "POST" else None, follow_redirects=False).status_code
+                status = client.request(method, url, params={name: bad} if where == "query" else None, data=data if method == "POST" else None, follow_redirects=False).status_code
             except Exception as e:  # noqa: BLE001  (시험용 클라이언트는 500 대신 원래 오류를 올린다)
                 status = f"{type(e).__name__}: {str(e)[:60]}"
             if not isinstance(status, int) or status == 500:
                 failed.append((method, path, name, status))
     assert tried > 300 and failed == []
+
+
+@pytest.mark.parametrize("text", ["+1", "-1", "1.0", "1.", " 1", "1 ", "1_0", "0" * 30 + "1", "１"])
+def test_every_address_takes_a_number_written_in_digits_only(app, admin_client, world, text):
+    """번호 칸이 있는 모든 주소: 숫자만으로 적은 번호가 아니면 화면까지 가지 않는다 (주소 검사와 화면이 같은 번호를 읽는다)."""
+    assert (path_number(text), path_number("01"), path_number("12")) == (None, 1, 12)
+    wrong, tried = [], 0
+    for r in app.routes:
+        for x in getattr(getattr(r, "original_router", None), "routes", None) or [r]:
+            numbers = [p.name for p in x.dependant.path_params if p.field_info.annotation is int] if hasattr(x, "dependant") else []
+            for name in numbers:
+                url = re.sub(r"{(\w+)(?::\w+)?}", lambda m: quote(text) if m[1] == name else "opportunity" if m[1] in ("code", "target_type") else "1", x.path)
+                for method in x.methods - {"HEAD"}:
+                    tried += 1
+                    status = admin_client.request(method, url, follow_redirects=False).status_code
+                    if status not in ((404, 422, 403) if text in ("1.", "１") else (404,)):  # 이 둘은 입력 검증(422)이나 그 앞의 다른 검사(403)가 막는다
+                        wrong.append((method, x.path, name, status))
+    assert tried > 150 and wrong == []
 
 
 @pytest.mark.parametrize("bad", ["9" * 25, "9" * 5000, "²"])
