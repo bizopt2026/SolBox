@@ -12,7 +12,8 @@ def test_detail_head_orders_delete_edit_then_primary_in_title_row(user_client, d
     head = re.search(r'<header class="page-header detail">(.*?)</header>', html, re.S).group(1)
     assert "<h1>AI 에너지 절감</h1>" in head and "badge" not in head.split("<h1>")[1].split("</h1>")[0]  # 단계는 단계 막대가 보여 준다 (재비평 F10)
     # 삭제(조용한 위험) → 수정 → 다음 동작(주 버튼) 차례
-    assert head.index('class="button ghost danger"') < head.index(f'class="button" href="/solutions/{s.id}/edit"') < head.index('class="button primary"')
+    assert head.index('class="button ghost danger"') < head.index(f'class="button" href="/solutions/{s.id}/edit"') 
+    assert "primary" not in head and html.index("</header>", html.index('class="page-header detail"')) < html.index('class="button primary"')  # 다음 동작은 제목 줄 밑의 띠에 (직관성 개선 2027-01-01)
 
 
 def test_forms_have_one_primary_button(user_client):
@@ -39,13 +40,15 @@ def test_each_form_has_exactly_one_primary(user_client, db):
     assert login.count('class="primary"') == 1
 
 
-def test_chat_section_has_one_primary_before_and_after_outline(user_client, db, settings, worker_on):
+def test_chat_section_leaves_the_primary_to_the_strip(user_client, db, settings, worker_on):
     from tests.conftest import refining_proposal
     p = refining_proposal(db, settings)
+    page = lambda: user_client.get(f"/proposals/{p.id}").text  # noqa: E731
+    strip = lambda: re.search(r'<section class="nextstep.*?</section>', page(), re.S).group(0)  # noqa: E731
     chat = lambda: re.search(r'<details class="card section" id="chat".*?</details>', user_client.get(f"/proposals/{p.id}").text, re.S).group(0)
     before = chat()
-    assert before.count('class="primary"') == 1 and 'class="primary">구성안 만들기' in before
+    assert "primary" not in before and "구성안 만들기" in before and strip().count("button primary") == 1 and "구성안 만들기</button>" in strip()
     p.outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지"}]}
     db.commit()
     after = chat()
-    assert after.count('class="primary"') == 1 and 'class="primary">보내기' in after
+    assert "primary" not in after and ">보내기</button>" in after and strip().count("button primary") == 1

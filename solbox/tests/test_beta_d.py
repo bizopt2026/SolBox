@@ -193,10 +193,10 @@ def test_ai_off_proposal_buttons_disabled_but_deck_stays(admin_client, db, setti
     page = admin_client.get(f"/proposals/{p.id}").text
     assert 'data-ai-blocked="off"' in page
     assert re.search(r'<button type="submit" class="button primary" disabled aria-disabled="true"[^>]*>방향 만들기', page)
-    assert re.search(r'class="primary" disabled aria-disabled="true"[^>]*>방향 만들기', page)
+    assert len(re.findall(r'<button type="submit"[^>]* disabled aria-disabled="true"[^>]*>방향 만들기', page)) == 2  # 띠의 파란 버튼과 방향 구역의 회색 버튼
     o = outlined_proposal(db, settings)
     page = admin_client.get(f"/proposals/{o.id}").text
-    assert re.search(r'<button type="submit" class="button primary"(?![^>]*disabled)[^>]*>PPT 만들기', page)  # PPT 만들기는 AI가 아니다
+    assert re.search(r'<button type="submit" class="button"(?![^>]*disabled)[^>]*>PPT 만들기', page)  # PPT 만들기는 AI가 아니다
 
 
 def test_ai_gate_states_share_the_top_bar_status(app, admin_client, db, worker_on):

@@ -148,7 +148,7 @@ def test_entry_card_forwards_old_thread_link(user_client, db):
 
     def primary(url):
         entry = user_client.get(url).text.split('id="cowork"')[1].split("</section>")[0]
-        return re.search(r'class="button small primary" href="([^"]+)"', entry).group(1)
+        return re.search(r'class="button small" href="([^"]+)">AI와 대화<', entry).group(1)  # 파란 버튼은 띠에 하나뿐이라 회색이다
 
     assert primary(f"/solutions/{s.id}?thread={t.id}") == f"/ai/solution/{s.id}?thread={t.id}"
     assert primary(f"/solutions/{s.id}") == f"/ai/solution/{s.id}"
