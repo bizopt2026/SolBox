@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app import dept_inbox, scheduler
 from app.config import load_settings
 from app.models import AIJob, AppSetting, DeptOpportunity, DeptOpportunityImport, Solution
-from tests.test_dept_opps_import import make_xlsx, row
+from tests.test_dept_opps_import import HEADERS, make_xlsx, row
 
 
 def _drop(folder, name, rows, age_s=120, headers=None):
@@ -85,6 +85,50 @@ def test_unmovable_file_not_imported_twice(app, db, settings, monkeypatch):
     assert dept_inbox.run(app, datetime.now()) is None
     assert len(list(db.scalars(select(DeptOpportunityImport)))) == 1
     assert dept_inbox.status(db, settings)["waiting"] == 0
+
+
+def test_same_excel_again_is_skipped(app, db, settings):
+    """손으로 복사한 파일을 받기 작업이 다시 넣어도 브리핑·"이번 신규"가 다시 만들어지지 않는다."""
+    folder = _inbox(settings)
+    p = _drop(folder, "ZPSE0001_20261231_140500.xlsx", [row("A")])
+    same = p.read_bytes()
+    first = dept_inbox.run(app, datetime.now())
+    again = folder / "ZPSE0001_20261231_140512.xlsx"
+    again.write_bytes(same)
+    t = (datetime.now() - timedelta(seconds=120)).timestamp()
+    os.utime(again, (t, t))
+    assert dept_inbox.run(app, datetime.now()) is None
+    assert list(db.scalars(select(DeptOpportunityImport.id))) == [first]
+    assert (folder / "skipped" / again.name).is_file() and dept_inbox.status(db, settings)["error"] is None
+    _drop(folder, "ZPSE0001_20270107_140500.xlsx", [row("A"), row("B")])
+    assert dept_inbox.run(app, datetime.now()) is not None
+
+
+def test_excel_with_other_conditions_is_held(app, db, settings):
+    """조회 조건(본부·기간)이 다른 엑셀이면 많은 건이 "빠짐"이 된다: 저절로 가져오지 않는다."""
+    folder = _inbox(settings)
+    codes = [f"C{i}" for i in range(100)]
+    _drop(folder, "a.xlsx", [row(c) for c in codes])
+    assert dept_inbox.run(app, datetime.now()) is not None
+    _drop(folder, "b.xlsx", [row(c) for c in codes[:60]])
+    assert dept_inbox.run(app, datetime.now()) is None
+    st = dept_inbox.status(db, settings)
+    assert "100건 가운데 40건이 이 엑셀에 없어요" in st["error"]["message"] and (folder / "failed" / "b.xlsx").is_file()
+    assert len(list(db.scalars(select(DeptOpportunity).where(DeptOpportunity.active.is_(True))))) == 100
+    _drop(folder, "c.xlsx", [row(c) for c in codes[:75]])  # 보통 있는 만큼은 가져온다
+    assert dept_inbox.run(app, datetime.now()) is not None
+
+
+def test_excel_missing_a_used_column_is_held(app, db, settings):
+    folder = _inbox(settings)
+    cut = lambda drop, rows: ([[v for h, v in zip(HEADERS, r) if h not in drop] for r in rows], [h for h in HEADERS if h not in drop])
+    rows, headers = cut({"수주금액"}, [row("A")])  # 처음부터 없던 열은 괜찮다
+    _drop(folder, "a.xlsx", rows, headers=headers)
+    assert dept_inbox.run(app, datetime.now()) is not None
+    rows, headers = cut({"수주금액", "담당자"}, [row("A"), row("B")])
+    _drop(folder, "b.xlsx", rows, headers=headers)
+    assert dept_inbox.run(app, datetime.now()) is None
+    assert "(담당자)" in dept_inbox.status(db, settings)["error"]["message"]
 
 
 def test_scheduler_tick_runs_inbox(app, settings):

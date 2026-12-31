@@ -292,6 +292,12 @@ def me(monkeypatch):
     monkeypatch.setenv("COMPUTERNAME", "TESTPC")
 
 
+def test_card_says_when_the_pipeline_file_was_used(admin_client, vault, here, me, settings):
+    _ran(settings, "TESTPC", "TESTPC\\other", "P")  # 다른 계정이어도 SAP 에 로그인하지 않았으니 할 일이 없다
+    page = admin_client.get("/admin/system").text
+    assert 'id="sap-shared"' in page and "이 계정은 쓰지 않았어요" in page and "sap-other-run" not in page
+
+
 def _ran(settings, pc, user, saved, at="2026-12-24 14:35:02"):
     folder = dept_inbox.inbox_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
@@ -299,7 +305,8 @@ def _ran(settings, pc, user, saved, at="2026-12-24 14:35:02"):
 
 
 def test_card_is_quiet_when_the_job_runs_as_the_same_account(admin_client, vault, here, me, settings):
-    assert "sap-other-run" not in admin_client.get("/admin/system").text  # 아직 돈 적 없음
+    page = admin_client.get("/admin/system").text
+    assert "sap-other-run" not in page and "sap-shared" not in page  # 아직 돈 적 없음
     _ran(settings, "testpc", "TestPC\\Server", 0)  # 대소문자는 가리지 않는다
     page = admin_client.get("/admin/system").text
     assert "sap-other-run" not in page and "TESTPC\\server" in page

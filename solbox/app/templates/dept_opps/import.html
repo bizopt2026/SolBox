@@ -14,7 +14,8 @@
 </section>
 <section class="card stack" id="auto-import">
   <h2>자동 가져오기 (SAP)</h2>
-  <p class="muted">매주 목요일 SAP 받기 작업이 엑셀을 아래 폴더에 놓으면 솔박스가 1분 안에 가져와요. 손으로 올린 것과 똑같이 맞추고 브리핑도 만들어요.</p>
+  <p class="muted">매주 목요일 영업기회 파이프라인 앱이 받은 SAP 엑셀을 SAP 받기 작업이 아래 폴더로 복사하면, 솔박스가 1분 안에 가져와요. 그 앱이 없는 PC에서는 SAP에서 직접 받아요. 손으로 올린 것과 똑같이 맞추고 브리핑도 만들어요.</p>
+  <p class="muted">건이 많이 사라지거나 열이 빠진 엑셀은 조건이 다른 것일 수 있어 저절로 가져오지 않고 여기에 알려요.</p>
   <dl class="props">
     <dt>받는 폴더</dt><dd><code>{{ auto.folder }}</code>{% if not auto.exists %} <span class="muted">(아직 없어요. SAP 받기 작업을 처음 돌리면 생겨요)</span>{% endif %}</dd>
     <dt>SAP 받기</dt><dd>{% if auto.sync %}{{ ui.short_datetime(auto.sync.at, today) if auto.sync.at else "" }} {% if auto.sync.ok %}성공{% else %}<span class="error">실패</span>{% endif %}{% if auto.sync.message %} · {{ auto.sync.message }}{% endif %}{% else %}<span class="muted">아직 기록이 없어요</span>{% endif %}</dd>

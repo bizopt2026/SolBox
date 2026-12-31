@@ -152,7 +152,7 @@ if ([SolBox.SapCred]::WrittenAt($SapCredTarget)) {
     $inbox = Join-Path $lab "data\dept_inbox"
     try {
         [System.IO.File]::WriteAllText($labIni, "CONN=x`r`nUSERID=y`r`nPASSWD=old-fake`r`n", $utf16)
-        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -PollSeconds 1 2>&1 | Out-String
         $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
         $why = [System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-status.txt"))   # 화면 출력은 코드 페이지에 따라 한글이 깨진다
         Check ($r -match "FAIL\|login failed: none given - " -and $why.Contains("Windows 계정($me)에 저장된 SAP 계정이 없어요")) "저장한 계정이 없으면 빈 줄을 넘기고, 어느 Windows 계정에 없는지와 할 일을 알린다 ($why)"
@@ -161,12 +161,22 @@ if ([SolBox.SapCred]::WrittenAt($SapCredTarget)) {
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
         Check ($r -match "저장 안 됨" -and $r -notmatch "old-fake") "sap_account.ps1 이 저장 안 됨을 보이고 비밀번호는 보이지 않는다"
         [SolBox.SapCred]::Save($SapCredTarget, $fakeUser, (ConvertTo-SecureString $fakePw -AsPlainText -Force))
-        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync 2>&1 | Out-String
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -PollSeconds 1 2>&1 | Out-String
         Check ($r -match "OK\|C:\\x\\test.xlsx\|3") "저장한 아이디·비밀번호가 VBS 에 그대로 닿는다 ($($r.Trim()))"
         Check ([System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-account.txt")).EndsWith("|$me|1")) "저장한 계정을 썼음을 남긴다"
         Push-Location $lab
-        try { $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -InboxDir "rel box" -ConfigPath "sap-config.ini" 2>&1 | Out-String } finally { Pop-Location }
+        try { $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -PollSeconds 1 -InboxDir "rel box" -ConfigPath "sap-config.ini" 2>&1 | Out-String } finally { Pop-Location }
         Check ($r -match "OK\|C:\\x\\test.xlsx\|3" -and (Test-Path (Join-Path $lab "rel box\sap-sync.log"))) "상대 경로로 준 폴더도 지금 폴더 기준으로 쓴다 ($($r.Trim()))"
+        # 파이프라인이 받은 엑셀을 같이 쓰면, 저장한 계정이 있어도 SAP 받기(가짜 VBS)를 부르지 않는다
+        $pipe = Join-Path $lab "파이프라인 sap"
+        New-Item -ItemType Directory -Force -Path $pipe | Out-Null
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -PollSeconds 1 -WaitMinutes 0 -PipelineDir $pipe 2>&1 | Out-String
+        $why = [System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-status.txt"))
+        Check ($r -match "^FAIL\|" -and $r -notmatch "test.xlsx" -and $why.Contains("파이프라인도 오늘 못 받음")) "파이프라인도 못 받았으면 SAP 에 로그인하지 않고 끝낸다 ($why)"
+        [System.IO.File]::WriteAllText((Join-Path $pipe "12월5주차_$(Get-Date -Format 'yyyyMMdd').xlsx"), "fake")
+        $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $sync -PollSeconds 1 -WaitMinutes 0 -PipelineDir $pipe 2>&1 | Out-String
+        Check ($r -match "OK\|ZPSE0001_\d{8}_\d{6}\.xlsx" -and @(Get-ChildItem $inbox -Filter "ZPSE0001_*.xlsx").Count -eq 1) "파이프라인이 받은 엑셀을 복사한다 ($($r.Trim()))"
+        Check ([System.IO.File]::ReadAllText((Join-Path $inbox "sap-sync-account.txt")).EndsWith("|$me|P")) "파이프라인 엑셀을 같이 썼음을 남긴다"
         $r = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $account 2>&1 | Out-String
         Check ($r -match "저장됨" -and $r -notmatch $fakeUser) "sap_account.ps1 이 저장됨과 바꾼 때만 보인다"
         $traces = (Get-ChildItem -Recurse -File $inbox | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"

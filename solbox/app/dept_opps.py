@@ -67,6 +67,7 @@ class ParsedRow:
 class Parsed:
     rows: list[ParsedRow]
     skipped: int = 0
+    missing: tuple[str, ...] = ()  # 엑셀에 없는 원본 칸 (엑셀 제목 그대로)
 
 
 def _clean(v) -> str:
@@ -174,7 +175,7 @@ def parse_workbook(path: Path, old_format_name: str = "") -> Parsed:
                 continue
             seen.add(code)
             rows.append(ParsedRow(**vals))
-        return Parsed(rows=rows, skipped=skipped)
+        return Parsed(rows=rows, skipped=skipped, missing=tuple(h for h, key in HEADER_MAP.items() if key not in cols.values()))
     except (KeyError, OSError, IndexError) as e:  # 읽는 중에 드러나는 깨진 파일 (시트가 없다 등)
         raise DeptImportError(MSG_NOT_PIPELINE) from e
     finally:
