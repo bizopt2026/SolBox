@@ -216,6 +216,22 @@ def test_form_keeps_the_proposal_through_errors(db, settings, world):
     assert p.opportunity.name == "가나시 주차장 태양광"
 
 
+def test_untitled_proposal_is_named_within_the_viewers_range(db, settings, world):
+    """보기 범위 맞춤: 제목이 빈 제안의 이름은 폼을 열 때도, 저장이 막혀 다시 그릴 때도 보는 사람의 범위 안이다."""
+    theirs = Project(name="비공개 사업", customer_id=world["customer"].id, created_by_id=world["sechan"].id)
+    db.add(theirs)
+    db.commit()
+    p = _finished(db, settings, world, title="", project_id=theirs.id)
+    me = world["me"]
+    f = _fields(me.get(f"/opportunities/new?proposal_id={p.id}").text, "/opportunities")
+    r = me.post("/opportunities", data={**f, "name": ""})
+    assert f["name"] == ["가나시"] and r.status_code == 400 and "비공개" not in r.text and "가나시 제안" in r.text
+    assert "비공개" not in me.get(f"/proposals/{p.id}").text
+    r = me.post("/opportunities", data=f, follow_redirects=False)
+    db.refresh(p)
+    assert r.status_code == 303 and p.opportunity.name == "가나시"
+
+
 def test_research_material_of_the_proposal_is_not_picked_as_a_solution(db, settings, world):
     p, r = _finished(db, settings, world), Solution(name="조사 자료", candidate_since=datetime(2026, 12, 31))
     db.add(r)

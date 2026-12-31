@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 from app import candidates, visibility
 from app.idparse import parse_id
 from app.models import Opportunity, Proposal, User
-from app.proposals import display_title, is_group
+from app.next_step import proposal_titles
+from app.proposals import is_group
 from app.ui import FieldError
 
 GONE = "이으려던 기록을 찾을 수 없어요. 그대로 저장하면 잇지 않고 영업기회만 만들어요."
@@ -49,7 +50,7 @@ def _from_proposal(db: Session, user: User | None, number: int) -> Source | None
     p = db.get(Proposal, number)
     if not visibility.sees(db, user, p):
         return None
-    url = f"/proposals/{p.id}"
+    url, title = f"/proposals/{p.id}", proposal_titles(db, user, [p])[p.id]  # 보는 사람의 범위 안에서 지은 이름 (저장이 막혀 다시 그릴 때도)
     blocked = None
     if is_group(p):  # 제안의 영업기회 칸은 하나라 여러 고객의 제안은 한 고객의 영업기회에 잇지 않는다
         blocked = (url, "opp_from_group")
@@ -66,9 +67,9 @@ def _from_proposal(db: Session, user: User | None, number: int) -> Source | None
         return True
 
     return Source(
-        param="proposal_id", id=p.id, label="제안", name=display_title(p), url=url, customer_id=p.customer_id, link=link, blocked=blocked,
+        param="proposal_id", id=p.id, label="제안", name=title, url=url, customer_id=p.customer_id, link=link, blocked=blocked,
         stage="proposing", notice="opp_from_proposal",  # 제안을 이미 만들었으니 "발굴" 이 아니라 "제안 중" 에서 시작한다
-        form={"name": _title_as_opportunity(display_title(p)), "customer_id": str(p.customer_id or ""), "business_types": p.business_type_codes,
+        form={"name": _title_as_opportunity(title), "customer_id": str(p.customer_id or ""), "business_types": p.business_type_codes,
               "solution_ids": [s.id for s in p.solutions if not candidates.is_candidate(s)]},
     )
 
