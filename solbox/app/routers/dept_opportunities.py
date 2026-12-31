@@ -439,10 +439,11 @@ def ai_one(dept_id: int, db: Session = Depends(get_db), user: User = Depends(req
 
 
 @router.post("/{dept_id}/suggestions/{solution_id}/apply")
-def apply_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
+def apply_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
     """초안 "반영": `source="ai"` 로 업셀링 후보가 된다. 이미 없는 항목·지워졌거나 보류가 된 솔루션이면 저장하지 않고 알린다."""
     d = _get(db, dept_id)
-    outcome = dept_opps.apply_suggestion(db, d, solution_id)
+    outcome = dept_opps.apply_suggestion(db, d, solution_id, user)
+    dept_opps.record_points(db, d)
     db.commit()
     code = {dept_opps.APPLIED: "dept_suggestion_applied", dept_opps.EXISTS: "dept_suggestion_exists"}.get(outcome, "dept_suggestion_gone")
     return notices.redirect(f"/dept-opportunities/{d.id}", code)
@@ -453,6 +454,27 @@ def discard_suggestion(dept_id: int, solution_id: int, db: Session = Depends(get
     """초안 "버리기" (스크립트가 없으면 확인 화면 `routers/confirm.py` 를 거친다). 이미 없어도 같은 알림."""
     d = _get(db, dept_id)
     dept_opps.discard_suggestion(d, solution_id)
+    dept_opps.record_points(db, d)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_discarded")
+
+
+@router.post("/{dept_id}/points/{material_id}/apply")
+def apply_point(dept_id: int, material_id: int, db: Session = Depends(get_db), user: User = Depends(require_user)):
+    """맞는 솔루션 없이 리서치 자료만으로 낸 포인트의 "반영": 근거 자료가 이 건에 붙고 권할 말이 함께 남는다."""
+    d = _get(db, dept_id)
+    outcome = dept_opps.apply_point(db, d, material_id, user)
+    dept_opps.record_points(db, d)
+    db.commit()
+    return notices.redirect(f"/dept-opportunities/{d.id}#materials", "dept_point_applied" if outcome == dept_opps.APPLIED else "dept_suggestion_gone")
+
+
+@router.post("/{dept_id}/points/{material_id}/discard")
+def discard_point(dept_id: int, material_id: int, db: Session = Depends(get_db)):
+    """자료만으로 낸 포인트 "버리기" (스크립트가 없으면 확인 화면을 거친다)."""
+    d = _get(db, dept_id)
+    dept_opps.discard_point(d, material_id)
+    dept_opps.record_points(db, d)
     db.commit()
     return notices.redirect(f"/dept-opportunities/{d.id}", "dept_suggestion_discarded")
 

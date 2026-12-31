@@ -117,8 +117,8 @@ def test_rewrite_refusals(app, user_client, db, settings, fake_claude):
 
 def test_slide_prompt_reuses_outline_rules():
     """한 장 다시 쓰기는 구성안 프롬프트의 자료·규칙 구역을 잘라 쓴다: 표지가 바뀌면 이 시험이 먼저 깨진다."""
-    outline = load_prompt("proposal_outline", invest_rule="(해당 없음)")
-    materials, rules = proposal_tasks.slide_prompt_parts(outline)
+    materials, rules = (load_prompt("proposal_outline", part=part, invest_rule="(해당 없음)") for part in (
+        (proposal_tasks.SLIDE_MATERIALS_START, proposal_tasks.SLIDE_MATERIALS_END), (proposal_tasks.SLIDE_RULES_START, proposal_tasks.SLIDE_RULES_END)))
     assert materials.startswith("## 대상과 자료") and "Glob, Grep, Read" in materials and "대화 내역" not in materials
     assert rules.startswith("슬라이드 종류(`kind`)는") and "`diagram` (도식)" in rules and "8. 슬라이드 문구 규칙" in rules and "9. 출력은" not in rules
     slide = (ROOT / "app" / "ai" / "prompts" / "proposal_slide.md").read_text(encoding="utf-8")

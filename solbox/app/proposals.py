@@ -1398,6 +1398,9 @@ def save_outline(db: Session, p: Proposal, slides: list[dict], undo: dict | None
     p.outline_updated_at = now
     if p.status == "deck":
         p.status = "outlined"  # 만든 제안서가 구성안과 달라졌다. 다시 만들어야 하는 건으로 되돌린다
+    from app import materials
+
+    materials.record_proposal(db, p)
     db.commit()
 
 
@@ -1435,11 +1438,11 @@ def deck_is_old(p: Proposal, decks_dir: Path) -> bool:
     return not internal_deck_path(Path(decks_dir) / str(p.id) / p.deck_name).is_file()
 
 
-def start_job(db: Session, p: Proposal, kind: str, user: User, extra: dict | None = None, rows: list | None = None) -> AIJob | None:
+def start_job(db: Session, p: Proposal, kind: str, user: User, extra: dict | None = None, rows: list | None = None, new: bool = False) -> AIJob | None:
     """제안 건의 AI 작업을 시작한다. 이미 진행 중이면 None. 동시에 와도 하나만 들어간다.
     `rows`(대화 메시지 같은 함께 저장할 줄)는 작업과 같은 트랜잭션에 넣는다: 잠금·경쟁으로 실패하면 함께 저장되지 않는다.
-    아직 저장하지 않은 새 제안 건(`p.id is None`, 제안 건 만들기)은 제안 건·작업·`rows` 를 한 번에 커밋한다 (잠금에 막히면 제안 건도 남지 않는다)."""
-    if p.id is None:
+    아직 커밋하지 않은 새 제안 건(`p.id is None` 이거나 `new`, 제안 건 만들기)은 제안 건·작업·`rows` 를 한 번에 커밋한다 (잠금에 막히면 제안 건도 남지 않는다)."""
+    if new or p.id is None:
         db.add(p)
         db.flush()
         job = AIJob(kind=kind, input={"proposal_id": p.id, **(extra or {})}, requester_id=user.id, priority=0, status="pending")

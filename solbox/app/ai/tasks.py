@@ -42,9 +42,13 @@ MEMO_OPEN, MEMO_CLOSE = "<<<MEMO", "MEMO>>>"
 BAD_OUTPUT_MESSAGE = "AI 응답 형식이 올바르지 않아요. 다시 시도해 주세요."
 
 
-def load_prompt(name: str, **values) -> str:
-    """`prompts/<name>.md` 를 읽어 `{{키}}` 를 값으로 바꾼다. 한 번에 바꾸므로 값 안의 `{{...}}` 는 다시 바뀌지 않는다."""
+def load_prompt(name: str, *, part: tuple[str, str] | None = None, **values) -> str:
+    """`prompts/<name>.md` 를 읽어 `{{키}}` 를 값으로 바꾼다. 한 번에 바꾸므로 값 안의 `{{...}}` 는 다시 바뀌지 않는다.
+    `part=(시작 글, 끝 글)` 이면 그 구역만 쓴다. **값을 넣기 전의 틀에서** 자른다: 완성된 글을 표지 글로 자르면 자료에 같은 글이 있을 때
+    자료의 글이 울타리 밖(지시문 자리)에 놓인다 (보안팀 확인 2026-12-31). 표지가 없으면 틀이 바뀐 것이라 바로 알린다."""
     text = (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8")
+    if part is not None:
+        text = text[text.index(part[0]):text.index(part[1])].rstrip() + "\n"
     values = {**prompt_constants(), **values}
     return re.sub(r"\{\{(\w+)\}\}", lambda m: str(values.get(m.group(1), m.group(0))), text)
 

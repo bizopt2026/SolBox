@@ -95,6 +95,10 @@ def test_suggestion_is_ok_with_one_opened_trend_but_needs_all_for_customers(app,
     assert [state(path(good)), state(path(mixed)), state(path(good), path(mixed)), state(), state("customers/1.md")] == ["ok", "ok 고객용 아님", "ok 고객용 아님", "none 고객용 아님", "ok"]
     shut = survey(db, [{"sources": [SHUT]}, {"sources": []}])
     assert state(path(shut)) == "unopened 고객용 아님" and state(path(good), path(shut)) == "ok 고객용 아님"
+    other = {**SHUT, "url": "https://news.example.test/3"}
+    report = survey(db, suggestions=[{"title": "가상 제안", "sources": [path(mixed), path(survey(db, [{"sources": [other]}]))]}])
+    info = materials.info(db, material(db, report=report, item="suggestion:0"))
+    assert (info.sources_total, info.sources_unopened, info.flag, info.proven) == (3, 2, "", False)  # 화면은 "근거 3개 중 2개 본문 미확인", 고객용 글에는 쓰지 않는다
     assert state("research/2026-12-28-market-99999.md") == "unopened 고객용 아님"  # 지워진 보고서는 확인한 것으로 보지 않는다
 
 

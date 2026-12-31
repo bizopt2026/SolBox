@@ -467,10 +467,11 @@ CANDIDATE_NOTE = "솔루션이 아니라 리서치에서 뽑은 자료"
 CANDIDATE_TONE = "tone-violet"
 # 리서치 자료를 쓰는 기록 (사용자 결정 2026-12-31, app/materials.py `material_uses`). 순서 = 쓰인 곳에 보이는 순서
 MATERIAL_TARGETS = ("proposal", "strategy", "dept_opportunity", "opportunity", "bm", "bid_notice", "report")
+MATERIAL_CHAT_AUTO = ("strategy", "bm")  # AI 대화가 붙이지 않은 자료도 관련 있으면 함께 읽는 대상. 그 밖의 대상은 사람이 붙인 자료만 읽는다
 # 자료 화면의 "쓰기"에서 골라 붙이는 유형과 이름 (보이는 순서). MATERIAL_PICKS_ON 에 없는 유형은 탭이 보이지 않는다
 MATERIAL_PICKS = {"proposal": "제안", "strategy": "사업 방향", "bm": "신규 사업", "dept_opportunity": "본부 영업기회"}
 MATERIAL_PICKS_ON = {"proposal", "strategy", "dept_opportunity"}  # 자료를 붙일 수 있는 유형. 신규 사업 기획이 자료를 재료로 받게 되면 "bm" 을 더한다
-MATERIAL_NEW: dict[str, str] = {}  # 유형마다 "이 자료로 새로 만들기" 주소 ({id} = 자료 번호). 그 만들기 화면이 자료를 받을 수 있게 된 뒤에 적는다: {"proposal": "/proposals/new?material_id={id}"}
+MATERIAL_NEW: dict[str, str] = {"proposal": "/proposals/new?material_id={id}"}  # 유형마다 "이 자료로 새로 만들기" 주소 ({id} = 자료 번호). 그 만들기 화면이 자료를 받을 수 있는 것만 적는다
 MATERIAL_HOW = {"ai": "AI가 근거로 인용", "user": "붙여 둠"}  # 쓰인 곳 한 줄의 쓰임 (`research_materials.Use.by`)
 MATERIAL_STATES = {"ok": "본문 확인", "unopened": "본문 미확인", "none": "출처 없음"}  # 자료의 근거 상태 (원래 조사의 출처를 열어 봤는가)
 MATERIAL_STATE_TONES = {"unopened": "tone-warn", "none": "tone-bad"}
@@ -585,7 +586,7 @@ WORKSPACE_FIELD_LABELS = {"status": "상태", "consensus": "합의 내용", "kin
 COWORK_TARGETS = ("strategy", "initiative", "solution", "partner", "opportunity", "research_report", "bid_notice", "customer_need", "customer", "bm")  # research_report 는 보고서 안의 항목 하나 (target_item)
 COWORK_SPACES = ("strategy", "initiative")
 COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
-    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
+    "strategy": ("이 방향에 맞는 과제를 3개 제안해 줘", "리서치 자료를 근거로 배경과 방향을 다듬어 줘", "합의 내용을 더 분명한 기준으로 다듬어 줘", "지금까지 대화로 결론을 정리해 줘"),
     "initiative": ("다음 할 일을 정리해 줘", "이 과제가 방향에 맞는지 점검해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "solution": ("빈 칸을 채워 줘", "다음 단계로 가도 될지 판단해 줘", "이 솔루션을 팀 방향에 비춰 평가해 줘", "지금까지 대화로 결론을 정리해 줘"),
     "partner": ("이 회사 실적을 알아봐 줘", "협력 포인트는?", "이 파트너와 다음에 할 일을 정리해 줘", "지금까지 대화로 결론을 정리해 줘"),
@@ -1926,7 +1927,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "이 기록을 만든 올린 원본 파일은 남아요."),
     "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(붙인 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
-    "dept_suggestion": ("AI 추천 초안에서 이 솔루션을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
+    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
     "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "담은 리서치 자료는 내용과 출처까지 그대로 남아요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),

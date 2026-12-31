@@ -138,6 +138,7 @@ POST_NOTICES = {
     "/contacts": "created", "/contacts/{contact_id}": "saved", "/contacts/{contact_id}/delete": "deleted",
     "/customers/{company_id}/contacts/split": "contacts_split, contacts_split_none", "/partners/{company_id}/contacts/split": "contacts_split, contacts_split_none",
     "/dept-opportunities/import": "dept_import.done, dept_import.done_noai, (파일이 틀리면 가져오기 화면에 오류)",
+    "/dept-opportunities/{dept_id}/points/{material_id}/apply": "dept_point_applied, dept_suggestion_gone", "/dept-opportunities/{dept_id}/points/{material_id}/discard": "dept_suggestion_discarded",
     "/dept-opportunities/{dept_id}/edit": "saved", "/dept-opportunities/{dept_id}/candidates": "dept_candidate_added, (솔루션이 틀리면 상세 화면에 오류)",
     "/dept-opportunities/{dept_id}/candidates/{solution_id}/remove": "dept_candidate_removed",
     "/dept-opportunities/{dept_id}/customer": "dept_customer_linked, saved, (고객이 틀리면 상세 화면에 오류)",

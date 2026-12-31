@@ -21,7 +21,7 @@ from datetime import date, datetime
 from sqlalchemy import delete, event, or_, select
 from sqlalchemy.orm import Session
 
-from app import candidates, ontology, research_materials
+from app import candidates, checks, ontology, research_materials
 from app.models import MaterialUse, ResearchReport, Solution, User
 from app.research_materials import Use
 
@@ -203,6 +203,15 @@ def active(db: Session) -> list[Solution]:
     return list(db.scalars(select(Solution).where(research_materials.usable()).order_by(Solution.candidate_since.desc(), Solution.id.desc()).execution_options(**candidates.WITH)))
 
 
+def options(db: Session, selected=()) -> list[Info]:
+    """고르는 칸의 목록: 고른 것(보관한 것도)이 맨 위, 그다음 쓸 수 있는 자료 (최근 조사부터)."""
+    picked = by_ids(db, selected)
+    rows = picked + [s for s in active(db) if s.id not in {p.id for p in picked}]
+    infos = describe(db, rows)
+    chosen = {s.id for s in picked}
+    return sorted((infos[s.id] for s in rows), key=lambda i: (i.id not in chosen, -i.day.toordinal(), i.name, i.id))
+
+
 def by_ids(db: Session, ids) -> list[Solution]:
     """번호로 읽은 자료 (받은 순서, 자료가 아니거나 없는 번호는 빠진다). 보관한 것도 읽는다."""
     ids = list(dict.fromkeys(i for i in ids if isinstance(i, int) and 0 < i < 2**63))
@@ -277,6 +286,11 @@ class Picker:
 def related(db: Session, text: str, limit: int = SUGGEST_LIMIT, *, exclude=(), recent_days: int | None = None, only_ok: bool = False) -> list[Info]:
     """`text`(고객 이름·업종·요청 메모처럼 대상을 말하는 글)와 관련 있는 자료 몇 건. AI 를 부르지 않는다."""
     return Picker(db, recent_days, only_ok).related(text, limit, exclude)
+
+
+def attached_for_ai(db: Session, target_type: str, target_id: int) -> list[Info]:
+    """사람이 붙인 자료만 AI 재료로 (고르지 않으면 쓰지 않는 작업: 제안)."""
+    return for_ai(db, target_type, target_id, "", limit=0)
 
 
 def for_ai(db: Session, target_type: str, target_id: int | None, text: str, limit: int = AI_LIMIT, *, picker: Picker | None = None,
@@ -493,12 +507,9 @@ class Attached:
     """쓰는 기록의 "참고한 리서치 자료" 한 줄."""
     info: Info
     attached: bool
+    cited: bool
     places: tuple[str, ...]
     note: str = ""
-
-    @property
-    def cited(self) -> bool:
-        return bool(self.places)
 
 
 def view(db: Session, target_type: str, target_id: int) -> list[Attached]:
@@ -506,7 +517,7 @@ def view(db: Session, target_type: str, target_id: int) -> list[Attached]:
     uses = {u.solution_id: u for u in _uses(db, target_type, target_id) if _live(u)}
     rows = by_ids(db, uses)
     infos = describe(db, rows)
-    out = [Attached(infos[s.id], uses[s.id].attached_at is not None, tuple(uses[s.id].cited_places or ()), uses[s.id].note) for s in rows]
+    out = [Attached(infos[s.id], uses[s.id].attached_at is not None, uses[s.id].cited_at is not None, tuple(uses[s.id].cited_places or ()), uses[s.id].note) for s in rows]
     return sorted(out, key=lambda a: (not a.cited, a.info.name, a.info.id))
 
 
@@ -549,6 +560,12 @@ def _sub(target_type: str, obj) -> str:
     return customer.name if customer is not None else ""
 
 
+def matches(db: Session, target_type: str, obj, exclude=(), limit: int = 3) -> list[Info]:
+    """기록 곁에 "맞는 자료"로 보일 것: 이미 있는 것과 사람이 뺀 것은 다시 권하지 않는다."""
+    removed = {u.solution_id for u in _uses(db, target_type, obj.id) if u.excluded_at}
+    return related(db, text_of(target_type, obj), limit, exclude=set(exclude) | removed)
+
+
 def forget(db: Session, target_type: str, ids) -> None:
     """기록을 지울 때 그 기록의 쓰인 곳을 지운다 (번호가 다시 쓰여도 남의 자료가 붙지 않게). ORM 삭제는 아래 처리기가 저절로 한다."""
     ids = list(ids)
@@ -563,6 +580,232 @@ def _forget_deleted(session: Session, _ctx, _instances) -> None:
         session.execute(delete(MaterialUse).where(MaterialUse.target_type == code, MaterialUse.target_id == i))
 
 
+# ---- 다른 기록으로 옮겨 적을 때 미확인 표시가 따라가게 (보안팀 확인 2026-12-31) ----
+
+MARK = "(리서치 자료 본문 미확인)"  # AI 가 확인하지 않은 자료를 근거로 쓴 글을 기록의 칸에 옮길 때 끝에 붙는 표시. 지식 사본에도 남아 다른 AI 가 읽는다
+MARKED_KINDS = ("memo", "summary", "description", "usage_direction", "target_customers", "revenue_model", "next_step", "progress")  # AI 대화의 제안 가운데 글을 옮기는 종류
+
+
+def marked(text: str, infos, limit: int = 300) -> str:
+    """`infos` 가운데 확인하지 않은 자료가 있으면 글 끝에 `MARK` 를 붙인다 (이미 있으면 그대로, 표시가 잘리지 않게 글을 먼저 줄인다)."""
+    text = (text or "").strip()
+    if not text or MARK in text or all(i.proven for i in infos):
+        return text
+    return f"{text[:limit - len(MARK) - 1].rstrip()} {MARK}"
+
+
+def mark_suggestions(suggestions: list[dict], answer: str, given: list[Info]) -> list[dict]:
+    """AI 대화가 낸 반영 제안: 확인하지 않은 자료에 기댄 글이면 값 끝에 표시를 붙인다 (사람이 [반영]을 누르면 표시째 기록에 들어간다).
+    그 답이 미확인 자료를 인용했고 근거를 확인된 글에서 찾지 못했거나, 값이나 근거에 그 자료에만 나오는 숫자가 있으면 기댄 것으로 본다. 새 목록."""
+    shut = [m for m in given if not m.proven]
+    if not shut:
+        return suggestions
+    cited = set(cited_ids(answer))
+    leaning = any(m.id in cited for m in shut)
+    numbers = _claim_numbers(t for m in shut for t in (m.name, m.text)) - _claim_numbers(m.text for m in given if m.proven)
+    return [{**s, "value": marked(s["value"], shut)} if s.get("kind") in MARKED_KINDS
+            and (leaning and not (s.get("verified") or s.get("from_chat")) or _claim_numbers([s["value"], s.get("evidence")]) & numbers) else s for s in suggestions]
+
+
+# ---- 제안: 확인하지 않은 자료가 고객에게 사실로 가지 않게 ----
+
+def _unverified(db: Session, paths) -> dict[int, Info]:
+    """출처 경로 가운데 본문을 확인하지 않은 리서치 자료 `{번호: Info}`."""
+    return {i: m for i, m in describe(db, by_ids(db, cited_ids(paths))).items() if not m.proven}
+
+
+def _note(m: Info) -> str:
+    return checks.material_unverified(m.name, m.state != "none") + (" (근거로 든 조사 일부)" if m.state == "ok" else "")
+
+
+def flag_directions(db: Session, directions: list[dict]) -> list[dict]:
+    """본문을 확인하지 않은 자료를 근거로 든 방향에 확인할 점을 더한다 (문장은 그대로 두고 화면이 표시한다). 새 목록."""
+    out = []
+    for d in directions:
+        bad = _unverified(db, [p for ev in d.get("rationale") or [] for p in ev.get("sources") or []])
+        out.append({**d, "needs_check": list(dict.fromkeys([*(d.get("needs_check") or []), *(_note(m) for m in bad.values())]))} if bad else d)
+    return out
+
+
+def drop_unpicked(db: Session, p, directions: list[dict]) -> list[dict]:
+    """제안은 사람이 고른 자료만 쓴다: 고르지 않은 자료를 근거로 든 문장을 방향에서 뺀다 (AI 가 사본 폴더에서 찾아 읽은 경우). 새 목록."""
+    picked = set(attached_ids(db, "proposal", p.id))
+    other = {path_of(s.id) for s in by_ids(db, cited_ids([x for d in directions for ev in d.get("rationale") or [] for x in ev.get("sources") or []])) if s.id not in picked}
+    return [{**d, "rationale": [ev for ev in d.get("rationale") or [] if not other & set(ev.get("sources") or [])]} for d in directions] if other else directions
+
+
+_ITEM = re.compile(r"\s*(?:[-*+•]|\d+[.)])\s")
+_SENTENCE = re.compile(r"(?<=[.!?。])\s+|\n+")
+
+
+def _units(text: str) -> list[str]:
+    """글을 한 덩어리씩 나눈다: 빈 줄로 가른 문단, 목록은 항목 하나씩 (주장과 그 출처가 떨어지지 않게)."""
+    out: list[str] = []
+    for block in re.split(r"\n\s*\n", text or ""):
+        fresh = True
+        for line in block.splitlines():
+            if fresh or _ITEM.match(line):
+                out.append(line)
+            else:
+                out[-1] += "\n" + line
+            fresh = False
+    return out
+
+
+def _claim_numbers(texts) -> set[str]:
+    """글에서 그 자료의 주장으로 볼 만한 숫자 (한 자리 수와 연도는 어디에나 나오므로 뺀다)."""
+    from app.proposals import _numbers
+
+    return {n for n in _numbers([t for t in texts if t]) if "." in n or not (len(n) == 1 or re.fullmatch(r"(?:19|20)\d\d", n))}
+
+
+def _shut_numbers(db: Session, p, paths=()) -> dict[int, tuple[Info, set[str]]]:
+    """이 제안에 붙었거나 인용된 자료 가운데 고객용으로 쓸 수 없는 것과 그 자료에만 나오는 숫자 `{번호: (Info, 숫자)}`."""
+    ids = [*(u.solution_id for u in _uses(db, "proposal", p.id) if _live(u)), *cited_ids(paths)]
+    found = describe(db, by_ids(db, ids))
+    known = _claim_numbers(m.text for m in found.values() if m.proven)
+    return {i: (m, _claim_numbers([m.name, m.text]) - known) for i, m in found.items() if not m.proven}
+
+
+def customer_messages(db: Session, p, messages: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """구성안을 만드는 AI 에게 넘길 대화 `[(역할, 글)]`: AI 의 말 가운데 확인하지 않은 자료를 인용한 덩어리와, 그 숫자를 출처 없이 되풀이한 덩어리를 뺀다.
+    사람의 말은 요청이라 그대로 둔다 (그 숫자가 장에 쓰이면 `flag_ai_slides` 가 막는다)."""
+    said = [text for role, text in messages if role == "assistant"]
+    shut = _shut_numbers(db, p, said)
+    if not shut:
+        return messages
+    paths, numbers = {m.path for m, _n in shut.values()}, set().union(*(n for _m, n in shut.values()))
+    out = []
+    for role, text in messages:
+        if role == "assistant":
+            kept: list[str] = []
+            for unit in _units(text):
+                if any(path in unit for path in paths):
+                    rest = PATH.sub("", unit)
+                    if len(re.sub(r"[\W_]|출처|근거|리서치|자료", "", rest)) < 4 and kept:  # 출처만 적은 줄: 바로 앞 덩어리가 그 주장이다
+                        kept.pop()
+                elif not _claim_numbers([unit]) & numbers:
+                    kept.append(unit)
+            text = "\n\n".join(kept) or "(확인하지 않은 자료를 근거로 한 답이라 뺐습니다)"
+        out.append((role, text))
+    return out
+
+
+def flag_ai_slides(db: Session, p, slides: list[dict]) -> list[dict]:
+    """AI 가 만든 장: `flag_slides` 에 더해, 확인하지 않은 자료에만 나오는 숫자를 쓴 장도 출처가 비어 있어도 확인할 점을 붙인다. 새 목록."""
+    from app.proposals import _visible_texts
+
+    slides, shut = flag_slides(db, slides), _shut_numbers(db, p)
+    out = []
+    for s in slides:
+        used = _claim_numbers(_visible_texts(s)) if isinstance(s, dict) and shut else set()
+        notes = [_note(m) for m, numbers in shut.values() if used & numbers]
+        out.append({**s, "needs_check": list(dict.fromkeys([*(s.get("needs_check") or []), *notes]))} if notes else s)
+    return out
+
+
+def keep_notes(old: dict, new: dict) -> dict:
+    """AI 가 다시 쓴 장은 옛 장의 글을 재료로 삼으므로, 옛 장에 붙어 있던 미확인 자료의 확인할 점을 이어받는다 (새 장에 출처가 없어도)."""
+    notes = [n for n in old.get("needs_check") or [] if checks.is_material_unverified(n)]
+    return {**new, "needs_check": list(dict.fromkeys([*(new.get("needs_check") or []), *notes]))} if notes else new
+
+
+def recheck(old: dict, new: dict) -> dict:
+    """고친 장의 확인함: 없어진 문구는 빼고(`keep_checked`), 고객에게 보이는 글이 바뀌었으면 미확인 자료의 확인함도 푼다 (바뀐 글은 아직 아무도 확인하지 않았다)."""
+    from app.proposals import _visible_texts, keep_checked
+
+    new = keep_checked(old, new)
+    if _visible_texts(old) == _visible_texts(new):
+        return new
+    return {**new, "checked": [c for c in new["checked"] if not checks.is_material_unverified(c)]}
+
+
+def customer_direction(db: Session, direction: dict) -> dict:
+    """고객에게 가는 글(구성안·작성 지침·검토)을 만드는 AI 에게 줄 방향: 확인하지 않은 자료를 근거로 든 문장과, 그 자료에만 나오는 숫자를 옮겨 적은 요약·효과의 문장을 뺀다. 저장된 방향은 바꾸지 않는다."""
+    rationale = [ev for ev in direction.get("rationale") or [] if isinstance(ev, dict)]
+    bad = _unverified(db, [p for ev in rationale for p in ev.get("sources") or []])
+    if not bad:
+        return direction
+    dropped = {m.path for m in bad.values()}
+    kept = [ev for ev in rationale if not dropped & set(ev.get("sources") or [])]
+    numbers = _claim_numbers([*(t for m in bad.values() for t in (m.name, m.text)), *(str(ev.get("text") or "") for ev in rationale if ev not in kept)]) - _claim_numbers(str(ev.get("text") or "") for ev in kept)
+
+    def clean(text) -> str:
+        return " ".join(x for x in _SENTENCE.split(str(text or "")) if not _claim_numbers([x]) & numbers)
+
+    out = {**direction, "rationale": kept, "needs_check": [n for n in direction.get("needs_check") or [] if not checks.is_material_unverified(n)]}
+    if direction.get("summary"):
+        out["summary"] = clean(direction["summary"])
+    if direction.get("effects"):
+        out["effects"] = [e for e in direction["effects"] if not _claim_numbers([str(e)]) & numbers]
+    return out
+
+
+def flag_slides(db: Session, slides: list[dict]) -> list[dict]:
+    """본문을 확인하지 않은 자료를 출처로 둔 장에 확인할 점을 더한다. 출처만 없어졌다고 떼지 않고(글은 그대로일 수 있다), 그 자료의 본문을 이제 확인했으면 뗀다. 새 목록."""
+    found = describe(db, by_ids(db, cited_ids([p for s in slides if isinstance(s, dict) for p in s.get("sources") or []])))
+    bad = {i: m for i, m in found.items() if not m.proven}
+    out = []
+    for s in slides:
+        if not isinstance(s, dict):
+            out.append(s)
+            continue
+        cited = cited_ids(s.get("sources"))
+        notes = [_note(bad[i]) for i in cited if i in bad]
+        done = [f"리서치 자료 '{found[i].name}'" for i in cited if i in found]  # 이 장이 지금 든 자료: 상태가 바뀌었으면 새 문구로 갈아 준다
+        old = list(s.get("needs_check") or [])
+        new = list(dict.fromkeys([*(n for n in old if n in notes or not (checks.is_material_unverified(n) and any(d in n for d in done))), *notes]))
+        out.append({**s, "needs_check": new, "checked": [c for c in s.get("checked") or [] if c in new]} if new != old else s)
+    return out
+
+
+def withheld(outline: dict | None) -> list[int]:
+    """고객용 제안서에 넣지 않는 장 번호(0부터): 확인하지 않은 자료를 근거로 썼고 사람이 아직 "확인함"을 누르지 않은 장."""
+    out = []
+    for n, s in enumerate((outline or {}).get("slides") or []):
+        if isinstance(s, dict) and any(checks.is_material_unverified(c) and c not in (s.get("checked") or []) for c in s.get("needs_check") or []):
+            out.append(n)
+    return out
+
+
+def customer_outline(outline: dict) -> dict:
+    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 요약 장과 표지에서 그 장에만 있던 숫자가 든 줄도 뺀다. 뺄 것이 없으면 그대로."""
+    from app.proposals import _numbers, _visible_texts, clean_cover_facts
+
+    held = withheld(outline)
+    if not held:
+        return outline
+    slides = [s for n, s in enumerate(outline["slides"]) if n not in held]
+    kept = [s for s in slides if s.get("sources")]
+    only = _numbers([t for n in held for t in _visible_texts(outline["slides"][n])]) - _numbers([t for s in kept for t in _visible_texts(s)])
+    out = []
+    for s in slides:
+        if only and not s.get("sources"):
+            s = {**s, "bullets": [b for b in s.get("bullets") or [] if not _numbers([b]) & only]}
+            s |= {k: "" for k in ("subtitle", "key_message") if _numbers([str(s.get(k) or "")]) & only}
+        out.append(s)
+    if out and out[0].get("kind") == "cover":
+        out[0] = {**out[0], "cover_facts": clean_cover_facts(out[0].get("cover_facts"), out[1:])}
+    return {**outline, "slides": out}
+
+
+def record_proposal(db: Session, p) -> None:
+    """제안 건이 인용한 자료를 지금 글에서 다시 센다: 방향, 구성안, 지금 방향의 대화. 커밋은 부르는 쪽."""
+    from app.models import ProposalMessage
+
+    places: dict[int, list[str]] = {}
+    for n, d in enumerate(p.directions or [], 1):
+        for i in cited_ids([x for ev in d.get("rationale") or [] for x in ev.get("sources") or []]):
+            places.setdefault(i, []).append(f"방향 {n}")
+    for n, s in enumerate((p.outline or {}).get("slides") or [], 1):
+        for i in cited_ids(s.get("sources")) if isinstance(s, dict) else ():
+            places.setdefault(i, []).append(f"구성안 {n}장")
+    said = select(ProposalMessage.content).where(ProposalMessage.proposal_id == p.id, ProposalMessage.role == "assistant", ProposalMessage.id > (p.chat_from_id or 0))
+    for i in cited_ids(list(db.scalars(said))):
+        places.setdefault(i, []).append("구체화 대화")
+    record_citations(db, "proposal", p.id, places)
+
+
 # ---- 프롬프트 ----
 
 def _safe(text) -> str:
@@ -570,14 +813,15 @@ def _safe(text) -> str:
     return str(text or "").replace("<<<", "< < <").replace(">>>", "> > >")
 
 
-def prompt_block(infos) -> str:
-    """프롬프트에 넣는 자료 글. 울타리 안은 웹에서 온 데이터이고, AI 는 자료를 `경로` 로 인용한다. 자료가 없으면 "(없음)"."""
+def prompt_block(infos, *, numbered: bool = False) -> str:
+    """프롬프트에 넣는 자료 글. 울타리 안은 웹에서 온 데이터이고, AI 는 자료를 `경로` 로 인용한다 (`numbered` 면 번호로: 결과를 JSON 번호 칸으로 받는 작업).
+    자료가 없으면 "(없음)"."""
     infos = list(infos)
     if not infos:
         return "(없음)"
     parts = []
     for i in infos:
         body = i.text
-        parts.append("\n".join([f"경로: {i.path}", f"이름: {_safe(i.name)}", f"종류: {i.kind}, {i.day.isoformat()} 조사, {ontology.MATERIAL_STATES[i.state]}",
+        parts.append("\n".join([f"번호: {i.id}" if numbered else f"경로: {i.path}", f"이름: {_safe(i.name)}", f"종류: {i.kind}, {i.day.isoformat()} 조사, {ontology.MATERIAL_STATES[i.state]}",
                                 _safe(body[:TEXT_MAX] + ("…" if len(body) > TEXT_MAX else ""))]).rstrip())
     return "<<<MATERIAL\n" + "\n\n".join(parts) + "\nMATERIAL>>>"

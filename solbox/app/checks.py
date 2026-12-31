@@ -23,6 +23,16 @@ PRICE_MIXED = "규격별 가격 확인"  # 두 규격의 가격을 섞은 범위
 WEB_RESEARCH_CHECK = "웹 조사 자료: 원문 확인"  # 출처에 웹 리서치 사본이 있는 장 (웹 숫자가 고객용 장에 그대로 들어가지 않게)
 
 
+def material_unverified(name: str, linked: bool) -> str:
+    """본문을 확인하지 않은 리서치 자료를 근거로 쓴 방향·장의 확인 항목 (app/materials.py). `linked` 는 출처 링크가 있는가."""
+    return f"{UNOPENED if linked else NO_LINK}: 리서치 자료 '{name}'"
+
+
+def is_material_unverified(text: str) -> bool:
+    """`material_unverified` 문구인가. 확인함으로 표시하기 전에는 그 장을 고객용 제안서에 넣지 않는다 (`materials.customer_outline`)."""
+    return str(text or "").startswith((f"{UNOPENED}: 리서치 자료 '", f"{NO_LINK}: 리서치 자료 '"))
+
+
 def source_unverified(path: str) -> str:
     return f"{SOURCE_UNVERIFIED}: {path}"
 

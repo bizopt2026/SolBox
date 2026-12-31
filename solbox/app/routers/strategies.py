@@ -7,8 +7,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
-from app import file_texts, guards, leftovers, notices, ontology, relations, ui, workspaces as ws
+from app import file_texts, guards, leftovers, materials, notices, ontology, relations, ui, workspaces as ws
 from app.db import get_db
+from app.idparse import parse_id
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
@@ -21,8 +22,8 @@ router = APIRouter(prefix="/strategies")
 FIELDS = ("title", "body", "consensus", "instructions", "period_start", "period_end", "status")
 
 
-def _form_page(request: Request, form: dict, strategy: Strategy | None = None, error=None, conflict=None):
-    return render(request, "strategies/form.html", status_code=409 if conflict else 400 if error else 200,
+def _form_page(request: Request, form: dict, strategy: Strategy | None = None, error=None, conflict=None, mat_options=()):
+    return render(request, "strategies/form.html", mat_options=mat_options, status_code=409 if conflict else 400 if error else 200,
                   form=form, strategy=strategy, error=error, conflict=conflict)
 
 
@@ -70,24 +71,28 @@ def list_strategies(request: Request, q: str = "", status: str = "", page: str =
 
 
 @router.get("/new")
-def new_form(request: Request, user: User = Depends(require_user)):
-    return _form_page(request, {**{f: "" for f in FIELDS}, "status": ontology.STRATEGY_STATUS_DEFAULT})
+def new_form(request: Request, material_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+    picked = [s.id for s in materials.by_ids(db, [parse_id(material_id)])]
+    return _form_page(request, {**{f: "" for f in FIELDS}, "status": ontology.STRATEGY_STATUS_DEFAULT, "material_ids": picked}, mat_options=materials.options(db, picked))
 
 
 @router.post("")
 def create(
     request: Request,
     title: str = Form(""), body: str = Form(""), consensus: str = Form(""), instructions: str = Form(""),
-    period_start: str = Form(""), period_end: str = Form(""), status: str = Form(""),
+    period_start: str = Form(""), period_end: str = Form(""), status: str = Form(""), material_ids: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
     once: Once = Depends(form_once),
 ):
     values = _values(title, body, consensus, instructions, period_start, period_end, status)
     clean, error = _check(values)
     if error:
-        return _form_page(request, values, error=error)
+        picked = [m.id for m in materials.by_ids(db, [parse_id(i) for i in material_ids])]
+        return _form_page(request, {**values, "material_ids": picked}, error=error, mat_options=materials.options(db, picked))
     s = Strategy(**clean, created_by_id=user.id)
     db.add(s)
+    db.flush()
+    materials.attach(db, "strategy", s.id, [parse_id(i) for i in material_ids], user)
     db.commit()
     db.refresh(s)
     mirror.sync(s)
