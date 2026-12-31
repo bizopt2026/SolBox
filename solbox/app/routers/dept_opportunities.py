@@ -24,6 +24,7 @@ from app.intake import clean_name, write_upload
 from app.main import render
 from app.opportunity_sources import made_from
 from app.models import AIJob, Customer, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution, User
+from app.redraw import redraws
 from app.routers._common import PER_PAGE, Page
 from app.security import require_admin, require_user
 
@@ -132,6 +133,7 @@ def theme_draft(run_id: int, n: int, db: Session = Depends(get_db)):
 
 
 # ---- 가져오기 ----
+@redraws
 def _import_page(request: Request, db: Session, error: str | None = None, status_code: int = 200):
     imports = list(db.scalars(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(HISTORY_SHOWN)))
     ids = {i.created_by_id for i in imports if i.created_by_id}
@@ -312,6 +314,7 @@ def _solution_choices(db: Session, d: DeptOpportunity) -> list[Solution]:
     return [s for s in db.scalars(select(Solution).where(Solution.stage != ontology.STAGE_HOLD).order_by(Solution.name, Solution.id)) if s.id not in taken]
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, error=None, form: dict | None = None):
     job = dept_opps.job_of(db, d)
     running = job is not None and job.status in ontology.JOB_ACTIVE
@@ -335,6 +338,7 @@ def _customers(db: Session) -> list[Customer]:
     return list(db.scalars(select(Customer).order_by(Customer.name, Customer.id)))
 
 
+@redraws
 def _edit_page(request: Request, db: Session, d: DeptOpportunity, form: dict, error=None, conflict=None):
     return render(
         request, "dept_opps/edit.html", status_code=409 if conflict else 400 if error else 200,

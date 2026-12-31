@@ -130,7 +130,7 @@ def test_stale_chip_lists_only_stale(user_client, db):
     db.commit()
     page = user_client.get("/opportunities?stale=1").text
     assert "팀 건" in page and "내 건</a>" not in page
-    assert "다음 할 일 없음" in page
+    assert ">다음 할 일 적기</a>" in page and "다음 할 일 없음" not in page  # 다음 할 일 칸이 말하므로 배지로 되풀이하지 않는다 (2027-01-01)
 
 
 def test_amount_sort_puts_blank_last(user_client, db):

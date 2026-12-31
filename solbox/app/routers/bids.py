@@ -22,6 +22,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.opportunity_sources import made_from
 from app.models import BidNotice, BidNoticeMark, BidPlan, BidPlanMark, Partner, User
+from app.redraw import redraws
 from app.routers._common import get_or_404, paginate
 from app.security import require_admin, require_user, safe_next
 
@@ -126,6 +127,7 @@ def ui_toggle(request: Request, param: str, value: str) -> str:
     return request.url.path + (f"?{urlencode(pairs)}" if pairs else "")
 
 
+@redraws
 def _detail(request: Request, db: Session, user: User, row: BidNotice, status_code: int = 200, conflict=None, memo: str | None = None, error=None):
     mark = _mark(db, user, row.id)
     now = datetime.now()
@@ -253,6 +255,7 @@ def bid_partner(notice_id: int, biz_no: str = Form(""), user: User = Depends(req
 MIN_EOK_RANGE = (1, 100_000)
 
 
+@redraws
 def _admin_page(request: Request, db: Session, form: dict | None = None, error: str | None = None, status_code: int = 200) -> Response:
     cfg = bids.get_config(db)
     shown = form or {"keywords": ", ".join(cfg.keywords), "min_eok": str(cfg.min_eok), "kinds": cfg.kinds}

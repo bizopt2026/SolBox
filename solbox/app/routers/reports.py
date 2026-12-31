@@ -27,6 +27,7 @@ from app.idparse import parse_id
 from app.main import render
 from app.models import Customer, Report, ReportMessage, ReportPlanItem, Team, User
 from app.records import rows as form_rows
+from app.redraw import redraws
 from app.relations import report_label
 from app.routers._common import get_deletable_or_404, get_or_404, paginate
 from app.security import require_user
@@ -128,6 +129,7 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
 
 # ---- 만들기 ----
 
+@redraws
 def _new_page(request: Request, db: Session, user: User, unit: str, day: date, team_id: int | None, error: str | None = None, status_code: int = 200):
     return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, error=error, preview=_preview(db, unit, day, team_id),
                   team_choices=_team_choices(db, user), team_value=TEAM_NONE if team_id is None else str(team_id), team_name=_team_name(db, team_id))
@@ -188,6 +190,7 @@ def _folder(request: Request, r: Report):
     return request.app.state.settings.reports_dir / str(r.id)
 
 
+@redraws
 def _detail_page(request: Request, db: Session, r: Report, step: str, status_code: int = 200, form: dict | None = None, **extra):
     """상세 화면. `form` = 충돌로 다시 그릴 때 {"which": 폼 이름, "conflict": Conflict, "values": 쓴 값} (그 폼만 쓴 값으로 채운다)."""
     step = step if step in STEP_KEYS else DEFAULT_STEP.get(r.status, "result")

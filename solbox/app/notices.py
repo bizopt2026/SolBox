@@ -76,6 +76,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "sap_store_failed": ("error", "Windows 자격 증명 관리자를 쓰지 못했어요. 솔박스를 로그온한 계정으로 다시 켠 뒤 해 보고, 안 되면 PowerShell에서 .\\scripts\\sap_account.ps1 -Save 를 실행해 주세요."),
     # 연결·자료
     "same_company": ("ok", "같은 회사로 연결했어요."),
+    "needs_joined_none": ("warn", "이을 고객 니즈가 없어요. 이미 이었거나 이름이 바뀌었을 수 있어요."),
     "contacts_split": ("ok", "연락처 메모를 담당자로 나눴어요. 연락처 메모는 그대로 남아 있어요."),
     "contact_suggestion_applied": ("ok", "담당자 정보에 반영했어요."),
     "contact_suggestion_new": ("ok", "새 담당자로 추가했어요."),
@@ -152,6 +153,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "pdf_built": ("ok", "PDF 를 만들었어요. 'PDF 미리보기'로 열어 보세요."),
     "pdf_failed": ("error", "PDF 를 만들지 못했어요. PPT 는 그대로 쓸 수 있어요 (관리자는 logs\\app.log 에서 원인을 볼 수 있어요)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없어요."),
+    "guide_closed": ("ok", "처음 안내를 닫았어요. 쓰는 법은 도움말에서 언제든 볼 수 있어요."),  # 홈 (2027-01-01)
     "fu_mine": ("ok", "내 할 일로 바꿨어요."),
     "opp_from_proposal": ("ok", "영업기회를 만들고 제안과 이었어요."),
     "opp_from_linked": ("ok", "이 제안은 이미 이 영업기회와 이어져 있어요. 새로 만들지 않았어요."),
@@ -376,6 +378,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)

@@ -38,40 +38,49 @@ def test_home_lists_date_only_step_as_fix_link(user_client, db):
     _, o = _opp(db, stage="proposing", next_step="", next_step_due=date.today() - timedelta(days=3))
     page = user_client.get("/").text
     card = page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
-    assert f'href="/opportunities/{o.id}/edit#f-next_step">다음 할 일 적기</a>' in card
-    assert "3일 지남" in card
+    row = card.split(f'data-opp="{o.id}"', 1)[1].split("</li>", 1)[0]
+    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
+    assert "다음 할 일을 적어 주세요" in row and "3일 지남" in row
 
 
-# ---- F2·F3·F16·F17·F23: 챙길 영업기회 카드 ----
+# ---- F2·F3·F16·F17·F23: 챙겨야 할 영업기회 줄 (2027-01-01 부터 "오늘 할 일" 카드 안) ----
 
 def _stale_card(page):
-    return page.split('id="h-stale"', 1)[1].split("</section>", 1)[0]
+    return page.split('id="h-fu"', 1)[1].split("</section>", 1)[0]
+
+
+def _row(page, o):
+    card = _stale_card(page)
+    assert card.count(f'data-opp="{o.id}"') == 1  # 영업기회 하나는 한 줄
+    return card.split(f'data-opp="{o.id}"', 1)[1].split("</li>", 1)[0]
 
 
 def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
     me = _me(db)
     _, o = _opp(db, stage="proposing", owner_user_id=me.id, next_step="견적", next_step_due=date.today() - timedelta(days=3),
                 expected_close=date.today() - timedelta(days=1))
-    card = _stale_card(user_client.get("/").text)
-    row = card.split('class="opp-row"', 1)[1].split("</li>", 1)[0]
-    assert row.count('class="badge') == 1 and "다음 할 일 3일 지남" in row  # 가장 심한 사유 하나만 배지
-    assert "예상 수주일 지남" in row.split('class="muted"', 1)[1]  # 나머지는 흐린 글
-    assert f'href="/opportunities/{o.id}/edit#f-next_step">다음 할 일 고치기</a>' in row
-    assert "일 넘게 기록이 없는 건이에요" in card  # "멈춘" 기준 (F17)
+    page = user_client.get("/").text
+    row = _row(page, o)
+    assert row.count('class="todo-due') == 1 and 'class="todo-due late"' in row and "3일 지남" in row  # 가장 심한 사유 하나만 배지
+    small = row.split('class="fu-src"', 1)[1].split("</small>", 1)[0]
+    assert "예상 수주일" in small and "지남" in small and "3일 지남" not in small  # 나머지는 흐린 글, 배지가 말한 것은 되풀이하지 않는다
+    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 고치기: 관제 도입">고치기</a>' in row
+    assert "일 넘게 기록이 없는 건이에요" in _stale_card(page)  # "챙겨야 할 건" 기준 (F17)
 
 
 def test_warn_only_reason_is_text_not_badge(user_client, db):
     me = _me(db)
     _, o = _opp(db, stage="discovery", owner_user_id=me.id, next_step="")
-    row = _stale_card(user_client.get("/").text).split('class="opp-row"', 1)[1].split("</li>", 1)[0]
-    assert 'class="badge' not in row and '<span class="opp-why">다음 할 일 없음</span>' in row
-    assert f'href="/opportunities/{o.id}/edit#f-next_step">다음 할 일 적기</a>' in row
+    row = _row(user_client.get("/").text, o)
+    assert "badge" not in row and "late" not in row and '<b>' not in row.replace('<b class="todo-kind">', "")
+    assert '<span class="todo-due">날짜 없음</span>' in row and "다음 할 일을 적어 주세요" in row and "다음 할 일 없음" not in row  # 같은 말을 두 번 하지 않는다
+    assert f'href="/opportunities/{o.id}/edit#f-next_step" aria-label="다음 할 일 적기: 관제 도입">적기</a>' in row
 
 
 def test_stale_chip_hidden_when_card_is_shown(user_client, db):
-    _opp(db, stage="discovery", owner_user_id=_me(db).id, next_step="")
+    _, o = _opp(db, stage="discovery", owner_user_id=_me(db).id, next_step="")
     page = user_client.get("/").text
-    assert 'id="h-stale"' in page and 'data-work="stale"' not in page
+    assert _row(page, o) and 'data-work="stale"' not in page and page.count('data-work="fu"') == 0  # 카드에 있는 것은 칩으로 되풀이하지 않는다
 
 
 def test_work_chip_text_uses_tone_color():
@@ -143,7 +152,7 @@ def test_upload_card_uses_ontology_name(user_client, db):
     from app import ontology
     assert ontology.label("intake") == "올린 파일"
     tpl = (__import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "templates" / "home.html").read_text(encoding="utf-8")
-    assert '<h2 id="h-up">{{ ont.label("intake") }}</h2><a href="/intake">모두 보기</a>' in tpl and "올리기 목록" not in tpl
+    assert '<b class="todo-kind">{{ ont.label("intake") }}</b>' in tpl and '<a href="/intake">{{ ont.label("intake") }} 모두 보기</a>' in tpl and "올리기 목록" not in tpl
 
 
 # ---- F4·F5·F6·F11·F19·F20·F22: 완료 뒤 자리·키보드·기한 지남 ----
@@ -221,12 +230,12 @@ def test_empty_research_is_one_line_not_a_card(user_client):
     assert 'id="h-res"' not in page and '아직 리서치 결과가 없어요. <a href="/research">리서치 화면 보기</a>' in page
 
 
-def test_upload_card_sits_in_main_column(user_client, db, settings):
+def test_upload_bundle_sits_right_after_today(user_client, db, settings):
     from tests.conftest import ready_intake
     ready_intake(db, settings)
     page = user_client.get("/").text
-    main = page.split('class="dash-col dash-main"', 1)[1].split('class="dash-col dash-side"', 1)[0]
-    assert 'id="h-up"' in main
+    cont = page.split('id="h-cont"', 1)[1].split("</section>", 1)[0]
+    assert "확인 대기 1건" in cont and page.index('id="h-fu"') < page.index('id="h-cont"') < page.index('class="home-more"')  # 접힌 구역 밖, 오늘 할 일 바로 다음
 
 
 # ---- F25·F26·F27: 작은 것 ----
@@ -235,4 +244,4 @@ def test_small_text_and_tap_targets():
     css = _css()
     assert ".search kbd { font: inherit; font-size: var(--fs-small);" in css
     assert ".flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px;" in css
-    assert ".opp-t { display: inline-flex; align-items: center; min-height: 24px; }" in css
+    assert ".todo-act .small { min-height: 32px;" in css and ".todo-mine button.linklike { min-height: 24px;" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css

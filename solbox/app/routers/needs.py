@@ -15,6 +15,7 @@ from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Customer, CustomerNeed, Opportunity, SolutionField, User, activity_light
+from app.redraw import redraws
 from app.routers._common import PER_PAGE, get_or_404, paginate, resync_objects, search_by_name
 from app.security import require_user
 
@@ -51,6 +52,7 @@ def _lookup(db: Session, raw_customer, raw_status, raw_field, need: CustomerNeed
     return customer, status, field_id, None
 
 
+@redraws
 def _form(request: Request, db: Session, form: dict, need: CustomerNeed | None = None, error=None, conflict=None):
     customers = search_by_name(db, Customer)
     field_opts = sfields.select_options(db, need, form.get("field_id"))
