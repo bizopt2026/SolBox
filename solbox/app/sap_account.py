@@ -1,4 +1,5 @@
-"""SAP 계정 저장 (2026-12-23 사용자 요청): 본부 영업기회를 SAP 에서 받는 작업(`scripts/sap_sync.ps1`)이 로그인할 때 쓰는 아이디·비밀번호.
+"""SAP 계정 저장 (2026-12-23 사용자 요청): 본부 영업기회를 SAP 에서 직접 받는 작업(`scripts/sap_sync.ps1`)이 로그인할 때 쓰는 아이디·비밀번호.
+영업기회 파이프라인 앱이 있는 PC 는 그 앱이 받은 엑셀을 같이 써서 이 값을 쓰지 않는다 (2026-12-31).
 
 - 두는 곳은 **이 PC 의 Windows 자격 증명 관리자**(`SolBox/sap`) 하나다. 솔박스 DB·백업·로그·명령줄·오류 글에 남기지 않는다.
 - 화면(관리 › 시스템 "SAP 계정")은 저장 여부와 바꾼 때만 보인다. 비밀번호를 다시 보여 주는 길은 없다.
@@ -98,9 +99,11 @@ def _blank_password(path: Path) -> bool:
 
 def status(last_run: dict | None = None) -> dict:
     """화면에 보일 것만: 저장 여부·바꾼 때·설정 파일에 비밀번호가 남았는지. 아이디·비밀번호는 넣지 않는다.
-    `last_run` 은 SAP 받기 작업이 마지막으로 돈 PC·계정(dept_inbox.read_sync_account): 여기와 다르면 `other_run` 으로 알린다."""
+    `last_run` 은 SAP 받기 작업이 마지막으로 돈 PC·계정(dept_inbox.read_sync_account): 여기와 다르면 `other_run` 으로 알린다.
+    `shared` = 마지막 받기가 영업기회 파이프라인이 받은 엑셀을 같이 써서 SAP 계정을 쓰지 않았다."""
     out = {"supported": wincred.available(), "saved": False, "changed_at": None, "error": False, "plain_in_file": "PASSWD" in _file_values(INI_PATH),
-           "windows_user": _windows_user(), "other_run": _other_run(last_run)}
+           "windows_user": _windows_user(), "other_run": _other_run(last_run),
+           "shared": bool(last_run and last_run["shared"])}
     try:
         cred = wincred.read(TARGET)
     except wincred.CredError:
@@ -114,7 +117,7 @@ def _other_run(run: dict | None) -> dict | None:
     """받기 작업이 이 화면과 다른 PC·Windows 계정으로 돌았으면 그 정보와 `same_pc`. 같거나 모르면 None.
     자격 증명 관리자는 계정마다 따로라, 다르면 여기서 저장한 값을 그 작업이 찾지 못한다."""
     me, pc = wincred.account(), os.environ.get("COMPUTERNAME", "")
-    if not run or not me or not pc:
+    if not run or run["shared"] or not me or not pc:
         return None
     same_pc = run["pc"].casefold() == pc.casefold()
     return None if same_pc and run["user"].casefold() == me.casefold() else {**run, "same_pc": same_pc}

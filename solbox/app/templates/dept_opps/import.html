@@ -5,6 +5,14 @@
 {% set dept_tab = "import" %}
 {{ page_header(ont.TYPES["dept_opportunity"].nav ~ " 가져오기", crumbs=[(ont.TYPES["dept_opportunity"].nav, "/dept-opportunities/list"), ("가져오기", none)], sub="주간 SAP 영업기회 엑셀을 올리면 바로 저장해요. 있던 건은 엑셀 값으로 맞추고, 엑셀에 없는 건은 '빠짐'으로 표시해요. 솔박스에서 단 메모·후보·검토 상태는 그대로 둬요") }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if auto.error %}<section class="notice" id="auto-error" role="alert">
+  <p><b>{{ ui.short_datetime(auto.error.at, today) ~ "에 온 " if auto.error.at else "" }}엑셀을 저절로 가져오지 않았어요.</b> {{ auto.error.message }}</p>
+  <ol>
+    <li>솔박스가 도는 PC에서 이 파일을 열어 본부와 기간이 맞는지 봐요: <code>{{ auto.error.path or auto.error.file }}</code></li>
+    <li>맞으면 아래 <a href="#f-file">엑셀 파일</a>에서 그 파일을 골라 "가져오기"를 눌러요. 막지 않고 그대로 가져와요.</li>
+    <li>맞지 않으면 SAP에서 다시 받은 엑셀을 올려요.</li>
+  </ol>
+</section>{% endif %}
 <section class="card stack">
   <form method="post" action="/dept-opportunities/import" enctype="multipart/form-data" class="form-page">
     {{ form_token() }}
@@ -14,14 +22,14 @@
 </section>
 <section class="card stack" id="auto-import">
   <h2>자동 가져오기 (SAP)</h2>
-  <p class="muted">매주 목요일 SAP 받기 작업이 엑셀을 아래 폴더에 놓으면 솔박스가 1분 안에 가져와요. 손으로 올린 것과 똑같이 맞추고 브리핑도 만들어요.</p>
+  <p class="muted">매주 목요일 영업기회 파이프라인 앱이 받은 SAP 엑셀을 SAP 받기 작업이 아래 폴더로 복사하면, 솔박스가 1분 안에 가져와요. 그 앱이 없는 PC에서는 SAP에서 직접 받아요. 손으로 올린 것과 똑같이 맞추고 브리핑도 만들어요.</p>
+  <p class="muted">건이 많이 사라지거나 열이 빠진 엑셀은 조건이 다른 것일 수 있어 저절로 가져오지 않고 이 화면 맨 위에 알려요.</p>
   <dl class="props">
     <dt>받는 폴더</dt><dd><code>{{ auto.folder }}</code>{% if not auto.exists %} <span class="muted">(아직 없어요. SAP 받기 작업을 처음 돌리면 생겨요)</span>{% endif %}</dd>
     <dt>SAP 받기</dt><dd>{% if auto.sync %}{{ ui.short_datetime(auto.sync.at, today) if auto.sync.at else "" }} {% if auto.sync.ok %}성공{% else %}<span class="error">실패</span>{% endif %}{% if auto.sync.message %} · {{ auto.sync.message }}{% endif %}{% else %}<span class="muted">아직 기록이 없어요</span>{% endif %}</dd>
     <dt>마지막 자동 가져오기</dt><dd>{% if auto.last %}{{ ui.short_datetime(auto.last.at, today) if auto.last.at else "" }} · {{ auto.last.file }}{% else %}<span class="muted">아직 없어요</span>{% endif %}</dd>
     {% if auto.waiting %}<dt>기다리는 파일</dt><dd>{{ auto.waiting }}개 (곧 가져와요)</dd>{% endif %}
   </dl>
-  {% if auto.error %}<p class="error" role="alert">{{ ui.short_datetime(auto.error.at, today) if auto.error.at else "" }} 자동 가져오기 실패 · {{ auto.error.file }}: {{ auto.error.message }} (파일은 받는 폴더의 failed 폴더로 옮겼어요)</p>{% endif %}
 </section>
 <section class="card stack">
   <h2>최근 가져오기</h2>
