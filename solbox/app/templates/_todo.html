@@ -12,7 +12,7 @@
   <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="small{{ ' primary' if first }}" aria-label="완료로 표시: {{ f.task | truncate(60) }}" data-fu-toggle>완료</button></form>
 </li>
 {% else %}{% set o = r.opp %}
-<li class="fu todo" data-opp="{{ o.id }}">
+<li class="fu todo{{ " long-act" if r.short | length > 5 }}" data-opp="{{ o.id }}">
   <span class="todo-due{{ ' late' if r.due.tone == 'bad' }}{{ ' today' if r.due.tone == 'today' }}"{% if r.day %} title="{{ r.day.isoformat() }}"{% endif %}>{{ r.due.text }}</span>
   <div class="fu-body">
     <a class="fu-task" href="/opportunities/{{ o.id }}">{{ r.title }}</a>

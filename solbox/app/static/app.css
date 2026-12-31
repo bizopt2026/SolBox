@@ -2069,6 +2069,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
   .fu.todo { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 4px var(--s2); }
   .todo-due { padding: 1px 7px; }
   .todo-act .small { min-height: 36px; }
+  .fu.todo.long-act { grid-template-columns: 68px minmax(0, 1fr); }  /* 이름이 긴 버튼은 글 밑 한 줄로: 옆에 두면 할 일 글이 세 글자씩 꺾인다 */
+  .todo.long-act > .todo-act { grid-column: 2; justify-self: start; }
   .todo-act .small::after { content: ""; position: absolute; inset: -4px 0; }  /* 누르는 자리는 44px (디자인팀 기준 10장) */
 }
 .inbox { list-style: none; margin: 0; padding: 0; }
