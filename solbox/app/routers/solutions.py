@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.ai.gate import require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, file_texts, impact, labels, matching, ontology, origin, relations, solution_board, solution_fields as sfields, ui
+from app import business_types as bts, candidates, file_texts, impact, labels, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
 from app import guards, leftovers, notices
@@ -25,6 +25,7 @@ from app.routers._common import (
     activities_linked_to, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning, paginate,
     resync_activities, resync_objects, resync_related, row_info, search_by_name, sort_rows,
 )
+from app import matching
 from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/solutions")

@@ -2929,3 +2929,60 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .is-open .t-comp button[type="submit"]:hover { background: var(--brand-deep); border-color: var(--brand-deep); }
 }
 @media (max-width: 759px) and (scripting: enabled) { .card.t-card:not(.is-open) { display: none; } }  /* 스크립트가 없으면 제자리에 그대로 보인다 */
+
+/* --- 다음 할 일 띠와 사업 흐름 줄 (직관성 개선 2027-01-01, `_next_step.html`·`_flow.html`, 규칙은 app/next_step.py) --- */
+.nextstep { display: flex; align-items: center; justify-content: space-between; gap: var(--s3) var(--s4); margin: 0 0 var(--s3); padding: 14px var(--card-pad); background: var(--brand-soft); border: 1px solid var(--brand-line); border-radius: var(--r); }
+.ns-say { flex: 1 1 280px; min-width: 0; }
+.ns-head { margin: 0; color: var(--brand-deep); font-size: var(--fs-small); font-weight: var(--fw-strong); }
+.ns-text { margin: 0; font-size: var(--fs-card); font-weight: var(--fw-strong); line-height: 1.5; text-wrap: pretty; }
+.ns-note { margin: 2px 0 0; color: var(--ink-2); font-size: var(--fs-note); }
+.nextstep.warn .ns-text { color: var(--bad-deep); }
+.ns-acts { flex: none; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: var(--s2); }  /* 파란 버튼이 오른쪽 끝, 휴대폰에서는 위 */
+.ns-acts form { margin: 0; }
+.ns-form > summary { list-style: none; cursor: pointer; }
+.ns-form > summary::-webkit-details-marker { display: none; }
+.nextstep:has(.ns-form[open]) { flex-wrap: wrap; }
+.nextstep:has(.ns-form[open]) .ns-acts { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+.ns-form[open] { flex: 1 1 100%; order: -1; }  /* 펼치면 폼이 버튼 줄 아래 한 줄을 다 쓴다 (row-reverse 줄바꿈) */
+.ns-form[open] > summary { display: none; }
+.ns-form-body form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); }
+.ns-form-body .fld { flex: 1 1 160px; min-width: 0; margin: 0; }
+.ns-form-body .fld.grow { flex: 3 1 260px; }
+.bizflow { margin: 0 0 var(--gap); }
+.fl-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: var(--s3) 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.fl-step { position: relative; min-width: 0; padding: 0 var(--s4); }
+.fl-row > .fl-step + .fl-step { border-left: 1px solid var(--line); }
+.fl-k { display: block; color: var(--ink-3); font-size: var(--fs-small); line-height: 1.5; }
+.fl-v { display: block; overflow: hidden; color: var(--ink); font-size: var(--fs-note); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+a.fl-v:hover { color: var(--brand); }
+.fl-none { color: var(--ink-3); font-weight: 400; }
+.fl-step.here .fl-k, .fl-step.here .fl-v { color: var(--brand-deep); font-weight: var(--fw-strong); }
+.fl-many > summary { list-style: none; cursor: pointer; }
+.fl-many > summary::-webkit-details-marker { display: none; }
+.fl-many > summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.fl-many > ul { position: absolute; z-index: 15; top: calc(100% + 4px); left: var(--s2); min-width: 220px; max-width: min(320px, 80vw); margin: 0; padding: var(--s2) var(--s3); list-style: none; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); box-shadow: var(--shadow-pop); }
+.fl-step:last-child .fl-many > ul { left: auto; right: var(--s2); }
+.fl-many li { padding: 4px 0; }
+.fl-all { display: none; }
+@container page (max-width: 759px) {
+  .fl-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fl-row > .far { display: none; }
+  .fl-row > .fl-step { padding: 0 var(--s3); }
+  .fl-all { display: block; margin-top: var(--s2); }
+  .fl-all > summary { display: inline-flex; align-items: center; min-height: 32px; color: var(--brand); font-size: var(--fs-note); list-style: none; cursor: pointer; }
+  .fl-all > summary::-webkit-details-marker { display: none; }
+  .fl-all > ol { margin: 0; padding: var(--s2) var(--s4); list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+  .fl-all .fl-step { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; min-height: 44px; padding: 0; }
+  .fl-all .fl-many > ul { position: static; min-width: 0; max-width: none; margin: 0 0 var(--s2); padding: 0; border: 0; box-shadow: none; }
+}
+@media (max-width: 600px) {
+  .nextstep { flex-direction: column; align-items: stretch; }
+  .ns-say { flex: none; }
+  .ns-acts { flex: none; flex-direction: column; align-items: stretch; }
+  .nextstep:has(.ns-form[open]) .ns-acts { flex: none; flex-direction: column; align-items: stretch; }
+  .ns-acts form, .ns-acts .button, .ns-acts button { width: 100%; }
+  .ns-acts .button, .ns-acts button, .ns-form-body input { min-height: 44px; }
+  .ns-form-body .fld, .ns-form-body .fld.grow { flex: 1 1 100%; }
+  .fl-all > summary, .fl-row > .fl-step a.fl-v, .fl-row > .fl-step summary { min-height: 44px; line-height: 44px; }
+  .fl-row > .fl-step .fl-v { line-height: 44px; }
+}

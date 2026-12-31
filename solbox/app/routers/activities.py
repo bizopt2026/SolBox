@@ -19,7 +19,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id, real_ids
 from app import needs as needs_lib, solution_fields as sfields
 from app import follow_ups as fu_lib
-from app import candidates, labels, minutes, ontology, origin, relations, ui, visibility
+from app import candidates, customer_links, labels, minutes, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_draft
 from app import guards, notices
@@ -100,18 +100,19 @@ def _dept_choices(db: Session, keep=()) -> list[SimpleNamespace]:
     return [SimpleNamespace(id=d.id, name=" · ".join(x for x in (d.name or d.code, d.client) if x)) for d in rows]
 
 
-def _choices(db: Session, selected: dict | None = None) -> dict:
+def _choices(db: Session, user: User, selected: dict | None = None) -> dict:
+    """연결 후보. 팀 공유 기록(프로젝트·영업기회)은 보는 사람 기준으로 여기서 거른다."""
     return {
         "dept_opportunity": _dept_choices(db, (selected or {}).get("dept_opportunity", ())),
         "solution": candidates.choices(db, (selected or {}).get("solution", ())),
         "customer": list(db.scalars(select(Customer).order_by(Customer.name))),
-        "project": list(db.scalars(select(Project).order_by(Project.name))),
+        "project": visibility.visible_rows(db, user, list(db.scalars(select(Project).order_by(Project.name)))),
         "partner": list(db.scalars(select(Partner).order_by(Partner.name))),
         # 후속 조치 담당 고르기 (재비평 3차 F6): 사용 중인 사용자 이름. 고르면 저장 때 LinkIndex 가 그 계정에 잇는다 (바깥 사람은 글 그대로)
         "user": [n for n in db.scalars(select(User.name).where(User.is_active.is_(True), User.name != "").order_by(User.name))],
         # 영업기회는 이름만으로 새로 만들 수 없고 여기서 고르기만 한다. 같은 이름이 있을 수 있어 고객 이름을 앞에 붙인다
         "opportunity": [SimpleNamespace(id=o.id, name=f"{o.customer.name} · {o.name}") for o in
-                        db.scalars(select(Opportunity).join(Opportunity.customer).order_by(Customer.name, Opportunity.name, Opportunity.id))],
+                        visibility.visible_rows(db, user, list(db.scalars(select(Opportunity).join(Opportunity.customer).order_by(Customer.name, Opportunity.name, Opportunity.id))))],
     }
 
 
@@ -124,6 +125,8 @@ def blank_values() -> dict:
         "new_names": {t: [] for t in NEW_TYPES},        # 체크된 채로 보이는 새 이름
         "new_candidates": {t: [] for t in NEW_TYPES},   # 체크 해제로 보이는 새 이름 후보 (AI 초안)
         "contacts": None,  # 참석한 담당자 칸 (None 이면 칸이 없다: 직접 입력 새 폼은 저장할 때 자동 연결)
+        "customer_asks": [],  # AI 초안 맨 위에서 물을 고객 이름 (customer_links.Ask)
+        "sole_customer": "",  # 새 니즈 줄의 고객 칸에 미리 적을 이름 (비면 고른 고객이 하나일 때 그 이름)
     }
 
 
@@ -172,7 +175,7 @@ def _form_page(request: Request, db: Session, values: dict, activity: Activity |
     apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db, values["selected"]), error=error, conflict=conflict,
+        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict,
         transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, rows_locked=minutes.rows_locked(request.state.user, activity), need_fields=sfields.active_fields(db),
     )
 
@@ -238,7 +241,7 @@ def review_linked(db: Session, activity: Activity, user: User, request: Request)
 def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_file, kind, date_, title, summary_md,
           fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content, solution_ids, customer_ids, project_ids,
           partner_ids, new_solutions, new_customers, new_partners, fu_id=(), ds_id=(), opportunity_ids=(),
-          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None, memo_id="", chat_message=""):
+          contact_ids=None, new_people=(), rev: Rev | None = None, once: Once | None = None, ds_field=None, dept_opportunity_ids=None, memo_id="", chat_message="", customer_answers=()):
     submitted = _submitted_values(
         kind, date_, title, raw_text, summary_md, fu_task, fu_owner, fu_due, ds_customer, ds_content,
         solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
@@ -249,6 +252,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         submitted["memo_id"] = str(memo_id)
     if chat_message:
         submitted["chat_message"] = str(chat_message)
+    submitted["customer_asks"] = customer_links.asks_again(db, customer_answers)
     if contact_ids is not None:  # 오류로 다시 그려도 참석 칸과 고른 값을 그대로 (푼 사람이 자동 연결로 되살아나지 않게)
         submitted["contacts"] = _resubmitted_contacts(db, customer_ids, partner_ids, contact_ids, new_people)
     if activity is not None and rev is not None and (conflict := guards.check_rev(activity, rev, values={k: submitted[k] for k in ("kind", "date", "title", "raw_text", "summary_md")})):
@@ -262,6 +266,10 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         except HTTPException as e:
             return _form_page(request, db, submitted, activity, e.detail)
     old = linked(activity) if activity is not None else []
+    picked = customer_links.resolve(db, user, customer_answers)
+    if picked.error:
+        db.rollback()  # 먼저 답한 이름으로 만든 고객도 남기지 않는다
+        return _form_page(request, db, submitted, activity, ui.FieldError(picked.error, f"{customer_links.PICK_FIELD}0"))
     is_new = activity is None
     if activity is None:
         activity = Activity(created_by_id=user.id, raw_text=text, origin_type=ontology.ORIGIN_MANUAL)
@@ -273,7 +281,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         project_ids=project_ids, partner_ids=partner_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
         fu_id=fu_id, ds_id=ds_id, opportunity_ids=opportunity_ids, ds_field=ds_field, dept_opportunity_ids=dept_opportunity_ids,
-        keep_rows=minutes.rows_locked(user, activity),
+        keep_rows=minutes.rows_locked(user, activity), picked_customers=picked.by_key,
     )  # 새 이름으로 만든 기록은 직접 입력 유래 (기본값)
     if contact_ids is not None:  # 참석한 담당자 칸이 있는 폼: 체크가 정본 (푼 사람은 다시 붙지 않는다)
         link_contacts(db, user, activity, contact_ids, new_people)
@@ -480,16 +488,23 @@ def draft_values(db: Session, d: ActivityDraft, raw_text: str, prefill: dict | N
     """AI 초안을 정리 폼 값으로 바꾼다. 새 이름은 체크 해제 후보로 둔다."""
     d = normalize_draft(d, date.today())
     found = match_mentions(db, d.mentions)
+    signals = [s for s in d.demand_signals if s.content.strip()]
+    given = (prefill or {}).get("customer")
+    linked_ids, asks = customer_links.draft_asks(db, d.mentions.customers, [s.customer for s in signals], given if isinstance(given, list) else ())
+    chosen = list(dict.fromkeys([*linked_ids, *(i for i in (given if isinstance(given, list) else ()) if isinstance(i, int))]))
+    only = db.get(Customer, chosen[0]) if len(chosen) == 1 and not asks else None
+    sole = only.name if only is not None else next((a.name for a in asks if a.pick == customer_links.PICK_NEW), "")  # 이 메모의 고객이 한 곳뿐이면 그 이름
     values = blank_values()
     values.update(
         kind=d.kind, date=d.date, title=d.title, raw_text=raw_text, summary_md=draft_summary_md(d),
         follow_ups=[{**f.model_dump(), "id": None, "done": False} for f in d.follow_ups if f.task.strip()],
-        demand_signals=[{"customer": s.customer, "content": s.content, "field_id": sfields.suggest_id(db, s.field), "id": None}
-                        for s in d.demand_signals if s.content.strip()],
-        selected={"solution": found["solutions"]["matched"], "customer": found["customers"]["matched"],
+        demand_signals=[{"customer": s.customer if s.customer.strip() else sole, "content": s.content, "field_id": sfields.suggest_id(db, s.field), "id": None}
+                        for s in signals],
+        customer_asks=asks, sole_customer=sole,
+        selected={"solution": found["solutions"]["matched"], "customer": linked_ids,
                   "project": found["projects"]["matched"], "partner": found["partners"]["matched"], "opportunity": [], "dept_opportunity": []},
-        new_candidates={rel: found[rel]["new"] for rel in NEW_TYPES},
-        ambiguous={t: ambiguous_view(db, model, found[rel]["ambiguous"]) for t, (model, rel) in LINK_TYPES.items()},
+        new_candidates={rel: found[rel]["new"] if rel != "customers" else [] for rel in NEW_TYPES},  # 고객은 맨 위에서 묻는다 (customer_asks)
+        ambiguous={t: ambiguous_view(db, model, found[rel]["ambiguous"]) for t, (model, rel) in LINK_TYPES.items() if t != "customer"},
     )
     merge_prefill(values, prefill)
     values["contacts"] = _draft_contacts(db, d, values)
@@ -511,6 +526,9 @@ def _draft_contacts(db: Session, d: ActivityDraft, values: dict) -> dict:
     new = []
     if len(companies) == 1:
         new = [{"value": f"{r['name']}|{r['title']}", "label": r["name"] + (f" · {r['title']}" if r["title"] else ""), "company": companies[0].name}
+               for r in rows if r["status"] == "new"]
+    elif not companies and len(values["customer_asks"]) == 1:  # 아직 등록되지 않은 회사 하나: 저장할 때 그 회사가 이어지면 함께 더한다
+        new = [{"value": f"{r['name']}|{r['title']}", "label": r["name"] + (f" · {r['title']}" if r["title"] else ""), "company": values["customer_asks"][0].name}
                for r in rows if r["status"] == "new"]
     return {**contact_choices(scope, checked, new, [r["name"] for r in rows if r["status"] == "ambiguous"]), "draft": True}
 
@@ -581,7 +599,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
         ctx["error_kind"] = job.shown_error_kind if job.status == "failed" else "bad_output"
     else:
         values = draft_values(db, draft, raw_text, (job.input or {}).get("prefill"))
-    ctx["choices"] = _choices(db, values["selected"])
+    ctx["choices"] = _choices(db, user, values["selected"])
     return render(request, "activities/draft.html", need_fields=sfields.active_fields(db), position=0, f=values, **{k: v for k, v in ctx.items() if k != "f"})
 
 
@@ -592,6 +610,11 @@ def retry_draft(job_id: int, user: User = Depends(require_user), db: Session = D
         raise HTTPException(status_code=400, detail="실패한 작업만 다시 시도할 수 있어요.")
     new = enqueue(db, DRAFT_KIND, dict(job.input or {}), user.id, job.priority)
     return RedirectResponse(f"/activities/draft/{new.id}", status_code=303)
+
+
+async def _customer_answers(request: Request) -> list[tuple[str, str]]:
+    """AI 초안 맨 위 "처음 보는 고객" 물음의 답 (없는 화면이면 빈 목록)."""
+    return customer_links.answers(await request.form())
 
 
 def _form_params(
@@ -605,7 +628,7 @@ def _form_params(
     dept_opportunity_ids: list[str] = Form([]),
     new_solutions: list[str] = Form([]), new_customers: list[str] = Form([]), new_partners: list[str] = Form([]),
     contact_ids: list[str] = Form([]), new_people: list[str] = Form([]),
-    fields: frozenset = Depends(submitted_fields),
+    fields: frozenset = Depends(submitted_fields), customer_answers: list = Depends(_customer_answers),
 ) -> dict:
     if "opportunity_ids" not in fields:  # 영업기회 칸이 없던 옛 화면에서 온 저장: 영업기회 연결은 그대로 둔다 (칸이 와서 비어 있으면 비운다)
         opportunity_ids = None
@@ -619,7 +642,7 @@ def _form_params(
         ds_customer=ds_customer, ds_content=ds_content, solution_ids=solution_ids, customer_ids=customer_ids,
         project_ids=project_ids, partner_ids=partner_ids, opportunity_ids=opportunity_ids, dept_opportunity_ids=dept_opportunity_ids,
         new_solutions=new_solutions, new_customers=new_customers, new_partners=new_partners,
-        contact_ids=contact_ids if "contact_field" in fields else None, new_people=new_people,
+        contact_ids=contact_ids if "contact_field" in fields else None, new_people=new_people, customer_answers=customer_answers,
     )
 
 
