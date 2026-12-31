@@ -22,6 +22,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.main import render
 from app.models import AIJob, Contract, Customer, Opportunity, Partner, Project, User
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, row_info, sort_rows
 from app.security import can_delete, require_user
 
@@ -50,6 +51,7 @@ def _picks(db: Session, user: User):
     }
 
 
+@redraws
 def _form_page(request: Request, db: Session, user: User, form: dict, contract: Contract | None = None, error=None, conflict=None, draft=None):
     return render(request, "contracts/form.html", status_code=409 if conflict else 400 if error else 200,
                   form=form, contract=contract, error=error, conflict=conflict, draft=draft, **_picks(db, user))
@@ -140,6 +142,7 @@ def _upload_opportunity(db: Session, user: User, raw_id: str) -> Opportunity | N
     return opp if opp is not None and visibility.sees(db, user, opp) else None
 
 
+@redraws
 def _upload_page(request: Request, opp: Opportunity | None, error: str | None = None):
     return render(request, "contracts/upload.html", status_code=400 if error else 200, opp=opp, error=error, exts=cu.EXTS,
                   max_mb=request.app.state.settings.max_upload_mb)
@@ -214,6 +217,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
 
 # ---- 상세 ----
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, c: Contract, status_code: int = 200, form: dict | None = None):
     names = {u.id: (u.name or u.username) for u in db.scalars(select(User))}
     children = list(db.scalars(select(Contract).where(Contract.parent_id == c.id).order_by(Contract.id)))

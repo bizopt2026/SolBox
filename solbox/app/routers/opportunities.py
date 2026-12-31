@@ -22,6 +22,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, Customer, CustomerNeed, Opportunity, Project, Solution, User
 from app.records import pick
+from app.redraw import redraws
 from app.routers._common import (
     list_filter,
     get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows,
@@ -32,6 +33,7 @@ from app.security import can_delete, require_user
 router = APIRouter(prefix="/opportunities")
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None):
     cid = opps.parse_id(form.get("customer_id"))
     customer = db.get(Customer, cid) if cid is not None else None
@@ -114,6 +116,7 @@ def _today():
 OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, error: str | None = None, status_code: int | None = None, **extra):
     now = _today()
     touch = opps.last_touches(db, [opp])[opp.id]
@@ -552,6 +555,11 @@ def review_progress(opportunity_id: int, request: Request, user: User = Depends(
     return Response("분석이 끝났어요.", headers={"HX-Refresh": "true"})
 
 
+@redraws
+def _checks_part(request: Request, db: Session, opp: Opportunity):
+    return render(request, "opportunities/_checks.html", opp=opp, checks=oai.check_view(opp))
+
+
 @router.post("/{opportunity_id}/checks")
 def toggle_check(
     opportunity_id: int, request: Request, item: str = Form(""), checked: str = Form(""),
@@ -574,10 +582,11 @@ def toggle_check(
         db.refresh(opp)
         mirror.sync(opp)
     if request.headers.get("HX-Request"):
-        return render(request, "opportunities/_checks.html", opp=opp, checks=oai.check_view(opp))
+        return _checks_part(request, db, opp)
     return RedirectResponse(f"/opportunities/{opp.id}#checks", status_code=303)
 
 
+@redraws
 def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = "", note: str = "", error: str | None = None, back: str = "", qs: str = "", conflict=None,
                 make_project: bool = True, project_name: str | None = None):
     back = "board" if back == "board" else ""
@@ -640,6 +649,7 @@ def close(
     return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 
+@redraws
 def _convert_page(request: Request, db: Session, opp: Opportunity, form: dict, error: str | None = None):
     return render(
         request, "opportunities/convert.html", status_code=400 if error else 200,

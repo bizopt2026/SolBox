@@ -18,6 +18,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, Customer, Initiative, Opportunity, Partner, Project, Solution, Strategy, User
 from app.records import pick
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, list_filter, paginate, resync_objects, row_info, sort_rows
 from app.routers.workspace_files import text_folder
 from app.security import can_delete, require_user
@@ -50,6 +51,7 @@ def _choices(db: Session, keep_strategy_id: int | None = None, keep_bm_ids=(), k
     }
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, item: Initiative | None = None, error=None, conflict=None):
     return render(request, "initiatives/form.html", status_code=409 if conflict else 400 if error else 200,
                   form=form, item=item, error=error, conflict=conflict,
@@ -58,6 +60,7 @@ def _form_page(request: Request, db: Session, form: dict, item: Initiative | Non
                              [*form.get("solution_ids", []), *([s.id for s in item.solutions] if item else [])]))
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, item: Initiative, status_code: int = 200, conflict=None, **extra):
     today = date.today()
     return render(request, "initiatives/detail.html", status_code=status_code, item=item, **extra, today=today, changes=ws.change_rows(db, item),
