@@ -20,13 +20,14 @@ from app import follow_ups as fu_lib, money, ontology, opportunities as opps, ui
 from app.models import Activity, FollowUp, Opportunity, Proposal, User
 
 SOON_DAYS = fu_lib.SOON_DAYS  # 후속 조치 목록 "14일 이내" 탭과 같은 기준
-TODAY_SHOWN, SOON_SHOWN = 10, 8
+TODAY_SHOWN, SOON_SHOWN = 5, 8  # 처음에 보이는 줄 (나머지는 "모두 보기")
+ALL_SHOWN = 100  # "모두 보기"에서도 이만큼까지
 CONTINUE_SHOWN = 3
 VIEWS = ("all", "mine", "team")
 LATE, TODAY, UNDATED, SOON = range(4)  # 줄의 묶음 (보이는 순서)
 KIND_FOLLOW_UP, KIND_OPPORTUNITY = "후속 조치", ontology.label("opportunity")
 # 까닭 -> (줄의 글, 버튼에 보일 짧은 이름). 버튼의 온전한 이름과 주소는 `opportunities.STALE_FIX`. 글이 None 이면 적어 둔 다음 할 일
-_ASK = {"overdue": (None, "고치기"), "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"),
+_ASK = {"overdue": (None, "끝냈어요"), "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"),
         "no_next": ("다음 할 일을 적어 주세요", "적기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
 
 
@@ -100,8 +101,9 @@ def _opportunity_row(o: Opportunity, detail: list[tuple[str, str, str]], today: 
             "team": user.team_id is not None and opps.team_id_of(o) == user.team_id, "size": o.amount or 0, "ai": 0}
 
 
-def build(db: Session, user: User, today: date, view: str = "all") -> dict:
-    """홈 "오늘 할 일" 카드에 그릴 것: {"today", "soon", "today_n", "soon_n", "counts", "stale_n", …}. 건수는 모두 보는 사람의 범위 안이다."""
+def build(db: Session, user: User, today: date, view: str = "all", every_row: bool = False) -> dict:
+    """홈 "오늘 할 일" 카드에 그릴 것: {"today", "soon", "today_n", "soon_n", "counts", "stale_n", …}. 건수는 모두 보는 사람의 범위 안이다.
+    `every_row` 는 "모두 보기" (`ALL_SHOWN` 까지)."""
     from app import opportunity_ai
 
     if view not in VIEWS or (view == "team" and user.team_id is None):
@@ -115,7 +117,7 @@ def build(db: Session, user: User, today: date, view: str = "all") -> dict:
     # 묶음 → 내 것 먼저 → 날짜 빠른 것 → 금액 큰 것 → 후속 조치 먼저
     picked.sort(key=lambda r: (r["group"], not r["mine"], r["day"] or date.max, -r["size"], r["type"] != "follow_up"))
     now_rows, soon_rows = [r for r in picked if r["group"] != SOON], [r for r in picked if r["group"] == SOON]
-    today_shown, soon_shown = now_rows[:TODAY_SHOWN], soon_rows[:SOON_SHOWN]
+    today_shown, soon_shown = now_rows[:ALL_SHOWN if every_row else TODAY_SHOWN], soon_rows[:ALL_SHOWN if every_row else SOON_SHOWN]
     pending = opportunity_ai.pending_counts(db, [o.id for o in rows])
     for r in (*today_shown, *soon_shown):
         if r["type"] == "opportunity":
@@ -125,8 +127,8 @@ def build(db: Session, user: User, today: date, view: str = "all") -> dict:
         "counts": {v: sum(1 for r in every if picks[v](r)) for v in VIEWS}, "has_team": user.team_id is not None,
         "ai_n": sum(pending.values()),  # 진행 중 영업기회의 반영 대기 AI 제안 (챙길 것 칩이 다시 묻지 않게)
         "stale_n": sum(1 for o in rows if detail[o.id]),  # 성과 줄의 "챙겨야 할 건" (목록의 같은 걸러 보기와 같은 수)
-        "follow_ups": [r["fu"] for r in (*today_shown, *soon_shown) if r["type"] == "follow_up"],
-        "follow_ups_n": len(follow_ups), "overdue_all": sum(1 for f in follow_ups if f["overdue"]),
+        "unlinked": [f for f in follow_ups if f["owner_user_id"] is None],  # 담당 계정이 없는 후속 조치: "내 할 일" 탭이 받기를 권한다
+        "follow_ups_n": len(follow_ups), "late_all": sum(1 for r in every if r["group"] == LATE), "now_all": sum(1 for r in every if r["group"] != SOON),  # 제목 밑 한 문장 (보기와 상관없이 전체)
         "overdue_n": sum(1 for r in picked if r["type"] == "follow_up" and r["fu"]["overdue"]),
     }
 

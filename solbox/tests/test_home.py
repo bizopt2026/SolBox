@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from app.labels import ERROR_KINDS
-from app.models import AIJob, Activity, Solution
+from app.models import AIJob, Activity, Customer, Solution
 from app.routers.home import upcoming_follow_ups
 from tests.conftest import fu_rows
 
@@ -82,7 +82,8 @@ def test_home_latest_research(user_client, db, settings):
     from tests.conftest import finished_run
 
     assert latest_research(db) is None
-    assert "아직 리서치 결과가 없어요." in user_client.get("/").text
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
+    assert 'id="h-res"' not in user_client.get("/").text  # 빈 카드도 안내 글도 두지 않는다 (2027-01-01)
     db.add(ResearchRun(trigger="manual", status="running")); db.commit()
     assert latest_research(db) is None  # 진행 중인 실행은 건너뛴다
     run = finished_run(db, settings)
@@ -114,7 +115,7 @@ def test_home_section_order_and_trimmed_research(user_client, db):
     from app.models import ResearchReport, ResearchRun
 
     run = ResearchRun(trigger="manual", status="done", finished_at=datetime.now())
-    db.add(run); db.flush()
+    db.add_all([run, Customer(name="첫 고객")]); db.flush()
     db.add(ResearchReport(run_id=run.id, kind="area", area="tech", status="done", insights=[f"시사점{i}" for i in range(4)]))
     db.add(ResearchReport(run_id=run.id, kind="suggest", status="done", suggestions=[
         {"kind": "new", "title": f"제안{i}", "detail": "", "reason": "", "solution_ids": [], "sources": []} for i in range(5)]))
@@ -156,6 +157,7 @@ def test_home_upload_card_only_when_bundles_wait(user_client, db):
 
     from app.models import User
 
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     page = user_client.get("/").text
     assert 'action="/intake"' not in page and 'id="h-cont"' not in page
     head = page.split('<header class="page-header">')[1].split("</header>")[0]
@@ -193,6 +195,7 @@ def test_home_shows_pending_confirmation_links(user_client, db):
     mine = _bundle(db, kim, "ready", "내 묶음")
     _bundle(db, kim, "analyzing")
     _bundle(db, other, "ready", "남의 묶음")
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     page = user_client.get("/").text
     assert "확인 대기 1건" in page and "정리 중 1건" in page
     assert f'href="/intake/{mine.id}"' in page and 'href="/intake"' in page
@@ -218,12 +221,12 @@ def test_home_overdue_badge_and_bulk_take(user_client, db):
         ("견적 보내기", "", (date.today() + timedelta(days=1)).isoformat(), False),
         ("현장 방문", "박과장", (date.today() + timedelta(days=2)).isoformat(), False)))
     db.add(a); db.commit()
-    page = user_client.get("/").text
-    head = page.split('id="h-fu"')[1].split("</header>")[0]
+    assert "건 받기</button>" not in user_client.get("/").text  # 받기는 "내 할 일" 탭에서만 (2027-01-01)
+    head = user_client.get("/").text.split('id="h-fu"')[1].split("</header>")[0]
+    page = user_client.get("/?fu=mine").text
     assert "기한 지남 1건</a>" in head and "</h2>" in head.split("기한 지남")[0]  # 제목 밖 글 링크 (홈 비평 2026-12-04 F11)
     bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "건 받기" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
-    assert "2건" in bulk and bulk.count('name="ids"') == 2 and "담당이 비어 있는" in bulk
-    assert page.count('action="/follow-ups/') - page.count("/toggle") == 2, "담당 글이 있는 줄만 줄마다 버튼 + 일괄 버튼 하나"
+    assert "2건" in bulk and bulk.count('name="ids"') == 2 and "담당이 정해지지 않은" in bulk and "자료 보내기" in bulk and "현장 방문" not in bulk
     ids = [fu.id for fu in a.follow_ups]
     r = user_client.post("/follow-ups/mine-all", data={"ids": ids}, headers={"referer": "http://testserver/"}, follow_redirects=False)
     assert r.status_code == 303 and "notice=fu_mine_n." in r.headers["location"] and r.headers["location"].startswith("/")

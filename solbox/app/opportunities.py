@@ -635,8 +635,8 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
-STALE_FIX = {"overdue": ("다음 할 일 고치기", "/opportunities/{id}/edit#f-next_step"),
-             "no_next": ("다음 할 일 적기", "/opportunities/{id}/edit#f-next_step"),
+STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
+             "no_next": ("다음 할 일 적기", "/opportunities/{id}?do=next#next-step"),
              "close_past": ("예상 수주일 고치기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 
