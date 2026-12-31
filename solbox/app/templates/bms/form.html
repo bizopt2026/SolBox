@@ -8,7 +8,7 @@
 <form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page">
   {% if bm %}{{ rev_fields(bm, conflict, "/bms/" ~ bm.id) }}{% else %}{{ form_token() }}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 새로 만들기") }}
-  <section class="card">
+  <section class="card boxed">
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("bm", "name"), "name", form.name, required=true, native_required=true, error=error) }}
@@ -28,7 +28,7 @@
       {{ text_field(ont.prop("bm", "memo"), "memo", form.memo, rows=3) }}
     </div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>연결</h2>
     {{ check_picker("solution_ids", ont.prop("bm", "solutions"), solutions, form.solution_ids, show_stage=True) }}
   </section>

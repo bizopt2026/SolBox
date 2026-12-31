@@ -1,14 +1,14 @@
 {# 영업기회 상세의 AI 구역 (영업 B): 분석 진행 상자 → 반영 대기 제안 띠. 브리핑 카드는 `_brief.html`. 값: opp, ai_job, insight, ai_rows #}
 {% if ai_job %}{% with job = ai_job %}{% include "opportunities/_ai_job.html" %}{% endwith %}{% endif %}
 {% if ai_rows %}
-<details class="ai-band" id="ai-band"{% if flash %} open{% endif %}>{# 하나를 반영하고 돌아왔으면(알림이 있으면) 편 채로 둔다 #}
-  <summary>AI 제안 {{ ai_rows | length }}건 보기</summary>
-  <p class="ai-band-head"><span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀌어요</span></p>
+<details class="ai-band ai-draft" id="ai-band"{% if flash %} open{% endif %}>{# 하나를 반영하고 돌아왔으면(알림이 있으면) 편 채로 둔다 #}
+  <summary>AI 제안 {{ ai_rows | length }}건 보기 <span class="muted">아직 확인 안 함</span></summary>
+  <p class="ai-band-head"><b>{{ ont.AI_UNCHECKED }}</b> <span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀌어요</span></p>
   <ul class="ai-sugs">
     {% for r in ai_rows %}
     <li class="ai-sug">
-      <div class="ai-what"><small>{{ r.label }}</small>{% if r.old %}<span class="old">{{ r.old }}</span> <span class="arrow" aria-label="에서">→</span> {% endif %}<b{% if not r.verified %} class="no-ev-text"{% endif %}>{{ r.new }}</b>{% if not r.verified %} <span class="no-ev"><i aria-hidden="true">?</i>근거 없음</span>{% endif %}</div>
-      <p class="ai-ev">{% if r.evidence %}“{{ r.evidence }}”{% endif %}{% if r.activity_id %} · <a href="/activities/{{ r.activity_id }}">{{ r.activity_date }} {{ r.activity_title }}</a>{% endif %}{% if not r.verified %} <span class="ai-unv">· 원문에서 근거를 찾지 못했어요</span>{% endif %}</p>
+      <div class="ai-what"><small>{{ r.label }}</small>{% if r.old %}<span class="old">{{ r.old }}</span> <span class="arrow" aria-label="에서">→</span> {% endif %}<b{% if not r.verified %} class="unsourced"{% endif %}>{{ r.new }}</b></div>
+      <p class="ai-ev">{% if r.evidence %}“{{ r.evidence }}”{% endif %}{% if r.activity_id %} · <a href="/activities/{{ r.activity_id }}">{{ r.activity_date }} {{ r.activity_title }}</a>{% endif %}{% if not r.verified %} <b class="no-src ai-unv">원문에서 근거를 찾지 못했어요</b>{% endif %}</p>
       <div class="ai-btns">
         <form method="post" action="/opportunities/{{ opp.id }}/ai/{{ insight.id }}/{{ r.id }}/apply"><button type="submit" class="small" aria-label="{{ r.label }} {{ r.new }} 반영">반영</button></form>
         <form method="post" action="/opportunities/{{ opp.id }}/ai/{{ insight.id }}/{{ r.id }}/dismiss"><button type="submit" class="small" aria-label="{{ r.label }} 제안 무시">무시</button></form>

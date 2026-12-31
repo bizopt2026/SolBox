@@ -217,7 +217,7 @@ def test_solution_draft_suggests_types_as_prechecked_but_does_not_save(app, user
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
     page = user_client.get(url).text
-    assert "AI 초안이에요" in page
+    assert "AI가 썼어요 · 아직 확인 안 함" in page
     assert 'value="invest" checked' in page and 'value="lease" checked' in page and 'value="build" checked' in page  # 제안 + 이미 있던 선택
     assert page.count("AI 제안</span>") == 2 and "IPP 방식 언급" in page and "bogus" not in page
     assert 'value="기존 메모"' in page  # 있던 메모는 지우지 않는다
@@ -239,7 +239,7 @@ def test_draft_without_types_or_with_garbage_keeps_form_working(app, user_client
         url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
         _run(app, settings)
         page = user_client.get(url).text
-        assert "AI 초안이에요" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
+        assert "AI가 썼어요 · 아직 확인 안 함" in page and 'name="business_types"' in page and "AI 제안</span>" not in page
 
 
 # ---- 올리기 (정리안): 제안만 ----
@@ -317,7 +317,7 @@ def test_opportunity_review_types(user_client, db, settings):
     assert o.business_types == "build,invest" and o.business_type_codes == ["build", "invest"]
     assert "- 검토 사업방식: 구축형, 투자형" in (settings.knowledge_dir / "opportunities" / f"{o.id}.md").read_text(encoding="utf-8")
     detail = user_client.get(f"/opportunities/{o.id}").text
-    assert "검토 사업방식" in detail and 'data-code="invest"' in detail
+    assert "검토 사업방식" in detail and '구축형 · 투자형' in detail
     assert "business_type=build" not in user_client.get("/opportunities").text  # 한 건뿐이라 사업방식 탭이 모두 같은 건수 → 숨김 (6차 비평 F5). 목록에는 사업방식 구분 탭만 (영업 A: 사업방식 칸은 상세에서만)
     assert 'value="invest" checked' in user_client.get(f"/opportunities/{o.id}/edit").text
     # 안 오면 그대로, 틀린 값은 400, 비우면 지운다

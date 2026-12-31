@@ -34,16 +34,16 @@ def test_different_amounts_are_the_next_thing_to_do_on_every_screen(db, world):
     o, c, j = _won(db, world)
     me = world["me"]
     html = me.get(f"/opportunities/{o.id}").text
-    assert DIFFER in _strip(html) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
-    assert "2억" in html and "3억" in html and html.count(DIFFER) == 1  # 두 금액은 카드에, 같은 말은 한 번
-    assert DIFFER in _strip(me.get(f"/contracts/{c.id}").text) and DIFFER in _strip(me.get(f"/projects/{j.id}").text)
+    assert DIFFER in _text(_strip(html)) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
+    assert "2억" in html and "3억" in html and _text(html).count(DIFFER) == 1  # 두 금액은 카드에, 같은 말은 한 번
+    assert DIFFER in _text(_strip(me.get(f"/contracts/{c.id}").text)) and DIFFER in _text(_strip(me.get(f"/projects/{j.id}").text))
     assert DIFFER in me.get("/goals?year=2027").text
     f = _fields(me.get(f"/opportunities/{o.id}?do=win").text, f"/opportunities/{o.id}/win-date")
     me.post(f"/opportunities/{o.id}/win-date", data={**f, "won_amount": "3억"})
     html = me.get(f"/opportunities/{o.id}").text
-    assert _strip(html) == "" and "모두 끝났어요" in html and DIFFER not in html  # 할 일이 없으면 띠도 없다 (새 모양 2027-01-01). 끝난 것은 마무리 카드가 말한다
+    assert _strip(html) == "" and "모두 끝났어요" in html and DIFFER not in _text(html)  # 할 일이 없으면 띠도 없다 (새 모양 2027-01-01). 끝난 것은 마무리 카드가 말한다
     for url in (f"/contracts/{c.id}", f"/projects/{j.id}", "/goals?year=2027"):
-        assert DIFFER not in me.get(url).text
+        assert DIFFER not in _text(me.get(url).text)
 
 
 def test_amount_of_a_contract_out_of_view_is_never_compared(db, world):
@@ -51,9 +51,9 @@ def test_amount_of_a_contract_out_of_view_is_never_compared(db, world):
     me = world["me"]
     for url in (f"/opportunities/{o.id}", f"/projects/{j.id}", "/goals?year=2027"):
         html = me.get(url).text
-        assert DIFFER not in html and "7억" not in html and "가나시 계약" not in html
+        assert DIFFER not in _text(html) and "7억" not in html and "가나시 계약" not in html
     r = me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "틀림"})  # 다시 그린 화면도 같다
-    assert r.status_code == 400 and DIFFER not in r.text and "7억" not in r.text
+    assert r.status_code == 400 and DIFFER not in _text(r.text) and "7억" not in r.text
 
 
 def test_project_page_carries_on_with_what_the_win_still_needs(db, world):
@@ -92,7 +92,7 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     r = me.post(f"{url}/close", data={**f, "won_amount": "3.2억"})  # 고쳐 쓴 금액은 말없이 버리지 않는다
     db.refresh(o)
-    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "결재일을 적으면 실적에 들어가요" in _strip(r.text)
+    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "품의 결재일을 적어요. 적으면 실적에 들어가요." in _text(_strip(r.text))
     p = _opp(db, world, name="다른 건", amount=35 * EOK // 10)
     url = f"/opportunities/{p.id}"
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
@@ -141,7 +141,7 @@ def test_waiting_ai_suggestions_fold_into_one_line(db, world):
         {"id": 1, "kind": "field", "field": "amount", "value": 3 * EOK, "evidence": "3억이라고 했다", "state": "pending", "verified": True}]))
     db.commit()
     html = me.get(url).text
-    assert '<details class="ai-band" id="ai-band">' in html and "<summary>AI 제안 1건 보기</summary>" in html
+    assert '<details class="ai-band ai-draft" id="ai-band">' in html and '<summary>AI 제안 1건 보기 <span class="muted">아직 확인 안 함</span></summary>' in html
 
 
 @pytest.mark.parametrize("name", ["app.main", "app.next_step", "app.lineage", "app.opportunity_sources"])

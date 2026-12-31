@@ -198,7 +198,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
-| 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리), `opps.stage_dates`, `ui.near_date`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |
+| 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리)·`parts`(큰 글과 작은 글), `opps.stage_dates`, `ui.near_date`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |
 | 2027-01-01 | `goals.asks`·`band`, 홈 `?rows=all`, `today_work.build(every_row=)`. DB 변경 없음 | 목표 진척·홈 PR |
 | 2027-01-01 | 3번 `activity_attach.py`, 주소 `POST /activities/{번호}/attach`·`/attach/undo`, `/opportunities/new` 의 `need_id` 를 여러 번 받음. DB 변경 없음 | 큰 버튼 하나로 PR |
 | 2027-01-01 | `next_step.py` 의 영업기회 차례(적은 할 일 먼저, 단계는 한 칸씩)와 금액 맞추기, 프로젝트의 수주 마무리. `POST /opportunities/{번호}/next-step` 의 `which`(`done` 이면 비운 채 저장), `?do=done`·`?do=due`, `/close` 가 영업기회 상세로 돌아옴, `goals.progress(…, user=)`. DB 변경 없음 | 영업기회 상세·수주로 바꾸기 PR |

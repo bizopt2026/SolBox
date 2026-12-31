@@ -20,7 +20,7 @@
     {{ main_cards(main) }}
   </div>
   <aside class="daside" aria-label="공간 정보">
-    <section class="card stack" aria-labelledby="h-status">
+    <section class="card stack boxed" aria-labelledby="h-status">
       <h2 id="h-status">상태 바꾸기</h2>
       <form method="post" action="/initiatives/{{ item.id }}/status" class="stack">
         {{ rev_fields(item, conflict, "/initiatives/" ~ item.id) }}

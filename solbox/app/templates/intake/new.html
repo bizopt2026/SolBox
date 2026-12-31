@@ -6,7 +6,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">
-    <form method="post" action="/intake" enctype="multipart/form-data" class="card stack upload-card">
+    <form method="post" action="/intake" enctype="multipart/form-data" class="card stack upload-card boxed">
       <input type="hidden" name="_tok" value="{{ new_token() }}">
       {% set zone_id = "intake" %}{% include "intake/_dropzone.html" %}
       {{ save_bar("/intake", "올리기") }}{# 저장 막대는 다른 폼과 같은 모양 (5차 F17) #}

@@ -807,7 +807,7 @@ def test_forms_work_without_javascript(user_client, db):
 def test_no_horizontal_overflow_rules_exist():
     css = (Path(__file__).resolve().parent.parent / "app" / "static" / "app.css").read_text(encoding="utf-8")
     for tone in set(ontology.OPPORTUNITY_STAGE_CLASS.values()):
-        assert f".badge.{tone}" in css, tone
+        assert all(f".badge.{name}" in css for name in tone.split()), tone  # "tone-warn quiet": 색조와 급하지 않음
 
 
 # ---- 옛 구조 DB ----

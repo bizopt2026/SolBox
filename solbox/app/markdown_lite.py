@@ -30,7 +30,7 @@ _FOLDER = re.compile(r"(?<![\w/.\-])((?:solutions|customers|partners|projects|bu
 _TOKEN = re.compile("\x00(\\d+)\x00")
 
 
-_UNVERIFIED_BADGE = f' <span class="badge tone-bad">{SOURCE_UNVERIFIED}</span>'
+_UNVERIFIED_BADGE = f' <b class="no-src alone">{SOURCE_UNVERIFIED}</b>'
 
 
 def _chip(path: str, resolve: Callable | None) -> str | None:

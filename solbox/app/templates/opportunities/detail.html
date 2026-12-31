@@ -6,7 +6,7 @@
 {% from "opportunities/_stage_path.html" import stage_path, side_stages with context %}
 {% from "opportunities/_step_forms.html" import next_form, done_form, due_form, win_form, amount_form with context %}
 {# 새 모양 (2027-01-01, 디자인팀 모양 규칙): 지금 할 일 → 단계 길 → 핵심 정보(PC 는 오른쪽) → 내용 → 이어진 것·팀 대화. 자주 안 쓰는 것과 실패·보류·삭제는 "더 보기" 안 #}
-<div class="opp-look">
+<div class="detail-look">
 {% call page_header(opp.name, crumbs=[(ont.label("opportunity"), "/opportunities"), (opp.customer.name, "/customers/" ~ opp.customer_id)], cls="detail") %}
   <a class="button ghost" href="/opportunities/{{ opp.id }}/edit">수정</a>
 {% endcall %}

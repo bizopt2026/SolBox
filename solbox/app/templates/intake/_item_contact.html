@@ -4,7 +4,7 @@
 {% set is_partner = card.item.target_type == "partner" %}
 {% set targets = choices.partner if is_partner else choices.customer %}
 {% set known = [] if b.target_changed else targets | selectattr("id", "equalto", v.target | int) | list %}
-<section class="card plan-item" id="item-{{ k }}">
+<section class="card plan-item boxed" id="item-{{ k }}">
   {{ plan_head(card) }}
   <p class="plan-facts">연락처 칸 끝에 덧붙임 (기존 내용은 그대로): <span data-sum="line" data-empty="입력된 연락처가 없어요"{% if b.line %} data-suffix="{{ b.line.rpartition(' (')[2] }}"{% endif %}>{{ b.line or "입력된 연락처가 없어요" }}</span></p>
   {{ plan_meta(card) }}

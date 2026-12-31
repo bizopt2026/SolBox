@@ -6,7 +6,7 @@
 {{ form_error(error) }}
 <form method="post" action="/reports" class="form-page report-new">
   {{ form_token() }}
-  <section class="card">
+  <section class="card boxed">
     <div class="fgrid" id="report-when" hx-get="/reports/new" hx-trigger="change" hx-include="this" hx-params="unit,day,team" hx-target="#period-box" hx-select="#period-box" hx-swap="outerHTML">{# 고르면 아래 기간이 바로 바뀐다. 스크립트가 없으면 "기간 보기" 단추 #}
       <fieldset class="fld unit-pick">
         <legend>{{ ont.CODE_LISTS["report_unit"].label }}</legend>

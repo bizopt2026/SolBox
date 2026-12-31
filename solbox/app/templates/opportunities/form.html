@@ -12,7 +12,7 @@
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 저장하면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
   {% if opp %}
-  <section class="card">
+  <section class="card boxed">
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
@@ -24,7 +24,7 @@
       {{ text_field(ont.prop("opportunity", "memo"), "memo", form.memo, rows=3) }}
     </div>
   </section>
-  <section class="card" id="progress">
+  <section class="card boxed" id="progress">
     <h2>진행</h2>
     <input type="hidden" name="progress" value="1">
     <div class="fgrid">
@@ -43,7 +43,7 @@
       {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
     </div>
   </section>
-  {% if opp %}<section class="card" id="win">
+  {% if opp %}<section class="card boxed" id="win">
     <h2>수주 확정 (품의 결재)</h2>
     <input type="hidden" name="win" value="1">
     <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
@@ -57,7 +57,7 @@
       {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
     </div>
   </section>{% endif %}
-  <section class="card">
+  <section class="card boxed">
     <h2>연결</h2>
     <div class="fgrid">
       <div class="wide">
@@ -81,7 +81,7 @@
     ont.label("bm") if form.bm_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types else "",
     "솔루션 " ~ (form.solution_ids | length) ~ "개" if form.solution_ids else "", "고객 니즈 " ~ (form.need_ids | length) ~ "건" if form.need_ids else "",
     "담당자 " ~ (form.contact_ids | length) ~ "명" if form.contact_ids else "", "메모" if form.memo else ""] | select | list %}
-  <section class="card">
+  <section class="card boxed">
     <input type="hidden" name="progress" value="1">
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나시 공영주차장 태양광") }}

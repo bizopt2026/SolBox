@@ -58,6 +58,14 @@ class NextStep:
     go: Action | None = None  # 목록의 짧은 말이 파란 버튼과 다른 일이면 그 일 (비면 파란 버튼)
 
     @property
+    def parts(self) -> tuple[str, str]:
+        """띠에 그릴 (큰 글, 작은 글): 첫 문장이 큰 글이고 나머지는 그 밑이다. 사람이 쓴 할 일은 나누지 않는다."""
+        if self.code in ("mine", "overdue", "tasks"):
+            return self.text, ""
+        head, end, rest = self.text.partition("요. ")
+        return (head + "요.", rest) if end else (self.text, "")
+
+    @property
     def plain(self) -> "NextStep":
         """작은 글(`note`)을 뺀 띠: 같은 말을 바로 옆에서 하는 화면(구성안의 붙어 있는 막대)이 쓴다."""
         return replace(self, note="")
@@ -202,7 +210,7 @@ def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lin
     url = f"/opportunities/{opp.id}"
     win = f"{url}?do=win#next-step"
     out = [
-        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say="수주를 축하해요. 품의 결재일을 적으면 실적에 들어가요."),
+        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say="품의 결재일을 적어요. 적으면 실적에 들어가요."),
         WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts), say="계약서를 올려요. AI가 기본 항목을 채워요."),
     ]
     if amount is not None and (opp.won_approved_on is not None or amount.won is not None):
@@ -266,7 +274,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
             first, see = left[0], None
             if first.code == "amount":  # 계약이 여럿이면 그 목록이 있는 마무리 카드로
                 see = Action("계약 보기", f"/contracts/{first.records[0].id}") if len(first.records) == 1 else Action("계약 모두 보기", f"{url}#win")
-            return step("won_left", first.say, first.label, first.action, see, when=f"수주 마무리 {len(tasks) - len(left)}/{len(tasks)}")
+            return step("won_left", first.say, first.label, first.action, see, when=f"{'수주를 축하해요 · ' if first.code == 'date' else ''}수주 마무리 {len(tasks) - len(left)}/{len(tasks)}")
         note = next((t.say for t in tasks if t.check), "")
         if project is HIDDEN:
             return step("won_done", "마무리가 끝났어요.", "마무리 끝남", note=note)

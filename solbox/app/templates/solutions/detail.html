@@ -34,7 +34,7 @@
         {% if user.role == "admin" or job.requester_id == user.id %}{% include "jobs/_status.html" %}{% endif %}
       {% endif %}
       {% if dv.drafts %}
-      <p class="muted">AI 초안이에요. 이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 본부 건의 업셀링 후보로 저장돼요.</p>
+      <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 본부 건의 업셀링 후보로 저장돼요.</span></p>
       <ul class="rel-list dept-ai-list">
         {% for d, x in dv.drafts %}
         <li><span class="rel-main"><a href="/dept-opportunities/{{ d.id }}">{{ d.name or d.code }}</a></span>
@@ -45,7 +45,7 @@
           {{ confirm_link("/dept-opportunities/" ~ d.id ~ "/suggestions/" ~ solution.id ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=(d.name or d.code) ~ " AI 추천 버리기") }}
         </li>
         {% endfor %}
-      </ul>
+      </ul></div>
       {% elif not job %}<p class="muted">아직 찾은 본부 건이 없어요. {% if aig and aig.blocked %}AI가 켜지면 "본부 건 찾기"로 찾을 수 있어요.{% else %}"본부 건 찾기"를 눌러 보세요.{% endif %}</p>{% endif %}
     </section>{% endif %}
     {% endif %}
