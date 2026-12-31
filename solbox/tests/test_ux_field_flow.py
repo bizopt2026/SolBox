@@ -111,7 +111,7 @@ def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     page = user_client.get("/help").text
     assert 'class="help-toc"' in page and 'id="help-find"' in page
     from app import ontology
-    for anchor in set(ontology.HELP_ANCHORS.values()):
+    for anchor in {*ontology.NAV_HELP.values(), "report", "merge", "upload", "contacts", "my-work", "memo"}:
         assert f'id="{anchor}"' in page, anchor
     page = user_client.get("/opportunities").text  # 제목 밑이 아니라 왼쪽 메뉴 맨 아래 하나 (2027-01-01)
     assert 'class="side-help" href="/help#sales"' in page and "ph-help" not in page and 'class="ph-sub"' not in page
