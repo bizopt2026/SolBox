@@ -1566,7 +1566,7 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 4px; ba
 .deck-more { border-top: 1px solid var(--line); }
 .deck-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .deck-more-body { display: grid; gap: var(--s3); padding-bottom: var(--s2); }
-.deck-more-body p, .deck-more-body form { margin: 0; }
+.deck-more-body p, .deck-more-body form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: 0; }
 .deck-outline-old p { margin: 0 0 6px; }
 .deck-outline-old form { margin: 0; }
 .job-steps { display: block; white-space: normal; }
