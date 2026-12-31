@@ -9,12 +9,13 @@ from datetime import datetime
 
 from typing import Any, NamedTuple
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
 from app.ai import skills as skill_files
+from app.ai.review_merge import merge_review
 from app.ai.runner import ClaudeError, ClaudeRunner
 from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS, load_prompt, run_json
 from app.config import Settings
@@ -316,10 +317,17 @@ class Outline(BaseModel):
 
 
 class ReviewedSlide(AISlide):
-    """검토가 돌려주는 장: 그대로 두는 장은 `keep`(초안의 장 번호)만, 고친 장은 `draft`(바탕이 된 초안의 장 번호들, 새 장이면 빈 목록)와 전체 칸."""
+    """검토가 돌려주는 장: 그대로 두는 장은 `keep`(초안의 장 번호)만, 고친 장은 `draft`(바탕이 된 초안의 장 번호들, 새 장이면 빈 목록)와 전체 칸.
+    안 적은 칸과 빈 값을 적은 칸은 다르다 (`review_merge`)."""
     kind: str = ""
     keep: int | None = None
     draft: list[int] | None = None
+    no: int | None = None  # 초안에 단 번호를 그대로 옮긴 답
+
+    @field_validator("draft", mode="before")
+    @classmethod
+    def _one_number(cls, value):
+        return [value] if isinstance(value, int) else value
 
 
 class ReviewedOutline(Outline):
@@ -672,30 +680,10 @@ def draft_text(draft: dict, numbered: bool = False) -> str:
     return json.dumps(head, ensure_ascii=False)[:-1] + ', "slides": [\n' + slides + "\n]}"
 
 
-def merge_review(draft: dict, out: ReviewedOutline) -> tuple[Outline | None, str]:
-    """검토가 돌려준 장들로 구성안 전체를 맞춘다: 그대로 두는 장은 초안의 장을 쓰고, 순서는 돌려준 순서다. 맞출 수 없으면 (None, 이유): 초안을 그대로 쓴다.
-    초안의 장마다 그대로(`keep`)·고침(`draft`)·뺌(`removed`) 가운데 꼭 한 번 나와야 한다: 없는 번호, 겹친 번호, 빠진 번호는 어느 장을 말하는지 알 수 없다.
-    번호를 하나도 쓰지 않고 장을 모두 다시 쓴 답은 전처럼 전체로 받는다."""
-    base = draft["slides"]
-    if out.removed or any(s.keep is not None or s.draft is not None for s in out.slides):
-        used, slides = list(out.removed), []
-        for s in out.slides:
-            whole = bool(s.kind.strip())  # 칸을 함께 적었으면 고친 장이다
-            if s.keep is None and not whole:
-                return None, "번호도 내용도 없는 장이 있어요"
-            used += ([s.keep] if s.keep is not None else []) + [n for n in s.draft or [] if n != s.keep]
-            slides.append(s if whole else s.keep)
-        if unknown := sorted({n for n in used if not 1 <= n <= len(base)}):
-            return None, f"초안에 없는 장 번호예요: {unknown[:5]}"
-        if len(set(used)) != len(used):
-            return None, f"겹친 장 번호가 있어요: {sorted({n for n in used if used.count(n) > 1})[:5]}"
-        if missing := sorted(set(range(1, len(base) + 1)) - set(used)):
-            return None, f"어떻게 할지 적지 않은 장이 있어요: {missing[:5]}"
-        slides = [AISlide(**base[s - 1]) if isinstance(s, int) else AISlide(**s.model_dump()) for s in slides]
-    else:
-        slides = [AISlide(**s.model_dump()) for s in out.slides]
-    sections = out.sections or [SectionInfo(**x) for x in draft.get("sections") or []]
-    return Outline(title=out.title.strip() or draft["title"], slides=slides, sections=sections), ""
+def _reason(why: str) -> str:
+    """기록에 남길 이유: 쌍점 뒤의 값은 남기지 않고 개수만 적는다."""
+    head, _, values = why.partition(": ")
+    return f"{head} ({len(values.split(', '))}개)" if values else head
 
 
 def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)",
@@ -724,7 +712,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
     else:
         accepted, why = accept_review(draft, reviewed)
     if accepted is None:
-        log.warning("구성안 AI 검토를 버리고 초안을 써요 (작업 %s): %s", job_id, why)
+        log.warning("구성안 AI 검토를 버리고 초안을 써요 (작업 %s): %s", job_id, _reason(why))
         return {**draft, "review": {"status": "rejected", "changes": []}}
     return {**accepted, "review": {"status": "applied", "changes": review_changes(out.changes)}}
 

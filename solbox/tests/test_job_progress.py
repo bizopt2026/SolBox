@@ -161,8 +161,21 @@ def test_failed_job_keeps_step_times(app, user_client, db, settings, fake_claude
 
 # ---------------------------------------------------------------- 화면
 
+@pytest.fixture
+def still_clock(monkeypatch):
+    """화면을 그리는 동안 시계를 멈춘다: 느린 기기에서 1초가 지나도 비율이 그대로다."""
+    at = datetime.now()
+
+    class Still(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at
+
+    monkeypatch.setattr(job_progress, "datetime", Still)
+
+
 def _running(db, p, progress, seconds=60, **past):
-    now = datetime.now()
+    now = job_progress.datetime.now()
     for took in past.get("past", []):
         db.add(AIJob(kind="proposal_outline", status="done", result="ok", started_at=now - timedelta(seconds=9000 + took), finished_at=now - timedelta(seconds=9000)))
     job = AIJob(kind="proposal_outline", status="running", input={"proposal_id": p.id}, started_at=now - timedelta(seconds=seconds), progress=progress)
@@ -173,7 +186,7 @@ def _running(db, p, progress, seconds=60, **past):
     return job
 
 
-def test_box_shows_step_percent_and_past(user_client, db, settings, worker_on):
+def test_box_shows_step_percent_and_past(user_client, db, settings, worker_on, still_clock):
     p = refining_proposal(db, settings)
     _running(db, p, _data(slide=7), past=[120, 240])
     box = user_client.get(f"/proposals/{p.id}/progress?section=outline").text
@@ -190,7 +203,7 @@ def test_box_without_history_shows_no_numbers(user_client, db, settings, worker_
     assert "3단계 중 2단계 · 초안 쓰는 중" in box and "%" not in box and "progressbar" not in box and "걸렸어요" not in box
 
 
-def test_directions_and_slide_boxes_use_their_own_history(user_client, db, settings, worker_on):
+def test_directions_and_slide_boxes_use_their_own_history(user_client, db, settings, worker_on, still_clock):
     p = outlined_proposal(db, settings)
     job = _running(db, p, None, past=[120])
     now = datetime.now()
@@ -203,7 +216,7 @@ def test_directions_and_slide_boxes_use_their_own_history(user_client, db, setti
         assert want in box and "단계 중" not in box and "지난번에는" in box
 
 
-def test_later_jobs_do_not_move_the_base(db, settings):
+def test_later_jobs_do_not_move_the_base(db, settings, still_clock):
     p = refining_proposal(db, settings)
     job = _running(db, p, _data(), past=[240])
     before = job_progress.view(db, job)
