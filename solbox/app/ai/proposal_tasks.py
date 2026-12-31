@@ -315,8 +315,18 @@ class Outline(BaseModel):
     sections: list[SectionInfo] = []
 
 
+class ReviewedSlide(AISlide):
+    """검토가 돌려주는 장: 그대로 두는 장은 `keep`(초안의 장 번호)만, 고친 장은 `draft`(바탕이 된 초안의 장 번호들, 새 장이면 빈 목록)와 전체 칸."""
+    kind: str = ""
+    keep: int | None = None
+    draft: list[int] | None = None
+
+
 class ReviewedOutline(Outline):
-    """AI 검토가 돌려주는 구성안: 같은 구조에 고친 점(`changes`)을 더한다."""
+    """AI 검토가 돌려주는 구성안: 장마다 그대로(`keep`)인지 고쳤는지, 뺀 장의 번호(`removed`), 고친 점(`changes`)."""
+    title: str = ""
+    slides: list[ReviewedSlide]
+    removed: list[int] = []
     changes: list[str] = []
 
 
@@ -655,11 +665,37 @@ def _filled(value):
     return [_filled(v) for v in value] if isinstance(value, list) else value
 
 
-def draft_text(draft: dict) -> str:
-    """검토에 넘기는 초안 글: 장마다 한 줄, 값이 없는 칸은 뺀다 (내용은 같고 글 길이만 준다)."""
+def draft_text(draft: dict, numbered: bool = False) -> str:
+    """검토에 넘기는 초안 글: 장마다 한 줄, 값이 없는 칸은 뺀다 (내용은 같고 글 길이만 준다). `numbered` 면 장마다 번호 `no` 를 앞에 단다."""
     head = {"title": draft["title"], "sections": draft.get("sections") or []}
-    slides = ",\n".join(json.dumps(_filled(s), ensure_ascii=False) for s in draft["slides"])
+    slides = ",\n".join(json.dumps({**({"no": n} if numbered else {}), **_filled(s)}, ensure_ascii=False) for n, s in enumerate(draft["slides"], 1))
     return json.dumps(head, ensure_ascii=False)[:-1] + ', "slides": [\n' + slides + "\n]}"
+
+
+def merge_review(draft: dict, out: ReviewedOutline) -> tuple[Outline | None, str]:
+    """검토가 돌려준 장들로 구성안 전체를 맞춘다: 그대로 두는 장은 초안의 장을 쓰고, 순서는 돌려준 순서다. 맞출 수 없으면 (None, 이유): 초안을 그대로 쓴다.
+    초안의 장마다 그대로(`keep`)·고침(`draft`)·뺌(`removed`) 가운데 꼭 한 번 나와야 한다: 없는 번호, 겹친 번호, 빠진 번호는 어느 장을 말하는지 알 수 없다.
+    번호를 하나도 쓰지 않고 장을 모두 다시 쓴 답은 전처럼 전체로 받는다."""
+    base = draft["slides"]
+    if out.removed or any(s.keep is not None or s.draft is not None for s in out.slides):
+        used, slides = list(out.removed), []
+        for s in out.slides:
+            whole = bool(s.kind.strip())  # 칸을 함께 적었으면 고친 장이다
+            if s.keep is None and not whole:
+                return None, "번호도 내용도 없는 장이 있어요"
+            used += ([s.keep] if s.keep is not None else []) + [n for n in s.draft or [] if n != s.keep]
+            slides.append(s if whole else s.keep)
+        if unknown := sorted({n for n in used if not 1 <= n <= len(base)}):
+            return None, f"초안에 없는 장 번호예요: {unknown[:5]}"
+        if len(set(used)) != len(used):
+            return None, f"겹친 장 번호가 있어요: {sorted({n for n in used if used.count(n) > 1})[:5]}"
+        if missing := sorted(set(range(1, len(base) + 1)) - set(used)):
+            return None, f"어떻게 할지 적지 않은 장이 있어요: {missing[:5]}"
+        slides = [AISlide(**base[s - 1]) if isinstance(s, int) else AISlide(**s.model_dump()) for s in slides]
+    else:
+        slides = [AISlide(**s.model_dump()) for s in out.slides]
+    sections = out.sections or [SectionInfo(**x) for x in draft.get("sections") or []]
+    return Outline(title=out.title.strip() or draft["title"], slides=slides, sections=sections), ""
 
 
 def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direction: dict, draft: dict, job_id, skills_text: str = "(없음)",
@@ -670,7 +706,7 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
     prompt = load_prompt(
         "proposal_outline_review",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
-        draft=_material(draft_text(draft)),
+        draft=_material(draft_text(draft, numbered=True)),
         skills_section=skills_text,
     )
     try:
@@ -679,8 +715,11 @@ def _review_outline(db: Session, runner: ClaudeRunner, settings: Settings, direc
     except ClaudeError as e:
         log.warning("구성안 AI 검토 실패, 초안을 써요 (작업 %s, %s): %s", job_id, e.kind, e.message)
         return {**draft, "review": {"status": "failed", "changes": []}}
-    reviewed = clean_outline(out, settings.knowledge_dir, sections=sections)
-    if not OUTLINE_MIN_SLIDES <= len(reviewed["slides"]) <= OUTLINE_MAX_SLIDES:
+    merged, why = merge_review(draft, out)
+    reviewed = clean_outline(merged, settings.knowledge_dir, sections=sections) if merged is not None else {"slides": []}
+    if merged is None:
+        accepted = None
+    elif not OUTLINE_MIN_SLIDES <= len(reviewed["slides"]) <= OUTLINE_MAX_SLIDES:
         accepted, why = None, "슬라이드 수가 범위를 벗어났어요"
     else:
         accepted, why = accept_review(draft, reviewed)

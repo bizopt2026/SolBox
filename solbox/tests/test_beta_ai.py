@@ -12,6 +12,7 @@ import pytest
 from app import checks
 from app.ai.queue import process_next
 from app.config import load_settings
+from app.ai.proposal_tasks import ReviewedOutline, merge_review
 from app.proposals import NO_SOURCE_NOTE, accept_review, review_changes
 from tests.conftest import refining_proposal, sample_outline
 
@@ -155,6 +156,89 @@ def test_review_notes_survive_slide_edit_save(app, user_client, db, settings, fa
     save_outline(db, p, p.outline["slides"][:-1])
     db.refresh(p)
     assert p.outline["review"]["changes"] == ["제목을 결론으로 바꿨습니다."]
+
+
+# ---------------------------------------------------------------- 고친 장만 받기 (2026-12-31)
+
+def _as_changes(draft, reviewed, order):
+    """전체를 다시 쓴 검토본을 고친 장만 적은 답으로: `order` 는 장마다 초안 번호(그대로) 또는 [번호들](고침·새 장)."""
+    kept = {n for x in order for n in ([x] if isinstance(x, int) else x)}
+    return {"title": reviewed["title"], "changes": reviewed.get("changes", []), "removed": [n for n in range(1, len(draft["slides"]) + 1) if n not in kept],
+            "slides": [{"keep": x} if isinstance(x, int) else {"draft": x, **s} for x, s in zip(order, reviewed["slides"])]}
+
+
+def _edit(outline, how):
+    """(전체를 다시 쓴 검토본, 장마다의 바탕)"""
+    r, order = copy.deepcopy(outline), list(range(1, len(outline["slides"]) + 1))
+    s = r["slides"]
+    if how == "title":
+        s[2]["title"], order[2] = "손으로 하던 일을 자동으로 바꿉니다", [3]
+    elif how == "move":
+        s.insert(2, s.pop(4)), order.insert(2, order.pop(4))
+    elif how == "new":
+        s.insert(1, {"kind": "bullets", "title": "핵심 요약", "bullets": ["과제: 전력비 증가", "제안: 자동 제어"]}), order.insert(1, [])
+    elif how == "merge":
+        s[5]["bullets"] += s.pop(6)["bullets"]
+        order[5:7] = [[6, 7]]
+    elif how == "remove":
+        s.pop(5), order.pop(5)
+    return {**r, "changes": ["고쳤습니다."]}, order
+
+
+@pytest.mark.parametrize("how", ["same", "title", "move", "new", "merge", "remove"])
+def test_changed_slides_only_give_the_same_outline(app, user_client, db, settings, fake_claude, how):
+    """고친 장만 적은 답과 전체를 다시 쓴 답의 결과가 같다 (받는 규칙까지 거친 뒤에)."""
+    draft = sample_outline(9 if how in ("merge", "remove") else 8)
+    draft["slides"][1]["needs_check"] = ["증가율 출처 확인"]
+    reviewed, order = _edit(draft, how)
+    got = []
+    for answer in (reviewed, _as_changes(draft, reviewed, order)):
+        p = refining_proposal(db, settings)
+        _start(user_client, p)
+        settings.proposal_review = True
+        fake_claude.set(mode="ok", result=json.dumps(draft, ensure_ascii=False), by_prompt=[[REVIEW_MARK, json.dumps(answer, ensure_ascii=False)]])
+        process_next(app.state.session_factory, app.state.runner, settings)
+        db.refresh(p)
+        got.append({k: v for k, v in p.outline.items() if k in ("title", "slides", "review", "sections")})
+    assert got[0] == got[1] and got[1]["review"] == {"status": "applied", "changes": ["고쳤습니다."]}
+    assert "증가율 출처 확인" in got[1]["slides"][2 if how == "new" else 1]["needs_check"]
+
+
+@pytest.mark.parametrize("slides, removed, why", [
+    ([{"keep": 1}, {"keep": 2}, {"keep": 9}, {"keep": 4}], [3], "초안에 없는"),
+    ([{"keep": 0}, {"keep": 1}, {"keep": 2}, {"keep": 3}, {"keep": 4}], [], "초안에 없는"),
+    ([{"keep": 1}, {"keep": 2}, {"keep": 2}, {"keep": 3}, {"keep": 4}], [], "겹친"),
+    ([{"keep": 1}, {"draft": [2, 3], "kind": "bullets", "title": "합침"}, {"keep": 3}, {"keep": 4}], [], "겹친"),
+    ([{"keep": 1}, {"keep": 2}, {"keep": 3}, {"keep": 4}], [3], "겹친"),
+    ([{"keep": 1}, {"keep": 2}, {"keep": 4}], [], "적지 않은 장"),
+    ([{"keep": 1}, {"title": "내용 없음"}, {"keep": 2}, {"keep": 3}, {"keep": 4}], [], "번호도 내용도"),
+])
+def test_unclear_numbers_keep_the_draft(slides, removed, why):
+    out, told = merge_review(_draft(), ReviewedOutline.model_validate({"slides": slides, "removed": removed}))
+    assert out is None and why in told
+
+
+def test_unclear_review_saves_the_draft(app, user_client, db, settings, fake_claude):
+    p = refining_proposal(db, settings)
+    _start(user_client, p)
+    calls = _run(app, settings, db, p, fake_claude, json.dumps({"slides": [{"keep": 1}, {"keep": 1}]}))
+    assert len(calls) == 2 and p.status == "outlined" and len(p.outline["slides"]) == 8 and p.outline["review"] == {"status": "rejected", "changes": []}
+    assert '{"no": 1, "kind": "cover"' in calls[1]["stdin"]
+
+
+def test_changed_slide_still_follows_the_rules(app, user_client, db, settings, fake_claude):
+    """고친 장에 초안에 없는 숫자가 있으면 지금처럼 검토를 버린다."""
+    p = refining_proposal(db, settings)
+    _start(user_client, p)
+    answer = {"slides": [{"keep": 1}, {"draft": [2], "kind": "bullets", "title": "전력비 25% 증가", "bullets": ["노후 설비"]}, *({"keep": n} for n in range(3, 9))]}
+    _run(app, settings, db, p, fake_claude, json.dumps(answer, ensure_ascii=False))
+    assert p.outline["review"]["status"] == "rejected" and p.outline["slides"][1]["title"] == "고객 현황과 과제"
+
+
+def test_keep_with_content_is_a_changed_slide():
+    slides = [{"keep": 1}, {"keep": 2, "kind": "bullets", "title": "새 제목"}, {"keep": 3}, {"keep": 4}]
+    out, why = merge_review(_draft(), ReviewedOutline.model_validate({"slides": slides}))
+    assert why == "" and [s.title for s in out.slides] == ["제안", "새 제목", "효과", "마무리"] and out.title == "제안"
 
 
 # ---------------------------------------------------------------- 프롬프트·설정
