@@ -311,7 +311,3 @@ def candidate_crumbs(title: str, obj_url: str | None = None, last: str | None = 
     return [*out, (title, obj_url), (last, None)] if last else [*out, (title, None)]
 
 
-def split_prev(value: str | None) -> tuple[str, str]:
-    """되돌리기 주소의 `prev=<단계>~<초>~<번호>` → (단계, "초~번호"). 옛 주소처럼 단계만 있으면 (단계, "")."""
-    stage, _, stamp = (value or "").partition("~")
-    return stage, stamp

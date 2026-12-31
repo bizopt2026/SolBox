@@ -8,7 +8,6 @@ from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
 from app import ontology
-from app.idparse import parse_id
 from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
@@ -156,7 +155,9 @@ _keep_old_values()
 
 
 
-# ---- 되돌리기 (6차 F5): 방금 한 단계 변경을 "또 하나의 변경"이 아니라 취소로 ----
+# ---- 되돌리기 (6차 F5): 방금 한 단계·분야 변경을 "또 하나의 변경"이 아니라 취소로 ----
+# 이력의 왕복 두 줄만 지운다. 고친 때·고친 사람(`updated_at`·`updated_by_id`)은 되돌린 때와 사람 그대로 둔다:
+# 고침 표시(`guards.rev_of`)가 고친 때로 만들어지므로 옛 값으로 돌리면 안 된다 (2026-12-31).
 
 UNDO_WINDOW_MINUTES = 10  # 이 안의 같은 사람의 왕복만 지운다 (알림 옆 "되돌리기"는 바로 누르는 것)
 
@@ -202,28 +203,3 @@ def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
     if isinstance(obj, Solution):
         return _solution_round_trip(db, obj, "stage", user_id)
     return False
-
-
-def undo_stamp(obj) -> str:
-    """단계를 바꾸기 직전의 고친 때·고친 사람 "초~번호" (되돌리기 주소에 실어 둔다, 6차 비평 F31)."""
-    at = getattr(obj, "updated_at", None)
-    return f"{at.timestamp():.6f}~{getattr(obj, 'updated_by_id', None) or ''}" if at else ""
-
-
-def restore_stamp(db: Session, obj, stamp: str) -> None:
-    """되돌리기가 왕복을 취소했을 때 고친 때·고친 사람도 바꾸기 전으로 (목록 "최근 수정순"·상세 "고친 날"에 취소한 변경이 남지 않게).
-    값이 틀리거나 미래 시각이면 그대로 둔다. 코어 UPDATE 로 직접 값을 써서 flush 처리기가 다시 올리지 않는다. 커밋은 부르는 쪽."""
-    from datetime import datetime
-
-    from sqlalchemy import update
-
-    at, _, by = (stamp or "").partition("~")
-    try:
-        when = datetime.fromtimestamp(float(at))
-    except (ValueError, OverflowError, OSError):
-        return
-    if when > datetime.now() or (by and parse_id(by) is None):
-        return
-    uid = int(by) if by and db.get(User, parse_id(by)) else None
-    table = type(obj).__table__
-    db.execute(update(table).where(table.c.id == obj.id).values(updated_at=when, updated_by_id=uid))
