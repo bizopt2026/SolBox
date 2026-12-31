@@ -4,7 +4,7 @@
 {% block title %}{{ ont.label("project") }} {{ "수정" if project else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("project") %}
-{{ page_header(label ~ " " ~ ("수정" if project else "만들기"), crumbs=ui.crumbs("project", project.name if project else none, ("/projects/" ~ project.id) if project else none, "수정" if project else "만들기"), sub=(project.name if project else ont.TYPES["project"].description)) }}
+{{ page_header(label ~ " " ~ ("수정" if project else "만들기"), crumbs=ui.crumbs("project", project.name if project else none, ("/projects/" ~ project.id) if project else none, "수정" if project else "만들기"), sub=(project.name if project else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/projects/" ~ project.id if project else "/projects" }}" class="form-page ask">
   {% if project %}{{ rev_fields(project, conflict, "/projects/" ~ project.id) }}{% else %}{{ form_token() }}{% endif %}

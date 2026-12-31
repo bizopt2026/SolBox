@@ -2,7 +2,7 @@
 {% macro research_head(user, here, nums, primary=true) %}{% from "_macros.html" import page_header, scope_tabs %}
 {% call page_header("리서치") %}
 {% if user.role == "admin" %}<a class="button ghost setting-link" href="/admin/research">설정</a>{% endif %}
-<a class="button{{ " primary" if primary }}" href="/research/ask">+ 질문 리서치 의뢰</a>
+<a class="button{{ " primary" if primary }}" href="/research/ask">+ 질문 리서치 맡기기</a>
 {% endcall %}
 {{ scope_tabs("research", here, nums=nums) }}{% endmacro %}
 

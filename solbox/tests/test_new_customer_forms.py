@@ -265,7 +265,7 @@ def test_proposal_as_a_source_keeps_its_own_customer(me, db):
 
 def test_new_proposal_screen(me, db):
     page = me.get("/proposals/new").text
-    assert "고객만 고르면 AI가 제안 방향 3가지를 만들어요." in page and page.count('class="primary"') == 1 and ">제안 만들기</button>" in page
+    assert "방향은 AI가 켜지면 받아요." in page and "고객만 고르면" not in page and page.count('class="primary"') == 1 and ">제안 만들기</button>" in page
     for words in ("누구에게 제안하나요?", "어떤 솔루션으로?", "비워 두면 AI가 골라요.", "여러 고객에게 같은 제안 만들기", "만든 뒤에는 바꿀 수 없어요."):
         assert page.count(words) == 1, words
     assert "이어 갈 영업기회" not in page  # 진행 중인 영업기회가 없으면 칸을 그리지 않는다

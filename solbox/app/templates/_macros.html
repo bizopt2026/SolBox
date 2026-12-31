@@ -211,7 +211,7 @@
 <div class="fld{{ ' wide' if wide }}{{ ' has-error' if err }}">
   <label for="f-{{ name }}"{% if label_sr %} class="sr-only"{% endif %}>{{ label }}{% if required %} <span class="req">꼭 적기</span>{% endif %}</label>
   {{ caller(err) }}
-  {% if help %}<p class="help" id="h-{{ name }}">{{ help }}</p>{% endif %}
+  {% if help and not err %}<p class="help" id="h-{{ name }}">{{ help }}</p>{% endif %}{# 오류인 칸은 도움말 대신 빨간 글만 #}
   {% if err %}<p class="field-err" id="e-{{ name }}">{{ err }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -233,7 +233,7 @@
 {% endcall %}
 {% endmacro %}
 
-{# 폼 맨 위 오류 알림 #}
+{# 폼 맨 위 오류 알림. 칸 옆에도 같은 말이 있으면 app.css 가 눈에서만 감춘다 (`.page:has(.form-page .field-err)`, 스크립트 없이도): 화면 읽기에는 그대로 알리고, 어느 칸인지 모르는 오류는 여기에 남는다 #}
 {% macro form_error(error) %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
 
 {# 고치기 폼 맨 위(폼 안): 이 기록의 숨은 고침 표시 + 충돌 알림. conflict = guards.Conflict (저장하지 않고 다시 그린 폼), view_url = 지금 기록을 여는 주소.
@@ -272,10 +272,10 @@
 
 {# 맨 밑 저장 막대: 하는 일(주) + 그만두기. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다.
    after = 저장 뒤에 일어날 일 한 줄. 만들기 화면은 이 줄을 주고, 그러면 막대가 떠 있지 않고 칸 바로 밑에 큰 버튼으로 놓인다 (입력 쉽게 2027-01-01) #}
-{% macro save_bar(cancel_url, save_label="저장", sticky=true, after=none) %}
+{% macro save_bar(cancel_url, save_label="저장", sticky=true, after=none, attrs="") %}
 <div class="row savebar{{ " go" if after else ("" if sticky else " static") }}">
   {% if after %}<p class="after-save">{{ after }}</p>{% endif %}
-  <button type="submit" class="primary">{{ save_label }}</button>
+  <button type="submit" class="primary"{{ attrs }}>{{ save_label }}</button>
   <a class="button{{ " ghost" if after }}" href="{{ cancel_url }}">그만두기</a>
 </div>
 {% endmacro %}

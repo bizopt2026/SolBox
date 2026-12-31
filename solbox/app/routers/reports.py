@@ -56,7 +56,7 @@ def _preview(db: Session, unit: str, day: date, team_id: int | None) -> dict:
     nxt = report_periods.next_period(unit, start, end)
     prev = reports.previous_report(db, SimpleNamespace(id=None, unit=unit, period_start=start, team_id=team_id))
     existing = reports.find_existing(db, team_id, unit, start)
-    return {"period": period_text(unit, start, end), "next": short_period(unit, *nxt), "prev": prev, "existing": existing}
+    return {"period": report_periods.spoken(start, end), "next": report_periods.spoken(*nxt), "prev": prev, "existing": existing}
 
 
 # ---- 팀 (팀 단위 보고 2026-12-11) ----

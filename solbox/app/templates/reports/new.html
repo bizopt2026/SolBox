@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, form_error, form_token, save_bar, field_shell, known %}
 {% block title %}{{ ont.label("report") }} 만들기{% endblock %}
 {% block content %}
-{{ page_header(ont.label("report") ~ " 만들기", crumbs=ui.crumbs("report", none, none, "만들기"), sub="기간만 고르면 돼요. 실적 숫자와 지난 계획은 우리 팀 기록에서 저절로 채워져요.") }}
+{{ page_header(ont.label("report") ~ " 만들기", crumbs=[((ont.NAV_ITEMS | selectattr("path", "equalto", "activities") | first).label, "/reports"), ("만들기", none)]) }}
 {{ form_error(error) }}
 <form method="post" action="/reports" class="form-page ask report-new">
   {{ form_token() }}
