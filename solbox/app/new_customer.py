@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from fastapi import Form
 from sqlalchemy.orm import Session
 
-from app import customer_links
+from app import customer_links, korean
 from app.ai.tasks import name_key
 from app.customer_links import PICK_NEW, Ask
 from app.models import Customer, User
@@ -23,7 +23,7 @@ from app.ui import FieldError
 NAME_MAX = 200
 NAME_MISSING = FieldError("새 고객 이름을 적어 주세요.", "new_customer")
 BOTH = "고객을 골라 두고 새 고객 이름도 적었어요. 하나만 남겨 주세요."
-REGISTERED = "이미 등록된 고객이라 새로 만들지 않고 골라 두었어요. 맞으면 저장해 주세요: {name}"
+REGISTERED = "이미 등록된 고객이라 새로 만들지 않고 골라 두었어요. 맞으면 아래 \"{button}\"{josa} 눌러 주세요: {name}"
 SEVERAL = "이름이 같은 고객이 여럿이에요. 맞는 고객을 골라 주세요: {name}"
 SIMILAR = "비슷한 고객이 있어요. 같은 곳이면 고르고, 아니면 \"새 고객으로 등록\"을 골라 주세요: {name}"
 PARTNER = "파트너로 등록된 이름이에요. 고객이기도 하면 \"새 고객으로 등록\"을 골라 주세요: {name}"
@@ -65,8 +65,8 @@ def offer(db: Session, name: str, prefix: str = "", choose: bool = True) -> Draf
     return Draft(f"{prefix}{PICK_NEW}" if choose and not ask.choices and not ask.partner else "", name, ask, prefix=prefix)
 
 
-def read(db: Session, pick: str, name: str, seen: str, field: str = "customer_id", prefix: str = "") -> Draft:
-    """폼에서 온 고객 칸. `seen`: 비슷한 고객을 이미 보여 준 이름 (숨은 칸). 만들지는 않는다."""
+def read(db: Session, pick: str, name: str, seen: str, field: str = "customer_id", prefix: str = "", button: str = "저장") -> Draft:
+    """폼에서 온 고객 칸. `seen`: 비슷한 고객을 이미 보여 준 이름 (숨은 칸). `button`: 그 화면의 저장 버튼 이름 (안내가 없는 버튼을 말하지 않게). 만들지는 않는다."""
     pick, name, seen, new = (pick or "").strip(), (name or "").strip()[:NAME_MAX], (seen or "").strip()[:NAME_MAX], f"{prefix}{PICK_NEW}"
     if not name:
         return Draft(pick, error=NAME_MISSING if pick == new else None, prefix=prefix)
@@ -79,7 +79,7 @@ def read(db: Session, pick: str, name: str, seen: str, field: str = "customer_id
         one = len(ask.choices) == 1
         text = REGISTERED if one else SEVERAL
         return Draft(f"{prefix}{ask.choices[0][0]}" if one else "", "" if one else name, ask,
-                     error=FieldError(text.format(name=ask.choices[0][1] if one else name), field), prefix=prefix)
+                     error=FieldError(text.format(name=ask.choices[0][1] if one else name, button=button, josa=korean.josa(button, "을/를")[len(button):]), field), prefix=prefix)
     if (ask.choices or ask.partner) and not (pick == new and name == seen):
         return Draft("", name, ask, error=FieldError((SIMILAR if ask.choices else PARTNER).format(name=", ".join(n for _i, n in ask.choices[:3]) or ask.partner), field), prefix=prefix)
     if not pick and name == seen:  # "새 고객으로 등록"을 골라 둔 것을 사람이 풀었다: 고객을 고르지 않은 것이다
