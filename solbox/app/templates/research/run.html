@@ -67,6 +67,7 @@
     <p class="muted">{% if f.asker %}{{ f.asker.name or f.asker.username }} · {% endif %}{{ kdatetime(f.run.started_at) if f.run else "" }} · {{ pill("run_status", f.run.status) if f.run else "" }}</p>
     {% if fr.status == "done" %}{{ answer_list(f) }}
     {% elif fr.status == "failed" %}<p class="error" role="alert">조사하지 못했어요. {{ fr.error }}</p><ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol>
+      {% if user.role == "admin" %}<form method="post" action="/research/reports/{{ fr.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% else %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}
     {% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p><ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol>{% endif %}
   </article>
   {% endfor %}

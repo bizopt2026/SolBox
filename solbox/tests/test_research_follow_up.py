@@ -170,3 +170,25 @@ def test_prior_answers_stay_outside_request_section():
     # 처음 묻는 질문은 참고 자료가 없음
     first = {"topic": "주제", "questions": ["질문"]}
     assert prior_block(first) == PRIOR_NONE and "앞선" not in question_block(first)
+
+
+def test_failed_follow_up_is_reachable_from_the_system_page_and_retried_by_admin(app, db, user_client, admin_client, done_root, settings, fake_claude):
+    """실패한 후속 질문 (2026-12-31): 목록에 따로 없으니 관리 › 시스템의 링크가 원래 조사의 그 자리로 보내고, 관리자는 거기서 다시 시도한다."""
+    kim = db.query(User).filter_by(username="kim").one()
+    fake_claude.set(mode="ok", result="JSON 아님")
+    fu = start_follow_up(db, kim.id, done_root, ["첫 모듈은 언제 들어서나?"], research.QUESTION_VIA_WEB)
+    fid, fu_run, root_run = fu.id, fu.run_id, done_root.run_id
+    _drain(app, settings)
+    assert f'href="/research/runs/{fu_run}">해당 화면 열기</a>' in admin_client.get("/admin/system").text
+    r = admin_client.get(f"/research/runs/{fu_run}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{root_run}#fu-{fid}"
+    button = f'action="/research/reports/{fid}/retry"'
+    page = admin_client.get(f"/research/runs/{root_run}").text
+    assert f'id="fu-{fid}"' in page and button in page
+    assert button not in user_client.get(f"/research/runs/{root_run}").text
+    fake_claude.set(mode="ok", result=json.dumps(SECOND, ensure_ascii=False))
+    assert admin_client.post(f"/research/reports/{fid}/retry", follow_redirects=False).status_code == 303
+    _drain(app, settings)
+    page = admin_client.get(f"/research/runs/{root_run}").text
+    assert "첫 모듈은 2027년에 들어선다고 해요." in page and button not in page
+    assert "해당 화면 열기" not in admin_client.get("/admin/system").text

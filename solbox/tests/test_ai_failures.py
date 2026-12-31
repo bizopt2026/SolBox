@@ -8,9 +8,9 @@ import pytest
 
 from app import labels
 from app.ai import queue  # noqa: F401  (처리기 등록)
-from app.ai.failures import RECORDS, latest_unresolved
+from app.ai.failures import RECORDS, SEEN_KEY, latest_unresolved
 from app.ai.queue import process_next
-from app.models import AIJob, Intake, Opportunity, Proposal, ResearchReport, ResearchRun
+from app.models import AIJob, AppSetting, Intake, Opportunity, Proposal, ResearchReport, ResearchRun
 from app.research import start_question
 from tests.conftest import make_proposal_world, make_user
 
@@ -49,7 +49,7 @@ def test_only_failure_is_shown(admin_client, db):
     _job(db, "research_question", "failed", report_id=a.id)
     page = admin_client.get("/admin/system").text
     assert LINK in page and "질문 리서치 (의뢰)" in page
-    assert "같은 작업이 다시 성공하면 이 줄에서 사라져요." in page
+    assert "같은 작업이 다시 성공하거나" in page and "이 줄에서 사라져요." in page
 
 
 def test_later_success_of_the_same_work_clears_it_but_keeps_the_record(admin_client, db):
@@ -57,7 +57,7 @@ def test_later_success_of_the_same_work_clears_it_but_keeps_the_record(admin_cli
     bad = _job(db, "research_question", "failed", report_id=a.id)
     _job(db, "research_question", "done", report_id=a.id)
     page = admin_client.get("/admin/system").text
-    assert LINK not in page and "같은 작업이 다시 성공하면" not in page
+    assert LINK not in page and "같은 작업이 다시 성공하거나" not in page
     db.expire_all()
     assert db.get(AIJob, bad.id).status == "failed", "실패 기록은 지우거나 바꾸지 않는다"
     assert "질문 리서치 (의뢰)" in admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1]
@@ -112,6 +112,74 @@ def test_generic_retry_success_clears_it(app, admin_client, db, settings, fake_c
     db.get(AIJob, new).status = "done"
     db.commit()
     assert _shown(db) is None
+
+
+# ---------- "확인함" (2026-12-31) ----------
+
+def _press(client, job, **kw):
+    return client.post(f"/admin/system/ai-error/{job.id}/seen", follow_redirects=False, **kw)
+
+
+def test_seen_button_closes_only_that_failure_and_keeps_the_record(admin_client, db):
+    a, b = _reports(db, "", "")
+    older = _job(db, "research_question", "failed", report_id=a.id)
+    newer = _job(db, "research_question", "failed", report_id=b.id)
+    page = admin_client.get("/admin/system").text
+    assert f'action="/admin/system/ai-error/{newer.id}/seen"' in page and "확인함</button>" in page
+    r = _press(admin_client, newer)
+    assert r.status_code == 303 and "notice=ai_error_seen" in r.headers["location"]
+    page = admin_client.get("/admin/system").text  # 더 오래된 미해결 실패가 이어서 보이고, 같은 버튼으로 닫는다
+    assert LINK in page and f"/ai-error/{older.id}/seen" in page and f"/ai-error/{newer.id}/seen" not in page
+    _press(admin_client, older)
+    page = admin_client.get("/admin/system").text
+    assert LINK not in page and "/ai-error/" not in page
+    db.expire_all()
+    assert [db.get(AIJob, j.id).status for j in (older, newer)] == ["failed", "failed"]
+    assert admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1].count("질문 리서치 (의뢰)") >= 2
+
+
+def test_seen_failure_comes_back_when_the_same_work_fails_again(admin_client, db):
+    a, = _reports(db, "")
+    first = _job(db, "research_question", "failed", report_id=a.id)
+    _press(admin_client, first)
+    _press(admin_client, first)  # 두 번 눌러도 같다
+    assert _shown(db) is None
+    assert db.get(AppSetting, SEEN_KEY).value == [first.id]
+    again = _job(db, "research_question", "failed", report_id=a.id)
+    assert _shown(db) == again.id
+    assert LINK in admin_client.get("/admin/system").text
+
+
+def test_seen_does_not_bring_back_an_earlier_failure_of_the_same_work(admin_client, db):
+    a, = _reports(db, "")
+    _job(db, "research_question", "failed", report_id=a.id)
+    last = _job(db, "research_question", "failed", report_id=a.id)
+    _press(admin_client, last)
+    assert _shown(db) is None
+
+
+def test_seen_needs_an_admin_and_a_failed_job(admin_client, user_client, db):
+    a, = _reports(db, "")
+    done, bad = _job(db, "research_question", "done", report_id=a.id), _job(db, "research_question", "failed", report_id=a.id)
+    assert _press(user_client, bad).status_code == 403
+    assert _press(admin_client, done).status_code == 404
+    assert admin_client.post("/admin/system/ai-error/9999/seen").status_code == 404
+    assert _shown(db) == bad.id and db.get(AppSetting, SEEN_KEY) is None
+
+
+# ---------- 그 작업의 화면으로 가는 링크 (2026-12-31) ----------
+
+def test_link_opens_the_research_run(admin_client, db):
+    a, = _reports(db, "")
+    _job(db, "research_question", "failed", report_id=a.id)
+    assert f'<a class="button small" href="/research/runs/{a.run_id}">해당 화면 열기</a>' in admin_client.get("/admin/system").text
+
+
+def test_link_is_left_out_for_someone_elses_draft(admin_client, db):
+    """활동 기록 초안은 요청한 사람만 열 수 있다: 관리자가 요청한 것이 아니면 열리지 않는 링크를 두지 않는다."""
+    _job(db, "activity_structure", "failed", raw_text="메모")
+    page = admin_client.get("/admin/system").text
+    assert LINK in page and "해당 화면 열기" not in page and "확인함</button>" in page
 
 
 # ---------- 여러 실패, 같은 작업의 기준 ----------
