@@ -169,6 +169,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "need_attach_undo_gone": ("warn", "되돌리지 않았어요. 그 사이 풀렸거나 다른 사람이 다시 이었어요. 지금 연결을 확인해 주세요."),
     "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),
     "activity_customer": ("ok", "고객을 정했어요."),
+    "slide_checks_changed": ("warn", "그 사이 확인할 곳이 바뀌었어요. 아래에서 다시 읽고 눌러 주세요."),
     "activity_customer_gone": ("warn", "그 사이 고객이 정해졌어요. 바꾸려면 수정에서 고쳐 주세요."),
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "다음 할 일을 적었어요."),

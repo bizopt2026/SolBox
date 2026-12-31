@@ -208,7 +208,7 @@ def test_check_all_route(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     url = f"/proposals/{p.id}/outline/slides/3/check-all"
-    r = user_client.post(url, data={"done": "1"}, follow_redirects=False)
+    r = user_client.post(url, data={"done": "1", "seen": slides[3]["needs_check"]}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?open=2#slide-2"  # 다음 확인할 장이 열린다 (뒤에 없으면 앞)
     assert sorted(_slides(db, p)[3]["checked"]) == sorted(slides[3]["needs_check"])
     page = user_client.get(f"/proposals/{p.id}/outline").text
@@ -218,6 +218,26 @@ def test_check_all_route(user_client, db, settings):
     assert "이 장 모두 확인함" in user_client.get(f"/proposals/{p.id}/outline").text.split('id="slide-3"')[1]
     assert user_client.post(url, data={"done": "x"}).status_code == 400
     assert user_client.post(f"/proposals/{p.id}/outline/slides/99/check-all", data={"done": "1"}).status_code == 404
+
+
+def test_check_all_stops_when_the_items_changed(user_client, db, settings):
+    """화면에서 본 항목과 지금 항목이 다르면 하나도 표시하지 않고 그 장을 다시 보인다. 화면의 폼은 본 항목을 모두 보낸다."""
+    p = outlined_proposal(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[3]["needs_check"], slides[3]["checked"] = ["값 정하기", "줄이\n둘인 값"], []
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    url = f"/proposals/{p.id}/outline/slides/3/check-all"
+    page = user_client.get(f"/proposals/{p.id}/outline").text
+    form = page[page.index(f'action="{url}"'):]
+    assert form[:form.index("</form>")].count('name="seen"') == 2
+    for seen in (["값 정하기"], [], ["값 정하기", "다른 값"], ["값 정하기", "줄이\n둘인 값", "새 값"]):
+        r = user_client.post(url, data={"done": "1", "seen": seen}, follow_redirects=False)
+        assert r.status_code == 303 and "slide_checks_changed" in r.headers["location"] and r.headers["location"].endswith("#slide-3")
+        assert _slides(db, p)[3]["checked"] == []
+    assert "다시 읽고 눌러 주세요" in user_client.get(r.headers["location"]).text
+    user_client.post(url, data={"done": "1", "seen": ["값 정하기", "줄이\r\n둘인 값"]})  # 브라우저는 줄바꿈을 CRLF 로 보낸다
+    assert _slides(db, p)[3]["checked"] == slides[3]["needs_check"]
 
 
 def test_check_all_button_only_with_two_unchecked(user_client, db, settings):

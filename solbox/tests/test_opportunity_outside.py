@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app import bids, ontology, opportunity_sources
-from app.models import BidNotice, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, LinkChange, Opportunity, Project, Solution, User
+from app.models import Activity, BidNotice, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, LinkChange, Opportunity, Project, Solution, User
 from tests.conftest import make_user, nloc
 from tests.test_next_step_forms import _filled, _more
 from tests.test_next_step_screens import _fields
@@ -120,6 +120,37 @@ def test_dept_opportunity_marks_fit_the_viewer(db, world, customer):
         assert "물류센터 구축" in now_["list"] and ontology.DEPT_OPP_JOINED in now_["list"] and "미검토 1" in now_["group"]
         box = now_["detail"][now_["detail"].index('id="h-mine"'):]
         assert ontology.DEPT_OPP_JOINED in box[:box.index("</section>")] and "미검토" not in box[:box.index("</section>")] and f"/opportunities/{o.id}" in box
+
+
+def test_dept_activity_counts_fit_the_viewer(app, db, world):
+    """본부 건 건수 기준 정리 (2027-01-01): "활동 기록 있음" 숫자와 누르면 나오는 목록, 상태 탭의 건수가 보는 사람의 기록으로 서로 같다."""
+    kim, lee, park, d = world["kim"], world["lee"], world["park"], world["dept"]
+    won = DeptOpportunity(code="D3", name="끝난 건", dept="본부", status_bucket="won")  # 상태 탭이 둘 이상일 때 건수가 보인다
+    db.add(won)
+    make_user(db, "solo")
+    make_user(db, "boss", role="admin")
+    db.commit()
+    solo, boss = _login(app, "solo"), _login(app, "boss")
+
+    def screens(c) -> dict[str, str]:
+        acts = {k: (p := c.get(f"/dept-opportunities/list?act=1{q}").text)[p.index("<main"):] for k, q in (("act", ""), ("all", "&bucket=all"), ("grouped", "&view=group"))}
+        return {**_dept_screens(c, d), **acts}
+
+    def count(c) -> tuple[int, int, int]:
+        s = screens(c)
+        tile = int(re.search(r'act=1"[^>]*>.*?<strong>(\d+)건', s["dash"], re.S)[1])
+        tab = re.sub(r"<[^>]+>", " ", re.search(r'<nav class="seg" aria-label="상태">(.*?)</nav>', s["act"], re.S)[1]) if 'aria-label="상태"' in s["act"] else ""
+        return tile, s["act"].count("물류센터 구축</a>"), int((re.search(r"영업중\s+(\d+)", tab) or [0, 0])[1])
+
+    before = {n: screens(c) for n, c in (("park", park), ("solo", solo))}
+    assert count(kim) == (0, 0, 0)
+    kim_id = db.scalar(select(User.id).where(User.username == "kim"))
+    act = Activity(title="현장 미팅", raw_text="메모", date=date.today(), created_by_id=kim_id)
+    act.dept_opportunities += [d, won]
+    db.add(act)
+    db.commit()
+    assert {n: screens(c) for n, c in (("park", park), ("solo", solo))} == before
+    assert count(kim) == count(lee) == count(boss) == (1, 1, 1)
 
 
 def _dept_part(page: str) -> str:

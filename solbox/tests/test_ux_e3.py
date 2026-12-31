@@ -72,11 +72,12 @@ def test_check_all_any_logged_in_user_and_idempotent(app, db, settings):
     _mark(db, p, {2: ["a", "b", "a"]})
     other = _logged_in_client(app, db, "lee", "user")  # 개별 확인 경로와 같은 규칙: 로그인한 사용자 누구나
     url = f"/proposals/{p.id}/outline/slides/2/check-all"
-    assert other.post(url, data={"done": "1"}).status_code == 200
+    seen = {"done": "1", "seen": ["a", "b", "a"]}
+    assert other.post(url, data=seen).status_code == 200
     db.refresh(p)
     first = list(p.outline["slides"][2]["checked"])
     assert first == ["a", "b"]
-    other.post(url, data={"done": "1"})
+    other.post(url, data=seen)
     db.refresh(p)
     assert p.outline["slides"][2]["checked"] == first
     assert all(s["checked"] == [] for i, s in enumerate(p.outline["slides"]) if i != 2)
