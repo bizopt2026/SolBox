@@ -47,12 +47,13 @@
 
 <section class="card today-card" aria-labelledby="h-fu">
   <header class="card-head"><h2 id="h-fu">오늘 할 일 <span class="count">{{ todo.today_n }}건</span></h2><span class="head-actions">{% if todo.overdue_n %}<a class="late-link" href="/follow-ups?status=overdue{{ '&owner=me' if todo.view == "mine" }}" data-work="fu">후속 조치 기한 지남 {{ todo.overdue_n }}건</a>{% endif %}</span></header>{# 기한 지남은 지금 보이는 목록 기준 (홈 비평 2026-12-04 F6·F11) #}
-  {{ seg(todo_tabs, "오늘 할 일 보기") }}
+  {{ seg(todo_tabs, "오늘 할 일 보기", always=todo.any) }}
   {% if todo.today %}
   <ul class="fu-list todo-list">
     {% for r in todo.today %}{{ todo_row(r, loop.first) }}{% endfor %}
   </ul>
   {% elif todo.view == "mine" and todo.counts.all > todo.counts.mine %}<p class="muted">내가 할 일은 없어요. 담당에 내 이름을 적으면 여기에 모여요. <a href="/?opp=all">전체 할 일 {{ todo.counts.all }}건 보기</a></p>
+  {% elif todo.others_soon %}<p class="muted">오늘 할 일이 없어요. 담당에 내 이름을 적으면 여기에 모여요. <a href="/?opp=all">다른 사람의 곧 할 일 보기</a></p>
   {% else %}<p class="muted">오늘 할 일이 없어요. 만난 고객이 있으면 기록해요.</p>{% endif %}
   {% if todo.today_n > todo.today | length %}<p class="card-foot">{% if todo.today | length < all_max %}<a href="{{ all_rows }}">오늘 할 일 {{ todo.today_n }}건 모두 보기</a>{% else %}<span class="muted">외 {{ todo.today_n - todo.today | length }}건</span>{% endif %}</p>{% endif %}
   {% if take %}{# "내 할 일" 탭에서만: 담당이 비었거나 내 이름만 적힌 후속 조치를 한 번에 받는다. 무엇인지 펴서 볼 수 있고, 받은 뒤 되돌릴 수 있다 #}

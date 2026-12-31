@@ -228,11 +228,11 @@ def test_home_my_follow_ups_switch(user_client, db, kim):
     db.commit()
     all_card = _home_fu(user_client.get("/?opp=all").text)
     assert "내 일" in all_card and "남의 일" in all_card and "담당 없음" in all_card
-    assert re.search(r'<a href="/">내 할 일<b>1</b></a>', all_card) and re.search(r'<a href="/\?opp=all" aria-current="page">전체<b>3</b></a>', all_card)
+    assert re.search(r'<a href="/" class="is-empty">내 할 일<b>0</b></a>', all_card) and re.search(r'<a href="/\?opp=all" aria-current="page">전체<b>0</b></a>', all_card)
     mine = _home_fu(user_client.get("/?fu=mine").text)
     rows = mine.split('class="todo-soon"')[1]
     assert "내 일" in rows and "남의 일" not in mine and "담당 없음" not in rows and "담당 없음" in mine.split("</form>")[0]  # 담당 없는 것은 받기 띠에만
-    assert re.search(r'<a href="/" aria-current="page">내 할 일<b>1</b></a>', mine)
+    assert re.search(r'<a href="/" aria-current="page">내 할 일<b>0</b></a>', mine)
 
 
 def test_home_my_follow_ups_empty_state_explains_how_to_become_mine(user_client, db):

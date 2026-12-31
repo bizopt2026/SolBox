@@ -124,3 +124,22 @@ def test_take_band_sits_under_my_list(user_client, db, monkeypatch):
     _add(db, Activity(raw_text="x", title="회의", follow_ups=fu_rows(("담당 없는 일", "", date(2027, 4, 1).isoformat(), False))))
     card = _part(user_client.get("/").text, "h-fu")
     assert card.index("todo-list") < card.index("fu-bulk")  # 첫 할 일이 먼저 보인다
+
+
+def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch):
+    """탭의 수, "전체 할 일 n건 보기"의 수, 누른 뒤 제목의 수가 모두 같다. 곧 할 일은 세지 않는다."""
+    _today(monkeypatch)
+    lee = make_user(db, "lee")
+    _opp(db, "내 다음 주", next_step="방문", next_step_due=TODAY + timedelta(days=5))
+    card = _part(user_client.get("/").text, "h-fu")
+    assert "오늘 할 일 <span class=\"count\">0건</span>" in card and "다른 사람의 곧 할 일" not in card
+    _opp(db, "동료 다음 주", owner_user_id=lee.id, next_step="방문", next_step_due=TODAY + timedelta(days=5))
+    assert "다른 사람의 곧 할 일 보기" in _part(user_client.get("/").text, "h-fu")
+    for n in (1, 2):
+        _opp(db, f"동료 {n}", owner_user_id=lee.id)
+    said = re.search(r"전체 할 일 (\d+)건 보기", _part(user_client.get("/").text, "h-fu"))[1]
+    for url in ("/", "/?opp=all"):
+        card = _part(user_client.get(url).text, "h-fu")
+        title, tab = re.search(r'<span class="count">(\d+)건', card)[1], re.search(r'aria-current="page"[^>]*>[^<]*<b>(\d+)</b>', card)[1]
+        assert title == tab, url
+    assert title == said == "2"

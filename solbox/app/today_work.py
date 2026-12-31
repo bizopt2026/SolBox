@@ -134,7 +134,8 @@ def build(db: Session, user: User, today: date, view: str = "mine", every_row: b
             r["ai"] = pending.get(r["opp"].id, 0)
     return {
         "view": view, "today": today_shown, "soon": soon_shown, "today_n": len(now_rows), "soon_n": len(soon_rows),
-        "counts": {v: sum(1 for r in every if picks[v](r)) for v in VIEWS}, "has_team": user.team_id is not None,
+        "counts": {v: sum(1 for r in every if r["group"] != SOON and picks[v](r)) for v in VIEWS},  # 탭의 수: 누르면 나오는 "오늘 할 일 n건" 과 같다
+        "any": bool(every), "others_soon": view == "mine" and sum(1 for r in every if r["group"] == SOON) > len(soon_rows), "has_team": user.team_id is not None,
         "ai_n": sum(pending.values()),  # 진행 중 영업기회의 반영 대기 AI 제안 (챙길 것 칩이 다시 묻지 않게)
         "stale_n": sum(1 for o in rows if detail[o.id]),  # 성과 줄의 "챙겨야 할 건" (목록의 같은 걸러 보기와 같은 수)
         "unlinked": [f for f in follow_ups if f["owner_user_id"] is None],  # 담당 계정이 없는 후속 조치: "내 할 일" 탭이 받기를 권한다
