@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, rev_fields, summary_box %}
+{% from "_macros.html" import page_header, form_error, rev_fields, summary_box, text_field %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
 {% block title %}{{ action_name }}{% endblock %}
@@ -25,6 +25,16 @@
     </div>
     <p class="muted help">사유는 나중에 이기고 지는 까닭을 모아 보는 데 써요. 진행 중 단계로 되돌리면 사유는 비워지고 변경 이력에는 남아요.</p>
   </section>
+  {% if stage == ont.OPPORTUNITY_STAGE_WON %}{# 품의 결재일을 여기서 같이 적으면 한 번에 끝난다 (직관성 개선 2027-01-01). 비워 두면 "수주 마무리" 에 남은 일로 보인다 #}
+  <section class="card" aria-labelledby="h-close-win">
+    <h2 id="h-close-win">품의 결재 <span class="muted">(선택)</span></h2>
+    <p class="muted help">결재일을 적으면 올해 목표의 수주 실적에 들어가요. 아직이면 비워 두고 나중에 적어요.</p>
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error) }}
+      {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", win.won_amount, error=error, placeholder="예: 3.5억") }}
+    </div>
+  </section>
+  {% endif %}
   {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21, 디자인팀 시안 A안): 기본 켬. 끄면 지금처럼 수주만 저장하고 전환은 나중에 #}
   <section class="card stack project-too">
     <input type="hidden" name="project_offer" value="1">

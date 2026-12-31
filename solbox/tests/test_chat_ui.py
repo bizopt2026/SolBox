@@ -1,4 +1,4 @@
-"""제안 구체화 대화: 대기·진행·완료·실패 상태가 대화 구역 안에서 보인다."""
+"""제안 다듬기 대화: 대기·진행·완료·실패 상태가 대화 구역 안에서 보인다."""
 import re
 import subprocess
 from datetime import datetime, timedelta

@@ -1,4 +1,4 @@
-"""발굴 단계 배지와 상세 화면의 진행 막대."""
+"""준비 단계 배지와 상세 화면의 진행 막대."""
 import re
 
 from app import ontology
@@ -17,7 +17,7 @@ def test_list_shows_a_badge_per_stage(user_client, db):
     for i, stage in enumerate(("intake", "tapping", "survey", "boxed", "hold")):
         _make(db, stage, f"S{i}")
     html = user_client.get("/solutions?view=table").text
-    for stage, name in (("intake", "아이템 접수"), ("tapping", "사전 태핑"), ("survey", "수요조사"), ("boxed", "박스 등록"), ("hold", "보류")):
+    for stage, name in (("intake", "아이템 접수"), ("tapping", "고객 반응 확인"), ("survey", "수요조사"), ("boxed", "제안 준비됨"), ("hold", "보류")):
         assert f'<span class="badge {ontology.tone_class("stage", stage)}" data-code="{stage}" title="{ontology.code_help("stage", stage)}">{name}</span>' in html
 
 
@@ -80,4 +80,4 @@ def test_current_step_is_disabled_and_same_stage_post_writes_nothing(user_client
 def test_past_steps_carry_a_check_prefix(user_client, db):
     s = _make(db, "survey")
     html = user_client.get(f"/solutions/{s.id}").text
-    assert ">✓ 아이템 접수<" in html and ">✓ 사전 태핑<" in html and ">✓ 수요조사<" not in html
+    assert ">✓ 아이템 접수<" in html and ">✓ 고객 반응 확인<" in html and ">✓ 수요조사<" not in html

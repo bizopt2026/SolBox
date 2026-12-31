@@ -460,6 +460,13 @@ def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str) -> t
     return {k: values.get(k) for k in ("won_approved_on", "won_amount")}, problem
 
 
+def parse_win_optional(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
+    """수주로 바꾸는 화면의 두 칸. 둘 다 비면 지금 값을 그대로 둔다 (나중에 "수주 마무리" 에서 적는다)."""
+    if not (won_approved_on or "").strip() and not (won_amount or "").strip():
+        return {}, None
+    return parse_win_date(opp, won_approved_on, won_amount)
+
+
 def win_form(opp: Opportunity | None) -> dict:
     """폼에 채울 수주 확정 칸 글."""
     from app import money

@@ -5,28 +5,13 @@
 {% set label = ont.label("opportunity") %}
 {{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else ont.TYPES["opportunity"].description)) }}
 {{ form_error(error) }}
-{% if not opp and not customer %}
-<form method="get" action="/opportunities/new" class="form-page">
-  {% if source %}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
-  <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>에서 만들어요. 고객을 고르면 나머지 칸을 채워 드려요.</p>{% endif %}
-  <section class="card">
-    <p class="form-steps" aria-label="2단계 중 1단계"><b>1</b> 고객 고르기 <span aria-hidden="true">→</span> <span class="muted">2 내용 쓰기</span></p>{# 두 쪽인 것을 알린다 (7차 비평 F16) #}
-    <p class="form-lead">먼저 고객을 골라 주세요. 그 고객의 {{ josa(ont.label("customer_need"), "을/를") }} 묶을 수 있어요.</p>
-    <div class="fgrid">
-      {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
-      {{ select_field(ont.prop("opportunity", "customer"), "customer_id", copts, "", required=true, wide=true) }}
-    </div>
-  </section>
-  <div class="row savebar"><button type="submit" class="primary">다음</button> <a class="button" href="/opportunities">취소</a></div>
-</form>
-{% else %}
 <form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if source %}{# 다른 기록에서 만들기 (app/opportunity_sources.py): 저장하면 그 기록과 이어진다 #}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 저장하면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
+  {% if opp %}
   <section class="card">
-    {% if not opp and not source %}<p class="form-steps" aria-label="2단계 중 2단계"><a href="/opportunities/new" class="muted">1 고객 고르기</a> <span aria-hidden="true">→</span> <b>2</b> 내용 쓰기</p>{% endif %}
     <h2>기본 정보</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
@@ -86,7 +71,53 @@
         <p class="muted help picker-hint">이 고객의 담당자만 고를 수 있어요.{% if customer %} 담당자는 <a href="/customers/{{ customer.id }}#contacts">고객 상세</a>에서 더해요.{% endif %} 고객을 바꾸면 다른 고객의 담당자 연결은 풀려요.</p></div>
     </div>
   </section>
+  {% else %}
+  {# 만들기는 네 칸만 먼저 보인다: 이름 · 고객 · 다음 할 일 · 날짜. 나머지는 "더 적기" 에 접고, 오류가 있거나 값이 든 접힘은 펴서 연다 (직관성 개선 2027-01-01) #}
+  {% set more_error = error and error_field(error) not in ("name", "customer_id", "next_step", "next_step_due") %}
+  {% set more_open = more_error or more or form.bm_id or form.memo or form.business_types or form.amount or form.expected_close or form.need_ids or form.solution_ids or form.contact_ids or (form.owner_user_id | string) != (user.id | string) %}
+  <section class="card">
+    <input type="hidden" name="progress" value="1">
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error) }}
+      {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
+      {{ select_field(ont.prop("opportunity", "customer"), "customer_id", copts, form.customer_id, required=true, wide=true, error=error) }}
+      {{ text_field(ont.prop("opportunity", "next_step"), "next_step", form.next_step, error=error, placeholder="예: 수정 견적 회신") }}
+      {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
+    </div>
+  </section>
+  <details class="formsec form-more" id="more"{% if more_open %} open{% endif %}>
+    <summary>더 적기 <span class="muted">금액 · 담당 · 사업방식 · 솔루션 · 니즈 · 메모 (나중에 적어도 돼요)</span></summary>
+    <div class="fgrid">
+      {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
+      {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error) }}
+      {% call(err) field_shell(ont.prop("opportunity", "owner"), "owner_user_id", help="팀별로 묶여 있어요. 새로 만들면 만든 사람이 담당이에요.", error=error) %}
+      <select id="f-owner_user_id" name="owner_user_id"{% if err %} aria-invalid="true" aria-describedby="e-owner_user_id"{% else %} aria-describedby="h-owner_user_id"{% endif %}>
+        <option value="">담당 없음</option>
+        {% for group, members in owners %}<optgroup label="{{ group }}">
+          {% for u in members %}<option value="{{ u.id }}"{{ " selected" if form.owner_user_id | string == u.id | string }}>{{ u.name or u.username }}{% if not u.is_active %} (사용 중지){% endif %}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+      {% endcall %}
+      {% set bopts = [("", "선택 안 함")] %}{% for b in bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}
+      {{ select_field(ont.prop("opportunity", "bm"), "bm_id", bopts, form.bm_id, error=error, help="선택 사항이에요.") }}
+      <div class="wide">{{ bt_picker(form.business_types or [], ont.prop("opportunity", "business_types"), none, error, help="이 영업기회에서 고객과 검토하는 사업방식이에요. 제안 건을 만들 때 기본값으로 이어져요.") }}</div>
+      <div class="wide">{{ check_picker("solution_ids", ont.prop("opportunity", "solutions"), solutions, form.solution_ids, show_stage=True) }}</div>
+      <div class="wide">
+        <button type="submit" class="small" name="reload" value="1" formnovalidate>{{ "고른 고객의 니즈와 담당자 다시 불러오기" if customer else "고른 고객의 니즈와 담당자 불러오기" }}</button>
+        <p class="muted help picker-hint">{% if customer %}지금은 {{ customer.name }}의 것을 보여 드려요.{% else %}고객을 고른 뒤 눌러요. 적은 내용은 그대로 남고 아직 저장하지 않아요.{% endif %}</p>
+      </div>
+      {% if customer %}<div class="wide">
+        {{ check_picker("need_ids", "묶을 " ~ ont.label("customer_need"), needs, form.need_ids) }}
+        <p class="muted help picker-hint">{{ ont.OPPORTUNITY_RULES.bundle }}.</p>
+        {% if unlinked_needs %}<p class="muted help unlinked-note">{{ ont.OPPORTUNITY_RULES.unlinked_note }}. ({{ unlinked_needs | length }}건)</p>{% endif %}
+      </div>
+      <div class="wide"><input type="hidden" name="contact_field" value="1">
+        {{ check_picker("contact_ids", ont.prop("opportunity", "contacts"), contact_options, form.contact_ids or []) }}
+        <p class="muted help picker-hint">이 고객의 담당자만 고를 수 있어요. 담당자는 <a href="/customers/{{ customer.id }}#contacts">고객 상세</a>에서 더해요.</p></div>{% endif %}
+      {{ text_field(ont.prop("opportunity", "memo"), "memo", form.memo, rows=3) }}
+    </div>
+  </details>
+  {% endif %}
   {{ save_bar("/opportunities/" ~ opp.id if opp else (source.url if source else "/opportunities")) }}
 </form>
-{% endif %}
 {% endblock %}

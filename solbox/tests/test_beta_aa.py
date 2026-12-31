@@ -281,7 +281,7 @@ def test_apply_creates_records_with_import_origin_and_contact_lines(user_client,
     assert "AI 생성" not in user_client.get("/customers").text and "파일 가져오기" in user_client.get("/customers").text
     # 올리기의 같은 파일 한 개가 한 회사에 묶이지 않는다
     assert it.files[0].target_type == ""
-    # 올리기 유래 걸러 보기에 함께 센다
+    # 올리기 등록 경로 걸러 보기에 함께 센다
     assert str(new.id) and "올리기" in user_client.get("/customers?origin=intake").text
 
 

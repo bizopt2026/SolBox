@@ -51,7 +51,7 @@ KIND_HELP = {
     "applicable_types": "적용 유형 전체를 새 글로 바꿉니다",
     "tags": "더할 태그 (쉼표로 여러 개 가능, 이미 있는 태그는 건너뜀)",
     "field": "솔루션 분야 이름 (쓰는 중인 분야 이름과 정확히 같아야 함)",
-    "stage": "발굴 단계 코드 " + ", ".join(f"`{c}`({n})" for c, n in ontology.STAGES.items()),
+    "stage": "준비 단계 코드 " + ", ".join(f"`{c}`({n})" for c, n in ontology.STAGES.items()),
     "memo": "메모 끝에 덧붙일 한 줄 (입찰 공고는 [반영]을 누른 사람 본인의 메모)",
     "industry": "고객의 업종 전체를 새 글로 바꿉니다",
     "target_customers": "대상 고객 유형 전체를 새 글로 바꿉니다",

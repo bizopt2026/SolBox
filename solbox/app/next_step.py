@@ -1,7 +1,7 @@
 """다음 할 일 띠와 사업 흐름 줄의 규칙 (직관성 개선 2027-01-01, 디자인팀 기준). 상세·목록·홈이 모두 이 파일만 부른다.
 
 - **다음 할 일**: 기록의 지금 상태에서 할 일 하나 (`NextStep`: 문장, 파란 버튼 하나, 보조 버튼 최대 하나). 표의 줄을 위에서부터 보고 처음 맞는 하나를 준다.
-  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
+  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects`·`for_needs` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
   목록·홈은 `short`(짧은 말)와 `link`(눌러도 아무것도 바뀌지 않는 주소)를, 상세는 `_next_step.html` 이 `text`·`primary`·`secondary` 를 쓴다.
 - **수주 마무리**: `win_tasks` (품의 결재일 → 계약서 → 프로젝트). 띠와 상세의 마무리 카드가 같은 목록을 쓴다.
 - **사업 흐름**: `flow` (솔루션 · 제안 · 영업기회 · 수주 · 계약 · 프로젝트). 저장된 연결만 따라간다. 활동 기록을 거쳐 이어진 것은 넣지 않는다.
@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 
 from app import contracts as contracts_lib, ontology, visibility
 from app.models import (
-    AIJob, Contract, Opportunity, Project, Proposal, Solution, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
+    AIJob, Contract, CustomerNeed, Opportunity, Project, Proposal, Solution, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
 from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, unresolved_check_count
 
@@ -315,7 +315,7 @@ def _contract(c: Contract, today: date) -> NextStep:
     if c.status in ontology.CONTRACT_STATUS_GROUPS["open"]:
         if not c.versions:
             return NextStep("no_version", "받은 계약서를 더하면 검토 의견을 적을 수 있어요.", "계약서 더하기", url, Action("받은 계약서 더하기", f"{url}?do=version#version-add"))
-        return NextStep("review", "검토 의견을 적고, 합의되면 상태를 체결로 바꿔요.", "검토 의견 적기", url, Action("검토 의견 적기", f"{url}#versions"))
+        return NextStep("review", "검토 의견을 적고, 합의되면 상태를 체결로 바꿔요.", "검토 의견 적기", url, Action("검토 의견 적기", f"{url}?do=review#versions"))
     days = contracts_lib.alerts(c, today)
     ahead = [a for a in days if not a.past]
     if ahead:
@@ -325,6 +325,25 @@ def _contract(c: Contract, today: date) -> NextStep:
 
 def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date) -> dict[int, NextStep]:
     return {c.id: _contract(c, today) for c in _seen(db, user, rows)}
+
+
+def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int, NextStep]:
+    """고객 니즈: 영업기회에 묶였으면 그 건으로, 아니면 만들기로. 볼 수 없는 건에 묶였으면 이름도 버튼도 내지 않는다."""
+    rows = _seen(db, user, rows)
+    ids = {n.opportunity_id for n in rows if n.opportunity_id is not None}
+    seen = _by_ids(db, user, Opportunity, ids)
+    out = {}
+    for n in rows:
+        url = f"/needs/{n.id}"
+        if n.opportunity_id is not None:
+            opp = seen.get(n.opportunity_id)
+            if opp is not None:
+                out[n.id] = NextStep("opportunity", "이 니즈로 만든 영업기회가 있어요. 진행은 거기에서 이어 가요.", "영업기회 보기", url, Action("영업기회 보기", f"/opportunities/{opp.id}"))
+        elif n.customer_id is not None:
+            out[n.id] = NextStep("make", "이 니즈로 영업기회를 만들어 진행을 관리해요.", "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?customer_id={n.customer_id}&need_id={n.id}"))
+        else:
+            out[n.id] = NextStep("customer", "어느 고객의 니즈인지 골라요. 그래야 영업기회로 만들 수 있어요.", "고객 고르기", url, Action("고객 고르기", f"{url}/edit"))
+    return out
 
 
 def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:

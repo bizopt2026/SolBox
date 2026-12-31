@@ -9,7 +9,7 @@
 {% set pd = directions[proposal.selected_index] if picked else none %}
 {% set has_outline = proposal.outline and proposal.outline.slides %}
 {% set grp = is_group(proposal) %}
-{% set who %}{% if grp %}<span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> {{ target_name(proposal) }}{% if proposal.group_customers %} · 붙인 고객 {{ proposal.group_customers | length }}곳{% endif %}{% if proposal.bm %} · 신규 사업 <a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a>{% endif %}{% else %}<a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a>{# 영업기회·프로젝트는 종류 이름을 붙이고, 수주로 이어져 이름이 같으면 한 번만 쓴다 (베타 점검 2026-11-27: 같은 이름이 세 번 나왔다) #}{% if proposal.opportunity and proposal.project and proposal.opportunity.name == proposal.project.name %} · <a href="/opportunities/{{ proposal.opportunity_id }}">{{ ont.label("opportunity") }}</a>·<a href="/projects/{{ proposal.project_id }}">{{ ont.label("project") }}</a> {{ proposal.project.name }}{% else %}{% if proposal.opportunity %} · {{ ont.label("opportunity") }} <a href="/opportunities/{{ proposal.opportunity_id }}">{{ proposal.opportunity.name }}</a>{% endif %}{% if proposal.project %} · {{ ont.label("project") }} <a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% endif %}{% endif %}{% endif %}{% endset %}
+{% set who %}{% if grp %}<span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> {{ target_name(proposal) }}{% if proposal.group_customers %} · 보낼 고객 {{ proposal.group_customers | length }}곳{% endif %}{% if proposal.bm %} · 신규 사업 <a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a>{% endif %}{% else %}<a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a>{# 영업기회·프로젝트는 종류 이름을 붙이고, 수주로 이어져 이름이 같으면 한 번만 쓴다 (베타 점검 2026-11-27: 같은 이름이 세 번 나왔다) #}{% if proposal.opportunity and proposal.project and proposal.opportunity.name == proposal.project.name %} · <a href="/opportunities/{{ proposal.opportunity_id }}">{{ ont.label("opportunity") }}</a>·<a href="/projects/{{ proposal.project_id }}">{{ ont.label("project") }}</a> {{ proposal.project.name }}{% else %}{% if proposal.opportunity %} · {{ ont.label("opportunity") }} <a href="/opportunities/{{ proposal.opportunity_id }}">{{ proposal.opportunity.name }}</a>{% endif %}{% if proposal.project %} · {{ ont.label("project") }} <a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% endif %}{% endif %}{% endif %}{% endset %}
 {% call page_header(title, crumbs=ui.crumbs("proposal", title), sub=who, status=pill("proposal_status", proposal.status), cls="detail") %}
   {% if can_delete %}
   <span class="actions-danger">{{ confirm_link("/proposals/" ~ proposal.id ~ "/delete", ask="정말 삭제할까요? 만든 제안서 파일도 지워져요.") }}</span>
@@ -39,7 +39,7 @@
     <dt>대상 종류</dt><dd><span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> <small class="muted">고객 여러 곳에 하는 하나의 공통 제안</small></dd>
     <dt>대상 그룹</dt><dd><strong>{{ target_name(proposal) }}</strong></dd>
     <dt>신규 사업 ({{ ont.label("bm") }})</dt><dd class="new-biz">{% if proposal.bm %}<a href="/bms/{{ proposal.bm_id }}"><strong>{{ proposal.bm.name }}</strong></a>{% if proposal.bm.summary %} <small class="muted">{{ proposal.bm.summary }}</small>{% endif %}{% else %}<span class="muted">지정하지 않았어요 (대상 수정에서 고를 수 있어요)</span>{% endif %}</dd>
-    <dt>붙인 고객 {{ proposal.group_customers | length }}곳</dt><dd>{% for c in proposal.group_customers %}<a href="/customers/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% else %}<span class="muted">없음 (예시로 읽을 고객을 붙이지 않았어요)</span>{% endfor %}</dd>
+    <dt>보낼 고객 {{ proposal.group_customers | length }}곳</dt><dd>{% for c in proposal.group_customers %}<a href="/customers/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% else %}<span class="muted">없음 (예시로 읽을 고객을 붙이지 않았어요)</span>{% endfor %}</dd>
     {% else %}
     <dt>고객</dt><dd><a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a></dd>
     <dt>{{ ont.label("project") }}</dt><dd>{% if proposal.project %}<a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
@@ -59,7 +59,7 @@
       {{ text_field("대상 그룹 이름", "group_name", tf.group_name if tf else proposal.group_name, required=true, wide=true, error=target_error if target_error is defined else none, help="제안서 표지·제목과 목록에 쓰이는 이름이에요 (" ~ ont.PROPOSAL_GROUP_NAME_MAX ~ "자까지). 이미 만든 제안서 파일은 다시 만들 때 반영돼요.") }}
       {% set bopts = [("", "선택 안 함")] %}{% for b in all_bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}
       {{ select_field("신규 사업 (" ~ ont.label("bm") ~ ")", "bm_id", bopts, (tf.bm_id if tf else (proposal.bm_id or "")), wide=true, error=target_error if target_error is defined else none, help="바꾸면 다음 방향 만들기부터 그 " ~ ont.label("bm") ~ "의 솔루션이 후보 앞쪽에 와요.") }}
-      <div class="wide">{{ check_picker("group_customer_ids", "붙인 고객 (선택, 예시로 읽을 고객)", all_customers, tf.group_customer_ids if tf else (proposal.group_customers | map(attribute="id") | list)) }}</div>
+      <div class="wide">{{ check_picker("group_customer_ids", "보낼 고객 (선택, 예시로 읽을 고객)", all_customers, tf.group_customer_ids if tf else (proposal.group_customers | map(attribute="id") | list)) }}</div>
       {% else %}
       <div class="fld wide">
         <label for="f-opportunity_id">{{ ont.label("opportunity") }} (선택)</label>
@@ -83,7 +83,7 @@
 {% call section("directions", "제안 방향", proposal.directions) %}
   {% include "proposals/_directions.html" ignore missing %}
 {% endcall %}
-{% call section("chat", "대화로 구체화") %}
+{% call section("chat", "대화로 다듬기") %}
   {% include "proposals/_chat.html" ignore missing %}
 {% endcall %}
 {% call section("outline", "슬라이드 구성안") %}

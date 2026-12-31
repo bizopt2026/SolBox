@@ -17,6 +17,6 @@ def test_create_app_creates_folders_and_tables(app, settings, db):
 
 def test_labels_cover_spec_values():
     assert list(STAGES) == ["intake", "tapping", "survey", "boxed", "hold"]
-    assert STAGES["boxed"] == "박스 등록"
+    assert STAGES["boxed"] == "제안 준비됨"
     assert list(ACTIVITY_KINDS) == ["meeting", "partner", "tapping", "survey", "other"]
     assert FILE_KINDS == {"intro": "소개", "spec": "스펙", "related": "관련"}

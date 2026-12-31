@@ -99,7 +99,7 @@ def test_chat_fragment_shows_partial_answer_escaped_and_status_stays_compact(use
     assert "지금까지 &lt;b&gt;답변&lt;/b&gt;" in r.text and "<b>답변</b>" not in r.text
     assert "every 1s" in r.text
     r = user_client.get(f"/proposals/{p.id}/status")  # 옛 쪽이 부르는 위쪽 안내: 한 줄만, 부분 답변은 없다
-    assert "지금까지" not in r.text and "every 2s" in r.text and "대화로 구체화" in r.text
+    assert "지금까지" not in r.text and "every 2s" in r.text and "대화로 다듬기" in r.text
     job.kind = "proposal_directions"
     db.commit()
     r = user_client.get(f"/proposals/{p.id}/status")

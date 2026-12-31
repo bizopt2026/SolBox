@@ -1205,6 +1205,12 @@ details.dir-rest > ul { margin-top: 0; }
 .link-pickers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 @media (min-width: 760px) { .link-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .formsec .help { margin: 0; }
+/* 만들기 화면의 "더 적기" 접힘: 지금 필요한 칸만 펴 둔다 (직관성 개선 2027-01-01) */
+.form-more > summary { font-weight: var(--fw-strong); cursor: pointer; min-height: 28px; }
+.form-more > summary .muted { margin-left: 6px; font-size: var(--fs-note); font-weight: 400; word-break: keep-all; }
+.add-fold > summary { color: var(--brand); font-weight: 500; cursor: pointer; min-height: 28px; }
+.add-fold[open] > summary { margin-bottom: var(--s2); }
+@media (max-width: 600px) { .form-more > summary, .add-fold > summary { min-height: 44px; padding: 8px 0; } .form-more > summary .muted { display: block; margin: 4px 0 0 19px; } }
 /* 폼 구역 */
 .formsec { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding-top: var(--s4); border-top: 1px solid var(--line); }
 .formsec:first-child { padding-top: 0; border-top: 0; }

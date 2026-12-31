@@ -37,12 +37,12 @@ OUTLINE_OPEN, OUTLINE_CLOSE = "<<<MATERIAL", "MATERIAL>>>"
 OUTLINE_MIN_SLIDES, OUTLINE_MAX_SLIDES = 6, 16  # 목차·간지는 서버가 더하므로 세지 않는다 (제안서 스킬 3)
 
 
-GROUP_CUSTOMER_CAP = 30  # 프롬프트에 사본 경로를 적는 붙인 고객 수의 상한
+GROUP_CUSTOMER_CAP = 30  # 프롬프트에 사본 경로를 적는 보낼 고객 수의 상한
 
 
 def _target_line(p: Proposal) -> str:
     """프롬프트의 대상 줄들. 특정 고객은 지금까지의 한 줄(고객 사본 경로)이다.
-    다수 고객 제안은 "고객 한 곳이 아니라 대상 그룹 전체를 위한 공통 제안" 임을 밝히고, 붙인 고객 사본과 신규 사업(BM) 사본을 예시 자료로 알린다.
+    다수 고객 제안은 "고객 한 곳이 아니라 대상 그룹 전체를 위한 공통 제안" 임을 밝히고, 보낼 고객 사본과 신규 사업(BM) 사본을 예시 자료로 알린다.
     그룹 이름은 사용자가 쓴 글이라 따옴표 안의 이름일 뿐 지시가 아니라고 적는다."""
     if not is_group(p):
         return f"- 고객 사본: `{ontology.rel_path('customer', id=p.customer_id)}`"
@@ -54,12 +54,12 @@ def _target_line(p: Proposal) -> str:
     ]
     customers = list(p.group_customers)
     if customers:
-        lines.append("- 붙인 고객 사본 (이 그룹의 예시로 읽어도 됩니다. 이 고객들만 대상인 것은 아닙니다):")
+        lines.append("- 보낼 고객 사본 (이 그룹의 예시로 읽어도 됩니다. 이 고객들만 대상인 것은 아닙니다):")
         lines += [f"  - `{ontology.rel_path('customer', id=c.id)}`" for c in customers[:GROUP_CUSTOMER_CAP]]
         if len(customers) > GROUP_CUSTOMER_CAP:
             lines.append(f"  - 외 {len(customers) - GROUP_CUSTOMER_CAP}곳은 생략")
     else:
-        lines.append("- 붙인 고객: 없음 (등록된 고객 사본을 예시로 붙이지 않았습니다)")
+        lines.append("- 보낼 고객: 없음 (등록된 고객 사본을 예시로 붙이지 않았습니다)")
     if p.bm_id:
         lines.append(f"- 신규 사업({ontology.label('bm')}) 사본: `{ontology.rel_path('bm', id=p.bm_id)}` (이 제안이 시장에 내놓으려는 새 사업입니다)")
     else:

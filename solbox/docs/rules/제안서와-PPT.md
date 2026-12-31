@@ -3,11 +3,11 @@
 제안 건(특정 고객·다수 고객)·구성안 만들기와 AI 검토·작성 지침(skills)·한 장 다시 쓰기·PPT 만들기(`deck.py`·`deck_layouts.py`·`deck_art.py`·`deck_icons.py`)·품질 검사(`deck_gates.py`)·PDF·"Claude로 디자인하기" 내보내기·고객용 PPT 의 내부 경로 가리기·작성자 메모 어림을 다룬다. 제안 화면·제안 프롬프트(`prompts/proposal_*.md`)·작성 지침 파일·`deck*.py`·`deck_gates.py`·`proposals.py`·`outline_export.py`·`pdf_export.py`·`routers/proposals.py`·`routers/proposal_outline.py` 를 고칠 때 읽는다. 여기 적힌 것은 모두 지금 유효한 규칙이다. 규칙이 바뀌면 해당 구역을 직접 고친다(묶음 제목을 덧붙이지 않는다).
 
 ## 1. 제안 건의 대상
-- 제안 건은 `target_kind` = `customer`(특정 고객) 또는 `group`(다수 고객)이다. 다수 고객은 `group_name`(필수, 60자까지, 줄바꿈·연속 공백은 한 칸으로 다듬음 `normalize_group_name`), 붙인 고객 0..n(`proposal_customers`, R34, 모두 등록된 고객), 신규 사업 BM(`proposals.bm_id`, R35, 선택)을 가지고 `customer_id` 는 NULL 이다.
+- 제안 건은 `target_kind` = `customer`(특정 고객) 또는 `group`(다수 고객)이다. 다수 고객은 `group_name`(필수, 60자까지, 줄바꿈·연속 공백은 한 칸으로 다듬음 `normalize_group_name`), 보낼 고객 0..n(`proposal_customers`, R34, 모두 등록된 고객), 신규 사업 BM(`proposals.bm_id`, R35, 선택)을 가지고 `customer_id` 는 NULL 이다.
 - 규칙은 `app/proposals.py`(`is_group`·`target_name`·`display_title`·`priority_groups`)와 `routers/proposals.py`(`_create_group`·`update_target`) 한 곳이다. 대상 이름이 보이는 곳(프롬프트 `_target_line`·제안서 표지·파일 이름·목록·검색·홈·연결·사본)은 `target_name` 을 쓴다. **대상 이름을 보이는 곳에서 `proposal.customer.name` 을 직접 쓰지 않는다** (그룹 제안에서 None 이다).
 - 영업기회·프로젝트는 특정 고객 제안에만 쓴다. 다수 고객 제안에는 화면에서 숨기고, 서버는 와도 무시한다(400 이 아니다). 종류는 만든 뒤 바꿀 수 없다(고치기 폼은 종류 칸을 읽지 않는다: 방향·구성안·제안서가 대상에 묶여 있다). 고객별 진행 상태는 두지 않는다.
 - 제안 후보 = 보류가 아닌 모든 솔루션 + 직접 추가한 솔루션(`candidate_condition`). 순서는 `priority_groups` 이고, 그룹 제안은 BM 의 솔루션이 앞선다. 영업기회에서 만든 제안은 검토 솔루션 → BM 의 솔루션 → 묶은 니즈와 분야가 같은 솔루션(10개까지, `matching.py` 와 같은 기준) 순이다.
-- 고침 표시(`guards._change_of`)는 그룹 제안에서 그룹 이름·BM 도 본다(붙인 고객은 연결 표라 뺀다).
+- 고침 표시(`guards._change_of`)는 그룹 제안에서 그룹 이름·BM 도 본다(보낼 고객은 연결 표라 뺀다).
 - DB: `proposals.customer_id` 의 NOT NULL 은 `migrate.rebuild_proposals_nullable_customer` 가 시작 때 `add_missing_columns` 보다 먼저 SQLite 12단계 방법으로 푼다(복사본 → `foreign_keys=OFF` → 한 트랜잭션: 지금 CREATE 글에서 이름과 NOT NULL 만 바꿔 `proposals_new` → 모든 열 `INSERT…SELECT` → 옛 표 지우기 → 이름 바꾸기 → `sqlite_master` 에서 읽은 색인·트리거 다시 만들기 → 새 `foreign_key_check` 위반이 있으면 되돌림 → 커밋 → `foreign_keys=ON`). 이미 풀렸는지는 표 구조(`customer_id` notnull=0)로 가린다(새 DB 는 처음부터 풀려 있다). 모르는 CREATE 모양이면 아무것도 건드리지 않고 멈춘다. 옛 DB 시험은 `tests/fixtures/schema_before_beta_w.sql` 로 만든다.
 - `target_kind`·`group_name`·`bm_id`·`proposal_customers` 는 보통의 추가 방식이라 `bm_id` 는 옛 DB 에서 외래 키 제약이 없다. 그래서 신규 사업으로 삼은 BM 은 삭제할 수 없다(`opportunities.bm_delete_problem`).
 - 지식 사본: 붙은 고객·BM 의 "## 연결" 에 그룹 제안 이름이 적히도록 만들기·고치기·지우기 뒤 그 사본을 다시 쓴다(`resync_objects`). 시험 `tests/test_beta_w.py`.

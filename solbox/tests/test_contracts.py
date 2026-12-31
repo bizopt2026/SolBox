@@ -271,7 +271,7 @@ def test_two_people_save_in_turn(user_client, db, tail, first, second, stored, f
     forms = _detail_forms(late.text)
     assert late.text.count("저장하지 않았어요") == 1 and "저장하지 않았어요" in forms[url]  # 그 폼에만 알린다
     assert _rev_in(forms[url]) == opened and f'value="{second_text}"' in forms[url]  # 쓴 내용이 칸에 남아 있다
-    if tail != "versions":  # 줄 목록: 저장돼 있는 줄도 보인다 (판 더하기는 덮어쓸 것이 없다)
+    if tail != "versions":  # 줄 목록: 저장돼 있는 줄도 보인다 (버전 추가는 덮어쓸 것이 없다)
         assert first_text in forms[url].split('class="conflict-diff"')[1].split("</div>")[0]
     # 다른 폼은 지금 저장된 표시를 그대로 가진다
     assert {_rev_in(f) for u, f in forms.items() if u != url} == {guards.rev_of(contract)}

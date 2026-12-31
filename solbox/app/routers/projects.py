@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
-from app import ontology, opportunities as opps, relations, ui
+from app import next_step, ontology, opportunities as opps, relations, ui
 from app import guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -128,6 +128,7 @@ def detail(project_id: int, request: Request, user: User = Depends(require_user)
         **relations.page_related(db, project, user),
         opportunity=opps.opportunity_of_project(db, project),
         can_delete=can_delete(user, project), meta=ui.stamp_info(db, project),
+        ns=next_step.for_projects(db, user, [project]).get(project.id), flow_steps=next_step.flow(db, user, project),
     )
 
 

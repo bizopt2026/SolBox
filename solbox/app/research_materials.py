@@ -318,7 +318,7 @@ def added(db: Session, material: Solution, found: list[Found]) -> list[tuple[str
     out += [("파트너", material.partner.name if material.partner else ""), (ontology.prop("solution", "field"), material.field.name if material.field else ""),
             (ontology.prop("solution", "business_types"), ", ".join(ontology.BUSINESS_TYPES[c] for c in material.business_type_codes)),
             ("활용 방향", material.usage_direction), ("적용 가능 유형", material.applicable_types), ("태그", ", ".join(t.strip() for t in (material.tags or "").split(",") if t.strip())),
-            ("바꾼 발굴 단계", ontology.STAGES.get(material.stage, "") if material.stage != ontology.STAGE_DEFAULT else "")]
+            ("바꾼 준비 단계", ontology.STAGES.get(material.stage, "") if material.stage != ontology.STAGE_DEFAULT else "")]
     return [(k, v.strip()) for k, v in out if v and v.strip()]
 
 

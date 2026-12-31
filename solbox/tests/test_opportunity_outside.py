@@ -156,12 +156,14 @@ def test_missing_number_makes_nothing_linked(db, world):
 
 
 def test_customer_is_chosen_by_a_person_when_unsure(db, world):
-    """이름이 같은 고객이 없으면 고객부터 고르게 하고, 고른 뒤에도 공고의 값으로 채운다."""
+    """이름이 같은 고객이 없으면 고객 칸을 비워 두어 사람이 고르게 하고(고르지 않으면 저장하지 않는다), 고른 뒤에도 공고의 값으로 채운다."""
     kim, bid = world["kim"], world["bid"]
     bid.demand_agency = "모르는 기관"
     db.commit()
     page = kim.get(_new(world, "bid_notice")).text
-    assert "2단계 중 1단계" in page and f'name="bid_notice_id" value="{bid.id}"' in page and "청사 조명 교체 공사" in page
+    f = _fields(page, "/opportunities")
+    assert f["customer_id"] == [""] and f["bid_notice_id"] == [str(bid.id)] and f["name"] == ["청사 조명 교체 공사"]
+    assert kim.post("/opportunities", data=f, follow_redirects=False).status_code == 400 and _all(db) == []
     f = _fields(kim.get(f"{_new(world, 'bid_notice')}&customer_id={world['other'].id}").text, "/opportunities")
     assert f["customer_id"] == [str(world["other"].id)] and f["name"] == ["청사 조명 교체 공사"]
 

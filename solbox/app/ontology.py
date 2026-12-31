@@ -4,9 +4,9 @@
 `app.models` 가 이 모듈의 상수를 써도 순환 참조가 생기지 않는다.
 
 이름 공간: 같은 코드가 여러 곳에 쓰이므로 목록마다 이름을 붙였다.
-- 발굴 단계 `stage` 의 "intake"(아이템 접수) 와 대상 유형 `TYPES["intake"]`(올린 파일)
+- 준비 단계 `stage` 의 "intake"(아이템 접수) 와 대상 유형 `TYPES["intake"]`(올린 파일)
 - 활동 종류 `activity_kind` 의 "partner"(파트너 미팅) 와 대상 유형 `TYPES["partner"]`
-- 발굴 단계 "tapping"(사전 태핑) 과 활동 종류 "tapping"(고객 태핑)
+- 준비 단계 "tapping" 과 활동 종류 "tapping" (화면 이름은 둘 다 "고객 반응 확인")
 저장된 값은 바꾸지 않는다. 물리 표·열 이름도 그대로이고, 코드의 이름과 다르면 `ObjectType.physical` 에 적는다.
 """
 from __future__ import annotations
@@ -29,14 +29,14 @@ class CodeList:
     descriptions: dict[str, str] = field(default_factory=dict)  # 코드 -> 한 문장 뜻 (툴팁·범례·도움말이 같은 글을 쓴다. 앱이 하는 일만 적는다)
 
 
-STAGES = {  # 발굴 단계
+STAGES = {  # 준비 단계 (솔루션. 화면 이름은 2027-01-01 에 바꿨다. 코드 값은 그대로)
     "intake": "아이템 접수",
-    "tapping": "사전 태핑",
+    "tapping": "고객 반응 확인",
     "survey": "수요조사",
-    "boxed": "박스 등록",
+    "boxed": "제안 준비됨",
     "hold": "보류",
 }
-# 발굴 단계의 뜻: 이 앱이 단계로 무엇을 하는지만 적는다 (설계 문서 docs/superpowers/specs/2026-11-18-solution-box-design.md 의 말을 따른다)
+# 준비 단계의 뜻: 이 앱이 단계로 무엇을 하는지만 적는다 (설계 문서 docs/superpowers/specs/2026-11-18-solution-box-design.md 의 말을 따른다)
 STAGE_DESCRIPTIONS = {
     "intake": "파트너에게서 받은 아이템을 처음 등록한 상태예요.",
     "tapping": "기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요.",
@@ -52,7 +52,7 @@ STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가�
 ACTIVITY_KINDS = {  # 활동 종류
     "meeting": "회의",
     "partner": "파트너 미팅",
-    "tapping": "고객 태핑",
+    "tapping": "고객 반응 확인",
     "survey": "수요조사",
     "other": "기타",
 }
@@ -70,7 +70,7 @@ FILE_KIND_DEFAULT = "related"
 PROPOSAL_STATUSES = {  # 제안 진행 단계
     "new": "대상 지정",
     "directions": "방향 검토",
-    "refining": "구체화",
+    "refining": "다듬기",
     "outlined": "구성안",
     "deck": "제안서 완료",
 }
@@ -82,7 +82,7 @@ PROPOSAL_GROUP_NAME_MAX = 60
 PROPOSAL_GROUP_BADGE = "다수 고객"  # 목록·검색 결과의 작은 배지 글
 PROPOSAL_STATUS_DECK = "deck"
 PROPOSAL_STEPS = {  # 제안 화면의 단계 표시줄 (진행 단계에서 매긴다)
-    "target": "대상", "directions": "방향", "chat": "구체화", "outline": "구성안", "deck": "PPT",  # 메뉴가 "제안서"라 마지막 단계는 "PPT" (2026-11-27)
+    "target": "대상", "directions": "방향", "chat": "다듬기", "outline": "구성안", "deck": "PPT",  # 메뉴가 "제안서"라 마지막 단계는 "PPT" (2026-11-27)
 }
 PROPOSAL_STATUS_STEP = {"new": "directions", "directions": "directions", "refining": "chat", "outlined": "outline", "deck": "deck"}
 JOB_KIND_STEP = {"proposal_directions": "directions", "proposal_chat": "chat", "proposal_outline": "outline", "proposal_slide": "outline"}
@@ -342,7 +342,7 @@ GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
     "joint": "공동 수주",
 }
 GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
-    "discovery": "솔루션이 '박스 등록' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
+    "discovery": "솔루션이 '제안 준비됨(박스 등록)' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
     "proposal": "제안 건의 사업성 검토 완료일로 세요.",
     "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
     "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
@@ -356,7 +356,7 @@ GOAL_TARGETS: dict[int, dict[str, tuple[int, str | None]]] = {
 # `GOAL_TARGETS` 의 값은 지우지 않는다: 새 값이 정해지면 그 값을 고치고 여기서 지표를 뺀다
 GOAL_PENDING: dict[int, tuple[str, ...]] = {2027: ("won",)}
 GOAL_PENDING_TEXT = "재설정 중"
-OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "멈춘 건"
+OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "챙겨야 할 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
 OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "소식 없음"}
@@ -418,7 +418,7 @@ BM_FIELD_CODES = {"kind": BM_KINDS, "dev_stage": BM_DEV_STAGES, "op_status": BM_
 # 칸 이력 (2026-12-02): 대상 유형 -> 바뀌면 한 줄씩 남는 칸. 표는 bm_changes·solution_changes·customer_need_changes (app/history.py 가 읽는다).
 # 사업 방향·과제(workspace_changes)·영업기회(opportunity_*_changes)는 따로 있던 이력이라 여기 넣지 않는다.
 HISTORY_FIELDS = {"bm": BM_TRACKED_FIELDS, "solution": ("stage", "field_id"), "customer_need": ("status", "opportunity_id")}
-HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "발굴 단계", "field_id": "분야", "place": "구분"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
+HISTORY_LABELS = {"bm": BM_FIELD_LABELS, "solution": {"stage": "준비 단계", "field_id": "분야", "place": "구분"}, "customer_need": {"status": "상태", "opportunity_id": "영업기회"}}
 HISTORY_CODES = {"bm": BM_FIELD_CODES, "solution": {"stage": STAGES}, "customer_need": {"status": NEED_STATUSES}}  # 이력 값(코드) -> 화면 이름
 LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_changes)의 동작. 남기는 관계는 RELATIONS 중 저장이 연결 표(link)인 것 모두
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
@@ -497,7 +497,7 @@ GOAL_COUNTS_MOVED = True  # 목표 진척의 발굴: 박스 등록에 들어갔�
 SOLUTION_FIELD_INACTIVE = "(사용 안 함)"  # 사용을 끈 분야의 표시
 SOLUTION_GROUP_PARAM = "group"  # 솔루션 목록 `?group=field|stage|business_type|partner` (없음은 `none`, 값이 없으면 기억한 값)
 SOLUTION_GROUP_COOKIE = "solution_group"  # 사용자가 고른 묶어 보기를 기억하는 쿠키 (DB 에 두지 않는다)
-SOLUTION_GROUPS = {"field": "분야", "stage": "발굴 단계", "business_type": "사업방식", "partner": "파트너"}  # 묶어 볼 기준 (이 순서로 보인다)
+SOLUTION_GROUPS = {"field": "분야", "stage": "준비 단계", "business_type": "사업방식", "partner": "파트너"}  # 묶어 볼 기준 (이 순서로 보인다)
 SOLUTION_GROUP_NONE_LABELS = {"field": SOLUTION_FIELD_NONE, "business_type": "사업방식 미지정", "partner": "파트너 없음"}
 # 솔루션 목록의 보기 (사용자 결정 2026-12-31): 카드 보기(기본, 분야 카드마다 솔루션·파트너 이름을 펼친다) / 표
 SOLUTION_VIEW_PARAM = "view"  # `?view=board|table` (값이 없으면 기억한 값, 그것도 없으면 첫 항목)
@@ -618,7 +618,7 @@ COWORK_CHAT_STARTERS: dict[str, tuple[str, ...]] = {
 }
 # AI 코워크 ③: 정렬 점검
 ALIGNMENT_TARGETS = ("initiative", "opportunity", "solution", "bm")  # bm 은 신규 사업만 (2026-12-02, alignment.is_target)
-ALIGNMENT_VERDICTS = {"aligned": "방향에 맞음", "misaligned": "방향 밖", "unclear": "판단 어려움"}
+ALIGNMENT_VERDICTS = {"aligned": "방향에 맞음", "misaligned": "사업 방향과 다름", "unclear": "판단 어려움"}
 ALIGNMENT_AUTO_PRIORITY = 20  # 저장할 때 자동으로 넣는 점검: 리서치(10)보다도 뒤 (사람이 누른 작업은 0)
 ALIGNMENT_KEPT = 10  # 대상마다 남기는 점검 수
 COWORK_SUGGESTION_STATES = {"pending": "반영 대기", "applied": "반영함", "dismissed": "무시함", "superseded": "새 답으로 바뀜"}
@@ -672,7 +672,7 @@ CONTRACT_CURRENCY_DEFAULT = "KRW"
 
 
 CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
-    CodeList("stage", "발굴 단계", STAGES, STAGE_DEFAULT, STAGE_DESCRIPTIONS),
+    CodeList("stage", "준비 단계", STAGES, STAGE_DEFAULT, STAGE_DESCRIPTIONS),
     CodeList("activity_kind", "활동 종류", ACTIVITY_KINDS, ACTIVITY_KIND_DEFAULT),
     CodeList("activity_review", "회의록 확인 상태", ACTIVITY_REVIEWS),
     CodeList("file_kind", "자료 종류", FILE_KINDS, FILE_KIND_DEFAULT),
@@ -695,7 +695,7 @@ CODE_LISTS: dict[str, CodeList] = {c.key: c for c in (
     CodeList("job_status", "AI 작업 상태", JOB_STATUSES, JOB_PENDING),
     CodeList("job_kind", "AI 작업 종류", JOB_KINDS),
     CodeList("check_kind", "확인 항목 종류", CHECK_KINDS, None, CHECK_KIND_DESCRIPTIONS),
-    CodeList("origin_type", "기록의 유래", ORIGINS),
+    CodeList("origin_type", "등록 경로", ORIGINS),
     CodeList("project_status", "프로젝트 상태", PROJECT_STATUSES),
     CodeList("contact_role", "담당자 역할", CONTACT_ROLES),
     CodeList("opportunity_stage", "영업기회 단계", OPPORTUNITY_STAGES, OPPORTUNITY_STAGE_DEFAULT, OPPORTUNITY_STAGE_DESCRIPTIONS),
@@ -870,19 +870,19 @@ _TYPE_LIST = [
     ObjectType(
         "solution", "솔루션", "핵심", "Solution", "solutions", "/solutions", "/solutions/{id}",
         "solutions/{id}/card.md", mirror_dir_format="solutions/{id}/", nav="솔루션", nav_group="source",
-        props={"name": "이름", "summary": "한 줄 소개", "description": "상세 설명", "partner": "파트너", "stage": "발굴 단계",
-               "usage_direction": "활용 방향", "applicable_types": "적용 가능 유형", "business_types": "가능한 사업방식", "field": "분야", "tags": "태그", "files": "자료", "origin": "유래"},
+        props={"name": "이름", "summary": "한 줄 소개", "description": "상세 설명", "partner": "파트너", "stage": "준비 단계",
+               "usage_direction": "활용 방향", "applicable_types": "적용 가능 유형", "business_types": "가능한 사업방식", "field": "분야", "tags": "태그", "files": "자료", "origin": "등록 경로"},
         description="파트너에게서 발굴해 고객에게 제안할 수 있는 제품과 서비스",
     ),
     ObjectType(
         "partner", "파트너", "핵심", "Partner", "partners", "/partners", "/partners/{id}", "partners/{id}.md", nav="파트너", nav_group="source",
-        props={"name": "이름", "aliases": "다른 이름", "contact": "연락처 메모", "description": "소개", "memo": "메모", "solutions": "솔루션", "origin": "유래", "contacts": "담당자",
+        props={"name": "이름", "aliases": "다른 이름", "contact": "연락처 메모", "description": "소개", "memo": "메모", "solutions": "솔루션", "origin": "등록 경로", "contacts": "담당자",
                "customer": "같은 회사인 고객"},
         description="솔루션을 공급하는 회사",
     ),
     ObjectType(
         "customer", "고객", "핵심", "Customer", "customers", "/customers", "/customers/{id}", "customers/{id}.md", nav="고객", nav_group="sales",
-        props={"name": "이름", "aliases": "다른 이름", "industry": "업종", "contact": "연락처 메모", "memo": "메모", "projects": "프로젝트", "origin": "유래", "contacts": "담당자",
+        props={"name": "이름", "aliases": "다른 이름", "industry": "업종", "contact": "연락처 메모", "memo": "메모", "projects": "프로젝트", "origin": "등록 경로", "contacts": "담당자",
                "partner": "같은 회사인 파트너", "opportunities": "영업기회"},
         description="솔루션을 제안받는 회사",
     ),
@@ -903,7 +903,7 @@ _TYPE_LIST = [
                "termination_note": "갱신·해지 조건", "owner": "BD 담당", "reviewers": "법무·기술 검토자", "waiting_to": "회신 받을 곳",
                "waiting_what": "보낸 것", "waiting_since": "보낸 날", "storage_note": "보관 조건", "memo": "메모", "parent": "원 계약",
                "signed_on": "계약일", "payment_terms": "대금 지급 조건", "special_notes": "특이사항", "source_file": "계약서 파일", "orderer": "발주처",
-               "versions": "계약서 판", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
+               "versions": "계약서 버전", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
         description="파트너·고객과 맺는 계약 한 건을 담아요. 수주한 뒤 계약서를 올리면 기본 항목은 채우고 특이사항은 요약해요. 견적·정산은 담지 않아요",
     ),
     ObjectType(
@@ -937,14 +937,14 @@ _TYPE_LIST = [
         "activities/{year}/{id}.md", nav="활동 기록", nav_group="today",
         props={"kind": "종류", "date": "일자", "title": "제목", "raw_text": "원문", "summary_md": "정리본",
                "follow_ups": "후속 조치", "demand_signals": "고객 니즈", "solutions": "솔루션", "customers": "고객",
-               "projects": "프로젝트", "partners": "파트너", "origin": "유래", "opportunities": "영업기회", "contacts": "참석한 담당자"},
+               "projects": "프로젝트", "partners": "파트너", "origin": "등록 경로", "opportunities": "영업기회", "contacts": "참석한 담당자"},
         description="회의, 통화, 태핑, 수요조사 등 한 번의 활동",
     ),
     ObjectType(
         "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
-               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "붙인 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
+               "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "보낼 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
                "feasibility_done_on": "사업성 검토 완료일"},
         description="특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
@@ -972,7 +972,7 @@ _TYPE_LIST = [
     ObjectType(
         "contact", "담당자", "부속", "Contact", "contacts", None, "/contacts/{id}",
         props={"name": "이름", "title": "직함", "role": "역할", "phone": "휴대폰", "office_phone": "사무실 전화", "email": "이메일", "note": "메모",
-               "customer": "고객", "partner": "파트너", "opportunities": "영업기회", "origin": "유래", "activities": "참석한 활동 기록"},
+               "customer": "고객", "partner": "파트너", "opportunities": "영업기회", "origin": "등록 경로", "activities": "참석한 활동 기록"},
         description="고객·파트너의 담당자 한 사람. 역할(의사결정자·실무자·영향자)을 두고 영업기회에 이어요",
     ),
     ObjectType(
@@ -1531,7 +1531,7 @@ for _key, _pairs in {
     "R31": {("project", "bm"): "사업 모델", ("bm", "project"): "따르는 프로젝트"},
     "R32": {("opportunity", "bm"): "사업 모델", ("bm", "opportunity"): "이 사업 모델로 진행하는 영업기회"},
     "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "사업 모델"},
-    "R34": {("proposal", "customer"): "붙인 고객", ("customer", "proposal"): "붙은 다수 고객 제안 건"},
+    "R34": {("proposal", "customer"): "보낼 고객", ("customer", "proposal"): "이 고객에게 보낼 다수 고객 제안 건"},
     "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 다수 고객 제안 건"},
     "R37": {("report", "report_item"): "계획 항목", ("report_item", "report"): "세운 업무 보고"},
     "R38": {("report_item", "customer"): "고객", ("customer", "report_item"): "업무 보고 계획"},
@@ -1930,7 +1930,7 @@ REPORT_PLAN_LINK_EFFECT = "업무 보고 계획 항목의 연결이 비워져요
 DELETE_KEEPS_BACKUP = ("solution", "solution_file", "strategy", "initiative", "workspace_file")  # 자료 원본·뽑아 둔 글이 백업에 남는 기간도 알리는 대상 (`backup.left_note`, 보안팀 의견 2026-12-30)
 TEAM_CHAT_EFFECT = "이 기록에 팀 대화가 있으면 모든 팀 것이 함께 지워져요."  # 대화가 있든 없든 늘 같은 글 (다른 팀 대화가 있다는 것이 드러나지 않게, 보안팀 권고 2026-12-31). `app/impact.py` 가 확인 화면·목록·되묻기에 붙인다
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
-    "solution": ("올린 자료 파일과 뽑아 둔 글, 지식 사본, 발굴 단계 이력이 함께 지워져요.",
+    "solution": ("올린 자료 파일과 뽑아 둔 글, 지식 사본, 준비 단계 이력이 함께 지워져요.",
                  "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
     "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워져요.",
                 "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
@@ -1940,7 +1940,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
-    "contract": ("계약서 판·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
+    "contract": ("계약서 버전·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
                  "이 계약을 원 계약으로 가리키던 변경 계약은 남고 원 계약 칸만 비워져요."),
     "bm": ("솔루션과의 연결이 풀려요 (솔루션은 남아요).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워져요."),
     "customer_need": ("이 니즈 한 줄과 상태 이력이 지워져요. 묶여 있던 영업기회에서도 빠져요 (영업기회는 남아요).",
@@ -1949,7 +1949,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "activity": ("고객 니즈는 손대지 않은 줄(새 니즈·메모 없음·영업기회 없음)만 지워지고, 나머지는 나온 곳만 비워져 고객니즈 목록에 남아요.",
                  "연결된 솔루션·고객·파트너·프로젝트는 남아요.",
                  "이 기록을 만든 올린 원본 파일은 남아요."),
-    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(붙인 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
+    "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(보낼 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
     "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
@@ -1993,7 +1993,7 @@ DELETE_IMPACT: dict[str, dict] = {
     "initiative": {"cut": (("솔루션", "R42", "solution"), ("파트너", "R43", "partner"), ("고객", "R44", "customer"), ("영업기회", "R45", "opportunity"),
                            ("프로젝트", "R46", "project"), ("신규 사업", "R55", "bm")), "gone": (("자료", "R48", "workspace_file"),)},
     "contract": {"cut": (("영업기회", "R61", "opportunity"), ("프로젝트", "R62", "project"))},
-    "proposal": {"cut": (("고객", "R12", "customer"), ("붙인 고객", "R34", "customer"), ("프로젝트", "R13", "project"), ("영업기회", "R29", "opportunity"),
+    "proposal": {"cut": (("고객", "R12", "customer"), ("보낼 고객", "R34", "customer"), ("프로젝트", "R13", "project"), ("영업기회", "R29", "opportunity"),
                          ("신규 사업(사업 모델)", "R35", "bm"), ("솔루션", "R14", "solution"))},
 }
 

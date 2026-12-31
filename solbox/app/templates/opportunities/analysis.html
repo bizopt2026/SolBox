@@ -78,7 +78,7 @@
 <section class="card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀별 비교</h2>
   <div class="tablewrap"><table class="list-table team-table">
-    <thead><tr><th>팀</th><th class="num">진행 중</th><th class="num">수주 / 실패</th><th class="num">수주율</th>{% for st in ont.OPPORTUNITY_OPEN_STAGES %}<th class="num">{{ ont.OPPORTUNITY_STAGES[st] }} 체류</th>{% endfor %}<th class="num">멈춘 건</th></tr></thead>
+    <thead><tr><th>팀</th><th class="num">진행 중</th><th class="num">수주 / 실패</th><th class="num">수주율</th>{% for st in ont.OPPORTUNITY_OPEN_STAGES %}<th class="num">{{ ont.OPPORTUNITY_STAGES[st] }} 체류</th>{% endfor %}<th class="num">챙겨야 할 건</th></tr></thead>
     <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num">{{ t.won }} / {{ t.lost }}</td><td class="num">{{ pct(t.win_rate) }}</td>
       {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num">{{ t.stale }}</td></tr>{% endfor %}</tbody>
   </table></div>

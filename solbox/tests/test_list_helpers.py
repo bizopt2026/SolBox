@@ -142,8 +142,8 @@ class _Req:
 
 def test_seg_tabs_keep_other_params_and_drop_page():
     req = _Req("/solutions", "q=공조&customer_id=3&stage=boxed&page=2")
-    tabs = ui.seg_tabs(req, "stage", [("intake", "아이템 접수"), ("boxed", "박스 등록")], {"intake": 4, "boxed": 5}, "boxed", total=9)
-    assert [(t.label, t.count, t.active) for t in tabs] == [("전체", 9, False), ("아이템 접수", 4, False), ("박스 등록", 5, True)]
+    tabs = ui.seg_tabs(req, "stage", [("intake", "아이템 접수"), ("boxed", "제안 준비됨")], {"intake": 4, "boxed": 5}, "boxed", total=9)
+    assert [(t.label, t.count, t.active) for t in tabs] == [("전체", 9, False), ("아이템 접수", 4, False), ("제안 준비됨", 5, True)]
     assert tabs[0].href == "/solutions?q=%EA%B3%B5%EC%A1%B0&customer_id=3"
     assert tabs[1].href == "/solutions?q=%EA%B3%B5%EC%A1%B0&customer_id=3&stage=intake"
     assert tabs[2].href.endswith("stage=boxed")

@@ -930,7 +930,7 @@ def record_proposal(db: Session, p) -> None:
             places.setdefault(i, []).append(f"구성안 {n}장")
     said = select(ProposalMessage.content).where(ProposalMessage.proposal_id == p.id, ProposalMessage.role == "assistant", ProposalMessage.id > (p.chat_from_id or 0))
     for i in cited_ids(list(db.scalars(said))):
-        places.setdefault(i, []).append("구체화 대화")
+        places.setdefault(i, []).append("다듬기 대화")
     record_citations(db, "proposal", p.id, places)
 
 

@@ -1,5 +1,5 @@
 """베타 AD: 솔루션 분야 (사용자 결정 2026-11-24).
-분야는 관리자가 고치는 목록(표 `solution_fields`)이고 솔루션은 분야를 하나 가질 수 있다(`solutions.field_id`). 목록은 분야·발굴 단계·사업방식·파트너로 묶어 볼 수 있다.
+분야는 관리자가 고치는 목록(표 `solution_fields`)이고 솔루션은 분야를 하나 가질 수 있다(`solutions.field_id`). 목록은 분야·준비 단계·사업방식·파트너로 묶어 볼 수 있다.
 AI는 분야를 제안만 하고 저장하지 않는다."""
 import json
 import re
@@ -283,7 +283,7 @@ def test_ontology_registration():
     r = {x.key: x for x in ontology.RELATIONS}["R36"]
     assert (r.source, r.target, r.cardinality, r.storage, r.physical) == (("solution_field",), ("solution",), "1:N", "fk", "solutions.field_id")
     assert "R36" in ontology.UNTRAVERSED
-    assert ontology.SOLUTION_GROUPS == {"field": "분야", "stage": "발굴 단계", "business_type": "사업방식", "partner": "파트너"}
+    assert ontology.SOLUTION_GROUPS == {"field": "분야", "stage": "준비 단계", "business_type": "사업방식", "partner": "파트너"}
 
 
 def test_docs_mention_new_rules():
@@ -487,7 +487,7 @@ def test_group_control_links_keep_other_conditions(user_client, db):
     html = user_client.get("/solutions?view=table&stage=boxed&q=솔라&group=field").text
     nav = re.search(r'<nav class="seg" aria-label="묶어 보기">(.*?)</nav>', html, re.S).group(1)
     links = re.findall(r'<a href="([^"]+)"( aria-current="page")?>(.*?)</a>', nav)
-    assert [l[2] for l in links] == ["없음", "분야", "발굴 단계", "사업방식", "파트너"]
+    assert [l[2] for l in links] == ["없음", "분야", "준비 단계", "사업방식", "파트너"]
     assert [bool(l[1]) for l in links] == [False, True, False, False, False]
     assert "group=none" in links[0][0] and "stage=boxed" in links[0][0] and "group=partner" in links[4][0] and "page=" not in links[4][0]
 
