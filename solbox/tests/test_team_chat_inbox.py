@@ -226,3 +226,30 @@ def test_home_sentence_counts_the_calls(app, db, world):
     _call(app, world)
     page = lee.get("/").text
     assert "나를 부른 글이 1개 있어요" in page and "지금 처리할 급한 일은 없어요" not in page
+
+
+def test_making_work_never_touches_minutes_waiting_for_the_recorder(app, db, world):
+    """확인 전 회의록에는 기록한 본인만 후속 조치·니즈를 더한다: 같은 고객의 팀 대화에서 후속 조치를 만들어도 그 기록에는 붙지 않는다."""
+    from app import visibility
+    from app.models import Activity, CustomerNeed, FollowUp
+
+    w = world
+    a = Activity(kind="other", title="확인 전 회의록", raw_text="", summary_md="요지", team_id=w["a"].id, created_by_id=w["kim"].id, review_state="pending", customers=[w["cust"]])
+    db.add(a)
+    db.commit()
+    _call(app, w)
+    lee = _login(app, "lee")
+    assert _make(lee, _last(db), owner=w["lee"]).status_code == 303
+    db.expire_all()
+    with visibility.all_chat_work(db):
+        made = db.scalars(select(FollowUp).join(Activity, Activity.id == FollowUp.activity_id).where(Activity.from_team_chat.is_(True))).all()
+        assert len(made) == 1 and made[0].activity_id != a.id
+        assert db.scalar(select(func.count()).select_from(FollowUp).where(FollowUp.activity_id == a.id)) == 0
+    assert db.scalar(select(func.count()).select_from(CustomerNeed).where(CustomerNeed.activity_id == a.id)) == 0 and db.get(Activity, a.id).review_state == "pending"
+
+
+def test_three_inbox_tabs_stay_together(app, db, world):
+    lee = _login(app, "lee")
+    for here in ("/memos", "/intake", "/team-chat"):
+        tabs = re.search(r'<nav class="viewtog scope-tog.*?</nav>', lee.get(here).text, re.S)[0]
+        assert re.findall(r'href="([^"]+)"', tabs) == ["/memos", "/intake", "/team-chat"] and f'href="{here}" aria-current="page"' in tabs
