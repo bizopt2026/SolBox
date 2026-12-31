@@ -1069,6 +1069,9 @@ button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(-
 .outline-bar { position: sticky; top: var(--top-h); z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0 0 var(--gap); padding: 10px var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
 .outline-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s4); margin: 0; }
 .outline-summary p { margin: 0; }
+.to-check-list { margin: 0; padding-left: 20px; }
+.to-check-list li { padding: 4px 0; overflow-wrap: anywhere; }
+#export > summary h2 { display: inline; }
 .outline-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; }
 .outline-tools .toggle-slides { display: inline-flex; gap: 6px; }
 .check-summary .count-evidence { color: var(--bad); font-weight: var(--fw-strong); }
@@ -1192,6 +1195,13 @@ details.dir-rest > ul { margin-top: 0; }
   .fu-row > label.check { margin-top: var(--row-check-top); }
   .ds-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 3fr) 170px; }
 }
+/* AI 초안: 채워진 줄은 글로 보이고 고치는 칸은 접는다 (2027-01-01, activities/_draft_parts.html) */
+.row-item { padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.row-line { margin: 0; overflow-wrap: anywhere; }
+.row-line small { display: block; font-size: var(--fs-note); }
+.row-edit > summary, .row-new > summary, .pick-more > summary { color: var(--brand); font-size: var(--fs-note); font-weight: var(--fw-strong); }
+.row-edit[open] > summary, .row-new[open] > summary, .pick-more[open] > summary { margin-bottom: var(--s2); }
+@media (max-width: 600px) { .row-edit > summary, .row-new > summary, .pick-more > summary { min-height: 40px; align-content: center; } }
 .link-pickers { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 @media (min-width: 760px) { .link-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .formsec .help { margin: 0; }
