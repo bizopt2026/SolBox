@@ -735,3 +735,89 @@ def test_memo_removed_in_things_can_be_undone_after_skipping_a_failure(app, user
     assert here in user_client.get("/memos?box=skipped").text
     user_client.post("/memos/unskip", data={"only": str(m.id)})
     assert here in user_client.get("/memos").text
+
+
+# ---------- 디자인팀·보안팀 의견 (2026-12-31, 받은 메모 다듬기) ----------
+
+@pytest.mark.parametrize("who", ["lee", "boss"])
+def test_someone_else_cannot_add_rows_before_the_recorder_confirms(app, made, user_client, db, who):
+    """확인은 기록한 본인만: 남이(관리자도) 고쳐 저장해도 "확인 전"이고, 폼에 끼워 보낸 후속 조치·니즈도 생기지 않는다."""
+    _, a = made
+    other = _team_world(app, db)[who]
+    if who == "boss":  # 관리자도 같은 팀으로: 볼 수 있어도 확인은 못 한다
+        db.scalar(select(User).where(User.username == "boss")).team_id = a.team_id
+        db.commit()
+    form = other.get(f"/activities/{a.id}/edit").text
+    assert 'name="fu_task"' not in form and 'name="ds_content"' not in form and "기록한 사람이 회의록을 확인할 때" in form
+    sent = {"title": "고친 제목", "summary_md": "고친 정리", "date": "2026-12-30", "kind": "meeting", "fu_id": "", "fu_task": "남이 넣은 일", "fu_owner": "", "fu_due": "",
+            "ds_id": "", "ds_customer": "가나시청", "ds_content": "남이 넣은 니즈"}
+    assert other.post(f"/activities/{a.id}", data=sent, follow_redirects=False).status_code == 303
+    db.expire_all()
+    a = db.get(Activity, a.id)
+    assert (a.title, a.review_state) == ("고친 제목", "pending") and minutes.draft_of(a).follow_ups
+    assert db.scalars(select(FollowUp)).all() == [] and db.scalars(select(CustomerNeed)).all() == []
+    assert "남이 넣은 일" not in user_client.get("/").text and "확인하면 여기에 저장돼요." in other.get(f"/activities/{a.id}").text
+    assert 'name="fu_task"' in user_client.get(f"/activities/{a.id}/edit").text  # 본인은 고치면서 확인한다
+    user_client.post(f"/activities/{a.id}", data=sent)
+    db.expire_all()
+    assert db.get(Activity, a.id).review_state == "done" and [f.task for f in db.scalars(select(FollowUp))] == ["남이 넣은 일"]
+    assert 'name="fu_task"' in other.get(f"/activities/{a.id}/edit").text  # 확인한 뒤에는 지금처럼 함께 고친다
+
+
+@pytest.mark.parametrize("choice, saved", [("", None), ("new", "라마공단"), ("old", "다라구청")])
+def test_need_is_saved_only_with_a_customer(app, user_client, db, settings, fake_claude, choice, saved):
+    """이을 고객이 없으면('잇지 않음') 니즈 체크가 막히고, 서버로 끼워 보내도 저장하지 않는다. 새로 등록하거나 있는 고객을 고르면 그 고객으로 저장한다."""
+    c = Customer(name="다라구청")
+    db.add(c)
+    db.commit()
+    fake_claude.set(mode="ok", result=json.dumps({**DRAFT, "demand_signals": [{"customer": "라마공단", "content": "전기요금을 낮추고 싶다", "field": ""}], "mentions": {}}))
+    m = _memo(db)
+    _record(user_client, m)
+    _work(app, settings)
+    db.expire_all()
+    a = db.get(Activity, m.activity_id)
+    part = user_client.get(f"/activities/{a.id}/review").text
+    assert 'name="need" value="0" checked disabled data-need-of="name_customers_0"' in part and "고객을 이으면 저장돼요" in part
+    assert 'name="name_customers_0" data-need-customer' in part  # 니즈에만 나온 이름도 고를 수 있다
+    user_client.post(f"/activities/{a.id}/review", data={"_rev": _rev(user_client, a), "need": ["0"], "name_customers_0": str(c.id) if choice == "old" else choice})
+    db.expire_all()
+    needs = db.scalars(select(CustomerNeed)).all()
+    assert [(n.customer_name, db.get(Customer, n.customer_id).name) for n in needs] == ([(saved, saved)] if saved else [])
+    assert db.get(Activity, a.id).review_state == "done"
+
+
+def test_need_with_the_only_linked_customer_is_open(made, user_client, db):
+    part = user_client.get(f"/activities/{made[1].id}/review").text
+    assert 'name="need" value="0" checked>' in part and "고객을 이으면 저장돼요" not in part
+
+
+def test_todo_owner_is_shown_and_saved_by_name(made, user_client, db):
+    _, a = made
+    db.scalar(select(User).where(User.username == "kim")).name = "김예시"
+    db.commit()
+    assert "<small>김예시 · 2027-01-08</small>" in user_client.get(f"/activities/{a.id}/review").text
+    user_client.post(f"/activities/{a.id}/review", data={"_rev": _rev(user_client, a), "fu": ["0"]})
+    db.expire_all()
+    f = db.scalar(select(FollowUp))
+    assert f.owner == "김예시" and db.get(User, f.owner_user_id).username == "kim"
+
+
+def test_kept_title_is_cleaned_on_screen_only(app, user_client, db):
+    m = _memo(db, title="[회의] 2026-12-28 내부 의논")
+    user_client.post("/memos/record", data={"keep": str(m.id)})
+    db.expire_all()
+    a = db.get(Activity, m.activity_id)
+    assert a.title == "[회의] 2026-12-28 내부 의논"
+    for path in ("/memos?box=recorded", "/activities", f"/activities/{a.id}"):
+        page = user_client.get(path).text.split("raw-text")[0]  # 상세의 원문은 글자 그대로다
+        assert "내부 의논" in page and "[회의]" not in page, path
+    assert "원문만 · <span data-memo-who>고객 없음" in user_client.get("/memos?box=recorded").text  # 휴대폰 둘째 줄
+
+
+@pytest.mark.ai_gate
+def test_ai_off_bar_counts_only_what_can_be_recorded(app, user_client, db):
+    _memo(db)
+    bar = lambda: user_client.get("/memos").text.split('id="memo-bulk"')[1]
+    assert 'data-need-checked="pick"><span><span data-count-checked="pick">0</span>건 기록</span>' in bar()
+    app.state.settings.ai_worker_enabled = False
+    assert 'data-need-checked="pick" data-count-only="short"><span><span data-count-checked="pick" data-count-only="short">0</span>건 기록</span>' in bar()

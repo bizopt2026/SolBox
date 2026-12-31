@@ -270,7 +270,7 @@ def apply_activity_fields(
     fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content,
     solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
     fu_id=(), ds_id=(), origin: tuple[str, int | None] = origins.MANUAL, opportunity_ids: list[str] | None = None,
-    ds_field: list[str] | None = None, dept_opportunity_ids: list[str] | None = None,
+    ds_field: list[str] | None = None, dept_opportunity_ids: list[str] | None = None, keep_rows: bool = False,
 ) -> None:
     """폼 값을 활동 기록에 반영한다: 필드, 후속 조치, 고객 니즈, 연결, 새로 등록할 이름. 커밋하지 않는다.
     후속 조치·고객 니즈는 `fu_id`·`ds_id`(줄 번호, 새 줄은 빈 글자) 기준으로 표의 행을 맞춘다 (번호 유지·삭제·추가)."""
@@ -291,6 +291,8 @@ def apply_activity_fields(
         for obj in find_or_create(db, NEW_TYPES[rel], names, user, origin):
             if obj not in current:
                 current.append(obj)
+    if keep_rows:  # 확인 전 회의록을 남이 고친다: 후속 조치·니즈 줄은 손대지 않는다 (minutes.rows_locked)
+        return
     index = load_index(db)  # 새로 등록한 고객도 포함하도록 연결 뒤에 맞춘다
     reconcile_follow_ups(a, fu_id, follow_up_rows(fu_task, fu_owner, fu_due, fu_done), index)
     reconcile_needs(a, ds_id, need_rows(ds_customer, ds_content, ds_field), index, db)

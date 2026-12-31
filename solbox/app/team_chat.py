@@ -8,18 +8,19 @@
 - **부르기**: 부른 사람은 사용자 번호로 남긴다 (`TeamChatMention`). 목록에서 골라 보낸 번호 중 같은 팀의 사용 중인 사람이고 글에 "@이름"이 남아 있는 것만 받는다. 이름만 쓴 글은 부른 것이 아니다.
 - **업무로 바꾸기**: 후속 조치는 대화마다 하나인 활동 기록("팀 대화에서 나온 일", `Activity.from_team_chat`) 아래에 모은다. 그 기록과 후속 조치는 그 팀만 보고 AI·업무 보고·삭제 기록·연결 이력에는 나가지 않는다
   (`visibility.chat_work_visible`). "활동 기록으로 남기기"는 사람이 활동 기록 쓰기 화면에서 저장하는 보통 기록이라 이 규칙을 받지 않는다. 글 하나로 각각 한 번만 만든다.
-- 여기 함수는 커밋하지 않는다 (`mark_read` 만 스스로 커밋한다)."""
+- **받은 함 › 팀 대화** (`/team-chat`): 나를 부른 글 / 내가 낀 대화 / 우리 팀 전체. 메뉴·홈의 숫자는 `called_count` 하나를 쓴다 (나를 부른 글 중 읽지 않은 것).
+- 여기 함수는 커밋하지 않는다 (`mark_read`·`mark_all_read` 만 스스로 커밋한다)."""
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from sqlalchemy import delete, event, func, select, update
+from sqlalchemy import delete, event, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import ontology, ui, visibility
+from app import candidates, ontology, ui, visibility
 from app.models import Activity, FollowUp, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
 
 TARGETS = ontology.TEAM_CHAT_TARGETS
@@ -343,6 +344,99 @@ def mark_read(db: Session, user: User, code: str, obj_id: int, up_to: int) -> No
             return
         except IntegrityError:  # 창 두 개가 동시에 처음 읽었거나(다시 돌며 앞선 쪽을 남긴다) 대화가 막 지워졌다
             db.rollback()
+
+
+# ---- 받은 함 › 팀 대화 ----
+
+INBOX_VIEWS = (("me", "나를 부른 글"), ("joined", "내가 낀 대화"), ("team", "우리 팀 전체"))
+INBOX_CUT = 160  # 줄에 보이는 글의 길이 (넘치는 것은 화면이 줄인다)
+
+
+@dataclass
+class Row:
+    """받은 함의 한 줄. "나를 부른 글"은 글마다, 나머지 둘은 대화마다(마지막 글) 한 줄이다."""
+    name: str  # 기록 이름
+    kind: str
+    initial: str
+    who: str
+    text: str
+    time: str
+    at: datetime
+    href: str
+    new: bool
+    made: bool  # 후속 조치나 활동 기록으로 바꾼 글
+
+
+def _my_new_calls(user: User) -> tuple:
+    return (TeamChatMention.user_id == user.id, TeamChatMention.read_at.is_(None), visibility.chat_visible(TeamChatMention, visibility.chat_viewer_of(user)))
+
+
+def called_count(db: Session, user: User) -> int:
+    """나를 부른 글 중 읽지 않은 수: 받은 함 메뉴·탭과 홈의 숫자. 지금 볼 수 없는 대화의 글은 세지 않는다."""
+    return db.scalar(select(func.count()).select_from(TeamChatMention).where(*_my_new_calls(user))) or 0 if user.team_id is not None else 0
+
+
+def mark_all_read(db: Session, user: User) -> None:
+    """[모두 읽음]: 나를 부른 글의 숫자만 0 으로 만든다 (대화의 읽은 곳은 그대로). 스스로 커밋한다."""
+    db.execute(update(TeamChatMention).where(*_my_new_calls(user)).values(read_at=datetime.now()).execution_options(synchronize_session=False))
+    db.commit()
+
+
+def _inbox_conds(user: User, view: str) -> list:
+    """보기마다의 조건. 글 하나가 한 줄이다: 대화 보기에서는 그 대화의 마지막 글."""
+    m2, call = TeamChatMessage.__table__.alias("m2"), TeamChatMention.__table__  # 바깥 조건이 이미 볼 수 있는 대화로 좁히므로 안쪽은 표를 바로 읽는다
+    conds = [visibility.chat_visible(TeamChatMessage, visibility.chat_viewer_of(user))]
+    if view == "me":
+        return [*conds, TeamChatMention.user_id == user.id]
+    conds.append(TeamChatMessage.id == select(m2.c.id).where(m2.c.chat_id == TeamChat.id).order_by(m2.c.created_at.desc(), m2.c.id.desc()).limit(1).correlate(TeamChat).scalar_subquery())
+    if view == "joined":
+        mine = select(m2.c.chat_id).where(m2.c.author_id == user.id)
+        called = select(m2.c.chat_id).join(call, call.c.message_id == m2.c.id).where(call.c.user_id == user.id)
+        conds.append(or_(TeamChat.id.in_(mine), TeamChat.id.in_(called)))
+    return conds
+
+
+def _inbox_from(stmt, view: str):
+    stmt = stmt.select_from(TeamChatMessage).join(TeamChat, TeamChat.id == TeamChatMessage.chat_id)
+    return stmt.join(TeamChatMention, TeamChatMention.message_id == TeamChatMessage.id) if view == "me" else stmt
+
+
+def inbox_counts(db: Session, user: User) -> dict[str, int]:
+    return {code: db.scalar(_inbox_from(select(func.count()), code).where(*_inbox_conds(user, code))) or 0 for code, _n in INBOX_VIEWS}
+
+
+def _without_my_name(body: str, called: list[tuple[int, str]], me: int) -> str:
+    """받은 함 줄의 글: 맨 앞에서 나를 부른 "@내 이름"은 뺀다 (모든 줄이 내 이름으로 시작해 정작 할 말이 잘린다). 부르기만 한 글은 그대로."""
+    parts = split_mentions(body.lstrip(), called, me)
+    while parts and (parts[0][1] == "me" or not parts[0][0].strip()):
+        parts = parts[1:]
+    return " ".join("".join(p for p, _k in parts).split()).lstrip(",.:; ") or " ".join(body.split())
+
+
+def inbox(db: Session, user: User, view: str, limit: int, offset: int = 0) -> list[Row]:
+    """받은 함의 줄 (최근 글이 위). 질의 수는 줄 수와 무관하다."""
+    later, other = (TeamChatMessage.__table__.alias(n) for n in ("later", "other"))
+    reach = select(func.count(later.c.id)).where(later.c.chat_id == TeamChatMessage.chat_id, later.c.created_at >= TeamChatMessage.created_at).correlate(TeamChatMessage).scalar_subquery()
+    if view == "me":
+        new = TeamChatMention.read_at.is_(None)
+    else:
+        seen = select(TeamChatRead.last_message_id).where(TeamChatRead.chat_id == TeamChat.id, TeamChatRead.user_id == user.id).correlate(TeamChat).scalar_subquery()
+        new = exists().where(other.c.chat_id == TeamChat.id, other.c.author_id.is_distinct_from(user.id), other.c.id > func.coalesce(seen, 0)).correlate(TeamChat)
+    stmt = _inbox_from(select(TeamChatMessage, TeamChat.target_type, TeamChat.target_id, new, reach), view).where(*_inbox_conds(user, view))
+    found = db.execute(stmt.options(selectinload(TeamChatMessage.author)).order_by(TeamChatMessage.created_at.desc(), TeamChatMessage.id.desc()).limit(limit).offset(offset)).all()
+    names: dict[tuple[str, int], str] = {}
+    for code in TARGETS:
+        if ids := {t for _m, c, t, _new, _r in found if c == code}:
+            model = ontology.TYPES[code].model
+            names |= {(code, i): n for i, n in db.execute(select(model.id, model.name).where(model.id.in_(ids)).execution_options(**candidates.WITH))}
+    today, out, called = date.today(), [], _called(db, [m.id for m, *_rest in found])
+    for m, code, target_id, is_new, n in found:
+        at, name = m.created_at, who_name(m.author)
+        more = f"?chat_n={min(SHOWN_MAX, n)}" if n > SHOWN else ""  # 오래된 글: 그 글까지 보이게 펼친다
+        out.append(Row(names.get((code, target_id)) or "(이름 없음)", ontology.label(code), name[:1], "나" if m.author_id == user.id else name,
+                       _without_my_name(m.body, called.get(m.id, []), user.id)[:INBOX_CUT], f"{at:%H:%M}" if at.date() == today else ui.short_date(at, today), at,
+                       f"{ontology.detail_url(code, target_id)}{more}#chat-m-{m.id}", bool(is_new), m.follow_up_id is not None or m.activity_id is not None))
+    return out
 
 
 # ---- 업무로 바꾸기 ----

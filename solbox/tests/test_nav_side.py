@@ -65,7 +65,7 @@ def test_ai_threads_page_highlights_its_own_menu_item(user_client):
 
 
 TODAY_SCOPES = {  # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정): 메뉴 항목 -> 탭 (이름, 주소)
-    "/memos": [("받은 메모", "/memos"), ("올린 파일", "/intake")],
+    "/memos": [("받은 메모", "/memos"), ("올린 파일", "/intake"), ("팀 대화", "/team-chat")],
     "/activities": [("기록", "/activities"), ("보고", "/reports")],
     "/ai/threads": [("대화", "/ai/threads"), ("반영 대기", "/ai/inbox")],
 }

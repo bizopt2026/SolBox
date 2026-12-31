@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app import activity_rows, memo_batch, ontology, thingz, visibility
 from app.ai.runner import ClaudeError
-from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions
+from app.ai.tasks import ActivityDraft, draft_summary_md, match_mentions, normalize_name
 from app.guards import is_busy_error, lock_failure
 from app.models import AIJob, Activity, ActivityTranscript, Customer, CustomerNeed, FollowUp, Memo, Partner, Project, User
 
@@ -56,8 +56,17 @@ _CLOCK = re.compile(r"^\d{1,2}:\d{2}$")
 
 def shown_title(memo: Memo) -> str:
     """화면에 보일 제목: 회의 녹음 메모의 `[회의]` 와 맨 앞 날짜를 뗀다 (날짜 칸과 같은 값). 시각만 남거나 비면 "회의 녹음 10:58". 저장 값은 그대로다."""
-    title = (memo.title or "").strip()
-    if not thingz.is_meeting(memo):
+    return clean_title(memo.title)
+
+
+def record_title(activity: Activity) -> str:
+    """활동 기록 화면에 보일 제목: "원문만" 기록은 메모 제목을 그대로 저장하므로 화면에서만 `[회의]` 와 앞 날짜를 뗀다."""
+    return clean_title(activity.title) if activity.review_state == ontology.REVIEW_KEPT else (activity.title or "(제목 없음)")
+
+
+def clean_title(title: str | None) -> str:
+    title = (title or "").strip()
+    if not title.startswith(thingz.MEETING_PREFIX):
         return title or "(제목 없음)"
     rest = _TITLE_HEAD.sub("", title[len(thingz.MEETING_PREFIX):].strip(), count=1).strip()
     if not rest or _CLOCK.match(rest):
@@ -278,6 +287,11 @@ def _save_minutes(db: Session, job_input: dict, draft: ActivityDraft) -> int | N
         names["customers"] = [typed, *(n for n in names["customers"] if n != typed)]
     elif customer is not None:
         names["customers"] = []
+    if customer is None:  # 니즈에만 나온 고객 이름도 확인할 때 고를 수 있게 (고객을 이어야 니즈를 저장한다)
+        index = activity_rows.load_index(db)
+        for n in (s.customer.strip() for s in draft.demand_signals if s.content.strip()):
+            if n and index.customer_id(n) is None and _key(n) not in {_key(x) for x in names["customers"]}:
+                names["customers"].append(n)
     a.review_draft = {"draft": draft.model_dump(), "names": names}
     auto_link_contacts(db, a, attendee_list(draft.attendees), text=f"{text}\n{a.summary_md}")
     db.flush()
@@ -354,17 +368,46 @@ def _people(db: Session, activity: Activity, draft: ActivityDraft) -> list[dict]
             for r in rows if r["status"] == "new"]
 
 
+def _key(name: str) -> str:
+    return normalize_name(name or "", True)
+
+
+def _need_rows(db: Session, activity: Activity, draft: ActivityDraft, picked: dict | None = None) -> list[dict]:
+    """AI 가 찾은 니즈와 이을 고객: [{"i", "need", "customer"(이어질 고객 또는 None), "field"(그 고객을 고르는 폼 칸)}].
+    확인할 때 고르는 이름이면 고른 고객(`picked`: 폼 칸 → 고객), 등록된 이름이면 그 고객, 아니면 기록에 이어진 하나뿐인 고객. 없으면 저장하지 않는다."""
+    index, picked = activity_rows.load_index(db), picked or {}
+    fields = {_key(n["name"]): n["field"] for n in new_names(activity) if n["rel"] == "customers"}
+    only = activity.customers[0] if len(activity.customers) == 1 else None
+    out = []
+    for i, s in enumerate(draft.demand_signals):
+        if not s.content.strip():
+            continue
+        name = s.customer.strip()
+        field = fields.get(_key(name)) if name else (next(iter(fields.values())) if only is None and len(fields) == 1 else None)
+        found = index.customer_id(name) if name else None
+        customer = picked.get(field) or (db.get(Customer, found) if found is not None else None if field else only)
+        out.append({"i": i, "need": s, "customer": customer, "field": field})
+    return out
+
+
+def _owner_name(db: Session, index, owner: str) -> str:
+    """할 일 담당이 솔박스 사용자면 로그인 이름 대신 사람 이름."""
+    owner = owner.strip()
+    user = db.get(User, uid) if owner and (uid := index.user_id(owner)) is not None else db.scalar(select(User).where(User.username == owner, User.is_active.is_(True))) if owner else None
+    return (user.name or user.username).strip() if user is not None else owner
+
+
 def review_view(db: Session, user: User, activity: Activity) -> dict:
     """`activities/_review.html` 의 재료. 원문은 본인에게만 (`transcript_for`)."""
     mine = can_review(user, activity)
     if not mine:
         return {"mine": False}
     draft = draft_of(activity)
-    names = new_names(activity)
+    names, index = new_names(activity), activity_rows.load_index(db)
     return {
         "mine": True, "names": names, "people": _people(db, activity, draft), "transcript": transcript_for(db, user, activity),
-        "follow_ups": [(i, f) for i, f in enumerate(draft.follow_ups) if f.task.strip()],
-        "needs": [(i, s) for i, s in enumerate(draft.demand_signals) if s.content.strip()],
+        "follow_ups": [(i, f, _owner_name(db, index, f.owner)) for i, f in enumerate(draft.follow_ups) if f.task.strip()],
+        "needs": _need_rows(db, activity, draft),
         "existing": {rel: db.execute(select(m.id, m.name).order_by(m.name, m.id).limit(memo_batch.CUSTOMER_LIST_MAX)).all()
                      for rel, m in (("customers", Customer), ("partners", Partner)) if any(n["rel"] == rel for n in names)},
     }
@@ -387,22 +430,26 @@ def confirm(db: Session, user: User, activity: Activity, form) -> tuple[int, int
     if claimed.rowcount != 1:
         db.rollback()
         return None
+    chosen: dict[str, object] = {}
     for n in names:
         choice, model, current = str(form.get(n["field"]) or ""), NEW_TYPES[n["rel"]], getattr(activity, n["rel"])
         picked = get_or_create(db, model, n["name"], user)[0] if choice == "new" else db.get(model, i) if (i := parse_id(choice)) is not None else None
+        chosen[n["field"]] = picked
         if picked is not None and picked not in current:
             current.append(picked)
     index = activity_rows.load_index(db)  # 방금 등록한 고객도 포함
     ticked = {k: {n for x in form.getlist(k) if (n := parse_id(x)) is not None} for k in ("fu", "need")}
     todos = [f for i, f in enumerate(draft.follow_ups) if i in ticked["fu"] and f.task.strip()]
-    needs = [s for i, s in enumerate(draft.demand_signals) if i in ticked["need"] and s.content.strip()]
+    db.flush()
+    needs = [r for r in _need_rows(db, activity, draft, chosen) if r["i"] in ticked["need"] and r["customer"] is not None]  # 이을 고객이 없는 니즈는 저장하지 않는다
     start = len(activity.follow_ups)
     for pos, f in enumerate(todos, start):
-        activity.follow_ups.append(FollowUp(task=f.task.strip(), owner=f.owner.strip(), owner_user_id=index.user_id(f.owner), due=memo_batch.parse_day(f.due), position=pos))
+        owner = _owner_name(db, index, f.owner)
+        activity.follow_ups.append(FollowUp(task=f.task.strip(), owner=owner, owner_user_id=index.user_id(owner), due=memo_batch.parse_day(f.due), position=pos))
     start = len(activity.needs)
-    for pos, s in enumerate(needs, start):
-        name = s.customer.strip()
-        activity.needs.append(CustomerNeed(customer_id=index.customer_id(name), customer_name=name, content=s.content.strip(), position=pos,
+    for pos, r in enumerate(needs, start):
+        s = r["need"]
+        activity.needs.append(CustomerNeed(customer_id=r["customer"].id, customer_name=r["customer"].name, content=s.content.strip(), position=pos,
                                            field_id=sfields.suggest_id(db, s.field), created_by_id=user.id))
     people = [p for p in (str(x) for x in form.getlist("new_people")) if p in {q["value"] for q in _people(db, activity, draft)}]
     if people:
@@ -411,6 +458,11 @@ def confirm(db: Session, user: User, activity: Activity, form) -> tuple[int, int
     mark_reviewed(activity)
     db.commit()
     return len(todos), len(needs)
+
+
+def rows_locked(user: User | None, activity: Activity | None) -> bool:
+    """확인 전에는 기록한 본인만 후속 조치·고객 니즈를 더할 수 있다: 남이 고쳐 저장해도 그 두 가지는 그대로다."""
+    return activity is not None and activity.review_state == ontology.REVIEW_PENDING and not can_review(user, activity)
 
 
 def mark_reviewed(activity: Activity) -> None:

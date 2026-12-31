@@ -187,6 +187,7 @@ flowchart LR
 | 2026-12-30 | 3번 `leftovers.py`: 통째로 지울 때 남는 원본 정리, 시작 때 `rebuild_if_stale` 다음에 한 번. DB 변경 없음 | 남은 원본 정리 PR |
 | 2026-12-31 | 팀 대화 ①: 3번 `team_chat.py`·`routers/team_chat.py`, 5번 새 표 네 개(시작 때 `create_all` 이 만듦)와 새 칸 `activities.from_team_chat`(시작 때 `migrate` 가 옛 DB 에 더함, 팀 대화의 후속 조치를 모을 기록의 표시로 아직 쓰지 않음) | 팀 대화 ① PR |
 | 2026-12-31 | 팀 대화 ②·③: `visibility.py` 가 팀 대화에서 나온 활동 기록·후속 조치를 모든 읽기에서 기본으로 뺌(AI·예약 작업·명령줄 포함), 색인 `ix_activities_team_chat`(시작 때 옛 DB 에도 더함), 소속 팀을 바꾼 기록 새 표 `user_team_changes`(시작 때 `create_all` 이 만듦) | 팀 대화 ②③ PR |
+| 2026-12-31 | 받은 함 › 팀 대화: `team_chat.inbox`·`inbox_counts`·`called_count`, `GET /team-chat`, `POST /team-chat/read-all`. 메뉴·홈 숫자는 `called_count` 하나(`main._chat_called_count`). DB 변화 없음 | 팀 대화 받은 함 PR |
 | 2026-12-31 | 3번 `ai/failures.py`: "확인함"을 누른 실패 번호를 `app_settings.ai_failures_seen` 에 둠. DB 칸 변경 없음 | 최근 AI 오류 확인함 PR |
 | 2026-12-30 | 3번 `ai/failures.py`: "최근 AI 오류"를 해결되지 않은 실패로. DB 변경 없음 | 최근 AI 오류 PR |
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |

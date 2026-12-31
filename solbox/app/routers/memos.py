@@ -45,7 +45,7 @@ class Row:
     def __init__(self, memo: Memo, activity: Activity | None, job, draft: memo_batch.Draft | None = None):
         self.memo, self.activity, self.job, self.draft = memo, activity, job, draft
         self.state = minutes.state_of(memo, job, activity)
-        self.title = (activity.title or "(제목 없음)") if activity is not None else minutes.shown_title(memo)
+        self.title = minutes.shown_title(memo) if activity is None else minutes.clean_title(activity.title) if self.state in (minutes.KEPT, minutes.SHORT) else activity.title or "(제목 없음)"
         self.long = minutes.needs_ai(memo)
         self.day = activity.date if activity is not None else draft.day if draft is not None else memo_batch.guess_day(memo)
         self.customers = [c.name for c in activity.customers] if activity is not None else []

@@ -2460,6 +2460,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .memo-ok legend { padding: 0; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink-2); }
 .memo-ok .check { align-items: flex-start; margin-top: 6px; font-weight: 400; color: var(--ink); }
 .memo-ok .check small { display: block; color: var(--ink-3); }
+.memo-ok .check small[hidden] { display: none; }
 .memo-ok p { margin: 0; }
 .memo-ok-act { display: flex; gap: 8px; }
 .memo-review-card .card-head h2 .badge { margin-left: 8px; }
@@ -2474,9 +2475,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .memo-pick { min-height: 48px; }
   .memo-t { display: block; grid-column: 2 / 4; min-height: 48px; padding: 4px 0; }
   .memo-tt { display: inline-block; max-width: 100%; vertical-align: bottom; font-size: 15px; line-height: 1.45; }
-  .memo-t:has(.badge:not(.memo-short)) .memo-tt { max-width: calc(100% - 64px); }
-  .memo-t:has(.badge + .badge) .memo-tt { max-width: calc(100% - 160px); }
-  .memo-sub, .memo-t .memo-short { display: none; }
+  .memo-sub, .memo-t .badge { display: none; }  /* 배지는 둘째 줄 글로 (제목이 두 글자만 남았다) */
   .memo-sub2, .memo-state { display: block; max-width: 100%; line-height: 1.45; }
   .memo-act { display: contents; }
   .memo-act .memo-go { grid-row: 1; grid-column: 4; min-width: 56px; min-height: 44px; padding: 0 12px; font-size: var(--fs-body); }
@@ -2802,6 +2801,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-older { margin: 4px 0; text-align: center; }
 .t-day { display: flex; align-items: center; gap: 10px; margin: 10px 8px 4px; font-size: var(--fs-small); color: var(--ink-3); }
 .t-day::before, .t-day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.t-m:target, .t-m.is-here { background: var(--brand-wash); }  /* 받은 함에서 온 글 */
 .t-m { position: relative; flex: none; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 0 10px; padding: 8px; border-radius: var(--r-sm); }
 .t-b { min-width: 0; }
 .t-h { display: flex; align-items: center; gap: 6px; min-height: 22px; padding-right: 28px; }
@@ -2816,7 +2816,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-task textarea, .t-task select, .t-task input { width: 100%; min-width: 0; }
 .t-task textarea { min-height: 46px; resize: none; }
 .t-task .error, .t-task .help { margin: 0; }
-.t-task .row { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.t-task .help { color: var(--ink-3); font-size: var(--fs-small); }
+.t-task .row { margin-top: 2px; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
 .t-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .t-comp { position: relative; }
 .t-who { position: absolute; z-index: 5; left: 0; right: 0; bottom: 100%; max-height: 190px; overflow-y: auto; padding: 4px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--shadow); }
@@ -2827,6 +2828,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-more > summary:hover, .t-more[open] > summary { background: var(--sunken); color: var(--ink); }
 .t-menu { display: grid; justify-items: start; margin-top: 6px; padding: 4px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); }
 .t-no { margin: 0; padding: 20px 8px; text-align: center; color: var(--ink-3); word-break: keep-all; }
+.t-menu .confirm-q { flex: 1 1 100%; }  /* 되묻는 글은 윗줄, 단추 둘은 아랫줄 */
 .t-comp { display: grid; gap: 8px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 .card.t-card > .t-comp { margin-top: 8px; }
 .t-comp textarea { width: 100%; min-height: 46px; max-height: 140px; resize: none; }
@@ -2834,6 +2836,27 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .t-comp .row { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .t-comp .row .muted { flex: 1; min-width: 0; font-size: var(--fs-small); }
 .t-top, .t-in { display: none; }
+/* 받은 함 › 팀 대화 */
+.t-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 var(--s3); }
+.t-inbox-tools .seg { margin: 0; }
+.t-inbox { list-style: none; margin: 0 0 var(--gap); padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); }
+.t-inbox > li + li { border-top: 1px solid var(--line); }
+.t-inbox a { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 64px; padding: 10px 14px; color: var(--ink); }
+.t-inbox a:hover { background: var(--brand-wash); text-decoration: none; }
+.t-inbox-main { display: grid; min-width: 0; }
+.t-inbox-main > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-inbox-main b { font-weight: var(--fw-strong); }
+.t-inbox-main small, .t-inbox-side time { font-size: var(--fs-small); color: var(--ink-3); }
+.t-inbox-side { display: grid; justify-items: end; gap: 4px; }
+.t-inbox-side time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.m-menu > summary .nav-badge { margin-left: 0; }
+@media (max-width: 600px) {
+  .t-inbox-tools .seg { width: 100%; }
+  .t-inbox-main > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }  /* 휴대폰은 글을 두 줄까지 */
+  .t-inbox-tools .seg a { flex: 1 1 auto; justify-content: center; min-height: 36px; padding: 0 6px; }
+  .t-inbox-tools .seg a b { display: none; }  /* 세 탭이 360px 한 줄에 들어가게 건수는 접는다 (새 글 수는 남는다) */
+  .t-inbox-tools form { margin-left: auto; }
+}
 @media (max-width: 759px) {
   a.t-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; min-height: 60px; margin: 0 0 var(--gap); padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
   a.t-in:hover { text-decoration: none; }
@@ -2847,15 +2870,15 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .t-comp button, .t-menu .button, .t-menu button { min-height: 44px; }
   .t-comp [data-chat-hint] { visibility: hidden; }  /* 휴대폰의 Enter 는 줄바꿈 */
   .t-more > summary { top: -3px; right: -2px; width: 44px; height: 44px; }
+  .t-more > summary:hover, .t-more[open] > summary { background: none; }  /* 누르는 자리가 44px 라 바탕을 칠하면 글 첫 줄 끝을 덮는다 */
   .t-h { padding-right: 36px; }
   body.chat-open { overflow: hidden; }
   .card.t-card.is-open { position: fixed; z-index: 70; top: 0; left: 0; right: 0; height: 100dvh; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
   .is-open > .t-top { flex: none; display: flex; align-items: center; min-height: 56px; padding: 4px 12px 4px 4px; border-bottom: 1px solid var(--line); }
   .t-top > div { flex: 1; min-width: 0; }
-  .t-top b, .t-top small { display: block; }
-  .t-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-top b, .t-top small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-top b { font-size: var(--fs-section); font-weight: var(--fw-strong); }
-  .t-top small { font-size: var(--fs-small); color: var(--ink-3); word-break: keep-all; }  /* 누가 보는지 알리는 글이라 줄이지 않고 다음 줄로 넘긴다 */
+  .t-top small { font-size: var(--fs-small); color: var(--ink-3); }
   .t-back { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; line-height: 1; }
   .is-open > .card-head, .is-open > .t-note { display: none; }
   .card.t-card.is-open > .t-list { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 4px 6px 8px; }

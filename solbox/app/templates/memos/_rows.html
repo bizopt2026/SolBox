@@ -21,7 +21,7 @@
     {% if s == "busy" %}<small class="memo-state" id="memo-state-{{ m.id }}">{{ busy_text(r, aig) }}</small>
     {% elif s == "failed" %}<small class="memo-state memo-err">{{ r.failure }}</small>
     {% else %}<small class="memo-sub">{{ (a.summary_md | summary_line(90) if a and a.summary_md else (m.notes | first_line)) or m.project or "" }}</small>
-    <small class="memo-sub2">{{ "짧은 메모 · " if not r.long and s == "todo" }}<span data-memo-who>{{ who or ("AI가 고객을 찾아요" if r.long and edit else "고객 없음") }}</span> · <span data-memo-day>{{ r.day.month }}/{{ r.day.day }}</span></small>{% endif %}
+    <small class="memo-sub2">{{ "짧은 메모 · " if (not r.long and s in ("todo", "skipped")) or s == "short" }}{{ "원문만 · " if s == "kept" }}{{ "새 고객 이름 · " if s == "review" and r.new_names }}<span data-memo-who>{{ who or ("AI가 고객을 찾아요" if r.long and edit else "고객 없음") }}</span> · <span data-memo-day>{{ r.day.month }}/{{ r.day.day }}</span></small>{% endif %}
   </button>
   {% if edit %}
   <label class="memo-cust"><span class="memo-lb">고객</span><input class="memo-f" name="customer_{{ m.id }}" value="{{ who }}" list="memo-customers" autocomplete="off" maxlength="200" form="memo-bulk" placeholder="{{ "AI가 찾아요" if r.long else "고객 없음" }}" data-memo-customer aria-describedby="memo-w-{{ m.id }}"><small class="memo-warn" id="memo-w-{{ m.id }}" hidden>등록된 고객이 아니에요</small></label>

@@ -1044,14 +1044,14 @@ CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
 NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규 사업은 사업 모델, 발주계획은 입찰 공고 메뉴 안 (4차 개선). 본부 영업기회는 2026-12-21 다시 메뉴 항목
                # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 올린 파일은 받은 함, 업무 보고는 기록·보고, AI 제안함(/ai/…)은 AI 대화 메뉴 안
-               "intake": "memos", "reports": "activities", "ai": "ai/threads"}
+               "intake": "memos", "team-chat": "memos", "reports": "activities", "ai": "ai/threads"}
 # 메뉴 안의 보기 전환 (4차 개선 메뉴 정리): 한 메뉴 항목이 두 화면을 탭으로 품는다. 키 = 메뉴 항목 path, 값 = (이름, 주소, 이 보기의 주소 앞 조각)
 NAV_SCOPES = {
     "bms": (("운영 중 사업 모델", "/bms", "bms"), ("신규 사업", "/bm-lab", "bm-lab")),
     "research": ((RESEARCH_RUNS_LABEL, "/research", "research"), (CANDIDATE_PLACES["candidate"], "/research/candidates", "research/candidates")),  # 조사한 내용과 담은 리서치 자료를 나눈다 (사용자 결정 2026-12-31)
     "bids": (("입찰 공고", "/bids", "bids"), ("발주계획", "/bid-plans", "bid-plans")),  # 2026-12-10 2단계
     # 오늘 묶음 정리 (2026-12-21): 각 처리 화면·주소는 그대로 두고 메뉴만 묶는다
-    "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake")),
+    "memos": (("받은 메모", "/memos", "memos"), (TERMS["intake_nav"], "/intake", "intake"), ("팀 대화", "/team-chat", "team-chat")),  # 팀 대화 2026-12-31 (app/team_chat.py)
     "activities": (("기록", "/activities", "activities"), ("보고", "/reports", "reports")),
     "ai/threads": (("대화", "/ai/threads", "ai/threads"), ("반영 대기", "/ai/inbox", "ai/inbox")),
 }
@@ -1092,7 +1092,7 @@ def _type_nav_item(code: str) -> NavItem:
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음. AI 제안 건수는 홈 '확인할 것' 에 보인다
     # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 홈 · 받은 함 · 기록·보고 · AI 대화. 묶인 화면은 메뉴 안 탭(NAV_SCOPES)
-    NavItem("memos", "받은 함", "today", badge="ready"),  # 받은 메모(띵즈 업무 할 일, 2026-12-08) / 올린 파일. 배지 = 올린 파일 확인 대기 수
+    NavItem("memos", "받은 함", "today", badge="ready"),  # 받은 메모(띵즈 업무 할 일, 2026-12-08) / 올린 파일 / 팀 대화. 배지 = 올린 파일 확인 대기 + 나를 부른 새 글
     NavItem("activities", "기록·보고", "today"),  # 기록(활동 기록) / 보고(업무 보고, 기록을 모아 쓴다)
     NavItem("ai/threads", "AI 대화", "today"),  # 이름은 "AI" → "AI 대화" (2026-12-23, 위쪽 줄 "AI 진행"·AI 상태와 겹쳐 보였다). 대화(모든 대상의 AI 대화, 2026-12-10) / 반영 대기(AI 제안함). 상세 화면의 AI 대화 입구는 그대로
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
