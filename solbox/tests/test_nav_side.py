@@ -26,12 +26,15 @@ def test_top_bar_holds_tools_only(admin_client):
 
 
 def test_the_top_bar_never_repeats_the_button_of_the_page(user_client):
-    """화면의 파란 버튼이나 제목 줄에 같은 일이 있으면 위쪽 줄의 것은 쉰다 (모양 규칙 7-0)."""
+    """화면의 파란 버튼이나 제목 줄에 같은 일이 있으면 위쪽 줄의 것은 쉰다 (모양 규칙 7-0). 올리기는 위쪽 줄이 맡고 목록의 제목 옆에는 두지 않는다."""
+    assert '.main:has(.page a.button.primary[href^="/intake/new"]) .top .top-up { display: none; }' in CSS
+    for url in ("/solutions", "/solutions?view=table", "/activities"):
+        page = user_client.get(url).text
+        assert "/intake/new" not in page.split('<header class="page-header', 1)[1].split("</header>", 1)[0] and "top-up" in _top(page), url
     assert "top-write" not in _top(user_client.get("/activities/new").text) and "top-up" in _top(user_client.get("/activities/new").text)
     assert "top-up" not in _top(user_client.get("/intake/new").text)
     for where in (".page a.button.primary", ".page-header a"):
         assert f'.main:has({where}[href^="/activities/new"]) .top .top-write {{ display: none; }}' in CSS
-        assert f'.main:has({where}[href^="/intake/new"]) .top .top-up {{ display: none; }}' in CSS
 
 
 def test_the_bottom_of_the_menu_holds_me_help_and_ai(user_client, admin_client):

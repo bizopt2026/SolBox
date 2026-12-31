@@ -409,8 +409,10 @@ def test_account_save_bars_inside_their_cards(user_client):
 
 def test_list_header_labels_and_connection_title(user_client, db):
     for url in ("/solutions", "/activities"):
-        head = re.search(r'<header class="page-header">.*?</header>', user_client.get(url).text, re.S).group(0)
-        assert (">+ 솔루션 만들기<" in head or ">+ 활동 기록 쓰기<" in head) and ">+ 파일 올리기</a>" in head and "직접 입력" not in head
+        page = user_client.get(url).text
+        head = re.search(r'<header class="page-header">.*?</header>', page, re.S).group(0)
+        assert (">+ 솔루션 만들기<" in head or ">+ 활동 기록 쓰기<" in head) and "파일 올리기" not in head and "직접 입력" not in head
+        assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page  # 올리기는 어느 화면에서나 위쪽 줄에 (모양 규칙 7-0, 2027-01-01)
     s = Solution(name="s")
     db.add(s)
     db.commit()
