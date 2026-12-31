@@ -94,7 +94,7 @@ flowchart LR
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/proposals.py` | 제안 건 |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(지금은 제안)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
-| `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
+| `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리 셋(`win_tasks`·`won_state`), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
@@ -186,6 +186,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | 고객·파트너·사업 모델·사업 방향·활동 기록·올린 파일 상세도 `next_step.py` 를 씀. 영업기회 출처에 사업 모델(`from_bm_id`) 더함. DB 변경 없음 | 나머지 화면 PR |
 | 2027-01-01 | 계약·프로젝트·고객 니즈 상세도 `next_step.py` 를 씀(`for_needs` 더함). `POST /opportunities` 의 `reload`(저장하지 않고 다시 그림), `/close` 의 `won_approved_on`·`won_amount`(선택), `POST /proposals` 의 `solution_id`(요청 메모로 저장), `/contracts/{번호}?do=version\|review`. 지식 사본 형식 22(이름표만 바뀜). DB 변경 없음 | 만들기·계약·말 PR |
 | 2027-01-01 | 솔루션·제안·영업기회 상세가 `next_step.py` 를 씀. 3번 `opportunity_sources.py`, 주소 `/opportunities/new?proposal_id=`, `POST /opportunities/{번호}/next-step`·`/win-date`. `proposals/_primary.html` 없앰(띠가 대신함). DB 변경 없음 | 상세 화면 띠 PR |
 | 2027-01-01 | 3번 `next_step.py`(다음 할 일·사업 흐름 규칙), 틀 `_next_step.html`·`_flow.html`. 아직 부르는 화면 없음. DB 변경 없음 | 다음 할 일 공통 부품 PR |

@@ -1,7 +1,7 @@
 """다음 할 일 띠와 사업 흐름 줄의 규칙 (직관성 개선 2027-01-01, 디자인팀 기준). 상세·목록·홈이 모두 이 파일만 부른다.
 
 - **다음 할 일**: 기록의 지금 상태에서 할 일 하나 (`NextStep`: 문장, 파란 버튼 하나, 보조 버튼 최대 하나). 표의 줄을 위에서부터 보고 처음 맞는 하나를 준다.
-  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects`·`for_needs` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
+  여러 건을 한 번에 구한다: `for_proposals`·`for_opportunities`·`for_solutions`·`for_contracts`·`for_projects`·`for_needs`·`for_customers`·`for_partners`·`for_bms`·`for_strategies` 가 `{번호: NextStep}` 을 준다 (질의 수는 건수와 무관).
   목록·홈은 `short`(짧은 말)와 `link`(눌러도 아무것도 바뀌지 않는 주소)를, 상세는 `_next_step.html` 이 `text`·`primary`·`secondary` 를 쓴다.
 - **수주 마무리**: `win_tasks` (품의 결재일 → 계약서 → 프로젝트). 띠와 상세의 마무리 카드가 같은 목록을 쓴다.
 - **사업 흐름**: `flow` (솔루션 · 제안 · 영업기회 · 수주 · 계약 · 프로젝트). 저장된 연결만 따라간다. 활동 기록을 거쳐 이어진 것은 넣지 않는다.
@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 
 from app import contracts as contracts_lib, ontology, visibility
 from app.models import (
-    AIJob, Contract, CustomerNeed, Opportunity, Project, Proposal, Solution, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
+    AIJob, BM, Contract, Customer, CustomerNeed, Intake, Opportunity, Partner, Project, Proposal, Solution, Strategy, User, opportunity_contracts, opportunity_solutions, project_contracts, proposal_solutions,
 )
 from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, unresolved_check_count
 
@@ -344,6 +344,90 @@ def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int
         else:
             out[n.id] = NextStep("customer", "어느 고객의 니즈인지 골라요. 그래야 영업기회로 만들 수 있어요.", "고객 고르기", url, Action("고객 고르기", f"{url}/edit"))
     return out
+
+
+def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int, NextStep]:
+    """고객: 진행 중 영업기회 → 묶지 않은 니즈 → 활동 기록. 영업기회와 니즈는 볼 수 있는 것만 센다."""
+    rows = _seen(db, user, rows)
+    ids = [c.id for c in rows]
+    opps, needs = {}, {}
+    for chunk in _chunks(ids):
+        for o in _seen(db, user, db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(chunk), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)))):
+            opps.setdefault(o.customer_id, []).append(o)
+        for n in _seen(db, user, db.scalars(select(CustomerNeed).where(CustomerNeed.customer_id.in_(chunk), CustomerNeed.opportunity_id.is_(None)))):
+            needs.setdefault(n.customer_id, []).append(n)
+    out = {}
+    for c in rows:
+        url, log = f"/customers/{c.id}", Action("활동 기록 쓰기", f"/activities/new?customer_id={c.id}")
+        mine, want = opps.get(c.id, []), needs.get(c.id, [])
+        if mine:
+            href = f"/opportunities/{mine[0].id}" if len(mine) == 1 else f"/opportunities?customer_id={c.id}&stage={ontology.OPPORTUNITY_FILTER_OPEN}"
+            out[c.id] = NextStep("opportunity", f"진행 중인 영업기회가 {len(mine)}건 있어요. 이어서 진행해요.", "영업기회 보기", url, Action("영업기회 보기", href), log)
+        elif want:
+            out[c.id] = NextStep("make", f"아직 영업기회로 만들지 않은 니즈가 {len(want)}건 있어요. 영업기회로 만들어 진행을 관리해요.", "영업기회 만들기", url,
+                                 Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}&need_id={want[0].id}"), log)
+        else:
+            out[c.id] = NextStep("log", "만나거나 통화한 내용을 기록해요. 니즈와 할 일을 뽑아 드려요.", "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"))
+    return out
+
+
+def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, NextStep]:
+    out = {}
+    for p in _seen(db, user, rows):
+        have = [s for s in p.solutions if s.candidate_since is None]
+        see = Action("솔루션 보기", f"/solutions/{have[0].id}" if len(have) == 1 else f"/solutions?view=table&partner_id={p.id}") if have else None
+        out[p.id] = NextStep("solution", "이 파트너의 솔루션을 더 등록해요." if have else "이 파트너의 솔루션을 등록해요. 그래야 제안에 쓸 수 있어요.", "솔루션 등록", f"/partners/{p.id}",
+                             Action("+ 솔루션 등록", f"/solutions/new?partner_id={p.id}"), see)
+    return out
+
+
+def for_bms(db: Session, user: User, rows: Iterable[BM]) -> dict[int, NextStep]:
+    """운영 중인 사업 모델만. 신규 사업은 개발 단계 막대와 AI 초안이 다음 할 일을 말한다."""
+    return {b.id: NextStep("opportunity", "이 사업 모델로 제안할 고객을 찾아 영업기회를 만들어요.", "영업기회 만들기", f"/bms/{b.id}", Action("영업기회 만들기", f"/opportunities/new?from_bm_id={b.id}"))
+            for b in _seen(db, user, rows) if b.kind == ontology.BM_KIND_EXISTING}
+
+
+def for_strategies(db: Session, user: User, rows: Iterable[Strategy]) -> dict[int, NextStep]:
+    return {s.id: NextStep("initiative", "이 방향으로 할 일을 과제로 만들어요.", "과제 만들기", f"/strategies/{s.id}", Action("+ 과제 만들기", f"/initiatives/new?strategy_id={s.id}"))
+            for s in _seen(db, user, rows)}
+
+
+def for_activity(activity, attach: dict) -> NextStep | None:
+    """활동 기록 하나 (볼 수 있는 기록만 넘긴다): 묶지 않은 고객 니즈가 있을 때만. `attach` = {고객 번호: 붙일 수 있는 영업기회} (볼 수 있는 것만)."""
+    need = next((n for n in activity.needs if n.customer_id is not None and n.opportunity_id is None), None)
+    if need is None:
+        return None
+    url, to = f"/activities/{activity.id}", attach.get(need.customer_id)
+    if to is not None:
+        return NextStep("attach", "고객 니즈가 나왔어요. 진행 중인 영업기회에 붙여 함께 관리해요.", "영업기회에 붙이기", url, Action("영업기회에 붙이기", f"/opportunities/{to.id}/edit?need_id={need.id}"))
+    return NextStep("make", "고객 니즈가 나왔어요. 영업기회로 만들어 진행을 관리해요.", "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?customer_id={need.customer_id}&need_id={need.id}"))
+
+
+def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool) -> NextStep | None:
+    """올린 파일 묶음 하나 (주인에게만 보이는 화면). 저장한 뒤에는 새로 생긴 솔루션으로 이어 준다."""
+    url = f"/intake/{intake.id}"
+    analyze, more = f"{url}/analyze", Action("+ 더 올리기", "/intake/new")
+    if archived:
+        if can_transcribe:
+            return NextStep("transcribe", "이제 음성을 글로 바꿀 수 있어요. 다시 정리해요.", "다시 정리", url, Action("다시 정리", url, post=analyze, ai=True))
+        return NextStep("archived", "음성은 보관해 두었어요. 글로 풀어서 올리면 정리해 드려요.", "글자로 풀어 올리기", url, Action("글자로 풀어 올리기", "/intake/new"))
+    if intake.status == "uploaded":
+        if intake.source == "cards":
+            return NextStep("columns", "어느 열이 이름과 회사인지 골라요.", "열 고르기", url, Action("열 고르기", f"{url}#cards-map"))
+        return NextStep("start", "올린 파일을 AI가 읽고 정리안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+    if intake.status == "failed":
+        return NextStep("failed", "정리하지 못했어요. 까닭을 보고 다시 해요.", "다시 정리", url, Action("다시 정리", f"{url}#retry"), tone="warn")
+    if intake.status == "ready":
+        return NextStep("ready", "정리안이 준비됐어요. 확인하고 저장하면 등록돼요.", "정리안 확인", url, Action("정리안 확인", f"{url}#plan-cards"))
+    if intake.status == "applied":
+        made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
+        if made:
+            say = f"솔루션 {len(made)}개를 등록했어요. 하나를 열어 제안을 만들어요." if len(made) > 1 else "솔루션을 등록했어요. 열어서 제안을 만들어요."
+            return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
+        return NextStep("done", "모두 저장했어요. 더 올릴 자료가 있으면 이어서 올려요.", "더 올리기", url, more)
+    if intake.status == "discarded":
+        return NextStep("discarded", "버린 묶음이에요. 파일은 그대로 있어요.", "버림", url, more)
+    return None
 
 
 def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:

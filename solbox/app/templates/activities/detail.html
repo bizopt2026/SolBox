@@ -6,12 +6,8 @@
 {% block content %}
 {% set title = shown_title %}
 {% set sub = [kdate(activity.date) if activity.date else none, labels.ACTIVITY_KINDS.get(activity.kind, activity.kind), (activity.customers | map(attribute="name") | join(", ")) or none] | select | join(" · ") %}
-{# 다음 동작 하나: 아직 영업기회로 묶이지 않은 (고객이 이어진) 니즈가 있으면 첫 니즈로 "영업기회 만들기" (UX 다듬기 2026-11-27). 없으면 주 버튼 없음 #}
-{% set open_need = activity.needs | selectattr("customer_id") | rejectattr("opportunity_id") | first %}
-{# 그 고객에게 진행 중인 영업기회가 있으면 "영업기회에 붙이기"가 다음 동작이고 새로 만들기는 니즈 줄의 보조 동작이다 (UX 2026-12-02 F12) #}
-{% set attach_to = attach_opportunities.get(open_need.customer_id) if open_need else none %}
-{% set next_step = ((ont.label("opportunity") ~ "에 붙이기", "/opportunities/" ~ attach_to.id ~ "/edit?need_id=" ~ open_need.id) if attach_to else (ont.label("opportunity") ~ " 만들기", "/opportunities/new?customer_id=" ~ open_need.customer_id ~ "&need_id=" ~ open_need.id)) if open_need else none %}
-{{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none, primary=next_step) }}
+{{ detail_head(title, "/activities", activity, can_delete, crumbs=ui.crumbs("activity", title), sub=sub or none) }}
+{% include "_next_step.html" %}{# 묶지 않은 고객 니즈가 있을 때만 (app/next_step.py 의 for_activity) #}
 {% if activity.from_team_chat %}<p class="notice">팀 대화에서 만든 후속 조치를 모은 기록이에요. 이 팀만 보고, AI와 업무 보고에는 들어가지 않아요.</p>{% endif %}
 <div class="dgrid">
   <div class="dmain">

@@ -5,6 +5,7 @@
 {% block title %}{{ bm.name }}{% endblock %}
 {% block content %}
 {{ detail_head(bm.name, "/bms", bm, can_delete, crumbs=crumbs, sub=bm.summary or none, status=pill("bm_kind", bm.kind)) }}
+{% include "_next_step.html" %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if is_new %}
 {{ stage_stepper("/bms/" ~ bm.id ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), ont.prop("bm", "dev_stage"), "bm_dev_stage") }}

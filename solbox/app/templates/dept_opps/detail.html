@@ -5,39 +5,13 @@
 {% block title %}{{ d.name or d.code }}{% endblock %}
 {% block content %}
 {% set base = "/dept-opportunities/" ~ d.id %}
+{% set P = ont.TYPES["dept_opportunity"].props %}
 {# 삭제 없음 (원본은 SAP: 엑셀에서 빠지면 "빠짐"으로 남는다). 다음 동작은 활동 기록 쓰기 #}
 {{ detail_head(d.name or d.code, "/dept-opportunities", d, false, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), sub=d.code ~ (" · 최근 엑셀에서 빠짐" if not d.active else ""),
                status=pill("dept_opp_bucket", d.status_bucket), primary=("활동 기록 쓰기", "/activities/new?dept_opportunity_id=" ~ d.id)) }}
 {{ form_error(error) }}
 <div class="dgrid">
   <div class="dmain">
-    <section class="card stack" aria-labelledby="h-src">
-      <div class="card-head"><h2 id="h-src">원본 정보 <small class="muted">(SAP, 읽기 전용)</small></h2></div>
-      {% set P = ont.TYPES["dept_opportunity"].props %}
-      <dl class="props">
-        <dt>{{ P.client }}</dt><dd>{{ d.client or "–" }}</dd>
-        <dt>{{ P.dept }} / {{ P.team }}</dt><dd>{{ [d.dept, d.team] | select | join(" / ") or "–" }}</dd>
-        <dt>{{ P.category }}</dt><dd>{{ d.category or "–" }}</dd>
-        <dt>{{ P.status_raw }}</dt><dd>{{ d.status_raw or "–" }} {{ pill("dept_opp_bucket", d.status_bucket) }}</dd>
-        <dt>{{ P.amount }}</dt><dd class="num">{{ money.format_amount(d.amount) or "–" }}{% if d.won_amount %} <span class="muted">· {{ P.won_amount }} {{ money.format_amount(d.won_amount) }}</span>{% endif %}</dd>
-        <dt>{{ P.expected_date }}</dt><dd class="num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{{ d.expected_date.isoformat() if d.expected_date else "–" }}{% if d.won_date %} <span class="muted">· {{ P.won_date }} {{ d.won_date.isoformat() }}</span>{% endif %}</dd>
-        <dt>{{ P.progress }}</dt><dd class="num">{{ (d.progress ~ "%") if d.progress is not none else "–" }}</dd>
-        <dt>{{ P.owner }}</dt><dd>{{ d.owner or "–" }}</dd>
-        {% if d.participation %}<dt>{{ P.participation }}</dt><dd>{{ d.participation }}</dd>{% endif %}
-        {% if d.remark %}<dt>{{ P.remark }}</dt><dd>{{ d.remark }}</dd>{% endif %}
-        {% if d.source_updated %}<dt>{{ P.source_updated }}</dt><dd class="num">{{ d.source_updated.isoformat() }}</dd>{% endif %}
-      </dl>
-    </section>
-
-    <section class="card stack" aria-labelledby="h-mine">
-      <div class="card-head"><h2 id="h-mine">검토</h2><a class="button small" href="{{ base }}/edit">수정</a></div>
-      <dl class="props">
-        <dt>{{ P.review_status }}</dt><dd>{{ pill("dept_opp_review", d.review_status) }}</dd>
-        <dt>{{ P.customer }}</dt><dd>{% if d.customer %}<a href="/customers/{{ d.customer_id }}">{{ d.customer.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
-        <dt>{{ P.memo }}</dt><dd>{% if d.memo %}{{ d.memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
-      </dl>
-    </section>
-
     <section class="card stack" id="candidates" aria-labelledby="h-cand">
       <div class="card-head"><h2 id="h-cand">{{ P.candidates }} <span class="count">{{ d.candidates | length }}</span></h2></div>
       {% if d.candidates %}
@@ -86,6 +60,32 @@
         </div>
         <div class="row"><button type="submit" class="small">+ 후보 추가</button></div>
       </form>
+    </section>
+
+    <section class="card stack" aria-labelledby="h-mine">
+      <div class="card-head"><h2 id="h-mine">검토</h2><a class="button small" href="{{ base }}/edit">수정</a></div>
+      <dl class="props">
+        <dt>{{ P.review_status }}</dt><dd>{{ pill("dept_opp_review", d.review_status) }}</dd>
+        <dt>{{ P.customer }}</dt><dd>{% if d.customer %}<a href="/customers/{{ d.customer_id }}">{{ d.customer.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
+        <dt>{{ P.memo }}</dt><dd>{% if d.memo %}{{ d.memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
+      </dl>
+    </section>
+
+    <section class="card stack" aria-labelledby="h-src">
+      <div class="card-head"><h2 id="h-src">원본 정보 <small class="muted">(SAP, 읽기 전용)</small></h2></div>
+      <dl class="props">
+        <dt>{{ P.client }}</dt><dd>{{ d.client or "–" }}</dd>
+        <dt>{{ P.dept }} / {{ P.team }}</dt><dd>{{ [d.dept, d.team] | select | join(" / ") or "–" }}</dd>
+        <dt>{{ P.category }}</dt><dd>{{ d.category or "–" }}</dd>
+        <dt>{{ P.status_raw }}</dt><dd>{{ d.status_raw or "–" }} {{ pill("dept_opp_bucket", d.status_bucket) }}</dd>
+        <dt>{{ P.amount }}</dt><dd class="num">{{ money.format_amount(d.amount) or "–" }}{% if d.won_amount %} <span class="muted">· {{ P.won_amount }} {{ money.format_amount(d.won_amount) }}</span>{% endif %}</dd>
+        <dt>{{ P.expected_date }}</dt><dd class="num{{ ' overdue' if d.expected_date and d.expected_date < today and d.status_bucket == 'open' }}">{{ d.expected_date.isoformat() if d.expected_date else "–" }}{% if d.won_date %} <span class="muted">· {{ P.won_date }} {{ d.won_date.isoformat() }}</span>{% endif %}</dd>
+        <dt>{{ P.progress }}</dt><dd class="num">{{ (d.progress ~ "%") if d.progress is not none else "–" }}</dd>
+        <dt>{{ P.owner }}</dt><dd>{{ d.owner or "–" }}</dd>
+        {% if d.participation %}<dt>{{ P.participation }}</dt><dd>{{ d.participation }}</dd>{% endif %}
+        {% if d.remark %}<dt>{{ P.remark }}</dt><dd>{{ d.remark }}</dd>{% endif %}
+        {% if d.source_updated %}<dt>{{ P.source_updated }}</dt><dd class="num">{{ d.source_updated.isoformat() }}</dd>{% endif %}
+      </dl>
     </section>
 
     {% if hints %}

@@ -361,12 +361,12 @@ def create(
     request: Request,
     name: str = Form(""), customer_id: str = Form(""), bm_id: str = Form(""), memo: str = Form(""),
     need_ids: list[str] = Form([]), solution_ids: list[str] = Form([]), confirm_dup: str = Form(""),
-    contact_ids: list[str] = Form([]), contact_field: str = Form(""), proposal_id: str = Form(""), reload: str = Form(""),
+    contact_ids: list[str] = Form([]), contact_field: str = Form(""), proposal_id: str = Form(""), from_bm_id: str = Form(""), reload: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once), bt: bts.BTForm = Depends(bts.bt_form),
     pf: ProgressForm = Depends(),
 ):
-    given = {"proposal_id": proposal_id}
+    given = {"proposal_id": proposal_id, "from_bm_id": from_bm_id}
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
@@ -379,7 +379,7 @@ def create(
     error = error or problem
     if sources.asked(given) and source is None:
         error = error or sources.GONE
-    elif source is not None and source.customer_id != values["customer_id"]:
+    elif source is not None and source.customer_id is not None and source.customer_id != values["customer_id"]:
         error = error or sources.CUSTOMER_FIXED
     if error:
         return _form_page(request, db, form, error=error, source=source)

@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
-from app import cardfile, cardplan
+from app import cardfile, cardplan, next_step
 from app import intake as intake_lib
 from app import labels, origin, solution_fields as sfields, transcribe, ui
 from app.ai import gate
@@ -102,6 +102,7 @@ def detail_page(request: Request, user: User, intake: Intake, db: Session, notic
         saved=_result_of(intake, lambda t: t not in ("skipped", "unsaved")),
         not_saved=_result_of(intake, lambda t: t == "skipped"),
         unsaved_files=_result_of(intake, lambda t: t == "unsaved"),
+        ns=next_step.for_intake(db, intake, intake_lib.is_archived(intake), can_transcribe),
         **ctx,
     )
 

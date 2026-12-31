@@ -6,7 +6,7 @@
 {%- if a.form and ns_forms is defined and ns_forms and a.form in ns_forms -%}
 <details class="ns-form" id="ns-{{ a.form }}"{% if ns_open is defined and ns_open == a.form %} open{% endif %}><summary class="{{ cls }}">{{ a.label }}</summary><div class="ns-form-body">{{ ns_forms[a.form] }}</div></details>
 {%- elif a.post -%}
-<form method="post" action="{{ a.post }}"{% if a.confirm %} data-confirm="{{ a.confirm }}" data-ok="{{ a.label }}"{% endif %}>{% for name, value in a.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="{{ cls }}"{% if a.ai %}{{ ai_attrs(aig) }}{% endif %} data-busy-label="{{ "만드는 중…" if a.ai or a.post.endswith("/deck") else "바꾸는 중…" }}">{{ a.label }}</button></form>
+<form method="post" action="{{ a.post }}"{% if a.confirm %} data-confirm="{{ a.confirm }}" data-ok="{{ a.label }}"{% endif %}>{% for name, value in a.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="{{ cls }}"{% if a.ai %}{{ ai_attrs(aig) }}{% endif %} data-busy-label="{{ "정리하는 중…" if a.post.endswith("/analyze") else "만드는 중…" if a.ai or a.post.endswith("/deck") else "바꾸는 중…" }}">{{ a.label }}</button></form>
 {%- else -%}
 <a class="{{ cls }}" href="{{ a.href | replace(ns.url ~ "#", "#") }}"{% if a.href.startswith("/activities/new?") %} data-write-here{% endif %}>{{ a.label }}</a>
 {%- endif %}{% endmacro %}
