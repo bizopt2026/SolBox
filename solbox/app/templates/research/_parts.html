@@ -1,0 +1,31 @@
+{# 리서치 화면이 함께 쓰는 조각 (디자인팀 시안 2026-12-31). 모양은 app.css "리서치" 구역의 .r-* #}
+{% macro research_head(user, here, nums, primary=true) %}{% from "_macros.html" import page_header, scope_tabs %}
+{% call page_header("리서치") %}
+{% if user.role == "admin" %}<a class="button ghost setting-link" href="/admin/research">설정</a>{% endif %}
+<a class="button{{ " primary" if primary }}" href="/research/ask">+ 질문 리서치 의뢰</a>
+{% endcall %}
+{{ scope_tabs("research", here, nums=nums) }}{% endmacro %}
+
+{# 도구 줄: 구분 탭(칸을 똑같이 나눈다) + 찾기 + (고르기 칸). 0건 탭도 늘 보인다 #}
+{% macro tools(request, tabs, label, q, placeholder, pick=none) %}
+<div class="tools r-tools">
+  <nav class="seg r-seg" aria-label="{{ label }}">{% for t in tabs %}<a href="{{ t.href }}"{% if t.active %} aria-current="page"{% endif %}>{% if t.label.startswith("아직 ") %}<span class="r-wide">아직&nbsp;</span>{{ t.label[3:] }}{% else %}{{ t.label }}{% endif %}<b>{{ t.count }}</b></a>{% endfor %}</nav>
+  <form class="search tool-search" method="get" action="{{ request.url.path }}" role="search" aria-label="목록 검색">
+    {% for k, v in request.query_params.multi_items() if k not in ("q", "page", "notice", "nt", "undo_id", "prev") %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label class="sr-only" for="list-q">검색</label>
+    <input id="list-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" autocomplete="off">
+  </form>
+  {% if pick %}{{ pick }}{% endif %}
+</div>{% endmacro %}
+
+{# 확인 표시: 본문 미확인(노랑) / 출처 없음(빨강) #}
+{% macro flag(code) %}{% if code == "unopened" %}<span class="badge tone-warn" data-code="unopened" title="출처는 있지만 서버가 본문을 열어 보지 못했어요">본문 미확인</span>{% elif code in ("nolink", "none") %}<span class="badge tone-bad" data-code="nolink" title="출처 링크가 없어요">출처 없음</span>{% endif %}{% endmacro %}
+
+{# 자료로 담긴 항목의 표시 #}
+{% macro mark(material) %}{% if material %}{% if not is_candidate(material) %}<span class="badge tone-slate" data-m>{{ ont.CANDIDATE_PLACES["solution"] }}</span>{% elif material.candidate_shelved_at %}<span class="badge tone-slate" data-m>{{ ont.CANDIDATE_SHELF }}</span>{% else %}<span class="badge tone-brand" data-m>{{ ont.CANDIDATE_SHORT }}</span>{% endif %}{% endif %}{% endmacro %}
+
+{% macro material_url(m) %}{{ "/research/candidates/" if is_candidate(m) else "/solutions/" }}{{ m.id }}{% endmacro %}
+
+{# 출처 목록: 웹 링크는 새 창, 우리 기록은 칩. 안전하지 않은 주소는 글자만 (link = routers/research._link) #}
+{% macro source_items(sources, src, link, quiet=false) %}{% from "_macros.html" import source_chip %}
+<ul class="sources">{% for s in sources %}<li{% if s.path %} class="r-own"{% endif %}>{% if s.path %}{{ source_chip(src, s.path) }}{% else %}{% set u = link(s.url) %}{% if u.href %}<a href="{{ u.href }}" target="_blank" rel="noopener noreferrer">{{ s.title or u.host }}</a> <span class="muted">({{ u.host }}{% if s.date %}, {{ s.date }}{% endif %})</span>{% else %}{{ s.title }}{% if s.date %} <span class="muted">({{ s.date }})</span>{% endif %}{% endif %}{% if s.opened is false and not quiet %} <span class="muted">· 본문 미확인</span>{% endif %}{% endif %}</li>{% endfor %}</ul>{% endmacro %}

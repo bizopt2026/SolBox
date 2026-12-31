@@ -562,6 +562,8 @@ class Solution(Stamped, Origin, Base):
     origin_item: Mapped[str | None] = mapped_column(String, nullable=True)  # 리서치에서 등록했다면 보고서 안의 위치 ("suggestion:3", "trend:1")
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id"), nullable=True)  # 솔루션 분야 (선택, 비면 "분야 미지정"). 베타 AD
     candidate_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 리서치 자료가 된 때 (있으면 솔루션이 아니라 리서치 자료, app/candidates.py)
+    candidate_shelved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 리서치 자료를 보관한 때 (비면 쓰는 자료, app/research_materials.py)
+    candidate_memo: Mapped[str] = mapped_column(Text, default="", server_default="")  # 리서치 자료에 사람이 덧붙인 메모
 
     partner: Mapped[Partner | None] = relationship(back_populates="solutions")
     field: Mapped[SolutionField | None] = relationship(back_populates="solutions")
@@ -594,6 +596,24 @@ class Solution(Stamped, Origin, Base):
     dept_candidates: Mapped[list[DeptOppSolution]] = relationship(
         back_populates="solution", cascade="all, delete-orphan", passive_deletes=True,
     )  # 이 솔루션을 업셀링 후보로 붙인 본부 영업기회 줄 (R56)
+
+
+class CandidateItem(Base):
+    """리서치 자료가 나온 조사 항목 (표 `candidate_items`, 2026-12-31): 같은 자료에 묶은 다른 조사의 항목, 그리고 조사를 지우기 전에 떠 둔 원래 항목.
+    자료를 처음 만든 항목은 `solutions.origin_*` 에 있고 여기 적지 않는다. `report_id` 는 제약 없는 번호이고 조사를 지우면 비운다 (글은 `data` 에 남는다)."""
+
+    __tablename__ = "candidate_items"
+    __table_args__ = (UniqueConstraint("report_id", "item_key", name="ux_candidate_items_item"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)
+    report_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    item_key: Mapped[str] = mapped_column(String, default="")  # "suggestion:3" / "trend:1"
+    area: Mapped[str] = mapped_column(String, default="")  # suggest / market / tech / policy
+    day: Mapped[date | None] = mapped_column(Date, nullable=True)  # 조사한 날
+    data: Mapped[dict] = mapped_column(JSON, default=dict)  # 그때의 항목 글 {"title", "body", "reason", "sources", "flag"}
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+    created_by_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class SolutionField(Base):
@@ -1079,6 +1099,25 @@ class ResearchReport(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
 
     run: Mapped[ResearchRun] = relationship(back_populates="reports")
+
+
+class MaterialUse(Base):
+    """리서치 자료가 쓰인 곳 한 줄: 자료 하나와 쓰는 기록 하나 (2026-12-31, `app/materials.py`). 사람이 붙인 것과 AI 가 근거로 인용한 것을 한 줄에 함께 적는다.
+    대상 번호는 유형이 여럿이라 제약 없는 응용 수준 키다: 대상을 지우면 `materials` 의 flush 처리기가 이 줄도 지운다."""
+
+    __tablename__ = "material_uses"
+    __table_args__ = (UniqueConstraint("solution_id", "target_type", "target_id", name="uq_material_uses"), Index("ix_material_uses_target", "target_type", "target_id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    solution_id: Mapped[int] = mapped_column(ForeignKey("solutions.id", ondelete="CASCADE"), index=True)  # 리서치 자료 (solutions.candidate_since 가 있는 줄)
+    target_type: Mapped[str] = mapped_column(String)  # ontology.MATERIAL_TARGETS
+    target_id: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")  # 붙인 이유 (본부 영업기회에 반영한 업셀링 포인트의 글)
+    attached_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 사람이 붙인 때
+    attached_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    cited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # AI 가 근거로 인용한 때
+    cited_places: Mapped[list] = mapped_column(JSON, default=list)  # 인용한 자리 ["방향 1", "구성안 3쪽"]. 새 list 를 대입한다
+    excluded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 사람이 이 기록에서 뺀 때 (AI 가 저절로 다시 고르지 않는다)
 
 
 class AppSetting(Base):

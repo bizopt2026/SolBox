@@ -122,11 +122,13 @@ def test_partly_failed_research_run_names_the_failed_part(admin_client, user_cli
     from tests.conftest import finished_run
 
     run = finished_run(db, settings)
-    page = admin_client.get(f"/research/runs/{run.id}").text
-    box = page.split('id="h-failed"')[1].split("</section>")[0]
-    assert "조사하지 못한 항목 1개" in box and "정책" in box and "/retry" in box
-    staff = user_client.get(f"/research/runs/{run.id}").text.split('id="h-failed"')[1].split("</section>")[0]
-    assert "/retry" not in staff and "관리자가 할 수 있어요" in staff
+
+    def box(client):
+        return client.get(f"/research/runs/{run.id}").text.split("<h2><span>정책 동향</span></h2>")[1].split("</section>")[0]
+
+    assert "조사를 끝내지 못했어요" in box(admin_client) and "/retry" in box(admin_client)
+    assert "/retry" not in box(user_client) and "관리자가 할 수 있어요" in user_client.get(f"/research/runs/{run.id}").text
+    assert "정책 조사 실패" in user_client.get("/research").text
 
 
 def test_too_long_field_message_is_korean():

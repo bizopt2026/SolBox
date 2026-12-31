@@ -312,9 +312,8 @@ def test_research_run_has_at_most_one_banner(admin_client, db, settings):
 
     run = finished_run(db, settings)
     page = admin_client.get(f"/research/runs/{run.id}").text
-    head = page.split("<h1")[1].split('class="card')[0]
-    assert head.count('class="notice') == 1  # 알림 한 줄만
-    assert '<details class="research-legend muted">' in page and "<summary>배지 설명</summary>" in page
+    head = page.split("<h1")[1].split('class="r-split"')[0]
+    assert head.count('class="r-warn"') == 1 and 'class="notice' not in head  # 안내는 한 줄만
 
 
 # ---- D9 충돌 화면: 다른 칸 ----

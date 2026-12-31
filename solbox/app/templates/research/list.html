@@ -1,34 +1,22 @@
+{# 리서치 › 조사 내용 (디자인팀 시안 2026-12-31): 달마다 묶은 조사 목록. 제목은 날짜가 아니라 핵심 한 줄 (app/research_view.py) #}
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, pill, title_cell, none_dash %}
+{% from "_macros.html" import pager %}
+{% from "research/_parts.html" import research_head, tools %}
 {% block title %}리서치{% endblock %}
 {% block content %}
-{{ list_head("리서치", pg, q or area, new_url="/research/ask", new_label="+ 질문 리서치 의뢰", type="research_run", setting=(("설정", "/admin/research") if user.role == "admin" else none)) }}{# 로그인한 누구나 질문 리서치를 의뢰한다 (2026-12-21) #}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "분야", q, none, "제목, 시사점, 질문으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
-{% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>조사</th><th class="col-sec">상태</th><th class="col-sec">분야별 동향·질문</th></tr></thead>
-  <tbody>
-  {% for item in pg.items %}
-    {% set run = item.run %}
-    <tr>
-      {% if item.question %}{# 질문 리서치 의뢰: 주제와 질문 수 #}
-      {% call title_cell("/research/runs/" ~ run.id, kdate(run.started_at) ~ " 질문 리서치 · " ~ item.question.topic, item.insight | first_line(110) or none) %}
-        {{ pill("run_status", run.status) }}<span>질문 {{ item.question.questions | length }}개</span>
-      {% endcall %}
-      {% else %}
-      {% call title_cell("/research/runs/" ~ run.id, kdate(run.started_at) ~ " 조사", item.insight | first_line(110) or none) %}
-        {{ pill("run_status", run.status) }}<span>{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}<span class="muted">동향 없음</span>{% endfor %}</span>
-      {% endcall %}
-      {% endif %}
-      <td class="col-sec">
-        {{ pill("run_status", run.status) }}
-        {% if run.status == "running" %}<div hx-get="/research/runs/{{ run.id }}/status" hx-trigger="load" hx-swap="outerHTML"></div>{% endif %}
-      </td>
-      <td class="col-sec">{% if item.question %}질문 {{ item.question.questions | length }}개{% else %}{% for name, count in item.counts %}{{ name }} {{ count }}건{{ " · " if not loop.last }}{% else %}{{ none_dash() }}{% endfor %}{% endif %}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+{{ research_head(user, "research", scope_counts, primary=everything > 0) }}
+{% if not everything %}
+<div class="empty"><p class="muted">아직 조사한 내용이 없어요.<br>{% if schedule_day %}매주 {{ schedule_day }}요일 정기 조사가 끝나거나 질문을 의뢰하면 여기에 쌓여요.{% else %}정기 조사를 켜거나 질문을 의뢰하면 여기에 쌓여요.{% endif %}</p><a class="button primary" href="/research/ask">+ 질문 리서치 의뢰</a></div>
+{% else %}
+{{ tools(request, tabs, "조사 종류", q, "제목, 시사점, 질문으로 찾기") }}
+{% for month, rows in months %}
+<section class="r-mon"><h2>{{ month }}</h2>
+  <div class="r-list">{% for r in rows %}{% set d = r.run.started_at %}
+    <a class="r-row" href="/research/runs/{{ r.run.id }}"><span class="r-d"><b>{{ view.short_day(d) }}</b> {{ view.weekday(d) }}</span><span class="r-t"><strong title="{{ r.title }}">{{ r.title }}</strong><small>{{ r.kind }} · {{ r.counts }}</small>{% if r.hit %}<small class="r-hit">찾은 항목: {{ r.hit }}</small>{% endif %}</span><span class="r-e">{% if r.status %}<span class="badge tone-{{ r.status[0] }}">{{ r.status[1] }}</span>{% endif %}{% if r.picked %}<span class="r-c">{{ ont.CANDIDATE_SHORT }} {{ r.picked }}</span>{% endif %}</span></a>
+  {% endfor %}</div>
+</section>
+{% else %}<div class="empty filtered"><p class="muted">조건에 맞는 항목이 없어요.</p><a class="button" href="/research">조건 지우기</a></div>
+{% endfor %}
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or area, "아직 리서치 결과가 없어요. 주간 조사가 끝나거나 질문 리서치를 의뢰하면 여기에 쌓여요.", clear_url="/research") }}{% endif %}
+{% endif %}
 {% endblock %}

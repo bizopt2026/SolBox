@@ -89,6 +89,8 @@ flowchart LR
 | `app/bm_plan.py`, `business_types.py`, `solution_fields.py` | 사업 모델·신규 사업, 사업방식, 솔루션 분야 |
 | `app/solution_board.py` | 솔루션 한눈판: 카드 묶기, 파트너사명 순서, 회사 꼴 떼기, 열에 고루 나누기 |
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
+| `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
+| `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/proposals.py` | 제안 건 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
@@ -138,7 +140,7 @@ flowchart LR
 
 | 위치 | 내용 |
 | --- | --- |
-| `app.db` | SQLite DB (원본). 모델 표 62개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
+| `app.db` | SQLite DB (원본). 모델 표 64개: 사용자·팀(`users`, `teams`), 대상(`solutions`, `partners`, `customers`, `contacts`, `businesses`(프로젝트), `bms`, `opportunities`, `customer_needs`, `follow_ups`, `activities`, `proposals`, `reports`, `strategies`, `initiatives`, `memos`, `contracts`(계약 기록, 판·검토 의견·요청 자료·첨부·이력은 JSON 칸) …), 계약 연결 표(`opportunity_contracts`, `project_contracts`), 본부 영업기회(`dept_*`), 입찰(`bid_*`), AI(`ai_jobs`, `ai_threads`, `ai_messages`, `intakes`, `research_*`), 리서치 자료(`candidate_items`, `material_uses`), 이력·삭제(`*_changes`, `deletion_logs`), 장치(`form_tokens`, `id_marks`, `app_settings`). 정의는 `app/models.py`. 명함 수신함 등록 대기 `pending_cards`(2026-12-16, 처리하면 명함 내용을 지우고 결과 한 줄만, 30일 지나면 내용 삭제·90일 뒤 줄 삭제) |
 | `uploads/` | 올린 원본 파일 (`uploads/intake/`, `uploads/dept_opportunities/` …). 실패·버림 뒤에도 지우지 않아요 |
 | `uploads/solutions/<번호>/자료글.md`, `uploads/workspaces/<strategy\|initiative>/<번호>/자료글.md` | 그 솔루션·사업 방향·과제의 자료에서 처음 올릴 때 뽑은 글과 출처 (`app/file_texts.py`). 원본에 나중에 DRM 이 걸려도 이 글을 써요. 평문이고, 원본과 함께 백업되고 자료나 그 대상을 지우면 함께 지워져요(못 지운 것은 다음 시작 때 삭제 기록을 보고 정리). `자료글-못읽음-<시각>.md` 는 어느 자료 것인지 모르는 글이에요 |
 | `knowledge/` | DB 와 `자료글.md` 의 Markdown 사본 (AI 가 읽는 용도, 형식 번호 `KNOWLEDGE_FORMAT`). `rebuild-knowledge` 로 다시 만들 수 있어요 |
@@ -151,6 +153,8 @@ flowchart LR
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
 | `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 수주 품의 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
 | `solutions.candidate_since` (2026-12-31) | 비면 솔루션, 날짜가 있으면 리서치 자료(그때부터). 표를 나누지 않아 번호·연결·자료·대화가 그대로예요. 시작 때 `migrate.add_missing_columns` 가 더하고 값은 건드리지 않아요. 한꺼번에 옮긴 기록(번호들·시각·복사본 위치)은 `app_settings` 의 `candidates_moved` |
+| `solutions.candidate_shelved_at`·`candidate_memo` (2026-12-31) | 리서치 자료를 보관한 때(비면 쓰는 자료)와 사람이 덧붙인 메모. 시작 때 `migrate.add_missing_columns` 가 더해요 |
+| `candidate_items` (2026-12-31) | 자료가 나온 조사 항목 한 줄씩: 같은 자료에 묶은 항목, 그리고 조사를 지우기 전에 떠 둔 원래 항목의 글(`data`). 처음 만든 항목은 `solutions.origin_*` 에 있어요. 자료를 지우면 함께 지워지고, 조사를 지우면 `report_id` 만 비어요. 새 표라 시작 때 만들어져요 |
 | `config.toml` (`solbox/`) | 설정 (`secret_key`, 주소·포트, 인증서, `claude_cmd` …). 저장소에 올리지 않아요 |
 
 ## 6. 바깥과 닿는 곳
@@ -179,6 +183,7 @@ flowchart LR
 | 2026-12-31 | 3번 `ai/failures.py`: "확인함"을 누른 실패 번호를 `app_settings.ai_failures_seen` 에 둠. DB 칸 변경 없음 | 최근 AI 오류 확인함 PR |
 | 2026-12-30 | 3번 `ai/failures.py`: "최근 AI 오류"를 해결되지 않은 실패로. DB 변경 없음 | 최근 AI 오류 PR |
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |
+| 2026-12-31 | 리서치 화면: 3번 `research_materials.py`·`research_view.py`, 5번 새 표 `candidate_items`(표 `material_uses` 의 틀도 함께)와 새 칸 둘(시작 때 저절로), 주소 `/research/runs/{번호}/read`, `…/candidate/undo`, `/research/candidates/{번호}/preview·use·shelf·memo` | 리서치 화면 PR |
 | 2026-12-31 | 솔루션 한눈판: 3번 `solution_board.py`, 미리보기 조각 `GET /solutions/{번호}/preview`, 보기 쿠키 `solution_view`. DB 변경 없음 | 솔루션 한눈판 PR |
 | 2026-12-21 | 계약 기록: 3번 `contracts.py`·`routers/contracts.py`, 5번 새 표 `contracts`·`opportunity_contracts`·`project_contracts`(시작 때 `create_all` 이 만듦, 옛 표는 그대로) | 이 PR |
 | 2026-12-21 | 계약서 올리기: 3번 `contract_upload.py`·`ai/contract_tasks.py`, 5번 `contract_work/`, `contracts` 표에 칸 4개(`signed_on`·`payment_terms`·`special_notes`·`source_file`, 시작 때 `migrate.add_missing_columns` 가 더함) | 계약서 올리기 PR |

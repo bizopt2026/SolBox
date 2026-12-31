@@ -1,0 +1,16 @@
+{# 리서치 자료 하나의 내용: 쓰인 곳 → 나온 조사 → 내용 → 제안한 이유 → 사람이 덧붙인 내용 → 출처. 미리보기(_material.html)와 상세(candidate.html)가 함께 쓴다. 값: _candidate_ctx (s, found, uses, added, src, link, view) #}
+{% from "research/_parts.html" import flag, source_items %}
+{% set first = found[0] if found else none %}
+<h3>쓰인 곳{% if uses %} {{ uses | length }}{% endif %}</h3>
+{% if uses %}<ul class="r-from">{% for u in uses %}<li><span class="r-ut">{{ u.label }}</span>{% if u.name %}{% if u.href %}<a href="{{ u.href }}">{{ u.name }}</a>{% else %}{{ u.name }}{% endif %}{% else %}<span class="muted">다른 팀 기록</span>{% endif %} <small class="muted">{{ "AI가 근거로 인용" if u.by == "ai" else "붙여 둠" }}{% if u.where %} · {{ u.where }}{% endif %}</small></li>{% endfor %}</ul>
+{% else %}<p class="muted r-no">아직 쓰인 곳이 없어요.</p>{% endif %}
+<h3>나온 조사</h3>
+{% if found %}<ul class="r-from">{% for f in found %}<li>{% if f.url %}<a href="{{ f.url }}">{{ kdate(f.day) }} {{ f.run_name }}</a>{% else %}<span class="muted">삭제된 조사{% if f.day %} ({{ kdate(f.day) }}){% endif %}</span>{% endif %} <span class="muted">{{ f.area_short }}</span></li>{% endfor %}</ul>
+{% else %}<p class="muted r-no">{{ "삭제된 조사" if s.origin_type == ont.ORIGIN_RESEARCH else "조사 기록이 남아 있지 않아요." }}</p>{% endif %}
+<h3>내용</h3>
+<p class="r-s">{{ (first.body if first else none) or s.description or s.summary or "적힌 내용이 없어요." }}</p>
+{% if first and first.reason %}<h3>제안한 이유</h3><p class="r-s">{{ first.reason }}</p>{% endif %}
+{% if added or s.files %}<h3>사람이 덧붙인 내용</h3><dl class="r-memo">{% for label, text in added %}<div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}{% if s.files %}<div><dt>첨부 파일</dt><dd>{% for f in s.files %}{{ f.original_name }}{{ ", " if not loop.last }}{% endfor %}</dd></div>{% endif %}</dl>{% endif %}
+{% if first %}<h3>출처{% if first.sources %} {{ first.sources | length }}개{% endif %}</h3>
+{% if first.sources %}{{ source_items(first.sources, src, link, quiet=first.flag == "unopened") }}{% else %}<p class="muted r-no">출처가 없어요. 내용을 그대로 쓰지 마세요.</p>{% endif %}{% endif %}
+{% if partly %}<p class="r-un">{{ partly }}</p>{% endif %}

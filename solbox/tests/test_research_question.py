@@ -185,11 +185,11 @@ def test_research_pages_show_question_run(app, db, kim, admin_client, settings, 
     db.expire_all()
     report = db.get(ResearchReport, rid)
     page = admin_client.get("/research").text
-    assert f"질문 리서치 · {EDGE_TOPIC}" in page and "질문 3개" in page
-    run = admin_client.get(f"/research/runs/{report.run_id}").text
-    assert 'id="answers"' in run and "질문 1. " + EDGE_QUESTIONS[0] in run and "KT클라우드가 모듈형" in run
-    assert "2026-12-01" in run and "확인하지 못한 점" in run and "김영업" in run and "질문 의뢰" in run
-    assert admin_client.get("/research?q=모듈형").text.count(f"질문 리서치 · {EDGE_TOPIC}") == 1
+    assert f">{EDGE_TOPIC}</strong>" in page and "질문 조사" in page and "질문 3개" in page
+    run = "".join(admin_client.get(f"/research/runs/{report.run_id}?item={rid}-answer-{i}").text for i in (0, 1))
+    assert EDGE_QUESTIONS[0] in run and "KT클라우드가 모듈형" in run
+    assert "2026-12-01" in run and "확인하지 못한 점" in run and "김영업" in run and "질문 조사" in run
+    assert admin_client.get("/research?q=모듈형").text.count(f">{EDGE_TOPIC}</strong>") == 1
     assert "질문 의뢰" in admin_client.get("/admin/research").text
 
 

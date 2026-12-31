@@ -148,7 +148,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
     var key = e.key;
     if (key === "j" || key === "k") {
-      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title, .ov-board a.ov-item:not(.dim)"))
+      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title, .ov-board a.ov-item:not(.dim), .r-list a.r-row"))
         .filter(function (a) { return a.tagName === "A" && a.offsetParent !== null; });
       if (!links.length) return;
       e.preventDefault();
@@ -1454,8 +1454,8 @@
 // 솔루션 한눈판 (2026-12-31): 솔루션을 누르면 상세로 가는 대신 미리보기를 연다. 위아래 화살표로 다음 솔루션의 미리보기, 다시 누르거나 ✕·Esc 로 닫기.
 // 새 탭으로 열기(Ctrl·⌘·Shift·가운데 단추)는 링크 그대로다. 조각을 못 받으면(로그인 끝남·지워진 솔루션·연결 끊김) 상세 주소로 보낸다.
 (function () {
-  var board = document.querySelector("[data-solution-board]");
-  var panel = document.getElementById("solution-preview");
+  var board = document.querySelector("[data-solution-board], [data-ov-board]");  // 리서치 자료 한눈판도 같은 틀 (2026-12-31)
+  var panel = document.getElementById("solution-preview") || document.querySelector("[data-ov-panel]");
   var scrim = document.querySelector("[data-ov-scrim]");
   if (!board || !panel || !scrim) return;
   document.body.appendChild(scrim);
@@ -1471,7 +1471,7 @@
     cards.forEach(function (c) {
       var at = heights.indexOf(Math.min.apply(null, heights));
       cols[at].appendChild(c);
-      heights[at] += 62 + 26 * c.dataset.rows;
+      heights[at] += 62 + (board.dataset.row || 26) * c.dataset.rows;
     });
     cols.forEach(function (c, i) { c.hidden = i >= n; });
   }
@@ -1499,6 +1499,7 @@
       if (mine !== turn) return;  // 그사이 다른 솔루션을 눌렀거나 닫았다
       panel.classList.toggle("left", item.getBoundingClientRect().right > document.documentElement.clientWidth - 344);  // 오른쪽 칸이 누른 줄을 가리면 왼쪽에서
       panel.innerHTML = html;
+      if (window.htmx) window.htmx.process(panel);
       panel.scrollTop = 0;
       panel.hidden = scrim.hidden = false;
       if (intoPanel || isSheet()) panel.focus({ preventScroll: true });
@@ -1523,4 +1524,100 @@
   panel.addEventListener("click", function (e) { if (e.target.closest("[data-ov-close]")) close(true); });
   scrim.addEventListener("click", function () { close(true); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden && !e.defaultPrevented) { e.preventDefault(); close(true); } });
+})();
+
+// 리서치 조사 상세 (2026-12-31): 목차의 항목을 누르면 화면을 옮기지 않고 읽기 칸만 바꾼다. 위아래 화살표로 다음 항목.
+// 1099px 이하에서는 읽기 칸이 아래에서 올라오는 판이다: 처음에는 닫혀 있고, 항목을 누르면 열린다 (주소에 ?item= 이 있으면 처음부터).
+// 조각을 못 받으면 링크 주소로 그냥 옮겨 간다. 새 탭으로 열기(Ctrl·⌘·Shift·가운데 단추)는 링크 그대로다.
+(function () {
+  var root = document.querySelector("[data-reader]");
+  var slot = root && root.querySelector(".r-slot");
+  if (!slot) return;
+  var narrow = window.matchMedia("(max-width: 1099px)");
+  var scrim = document.createElement("div"), sheet = document.createElement("aside"), x = document.createElement("button"), turn = 0;
+  scrim.className = "ov-scrim r-scrim"; scrim.hidden = true;
+  sheet.className = "r-sheet"; sheet.hidden = true; sheet.setAttribute("aria-label", "항목 읽기");
+  x.type = "button"; x.className = "ghost ov-x"; x.textContent = "✕"; x.setAttribute("aria-label", "읽기 닫기");
+  sheet.appendChild(x);
+  document.body.appendChild(scrim); document.body.appendChild(sheet);
+  root.classList.add("is-live");
+  function read() { return document.getElementById("r-read"); }
+  function row(key) { return root.querySelector('.r-i[data-key="' + key + '"]'); }
+  function open() { return !sheet.hidden; }
+  function place(show) {
+    var node = read();
+    (narrow.matches ? sheet : slot).appendChild(node);
+    sheet.hidden = scrim.hidden = !(narrow.matches && show);
+  }
+  function close(back) {
+    var on = root.querySelector(".r-i.on");
+    sheet.hidden = scrim.hidden = true;
+    if (back && on) on.focus({ preventScroll: true });
+  }
+  function mark(key) {
+    root.querySelectorAll(".r-i.on").forEach(function (a) { a.classList.remove("on"); a.removeAttribute("aria-current"); });
+    var on = row(key);
+    if (on) { on.classList.add("on"); on.setAttribute("aria-current", "true"); on.scrollIntoView({ block: "nearest" }); }
+    return on;
+  }
+  function go(link, focusRow) {
+    var mine = ++turn;
+    fetch(link.getAttribute("data-read"), { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || r.redirected) throw new Error("read");
+      return r.text();
+    }).then(function (html) {
+      if (mine !== turn) return;
+      var box = document.createElement("div");
+      box.innerHTML = html;
+      var fresh = box.querySelector("#r-read"), old = read();
+      if (!fresh || !old) throw new Error("read");
+      old.replaceWith(fresh);
+      if (window.htmx) window.htmx.process(fresh);
+      place(true);
+      if (narrow.matches) sheet.scrollTop = 0; else if (fresh.getBoundingClientRect().top < 0) root.scrollIntoView({ block: "start" });
+      var on = mark(fresh.dataset.item);
+      history.replaceState(history.state, "", link.href);
+      if (focusRow && on && !narrow.matches) on.focus({ preventScroll: true });
+      else if (narrow.matches) fresh.focus({ preventScroll: true });
+    }).catch(function () { if (mine === turn) window.location.href = link.href; });
+  }
+  function plain(e) { return !(e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey); }
+  document.addEventListener("click", function (e) {
+    var link = e.target.closest("a[data-read]");
+    if (!link || !plain(e)) return;
+    e.preventDefault();
+    go(link, false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && open() && !e.defaultPrevented) { e.preventDefault(); close(true); return; }
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+    if (!e.target.closest(".r-i, .r-read") || e.target.matches("input, textarea, select")) return;
+    var rows = Array.prototype.slice.call(root.querySelectorAll(".r-i")), at = rows.indexOf(e.target.closest(".r-i") || root.querySelector(".r-i.on"));
+    var next = rows[at + (e.key === "ArrowDown" ? 1 : -1)];
+    e.preventDefault();
+    if (next) go(next, true);
+  });
+  x.addEventListener("click", function () { close(true); });
+  scrim.addEventListener("click", function () { close(true); });
+  document.body.addEventListener("htmx:afterSettle", function (e) { if (e.target && e.target.id === "r-read" && narrow.matches && !sheet.contains(e.target)) place(open()); });
+  narrow.addEventListener("change", function () { place(false); });
+  place(/[?&]item=/.test(location.search));
+  if (!narrow.matches && /[?&]item=/.test(location.search)) { var on = root.querySelector(".r-i.on"); if (on) on.scrollIntoView({ block: "nearest" }); }
+})();
+
+// 리서치 화면의 "쓰기" 칸 여닫기, 그리고 담기·붙이기 알림은 잠시 뒤 사라진다 (되돌리기를 누를 시간은 준다)
+(function () {
+  var gone;
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-use]"), box = b && document.getElementById(b.getAttribute("aria-controls"));
+    if (!box || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    box.hidden = !box.hidden;
+    b.setAttribute("aria-expanded", String(!box.hidden));
+  });
+  document.addEventListener("htmx:oobAfterSwap", function (e) {
+    if (!e.target || e.target.id !== "r-toast") return;
+    clearTimeout(gone);
+    gone = setTimeout(function () { var t = document.getElementById("r-toast"); if (t) t.textContent = ""; }, 10000);
+  });
 })();

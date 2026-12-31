@@ -65,11 +65,11 @@ def test_follow_up_runs_with_context_and_appends_to_root(app, db, user_client, d
     assert request_part == "주제: EdgeDC 사업 검토\n1. 첫 모듈은 언제 들어서나?"  # 의뢰 구역에는 사용자가 적은 글만
     assert "앞선 답: KT클라우드가 모듈형 DC 를 발표했어요." in prior_part and "앞선 질문: KT클라우드의 모듈형 DC 계획은?" in prior_part
     page = user_client.get(f"/research/runs/{run_id}").text
-    assert "KT클라우드가 모듈형" in page and "첫 모듈은 2027년에 들어선다고 해요." in page and f'id="fu-{fu[0].id}"' in page
+    assert "KT클라우드가 모듈형" in page and f'id="fu-{fu[0].id}"' in page and "첫 모듈은 2027년에 들어선다고 해요." in user_client.get(f"/research/runs/{run_id}/read?item={fu[0].id}-answer-0").text
     listing = user_client.get("/research").text
-    assert listing.count("질문 리서치 · EdgeDC 사업 검토") == 1  # 후속은 목록에 따로 나오지 않는다
+    assert listing.count(">EdgeDC 사업 검토</strong>") == 1  # 후속은 목록에 따로 나오지 않는다
     r = user_client.get(f"/research/runs/{fu[0].run_id}", follow_redirects=False)  # 후속 실행 주소는 원래 화면의 그 자리로
-    assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{run_id}#fu-{fu[0].id}"
+    assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{run_id}?item={fu[0].id}-answer-0#fu-{fu[0].id}"
 
 
 def test_second_follow_up_gets_earlier_follow_up_as_context(app, db, done_root, settings, fake_claude):
@@ -189,6 +189,6 @@ def test_failed_follow_up_is_reachable_from_the_system_page_and_retried_by_admin
     fake_claude.set(mode="ok", result=json.dumps(SECOND, ensure_ascii=False))
     assert admin_client.post(f"/research/reports/{fid}/retry", follow_redirects=False).status_code == 303
     _drain(app, settings)
-    page = admin_client.get(f"/research/runs/{root_run}").text
+    page = admin_client.get(f"/research/runs/{fu_run}").text  # 끝나면 같은 링크가 그 답을 읽기 칸에 편다
     assert "첫 모듈은 2027년에 들어선다고 해요." in page and button not in page
     assert "해당 화면 열기" not in admin_client.get("/admin/system").text

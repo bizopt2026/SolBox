@@ -3,6 +3,7 @@
 {% from "_related.html" import related_card, main_cards %}
 {% block title %}{{ solution.name }}{% endblock %}
 {% block content %}
+{% set s = solution %}
 {# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다 #}
 {{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge(),
                primary=("AI 대화", "/ai/solution/" ~ solution.id)) }}
@@ -12,7 +13,15 @@
     {% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
     {% set origin_link %}{% if origin %}{% if origin.href %}<a href="{{ origin.href }}">{{ origin.label }}</a>{% else %}{{ origin.label }}{% endif %}{% endif %}{% endset %}
     {% set bt_cell %}{% if solution.business_type_rows %}<ul class="bt-list">{% for r in solution.business_type_rows %}<li>{{ pill("business_type", r.business_type) }}{% if r.memo %} <span class="bt-note">{{ r.memo }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endset %}
-    {{ props_card("내용", [("한 줄 소개", solution.summary), ("상세 설명", solution.description), ("나온 조사", origin_link | trim), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), bt_cell | trim), ("태그", tag_chips)], "/solutions/" ~ solution.id ~ "/edit") }}
+    <section class="card r-body" id="content">{% if use %}<p class="ov-acts"><a class="button primary" href="/research/candidates/{{ s.id }}?use={{ use.kind }}" data-use aria-expanded="{{ "true" if use_open else "false" }}" aria-controls="r-use">쓰기</a></p>
+      <div class="r-use" id="r-use" role="group" aria-label="어디에 쓸까요"{% if not use_open %} hidden{% endif %}>{% include "research/_use.html" %}</div>{% endif %}{% include "research/_material_body.html" %}</section>
+    <section class="card stack" id="memo" aria-labelledby="h-memo"><h2 id="h-memo">메모</h2>
+      <form method="post" action="/research/candidates/{{ solution.id }}/memo" class="stack"><input type="hidden" name="was" value="{{ solution.candidate_memo }}">
+        <label class="sr-only" for="r-memo">메모</label><textarea id="r-memo" name="memo" rows="3" maxlength="{{ memo_max }}" placeholder="이 자료에 덧붙일 내용">{{ solution.candidate_memo }}</textarea>
+        <div class="row"><button type="submit" class="small">메모 저장</button></div></form>
+      <form method="post" action="/research/candidates/{{ solution.id }}/shelf">{% if solution.candidate_shelved_at %}<button type="submit" class="small">다시 꺼내기</button> <span class="muted">보관한 자료예요. 고르는 칸과 AI 재료에서 빠져 있어요.</span>{% else %}<input type="hidden" name="on" value="1"><button type="submit" class="small ghost">{{ ont.CANDIDATE_SHELF }}하기</button>{% endif %}</form>
+    </section>
+    {{ props_card("등록한 글", [("한 줄 소개", solution.summary), ("상세 설명", solution.description), ("나온 조사", origin_link | trim), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), bt_cell | trim), ("태그", tag_chips)], "/solutions/" ~ solution.id ~ "/edit") }}
     {% include "solutions/_files_card.html" %}
     {{ main_cards(main, show_empty=false) }}
   </div>

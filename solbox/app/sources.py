@@ -5,7 +5,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app import labels, ontology
+from app import candidates, labels, ontology
 from app import ui as _ui
 from app.models import Activity, ResearchReport, Solution, SolutionFile
 
@@ -62,7 +62,8 @@ def _describe(db: Session, path: str, fmt=None) -> dict:
         sol = db.get(Solution, f.solution_id) if f is not None and str(f.solution_id) == v["solution_id"] else None
         if f is None or sol is None:
             return _plain(path)
-        return {"label": f"{f.original_name} ({sol.name})", "url": ontology.detail_url("solution", sol.id), "kind": t.kind_label}
+        return {"label": f"{f.original_name} ({sol.name})", "url": candidates.url(sol.id) if candidates.is_candidate(sol) else ontology.detail_url("solution", sol.id),
+                "kind": t.kind_label}
     if code == "research_report":
         r = db.get(ResearchReport, int(v["id"]))
         if r is None or (v["tag"] in ("suggest", "question") if r.kind == "area" else v["tag"] != r.kind):
@@ -77,6 +78,11 @@ def _describe(db: Session, path: str, fmt=None) -> dict:
     obj = db.get(t.model, int(v["id"]))  # solution / customer / project / partner / opportunity / bm
     if obj is None:
         return _restricted(db, t.model, int(v["id"]), t.kind_label) or _plain(path)
+    if candidates.is_candidate(obj):  # 리서치 자료: 자료 하나로 잇고 (거기서 원래 조사로 간다) 근거 상태를 함께 보인다
+        from app import materials
+
+        m = materials.info(db, obj)
+        return {"label": f"{m.name} · {m.day_text if fmt else m.day.isoformat() + ' 조사'}", "url": m.url, "kind": ontology.CANDIDATE_PLACES["candidate"], "flag": m.flag, "tone": m.tone}
     return {"label": obj.name, "url": t.url(obj.id), "kind": t.kind_label}
 
 

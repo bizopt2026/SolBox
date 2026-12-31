@@ -129,9 +129,9 @@ def test_research_registration_sets_origin_and_blocks_duplicates(user_client, db
     r = _research_post(user_client, run, sug, 0)
     assert r.status_code == 303
     new = db.query(Solution).execution_options(**candidates.WITH).filter_by(origin_type="research").one()
-    assert new.origin_id == sug.id and nloc(r) == f"/ai/solution/{new.id}?notice=candidate_registered"
-    again = _research_post(user_client, run, sug, 0)  # 같은 제안을 다시 등록해도 새로 만들지 않고 이미 등록된 솔루션으로 보낸다
-    assert again.status_code == 303 and nloc(again) == f"/ai/solution/{new.id}?notice=already_registered"
+    assert new.origin_id == sug.id and nloc(r) == f"/research/runs/{run.id}?item={sug.id}-suggestion-0&undo_id={new.id}&notice=candidate_registered"
+    again = _research_post(user_client, run, sug, 0)  # 같은 제안을 다시 담아도 새로 만들지 않고 그 자리에서 알려 준다
+    assert again.status_code == 303 and nloc(again) == f"/research/runs/{run.id}?item={sug.id}-suggestion-0&notice=already_registered"
     assert db.query(Solution).execution_options(**candidates.WITH).filter_by(origin_type="research").count() == 1
     tech = db.query(ResearchReport).filter_by(run_id=run.id, area="tech").one()
     _research_post(user_client, run, tech, 0, source="trend")  # 같은 보고서가 아니라 다른 항목이면 따로 등록된다
@@ -146,7 +146,7 @@ def test_deleted_registered_solution_can_be_registered_again(user_client, db, se
     _research_post(user_client, run, sug, 0)
     first = db.query(Solution).execution_options(**candidates.WITH).filter_by(origin_type="research").one()
     assert user_client.post(f"/solutions/{first.id}/delete", follow_redirects=False).status_code == 303
-    assert "자료로 담음" not in user_client.get(f"/research/runs/{run.id}").text
+    assert "자료로 담았어요" not in user_client.get(f"/research/runs/{run.id}?item={sug.id}-suggestion-0").text
     _research_post(user_client, run, sug, 0)
     assert db.query(Solution).execution_options(**candidates.WITH).filter_by(origin_type="research").count() == 1
 
@@ -155,15 +155,17 @@ def test_run_page_marks_registered_suggestions_and_trends(user_client, db, setti
     run = finished_run(db, settings)
     sug = db.query(ResearchReport).filter_by(run_id=run.id, kind="suggest").one()
     tech = db.query(ResearchReport).filter_by(run_id=run.id, area="tech").one()
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert "자료로 담음" not in page and page.count(">자료로 담기</button>") == 3  # 새 제안 1 + 동향 2 (밀기 제안에는 버튼이 없다)
+
+    def marks(page):
+        return page.split('class="r-idx"')[1].split('class="r-slot"')[0].count("data-m>자료<")
+
+    assert marks(user_client.get(f"/research/runs/{run.id}").text) == 0
     _research_post(user_client, run, sug, 0)
     sol = db.query(Solution).execution_options(**candidates.WITH).filter_by(origin_id=sug.id).one()
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert page.count("자료로 담음") == 1 and f'href="/research/candidates/{sol.id}"' in page and page.count(">자료로 담기</button>") == 2
+    page = user_client.get(f"/research/runs/{run.id}?item={sug.id}-suggestion-0").text
+    assert marks(page) == 1 and f'href="/research/candidates/{sol.id}"' in page and ">자료로 담기</button>" not in page and "이 조사의 자료 1건" in page
     _research_post(user_client, run, tech, 1, source="trend")
-    page = user_client.get(f"/research/runs/{run.id}").text
-    assert page.count("자료로 담음") == 2 and page.count(">자료로 담기</button>") == 1
+    assert marks(user_client.get(f"/research/runs/{run.id}").text) == 2
 
 
 # ---- 화면 ----
@@ -242,7 +244,9 @@ def test_deleting_research_run_clears_origin_ids_and_shows_deleted(user_client, 
     assert kept.origin_id == 99999  # 다른 보고서를 가리키는 값은 건드리지 않는다
     assert _line(user_client.get(f"/solutions/{sol.id}").text) == "유래: 리서치 (조사 삭제됨)"
     listed = user_client.get("/research/candidates").text  # 조사를 지워도 담은 자료는 남고 AI 대화도 열린다
-    assert sol.name in listed and "조사 삭제됨" in listed and user_client.get(f"/ai/solution/{sol.id}").status_code == 200
+    assert sol.name in listed and user_client.get(f"/ai/solution/{sol.id}").status_code == 200
+    preview = user_client.get(f"/research/candidates/{sol.id}/preview").text
+    assert "삭제된 조사" in preview and "DR 사업자 탐색" in preview and "전기요금 정책 변화" in preview
 
 
 def test_dangling_research_origin_without_clearing_still_reads_as_deleted(user_client, db):

@@ -206,7 +206,7 @@ def test_every_page_uses_the_page_header_macro():
     for rel, text in _top_level_templates():
         if not re.search(r"\{%\s*extends", text) or rel in HEADER_EXEMPT:
             continue
-        if not re.search(r"\b(page_header|list_head|detail_head)\(", text):  # 목록·상세 제목 줄은 page_header 를 감싼 것
+        if not re.search(r"\b(page_header|list_head|detail_head|research_head)\(", text):  # 목록·상세 제목 줄은 page_header 를 감싼 것
             missing.append(rel)
     assert not missing, f"page_header 를 쓰지 않는 화면: {missing}"
 
