@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, lineage, materials as using, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, lineage, materials as using, next_step, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -569,6 +569,13 @@ def undo_move(admin: User = Depends(require_admin), db: Session = Depends(get_db
     return notices.redirect(f"{CANDIDATES}/move", "candidates_undone" if ids else "candidates_undo_none")
 
 
+def detail_ctx(db: Session, user: User, solution: Solution, use: str = "", uq: str = "") -> dict:
+    """리서치 자료 상세가 더 받는 값. 자료를 올린 뒤처럼 다른 라우터가 다시 그릴 때도 같다 (`solutions.detail_page` 가 부른다)."""
+    ctx = _candidate_ctx(db, user, solution, use, uq)
+    ns = next_step.for_materials(db, user, [solution], {solution.id: len(ctx["uses"])}).get(solution.id)
+    return {**{k: v for k, v in ctx.items() if k != "s"}, "use_open": bool(use) and ctx["use"] is not None, "ns": ns}
+
+
 @router.get("/candidates/{solution_id}")
 def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = "", notice: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     solution = get_or_404(db, Solution, solution_id)
@@ -579,8 +586,7 @@ def candidate_page(solution_id: int, request: Request, use: str = "", uq: str = 
         code = notices.lookup(notice)
         return render(request, "research/_material.html", use_open=True, done=code, put=(kind, target) if code and notice == "material_attached" and kind in _use_kinds() and target.isdigit() else None,
                       **_candidate_ctx(db, user, solution, kind))
-    ctx = _candidate_ctx(db, user, solution, use, uq)
-    return detail_page(request, db, user, solution, use_open=bool(use), **{k: v for k, v in ctx.items() if k != "s"})
+    return detail_page(request, db, user, solution, **detail_ctx(db, user, solution, use, uq))
 
 
 def _ensure_can_move(user: User, solution: Solution) -> None:

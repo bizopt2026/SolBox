@@ -45,11 +45,11 @@ def test_partner_strip_registers_and_shows_solutions(world, db):
     db.add(p)
     db.commit()
     page = _page(world, f"/partners/{p.id}")
-    assert _blue(page) == [("a", f"/solutions/new?partner_id={p.id}")] and "솔루션 보기" not in _strip(page)
+    assert _blue(page) == [("a", f"/solutions/new?partner_id={p.id}")] and "제안 만들기" not in _strip(page)
     s = Solution(name="충전기", partner_id=p.id)
     db.add(s)
     db.commit()
-    assert f'href="/solutions/{s.id}"' in _strip(_page(world, f"/partners/{p.id}"))
+    assert _blue(_page(world, f"/partners/{p.id}")) == [("a", f"/proposals/new?solution_id={s.id}")]  # 솔루션이 있으면 제안으로 이어진다
     db.add(Solution(name="저장 장치", partner_id=p.id))
     db.commit()
     assert "partner_id" in _strip(_page(world, f"/partners/{p.id}"))
@@ -115,4 +115,5 @@ def test_a_missing_bm_is_the_same_as_none(world, db):
 
 def test_new_business_keeps_its_own_steps(world, db):
     b = _bm(db, world, name="새 구독", kind="new", dev_stage="idea")
-    assert _strip(_page(world, f"/bms/{b.id}")) == ""
+    strip = _strip(_page(world, f"/bms/{b.id}"))
+    assert "/opportunities/new" not in strip and 'data-next="stage"' in strip  # 영업기회가 아니라 개발 단계를 하나씩

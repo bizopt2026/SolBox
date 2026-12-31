@@ -50,7 +50,7 @@ def test_header_actions_respect_delete_permission(user_client, db):
 def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
     expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/", "/projects": "/activities/new?project_id=",
-                "/partners": "/solutions/new?partner_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
+                "/partners": "/proposals/new?solution_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
     objs["/opportunities"].next_step = "견적 보내기"  # 적어 둔 할 일이 있으면 파란 버튼은 "끝냈어요"이고 다음 걸음은 옆 버튼이다 (2027-01-01)
     db.commit()
     strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"/opportunities/{objs['/opportunities'].id}").text, re.S).group(0)
