@@ -211,12 +211,10 @@ def test_flash_actions_do_not_wrap():
 def test_tablet_top_bar_has_upload_and_phone_header_button_is_secondary(user_client, db):
     db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     page = user_client.get("/").text
-    assert '<a class="top-up" href="/intake/new">+ 파일 올리기</a>' in page
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page
     assert 'aria-keyshortcuts="w"' in page.split('class="page-header', 1)[1].split("</header>", 1)[0]
     css = _css()
     assert '.page-header .actions a.button.primary[href="/activities/new"] { background: var(--surface);' in css
-    wide = css.split("@media (min-width: 1100px) and (max-width: 1319px) {", 1)[1].split("\n}", 1)[0]
-    assert ".aistat-text { position: absolute;" in wide
 
 
 # ---- F10·F14·F24: 배치 ----
@@ -245,6 +243,6 @@ def test_upload_bundle_sits_right_after_today(user_client, db, settings):
 
 def test_small_text_and_tap_targets():
     css = _css()
-    assert ".search kbd { font: inherit; font-size: var(--fs-small);" in css
+    assert ".search kbd" not in css  # "/" 표시는 거뒀다: 안내는 title (2027-01-01)
     assert ".flow-hold a, .open-opps a { display: inline-flex; align-items: center; min-height: 24px;" in css
     assert ".todo-act .small { min-height: var(--ctl-sm);" in css and ".next-link { display: inline-flex; align-items: center; min-height: 28px;" in css

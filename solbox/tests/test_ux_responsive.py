@@ -34,7 +34,7 @@ def test_top_row_is_sticky_and_sidebar_becomes_top_strip_when_narrow(admin_clien
     css = admin_client.get("/static/app.css").text
     assert re.search(r"\.top \{ position: sticky; top: 0; z-index: 20;", css)
     assert re.search(r"\.side \{ position: sticky; top: 0; height: 100vh;", css)
-    assert "@media (max-width: 1099px)" in css and ".side { position: static;" in css
+    assert "@media (max-width: 1099px)" in css and ".side[data-locked] { position: static;" in css
 
 
 def test_narrow_menu_cue_and_tap_target_rules():
@@ -42,7 +42,7 @@ def test_narrow_menu_cue_and_tap_target_rules():
     css = (APP_DIR / "static" / "app.css").read_text(encoding="utf-8")
     js = (APP_DIR / "static" / "app.js").read_text(encoding="utf-8")
     narrow = css[css.index("@media (max-width: 1099px)"):]
-    assert ".side-nav::after" in narrow and "linear-gradient" in narrow and ".side-nav.at-end::after" in narrow
+    assert ".m-menu-panel .navg a, .m-menu-panel .navg-fold summary { min-height: 48px;" in narrow  # 가로로 미는 메뉴 줄은 거뒀다 (2027-01-01)
     assert "min-height: 40px" in css.split("좁은 화면: 누르는 곳은")[1]
     menu_js = js.split("사이드 메뉴: 현재 항목이 보이게")[1].split("체크 상자 목록")[0]
     assert "topNav.scrollLeft" in menu_js and "topNav.scrollTop" in menu_js and "scrollIntoView" not in menu_js.split("전체 검색")[0]

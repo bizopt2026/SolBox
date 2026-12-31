@@ -77,7 +77,7 @@ def test_search_suggest_fragment_and_create_with_name(user_client, db):
     db.add(Customer(name="한빛에너지"))
     db.commit()
     frag = user_client.get("/search/suggest?q=한빛").text
-    assert "한빛에너지" in frag and "모든 결과 보기" in frag and "<html" not in frag
+    assert '<span class="sg-label"><b>한빛</b>에너지</span>' in frag and "모든 결과 보기" in frag and "<html" not in frag
     none = user_client.get("/search/suggest?q=없는이름").text
     assert "맞는 것이 없어요" in none and "/customers/new?name=" in none
     assert user_client.get("/search/suggest?q=").text.strip() == ""

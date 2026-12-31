@@ -27,6 +27,6 @@ def search_suggest(request: Request, q: str = "", user: User = Depends(require_u
     rows = []
     for g in result["groups"]:
         for i in g["rows"][:2]:
-            rows.append({**i, "kind": g["label"]})
+            rows.append({**i, "kind": g["label"], "marked": search.marked(i["label"], result["q"])})
     return render(request, "search/_suggest.html", result=result, rows=rows[: search.SUGGEST_LIMIT],
                   quick=search.quick_actions(q, with_name=result["state"] == "none"))
