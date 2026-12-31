@@ -209,18 +209,25 @@ JOB_KINDS = {
     "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
 }
 
-# AI 작업 종류별 예상 시간 (대기 안내에 쓴다)
+# 예상 시간을 적어 두지 않고 끝난 같은 작업의 실제 시간을 보이는 종류 (`app/job_progress.py`)
+JOB_TIMED = ("proposal_directions", "proposal_outline", "proposal_slide")
+
+# 구성안 만들기의 단계 (처리기가 실제로 시작할 때 `AIJob.progress` 에 적는다). 순서가 곧 진행 순서
+OUTLINE_STEPS = {
+    "skills": {"name": "지침", "doing": "작성 지침 고르는 중", "again": "작성 지침 다시 고르는 중", "slide": "작성 지침 고르는 중", "slide_of": "작성 지침 고르는 중"},
+    "draft": {"name": "초안", "doing": "초안 쓰는 중", "again": "초안 다시 쓰는 중", "slide": "초안 {n}장째 쓰는 중", "slide_of": "초안 {total}장 중 {n}장째 쓰는 중"},
+    "review": {"name": "검토", "doing": "초안 검토하는 중", "again": "초안 다시 검토하는 중", "slide": "검토본 {n}장째 쓰는 중", "slide_of": "검토본 {total}장 중 {n}장째 쓰는 중"},
+}
+
+# AI 작업 종류별 예상 시간 (대기 안내에 쓴다). `JOB_TIMED` 는 여기 없다
 JOB_EXPECTED = {
     "activity_structure": "보통 20초 안에",
     "memo_minutes": "보통 1분 안에 (긴 전사록은 더 걸려요)",
     "solution_draft": "보통 30초 안에",
-    "proposal_directions": "보통 1분 안에",
     "proposal_chat": "보통 1분 안에",
     "cowork_chat": "보통 1분 안에",
     "cowork_web": "보통 2~5분 (형식 오류로 한 번 더 돌면 길게 20분)",
     "alignment_check": "보통 1분 안에",
-    "proposal_outline": "보통 2분 안에",
-    "proposal_slide": "보통 1분 안에",
     "research_area": "분야마다 1~2분",
     "research_suggest": "보통 1분 안에",
     "research_question": "질문마다 1~3분",

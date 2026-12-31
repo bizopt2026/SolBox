@@ -77,21 +77,41 @@ def prompt_constants() -> dict[str, str]:
     }
 
 
+STREAM_FALLBACK_KINDS = ("bad_output", "unknown")  # 인증·한도·네트워크·시간 초과는 다시 실행해도 같으니 대체 실행하지 않는다
+
+
+def _stream_or_run(runner: ClaudeRunner, prompt: str, on_text: Callable[[str], None], options: dict) -> str:
+    """실시간으로 답을 받는다. 글이 한 글자도 오기 전에 스트리밍이 깨졌으면 한 번만 스트리밍 없이 다시 받는다 (진행 표시만 덜 보인다)."""
+    got_text = [False]
+
+    def heard(text: str) -> None:
+        got_text[0] = True
+        on_text(text)
+
+    try:
+        return runner.run_stream(prompt, on_text=heard, **options)
+    except ClaudeError as e:
+        if got_text[0] or e.kind not in STREAM_FALLBACK_KINDS:
+            raise
+        log.warning("AI 스트리밍 실패, 스트리밍 없는 실행으로 대체해요 (%s): %s", e.kind, e.message)
+    return runner.run(prompt, **options)
+
+
 def run_json(
     db: Session, runner: ClaudeRunner, prompt: str, model: type[T], settings: Settings,
     *, allowed_tools: tuple[str, ...] | list[str] = DEFAULT_TOOLS,
     timeout_s: int | None = None, cwd: Path | None = None, file_scope: bool = False,
+    on_text: Callable[[str], None] | None = None, on_retry: Callable[[], None] | None = None,
 ) -> T:
     """프롬프트를 실행해 JSON 을 `model` 로 검증한다. 형식 오류(bad_output)면 한 번만 다시 시도한다.
 
-    CLI 는 오래 걸리므로 실행 전에 `db` 의 읽기 트랜잭션을 끝낸다 (호출자는 DB 읽기를 먼저 마쳐야 한다)."""
+    CLI 는 오래 걸리므로 실행 전에 `db` 의 읽기 트랜잭션을 끝낸다 (호출자는 DB 읽기를 먼저 마쳐야 한다).
+    `on_text` 를 주면 실시간(스트리밍)으로 받으며 누적 글을 넘기고, `on_retry` 는 다시 시도하기 직전에 부른다 (진행 표시용)."""
     for attempt in (1, 2):
         db.rollback()
         extra = {"file_scope": True} if file_scope else {}  # 다른 작업의 호출 모양은 그대로 둔다
-        text = runner.run(
-            prompt, allowed_tools=allowed_tools,
-            timeout_s=settings.ai_timeout_s if timeout_s is None else timeout_s, cwd=cwd, **extra,
-        )
+        options = dict(allowed_tools=allowed_tools, timeout_s=settings.ai_timeout_s if timeout_s is None else timeout_s, cwd=cwd, **extra)
+        text = runner.run(prompt, **options) if on_text is None else _stream_or_run(runner, prompt, on_text, options)
         try:
             return parse_json_output(text, model)
         except ClaudeError as e:
@@ -100,6 +120,8 @@ def run_json(
             log.warning("AI 응답 형식 오류 (시도 %s): %s", attempt, e.message)
             if attempt == 2:
                 raise ClaudeError("bad_output", BAD_OUTPUT_MESSAGE) from e
+            if on_retry is not None:
+                on_retry()
     raise ClaudeError("bad_output")  # 도달하지 않는다
 
 

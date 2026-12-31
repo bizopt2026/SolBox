@@ -895,6 +895,7 @@ class AIJob(Base):
     result: Mapped[str] = mapped_column(Text, default="")
     error_kind: Mapped[str] = mapped_column(String, default="")
     error: Mapped[str] = mapped_column(Text, default="")
+    progress: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # 구성안 만들기의 단계·장 번호·단계별 걸린 초 (`app/job_progress.py`). 제안 내용은 적지 않는다
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)  # 상단 줄 AI 상태가 "마지막으로 끝난 작업" 을 이 열로 찾는다

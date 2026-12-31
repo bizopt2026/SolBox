@@ -107,6 +107,7 @@ flowchart LR
 | `app/reports.py`, `report_periods.py`, `report_files.py` | 업무 보고 |
 | `app/intake.py`, `extract.py`, `transcribe.py`, `cardfile.py`, `cardplan.py` | 올리기 (묶음, 글 뽑기, 받아쓰기, 명함 파일) |
 | `app/deck.py`, `deck_layouts.py`, `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py` | 제안서 PPT: 뼈대, 장 모양 7종, 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
+| `app/job_progress.py` | 제안 AI 작업의 진행 표시: 단계 기록, 흘러오는 글에서 장 세기, 지난 시간으로 어림 비율 |
 | `app/internal_net.py` | 사내망 주소 찾기(사설·IPv6·숫자 IP 변형·점 없는 호스트·사내 이름·설정 도메인): 질문 리서치 의뢰 거절, 리서치 출처·답 걸러내기 (보안팀 2026-12-21) |
 | `app/research.py` | 주간 웹 리서치, 질문 리서치 의뢰(`start_question`: 웹 `/research/ask` `via="web"`, 명령줄 `research-ask` `via="cli"`), 이어서 묻기(`start_follow_up`: 원래 보고서 번호 `follow_up_of`·앞선 질문과 답 `context` 를 의뢰에 담은 새 질문 리서치) |
 | `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`, 공고서 첨부 링크 `bids.doc_files` — 서버는 받지 않고 브라우저가 나라장터 주소를 바로 엶), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
@@ -184,6 +185,7 @@ flowchart LR
 | --- | --- | --- |
 | 2026-12-31 | 받은 메모 → 회의록: 3번 `minutes.py`·`ai/minutes_tasks.py`, 5번 표 `activity_transcripts` 와 새 칸 `memos.skipped_at`·`record_job_id`·`returned_at`, `activities.review_state`·`review_draft`·`reviewed_at` (시작 때 `migrate` 가 옛 DB 에 더함) | 받은 메모 PR |
 | 2026-12-30 | 구성안 장에 보조 칸(`remains`·`decide`·`how`·`steps[].tasks`·`output`, 카드 장의 `kpis`·그래프 칸)을 더함. JSON 칸이라 DB 변경 없음, 옛 구성안은 칸 없이 그대로 그림 | 제안서 PPT 품질 PR |
+| 2026-12-31 | AI 작업에 `progress`(JSON, 비어 있을 수 있음) 칸을 더함: 구성안 만들기의 단계·장 번호·단계별 걸린 초. 시작 때 `migrate.add_missing_columns` 가 더하고 옛 행은 비어 있음. 구성안 JSON 에 `made`(만든 기준·지침 고르기 지문)를 더함 | 구성안 진행 표시 PR |
 | 2026-12-30 | 3번 `leftovers.py`: 통째로 지울 때 남는 원본 정리, 시작 때 `rebuild_if_stale` 다음에 한 번. DB 변경 없음 | 남은 원본 정리 PR |
 | 2026-12-31 | 팀 대화 ①: 3번 `team_chat.py`·`routers/team_chat.py`, 5번 새 표 네 개(시작 때 `create_all` 이 만듦)와 새 칸 `activities.from_team_chat`(시작 때 `migrate` 가 옛 DB 에 더함, 팀 대화의 후속 조치를 모을 기록의 표시로 아직 쓰지 않음) | 팀 대화 ① PR |
 | 2026-12-31 | 팀 대화 ②·③: `visibility.py` 가 팀 대화에서 나온 활동 기록·후속 조치를 모든 읽기에서 기본으로 뺌(AI·예약 작업·명령줄 포함), 색인 `ix_activities_team_chat`(시작 때 옛 DB 에도 더함), 소속 팀을 바꾼 기록 새 표 `user_team_changes`(시작 때 `create_all` 이 만듦) | 팀 대화 ②③ PR |

@@ -1,17 +1,22 @@
-{# 구역 안의 진행 상자: 이 구역의 AI 작업(방향·구성안)이 대기·진행 중일 때 그 구역 맨 위에 그린다 (쪽 맨 위 진행 줄이 화면 밖이어도 보이게).
+{# 구역 안의 진행 상자: 이 구역의 AI 작업(방향·구성안·한 장 다시 쓰기)이 대기·진행 중일 때 그 구역 맨 위에 그린다 (쪽 맨 위 진행 줄이 화면 밖이어도 보이게).
    `section`: directions / outline. 2초마다 `/proposals/{id}/progress` 를 불러 바꾸고, 끝나면 서버가 쪽을 새로 고치게(HX-Refresh) 한다.
+   단계·장 번호는 처리기가 적은 실제 값, 비율과 지난 시간은 끝난 같은 작업의 실제 시간이다 (`app/job_progress.py`). 기록이 없으면 숫자를 보이지 않는다.
    JS 가 없어도 글은 그대로 보인다 (새로 고침하면 갱신). #}
 {% set job = proposal.active_job %}
 {% set stalled = ai_off and job.status == "pending" %}
+{% set jp = job_progress(job) %}
 {% set what = ((job.input or {}).get("index", 0) + 1) ~ "번 장" if job.kind == "proposal_slide" else ("슬라이드 구성안" if section == "outline" else "제안 방향") %}
 <div id="job-box-{{ section }}" class="job-box" role="status" aria-live="polite"
   {% if not stalled %}hx-get="/proposals/{{ proposal.id }}/progress?section={{ section }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   {% if stalled %}<span class="error">{{ labels.AI_OFF_NOTICE }}</span>
   {% elif job.status == "pending" %}
-  <p><span class="pulse" aria-hidden="true"></span><b>AI 대기 {{ position }}번째</b> · {{ "앞 작업이 끝나면" if queue_ahead(job).count else "곧" }} {{ what }}을 만들기 시작해요. {% if job.kind in labels.JOB_EXPECTED %}<span class="muted">({{ labels.JOB_EXPECTED[job.kind] }} 끝나요)</span>{% endif %}</p>
+  <p><span class="pulse" aria-hidden="true"></span><b>AI 대기 {{ position }}번째</b> · {{ "앞 작업이 끝나면" if queue_ahead(job).count else "곧" }} {{ what }}을 만들기 시작해요. {% if jp.past %}<span class="muted">({{ jp.past }})</span>{% endif %}</p>
   {% set ahead = queue_ahead(job, 5) %}{% if ahead.lines %}<p class="muted">앞: {{ ahead.lines | join(", ") }}</p>{% endif %}
   {% else %}
-  <p><span class="pulse" aria-hidden="true"></span><b>AI가 {{ what }}을 {{ "다시 쓰는" if job.kind == "proposal_slide" else "만드는" }} 중…</b> <span class="muted">{{ wait_detail(job) }}</span></p>
+  <p><span class="pulse" aria-hidden="true"></span><b>AI가 {{ what }}을 {{ "다시 쓰는" if job.kind == "proposal_slide" else "만드는" }} 중…</b></p>
+  {% if jp.percent is not none %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ jp.percent }}" aria-label="{{ what }} 진행 (어림)"><i style="width:{{ jp.percent }}%"></i></div>{% endif %}
+  <p class="job-box-step">{% if jp.step %}<b>{{ jp.step }}</b>{% endif %}{% if jp.percent is not none %}{{ " · " if jp.step }}약 {{ jp.percent }}%{% endif %}{% if job.started_at %}<span class="muted">{{ " · " if jp.step or jp.percent is not none }}{{ labels.elapsed_text(job.started_at) }}</span>{% endif %}</p>
+  {% if jp.past %}<p class="muted">{{ jp.past }}.</p>{% endif %}
   {% endif %}
   <p class="muted job-box-note">이 쪽을 닫아도 작업은 계속돼요. 끝나면 이 자리에 나타나요.</p>
 </div>

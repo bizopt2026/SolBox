@@ -1397,6 +1397,7 @@ def save_outline(db: Session, p: Proposal, slides: list[dict], undo: dict | None
     if p.outline_updated_at is not None and now <= p.outline_updated_at:
         now = p.outline_updated_at + timedelta(microseconds=1)
     rest = {k: v for k, v in (p.outline or {}).items() if k != "slide_undo"}
+    rest["made"] = {**(rest.get("made") or {}), "standard": outline_standard(p.outline)}  # 손으로 고쳐도 만든 기준은 그대로다 (고친 장에는 새 칸이 생겨 칸만으로는 가릴 수 없다)
     p.outline = {**rest, "slides": slides, **({"slide_undo": undo} if undo else {})}
     p.outline_updated_at = now
     if p.status == "deck":
@@ -1427,6 +1428,24 @@ def outline_is_legacy(outline: dict | None) -> bool:
     if not slides or (outline or {}).get("sections"):
         return False
     return not any(s.get("section") or (s.get("variant") and s.get("kind") != "closing") for s in slides)
+
+
+OUTLINE_STANDARD = 2  # 구성안을 만든 기준. 2 = 부제·보조 칸·규격별 가격 (제안서 PPT 품질 개선 2026-12-31). 만드는 규칙이 바뀌어 옛 구성안을 다시 만들게 할 때 올린다
+_STANDARD_2_KEYS = ("remains", "decide", "how")  # 기준 2 의 구성안 정리가 모든 장에 늘 남기는 칸 (빈 값이라도)
+
+
+def outline_standard(outline: dict | None) -> int:
+    """이 구성안을 만든 기준. 만들 때 적은 표시(`made.standard`)가 있으면 그 값, 없으면(표시를 적기 전) 장마다 기준 2 의 칸이 있는지로 가린다."""
+    made = (outline or {}).get("made")
+    if isinstance(made, dict) and isinstance(made.get("standard"), int):
+        return made["standard"]
+    slides = [s for s in (outline or {}).get("slides") or [] if isinstance(s, dict)]
+    return 2 if slides and all(k in s for s in slides for k in _STANDARD_2_KEYS) else 1
+
+
+def outline_is_old(outline: dict | None) -> bool:
+    """지금 기준보다 앞서 만든 구성안인가. PPT 만 다시 만들면 저장된 글과 그래프를 다시 그릴 뿐이라 새 품질이 들어가지 않는다."""
+    return bool((outline or {}).get("slides")) and outline_standard(outline) < OUTLINE_STANDARD
 
 
 def deck_is_stale(p: Proposal) -> bool:
