@@ -49,6 +49,8 @@
     {% for f, text in pv.texts %}<dt>{{ f }}</dt><dd>{{ text | truncate(200, true, "…") }}<br><small class="muted">'{{ keep.name }}'의 {{ f }} 끝에 "--- {{ absorb.name }}에서 옮김 ({{ today_iso }}) ---" 줄과 함께 붙어요.</small></dd>{% endfor %}
   </dl>
   {% else %}<p class="muted">덧붙일 글이 없어요.</p>{% endif %}
+  {% if kind in ont.TEAM_CHAT_TARGETS %}<h3>팀 대화</h3>
+  <p>팀 대화는 팀마다 하나로 모여 '{{ keep.name }}'에 남아요. 보는 사람은 그대로 그 팀뿐이에요.</p>{% endif %}
   <h3>사라지는 정보</h3>
   <ul class="plain">
     <li>이 기록이 올리기·리서치로 만들어졌다는 <b>유래</b>와 <b>만든 사람</b> 표시는 남는 쪽의 것만 남아요.</li>

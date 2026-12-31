@@ -5,6 +5,7 @@
 {% block content %}
 {% call detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none,
                primary=("활동 기록 쓰기", "/activities/new?customer_id=" ~ customer.id)) %}<a class="button" href="/opportunities/new?customer_id={{ customer.id }}">+ {{ ont.label("opportunity") }} 만들기</a>{# 주 동작은 가장 자주 하는 일(활동 기록 쓰기): 6차 비평 "생각해 볼 질문" 1 #}{# 방문 직후 가장 흔한 일 (5차 F10) #}{% endcall %}
+{% include "team_chat/_entry.html" %}
 {% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
@@ -17,6 +18,7 @@
     {{ main_cards(main | rejectattr("aside") | list, fu_rows, show_empty=false) }}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
+    {% include "team_chat/_card.html" %}
     {# 짧은 목록(영업기회·프로젝트·제안 건·담당자)은 옆 칸 (4차 개선: 왼쪽 한 줄에 카드 9장이 쌓여 2,000px 가까이 길었다) #}
     {{ main_cards(main | selectattr("aside") | list, fu_rows, more_empty=(main | rejectattr("aside") | rejectattr("group") | list)) }}
     {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}

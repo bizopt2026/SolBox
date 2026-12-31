@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, CheckConstraint, Column, Date, DateTime, ForeignKey, Index, Integer, String, Table, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from app import ontology
@@ -668,6 +668,7 @@ class Activity(Stamped, Origin, Base):
     raw_text: Mapped[str] = mapped_column(Text)
     summary_md: Mapped[str] = mapped_column(Text, default="")
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
+    from_team_chat: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # 팀 대화의 후속 조치를 모아 두는 기록 (표시만 먼저 만든다: 대화가 지워져도 남아야 해서 활동 기록 쪽에 둔다)
     # 옛 JSON 열 (물리 열 이름 follow_ups / demand_signals 그대로). 단위 2 이후 읽지도 쓰지도 않는다: 복사 이관(migrate.copy_activity_json)만 읽는다.
     # 후속 조치·고객 니즈는 follow_ups / customer_needs 표(아래 `follow_ups`·`needs` 관계)에 있다.
     # 읽지 않는 열이라 ORM 은 처음부터 불러오지 않는다 (deferred): 목록·홈이 활동 기록을 읽을 때마다 JSON 을 풀던 시간을 던다 (속도 개선 2026-12-10)
@@ -1278,6 +1279,58 @@ class AIMessage(Base):
 
     thread: Mapped[AIThread] = relationship(back_populates="messages")
     user: Mapped[User | None] = relationship(foreign_keys=[user_id])
+
+
+class TeamChat(Base):
+    """팀 대화: 기록 하나와 팀 하나에 하나 (2026-12-31 사용자 결정). 누가 보나는 `visibility.chat_visible` 한 곳이다: 관리자도 자기 팀 것만 본다.
+    팀을 지우면 `team_id` 가 비고, 팀이 빈 대화는 아무에게도 보이지 않는다 (다른 기록은 팀이 비면 모두가 보는 것과 반대다)."""
+
+    __tablename__ = "team_chats"
+    __table_args__ = (UniqueConstraint("target_type", "target_id", "team_id", name="uq_team_chats"), Index("ix_team_chats_team_last", "team_id", "last_message_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    target_type: Mapped[str] = mapped_column(String)  # ontology.TEAM_CHAT_TARGETS
+    target_id: Mapped[int] = mapped_column(Integer)  # 응용 수준 키: 기록을 지우면 app/team_chat.py 가 대화도 지운다
+    team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)
+    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True)  # 후속 조치를 모아 둘 활동 기록 (다음 PR 에서 쓴다)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+
+
+class TeamChatMessage(Base):
+    __tablename__ = "team_chat_messages"
+    __table_args__ = (CheckConstraint("length(body) BETWEEN 1 AND 4000", name="ck_team_chat_messages_body"), Index("ix_team_chat_messages_chat", "chat_id", "created_at", "id"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("team_chats.id", ondelete="CASCADE"))
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    body: Mapped[str] = mapped_column(Text)  # 글자 그대로. 화면도 글자 그대로 그린다
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), default=datetime.now)
+    follow_up_id: Mapped[int | None] = mapped_column(ForeignKey("follow_ups.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 만든 후속 조치 (다음 PR)
+    activity_id: Mapped[int | None] = mapped_column(ForeignKey("activities.id", ondelete="SET NULL"), nullable=True, unique=True)  # 이 글로 남긴 활동 기록 (다음 PR)
+
+    author: Mapped[User | None] = relationship(foreign_keys=[author_id])
+
+
+class TeamChatMention(Base):
+    """글에서 부른 사람 (다음 PR 에서 쓴다). 이름이 아니라 사용자 번호로 남긴다."""
+
+    __tablename__ = "team_chat_mentions"
+    __table_args__ = (Index("ix_team_chat_mentions_unread", "user_id", "read_at"),)
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("team_chat_messages.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class TeamChatRead(Base):
+    """어디까지 읽었나: 대화와 사람마다 한 줄."""
+
+    __tablename__ = "team_chat_reads"
+
+    chat_id: Mapped[int] = mapped_column(ForeignKey("team_chats.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    last_message_id: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class AlignmentNote(Base):

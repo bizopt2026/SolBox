@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, object_session
 
-from app import candidates, ontology, relations
+from app import candidates, ontology, relations, team_chat
 
 
 def type_code(obj) -> str | None:
@@ -23,6 +23,8 @@ def counts_many(db: Session, code: str, ids) -> dict[int, dict[str, list[tuple[s
             counts = relations.link_counts(db, code, list(out), key, to)
         for i, n in counts.items():
             out[i][kind].append((text, n))
+    for i, n in team_chat.counts(db, code, list(out)).items():
+        out[i]["inside"].append(("팀 대화 글 {n}개도 지워져요.", n))  # 우리 팀 것만 센다 (다른 팀 것은 있는지도 알리지 않는다)
     return out
 
 

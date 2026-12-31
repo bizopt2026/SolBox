@@ -16,6 +16,9 @@
   연결 목록을 통째로 바꾸는 폼 저장은 `relink` 로: 볼 수 없는 번호는 잇지 않고, 지금 이어진 것 중 볼 수 없는 것은 그대로 둔다.
   폼이 보낸 번호 하나를 잇는 칸(제안 건의 영업기회·프로젝트, 수주 전환의 기존 프로젝트)은 `sees` 로, 목록의 일괄 처리(영업기회 단계,
   후속 조치 완료·담당)는 `visible_rows` 로 거른다 (2026-12-15 검토: 일괄 처리가 다른 팀 기록을 바꿨다).
+- **팀 대화** (`chat_visible`, 2026-12-31 사용자 결정)만 규칙이 다르다: 관리자와 "다른 팀 기록 보기"를 켠 사람도 **자기 팀 대화만** 보고, 팀이 빈 대화는 아무도 못 본다.
+  그래서 `SCOPED`·`READ_SCOPED` 에 넣지 않고 따로 건다: 주소 검사(`_guard_chat`)와 GET 읽기 거르기를 모든 로그인 사용자에게 하고, `unfiltered` 로도 풀리지 않는다.
+  POST 는 `app/team_chat.py` 가 같은 조건을 쓰기 잠금 안에서 다시 확인한다.
 - AI 작업·예약 작업·지식 사본(`knowledge/`)은 거르지 않는다 (요청 세션이 아니다). AI 가 읽는 지식은 팀 간 공유하고(사용자 결정 2026-12-11),
   사본에 팀 공유 기록의 팀을 적어 출처를 밝힌다 (`team_name`, `knowledge.py`).
 """
@@ -26,13 +29,15 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
-from sqlalchemy import and_, event, or_, select, true, update
+from sqlalchemy import and_, event, false, or_, select, true, update
 from sqlalchemy.orm import Session, with_loader_criteria
 
-from app.models import AIThread, Activity, AppSetting, Contract, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, User
+from app.models import AIThread, Activity, AppSetting, Contract, FollowUp, Opportunity, OpportunityInsight, Project, Proposal, Report, ReportPlanItem, Team, TeamChat, TeamChatMention, TeamChatMessage, TeamChatRead, User
 
 VIEWER_KEY = "team_viewer"  # 세션 info: 거를 때 보는 사람 (Viewer)
 OFF_KEY = "team_viewer_off"  # 세션 info: 잠시 거르지 않는다 (`unfiltered`)
+CHAT_KEY = "chat_viewer"  # 세션 info: 팀 대화를 보는 사람 (ChatViewer). 관리자도 단다
+CHAT_READS_KEY = "chat_reads"  # 세션 info: GET 의 읽기에 거는 팀 대화 조건 (요청마다 한 번 만든다)
 BACKFILL_KEY = "team_scope_backfill"  # app_settings: 옛 기록의 팀을 한 번 채웠다는 표시
 
 STAMPED = (Activity, Proposal, Project, Report, Contract)  # 만들 때 팀을 적는 기록 (`team_id` 칸)
@@ -43,6 +48,7 @@ READ_SCOPED = (*SCOPED, AIThread, OpportunityInsight)  # GET 세션의 ORM 읽�
 # 계획 항목은 `_scope_reads` 에 넣지 않는다: 업무 보고 화면이 계획 항목을 자기 자신과 잇는 질의(넘어온 항목)에서
 # 별칭 둘의 조건이 바르게 옮겨지지 않아 SQL 오류가 났다. 업무 보고 화면은 보고 자체가 주소 검사로 막히고, 다른 화면은 연결 따라가기로만 읽는다.
 FILTERED = (*READ_SCOPED, ReportPlanItem)
+CHAT_MODELS = (TeamChat, TeamChatMessage, TeamChatMention, TeamChatRead)  # 팀 대화 (`chat_visible`)
 NOT_FOUND = "항목을 찾을 수 없어요."
 
 
@@ -123,6 +129,45 @@ def _thread_visible(viewer: Viewer):
     return or_(*conds)
 
 
+# ---- 팀 대화 ----
+
+@dataclass(frozen=True)
+class ChatViewer:
+    team_id: int | None
+    viewer: Viewer | None  # 대상 기록을 볼 수 있는지 볼 때 (모두 보는 사람이면 None)
+
+
+def chat_viewer_of(user: User) -> ChatViewer:
+    return ChatViewer(user.team_id, viewer_of(user))
+
+
+def chat_visible(model, who: ChatViewer):
+    """`who` 가 볼 수 있는 팀 대화·글·부름·읽은 곳의 조건. 둘 다 맞아야 한다: 대화의 팀 = 내 지금 팀, 그리고 그 기록을 볼 수 있음.
+    관리자라고 넓어지지 않는다. 소속 팀이 없으면 아무것도 보이지 않는다."""
+    if who.team_id is None:
+        return false()
+    if model is TeamChat:
+        hidden = [and_(TeamChat.target_type == code, TeamChat.target_id.not_in(select(m.id).where(visible(m, who.viewer))))
+                  for code, m in _scoped_codes().items()] if who.viewer is not None else []
+        return and_(TeamChat.team_id == who.team_id, *(~h for h in hidden))
+    if model is TeamChatMention:
+        return TeamChatMention.message_id.in_(select(TeamChatMessage.id).where(chat_visible(TeamChatMessage, who)))
+    return model.chat_id.in_(select(TeamChat.id).where(chat_visible(TeamChat, who)))
+
+
+_CHAT_PATH = re.compile(r"^/team-chat/messages/(\d+)(?:/|$)")
+
+
+def _guard_chat(db: Session, path: str, who: ChatViewer) -> None:
+    """글 하나를 가리키는 주소: 내 팀 대화의 글이 아니면 관리자도 404."""
+    m = _CHAT_PATH.match(path)
+    if m is None:
+        return
+    message_id = int(m.group(1))
+    if message_id > 2**63 - 1 or db.scalar(select(TeamChatMessage.id).where(TeamChatMessage.id == message_id, chat_visible(TeamChatMessage, who))) is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+
+
 # ---- 요청에 달기 ----
 
 def _path_targets() -> list[tuple[re.Pattern, type]]:
@@ -134,6 +179,7 @@ def _path_targets() -> list[tuple[re.Pattern, type]]:
         if url:
             out.append((re.compile("^" + re.escape(url).replace(re.escape("{id}"), r"(\d+)") + r"(?:/|$)"), model))
             out.append((re.compile(rf"^/(?:cowork|ai)/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 AI 대화
+        out.append((re.compile(rf"^/team-chat/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 팀 대화 (기록을 볼 수 없으면 대화도 404)
         out.append((re.compile(rf"^/alignment/{re.escape(code)}/(\d+)(?:/|$)"), model))  # 대상의 정렬 점검 (다시 점검·진행 조각)
     out.append((re.compile(r"^/follow-ups/(\d+)(?:/|$)"), FollowUp))
     out.append((re.compile(r"^/cowork/threads/(\d+)(?:/|$)"), AIThread))
@@ -164,6 +210,10 @@ def _guard_path(db: Session, path: str, viewer: Viewer) -> None:
 
 def attach(request: Request, db: Session, user: User) -> None:
     """로그인한 요청에 보기 범위를 단다: 주소 검사(모든 방법) + GET 의 읽기 거르기."""
+    chat = db.info[CHAT_KEY] = chat_viewer_of(user)  # 팀 대화는 모두 보는 사람도 거친다: 아래의 이른 돌아가기보다 먼저
+    _guard_chat(db, request.url.path, chat)
+    if request.method in ("GET", "HEAD"):
+        db.info[CHAT_READS_KEY] = tuple(with_loader_criteria(m, chat_visible(m, chat), include_aliases=True) for m in CHAT_MODELS)
     viewer = viewer_of(user)
     if viewer is None:
         db.info.pop(VIEWER_KEY, None)
@@ -175,7 +225,7 @@ def attach(request: Request, db: Session, user: User) -> None:
 
 @contextmanager
 def unfiltered(db: Session):
-    """이 안에서는 거르지 않고 모두 읽는다 (규칙 검사·지식 사본처럼 전부를 봐야 하는 곳)."""
+    """이 안에서는 거르지 않고 모두 읽는다 (규칙 검사·지식 사본처럼 전부를 봐야 하는 곳). 팀 대화만은 여기서도 거른다."""
     before = db.info.get(OFF_KEY)
     db.info[OFF_KEY] = True
     try:
@@ -192,6 +242,8 @@ def _scope_reads(state) -> None:
     if not state.is_select or state.is_column_load:
         return
     info = state.session.info
+    if chat := info.get(CHAT_READS_KEY):
+        state.statement = state.statement.options(*chat)
     viewer = info.get(VIEWER_KEY)
     if viewer is None or info.get(OFF_KEY):
         return

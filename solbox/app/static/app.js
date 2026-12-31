@@ -1149,6 +1149,7 @@
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
     askInline(a, a.dataset.ask || "정말 삭제할까요?", a.dataset.ok || "삭제", function () {
+      if (!a.dispatchEvent(new CustomEvent("confirm-post", { bubbles: true, cancelable: true }))) return; // 화면을 옮기지 않고 스스로 지우는 곳 (팀 대화)
       var f = document.createElement("form");
       f.method = "post";
       f.action = a.dataset.confirmPost;
@@ -1276,6 +1277,159 @@
     var send = t.form && t.form.querySelector('button[type="submit"], button:not([type])');
     if (t.value.trim() && !t.disabled && t.form && !(send && send.disabled)) t.form.requestSubmit(); // 보내기 버튼이 막혀 있으면(AI 꺼짐) 보내지 않는다
   });
+
+  // 팀 대화 (기록 옆 대화, 2026-12-31): 글 보내기·지우기·15초마다 새 글 받기·읽은 곳 적기, 휴대폰은 입구 한 줄을 누르면 화면 전체로.
+  // 입력칸은 다시 그리지 않는다 (쓰던 글과 한글 조합이 끊기지 않게): 글 목록 조각만 바꾼다. 스크립트가 없으면 보통 폼과 링크로 동작한다.
+  (function () {
+    var card = document.getElementById("team-chat");
+    if (!card || !window.fetch) return;
+    var phone = window.matchMedia("(max-width: 759px)");
+    var url = card.getAttribute("data-chat"), team = card.getAttribute("data-team") || "";
+    var list = card.querySelector("[data-chat-list]"), form = card.querySelector("[data-chat-form]");
+    var entry = document.querySelector("[data-chat-open]"), errorLine = card.querySelector("[data-chat-error]");
+    var home = document.createComment("team-chat"), scrollY = 0, readTo = 0, sending = false, stopped = false;
+    var EVERY = 15000, HEAD = { "X-Team-Chat": "1" };
+
+    function isOpen() { return card.classList.contains("is-open"); }
+    function isShown() { return !phone.matches || isOpen(); }
+    function atBottom() { return list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
+    function toBottom() { if (list) list.scrollTop = list.scrollHeight; }
+    function say(text) { if (errorLine) { errorLine.textContent = text || ""; errorLine.hidden = !text; } }
+    function get(more) { return fetch(url + "/list?chat_n=" + (more || list.dataset.n) + "&team=" + team + (more ? "" : "&v=" + list.dataset.v), { headers: HEAD, credentials: "same-origin", cache: "no-store" }); }
+
+    // 받은 조각을 지금 목록에 옮긴다. 대화 조각이 아니면(로그인 화면으로 돌려보내진 때) false
+    function put(html, how) {
+      var box = document.createElement("template");
+      box.innerHTML = html;
+      var fresh = box.content.querySelector("[data-chat-list]");
+      if (!fresh) return false;
+      var stick = how === "bottom" || (how !== "older" && atBottom()), fromEnd = list.scrollHeight - list.scrollTop, top = list.scrollTop;
+      list.innerHTML = fresh.innerHTML;
+      Object.keys(fresh.dataset).forEach(function (k) { list.dataset[k] = fresh.dataset[k]; });
+      list.scrollTop = stick ? list.scrollHeight : how === "older" ? list.scrollHeight - fromEnd : top; // 위쪽을 읽는 중이면 자리를 지킨다
+      var n = card.querySelector("[data-chat-count]");
+      if (n) { n.textContent = list.dataset.count; n.hidden = list.dataset.count === "0"; }
+      return true;
+    }
+    function drawEntry() {
+      if (!entry || !list) return;
+      var n = entry.querySelector("small"), badge = entry.querySelector(".nav-badge"), line = entry.querySelector(":scope > span");
+      if (!n && list.dataset.count !== "0") { n = document.createElement("small"); n.className = "muted"; entry.querySelector("b").appendChild(document.createTextNode(" ")); entry.querySelector("b").insertBefore(n, badge); }
+      if (n) n.textContent = list.dataset.count === "0" ? "" : list.dataset.count;
+      if (badge && readTo >= Number(list.dataset.last)) badge.remove();
+      if (line) line.textContent = list.dataset.latest || "첫 글을 남겨 보세요";
+    }
+    function read() { // PC 는 상세를 열 때, 휴대폰은 대화를 펼칠 때 그때까지의 글을 읽은 것으로
+      var last = list ? Number(list.dataset.last) : 0;
+      if (!last || last <= readTo || document.hidden || !isShown()) return;
+      readTo = last;
+      fetch(url + "/read", { method: "POST", headers: HEAD, credentials: "same-origin", body: new URLSearchParams({ last: String(last) }) })
+        .then(function (r) { if (!r.ok) readTo = 0; }, function () { readTo = 0; });
+    }
+    function refresh(more, how) {
+      if (!list || stopped) return Promise.resolve();
+      return get(more).then(function (r) {
+        if (r.status === 204) { read(); return; }
+        if (r.status === 409) { stopped = true; return r.text().then(say); }
+        if (r.status === 404) { stopped = true; return; }
+        if (r.ok) return r.text().then(function (html) { if (put(html, how)) read(); else stopped = true; });
+      }).catch(function () { /* 잠깐 끊긴 것: 다음 차례에 다시 받는다 */ });
+    }
+    function tick() { // 창이 가려졌거나, 글 메뉴·되묻기가 열려 있거나, 보내는 중이면 쉰다
+      if (document.hidden || !isShown() || sending || !list || list.querySelector("details[open], .confirm-inline")) return;
+      refresh();
+    }
+
+    if (list) {
+      toBottom();
+      read();
+      window.setInterval(tick, EVERY);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) { read(); tick(); } });
+      list.addEventListener("click", function (e) {
+        var older = e.target.closest && e.target.closest("[data-chat-older]");
+        if (!older || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        refresh(older.getAttribute("data-chat-older"), "older");
+      });
+      list.addEventListener("confirm-post", function (e) { // 내 글 지우기: 화면을 옮기지 않고 그 자리에서
+        e.preventDefault();
+        fetch(e.target.dataset.confirmPost, { method: "POST", headers: HEAD, credentials: "same-origin" }).then(function (r) {
+          if (!r.ok && r.status !== 404) throw new Error();
+          say("");
+          return refresh(list.dataset.n, "keep");
+        }).catch(function () { say("글을 지우지 못했어요. 잠시 뒤 다시 해 주세요."); refresh(list.dataset.n, "keep"); });
+      });
+    }
+    if (form) {
+      var area = form.querySelector("textarea"), button = form.querySelector('button[type="submit"]');
+      area.addEventListener("keydown", function (e) { // PC 는 Enter 로 보내고 Shift+Enter 로 줄을 바꾼다. 한글 조합 중 Enter 와 휴대폰은 그대로
+        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.repeat || phone.matches || isComposing(e)) return;
+        e.preventDefault();
+        form.requestSubmit();
+      });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var sent = area.value;
+        if (sending) return;
+        if (!sent.trim()) { area.focus(); return; }
+        sending = true; button.disabled = true; say("");
+        fetch(url + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: new URLSearchParams(new FormData(form)) }).then(function (r) {
+          return r.text().then(function (html) {
+            if (!r.ok) { say(/^text\/plain/.test(r.headers.get("Content-Type") || "") ? html : "보내지 못했어요. 쓴 글은 그대로 있으니 잠시 뒤 다시 보내 주세요."); return; }
+            if (!put(html, "bottom")) { say("로그인이 끝났어요. 쓴 글을 복사해 둔 뒤 화면을 새로 고쳐 주세요."); return; }
+            form.querySelector('[name="_tok"]').value = list.dataset.tok; // 다음 글은 새 폼 표로 (같은 말을 또 보내도 새 글)
+            area.value = area.value.indexOf(sent) === 0 ? area.value.slice(sent.length) : area.value; // 보내는 사이 더 쓴 글은 남긴다
+            area.dispatchEvent(new Event("input", { bubbles: true }));
+            read();
+          });
+        }).catch(function () {
+          say("보내지 못했어요. 쓴 글은 그대로 있으니 연결을 확인하고 다시 보내 주세요."); // 저장된 뒤 끊겼어도 같은 폼 표라 글은 하나다
+        }).then(function () { sending = false; button.disabled = false; });
+      });
+    }
+
+    // 휴대폰: 대화 칸을 body 로 옮겨 화면 전체로 연다 (.page 는 컨테이너라 그 안의 고정 자리가 화면 기준이 아닐 수 있다)
+    function others(on) { document.querySelectorAll("body > .side, body > .main").forEach(function (el) { el.inert = on; }); }
+    function size() { // 자판이 올라오면 보이는 높이에 맞춘다
+      var v = window.visualViewport;
+      if (v) { card.style.top = isOpen() ? v.offsetTop + "px" : ""; card.style.height = isOpen() ? v.height + "px" : ""; }
+    }
+    function open(push) {
+      if (isOpen()) return;
+      scrollY = window.scrollY;
+      card.parentNode.insertBefore(home, card);
+      document.body.appendChild(card);
+      card.classList.add("is-open");
+      card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+      document.body.classList.add("chat-open");
+      others(true); size();
+      if (push) history.pushState({ teamChat: 1 }, "", "#team-chat");
+      card.querySelector("[data-chat-back]").focus({ preventScroll: true });
+      toBottom(); read(); tick();
+    }
+    function close() {
+      if (!isOpen()) return;
+      drawEntry();
+      card.classList.remove("is-open");
+      card.removeAttribute("role"); card.removeAttribute("aria-modal");
+      document.body.classList.remove("chat-open");
+      others(false); size();
+      home.parentNode.insertBefore(card, home); home.remove();
+      window.scrollTo(0, scrollY);
+      if (entry) entry.focus({ preventScroll: true });
+    }
+    if (entry) entry.addEventListener("click", function (e) { if (phone.matches) { e.preventDefault(); open(true); } });
+    card.querySelector("[data-chat-back]").addEventListener("click", function () { history.back(); });
+    card.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOpen() && !e.defaultPrevented && !isComposing(e)) history.back(); });
+    window.addEventListener("popstate", function (e) { if (e.state && e.state.teamChat && phone.matches) open(false); else close(); });
+    var wide = function () { if (!phone.matches && isOpen()) history.back(); };
+    if (phone.addEventListener) phone.addEventListener("change", wide);
+    if (window.visualViewport) { window.visualViewport.addEventListener("resize", size); window.visualViewport.addEventListener("scroll", size); }
+    if (phone.matches && location.hash === "#team-chat") { // 이 주소로 바로 왔다: 뒤로 가면 기록 화면이 되게 한 칸을 먼저 둔다
+      history.replaceState(null, "", location.pathname + location.search);
+      open(true);
+    }
+  })();
 
   // 목록 표: 줄의 빈 곳을 눌러도 제목 링크로 간다 (링크·버튼·입력칸을 누른 것과 글자를 끌어 고른 것은 그대로). 키보드는 제목 링크를 쓴다.
   document.querySelectorAll("table.list-table").forEach(function (t) { if (t.querySelector("a.row-title")) t.classList.add("row-click"); });
