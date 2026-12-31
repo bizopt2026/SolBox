@@ -3080,15 +3080,15 @@ def _names_person(page: dict, contact: list[str] | None) -> bool:
 
 
 def _customer_pages(slides: list[dict], labels: dict[str, str]) -> list[dict]:
-    """고객용 쪽: 통계·가격 쪽마다 "자료:" 줄에 쓸 출처를 단다 (한 장이 여러 쪽이 되면 숫자가 있는 쪽마다). 쓰지 않은 출처 수는 그 장의 첫 통계·가격 쪽에 적는다."""
+    """고객용 쪽: 통계·가격 쪽마다 "자료:" 줄에 쓸 출처를 단다 (한 장이 여러 쪽이 되면 숫자가 있는 쪽마다). 이름을 쓸 수 없는 출처가 하나라도 있으면 줄을 쓰지 않고, 그 수를 그 장의 첫 통계·가격 쪽에 적는다."""
     from app import deck_sources
 
     out = []
     for s in slides:
-        pages, first = paginate(s), True
+        pages, first, hidden = paginate(s), True, deck_sources.hidden_count(s, labels)
         for page in pages:
             if _list(s, "sources") and deck_sources.wants_line(page):
-                page = {**page, "_line_sources": [x for x in _list(s, "sources") if x in labels], "_hidden_sources": deck_sources.hidden_count(s, labels) if first else 0}
+                page = {**page, "_line_sources": [] if hidden else _list(s, "sources"), "_hidden_sources": hidden if first else 0}
                 first = False
             out.append(page)
     return out

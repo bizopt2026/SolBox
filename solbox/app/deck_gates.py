@@ -508,7 +508,7 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
     for no in person_lines or []:
         out.append(_finding("warn", "담당 이름", no, "\"담당: 이름\" 꼴의 글이 있습니다. 고객에게 보여도 되는 이름인지 확인하세요"))
     for no, count in (hidden_sources or {}).items():
-        out.append(_finding("warn", "자료 줄", no, f"이 장의 출처 {count}개는 고객에게 보여도 되는 이름인지 확인되지 않아 \"자료:\" 줄에 쓰지 않았습니다. 필요하면 PowerPoint 에서 직접 적으세요"))
+        out.append(_finding("warn", "자료 줄", no, f"이 장의 출처 가운데 {count}개가 고객에게 보여도 되는 이름인지 확인되지 않아 \"자료:\" 줄을 쓰지 않았습니다. 필요하면 PowerPoint 에서 직접 적으세요"))
     for no, why in (cut or {}).items():
         for gate, what in (CUT_GATES[w] for w in why):
             out.append(_finding("warn", gate, no, f"{what} 글을 고객용에서 뺐습니다. 이 장의 제목과 빈 칸을 확인하세요"))
