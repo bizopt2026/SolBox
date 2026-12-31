@@ -489,6 +489,7 @@ CUT_GATES = {"number": ("확인하지 않은 숫자", "본문을 확인하지 �
 
 def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,
                        cover_numbers_missing: list | None = None, bands: list | None = None, unused_messages: dict[int, str] | None = None,
+                       hidden_sources: dict[int, int] | None = None, person_lines: list[int] | None = None,
                        cut: dict[int, list[str]] | None = None, left_out: dict[str, list[int]] | None = None) -> list[dict]:
     """만든 프레젠테이션(python-pptx 객체)을 검사해 결과 목록을 돌려준다. `kinds` 는 쪽마다의 장 종류(마무리 장은 결론 띠가 없어도 된다). 항목: `{"level": "error"|"warn", "gate", "slide"(쪽 번호 또는 None), "text"}`."""
     out: list[dict] = []
@@ -504,6 +505,10 @@ def check_presentation(prs, *, kinds: list | None = None, background_missing: bo
         out.append(_finding("error", "슬라이드 크기", None, "슬라이드가 13.333 × 7.5 인치(16:9)가 아닙니다"))
     for no, message in (unused_messages or {}).items():
         out.append(_finding("warn", "쓰지 않은 결론 문장", no, f"이 장은 결론 띠를 두지 않는 장이라 핵심 메시지를 그리지 않았습니다. 필요하면 제목이나 부제로 옮기세요: “{_quote(message)}”"))
+    for no in person_lines or []:
+        out.append(_finding("warn", "담당 이름", no, "\"담당: 이름\" 꼴의 글이 있습니다. 고객에게 보여도 되는 이름인지 확인하세요"))
+    for no, count in (hidden_sources or {}).items():
+        out.append(_finding("warn", "자료 줄", no, f"이 장의 출처 가운데 {count}개가 고객에게 보여도 되는 이름인지 확인되지 않아 \"자료:\" 줄을 쓰지 않았습니다. 필요하면 PowerPoint 에서 직접 적으세요"))
     for no, why in (cut or {}).items():
         for gate, what in (CUT_GATES[w] for w in why):
             out.append(_finding("warn", gate, no, f"{what} 글을 고객용에서 뺐습니다. 이 장의 제목과 빈 칸을 확인하세요"))

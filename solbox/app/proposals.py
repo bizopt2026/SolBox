@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import TYPE_CHECKING
@@ -674,18 +675,46 @@ def is_author_instruction(text: str) -> bool:
 
 
 # 마무리 장에서 AI가 쓴 연락처 줄: 전화번호·이메일이 든 줄, 또는 "담당: 홍길동"/"연락처:" 같은 이름표만 있는 줄. "문의 환영" 같은 인사는 둔다.
-_CONTACT = (  # 이메일, 국내 전화번호(지역번호·휴대전화·070·080·050, +82), 이름표가 있는 대표번호. 날짜·금액·장비 번호의 일부는 아니다
-    r"[\w.+-]+@[\w-]+\.[\w.-]+"
-    r"|(?<!\d)(?<!\d[.,\-])(?<![A-Za-z]-)(?:\+\s?82[-\s.]?\(?0?\)?|\(?0)(?:2|[3-6]\d|1[016-9]|70|80|50\d)\)?[-\s.]?\d{3,4}[-\s.]?\d{4}(?!\d|[.,]\d|\s*(?:원|만|억|k?Wh?|명|개|%))"
-    r"|(?:전화|대표\s*번호|콜센터|고객\s*센터|문의|연락처|Tel|TEL)[^\n]{0,12}?(?<!\d)1[568]\d\d[-\s]\d{4}(?!\d)")
-_HAS_CONTACT = re.compile(_CONTACT)
-_CONTACT_LINE = re.compile(
-    _CONTACT + r"|^\s*(?:담당자?|담당\s*부서|연락처|문의처?|Tel|TEL|E-?mail|Email|Contact)\s*[:：]\s*(?:[^\s:：]+(?:\s+[^\s:：]+)?)?\s*$")
+_SEP = r"(?:\s*-\s*|[\s.])?"
+_NOT_UNIT = r"(?!\d|[.,]\d|\s*(?:원|만|억|k?Wh?|명|개|%|mm|cm|kg|톤))"
+_TEL_WORD = r"(?:전화|팩스|휴대폰|핸드폰|대표\s*번호|콜센터|고객\s*센터|문의|연락처|(?i:tel|phone|fax|mobile))"
+_CONTACT = re.compile(  # `_plain_digits` 로 고른 글에서 찾는다. 날짜·금액·장비 번호의 일부는 아니다
+    r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+"
+    rf"|(?<!\d)(?<!\d[.,\-])(?<![A-Za-z]-)(?:\+\s?82{_SEP}\(?0?\)?|\(?0)(?:2|[3-6]\d|1[016-9]|70|80|50\d)\)?{_SEP}\d{{3,4}}{_SEP}\d{{4}}{_NOT_UNIT}"  # 국내 (지역번호, 휴대전화, 070, 080, 050, +82)
+    rf"|(?<![\w+])\+\s?[1-9]\d{{0,2}}(?:(?:[\s\-()]{{1,3}}|\.(?=\d{{3}}))?\d){{7,12}}(?![\s.\-]*\d){_NOT_UNIT}"  # 나라 번호가 붙은 외국 번호
+    rf"|{_TEL_WORD}[^\n\d]{{0,12}}(?:1[568]\d\d[-\s]\d{{4}}|\(?\d{{3}}\)?{_SEP}\d{{3}}{_SEP}\d{{4}}){_NOT_UNIT}")  # 이름표가 있는 대표번호와 외국 번호
+_SHORT_TEL = re.compile(  # 이름표 없는 대표번호 (1588-1234)
+    rf"(?<![\w.,\-])(?<!\d\s-\s)(15(?:22|33|44|66|77|88|99)|16(?:00|44|60|61|66|68|70|88)|18(?:00|11|33|55|77|99))\s*-\s*(\d{{4}})(?!\s*-?\s*\d|[A-Za-z]){_NOT_UNIT}")
+_CODE_WORD = re.compile(r"(?:규격|모델|품번|형식|형번|제품|부품|도면|문서|No\.?)\s*(?:번호)?\s*[:：]?\s*$", re.I)
+_CONTACT_NAME = re.compile(r"^\s*(?:담당자?|담당\s*부서|연락처|문의처?|Tel|TEL|E-?mail|Email|Contact)\s*[:：]\s*(?:[^\s:：]+(?:\s+[^\s:：]+)?)?\s*$")
+_PERSON_LINE = re.compile(r"^\s*담당자?\s*[:：]\s*[^\s:：]+(?:\s+[^\s:：]+)?\s*$")
+_NOT_PERSON = re.compile(r"(?:팀|부서|본부|센터|업체|회사|고객|기관|협력사|미정)\s*$")
+_DASHES = re.compile(r"[\u2010-\u2015\u2212\u30fc\u3161\uff0d\ufe58\ufe63]")
+
+
+def _plain_digits(text) -> str:
+    """전각 숫자·기호는 반각으로, 모양이 다른 줄표는 `-` 로 (찾기에만 쓴다)."""
+    return _DASHES.sub("-", unicodedata.normalize("NFKC", str(text or "")))
 
 
 def has_contact(text) -> bool:
-    """글에 연락처(이메일, 전화번호)가 있는가. 이름만 적은 "담당: 시설팀"은 연락처로 보지 않는다."""
-    return bool(_HAS_CONTACT.search(str(text or "")))
+    """글에 연락처(이메일, 전화번호)가 있는가. 이름만 적은 "담당: 홍길동"은 `names_person` 이 알린다."""
+    t = _plain_digits(text)
+    if _CONTACT.search(t):
+        return True
+    # 대표번호와 모양이 같은 범위(1600-1800)와 규격 번호는 뺀다: 뒤의 수가 앞보다 크고 3000 이하이면 범위로 본다
+    return any(not int(m[1]) < int(m[2]) <= 3000 and not _CODE_WORD.search(t[:m.start()]) for m in _SHORT_TEL.finditer(t))
+
+
+def names_person(text) -> bool:
+    """"담당: 홍길동" 꼴의 한 줄인가 (부서·기관 이름은 아니다). 고객용에서 빼지 않고 품질 검사로 알린다."""
+    t = str(text or "")
+    return bool(_PERSON_LINE.match(t) and not _NOT_PERSON.search(t))
+
+
+def _is_contact_line(text) -> bool:
+    """마무리 장에서 AI 가 쓴 연락처 줄인가: 연락처가 있거나 "담당: 홍길동"·"연락처:" 처럼 이름표만 있는 줄."""
+    return has_contact(text) or bool(_CONTACT_NAME.match(str(text or "")))
 
 
 def _move_instructions(s: dict) -> int:
@@ -1100,9 +1129,9 @@ def clean_outline(out: "Outline", knowledge_dir: Path, sections: tuple[str, ...]
         s["steps"] = [st for st in steps if st["name"]][:MAX_STEPS]
         s["checked"] = []  # AI가 새로 만든 구성안은 확인한 항목이 없다
         if s["kind"] == "closing":  # 연락처는 AI가 쓰지 않는다: 지어내거나 자료 속 사람을 옮겨 오기 쉽다. 제안서를 만드는 사람 정보로 서버가 채운다
-            keep = [i for i, b in enumerate(s["bullets"]) if not _CONTACT_LINE.search(b)]
+            keep = [i for i, b in enumerate(s["bullets"]) if not _is_contact_line(b)]
             dropped_contacts += len(s["bullets"]) - len(keep)
-            tells = [("" if _CONTACT_LINE.search(h) else h) for h in (s["how"] + [""] * len(s["bullets"]))[:len(s["bullets"])]]
+            tells = [("" if _is_contact_line(h) else h) for h in (s["how"] + [""] * len(s["bullets"]))[:len(s["bullets"])]]
             s["bullets"], s["how"] = [s["bullets"][i] for i in keep], [tells[i] for i in keep]
             if not any(s["how"]):
                 s["how"] = []
