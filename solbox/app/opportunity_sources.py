@@ -6,18 +6,24 @@
 - `form`: 처음 값. `stage`: 새 영업기회의 단계 (비면 기본값).
 - `link(db, opp)`: 저장할 때 잇는다. 그 사이 다른 요청이 먼저 이었으면 False (부르는 쪽이 되돌린다: 하나만 생긴다).
 
-새 출처(입찰 공고, 본부 영업기회 …)는 `_from_proposal` 처럼 함수 하나를 더하고 `SOURCES` 에 올리면 된다."""
+새 출처는 `_from_proposal` 처럼 함수 하나를 더하고 `SOURCES` 에 올리면 된다.
+
+입찰 공고와 본부 영업기회(`OUTSIDE`)는 새 영업기회의 `source_type`·`source_id` 칸에 어디서 나왔는지 적는다. 둘은 모두가 보는 기록이고 영업기회는 팀 공유라서:
+- 보는 사람이 볼 수 있는 영업기회가 이미 그 기록에서 나왔으면 새로 만들지 않고 그리로 간다 (두 번 누르거나 같은 팀 둘이 함께 눌러도 하나).
+- 볼 수 없는 팀의 영업기회가 있다는 것은 알리지 않고 막지도 않는다 (팀마다 자기 건을 만든다)."""
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import candidates, visibility
+from app import aliases, candidates, money, ontology, ui, visibility
 from app.idparse import parse_id
-from app.models import Opportunity, Proposal, User
+from app.models import BidNotice, Customer, DeptOpportunity, Opportunity, Proposal, User
 from app.next_step import proposal_titles
 from app.proposals import is_group
 from app.ui import FieldError
@@ -33,7 +39,7 @@ class Source:
     label: str  # 종류 이름 (제안)
     name: str
     url: str
-    customer_id: int | None
+    customer_id: int | None  # 새 영업기회의 고객이 이 고객이어야 한다 (비면 사람이 고른다)
     link: Callable[[Session, Opportunity], bool]
     form: dict = field(default_factory=dict)
     stage: str = ""
@@ -74,7 +80,91 @@ def _from_proposal(db: Session, user: User | None, number: int) -> Source | None
     )
 
 
-SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {"proposal_id": _from_proposal}
+# ---- 바깥 정보: 입찰 공고, 본부 영업기회 ----
+
+OUTSIDE: dict[str, type] = {"bid_notice": BidNotice, "dept_opportunity": DeptOpportunity}  # `opportunities.source_type` 의 값 -> 모델
+
+
+def made_from(db: Session, user: User | None, code: str, number: int) -> list[Opportunity]:
+    """이 기록에서 나온 영업기회 중 `user` 가 볼 수 있는 것 (만든 순서)."""
+    rows = db.scalars(select(Opportunity).where(Opportunity.source_type == code, Opportunity.source_id == number).order_by(Opportunity.id))
+    return visibility.visible_rows(db, user, list(rows))
+
+
+def origin_of(db: Session, opp: Opportunity) -> dict | None:
+    """영업기회 상세의 "나온 곳": {"label", "name", "url"}. 직접 만들었으면 None, 그 기록이 지워졌으면 주소가 없다."""
+    model = OUTSIDE.get(opp.source_type or "")
+    if model is None or opp.source_id is None:
+        return None
+    label, row = ontology.label(opp.source_type), db.get(model, opp.source_id)
+    if row is None:
+        return {"label": label, "name": "지워진 기록", "url": None}
+    return {"label": label, "name": _outside_name(row), "url": _outside_url(opp.source_type, row.id)}
+
+
+def _outside_name(row) -> str:
+    return (row.title if isinstance(row, BidNotice) else row.name or row.code) or "(제목 없음)"
+
+
+def _outside_url(code: str, number: int) -> str:
+    return ontology.detail_url(code, number)
+
+
+def _customer_named(db: Session, *names: str) -> int | None:
+    """바깥 정보의 기관·발주처 이름과 같은 고객이 꼭 하나면 그 번호 (회사 표기와 띄어쓰기는 무시). 여럿이거나 없으면 사람이 고른다."""
+    index = None
+    for name in names:
+        if not (key := aliases.normalize_name(name or "", True)):
+            continue
+        index = aliases.index(db, Customer, company=True) if index is None else index
+        if len(found := index.get(key, [])) == 1:
+            return found[0].id
+    return None
+
+
+def _outside(db: Session, user: User | None, code: str, row, form: dict) -> Source:
+    number = row.id
+    made = made_from(db, user, code, number)
+
+    def link(session: Session, opp: Opportunity) -> bool:
+        # 새 영업기회를 넣으면서(flush) 이미 쓰기 잠금을 잡았다: 같은 기록에서 먼저 나온 것이 있는지 지금 다시 보면 저장할 때까지 바뀌지 않는다
+        if any(o.id != opp.id for o in made_from(session, user, code, number)):
+            return False
+        opp.source_type, opp.source_id = code, number
+        return True
+
+    return Source(
+        param=f"{code}_id", id=number, label=ontology.label(code), name=_outside_name(row), url=_outside_url(code, number), customer_id=None, link=link,
+        notice="opp_from_outside", blocked=(f"/opportunities/{made[0].id}", "opp_from_made") if made else None,
+        form={k: v for k, v in form.items() if v not in (None, "", [])},
+    )
+
+
+def _from_bid(db: Session, user: User | None, number: int) -> Source | None:
+    n = db.get(BidNotice, number)
+    if n is None:
+        return None
+    price = n.est_price if n.est_price is not None else n.budget
+    buyer = n.demand_agency or n.agency
+    memo = " · ".join(x for x in (f"입찰 공고 {n.no}-{n.ord}", f"수요기관 {buyer}" if buyer else "", f"마감 {ui.short_datetime(n.closes_at, date.today())}" if n.closes_at else "") if x)
+    return _outside(db, user, "bid_notice", n, {
+        "name": n.title.strip(), "customer_id": str(_customer_named(db, n.demand_agency, n.agency) or ""), "amount": money.edit_text(price), "memo": memo})
+
+
+def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
+    d = db.get(DeptOpportunity, number)
+    if d is None:
+        return None
+    ahead = d.expected_date is not None and d.expected_date >= date.today()  # 지난 날짜는 옮기지 않는다
+    memo = " · ".join(x for x in (f"본부 영업기회 {d.code}", " ".join(x for x in (d.dept, d.team) if x), f"발주처 {d.client}" if d.client else "") if x)
+    return _outside(db, user, "dept_opportunity", d, {
+        "name": d.name.strip(), "customer_id": str(d.customer_id or _customer_named(db, d.client) or ""), "amount": money.edit_text(d.amount),
+        "expected_close": d.expected_date.isoformat() if ahead else "", "memo": memo,
+        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]})
+
+
+SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {
+    "proposal_id": _from_proposal, "bid_notice_id": _from_bid, "dept_opportunity_id": _from_dept}
 
 
 def asked(params: Mapping) -> dict[str, str]:

@@ -378,6 +378,9 @@ class Opportunity(Stamped, Base):
     won_approval_ref: Mapped[str] = mapped_column(String, default="", server_default="")  # 품의 근거 (문서 이름·번호 메모)
     joint_win: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", active_history=True)  # 공동 수주 표시
     joint_with: Mapped[str] = mapped_column(String, default="", server_default="")  # 함께 수주한 곳 (부서·영업채널 이름)
+    # 이 영업기회가 나온 바깥 정보 (2027-01-01, app/opportunity_sources.py): 유형 코드 "bid_notice"·"dept_opportunity" 와 그 번호. 직접 만들었거나 옛 기록이면 비어 있다
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 응용 수준 키 (유형이 둘이라 제약이 없다)
 
     @property
     def business_type_codes(self) -> list[str]:

@@ -158,6 +158,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_proposal": ("ok", "영업기회를 만들고 제안과 이었어요."),
     "opp_from_linked": ("ok", "이 제안은 이미 이 영업기회와 이어져 있어요. 새로 만들지 않았어요."),
     "opp_from_group": ("warn", "여러 고객에게 하는 제안이라 바로 이을 수 없어요. 고객을 골라 영업기회를 만들어 주세요."),
+    "opp_from_outside": ("ok", "영업기회를 만들었어요. 나온 곳은 기본 정보에 있어요."),
+    "opp_from_made": ("ok", "이미 여기서 만든 영업기회가 있어요. 새로 만들지 않았어요."),
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
     "opp_next_saved": ("ok", "다음 할 일을 적었어요."),
     "opp_win_saved": ("ok", "품의 결재일을 적었어요. 목표 실적에 들어가요."),

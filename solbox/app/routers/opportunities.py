@@ -148,7 +148,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         opp=opp, error=error, **relations.page_related(db, opp, user), ns=ns, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
-        close_reason=opps.close_reason_label(opp), today=now, money=money,
+        close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
         decision_gaps=opps.decision_gaps(db, opp, now),
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
@@ -361,7 +361,7 @@ def new_form(
     if source is not None:
         if source.blocked:
             return notices.redirect(*source.blocked)
-        form.update(source.form)
+        form.update({k: v for k, v in source.form.items() if k != "customer_id" or not form["customer_id"]})  # 이미 고른 고객은 그대로
         return _form_page(request, db, form, source=source)
     nid = opps.parse_id(need_id)
     need = next((n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id == nid), None) if nid is not None else None
@@ -380,11 +380,12 @@ def create(
     name: str = Form(""), customer_id: str = Form(""), bm_id: str = Form(""), memo: str = Form(""),
     need_ids: list[str] = Form([]), solution_ids: list[str] = Form([]), confirm_dup: str = Form(""),
     contact_ids: list[str] = Form([]), contact_field: str = Form(""), proposal_id: str = Form(""),
+    bid_notice_id: str = Form(""), dept_opportunity_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once), bt: bts.BTForm = Depends(bts.bt_form),
     pf: ProgressForm = Depends(),
 ):
-    given = {"proposal_id": proposal_id}
+    given = {"proposal_id": proposal_id, "bid_notice_id": bid_notice_id, "dept_opportunity_id": dept_opportunity_id}
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
@@ -395,7 +396,7 @@ def create(
     error = error or problem
     if sources.asked(given) and source is None:
         error = error or sources.GONE
-    elif source is not None and source.customer_id != values["customer_id"]:
+    elif source is not None and source.customer_id is not None and source.customer_id != values["customer_id"]:
         error = error or sources.CUSTOMER_FIXED
     if error:
         return _form_page(request, db, form, error=error, source=source)

@@ -20,6 +20,7 @@ from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
+from app.opportunity_sources import made_from
 from app.models import BidNotice, BidNoticeMark, BidPlan, BidPlanMark, Partner, User
 from app.redraw import redraws
 from app.routers._common import get_or_404, paginate
@@ -137,7 +138,7 @@ def _detail(request: Request, db: Session, user: User, row: BidNotice, status_co
     return render(request, "bids/detail.html", status_code=status_code, n=row, mark=mark, conflict=conflict, error=error,
                   opened=row.opens_at is not None and row.opens_at < now, plans=bid_plans.plans_for_notice(db, row.no), when_text=bid_plans.when_text, result_missing=bids.result_missing(row, now), result_partner=result_partner,
                   memo=memo if memo is not None else (mark.memo if mark else ""), kinds=g2b.KINDS, eok=eok, price_of=price_of,
-                  memo_max=MEMO_MAX, raw_rows=raw_rows(row), **_cand_ctx(db, row))
+                  memo_max=MEMO_MAX, raw_rows=raw_rows(row), our_opps=made_from(db, user, "bid_notice", row.id), **_cand_ctx(db, row))
 
 
 def _existing_partners(db: Session, rows: list[dict] | None) -> dict[str, Partner]:

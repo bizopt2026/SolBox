@@ -131,7 +131,7 @@
 | 파트너 (`partner`) | 이름 `name`, 다른 이름 `aliases`, 연락처 메모 `contact`, 소개 `description`, 메모 `memo`, 솔루션 `solutions`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 고객 `customer` |
 | 고객 (`customer`) | 이름 `name`, 다른 이름 `aliases`, 업종 `industry`, 연락처 메모 `contact`, 메모 `memo`, 프로젝트 `projects`, 유래 `origin`, 담당자 `contacts`, 같은 회사인 파트너 `partner`, 영업기회 `opportunities` |
 | 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity` |
-| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 예상 수주일 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 사유 `close_reason`, 사유 메모 `close_note`, 수주 품의 결재일 `won_approved_on`, 수주 확정 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts` |
+| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 예상 수주일 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 사유 `close_reason`, 사유 메모 `close_note`, 수주 품의 결재일 `won_approved_on`, 수주 확정 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts`, 나온 곳 `source`(입찰 공고나 본부 영업기회에서 만들었을 때만: 유형 코드와 번호) |
 | 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
 | 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 다수 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
 | 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 유래 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
@@ -449,6 +449,7 @@
 | 메모함 | 기록 / 원문만 보관 / 기록 안 함 | 본인 메모만. 기록하면 `activity_id` 가 생긴다. 정리 중(`record_job_id`)에는 다시 누르거나 치울 수 없다 | 본인 |
 | 활동 기록 | 확인함 | `review_state` 가 `pending`(확인 전)인 회의록. 고른 후속 조치·니즈·새 이름을 그때 만들고 `done` 으로. `kept`(원문만)는 확인이 없다 | 기록한 본인 |
 | 입찰 공고 | 별표·메모 | 사람마다 따로 (AI 가 읽지 않는다). 조건 설정·지금 받기는 관리자 | 누구나 / 관리자 |
+| 입찰 공고·본부 영업기회 | 영업기회 만들기 | 값을 채운 만들기 화면을 연다. 저장하면 영업기회에 나온 곳을 적는다. 볼 수 있는 영업기회가 이미 거기서 나왔으면 그리로 간다 (2027-01-01) | 누구나 |
 | 리서치 | 지금 조사 / 주제 관리 / 일정 / AI 주제 추천 | 한 번에 한 실행. 주제는 분야 체크 상자마다 하나씩 만든다 (이름 중복 규칙 없음). 추천은 저장하지 않는다 | 관리자 |
 | 리서치 제안·동향 | 자료로 담기 | 리서치 자료로 만든다 (R19, `solutions.candidate_since`). 솔루션으로 올리는 행위는 없다 | 누구나 |
 | 리서치 자료 | 옛 등록 옮기기 / 모두 되돌리기 | 유래가 리서치인 솔루션을 리서치 자료로. 건수를 보고 누른다. 유래를 모르는 옛 등록은 하나씩 옮기고 되돌린다(만든 사람·관리자) | 관리자 |
@@ -575,3 +576,4 @@
 | 2026-12-31 | **리서치 화면**: 자료 하나가 여러 조사에서 나올 수 있어 묶은 항목을 `candidate_items` 로 적는다(대상 유형이 아니라 자료의 딸린 줄). 자동으로 묶지 않고 묻는다. 안 쓸 자료는 지우지 않고 보관한다. 조사를 지워도 자료의 내용은 남긴다 (사용자 결정 2026-12-31) |
 | 2027-01-01 | 다수 고객 제안에 붙인 고객도 제안한 고객으로 본다(D2·D7, 따라서 D14 "아직 제안하지 않은 솔루션"에서 빠진다). 영업기회의 니즈가 나온 활동 기록(D9)도 접촉이다. 고객 사본에 고객 니즈를 빠짐없이 적는다(사본 형식 22) |
 | 2026-12-31 | 받은 메모는 회의 전사록: 기록하면 AI가 회의록으로 보관하고, 원문은 기록한 사람만 본다 (유형 아님, `activity_transcripts`) |
+| 2027-01-01 | 영업기회 속성 **나온 곳**: 입찰 공고·본부 영업기회에서 영업기회를 만들면 유형 코드와 번호를 적는다. 관계(R)로 올리지 않는다: 두 유형은 관계·사본이 없거나 남의 건이라 연결 건수와 AI 지식 사본에 섞지 않는다. 만드는 것은 사람이고 자동으로 만들지 않는다 |
