@@ -1,0 +1,154 @@
+"""영업기회 상세의 새 모양 (2027-01-01): 지금 할 일의 큰 글과 버튼, 단계 길, 핵심 정보와 이어진 것, AI 글의 표시, "더 보기" 하나."""
+import re
+from datetime import date, datetime, timedelta
+
+import pytest
+
+from app import opportunity_ai as oai, ui
+from app.models import Activity, OpportunityStageChange, Proposal
+from tests.test_next_step_screens import _blue, _opp, _strip, _text, world  # noqa: F401
+
+T = date(2027, 1, 4)
+
+
+@pytest.fixture(autouse=True)
+def this_day(monkeypatch):
+    monkeypatch.setattr("app.routers.home.today", lambda: T)
+
+
+def _page(w, o, q=""):
+    r = w["me"].get(f"/opportunities/{o.id}{q}")
+    assert r.status_code == 200
+    return r.text
+
+
+def _more(html):
+    return html.split('id="more"', 1)[1]
+
+
+def _insight(db, o, verified=False):
+    a = Activity(kind="meeting", date=T, title="회의", raw_text="견적을 냈다")
+    a.opportunities = [o]
+    db.add(a)
+    db.commit()
+    sug = [{"id": 1, "kind": "check", "field": None, "item": "negotiating.terms", "value": None, "due": None, "evidence": "다른 말", "activity_id": a.id, "verified": verified, "state": "pending"},
+           {"id": 2, "kind": "field", "field": "amount", "item": None, "value": 300_000_000, "due": None, "evidence": "견적을 냈다", "activity_id": a.id, "verified": verified, "state": "pending"}]
+    ins = oai.save_insight(db, o, None, {"situation": "견적을 기다려요.", "risks": ["늦어질 수 있어요"], "next_actions": [], "outlook": ""}, sug, {})
+    db.commit()
+    return ins
+
+
+# ---- 지금 할 일 ----
+
+@pytest.mark.parametrize("kw,deck,when,big,labels", [
+    ({"next_step": "견적 보내기", "next_step_due": T - timedelta(days=3)}, "deck", "3일 지났어요", "견적 보내기", ["끝냈어요", "날짜 바꾸기"]),
+    ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
+    ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
+    ({"stage": "proposing"}, "outlined", "다음 할 일", "만들던 제안을 이어서 써요.", ["제안 이어 하기", "할 일 적기"]),
+    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 예상 수주일까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
+    ({"expected_close": T - timedelta(days=3)}, "deck", "예상 수주일이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
+    ({"stage": "discovery"}, None, "다음 할 일", "고객에게 보일 제안을 만들어요.", ["제안 만들기", "할 일 적기"]),
+])
+def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big, labels):
+    o = _opp(db, world, **{"next_step": "", "stage": "negotiating", **kw})
+    if deck:
+        db.add(Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=o.owner_user_id))
+        db.commit()
+    html = _page(world, o)
+    strip = _strip(html)
+    head, text = (re.search(rf'<p class="{c}">(.*?)</p>', strip, re.S).group(1) for c in ("ns-head", "ns-text"))
+    assert (_text(head).lstrip("! "), text) == (when, big)
+    assert ('class="late-mark"' in head) == ("지났어요" in when)  # 늦음은 색만이 아니라 느낌표와 글자로도 말한다
+    assert re.findall(r'class="button(?: primary)?"[^>]*>([^<]+)</(?:summary|a|button)>', strip.split('class="ns-acts"')[1])[0] == labels[0]
+    assert labels[1] in strip and len(_blue(html)) == 1
+
+
+@pytest.mark.parametrize("stage", ["lost", "hold"])
+def test_a_stopped_one_has_no_strip_but_can_start_again(db, world, stage):
+    o = _opp(db, world, stage=stage, next_step="")
+    html = _page(world, o)
+    assert _strip(html) == "" and _blue(html) == []
+    line = re.search(r'<p class="stage-side-now">.*?</p>', html).group(0)
+    assert {"lost": "실패", "hold": "보류"}[stage] in line
+    assert html.split('class="stage-path"')[1].split("</form>")[0].count('name="stage" value=') == 4  # 네 단계 모두 고를 수 있다
+
+
+# ---- 단계 길 ----
+
+def test_the_path_says_done_now_and_when(db, world):
+    o = _opp(db, world, stage="negotiating")
+    for ch in list(o.stage_changes):
+        db.delete(ch)
+    db.add_all([OpportunityStageChange(opportunity_id=o.id, from_stage="", to_stage="discovery", changed_at=datetime(2026, 12, 2)),
+                OpportunityStageChange(opportunity_id=o.id, from_stage="discovery", to_stage="negotiating", changed_at=datetime(2026, 12, 30))])
+    db.commit()
+    path = _page(world, o).split('class="stage-path"')[1].split("</form>")[0]
+    steps = re.findall(r'<button type="submit" class="step([^"]*)"([^>]*)>(.*?)</button>', path, re.S)
+    assert [c.strip() for c, _, _ in steps] == ["done", "skipped", "current", ""]
+    assert ["✓" in t for _, _, t in steps] == [True, False, False, False]
+    assert "12월 2일" in steps[0][2] and "건너뜀" in steps[1][2] and "12월 30일부터" in steps[2][2] and "step-note" not in steps[3][2]
+    assert 'aria-current="step"' in steps[2][1] and "disabled" in steps[2][1]
+    assert 'name="seen" value="negotiating"' in path and "현재 단계: <strong>협상" in path  # 다른 화면에서 먼저 바뀌었으면 알리는 확인은 그대로
+    assert "실패" not in path and "보류" not in path
+
+
+def test_other_stages_and_delete_live_in_the_only_more(db, world):
+    o = _opp(db, world)
+    html = _page(world, o)
+    assert html.count('id="more"') == 1 and "더 보기" not in html.split('class="page-header detail"')[1].split("</header>")[0]
+    more = _more(html)
+    side = more.split('class="card side-stages"')[1].split("</section>")[0]
+    assert 'value="lost"' in side and 'value="hold"' in side and "data-confirm-step" in side and 'name="seen"' in side and "단계 설명" in side
+    assert more.index("변경 이력") < more.index("side-stages") < more.index("기록 정보") < more.index(f"/opportunities/{o.id}/delete")
+    assert "/delete" not in world["other"].get(f"/opportunities/{o.id}").text
+
+
+def test_near_dates_drop_the_year():
+    assert ui.near_date(date(2026, 12, 30), T) == "12월 30일" and ui.near_date(date(2026, 3, 2), T) == "2026년 3월 2일" and ui.near_date(None, T) == ""
+
+
+# ---- 핵심 정보, 이어진 것 ----
+
+def test_the_three_key_values_show_even_when_empty(db, world):
+    o = _opp(db, world, amount=None, expected_close=None, owner_user_id=None)
+    info = _page(world, o).split('class="card key-info"')[1].split("</section>")[0]
+    for name in ("amount", "expected_close", "owner_user_id"):
+        row = info.split(f'data-row="{name}"')[1].split("</div>")[0]
+        assert "안 적음" in row and f'href="/opportunities/{o.id}/edit#f-{name}"' in row
+        assert f'id="f-{name}"' in world["me"].get(f"/opportunities/{o.id}/edit").text
+    o.expected_close = T + timedelta(days=25)
+    db.commit()
+    assert "25일 뒤" in _page(world, o)
+
+
+def test_linked_things_say_when_they_will_come(db, world):
+    o = _opp(db, world)
+    linked = lambda: _page(world, o).split('class="card linked"')[1].split("</section>")[0]  # noqa: E731
+    assert "수주 뒤에 올려요" in linked() and "수주 뒤에 만들어요" in linked()
+    o.stage = "won"
+    db.commit()
+    assert "수주 뒤에" not in linked() and linked().count("아직 없음") == 4
+
+
+# ---- AI 글의 표시: 접혀 있어도 빠지지 않는다 ----
+
+def test_unread_ai_words_are_marked_wherever_they_are(db, world):
+    o = _opp(db, world, stage="negotiating")
+    _insight(db, o)
+    mark = "AI가 썼어요 · 아직 확인 안 함"
+    html = _page(world, o)
+    assert mark in html.split('id="more"')[0] and mark not in _more(html)
+    o.stage = "won"  # 끝난 건의 AI 글은 "더 보기" 안으로 간다
+    db.commit()
+    html = _page(world, o)
+    assert mark not in html.split('id="more"')[0]
+    box = _more(html).split('class="ai-unread"')[1].split("</section>")[0]
+    assert mark in box and box.index(mark) < box.index("견적을 기다려요.") < box.index("늦어질 수 있어요")
+
+
+@pytest.mark.parametrize("verified", [False, True])
+def test_words_without_a_source_say_so(db, world, verified):
+    o = _opp(db, world, stage="negotiating")
+    _insight(db, o, verified)
+    band = _page(world, o).split('id="ai-band"')[1].split("</section>")[0]
+    assert band.count("근거 없음") == (0 if verified else 2) == band.count('class="no-ev-text"')

@@ -40,7 +40,8 @@ def test_different_amounts_are_the_next_thing_to_do_on_every_screen(db, world):
     assert DIFFER in me.get("/goals?year=2027").text
     f = _fields(me.get(f"/opportunities/{o.id}?do=win").text, f"/opportunities/{o.id}/win-date")
     me.post(f"/opportunities/{o.id}/win-date", data={**f, "won_amount": "3억"})
-    assert "마무리가 끝났어요. 프로젝트에서 이어 가요." in _strip(me.get(f"/opportunities/{o.id}").text)
+    html = me.get(f"/opportunities/{o.id}").text
+    assert _strip(html) == "" and "모두 끝났어요" in html and DIFFER not in html  # 할 일이 없으면 띠도 없다 (새 모양 2027-01-01). 끝난 것은 마무리 카드가 말한다
     for url in (f"/contracts/{c.id}", f"/projects/{j.id}", "/goals?year=2027"):
         assert DIFFER not in me.get(url).text
 
@@ -118,7 +119,7 @@ def test_detail_says_each_thing_once(db, world):
     o.next_step = "수정 견적 보내기"
     db.commit()
     head = me.get(url).text.split('id="more"')[0]
-    assert "수정 견적 보내기" in _strip(head) and "수정 견적 보내기" not in _text(head.split('class="sumband"')[-1].split("</dl>")[0])
+    assert "수정 견적 보내기" in _strip(head) and "수정 견적 보내기" not in _text(head.split('class="card key-info"')[1].split("</section>")[0])
     o.next_step_due = date(2026, 1, 2)  # 날짜가 지났으면 띠에 폼이 둘이다: 칸의 id 가 겹치지 않는다
     db.commit()
     ids = re.findall(r'\sid="([^"]+)"', me.get(url).text)

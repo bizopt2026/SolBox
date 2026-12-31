@@ -146,10 +146,10 @@ def test_opportunity_rows_in_order(db, world):
     assert (s.secondary.form, s.secondary.href) == ("next", f"{u}?do=next#next-step")
     o.next_step, o.next_step_due = "견적 보내기", TODAY - timedelta(days=3)
     s = _o(db, world, o)
-    assert (s.code, s.tone, s.primary.form, s.secondary.form) == ("overdue", "warn", "done", "due") and '"견적 보내기" 날짜가 3일' in s.text
+    assert (s.code, s.tone, s.primary.form, s.secondary.form) == ("overdue", "warn", "done", "due") and (s.text, s.when) == ("견적 보내기", "3일 지났어요")
     o.next_step_due = TODAY
     s = _o(db, world, o)
-    assert (s.code, s.primary.form, s.text) == ("mine", "done", '오늘까지 "견적 보내기"') and s.secondary.label == "제안 만들기"  # 적어 둔 할 일이 먼저, 다음 걸음은 그 뒤
+    assert (s.code, s.primary.form, s.text) == ("mine", "done", "견적 보내기") and s.when == "다음 할 일 · 오늘까지" and s.secondary.label == "제안 만들기"  # 적어 둔 할 일이 먼저, 다음 걸음은 그 뒤
     assert s.short == "제안 만들기" and s.link == s.secondary.href  # 목록의 짧은 말은 누르면 가는 곳과 같다
     o.next_step = ""
     p = _prop(db, world, opportunity_id=o.id)
@@ -158,13 +158,19 @@ def test_opportunity_rows_in_order(db, world):
     p.status, o.stage = "deck", "proposing"
     db.commit()
     s = _o(db, world, o)
-    assert (s.code, s.primary.form, s.secondary.post, s.secondary.fields) == ("no_next", "next", f"{u}/stage", (("stage", "negotiating"),))
+    assert (s.code, s.secondary.form, s.primary.post, s.primary.fields) == ("proposal_done", "next", f"{u}/stage", (("stage", "negotiating"),))
     o.stage = "discovery"  # 제안은 끝났는데 단계가 발굴: 제안 중을 건너뛰지 않는다
     s = _o(db, world, o)
-    assert (s.code, s.primary.post, s.primary.fields, s.secondary.href) == ("to_proposing", f"{u}/stage", (("stage", "proposing"),), f"/proposals/{p.id}")
+    assert (s.code, s.primary.post, s.primary.fields, s.secondary.form) == ("to_proposing", f"{u}/stage", (("stage", "proposing"),), "next")
     o.stage = "negotiating"
     s = _o(db, world, o)
-    assert (s.code, s.primary.form, s.secondary.href) == ("no_next", "next", f"{u}/close?to=won")
+    assert (s.code, s.text, s.primary.href, s.secondary.form, s.when) == ("negotiating", "결과가 나왔나요?", f"{u}/close?to=won", "next", "협상 중")
+    o.expected_close = TODAY + timedelta(days=25)
+    assert _o(db, world, o).when == "협상 중 · 예상 수주일까지 25일"
+    o.expected_close = TODAY - timedelta(days=3)  # 예상 수주일이 지났으면 두 결과를 나란히 묻는다
+    s = _o(db, world, o)
+    assert (s.tone, s.when, s.primary.href, s.secondary.href) == ("warn", "예상 수주일이 3일 지났어요", f"{u}/close?to=won", f"{u}/close?to=lost")
+    o.expected_close = None
     o.next_step = "가격 맞추기"
     s = _o(db, world, o)
     assert (s.code, s.primary.form, s.secondary.href) == ("mine", "done", f"{u}/close?to=won")
@@ -177,7 +183,7 @@ def test_opportunity_rows_in_order(db, world):
 def test_won_tasks_shrink_as_they_are_done(db, world):
     o = _opp(db, world, stage="won")
     s = _o(db, world, o)
-    assert s.code == "won_left" and "품의 결재일을 적으면" in s.text and s.primary.form == "win"
+    assert s.code == "won_left" and s.when == "수주 마무리 0/3" and "품의 결재일을 적으면" in s.text and s.primary.form == "win"
     assert [t.done for t in ns.won_state(db, world["hana"], o)] == [False, False, False]
     o.won_approved_on = TODAY
     assert _o(db, world, o).primary.href == f"/contracts/upload?opportunity_id={o.id}"

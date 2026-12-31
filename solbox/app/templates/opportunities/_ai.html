@@ -7,7 +7,7 @@
   <ul class="ai-sugs">
     {% for r in ai_rows %}
     <li class="ai-sug">
-      <div class="ai-what"><small>{{ r.label }}</small>{% if r.old %}<span class="old">{{ r.old }}</span> <span class="arrow" aria-label="에서">→</span> {% endif %}<b>{{ r.new }}</b></div>
+      <div class="ai-what"><small>{{ r.label }}</small>{% if r.old %}<span class="old">{{ r.old }}</span> <span class="arrow" aria-label="에서">→</span> {% endif %}<b{% if not r.verified %} class="no-ev-text"{% endif %}>{{ r.new }}</b>{% if not r.verified %} <span class="no-ev"><i aria-hidden="true">?</i>근거 없음</span>{% endif %}</div>
       <p class="ai-ev">{% if r.evidence %}“{{ r.evidence }}”{% endif %}{% if r.activity_id %} · <a href="/activities/{{ r.activity_id }}">{{ r.activity_date }} {{ r.activity_title }}</a>{% endif %}{% if not r.verified %} <span class="ai-unv">· 원문에서 근거를 찾지 못했어요</span>{% endif %}</p>
       <div class="ai-btns">
         <form method="post" action="/opportunities/{{ opp.id }}/ai/{{ insight.id }}/{{ r.id }}/apply"><button type="submit" class="small" aria-label="{{ r.label }} {{ r.new }} 반영">반영</button></form>

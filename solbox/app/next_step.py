@@ -54,6 +54,7 @@ class NextStep:
     secondary: Action | None = None
     tone: str = ""  # "warn" = 날짜가 지나 먼저 챙길 것
     note: str = ""  # 문장 밑 작은 글 (보조 버튼을 언제 누르는지)
+    when: str = ""  # 문장 위 작은 글: 언제까지인지, 며칠 지났는지 (비면 "다음 할 일")
     go: Action | None = None  # 목록의 짧은 말이 파란 버튼과 다른 일이면 그 일 (비면 파란 버튼)
 
     @property
@@ -236,9 +237,9 @@ def _flow_action(o: Opportunity, proposals: list[Proposal]) -> tuple[str, str, s
     """단계와 제안을 보고 정한 일: (이름, 문장, 짧은 말, 버튼). 단계는 한 칸씩만 권한다."""
     making = [p for p in proposals if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
-        return "proposal_open", "만들던 제안이 있어요.", "제안 이어 하기", Action("제안 이어 하기", f"/proposals/{making[-1].id}")
+        return "proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", Action("제안 이어 하기", f"/proposals/{making[-1].id}")
     if o.stage == "negotiating":
-        return "negotiating", WHEN["negotiating"], "결과 적기", _stage_action(o, "수주로 바꾸기", "won")
+        return "negotiating", "결과가 나왔나요?", "결과 적기", _stage_action(o, "수주로 바꾸기", "won")
     if not proposals:
         return "no_proposal", "고객에게 보일 제안을 만들어요.", "제안 만들기", Action("제안 만들기", f"/proposals/new?customer_id={o.customer_id}&opportunity_id={o.id}")
     if o.stage == "discovery":
@@ -265,28 +266,31 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
             first, see = left[0], None
             if first.code == "amount":  # 계약이 여럿이면 그 목록이 있는 마무리 카드로
                 see = Action("계약 보기", f"/contracts/{first.records[0].id}") if len(first.records) == 1 else Action("계약 모두 보기", f"{url}#win")
-            return step("won_left", first.say, first.label, first.action, see)
+            return step("won_left", first.say, first.label, first.action, see, when=f"수주 마무리 {len(tasks) - len(left)}/{len(tasks)}")
         note = next((t.say for t in tasks if t.check), "")
         if project is HIDDEN:
             return step("won_done", "마무리가 끝났어요.", "마무리 끝남", note=note)
         return step("won_done", "마무리가 끝났어요. 프로젝트에서 이어 가요.", "마무리 끝남", Action("프로젝트 보기", f"/projects/{project.id}"), note=note)
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", "지금은 멈춘 건이에요. 다시 하려면 아래에서 단계를 골라요.", "진행하지 않음")
-    write = Action("다음 할 일 적기", f"{url}?do=next#next-step", form="next")
+    write = Action("할 일 적기", f"{url}?do=next#next-step", form="next")
     finished = Action("끝냈어요", f"{url}?do=done#next-step", form="done")
     code, text, short, action = _flow_action(o, proposals)
     if o.next_step:
         task = ui.first_line(o.next_step, TASK_SHOWN) or o.next_step
         if o.next_step_due is not None and o.next_step_due < today:
             days = (today - o.next_step_due).days
-            return step("overdue", f'"{task}" 날짜가 {days}일 지났어요.', f"{days}일 지남", finished, Action("날짜 바꾸기", f"{url}?do=due#next-step", form="due"), "warn")
-        by = "" if o.next_step_due is None else "오늘까지 " if o.next_step_due == today else f"{ui.short_date(o.next_step_due, today)}까지 "
-        return step("mine", f'{by}"{task}"', short, finished, action, note=WHEN.get(code, ""), go=action)
-    if code in ("proposal_open", "no_proposal"):
+            return step("overdue", task, f"{days}일 지남", finished, Action("날짜 바꾸기", f"{url}?do=due#next-step", form="due"), "warn", when=f"{days}일 지났어요")
+        by = "" if o.next_step_due is None else "오늘까지" if o.next_step_due == today else f"{ui.short_date(o.next_step_due, today)}까지"
+        return step("mine", task, short, finished, action, note=WHEN.get(code, ""), when=" · ".join(filter(None, ("다음 할 일", by))), go=action)
+    if code != "negotiating":
         return step(code, text, short, action, write)
-    if code == "to_proposing":  # 단계가 실제보다 뒤에 있다: 이것부터 맞춘다
-        return step(code, text, short, action, Action("제안서 보기", f"/proposals/{proposals[-1].id}"))
-    return step("no_next", "다음에 할 일과 날짜를 적어요.", "다음 할 일 적기", write, action, note=WHEN.get(code, ""))
+    left = (o.expected_close - today).days if o.expected_close is not None else None
+    note = "수주로 바꾸면 계약서와 프로젝트를 이어서 준비해요."
+    if left is not None and left < 0:  # 예상 수주일이 지났으면 두 결과를 나란히 묻는다
+        return step(code, text, short, action, _stage_action(o, "실패로 바꾸기", "lost"), "warn", note=note, when=f"예상 수주일이 {-left}일 지났어요")
+    when = "협상 중" if left is None else "협상 중 · 오늘이 예상 수주일이에요" if left == 0 else f"협상 중 · 예상 수주일까지 {left}일"
+    return step(code, text, short, action, write, note=note, when=when)
 
 
 def _proposals_of(db: Session, user: User, opportunity_ids) -> dict[int, list[Proposal]]:

@@ -1,4 +1,5 @@
-{# 영업기회 상세 왼쪽 맨 위 "브리핑" 카드 (영업 B, AI 초안). 분석이 없으면 [AI 분석] 단추만. 값: opp, insight(최신 분석 또는 None), ai_job #}
+{# 영업기회 상세의 "지금 상황" (영업 B 의 브리핑, AI가 쓴 글). 진행 중이고 분석이 있거나 실패했으면 왼쪽 맨 위, 아니면 "더 보기" 안. 분석이 없으면 [AI 분석] 단추만. 값: opp, insight(최신 분석 또는 None), ai_job
+   AI 글은 확인했다는 표시를 저장하는 칸이 없어 늘 "아직 확인 안 함" 이다: 왼쪽 점선과 글자로 알린다 (`.ai-unread`, 디자인팀 모양 규칙 3번). 이 표시를 빼지 않는다 (시험 `tests/test_opp_look.py`) #}
 {% from "_materials.html" import material_chip %}
 {% set aig = ai_gate() %}
 {% set brief_off = aig and aig.blocked and not insight and not ai_job and not ai_failed %}{# AI가 꺼졌고 분석도 없으면 카드를 그리지 않고 본문 아래 흐린 한 줄 (5차 F5). 의사결정자 접촉 공백은 AI가 아니어서 남긴다 #}
@@ -6,19 +7,27 @@
 {% elif opp.stage in ont.OPPORTUNITY_OPEN_STAGES or insight %}
 {% set b = insight.briefing if insight else {} %}
 <section class="card brief-card" id="brief" aria-labelledby="h-brief">
-  <header class="card-head"><h2 id="h-brief">브리핑 <span class="ai-tag">AI 초안</span></h2>
-    <span class="brief-tools">{% if insight %}<span class="muted">{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }}</span>{% endif %}
+  <header class="card-head"><h2 id="h-brief">지금 상황</h2>
+    <span class="brief-tools">
     {% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}<form method="post" action="/opportunities/{{ opp.id }}/ai/review" class="inline">
       <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-brief") }}{% if ai_job %} disabled{% endif %}>{{ "다시 분석" if insight else "AI 분석" }}</button>
     </form>{% endif %}</span></header>
   {{ ai_note(aig, id="ai-note-brief") }}
   {% if ai_failed and not ai_job %}<p class="error" role="alert"><b>AI 분석을 하지 못했어요.</b> {{ labels.ERROR_KINDS.get(ai_failed.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 위의 "{{ "다시 분석" if insight else "AI 분석" }}"으로 다시 시도해 주세요.{% if insight %} 아래는 전에 한 분석이에요.{% endif %}</p>{% endif %}
   {% for c, days in (decision_gaps or []) %}<p class="brief-gap warn" data-gap="{{ c.id }}"><a href="/contacts/{{ c.id }}">{{ c.name }}</a>(의사결정자) 마지막 접촉 {{ days }}일 전</p>{% endfor %}
-  {% if b.get("situation") %}<h3>현재 상황</h3><p>{{ b.situation }}</p>{% endif %}
+  {% if insight and (b.get("situation") or b.get("risks") or b.get("next_actions") or b.get("outlook")) %}
+  <div class="ai-unread">
+  <p class="ai-mark"><b>AI가 썼어요 · 아직 확인 안 함</b> <small class="muted">{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }}</small></p>
+  {% if b.get("situation") %}<p>{{ b.situation }}</p>{% endif %}
+  {% set rest = [("위험", b.get("risks") | length if b.get("risks") else 0), ("다음 행동", b.get("next_actions") | length if b.get("next_actions") else 0)] | rejectattr(1, "equalto", 0) | list %}
+  {% if rest or b.get("outlook") %}<details class="brief-rest"{% if not b.get("situation") %} open{% endif %}><summary>{% for name, n in rest %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}{% if b.get("outlook") %}{{ " · " if rest }}전망{% endif %} 보기</summary>
   {% if b.get("risks") %}<h3>위험</h3><ul>{% for x in b.risks %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
   {% if b.get("next_actions") %}<h3>다음 행동</h3>{% set by = b.get("action_materials") or [] %}{% set minfo = material_infos(opp, by | sum(start=[])) if by else {} %}
   <ul>{% for x in b.next_actions %}<li>{{ x }}{% for i in (by[loop.index0] if by | length > loop.index0 else []) if i in minfo %} {{ material_chip(minfo[i]) }}{% endfor %}</li>{% endfor %}</ul>{% endif %}
   {% if b.get("outlook") %}<h3>전망</h3><p>{{ b.outlook }}</p>{% endif %}
+  </details>{% endif %}
+  </div>
+  {% endif %}
   {% if not insight %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>
   {% elif not b.get("situation") and not b.get("risks") and not b.get("next_actions") %}<p class="muted">AI가 정리할 내용을 찾지 못했어요.</p>{% endif %}
 </section>

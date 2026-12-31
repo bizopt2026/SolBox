@@ -247,7 +247,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     o = _opp(db, world, next_step="")
     me, url = world["me"], f"/opportunities/{o.id}"
     html = me.get(url).text
-    assert "다음 할 일 적기" in _strip(html) and 'id="ns-next" open' not in html
+    assert "할 일 적기" in _strip(html) and 'id="ns-next" open' not in html
     html = me.get(f"{url}?do=next").text
     assert 'id="ns-next" open' in html and len(_blue(html)) == 1
     f = _fields(html, f"{url}/next-step")
@@ -325,7 +325,7 @@ def test_win_card_collects_the_three_leftovers(db, world):
     db.commit()
     html = card()
     assert html.count('class="done"') == 3 and "모두 끝났어요" in html and "가나시 계약" in html and "0원으로" in html
-    assert _blue(me.get(url).text) == [("a", f"/projects/{j.id}")]
+    assert _blue(me.get(url).text) == [] and f'href="/projects/{j.id}"' in html  # 끝난 건에는 띠가 없고, 프로젝트는 카드의 링크로 간다
     assert "win-card" not in me.get(f"/opportunities/{_opp(db, world, name='진행').id}").text
 
 
@@ -350,7 +350,7 @@ def test_only_reasons_missing_from_the_sentence_are_added_small(db, world):
     o = _opp(db, world, next_step="견적", next_step_due=today - timedelta(days=3), expected_close=today - timedelta(days=9))
     html = world["me"].get(f"/opportunities/{o.id}").text
     strip = _strip(html)
-    assert "날짜가 3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
+    assert "3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
 
 
 def test_feasibility_line_opens_the_date_field(db, settings, world):
@@ -375,7 +375,8 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
         html = me.get(url).text
         found = _blue(html)
         assert len(found) == n, (label, found)
-        assert html.index('class="page-header detail"') < html.index('class="nextstep') < html.index('class="bizflow"'), label
+        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n else html.index('class="stage-path"'), html.index('class="bizflow"')]
+        assert order == sorted(order) and bool(_strip(html)) == bool(n), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
         seen[label] = _text(_strip(html))
 
     check("솔루션", f"/solutions/{s.id}")
@@ -404,7 +405,7 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
             setattr(o, k, v)
         db.commit()
         check(label, f"/opportunities/{o.id}", n)
-    assert seen.pop("보류") == seen["실패"] and len(set(seen.values())) == len(seen)  # 실패·보류만 같은 문장이다
+    assert seen.pop("보류") == seen["실패"] == "" and len(set(seen.values())) == len(seen)  # 실패·보류만 같은 문장이다
 
 
 def test_chat_end_swaps_the_whole_strip(app, db, settings, worker_on):
@@ -457,7 +458,7 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     o = db.scalars(select(Opportunity)).one()
     url = f"/opportunities/{o.id}"
     r = me.post(f"{url}/next-step", data={**_fields(r.text, f"{url}/next-step"), "next_step": "제안서 전하기"})
-    assert '"제안서 전하기"' in _strip(r.text).replace("&#34;", '"')
+    assert '<p class="ns-text">제안서 전하기</p>' in _strip(r.text)
     r = _press(me, r.text, "협상으로 바꾸기")
     r = _press(me, r.text, "수주로 바꾸기")
     f = {k: v for k, v in _fields(r.text, f"{url}/close").items() if k != "make_project"}
@@ -475,6 +476,8 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     j = db.scalars(select(Project)).one()
     assert r.url.path == f"/projects/{j.id}"
     html = me.get(url).text
-    assert "마무리가 끝났어요" in _strip(html) and _press(me, html, "프로젝트 보기").status_code == 200
-    flow = _text(re.search(r'<ol class="fl-row">.*?</ol>', html, re.S).group(0))
+    assert _strip(html) == "" and "모두 끝났어요" in html
+    flow = re.search(r'<nav class="bizflow".*?</nav>', html, re.S).group(0)
+    assert me.get(unescape(re.search(r'href="(/projects/[^"]+)"', flow).group(1))).status_code == 200
+    flow = _text(flow)
     assert "아직 없음" not in flow and "주차장 태양광" in flow and "가나시 계약" in flow
