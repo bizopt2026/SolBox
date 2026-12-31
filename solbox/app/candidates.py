@@ -6,8 +6,8 @@
 - **어떻게 거르나**: 모든 세션의 ORM 읽기(`select(Solution …)`: 목록·건수·고르기·AI 재료·집계)에서 리서치 자료를 저절로 뺀다 (`_skip_candidates`,
   팀 보기 범위 `visibility._scope_reads` 와 같은 방식). 그래서 새 화면이 리서치 자료를 잊어도 솔루션에 섞이지 않는다.
   - 리서치 자료까지 읽어야 하는 곳은 질의에 `.execution_options(**WITH)` 를 달거나 `with included(db):` 로 감싼다 (사본·원본 정리·리서치 화면·AI 대화 목록·이미 이어진 것).
-  - 번호로 여는 읽기(`db.get`, `AppSession.get`)와 연결을 따라 읽는 것(`opportunity.solutions` 의 지연 읽기)은 거르지 않는다:
-    상세·대화·자료가 솔루션과 같은 코드를 쓰고, 이미 이어진 리서치 자료는 그 화면에 그대로 보여야 한다. 화면·사본은 이름 곁에 "리서치 자료"을 붙인다.
+  - 번호로 여는 읽기(`db.get`, `AppSession.get`)와 연결을 따라 읽는 것(`opportunity.solutions`, 지연 읽기·`selectinload` 모두)은 거르지 않는다:
+    상세·대화·자료가 솔루션과 같은 코드를 쓰고, 이미 이어진 리서치 자료는 그 화면에 그대로 보여야 한다. 화면·사본은 이름 곁에 "리서치 자료"를 붙인다.
   - 폼이나 AI 가 보낸 번호로 리서치 자료를 **새로** 잇지 않게 하는 곳은 `get_solution`(리서치 자료면 None)으로 읽는다. 고르기 폼은 `choices`(솔루션 + 이미 고른 리서치 자료)를 쓰고
     저장은 `records.pick` 이 리서치 자료 번호도 받아 이미 이은 것을 끊지 않는다.
   - 건수(`relations.link_counts`: 목록의 "솔루션 3")에서는 뺀다. 상세 화면의 "연결된 것"에는 이름표를 붙여 보인다.
@@ -49,15 +49,23 @@ _REGISTERED_LINE = re.compile(r"(?m)^리서치\(\d{4}-\d{2}-\d{2}\)에서 등록
 
 # ---- 거르기 ----
 
+_ONLY_SOLUTIONS = with_loader_criteria(Solution, Solution.candidate_since.is_(None), include_aliases=True, propagate_to_loaders=False)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _skip_candidates(state) -> None:
-    if not state.is_select or state.is_column_load or state.is_relationship_load:
+    if not state.is_select or state.is_column_load:
+        return
+    if state.is_relationship_load:
+        # 함께 읽기(`selectinload`)는 바깥 질의의 조건을 물려받는다 (`propagate_to_loaders` 는 지연 읽기만 막는다): 떼지 않으면 옮긴 것이 이어진 기록에서
+        # None·빈 목록이 되어 화면이 멈춘다 (보안팀 재현 2026-12-31). 이어진 것은 늘 그대로 읽는다
+        if _ONLY_SOLUTIONS in state.statement._with_options:
+            state.statement = state.statement._generate()
+            state.statement._with_options = tuple(o for o in state.statement._with_options if o is not _ONLY_SOLUTIONS)
         return
     if state.session.info.get(INCLUDED_KEY) or state.execution_options.get(WITH_KEY):
         return
-    state.statement = state.statement.options(
-        with_loader_criteria(Solution, Solution.candidate_since.is_(None), include_aliases=True, propagate_to_loaders=False)
-    )
+    state.statement = state.statement.options(_ONLY_SOLUTIONS)
 
 
 @contextmanager

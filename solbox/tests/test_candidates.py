@@ -5,14 +5,15 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload, lazyload, selectinload, subqueryload
 
-from app import candidates, dept_opp_stats, goals, ontology, relations, reports, solution_fields
+from app import candidates, dept_opp_stats, dept_opps, goals, ontology, relations, solution_fields
 from app.knowledge import KnowledgeMirror
 from app.models import (
-    BM, AIMessage, AIThread, Activity, AppSetting, Customer, DeptOppSolution, DeptOpportunity, Initiative, Opportunity, Partner, Proposal, ResearchReport,
-    Solution, SolutionChange, SolutionField, SolutionFile, User,
+    BM, Activity, AIMessage, AIThread, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, Initiative, Opportunity, Partner, Proposal,
+    ResearchReport, Solution, SolutionChange, SolutionField, SolutionFile,
 )
-from app.proposals import candidate_solutions
+from app.proposals import candidate_solutions, keywords_by_customer
 from tests.test_research_pages import finished_run
 
 LABEL = ontology.CANDIDATE_PLACES["candidate"]
@@ -241,6 +242,56 @@ def test_starting_the_server_moves_nothing(app, db, settings):
 
 
 # ---- 옮긴 뒤에도 이어진 화면 ----
+
+RELATIONS_TO_SOLUTION = sorted(
+    ((m.class_, r.key) for m in Solution.registry.mappers for r in m.relationships if r.mapper.class_ is Solution), key=lambda x: (x[0].__name__, x[1]))
+
+
+@pytest.mark.parametrize("loader", [lazyload, selectinload, joinedload, subqueryload], ids=lambda f: f.__name__)
+@pytest.mark.parametrize("model, key", RELATIONS_TO_SOLUTION, ids=lambda x: getattr(x, "__name__", x))
+def test_following_a_link_always_reads_moved_ones(app, db, settings, loader, model, key):
+    """솔루션으로 가는 모든 관계를 모든 읽는 방법으로: 옮긴 뒤에도 옮기기 전과 같은 것이 나온다 (None 이 되면 화면이 멈춘다)."""
+    linked_world(db)
+
+    def read():
+        db.expunge_all()
+        rows = db.scalars(select(model).options(loader(getattr(model, key))).order_by(*model.__mapper__.primary_key)).unique().all()
+        got = [getattr(r, key) for r in rows if model is not SolutionChange or r.field != "place"]  # 옮긴 이력 줄은 새로 생긴다
+        return [sorted(s.id for s in x) if isinstance(x, list) else x and x.id for x in got]
+
+    before = read()
+    candidates.move_all(db, None, settings.db_path)
+    assert read() == before
+
+
+def test_every_page_opens_the_same_after_moving(admin_client, db, settings):
+    """화면마다 옮기기 앞뒤로 열어 본다: 주소에 값이 없는 모든 GET 화면과, 이어진 기록의 상세·고치기·지우기·AI 대화·보기 바꾸기."""
+    w = linked_world(db)
+    codes = {"opportunities": w["opp"], "activities": w["act"], "bms": w["bm"], "initiatives": w["ini"], "dept-opportunities": w["dept"],
+             "proposals": w["prop"], "partners": w["partner"], "customers": w["customer"], "solutions": w["used"]}
+    urls = sorted(p for p, v in admin_client.app.openapi()["paths"].items() if "get" in v and "{" not in p)
+    urls += [f"/{c}/{o.id}{tail}" for c, o in codes.items() for tail in ("", "/edit", "/delete")]
+    urls += [f"/ai/{c}/{o.id}" for c, o in (("solution", w["used"]), ("opportunity", w["opp"]), ("bm", w["bm"]), ("partner", w["partner"]), ("customer", w["customer"]))]
+    urls += ["/dept-opportunities/list?view=group", "/dept-opportunities/list?solution=1", "/solutions?view=table", "/solutions?view=board", "/search?q=조사품",
+             f"/solutions/{w['used'].id}/preview", f"/solutions/{w['used'].id}/dept-search"]
+    before = {u: admin_client.get(u).status_code for u in urls}
+    assert before["/dept-opportunities/list"] == 200 and sum(c == 200 for c in before.values()) > 60
+    candidates.move_all(db, None, settings.db_path)
+    after = {u: admin_client.get(u).status_code for u in urls}
+    assert {u: (before[u], c) for u, c in after.items() if c != before[u]} == {}
+    for u in ("/dept-opportunities/list", "/dept-opportunities/list?view=group"):
+        assert "이어진 조사품" in admin_client.get(u).text
+
+
+def test_briefing_and_customer_notes_name_moved_ones(app, db, settings):
+    w = linked_world(db)
+    candidates.move_all(db, None, settings.db_path)
+    dept_id, customer_id = w["dept"].id, w["customer"].id
+    db.expunge_all()
+    rows = dept_opps.briefing_material(db, DeptOpportunityImport(changes=[{"id": dept_id, "new": True}]))
+    assert [[c.solution.name for c in d.candidates] for d, _ in rows] == [["이어진 조사품"]] and "후보 있음" in dept_opps.briefing_text(rows)
+    assert "이어진 조사품" in str(keywords_by_customer(db, [customer_id]))
+
 
 def test_linked_pages_keep_showing_moved_ones_with_a_label(admin_client, db, settings):
     w = linked_world(db)
