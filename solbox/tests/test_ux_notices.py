@@ -193,7 +193,7 @@ POST_NOTICES = {
     "/admin/solution-fields/{field_id}/active": "field_on, field_off", "/admin/solution-fields/{field_id}/delete": "field_deleted",
     "/admin/users": "created", "/admin/users/{user_id}": "saved",
     "/admin/teams": "team_created", "/admin/teams/{team_id}": "team_saved", "/admin/teams/{team_id}/delete": "team_deleted", "/admin/research/topics": "created", "/admin/research/topics/{topic_id}": "saved",
-    "/admin/research/topics/{topic_id}/delete": "deleted", "/admin/research/schedule": "saved", "/admin/research/keywords": "keywords_started, ai_off", "/admin/system/ai-check": "ai_check, ai_off", "/admin/system/backup": "backup_done",
+    "/admin/research/topics/{topic_id}/delete": "deleted", "/admin/research/schedule": "saved", "/admin/research/keywords": "keywords_started, ai_off", "/admin/system/ai-check": "ai_check, ai_off", "/admin/system/ai-error/{job_id}/seen": "ai_error_seen", "/admin/system/backup": "backup_done",
     "/admin/system/sap": "sap_saved, sap_saved_cleared, sap_saved_file_left, sap_bad_input, sap_not_here, sap_not_windows, sap_store_failed",
     "/admin/system/sap/move": "sap_saved_cleared, sap_file_cleared, sap_nothing_to_move", "/admin/system/sap/clear": "sap_cleared, sap_nothing_saved",
     "/admin/system/update/check": "update_checked", "/admin/system/update/apply": "(진행 화면 /admin/system/update/progress 으로 이동)",

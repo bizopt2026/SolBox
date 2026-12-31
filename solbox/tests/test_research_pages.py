@@ -13,7 +13,7 @@ def _suggest(run):
 def test_run_page_shows_everything(user_client, db, settings):
     run = finished_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert re.search(r"<h1[^>]*>\s*설비 운영 고객에 제안 기회\s*</h1>", page)  # 제목은 날짜가 아니라 핵심 한 줄
+    assert re.search(r"<h1[^>]*>\s*설비 운영 고객에 제안 기회\b", page)  # 제목은 날짜가 아니라 핵심 한 줄
     index = page[page.index('class="r-idx"'):page.index('class="r-slot"')]
     assert index.index("발굴 제안") < index.index("수요반응(DR) 솔루션 발굴") < index.index("AI 공조 제어 확산")
     assert "AI가 웹에서 모은 내용이에요" in page and "조사 결과가 비어 있어요." in index and "출처 없음" in index

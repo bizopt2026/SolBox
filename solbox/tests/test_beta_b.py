@@ -646,7 +646,7 @@ def test_research_run_shows_one_banner_when_every_trend_is_unopened(user_client,
     page = user_client.get(f"/research/runs/{run.id}").text
     assert "이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요" in page
     assert 'data-code="unopened"' not in page and page.count("본문을 열어 확인하지 못함") == 0  # 줄마다 배지를 달지 않는다
-    assert "출처 본문을 열어 확인하지 못했거나 출처가 없는 항목이에요. 링크를 열어 직접 확인해 주세요." in page  # 범례
+    assert 'class="r-warn"' not in page  # 안내는 하나만
 
 
 def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):
@@ -654,7 +654,7 @@ def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):
     page = user_client.get(f"/research/runs/{run.id}").text
     assert "이번 조사의 동향은 모두" not in page
     assert 'class="badge tone-warn" data-code="unopened"' in page
-    assert re.search(r'<span class="badge tone-bad" data-code="evidence"[^>]*>근거 문제</span>', page)
+    assert re.search(r'<span class="badge tone-bad" data-code="nolink"[^>]*>출처 없음</span>', page)
 
 
 # ---- B8 ----

@@ -234,8 +234,11 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
     root_id = _follow_up_root(run)
     root = db.get(ResearchReport, root_id) if root_id is not None else None
     if root is not None:  # 후속 질문은 원래 조사 화면의 그 자리로
+        rep = run.reports[0] if run.reports else None
         query = f"?{request.url.query}" if request.url.query else ""
-        return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{run.reports[0].id if run.reports else ''}", status_code=303)
+        if not query and rep is not None and rep.status == "done":  # 끝난 답은 읽기 칸에 바로 편다
+            query = f"?item={rep.id}-answer-0"
+        return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{rep.id if rep else ''}", status_code=303)
     return _run_page(request, db, run)
 
 
@@ -473,7 +476,9 @@ def _use_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") 
 def _candidate_ctx(db: Session, user: User, s: Solution, kind: str = "", q: str = "") -> dict:
     found = materials.seen(db, [s])[s.id]
     chats = db.scalar(select(func.count()).select_from(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == s.id)) or 0
-    return {"s": s, "found": found, "info": using.info(db, s), "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
+    info = using.info(db, s)
+    return {"s": s, "found": found, "info": info, "partly": using.partly(info.state, info.sources_total, info.sources_unopened),
+            "uses": using.uses(db, [s], user)[s.id], "added": materials.added(db, s, found), "chats": chats, "memo_max": materials.MEMO_MAX, "use": _use_ctx(db, user, s, kind, q), "src": SourceLookup(db, ui=True), "link": _link, "view": view}
 
 
 @router.get("/candidates/{solution_id}/preview")
