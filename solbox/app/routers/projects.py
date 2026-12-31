@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
-from app import next_step, ontology, opportunities as opps, relations, ui
+from app import new_customer, next_step, ontology, opportunities as opps, relations, ui
 from app import guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -49,9 +49,9 @@ def _form_page(
 
 
 def _parse(
-    name, customer_id, description, period, status, memo, db: Session, bm_id: str | None = None, current_status: str | None = None
+    name, customer_id, description, period, status, memo, db: Session, bm_id: str | None = None, current_status: str | None = None, new: bool = False
 ) -> tuple[dict, str | None]:
-    """폼 값을 다듬고 오류 문구를 돌려준다. `customer_id` 는 존재하는 고객이어야 하고 `bm_id` 는 있으면 등록된 BM 이어야 한다
+    """폼 값을 다듬고 오류 문구를 돌려준다. `customer_id` 는 존재하는 고객이어야 하고 (`new`: 저장할 때 함께 만들 고객이라 아직 비어 있다) `bm_id` 는 있으면 등록된 BM 이어야 한다
     (칸이 아예 오지 않으면(None) BM 은 그대로 둔다). 상태는 비었거나 정해진 목록의 값이어야 한다. 단, 고치는 기록의 지금 값(목록 밖의 옛 글)은 그대로 다시 받는다."""
     values = dict(
         name=name.strip(), customer_id=customer_id.strip(), description=description.strip(),
@@ -64,9 +64,10 @@ def _parse(
         return values, error
     if not keep_legacy and values["status"] and values["status"] not in ontology.PROJECT_STATUSES:
         return values, BAD_STATUS
-    if (cid := parse_id(values["customer_id"])) is None or db.get(Customer, cid) is None:
+    cid = parse_id(values["customer_id"])
+    if not new and (cid is None or db.get(Customer, cid) is None):
         return values, CUSTOMER_REQUIRED
-    values["customer_id"] = cid
+    values["customer_id"] = None if new else cid
     if bm_id is not None:
         values["bm_id"] = bm_id.strip()
         if values["bm_id"]:
@@ -94,7 +95,8 @@ def new_form(
     request: Request, customer_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)
 ):
     cid = parse_id(customer_id)
-    return _form_page(request, db, {**{f: "" for f in FIELDS}, "customer_id": str(cid) if cid is not None and db.get(Customer, cid) is not None else ""})
+    pre = str(cid) if cid is not None and db.get(Customer, cid) is not None else ""
+    return _form_page(request, db, {**{f: "" for f in FIELDS}, "customer_id": pre, "new_customer": new_customer.Draft(pre)})
 
 
 @router.post("")
@@ -104,12 +106,21 @@ def create(
     period: str = Form(""), status: str = Form(""), memo: str = Form(""), bm_id: str = Form(""), confirm_dup: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), fields: frozenset = Depends(submitted_fields), once: Once = Depends(form_once),
+    typed: new_customer.Typed = Depends(new_customer.typed),
 ):
-    values, error = _parse(name, customer_id, description, period, status, memo, db, bm_id if "bm_id" in fields else None)
-    if error:
-        return _form_page(request, db, {**{f: "" for f in FIELDS}, **values}, error=error)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    values, error = _parse(name, customer_id, description, period, status, memo, db, bm_id if "bm_id" in fields else None, new=nc.wanted)
+    form = {**{f: "" for f in FIELDS}, **values, "customer_id": nc.pick, "new_customer": nc}
+    if nc.error or error:
+        return _form_page(request, db, form, error=nc.error or error)
     if dup := duplicate_warning(db, Project, name, confirm_dup):
-        return _form_page(request, db, {**{f: "" for f in FIELDS}, **values}, duplicate=dup)
+        return _form_page(request, db, form, duplicate=dup)
+    if nc.wanted:
+        customer, problem = nc.make(db, user)
+        if problem:
+            db.rollback()
+            return _form_page(request, db, form, error=problem)
+        values["customer_id"] = customer.id
     project = Project(**values, created_by_id=user.id)
     db.add(project)
     db.commit()

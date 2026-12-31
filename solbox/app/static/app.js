@@ -1734,6 +1734,24 @@
     });
   });
 
+  // 만들기 화면의 고객 칸: 고르기와 "+ 고객 만들기"의 이름 중 하나만 남긴다 (스크립트가 없으면 서버가 묻는다: app/new_customer.py)
+  document.querySelectorAll("[data-new-customer]").forEach(function (box) {
+    var sel = box.querySelector("select"), name = box.querySelector('input[name="new_customer"]'), kept = "";
+    if (!sel || !name) return;
+    var isNew = function () { return /(^|:)new$/.test(sel.value); };
+    name.addEventListener("input", function () {
+      if (!name.value.trim() || isNew()) return;
+      var made = Array.prototype.filter.call(sel.options, function (o) { return /(^|:)new$/.test(o.value); })[0];
+      if (sel.value === "" && !made) return;
+      sel.value = made ? made.value : "";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    sel.addEventListener("change", function () {
+      if (isNew()) { if (!name.value) name.value = kept; box.querySelector("details").open = true; }
+      else if (sel.value && name.value) { kept = name.value; name.value = ""; }
+    });
+  });
+
   // 새 제안: 영업기회 목록을 고른 고객의 것만 보인다 (스크립트가 없으면 모두 보이고, 다른 고객의 것은 서버가 막는다)
   document.querySelectorAll("select[data-of-customer]").forEach(function (sel) {
     var cust = document.getElementById(sel.getAttribute("data-of-customer"));
@@ -1745,6 +1763,8 @@
       all.forEach(function (o) { if (!o.value || (cust.value && o.getAttribute("data-customer") === cust.value)) sel.appendChild(o); });
       sel.value = now;
       if (sel.value !== now || sel.selectedIndex < 0) { sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      var row = sel.closest("[data-hide-empty]");
+      if (row) row.hidden = sel.options.length < 2; // 고를 것이 없으면 칸도 감춘다
     };
     cust.addEventListener("change", sync);
     sync();

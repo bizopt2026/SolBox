@@ -70,12 +70,14 @@ def test_more_opens_when_it_holds_a_value_or_an_error(world, db):
 # ---- 새 제안 ----
 
 def test_new_proposal_asks_customer_and_solution_first(world, db):
+    db.add(Opportunity(name="진행 중인 건", customer_id=world["customer"].id))
+    db.commit()
     page = world["me"].get("/proposals/new").text
     is_open, inside = _more(page)
     top = page.split('id="more"')[0]
     for name in ("customer_id", "opportunity_id", "solution_id"):
         assert f'name="{name}"' in top and f'name="{name}"' not in inside
-    assert top.index('name="customer_id"') < top.index('name="opportunity_id"') < top.index('name="solution_id"')
+    assert top.index('name="customer_id"') < top.index('name="solution_id"') < top.index('name="opportunity_id"')
     for name in ("target_kind", "project_id", "request_memo", "business_types"):
         assert f'name="{name}"' in inside
     assert not is_open

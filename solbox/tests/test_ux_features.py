@@ -140,7 +140,7 @@ def test_proposal_new_prefill_for_a_solution_on_hold_checks_the_extra_picker(use
 
 def test_proposal_new_prefill_for_a_candidate_solution_writes_the_request_memo(user_client, db, world):
     page = user_client.get(f"/proposals/new?solution_id={world.s_hvac.id}").text
-    assert "요청 메모에 함께 적혀요" in page and f'<option value="{world.s_hvac.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]
+    assert f'<option value="{world.s_hvac.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]
     r = user_client.post("/proposals", data={"customer_id": world.c_hanbit.id, "solution_id": world.s_hvac.id}, follow_redirects=False)
     p = db.get(Proposal, int(r.headers["location"].split("/")[2].split("?")[0]))
     assert p.request_memo == "AI 공조 최적제어 중심으로 제안" and not p.extra_solution_ids

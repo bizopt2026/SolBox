@@ -4,6 +4,7 @@
 - 만들기 화면(GET)과 저장(POST)이 같은 `find` 로 찾는다. 볼 수 없는 기록과 없는 기록은 똑같이 None 이다 (번호를 바꿔 남의 팀 기록을 알아내거나 잇지 못하게).
 - `blocked`: 이 기록으로는 만들 수 없을 때 보낼 (주소, 알림). 이미 이어진 영업기회가 있으면 새로 만들지 않고 그리로 간다.
 - `form`: 처음 값. `stage`: 새 영업기회의 단계 (비면 기본값).
+- `customer_name`: 맞는 고객이 없을 때 "새 고객으로 등록"에 채울 이름 (`app/new_customer.py`).
 - `link(db, opp)`: 저장할 때 잇는다. 그 사이 다른 요청이 먼저 이었으면 False (부르는 쪽이 되돌린다: 하나만 생긴다).
 
 새 출처는 `_from_proposal` 처럼 함수 하나를 더하고 `SOURCES` 에 올리면 된다.
@@ -45,6 +46,7 @@ class Source:
     stage: str = ""
     notice: str = "created"
     blocked: tuple[str, str] | None = None
+    customer_name: str = ""  # 맞는 고객이 없을 때 새 고객 이름으로 채울 기관·발주처 (`new_customer.offer`). 이름만 넘긴다: 그 밖의 원본 칸은 고객 기록에 넣지 않는다
 
 
 def _title_as_opportunity(title: str) -> str:
@@ -134,7 +136,7 @@ def _customer_named(db: Session, *names: str) -> int | None:
     return None
 
 
-def _outside(db: Session, user: User | None, code: str, row, form: dict) -> Source:
+def _outside(db: Session, user: User | None, code: str, row, form: dict, customer_name: str = "") -> Source:
     number = row.id
     made = made_from(db, user, code, number)
 
@@ -148,7 +150,7 @@ def _outside(db: Session, user: User | None, code: str, row, form: dict) -> Sour
     return Source(
         param=f"{code}_id", id=number, label=ontology.label(code), name=_outside_name(row), url=_outside_url(code, number), customer_id=None, link=link,
         notice="opp_from_outside", blocked=(f"/opportunities/{made[0].id}", "opp_from_made") if made else None,
-        form={k: v for k, v in form.items() if v not in (None, "", [])},
+        form={k: v for k, v in form.items() if v not in (None, "", [])}, customer_name=(customer_name or "").strip(),
     )
 
 
@@ -160,7 +162,7 @@ def _from_bid(db: Session, user: User | None, number: int) -> Source | None:
     buyer = n.demand_agency or n.agency
     memo = " · ".join(x for x in (f"입찰 공고 {n.no}-{n.ord}", f"수요기관 {buyer}" if buyer else "", f"마감 {ui.short_datetime(n.closes_at, date.today())}" if n.closes_at else "") if x)
     return _outside(db, user, "bid_notice", n, {
-        "name": n.title.strip(), "customer_id": str(_customer_named(db, n.demand_agency, n.agency) or ""), "amount": money.edit_text(price), "memo": memo})
+        "name": n.title.strip(), "customer_id": str(_customer_named(db, n.demand_agency, n.agency) or ""), "amount": money.edit_text(price), "memo": memo}, buyer or "")
 
 
 def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
@@ -172,7 +174,7 @@ def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
     return _outside(db, user, "dept_opportunity", d, {
         "name": d.name.strip(), "customer_id": str(d.customer_id or _customer_named(db, d.client) or ""), "amount": money.edit_text(d.amount),
         "expected_close": d.expected_date.isoformat() if ahead else "",
-        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]})
+        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]}, d.client or "")
 
 
 SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {

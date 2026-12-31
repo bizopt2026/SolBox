@@ -198,9 +198,9 @@ def test_missing_number_makes_nothing_linked(db, world):
 
 
 def test_customer_is_chosen_by_a_person_when_unsure(db, world):
-    """이름이 같은 고객이 없으면 고객 칸을 비워 두어 사람이 고르게 하고(고르지 않으면 저장하지 않는다), 고른 뒤에도 공고의 값으로 채운다."""
+    """이름이 비슷한 고객만 있으면 고객 칸을 비워 두어 사람이 고르게 하고(고르지 않으면 저장하지 않는다), 고른 뒤에도 공고의 값으로 채운다."""
     kim, bid = world["kim"], world["bid"]
-    bid.demand_agency = "모르는 기관"
+    bid.demand_agency = "다른 고객 지사"
     db.commit()
     page = kim.get(_new(world, "bid_notice")).text
     f = _fields(page, "/opportunities")
