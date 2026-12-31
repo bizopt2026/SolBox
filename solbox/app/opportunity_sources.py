@@ -106,6 +106,12 @@ def made_from(db: Session, user: User | None, code: str, number: int) -> list[Op
     return visibility.visible_rows(db, user, list(rows))
 
 
+def joined(db: Session, user: User | None, code: str) -> set[int]:
+    """`user` 가 볼 수 있는 영업기회로 이어진 이 유형의 번호들. 모두가 보는 기록에는 이어졌다는 것을 적지 않고, 화면마다 보는 사람에 맞춰 이 값으로 표시한다."""
+    rows = db.scalars(select(Opportunity).where(Opportunity.source_type == code, Opportunity.source_id.is_not(None)))
+    return {o.source_id for o in visibility.visible_rows(db, user, list(rows))}
+
+
 def origin_of(db: Session, opp: Opportunity) -> dict | None:
     """영업기회 상세의 "나온 곳": {"label", "name", "url"}. 직접 만들었으면 None, 그 기록이 지워졌으면 주소가 없다."""
     return origins_of(db, [opp]).get(opp.id)
@@ -143,7 +149,7 @@ def _customer_named(db: Session, *names: str) -> int | None:
     return None
 
 
-def _outside(db: Session, user: User | None, code: str, row, form: dict, customer_name: str = "", after: Callable[[Session, Opportunity], None] | None = None) -> Source:
+def _outside(db: Session, user: User | None, code: str, row, form: dict, customer_name: str = "") -> Source:
     number = row.id
     made = made_from(db, user, code, number)
 
@@ -152,8 +158,6 @@ def _outside(db: Session, user: User | None, code: str, row, form: dict, custome
         if any(o.id != opp.id for o in made_from(session, user, code, number)):
             return False
         opp.source_type, opp.source_id = code, number
-        if after is not None:
-            after(session, opp)
         return True
 
     return Source(
@@ -178,21 +182,12 @@ def _from_dept(db: Session, user: User | None, number: int) -> Source | None:
     d = db.get(DeptOpportunity, number)
     if d is None:
         return None
-
-    def after(session: Session, opp: Opportunity) -> None:
-        """본부 건에도 검토한 것과 고객을 적는다 (2027-01-01): 비어 있을 때만 채우고, 사람이 정해 둔 값은 바꾸지 않는다."""
-        session.refresh(d, ["review_status", "customer_id"])
-        if d.review_status == ontology.DEPT_OPP_REVIEW_DEFAULT:
-            d.review_status = "candidate"
-        if d.customer_id is None:
-            d.customer_id = opp.customer_id
-
     ahead = d.expected_date is not None and d.expected_date >= date.today()  # 지난 날짜는 옮기지 않는다
     # 메모는 채우지 않는다: 영업기회의 메모는 지식 사본에 가고, 본부 건의 원본 칸은 사본에 두지 않는다. 어디서 나왔는지는 "나온 곳"이 보여 준다
     return _outside(db, user, "dept_opportunity", d, {
         "name": d.name.strip(), "customer_id": str(d.customer_id or _customer_named(db, d.client) or ""), "amount": money.edit_text(d.amount),
         "expected_close": d.expected_date.isoformat() if ahead else "",
-        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]}, d.client or "", after)
+        "solution_ids": [c.solution_id for c in d.candidates if not candidates.is_candidate(c.solution)]}, d.client or "")
 
 
 SOURCES: dict[str, Callable[[Session, User | None, int], Source | None]] = {

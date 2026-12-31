@@ -4,6 +4,7 @@
 그 목록의 건수가 이 숫자와 같아야 한다 (`ListParams`·`list_query` 와 같은 조건: tests/test_dept_opps_dashboard.py)."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlencode
@@ -165,7 +166,8 @@ def _pct(v: int, top: int) -> int:
     return round(v * 100 / top) if top > 0 else 0
 
 
-def dashboard(db: Session, today: date) -> Dashboard:
+def dashboard(db: Session, today: date, joined: Collection[int] = ()) -> Dashboard:
+    """`joined`: 보는 사람의 영업기회로 이어진 건. 그 사람의 "미검토"와 "먼저 볼 건"에서만 뺀다 (`list_query` 와 같은 조건)."""
     D = DeptOpportunity
     active = list(db.scalars(select(D).where(D.active.is_(True))))
     rows = [d for d in active if d.status_bucket == "open"]
@@ -181,7 +183,7 @@ def dashboard(db: Session, today: date) -> Dashboard:
     sol_name = {s.id: candidates.name_with_place(s) for s in everything}
 
     new = [d for d in rows if latest is not None and d.first_seen_at == latest.created_at]
-    unreviewed = [d for d in rows if d.review_status == "unreviewed"]
+    unreviewed = [d for d in rows if d.review_status == "unreviewed" and d.id not in joined]
     usable = dept_opps.usable_solution_ids(db)
     ai_waiting = [d for d in unreviewed if dept_opps.live_draft_count(d, usable)]
     with_cand = [d for d in rows if d.id in cands]

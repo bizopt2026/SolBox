@@ -642,6 +642,7 @@ DEPT_OPP_BUCKETS = {"open": "영업중", "won": "수주완료", "dropped": "제�
 DEPT_OPP_STATUS_TO_BUCKET = {"영업기회": "open", "수주전": "won", "수주완료": "won", "계약완료": "won", "수주실패": "dropped", "영업기회 Drop": "dropped"}
 DEPT_OPP_REVIEW = {"unreviewed": "미검토", "candidate": "후보 있음", "skip": "해당 없음"}
 DEPT_OPP_REVIEW_DEFAULT = "unreviewed"
+DEPT_OPP_JOINED = "영업기회로 이어짐"  # 저장하는 값이 아니다: 이어진 영업기회를 볼 수 있는 사람의 화면에만 보인다 (`opportunity_sources.joined`)
 CONFIDENCE = {"high": "높음", "mid": "보통", "low": "낮음"}  # AI 후보의 확신
 DEPT_OPP_DEPT_ORDER = ("NW", "B2B", "MEP")  # 본부 (값은 엑셀 원문 그대로)
 DEPT_OPP_CATEGORY_ORDER = ("무선", "유선", "미디어", "사내망", "B2B(본사)", "B2B(전국)", "ECO", "기업통화", "MEP")  # 사업분류

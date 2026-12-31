@@ -22,7 +22,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.idparse import parse_id
 from app.intake import clean_name, write_upload
 from app.main import render
-from app.opportunity_sources import made_from
+from app.opportunity_sources import joined, made_from
 from app.models import AIJob, Customer, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, Solution, User
 from app.redraw import redraws
 from app.routers._common import PER_PAGE, Page
@@ -53,7 +53,7 @@ def dashboard(request: Request, db: Session = Depends(get_db), user: User = Depe
     job = db.get(AIJob, imp.briefing_job_id) if imp is not None and imp.briefing_job_id else None
     running = job is not None and job.status in ontology.JOB_ACTIVE
     return render(
-        request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today()), imp_id=imp_id, money=money,
+        request, "dept_opps/dashboard.html", dash=dept_opp_stats.dashboard(db, _today(), joined(db, user, "dept_opportunity")), imp_id=imp_id, money=money,
         imp=imp, brief=dept_opps.briefing_view(db, imp) if imp is not None else None, brief_job=job, brief_running=running,
         position=queue_position(db, job) if running else 0, next=f"/dept-opportunities?imp={imp.id}" if imp is not None else "",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),
@@ -219,8 +219,10 @@ def _chip_groups(request: Request, params: dept_opps.ListParams, depts: list[str
     return groups
 
 
-def _upsell(d: DeptOpportunity, usable: set[int]) -> dict:
-    """업셀링 칸: 후보 있으면 "첫 후보 외 N", 없고 AI 추천이 있으면 "AI 추천 N", 아니면 검토 상태 이름."""
+def _upsell(d: DeptOpportunity, usable: set[int], mine: set[int]) -> dict:
+    """업셀링 칸: 내가 볼 수 있는 영업기회로 이어졌으면 그것부터, 후보 있으면 "첫 후보 외 N", 없고 AI 추천이 있으면 "AI 추천 N", 아니면 검토 상태 이름."""
+    if d.id in mine:
+        return {"text": ontology.DEPT_OPP_JOINED, "tone": "ok"}
     if d.candidates:
         extra = len(d.candidates) - 1
         return {"text": d.candidates[0].solution.name + (f" 외 {extra}" if extra else ""), "tone": "ok"}
@@ -240,7 +242,8 @@ def _distinct_sorted(db: Session, kind: str, column) -> list[str]:
 def list_page(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):
     params = dept_opps.ListParams.from_query(request.query_params)
     today = _today()
-    stmt = dept_opps.list_query(db, params, today)
+    mine = joined(db, user, "dept_opportunity")
+    stmt = dept_opps.list_query(db, params, today, joined=mine)
     grouped = request.query_params.get("view") == "group"
     load = selectinload(DeptOpportunity.candidates).selectinload(dept_opps.DeptOppSolution.solution)
     if grouped:  # 묶어 보기: 쪽 나누기 없이 한 번에 읽어 파이썬에서 묶는다
@@ -248,7 +251,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         total, number, pages = len(rows), 1, 1
         group_list = [
             {"g": g, "href": _href(request, category=g.category, view="group") if g.category else None}
-            for g in dept_opps.group_rows(rows)
+            for g in dept_opps.group_rows(rows, mine)
         ]
         shown = [d for x in group_list for d in x["g"].rows]
     else:
@@ -264,7 +267,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     usable = dept_opps.usable_solution_ids(db)
     pg = Page(items=rows if not grouped else shown, page=number, pages=pages, total=total, per_page=PER_PAGE)
     # 상태 탭의 건수: 다른 걸러 보기는 그대로, 상태 구분만 푼 목록 기준
-    base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False).subquery()
+    base = dept_opps.list_query(db, replace(params, bucket="all"), today, ordered=False, joined=mine).subquery()
     counts = dict(db.execute(select(base.c.status_bucket, func.count()).group_by(base.c.status_bucket)).all())
     counts["all"] = sum(counts.values())
     tabs = ui.seg_tabs(request, "bucket", [*ontology.DEPT_OPP_BUCKETS.items(), ("all", "전체")], counts, params.bucket, counts["all"], with_all=False)
@@ -288,7 +291,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
     return render(
         request, "dept_opps/list.html", pg=pg, params=params, tabs=tabs, chip_groups=groups, notes=notes,
         extra_on=sum(1 for g in groups for c in g["chips"] if c["on"]),
-        upsell={d.id: _upsell(d, usable) for d in shown}, grouped=grouped, group_list=group_list,
+        upsell={d.id: _upsell(d, usable, mine) for d in shown}, grouped=grouped, group_list=group_list,
         view_links=[("표", _href(request, view=None), not grouped), ("사업분류로 묶기", _href(request, view="group"), grouped)],
         today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
         batch_count=len(dept_opps.batch_targets(db)), batch_max=dept_opps.BATCH_MAX,

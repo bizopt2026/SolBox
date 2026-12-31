@@ -263,7 +263,9 @@ def test_preview_does_not_count_other_teams_records(app, db, client):
         c = type(client)(app)
         assert c.post("/login", data={"username": name, "password": "pw1234"}, follow_redirects=False).status_code == 303
         seen[name] = _preview(c, s).text
-        assert "가팀" not in c.get("/solutions").text
+        page = c.get("/solutions").text
+        assert "가팀" not in page[page.index("<main"):]
+        assert name == "team_a" or "가팀" not in page, "메뉴에는 내 팀 이름만 보인다"
     assert "12월 7일" in seen["team_a"] and "12월 7일" not in seen["team_b"]
     assert "영업기회 1" in seen["team_a"] and "영업기회" not in seen["team_b"]
 

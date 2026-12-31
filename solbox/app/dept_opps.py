@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import zipfile
+from collections.abc import Collection
 from dataclasses import dataclass, fields
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -297,11 +298,12 @@ def latest_import(db: Session) -> DeptOpportunityImport | None:
     return db.scalar(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(1))
 
 
-def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True) -> Select:
+def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True, joined: Collection[int] = ()) -> Select:
     """`params` 에 맞는 본부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
-    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme`: 그 실행의 그 테마 건 번호만 (`theme_ids`)."""
+    - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme`: 그 실행의 그 테마 건 번호만 (`theme_ids`).
+    - `joined`: 보는 사람의 영업기회로 이어진 건 (`opportunity_sources.joined`). 그 사람의 "미검토"에서는 뺀다 (저장된 검토 상태는 그대로)."""
     D = DeptOpportunity
     stmt = select(D)
     conds = [D.active.is_(False) if params.gone else D.active.is_(True)]
@@ -319,6 +321,8 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
         conds.append(D.amount < _EOK)
     if params.review:
         conds.append(D.review_status == params.review)
+        if joined and params.review == ontology.DEPT_OPP_REVIEW_DEFAULT:
+            conds.append(D.id.not_in(sorted(joined)))
     if params.ai:
         conds.append(live_draft_exists())
     if params.new:
@@ -374,7 +378,7 @@ class Group:
     more: int
 
 
-def group_rows(rows) -> list[Group]:
+def group_rows(rows, joined: Collection[int] = ()) -> list[Group]:
     """이미 걸러 정렬된 건들을 사업분류로 묶는다 (한 번 읽은 목록을 파이썬에서 묶으므로 질의 수는 건수와 무관).
     묶음 순서는 `ontology.dept_opp_order_key("category")`, 분류가 빈 건은 맨 뒤."""
     by: dict[str, list] = {}
@@ -386,7 +390,7 @@ def group_rows(rows) -> list[Group]:
         depts = {d.dept or "" for d in items}
         out.append(Group(
             category=cat, dept=depts.pop() if len(depts) == 1 else "", count=len(items), amount=sum(d.amount or 0 for d in items),
-            candidates=sum(1 for d in items if d.candidates), unreviewed=sum(1 for d in items if d.review_status == "unreviewed"),
+            candidates=sum(1 for d in items if d.candidates), unreviewed=sum(1 for d in items if d.review_status == "unreviewed" and not (joined and d.id in joined)),
             rows=items[:GROUP_SHOWN], more=max(0, len(items) - GROUP_SHOWN),
         ))
     return out
