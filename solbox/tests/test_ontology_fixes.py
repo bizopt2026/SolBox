@@ -76,7 +76,10 @@ def test_need_customer_edit_detaches_from_opportunity(user_client, db, settings)
     _edit_need_customer(user_client, a, "남도물산")
     db.expire_all()
     assert n.customer_id == c2.id and n.opportunity_id is None
-    assert "전기요금 절감" not in user_client.get(f"/opportunities/{o.id}").text
+    before, log, after = user_client.get(f"/opportunities/{o.id}").text.partition('<section class="card hist-card link-hist"')
+    history, _, after = after.partition("</section>")
+    assert "전기요금 절감" not in before + after
+    assert log and "전기요금 절감" in history  # 연결 이력만 묶었다 푼 니즈의 글을 말한다 (2027-01-01)
     card = next((settings.data_dir / "knowledge").rglob(f"*opportunities*/{o.id}*.md"), None) or next((settings.data_dir / "knowledge" / "opportunities").glob("*.md"))
     assert "전기요금 절감" not in card.read_text(encoding="utf-8")
 
