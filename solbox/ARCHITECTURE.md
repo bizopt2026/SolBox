@@ -93,7 +93,7 @@ flowchart LR
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/proposals.py` | 제안 건 |
-| `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS`, 값을 다시 정하는 중인 지표는 `ontology.GOAL_PENDING`(`Metric.pending`) |
+| `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`. 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
 | `app/workspaces.py`, `alignment.py` | 사업 방향·과제 공간, 정렬 점검 |
