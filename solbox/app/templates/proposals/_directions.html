@@ -67,6 +67,10 @@
 <div class="stack">
   {% if picked %}
   {{ card(directions[proposal.selected_index], proposal.selected_index, true) }}
+  {% set os = opp_solutions %}{# 고른 방향의 솔루션이 이어진 영업기회의 검토 솔루션에 들어 있나 (opportunities.proposal_solutions_view, 2027-01-01) #}
+  {% if os %}<p class="muted" id="opp-solutions">{% if os.have %}영업기회 <a href="/opportunities/{{ os.opp.id }}">{{ os.opp.name }}</a>의 검토 솔루션에 들어 있어요: {{ os.have | map(attribute="name") | join(", ") }}. {% endif %}
+  {%- if os.missing and os.closed %}{{ ont.OPPORTUNITY_STAGES[os.opp.stage] }}로 끝난 영업기회 <a href="/opportunities/{{ os.opp.id }}">{{ os.opp.name }}</a>의 기록은 바꾸지 않았어요. 거기에 없는 솔루션: {{ os.missing | map(attribute="name") | join(", ") }}.
+  {%- elif os.missing %}영업기회 <a href="/opportunities/{{ os.opp.id }}">{{ os.opp.name }}</a>의 검토 솔루션에 아직 없어요: {{ os.missing | map(attribute="name") | join(", ") }}. <a href="/opportunities/{{ os.opp.id }}/edit">영업기회에서 더하기</a>{% endif %}</p>{% endif %}
   {% if directions | length > 1 %}
   <details class="more">
     <summary>다른 방향 {{ directions | length - 1 }}개 보기</summary>

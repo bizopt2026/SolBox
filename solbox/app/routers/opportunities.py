@@ -7,7 +7,7 @@ from datetime import datetime
 from urllib.parse import urlencode
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.idparse import parse_id, real_ids
 from app import business_types as bts, candidates, money, ontology, opportunities as opps, opportunity_ai as oai, relations, teams, ui, visibility
 from app import guards, notices
-from app import alignment, contact_history, history, next_step as next_steps, opportunity_sources as sources
+from app import alignment, contact_history, history, new_customer, next_step as next_steps, opportunity_sources as sources
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
@@ -51,7 +51,7 @@ def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | Non
 
 
 def _blank_form(customer_id: str = "", owner_id: int | None = None) -> dict:
-    return {"name": "", "customer_id": customer_id, "bm_id": "", "memo": "", "need_ids": [], "solution_ids": [], "contact_ids": [], "business_types": [],
+    return {"name": "", "customer_id": customer_id, "new_customer": new_customer.Draft(customer_id), "bm_id": "", "memo": "", "need_ids": [], "solution_ids": [], "contact_ids": [], "business_types": [],
             **opps.progress_form(None, owner_id)}
 
 
@@ -83,15 +83,15 @@ class WinForm:
         return opps.parse_win(t["won_approved_on"], t["won_amount"], t["won_approval_ref"], t["joint_win"], t["joint_with"])
 
 
-def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str) -> tuple[dict, str | None]:
-    """폼 값을 다듬고 오류 문구를 돌려준다. 고객은 필수이고 BM 은 있으면 등록된 것이어야 한다."""
+def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str, new: bool = False) -> tuple[dict, str | None]:
+    """폼 값을 다듬고 오류 문구를 돌려준다. 고객은 필수이고 BM 은 있으면 등록된 것이어야 한다. `new`: 고객을 저장할 때 함께 만든다 (고객 번호는 아직 비어 있다)."""
     values = {"name": name.strip(), "customer_id": customer_id.strip(), "bm_id": bm_id.strip(), "memo": memo.strip()}
     if not values["name"]:
         return values, opps.NAME_REQUIRED
     cid = opps.parse_id(values["customer_id"])
-    if cid is None or db.get(Customer, cid) is None:
+    if not new and (cid is None or db.get(Customer, cid) is None):
         return values, opps.CUSTOMER_REQUIRED
-    values["customer_id"] = cid
+    values["customer_id"] = None if new else cid
     if values["bm_id"]:
         bid = opps.parse_id(values["bm_id"])
         if bid is None or db.get(BM, bid) is None:
@@ -296,7 +296,7 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     team_name = "전체" if team_key is None else (ps.NO_TEAM if team_key == ps.TEAM_NONE else next(t.name for t in team_list if t.id == team_key))
     now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 파이프라인 (6차 비평 F29)
     won = ps.wins(db, user, stats["period"], team_key, now)  # 이긴 건의 솔루션 조합과 출발점 (2027-01-01). AI 해석에 주는 숫자(stats)에는 넣지 않는다
-    wins = {"combos": ps.combos(db, won), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
+    wins = {"combos": ps.combos(db, won, user), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": lineage.amount_notes(db, user, won),
             "names": {o.id: o.name for o in won}, "shown": ps.COMBOS_SHOWN, "amount": ps.won_amount, "day": lineage.activity_day}
     return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
                   team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now,
@@ -359,7 +359,7 @@ def insight_progress(request: Request, period: str = "", team: str = "", user: U
 
 @router.get("/new")
 def new_form(
-    request: Request, customer_id: str = "", need_id: str = "", solution_id: str = "",
+    request: Request, customer_id: str = "", need_id: str = "", solution_id: list[str] = Query([]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     cid = opps.parse_id(customer_id)
@@ -369,6 +369,7 @@ def new_form(
         if source.blocked:
             return notices.redirect(*source.blocked)
         form.update({k: v for k, v in source.form.items() if k != "customer_id" or not form["customer_id"]})  # 이미 고른 고객은 그대로
+        form["new_customer"] = new_customer.offer(db, source.customer_name) if source.customer_name and not form["customer_id"] else new_customer.Draft(form["customer_id"])
         return _form_page(request, db, form, source=source)
     nid = opps.parse_id(need_id)
     need = next((n for n in opps.bundlable_needs(db, opps.parse_id(customer_id)) if n.id == nid), None) if nid is not None else None
@@ -376,8 +377,9 @@ def new_form(
         form["need_ids"] = [nid]  # 고객 니즈에서 만들기: 그 니즈를 체크해 둔다 (그 고객의, 아직 묶이지 않은 니즈일 때만)
         # 이름 칸도 비워 두지 않는다: 니즈 첫 줄을 고쳐 쓰면 된다. 고객 이름은 화면마다 따로 붙으므로 넣지 않는다 (베타 점검 1·4차 2026-11-27)
         form["name"] = ui.first_line(need.content, 40)
-    if (picked := candidates.get_solution(db, opps.parse_id(solution_id))) is not None:
-        form["solution_ids"] = [picked.id]  # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다. 리서치 자료·없는 번호는 무시한다
+    # 니즈와 솔루션 맞춰 보기에서 만들기 (`matching.py`): 그 솔루션을 골라 둔다 (함께 수주된 조합이면 여럿). 리서치 자료·없는 번호는 무시한다
+    if picked := [s.id for raw in dict.fromkeys(solution_id[:10]) if (s := candidates.get_solution(db, opps.parse_id(raw))) is not None]:
+        form["solution_ids"] = picked
     return _form_page(request, db, form)
 
 
@@ -390,17 +392,19 @@ def create(
     bid_notice_id: str = Form(""), dept_opportunity_id: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(),
+    pf: ProgressForm = Depends(), typed: new_customer.Typed = Depends(new_customer.typed),
 ):
     given = {"proposal_id": proposal_id, "from_bm_id": from_bm_id, "bid_notice_id": bid_notice_id, "dept_opportunity_id": dept_opportunity_id}
     source = sources.find(db, user, given)
     if source is not None and source.blocked:  # 두 화면에서 따로 눌렀거나 그 사이 이어졌다: 새로 만들지 않고 이어진 곳으로
         return once.done(notices.redirect(*source.blocked))
-    values, error = _parse(db, name, customer_id, bm_id, memo)
-    form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id))}
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    values, error = _parse(db, name, customer_id, bm_id, memo, new=nc.wanted)
+    form = {**_submitted(values, need_ids, solution_ids, bt, contact_ids=contact_ids), **(pf.typed if pf.present else opps.progress_form(None, user.id)),
+            "customer_id": nc.pick, "new_customer": nc}
     if reload:  # "고른 고객의 니즈와 담당자 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다 (스크립트 없이도 한 쪽에서 끝나게)
         return _form_page(request, db, form, source=source, more=True)
-    error = error or (bts.codes_problem(bt.codes) if bt.present else None)
+    error = nc.error or error or (bts.codes_problem(bt.codes) if bt.present else None)
     progress, problem = pf.parse(db) if pf.present else ({"owner_user_id": user.id}, None)
     error = error or problem
     if sources.asked(given) and source is None:
@@ -411,6 +415,12 @@ def create(
         return _form_page(request, db, form, error=error, source=source)
     if dup := duplicate_warning(db, Opportunity, name, confirm_dup):
         return _form_page(request, db, form, duplicate=dup, source=source)
+    if nc.wanted:  # 다른 칸의 검사가 모두 끝난 뒤에 만든다: 아래에서 하나라도 실패하면 고객도 함께 되돌린다
+        customer, problem = nc.make(db, user)
+        if problem:
+            db.rollback()
+            return _form_page(request, db, form, error=problem, source=source)
+        values["customer_id"] = customer.id
     opp = Opportunity(**values, **progress, business_types=",".join(ontology.clean_business_types(bt.codes)) if bt.present else "", created_by_id=user.id,
                       **({"stage": source.stage} if source is not None and source.stage else {}))
     db.add(opp)

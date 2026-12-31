@@ -379,6 +379,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),

@@ -43,12 +43,16 @@ def test_only_fixed_reason_names_reach_the_prompt(db, settings):
     assert "쓰지 말고" in section
 
 
-def test_this_opportunity_and_unknown_solutions_are_left_out(db, settings):
+def test_this_opportunity_counts_only_when_it_failed(db, settings):
     p = refining_proposal(db, settings)
     own = _closed(db, p.solutions[0], "lost", "price")
     p.opportunity_id = own.id
     db.commit()
-    assert past_results.reasons(db, p, [s.id for s in p.solutions]) == {} == past_results.reasons(db, p, [])
+    # 다시 제안하는 그 실패 건의 사유는 넣고 (2027-01-01 두 번째 채점), 이 제안으로 수주한 결과는 넣지 않는다
+    assert past_results.reasons(db, p, [s.id for s in p.solutions]) == {p.solutions[0].id: {"lost": [LOST["price"]]}} and past_results.reasons(db, p, []) == {}
+    own.stage = "won"
+    db.commit()
+    assert past_results.reasons(db, p, [s.id for s in p.solutions]) == {}
 
 
 def test_only_what_every_reader_of_the_proposal_may_see(db, settings):

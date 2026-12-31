@@ -151,8 +151,8 @@ def test_customer_kind_still_requires_customer(user_client, db):
 def test_new_form_has_both_kinds_and_group_fields(user_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     page = user_client.get("/proposals/new").text
-    assert 'name="target_kind" value="customer" checked' in page and 'name="target_kind" value="group"' in page
-    for needle in ('name="group_name"', 'name="group_customer_ids"', 'name="bm_id"', "특정 고객", "다수 고객", "신규 사업", "대상 종류는 만든 뒤에 바꿀 수 없어요", bm.name, c1.name):
+    assert 'type="checkbox" name="target_kind" value="group" aria' in page and 'name="target_kind" value="customer"' not in page  # 체크하지 않으면 특정 고객 (저장 값은 그대로)
+    for needle in ('name="group_name"', 'name="group_customer_ids"', 'name="bm_id"', "여러 고객에게 같은 제안 만들기", "신규 사업", "만든 뒤에는 바꿀 수 없어요", bm.name, c1.name):
         assert needle in page, needle
     assert "None" not in page
 

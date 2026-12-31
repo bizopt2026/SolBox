@@ -6,19 +6,23 @@
 - **열린 니즈** = 보류·해결됨이 아닌 니즈 (`OPEN`).
 - **제안했나·이야기했나·영업기회가 있나**는 보는 사람이 볼 수 있는 제안 건·활동 기록·영업기회로만 판단한다.
   질의마다 보기 조건을 건다 (`_seen`). 어느 화면에서 불러도 답이 같다.
+- **실패한 영업기회**는 실패한 건임을 사유와 함께 밝히고 버튼도 "다시 제안하기"라고 적는다. 실패하지 않은 것이 있으면 그것을 먼저 쓴다.
+- **함께 수주된 조합** (`won_combos`): 이 분야의 솔루션이 든 조합을 수주 건수와 함께 니즈 카드 맨 위에 권한다.
 - **질의 수는 기록 수와 상관없이 같다**: 줄마다 질의하지 않고, 번호 목록 대신 안쪽 질의로 잇는다 (`tests/test_matching.py`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import Row, case, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import needs as needs_lib, ontology, solution_fields as sfields, visibility
+from app import needs as needs_lib, ontology, pipeline_stats, solution_fields as sfields, visibility
 from app.models import (Activity, Customer, CustomerNeed, Opportunity, Proposal, Solution, SolutionField, User, activity_customers, activity_solutions,
                         opportunity_solutions, proposal_customers, proposal_solutions)
 
 SHOWN = 6  # 카드 하나에 먼저 보이는 줄 수 (나머지는 수로 알리고 목록으로 잇는다)
+COMBOS = 2  # 니즈 카드에 보이는 조합 수
+LOST = ontology.OPPORTUNITY_STAGE_LOST
 CLOSED = ("hold", "resolved")
 OPEN = or_(CustomerNeed.opportunity_id.is_not(None), CustomerNeed.status.is_(None), CustomerNeed.status.not_in(CLOSED))  # `needs.effective_status` 와 같은 뜻
 USABLE = Solution.stage != ontology.STAGE_HOLD
@@ -44,6 +48,8 @@ class Matches:
     unlinked: int = 0  # 솔루션 쪽: 등록된 고객과 이어지지 않은 니즈 수
     others: list = field(default_factory=list)  # 니즈 쪽: 같은 분야의 니즈가 있는 다른 고객 (번호, 이름, 니즈 수)
     others_total: int = 0
+    combos: list = field(default_factory=list)  # 니즈 쪽: 이 분야의 솔루션이 든, 함께 수주된 조합 (`pipeline_stats.Combo`, 할 일)
+    combos_total: int = 0
 
     @property
     def hidden(self) -> int:
@@ -91,10 +97,12 @@ def _proposed_solutions(db: Session, user: User | None, customer_id: int) -> set
                           .where(or_(Proposal.customer_id == customer_id, Proposal.id.in_(group)), _seen(Proposal, user))))
 
 
-def _reviewed_solutions(db: Session, user: User | None, customer_id: int) -> set[int]:
-    """이 고객의 영업기회에서 검토한 솔루션."""
-    return set(db.scalars(select(opportunity_solutions.c.solution_id).join(Opportunity, Opportunity.id == opportunity_solutions.c.opportunity_id)
-                          .where(Opportunity.customer_id == customer_id, _seen(Opportunity, user))))
+def _reviewed_solutions(db: Session, user: User | None, customer_id: int) -> dict[int, str]:
+    """이 고객의 영업기회에서 검토한 솔루션 -> 화면에 적을 사실. 실패한 영업기회뿐이면 실패한 건임을 밝힌다."""
+    rows = db.execute(select(opportunity_solutions.c.solution_id, Opportunity.id, Opportunity.stage, Opportunity.close_reason)
+                      .join(Opportunity, Opportunity.id == opportunity_solutions.c.opportunity_id)
+                      .where(Opportunity.customer_id == customer_id, _seen(Opportunity, user)))
+    return {sid: _lost_mark(o, "이 고객의 ") if o.stage == LOST else "이 고객의 영업기회에서 검토했어요" for sid, o in _pick(rows).items()}
 
 
 def _proposed_customers(db: Session, user: User | None, solution_id: int) -> set[int]:
@@ -108,25 +116,50 @@ def _talked_customers(db: Session, user: User | None, solution_id: int) -> set[i
     return set(db.scalars(select(activity_customers.c.customer_id).join(Activity, Activity.id == activity_customers.c.activity_id).where(Activity.id.in_(seen))))
 
 
-def _reviewing(db: Session, user: User | None, solution_id: int) -> dict[int, int]:
-    """이 솔루션을 검토한 영업기회: 고객 -> 가장 최근 영업기회 번호."""
-    rows = db.execute(select(Opportunity.customer_id, func.max(Opportunity.id)).join(opportunity_solutions, opportunity_solutions.c.opportunity_id == Opportunity.id)
-                      .where(opportunity_solutions.c.solution_id == solution_id, _seen(Opportunity, user)).group_by(Opportunity.customer_id))
-    return {cid: oid for cid, oid in rows}
+def _reviewing(db: Session, user: User | None, solution_id: int) -> dict[int, Row]:
+    """이 솔루션을 검토한 영업기회: 고객 -> 실패하지 않은 가장 최근 것, 없으면 실패한 가장 최근 것."""
+    return _pick(db.execute(select(Opportunity.customer_id, Opportunity.id, Opportunity.stage, Opportunity.close_reason)
+                            .join(opportunity_solutions, opportunity_solutions.c.opportunity_id == Opportunity.id)
+                            .where(opportunity_solutions.c.solution_id == solution_id, _seen(Opportunity, user))))
 
 
-def _opportunity(db: Session, user: User | None, need: CustomerNeed) -> int | None:
+def _opportunity(db: Session, user: User | None, need: CustomerNeed) -> Row | None:
     if need.opportunity_id is None:
         return None
-    return db.scalar(select(Opportunity.id).where(Opportunity.id == need.opportunity_id, _seen(Opportunity, user)))
+    return db.execute(select(Opportunity.id, Opportunity.stage, Opportunity.close_reason).where(Opportunity.id == need.opportunity_id, _seen(Opportunity, user))).first()
+
+
+def _pick(rows) -> dict[int, Row]:
+    """(묶는 번호, 영업기회 번호, 단계, 사유) 줄 -> 묶음마다 하나: 실패하지 않은 것이 먼저, 그다음 최근 것."""
+    out: dict[int, Row] = {}
+    for r in sorted(rows, key=lambda r: (r.stage != LOST, r.id)):
+        out[r[0]] = r
+    return out
+
+
+def _lost_mark(opp: Row, whose: str = "") -> str:
+    reason = ontology.close_reasons(LOST).get(opp.close_reason, "")
+    return f"{whose}실패한 영업기회에서 검토했어요" + (f" (사유: {reason})" if reason else "")
+
+
+def won_combos(db: Session, user: User | None, field_id: int) -> list[pipeline_stats.Combo]:
+    """이 분야의 솔루션이 든, 함께 수주된 조합 (많이 수주한 순). 볼 수 있는 수주만 세고, 지금 권할 수 없는(보류) 솔루션이 든 조합은 뺀다."""
+    here = select(Solution.id).where(Solution.field_id == field_id, USABLE)
+    reviewed = select(opportunity_solutions.c.opportunity_id).where(opportunity_solutions.c.solution_id.in_(here))
+    proposed = (select(Proposal.opportunity_id).join(proposal_solutions, proposal_solutions.c.proposal_id == Proposal.id)
+                .where(proposal_solutions.c.solution_id.in_(here), Proposal.opportunity_id.is_not(None), _seen(Proposal, user)))
+    won = list(db.scalars(select(Opportunity).where(Opportunity.stage == ontology.OPPORTUNITY_STAGE_WON, _seen(Opportunity, user),
+                                                    or_(Opportunity.id.in_(reviewed), Opportunity.id.in_(proposed))).order_by(Opportunity.id.desc())))
+    rows = pipeline_stats.combos(db, won, user)["rows"] if won else []
+    return [c for c in rows if any(s.field_id == field_id for s in c.solutions) and all(s.stage != ontology.STAGE_HOLD for s in c.solutions)]
 
 
 # ---- 바로 할 일 하나 ----
 
-def _action(customer_id: int | None, solution_id: int, need: CustomerNeed | None, opportunity_id: int | None) -> tuple[str, str] | None:
+def _action(customer_id: int | None, solution_id: int, need: CustomerNeed | None, opp: Row | None) -> tuple[str, str] | None:
     """영업기회가 있으면 그 영업기회로 제안을, 없으면 니즈와 솔루션을 담아 영업기회를 만든다. 니즈가 없거나 이미 영업기회가 된 니즈면 그 고객에게 제안을 만든다."""
-    if opportunity_id is not None:
-        return "제안 만들기", f"/proposals/new?opportunity_id={opportunity_id}&solution_id={solution_id}"
+    if opp is not None:
+        return "다시 제안하기" if opp.stage == LOST else "제안 만들기", f"/proposals/new?opportunity_id={opp.id}&solution_id={solution_id}"
     if customer_id is None:
         return None
     if need is not None and need.opportunity_id is None:
@@ -146,11 +179,17 @@ def for_need(db: Session, user: User | None, need: CustomerNeed) -> Matches | No
     out = Matches(need.field, total=db.scalar(select(func.count(Solution.id)).where(*cond)) or 0, blank=blank_solutions(db))
     cid = need.customer_id
     proposed = _proposed_solutions(db, user, cid) if cid is not None and out.total else set()
-    reviewed = _reviewed_solutions(db, user, cid) if cid is not None and out.total else set()
+    reviewed = _reviewed_solutions(db, user, cid) if cid is not None and out.total else {}
     opp = _opportunity(db, user, need) if out.total else None
     for s in db.scalars(select(Solution).where(*cond).order_by(_STAGE_ORDER, Solution.name, Solution.id).limit(SHOWN)):
-        marks = ["이 고객에게 이미 제안했어요"] if s.id in proposed else ["이 고객의 영업기회에서 검토했어요"] if s.id in reviewed else []
+        marks = ["이 고객에게 이미 제안했어요"] if s.id in proposed else [reviewed[s.id]] if s.id in reviewed else []
         out.items.append(Match(s, _action(cid, s.id, need, opp), marks))
+    combos = won_combos(db, user, need.field_id) if out.total else []
+    out.combos_total = len(combos)
+    for c in combos[:COMBOS]:
+        a, b = c.solutions
+        out.combos.append((c, ("이 조합으로 영업기회 만들기", f"/opportunities/new?customer_id={cid}&need_id={need.id}&solution_id={a.id}&solution_id={b.id}")
+                           if cid is not None and need.opportunity_id is None else None))
     same = [CustomerNeed.field_id == need.field_id, OPEN, *([CustomerNeed.customer_id != cid] if cid is not None else [])]
     n = func.count(CustomerNeed.id)
     rows = db.execute(select(Customer.id, Customer.name, n).join(CustomerNeed, CustomerNeed.customer_id == Customer.id).where(*same)
@@ -185,11 +224,11 @@ def for_solution(db: Session, user: User | None, solution: Solution) -> Matches 
     out.total, shown = len(order), order[:SHOWN]
     names = {c.id: c for c in db.scalars(select(Customer).where(Customer.id.in_(shown)))}
     wanted = {r.opportunity_id for c in shown for r in by.get(c, []) if r.opportunity_id is not None}
-    seen = set(db.scalars(select(Opportunity.id).where(Opportunity.id.in_(wanted), _seen(Opportunity, user))))
+    seen = {o.id: o for o in db.execute(select(Opportunity.id, Opportunity.stage, Opportunity.close_reason).where(Opportunity.id.in_(wanted), _seen(Opportunity, user)))}
     for c in shown:
         mine = by.get(c, [])
-        opp = reviewing.get(c) or next((r.opportunity_id for r in mine if r.opportunity_id in seen), None)
+        opp = reviewing.get(c) or next((seen[r.opportunity_id] for r in mine if r.opportunity_id in seen), None)
         need = next((r for r in mine if r.opportunity_id is None), mine[0] if mine else None)
-        marks = ["영업기회에서 검토했어요"] if c in reviewing else ["활동 기록에서 이야기했어요"] if c in talked else []
+        marks = [_lost_mark(reviewing[c]) if reviewing[c].stage == LOST else "영업기회에서 검토했어요"] if c in reviewing else ["활동 기록에서 이야기했어요"] if c in talked else []
         out.items.append(Match(names[c], _action(c, solution.id, need, opp), marks, mine))
     return out

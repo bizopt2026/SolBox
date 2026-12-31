@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, field_shell %}
+{% from "_new_customer.html" import customer_select %}
 {% block title %}{{ ont.label("customer_need") }} {{ "수정" if need else "추가" }}{% endblock %}
 {% block content %}
 {{ page_header(ont.label("customer_need") ~ " " ~ ("수정" if need else "추가"), crumbs=ui.crumbs("customer_need", title, ("/needs/" ~ need.id) if need else none, "수정" if need else "추가"), sub=(title if need else ont.TYPES["customer_need"].description)) }}
@@ -14,7 +15,8 @@
       {% set chelp = none %}
       {% if need and not need.customer_id and need.customer_name %}{% set chelp = "쓴 이름: " ~ need.customer_name ~ " (등록된 고객과 연결되지 않음). 고르면 이 니즈가 그 고객에 이어져요." %}{% endif %}
       {% if need and need.opportunity_id %}{% set chelp = "다른 고객으로 바꾸면 묶여 있던 영업기회에서 풀려요." %}{% endif %}
-      {{ select_field(ont.prop("customer_need", "customer"), "customer_id", copts, form.customer_id, required=direct, error=error, help=chelp) }}
+      {% if need %}{{ select_field(ont.prop("customer_need", "customer"), "customer_id", copts, form.customer_id, required=direct, error=error, help=chelp) }}
+      {% else %}{{ customer_select(ont.prop("customer_need", "customer"), copts, form.new_customer, error=error, no_customers=not customers) }}{% endif %}
       {{ select_field(ont.prop("customer_need", "field"), "field_id", field_opts, form.field_id, error=error, help="솔루션 분야 목록을 같이 써요. 같은 분야의 니즈와 솔루션을 모아 볼 수 있어요.") }}
       {{ text_field(ont.prop("customer_need", "content"), "content", form.content, required=true, rows=3, error=error) }}
       {% if bound %}

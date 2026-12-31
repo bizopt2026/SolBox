@@ -1210,6 +1210,7 @@ details.dir-rest > ul { margin-top: 0; }
 .form-more > summary .muted { margin-left: 6px; font-size: var(--fs-note); font-weight: 400; word-break: keep-all; }
 .add-fold > summary { color: var(--brand); font-weight: 500; cursor: pointer; min-height: 28px; }
 .add-fold[open] > summary { margin-bottom: var(--s2); }
+.new-cust { display: grid; gap: var(--s2); align-content: start; min-width: 0; }
 @media (max-width: 600px) { .form-more > summary, .add-fold > summary { min-height: 44px; padding: 8px 0; } .form-more > summary .muted { display: block; margin: 4px 0 0 19px; } }
 /* 폼 구역 */
 .formsec { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding-top: var(--s4); border-top: 1px solid var(--line); }
@@ -1596,7 +1597,12 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 4px; ba
 .kind-opt span b { font-size: var(--fs-body); color: var(--ink); }
 .kind-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
 .target-form:has(input[name="target_kind"][value="group"]:checked) .only-customer { display: none; }
-.target-form:has(input[name="target_kind"][value="customer"]:checked) .only-group { display: none; }
+.target-form:not(:has(input[name="target_kind"][value="group"]:checked)) .only-group { display: none; }
+/* 제안 만들기의 물음 번호: 보이는 칸에만 1, 2, 3 (감춘 칸은 세지 않는다) */
+.ask-steps { counter-reset: ask; }
+.ask-step { counter-increment: ask; min-width: 0; }
+.ask-step .fld:first-child > label::before, .ask-step > .ask-none::before, .ask-step .new-cust-none::before { content: counter(ask) ". "; color: var(--ink-3); }
+.ask-none, .new-cust-none { margin: 0; }
 .biz-pick { padding: 10px 12px; border: 1px solid var(--brand); border-radius: var(--r-sm); background: var(--brand-soft); }
 .biz-pick select { background: var(--surface); }
 dd.new-biz strong { color: var(--brand-deep); }
