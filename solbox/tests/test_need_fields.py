@@ -52,6 +52,25 @@ def test_common_words_and_endings_are_not_a_reason(db, w):
     assert "가상 농장" not in fields_of(db, "주차 시스템 관리가 필요해요")
 
 
+@pytest.mark.parametrize("word", "줄이고 줄이는 줄이려고 줄이기 늘리고 낮추고 나오는 있는 없어서 하는데 맞추고 만들고 더워요 너무 많이".split())
+def test_verbs_are_not_a_reason(word):
+    assert need_fields.Text(word).terms == []
+
+
+@pytest.mark.parametrize("word", "창고 사고 재고 광고 보고서 계약서 안내서 화면 도면 무게 냉방비 승강기 분리기 용접기 쓰레기 화물창고 안전사고 지게차 순서".split())
+def test_names_that_only_look_like_verbs_stay(word):
+    assert need_fields.Text(word).terms == [word]
+
+
+def test_a_shared_verb_alone_suggests_nothing(db, w):
+    db.add(CustomerNeed(customer_id=w.b.id, content="온실 일손을 줄이고 싶은데 사람이 없어서 걱정", field_id=w.g.id))
+    db.commit()
+    assert "가상 농장" not in fields_of(db, "회의 시간을 줄이고 자리도 없어서 불편")
+    why = need_fields.Fields(db).suggest("창고 냉방비를 줄이고 싶어요")[0].why
+    assert "냉방비" in " ".join(why) or "냉방" in why
+    assert "줄이고" not in why
+
+
 def test_needs_that_have_the_field_teach_it(db, w):
     assert fields_of(db, "지하 주차장 만차 안내가 없음") == []
     db.add(CustomerNeed(customer_id=w.b.id, content="주차장 만차 때 줄이 길어요", field_id=w.g.id))

@@ -19,7 +19,9 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="muted help">내가 볼 수 있는 수주에서 함께 검토하거나 제안한 솔루션이에요. 실제로 납품한 것과 다를 수 있어요.</p></div>
+  <p class="muted help">내가 볼 수 있는 수주에서 함께 제안한 솔루션이에요. 고른 방향이 없으면 함께 검토한 솔루션이에요. 실제로 납품한 것과 다를 수 있어요.</p></div>
+  {% elif matches.total %}
+  <p class="muted" id="no-combos">이 분야의 수주 조합은 아직 없어요.</p>
   {% endif %}
   {% if matches.items %}
   <ul class="sub-list">
