@@ -316,6 +316,21 @@ def for_opportunities(db: Session, user: User, opportunities: Iterable[Opportuni
     return {o.id: _opportunity(o, proposals.get(o.id, []), tasks.get(o.id, []), _project_of(o, projects), today) for o in opportunities}
 
 
+STALE_SAY = {  # 띠가 말하지 않는 두 까닭. 홈 "오늘 할 일" 의 줄만 쓴다: (글, 버튼에 보일 짧은 이름)
+    "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
+
+
+def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Action]:
+    """홈 "오늘 할 일" 한 줄의 글과 버튼. `step` 은 그 영업기회 상세의 띠가 쓰는 것(`for_opportunities`)이라 홈과 상세가 같은 말을 한다.
+    `code` 는 이 줄이 나온 까닭 (`today_work`). 적어 둔 할 일은 날짜 배지가 따로 있으므로 할 일 글만 쓴다."""
+    from app.opportunities import STALE_FIX
+
+    if code in STALE_SAY or step is None or step.primary is None:
+        label, href = STALE_FIX[code if code in STALE_FIX else "overdue"]
+        return STALE_SAY.get(code, (o.next_step or label,))[0], Action(label, href.format(id=o.id))
+    return o.next_step or step.text, step.primary
+
+
 # ---- 솔루션 ----
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
