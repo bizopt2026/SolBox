@@ -257,6 +257,7 @@ flowchart LR
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |
 | 2027-01-01 | `opportunities.add_proposal_solutions`, `matching.won_combos`, `opportunity_sources.origins_of`. `/opportunities/new` 가 `solution_id` 를 여러 개 받음. DB 변경 없음 | 제안 솔루션 잇기 PR |
+| 2027-01-01 | 틀 새 모양: `_ai_status.html`(메뉴 맨 아래 두 자리)과 `_top_status.html`("AI 작업")로 나누고 `GET /ui/top-status` 가 함께 바꿈. `ontology.NAV_FOLD_TITLE`·`NAV_HELP`·`AI_STATUS_SAY`·`JOB_SAY`, `search.marked`. DB 변경 없음 | 틀과 메뉴 모양 PR |
 | 2027-01-01 | `dept_opps.with_activity`, `activity_attach.hold`, `check-all` 의 `seen` 칸. DB 변경 없음 | 건수 기준 정리 PR |
 | 2027-01-01 | `dept_opp_stats.first`, `opportunity_sources.joined`(보는 사람의 영업기회로 이어진 본부 건), `main._team_name`(메뉴의 팀 이름). DB 변경 없음 | 본부 영업기회·메뉴·도움말 PR |
 | 2027-01-01 | 3번 `sent_solutions.py`. DB 변경 없음 | 실제로 낸 솔루션만 세기 PR |

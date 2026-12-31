@@ -62,9 +62,9 @@ def test_phone_header_menu_holds_navigation_upload_and_logout(user_client):
     top = html.split('<div class="top">', 1)[1].split('<nav class="tabbar"', 1)[0]
     assert 'class="m-mark" href="/"' in top and 'id="global-search"' in top
     menu = _menu(top)
-    assert 'href="/intake/new">+ 파일 올리기</a>' in menu
+    assert 'href="/intake/new">파일 올리기</a>' in menu and menu.index("파일 올리기") < menu.index(">홈</a>")
     assert 'href="/solutions" aria-current="page"' in menu, "현재 위치 표시도 같다"
-    assert 'href="/activities"' in menu and 'href="/opportunities"' in menu and 'href="/help"' in menu
+    assert 'href="/activities"' in menu and 'href="/opportunities"' in menu and 'href="/help#solution-fields"' in menu and 'id="ai-status-m"' in menu
     assert 'action="/logout"' in menu and 'href="/account"' in menu
     # 사이드 메뉴(넓은 화면)는 그대로 한 벌
     aside = re.search(r'<aside class="side".*?</aside>', html, re.S).group(0)
@@ -72,14 +72,14 @@ def test_phone_header_menu_holds_navigation_upload_and_logout(user_client):
 
 
 def test_phone_header_css_hides_side_rows():
-    m = re.search(r"\.m-menu, \.m-mark \{ display: none; \}\s*@media \(max-width: 759px\) \{(.*?)\n\}", CSS, re.S)
-    assert m, "휴대폰 머리 구역"
+    m = re.search(r"\.m-menu, \.m-mark \{ display: none; \}\s*@media \(max-width: 1099px\) \{(.*?)\n\}", CSS, re.S)
+    assert m, "좁은 화면 머리 구역"
     block = m.group(1)
-    assert ".side:not([data-locked]) { display: none; }" in block
-    assert ".m-mark { display: flex;" in block
-    # "메뉴" 펼침은 1099px 이하 모두 (UX 2026-12-02 재비평 F1·F23): 위쪽 줄이 기준 상자(relative)라 패널이 바로 밑에 열린다
-    menu = re.search(r"@media \(max-width: 1099px\) \{\n  \.top \{ position: relative; \}(.*?)\n\}", CSS, re.S)
-    assert menu and ".m-menu { display: block;" in menu.group(1) and ".m-menu-panel { position: absolute;" in menu.group(1)
+    assert "  .side { display: none; }" in block and ".side[data-locked] { position: static; display: flex;" in block
+    assert ".m-mark { display: flex;" in block and ".m-menu { display: block;" in block
+    # 펼친 메뉴는 화면을 다 덮고(휴대폰) 아래 탭 위로 온다 (모양 규칙 7-1, 2027-01-01). 단추는 그 자리에서 "닫기"가 된다
+    assert ".m-menu-panel { position: fixed;" in block and "width: min(420px, 100%)" in block and ".top:has(.m-menu[open]) { z-index: 50; }" in block
+    assert ".m-menu[open] .m-close { display: inline; }" in block
 
 
 def test_locked_user_keeps_side_row_and_has_no_menu(user_client, db):
