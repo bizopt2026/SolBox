@@ -238,8 +238,6 @@ def loadable_ids(db: Session, model, ids) -> set[int]:
     return out
 
 
-
-
 _CHAT_PATH = re.compile(r"^/team-chat/messages/([0-9]+)(?:/|$)")
 
 
