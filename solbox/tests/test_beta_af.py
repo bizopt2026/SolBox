@@ -318,7 +318,7 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     gates = [f["gate"] for f in p.deck_quality]
     assert "#1 줄표" in gates and "#2 원형숫자" in gates
     page = user_client.get(f"/proposals/{p.id}").text
-    assert f"품질 검사: 경고 {len(p.deck_quality)}건" in page and "줄표(— –)가 있습니다" in page and "2쪽 · " in page
+    assert f"디자인이 어긋난 곳 {len(p.deck_quality)}군데" in page and "줄표(— –)가 있습니다" in page and "2쪽 · " in page
     # 고치고 다시 만들면 사라진다
     slides[1] = {**slides[1], "title": "현황과 과제"}
     p.outline = {**p.outline, "slides": slides}
@@ -329,10 +329,10 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     # 옛 제안 건(검사 결과 없음)은 줄이 없다
     p.deck_quality = None
     db.commit()
-    assert "품질 검사" not in user_client.get(f"/proposals/{p.id}").text
+    assert "디자인이 어긋난 곳" not in user_client.get(f"/proposals/{p.id}").text
     p.deck_quality = []
     db.commit()
-    assert "품질 검사: 경고 없음" in user_client.get(f"/proposals/{p.id}").text
+    assert "디자인이 어긋난 곳" not in user_client.get(f"/proposals/{p.id}").text
 
 
 # ---------------------------------------------------------------- 품질 검사

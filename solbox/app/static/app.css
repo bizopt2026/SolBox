@@ -1561,13 +1561,17 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 4px; ba
 @media (prefers-reduced-motion: reduce) { .job-box .pulse { animation: none; } }
 .job-failed { margin-bottom: var(--s3); }
 .job-failed p { margin: 0 0 8px; }
+.deck-notes { display: grid; gap: var(--s2); }
+.deck-notes p { margin: 0; }
+.deck-more { border-top: 1px solid var(--line); }
+.deck-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.deck-more-body { display: grid; gap: var(--s3); padding-bottom: var(--s2); }
+.deck-more-body p, .deck-more-body form { margin: 0; }
 .deck-outline-old p { margin: 0 0 6px; }
 .deck-outline-old form { margin: 0; }
-.deck-outline-old .deck-old-checks { margin: 10px 0 0; }
 .job-steps { display: block; white-space: normal; }
 .deck-quality summary { cursor: pointer; font-size: 13px; }
 .deck-quality ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
-.deck-done { margin: 0; padding: 10px 14px; border: 1px solid var(--ok-line); border-radius: var(--r-sm); background: var(--ok-soft); color: var(--ok); }
 .deck-open-slides a { white-space: nowrap; }
 
 /* 리서치 설정: 분야 체크 묶음과 AI 추천 카드 */

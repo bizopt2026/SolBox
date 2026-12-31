@@ -304,8 +304,7 @@ def test_deck_box_has_one_merged_yellow_notice(admin_client, db, settings):
     p = outlined_proposal(db, settings)
     box = admin_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
     assert box.count('class="notice') <= 1
-    if "확인하지 않은 항목이" in box:
-        assert "항목은 확인 문구 하나하나이고 장은 그 항목이 든 슬라이드" in box
+    assert box.count("확인할 곳이") <= 1
 
 
 @pytest.mark.parametrize("old, checks", [(True, False), (False, True), (True, True), (False, False)])
@@ -322,7 +321,7 @@ def test_deck_box_merges_old_outline_and_open_checks(admin_client, db, settings,
         box = admin_client.get(url).text.split('class="deck-box', 1)[1].split('class="file deck-file"', 1)[0]
         assert box.count('class="notice') == (1 if old or checks else 0)
         assert ("구성안을 먼저 다시 만들어야 새 품질이 들어가요" in box) == old == ("직접 고친 내용과 확인 표시는 없어져요" in box)
-        for text in ("확인하지 않은 항목이 1개 남아 있어요", "확인할 항목이 남은 장", f'/proposals/{p.id}/outline?open=2#slide-2', "항목은 확인 문구 하나하나이고", "만들기는 막지 않아요"):
+        for text in ("확인할 곳이 1곳 남아 있어요", f'/proposals/{p.id}/outline?open=2#slide-2', "3장 1곳"):
             assert box.count(text) == (1 if checks else 0), text
 
 

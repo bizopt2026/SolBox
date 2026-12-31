@@ -1,0 +1,57 @@
+"""PPT 화면 (2027-01-01 직관성 개선): 고객에게 보내기 전에 확인할 곳 먼저, 안내 상자 하나, 같은 버튼 한 번. 이름은 모두 지어낸 것이다."""
+import re
+
+from app.proposals import OUTLINE_STANDARD
+from tests.conftest import outlined_proposal
+from tests.test_next_step_screens import _blue, _press, _strip
+
+
+def _built(client, db, settings, checks=True):
+    p = outlined_proposal(db, settings)
+    p.outline = {**p.outline, "made": {"standard": OUTLINE_STANDARD}, "slides": [{**s, "needs_check": ["절감률 수치"] if checks and i == 2 else []} for i, s in enumerate(p.outline["slides"])]}
+    db.commit()
+    assert client.post(f"/proposals/{p.id}/deck").status_code == 200
+    db.refresh(p)
+    return p
+
+
+def _box(html):
+    return html.split('class="deck-box', 1)[1].split("</section>", 1)[0].split('<aside class="daside"', 1)[0]
+
+
+def test_what_is_left_to_check_comes_before_the_customer_file(user_client, db, settings):
+    p = _built(user_client, db, settings)
+    html = user_client.get(f"/proposals/{p.id}").text
+    strip = _strip(html)
+    assert "고객에게 보내기 전에 확인할 곳이 1곳 있어요." in strip and len(_blue(html)) == 1 and "flow-hint" not in html
+    r = _press(user_client, html, "확인하기")
+    assert r.status_code == 200 and 'id="to-check"' in r.text and re.search(r'<details[^>]*id="slide-2"[^>]*open', r.text)
+    assert _press(user_client, html, "고객용 PPT 내려받기").content[:2] == b"PK"  # 막지는 않는다
+
+
+def test_after_checking_the_customer_file_leads(user_client, db, settings):
+    p = _built(user_client, db, settings, checks=False)
+    html = user_client.get(f"/proposals/{p.id}").text
+    assert _blue(html) == [("a", f"/proposals/{p.id}/deck")] and "flow-hint" in html
+
+
+def test_deck_box_has_no_button_the_strip_already_has(user_client, db, settings):
+    p = _built(user_client, db, settings)
+    html = user_client.get(f"/proposals/{p.id}").text
+    assert html.count("고객용 PPT 내려받기") == 1
+    box = _box(html)
+    assert box.count('class="notice') == 1 and "품질 검사" not in box
+    head, more = box.split('<details class="deck-more">')
+    assert "내부 검토용 PPT" in more and "고객에게 보내지 마세요" in more and "다시 만들기</button>" in more and "<button" not in head
+    page = user_client.get(f"/proposals/{p.id}/outline").text  # 구성안 화면에는 띠가 없어 여기가 파란 버튼
+    assert _box(page).split('<details class="deck-more">')[0].count('class="button primary"') == 1
+
+
+def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):
+    p = _built(user_client, db, settings, checks=False)
+    from datetime import timedelta
+
+    p.outline_updated_at = p.deck_built_at + timedelta(minutes=1)
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}").text
+    assert "PPT 다시 만들기" in _strip(html) and "deck-more" not in html and "내려받기" not in _box(html)

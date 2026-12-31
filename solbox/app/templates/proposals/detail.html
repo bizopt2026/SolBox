@@ -10,7 +10,7 @@
 {% set has_outline = proposal.outline and proposal.outline.slides %}
 {% set grp = is_group(proposal) %}
 {% set who %}{% if grp %}<span class="badge tone-violet" data-code="group">{{ ont.PROPOSAL_GROUP_BADGE }}</span> {{ target_name(proposal) }}{% if proposal.group_customers %} · 보낼 고객 {{ proposal.group_customers | length }}곳{% endif %}{% if proposal.bm %} · 신규 사업 <a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a>{% endif %}{% else %}<a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a>{# 영업기회·프로젝트는 종류 이름을 붙이고, 수주로 이어져 이름이 같으면 한 번만 쓴다 (베타 점검 2026-11-27: 같은 이름이 세 번 나왔다) #}{% if proposal.opportunity and proposal.project and proposal.opportunity.name == proposal.project.name %} · <a href="/opportunities/{{ proposal.opportunity_id }}">{{ ont.label("opportunity") }}</a>·<a href="/projects/{{ proposal.project_id }}">{{ ont.label("project") }}</a> {{ proposal.project.name }}{% else %}{% if proposal.opportunity %} · {{ ont.label("opportunity") }} <a href="/opportunities/{{ proposal.opportunity_id }}">{{ proposal.opportunity.name }}</a>{% endif %}{% if proposal.project %} · {{ ont.label("project") }} <a href="/projects/{{ proposal.project_id }}">{{ proposal.project.name }}</a>{% endif %}{% endif %}{% endif %}{% endset %}
-{% call page_header(title, crumbs=ui.crumbs("proposal", title), sub=who, status=pill("proposal_status", proposal.status), cls="detail") %}
+{% call page_header(title, crumbs=ui.crumbs("proposal", title), sub=who, cls="detail") %}{# 진행 상태는 띠와 단계 막대가 말한다: 배지로 또 적지 않는다 (직관성 개선 2027-01-01) #}
   {% if can_delete %}
   <span class="actions-danger">{{ confirm_link("/proposals/" ~ proposal.id ~ "/delete", ask="정말 삭제할까요? 만든 제안서 파일도 지워져요.") }}</span>
   {% endif %}
@@ -19,7 +19,7 @@
 {% with ns_id="primary-action" %}{% include "_next_step.html" %}{% endwith %}
 {% if has_outline %}{% include "proposals/_unverified.html" %}{% endif %}{# 띠의 버튼이 고객용 만들기·내려받기일 때 #}
 {% include "_flow.html" %}
-{% if proposal.deck_name and not proposal.feasibility_done_on %}<p class="flow-hint">사업성 검토 완료일을 적으면 목표 실적에 들어가요. <a href="/proposals/{{ proposal.id }}?do=date#f-feasibility_done_on">날짜 적기</a></p>{% endif %}
+{% if proposal.deck_name and not proposal.feasibility_done_on and not unresolved_check_count(proposal.outline) %}{# 확인할 곳을 다 본 뒤의 일이다 #}<p class="flow-hint">사업성 검토를 마친 날을 적으면 목표 실적에 들어가요. <a href="/proposals/{{ proposal.id }}?do=date#f-feasibility_done_on">날짜 적기</a></p>{% endif %}
 {% include "proposals/_stepbar.html" %}
 {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
 {% include "proposals/_ai_status.html" %}
