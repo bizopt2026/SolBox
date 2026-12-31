@@ -1014,7 +1014,7 @@ def item_values(item: dict, fields: _Fields | None, file_names: dict[int, str]) 
         v["fu_rows"] = [{"task": t, "owner": o, "due": d_} for t, o, d_ in _rows(v["fu_task"], v["fu_owner"], v["fu_due"])]
         flagged = {d["row"] for d in item.get("dup_follow_ups", []) if isinstance(d.get("row"), int)}
         v["fu_drop"] = {n for n in (_digits(x) for x in (fields.many(f"{key}__fu_drop") if use else [])) if n in flagged}
-        v["ds_rows"] = [{"customer": c, "content": t, "field_id": int(fd) if fd.isdigit() else None} for c, t, fd in _rows(v["ds_customer"], v["ds_content"], v["ds_field"])]
+        v["ds_rows"] = [{"customer": c, "content": t, "field_id": _digits(fd)} for c, t, fd in _rows(v["ds_customer"], v["ds_content"], v["ds_field"])]
         v["selected"] = {t: [n for n in (_digits(i) for i in v[f"{t}_ids"]) if n is not None]
                          for t in ontology.ACTIVITY_LINKS}
     return v

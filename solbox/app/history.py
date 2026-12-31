@@ -8,6 +8,7 @@ from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
 from app import ontology
+from app.idparse import parse_id
 from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
@@ -199,8 +200,8 @@ def restore_stamp(db: Session, obj, stamp: str) -> None:
         when = datetime.fromtimestamp(float(at))
     except (ValueError, OverflowError, OSError):
         return
-    if when > datetime.now() or (by and not by.isdigit()):
+    if when > datetime.now() or (by and parse_id(by) is None):
         return
-    uid = int(by) if by and db.get(User, int(by)) else None
+    uid = int(by) if by and db.get(User, parse_id(by)) else None
     table = type(obj).__table__
     db.execute(update(table).where(table.c.id == obj.id).values(updated_at=when, updated_by_id=uid))

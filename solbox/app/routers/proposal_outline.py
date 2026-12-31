@@ -13,12 +13,13 @@ from app import deck_art, guards, labels, materials, ontology, outline_export
 from app import notices
 from app.guards import Rev, rev_form
 from app.db import get_db
+from app.idparse import real_ids
 from app.main import render
 from app.models import Proposal, User
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, outline_check_summary, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form
-from app.routers._common import get_or_404
+from app.routers._common import NOT_FOUND, get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
 
@@ -46,6 +47,8 @@ def _load(db: Session, proposal_id: int) -> Proposal:
 
 def _lock_proposal(db: Session, proposal_id: int) -> None:
     """쓰기 잠금을 먼저 잡는다. 이 뒤에 읽어야 같은 건의 다른 수정이 끝난 값을 보고 고치므로, 동시에 누른 확인이 서로 덮어쓰지 않는다."""
+    if not real_ids([proposal_id]):
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
     db.execute(update(Proposal).where(Proposal.id == proposal_id).values(id=Proposal.id))
 
 
@@ -68,9 +71,9 @@ def _back(p: Proposal, index: int, renumber: bool = False, notice: str = "") -> 
     return RedirectResponse(notices.with_notice(url, notice) if notice else url, status_code=303)
 
 
-def _export_text(p: Proposal, user: User) -> str:
+def _export_text(db: Session, p: Proposal, user: User) -> str:
     """Claude 용 내보내기 글 (베타 AM, `app/outline_export.py`). 화면의 복사 칸과 파일 내려받기가 같은 글을 쓴다."""
-    return outline_export.export_markdown(materials.customer_outline(p.outline), deck_title=display_title(p), target=target_name(p), contact=contact_lines(user), today=date.today())
+    return outline_export.export_markdown(materials.customer_deck(db, p), deck_title=materials.customer_title(db, p), target=target_name(p), contact=contact_lines(user), today=date.today())
 
 
 def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None):
@@ -90,7 +93,7 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
     return render(
         request, "proposals/outline.html", status_code=status_code, proposal=p, title=display_title(p), cards=cards, open_index=open_index, busy=busy,
         position=queue_position(db, p.active_job) if busy else 0,
-        export_text=_export_text(p, request.state.user) if getattr(request.state, "user", None) is not None else "",
+        export_text=_export_text(db, p, request.state.user) if getattr(request.state, "user", None) is not None else "",
         summary=outline_check_summary(p.outline), src=SourceLookup(db), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
         cover_arts=[(a.id, a.name) for a in deck_art.ARTS], chart_types=ontology.CHART_TYPES, slide_variants=ontology.SLIDE_VARIANTS,
         variant_help=ontology.SLIDE_VARIANT_HELP, deck_sections=[x.get("name") for x in (p.outline or {}).get("sections") or [] if isinstance(x, dict)] or list(ontology.DEFAULT_SECTIONS), diagram_types=ontology.DIAGRAM_TYPES, diagram_help=ontology.DIAGRAM_TYPE_DESCRIPTIONS, quadrants=list(ontology.MATRIX_QUADRANTS),
@@ -277,5 +280,5 @@ def export_outline(
     p = _load(db, proposal_id)
     from app.knowledge import safe_name
 
-    disposition = f'attachment; filename="proposal-{p.id}-outline.md"; filename*=UTF-8\'\'' + quote(safe_name(display_title(p)) + "_구성안_Claude용.md")
-    return Response(_export_text(p, user), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": disposition})
+    disposition = f'attachment; filename="proposal-{p.id}-outline.md"; filename*=UTF-8\'\'' + quote(safe_name(materials.customer_title(db, p)) + "_구성안_Claude용.md")
+    return Response(_export_text(db, p, user), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": disposition})
