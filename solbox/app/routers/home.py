@@ -160,7 +160,7 @@ def business_results(db: Session, user: User, now: date) -> dict | None:
 
 def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> str:
     """제목 줄 한 문장: 실제 숫자로 만들고 0 인 부분은 뺀다. 모두 0 이면 그렇다고 말한다.
-    `late` 는 오늘 할 일 가운데 기한이 지난 것(후속 조치·영업기회), `now` 는 오늘 할 일 전체: 밑의 목록과 다른 말을 하지 않게 같은 셈을 쓴다."""
+    `late` 는 지금 보는 오늘 할 일 가운데 기한이 지난 것(후속 조치·영업기회), `now` 는 그 목록 전체: 밑의 목록과 다른 말을 하지 않게 같은 셈을 쓴다."""
     parts = []
     if late:
         parts.append(f"기한이 지난 일 {late}건")
@@ -183,9 +183,22 @@ GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이
 )
 
 
+def guide_steps(db: Session, user: User) -> list[dict]:
+    """처음 안내의 네 단계와 이 사람이 끝낸 것: [{"name", "text", "href", "done", "now"}]. `now` 는 아직 안 한 첫 단계다. 남이 한 일은 세지 않는다. 질의 한 번."""
+    def mine(model, *more):
+        who = (model.created_by_id == user.id) | (model.owner_user_id == user.id) if model is Opportunity else model.created_by_id == user.id
+        return select(model.id).where(who, *more).limit(1).scalar_subquery()
+
+    row = db.execute(select(mine(Activity), mine(Solution), mine(Intake, Intake.status == "applied"), mine(Proposal), mine(Opportunity),
+                            mine(Opportunity, Opportunity.stage == ontology.OPPORTUNITY_STAGE_WON, Opportunity.won_approved_on.is_not(None)))).one()
+    done = [any(x is not None for x in row[:3]), *(x is not None for x in row[3:])]
+    now = next((i for i, d in enumerate(done) if not d), None)
+    return [{"name": name, "text": text, "href": href, "done": done[i], "now": i == now} for i, (name, text, href) in enumerate(GUIDE_STEPS)]
+
+
 def todo_view(fu: str, opp: str) -> str:
-    """주소 -> 오늘 할 일의 보기. `?fu=mine`(내 할 일)·`?opp=team`(우리 팀)·`?opp=all`(전체)은 예전 주소 그대로다. 그 밖에는 전체."""
-    return "mine" if fu == "mine" else "team" if opp == "team" else "all"
+    """주소 -> 오늘 할 일의 보기. 그냥 `/` 와 예전 주소 `?fu=mine` 은 내 할 일, `?opp=team` 은 우리 팀, `?opp=all` 은 전체다."""
+    return opp if opp in ("team", "all") and fu != "mine" else "mine"
 
 
 @router.get("/")
@@ -195,21 +208,25 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
     now = today()
     todo = today_work.build(db, user, now, todo_view(fu, opp), every_row=rows == "all")
     view = todo["view"]
-    todo_tabs = [ui.SegTab("", "전체", todo["counts"]["all"], "/", view == "all"), ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/?fu=mine", view == "mine", keep=True)]
+    todo_tabs = [ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/", view == "mine", keep=True)]
     if todo["has_team"]:
         todo_tabs.append(ui.SegTab("team", "우리 팀", todo["counts"]["team"], "/?opp=team", view == "team"))
+    todo_tabs.append(ui.SegTab("all", "전체", todo["counts"]["all"], "/?opp=all", view == "all", keep=True))
     intake = intake_summary(db, user)
     flow, bars = stage_flow(db, now), opportunity_bars(db)
     # 담당이 비었거나, 담당 글은 내 이름인데 계정과 이어지지 않은 줄. "내 할 일" 탭에서만 무엇인지 보여 주고 한 번에 받는다 (2027-01-01)
     take = [f for f in todo["unlinked"] if not (f["owner"] or "").strip() or owner_matches_name(f["owner"], user.name or user.username)] if view == "mine" else []
     work = my_work(db, user, now, todo["ai_n"], bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
     fresh_install, mine, opened, settings = is_fresh_install(db), today_work.my_proposals(db, user), open_proposals(db), request.app.state.settings
+    guide = guide_steps(db, user) if fresh_install or user.guide_closed_at is None else None
+    if guide and not fresh_install and all(s["done"] for s in guide):  # 네 단계를 다 해 본 사람에게는 안내가 더 할 말이 없다
+        guide = None
     return render(
         request, "home.html",
-        today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["late_all"], intake["ready_count"], called, todo["now_all"]), fresh_install=fresh_install,
-        guide=GUIDE_STEPS if fresh_install or user.guide_closed_at is None else None,
+        today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["late_n"], intake["ready_count"], called, todo["today_n"]), fresh_install=fresh_install,
+        guide=guide,
         results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, all_max=today_work.ALL_SHOWN, soon_days=today_work.SOON_DAYS,
-        all_rows="/?" + "&".join(x for x in ("fu=mine" if view == "mine" else "opp=team" if view == "team" else "", "rows=all") if x), take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
+        all_rows="/?" + ("" if view == "mine" else f"opp={view}&") + "rows=all", take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
         taken_undo=fu_lib.taken_undo(request),
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,

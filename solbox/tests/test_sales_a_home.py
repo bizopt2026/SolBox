@@ -38,12 +38,12 @@ def _card(page):
 
 def test_card_shows_everything_with_mine_first_and_tab_counts(user_client, db):
     _world(db)
-    card = _card(user_client.get("/").text)
+    card = _card(user_client.get("/?opp=all").text)
     assert all(x in card for x in ("내 멈춘 건 0", "내 멈춘 건 1", "팀 멈춘 건", "남의 멈춘 건")) and "수주 건" not in card
     assert max(card.index("내 멈춘 건 0"), card.index("내 멈춘 건 1")) < min(card.index("팀 멈춘 건"), card.index("남의 멈춘 건"))  # 내 것이 먼저
     # 건수는 14일 안의 다음 할 일(괜찮은 건, 3일 뒤)까지 함께 센다
     assert re.search(r"내 할 일<b>3</b>", card) and re.search(r"우리 팀<b>4</b>", card) and re.search(r"전체<b>5</b>", card)
-    assert "다음 할 일을 적어 주세요" in card and "1억" in card
+    assert "고객에게 보일 제안을 만들어요." in card and "1억" in card  # 상세의 띠와 같은 말
     assert "괜찮은 건" not in card.split('class="todo-soon"')[0] and "괜찮은 건" in card.split('class="todo-soon"')[1]  # 앞으로의 일은 접힌 줄에
 
 

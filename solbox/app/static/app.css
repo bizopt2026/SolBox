@@ -2021,6 +2021,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .guide-start li:first-child .guide-no { background: var(--brand); color: var(--brand-ink); }
 .guide-start .guide-act { align-items: center; gap: var(--s2) var(--s4); margin: var(--s3) 0 var(--s2); }
 .guide-start .guide-alt { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-note); }
+.guide-steps .guide-did { color: var(--ok); }
+.guide-flow .did .guide-no { background: var(--ok-soft); color: var(--ok); } .guide-flow .did b, .guide-flow .later b { font-weight: 500; }
+.guide-flow .now .guide-no { background: var(--brand); color: var(--brand-ink); }
+.guide-flow .later .guide-no { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
 .guide-start .later b { color: var(--ink-3); font-weight: 500; }
 .guide-start .later .guide-no { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
 .results { margin: 0 0 var(--gap); }

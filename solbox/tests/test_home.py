@@ -44,7 +44,7 @@ def test_home_follow_up_has_toggle_and_overdue_mark(user_client, db):
     a = Activity(raw_text="x", title="회의", date=date.today(), follow_ups=fu_rows(
         ("견적 보내기", "", (date.today() - timedelta(days=2)).isoformat(), False)))
     db.add(a); db.commit()
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     assert "견적 보내기" in page and "2일 지남" in page and 'class="todo-due late"' in page  # 상대 기한(나쁜 색)
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in page
 
@@ -137,7 +137,7 @@ def test_home_follow_up_row_has_check_button_and_no_bullets(user_client, db):
     a = Activity(raw_text="x", title="회의", date=date.today(), follow_ups=fu_rows(
         ("자료 보내기", "김", (date.today() + timedelta(days=1)).isoformat(), False)))
     db.add(a); db.commit()
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in page
     assert 'aria-label="완료로 표시: ' in page
     assert 'class="fu-list todo-list"' in page and 'class="followups"' not in page
@@ -221,8 +221,8 @@ def test_home_overdue_badge_and_bulk_take(user_client, db):
         ("견적 보내기", "", (date.today() + timedelta(days=1)).isoformat(), False),
         ("현장 방문", "박과장", (date.today() + timedelta(days=2)).isoformat(), False)))
     db.add(a); db.commit()
-    assert "건 받기</button>" not in user_client.get("/").text  # 받기는 "내 할 일" 탭에서만 (2027-01-01)
-    head = user_client.get("/").text.split('id="h-fu"')[1].split("</header>")[0]
+    assert "건 받기</button>" not in user_client.get("/?opp=all").text  # 받기는 "내 할 일" 탭에서만 (2027-01-01)
+    head = user_client.get("/?opp=all").text.split('id="h-fu"')[1].split("</header>")[0]
     page = user_client.get("/?fu=mine").text
     assert "기한 지남 1건</a>" in head and "</h2>" in head.split("기한 지남")[0]  # 제목 밖 글 링크 (홈 비평 2026-12-04 F11)
     bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "건 받기" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
