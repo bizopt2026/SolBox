@@ -118,6 +118,7 @@ class Entry:
     reason: str = ""
     sources: list = field(default_factory=list)
     flag: str = ""
+    partly: str = ""  # "근거 3개 중 1개 본문 미확인" (배지는 근거가 모두 미확인일 때만)
     report_id: int = 0
     key: str = ""  # "trend:3" / "suggestion:0" / "answer:1"
     notes: list = field(default_factory=list)  # 본문 미확인·출처 없음 말고 다른 확인 항목
@@ -189,10 +190,10 @@ def entries(db: Session, run: ResearchRun, follow_ups: list[dict] = (), picked: 
             sols = [s for s in (db.get(Solution, n) for n in item.get("solution_ids") or [] if isinstance(n, int)) if s is not None] if push else []
             out.append(Entry(materials.area_of(r), **data, report_id=r.id, key=key, notes=_other_notes(item.get("needs_check") or [], data["flag"]), push=push, solutions=sols,
                              material=picked.get(f"{r.id}:{key}"), chats=chats.get(f"{r.id}:{key}", 0)))
-    from app.materials import item_states
+    from app.materials import item_proofs, partly
 
-    for e, state in zip(out, item_states(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
-        e.flag = {"unopened": "unopened", "none": "nolink"}.get(state, "")
+    for e, ev in zip(out, item_proofs(db, out)):  # 자료 화면과 같은 기준 하나로 표시한다 (app/materials.py)
+        e.flag, e.partly = {"unopened": "unopened", "none": "nolink"}.get(ev.state, ""), partly(ev.state, ev.total, ev.unopened)
     return out
 
 

@@ -180,11 +180,16 @@ def describe(db: Session, solutions) -> dict[int, Info]:
     return out
 
 
-def item_states(db: Session, founds) -> list[str]:
-    """조사 항목들의 근거 상태 (받은 순서): 자료로 담기 전의 항목도 `describe` 와 같은 기준으로 본다. 조사 상세의 목차와 자료 화면의 표시가 갈리지 않게."""
+def item_proofs(db: Session, founds) -> list[_Proof]:
+    """조사 항목들의 근거 (받은 순서): 자료로 담기 전의 항목도 `describe` 와 같은 기준으로 본다. 조사 상세의 목차와 자료 화면의 표시가 갈리지 않게."""
     founds = list(founds)
     cited = research_materials._reports(db, {r for f in founds for x in f.sources if isinstance(x, dict) and x.get("path") and (r := _report_id(x["path"])) is not None})
-    return [_found_state(f, cited).state for f in founds]
+    return [_found_state(f, cited) for f in founds]
+
+
+def partly(state: str, total: int, unopened: int) -> str:
+    """배지는 근거가 모두 미확인일 때만 달므로, 일부만 확인하지 못했으면 이 글로 알린다 (숨기지 않는다). 아니면 빈 글."""
+    return f"근거 {total}개 중 {unopened}개 {ontology.MATERIAL_STATES['unopened']}" if state == "ok" and unopened else ""
 
 
 def _day(s: Solution) -> date:

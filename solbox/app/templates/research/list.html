@@ -1,10 +1,10 @@
 {# 리서치 › 조사 내용 (디자인팀 시안 2026-12-31): 달마다 묶은 조사 목록. 제목은 날짜가 아니라 핵심 한 줄 (app/research_view.py) #}
 {% extends "base.html" %}
 {% from "_macros.html" import pager %}
-{% from "research/_parts.html" import head, tools %}
+{% from "research/_parts.html" import research_head, tools %}
 {% block title %}리서치{% endblock %}
 {% block content %}
-{{ head(user, "research", scope_counts, primary=everything > 0) }}
+{{ research_head(user, "research", scope_counts, primary=everything > 0) }}
 {% if not everything %}
 <div class="empty"><p class="muted">아직 조사한 내용이 없어요.<br>{% if schedule_day %}매주 {{ schedule_day }}요일 정기 조사가 끝나거나 질문을 의뢰하면 여기에 쌓여요.{% else %}정기 조사를 켜거나 질문을 의뢰하면 여기에 쌓여요.{% endif %}</p><a class="button primary" href="/research/ask">+ 질문 리서치 의뢰</a></div>
 {% else %}

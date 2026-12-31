@@ -25,7 +25,7 @@
 {% endif %}
 {% if is_q and question.report.status == "failed" %}
 <section class="card stack error" role="alert"><h2>조사하지 못했어요</h2><p>{{ question.report.error }}</p><ol>{% for q in question.questions %}<li>{{ q }}</li>{% endfor %}</ol>
-  {% if admin %}<form method="post" action="/research/reports/{{ question.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% else %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}</section>
+  {% if admin %}{{ ai_note(ai_gate(), id="ai-note") }}<form method="post" action="/research/reports/{{ question.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note") }}>다시 시도</button></form>{% else %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}</section>
 {% endif %}
 {% if unopened_all %}
 <p class="notice research-unopened" role="status"><b>이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요.</b> 서버가 웹 페이지를 열 수 없으면 이렇게 되고, 검색 결과의 제목·요약만 근거예요. AI가 웹에서 모은 내용이니 링크를 열어 직접 확인해 주세요.</p>
@@ -35,22 +35,22 @@
 {% if rows or failed or waiting or (is_q and question.report.status == "done") %}
 <div class="r-split" data-reader>
   <div class="r-idx">
-    {% if failed and admin %}{% call ai_note(ai_gate()) %}{% endcall %}{% endif %}
+    {% if failed and admin and run.status != "running" %}{% call ai_note(ai_gate(), id="ai-note") %}{% endcall %}{% endif %}{# 진행 중이면 위의 진행 조각이 같은 안내를 그린다 #}
     {% set by = {} %}{% for code, label, found in groups %}{% set _ = by.update({code: found}) %}{% endfor %}
     {% for code, label in ({"question": view.QUESTION_GROUPS["question"], "follow": view.QUESTION_GROUPS["follow"]} if is_q else ont.CANDIDATE_AREAS).items() %}
     {% set found = by.get(code, []) %}{% set lost = failed | selectattr("area", "equalto", code) | list %}
     {% set pending = follow_ups | rejectattr("report.status", "equalto", "done") | list if code == "follow" else [] %}
     {% if found or lost or pending %}
-    <section{% if code == "follow" %} id="follow-ups"{% endif %}><h2><span>{{ label }}</span>{% if found %}<b>{{ found | length }}</b>{% endif %}</h2>
+    <section{% if code == "follow" %} id="follow-ups"{% elif code == "question" %} id="answers"{% endif %}><h2><span>{{ label }}</span>{% if found %}<b>{{ found | length }}</b>{% endif %}</h2>
       {% for e in found %}<a class="r-i{{ " on" if entry and e.param == entry.param }}" href="/research/runs/{{ run.id }}?item={{ e.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ e.param }}" data-key="{{ e.param }}"{% if entry and e.param == entry.param %} aria-current="true"{% endif %}{% if code == "follow" and (loop.first or loop.previtem.report_id != e.report_id) %} id="fu-{{ e.report_id }}"{% endif %}><span title="{{ e.title }}">{{ e.title }}</span>{% if e.push %}<span class="badge tone-slate">기존 솔루션</span>{% endif %}{% if not (unopened_all and e.flag == "unopened") %}{{ flag(e.flag) }}{% endif %}<span class="r-mark" id="mark-{{ e.param }}">{{ mark(e.material) }}</span></a>{% endfor %}
-      {% for f in pending %}<div class="r-wait" id="fu-{{ f.report.id }}">{% if f.report.status == "failed" %}<p class="r-fail"><span>조사하지 못했어요. {{ f.report.error }}</span></p>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% endif %}{% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p>{% endif %}<ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endfor %}
-      {% for f in lost %}<div class="r-fail"><span>AI가 조사를 끝내지 못했어요.{% if f.report.error %} <small>{{ f.report.error }}</small>{% endif %}</span>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>다시 시도</button></form>{% endif %}</div>{% endfor %}
+      {% for f in pending %}<div class="r-wait" id="fu-{{ f.report.id }}">{% if f.report.status == "failed" %}<p class="r-fail"><span>조사하지 못했어요. {{ f.report.error }}</span></p>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note") }}>다시 시도</button></form>{% endif %}{% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p>{% endif %}<ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endfor %}
+      {% for f in lost %}<div class="r-fail" role="alert"><span>AI가 조사를 끝내지 못했어요.{% if f.report.error %} <small>{{ f.report.error }}</small>{% endif %}</span>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note-run" if run.status == "running" else "ai-note") }}>다시 시도</button></form>{% endif %}</div>{% endfor %}
     </section>
     {% endif %}{% endfor %}
     {% if failed and not admin %}<p class="help r-pad">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}
     {% if is_q and question.report.status == "done" %}
     <section class="r-fu" id="follow-up"><h2><span>이어서 묻기</span></h2>
-      {{ ai_note(ai_gate()) }}{{ form_error(fu_error) }}
+      {{ ai_note(ai_gate(), id="ai-note") }}{{ form_error(fu_error) }}
       <form method="post" action="/research/runs/{{ run.id }}/follow-up">
         {{ form_token() }}<input type="hidden" name="csrf" value="{{ csrf }}">
         {{ text_field("후속 질문", "questions", fu_text, required=true, rows=3, label_sr=true, placeholder="더 알고 싶은 것을 한 줄에 하나씩") }}
