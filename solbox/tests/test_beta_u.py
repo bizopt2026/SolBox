@@ -117,7 +117,7 @@ def test_u2_success_line_on_outline_page(user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/deck", data={"back": "outline"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and "고객용 PPT 내려받기" in page.split('id="deck"')[1]
+    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
 
 
 def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, monkeypatch, caplog):
@@ -146,7 +146,7 @@ def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, mo
 def test_u2_warning_links_to_slides_with_open_checks(user_client, db, settings):
     p = outlined_proposal(db, settings)  # 2번 장(색인 2)에만 확인할 점 하나
     html = user_client.get(f"/proposals/{p.id}").text
-    assert "확인할 곳이 1곳 남아 있어요" in html
+    assert "확인할 곳이 1곳 있어요" in html
     assert f'href="/proposals/{p.id}/outline?open=2#slide-2"' in html and "3장 1곳" in html
     page = user_client.get(f"/proposals/{p.id}/outline?open=2")
     assert 'id="slide-2"' in page.text

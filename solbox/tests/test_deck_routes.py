@@ -115,12 +115,14 @@ def test_deck_refused_while_ai_busy(user_client, db, settings):
 
 def test_needs_check_notice(user_client, db, settings):
     p = outlined_proposal(db, settings)
-    assert "확인할 곳이 1곳 남아 있어요" in user_client.get(f"/proposals/{p.id}").text
-    assert "확인할 곳이 1곳 남아 있어요" in user_client.get(f"/proposals/{p.id}/outline").text
+    warn = "확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요."
+    for page in (user_client.get(f"/proposals/{p.id}").text, user_client.get(f"/proposals/{p.id}/outline").text):
+        assert "확인할 곳이 1곳 있어요" in page and warn in page.split('id="deck"')[1]
     slides = [dict(s, needs_check=[]) for s in p.outline["slides"]]
     p.outline = {**p.outline, "slides": slides}
     db.commit()
-    assert "확인할 곳이" not in user_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
+    done = user_client.get(f"/proposals/{p.id}").text
+    assert "확인할 곳" not in done and warn not in done
 
 
 def test_works_without_ai(tmp_path, db, settings):

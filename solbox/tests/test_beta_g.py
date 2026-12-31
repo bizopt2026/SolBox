@@ -248,6 +248,7 @@ def test_g9_chat_409_shows_one_note_and_keeps_text(user_client, db, settings):
 def test_g10_outline_409_deck_form_has_no_back_field(user_client, db, settings):
     from tests.conftest import outlined_proposal
     p = outlined_proposal(db, settings)
+    assert user_client.post(f"/proposals/{p.id}/deck").status_code == 200  # "다시 만들기" 폼은 만든 파일이 있을 때 있다
     r = user_client.post(f"/proposals/{p.id}/outline", data={"instruction": "짧게"})
     assert r.status_code == 409
     assert 'name="back"' not in r.text

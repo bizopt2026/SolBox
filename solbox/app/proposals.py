@@ -1500,13 +1500,12 @@ def slide_check_state(slide: dict) -> dict:
     return {"evidence": evidence, "decide": decide, "done": sum(1 for i in items if i["checked"]), "level": level}
 
 
-def outline_check_summary(outline: dict | None) -> dict:
-    """구성안 전체의 장 수: evidence(근거 확인이 남은 장), decide(확인할 점만 남은 장), done(확인을 끝낸 장), open(남은 장 전체)."""
+def check_progress(outline: dict | None) -> dict:
+    """구성안의 확인 진행: {"done": 확인한 곳, "total": 모든 곳, "left": 남은 곳, "text": "3/8 확인함"}. 확인할 것이 없는 구성안은 text 가 빈 글.
+    화면은 확인할 곳의 수를 이것 하나로만 말한다 (장 수나 종류별 수를 섞지 않는다, 2027-01-01)."""
     states = [slide_check_state(s) for s in (outline or {}).get("slides") or [] if isinstance(s, dict)]
-    evidence = sum(1 for s in states if s["level"] == "evidence")
-    decide = sum(1 for s in states if s["level"] == "decide")
-    done = sum(1 for s in states if s["level"] == "clear" and s["done"])
-    return {"evidence": evidence, "decide": decide, "done": done, "open": evidence + decide}
+    done, left = sum(s["done"] for s in states), sum(s["evidence"] + s["decide"] for s in states)
+    return {"done": done, "total": done + left, "left": left, "text": f"{done}/{done + left} 확인함" if done + left else ""}
 
 
 def unresolved_check_count(outline: dict | None) -> int:
@@ -1515,15 +1514,21 @@ def unresolved_check_count(outline: dict | None) -> int:
 
 
 def open_check_slides(outline: dict | None) -> list[dict]:
-    """확인하지 않은 항목이 남은 장: [{"index", "title", "open"}] (장 번호는 0부터). 제안서 상자의 경고가 그 장 카드로 잇는 데 쓴다."""
+    """확인하지 않은 항목이 남은 장: [{"index", "title", "open", "evidence"}] (장 번호는 0부터, evidence = 그중 근거 문제가 있는가). 안내가 그 장 카드로 잇는 데 쓴다."""
     found = []
     for i, s in enumerate((outline or {}).get("slides") or []):
         if not isinstance(s, dict):
             continue
         st = slide_check_state(s)
         if st["evidence"] + st["decide"]:
-            found.append({"index": i, "title": s.get("title") or "(제목 없음)", "open": st["evidence"] + st["decide"]})
+            found.append({"index": i, "title": s.get("title") or "(제목 없음)", "open": st["evidence"] + st["decide"], "evidence": bool(st["evidence"])})
     return found
+
+
+def next_open_slide(outline: dict | None, index: int) -> int | None:
+    """`index` 장의 확인을 마친 뒤 열 장: 그 장에 남은 것이 있으면 그 장, 없으면 뒤쪽의 남은 장, 뒤에 없으면 앞쪽의 남은 장. 다 확인했으면 None. (app.js 도 같은 차례다)"""
+    left = [s["index"] for s in open_check_slides(outline)]
+    return next((i for i in left if i >= index), left[0] if left else None)
 
 
 def contact_lines(user: User) -> list[str]:
@@ -1541,11 +1546,6 @@ INTERNAL_SUFFIX = "-internal"
 def internal_deck_path(path: Path) -> Path:
     """고객용 파일 옆의 내부 검토용 파일 경로 (`deck-….pptx` → `deck-…-internal.pptx`)."""
     return path.with_name(path.stem + INTERNAL_SUFFIX + path.suffix)
-
-
-def check_summary_text(cs: dict) -> str:
-    """"근거 문제 1장 · 확인할 점 2장" (0장인 부분은 뺀다). 남은 게 없으면 빈 글."""
-    return " · ".join(p for p in (f"{CK['evidence']} {cs['evidence']}장" if cs["evidence"] else "", f"{CK['decide']} {cs['decide']}장" if cs["decide"] else "") if p)
 
 
 def keep_checked(old: dict, new: dict) -> dict:
@@ -1739,8 +1739,8 @@ def section_summaries(p: Proposal, candidates: list[Solution]) -> dict[str, str]
         chat = "대화 없음"
     if _has_outline(p):
         slides = p.outline["slides"]
-        left = check_summary_text(outline_check_summary(p.outline))
-        outline = f"{len(slides)}장" + (f" · {left}" if left else "")
+        checks = check_progress(p.outline)["text"]
+        outline = f"{len(slides)}장" + (f" · {checks}" if checks else "")
     else:
         outline = "아직 만들지 않음"
     deck = f"마지막 생성 {ui.short_datetime(p.deck_built_at, date.today())}" if p.deck_name and p.deck_built_at else "아직 만들지 않음"

@@ -996,11 +996,11 @@ def test_outline_anchor_script_and_counts_agree(user_client, db, settings):
     js = (Path(__file__).parent.parent / "app/static/app.js").read_text(encoding="utf-8")
     assert "scrollIntoView({ block: \"start\" })" in js  # 펼친 뒤 방금 만진 장으로 다시 맞춘다
     page = user_client.get(r.headers["location"]).text
-    assert page.count('class="badge tone-ok">확인 끝') == int(re.search(r'class="count-done">확인 끝 (\d+)장', page).group(1))
+    assert page.count('class="badge tone-ok">확인 끝') == 0 and re.search(r'class="check-progress">0/1 확인함', page)
     # 확인을 모두 하면 위쪽 수가 바로 맞는다 (같은 응답 안에서)
     user_client.post(f"/proposals/{p.id}/outline/slides/3/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert page.count('class="badge tone-ok">확인 끝') == int(re.search(r'class="count-done">확인 끝 (\d+)장', page).group(1))
+    assert page.count('class="badge tone-ok">확인 끝') == 1 and re.search(r'class="check-progress">1/1 확인함', page)
 
 
 def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_client):
