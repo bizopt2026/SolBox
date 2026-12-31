@@ -60,7 +60,7 @@ def test_dept_opportunity_fills_the_form(db, world):
     f = _fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities")
     assert f["name"] == ["물류센터 구축"] and f["customer_id"] == [str(world["other"].id)] and f["expected_close"] == [SOON.isoformat()]
     assert f["solution_ids"] == [str(world["sol"].id)]  # 리서치 자료는 솔루션이 아니라 옮기지 않는다
-    assert "D1" in f["memo"][0] and "비고" not in f["memo"][0]
+    assert f["memo"] == [""]
     kim.post("/opportunities", data=f, follow_redirects=False)
     [o] = _all(db)
     assert (o.source_type, o.source_id, o.amount, o.expected_close) == ("dept_opportunity", d.id, 1_200_000_000, SOON)
@@ -68,6 +68,48 @@ def test_dept_opportunity_fills_the_form(db, world):
     d.expected_date = date(2020, 1, 1)
     db.commit()
     assert _fields(world["park"].get(_new(world, "dept_opportunity")).text, "/opportunities")["expected_close"] == [""]  # 지난 날짜는 옮기지 않는다
+
+
+def test_dept_opportunity_memo_fill(db, settings, world):
+    """본부 건에서 만든 영업기회의 메모 채우기 맞춤: 지식 사본 전부와 AI 지시문에 원본 칸의 글이 없다."""
+    from app import cowork, opportunity_ai
+    from app.ai import proposal_tasks, report_tasks
+    from app.knowledge import KnowledgeMirror
+    from app.models import Activity, Proposal, Report
+
+    kim, d = world["kim"], world["dept"]
+    marks = {k: f"표시{k}" for k in ("code", "dept", "team", "category", "status_raw", "owner", "client", "participation", "remark", "memo")}
+    for k, v in marks.items():
+        setattr(d, k, v)
+    d.customer_id = world["cust"].id
+    db.commit()
+    kim.post("/opportunities", data=_fields(kim.get(_new(world, "dept_opportunity")).text, "/opportunities"), follow_redirects=False)
+    [o] = _all(db)
+    assert o.source_id == d.id and o.customer_id == world["cust"].id and o.memo == ""
+    kim.post("/proposals", data={"customer_id": str(o.customer_id), "opportunity_id": str(o.id), "solution_ids": str(world["sol"].id)}, follow_redirects=False)
+    kim.post("/activities", data={"title": "만남", "kind": "tapping", "date": date.today().isoformat(), "raw_text": "이야기", "customer_ids": str(o.customer_id),
+                                  "opportunity_ids": str(o.id), "dept_opportunity_ids": str(d.id)}, follow_redirects=False)
+    db.expire_all()
+    p, act = db.scalars(select(Proposal)).one(), db.scalars(select(Activity)).one()
+    assert p.opportunity_id == o.id and act.dept_opportunities == [d]
+    p.directions, p.selected_index = [{"title": "방향", "summary": "", "reason": ""}], 0
+    report = Report(unit="week", team_id=db.scalar(select(User.team_id).where(User.username == "kim")), period_start=date.today() - timedelta(days=3), period_end=date.today() + timedelta(days=3), status="planning")
+    db.add(report)
+    db.commit()
+    mirror = KnowledgeMirror(settings.knowledge_dir)
+    mirror.rebuild_all(db, settings.uploads_dir)
+    read = {str(f.relative_to(settings.knowledge_dir)): f.read_text(encoding="utf-8") for f in settings.knowledge_dir.rglob("*") if f.is_file()}
+    assert any("물류센터 구축" in x for x in read.values())
+    read["분석"] = opportunity_ai.build_prompt(db, o, date.today())[0]
+    read["방향"] = proposal_tasks.directions_prompt(db, p)
+    read["구성안"] = "\n".join(str(v) for v in proposal_tasks._outline_values(db, p, p.directions[0]).values())
+    read["보고"] = report_tasks._material_text(db, report)
+    for obj in (o, o.customer, world["sol"], act):
+        if cowork.target_code(obj) in cowork.TARGETS:
+            read[f"대화 {type(obj).__name__}"] = str(cowork.build_context(db, mirror, db.merge(obj)))
+        read[f"점검 {type(obj).__name__}"] = mirror.render_text(db.merge(obj))
+    assert "물류센터 구축" in read["분석"] and "물류센터 구축" in read["대화 Opportunity"] and "물류센터 구축" in read["보고"]
+    assert {(k, m) for k, text in read.items() for m in marks.values() if m in text} == set()
 
 
 @pytest.mark.parametrize("kind", ["bid_notice", "dept_opportunity"])
@@ -156,9 +198,9 @@ def test_missing_number_makes_nothing_linked(db, world):
 
 
 def test_customer_is_chosen_by_a_person_when_unsure(db, world):
-    """이름이 같은 고객이 없으면 고객 칸을 비워 두어 사람이 고르게 하고(고르지 않으면 저장하지 않는다), 고른 뒤에도 공고의 값으로 채운다."""
+    """이름이 비슷한 고객만 있으면 고객 칸을 비워 두어 사람이 고르게 하고(고르지 않으면 저장하지 않는다), 고른 뒤에도 공고의 값으로 채운다."""
     kim, bid = world["kim"], world["bid"]
-    bid.demand_agency = "모르는 기관"
+    bid.demand_agency = "다른 고객 지사"
     db.commit()
     page = kim.get(_new(world, "bid_notice")).text
     f = _fields(page, "/opportunities")
@@ -182,3 +224,15 @@ def test_bid_with_an_opportunity_is_kept_and_a_gone_one_is_said(db, world):
     [o] = _all(db)
     page = kim.get(f"/opportunities/{o.id}")
     assert page.status_code == 200 and "지워진 기록" in page.text
+
+
+def test_one_big_button_on_bid_and_dept_pages(db, world):
+    """상세의 파란 버튼은 하나: 영업기회 만들기, 볼 수 있는 것이 이미 나왔으면 그리로 (2027-01-01)."""
+    from tests.test_next_step_screens import _blue
+
+    for kind, url in (("bid_notice", f"/bids/{world['bid'].id}"), ("dept_opportunity", f"/dept-opportunities/{world['dept'].id}")):
+        assert _blue(world["kim"].get(url).text) == [("a", _new(world, kind))], url
+        world["kim"].post("/opportunities", data=_fields(world["kim"].get(_new(world, kind)).text, "/opportunities"))
+        made = _all(db)[-1]
+        assert _blue(world["lee"].get(url).text) == [("a", f"/opportunities/{made.id}")], url
+        assert _blue(world["park"].get(url).text) == [("a", _new(world, kind))], url  # 다른 팀에는 있다고 알리지 않는다

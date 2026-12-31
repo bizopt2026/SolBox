@@ -52,7 +52,9 @@ def test_team_mates_share_one_chat_per_record(app, db, world):
         assert _say(lee, code, obj, f"{code} 둘째 글", w["a"]).status_code == 303
         html = kim.get(f"{page}{obj.id}").text
         assert f"{code} 첫 글" in html and f"{code} 둘째 글" in html
-        assert html.index("<b>나</b>") < html.index("<b>lee</b>")  # 내 글은 "나", 쓴 순서대로
+        chat = re.search(r'<section class="card t-card" id="team-chat".*?</section>', html, re.S).group(0)  # 화면의 다른 카드(변경 이력 등)에도 이름이 있으므로 대화 칸만 본다
+        assert f"{code} 첫 글" in chat and f"{code} 둘째 글" in chat
+        assert chat.index("<b>나</b>") < chat.index("<b>lee</b>")  # 내 글은 "나", 쓴 순서대로
     assert db.scalar(select(func.count(TeamChat.id))) == 3  # 기록마다 하나
 
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, check_picker, summary_box %}
+{% from "_new_customer.html" import customer_select %}
 {% block title %}{{ ont.label("contract") }} {{ "수정" if contract else ("확인" if draft else "만들기") }}{% endblock %}
 {# 계약 기록 만들기·고치기 (2026-12-21, BD팀 설계 초안의 칸). 판·검토 의견·요청 자료·첨부는 상세 화면의 작은 폼에서 #}
 {# 계약서 올리기의 확인 화면(draft)도 이 폼이다: 계약서에서 읽은 값을 채우고, 못 찾은 기본 항목은 칸 아래에 표시하고, 저장 전에 요약 확인 창을 띄운다 #}
@@ -25,7 +26,9 @@
     <h2>기본</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나 ESL 파트너 계약", help=mk.get("name")) }}
-      {{ select_field(ont.prop("contract", "party") ~ (" (" ~ ont.prop("contract", "orderer") ~ ")" if draft else ""), "party", party_choices, form.party, required=true, error=error, help=mk.get("party") or "계약 상대 회사 한 곳 (3자 계약의 다른 당사자는 아래 \"추가 당사자\")") }}
+      {% set plabel = ont.prop("contract", "party") ~ (" (" ~ ont.prop("contract", "orderer") ~ ")" if draft else "") %}{% set phelp = mk.get("party") or "계약 상대 회사 한 곳 (3자 계약의 다른 당사자는 아래 \"추가 당사자\")" %}
+      {% if contract %}{{ select_field(plabel, "party", party_choices, form.party, required=true, error=error, help=phelp) }}
+      {% else %}{{ customer_select(plabel, party_choices, form.new_customer, name="party", help=phelp, error=error) }}{% endif %}
       {% set kopts = [("", "선택 안 함")] + (ont.CONTRACT_KINDS.items() | list) %}
       {{ select_field(ont.prop("contract", "kind"), "kind", kopts, form.kind, error=error) }}
       {{ select_field(ont.prop("contract", "our_role"), "our_role", [("", "선택 안 함")] + (ont.CONTRACT_ROLES.items() | list), form.our_role, error=error) }}

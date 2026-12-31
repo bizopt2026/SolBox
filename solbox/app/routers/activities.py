@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id, real_ids
-from app import needs as needs_lib, next_step, solution_fields as sfields
+from app import activity_attach, needs as needs_lib, next_step, solution_fields as sfields
 from app import follow_ups as fu_lib
 from app import candidates, customer_links, labels, minutes, ontology, origin, relations, ui, visibility
 from app.ai.queue import enqueue, queue_position
@@ -667,19 +667,15 @@ def detail(activity_id: int, request: Request, user: User = Depends(require_user
         select(IntakeFile).where(IntakeFile.target_type == "activity", IntakeFile.target_id == a.id).order_by(IntakeFile.id)
     ))
     bundled = {o.id: o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_({n.opportunity_id for n in a.needs if n.opportunity_id})))}
-    # 아직 묶이지 않은 니즈의 고객에게 진행 중인 영업기회가 있으면 "붙이기"를 먼저 권한다 (UX 2026-12-02 F12: 새로 만들기만 권해 중복이 생겼다). 고객마다 최근 고친 것 하나
-    open_customers = {n.customer_id for n in a.needs if n.customer_id and not n.opportunity_id}
-    attach: dict[int, Opportunity] = {}
-    if open_customers:
-        for o in db.scalars(select(Opportunity).where(Opportunity.customer_id.in_(open_customers), Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES))
-                            .order_by(Opportunity.updated_at.desc(), Opportunity.id.desc())):
-            attach.setdefault(o.customer_id, o)
+    attachable = activity_attach.choices(db, user, a)  # 띠의 "붙이기" 가 고를 영업기회 (2027-01-01: 한 번 눌러 이 기록과 니즈를 함께 잇는다)
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
     return render(request, "activities/detail.html", activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
-                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_opportunities=attach, ns=next_step.for_activity(a, attach),
+                  origin=origin.view(db, user, a), need_opportunities=bundled, attach_choices=attachable,
+                  attach_undo=activity_attach.undo_view(db, user, a, request.query_params.get(activity_attach.PARAM, "")),
+                  ns=next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a)),
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 
@@ -718,6 +714,44 @@ async def confirm_review(
     sync_all(mirror, a, old)
     review_linked(db, a, user, request)
     return notices.redirect(back, f"review_done.{done[0]}.{done[1]}")
+
+
+def _attached(request: Request, db: Session, user: User, mirror: KnowledgeMirror, a: Activity, old: list) -> None:
+    """붙이기·되돌리기 뒤: 사본을 다시 쓰고, 이어진 영업기회의 AI 분석을 저장할 때와 같이 요청한다."""
+    db.commit()
+    db.refresh(a)
+    sync_all(mirror, a, old)
+    review_linked(db, a, user, request)
+
+
+@router.post("/{activity_id}/attach")
+def attach_to_opportunity(
+    activity_id: int, request: Request, opportunity_id: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    """띠의 "붙이기": 이 기록과 이 기록의 같은 고객 니즈를 고른 영업기회에 한 번에 잇는다."""
+    a = get_or_404(db, Activity, activity_id)
+    old, url = linked(a), f"/activities/{a.id}"
+    done = activity_attach.attach(db, user, a, parse_id(opportunity_id))
+    if done is None:
+        db.rollback()
+        return notices.redirect(url, "need_attach_gone")
+    _attached(request, db, user, mirror, a, old)
+    return notices.redirect(f"{url}?{activity_attach.PARAM}={done.text()}", f"need_attached.{len(done.needs)}" if done.needs else "record_attached")
+
+
+@router.post("/{activity_id}/attach/undo")
+def undo_attach(
+    activity_id: int, request: Request, attached: str = Form(""),
+    user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
+):
+    a = get_or_404(db, Activity, activity_id)
+    old, done = linked(a), activity_attach.Attached.read(attached)
+    if done is None or activity_attach.detach(db, user, a, done) is None:
+        db.rollback()
+        return notices.redirect(f"/activities/{a.id}", "need_attach_gone")
+    _attached(request, db, user, mirror, a, old)
+    return notices.redirect(f"/activities/{a.id}", "need_attach_undone")
 
 
 @router.post("/{activity_id}")

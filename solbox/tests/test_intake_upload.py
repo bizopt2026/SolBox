@@ -201,7 +201,7 @@ def test_nav_has_upload_first(user_client, admin_client):
         assert side.index('href="/intake/new">+ 파일 올리기') < side.index('href="/memos"')  # 올리기 버튼이 메뉴보다 먼저, 항상 보인다
         assert re.search(r'<svg class="ni"[^>]*>.*?</svg>받은 함', side, re.S)  # 올린 파일은 받은 함 메뉴의 탭 (2026-12-21)
     html = user_client.get("/intake/new").text
-    assert re.search(r'<a href="/memos" aria-current="page"><svg class="ni".*?</svg>받은 함', html, re.S)
+    assert re.search(r'<a href="/memos" aria-current="page" title="[^"]+"><svg class="ni".*?</svg>받은 함', html, re.S)
 
 
 def test_intake_cascades_files(user_client, db):

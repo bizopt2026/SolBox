@@ -220,12 +220,12 @@ def test_home_sentence_counts_the_calls(app, db, world):
     from app.routers.home import summary_sentence
 
     assert summary_sentence(0, 0, 2) == "나를 부른 글이 2개 있어요"
-    assert summary_sentence(1, 2, 3) == "기한이 지난 후속 조치 1건, 확인 대기 2건, 나를 부른 글 3개"
+    assert summary_sentence(1, 2, 3) == "기한이 지난 일 1건, 확인할 파일 2건, 나를 부른 글 3개가 있어요"
     lee = _login(app, "lee")
-    assert "지금 처리할 급한 일은 없어요" in lee.get("/").text
+    assert "나를 부른 글" not in lee.get("/").text.split('class="ph-sub"')[1].split("</p>")[0]
     _call(app, world)
     page = lee.get("/").text
-    assert "나를 부른 글이 1개 있어요" in page and "지금 처리할 급한 일은 없어요" not in page
+    assert "나를 부른 글 1개가 있어요" in page.split('class="ph-sub"')[1].split("</p>")[0]
 
 
 def test_making_work_never_touches_minutes_waiting_for_the_recorder(app, db, world):

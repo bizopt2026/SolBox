@@ -63,13 +63,13 @@ def test_card_empty_mine_message(user_client, db):
     ok.next_step_due = TODAY + timedelta(days=60)
     db.commit()
     card = _card(user_client.get("/?fu=mine").text)
-    assert "내 담당 후속 조치가 없어요" in card and "data-opp=" not in card
+    assert "담당에 내 이름을 적으면 여기에 모여요." in card and "data-opp=" not in card
 
 
-def test_card_shows_at_most_ten_and_links_to_list(user_client, db):
+def test_card_shows_at_most_five_and_links_to_list(user_client, db):
     _world(db, n_mine=12)
     card = _card(user_client.get("/?fu=mine").text)
-    assert card.split('class="todo-soon"')[0].count("data-opp=") == today_work.TODAY_SHOWN == 10 and "외 2건" in card
+    assert card.split('class="todo-soon"')[0].count("data-opp=") == today_work.TODAY_SHOWN == 5 and "오늘 할 일 12건 모두 보기" in card
     assert 'href="/opportunities?stale=1&amp;who=mine"' in card
 
 

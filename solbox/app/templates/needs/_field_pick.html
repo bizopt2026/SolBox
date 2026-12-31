@@ -1,0 +1,3 @@
+{# 분야가 빈 니즈에 분야 권하기 (app/need_fields.py): 누르면 그 분야를 적는다. 스크립트 없이 단추만으로 움직인다. need_id·picks·back 을 부르는 쪽이 정한다 #}
+{% for p in picks %}<form method="post" action="/needs/{{ need_id }}/field" class="inline"><input type="hidden" name="field_id" value="{{ p.field.id }}">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button type="submit" class="small" title="겹치는 낱말: {{ p.why | join(", ") }}">{{ p.field.name }}</button></form>
+{% endfor %}

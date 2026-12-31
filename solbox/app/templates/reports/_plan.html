@@ -16,10 +16,11 @@
   {% if confirmed %}<p class="notice" role="note">확정한 계획이에요. 고치려면 확정·파일 단계에서 먼저 확정을 풀어 주세요.</p>{% endif %}
   <form method="post" action="/reports/{{ report.id }}/plan">
     <fieldset class="bare"{% if confirmed %} disabled{% endif %}>
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">저장만</button>{# 칸에서 Enter 를 누르면 폼의 첫 제출 단추가 눌린다: 확정이 아니라 저장만 되게 #}
     {{ rev_fields(report, form.conflict if typed is not none else none, "/reports/" ~ report.id ~ "?step=plan") }}
     <div class="tablewrap"><table class="plan-table">
       <thead><tr><th>{{ ont.prop("report_item", "task") }}</th><th>{{ ont.prop("report_item", "owner") }}</th><th>{{ ont.prop("report_item", "due") }}</th><th>고객</th><th>메모</th><th><span class="sr-only">빼기</span></th></tr></thead>
-      <tbody id="plan-rows">
+      <tbody id="plan-rows" data-row-focus>
       {% for it in rows %}
         {% set n = loop.index0 %}
         {% if typed is not none %}{% set v = it %}{% else %}{% set v = {"id": it.id, "task": it.task, "owner": it.owner, "due": it.due.isoformat() if it.due else "", "note": it.note, "customer": it.customer.name if it.customer else ""} %}{% endif %}
@@ -44,7 +45,8 @@
     </table></div>
     <datalist id="plan-customers">{% for name in customer_names %}<option value="{{ name }}">{% endfor %}</datalist>
     <p class="help">할 일을 비우거나 "빼기"를 고른 줄은 지워져요. 고객 이름은 등록된 고객 하나와 정확히 맞을 때만 연결돼요.</p>
-    <div class="row"><button type="submit" class="primary">계획 저장</button><button type="button" class="small" data-add-row="plan-rows">+ 항목 더하기</button></div>
+    <div class="row"><button type="button" class="small" data-add-row="plan-rows">+ 할 일 더하기</button></div>
+    <div class="row plan-save"><button type="submit" name="act" value="confirm"{% if not report.plan_draft %} class="primary"{% endif %}>저장하고 계획 확정</button> <button type="submit">저장만</button> <span class="muted small">확정하면 보고서 파일을 만들 수 있어요. 다음 보고가 이 계획을 점검하기 전에는 풀 수 있어요.</span></div>
     </fieldset>
   </form>
   {{ notes_box("plan", "다음 계획") }}

@@ -1,4 +1,4 @@
-"""홈 화면: 처음 안내 → 사업 성과 한 줄 → 오늘 할 일(`app/today_work.py`) → 이어서 하기 → 접힌 "그 밖의 현황"(영업기회 단계·제안·최근 활동·리서치·솔루션 흐름).
+"""홈 화면: 막 설치한 서버는 처음 안내 카드 하나뿐이다. 자료가 있으면 처음 안내(닫기 전까지) → 사업 성과 한 줄 → 오늘 할 일(`app/today_work.py`) → 이어서 하기 → 접힌 "그 밖의 현황"(영업기회 단계·제안·최근 활동·리서치·솔루션 흐름).
 질의 수는 기록 수와 무관하다."""
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def my_work(db: Session, user: User, now: date, ai_n: int | None = None, bids_ne
 
 
 def is_fresh_install(db: Session) -> bool:
-    """솔루션·활동 기록·고객이 하나도 없으면 막 설치한 상태다 (홈에 "처음 시작하기" 안내를 보인다). 질의 한 번."""
+    """솔루션·활동 기록·고객이 하나도 없으면 막 설치한 상태다 (홈이 "솔박스 시작하기" 카드 하나만 보인다). 질의 한 번."""
     found = [select(m.id).limit(1).scalar_subquery() for m in (Solution, Activity, Customer)]
     return not any(x is not None for x in db.execute(select(*found).execution_options(**candidates.WITH)).one())
 
@@ -158,24 +158,27 @@ def business_results(db: Session, user: User, now: date) -> dict | None:
             "scope": "모든 팀의 기록 기준" if visibility.sees_all(user) else "내가 볼 수 있는 기록 기준"}
 
 
-def summary_sentence(overdue: int, ready: int, called: int = 0) -> str:
-    """제목 줄 한 문장: 실제 숫자로 만들고 0 인 부분은 뺀다. 모두 0 이면 그렇다고 말한다."""
+def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> str:
+    """제목 줄 한 문장: 실제 숫자로 만들고 0 인 부분은 뺀다. 모두 0 이면 그렇다고 말한다.
+    `late` 는 오늘 할 일 가운데 기한이 지난 것(후속 조치·영업기회), `now` 는 오늘 할 일 전체: 밑의 목록과 다른 말을 하지 않게 같은 셈을 쓴다."""
     parts = []
-    if overdue:
-        parts.append(f"기한이 지난 후속 조치 {overdue}건")
+    if late:
+        parts.append(f"기한이 지난 일 {late}건")
+    elif now:
+        parts.append(f"오늘 할 일 {now}건")
     if ready:
-        parts.append(f"확인 대기 {ready}건")
+        parts.append(f"확인할 파일 {ready}건")
     if called and not parts:
         return f"나를 부른 글이 {called}개 있어요"
     if called:
         parts.append(f"나를 부른 글 {called}개")
-    return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
+    return ", ".join(parts) + ("가 있어요" if parts[-1].endswith("개") else "이 있어요") if parts else "지금 처리할 급한 일은 없어요"
 
 
-GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이어지는 순서 그대로 (디자인팀 기준 6장)
-    ("솔루션 고르기", "고객에게 권할 솔루션을 찾아요.", "/solutions"),
+GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이어지는 순서 그대로. 막 설치한 서버는 1번만 할 수 있어 나머지는 흐린 글로 보인다
+    ("자료 올리기", "솔루션 소개서나 회의 메모를 올리면 AI가 정리해요.", "/intake/new"),
     ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
-    ("영업기회로 관리", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
+    ("영업기회로 관리하기", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
     ("수주 적기", "품의 결재일을 적으면 목표 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"),
 )
 
@@ -186,29 +189,27 @@ def todo_view(fu: str, opp: str) -> str:
 
 
 @router.get("/")
-def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
+def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", rows: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     from app.activity_rows import owner_matches_name
 
     now = today()
-    todo = today_work.build(db, user, now, todo_view(fu, opp))
+    todo = today_work.build(db, user, now, todo_view(fu, opp), every_row=rows == "all")
     view = todo["view"]
     todo_tabs = [ui.SegTab("", "전체", todo["counts"]["all"], "/", view == "all"), ui.SegTab("mine", "내 할 일", todo["counts"]["mine"], "/?fu=mine", view == "mine", keep=True)]
     if todo["has_team"]:
         todo_tabs.append(ui.SegTab("team", "우리 팀", todo["counts"]["team"], "/?opp=team", view == "team"))
     intake = intake_summary(db, user)
     flow, bars = stage_flow(db, now), opportunity_bars(db)
-    unlinked = [f for f in todo["follow_ups"] if f["owner_user_id"] is None]
-    unowned = [f["id"] for f in unlinked if not (f["owner"] or "").strip()]
-    # 담당 글이 내 이름인데 계정과 이어지지 않은 줄 (재비평 F3: "담당 김관리"인데 "내 할 일 0"이라 헷갈렸다) — 한 번에 잇기를 권한다
-    same_name = [f["id"] for f in unlinked if (f["owner"] or "").strip() and owner_matches_name(f["owner"], user.name or user.username)]
+    # 담당이 비었거나, 담당 글은 내 이름인데 계정과 이어지지 않은 줄. "내 할 일" 탭에서만 무엇인지 보여 주고 한 번에 받는다 (2027-01-01)
+    take = [f for f in todo["unlinked"] if not (f["owner"] or "").strip() or owner_matches_name(f["owner"], user.name or user.username)] if view == "mine" else []
     work = my_work(db, user, now, todo["ai_n"], bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
     fresh_install, mine, opened, settings = is_fresh_install(db), today_work.my_proposals(db, user), open_proposals(db), request.app.state.settings
     return render(
         request, "home.html",
-        today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["overdue_all"], intake["ready_count"], called), fresh_install=fresh_install,
-        guide=GUIDE_STEPS if user.guide_closed_at is None and not fresh_install else None,
-        results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS, quiet_days=ontology.OPPORTUNITY_QUIET_DAYS,
-        unowned=unowned, same_name=same_name, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
+        today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["late_all"], intake["ready_count"], called, todo["now_all"]), fresh_install=fresh_install,
+        guide=GUIDE_STEPS if fresh_install or user.guide_closed_at is None else None,
+        results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, all_max=today_work.ALL_SHOWN, soon_days=today_work.SOON_DAYS,
+        all_rows="/?" + "&".join(x for x in ("fu=mine" if view == "mine" else "opp=team" if view == "team" else "", "rows=all") if x), take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
         taken_undo=fu_lib.taken_undo(request),
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,

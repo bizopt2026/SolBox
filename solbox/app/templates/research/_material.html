@@ -5,7 +5,7 @@
 <p class="r-bs">{% if shelved %}<span class="badge tone-slate">{{ ont.CANDIDATE_SHELF }}</span>{% endif %}{% if found | length > 1 %}<span class="badge tone-slate">{{ found | length }}번 나옴</span>{% endif %}{{ flag(info.state) }}</p>
 {% set shelf_url = "/research/candidates/" ~ s.id ~ "/shelf" %}
 {% if shelved %}<div class="ov-acts"><form method="post" action="{{ shelf_url }}"><button type="submit">다시 꺼내기</button></form></div>
-{% else %}<div class="ov-acts">{% if use %}<button type="button" class="primary" data-use aria-expanded="{{ "true" if use_open else "false" }}" aria-controls="r-use">쓰기</button>{% endif %}<a class="button" href="/ai/solution/{{ s.id }}">{{ ("AI 대화 " ~ chats) if chats else "AI와 검토" }}</a></div>
+{% else %}<div class="ov-acts">{% if use %}<button type="button" class="primary" data-use aria-expanded="{{ "true" if use_open else "false" }}" aria-controls="r-use">쓸 곳 고르기</button>{% endif %}<a class="button" href="/ai/solution/{{ s.id }}">{{ ("AI 대화 " ~ chats) if chats else "AI와 검토" }}</a></div>
 {% if use %}<div class="r-use" id="r-use" role="group" aria-label="어디에 쓸까요"{% if not use_open %} hidden{% endif %}>{% set in_panel = true %}{% include "research/_use.html" %}</div>{% endif %}{% endif %}
 {% include "research/_material_body.html" %}
 <details class="r-write"><summary class="button small ghost">메모 쓰기</summary>

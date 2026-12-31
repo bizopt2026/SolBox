@@ -67,7 +67,7 @@ def test_results_use_the_goal_screen_numbers(user_client, db, monkeypatch):
              Opportunity(name="나 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 2), won_amount=300_000_000),
              Proposal(title="기획", customer_id=c.id, feasibility_done_on=date(2027, 2, 1)))
     page = user_client.get("/").text
-    assert "3억" in _result(page, "won") and "1건" in _result(page, "won-count") and "공동 수주 0건" in _result(page, "won-count")
+    assert "3억" in _result(page, "won") and "<small>1건 · 목표" in _result(page, "won") and "공동 수주" not in _result(page, "won")
     assert "1건" in _result(page, "proposal") and "목표 8건의 12%" in _result(page, "proposal")
     assert "고쳐야 셀 수 있는 수주 1건" in page  # 결재일이 빈 수주
     o.won_approved_on = date(2027, 3, 30)
@@ -75,7 +75,7 @@ def test_results_use_the_goal_screen_numbers(user_client, db, monkeypatch):
     page = user_client.get("/").text
     m = {x.code: x for x in goals.progress(db, 2027, TODAY)["metrics"]}
     assert m["won"].done == 1_800_000_000 and m["won"].count == 2 and m["joint"].count == 1
-    assert money.format_amount(m["won"].done) in _result(page, "won") and "2건" in _result(page, "won-count") and "공동 수주 1건" in _result(page, "won-count")
+    assert money.format_amount(m["won"].done) in _result(page, "won") and "2건 · 공동 수주 1건" in _result(page, "won")
     assert "고쳐야 셀 수 있는 수주" not in page
     assert 'href="/goals?year=2027#goal-won"' in page and 'id="goal-won"' in user_client.get("/goals?year=2027").text
 
@@ -88,9 +88,10 @@ def test_progress_only_picks_metrics_without_changing_them(db):
     assert set(some) == set(home_mod.GOAL_METRICS_SHOWN) and all(full[k] == v for k, v in some.items())
 
 
-def test_results_hide_a_target_that_is_being_reset(user_client, monkeypatch):
+def test_results_hide_a_target_that_is_being_reset(user_client, db, monkeypatch):
     """목표 값을 다시 정하는 중인 지표(목표 진척의 `Metric.pending`)는 홈도 목표 값·%·막대 없이. 그 표시가 없는 판에서도 홈은 열린다."""
     _today(monkeypatch)
+    _cust(db)
     real = goals.progress
     target = money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0])
 
@@ -106,7 +107,8 @@ def test_results_hide_a_target_that_is_being_reset(user_client, monkeypatch):
     assert "progressbar" in _result(page, "proposal")
 
 
-def test_results_say_whose_records_they_count(user_client, admin_client):
+def test_results_say_whose_records_they_count(user_client, admin_client, db):
+    _cust(db)
     assert "내가 볼 수 있는 기록 기준" in _part(user_client.get("/").text, "h-results")
     assert "모든 팀의 기록 기준" in _part(admin_client.get("/").text, "h-results")
 
@@ -130,7 +132,7 @@ def test_other_teams_records_leak_nowhere_on_home(app, db, monkeypatch):
         assert not [x for x in ("B팀미팅", "B팀할일", "B팀기회", "B팀제안", "B팀프로젝트", "77억", "78억") if x in page], url
     page = kim.get("/").text
     assert "A팀할일" in page and "A팀기회" in page and re.search(r"전체<b>2</b>", _part(page, "h-fu"))
-    assert "1억" in _result(page, "won") and "1건" in _result(page, "won-count") and "1건" in _result(page, "open")
+    assert "1억" in _result(page, "won") and "<small>1건 · 목표" in _result(page, "won") and "1건" in _result(page, "open")
     boss = make_user(db, "boss", role="admin")
     page = _login(app, boss.username).get("/").text
     assert "B팀할일" in page and "78억" in _result(page, "won") and re.search(r"전체<b>4</b>", _part(page, "h-fu"))
@@ -201,7 +203,7 @@ def test_one_row_per_opportunity_in_late_today_undated_order(user_client, db, mo
          Opportunity(name="오늘 건", next_step="방문", next_step_due=days(0), **kw), Opportunity(name="빈 건", next_step="", **kw),
          Opportunity(name="다음 주 건", next_step="보고", next_step_due=days(7), **kw), Opportunity(name="먼 건", next_step="먼 일", next_step_due=days(40), **kw))
     page = user_client.get("/?fu=mine").text  # 내 것만: 담당 없는 후속 조치는 빠진다
-    assert "늦은 조치" not in _part(page, "h-fu")
+    assert ">늦은 조치</a></div>" not in page and "늦은 조치" not in _part(page, "h-fu").split('class="fu-list todo-list"')[1]
     card = _part(user_client.get("/").text, "h-fu")
     now, soon = card.split('class="todo-soon"')
     names = ("늦고 수주일도 지남", "늦은 조치", "오늘 건", "오늘 조치", "빈 건")
@@ -230,12 +232,12 @@ def test_old_home_addresses_still_open(user_client, db):
 
 def test_guide_closes_for_the_person_who_pressed(app, user_client, db):
     page = user_client.get("/").text
-    assert "처음 시작하기" in page and "처음 오셨나요?" not in page  # 막 설치한 빈 서버의 안내는 그대로
+    assert "솔박스 시작하기" in page and "처음 오셨나요?" not in page  # 막 설치한 빈 서버에는 시작 카드 하나
     _cust(db)
     page = user_client.get("/").text
     guide = _part(page, "h-guide")
-    assert "처음 오셨나요?" in guide and 'action="/home/guide/close"' in guide and "처음 시작하기" not in page
-    assert [guide.index(x) for x in ("솔루션 고르기", "제안 만들기", "영업기회로 관리", "수주 적기")] == sorted(guide.index(x) for x in ("솔루션 고르기", "제안 만들기", "영업기회로 관리", "수주 적기"))
+    assert "처음 오셨나요?" in guide and 'action="/home/guide/close"' in guide and "솔박스 시작하기" not in page and "button primary" not in guide
+    assert [guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")] == sorted(guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기"))
     for href in re.findall(r'href="([^"]+)"', guide):
         assert user_client.get(href).status_code == 200, href
     r = user_client.post("/home/guide/close", follow_redirects=False)
@@ -250,6 +252,70 @@ def test_guide_closes_for_the_person_who_pressed(app, user_client, db):
     assert "처음 오셨나요?" in _login(app, "lee").get("/").text  # 다른 사람에게는 그대로
 
 
+def _main(page):
+    return page.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def _blue(page):
+    """본문의 파란 버튼들의 글."""
+    return [x.strip() for x in re.findall(r'<(?:a|button|summary)\b[^>]*class="[^"]*\bprimary\b[^"]*"[^>]*>(.*?)</(?:a|button|summary)>', _main(page), re.S)]
+
+
+def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
+    """막 설치한 홈: 네 단계가 수주까지 보이고, 누를 것은 1번의 파일 올리기(와 작은 링크)뿐이다."""
+    page = user_client.get("/").text
+    main = _main(page)
+    assert _blue(page) == ["파일 올리기"] and "소개서 하나만 올리면 시작할 수 있어요." in main
+    steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")
+    assert [main.index(f"<b>{x}</b>") for x in steps] == sorted(main.index(f"<b>{x}</b>") for x in steps)
+    assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/solutions/new"}
+    for gone in ('id="h-fu"', 'id="h-results"', "그 밖의 현황", "활동 기록 쓰기"):
+        assert gone not in main, gone
+
+
+def test_empty_server_leads_to_the_upload_that_is_waiting(user_client, db):
+    it = _add(db, Intake(note="소개서", status="ready", created_by_id=_kim(db).id))
+    page = user_client.get("/").text
+    assert _blue(page) == ["정리안 확인하기"] and f'href="/intake/{it.id}"' in _main(page)
+    it.status = "analyzing"
+    db.commit()
+    assert _blue(user_client.get("/").text) == ["정리안 확인하기"]
+
+
+def test_one_blue_button_and_first_row_wins(user_client, db, monkeypatch):
+    """할 일이 없으면 기록 쓰기가 파란색, 있으면 첫 줄의 버튼만 파란색이다."""
+    _today(monkeypatch)
+    c = _cust(db)
+    page = user_client.get("/").text
+    assert _blue(page) == ["활동 기록 쓰기"] and "<h1>4월 1일 목요일</h1>" in page and "만난 고객이 있으면 기록해요." in _part(page, "h-fu")
+    kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": _kim(db).id, "created_at": datetime(2027, 3, 25)}
+    _add(db, *[Opportunity(name=f"건{i}", next_step="방문", next_step_due=TODAY, **kw) for i in range(7)])
+    page = user_client.get("/").text
+    assert _blue(page) == ["끝냈어요"] and _part(page, "h-fu").count("data-opp=") == today_work.TODAY_SHOWN == 5
+    more = re.search(r'<a href="([^"]+)">오늘 할 일 7건 모두 보기</a>', page)[1]
+    every = user_client.get(more).text
+    assert _part(every, "h-fu").count("data-opp=") == 7 and "모두 보기</a>" not in _part(every, "h-fu") and len(_blue(every)) == 1
+    mine = user_client.get("/?fu=mine").text
+    assert 'href="/?fu=mine&amp;rows=all"' in mine
+
+
+def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypatch):
+    """적어 둔 할 일은 "끝냈어요", 비었으면 "적기": 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
+    _today(monkeypatch)
+    c, me = _cust(db), _kim(db)
+    kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": me.id, "created_at": datetime(2027, 3, 25)}
+    late = _add(db, Opportunity(name="늦은 건", next_step="전화하기", next_step_due=TODAY - timedelta(days=2), **kw))
+    soon = _add(db, Opportunity(name="다음 건", next_step="방문하기", next_step_due=TODAY + timedelta(days=3), **kw))
+    none = _add(db, Opportunity(name="빈 건", next_step="", **kw))
+    card = _part(user_client.get("/").text, "h-fu")
+    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "적기")):
+        assert re.search(rf'href="/opportunities/{o.id}\?do={do}#next-step"[^>]*>{label}</a>', card), o.name
+        page = user_client.get(f"/opportunities/{o.id}?do={do}").text
+        form = re.search(rf'<details class="ns-form" id="ns-{do}" open>.*?</details>', page, re.S)[0]
+        assert 'name="next_step"' in form and (f'href="/opportunities/{o.id}?do=due#next-step"' in form) == (do == "done")
+    assert 'name="next_step_due"' in re.search(r'<details class="ns-form" id="ns-due" open>.*?</details>', user_client.get(f"/opportunities/{late.id}?do=due").text, re.S)[0]
+
+
 def test_guide_close_needs_login(client):
     r = client.post("/home/guide/close", follow_redirects=False)
     assert r.status_code in (303, 401, 403) and "guide_closed" not in r.headers.get("location", "")
@@ -261,7 +327,7 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
     c = _cust(db)
     late = date.today() - timedelta(days=2)
     _add(db, Opportunity(name="적은 건", customer_id=c.id, stage="proposing", next_step="설명회 잡기", next_step_due=late),
-         Opportunity(name="빈 건", customer_id=c.id, stage="discovery", next_step=""))
+         Opportunity(name="빈 건", customer_id=c.id, stage="negotiating", next_step=""))
     for url in ("/opportunities", "/opportunities?view=board"):
         page = user_client.get(url).text
         assert "설명회 잡기" in page and 'class="num due overdue"' in page and ">다음 할 일 적기</a>" in page, url

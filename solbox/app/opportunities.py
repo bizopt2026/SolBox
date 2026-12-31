@@ -15,7 +15,7 @@ from sqlalchemy import func, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import needs as needs_lib, ontology
+from app import candidates, needs as needs_lib, ontology, visibility
 from app.ai.tasks import aliases_of, normalize_name
 from app.korean import josa
 from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, Project, Proposal, User
@@ -443,11 +443,19 @@ NEXT_STEP_REQUIRED = FieldError("다음에 할 일을 적어 주세요.", "next_
 WIN_DATE_ONLY_REQUIRED = FieldError("품의 결재일을 적어 주세요.", "won_approved_on")
 
 
-def parse_next_step(next_step: str, next_step_due: str) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 수정 화면과 달리 할 일은 꼭 적는다 (비우려면 수정 화면에서)."""
+NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due")
+
+
+def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
+    if not values["next_step"] and may_clear:
+        return {"next_step": "", "next_step_due": None}, None
     if not values["next_step"]:
         return values, NEXT_STEP_REQUIRED
+    if need_due and not (next_step_due or "").strip():
+        return values, NEW_DUE_REQUIRED
     values["next_step_due"], problem = _parse_date(next_step_due, "next_step_due")
     return values, problem
 
@@ -461,10 +469,23 @@ def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str) -> t
 
 
 def parse_win_optional(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
-    """수주로 바꾸는 화면의 두 칸. 둘 다 비면 지금 값을 그대로 둔다 (나중에 "수주 마무리" 에서 적는다)."""
-    if not (won_approved_on or "").strip() and not (won_amount or "").strip():
+    """수주로 바꾸는 화면의 두 칸. 결재일이 비고 금액이 비었거나 채워 둔 그대로면 지금 값을 그대로 둔다: 예상 금액이 확정 금액처럼 남지 않게
+    (나중에 "수주 마무리" 에서 적는다). 결재일 없이 금액만 고쳤으면 쓴 값을 버리지 않고 결재일을 묻는다."""
+    typed = (won_amount or "").strip()
+    if not (won_approved_on or "").strip() and typed in ("", won_amount_first(opp)["text"]):
         return {}, None
     return parse_win_date(opp, won_approved_on, won_amount)
+
+
+WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
+
+
+def won_amount_first(opp: Opportunity) -> dict:
+    """확정 금액 칸의 처음 글: 적어 둔 확정 금액, 없으면 예상 금액 (`guess` 면 화면이 `WON_GUESS` 로 밝힌다)."""
+    from app import money
+
+    guess = opp.won_amount is None and opp.amount is not None
+    return {"text": money.edit_text(opp.amount if guess else opp.won_amount), "guess": guess}
 
 
 def win_form(opp: Opportunity | None) -> dict:
@@ -515,6 +536,41 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
 
 def close_reason_label(opp: Opportunity) -> str:
     return ontology.close_reasons(opp.stage).get(opp.close_reason, "")
+
+
+# ---- 제안에서 고른 솔루션 잇기 (2027-01-01) ----
+
+def _proposal_opportunity(db: Session, user: User | None, p: Proposal) -> Opportunity | None:
+    """제안이 이어진 영업기회. 여러 고객 제안이거나 `user` 가 볼 수 없으면 None (부르는 화면도 그 사실을 말하지 않는다)."""
+    if p.opportunity_id is None or p.target_kind == ontology.PROPOSAL_TARGET_GROUP:
+        return None
+    opp = db.get(Opportunity, p.opportunity_id)
+    return opp if visibility.sees(db, user, opp) else None
+
+
+def add_proposal_solutions(db: Session, user: User, p: Proposal) -> tuple[Opportunity | None, int]:
+    """방향을 고를 때: 그 방향의 솔루션을 이어진 영업기회의 검토 솔루션(R28)에 더한다. (영업기회, 더한 수).
+    있는 것은 그대로 두고 빼지 않는다. 리서치 자료는 솔루션으로 잇지 않는다. 수주·실패로 닫은 영업기회는 바꾸지 않는다:
+    닫은 까닭이 그때 검토하지 않은 솔루션의 것이 되면 지난 결과(`past_results.py`)가 틀린다.
+    ORM 으로 더해 연결 이력과 고친 때가 남는다. 부르는 쪽이 제안을 먼저 flush 해 쓰기 잠금을 잡고, 커밋도 한다."""
+    opp = _proposal_opportunity(db, user, p)
+    if opp is None or opp.stage in ontology.OPPORTUNITY_CLOSED_STAGES:
+        return None, 0
+    db.refresh(opp, ["solutions"])
+    have = {s.id for s in opp.solutions}
+    new = [s for s in p.solutions if s.id not in have and not candidates.is_candidate(s)]
+    opp.solutions.extend(new)
+    return opp, len(new)
+
+
+def proposal_solutions_view(db: Session, user: User | None, p: Proposal) -> dict | None:
+    """제안 화면의 한 줄: 고른 방향의 솔루션이 이어진 영업기회에 들어 있나. {"opp", "have", "missing", "closed"}."""
+    chosen = [s for s in p.solutions if not candidates.is_candidate(s)] if p.selected_index is not None else []
+    opp = _proposal_opportunity(db, user, p) if chosen else None
+    if opp is None:
+        return None
+    ids = {s.id for s in opp.solutions}
+    return {"opp": opp, "have": [s for s in chosen if s.id in ids], "missing": [s for s in chosen if s.id not in ids], "closed": opp.stage in ontology.OPPORTUNITY_CLOSED_STAGES}
 
 
 # ---- 영업 A 단계: 멈춘 건 ----
@@ -579,8 +635,8 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
-STALE_FIX = {"overdue": ("다음 할 일 고치기", "/opportunities/{id}/edit#f-next_step"),
-             "no_next": ("다음 할 일 적기", "/opportunities/{id}/edit#f-next_step"),
+STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
+             "no_next": ("다음 할 일 적기", "/opportunities/{id}?do=next#next-step"),
              "close_past": ("예상 수주일 고치기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 

@@ -142,23 +142,32 @@ def test_opportunity_rows_in_order(db, world):
     o = _opp(db, world, next_step="", next_step_due=None)
     u = f"/opportunities/{o.id}"
     s = _o(db, world, o)
-    assert (s.code, s.primary.form, s.primary.href) == ("no_next", "next", f"{u}?do=next#next-step")
-    assert s.secondary.href == f"/proposals/new?customer_id={o.customer_id}&opportunity_id={o.id}"
+    assert (s.code, s.primary.href) == ("no_proposal", f"/proposals/new?customer_id={o.customer_id}&opportunity_id={o.id}")
+    assert (s.secondary.form, s.secondary.href) == ("next", f"{u}?do=next#next-step")
     o.next_step, o.next_step_due = "견적 보내기", TODAY - timedelta(days=3)
     s = _o(db, world, o)
-    assert (s.code, s.tone, s.secondary.href) == ("overdue", "warn", f"/activities/new?opportunity_id={o.id}") and '"견적 보내기" 날짜가 3일' in s.text
+    assert (s.code, s.tone, s.primary.form, s.secondary.form) == ("overdue", "warn", "done", "due") and '"견적 보내기" 날짜가 3일' in s.text
     o.next_step_due = TODAY
-    assert _o(db, world, o).code == "no_proposal"
+    s = _o(db, world, o)
+    assert (s.code, s.primary.form, s.text) == ("mine", "done", '오늘까지 "견적 보내기"') and s.secondary.label == "제안 만들기"  # 적어 둔 할 일이 먼저, 다음 걸음은 그 뒤
+    assert s.short == "제안 만들기" and s.link == s.secondary.href  # 목록의 짧은 말은 누르면 가는 곳과 같다
+    o.next_step = ""
     p = _prop(db, world, opportunity_id=o.id)
     s = _o(db, world, o)
     assert (s.code, s.primary.href) == ("proposal_open", f"/proposals/{p.id}")
-    p.status = "deck"
+    p.status, o.stage = "deck", "proposing"
     db.commit()
     s = _o(db, world, o)
-    assert (s.code, s.primary.post, s.primary.fields, s.secondary.href) == ("proposal_done", f"{u}/stage", (("stage", "negotiating"),), f"/proposals/{p.id}")
+    assert (s.code, s.primary.form, s.secondary.post, s.secondary.fields) == ("no_next", "next", f"{u}/stage", (("stage", "negotiating"),))
+    o.stage = "discovery"  # 제안은 끝났는데 단계가 발굴: 제안 중을 건너뛰지 않는다
+    s = _o(db, world, o)
+    assert (s.code, s.primary.post, s.primary.fields, s.secondary.href) == ("to_proposing", f"{u}/stage", (("stage", "proposing"),), f"/proposals/{p.id}")
     o.stage = "negotiating"
     s = _o(db, world, o)
-    assert (s.code, s.primary.href, s.secondary.href) == ("negotiating", f"{u}/close?to=won", f"{u}/close?to=lost")
+    assert (s.code, s.primary.form, s.secondary.href) == ("no_next", "next", f"{u}/close?to=won")
+    o.next_step = "가격 맞추기"
+    s = _o(db, world, o)
+    assert (s.code, s.primary.form, s.secondary.href) == ("mine", "done", f"{u}/close?to=won")
     for stage in ("lost", "hold"):
         o.stage = stage
         s = _o(db, world, o)
@@ -168,7 +177,8 @@ def test_opportunity_rows_in_order(db, world):
 def test_won_tasks_shrink_as_they_are_done(db, world):
     o = _opp(db, world, stage="won")
     s = _o(db, world, o)
-    assert s.code == "won_left" and "3개" in s.text and s.primary.form == "win"
+    assert s.code == "won_left" and "품의 결재일을 적으면" in s.text and s.primary.form == "win"
+    assert [t.done for t in ns.won_state(db, world["hana"], o)] == [False, False, False]
     o.won_approved_on = TODAY
     assert _o(db, world, o).primary.href == f"/contracts/upload?opportunity_id={o.id}"
     c = Contract(name="가나시 계약", customer_id=o.customer_id, created_by_id=world["hana"].id)
@@ -176,7 +186,7 @@ def test_won_tasks_shrink_as_they_are_done(db, world):
     db.add(c)
     db.commit()
     s = _o(db, world, o)
-    assert "1개" in s.text and s.primary.href == f"/opportunities/{o.id}/convert"
+    assert "프로젝트를 만들어" in s.text and s.primary.href == f"/opportunities/{o.id}/convert"
     pr = Project(name="가나시 사업", customer_id=o.customer_id, created_by_id=world["hana"].id)
     db.add(pr)
     db.flush()
@@ -200,7 +210,7 @@ def test_hidden_project_and_proposal_are_not_mentioned(db, world):
     assert [t.code for t in tasks] == ["date", "contract"] and not tasks[1].records
     steps = ns.flow(db, world["hana"], o)
     assert not [i for s in steps if s.key in ("contract", "project") for i in s.items]
-    o2 = _opp(db, world)
+    o2 = _opp(db, world, next_step="")
     _prop(db, world, by="sechan", title="비밀제안", opportunity_id=o2.id)
     assert _o(db, world, o2).code == "no_proposal"  # 볼 수 없는 제안은 없는 것과 같다
     world["boss"] = make_user(db, "boss2", role="admin")

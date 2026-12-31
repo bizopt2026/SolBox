@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 
 from app import bids, g2b
-from app.models import AppSetting, BidNotice, User
+from app.models import AppSetting, BidNotice, Customer, User
 from tests.conftest import _logged_in_client
 
 
@@ -48,6 +48,7 @@ def test_list_shows_open_notices_newest_first(user_client, db):
 def test_new_label_and_seen(user_client, db):
     add(db, "A1")
     add(db, "A2", title="△△ 통신공사")
+    db.add(Customer(name="첫 고객")); db.commit()  # 막 설치한 서버의 시작 카드가 아닌 홈
     home = user_client.get("/").text
     assert re.search(r'data-work="bids"[^>]*>새 입찰 공고 <b>2</b>', home)
     first = user_client.get("/bids").text

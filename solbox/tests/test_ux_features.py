@@ -140,7 +140,7 @@ def test_proposal_new_prefill_for_a_solution_on_hold_checks_the_extra_picker(use
 
 def test_proposal_new_prefill_for_a_candidate_solution_writes_the_request_memo(user_client, db, world):
     page = user_client.get(f"/proposals/new?solution_id={world.s_hvac.id}").text
-    assert "요청 메모에 함께 적혀요" in page and f'<option value="{world.s_hvac.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]
+    assert f'<option value="{world.s_hvac.id}" selected>' in page.split('name="solution_id"')[1].split("</select>")[0]
     r = user_client.post("/proposals", data={"customer_id": world.c_hanbit.id, "solution_id": world.s_hvac.id}, follow_redirects=False)
     p = db.get(Proposal, int(r.headers["location"].split("/")[2].split("?")[0]))
     assert p.request_memo == "AI 공조 최적제어 중심으로 제안" and not p.extra_solution_ids
@@ -230,7 +230,8 @@ def test_home_my_follow_ups_switch(user_client, db, kim):
     assert "내 일" in all_card and "남의 일" in all_card and "담당 없음" in all_card
     assert re.search(r'<a href="/\?fu=mine">내 할 일<b>1</b></a>', all_card) and re.search(r'<a href="/" aria-current="page">전체<b>3</b></a>', all_card)
     mine = _home_fu(user_client.get("/?fu=mine").text)
-    assert "내 일" in mine and "남의 일" not in mine and "담당 없음" not in mine
+    rows = mine.split('class="todo-soon"')[1]
+    assert "내 일" in rows and "남의 일" not in mine and "담당 없음" not in rows and "담당 없음" in mine.split("</form>")[0]  # 담당 없는 것은 받기 띠에만
     assert re.search(r'<a href="/\?fu=mine" aria-current="page">내 할 일<b>1</b></a>', mine)
 
 
@@ -239,7 +240,7 @@ def test_home_my_follow_ups_empty_state_explains_how_to_become_mine(user_client,
     db.add(a)
     db.commit()
     mine = _home_fu(user_client.get("/?fu=mine").text)
-    assert "내 담당 후속 조치가 없어요" in mine and "담당" in mine and "내 이름(kim)" in mine and "14일 이내 전체에는 1건" in mine
+    assert "담당에 내 이름을 적으면 여기에 모여요." in mine
     assert "남의 일" not in mine
 
 
@@ -247,7 +248,7 @@ def test_home_summary_sentence_ignores_the_switch(user_client, db):
     a = Activity(kind="meeting", title="회의", raw_text="r", follow_ups=[FollowUp(position=0, task="늦은 일", owner="lee", due=date.today() - timedelta(days=3))])
     db.add(a)
     db.commit()
-    assert "기한이 지난 후속 조치 1건" in user_client.get("/?fu=mine").text
+    assert "기한이 지난 일 1건" in user_client.get("/?fu=mine").text
 
 
 # ---- 8. 올리기 요약 ----
@@ -404,7 +405,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "사업 모델"):
         assert label in flow
     how = page.split('class="howto"')[1]
-    for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회로 묶기", "제안서 만들기", "수주 후 마무리하기 (품의 결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
+    for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (품의 결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
         assert title in how
     # 안내가 가리키는 화면은 실제로 열린다
     for href in sorted(set(re.findall(r'href="(/[^"#]*)"', page))):
@@ -415,5 +416,5 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     assert "/admin/system" not in page and "/admin/system" in admin_client.get("/help").text
 
 
-def test_first_run_guide_links_to_help(user_client):
-    assert 'href="/help">도움말 보기</a>' in user_client.get("/").text
+def test_help_is_reachable_from_the_first_screen(user_client):
+    assert 'href="/help"' in user_client.get("/").text  # 시작 카드가 아니라 위쪽 줄에 있다 (2027-01-01)

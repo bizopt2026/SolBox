@@ -117,7 +117,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_exists": ("ok", "이미 업셀링 후보예요. AI 추천은 초안에서 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했어요."),
-    "won_converted": ("ok", "수주로 바꾸고 프로젝트를 만들었어요."),
+    "won_converted": ("ok", "수주로 바꿨어요. 프로젝트도 만들었어요."),
     "contract_version_added": ("ok", "계약서 버전을 더했어요. 검토 의견을 적어 주세요."),
     "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
     "contract_version_gone": ("warn", "그 계약서 버전을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
@@ -140,6 +140,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "already_applied": ("warn", "이미 저장된 묶음이에요."),
     "not_ready": ("error", "이 묶음은 지금 저장할 수 없는 상태예요. 화면을 새로 고쳐 상태를 확인해 주세요."),
     # 제안
+    "need_created_no_field": ("ok", "등록했어요. 분야를 적으면 맞는 솔루션을 찾아 드려요. 아래 '맞춰 볼 솔루션'에서 고를 수 있어요."),
+    "need_field_set": ("ok", "분야를 적었어요."),
+    "need_field_taken": ("warn", "그 사이 분야가 적혀 있어 그대로 두었어요."),
     "direction_selected": ("ok", "방향을 골랐어요."),
     "deck_built": ("ok", "PPT 파일을 만들었어요."),
     "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중이에요. 끝나면 'PPT 만들기'를 다시 눌러 주세요."),
@@ -161,7 +164,11 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_outside": ("ok", "영업기회를 만들었어요. 나온 곳은 기본 정보에 있어요."),
     "opp_from_made": ("ok", "이미 여기서 만든 영업기회가 있어요. 새로 만들지 않았어요."),
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
+    "need_attach_gone": ("warn", "붙이지 못했어요. 그 사이 다른 곳에 이어졌거나 바뀌었어요. 아래에서 다시 골라 주세요."),
+    "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),
+    "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "다음 할 일을 적었어요."),
+    "opp_next_done": ("ok", "끝낸 일로 정리했어요."),
     "opp_win_saved": ("ok", "품의 결재일을 적었어요. 목표 실적에 들어가요."),
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 후속 조치를 완료로 표시했어요."),
@@ -187,13 +194,13 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "align_no_strategy": ("warn", "합의된 사업 방향이 없어 점검할 수 없어요. 사업 방향을 \"합의\"로 두세요."),
     "align_not_target": ("warn", "지금 상태에서는 정렬 점검을 하지 않아요 (보류 솔루션, 닫힌 영업기회)."),
     # 업무 보고
-    "report_created": ("ok", "보고를 만들었어요. 숫자는 지금 기록에서 바로 센 값이에요."),
+    "report_created": ("ok", "보고를 만들었어요. 숫자는 지금 기록으로 바로 계산한 값이에요."),
     "report_exists": ("warn", "같은 기간의 보고가 이미 있어 그 보고로 왔어요."),
     "report_checked": ("ok", "점검 결과를 저장했어요. 미완료 항목은 다음 계획 맨 앞에 넘어가 있어요."),
     "report_planned": ("ok", "계획을 저장했어요."),
     "report_planned_unlinked": ("warn", "계획을 저장했어요. 등록된 고객 하나와 정확히 맞지 않는 고객 이름은 연결하지 않았어요."),
-    "report_confirmed": ("ok", "계획을 확정했어요. 보고서 숫자가 지금 값으로 고정됐어요."),
-    "report_unconfirmed": ("ok", "확정을 풀었어요. 숫자는 다시 지금 기록에서 세요."),
+    "report_confirmed": ("ok", "보고를 확정했어요. 이제 보고서 파일을 만들 수 있어요."),
+    "report_unconfirmed": ("ok", "확정을 풀었어요. 숫자는 지금 기록으로 다시 계산해요."),
     "report_unconfirm_blocked": ("warn", "확정을 풀지 못했어요. 아래 안내를 확인해 주세요."),
     "report_file_built": ("ok", "보고서 파일을 만들었어요. 아래에서 내려받을 수 있어요."),
     "report_not_confirmed": ("warn", "계획을 확정한 보고에서만 보고서 파일을 만들고 내려받을 수 있어요."),
@@ -378,7 +385,9 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
+    "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)

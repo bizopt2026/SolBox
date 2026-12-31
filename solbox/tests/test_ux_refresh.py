@@ -15,7 +15,7 @@ def _kim(db):
 
 def test_home_work_strip_counts(user_client, db):
     kim = _kim(db)
-    db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제")])
+    db.add_all([Initiative(title="내 과제", owner_user_id=kim.id, due=date.today() - timedelta(days=1)), Initiative(title="남의 과제"), Customer(name="첫 고객")])
     db.commit()
     page = user_client.get("/").text
     strip = page.split('aria-label="그 밖에 챙길 것"')[1].split("</nav>")[0]
@@ -83,13 +83,13 @@ def test_opportunity_list_filters_live_in_one_disclosure(user_client, db):
     assert not opened("/opportunities?stale=1") and 'aria-current' in user_client.get("/opportunities?stale=1").text.split('class="tool-chips"')[1].split("</div>")[0]  # 밖에 있는 것은 그 자리에서 켜진 것이 보인다
 
 
-def test_empty_progress_band_becomes_one_line(user_client, db):
+def test_empty_progress_band_is_not_drawn(user_client, db):
     c = Customer(name="한빛")
     o = Opportunity(name="빈 건", customer=c)
     db.add_all([c, o])
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert 'class="sumband-empty' in page and 'class="sumband"' not in page
+    assert 'class="sumband-empty' not in page and 'class="sumband"' not in page  # 빈 칸 넷도, 비었다는 줄도 없다. 할 일은 띠가 말한다 (2027-01-01)
     o.amount = 100000000
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text

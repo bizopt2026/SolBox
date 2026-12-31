@@ -1,12 +1,13 @@
-{# 띠 안에서 펴는 작은 폼 둘: "다음 할 일"(할 일, 날짜)과 "품의 결재일"(날짜, 확정 금액). 스크립트 없이 <details> 로 펴진다.
+{# 띠 안에서 펴는 작은 폼: "다음 할 일"(할 일, 날짜), "끝냈어요"(비운 두 칸, 비운 채 저장할 수 있다), "날짜 바꾸기"(날짜만), "결재일"(날짜, 확정 금액). 스크립트 없이 <details> 로 펴진다.
    값: opp, ns_open, ns_typed(방금 쓴 값), ns_error, ns_conflict #}
 {% from "_macros.html" import rev_fields, text_field %}
 {% macro small_form(which, action) %}
 {% set mine = ns_open is defined and ns_open == which %}
 <form method="post" action="/opportunities/{{ opp.id }}/{{ action }}">
+  {% if which in ("done", "due") %}<input type="hidden" name="which" value="{{ which }}">{% endif %}
   {{ rev_fields(opp, ns_conflict if mine and ns_conflict is defined else none, "/opportunities/" ~ opp.id) }}
   {{ caller() }}
-  <div class="row"><button type="submit" class="primary">저장</button> <a class="button" href="/opportunities/{{ opp.id }}">취소</a></div>
+  <div class="row"><button type="submit" class="primary">저장</button> <a class="button" href="/opportunities/{{ opp.id }}">취소</a>{% if which == "done" %} <a class="ns-later" href="/opportunities/{{ opp.id }}?do=due#next-step">아직이면 날짜 바꾸기</a>{% endif %}</div>{# 홈의 할 일에서 바로 이 폼이 열린다: 끝낸 것이 아니라 미루려는 사람의 길 (2027-01-01) #}
 </form>
 {% endmacro %}
 {% macro next_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "next" else none %}{% set err = ns_error if ns_error is defined and ns_open == "next" else none %}
@@ -14,9 +15,24 @@
 <div class="grow-2">{{ text_field("할 일", "next_step", v.next_step if v else (opp.next_step or ""), required=true, native_required=true, error=err, placeholder="예: 수정 견적 회신") }}</div>
 {{ text_field("날짜", "next_step_due", v.next_step_due if v else (opp.next_step_due.isoformat() if opp.next_step_due else ""), type="date", error=err) }}
 {% endcall %}{% endmacro %}
-{% macro win_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "win" else none %}{% set err = ns_error if ns_error is defined and ns_open == "win" else none %}
+{% macro done_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "done" else none %}{% set err = ns_error if ns_error is defined and ns_open == "done" else none %}
+{% call small_form("done", "next-step") %}
+<p class="ns-hint ns-was">방금 끝낸 일: {{ opp.next_step }}</p>
+<div class="grow-2">{{ text_field("다음에 할 일은?", "next_step", v.next_step if v else "", error=err, placeholder="예: 수정 견적 회신", help="더 할 일이 없으면 비운 채 저장해요.") }}</div>
+{{ text_field("날짜", "next_step_due", v.next_step_due if v else "", type="date", error=err) }}
+{% endcall %}{% endmacro %}
+{% macro due_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "due" else none %}{% set err = ns_error if ns_error is defined and ns_open == "due" else none %}
+{% call small_form("due", "next-step") %}
+<input type="hidden" name="next_step" value="{{ v.next_step if v else (opp.next_step or "") }}">
+<div class="fld{{ ' has-error' if err }}">{# "끝냈어요" 폼의 날짜 칸과 id 가 겹치지 않게 따로 적는다 #}
+  <label for="f-new_due">새 날짜<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
+  <input id="f-new_due" name="next_step_due" type="date" value="{{ v.next_step_due if v else (opp.next_step_due.isoformat() if opp.next_step_due else "") }}" required aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-new_due"{% endif %}>
+  {% if err %}<p class="field-err" id="e-new_due">{{ err }}</p>{% endif %}
+</div>
+{% endcall %}{% endmacro %}
+{% macro win_form() %}{% set won_first = won_amount_first(opp) %}{% set v = ns_typed if ns_typed is defined and ns_open == "win" else none %}{% set err = ns_error if ns_error is defined and ns_open == "win" else none %}
 {% call small_form("win", "win-date") %}
 {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", v.won_approved_on if v else (opp.won_approved_on.isoformat() if opp.won_approved_on else ""), type="date", required=true, native_required=true, error=err) }}
-{{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else (money.edit_text(opp.won_amount) if opp.won_amount else ""), error=err, placeholder="예: 3.5억") }}
-<p class="muted ns-hint">이 날짜가 있어야 '27 목표 수주 실적에 들어가요. 금액은 품의에 적힌 금액이고, 비우면 실적 금액에 0원으로 들어가요.</p>
+{{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else won_first.text, error=err, placeholder="예: 3.5억", help=WON_GUESS if won_first.guess and not v else none) }}
+<p class="muted ns-hint">금액을 비우면 실적에 0원으로 들어가요.</p>
 {% endcall %}{% endmacro %}

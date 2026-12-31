@@ -1,9 +1,9 @@
 {# 영업기회 상세의 AI 구역 (영업 B): 분석 진행 상자 → 반영 대기 제안 띠. 브리핑 카드는 `_brief.html`. 값: opp, ai_job, insight, ai_rows #}
 {% if ai_job %}{% with job = ai_job %}{% include "opportunities/_ai_job.html" %}{% endwith %}{% endif %}
 {% if ai_rows %}
-<section class="ai-band" id="ai-band" aria-labelledby="h-ai-band">
-  <header class="ai-band-head"><h2 id="h-ai-band">AI 제안 {{ ai_rows | length }}건</h2>
-    <span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀌어요</span></header>
+<details class="ai-band" id="ai-band"{% if flash %} open{% endif %}>{# 하나를 반영하고 돌아왔으면(알림이 있으면) 편 채로 둔다 #}
+  <summary>AI 제안 {{ ai_rows | length }}건 보기</summary>
+  <p class="ai-band-head"><span>{{ kdate(insight.created_at.date()) }} {{ insight.created_at.strftime("%H:%M") }} 분석 · 활동 기록 {{ (insight.basis or {}).get("activity_ids", []) | length }}건 읽음 · 반영해야 값이 바뀌어요</span></p>
   <ul class="ai-sugs">
     {% for r in ai_rows %}
     <li class="ai-sug">
@@ -16,5 +16,5 @@
     </li>
     {% endfor %}
   </ul>
-</section>
+</details>
 {% endif %}

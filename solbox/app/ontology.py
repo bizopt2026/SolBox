@@ -938,7 +938,7 @@ _TYPE_LIST = [
         props={"kind": "종류", "date": "일자", "title": "제목", "raw_text": "원문", "summary_md": "정리본",
                "follow_ups": "후속 조치", "demand_signals": "고객 니즈", "solutions": "솔루션", "customers": "고객",
                "projects": "프로젝트", "partners": "파트너", "origin": "등록 경로", "opportunities": "영업기회", "contacts": "참석한 담당자"},
-        description="회의, 통화, 태핑, 수요조사 등 한 번의 활동",
+        description="회의, 통화, 고객 반응 확인, 수요조사 같은 한 번의 활동",
     ),
     ObjectType(
         "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
@@ -1050,6 +1050,7 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 # 메뉴 재편 (2026-11-27): 발굴 → 소스, BM 은 새 묶음 사업기획으로, 영업의 고객은 메뉴 이름만 "고객관리" (대상 이름은 "고객")
 NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "소스"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
+NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "팔 거리 모으기", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름 옆의 흐린 한마디 (2027-01-01)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 CRUMBLESS_NAV_GROUP = "today"
@@ -1122,6 +1123,17 @@ ADMIN_NAV_ITEMS = tuple(NavItem(f"admin/{path}", name, "admin") for path, name i
                         (("users", "사용자"), ("system", "시스템"), ("jobs", "AI 작업"), ("duplicates", "중복 정리"), ("deletions", "삭제 기록")))
 # 기능 설정은 관리 메뉴가 아니라 그 기능 화면에서 들어간다 (2026-11-27 사용자 결정): 주소·권한은 /admin/… 그대로, 현재 위치는 그 기능의 메뉴 항목
 ADMIN_FEATURE_PAGES = {"admin/research": "research", "admin/solution-fields": "solutions", "admin/bids": "bids"}
+
+
+# 메뉴에 마우스를 올리면 나오는 한 줄: 그 화면에서 하는 일. 키 = NavItem.path. 새 메뉴 항목은 여기에도 더한다 (tests/test_nav_side.py)
+NAV_HINTS = {
+    "": "오늘 할 일과 성과를 봐요", "memos": "받은 메모와 올린 파일을 확인해요", "activities": "만난 일을 적고 보고서를 만들어요", "ai/threads": "AI에게 묻고 제안을 확인해요",
+    "strategies": "올해 사업 방향을 정해요", "initiatives": "방향을 이룰 과제를 챙겨요", "goals": "목표까지 얼마나 왔는지 봐요",
+    "needs": "고객이 바라는 것을 모아요", "solutions": "고객에게 권할 것을 골라요", "partners": "함께할 회사를 봐요", "bms": "돈을 버는 방법을 정리해요", "research": "시장과 기술을 조사해요",
+    "bids": "새로 나온 공고를 봐요", "dept-opportunities": "본부가 영업하는 건에서 더 팔 것을 찾아요",
+    "customers": "고객과 만난 이력을 봐요", "opportunities": "수주할 때까지 챙겨요", "proposals": "AI와 제안서를 만들어요", "projects": "수주한 일을 이어 가요", "contracts": "계약서와 날짜를 챙겨요",
+    "admin/users": "사용자와 팀을 정해요", "admin/system": "서버와 백업을 봐요", "admin/jobs": "AI가 한 일을 봐요", "admin/duplicates": "겹친 기록을 합쳐요", "admin/deletions": "지운 기록을 봐요",
+}
 
 
 # 메뉴 항목마다 다른 작은 선 그림 (24×24, 외부 파일 없이 SVG 조각 그대로). 키 = NavItem.path. 새 메뉴 항목은 여기에도 더한다 (tests/test_beta_d.py 가 빠짐·겹침을 본다).
@@ -2015,7 +2027,7 @@ PROPOSAL_CHAT_STARTERS: tuple[str, ...] = (
 RELATION_WORDS: tuple[tuple[str, str], ...] = (
     ("이야기된", "활동 기록(미팅·통화 메모)에서 언급된 것이에요."),
     ("검토한", "영업기회에서 고객 니즈에 맞춰 검토한 것이에요."),
-    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"선택한 방향의 솔루션\"으로 보여요)."),
+    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"이 방향의 솔루션\"으로 보여요)."),
 )
 
 

@@ -15,6 +15,7 @@
   <div class="ns-say">
     <p class="ns-head">다음 할 일</p>
     <p class="ns-text">{{ ns.text }}</p>
+    {% if ns.note %}<p class="ns-note">{{ ns.note }}</p>{% endif %}
     {% if ns_note is defined and ns_note %}<p class="ns-note">{{ ns_note }}</p>{% endif %}
   </div>
   {% if ns.primary or ns.secondary %}<div class="ns-acts">{% if ns.primary %}{{ ns_button(ns.primary, true, _aig) }}{% endif %}{% if ns.secondary %}{{ ns_button(ns.secondary, false, _aig) }}{% endif %}</div>{% endif %}
