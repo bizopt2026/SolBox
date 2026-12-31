@@ -163,7 +163,7 @@ POST_NOTICES = {
     "/contracts/upload": "ai_off, (계약서 읽기 진행 화면)",
     "/businesses": "(옛 주소: 307 로 /projects 에 넘김)", "/businesses/{rest:path}": "(옛 주소: 307 로 /projects 에 넘김)",
     "/bms": "created", "/bms/{bm_id}": "saved", "/bms/{bm_id}/delete": "deleted",
-    "/needs": "created", "/needs/{need_id}": "saved", "/needs/{need_id}/delete": "deleted",
+    "/needs": "created, need_created_no_field", "/needs/{need_id}": "saved", "/needs/{need_id}/field": "need_field_set, need_field_taken", "/needs/{need_id}/delete": "deleted",
     "/bm-lab": "bm_ideas_started, bm_ideas_ai_off", "/bms/{bm_id}/ideas": "bm_ideas_started, busy, ai_off",
     "/bms/{bm_id}/ideas/{index}/apply": "bm_idea_applied, bm_idea_held.1, (안 번호가 틀리면 상세 화면에 오류)", "/bms/{bm_id}/stage": "bm_dev_stage.review",
     "/bms/{bm_id}/launch": "bm_launched, (사업화 단계가 아니면 상세 화면에 오류)",

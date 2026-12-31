@@ -4,7 +4,9 @@
 <section class="card stack main-rel" id="matches" aria-labelledby="h-matches">
   <div class="card-head"><h2 id="h-matches">맞춰 볼 솔루션{% if matches.field %}<span class="count">{{ matches.total }}개</span>{% endif %}</h2></div>
   {% if not matches.field %}
-  <p class="muted">이 니즈에 분야가 없어 맞춰 볼 솔루션을 찾지 못해요. <a href="/needs/{{ need.id }}/edit">분야 고르기</a></p>
+  <p class="muted">이 니즈에 분야가 없어 맞춰 볼 솔루션을 찾지 못해요. {% if picks %}맞을 것 같은 분야를 누르면 바로 적어요.{% else %}<a href="/needs/{{ need.id }}/edit">분야 고르기</a>{% endif %}</p>
+  {% if picks %}<div class="field-picks" id="field-picks">{% with need_id=need.id, back="" %}{% include "needs/_field_pick.html" %}{% endwith %}<a href="/needs/{{ need.id }}/edit">다른 분야 고르기</a></div>
+  <p class="muted help">겹치는 낱말: {% for p in picks %}{{ p.field.name }}({{ p.why | join(", ") }}){{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
   {% else %}
   <p class="muted help">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니니 열어서 확인해 주세요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>
   {% if matches.combos %}
@@ -39,5 +41,7 @@
   {% if matches.others_total > matches.others | length %}<p class="muted rel-more">외 {{ matches.others_total - matches.others | length }}곳 · <a href="/needs?field_id={{ matches.field.id }}&amp;group=customer">모두 보기</a></p>{% endif %}</div>
   {% endif %}
   {% endif %}
+  {% with similar_title="낱말이 비슷한 다른 고객의 니즈" %}{% include "needs/_similar.html" %}{% endwith %}
+  {% if blank_needs %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ blank_needs }}건 보기</a></p>{% endif %}
 </section>
 {% endif %}
