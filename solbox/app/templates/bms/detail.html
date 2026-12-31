@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import detail_head, props_card, meta_card, pill, stage_stepper, ai_attrs, ai_note %}
 {% from "_related.html" import related_card, main_cards %}
+{% from "_materials.html" import material_chip, material_card %}
 {% block title %}{{ bm.name }}{% endblock %}
 {% block content %}
 {{ detail_head(bm.name, "/bms", bm, can_delete, crumbs=crumbs, sub=bm.summary or none, status=pill("bm_kind", bm.kind)) }}
@@ -43,6 +44,12 @@
             {% if x.need_ids %}<dt>근거 니즈</dt><dd>{% for nid in x.need_ids %}{% set n = idea_needs.get(nid) %}{% if n %}<a href="/needs/{{ n.id }}">{{ ui.first_line(n.content, 40) }}</a>{{ ", " if not loop.last }}{% endif %}{% endfor %}</dd>{% endif %}
           </dl>
           {% if x.rationale %}<p class="muted">{{ x.rationale }}</p>{% endif %}
+          {% set mids = idea_materials(x) %}{% if mids %}{% set minfo = material_infos(bm, mids) %}
+          <h4>지금 해야 하는 이유</h4>
+          <ul class="why-now">{% for w in x.why_now %}<li>{{ w.text }}{% for i in w.material_ids %}<sup class="src-n">{{ mids.index(i) + 1 }}</sup>{% endfor %}</li>{% endfor %}</ul>
+          <h4>근거 자료</h4>
+          <ol class="why-src">{% for i in mids %}<li>{% if i in minfo %}{{ material_chip(minfo[i]) }}{% else %}<span class="muted">지워진 자료</span>{% endif %}</li>{% endfor %}</ol>
+          {% endif %}
           <form method="post" action="/bms/{{ bm.id }}/ideas/{{ loop.index0 }}/apply"><input type="hidden" name="sig" value="{{ idea_sig(x) }}"><button type="submit"{{ ' class="primary"' if not x.used }}>이 안 쓰기</button></form>
         </article>
       {% endfor %}
@@ -58,6 +65,7 @@
     {% if has_dependents %}<p class="muted help">{{ ont.OPPORTUNITY_RULES.bm_delete }}.</p>{% endif %}
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">
+    {{ material_card("bm", bm, help="붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"AI 초안 다시 받기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요.") }}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% if is_new %}{% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, breadcrumb, rev_fields, form_error, time_tag, none_dash %}
+{% from "_materials.html" import material_card %}
 {% block title %}{{ n.title }}{% endblock %}
 {# 입찰 공고 상세 (2026-12-10): 왼쪽 공고 정보·개찰 결과·내 메모, 오른쪽 파트너 후보(조달청 낙찰 결과에서 찾고 사용자정보로 업체 정보를 붙인다) #}
 {% block content %}
@@ -27,6 +28,7 @@
         {% for p in plans %}<dt>{{ "발주계획" if loop.first else "" }}</dt><dd><a href="/bid-plans/{{ p.id }}">{{ p.title }}</a>{% if when_text(p) %} <span class="muted">({{ when_text(p) }} 계획{% if p.amount is not none %}, {{ eok(p.amount) }}{% endif %})</span>{% endif %}</dd>{% endfor %}
       </dl>
     </section>
+    {{ material_card("bid_notice", n, help="공고와 낱말이 맞는 자료예요. 붙인 자료는 아래 AI 대화가 함께 읽어요.") }}
     {% if n.result or opened %}
     <section class="card stack bid-result" aria-labelledby="h-result">
       <div class="card-head"><h2 id="h-result">개찰 결과</h2></div>

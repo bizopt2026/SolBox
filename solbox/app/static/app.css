@@ -2499,6 +2499,11 @@ button.star.on { color: var(--warn); }
 .point-text { margin: 0; font-size: var(--fs-card); line-height: 1.6; }
 .point-meta, .point-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .point-acts form { margin: 0; }
+.idea h4 { margin: 10px 0 4px; font-size: var(--fs-note); color: var(--ink-3); font-weight: 600; }
+.why-now { margin: 0; }
+.why-now .src-n { margin-left: 3px; color: var(--brand); font-weight: 600; }
+.why-src { margin: 0; padding-left: 20px; }
+.why-src li + li { margin-top: 4px; }
 /* --- 리서치 (디자인팀 시안 2026-12-31): 조사 내용 목록, 조사 상세(목차 + 읽기 칸), 리서치 자료 한눈판. 새 색 없이 있는 변수와 부품만 쓴다 --- */
 .scope-nums .scope-n { margin-left: 3px; font-size: var(--fs-note); font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .r-narrow { display: none; }

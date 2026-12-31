@@ -162,7 +162,7 @@ POST_NOTICES = {
     "/bms": "created", "/bms/{bm_id}": "saved", "/bms/{bm_id}/delete": "deleted",
     "/needs": "created", "/needs/{need_id}": "saved", "/needs/{need_id}/delete": "deleted",
     "/bm-lab": "bm_ideas_started, bm_ideas_ai_off", "/bms/{bm_id}/ideas": "bm_ideas_started, busy, ai_off",
-    "/bms/{bm_id}/ideas/{index}/apply": "bm_idea_applied, (안 번호가 틀리면 상세 화면에 오류)", "/bms/{bm_id}/stage": "bm_dev_stage.review",
+    "/bms/{bm_id}/ideas/{index}/apply": "bm_idea_applied, bm_idea_held.1, (안 번호가 틀리면 상세 화면에 오류)", "/bms/{bm_id}/stage": "bm_dev_stage.review",
     "/bms/{bm_id}/launch": "bm_launched, (사업화 단계가 아니면 상세 화면에 오류)",
     "/cowork/{code}/{target_id}/threads": "(새 대화로: 진행 표시가 알림을 대신한다)", "/cowork/threads/{thread_id}/messages": "(대화로: 진행 표시가 알림을 대신한다)",
     "/cowork/{code}/{target_id}/threads/web": "(새 대화로: 진행 표시가 알림을 대신한다, 앞의 웹 조사가 있으면 쓴 글을 남기고 대화 칸에 오류)",

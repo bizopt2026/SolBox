@@ -655,6 +655,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["material_ids_of"] = lambda code, obj: materials.attached_ids(object_session(obj), code, obj.id)
     app.state.templates.env.globals["material_rows"] = lambda code, obj: materials.view(object_session(obj), code, obj.id)
     app.state.templates.env.globals["material_matches"] = lambda code, obj, have=(): materials.matches(object_session(obj), code, obj, have)
+    app.state.templates.env.globals["material_infos"] = lambda obj, ids: materials.infos(object_session(obj), ids)
     app.state.templates.env.globals["withheld_slides"] = materials.withheld
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)
