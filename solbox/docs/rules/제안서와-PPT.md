@@ -11,6 +11,7 @@
 - DB: `proposals.customer_id` 의 NOT NULL 은 `migrate.rebuild_proposals_nullable_customer` 가 시작 때 `add_missing_columns` 보다 먼저 SQLite 12단계 방법으로 푼다(복사본 → `foreign_keys=OFF` → 한 트랜잭션: 지금 CREATE 글에서 이름과 NOT NULL 만 바꿔 `proposals_new` → 모든 열 `INSERT…SELECT` → 옛 표 지우기 → 이름 바꾸기 → `sqlite_master` 에서 읽은 색인·트리거 다시 만들기 → 새 `foreign_key_check` 위반이 있으면 되돌림 → 커밋 → `foreign_keys=ON`). 이미 풀렸는지는 표 구조(`customer_id` notnull=0)로 가린다(새 DB 는 처음부터 풀려 있다). 모르는 CREATE 모양이면 아무것도 건드리지 않고 멈춘다. 옛 DB 시험은 `tests/fixtures/schema_before_beta_w.sql` 로 만든다.
 - `target_kind`·`group_name`·`bm_id`·`proposal_customers` 는 보통의 추가 방식이라 `bm_id` 는 옛 DB 에서 외래 키 제약이 없다. 그래서 신규 사업으로 삼은 BM 은 삭제할 수 없다(`opportunities.bm_delete_problem`).
 - 지식 사본: 붙은 고객·BM 의 "## 연결" 에 그룹 제안 이름이 적히도록 만들기·고치기·지우기 뒤 그 사본을 다시 쓴다(`resync_objects`). 시험 `tests/test_beta_w.py`.
+- **고객 니즈를 지시문에** (`need_texts.prompt_section`, 2027-01-01): 방향·대화·구성안(한 장 다시 쓰기 포함) 지시문에 진행 중인 니즈(보류·해결 빼고)를 적는다. 이 제안의 영업기회가 묶은 것이 먼저이고, 다수 고객 제안은 붙인 고객들의 것을 고객 이름 없이 사본 경로와 함께 적는다. 울타리 안의 자료이고 지시가 아니라고 적는다. 한도는 30줄·한 줄 200자·모두 3,000자이고, 넘친 건수와 찾을 사본을 마지막 줄에 적는다. 니즈가 없으면 한 글자도 더하지 않는다.
 
 ## 2. 제안 화면의 진행 표시
 - **구역 안 진행 상자**: "제안 방향"·"슬라이드 구성안" 구역은 그 구역의 AI 작업이 대기·진행 중이면 구역 맨 위에 `_job_box.html`(`role="status"`, "AI가 슬라이드 구성안을 만드는 중…" + 경과, 대기면 "AI 대기 n번째" + 앞 작업, 걸린 시간은 아래 "단계·비율·시간")을 그린다. 쪽 맨 위 진행 줄(`_status.html`)은 `#outline` 로 돌아오면 화면 밖이라 따로 둔다.

@@ -524,7 +524,7 @@ def stale_text(code: str, opp, today, last_touch) -> str:
 
 
 def activity_touches(db: Session, opps: Iterable[Opportunity]) -> dict[int, object]:
-    """영업기회마다 연결된 활동 기록의 가장 늦은 일자 (없으면 None). 화면의 "마지막 접촉" 은 이것만 쓴다 (만든 날은 접촉이 아니다, 8차 비평 F2)."""
+    """영업기회마다 연결된 활동 기록과 이 영업기회의 니즈가 나온 활동 기록의 가장 늦은 일자 (없으면 None). 화면의 "마지막 접촉" 은 이것만 쓴다 (만든 날은 접촉이 아니다, 8차 비평 F2)."""
     from app import relations
 
     opps = list(opps)

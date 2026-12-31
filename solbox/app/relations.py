@@ -784,7 +784,7 @@ def link_counts(db: Session, start: str, ids, key: str, to: str | None = None) -
 
 
 def latest_activity_dates(db: Session, start: str, ids) -> dict:
-    """`ids` 각각에 연결된 활동 기록 중 가장 늦은 일자 (ontology.LIST_LATEST_ACTIVITY 의 관계). 일자가 있는 활동이 없으면 빠진다."""
+    """`ids` 각각에 연결된 활동 기록 중 가장 늦은 일자 (ontology.LIST_LATEST_ACTIVITY 와 LATEST_ACTIVITY_ALSO 의 관계). 일자가 있는 활동이 없으면 빠진다."""
     from app.models import Activity
 
     ids = list(dict.fromkeys(ids))
@@ -792,6 +792,9 @@ def latest_activity_dates(db: Session, start: str, ids) -> dict:
     if not ids or key is None:
         return {}
     reach = _reach(db, start, ids, key, "activity")
+    for also in ontology.LATEST_ACTIVITY_ALSO.get(start, ()):
+        for i, acts in _reach(db, start, ids, also, "activity").items():
+            reach[i] |= acts
     activity_ids = set().union(*reach.values()) if reach else set()
     dates: dict[int, object] = {}
     for chunk in _chunks(activity_ids):
