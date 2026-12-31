@@ -153,7 +153,7 @@ POST_NOTICES = {
     "/dept-opportunities/{dept_id}/suggestions/{solution_id}/apply": "dept_suggestion_applied, dept_suggestion_exists, dept_suggestion_gone",
     "/dept-opportunities/{dept_id}/suggestions/{solution_id}/discard": "dept_suggestion_discarded",
     "/partners": "created", "/partners/{partner_id}": "saved", "/partners/{partner_id}/same-company": "same_company", "/partners/{partner_id}/delete": "deleted",
-    "/customers": "created", "/customers/{customer_id}": "saved", "/customers/{customer_id}/same-company": "same_company", "/customers/{customer_id}/delete": "deleted",
+    "/customers": "created", "/customers/{customer_id}": "saved", "/customers/{customer_id}/same-company": "same_company", "/customers/{customer_id}/link-needs": "needs_joined.2, needs_joined_none", "/customers/{customer_id}/delete": "deleted",
     "/projects": "created", "/projects/{project_id}": "saved", "/projects/{project_id}/delete": "deleted",
     "/contracts": "created", "/contracts/{contract_id}": "saved", "/contracts/{contract_id}/delete": "deleted",
     "/contracts/{contract_id}/versions": "contract_version_added",

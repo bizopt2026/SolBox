@@ -16,9 +16,13 @@
   {% for m in data.metrics %}
   <div>
     <dt>{{ m.label }}</dt>
-    <dd class="num big">{{ shown(m, m.done) }} <small class="muted">/ {{ shown(m, m.target) }}</small></dd>
+    <dd class="num big">{{ shown(m, m.done) }} <small class="muted">/ {{ ont.GOAL_PENDING_TEXT if m.pending else shown(m, m.target) }}</small></dd>
+    {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대와 % 를 빼고 실적만 보인다 #}
+    <small class="muted">목표 금액을 다시 정하고 있어요{% if m.money %} · {{ m.count }}건{% endif %}</small>
+    {% else %}
     {% set pct = [m.percent, 100] | min %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비"><i style="width:{{ pct }}%"></i></div>
     <small class="muted">{{ m.percent }}%{% if m.due.month != 12 or m.due.day != 31 %} · {{ m.due.month }}월 {{ m.due.day }}일까지{% endif %}{% if m.money %} · {{ m.count }}건{% endif %}</small>
+    {% endif %}
   </div>
   {% endfor %}
 </dl>
