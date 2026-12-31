@@ -3236,7 +3236,7 @@ a.fl-v:hover { color: var(--brand); }
 .look-rows > li > div > a { color: var(--ink); font-weight: var(--fw-strong); }
 .look-rows > li > div > a:hover { color: var(--brand); }
 .look-rows > li small { display: block; margin-top: var(--s05); color: var(--ink-3); font-size: var(--fs-small); }
-.look-none { margin: var(--s3) 0 0; }
+.detail-look .rows-card > .look-none { margin-top: var(--s3); }
 @media (max-width: 600px) {
   .look-rows > li { gap: var(--s3); }
   .look-rows > li > time, .look-rows > li > .lr-key { width: 84px; }
