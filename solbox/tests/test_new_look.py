@@ -60,7 +60,7 @@ def test_places_that_need_a_box_keep_it(name, least):
 
 
 def test_three_kinds_of_button_and_big_enough_to_press():
-    assert "min-height: var(--ctl)" in _rule("button, .button") and tokens(APP_CSS.read_text(encoding="utf-8"))["--ctl"] == "38px"
+    assert "min-height: var(--ctl)" in _rule("button, .button") and TOK["--ctl"] == "38px"
     assert "background: transparent" in _rule("button.ghost, .button.ghost") and f"color: {tokens(APP_CSS.read_text(encoding='utf-8'))['--brand']}" in _rule("button.ghost, .button.ghost")
     assert re.search(r"@media \(max-width: 759px\) \{ :root \{[^}]*--ctl: 44px; --ctl-sm: 44px;", APP_CSS.read_text(encoding="utf-8"))
 
@@ -132,14 +132,14 @@ def test_late_is_said_with_a_shape_not_only_red():
 
 def test_stage_path_tells_past_now_and_next_without_colour():
     past, now, ahead = (_rule(f".stagebar .steps .step{x}::before") for x in (".done", ".current", ""))
-    brand = tokens(APP_CSS.read_text(encoding="utf-8"))["--brand"]
+    brand = TOK["--brand"]
     assert f"background: {brand}" in past and "radial-gradient" in now and "background: #ffffff" in ahead
     assert '"✓ "' in _html("_macros.html") and 'aria-current="step"' in _html("_macros.html")
 
 
 def test_no_text_is_smaller_than_twelve():
     small = [x for x in re.findall(r"font-size: ([\d.]+)px", CSS) if float(x) < 12]
-    assert small == [] and tokens(APP_CSS.read_text(encoding="utf-8"))["--fs-mini"] == "12px"
+    assert small == [] and TOK["--fs-mini"] == "12px"
 
 
 def test_screen_tabs_share_one_shape():
@@ -148,6 +148,8 @@ def test_screen_tabs_share_one_shape():
 
 
 # ---- 견준 뒤 고친 다섯 곳 (2027-01-01) ----
+
+TOK = tokens(APP_CSS.read_text(encoding="utf-8"))
 
 def test_step_paths_fit_five_names_and_keep_the_line_on_the_circle():
     """제안의 단계 길: 칸을 똑같이 나눠 휴대폰에서도 다섯 이름이 보이고, 이름은 동그라미 아래다. 두 단계 길 모두 선은 동그라미 가운데를 지난다."""
@@ -166,11 +168,11 @@ def test_strip_splits_when_and_what():
     s = NextStep("check", "확인할 곳 1곳을 봐요. 다 보면 PPT를 만들어요. 지금 만들면 안 돼요.", "", "/x")
     assert s.parts == ("확인할 곳 1곳을 봐요.", "다 보면 PPT를 만들어요. 지금 만들면 안 돼요.")
     assert NextStep("mine", "먼저 봐요. 그리고 적어요.", "", "/x").parts == ("먼저 봐요. 그리고 적어요.", "")  # 사람이 쓴 할 일은 나누지 않는다
-    assert tokens(APP_CSS.read_text(encoding="utf-8"))["--warn"] in _rule(".ns-head.check") and tokens(APP_CSS.read_text(encoding="utf-8"))["--bad"] in _rule(".nextstep.warn .ns-head")
+    assert TOK["--warn"] in _rule(".ns-head.check") and TOK["--bad"] in _rule(".nextstep.warn .ns-head")
 
 
 def test_save_bars_are_a_line_not_a_floating_box():
     for sel in (".form-page > .savebar", ".inbox-bulk-bar", ".card.stack.upload-card > .savebar"):
         rule = _rule(sel)
-        assert "shadow" not in rule and f"border-top: 1px solid {tokens(APP_CSS.read_text(encoding="utf-8"))['--line-2']}" in rule and "border-radius: 0" in rule, sel
-    assert tokens(APP_CSS.read_text(encoding="utf-8"))["--track"] in _rule(".progress") and tokens(APP_CSS.read_text(encoding="utf-8"))["--slate-soft"] in _rule(".ai-tag")
+        assert "shadow" not in rule and f"border-top: 1px solid {TOK['--line-2']}" in rule and "border-radius: 0" in rule, sel
+    assert TOK["--track"] in _rule(".progress") and TOK["--slate-soft"] in _rule(".ai-tag")
