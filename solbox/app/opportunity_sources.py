@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from app import aliases, candidates, money, ontology, ui, visibility
 from app.idparse import parse_id
 from app.models import BM, BidNotice, Customer, DeptOpportunity, Opportunity, Proposal, User
-from app.next_step import proposal_titles
 from app.proposals import is_group
 from app.ui import FieldError
 
@@ -58,6 +57,8 @@ def _from_proposal(db: Session, user: User | None, number: int) -> Source | None
     p = db.get(Proposal, number)
     if not visibility.sees(db, user, p):
         return None
+    from app.next_step import proposal_titles  # 여기서 부른다: next_step 이 lineage 를, lineage 가 이 파일을 쓴다
+
     url, title = f"/proposals/{p.id}", proposal_titles(db, user, [p])[p.id]  # 보는 사람의 범위 안에서 지은 이름 (저장이 막혀 다시 그릴 때도)
     blocked = None
     if is_group(p):  # 제안의 영업기회 칸은 하나라 여러 고객의 제안은 한 고객의 영업기회에 잇지 않는다

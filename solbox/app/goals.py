@@ -95,10 +95,14 @@ def _proposal(db: Session, m: Metric, year: int) -> None:
     m.count = m.done = len(m.rows)
 
 
-def _won(db: Session, won: Metric, joint: Metric | None, year: int) -> None:
+def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -> None:
+    from app import lineage
+    from app.next_step import amount_say
+
     opps = db.scalars(select(Opportunity).options(selectinload(Opportunity.customer)).where(
         Opportunity.won_approved_on >= date(year, 1, 1), Opportunity.won_approved_on <= won.due)
         .order_by(Opportunity.won_approved_on, Opportunity.id)).all()
+    differ = lineage.amount_notes(db, user, opps) if user is not None else {}  # 볼 수 있는 계약과만 견준다. 누가 보는지 모르면 (홈의 한 줄) 견주지 않는다
     for o in opps:
         row = {"name": o.name, "url": f"/opportunities/{o.id}", "on": o.won_approved_on, "amount": o.won_amount,
                "customer": o.customer.name if o.customer else "", "joint": bool(o.joint_win), "joint_with": o.joint_with or ""}
@@ -106,6 +110,8 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int) -> None:
         won.done += o.won_amount or 0
         if o.won_amount is None:
             won.gaps.append({"name": o.name, "url": f"/opportunities/{o.id}/edit#win", "why": "수주 확정 금액이 비어 있어요 (0원으로 셌어요)"})
+        elif o.id in differ:
+            won.gaps.append({"name": o.name, "url": f"/opportunities/{o.id}?do=win#next-step", "why": amount_say(differ[o.id])})
         if o.stage != ontology.OPPORTUNITY_STAGE_WON:
             won.gaps.append({"name": o.name, "url": f"/opportunities/{o.id}", "why": f"결재일은 있는데 단계가 '{ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage)}'예요 (결재일로 셌어요)"})
         if joint is not None and o.joint_win:
@@ -119,9 +125,10 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int) -> None:
         won.gaps.append({"name": o.name, "url": f"/opportunities/{o.id}/edit#win", "why": "수주 단계인데 수주 품의 결재일이 비어 있어 세지 않았어요"})
 
 
-def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None = None) -> dict | None:
+def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None = None, user=None) -> dict | None:
     """그해 지표들. 목표가 없는 해면 None. elapsed = 그해가 지난 비율(%) — 올해면 오늘까지, 지난해 100, 앞으로의 해 0.
-    `only` 는 그 지표들만 센다 (홈의 성과 한 줄: 세는 법은 같고 쓰지 않는 지표의 질의만 뺀다)."""
+    `only` 는 그 지표들만 센다 (홈의 성과 한 줄: 세는 법은 같고 쓰지 않는 지표의 질의만 뺀다).
+    `user` 를 주면 계약과 금액이 다른 수주도 알린다 (그 사람이 볼 수 있는 계약만)."""
     targets = {code: v for code, v in ontology.GOAL_TARGETS.get(year, {}).items() if only is None or code in only}
     if not targets:
         return None
@@ -133,7 +140,7 @@ def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None =
     if "proposal" in metrics:
         _proposal(db, metrics["proposal"], year)
     if "won" in metrics:
-        _won(db, metrics["won"], metrics.get("joint"), year)
+        _won(db, metrics["won"], metrics.get("joint"), year, user)
     elif "joint" in metrics:  # 수주 목표 없이 공동 수주만 둔 해: 같은 규칙으로 세고 수주 지표는 버린다
         _won(db, Metric("won", "", "", 0, metrics["joint"].due), metrics["joint"], year)
     if today.year > year:

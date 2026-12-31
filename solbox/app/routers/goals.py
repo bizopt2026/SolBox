@@ -27,7 +27,7 @@ def goal_progress(request: Request, year: str = "", user: User = Depends(require
     now = _today()
     ys = goals.years()
     picked = n if (n := parse_id(year)) in ys else goals.default_year(now)
-    data = goals.progress(db, picked, now) if picked is not None else None
+    data = goals.progress(db, picked, now, user=user) if picked is not None else None
     tabs = [ui.SegTab(str(y), f"{y}년", None, f"/goals?year={y}", y == picked) for y in ys]
     return render(request, "goals/progress.html", data=data, tabs=tabs, money=money, today=now,
                   partial=not visibility.sees_all(user), team=ontology.GOAL_TEAM_NAME)

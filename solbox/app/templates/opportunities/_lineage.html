@@ -1,5 +1,4 @@
-{# 수주한 영업기회의 "이 수주의 출발점" (app/lineage.py): 저장된 연결만 따라간다. 수주가 아니면 그리지 않는다 #}
-{% if amount_note %}<p class="notice" role="note" id="amount-note">{{ amount_note.text }} 어느 금액이 맞는지 확인해 주세요. <a href="/contracts/{{ amount_note.contract.id }}">계약 보기</a> · <a href="/opportunities/{{ opp.id }}/edit#win">수주 금액 고치기</a></p>{% endif %}
+{# 금액이 계약과 다르다는 알림은 띠와 수주 마무리 카드에 있다. 수주한 영업기회의 "이 수주의 출발점" (app/lineage.py): 저장된 연결만 따라간다. 수주가 아니면 그리지 않는다 #}
 {% if origin %}
 <section class="card stack" id="origin" aria-labelledby="h-origin">
   <div class="card-head"><h2 id="h-origin">이 수주의 출발점</h2></div>

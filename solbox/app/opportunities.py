@@ -443,11 +443,19 @@ NEXT_STEP_REQUIRED = FieldError("다음에 할 일을 적어 주세요.", "next_
 WIN_DATE_ONLY_REQUIRED = FieldError("품의 결재일을 적어 주세요.", "won_approved_on")
 
 
-def parse_next_step(next_step: str, next_step_due: str) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 수정 화면과 달리 할 일은 꼭 적는다 (비우려면 수정 화면에서)."""
+NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due")
+
+
+def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
+    if not values["next_step"] and may_clear:
+        return {"next_step": "", "next_step_due": None}, None
     if not values["next_step"]:
         return values, NEXT_STEP_REQUIRED
+    if need_due and not (next_step_due or "").strip():
+        return values, NEW_DUE_REQUIRED
     values["next_step_due"], problem = _parse_date(next_step_due, "next_step_due")
     return values, problem
 
@@ -461,10 +469,23 @@ def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str) -> t
 
 
 def parse_win_optional(opp: Opportunity, won_approved_on: str, won_amount: str) -> tuple[dict, str | None]:
-    """수주로 바꾸는 화면의 두 칸. 둘 다 비면 지금 값을 그대로 둔다 (나중에 "수주 마무리" 에서 적는다)."""
-    if not (won_approved_on or "").strip() and not (won_amount or "").strip():
+    """수주로 바꾸는 화면의 두 칸. 결재일이 비고 금액이 비었거나 채워 둔 그대로면 지금 값을 그대로 둔다: 예상 금액이 확정 금액처럼 남지 않게
+    (나중에 "수주 마무리" 에서 적는다). 결재일 없이 금액만 고쳤으면 쓴 값을 버리지 않고 결재일을 묻는다."""
+    typed = (won_amount or "").strip()
+    if not (won_approved_on or "").strip() and typed in ("", won_amount_first(opp)["text"]):
         return {}, None
     return parse_win_date(opp, won_approved_on, won_amount)
+
+
+WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
+
+
+def won_amount_first(opp: Opportunity) -> dict:
+    """확정 금액 칸의 처음 글: 적어 둔 확정 금액, 없으면 예상 금액 (`guess` 면 화면이 `WON_GUESS` 로 밝힌다)."""
+    from app import money
+
+    guess = opp.won_amount is None and opp.amount is not None
+    return {"text": money.edit_text(opp.amount if guess else opp.won_amount), "guess": guess}
 
 
 def win_form(opp: Opportunity | None) -> dict:
