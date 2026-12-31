@@ -60,7 +60,7 @@ def test_places_that_need_a_box_keep_it(name, least):
 
 
 def test_three_kinds_of_button_and_big_enough_to_press():
-    assert "min-height: var(--ctl)" in _rule("button, .button") and tokens(APP_CSS.read_text(encoding="utf-8"))["--ctl"] == "38px"
+    assert "min-height: var(--ctl)" in _rule("button, .button") and TOK["--ctl"] == "38px"
     assert "background: transparent" in _rule("button.ghost, .button.ghost") and f"color: {tokens(APP_CSS.read_text(encoding='utf-8'))['--brand']}" in _rule("button.ghost, .button.ghost")
     assert re.search(r"@media \(max-width: 759px\) \{ :root \{[^}]*--ctl: 44px; --ctl-sm: 44px;", APP_CSS.read_text(encoding="utf-8"))
 
@@ -132,16 +132,47 @@ def test_late_is_said_with_a_shape_not_only_red():
 
 def test_stage_path_tells_past_now_and_next_without_colour():
     past, now, ahead = (_rule(f".stagebar .steps .step{x}::before") for x in (".done", ".current", ""))
-    brand = tokens(APP_CSS.read_text(encoding="utf-8"))["--brand"]
+    brand = TOK["--brand"]
     assert f"background: {brand}" in past and "radial-gradient" in now and "background: #ffffff" in ahead
     assert '"✓ "' in _html("_macros.html") and 'aria-current="step"' in _html("_macros.html")
 
 
 def test_no_text_is_smaller_than_twelve():
     small = [x for x in re.findall(r"font-size: ([\d.]+)px", CSS) if float(x) < 12]
-    assert small == [] and tokens(APP_CSS.read_text(encoding="utf-8"))["--fs-mini"] == "12px"
+    assert small == [] and TOK["--fs-mini"] == "12px"
 
 
 def test_screen_tabs_share_one_shape():
     tab = _rule('.scope-tog a[aria-current="page"], .seg.dept-tabs a[aria-current="page"]')
     assert "font-weight: 600" in tab and "min-height: 42px" in _rule(".scope-tog a, .seg.dept-tabs a") and "3px solid" in _rule(".scope-tog a, .seg.dept-tabs a")
+
+
+# ---- 견준 뒤 고친 다섯 곳 (2027-01-01) ----
+
+TOK = tokens(APP_CSS.read_text(encoding="utf-8"))
+
+def test_step_paths_fit_five_names_and_keep_the_line_on_the_circle():
+    """제안의 단계 길: 칸을 똑같이 나눠 휴대폰에서도 다섯 이름이 보이고, 이름은 동그라미 아래다. 두 단계 길 모두 선은 동그라미 가운데를 지난다."""
+    assert "flex: 1 1 0" in _rule(".stepbar .step") and "flex-direction: column" in _rule(".stepbar .step > a, .stepbar .step > span")
+    assert "overflow" not in _rule(".stepbar ol")  # 옆으로 밀어야 보이는 단계가 없다
+    for circle, line in ((".step-no", ".stepbar .step:not(:last-child)::after"), (".stagebar .steps .step::before", ".stagebar .steps .step::after")):
+        size, top, thick = (int(re.search(rf"(?:^|[ ;{{]){k}: (\d+)px", _rule(sel))[1]) for sel, k in ((circle, "height"), (line, "top"), (line, "height")))
+        assert abs(top + thick / 2 - size / 2) <= 0.5, circle
+    assert re.search(r"^  \.stagebar \.steps \.step \{ padding: 0 ", CSS, re.M)  # 휴대폰에서도 위 여백이 없어야 선이 가운데다
+
+
+def test_strip_splits_when_and_what():
+    """띠: 때는 위 작은 글, 할 일만 큰 글, 까닭은 밑. 확인이 필요한 때는 주황, 늦은 때는 빨강."""
+    from app.next_step import NextStep
+
+    s = NextStep("check", "확인할 곳 1곳을 봐요. 다 보면 PPT를 만들어요. 지금 만들면 안 돼요.", "", "/x")
+    assert s.parts == ("확인할 곳 1곳을 봐요.", "다 보면 PPT를 만들어요. 지금 만들면 안 돼요.")
+    assert NextStep("mine", "먼저 봐요. 그리고 적어요.", "", "/x").parts == ("먼저 봐요. 그리고 적어요.", "")  # 사람이 쓴 할 일은 나누지 않는다
+    assert TOK["--warn"] in _rule(".ns-head.check") and TOK["--bad"] in _rule(".nextstep.warn .ns-head")
+
+
+def test_save_bars_are_a_line_not_a_floating_box():
+    for sel in (".form-page > .savebar", ".inbox-bulk-bar", ".card.stack.upload-card > .savebar"):
+        rule = _rule(sel)
+        assert "shadow" not in rule and f"border-top: 1px solid {TOK['--line-2']}" in rule and "border-radius: 0" in rule, sel
+    assert TOK["--track"] in _rule(".progress") and TOK["--slate-soft"] in _rule(".ai-tag")

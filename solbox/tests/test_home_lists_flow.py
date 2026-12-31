@@ -302,7 +302,7 @@ def test_one_blue_button_and_first_row_wins(user_client, db, monkeypatch):
 
 
 def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypatch):
-    """적어 둔 할 일은 "끝냈어요", 비었으면 "다음 할 일 적기": 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
+    """적어 둔 할 일은 "끝냈어요", 비었으면 단계의 다음 일(협상 중이면 결과를 적는 화면): 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
     _today(monkeypatch)
     c, me = _cust(db), _kim(db)
     kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": me.id, "created_at": datetime(2027, 3, 25)}
@@ -311,8 +311,9 @@ def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypa
     none = _add(db, Opportunity(name="빈 건", next_step="", **kw | {"stage": "negotiating"}))
     _add(db, Proposal(title="끝낸 제안", customer_id=c.id, opportunity_id=none.id, status="deck", created_by_id=me.id))
     card = _part(user_client.get("/").text, "h-fu")
-    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "다음 할 일 적기")):
-        assert re.search(rf'href="/opportunities/{o.id}\?do={do}#next-step"[^>]*>{label}</a>', card), o.name
+    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "")):
+        href = rf"/opportunities/{o.id}\?do={do}#next-step" if label else rf"/opportunities/{o.id}/close\?to=won"
+        assert re.search(rf'href="{href}"[^>]*>{label or "수주로 바꾸기"}</a>', card), o.name
         page = user_client.get(f"/opportunities/{o.id}?do={do}").text
         form = re.search(rf'<details class="ns-form" id="ns-{do}" open>.*?</details>', page, re.S)[0]
         assert 'name="next_step"' in form and (f'href="/opportunities/{o.id}?do=due#next-step"' in form) == (do == "done")
@@ -333,8 +334,8 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
          Opportunity(name="빈 건", customer_id=c.id, stage="negotiating", next_step=""))
     for url in ("/opportunities", "/opportunities?view=board"):
         page = user_client.get(url).text
-        assert "설명회 잡기" in page and ('class="num due overdue"' in page if "board" in url else "2일 지남" in page) and "할 일 적기</a>" in page, url
-        assert "다음 할 일 없음" not in page and "다음 할 일 2일 지남" not in page  # 칸이 말한 것은 배지로 되풀이하지 않는다
+        assert "설명회 잡기" in page and ('class="num due overdue"' in page if "board" in url else "2일 지남" in page) and ">결과 적기</a>" in page, url
+        assert "다음 할 일 2일 지남" not in page  # 칸이 말한 것은 배지로 되풀이하지 않는다
     page = user_client.get("/opportunities").text
     heads = re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)
     assert ["단계" in h for h in heads].index(True) + 1 == ["다음 할 일" in h for h in heads].index(True)  # 단계 바로 옆

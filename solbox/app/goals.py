@@ -223,13 +223,13 @@ def band(db: Session, data: dict, today: date):
     fix = lost or {g["id"]: g for g in reversed(gaps)}
     if fix:
         first = next(g for g in gaps if g["id"] in fix and (not lost or g["lost"]))
-        text = f"조금만 고치면 실적에 들어갈 기록이 {len(fix)}건 있어요." if lost else f"맞지 않는 수주 기록이 {len(fix)}건 있어요."
-        return NextStep("goal_fix", text, "고치러 가기", "/goals", Action("고치러 가기", first["url"]))
+        text = f"{len(fix)}건만 고치면 실적에 들어가요. 빈 날짜를 적으면 바로 세요." if lost else f"맞지 않는 수주 기록 {len(fix)}건을 고쳐요. 첫 기록부터 열어요."
+        return NextStep("goal_fix", text, "고치러 가기", "/goals", Action("고치러 가기", first["url"]), when="고칠 기록이 있어요", hue="check")
     won = next((m for m in data["metrics"] if m.code == "won"), None)
     if won is not None and not won.count and data["year"] == today.year:
         if db.scalar(select(Opportunity.id).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)).limit(1)) is not None:
-            return NextStep("goal_first_win", "아직 올해 수주가 없어요. 진행 중인 건부터 챙겨요.", "영업기회 보기", "/goals", Action("진행 중 영업기회 보기", OPEN_OPPORTUNITIES))
-        return NextStep("goal_first_opportunity", "아직 올해 수주가 없어요. 영업기회부터 만들어요.", "영업기회 만들기", "/goals", Action("영업기회 만들기", "/opportunities/new"))
+            return NextStep("goal_first_win", "올해 첫 수주를 챙겨요. 진행 중인 영업기회부터 봐요.", "영업기회 보기", "/goals", Action("진행 중 영업기회 보기", OPEN_OPPORTUNITIES), when="아직 올해 수주가 없어요")
+        return NextStep("goal_first_opportunity", "영업기회부터 만들어요. 올해 첫 수주로 이어져요.", "영업기회 만들기", "/goals", Action("영업기회 만들기", "/opportunities/new"), when="아직 올해 수주가 없어요")
     return None
 
 
