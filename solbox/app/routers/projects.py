@@ -13,6 +13,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, Activity, Customer, Project, User
+from app.redraw import redraws
 from app.routers._common import (
     list_filter,
     activities_linked_to, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning, submitted_fields,
@@ -36,6 +37,7 @@ def status_options(current: str | None = None) -> list[tuple[str, str]]:
     return options
 
 
+@redraws
 def _form_page(
     request: Request, db: Session, form: dict, project: Project | None = None, error: str | None = None, conflict=None, duplicate=None
 ):  # 옛 글 항목은 이 기록에 저장돼 있는 값이 목록 밖일 때만 (폼의 값이 아니라 기록의 값: 틀린 값을 보냈다고 항목이 생기지 않는다)

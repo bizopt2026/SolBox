@@ -13,6 +13,7 @@ from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import Activity, Customer, Partner, User
+from app.redraw import redraws
 from app.routers._common import (
     activities_linked_to, alias_error, clear_file_targets, get_deletable_or_404, get_or_404, name_error, newest_first, duplicate_warning,
     resync_activities, resync_related, row_info, search_by_name, paginate, sort_rows, origin_filter,
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/partners")
 FIELDS = ("name", "aliases", "contact", "description", "memo")
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, partner: Partner | None = None, error: str | None = None, conflict=None, duplicate=None):
     return render(
         request, "partners/form.html", status_code=409 if conflict else 400 if error else 200,
@@ -30,6 +32,7 @@ def _form_page(request: Request, db: Session, form: dict, partner: Partner | Non
     )
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, partner: Partner, error: str | None = None, status_code: int | None = None, **extra):
     return render(
         request, "partners/detail.html", status_code=status_code or (400 if error else 200), partner=partner, **extra,

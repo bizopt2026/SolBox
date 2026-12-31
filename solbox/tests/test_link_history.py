@@ -4,7 +4,7 @@ import re
 from sqlalchemy import select
 
 from app import link_history, ontology
-from app.models import BM, Activity, Customer, Initiative, LinkChange, Solution, User
+from app.models import BM, Activity, Customer, CustomerNeed, Initiative, LinkChange, Solution, User
 
 
 def _rows(db):
@@ -201,3 +201,13 @@ def test_solution_detail_link_history_shows_dept_candidate_added(user_client, db
     assert _rows(db) == [("R56", "dept_opportunity", d.id, "solution", s.id, "added")]
     card = user_client.get(f"/solutions/{s.id}").text.split('id="h-link-hist"')[1].split("</section>")[0]
     assert "본부 영업기회" in card and "사업부 공조 건" in card and f'href="/dept-opportunities/{d.id}"' in card and "이음" in card
+
+
+def test_need_is_called_by_its_words(user_client, db):
+    """고객 니즈는 이름이 없어 글로 부른다 (길면 줄인다, 2027-01-01)."""
+    c, n = Customer(name="한빛병원"), CustomerNeed(position=0, content="냉방\n전기료 줄이기 " + "가" * 100)
+    db.add_all([c, n]); db.commit()
+    n.customer_id = c.id; db.commit()
+    other = link_history.rows_for(db, c)[0]["other"]
+    assert other.startswith("냉방 전기료 줄이기 가") and other.endswith("…") and len(other) == link_history.NEED_NAME_CHARS
+    assert "냉방 전기료 줄이기" in user_client.get(f"/customers/{c.id}").text.split("연결 이력")[1]

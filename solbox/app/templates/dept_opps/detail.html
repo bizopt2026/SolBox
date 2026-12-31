@@ -67,6 +67,7 @@
       <dl class="props">
         <dt>{{ P.review_status }}</dt><dd>{{ pill("dept_opp_review", d.review_status) }}</dd>
         <dt>{{ P.customer }}</dt><dd>{% if d.customer %}<a href="/customers/{{ d.customer_id }}">{{ d.customer.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>
+        <dt>우리 영업기회</dt><dd>{% for o in our_opps %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <span class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</span>{{ ", " if not loop.last }}{% else %}<a class="button small" href="/opportunities/new?dept_opportunity_id={{ d.id }}">영업기회 만들기</a>{% endfor %}</dd>
         <dt>{{ P.memo }}</dt><dd>{% if d.memo %}{{ d.memo }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
       </dl>
     </section>

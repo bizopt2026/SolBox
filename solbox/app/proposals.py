@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import business_types as bts, candidates, checks, ontology, ui
+from app import business_types as bts, candidates, checks, ontology, past_results, ui
 from app.checks import NO_EVIDENCE_NOTE as NO_SOURCE_NOTE, check_kind  # noqa: F401  (다른 곳에서 여기서 불러다 쓴다)
-from app.models import AIJob, Proposal, Solution, User
+from app.models import AIJob, CustomerNeed, Proposal, Solution, User
 
 if TYPE_CHECKING:
     from app.ai.proposal_tasks import DirectionsOut, Outline
@@ -106,9 +106,13 @@ def _base_candidates(db: Session, p: Proposal) -> list[Solution]:
     return list(db.scalars(select(Solution).where(candidate_condition(ids)).options(selectinload(Solution.business_types)).order_by(Solution.name, Solution.id).execution_options(**candidates.WITH)))
 
 
+SAME_FIELD_CAP = 10  # 우선 검토 묶음에 넣는 "니즈와 분야가 같은 솔루션" 수
+
+
 def priority_groups(db: Session, p: Proposal, candidates: list[Solution] | None = None) -> list[dict]:
     """제안 후보 중 앞에 둘 솔루션 묶음 (순서대로): 영업기회의 검토 솔루션, 그 영업기회의 BM 의 솔루션
-    (영업기회가 없으면 프로젝트가 따르는 BM 의 솔루션). 다수 고객 제안은 신규 사업으로 삼은 BM 의 솔루션 한 묶음뿐이다. 각 묶음은 {"reason": 글, "solutions": [...]} (이름순, 앞 묶음에 든 것은 뺀다).
+    (영업기회가 없으면 프로젝트가 따르는 BM 의 솔루션). 다수 고객 제안은 신규 사업으로 삼은 BM 의 솔루션 한 묶음뿐이다.
+    영업기회가 있으면 마지막에 그 영업기회에 묶은 고객 니즈와 분야가 같은 솔루션이 온다. 각 묶음은 {"reason": 글, "solutions": [...]} (이름순, 앞 묶음에 든 것은 뺀다).
     후보가 아닌 솔루션(보류인데 직접 추가하지 않은 것)은 넣지 않는다: 후보의 집합은 `candidate_condition` 그대로다."""
     pool = {s.id: s for s in (candidates if candidates is not None else _base_candidates(db, p))}
     wanted = p.business_type_codes
@@ -125,6 +129,8 @@ def priority_groups(db: Session, p: Proposal, candidates: list[Solution] | None 
     if bm is not None:
         owner = f"{ontology.label('opportunity')}의" if opp is not None else f"{ontology.label('project')}가 따르는"
         sources.append((f"{owner} {ontology.label('bm')} '{bm.name}' 의 솔루션", bm.solutions))
+    if opp is not None:
+        sources.append((f"{ontology.label('opportunity')}에 묶은 고객 니즈와 분야가 같은 솔루션 (분야로만 맞춘 것)", _same_field_as_needs(db, opp, pool)))
     groups, placed = [], set()
     for reason, solutions in sources:
         picked = [s for s in sorted(solutions, key=lambda s: (s.name, s.id)) if s.id in pool and s.id not in placed]
@@ -132,6 +138,17 @@ def priority_groups(db: Session, p: Proposal, candidates: list[Solution] | None 
             placed.update(s.id for s in picked)
             groups.append({"reason": reason, "solutions": bts.prefer_supporting([pool[s.id] for s in picked], wanted)})  # 베타 Y: 묶음 안에서 고른 사업방식을 지원하는 솔루션이 먼저
     return groups
+
+
+def _same_field_as_needs(db: Session, opp, pool: dict[int, Solution]) -> list[Solution]:
+    """영업기회에 묶은 니즈와 같은 분야인 후보, 많이 진행된 단계부터 `SAME_FIELD_CAP` 개까지 (한 분야에 솔루션이 많아도 앞줄이 길어지지 않게).
+    리서치 자료는 직접 더했어도 여기서는 세지 않는다. 니즈 상세의 "맞춰 볼 솔루션"(`matching.py`)과 같은 기준이다."""
+    fields = set(db.scalars(select(CustomerNeed.field_id).where(CustomerNeed.opportunity_id == opp.id, CustomerNeed.field_id.is_not(None))))
+    if not fields:
+        return []
+    flow = {code: n for n, code in enumerate(ontology.STAGE_FLOW)}
+    same = [s for s in pool.values() if s.field_id in fields and not candidates.is_candidate(s)]
+    return sorted(same, key=lambda s: (-flow.get(s.stage, -1), s.name, s.id))[:SAME_FIELD_CAP]
 
 
 def candidate_solutions(db: Session, p: Proposal) -> list[Solution]:
@@ -1794,6 +1811,21 @@ def flag_skill_leaks(outline: dict, items: list[dict]) -> dict:
         checks = list(s.get("needs_check") or [])
         if any(w in text for w in words) and SKILL_LEAK_CHECK not in checks:
             s = {**s, "needs_check": checks + [SKILL_LEAK_CHECK]}
+        slides.append(s)
+    return {**outline, "slides": slides}
+
+
+PAST_RESULT_CHECK = "우리의 지난 수주나 실패를 말하는 글인지 확인해 주세요"
+
+
+def flag_past_results(outline: dict) -> dict:
+    """우리의 지난 결과를 말하는 것일 수도 있는 글이 있는 장의 확인할 점에 `PAST_RESULT_CHECK` 를 한 번 더한다 (2027-01-01, `past_results.maybe`).
+    줄은 지우지 않는다: 고객 설비의 실패처럼 보통 글일 수도 있다. 분명한 글은 고객용 파일을 만들 때 `deck.has_internal_mark` 가 뺀다. 새 dict 를 돌려준다."""
+    slides = []
+    for s in outline.get("slides") or []:
+        checks = list(s.get("needs_check") or [])
+        if PAST_RESULT_CHECK not in checks and any(past_results.maybe(x) for x in _visible_texts(s)):
+            s = {**s, "needs_check": checks + [PAST_RESULT_CHECK]}
         slides.append(s)
     return {**outline, "slides": slides}
 

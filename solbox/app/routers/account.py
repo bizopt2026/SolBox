@@ -8,6 +8,7 @@ from app import notices
 from app.db import get_db
 from app.main import render
 from app.models import User
+from app.redraw import redraws
 from app.security import PASSWORD_RULE, current_user, require_user, hash_password, password_problem, password_version, verify_password
 
 router = APIRouter(prefix="/account")
@@ -17,6 +18,7 @@ MISMATCH = "새 비밀번호와 확인이 서로 달라요."
 SAME_AS_CURRENT = "현재 비밀번호와 다른 비밀번호를 정해 주세요."
 
 
+@redraws
 def _page(request: Request, user: User, error=None, status_code: int = 200, new_key: str | None = None):
     from sqlalchemy.orm import object_session
 

@@ -17,6 +17,7 @@ from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, AIJob, CustomerNeed, Solution, User
 from app.records import pick
+from app.redraw import redraws
 from app.routers._common import get_deletable_or_404, get_or_404, name_error, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows, submitted_fields
 from app.security import can_delete, require_user
 
@@ -26,6 +27,7 @@ BAD_OP_STATUS = "알 수 없는 운영 상태예요. 목록에서 다시 골라 
 BAD_DEV_STAGE = "알 수 없는 개발 단계예요. 목록에서 다시 골라 주세요."
 
 
+@redraws
 def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, error: str | None = None, conflict=None, duplicate=None):
     kind = bm.kind if bm is not None else (form.get("kind") if form.get("kind") in ontology.BM_KINDS else ontology.BM_KIND_EXISTING)
     return render(
@@ -35,6 +37,7 @@ def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, 
     )
 
 
+@redraws
 def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str | None = None):
     job = db.get(AIJob, bm.active_job_id) if bm.active_job_id else None
     sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})).execution_options(**candidates.WITH))} if bm.ideas else {}

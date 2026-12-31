@@ -256,3 +256,17 @@ def test_solution_table_puts_management_columns_last(world):
     page = world["me"].get("/solutions?view=table").text
     heads = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", page, re.S)]
     assert [h.split("\n")[0].strip() for h in heads][:8][-2:] == ["연결", "등록 경로"]
+
+
+def test_same_name_notice_lists_only_records_the_viewer_can_open(world, db):
+    """같은 이름 안내는 볼 수 있는 기록으로만 나온다: 다른 팀 것만 있으면 안내 없이 저장되고, 섞여 있으면 내 팀 것만 보인다."""
+    form = {"name": "가나시 태양광", "customer_id": str(world["customer"].id), "progress": "1"}
+    theirs = _opp(db, world, by="sechan")
+    assert world["me"].post("/opportunities", data=form, follow_redirects=False).status_code == 303
+    mine = db.scalars(select(Opportunity).where(Opportunity.id != theirs.id)).one()
+    for extra in ({}, {"proposal_id": ""}):
+        page = world["me"].post("/opportunities", data={**form, **extra}).text
+        notice = page.split('data-dup="1"')[1].split("</div>")[0]
+        assert f'href="/opportunities/{mine.id}"' in notice and f"/opportunities/{theirs.id}" not in page
+    page = world["me"].post("/opportunities", data={**form, "reload": "1"}).text  # 불러오기만 누른 화면에는 안내가 없다
+    assert "data-dup" not in page and f"/opportunities/{theirs.id}" not in page

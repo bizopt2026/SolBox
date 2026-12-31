@@ -16,7 +16,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import g2b, materials, regions
-from app.models import AIThread, AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen, MaterialUse
+from app.models import AIThread, AppSetting, BidCorp, BidNotice, BidNoticeMark, BidSeen, MaterialUse, Opportunity
 
 CONFIG_KEY = "bids_config"
 CALLS_KEY = "bids_calls"
@@ -341,14 +341,15 @@ def mark_seen(db: Session, user, now: datetime) -> None:
 # ---- 보관 ----
 
 def purge(db: Session, now: datetime) -> int:
-    """마감(없으면 처음 본 때)이 90일 넘게 지난 공고를 지운다. 누구든 별표나 메모를 단 공고, AI 대화가 있는 공고, 리서치 자료를 붙인 공고는 남긴다."""
+    """마감(없으면 처음 본 때)이 90일 넘게 지난 공고를 지운다. 누구든 별표나 메모를 단 공고, AI 대화가 있는 공고, 리서치 자료를 붙인 공고, 영업기회를 만든 공고는 남긴다."""
     cutoff = now - timedelta(days=KEEP_DAYS)
     kept = select(BidNoticeMark.notice_id).where(or_(BidNoticeMark.starred.is_(True), BidNoticeMark.memo != ""))
     talked = select(AIThread.target_id).where(AIThread.target_type == "bid_notice")
     attached = select(MaterialUse.target_id).where(MaterialUse.target_type == "bid_notice", MaterialUse.attached_at.is_not(None))
+    ours = select(Opportunity.source_id).where(Opportunity.source_type == "bid_notice", Opportunity.source_id.is_not(None))
     ids = db.scalars(select(BidNotice.id).where(
         func.coalesce(BidNotice.closes_at, BidNotice.first_seen_at) < cutoff, BidNotice.id.not_in(kept), BidNotice.id.not_in(talked),
-        BidNotice.id.not_in(attached))).all()
+        BidNotice.id.not_in(attached), BidNotice.id.not_in(ours))).all()
     if not ids:
         return 0
     materials.forget(db, "bid_notice", ids)

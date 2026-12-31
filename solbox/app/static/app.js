@@ -344,7 +344,8 @@
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
   document.querySelectorAll(".picker").forEach(function (box) {
     var count = box.querySelector("[data-count]");
-    var items = box.querySelectorAll(".picker-list label");
+    var scope = box.querySelector(".pick-more") || box; // AI 초안: 고른 것은 그대로 두고 접힌 "바꾸기" 안만 걸러 본다
+    var items = scope.querySelectorAll(".picker-list label");
     var filter = box.querySelector(".picker-filter");
     box.addEventListener("change", function () {
       var n = box.querySelectorAll(".picker-list input:checked").length;
@@ -364,7 +365,7 @@
     allBtn.type = "button";
     allBtn.className = "linklike";
     allBtn.addEventListener("click", function () { showAll = !showAll; apply(); });
-    var list = box.querySelector(".picker-list");
+    var list = scope.querySelector(".picker-list");
     list.insertAdjacentElement("afterend", hint);
     var apply = function () {
       var q = filter.value.trim().toLowerCase();
@@ -614,14 +615,40 @@
     btn.addEventListener("click", function () {
       var box = document.getElementById(btn.dataset.addRow);
       if (!box || !box.children.length) return;
-      var rows = box.children;
-      var copy = rows[rows.length - 1].cloneNode(true);
+      var rows = box.querySelectorAll(".gridrow"); // AI 초안의 줄은 "고치기"·"추가" 안에 들어 있다
+      var last = rows[rows.length - 1];
+      if (!last) return;
+      var copy = last.cloneNode(true);
       copy.querySelectorAll(".need-linked, .fu-linked, .fu-unlinked").forEach(function (a) { a.remove(); });
       copy.querySelectorAll("input").forEach(function (i) {
         if (i.type === "checkbox") { i.checked = false; i.value = rows.length; } else { i.value = i.dataset.default || ""; }  // 새 후속 조치 줄의 담당은 기본 "나"
       });
-      box.appendChild(copy);
+      last.insertAdjacentElement("afterend", copy);
     });
+  });
+  // AI 초안: 빈 줄을 펼치면 "줄 추가" 단추를 보이고, "고치기"를 닫으면 위의 글을 칸 값으로 맞춘다
+  document.querySelectorAll("details.row-new").forEach(function (d) {
+    d.addEventListener("toggle", function () {
+      var btn = d.parentNode && document.querySelector('[data-add-row="' + d.parentNode.id + '"]');
+      if (btn) btn.hidden = !d.open;
+    });
+  });
+  document.querySelectorAll(".row-item").forEach(function (item) {
+    var edit = item.querySelector("details.row-edit");
+    var sync = function () {
+      item.querySelectorAll("[data-of]").forEach(function (el) {
+        var input = item.querySelector('[name="' + el.dataset.of + '"]');
+        if (!input) return;
+        var text = input.tagName === "SELECT" ? (input.value ? (input.selectedOptions[0] || {}).textContent : "") : input.value;
+        if (input.type === "date" && text) text = kdateText(text);
+        var shown = (text || "").trim() || el.dataset.empty;
+        if (el.textContent !== shown) el.textContent = shown;
+      });
+    };
+    item.addEventListener("input", sync);
+    item.addEventListener("change", sync);
+    if (edit) edit.addEventListener("toggle", sync);
+    window.addEventListener("pageshow", sync); // 뒤로 가기로 돌아와 브라우저가 칸 값을 되살려도 보이는 글이 저장될 값과 같게
   });
 
   // 구성안: 확인이 남은 장만 보기
@@ -718,6 +745,8 @@
           });
           var deck = doc.getElementById("deck"), curDeck = document.getElementById("deck");
           if (deck && curDeck) curDeck.innerHTML = deck.innerHTML;
+          var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
+          if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
           initSlideForms(fresh);
           if (!fresh.dataset.remaining && wasOpen) {
             fresh.open = false;

@@ -14,6 +14,7 @@ from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
 from app.models import BM, CustomerNeed, Initiative, Solution, User
+from app.redraw import redraws
 from app.routers._common import paginate, row_info, search_by_name, sort_rows
 from app.security import require_user
 
@@ -35,6 +36,7 @@ def list_new_bms(request: Request, q: str = "", page: str = "1", stage: str = ""
     return render(request, "bm_lab/list.html", pg=pg, q=q.strip(), tabs=tabs, stage_now=stage_now, info=row_info(db, "bm", pg.items))
 
 
+@redraws
 def _form(request: Request, db: Session, form: dict, error=None):
     fid = parse_id(form.get("field_id") or "") if form.get("field_id") else None
     stmt = select(CustomerNeed).options(selectinload(CustomerNeed.activity)).where(CustomerNeed.status != "resolved")

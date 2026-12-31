@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, select
 
 from app import dept_opp_stats, notices
 from app.dept_opps import ListParams, list_query
@@ -128,6 +128,22 @@ def test_dashboard_page(user_client, admin_client, db):
     assert 'href="/dept-opportunities/import"' not in r.text and 'href="/dept-opportunities/import"' in admin_client.get("/dept-opportunities").text
     assert "엑셀을 가져왔어요." in user_client.get(notices.with_notice("/dept-opportunities", "dept_import.done")).text
     assert user_client.get("/dept-opportunities?imp=999").status_code == 200 and user_client.get("/dept-opportunities?imp=x").status_code == 200
+
+
+def test_what_to_look_at_comes_first(user_client, db):
+    _seed(db)
+    page = user_client.get("/dept-opportunities").text
+    at = [page.index(x) for x in ('id="dept-first"', 'id="dept-briefing"', "dept-tiles", 'id="dept-sol"', 'id="dept-matrix"')]
+    assert at == sorted(at) and page.count('id="dept-first"') == 1 and "먼저 볼 건이 없어요" not in page
+
+
+def test_nothing_to_look_at_is_one_line(user_client, db):
+    _seed(db)
+    for d in db.scalars(select(DeptOpportunity)):  # 모두 살펴봤고 새로 온 것도 아니다
+        d.review_status, d.first_seen_at, d.ai_suggestions = "skip", datetime(2020, 1, 1), []
+    db.commit()
+    page = user_client.get("/dept-opportunities").text
+    assert "지금 먼저 볼 건이 없어요." in page and page.count("해당하는 건이 없어요.") == 0 and "dept-picks" not in page
 
 
 def test_new_list_filters(user_client, db):

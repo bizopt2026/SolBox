@@ -18,7 +18,7 @@ from app.config import Settings
 from app.extract import ExtractResult, extract_text
 from app.intake import extension
 from app.knowledge import KnowledgeMirror
-from app.models import Activity, DeptOpportunity, Initiative, Opportunity, Solution, SolutionFile, Strategy, User, WorkspaceFile
+from app.models import Activity, Customer, DeptOpportunity, Initiative, Opportunity, Solution, SolutionFile, Strategy, User, WorkspaceFile
 
 LINK_TYPES = {  # 연결 종류: (모델, Activity 관계 이름). 정의는 ontology.ACTIVITY_LINKS
     t: (ontology.model_for(t), rel) for t, rel in ontology.ACTIVITY_LINKS.items()
@@ -206,8 +206,9 @@ def need_rows(customer, content, field=None) -> list[tuple]:
 
 
 def linked(a: Activity) -> list:
-    """활동 기록에 연결된 항목과, 이 기록의 니즈가 묶인 영업기회 (이들의 사본이 이 기록과 같이 바뀐다)."""
+    """활동 기록에 연결된 항목과, 이 기록의 니즈가 묶인 영업기회·니즈의 고객 (이들의 사본이 이 기록과 같이 바뀐다)."""
     out = [obj for _, rel in LINK_TYPES.values() for obj in getattr(a, rel)] + list(a.opportunities)
+    out += [c for c in dict.fromkeys(n.customer for n in a.needs) if c is not None and c not in out]
     session = object_session(a)
     ids = {n.opportunity_id for n in a.needs if n.opportunity_id is not None}
     if session is not None and ids:
@@ -270,10 +271,12 @@ def apply_activity_fields(
     fu_task, fu_owner, fu_due, fu_done, ds_customer, ds_content,
     solution_ids, customer_ids, project_ids, partner_ids, new_solutions, new_customers, new_partners,
     fu_id=(), ds_id=(), origin: tuple[str, int | None] = origins.MANUAL, opportunity_ids: list[str] | None = None,
-    ds_field: list[str] | None = None, dept_opportunity_ids: list[str] | None = None, keep_rows: bool = False,
+    ds_field: list[str] | None = None, dept_opportunity_ids: list[str] | None = None, keep_rows: bool = False, picked_customers: dict[str, Customer] | None = None,
 ) -> None:
     """폼 값을 활동 기록에 반영한다: 필드, 후속 조치, 고객 니즈, 연결, 새로 등록할 이름. 커밋하지 않는다.
-    후속 조치·고객 니즈는 `fu_id`·`ds_id`(줄 번호, 새 줄은 빈 글자) 기준으로 표의 행을 맞춘다 (번호 유지·삭제·추가)."""
+    후속 조치·고객 니즈는 `fu_id`·`ds_id`(줄 번호, 새 줄은 빈 글자) 기준으로 표의 행을 맞춘다 (번호 유지·삭제·추가).
+    `picked_customers` 는 AI 초안 맨 위에서 고른 고객(이름의 정규형 → 고객, `customer_links.resolve`): 이 기록에 잇고, 그 이름으로 적힌 니즈도 그 고객에 잇는다."""
+    before = {c.id for c in a.customers}
     a.kind = kind if kind in labels.ACTIVITY_KINDS else ontology.ACTIVITY_KIND_OTHER
     a.date = parse_date(date_)
     a.raw_text = raw_text
@@ -291,11 +294,17 @@ def apply_activity_fields(
         for obj in find_or_create(db, NEW_TYPES[rel], names, user, origin):
             if obj not in current:
                 current.append(obj)
+    for obj in (picked_customers or {}).values():
+        if obj not in a.customers:
+            a.customers.append(obj)
     if keep_rows:  # 확인 전 회의록을 남이 고친다: 후속 조치·니즈 줄은 손대지 않는다 (minutes.rows_locked)
         return
     index = load_index(db)  # 새로 등록한 고객도 포함하도록 연결 뒤에 맞춘다
     reconcile_follow_ups(a, fu_id, follow_up_rows(fu_task, fu_owner, fu_due, fu_done), index)
-    reconcile_needs(a, ds_id, need_rows(ds_customer, ds_content, ds_field), index, db)
+    if picked_customers:
+        ds_customer = [c.name if (c := picked_customers.get(name_key(n, Customer))) is not None else n for n in ds_customer]  # 고른 고객의 등록 이름으로 적는다
+        index = index.with_picked({name_key(c.name, Customer): c.id for c in picked_customers.values()})
+    reconcile_needs(a, ds_id, need_rows(ds_customer, ds_content, ds_field), index, db, joined={c.id for c in a.customers} - before)
     for n in a.needs:  # 새 니즈 줄의 작성자는 저장한 사람 (고객니즈 관리 2026-11-27)
         if n.id is None and n.created_by_id is None and user is not None:
             n.created_by_id = user.id

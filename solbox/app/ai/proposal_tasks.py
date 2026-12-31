@@ -13,7 +13,7 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, ontology
+from app import business_types as bts, deck_art, deck_icons, deck_promote, materials, need_texts, ontology
 from app.ai import skills as skill_files
 from app.ai.review_merge import merge_review
 from app.ai.runner import ClaudeError, ClaudeRunner
@@ -21,8 +21,9 @@ from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS,
 from app.config import Settings
 from app.job_progress import StepProgress
 from app.korean import josa
+from app import past_results
 from app.models import AIJob, Proposal, ProposalMessage
-from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
+from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_past_results, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
 
 
@@ -168,6 +169,10 @@ def _solution_lines(db: Session, direction: dict) -> str:
     return "\n".join(out) or "- (없음)"
 
 
+def _direction_solutions(direction: dict) -> list[tuple[int, str]]:
+    return [(s["solution_id"], s.get("name", "")) for s in direction.get("solutions", []) if isinstance(s.get("solution_id"), int)]
+
+
 def _materials(db: Session, p: Proposal) -> list[materials.Info]:
     """이 제안에 줄 리서치 자료: 사람이 고른 것만 (디자인 기준 2026-12-31). 맞는 자료가 있어도 저절로 넣지 않는다."""
     return materials.attached_for_ai(db, "proposal", p.id)
@@ -189,9 +194,11 @@ def directions_prompt(db: Session, p: Proposal) -> str:
         target_line=_target_line(p),
         project_line=_project_line(p),
         opportunity_line=_opportunity_line(p),
+        customer_needs=need_texts.prompt_section(db, p),
         request_memo=memo.strip() or "(없음)",
         solutions=_candidate_lines(candidates),
         priority_section=_priority_section(db, p),
+        past_results=past_results.prompt_section(db, p, [(s.id, s.name) for s in candidates]),
         business_type_section=_business_type_section(p, directions=True),
         research_materials=materials.prompt_block(_materials(db, p)),
     )
@@ -436,10 +443,12 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         target_line=_target_line(p),
         project_line=_project_line(p),
+        customer_needs=need_texts.prompt_section(db, p, cite="근거 괄호에"),
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
         research_materials=materials.prompt_block(_materials(db, p)),
         conversation=conversation or "(없음)",
+        past_results=past_results.prompt_section(db, p, _direction_solutions(direction)),
     )
     pid, job_id, bind = p.id, input.get("_job_id"), db.get_bind()
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡고 있지 않는다
@@ -485,6 +494,7 @@ def _outline_values(db: Session, p: Proposal, direction: dict, conversation: str
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         target_line=_target_line(p),
         project_line=_project_line(p),
+        customer_needs=need_texts.prompt_section(db, p),
         solutions=_solution_lines(db, direction),
         business_type_section=_business_type_section(p, direction),
         invest_rule=(INVEST_SLIDE_RULE if ontology.BUSINESS_TYPE_INVEST in _types_of(p) or direction.get("business_type") == ontology.BUSINESS_TYPE_INVEST else f"(해당 없음: {josa(_INVEST, '을/를')} 검토하지 않아요)"),
@@ -647,7 +657,7 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
             return "deleted"
         if p.active_job_id != job_id:
             return "superseded"
-    outline = flag_skill_leaks(outline, skills_record["items"])
+    outline = flag_past_results(flag_skill_leaks(outline, skills_record["items"]))
     slides, raised = deck_promote.promote(materials.flag_ai_slides(db, p, outline["slides"]))  # 글을 다 확인한 뒤 한 번 (검토를 쓰든 버리든): 이미 있는 내용으로 새 모양을 그릴 수 있으면 모양만 바꾼다
     log.info("outline layouts: %d raised, %d with evidence (job %s)", raised, deck_promote.evidence_count(slides), job_id)
     outline = {**outline, "slides": slides}
@@ -774,7 +784,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     if not index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
-    new = flag_skill_leaks({"slides": [new]}, skill_items)["slides"][0]
+    new = flag_past_results(flag_skill_leaks({"slides": [new]}, skill_items))["slides"][0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")
