@@ -3210,7 +3210,8 @@ a.fl-v:hover { color: var(--brand); }
   .tools-plain .tool-more:not([open]) { flex: 0 0 auto; }
   .only-phone { display: inline; }
   .tools-plain .sort-narrow-label { display: none; }
-  .tools-plain:has(> .tool-more:not([open])) > :is(.tool-search:not(.has-q), .fu-bulk-mode:not([open])) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기·정렬·여러 개 고르기는 "조건 고르기" 를 누르면 나온다 */
+  .tools-plain:has(> .tool-more:not([open])) > .fu-bulk-mode:not([open]) { display: none; }
+  .tools-plain:has(> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기·정렬·여러 개 고르기는 "조건 고르기" 를 누르면 나온다 */
   .tablewrap > table.line-table { table-layout: fixed; }  /* 한 줄로 줄인 이름이 표를 넓히지 않게 */
   .line-table td { padding: var(--s25) 0; }
   .line-table .lt-top { gap: var(--s3); }

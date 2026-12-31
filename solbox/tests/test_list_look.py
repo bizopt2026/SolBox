@@ -151,7 +151,7 @@ def test_phone_shows_two_lines_per_row():
     phone = CSS[CSS.index(".count-pick {"):].split("@media (max-width: 600px)")[1]
     assert ".count-pick small { display: none; }" in phone and "repeat(3, minmax(0, 1fr))" in phone
     assert re.search(r"\.line-table \.lt-low \{ display: flex;", phone) and ".line-table .lt-side { display: block;" in phone
-    assert ":is(.tool-search:not(.has-q), .fu-bulk-mode:not([open])) { display: none; }" in phone  # 찾기 칸은 화면에 하나, 여러 개 고르기는 조건 안
+    assert all(f"> .tool-more:not([open])) > {x} {{ display: none; }}" in phone for x in (".tool-search:not(.has-q)", ".fu-bulk-mode:not([open])"))  # 찾기 칸은 화면에 하나, 여러 개 고르기는 조건 안
     assert "min-height: 44px" in phone.split(".count-pick a {")[1].split("}")[0]
 
 
