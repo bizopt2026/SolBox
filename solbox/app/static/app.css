@@ -2359,7 +2359,6 @@ mark { background: var(--warn-soft); color: inherit; padding: 0 1px; border-radi
 .notice.ai-down[data-ai-blocked] { border: 0; color: var(--ink-3); font-size: var(--fs-note); padding: var(--s2) 0; }
 .notice.ai-down[data-ai-blocked] b { color: var(--ink-2); font-weight: var(--fw-mid); }
 .ai-off-line a, .notice.ai-down a { text-decoration: underline; text-underline-offset: 2px; }  /* AI 꺼짐 안내의 링크는 어디서나 같은 모양 (7차 비평 F11) */
-.nav-off { color: var(--ink-3); font-size: var(--fs-small); font-weight: var(--fw-text); }  /* 6차 비평 F11 */
 /* 6차 비평 F34: AI 가 꺼진 날 접힌 "AI 동료"는 옆 칸 맨 아래로 (변경 이력·기록 정보가 위) */
 .daside > .ai-dock:has(> .ai-dock-sum.off) { order: 99; }
 /* 6차 비평 B·F23: 영업기회 목록은 고르기 막대가 합계 줄 안에 있어 그 줄째로 위에 붙는다 (부모가 짧으면 sticky 가 끝난다). 막대 안 좌우 여백 */
