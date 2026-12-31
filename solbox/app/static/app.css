@@ -2493,3 +2493,9 @@ button.star.on { color: var(--warn); }
   .material-picker .picker-list label { min-height: 44px; }
   .material-rows .li-row button { min-height: 44px; }
 }
+.dept-points { list-style: none; margin: 0; padding: 0; }
+.dept-points > li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.dept-points > li:first-child { border-top: 0; }
+.point-text { margin: 0; font-size: var(--fs-card); line-height: 1.6; }
+.point-meta, .point-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.point-acts form { margin: 0; }

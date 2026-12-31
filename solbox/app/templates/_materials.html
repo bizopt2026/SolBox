@@ -31,7 +31,7 @@
   <ul class="sub-list material-rows">
     {% for r in rows %}
     <li class="li-row"><span class="grow"><a href="{{ r.info.url }}">{{ r.info.name }}</a>{{ material_flag(r.info) }}
-      <span class="li-meta">{{ r.info.day_text }} · {% if r.places %}{{ r.places | join(", ") }}에 인용{% elif r.cited %}{{ ont.MATERIAL_HOW["ai"] }}{% else %}{{ ont.MATERIAL_HOW["user"] }}{% endif %}</span></span>
+      <span class="li-meta">{{ r.info.day_text }} · {% if r.places %}{{ r.places | join(", ") }}에 인용{% elif r.cited %}{{ ont.MATERIAL_HOW["ai"] }}{% else %}{{ ont.MATERIAL_HOW["user"] }}{% endif %}</span>{% if r.note %}<span class="li-meta">{{ r.note }}</span>{% endif %}</span>
       {% if r.attached %}<form method="post" action="/materials/{{ code }}/{{ obj.id }}/remove"><input type="hidden" name="material_id" value="{{ r.info.id }}"><button type="submit" class="small" aria-label="{{ r.info.name }} 빼기">빼기</button></form>{% endif %}</li>
     {% endfor %}
   </ul>

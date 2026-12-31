@@ -638,14 +638,15 @@ def _safe(text) -> str:
     return str(text or "").replace("<<<", "< < <").replace(">>>", "> > >")
 
 
-def prompt_block(infos) -> str:
-    """프롬프트에 넣는 자료 글. 울타리 안은 웹에서 온 데이터이고, AI 는 자료를 `경로` 로 인용한다. 자료가 없으면 "(없음)"."""
+def prompt_block(infos, *, numbered: bool = False) -> str:
+    """프롬프트에 넣는 자료 글. 울타리 안은 웹에서 온 데이터이고, AI 는 자료를 `경로` 로 인용한다 (`numbered` 면 번호로: 결과를 JSON 번호 칸으로 받는 작업).
+    자료가 없으면 "(없음)"."""
     infos = list(infos)
     if not infos:
         return "(없음)"
     parts = []
     for i in infos:
         body = i.text
-        parts.append("\n".join([f"경로: {i.path}", f"이름: {_safe(i.name)}", f"종류: {i.kind}, {i.day.isoformat()} 조사, {ontology.MATERIAL_STATES[i.state]}",
+        parts.append("\n".join([f"번호: {i.id}" if numbered else f"경로: {i.path}", f"이름: {_safe(i.name)}", f"종류: {i.kind}, {i.day.isoformat()} 조사, {ontology.MATERIAL_STATES[i.state]}",
                                 _safe(body[:TEXT_MAX] + ("…" if len(body) > TEXT_MAX else ""))]).rstrip())
     return "<<<MATERIAL\n" + "\n\n".join(parts) + "\nMATERIAL>>>"
