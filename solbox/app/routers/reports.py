@@ -116,6 +116,7 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
     rows = list(db.scalars(select(Report).options(selectinload(Report.plan_items)).order_by(Report.period_start.desc(), Report.id.desc())))
     counts = Counter(r.unit for r in rows)
     total = len(rows)
+    resume = next((r for r in rows if r.status != ontology.REPORT_STATUS_CONFIRMED and r.team_id == user.team_id), None)  # 우리 팀이 쓰던 가장 최근 기간의 보고
     unit = unit if unit in ontology.REPORT_UNITS else ""
     if unit:
         rows = [r for r in rows if r.unit == unit]
@@ -124,7 +125,7 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
     author_ids = {r.created_by_id for r in pg.items if r.created_by_id}
     authors = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(author_ids)))} if author_ids else {}
     team_names = {t.id: t.name for t in teams.ordered(db)}  # 팀이 있으면 팀 칸을 보인다 (목록은 볼 수 있는 팀의 보고만: app/visibility.py)
-    return render(request, "reports/list.html", pg=pg, tabs=tabs, unit=unit, authors=authors, row_summary=_row_summary, team_names=team_names, no_team=teams.NO_TEAM)
+    return render(request, "reports/list.html", pg=pg, tabs=tabs, unit=unit, authors=authors, row_summary=_row_summary, team_names=team_names, no_team=teams.NO_TEAM, resume=resume)
 
 
 # ---- 만들기 ----
@@ -293,17 +294,18 @@ async def save_check(
     reports.save_check(db, r, results)
     reports.start_planning(r)
     db.commit()
-    return _back(r, "check", "report_checked")
+    return _back(r, "plan" if form.get("go") == "plan" else "check", "report_checked")  # "저장하고 다음 계획으로" 면 다음 단계에서 넘어온 줄을 바로 본다
 
 
 @router.post("/{report_id}/plan")
 def save_plan(
-    report_id: int, request: Request,
+    report_id: int, request: Request, act: str = Form(""),
     pi_id: list[str] = Form([]), pi_task: list[str] = Form([]), pi_owner: list[str] = Form([]), pi_due: list[str] = Form([]),
     pi_note: list[str] = Form([]), pi_customer: list[str] = Form([]), pi_drop: list[str] = Form([]),
     user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form),
 ):
-    """계획 항목 표: 줄 번호(`pi_id`)로 맞춘다 (같은 번호 고침 / 빠진 번호 지움 / 새 줄 만듦). "빼기"(`pi_drop`, 줄 위치)를 고른 줄과 할 일이 빈 줄은 지운다."""
+    """계획 항목 표: 줄 번호(`pi_id`)로 맞춘다 (같은 번호 고침 / 빠진 번호 지움 / 새 줄 만듦). "빼기"(`pi_drop`, 줄 위치)를 고른 줄과 할 일이 빈 줄은 지운다.
+    `act=confirm` 이면 저장하고 이어서 확정한다 (`_confirm`, "한눈에" 와 같다)."""
     r = get_or_404(db, Report, report_id)
     if r.status == ontology.REPORT_STATUS_CONFIRMED:
         raise HTTPException(status_code=409, detail=PLAN_LOCKED)
@@ -318,7 +320,21 @@ def save_plan(
     unlinked = reports.save_plan(r, [i for i, _ in keep], [row for _, row in keep], activity_rows.load_index(db))
     reports.start_planning(r)
     db.commit()
+    if act == "confirm":
+        return _confirm(request, db, r, user)
     return _back(r, "plan", "report_planned_unlinked" if unlinked else "report_planned")
+
+
+def _confirm(request: Request, db: Session, r: Report, user: User):
+    """확정하고 확정·파일 단계로 ("계획 확정", "한눈에", 다음 계획의 "저장하고 확정"이 함께 쓴다). 이미 확정이면 그대로 둔다."""
+    if r.status != ontology.REPORT_STATUS_CONFIRMED:
+        before = reports.notes_of(r)
+        reports.confirm(db, r, user)
+        db.commit()
+        filled = {k: v for k, v in reports.notes_of(r).items() if not before.get(k)}
+        if filled and not gate.ai_is_off(request):
+            reports.start_job(db, r, "report_notes", user, {"replace": filled})  # 다른 AI 작업 중이면 넣지 않는다 (기본 문장 그대로)
+    return _back(r, "files", "report_confirmed")
 
 
 @router.post("/{report_id}/quick")
@@ -357,13 +373,7 @@ async def save_quick(
     db.commit()
     if act != "confirm":
         return once.done(_back(r, "overview", "report_planned_unlinked" if unlinked else "report_planned"))
-    before = reports.notes_of(r)
-    reports.confirm(db, r, user)
-    db.commit()
-    filled = {k: v for k, v in reports.notes_of(r).items() if not before.get(k)}
-    if filled and not gate.ai_is_off(request):
-        reports.start_job(db, r, "report_notes", user, {"replace": filled})
-    return once.done(_back(r, "files", "report_confirmed"))
+    return once.done(_confirm(request, db, r, user))
 
 
 @router.post("/{report_id}/confirm")
@@ -372,14 +382,7 @@ def confirm(request: Request, report_id: int, user: User = Depends(require_user)
     AI 처리기가 켜져 있으면 기본 문장으로 채운 구역을 AI 보고 문구(`report_notes`)로 한 번 다듬는다 (그 사이 사람이 고친 구역은 덮지 않는다).
     꺼져 있으면 작업을 넣지 않고 기본 문장 그대로 둔다 (확정은 AI 없이 된다)."""
     r = get_or_404(db, Report, report_id)
-    if r.status != ontology.REPORT_STATUS_CONFIRMED:
-        before = reports.notes_of(r)
-        reports.confirm(db, r, user)
-        db.commit()
-        filled = {k: v for k, v in reports.notes_of(r).items() if not before.get(k)}
-        if filled and not gate.ai_is_off(request):
-            reports.start_job(db, r, "report_notes", user, {"replace": filled})  # 다른 AI 작업 중이면 넣지 않는다 (기본 문장 그대로)
-    return once.done(_back(r, "files", "report_confirmed"))
+    return once.done(_confirm(request, db, r, user))
 
 
 @router.post("/{report_id}/unconfirm")

@@ -6,13 +6,13 @@
 {% set rid = report.id %}
 {% set aig = ai_gate() %}
 {% set busy = report.active_job is not none and report.active_job.status in ont.JOB_ACTIVE %}
-{% set heads = {"result": ("다음: 지난 계획 점검 →", "?step=check"), "check": ("다음: 다음 계획 →", "?step=plan")} %}
+{% set heads = {"result": ("지난 계획 점검으로 →", "?step=check"), "check": ("다음 계획으로 →", "?step=plan")} %}
 {% set status_html %}{{ pill("report_unit", report.unit) }} {{ pill("report_status", report.status) }}{% endset %}
-{# 제목 줄: 삭제 → 다음 동작 하나 (실적·점검은 다음 단계로, 계획·확정 단계는 확정 / 확정 풀기). 따로 고치는 화면은 없다 (각 카드의 폼에서 고친다) #}
+{# 제목 줄: 삭제 → 다음 동작 하나 (실적은 다음 단계로, 확정 단계는 확정 / 확정 풀기). 적는 칸이 있는 점검·계획 단계는 폼 아래의 저장 버튼이 그 일을 한다 (2027-01-01: 제목 줄의 버튼을 누르면 고른 값이 저장되지 않았다). 따로 고치는 화면은 없다 (각 카드의 폼에서 고친다) #}
 {# 지우기는 만든 사람과 관리자만 (2026-11-27 사용자 결정, 다른 기록과 같은 규칙). 만들기·고치기·확정은 그대로 팀원 누구나 #}
-{% call detail_head(title, "/reports", report, user.role == "admin" or report.created_by_id == user.id, crumbs=crumbs, sub=sub, status=status_html, primary=heads.get(step), edit=false) %}
-  {% if step in ("plan", "files") and not confirmed %}
-  {% if report.plan_draft %}<span class="draft-pending" role="note">표에 옮기지 않은 AI 초안이 있어요</span>{% endif %}{# 확정은 표대로만 한다 (베타 사전 점검 2026-11-27: 초안 띠를 두고 확정하면 알림 없이 0개로 확정됐다) #}
+{% call detail_head(title, "/reports", report, user.role == "admin" or report.created_by_id == user.id, crumbs=crumbs, sub=sub, status=status_html, primary=none if step == "check" and check and not confirmed else heads.get(step), edit=false) %}
+  {% if step in ("plan", "files") and not confirmed and report.plan_draft %}<span class="draft-pending" role="note">표에 옮기지 않은 AI 초안이 있어요. 계획 확정은 표대로만 해요</span>{% endif %}{# 확정은 표대로만 한다 (베타 사전 점검 2026-11-27: 초안 띠를 두고 확정하면 알림 없이 0개로 확정됐다) #}
+  {% if step == "files" and not confirmed %}
   <form method="post" action="/reports/{{ rid }}/confirm">{{ form_token() }}<button type="submit" class="button primary">계획 확정 →</button></form>
   {% elif step == "files" and confirmed and not unconfirm_problem %}
   <form method="post" action="/reports/{{ rid }}/unconfirm"><button type="submit" class="button">확정 풀기</button></form>
@@ -40,7 +40,7 @@
   </section>
   <section class="card" aria-label="안내">
     <h2>안내</h2>
-    <p class="muted">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요. 확정을 풀면 다시 지금 기록에서 세요.{% else %}숫자는 솔박스 기록에서 바로 센 값이에요. 확정하면 이 숫자가 보고서에 고정돼요.{% endif %}</p>
+    <p class="muted">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요. 확정을 풀면 지금 기록으로 다시 계산해요.{% else %}숫자는 솔박스 기록으로 바로 계산한 값이에요. 확정하면 이 숫자가 보고서에 고정돼요.{% endif %}</p>
     {% if data.legacy_undated %}<p class="muted">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
   </section>
   {{ meta_card(meta) }}
