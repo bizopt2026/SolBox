@@ -31,6 +31,9 @@ from app.models import (
 from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, check_progress
 
 
+CONTACT_QUIET_DAYS = 30  # 고객 상세의 띠: 이보다 오래 연락이 없으면 며칠째인지 느낌표와 함께 말한다 (목록의 "오래 연락 없음" 거르기는 `ontology.CUSTOMER_QUIET_DAYS`)
+
+
 @dataclass(frozen=True)
 class Action:
     """버튼 하나. `post` 가 비면 링크(`href`), 있으면 그 주소로 보내는 버튼(숨은 칸 `fields`)이고 `href` 는 그 일을 하는 화면이다."""
@@ -450,8 +453,23 @@ def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int
     return out
 
 
-def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int, NextStep]:
-    """고객: 진행 중 영업기회 → 묶지 않은 니즈 → 활동 기록. 영업기회와 니즈는 볼 수 있는 것만 센다."""
+def last_contacts(db: Session, user: User, ids: list[int]) -> dict[int, date]:
+    """고객마다 마지막으로 만난 날: 볼 수 있는 활동 기록만 센다 (팀 대화에서 나온 일은 만난 기록이 아니다)."""
+    from app.models import Activity
+
+    acts = [a for chunk in _chunks(ids) for a in db.scalars(select(Activity).join(Activity.customers).where(Customer.id.in_(chunk), Activity.date.is_not(None), Activity.from_team_chat.is_not(True))
+                                                            .options(defer(Activity.raw_text), defer(Activity.summary_md), selectinload(Activity.customers)).distinct())]
+    out: dict[int, date] = {}
+    for a in _seen(db, user, acts):
+        for c in a.customers:
+            out[c.id] = max(a.date, out.get(c.id, a.date))
+    return out
+
+
+def for_customers(db: Session, user: User, rows: Iterable[Customer], today: date) -> dict[int, NextStep]:
+    """고객: 진행 중 영업기회 → 묶지 않은 니즈 → 활동 기록. 영업기회와 니즈, 만난 날은 볼 수 있는 것만 센다."""
+    from app.money import format_amount
+
     rows = _seen(db, user, rows)
     ids = [c.id for c in rows]
     opps, needs = {}, {}
@@ -460,18 +478,27 @@ def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int
             opps.setdefault(o.customer_id, []).append(o)
         for n in _seen(db, user, db.scalars(select(CustomerNeed).where(CustomerNeed.customer_id.in_(chunk), CustomerNeed.opportunity_id.is_(None)))):
             needs.setdefault(n.customer_id, []).append(n)
+    met = last_contacts(db, user, [i for i in ids if i not in opps and i not in needs])
     out = {}
     for c in rows:
         url, log = f"/customers/{c.id}", Action("활동 기록 쓰기", f"/activities/new?customer_id={c.id}")
         mine, want = opps.get(c.id, []), needs.get(c.id, [])
         if mine:
-            href = f"/opportunities/{mine[0].id}" if len(mine) == 1 else f"/opportunities?customer_id={c.id}&stage={ontology.OPPORTUNITY_FILTER_OPEN}"
-            out[c.id] = NextStep("opportunity", f"진행 중인 영업기회가 {len(mine)}건 있어요. 이어서 진행해요.", "영업기회 보기", url, Action("영업기회 보기", href), log)
+            total = format_amount(sum(o.amount or 0 for o in mine) or None)
+            if len(mine) == 1:
+                href, text, stage = f"/opportunities/{mine[0].id}", f'"{mine[0].name}"{josa(mine[0].name, "을/를")[len(mine[0].name):]} 이어 가요.', ontology.OPPORTUNITY_STAGES[mine[0].stage]
+            else:
+                href, text, stage = f"/opportunities?customer_id={c.id}&stage={ontology.OPPORTUNITY_FILTER_OPEN}", "진행 중인 영업기회를 이어 가요.", ""
+            out[c.id] = NextStep("opportunity", text, "영업기회 보기", url, Action("영업기회 보기", href), log, when=" · ".join(x for x in (f"진행 중 {len(mine)}건", stage, total) if x))
         elif want:
-            out[c.id] = NextStep("make", f"아직 영업기회로 만들지 않은 니즈가 {len(want)}건 있어요. 영업기회로 만들어 진행을 관리해요.", "영업기회 만들기", url,
-                                 Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}&need_id={want[0].id}"), log)
+            out[c.id] = NextStep("make", "니즈를 영업기회로 만들어요.", "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}&need_id={want[0].id}"), log,
+                                 when=f"아직 묶지 않은 니즈 {len(want)}건")
         else:
-            out[c.id] = NextStep("log", "만나거나 통화한 내용을 기록해요. 니즈와 할 일을 뽑아 드려요.", "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"))
+            days = (today - met[c.id]).days if c.id in met else None
+            quiet = days is not None and days > CONTACT_QUIET_DAYS
+            when = "" if days is None else f"{days}일째 연락 없음" if quiet else "오늘 만났어요" if days == 0 else f"마지막 접촉 {days}일 전" if days > 0 else ""
+            out[c.id] = NextStep("log", "만난 이야기를 적어요. 니즈와 할 일을 뽑아 드려요.", "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"),
+                                 tone="warn" if quiet else "", when=when)
     return out
 
 

@@ -134,12 +134,6 @@ def _asked_form(request: Request, opp: Opportunity) -> str:
     return asked if fits.get(asked) else ""
 
 
-def _without_strip_actions(related: dict, ns) -> dict:
-    """띠에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
-    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
-    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
-
-
 @redraws
 def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, error: str | None = None, status_code: int | None = None, **extra):
     now = _today()
@@ -159,7 +153,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **(related := _without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **(related := relations.without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),

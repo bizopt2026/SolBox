@@ -3185,6 +3185,22 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .dgrid > .more-fold { grid-column: 1; grid-row: 3; }  /* 왼쪽 단의 맨 아래. 휴대폰에서는 화면의 맨 아래 */
 }
 .detail-look .dgrid > .more-fold { min-width: 0; }
+/* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.flow): 첫 구역 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
+.detail-look .dgrid.flow > :is(.dmain, .daside) { display: contents; }
+.detail-look .dgrid.flow > * > * { min-width: 0; order: 3; }
+.detail-look .dgrid.flow > .dmain > :first-child { order: 1; }
+.detail-look .dgrid.flow > .daside > * { order: 4; }
+.detail-look .dgrid.flow > .daside > :is(.key-info, .people) { order: 2; }
+.detail-look .dgrid.flow > .more-fold { order: 5; }
+@media (min-width: 1100px) {
+  .detail-look .dgrid.flow { grid-template-rows: auto 1fr; }
+  .detail-look .dgrid.flow > :is(.dmain, .daside) { display: flex; }
+  .detail-look .dgrid.flow > * > * { order: 0; }
+  .detail-look .dgrid.flow > .dmain { grid-row: 1; }
+  .detail-look .dgrid.flow > .daside { grid-row: 1 / span 2; }
+  .detail-look .dgrid.flow > .more-fold { grid-row: 2; }
+  .detail-look .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }  /* 같은 링크가 접촉 이력과 위 줄에 있다. w 키는 이 링크의 주소를 그대로 쓴다 */
+}
 .detail-look:has(> .nextstep) > .page-header h1 { font-size: var(--fs-name); }
 /* 단계 길: 공통 단계 막대(.stagebar)의 동그라미와 선 위에 ✓, 이름, 들어간 날을 얹는다 */
 .detail-look .stage-path { margin-bottom: var(--gap); }
@@ -3199,7 +3215,7 @@ a.fl-v:hover { color: var(--brand); }
 .stage-side-now { margin: 0 0 var(--gap); color: var(--ink-2); }
 .side-stages > form { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
 /* 핵심 정보·이어진 것·활동 기록의 줄 */
-.detail-look .card:is(.key-info, .linked, .rows-card) > * + * { margin-top: 0; }
+.detail-look .card:is(.key-info, .linked, .rows-card, .people) > * + * { margin-top: 0; }
 .ki { display: block; margin: 0; }
 .ki-row { display: flex; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
 .ki-row > dt { flex: none; width: 96px; margin: 0; color: var(--ink-3); font-size: var(--fs-note); font-weight: var(--fw-text); }
@@ -3225,10 +3241,20 @@ a.fl-v:hover { color: var(--brand); }
 .look-rows > li > div > a { color: var(--ink); font-weight: var(--fw-strong); }
 .look-rows > li > div > a:hover { color: var(--brand); }
 .look-rows > li small { display: block; margin-top: var(--s05); color: var(--ink-3); font-size: var(--fs-small); }
-.detail-look .rows-card > .look-none { margin-top: var(--s3); }
+.detail-look :is(.rows-card, .people) > :is(.look-none, .look-rest, .contact-split) { margin-top: var(--s3); }
+.look-rows > li > .lr-end { flex: none; font-weight: var(--fw-mid); }
+.ki-row .lk-act { margin-left: var(--s1); font-size: var(--fs-small); font-weight: var(--fw-text); white-space: nowrap; }
+.people-rows { margin: 0; padding: 0; list-style: none; }
+.people-rows > li { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+.people-rows p { margin: 0; overflow-wrap: anywhere; }
+.people-rows p + p { margin-top: var(--s1); font-size: var(--fs-note); }
+.people-rows > li > p:first-child > a:first-child { color: var(--ink); font-weight: var(--fw-strong); }
+.people-rows .pp-edit { font-size: var(--fs-small); }
 @media (max-width: 600px) {
   .look-rows > li { gap: var(--s3); }
   .look-rows > li > time, .look-rows > li > .lr-key { width: 84px; }
   .ki-row dd a, .look-rows > li > div > a { display: inline-block; min-height: 28px; }
   .side-stages .button { min-height: var(--tap); }
+  .people-rows p a, .look-rest a { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .people-rows p + p { margin-top: 0; }
 }

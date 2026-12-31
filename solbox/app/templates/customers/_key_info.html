@@ -1,0 +1,17 @@
+{# 고객 상세의 기본 정보 (새 모양 2027-01-01). 값: customer, contact_memo = (보일 메모, 담당자로 옮긴 줄), last_contact = "24일 전" #}
+{% set memo_cell %}{% if contact_memo[0] %}<span class="memo-text">{{ contact_memo[0] | tel_links }}</span>{% endif %}{% if contact_memo[1] %}<details class="memo-moved"><summary class="muted">담당자로 옮긴 {{ contact_memo[1] | length }}줄 보기</summary><span class="memo-text muted">{{ contact_memo[1] | join("\n") }}</span></details>{% endif %}{% endset %}
+{% set partner_v %}{% if customer.partner %}파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a>{% endif %}{% endset %}
+{% macro row(name, label, value) %}{% if value %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endmacro %}
+<section class="card key-info" aria-labelledby="h-key">
+  <div class="card-head"><h2 id="h-key">기본 정보</h2><a class="ki-edit" href="{{ edit }}">수정</a></div>
+  <dl class="ki">
+    {{ row("industry", "업종", customer.industry) }}
+    {{ row("last_contact", "마지막 접촉", last_contact) }}
+    {{ row("contact", ont.prop("customer", "contact"), memo_cell | trim) }}
+    {{ row("aliases", "다른 이름", customer.aliases | replace("\n", ", ")) }}
+    {{ row("partner", "같은 회사", partner_v | trim) }}
+    {{ row("memo", "메모", customer.memo) }}
+  </dl>
+  {% set blank = [] %}{% for name, v in (("업종", customer.industry), (ont.prop("customer", "contact"), memo_cell | trim), ("메모", customer.memo)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
+  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">수정</a></p>{% endif %}
+</section>
