@@ -58,7 +58,7 @@ def test_board_is_the_default_and_the_table_is_remembered(user_client, db):
     _add(db, "실내 공기질", "가온전기")
     page = user_client.get("/solutions").text
     assert "data-solution-board" in page and "list-table" not in page
-    assert re.search(r'<nav class="viewtog view-solution" aria-label="보기"><a href="/solutions\?view=board" aria-current="page">한눈판</a><a href="/solutions\?view=table">표 보기</a>', page)
+    assert re.search(r'<nav class="viewtog view-solution" aria-label="보기"><a href="/solutions\?view=board" aria-current="page">카드 보기</a><a href="/solutions\?view=table">표 보기</a>', page)
     r = user_client.get("/solutions?view=table")
     assert "list-table" in r.text and "solution_view=table" in r.headers["set-cookie"] and "Path=/solutions" in r.headers["set-cookie"]
     assert "list-table" in user_client.get("/solutions").text, "고른 보기를 기억한다"
@@ -84,7 +84,7 @@ def test_conditions_carry_between_board_and_table(user_client, db):
     assert [x[0] for x in _items(page) if not x[2]] == ["가 솔루션"]
     table = user_client.get(to_table).text
     assert re.findall(r'class="row-title">([^<]*)', table) == ["가 솔루션"] and "검색 결과 1건" in table and "검색 결과 1건" in page
-    back = re.search(r'<a href="([^"]+)">한눈판</a>', table).group(1).replace("&amp;", "&")
+    back = re.search(r'<a href="([^"]+)">카드 보기</a>', table).group(1).replace("&amp;", "&")
     assert all(k in back for k in ("q=", "stage=boxed", "origin=intake", "sort=active", "view=board"))
     assert 'name="stage" value="boxed"' in page and 'name="origin" value="intake"' in page, "찾기 폼도 조건을 들고 간다"
 

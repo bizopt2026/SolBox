@@ -1,4 +1,4 @@
-﻿# 본부 영업기회 SAP 받기 작업(scripts\sap_sync.ps1)을 작업 스케줄러에 등록한다 (기본: 매주 목요일 14:35).
+﻿# 본부 영업기회 SAP 받기 작업(scripts\sap_sync.ps1)을 작업 스케줄러에 등록한다 (기본: 매주 목요일 14:30).
 # SAP GUI 스크립팅은 로그온한 바탕화면이 있어야 하므로 "로그온했을 때만 실행" 으로 등록한다: 그 시각에 이 계정이 로그온해 있어야 하고,
 # 놓쳤으면 로그온한 뒤 곧 돈다(-StartWhenAvailable). SAP GUI 가 설치되고 스크립팅이 켜진 PC·계정에서 실행한다.
 # 솔박스 서버와 다른 PC 라면 -InboxDir 에 서버가 보는 공유 폴더(config.toml 의 dept_inbox_dir)를 준다.
@@ -9,7 +9,7 @@ param(
     [switch]$Remove,
     [switch]$RunNow,
     [ValidateSet("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")][string]$Day = "Thursday",
-    [ValidatePattern('^\d{1,2}:\d{2}$')][string]$At = "14:35",
+    [ValidatePattern('^\d{1,2}:\d{2}$')][string]$At = "14:30",
     [string]$InboxDir = "",
     [string]$ConfigPath = "",
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$TaskName = "SolutionBox-SapSync"
