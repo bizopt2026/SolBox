@@ -69,7 +69,7 @@ def test_follow_up_runs_with_context_and_appends_to_root(app, db, user_client, d
     listing = user_client.get("/research").text
     assert listing.count(">EdgeDC 사업 검토</strong>") == 1  # 후속은 목록에 따로 나오지 않는다
     r = user_client.get(f"/research/runs/{fu[0].run_id}", follow_redirects=False)  # 후속 실행 주소는 원래 화면의 그 자리로
-    assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{run_id}#fu-{fu[0].id}"
+    assert r.status_code == 303 and r.headers["location"] == f"/research/runs/{run_id}?item={fu[0].id}-answer-0#fu-{fu[0].id}"
 
 
 def test_second_follow_up_gets_earlier_follow_up_as_context(app, db, done_root, settings, fake_claude):
