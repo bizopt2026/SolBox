@@ -732,7 +732,7 @@ details.slide-card { scroll-margin-top: 16px; }
 table.row-click tbody tr { cursor: pointer; }
 table.row-click tbody tr:hover { background: var(--sunken); }
 @media (max-width: 600px) { .sortbar { margin-left: 0; flex: 1 1 100%; } }
-/* "걸러 보기·정렬" 펼침: 모든 폭에서 하나 (UX 개선 2026-11-26). 유래·정렬·목록별 걸러 보기가 이 안에 든다 */
+/* "조건 고르기·정렬" 펼침: 모든 폭에서 하나 (UX 개선 2026-11-26). 유래·정렬·목록별 걸러 보기가 이 안에 든다 */
 .tool-more { flex: 1 1 100%; }
 .tool-more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink-2); font-size: var(--fs-note); font-weight: 500; list-style: none; cursor: pointer; }
 .tool-more > summary::-webkit-details-marker { display: none; }
@@ -1735,12 +1735,17 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 
 /* ---- 영업 A 단계: 영업기회 목록·상세 ---- */
 .stale-chip { display: inline-flex; align-items: center; gap: 4px; }
-/* 도구줄에 늘 보이는 걸러 보기 칩 둘(내 담당·챙겨야 할 건, 2027-01-01). 나머지는 "걸러 보기" 안 */
+/* 도구줄에 늘 보이는 걸러 보기 칩 둘(내 담당·챙겨야 할 건, 2027-01-01). 나머지는 "조건 고르기" 안 */
 .tools > .tool-chips { display: inline-flex; flex-wrap: wrap; gap: var(--s2); }
 .tool-chips .chip { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; background: var(--surface); }
 .tool-chips .chip.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-strong); }
 .tool-chips .stale-chip.on { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn); }
 @media (max-width: 600px) { .tool-chips .chip { min-height: 40px; } }
+/* 도구줄의 글자는 꺾지 않는다: 좁으면 칸이 줄어들지 않고 통째로 다음 줄로 넘어간다 (2027-01-01) */
+.tool-chips .chip, .tool-extra > .chip, .tool-more > summary, .tools .sort-label, .tools .sortbar a { white-space: nowrap; }
+.tools > .tool-chips, .tools > .sort-select { flex: 0 0 auto; max-width: 100%; }
+.tools > .tool-more:not([open]) { flex-shrink: 0; }
+@media (min-width: 601px) { .tools > .tool-chips { flex-wrap: nowrap; } }  /* 넓은 화면은 칩 둘이 늘 나란히. 휴대폰은 글자를 키우면 둘째 칩이 통째로 내려간다 */
 /* 목록·보드의 "다음 할 일" (_next_cell.html) */
 .next-link { display: inline-flex; align-items: center; min-height: 28px; font-weight: 500; }
 .next-link.warn { color: var(--bad); }
@@ -2237,7 +2242,7 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .list-sum-row > .list-sum { margin: 0; }
 .list-sum-row > .fu-bulk-mode { margin: 0 0 0 auto; }
 .list-sum-row > .fu-bulk-mode[open] { flex-basis: 100%; margin-left: 0; }
-@media (min-width: 601px) {  /* 5차 F2: 접힌 "걸러 보기"는 검색 옆 같은 줄, 펼치면 정렬 다음 줄 전체 */
+@media (min-width: 601px) {  /* 5차 F2: 접힌 "조건 고르기"는 검색 옆 같은 줄, 펼치면 정렬 다음 줄 전체 */
   .tool-more:not([open]) { flex: 0 0 auto; }
   .tools > .sortbar.sort-wide { order: 1; }
   .tool-more[open] { order: 2; }

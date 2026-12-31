@@ -4,7 +4,7 @@
 {% block content %}
 {% call page_header("AI 작업", crumbs=[("관리", none), ("AI 작업", none)], sub=ont.TYPES["ai_job"].description, count=total ~ "건") %}{% endcall %}
 <div class="tools">{{ seg(tabs, "상태") }}
-  <form class="kind-filter" method="get" action="/admin/jobs" role="search" aria-label="종류로 거르기">
+  <form class="kind-filter" method="get" action="/admin/jobs" role="search" aria-label="종류 고르기">
     {% for k, v in keep %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <label class="sort-label" for="job-kind">종류</label>
     <select id="job-kind" name="kind" onchange="this.form.submit()">
