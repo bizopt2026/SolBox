@@ -84,16 +84,18 @@ def test_trend_state_follows_the_opened_sources(app, db, sources, state, flag):
     assert (m.state, m.flag, m.kind, m.day, bool(materials.customer_safe([m]))) == (state, flag, "시장 동향", date(2026, 12, 28), state == "ok")
 
 
-def test_suggestion_is_ok_only_when_every_cited_trend_was_opened(app, db):
+def test_suggestion_is_ok_with_one_opened_trend_but_needs_all_for_customers(app, db):
     good, mixed = survey(db, [{"sources": [OPEN]}]), survey(db, [{"sources": [OPEN]}, {"sources": [SHUT]}])
 
     def state(*paths):
         report = survey(db, suggestions=[{"title": "가상 제안", "sources": list(paths)}])
-        return materials.info(db, material(db, report=report, item="suggestion:0")).state
+        return (i := materials.info(db, material(db, report=report, item="suggestion:0"))).state + ("" if i.proven else " 고객용 아님")
 
     path = lambda r: f"research/2026-12-28-market-{r.id}.md"  # noqa: E731
-    assert [state(path(good)), state(path(mixed)), state(path(good), path(mixed)), state(), state("customers/1.md")] == ["ok", "unopened", "unopened", "none", "ok"]
-    assert state("research/2026-12-28-market-99999.md") == "unopened"  # 지워진 보고서는 확인한 것으로 보지 않는다
+    assert [state(path(good)), state(path(mixed)), state(path(good), path(mixed)), state(), state("customers/1.md")] == ["ok", "ok 고객용 아님", "ok 고객용 아님", "none 고객용 아님", "ok"]
+    shut = survey(db, [{"sources": [SHUT]}, {"sources": []}])
+    assert state(path(shut)) == "unopened 고객용 아님" and state(path(good), path(shut)) == "ok 고객용 아님"
+    assert state("research/2026-12-28-market-99999.md") == "unopened 고객용 아님"  # 지워진 보고서는 확인한 것으로 보지 않는다
 
 
 def test_a_joined_item_that_was_opened_gives_the_text(app, db):

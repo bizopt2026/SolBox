@@ -73,8 +73,8 @@ def test_proposal_outline_research_and_admin_breadcrumbs(admin_client, db):
     run = ResearchRun(status="done", trigger="manual")
     db.add(run)
     db.commit()
-    day = f"{run.started_at.month}월 {run.started_at.day}일"  # 화면의 날짜 모양 하나 (올해는 연도 없이)
-    assert _crumbs(admin_client.get(f"/research/runs/{run.id}").text) == f"소스 › 리서치 › {day}"
+    day = f"{run.started_at.month}/{run.started_at.day} 정기 조사"
+    assert _crumbs(admin_client.get(f"/research/runs/{run.id}").text) == f"소스 › 리서치 › 조사 내용 › {day}"
 
 
 def test_outline_breadcrumb_links_back_to_the_proposal(user_client, db, settings):

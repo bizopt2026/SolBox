@@ -286,7 +286,7 @@ def threads_back(db: Session, material: Solution) -> None:
     """담을 때 자료로 옮긴 AI 대화를 조사 항목으로 돌려보낸다 (`research.move_item_threads` 의 반대). 자료에서 새로 시작한 대화는 그 항목의 대화가 된다."""
     for t in db.scalars(select(AIThread).where(AIThread.target_type == "solution", AIThread.target_id == material.id)):
         t.target_type, t.target_id, t.target_item = REPORT_CODE, material.origin_id, material.origin_item
-        t.origin_type = t.origin_id = None
+        t.origin_type, t.origin_id = "", None
         t.origin_item = ""
 
 

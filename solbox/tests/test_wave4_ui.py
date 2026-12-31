@@ -184,18 +184,17 @@ def test_ready_bundle_review_cards_use_switch_and_chips(user_client, db, setting
 # ---- 리서치 ----
 
 def test_research_run_page_states(user_client, db, settings):
-    world = make_research_world(db, settings)
+    make_research_world(db, settings)
     run = finished_run(db, settings)
     html = user_client.get(f"/research/runs/{run.id}").text
-    assert 'class="tabs"' in html and "trend-card" in html and ">자료로 담기</button>" in html and "모두 펼치기" in html
-    assert 'class="trend-title"' in html
+    assert 'class="r-idx"' in html and 'id="r-read"' in html and ">자료로 담기</button>" in html
 
 
 def test_research_run_page_failed_area_has_alert(user_client, db, settings):
     make_research_world(db, settings)
     run = finished_run(db, settings)
     html = user_client.get(f"/research/runs/{run.id}").text
-    assert 'role="alert">조사하지 못했어요' in html
+    assert 'role="alert"><span>AI가 조사를 끝내지 못했어요.' in html
 
 
 # ---- 로그인·오류 ----

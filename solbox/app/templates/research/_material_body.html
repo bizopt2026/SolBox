@@ -13,3 +13,4 @@
 {% if added or s.files %}<h3>사람이 덧붙인 내용</h3><dl class="r-memo">{% for label, text in added %}<div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}{% if s.files %}<div><dt>첨부 파일</dt><dd>{% for f in s.files %}{{ f.original_name }}{{ ", " if not loop.last }}{% endfor %}</dd></div>{% endif %}</dl>{% endif %}
 {% if first %}<h3>출처{% if first.sources %} {{ first.sources | length }}개{% endif %}</h3>
 {% if first.sources %}{{ source_items(first.sources, src, link, quiet=first.flag == "unopened") }}{% else %}<p class="muted r-no">출처가 없어요. 내용을 그대로 쓰지 마세요.</p>{% endif %}{% endif %}
+{% if partly %}<p class="r-un">{{ partly }}</p>{% endif %}

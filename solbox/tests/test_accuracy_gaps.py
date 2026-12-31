@@ -157,9 +157,8 @@ def test_suggestion_without_sources_shows_badge(app, admin_client, db, settings,
         pass
     run = db.query(ResearchRun).one()
     page = admin_client.get(f"/research/runs/{run.id}").text
-    assert page.count(f'<span class="badge tone-bad">{checks.NO_EVIDENCE}</span>') == 1
-    head = page.split("출처를 잃은 제안")[0].rsplit("<summary>", 1)[1]
-    assert checks.NO_EVIDENCE in head  # 배지는 그 제안 머리줄에
+    row = lambda t: page.split(f'<span title="{t}">')[1].split("</a>")[0]  # noqa: E731
+    assert 'data-code="nolink"' in row("출처를 잃은 제안") and "badge tone-" not in row("출처 있는 제안").replace("tone-slate", "")  # 배지는 그 제안 줄에만
 
 
 # ---- 6. 대화 답의 사본 경로가 없으면 표시 ----
