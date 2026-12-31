@@ -405,6 +405,14 @@ def inbox_counts(db: Session, user: User) -> dict[str, int]:
     return {code: db.scalar(_inbox_from(select(func.count()), code).where(*_inbox_conds(user, code))) or 0 for code, _n in INBOX_VIEWS}
 
 
+def _without_my_name(body: str, called: list[tuple[int, str]], me: int) -> str:
+    """받은 함 줄의 글: 맨 앞에서 나를 부른 "@내 이름"은 뺀다 (모든 줄이 내 이름으로 시작해 정작 할 말이 잘린다). 부르기만 한 글은 그대로."""
+    parts = split_mentions(body.lstrip(), called, me)
+    while parts and (parts[0][1] == "me" or not parts[0][0].strip()):
+        parts = parts[1:]
+    return " ".join("".join(p for p, _k in parts).split()).lstrip(",.:; ") or " ".join(body.split())
+
+
 def inbox(db: Session, user: User, view: str, limit: int, offset: int = 0) -> list[Row]:
     """받은 함의 줄 (최근 글이 위). 질의 수는 줄 수와 무관하다."""
     later, other = (TeamChatMessage.__table__.alias(n) for n in ("later", "other"))
@@ -421,12 +429,12 @@ def inbox(db: Session, user: User, view: str, limit: int, offset: int = 0) -> li
         if ids := {t for _m, c, t, _new, _r in found if c == code}:
             model = ontology.TYPES[code].model
             names |= {(code, i): n for i, n in db.execute(select(model.id, model.name).where(model.id.in_(ids)).execution_options(**candidates.WITH))}
-    today, out = date.today(), []
+    today, out, called = date.today(), [], _called(db, [m.id for m, *_rest in found])
     for m, code, target_id, is_new, n in found:
         at, name = m.created_at, who_name(m.author)
         more = f"?chat_n={min(SHOWN_MAX, n)}" if n > SHOWN else ""  # 오래된 글: 그 글까지 보이게 펼친다
         out.append(Row(names.get((code, target_id)) or "(이름 없음)", ontology.label(code), name[:1], "나" if m.author_id == user.id else name,
-                       " ".join(m.body.split())[:INBOX_CUT], f"{at:%H:%M}" if at.date() == today else ui.short_date(at, today), at,
+                       _without_my_name(m.body, called.get(m.id, []), user.id)[:INBOX_CUT], f"{at:%H:%M}" if at.date() == today else ui.short_date(at, today), at,
                        f"{ontology.detail_url(code, target_id)}{more}#chat-m-{m.id}", bool(is_new), m.follow_up_id is not None or m.activity_id is not None))
     return out
 

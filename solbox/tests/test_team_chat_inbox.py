@@ -199,3 +199,30 @@ def test_phone_heading_says_who_reads_in_one_short_line(app, db, world):
     kim = _login(app, "kim")
     for page in (f"/customers/{w['cust'].id}", f"/solutions/{w['sol'].id}", f"/opportunities/{w['A']['opportunity'].id}"):
         assert "<small>팀 대화 · A팀만 봐요.</small>" in kim.get(page).text, page
+
+
+def test_row_text_drops_my_name_only_at_the_front(app, db, world):
+    called = [(1, "김가"), (2, "김가람")]
+    cut = team_chat._without_my_name
+    assert cut("@김가람 @김가 봐 주세요", called, 2) == "@김가 봐 주세요"
+    assert cut("@김가람, 봐 주세요 @김가람", called, 2) == "봐 주세요 @김가람"
+    assert cut("@김가람 봐 주세요", called, 1) == "@김가람 봐 주세요"  # 남을 부른 것
+    assert cut("@김가람", called, 2) == "@김가람"  # 부르기만 한 글
+    assert cut("@김가람 봐", [], 2) == "@김가람 봐"  # 이름만 쓴 글은 부른 것이 아니다
+    w = world
+    _call(app, w, "@lee 봐 주세요")
+    lee = _login(app, "lee")
+    assert "kim: 봐 주세요" in _rows(lee)[0] and "kim: 봐 주세요" in _rows(lee, "team")[0]
+    assert '<span class="t-me">@lee</span>' in lee.get(f"/customers/{w['cust'].id}").text  # 대화 안의 글은 그대로
+
+
+def test_home_sentence_counts_the_calls(app, db, world):
+    from app.routers.home import summary_sentence
+
+    assert summary_sentence(0, 0, 2) == "나를 부른 글이 2개 있어요"
+    assert summary_sentence(1, 2, 3) == "기한이 지난 후속 조치 1건, 확인 대기 2건, 나를 부른 글 3개"
+    lee = _login(app, "lee")
+    assert "지금 처리할 급한 일은 없어요" in lee.get("/").text
+    _call(app, world)
+    page = lee.get("/").text
+    assert "나를 부른 글이 1개 있어요" in page and "지금 처리할 급한 일은 없어요" not in page

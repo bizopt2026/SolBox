@@ -202,13 +202,17 @@ def is_fresh_install(db: Session) -> bool:
     return not any(db.scalar(select(func.count()).select_from(m).execution_options(**candidates.WITH)) for m in (Solution, Activity, Customer))
 
 
-def summary_sentence(overdue: int, ready: int) -> str:
+def summary_sentence(overdue: int, ready: int, called: int = 0) -> str:
     """제목 줄 한 문장: 실제 숫자로 만들고 0 인 부분은 뺀다. 모두 0 이면 그렇다고 말한다."""
     parts = []
     if overdue:
         parts.append(f"기한이 지난 후속 조치 {overdue}건")
     if ready:
         parts.append(f"확인 대기 {ready}건")
+    if called and not parts:
+        return f"나를 부른 글이 {called}개 있어요"
+    if called:
+        parts.append(f"나를 부른 글 {called}개")
     return ", ".join(parts) if parts else "지금 처리할 급한 일은 없어요"
 
 
@@ -272,7 +276,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", us
                    intake["ready_count"], now, bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
     return render(
         request, "home.html",
-        today=now, date_line=ui.today_line(now), summary=summary_sentence(overdue, intake["ready_count"]), fresh_install=fresh_install,
+        today=now, date_line=ui.today_line(now), summary=summary_sentence(overdue, intake["ready_count"], called), fresh_install=fresh_install,
         recent=recent, follow_ups=shown_fu, fu_tabs=fu_tabs, mine_only=mine_only,
         follow_up_more=max(0, len(follow_ups) - FOLLOW_UP_SHOWN),
         intake=intake, max_files=intake_lib.MAX_FILES,

@@ -2853,6 +2853,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .m-menu > summary .nav-badge { margin-left: 0; }
 @media (max-width: 600px) {
   .t-inbox-tools .seg { width: 100%; }
+  .t-inbox-main > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }  /* 휴대폰은 글을 두 줄까지 */
   .t-inbox-tools .seg a { flex: 1 1 auto; justify-content: center; min-height: 36px; padding: 0 6px; }
   .t-inbox-tools .seg a b { display: none; }  /* 세 탭이 360px 한 줄에 들어가게 건수는 접는다 (새 글 수는 남는다) */
   .t-inbox-tools form { margin-left: auto; }
