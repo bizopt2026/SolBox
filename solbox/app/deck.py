@@ -2479,7 +2479,7 @@ _DATA_SHAPE = re.compile(
     rf"(?<![\w.\-])(?:(?:intake_work|research_work|cowork_web_work){_SEP}|uploads{_SEP}(?:solutions|intake){_SEP}[^\s/\\／]|decks{_SEP}\d+{_SEP}"
     rf"|backups{_SEP}\d{{8}}-\d{{6}}(?![A-Za-z0-9_])|logs{_SEP}app\.log(?:\.\d+)?(?![A-Za-z0-9_])"
     rf"|data{_SEP}(?:uploads{_SEP}(?:solutions|intake)|decks{_SEP}\d+)(?![A-Za-z0-9_]))"  # 베타 M: `data/` 가 붙은 이 둘은 끝에서 끝나도(`data/decks/7`·`data/uploads/solutions`) 앱의 폴더다
-    r"|(?<![\w.\-])deck-\d{8}-\d{6}-[0-9a-f]{6}(?:-internal)?\.pptx(?![A-Za-z0-9_])", re.I)
+    r"|(?<![\w.\-])deck-\d{8}-\d{6}-[0-9a-f]{6,16}(?:-internal)?\.pptx(?![A-Za-z0-9_])", re.I)
 # `data/models/` 는 앱의 모델 폴더 이름(`MODEL_NAMES`·HF 캐시 `models--…`·`.hf_home`)이 이어질 때만 (`open data/models/API 제공`·`MLOps: data/models/serving` 은 고객 글).
 _DATA_MODELS = re.compile(
     rf"(?<![\w.\-])data{_SEP}models{_SEP}(?:\.hf_home|models--|(?:tiny|base|small|medium|large-v3-turbo|large-v3)(?![A-Za-z0-9_]))", re.I)

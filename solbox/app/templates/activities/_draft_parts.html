@@ -14,9 +14,9 @@
 {% set ask_names = options | selectattr("id", "in", selected) | map(attribute="name") | list %}{% for o in options if o.id | string in ask_ids and o.name not in ask_names %}{% set _ = ask_names.append(o.name) %}{% endfor %}
 <details class="known" data-known>
   <summary><span class="known-l">{{ title }}</span> <span class="known-v">{% if asks %}<span data-ask-line{% if not (ask_names or ask_new) %} class="muted"{% endif %}>{{ [ask_names | join(", "), ("새 고객 " ~ ask_new ~ " · 저장하면 만들어요") if ask_new else ""] | select | join(", ") or "안 골랐어요" }}</span>{% elif picked %}{{ picked | map(attribute="name") | join(", ") }}{% if picked_note %}<small>{{ picked_note }}</small>{% endif %}{% else %}<span class="muted">안 골랐어요</span>{% endif %}{% if close %}<small>{{ near_label }}: {{ close | map(attribute="name") | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if picked else "다른 고객 고르기" if asks else "고르기" }}</span></summary>
-<fieldset class="picker fold" data-field="{{ field }}">
+{% set many = options | length > 4 %}{# 다섯 개부터 찾아서 고르기: check_picker 와 같은 기준 #}<fieldset class="picker fold{{ " scroll" if many }}" data-field="{{ field }}">
   <legend>{{ title }}<span class="picked-count muted" data-count>{% if picked %} · {{ picked | length }}개 선택{% endif %}</span></legend>
-  {% if rest | length > 4 %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="{{ title }} 찾기" hidden>{% endif %}
+  {% if many %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="{{ title }} 찾기" hidden>{% endif %}
   {% if picked or close or rest %}<div class="picker-list">{% for o in picked + close + rest %}{{ item(o) }}{% endfor %}</div>{% elif not over %}<p class="muted help">고를 수 있는 항목이 없어요.</p>{% endif %}
   {% if over %}<details class="pick-more"><summary>끝난 건 <span class="muted">({{ over | length }}개)</span></summary><div class="picker-list">{% for o in over %}{{ item(o) }}{% endfor %}</div></details>{% endif %}
 </fieldset></details>

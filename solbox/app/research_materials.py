@@ -16,7 +16,7 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app import candidates, checks, ontology
-from app.models import AIThread, CandidateItem, ResearchReport, ResearchRun, Solution
+from app.models import AIThread, CandidateItem, ResearchReport, ResearchRun, Solution, TextChange
 from app.sources import describe_source
 
 MEMO_MAX = 2000
@@ -231,10 +231,23 @@ def join(db: Session, material: Solution, report: ResearchReport, item_key: str,
     return True
 
 
-def unjoin(db: Session, material: Solution, report_id: int, item_key: str, *, shelve_again: bool = False) -> bool:
-    """방금 묶은 것을 푼다. `shelve_again` 은 보관에서 꺼내 묶었던 것이면 다시 보관한다."""
-    row = db.scalar(select(CandidateItem).where(CandidateItem.solution_id == material.id, CandidateItem.report_id == report_id, CandidateItem.item_key == item_key))
-    if row is None:
+def still_mine(material: Solution, user_id: int | None) -> bool:
+    """이 자료를 마지막으로 고친 사람이 나인가: 아니면 그 사이 다른 사람이 손댔으므로 되돌리지 않는다."""
+    return user_id is not None and (material.updated_by_id or material.created_by_id) == user_id
+
+
+def joined(db: Session, material: Solution, report_id: int, item_key: str) -> CandidateItem | None:
+    """이 자료에 묶인 그 항목."""
+    return db.scalar(select(CandidateItem).where(CandidateItem.solution_id == material.id, CandidateItem.report_id == report_id, CandidateItem.item_key == item_key))
+
+
+def unjoin(db: Session, material: Solution, report_id: int, item_key: str, user_id: int | None, *, shelve_again: bool = False) -> bool:
+    """내가 방금 묶은 것을 푼다. `shelve_again` 은 보관에서 꺼내 묶었던 것이면 다시 보관한다.
+    다른 사람이 묶은 것이면 풀지 않는다. 다시 보관할 것이면 그 사이 다른 사람이 그 자료를 고쳤거나 다른 항목을 묶었을 때도 그대로 둔다."""
+    row = joined(db, material, report_id, item_key)
+    if row is None or row.created_by_id != user_id:
+        return False
+    if shelve_again and (not still_mine(material, user_id) or db.scalar(select(func.max(CandidateItem.id)).where(CandidateItem.solution_id == material.id)) != row.id):
         return False
     db.delete(row)
     if shelve_again:
@@ -270,13 +283,18 @@ def shelve(db: Session, material: Solution, on: bool) -> bool:
     return True
 
 
-def can_unpick(db: Session, material: Solution, report_id: int, item_key: str) -> bool:
-    """담기를 되돌려도 잃는 것이 없는가: 그 항목으로 만들었고, 묶은 것·메모·첨부·이어진 기록이 없고, 솔루션에서 옮겨 온 것이 아니다."""
+def can_unpick(db: Session, material: Solution, report_id: int, item_key: str, user_id: int | None) -> bool:
+    """담기를 되돌려도 잃는 것이 없는가: 그 항목으로 만들었고, 그 뒤 고친 글·묶은 것·메모·첨부·이어진 기록이 없고, 솔루션에서 옮겨 온 것이 아니다."""
     if not candidates.is_candidate(material) or (material.origin_type, material.origin_id, material.origin_item) != (ontology.ORIGIN_RESEARCH, report_id, item_key):
         return False
-    from app import materials
+    from app import history, materials
 
     used = materials.use_counts(db, [material.id])
+    written = db.scalars(select(TextChange).where(TextChange.target_type == "solution", TextChange.target_id == material.id)).all()
+    if history.differs(written):  # 이름만 바꾼 것도 고친 것이다. 그 뒤에 내가 또 손댔어도 지우지 않는다
+        return False
+    if not still_mine(material, user_id) or added(db, material, seen(db, [material])[material.id]):  # 그 사이 누가 고쳤거나 글을 덧붙였다
+        return False
     if material.candidate_memo or material.files or _rows(db, [material.id]) or used:
         return False
     return material.id not in ((candidates.move_state(db) or {}).get("moved") or [])

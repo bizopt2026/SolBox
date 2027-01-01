@@ -253,7 +253,7 @@ class ListParams:
     solution_id: int | None = None  # 이 솔루션이 후보인 건
     theme: str = ""  # <실행 번호>:<n> (AI ④ 테마 n 번의 건만, 틀린 값은 걸지 않는다)
     gone: bool = False  # 최근 엑셀에서 빠진 건만
-    closing: bool = False  # 예상수주일이 오늘~3개월 안인 건 (대시보드 "곧 마감")
+    closing: bool = False  # 예상수주일이 오늘~3개월 안인 건 (대시보드 "3개월 안 마감")
     cand: bool = False  # 업셀링 후보 솔루션이 하나라도 붙은 건
     act: bool = False  # 활동 기록이 하나라도 연결된 건
     sort: str = SORT_CHOICES[0]
@@ -291,7 +291,8 @@ def add_months(d: date, n: int) -> date:
     return min(d.replace(year=y, month=m, day=1) + timedelta(days=d.day - 1), nxt - timedelta(days=1))
 
 
-CLOSING_MONTHS = 3  # "곧 마감" 범위
+CLOSING_MONTHS = 3  # "3개월 안 마감" 범위 (목록의 `closing`)
+SOON_MONTHS = 1  # 이 안이어야 "곧 마감"이라고 말한다 (석 달 뒤 건을 "곧"이라고 하지 않게)
 
 
 def latest_import(db: Session) -> DeptOpportunityImport | None:
@@ -419,6 +420,14 @@ def add_candidate(db: Session, opp: DeptOpportunity, solution_id: int, reason: s
         opp.review_status = "candidate"
     guards.touch(opp)
     return True
+
+
+def picked_by(db: Session, opp: DeptOpportunity, solution_id: int, user: User) -> bool:
+    """지금 후보로 있는 그 솔루션을 마지막으로 고른 사람이 나인가 (연결 이력 R56): 아니면 "방금 고른 것 되돌리기"를 내거나 하지 않는다."""
+    from app import link_history
+
+    last = link_history.last_change(db, "R56", "dept_opportunity", [opp.id], "solution", solution_id).get(opp.id)
+    return last is not None and last.action == "added" and last.changed_by_id == user.id and any(c.solution_id == solution_id for c in opp.candidates)
 
 
 def remove_candidate(db: Session, opp: DeptOpportunity, solution_id: int) -> bool:

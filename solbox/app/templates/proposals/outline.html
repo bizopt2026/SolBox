@@ -67,7 +67,7 @@
           <small id="{{ cid }}">{{ g.what or g.head if g else it.text }}</small>
         {% else %}
           <p class="spot-head" id="{{ cid }}">{% if it.unsupported %}{# 같은 숫자가 든 자료를 찾았어도 "맞아요" 를 누르기 전까지 그대로 둔다: 흔한 숫자는 상관없는 자료에도 있다 #}{{ unsourced(head, "본문 미확인" if is_unopened(it.text) else "근거 없음") }}{% else %}{{ head }}{% endif %}</p>
-          {% if it.noted %}<small class="check-note">{{ it.text }}</small>{% endif %}
+          {% for note in it.noted %}<small class="check-note">{{ note }}</small>{% endfor %}
           {% if g %}<div class="spot-line"><small class="check-how{% if g.warn %} warn{% endif %}">{% if g.url %}<a href="{{ g.url }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}{{ g.how }}</small>{% if it.at and m.drew(it.at) %}<a class="see-text" href="#{{ it.at }}">이 장에서 보기</a>{% endif %}</div>{% endif %}
           {% if not busy %}{% set blank = g and g.shape == "blank" %}
           <div class="spot-acts">
@@ -80,7 +80,7 @@
             {% elif not (g and g.shape == "gone") %}<a class="button" href="/proposals/{{ proposal.id }}/outline?open={{ card.index }}&amp;edit=1#s{{ card.index }}-title" data-edit-slide aria-describedby="{{ cid }}">고치기</a>{% endif %}
             {% if g and g.cut %}<form method="post" action="{{ slide_url }}/spot" data-ajax-check>{{ spot_fields(it, card.rev) }}<input type="hidden" name="act" value="cut"><button type="submit" class="linklike" aria-describedby="{{ cid }}">이 문장 빼기</button></form>{% endif %}
             {% if blank %}<form method="post" action="{{ slide_url }}/check" data-ajax-check>{{ spot_fields(it) }}<input type="hidden" name="done" value="1"><button type="submit" class="linklike" aria-describedby="{{ cid }}">비워 두고 넘어가기</button></form>{% endif %}
-          </div>{% endif %}
+          </div>{% if it.hint %}<small class="check-note">{{ it.hint }}</small>{% endif %}{% endif %}
         {% endif %}
         </div>
       </li>
@@ -117,7 +117,7 @@
   {% endif %}
   </div>
 </details>
-{% if just_done and just_done.index == card.index and open_index != card.index %}{{ done_line(just_done) }}{% endif %}
+{% if just_done and just_done.index == card.index and (open_index != card.index or not card.checks) %}{{ done_line(just_done) }}{% endif %}
 {% endfor %}
 </div>
 </section>

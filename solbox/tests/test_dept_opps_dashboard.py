@@ -143,12 +143,12 @@ def test_first_list_is_short_unreviewed_and_says_why(user_client, admin_client, 
     a, c = _seed(db)
     d = dept_opp_stats.dashboard(db, TODAY)
     assert [(f.pick.name, f.why) for f in d.first] == [
-        ("건 A", ["곧 마감", "새로 온 건"]), ("건 C", ["곧 마감", "새로 온 건", "AI 추천 있음"]), ("건 D", ["새로 온 건"]), ("건 E", ["새로 온 건"])]
+        ("건 A", ["곧 마감", "새로 온 건"]), ("건 C", ["3개월 안 마감", "새로 온 건", "AI 추천 있음"]), ("건 D", ["새로 온 건"]), ("건 E", ["새로 온 건"])]
     page = admin_client.get("/dept-opportunities").text
     main = page[page.index('<main id="main"'):]
     assert re.findall(r'class="button small primary" href="([^"]+)"', main) == [f"/dept-opportunities/{a.id}"] and 'class="button primary"' not in main
     top = main[main.index('id="dept-first"'):main.index("</section>")]
-    assert "곧 마감 · 새로 온 건" in top and "이번에 새로 온 건 6건" in top and "검토 안 한 건 5건 모두 보기" in top
+    assert "곧 마감 · 새로 온 건" in top and top.count("곧 마감") == 1 and "3개월 안 마감 · 새로 온 건" in top and "3개월 안에 마감하는 큰 건" in top and "이번에 새로 온 건 6건" in top and "검토 안 한 건 5건 모두 보기" in top
     for i in range(9):
         _add(db, f"Z{i}", amount=EOK, expected_date=TODAY + timedelta(days=9))
     db.commit()

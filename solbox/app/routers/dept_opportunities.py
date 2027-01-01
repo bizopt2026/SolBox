@@ -279,7 +279,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         notes.append({"label": f"후보 솔루션 '{sol.name}'" if sol else "후보 솔루션 (없는 항목)", "clear": _href(request, solution_id=None)})
     if params.month not in ("", "late", "none"):
         notes.append({"label": f"예상수주월 {params.month}", "clear": _href(request, month=None)})
-    for on, label, key in ((params.closing, "곧 마감 (3개월 안)", "closing"), (params.cand, "함께 제안할 것 있음", "cand"), (params.act, "활동 기록 있음", "act")):
+    for on, label, key in ((params.closing, f"{dept_opps.CLOSING_MONTHS}개월 안 마감", "closing"), (params.cand, "함께 제안할 것 있음", "cand"), (params.act, "활동 기록 있음", "act")):
         if on:
             notes.append({"label": label, "clear": _href(request, **{key: None})})
     if params.theme and (found := dept_opps.theme_of(db, params.theme)) is not None:
@@ -327,7 +327,7 @@ def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, 
         request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
         job=job, ai_running=running, position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/{d.id}#ai",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),  # 진행 조각(/jobs/…/status)은 요청한 사람·관리자만 볼 수 있다
-        suggestions=suggestions, our_opps=our_opps,
+        suggestions=suggestions, our_opps=our_opps, picked_by_me=lambda sid: dept_opps.picked_by(db, d, sid, user),
         ns=next_step_sources.for_dept(d, our_opps, len(suggestions), running, gate.ai_is_off(request), _today()),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
@@ -399,9 +399,12 @@ def add_candidate(
 
 
 @router.post("/{dept_id}/candidates/{solution_id}/remove")
-def remove_candidate(dept_id: int, solution_id: int, db: Session = Depends(get_db)):
-    """업셀링 후보 빼기: 다시 더할 수 있어 확인 화면을 거치지 않는다. 이미 빠졌어도 같은 알림."""
+def remove_candidate(dept_id: int, solution_id: int, undo: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """업셀링 후보 빼기: 다시 더할 수 있어 확인 화면을 거치지 않는다. 이미 빠졌어도 같은 알림.
+    `undo` = 방금 고른 것의 되돌리기: 그 사이 다른 사람이 빼고 다시 골랐으면 그 사람의 것을 빼지 않고 알린다."""
     d = _get(db, dept_id)
+    if undo and not dept_opps.picked_by(db, d, solution_id, user):
+        return notices.redirect(f"/dept-opportunities/{d.id}", "link_undo_gone")
     dept_opps.remove_candidate(db, d, solution_id)
     db.commit()
     return notices.redirect(f"/dept-opportunities/{d.id}", "dept_candidate_removed")

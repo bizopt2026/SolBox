@@ -5,7 +5,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.models import Opportunity, OpportunityStageChange, Project, User
+from app import notices
+from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, Project, TextChange, User
 from tests.conftest import make_user
 from tests.test_next_step_screens import _opp, world  # noqa: F401  (world 는 고정 장치)
 from tests.test_team_visibility import _login
@@ -45,6 +46,7 @@ def mate(app, db, world):  # noqa: F811
     return _login(app, "dana")
 
 
+KEPT = notices.NOTICES["stage_kept"][1]
 PLAIN = ("negotiating", None, None, False, "", "", "")
 PROJECT = {"project_offer": "1", "make_project": "1", "project_name": "주차장 구축"}
 
@@ -96,9 +98,9 @@ def test_partner_changed_while_winning_comes_back_and_later_edits_stay(world, db
     assert _state(db, o)[:5] == ("negotiating", None, None, True, "협력사")
     _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억", joint_win="on", joint_with="협력사")).text)
     me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-04", "won_amount": "3.2억", "joint": "1", "joint_win": "on", "joint_with": "나중 협력사"})
-    me.post(f"/opportunities/{o.id}/stage", data=fields)  # 수주 뒤에 함께한 곳만 고쳤으면 단계만 돌아가고 적힌 값은 모두 둔다
+    me.post(f"/opportunities/{o.id}/stage", data=fields)  # 수주 뒤에 함께한 곳만 고쳤어도 함께 돌릴 수 없으므로 단계도 적힌 값도 그대로 둔다
     s = _state(db, o)
-    assert (s[0], str(s[1]), s[2], s[4]) == ("negotiating", "2027-01-04", 320000000, "나중 협력사")
+    assert (s[0], str(s[1]), s[2], s[4]) == ("won", "2027-01-04", 320000000, "나중 협력사")
 
 
 def test_joint_partner_stays_when_the_mark_was_not_touched(world, db):
@@ -109,19 +111,54 @@ def test_joint_partner_stays_when_the_mark_was_not_touched(world, db):
 
 
 def test_what_was_changed_later_is_kept(world, db):
-    """수주로 바꾼 뒤 결재일을 따로 고쳤으면 단계만 되돌리고 고친 값은 둔다."""
+    """수주로 바꾼 뒤 결재일을 따로 고쳤으면 단계만 되돌리지 않고, 그대로 둔 채 까닭을 말한다."""
     me, o = world["me"], _opp(db, world, stage="negotiating")
     _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
     o = db.get(Opportunity, o.id)
     db.refresh(o)
     me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-05", "won_amount": "3.2억"})
+    r = me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert str(_state(db, o)[1]) == "2027-01-05" and _state(db, o)[0] == "won" and KEPT in r.text
+
+
+@pytest.mark.parametrize("minutes", [9, 11, 60 * 24])
+def test_values_go_back_with_the_stage_however_late(world, db, minutes):
+    """시간이 지난 뒤 눌러도 물음이 말한 대로 결재일과 금액까지 함께 돌아간다: 단계만 돌아가지 않는다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억", note="메모")).text)
+    back = timedelta(minutes=minutes)
+    for model, key in ((OpportunityStageChange, "opportunity_id"), (OpportunityFieldChange, "opportunity_id"), (TextChange, "target_id")):
+        for row in db.query(model).filter(getattr(model, key) == o.id):
+            row.changed_at -= back
+    db.commit()
     me.post(f"/opportunities/{o.id}/stage", data=fields)
-    assert str(_state(db, o)[1]) == "2027-01-05" and _state(db, o)[0] == "negotiating"
+    assert _state(db, o) == PLAIN
+
+
+@pytest.mark.parametrize("back", ["", "board"])
+@pytest.mark.parametrize("what", ["memo", "reason", "amount"])
+@pytest.mark.parametrize("who", ["mate", "me"])
+def test_undo_stops_when_the_win_was_written_on_since(world, mate, db, who, what, back):
+    """수주로 바꾼 뒤 누가 메모나 까닭, 금액을 고쳤으면 그 글을 지우지 않고 까닭을 말한다. 되돌리기 버튼도 없다."""
+    me, other, o = world["me"], mate if who == "mate" else world["me"], _opp(db, world, stage="negotiating")
+    url = _win(me, o)
+    _, fields = _undo(me.get(url).text)
+    if what == "memo":
+        other.post(f"/opportunities/{o.id}", data={"name": o.name, "customer_id": o.customer_id, "win": "1", "note": "결재 조건이 바뀌었다"})
+    elif what == "reason":
+        _win(other, o, reason="price")
+    else:
+        other.post(f"/opportunities/{o.id}/win-date", data={"which": "amount", "won_amount": "4억"})
+    before = _state(db, o)
+    assert (before[0], *{"memo": before[6:], "reason": before[5:6], "amount": before[2:3]}[what]) == ("won", {"memo": "결재 조건이 바뀌었다", "reason": "price", "amount": 400000000}[what])
+    r = me.post(f"/opportunities/{o.id}/stage", data={**fields, "back": back}, follow_redirects=False)
+    assert "notice=stage_kept" in r.headers["location"] and _state(db, o) == before
+    assert KEPT in me.get(r.headers["location"]).text and _undo(me.get(url).text) is None
 
 
 @pytest.mark.parametrize("who", ["old", "other"])
 def test_someone_elses_or_old_win_keeps_its_values(world, db, who):
-    """오래된 수주나 다른 사람이 바꾼 수주는 단계만 바뀌고, 적힌 결재일과 금액은 둔다."""
+    """이력이 맞지 않는 수주나 다른 사람이 바꾼 수주는 적힌 결재일과 금액을 둔다."""
     me, o = world["me"], _opp(db, world, stage="negotiating")
     _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
     row = db.query(OpportunityStageChange).filter_by(opportunity_id=o.id, to_stage="won").one()
@@ -181,3 +218,35 @@ def test_undo_is_shown_and_run_only_for_the_one_who_moved_it(world, mate, db, st
     for change in (str(_last(db, o)), ""):
         r = other.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "undo": "1", "seen": stage, "change": change, "back": back}, follow_redirects=False)
         assert "notice=stage_moved" in r.headers["location"] and _state(db, o)[0] == stage
+
+
+@pytest.mark.parametrize("back", ["", "board"])
+def test_lost_has_an_undo_too(world, mate, db, back):  # noqa: F811
+    """실패로 바꾼 뒤에도 알림 옆에 되돌리기가 있다: 상세와 보드 모두, 바꾼 사람에게만."""
+    me, o = world["me"], _opp(db, world, stage="proposing")
+    url = _win(me, o, stage="lost", reason="price", note="가격 차이", back=back)
+    assert ("undo_id=" in url) is bool(back) and "prev=proposing" in url
+    _, fields = _undo(me.get(url).text)
+    assert fields["stage"] == "proposing" and fields["change"] == str(_last(db, o)) and _undo(mate.get(url).text) is None
+    done = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False).headers["location"]
+    assert _state(db, o) == ("proposing", *PLAIN[1:]) and _undo(me.get(done).text) is None
+    again = _win(me, o, stage="lost", reason="price", back=back)
+    assert "prev=" not in _win(me, o, stage="lost", reason="other", back=back)  # 까닭만 고친 저장은 단계를 바꾼 것이 아니다
+    assert _undo(me.get(again).text) is None
+
+
+@pytest.mark.parametrize("with_win", [False, True])
+def test_values_put_back_do_not_block_the_stage(world, mate, db, with_win):  # noqa: F811
+    """수주로 바꾼 뒤 결재일을 적었다가 도로 돌려놓았으면 값이 처음과 같으므로 수주도 되돌릴 수 있다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    first = {"won_approved_on": "2027-01-04", "won_amount": "3.2억"} if with_win else {}
+    url = _win(me, o, **first)
+    _, fields = _undo(me.get(url).text)
+    start = _state(db, o)
+    later = me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-05", "won_amount": "4억"}, follow_redirects=False).headers["location"]
+    assert _undo(me.get(url).text) is None
+    key = re.search(r'action="/opportunities/\d+/win-date"[^>]*>.*?name="undo" value="(\d+)"', me.get(later).text, re.S).group(1)
+    me.post(f"/opportunities/{o.id}/win-date", data={"undo": key})
+    assert _state(db, o) == start and _undo(me.get(url).text)[1] == fields
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o) == PLAIN

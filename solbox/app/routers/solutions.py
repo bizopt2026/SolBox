@@ -71,7 +71,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         nav_item="research" if candidates.is_candidate(solution) else None,
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
-        **relations.page_related(db, solution, user),
+        **relations.without_strip_actions(relations.page_related(db, solution, user), None if candidates.is_candidate(solution) else steps["ns"]),
         similar=([], 0) if candidates.is_candidate(solution) else need_fields.for_solution(db, user, solution),  # 분야를 안 적은 니즈 가운데 낱말이 비슷한 것
         matches=None if candidates.is_candidate(solution) else matching.for_solution(db, user, solution),  # 리서치 자료는 솔루션으로 맞춰 보지 않는다
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
@@ -129,12 +129,11 @@ def list_solutions(
         """지울 수 있는 줄(본인이 등록했거나 관리자)의 번호 → 되묻기에 넣을 영향 글. 없는 줄에는 "삭제"를 그리지 않는다."""
         return impact.texts_many(db, "solution", [s.id for s in shown if can_delete(user, s)])
 
-    if view == "board":  # 한눈판: 등록된 솔루션을 모두 펼치고, 조건에 맞지 않는 것은 흐리게 (휴대폰은 숨긴다, app.css)
+    if view == "board":  # 카드 보기: 조건에 맞는 솔루션만 묶음마다 모두 펼친다 (쪽 없음)
         base = group or ontology.SOLUTION_BOARD_GROUP
-        narrowed = bool(q.strip() or stage or flt or origin_now or type_now)
-        cards = solution_board.groups(db, base, search_by_name(db, Solution, loaders=loaders) if narrowed else solutions)
+        cards = solution_board.groups(db, base, solutions)
         fields = sfields.active_fields(db) if base == "field" else []
-        response = render(request, "solutions/board.html", drops={"": ontology.SOLUTION_FIELD_NONE, **{str(f.id): f.name for f in fields}}, shown_keys={g.key for g in cards}, pg=paginate(solutions, 1, max(len(solutions), 1)), hits={s.id for s in solutions},
+        response = render(request, "solutions/board.html", drops={"": ontology.SOLUTION_FIELD_NONE, **{str(f.id): f.name for f in fields}}, shown_keys={g.key for g in cards}, pg=paginate(solutions, 1, max(len(solutions), 1)),
                           columns=solution_board.spread(cards), partner_label=solution_board.partner_label, group=base, group_choices=_board_choices(request, base), **ctx)
     elif group:  # 묶어 보기: 걸러진 목록 전부를 묶는다 (쪽 나누기 없음 — 한 묶음이 쪽에 걸려 잘리지 않게)
         groups = sfields.build_groups(db, group, solutions)

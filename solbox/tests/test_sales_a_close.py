@@ -54,7 +54,7 @@ def test_close_requires_a_reason_of_that_stage(user_client, db):
 def test_close_saves_stage_reason_note_and_history(user_client, db):
     o = _opp(db)
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "lost", "reason": "competitor", "note": " A사가 8원 낮게 "}, follow_redirects=False)
-    assert r.status_code == 303 and nloc(r) == f"/opportunities/{o.id}?notice=opportunity_stage.lost"
+    assert r.status_code == 303 and nloc(r) == f"/opportunities/{o.id}?prev=negotiating&notice=opportunity_stage.lost"
     f = _fresh(db, o)
     assert (f.stage, f.close_reason, f.close_note) == ("lost", "competitor", "A사가 8원 낮게")
     assert db.scalar(select(OpportunityStageChange.to_stage).order_by(OpportunityStageChange.id.desc())) == "lost"

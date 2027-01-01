@@ -7,8 +7,8 @@
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {% set narrowed = q or stage or flt or type_now or who or stale_on or ai_on or align_on or moved_on %}
-{# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만 #}
-{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed and not picking else none) %}
+{# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만. 낱말로 찾았을 때만 "검색 결과" #}
+{% call page_header(ont.label("opportunity"), count=(("검색 결과 " if q else "") ~ pg.total ~ "건") if narrowed and not picking else none) %}
 {% if not picking %}{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>{% endif %}
 {% endcall %}
 {% set hide_owner = who == "mine" %}{# 내 담당만 볼 때는 모든 줄이 같은 이름이라 담당 칸을 뺀다 (모양 규칙 7-9 가) #}
@@ -60,5 +60,5 @@
 {{ pager(pg, request) }}
 {% elif picking and not (q or flt or type_now or who or stale_on or ai_on or align_on or moved_on) %}{{ empty_list(false, "아직 진행 중인 " ~ ont.label("opportunity") ~ "가 없어요. 먼저 " ~ ont.label("opportunity") ~ "를 만들어요.", "/opportunities/new", ont.label("opportunity") ~ " 만들기") }}
 {% else %}{{ empty_list(narrowed, "아직 " ~ ont.label("opportunity") ~ "가 없어요. 활동 기록의 고객 니즈에서 만들거나 직접 만들어 주세요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities") }}{% endif %}
-{% if fu_late %}<p class="muted card-foot fu-late-too"><a href="{{ fu_late.href }}">활동 기록의 지난 할 일 {{ fu_late.n }}건도 있어요</a></p>{% endif %}{# "날짜 지남" 은 영업기회만 거른다: 활동 기록의 할 일은 다른 목록에 있다 #}
+{% if fu_late %}<p class="muted card-foot fu-late-too"><a href="{{ fu_late.href }}">활동 기록의 지난 할 일 {{ fu_late.n }}건도 있어요</a> 영업기회가 아니라 회의에서 정한 할 일이에요</p>{% endif %}{# "날짜 지남" 은 영업기회만 거른다: 활동 기록의 할 일은 다른 목록에 있다 #}
 {% endblock %}

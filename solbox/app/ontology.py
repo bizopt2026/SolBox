@@ -47,6 +47,7 @@ STAGE_DESCRIPTIONS = {
 STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
 STAGE_HOLD = "hold"
+STAGES_NOT_TO_OFFER = (STAGE_DEFAULT, STAGE_HOLD)  # 화면이 먼저 "제안 만들기"를 권하지 않는 단계: 막 적은 것과 멈춘 것 (2027-01-01 다섯 번째 채점). 제안에서 직접 고르는 것은 막지 않는다
 STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가는 단계 (보류는 따로)
 STAGE_SHORT = {"intake": "접수", "tapping": "반응 확인", "survey": "수요조사", "boxed": "준비됨"}  # 휴대폰의 단계 길에만 쓰는 짧은 이름
 
@@ -1178,7 +1179,7 @@ NAV_HINTS = {
 
 
 # 메뉴 이름 오른쪽에 늘 보이는 작은 글: 서로 헷갈리는 두 화면에만 둔다 (모양 규칙 7-10 다, 2027-01-01 처음 쓰는 사람 시험). 키 = NavItem.path
-NAV_SAYS = {"opportunities": "수주할 때까지", "projects": "수주한 뒤"}
+NAV_SAYS = {"opportunities": "진행 중인 건", "projects": "수주한 건"}
 
 
 # 왼쪽 메뉴 맨 아래 "도움말"이 여는 자리: 지금 메뉴에 맞는 안내 (없으면 도움말 맨 위). 키 = NavItem.path
@@ -1742,7 +1743,7 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     ),
     "opportunity": (
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?opportunity_id={id}"), True),
-        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit"), True),
+        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit?open=links#links"), True),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
         MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),

@@ -1,7 +1,7 @@
 """구성안·PPT 화면의 새 모양 (2027-01-01, app/outline_view.py): 확인하는 법 한 줄, 근거 없는 말 표시, 되돌리기, 작은 그림, 예전 양식. 이름은 모두 지어낸 것이다."""
 import re
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, timedelta
 from html import unescape
 from types import SimpleNamespace
 
@@ -9,7 +9,7 @@ import pytest
 
 from app import checks, ontology, outline_view, slide_edit, slide_match, slide_text
 from app.models import Activity, Opportunity, Team, User
-from app.proposals import OUTLINE_STANDARD
+from app.proposals import OUTLINE_STANDARD, deck_is_stale, deck_rev
 from tests.conftest import outlined_proposal
 from tests.test_next_step_screens import _blue, _strip
 
@@ -91,7 +91,7 @@ def test_the_word_to_check_is_shown_as_the_sentence_that_holds_it(text, sentence
 
 @pytest.mark.parametrize("text, head, label", [
     ("지원금 신청 자격", "지원금 신청 자격이 비어 있어요", "지원금 신청 자격 적기"), ("유지보수 일정 확인 필요", "유지보수 일정이 비어 있어요", "유지보수 일정 적기"), ("설비 금액 미정", "설비 금액이 비어 있어요", "설비 금액 적기"), ("보증 기간을 작성할 것", "보증 기간이 비어 있어요", "보증 기간 적기"),
-    ("옥상에 올릴 수 있나요?", '"옥상에 올릴 수 있나요?"의 답이 비어 있어요', "답 적기"), ("핵심 수치가 많아 앞의 4개만 담았어요. 빠진 수치: 면적 30㎡", "면적 30㎡가 빠졌어요", "면적 30㎡ 적기")])
+    ("옥상에 올릴 수 있나요?", '"옥상에 올릴 수 있나요?"의 답이 비어 있어요', "답 적기"), ("핵심 수치가 많아 앞의 4개만 담았어요. 빠진 수치: 면적 30㎡", "빠진 것: 면적 30㎡", "빠진 것 적기")])
 def test_a_word_that_is_not_on_the_slide_is_an_empty_place(text, head, label):
     line = _guide()(text, PLAN)
     assert (line.shape, line.head, line.label, line.text, line.cut, line.edit) == (outline_view.BLANK, head, label, outline_view.CAN_BE_BLANK, False, "") and line.done == "비워 뒀어요"
@@ -212,7 +212,7 @@ def test_what_was_done_can_be_undone_in_place(user_client, db, settings):
     assert [s["title"] for s in p.outline["slides"]] == order
 
 
-@pytest.mark.parametrize("did", ["1.0", "1.cut", "1.fix", "99.0", "x", "1.", "1.9", "-1.0", "²·0", "0.up", "1.<b>"])
+@pytest.mark.parametrize("did", ["1.0.20990101000000000000", "1.cut.20200101", "1.up.가", "1.x.20200101000000000000", "99.cut.20200101000000000000", "1.0", "1.cut", "1.fix", "99.0", "x", "1.", "1.9", "-1.0", "²·0", "0.up", "1.<b>"])
 def test_a_made_up_address_says_nothing(user_client, db, settings, did):
     p = _now(db, outlined_proposal(db, settings), {1: ["가"]})
     r = user_client.get(f"/proposals/{p.id}/outline", params={"did": did})
@@ -497,3 +497,289 @@ def test_finding_the_same_number_does_not_take_the_mark_away(user_client, db, se
     done = user_client.post(f"{url}/slides/1/check", data={"item": "0", "text": note, "done": "1"}).text
     card = done.split('id="slide-1"')[1].split('id="slide-2"')[0]
     assert "no-src" not in card and "곳 남음" not in card and "1곳을 모두 봤어요" in _strip(done) and _spots(done, 1)[0][0] == "맞다고 확인했어요"
+
+
+# ---- 이름의 끝 글자와 조사, 같은 문장은 한 번만 (여섯 번째 채점 2027-01-01) ----
+
+NOUNS = ("단가 원가 평가 증가 국가 물가 허가 대가 차이 높이 길이 추이 회의 협의 합의 논의 문의 심의 도로 경로 통로 선로 회로 온도 습도 속도 제도 용도 효과 결과 성과 초과 마을 불만 미만 "
+         "전력비단가 제조원가 사업성평가 수요증가 판매가 입찰가 견적가 전문가 인허가 정기회의 사전협의 고객문의 진입도로 대피경로 전기회로 배수로 실내온도 난이도 만족도 완성도 절감효과 분석결과 영업성과 고객불만 설비높이 가격차이").split()
+
+
+@pytest.mark.parametrize("noun", NOUNS)
+def test_a_noun_is_never_cut_as_a_particle(noun):
+    for tail in ("", " 확인", " 확인 필요", " 검토 필요", " 필요", " 필요해요", " 미정", " 여부", f"{'이' if (ord(noun[-1]) - 0xAC00) % 28 else '가'} 필요해요", f"{'을' if (ord(noun[-1]) - 0xAC00) % 28 else '를'} 확인"):
+        item = f"공장 {noun}{tail}"
+        assert slide_text.phrase(item) == f"공장 {noun}", item
+    assert slide_text.words(f"{noun} 공장")[0] == noun and slide_text.find({"kind": "bullets", "title": "장", "bullets": [f"{noun} 이야기예요"]}, noun).kind == slide_text.FOUND
+
+
+@pytest.mark.parametrize("word, bare", [("전력비가", "전력비"), ("설치비를", "설치비"), ("일정이", "일정"), ("보고가", "보고"), ("시청의", "시청"), ("위원회의", "위원회"), ("협회의", "협회"), ("제도로", "제도"), ("담당자와", "담당자"), ("시청과", "시청"), ("사용량이", "사용량"),
+                                        ("단가가", "단가"), ("회의에서", "회의"), ("도로는", "도로"), ("온도를", "온도"), ("결과는", "결과")])
+def test_particles_are_still_taken_off(word, bare):
+    assert slide_text.words(word) == [bare]
+
+
+def test_the_name_of_an_empty_place_is_whole_in_the_customer_file(user_client, db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1]["needs_check"] = ["전력비 단가 확인 필요"]
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert _spots(html, 1) == [("전력비 단가가 비어 있어요", ["전력비 단가 적기", "비워 두고 넘어가기"])] and "원래 글" not in html
+    _press(user_client, p, 1, 0, "add", "월 120만 원")
+    db.refresh(p)
+    assert p.outline["slides"][1]["bullets"][-1] == "전력비 단가: 월 120만 원"
+
+
+def test_the_first_words_are_shown_when_the_name_is_shorter(user_client, db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["전력비가 부담이에요", "낮에도 불을 켜요"], needs_check=[checks.no_evidence("공장 단가가 3년 사이 31% 올랐어요")])
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert _spots(html, 1)[0] == ('"공장 단가가 3년 사이 31% 올랐어요" 근거 없음', ["이 문장 채우기", "비워 두고 넘어가기"]) and "이 문장을 채워 주세요" in html
+
+
+SAME = "전기료가 3년 사이 28% 올랐어요"
+
+
+def _twice(db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1]["needs_check"] = [checks.number_unverified(["28"]), "설치 일정", checks.no_evidence(SAME), "설치 일정 확인 필요"]
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    return p
+
+
+def test_the_same_sentence_is_asked_about_once(user_client, db, settings):
+    p = _twice(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    html = user_client.get(url).text
+    assert [h for h, _ in _spots(html, 1)] == [f'"{SAME}" 근거 없음', "설치 일정이 비어 있어요"] and "3곳 가운데 0곳을 봤어요" in _strip(html) and "확인할 곳 2곳" in html
+    form = re.search(r'<form method="post" action="[^"]+/slides/1/check"[^>]*>(.*?)</form>', html, re.S)[1]
+    data = {k: unescape(v) for k, v in re.findall(r'name="([^"]+)" value="([^"]*)"', form)}
+    html = user_client.post(f"{url}/slides/1/check", data=data).text
+    db.refresh(p)
+    assert set(p.outline["slides"][1]["checked"]) == {checks.number_unverified(["28"]), checks.no_evidence(SAME)} and "3곳 가운데 1곳을 봤어요" in _strip(html)
+    user_client.post(f"{url}/slides/1/check", data={**data, "done": "0"})
+    db.refresh(p)
+    assert p.outline["slides"][1]["checked"] == [] and p.outline["slides"][1]["needs_check"][2] == checks.no_evidence(SAME)
+
+
+def test_cutting_it_settles_every_note_about_it(user_client, db, settings):
+    p = _twice(db, settings)
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    item = re.search(r'action="[^"]+/slides/1/spot"[^>]*><input type="hidden" name="item" value="(\d)"', html)[1]
+    html = _press(user_client, p, 1, int(item), "cut").text
+    db.refresh(p)
+    s = p.outline["slides"][1]
+    assert s["needs_check"] == ["설치 일정", "설치 일정 확인 필요"] and s["handled"] == 1 and "3곳 가운데 1곳을 봤어요" in _strip(html)
+
+
+@pytest.mark.parametrize("notes", [
+    [checks.number_unverified(["28", "31"]), checks.no_evidence(SAME)],  # 다른 문장도 가리키는 항목
+    ["공장 단가가 얼마나 올랐는지", "공장 단가가 다른 곳보다 높은지"], ["설치 일정", "설치 금액"], [checks.NO_EVIDENCE_NOTE, checks.WEB_RESEARCH_CHECK]])
+def test_different_things_stay_apart(notes):
+    slide = {"kind": "bullets", "title": "장", "bullets": [SAME, "수요가 31% 늘었어요"], "needs_check": notes}
+    assert slide_text.groups(slide) == [[t] for t in notes]
+
+
+def test_every_note_of_one_line_is_shown_before_it_is_settled(user_client, db, settings):
+    """한 줄로 묶인 항목은 함께 확인되므로, 누르기 전에 그 글이 모두 보인다."""
+    p = _answers(db, settings)
+    notes = [checks.price_mixed("1억 2천만 원", ["1억 원", "1억 5천만 원"]), checks.no_evidence("공사비는 1억 2천만 원이에요"), "공사비에 철거비가 들어 있는지 확인"]
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["공사비는 1억 2천만 원이에요", "낮에도 불을 켜요"], needs_check=notes)
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    grouped = slide_text.groups(p.outline["slides"][1])
+    html = unescape(user_client.get(f"/proposals/{p.id}/outline").text)
+    assert len(grouped) < len(notes) and len(_spots(html, 1)) == len(grouped)
+    rows = re.findall(r'<li class="open">(.*?)</li>', html.split('id="slide-1"')[1].split('<div class="slide-foot">')[0], re.S)
+    for texts, row in zip(grouped, rows):
+        before = row.split('<div class="spot-acts">')[0]
+        assert len(texts) == 1 or all(f'<small class="check-note">{t}</small>' in before for t in texts)
+
+
+# ---- 되돌리기는 화면이 본 구성안일 때만, 맨 위의 말은 있는 버튼만 ----
+
+def _done_line(html):
+    m = re.search(r'<div class="just-done" role="status"><span>(.*?)</span>(.*?)</div>', html, re.S)
+    return (m[1], "되돌리기" in m[2]) if m else None
+
+
+@pytest.mark.parametrize("how", ["cut", "check", "move"])
+def test_undo_stops_when_someone_saved_after(user_client, db, settings, how):
+    p = _answers(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    if how == "cut":
+        r = _press(user_client, p, 1, 0, "cut")
+    elif how == "check":
+        r = user_client.post(f"{url}/slides/2/check", data={"item": "0", "text": checks.NO_EVIDENCE_NOTE, "done": "1"})
+    else:
+        r = user_client.post(f"{url}/slides/3/move", data={"dir": "up"})
+    said, can = _done_line(r.text)
+    assert can and said in ("뺐어요", "3장을 다 봤어요", "3번째로 옮겼어요")
+    user_client.post(f"{url}/slides/5/move", data={"dir": "up"})  # 그사이 동료가 차례를 바꿨다
+    if how == "move":
+        user_client.post(f"{url}/slides/3/move", data={"dir": "up"})
+    db.refresh(p)
+    kept = p.outline
+    late = _undo(user_client, r.text)
+    db.refresh(p)
+    assert "그사이 구성안이 바뀌어 되돌릴 수 없어요" in late.text and p.outline == kept
+    assert _done_line(user_client.get(str(r.url)).text) == ("그사이 구성안이 바뀌어 되돌릴 수 없어요", False)  # 같은 주소를 다시 열어도 단추 대신 까닭
+
+
+@pytest.mark.parametrize("at", ["", "2020-01-01T00:00:00", "아무 글"])
+@pytest.mark.parametrize("path, data", [("2/check", {"item": "0", "text": checks.NO_EVIDENCE_NOTE, "done": "0"}), ("2/move", {"dir": "down"}), ("1/undo", {})])
+def test_undo_needs_the_saved_time(user_client, db, settings, at, path, data):
+    p = _answers(db, settings)
+    _press(user_client, p, 1, 0, "cut")
+    db.refresh(p)
+    kept = p.outline
+    r = user_client.post(f"/proposals/{p.id}/outline/slides/{path}", data={**data, "undo": "1", "at": at}, follow_redirects=False)
+    db.refresh(p)
+    assert "notice=slide_undo_late" in r.headers["location"] and p.outline == kept
+
+
+def test_the_top_line_names_only_the_buttons_that_are_open(user_client, db, settings):
+    p = _answers(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    html = user_client.get(url).text
+    assert '맞으면 "맞아요", 다르면 "고치기"나 "이 문장 빼기"를 눌러요.' in unescape(_strip(html)) and html.count("모르면 빼 두세요. 뺀 바로 뒤에는 되돌릴 수 있어요") == 1
+    html = _press(user_client, p, 1, 0, "cut").text
+    assert '알면 "설치 일정 적기", 모르면 "비워 두고 넘어가기"를 눌러요.' in unescape(_strip(html)) and "모르면 빼 두세요" not in html
+    html = user_client.get(f"{url}?open=2").text
+    assert '맞으면 "맞아요", 다르면 "고치기"를 눌러요.' in unescape(_strip(html)) and "이 문장 빼기" not in html.split('id="slide-2"')[1].split('id="slide-3"')[0]
+    for tail in ("", "/outline?open=5"):  # 펴진 곳이 없으면 버튼 이름을 말하지 않는다
+        strip = unescape(_strip(user_client.get(f"/proposals/{p.id}{tail}").text))
+        assert "맞는지 보고, 빈 곳은 적거나 비워 둬요." in strip and '"맞아요"' not in strip
+
+
+# ---- 글이 그대로면 PPT 는 바뀌지 않았다 ----
+
+def _made(client, db, settings):
+    p = _answers(db, settings)
+    assert client.post(f"/proposals/{p.id}/deck").status_code == 200
+    db.refresh(p)
+    assert p.status == "deck"
+    return p
+
+
+def test_only_saying_it_is_right_does_not_make_the_file_old(user_client, db, settings):
+    p = _made(user_client, db, settings)
+    url = f"/proposals/{p.id}/outline"
+    assert "확인 전 내용이 고객용에 들어 있을 수 있어요" in user_client.get(url).text
+    for i, item, text in ((1, 0, checks.number_unverified(["28"])), (1, 1, "설치 일정"), (2, 0, checks.NO_EVIDENCE_NOTE)):
+        html = user_client.post(f"{url}/slides/{i}/check", data={"item": str(item), "text": text, "done": "1"}).text
+    db.refresh(p)
+    assert p.status == "deck" and "구성안이 바뀌었어요" not in html and "고객용 PPT 내려받기" in _strip(html)
+    assert "구성안이 바뀌었어요" not in user_client.get(f"/proposals/{p.id}").text
+
+
+def test_changed_words_make_the_file_old_and_undo_makes_it_right_again(user_client, db, settings):
+    p = _made(user_client, db, settings)
+    html = _press(user_client, p, 1, 0, "cut").text
+    db.refresh(p)
+    assert p.status == "outlined" and "구성안이 바뀌었어요" in user_client.get(f"/proposals/{p.id}").text
+    _undo(user_client, html)
+    db.refresh(p)
+    assert p.status == "deck" and "구성안이 바뀌었어요" not in user_client.get(f"/proposals/{p.id}").text
+
+
+def test_checking_held_research_still_asks_to_make_it_again(db, settings):
+    """확인해야 고객용에 들어가는 장은, 확인하면 PPT 가 달라진다."""
+    note = checks.material_unverified("가상 시장 조사", True)
+    slide = {"kind": "bullets", "title": "장", "bullets": ["글"], "needs_check": [note, "설치 일정"]}
+    rev = lambda **kw: deck_rev({"slides": [{**slide, **kw}]})  # noqa: E731
+    assert rev(checked=["설치 일정"], handled=2) == rev() != rev(checked=[note]) and rev(title="다른 장") != rev()
+
+
+def test_a_file_made_before_the_mark_goes_by_time(db, settings):
+    p = _answers(db, settings)
+    p.deck_name, p.deck_built_at = "deck-20270101-090000-abc123.pptx", p.outline_updated_at
+    assert not deck_is_stale(p)
+    p.outline_updated_at = p.deck_built_at + timedelta(seconds=1)
+    assert deck_is_stale(p)
+
+
+# ---- 이름은 확실할 때만, 수는 단위까지 (다시 채점 2027-01-01) ----
+
+AMOUNTS = ("3억 원", "3억원", "3천만 원", "1억 2천만 원", "180만 원", "12억 원", "30%", "12개월", "2년", "24면", "15대", "3월 10일", "4주", "350kW", "1,200명")
+LEADS = ("", "금액 ", "투자비 ", "월 이용료 ", "계약 기간 ")
+TAILS = ("은 추정입니다", "는 견적 전입니다", "이 맞는지 봐 주세요", "가 바뀔 수 있어요", "을 확인해야 합니다", "를 협의 중입니다", "의 근거가 없어요", "도 추정이에요", "만 적었습니다", "은 확인이 필요합니다", " 확인 필요", " 추정", "")
+SENTENCES = [f"{lead}{amount}{tail}" for lead in LEADS for amount in AMOUNTS for tail in TAILS]
+PARTICLE = re.compile(r"(?:은|는|이|가|을|를|의|도|만)$")
+UNIT_ONLY = re.compile(r"^[\\d,. ]*(?:[십백천만억]+ ?)?(?:원|%|개월|년|면|대|월|일|주|kW|명)")
+
+
+def test_a_sentence_with_an_amount_is_never_cut_into_a_name():
+    """금액·기간·비율·수량·날짜가 든 문장 975개: 이름을 만들지 않고, 낱말에도 단위나 조사만 남은 것이 없다."""
+    assert len(SENTENCES) == 975
+    bad = []
+    for text in SENTENCES:
+        spot = slide_text.find({"kind": "bullets", "title": "장", "bullets": ["다른 이야기예요"]}, text)
+        left = [w for w in slide_text.words(text) if UNIT_ONLY.match(w) or PARTICLE.search(w) and w != "협의"]
+        if spot.kind != slide_text.MISSING or spot.text or slide_text.phrase(text) or left:
+            bad.append((text, spot.kind, spot.text, left))
+    assert bad == []
+
+
+@pytest.mark.parametrize("text, name", [
+    ("견적 유효기간이 자료에 없어 뺐습니다", ""), ("단가 모름", ""), ("자료 없음", ""), ("수천만 원은 추정", ""), ("투자비 원은", ""), ("원", ""), ("고객의 요구", ""), ("얼마나 올랐는지", ""), ("전력비를 줄인 까닭", ""), ("설치 담당자를 아직 몰라요", ""),
+    ("견적 유효기간", "견적 유효기간"), ("투자 금액 확인", "투자 금액"), ("회수 기간 확인 필요", "회수 기간"), ("설치 일정을 확정할 것", "설치 일정"), ("전력비 단가 확인 필요", "전력비 단가"), ("충전 시간", "충전 시간"), ("공장 구조 확인", "공장 구조"), ("CO2 배출량 확인", "CO2 배출량"), ("분전함 위치", "분전함 위치")])
+def test_a_name_is_used_only_when_it_is_sure(text, name):
+    assert slide_text.phrase(text) == name
+
+
+@pytest.mark.parametrize("item, line, found", [
+    ("3억 원은 추정입니다", "전력비 3억 원 절감", True), ("금액 3억원은 견적 전입니다", "전력비 3억 원 절감", True), ("절감률 30%는 추정입니다", "절감률 30% 예상", True), ("계약 12개월은 협의 전입니다", "계약은 1년이에요", True), ("공사비 1억 2천만 원은 추정", "공사비 1.2억원", True), ("3월 10일은 예정이에요", "설치는 3월 10일", True),
+    ("3억 원은 추정입니다", "전력비 2억 원 절감", False), ("3억 원은 추정입니다", "계약은 3개월", False), ("투자비 12억 원은 추정", "계약은 12개월", False), ("3천만 원은 추정입니다", "공사비 1억 3천만 원", False), ("3월 10일은 예정이에요", "설치는 3월 15일", False), ("절감률 30%는 추정입니다", "절감률 3% 예상", False), ("담당자 1명 확인", "버스 1명", False)])
+def test_numbers_are_matched_with_their_units(item, line, found):
+    spot = slide_text.find({"kind": "bullets", "title": "장", "bullets": ["첫 줄이에요", line]}, item)
+    assert (spot.kind, spot.piece) == ((slide_text.FOUND, line) if found else (slide_text.MISSING, ""))
+
+
+def _customer_words(app, p):
+    from pptx import Presentation
+
+    deck = Presentation(str(app.state.settings.decks_dir / str(p.id) / p.deck_name))
+    return "\n".join(shape.text_frame.text for slide in deck.slides for shape in slide.shapes if shape.has_text_frame)
+
+
+@pytest.mark.parametrize("item, value, want", [("금액 7억 원은 견적 전입니다", "공사비는 견적 뒤에 정해요", "공사비는 견적 뒤에 정해요"), ("견적 유효기간이 자료에 없어 뺐습니다", "30일", "30일"), ("월 이용료 180만 원은 협의 전입니다", "월 190만 원", "월 190만 원"), ("보증 기간 확인 필요", "2년", "보증 기간: 2년")])
+def test_what_is_written_is_what_the_customer_reads(app, user_client, db, settings, item, value, want):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["낮에도 불을 켜요", "그늘이 없어요"], icons=[], needs_check=[item])
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    (head, buttons), = _spots(html, 1)
+    if want == value:
+        assert head == f'"{item}"' and buttons == ["이 문장 채우기", "비워 두고 넘어가기"] and "이 문장을 채워 주세요" in html and '알면 "이 문장 채우기"' in unescape(_strip(html))
+    _press(user_client, p, 1, 0, "add", value)
+    db.refresh(p)
+    assert p.outline["slides"][1]["bullets"][-1] == want
+    assert user_client.post(f"/proposals/{p.id}/deck").status_code == 200
+    db.refresh(p)
+    said = _customer_words(app, p)
+    assert all(x in said for x in want.split(": ")) and item not in said and not re.search(r"(?:원은|유효기간이|이용료 원)", said) and (want != value or f": {value}" not in said)
+
+
+@pytest.mark.parametrize("item, lines, found", [
+    # 수가 단위까지 적힌 항목: 같은 수가 없으면 그 낱말이 문장에 있어야 한다. 값의 꼴만 닮은 문장은 아니다
+    ("면적 1,200㎡는 확인 필요", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("이용 요금 180만 원은 추정", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("설치 기간 90일은 협의 전", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("수량 24대는 확인 필요", ["공사는 6개월"], ""),
+    ("면적 1,200㎡는 확인 필요", ["전력비 3억 원 절감", "대상 면적이 넓어요"], "대상 면적이 넓어요"), ("면적 1,200㎡는 확인 필요", ["대상은 1,200㎡예요"], "대상은 1,200㎡예요"),
+    # 값이 없다거나 뺐다고 말하는 항목: 그 값의 낱말이 문장에 있어야 한다
+    ("전력비 단가가 자료에 없습니다", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("전력비 단가를 뺐습니다", ["전력비 3억 원 절감"], ""), ("전력비 상승률은 자료에 없어 넣지 않았습니다", ["전력비 3억 원 절감"], ""), ("공사 일정을 찾지 못했어요", ["공사는 6개월"], ""), ("공사 기간 없음", ["공사는 6개월"], ""),
+    ("전력비 단가가 자료에 없습니다", ["전력비 3억 원 절감", "전력비 단가가 올랐어요"], "전력비 단가가 올랐어요"),
+    ("전력비 절감의 근거가 없어요", ["전력비 3억 원 절감"], "전력비 3억 원 절감"),  # 근거가 없다는 말은 값이 없다는 말이 아니다
+    ("설치 일정", ["설치는 3월이에요"], "설치는 3월이에요")])
+def test_a_line_that_only_looks_alike_is_not_pointed_at(item, lines, found):
+    spot = slide_text.find({"kind": "bullets", "title": "장", "bullets": lines}, item)
+    assert (spot.kind, spot.piece) == ((slide_text.FOUND, found) if found else (slide_text.MISSING, "")) and (found or not spot.text or spot.text == slide_text.phrase(item))

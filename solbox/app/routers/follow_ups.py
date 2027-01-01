@@ -109,7 +109,7 @@ def list_follow_ups(
     except ValueError:
         number = 1
     number = number if 1 <= number <= pages else 1
-    toggled = fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None
+    toggled = fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM)), user) if fu_toggled else None
     stmt = select(FollowUp, Activity).join(Activity, FollowUp.activity_id == Activity.id).where(here, *scope)
     if view == "done":
         stmt = stmt.order_by(FollowUp.updated_at.desc(), FollowUp.id.desc())
@@ -118,7 +118,7 @@ def list_follow_ups(
     pairs = [(f, a) for f, a in db.execute(stmt.offset((number - 1) * PER_PAGE).limit(PER_PAGE))]
     items = fu_lib.with_who(fu_lib.rows(db, pairs, now, with_customers=True), user)
     just = None  # 방금 끝낸 줄: 있던 자리에 "끝냈어요 · 되돌리기" 로 남는다. 쪽을 옮기거나 다시 열면 없어진다
-    if toggled is not None and toggled["done"] and not toggled["undone"] and view != "done":
+    if toggled is not None and toggled["mark"] and view != "done":
         just = db.get(FollowUp, toggled["id"])
     groups = [("", "", items)] if view == "done" else [(code, label, [f for f in items if fu_lib.group_of(f["due"], now) == code]) for code, label in fu_lib.GROUPS]
     just_group = fu_lib.group_of(just.due, now) if just is not None else ""
@@ -126,13 +126,13 @@ def list_follow_ups(
         if just is not None and code == just_group:
             key = (just.due or date.max, just.activity_id, just.position, just.id)
             at = next((i for i, f in enumerate(found_rows) if (f["due"] or date.max, f["activity"].id, *_place(pairs, f["id"])) > key), len(found_rows))
-            found_rows.insert(at, {"just": True, "id": just.id, "task": just.task})
+            found_rows.insert(at, {"just": True, "id": just.id, "task": just.task, "mark": toggled["mark"]})
     groups = [g for g in groups if g[2]]
     pg = Page(items=items, page=number, pages=pages, total=total, per_page=PER_PAGE)
     base = [(k, v) for k, v in rest]
     tabs = [ui.SegTab(code, label, counts[code], "/follow-ups?" + urlencode([("view", code)] + base), code == view, keep=code in ("mine", "team", "done"))
             for code, label in views if code != "all" or view == "all" or counts["all"] > counts.get("team", counts["mine"])]  # "전체" 는 우리 팀 밖의 것이 더 있을 때만
-    return render(request, "follow_ups/list.html", taken_undo=fu_lib.taken_undo(request), pg=pg, groups=groups, tabs=tabs, q=q, view=view, chips=chips, filtered=bool(chips) or bool(q), today=now,
+    return render(request, "follow_ups/list.html", taken_undo=fu_lib.taken_undo(request, db, user), pg=pg, groups=groups, tabs=tabs, q=q, view=view, chips=chips, filtered=bool(chips) or bool(q), today=now,
                   counts=counts, summary=_summary(view, total, late_n, oldest, now_n, now), first_id=items[0]["id"] if items and view == "mine" else None, toggled=toggled if just is None else None)
 
 

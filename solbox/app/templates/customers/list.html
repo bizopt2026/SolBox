@@ -4,7 +4,7 @@
 {% macro last(d) %}{% if not d %}<span class="muted">연락 기록 없음</span>{% elif (today - d).days > quiet_days %}<b class="warn-text">{{ (today - d).days }}일째 연락 없음</b>{% else %}{{ ui.days_ago(d, today) }}{% endif %}{% endmacro %}
 {% block content %}
 {% set cur_sort = current_sort(request) %}
-{{ list_head(ont.TYPES["customer"].nav, pg, q or origin_now or quiet_on, "/customers/new", type="customer") }}
+{{ list_head(ont.TYPES["customer"].nav, pg, q or origin_now or quiet_on, "/customers/new", type="customer", words=q) }}
 {% set quiet_chip %}<a class="chip stale-chip{{ ' on' if quiet_on }}" href="{{ quiet_href }}"{% if quiet_on %} aria-current="true"{% endif %}>{{ quiet_days }}일 넘게 연락 없음 <b>{{ quiet_n }}</b>{% if quiet_on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endset %}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "이름, 업종으로 찾기", origin_tabs=origin_tabs, outside=quiet_chip if quiet_n or quiet_on else none, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}

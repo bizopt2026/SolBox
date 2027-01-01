@@ -14,7 +14,7 @@ def _make(db, owner_id):
     bm = BM(name="BM-A", summary="구독형", created_by_id=owner_id)
     db.add(bm)
     db.flush()
-    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, created_by_id=owner_id)
+    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, stage="tapping", created_by_id=owner_id)
     pr = Project(name="프로젝트A", customer_id=c.id, period="2026", status="진행", created_by_id=owner_id)
     o = Opportunity(name="기회A", customer_id=c.id, bm_id=bm.id, created_by_id=owner_id)
     a = Activity(title="활동A", raw_text="원문", created_by_id=owner_id)
@@ -63,10 +63,10 @@ def test_primary_actions_link_to_working_routes(user_client, db):
     objs = _make(db, 1)
     expected = {"/solutions": "/proposals/new", "/customers": "/opportunities/", "/projects": "/activities/new?project_id=",
                 "/partners": "/proposals/new?solution_id=", "/opportunities": "/proposals/new?customer_id=", "/bms": "/opportunities/new?from_bm_id="}
-    objs["/opportunities"].next_step = "견적 보내기"  # 적어 둔 할 일이 있으면 파란 버튼은 "끝냈어요"이고 다음 걸음은 옆 버튼이다 (2027-01-01)
+    objs["/opportunities"].next_step = "견적 보내기"  # 적어 둔 할 일이 있으면 파란 버튼은 "끝내고 다음 할 일 적기"이고 다음 걸음은 옆 버튼이다 (2027-01-01)
     db.commit()
     strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"/opportunities/{objs['/opportunities'].id}").text, re.S).group(0)
-    assert '<summary class="button primary">끝냈어요</summary>' in strip and '<a class="button" href="/proposals/new?customer_id=' in strip
+    assert '<summary class="button primary">끝내고 다음 할 일 적기</summary>' in strip and '<a class="button" href="/proposals/new?customer_id=' in strip
     objs["/opportunities"].next_step = ""
     db.commit()
     in_strip = ("/solutions", "/opportunities", "/projects", "/customers", "/partners", "/bms")  # 띠가 있는 화면은 제목 줄에 주 버튼이 없다

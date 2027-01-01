@@ -29,7 +29,7 @@
     {% if winning %}{# 차례는 까닭 → 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-10 나). 금액은 처음부터 칸으로 보이고 예상 금액을 채워 둔다.
        결재일이 비면 손대지 않은 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
-      {{ text_field(ont.TERMS.won_approved_ask, "won_approved_on", win.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 비워 두면 올해 실적에 아직 들어가지 않아요.") }}
+      {{ text_field(ont.TERMS.won_approved_ask, "won_approved_on", win.won_approved_on, type="date", error=error, help="비워 두면 올해 실적에 아직 들어가지 않아요.") }}
       {% set typed_year = (win.won_approved_on | string)[:4] %}{% set other = typed_year.isdigit() and typed_year != this_year | string %}<p class="muted help wide" data-year-of="f-won_approved_on" data-year="{{ this_year }}" aria-live="polite"{% if not other %} hidden{% endif %}>{% if other %}{{ typed_year }}년 실적이에요.{% endif %}</p>{# 올해가 아닐 때만 #}
       {{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}
       {{ joint_fields(win.joint_win, win.joint_with, error) }}

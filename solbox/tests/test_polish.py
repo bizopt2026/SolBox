@@ -3,6 +3,7 @@ import re
 
 import pytest
 
+from app.follow_ups import done_mark
 from app.idparse import parse_id
 from app.models import Partner, Solution
 from tests.css_tokens import expand
@@ -122,22 +123,23 @@ def _follow_up(db, done=False):
 def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{page}"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}#fu-{fu.id}")
+    assert r.status_code == 303 and re.sub(r"(fu_toggled=\d+)\.\d+\.\d{20}", r"\1", r.headers["location"]).endswith(f"fu_toggled={fu.id}#fu-{fu.id}")
     html = user_client.get(r.headers["location"]).text
     assert "끝냈어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
-    # 되돌리기는 같은 토글: 다시 남은 일이 된다
-    r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
+    # 되돌리기는 같은 주소로, 화면이 본 완료를 함께 보낸다: 다시 남은 일이 된다
+    db.expire_all()
+    r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", data={"undo": "1", "seen": done_mark(db.get(type(fu), fu.id))}, headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert ("다시 남은 할 일로 돌렸어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
+    assert ("다시 남은 할 일이에요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_offers_undo(user_client, db):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver/activities/{fu.activity_id}"}, follow_redirects=False)
-    assert r.headers["location"] == f"/activities/{fu.activity_id}?fu_toggled={fu.id}"  # 맨 위 알림이 보이게 줄로 내려가지 않는다
+    assert re.sub(r"(fu_toggled=\d+)\.\d+\.\d{20}", r"\1", r.headers["location"]) == f"/activities/{fu.activity_id}?fu_toggled={fu.id}"  # 맨 위 알림이 보이게 줄로 내려가지 않는다
     assert "</b> 끝냈어요." in user_client.get(r.headers["location"]).text
 
 
@@ -149,9 +151,8 @@ def test_notice_ignores_a_bad_or_unknown_number(user_client):
 
 def test_notice_param_is_not_carried_into_tab_links(user_client, db):
     fu = _follow_up(db)
-    fu.done = True
-    db.commit()
-    html = user_client.get(f"/follow-ups?fu_toggled={fu.id}").text
+    r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": "http://testserver/follow-ups"}, follow_redirects=False)
+    html = user_client.get(r.headers["location"]).text
     assert "fu_toggled=" not in html.split("되돌리기", 1)[1]
 
 

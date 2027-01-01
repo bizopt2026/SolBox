@@ -102,7 +102,7 @@ def test_follow_up_bulk_done_and_mine(user_client, db):
     page = user_client.get("/follow-ups?view=all").text
     assert 'id="fu-bulk"' in page and page.count('form="fu-bulk"') == 3
     ids = [f.id for f in a.follow_ups]
-    r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine"}, follow_redirects=False)
+    r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine", "saw": re.findall(r'name="saw" value="([^"]+)"', page)}, follow_redirects=False)
     assert "notice=fu_mine_n." in r.headers["location"]
     r = user_client.post("/follow-ups/bulk", data={"ids": [ids[2]], "action": "done"}, follow_redirects=False)
     assert "notice=fu_bulk_done" in r.headers["location"]
@@ -164,7 +164,8 @@ def test_follow_up_undo_does_not_ping_pong(user_client, db):
     r = user_client.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/follow-ups"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
     assert 'class="flash ok fu-notice"' not in page and "data-just-done" in page and 'name="undo" value="1"' in page  # 있던 자리에 "끝냈어요 · 되돌리기" (새 모양 2027-01-01)
-    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
+    seen = re.search(r'name="seen" value="(\d+)"', page).group(1)
+    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1", "seen": seen}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     loc = r.headers["location"]
     assert "fu_undo=1" in loc
     undone = user_client.get(loc).text

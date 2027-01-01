@@ -4,7 +4,7 @@
 {% block content %}
 {% set dept_tab = "list" %}
 {% set import_btn = user.role == "admin" %}
-{{ list_head(ont.TYPES["dept_opportunity"].nav, pg, searching, "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", type="dept_opportunity", counted=true) }}
+{{ list_head(ont.TYPES["dept_opportunity"].nav, pg, searching, "/dept-opportunities/import" if import_btn else none, "엑셀 가져오기", type="dept_opportunity", counted=true, words=params.q) }}
 {% include "dept_opps/_tabs.html" %}
 {% set chip_html %}
 {% for g in chip_groups %}<div class="chip-group"><span class="sort-label">{{ g.label }}</span><span class="chips">{% for c in g.chips %}<a class="chip{{ ' on' if c.on }}" href="{{ c.href }}"{% if c.on %} aria-current="true"{% endif %}>{{ c.label }}{% if c.on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endfor %}</span></div>{% endfor %}

@@ -1,5 +1,6 @@
 from datetime import date
 
+from app.follow_ups import done_mark
 from app.models import Activity, Project, Customer, Partner, Solution
 from tests.conftest import nloc
 
@@ -69,7 +70,11 @@ def test_toggle_follow_up(user_client, db):
     r = user_client.post(url, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/activities/{a.id}"
     db.refresh(a); assert a.follow_ups[0].done is True
-    r = user_client.post(url, headers={"referer": "http://testserver/activities"}, follow_redirects=False)
+    r = user_client.post(url, headers={"referer": "http://testserver/activities"}, follow_redirects=False)  # 옛 주소는 끝난 일을 다시 열지 않는다
+    assert r.headers["location"].startswith(f"/activities/{a.id}?notice=fu_done_already")
+    db.refresh(a); assert a.follow_ups[0].done is True
+    fu = a.follow_ups[0]
+    r = user_client.post(f"/follow-ups/{fu.id}/toggle", data={"undo": "1", "seen": done_mark(fu)}, headers={"referer": "http://testserver/activities"}, follow_redirects=False)
     assert r.headers["location"] == "http://testserver/activities"
     db.refresh(a); assert a.follow_ups[0].done is False
     assert user_client.post(f"/activities/{a.id}/followups/5/toggle").status_code == 404

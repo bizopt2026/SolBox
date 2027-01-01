@@ -38,7 +38,7 @@
 {% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율, 단계마다 머문 날, 이기고 진 까닭이 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}
 {% else %}
 <div class="stat-tiles past-tiles">
-  <div class="stat-tile"><small>수주</small><strong class="num">{{ s.tiles.won }}건</strong><span class="muted">{{ money.format_amount(s.tiles.won_amount) or none_dash() }}</span></div>
+  <div class="stat-tile"><small>수주</small><strong class="num">{{ s.tiles.won }}건</strong><span class="muted">{{ money.format_amount(s.tiles.won_amount) or none_dash() }}{% if s.tiles.won_guess %} · {{ s.tiles.won_guess }}건은 예상 금액{% endif %}</span></div>
   <div class="stat-tile"><small>실패</small><strong class="num">{{ s.tiles.lost }}건</strong><span class="muted">{% for name, n in s.reasons.lost[:2] %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}</span></div>
   <div class="stat-tile"><small>수주율</small><strong class="num">{{ pct(s.tiles.win_rate) }}</strong><span class="muted">닫힌 {{ s.tiles.won + s.tiles.lost }}건 가운데</span></div>
   <div class="stat-tile"><small>평균 수주 기간</small><strong class="num">{{ days(s.tiles.avg_win_days) }}</strong><span class="muted">만든 날부터 수주까지</span></div>
@@ -49,6 +49,7 @@
   <section class="wide chart-card" aria-labelledby="h-months">
     <div class="hsec-head"><h2 id="h-months">달마다 수주 금액</h2></div>
     {{ say(read.won) }}
+    {% if s.tiles.won_guess %}<p class="muted small" id="won-guess">수주 금액을 아직 적지 않은 {{ s.tiles.won_guess }}건은 예상 금액으로 더했어요.</p>{% endif %}
     {% macro drawn(c, cls) %}
     <svg viewBox="0 0 {{ c.width }} {{ c.height }}" class="{{ cls }}" role="img" aria-label="{{ c.bars | map(attribute="title") | join(", ") }}">
       {% for t in c.ticks %}<line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}" class="grid"/><text x="{{ c.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end" class="axis">{{ t.label }}</text>{% endfor %}
@@ -61,7 +62,7 @@
     </svg>
     {% endmacro %}{{ drawn(chart, "wide-chart") }}{{ drawn(chart_narrow, "narrow-chart") }}
     <details class="chart-table"><summary>표로 보기</summary><table class="list-table keep-head"><thead><tr><th>달</th><th class="num">수주 금액</th><th class="num">수주</th><th class="num">실패</th></tr></thead>
-      <tbody>{% for m in s.months %}<tr><td>{{ m.label }}</td><td class="num">{{ money.format_amount(m.won_amount) or none_dash() }}</td><td class="num">{{ m.won }}</td><td class="num">{{ m.lost }}</td></tr>{% endfor %}</tbody></table></details>
+      <tbody>{% for m in s.months %}<tr><td>{{ m.label }}</td><td class="num">{{ money.format_amount(m.won_amount) or none_dash() }}{% if m.won_guess %} <small class="muted">{{ m.won_guess }}건은 예상 금액</small>{% endif %}</td><td class="num">{{ m.won }}</td><td class="num">{{ m.lost }}</td></tr>{% endfor %}</tbody></table></details>
   </section>
   <section class="narrow" aria-labelledby="h-reasons">
     <div class="hsec-head"><h2 id="h-reasons">왜 이기고 졌나</h2></div>
@@ -122,7 +123,8 @@
 <section class="card stat-defs" aria-labelledby="h-defs">
   <h2 id="h-defs">숫자를 세는 법</h2>
   <ul>
-    <li><b>수주·실패</b>: 영업기회마다 마지막 결과 하나만, 그렇게 닫은 날로 세요. 실패한 건을 다시 열어 수주하면 수주 하나예요 (업무 보고와 같은 기준). 까닭과 금액은 닫을 때의 값이에요.</li>
+    <li><b>수주·실패</b>: 영업기회마다 마지막 결과 하나만, 그렇게 닫은 날로 세요. 실패한 건을 다시 열어 수주하면 수주 하나예요 (업무 보고와 같은 기준). 까닭은 닫을 때의 값이에요.</li>
+    <li><b>수주 금액</b>: 수주한 건에 적은 수주 금액의 합. 아직 적지 않은 건은 수주할 때의 예상 금액으로 더하고, 몇 건인지 밝혀요.</li>
     <li><b>수주율</b>: 그렇게 센 수주와 실패 가운데 수주의 비율 (보류는 넣지 않아요).</li>
     <li><b>평균 머문 날</b>: 기간 안에 그 단계를 떠난 건들이 그 단계에 머문 날의 평균(괄호는 가운데 값). 단계 이력이 쌓이기 전 구간은 빼요.</li>
     <li><b>다음 단계로 / 실패로</b>: 기간 안에 그 단계를 떠난 건 중 뒤 단계(협상은 수주)로 간 비율 / 실패로 간 비율. 나머지는 보류·되돌림이에요.</li>

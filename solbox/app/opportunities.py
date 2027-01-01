@@ -449,7 +449,7 @@ NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due"
 
 
 def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝내고 다음 할 일 적기" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
     `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
     if not values["next_step"] and may_clear:
@@ -518,6 +518,7 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
 
 
 WON_GUESS = "지금은 예상 금액이에요. 결재된 금액으로 고쳐 주세요."
+WON_GUESS_WAITS = "결재일을 적으면 이 금액도 함께 저장해요."  # 결재일이 비어 있으면 채워 둔 예상 금액은 저장하지 않는다 (`parse_win_date`): 그 칸 바로 아래에서 말한다
 
 
 def won_amount_first(opp: Opportunity) -> dict:
@@ -579,6 +580,19 @@ def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
     화면은 이 번호를 `change` 로 보내고, 저장은 그 번호가 아직 마지막인지 다시 본다 (단계 이름이 같아도 그 사이 다시 바뀐 것이면 멈춘다)."""
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
     return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
+
+
+def edited_since_stage(db: Session, opp: Opportunity) -> bool:
+    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)의 값이 달라졌나 (고쳤다가 도로 돌려놓았으면 아니다).
+    단계를 되돌리면 이 글은 지워지거나 옛 값으로 바뀌므로, 그 뒤에 누가 고쳤으면 되돌리지 않는다 (2027-01-01)."""
+    from app import history
+
+    last = db.scalar(select(OpportunityStageChange.changed_at).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None:
+        return False
+    fields = db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last)).all()
+    notes = db.scalars(select(TextChange).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last)).all()
+    return history.differs(fields) or history.differs(notes)
 
 
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
@@ -704,7 +718,7 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
-STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
+STALE_FIX = {"overdue": ("끝내고 다음 할 일 적기", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
              "no_next": ("할 일 적기", "/opportunities/{id}?do=next#next-step"),
              "close_past": ("결정될 날 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}

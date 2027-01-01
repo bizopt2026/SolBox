@@ -192,7 +192,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
     left, stale, old = checks["left"], bool(p.deck_name) and deck_is_stale(p), bool(p.deck_name) and deck_is_old(p, decks_dir)
     build = Action("PPT 다시 만들기" if p.deck_name else "PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
-    if left:  # 확인하다 만 곳부터 이어서 본다. 확인할 때마다 구성안이 바뀐 것이 되므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
+    if left:  # 확인하다 만 곳부터 이어서 본다. 확인하다 글을 고칠 수 있으므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
         ready = bool(p.deck_name) and not stale and not old
         text = Say(f"보내기 전에 {left}곳을 확인해요.", "확인하지 않은 말이 PPT에 들어 있어요.") if ready else Say(f"확인할 곳 {left}곳을 봐요.", f"다 보면 PPT를 {'다시 ' if p.deck_name else ''}만들어요. 지금 만들면 확인하지 않은 말이 들어갈 수 있어요.")
         when = "PPT가 나왔어요" if ready else f"{len(p.outline['slides'])}장 가운데 {len(open_check_slides(p.outline))}장이 남았어요"
@@ -211,7 +211,8 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
         return step("deliver", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 활동 기록에 적어요."), "고객에게 전하기", download, Action("활동 기록 쓰기", f"/activities/new?customer_id={p.customer_id}"), when=seen_all)
     if opportunity is None:
         return step("no_opportunity", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 영업기회로 관리해요."), "영업기회 만들기", download, Action("영업기회 만들기", f"/opportunities/new?proposal_id={p.id}"), when=seen_all)
-    return step("done", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 영업기회에 적어요."), "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"), when=seen_all)
+    return step("done", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 영업기회에 적어요."), "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"), when=seen_all,
+                go=Action("고객 반응 적기", f"/opportunities/{opportunity.id}#rel-R6-activity"))  # 목록에서는 반응을 적는 자리로
 
 
 def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:
@@ -253,7 +254,7 @@ def amount_say(note: "lineage.AmountNote") -> str:
         return Say("수주 금액이 비어 있어요.", "계약 금액을 보고 적어요.")
     if not note.sure:
         return note.text
-    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", "맞는 금액으로 고쳐요.")
+    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", f"{note.pair}. 맞는 금액으로 고쳐요.")
 
 
 def amount_label(won: int | None) -> str:
@@ -289,6 +290,7 @@ def _flow_action(o: Opportunity, proposals: list[Proposal]) -> tuple[str, str, s
 
 WHEN = {  # 보조 버튼이 단계를 바꾸는 일이면 언제 누르는지 작은 글로 알린다
     "to_proposing": "제안서를 고객에게 전했으면 제안 중으로 바꿔요.", "proposal_done": "조건을 맞추기 시작했으면 협상으로 바꿔요.", "negotiating": "결과가 나왔으면 수주로 바꿔요."}
+FINISH_AND_NEXT = "끝내고 다음 할 일 적기"  # 누르면 다음 할 일 칸이 펴진다. 바로 끝나는 활동 기록의 할 일은 "끝냈어요" (같은 이름이면 무엇이 일어날지 모른다, 2027-01-01)
 TASK_SHOWN = 40  # 띠에 보이는 할 일의 글자 수
 
 
@@ -314,7 +316,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", Say("지금은 멈춘 건이에요.", "다시 하려면 아래에서 단계를 골라요."), "진행하지 않음")
     write = Action("할 일 적기", f"{url}?do=next#next-step", form="next")
-    finished = Action("끝냈어요", f"{url}?do=done#next-step", form="done")
+    finished = Action(FINISH_AND_NEXT, f"{url}?do=done#next-step", form="done")
     code, text, short, action = _flow_action(o, proposals)
     if o.next_step:
         task = ui.first_line(o.next_step, TASK_SHOWN) or o.next_step
@@ -410,10 +412,10 @@ def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Ac
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
     """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다.
-    보류한 솔루션은 새 제안을 권하지 않는다: 만들던 것만 이어서 하고, 없으면 멈춘 것이라고 말한다 (제안 후보에서도 빠진다, `proposals.candidate_condition`)."""
+    보류했거나 막 접수한 솔루션은 새 제안을 권하지 않는다(`ontology.STAGES_NOT_TO_OFFER`): 만들던 것만 이어서 하고, 없으면 보류는 멈춘 것이라고 말하고 접수는 고객 반응부터 묻게 한다."""
     url = f"/solutions/{s.id}"
     held = s.stage == ontology.STAGE_HOLD
-    new = None if held else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    new = None if s.stage in ontology.STAGES_NOT_TO_OFFER else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
     making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
         return NextStep("proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new, when=f"만들던 제안 {len(making)}건")
@@ -422,6 +424,8 @@ def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
         return NextStep("no_opportunity", Say("영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new, when=ontology.PROPOSAL_STATUSES[ontology.PROPOSAL_STATUS_DECK])
     if held:
         return NextStep("closed", Say("지금은 멈춘 솔루션이에요.", "다시 쓰려면 아래에서 준비 단계를 골라요."), ontology.STAGES[s.stage], url, when=ontology.STAGES[s.stage])
+    if new is None:
+        return NextStep("ask", Say("관심 있을 고객에게 먼저 물어봐요.", "들은 이야기를 적고, 아래에서 준비 단계를 올려요."), "고객 반응 묻기", url, Action("활동 기록 쓰기", f"/activities/new?solution_id={s.id}"), when=ontology.STAGES[s.stage])
     return NextStep("propose", Say("필요한 고객에게 제안해요.", "고객을 고르면 AI가 제안 방향을 만들어요."), "제안 만들기", url, replace(new, label="제안 만들기"), when=ontology.STAGES.get(s.stage, ""))
 
 
@@ -553,10 +557,17 @@ def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, 
     out = {}
     for p in _seen(db, user, rows):
         url, have, add = f"/partners/{p.id}", [s for s in p.solutions if s.candidate_since is None], Action("+ 솔루션 만들기", f"/solutions/new?partner_id={p.id}")
+        ready = [s for s in have if s.stage not in ontology.STAGES_NOT_TO_OFFER]
         if not have:
             out[p.id] = NextStep("solution", Say("솔루션을 등록해요.", "그래야 제안에 쓸 수 있어요."), "솔루션 등록", url, add, when="솔루션 0개")
-        elif len(have) == 1:
-            out[p.id] = NextStep("propose", "이 솔루션으로 제안해요.", "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={have[0].id}"), add, when="솔루션 1개")
+        elif not ready:  # 모두 막 접수했거나 멈춘 것: 제안을 권하지 않는다
+            fresh = [s for s in have if s.stage != ontology.STAGE_HOLD]
+            look = Action("솔루션 보기", f"/solutions/{(fresh or have)[0].id}" if len(fresh or have) == 1 else f"{url}#solutions")
+            say = Say("관심 있을 고객에게 먼저 물어봐요.", "솔루션의 준비 단계를 올리면 제안할 수 있어요.") if fresh else Say("지금은 모두 멈춘 솔루션이에요.", "다시 쓰려면 솔루션을 열어 준비 단계를 골라요.")
+            out[p.id] = NextStep("prepare", say, "솔루션 보기", url, look, add, when=f"솔루션 {len(have)}개")
+        elif len(ready) == 1:
+            say = "이 솔루션으로 제안해요." if len(have) == 1 else Say(f'"{ready[0].name}"{josa(ready[0].name, "으로/로")[len(ready[0].name):]} 제안해요.', "")
+            out[p.id] = NextStep("propose", say, "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={ready[0].id}"), add, when=f"솔루션 {len(have)}개")
         else:
             out[p.id] = NextStep("pick", "제안할 솔루션을 골라요.", "솔루션 고르기", url, Action("솔루션 고르기", f"{url}#solutions"), add, when=f"솔루션 {len(have)}개")
     return out
@@ -714,12 +725,15 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "applied":
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
         if made:
-            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 제안을 만들어요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 제안을 만들어요.")
+            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 내용을 확인해요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 내용을 확인해요.")
             return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
         return NextStep("done", Say("모두 저장했어요.", "더 올릴 자료가 있으면 이어서 올려요."), "더 올리기", url, more)
     if intake.status == "discarded":
         return NextStep("discarded", Say("버린 묶음이에요.", "파일은 그대로 있어요."), "버림", url, more)
     return None
+
+
+PROJECT_OVER = {"완료": Say("끝난 프로젝트예요.", "더 할 일은 없어요."), "중단": Say("멈춘 프로젝트예요.", "다시 하려면 \"고치기\"에서 상태를 바꿔요.")}
 
 
 def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:
@@ -744,6 +758,8 @@ def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, 
         if p.id in left:
             t, when = left[p.id]
             out[p.id] = NextStep("won_left", t.say, t.label, url, replace(t.action, form=""), log, when=when)
+        elif p.status in PROJECT_OVER:  # 끝났거나 멈춘 것에 일을 더 시키지 않는다 (여섯 번째 채점 2027-01-01). 더 적을 것이 있으면 아래 활동 기록에서 쓴다
+            out[p.id] = NextStep("closed", PROJECT_OVER[p.status], p.status, url, when=" · ".join(filter(None, (p.status, p.period))))
         else:
             out[p.id] = NextStep("log", "진행한 일을 적어요.", "활동 기록 쓰기", url, log, Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}"), when=" · ".join(filter(None, (ontology.PROJECT_STATUSES.get(p.status or "", ""), p.period))))
     return out
