@@ -21,9 +21,8 @@ def test_filter_button_name_and_reading_names(user_client, db):
     c = Customer(name="한빛물류")
     db.add_all([c, Opportunity(name="지붕 태양광", customer=c, stage="proposing")])
     db.commit()
-    for url in ("/opportunities", "/opportunities?view=board"):
-        page = user_client.get(url).text
-        assert re.search(r"<summary>(조건 고르기|급한 순 · 조건)<", page), url
+    for url, name in (("/opportunities", "급한 순 · 조건"), ("/opportunities?view=board", "조건 고르기")):  # 보드는 순서가 정해져 있어 정렬이 없다
+        assert f"<summary>{name}</summary>" in user_client.get(url).text, url
     page = user_client.get("/opportunities?stale=1&ai=1").text
     assert page.count('<span class="sr-only">(조건 끄기)</span>') == 2 and '<details class="tool-more" data-active="1" open>' in page
 
