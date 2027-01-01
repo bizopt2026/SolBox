@@ -339,13 +339,14 @@ def test_mine_button_for_unlinked_rows_sets_owner_and_links(user_client, db):
     db.commit()
     fid = a.follow_ups[0].id
     page = user_client.get(f"/activities/{a.id}").text
-    assert "내 담당으로 받기: 견적 송부" in page
+    assert "내 담당으로 받기" in page and f'name="ids" value="{fid}"' in page  # 띠가 먼저 말하는 일
     r = user_client.post(f"/follow-ups/{fid}/mine", follow_redirects=False)
     assert r.status_code == 303 and "notice=fu_mine" in r.headers["location"]
     db.expire_all()
     fu = db.get(FollowUp, fid)
     assert (fu.owner, fu.owner_user_id) == ("김민수", me.id)
-    assert "내 담당으로 받기: 견적 송부" not in user_client.get(f"/activities/{a.id}").text
+    page = user_client.get(f"/activities/{a.id}").text
+    assert f'name="ids" value="{fid}"' not in page and f'action="/follow-ups/{fid}/mine"' not in page
     assert user_client.get("/?fu=mine").status_code == 200
 
 

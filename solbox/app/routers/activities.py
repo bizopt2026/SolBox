@@ -689,23 +689,20 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user)
     strip_asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
     asks = strip_asks or activity_attach.can_name(db, user, a)  # 띠가 묻지 않아도 핵심 정보의 고객 줄에서 고를 수 있다 (새 모양 2027-01-01)
-    on_strip = {x.post for x in (ns.primary, ns.secondary) if x is not None and x.post} if ns is not None else set()  # 내 할 일은 큰 버튼, 남의 할 일은 보통 버튼
-    spoken = next((f for f in fu_rows if f"/follow-ups/{f['id']}/toggle" in on_strip), None)
-    if spoken is not None and spoken["who_kind"] == "none":  # 담당이 없는 일은 아래에도 둔다: 띠에는 끝내기만 있어 "내 담당으로 받기" 를 누를 자리가 필요하다
-        spoken = None
+    spoken = next((f for f in fu_rows if ns is not None and f["id"] == ns.task), None)
     left = [f for f in fu_rows if not f["done"] and f is not spoken]  # 띠가 큰 글로 말하는 할 일은 아래에 다시 적지 않는다
     left.sort(key=lambda f: ("mine", "none", "other").index(f["who_kind"]))  # 내 것 → 담당 없음 → 남의 것 (그 안은 기한순 그대로)
     names = [n.customer_name for n in activity_attach.nameless(a) if (n.customer_name or "").strip()]
     toggled = request.query_params.get(fu_lib.NOTICE_PARAM, "")
     return render(request, "activities/detail.html", status_code=status_code, activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
                   transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, tasks_left=left, tasks_done=[f for f in fu_rows if f["done"]], strip_task=spoken is not None,
-                  today=date.today(), strip_asks=strip_asks, asks=asks, taken_undo=fu_lib.taken_undo(request),
+                  today=date.today(), strip_asks=strip_asks, asks=asks,
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_choices=attachable,
                   attach_undo=activity_attach.undo_view(db, user, a, request.query_params.get(activity_attach.PARAM, "")),
                   ns=ns, ns_open="customer" if customer is not None or request.query_params.get("do") == "customer" else "",
                   nc=(customer or new_customer.offer(db, names[0] if names else "")) if asks else None,
                   customer_options=[("", "선택해 주세요"), *((c.id, c.name) for c in db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id)))] if asks else [],
-                  toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
+                  taken_undo=fu_lib.taken_undo(request), toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 

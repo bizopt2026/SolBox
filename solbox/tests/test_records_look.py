@@ -43,12 +43,12 @@ def test_record_reads_summary_then_tasks_then_needs(user_client, db):
     assert "되돌리기: 지난 일" in main
 
 
-def test_the_band_task_is_not_repeated_unless_it_has_no_owner(user_client, db):
-    """띠가 말하는 내 할 일은 아래에 다시 적지 않는다. 담당이 없으면 맡을 자리가 필요해 아래에도 둔다."""
+def test_the_band_task_is_not_repeated(user_client, db):
+    """띠가 말하는 할 일은 아래에 다시 적지 않는다: 담당이 없으면 띠에서 받고, 받으면 띠에서 끝낸다."""
     from app.models import User
     a = _record(db, follow_ups=[FollowUp(task="견적 보내기", position=0)])
     html = user_client.get(f"/activities/{a.id}").text
-    assert "견적 보내기" in band(html) and "내 담당으로 받기: 견적 보내기" in html
+    assert "견적 보내기" in band(html) and "내 담당으로 받기" in band(html) and "견적 보내기" not in html.split('<div class="dgrid')[1]
     a.follow_ups[0].owner_user_id = db.query(User).filter_by(username="kim").one().id
     db.commit()
     html = user_client.get(f"/activities/{a.id}").text
