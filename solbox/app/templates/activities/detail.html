@@ -24,7 +24,7 @@
     {% if activity.review_state == "pending" %}<section class="card stack memo-review-card boxed" aria-label="회의록 확인">{% if review.mine %}<div class="card-head"><h2>회의록 확인하기<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span></h2></div>{% endif %}{% include "activities/_review.html" %}</section>
     {% elif activity.review_state == "kept" %}<p class="memo-wait"><span class="badge {{ ont.tone_class("activity_review", "kept") }}">원문만</span> {% if transcript is not none %}AI 없이 보관한 기록이에요. 원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.{% else %}정리한 회의록이 없는 기록이에요.{% endif %}</p>{% endif %}
     {% if activity.summary_md and not review.mine %}
-    <section class="card" aria-labelledby="h-sum"><div class="card-head"><h2 id="h-sum">정리한 내용</h2></div><div class="md record-sum">{{ activity.summary_md | md }}</div>{% if activity.review_state == ont.REVIEW_DONE and activity.reviewed_at %}<p class="muted record-by">AI가 쓰고 {{ josa(meta.author or "기록한 사람", "이/가") }} 확인 · {{ ui.near_date(activity.reviewed_at, today) }}</p>{% endif %}</section>
+    <section class="card" aria-labelledby="h-sum"><div class="card-head"><h2 id="h-sum">정리한 내용</h2></div><div class="md record-sum">{{ activity.summary_md | md }}</div>{% if activity.review_state == ont.REVIEW_DONE and activity.reviewed_at %}<p class="muted record-by">AI가 쓰고 {{ josa(meta.author or "기록한 사람", "이/가") }} 확인 · {{ ui.short_date(activity.reviewed_at, today) }}</p>{% endif %}</section>
     {% endif %}
     {% if tasks_left or tasks_done %}
     <section class="card rows-card" aria-labelledby="h-tasks">
@@ -49,7 +49,7 @@
     <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="/activities/{{ activity.id }}/edit">고치기</a></div>
     <dl class="ki">
       {% if activity.customers or asks %}<div class="ki-row" data-row="customer"><dt>{{ ont.prop("opportunity", "customer") }}</dt><dd>{% for c in activity.customers %}<a href="/customers/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% else %}<span class="muted">없음</span> {% if strip_asks %}<a href="?do=customer#next-step">고르기</a>{% else %}<details class="ki-pick"{% if ns_open == "customer" %} open{% endif %}><summary>고르기</summary>{{ who_form }}</details>{% endif %}{% endfor %}</dd></div>{% endif %}
-      {% if activity.date %}<div class="ki-row"><dt>날짜</dt><dd><time datetime="{{ activity.date.isoformat() }}">{{ ui.near_date(activity.date, today) }}</time></dd></div>{% endif %}
+      {% if activity.date %}<div class="ki-row"><dt>날짜</dt><dd><time datetime="{{ activity.date.isoformat() }}">{{ ui.short_date(activity.date, today) }}</time></dd></div>{% endif %}
       <div class="ki-row"><dt>종류</dt><dd>{{ ont.ACTIVITY_KINDS.get(activity.kind, activity.kind) }}</dd></div>
       {% if who %}<div class="ki-row"><dt>만난 사람</dt><dd>{% for p in who %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{% if p.title %} <small class="muted">{{ p.title }}</small>{% endif %}{{ ", " if not loop.last }}{% endfor %}</dd></div>{% endif %}
       {% if meta.author %}<div class="ki-row"><dt>적은 사람</dt><dd>{{ meta.author }}</dd></div>{% endif %}

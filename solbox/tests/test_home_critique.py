@@ -221,6 +221,31 @@ def test_take_at_the_same_time_has_one_winner(app, user_client, db):
     assert all(owners[ids.index(i)] == (who, who) for who in got for i in got[who])
 
 
+def test_undo_does_not_take_back_a_row_someone_else_took_meanwhile(app, user_client, db):
+    """되돌리기가 줄을 읽은 바로 뒤에 다른 사람이 받았으면 그 사람의 것으로 남고, 아직 내 것인 줄만 되돌린다."""
+    from app import follow_ups as fu_lib
+    from app.models import FollowUp, User
+    from tests.conftest import make_user
+
+    a = _blank_fu(db, "", "", "")
+    ids, park = [f.id for f in a.follow_ups], make_user(db, "park").id
+    _take(user_client, ids)
+    with app.state.session_factory() as mine:
+        kim = mine.scalar(select(User).where(User.username == "kim"))
+        rows = [mine.get(FollowUp, i) for i in ids]
+        assert all(f.owner_user_id == kim.id and f.activity for f in rows)
+        mine.commit()
+        with app.state.session_factory() as other:
+            fu = other.get(FollowUp, ids[1])
+            fu.owner_user_id, fu.owner = park, "park"
+            other.get(FollowUp, ids[2]).done = True
+            other.commit()
+        given = fu_lib.give_back(mine, kim, rows, ids)
+        mine.commit()
+        assert [f.id for f in given] == ids[:1]
+    assert _owners(db, a) == [("", None), ("park", "park"), ("kim", "kim")]
+
+
 def test_late_undo_leaves_the_first_taker(app, user_client, db):
     a = _blank_fu(db, "")
     park, ids = _second_client(app, db), [a.follow_ups[0].id]

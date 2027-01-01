@@ -177,7 +177,7 @@ def test_related_dates_use_the_screen_format_but_the_mirror_stays_iso(db):
     db.add_all([c, a])
     db.commit()
     ui_note = next(i.note for g in relations.related_for_page(db, c, None) for i in g.items if i.label == "회의")
-    assert ui_note == "2025년 11월 14일"
+    assert ui_note == "25.11.14"
     iso_note = next(i.note for g in relations.related(db, c, viewer=None) for i in g.items if i.label == "회의")
     assert iso_note == "2025-11-14"
 
@@ -189,9 +189,16 @@ def test_short_date_shows_the_year_only_when_not_current():
 
     today = date(2026, 11, 20)
     assert ui.short_date(date(2026, 11, 14), today) == "11월 14일"
-    assert ui.short_date(date(2025, 11, 14), today) == "2025년 11월 14일"
-    assert ui.short_date(datetime(2025, 11, 14, 9, 5), today) == "2025년 11월 14일"
+    assert ui.short_date(date(2025, 11, 14), today) == "25.11.14"
+    assert ui.short_date(datetime(2025, 11, 14, 9, 5), today) == "25.11.14"
     assert ui.short_datetime(datetime(2026, 11, 14, 9, 5), today) == "11월 14일 09:05"
+    assert ui.short_datetime(datetime(2025, 11, 4, 9, 5), today) == "25.11.4 09:05"
+    # 앞으로 1년 안은 해가 바뀌어도 연도를 뺀다. 꼭 1년 뒤부터는 지난 그날과 헷갈리므로 붙인다
+    assert ui.short_date(date(2027, 1, 30), today) == "1월 30일" and ui.short_date(date(2027, 11, 19), today) == "11월 19일"
+    assert ui.short_date(date(2027, 11, 20), today) == "27.11.20" and ui.short_date(date(2028, 1, 30), today) == "28.1.30"
+    assert ui.short_date(date(2026, 1, 2), today) == "1월 2일" and ui.short_date(date(2025, 12, 31), today) == "25.12.31"
+    assert ui.short_month(date(2027, 1, 1), today) == "1월" and ui.short_month(date(2025, 12, 1), today) == "2025년 12월"
+    assert ui.full_datetime(datetime(2027, 1, 5, 14, 0)) == "2027년 1월 5일 14:00"
 
 
 # ---- I2: 대화는 맨 끝 말풍선만 갱신한다 ----
@@ -503,7 +510,7 @@ def test_source_chips_use_the_screen_date_but_the_deck_labels_stay_iso(db, setti
     db.add(a)
     db.commit()
     path = f"activities/2025/{a.id}.md"
-    assert SourceLookup(db, ui=True)(path)["label"] == "미팅 (2025년 11월 14일)"
+    assert SourceLookup(db, ui=True)(path)["label"] == "미팅 (25.11.14)"
     assert SourceLookup(db)(path)["label"] == "미팅 (2025-11-14)"  # 제안서 파일의 출처 글
 
 
@@ -513,5 +520,5 @@ def test_iso_date_text_helper():
     from app import ui
 
     today = date(2026, 11, 20)
-    assert ui.iso_date_text("2026-11-17", today) == "11월 17일" and ui.iso_date_text("2025-01-02", today) == "2025년 1월 2일"
+    assert ui.iso_date_text("2026-11-17", today) == "11월 17일" and ui.iso_date_text("2025-01-02", today) == "25.1.2"
     assert ui.iso_date_text("내일 오후", today) == "내일 오후" and ui.iso_date_text("2026-13-40", today) == "2026-13-40" and ui.iso_date_text(None, today) == ""

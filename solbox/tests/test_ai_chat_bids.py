@@ -69,7 +69,7 @@ def test_bid_notice_is_a_cowork_target(db):
     assert t.kinds == ("memo", "star", cowork.WEB_KIND)
     assert cowork.get_target(db, "bid_notice", n.id) is n and t.name(n) == n.title and t.detail_url(n) == f"/bids/{n.id}"
     facts = dict(t.facts(n))
-    assert facts["공고명"] == n.title and facts["기관"] == "○○시" and facts["추정가격"] == "32.5억" and facts["차수"] == "000"
+    assert facts["공고명"] == n.title and facts["기관"] == "○○시" and facts["추정가격"] == "32억 5천만 원" and facts["차수"] == "000"
     assert facts["마감"].startswith(n.closes_at.date().isoformat())
     assert ontology.COWORK_CHAT_STARTERS["bid_notice"] == ("참여할 만한지 봐 줘", "맞는 솔루션·파트너는?", "지금까지 대화로 결론을 정리해 줘")
     assert cowork.basis_rev(n) == guards.rev_of(n) != ""
@@ -81,7 +81,7 @@ def test_bid_text_has_notice_fields_and_candidates(db):
     n.candidates = [{"name": "가나전기", "biz_no": "1234567890", "wins": 3, "last_title": "△△ 조명 공사", "last_date": "2026-10-01", "last_amount": 3_000_000_000}]
     db.commit()
     text = cowork.cowork_items.bid_text(n)
-    for part in (n.title, "○○시", "○○시 도로과", "32.5억", "35.0억", n.closes_at.date().isoformat(), "000", "전기", "가나전기", "3건"):
+    for part in (n.title, "○○시", "○○시 도로과", "32억 5천만 원", "35억 원", n.closes_at.date().isoformat(), "000", "전기", "가나전기", "3건"):
         assert part in text, part
 
 

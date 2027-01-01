@@ -67,7 +67,7 @@ def test_reason_texts():
 
 def test_short_date():
     assert ui.short_date(date(2026, 12, 20), TODAY) == "12월 20일"
-    assert ui.short_date(date(2027, 1, 31), TODAY) == "2027년 1월 31일"
+    assert ui.short_date(date(2027, 1, 31), TODAY) == "1월 31일"
     assert ui.short_date(None, TODAY) == ""
 
 
@@ -120,7 +120,7 @@ def test_list_has_progress_columns_and_no_bm_column(user_client, db):
         assert label in head
     for gone in ("BM", "프로젝트", "검토 사업방식", "연결"):
         assert gone not in head
-    assert "12억" in page and "3.5억" in page
+    assert "12억 원" in page and "3억 5천만 원" in page
     assert "영업1팀" in page
 
 

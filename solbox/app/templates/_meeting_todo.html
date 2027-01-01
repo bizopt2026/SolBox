@@ -9,7 +9,7 @@
   <span class="todo-due{{ ' late' if f.rel.tone == 'bad' }}{{ ' none' if not f.due }}"{% if f.due %} title="{{ f.due.isoformat() }}"{% endif %}>{{ f.when }}</span>
   <div class="fu-body">
     {% if source %}<a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>{% else %}<span class="fu-task">{{ f.task }}</span>{% endif %}
-    <small class="fu-src">{% if source %}{% if f.who_kind != "mine" %}<span class="fu-who">{{ f.who_text }}</span> · {% endif %}<span class="fu-from">{% if f.activity.date %}{{ ui.near_date(f.activity.date, today) }} {% endif %}{{ f.activity.title or "활동 기록" }}</span>에서{% for cid, name in f.customers if name not in (f.activity.title or "") %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% else %}<span class="fu-who">{{ f.who_text }}</span>{% endif %}</small>
+    <small class="fu-src">{% if source %}{% if f.who_kind != "mine" %}<span class="fu-who">{{ f.who_text }}</span> · {% endif %}<span class="fu-from">{% if f.activity.date %}{{ ui.short_date(f.activity.date, today) }} {% endif %}{{ f.activity.title or "활동 기록" }}</span>에서{% for cid, name in f.customers if name not in (f.activity.title or "") %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% else %}<span class="fu-who">{{ f.who_text }}</span>{% endif %}</small>
   </div>
   {% if f.done %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
   {% elif f.who_kind == "none" %}{{ take_form(f) }}

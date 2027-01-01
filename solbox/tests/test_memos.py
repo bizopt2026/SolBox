@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 from conftest import make_user
 
-from app import thingz
+from app import thingz, ui
 from app.ai.queue import process_next
 from app.models import Activity, Memo, ThingzKey, User
 
@@ -112,7 +112,7 @@ def test_memo_box_in_today_menu_and_tabs(user_client, client, db):
     page = user_client.get("/memos").text
     assert "견적서 보내기" in page and "회의 준비" in page and "띵즈와 이어요" not in page
     assert f'href="/activities/new?memo={db.query(Memo).filter_by(source_id="t1").one().id}"' in page
-    assert "업무 › 한빛병원 제안" in page and "12월 8일" in page
+    assert "업무 › 한빛병원 제안" in page and ui.short_date(date(2026, 12, 8), date.today()) in page
     assert "견적서" in user_client.get("/memos?q=견적").text and "회의 준비" not in user_client.get("/memos?q=견적").text
 
 

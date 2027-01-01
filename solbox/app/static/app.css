@@ -3242,7 +3242,7 @@ a.fl-v:hover { color: var(--brand); }
 .count-pick .cp-name { margin-right: var(--s1); font-size: var(--fs-small); color: var(--ink-3); }
 .count-pick a[aria-current] .cp-name, .count-pick .cp-cell.on .cp-name { color: var(--ink); font-weight: var(--fw-strong); }
 .count-pick b { font-size: var(--fs-card); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.count-pick small { display: block; overflow: hidden; color: var(--ink-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+.count-pick small { display: block; color: var(--ink-3); font-size: var(--fs-small); font-variant-numeric: tabular-nums; line-height: 1.35; word-break: keep-all; }  /* 길면 두 줄: "실패·보류 2건 포함" 이 잘리지 않게 */
 
 .tools-plain .tool-search { order: -1; }
 .tools-plain .tool-more:not([open]) { margin-left: auto; }

@@ -41,7 +41,7 @@
 </section>
 <aside class="daside" aria-label="모은 기록">
   {% if step == "overview" %}<section class="card" aria-labelledby="h-acts"><h2 id="h-acts">모은 기록{% if data.activities %} <span class="count">{{ data.activities | length }}건</span>{% endif %}</h2>
-    {% if data.activities %}<ul class="ov-lines">{% for a in data.activities[-activity_preview:] | reverse %}<li><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a><small class="muted">{{ ui.near_date(parse_date(a.date), today) }}{% if a.customers %} · {{ a.customers | join(", ") }}{% endif %}</small></li>{% endfor %}</ul>
+    {% if data.activities %}<ul class="ov-lines">{% for a in data.activities[-activity_preview:] | reverse %}<li><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a><small class="muted">{{ ui.short_date(parse_date(a.date), today) }}{% if a.customers %} · {{ a.customers | join(", ") }}{% endif %}</small></li>{% endfor %}</ul>
     {% if data.activities | length > activity_preview %}<p class="muted report-note">외 {{ data.activities | length - activity_preview }}건은 <a href="?step=result">실적</a>에서</p>{% endif %}
     {% else %}<p class="muted">이 기간에 남긴 활동 기록이 없어요. <a href="/activities/new">활동 기록 쓰기</a></p>{% endif %}
   </section>{% endif %}

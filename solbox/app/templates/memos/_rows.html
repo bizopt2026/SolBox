@@ -18,7 +18,7 @@
     {% if s == "busy" %}<small class="memo-state" id="memo-state-{{ m.id }}">{{ busy_text(r, aig) }}</small>
     {% elif s == "failed" %}<small class="memo-state memo-err">{{ r.failure }}</small>
     {% else %}<small class="memo-sub">{{ (a.summary_md | summary_line(90) if a and a.summary_md else (m.notes | first_line)) or m.project or "" }}</small>{% endif %}
-    <small class="memo-sub2">{{ "짧은 메모 · " if (not r.long and s in ("todo", "failed", "skipped")) or s == "short" }}{{ "원문만 · " if s == "kept" }}{% if s == "review" %}<b class="memo-new">확인 전</b> · {% endif %}{{ "새 고객 이름 · " if s == "review" and r.new_names }}<span data-memo-who>{{ who or ("고객은 AI가 찾아요" if r.long and (edit or s == "busy") else "고객 없음") }}</span>{% if edit %}<b class="memo-new" data-memo-new hidden> 새 이름</b>{% endif %} · <span data-memo-day>{{ r.day.month }}월 {{ r.day.day }}일</span></small>
+    <small class="memo-sub2">{{ "짧은 메모 · " if (not r.long and s in ("todo", "failed", "skipped")) or s == "short" }}{{ "원문만 · " if s == "kept" }}{% if s == "review" %}<b class="memo-new">확인 전</b> · {% endif %}{{ "새 고객 이름 · " if s == "review" and r.new_names }}<span data-memo-who>{{ who or ("고객은 AI가 찾아요" if r.long and (edit or s == "busy") else "고객 없음") }}</span>{% if edit %}<b class="memo-new" data-memo-new hidden> 새 이름</b>{% endif %} · <span data-memo-day>{{ kdate(r.day) }}</span></small>
   </button>
   <div class="memo-act">
     {% if edit %}

@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import candidates as candidate_rules, guards, job_progress as _job_progress, job_tray, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui, visibility  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, job_progress as _job_progress, job_tray, labels, leftovers, materials, models, money, notices, ontology, redraw, scheduler, security, ui, visibility  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -675,9 +675,9 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["outline_is_legacy"] = outline_is_legacy
     from app.proposals import open_check_slides
     app.state.templates.env.globals["open_check_slides"] = open_check_slides
-    app.state.templates.env.globals["kdate"] = lambda d: ui.short_date(d, date.today())  # "11월 24일" (올해가 아니면 연도도)
+    app.state.templates.env.globals["kdate"] = lambda d: ui.short_date(d, date.today())  # "11월 24일", 다른 해는 "26.12.28"
     app.state.templates.env.globals["kdatetime"] = lambda d: ui.short_datetime(d, date.today())  # "11월 24일 14:30"
-    app.state.templates.env.globals["kmonth"] = lambda d: ui.short_month(d, date.today())  # "3월" (올해가 아니면 연도도, 5차 F14)
+    app.state.templates.env.globals["kmonth"] = lambda d: ui.short_month(d, date.today())  # "3월" (다른 해는 연도도, 5차 F14)
     app.state.templates.env.globals["now_ts"] = lambda: int(time.time())  # "새로 고침" 링크가 늘 새 주소가 되게
     app.state.templates.env.globals["ui"] = ui
     app.state.templates.env.globals["rev_of"] = guards.rev_of  # 고치기 폼의 숨은 고침 표시 (app/guards.py)
@@ -713,6 +713,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.filters["summary_line"] = ui.summary_line  # 정리본 한 줄 요약 (제목 줄·참석자 건너뜀)
     app.state.templates.env.filters["period_text"] = ui.period_text  # 연·월 범위 기간 글을 화면 날짜 규칙으로 (6차 F23)
     app.state.templates.env.filters["tel_links"] = ui.tel_links  # 글 속 전화번호를 tel: 링크로 (5차)
+    app.state.templates.env.filters["amount_text"] = money.shown_text  # 칸에 적은 금액 글 -> "3억 5천만 원" (접힌 줄과 글로 보이는 값)
     app.state.templates.env.filters["kdate_text"] = lambda t: ui.iso_date_text(t, date.today())  # ISO 날짜 글 -> "11월 17일"
     @pass_context
     def md_filter(ctx, text):

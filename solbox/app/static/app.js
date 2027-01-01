@@ -814,12 +814,13 @@
       target.querySelectorAll("details.trend-card, details.plan-edit").forEach(function (d) { d.open = b.dataset.open === "1"; });
     });
   });
-  // 날짜 글: "2026-11-17" -> "11월 17일" (올해가 아니면 "2025년 11월 17일"). 서버의 ui.short_date 와 같은 모양
+  // 날짜 글: "2026-11-17" -> "11월 17일" (다른 해는 "25.11.17", 앞으로 1년 안이면 연도를 뺌). 서버의 ui.short_date 와 같은 규칙
   function kdateText(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((text || "").trim());
     if (!m) return text;
-    var day = (+m[2]) + "월 " + (+m[3]) + "일";
-    return +m[1] === new Date().getFullYear() ? day : m[1] + "년 " + day;
+    var now = new Date(), ahead = +m[1] - now.getFullYear(), day = (+m[2]) + "월 " + (+m[3]) + "일";
+    var near = ahead === 0 || (ahead === 1 && +m[2] * 100 + +m[3] < (now.getMonth() + 1) * 100 + now.getDate());
+    return near ? day : m[1].slice(2) + "." + (+m[2]) + "." + (+m[3]);
   }
   // 올리기 확인 화면: 고치기를 닫을 때 요약 갱신, 제외 체크에 따라 저장 막대의 건수 갱신
   document.querySelectorAll(".plan-item").forEach(function (card) {
@@ -1341,7 +1342,7 @@
       var c = row.querySelector("[data-memo-customer]"), d = row.querySelector("[data-memo-date]");
       var who = row.querySelector("[data-memo-who]"), day = row.querySelector("[data-memo-day]");
       if (c && who) who.textContent = c.value.trim() || (c.placeholder === "AI가 찾아요" ? "고객은 AI가 찾아요" : "고객 없음");
-      if (d && day && d.value) { var md = d.value.slice(5).split("-").map(Number); day.textContent = md[0] + "월 " + md[1] + "일"; }
+      if (d && day && d.value) day.textContent = kdateText(d.value);
     }
     list.addEventListener("change", function (e) {
       if (e.target.matches("[data-memo-customer]")) checkCustomer(e.target);

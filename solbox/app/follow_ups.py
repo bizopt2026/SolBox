@@ -97,6 +97,24 @@ def take_free(db: Session, user, rows: Sequence[FollowUp]) -> tuple[list[FollowU
     return taken, blank
 
 
+def give_back(db: Session, user, rows: Sequence[FollowUp], blank: Sequence[int]) -> list[FollowUp]:
+    """방금 받은 줄을 되돌린다: 아직 내 담당인 남은 일만 계정 담당을 풀고, `blank` 줄은 담당 글도 비운다. 되돌린 줄을 돌려준다.
+    받을 때처럼 조건을 붙인 UPDATE 로 정한다: 그 사이 다른 사람이 받은 줄은 그 사람의 것으로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
+    from app import guards
+
+    given = []
+    for fu in rows:
+        values = {"owner_user_id": None} | ({"owner": ""} if fu.id in blank else {})
+        if db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == user.id)
+                      .values(**values).execution_options(synchronize_session=False)).rowcount:
+            given.append(fu)
+    for fu in rows:
+        db.expire(fu)
+    for a in {fu.activity_id: fu.activity for fu in given}.values():
+        guards.touch(a, user)
+    return given
+
+
 UNDO_PARAM = "fu_undo"  # 되돌린 뒤: 같은 자리 같은 모양의 안내를 "되돌렸어요" 로, 되돌리기 버튼 없이 (8차 비평 F13)
 
 
@@ -130,7 +148,7 @@ def rows(db: Session, pairs: Sequence[tuple[FollowUp, Activity]], today: date, w
             "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "activity": a,
             "overdue": bool(fu.due and fu.due < today and not fu.done),
             "rel": ui.relative_due(fu.due, today, fu.done), "customers": customers.get(a.id, []),
-            "when": "날짜 없음" if fu.due is None else ui.near_date(fu.due, today) if fu.done or abs((fu.due - today).days) > 1 and fu.due > today else ui.relative_due(fu.due, today).text,  # 좁은 날짜 칸: 반년 안이면 해를 붙이지 않는다
+            "when": "날짜 없음" if fu.due is None else ui.short_date(fu.due, today) if fu.done or abs((fu.due - today).days) > 1 and fu.due > today else ui.relative_due(fu.due, today).text,  # 좁은 날짜 칸
         })
     return out
 

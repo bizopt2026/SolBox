@@ -237,3 +237,28 @@ def test_chat_answer_marks_other_team_record(db, settings):
 def test_proposal_prompts_require_paths_for_other_team_records(name):
     text = (PROMPTS / f"{name}.md").read_text(encoding="utf-8")
     assert "다른 팀 기록" in text and "그 경로를 꼭 적으세요" in text
+
+
+@pytest.mark.parametrize("told", ["1억 2천만 원", "7천만 원", "1,234억 5천만 원", "3만 5천 원", "1.3억", "3,600만 원"])
+def test_an_amount_the_source_does_not_have_is_caught_however_it_is_written(tmp_path, told):
+    """읽는 대로 적은 금액은 작은 수 둘로 읽혀 검사를 지나갔다 ("1억 2천만 원" → 1과 2). 이제 금액 하나로 견준다."""
+    src = _write(tmp_path, "s.md", "구축비 9.9억 원, 1단계 2곳")
+    assert len(unverified_numbers([f"구축비 {told}"], tmp_path, [src])) == 1
+
+
+@pytest.mark.parametrize("told, have", [("1억 2천만 원", "1.2억"), ("1.2억 원", "1억 2천만 원"), ("7천만 원", "7,000만 원"), ("1,234억 5천만 원", "1,234.5억 원"), ("3,500만 원", "3천 5백만 원"), ("3,500만 원", "3,500만 원"), ("1.2억", "1.2억")])
+def test_the_same_amount_matches_in_either_shape(tmp_path, told, have):
+    src = _write(tmp_path, "s.md", f"구축비는 {have}이에요.")
+    assert unverified_numbers([f"구축비 {told}"], tmp_path, [src]) == []
+
+
+def test_price_slides_ranges_and_reports_read_spoken_amounts(tmp_path):
+    from app import deck_sources, reports
+    from app.proposals import _numbers, price_spec_notes
+
+    assert all(deck_sources.is_price({"kind": "bullets", "bullets": [f"구축비 {x}"]}) for x in ("1억 2천만 원", "7천만 원", "1,234억 5천만 원", "1.2억", "3,500만 원"))
+    src = _write(tmp_path, "s.md", "43인치 견적 1억 2천만 원~1억 5천만 원\n55인치 견적 2억 1천만 원~2억 4천만 원")
+    assert price_spec_notes({"kind": "bullets", "bullets": ["43인치 가격 1.2억~1.5억 원"]}, tmp_path, [src]) == []
+    assert len(price_spec_notes({"kind": "bullets", "bullets": ["가격 1억 2천만 원~2억 4천만 원"]}, tmp_path, [src])) == 1  # 두 규격을 섞은 범위
+    assert _numbers(["1억 2천만 원"]) == _numbers(["1.2억"]) == {"1.2"}
+    assert reports._bad_numbers("수주 1억 2천만 원", ({1, 2}, set())) == ["1.2"]

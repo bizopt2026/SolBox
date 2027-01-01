@@ -98,7 +98,7 @@ def test_count_pick_says_count_and_amount_per_stage(world):
     assert {k: v[0] for k, v in cells.items()} == {"전체": 9, "발굴": 3, "제안 중": 3, "협상": 1, "수주": 1}
     assert cells["전체"][1].startswith("진행 중 4억") and "금액 없는 4건 빼고" in cells["전체"][1]  # 끝난 건의 금액은 더하지 않는다
     assert cells["전체"][1].endswith("실패 1건 포함") and cells["전체"][0] == sum(v[0] for k, v in cells.items() if k != "전체") + 1  # 칸이 없는 건은 전체 칸이 말한다
-    assert cells["수주"][1] == "9억" and cells["협상"][1] == "2.5억"
+    assert cells["수주"][1] == "9억 원" and cells["협상"][1] == "2억 5천만 원"
     nav = re.search(r'<nav class="count-pick.*?</nav>', page, re.S)[0]
     for href, name in re.findall(r'<a href="([^"]+)"[^>]*><span class="cp-name">([^<]+)', nav):
         assert len(_names(kim.get(href.replace("&amp;", "&")).text)) == cells[name][0], name
@@ -148,11 +148,11 @@ def test_no_list_explains_itself_under_the_title(user_client, url):
 
 
 def test_phone_shows_two_lines_per_row():
-    phone = CSS[CSS.index(".count-pick {"):].split("@media (max-width: 600px)")[1]
+    phone = CSS[CSS.index("\n.count-pick {"):].split("@media (max-width: 600px)")[1]
     assert ".count-pick small { display: none; }" in phone and "repeat(3, minmax(0, 1fr))" in phone
     assert re.search(r"\.line-table \.lt-low \{ display: flex;", phone) and ".line-table .lt-side { display: block;" in phone
     assert all(f"> .tool-more:not([open])) > {x} {{ display: none; }}" in phone for x in (".tool-search:not(.has-q)", ".fu-bulk-mode:not([open])"))  # 찾기 칸은 화면에 하나, 여러 개 고르기는 조건 안
-    assert "min-height: 44px" in phone.split(".count-pick a {")[1].split("}")[0]
+    assert "min-height: 44px" in phone.split(".count-pick a, .count-pick .cp-cell {")[1].split("}")[0]
 
 
 def test_find_row_says_the_order_and_keeps_every_tool(world):

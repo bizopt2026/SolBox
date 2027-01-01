@@ -191,12 +191,12 @@ def _spoken_days(unit: str, start: date, end: date, now: date) -> str:
     """"1월 4일 ~ 1월 10일", 월간 "2027년 1월": 화면에서 읽는 기간."""
     if unit == "month":
         return f"{start.year}년 {start.month}월"
-    return ui.near_date(start, now) + (f" ~ {ui.near_date(end, now)}" if end != start else "")
+    return ui.short_date(start, now) + (f" ~ {ui.short_date(end, now)}" if end != start else "")
 
 
 def _spoken_period(r: Report, now: date) -> str:
     """"주간 · 12월 28일(월) ~ 1월 3일(일)": 큰 글 위의 작은 글에 쓰는 기간 (기계가 읽는 기간은 `period_text`)."""
-    day = lambda d: f"{ui.near_date(d, now)}({ui.WEEKDAYS[d.weekday()]})"  # noqa: E731
+    day = lambda d: f"{ui.short_date(d, now)}({ui.WEEKDAYS[d.weekday()]})"  # noqa: E731
     unit = ontology.REPORT_UNITS.get(r.unit, "")
     if r.unit == "month":
         return f"{unit} · {r.period_start.year}년 {r.period_start.month}월"
@@ -226,7 +226,7 @@ def _do_now(db: Session, r: Report, step: str, user: User, check: list, plan: li
         return {"when": when, "hue": hue, "text": text, "note": note, "act": act, "second": second}
 
     if r.status == ontology.REPORT_STATUS_CONFIRMED:
-        when = f"{ui.near_date(r.confirmed_at, now)}에 확정" if r.confirmed_at else "확정했어요"
+        when = f"{ui.short_date(r.confirmed_at, now)}에 확정" if r.confirmed_at else "확정했어요"
         back = {"label": "확정 풀고 고치기", "post": f"/reports/{r.id}/unconfirm", "ask": "확정을 풀면 만든 파일이 지워져요. 다시 확정한 뒤 새로 만들어야 해요. 풀까요?" if files else ""} if unlock else None
         build = {"label": "파일 만들기", "form": "report-build"} if step == "files" else {"label": "파일 만들기", "href": "?step=files#report-files"}
         if file_error:
