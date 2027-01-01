@@ -35,5 +35,5 @@
 {% elif pg.items %}
 <div class="tablewrap"><table class="list-table">{{ thead() }}<tbody>{{ rows(pg.items) }}</tbody></table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(searching, "아직 고객 니즈가 없어요. 활동 기록을 쓰면 AI 정리가 니즈를 뽑아 주고, 여기서 직접 추가할 수도 있어요.", "/needs/new", "+ 고객 니즈 만들기", clear_url="/needs") }}{% endif %}
+{% else %}{{ empty_list(searching, "아직 고객 니즈가 없어요. 활동 기록을 쓰면 AI 정리가 니즈를 뽑아 주고, 여기서 직접 만들 수도 있어요.", "/needs/new", "+ 고객 니즈 만들기", clear_url="/needs") }}{% endif %}
 {% endblock %}

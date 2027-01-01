@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import later, known, page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning, ai_attrs, ai_note, bt_picker %}
-{% block title %}{{ ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션" }} {{ "수정" if solution else "만들기" }}{% endblock %}
+{% block title %}{{ ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션" }} {{ "고치기" if solution else "만들기" }}{% endblock %}
 {% block content %}
-{{ page_header((ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션") ~ " " ~ ("수정" if solution else "만들기"), crumbs=ui.candidate_crumbs(solution.name, "/research/candidates/" ~ solution.id, "수정") if is_candidate(solution) else ui.crumbs("solution", solution.name if solution else none, ("/solutions/" ~ solution.id) if solution else none, "수정" if solution else "만들기"), sub=(solution.name if solution else none)) }}
+{{ page_header((ont.CANDIDATE_PLACES["candidate"] if is_candidate(solution) else "솔루션") ~ " " ~ ("고치기" if solution else "만들기"), crumbs=ui.candidate_crumbs(solution.name, "/research/candidates/" ~ solution.id, "고치기") if is_candidate(solution) else ui.crumbs("solution", solution.name if solution else none, ("/solutions/" ~ solution.id) if solution else none, "고치기" if solution else "만들기"), sub=(solution.name if solution else none)) }}
 {{ form_error(error) }}
 {% if job %}
 <section class="card">{% include "jobs/_status.html" %}</section>
@@ -17,7 +17,7 @@
 {% endif %}
 <form method="post" action="{{ "/solutions/" ~ solution.id if solution else "/solutions" }}" class="form-page ask">
   {% if solution %}{{ rev_fields(solution, conflict, "/solutions/" ~ solution.id) }}{% else %}{{ form_token() }}{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if solution else "그래도 새로 만들기") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if solution else "그래도 만들기") }}
   <div class="fgrid">
     {{ text_field("이름", "name", form.name, required=true, native_required=true, error=error, placeholder="예: 주차장 태양광") }}
     {{ text_field("한 줄 소개", "summary", form.summary, placeholder="예: 주차장 지붕에 태양광을 얹어 전기료를 줄여요" if not solution else none) }}

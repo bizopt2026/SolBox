@@ -347,7 +347,7 @@ def test_deleting_with_broken_marks_leaves_nothing_even_after_the_next_upload(us
     f = _row(db, "비밀.txt")
     _drop_line(_md(settings, s), f"<!-- solbox:end {f.id} -->")
     r = user_client.post(f"/files/{f.id}/delete")
-    assert "자료를 삭제했어요." in r.text
+    assert "자료를 지웠어요." in r.text
     _upload(user_client, s, ("새것.txt", "새 글".encode()))
     folder = _md(settings, s).parent
     everything = "".join(p.read_text(encoding="utf-8") for p in folder.glob("*.md"))
@@ -363,7 +363,7 @@ def test_text_of_unknown_owner_is_kept_and_told_on_screen(user_client, db, setti
     _drop_line(md, f"<!-- solbox:end {f.id} -->")
     md.write_text(md.read_text(encoding="utf-8").replace("지울 글", "지울 글을 사람이 고침"), encoding="utf-8")  # 글자 수도 맞지 않는다
     r = user_client.post(f"/files/{f.id}/delete")
-    assert "뽑아 둔 글이 일부 남아 있을 수 있어요" in r.text and "자료를 삭제했어요." not in r.text
+    assert "뽑아 둔 글이 일부 남아 있을 수 있어요" in r.text and "자료를 지웠어요." not in r.text
     aside, = md.parent.glob("자료글-못읽음-*.md")
     assert "지울 글을 사람이 고침" in aside.read_text(encoding="utf-8") and "남길 글" not in aside.read_text(encoding="utf-8")
     assert "사람이 고침" not in md.read_text(encoding="utf-8") and "남길 글" in md.read_text(encoding="utf-8")

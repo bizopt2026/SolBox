@@ -37,11 +37,11 @@ def test_solution_list_header_count_and_register_button(user_client, db):
 
 def test_empty_states(user_client, db):
     html = user_client.get("/solutions").text
-    assert "아직 등록된 솔루션이 없어요." in html and "<table" not in html
+    assert "아직 솔루션이 없어요." in html and "<table" not in html
     db.add(Solution(name="A", created_by_id=1))
     db.commit()
     assert "조건에 맞는 항목이 없어요." in user_client.get("/solutions?q=zzz").text
-    assert "아직 등록된 고객이 없어요." in user_client.get("/customers").text
+    assert "아직 고객이 없어요." in user_client.get("/customers").text
     assert "아직 만든 제안이 없어요." in user_client.get("/proposals").text
 
 

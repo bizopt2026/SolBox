@@ -44,6 +44,6 @@
   {% endif %}
   {% endif %}
   {% with similar_title="낱말이 비슷한 다른 고객의 니즈" %}{% include "needs/_similar.html" %}{% endwith %}
-  {% if blank_needs %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ blank_needs }}건 보기</a></p>{% endif %}
+  {% if blank_needs %}<p class="muted rel-more">분야를 안 적은 니즈 {{ blank_needs }}건 · <a href="/needs?field_id=none">모두 보기</a></p>{% endif %}
 </section>
 {% endif %}

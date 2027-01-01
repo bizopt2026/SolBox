@@ -30,6 +30,6 @@
       {% for code, text in kinds.items() %}<label class="check"><input type="checkbox" name="kinds" value="{{ code }}"{% if code in form.kinds %} checked{% endif %}> {{ text }}</label>{% endfor %}
     </fieldset>
   </section>
-  <div class="row savebar static"><button type="submit" class="primary">저장</button><a class="button" href="/bids">취소</a></div>
+  <div class="row savebar static"><button type="submit" class="primary">저장</button><a class="button" href="/bids">그만두기</a></div>
 </form>
 {% endblock %}

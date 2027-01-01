@@ -167,13 +167,13 @@ def conflict_of(db: Session, kind: str, keep, absorb) -> str:
             ca, cb = db.get(Customer, a), db.get(Customer, b)
             return (f"두 파트너가 서로 다른 고객과 '같은 회사' 로 이어져 있어요: '{keep.name}' ↔ 고객 '{ca.name if ca else a}', "
                     f"'{absorb.name}' ↔ 고객 '{cb.name if cb else b}'. 어느 쪽을 남길지 짐작하지 않아요. "
-                    "먼저 두 고객이 같은 회사라면 고객끼리 합치거나, 파트너 수정 화면에서 한쪽 연결을 풀어 주세요.")
+                    "먼저 두 고객이 같은 회사라면 고객끼리 합치거나, 파트너 고치기 화면에서 한쪽 연결을 풀어 주세요.")
     else:
         pk, pa = same_company.partner_of(db, keep), same_company.partner_of(db, absorb)
         if pk is not None and pa is not None:
             return (f"두 고객이 서로 다른 파트너와 '같은 회사' 로 이어져 있어요: '{keep.name}' ↔ 파트너 '{pk.name}', "
                     f"'{absorb.name}' ↔ 파트너 '{pa.name}'. 어느 쪽을 남길지 짐작하지 않아요. "
-                    "먼저 두 파트너가 같은 회사라면 파트너끼리 합치거나, 고객 수정 화면에서 한쪽 연결을 풀어 주세요.")
+                    "먼저 두 파트너가 같은 회사라면 파트너끼리 합치거나, 고객 고치기 화면에서 한쪽 연결을 풀어 주세요.")
     return ""
 
 

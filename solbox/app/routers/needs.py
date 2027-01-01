@@ -23,7 +23,7 @@ from app.security import require_user
 router = APIRouter(prefix="/needs")
 
 CONTENT_REQUIRED = ui.FieldError("니즈 내용을 적어 주세요.", "content")
-CUSTOMER_REQUIRED = ui.FieldError("고객을 골라 주세요. 직접 추가하는 니즈는 등록된 고객이 있어야 해요.", "customer_id")
+CUSTOMER_REQUIRED = ui.FieldError("고객을 골라 주세요. 직접 만드는 니즈는 등록된 고객이 있어야 해요.", "customer_id")
 BAD_CUSTOMER = ui.FieldError("알 수 없는 고객이에요. 목록에서 다시 골라 주세요.", "customer_id")
 BAD_STATUS = ui.FieldError("알 수 없는 상태예요. 목록에서 다시 골라 주세요.", "status")
 GROUPS = {"customer": "고객", "field": "분야"}
@@ -272,7 +272,7 @@ def set_field(need_id: int, field_id: str = Form(""), back: str = Form(""), user
 def load_deletable(db: Session, user: User, need_id) -> CustomerNeed:
     need = get_or_404(db, CustomerNeed, need_id)
     if not needs_lib.can_delete_need(user, need):
-        raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있어요.")
+        raise HTTPException(status_code=403, detail="내가 만든 것만 지울 수 있어요.")
     return need
 
 

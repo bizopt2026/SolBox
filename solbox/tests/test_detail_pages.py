@@ -51,9 +51,9 @@ def test_header_actions_respect_delete_permission(user_client, db):
             assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in page.split('id="more"')[1].split('<aside class="daside"')[0]
             assert "/delete" not in user_client.get(f"{path}/{others[path].id}").text
             continue
-        assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in head and head.index("ghost danger") < head.index("수정"), path
+        assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in head and head.index("ghost danger") < head.index("고치기"), path
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{others[path].id}").text, re.S).group(0)
-        assert "/delete" not in head and "수정" in head, path
+        assert "/delete" not in head and "고치기" in head, path
 
 
 def test_primary_actions_link_to_working_routes(user_client, db):

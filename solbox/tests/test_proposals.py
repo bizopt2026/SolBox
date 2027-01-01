@@ -261,7 +261,7 @@ def test_customer_with_proposals_cannot_be_deleted(user_client, db):
     db.add(Proposal(customer_id=c.id)); db.commit()
     r = user_client.post(f"/customers/{c.id}/delete")
     assert r.status_code == 400
-    assert "제안 건이 있는 고객은 삭제할 수 없어요." in r.text
+    assert "제안 건이 있는 고객은 지울 수 없어요." in r.text
     assert db.get(Customer, c.id) is not None
 
 

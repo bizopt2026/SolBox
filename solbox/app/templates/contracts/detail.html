@@ -19,7 +19,7 @@
 <div class="dgrid">
   <div class="dmain">
     <section class="card" aria-labelledby="c-basic">
-      <div class="card-head"><h2 id="c-basic">기본 정보</h2><a class="small" href="/contracts/{{ cid }}/edit">수정</a></div>
+      <div class="card-head"><h2 id="c-basic">기본 정보</h2><a class="small" href="/contracts/{{ cid }}/edit">고치기</a></div>
       <dl class="props">
         <dt>{{ ont.prop("contract", "party") }}</dt><dd>{% if c.customer %}<a href="/customers/{{ c.customer_id }}">{{ c.customer.name }}</a> <span class="muted">(고객)</span>{% elif c.partner %}<a href="/partners/{{ c.partner_id }}">{{ c.partner.name }}</a> <span class="muted">(파트너)</span>{% else %}<span class="muted">없음</span>{% endif %}</dd>
         {% if parties %}<dt>{{ ont.prop("contract", "extra_parties") }}</dt><dd>{% for p in parties %}<a href="/{{ 'customers' if p.kind == 'customer' else 'partners' }}/{{ p.ref }}">{{ p.name or "(지워진 기록)" }}</a>{% if p.role %} <span class="muted">· {{ p.role }}</span>{% endif %}{{ ", " if not loop.last }}{% endfor %}</dd>{% endif %}
@@ -42,14 +42,14 @@
 
     {% if c.special_notes %}
     <section class="card" aria-labelledby="c-notes">
-      <div class="card-head"><h2 id="c-notes">{{ ont.prop("contract", "special_notes") }}</h2><a class="small" href="/contracts/{{ cid }}/edit">수정</a></div>
+      <div class="card-head"><h2 id="c-notes">{{ ont.prop("contract", "special_notes") }}</h2><a class="small" href="/contracts/{{ cid }}/edit">고치기</a></div>
       <p class="memo-text">{{ c.special_notes }}</p>
     </section>
     {% endif %}
 
     <section class="card" aria-labelledby="c-wait">
       <div class="card-head"><h2 id="c-wait">회신 대기·알림 날짜</h2></div>
-      {% if c.waiting_since %}<p><b>{{ c.waiting_to or "상대방" }}</b>에게 {{ kdate(c.waiting_since) }} 보냄{% if c.waiting_what %} · {{ c.waiting_what }}{% endif %} <span class="badge {{ 'tone-warn' if waiting and waiting > 7 else 'tone-slate' }}">{{ waiting }}일째 기다림</span></p>{% else %}<p class="muted">기다리는 회신이 없어요. 보냈으면 "수정"에서 보낸 날을 적어 주세요.</p>{% endif %}
+      {% if c.waiting_since %}<p><b>{{ c.waiting_to or "상대방" }}</b>에게 {{ kdate(c.waiting_since) }} 보냄{% if c.waiting_what %} · {{ c.waiting_what }}{% endif %} <span class="badge {{ 'tone-warn' if waiting and waiting > 7 else 'tone-slate' }}">{{ waiting }}일째 기다림</span></p>{% else %}<p class="muted">기다리는 회신이 없어요. 보냈으면 "고치기"에서 보낸 날을 적어 주세요.</p>{% endif %}
       {% if alerts %}<ul class="plain">{% for a in alerts %}<li>{{ a.label }}: <b>{{ kdate(a.day) }}</b>{% if a.past %} <span class="badge tone-bad">지남</span>{% endif %}</li>{% endfor %}</ul>
       <p class="muted small">알림 날짜는 기간·해지 조건에서 계산해 보여 주기만 해요.</p>{% else %}<p class="muted small">종료일을 적으면 해지 통지 기한·만료 {{ 30 }}일 전 날짜를 계산해 보여 줘요.</p>{% endif %}
     </section>
@@ -76,7 +76,7 @@
           </table></div>
           <p class="help">칸을 모두 비운 줄은 지워져요. 저장하면 검토 이력에 날짜·검토자·한 줄 요약이 남아요.</p>{% else %}<p class="muted">아직 검토 의견이 없어요.</p>{% endif %}
           {# 새 줄은 "+ 추가" 를 눌러야 펴진다 (직관성 개선 2027-01-01). 접혀 있어도 폼의 칸이라 빈 줄로 함께 가고, 빈 줄은 저장하지 않는다 #}
-          <details class="add-fold"{% if ask == "review" and newest %} open{% endif %}><summary>+ 검토 의견 추가</summary>
+          <details class="add-fold"{% if ask == "review" and newest %} open{% endif %}><summary>+ 검토 의견 적기</summary>
             <div class="fgrid" id="rv-new-{{ v.id }}"><div class="gridrow wide">
               <input type="hidden" name="rv_id" value="">
               <label>조항 <input name="rv_clause" placeholder="예: 33.4조"></label>
@@ -89,9 +89,9 @@
           <div class="row"><button type="submit" class="small">검토 의견 저장</button></div>
         </form>
       </details>
-      {% else %}<p class="muted">아직 받은 계약서가 없어요. "+ 계약서 버전 추가"로 더하면 버전마다 검토 의견을 적을 수 있어요.</p>{% endfor %}
+      {% else %}<p class="muted">아직 받은 계약서가 없어요. "+ 새 계약서 올리기"로 더하면 버전마다 검토 의견을 적을 수 있어요.</p>{% endfor %}
       {% set vf = form["values"] if form.which == "version" else {} %}
-      <details class="add-fold" id="version-add"{% if ask == "version" or form.which == "version" %} open{% endif %}><summary>+ 계약서 버전 추가</summary>
+      <details class="add-fold" id="version-add"{% if ask == "version" or form.which == "version" %} open{% endif %}><summary>+ 새 계약서 올리기</summary>
       <form method="post" action="/contracts/{{ cid }}/versions" class="row version-add">
         {{ rev_fields(c, cf if form.which == "version" else none, "/contracts/" ~ cid) }}
         {% if form.which == "version" and form.error %}<p class="error" role="alert">{{ form.error }}</p>{% endif %}
@@ -112,7 +112,7 @@
         {% for r in rq_rows %}<li class="row"><input type="hidden" name="rq_id" value="{{ r.id }}"><label class="check"><input type="checkbox" name="rq_received" value="{{ loop.index0 }}"{% if r.received %} checked{% endif %}><span class="sr-only">받음</span></label> <input name="rq_item" value="{{ r.item }}" aria-label="요청 자료"></li>{% endfor %}
         </ul>
         {% if not rq_rows %}<p class="muted">상대방에게 요청한 자료가 있으면 적어 두고, 받으면 체크해요.</p>{% endif %}
-        <details class="add-fold"><summary>+ 요청 자료 추가</summary>
+        <details class="add-fold"><summary>+ 요청 자료 적기</summary>
           <div class="row"><input type="hidden" name="rq_id" value=""><label class="check"><input type="checkbox" name="rq_received" value="{{ rq_rows | length }}"> 받음</label> <input name="rq_item" placeholder="예: 별첨 1~5" aria-label="새 요청 자료">{% if not rq_rows %} <button type="submit" class="small">요청 자료 저장</button>{% endif %}</div>
         </details>
         {% if rq_rows %}<div class="row"><button type="submit" class="small">요청 자료 저장</button></div>{% endif %}
@@ -128,7 +128,7 @@
         {% for a in at_rows %}<li class="row"><input type="hidden" name="at_id" value="{{ a.id }}"><input name="at_label" value="{{ a.label }}" aria-label="이름" placeholder="이름"> <input name="at_url" value="{{ a.url }}" aria-label="링크" placeholder="https://…"> <input name="at_note" value="{{ a.note }}" aria-label="메모" placeholder="위치·메모">{% if a.url %} <a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">열기</a>{% endif %}</li>{% endfor %}
         </ul>
         {% if not at_rows %}<p class="muted">계약서 파일이 있는 곳의 링크나 위치를 적어 둬요.</p>{% endif %}
-        <details class="add-fold"><summary>+ 첨부 추가</summary>
+        <details class="add-fold"><summary>+ 첨부 올리기</summary>
           <div class="row"><input type="hidden" name="at_id" value=""><input name="at_label" aria-label="새 이름" placeholder="이름 (예: 계약서 26.10.22안)"> <input name="at_url" aria-label="새 링크" placeholder="https://…"> <input name="at_note" aria-label="새 메모" placeholder="위치·메모">{% if not at_rows %} <button type="submit" class="small">첨부 저장</button>{% endif %}</div>
         </details>
         {% if at_rows %}<div class="row"><button type="submit" class="small">첨부 저장</button></div>{% endif %}

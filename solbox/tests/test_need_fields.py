@@ -142,7 +142,7 @@ def test_list_of_blank_needs_matches_the_count(user_client, db, w):
     n = matching.blank_needs(db)
     assert n == 3
     for url in (f"/needs/{w.blank.id}", f"/solutions/{w.box.id}", f"/solutions/{w.none.id}"):
-        assert f'<a href="/needs?field_id=none">분야를 안 적은 니즈 {n}건 보기</a>' in card(user_client.get(url).text), url
+        assert f'분야를 안 적은 니즈 {n}건 · <a href="/needs?field_id=none">모두 보기</a>' in card(user_client.get(url).text), url
     html = user_client.get("/needs?field_id=none").text
     assert all(t in html for t in ("여름에 냉방비가", "창고 냉방비를", "회의실 예약이")) and "냉방비가 문제였어요" not in html
     assert f'action="/needs/{w.blank.id}/field"' in html and f'action="/needs/{w.odd.id}/field"' not in html

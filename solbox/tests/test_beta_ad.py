@@ -554,7 +554,7 @@ def test_group_headings_and_list_escape_html(user_client, admin_client, db):
 
 def test_empty_solution_list_with_group_still_ok(user_client):
     r = user_client.get("/solutions?view=table&group=field")
-    assert r.status_code == 200 and "아직 등록된 솔루션이 없어요" in r.text
+    assert r.status_code == 200 and "아직 솔루션이 없어요" in r.text
 
 
 def test_list_shows_field_column(user_client, db):

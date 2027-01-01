@@ -33,7 +33,7 @@
 {% endif %}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table line-table">
-  <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th><th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th><th class="col-sec num amt">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th><th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th></tr></thead>
+  <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th><th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th><th class="col-sec num amt">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th>{% if who != "mine" %}<th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th>{% endif %}</tr></thead>
   <tbody>
   {% for o in pg.items %}
     {% set y = why[o.id] %}
@@ -41,18 +41,18 @@
     {% set tells = y.quiet or ai_counts.get(o.id) or o.id in off_ids %}
     <tr>
       <td class="c-title"><div class="lt-top"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title" title="{{ o.name }}">{{ o.name }}</a><span class="lt-side num">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</span></div>
-        <small class="row-sub{{ " tells" if tells }}"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a> · {% if y.quiet %}<span class="tell">{{ y.quiet }}</span>{% elif touches[o.id] %}{{ ui.days_ago(touches[o.id], today) }} 연락{% else %}연락 기록 없음{% endif %}{% if ai_counts.get(o.id) %} · <span class="tell">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% if o.id in off_ids %} · <span class="tell">사업 방향과 다름</span>{% endif %}</small>
+        <small class="row-sub{{ " tells" if tells }}"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if y.quiet %} · <span class="tell">{{ y.quiet }}</span>{% elif not touches[o.id] %} · 연락 기록 없음{% endif %}{# 30일 안의 연락은 말하지 않는다 (7-9 가) #}{% if ai_counts.get(o.id) %} · <span class="tell">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% if o.id in off_ids %} · <span class="tell">사업 방향과 다름</span>{% endif %}</small>
         <div class="lt-low"><span class="c-next-m">{{ opp_next_row(o, nexts.get(o.id), today) }}</span>{{ stage_mark(o.stage) }}</div>
       </td>
       <td class="col-sec c-stage"{% if o.close_reason %} title="{{ ont.close_reasons(o.stage).get(o.close_reason, '') }}"{% endif %}>{{ stage_mark(o.stage) }}</td>
       <td class="col-sec c-next">{{ opp_next_row(o, nexts.get(o.id), today) }}</td>
       <td class="col-sec num amt">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{% if o.expected_close %}{{ ui.short_date(o.expected_close, today) }}{% if y.close_past %}<small>{{ late_mark((today - o.expected_close).days) }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec c-one">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
+      {% if who != "mine" %}<td class="col-sec c-one">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>{% endif %}{# 내 담당만 볼 때는 담당이 모두 나다 #}
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(narrowed, "아직 등록된 " ~ ont.label("opportunity") ~ "가 없어요. 활동 기록의 고객 니즈에서 만들거나 직접 등록해 주세요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities") }}{% endif %}
+{% else %}{{ empty_list(narrowed, "아직 " ~ ont.label("opportunity") ~ "가 없어요. 활동 기록의 고객 니즈에서 만들거나 직접 만들어 주세요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities") }}{% endif %}
 {% endblock %}

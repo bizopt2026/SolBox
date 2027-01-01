@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token %}
-{% block title %}{{ ont.label("strategy") }} {{ "수정" if strategy else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("strategy") }} {{ "고치기" if strategy else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("strategy") %}
-{{ page_header(label ~ " " ~ ("수정" if strategy else "만들기"), crumbs=ui.crumbs("strategy", strategy.title if strategy else none, ("/strategies/" ~ strategy.id) if strategy else none, "수정" if strategy else "만들기"), sub=(strategy.title if strategy else ont.TYPES["strategy"].description)) }}
+{{ page_header(label ~ " " ~ ("고치기" if strategy else "만들기"), crumbs=ui.crumbs("strategy", strategy.title if strategy else none, ("/strategies/" ~ strategy.id) if strategy else none, "고치기" if strategy else "만들기"), sub=(strategy.title if strategy else ont.TYPES["strategy"].description)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/strategies/" ~ strategy.id if strategy else "/strategies" }}" class="form-page">
   {% if strategy %}{{ rev_fields(strategy, conflict, "/strategies/" ~ strategy.id) }}{% else %}{{ form_token() }}{% endif %}

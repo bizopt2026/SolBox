@@ -66,7 +66,7 @@ def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
     row = _row(page, o)
     assert row.count('class="todo-due') == 1 and 'class="todo-due late"' in row and "3일 지남" in row  # 가장 심한 사유 하나만 배지
     small = row.split('class="fu-src"', 1)[1].split("</small>", 1)[0]
-    assert "예상 수주일" in small and "지남" in small and "3일 지남" not in small  # 나머지는 흐린 글, 배지가 말한 것은 되풀이하지 않는다
+    assert small.endswith("관제 도입 · 적어 둔 날짜가 지났어요")  # 줄 아래 글은 이름과 무엇이 지났는지만 (모양 규칙 7-9 가)
     assert f'href="/opportunities/{o.id}?do=done#next-step" aria-label="끝냈어요: 관제 도입">끝냈어요</a>' in row
 
 
@@ -122,7 +122,7 @@ def test_take_notice_has_count_and_undo(user_client, db):
     loc = r.headers["location"]
     assert r.status_code == 303 and "notice=fu_mine_n.2" in loc and f"fu_taken={ids[0]}.{ids[1]}" in loc and f"fu_blank={ids[0]}" in loc
     page = user_client.get(loc).text
-    assert "후속 조치 2건을 내 담당으로 받았어요." in page
+    assert "할 일 2건을 내 담당으로 받았어요." in page
     flash = page.split('<div class="flash ok"', 1)[1].split("</div>", 1)[0]  # 알림 한 줄 안에 되돌리기까지 (2027-01-01)
     undo = flash.split("flash-undo", 1)[1].split("</form>", 1)[0]
     assert page.count("내 담당으로 받았어요") == 1
@@ -184,7 +184,7 @@ def test_first_taker_keeps_the_row(app, user_client, db):
     assert "그 사이 다른 사람이 받았어요." in page and "data-flash-undo" not in page
     some = _take(park, ids)  # 하나는 먼저 받은 사람 것, 하나는 비었고, 하나는 남의 이름이 적힌 것
     assert "fu_mine_part.1.2" in some and f"fu_taken={ids[1]}&" in some + "&" and f"fu_blank={ids[1]}" in some
-    assert "후속 조치 1건을 내 담당으로 받았어요. 2건은 그 사이 다른 사람이 받았어요." in park.get(some).text
+    assert "할 일 1건을 받았어요. 2건은 다른 사람이 먼저 받았어요." in park.get(some).text
     assert _owners(db, a) == [("kim", "kim"), ("park", "park"), ("kim 과장", None)]
     assert "notice=fu_mine&" in _take(user_client, ids[:1]) + "&"  # 두 번 눌러도 내 것 그대로
     assert "fu_mine_n.1" in _take(user_client, ids[2:]) and _owners(db, a)[2] == ("kim 과장", "kim")

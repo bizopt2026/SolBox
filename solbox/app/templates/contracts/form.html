@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, check_picker, summary_box, known, fold %}
 {% from "_new_customer.html" import customer_select, known_customer %}
-{% block title %}{{ ont.label("contract") }} {{ "수정" if contract else ("확인" if draft else "만들기") }}{% endblock %}
+{% block title %}{{ ont.label("contract") }} {{ "고치기" if contract else ("확인" if draft else "만들기") }}{% endblock %}
 {# 계약 기록 만들기·고치기 (2026-12-21, BD팀 설계 초안의 칸). 판·검토 의견·요청 자료·첨부는 상세 화면의 작은 폼에서 #}
 {# 계약서 올리기의 확인 화면(draft)도 이 폼이다: 계약서에서 읽은 값을 채우고, 못 찾은 기본 항목은 칸 아래에 표시하고, 저장 전에 요약 확인 창을 띄운다 #}
 {% block content %}
@@ -16,7 +16,7 @@
   <p class="small muted">원본 파일은 보관하지 않았어요. 계약 기록에는 파일 이름만 남아요.</p>
 </div>
 {% else %}
-{{ page_header(label ~ " " ~ ("수정" if contract else "만들기"), crumbs=ui.crumbs("contract", contract.name if contract else none, ("/contracts/" ~ contract.id) if contract else none, "수정" if contract else "만들기"), sub=(contract.name if contract else none)) }}
+{{ page_header(label ~ " " ~ ("고치기" if contract else "만들기"), crumbs=ui.crumbs("contract", contract.name if contract else none, ("/contracts/" ~ contract.id) if contract else none, "고치기" if contract else "만들기"), sub=(contract.name if contract else none)) }}
 {% endif %}
 {{ form_error(error) }}
 <form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page ask"{% if draft %} data-summary="이대로 저장"{% endif %}>

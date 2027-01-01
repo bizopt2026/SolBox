@@ -78,8 +78,9 @@ def test_win_page_starts_with_the_expected_amount_and_says_so(db, world):
     page = me.get(f"{url}/close?to=won").text
     f = _fields(page, f"{url}/close")
     assert f["won_amount"] == ["3.5억"] and WON_GUESS in page and "왜 이겼나요?" in page and len(_blue(page)) == 1
-    top = page.split('id="more"')[0]
-    assert 'name="won_amount"' in top and 'name="won_approved_on"' in top and 'name="note"' not in top and 'name="project_name"' not in top
+    form = page[page.index(f'action="{url}/close"'):]
+    assert form.index('name="won_approved_on"') < form.index("data-with-day") < form.index('name="won_amount"') < form.index('name="joint_win"') < form.index('name="project_name"')  # 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-9 가)
+    assert 'id="more"' not in form and 'name="note"' not in form  # 메모는 영업기회 "고치기"에서
     r = me.post(f"{url}/close", data={**f, "reason": "other"}, follow_redirects=False)  # 결재일이 없으면 채워 둔 금액은 확정 금액이 아니다
     db.refresh(o)
     assert (o.stage, o.won_amount, o.won_approved_on) == ("won", None, None) and o.project_id

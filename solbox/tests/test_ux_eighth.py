@@ -49,8 +49,8 @@ def test_analysis_period_sits_by_the_period_tabs(user_client, db):
 
 
 def test_follow_up_undo_notice_says_what():
-    assert notices.lookup("fu_undone.open").text.startswith("되돌렸어요: ")
-    assert notices.lookup("fu_undone.done").text.startswith("되돌렸어요: ")
+    assert notices.lookup("fu_undone.open").text == "되돌렸어요. 다시 남은 할 일이에요."
+    assert notices.lookup("fu_undone.done").text == "되돌렸어요. 다시 끝낸 일이에요."
 
 
 def test_follow_up_list_offers_mine_on_unowned_rows(user_client, db):

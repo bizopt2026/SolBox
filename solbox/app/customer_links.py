@@ -26,7 +26,7 @@ MIN_INSIDE = 3  # 등록된 이름이 이보다 짧으면 (AI, KT) 포함 비교
 MAX_ASKS = 10  # 한 화면에서 묻는 이름 수 (나머지는 "연결"에서 고른다)
 PICK_NEW = "new"
 NAME_FIELD, PICK_FIELD = "cust_name_", "cust_pick_"  # 폼 칸 이름 (뒤에 순번)
-SAME_NAMES = "이름이 같은 고객이 여럿이라 새로 등록하지 않았어요. 맨 위에서 고객을 골라 주세요: {name}"
+SAME_NAMES = "이름이 같은 고객이 여럿이라 새로 만들지 않았어요. 맨 위에서 고객을 골라 주세요: {name}"
 GONE = "고른 고객이 그사이 없어졌어요. 맨 위에서 다시 골라 주세요: {name}"
 
 

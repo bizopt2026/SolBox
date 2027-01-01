@@ -30,7 +30,7 @@ class Spec:
     back: Callable[[object], str]  # 취소하면 갈 곳
     crumbs: Callable[[object, str], list]
     kind_label: str  # "고객" 처럼 "고객 'OO'" 에 쓰는 이름
-    verb: str = "삭제"
+    verb: str = "지우기"
     blocker: Callable[[Session, object], str | None] | None = None  # 지금은 지울 수 없는 이유 (있으면 버튼을 주지 않는다)
 
 
@@ -55,15 +55,15 @@ def _load_need(db, user, p):
 def _bm_crumb(obj, name):
     from app import bm_plan  # 사업 모델 · 신규 사업 경로
 
-    return bm_plan.crumbs(obj, obj.kind, (name, f"/bms/{obj.id}"), ("삭제", None))
+    return bm_plan.crumbs(obj, obj.kind, (name, f"/bms/{obj.id}"), ("지우기", None))
 
 
 def _crumb(code):
-    return lambda obj, name: ui.crumbs(code, name, ontology.TYPES[code].url(obj.id), "삭제")
+    return lambda obj, name: ui.crumbs(code, name, ontology.TYPES[code].url(obj.id), "지우기")
 
 
 def _solution_crumb(obj, name):
-    return ui.candidate_crumbs(name, candidates.url(obj.id), "삭제") if candidates.is_candidate(obj) else _crumb("solution")(obj, name)
+    return ui.candidate_crumbs(name, candidates.url(obj.id), "지우기") if candidates.is_candidate(obj) else _crumb("solution")(obj, name)
 
 
 def _customer_blocker(db, c):
@@ -91,7 +91,7 @@ def _workspace_back(f) -> str:
 def _workspace_crumbs(f, name):
     owner = f.owner
     code = "strategy" if f.strategy_id is not None else "initiative"
-    return ui.crumbs(code, owner.title if owner else "", _workspace_back(f), "자료 삭제")
+    return ui.crumbs(code, owner.title if owner else "", _workspace_back(f), "자료 지우기")
 
 
 def _load_chat_message(db, user, p):
@@ -182,17 +182,17 @@ SPECS: tuple[Spec, ...] = (
     Spec("/strategies/{obj_id}/delete", "strategy", _owned(Strategy), lambda o: o.title, lambda o: f"/strategies/{o.id}", _crumb("strategy"), "사업 방향"),
     Spec("/initiatives/{obj_id}/delete", "initiative", _owned(Initiative), lambda o: o.title, lambda o: f"/initiatives/{o.id}", _crumb("initiative"), "과제"),
     Spec("/contacts/{obj_id}/delete", "contact", _owned(Contact), lambda o: o.name, lambda o: f"/contacts/{o.id}",
-         lambda o, name: ui.crumbs(o.company_type, o.company.name, ontology.detail_url(o.company_type, o.company.id), "담당자 삭제"), "담당자"),
+         lambda o, name: ui.crumbs(o.company_type, o.company.name, ontology.detail_url(o.company_type, o.company.id), "담당자 지우기"), "담당자"),
     Spec("/opportunities/{obj_id}/delete", "opportunity", _owned(Opportunity), lambda o: o.name, lambda o: f"/opportunities/{o.id}", _crumb("opportunity"), "영업기회"),
     Spec("/activities/{obj_id}/delete", "activity", _owned(Activity), lambda o: o.title or "(제목 없음)", lambda o: f"/activities/{o.id}", _crumb("activity"), "활동 기록"),
     Spec("/proposals/{obj_id}/delete", "proposal", _owned(Proposal), lambda o: _proposal_name(o), lambda o: f"/proposals/{o.id}", _crumb("proposal"), "제안 건"),
     Spec("/reports/{obj_id}/delete", "report", _owned(Report), lambda o: _report_name(o), lambda o: f"/reports/{o.id}",
          _crumb("report"), "업무 보고"),  # 만든 사람과 관리자만 (2026-11-27 사용자 결정, 설계 §5.4b 를 바꿈)
     Spec("/files/{obj_id}/delete", "solution_file", _load_file, lambda o: o.original_name, lambda o: f"/solutions/{o.solution_id}",
-         lambda o, name: ui.crumbs("solution", o.solution.name, f"/solutions/{o.solution_id}", "자료 삭제"), "자료"),
+         lambda o, name: ui.crumbs("solution", o.solution.name, f"/solutions/{o.solution_id}", "자료 지우기"), "자료"),
     Spec("/cowork/threads/{obj_id}/delete", "cowork_thread", _owned(AIThread), lambda o: o.title or "대화",
          lambda o: cowork.thread_home(o),  # 취소하면 그 대화로 (공간은 상세의 대화 칸, 그 밖은 전용 대화 화면)
-         lambda o, name: [("AI 대화", "/ai/threads"), (name, cowork.thread_home(o)), ("삭제", None)], "AI 대화"),
+         lambda o, name: [("AI 대화", "/ai/threads"), (name, cowork.thread_home(o)), ("지우기", None)], "AI 대화"),
     Spec("/team-chat/messages/{obj_id}/delete", "team_chat_message", _load_chat_message, lambda o: ui.first_line(o[0].body, 60) or "내 글", lambda o: o[2] + "#team-chat",
          lambda o, name: ui.crumbs(o[1], o[3], o[2], "팀 대화 글 지우기"), "팀 대화 글", verb="지우기"),
     Spec("/workspace-files/{obj_id}/delete", "workspace_file", _load_workspace_file, lambda o: o.original_name, _workspace_back, _workspace_crumbs, "자료"),
@@ -206,17 +206,17 @@ SPECS: tuple[Spec, ...] = (
          "AI 업셀링 포인트", verb="버리기"),
     Spec("/research/runs/{obj_id}/delete", "research_run", _load_admin(ResearchRun, "조사 실행을 찾을 수 없어요."),
          lambda o: f"{ui.short_date(o.started_at, date.today())} 조사 결과", lambda o: f"/research/runs/{o.id}",
-         lambda o, name: ui.crumbs("research_run", name, f"/research/runs/{o.id}", "삭제"), "조사 결과", blocker=_run_blocker),
+         lambda o, name: ui.crumbs("research_run", name, f"/research/runs/{o.id}", "지우기"), "조사 결과", blocker=_run_blocker),
     Spec("/admin/research/topics/{obj_id}/delete", "research_topic", _load_admin(ResearchTopic, "주제를 찾을 수 없어요."),
-         lambda o: o.name, lambda o: "/admin/research", lambda o, name: [(ontology.nav_group_label("research"), None), ("리서치", "/research"), ("설정", "/admin/research"), (name, None), ("삭제", None)], "리서치 주제"),
+         lambda o: o.name, lambda o: "/admin/research", lambda o, name: [(ontology.nav_group_label("research"), None), ("리서치", "/research"), ("설정", "/admin/research"), (name, None), ("지우기", None)], "리서치 주제"),
     Spec("/admin/teams/{obj_id}/delete", "team", _load_admin(Team, "팀을 찾을 수 없어요."),
-         lambda o: o.name, lambda o: "/admin/users", lambda o, name: [("관리", None), ("사용자", "/admin/users"), (name, None), ("삭제", None)], "팀"),
+         lambda o: o.name, lambda o: "/admin/users", lambda o, name: [("관리", None), ("사용자", "/admin/users"), (name, None), ("지우기", None)], "팀"),
     Spec("/admin/solution-fields/{obj_id}/delete", "solution_field", _load_admin(SolutionField, "분야를 찾을 수 없어요."),
-         lambda o: o.name, lambda o: "/admin/solution-fields", lambda o, name: [(ontology.nav_group_label("solutions"), None), ("솔루션", "/solutions"), ("분야 관리", "/admin/solution-fields"), (name, None), ("삭제", None)],
+         lambda o: o.name, lambda o: "/admin/solution-fields", lambda o, name: [(ontology.nav_group_label("solutions"), None), ("솔루션", "/solutions"), ("분야 관리", "/admin/solution-fields"), (name, None), ("지우기", None)],
          "솔루션 분야", blocker=lambda db, o: sfields.delete_problem(db, o)),
     Spec("/proposals/{obj_id}/outline/slides/{index}/delete", "outline_slide", _load_slide,
          lambda o: (o[2].get("title") or f"{o[1] + 1}번째 슬라이드"), lambda o: f"/proposals/{o[0].id}/outline#slide-{o[1]}",
-         lambda o, name: ui.crumbs("proposal", _proposal_name(o[0]), f"/proposals/{o[0].id}", "슬라이드 삭제"), "슬라이드", blocker=_slide_blocker),
+         lambda o, name: ui.crumbs("proposal", _proposal_name(o[0]), f"/proposals/{o[0].id}", "슬라이드 지우기"), "슬라이드", blocker=_slide_blocker),
 )
 
 

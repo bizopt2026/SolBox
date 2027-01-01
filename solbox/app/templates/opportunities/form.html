@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker, later, known, fold %}
 {% from "_new_customer.html" import customer_row, known_customer %}
-{% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("opportunity") }} {{ "고치기" if opp else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("opportunity") %}
-{{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else none)) }}
+{{ page_header(label ~ " " ~ ("고치기" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "고치기" if opp else "만들기"), sub=(opp.name if opp else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page ask">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if source %}{# 다른 기록에서 만들기 (app/opportunity_sources.py): 저장하면 그 기록과 이어진다 #}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 만들면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>
   {% elif from_needs %}<p class="from-note">{{ ont.label("customer_need") }} <a href="/needs/{{ from_needs[0].id }}">{{ ui.first_line(from_needs[0].content, 40) }}</a>{% if from_needs | length > 1 %} 외 {{ from_needs | length - 1 }}건{% endif %}에서 이어서 만들어요.</p>{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 만들기") }}
   {% if handover %}<div class="dup-warning notice" role="alert" data-handover="1">{# 담당을 다른 팀으로 바꾸면 내가 볼 수 없게 된다: 저장하기 전에 한 번 묻는다 #}
     <p><b>다른 팀으로 넘기면 내 목록에서 사라져요.</b> {{ handover }}님에게 넘길까요?</p>
     {% if dup_ok %}<input type="hidden" name="confirm_dup" value="1">{% endif %}

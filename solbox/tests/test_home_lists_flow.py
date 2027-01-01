@@ -68,7 +68,7 @@ def test_results_use_the_goal_screen_numbers(user_client, db, monkeypatch):
              Opportunity(name="나 건", customer_id=c.id, stage="won", won_approved_on=date(2027, 3, 2), won_amount=300_000_000),
              Proposal(title="기획", customer_id=c.id, feasibility_done_on=date(2027, 2, 1)))
     page = user_client.get("/").text
-    assert "3억" in _part(page, "h-won") and " · 1건<br>" in _part(page, "h-won") and "공동 수주" not in _part(page, "h-won")
+    assert "3억" in _part(page, "h-won") and "내가 볼 수 있는" not in _part(page, "h-won") and "공동 수주" not in _part(page, "h-won")
     assert "고쳐야 셀 수 있는 수주 1건" in page  # 결재일이 빈 수주
     o.won_approved_on = date(2027, 3, 30)
     db.commit()
@@ -109,10 +109,10 @@ def test_results_hide_a_target_that_is_being_reset(user_client, db, monkeypatch)
     assert "progressbar" in won and target in won and "재설정" not in won
 
 
-def test_results_say_whose_records_they_count(user_client, admin_client, db):
+def test_whose_records_are_counted_is_said_on_the_goal_page(user_client, admin_client, db):
+    """누구의 기록을 셌는지는 홈이 아니라 목표 화면에 (모양 규칙 7-9 가)."""
     _cust(db)
-    assert "내가 볼 수 있는 기록 기준" in _part(user_client.get("/").text, "h-won")
-    assert "모든 팀의 기록 기준" in _part(admin_client.get("/").text, "h-won")
+    assert all("기록 기준" not in _part(c.get("/").text, "h-won") and "기록" in c.get("/goals").text for c in (user_client, admin_client))
 
 
 # ---- 보기 범위 ----
@@ -135,7 +135,7 @@ def test_other_teams_records_leak_nowhere_on_home(app, db, monkeypatch):
     page = kim.get("/?opp=all").text
     assert "A팀할일" in page and "A팀기회" in page and re.search(r"전체<b>2</b>", page)
     page = kim.get("/").text
-    assert "1억" in _part(page, "h-won") and " · 1건<br>" in _part(page, "h-won") and "1건 보기" in _part(page, "h-open")
+    assert ">1억</a>" in _part(page, "h-won") and "모두 보기" in _part(page, "h-open") and re.search(r"1건</", _part(page, "h-open"))
     boss = make_user(db, "boss", role="admin")
     boss_client = _login(app, boss.username)
     page = boss_client.get("/?opp=all").text
@@ -208,7 +208,7 @@ def test_one_row_per_opportunity_in_late_today_undated_order(user_client, db, mo
          Opportunity(name="오늘 건", next_step="방문", next_step_due=days(0), **kw), Opportunity(name="빈 건", next_step="", **kw),
          Opportunity(name="다음 주 건", next_step="보고", next_step_due=days(7), **kw), Opportunity(name="먼 건", next_step="먼 일", next_step_due=days(40), **kw))
     page = user_client.get("/").text  # 기본은 내 것만: 담당 없는 후속 조치는 빠진다 (목록 밑에 몇 건인지만 말한다)
-    assert "늦은 조치" not in page and "담당이 정해지지 않은 후속 조치가 2건 있어요." in page
+    assert "늦은 조치" not in page and "모두 보기 · 담당 없음 2" in page
     assert "견적" in _now(page) and "2일 지났어요" in _now(page) and 'class="nextstep warn"' in page and "견적" not in _part(page, "h-fu")  # 맨 위로 올라간 줄은 되풀이하지 않는다
     page = user_client.get("/?opp=all").text
     now, soon = _part(page, "h-fu"), _part(page, "h-soon")
@@ -320,7 +320,7 @@ def test_many_late_works_are_counted_and_shown_oldest_first(user_client, db, mon
     page = user_client.get("/").text
     card = _part(page, "h-fu")
     assert "일0" in _now(page) and "20일 지났어요" in _now(page) and "밀린 일 8건" in card and "오늘 일" not in card
-    assert re.findall(r">(일\d)</a>", card) == [f"일{i}" for i in range(1, 6)] and '<a href="/?rows=all">나머지 3건 보기</a>' in card
+    assert re.findall(r">(일\d)</a>", card) == [f"일{i}" for i in range(1, 6)] and '<a href="/?rows=all">모두 보기</a>' in card
     for o in db.scalars(select(Opportunity).where(Opportunity.next_step != "일0")):
         o.next_step_due, o.created_at = TODAY + timedelta(days=3), datetime(2027, 3, 31)  # 오래 조용한 건은 오늘 할 일이라 방금 만든 것으로
     db.commit()

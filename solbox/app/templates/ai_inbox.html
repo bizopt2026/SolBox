@@ -24,7 +24,7 @@
       <div class="inbox-act">
         {% if r.source == "contact" and r.person %}
         <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small primary">같은 사람: 정보 반영</button></form>
-        <form method="post" action="{{ r.new }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small">다른 사람: 새 담당자로 추가</button></form>
+        <form method="post" action="{{ r.new }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small">다른 사람: 새 담당자로 만들기</button></form>
         <form method="post" action="{{ r.dismiss }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small ghost">무시</button></form>
         {% else %}
         <form method="post" action="{{ r.apply }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="small">{{ "찾아보기" if r.web else "반영" }}</button></form>

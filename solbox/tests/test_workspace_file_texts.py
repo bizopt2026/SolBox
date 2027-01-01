@@ -137,10 +137,10 @@ def test_rename_updates_title(space):
 
 def test_deleting_a_file_and_the_space_removes_text(space):
     space.upload(("하나.txt", "하나 글".encode()), ("둘.txt", "둘 글".encode()))
-    assert "자료를 삭제했어요." in space.client.post(f"/workspace-files/{space.row('하나.txt').id}/delete").text
+    assert "자료를 지웠어요." in space.client.post(f"/workspace-files/{space.row('하나.txt').id}/delete").text
     text = space.md.read_text(encoding="utf-8")
     assert "하나" not in text and "둘 글" in text
-    assert "삭제했어요." in space.client.post(f"{space.url}/delete").text
+    assert "지웠어요." in space.client.post(f"{space.url}/delete").text
     assert not list(space.folder.glob("*"))
 
 
@@ -148,7 +148,7 @@ def test_deleting_with_broken_marks_leaves_nothing_after_the_next_upload(space):
     space.upload(("비밀.txt", "지울 글".encode()), ("남김.txt", "남길 글".encode()))
     f = space.row("비밀.txt")
     space.md.write_text(space.md.read_text(encoding="utf-8").replace(f"<!-- solbox:end {f.id} -->\n", ""), encoding="utf-8")
-    assert "자료를 삭제했어요." in space.client.post(f"/workspace-files/{f.id}/delete").text
+    assert "자료를 지웠어요." in space.client.post(f"/workspace-files/{f.id}/delete").text
     space.upload(("새것.txt", "새 글".encode()))
     everything = "".join(p.read_text(encoding="utf-8") for p in space.folder.glob("*.md"))
     assert "지울 글" not in everything and "남길 글" in everything and "새 글" in everything

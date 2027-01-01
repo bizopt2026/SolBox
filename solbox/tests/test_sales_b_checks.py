@@ -65,7 +65,7 @@ def test_forward_move_reports_leftovers(user_client, db):
     r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "proposing"}, follow_redirects=False)
     loc = nloc(r)
     assert re.fullmatch(rf"/opportunities/{o.id}\?prev=discovery&notice=opportunity_stage_open\.discovery\.proposing\.3", loc), loc  # prev: 되돌리기 (재비평 3차) + 수정 시각 (7차 F31)
-    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "단계를 '제안 중'으로 바꿨어요. 확인 항목 3개는 아래 \"더 보기\"에 있어요."
+    assert notices.lookup("opportunity_stage_open.discovery.proposing.3").text == "제안 중으로 바꿨어요."
     assert notices.lookup("opportunity_stage_open.discovery.nope.3") is None and notices.lookup("opportunity_stage_open.discovery.proposing.x") is None
 
 

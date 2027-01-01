@@ -218,11 +218,11 @@ def test_deleted_target_is_skipped_and_reported(app, user_client, db, settings):
     db.expire_all()
     assert it.status == "applied"
     assert [e["type"] for e in it.result] == ["partner", "solution", "activity", "skipped"]
-    assert it.result[-1]["id"] is None and "삭제" in it.result[-1]["label"]
+    assert it.result[-1]["id"] is None and "지워져" in it.result[-1]["label"]
     assert db.query(SolutionFile).count() == 1 and [f.target_type for f in it.files] == ["solution", "", "activity"]
     assert db.query(Activity).one().solutions == [_new_solution(db)]
     page = user_client.get(f"/intake/{it.id}").text
-    assert "저장하지 못한 항목" in page and "삭제" in page
+    assert "저장하지 못한 항목" in page and "지워져" in page
 
 
 def test_existing_names_are_linked_not_duplicated(app, user_client, db, settings):

@@ -74,7 +74,7 @@ flowchart LR
 | `app/routers/` | 화면 (대상마다 하나, 공용 `_common.py`) |
 | `app/templates/` | 화면 틀 (매크로 `_macros.html`, 연결 카드 `_related.html`, 셸 `base.html`) |
 | `app/static/` | `app.css` 하나·`app.js`·`htmx.min.js`, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 글과 함께. 바깥 주소·CDN 을 부르지 않아요 |
-| `app/ui.py`, `notices.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 전체 검색, 캐시·압축 |
+| `app/ui.py`, `notices.py`, `said.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 영업기회 알림을 그 기록의 값으로 쓰기와 되돌리기, 전체 검색, 캐시·압축 |
 | `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R63 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/file_texts.py` | 솔루션·사업 방향·과제 자료에서 뽑은 글의 보관본(대상마다 하나인 `자료글.md`) 읽기·쓰기·빼기 |
@@ -199,8 +199,9 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
-| 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
+| 2027-01-01 | `app/said.py`(알림 글과 되돌리기. `/next-step`·`/win-date` 가 `undo` 를 더 받음), `today_work.said_proposals`·`PAST_SAYS`, 상세가 넘기는 `write_href`(맨 윗줄 "+ 활동 기록"이 그 기록을 채워 열림). DB·주소·권한 변경 없음 | 덜기와 같은 말 PR |
 | 2027-01-01 | 메뉴 묶음 `source` 를 `source`(기회 찾기)·`prep`(솔루션 준비)로 나눔, `activity_attach.bind_needs`, `goals.asked_year`·`proposal_counts`, `deck_gates.by_slide`, `/opportunities/{번호}?do=joint`. DB·주소·권한 변경 없음 | 화면 글과 동작 PR |
+| 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
 | 2027-01-01 | 상세가 같이 쓰는 조각: `_look_rows.html`(`rows_of`), `_look_linked.html`, `_look_people.html`. 고객은 `customers/_met.html`·`_key_info.html`. `next_step.for_customers(…, today)`·`last_contacts`, `relations.without_strip_actions`. DB·주소 변경 없음 | 고객 상세 새 모양 PR |
 | 2027-01-01 | `POST /opportunities/{번호}` 의 `quick`(선택: 바로 고친 칸 이름, 저장 뒤 `?did=` 로 그 줄에 돌아감), `opps.QUICK_FIELDS`·`stored_text`·`quick_undo`, 라우터의 `_stored_form`(수정 화면과 같은 폼 값), `confirm_hand`(다른 팀으로 넘길 때의 확인), 알림 `opp_handed.<번호>`(이름은 `notices.from_request` 가 찾음), `opps.same_lines`. 새 주소·DB 변경 없음 | 핵심 정보에서 바로 고치기 PR |
 | 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리)·`parts`(큰 글과 작은 글), `opps.stage_dates`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |

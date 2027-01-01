@@ -21,6 +21,6 @@
   {% include "solutions/_files.html" ignore missing %}
   {% if solution.files %}
   <form method="post" action="/solutions/{{ solution.id }}/draft"><button type="submit"{{ ai_attrs(ai_gate()) }}>AI로 소개 초안 만들기</button></form>
-  {% call ai_note(ai_gate()) %}소개는 "수정"에서 직접 쓸 수 있어요.{% endcall %}
+  {% call ai_note(ai_gate()) %}소개는 "고치기"에서 직접 쓸 수 있어요.{% endcall %}
   {% endif %}
 </section>

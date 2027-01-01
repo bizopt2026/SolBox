@@ -24,5 +24,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or flt, "아직 등록된 프로젝트가 없어요. 수주한 영업기회에서 만들거나 직접 등록해요.", "/opportunities?stage=won", "수주한 영업기회 보기", "/projects/new", "+ 프로젝트 만들기", clear_url="/projects") }}{% endif %}
+{% else %}{{ empty_list(q or flt, "아직 프로젝트가 없어요. 수주한 영업기회에서 만들거나 직접 만들어요.", "/opportunities?stage=won", "수주한 영업기회 보기", "/projects/new", "+ 프로젝트 만들기", clear_url="/projects") }}{% endif %}
 {% endblock %}

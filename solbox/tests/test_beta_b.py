@@ -443,7 +443,7 @@ def test_same_name_create_warns_then_confirms(user_client, db, path, label, name
     assert first.status_code == 303
     extra = {"customer_id": str(c.id)} if path == "/projects" else {}
     again = user_client.post(path, data={"name": f" {name.replace(' ', '')} ", **extra})  # 공백·표기만 다른 같은 이름
-    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 새로 만들기" in again.text
+    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 만들기" in again.text
     assert 'name="confirm_dup" value="1"' in again.text and 'name="_tok"' in again.text and f"{path}/" in again.text
     from tests.test_beta_b import _count
 
@@ -1045,7 +1045,7 @@ def test_sort_options_match_visible_columns_and_mark_the_sorted_one(user_client,
     act.solutions = [b]
     db.commit()
     page = user_client.get("/solutions?view=table").text
-    assert "최근 활동순" in page and "최근 수정순" in page
+    assert "최근 활동순" in page and "최근 고친 순" in page
     page = user_client.get("/solutions?view=table&sort=active").text
     assert page.index("나솔") < page.index("가솔")  # 활동이 있는 줄이 위, 없는 줄이 뒤
     assert 'aria-sort="descending">최근 활동<' in page

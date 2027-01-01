@@ -20,10 +20,10 @@ TODAY = date.today()
 def test_next_form_says_write_when_there_is_nothing_yet(world, db):
     o = _opp(db, world, next_step="")
     strip = _strip(world["me"].get(f"/opportunities/{o.id}?do=next").text)
-    assert ">다음 할 일 적기</summary>" in strip and "고치기" not in strip and "다음 할 일을 적어요<" in strip
+    assert ">할 일 적기</summary>" in strip and "고치기" not in strip
     o.next_step, o.next_step_due = "견적 보내기", TODAY + timedelta(days=3)
     db.commit()
-    assert ">다음 할 일 고치기</summary>" in _strip(world["me"].get(f"/opportunities/{o.id}?do=next").text)
+    assert ">할 일 바꾸기</summary>" in _strip(world["me"].get(f"/opportunities/{o.id}?do=next").text)
 
 
 def test_joint_opens_the_win_form_under_its_own_name(world, db):
@@ -84,7 +84,7 @@ def test_needs_of_a_new_record_follow_the_picked_opportunity(world, db):
     a = db.query(Activity).one()
     assert [n.opportunity_id for n in a.needs] == [o.id, o.id]
     page = world["me"].get(r.headers["location"]).text
-    assert "활동 기록과 고객 니즈 2건을 저장했어요. 니즈 2건은 고른 영업기회에 붙였어요. 이어서 할 일은 아래에 있어요." in page and ">되돌리기</button>" in page and "영업기회에 이어졌어요" in _strip(page)
+    assert "기록을 저장했어요. 니즈 2건은 고른 영업기회에 붙였어요." in page and ">되돌리기</button>" in page and "영업기회에 이어졌어요" in _strip(page)
     undo = _fields(page, f"/activities/{a.id}/attach/undo")
     world["me"].post(f"/activities/{a.id}/attach/undo", data=undo)
     db.expire_all()

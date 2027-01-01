@@ -233,7 +233,7 @@ def test_apply_deleted_target_is_skipped(app, user_client, db, settings):
     assert r.status_code in (303, 400)
     db.expire_all()
     if it.status == "applied":
-        assert it.result[0]["type"] == "skipped" and "삭제" in it.result[0]["reason"]
+        assert it.result[0]["type"] == "skipped" and "지워져" in it.result[0]["reason"]
 
 
 def test_apply_target_id_reused_by_other_record_is_skipped(app, user_client, db, settings):

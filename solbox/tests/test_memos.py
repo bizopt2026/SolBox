@@ -124,7 +124,7 @@ def test_account_makes_shows_once_and_drops_key(user_client, db):
     assert key.startswith("tz_") and "http://testserver" in r.text
     row = db.query(ThingzKey).one()
     assert row.key_hash != key  # 해시만 둔다
-    assert key not in user_client.get("/account").text and "열쇠 새로 만들기" in user_client.get("/account").text
+    assert key not in user_client.get("/account").text and "새 열쇠 만들기" in user_client.get("/account").text
     r = user_client.post("/account/thingz-key/disconnect", follow_redirects=False)
     assert r.status_code == 303 and "notice=thingz_disconnected" in r.headers["location"]
     assert db.query(ThingzKey).count() == 0

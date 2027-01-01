@@ -90,15 +90,15 @@ def test_saving_the_draft_as_it_is_keeps_all_and_says_what_was_kept(draft, db, w
     form = _PageForm("/activities")
     form.feed(page)
     r = world["me"].post("/activities", data=form.fields, follow_redirects=False)
-    assert "activity_created.1.1" in r.headers["location"]
+    assert "activity_created.0.1.1" in r.headers["location"]
     a = db.query(Activity).one()
     assert (a.title, str(a.date), [f.task for f in a.follow_ups], [n.content for n in a.needs]) == ("주차장 회의", "2027-01-02", ["견적 보내기"], ["그늘막이 필요해요"])
     assert [x.id for x in a.opportunities] == [o.id] and [p.name for p in a.contacts] == ["홍길동"]
 
 
 def test_saved_notice_counts_only_what_there_is():
-    assert notices.lookup("activity_created.2.0").text == "활동 기록과 할 일 2건을 저장했어요. 이어서 할 일은 아래에 있어요."
-    assert notices.lookup("activity_created.0.0").text == "활동 기록을 저장했어요. 이어서 할 일은 아래에 있어요."
+    assert notices.lookup("activity_created.2.0").text == "기록을 저장했어요. 할 일 2건은 홈에 보여요."
+    assert notices.lookup("activity_created.0.0").text == "기록을 저장했어요."
     assert notices.lookup("activity_created.x.1") is None and notices.lookup("activity_created.1") is None
 
 
@@ -108,7 +108,7 @@ def test_upload_asks_for_files_and_folds_the_rest(world, worker_on):
     form = _form(world["me"].get("/intake/new").text)
     assert _shown(form) == ["files"]
     assert _folds(form)["more"] == (False, "파일 말고 더 적을 것이 있으면 글 붙여넣기 · 목록에서 알아볼 이름")
-    assert 'class="primary">올리고 정리하기</button>' in form and "확인하고 저장해야 등록해요." in form
+    assert 'class="primary">올리고 정리하기</button>' in form and "확인하고 저장해야 만들어요." in form
 
 
 def test_upload_says_it_only_keeps_files_when_ai_is_off(world):

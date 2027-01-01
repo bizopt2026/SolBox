@@ -44,11 +44,12 @@ def test_list_badge_and_ai_chip(user_client, db):
     assert ">건0</a>" in only and ">건1</a>" not in only and ">건2</a>" not in only
 
 
-def test_home_card_badge(user_client, db):
+def test_ai_count_is_not_on_the_home_row(user_client, db):
+    """홈의 줄 아래 글은 이름과 무엇이 지났는지만 (모양 규칙 7-9 가). AI 제안은 그 영업기회와 "AI 제안" 화면에."""
     _world(db)
     page = user_client.get("/").text
-    assert "AI 제안 2" in re.search(r'id="do-now".*?</section>', page, re.S).group(0)  # 맨 위 하나의 밑줄 글 (2027-01-01)
-    assert "AI 제안 2" in re.search(r'aria-labelledby="h-fu">.*?</section>', user_client.get("/?rows=all").text, re.S).group(0)
+    assert "AI 제안 2" not in re.search(r'id="do-now".*?</section>', page, re.S).group(0)
+    assert "AI 제안 2" not in re.search(r'aria-labelledby="h-fu">.*?</section>', user_client.get("/?rows=all").text, re.S).group(0)
 
 
 def _count(app, fn):

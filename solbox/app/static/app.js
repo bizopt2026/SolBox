@@ -1144,7 +1144,7 @@
     }
     var x = flash.querySelector(".flash-x");
     if (x) x.addEventListener("click", function (e) { e.preventDefault(); hide(); });
-    if (flash.classList.contains("ok") && !reduceMotion && !flash.querySelector(".flash-undo")) setTimeout(hide, 6000);  // 되돌리기가 든 알림은 남긴다 (5차 F7)
+    // 저절로 사라지지 않는다 (2027-01-01, 모양 규칙 7-9 다): 닫거나, 다른 화면으로 가거나, 다음 일을 하면 없어진다
   })();
 
   // 되돌릴 수 없는 동작의 그 자리 되묻기: "정말 삭제할까요? [삭제] [취소]". 키보드로 쓸 수 있고(처음 초점은 취소, Esc 로 취소) 브라우저 기본 확인창을 쓰지 않는다.
@@ -1167,7 +1167,7 @@
     var no = document.createElement("button");
     no.type = "button";
     no.className = "small";
-    no.textContent = "취소";
+    no.textContent = "그만두기";
     box.appendChild(q); box.appendChild(yes); box.appendChild(no);
     trigger.hidden = true;
     var line = null;
@@ -1190,7 +1190,7 @@
     var a = e.target.closest && e.target.closest("a[data-confirm-post]");
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    askInline(a, a.dataset.ask || "정말 삭제할까요?", a.dataset.ok || "삭제", function () {
+    askInline(a, a.dataset.ask || "정말 지울까요?", a.dataset.ok || "지우기", function () {
       if (!a.dispatchEvent(new CustomEvent("confirm-post", { bubbles: true, cancelable: true }))) return; // 화면을 옮기지 않고 스스로 지우는 곳 (팀 대화)
       var f = document.createElement("form");
       f.method = "post";
@@ -1754,7 +1754,7 @@
     var isNew = function () { return /(^|:)new$/.test(sel.value); };
     name.addEventListener("input", function () {
       if (!name.value.trim()) return;
-      if (isNew()) { sel.options[sel.selectedIndex].textContent = "새 고객으로 등록: " + name.value.trim(); return; } // 고친 이름을 고르기 칸도 말한다
+      if (isNew()) { sel.options[sel.selectedIndex].textContent = "새 고객으로 만들기: " + name.value.trim(); return; } // 고친 이름을 고르기 칸도 말한다
       var made = Array.prototype.filter.call(sel.options, function (o) { return /(^|:)new$/.test(o.value); })[0];
       if (sel.value === "" && !made) return;
       sel.value = made ? made.value : "";
@@ -1808,15 +1808,15 @@
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
-  // 수주로 바꾸기: 결재일의 해에 맞춰 어느 해 실적인지 말한다
-  (function () {
-    var day = document.querySelector(".close-form #f-won_approved_on"), say = document.getElementById("h-won_approved_on");
-    if (!day || !say) return;
-    day.addEventListener("change", function () {
-      var year = (day.value || "").slice(0, 4), now = String(new Date().getFullYear());
-      say.textContent = "적으면 " + (/^\d{4}$/.test(year) && year !== now ? year + "년" : "올해") + " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.";
-    });
-  })();
+  // 수주로 바꾸기: 금액 줄은 결재일을 적으면 펴진다 (결재일이 비면 채워 둔 금액은 저장하지 않는다). 이미 고쳐 적은 금액과 오류가 난 칸은 감추지 않는다
+  document.querySelectorAll("[data-with-day]").forEach(function (box) {
+    var day = document.getElementById(box.getAttribute("data-with-day")), field = box.querySelector("input:not([type=hidden])");
+    if (!day) return;
+    function draw() { box.hidden = !day.value && !(field && field.value !== field.defaultValue) && !box.querySelector("[aria-invalid]"); }
+    day.addEventListener("input", draw);
+    day.addEventListener("change", draw);
+    draw();
+  });
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
   }, true);

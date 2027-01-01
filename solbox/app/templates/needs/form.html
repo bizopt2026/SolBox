@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import later, page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, field_shell %}
 {% from "_new_customer.html" import customer_row %}
-{% block title %}{{ ont.label("customer_need") }} {{ "수정" if need else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("customer_need") }} {{ "고치기" if need else "만들기" }}{% endblock %}
 {% block content %}
-{{ page_header(ont.label("customer_need") ~ " " ~ ("수정" if need else "만들기"), crumbs=ui.crumbs("customer_need", title, ("/needs/" ~ need.id) if need else none, "수정" if need else "만들기"), sub=(title if need else none)) }}
+{{ page_header(ont.label("customer_need") ~ " " ~ ("고치기" if need else "만들기"), crumbs=ui.crumbs("customer_need", title, ("/needs/" ~ need.id) if need else none, "고치기" if need else "만들기"), sub=(title if need else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/needs/" ~ need.id if need else "/needs" }}" class="form-page ask">
   {% if need %}{{ rev_fields(need, conflict, "/needs/" ~ need.id) }}{% else %}{{ form_token() }}{% endif %}

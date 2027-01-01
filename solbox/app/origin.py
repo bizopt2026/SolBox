@@ -62,7 +62,7 @@ def _view(db: Session, user: User, obj) -> dict | None:
         imported = " (파일 가져오기)" if kind == ontology.ORIGIN_IMPORT else ""
         intake = db.get(Intake, number) if number is not None else None
         if intake is None:
-            return {"label": "올리기 (묶음 삭제됨)", "href": None}
+            return {"label": "올리기 (지운 묶음)", "href": None}
         if can_open_intake(user, intake):
             return {"label": f"올린 파일 {intake.id}번{imported}", "href": f"/intake/{intake.id}"}
         # 열 수 없는 사람에게는 링크 없이 누가 올렸는지만 (링크는 빈 목록으로 가므로)
@@ -72,7 +72,7 @@ def _view(db: Session, user: User, obj) -> dict | None:
     if kind == ontology.ORIGIN_RESEARCH:
         report = db.get(ResearchReport, number) if number is not None else None
         if report is None:
-            return {"label": "리서치 (조사 삭제됨)", "href": None}
+            return {"label": "리서치 (지운 조사)", "href": None}
         day = report.run.started_at.date().isoformat()
         what = ontology.REPORT_KINDS.get(report.kind, report.kind)
         if report.kind == "area" and report.area:

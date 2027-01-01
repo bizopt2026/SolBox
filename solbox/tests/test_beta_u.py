@@ -107,17 +107,17 @@ def test_u2_success_line_inside_deck_box(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
     page = user_client.get(r.headers["location"])
     sec = _section(page.text, "deck")
-    assert "PPT 파일을 만들었어요" in page.text and "에 만들었어요" in sec and "다른 파일과 다시 만들기" in sec  # 만든 때는 파일 줄이 늘 말한다
+    assert "PPT가 나왔어요" in page.text and "에 만들었어요" in sec and "다른 파일과 다시 만들기" in sec  # 만든 때는 파일 줄이 늘 말한다
     assert "고객용 PPT 내려받기" in page.text and "고객용 PPT 내려받기" not in sec  # 내려받기는 띠에 하나
     # 알림 없이 다시 열면 성공 알림은 없다
-    assert "PPT 파일을 만들었어요" not in _section(user_client.get(f"/proposals/{p.id}").text, "deck")
+    assert "PPT가 나왔어요" not in _section(user_client.get(f"/proposals/{p.id}").text, "deck")
 
 
 def test_u2_success_line_on_outline_page(user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/deck", data={"back": "outline"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
+    assert "PPT가 나왔어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
 
 
 def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, monkeypatch, caplog):

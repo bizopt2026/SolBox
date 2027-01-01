@@ -29,7 +29,7 @@ def test_won_form_offers_project_checked(user_client, db):
     o = _opp(db)
     page = user_client.get(f"/opportunities/{o.id}/close?to=won").text
     assert 'name="make_project" value="1" checked' in page and 'name="project_offer"' in page
-    assert 'value="가나 주차장 태양광"' in page and "저장하면 프로젝트도 함께 만들어요" in page  # 무엇이 만들어지는지 버튼 위에서 말한다 (확인 창은 없앴다, 2027-01-01)
+    assert 'value="가나 주차장 태양광"' in page and "함께 만들어요" in page and "바꾸면 바로 저장돼요" in page  # 무엇이 만들어지는지는 프로젝트 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
     lost = user_client.get(f"/opportunities/{o.id}/close?to=lost").text
     assert "make_project" not in lost and "data-summary" not in lost
 

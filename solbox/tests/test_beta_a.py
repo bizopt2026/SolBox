@@ -137,7 +137,7 @@ def test_reused_id_is_a_different_record_and_cannot_be_forced(user_client, db, k
     assert new.id == old_id
     r = user_client.post(base, data={**_data(kind, new), "_rev": stamp, "_force": "1"}, follow_redirects=False)  # 강제 저장도 안 된다
     assert r.status_code == 409
-    assert "삭제되고 같은 번호로 새 기록이 만들어졌어요" in r.text
+    assert "지워지고 같은 번호로 새 기록이 만들어졌어요" in r.text
     assert 'name="_force"' not in r.text and f'href="{base}" target="_blank"' in r.text
     db.expire_all()
     assert (new.title if kind == "activity" else new.name) != "내 활동 제목" and "내 " not in (new.title if kind == "activity" else new.name)
@@ -633,7 +633,7 @@ def test_notice_needs_a_fresh_stamp(user_client, db):
     url = f"/customers/{c.id}"
     assert 'class="flash' not in user_client.get(f"{url}?notice=deleted").text  # 옛 북마크: 시각 표시가 없다
     now = int(__import__("time").time())
-    assert "삭제했어요." in user_client.get(f"{url}?notice=deleted&nt={now}").text
+    assert "지웠어요." in user_client.get(f"{url}?notice=deleted&nt={now}").text
     assert 'class="flash' not in user_client.get(f"{url}?notice=deleted&nt={now - 60}").text  # 오래됐다
     for bad in ("abc", "", "-5", "9" * 30, str(now + 3600)):
         assert 'class="flash' not in user_client.get(f"{url}?notice=deleted&nt={bad}").text, bad

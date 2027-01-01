@@ -20,7 +20,7 @@
   {% if matches.hidden %}<p class="muted rel-more">외 {{ matches.hidden }}곳{% if matches.field %} · <a href="/needs?field_id={{ matches.field.id }}&amp;group=customer">같은 분야 니즈 보기</a>{% endif %}</p>{% endif %}
   {% elif matches.field %}<p>아직 맞는 고객이 없어요. <a href="/needs/new">+ 고객 니즈 만들기</a></p>{% endif %}
   {% with similar_title="분야는 안 적었지만 낱말이 비슷한 니즈" %}{% include "needs/_similar.html" %}{% endwith %}
-  {% if matches.blank %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ matches.blank }}건 보기</a></p>{% endif %}
+  {% if matches.blank %}<p class="muted rel-more">분야를 안 적은 니즈 {{ matches.blank }}건 · <a href="/needs?field_id=none">모두 보기</a></p>{% endif %}
   {% set notes = [("이미 제안한 고객 " ~ matches.skipped ~ "곳은 뺐어요") if matches.skipped, ("등록된 고객과 이어지지 않은 니즈가 " ~ matches.unlinked ~ "건 있어요") if matches.unlinked] | select | list %}
   <p class="muted rel-more">{% for n in notes %}{{ n }}. {% endfor %}제안·활동 기록·영업기회는 내가 볼 수 있는 것만 봐요.</p>
 </section>

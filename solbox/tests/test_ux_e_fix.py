@@ -210,7 +210,7 @@ def test_renamed_target_is_skipped_with_changed_reason_and_warned(app, user_clie
     db.expire_all()
     assert db.get(Partner, p.id).contact == ""
     reason = db.get(Intake, it.id).result[0]["reason"]
-    assert "대상이 바뀌었거나 삭제되어" in reason
+    assert "대상이 바뀌었거나 지워져" in reason
 
 
 def test_renamed_target_can_be_confirmed_by_the_user(app, user_client, db, settings):

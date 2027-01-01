@@ -30,14 +30,14 @@ BAD_BM = FieldError(f"존재하지 않는 {L_BM}입니다.", "bm_id")
 NEED_NOT_BUNDLABLE = f"묶을 수 없는 {josa(L_NEED, '이/가')} 있어요. 이 고객에 연결된 {L_NEED} 중 다른 {L_OPP}에 묶이지 않은 것만 고를 수 있어요."
 CHANGE_HAS_NEEDS = f"묶은 {josa(L_NEED, '이/가')} 있으면 고객을 바꿀 수 없어요. {L_NEED} 선택을 먼저 풀어 주세요."
 CHANGE_HAS_LINKS = f"{josa(L_PROJECT, '이나/나')} 제안 건이 이어진 {josa(L_OPP, '은/는')} 고객을 바꿀 수 없어요."
-NOT_WON = f"{josa(L_PROJECT, '으로/로')} 전환은 수주 단계에서만 할 수 있어요."
+NOT_WON = f"{josa(L_PROJECT, '은/는')} 수주 단계에서만 만들 수 있어요."
 NO_PROJECT = f"존재하지 않는 {L_PROJECT}입니다."
 PROJECT_OTHER_CUSTOMER = f"선택한 고객의 {josa(L_PROJECT, '이/가')} 아니에요."
 PROJECT_TAKEN = f"이미 다른 {josa(L_OPP, '와/과')} 이어진 {L_PROJECT}입니다."
 PROJECT_HAS_OPPORTUNITY = f"이 {josa(L_PROJECT, '은/는')} {josa(L_OPP, '와/과')} 이어져 있어 고객을 바꿀 수 없어요."
-HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 삭제할 수 없어요. {josa(L_OPP, '을/를')} 먼저 삭제해 주세요."
-BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 삭제할 수 없어요. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
-BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 여러 고객 제안 건이 있어 삭제할 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 지울 수 없어요. {josa(L_OPP, '을/를')} 먼저 지워 주세요."
+BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 지울 수 없어요. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 여러 고객 제안 건이 있어 지울 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
 OPPORTUNITY_MISMATCH = f"선택한 고객의 {josa(L_OPP, '이/가')} 아니에요."
 NO_OPPORTUNITY = f"존재하지 않는 {L_OPP}입니다."
 
@@ -676,8 +676,8 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
 STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
-             "no_next": ("다음 할 일 적기", "/opportunities/{id}?do=next#next-step"),
-             "close_past": ("예상 수주일 고치기", "/opportunities/{id}/edit#f-expected_close"),
+             "no_next": ("할 일 적기", "/opportunities/{id}?do=next#next-step"),
+             "close_past": ("예상 수주일 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 
 

@@ -14,14 +14,14 @@
       <ul class="inbox">{% for s in open_sugs %}<li class="inbox-row"><div class="inbox-main"><b>{{ sug_text(s) }}</b><small class="muted">{{ kdatetime(s.created_at) }}{% if s.source_type == "intake" and s.source_id %} · <a href="/intake/{{ s.source_id }}">올린 파일 {{ s.source_id }}</a>{% endif %}</small></div>
         <div class="inbox-act">
           <form method="post" action="/contacts/suggestions/{{ s.id }}/apply"><button type="submit" class="small primary">{{ "같은 사람: 정보 반영" if s.field == "person" else "반영" }}</button></form>
-          {% if s.field == "person" %}<form method="post" action="/contacts/suggestions/{{ s.id }}/new"><button type="submit" class="small">다른 사람: 새 담당자로 추가</button></form>{% endif %}
+          {% if s.field == "person" %}<form method="post" action="/contacts/suggestions/{{ s.id }}/new"><button type="submit" class="small">다른 사람: 새 담당자로 만들기</button></form>{% endif %}
           <form method="post" action="/contacts/suggestions/{{ s.id }}/dismiss"><button type="submit" class="small ghost">무시</button></form>
         </div></li>{% endfor %}</ul>
     </section>{% endif %}
     <section class="card stack" id="contact-opportunities">
       <div class="card-head"><h2>{{ ont.label("opportunity") }} {{ person.opportunities | length }}</h2></div>
       {% if person.opportunities %}<ul class="plain-list">{% for o in person.opportunities %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a> {{ opportunity_badge(o.stage) }}</li>{% endfor %}</ul>
-      {% else %}<p class="muted">이어진 {{ josa(ont.label("opportunity"), "이/가") }} 없어요. {{ ont.label("opportunity") }} 수정 화면의 "{{ ont.prop("opportunity", "contacts") }}"에서 이을 수 있어요.</p>{% endif %}
+      {% else %}<p class="muted">이어진 {{ josa(ont.label("opportunity"), "이/가") }} 없어요. {{ ont.label("opportunity") }} 고치기 화면의 "{{ ont.prop("opportunity", "contacts") }}"에서 이을 수 있어요.</p>{% endif %}
     </section>
   </div>
   <aside class="daside" aria-label="연결과 기록 정보">

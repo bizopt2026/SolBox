@@ -30,7 +30,7 @@
   <span class="todo-due{{ ' late' if late }}{{ ' none' if not r.day }}"{% if r.day %} title="{{ r.day.isoformat() }}"{% endif %}>{{ r.due.text }}</span>
   <div class="fu-body">
     <a class="fu-task" href="/opportunities/{{ o.id }}">{{ r.title }}</a>
-    <small class="fu-src">{{ r.source }}{% if r.passed %} · {{ r.passed }}{% endif %}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}{% if r.ai %} · AI 제안 {{ r.ai }}건{% endif %}</small>
+    <small class="fu-src">{{ r.source }}{% if r.passed %} · {{ r.passed }}{% endif %}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}</small>
   </div>
   {% if r.act.post %}<form method="post" action="{{ r.act.post }}" class="todo-act">{% for name, value in r.act.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="seen" value="{{ o.stage }}"><button type="submit" class="button" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</button></form>
   {% else %}<span class="todo-act"><a class="button" href="{{ r.act.href }}" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</a></span>{% endif %}

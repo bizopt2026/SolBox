@@ -151,14 +151,14 @@ def test_phone_shows_two_lines_per_row():
     phone = CSS[CSS.index("\n.count-pick {"):].split("@media (max-width: 600px)")[1]
     assert ".count-pick small { display: none; }" in phone and "repeat(3, minmax(0, 1fr))" in phone
     assert re.search(r"\.line-table \.lt-low \{ display: flex;", phone) and ".line-table .lt-side { display: block;" in phone
-    assert all(f"> .tool-more:not([open])) > {x} {{ display: none; }}" in phone for x in (".tool-search:not(.has-q)", ".fu-bulk-mode:not([open])"))  # 찾기 칸은 화면에 하나, 여러 개 고르기는 조건 안
+    assert all(f"> .tool-more:not([open])) > {x} {{ display: none; }}" in phone for x in (".tool-search:not(.has-q)",))  # 찾기 칸은 화면에 하나
     assert "min-height: 44px" in phone.split(".count-pick a, .count-pick .cp-cell {")[1].split("}")[0]
 
 
 def test_find_row_says_the_order_and_keeps_every_tool(world):
     page = world["kim"].get("/opportunities").text
     tools = page[page.index('<div class="tools tools-plain">'):page.index('class="tablewrap"')]
-    assert '<option value="/opportunities" selected>급한 순</option>' in tools and "조건 고르기" in tools and "여러 개 고르기" in tools
+    assert '<a href="/opportunities" aria-current="true">급한 순</a>' in tools and re.search(r"<summary>\s*급한 순 · 조건", tools) and "조건" in tools and tools.index("tool-more-body") < tools.index("여러 개 고르기")  # 정렬·조건·여러 개 고르기가 버튼 하나에 (모양 규칙 7-9 가)
     assert 'class="search tool-search"' in tools and 'class="search tool-search has-q"' in world["kim"].get("/opportunities?q=번").text  # 찾은 말이 있으면 휴대폰에서도 찾기 칸이 보인다
     for page in (world["kim"].get("/opportunities?sort=name").text,):
-        assert re.search(r'<option value="[^"]*sort=name" selected>이름순</option>', page)
+        assert re.search(r'<a href="[^"]*sort=name" aria-current="true">이름순</a>', page)

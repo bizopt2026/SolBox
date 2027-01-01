@@ -77,12 +77,12 @@ def test_forms_without_the_joint_box_leave_the_mark_alone(db, world, path):
 def test_a_date_in_another_year_says_which_year_it_counts_for(db, world):
     o = _opp(db, world)
     r = _close(world["me"], o, won_approved_on="2026-12-29", won_amount="1억", make_project="")
-    assert _said(r) == "수주로 바꿨어요. 결재일이 2026년이라 올해가 아니라 2026년 실적이에요."
+    assert _said(r) == "수주를 축하해요! 결재일이 2026년이라 올해가 아니라 2026년 실적이에요."
     assert "2026년 실적" in world["me"].get(f"/opportunities/{o.id}").text
     r = _save(world["me"], o, won_approved_on="2025-12-29")
     assert "2025년 실적이에요" in _said(r)
     r = _save(world["me"], o, won_approved_on="2027-02-01")
-    assert _said(r) == "품의 결재일을 적었어요. 올해 실적에 들어가요."
+    assert _said(r) == "결재일을 적었어요. 올해 실적에 들어가요."
     assert "2027년 실적" not in world["me"].get(f"/opportunities/{o.id}").text
     assert "올해 실적에 들어가요. 아직이면" not in world["me"].get(f"/opportunities/{_opp(db, world, name='다음 건').id}/close?to=won").text
 
@@ -93,7 +93,7 @@ def test_amount_can_be_saved_before_the_date_and_is_not_counted_yet(db, world):
     o = _opp(db, world, stage="won")
     r = _save(world["me"], o, won_amount="3억")
     db.refresh(o)
-    assert (o.won_amount, o.won_approved_on) == (3 * EOK, None) and _said(r) == "확정 금액을 저장했어요. 품의 결재일을 적으면 실적에 들어가요."
+    assert (o.won_amount, o.won_approved_on) == (3 * EOK, None) and _said(r) == "수주 금액을 바꿨어요. 결재일을 적으면 실적에 들어가요."
     assert "확정 금액 3억 원은 적어 두었어요" in world["me"].get(f"/opportunities/{o.id}").text
     won = next(m for m in goals.progress(db, 2027, date(2027, 6, 1))["metrics"] if m.code == "won")
     assert won.done == 0 and won.gaps[0]["id"] == o.id
@@ -124,7 +124,7 @@ def test_the_small_form_never_wipes_a_saved_date(db, world):
 def test_says_after_saving_that_the_amount_is_still_the_estimate(db, world):
     o = _opp(db, world, amount=35 * EOK // 10)
     r = _close(world["me"], o, won_approved_on="2027-03-02")
-    assert "수주로 바꿨어요. 프로젝트도 만들었어요." in _said(r) and "예상 금액 그대로예요" in _said(r)
+    assert "수주를 축하해요! 프로젝트도 만들었어요." in _said(r) and "예상 금액 그대로예요" in _said(r)
     assert "예상 금액과 같아요" in world["me"].get(f"/opportunities/{o.id}").text
     p = _opp(db, world, name="고친 건", amount=35 * EOK // 10)
     assert nloc(_close(world["me"], p, won_approved_on="2027-03-02", won_amount="3.2억")).endswith("notice=won_converted")
@@ -151,7 +151,7 @@ def test_fix_the_amount_opens_and_answers_with_the_amount(db, world):
     assert _save(world["me"], o, "amount", won_amount="").status_code == 400
     r = _save(world["me"], o, "amount", won_amount="2억")
     db.refresh(o)
-    assert _said(r) == "확정 금액을 저장했어요. 올해 실적에 들어가요."
+    assert _said(r) == "수주 금액을 바꿨어요. 올해 실적에 들어가요."
     assert (o.won_amount, o.won_approved_on, o.joint_win, o.joint_with) == (2 * EOK, date(2027, 3, 2), True, "협력사")
 
 

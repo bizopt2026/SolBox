@@ -28,7 +28,7 @@
 </section>
 
 <section class="card stack boxed">
-  <h2>주제 추가</h2>
+  <h2>주제 만들기</h2>
   {% set mine = form and not form.src %}
   <form method="post" action="/admin/research/topics" class="row compact-form">
     <input type="hidden" name="_tok" value="{{ new_token() }}">
@@ -38,7 +38,7 @@
       <legend>분야</legend>
       {% for code, text in areas.items() %}<label class="check"><input type="checkbox" name="area" value="{{ code }}" {% if not mine or code in form.areas %}checked{% endif %}> {{ text }}</label>{% endfor %}
     </fieldset>
-    <button type="submit">추가</button>
+    <button type="submit">만들기</button>
   </form>
   <p class="muted help">주제 하나에 조사할 분야를 체크해요. 이름·키워드가 같은 주제가 이미 있으면 새로 만들지 않고 그 주제에 분야를 더해요.</p>
 </section>
@@ -61,7 +61,7 @@
       <td class="c-check"><label class="check"><input form="{{ f }}" type="checkbox" name="is_active" value="on" {% if g.is_active %}checked{% endif %}><span class="sr-only">{{ t.name }} 사용</span></label></td>
       <td><div class="cell-actions">
         <button form="{{ f }}" type="submit" class="small" aria-label="{{ t.name }} 저장">저장</button>
-        {{ confirm_link("/admin/research/topics/" ~ t.id ~ "/delete", cls="small danger", aria=t.name ~ " 삭제") }}
+        {{ confirm_link("/admin/research/topics/" ~ t.id ~ "/delete", cls="small danger", aria=t.name ~ " 지우기") }}
       </div></td>
     </tr>
   {% endfor %}
@@ -69,6 +69,6 @@
 </table></div>
 <p class="muted help">체크한 분야의 주간 조사마다 이 주제·키워드가 들어가요. 잠시 빼려면 "사용"을 끄세요.</p>
 {% else %}
-<div class="empty"><p class="muted">등록된 주제가 없어요. 위의 "주제 추가"로 더해 보세요.</p></div>
+<div class="empty"><p class="muted">아직 주제가 없어요. 위의 "주제 만들기"로 더해 보세요.</p></div>
 {% endif %}
 {% endblock %}
