@@ -437,7 +437,7 @@ def _iso(d) -> str:
 
 
 def ui_date(d) -> str:
-    """화면용 날짜 글 ("11월 14일", 올해가 아니면 "2025년 11월 14일"). 지식 사본은 `related()` 의 기본 ISO 글을 그대로 쓴다."""
+    """화면용 날짜 글 ("11월 14일", 다른 해는 "25.11.14"). 지식 사본은 `related()` 의 기본 ISO 글을 그대로 쓴다."""
     from datetime import date as _date
 
     from app import ui

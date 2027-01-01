@@ -1,0 +1,17 @@
+{# 홈 맨 위 "지금 할 일" (모양 규칙 3장, 2027-01-01): 화면에서 가장 큰 글씨가 할 일 하나, 파란 버튼 하나. 나머지는 옆의 글자 버튼 하나. 상세의 띠와 같은 모양(`.nextstep`)이다.
+   n = {"when", "late", "text", "href", "more", "note", "primary", "second"} (routers/home.do_now). primary = {"label", "href" | "post", "fields", "aria"} #}
+{% macro do_now(n) %}
+<section class="nextstep{{ " warn" if n.late }}" id="do-now" aria-label="지금 할 일">
+  <div>
+    <p class="ns-head">{{ n.when }}</p>
+    <h1 class="ns-text">{% if n.href %}<a href="{{ n.href }}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}</h1>
+    {% if n.more %}<p class="ns-note">{{ n.more }}</p>{% endif %}
+    {% if n.note %}<p class="ns-note">{{ n.note }}</p>{% endif %}
+  </div>
+  <div class="ns-acts">
+    {% if n.primary.post %}<form method="post" action="{{ n.primary.post }}">{% for name, value in n.primary.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="button primary"{% if n.primary.aria %} aria-label="{{ n.primary.aria }}"{% endif %}{% if n.primary.toggle %} data-fu-toggle{% endif %}>{{ n.primary.label }}</button></form>
+    {% else %}<a class="button primary" href="{{ n.primary.href }}"{% if n.primary.aria %} aria-label="{{ n.primary.aria }}"{% endif %}{% if n.primary.key %} aria-keyshortcuts="{{ n.primary.key }}" title="단축키 {{ n.primary.key }}"{% endif %}>{{ n.primary.label }}</a>{% endif %}
+    {% if n.second %}<a class="button ghost" href="{{ n.second.href }}"{% if n.second.aria %} aria-label="{{ n.second.aria }}"{% endif %}>{{ n.second.label }}</a>{% endif %}
+  </div>
+</section>
+{% endmacro %}

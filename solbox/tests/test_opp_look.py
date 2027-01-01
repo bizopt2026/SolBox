@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from app import opportunity_ai as oai, ui
+from app import opportunities as opps, opportunity_ai as oai, ui
 from app.models import Activity, OpportunityStageChange, Proposal
 from tests.test_next_step_screens import _blue, _opp, _strip, _text, world  # noqa: F401
 
@@ -67,11 +67,12 @@ def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big,
 
 @pytest.mark.parametrize("stage", ["lost", "hold"])
 def test_a_stopped_one_has_no_strip_but_can_start_again(db, world, stage):
-    o = _opp(db, world, stage=stage, next_step="")
+    o = _opp(db, world, stage=stage, next_step="", close_reason="price" if stage == "lost" else "")
     html = _page(world, o)
     assert _strip(html) == "" and _blue(html) == []
     line = re.search(r'<p class="stage-side-now">.*?</p>', html).group(0)
-    assert {"lost": "실패", "hold": "보류"}[stage] in line
+    assert _text(line) == {"lost": f"실패했어요 · 까닭: {opps.close_reason_label(o)} 다시 하려면 아래에서 단계를 누르세요", "hold": "잠시 멈췄어요 다시 하려면 아래에서 단계를 누르세요"}[stage]
+    assert html.index("</header>") < html.index(line) < html.index('class="stage-path"')
     assert html.split('class="stage-path"')[1].split("</form>")[0].count('name="stage" value=') == 4  # 네 단계 모두 고를 수 있다
 
 
@@ -105,8 +106,8 @@ def test_other_stages_and_delete_live_in_the_only_more(db, world):
     assert "/delete" not in world["other"].get(f"/opportunities/{o.id}").text
 
 
-def test_near_dates_drop_the_year():
-    assert ui.near_date(date(2026, 12, 30), T) == "12월 30일" and ui.near_date(date(2026, 3, 2), T) == "2026년 3월 2일" and ui.near_date(None, T) == ""
+def test_dates_of_another_year_are_short():
+    assert ui.short_date(date(2026, 12, 30), T) == "26.12.30" and ui.short_date(date(2026, 3, 2), T) == "26.3.2" and ui.short_date(None, T) == ""
 
 
 # ---- 핵심 정보, 이어진 것 ----
@@ -132,14 +133,56 @@ def test_linked_things_say_when_they_will_come(db, world):
     assert "수주 뒤에" not in linked() and linked().count("아직 없음") == 4
 
 
+def _key(html):
+    return dict(re.findall(r'data-row="(\w+)"><dt>.*?</dt><dd>(.*?)</dd>', html.split('class="card key-info"')[1].split("</section>")[0], re.S))
+
+
+def test_a_won_one_shows_only_what_was_settled(db, world):
+    """수주한 뒤에는 예상 값을 수주 금액이나 수주일로 보이지 않는다: 비었으면 비었다고 말하고 적는 칸으로 잇는다."""
+    o = _opp(db, world, stage="won", amount=230_000_000, expected_close=T + timedelta(days=9))
+    html = _page(world, o)
+    row = _key(html)
+    assert "amount" not in row and "expected_close" not in row and "예상 금액" not in html.split('class="card key-info"')[1].split("</section>")[0]
+    assert all(_text(row[k]) == "안 적음 적기" and f'href="/opportunities/{o.id}/edit#win"' in row[k] for k in ("won_amount", "won_approved_on"))
+    o.won_amount, o.won_approved_on = 250_000_000, T - timedelta(days=1)
+    db.commit()
+    row = _key(_page(world, o))
+    assert (row["won_amount"], row["won_approved_on"]) == ("2.5억", "1월 3일")
+
+
+def test_the_last_dot_is_ticked_when_the_wrap_up_is_done(db, world, monkeypatch):
+    from types import SimpleNamespace
+
+    o = _opp(db, world, stage="won")
+    path = lambda: _page(world, o).split('class="stage-path"')[1].split("</form>")[0]  # noqa: E731
+    assert "finished" not in path() and path().count("✓") + path().count("–<") == 3
+    monkeypatch.setattr("app.next_step.won_state", lambda *a: [SimpleNamespace(code="contract", done=True, check=False, records=(), action=None, label="")])
+    assert "current finished" in path() and path().count("✓") + path().count("–<") == 4
+
+
+def test_other_contacts_are_only_the_ones_outside_this_opportunity(db, world):
+    o = _opp(db, world)
+    mine, other = (Activity(kind="call", date=T, title=t, raw_text="x", created_by_id=o.owner_user_id) for t in ("이 건의 통화", "다른 통화"))
+    mine.customers, mine.opportunities = [o.customer], [o]
+    db.add(mine)
+    db.commit()
+    assert "최근 접촉" not in _page(world, o)
+    other.customers = [o.customer]
+    db.add(other)
+    db.commit()
+    card = _more(_page(world, o)).split('id="contact-history"')[1].split("</section>")[0]
+    assert "다른 통화" in card and "이 건의 통화" not in card
+
+
 # ---- AI 글의 표시: 접혀 있어도 빠지지 않는다 ----
 
 def test_unread_ai_words_are_marked_wherever_they_are(db, world):
     o = _opp(db, world, stage="negotiating")
     _insight(db, o)
-    mark = "AI가 썼어요 · 아직 확인 안 함"
+    mark = "AI가 썼어요 · 활동 기록과 맞는지 보고 쓰세요"
     html = _page(world, o)
     assert mark in html.split('id="more"')[0] and mark not in _more(html)
+    assert "<summary>AI 제안 2건 · 반영할지 골라 주세요</summary>" in html and html.count("ai-draft") == 2  # 점선은 요약 글과 제안 둘 다
     o.stage = "won"  # 끝난 건의 AI 글은 "더 보기" 안으로 간다
     db.commit()
     html = _page(world, o)
@@ -153,6 +196,8 @@ def test_words_without_a_source_say_so(db, world, verified):
     o = _opp(db, world, stage="negotiating")
     _insight(db, o, verified)
     band = _page(world, o).split('id="ai-band"')[1].split("</section>")[0]
+    sugs = band.split("</details>")[0]
+    assert sugs.count('<a href="/activities/') == 2 and sugs.count("“") == 2  # 제안마다 근거가 된 글과 그 활동 기록 링크
     assert band.count("원문에서 근거를 찾지 못했어요") == (0 if verified else 2) == band.count('class="unsourced"') == band.count("no-src")
 
 
@@ -186,3 +231,43 @@ def test_the_line_runs_through_the_middle_of_the_dots():
     assert "box-sizing: border-box" in dot
     size, top, thick = (float(re.search(rf"(?<![-\w]){k}: ([\d.]+)px", v).group(1)) for k, v in (("width", dot), ("top", line), ("height", line)))
     assert abs(top + thick / 2 - size / 2) <= 0.5
+
+
+def test_failed_analysis_is_one_line_and_opens_nothing(db, world):
+    from app.models import AIJob
+
+    o = _opp(db, world, next_step="견적 보내기")
+    db.add(AIJob(kind=oai.REVIEW_KIND, input={"opportunity_id": o.id}, status="failed", error_kind="auth", error="x", finished_at=datetime.now()))
+    db.commit()
+    html = _page(world, o)
+    brief = html.split('id="brief"', 1)[1].split("</section>", 1)[0]
+    assert brief.count('role="alert"') == 1 and "AI 분석을 하지 못했어요." in brief and ">다시 분석</button>" in brief
+    assert "아직 분석이 없어요" not in brief and 'id="more" open' not in html
+
+
+def test_skipped_stage_is_grey_and_says_so(db, world):
+    o = _opp(db, world, stage="negotiating")
+    db.add(OpportunityStageChange(opportunity_id=o.id, from_stage="discovery", to_stage="negotiating"))
+    db.commit()
+    path = _page(world, o).split('class="stage-path', 1)[1].split("</ol>", 1)[0]
+    assert "건너뜀" in path and "–" in path
+    css = (ROOT / "app/static/app.css").read_text(encoding="utf-8")
+    assert ".stage-path .step.skipped > .sp-dot { color: var(--ink-3); }" in css
+    assert ".detail-look .stage-path .step.skipped .step-note { display: block; }" in css  # 휴대폰에서도 말한다
+
+
+def test_finished_work_keeps_its_name_when_someone_else_saved_first(db, world):
+    from tests.test_next_step_screens import _fields
+
+    o = _opp(db, world, next_step="견적 보내기")
+    me, url = world["me"], f"/opportunities/{o.id}"
+    form = re.search(r'<details class="ns-form" id="ns-done".*?</details>', me.get(f"{url}?do=done").text, re.S).group(0)
+    f = _fields(form, f"{url}/next-step")
+    assert f["was"] == ["견적 보내기"]
+    other = _fields(re.search(r'<details class="ns-form" id="ns-due".*?</details>', me.get(f"{url}?do=due").text, re.S).group(0), f"{url}/next-step")
+    assert me.post(f"{url}/next-step", data={**other, "next_step": "현장 방문", "next_step_due": "2099-03-02"}, follow_redirects=False).status_code == 303
+    r = me.post(f"{url}/next-step", data={**f, "next_step": "계약서 보내기"})
+    db.refresh(o)
+    was = re.search(r'<p class="ns-hint ns-was">.*?</p>', r.text, re.S).group(0)
+    assert r.status_code == 409 and o.next_step == "현장 방문"
+    assert "방금 끝낸 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was

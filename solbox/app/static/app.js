@@ -1098,8 +1098,6 @@
   // 서버가 폼 오류로 다시 그린 화면: 오류가 가리키는 첫 칸으로 초점을 옮긴다 (8차 비평 F16: 초점이 BODY 에 남았다)
   (function () {
     var bad = document.querySelector('main [aria-invalid="true"]');
-    var said = document.querySelector("main .form-page .field-err"), top = document.querySelector("main p.error[role=alert]");
-    if (said && top && said.textContent.trim() === top.textContent.trim()) top.classList.add("sr-only"); // 칸 옆에 적힌 말을 화면 맨 위에서 되풀이하지 않는다 (화면 읽기에는 알린다)
     if (bad && (!document.activeElement || document.activeElement === document.body)) {
       try { bad.focus({ preventScroll: true }); bad.scrollIntoView({ block: "center" }); } catch (e) { /* 옛 브라우저 */ }
     }

@@ -1,23 +1,23 @@
 {# 영업기회 상세의 "지금 상황" (영업 B 의 브리핑, AI가 쓴 글). 진행 중이고 분석이 있거나 실패했으면 왼쪽 맨 위, 아니면 "더 보기" 안. 분석이 없으면 [AI 분석] 단추만. 값: opp, insight(최신 분석 또는 None), ai_job
-   AI 글은 확인했다는 표시를 저장하는 칸이 없어 늘 "아직 확인 안 함" 이다: 왼쪽 점선과 글자로 알린다 (`.ai-draft`·`ai_line`, 디자인팀 모양 규칙 3번). 이 표시를 빼지 않는다 (시험 `tests/test_opp_look.py`) #}
+   AI 글은 확인했다는 표시를 저장하는 칸이 없어 늘 확인 전이다: 왼쪽 점선과 "AI가 썼어요" 로 알린다 (`.ai-draft`·`ai_line`, 디자인팀 모양 규칙 3번). 이 표시를 빼지 않는다 (시험 `tests/test_opp_look.py`) #}
 {% from "_materials.html" import material_chip %}{% from "_macros.html" import ai_line %}
 {% set aig = ai_gate() %}
 {% set brief_off = aig and aig.blocked and not insight and not ai_job and not ai_failed %}{# AI가 꺼졌고 분석도 없으면 카드를 그리지 않고 본문 아래 흐린 한 줄 (5차 F5). 의사결정자 접촉 공백은 AI가 아니어서 남긴다 #}
 {% if brief_off %}{% for c, days in (decision_gaps or []) %}<p class="brief-gap warn" data-gap="{{ c.id }}"><a href="/contacts/{{ c.id }}">{{ c.name }}</a>(의사결정자) 마지막 접촉 {{ days }}일 전</p>{% endfor %}
 {% elif opp.stage in ont.OPPORTUNITY_OPEN_STAGES or insight %}
-{% set b = insight.briefing if insight else {} %}
+{% set b = insight.briefing if insight else {} %}{% set read_n = (insight.basis or {}).get("activity_ids", []) | length if insight else 0 %}
 <section class="card brief-card" id="brief" aria-labelledby="h-brief">
   <header class="card-head"><h2 id="h-brief">지금 상황</h2>
     <span class="brief-tools">
     {% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}<form method="post" action="/opportunities/{{ opp.id }}/ai/review" class="inline">
-      <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-brief") }}{% if ai_job %} disabled{% endif %}>{{ "다시 분석" if insight else "AI 분석" }}</button>
+      <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-brief") }}{% if ai_job %} disabled{% endif %}>{{ "다시 분석" if insight or ai_failed else "AI 분석" }}</button>
     </form>{% endif %}</span></header>
   {{ ai_note(aig, id="ai-note-brief") }}
-  {% if ai_failed and not ai_job %}<p class="error" role="alert"><b>AI 분석을 하지 못했어요.</b> {{ labels.ERROR_KINDS.get(ai_failed.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 위의 "{{ "다시 분석" if insight else "AI 분석" }}"으로 다시 시도해 주세요.{% if insight %} 아래는 전에 한 분석이에요.{% endif %}</p>{% endif %}
+  {% if ai_failed and not ai_job %}<p class="error brief-fail" role="alert"><b>AI 분석을 하지 못했어요.</b> {{ labels.ERROR_KINDS.get(ai_failed.shown_error_kind, labels.ERROR_KINDS["unknown"]) }}{% if insight %} 아래는 전에 한 분석이에요.{% endif %}</p>{# 한 줄과 위의 "다시 분석" 만: 실패했다고 다른 것을 더 펴지 않는다 #}{% endif %}
   {% for c, days in (decision_gaps or []) %}<p class="brief-gap warn" data-gap="{{ c.id }}"><a href="/contacts/{{ c.id }}">{{ c.name }}</a>(의사결정자) 마지막 접촉 {{ days }}일 전</p>{% endfor %}
   {% if insight and (b.get("situation") or b.get("risks") or b.get("next_actions") or b.get("outlook")) %}
   <div class="ai-draft">
-  {{ ai_line(kdate(insight.created_at.date()) ~ " " ~ insight.created_at.strftime("%H:%M")) }}
+  {{ ai_line(kdate(insight.created_at.date()) ~ " " ~ insight.created_at.strftime("%H:%M") ~ ((" · 활동 기록 " ~ read_n ~ "건을 읽었어요") if read_n else ""), say=ont.AI_UNCHECKED_OPP) }}
   {% if b.get("situation") %}<p>{{ b.situation }}</p>{% endif %}
   {% set rest = [("위험", b.get("risks") | length if b.get("risks") else 0), ("다음 행동", b.get("next_actions") | length if b.get("next_actions") else 0)] | rejectattr(1, "equalto", 0) | list %}
   {% if rest or b.get("outlook") %}<details class="brief-rest"{% if not b.get("situation") %} open{% endif %}><summary>{% for name, n in rest %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}{% if b.get("outlook") %}{{ " · " if rest }}전망{% endif %} 보기</summary>
@@ -28,7 +28,7 @@
   </details>{% endif %}
   </div>
   {% endif %}
-  {% if not insight %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>
+  {% if not insight %}{% if not ai_failed or ai_job %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>{% endif %}
   {% elif not b.get("situation") and not b.get("risks") and not b.get("next_actions") %}<p class="muted">AI가 정리할 내용을 찾지 못했어요.</p>{% endif %}
 </section>
 {% endif %}
