@@ -113,6 +113,17 @@ def test_someone_elses_task_asks_once_and_unowned_is_taken_first(app, fus):
     assert "내 담당으로 받기" in free and "끝냈어요" not in free and 'name="unowned" value="1"' in free
 
 
+def test_no_owner_view_leaves_out_rows_with_a_name(app, fus, db):
+    """이름만 적히고 계정이 안 이어진 줄은 그 사람 것이다: "담당 없음" 에는 없고 전체에는 이름과 함께 있다."""
+    f = fus.a2.follow_ups[0]
+    f.owner = "김하나"
+    db.commit()
+    c = login(app, "kim")
+    html = c.get("/follow-ups?view=none").text
+    assert tasks(html) == ["먼 훗날", "기한 없는 일"] and "김하나" not in html and re.search(r"담당 없음<b>2</b>", seg(html))
+    assert "김하나 님 할 일" in c.get("/follow-ups?view=all").text
+
+
 def test_take_keeps_the_view_and_can_be_undone(app, fus, db):
     c, f = login(app, "kim"), fus.a1.follow_ups[3]
     r = c.post("/follow-ups/bulk", data={"ids": f.id, "action": "mine", "unowned": "1"}, headers={"referer": "http://testserver/follow-ups?view=none"}, follow_redirects=False)

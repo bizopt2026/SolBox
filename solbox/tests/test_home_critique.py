@@ -169,7 +169,8 @@ def test_take_forms_ask_only_for_rows_without_an_owner(user_client, db):
     forms = [x.split("</form>", 1)[0] for x in page.split('action="/follow-ups/bulk"')[1:]]
     assert len(forms) == 3 and all('name="unowned" value="1"' in x for x in forms)
     a = _blank_fu(db, "")
-    assert 'name="unowned"' not in user_client.get("/follow-ups").text and a  # 목록의 "여러 개 고르기"는 고른 줄을 그대로 바꾼다
+    page = user_client.get("/follow-ups?view=none").text  # 목록에서도 줄의 버튼은 담당이 없을 때만 받고, "여러 개 고르기"는 고른 줄을 그대로 바꾼다
+    assert 'name="unowned"' not in page.split('id="fu-bulk"')[1].split("</form>")[0] and page.count('name="unowned" value="1"') >= 1 and a
 
 
 def test_first_taker_keeps_the_row(app, user_client, db):

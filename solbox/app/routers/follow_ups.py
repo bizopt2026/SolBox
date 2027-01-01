@@ -42,8 +42,8 @@ def _view_condition(view: str, user: User):
     left = FollowUp.done.is_(False)
     if view == "mine":
         return left & (FollowUp.owner_user_id == user.id)
-    if view == "none":
-        return left & FollowUp.owner_user_id.is_(None)
+    if view == "none":  # 정말 비어 있는 것만: 이름만 적히고 계정이 안 이어진 줄은 그 사람 것이라 "우리 팀"·"전체" 에서 보인다
+        return left & FollowUp.owner_user_id.is_(None) & (func.trim(func.coalesce(FollowUp.owner, "")) == "")
     if view == "team":
         ours = select(User.id).where(User.team_id == user.team_id)
         return left & (FollowUp.owner_user_id.in_(ours) | (FollowUp.owner_user_id.is_(None) & ((Activity.team_id == user.team_id) | Activity.team_id.is_(None))))

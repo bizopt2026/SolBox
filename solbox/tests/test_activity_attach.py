@@ -169,7 +169,7 @@ def test_strip_always_says_what_is_next(world, db):
     a.follow_ups = [FollowUp(task="견적 보내기", position=0)]
     db.commit()
     page = _page(world, a)
-    assert "견적 보내기" in _strip(page) and _blue(page) == [("button", "")] and page.count("견적 보내기") == _strip(page).count("견적 보내기")  # 띠가 말한 할 일은 아래에 다시 적지 않는다 (새 모양 2027-01-01)
+    assert "견적 보내기" in _strip(page) and _blue(page) == [("button", "")] and "내 담당으로 받기: 견적 보내기" in page  # 담당이 없는 일은 아래에서 맡을 수 있다
     a.needs = [CustomerNeed(position=0, customer_name="모르는 곳", content="이름만 적은 니즈")]
     db.commit()
     assert 'id="ns-customer"' in _strip(_page(world, a)) and "모르는 곳" in _strip(_page(world, a))  # 띠 안에서 고객을 고른다
