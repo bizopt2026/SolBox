@@ -176,7 +176,7 @@
 - **사업 모델**: 이름 ●, 구분 ●(`bm_kind`), 대표 사업방식 ○(하나), 사업 모델(`existing`)은 담당 부서·운영 상태(`bm_op_status`), 신규 사업(`new`)은 개발 단계(`bm_dev_stage`)·AI 기획 입력·AI 안(`ideas`, 초안). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 등록 경로 열은 없다.
 - **활동 기록**: 종류 ●(`activity_kind`), 원문 ●(받은 메모에서 만든 회의록은 비어 있고 원문은 `activity_transcripts` 에), 확인 상태 `review_state`(`activity_review`: 확인 전·확인함·원문만), 일자·제목·정리본 ○, 팀 `team_id`(만들 때 만든 사람의 팀), 등록 경로. 후속 조치·고객 니즈는 별도 표가 원본이고 옛 JSON 열(`legacy_*`)은 읽지도 쓰지도 않는다. 화면 저장은 숨은 줄 번호(`fu_id`·`ds_id`)로 행을 맞춘다.
 - **후속 조치**: 할 일 ●, 담당 ○(글 + R11), 기한 ○, 완료 ●와 완료 시각 `done_at`(보고 집계용, 옛 기록은 비어 있다). 활동 기록 안 순서는 `position`.
-- **고객 니즈**: 내용 ●, 상태 ●(`need_status`, 기본 새 니즈, 영업기회에 묶이면 "영업기회로"), 고객 ○(쓴 이름 `customer_name` + R10), 분야 ○(R54), 나온 활동 기록 ○(R9), 영업기회 ○(R26), 메모 ○. 나온 활동 기록을 볼 수 없으면 나온 곳은 "다른 팀 활동 기록"(`NEED_SOURCE_HIDDEN`), 활동 기록이 없으면 "직접 입력"(`NEED_SOURCE_DIRECT`).
+- **고객 니즈**: 내용 ●, 상태 ●(`need_status`, 기본 새 니즈, 영업기회에 묶이면 "영업기회로 만듦"), 고객 ○(쓴 이름 `customer_name` + R10), 분야 ○(R54), 나온 활동 기록 ○(R9), 영업기회 ○(R26), 메모 ○. 나온 활동 기록을 볼 수 없으면 나온 곳은 "다른 팀 활동 기록"(`NEED_SOURCE_HIDDEN`), 활동 기록이 없으면 "직접 입력"(`NEED_SOURCE_DIRECT`).
 - **제안 건**: 대상 종류 ●(`proposal_target`, 기본 특정 고객, 만든 뒤 바꾸지 않는다), 대상 그룹 이름(다수 고객만 ●, 60자까지 `PROPOSAL_GROUP_NAME_MAX`), 보낼 고객(R34)·신규 사업(R35)은 다수 고객만, 고객(R12)·프로젝트(R13)·영업기회(R29)는 특정 고객만. 검토 사업방식 ○(0..3개), 진행 단계 ●(`proposal_status`; 화면 단계 표시줄은 `PROPOSAL_STATUS_STEP` 으로 `proposal_step` 에 맞춘다), 선택한 방향 `selected_index`, 제안서 파일 `deck_name`·`deck_built_at`, 품질 검사 결과 `deck_quality`, 팀 `team_id`. 다수 고객 제안은 고객 이름이 쓰이던 모든 곳에 그룹 이름을 쓴다 (`proposals.target_name`).
 - **제안 방향**(JSON): 최대 3개, 솔루션(R16, 역할 글), 근거, 기대 효과, 전제하는 사업방식 하나(없을 수 있다).
 - **구성안 장**(JSON): 장 종류 `slide_kind` 아홉 가지, 제목(마침표 없음), 핵심 메시지, 출처(R17), 확인할 점, 모양(`SLIDE_VARIANTS`)·섹션. 표지는 첫 장 고정, 최대 16장. 시각 자료 장(`VISUAL_SLIDE_KINDS`: `two_column`·`table`·`steps`·`kpi`·`chart`·`diagram`)이 본문의 절반 이상이어야 품질 검사가 경고하지 않는다 (시각 자료가 먼저). 종류별 칸:
@@ -242,7 +242,7 @@
 | `initiative_kind` | 과제 종류 | 과제 / 이슈 |
 | `initiative_status` | 과제 상태 | 열림 / 진행 중 / 막힘 / 완료 / 취소 |
 | `alignment_verdict` | 정렬 판단 | 방향에 맞음 / 사업 방향과 다름 / 판단 어려움 |
-| `need_status` | 고객니즈 상태 | 새 니즈 / 검토 중 / 영업기회로 / 보류 / 해결됨 |
+| `need_status` | 고객니즈 상태 | 새 니즈 / 검토 중 / 영업기회로 만듦 / 보류 / 해결됨 |
 | `dept_opp_bucket` | 본부 영업기회 상태 구분 | 영업중 / 수주완료 / 제외 |
 | `dept_opp_review` | 본부 영업기회 검토 상태 | 미검토 / 후보 있음 / 해당 없음 |
 | `confidence` | AI 후보 확신 | 높음 / 보통 / 낮음 |

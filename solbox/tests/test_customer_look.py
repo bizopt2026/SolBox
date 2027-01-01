@@ -41,7 +41,7 @@ def test_the_big_words_of_each_state(db, world):
     db.query(Activity).one().date = T - timedelta(days=42)
     db.commit()
     html = _page(world)
-    assert _says(html) == ("42일째 연락 없음", "만난 이야기를 적어요") and 'class="ns-head check"' in html  # 30일이 넘으면 주황
+    assert _says(html) == ("42일째 연락 없음", "연락해 보고 이야기를 적어요") and 'class="ns-head check"' in html  # 30일이 넘으면 주황
     db.add_all(CustomerNeed(customer_id=world["customer"].id, content=x) for x in ("전기료", "그늘막"))
     db.commit()
     assert _says(_page(world)) == ("니즈 2건", "니즈를 영업기회로 만들어요")

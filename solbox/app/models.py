@@ -792,7 +792,7 @@ class CustomerNeed(Stamped, Base):
     # 이 니즈가 묶인 영업기회 (R26). 단위 2 에서 만든 외래 키 제약 없는 번호 열을 그대로 쓴다 (SQLite 는 열에 제약을 나중에 붙일 수 없다):
     # 한 니즈는 영업기회 하나에만, 같은 고객의 니즈만 묶는 규칙과 영업기회를 지울 때 비우는 일은 app/opportunities.py 가 지킨다
     opportunity_id: Mapped[int | None] = mapped_column(Integer, nullable=True, active_history=True)
-    # 저장하는 상태 (ontology.NEED_STATUSES 중 사람이 고르는 넷). 보이는 상태는 영업기회에 묶였으면 "영업기회로" (needs.effective_status)
+    # 저장하는 상태 (ontology.NEED_STATUSES 중 사람이 고르는 넷). 보이는 상태는 영업기회에 묶였으면 "영업기회로 만듦" (needs.effective_status)
     status: Mapped[str] = mapped_column(String, default="new", server_default="new", active_history=True)
     field_id: Mapped[int | None] = mapped_column(ForeignKey("solution_fields.id", ondelete="SET NULL"), nullable=True, index=True)  # 분야 (솔루션 분야를 같이 쓴다)
     memo: Mapped[str] = mapped_column(Text, default="", server_default="")

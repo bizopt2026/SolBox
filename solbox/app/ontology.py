@@ -383,8 +383,8 @@ def check_label(code: str) -> str:
 CONTACT_SUGGESTION_FIELDS = {"title": "직함", "phone": "휴대폰", "email": "이메일", "person": "같은 이름의 새 명함"}  # 담당자 변경 제안 칸 (④)
 CONTACT_ROLES = {"decision": "의사결정자", "user": "실무자", "influencer": "영향자", "other": "기타"}  # 담당자 역할 (영업 D, 담당자마다 하나)
 
-# 고객니즈 상태 (2026-11-27 사용자 확정, 이 순서). "영업기회로" 는 저장하지 않고 영업기회에 묶인 니즈의 보이는 상태다 (app/needs.py)
-NEED_STATUSES = {"new": "새 니즈", "reviewing": "검토 중", "opportunity": "영업기회로", "hold": "보류", "resolved": "해결됨"}
+# 고객니즈 상태 (2026-11-27 사용자 확정, 이 순서). "영업기회로 만듦" 은 저장하지 않고 영업기회에 묶인 니즈의 보이는 상태다 (app/needs.py)
+NEED_STATUSES = {"new": "새 니즈", "reviewing": "검토 중", "opportunity": "영업기회로 만듦", "hold": "보류", "resolved": "해결됨"}
 NEED_STATUS_DEFAULT = "new"
 NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 나온 활동 기록이 지워진) 니즈의 "나온 곳"
 NEED_SOURCE_HIDDEN = "다른 팀 활동 기록"  # 나온 활동 기록이 있지만 보는 사람이 볼 수 없는(팀 보기 범위 밖) 니즈의 "나온 곳"

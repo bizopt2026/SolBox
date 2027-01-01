@@ -520,7 +520,7 @@ def for_customers(db: Session, user: User, rows: Iterable[Customer], today: date
             days = (today - met[c.id]).days if c.id in met else -1
             quiet = days > CONTACT_QUIET_DAYS
             when = f"{days}일째 연락 없음" if quiet else "" if days < 0 else "오늘 만났어요" if days == 0 else f"마지막 접촉 {days}일 전"
-            out[c.id] = NextStep("log", Say("만난 이야기를 적어요.", "AI가 니즈와 할 일을 뽑아 드려요."), "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"), when=when, hue="check" if quiet else "")
+            out[c.id] = NextStep("log", Say("연락해 보고 이야기를 적어요." if quiet else "만난 이야기를 적어요.", "AI가 니즈와 할 일을 뽑아 드려요."), "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"), when=when, hue="check" if quiet else "")
     return out
 
 

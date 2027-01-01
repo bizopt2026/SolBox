@@ -3238,12 +3238,13 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .dgrid > .more-fold { grid-column: 1; grid-row: 3; }  /* 왼쪽 단의 맨 아래. 휴대폰에서는 화면의 맨 아래 */
 }
 .detail-look .dgrid > .more-fold { min-width: 0; }
-/* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.mix): 첫 구역 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
+/* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.mix): 첫 구역 → 영업기회 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
 .detail-look .dgrid.mix > :is(.dmain, .daside) { display: contents; }
 .detail-look .dgrid.mix > * > * { min-width: 0; order: 3; }
 .detail-look .dgrid.mix > .dmain > :first-child { order: 1; }
 .detail-look .dgrid.mix > .daside > * { order: 4; }
-.detail-look .dgrid.mix > .daside > :is(.key-info, .people) { order: 2; }
+.detail-look .dgrid.mix > .dmain > #rel-R27-opportunity, .detail-look .dgrid.mix > .daside > :is(.key-info, .people) { order: 2; }  /* 영업기회가 기본 정보보다 먼저 */
+@media (max-width: 1099px) { .detail-look:has([data-write-here]) .met-write { display: none; } }  /* 한 단에서는 띠의 "활동 기록 쓰기" 하나만 */
 .detail-look .dgrid.mix > .more-fold { order: 5; }
 @media (min-width: 1100px) {
   .detail-look .dgrid.mix { grid-template-rows: auto 1fr; }

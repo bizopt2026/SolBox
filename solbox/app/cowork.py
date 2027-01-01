@@ -196,7 +196,7 @@ def _record_target(code: str, model, kinds: tuple[str, ...], facts, web_facts=la
 # `web`(웹에서 찾아볼 질문)은 기록을 고치지 않는 제안이라 모든 대상에 있고, [반영] 대신 [찾아보기]로 웹 조사를 돌린다.
 # 리서치 항목(보고서 안의 한 줄, `cowork_items.ResearchItem`)은 기록이 아니라 고칠 칸이 없고, 자료로 담기(`register`)만 받는다.
 # 입찰 공고는 공고 줄을 고치지 않는다: `memo`·`star` 는 [반영]을 누른 사람 본인의 별표·메모(`BidNoticeMark`)에 쓴다 (AI 맥락에는 넣지 않는다).
-# 고객 니즈의 `status` 는 사람이 고르는 상태(`needs.STORED_STATUSES`)만 받고, 영업기회에 묶인 동안은 받지 않는다 (보이는 상태가 "영업기회로").
+# 고객 니즈의 `status` 는 사람이 고르는 상태(`needs.STORED_STATUSES`)만 받고, 영업기회에 묶인 동안은 받지 않는다 (보이는 상태가 "영업기회로 만듦").
 # `memo` 는 어느 대상이든 메모 끝에 한 줄을 덧붙이고, 나머지 칸은 통째로 바꾼다 (`REPLACE_KINDS`·`TARGET_REPLACE_KINDS`).
 WEB_KIND = "web"
 TARGETS: dict[str, TargetDef] = {
