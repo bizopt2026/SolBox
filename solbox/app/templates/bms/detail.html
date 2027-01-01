@@ -1,43 +1,37 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, props_card, meta_card, pill, stage_stepper, ai_attrs, ai_note, ai_off_line %}
+{% from "_macros.html" import page_header, meta_card, pill, stage_stepper, ai_attrs, ai_note, ai_off_line %}
+{% from "_look.html" import key_info, ki_row, more, delete_line, has_materials with context %}
 {% from "_related.html" import related_card, main_cards %}
-{% from "_materials.html" import material_chip, material_card %}
+{% from "_materials.html" import material_chip, material_card with context %}
 {% block title %}{{ bm.name }}{% endblock %}
+{# 사업 모델·신규 사업 상세. 새 모양 (2027-01-01, 모양 규칙 7-8 다): 지금 할 일 → (신규 사업의 단계) → 왼쪽(어떻게 버는지 · AI 안 · 솔루션 · 쓰는 곳), 오른쪽(핵심 정보 · 이어진 것 · 자료) → 더 보기 #}
 {% block content %}
-{{ detail_head(bm.name, "/bms", bm, can_delete, crumbs=crumbs, sub=bm.summary or none, status=pill("bm_kind", bm.kind)) }}
+{% set url = "/bms/" ~ bm.id %}
+{% set filled = bm.summary or bm.target_customers or bm.revenue_model or bm.solutions %}
+<div class="detail-look">
+{% call page_header(bm.name, crumbs=crumbs, cls="detail") %}<a class="button ghost" href="{{ url }}/edit">고치기</a>{% endcall %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% set ns_stage = bm.dev_stage or "-" %}
 {% include "_next_step.html" %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if is_new %}
-{{ stage_stepper("/bms/" ~ bm.id ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), ont.prop("bm", "dev_stage"), "bm_dev_stage") }}
-{% elif bm.op_status in ont.BM_OP_STATUSES or summary.projects or summary.open or summary.won %}{# 보일 것이 없으면 0건만 늘어놓지 않는다 #}
-<section class="sumband" aria-label="운영 현황">
-  <div><span class="muted">{{ ont.prop("bm", "op_status") }}</span> <b>{% if bm.op_status in ont.BM_OP_STATUSES %}{{ pill("bm_op_status", bm.op_status) }}{% else %}–{% endif %}</b></div>
-  <div><span class="muted">따르는 프로젝트</span> <b class="num">{{ summary.projects }}건</b></div>
-  <div><span class="muted">진행 중 영업기회</span> <b class="num">{{ summary.open }}건{% if summary.open_amount %} · {{ money.format_amount(summary.open_amount) }}{% endif %}</b></div>
-  <div><span class="muted">수주한 영업기회</span> <b class="num">{{ summary.won }}건</b></div>
-</section>
+{{ stage_stepper(url ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), ont.prop("bm", "dev_stage"), "bm_dev_stage", undo=request.query_params.get("prev") if flash else none) }}
 {% endif %}
+{% set btype %}{% if bm.business_type in ont.BUSINESS_TYPES %}{{ ont.BUSINESS_TYPES[bm.business_type] }}{% endif %}{% endset %}
+{% set now %}{% if summary and summary.open %}{{ summary.open }}건{% if summary.open_amount %} · {{ money.format_amount(summary.open_amount) }}{% endif %}{% endif %}{% endset %}
+{% set side_material = has_materials("bm", bm) | trim %}
+{% set material_help = "붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"다시 만들기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요." %}
 <div class="dgrid">
+  {{ key_info([("구분", ont.BM_KINDS.get(bm.kind, bm.kind)), (ont.prop("bm", "business_type"), btype)] + ([] if is_new else [(ont.prop("bm", "op_status"), ont.BM_OP_STATUSES.get(bm.op_status, "")), (ont.prop("bm", "dept"), bm.dept), ("진행 중 영업기회", now), ("수주한 영업기회", (summary.won ~ "건") if summary.won else ""), ("따르는 프로젝트", (summary.projects ~ "건") if summary.projects else "")]) + [(ont.prop("bm", "memo"), bm.memo)], edit=url ~ "/edit") }}
   <div class="dmain">
-    {% if is_new and (bm.ideas or job or not ns or ns.code not in ("ideas", "write")) %}{# 초안이 아직 없고 띠가 "AI 초안 받기"를 권하는 동안은 같은 말을 되풀이하지 않는다 #}
-    <section class="card stack" id="ai-ideas" aria-label="AI 초안">
-      <div class="card-head"><h2>{{ ont.prop("bm", "ideas") }}</h2>
-        {% if not ns or ns.code != "ideas" %}<form method="post" action="/bms/{{ bm.id }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>AI 초안 {{ "다시 " if bm.ideas else "" }}받기</button></form>{% endif %}</div>
-      {% call ai_note(ai_gate(), id="bm-ai-note") %}칸은 아래 "수정"에서 직접 쓸 수 있어요.{% endcall %}
-      {% if job and job.status in ont.JOB_ACTIVE %}{% include "jobs/_status.html" %}
-      {% else %}
-      {% if job and job.status == "failed" %}<p class="error" role="alert">{# CLI 원문 대신 오류 종류의 한국어 안내 (다른 AI 화면과 같은 규칙, 베타 점검 2026-11-27) #}<b>AI 초안을 만들지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 위의 "AI 초안 {{ "다시 " if bm.ideas else "" }}받기"로 다시 시도해 주세요.{% if bm.ideas %} 아래는 전에 만든 안이에요.{% endif %}</p>{% endif %}
-      {% if bm.ideas %}
-      <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">마음에 드는 안을 "이 안 쓰기"로 여기에 옮긴 뒤 수정 화면에서 다듬으세요.</span></p>
+    {% macro ideas() %}
       <div class="idea-list">
       {% for x in bm.ideas %}
-        <article class="card idea{{ ' used' if x.used }}">
-          <h3>{{ x.name }}{% if x.used %} <span class="badge tone-ok">쓴 안</span>{% endif %}</h3>
+        <article class="idea{{ ' used' if x.used }}">
+          <h3>{{ x.name }}{% if x.used %} <span class="badge">쓴 안</span>{% endif %}</h3>
           {% if x.summary %}<p>{{ x.summary }}</p>{% endif %}
           <dl class="props compact">
-            <dt>솔루션 패키지</dt><dd>{% for sid in x.solution_ids %}{% set s = idea_solutions.get(sid) %}{% if s %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{{ " + " if not loop.last }}{% endif %}{% endfor %}</dd>
-            <dt>사업방식</dt><dd>{% if x.business_type %}{{ pill("business_type", x.business_type) }}{% else %}–{% endif %}</dd>
+            <dt>솔루션 조합</dt><dd>{% for sid in x.solution_ids %}{% set s = idea_solutions.get(sid) %}{% if s %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{{ " + " if not loop.last }}{% endif %}{% endfor %}</dd>
+            {% if x.business_type %}<dt>사업방식</dt><dd>{{ ont.BUSINESS_TYPES.get(x.business_type, x.business_type) }}</dd>{% endif %}
             {% if x.target_customers %}<dt>대상 고객</dt><dd>{{ x.target_customers }}</dd>{% endif %}
             {% if x.revenue_model %}<dt>수익 구조</dt><dd>{{ x.revenue_model }}</dd>{% endif %}
             {% if x.need_ids %}<dt>근거 니즈</dt><dd>{% for nid in x.need_ids %}{% set n = idea_needs.get(nid) %}{% if n %}<a href="/needs/{{ n.id }}">{{ ui.first_line(n.content, 40) }}</a>{{ ", " if not loop.last }}{% endif %}{% endfor %}</dd>{% endif %}
@@ -49,37 +43,58 @@
           <h4>근거 자료</h4>
           <ol class="why-src">{% for i in mids %}<li>{% if i in minfo %}{{ material_chip(minfo[i]) }}{% else %}<span class="muted">지워진 자료</span>{% endif %}</li>{% endfor %}</ol>
           {% endif %}
-          <form method="post" action="/bms/{{ bm.id }}/ideas/{{ loop.index0 }}/apply"><input type="hidden" name="sig" value="{{ idea_sig(x) }}"><button type="submit">이 안 쓰기</button></form>
+          <form method="post" action="{{ url }}/ideas/{{ loop.index0 }}/apply"><input type="hidden" name="sig" value="{{ idea_sig(x) }}"><button type="submit" aria-label="{{ x.name }} 이 안 쓰기">이 안 쓰기</button></form>
         </article>
       {% endfor %}
-      </div></div>
-      {% elif not job %}<p class="muted">아직 AI 초안이 없어요. 분야·고객 니즈·솔루션을 바탕으로 솔루션 패키지와 사업방식 조합 안을 받아 보세요.</p>{% endif %}
+      </div>
+    {% endmacro %}
+    {% macro again() %}{% if not ns or ns.code not in ("ideas", "choose") %}<form method="post" action="{{ url }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>{{ "AI 안 다시 만들기" if bm.ideas else "AI 안 받기" }}</button></form>{% endif %}{% endmacro %}
+    {% macro plan() %}{% if filled %}
+    <section class="card" aria-labelledby="h-plan">
+      <div class="card-head"><h2 id="h-plan">어떻게 버는지</h2></div>
+      <dl class="ki">
+        {% for key in ("summary", "revenue_model", "target_customers") if bm[key] %}{{ ki_row(ont.prop("bm", key), bm[key]) }}{% endfor %}
+      </dl>
+    </section>
+    {% endif %}{% endmacro %}
+    {{ plan() }}
+    {% if is_new and (bm.ideas or job or not ns or ns.code not in ("ideas", "write")) %}{# 안이 아직 없고 띠가 "AI 초안 받기"를 권하는 동안은 같은 말을 되풀이하지 않는다 #}
+    <section class="card stack" id="ai-ideas" aria-labelledby="h-ideas">
+      <div class="card-head"><h2 id="h-ideas">AI가 만든 안{% if bm.ideas %} <span class="count">{{ bm.ideas | length }}</span>{% endif %}</h2>{{ again() }}</div>
+      {% call ai_note(ai_gate(), id="bm-ai-note") %}칸은 "고치기"에서 직접 쓸 수 있어요.{% endcall %}
+      {% if job and job.status in ont.JOB_ACTIVE %}{% include "jobs/_status.html" %}
+      {% else %}
+      {% if job and job.status == "failed" %}<p class="error" role="alert">{# CLI 원문 대신 오류 종류의 한국어 안내 (다른 AI 화면과 같은 규칙, 베타 점검 2026-11-27) #}<b>AI 초안을 만들지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 적은 내용은 그대로 있어요. 다시 만들어 주세요.{% if bm.ideas %} 아래는 전에 만든 안이에요.{% endif %}</p>{% endif %}
+      {% if bm.ideas %}
+      <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">{{ "안 하나를 고르면 위 내용이 그 안으로 바뀌어요." if filled else "고른 안은 이 화면으로 옮겨져요." }}</span></p>
+      {% if filled %}<details class="r-write"><summary class="button small ghost">안 {{ bm.ideas | length }}개 펴 보기</summary>{{ ideas() }}</details>{% else %}{{ ideas() }}{% endif %}{# 안을 고른 뒤에는 접어 둔다: 한 화면에 안과 고른 내용이 함께 길게 놓이지 않게 #}
+      </div>
+      {% elif not job %}<p class="muted">분야, 고객 니즈, 솔루션을 읽고 솔루션 조합과 사업방식을 안으로 만들어요.</p>{% endif %}
       {% endif %}
     </section>
     {% endif %}
-    {% set rows = [(ont.prop("bm", "summary"), bm.summary), (ont.prop("bm", "business_type"), pill("business_type", bm.business_type) if bm.business_type in ont.BUSINESS_TYPES else "")] %}
-    {% if not is_new %}{% set rows = rows + [(ont.prop("bm", "dept"), bm.dept)] %}{% endif %}
-    {{ props_card("사업 모델", rows + [(ont.prop("bm", "target_customers"), bm.target_customers), (ont.prop("bm", "revenue_model"), bm.revenue_model), (ont.prop("bm", "memo"), bm.memo)], "/bms/" ~ bm.id ~ "/edit") }}
-    {{ main_cards(main) }}
-    {% if has_dependents and can_delete %}<p class="muted help">{{ ont.OPPORTUNITY_RULES.bm_delete }}.</p>{% endif %}
-    <details class="formsec more-fold" id="more">
-      <summary>더 보기 <span class="muted">AI 대화 · 이력</span></summary>
-      <div class="more-body">
-    {% include "_link_history.html" %}{% include "_text_history.html" %}
+    {{ main_cards(main, show_empty=false) }}
+  </div>
+  {% if related or side_material %}
+  <aside class="daside" aria-label="이어진 것과 자료">
+    {{ related_card(related, hide_empty=true) }}
+    {% if side_material %}{{ material_card("bm", bm, help=material_help) }}{% endif %}
+  </aside>
+  {% endif %}
+  {% call more(["AI 대화", "방향과 맞는지" if is_new, "참고할 리서치 자료" if not side_material, "이력" if changes or link_history or text_history, "기록 정보", "지우기" if can_delete]) %}
     {% if is_new %}{% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
     {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}
     {% set cw_code, cw_obj = "bm", bm %}{% include "cowork/_entry.html" %}
     </details>{% else %}{% set cw_code, cw_obj = "bm", bm %}{% include "cowork/_entry.html" %}{% endif %}
+    {% if not side_material %}{{ material_card("bm", bm, help=material_help) }}{% endif %}
     {% include "_workspace_changes.html" %}{# 구분·개발 단계·운영 상태의 변경 이력 (2026-12-02, bm_plan.change_rows) #}
-      </div>
-    </details>
-  </div>
-  <aside class="daside" aria-label="연결과 기록 정보">
-    {{ material_card("bm", bm, help="붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"AI 초안 다시 받기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요.") }}
-    {{ related_card(related, hide_empty=true) }}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
     {{ meta_card(meta) }}
-  </aside>
+    {% if has_dependents and can_delete %}<p class="muted help">{{ ont.OPPORTUNITY_RULES.bm_delete }}.</p>{% endif %}
+    {% if can_delete %}{{ delete_line("/bms", bm, delete_impact(bm)) }}{% endif %}
+  {% endcall %}
 </div>
 {% if is_new and not bm.ideas and not job and ns and ns.code == "write" %}{{ ai_off_line(ai_gate(), "AI 초안", id="bm-ai-note") }}{% endif %}
+</div>
 {% endblock %}

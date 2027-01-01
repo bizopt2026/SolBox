@@ -3155,7 +3155,7 @@ a.fl-v:hover { color: var(--brand); }
 .ki-row ul + .lk-add, .ki-row .lk-more + .lk-add { margin-top: var(--s2); }
 .ki-row .lk-more { margin-top: var(--s15); }
 .detail-look .key-info > .props-blank { margin-top: var(--s3); }
-.ki-edit { display: none; }
+.key-info .card-head > .ki-edit { display: none; }  /* PC 는 제목 줄의 것 하나만 (.card-head > a 가 이기지 않게 범위를 좁힌다) */
 @media (max-width: 759px) {
   .detail-look .page-header.detail .actions { display: none; }
   .key-info .card-head > .ki-edit { display: inline-flex; align-items: center; min-height: var(--tap); margin-block: -10px; }
@@ -3174,3 +3174,29 @@ a.fl-v:hover { color: var(--brand); }
   .ki-row dd a, .look-rows > li > div > a { display: inline-block; min-height: 28px; }
   .side-stages .button { min-height: var(--tap); }
 }
+
+/* ------------------------------------------------------------ 나머지 상세 (2027-01-01, 디자인팀 모양 규칙 7-8): 입찰 공고·본부 영업기회·사업 모델·사업 방향·리서치 자료, 팀 대화 빈 화면. 위 .detail-look 의 줄과 두 단을 그대로 쓴다 */
+.star-btn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); margin: 0 var(--s1) 0 calc(-1 * var(--s2)); padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 1em; line-height: 1; vertical-align: middle; }
+.star-btn.on { color: var(--brand); }
+.star-btn:hover { background: var(--sunken); }
+.late-check { color: var(--warn); font-weight: var(--fw-strong); }
+.detail-look > .stage-side-now { margin-bottom: var(--gap); }
+.detail-look .stagebar { margin-bottom: var(--gap); }
+.detail-look .dmain > .card.bid-result .help { margin-top: var(--s3); }
+.detail-look .dept-cands > li { min-height: 0; }
+.detail-look .dept-cands + .dept-ai-slot { margin-top: var(--s4); }
+.dept-hints li { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; }
+.dept-hints form { margin: 0; }
+.point-name { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; margin: 0; }
+.point-name a { color: var(--ink); }
+.dept-ai-slot > .row, .dept-ai-slot .dept-cand-add { align-items: flex-start; }
+.dept-ai-slot .r-write { margin-top: 0; }
+.dept-ai-slot .r-write[open] { flex: 1 1 100%; }
+.detail-look .idea-list > .idea { padding: var(--s4) 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.detail-look .idea-list > .idea:first-child { border-top: 0; }
+.detail-look .idea-list form { align-self: flex-start; }
+.detail-look .card.linked.r-body > h3:first-child { margin-top: 0; }
+.detail-look .cowork button.primary:not(:disabled) { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-mid); }  /* 파란 버튼은 지금 할 일 하나: 아래 AI 대화의 보내기·반영은 보통 버튼 (팀 대화와 같다) */
+.detail-look .cowork button.primary:not(:disabled):hover { background: var(--sunken); }
+.t-empty > p { margin: 0 0 var(--s2); }
+.t-no > small { display: block; margin-top: var(--s1); color: var(--ink-3); font-size: var(--fs-small); }

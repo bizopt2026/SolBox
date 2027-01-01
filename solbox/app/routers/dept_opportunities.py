@@ -14,7 +14,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, dept_inbox, dept_opp_stats, dept_opps, guards, history, link_history, money, notices, ontology, relations, ui
+from app import candidates, dept_inbox, dept_opp_stats, dept_opps, guards, history, link_history, money, next_step_sources, notices, ontology, relations, ui
+from app.ai import gate
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
 from app.db import get_db
@@ -321,11 +322,13 @@ def _solution_choices(db: Session, d: DeptOpportunity) -> list[Solution]:
 def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, error=None, form: dict | None = None):
     job = dept_opps.job_of(db, d)
     running = job is not None and job.status in ontology.JOB_ACTIVE
+    suggestions, our_opps = dept_opps.shown_suggestions(db, d), made_from(db, user, "dept_opportunity", d.id)
     return render(
         request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
         job=job, ai_running=running, position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/{d.id}#ai",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),  # 진행 조각(/jobs/…/status)은 요청한 사람·관리자만 볼 수 있다
-        suggestions=dept_opps.shown_suggestions(db, d), our_opps=made_from(db, user, "dept_opportunity", d.id),
+        suggestions=suggestions, our_opps=our_opps, closed=next_step_sources.dept_closed(d),
+        ns=next_step_sources.for_dept(d, our_opps, len(suggestions), running, gate.ai_is_off(request), _today()),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,
         link_history=link_history.rows_for(db, d), text_history=history.text_rows(db, d),  # 연결 이력·글 이력 (main 2026-12-02)
@@ -389,9 +392,10 @@ def add_candidate(
     sol = candidates.get_solution(db, sid)
     if sol is None or sol.stage == ontology.STAGE_HOLD:
         return _detail_page(request, db, user, d, NO_SOLUTION, {"solution_id": solution_id, "reason": reason})
+    added = all(c.solution_id != sol.id for c in d.candidates)
     dept_opps.add_candidate(db, d, sol.id, reason)
     db.commit()
-    return notices.redirect(f"/dept-opportunities/{d.id}", "dept_candidate_added")
+    return notices.redirect(f"/dept-opportunities/{d.id}" + (f"?undo_id={sol.id}" if added else ""), "dept_candidate_added")
 
 
 @router.post("/{dept_id}/candidates/{solution_id}/remove")

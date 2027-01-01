@@ -1,13 +1,15 @@
 """BM(사업 모델) 화면. BM 은 고객에 묶이지 않는다. 삭제 조건은 `app/opportunities.py` 한 곳이다."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import business_types as bts, candidates, next_step, ontology, opportunities as opps, relations, ui
+from app import business_types as bts, candidates, next_step, next_step_sources, ontology, opportunities as opps, relations, ui
 from app import alignment, bm_plan, guards, money, notices
 from app.ai import gate
 from app.ai.gate import require_ai_on
@@ -44,12 +46,13 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
     sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})).execution_options(**candidates.WITH))} if bm.ideas else {}
     need_ids = {i for x in (bm.ideas or []) for i in x.get("need_ids", [])}
     needs = {n.id: n for n in db.scalars(select(CustomerNeed).where(CustomerNeed.id.in_(need_ids)))} if need_ids else {}
+    ns = next_step_sources.for_bm(db, user, bm, next_step.for_bms(db, user, [bm], ai_off=gate.ai_is_off(request)).get(bm.id), date.today())
     return render(
         request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error,
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
         idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, idea_materials=bm_plan.idea_materials, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
-        **relations.page_related(db, bm, user), ns=next_step.for_bms(db, user, [bm], ai_off=gate.ai_is_off(request)).get(bm.id), has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
+        **next_step_sources.without_strip_links(relations.page_related(db, bm, user), ns), ns=ns, has_dependents=bool(bm.projects or bm.opportunities or bm.proposals), can_delete=can_delete(user, bm), meta=ui.stamp_info(db, bm), changes=bm_plan.change_rows(db, bm),
     )
 
 
@@ -230,12 +233,13 @@ def change_stage(bm_id: int, request: Request, stage: str = Form(""), seen: str 
         raise HTTPException(status_code=400, detail=BAD_DEV_STAGE)
     if guards.stage_moved(db, bm, "dev_stage", seen, stage):
         return notices.redirect(f"/bms/{bm_id}", "stage_moved")
+    before = bm.dev_stage
     if bm.dev_stage != stage:
         bm.dev_stage = stage
         db.commit()
         mirror.sync(bm)
         alignment.request(db, bm, user.id, request)  # 개발 단계가 바뀌면 정렬 점검 (영업기회 단계와 같은 규칙, 2026-12-02)
-    return notices.redirect(f"/bms/{bm.id}", f"bm_dev_stage.{stage}")
+    return notices.redirect(f"/bms/{bm.id}" + (f"?prev={before}" if before in ontology.BM_DEV_STAGES and before != stage else ""), f"bm_dev_stage.{stage}")
 
 
 @router.post("/{bm_id}/launch")

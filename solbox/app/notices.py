@@ -41,7 +41,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 사업기획 (2026-11-27)
     "bm_ideas_started": ("ok", "사업 모델 안을 만들기 시작했어요. 보통 1분 안에 끝나요."),
     "bm_ideas_ai_off": ("warn", "등록했어요. AI가 꺼져 있어 초안은 만들지 않았어요. AI가 켜진 뒤 \"AI 초안 받기\"를 눌러 주세요."),
-    "bm_idea_applied": ("ok", "AI 초안을 이 사업 모델에 썼어요. 내용을 확인하고 필요하면 고쳐 주세요."),
+    "bm_idea_applied": ("ok", "안을 골랐어요. 내용이 맞는지 보고 필요하면 고쳐요."),
     "bm_launched": ("ok", "사업 모델로 옮겼어요. 이제 재료 모으기 › 사업 모델에서 영업에 쓰고 운영 현황을 볼 수 있어요."),
     "saved": ("ok", "저장했어요."),
     "bid_starred": ("ok", "별표를 달았어요. 별표 보기에서 모아 볼 수 있어요."),
@@ -99,12 +99,12 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "file_deleted_unknown": ("warn", "자료는 삭제했지만 뽑아 둔 글이 일부 남아 있을 수 있어요. 솔박스 PC에서 이 자료가 있던 폴더의 '자료글'로 시작하는 파일을 확인해 주세요."),
     "linked_project": ("ok", "기존 프로젝트에 연결했어요."),
     # 본부 영업기회
-    "dept_candidate_added": ("ok", "업셀링 후보 솔루션을 붙였어요."),
-    "dept_candidate_removed": ("ok", "업셀링 후보에서 뺐어요. 다시 붙일 수 있어요."),
+    "dept_candidate_added": ("ok", "함께 제안할 솔루션을 골랐어요. 다음은 영업기회 만들기예요."),
+    "dept_candidate_removed": ("ok", "솔루션을 뺐어요. \"직접 고르기\"에서 다시 고를 수 있어요."),
     "dept_customer_linked": ("ok", "고객과 이었어요."),
-    "dept_ai_started": ("ok", "AI 추천을 시작했어요. 보통 1분 안에 끝나고, 결과는 건마다 'AI 업셀링 포인트' 구역에 초안으로 보여요."),
+    "dept_ai_started": ("ok", "AI가 함께 제안할 것을 찾기 시작했어요. 보통 1분 안에 끝나고, 결과는 건마다 '함께 제안할 것'에 보여요."),
     "dept_ai_none": ("warn", "AI 추천을 받을 건이 없어요 (영업중·미검토·후보 없음·AI 초안 없음인 건이 대상이에요)."),
-    "dept_suggestion_applied": ("ok", "AI 추천을 업셀링 후보로 저장했어요."),
+    "dept_suggestion_applied": ("ok", "함께 제안할 솔루션을 골랐어요. 다음은 영업기회 만들기예요."),
     "dept_point_applied": ("ok", "근거 자료를 이 건에 붙였어요. 권할 말도 함께 남겼어요."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
     "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
@@ -115,7 +115,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_theme_drafted": ("ok", "AI 추천 초안에 담았어요. 각 건의 상세에서 확인하고 반영해 주세요."),
     "dept_theme_none": ("warn", "담을 건이 없어요 (이미 후보로 붙었거나 솔루션을 쓸 수 없게 된 건이에요)."),
     "dept_pick_drafted": ("ok", "AI 추천 초안에 담았어요. 그 건의 상세에서 확인하고 반영해 주세요."),
-    "dept_suggestion_exists": ("ok", "이미 업셀링 후보예요. AI 추천은 초안에서 지웠어요."),
+    "dept_suggestion_exists": ("ok", "이미 고른 솔루션이에요. AI 추천에서는 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트로 전환했어요."),
     "won_converted": ("ok", "수주로 바꿨어요. 프로젝트도 만들었어요."),
@@ -353,7 +353,7 @@ def _idea_held_notice(value: str) -> Notice | None:
     """`<옮기지 않은 문장 수>`: 신규 사업의 "이 안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
     if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 2 and int(value)):
         return None
-    return Notice("warn", f"AI 초안을 이 사업 모델에 썼어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
+    return Notice("warn", f"안을 골랐어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
 
 
 def _numbers(value: str, count: int) -> list[int] | None:

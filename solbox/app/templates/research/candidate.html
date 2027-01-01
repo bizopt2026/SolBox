@@ -1,23 +1,27 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, props_card, meta_card, pill, candidate_badge %}
+{% from "_macros.html" import page_header, props_card, meta_card, pill, candidate_badge %}
+{% from "_look.html" import key_info, more, delete_line with context %}
 {% from "_related.html" import related_card, main_cards %}
 {% from "research/_parts.html" import flag %}
 {% block title %}{{ solution.name }}{% endblock %}
+{# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다.
+   새 모양 (2027-01-01, 모양 규칙 7-8 다): 지금 할 일 → 왼쪽(한 줄 요약 · 내용 · 출처), 오른쪽(핵심 정보 · 쓰인 곳과 나온 조사) → 더 보기. 이미 쓰는 자료는 띠가 없고 "쓸 곳 고르기"가 쓰인 곳 옆에 있다 #}
 {% block content %}
 {% set s = solution %}
-{# 리서치 자료 상세: 솔루션 상세와 같은 값(routers/solutions.detail_page)이고 단계·본부 건 찾기·정렬 점검이 없다. 고치기·지우기·자료는 /solutions 의 주소를 함께 쓴다 #}
-{{ detail_head(solution.name, "/solutions", solution, can_delete, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge() ~ (flag(info.state) if info is defined and info else "")) }}{# 확인 안 된 자료 표시(본문 미확인·출처 없음)는 이름 옆에 늘 둔다 #}
+<div class="detail-look">
+{% call page_header(solution.name, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge() ~ (flag(info.state) if info is defined and info else ""), cls="detail") %}<a class="button ghost" href="/solutions/{{ solution.id }}/edit">고치기</a>{% endcall %}{# 확인 안 된 자료 표시(본문 미확인·출처 없음)는 이름 옆에 늘 둔다 #}
 {# 띠의 "쓸 곳 고르기"가 그 자리에서 고르는 칸을 편다. 스크립트가 없으면 칸의 탭이 주소(?use=)로 다시 연다 #}
 {% if use is defined and use %}{% set use_box %}<div class="r-use" id="r-use" role="group" aria-label="어디에 쓸까요">{% include "research/_use.html" %}</div><p><a class="button small ghost" href="/research/candidates/{{ s.id }}">닫기</a></p>{% endset %}
 {% set ns_forms, ns_open = {"use": use_box}, ("use" if use_open else "") %}{% endif %}
 {% include "_next_step.html" %}
 {% if chat.count %}{% include "team_chat/_entry.html" %}{% endif %}{# 리서치 자료로 옮기기 전에 솔루션에서 나눈 대화가 있을 때만 #}
+{% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
+{% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
+{% set origin_link %}{% if origin %}{% if origin.href %}<a href="{{ origin.href }}">{{ origin.label }}</a>{% else %}{{ origin.label }}{% endif %}{% endif %}{% endset %}
+{% set bt_cell %}{% if solution.business_type_rows %}<ul class="bt-list">{% for r in solution.business_type_rows %}<li>{{ pill("business_type", r.business_type) }}{% if r.memo %} <span class="bt-note">{{ r.memo }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endset %}
 <div class="dgrid">
+  {{ key_info([("종류", info.kind if info is defined and info else ""), ("조사한 날", kdate(info.day) if info is defined and info and info.day else ""), ("근거", ont.MATERIAL_STATES.get(info.state) if info is defined and info else ""), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link)], edit="/solutions/" ~ solution.id ~ "/edit") }}
   <div class="dmain">
-    {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
-    {% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
-    {% set origin_link %}{% if origin %}{% if origin.href %}<a href="{{ origin.href }}">{{ origin.label }}</a>{% else %}{{ origin.label }}{% endif %}{% endif %}{% endset %}
-    {% set bt_cell %}{% if solution.business_type_rows %}<ul class="bt-list">{% for r in solution.business_type_rows %}<li>{{ pill("business_type", r.business_type) }}{% if r.memo %} <span class="bt-note">{{ r.memo }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% endset %}
     {% set content_first = true %}
     <section class="card r-body" id="content">{% include "research/_material_body.html" %}
       <details class="r-write" id="memo"><summary class="button small ghost">메모 {{ "고치기" if solution.candidate_memo else "쓰기" }}</summary>
@@ -27,23 +31,26 @@
     </section>
     {% if solution.files or notice %}{% include "solutions/_files_card.html" %}{% endif %}
     {{ main_cards(main, show_empty=false) }}
-    <details class="formsec more-fold" id="more">
-      <summary>더 보기 <span class="muted">등록한 글 · {{ "자료 올리기 · " if not (solution.files or notice) }}이력{{ " · " ~ ont.CANDIDATE_SHELF ~ "하기" if not solution.candidate_shelved_at }}</span></summary>
-      <div class="more-body">
-    {{ props_card("등록한 글", [("한 줄 소개", solution.summary), ("상세 설명", solution.description), ("나온 조사", origin_link | trim), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), bt_cell | trim), ("태그", tag_chips)], "/solutions/" ~ solution.id ~ "/edit") }}
-    {% if not (solution.files or notice) %}{% include "solutions/_files_card.html" %}{% endif %}
-    {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {% include "_workspace_changes.html" %}
-    {% if can_undo_move %}<form method="post" action="/research/candidates/{{ solution.id }}/undo" class="to-candidate" data-confirm="이 자료를 솔루션으로 되돌릴까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">솔루션으로 되돌리기</button></form>{% endif %}{# 손으로 옮긴 옛 등록만. 언제 다시 열어도 보인다 #}
-    {% if not solution.candidate_shelved_at %}<form method="post" action="/research/candidates/{{ solution.id }}/shelf"><input type="hidden" name="on" value="1"><button type="submit" class="small ghost">{{ ont.CANDIDATE_SHELF }}하기</button></form>{% endif %}
-      </div>
-    </details>
   </div>
-  <aside class="daside" aria-label="연결과 기록 정보">
+  <aside class="daside" aria-label="쓰인 곳과 이어진 것">
+    <section class="card linked r-body" aria-label="쓰인 곳과 나온 조사">
+      {% include "research/_material_places.html" %}
+      {% if not ns and use_box is defined %}<details class="r-write"{% if use_open %} open{% endif %}><summary class="button small">쓸 곳 고르기</summary>{{ use_box }}</details>{% endif %}
+    </section>
     {% if chat.count %}{% include "team_chat/_card.html" %}{% endif %}
     {{ related_card(related, hide_empty=true) }}
-    {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}
-    {{ meta_card(meta, origin) }}
   </aside>
+  {% call more(["등록한 글", "자료 올리기" if not (solution.files or notice), "AI 대화", "이력" if changes or link_history or text_history, "기록 정보", (ont.CANDIDATE_SHELF ~ "하기") if not solution.candidate_shelved_at, "지우기" if can_delete]) %}
+    {{ props_card("등록한 글", [("한 줄 소개", solution.summary), ("상세 설명", solution.description), ("나온 조사", origin_link | trim), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), bt_cell | trim), ("태그", tag_chips)], "/solutions/" ~ solution.id ~ "/edit") }}
+    {% if not (solution.files or notice) %}{% include "solutions/_files_card.html" %}{% endif %}
+    {% set cw_code, cw_obj = "solution", solution %}{% include "cowork/_entry.html" %}
+    {% include "_workspace_changes.html" %}
+    {% include "_link_history.html" %}{% include "_text_history.html" %}
+    {{ meta_card(meta, origin) }}
+    {% if can_undo_move %}<form method="post" action="/research/candidates/{{ solution.id }}/undo" class="to-candidate" data-confirm="이 자료를 솔루션으로 되돌릴까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">솔루션으로 되돌리기</button></form>{% endif %}{# 손으로 옮긴 옛 등록만. 언제 다시 열어도 보인다 #}
+    {% if not solution.candidate_shelved_at %}<form method="post" action="/research/candidates/{{ solution.id }}/shelf"><input type="hidden" name="on" value="1"><button type="submit" class="small ghost">{{ ont.CANDIDATE_SHELF }}하기</button></form>{% endif %}
+    {% if can_delete %}{{ delete_line("/solutions", solution, delete_impact(solution), backup_left_note()) }}{% endif %}
+  {% endcall %}
+</div>
 </div>
 {% endblock %}

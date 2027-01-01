@@ -9,7 +9,7 @@
 {%- elif a.post -%}
 <form method="post" action="{{ a.post }}"{% if a.confirm %} data-confirm="{{ a.confirm }}" data-ok="{{ a.label }}"{% endif %}>{% for name, value in a.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% if ns_stage is defined and ns_stage and a.post.endswith("/stage") %}<input type="hidden" name="seen" value="{{ ns_stage }}">{% endif %}<button type="submit" class="{{ cls }}"{% if a.ai %}{{ ai_attrs(aig) }}{% endif %} data-busy-label="{{ "정리하는 중…" if a.post.endswith("/analyze") else "만드는 중…" if a.ai or a.post.endswith("/deck") else "바꾸는 중…" }}">{{ a.label }}</button></form>
 {%- else -%}
-<a class="{{ cls }}" href="{{ a.href | replace(ns.url ~ "#", "#") }}"{% if a.href.startswith("/activities/new?") %} data-write-here{% endif %}>{{ a.label }}</a>
+<a class="{{ cls }}" href="{{ a.href | replace(ns.url ~ "#", "#") }}"{% if a.href.startswith("http") %} target="_blank" rel="noopener noreferrer"{% endif %}{% if a.href.startswith("/activities/new?") %} data-write-here{% endif %}>{{ a.label }}</a>
 {%- endif %}{% endmacro %}
 {% if ns %}{% set _aig = ai_gate() %}
 <section class="nextstep{{ " " ~ ns.tone if ns.tone }}" id="{{ ns_id if ns_id is defined and ns_id else "next-step" }}"{% if oob is defined and oob %} hx-swap-oob="true"{% endif %} aria-label="다음 할 일" data-next="{{ ns.code }}">
