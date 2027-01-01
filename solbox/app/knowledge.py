@@ -499,11 +499,23 @@ class KnowledgeMirror:
             out += ["", f"## {P('opportunity', 'needs')}", ""]
             for n in needs:
                 out.append(f"- {' '.join(n.content.split())} ({self._need_source(n)})")
+        out += self._won_solutions(o)
         sent, only_reviewed = self._sent_and_reviewed(o)
         for heading, rows in ((ontology.OPPORTUNITY_SENT_LABEL, sent), (ontology.OPPORTUNITY_NOT_SENT_LABEL if sent else P("opportunity", "solutions"), only_reviewed)):
             if rows:
                 out += ["", f"## {heading}", "", *(f"- {self._ref(s.name, s)}" for s in sorted(rows, key=lambda s: s.id))]
         return out
+
+    def _won_solutions(self, o: Opportunity) -> list[str]:
+        """이번 수주에서 남긴 솔루션 (app/won_solutions.py). 안 적은 건은 아무것도 쓰지 않고, 미리 골라 둔 그대로면 확인하지 않았다고 함께 적는다."""
+        from app import won_solutions
+
+        session = object_session(o)
+        got = won_solutions.shown(session, o) if session is not None and o.id is not None else None
+        if not got or not got["state"]:
+            return []
+        rows = [f"- {self._ref(s.name, s)}" for s in sorted(got["rows"], key=lambda s: s.id)] or ["- 없음"]
+        return ["", f"## {P('opportunity', 'won_solutions')}{'' if got['sure'] else ' (' + ontology.WON_SOLUTIONS_UNSURE + ')'}", "", *rows]
 
     @staticmethod
     def _sent_and_reviewed(o: Opportunity) -> tuple[list[Solution], list[Solution]]:

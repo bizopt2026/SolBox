@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import needs as needs_lib, ontology, pipeline_stats, solution_fields as sfields, visibility
 from app.models import (Activity, Customer, CustomerNeed, Opportunity, Proposal, Solution, SolutionField, User, activity_customers, activity_solutions,
-                        opportunity_solutions, proposal_customers, proposal_solutions)
+                        opportunity_solutions, opportunity_won_solutions, proposal_customers, proposal_solutions)
 
 SHOWN = 6  # 카드 하나에 먼저 보이는 줄 수 (나머지는 수로 알리고 목록으로 잇는다)
 COMBOS = 2  # 니즈 카드에 보이는 조합 수
@@ -146,10 +146,11 @@ def won_combos(db: Session, user: User | None, field_id: int) -> list[pipeline_s
     """이 분야의 솔루션이 든, 함께 수주된 조합 (많이 수주한 순). 볼 수 있는 수주만 세고, 지금 권할 수 없는(보류) 솔루션이 든 조합은 뺀다."""
     here = select(Solution.id).where(Solution.field_id == field_id, USABLE)
     reviewed = select(opportunity_solutions.c.opportunity_id).where(opportunity_solutions.c.solution_id.in_(here))
+    saved = select(opportunity_won_solutions.c.opportunity_id).where(opportunity_won_solutions.c.solution_id.in_(here))  # 검토에 없던 솔루션을 수주한 건도
     proposed = (select(Proposal.opportunity_id).join(proposal_solutions, proposal_solutions.c.proposal_id == Proposal.id)
                 .where(proposal_solutions.c.solution_id.in_(here), Proposal.opportunity_id.is_not(None), _seen(Proposal, user)))
     won = list(db.scalars(select(Opportunity).where(Opportunity.stage == ontology.OPPORTUNITY_STAGE_WON, _seen(Opportunity, user),
-                                                    or_(Opportunity.id.in_(reviewed), Opportunity.id.in_(proposed))).order_by(Opportunity.id.desc())))
+                                                    or_(Opportunity.id.in_(reviewed), Opportunity.id.in_(proposed), Opportunity.id.in_(saved))).order_by(Opportunity.id.desc())))
     rows = pipeline_stats.combos(db, won, user)["rows"] if won else []
     return [c for c in rows if any(s.field_id == field_id for s in c.solutions) and all(s.stage != ontology.STAGE_HOLD for s in c.solutions)]
 

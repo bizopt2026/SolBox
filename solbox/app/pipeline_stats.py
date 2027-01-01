@@ -267,10 +267,18 @@ WINS_SHOWN = 10  # 출발점을 보이는 수주 건 수
 
 @dataclass
 class Combo:
-    """함께 검토해 수주한 솔루션 둘. 금액은 그 영업기회들의 수주 금액 전체다 (솔루션마다 나누지 않는다)."""
+    """함께 수주한 솔루션 둘. 금액은 그 영업기회들의 수주 금액 전체다 (솔루션마다 나누지 않는다). `guessed` = 그중 수주한 솔루션을 사람이 확인하지 않아 제안과 검토로 센 건수."""
     solutions: tuple
     opps: list
     amount: int
+    guessed: int = 0
+
+    @property
+    def basis(self) -> str:
+        """확인하지 않은 건이 섞였으면 그 말 (분석과 니즈 화면이 같이 쓴다)."""
+        if not self.guessed:
+            return ""
+        return "검토 기준" if self.guessed == len(self.opps) else f"{self.guessed}건은 검토 기준"
 
 
 def won_amount(opp: Opportunity) -> int | None:
@@ -292,13 +300,33 @@ def wins(db: Session, user: User | None, period: str, team, today: date) -> list
 
 
 def counted_solutions(db: Session, won: list[Opportunity], user: User | None = None) -> dict[int, set[int]]:
-    """{수주한 영업기회 번호: 조합에 세는 솔루션 번호들} (`combos` 의 세는 법. 리서치 자료도 들어 있다: 부르는 쪽이 뺀다)."""
+    """{수주한 영업기회 번호: 조합에 세는 솔루션 번호들} (`combos` 의 세는 법. 리서치 자료도 들어 있다: 부르는 쪽이 뺀다).
+    수주한 솔루션을 남긴 건은 그것으로, 안 적은 건은 제안과 검토로 센다 (`by_review`)."""
+    return _counted(db, won, user)[0]
+
+
+def _counted(db: Session, won: list[Opportunity], user: User | None) -> tuple[dict[int, set[int]], set[int]]:
+    """(`counted_solutions`, 사람이 직접 확인한 건의 번호들)."""
+    from app import sent_solutions, won_solutions
+
+    stages = {o.id: o.stage for o in won}
+    at = sent_solutions.closed_at(db, stages)
+    saved = won_solutions.recorded(db, stages, at)
+    out = by_review(db, {oid: stage for oid, stage in stages.items() if oid not in saved}, user, at)
+    return {**out, **{oid: ids for oid, (_, ids) in saved.items() if ids}}, {oid for oid, (state, _) in saved.items() if state == won_solutions.PICKED}
+
+
+def by_review(db: Session, stages: dict[int, str], user: User | None = None, at: dict | None = None) -> dict[int, set[int]]:
+    """{영업기회 번호: 제안하거나 검토한 솔루션 번호들}: 수주한 솔루션을 안 적은 건을 세는 법이고, 수주 화면이 미리 골라 두는 것이다.
+    `at` = 닫은 때 (비우면 이력에서 읽고, 빈 표면 지금 값으로 본다)."""
     from app import sent_solutions, visibility
 
+    if not stages:
+        return {}
     part = proposal_solutions.c
     viewer = visibility.viewer_of(user) if user is not None else None
-    seen, stages = visibility.visible(Proposal, viewer), {o.id: o.stage for o in won}
-    at = sent_solutions.closed_at(db, stages)
+    seen = visibility.visible(Proposal, viewer)
+    at = sent_solutions.closed_at(db, stages) if at is None else at
     sent = sent_solutions.of(db, stages, seen, at, visibility.could_see(viewer))
     rest = [oid for oid in stages if oid not in sent]
     last = select(func.max(Proposal.id)).where(Proposal.opportunity_id.in_(rest), Proposal.id.in_(select(part.proposal_id)), seen).group_by(Proposal.opportunity_id)
@@ -313,8 +341,10 @@ def counted_solutions(db: Session, won: list[Opportunity], user: User | None = N
 
 def added_after_win(db: Session, opp: Opportunity, user: User | None = None) -> list[Solution]:
     """수주한 뒤에 더해서 솔루션 조합에 세지 않는 솔루션 (상세가 그 까닭을 말한다). 아무것도 없이 수주했다가 나중에 이은 것은 세므로 들어가지 않는다."""
-    from app import candidates, sent_solutions
+    from app import candidates, sent_solutions, won_solutions
 
+    if won_solutions.of(db, opp) is not None:  # 수주한 솔루션을 남긴 건은 그 줄이 세는 것을 말한다
+        return []
     at = sent_solutions.closed_at(db, {opp.id: opp.stage}).get(opp.id)
     late = sent_solutions.added_since(db, opp.id, at) if at is not None and opp.solutions else set()
     if not late:
@@ -324,15 +354,18 @@ def added_after_win(db: Session, opp: Opportunity, user: User | None = None) -> 
 
 
 def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dict:
-    """함께 수주된 솔루션 조합 (둘씩). 고른 방향이 있는 제안이 있으면 **실제로 낸 그 방향의 솔루션만** 센다 (`sent_solutions.of`: 버린 방향이나 버린 제안의 것은 뺀다).
+    """함께 수주된 솔루션 조합 (둘씩). **수주한 솔루션을 남긴 건은 그것만** 센다 (`won_solutions`). 안 적은 건은 아래처럼 세고 화면이 "검토 기준"이라고 밝힌다.
+    미리 골라 둔 그대로 저장한 건은 그 목록으로 세되, 사람이 확인하지 않았으므로 역시 "검토 기준"이다. 고른 방향이 있는 제안이 있으면 **실제로 낸 그 방향의 솔루션만** 센다 (`sent_solutions.of`: 버린 방향이나 버린 제안의 것은 뺀다).
     고른 방향이 없으면 닫을 때 그 영업기회에서 **함께 검토한 솔루션**(`sent_solutions.reviewed`)과 마지막 제안의 솔루션(R29→R14)을 합쳐 한 번씩만 센다.
-    제안은 `user` 가 볼 수 있는 것만 쓴다. 실제로 납품한 것인지는 기록에 없어 화면이 그렇게 밝힌다.
+    제안은 `user` 가 볼 수 있는 것만 쓴다.
     리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 수는 수주 건수와 상관없이 같다."""
     from itertools import combinations
 
     by: dict[int, list] = {o.id: [] for o in won}
+    sure: set[int] = set()
     if by:
-        pairs = {(oid, sid) for oid, ids in counted_solutions(db, won, user).items() for sid in ids}
+        counted, sure = _counted(db, won, user)
+        pairs = {(oid, sid) for oid, ids in counted.items() for sid in ids}
         where: dict[int, list[int]] = {}
         for oid, sid in pairs:
             where.setdefault(sid, []).append(oid)
@@ -345,6 +378,7 @@ def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dic
             c = found.setdefault((a.id, b.id), Combo((a, b), [], 0))
             c.opps.append(o)
             c.amount += won_amount(o) or 0
+            c.guessed += o.id not in sure
     rows = sorted(found.values(), key=lambda c: (-len(c.opps), -c.amount, c.solutions[0].name, c.solutions[1].name))
     return {"rows": rows, "won": len(won), "one": sum(len(v) == 1 for v in by.values()), "none": sum(not v for v in by.values())}
 

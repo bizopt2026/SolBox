@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import history, money, notices, ontology, opportunities as opps
+from app import history, money, notices, ontology, opportunities as opps, won_solutions
 from app.korean import josa
 from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
 from app.ui import first_line, short_date
@@ -104,6 +104,9 @@ def stage_kept(db: Session, opp: Opportunity, user: User) -> bool:
     if opps.edited_since_stage(db, opp):
         return True
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    saved = won_solutions.with_stage(db, opp)
+    if saved is not None and not won_solutions.undoable(db, opp, user, saved):
+        return True
     together = last is not None and last.to_stage in ontology.OPPORTUNITY_CLOSED_STAGES and any(ch.field in WIN_FIELDS and ch.changed_at == last.changed_at for ch in opp.field_changes)
     return together and not saved_with_win(db, opp, user)
 
@@ -115,6 +118,9 @@ def ask_undo_win(db: Session, opp: Opportunity, user: User, back_to: str, made: 
     names = [(field, name) for field, name in (("won_approved_on", "결재일"), ("won_amount", "금액"), ("joint_win", "공동 수주 표시"), ("joint_with", "함께한 곳")) if field in old]
     back = [name for field, name in names if _value(field, old[field])]
     gone = [name for field, name in names if not _value(field, old[field]) and not (field == "joint_with" and old.get("joint_win") == "False")]  # 표시가 지워지면 함께한 곳도 함께 지워진다
+    saved = won_solutions.with_stage(db, opp)
+    if saved is not None and saved.old_value != saved.new_value:
+        (back if saved.old_value else gone).append(ontology.prop("opportunity", "won_solutions"))
     parts = [f"{josa(ontology.OPPORTUNITY_STAGES[back_to], '으로/로')} 되돌릴까요?"]
     if gone:
         parts.append(f"방금 적은 {josa(', '.join(gone), '은/는')} " + ("지워지고" if back else "지워져요."))
@@ -187,7 +193,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         return {}
     code = request.query_params.get(notices.PARAM, "")
     kind, _, value = code.partition(".")
-    text, tone, undoing = "", flash["tone"], None
+    text, tone, undoing, out_undo = "", flash["tone"], None, None
     key = request.query_params.get(SAVED, "")
     if kind in ("opp_next_saved", "opp_next_done"):
         batch = _this_save(opp, user, NEXT_FIELDS, key)
@@ -217,6 +223,10 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         elif "won_amount" in changed and opp.won_amount is not None:
             text = f"수주 금액을 {josa(money.format_amount(opp.won_amount), '으로/로')} 바꿨어요." + tail
         undoing = ("win-date", batch)
+    elif code == "opp_won_solutions":
+        row = won_solutions.last_save(db, opp, user)
+        if row is not None and str(row.id) == key and datetime.now() - row.changed_at < JUST_NOW:
+            out_undo = {"action": f"/opportunities/{opp.id}/won-solutions", "key": key}
     elif code == "opp_undo_gone":  # 누가 그사이 고쳤는지
         last = max((ch for ch in opp.field_changes if ch.field in NEXT_FIELDS + WIN_FIELDS), key=lambda ch: (ch.changed_at, ch.id), default=None)
         who = db.get(User, last.changed_by_id) if last is not None and last.changed_by_id and last.changed_by_id != user.id else None
@@ -231,6 +241,8 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         out["stage_undo"] = {"stage": back_to, "change": change}
     if change is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON:
         out["undo_ask"] = ask_undo_win(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))
+    if out_undo:
+        out["said_undo"] = out_undo
     if undoing and undoing[1]:
         out["said_undo"] = {"action": f"/opportunities/{opp.id}/{undoing[0]}", "key": undo_key(undoing[1])}
     return out

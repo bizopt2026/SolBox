@@ -107,7 +107,7 @@ def test_combos_count_solutions_reviewed_together(user_client, db, w):
     first = html[html.index("<li>"):html.index("</li>")]
     assert "냉방 최적화" in first and "조명 제어" in first and "수주 2건" in first and "4억" in first
     assert html.count("<li>") == 3 and "리서치" not in html and "냉방 시장 조사" not in html and lost.name not in html
-    assert "함께 검토한 솔루션 기준" in html and "솔루션이 하나인 1건, 고르지 않은 1건" in html
+    assert ">검토 기준</span>" in html and "함께 검토한 솔루션으로" in html and "솔루션이 하나인 1건, 고르지 않은 1건" in html
     origins = section(user_client.get("/opportunities/analysis").text, "win-origins")
     assert "첫 미팅" in origins and "조사 " in origins and "오래전 수주" not in origins
 

@@ -363,6 +363,7 @@ OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next
 # 수주한 솔루션 (2027-01-01, app/won_solutions.py). 이력은 제 표(`opportunity_won_solution_changes`)에 남긴다: 위 목록에 넣으면 이름표를 모르는 옛 판의 상세가 열리지 않는다.
 # 미리 골라 둔 것을 손대지 않고 저장한 것은 사람이 확인한 것으로 말하지 않는다
 WON_SOLUTIONS_KEPT, WON_SOLUTIONS_PICKED = "kept", "picked"
+WON_SOLUTIONS_UNSURE = "미리 골라 둔 그대로이고 사람이 확인하지 않음"  # 지식 사본의 말
 WON_SOLUTION_STATES = {WON_SOLUTIONS_KEPT: "미리 골라 둔 그대로", WON_SOLUTIONS_PICKED: "직접 확인"}
 
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----

@@ -22,13 +22,13 @@ def _data(db, state=None):
 
 def test_nothing_recorded_is_not_an_empty_answer(db):
     o, a, _ = _data(db)
-    assert won.recorded(db, [o.id]) == {}
+    assert won.recorded(db, {o.id: "won"}) == {}
     o.won_solutions_state = "picked"
     db.commit()
-    assert won.recorded(db, [o.id]) == {o.id: ("picked", set())}
+    assert won.recorded(db, {o.id: "won"}) == {o.id: ("picked", set())}
     o.won_solutions = [a]
     db.commit()
-    assert won.recorded(db, [o.id]) == {o.id: ("picked", {a.id})}
+    assert won.recorded(db, {o.id: "won"}) == {o.id: ("picked", {a.id})}
 
 
 def test_each_save_leaves_one_line_of_its_own(db):
@@ -50,7 +50,7 @@ def test_a_deleted_solution_leaves_no_number_behind(db):
     db.delete(a)
     db.commit()
     db.expire_all()
-    assert won.recorded(db, [o.id]) == {o.id: ("picked", {b.id})}
+    assert won.recorded(db, {o.id: "won"}) == {o.id: ("picked", {b.id})}
     assert not db.execute(select(Base.metadata.tables["opportunity_won_solutions"]).where(Base.metadata.tables["opportunity_won_solutions"].c.solution_id == gone)).all()
 
 

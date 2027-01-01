@@ -1,0 +1,17 @@
+{# 수주한 솔루션을 고르는 칸 (2027-01-01, app/won_solutions.py `choices`): 수주로 바꾸는 화면과 고치는 화면이 같이 쓴다. 제안하거나 검토한 것이 먼저 보이고 골라져 있다.
+   `won_pick` 숨은 칸이 있어야 서버가 이 칸을 저장한다. `won_first` 는 미리 골라 둔 번호들이다: 그대로 저장하면 사람이 확인한 것으로 적지 않는다 (고치는 화면은 보내지 않는다) #}
+{% from "_macros.html" import check_picker %}
+{% macro won_fields(pick, closing=true) %}
+<fieldset class="reason-pick won-pick wide" id="won-pick">
+  <legend>{{ "실제로 들어간 솔루션" if closing else ont.prop("opportunity", "won_solutions") }} <span class="muted">(선택)</span></legend>
+  <input type="hidden" name="won_pick" value="1">
+  {% if closing %}<input type="hidden" name="won_first" value="{{ pick.first | join(",") }}">{% endif %}
+  {% if pick.near %}
+  <p class="muted help">{% if pick.state %}남겨 둔 솔루션이에요.{% elif pick.first %}제안하거나 검토한 솔루션을 미리 골라 뒀어요.{% else %}검토한 솔루션이에요. 들어간 것을 골라 주세요.{% endif %}{% if pick.first %} 다르면 눌러서 바꿔요.{% endif %}</p>
+  <div class="reason-chips">{% for s in pick.near %}<label><input type="checkbox" name="won_solution_ids" value="{{ s.id }}"{% if s.id in pick.picked %} checked{% endif %}> {{ s.name }}</label>{% endfor %}</div>
+  {% endif %}
+  {% if pick.rest %}<details class="won-more"><summary>{{ "다른 솔루션도 들어갔어요" if pick.near else "들어간 솔루션 고르기" }}</summary>
+    {{ check_picker("won_solution_ids", ont.label("solution"), pick.rest, []) }}
+  </details>{% elif not pick.near %}<p class="muted help">등록된 솔루션이 아직 없어요.</p>{% endif %}
+</fieldset>
+{% endmacro %}

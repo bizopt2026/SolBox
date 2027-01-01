@@ -391,12 +391,13 @@ def _stamp_won_solutions(session: Session, obj: Opportunity, uid, now: datetime)
     from app import won_solutions
 
     state, rows = sa_inspect(obj).attrs.won_solutions_state.history, sa_inspect(obj).attrs.won_solutions.history
-    if obj in session.new or not (state.has_changes() or rows.has_changes()):  # 만들 때는 받지 않는 값이다
+    saved, obj.won_solutions_saved = obj.won_solutions_saved, False
+    if obj in session.new or not (saved or state.has_changes() or rows.has_changes()):  # 만들 때는 받지 않는 값이다
         return
     was = (state.deleted[0] if state.deleted else None) if state.has_changes() else obj.won_solutions_state
     old = won_solutions.text(was, [s.id for s in (*rows.unchanged, *rows.deleted)])
     new = won_solutions.text(obj.won_solutions_state, [s.id for s in obj.won_solutions])
-    if old != new:
+    if old != new or (saved and new and sa_inspect(obj).attrs.stage.history.has_changes()):  # 앞 수주와 같은 값이어도 이번 수주에서 남긴 때를 적는다
         session.add(OpportunityWonSolutionChange(opportunity_id=obj.id, old_value=old, new_value=new, changed_at=now, changed_by_id=uid))
 
 

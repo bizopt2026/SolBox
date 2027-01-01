@@ -30,6 +30,13 @@
     {% if opp.stage == ont.OPPORTUNITY_STAGE_WON %}{# 수주한 건은 확정된 값만. 비었으면 예상 값으로 채우지 않고 비었다고 말한다 #}
     {{ row("won_amount", "수주 금액", money.format_amount(opp.won_amount) if opp.won_amount else "", true, "#win") }}
     {{ row("won_approved_on", ont.prop("opportunity", "won_approved_on"), ui.short_date(opp.won_approved_on, today), true, "#win") }}
+    {% if won_sols %}<div class="ki-row" data-row="won_solutions" id="won-solutions"><dt>{{ ont.prop("opportunity", "won_solutions") }}</dt><dd>
+      {% if not won_sols.state %}<span class="muted">안 적음</span> <a href="/opportunities/{{ opp.id }}/won-solutions">적기</a>
+      {% else %}{% for s in won_sols.rows %}<a href="/solutions/{{ s.id }}">{{ s.name }}</a>{{ " · " if not loop.last }}{% else %}없음{% endfor %} <a class="ki-pen" href="/opportunities/{{ opp.id }}/won-solutions" aria-label="{{ ont.prop("opportunity", "won_solutions") }} 고치기">고치기</a>
+      {% if not won_sols.sure %}<form method="post" action="/opportunities/{{ opp.id }}/won-solutions" class="won-sure">{# 미리 골라 둔 그대로 저장된 것: 확인한 것처럼 말하지 않는다. 한 번 누르면 확인한 것이 된다 #}
+        <input type="hidden" name="_rev" value="{{ rev_of(opp) }}"><input type="hidden" name="won_pick" value="1">{% for s in won_sols.rows %}<input type="hidden" name="won_solution_ids" value="{{ s.id }}">{% endfor %}
+        <span class="muted">미리 골라 둔 그대로예요. 실제와 같나요?</span> <button type="submit" class="linklike">맞아요</button></form>{% endif %}{% endif %}
+    </dd></div>{% endif %}
     {% else %}
     {{ quick_row("amount", ont.prop("opportunity", "amount"), money.format_amount(opp.amount)) }}
     {{ quick_row("expected_close", ont.prop("opportunity", "expected_close"), close_v | trim) }}

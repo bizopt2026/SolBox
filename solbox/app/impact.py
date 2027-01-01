@@ -23,6 +23,11 @@ def counts_many(db: Session, code: str, ids) -> dict[int, dict[str, list[tuple[s
             counts = relations.link_counts(db, code, list(out), key, to)
         for i, n in counts.items():
             out[i][kind].append((text, n))
+    if code == "solution":  # 따라가지 않는 관계라 따로 센다 (볼 수 있는 영업기회만)
+        from app import won_solutions
+
+        for i, n in won_solutions.deal_counts(db, list(out)).items():
+            out[i]["inside"].append(("영업기회 {n}건의 수주한 솔루션에서 빠져요.", n))
     return out
 
 

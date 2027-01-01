@@ -388,6 +388,7 @@ class Opportunity(Stamped, Base):
     joint_with: Mapped[str] = mapped_column(String, default="", server_default="", active_history=True)  # 함께 수주한 곳 (부서·영업채널 이름)
     # 수주한 솔루션(`won_solutions`)을 남겼는가 (2027-01-01, ontology.WON_SOLUTION_STATES). 비어 있으면 안 적은 것이다 (옛 기록은 짐작해 채우지 않는다)
     won_solutions_state: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)
+    won_solutions_saved = False  # 이번에 저장하는 중인가 (칸이 아니다: `won_solutions.save` 가 켜고 guards 가 이력을 남긴 뒤 끈다)
     # 이 영업기회가 나온 바깥 정보 (2027-01-01, app/opportunity_sources.py): 유형 코드 "bid_notice"·"dept_opportunity" 와 그 번호. 직접 만들었거나 옛 기록이면 비어 있다
     source_type: Mapped[str | None] = mapped_column(String, nullable=True)
     source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 응용 수준 키 (유형이 둘이라 제약이 없다)
@@ -550,6 +551,7 @@ class OpportunityWonSolutionChange(Base):
     값은 "남긴 방식:솔루션 번호들"(예: picked:3,7), 안 적은 것은 빈 글 (`won_solutions.parse`). 이름은 넣지 않는다."""
 
     __tablename__ = "opportunity_won_solution_changes"
+    field = "won_solutions"  # `history.differs` 가 묶는 이름 (칸이 아니다)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
