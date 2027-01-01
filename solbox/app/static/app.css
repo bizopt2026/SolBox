@@ -1826,7 +1826,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 
 /* ---- 영업 A 단계: 영업기회 목록·상세 ---- */
 .stale-chip { display: inline-flex; align-items: center; gap: var(--s1); }
-/* 도구줄에 늘 보이는 걸러 보기 칩 둘(내 담당·챙겨야 할 건, 2027-01-01). 나머지는 "조건 고르기" 안 */
+/* 도구줄에 늘 보이는 걸러 보기 칩(내 담당·날짜 지남·할 일 없음, 2027-01-01). 나머지는 "조건 고르기" 안 */
 .tools > .tool-chips { display: inline-flex; flex-wrap: wrap; gap: var(--s2); }
 .tool-chips .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--ctl); padding: 0 var(--s3); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); font-weight: var(--fw-mid); }
 .tool-chips .chip.on { border-color: var(--brand); background: var(--surface); color: var(--brand-deep); font-weight: var(--fw-strong); }
@@ -3283,16 +3283,20 @@ a.fl-v:hover { color: var(--brand); }
 .tools-plain .tool-more:not([data-active]) > summary { padding: 0 var(--s2); border-color: transparent; background: none; color: var(--brand); }
 .tools-plain .tool-more > summary { gap: 0; }
 .tools-plain .tool-more > summary::after { margin-left: var(--s2); }
-.tools-plain > .sortbar.sort-select { order: 0; margin-left: auto; }  /* 지금 순서를 적은 글자 버튼 ("급한 순"). 누르면 다른 순서가 나온다 */
-.tools-plain > .sort-select .sort-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.tools-plain > .sort-select select { min-height: var(--ctl); padding-left: var(--s2); border-color: transparent; background-color: transparent; color: var(--brand); font-weight: var(--fw-mid); cursor: pointer; }
-@media (min-width: 1100px) { .tools-plain > .sort-select ~ .tool-more:not([open]) { margin-left: 0; } }
+.tools-plain .tool-more > summary { white-space: nowrap; }
+.tools-plain .tool-more[open] > summary { width: fit-content; margin-left: auto; }  /* 펴도 오른쪽 끝에 있게 */
 .only-phone { display: none; }
-.tools-plain > .fu-bulk-mode { margin: 0; }
-.tools-plain > .fu-bulk-mode > summary { padding: 0 var(--s2); white-space: nowrap; }
-.tools-plain:has(> .fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
-.tools-plain:has(> .fu-bulk-mode[open]) > :not(.fu-bulk-mode) { display: none; }  /* 고르는 동안은 고르기 줄 하나만 */
-.tools-plain > .fu-bulk-mode[open] { position: relative; flex: 1 1 100%; }
+.tools-plain .fu-bulk-mode { margin: 0; }
+.tools-plain .fu-bulk-mode > summary { padding: 0 var(--s2); white-space: nowrap; }
+.tools-plain:has(.fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
+.tools-plain:has(.fu-bulk-mode[open]) > :not(.tool-more) { display: none; }  /* 고르는 동안은 고르기 줄 하나만 */
+.tools-plain .tool-more:has(.fu-bulk-mode[open]) > summary { display: none; }
+.tools-plain .tool-more-body:has(.fu-bulk-mode[open]) { margin: 0; padding: 0; background: none; }
+.tools-plain .tool-more-body:has(.fu-bulk-mode[open]) > :not(.fu-bulk-mode) { display: none; }
+.tools-plain .fu-bulk-mode[open] { position: relative; top: 0; flex: 1 1 100%; }
+.pick-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); margin: 0 0 var(--s4); }
+.pick-say b { font-size: var(--fs-card); font-weight: var(--fw-strong); }
+.line-table td.c-pick { width: 1%; text-align: right; white-space: nowrap; }
 
 .stage-mark { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
 .stage-mark.off { color: var(--ink-3); }
@@ -3334,10 +3338,11 @@ a.fl-v:hover { color: var(--brand); }
   .count-pick.six { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* 여섯 칸이면 세 칸씩 두 줄, 이름과 건수를 한 줄에 */
   .count-pick.six .cp-name { display: inline; }
   .tools-plain .tool-more:not([open]) { flex: 0 0 auto; }
+  .tools-plain > .tool-chips { gap: var(--s1); }
+  .tools-plain .tool-chips .chip { padding: 0 var(--s2); }  /* 칩 셋과 "급한 순 · 조건" 이 390px 에서 한 줄. 건수가 길면 "조건"이 통째로 내려간다 */
+  .tools-plain .tool-more:not([data-active]) > summary { padding: 0; }
   .only-phone { display: inline; }
-  .tools-plain .sort-narrow-label { display: none; }
-  .tools-plain:has(> .tool-more:not([open])) > .fu-bulk-mode:not([open]) { display: none; }
-  .tools-plain:has(> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기·정렬·여러 개 고르기는 "조건 고르기" 를 누르면 나온다 */
+  .tools-plain:has(> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기 칸은 "조건" 을 누르면 나온다 */
   .tablewrap > table.line-table { table-layout: fixed; }  /* 한 줄로 줄인 이름이 표를 넓히지 않게 */
   .line-table td { padding: var(--s25) 0; }
   .line-table .lt-top { gap: var(--s3); }
