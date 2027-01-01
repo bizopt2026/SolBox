@@ -1,26 +1,47 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, seg, list_tools, filter_note, empty_list, pager %}
-{% from "_followups.html" import fu_item, fu_notice, fu_taken_undo %}
+{% from "_macros.html" import page_header, list_tools, empty_list, pager %}
+{% from "_followups.html" import fu_taken_undo %}
+{% from "_meeting_todo.html" import task_row, just_done, done_notice with context %}
 {% block title %}{{ ont.label("follow_up") }}{% endblock %}
+{# 새 모양 (2027-01-01, 모양 규칙 7-7 나): 처음에는 내 것만, 밀린 일 → 오늘 → 앞으로 → 날짜 없음. 줄 모양과 버튼 이름은 홈의 "할 일" 화면과 같다.
+   파란 버튼은 "내 것" 의 맨 위 줄 하나. 날짜·담당·글은 그 활동 기록의 "고치기" 에서 고친다 (할 일 글이 그 기록으로 가는 링크) #}
 {% block content %}
-{{ fu_notice(toggled, request.url.path ~ (("?" ~ (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list | urlencode)) if (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list) else "")) }}
+{% set here %}{{ request.url.path ~ "?view=" ~ view }}{% endset %}
+{{ done_notice(toggled, here | trim) }}
 {{ fu_taken_undo(taken_undo, flash) }}{# 알림은 쪽 맨 위 한 자리에 (홈 비평 2026-12-04 F9) #}
-{% call page_header(ont.label("follow_up"), crumbs=[(ont.nav_group_label("follow-ups"), none), (ont.label("follow_up"), none)], sub=ont.TYPES["follow_up"].description, count=pg.total ~ "건") %}<a class="button" href="/activities/new">활동 기록 쓰기</a>{% endcall %}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "구분", q, none, "할 일로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% set say %}{% if summary %}<b>{{ summary }}</b><br>{% endif %}회의에서 정한 일만 보여요 · <a href="/?rows=all">모든 할 일 보기</a>{% endset %}
+{{ page_header(ont.label("follow_up"), crumbs=[(ont.nav_group_label("follow-ups"), none), (ont.label("follow_up"), none)], sub=say) }}
+<div class="fu-tools">
+{% if counts.all or counts.done or filtered %}{{ list_tools(request, tabs, "누구의 할 일", q, none, "할 일로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·고르기를 그리지 않는다 (6차 F14) #}
 {% if chips %}<p class="filter-chips">{% for f in chips %}<a class="chip chip-x filter-note" href="{{ f["clear"] }}"><span>{{ f.label }}만 보는 중</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">조건 지우기</span></a>{% endfor %}</p>{% endif %}
-{% if pg.items %}
-{# 여러 개를 한 번에 (UX 2026-12-02 F15): 펼치면 줄마다 고르기 칸이 보이고, 고른 줄을 완료하거나 내 할 일로 바꾼다 #}
+{% if pg.items | length > 1 and view != "done" %}
+{# 여러 개를 한 번에 (UX 2026-12-02 F15): 펼치면 줄마다 고르기 칸이 보이고, 고른 줄을 끝내거나 내 담당으로 받는다 #}
 <details class="fu-bulk-mode">
-  <summary class="button small"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>{# 고르는 상태가 보이게: 위에 붙는 막대·고른 개수·그만 고르기 (5차 F22) #}
+  <summary class="button ghost"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>{# 고르는 상태가 보이게: 위에 붙는 막대·고른 개수·그만 고르기 (5차 F22) #}
   <form method="post" action="/follow-ups/bulk" id="fu-bulk" class="fu-bulk-bar">
-    <b class="bulk-count" data-bulk-count="fu-bulk" aria-live="polite">0개 고름</b><button type="button" class="small ghost" data-pick-all="fu-bulk" hidden>모두 고르기</button><span class="muted">고른 후속 조치를</span>
-    <button type="submit" name="action" value="done" class="small">완료로 표시</button>
+    <b class="bulk-count" data-bulk-count="fu-bulk" aria-live="polite">0개 고름</b><button type="button" class="small ghost" data-pick-all="fu-bulk" hidden>모두 고르기</button><span class="muted">고른 일을</span>
+    <button type="submit" name="action" value="done" class="small">끝냈어요</button>
     <button type="submit" name="action" value="mine" class="small">내 담당으로 받기</button>
   </form>
-</details>
-<div class="card fu-card"><ul class="fu-list">
-  {% for f in pg.items %}{{ fu_item(f, true, pick=true, me=user.id) }}{% endfor %}{# 담당이 빈 줄도 줄마다 "내 할 일로" (7차 비평 F3: 고르기 모드로만 받을 수 있었다) #}
-</ul></div>
+</details>{% endif %}
+</div>
+{% if groups %}
+<div class="fu-card">
+{% for code, label, rows in groups %}
+<section class="hsec" aria-label="{{ label or "끝낸 것" }}">
+  {% if label %}<header class="hsec-head"><h2>{{ label }}</h2></header>{% endif %}
+  <ul class="fu-list todo-list">
+    {% for f in rows %}{% if f.just %}{{ just_done(f) }}{% else %}{{ task_row(f, pick=view != "done", primary=f.id == first_id, today=today) }}{% endif %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(filtered or status != "open", "남은 후속 조치가 없어요. 활동 기록에서 나온 할 일이 여기에 모여요.", "/intake/new", "+ 파일 올리기", "/activities/new", "+ 활동 기록 쓰기", clear_url="/follow-ups") }}{% endif %}
+{% endif %}
+{% if not pg.items %}
+{% if filtered %}{% if not groups %}{{ empty_list(true, "", clear_url="/follow-ups?view=" ~ view) }}{% endif %}
+{% elif view == "mine" and (counts.team or counts.all) %}<p class="fu-empty">{{ "내 할 일을 다 했어요." if counts.done else "내 담당으로 적힌 일이 없어요." }} {% if counts.none %}<a href="/follow-ups?view=none">담당 없는 일 {{ counts.none }}건 보기</a>{% elif counts.team %}<a href="/follow-ups?view=team">우리 팀 것 보기</a>{% else %}<a href="/follow-ups?view=all">전체 보기</a>{% endif %}</p>
+{% elif counts.all or counts.done %}<p class="fu-empty">{{ {"mine": "내 할 일을 다 했어요.", "team": "우리 팀의 남은 일이 없어요.", "none": "담당 없는 일이 없어요.", "done": "아직 끝낸 일이 없어요."}.get(view, "남은 일이 없어요.") }}</p>
+{% else %}{{ empty_list(false, "회의에서 정한 할 일이 아직 없어요. 활동 기록을 쓰면 할 일이 여기에 모여요.", "/activities/new", "활동 기록 쓰기") }}{% endif %}
+{% endif %}
 {% endblock %}

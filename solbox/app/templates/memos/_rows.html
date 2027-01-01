@@ -1,6 +1,6 @@
-{# 받은 메모 한 줄 (2026-12-31 디자인팀 추천안). r = routers.memos.Row. PC 는 한 줄(43px), 휴대폰은 두 줄.
-   입력 칸은 한 벌만 그리고 CSS 가 자리를 옮긴다 (휴대폰에서는 펼쳤을 때만 보인다). 칸과 단추는 form="memo-bulk" 로 묶인다.
-   펼치기는 단추(app.js data-memo-toggle), 스크립트가 없으면 모두 펼쳐진 채로 보인다 (app.css scripting: none). #}
+{# 받은 메모 한 줄 (새 모양 2027-01-01, 모양 규칙 7-7 라). r = routers.memos.Row. 접힌 줄에는 네모 체크, 제목과 첫 줄, "고객 · 날짜" 글, 버튼 하나만 있다.
+   고객·날짜·종류 칸과 "기록 안 함"은 펴진 줄에만 보인다 (접혀 있어도 값은 함께 간다). 칸과 단추는 form="memo-bulk" 로 묶인다.
+   펴기는 단추(app.js data-memo-toggle, 한 번에 한 줄), 스크립트가 없으면 모두 펴진 채로 보인다 (app.css scripting: none). #}
 {% from "_macros.html" import ai_attrs %}
 {% macro memo_status(m) %}{% if m.status == "done" %}완료{% if m.completed_on %} {{ kdate(m.completed_on) }}{% endif %}{% else %}{{ status_labels.get(m.status, m.status) }}{% endif %}{% endmacro %}
 {% macro busy_text(r, aig) %}{% if aig and aig.blocked %}AI가 꺼져 있어 기다리고 있어요{% elif r.job.status == "running" %}<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span> AI가 정리하고 있어요{% else %}차례를 기다려요{% endif %}{% endmacro %}
@@ -15,28 +15,17 @@
   {% if s == "todo" %}<label class="memo-pick"><input type="checkbox" name="pick" value="{{ m.id }}" form="memo-bulk" data-long="{{ 1 if r.long else 0 }}" data-short="{{ 0 if r.long else 1 }}"><span class="sr-only">고르기: {{ r.title }}</span></label>{% else %}<span class="memo-pick"></span>{% endif %}
   <button type="button" class="memo-t" data-memo-toggle aria-expanded="false" aria-controls="memo-x-{{ m.id }}">
     <span class="memo-tt">{{ r.title }}</span>
-    {% if (not r.long and s in ("todo", "failed", "skipped")) or s == "short" %}<span class="badge tone-slate memo-short">짧은 메모</span>{% endif %}
-    {% if s == "review" %}<span class="badge {{ ont.tone_class("activity_review", "pending") }}">확인 전</span>{% if r.new_names %}<span class="badge tone-slate">새 고객 이름</span>{% endif %}{% endif %}
-    {% if s == "kept" %}<span class="badge {{ ont.tone_class("activity_review", "kept") }}">원문만</span>{% endif %}
     {% if s == "busy" %}<small class="memo-state" id="memo-state-{{ m.id }}">{{ busy_text(r, aig) }}</small>
     {% elif s == "failed" %}<small class="memo-state memo-err">{{ r.failure }}</small>
-    {% else %}<small class="memo-sub">{{ (a.summary_md | summary_line(90) if a and a.summary_md else (m.notes | first_line)) or m.project or "" }}</small>
-    <small class="memo-sub2">{{ "짧은 메모 · " if (not r.long and s in ("todo", "skipped")) or s == "short" }}{{ "원문만 · " if s == "kept" }}{{ "새 고객 이름 · " if s == "review" and r.new_names }}<span data-memo-who>{{ who or ("AI가 고객을 찾아요" if r.long and edit else "고객 없음") }}</span> · <span data-memo-day>{{ r.day.month }}/{{ r.day.day }}</span></small>{% endif %}
+    {% else %}<small class="memo-sub">{{ (a.summary_md | summary_line(90) if a and a.summary_md else (m.notes | first_line)) or m.project or "" }}</small>{% endif %}
+    <small class="memo-sub2">{{ "짧은 메모 · " if (not r.long and s in ("todo", "failed", "skipped")) or s == "short" }}{{ "원문만 · " if s == "kept" }}{% if s == "review" %}<b class="memo-new">확인 전</b> · {% endif %}{{ "새 고객 이름 · " if s == "review" and r.new_names }}<span data-memo-who>{{ who or ("고객은 AI가 찾아요" if r.long and (edit or s == "busy") else "고객 없음") }}</span>{% if edit %}<b class="memo-new" data-memo-new hidden> 새 이름</b>{% endif %} · <span data-memo-day>{{ r.day.month }}월 {{ r.day.day }}일</span></small>
   </button>
-  {% if edit %}
-  <label class="memo-cust"><span class="memo-lb">고객</span><input class="memo-f" name="customer_{{ m.id }}" value="{{ who }}" list="memo-customers" autocomplete="off" maxlength="200" form="memo-bulk" placeholder="{{ "AI가 찾아요" if r.long else "고객 없음" }}" data-memo-customer aria-describedby="memo-w-{{ m.id }}"><small class="memo-warn" id="memo-w-{{ m.id }}" hidden>등록된 고객이 아니에요</small></label>
-  <label class="memo-date"><span class="memo-lb">날짜</span><input class="memo-f" type="date" name="date_{{ m.id }}" value="{{ r.day.isoformat() }}" form="memo-bulk" data-memo-date></label>
-  {% else %}
-  <span class="memo-cust memo-ro"><span class="memo-lb">고객 </span>{{ who or ("AI가 찾아요" if s == "busy" else "고객 없음") }}</span>
-  <span class="memo-date memo-ro"><span class="memo-lb">날짜 </span>{{ kdate(r.day) }}</span>
-  {% endif %}
   <div class="memo-act">
     {% if edit %}
-    <button type="submit" class="small memo-go" form="memo-bulk" formaction="/memos/record" name="only" value="{{ m.id }}" data-summary-skip{{ ai_attrs(aig) if r.long }}>{{ "다시 시도" if s == "failed" else "기록" }}<span class="sr-only">: {{ r.title }}</span></button>
-    <button type="submit" class="small ghost memo-skip" form="memo-bulk" formaction="/memos/skip" name="only" value="{{ m.id }}" data-summary-skip>기록 안 함<span class="sr-only">: {{ r.title }}</span></button>
-    {% elif s == "review" %}<a class="button small memo-go" href="/activities/{{ a.id }}" data-memo-open>확인하기<span class="sr-only">: {{ r.title }}</span></a>
-    {% elif a %}<a class="button small memo-go" href="/activities/{{ a.id }}">기록 보기<span class="sr-only">: {{ r.title }}</span></a>
-    {% elif s == "skipped" %}<button type="submit" class="small memo-go" form="memo-bulk" formaction="/memos/unskip" name="only" value="{{ m.id }}" data-summary-skip>되돌리기<span class="sr-only">: {{ r.title }}</span></button>{% endif %}
+    <button type="submit" class="memo-go" form="memo-bulk" formaction="/memos/record" name="only" value="{{ m.id }}" data-summary-skip{{ ai_attrs(aig) if r.long }}>{{ "다시 하기" if s == "failed" else "기록" }}<span class="sr-only">: {{ r.title }}</span></button>
+    {% elif s == "review" %}<a class="button memo-go" href="/activities/{{ a.id }}" data-memo-open>확인하기<span class="sr-only">: {{ r.title }}</span></a>
+    {% elif a %}<a class="button memo-go" href="/activities/{{ a.id }}">기록 보기<span class="sr-only">: {{ r.title }}</span></a>
+    {% elif s == "skipped" %}<button type="submit" class="memo-go" form="memo-bulk" formaction="/memos/unskip" name="only" value="{{ m.id }}" data-summary-skip>되돌리기<span class="sr-only">: {{ r.title }}</span></button>{% endif %}
   </div>
   {% if s == "review" %}
   <div class="memo-x memo-x-review" id="memo-x-{{ m.id }}" hx-get="/activities/{{ a.id }}/review" hx-trigger="memo-open once" hx-swap="innerHTML"><p class="muted">회의록을 불러오고 있어요. <a href="/activities/{{ a.id }}">활동 기록에서 보기</a></p></div>
@@ -44,10 +33,13 @@
   <div class="memo-x" id="memo-x-{{ m.id }}">
     <div class="memo-body">{% if s == "kept" %}<p class="memo-only">원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.</p>{% endif %}{{ memo_body(m) }}</div>
     <div class="memo-side">
-      {% if edit %}<label class="memo-kind"><span>종류</span><select class="memo-f2" name="kind_{{ m.id }}" form="memo-bulk">{% for code, text in kinds.items() %}<option value="{{ code }}"{{ " selected" if r.draft and code == r.draft.kind }}>{{ text }}</option>{% endfor %}</select></label>{% endif %}
+      {% if edit %}
+      <label class="memo-cust">고객<input class="memo-f" name="customer_{{ m.id }}" value="{{ who }}" list="memo-customers" autocomplete="off" maxlength="200" form="memo-bulk" placeholder="{{ "AI가 찾아요" if r.long else "고객 없음" }}" data-memo-customer aria-describedby="memo-w-{{ m.id }}"><small class="memo-warn" id="memo-w-{{ m.id }}" hidden>등록된 고객이 아니에요</small></label>
+      <div class="memo-two"><label>날짜<input class="memo-f" type="date" name="date_{{ m.id }}" value="{{ r.day.isoformat() }}" form="memo-bulk" data-memo-date></label>
+      <label>종류<select class="memo-f" name="kind_{{ m.id }}" form="memo-bulk">{% for code, text in kinds.items() %}<option value="{{ code }}"{{ " selected" if r.draft and code == r.draft.kind }}>{{ text }}</option>{% endfor %}</select></label></div>{% endif %}
       <p class="memo-info">{% if place(m) %}<span>{{ place(m) }}</span>{% endif %}<span>띵즈 {{ memo_status(m) }}</span><span>{{ kdatetime(m.received_at) }} 받음</span></p>
-      {% if edit %}<div class="memo-more"><button type="submit" class="small" form="memo-bulk" formaction="/memos/record" name="keep" value="{{ m.id }}" data-summary-skip>원문만 보관</button> <a class="memo-write" href="/activities/new?memo={{ m.id }}">직접 쓰기</a>
-        <p class="help">'원문만 보관'은 AI에 보내지 않아요. 원문은 나만 보고, 팀에게는 제목, 고객, 날짜만 보여요.</p></div>{% endif %}
+      {% if edit %}<div class="memo-more"><button type="submit" class="ghost memo-skip" form="memo-bulk" formaction="/memos/skip" name="only" value="{{ m.id }}" data-summary-skip>기록 안 함<span class="sr-only">: {{ r.title }}</span></button><button type="submit" class="ghost" form="memo-bulk" formaction="/memos/record" name="keep" value="{{ m.id }}" data-summary-skip>원문만 보관</button><a class="button ghost memo-write" href="/activities/new?memo={{ m.id }}">직접 쓰기</a></div>
+      <p class="help">'원문만 보관'은 AI에 보내지 않아요. 원문은 나만 보고, 팀에게는 제목, 고객, 날짜만 보여요.</p>{% endif %}
     </div>
   </div>
   {% endif %}

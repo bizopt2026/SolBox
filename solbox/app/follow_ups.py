@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import ui
-from app.models import Activity, Customer, FollowUp, activity_customers
+from app.models import Activity, Customer, FollowUp, User, activity_customers
 
 FU_STATUSES = {"open": "남은 일", "soon": "14일 이내", "overdue": "기한 지남", "done": "완료"}  # 목록의 구분 (기본은 남은 일). "14일 이내"는 홈 카드와 같은 기준 (4차 개선)
 SOON_DAYS = 14  # 홈 후속 조치 카드와 목록 "14일 이내" 탭이 함께 쓰는 기준
@@ -130,5 +130,33 @@ def rows(db: Session, pairs: Sequence[tuple[FollowUp, Activity]], today: date, w
             "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "activity": a,
             "overdue": bool(fu.due and fu.due < today and not fu.done),
             "rel": ui.relative_due(fu.due, today, fu.done), "customers": customers.get(a.id, []),
+            "when": "날짜 없음" if fu.due is None else ui.near_date(fu.due, today) if fu.done or abs((fu.due - today).days) > 1 and fu.due > today else ui.relative_due(fu.due, today).text,  # 좁은 날짜 칸: 반년 안이면 해를 붙이지 않는다
         })
     return out
+
+
+def with_who(items: list[dict], user: User) -> list[dict]:
+    """줄마다 누구의 할 일인지: `who_kind` = mine(내 것) / none(맡은 사람이 없다) / other(남의 것), 줄에 적을 `who_text`, 남의 것을 끝낼 때 묻는 글 `ask`.
+    담당 글이 내 이름인데 계정이 이어지지 않은 줄은 홈과 같이 "받기" 를 권한다. 이름만 적힌 남의 줄은 그 사람 것으로 본다 (계정이 없다고 함께 알린다)."""
+    from app.activity_rows import owner_matches_name
+
+    for f in items:
+        name = (f["owner"] or "").strip()
+        if f["owner_user_id"] == user.id:
+            f["who_kind"], f["who_text"], f["ask"] = "mine", "내 할 일", ""
+        elif f["owner_user_id"] is None and (not name or owner_matches_name(name, (user.name or user.username).strip())):
+            f["who_kind"], f["who_text"], f["ask"] = "none", "담당 없음" if not name else f"담당 {name} · 계정 연결 전", ""
+        else:
+            who = name or "다른 사람"
+            who = who if who.endswith("님") or not name else f"{who} 님"
+            f["who_kind"], f["who_text"] = "other", f"{who} 할 일" + (" · 계정 연결 전" if f["owner_user_id"] is None else "")
+            f["ask"] = f"{who}의 할 일이에요. 끝냈다고 적을까요?"
+    return items
+
+
+VIEWS = (("mine", "내 것"), ("team", "우리 팀"), ("none", "담당 없음"), ("all", "전체"), ("done", "끝낸 것"))  # 후속 조치 목록의 고르기 (새 모양 2027-01-01). 첫 번째가 기본
+GROUPS = (("late", "밀린 일"), ("today", "오늘"), ("later", "앞으로"), ("undated", "날짜 없음"))
+
+
+def group_of(due: date | None, today: date) -> str:
+    return "undated" if due is None else "late" if due < today else "today" if due == today else "later"

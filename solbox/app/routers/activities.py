@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 
 from collections import Counter
@@ -681,14 +682,19 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     bundled = {o.id: o for o in db.scalars(select(Opportunity).where(Opportunity.id.in_({n.opportunity_id for n in a.needs if n.opportunity_id})))}
     attachable = activity_attach.choices(db, user, a)  # 띠의 "붙이기" 가 고를 영업기회 (2027-01-01: 한 번 눌러 이 기록과 니즈를 함께 잇는다)
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
-    fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
+    fu_rows = fu_lib.with_who(fu_lib.rows(db, [(fu, a) for fu in ordered], date.today()), user)  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
     ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today())
-    asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
+    strip_asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
+    asks = strip_asks or activity_attach.can_name(db, user, a)  # 띠가 묻지 않아도 핵심 정보의 고객 줄에서 고를 수 있다 (새 모양 2027-01-01)
+    on_strip = ns.primary.post if ns is not None and ns.primary is not None else ""
+    left = [f for f in fu_rows if not f["done"] and on_strip != f"/follow-ups/{f['id']}/toggle"]  # 띠가 큰 글로 말하는 할 일은 아래에 다시 적지 않는다
+    left.sort(key=lambda f: ("mine", "none", "other").index(f["who_kind"]))  # 내 것 → 담당 없음 → 남의 것 (그 안은 기한순 그대로)
     names = [n.customer_name for n in activity_attach.nameless(a) if (n.customer_name or "").strip()]
     toggled = request.query_params.get(fu_lib.NOTICE_PARAM, "")
     return render(request, "activities/detail.html", status_code=status_code, activity=a, shown_title=minutes.record_title(a), review=minutes.review_view(db, user, a), transcript_apart=apart,
-                  transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, fu_rows=fu_rows,
+                  transcript=minutes.transcript_for(db, user, a) if apart else None, can_delete=can_delete(user, a), originals=originals, tasks_left=left, tasks_done=[f for f in fu_rows if f["done"]], strip_task=bool(on_strip.startswith("/follow-ups/")),
+                  today=date.today(), strip_asks=strip_asks, asks=asks, taken_undo=fu_lib.taken_undo(request),
                   origin=origin.view(db, user, a), need_opportunities=bundled, attach_choices=attachable,
                   attach_undo=activity_attach.undo_view(db, user, a, request.query_params.get(activity_attach.PARAM, "")),
                   ns=ns, ns_open="customer" if customer is not None or request.query_params.get("do") == "customer" else "",
@@ -901,6 +907,8 @@ def bulk_follow_ups(
     if urlsplit(referer).path == "/":  # 홈과 모두 보기: 보던 목록으로 돌아간다
         seen = [p for p in urlsplit(referer).query.split("&") if p in ("rows=all", "opp=team", "opp=all")]
         back = "/?" + seen[0] if seen else "/"
+    elif re.fullmatch(r"/activities/[1-9][0-9]{0,17}", urlsplit(referer).path, re.ASCII):  # 활동 기록 상세의 "내 담당으로 받기": 그 화면에 남아 되돌릴 수 있다
+        back = urlsplit(referer).path
     elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
         back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=", "fu_taken=", "fu_blank=")))
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(real_ids(ids)[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []

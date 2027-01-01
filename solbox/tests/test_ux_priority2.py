@@ -119,7 +119,7 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     db.commit()
     page = user_client.get(f"/activities/{a.id}").text
     head = page.split('<header class="page-header')[1].split("</header>")[0]
-    assert "한빛" in head and "primary" not in head, "주 버튼은 띠에만"
+    assert "한빛" in head and "고치기" in head and "primary" not in head, "주 버튼은 띠에만"
     assert "기본 정보" not in page
 
     linked = CustomerNeed(activity_id=a.id, position=0, customer_name="한빛", customer_id=c.id, content="이미 묶인 니즈", opportunity_id=o.id)
@@ -137,8 +137,8 @@ def test_activity_detail_drops_duplicate_card_and_offers_next_step(user_client, 
     assert f'/opportunities/new?customer_id={c.id}&amp;need_id={open_need.id}' in head and "need-new" not in page
     form = user_client.get(f"/opportunities/{o.id}/edit?need_id={open_need.id}").text
     assert re.search(rf'value="{open_need.id}"[^>]*checked', form), "수정 화면의 미리 체크는 그대로"
-    title = page.split('<header class="page-header')[1].split("</header>")[0]
-    assert "홍길동" in title and f'<a href="/contacts/{hong.id}">홍길동</a>' in page.split('id="h-info"')[1]
+    key = page.split('id="h-key"')[1].split("</section>")[0]  # 고객·날짜·만난 사람은 오른쪽 핵심 정보에 한 줄씩 (새 모양 2027-01-01)
+    assert f'<a href="/contacts/{hong.id}">홍길동</a>' in key and f'<a href="/customers/{c.id}">한빛</a>' in key
 
 
 def test_ai_dock_summary_says_ai(user_client, db):

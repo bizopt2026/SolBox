@@ -104,9 +104,29 @@ def memo_list(request: Request, box: str = "todo", q: str = "", page: str = "1",
     typing = any(r.state in (minutes.TODO, minutes.FAILED) for r in rows)
     names = list(db.scalars(select(Customer.name).order_by(Customer.name).limit(memo_batch.CUSTOMER_LIST_MAX))) if typing else []
     undo = [i for i in (request.query_params.get("undo_id") or "").split(",") if parse_id(i) is not None][:memo_batch.MAX_BATCH]
-    return render(request, "memos/list.html", pg=pg, rows=rows, q=q, box=box, tabs=tabs, connected=db.get(ThingzKey, user.id) is not None,
+    key = db.get(ThingzKey, user.id)
+    first = next((m.id for m in memos if states[m.id] == minutes.REVIEW), None)
+    do = None if q or box == "skipped" or (box == "recorded" and not waiting) else _do_now(box, waiting, first, counts["todo"], key is not None, gate.ai_is_off(request))
+    return render(request, "memos/list.html", pg=pg, rows=rows, q=q, box=box, tabs=tabs, connected=key is not None, last_seen=key.last_used_at if key is not None else None, do=do, counts_any=bool(memos),
                   groups=GROUPS, group_counts={s: sum(1 for i, x in states.items() if x == s and (box == "all" or where[i] == box)) for s in GROUPS},
                   undo=undo, customer_names=names, waiting=waiting, todo_count=counts["todo"], **_row_ctx())
+
+
+PRIVATE = "회의록은 팀이 함께 보고, 전사록 원문은 나만 봐요."
+
+
+def _do_now(box: str, waiting: int, first: int | None, todo: int, connected: bool, ai_off: bool) -> dict:
+    """화면의 큰 글 (모양 규칙 7-7 라): {"text", "notes", "act": (글, 주소) | None, "second"}. 확인할 회의록 → 남길 메모 → 띵즈 연결 → 없음."""
+    def say(text: str, *notes: str, act=None, second=None) -> dict:
+        return {"text": text, "notes": notes, "act": act, "second": second}
+
+    if waiting:
+        return say(f"회의록 {waiting}건을 확인해요", "읽고 맞으면 팀이 함께 쓰기 시작해요. 전사록 원문은 나만 봐요.", act=("확인하기", ("" if box == "recorded" else "/memos?box=recorded") + f"#memo-{first}"))
+    if todo:
+        return say("남길 메모를 골라요", "지금은 AI가 꺼져 있어 짧은 메모만 기록할 수 있어요." if ai_off else f"고르면 AI가 회의록으로 정리해요. {PRIVATE}")
+    if not connected:
+        return say("띵즈와 이어요", "이으면 띵즈의 업무 할 일이 여기에 저절로 모여요.", "연결 열쇠를 만들어 띵즈 설정의 솔박스에 넣으면 돼요.", act=("띵즈 연결하기", "/account#thingz"), second=("활동 기록 쓰기", "/activities/new"))
+    return say("새로 온 메모가 없어요", "띵즈에서 메모를 보내면 여기에 와요.")
 
 
 def _row_ctx() -> dict:

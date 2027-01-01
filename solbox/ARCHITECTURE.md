@@ -198,6 +198,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리)·`parts`(큰 글과 작은 글), `opps.stage_dates`, `ui.near_date`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |
 | 2027-01-01 | `goals.asks`·`band`, 홈 `?rows=all`, `today_work.build(every_row=)`. DB 변경 없음 | 목표 진척·홈 PR |
 | 2027-01-01 | 3번 `activity_attach.py`, 주소 `POST /activities/{번호}/attach`·`/attach/undo`, `/opportunities/new` 의 `need_id` 를 여러 번 받음. DB 변경 없음 | 큰 버튼 하나로 PR |

@@ -57,9 +57,9 @@ def test_follow_up_list_offers_mine_on_unowned_rows(user_client, db):
     c = Customer(name="가람")
     a = Activity(raw_text="x", title="회의", customers=[c], follow_ups=[FollowUp(task="샘플 보내기", position=0)])
     db.add(a); db.commit()
-    page = user_client.get("/follow-ups").text
-    row = re.search(r'<li class="fu" id="fu-\d+">.*?샘플 보내기.*?</li>', page, re.S).group(0)
-    assert "/mine" in row and "내 담당으로" in row
+    page = user_client.get("/follow-ups?view=none").text
+    row = re.search(r'<li class="fu todo[^"]*" id="fu-\d+">.*?샘플 보내기.*?</li>', page, re.S).group(0)
+    assert 'name="action" value="mine"' in row and "내 담당으로 받기" in row and "끝냈어요" not in row
 
 
 def test_help_find_has_next_step_when_nothing_matches(user_client):

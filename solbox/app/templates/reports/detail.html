@@ -1,51 +1,70 @@
 {% extends "base.html" %}
-{% from "_macros.html" import ai_note, ai_off_line, detail_head, pill, meta_card, form_token %}
+{% from "_macros.html" import ai_note, ai_off_line, page_header, meta_rows, confirm_link, form_token %}
 {% block title %}{{ page_title or title }}{% endblock %}
+{# 새 모양 (2027-01-01, 모양 규칙 7-7 다): 지금 할 일 → 단계 → 왼쪽에 적는 묶음, 오른쪽에 이 기간의 숫자, 맨 아래 접힌 "더 보기".
+   동작은 그대로다: 저장은 묶음의 저장 버튼이 하고(저절로 저장되지 않는다), 확정과 파일 만들기는 따로다 #}
 {% block content %}
 {% set confirmed = report.status == ont.REPORT_STATUS_CONFIRMED %}
 {% set rid = report.id %}
 {% set aig = ai_gate() %}
 {% set busy = report.active_job is not none and report.active_job.status in ont.JOB_ACTIVE %}
 {% set heads = {"result": ("지난 계획 점검으로 →", "?step=check"), "check": ("다음 계획으로 →", "?step=plan")} %}
-{% set status_html %}{{ pill("report_unit", report.unit) }} {{ pill("report_status", report.status) }}{% endset %}
-{# 제목 줄: 삭제 → 다음 동작 하나 (실적은 다음 단계로, 확정 단계는 확정 / 확정 풀기). 적는 칸이 있는 점검·계획 단계는 폼 아래의 저장 버튼이 그 일을 한다 (2027-01-01: 제목 줄의 버튼을 누르면 고른 값이 저장되지 않았다). 따로 고치는 화면은 없다 (각 카드의 폼에서 고친다) #}
-{# 지우기는 만든 사람과 관리자만 (2026-11-27 사용자 결정, 다른 기록과 같은 규칙). 만들기·고치기·확정은 그대로 팀원 누구나 #}
-{% call detail_head(title, "/reports", report, user.role == "admin" or report.created_by_id == user.id, crumbs=crumbs, sub=sub, status=status_html, primary=none if step == "check" and check and not confirmed else heads.get(step), edit=false) %}
-  {% if step in ("plan", "files") and not confirmed and report.plan_draft %}<span class="draft-pending" role="note">표에 옮기지 않은 AI 초안이 있어요. 계획 확정은 표대로만 해요</span>{% endif %}{# 확정은 표대로만 한다 (베타 사전 점검 2026-11-27: 초안 띠를 두고 확정하면 알림 없이 0개로 확정됐다) #}
-  {% if step == "files" and not confirmed %}
-  <form method="post" action="/reports/{{ rid }}/confirm">{{ form_token() }}<button type="submit" class="button primary">계획 확정 →</button></form>
-  {% elif step == "files" and confirmed and not unconfirm_problem %}
-  <form method="post" action="/reports/{{ rid }}/unconfirm"><button type="submit" class="button">확정 풀기</button></form>
-  {% endif %}
-{% endcall %}
+{% set head = none if step == "check" and check and not confirmed else heads.get(step) %}
+<div class="detail-look report-look">
+{% call page_header(title, crumbs=crumbs, cls="detail") %}{% if head %}<a class="button primary" href="{{ head[1] }}">{{ head[0] }}</a>{% endif %}{% endcall %}
+{% macro act(a, primary) %}{% set cls = "button primary" if primary else "button" %}{% if a.post %}<form method="post" action="{{ a.post }}"{% if a.ask %} data-confirm="{{ a.ask }}" data-ok="{{ a.label }}"{% endif %}>{{ form_token() }}<button type="submit" class="{{ cls }}">{{ a.label }}</button></form>
+{% elif a.form %}<button type="submit" form="{{ a.form }}" class="{{ cls }}"{% if a.form == "report-quick" %} name="act" value="confirm"{% endif %}>{{ a.label }}</button>
+{% else %}<a class="{{ cls }}" href="{{ a.href }}"{% if "#" in a.href %} data-go-blank{% endif %}>{{ a.label }}</a>{% endif %}{% endmacro %}
+{% if now_do %}
+{% if step == "overview" and not confirmed %}<button type="submit" form="report-quick" name="act" value="save" class="sr-only" tabindex="-1" aria-hidden="true" data-summary-skip>저장</button>{# 칸에서 Enter 를 누르면 그 폼의 첫 제출 단추가 눌린다: 확정이 아니라 저장만 되게 #}{% endif %}
+<section class="nextstep{{ " warn" if now_do.hue == "warn" }}" id="report-do" aria-label="지금 할 일">
+  <div class="ns-say"><p class="ns-head">{{ now_do.when }}</p><p class="ns-text">{{ now_do.text }}</p>{% if now_do.note %}<p class="ns-note">{{ now_do.note }}</p>{% endif %}
+  {% if step in ("overview", "files") and not confirmed and report.plan_draft %}<p class="ns-note draft-pending" role="note">표에 옮기지 않은 AI 초안이 있어요. 확정은 표대로만 해요. <a href="?step=plan">초안 보기</a></p>{% endif %}</div>{# 확정은 표대로만 한다 (베타 사전 점검 2026-11-27: 초안 띠를 두고 확정하면 알림 없이 0개로 확정됐다) #}
+  {% if now_do.act or now_do.second %}<div class="ns-acts">{% if now_do.act %}{{ act(now_do.act, true) }}{% endif %}{% if now_do.second %}{{ act(now_do.second, false) }}{% endif %}</div>{% endif %}
+</section>
+{% elif step == "plan" and not confirmed and report.plan_draft %}<p class="draft-pending muted" role="note">표에 옮기지 않은 AI 초안이 있어요. 계획 확정은 표대로만 해요.</p>{% endif %}
 {% include "proposals/_stepbar.html" %}
 {% if not (aig and aig.blocked) %}{{ ai_note(aig, id="ai-note-report") }}{% endif %}{# AI가 꺼진 날은 맨 밑 흐린 한 줄 (8차 F4: 한 화면에 하나, 핵심 화면 외에는 맨 아래) #}
-{% if step == "overview" %}{# 한눈에: 3칸이 쪽 폭을 다 쓴다 (오른쪽 보고 정보 칸 없음, 기간·다음 기간은 부제에 있다) #}
-<div class="report-grid report-overview">{% include "reports/_overview.html" %}</div>
-{% else %}
-<div class="dgrid report-grid">
+<div class="dgrid report-grid{{ " report-overview" if step == "overview" }}">
 <div class="dmain">
   {% include "reports/_" ~ step ~ ".html" %}
 </div>
-<aside class="daside">
-  <section class="card" aria-label="보고 정보">
-    <h2>보고 정보</h2>
-    <dl class="props compact">
-      <dt>{{ ont.prop("report", "unit") }}</dt><dd>{{ ont.REPORT_UNITS.get(report.unit, report.unit) }}</dd>
-      <dt>기간</dt><dd>{{ period }}</dd>
-      <dt>지난 보고</dt><dd>{% if prev %}<a href="/reports/{{ prev.id }}">{{ report_label(prev) }}</a> ({{ ont.REPORT_STATUSES[prev.status] }}){% else %}<span class="muted">없음 (처음 보고)</span>{% endif %}</dd>
-      <dt>다음 기간</dt><dd>{{ next_text }}</dd>
-      <dt>{{ ont.prop("report", "status") }}</dt><dd>{{ pill("report_status", report.status) }}</dd>
-    </dl>
-  </section>
-  <section class="card" aria-label="안내">
-    <h2>안내</h2>
-    <p class="muted">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요. 확정을 풀면 지금 기록으로 다시 계산해요.{% else %}숫자는 솔박스 기록으로 바로 계산한 값이에요. 확정하면 이 숫자가 보고서에 고정돼요.{% endif %}</p>
-    {% if data.legacy_undated %}<p class="muted">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
-  </section>
-  {{ meta_card(meta) }}
+{% set k = data.kpis %}
+<section class="card key-info" aria-labelledby="h-key">
+  <h2 id="h-key">이 기간의 숫자</h2>
+  <dl class="ki report-ki">
+    {% for label, n in (("활동 기록", k.activities), (ont.label("opportunity") ~ " 진전", data.opportunities | length), ("수주", k.won), ("제안 진행", k.proposals_active), ("끝낸 후속 조치", k.followups_done), ("기한 지난 후속 조치", k.followups_overdue)) %}
+    <div class="ki-row"><dt>{{ label }}</dt><dd{% if loop.last and n %} class="late"{% endif %}>{{ n }}건</dd></div>{% endfor %}
+  </dl>
+  <p class="muted report-note">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요.{% else %}솔박스 기록으로 바로 센 값이에요. 확정하면 보고서에 고정돼요.{% endif %}{% if step != "result" %} <a href="?step=result">자세히</a>{% endif %}</p>
+  {% if data.legacy_undated %}<p class="muted report-note">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
+</section>
+<aside class="daside" aria-label="모은 기록">
+  {% if step == "overview" %}<section class="card" aria-labelledby="h-acts"><h2 id="h-acts">모은 기록{% if data.activities %} <span class="count">{{ data.activities | length }}건</span>{% endif %}</h2>
+    {% if data.activities %}<ul class="ov-lines">{% for a in data.activities[-activity_preview:] | reverse %}<li><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a><small class="muted">{{ ui.near_date(parse_date(a.date), today) }}{% if a.customers %} · {{ a.customers | join(", ") }}{% endif %}</small></li>{% endfor %}</ul>
+    {% if data.activities | length > activity_preview %}<p class="muted report-note">외 {{ data.activities | length - activity_preview }}건은 <a href="?step=result">실적</a>에서</p>{% endif %}
+    {% else %}<p class="muted">이 기간에 남긴 활동 기록이 없어요. <a href="/activities/new">활동 기록 쓰기</a></p>{% endif %}
+  </section>{% endif %}
 </aside>
+<details class="formsec more-fold" id="more">
+  <summary>더 보기 <span class="muted">보고 정보 · 기록 정보{% if can_drop %} · 지우기{% endif %}</span></summary>
+  <div class="more-body">
+    <section class="card info-fold" aria-labelledby="h-rep"><h2 id="h-rep">보고 정보</h2>
+      <dl class="props compact">
+        <dt>{{ ont.prop("report", "unit") }}</dt><dd>{{ ont.REPORT_UNITS.get(report.unit, report.unit) }}</dd>
+        <dt>기간</dt><dd>{{ period }}</dd>
+        {% if team_name %}<dt>팀</dt><dd>{{ team_name }}</dd>{% endif %}
+        <dt>지난 보고</dt><dd>{% if prev %}<a href="/reports/{{ prev.id }}">{{ report_label(prev) }}</a> ({{ ont.REPORT_STATUSES[prev.status] }}){% else %}<span class="muted">없음 (처음 보고)</span>{% endif %}</dd>
+        <dt>다음 기간</dt><dd>{{ next_text }}</dd>
+        <dt>{{ ont.prop("report", "status") }}</dt><dd data-code="{{ report.status }}">{{ ont.REPORT_STATUSES.get(report.status, report.status) }}</dd>
+      </dl>
+    </section>
+    <section class="card info-fold" aria-labelledby="h-info"><h2 id="h-info">기록 정보</h2>{{ meta_rows(meta) }}</section>
+    {# 지우기는 만든 사람과 관리자만 (2026-11-27 사용자 결정, 다른 기록과 같은 규칙). 고치기·확정은 그대로 팀원 누구나 #}
+    {% if can_drop %}<p class="more-delete">{{ confirm_link("/reports/" ~ rid ~ "/delete", "지우기", cls="ghost danger", ask=((delete_impact(report) ~ " ") if delete_impact(report) else "") ~ "정말 지울까요?") }}</p>{% endif %}
+  </div>
+</details>
 </div>
-{% endif %}
 {{ ai_off_line(aig, "AI 요약·계획 초안·보고 문구 쓰기", id="ai-note-report") }}
+</div>
 {% endblock %}

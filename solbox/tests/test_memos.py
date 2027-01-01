@@ -106,11 +106,11 @@ def test_memos_belong_to_their_owner(app, client, user_client, db):
 def test_memo_box_in_today_menu_and_tabs(user_client, client, db):
     page = user_client.get("/memos").text
     assert 'href="/memos"' in page and "<h1>받은 메모" in page
-    assert "내 정보 › 띵즈 연결" in page  # 아직 연결하지 않았다
+    assert "띵즈와 이어요" in page and 'href="/account#thingz"' in page  # 아직 연결하지 않았다
     key = _key(db)
     _send(client, key, [TODO, {"id": "t2", "title": "회의 준비", "status": "open"}])
     page = user_client.get("/memos").text
-    assert "견적서 보내기" in page and "회의 준비" in page and "내 정보 › 띵즈 연결" not in page
+    assert "견적서 보내기" in page and "회의 준비" in page and "띵즈와 이어요" not in page
     assert f'href="/activities/new?memo={db.query(Memo).filter_by(source_id="t1").one().id}"' in page
     assert "업무 › 한빛병원 제안" in page and "12월 8일" in page
     assert "견적서" in user_client.get("/memos?q=견적").text and "회의 준비" not in user_client.get("/memos?q=견적").text

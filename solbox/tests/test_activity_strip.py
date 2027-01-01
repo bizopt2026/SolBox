@@ -43,7 +43,7 @@ def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     r = world["me"].post(f"/follow-ups/{f.id}/toggle", data=send | {"done": "1"}, headers=here, follow_redirects=False)
     assert r.headers["location"] == f"/activities/{a.id}?fu_toggled={f.id}"
     page = world["me"].get(r.headers["location"]).text
-    assert "완료로 표시했어요" in page and ">되돌리기</button>" in page and "전화하기" in _strip(page) and "할 일이 2건 남았어요" in _strip(page)
+    assert "</b> 끝냈어요. 다음 할 일: " in page and ">되돌리기</button>" in page and "전화하기" in _strip(page) and "할 일이 2건 남았어요" in _strip(page)
     world["me"].post(f"/follow-ups/{f.id}/toggle", data={"done": "1"}, headers=here)  # 옛 화면에서 한 번 더 눌러도 남은 일로 돌아가지 않는다
     db.expire_all()
     assert f.done
@@ -62,7 +62,7 @@ def test_undo_always_means_left_to_do(world, db):
         db.expire_all()
         assert f.done is False
     page = world["me"].get(f"/follow-ups?fu_toggled={f.id}").text
-    assert "다시 남은 일로 표시했어요" in page and ">되돌리기</button>" not in page
+    assert "다시 남은 일이에요" in page and ">되돌리기</button>" not in page
 
 
 def test_customer_picked_meanwhile_is_kept(world, db, monkeypatch):
