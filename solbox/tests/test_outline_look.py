@@ -497,3 +497,91 @@ def test_finding_the_same_number_does_not_take_the_mark_away(user_client, db, se
     done = user_client.post(f"{url}/slides/1/check", data={"item": "0", "text": note, "done": "1"}).text
     card = done.split('id="slide-1"')[1].split('id="slide-2"')[0]
     assert "no-src" not in card and "곳 남음" not in card and "1곳을 모두 봤어요" in _strip(done) and _spots(done, 1)[0][0] == "맞다고 확인했어요"
+
+
+# ---- 이름의 끝 글자와 조사, 같은 문장은 한 번만 (여섯 번째 채점 2027-01-01) ----
+
+NOUNS = ("단가 원가 평가 증가 국가 물가 허가 대가 차이 높이 길이 추이 회의 협의 합의 논의 문의 심의 도로 경로 통로 선로 회로 온도 습도 속도 제도 용도 효과 결과 성과 초과 마을 불만 미만 "
+         "전력비단가 제조원가 사업성평가 수요증가 판매가 입찰가 견적가 전문가 인허가 정기회의 사전협의 고객문의 진입도로 대피경로 전기회로 배수로 실내온도 난이도 만족도 완성도 절감효과 분석결과 영업성과 고객불만 설비높이 가격차이").split()
+
+
+@pytest.mark.parametrize("noun", NOUNS)
+def test_a_noun_is_never_cut_as_a_particle(noun):
+    for tail in ("", " 확인", " 확인 필요", " 검토 필요", " 필요", " 필요해요", " 미정", " 여부", f"{'이' if (ord(noun[-1]) - 0xAC00) % 28 else '가'} 필요해요", f"{'을' if (ord(noun[-1]) - 0xAC00) % 28 else '를'} 확인"):
+        item = f"공장 {noun}{tail}"
+        assert slide_text.phrase(item, slide_text.words(item)) == f"공장 {noun}", item
+    assert slide_text.words(f"{noun} 공장")[0] == noun and slide_text.find({"kind": "bullets", "title": "장", "bullets": [f"{noun} 이야기예요"]}, noun).kind == slide_text.FOUND
+
+
+@pytest.mark.parametrize("word, bare", [("전력비가", "전력비"), ("설치비를", "설치비"), ("일정이", "일정"), ("보고가", "보고"), ("시청의", "시청"), ("위원회의", "위원회"), ("협회의", "협회"), ("제도로", "제도"), ("담당자와", "담당자"), ("시청과", "시청"), ("사용량이", "사용량"),
+                                        ("단가가", "단가"), ("회의에서", "회의"), ("도로는", "도로"), ("온도를", "온도"), ("결과는", "결과")])
+def test_particles_are_still_taken_off(word, bare):
+    assert slide_text.words(word) == [bare]
+
+
+def test_the_name_of_an_empty_place_is_whole_in_the_customer_file(user_client, db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1]["needs_check"] = ["전력비 단가 확인 필요"]
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert _spots(html, 1) == [("전력비 단가가 비어 있어요", ["전력비 단가 적기", "비워 두고 넘어가기"])] and "원래 글" not in html
+    _press(user_client, p, 1, 0, "add", "월 120만 원")
+    db.refresh(p)
+    assert p.outline["slides"][1]["bullets"][-1] == "전력비 단가: 월 120만 원"
+
+
+def test_the_first_words_are_shown_when_the_name_is_shorter(user_client, db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["전력비가 부담이에요", "낮에도 불을 켜요"], needs_check=[checks.no_evidence("공장 단가가 3년 사이 31% 올랐어요")])
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert _spots(html, 1)[0][0].startswith("공장 단가가 비어 있어요") and '원래 글: "공장 단가가 3년 사이 31% 올랐어요"' in unescape(html)
+
+
+SAME = "전기료가 3년 사이 28% 올랐어요"
+
+
+def _twice(db, settings):
+    p = _answers(db, settings)
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1]["needs_check"] = [checks.number_unverified(["28"]), "설치 일정", checks.no_evidence(SAME), "설치 일정 확인 필요"]
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    return p
+
+
+def test_the_same_sentence_is_asked_about_once(user_client, db, settings):
+    p = _twice(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    html = user_client.get(url).text
+    assert [h for h, _ in _spots(html, 1)] == [f'"{SAME}" 근거 없음', "설치 일정이 비어 있어요"] and "3곳 가운데 0곳을 봤어요" in _strip(html) and "확인할 곳 2곳" in html
+    form = re.search(r'<form method="post" action="[^"]+/slides/1/check"[^>]*>(.*?)</form>', html, re.S)[1]
+    data = {k: unescape(v) for k, v in re.findall(r'name="([^"]+)" value="([^"]*)"', form)}
+    html = user_client.post(f"{url}/slides/1/check", data=data).text
+    db.refresh(p)
+    assert set(p.outline["slides"][1]["checked"]) == {checks.number_unverified(["28"]), checks.no_evidence(SAME)} and "3곳 가운데 1곳을 봤어요" in _strip(html)
+    user_client.post(f"{url}/slides/1/check", data={**data, "done": "0"})
+    db.refresh(p)
+    assert p.outline["slides"][1]["checked"] == [] and p.outline["slides"][1]["needs_check"][2] == checks.no_evidence(SAME)
+
+
+def test_cutting_it_settles_every_note_about_it(user_client, db, settings):
+    p = _twice(db, settings)
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    item = re.search(r'action="[^"]+/slides/1/spot"[^>]*><input type="hidden" name="item" value="(\d)"', html)[1]
+    html = _press(user_client, p, 1, int(item), "cut").text
+    db.refresh(p)
+    s = p.outline["slides"][1]
+    assert s["needs_check"] == ["설치 일정", "설치 일정 확인 필요"] and s["handled"] == 1 and "3곳 가운데 1곳을 봤어요" in _strip(html)
+
+
+@pytest.mark.parametrize("notes", [
+    [checks.number_unverified(["28", "31"]), checks.no_evidence(SAME)],  # 다른 문장도 가리키는 항목
+    ["공장 단가가 얼마나 올랐는지", "공장 단가가 다른 곳보다 높은지"], ["설치 일정", "설치 금액"], [checks.NO_EVIDENCE_NOTE, checks.WEB_RESEARCH_CHECK]])
+def test_different_things_stay_apart(notes):
+    slide = {"kind": "bullets", "title": "장", "bullets": [SAME, "수요가 31% 늘었어요"], "needs_check": notes}
+    assert slide_text.groups(slide) == [[t] for t in notes]

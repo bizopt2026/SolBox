@@ -1497,9 +1497,23 @@ def handled(slide: dict) -> int:
     return n if isinstance(n, int) and n > 0 else 0
 
 
-def slide_check_state(slide: dict) -> dict:
-    """한 장의 확인 현황: 안 한 근거 문제·확인할 점 개수, 확인한 개수, 카드에 쓸 단계(evidence / decide / clear)."""
+def check_groups(slide: dict) -> list[list[dict]]:
+    """확인할 곳마다 그 항목들(`check_items` 의 꼴과 차례). 이 장의 같은 문장을 가리키는 항목은 한 곳이다 (`slide_text.groups`). 묶음의 차례는 그 안의 첫 항목의 차례."""
+    from app import slide_text
+
     items = check_items(slide.get("needs_check"), slide.get("checked"))
+    if len(items) < 2:
+        return [[i] for i in items]
+    at = {text: n for n, texts in enumerate(slide_text.groups(slide)) for text in texts}
+    out: dict[int, list[dict]] = {}
+    for i in items:
+        out.setdefault(at[i["text"]], []).append(i)
+    return list(out.values())
+
+
+def slide_check_state(slide: dict) -> dict:
+    """한 장의 확인 현황: 안 한 근거 문제·확인할 점 개수, 확인한 개수, 카드에 쓸 단계(evidence / decide / clear). 세는 단위는 확인할 곳이다 (`check_groups`)."""
+    items = [next((i for i in g if not i["checked"]), g[0]) for g in check_groups(slide)]  # 하나라도 안 봤으면 안 본 곳
     evidence = sum(1 for i in items if not i["checked"] and i["kind"] == "evidence")
     decide = sum(1 for i in items if not i["checked"] and i["kind"] == "decide")
     level = "evidence" if evidence else "decide" if decide else "clear"

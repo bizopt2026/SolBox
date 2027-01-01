@@ -20,7 +20,7 @@ from app.models import Proposal, User
 from app.redraw import redraws
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
-from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, next_open_slide, slide_sources, handled, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines, step_states
+from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_groups, display_title, next_open_slide, slide_sources, handled, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines, step_states
 from app.routers._common import NOT_FOUND, get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
@@ -120,15 +120,16 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
     user, src = getattr(request.state, "user", None), SourceLookup(db, ui=True)
     guide = None if outline_view.is_old_form(p.outline) else outline_view.Guide(db, user, p, src, request.app.state.settings.knowledge_dir)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다
     for i, s in enumerate(slides):
-        checks = check_items(s.get("needs_check"), s.get("checked"))
+        groups = check_groups(s)
+        checks = [next((c for c in g if not c["checked"]), g[0]) for g in groups]  # 한 곳에 한 줄
         spots: dict[str, str] = {}  # {칸의 원글: 자리 이름}: "이 장에서 보기" 가 가리키는 곳
-        for c in checks:
+        for c, group in zip(checks, groups):
             line = guide.line(c["text"], s, slide_sources(s)) if guide is not None else None
             at = line.spot.at if line is not None else ""
-            c.update(unsupported=outline_view.unsupported(c["text"]), guide=line, at=spots.setdefault(at, f"s{i}-at{len(spots)}") if at else "", noted=outline_view.noted(c["text"], line))
+            c.update(unsupported=any(outline_view.unsupported(x["text"]) for x in group), guide=line, at=spots.setdefault(at, f"s{i}-at{len(spots)}") if at else "", noted=[t for x in group if (t := outline_view.noted(x["text"], line))])
         card = {"index": i, "slide": s, "form": slide_to_form(s), "state": slide_check_state(s), "rev": guards.slide_rev(p, s),
                 "checks": checks, "unchecked": sum(1 for c in checks if not c["checked"]), "sources": slide_sources(s),
-                "mark": outline_view.Marker([c["text"] for c in checks if not c["checked"]], spots)}
+                "mark": outline_view.Marker([c["text"] for g in groups for c in g if not c["checked"]], spots)}
         if conflict is not None and i == open_index and submitted is not None:
             card.update(form=submitted, conflict=conflict)
         cards.append(card)
@@ -215,8 +216,9 @@ def check_item(
     text = _note(slide, item, text)
     if text is None:
         raise HTTPException(status_code=404, detail="없는 확인 항목이에요.")
-    checked = [t for t in slide.get("checked") or [] if t != text]
-    slides[index] = {**slide, "checked": checked + [text] if done == "1" else checked}
+    texts = slide_text.together(slide, text)  # 같은 문장을 가리키는 항목은 한 줄로 보이고, 한 번에 확인한다
+    checked = [t for t in slide.get("checked") or [] if t not in texts]
+    slides[index] = {**slide, "checked": checked + texts if done == "1" else checked}
     save_outline(db, p, slides)
     return _after_check(p, index, done, item)
 
@@ -248,8 +250,9 @@ def answer_spot(
         raise HTTPException(status_code=400, detail="이 문장만 바꿀 수 없어요. 글 고치기에서 고쳐 주세요.")
     else:
         new = slide_edit.cut(old, *place) if act == "cut" else slide_edit.fix(old, *place, typed)
-    if not outline_view.still_there(new, note, typed):
-        new["needs_check"] = [t for t in old["needs_check"] if t != note]
+    texts = slide_text.together(old, note)
+    if not any(outline_view.still_there(new, t, typed) for t in texts):
+        new["needs_check"] = [t for t in old["needs_check"] if t not in texts]
         new["handled"] = handled(old) + 1
     slides[index] = {**materials.recheck(old, new), **({"handled": new["handled"]} if "handled" in new else {})}
     save_outline(db, p, slides, undo={"index": index, "slide": old, "act": act})

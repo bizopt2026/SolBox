@@ -189,7 +189,7 @@ def still_there(slide: dict, text: str, typed: str = "") -> bool:
 def left_blank(slide: dict) -> list[str]:
     """한 장에서 비워 두고 넘어간 항목: 확인했는데 그 말이 이 장에 없는 것. 따로 저장하지 않고 지금 글로 안다."""
     checked = set(slide.get("checked") or [])
-    return [t for t in slide.get("needs_check") or [] if isinstance(t, str) and t in checked and t not in _PLAIN and slide_text.find(slide, t).kind == slide_text.MISSING]
+    return [g[0] for g in slide_text.groups(slide) if g[0] in checked and g[0] not in _PLAIN and slide_text.find(slide, g[0]).kind == slide_text.MISSING]
 
 
 # ---- 근거 없는 말 표시 ----
@@ -240,9 +240,18 @@ class Marker:
         return out + escape(text[at:])
 
 
-def noted(text: str, line: Line | None) -> bool:
-    """문장을 보일 때 원래 항목의 글도 작게 남길까: 사람이 답할 것이 적힌 글이거나, 한 항목이 여러 문장을 가리킬 때. 시스템이 붙인 말은 "근거 없음" 표시가 대신한다."""
-    return line is not None and line.shape == MATCH and line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text))
+def noted(text: str, line: Line | None) -> str:
+    """굵은 글 밑에 작게 남길 원래 항목의 글 (없으면 빈 글). 문장을 보일 때는 사람이 답할 것이 적힌 글이거나 한 항목이 여러 문장을 가리킬 때: 시스템이 붙인 말은 "근거 없음" 표시가 대신한다.
+    비어 있는 것은 이름만 보이므로, 원래 글에 그 이름보다 많은 말이나 숫자가 있으면 그 글을 그대로 보인다."""
+    if line is None:
+        return ""
+    if line.shape == MATCH:
+        return text if line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text)) else ""
+    if line.shape == BLANK and not asks(text):
+        said, name = slide_text.body(text), line.what
+        more = set(slide_text.words(said)) - set(slide_text.words(name)) or set(re.findall(r"\d+", said)) - set(re.findall(r"\d+", name))
+        return f'원래 글: "{said}"' if more else ""
+    return ""
 
 
 # ---- 방금 한 일 한 줄 ----

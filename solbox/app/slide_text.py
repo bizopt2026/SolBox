@@ -4,11 +4,14 @@
 틀린 문장을 보이는 것이 없다고 말하는 것보다 나쁘다: 낱말의 절반이 안 되게 맞으면 찾지 못한 것으로 본다."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from app import checks, money
-from app.proposals import NO_SOURCE_NOTE, _numbers, _visible_texts
+from app.korean import final_consonant
+from app.proposals import NO_SOURCE_NOTE, PAST_RESULT_CHECK, SECTION_MOVE_CHECK, SKILL_LEAK_CHECK, _numbers, _visible_texts
 
 _BLANK = re.compile(r"(?:(?<![가-힣])미정|추후\s*(?:확정|결정|협의|기재|작성)|(?:작성|확인|입력)\s*(?:예정|필요)|(?<![A-Za-z])TB[DC]|[○□]{2,}|_{2,}|\?{2,})\s*[.)\]]?\s*$", re.IGNORECASE)  # 값 대신 자리만 적은 문장
 QUOTE_MAX = 40  # 따옴표에 넣는 문장의 길이 (넘으면 그 낱말 앞뒤만)
@@ -18,10 +21,21 @@ FOUND, MISSING, GONE, WHOLE = "found", "missing", "gone", "whole"
 
 _PREFIX = re.compile(r"^(?:%s)\s*[:,]?\s*" % "|".join(re.escape(x) for x in (*checks.EVIDENCE_PREFIXES, checks.NUMBER_UNVERIFIED, checks.EFFECT_UNVERIFIED, checks.PRICE_MIXED)))
 _DROPPED = re.compile(r"(?:빠진 \w+|강조하지 않았어요): (.+)$")
-_TAIL = re.compile(r"\s*(?:미정|[을를]\s*\S+할 것|(?:[을를이가은는]\s*)?(?:확인|검토)?\s*(?:[이가]\s*)?필요(?:해요|합니다|함)?|(?:[을를]\s*)?확인(?:해 주세요|하기|할 것)?|여부|[.?])\s*$")
+_TAIL = re.compile(r"\s*(?:미정|(?<=[을를])\s*\S+할 것|(?:(?:확인|검토)\s*(?:[이가]\s*)?)?필요(?:해요|합니다|함)?|확인(?:해 주세요|하기|할 것)?|여부|[.?])\s*$")  # 그 앞의 조사는 `_bare` 가 뗀다
 _CLAUSE = re.compile(r"[을를은는]\s|는지|인지|한지|나요|까요|[요다]$|,")
 _VERB = re.compile(r"(?:는지|인지|한지|나요|까요|[어아해예]요|세요|니다|하는|있는|없는|되는|맞는|했는|하기|하고|하여|해야|으면|다면)$")
 _JOSA = re.compile(r"(?:에서는|에서|에게|으로|까지|부터|처럼|보다|마다|이나|과의|와의|[은는이가을를의에로와과도만])$")
+_SUBJECT = re.compile(r"[은는이가을를]$")
+# 끝 글자가 조사와 같은 이름씨. 받침과 맞지 않아 조사일 수 없는 것("단가", "통로", "효과", "차이")은 `_bare` 가 받침으로 가리므로 여기 적지 않는다
+_NOUN = re.compile(
+    r"(?:최저가|최고가|매가|추가|허가|휴가|소비자가|투자가|사업가|물가|주가|시가|대가|수가"
+    r"|높이|길이|깊이|넓이|종이|놀이|어린이"
+    r"|(?<!위원)(?<!협)(?<!사)(?<!국)(?<!의)(?<!학)(?<!대)(?<!교)(?<!시)(?<!명)(?<!^기)회의|협의|(?<![결조종통적])합의|논의|(?<![전주부자공방질])문의|(?<![중도핵관])심의|(?<![조안물사])건의|편의|(?<!건)강의|(?<![해연])결의|부주의|유의|사전동의|주민동의"
+    r"|(?<![제정속온한강용농습])도로|(?<!위원)(?<!협)(?<!사)(?<!^기)회로|배수로|급수로|철로|선로"
+    r"|온도|습도|농도|속도|밀도|강도|빈도|연도|년도|철도|척도|궤도|조도|순도|난이도|상수도|하수도|(?:만족|신뢰|선호|중요|인지|완성|숙련|활용|이용|기여|오염|집중|정확|이해|위험|투명|해상|혼잡|청결|참여)도|경기도|강원도|제주도"
+    r"|(?<![연해체완])결과|(?<![구작완특정])성과|경과|통과"
+    r"|불만|미만)$")
+_ONE = frozenset("값돈땅집일날곳것표글힘팀끝점")  # 한 글자 이름씨: "값이" 의 "이" 는 조사다
 _STOP = frozenset("확인 필요 여부 검토 자료 내용 실제 현재 해당 관련 기준 정확 최신 출처 근거 고객 제안 위해 대한 대해 통해 따라 경우 정도 가능 추가 다시 먼저 함께 모두 또는 그리고 우리 이번 부분 사항 것 수 및 본문 리서치".split())
 # 이 낱말은 그 말이 없어도 그런 값이 적힌 문장이면 맞는 것으로 본다 ("설치 일정" → "3월에 설치를 시작해요")
 _VALUES = (
@@ -103,7 +117,20 @@ def units(slide: dict) -> list[tuple[str, str]]:
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\s+", "", text).casefold()
+    return "".join(text.split()).casefold()
+
+
+def _bare(word: str, josa: re.Pattern = _JOSA) -> str:
+    """끝의 조사를 뗀 낱말. 이름씨의 끝 글자가 조사와 같으면("단가", "회의", "도로", "온도") 떼지 않는다: 받침과 맞지 않는 것은 조사가 아니고, 맞는 것은 `_NOUN` 이 가린다."""
+    m = josa.search(word)
+    if m is None or not m.start() or len(word) == 2 and word[0] not in _ONE:
+        return word
+    stem, said = word[:m.start()], m[0]
+    if not "가" <= stem[-1] <= "힣":  # "ROI가": 받침을 어림하지 않는다
+        return stem
+    final = final_consonant(stem)
+    fits = (final not in (0, 8) if said == "으로" else final in (0, 8) if said == "로" else bool(final) if said[0] in "은이을과" else not final if said[0] in "는가를와" else True)
+    return stem if fits and not (len(said) == 1 and len(word) > 2 and _NOUN.search(word)) else word
 
 
 def words(text: str) -> list[str]:
@@ -113,7 +140,7 @@ def words(text: str) -> list[str]:
         if token in _STOP or _VERB.search(token):
             continue
         if len(token) > 2 and "가" <= token[-1] <= "힣":
-            token = _JOSA.sub("", token)
+            token = _bare(token)
         if len(token) >= 2 and token not in _STOP and token not in out:
             out.append(token)
     return out
@@ -170,19 +197,20 @@ def clip(sentence: str, wanted: list[str], numbers=()) -> str:
 
 def phrase(text: str, wanted: list[str]) -> str:
     """"이 장에 … 아직 없어요" 에 넣을 말: 항목이 짧은 이름이면 그대로("설치 일정"), 풀어 쓴 글이면 찾을 낱말 둘."""
-    short, before = text.strip(), None
-    while short != before:
-        before, short = short, _TAIL.sub("", short)
+    short = text.strip()
+    while (cut := _TAIL.sub("", short)) != short:
+        head, _, last = cut.rpartition(" ")
+        short = f"{head} {_bare(last, _SUBJECT)}".strip()
     return short if 2 <= len(short) <= WORD_MAX and not _CLAUSE.search(short + " ") and wanted else " ".join(wanted[:2])[:WORD_MAX]
 
 
-def find(slide: dict, text: str) -> Spot:
-    """확인 항목 `text` 가 가리키는 이 장의 글."""
+def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> Spot:
+    """확인 항목 `text` 가 가리키는 이 장의 글. `lines` 는 미리 센 `units(slide)`."""
     text, title = str(text or "").strip(), _t(slide.get("title")) or "(제목 없음)"
     whole = Spot(WHOLE, clip(title, []))
     if text in (NO_SOURCE_NOTE, checks.NO_FIGURE_SOURCE_NOTE, checks.CHART_TO_TABLE_NOTE, checks.WEB_RESEARCH_CHECK) or text.startswith(checks.SOURCE_UNVERIFIED) or checks.is_material_unverified(text):
         return whole
-    lines = units(slide)
+    lines = units(slide) if lines is None else lines
     if (dropped := _DROPPED.search(text)) is not None:
         return Spot(MISSING, dropped[1] if len(dropped[1]) <= WORD_MAX else "뺀 내용")
     if text.startswith(checks.NUMBER_UNVERIFIED) or checks.is_price_mixed(text):
@@ -211,3 +239,42 @@ def find(slide: dict, text: str) -> Spot:
     if best[0] > 0:
         return there(best[2], best[3], wanted, numbers)
     return Spot(MISSING, phrase(said, wanted)) if wanted else whole
+
+
+_PLAIN = frozenset((SECTION_MOVE_CHECK, SKILL_LEAK_CHECK, PAST_RESULT_CHECK, checks.AUX_CHART_DROPPED_NOTE))  # 문장을 가리키지 않는, 서버가 남긴 항목
+
+
+def _same_as(slide: dict, text: str, lines: list[tuple[str, str]]):
+    """한 번에 확인해도 되는 항목끼리 같은 값: 이 장의 같은 문장 하나를 가리키거나, 비어 있는 같은 것을 가리킬 때. 여러 문장을 가리키는 항목과 장 전체 이야기는 혼자다."""
+    if text in _PLAIN:
+        return text
+    spot = find(slide, text, lines)
+    if spot.piece and not spot.more:
+        return (spot.at, spot.piece)
+    if spot.kind == MISSING and not spot.piece and (wanted := words(body(text))):
+        return (MISSING, *sorted(wanted), *sorted(_numbers([body(text)])))
+    return text
+
+
+def groups(slide: dict) -> list[list[str]]:
+    """확인할 곳마다 그 항목들: 같은 문장을 두 번 확인시키지 않게 묶는다. 순서는 첫 항목의 순서."""
+    notes = [t for t in slide.get("needs_check") or [] if isinstance(t, str)]
+    if len(notes) < 2:
+        return [[t] for t in notes]
+    return [list(g) for g in _grouped(json.dumps({k: v for k, v in slide.items() if k not in ("checked", "handled", "sources")}, ensure_ascii=False, default=str))]
+
+
+@lru_cache(maxsize=1024)
+def _grouped(slide_json: str) -> tuple[tuple[str, ...], ...]:
+    """목록과 홈은 제안마다 이 수를 여러 번 센다: 같은 장이면 다시 찾지 않는다."""
+    slide, out = json.loads(slide_json), {}
+    lines = units(slide)
+    for t in slide["needs_check"]:
+        if isinstance(t, str):
+            out.setdefault(_same_as(slide, t, lines), []).append(t)
+    return tuple(map(tuple, out.values()))
+
+
+def together(slide: dict, text: str) -> list[str]:
+    """`text` 와 함께 확인되는 항목들 (자기 포함)."""
+    return next((g for g in groups(slide) if text in g), [text])
