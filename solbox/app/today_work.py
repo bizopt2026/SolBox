@@ -21,7 +21,9 @@ from app import follow_ups as fu_lib, money, next_step, ontology, opportunities 
 from app.models import Activity, FollowUp, Opportunity, Proposal, User
 
 SOON_DAYS = fu_lib.SOON_DAYS  # 후속 조치 목록 "14일 이내" 탭과 같은 기준
-TODAY_SHOWN, SOON_SHOWN = 5, 8  # 처음에 보이는 줄 (나머지는 "모두 보기")
+NEXT_SHOWN = 5  # 홈 맨 위 "지금 할 일" 하나 아래에 보이는 줄 (나머지는 "모두 보기")
+TODAY_SHOWN, SOON_SHOWN = 1 + NEXT_SHOWN, NEXT_SHOWN
+MANY_LATE = 5  # 맨 위 하나를 빼고도 이만큼 밀렸으면 아래 구역은 "밀린 일 n건"
 ALL_SHOWN = 100  # "모두 보기"에서도 이만큼까지
 CONTINUE_SHOWN = 3
 VIEWS = ("mine", "team", "all")  # 첫 번째가 기본
@@ -65,7 +67,8 @@ def _follow_up_row(f: dict, today: date, user: User) -> dict:
     group = LATE if f["due"] < today else TODAY if f["due"] == today else SOON
     # 담당 계정이 없는 줄은 그 활동 기록의 팀이 우리 팀이거나 팀이 없을 때 우리 팀 것으로 본다
     team = f["team_id"] == user.team_id or (f["owner_user_id"] is None and f["team_id"] is None)
-    return {"type": "follow_up", "group": group, "day": f["due"], "due": f["rel"], "fu": f, "mine": f["owner_user_id"] == user.id, "team": team, "size": 0, "since": f["due"]}
+    return {"type": "follow_up", "group": group, "day": f["due"], "due": f["rel"], "fu": f, "mine": f["owner_user_id"] == user.id, "team": team, "size": 0, "since": f["due"],
+            "source": (f["activity"].title or "활동 기록") + "에서 정한 일"}
 
 
 def _opportunity_row(o: Opportunity, detail: list[tuple[str, str, str]], touched: date | None, today: date, user: User) -> dict | None:
@@ -106,6 +109,10 @@ def _say(db: Session, user: User, rows: list[dict], today: date) -> None:
     steps = next_step.for_opportunities(db, user, [r["opp"] for r in mine], today) if mine else {}
     for r in mine:
         r["title"], r["act"] = next_step.todo_line(r["opp"], steps.get(r["opp"].id), r["code"])
+        r["step"] = step = steps.get(r["opp"].id)
+        r["second"] = step.secondary if step is not None and r["act"] is step.primary and step.secondary is not None and not step.secondary.post else None  # 맨 위 "지금 할 일" 의 옆 글자 버튼
+        who = r["opp"].customer.name if r["opp"].customer is not None else ""
+        r["source"] = " · ".join(x for x in (r["opp"].name, who if who not in r["opp"].name else "", r["amount"], *r["why"]) if x)  # 고객 이름이 건 이름에 들어 있으면 되풀이하지 않는다
         r["short"] = next_step.STALE_SAY[r["code"]][1] if r["code"] in next_step.STALE_SAY else r["act"].label
 
 
@@ -142,6 +149,17 @@ def build(db: Session, user: User, today: date, view: str = "mine", every_row: b
         "follow_ups_n": len(follow_ups), "late_n": sum(1 for r in now_rows if r["group"] == LATE),  # 제목 밑 한 문장 (지금 보는 목록과 같은 셈)
         "overdue_n": sum(1 for r in picked if r["type"] == "follow_up" and r["fu"]["overdue"]),
     }
+
+
+def next_rows(todo: dict) -> dict:
+    """홈 맨 위 하나를 뺀 다음 줄들: {"title", "count", "rows", "more"}. 많이 밀렸으면 밀린 것만 오래된 순으로, 오늘 것이 남았으면 그다음 할 일, 없으면 곧 할 일.
+    `more` 는 다섯 줄에 못 든 밀린 일의 수다 (다른 것은 "모두 보기"가 맡는다)."""
+    rest, late = todo["today"][1:], todo["late_n"] - (1 if todo["today"] and todo["today"][0]["group"] == LATE else 0)
+    if late >= MANY_LATE:
+        return {"title": f"밀린 일 {late}건", "count": None, "rows": rest[:NEXT_SHOWN], "more": late - NEXT_SHOWN}
+    if rest:
+        return {"title": "그다음 할 일", "count": None, "rows": rest[:NEXT_SHOWN], "more": 0}
+    return {"title": "곧 할 일", "count": None, "rows": todo["soon"][:NEXT_SHOWN], "more": 0}
 
 
 def my_proposals(db: Session, user: User, limit: int = CONTINUE_SHOWN) -> list[Proposal]:

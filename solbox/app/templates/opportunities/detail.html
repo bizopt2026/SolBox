@@ -15,14 +15,13 @@
 {% set ns_note = ("함께 챙길 것: " ~ stale_rest | join(" · ")) if stale_rest else "" %}
 {% set ns_stage = opp.stage %}
 {% if ns and (ns_open or ns.note or ns.code not in ("won_done", "closed")) %}{% include "_next_step.html" %}{% endif %}{# 할 일이 없는 화면(마무리까지 끝난 수주, 실패·보류)은 띠를 두지 않는다. 확인할 말(note)이 남은 수주는 둔다 #}
+{% if opp.stage not in ont.OPPORTUNITY_FLOW %}<p class="stage-side-now"><b>{{ "실패했어요" if opp.stage == ont.OPPORTUNITY_STAGE_LOST else "잠시 멈췄어요" }}{% if close_reason %} · 까닭: {{ close_reason }}{% endif %}</b> 다시 하려면 아래에서 단계를 누르세요</p>{% endif %}
 {{ stage_path() }}
-{% if opp.stage not in ont.OPPORTUNITY_FLOW %}<p class="stage-side-now">지금은 <b>{{ ont.OPPORTUNITY_STAGES[opp.stage] }}</b> 상태예요. 다시 하려면 위에서 단계를 골라요.</p>{% endif %}
 {% set brief_top = opp.stage in ont.OPPORTUNITY_OPEN_STAGES and (insight or ai_failed) %}
 {% set acts, needs = cards.get("R6:activity"), cards.get("R26:customer_need") %}
 {% set linked_cards = {"solution": cards.get("R28:solution"), "proposal": cards.get("R29:proposal"), "contract": cards.get("R61:contract")} %}
 <div class="dgrid">
   {% include "opportunities/_key_info.html" %}
-  {% include "team_chat/_entry.html" %}
   <div class="dmain">
     {% if win_tasks %}{% include "opportunities/_win_card.html" %}{% endif %}
     {% if brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
@@ -43,16 +42,17 @@
   </div>
   <aside class="daside" aria-label="이어진 것과 팀 대화">
     {% include "opportunities/_linked.html" %}
+    {% include "team_chat/_entry.html" %}{# 휴대폰의 입구 한 줄 #}
     {% include "team_chat/_card.html" %}
   </aside>
     {# 자주 보지 않는 것은 한곳에 접는다 (직관성 개선 2027-01-01). 스크립트 없이 펴지고, 이 안을 가리키는 주소(#checks, #origin)로 오면 브라우저가 편다 #}
     <details class="formsec more-fold" id="more"{% if request.query_params.get("more") or ai_failed %} open{% endif %}>
-      <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 {{ checks.done }}/{{ checks.total }} · {% endif %}변경 이력 · AI · 다른 단계로 · 삭제</span></summary>
+      <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 {{ checks.done }}/{{ checks.total }} · {% endif %}변경 이력 · AI 대화 · 다른 단계로 · 삭제</span></summary>
       <div class="more-body">
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% include "opportunities/_lineage.html" %}
-    {% if opp.customer %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉도 보이게 (6차 F4) #}
+    {% if contact[0] %}{% set hrows, htotal = contact %}{% set customer = opp.customer %}{% include "customers/_history.html" %}{% endif %}{# 이 건에 붙지 않은 같은 고객의 접촉만 (6차 F4). 없으면 그리지 않는다 #}
     {% if history %}
     <section class="card hist-card" aria-labelledby="h-hist">
       <h2 id="h-hist">변경 이력</h2>

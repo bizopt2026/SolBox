@@ -103,3 +103,17 @@ def test_without_script_the_pen_goes_to_the_edit_field(db, world):
     for f in ("amount", "expected_close", "owner_user_id"):
         assert f'href="{url}/edit#f-{f}" data-quick="{f}"' in html and f'id="f-{f}"' in edit
     assert world["other"].get(url).status_code in (200, 404)
+
+
+def test_a_won_one_keeps_its_guesses_out_of_the_way(db, world):
+    """수주한 건은 예상 값 대신 확정 값을 보이므로 바로 고치는 칸은 담당 하나다. 그 저장이 확정 값을 건드리지 않는다."""
+    o = _rich(db, world)
+    o.stage, o.won_amount, o.won_approved_on = "won", 3 * EOK, date(2027, 1, 3)
+    db.commit()
+    me, url = world["me"], f"/opportunities/{o.id}"
+    html = me.get(url).text
+    assert re.findall(r'data-quick="(\w+)"', html) == ["owner_user_id"]
+    other, before = make_user(db, "duri").id, _all(o)
+    me.post(url, data={**_form(html, "owner_user_id"), "owner_user_id": str(other)})
+    db.expire_all()
+    assert _all(o) == {**before, "owner_user_id": other}
