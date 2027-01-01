@@ -166,8 +166,8 @@ def proposal_titles(db: Session, user: User, proposals: Iterable[Proposal]) -> d
 def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path, ai_off: bool) -> NextStep:
     url = f"/proposals/{p.id}"
 
-    def step(code, text, short, primary=None, secondary=None, when="", hue=""):
-        return NextStep(code, text, short, url, primary, secondary, when=when, hue=hue)
+    def step(code, text, short, primary=None, secondary=None, when="", hue="", go=None):
+        return NextStep(code, text, short, url, primary, secondary, when=when, hue=hue, go=go)
 
     if job_status in ontology.JOB_ACTIVE:
         if ai_off and job_status == ontology.JOB_PENDING:  # 작업 처리기가 꺼져 시작되지 않는다
@@ -181,7 +181,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
         if picked:
             return step("outline", Say("더할 내용을 말로 적어요.", "다 됐으면 구성안을 만들어요."), "구성안 만들기", Action("구성안 만들기", f"{url}#outline", post=f"{url}/outline", ai=True), when="방향을 골랐어요")
         if directions:
-            return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"), when=f"AI가 {len(directions)}가지를 만들었어요")
+            return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", when=f"AI가 {len(directions)}가지를 만들었어요", go=Action("방향 고르기", f"{url}#directions"))  # 큰 버튼 없음: 바로 밑 방향 카드마다 고르는 버튼이 있다. 목록에서는 `go` 로 그 자리에 간다
         return step("directions", Say("제안 방향 3가지를 받아요.", "AI가 만들어 줘요."), "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True), when="대상을 정했어요")
     confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
     checks, first = check_progress(p.outline), next(iter(open_check_slides(p.outline)), None)

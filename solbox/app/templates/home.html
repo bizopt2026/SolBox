@@ -83,7 +83,7 @@
     {% endif %}
     {% for p in my_proposals[:3 - (1 if intake.ready_count else 0)] %}
     <li class="fu todo"><span class="todo-due none">제안</span><div class="fu-body"><a class="fu-task" href="/proposals/{{ p.id }}">{{ title_of(p) }}</a>
-      <small class="fu-src">{% set n = my_next.get(p.id) %}{% if n %}{% if n.primary %}다음은 {% endif %}{{ n.short }}{% else %}{{ target_name(p) }}{% endif %}</small></div>
+      <small class="fu-src">{% set n = my_next.get(p.id) %}{% if n %}{% if n.primary or n.go %}다음은 {% endif %}{{ n.short }}{% else %}{{ target_name(p) }}{% endif %}</small></div>
       <span class="todo-act"><a class="button" href="/proposals/{{ p.id }}" aria-label="이어 하기: {{ title_of(p) | truncate(60) }}">이어 하기</a></span></li>
     {% endfor %}
   </ul>
