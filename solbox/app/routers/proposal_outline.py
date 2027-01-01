@@ -201,15 +201,18 @@ def check_item(
 
 @router.post("/slides/{index}/check-all")
 def check_all(
-    proposal_id: int, index: int, done: str = Form("1"),
+    proposal_id: int, index: int, done: str = Form("1"), seen: list[str] = Form(default=[]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    """한 장의 확인 항목을 모두 확인함으로 표시하거나 모두 비운다."""
+    """한 장의 확인 항목을 모두 확인함으로 표시하거나 모두 비운다. `seen` 은 화면에서 본 항목들: 지금과 다르면 표시하지 않고 그 장을 다시 보인다."""
     p, slides = _load_for_edit(db, proposal_id, index)
     if done not in ("0", "1"):
         raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않아요.")
     slide = slides[index]
     notes = [t for t in slide.get("needs_check") or [] if isinstance(t, str)]
+    if done == "1" and [t.replace("\r\n", "\n") for t in seen] != [t.replace("\r\n", "\n") for t in notes]:
+        db.rollback()
+        return _back(p, index, notice="slide_checks_changed")
     slides[index] = {**slide, "checked": list(dict.fromkeys(notes)) if done == "1" else []}
     save_outline(db, p, slides)
     return _after_check(p, index, done)

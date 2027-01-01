@@ -16,9 +16,9 @@ from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import Select, and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import aliases, candidates, guards, materials, money, ontology
+from . import aliases, candidates, guards, materials, money, ontology, visibility
 from .ai.tasks import normalize_name
-from .models import AIJob, Customer, DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, ResearchTopic, Solution, activity_dept_opportunities
+from .models import Activity, AIJob, Customer, DeptOppSolution, DeptOppThemeRun, DeptOpportunity, DeptOpportunityImport, ResearchTopic, Solution, User, activity_dept_opportunities
 from .search import like_pattern
 
 TRACKED = ("amount", "status_bucket", "expected_date")  # 바뀐 건 목록(changes)에 남기는 칸
@@ -298,12 +298,25 @@ def latest_import(db: Session) -> DeptOpportunityImport | None:
     return db.scalar(select(DeptOpportunityImport).order_by(DeptOpportunityImport.created_at.desc(), DeptOpportunityImport.id.desc()).limit(1))
 
 
-def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True, joined: Collection[int] = ()) -> Select:
+def with_activity(db: Session, user: User | None) -> set[int]:
+    """`user` 가 볼 수 있는 활동 기록이 이어진 본부 건 번호. 대시보드의 숫자와 목록의 `act` 가 같이 쓴다 (숫자를 누르면 같은 건수가 나오게)."""
+    link = activity_dept_opportunities.c
+    pairs = list(db.execute(select(link.activity_id, link.dept_opportunity_id)))
+    ids = sorted({a for a, _ in pairs})
+    readable: set[int] = set()
+    for i in range(0, len(ids), 500):
+        readable.update(db.scalars(select(Activity.id).where(Activity.id.in_(ids[i:i + 500]))))  # 화면의 세션이 거르는 것(팀 대화에서 나온 일 …)도 함께 뺀다
+    seen = visibility.visible_ids(db, Activity, readable, visibility.viewer_of(user) if user is not None else None)
+    return {d for a, d in pairs if a in seen}
+
+
+def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = True, joined: Collection[int] = (), user: User | None = None) -> Select:
     """`params` 에 맞는 본부 영업기회를 고르는 질의 (정렬 포함, 쪽 나누기는 부른 쪽).
     - `new`: 마지막 가져오기가 만든 건 = `first_seen_at` 이 그 가져오기의 `created_at` 과 같은 건 (`apply_import` 가 둘에 같은 `now` 를 쓴다).
       가져온 적이 없으면 아무것도 맞지 않는다.
     - `late`: 예상수주일이 오늘보다 앞이고 영업중인 건. `closing`: 예상수주일이 오늘부터 3달 뒤(포함)까지. `theme`: 그 실행의 그 테마 건 번호만 (`theme_ids`).
-    - `joined`: 보는 사람의 영업기회로 이어진 건 (`opportunity_sources.joined`). 그 사람의 "미검토"에서는 뺀다 (저장된 검토 상태는 그대로)."""
+    - `joined`: 보는 사람의 영업기회로 이어진 건 (`opportunity_sources.joined`). 그 사람의 "미검토"에서는 뺀다 (저장된 검토 상태는 그대로).
+    - `user`: 보는 사람. `act`(활동 기록이 있는 건)는 그 사람이 볼 수 있는 기록으로 센다 (`with_activity`)."""
     D = DeptOpportunity
     stmt = select(D)
     conds = [D.active.is_(False) if params.gone else D.active.is_(True)]
@@ -348,7 +361,7 @@ def list_query(db: Session, params: ListParams, today: date, *, ordered: bool = 
     if params.cand:
         conds.append(exists().where(DeptOppSolution.dept_opportunity_id == D.id))
     if params.act:
-        conds.append(exists().where(activity_dept_opportunities.c.dept_opportunity_id == D.id))
+        conds.append(D.id.in_(sorted(with_activity(db, user))))
     stmt = stmt.where(*conds)
     if not ordered:
         return stmt

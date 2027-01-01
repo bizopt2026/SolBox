@@ -319,7 +319,8 @@ def checked_slide(client, db, settings, world):
     p = outlined_proposal(db, settings)
     path = materials.path_of(world[1].id)
     client.post(f"/proposals/{p.id}/outline/slides/1", data={"kind": "bullets", "title": "제목", "bullets": "가: 나", "sources": path})
-    client.post(f"/proposals/{p.id}/outline/slides/1/check-all", data={"done": "1"})
+    db.expire_all()
+    client.post(f"/proposals/{p.id}/outline/slides/1/check-all", data={"done": "1", "seen": p.outline["slides"][1]["needs_check"]})
     db.expire_all()
     assert materials.withheld(p.outline) == []
     return p, path
@@ -455,7 +456,7 @@ def test_checked_cover_or_a_new_cover_title_gives_the_title(app, user_client, db
     db.commit()
     assert materials.withheld(p.outline) == [0]
     assert materials.customer_title(db, p) == plain_title(p)
-    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1"})
+    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1", "seen": p.outline["slides"][0]["needs_check"]})
     db.expire_all()
     assert materials.customer_title(db, p) == BAD_TITLE and all("31.7" in text for text in customer_files(user_client, db, settings, p)[0])
     user_client.post(f"/proposals/{p.id}/outline/slides/0", data={"kind": "cover", "title": "요금 인상에 대비하는 제안", "needs_check": ""})
