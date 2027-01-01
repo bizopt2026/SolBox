@@ -1,25 +1,26 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, links_text, pill, none_dash %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, links_text, none_dash %}
 {% block title %}{{ ont.label("strategy") }}{% endblock %}
 {% block content %}
-{{ list_head(ont.label("strategy"), pg, q or status, "/strategies/new", type="strategy") }}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.prop("strategy", "status"), q, none, "제목, 합의 내용으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{{ list_head(ont.label("strategy"), pg, q or status, "/strategies/new", type="strategy", counted=true) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "제목, 합의 내용으로 찾기", outside=chip_tabs(tabs, ont.prop("strategy", "status")), plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>{{ ont.label("strategy") }}</th><th class="col-sec">{{ ont.prop("strategy", "status") }}</th><th class="col-sec">{{ ont.prop("strategy", "period") }}</th><th class="col-sec">연결</th><th class="col-sec">고친 날</th></tr></thead>
+<div class="tablewrap"><table class="list-table line-table">
+  <thead><tr><th>{{ ont.label("strategy") }}</th><th class="col-sec">{{ ont.prop("strategy", "status") }}</th><th class="col-sec">{{ ont.prop("strategy", "period") }}</th><th class="col-sec">이어진 것</th><th class="col-sec">고친 날</th></tr></thead>
   <tbody>
   {% for s in pg.items %}
-    {% set i = info[s.id] %}
+    {% set st = ont.STRATEGY_STATUSES.get(s.status, s.status) %}
+    {% set used %}{% if s.id in active %}<b class="tell">잣대로 쓰는 중</b>{% endif %}{% endset %}
     <tr>
-      {% call title_cell("/strategies/" ~ s.id, s.title, (s.consensus.splitlines()[0] if s.consensus else none)) %}{{ pill("strategy_status", s.status) }}{% if s.id in active %}<span class="badge tone-ok">잣대로 쓰는 중</span>{% endif %}{% endcall %}
-      <td class="col-sec">{{ pill("strategy_status", s.status) }}{% if s.id in active %} <small class="muted">잣대</small>{% endif %}</td>
+      {% call line_cell("/strategies/" ~ s.id, s.title, sub=s.consensus | first_line(80), side=kdate(s.updated_at.date())) %}<span>{{ used or links_text(info[s.id]) }}</span><span>{{ st }}</span>{% endcall %}
+      <td class="col-sec c-one">{{ st }}{% if s.id in active %}<small>{{ used }}</small>{% endif %}</td>
       <td class="col-sec num">{% if s.period_start or s.period_end %}{{ kdate(s.period_start) if s.period_start else "" }} ~ {{ kdate(s.period_end) if s.period_end else "" }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec num">{{ links_text(i) }}</td>
+      <td class="col-sec c-links">{{ links_text(info[s.id]) }}</td>
       <td class="col-sec num">{{ kdate(s.updated_at.date()) }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or status, "아직 " ~ ont.label("strategy") ~ "이 없어요. 팀이 합의한 방향을 적어 두면 과제와 AI가 그 방향을 기준으로 일해요.", "/strategies/new", "+ " ~ ont.label("strategy") ~ " 만들기", clear_url="/strategies") }}{% endif %}
+{% else %}{{ empty_list(q or status, "아직 " ~ ont.label("strategy") ~ "이 없어요. 팀이 합의한 방향을 적어 두면 과제와 AI가 그 방향을 기준으로 일해요.", "/strategies/new", ont.label("strategy") ~ " 만들기", clear_url="/strategies") }}{% endif %}
 {% endblock %}

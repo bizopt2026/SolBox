@@ -18,6 +18,9 @@ def seg(html):
     pick = re.search(r'<nav class="count-pick.*?</nav>', html, re.S)  # 건수 고르기 (2027-01-01)
     if pick:
         return re.findall(r'<a href="([^"]*)"( aria-current="page")?><span class="cp-name">([^<]*)</span> <b>(\d+)건</b>', pick.group(0))
+    chips = re.search(r'<nav aria-label="[^"]*"><a class="chip.*?</nav>', html, re.S)  # 칩 (2027-01-01)
+    if chips:
+        return re.findall(r'<a class="chip(?: on)?" href="([^"]*)"( aria-current="page")?>([^<]*) <b>(\d+)</b>', chips.group(0))
     nav = re.search(r'<nav class="seg".*?</nav>', html, re.S).group(0)
     return re.findall(r'<a href="([^"]*)"( aria-current="page")?(?: class="is-empty")?>([^<]*)<b>(\d+)</b>', nav)
 
@@ -83,7 +86,7 @@ def test_connection_column_has_real_counts(user_client, world):
     assert "솔루션 2" in user_client.get("/partners").text
     html = user_client.get("/bms").text
     assert "솔루션 3 · 프로젝트 1 · 영업기회 1" in html
-    assert "<th class=\"col-sec\">고친 날</th>" in html and "최근 활동" not in html  # 연결된 활동이 없는 유형은 수정일
+    assert "<th class=\"col-sec\">고친 날</th>" in html and "최근 활동" not in html  # 연결된 활동이 없는 유형은 고친 날
 
 
 def test_titles_have_secondary_text_and_tags(user_client, world, db):

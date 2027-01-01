@@ -139,7 +139,7 @@ def test_dept_activity_counts_fit_the_viewer(app, db, world):
     def count(c) -> tuple[int, int, int]:
         s = screens(c)
         tile = int(re.search(r'act=1"[^>]*>.*?<strong>(\d+)건', s["dash"], re.S)[1])
-        tab = re.sub(r"<[^>]+>", " ", re.search(r'<nav class="seg" aria-label="상태">(.*?)</nav>', s["act"], re.S)[1]) if 'aria-label="상태"' in s["act"] else ""
+        tab = re.sub(r"<[^>]+>", " ", re.search(r'<nav aria-label="상태">(.*?)</nav>', s["act"], re.S)[1]) if 'aria-label="상태"' in s["act"] else ""
         return tile, s["act"].count("물류센터 구축</a>"), int((re.search(r"영업중\s+(\d+)", tab) or [0, 0])[1])
 
     before = {n: screens(c) for n, c in (("park", park), ("solo", solo))}

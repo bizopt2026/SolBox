@@ -2297,7 +2297,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .brief-gap { margin: 0 0 var(--s2); padding: var(--s15) var(--s25); border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-note); }
 
 /* --- 사업부 영업기회 묶어 보기 --- */
-.dept-view { margin: 0 0 var(--s2); }
 .dept-group { margin-bottom: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
 .dept-group > summary { padding: var(--s25) var(--s3); cursor: pointer; }
 .dept-group-meta { color: var(--ink-2); font-size: var(--fs-note); margin-left: var(--s2); }
@@ -3341,6 +3340,7 @@ a.fl-v:hover { color: var(--brand); }
 .line-table a.row-title, .line-table .next-text { display: block; min-width: 0; overflow: hidden; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
 .line-table .row-sub { max-width: none; color: var(--ink-3); }
 .line-table .row-sub a { text-decoration: none; }
+.line-table b.bad { color: var(--bad); font-weight: var(--fw-mid); }
 .line-table .tell { color: var(--ink); font-weight: var(--fw-mid); }
 .line-table .lt-side, .line-table .lt-low { display: none; }
 .line-table td.c-next { width: 24%; min-width: 170px; max-width: 0; }

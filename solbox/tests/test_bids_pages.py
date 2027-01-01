@@ -41,7 +41,8 @@ def test_list_shows_open_notices_newest_first(user_client, db):
     assert "32억 5천만 원" in html and "14억 원" in html
     assert "공사" in html and "용역" in html
     assert re.search(r'href="https://www\.g2b\.go\.kr/n/NEW"[^>]*target="_blank"[^>]*rel="noopener', html)
-    assert "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요" in html
+    assert "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요" not in html  # 설명 글은 목록이 아니라 도움말에 (모양 규칙 7-0, 2027-01-01)
+    assert "조달청 공고가 매일 새벽 모여요" in user_client.get("/help").text
     assert "지난 전기공사" in user_client.get("/bids?past=1").text
 
 
@@ -52,9 +53,9 @@ def test_new_label_and_seen(user_client, db):
     home = user_client.get("/").text
     assert re.search(r'data-work="bids"[^>]*>새 입찰 공고 <b>2</b>', home)
     first = user_client.get("/bids").text
-    assert first.count('class="badge tone-brand" data-code="new"') == 2
+    assert first.count("새로 옴</b>") == 4  # 두 건, 넓은 화면의 줄과 휴대폰의 줄
     second = user_client.get("/bids").text
-    assert 'data-code="new"' not in second
+    assert "새로 옴" not in second
     assert 'data-work="bids"' not in user_client.get("/").text
 
 

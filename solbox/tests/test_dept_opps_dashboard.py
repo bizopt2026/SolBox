@@ -91,7 +91,8 @@ def test_closing_window(db):
 def _total(client, url):
     r = client.get(url)
     assert r.status_code == 200, url
-    return int(re.search(r'<span class="count">(?:검색 결과 )?(\d+)건', r.text).group(1))
+    found = re.search(r'<span class="count">(?:검색 결과 )?(\d+)건', r.text) or re.search(r'aria-current="page">[^<]* <b>(\d+)</b>', r.text)  # 조건이 없으면 건수는 고른 상태 칩에
+    return int(found.group(1))
 
 
 def test_links_filter_consistent(user_client, db):
@@ -133,7 +134,7 @@ def test_dashboard_page(user_client, admin_client, db):
 def test_what_to_look_at_comes_first(user_client, db):
     _seed(db)
     page = user_client.get("/dept-opportunities").text
-    at = [page.index(x) for x in ('id="dept-first"', 'id="dept-briefing"', "dept-tiles", 'id="dept-sol"', 'id="dept-matrix"')]
+    at = [page.index(x) for x in ('id="dept-first"', "dept-tiles", 'id="dept-sol"', 'id="dept-briefing"', 'id="dept-matrix"')]
     assert at == sorted(at) and page.count('id="dept-first"') == 1 and "먼저 볼 건이 없어요" not in page
 
 
@@ -158,7 +159,7 @@ def test_numbers_and_briefing_are_folded(user_client, db):
     _seed(db)
     page = user_client.get("/dept-opportunities").text
     folds = dict(re.findall(r'<details class="formsec more-fold dept-fold" id="(\w+)"([^>]*)>', page))
-    assert set(folds) == {"briefing", "numbers"} and all(" open" not in x for x in folds.values())
+    assert set(folds) == {"briefing", "numbers", "matrix"} and all(" open" not in x for x in folds.values())
     assert page.index('id="numbers"') < page.index("dept-tiles") and "바뀜 2 · 빠짐 1 · 건너뜀 3" in page[page.index('id="numbers"'):]
     imp = db.scalar(select(DeptOpportunityImport))
     assert ' id="briefing" open>' in user_client.get(f"/dept-opportunities?imp={imp.id}").text  # 브리핑을 보러 온 주소

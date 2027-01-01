@@ -48,8 +48,8 @@ def test_list_and_tabs(user_client, db):
     _report(db, (date(2026, 10, 1), date(2026, 10, 31)), unit="month", status="confirmed")
     html = user_client.get("/reports").text
     assert "주간 2026-11-23 ~ 11-29" in html and "일간 2026-11-24 (화)" in html and "월간 2026-10" in html
-    assert re.search(r"전체<b>3</b>", html) and re.search(r"일간<b>1</b>", html) and re.search(r"주간<b>1</b>", html) and re.search(r"월간<b>1</b>", html)
-    assert html.count('data-code="planning"') == 1  # 배지는 줄마다 한 번
+    assert re.search(r"전체 <b>3</b>", html) and re.search(r"일간 <b>1</b>", html) and re.search(r"주간 <b>1</b>", html) and re.search(r"월간 <b>1</b>", html)
+    assert html.count("계획 작성 중") == 2  # 배지 대신 글자: 넓은 화면의 칸과 휴대폰의 둘째 줄 (2027-01-01)
     assert 'href="/reports/new"' in html
     day = user_client.get("/reports?unit=day").text
     assert "일간 2026-11-24 (화)" in day and "주간 2026-11-23 ~ 11-29" not in day
