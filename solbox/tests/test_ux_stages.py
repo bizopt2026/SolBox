@@ -45,15 +45,16 @@ def test_detail_stage_bar_marks_current_and_past(user_client, db):
     assert bar.count('aria-current="step"') == 1
     assert re.search(r'class="step current"[^>]*aria-current="step"[^>]*value="survey"|value="survey"[^>]*aria-current="step"', bar)
     assert bar.count("done") == 2  # 접수, 태핑
-    assert 'value="hold"' in bar
+    assert 'value="hold"' in html.split('id="h-side"')[1].split("</form>")[0]  # 보류는 "더 보기" 의 "다른 단계로" 에 (새 모양 2027-01-01)
     assert '<p class="sr-only">현재 단계: <strong>수요조사</strong></p>' in html
 
 
 def test_hold_has_no_current_step_in_the_bar(user_client, db):
     s = _make(db, "hold")
-    bar = re.search(r'<form[^>]*class="stagebar".*?</form>', user_client.get(f"/solutions/{s.id}").text, re.S).group(0)
-    assert bar.count('aria-current="step"') == 1 and bar.count("done") == 0
-    assert re.search(r'class="step hold current"', bar)
+    html = user_client.get(f"/solutions/{s.id}").text
+    bar = re.search(r'<form[^>]*class="stagebar".*?</form>', html, re.S).group(0)
+    assert bar.count('aria-current="step"') == 0 and bar.count("done") == 0  # 단계 길 밖이라 지금 단계도 지난 단계도 없고
+    assert '현재 단계: <strong>보류</strong>' in html and "<b>잠시 멈췄어요</b>" in html  # 멈춘 것은 길 위에 글로 (새 모양 2027-01-01)
 
 
 def test_extra_solution_choices_show_stage_badge(user_client, db):
@@ -80,4 +81,5 @@ def test_current_step_is_disabled_and_same_stage_post_writes_nothing(user_client
 def test_past_steps_carry_a_check_prefix(user_client, db):
     s = _make(db, "survey")
     html = user_client.get(f"/solutions/{s.id}").text
-    assert ">✓ 아이템 접수<" in html and ">✓ 고객 반응 확인<" in html and ">✓ 수요조사<" not in html
+    past = {re.search(r'value="(\w+)"', b).group(1): '<span class="sp-dot" aria-hidden="true">✓</span>' in b for b in re.findall(r'<button type="submit" class="step.*?</button>', html, re.S)}
+    assert past == {"intake": True, "tapping": True, "survey": False, "boxed": False}

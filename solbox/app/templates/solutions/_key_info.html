@@ -2,7 +2,7 @@
 {% macro row(name, label, value) %}{% if value %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endmacro %}
 {% set partner_v %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
 {% set field_v %}{% if solution.field %}{{ solution.field.name }}{% if not solution.field.active %} <span class="muted">{{ ont.SOLUTION_FIELD_INACTIVE }}</span>{% endif %}{% endif %}{% endset %}
-{% set types_v %}{% for r in solution.business_type_rows %}<div>{{ ont.BUSINESS_TYPES[r.business_type] }}{% if r.memo %} <small class="muted">{{ r.memo }}</small>{% endif %}</div>{% endfor %}{% endset %}
+{% set types_v %}{% for r in solution.business_type_rows %}<div title="{{ ont.code_help("business_type", r.business_type) }}">{{ ont.BUSINESS_TYPES[r.business_type] }}{% if r.memo %} <small class="muted">{{ r.memo }}</small>{% endif %}</div>{% endfor %}{% endset %}
 {% set tags_v = (solution.tags or "").split(",") | map("trim") | select | join(", ") %}
 <section class="card key-info" aria-labelledby="h-key">
   <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">고치기</a></div>
