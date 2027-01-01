@@ -189,6 +189,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
     "need_attach_gone": ("warn", "붙이지 못했어요. 그 사이 다른 곳에 이어졌거나 바뀌었어요. 아래에서 다시 골라 주세요."),
     "fu_undo_gone": ("warn", "되돌리지 않았어요. 그사이 다시 끝낸 일로 바뀌었어요. 지금 상태를 확인해 주세요."),
+    "fu_done_already": ("ok", "이미 끝낸 일로 되어 있어서 바꾼 것이 없어요."),
     "fu_undo_open": ("ok", "이미 남은 일로 되어 있어서 바꾼 것이 없어요."),
     "need_attach_undo_gone": ("warn", "되돌리지 않았어요. 그 사이 풀렸거나 다른 사람이 다시 이었어요. 지금 연결을 확인해 주세요."),
     "opp_handed": ("ok", "다른 팀에 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요."),
@@ -385,6 +386,15 @@ def _taken_part_notice(value: str) -> Notice | None:
     return Notice("warn", "그 사이 다른 사람이 받았어요." if missed == 1 else f"{missed}건 모두 그 사이 다른 사람이 받았어요.")
 
 
+def _mine_kept_notice(value: str) -> Notice | None:
+    """`<받은 수>.<그대로 둔 수>`: 목록에서 고른 줄 가운데 화면이 본 담당과 달라져 받지 않은 줄이 있으면 몇 건인지 말한다 (2027-01-01)."""
+    n = _numbers(value, 2)
+    if not n or not n[1]:
+        return None
+    left = "그 사이 담당이 바뀌어 그대로 두었어요. 지금 담당을 확인해 주세요."
+    return Notice("warn", f"할 일 {n[0]}건을 받았어요. {n[1]}건은 {left}" if n[0] else left if n[1] == 1 else f"{n[1]}건 모두 {left}")
+
+
 def _unmine_part_notice(value: str) -> Notice | None:
     """`<되돌린 수>.<그대로 둔 수>`: 여러 건을 되돌릴 때 못 되돌린 줄이 있으면 몇 건인지 말한다 (2027-01-01)."""
     n = _numbers(value, 2)
@@ -502,6 +512,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요. 다시 남은 할 일이에요.", "done": "되돌렸어요. 다시 끝낸 일이에요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": _fu_mine_notice,
     "fu_mine_part": _taken_part_notice,
+    "fu_mine_kept": _mine_kept_notice,
     "fu_unmine_part": _unmine_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,

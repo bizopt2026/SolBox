@@ -1,6 +1,7 @@
 """후속 조치 조회: 홈 카드와 목록 화면이 같은 줄 만들기를 쓴다 (활동 기록·담당·연결된 고객을 한꺼번에 읽는다)."""
 from __future__ import annotations
 
+import hashlib
 import re
 import threading
 from datetime import date
@@ -40,6 +41,23 @@ def done_mark(fu: FollowUp) -> str:
     """이 줄이 언제 끝난 일이 됐는지를 적은 숫자. 그 사이 남은 일로 돌아갔다가 다시 끝났으면 달라진다. 남은 일이면 빈 글.
     되돌리기 폼이 `seen` 으로 보내고, 저장은 그 완료가 아직 그대로인지 다시 본다 (끝낸 때를 모르는 옛 줄은 "0")."""
     return "" if not fu.done else f"{fu.done_at:%Y%m%d%H%M%S%f}" if fu.done_at is not None else "0"
+
+
+def owner_mark(fu: FollowUp) -> str:
+    """이 줄의 담당(계정과 글)을 짧게 적은 표시. 받기 폼이 화면이 본 담당을 `saw` 로 보내고, 저장은 아직 그대로인 줄만 받는다. 이름은 싣지 않는다."""
+    return f"{fu.owner_user_id or 0}.{hashlib.sha256((fu.owner or '').encode()).hexdigest()[:12]}"
+
+
+def is_free(fu: FollowUp, user) -> bool:
+    """아직 담당이 없는 줄: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다."""
+    from app.activity_rows import owner_matches_name
+
+    return fu.owner_user_id is None and (not (fu.owner or "").strip() or owner_matches_name(fu.owner, (user.name or user.username).strip()))
+
+
+def as_seen(fu: FollowUp, user, saw: str) -> bool:
+    """받아도 되는 줄인가: 화면이 본 담당(`saw`)이 지금과 같다. 본 담당이 오지 않은 옛 화면은 아직 담당이 없는 줄만."""
+    return saw == owner_mark(fu) if saw else is_free(fu, user)
 
 
 def redirect_after_toggle(referer: str | None, follow_up_id: int, mine: str = "") -> str | None:
@@ -143,10 +161,7 @@ def taken_undo(request, db: Session, user) -> dict | None:
 
 def take_free(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
     """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. 받은 줄을 돌려준다. 저장(commit)은 부른 쪽이 한다."""
-    from app.activity_rows import owner_matches_name
-
-    name = (user.name or user.username).strip()
-    return take(db, user, [fu for fu in rows if fu.owner_user_id is None and (not (fu.owner or "").strip() or owner_matches_name(fu.owner, name))])
+    return take(db, user, [fu for fu in rows if is_free(fu, user)])
 
 
 def give_back(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
@@ -223,7 +238,7 @@ def rows(db: Session, pairs: Sequence[tuple[FollowUp, Activity]], today: date, w
     out = []
     for fu, a in pairs:
         out.append({
-            "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "mark": done_mark(fu), "activity": a,
+            "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "mark": done_mark(fu), "owner_mark": owner_mark(fu), "activity": a,
             "overdue": bool(fu.due and fu.due < today and not fu.done),
             "rel": ui.relative_due(fu.due, today, fu.done), "customers": customers.get(a.id, []),
             "when": "날짜 없음" if fu.due is None else ui.short_date(fu.due, today) if fu.done or abs((fu.due - today).days) > 1 and fu.due > today else ui.relative_due(fu.due, today).text,  # 좁은 날짜 칸
