@@ -201,7 +201,7 @@ def test_new_business_choosing_has_no_big_button_and_keeps_the_ai_mark(db, world
     db.add(b)
     db.commit()
     html = _page(world["me"], f"/bms/{b.id}")
-    assert "마음에 드는 안을 골라요" in _text(_strip(html)) and _blue(html) == [] and html.count(">이 안 쓰기</button>") == 2 and KEEP_AI in html
+    assert "마음에 드는 초안을 골라요" in _text(_strip(html)) and _blue(html) == [] and html.count(">이 초안 쓰기</button>") == 2 and KEEP_AI in html
 
 
 def test_new_business_stage_can_be_undone(db, world):

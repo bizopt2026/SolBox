@@ -1623,9 +1623,20 @@
     }
     if (form) {
       var area = form.querySelector("textarea"), button = form.querySelector('button[type="submit"]');
-      // @부르기: 목록에서 고른 사람만 부른다 (이름이 아니라 번호를 보낸다). 고른 뒤 글에서 이름을 지우면 부르지 않는다
+      // @부르기: 사람의 번호를 보낸다 (서버는 번호만 받는다). 고른 뒤 글에서 이름을 지우면 부르지 않는다. 목록에서 고르지 않고 직접 친 이름도 그 이름이 한 사람이면 고른 것과 같게 본다
       var atList = form.querySelector("[data-chat-at]"), atOpen = form.querySelector("[data-chat-at-open]"), picked = {}, at = -1;
       var people = atList ? Array.prototype.slice.call(atList.children) : [];
+      function callTyped(text) { // 직접 친 "@이름"을 고른 것으로 바꾸고, 부르지 못하는 이름이 있으면 보낸 뒤에 보일 말을 돌려준다 (우리 팀에 없거나, 이름이 같은 사람이 둘인데 고르지 않았다)
+        var said = "";
+        text.replace(/(^|\s)@([^\s@]+)/g, function (_all, _gap, w) {
+          var hit = people.filter(function (p) { return w.indexOf(p.dataset.name) === 0; }), size = Math.max.apply(null, hit.map(function (p) { return p.dataset.name.length; }));
+          hit = hit.filter(function (p) { return p.dataset.name.length === size; }); // 긴 이름부터: "@김가람님"을 "김가"로 읽지 않는다
+          if (hit.some(function (p) { return picked[p.dataset.id]; })) return;
+          if (hit.length === 1) picked[hit[0].dataset.id] = "@" + hit[0].dataset.name;
+          else if (!said) said = "글은 보냈지만 @" + (hit.length ? hit[0].dataset.name + " 님은 부르지 못했어요. 이름이 같은 사람이 있으니 목록에서 골라 주세요." : w + " 은(는) 부르지 못했어요. 우리 팀 목록에 없는 이름이에요.");
+        });
+        return said;
+      }
       function shownPeople() { return people.filter(function (p) { return !p.hidden; }); }
       function mark(i) {
         var s = shownPeople();
@@ -1689,6 +1700,7 @@
         if (!sent.trim()) { area.focus(); return; }
         sending = true; button.disabled = true; say(""); closeAt();
         var body = new URLSearchParams(new FormData(form));
+        var missed = callTyped(sent);
         Object.keys(picked).forEach(function (id) { if (sent.indexOf(picked[id]) >= 0) body.append("to", id); });
         fetch(url + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: body }).then(function (r) {
           return r.text().then(function (html) {
@@ -1696,6 +1708,7 @@
             if (!put(html, "bottom")) { say("로그인이 끝났어요. 쓴 글을 복사해 둔 뒤 화면을 새로 고쳐 주세요."); return; }
             form.querySelector('[name="_tok"]').value = list.dataset.tok; // 다음 글은 새 폼 표로 (같은 말을 또 보내도 새 글)
             area.value = area.value.indexOf(sent) === 0 ? area.value.slice(sent.length) : area.value; // 보내는 사이 더 쓴 글은 남긴다
+            say(missed);
             Object.keys(picked).forEach(function (id) { if (area.value.indexOf(picked[id]) < 0) delete picked[id]; });
             area.dispatchEvent(new Event("input", { bubbles: true }));
             read();

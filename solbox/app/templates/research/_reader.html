@@ -22,11 +22,11 @@
   {% macro hidden() %}<input type="hidden" name="source" value="{{ kind }}"><input type="hidden" name="report_id" value="{{ e.report_id }}"><input type="hidden" name="index" value="{{ index }}">{% endmacro %}
   {% if similar %}{% set m, f = similar.material, similar.found %}
   <div class="r-dup" role="group" aria-labelledby="r-dup-t"><p id="r-dup-t"><b>비슷한 {{ ont.CANDIDATE_SHORT }}가 이미 있어요.</b></p>
-    <p class="r-dn">{% if m.candidate_shelved_at %}{{ mark(m) }} {% endif %}<b>{{ m.name }}</b>{% if f and f.day %}<br><span class="muted">{{ view.short_day(f.day) }} 조사에서 나왔어요</span>{% endif %}</p>
+    <p class="r-dn">{% if m.candidate_shelved_at %}{{ mark(m) }} {% endif %}<b>{{ m.name }}</b>{% if f and f.day %}<br><span class="muted">{{ kdate(f.day) }} 조사에서 나왔어요</span>{% endif %}</p>
     <form class="r-act" method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#r-read" hx-swap="outerHTML">{{ hidden() }}
       <button type="submit" class="primary" name="choice" value="{{ m.id }}">{{ "다시 꺼내서 묶기" if m.candidate_shelved_at else "이 자료에 묶기" }}</button><button type="submit" name="choice" value="new">따로 담기</button><a class="button ghost" href="/research/runs/{{ run.id }}?item={{ e.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ e.param }}">취소</a></form></div>
   {% else %}
-  <div class="r-act"><form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#r-read" hx-swap="outerHTML">{{ hidden() }}<button type="submit" class="primary">{{ ont.CANDIDATE_ACTION }}</button></form><a class="button" href="/ai/research_report/{{ e.report_id }}/{{ e.key }}">{{ ("AI 대화 " ~ e.chats) if e.chats else "AI와 검토" }}</a></div>
+  <div class="r-act"><form method="post" action="{{ action }}" hx-post="{{ action }}" hx-target="#r-read" hx-swap="outerHTML">{{ hidden() }}<button type="submit"{% if e.flag != "nolink" %} class="primary"{% endif %}>{{ ont.CANDIDATE_ACTION }}</button></form><a class="button" href="/ai/research_report/{{ e.report_id }}/{{ e.key }}">{{ ("AI 대화 " ~ e.chats) if e.chats else "AI와 대화" }}</a></div>
   {% endif %}{% endif %}
   <nav class="r-pn" aria-label="항목 넘기기">
     {% if prev %}<a class="button ghost" href="/research/runs/{{ run.id }}?item={{ prev.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ prev.param }}">← 이전</a>{% else %}<span class="button ghost" aria-disabled="true">← 이전</span>{% endif %}

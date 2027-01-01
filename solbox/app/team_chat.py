@@ -8,7 +8,7 @@
 - **부르기**: 부른 사람은 사용자 번호로 남긴다 (`TeamChatMention`). 목록에서 골라 보낸 번호 중 같은 팀의 사용 중인 사람이고 글에 "@이름"이 남아 있는 것만 받는다. 이름만 쓴 글은 부른 것이 아니다.
 - **업무로 바꾸기**: 후속 조치는 대화마다 하나인 활동 기록("팀 대화에서 나온 일", `Activity.from_team_chat`) 아래에 모은다. 그 기록과 후속 조치는 그 팀만 보고 AI·업무 보고·삭제 기록·연결 이력에는 나가지 않는다
   (`visibility.chat_work_visible`). "활동 기록으로 남기기"는 사람이 활동 기록 쓰기 화면에서 저장하는 보통 기록이라 이 규칙을 받지 않는다. 글 하나로 각각 한 번만 만든다.
-- **받은 함 › 팀 대화** (`/team-chat`): 나를 부른 글 / 내가 낀 대화 / 우리 팀 전체. 메뉴·홈의 숫자는 `called_count` 하나를 쓴다 (나를 부른 글 중 읽지 않은 것).
+- **받은 함 › 팀 대화** (`/team-chat`): 나를 부른 글 / 내가 있는 대화 / 우리 팀 전체. 메뉴·홈의 숫자는 `called_count` 하나를 쓴다 (나를 부른 글 중 읽지 않은 것).
 - 여기 함수는 커밋하지 않는다 (`mark_read`·`mark_all_read` 만 스스로 커밋한다)."""
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ NO_TASK = "할 일을 적어 주세요."
 LONG_TASK = f"할 일은 {MAX_TASK}자까지 쓸 수 있어요."
 BAD_OWNER = "담당은 우리 팀 사람 중에서 골라 주세요."
 BAD_DUE = "기한은 날짜로 골라 주세요."
-MADE_ALREADY = "이미 후속 조치로 만든 글이에요."
+MADE_ALREADY = "이미 할 일로 만든 글이에요."
 
 
 class ChatProblem(Exception):
@@ -65,7 +65,7 @@ class Line:
     called: bool = False  # 나를 부른 글
     task: dict | None = None  # 이 글로 만든 후속 조치 {"text", "url", "done"}
     record: dict | None = None  # 이 글로 남긴 활동 기록 {"title", "url"}
-    form: "TaskForm | None" = None  # 글 아래에 펼친 "후속 조치로 만들기" 폼
+    form: "TaskForm | None" = None  # 글 아래에 펼친 "할 일로 만들기" 폼
 
 
 @dataclass
@@ -231,7 +231,7 @@ def view(db: Session, user: User, code: str, obj, shown: int = SHOWN, text: str 
         line = Line(m.id, mine, "나" if mine else name, name[:1], f"{m.created_at:%H:%M}", m.body,
                     parts=split_mentions(m.body, called.get(m.id, []), user.id), called=any(i == user.id for i, _n in called.get(m.id, [])))
         if m.follow_up_id is not None:
-            line.task = _task_line(tasks[m.follow_up_id], today) if m.follow_up_id in tasks else {"text": "만든 후속 조치", "url": "", "done": False}
+            line.task = _task_line(tasks[m.follow_up_id], today) if m.follow_up_id in tasks else {"text": "만든 할 일", "url": "", "done": False}
         if m.activity_id is not None:  # 활동 기록의 팀이 우리 팀이 아니면 (다른 팀으로 옮긴 사람이 남긴 것) 제목을 보이지 않는다
             line.record = {"title": titles.get(m.activity_id) or "(제목 없음)", "url": ontology.detail_url("activity", m.activity_id)} if m.activity_id in titles else {"title": "남긴 활동 기록", "url": ""}
         if m.id == open_id and line.task is None:
@@ -348,7 +348,7 @@ def mark_read(db: Session, user: User, code: str, obj_id: int, up_to: int) -> No
 
 # ---- 받은 함 › 팀 대화 ----
 
-INBOX_VIEWS = (("me", "나를 부른 글"), ("joined", "내가 낀 대화"), ("team", "우리 팀 전체"))
+INBOX_VIEWS = (("me", "나를 부른 글"), ("joined", "내가 있는 대화"), ("team", "우리 팀 전체"))
 INBOX_CUT = 160  # 줄에 보이는 글의 길이 (넘치는 것은 화면이 줄인다)
 
 

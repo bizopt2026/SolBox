@@ -78,7 +78,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "chat_sent": ("ok", "팀 대화에 글을 남겼어요."),
     "chat_deleted": ("ok", "내 글을 지웠어요."),
     "chat_all_read": ("ok", "나를 부른 글을 모두 읽은 것으로 했어요."),
-    "chat_task": ("ok", "후속 조치로 만들었어요. 우리 팀만 봐요."),
+    "chat_task": ("ok", "할 일로 만들었어요. 우리 팀만 봐요."),
     "deleted": ("ok", "지웠어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
     # SAP 계정 (2026-12-23, app/sap_account.py)
     "sap_saved": ("ok", "SAP 계정을 저장했어요. 다음 SAP 받기부터 써요."),
@@ -124,7 +124,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_applied": ("ok", "함께 제안할 솔루션을 골랐어요. 다음은 영업기회 만들기예요."),
     "dept_point_applied": ("ok", "근거 자료를 이 건에 붙였어요. 권할 말도 함께 남겼어요."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
-    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
+    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 '본부 영업기회에서 찾기'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
     "dept_briefing_started": ("ok", "AI 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
@@ -237,7 +237,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "research_retry": ("ok", "다시 조사를 시작했어요."),
     "research_busy": ("warn", "이미 조사가 진행 중이에요."),
     "follow_up_started": ("ok", "이어서 물었어요. 서버의 AI가 앞선 답을 바탕으로 조사하고, 끝나면 아래 '이어서 묻기'에 답이 붙어요."),
-    "question_started": ("ok", "질문 리서치를 의뢰했어요. 서버의 AI가 웹에서 조사하고, 끝나면 이 화면에 답이 나타나요."),
+    "question_started": ("ok", "질문 리서치를 맡겼어요. AI가 웹에서 조사하고, 끝나면 이 화면에 답이 나와요."),
     "no_topics": ("warn", "사용 중인 리서치 주제가 없어요."),
     "field_created": ("ok", "분야를 더했어요."),
     "team_created": ("ok", "팀을 만들었어요."),
@@ -386,7 +386,7 @@ def _bulk_notice(value: str) -> Notice | None:
 
 
 def _idea_held_notice(value: str) -> Notice | None:
-    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
+    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 초안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
     if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 2 and int(value)):
         return None
     return Notice("warn", f"안을 골랐어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
@@ -451,11 +451,12 @@ def _created_notice(kind: str) -> Notice | None:
     from app import ontology
     from app.korean import josa
 
-    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "strategy", "initiative"):
+    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "bm_new", "strategy", "initiative"):
         return None
     # 과제 화면에는 다음 할 일 띠가 없고, 영업기회의 다음 할 일은 상세가 그 이름으로 붙인다 (`said.py`)
     more = {"initiative": " 업무 보고에도 함께 실려요.", "proposal": " AI가 방향 세 가지를 찾고 있어요.", "opportunity": ""}.get(kind, " 이어서 할 일은 아래에 있어요.")
-    return Notice("ok", f"{josa(ontology.label(kind), '을/를')} 만들었어요.{more}")
+    name = ontology.BM_KINDS[ontology.BM_KIND_NEW] if kind == "bm_new" else ontology.label(kind)
+    return Notice("ok", f"{josa(name, '을/를')} 만들었어요.{more}")
 
 
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {

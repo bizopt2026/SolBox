@@ -231,7 +231,7 @@ def test_candidate_details(app, db, user_client):
     assert [w["date"] for w in c["recent"]] == ["2026-11-20", "2026-09-15"] and c["recent"][0]["agency"] == "△△구청"
     html = user_client.get(f"/bids/{row.id}").text
     assert '<details class="cand">' in html and "경기 수원시 · 최근 26.11.20" in html
-    assert "홍길동" in html and "031-123-4567" in html and "60.0억 (2건)" in html and "87.92%" in html and "312곳 참가" in html
+    assert "홍길동" in html and "031-123-4567" in html and "60억 원 (2건)" in html and "87.92%" in html and "312곳 참가" in html
 
 
 def test_old_candidates_without_details_still_render(app, db, user_client):

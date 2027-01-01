@@ -65,9 +65,10 @@ class Info:
 
     @property
     def day_text(self) -> str:
-        """"12/28 조사" (올해가 아니면 연도도)."""
-        d = self.day
-        return (f"{d.month}/{d.day}" if d.year == date.today().year else f"{d.year}/{d.month}/{d.day}") + " 조사"
+        """"12월 28일 조사" (해는 `ui.short_date` 와 같은 규칙)."""
+        from app import ui
+
+        return f"{ui.short_date(self.day, date.today())} 조사"
 
     @property
     def flag(self) -> str:

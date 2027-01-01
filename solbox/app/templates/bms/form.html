@@ -1,37 +1,34 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token, dup_warning %}
-{% block title %}{{ ont.label("bm") }} {{ "고치기" if bm else "만들기" }}{% endblock %}
+{% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token, dup_warning, later, known %}
+{% block title %}{{ ont.BM_KINDS[kind] }} {{ "고치기" if bm else "만들기" }}{% endblock %}
+{# 만들기는 이름과 한 줄 설명만 묻는다. 지금 상태는 글로 말하고("바꾸기"로 고친다), 나머지는 "나중에 채워도 돼요"에 접는다. 접혀 있어도 모두 보낸다 (입력 쉽게 2027-01-01). 고치기는 모두 펴서 보인다 #}
 {% block content %}
-{% set new_kind = kind == "new" %}
-{{ page_header(ont.BM_KINDS[kind] ~ " " ~ ("고치기" if bm else "만들기"), crumbs=crumbs, sub=(bm.name if bm else ont.TYPES["bm"].description)) }}
+{% set new_kind = kind == "new" %}{% set what = ont.BM_KINDS[kind] %}
+{{ page_header(what ~ " " ~ ("고치기" if bm else "만들기"), crumbs=crumbs, sub=(bm.name if bm else none)) }}
 {{ form_error(error) }}
-<form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page">
+<form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page ask">
   {% if bm %}{{ rev_fields(bm, conflict, "/bms/" ~ bm.id) }}{% else %}{{ form_token() }}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 만들기") }}
-  <section class="card boxed">
-    <h2>기본 정보</h2>
-    <div class="fgrid">
-      {{ text_field(ont.prop("bm", "name"), "name", form.name, required=true, native_required=true, error=error) }}
-      {{ text_field(ont.prop("bm", "summary"), "summary", form.summary) }}
-      {% if new_kind %}
-      {% set dopts = [] %}{% for code, name in ont.BM_DEV_STAGES.items() %}{% set _ = dopts.append((code, name)) %}{% endfor %}
-      {{ select_field(ont.prop("bm", "dev_stage"), "dev_stage", dopts, form.dev_stage, error=error) }}
-      {% else %}
-      {{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 사업을 운영하는 사업부서예요.") }}
-      {% set oopts = [("", "선택 안 함")] %}{% for code, name in ont.BM_OP_STATUSES.items() %}{% set _ = oopts.append((code, name)) %}{% endfor %}
-      {{ select_field(ont.prop("bm", "op_status"), "op_status", oopts, form.op_status, error=error) }}
-      {% endif %}
-      {% set topts = [("", "선택 안 함")] %}{% for code, name in ont.BUSINESS_TYPES.items() %}{% set _ = topts.append((code, name ~ " – " ~ ont.BUSINESS_TYPE_DESCRIPTIONS[code])) %}{% endfor %}
-      {{ select_field(ont.prop("bm", "business_type"), "business_type", topts, form.business_type, wide=true, error=error, help="이 사업 모델이 주로 쓰는 사업방식 하나예요 (선택 사항). 제안 건을 만들 때 기본값으로 쓰여요.") }}
+  <div class="fgrid">
+    {{ text_field("이름", "name", form.name, required=true, native_required=true, error=error, placeholder=none if bm else ("예: 학교 지붕 발전 묶음" if new_kind else "예: 성과배분형 에너지 절감")) }}
+    {{ text_field(ont.prop("bm", "summary"), "summary", form.summary, placeholder=none if bm else ("예: 학교 지붕을 빌려 발전하고 임대료를 내요" if new_kind else "예: 설비를 먼저 바꾸고 줄어든 요금을 나눠 받아요")) }}
+  </div>
+  {% if new_kind %}
+  {% call known(ont.prop("bm", "dev_stage"), none if bm else ont.BM_DEV_STAGES.get(form.dev_stage), "dev_stage", error) %}{{ select_field(ont.prop("bm", "dev_stage"), "dev_stage", ont.BM_DEV_STAGES.items() | list, form.dev_stage, error=error) }}{% endcall %}
+  {% else %}
+  {% call known(ont.prop("bm", "op_status"), none if bm else ont.BM_OP_STATUSES.get(form.op_status), "op_status", error) %}{{ select_field(ont.prop("bm", "op_status"), "op_status", [("", "선택 안 함")] + (ont.BM_OP_STATUSES.items() | list), form.op_status, error=error) }}{% endcall %}
+  {% endif %}
+  {% set rest %}<div class="fgrid">
       {{ text_field(ont.prop("bm", "target_customers"), "target_customers", form.target_customers, rows=3) }}
       {{ text_field(ont.prop("bm", "revenue_model"), "revenue_model", form.revenue_model, rows=3) }}
+      {% set topts = [("", "선택 안 함")] %}{% for code, name in ont.BUSINESS_TYPES.items() %}{% set _ = topts.append((code, name ~ " – " ~ ont.BUSINESS_TYPE_DESCRIPTIONS[code])) %}{% endfor %}
+      {{ select_field(ont.prop("bm", "business_type"), "business_type", topts, form.business_type, wide=true, error=error, help="주로 쓰는 방식 하나예요. 제안을 만들 때 미리 골라 드려요.") }}
+      {% if not new_kind %}{{ text_field(ont.prop("bm", "dept"), "dept", form.dept, help="이 사업을 운영하는 사업부서예요.") }}{% endif %}
+      <div class="wide">{{ check_picker("solution_ids", ont.prop("bm", "solutions"), solutions, form.solution_ids, show_stage=True) }}</div>
       {{ text_field(ont.prop("bm", "memo"), "memo", form.memo, rows=3) }}
-    </div>
-  </section>
-  <section class="card boxed">
-    <h2>연결</h2>
-    {{ check_picker("solution_ids", ont.prop("bm", "solutions"), solutions, form.solution_ids, show_stage=True) }}
-  </section>
-  {{ save_bar("/bms/" ~ bm.id if bm else "/bms") }}
+    </div>{% endset %}
+  {% set filled = ["대상 고객" if form.target_customers else "", "수익 구조" if form.revenue_model else "", "사업방식" if form.business_type else "", "담당 부서" if form.dept else "", "솔루션 " ~ (form.solution_ids | length) ~ "개" if form.solution_ids else "", "메모" if form.memo else ""] | select | list %}
+  {{ later("대상 고객 · 수익 구조 · 사업방식" ~ ("" if new_kind else " · 담당 부서") ~ " · 솔루션 · 메모", rest, filled, ("name", "summary", "op_status", "dev_stage"), error, edit=bm) }}
+  {{ save_bar("/bms/" ~ bm.id if bm else ("/bm-lab" if new_kind else "/bms"), "저장" if bm else what ~ " 만들기", after=none if bm else "만들면 " ~ what ~ " 화면이 열리고, 다음에 할 일을 알려 드려요.") }}
 </form>
 {% endblock %}

@@ -67,7 +67,7 @@ def for_dept(d: DeptOpportunity, opps: Sequence[Opportunity], suggestions: int, 
         name, more = d.candidates[0].solution.name, len(d.candidates) - 1
         what = f"“{name}” 외 {more}개를" if more else f"“{name}”{josa(name, '을/를')[len(name):]}"
         return NextStep("make", Say("영업기회로 만들어요.", f"{what} 함께 제안해요."), "영업기회 만들기", url,
-                        Action("영업기회 만들기", f"/opportunities/new?dept_opportunity_id={d.id}"), Action("솔루션 바꾸기", f"{url}#candidates"), when=now)
+                        Action("영업기회 만들기", f"/opportunities/new?dept_opportunity_id={d.id}"), Action("솔루션 바꾸기", f"{url}?pick=1#candidates"), when=now)
     if running:
         return NextStep("finding", Say("AI가 함께 제안할 것을 찾고 있어요.", "다른 화면에 가도 계속돼요."), "AI가 찾는 중", url, when="AI가 일하는 중")
     if suggestions:
@@ -99,8 +99,8 @@ def _task(url: str, tasks: list[Initiative], second: Action | None, today: date)
                     tone="warn" if late else "", when=when)
 
 
-def for_bm(db: Session, user: User, bm: BM, ns: NextStep | None, today: date) -> NextStep | None:
-    """사업 모델·신규 사업 상세. `ns` = `next_step.for_bms` 의 값 (볼 수 없으면 None 그대로)."""
+def for_bm(db: Session, user: User, bm: BM, ns: NextStep | None, today: date, failed: bool = False) -> NextStep | None:
+    """사업 모델·신규 사업 상세. `ns` = `next_step.for_bms` 의 값 (볼 수 없으면 None 그대로), `failed` = 마지막 AI 초안을 만들지 못했나."""
     if ns is None:
         return None
     url = f"/bms/{bm.id}"
@@ -108,11 +108,14 @@ def for_bm(db: Session, user: User, bm: BM, ns: NextStep | None, today: date) ->
         used = [(name, key, n) for name, key, n in (("영업기회", "R32-opportunity", len(visibility.visible_rows(db, user, list(bm.opportunities)))),
                                                     ("프로젝트", "R31-project", len(visibility.visible_rows(db, user, list(bm.projects))))) if n]
         if not used:
-            return replace(ns, text="이 모델로 제안할 고객을 찾아요.", when="아직 쓴 곳이 없어요")
+            return replace(ns, text=Say("이 모델로 제안할 고객을 찾아요.", "찾으면 영업기회로 만들어요."), when="아직 쓴 곳이 없어요")
         name, key, n = used[0]
-        return replace(ns, text="이 모델로 또 제안해요.", when=f"{name} {n}건에서 쓰는 중", secondary=Action("쓰는 곳 보기", f"{url}#rel-{key}"))
-    if ns.code == "choose":  # 안마다 "이 안 쓰기" 가 있어 큰 버튼은 두지 않는다
-        return replace(ns, text=Say("마음에 드는 안을 골라요.", "고른 안은 이 화면에 옮겨지고, 그다음에 고칠 수 있어요."), when=f"AI가 안 {len(bm.ideas)}개를 만들었어요", primary=None, secondary=ns.secondary)
+        return replace(ns, text=Say("이 모델로 또 제안해요.", "제안할 고객이 있으면 영업기회로 만들어요."), when=f"{name} {n}건에서 쓰는 중", secondary=Action("쓰는 곳 보기", f"{url}#rel-{key}"))
+    if ns.code == "choose":  # 초안마다 "이 초안 쓰기" 가 있어 큰 버튼은 두지 않는다. 버튼 글에 "안"(案)만 쓰면 "안 쓰기"(쓰지 않음)로 읽힌다
+        return replace(ns, text=Say("마음에 드는 초안을 골라요.", "고르면 이 화면에 옮겨지고, 그다음에 고칠 수 있어요."), when=f"AI가 초안 {len(bm.ideas)}개를 만들었어요", primary=None, secondary=ns.secondary)
+    if ns.code == "ideas":
+        what = "무엇을 묶어 어떻게 팔지 AI가 써 봐요."
+        return replace(ns, text=Say("AI 초안을 다시 받아요." if failed else "AI 초안을 받아요.", what), when="AI 초안을 만들지 못했어요" if failed else "아직 적은 것이 없어요", hue="check" if failed else "")
     if ns.code == "stage" and (tasks := _open_tasks(db, user, bm.initiatives)):
         return _task(url, tasks, ns.primary, today)
     return ns
@@ -137,4 +140,7 @@ def for_material(s: Solution, ns: NextStep | None, state: str, used: int, source
         return None
     if state == "unopened" and source:
         return replace(ns, code="open", text=Say("원래 글을 열어 확인해요.", "맞는 내용이면 쓸 곳에 붙여요."), when="본문을 못 읽었어요", hue="check", primary=Action("원래 글 열기", source), secondary=ns.primary)
-    return replace(ns, text=Say("이 자료를 쓸 곳에 붙여요.", "제안이나 사업 방향의 근거가 돼요."), when="아직 안 씀")
+    if state == "none" and not s.candidate_memo:  # 출처가 없는 자료를 근거로 쓰라고 권하지 않는다. 찾은 출처를 메모에 적으면 아래의 보통 말로 바뀐다
+        return replace(ns, code="source", text=Say("출처부터 찾아요.", "출처가 없어 그대로 근거로 쓸 수 없어요. 찾으면 메모에 적어 둬요."), when="출처가 없어요", hue="check",
+                       primary=Action("메모에 출처 적기", f"/research/candidates/{s.id}#r-memo"), secondary=ns.primary)
+    return replace(ns, text=Say("이 자료를 쓸 곳에 붙여요.", "출처를 확인한 뒤에 근거로 써요." if state == "none" else "제안이나 사업 방향의 근거가 돼요."), when="아직 안 씀")

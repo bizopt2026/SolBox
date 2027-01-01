@@ -46,7 +46,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
     sols = {s.id: s for s in db.scalars(select(Solution).where(Solution.id.in_({i for x in (bm.ideas or []) for i in x.get("solution_ids", [])})).execution_options(**candidates.WITH))} if bm.ideas else {}
     need_ids = {i for x in (bm.ideas or []) for i in x.get("need_ids", [])}
     needs = {n.id: n for n in db.scalars(select(CustomerNeed).where(CustomerNeed.id.in_(need_ids)))} if need_ids else {}
-    ns = next_step_sources.for_bm(db, user, bm, next_step.for_bms(db, user, [bm], ai_off=gate.ai_is_off(request)).get(bm.id), date.today())
+    ns = next_step_sources.for_bm(db, user, bm, next_step.for_bms(db, user, [bm], ai_off=gate.ai_is_off(request)).get(bm.id), date.today(), failed=job is not None and job.status == "failed")
     return render(
         request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error,
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
@@ -133,7 +133,7 @@ def create(
     mirror.sync(bm)
     resync_objects(db, mirror, opps.dependents(db, bm))  # 솔루션 카드의 BM 줄
     alignment.request(db, bm, user.id, request)  # 신규 사업이고 합의된 방향이 있으면 정렬 점검 (2026-12-02)
-    return once.done(notices.redirect(f"/bms/{bm.id}", "created.bm"))
+    return once.done(notices.redirect(f"/bms/{bm.id}", "created.bm_new" if kind == ontology.BM_KIND_NEW else "created.bm"))
 
 
 @router.get("/{bm_id}")

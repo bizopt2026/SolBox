@@ -190,7 +190,7 @@ def test_research_pages_show_question_run(app, db, kim, admin_client, settings, 
     assert EDGE_QUESTIONS[0] in run and "KT클라우드가 모듈형" in run
     assert "2026-12-01" in run and "확인하지 못한 점" in run and "김영업" in run and "질문 조사" in run
     assert admin_client.get("/research?q=모듈형").text.count(f">{EDGE_TOPIC}</strong>") == 1
-    assert "질문 의뢰" in admin_client.get("/admin/research").text
+    assert "질문 맡기기" in admin_client.get("/admin/research").text
 
 
 def test_home_latest_research_ignores_question_runs(app, db, kim, settings, fake_claude):

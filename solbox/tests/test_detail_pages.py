@@ -51,6 +51,9 @@ def test_header_actions_respect_delete_permission(user_client, db):
         head = re.search(r'<header class="page-header detail">.*?</header>', page, re.S).group(0)
         if path in NEW_LOOK:  # 삭제는 "더 보기" 맨 아래로 (새 모양 2027-01-01)
             assert "/delete" not in head and NEW_LOOK[path] in head
+            if path == "/bms":  # 쓰는 기록이 있는 사업 모델은 서버가 지우지 않으므로 버튼 대신 까닭을 적는다
+                assert "지울 수 없어요" in page and f"{path}/{mine[path].id}/delete" not in page
+                continue
             assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in page.split('id="more"')[1].split('<aside class="daside"')[0]
             assert "/delete" not in user_client.get(f"{path}/{others[path].id}").text
             continue

@@ -108,7 +108,7 @@ def test_new_business_says_write_it_yourself_when_ai_is_off(world, db, monkeypat
 def test_new_business_with_drafts_is_chosen_line_by_line(world, db):
     b = _new(db, world, ideas=[IDEA, {**IDEA, "name": "구독형"}])
     page = _page(world, f"/bms/{b.id}")
-    assert _blue(page) == [] and 'id="ai-ideas"' in page and page.count("이 안 쓰기</button>") == 2
+    assert _blue(page) == [] and 'id="ai-ideas"' in page and page.count("이 초안 쓰기</button>") == 2
     assert world["me"].post(f"/bms/{b.id}/ideas/0/apply", follow_redirects=False).status_code == 303
     assert 'data-next="stage"' in _strip(_page(world, f"/bms/{b.id}"))
 
