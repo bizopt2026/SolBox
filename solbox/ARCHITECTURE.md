@@ -208,6 +208,7 @@ flowchart LR
 | 2027-01-01 | `next_step_sources.py`, 틀 `_look.html`(상세들이 함께 쓰는 핵심 정보·더 보기·지우기)과 `research/_material_places.html`. 신규 사업의 단계 길은 `_look_stage.html`, 입찰 공고의 이어진 것은 `_look_linked.html`. 화면 안내용 주소 값 `?prev=`(사업 모델 단계)·`?undo_id=`(본부 건 솔루션)는 되돌리기 버튼만 그림. DB·주소 변경 없음 | 나머지 상세 새 모양 PR |
 | 2027-01-01 | 3번 `slide_match.py`·`slide_edit.py`, 주소 `/proposals/{번호}/outline/slides/{장}/spot`(문장 하나 고치기·빼기·적기), 구성안 JSON 의 장에 `handled`(고치거나 뺀 곳의 수)와 `slide_undo` 에 `act`. `…/check-all` 은 없앰. DB 변경 없음 | 구성안 확인 쉽게 PR |
 | 2027-01-01 | 3번 `outline_view.py`·`slide_text.py`. 구성안 화면 주소의 `did`(방금 한 일)와 `edit`(글 고치기를 편 채로). `proposals/` 틀에 `_slide_pic`·`_slide_content`·`_deck_notes`·`_deck_more`·`_regen`·`_linked` 더함, `_job_failed` 없앰. DB 변경 없음 | 구성안과 PPT 새 모양 PR |
+| 2027-01-01 | `intake.saved_count`·`left_out`·`unreadable_advice`, `HANGUL_EXTS`. DB·주소 변경 없음 | 올린 파일과 할 일의 말 맞춤 PR |
 | 2027-01-01 | `activities.prefill_from(…, user)` 가 시작한 기록의 고객까지 채움(볼 수 있는 기록에서만), `today_work.home_follow_ups`, 알림 코드 `activity_created_list`. DB·주소 변경 없음 | 활동 기록 잇기와 글 맞춤 PR |
 | 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |

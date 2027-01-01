@@ -149,12 +149,12 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "memo_see_short": ("warn", "아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
-    "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
+    "intake_uploaded": ("ok", "파일을 올렸어요. 다 읽으면 AI 초안을 보여 드려요."),
     "intake_analyzing": ("ok", "정리를 시작했어요. 다른 화면에 가도 계속돼요."),
-    "intake_applied": ("ok", "정리안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
+    "intake_applied": ("ok", "AI 초안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
     "intake_discarded": ("ok", "이 묶음을 버렸어요. 올린 원본 파일은 남아 있어요."),
     "intake_rechecked": ("ok", "다시 확인할 수 있게 풀었어요."),
-    "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
+    "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 내용을 확인한 뒤 저장해 주세요."),
     "cards_need_map": ("warn", "이름이나 회사 열을 찾지 못했어요. 어느 열인지 직접 골라 주세요."),
     "cards_remap": ("ok", "열을 다시 고를 수 있어요."),
     "already_applied": ("warn", "이미 저장된 묶음이에요."),
@@ -204,7 +204,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 할 일을 끝냈어요."),
     "fu_bulk_none": ("warn", "고른 것 가운데 남은 할 일이 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
-    "fu_mine_all": ("ok", "내 할 일로 가져왔어요."),
+    "fu_mine_all": ("ok", "할 일을 내 담당으로 받았어요."),
     "fu_unmine": ("ok", "되돌렸어요. 담당이 처음대로 돌아왔어요."),
     "fu_mine_none": ("warn", "받을 할 일이 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
@@ -471,7 +471,7 @@ def _fu_mine_notice(value: str) -> Notice | None:
 
 
 def _review_done_notice(value: str) -> Notice | None:
-    """`<후속 조치>.<고객 니즈>` → "확인했어요. 할 일 2건을 저장했어요." """
+    """`<할 일>.<고객 니즈>` → "확인했어요. 할 일 2건을 저장했어요." """
     n = _numbers(value, 2)
     if n is None:
         return None
