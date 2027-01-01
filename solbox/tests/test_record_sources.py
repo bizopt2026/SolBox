@@ -232,20 +232,21 @@ def test_deleting_the_source_clears_the_number(app, user_client, db, base):
     db.commit()
     db.expire_all()
     assert _where(p) == ("opportunity", None) and (p.updated_at, p.updated_by_id) == before
-    assert _said(user_client.get(f"/projects/{p.id}").text) == "영업기회 지워진 기록"
+    assert _said(user_client.get(f"/projects/{p.id}").text) == "지워진 기록"
 
 
-def test_a_source_deleted_without_clearing_says_gone_only_when_sure(app, db, teams):
-    """번호가 남은 채 지워진 기록(옛 코드): 모두 보는 사람에게만 지워졌다고 하고, 다른 사람에게는 볼 수 없는 기록과 똑같이 말한다."""
+def test_a_deleted_source_says_the_same_to_everyone(app, db, teams):
+    """무엇이 지워졌는지(종류)도 말하지 않고, 보는 사람에 따라 다르지 않다. 번호가 남은 채 지워진 것(옛 코드)도 같다."""
     from tests.conftest import make_user
 
     make_user(db, "boss", role="admin")
     bm, proj = teams["bm"], teams["proj"]
-    bm.source_id, proj.source_type, proj.source_id = 9999, "customer", 9999
-    db.commit()
-    assert _said(_login(app, "boss").get(f"/bms/{bm.id}").text) == "제안 건 지워진 기록"
-    assert _said(_login(app, "kim").get(f"/bms/{bm.id}").text) == "다른 팀의 기록"
-    assert _said(_login(app, "kim").get(f"/projects/{proj.id}").text) == "고객 지워진 기록"
+    for number in (9999, None):
+        bm.source_id, proj.source_type, proj.source_id = number, "customer", number
+        db.commit()
+        for who in ("boss", "kim", "park"):
+            assert _line(_login(app, who).get(f"/bms/{bm.id}").text) == '<span class="muted">지워진 기록</span>'
+        assert _line(_login(app, "kim").get(f"/projects/{proj.id}").text) == '<span class="muted">지워진 기록</span>'
 
 
 def test_a_newer_record_with_the_old_number_is_not_the_source(app, db, base):
@@ -261,7 +262,7 @@ def test_a_newer_record_with_the_old_number_is_not_the_source(app, db, base):
     db.commit()
     o.created_at = p.created_at + timedelta(hours=1)
     db.commit()
-    assert _said(_login(app, "boss").get(f"/projects/{p.id}").text) == "영업기회 지워진 기록"
+    assert _said(_login(app, "boss").get(f"/projects/{p.id}").text) == "지워진 기록"
 
 
 def test_merging_customers_moves_the_number(db, base, settings):

@@ -33,6 +33,15 @@ HIDDEN, GONE = "다른 팀의 기록", "지워진 기록"
 BESIDE = ("customer", "partner")  # 상세의 핵심 정보에 늘 보이는 기록
 
 
+def _born(db: Session, code: str, number: int | None):
+    """그 번호의 기록이 생긴 때. 지워졌으면 None. 볼 수 없는 기록과 지워진 기록을 가리려고 때만 읽는다 (이름과 팀은 읽지 않는다)."""
+    if number is None:
+        return None
+    model = SOURCES[code]
+    with visibility.unfiltered(db):
+        return db.scalar(select(model.created_at).where(model.id == number).execution_options(**candidates.WITH))
+
+
 def _row(db: Session, code: str, number: int):
     model = SOURCES[code]
     stmt = select(model).where(model.id == number)
@@ -68,11 +77,11 @@ def view(db: Session, user: User, obj) -> dict:
     code, number = obj.source_type, obj.source_id
     if code not in SOURCES:
         return {"record": False, "top": False, "label": "", "name": SAID.get(code, SAID[None]), "url": None}
-    row = _row(db, code, number) if number is not None else None
-    if row is not None and code not in BESIDE and row.created_at > obj.created_at:
-        row = None  # 이 기록보다 나중에 생겼으면 나온 곳일 수 없다: 지워진 번호를 새 기록이 물려받은 것 (합치는 고객·파트너는 남는 쪽이 더 나중일 수 있어 보지 않는다)
-    if number is None or row is None and (visibility.sees_all(user) or SOURCES[code] not in visibility.SCOPED):  # 뒤쪽: 나온 곳을 모르는 옛 코드가 지운 기록
-        return {"record": True, "top": code not in BESIDE, "label": ontology.label(code), "name": GONE, "url": None}
+    born = _born(db, code, number)
+    # 이 기록보다 나중에 생겼으면 나온 곳일 수 없다: 지워진 번호를 새 기록이 물려받은 것 (고객·파트너는 합칠 때 남는 쪽이 더 나중일 수 있어 보지 않는다)
+    if born is None or code not in BESIDE and born > obj.created_at:  # 지워졌다: 누구에게나 똑같이, 무엇이었는지는 말하지 않는다
+        return {"record": True, "top": False, "label": "", "name": GONE, "url": None}
+    row = _row(db, code, number)
     if not visibility.sees(db, user, row):
         return {"record": True, "top": True, "label": "", "name": HIDDEN, "url": None}
     material = candidates.is_candidate(row)
@@ -91,7 +100,7 @@ def _name(db: Session, user: User, code: str, row) -> str:
 
 
 def forget(session: Session) -> None:
-    """기록을 지울 때 그 번호를 가리키던 나온 곳의 번호를 비운다 (종류는 남겨 "지워진 기록"으로 보인다). `guards` 가 저장 직전에 부른다.
+    """기록을 지울 때 그 번호를 가리키던 나온 곳의 번호를 비운다 (화면은 누구에게나 "지워진 기록"이라고만 한다). `guards` 가 저장 직전에 부른다.
     고친 사람과 고친 때는 그대로다."""
     gone: dict[str, list[int]] = {}
     for obj in session.deleted:
