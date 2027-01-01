@@ -3451,6 +3451,7 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .t-card .t-list:not(:has(.t-m)) { display: none; }
   .detail-look .t-card .t-comp:not(:focus-within):has(textarea:placeholder-shown) > .row { display: none; }
 }
+.detail-look .breadcrumb > a { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }  /* 상세의 경로에서 고객 이름은 줄이지 않는다: 핵심 정보에 또 적지 않기 때문이다 */
 /* 솔루션 상세의 소개: 긴 설명은 두 줄만 보이고 누르면 펴진다 */
 .about-one { margin: 0; font-size: var(--fs-card); font-weight: var(--fw-mid); word-break: keep-all; overflow-wrap: anywhere; }
 .about-text { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
