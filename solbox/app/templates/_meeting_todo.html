@@ -11,7 +11,7 @@
     {% if source %}<a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>{% else %}<span class="fu-task">{{ f.task }}</span>{% endif %}
     <small class="fu-src">{% if source %}{% if f.who_kind != "mine" %}<span class="fu-who">{{ f.who_text }}</span> · {% endif %}<span class="fu-from">{% if f.activity.date %}{{ ui.short_date(f.activity.date, today) }} {% endif %}{{ f.activity.title or "활동 기록" }}</span>에서{% for cid, name in f.customers if name not in (f.activity.title or "") %} · <a href="/customers/{{ cid }}">{{ name }}</a>{% endfor %}{% else %}<span class="fu-who">{{ f.who_text }}</span>{% endif %}</small>
   </div>
-  {% if f.done %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
+  {% if f.done %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ f.mark }}"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
   {% elif f.who_kind == "none" %}{{ take_form(f) }}
   {% else %}<form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"{% if f.ask %} data-confirm="{{ f.ask }}" data-ok="끝냈어요"{% endif %}><input type="hidden" name="done" value="1"><button type="submit" class="button{{ " primary" if primary }}" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>{% endif %}
 </li>
@@ -22,7 +22,7 @@
 <li class="fu todo just-done" id="fu-{{ f.id }}" role="status" tabindex="-1" data-just-done>
   <span class="todo-due none">끝냈어요</span>
   <div class="fu-body"><span class="fu-task">{{ f.task }}</span></div>
-  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
+  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ f.mark }}"><button type="submit" class="button ghost" aria-label="되돌리기: {{ f.task | truncate(60) }}" data-fu-toggle>되돌리기</button></form>
 </li>
 {% endmacro %}
 
@@ -31,6 +31,6 @@
 <div class="flash ok fu-notice" role="status">
   {% if toggled.undone or not toggled.done %}<span class="flash-text">{{ "되돌렸어요. " if toggled.undone }}다시 남은 일이에요: <b>{{ toggled.task | truncate(40) }}</b></span>
   {% else %}<span class="flash-text"><b>{{ toggled.task | truncate(40) }}</b> 끝냈어요.{% if next %} 다음 할 일: {{ next }}{% endif %}</span>
-  <form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+  {% if toggled.mark %}<form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ toggled.mark }}"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}{% endif %}
   <a class="flash-x" href="{{ dismiss }}" aria-label="알림 닫기">닫기</a>
 </div>{% endif %}{% endmacro %}

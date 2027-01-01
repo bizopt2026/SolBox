@@ -23,7 +23,7 @@
     <small class="fu-src">{{ r.source }}{% if not r.mine %} · {{ "담당 " ~ f.owner if f.owner else "담당 없음" }}{% endif %}</small>
   </div>
   {% if not (f.owner or "").strip() and f.owner_user_id is none %}{{ take_form(f) }}{% else %}
-  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="button" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>{% endif %}
+  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><input type="hidden" name="done" value="1"><button type="submit" class="button" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>{% endif %}
 </li>
 {% else %}{% set o = r.opp %}
 <li class="fu todo{{ " long-act" if r.short | length > 5 }}" data-opp="{{ o.id }}">

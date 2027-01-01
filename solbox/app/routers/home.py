@@ -226,7 +226,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
     out = {"when": when, "late": late, "note": r["source"] + (f" · {r['passed']}" if r["type"] != "follow_up" and not late and r["passed"] else ""), "second": None}
     if r["type"] == "follow_up":
         f = r["fu"]
-        return {**out, "text": f["task"], "href": f"/activities/{f['activity'].id}", "primary": {"label": "끝냈어요", "post": f"/follow-ups/{f['id']}/toggle", "fields": (), "toggle": True, "aria": f"끝냈어요: {f['task'][:60]}"}}
+        return {**out, "text": f["task"], "href": f"/activities/{f['activity'].id}", "primary": {"label": "끝냈어요", "post": f"/follow-ups/{f['id']}/toggle", "fields": (("done", "1"),), "toggle": True, "aria": f"끝냈어요: {f['task'][:60]}"}}
     o, act, step = r["opp"], r["act"], r["step"]
     if step is not None and act is step.primary:  # 띠의 말 그대로: 위 작은 글은 때, 큰 글은 할 일, 나머지는 밑에
         big, rest = step.parts
@@ -276,7 +276,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
         take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
         taken_undo=fu_lib.taken_undo(request), cont_max=today_work.CONTINUE_SHOWN,
-        toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
+        toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM)), user) if fu_toggled else None,
         work=[w for w in work if w["n"]],
         nav_called_count=lambda: called,
         nav_ready_count=lambda: intake["ready_count"],

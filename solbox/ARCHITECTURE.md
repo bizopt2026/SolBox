@@ -299,3 +299,4 @@ flowchart LR
 | 2027-01-01 | 상세의 단계 길을 `_look_stage.html` `stage_path` 하나로 모으고 `opportunities/_stage_path.html` 을 지움. `new_customer.missing`, `proposals.SOLUTION_FIRST`, `app.js` 의 `data-keep-form`(적던 값을 그 창에만 기억). 주소·폼 이름·DB 변경 없음 | 다섯 번째 채점 고침 (단계·만들기) PR |
 | 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
 | 2027-01-01 | `opportunities.bulk_key`·`bulk_moves`: 한꺼번에 바꾼 묶음을 단계 이력의 바꾼 때로 알아봄. `POST /opportunities/bulk-stage` 가 `undo` 를 더 받음. `guards.lock_rows`(여러 줄 잠그기, 고친 때는 그대로), `bids.first_up`. DB 변경 없음 | 목록 다듬기 PR |
+| 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |
