@@ -201,34 +201,6 @@ def test_shelf_hides_from_the_board_and_comes_back(user_client, db):
     assert _all(db)[0].candidate_shelved_at is None
 
 
-def _undo_form(page):
-    form = re.search(r'<form[^>]*class="inline-form stage-undo".*?</form>', page, re.S)
-    return dict(re.findall(r'name="(\w+)" value="([^"]*)"', form.group(0))) if form else None
-
-
-def test_shelf_undo_takes_back_only_my_own_press(app, user_client, db):
-    """되돌리기는 내가 보관한 것만 꺼낸다: 동료가 먼저 보관해 둔 것에는 나오지 않고, 그사이 다시 보관했으면 그대로 둔다."""
-    from fastapi.testclient import TestClient
-
-    _r, _p, s = _material(user_client, db)
-    url, board = f"/research/candidates/{s.id}/shelf", {"referer": "http://testserver/research/candidates"}
-    mine = user_client.post(url, data={"on": "1"}, headers=board, follow_redirects=False)
-    form = _undo_form(user_client.get(mine.headers["location"]).text)
-    assert list(form) == ["seen"]
-    make_user(db, "other")
-    other = TestClient(app)
-    other.post("/login", data={"username": "other", "password": "pw1234"})
-    late = other.post(url, data={"on": "1"}, headers=board, follow_redirects=False)  # 이미 보관한 것을 다시 누름
-    assert "undo_id" not in late.headers["location"] and _undo_form(other.get(late.headers["location"]).text) is None
-    other.post(url)
-    other.post(url, data={"on": "1"})  # 꺼냈다가 다시 보관
-    again = _all(db)[0].candidate_shelved_at
-    r = user_client.post(url, data=form, headers=board, follow_redirects=False)
-    assert nloc(r) == "/research/candidates?notice=candidate_shelf_kept" and _all(db)[0].candidate_shelved_at == again
-    r = user_client.post(url, data={"seen": again.isoformat()}, headers=board, follow_redirects=False)
-    assert nloc(r) == "/research/candidates?notice=candidate_unshelved" and _all(db)[0].candidate_shelved_at is None
-
-
 def test_memo_does_not_lose_what_someone_else_wrote(user_client, db, settings):
     _r, _p, s = _material(user_client, db)
     user_client.post(f"/research/candidates/{s.id}/memo", data={"memo": "먼저 쓴 글", "was": ""})

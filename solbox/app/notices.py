@@ -280,7 +280,6 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "candidate_unpicked": ("ok", "되돌렸어요. 담기 전으로 돌아왔어요."),
     "candidate_unpick_kept": ("warn", "그 사이 메모나 연결이 생겨 되돌리지 않았어요. 자료는 그대로 있어요."),
     "candidate_shelved": ("ok", "보관했어요. '보관'에서 다시 꺼낼 수 있어요."),
-    "candidate_shelf_kept": ("warn", "그 사이 다시 보관해서 그대로 뒀어요."),
     "candidate_unshelved": ("ok", "보관한 자료를 다시 꺼냈어요."),
     "already_registered": ("warn", "이미 담은 자료예요."),
     "cowork_registered": ("ok", "AI 제안대로 자료로 담았어요. 이 항목의 대화도 자료를 따라가요."),
