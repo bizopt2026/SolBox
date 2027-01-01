@@ -129,6 +129,15 @@ def test_dept_steps_from_finding_to_making():
     assert _say(ns)[1:] == ("영업기회로 만들어요", ["영업기회 만들기", "솔루션 바꾸기"]) and ns.parts[1] == "“주차장 태양광”을 함께 제안해요."
 
 
+def test_picking_by_hand_opens_inside_the_strip(db, world):
+    d = _dept(db)
+    html = _page(world["me"], f"/dept-opportunities/{d.id}")
+    assert html.count(">직접 고르기<") == 1 and '<details class="ns-form" id="ns-pick">' in _strip(html) and 'name="solution_id"' in _strip(html) and 'id="h-cand"' not in html
+    bad = world["me"].post(f"/dept-opportunities/{d.id}/candidates", data={"solution_id": "", "reason": "적던 까닭"})
+    assert bad.status_code == 400 and '<details class="ns-form" id="ns-pick" open>' in bad.text and "적던 까닭" in bad.text
+    assert 'id="ns-pick" open' in _page(world["me"], f"/dept-opportunities/{d.id}?pick=1")
+
+
 @pytest.mark.parametrize("kw,say", [({"status_bucket": "won"}, "본부가 수주했어요"), ({"status_bucket": "excluded"}, "본부가 제외했어요"), ({"active": False}, "본부 엑셀에서 빠진 건이에요"),
                                     ({"review_status": "skip"}, "함께 제안할 것이 없다고 표시했어요")])
 def test_dept_rows_that_ended_recommend_nothing_but_keep_the_way(db, world, kw, say):

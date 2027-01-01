@@ -58,7 +58,7 @@ def dept_closed(d: DeptOpportunity) -> bool:
 def for_dept(d: DeptOpportunity, opps: Sequence[Opportunity], suggestions: int, running: bool, ai_off: bool, today: date) -> NextStep | None:
     url = f"/dept-opportunities/{d.id}"
     now = " · ".join(x for x in (f"본부 {ontology.DEPT_OPP_BUCKETS.get(d.status_bucket, '')}", format_amount(d.amount)) if x)
-    pick = Action("직접 고르기", f"{url}#pick")
+    pick = Action("직접 고르기", f"{url}?pick=1", form="pick")  # 띠 안에서 펴는 폼
     if opps:
         return _made(url, opps, f"만든 때 · {ui.near_date(opps[-1].created_at, today)}")
     if dept_closed(d):

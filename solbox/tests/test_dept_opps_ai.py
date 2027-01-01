@@ -106,7 +106,7 @@ def test_apply_drops_hold_or_deleted_solution(user_client, db):
     db.delete(s2)
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "곧 보류" not in page.split('id="ai"')[1].split("</section>")[0]  # 보류가 된 솔루션은 초안에 보이지 않는다
+    assert "곧 보류" not in page  # 보류가 된 솔루션은 초안에 보이지 않는다
     assert dept_opps.apply_suggestion(db, d, s1.id) == dept_opps.GONE
     db.commit()
     db.expire_all()

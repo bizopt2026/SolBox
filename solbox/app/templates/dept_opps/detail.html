@@ -10,8 +10,7 @@
 {% set base = "/dept-opportunities/" ~ d.id %}
 {% set P = ont.TYPES["dept_opportunity"].props %}
 {% set aig = ai_gate() %}
-{% macro add_form(open=false) %}
-<details class="r-write" id="pick"{% if open %} open{% endif %}><summary class="button small">직접 고르기</summary>
+{% macro pick_form() %}
   <form method="post" action="{{ base }}/candidates" class="dept-cand-add">
     {% set sopts = [("", "솔루션 고르기")] %}{% for s in solutions %}{% set _ = sopts.append((s.id, s.name)) %}{% endfor %}
     <div class="fgrid">
@@ -20,8 +19,9 @@
     </div>
     <div class="row"><button type="submit" class="small">고르기</button></div>
   </form>
-</details>
 {% endmacro %}
+{% set pick_open = error is not none or "pick" in request.query_params %}
+{% set finding = ns and ns.code == "find" %}{# 아직 고른 것도 추천도 없으면 "직접 고르기"는 띠 안에서 펴진다: 아래에 같은 버튼을 두지 않는다 #}
 {% macro ai_part() %}{# AI 업셀링 포인트 (초안, 2026-12-31): 권할 말 → 근거 자료·확신·솔루션 → 이걸로/버리기. 고르면 솔루션은 source="ai" 후보가 되고 근거 자료는 이 건에 붙는다 #}
 <div class="dept-ai-slot stack" id="ai"{% if suggestions %} aria-labelledby="h-ai"{% endif %}>
   {% if ai_running %}
@@ -46,7 +46,7 @@
   {% endif %}
   <div class="row">
     {% if not ai_running and not (ns and ns.code == "find" and ns.primary and ns.primary.ai) %}<form method="post" action="{{ base }}/ai"><button type="submit" class="small"{{ ai_attrs(aig, "dept-ai-note") }}>{{ "AI에게 다시 추천받기" if d.ai_checked_at else "AI에게 추천받기" }}</button></form>{% endif %}
-    {{ add_form(error is not none or "pick" in request.query_params) }}
+    {% if not finding %}<details class="r-write" id="pick"{% if pick_open %} open{% endif %}><summary class="button small">직접 고르기</summary>{{ pick_form() }}</details>{% endif %}
   </div>
   {{ ai_note(aig, id="dept-ai-note") }}
 </div>
@@ -54,6 +54,7 @@
 <div class="detail-look">
 {% call page_header(d.name or d.code, crumbs=ui.crumbs("dept_opportunity", d.name or d.code), cls="detail", sub="최근 엑셀에서 빠졌어요" if not d.active else none) %}<a class="button ghost" href="{{ base }}/edit">고치기</a>{% endcall %}
 {{ form_error(error) }}
+{% if finding %}{% set pick_html %}{{ pick_form() }}{% endset %}{% set ns_forms, ns_open = {"pick": pick_html}, "pick" if pick_open else none %}{% endif %}
 {% include "_next_step.html" %}
 {% if flash and request.query_params.get("undo_id") and not our_opps %}{% for c in d.candidates if c.solution_id | string == request.query_params.get("undo_id") and c.source != "ai" %}<form method="post" action="{{ base }}/candidates/{{ c.solution_id }}/remove" class="stage-undo" data-flash-undo><span class="muted">방금 {{ josa(c.solution.name, "을/를") }} 골랐어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endfor %}{% endif %}
 {% if not ns %}<p class="stage-side-now"><b>{% if d.review_status == "skip" %}함께 제안할 것이 없다고 표시했어요{% elif not d.active %}본부 엑셀에서 빠진 건이에요{% elif d.status_bucket == "won" %}본부가 수주했어요{% else %}본부가 제외했어요{% endif %}</b>{% if d.review_status == "skip" %} 다시 보려면 "고치기"에서 {{ P.review_status }}를 바꿔요{% endif %}</p>{% endif %}
@@ -63,6 +64,7 @@
 <div class="dgrid">
   {{ key_info([(P.client, d.client), (P.amount, amount), (P.expected_date, expected), (P.dept, [d.dept, d.team] | select | join(" · ")), (P.owner, d.owner), ("본부 상태", ont.DEPT_OPP_BUCKETS.get(d.status_bucket)), (P.review_status, ([ont.DEPT_OPP_JOINED if our_opps, ont.DEPT_OPP_REVIEW.get(d.review_status) if not our_opps or d.review_status != ont.DEPT_OPP_REVIEW_DEFAULT] | select | join(" · "))), (P.memo, d.memo)], edit=base ~ "/edit") }}
   <div class="dmain">
+    {% if not (finding and ns.primary.ai) or d.ai_checked_at or (job and job.status == "failed") %}
     <section class="card stack" id="candidates" aria-labelledby="h-cand">
       <div class="card-head"><h2 id="h-cand">함께 제안할 것{% if d.candidates %} <span class="count">{{ d.candidates | length }}</span>{% endif %}</h2></div>
       {% if d.candidates %}
@@ -77,6 +79,7 @@
       {% if our_opps %}<details class="r-write"><summary class="button small ghost">다른 솔루션 더 찾기{% if suggestions %} · AI 추천 {{ suggestions | length }}개{% endif %}</summary>{{ ai_part() }}</details>
       {% else %}{{ ai_part() }}{% endif %}
     </section>
+    {% endif %}
     {% set work = [(P.category, d.category), (P.progress, (d.progress ~ "%") if d.progress is not none else ""), (P.participation, d.participation), (P.remark, d.remark)] | selectattr(1) | list %}
     {% if work %}
     <section class="card" aria-labelledby="h-work">

@@ -3311,7 +3311,7 @@ a.fl-v:hover { color: var(--brand); }
 .detail-look .idea-list > .idea:first-child { border-top: 0; }
 .detail-look .idea-list form { align-self: flex-start; }
 .detail-look .card.linked.r-body > h3:first-child { margin-top: 0; }
-.detail-look .cowork button.primary:not(:disabled) { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-mid); }  /* 파란 버튼은 지금 할 일 하나: 아래 AI 대화의 보내기·반영은 보통 버튼 (팀 대화와 같다) */
-.detail-look .cowork button.primary:not(:disabled):hover { background: var(--sunken); }
+.detail-look .cowork .primary:not(:disabled) { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-mid); }  /* 파란 버튼은 지금 할 일 하나: 아래 AI 대화의 보내기·반영은 보통 버튼 (팀 대화와 같다) */
+.detail-look .cowork .primary:not(:disabled):hover { background: var(--sunken); }
 .t-empty > p { margin: 0 0 var(--s2); }
 .t-no > small { display: block; margin-top: var(--s1); color: var(--ink-3); font-size: var(--fs-small); }
