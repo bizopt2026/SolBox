@@ -360,6 +360,12 @@ def close_reasons(stage: str) -> dict[str, str]:
 OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
                               "won_approved_on", "won_amount", "joint_win", "joint_with")  # 뒤 넷: '27 목표 수주 확정 칸 (2026-12-15, 함께한 곳은 2027-01-01)
 
+# 수주한 솔루션 (2027-01-01, app/won_solutions.py). 이력은 제 표(`opportunity_won_solution_changes`)에 남긴다: 위 목록에 넣으면 이름표를 모르는 옛 판의 상세가 열리지 않는다.
+# 미리 골라 둔 것을 손대지 않고 저장한 것은 사람이 확인한 것으로 말하지 않는다
+WON_SOLUTIONS_KEPT, WON_SOLUTIONS_PICKED = "kept", "picked"
+WON_SOLUTIONS_UNSURE = "미리 골라 둔 그대로이고 사람이 확인하지 않음"  # 지식 사본의 말
+WON_SOLUTION_STATES = {WON_SOLUTIONS_KEPT: "미리 골라 둔 그대로", WON_SOLUTIONS_PICKED: "직접 확인"}
+
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
 GOAL_TEAM_NAME = "사업개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
 GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
@@ -454,6 +460,7 @@ LINK_ACTIONS = {"added": "이음", "removed": "풂"}  # 연결 이력(link_chang
 LINK_HISTORY_RECENT = 15  # 상세 화면 "연결 이력" 에 보이는 줄 수
 # 연결 이력에 남기는 단일 키 칸 연결 (2026-12-02): 기록끼리 이어지고 나중에 바뀔 수 있는 것. 부모-자식(자료·후속 조치·올린 파일 …),
 # 작성자·유래·분야·담당 사용자는 넣지 않는다 (기록의 속성이고, 담당·방향은 칸 이력에도 남는다)
+OWN_LINK_HISTORY = ("R64",)  # 제 이력 표가 있어 연결 이력에는 남기지 않는 연결 표 관계 (app/won_solutions.py)
 LINK_HISTORY_FK = ("R1", "R2", "R10", "R12", "R13", "R25", "R26", "R27", "R29", "R30", "R31", "R32", "R35", "R38", "R39", "R40", "R41", "R50", "R51",
                    "R58")  # R58 본부 영업기회의 고객 (사람이 고르고 바꾼다)
 # 글 이력 (2026-12-02): 고치면 옛 글·새 글이 text_changes 에 남는 자유 글 칸. 이름표는 유형 속성 이름(props). 코드 값 칸과
@@ -955,6 +962,7 @@ _TYPE_LIST = [
                "amount": "예상 금액", "expected_close": "결정될 날", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "까닭", "close_note": "까닭 메모", "checks": "확인 항목", "contacts": "고객 담당자",
                "won_approved_on": "결재일", "won_amount": "수주 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "won_solutions": "수주한 솔루션",
                "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
@@ -1522,6 +1530,8 @@ RELATIONS: tuple[Relation, ...] = (
     _r("R61", "관련된다", "opportunity", "contract", "N:M", "link", "opportunity_contracts", "기본 계약 하나를 영업기회 여러 건이 함께 가리킬 수 있다"),
     _r("R62", "맺었다", "project", "contract", "N:M", "link", "project_contracts", "물리 열은 business_id. 본계약·유지보수 계약처럼 여럿"),
     _r("R63", "바꾼다", "contract", "contract", "N:1", "fk", "contracts.parent_id", "서명 뒤 변경 계약 → 원 계약. 원 계약을 지우면 비운다"),
+    _r("R64", "수주했다", "opportunity", "solution", "N:M", "link", "opportunity_won_solutions",
+       "수주할 때 실제로 들어간 솔루션. 사람이 확인했는지는 opportunities.won_solutions_state (비면 안 적음)"),
 )
 
 # ======================================================================================
@@ -1536,6 +1546,7 @@ HOLDERS = {"suggestion": "research_report", "direction": "proposal"}
 # 따라가지 않는 저장된 관계와 그 이유 (비어 있지 않아야 한다)
 UNTRAVERSED = {
     "R63": "변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다",
+    "R64": "사람이 확인했는지(won_solutions_state)와 지금 수주인지를 함께 봐야 뜻이 있어 app/won_solutions.py 로만 읽는다. 영업기회 상세의 '수주 확정' 에 보인다",
     "R16": "방향은 제안 건의 JSON 안에만 있어 따라갈 대상 기록이 없다 (선택한 방향의 솔루션은 R14 로 따라간다)",
     "R17": "근거는 방향·장·제안 안의 지식 사본 경로 글자라 대상 기록이 없다. 해석은 parse_rel / sources.py",
     "R36": "분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다",
@@ -1622,6 +1633,7 @@ for _key, _pairs in {
     "R60": {("contract", "partner"): "상대방(파트너)", ("partner", "contract"): "계약 기록"},
     "R61": {("opportunity", "contract"): "관련 계약", ("contract", "opportunity"): "영업기회"},
     "R62": {("project", "contract"): "계약", ("contract", "project"): "프로젝트"},
+    "R64": {("opportunity", "solution"): "수주한 솔루션", ("solution", "opportunity"): "이 솔루션을 수주한 영업기회"},
 }.items():
     VIEW_LABELS.update(_vl(_key, _pairs))
 

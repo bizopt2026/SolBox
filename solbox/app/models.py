@@ -64,6 +64,14 @@ opportunity_solutions = Table(
     Column("solution_id", ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True),
 )
 
+# 수주할 때 실제로 들어간 솔루션 (2027-01-01, R64). 검토한 솔루션(R28)과 따로 둔다: 읽고 쓰는 법은 app/won_solutions.py
+opportunity_won_solutions = Table(
+    "opportunity_won_solutions",
+    Base.metadata,
+    Column("opportunity_id", ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True),
+    Column("solution_id", ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True),
+)
+
 # 영업기회에 이어진 담당자 (영업 D, R52). 같은 고객의 담당자만 잇는다 (응용 규칙: app/contacts.py)
 opportunity_contacts = Table(
     "opportunity_contacts",
@@ -378,6 +386,9 @@ class Opportunity(Stamped, Base):
     won_approval_ref: Mapped[str] = mapped_column(String, default="", server_default="")  # 품의 근거 (문서 이름·번호 메모)
     joint_win: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", active_history=True)  # 공동 수주 표시
     joint_with: Mapped[str] = mapped_column(String, default="", server_default="", active_history=True)  # 함께 수주한 곳 (부서·영업채널 이름)
+    # 수주한 솔루션(`won_solutions`)을 남겼는가 (2027-01-01, ontology.WON_SOLUTION_STATES). 비어 있으면 안 적은 것이다 (옛 기록은 짐작해 채우지 않는다)
+    won_solutions_state: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)
+    won_solutions_saved = False  # 이번에 저장하는 중인가 (칸이 아니다: `won_solutions.save` 가 켜고 guards 가 이력을 남긴 뒤 끈다)
     # 이 영업기회가 나온 바깥 정보 (2027-01-01, app/opportunity_sources.py): 유형 코드 "bid_notice"·"dept_opportunity" 와 그 번호. 직접 만들었거나 옛 기록이면 비어 있다
     source_type: Mapped[str | None] = mapped_column(String, nullable=True)
     source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 응용 수준 키 (유형이 둘이라 제약이 없다)
@@ -390,6 +401,7 @@ class Opportunity(Stamped, Base):
     bm: Mapped[BM | None] = relationship(back_populates="opportunities")
     project: Mapped[Project | None] = relationship()
     solutions: Mapped[list[Solution]] = relationship(secondary=opportunity_solutions, back_populates="opportunities")
+    won_solutions: Mapped[list[Solution]] = relationship(secondary=opportunity_won_solutions)  # 수주한 솔루션 (R64). `won_solutions_state` 와 함께 읽는다
     activities: Mapped[list[Activity]] = relationship(secondary=activity_opportunities, back_populates="opportunities")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="opportunity")
     contracts: Mapped[list[Contract]] = relationship(secondary="opportunity_contracts", back_populates="opportunities")  # 관련 계약 (R61, 2026-12-21)
@@ -532,6 +544,21 @@ class OpportunityFieldChange(Base):
     evidence: Mapped[str] = mapped_column(Text, default="", server_default="")  # AI 제안을 반영한 줄의 근거 문장 (영업 B). 옛 DB 는 migrate 가 칸을 더한다
 
     opportunity: Mapped[Opportunity] = relationship(back_populates="field_changes")
+
+
+class OpportunityWonSolutionChange(Base):
+    """수주한 솔루션(R64)을 남기거나 고친 저장 한 번 (2027-01-01). guards 가 단계 이력과 같은 때로 남긴다.
+    값은 "남긴 방식:솔루션 번호들"(예: picked:3,7), 안 적은 것은 빈 글 (`won_solutions.parse`). 이름은 넣지 않는다."""
+
+    __tablename__ = "opportunity_won_solution_changes"
+    field = "won_solutions"  # `history.differs` 가 묶는 이름 (칸이 아니다)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
+    old_value: Mapped[str] = mapped_column(Text, default="", server_default="")
+    new_value: Mapped[str] = mapped_column(Text, default="", server_default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
 
 class OpportunityCheck(Base):

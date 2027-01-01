@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app import candidates, needs as needs_lib, ontology, visibility
 from app.ai.tasks import aliases_of, normalize_name
 from app.korean import josa
-from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, OpportunityFieldChange, OpportunityStageChange, Project, Proposal, TextChange, User
+from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, OpportunityFieldChange, OpportunityStageChange, OpportunityWonSolutionChange, Project, Proposal, TextChange, User
 from app.ui import FieldError
 
 L_OPP, L_BM, L_PROJECT, L_NEED = (ontology.label("opportunity"), ontology.label("bm"), ontology.label("project"), ontology.term("customer_need"))
@@ -323,7 +323,7 @@ def dependents(db: Session, obj) -> list:
     """`obj`(영업기회·BM)의 사본이 적히거나 `obj` 를 적는 다른 대상: 고객·BM·프로젝트·솔루션·활동 기록(니즈 출처 포함)·따르는 프로젝트·영업기회·과제(R55)."""
     if isinstance(obj, Opportunity):
         need_activities = [n.activity for n in needs_of(db, obj)]
-        return _unique([obj.customer, obj.bm, obj.project, *obj.solutions, *obj.activities, *need_activities])
+        return _unique([obj.customer, obj.bm, obj.project, *obj.solutions, *obj.won_solutions, *obj.activities, *need_activities])
     if isinstance(obj, BM):
         return _unique([*obj.solutions, *obj.projects, *obj.opportunities, *obj.initiatives])
     return []
@@ -583,7 +583,7 @@ def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
 
 
 def edited_since_stage(db: Session, opp: Opportunity) -> bool:
-    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)의 값이 달라졌나 (고쳤다가 도로 돌려놓았으면 아니다).
+    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주), 수주한 솔루션의 값이 달라졌나 (고쳤다가 도로 돌려놓았으면 아니다).
     단계를 되돌리면 이 글은 지워지거나 옛 값으로 바뀌므로, 그 뒤에 누가 고쳤으면 되돌리지 않는다 (2027-01-01)."""
     from app import history
 
@@ -592,7 +592,8 @@ def edited_since_stage(db: Session, opp: Opportunity) -> bool:
         return False
     fields = db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last)).all()
     notes = db.scalars(select(TextChange).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last)).all()
-    return history.differs(fields) or history.differs(notes)
+    solutions = db.scalars(select(OpportunityWonSolutionChange).where(OpportunityWonSolutionChange.opportunity_id == opp.id, OpportunityWonSolutionChange.changed_at > last)).all()
+    return history.differs(fields) or history.differs(notes) or history.differs(solutions)
 
 
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
@@ -772,7 +773,10 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
 
     stage_at = {ch.changed_at: ch.to_stage for ch in opp.stage_changes}  # 같은 저장(같은 시각)의 단계: 새 사유 이름은 새 단계로,
     stage_before = {ch.changed_at: ch.from_stage for ch in opp.stage_changes}  # 옛 사유 이름은 옛 단계로 찾는다
-    ids = {ch.changed_by_id for ch in (*opp.stage_changes, *opp.field_changes)}
+    from app import won_solutions
+
+    won = won_solutions.history_lines(db, opp)
+    ids = {ch.changed_by_id for ch in (*opp.stage_changes, *opp.field_changes)} | {r["by_id"] for r in won}
     ids |= {int(v) for ch in opp.field_changes if ch.field == "owner_user_id" for v in (ch.old_value, ch.new_value) if v.isdigit()}
     ids.discard(None)
     names = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
@@ -806,6 +810,7 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
              "by": names.get(ch.changed_by_id, ""), "source": ch.source or "", "evidence": ch.evidence or ""} for ch in opp.stage_changes if ch.from_stage]  # 만들 때 줄(옛 단계 없음)은 뺀다
     rows += [{"at": ch.changed_at, "field": ch.field, "old": shown(ch.field, ch.old_value, ch.changed_at, old=True), "new": shown(ch.field, ch.new_value, ch.changed_at),
               "by": names.get(ch.changed_by_id, ""), "source": ch.source, "evidence": ch.evidence or ""} for ch in opp.field_changes]
+    rows += [{"at": r["at"], "field": "won_solutions", "old": r["old"], "new": r["new"], "by": names.get(r["by_id"], ""), "source": "", "evidence": ""} for r in won]
     for r in rows:
         r["label"] = ontology.prop("opportunity", _HISTORY_LABEL.get(r["field"], r["field"]))
         r["when"] = short_date(r["at"].date(), today) if r["at"] else ""

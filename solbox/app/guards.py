@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, object_session
 
 from app import idmarks  # noqa: F401  (지운 번호를 다시 쓰지 않는 번호 처리기를 단다)
 from app import ontology
-from app.models import BM, Activity, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
+from app.models import BM, Activity, Customer, CustomerNeed, FollowUp, FormToken, Opportunity, OpportunityCheck, OpportunityFieldChange, OpportunityStageChange, OpportunityWonSolutionChange, Partner, Proposal, Report, ReportPlanItem, Solution, SolutionBusinessType, Stamped, User, Strategy, Initiative, WorkspaceChange
 from app.db import get_db
 from app.security import require_user
 
@@ -342,6 +342,7 @@ def _stamp_report_dates(session: Session, uid, now: datetime) -> None:
             history.stamp(session, obj, uid, now)
         elif isinstance(obj, Opportunity):
             _stamp_field_changes(session, obj, uid, now)
+            _stamp_won_solutions(session, obj, uid, now)
             if obj in session.new:
                 old = ""
             else:
@@ -383,6 +384,21 @@ def _stamp_field_changes(session: Session, obj: Opportunity, uid, now: datetime)
         if old != new:
             session.add(OpportunityFieldChange(opportunity=obj, field=field_name, old_value=old, new_value=new,
                                                changed_at=now, changed_by_id=uid, source=source, evidence=evidence))
+
+
+def _stamp_won_solutions(session: Session, obj: Opportunity, uid, now: datetime) -> None:
+    """수주한 솔루션이나 남긴 방식이 바뀌었으면 한 줄 (app/won_solutions.py). 단계 이력과 같은 때라 수주를 되돌릴 때 함께 찾는다."""
+    from app import won_solutions
+
+    state, rows = sa_inspect(obj).attrs.won_solutions_state.history, sa_inspect(obj).attrs.won_solutions.history
+    saved, obj.won_solutions_saved = obj.won_solutions_saved, False
+    if obj in session.new or not (saved or state.has_changes() or rows.has_changes()):  # 만들 때는 받지 않는 값이다
+        return
+    was = (state.deleted[0] if state.deleted else None) if state.has_changes() else obj.won_solutions_state
+    old = won_solutions.text(was, [s.id for s in (*rows.unchanged, *rows.deleted)])
+    new = won_solutions.text(obj.won_solutions_state, [s.id for s in obj.won_solutions])
+    if old != new or (saved and new and sa_inspect(obj).attrs.stage.history.has_changes()):  # 앞 수주와 같은 값이어도 이번 수주에서 남긴 때를 적는다
+        session.add(OpportunityWonSolutionChange(opportunity_id=obj.id, old_value=old, new_value=new, changed_at=now, changed_by_id=uid))
 
 
 def _stamp_workspace_changes(session: Session, obj, uid, now: datetime) -> None:

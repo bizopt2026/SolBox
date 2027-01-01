@@ -7,7 +7,7 @@
 솔박스는 회사 PC 한 대(Windows)에서 도는 파이썬 웹 서버(FastAPI)예요. 직원은 사내망에서 브라우저로 접속하고, 데이터는 그 PC 의 SQLite 파일과 `data_dir` 폴더에 있어요. AI 는 같은 PC 에 설치한 Claude CLI 를 불러서 써요. 회사 PC 는 저장소 `main` 을 pull 만 해서 새 판을 받아요.
 
 - 무엇을 하는 앱인지는 [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md), 화면 값은 [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), 작업 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md)에 있어요.
-- 업무 대상과 관계(R1~R63)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
+- 업무 대상과 관계(R1~R64)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
 
 ## 1. 한눈에 보기
 
@@ -75,7 +75,7 @@ flowchart LR
 | `app/templates/` | 화면 틀 (매크로 `_macros.html`, 연결 카드 `_related.html`, 셸 `base.html`) |
 | `app/static/` | `app.css` 하나·`app.js`·`htmx.min.js`, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 글과 함께. 바깥 주소·CDN 을 부르지 않아요 |
 | `app/ui.py`, `notices.py`, `said.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 영업기회 알림을 그 기록의 값으로 쓰기와 되돌리기, 전체 검색, 캐시·압축 |
-| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R63 의 단일 정의 |
+| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R64 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/file_texts.py` | 솔루션·사업 방향·과제 자료에서 뽑은 글의 보관본(대상마다 하나인 `자료글.md`) 읽기·쓰기·빼기 |
 | `app/leftovers.py` | 통째로 지운 솔루션·사업 방향·과제의 올린 원본 지우기: 지울 때(`after_delete`, 파일마다 따로)와 시작할 때(`clean_at_start`, 삭제 기록과 꼭 맞는 것만). 남은 것은 `AppSetting` `leftover_originals` → 운영 경고 줄 |
@@ -96,6 +96,7 @@ flowchart LR
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
 | `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것과 그 뒤 사람이 더하고 뺀 것). 조합(`pipeline_stats.combos`), 지난 사유(`past_results.py`), 지식 사본(`knowledge.py`)이 함께 쓰는 기준 |
+| `app/won_solutions.py` | 수주한 솔루션(R64): 이번 수주에서 남긴 것만 읽기, 미리 고르기, 저장, 되돌리기, 변경 이력 글 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
@@ -303,3 +304,4 @@ flowchart LR
 | 2027-01-01 | `guards.hold`: 되돌리기가 쓰기 잠금을 먼저 잡고 다시 읽은 뒤 판단함(보는 것과 지우는 것 사이에 다른 저장이 끼지 못함). 지워진 기록에 잇는 저장도 "지운 기록" 안내(`guards.is_gone_error`). DB 변경 없음 | 되돌리기와 저장이 겹칠 때 PR |
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
+| 2027-01-01 | 3번 `won_solutions.py`, `GET·POST /opportunities/{번호}/won-solutions`, `/close` 의 `won_pick`·`won_first`·`won_solution_ids`. 표 `opportunity_won_solutions`·`opportunity_won_solution_changes` 와 빈 값 허용 칸 `opportunities.won_solutions_state` 를 더함 | 수주한 솔루션 PR |

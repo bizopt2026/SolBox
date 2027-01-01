@@ -402,6 +402,7 @@ def _by_hand(w) -> dict[str, tuple]:
         "intake.apply": (f"/intake/{w.ready.id}/apply", {"data": {"skip_act1": "on"}}, 400),
         "intake.cards_map": (f"/intake/{w.cards.id}/cards-map", {"data": {"header_row": "99"}}, 400),
         "opportunities.close": (f"/opportunities/{w.lead.id}/close", {"data": {"stage": "won"}}, 400),
+        "opportunities.save_won_solutions": (f"/opportunities/{w.won.id}/won-solutions", {"data": {"_rev": _own_old(w.won), "won_pick": "1"}}, 409),
         "opportunities.save_win_date": (f"/opportunities/{w.won.id}/win-date", {"data": {"_rev": _own_old(w.won), "won_approved_on": "2027-01-05"}}, 409),
         "opportunities.convert": (f"/opportunities/{w.lead.id}/convert", {}, 400),
         "partners.link_same_company": (f"/partners/{i['/partners']}/same-company", {"data": {"customer_id": "999"}}, 400),

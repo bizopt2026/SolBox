@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import aliases, ontology, relations, ui, visibility
+from app import aliases, ontology, relations, ui, visibility, won_solutions
 from app.search import like_pattern
 from app.knowledge import KnowledgeMirror
 from app.opportunities import dependents
@@ -174,7 +174,7 @@ def resync_related(db: Session, mirror: KnowledgeMirror, obj) -> None:
     elif isinstance(obj, Partner):
         related = [*obj.solutions, *activities_linked_to(db, Activity.partners, obj), *([obj.customer] if obj.customer else [])]
     elif isinstance(obj, Solution):
-        related = [*([obj.partner] if obj.partner else []), *activities_linked_to(db, Activity.solutions, obj), *obj.bms, *obj.opportunities]
+        related = [*([obj.partner] if obj.partner else []), *activities_linked_to(db, Activity.solutions, obj), *obj.bms, *obj.opportunities, *won_solutions.deals_with(db, obj.id)]
     elif isinstance(obj, (BM, Opportunity)):
         related = dependents(db, obj)
     else:

@@ -24,7 +24,7 @@ def _table_relations() -> dict[str, str]:
     """연결 표 이름 -> 관계 키 (R4 …). 한 관계가 표 여럿에 걸치면 (R6) 표마다."""
     out = {}
     for r in ontology.RELATIONS:
-        if r.storage == "link":
+        if r.storage == "link" and r.key not in ontology.OWN_LINK_HISTORY:
             for table in r.physical.split():
                 out[table] = r.key
     return out
