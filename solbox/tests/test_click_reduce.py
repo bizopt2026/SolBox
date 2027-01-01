@@ -29,7 +29,7 @@ def test_won_form_offers_project_checked(user_client, db):
     o = _opp(db)
     page = user_client.get(f"/opportunities/{o.id}/close?to=won").text
     assert 'name="make_project" value="1" checked' in page and 'name="project_offer"' in page
-    assert 'value="가나 주차장 태양광"' in page and "함께 만들어요" in page and "바꾸면 바로 저장돼요" in page  # 무엇이 만들어지는지는 프로젝트 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
+    assert 'value="가나 주차장 태양광"' in page and '<span class="known-l">프로젝트</span> <span class="known-v">함께 만들어요</span>' in page  # 무엇이 만들어지는지 버튼 위의 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
     lost = user_client.get(f"/opportunities/{o.id}/close?to=lost").text
     assert "make_project" not in lost and "data-summary" not in lost
 
@@ -170,12 +170,12 @@ def make_other_memo(db):
 
 # ---------- 업무 보고 한눈에 (A안) ----------
 
-def test_report_defaults_to_overview_with_three_columns(user_client, db):
+def test_report_defaults_to_overview_with_everything_on_one_screen(user_client, db):
     rep = _report(db, W2)
     page = user_client.get(f"/reports/{rep.id}").text
     assert 'aria-current="step"' in page and "한눈에" in page
-    assert 'action="/reports/%d/quick"' % rep.id in page and "검토한 것 모두 저장하고 확정" in page and "data-summary" in page
-    assert "지난 실적" in page and "지난 계획 점검" in page and "다음 계획" in page
+    assert 'action="/reports/%d/quick"' % rep.id in page and "저장하고 확정" in page and "data-summary" in page
+    assert "이 기간의 숫자" in page and "실적 요약 글" in page and "지난 계획 점검" in page and "다음 계획" in page
 
 
 def test_report_quick_saves_check_plan_and_confirms(user_client, db):

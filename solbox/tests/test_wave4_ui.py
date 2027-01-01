@@ -87,10 +87,10 @@ def test_stepper_steps_are_in_page_anchors_with_state(user_client, db, settings)
 def test_context_cards_when_a_direction_is_selected(user_client, db, settings):
     p = refining_proposal(db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    for label in ("선택한 방향", "연결된 것"):
+    for label in ("고른 방향", "연결된 것"):
         assert f'aria-label="{label}"' in html
-    side = html.split('<aside class="daside"', 1)[1]
-    assert "전력비 절감 패키지" in side and 'href="#directions"' in side and "바꾸기" in side and "근거 0 · 확인할 점 0" in side
+    side = html.split('<aside class="daside"', 1)[1].split("</aside>")[0]
+    assert "전력비 절감 패키지" in side and 'href="#directions"' in side and "바꾸기" in side and "근거 0건" in side
 
 
 def test_context_cards_without_selection_have_no_direction_card(user_client, db, settings):

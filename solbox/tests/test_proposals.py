@@ -45,8 +45,9 @@ def test_create_proposal(user_client, db):
     page = user_client.get(f"/proposals/{p.id}")
     assert page.status_code == 200
     assert "한빛병원" in page.text and "에너지 절감 쪽으로" in page.text
-    for section in ("directions", "chat", "outline", "deck"):
+    for section in ("directions", "target"):
         assert f'id="{section}"' in page.text
+    assert all(name in page.text.split('class="stepbar"')[1].split("</nav>")[0] for name in ("다듬기", "구성안", "PPT"))  # 남은 단계는 단계 길에
 
 
 def test_display_title_variants(db):

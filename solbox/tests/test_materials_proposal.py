@@ -385,7 +385,10 @@ def test_customer_buttons_warn_when_the_proposal_leans_on_unverified_material(ap
         materials.remove(db, "proposal", p.id, shut)
     db.commit()
     assert materials.withheld(p.outline) == []
-    assert all(user_client.get(u).text.count(NOTICE) == 2 for u in pages)  # 제목 줄과 제안서 상자, 구성안 화면은 제안서 상자와 Claude 로 내보내기
+    assert [user_client.get(u).text.count(NOTICE) for u in pages] == [1, 2]  # 띠 밑의 안내, 구성안 화면은 Claude 로 내보내기에도
+    for u in pages:  # 접지 않고, 내려받기 버튼 바로 밑에
+        top = user_client.get(u).text.split("</header>", 1)[1].split('class="stepbar"', 1)[0]
+        assert top.count(NOTICE) == 1 and "<details" not in top
     user_client.post(f"/proposals/{p.id}/deck")
     db.expire_all()
     assert p.deck_name and all(NOTICE in user_client.get(u).text for u in pages)

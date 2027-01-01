@@ -77,7 +77,7 @@ def test_forms_without_the_joint_box_leave_the_mark_alone(db, world, path):
 def test_a_date_in_another_year_says_which_year_it_counts_for(db, world):
     o = _opp(db, world)
     r = _close(world["me"], o, won_approved_on="2026-12-29", won_amount="1억", make_project="")
-    assert _said(r) == "수주를 축하해요! 결재일이 2026년이라 올해가 아니라 2026년 실적이에요."
+    assert _said(r) == "수주는 저장됐어요. 계약서는 나중에 올려도 돼요. 결재일이 2026년이라 올해가 아니라 2026년 실적이에요."
     assert "2026년 실적" in world["me"].get(f"/opportunities/{o.id}").text
     r = _save(world["me"], o, won_approved_on="2025-12-29")
     assert "2025년 실적이에요" in _said(r)
@@ -124,7 +124,7 @@ def test_the_small_form_never_wipes_a_saved_date(db, world):
 def test_says_after_saving_that_the_amount_is_still_the_estimate(db, world):
     o = _opp(db, world, amount=35 * EOK // 10)
     r = _close(world["me"], o, won_approved_on="2027-03-02")
-    assert "수주를 축하해요! 프로젝트도 만들었어요." in _said(r) and "예상 금액 그대로예요" in _said(r)
+    assert "수주는 저장됐어요. 프로젝트도 만들었어요. 계약서는 나중에 올려도 돼요." in _said(r) and "예상 금액 그대로예요" in _said(r)
     assert "예상 금액과 같아요" in world["me"].get(f"/opportunities/{o.id}").text
     p = _opp(db, world, name="고친 건", amount=35 * EOK // 10)
     assert nloc(_close(world["me"], p, won_approved_on="2027-03-02", won_amount="3.2억")).endswith("notice=won_converted")

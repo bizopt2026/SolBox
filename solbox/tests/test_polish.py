@@ -131,14 +131,14 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert "다시 남은 할 일로 돌렸어요" in user_client.get(r2.headers["location"]).text
+    assert ("다시 남은 할 일로 돌렸어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_offers_undo(user_client, db):
     fu = _follow_up(db)
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver/activities/{fu.activity_id}"}, follow_redirects=False)
     assert r.headers["location"] == f"/activities/{fu.activity_id}?fu_toggled={fu.id}"  # 맨 위 알림이 보이게 줄로 내려가지 않는다
-    assert "끝냈어요" in user_client.get(r.headers["location"]).text
+    assert "</b> 끝냈어요." in user_client.get(r.headers["location"]).text
 
 
 def test_notice_ignores_a_bad_or_unknown_number(user_client):

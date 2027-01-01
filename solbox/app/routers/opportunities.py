@@ -189,7 +189,7 @@ def _board_undo(db: Session, request: Request):
 
 @router.get("")
 def list_opportunities(
-    request: Request, q: str = "", stage: str = "", page: str = "1", who: str = "", stale: str = "", ai: str = "", align: str = "", view: str = "", moved: str = "",
+    request: Request, q: str = "", stage: str = "", page: str = "1", who: str = "", stale: str = "", ai: str = "", align: str = "", view: str = "", moved: str = "", pick: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     found = search_by_name(db, Opportunity, q, Customer.name, joins=(Opportunity.customer,),
@@ -200,14 +200,16 @@ def list_opportunities(
     now = _today()
     contacts = opps.activity_touches(db, found)  # 목록·보드의 "마지막 접촉" = 활동 기록 일자만 (6차 F4, 8차 F2)
     touches = opps.last_touches(db, found, contacts)  # 멈춘 사유의 기준일 (활동이 없으면 만든 날)
-    stale_all = {o.id: opps.stale_badges(o, now, touches[o.id]) for o in found}  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
+    care = {o.id: opps.stale_reasons(o, now, touches[o.id]) for o in found}  # 멈춘 까닭 (걸러 보기 칩과 줄의 글)
+    care_in = {"1": lambda o: bool(care[o.id]), **{c: (lambda o, c=c: opps.care_chip(care[o.id]) == c) for c in ontology.OPPORTUNITY_CARE_CHIPS}}  # "1" 은 까닭이 하나라도 있는 건 모두 (홈의 "챙겨야 할 건")
     if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
         # 기본 순서는 진행 중이 위이고 급한 건부터 (2027-01-01), 같으면 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
         found.sort(key=lambda o: opps.urgent_key(o, now, touches[o.id]))
-    stale_on = stale == "1"
-    if stale_on:
-        found = [o for o in found if stale_all[o.id]]
-    ai_all = oai.pending_counts(db, [o.id for o in found])  # 반영 대기 AI 제안 수 (영업 B)
+    stale = stale if stale in care_in else ""
+    before_care = found  # 칩마다의 건수는 그 칩으로 바꿔 눌렀을 때 나오는 줄 수다: 지금 켜진 칩만 빼고 센다
+    if stale:
+        found = [o for o in found if care_in[stale](o)]
+    ai_all = oai.pending_counts(db, [o.id for o in before_care])  # 반영 대기 AI 제안 수 (영업 B)
     ai_on = ai == "1"
     if ai_on:
         found = [o for o in found if ai_all.get(o.id)]
@@ -221,7 +223,10 @@ def list_opportunities(
     moved_n = sum(1 for o in found if o.id in moved_ids)
     if moved_on:
         found = [o for o in found if o.id in moved_ids]
-    who_n, who_total = opps.who_counts(found, user), len(found)
+    stages = ontology.OPPORTUNITY_OPEN_STAGES if stage == ontology.OPPORTUNITY_FILTER_OPEN else (stage,) if stage in ontology.OPPORTUNITY_STAGES else ontology.OPPORTUNITY_STAGES
+    stage = stage if len(stages) < len(ontology.OPPORTUNITY_STAGES) else ""  # 틀린 값은 전체
+    counted = [o for o in found if o.stage in stages]  # 담당 칩의 수도 고른 단계 안에서 센다: 누르면 나오는 줄 수와 같게
+    who_n, who_total = opps.who_counts(counted, user), len(counted)
     found, who = opps.who_filter(found, user, who)
     who_choices = [c for c in ontology.OPPORTUNITY_WHO if c[0] != "team" or user.team_id is not None]
     who_tabs = ui.seg_tabs(request, "who", who_choices, who_n, who, who_total)
@@ -229,22 +234,21 @@ def list_opportunities(
     counts = Counter(o.stage for o in found)  # 구분 탭의 건수: 검색어·걸러 보기를 적용한 목록 기준
     counts[ontology.OPPORTUNITY_FILTER_OPEN] = sum(counts[c] for c in ontology.OPPORTUNITY_OPEN_STAGES)
     total = len(found)
-    if stage == ontology.OPPORTUNITY_FILTER_OPEN:
-        found = [o for o in found if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
-    elif stage in ontology.OPPORTUNITY_STAGES:
-        found = [o for o in found if o.stage == stage]
-    else:
-        stage = ""
+    found = [o for o in found if o.stage in stages]
     pg = paginate(found, page)
     # 단계는 목록 위 "건수 고르기" 한 줄에서 고른다 (2027-01-01: 탭 줄과 합계 줄을 하나로). 진행 중·실패·보류는 "조건 고르기" 안
     tabs = ui.seg_tabs(request, "stage", [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"), *ontology.OPPORTUNITY_STAGES.items()], counts, stage, total)
     cells = opps.stage_cells(tabs, board_rows)
     other_tabs = [t for t in tabs if t.code and t.code not in ontology.OPPORTUNITY_FLOW and (t.count or t.active)]
-    stale_n = sum(1 for o in found if stale_all.get(o.id))
+    rest = [o for o in before_care if (not ai_on or ai_all.get(o.id)) and (not align_on or o.id in off_ids) and (not moved_on or o.id in moved_ids)]
+    rest = [o for o in opps.who_filter(rest, user, who)[0] if o.stage in stages]
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("stale", "page", "notice", "nt", "undo_id", "prev")]
     from urllib.parse import urlencode
 
-    stale_href = "/opportunities?" + urlencode(keep + ([] if stale_on else [("stale", "1")]))
+    care_chips = [{"label": label, "count": sum(1 for o in rest if care_in[c](o)), "on": stale == c, "href": ("/opportunities?" + urlencode(keep + ([] if stale == c else [("stale", c)]))).rstrip("?")}
+                  for c, label in [(c, label) for c, (label, _) in ontology.OPPORTUNITY_CARE_CHIPS.items()] + ([("1", "챙겨야 할 건")] if stale == "1" else [])]
+    care_chips = [c for c in care_chips if c["count"] or c["on"]]  # 0건이면 그리지 않는다
+    picking = pick == "won" and view != "board"  # 홈의 "수주 적기"로 온 때: 줄마다 "수주로 바꾸기"
     keep_ai = [(k, v) for k, v in request.query_params.multi_items() if k not in ("ai", "page", "notice", "nt", "undo_id", "prev")]
     ai_href = ("/opportunities?" + urlencode(keep_ai + ([] if ai_on else [("ai", "1")]))).rstrip("?")
     ai_n = sum(1 for o in found if ai_all.get(o.id))
@@ -266,12 +270,12 @@ def list_opportunities(
         undo_opp, closed = _board_undo(db, request), opps.recent_closes(board_rows, now, db)
         open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
-                      who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
+                      who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips,
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=columns, closed=closed, open_stage=open_stage,
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=undo_opp, **common)
     return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
-                  who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
+                  who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips, picking=picking,
                   why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                   align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids,
                   moved_on=moved_on, moved_n=moved_n, moved_href=moved_href, moved_ids=moved_ids)

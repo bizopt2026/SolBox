@@ -25,7 +25,7 @@ def test_known_codes_have_korean_text_and_tone():
 def test_valued_codes_use_the_ontology_labels():
     assert notices.lookup("stage.tapping").text == "고객 반응 확인으로 바꿨어요."
     assert notices.lookup("stage.boxed").text == "제안 준비됨으로 바꿨어요."
-    assert notices.lookup("opportunity_stage.won").text == "수주로 바꿨어요."
+    assert notices.lookup("opportunity_stage.won").text == "수주는 저장됐어요. 계약서는 나중에 올려도 돼요."
     assert notices.lookup("opportunity_stage.negotiating").text == "협상으로 바꿨어요."
 
 
@@ -102,7 +102,7 @@ def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "tapping"}, follow_redirects=False)
     assert "고객 반응 확인으로 바꿨어요." in _follow(user_client, r)
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"}, follow_redirects=False)
-    assert "수주를 축하해요!" in _follow(user_client, r)
+    assert "수주를 축하해요! 수주는 저장됐어요." in _follow(user_client, r)
 
 
 def test_every_post_route_is_triaged_in_the_notice_table(app):

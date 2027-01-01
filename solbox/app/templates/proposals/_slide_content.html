@@ -1,0 +1,36 @@
+{# 장의 글 (구성안 화면의 편 장). s = 장 dict, m = 근거 없는 말을 표시하는 함수 (app/outline_view.Marker). 접지 않는다: 확인하는 사람이 바로 읽어야 한다 #}
+  {% if s.key_message %}<p><strong>{{ m(s.key_message) }}</strong></p>{% endif %}
+  {% if s.subtitle %}<p>{{ m(s.subtitle) }}</p>{% endif %}
+  {% if s.kind in ("bullets", "closing") and s.bullets %}<ul>{% for b in s.bullets %}<li>{{ m(b) }}{% if s.kind == "closing" and s.how and loop.index0 < s.how | length and s.how[loop.index0] %} <span class="muted">{{ m(s.how[loop.index0]) }}</span>{% endif %}{% if s.remains and loop.index0 < s.remains | length and s.remains[loop.index0] %} <span class="muted">남는 문제: {{ m(s.remains[loop.index0]) }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if s.kind in ("kpi", "bullets", "steps") and s.kpis %}{% if s.kind != "kpi" %}<p class="muted">카드 아래 숫자 띠</p>{% endif %}<ul>{% for k in s.kpis %}<li><strong>{{ m(k.value ~ k.unit) }}</strong> {{ m(k.label) }}{% if k.note %} <span class="muted">{{ m(k.note) }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if s.categories and s.series %}
+  <p class="muted">{% if s.kind != "chart" %}카드 아래 {% endif %}{{ ont.CHART_TYPES.get(s.chart_type, "") }} 그래프{% if s.unit %} · 단위 {{ s.unit }}{% endif %}</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>항목</th>{% for x in s.series %}<th>{{ x.name }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for c in s.categories %}{% set r = loop.index0 %}<tr><td>{{ c }}</td>{% for x in s.series %}<td>{{ m(x["values"][r]) if r < x["values"] | length else "" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if s.kind == "diagram" %}
+  <p class="muted">{{ ont.DIAGRAM_TYPES.get(s.diagram_type, "") }} 도식{% if s.center %} · 가운데 {{ s.center }}{% endif %}{% if s.axis_x or s.axis_y %} · 가로축 {{ s.axis_x }} / 세로축 {{ s.axis_y }}{% endif %}</p>
+  {% if s.nodes %}<ol>{% for n in s.nodes %}<li><strong>{{ m(n.label) }}</strong>{% if n.group %} <span class="muted">({{ n.group }})</span>{% endif %}{% if n.detail %} — {{ m(n.detail) }}{% endif %}</li>{% endfor %}</ol>{% endif %}
+  {% endif %}
+  {% if s.note %}<p class="muted">{{ m(s.note) }}</p>{% endif %}
+  {% if s.kind == "two_column" or (s.kind == "diagram" and s.diagram_type == "before_after") %}
+  <div class="twocol">
+    <div><h3>{{ s.left_title }}</h3><ul>{% for b in s.left %}<li>{{ m(b) }}</li>{% endfor %}</ul></div>
+    <div><h3>{{ s.right_title }}</h3><ul>{% for b in s.right %}<li>{{ m(b) }}</li>{% endfor %}</ul></div>
+  </div>
+  {% if s.kind == "diagram" and s.how %}<p class="muted">줄마다 굵은 결론</p><ul>{% for h in s.how if h %}<li>{{ m(h) }}</li>{% endfor %}</ul>{% elif s.decide or s.how %}<ul>{% for b in s.left %}{% set d = (s.decide or [])[loop.index0] | default("") %}{% set h = (s.how or [])[loop.index0] | default("") %}{% if d or h %}<li><strong>{{ b }}</strong>{% if d %} <span class="muted">정할 것: {{ m(d) }}</span>{% endif %}{% if h %} <span class="muted">정하는 방법: {{ m(h) }}</span>{% endif %}</li>{% endif %}{% endfor %}</ul>{% endif %}
+  {% endif %}
+  {% if s.kind == "table" and s.columns %}
+  <div class="tablewrap"><table>
+    <thead><tr>{% for c in s.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in s.rows %}<tr>{% for c in row %}<td>{{ m(c) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% if s.center %}<p class="muted">추천 열: {{ s.center }}</p>{% endif %}
+  {% endif %}
+  {% if s.kind == "bullets" and s.rows %}<p class="muted">카드 안 항목</p><ul>{% for row in s.rows %}{% if row %}<li>{{ m(row | join(" · ")) }}</li>{% endif %}{% endfor %}</ul>{% endif %}
+  {% if s.kind == "steps" and s.steps %}<ol>{% for st in s.steps %}<li><strong>{{ m(st.name) }}</strong>{% if st.detail %} — {{ m(st.detail) }}{% endif %}{% if st.tasks %} <span class="muted">하는 일: {{ m(st.tasks | join(", ")) }}</span>{% endif %}{% if st.output %} <span class="muted">결과물: {{ m(st.output) }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
+  {% if s.variant in ("chart_reasons", "steps_evidence") and s.left_title %}<p class="muted">그래프 제목: {{ s.left_title }}</p>{% endif %}
+  {% if s.variant == "steps_evidence" and s.right %}<p class="muted">{{ s.right_title or "오른쪽 목록" }}</p><ul>{% for b in s.right %}<li>{{ m(b) }}</li>{% endfor %}</ul>{% endif %}
+  {% if s.variant == "split_causes" and s.nodes %}<p class="muted">두 구간</p><ul>{% for n in s.nodes %}<li><strong>{{ m(n.label) }}</strong>{% if n.group %} {{ n.group }}{% endif %}{% if n.detail %} <span class="muted">{{ m(n.detail) }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}

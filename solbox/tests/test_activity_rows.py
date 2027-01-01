@@ -236,7 +236,7 @@ def test_form_shows_ids_and_linked_chip_and_datalist(user_client, db):
     detail = user_client.get(f"/activities/{a.id}").text
     needs = detail.split('id="h-needs"')[1].split("</section>")[0]  # 등록된 고객은 이름이 링크, 아니면 글 (2027-01-01)
     assert f'<a href="/customers/{c.id}">한빛병원</a>' in needs and "미등록" in needs and needs.count('href="/customers/') == 1
-    assert f'action="/follow-ups/{a.follow_ups[0].id}/toggle"' in detail
+    assert '<span class="fu-task">a</span>' in detail and "내 담당으로 받기" in detail  # 담당이 없는 일은 먼저 맡는다 (새 모양 2027-01-01)
 
 
 def test_toggle_by_id_and_by_old_index_url(user_client, db):

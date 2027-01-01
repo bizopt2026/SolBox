@@ -1,72 +1,23 @@
-{# 제안서(PPT) 만들기·내려받기. 구성안이 있을 때만 그린다. 상세 화면과 구성안 화면이 함께 쓴다. #}
-{% if proposal.outline and proposal.outline.slides %}
-{% from "_macros.html" import ai_attrs %}
+{# PPT 파일 (제안 상세의 오른쪽 단). 만들기와 고객용 내려받기는 맨 위 띠의 큰 버튼이 한다: 여기에는 나머지 파일만 둔다 (2027-01-01).
+   아직 안 만들었으면 그리지 않는다 (띠가 말한다). 안내(확인 안 된 자료, 확인 전 내용)는 `_deck_notes.html` 이 늘 펴진 채로 보인다 #}
 {% set job = proposal.active_job %}
 {% set deck_busy = job is not none and job.status in ontology.JOB_ACTIVE %}
-{# `back` 은 이 조각을 넣는 화면이 정한다 (구성안 화면은 "outline", 상세는 비움). 주소로 짐작하지 않는다: 구성안 쪽 POST 오류 화면도 상세 화면이다 #}
 {% set old = proposal.deck_name and deck_is_old(proposal, request.app.state.settings.decks_dir) %}
 {% set stale = proposal.deck_name and not old and deck_is_stale(proposal) %}
-{% set open_checks = unresolved_check_count(proposal.outline) %}
-{% set slides_open = open_check_slides(proposal.outline) %}
-{% set held = withheld_slides(proposal.outline) %}
-{% set sent_title = customer_title(proposal) %}
-{% set retitled = sent_title != display_title(proposal) %}
-{% set outline_old = outline_is_old(proposal.outline) %}
-{# 만들기·내려받기·확인하기는 두 화면 모두 맨 위 띠에 있다: 여기에는 같은 버튼을 또 두지 않는다 (2027-01-01) #}
-{% set ready = proposal.deck_name and not stale and not old %}
-<div class="deck-box stack">
-{% if deck_error %}<p class="error" role="alert">{{ deck_error }}</p>{% endif %}
-{# 안내는 한 상자다 (직관성 개선 2027-01-01). 확인 안 된 자료 안내, 고객용에서 뺀 장, 고객용 제목은 줄여도 지우지 않는다 (보안팀 확인 2026-12-31) #}
-{% if outline_old or leans_unverified(proposal) or open_checks or held or retitled %}
-<div class="notice deck-notes" role="status">
-  {% if leans_unverified(proposal) %}<p class="deck-unverified"><b>확인 안 된 자료를 참고한 제안입니다. 내용을 확인해 주세요.</b></p>{% endif %}
-  {% if outline_old %}<div class="deck-outline-old"><p><b>구성안을 먼저 다시 만들어야 새 품질이 들어가요.</b> 예전 기준으로 만든 구성안이라, PPT만 다시 만들면 글과 그래프는 그대로예요.</p>
-    <p>다시 만들면 직접 고친 내용과 확인 표시는 없어져요. 남길 내용은 <a href="/proposals/{{ proposal.id }}#outline">4번 슬라이드 구성안</a>의 "추가 지시"에 적고 거기서 다시 만들어 주세요.</p>
-    {% if not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/outline" data-confirm="구성안을 다시 만들까요? 직접 고친 내용과 확인 표시는 없어져요." data-ok="다시 만들기"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="만드는 중…">구성안 다시 만들기</button></form>{% endif %}</div>{% endif %}
-  {% if open_checks %}<p class="deck-warn">{% if back != "outline" %}<b>확인할 곳:</b> <span class="deck-open-slides">{% for o in slides_open %}<a href="/proposals/{{ proposal.id }}/outline?open={{ o.index }}#slide-{{ o.index }}" title="{{ o.title }}">{{ o.index + 1 }}장 {{ o.open }}곳{{ " (" ~ ont.CHECK_KINDS.evidence ~ ")" if o.evidence }}</a>{{ ", " if not loop.last }}{% endfor %}.</span> {% endif %}확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요.</p>{% endif %}
-  {% if held %}<p class="deck-held"><b>{{ held | length }}장은 고객용 파일에 넣지 않아요.</b> 확인하지 않은 리서치 자료를 근거로 쓴 장이에요: {% for i in held %}<a href="/proposals/{{ proposal.id }}/outline?open={{ i }}#slide-{{ i }}">{{ i + 1 }}장</a>{{ ", " if not loop.last }}{% endfor %}. 원문을 보고 "확인함"을 누르면 들어가요.</p>{% endif %}
-  {% if retitled %}<p class="deck-title"><b>고객용 파일의 제목은 "{{ sent_title }}"로 넣어요.</b> 제안 제목에 확인하지 않은 리서치 자료의 숫자가 있어요.{% if 0 in held %} <a href="/proposals/{{ proposal.id }}/outline?open=0#slide-0">표지</a>를 확인하면 원래 제목이 들어가요.{% endif %}</p>{% endif %}
-</div>
-{% endif %}
-<div class="file deck-file">
-  <span class="ext" aria-hidden="true">PPT</span>
-  <div class="file-main">
-    {% if old %}
-    <b>다시 만들어 주세요</b>
-    <small>예전에 만든 파일이라 내려받을 수 없어요. 다시 만들면 고객용과 내부 검토용이 새로 생겨요.</small>
-    {% elif proposal.deck_name %}
-    <b>고객용 PPT</b>
-    <small>{{ kdatetime(proposal.deck_built_at) }}에 만들었어요</small>
-    {% if stale %}<small class="bad error">구성안이 바뀌었어요. 다시 만들어 주세요.</small>{% endif %}
-    {% if proposal.deck_removed %}<small class="deck-removed">고객용 파일에서 내부 경로가 든 {{ proposal.deck_removed }}줄을 뺐어요. 내부 검토용에는 그대로 있어요.</small>{% endif %}
-    {% else %}
-    <b>아직 만들지 않았어요</b>
-    <small>구성안 {{ proposal.outline.slides | length }}장으로 PPT 파일을 만들어요.</small>
-    {% endif %}
-  </div>
-  {% if deck_busy %}<div class="file-actions"><span class="muted">AI 작업이 끝난 뒤 만들 수 있어요.</span></div>
-  {% elif back == "outline" and not ready %}<div class="file-actions"><a href="#to-check">맨 위에서 만들기</a></div>{% endif %}
-</div>
-{% if ready %}{% set pdf = deck_pdf(proposal) %}
-<details class="deck-more">
-  <summary>다른 파일과 다시 만들기</summary>
-  <div class="deck-more-body">
-    {% if pdf.exists %}<p><a class="button small" href="/proposals/{{ proposal.id }}/deck/pdf?download=1">고객용 PDF 내려받기</a> <a href="/proposals/{{ proposal.id }}/deck/pdf" target="_blank" rel="noopener">PDF 미리보기</a></p>
-    {% elif pdf.can and not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/deck/pdf">{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}<button type="submit" class="small" data-busy-label="PDF 만드는 중…">고객용 PDF 만들기</button> <span class="muted">30초에서 1분쯤 걸려요.</span></form>{% endif %}
-    <p><a class="button small" href="/proposals/{{ proposal.id }}/deck?version=internal">내부 검토용 PPT</a> <span class="deck-internal">우리끼리 보는 파일이에요. <b>고객에게 보내지 마세요.</b></span></p>
-    {% if not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/deck" class="deck-again"{% if outline_is_legacy(proposal.outline) and not ai_off %} data-confirm="이 구성안은 옛 양식이라 구성안부터 다시 만들어요. 직접 고친 내용과 확인 표시는 없어져요. 계속할까요?" data-ok="다시 만들기"{% endif %}>
-      {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-      <button type="submit" data-busy-label="만드는 중…">다시 만들기</button>
-    </form>{% endif %}
-    {% set look = deck_by_slide(proposal.deck_quality) %}{% if look %}{% set pages = look | rejectattr("slide", "none") | list | length %}
-    <details class="deck-quality"><summary>모양을 손볼 {{ "장 " ~ pages ~ "장" if pages else "곳" }}</summary>
-      <small class="muted">파일은 그대로 쓸 수 있어요. 고치려면 구성안의 글을 고치고 다시 만들어요.</small>
-      <ul>{% for r in look %}<li><b>{{ r.slide ~ "쪽" if r.slide else "전체" }}</b> {% for t in r.texts %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</li>{% endfor %}</ul>
-    </details>{% endif %}
-  </div>
-</details>
-{% endif %}
-</div>
-{% else %}
-<div class="empty"><p class="muted">구성안을 만든 뒤에 PPT를 만들 수 있어요.</p></div>
-{% endif %}
+{% if proposal.deck_name %}{% set pdf = deck_pdf(proposal) %}
+<section class="card deck-box" id="deck" aria-labelledby="h-deck">
+  <div class="card-head"><h2 id="h-deck">파일</h2></div>
+  <ul class="look-rows deck-files">
+  {% if old %}
+    <li><div><b>다시 만들어 주세요</b><small>예전에 만든 파일이라 내려받을 수 없어요. 다시 만들면 고객용과 내부 검토용이 새로 생겨요.</small></div></li>
+  {% else %}
+    <li><div><b>고객용</b> <span class="muted">{{ proposal.outline.slides | length }}장 · {{ kdatetime(proposal.deck_built_at) }}</span>
+      {% if stale %}<small class="bad error">구성안이 바뀌었어요. 다시 만들어 주세요.</small>{% endif %}
+      {% if proposal.deck_removed %}<small class="deck-removed">내부 경로가 든 {{ proposal.deck_removed }}줄을 뺐어요. 내부 검토용에는 그대로 있어요.</small>{% endif %}
+      {% if not stale %}{% if pdf.exists %}<a href="/proposals/{{ proposal.id }}/deck/pdf?download=1">PDF로 받기</a>
+      {% elif pdf.can and not deck_busy %}<form method="post" action="/proposals/{{ proposal.id }}/deck/pdf" class="inline-form"><button type="submit" class="linklike" data-busy-label="PDF 만드는 중…">PDF로 만들기</button></form>{% endif %}{% endif %}</div></li>
+    {% if not stale %}<li><div><b>우리끼리 보는 파일</b><small class="deck-internal"><b>고객에게 보내지 마세요.</b></small><a href="/proposals/{{ proposal.id }}/deck?version=internal">내부 검토용 PPT 받기</a></div></li>{% endif %}
+  {% endif %}
+  </ul>
+</section>
+{% else %}<span id="deck"></span>{# 단계 길의 PPT 가 가리키는 자리 #}{% endif %}

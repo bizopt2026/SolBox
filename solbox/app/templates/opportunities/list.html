@@ -2,26 +2,29 @@
 {% from "_macros.html" import sort_th, page_header, list_tools, empty_list, pager, none_dash, type_box, seg, stage_mark, late_mark %}
 {% from "_next_cell.html" import opp_next_row with context %}
 {% macro toggle(on, href, label, n, cls="", title="") %}<a class="chip{{ " " ~ cls if cls }}{{ " on" if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}{% if title %} title="{{ title }}"{% endif %}>{{ label }} <b>{{ n }}</b>{% if on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endmacro %}
+{% macro won_link(o) %}{% if o.stage in ont.OPPORTUNITY_OPEN_STAGES %}<a class="button small" href="/opportunities/{{ o.id }}/close?to={{ ont.OPPORTUNITY_STAGE_WON }}" aria-label="{{ o.name }} 수주로 바꾸기">수주로 바꾸기</a>{% endif %}{% endmacro %}
 {% block title %}{{ ont.label("opportunity") }}{% endblock %}
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {% set narrowed = q or stage or flt or type_now or who or stale_on or ai_on or align_on or moved_on %}
 {# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만 #}
-{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed else none) %}
-{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>
+{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed and not picking else none) %}
+{% if not picking %}{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>{% endif %}
 {% endcall %}
+{% set hide_owner = who == "mine" %}{# 내 담당만 볼 때는 모든 줄이 같은 이름이라 담당 칸을 뺀다 (모양 규칙 7-9 가) #}
+{% if picking and pg.items %}<p class="pick-say"><b>수주한 건을 고르세요</b> <a href="/opportunities">그만두기</a></p>{% endif %}
 {% set some = pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{# 아무것도 없는 목록에는 고르기·찾기를 그리지 않는다 (6차 F14) #}
-{% if some %}
+{% if some and not (picking and not pg.items and not stale_on and not q) %}
 <nav class="count-pick{{ " six" if cells | length > 5 }}" aria-label="단계">
   {% for c in cells %}<a href="{{ c.tab.href }}"{% if c.tab.active %} aria-current="page"{% endif %}><span class="cp-name">{{ c.tab.label }}</span> <b>{{ c.tab.count }}건</b>
     <small{% if c.unpriced %} title="금액 없는 {{ c.unpriced }}건 빼고"{% endif %}>{% if c.amount %}{{ "진행 중 " if c.open_only }}{{ money.format_amount(c.amount) }}{% if c.unpriced %}<span class="sr-only"> (금액 없는 {{ c.unpriced }}건 빼고)</span>{% endif %}{% elif not c.rest %}&nbsp;{% endif %}{% if c.rest %}<span class="cp-rest">{{ " · " if c.amount }}{{ c.rest }}</span>{% endif %}</small></a>
   {% endfor %}
 </nav>
 {% set mine_tab, all_tab = (who_tabs | selectattr("code", "equalto", "mine") | first), who_tabs[0] %}
-{% set chips %}{{ toggle(mine_tab.active, all_tab.href if mine_tab.active else mine_tab.href, "내 담당", mine_tab.count) }}{{ toggle(stale_on, stale_href, "챙겨야 할 건", stale_n, "stale-chip", "다음 할 일이 없거나, 날짜가 지났거나, " ~ ont.OPPORTUNITY_QUIET_DAYS ~ "일 넘게 기록이 없는 건") }}{% endset %}{# 늘 보이는 칩은 둘뿐 (디자인팀 기준 5장). 나머지는 "조건 고르기" 안 #}
+{% set chips %}{{ toggle(mine_tab.active, all_tab.href if mine_tab.active else mine_tab.href, "내 담당", mine_tab.count) }}{% for c in care_chips %}{{ toggle(c.on, c.href, c.label, c.count, "stale-chip") }}{% endfor %}{% endset %}{# 늘 보이는 칩은 내 담당, 날짜 지남, 할 일 없음 (모양 규칙 7-2). 나머지는 "조건" 안 #}
 {% set more %}{% if other_tabs %}<span class="type-tools"><span class="sort-label">그 밖의 단계</span>{% for t in other_tabs %}{{ toggle(t.active, cells[0].tab.href if t.active else t.href, t.label, t.count) }}{% endfor %}</span>{% endif %}<span class="type-tools"><span class="sort-label">담당</span>{{ seg(who_tabs, "담당") }}</span>{{ type_box(type_tabs) }}{{ toggle(ai_on, ai_href, "AI 제안 있음", ai_n, "ai-chip") }}{{ toggle(moved_on, moved_href, "이번 주 움직임", moved_n) }}{{ toggle(align_on, align_href, "사업 방향과 다름", align_n) }}{% endset %}
 {# 여러 건의 단계를 한 번에 (4차 개선): 펼치면 줄마다 고르기 칸. 수주·실패는 사유가 필요해 여기서 고르지 않는다 #}
-{% set bulk %}{% if pg.items %}<details class="fu-bulk-mode">
+{% set bulk %}{% if pg.items and not picking %}<details class="fu-bulk-mode">
   <summary class="button ghost"><span class="when-closed">여러 개 고르기</span><span class="when-open">그만 고르기</span></summary>
   <form method="post" action="/opportunities/bulk-stage" id="opp-bulk" class="fu-bulk-bar">
     <b class="bulk-count" data-bulk-count="opp-bulk" aria-live="polite">0개 고름</b><button type="button" class="small ghost" data-pick-all="opp-bulk" hidden>모두 고르기</button>
@@ -33,7 +36,7 @@
 {% endif %}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table line-table">
-  <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th><th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th><th class="col-sec num amt">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th>{% if who != "mine" %}<th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th>{% endif %}</tr></thead>
+  <thead><tr>{{ sort_th(ont.label("opportunity"), "name", cur_sort, "") }}<th class="col-sec">{{ ont.prop("opportunity", "stage") }}</th>{% if not picking %}<th class="col-sec">{{ ont.prop("opportunity", "next_step") }}</th>{% endif %}<th class="col-sec num amt">{{ ont.prop("opportunity", "amount") }}</th><th class="col-sec">{{ ont.prop("opportunity", "expected_close") }}</th>{% if not hide_owner %}<th class="col-sec">{{ ont.prop("opportunity", "owner") }}</th>{% endif %}{% if picking %}<th class="col-sec"><span class="sr-only">바꾸기</span></th>{% endif %}</tr></thead>
   <tbody>
   {% for o in pg.items %}
     {% set y = why[o.id] %}
@@ -41,18 +44,20 @@
     {% set tells = y.quiet or ai_counts.get(o.id) or o.id in off_ids %}
     <tr>
       <td class="c-title"><div class="lt-top"><label class="fu-pick opp-pick"><input type="checkbox" name="ids" value="{{ o.id }}" form="opp-bulk"><span class="sr-only">고르기: {{ o.name }}</span></label><a href="/opportunities/{{ o.id }}" class="row-title" title="{{ o.name }}">{{ o.name }}</a><span class="lt-side num">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</span></div>
-        <small class="row-sub{{ " tells" if tells }}"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if y.quiet %} · <span class="tell">{{ y.quiet }}</span>{% elif not touches[o.id] %} · 연락 기록 없음{% endif %}{# 30일 안의 연락은 말하지 않는다 (7-9 가) #}{% if ai_counts.get(o.id) %} · <span class="tell">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% if o.id in off_ids %} · <span class="tell">사업 방향과 다름</span>{% endif %}</small>
-        <div class="lt-low"><span class="c-next-m">{{ opp_next_row(o, nexts.get(o.id), today) }}</span>{{ stage_mark(o.stage) }}</div>
+        <small class="row-sub{{ " tells" if tells }}"><a href="/customers/{{ o.customer_id }}">{{ o.customer.name }}</a>{% if y.quiet %} · <span class="tell">{{ y.quiet }}</span>{% elif not touches[o.id] %} · 연락 기록 없음{% elif (today - touches[o.id]).days >= ont.OPPORTUNITY_QUIET_DAYS %} · {{ ui.days_ago(touches[o.id], today) }} 연락{% endif %}{% if ai_counts.get(o.id) %} · <span class="tell">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}{% if o.id in off_ids %} · <span class="tell">사업 방향과 다름</span>{% endif %}</small>
+        <div class="lt-low">{% if picking %}{{ stage_mark(o.stage) }}{{ won_link(o) }}{% else %}<span class="c-next-m">{{ opp_next_row(o, nexts.get(o.id), today) }}</span>{{ stage_mark(o.stage) }}{% endif %}</div>
       </td>
       <td class="col-sec c-stage"{% if o.close_reason %} title="{{ ont.close_reasons(o.stage).get(o.close_reason, '') }}"{% endif %}>{{ stage_mark(o.stage) }}</td>
-      <td class="col-sec c-next">{{ opp_next_row(o, nexts.get(o.id), today) }}</td>
+      {% if not picking %}<td class="col-sec c-next">{{ opp_next_row(o, nexts.get(o.id), today) }}</td>{% endif %}
       <td class="col-sec num amt">{% if o.amount %}{{ money.format_amount(o.amount) }}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{% if o.expected_close %}{{ ui.short_date(o.expected_close, today) }}{% if y.close_past %}<small>{{ late_mark((today - o.expected_close).days) }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
-      {% if who != "mine" %}<td class="col-sec c-one">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>{% endif %}{# 내 담당만 볼 때는 담당이 모두 나다 #}
+      {% if not hide_owner %}<td class="col-sec c-one">{% if o.owner %}{{ owner_name }}{% if not o.owner.is_active %} (사용 중지){% endif %}{% if o.owner.team and o.owner.team_id != user.team_id %}<small>{{ o.owner.team.name }}</small>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>{% endif %}
+      {% if picking %}<td class="col-sec c-pick">{{ won_link(o) }}</td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
+{% elif picking and not (q or flt or type_now or who or stale_on or ai_on or align_on or moved_on) %}{{ empty_list(false, "아직 진행 중인 " ~ ont.label("opportunity") ~ "가 없어요. 먼저 " ~ ont.label("opportunity") ~ "를 만들어요.", "/opportunities/new", ont.label("opportunity") ~ " 만들기") }}
 {% else %}{{ empty_list(narrowed, "아직 " ~ ont.label("opportunity") ~ "가 없어요. 활동 기록의 고객 니즈에서 만들거나 직접 만들어 주세요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities") }}{% endif %}
 {% endblock %}

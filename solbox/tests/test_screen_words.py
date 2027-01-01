@@ -41,7 +41,7 @@ def test_joint_opens_the_win_form_under_its_own_name(world, db):
 
 def test_my_task_comes_before_someone_elses(world, db):
     a = _record(db, world, [("남의 급한 일", TODAY - timedelta(days=5)), ("내 일", TODAY)], customers=[world["customer"]])
-    a.follow_ups[0].owner = "이두리"
+    a.follow_ups[0].owner, a.follow_ups[1].owner_user_id = "이두리", world["hana"].id
     db.commit()
     page = _page(world, a)
     assert "내 일" in _strip(page) and "남의 급한 일" not in _strip(page) and ">끝냈어요</button>" in _strip(page) and "data-confirm" not in _strip(page)

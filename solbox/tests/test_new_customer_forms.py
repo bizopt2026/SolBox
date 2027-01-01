@@ -268,18 +268,18 @@ def test_new_proposal_screen(me, db):
     assert "방향은 AI가 켜지면 받아요." in page and "고객만 고르면" not in page and page.count('class="primary"') == 1 and ">제안 만들기</button>" in page
     for words in ("누구에게 제안하나요?", "어떤 솔루션으로?", "비워 두면 AI가 골라요.", "여러 고객에게 같은 제안 만들기", "만든 뒤에는 바꿀 수 없어요."):
         assert page.count(words) == 1, words
-    assert "이어 갈 영업기회" not in page  # 진행 중인 영업기회가 없으면 칸을 그리지 않는다
+    assert "어느 영업기회의 제안인가요?" not in page  # 진행 중인 영업기회가 없으면 칸을 그리지 않는다
     c = db.query(Customer).one()
     db.add_all([Opportunity(name="진행하는 건", customer_id=c.id), Opportunity(name="끝난 건", customer_id=c.id, stage="lost", close_reason="가격")])
     db.commit()
     page = me.get(f"/proposals/new?customer_id={c.id}").text
-    assert "이어 갈 영업기회" in page and "진행하는 건" in page and "끝난 건" not in page
+    assert '<span class="known-v">진행하는 건</span>' in page and "어느 영업기회의 제안인가요?" in page and "끝난 건" not in page
     done = db.query(Opportunity).filter(Opportunity.name == "끝난 건").one()
     assert f'value="{done.id}" selected' in me.get(f"/proposals/new?opportunity_id={done.id}").text  # 그 건에서 왔으면 채운다
 
 
 def _opportunity_box(page):
-    """ "이어 갈 영업기회" 칸: (감췄는지, [고를 수 있는 건])."""
+    """ "어느 영업기회의 제안인가요?" 칸: (감췄는지, [고를 수 있는 건])."""
     m = re.search(r'<div class="wide only-customer" data-hide-empty="f-opportunity_id"( hidden)?>(.*?)</select>', page, re.S)
     return bool(m.group(1)), re.findall(r"<option value=\"\d+\"[^>]*>([^<]*)<", m.group(2))
 
@@ -293,14 +293,14 @@ def test_only_the_chosen_customers_opportunities_are_offered(me, db):
     db.commit()
     page = me.get("/proposals/new").text
     assert _opportunity_box(page) == (True, [])
-    assert _opportunity_box(me.get(f"/proposals/new?customer_id={a.id}").text) == (False, ["가 건"])
+    assert _opportunity_box(me.get(f"/proposals/new?customer_id={a.id}").text) == (False, ["가 건 (발굴)"])
     assert _opportunity_box(me.get(f"/proposals/new?customer_id={empty.id}").text) == (True, [])
     f = _fields(page, "/proposals")
     assert re.search(r'<noscript>.*?name="reload" value="1" formnovalidate>고른 고객의 영업기회 불러오기<', page, re.S)
     r = me.post("/proposals", data={**f, "customer_id": b.id, "request_memo": "짧게", "reload": "1"})
-    assert r.status_code == 200 and _opportunity_box(r.text) == (False, ["나 건"]) and "짧게" in r.text and _count(db, Proposal) == (0,)
+    assert r.status_code == 200 and _opportunity_box(r.text) == (False, ["나 건 (발굴)"]) and "짧게" in r.text and _count(db, Proposal) == (0,)
     data = json.loads(re.search(r'id="opps-by-customer">(.*?)</script>', page, re.S).group(1))  # 고객을 바꾸면 화면이 이 자료로 칸을 바꾼다
-    assert {k: [n for _i, n in v] for k, v in data.items()} == {str(a.id): ["가 건"], str(b.id): ["나 건"]}
+    assert {k: [n for _i, *n in v] for k, v in data.items()} == {str(a.id): [["가 건 (발굴)", "가 건"]], str(b.id): [["나 건 (발굴)", "나 건"]]}
 
 
 def test_words_name_the_button_that_is_there(me, db):

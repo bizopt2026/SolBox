@@ -48,6 +48,8 @@ def _activity_created(value: str) -> Notice | None:
     return Notice("ok", "기록을 저장했어요." + todo + joined)
 
 
+WON_SAVED = "수주는 저장됐어요. 계약서는 나중에 올려도 돼요."  # 수주로 바꾼 뒤: 덜 끝난 것처럼 보이지 않게 저장됐다는 말을 먼저 (처음 쓰는 사람 시험 2027-01-01)
+WON_SAVED_PROJECT = WON_SAVED.replace("저장됐어요. ", "저장됐어요. 프로젝트도 만들었어요. ")
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "만들었어요."),
@@ -133,7 +135,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_exists": ("ok", "이미 업셀링 후보예요. AI 추천은 초안에서 지웠어요."),
     "dept_suggestion_gone": ("warn", "그 AI 추천은 더 쓸 수 없어요 (이미 처리했거나 솔루션이 지워졌거나 보류가 되었어요)."),
     "converted": ("ok", "프로젝트를 만들었어요."),
-    "won_converted": ("ok", "수주를 축하해요! 프로젝트도 만들었어요."),
+    "won_converted": ("ok", WON_SAVED_PROJECT),
     "contract_version_added": ("ok", "계약서 버전을 더했어요. 검토 의견을 적어 주세요."),
     "contract_reviews_saved": ("ok", "검토 의견을 저장했어요."),
     "contract_version_gone": ("warn", "그 계약서 버전을 찾지 못했어요. 화면을 새로 고쳐 주세요."),
@@ -302,11 +304,13 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
         from app import ontology
 
         name = ontology.CODE_LISTS[label_key].items.get(value)
+        if label_key == "opportunity_stage" and value == ontology.OPPORTUNITY_STAGE_WON:
+            return Notice("ok", WON_SAVED)
         return Notice("ok", f"{lead + ' ' if lead else ''}{name}{_ro(name)} 바꿨어요.") if name else None
     return make
 
 
-_WIN_HEADS = {"won": "수주를 축하해요!", "project": "수주를 축하해요! 프로젝트도 만들었어요.", "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
+_WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
               "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요."}
 WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
 
@@ -325,6 +329,8 @@ def _win_notice(value: str) -> Notice | None:
         return None
     if head == "alone":
         say, tone = "", "ok"
+    if guess and when == "now" and head in ("won", "project"):
+        say = ""  # 확인할 것(금액)이 있으면 그것만 덧붙인다
     return Notice("warn" if guess else tone, _WIN_HEADS[head] + say + (WIN_GUESS if guess else ""))
 
 

@@ -30,12 +30,12 @@
     {% set opts = customer_options if not fixed or fixed.value in customer_options | map(attribute=0) | list else [customer_options[0], (fixed.value, fixed.name)] + customer_options[1:] %}
     {{ select_field("고객", "customer_id", opts, picked, help="고르면 이 기록이 그 고객에 이어져요.", wide=true) }}</div>{% endmacro %}
   <div class="fgrid">
-    {% if customer_options %}{% call known("고객", fixed.name if fixed else (none if off else "AI가 글에서 찾아요"), "customer_id", none, "바꾸기" if fixed else "고르기") %}{{ customer_pick(fixed.value if fixed else "") }}{% endcall %}{% endif %}
-    <p class="known still"><span class="known-l">{{ "날짜" if off else "날짜, 할 일" }}</span> <span class="known-v">{{ "오늘" if off else "AI가 글에서 찾아요" }}</span></p>
+    {% if customer_options %}{% call known("고객", fixed.name if fixed else (none if off else "목록에 없으면 비워 두세요. AI가 메모에서 찾아요"), "customer_id", none, "바꾸기" if fixed else "고르기") %}{{ customer_pick(fixed.value if fixed else "") }}{% endcall %}{% endif %}
+    <p class="known still"><span class="known-l">{{ "날짜" if off else "날짜, 할 일" }}</span> <span class="known-v">{{ "오늘" if off else "AI가 메모에서 찾아요" }}</span></p>
   </div>
   {{ ai_off_line(aig, "AI로 정리") }}
   <div class="row savebar go">
-    <p class="after-save">{{ "글 그대로 저장하고 기록 화면이 열려요." if off else "AI가 요약과 할 일을 뽑아 보여 드려요. 확인하고 저장하면 팀이 함께 봐요." }}</p>
+    <p class="after-save">{{ "글 그대로 저장하고 기록 화면이 열려요." if off else "AI가 요약과 할 일을 뽑아 보여 드려요. 저장은 다음 화면에서 해요." }}</p>
     {% if off %}<button type="submit" class="primary">그대로 저장</button>
     <button type="submit" formaction="/activities/draft"{{ ai_attrs(aig) }}>AI로 정리하기</button>
     {% else %}<button type="submit" formaction="/activities/draft" class="primary">AI로 정리하기</button>
