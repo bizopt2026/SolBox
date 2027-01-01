@@ -3,6 +3,7 @@
    값: opp, step_dates = {단계: 들어간 날 글}, step_skipped, flash #}
 {% set flow, names = ont.OPPORTUNITY_FLOW, ont.OPPORTUNITY_STAGES %}
 {% set at = flow.index(opp.stage) if opp.stage in flow else -1 %}
+{% set finished = win_tasks and not (win_tasks | rejectattr("done") | list) %}{# 수주 마무리까지 끝났으면 마지막 동그라미도 ✓ #}
 {% macro step_attrs(code, i) %} name="stage" value="{{ code }}"{% if at >= 0 and (i - at) | abs > 1 or i < 0 %} data-confirm-step="{{ names[code] }}" data-confirm-label="한 번 더 누르면 ‘{{ names[code] }}’{{ josa(names[code], "으로/로")[names[code] | length:] }} 옮겨요"{% endif %} title="{{ ont.code_help("opportunity_stage", code) }}"{% endmacro %}
 {% macro stage_path() %}
 <div class="stage-path">
@@ -10,7 +11,7 @@
 <form method="post" action="/opportunities/{{ opp.id }}/stage" class="stagebar" aria-label="{{ ont.prop("opportunity", "stage") }}"><input type="hidden" name="seen" value="{{ opp.stage or "-" }}">
   <div class="steps">
     {% for code in flow %}{% set i = loop.index0 %}{% set skip = code in step_skipped and i < at %}
-    <button type="submit" class="step{{ " current" if i == at }}{{ (" skipped" if skip else " done") if i < at }}"{{ step_attrs(code, i) }}{% if i == at %} aria-current="step" disabled{% endif %}><span class="sp-dot" aria-hidden="true">{{ ("–" if skip else "✓") if i < at }}</span><span class="sp-name">{{ names[code] }}</span>{% if i <= at and (skip or step_dates.get(code)) %}<small class="step-note">{{ "건너뜀" if skip else step_dates[code] ~ ("부터" if i == at) }}</small>{% endif %}</button>
+    <button type="submit" class="step{{ " current" ~ (" finished" if finished) if i == at }}{{ (" skipped" if skip else " done") if i < at }}"{{ step_attrs(code, i) }}{% if i == at %} aria-current="step" disabled{% endif %}><span class="sp-dot" aria-hidden="true">{{ ("–" if skip else "✓") if i < at or (i == at and finished) }}</span><span class="sp-name">{{ names[code] }}</span>{% if i <= at and (skip or step_dates.get(code)) %}<small class="step-note">{{ "건너뜀" if skip else step_dates[code] ~ ("부터" if i == at) }}</small>{% endif %}</button>
     {% endfor %}
   </div>
 </form>

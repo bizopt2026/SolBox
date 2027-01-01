@@ -552,6 +552,8 @@ ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화�
 # 직접 입력·유래 모름은 붙이지 않는다. 유래 열이 있는 유형(솔루션·활동 기록·고객·파트너)에만 해당한다. 사람이 직접 만든 기록을 "AI 초안 받기"·"AI 정리"
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
 AI_UNCHECKED = "AI가 썼어요 · 아직 확인 안 함"  # 사람이 아직 확인하지 않은 AI 글의 맨 위 줄 (app.css `.ai-draft`: 왼쪽 점선). 문구는 여기 한 곳
+AI_UNCHECKED_OPP = "AI가 썼어요 · 활동 기록과 맞는지 보고 쓰세요"  # 영업기회 상세: 확인할 거리가 바로 옆에 있어 무엇을 하면 되는지를 말한다
+AI_SUGGEST_ASK = "반영할지 골라 주세요"  # 영업기회 상세의 접힌 "AI 제안 n건"
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
 AI_GENERATED_HELP = "올리기로 AI가 정리했거나 리서치 보고서에서 AI가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"

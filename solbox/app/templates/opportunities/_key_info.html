@@ -1,7 +1,7 @@
 {# 핵심 정보 (새 모양 2027-01-01): 요약 띠와 "기본 정보" 카드를 한 구역으로. 앞의 셋(예상 금액·예상 수주일·담당)은 비어도 늘 보이고 적는 칸으로 이어진다.
    값: opp, owner_team, close_reason, came_from, today #}
 {% set edit = "/opportunities/" ~ opp.id ~ "/edit" %}
-{% macro row(name, label, value, always=false) %}{% if value or always %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="muted">안 적음</span> <a href="{{ edit }}#f-{{ name }}">적기</a>{% endif %}</dd></div>{% endif %}{% endmacro %}
+{% macro row(name, label, value, always=false, at="") %}{% if value or always %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="muted">안 적음</span> <a href="{{ edit }}{{ at or "#f-" ~ name }}">적기</a>{% endif %}</dd></div>{% endif %}{% endmacro %}
 {% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.near_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
 {% set owner_v %}{% if opp.owner %}{{ opp.owner.name or opp.owner.username }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} <small class="muted">{{ owner_team }}</small>{% endif %}{% endif %}{% endset %}
 {% set contacts_v %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
@@ -11,8 +11,13 @@
 <section class="card key-info" aria-labelledby="h-key">
   <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">수정</a></div>{# 휴대폰에서는 제목 줄의 "수정" 대신 여기 #}
   <dl class="ki">
+    {% if opp.stage == ont.OPPORTUNITY_STAGE_WON %}{# 수주한 건은 확정된 값만. 비었으면 예상 값으로 채우지 않고 비었다고 말한다 #}
+    {{ row("won_amount", "수주 금액", money.format_amount(opp.won_amount) if opp.won_amount else "", true, "#win") }}
+    {{ row("won_approved_on", "수주일", ui.near_date(opp.won_approved_on, today), true, "#win") }}
+    {% else %}
     {{ row("amount", ont.prop("opportunity", "amount"), money.format_amount(opp.amount), true) }}
     {{ row("expected_close", ont.prop("opportunity", "expected_close"), close_v | trim, true) }}
+    {% endif %}
     {{ row("owner_user_id", ont.prop("opportunity", "owner"), owner_v | trim, true) }}
     <div class="ki-row"><dt>{{ ont.prop("opportunity", "customer") }}</dt><dd><a href="/customers/{{ opp.customer_id }}">{{ opp.customer.name }}</a></dd></div>
     {{ row("contacts", ont.prop("opportunity", "contacts"), contacts_v | trim) }}
@@ -23,5 +28,5 @@
     {{ row("memo", ont.prop("opportunity", "memo"), opp.memo) }}
   </dl>
   {% set blank = [] %}{% for name, v in (("contacts", contacts_v | trim), ("business_types", types_v), ("bm", bm_v | trim), ("memo", opp.memo)) if not v %}{% set _ = blank.append(ont.prop("opportunity", name)) %}{% endfor %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">수정</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }}</p>{% endif %}
 </section>
