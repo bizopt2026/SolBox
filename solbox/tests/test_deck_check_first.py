@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from app.proposals import OUTLINE_STANDARD
+from app.proposals import OUTLINE_STANDARD, save_outline
 from tests.conftest import outlined_proposal
 from tests.test_next_step_screens import _blue, _press, _strip
 
@@ -124,18 +124,18 @@ def test_leaving_midway_and_coming_back_continues(user_client, db, settings):
     p = _built(user_client, db, settings)
     _marked(db, p, {1: ["가"], 3: ["다"]})
     _check(user_client, user_client.get(f"/proposals/{p.id}/outline").text)
-    html = user_client.get(f"/proposals/{p.id}").text  # 만든 뒤에 확인해 구성안이 바뀐 것이 되어도, 남은 곳을 먼저 이어서 본다
+    html = user_client.get(f"/proposals/{p.id}").text  # 만든 뒤에 확인만 해서는 구성안이 바뀐 것이 아니다. 남은 곳을 먼저 이어서 본다
     strip = _strip(html)
-    assert _label(html) == "남은 곳 보기" and "2곳 가운데 1곳을 봤어요" in strip and "남은 1곳을 봐요<" in strip and "장이 남았어요" not in strip and "PPT 다시 만들기" in strip
+    assert _label(html) == "남은 곳 보기" and "확인 안 한 1곳이 들어 있어요" in strip and "남은 1곳을 봐요<" in strip and "장이 남았어요" not in strip and "고객용 PPT 내려받기" in strip and "구성안이 바뀌었어요" not in html
     page = _check(user_client, _press(user_client, html, "남은 곳 보기").text).text
-    assert _label(page) == "PPT 다시 만들기" and _open_slides(page) == []
+    assert _label(page) == "고객용 PPT 내려받기" and _open_slides(page) == []
 
 
 def test_taking_a_check_back_stays_on_the_slide(user_client, db, settings):
     p = outlined_proposal(db, settings)
     _marked(db, p, {1: ["가"], 3: ["다"]})
     base = f"/proposals/{p.id}/outline"
-    to = lambda i, **d: user_client.post(f"{base}/slides/{i}/check", data=d, follow_redirects=False).headers["location"]
+    to = lambda i, **d: re.sub(r"(did=\d\.0)\.\d{20}", r"\1", user_client.post(f"{base}/slides/{i}/check", data=d, follow_redirects=False).headers["location"])  # 저장 시각은 뺀다
     assert to(1, item="0", text="가", done="1") == f"{base}?open=3&did=1.0#slide-3"  # 다 본 장은 접히므로 그 밑에 되돌리기
     assert to(1, item="0", text="가", done="0") == f"{base}?open=1#slide-1"
     assert to(3, item="0", text="다", done="1") == f"{base}?open=1&did=3.0#slide-1" and to(1, item="0", text="가", done="1") == f"{base}?did=1.0#to-check" and to(3, item="0", text="다", done="0") == f"{base}?open=3#slide-3"
@@ -143,9 +143,6 @@ def test_taking_a_check_back_stays_on_the_slide(user_client, db, settings):
 
 def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):
     p = _built(user_client, db, settings, checks=False)
-    from datetime import timedelta
-
-    p.outline_updated_at = p.deck_built_at + timedelta(minutes=1)
-    db.commit()
+    save_outline(db, p, [{**s, "title": "바꾼 제목"} if i == 1 else s for i, s in enumerate(p.outline["slides"])])
     html = user_client.get(f"/proposals/{p.id}").text
     assert html.count(">PPT 다시 만들기</button>") == 1 and "PPT 다시 만들기" in _strip(html) and "받기" not in _box(html)
