@@ -227,6 +227,8 @@ def test_create_screens_have_no_line_under_the_title(world, url):
 @pytest.mark.parametrize("url, action", [("/opportunities/new", "/opportunities"), ("/needs/new", "/needs"), ("/projects/new", "/projects"), ("/proposals/new", "/proposals")])
 def test_with_no_customer_yet_the_name_is_asked_directly(user_client, db, url, action):
     """고를 고객이 하나도 없으면 고르기 칸 대신 새 고객 이름을 바로 묻고, 적으면 고객과 기록이 함께 생긴다."""
+    db.add(Solution(name="그늘막"))  # 제안은 솔루션이 하나라도 있어야 만든다 (2027-01-01)
+    db.commit()
     page = user_client.get(url).text
     form = _form(page)
     assert "new_customer" in _shown(form) and "customer_id" not in _shown(form) and "새 고객 이름을 적어 주세요" in form and "+ 고객 만들기" not in form
