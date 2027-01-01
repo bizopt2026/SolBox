@@ -319,7 +319,7 @@ def test_route_passes_background_and_shows_quality(user_client, db, settings, tm
     assert "#1 줄표" in gates and "#2 원형숫자" in gates
     page = user_client.get(f"/proposals/{p.id}").text
     pages = {f["slide"] for f in p.deck_quality if f["slide"]}
-    assert f"모양을 손볼 장 {len(pages)}장" in page and page.count("<li>2쪽 · ") == 1 and "긴 줄(— –)이 있어요" in page
+    assert f"모양을 손볼 장 {len(pages)}장" in page and page.count("<li><b>2쪽</b> ") == 1 and "긴 줄(— –)이 있어요" in page
     # 고치고 다시 만들면 사라진다
     slides[1] = {**slides[1], "title": "현황과 과제"}
     p.outline = {**p.outline, "slides": slides}

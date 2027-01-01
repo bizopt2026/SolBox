@@ -170,7 +170,8 @@ def test_deck_findings_are_one_line_per_page():
     f = deck_gates._finding
     rows = deck_gates.by_slide([f("warn", "#28-W 글자 넘침", 4, "가"), f("error", "본문 최대 y", 4, "나"), f("error", "#1 줄표", 4, "긴 줄이 있어요"), f("warn", "#6 로고", None, "로고"), f("error", "#5b-2 굵게 속성", 2, "다")])
     assert rows == [{"slide": 2, "texts": ["글자나 색이 다른 장과 조금 달라요. 그대로 써도 돼요"]}, {"slide": 4, "texts": ["글이 많아서 넘쳐요. 줄이면 맞아요", "긴 줄이 있어요"]}, {"slide": None, "texts": ["로고"]}]
-    assert deck_gates.by_slide(None) == []
+    assert deck_gates.by_slide([f("warn", "빈 카드", 3, "가"), f("warn", "글이 적은 장", 3, "나")]) == [{"slide": 3, "texts": ["빈 곳이 많아요. 글을 더하거나 앞뒤 장과 합쳐요"]}]
+    assert deck_gates.by_slide([f("warn", "빈 카드", 3, "가"), f("warn", "글 분량", 3, "나")])[0]["texts"] == ["글이 많아서 넘쳐요. 줄이면 맞아요"] and deck_gates.by_slide(None) == []
     source = (deck_gates.__file__ and open(deck_gates.__file__, encoding="utf-8").read())
     for gate in deck_gates._PLAIN_OF:
         head = gate if not gate.startswith("최소 글자") else "최소 글자 {deck.MIN_FONT_PT}pt"

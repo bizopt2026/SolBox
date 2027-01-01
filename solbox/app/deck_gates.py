@@ -327,7 +327,7 @@ def _check_header(slide_no: int, shapes: list[_Shape], root, out: list[dict], ba
     if title[-1] in ".。．":  # 사용자 결정 2026-11-24: 장 제목은 마침표로 끝내지 않는다 (만들 때 떼지만, 손으로 고친 파일까지 본다)
         out.append(_finding("warn", "#11 대제목 마침표", slide_no, f"제목 끝의 마침표를 지워요: “{_quote(title)}”"))
     if not band_optional and not any(s.name in ("결론 띠", "강조 카드") for s in shapes) and any(s.name not in ("배경", "챕터", "대제목", "부제", "쪽 번호", "출처", "강조 막대") for s in shapes):
-        out.append(_finding("warn", "#13 결론 띠", slide_no, "숫자나 비교만 있고 결론이 없어요. 구성안의 핵심 메시지에 결론 한 문장을 적어요"))
+        out.append(_finding("warn", "#13 결론 띠", slide_no, "결론이 없어요. 구성안의 핵심 메시지에 한 문장을 적어요"))
 
 
 def _check_charts(slide_no: int, slide, out: list[dict]):
@@ -575,11 +575,13 @@ def dedupe(findings: list[dict]) -> list[dict]:
 
 # 화면은 까닭을 쉬운 말 몇 가지로 모아 장마다 한 줄로 보인다 (모양 규칙 7-9 라, 2027-01-01). 여기 없는 검사(문구·숫자·빠진 내용)는 무엇을 고칠지가 저마다 달라 그 글을 그대로 보인다
 _TOO_LONG = "글이 많아서 넘쳐요. 줄이면 맞아요"
+_TOO_EMPTY = "빈 곳이 많아요. 글을 더하거나 앞뒤 장과 합쳐요"
 _TOO_SMALL = "글자가 작아졌어요. 글을 줄이면 커져요"
 _OUT_OF_SHAPE = "모양이 조금 어긋났어요. PPT에서 살짝 옮겨 주세요"
 _ODD_LETTERS = "글자나 색이 다른 장과 조금 달라요. 그대로 써도 돼요"
 PLAIN = {
-    _TOO_LONG: ("#28-W 글자 넘침", "본문 최대 y", "글 분량", "헤더 띠 침범", "#10 헤드라인 폰트", "헤드라인 30자"),
+    _TOO_LONG: ("#28-W 글자 넘침", "본문 최대 y", "글 분량", "헤더 띠 침범", "#10 헤드라인 폰트"),
+    _TOO_EMPTY: ("글이 적은 장", "빈 카드"),
     _TOO_SMALL: (f"최소 글자 {deck.MIN_FONT_PT}pt", "역할별 글자 크기", "글자 크기 체계"),
     _OUT_OF_SHAPE: ("슬라이드 밖 도형", "#13 결론 띠 자리", "#25-b 텍스트 박스 겹침", "#28-b 세로 가운데 아님", "#28-c 위아래 여백 비대칭", "#9 카드 라인", "#15 세로 컬러바",
                     "#21 좌우 라인 정렬", "#12 헤더 챕터 형식", "차트 눈금", "차트 제목"),
@@ -597,6 +599,9 @@ def by_slide(findings) -> list[dict]:
             texts = rows.setdefault(f.get("slide"), [])
             if text not in texts:
                 texts.append(text)
+    for texts in rows.values():  # 한 장에서 넘친다는 말과 비었다는 말을 함께 하지 않는다: 글을 줄이는 것이 먼저다
+        if _TOO_LONG in texts and _TOO_EMPTY in texts:
+            texts.remove(_TOO_EMPTY)
     return [{"slide": n, "texts": rows[n]} for n in sorted(rows, key=lambda n: (n is None, n or 0))]
 
 

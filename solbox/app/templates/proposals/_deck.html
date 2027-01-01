@@ -61,7 +61,7 @@
     {% set look = deck_by_slide(proposal.deck_quality) %}{% if look %}{% set pages = look | rejectattr("slide", "none") | list | length %}
     <details class="deck-quality"><summary>모양을 손볼 {{ "장 " ~ pages ~ "장" if pages else "곳" }}</summary>
       <small class="muted">파일은 그대로 쓸 수 있어요. 고치려면 구성안의 글을 고치고 다시 만들어요.</small>
-      <ul>{% for r in look %}<li>{{ r.slide ~ "쪽" if r.slide else "전체" }} · {{ r.texts | join(" / ") }}</li>{% endfor %}</ul>
+      <ul>{% for r in look %}<li><b>{{ r.slide ~ "쪽" if r.slide else "전체" }}</b> {% for t in r.texts %}{{ t }}{% if not loop.last %}<br>{% endif %}{% endfor %}</li>{% endfor %}</ul>
     </details>{% endif %}
   </div>
 </details>
