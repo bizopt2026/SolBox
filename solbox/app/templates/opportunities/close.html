@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, rev_fields, text_field %}
+{% from "_macros.html" import page_header, form_error, rev_fields, text_field, more_summary %}
 {% from "opportunities/_joint.html" import joint_fields with context %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
@@ -20,7 +20,7 @@
   {% if back %}<input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="qs" value="{{ qs }}">{% endif %}
   <section class="card stack close-card boxed">
     <fieldset class="reason-pick{{ ' has-error' if err_at == 'reason' }}"{% if err_at == 'reason' %} aria-invalid="true" aria-describedby="e-reason"{% endif %}>
-      <legend>{{ "왜 이겼나요?" if winning else "왜 놓쳤나요?" }}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></legend>
+      <legend>{{ "왜 이겼나요?" if winning else "왜 놓쳤나요?" }} <span class="req">꼭 적기</span></legend>
       {% if not winning %}<p class="muted help">다음 제안에서 참고해요.</p>{% endif %}
       <div class="reason-chips">
         {% for code, text in reasons.items() %}<label><input type="radio" name="reason" value="{{ code }}"{% if reason == code %} checked{% endif %}> {{ text }}</label>{% endfor %}
@@ -37,7 +37,7 @@
   </section>
   {% if winning %}
   <details class="formsec form-more" id="more"{% if note or err_at == "project_name" or (offer_project and not make_project) %} open{% endif %}>
-    <summary>더 적기 <span class="muted">메모{% if offer_project %} · {{ ont.label("project") }}{% endif %}</span></summary>
+    {{ more_summary("메모" ~ ((" · " ~ ont.label("project")) if offer_project else "")) }}
     <div class="fgrid">
     {{ note_field() }}
     {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}

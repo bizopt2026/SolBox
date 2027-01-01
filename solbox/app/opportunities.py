@@ -855,6 +855,35 @@ def week_moved_ids(db: Session, today) -> set[int]:
     return set(db.scalars(select(Ch.opportunity_id).where(Ch.changed_at >= since, Ch.from_stage != Ch.to_stage)).all())
 
 
+def urgent_key(opp, today, last_touch) -> tuple:
+    """목록의 "급한 순". 진행 중이 위이고, 그 안에서 챙겨야 할 건(`stale_reasons` 가 있는 건)이 모두 먼저: 할 일 날짜가 지난 건(오래된 것부터) → 예상 수주일이 지난 건 →
+    할 일이 없는 건 → 소식만 없는 건(오래된 것부터). 그다음 오늘 → 앞날 → 날짜 없는 할 일. 같으면 받은 순서 그대로."""
+    if opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
+        return (9, 0)
+    reasons = stale_reasons(opp, today, last_touch)
+    if reasons:  # 까닭은 ontology.OPPORTUNITY_STALE_REASONS 의 순서라 첫 까닭이 자리를 정한다
+        since = {"overdue": opp.next_step_due, "close_past": opp.expected_close, "quiet": last_touch}.get(reasons[0])
+        return (list(ontology.OPPORTUNITY_STALE_REASONS).index(reasons[0]), since.toordinal() if since else 0)
+    return (5, opp.next_step_due.toordinal()) if opp.next_step_due is not None else (6, 0)
+
+
+def stage_cells(tabs, rows) -> list[dict]:
+    """목록 위 "건수 고르기": 전체와 단계 막대의 네 단계, 그리고 지금 고른 다른 구분. 금액은 예상 금액(수주는 확정 금액)의 합, 전체 칸은 진행 중인 건의 합이다. `rows` 는 단계로 거르기 전 목록.
+    칸이 없는 단계(실패·보류)의 건은 전체 칸이 "실패·보류 2건 포함"으로 말한다 (`rest`): 칸의 합과 전체 건수가 달라 보이지 않게."""
+    from app.pipeline_stats import won_amount
+
+    def cell(tab) -> dict:
+        code = tab.code or ontology.OPPORTUNITY_FILTER_OPEN  # 전체 칸의 금액은 진행 중인 건만 (끝난 건을 더하면 예상 금액이 아니다)
+        mine = [o for o in rows if (o.stage in ontology.OPPORTUNITY_OPEN_STAGES if code == ontology.OPPORTUNITY_FILTER_OPEN else o.stage == code)]
+        paid = [won_amount(o) if code == ontology.OPPORTUNITY_STAGE_WON else o.amount for o in mine]
+        return {"tab": tab, "amount": sum(a or 0 for a in paid), "unpriced": sum(1 for a in paid if not a), "open_only": not tab.code}
+
+    cells = [cell(t) for t in tabs if not t.code or t.active or (t.code in ontology.OPPORTUNITY_FLOW and t.count)]  # 0건 단계는 숨긴다 (모든 구분 고르기와 같은 규칙)
+    apart = {c["tab"].code for c in cells}
+    left = [t for t in tabs if t.count and t.code in ontology.OPPORTUNITY_STAGES and t.code not in apart]
+    return [c | {"rest": "·".join(t.label for t in left) + f" {sum(t.count for t in left)}건 포함" if left and not c["tab"].code else ""} for c in cells]
+
+
 def board_columns(rows, today, moves: dict | None = None) -> list[dict]:
     """진행 중 단계별 열: 카드는 다음 할 일 날짜 빠른 순(없으면 뒤) → 금액 큰 순. 열마다 건수·금액 합·금액 없는 건 수."""
     cols = []

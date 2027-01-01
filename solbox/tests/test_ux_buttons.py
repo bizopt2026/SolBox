@@ -19,7 +19,7 @@ def test_detail_head_orders_delete_edit_then_primary_in_title_row(user_client, d
 def test_forms_have_one_primary_button(user_client):
     html = user_client.get("/customers/new").text
     assert html.count('class="primary"') == 1
-    assert 'class="primary">저장' in html
+    assert 'class="primary">고객 만들기' in html
 
 
 def test_run_now_is_primary_on_research_settings(admin_client, worker_on):

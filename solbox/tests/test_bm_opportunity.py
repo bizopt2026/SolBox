@@ -311,7 +311,8 @@ def test_stage_any_to_any_and_bad_value(user_client, db):
     assert user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "nope"}).status_code == 400
     page = user_client.get(f"/opportunities/{o.id}").text
     assert 'class="stagebar"' in page and 'name="stage" value="won"' in page and 'name="stage" value="lost"' in page
-    assert 'class="badge tone-' in user_client.get("/opportunities").text
+    row = user_client.get("/opportunities").text.split('class="col-sec c-stage"')[1].split("</td>")[0]
+    assert row.count('class="on"') == 2 and "제안 중" in row  # 목록의 단계는 배지 대신 네 칸 막대와 글자 (2027-01-01)
 
 
 # ---- 프로젝트로 전환 ----

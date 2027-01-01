@@ -569,7 +569,7 @@ SOURCE_DATE_MAX = 30
 NO_ANSWER_NOTE = "이 질문의 답을 찾지 못했어요."
 _DUE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 # 사내망 주소 (보안팀 2026-12-21): 질문은 웹 검색어로 나가고 결과는 모두에게 보이므로, 회사 망 안의 주소를 적은 의뢰는 받지 않는다 (`app/internal_net.py`)
-INTERNAL_ADDRESS = "사내망 주소(사설 IP·localhost·사내 도메인)는 질문에 넣을 수 없어요. 질문은 외부 웹 검색어로 나가고 결과는 모두에게 보여요."
+INTERNAL_ADDRESS = "사내망 주소(회사 안에서만 열리는 주소)는 질문에 넣을 수 없어요. 질문은 외부 웹 검색어로 나가고 결과는 모두에게 보여요."
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 

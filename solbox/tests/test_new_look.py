@@ -46,12 +46,11 @@ def test_a_section_has_no_box_and_a_boxed_card_does():
     assert not re.search(r"border|background|shadow", _rule(".tablewrap"))
 
 
-BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸
-    "auth/login.html": 1, "activities/new.html": 1, "bms/form.html": 2, "contacts/form.html": 1, "contracts/form.html": 6, "customers/form.html": 1,
-    "initiatives/form.html": 2, "intake/cards.html": 1, "intake/new.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
-    "merge/preview.html": 2, "needs/form.html": 1, "opportunities/close.html": 1, "opportunities/convert.html": 1, "partners/form.html": 1,
-    "projects/form.html": 1, "proposals/new.html": 1, "reports/new.html": 1,
-    "reports/_plan.html": 1, "solutions/form.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}
+BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸 (만들기 화면은 상자 없이 한 단: tests/test_easy_forms.py)
+    "auth/login.html": 1, "activities/new.html": 1, "bms/form.html": 2, "contacts/form.html": 1, "contracts/form.html": 6, 
+    "intake/cards.html": 1, "intake/new.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
+    "merge/preview.html": 2, "opportunities/close.html": 1, "opportunities/convert.html": 1, 
+    "reports/_plan.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}
 
 
 @pytest.mark.parametrize("name, least", sorted(BOXED.items()))

@@ -25,14 +25,14 @@ def _form(client=None, **kw):
 
 def test_list_shows_ask_button_to_plain_user(user_client):
     page = user_client.get("/research").text
-    assert 'href="/research/ask"' in page and "질문 리서치 의뢰" in page
+    assert 'href="/research/ask"' in page and "질문 리서치 맡기기" in page
     assert 'href="/admin/research"' not in page  # 설정은 여전히 관리자만
 
 
 def test_ask_page_opens_for_plain_user(user_client):
     r = user_client.get("/research/ask")
     assert r.status_code == 200 and 'action="/research/ask"' in r.text and 'name="questions"' in r.text
-    assert "리서치 목록에서 볼 수 있어요" in r.text  # 결과가 모두에게 보인다는 안내
+    assert r.text.count("모두가 볼 수 있어요") == 1  # 결과가 모두에게 보인다는 안내
     assert "고객사명·개인정보는 넣지 마세요" in r.text and "결과 전체 공개, 외부 검색됨" in r.text  # 보안팀 안내 문구 (2026-12-21)
 
 
