@@ -1776,6 +1776,7 @@
     var base = forms.map(snap);
     var submitting = false;
     forms.forEach(function (f) { f.addEventListener("submit", function () { submitting = true; }); });
+    document.querySelectorAll("[data-keep-go]").forEach(function (a) { a.addEventListener("click", function () { submitting = true; }); }); // 적은 값을 기억하고 가는 링크는 묻지 않는다 (아래 data-keep-form)
     window.addEventListener("pageshow", function () { submitting = false; });
     window.addEventListener("beforeunload", function (e) {
       if (submitting || !forms.some(function (f, i) { return snap(f) !== base[i]; })) return;
@@ -1824,6 +1825,36 @@
     sel.addEventListener("change", function () {
       if (isNew()) { if (!name.value) name.value = kept; if (!name.value) box.querySelector("details").open = true; }
       else if (sel.value && name.value) { kept = name.value; name.value = ""; }
+    });
+  });
+
+  // 만들던 폼을 두고 다른 것을 먼저 만들러 갈 때 (제안 만들기의 "솔루션 먼저 만들기"): 고르고 적은 값을 이 창에만 기억했다가, 같은 화면으로 돌아오면 한 번 되살린다.
+  // 30분이 지났거나 다른 고객으로 열었으면 버린다. 스크립트가 없으면 기억하지 않을 뿐 만들기는 그대로다
+  document.querySelectorAll("form[data-keep-form]").forEach(function (form) {
+    var KEY = "keep-form-" + form.getAttribute("data-keep-form"), go = form.querySelector("[data-keep-go]");
+    var fields = function () { return Array.prototype.filter.call(form.elements, function (f) { return f.name && f.type !== "hidden" && !/^(submit|button|file|password)$/.test(f.type); }); };
+    if (go) {
+      go.addEventListener("click", function () {
+        var values = fields().filter(function (f) { return f.type === "checkbox" || f.type === "radio" ? f.checked : f.value; }).map(function (f) { return [f.name, f.value]; });
+        try { if (values.length) sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), values: values })); } catch (e) { /* 기억은 선택 사항 */ }
+      });
+      return; // 아직 만들지 못하는 화면에서는 되살리지 않는다: 만들고 돌아온 화면의 몫이다
+    }
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (e) { saved = null; }
+    if (!saved || !saved.values || Date.now() - saved.at > 30 * 60 * 1000) return;
+    var kept = {}, given = fields().filter(function (f) { return !/^(checkbox|radio)$/.test(f.type) && f.value; }), cust = form.elements.namedItem("customer_id");
+    saved.values.forEach(function (v) { (kept[v[0]] = kept[v[0]] || []).push(v[1]); });
+    if (cust && cust.value && kept.customer_id && cust.value !== kept.customer_id[0]) return;
+    fields().sort(function (a, b) { return (b.name === "customer_id") - (a.name === "customer_id"); }).forEach(function (f) { // 고객이 먼저: 고객을 바꾸면 영업기회 칸이 다시 채워진다
+      var want = kept[f.name];
+      if (!want || given.indexOf(f) >= 0) return; // 지금 화면이 이미 채운 칸(방금 만든 솔루션)은 그대로
+      if (f.type === "checkbox" || f.type === "radio") { if (want.indexOf(f.value) < 0 || f.checked) return; f.checked = true; }
+      else { f.value = want[0]; if (f.tagName === "SELECT" && f.selectedIndex < 0) { f.value = ""; return; } }
+      var fold = f.closest("details.known, details.add-fold, details.form-more");
+      if (fold) fold.open = true;
+      f.dispatchEvent(new Event("input", { bubbles: true }));
+      f.dispatchEvent(new Event("change", { bubbles: true }));
     });
   });
 

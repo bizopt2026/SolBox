@@ -29,7 +29,7 @@ def test_skipped_stage_is_marked(user_client, db):
     _c, o = _opp(db)
     user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"}, follow_redirects=False)
     page = user_client.get(f"/opportunities/{o.id}").text
-    bar = re.search(r'class="stagebar".*?</form>', page, re.S).group(0)
+    bar = re.search(r'class="stagebar".*?</ol>', page, re.S).group(0)
     assert "skipped" in bar and "건너뜀" in bar
 
 

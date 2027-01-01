@@ -19,11 +19,11 @@ def _opp(db, **kw):
 
 def test_current_stage_is_never_skipped(user_client, db):
     _c, o = _opp(db)
-    bar = re.search(r'class="stagebar".*?</form>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
+    bar = re.search(r'class="stagebar".*?</ol>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
     assert "건너뜀" not in bar and "skipped" not in bar
     user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"}, follow_redirects=False)
-    bar = re.search(r'class="stagebar".*?</form>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
-    current = re.search(r'<button[^>]*class="step current"[^>]*>.*?</button>', bar, re.S).group(0)
+    bar = re.search(r'class="stagebar".*?</ol>', user_client.get(f"/opportunities/{o.id}").text, re.S).group(0)
+    current = re.search(r'<li[^>]*class="step current"[^>]*>.*?</li>', bar, re.S).group(0)
     assert "건너뜀" not in current and bar.count("건너뜀") == 1  # 제안 중만 (처음 단계 발굴은 들어간 적이 있는 단계)
 
 

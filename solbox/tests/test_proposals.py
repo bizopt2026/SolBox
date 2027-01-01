@@ -33,6 +33,8 @@ def _customer_project(db, cname="한빛병원", bname="설비 유지보수"):
 
 
 def test_create_proposal(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, b = _customer_project(db)
     r = user_client.post("/proposals", data={"customer_id": c.id, "project_id": b.id, "request_memo": "에너지 절감 쪽으로"},
                          follow_redirects=False)
@@ -59,6 +61,8 @@ def test_display_title_variants(db):
 
 
 def test_business_must_belong_to_customer(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, b = _customer_project(db)
     other = Customer(name="다른고객")
     db.add(other)
@@ -70,6 +74,8 @@ def test_business_must_belong_to_customer(user_client, db):
 
 
 def test_customer_required(user_client, db):
+    db.add_all([Customer(name="가나시"), Solution(name="제안할 솔루션")])  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     r = user_client.post("/proposals", data={"customer_id": "", "request_memo": "x"})
     assert r.status_code == 400
     assert "고객을 선택해 주세요." in r.text
@@ -144,6 +150,8 @@ def test_update_target_keeps_direction_solutions_and_boxed_extras(user_client, d
 
 
 def test_non_ascii_digit_ids_do_not_crash(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, _ = _customer_project(db)
     assert user_client.post("/proposals", data={"customer_id": "²"}).status_code == 400
     assert user_client.post("/proposals", data={"customer_id": str(c.id), "project_id": "²"}).status_code == 400

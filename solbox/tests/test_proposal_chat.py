@@ -160,7 +160,7 @@ def test_empty_message_rejected(user_client, db, settings):
     p = refining_proposal(db, settings)
     for bad in ("", "   \n"):
         r = user_client.post(f"/proposals/{p.id}/chat", data={"message": bad})
-        assert r.status_code == 400 and "메시지를 입력해 주세요." in r.text
+        assert r.status_code == 400 and "메시지를 적어 주세요." in r.text
     assert db.query(ProposalMessage).count() == 0
 
 

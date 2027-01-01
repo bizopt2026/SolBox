@@ -5,7 +5,7 @@ import re
 import pytest
 
 from app import notices, ontology
-from app.models import Opportunity, Proposal
+from app.models import Opportunity, Proposal, Solution
 from tests.test_easy_forms import _known, _shown
 from tests.test_easy_forms_2 import _form
 from tests.test_next_step_screens import _fields, _opp, world  # noqa: F401  (world 는 고정 장치)
@@ -89,6 +89,8 @@ def test_no_open_opportunity_draws_no_row_and_the_link_wins(world, db):
 @pytest.mark.parametrize("mine_open", [True, False])
 def test_saving_counts_only_what_i_can_see(app, db, more, mine_open):
     """저장할 때도 화면과 같은 보기 범위로 센다: 화면에 없는 건 때문에 되묻지 않는다."""
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     w = _world(app, db)
     kim, mine, theirs, c = _login(app, "kim"), w["A"]["opportunity"], w["B"]["opportunity"], w["cust"]
     if not mine_open:

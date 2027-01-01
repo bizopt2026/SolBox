@@ -38,8 +38,9 @@ from app.security import can_delete, require_user
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/proposals")
 CUSTOMER_REQUIRED = ui.FieldError("고객을 선택해 주세요.", "customer_id")
+SOLUTION_FIRST = "제안할 솔루션이 아직 없어요. 솔루션을 먼저 만들어 주세요. 적은 글은 그대로 있어요."
 TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택해 주세요 (특정 고객 / 여러 고객).", "target_kind")
-GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력해 주세요 (예: 전국 지자체).", "group_name")
+GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 적어 주세요 (예: 전국 지자체).", "group_name")
 GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
 GROUP_CUSTOMER_INVALID = ui.FieldError("보낼 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
 GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다시 골라 주세요.", "bm_id")
@@ -50,7 +51,7 @@ OPPORTUNITY_PICK = ui.FieldError("어느 영업기회의 제안인지 골라 주
 FRESH = "new"  # "어느 영업기회의 제안인가요?" 의 마지막 줄 "새로 시작하는 제안이에요": 진행 중인 건이 있어도 잇지 않는다고 사람이 고른 것
 SOLUTION_GONE = ui.FieldError("고른 솔루션을 찾지 못했어요. 다시 골라 주세요.", "solution_id")
 NO_DIRECTION = "먼저 제안 방향을 선택해 주세요."
-EMPTY_MESSAGE = "메시지를 입력해 주세요."
+EMPTY_MESSAGE = "메시지를 적어 주세요."
 MAX_MESSAGE, MAX_INSTRUCTION, MAX_MEMO = 4000, 500, 2000
 TOO_LONG_MESSAGE = f"메시지는 {MAX_MESSAGE}자까지 보낼 수 있어요."
 TOO_LONG_INSTRUCTION = f"추가 지시는 {MAX_INSTRUCTION}자까지 쓸 수 있어요."
@@ -265,6 +266,8 @@ def create(
     }
     if reload:  # 스크립트가 없을 때의 "고른 고객의 영업기회 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다
         return _new_page(request, db, form)
+    if not candidates.choices(db):  # 솔루션이 하나도 없으면 AI가 고를 것도 없다: 만들지 않고 솔루션부터 만들게 한다
+        return _new_page(request, db, form, SOLUTION_FIRST)
     focus = candidates.get_solution(db, _parse_id(form["solution_id"]))
     saved = _with_focus(form, focus)  # 오류로 다시 그릴 때는 적은 그대로(form)를 보인다
     if form["target_kind"] not in ontology.PROPOSAL_TARGETS:
@@ -284,7 +287,7 @@ def create(
     cid = _parse_id(form["customer_id"])
     customer = db.get(Customer, cid) if cid is not None else None
     if customer is None and not nc.wanted:
-        return _new_page(request, db, form, CUSTOMER_REQUIRED)
+        return _new_page(request, db, form, new_customer.missing(db, CUSTOMER_REQUIRED))
     owner = customer.id if customer is not None else None  # 저장할 때 함께 만들 고객이면 비어 있다: 있던 프로젝트·영업기회는 이을 수 없다
     project = None
     if form["project_id"]:

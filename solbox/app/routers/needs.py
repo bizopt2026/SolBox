@@ -45,7 +45,7 @@ def _lookup(db: Session, raw_customer, raw_status, raw_field, need: CustomerNeed
         if customer is None:
             return None, None, None, BAD_CUSTOMER
     elif direct:
-        return None, None, None, CUSTOMER_REQUIRED
+        return None, None, None, new_customer.missing(db, CUSTOMER_REQUIRED)
     status = (raw_status or "").strip() or needs_lib.STATUS_NEW
     if status not in needs_lib.STORED_STATUSES:
         return None, None, None, BAD_STATUS

@@ -11,7 +11,7 @@ from pptx import Presentation
 from app import checks, materials, ontology
 from app.ai.proposal_tasks import directions_prompt
 from app.knowledge import KnowledgeMirror
-from app.models import Proposal, ProposalMessage
+from app.models import Proposal, ProposalMessage, Solution
 from app.proposals import internal_deck_path, plain_title
 from tests.conftest import make_proposal_world, outlined_proposal, refining_proposal, sample_outline
 from tests.test_materials import OPEN, SHUT, material, survey
@@ -60,6 +60,8 @@ def test_picker_on_new_and_edit_forms(app, user_client, db, settings, world):
 
 
 def test_group_proposal_keeps_picked_materials(app, user_client, db, world):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     user_client.post("/proposals", data={"target_kind": "group", "group_name": "가상 그룹", "material_ids": [world[0].id]})
     assert materials.attached_ids(db, "proposal", db.query(Proposal).one().id) == [world[0].id]
 

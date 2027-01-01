@@ -6,7 +6,7 @@ import pytest
 
 from app import visibility
 from app.routers.proposals import OPPORTUNITY_MISMATCH, PROJECT_MISMATCH
-from app.models import FollowUp, Opportunity, Proposal, User
+from app.models import FollowUp, Opportunity, Proposal, User, Solution
 from tests.test_team_visibility import _login, _world
 
 
@@ -71,6 +71,8 @@ def test_follow_up_i_own_in_other_team_is_still_mine_to_finish(app, db):
 
 
 def test_new_proposal_cannot_link_other_team_opportunity_or_project(app, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     w = _world(app, db)
     kim = _login(app, "kim")
     before = db.query(Proposal).count()
