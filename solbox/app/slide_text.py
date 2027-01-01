@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app import checks
+from app import checks, money
 from app.proposals import NO_SOURCE_NOTE, _numbers, _visible_texts
 
 QUOTE_MAX = 40  # 따옴표에 넣는 문장의 길이 (넘으면 그 낱말 앞뒤만)
@@ -135,11 +135,29 @@ def _score(sentence: str, wanted: list[str], numbers: set[str]) -> float:
     return got if wanted and got * 2 >= len(wanted) and (valued or not asks) else 0.0
 
 
-def clip(sentence: str, wanted: list[str]) -> str:
+_UNIT = r"(?:\s?(?:%|[만억천조]?\s?원|[만억조]|kWh|kW|MW|[년월일대곳면개명건배주]))?"
+
+
+def number_spans(text: str, numbers) -> list[tuple[int, int]]:
+    """`text` 에서 그 숫자들이 적힌 자리 (뒤의 단위까지). 확인 항목은 숫자를 하나로 바꾸어 적으므로("1억 2천만 원" → "1.2") 읽는 대로 적은 금액도 같은 값이면 찾는다.
+    읽는 대로 적은 금액의 일부("1억 2천만 원" 의 "2")는 다른 수이므로 찾지 않는다."""
+    wanted, said = {n for n in numbers if n}, money.spoken(text)
+    found = []
+    for start, end, plain in said:
+        if wanted & _numbers([plain]):
+            tail = re.match(r"\s?원", text[end:])
+            found.append((start, end + (tail.end() if tail else 0)))
+    for n in wanted:
+        pattern = r"(?<![\d.,])" + ",?".join(re.escape(c) for c in n) + (r"0*" if "." in n else r"(?:\.0+)?") + r"(?!\d|[.,]\d)" + _UNIT
+        found += [m.span() for m in re.finditer(pattern, text) if not any(m.start() < end and start < m.end() for start, end, _ in said)]
+    return sorted(set(found))
+
+
+def clip(sentence: str, wanted: list[str], numbers=()) -> str:
     """따옴표에 넣을 만큼만. 길면 찾은 낱말의 앞뒤."""
     if len(sentence) <= QUOTE_MAX:
         return sentence
-    at = next((i for i in (sentence.find(w) for w in wanted) if i >= 0), 0)
+    at = next(iter([s for s, _ in number_spans(sentence, numbers)] + [i for i in (sentence.find(w) for w in wanted) if i >= 0]), 0)
     start = max(0, min(at - QUOTE_MAX // 3, len(sentence) - QUOTE_MAX))
     if start:
         start = sentence.find(" ", start, at + 1) + 1 or start
@@ -170,7 +188,7 @@ def find(slide: dict, text: str) -> Spot:
         hits = [(s, at) for s, at in lines if numbers & _numbers([s])]
         if not hits:
             return Spot(GONE)
-        return Spot(FOUND, clip(hits[0][0], sorted(numbers, key=len, reverse=True)), hits[0][1], more=any(at and at != hits[0][1] for _, at in hits[1:]))
+        return Spot(FOUND, clip(hits[0][0], [], numbers), hits[0][1], more=any(at and at != hits[0][1] for _, at in hits[1:]))
     said = body(text)
     exact = next(((s, at) for s, at in lines if _squash(said) and (_squash(said) in _squash(at) or _squash(said) in _squash(s))), None)
     if exact is not None and len(said) >= 2:
@@ -182,5 +200,5 @@ def find(slide: dict, text: str) -> Spot:
     scored = [(_score(s, wanted, numbers), -i, s, at) for i, (s, at) in enumerate(lines)]
     best = max(scored, default=(0.0, 0, "", ""))
     if best[0] > 0:
-        return Spot(FOUND, clip(best[2], [*numbers, *wanted]), best[3])
+        return Spot(FOUND, clip(best[2], wanted, numbers), best[3])
     return Spot(MISSING, phrase(said, wanted)) if wanted else whole

@@ -1009,7 +1009,8 @@ def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_clien
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
     # 휴대폰의 올리기는 "메뉴" 펼침 맨 위, 넓은 화면은 위쪽 줄. 올린 파일 목록의 주 버튼은 감추지 않는다
     assert ".page-header .actions a.to-intake { display: none; }" not in css
-    assert ".plan-form { padding-bottom: 0; }" in css and "scroll-margin-bottom" in css
+    bars = re.findall(r"\.plan-savebar(?: [^{},]*)?\s*\{([^}]*)\}", css)
+    assert bars and not any("position" in x for x in bars)  # 정리안의 저장 막대는 맨 아래에 놓인 줄이라 고치는 칸을 가리지 않는다 (그전에는 붙박이라 자리를 비웠다, 2027-01-01)
     page = user_client.get("/solutions?view=table").text
     assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page and '<a class="button" href="/intake/new">파일 올리기</a>' in page.split('class="m-menu-panel"')[1]  # 위쪽 줄과 휴대폰 메뉴 (모양 규칙 7-0, 2027-01-01)
 

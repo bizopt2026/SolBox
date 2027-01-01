@@ -190,12 +190,14 @@ def unsupported(text: str) -> bool:
     return checks.check_kind(text) == "evidence" or str(text or "").startswith((checks.NUMBER_UNVERIFIED, checks.EFFECT_UNVERIFIED, checks.PRICE_MIXED))
 
 
-def _patterns(text: str) -> list[str]:
-    if text.startswith(checks.NUMBER_UNVERIFIED):  # 숫자는 쉼표를 떼고 적혀 있다: 글에서는 쉼표와 뒤의 단위까지 함께 찾는다
-        numbers = [n.strip() for n in text.partition(":")[2].split(",") if n.strip()]
-        return [r"(?<![\d.,])" + ",?".join(re.escape(c) for c in n) + r"(?![\d]|[.,]\d)(?:\s?(?:%|[만억천]?\s?원|kWh|kW|MW|[년월일대곳면개명건배주]))?" for n in numbers]
-    body = checks.price_mixed_value(text) if checks.is_price_mixed(text) else slide_text.body(text)
-    return [re.escape(body)] if len(body) > 1 else []
+def _wanted(text: str) -> tuple[str, set[str]]:
+    """표시할 것: (그대로 찾을 글, 그 글이 없을 때 찾을 숫자들)."""
+    if text.startswith(checks.NUMBER_UNVERIFIED):
+        return "", {n.strip() for n in text.partition(":")[2].split(",") if n.strip()}
+    if checks.is_price_mixed(text):  # 금액을 숫자 하나로 바꾸어 적은 글이다: 그대로 없으면 그 숫자를 찾는다
+        value = checks.price_mixed_value(text)
+        return value, set(re.findall(r"\d+(?:\.\d+)?", value.replace(",", "")))
+    return slide_text.body(text), set()
 
 
 class Marker:
@@ -204,8 +206,7 @@ class Marker:
     def __init__(self, open_checks: list[str], spots: dict[str, str] | None = None):
         """`spots` 는 {칸의 원글: 자리 이름}: 그 글이 처음 그려지는 곳에 "글 보기" 가 가리킬 자리를 만든다."""
         self._spots = dict(spots or {})
-        found = [x for text in open_checks if unsupported(text) for x in _patterns(text)]
-        self._find = re.compile("|".join(found)) if found else None
+        self._wanted = [_wanted(text) for text in open_checks if unsupported(text)]
 
     def __call__(self, text) -> Markup:
         text = "" if text is None else str(text)
@@ -217,14 +218,16 @@ class Marker:
         return anchor not in self._spots.values()
 
     def _marked(self, text: str) -> Markup:
-        if self._find is None:
-            return escape(text)
+        spans: list[tuple[int, int]] = []
+        for said, numbers in self._wanted:
+            exact = [m.span() for m in re.finditer(re.escape(said), text)] if len(said) > 1 else []
+            spans += exact or slide_text.number_spans(text, numbers)
         out, at = Markup(""), 0
-        for m in self._find.finditer(text):
-            if m.end() == m.start():
+        for start, end in sorted(spans, key=lambda x: (x[0], -x[1])):
+            if start < at:  # 이미 표시한 글 안
                 continue
-            out += escape(text[at:m.start()]) + Markup('<span class="unsourced">%s</span> <b class="no-src">근거 없음</b>') % m.group()
-            at = m.end()
+            out += escape(text[at:start]) + Markup('<span class="unsourced">%s</span> <b class="no-src">근거 없음</b>') % text[start:end]
+            at = end
         return out + escape(text[at:])
 
 

@@ -139,7 +139,7 @@ def test_result_shown_on_detail_and_list(db, user_client):
                                           amount=1_750_000_000, decided_on=date(2026, 12, 9), rate=87.745, participants=214))
     db.commit()
     html = user_client.get(f"/bids/{row.id}").text
-    assert "개찰 결과" in html and "가나전기(주)" in html and "87.745%" in html and "214곳" in html and "17.5억" in html
+    assert "개찰 결과" in html and "가나전기(주)" in html and "87.745%" in html and "214곳" in html and "17억 5천만 원" in html
     assert 'data-code="awarded"' in user_client.get("/bids").text
 
 

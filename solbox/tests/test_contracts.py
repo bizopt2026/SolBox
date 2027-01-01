@@ -43,7 +43,7 @@ def test_create_with_partner_and_links(user_client, db):
     assert contract.extra_parties == [{"id": 1, "kind": "customer", "ref": c.id, "name": "가나전자", "role": "최종 고객"}]
     assert [s["to"] for s in contract.status_log] == ["reviewing"]
     page = user_client.get(f"/contracts/{contract.id}").text
-    assert "한빛테크" in page and "가나전자" in page and "최종 고객" in page and "3.5억 · 부가세 별도" in page
+    assert "한빛테크" in page and "가나전자" in page and "최종 고객" in page and "3억 5천만 원 · 부가세 별도" in page
     assert "해지 통지 기한" in page and "2027년" in page or "2027" in page
     opp_page = user_client.get(f"/opportunities/{o.id}").text
     assert f"/contracts/{contract.id}" in opp_page  # 영업기회 화면의 연결에 보인다

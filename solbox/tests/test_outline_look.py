@@ -261,3 +261,36 @@ def test_only_the_left_slides_button_waits_for_something_left(user_client, db, s
     assert '<button type="button" class="small remaining-toggle" aria-pressed="false" hidden>' in html and '<span class="remaining-word" hidden>남은 장만 보기 · </span>' in html
     js = (Path(outline_view.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
     assert "n.hidden = !left" in js and js.count("syncRemaining();") == 2  # 화면을 열 때와 확인한 뒤
+
+
+@pytest.mark.parametrize("number, text, marked", [
+    ("1.2", "장비는 1억 2천만 원이에요", "1억 2천만 원"), ("7000", "공사비 7천만 원", "7천만 원"), ("35000", "한 달 3만 5천 원", "3만 5천 원"), ("1.23", "모두 1억 2,300만 원", "1억 2,300만 원"), ("1234.5", "모두 1,234억 5천만 원이 들어요", "1,234억 5천만 원"),
+    ("1.2", "장비는 1.2억 원이에요", "1.2억 원"), ("1.5", "효율 1.50배", "1.50배"), ("2", "장비는 1억 2천만 원이고 차는 2대", "2대"), ("3000", "월 3,000만 원", "3,000만 원")])
+def test_an_amount_written_as_spoken_is_still_marked(number, text, marked):
+    """숫자 확인은 금액을 숫자 하나로 바꾸어 적는다(`money.one_number`): 글에는 읽는 대로 적혀 있어도 그 자리에 "근거 없음" 이 붙고, 같은 글을 찾아 보인다."""
+    note = checks.number_unverified([number])
+    assert re.findall(r'<span class="unsourced">([^<]*)</span>', str(outline_view.Marker([note])(text))) == [marked]
+    spot = slide_text.find({"title": "가", "kind": "bullets", "bullets": ["다른 글", text]}, note)
+    assert (spot.kind, spot.text, spot.at) == (slide_text.FOUND, text, text)
+
+
+def test_the_numbers_the_check_writes_are_always_found(tmp_path):
+    """숫자 확인이 실제로 적는 글(`unverified_numbers`)로: 어떤 꼴의 금액이든 적힌 숫자마다 표시가 하나씩 붙는다."""
+    from app import money
+    from app.proposals import unverified_numbers
+    (tmp_path / "customers").mkdir()
+    (tmp_path / "customers" / "1.md").write_text("숫자가 없는 글", encoding="utf-8")
+    for value in (350_000_000, 120_000_000, 70_000_000, 25_000_000, 123_450_000_000, 105_000_000):
+        text = f"사업비는 {money.format_amount(value)}이에요"
+        numbers = unverified_numbers([text], tmp_path, ["customers/1.md"])
+        out = str(outline_view.Marker([checks.number_unverified(numbers)])(text))
+        assert numbers and out.count("근거 없음") == len(numbers), (text, numbers, out)
+        assert re.sub(r"<[^>]+>| 근거 없음", "", out.replace(' <b class="no-src">근거 없음</b>', "")) == text
+
+
+def test_a_mixed_price_written_as_spoken_is_marked_too():
+    note = checks.price_mixed("1.2", ["1.1", "1.3"])
+    out = str(outline_view.Marker([note])("장비 1억 2천만 원"))
+    assert '<span class="unsourced">1억 2천만 원</span>' in out
+    long = "가나시 공영주차장의 낮은 층과 높은 층에 모두 새 장비를 놓고 전기 공사까지 마치는 데 드는 돈은 1억 2천만 원이에요"
+    assert "1억 2천만 원" in slide_text.find({"title": "가", "bullets": [long]}, checks.number_unverified(["1.2"])).text  # 긴 글도 그 금액 앞뒤를 보인다

@@ -47,7 +47,7 @@ def test_editing_an_opportunity_shows_five_boxes_and_says_the_rest(world, db):
     assert list(folds) == ["basic", "links", "win"] and not any(opened for opened, _ in folds.values())
     assert folds["basic"][1].startswith("기본 정보 채운 칸 5개: 이름 ") and f"고객 {world['customer'].name}" in folds["basic"][1]
     assert folds["links"][1] == "이어진 것 채운 칸 3개: 고객 니즈 1건 · 솔루션 1개 · 담당자 1명"
-    assert "채운 칸 4개: 결재일 2027-02-01 · 금액 3억" in folds["win"][1]
+    assert "채운 칸 4개: 결재일 2월 1일 · 금액 3억 원" in folds["win"][1]
     assert "저장하면 영업기회 화면으로 돌아가요." in form and 'class="primary">저장</button>' in form
 
 
@@ -104,7 +104,7 @@ def test_winning_keeps_what_counts_in_sight(world, db):
     me, url = world["me"], f"/opportunities/{o.id}"
     form = _form(me.get(f"{url}/close?to=won").text)
     assert _shown(form) == ["reason", "won_approved_on", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
-    assert _known(form) == {"won_amount": "3.5억 (예상 금액)", "make_project": "함께 만들어요"}
+    assert _known(form) == {"won_amount": "3억 5천만 원 (예상 금액)", "make_project": "함께 만들어요"}
     assert "적으면 올해 실적에 들어가요. 비워 두면 금액은 예상으로 남아요." in form
     assert form.index('name="make_project"') > form.index('id="more"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
     lost = _form(me.get(f"{url}/close?to=lost").text)
@@ -184,7 +184,7 @@ def test_a_contract_from_an_opportunity_says_what_is_filled(world, db):
     form = _form(world["me"].get(f"/contracts/new?opportunity_id={o.id}").text)
     folds = _folds(form)
     assert _shown(form) == ["name"] and _known(form)["party"].endswith(world["customer"].name)
-    assert folds["terms"][1] == "기간·금액·조건 채운 칸 1개: 금액 3.5억" and folds["links"][1] == "이어진 것 채운 칸 1개: 영업기회 1건"
+    assert folds["terms"][1] == "기간·금액·조건 채운 칸 1개: 금액 3억 5천만 원" and folds["links"][1] == "이어진 것 채운 칸 1개: 영업기회 1건"
 
 
 def test_editing_a_contract_opens_the_terms_and_keeps_every_value(world, db):
