@@ -10,10 +10,10 @@
   <header class="card-head"><h2 id="h-brief">지금 상황</h2>
     <span class="brief-tools">
     {% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %}<form method="post" action="/opportunities/{{ opp.id }}/ai/review" class="inline">
-      <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-brief") }}{% if ai_job %} disabled{% endif %}>{{ "다시 분석" if insight else "AI 분석" }}</button>
+      <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-brief") }}{% if ai_job %} disabled{% endif %}>{{ "다시 분석" if insight or ai_failed else "AI 분석" }}</button>
     </form>{% endif %}</span></header>
   {{ ai_note(aig, id="ai-note-brief") }}
-  {% if ai_failed and not ai_job %}<p class="error" role="alert"><b>AI 분석을 하지 못했어요.</b> {{ labels.ERROR_KINDS.get(ai_failed.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 위의 "{{ "다시 분석" if insight else "AI 분석" }}"으로 다시 시도해 주세요.{% if insight %} 아래는 전에 한 분석이에요.{% endif %}</p>{% endif %}
+  {% if ai_failed and not ai_job %}<p class="error brief-fail" role="alert"><b>AI 분석을 하지 못했어요.</b> {{ labels.ERROR_KINDS.get(ai_failed.shown_error_kind, labels.ERROR_KINDS["unknown"]) }}{% if insight %} 아래는 전에 한 분석이에요.{% endif %}</p>{# 한 줄과 위의 "다시 분석" 만: 실패했다고 다른 것을 더 펴지 않는다 #}{% endif %}
   {% for c, days in (decision_gaps or []) %}<p class="brief-gap warn" data-gap="{{ c.id }}"><a href="/contacts/{{ c.id }}">{{ c.name }}</a>(의사결정자) 마지막 접촉 {{ days }}일 전</p>{% endfor %}
   {% if insight and (b.get("situation") or b.get("risks") or b.get("next_actions") or b.get("outlook")) %}
   <div class="ai-draft">
@@ -28,7 +28,7 @@
   </details>{% endif %}
   </div>
   {% endif %}
-  {% if not insight %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>
+  {% if not insight %}{% if not ai_failed or ai_job %}<p class="muted">아직 분석이 없어요. 이 {{ ont.label("opportunity") }}에 연결된 활동 기록을 저장하면 AI가 저절로 읽고 상황·위험·다음 행동을 정리해요.</p>{% endif %}
   {% elif not b.get("situation") and not b.get("risks") and not b.get("next_actions") %}<p class="muted">AI가 정리할 내용을 찾지 못했어요.</p>{% endif %}
 </section>
 {% endif %}
