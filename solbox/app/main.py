@@ -756,7 +756,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(dept_opportunities.solution_router)
     app.include_router(bms.router)
     app.include_router(bm_lab.router)  # 사업기획 › 신규 사업 (2026-11-27)
-    app.include_router(needs_router.router)  # 소스 › 고객니즈 (2026-11-27)
+    app.include_router(needs_router.router)  # 기회 찾기 › 고객 니즈 (2026-11-27)
     app.include_router(strategies.router)
     app.include_router(initiatives.router)
     app.include_router(goals_router.router)  # 사업기획 › 목표 진척 ('27 목표, 2026-12-15)

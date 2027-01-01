@@ -148,12 +148,9 @@ def test_nav_has_opportunity_and_bm_in_order(user_client):
     nav = re.search(r'<aside class="side".*?</aside>', html, re.S).group(0)
     names = re.findall(r'<a href="/([a-z-]*)"[^>]*>(?:<svg class="ni".*?</svg>)?([^<]+)', nav, re.S)  # 접는 묶음의 항목은 그림이 없다 (모양 규칙 7-1)
     order = [h for h, _ in names]
-    # 사업기획: 사업 방향 → 과제 → 신규 사업, 소스: 고객니즈 → 파이프라인 → … 파트너 → 사업 모델 → 리서치, 그다음 영업 묶음 (2026-12-02 업무 절차 재편)
-    assert "bm-lab" not in order and order.index("partners") + 1 == order.index("bms") and order.index("bms") + 1 == order.index("research")  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)
-    assert order.index("research") + 1 == order.index("bids") and order.index("bids") + 1 == order.index("dept-opportunities")  # 입찰 공고 (2026-12-10)
-    assert order.index("dept-opportunities") + 1 == order.index("strategies")  # 본부 영업기회는 재료 모으기 맨 끝 (2026-12-21 사용자 결정 "소스로 옮겨줘"), 그다음 사업기획
-    assert order.index("contracts") < order.index("needs")  # 매일 쓰는 것 → 영업 → 재료 모으기 → 사업기획 (모양 규칙 7-1, 2027-01-01)
-    assert order.index("needs") + 1 == order.index("solutions")
+    assert "bm-lab" not in order and order.index("partners") + 1 == order.index("bms") and order.index("bms") + 1 == order.index("strategies")  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)
+    assert [h for h in order if h in ("needs", "bids", "dept-opportunities", "research", "solutions")] == ["needs", "bids", "dept-opportunities", "research", "solutions"]  # 기회 찾기 → 솔루션 준비 (2027-01-01)
+    assert order.index("contracts") < order.index("needs")  # 매일 쓰는 것 → 영업 → 기회 찾기·솔루션 준비 → 사업기획 (모양 규칙 7-1, 2027-01-01)
     assert order.index("customers") + 1 == order.index("opportunities")
     assert order.index("opportunities") + 1 == order.index("proposals")
     assert order.index("proposals") + 1 == order.index("projects")

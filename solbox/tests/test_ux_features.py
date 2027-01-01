@@ -436,7 +436,7 @@ def test_help_says_what_the_screens_say(user_client):
     page = user_client.get("/help").text
     assert "메모함" not in page and "TF 가" not in page and "대상 종류를" not in page
     assert "여러 고객에게 같은 제안 만들기" in page and "여러 고객에게 같은 제안 만들기" in user_client.get("/proposals/new").text
-    assert "띵즈를 연결해 두었다면 새 열쇠를 만들어 다시 넣어요." in page and "재료 모으기 › " in page and "소스 › " not in page
+    assert "띵즈를 연결해 두었다면 새 열쇠를 만들어 다시 넣어요." in page and "기회 찾기 › " in page and "소스 › " not in page
 
 
 def test_help_is_reachable_from_the_first_screen(user_client):

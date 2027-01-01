@@ -424,7 +424,7 @@ BUSINESS_TYPE_DESCRIPTIONS = {
     "invest": "당사(또는 투자자)가 투자·소유하고 절감액·전력 판매 등 수익으로 회수하는 방식 (IPP 등)",
 }
 # 사업기획 (2026-11-27): BM 의 구분·운영 상태·개발 단계
-BM_KINDS = {"existing": "사업 모델", "new": "신규 사업"}  # 2026-12-02 업무 절차 재편: 운영 사업 → 소스 › 사업 모델
+BM_KINDS = {"existing": "사업 모델", "new": "신규 사업"}  # 2026-12-02 업무 절차 재편: 운영 사업 → 사업 모델
 BM_KIND_EXISTING, BM_KIND_NEW = "existing", "new"
 BM_OP_STATUSES = {"running": "운영 중", "expanding": "확대", "shrinking": "축소", "stopped": "중단"}
 BM_DEV_STAGES = {"idea": "아이디어", "review": "검토", "pilot": "파일럿", "launch": "사업화", "dropped": "중단"}
@@ -906,13 +906,13 @@ class ObjectType:
 _TYPE_LIST = [
     ObjectType(
         "solution", "솔루션", "핵심", "Solution", "solutions", "/solutions", "/solutions/{id}",
-        "solutions/{id}/card.md", mirror_dir_format="solutions/{id}/", nav="솔루션", nav_group="source",
+        "solutions/{id}/card.md", mirror_dir_format="solutions/{id}/", nav="솔루션", nav_group="prep",
         props={"name": "이름", "summary": "한 줄 소개", "description": "상세 설명", "partner": "파트너", "stage": "준비 단계",
                "usage_direction": "활용 방향", "applicable_types": "적용 가능 유형", "business_types": "가능한 사업방식", "field": "분야", "tags": "태그", "files": "자료", "origin": "등록 경로"},
         description="파트너에게서 발굴해 고객에게 제안할 수 있는 제품과 서비스",
     ),
     ObjectType(
-        "partner", "파트너", "핵심", "Partner", "partners", "/partners", "/partners/{id}", "partners/{id}.md", nav="파트너", nav_group="source",
+        "partner", "파트너", "핵심", "Partner", "partners", "/partners", "/partners/{id}", "partners/{id}.md", nav="파트너", nav_group="prep",
         props={"name": "이름", "aliases": "다른 이름", "contact": "연락처 메모", "description": "소개", "memo": "메모", "solutions": "솔루션", "origin": "등록 경로", "contacts": "담당자",
                "customer": "같은 회사인 고객"},
         description="솔루션을 공급하는 회사",
@@ -956,7 +956,7 @@ _TYPE_LIST = [
     ),
     ObjectType(
         "dept_opportunity", "본부 영업기회", "핵심", "DeptOpportunity", "dept_opportunities", "/dept-opportunities/list", "/dept-opportunities/{id}",
-        nav="본부 영업기회", nav_group="source",  # 소스 묶음의 메뉴 항목(입찰 공고 다음, 입구는 대시보드 /dept-opportunities). 2026-12-21 사용자 결정: 영업기회 안 보기 → 왼쪽 메뉴(영업) → 소스. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
+        nav="본부 영업기회", nav_group="source",  # 기회 찾기 묶음의 메뉴 항목(입찰 공고 다음, 입구는 대시보드 /dept-opportunities). 2026-12-21 사용자 결정: 영업기회 안 보기 → 왼쪽 메뉴(영업) → 소스. 이름은 한 곳(5차 개선: 사업부 파이프라인·파이프라인·사업부 영업기회 세 이름을 하나로)
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
@@ -964,10 +964,10 @@ _TYPE_LIST = [
         description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
     ),
     ObjectType(
-        "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="source",
+        "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
                "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
-        description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (재료 모으기 › 사업 모델의 두 탭)",
+        description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (솔루션 준비 › 사업 모델의 두 탭)",
     ),
     ObjectType(
         "activity", "활동 기록", "핵심", "Activity", "activities", "/activities", "/activities/{id}",
@@ -1068,7 +1068,7 @@ _TYPE_LIST = [
                props={"title": "제목", "detail": "내용", "reason": TERMS["reason"], "sources": TERMS["source"], "kind": "종류",
                       "solution_ids": "대상 솔루션"}),
     ObjectType(
-        "bid_notice", "입찰 공고", "작업", "BidNotice", "bid_notices", "/bids", "/bids/{id}",  # 메뉴는 NavItem("bids") (소스 묶음). AI 대화 대상 (2026-12-10)
+        "bid_notice", "입찰 공고", "작업", "BidNotice", "bid_notices", "/bids", "/bids/{id}",  # 메뉴는 NavItem("bids") (기회 찾기 묶음). AI 대화 대상 (2026-12-10)
         props={"no": "공고번호", "ord": "차수", "title": "공고명", "agency": "공고기관", "demand_agency": "수요기관", "est_price": "추정가격",
                "budget": "배정예산", "closes_at": "마감", "keyword": "걸린 검색어", "candidates": "파트너 후보"},
         description="나라장터 공고 중 조건에 맞아 하루 한 번 모은 것. 사람마다의 별표·메모는 대상 유형이 아니다",
@@ -1084,10 +1084,9 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 
 # 메뉴: 묶음(NAV_GROUPS) 안의 항목. 대상 유형의 `nav`·`nav_group` 에서 만들고, 대상이 아닌 항목(홈·올리기 묶음)과 관리 항목만 여기서 적는다.
 # 사이드 메뉴(base.html)는 이 정의만 그린다: 새 항목은 묶음이 없으면 안 된다 (tests/test_shell.py).
-# 메뉴 재편 (2026-11-27): 발굴 → 소스, BM 은 새 묶음 사업기획으로, 영업의 고객은 메뉴 이름만 "고객관리" (대상 이름은 "고객")
-NAV_GROUPS = (("today", "오늘"), ("sales", "영업"), ("source", "재료 모으기"), ("planning", "사업기획"), ("admin", "관리"))  # 펴 두는 묶음이 먼저, 접는 묶음이 그 아래 (모양 규칙 7-1, 2027-01-01)  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로. "소스" → 하는 일로 (2027-01-01 직관성)
+NAV_GROUPS = (("today", "오늘"), ("sales", "영업"), ("source", "기회 찾기"), ("prep", "솔루션 준비"), ("planning", "사업기획"), ("admin", "관리"))  # 펴 두는 묶음이 먼저, 접는 묶음이 그 아래 (모양 규칙 7-1, 2027-01-01). 이름은 하는 일로 짓는다: 기회를 찾는 곳과 팔 것을 준비하는 곳
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
-NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·솔루션·공고", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름에 올리면 나오는 한마디 (2027-01-01)
+NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·공고·리서치", "prep": "솔루션·파트너·사업 모델", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름에 올리면 나오는 한마디 (2027-01-01)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 NAV_FOLD_TITLE = "자료와 계획"  # 접는 묶음들 위의 이름
@@ -1139,21 +1138,22 @@ def _type_nav_item(code: str) -> NavItem:
 
 
 # 묶음 안의 차례. 오늘 = 홈·활동 기록·올리기 묶음·AI 제안함·업무 보고 (기록 → 확인 → 보고), 사업기획 = 사업 방향 → 과제 → 신규 사업 (업무 절차 순서),
-# 소스 = 고객니즈·솔루션·파트너·사업 모델·리서치·입찰 공고·본부 영업기회, 영업 = 고객관리·영업기회·제안·프로젝트·계약 (2026-12-02 업무 절차 재편, 본부 영업기회는 2026-12-21)
+# 기회 찾기 = 고객 니즈·입찰 공고·본부 영업기회·리서치, 솔루션 준비 = 솔루션·파트너·사업 모델 (한 묶음이던 것을 하는 일로 나눔, 2027-01-01), 영업 = 고객·영업기회·제안·프로젝트·계약
 NAV_ITEMS = (
     NavItem("", "홈", "today"),  # 오늘 묶음. AI 제안 건수는 홈 '확인할 것' 에 보인다
     # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 홈 · 받은 함 · 기록·보고 · AI 대화. 묶인 화면은 메뉴 안 탭(NAV_SCOPES)
     NavItem("memos", "받은 함", "today", badge="ready"),  # 받은 메모(띵즈 업무 할 일, 2026-12-08) / 올린 파일 / 팀 대화. 배지 = 올린 파일 확인 대기 + 나를 부른 새 글
     NavItem("activities", "기록·보고", "today"),  # 기록(활동 기록) / 보고(업무 보고, 기록을 모아 쓴다)
     NavItem("ai/threads", "AI 대화", "today"),  # 이름은 "AI" → "AI 대화" (2026-12-23, 위쪽 줄 "AI 작업"·AI 상태와 겹쳐 보였다). 대화(모든 대상의 AI 대화, 2026-12-10) / 반영 대기(AI 제안함). 상세 화면의 AI 대화 입구는 그대로
-    _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
+    _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 솔루션 준비 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     NavItem("goals", "목표 진척", "planning"),  # 연간 목표 대비 실적 ('27 목표, 2026-12-15, app/goals.py)
-    # 소스 순서 (2026-12-02): 수요(고객니즈) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
+    # 기회 찾기: 고객의 말(니즈)과 밖에서 들어오는 건(공고·본부 영업기회), 조사. 본부 영업기회의 입구는 대시보드, 목록 주소는 /dept-opportunities/list
     _type_nav_item("customer_need"),
-    _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"), _type_nav_item("research_run"),
-    NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10, 사용자 결정: 소스 묶음)
-    # 본부 영업기회: 소스 맨 끝 (2026-12-21 사용자 결정 "본부 영업기회는 소스로 옮겨줘"). 리서치·입찰 공고처럼 바깥(사업부서 SAP)에서 들어오는 정보라 그 뒤에 둔다. 입구는 대시보드, 목록 주소는 /dept-opportunities/list
+    NavItem("bids", "입찰 공고", "source", badge="bids"),  # 나라장터 공고를 하루 한 번 모은다 (2026-12-10)
     NavItem("dept-opportunities", TYPES["dept_opportunity"].nav, "source"),
+    _type_nav_item("research_run"),
+    # 솔루션 준비: 팔 것과 함께할 곳, 그것을 엮은 사업 모델
+    _type_nav_item("solution"), _type_nav_item("partner"), _type_nav_item("bm"),
     _type_nav_item("customer"), _type_nav_item("opportunity"),
     _type_nav_item("proposal"), _type_nav_item("project"), _type_nav_item("contract"),
 )
@@ -1242,7 +1242,7 @@ def nav_groups(is_admin: bool = False) -> list[NavGroup]:
 
 
 # 접어 두는 메뉴 묶음 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억). 재비평 F8: 현장 영업이 매일 쓰지 않는 사업기획도 관리처럼 접는다
-FOLDED_NAV_GROUPS = ("source", "planning", "admin")  # 펼쳐 두는 묶음은 매일 쓰는 오늘·영업 (4차 개선: 보이는 메뉴 19개 → 9개, 나머지는 펼치면 기억)
+FOLDED_NAV_GROUPS = ("source", "prep", "planning", "admin")  # 펼쳐 두는 묶음은 매일 쓰는 오늘·영업 (4차 개선: 보이는 메뉴 19개 → 9개, 나머지는 펼치면 기억)
 
 
 def nav_group_label(first: str) -> str:
