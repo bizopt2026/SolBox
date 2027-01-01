@@ -47,7 +47,7 @@ def test_chat_section_leaves_the_primary_to_the_strip(user_client, db, settings,
     strip = lambda: re.search(r'<section class="nextstep.*?</section>', page(), re.S).group(0)  # noqa: E731
     chat = lambda: re.search(r'<details class="card section" id="chat".*?</details>', user_client.get(f"/proposals/{p.id}").text, re.S).group(0)
     before = chat()
-    assert "primary" not in before and "구성안 만들기" in before and strip().count("button primary") == 1 and "구성안 만들기</button>" in strip()
+    assert "primary" not in before and "구성안 만들기" not in before and strip().count("button primary") == 1 and "구성안 만들기</button>" in strip()
     p.outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지"}]}
     db.commit()
     after = chat()

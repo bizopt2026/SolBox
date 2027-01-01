@@ -193,7 +193,7 @@ def test_ai_off_proposal_buttons_disabled_but_deck_stays(admin_client, db, setti
     page = admin_client.get(f"/proposals/{p.id}").text
     assert 'data-ai-blocked="off"' in page
     assert re.search(r'<button type="submit" class="button primary" disabled aria-disabled="true"[^>]*>방향 만들기', page)
-    assert len(re.findall(r'<button type="submit"[^>]* disabled aria-disabled="true"[^>]*>방향 만들기', page)) == 2  # 띠의 파란 버튼과 방향 구역의 회색 버튼
+    assert len(re.findall(r'<button type="submit"[^>]* disabled aria-disabled="true"[^>]*>방향 만들기', page)) == 1  # 띠의 파란 버튼 하나 (방향 구역에 같은 버튼을 또 두지 않는다)
     o = outlined_proposal(db, settings)
     page = admin_client.get(f"/proposals/{o.id}").text
     assert re.search(r'<button type="submit" class="button"(?![^>]*disabled)[^>]*>PPT 만들기', page)  # PPT 만들기는 AI가 아니다
@@ -319,13 +319,12 @@ def test_deck_box_merges_old_outline_and_open_checks(admin_client, db, settings,
     db.commit()
     before = "확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요."
     for url in (f"/proposals/{p.id}", f"/proposals/{p.id}/outline"):
-        box = admin_client.get(url).text.split('class="deck-box', 1)[1].split('class="file deck-file"', 1)[0]
-        assert box.count('class="notice') == (1 if old or checks else 0)
+        box = admin_client.get(url).text.split('class="page-header', 1)[1].split('class="stepbar"', 1)[0]  # 띠 바로 밑, 단계 길 위: 내리지 않아도 보인다
+        assert box.count('class="notice deck-notes') == (1 if old or checks else 0)
         assert ("구성안을 먼저 다시 만들어야 새 품질이 들어가요" in box) == old == ("직접 고친 내용과 확인 표시는 없어져요" in box)
         assert box.count(before) == (1 if checks else 0)
-        if not url.endswith("/outline"):  # 구성안 화면은 맨 위 띠와 막대가 남은 장을 말한다
-            for text in ("확인할 곳:", f'/proposals/{p.id}/outline?open=2#slide-2', "3장 1곳"):
-                assert box.count(text) == (1 if checks else 0), text
+        page = admin_client.get(url).text  # 어느 장에 남았는지는 그 장의 줄과 작은 그림이 말한다
+        assert page.count('class="slide-left">1곳 남음') == (1 if checks else 0) and (f'/proposals/{p.id}/outline?open=2#slide-2' in page) == (checks or not url.endswith("/outline"))
 
 
 def test_research_run_has_at_most_one_banner(admin_client, db, settings):

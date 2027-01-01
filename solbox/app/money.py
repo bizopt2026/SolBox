@@ -80,6 +80,7 @@ def shown_text(text: str | None) -> str:
 
 _COEF = r"(?=\d)(?:\d{1,4}[ \t]*[천백십][ \t]*){0,3}(?:\d[\d,]*(?:\.\d+)?)?"  # 단위 앞의 수: "3,500", "1.2", "5천", "1천 2백"
 _SPOKEN = re.compile(rf"(?<![\d.,])(?:({_COEF})[ \t]*조)?[ \t]*(?:({_COEF})[ \t]*억(?:[ \t]*(\d)[ \t]*천(?![ \t]*(?:[만원명개건대곳]|\d)))?)?[ \t]*(?:({_COEF})[ \t]*만)?(?:[ \t]*({_COEF})(?=[ \t]*원))?")
+_SPACES = str.maketrans(dict.fromkeys("\u00a0\u202f\u2009", " "))  # PDF 에서 온 글의 줄바꿈 없는 빈칸들: 보통 빈칸으로 읽는다 (글자 수는 그대로라 자리도 같다)
 _TENS = {"천": 1000, "백": 100, "십": 10}
 
 
@@ -91,19 +92,34 @@ def _coef(text: str) -> Decimal:
     return total + Decimal(tail) if tail else total
 
 
-def one_number(text: str) -> str:
-    """글 속의 읽는 대로 적은 금액을 숫자 하나로: "1억 2천만 원" → "1.2억 원", "7천만 원" → "7000만 원", "3만 5천 원" → "35000 원". 가장 큰 단위로 적는다.
-    이미 숫자 하나인 것("1.2억", "3,500만 원")은 그대로 둔다. 숫자를 견주는 검사는 먼저 이것을 거친다: 거치지 않으면 "1"과 "2"로 따로 읽혀 확인하지 않은 금액이 지나간다."""
-    def plain(m: re.Match) -> str:
-        jo, eok, cheon, man, won = m.groups()
-        parts = [(x, u) for x, u in ((jo, 10 ** 12), (eok, _EOK), (f"{cheon}000" if cheon else None, _MAN), (man, _MAN), (won, 1)) if x]
-        if not parts or (len(parts) == 1 and not re.search("[천백십]", parts[0][0])):
-            return m[0]
-        total = sum(_coef(x) * u for x, u in parts)
-        unit, name = next((u, n) for u, n in ((10 ** 12, "조"), (_EOK, "억"), (_MAN, "만"), (1, "")) if any(u == p for _x, p in parts))
-        if unit == _MAN and won:
-            unit, name = 1, ""
-        body = m[0].strip(" \t")  # 앞뒤 빈칸은 그대로
-        return m[0].replace(body, f"{(total / unit).normalize():f}{name}")
+def _plain(m: re.Match) -> str | None:
+    """찾은 금액을 숫자 하나로. 이미 숫자 하나면 None."""
+    jo, eok, cheon, man, won = m.groups()
+    parts = [(x, u) for x, u in ((jo, 10 ** 12), (eok, _EOK), (f"{cheon}000" if cheon else None, _MAN), (man, _MAN), (won, 1)) if x]
+    if not parts or (len(parts) == 1 and not re.search("[천백십]", parts[0][0])):
+        return None
+    total = sum(_coef(x) * u for x, u in parts)
+    unit, name = next((u, n) for u, n in ((10 ** 12, "조"), (_EOK, "억"), (_MAN, "만"), (1, "")) if any(u == p for _x, p in parts))
+    if unit == _MAN and won:
+        unit, name = 1, ""
+    return f"{(total / unit).normalize():f}{name}"
 
-    return _SPOKEN.sub(plain, text or "")
+
+def spoken(text: str) -> list[tuple[int, int, str]]:
+    """글 속의 읽는 대로 적은 금액마다 (시작, 끝, 숫자 하나로 바꾼 글). 앞뒤 빈칸은 빼고. 화면이 그 금액의 자리를 찾을 때도 쓴다."""
+    out = []
+    for m in _SPOKEN.finditer((text or "").translate(_SPACES)):
+        if m[0].strip(" \t") and (plain := _plain(m)) is not None:
+            start = m.start() + len(m[0]) - len(m[0].lstrip(" \t"))
+            out.append((start, m.start() + len(m[0].rstrip(" \t")), plain))
+    return out
+
+
+def one_number(text: str) -> str:
+    """글 속의 읽는 대로 적은 금액을 숫자 하나로: "1억 2천만 원" → "1.2억 원", "7천만 원" → "7000만 원", "3만 5천 원" → "35000 원". 가장 큰 단위로 적는다. 빈칸은 한 모양으로 바꾼다.
+    이미 숫자 하나인 것("1.2억", "3,500만 원")은 그대로 둔다. 숫자를 견주는 검사는 먼저 이것을 거친다: 거치지 않으면 "1"과 "2"로 따로 읽혀 확인하지 않은 금액이 지나간다."""
+    text, out, at = (text or "").translate(_SPACES), [], 0
+    for start, end, plain in spoken(text):
+        out += [text[at:start], plain]
+        at = end
+    return "".join([*out, text[at:]])

@@ -58,14 +58,14 @@ def test_open_section_by_status_and_job(db, settings):
 def test_section_summaries(db, settings):
     p = make_proposal_world(db, settings)[0]
     s = section_summaries(p, candidate_solutions(db, p))
-    assert s["target"] == "한빛병원 · 설비 유지보수 — 후보 솔루션 2개"
+    assert s["target"] == "한빛병원 · 설비 유지보수 · 후보 솔루션 2개"
     assert s["directions"] == "아직 만들지 않음"
-    assert s["chat"] == "방향을 선택하면 시작할 수 있어요"
+    assert s["chat"] == "방향을 고르면 시작할 수 있어요"
     assert s["outline"] == s["deck"] == "아직 만들지 않음"
     p = refining_proposal(db, settings)
     s = section_summaries(p, candidate_solutions(db, p))
-    assert s["directions"] == "선택한 방향: 전력비 절감 패키지 · 선택한 방향의 솔루션 2개"
-    assert s["chat"] == "대화 없음"
+    assert s["directions"] == "전력비 절감 패키지 · 솔루션 2개"
+    assert s["chat"] == "아직 나눈 대화가 없어요"
     p.messages.append(ProposalMessage(role="user", content="안녕"))
     p.messages.append(ProposalMessage(role="assistant", content="네", created_at=datetime(2026, 5, 3, 14, 5)))
     db.commit()
@@ -92,9 +92,10 @@ def test_detail_page_opens_only_current_section(user_client, db, settings):
     html = user_client.get(f"/proposals/{p.id}").text
     assert _open_ids(html) == {"chat"}
     assert 'aria-current="step"' in html and 'class="stepbar"' in html
-    for key in ("target", "directions", "chat", "outline", "deck"):
+    for key in ("target", "directions", "chat"):
         assert f'id="{key}"' in html
-    assert "선택한 방향: 전력비 절감 패키지" in html
+    assert 'id="outline"' not in html and 'id="deck"' not in html  # 아직 못 가는 단계는 단계 길만 말한다
+    assert "전력비 절감 패키지 · 솔루션 2개" in html
     assert "다른 방향 1개 보기" in html
 
 

@@ -81,8 +81,9 @@ def test_proposal_title_and_subtitle_do_not_repeat_the_customer(user_client, db)
     db.commit()
     assert display_title(p2) == "한빛병원 · 설비 유지보수 제안", "고객 이름이 없는 프로젝트는 그대로 앞에 붙인다"
     head = user_client.get(f"/proposals/{p.id}").text.split('<header class="page-header')[1].split("</header>")[0]
-    sub = head.split('class="ph-sub"')[1].split("</p>")[0]
-    assert sub.count("냉방 전력비 절감") == 1 and ">영업기회</a>·<a" in sub
+    assert head.count("냉방 전력비 절감") == 1 and "ph-sub" not in head  # 제목 한 번뿐: 이어진 것은 더 보기 안의 줄로
+    linked = user_client.get(f"/proposals/{p.id}").text.split('id="h-linked"')[1].split("</nav>")[0]
+    assert f'href="/opportunities/{o.id}"' in linked and f'href="/projects/{pj.id}"' in linked and f'href="/customers/{c.id}"' in linked
 
 
 def test_unknown_address_keeps_the_menu_for_a_logged_in_user(user_client, client):

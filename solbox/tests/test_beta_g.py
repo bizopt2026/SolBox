@@ -252,7 +252,7 @@ def test_g10_outline_409_deck_form_has_no_back_field(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/outline", data={"instruction": "짧게"})
     assert r.status_code == 409
     assert 'name="back"' not in r.text
-    assert 'name="back"' in user_client.get(f"/proposals/{p.id}/outline").text
+    assert 'name="back"' not in user_client.get(f"/proposals/{p.id}/outline").text  # 구성안 화면에는 PPT 상자가 없다: 만들면 파일이 있는 제안 상세로 간다
 
 
 @pytest.mark.ai_gate
