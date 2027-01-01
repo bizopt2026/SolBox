@@ -17,7 +17,7 @@ def _side(html):
 
 def test_every_nav_item_has_a_known_group():
     groups = dict(ontology.NAV_GROUPS)
-    assert list(groups) == ["today", "planning", "source", "sales", "admin"]
+    assert list(groups) == ["today", "sales", "source", "planning", "admin"]
     for item in ontology.NAV_ITEMS + ontology.ADMIN_NAV_ITEMS:
         assert item.group in groups, item
     for t in ontology.TYPES.values():
@@ -35,9 +35,9 @@ def test_nav_groups_order_and_labels():
     out = ontology.nav_groups(is_admin=False)
     assert [(g.label, [i.label for i in g.items]) for g in out] == [
         ("오늘", ["홈", "받은 함", "기록·보고", "AI 대화"]),  # 7개 → 4개, 묶인 화면은 메뉴 안 탭 (2026-12-21 사용자 결정)
-        ("사업기획", ["사업 방향", "과제", "목표 진척"]),  # 목표 진척 (2026-12-15)  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)  # 업무 절차 순서 (2026-12-02)
-        ("재료 모으기", ["고객 니즈", "솔루션", "파트너", "사업 모델", "리서치", "입찰 공고", "본부 영업기회"]),  # 본부 영업기회: 소스 맨 끝 (2026-12-21)  # 입찰 공고: 바깥에서 찾기 (2026-12-10, 사용자 결정) # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
         ("영업", ["고객", "영업기회", "제안", "프로젝트", "계약"]),
+        ("재료 모으기", ["고객 니즈", "솔루션", "파트너", "사업 모델", "리서치", "입찰 공고", "본부 영업기회"]),  # 본부 영업기회: 소스 맨 끝 (2026-12-21)  # 입찰 공고: 바깥에서 찾기 (2026-12-10, 사용자 결정) # 수요 → 공급 → 엮기 → 찾기 (2026-12-02)
+        ("사업기획", ["사업 방향", "과제", "목표 진척"]),  # 목표 진척 (2026-12-15)  # 신규 사업은 사업 모델 메뉴 안 (4차 개선)  # 업무 절차 순서 (2026-12-02)
     ]
     admin = ontology.nav_groups(is_admin=True)
     assert admin[-1].label == "관리"
@@ -68,8 +68,7 @@ def test_sidebar_is_grouped_from_the_ontology(user_client):
         assert f'aria-label="{label}"' in side
     assert side.count('aria-current="page"') == 1
     assert 'href="/solutions" aria-current="page"' in side
-    assert 'href="/intake/new"' in side and "올리기" in side
-    assert "솔루션 사업 워크스페이스" in side
+    assert "솔루션 사업 워크스페이스" not in side  # 모양 규칙 7-1 (2027-01-01)
 
 
 def test_admin_group_only_for_admins(user_client, admin_client):

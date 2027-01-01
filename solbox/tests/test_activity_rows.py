@@ -301,7 +301,7 @@ def test_home_query_uses_table_rows_only(user_client, db):
         ("곧", "", (today + timedelta(days=3)).isoformat(), False), ("끝", "", today.isoformat(), True)))
     a.legacy_follow_ups = [{"task": "옛 JSON 에만 있음", "owner": "", "due": today.isoformat(), "done": False}]
     db.add(a); db.commit()
-    page = user_client.get("/").text
+    page = user_client.get("/?opp=all").text
     assert "곧" in page and "옛 JSON 에만 있음" not in page
 
 

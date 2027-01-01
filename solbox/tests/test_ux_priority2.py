@@ -71,13 +71,17 @@ def test_opportunity_list_puts_open_deals_first_and_sums_them(user_client, db):
     db.add(Opportunity(name="실패 건", customer=c, stage="lost", amount=5))  # 가장 최근 수정이지만 닫힌 건
     db.commit()
     page = user_client.get("/opportunities").text
-    order = [page.index(f'class="row-title">{n}</a>') for n in ("협상 건", "발굴 건", "실패 건", "보류 건", "수주 건")]
+    order = [page.index(f'title="{n}">{n}</a>') for n in ("협상 건", "발굴 건", "실패 건", "보류 건", "수주 건")]
     assert order == sorted(order), "진행 중이 위, 그 안에서는 최근 수정순"
-    s = page.split('class="list-sum"')[1].split("</p>")[0]
-    assert "진행 중 <b>2건</b>" in s and "3억" in s and "금액 없는 1건 빼고" in s
+    cells = page.split('class="count-pick')[1].split("</nav>")[0].split("</a>")
+    assert "전체" in cells[0] and "<b>5건</b>" in cells[0] and "진행 중 3억" in cells[0] and "금액 없는 1건 빼고" in cells[0]
+    assert [re.search(r'cp-name">([^<]+)', c)[1] for c in cells[:-1]] == ["전체", "발굴", "협상", "수주"] and "9억" in cells[3]  # 0건 단계는 숨기고, 실패·보류는 조건 고르기 안
+    more = page.split('class="tool-more-body"')[1].split("</details>")[0]
+    assert "stage=lost" in more and "stage=hold" in more
     by_name = user_client.get("/opportunities?sort=name").text
-    assert by_name.index("row-title\">보류 건") < by_name.index("row-title\">협상 건"), "다른 정렬은 그대로"
-    assert 'class="list-sum"' not in user_client.get("/opportunities?stage=won").text, "닫힌 단계만 볼 때는 합계 줄 없음"
+    assert by_name.index('">보류 건</a>') < by_name.index('">협상 건</a>'), "다른 정렬은 그대로"
+    won_page = user_client.get("/opportunities?stage=won").text
+    assert re.search(r'aria-current="page"><span class="cp-name">수주</span>', won_page) and ">발굴 건</a>" not in won_page
 
 
 # ④ 상세 옆 칸 순서
@@ -94,7 +98,7 @@ def test_related_card_comes_before_ai_dock(user_client, db):
     db.commit()
     for url in (f"/opportunities/{o.id}", f"/partners/{p.id}"):  # 영업기회와 파트너의 AI 칸은 접힌 "더 보기" 안이고, 옆 칸에는 연결된 것이 있다 (2027-01-01)
         html = user_client.get(url).text
-        assert 'class="ai-dock"' in html.split('id="more"')[1].split('<aside class="daside"')[0] and "연결된 것" in _aside(html) and 'class="ai-dock"' not in _aside(html), url
+        assert 'class="ai-dock"' in html.split('id="more"')[1].split('<aside class="daside"')[0] and ("이어진 것" if "/opportunities/" in url else "연결된 것") in _aside(html) and 'class="ai-dock"' not in _aside(html), url
     for url in (f"/solutions/{s.id}",):
         aside = _aside(user_client.get(url).text)
         assert 'class="ai-dock"' in aside, url

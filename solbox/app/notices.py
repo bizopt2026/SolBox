@@ -320,7 +320,7 @@ def _win_notice(value: str) -> Notice | None:
 
 
 def _stage_open_notice(value: str) -> Notice | None:
-    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요." (영업 B)"""
+    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 확인 항목 3개는 아래 "더 보기"에 있어요." 막는 일이 아니므로 주황으로 알리지 않는다 (2027-01-01)"""
     from app import ontology
 
     parts = value.split(".")
@@ -329,16 +329,12 @@ def _stage_open_notice(value: str) -> Notice | None:
     old, new = (ontology.OPPORTUNITY_STAGES.get(parts[0]), ontology.OPPORTUNITY_STAGES.get(parts[1]))
     if not old or not new:
         return None
-    flow = list(ontology.OPPORTUNITY_OPEN_STAGES)
-    if parts[0] in flow and parts[1] in flow and flow.index(parts[1]) - flow.index(parts[0]) > 1:  # 건너뛴 단계까지 (6차 비평 F3)
-        passed = "·".join(ontology.OPPORTUNITY_STAGES[s] for s in flow[flow.index(parts[0]):flow.index(parts[1])])
-        return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. 지나온 단계({passed})의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
-    return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. {old} 단계의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
+    return Notice("ok", f"단계를 '{new}'{_ro(new)} 바꿨어요." + (f" 확인 항목 {int(parts[2])}개는 아래 \"더 보기\"에 있어요." if int(parts[2]) else ""))
 
 
 def _ai_stage_open_notice(value: str) -> Notice | None:
     base = _stage_open_notice(value)
-    return Notice("warn", "AI 제안대로 " + base.text) if base else None
+    return Notice("ok", "AI 제안대로 " + base.text) if base else None
 
 
 def _dept_import_notice(value: str) -> Notice | None:
@@ -348,6 +344,17 @@ def _dept_import_notice(value: str) -> Notice | None:
     if value == "done_noai":
         return Notice("ok", "엑셀을 가져왔어요. AI가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
     return None
+
+
+def _taken_part_notice(value: str) -> Notice | None:
+    """`<받은 수>.<못 받은 수>` → "후속 조치 2건을 내 담당으로 받았어요. 1건은 그 사이 다른 사람이 받았어요." (먼저 받은 사람 기준, 2027-01-01)"""
+    parts = value.split(".")
+    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts) or not int(parts[1]):
+        return None
+    took, missed = int(parts[0]), int(parts[1])
+    if took:
+        return Notice("warn", f"후속 조치 {took}건을 내 담당으로 받았어요. {missed}건은 그 사이 다른 사람이 받았어요.")
+    return Notice("warn", "그 사이 다른 사람이 받았어요." if missed == 1 else f"{missed}건 모두 그 사이 다른 사람이 받았어요.")
 
 
 def _bulk_notice(value: str) -> Notice | None:
@@ -435,6 +442,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "fu_mine_part": _taken_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수

@@ -78,7 +78,7 @@ def test_search_suggest_fragment_and_create_with_name(user_client, db):
     db.add(Customer(name="한빛에너지"))
     db.commit()
     frag = user_client.get("/search/suggest?q=한빛").text
-    assert "한빛에너지" in frag and "모든 결과 보기" in frag and "<html" not in frag
+    assert '<span class="sg-label"><b>한빛</b>에너지</span>' in frag and "모든 결과 보기" in frag and "<html" not in frag
     none = user_client.get("/search/suggest?q=없는이름").text
     assert "맞는 것이 없어요" in none and "/customers/new?name=" in none
     assert user_client.get("/search/suggest?q=").text.strip() == ""
@@ -112,9 +112,10 @@ def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     page = user_client.get("/help").text
     assert 'class="help-toc"' in page and 'id="help-find"' in page
     from app import ontology
-    for anchor in set(ontology.HELP_ANCHORS.values()):
+    for anchor in {*ontology.NAV_HELP.values(), "report", "merge", "upload", "contacts", "my-work", "memo"}:
         assert f'id="{anchor}"' in page, anchor
-    assert 'class="ph-help" href="/help#sales"' in user_client.get("/opportunities").text
+    page = user_client.get("/opportunities").text  # 제목 밑이 아니라 왼쪽 메뉴 맨 아래 하나 (2027-01-01)
+    assert 'class="side-help" href="/help#sales"' in page and "ph-help" not in page and 'class="ph-sub"' not in page
 
 
 # ---- 3차 비평: 후속 조치 담당 고르기·이름·단계 막대 ----

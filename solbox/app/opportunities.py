@@ -770,6 +770,11 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
     return rows
 
 
+def stage_dates(opp: Opportunity) -> dict:
+    """단계마다 마지막으로 들어간 날 {단계: 날짜} (단계 길의 작은 글). 만들 때의 첫 단계는 만든 날의 이력 줄에서 나온다. 이력이 없는 옛 기록은 비어 있다."""
+    return {ch.to_stage: ch.changed_at.date() for ch in sorted(opp.stage_changes, key=lambda c: (c.changed_at, c.id)) if ch.to_stage and ch.changed_at}
+
+
 def skipped_stages(opp: Opportunity) -> list[str]:
     """지금 단계 앞의 흐름 단계 중 한 번도 들어간 적 없는 단계 (단계 이력 기준, 8차 비평 F1). 이력이 없는 옛 기록은 모른다 → 없음.
     확인 항목을 체크하지 않은 것은 "건너뜀" 이 아니다 (그건 "확인 0/n")."""
@@ -848,6 +853,35 @@ def week_moved_ids(db: Session, today) -> set[int]:
 
     since = datetime.combine(today - timedelta(days=WEEK_DAYS - 1), datetime.min.time())
     return set(db.scalars(select(Ch.opportunity_id).where(Ch.changed_at >= since, Ch.from_stage != Ch.to_stage)).all())
+
+
+def urgent_key(opp, today, last_touch) -> tuple:
+    """목록의 "급한 순". 진행 중이 위이고, 그 안에서 챙겨야 할 건(`stale_reasons` 가 있는 건)이 모두 먼저: 할 일 날짜가 지난 건(오래된 것부터) → 예상 수주일이 지난 건 →
+    할 일이 없는 건 → 소식만 없는 건(오래된 것부터). 그다음 오늘 → 앞날 → 날짜 없는 할 일. 같으면 받은 순서 그대로."""
+    if opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
+        return (9, 0)
+    reasons = stale_reasons(opp, today, last_touch)
+    if reasons:  # 까닭은 ontology.OPPORTUNITY_STALE_REASONS 의 순서라 첫 까닭이 자리를 정한다
+        since = {"overdue": opp.next_step_due, "close_past": opp.expected_close, "quiet": last_touch}.get(reasons[0])
+        return (list(ontology.OPPORTUNITY_STALE_REASONS).index(reasons[0]), since.toordinal() if since else 0)
+    return (5, opp.next_step_due.toordinal()) if opp.next_step_due is not None else (6, 0)
+
+
+def stage_cells(tabs, rows) -> list[dict]:
+    """목록 위 "건수 고르기": 전체와 단계 막대의 네 단계, 그리고 지금 고른 다른 구분. 금액은 예상 금액(수주는 확정 금액)의 합, 전체 칸은 진행 중인 건의 합이다. `rows` 는 단계로 거르기 전 목록.
+    칸이 없는 단계(실패·보류)의 건은 전체 칸이 "실패·보류 2건 포함"으로 말한다 (`rest`): 칸의 합과 전체 건수가 달라 보이지 않게."""
+    from app.pipeline_stats import won_amount
+
+    def cell(tab) -> dict:
+        code = tab.code or ontology.OPPORTUNITY_FILTER_OPEN  # 전체 칸의 금액은 진행 중인 건만 (끝난 건을 더하면 예상 금액이 아니다)
+        mine = [o for o in rows if (o.stage in ontology.OPPORTUNITY_OPEN_STAGES if code == ontology.OPPORTUNITY_FILTER_OPEN else o.stage == code)]
+        paid = [won_amount(o) if code == ontology.OPPORTUNITY_STAGE_WON else o.amount for o in mine]
+        return {"tab": tab, "amount": sum(a or 0 for a in paid), "unpriced": sum(1 for a in paid if not a), "open_only": not tab.code}
+
+    cells = [cell(t) for t in tabs if not t.code or t.active or (t.code in ontology.OPPORTUNITY_FLOW and t.count)]  # 0건 단계는 숨긴다 (모든 구분 고르기와 같은 규칙)
+    apart = {c["tab"].code for c in cells}
+    left = [t for t in tabs if t.count and t.code in ontology.OPPORTUNITY_STAGES and t.code not in apart]
+    return [c | {"rest": "·".join(t.label for t in left) + f" {sum(t.count for t in left)}건 포함" if left and not c["tab"].code else ""} for c in cells]
 
 
 def board_columns(rows, today, moves: dict | None = None) -> list[dict]:

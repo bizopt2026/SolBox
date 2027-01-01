@@ -32,7 +32,7 @@ def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client
         main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
         assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or ("main-rel" in aside and path == "/customers") or path in ("/activities", "/bms", "/solutions", "/opportunities"), path
         if path == "/opportunities":  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
-            aside = main.split('id="more"')[1]
+            aside = html.split('id="more"')[1]
         assert "기록 정보" in aside and "작성자" in aside
 
 
@@ -41,7 +41,13 @@ def test_header_actions_respect_delete_permission(user_client, db):
     from tests.conftest import make_user
     others = _make(db, make_user(db, "lee", name="lee").id)
     for path in mine:
-        head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{mine[path].id}").text, re.S).group(0)
+        page = user_client.get(f"{path}/{mine[path].id}").text
+        head = re.search(r'<header class="page-header detail">.*?</header>', page, re.S).group(0)
+        if path == "/opportunities":  # 삭제는 "더 보기" 맨 아래로 (새 모양 2027-01-01)
+            assert "/delete" not in head and "수정" in head
+            assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in page.split('id="more"')[1].split('<aside class="daside"')[0]
+            assert "/delete" not in user_client.get(f"{path}/{others[path].id}").text
+            continue
         assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in head and head.index("ghost danger") < head.index("수정"), path
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{others[path].id}").text, re.S).group(0)
         assert "/delete" not in head and "수정" in head, path
@@ -69,7 +75,7 @@ def test_primary_actions_link_to_working_routes(user_client, db):
     for path in ("/activities",):  # 고객도 다른 연결도 없는 기록은 띠 안에서 고객을 고른다 (2027-01-01)
         head = re.search(r'<header class="page-header detail">.*?</header>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
         strip = re.search(r'<section class="nextstep.*?</section>', user_client.get(f"{path}/{objs[path].id}").text, re.S).group(0)
-        assert "button primary" not in head and "어느 고객의 이야기인지 골라요." in strip and '<summary class="button primary">고객 고르기</summary>' in strip
+        assert "button primary" not in head and "어느 고객의 이야기인지 골라요<" in strip and '<summary class="button primary">고객 고르기</summary>' in strip
 
 
 def test_won_opportunity_leads_to_convert_and_works(user_client, db):

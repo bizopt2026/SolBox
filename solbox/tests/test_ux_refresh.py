@@ -93,7 +93,7 @@ def test_empty_progress_band_is_not_drawn(user_client, db):
     o.amount = 100000000
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert 'class="sumband"' in page
+    assert 'class="sumband"' not in page and "1억" in page.split('class="card key-info"')[1].split("</section>")[0]  # 값은 핵심 정보가 보인다 (새 모양 2027-01-01)
 
 
 def test_job_tray_lists_my_recent_jobs_with_links(user_client, db):

@@ -11,7 +11,7 @@
   <span class="sr-only">{{ stage_name }}{% if miss %} (조건에 맞지 않음){% endif %}</span></a>{% endmacro %}
 {% block content %}
 {% set searching = q or stage or flt or origin_now or type_now %}
-{{ list_head("솔루션", pg, searching, "/solutions/new", none, "/intake/new", "+ 파일 올리기", type="solution", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), view=view_toggle(view_links), brief=true) }}
+{{ list_head("솔루션", pg, searching, "/solutions/new", type="solution", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), view=view_toggle(view_links)) }}
 {% if columns[0] or searching %}{{ list_tools(request, tabs, "준비 단계", q, flt, "이름, 태그, 파트너로 찾기", origin_tabs=origin_tabs, extra=type_box(type_tabs), extra_on=1 if type_now else 0, dots="stage", pick=board_pick(group_choices)) }}{% endif %}
 {% if hits %}
 {% if group == "business_type" %}<p class="muted group-note">여러 사업방식을 가진 솔루션은 해당하는 카드마다 나와서, 카드별 건수를 더하면 전체 건수보다 클 수 있어요.</p>{% endif %}
