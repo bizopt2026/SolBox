@@ -15,7 +15,7 @@ from sqlalchemy import func, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import candidates, needs as needs_lib, ontology, visibility
+from app import candidates, needs as needs_lib, ontology, record_sources, visibility
 from app.ai.tasks import aliases_of, normalize_name
 from app.korean import josa
 from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, OpportunityFieldChange, OpportunityStageChange, OpportunityWonSolutionChange, Project, Proposal, TextChange, User
@@ -233,7 +233,7 @@ def claim_project(db: Session, opp: Opportunity, project_id: int) -> bool:
 def convert_create(db: Session, opp: Opportunity, name: str, user: User) -> Project | None:
     """같은 고객의 새 프로젝트를 만들어(BM 을 물려받는다) 잇는다. 조건은 호출자가 `convert_problem` 으로 확인한다.
     그 사이 다른 요청이 먼저 이었으면 (자리를 차지하지 못하면) 만든 프로젝트를 되돌리고 None 을 돌려준다 (호출자는 `db.rollback()` 된 상태에서 있던 프로젝트로 보낸다)."""
-    project = Project(name=name.strip(), customer_id=opp.customer_id, bm_id=opp.bm_id, created_by_id=user.id)
+    project = Project(name=name.strip(), customer_id=opp.customer_id, bm_id=opp.bm_id, created_by_id=user.id, **record_sources.of(opp))
     db.add(project)
     db.flush()
     if not claim_project(db, opp, project.id):

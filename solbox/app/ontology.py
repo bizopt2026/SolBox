@@ -938,7 +938,7 @@ _TYPE_LIST = [
         "project", "프로젝트", "핵심", "Project", "businesses", "/projects", "/projects/{id}", "projects/{id}.md",
         legacy_mirror_paths=("businesses/{id}.md",), nav="프로젝트", nav_group="sales",
         props={"name": "프로젝트명", "customer": "고객", "description": "설명", "period": "기간", "status": "상태", "memo": "메모",
-               "bm": "사업 모델", "opportunity": "영업기회"},
+               "bm": "사업 모델", "opportunity": "영업기회", "source": "나온 곳"},
         physical={"fk_column": "business_id", "link_table": "activity_businesses"},
         description="특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요",
     ),
@@ -951,7 +951,7 @@ _TYPE_LIST = [
                "termination_note": "갱신·해지 조건", "owner": "BD 담당", "reviewers": "법무·기술 검토자", "waiting_to": "회신 받을 곳",
                "waiting_what": "보낸 것", "waiting_since": "보낸 날", "storage_note": "보관 조건", "memo": "메모", "parent": "원 계약",
                "signed_on": "계약일", "payment_terms": "대금 지급 조건", "special_notes": "특이사항", "source_file": "계약서 파일", "orderer": "발주처",
-               "versions": "받은 계약서", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
+               "versions": "받은 계약서", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트", "source": "나온 곳"},
         description="파트너·고객과 맺는 계약 한 건을 담아요. 수주한 뒤 계약서를 올리면 기본 항목은 채우고 특이사항은 요약해요. 견적·정산은 담지 않아요",
     ),
     ObjectType(
@@ -978,7 +978,7 @@ _TYPE_LIST = [
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
-               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "여러 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
+               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "여러 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안", "source": "나온 곳"},
         description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (솔루션 준비 › 사업 모델의 두 탭)",
     ),
     ObjectType(
@@ -994,7 +994,7 @@ _TYPE_LIST = [
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
                "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "보낼 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
-               "feasibility_done_on": "사업성 검토 완료일"},
+               "feasibility_done_on": "사업성 검토 완료일", "source": "나온 곳"},
         description="특정 고객(과 프로젝트·영업기회) 또는 여러 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
     ObjectType(

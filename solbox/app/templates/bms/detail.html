@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, meta_card, pill, ai_attrs, ai_note, ai_off_line %}
+{% from "_macros.html" import page_header, meta_card, source_value, source_meta, pill, ai_attrs, ai_note, ai_off_line %}
 {% from "_look.html" import key_info, ki_row, more, delete_line, has_materials with context %}
 {% from "_look_stage.html" import stage_path with context %}
 {% from "_related.html" import related_card, main_cards %}
@@ -22,7 +22,7 @@
 {% set side_material = has_materials("bm", bm) | trim %}
 {% set material_help = "붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"AI 초안 다시 받기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요." %}
 <div class="dgrid">
-  {{ key_info([("구분", ont.BM_KINDS.get(bm.kind, bm.kind)), (ont.prop("bm", "business_type"), btype)] + ([] if is_new else [(ont.prop("bm", "op_status"), ont.BM_OP_STATUSES.get(bm.op_status, "")), (ont.prop("bm", "dept"), bm.dept), ("진행 중 영업기회", now), ("수주한 영업기회", (summary.won ~ "건") if summary.won else ""), ("따르는 프로젝트", (summary.projects ~ "건") if summary.projects else "")]) + [(ont.prop("bm", "memo"), bm.memo)], edit=url ~ "/edit") }}
+  {{ key_info([("구분", ont.BM_KINDS.get(bm.kind, bm.kind)), (ont.prop("bm", "business_type"), btype)] + ([] if is_new else [(ont.prop("bm", "op_status"), ont.BM_OP_STATUSES.get(bm.op_status, "")), (ont.prop("bm", "dept"), bm.dept), ("진행 중 영업기회", now), ("수주한 영업기회", (summary.won ~ "건") if summary.won else ""), ("따르는 프로젝트", (summary.projects ~ "건") if summary.projects else "")]) + [(ont.prop("bm", "source"), source_value(source) if source.top else ""), (ont.prop("bm", "memo"), bm.memo)], edit=url ~ "/edit") }}
   <div class="dmain">
     {% macro ideas() %}
       <div class="idea-list">
@@ -91,7 +91,7 @@
     {% if not side_material %}{{ material_card("bm", bm, help=material_help) }}{% endif %}
     {% include "_workspace_changes.html" %}{# 구분·개발 단계·운영 상태의 변경 이력 (2026-12-02, bm_plan.change_rows) #}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
-    {{ meta_card(meta) }}
+    {% call meta_card(meta) %}{{ source_meta(source) }}{% endcall %}
     {% if has_dependents and can_delete %}<p class="muted help">{{ ont.OPPORTUNITY_RULES.bm_delete }}.</p>{% endif %}
     {% if can_delete %}{{ delete_line("/bms", bm, delete_impact(bm)) }}{% endif %}
   {% endcall %}

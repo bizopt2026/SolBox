@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, outline_view, relations, ui, visibility
+from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, outline_view, record_sources, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -242,6 +242,7 @@ def new_form(
             form["project_id"] = str(opp.project_id)
     chosen_opp = db.get(Opportunity, int(form["opportunity_id"])) if form["opportunity_id"] else None
     chosen_project = db.get(Project, int(form["project_id"])) if form["project_id"] else None
+    form[record_sources.FIELD] = record_sources.start(db, user, request.query_params)
     form["business_types"] = _default_types(db, chosen_opp, chosen_project)  # 영업기회에서 만들면 그 사업방식이 미리 체크된다 (바꿀 수 있다)
     return _new_page(request, db, form)
 
@@ -252,7 +253,7 @@ def create(
     customer_id: str = Form(""), project_id: str = Form(""), opportunity_id: str = Form(""), request_memo: str = Form(""),
     extra_solution_ids: list[str] = Form([]),
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
-    material_ids: list[str] = Form([]), solution_id: str = Form(""), reload: str = Form(""),
+    material_ids: list[str] = Form([]), solution_id: str = Form(""), reload: str = Form(""), from_source: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
     bt: bts.BTForm = Depends(bts.bt_form), typed: new_customer.Typed = Depends(new_customer.typed), fields: frozenset = Depends(submitted_fields),
 ):
@@ -262,7 +263,7 @@ def create(
         "request_memo": request_memo.strip(), "extra_solution_ids": _solution_ids(db, extra_solution_ids),
         "target_kind": target_kind.strip(), "group_name": group_name.strip(), "group_customer_ids": [r.strip() for r in group_customer_ids if r.strip()], "bm_id": bm_id.strip(),
         "business_types": ontology.clean_business_types(bt.codes), "business_types_auto": bt.auto,
-        "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))], "solution_id": solution_id.strip(),
+        "material_ids": [s.id for s in materials.by_ids(db, _id_list(material_ids))], "solution_id": solution_id.strip(), record_sources.FIELD: from_source,
     }
     if reload:  # 스크립트가 없을 때의 "고른 고객의 영업기회 불러오기": 저장하지 않고 적은 내용 그대로 다시 그린다
         return _new_page(request, db, form)
@@ -312,7 +313,7 @@ def create(
     proposal = Proposal(
         customer_id=customer.id, project_id=project.id if project else None, opportunity_id=opportunity.id if opportunity else None,
         request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types),
-        created_by_id=user.id,
+        created_by_id=user.id, **_source_of(db, user, form, customer=customer, project=project, opportunity=opportunity),
     )
     db.add(proposal)
     db.flush()
@@ -326,6 +327,12 @@ def create(
     if nc.wanted:
         mirror.sync(customer)
     return once.done(notices.redirect(f"/proposals/{proposal.id}", "created.proposal"))
+
+
+def _source_of(db: Session, user: User, form: dict, **linked) -> dict:
+    """새 제안의 나온 곳 (`record_sources.read`): 시작한 기록이 저장하는 값에 남아 있을 때만. 여러 고객 제안은 고객·영업기회·프로젝트를 잇지 않으므로 솔루션만 본다."""
+    solutions = [_parse_id(form["solution_id"]), *form["material_ids"]]
+    return record_sources.read(db, user, form[record_sources.FIELD], {"solution": solutions, **{code: [row.id] for code, row in linked.items() if row is not None}})
 
 
 def _create_group(request: Request, db: Session, form: dict, saved: dict, user: User, once: Once, mirror: KnowledgeMirror, use_default: bool = False):
@@ -345,6 +352,7 @@ def _create_group(request: Request, db: Session, form: dict, saved: dict, user: 
     proposal = Proposal(
         target_kind=ontology.PROPOSAL_TARGET_GROUP, group_name=name, customer_id=None, bm_id=bm.id if bm else None,
         request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types), created_by_id=user.id,
+        **_source_of(db, user, form),
     )
     proposal.group_customers = customers
     db.add(proposal)
@@ -388,7 +396,7 @@ def _detail_page(
         position=_position(db, proposal), steps=step_states(proposal), open_key=open_key,
         customer_opportunities=[] if is_group(proposal) else opps.opportunities_of_customer(db, proposal.customer_id),
         all_customers=search_by_name(db, Customer) if is_group(proposal) else [], all_bms=search_by_name(db, BM) if is_group(proposal) else [],
-        related=relations.related_for_page(db, proposal, user), ns=ns, flow_steps=next_step.flow(db, user, proposal),
+        related=relations.related_for_page(db, proposal, user), ns=ns, source=record_sources.view(db, user, proposal), flow_steps=next_step.flow(db, user, proposal),
         edit_target=bool(ask_date or extra.get("target_conflict") or extra.get("target_error")),
         summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True),
         **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},

@@ -104,6 +104,7 @@ flowchart LR
 | `app/proposals.py` | 제안 건 |
 | `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 비었을 때의 말(`missing`). 화면은 `_new_customer.html` |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
+| `app/record_sources.py` | 제안·프로젝트·사업 모델·계약의 "나온 곳": 만들기 화면이 나를 값(`start`), 저장할 때 확인(`read`), 보는 사람이 볼 수 있을 때만 이름과 링크(`view`), 지우기·합치기 때 번호 정리(`forget`·`merge`) |
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델(신규 사업 포함)·리서치 자료·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/next_step_sources.py` | 입찰 공고·본부 영업기회의 지금 할 일(`for_bid`·`for_dept`)과, 사업 모델·사업 방향·리서치 자료 상세가 띠를 더 자세히 말하는 규칙(`for_bm`·`for_strategy`·`for_material`: `next_step.for_*` 의 값을 받아 바꿈). `NextStep` 과 `_next_step.html` 을 그대로 씀. 과제와 영업기회는 `visibility.visible_rows` 로 거른 것만 셈. 읽기만 함 |
@@ -178,6 +179,7 @@ flowchart LR
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
 | `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
 | `opportunities.source_type`·`source_id` (2027-01-01) | 영업기회가 나온 입찰 공고나 본부 영업기회 (유형 코드와 번호, 제약 없음). 비어도 되는 칸이고 시작 때 `migrate` 가 더해요. 85번 코드로도 열려요 |
+| `proposals`·`projects`·`bms`·`contracts` 의 `source_type`·`source_id` (2027-01-01) | 그 기록이 시작된 곳 (유형 코드와 번호, 또는 `manual`·`upload`, 제약 없음). 비어도 되는 칸이고 시작 때 `migrate` 가 더해요. 전에 만든 기록은 비어 있어요. 85번 코드로도 열리고 저장돼요 |
 | `solutions.candidate_since` (2026-12-31) | 비면 솔루션, 날짜가 있으면 리서치 자료(그때부터). 표를 나누지 않아 번호·연결·자료·대화가 그대로예요. 시작 때 `migrate.add_missing_columns` 가 더하고 값은 건드리지 않아요. 한꺼번에 옮긴 기록(번호들·시각·복사본 위치)은 `app_settings` 의 `candidates_moved` |
 | `material_uses` (2026-12-31) | 리서치 자료 하나와 쓰는 기록 하나가 한 줄 (`target_type`·`target_id`, 제약 없는 번호). `attached_at` 사람이 붙임, `cited_at`·`cited_places` AI 가 인용한 때와 자리, `excluded_at` 사람이 뺌, `note` 붙인 이유. 자료를 지우면 함께, 대상을 지우면 `materials` 의 flush 처리기가 지워요. 옛 버전은 읽지 않아요. |
 | `solutions.candidate_shelved_at`·`candidate_memo` (2026-12-31) | 리서치 자료를 보관한 때(비면 쓰는 자료)와 사람이 덧붙인 메모. 시작 때 `migrate.add_missing_columns` 가 더해요 |
@@ -305,3 +307,4 @@ flowchart LR
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
 | 2027-01-01 | 3번 `won_solutions.py`, `GET·POST /opportunities/{번호}/won-solutions`, `/close` 의 `won_pick`·`won_first`·`won_solution_ids`. 표 `opportunity_won_solutions`·`opportunity_won_solution_changes` 와 빈 값 허용 칸 `opportunities.won_solutions_state` 를 더함 | 수주한 솔루션 PR |
+| 2027-01-01 | 3번 `record_sources.py`, 5번 네 표의 `source_type`·`source_id`(비어도 되는 칸), 만들기 폼의 숨은 칸 `from_source`. 주소는 그대로 | 제안·프로젝트·사업 모델·계약의 나온 곳 PR |

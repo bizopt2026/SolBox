@@ -295,6 +295,8 @@ class Project(Stamped, Base):
     memo: Mapped[str] = mapped_column(String, default="")
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id"), nullable=True)  # 프로젝트가 따르는 BM (옛 DB 에는 migrate 가 제약 없이 더한다)
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     customer: Mapped[Customer] = relationship(back_populates="projects")
     bm: Mapped[BM | None] = relationship(back_populates="projects")
@@ -322,6 +324,8 @@ class BM(Stamped, Base):
     plan_input: Mapped[dict] = mapped_column(JSON, default=dict)  # AI 기획 입력 (분야·니즈·솔루션·사업방식·요청 메모)
     ideas: Mapped[list] = mapped_column(JSON, default=list)  # AI 안 목록 (app/bm_plan.py 가 다듬어 넣는다)
     active_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 진행 중인 AI 안 만들기 작업 (끝나면 비운다)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     @property
     def pick_label(self) -> str:
@@ -1010,6 +1014,8 @@ class Proposal(Stamped, Base):
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 여러 고객 제안의 신규 사업 (BM)
     business_types: Mapped[str] = mapped_column(String, default="")  # 검토 사업방식 (0..3, 쉼표로 이은 코드). 만들 때 영업기회·BM 에서 가져오고 바꿀 수 있다. 베타 Y
     feasibility_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 사업성 검토 완료일 ('27 목표 제안사업 기획 건수, app/goals.py)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     @property
     def business_type_codes(self) -> list[str]:
@@ -1673,6 +1679,8 @@ class Contract(Stamped, Base):
     review_log: Mapped[list] = mapped_column(JSON, default=list)  # 검토 이력 (검토 의견 저장 때 저절로) [{at, by, version, version_name, summary}]
     status_log: Mapped[list] = mapped_column(JSON, default=list)  # 상태 이력 [{at, by, from, to}]
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만든 사람의 팀, guards 가 채운다)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     customer: Mapped[Customer | None] = relationship()
     partner: Mapped[Partner | None] = relationship()

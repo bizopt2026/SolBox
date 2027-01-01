@@ -20,7 +20,7 @@
 {% endif %}
 {{ form_error(error) }}
 <form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page ask"{% if draft %} data-summary="이대로 저장"{% endif %}>
-  {% if contract %}{{ rev_fields(contract, conflict, "/contracts/" ~ contract.id) }}{% else %}{{ form_token() }}{% endif %}
+  {% if contract %}{{ rev_fields(contract, conflict, "/contracts/" ~ contract.id) }}{% else %}{{ form_token() }}{% if form.from_source %}<input type="hidden" name="from_source" value="{{ form.from_source }}">{% endif %}{% endif %}{# 어느 화면에서 왔는지: 저장할 때 나온 곳으로 적는다 #}
   {% if draft %}<input type="hidden" name="draft_job" value="{{ draft.job.id }}">{% endif %}
   {# 처음 묻는 것은 이름과 상대 둘이다. 상태와 담당은 글로 보이고, 나머지는 묶음마다 접힌 줄이며 채워진 값을 말한다 (입력 쉽게 2). 접혀 있어도 모두 보내므로 저장해도 값이 지워지지 않는다.
      계약서에서 읽은 값(draft)과 고치기의 기간·금액·조건은 봐야 하는 칸이라 펴서 연다 #}

@@ -7,7 +7,7 @@
 {{ page_header(label ~ " " ~ ("고치기" if project else "만들기"), crumbs=ui.crumbs("project", project.name if project else none, ("/projects/" ~ project.id) if project else none, "고치기" if project else "만들기"), sub=(project.name if project else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/projects/" ~ project.id if project else "/projects" }}" class="form-page ask">
-  {% if project %}{{ rev_fields(project, conflict, "/projects/" ~ project.id) }}{% else %}{{ form_token() }}{% endif %}
+  {% if project %}{{ rev_fields(project, conflict, "/projects/" ~ project.id) }}{% else %}{{ form_token() }}{% if form.from_source %}<input type="hidden" name="from_source" value="{{ form.from_source }}">{% endif %}{% endif %}{# 어느 화면에서 왔는지: 저장할 때 나온 곳으로 적는다 #}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if project else "그래도 만들기") }}
   {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
   <div class="fgrid">

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Query, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import bm_plan, candidates, guards, materials, notices, ontology, solution_fields as sfields, ui
+from app import bm_plan, candidates, guards, materials, notices, ontology, record_sources, solution_fields as sfields, ui
 from app.ai import gate
 from app.db import get_db
 from app.guards import Once, form_once
@@ -58,7 +58,7 @@ def _form(request: Request, db: Session, form: dict, error=None):
 @router.get("/new")
 def new_form(
     request: Request, field_id: str = "", need_id: str = "", name: str = "", memo: str = "", initiative_id: str = "",
-    need_ids: list[str] = Query([]), solution_ids: list[str] = Query([]), material_ids: list[str] = Query([]), business_types: list[str] = Query([]),
+    from_source: str = "", need_ids: list[str] = Query([]), solution_ids: list[str] = Query([]), material_ids: list[str] = Query([]), business_types: list[str] = Query([]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     """기획 폼. "분야로 좁혀 보기"는 같은 폼을 GET 으로 다시 보내므로 쓴 제목·메모·고른 것을 그대로 다시 채운다."""
@@ -68,25 +68,27 @@ def new_form(
     picked = [n for i in need_ids if (n := parse_id(i)) is not None] or ([need.id] if need else [])
     return _form(request, db, {"name": name, "field_id": fid, "need_ids": picked, "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None],
                                "material_ids": [n for i in material_ids if (n := parse_id(i)) is not None],
-                               "business_types": [c for c in business_types if c in ontology.BUSINESS_TYPES], "memo": memo, "initiative_id": initiative_id})
+                               "business_types": [c for c in business_types if c in ontology.BUSINESS_TYPES], "memo": memo, "initiative_id": initiative_id,
+                               record_sources.FIELD: from_source or record_sources.start(db, user, {"initiative_id": initiative_id, "need_id": need_id})})
 
 
 @router.post("")
 def create(
     request: Request, name: str = Form(""), field_id: str = Form(""), need_ids: list[str] = Form([]), solution_ids: list[str] = Form([]), material_ids: list[str] = Form([]),
-    business_types: list[str] = Form([]), memo: str = Form(""), initiative_id: str = Form(""),
+    business_types: list[str] = Form([]), memo: str = Form(""), initiative_id: str = Form(""), from_source: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     form = {"name": name, "field_id": field_id, "need_ids": [n for i in need_ids if (n := parse_id(i)) is not None],
             "solution_ids": [n for i in solution_ids if (n := parse_id(i)) is not None], "business_types": business_types, "memo": memo,
-            "material_ids": [n for i in material_ids if (n := parse_id(i)) is not None], "initiative_id": initiative_id}
+            "material_ids": [n for i in material_ids if (n := parse_id(i)) is not None], "initiative_id": initiative_id, record_sources.FIELD: from_source}
     if not name.strip():
         return _form(request, db, form, TITLE_REQUIRED)
     plan = bm_plan.clean_plan(db, field_id, need_ids, solution_ids, business_types, memo)
-    bm = BM(name=name.strip()[:120], kind=ontology.BM_KIND_NEW, dev_stage=ontology.BM_DEV_STAGE_DEFAULT, plan_input=plan, created_by_id=user.id)
     ini_id = parse_id(initiative_id) if initiative_id else None
     initiative = db.get(Initiative, ini_id) if ini_id is not None else None
+    bm = BM(name=name.strip()[:120], kind=ontology.BM_KIND_NEW, dev_stage=ontology.BM_DEV_STAGE_DEFAULT, plan_input=plan, created_by_id=user.id,
+            **record_sources.read(db, user, from_source, {"initiative": [initiative.id] if initiative is not None else [], "customer_need": form["need_ids"]}))
     if initiative is not None:  # 과제에서 시작한 기획 (R55). 없는 번호는 무시한다
         bm.initiatives = [initiative]
         guards.touch(initiative, user)  # 연결만 바뀌어도 과제의 고침 표시가 바뀌어야 열어 둔 옛 수정 폼이 새 연결을 지우지 않는다
