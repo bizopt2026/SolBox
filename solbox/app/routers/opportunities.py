@@ -604,9 +604,11 @@ def change_stage(
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
     code = f"opportunity_stage{'_undone' if undo else ''}.{stage}"
     prev = opp.stage
+    with_win = said.saved_with_win(db, opp, user) if undo and prev == ontology.OPPORTUNITY_STAGE_WON else []  # 수주로 바꾸면서 함께 적은 결재일과 금액도 전으로
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = (None if undo else oai.leftovers_notice(opp, opp.stage, stage)) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage, *(was or ()))
+        said.put_back(opp, with_win)
         db.commit()
         undone = bool(undo) and history.cancel_stage_round_trip(db, opp, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
         if undone:
@@ -841,6 +843,7 @@ def close(
         return _close_page(request, opp, stage, reason, note, problem, back=back, qs=qs, **keep)
     guess = "won_amount" in won and opps.is_guess(opp, won_amount)
     before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
+    here = f"/opportunities/{opp.id}" + (f"?prev={opp.stage}" if opp.stage != stage else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
     opps.apply_stage(opp, stage, reason, note)
     for field, value in won.items():
         setattr(opp, field, value)
@@ -852,15 +855,15 @@ def close(
         project = opps.convert_create(db, opp, name, user)
         if project is None:  # 그 사이 다른 요청이 먼저 전환했다: 수주는 저장됐고 있던 프로젝트를 보여 준다
             db.refresh(opp)
-            return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "won", guess))
+            return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
         db.commit()
         db.refresh(opp)
         mirror.sync(project)
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
-        return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
+        return notices.redirect(here, opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
     if winning:
-        return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "won", guess))
+        return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
     return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 

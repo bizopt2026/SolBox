@@ -5,11 +5,13 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import money, notices, ontology
+from app.history import UNDO_WINDOW_MINUTES
 from app.korean import josa
-from app.models import Opportunity, OpportunityFieldChange, User
+from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
 from app.ui import first_line, short_date
 
 NEXT_FIELDS = ("next_step", "next_step_due")
@@ -34,16 +36,17 @@ def _value(field: str, raw: str):
     return raw == "True" if field == "joint_win" else raw
 
 
-def last_save(opp: Opportunity, user: User, fields: tuple[str, ...]) -> list[OpportunityFieldChange]:
+def last_save(opp: Opportunity, user: User, fields: tuple[str, ...], unmarked: bool = False) -> list[OpportunityFieldChange]:
     """이 칸들을 마지막으로 바꾼 저장의 이력 줄들. 내가 사람 손으로 바꾼 것이고 지금 값이 그대로일 때만 (아니면 빈 목록: 되돌릴 수 없다).
-    공동 수주 표시를 푼 저장은 되돌리지 않는다: 함께한 곳의 이름은 이력에 없어 온전히 돌아오지 않는다."""
+    공동 수주 표시를 푼 저장은 되돌리지 않는다: 함께한 곳의 이름은 이력에 없어 온전히 돌아오지 않는다.
+    수주를 되돌릴 때는(`unmarked`) 그것도 돌리고, 이름은 다시 적어야 한다고 묻는 글이 말한다."""
     rows = [ch for ch in opp.field_changes if ch.field in fields]
     if not rows:
         return []
     last = max(rows, key=lambda ch: (ch.changed_at, ch.id))
     batch = [ch for ch in rows if ch.changed_at == last.changed_at]
     mine = last.changed_by_id == user.id and all(ch.source != "ai" and ch.new_value == _text(opp, ch.field) for ch in batch)
-    return batch if mine and not any(ch.field == "joint_win" and ch.old_value == "True" for ch in batch) else []
+    return batch if mine and (unmarked or not any(ch.field == "joint_win" and ch.old_value == "True" for ch in batch)) else []
 
 
 def _just_saved(opp: Opportunity, user: User, fields: tuple[str, ...]) -> list[OpportunityFieldChange]:
@@ -60,11 +63,44 @@ def undo(opp: Opportunity, user: User, fields: tuple[str, ...], key: str) -> boo
     batch = last_save(opp, user, fields)
     if not batch or undo_key(batch) != key:
         return False
+    put_back(opp, batch)
+    return True
+
+
+def put_back(opp: Opportunity, batch: list[OpportunityFieldChange]) -> None:
     for ch in batch:
         setattr(opp, ch.field, _value(ch.field, ch.old_value))
-        if ch.field == "joint_win":  # 표시가 없으면 함께한 곳도 없다 (폼과 같은 규칙)
+        if ch.field == "joint_win" and not opp.joint_win:  # 표시가 없으면 함께한 곳도 없다 (폼과 같은 규칙)
             opp.joint_with = ""
-    return True
+
+
+def saved_with_win(db: Session, opp: Opportunity, user: User) -> list[OpportunityFieldChange]:
+    """방금 내가 수주로 바꾸면서 함께 적은 결재일·금액·공동 수주의 이력 줄들. 그 뒤 고쳤거나 시간이 지났으면 빈 목록.
+    수주를 되돌릴 때 이것도 전으로 돌린다: 남겨 두면 다음에 수주로 바꿀 때 지난번 금액이 확정 금액처럼 채워진다."""
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None or last.to_stage != ontology.OPPORTUNITY_STAGE_WON or last.changed_by_id != user.id or datetime.now() - last.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
+        return []
+    batch = last_save(opp, user, WIN_FIELDS, unmarked=True)
+    return batch if batch and batch[0].changed_at == last.changed_at else []
+
+
+def ask_undo_win(db: Session, opp: Opportunity, user: User, back_to: str, made: bool) -> str:
+    """수주를 되돌리기 전의 물음 (모양 규칙 7-9 다의 9): 어디로 돌아가는지, 함께 적은 것과 함께 만든 프로젝트가 어떻게 되는지.
+    전 값이 없던 칸은 지워지고, 있던 칸은 그 값으로 돌아간다고 나눠 말한다."""
+    old = {ch.field: ch.old_value for ch in saved_with_win(db, opp, user)}
+    names = [(field, name) for field, name in (("won_approved_on", "결재일"), ("won_amount", "금액"), ("joint_win", "공동 수주 표시")) if field in old]
+    back = [name for field, name in names if _value(field, old[field])]
+    gone = [name for field, name in names if not _value(field, old[field])]
+    parts = [f"{josa(ontology.OPPORTUNITY_STAGES[back_to], '으로/로')} 되돌릴까요?"]
+    if gone:
+        parts.append(f"방금 적은 {josa(', '.join(gone), '은/는')} " + ("지워지고" if back else "지워져요."))
+    if back:
+        parts.append(f"{josa(', '.join(back), '은/는')} 적기 전 값으로 돌아가요.")
+    if old.get("joint_win") == "True":  # 함께한 곳의 이름은 이력에 없다
+        parts.append("함께한 곳을 적어 뒀으면 다시 적어야 해요.")
+    if made:
+        parts.append("함께 만든 프로젝트는 남아요.")
+    return " ".join(parts)
 
 
 def _next(opp: Opportunity, ns) -> str:
@@ -145,6 +181,9 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         who = db.get(User, last.changed_by_id) if last is not None and last.changed_by_id and last.changed_by_id != user.id else None
         text = f"{who.name or who.username} 님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." if who is not None else ""
     out: dict = {"flash": {**flash, "tone": tone, "text": text}} if text else {}
+    back_to = request.query_params.get("prev", "")
+    if opp.stage == ontology.OPPORTUNITY_STAGE_WON and back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage:
+        out["undo_ask"] = ask_undo_win(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))
     if undoing and undoing[1]:
         out["said_undo"] = {"action": f"/opportunities/{opp.id}/{undoing[0]}", "key": undo_key(undoing[1])}
     return out
