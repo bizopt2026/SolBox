@@ -312,6 +312,32 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
     return make
 
 
+def _counts(raw: str) -> list[int] | None:
+    parts = raw.split("-")
+    return [int(p) for p in parts] if all(p.isascii() and p.isdecimal() and len(p) <= 3 for p in parts) else None
+
+
+def _bulk_stage_notice(value: str) -> Notice | None:
+    """목록에서 한꺼번에 바꾼 뒤: 몇 건을 어디로. 값은 `<단계>-<바꾼 수>-<이미 그 단계인 수>`."""
+    from app import ontology
+
+    stage, _, raw = value.partition("-")
+    name, n = ontology.OPPORTUNITY_STAGES.get(stage), _counts(raw)
+    if not name or n is None or len(n) != 2 or not n[0]:
+        return None
+    return Notice("ok", f"영업기회 {n[0]}건을 {name}{_ro(name)} 바꿨어요." + (f" {n[1]}건은 이미 그 단계였어요." if n[1] else ""))
+
+
+def _bulk_stage_undone(value: str) -> Notice | None:
+    """한꺼번에 바꾼 것을 되돌린 뒤: 값은 `<되돌린 수>-<그대로 둔 수>`."""
+    n = _counts(value)
+    if n is None or len(n) != 2:
+        return None
+    if not n[0]:
+        return Notice("warn", "되돌릴 것이 없어요. 이미 되돌렸거나 그 사이 단계가 바뀌었어요.")
+    return Notice("ok", f"영업기회 {n[0]}건을 전 단계로 되돌렸어요." + (f" {n[1]}건은 그 사이 바뀌어 그대로 뒀어요." if n[1] else ""))
+
+
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
               "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요.", "partner": "함께한 곳을 고쳤어요."}
 WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
@@ -483,7 +509,8 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
-    "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_stage": _bulk_stage_notice,  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_undone": _bulk_stage_undone,
     "bm_dev_stage": _stage_notice("bm_dev_stage"),
     "bm_dev_stage_undone": _undone_notice("bm_dev_stage"),
 }

@@ -29,7 +29,7 @@ def test_last_contact_column_with_days_and_warning(user_client, db):
     _customer(db, "오랜고객", 91)
     _customer(db, "기록없음")
     page = user_client.get("/customers").text
-    assert "마지막 접촉" in page.split("<thead>")[1].split("</thead>")[0]
+    assert "마지막 연락" in page.split("<thead>")[1].split("</thead>")[0]
     assert "24일 전" in _row(page, "최근고객") and "warn-text" not in _row(page, "최근고객")
     assert "warn-text" not in _row(page, "경계고객")
     assert "91일째 연락 없음" in _row(page, "오랜고객") and "warn-text" in _row(page, "오랜고객")

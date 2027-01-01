@@ -42,7 +42,7 @@ NO_TASK = "할 일을 적어 주세요."
 LONG_TASK = f"할 일은 {MAX_TASK}자까지 쓸 수 있어요."
 BAD_OWNER = "담당은 우리 팀 사람 중에서 골라 주세요."
 BAD_DUE = "기한은 날짜로 골라 주세요."
-MADE_ALREADY = "이미 후속 조치로 만든 글이에요."
+MADE_ALREADY = "이미 할 일로 만든 글이에요."
 
 
 class ChatProblem(Exception):
@@ -65,7 +65,7 @@ class Line:
     called: bool = False  # 나를 부른 글
     task: dict | None = None  # 이 글로 만든 후속 조치 {"text", "url", "done"}
     record: dict | None = None  # 이 글로 남긴 활동 기록 {"title", "url"}
-    form: "TaskForm | None" = None  # 글 아래에 펼친 "후속 조치로 만들기" 폼
+    form: "TaskForm | None" = None  # 글 아래에 펼친 "할 일로 만들기" 폼
 
 
 @dataclass

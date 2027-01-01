@@ -8,7 +8,7 @@
 {% set rid = report.id %}
 {% set aig = ai_gate() %}
 {% set busy = report.active_job is not none and report.active_job.status in ont.JOB_ACTIVE %}
-{% set heads = {"result": ("지난 계획 점검으로 →", "?step=check"), "check": ("다음 계획으로 →", "?step=plan")} %}
+{% set heads = {"result": ("지난 계획 점검으로 →", "?step=check") if check else ("다음 계획으로 →", "?step=plan"), "check": ("다음 계획으로 →", "?step=plan")} %}
 {% set head = none if step == "check" and check and not confirmed else heads.get(step) %}
 <div class="detail-look report-look">
 {% call page_header(title, crumbs=crumbs, cls="detail") %}{% if head %}<a class="button primary" href="{{ head[1] }}">{{ head[0] }}</a>{% endif %}{% endcall %}
@@ -33,11 +33,11 @@
 <section class="card key-info" aria-labelledby="h-key">
   <h2 id="h-key">이 기간의 숫자</h2>
   <dl class="ki report-ki">
-    {% for label, n in (("활동 기록", k.activities), (ont.label("opportunity") ~ " 진전", data.opportunities | length), ("수주", k.won), ("제안 진행", k.proposals_active), ("끝낸 후속 조치", k.followups_done), ("기한 지난 후속 조치", k.followups_overdue)) %}
+    {% for label, n in (("활동 기록", k.activities), (ont.label("opportunity") ~ " 진전", data.opportunities | length), ("수주", k.won), ("제안 진행", k.proposals_active), ("끝낸 할 일", k.followups_done), ("기한 지난 할 일", k.followups_overdue)) %}
     <div class="ki-row"><dt>{{ label }}</dt><dd{% if loop.last and n %} class="late"{% endif %}>{{ n }}건</dd></div>{% endfor %}
   </dl>
   <p class="muted report-note">{% if confirmed %}숫자는 확정한 때({{ kdatetime(report.confirmed_at) if report.confirmed_at else "확정 때" }})의 값으로 고정돼 있어요.{% else %}솔박스 기록으로 바로 센 값이에요. 확정하면 보고서에 고정돼요.{% endif %}{% if step != "result" %} <a href="?step=result">자세히</a>{% endif %}</p>
-  {% if data.legacy_undated %}<p class="muted report-note">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 후속 조치·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
+  {% if data.legacy_undated %}<p class="muted report-note">완료·단계 변경 날짜 기록이 생기기 전에 바뀐 할 일·영업기회 {{ data.legacy_undated }}건은 날짜를 몰라 이번 숫자에서 빠졌어요.</p>{% endif %}
 </section>
 <aside class="daside" aria-label="모은 기록">
   {% if step == "overview" %}<section class="card" aria-labelledby="h-acts"><h2 id="h-acts">모은 기록{% if data.activities %} <span class="count">{{ data.activities | length }}건</span>{% endif %}</h2>

@@ -277,7 +277,9 @@ def list_opportunities(
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=columns, closed=closed, open_stage=open_stage,
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=undo_opp, **common)
-    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
+    told = request.query_params.get("undo_id", "") if request.query_params.get(notices.PARAM, "").startswith("opp_bulk_stage.") else ""
+    said_undo = {"action": "/opportunities/bulk-stage", "key": told} if any(o is not None for _, _, o in opps.bulk_moves(db, user, told)) else None
+    return render(request, "opportunities/list.html", said_undo=said_undo, **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
                   who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips, picking=picking,
                   why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                   align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids,
@@ -462,16 +464,22 @@ def create(
 
 @router.post("/bulk-stage")
 def bulk_stage(
-    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""),
+    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     """목록의 "여러 개 고르기" (4차 개선): 고른 영업기회들의 단계를 한 번에. 수주·실패는 사유 화면을 거쳐야 하므로 받지 않는다.
-    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다."""
+    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다.
+    `undo` 는 알림의 "되돌리기"가 보내는 묶음의 열쇠: 그 묶음에서 아직 내가 바꾼 그대로인 건만 전 단계로 돌린다."""
+    if undo:
+        return _undo_bulk(db, user, mirror, undo)
     if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
         return notices.redirect("/opportunities", "opp_bulk_none")
     # 볼 수 없는 영업기회(다른 팀)는 번호가 와도 건드리지 않는다: 주소로 열면 404 인 기록 (2026-12-15 검토)
-    rows = [o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(real_ids(ids)[:200])))) if o.stage != stage]
+    numbers = real_ids(ids)[:200]
+    guards.lock_rows(db, Opportunity, numbers)
+    picked = visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(numbers))))
+    rows = [o for o in picked if o.stage != stage]
     if not rows:
         return notices.redirect("/opportunities", "opp_bulk_none")
     for o in rows:
@@ -480,7 +488,25 @@ def bulk_stage(
     for o in rows:
         mirror.sync(o)
     resync_objects(db, mirror, [x for o in rows for x in (o.customer, o.bm)])
-    return notices.redirect("/opportunities", f"opp_bulk_stage.{stage}")
+    return notices.redirect(f"/opportunities?undo_id={opps.bulk_key(db, rows, user.id)}", f"opp_bulk_stage.{stage}-{len(rows)}-{len(picked) - len(rows)}")
+
+
+def _undo_bulk(db: Session, user: User, mirror: KnowledgeMirror, key: str):
+    """한꺼번에 바꾼 단계를 되돌린다. 그 사이 단계가 다시 바뀐 건은 두고, 몇 건을 되돌리고 몇 건을 뒀는지 말한다."""
+    guards.lock_rows(db, Opportunity, [i for i, _, _ in opps.bulk_moves(db, user, key)])
+    moves = opps.bulk_moves(db, user, key)  # 잠근 뒤에 다시 본다
+    back = [(o, was) for _, was, o in moves if o is not None]
+    for o, was in back:
+        opps.apply_stage(o, was, *(opps.just_left(db, o, was, user.id, any_time=True) or ()))
+    db.flush()
+    for o, _ in back:
+        history.cancel_stage_round_trip(db, o, user.id)
+    db.commit()
+    for o, _ in back:
+        db.refresh(o)
+        mirror.sync(o)
+    resync_objects(db, mirror, [x for o, _ in back for x in (o.customer, o.bm)])
+    return notices.redirect("/opportunities", f"opp_bulk_undone.{len(back)}-{len(moves) - len(back)}")
 
 
 @router.get("/{opportunity_id}")
