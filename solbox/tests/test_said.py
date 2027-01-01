@@ -3,6 +3,8 @@ import re
 from datetime import date, timedelta
 from urllib.parse import unquote
 
+import pytest
+
 from app.guards import rev_of
 from app.models import Customer, Opportunity
 from sqlalchemy import select
@@ -114,3 +116,44 @@ def test_someone_moved_the_stage_first(user_client, admin_client, db):
     _save(admin_client, db, o, "stage", stage="proposing")
     text, _, _ = _save(user_client, db, o, "stage", stage="negotiating", seen="discovery")
     assert "님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." in text and o.stage == "proposing"
+
+
+def test_undo_is_refused_where_the_record_is_not_visible(app, db):
+    """되돌리기도 다른 저장과 같은 문을 지난다: 볼 수 없는 영업기회와 로그인하지 않은 사람은 막힌다."""
+    from fastapi.testclient import TestClient
+    from tests.test_team_visibility import _login, _world
+    w = _world(app, db)
+    o = w["B"]["opportunity"]
+    o.next_step = "견적 보내기"; db.commit()
+    park = _login(app, "park")
+    _, key, _ = _save(park, db, o, "next-step", which="done", next_step="")
+    assert key and o.next_step == ""
+    kim, nobody = _login(app, "kim"), TestClient(app)
+    for path in ("next-step", "win-date"):
+        assert kim.post(f"/opportunities/{o.id}/{path}", data={"undo": key}, follow_redirects=False).status_code == 404
+        r = nobody.post(f"/opportunities/{o.id}/{path}", data={"undo": key}, follow_redirects=False)
+        assert r.status_code in (303, 401, 403) and "notice" not in r.headers.get("location", "")
+    db.refresh(o)
+    assert o.next_step == ""
+    _save(park, db, o, "next-step", undo=key)
+    assert o.next_step == "견적 보내기", "볼 수 있는 사람은 그대로 된다"
+
+
+@pytest.mark.parametrize("path, fields, kept", [("next-step", {"which": "done", "next_step": ""}, ("next_step", "회신 받기")),
+                                                ("win-date", {"won_approved_on": date.today().isoformat(), "won_amount": "2억"}, ("won_amount", 300_000_000))])
+def test_undo_never_covers_a_save_that_slips_in_between(user_client, app, db, monkeypatch, path, fields, kept):
+    """두 사람이 거의 함께 눌러, 되돌리기가 기록을 읽은 뒤 쓰기 전에 남의 저장이 끼어도 덮지 않는다."""
+    from app import said
+    o = _opp(db, next_step="견적 보내기", stage="won" if path == "win-date" else "discovery")
+    _, key, _ = _save(user_client, db, o, path, **fields)
+    real = said.undo
+
+    def slow(opp, *args):
+        done = real(opp, *args)
+        with app.state.session_factory() as other:  # 그 사이 다른 사람이 저장했다
+            setattr(other.get(Opportunity, opp.id), *kept)
+            other.commit()
+        return done
+    monkeypatch.setattr(said, "undo", slow)
+    text, again, _ = _save(user_client, db, o, path, undo=key)
+    assert "되돌릴 수 없어요" in text and again is None and getattr(o, kept[0]) == kept[1]

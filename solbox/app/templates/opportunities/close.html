@@ -30,7 +30,7 @@
        (`data-with-day`. 스크립트가 없거나 금액을 고쳐 적었으면 보인다). 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="비워 두면 금액은 예상으로 남아요.") }}
-      <div data-with-day="f-won_approved_on">{% call known("수주 금액", (win.won_amount | amount_text) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}</div>
+      <div data-with-day="f-won_approved_on">{% call known("수주 금액", ((win.won_amount | amount_text) ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}</div>
       {{ joint_fields(win.joint_win, win.joint_with, error) }}
     </div>
     {% if note %}{{ note_field() }}{% endif %}{# 적어 둔 메모가 있을 때만. 새 메모는 영업기회 "고치기"에서 (7-9 가) #}

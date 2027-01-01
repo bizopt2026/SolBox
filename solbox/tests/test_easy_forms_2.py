@@ -104,9 +104,9 @@ def test_winning_keeps_what_counts_in_sight(world, db):
     me, url = world["me"], f"/opportunities/{o.id}"
     form = _form(me.get(f"{url}/close?to=won").text)
     assert _shown(form) == ["reason", "won_approved_on", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
-    assert _known(form) == {"won_amount": "3억 5천만 원", "make_project": "함께 만들어요"}
+    assert _known(form) == {"won_amount": "3억 5천만 원 (예상 금액)", "make_project": "함께 만들어요"}
     assert "비워 두면 금액은 예상으로 남아요." in form
-    assert form.index('name="make_project"') > form.index('id="more"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
+    assert form.index('name="make_project"') > form.index('name="joint_win"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
     lost = _form(me.get(f"{url}/close?to=lost").text)
     assert _shown(lost) == ["reason", "note"] and "danger-fill" in lost
     r = me.post(f"{url}/close", data={**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "", "won_approved_on": "2020-12-30"})

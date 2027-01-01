@@ -2187,6 +2187,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .todo-foot { word-break: keep-all; font-size: var(--fs-note); } .todo-foot > a { margin-right: var(--s3); }
 @media (max-width: 1099px) { .guide-flow .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .home-cols { grid-template-columns: minmax(0, 1fr); } }
+.home-more.cont { margin-bottom: var(--gap); }  /* 한 단이 되면 밑에 "올해 수주"가 온다 */
 @media (max-width: 600px) {
   .guide-flow .guide-steps { grid-template-columns: 1fr; gap: var(--s2); }
   .fu.todo { grid-template-columns: 68px minmax(0, 1fr) auto; gap: var(--s1) var(--s2); }

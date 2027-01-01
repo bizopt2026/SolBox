@@ -634,10 +634,17 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 
 def _undo_small(db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, fields: tuple[str, ...], key: str):
-    """작은 폼 저장의 "되돌리기" (`undo` = 그 저장의 이력 줄 번호): 그 뒤 바뀌지 않았을 때만 옛 값으로."""
-    if not said.undo(opp, user, fields, key.strip()):
-        return notices.redirect(f"/opportunities/{opp.id}", "opp_undo_gone")
-    db.commit()
+    """작은 폼 저장의 "되돌리기" (`undo` = 그 저장의 이력 줄 번호): 그 뒤 바뀌지 않았을 때만 옛 값으로.
+    읽은 뒤 저장하는 사이에 남이 바꾼 것도 덮지 않는다: 다른 저장처럼 쓰기 잠금을 잡은 뒤 고침 표시를 다시 읽는다 (`guards.check_rev` → `StaleWrite`)."""
+    gone = f"/opportunities/{opp.id}", "opp_undo_gone"
+    guards.check_rev(opp, Rev(guards.rev_of(opp), False))
+    try:
+        if not said.undo(opp, user, fields, key.strip()):
+            return notices.redirect(*gone)
+        db.commit()
+    except guards.StaleWrite:
+        db.rollback()
+        return notices.redirect(*gone)
     db.refresh(opp)
     mirror.sync(opp)
     resync_objects(db, mirror, opps.dependents(db, opp))
