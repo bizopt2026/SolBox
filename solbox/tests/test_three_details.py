@@ -37,13 +37,13 @@ def test_partner_goes_from_solution_to_proposal(world, db):
     page = _page(world, f"/partners/{p.id}")
     new = f"/solutions/new?partner_id={p.id}"
     assert _blue(page) == [("a", new)] and page.count(f'href="{new}"') == 1  # 같은 버튼을 두 번 두지 않는다
-    s = Solution(name="충전기", partner_id=p.id)
+    s = Solution(name="충전기", partner_id=p.id, stage="tapping")
     db.add(s)
     db.commit()
     page = _page(world, f"/partners/{p.id}")
     assert _blue(page) == [("a", f"/proposals/new?solution_id={s.id}")] and new in _strip(page)
     assert "충전기" in _page(world, f"/proposals/new?solution_id={s.id}")
-    db.add(Solution(name="저장 장치", partner_id=p.id))
+    db.add(Solution(name="저장 장치", partner_id=p.id, stage="tapping"))
     db.commit()
     page = _page(world, f"/partners/{p.id}")
     assert _blue(page) == [("a", "#solutions")]  # 여럿이면 같은 화면의 솔루션 줄로 (새 모양 2027-01-01)

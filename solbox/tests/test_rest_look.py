@@ -9,7 +9,7 @@ def test_pick_a_solution_on_the_partner_page(db, world):
     p = Partner(name="가나 솔루션", created_by_id=world["hana"].id)
     db.add(p)
     db.flush()
-    a, b = Solution(name="지붕", partner_id=p.id), Solution(name="로봇", partner_id=p.id)
+    a, b = Solution(name="지붕", partner_id=p.id, stage="tapping"), Solution(name="로봇", partner_id=p.id, stage="tapping")
     c = Solution(name="조사한 센서", partner_id=p.id, candidate_since=datetime(2027, 1, 1))
     db.add_all([a, b, c])
     db.commit()
