@@ -4,10 +4,15 @@
 {% from "research/_parts.html" import research_head, tools %}
 {% block title %}리서치{% endblock %}
 {% block content %}
-{{ research_head(user, "research", scope_counts, primary=everything > 0) }}
+{{ research_head(user, "research", scope_counts, primary=everything > 0 and not fresh) }}
 {% if not everything %}
 <div class="empty"><p class="muted">아직 조사한 내용이 없어요.<br>{% if schedule_day %}매주 {{ schedule_day }}요일 정기 조사가 끝나거나 질문을 의뢰하면 여기에 쌓여요.{% else %}정기 조사를 켜거나 질문을 의뢰하면 여기에 쌓여요.{% endif %}</p><a class="button primary" href="/research/ask">+ 질문 리서치 의뢰</a></div>
 {% else %}
+{% if fresh %}{# 이번에 볼 조사 하나 (모양 규칙 7-9 라, 2027-01-01): 가장 최근에 나왔고 내가 아직 열지 않은 것. 없으면 그리지 않는다 #}
+<section class="nextstep r-now" id="research-now" aria-label="지금 할 일">
+  <div class="ns-say"><p class="ns-head">{{ fresh.when }}</p><p class="ns-text" title="{{ fresh.title }}">{{ fresh.title }}</p><p class="ns-note">{{ fresh.note }}</p></div>
+  <div class="ns-acts"><a class="button primary" href="/research/runs/{{ fresh.run.id }}" aria-label="읽기: {{ fresh.title | truncate(60) }}">읽기</a></div>
+</section>{% endif %}
 {{ tools(request, tabs, "조사 종류", q, "제목, 시사점, 질문으로 찾기") }}
 {% for month, rows in months %}
 <section class="r-mon"><h2>{{ month }}</h2>
