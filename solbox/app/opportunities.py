@@ -597,7 +597,7 @@ def close_reason_label(opp: Opportunity) -> str:
 
 # ---- 제안에서 고른 솔루션 잇기 (2027-01-01) ----
 
-def _proposal_opportunity(db: Session, user: User | None, p: Proposal) -> Opportunity | None:
+def proposal_opportunity(db: Session, user: User | None, p: Proposal) -> Opportunity | None:
     """제안이 이어진 영업기회. 여러 고객 제안이거나 `user` 가 볼 수 없으면 None (부르는 화면도 그 사실을 말하지 않는다)."""
     if p.opportunity_id is None or p.target_kind == ontology.PROPOSAL_TARGET_GROUP:
         return None
@@ -610,7 +610,7 @@ def add_proposal_solutions(db: Session, user: User, p: Proposal) -> tuple[Opport
     있는 것은 그대로 두고 빼지 않는다. 리서치 자료는 솔루션으로 잇지 않는다. 수주·실패로 닫은 영업기회는 바꾸지 않는다:
     닫은 까닭이 그때 검토하지 않은 솔루션의 것이 되면 지난 결과(`past_results.py`)가 틀린다.
     ORM 으로 더해 연결 이력과 고친 때가 남는다. 부르는 쪽이 제안을 먼저 flush 해 쓰기 잠금을 잡고, 커밋도 한다."""
-    opp = _proposal_opportunity(db, user, p)
+    opp = proposal_opportunity(db, user, p)
     if opp is None or opp.stage in ontology.OPPORTUNITY_CLOSED_STAGES:
         return None, 0
     db.refresh(opp, ["solutions"])
@@ -623,7 +623,7 @@ def add_proposal_solutions(db: Session, user: User, p: Proposal) -> tuple[Opport
 def proposal_solutions_view(db: Session, user: User | None, p: Proposal) -> dict | None:
     """제안 화면의 한 줄: 고른 방향의 솔루션이 이어진 영업기회에 들어 있나. {"opp", "have", "missing", "closed"}."""
     chosen = [s for s in p.solutions if not candidates.is_candidate(s)] if p.selected_index is not None else []
-    opp = _proposal_opportunity(db, user, p) if chosen else None
+    opp = proposal_opportunity(db, user, p) if chosen else None
     if opp is None:
         return None
     ids = {s.id for s in opp.solutions}

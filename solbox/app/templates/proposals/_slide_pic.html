@@ -1,0 +1,28 @@
+{# 장의 작은 그림 (새 모양 2027-01-01): 장 종류와 모양마다 하나씩 정해 둔 SVG 틀. 실제 PPT 를 그린 것이 아니므로 글은 넣지 않는다.
+   색은 app.css 의 .sv-* 가 토큰으로 정한다. s = 장 dict. 화면 읽기에는 읽히지 않는다 (제목이 곁에 있다) #}
+{% macro _r(c, x, y, w, h) %}<rect class="sv-{{ c }}" x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}"/>{% endmacro %}
+{% macro _head() %}{{ _r("ink", 11, 9, 76, 6) }}{{ _r("line", 11, 19, 49, 3) }}{% endmacro %}
+{% macro _bars(x, base, w, gap, hs) %}{% for h in hs %}{{ _r("blue" if loop.last else "bar", x + loop.index0 * (w + gap), base - h, w, h) }}{% endfor %}{% endmacro %}
+{% macro _cards(n, top=30, h=48) %}{% set w = (138 - (n - 1) * 4) / n %}{% for i in range(n) %}{% set x = 11 + i * (w + 4) %}{{ _r("soft", x, top, w, h) }}{{ _r("ink", x + 5, top + 6, w * 0.55, 4) }}{{ _r("line", x + 5, top + 15, w * 0.72, 3) }}{{ _r("line", x + 5, top + 21, w * 0.6, 3) }}{% endfor %}{% endmacro %}
+{% macro _rows(n, cols, pick=-1) %}{% if pick >= 0 %}{{ _r("pale", 11 + pick * (138 / cols), 29, 138 / cols, 52) }}{% endif %}{% for r in range(n + 1) %}{{ _r("line", 11, 30 + r * 10, 138, 1) }}{% if r < n %}{% for c in range(cols) %}{{ _r("bar" if c == 0 else "line", 14 + c * (138 / cols), 34 + r * 10, 138 / cols * 0.62, 3) }}{% endfor %}{% endif %}{% endfor %}{% endmacro %}
+{% macro _steps(n, y=42, size=14) %}{{ _r("line", 18, y + size / 2 - 1, 124, 3) }}{% for i in range(n) %}{% set x = 11 + i * ((138 - size) / ([n - 1, 1] | max)) %}{{ _r("blue" if i == 0 else "bar", x, y, size, size) }}{{ _r("line", [x - 4, 11] | max, y + size + 8, 22, 3) }}{% endfor %}{% endmacro %}
+{% macro _lines(x, y, n, w) %}{% for i in range(n) %}{{ _r("ink" if i == 0 else "line", x, y + i * 9, w if i != n - 1 else w * 0.85, 4) }}{% endfor %}{% endmacro %}
+{% macro _chart(kind, x=16, w=84) %}{% if kind == "doughnut" %}<circle class="sv-ring" cx="{{ x + w / 2 }}" cy="55" r="18"/><circle class="sv-ring on" cx="{{ x + w / 2 }}" cy="55" r="18" stroke-dasharray="68 200"/>{% elif kind == "line" %}<polyline class="sv-path" points="{{ x }},74 {{ x + w * 0.33 }},62 {{ x + w * 0.66 }},56 {{ x + w }},34"/>{{ _r("line", x - 3, 79, w + 6, 1) }}{% elif kind == "bar" %}{% for v in (0.45, 0.6, 0.72, 1) %}{{ _r("blue" if loop.last else "bar", x, 30 + loop.index0 * 13, w * v, 8) }}{% endfor %}{% else %}{{ _bars(x, 80, w * 0.17, w * 0.1, (20, 28, 34, 46)) }}{% endif %}{% endmacro %}
+{% macro slide_pic(s, cls="") %}{% set k, v, d = s.kind, s.variant or "", s.diagram_type or "layers" %}{% set n = [[(s.bullets or s.kpis or []) | length, 2] | max, 4] | min %}<svg class="slide-pic{{ " " ~ cls if cls }}" viewBox="0 0 160 90" aria-hidden="true" focusable="false">
+{%- if k == "cover" %}{{ _r("pale", 0, 0, 160, 90) }}{{ _r("blue", 112, 0, 48, 90) }}{{ _r("ink", 11, 31, 83, 8) }}{{ _r("bar", 11, 44, 56, 4) }}
+{%- elif k == "closing" %}{{ _r("deep", 0, 0, 160, 90) }}{{ _r("paper", 11, 20, 76, 7) }}{% for i in range(3) %}{{ _r("blue", 11, 42 + i * 13, 7, 7) }}{{ _r("bar", 24, 43 + i * 13, 96 - i * 14, 4) }}{% endfor %}
+{%- else %}{{ _head() }}
+{%- if k == "chart" or v == "chart_reasons" %}{{ _chart(s.chart_type if k == "chart" else "column") }}{{ _lines(109, 37, 3, 40) }}
+{%- elif k == "table" %}{{ _rows(5, 3, 1 if v == "comparison" else -1) }}
+{%- elif k == "steps" and v == "steps_evidence" %}{{ _steps(4, 30, 10) }}{{ _bars(16, 84, 10, 5, (8, 12, 17, 22)) }}{{ _lines(96, 62, 3, 48) }}
+{%- elif k == "steps" or (k == "diagram" and d == "timeline") %}{{ _steps(4) }}
+{%- elif k == "two_column" and v == "risk_cards" %}{% for i in range(3) %}{{ _r("soft", 11, 30 + i * 18, 48, 14) }}{{ _r("line", 61, 36 + i * 18, 8, 3) }}{{ _r("pale", 71, 30 + i * 18, 78, 14) }}{{ _r("bar", 16, 35 + i * 18, 30, 4) }}{{ _r("blue", 76, 35 + i * 18, 44, 4) }}{% endfor %}
+{%- elif k == "two_column" or (k == "diagram" and d == "before_after") %}{{ _r("soft", 11, 32, 65, 46) }}{{ _r("bar", 17, 38, 30, 4) }}{{ _r("pale", 84, 32, 65, 46) }}{{ _r("blue", 90, 38, 30, 4) }}
+{%- elif k == "kpi" %}{% for i in range(n) %}{% set x = 11 + i * (140 / n) %}{{ _r("blue" if i == 0 else "bar", x, 40, 140 / n * 0.6, 14) }}{{ _r("line", x, 62, 140 / n * 0.75, 3) }}{{ _r("line", x, 69, 140 / n * 0.5, 3) }}{% endfor %}
+{%- elif k == "diagram" and d == "layers" %}{% for i in range(4) %}{{ _r("blue" if i == 0 else "soft", 11, 30 + i * 13, 138, 10) }}{{ _r("paper" if i == 0 else "bar", 17, 33 + i * 13, 34, 4) }}{% endfor %}
+{%- elif k == "diagram" and d == "matrix" %}{{ _r("pale", 84, 28, 50, 25) }}{{ _r("soft", 30, 28, 50, 25) }}{{ _r("soft", 30, 56, 50, 25) }}{{ _r("soft", 84, 56, 50, 25) }}<circle class="sv-blue" cx="109" cy="40" r="5"/><circle class="sv-bar" cx="52" cy="68" r="5"/><circle class="sv-bar" cx="100" cy="70" r="5"/>
+{%- elif k == "diagram" %}{% if d == "hub" %}<path class="sv-wire" d="M80 56L42 38M80 56L118 38M80 56L42 76M80 56L118 76"/><circle class="sv-blue" cx="80" cy="56" r="12"/>{% else %}<circle class="sv-wire" cx="80" cy="56" r="25"/>{% endif %}{% for x, y in ((42, 38), (118, 38), (42, 76), (118, 76)) if d == "hub" %}<circle class="sv-bar" cx="{{ x }}" cy="{{ y }}" r="8"/>{% endfor %}{% for x, y in ((80, 32), (102, 66), (58, 66)) if d != "hub" %}<circle class="{{ "sv-blue" if loop.first else "sv-bar" }}" cx="{{ x }}" cy="{{ y }}" r="8"/>{% endfor %}
+{%- elif v == "summary_flow" %}{{ _cards(3, 30, 36) }}{{ _r("blue", 11, 72, 138, 8) }}
+{%- elif v == "split_causes" %}{{ _r("bar", 11, 30, 66, 10) }}{{ _r("blue", 80, 30, 69, 10) }}{{ _cards(3, 45, 34) }}
+{%- else %}{{ _cards([n, 3] | max if k == "bullets" else 3) }}
+{%- endif %}{% endif %}</svg>{% endmacro %}

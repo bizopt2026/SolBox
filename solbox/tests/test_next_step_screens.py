@@ -314,7 +314,7 @@ def test_win_card_collects_the_three_leftovers(db, world):
     me, url = world["me"], f"/opportunities/{o.id}"
     card = lambda: re.search(r'<section class="card win-card".*?</section>', me.get(url).text, re.S).group(0)  # noqa: E731
     html = card()
-    assert html.count('class="todo"') == 3 and "primary" not in html and "0/3 끝남" in html
+    assert html.count('class="todo"') == 3 and "primary" not in html and "이어서 할 것" in html and "끝남" not in html
     assert re.findall(r'<b><a href="([^"]+)"', html) == [f"{url}?do=win#next-step", f"/contracts/upload?opportunity_id={o.id}", f"{url}/convert"]
     o.won_approved_on = date(2027, 2, 10)
     j, c = Project(name="가나시 사업", customer_id=o.customer_id, created_by_id=world["hana"].id), Contract(name="가나시 계약", customer_id=o.customer_id, created_by_id=world["hana"].id)
@@ -357,11 +357,16 @@ def test_feasibility_line_opens_the_date_field(db, settings, world):
     p = _finished(db, settings, world)
     me = world["me"]
     html = me.get(f"/proposals/{p.id}").text
-    assert "사업성 검토를 마친 날을 적으면" in html and f'href="/proposals/{p.id}?do=date#f-feasibility_done_on"' in html
+    assert "사업성 검토를 마쳤나요?" in html
     assert re.search(r'<details class="edit-target" open>', me.get(f"/proposals/{p.id}?do=date").text)
-    p.feasibility_done_on = date(2027, 1, 2)
+    p.request_memo, memo = "줄이\n둘인 메모", "줄이\n둘인 메모"
     db.commit()
-    assert "사업성 검토를 마친 날을 적으면" not in me.get(f"/proposals/{p.id}").text
+    box = re.search(r'<details class="flow-hint".*?</details>', me.get(f"/proposals/{p.id}").text, re.S).group(0)
+    sent = {n: unescape(v) for n, v in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', box)}
+    assert me.post(f"/proposals/{p.id}/target", data={**sent, "feasibility_done_on": "2027-01-02"}).status_code == 200
+    db.refresh(p)
+    assert p.feasibility_done_on == date(2027, 1, 2) and p.request_memo.replace("\r\n", "\n") == memo  # 날짜만 바뀌고 다른 칸은 그대로
+    assert "사업성 검토를 마쳤나요?" not in me.get(f"/proposals/{p.id}").text
 
 
 # ---- 파란 버튼 하나 ----
@@ -413,7 +418,7 @@ def test_chat_end_swaps_the_whole_strip(app, db, settings, worker_on):
     p = outlined_proposal(db, settings)
     html = _login(app, "kim").get(f"/proposals/{p.id}/chat/live").text
     m = re.search(r'<section class="nextstep[^>]*>', html).group(0)
-    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "확인할 곳 1곳을 봐요<" in html
+    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "구성안을 다시 만들어요<" in html and "확인하기" in html  # 예전 양식: 다시 만들기를 먼저
 
 
 # ---- 스크립트 없이 처음부터 끝까지 ----
@@ -463,7 +468,7 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     r = _press(me, r.text, "수주로 바꾸기")
     f = {k: v for k, v in _fields(r.text, f"{url}/close").items() if k != "make_project"}
     r = me.post(f"{url}/close", data={**f, "reason": "other"})
-    assert "수주를 축하해요" in _strip(r.text) and "0/3 끝남" in r.text
+    assert "수주를 축하해요" in _strip(r.text) and "이어서 할 것" in r.text
     r = me.post(f"{url}/win-date", data={**_fields(r.text, f"{url}/win-date"), "won_approved_on": "2027-02-10", "won_amount": "3억"})
     assert _press(me, r.text, "계약서 올리기").status_code == 200
     db.refresh(o)

@@ -121,3 +121,18 @@ def test_a_long_repeated_text_is_read_at_once(piece):
     start = time.perf_counter()
     money.one_number(piece * 4000)
     assert time.perf_counter() - start < 1  # 길이만큼만 걸린다 (보통 0.1초 안)
+
+
+@pytest.mark.parametrize("space", ["\u00a0", "\u202f", "\u2009"])
+def test_spaces_are_read_as_one_kind(space, tmp_path):
+    """빈칸의 종류가 달라도 금액은 같은 수로 읽고, 고객 글과 근거 글 어느 쪽에 있어도 서로 맞는다."""
+    from app.proposals import unverified_numbers
+    spoken = f"1억{space}2천만{space}원"
+    assert money.one_number(spoken) == "1.2억 원"
+    (tmp_path / "customers").mkdir()
+    source = tmp_path / "customers" / "1.md"
+    for said, kept in ((spoken, "1억 2천만 원"), ("1억 2천만 원", spoken), (spoken, spoken)):
+        source.write_text(f"장비 가격은 {kept}이에요", encoding="utf-8")
+        assert unverified_numbers([f"사업비 {said}"], tmp_path, ["customers/1.md"]) == []
+    source.write_text(f"장비 가격은 1억{space}3천만{space}원이에요", encoding="utf-8")
+    assert unverified_numbers([f"사업비 {spoken}"], tmp_path, ["customers/1.md"]) == ["1.2"]
