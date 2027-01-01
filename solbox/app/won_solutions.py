@@ -87,6 +87,14 @@ def deals_with(db: Session, solution_id: int) -> list[Opportunity]:
                            .where(opportunity_won_solutions.c.solution_id == solution_id).order_by(Opportunity.id)))
 
 
+def wins_of(db: Session, user: User | None, solution_id: int) -> list[tuple[Opportunity, bool]]:
+    """이 솔루션을 수주한 솔루션으로 남긴 영업기회와 사람이 확인했는지, 최근 것부터 (솔루션 상세). `user` 가 볼 수 있는 것, 이번 수주에서 남긴 것만. 금액은 넣지 않는다."""
+    link, seen = opportunity_won_solutions.c, visibility.visible(Opportunity, visibility.viewer_of(user) if user is not None else None)
+    rows = list(db.scalars(select(Opportunity).where(Opportunity.stage == WON, seen, Opportunity.id.in_(select(link.opportunity_id).where(link.solution_id == solution_id))).order_by(Opportunity.id.desc())))
+    got = recorded(db, {o.id: o.stage for o in rows})
+    return [(o, got[o.id][0] == PICKED) for o in rows if o.id in got and solution_id in got[o.id][1]]
+
+
 def deal_counts(db: Session, solution_ids) -> dict[int, int]:
     """{솔루션 번호: 수주한 솔루션으로 남긴 영업기회 수}: 보는 사람이 볼 수 있는 수주만 센다."""
     link, seen = opportunity_won_solutions.c, visibility.visible(Opportunity, visibility.current(db))

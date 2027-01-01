@@ -52,7 +52,7 @@ def test_win_keeps_the_reviewed_ones_without_calling_them_confirmed(world, db, s
     me, o = world["me"], _two(db, world, s)
     page = me.get(f"/opportunities/{o.id}/close?to=won").text
     sent = _form(page)
-    assert sent["won_solution_ids"] == [str(s[0].id), str(s[1].id)] and "미리 골라 뒀어요" in page
+    assert sent["won_solution_ids"] == [str(s[0].id), str(s[1].id)] and "미리 골라 뒀어요. 모르면 그대로 두세요. 나중에 고칠 수 있어요." in page and "이름 바꾸거나 만들지 않기" in page
     page = me.get(_close(me, o, **sent)).text
     assert _ids(o, db) == ("kept", {s[0].id, s[1].id})
     row = page[page.index('id="won-solutions"'):][:1500]
@@ -68,7 +68,7 @@ def test_one_press_confirms_and_can_be_undone(world, db, s):  # noqa: F811
     sent = {"_rev": re.search(r'name="_rev" value="([^"]+)"', box)[1], "won_pick": "1", "won_solution_ids": re.findall(r'name="won_solution_ids" value="(\d+)"', box)}
     r = me.post(f"/opportunities/{o.id}/won-solutions", data=sent, follow_redirects=False)
     done = me.get(r.headers["location"]).text
-    assert _ids(o, db) == ("picked", {s[0].id, s[1].id}) and "수주한 솔루션을 남겼어요" in done and "실제와 같나요" not in done
+    assert _ids(o, db) == ("picked", {s[0].id, s[1].id}) and "수주한 솔루션을 남겼어요. 분석의 &#34;함께 수주된 솔루션&#34;에 쓰여요." in done and "실제와 같나요" not in done
     assert ps.combos(db, [db.get(Opportunity, o.id)])["rows"][0].basis == ""
     key = re.search(r'name="undo" value="(\d+)"', done)[1]
     me.post(f"/opportunities/{o.id}/won-solutions", data={"undo": key})
@@ -282,6 +282,49 @@ def test_mixed_wins_say_how_many_are_not_confirmed(world, db, s):  # noqa: F811
     page = me.get("/opportunities/analysis").text
     box = page[page.index('id="combos"'):].split("</section>")[0]
     assert "수주 2건" in box and "1건은 검토 기준" in box
+
+
+# ---- 화면의 이름과 솔루션 상세 ----
+
+def _won_row(page):
+    return page.split('id="rel-won-opportunity"')[1].split("</dd>")[0] if 'id="rel-won-opportunity"' in page else ""
+
+
+def test_the_deal_calls_the_linked_ones_reviewed_at_every_stage(world, db, s):  # noqa: F811
+    me, o = world["me"], _two(db, world, s)
+    row = lambda: re.search(r'data-link="solution"><dt>([^<]+)</dt>', me.get(f"/opportunities/{o.id}").text)[1]  # noqa: E731
+    assert row() == "검토한 솔루션"
+    _close(me, o, won_pick="1", won_first="", won_solution_ids=[str(s[2].id)])
+    assert row() == "검토한 솔루션"
+    page = me.get(f"/opportunities/{o.id}/won-solutions").text
+    assert "분석의 &#34;함께 수주된 솔루션&#34;에 쓰여요" in page or '분석의 "함께 수주된 솔루션"에 쓰여요' in page
+    assert "모르면 그대로 두세요" not in page  # 고치러 온 화면이다
+
+
+def test_a_solution_shows_the_wins_it_was_in(world, db, s):  # noqa: F811
+    me, a, b = world["me"], _two(db, world, s), _two(db, world, s)
+    a.name, b.name = "확인한 건", "그대로 둔 건"
+    db.commit()
+    _close(me, a, won_pick="1", won_first="", won_solution_ids=[str(s[0].id), str(s[2].id)])
+    _close(me, b, **_form(me.get(f"/opportunities/{b.id}/close?to=won").text))
+    first, second, third = (_won_row(me.get(f"/solutions/{x.id}").text) for x in s)
+    assert "확인한 건</a>" in first and "그대로 둔 건</a> <small class=\"muted\">확인 전" in first
+    assert "확인한 건" not in second and "그대로 둔 건" in second  # 검토만 하고 빠진 솔루션에는 나오지 않는다
+    assert "확인한 건" in third and "그대로 둔 건" not in third  # 검토에 없던 솔루션에도 나온다
+    _old_code_moves(db, a, "negotiating")
+    assert _won_row(me.get(f"/solutions/{s[2].id}").text) == ""
+    _old_code_moves(db, a, "won")
+    assert _won_row(me.get(f"/solutions/{s[2].id}").text) == ""  # 앞 수주에서 남긴 값은 이번 수주의 것이 아니다
+
+
+def test_a_solution_does_not_show_another_teams_wins(app, world, db, s):  # noqa: F811
+    me, o = world["me"], _two(db, world, s)
+    _close(me, o, won_pick="1", won_first="", won_solution_ids=[str(s[0].id)])
+    eun = make_user(db, "eun")
+    page = _login(app, "eun").get(f"/solutions/{s[0].id}").text
+    assert _won_row(page) == "" and o.name not in page and "수주한 영업기회" not in page
+    db.expire_all()
+    assert won.wins_of(db, eun, s[0].id) == [] and [x.id for x, _ in won.wins_of(db, world["hana"], s[0].id)] == [o.id]
 
 
 # ---- 지우기와 이력 ----

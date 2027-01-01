@@ -310,3 +310,4 @@ flowchart LR
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
 | 2027-01-01 | 3번 `won_solutions.py`, `GET·POST /opportunities/{번호}/won-solutions`, `/close` 의 `won_pick`·`won_first`·`won_solution_ids`. 표 `opportunity_won_solutions`·`opportunity_won_solution_changes` 와 빈 값 허용 칸 `opportunities.won_solutions_state` 를 더함 | 수주한 솔루션 PR |
 | 2027-01-01 | 3번 `record_sources.py`, 5번 네 표의 `source_type`·`source_id`(비어도 되는 칸), 만들기 폼의 숨은 칸 `from_source`. 주소는 그대로 | 제안·프로젝트·사업 모델·계약의 나온 곳 PR |
+| 2027-01-01 | `won_solutions.wins_of`: 솔루션 상세가 이번 수주에서 이 솔루션을 남긴 영업기회를 볼 수 있는 것만 보임. DB 변경 없음 | 200번 글 고침 PR |

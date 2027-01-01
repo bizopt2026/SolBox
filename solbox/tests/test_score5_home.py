@@ -131,7 +131,7 @@ def test_first_guide_checks_uploads_only(user_client, db, monkeypatch):
 
 def test_menu_tells_the_two_apart(user_client):
     page = user_client.get("/").text
-    for path, say in (("/opportunities", "진행 중인 건"), ("/projects", "수주한 건")):
+    for path, say in (("/opportunities", "수주까지"), ("/projects", "수주한 뒤의 일")):
         links = re.findall(rf'<a href="{path}"[^>]*>.*?</a>', page, re.S)
         assert [x for x in links if f'<small class="nav-say">{say}</small>' in x], path
     assert set(ontology.NAV_SAYS) <= {i.path for i in ontology.NAV_ITEMS}

@@ -6,7 +6,7 @@
   <h2 id="h-linked">이어진 것</h2>
   <nav class="bizflow" aria-label="사업 흐름"><dl class="ki">
     {% for s in flow_steps if s.key in ("solution", "proposal", "contract", "project") and (s["items"] or won or s.key in ("solution", "proposal")) %}{# 계약과 프로젝트는 수주한 뒤의 일이다: 그 전에는 있을 때만 #}{% set card = linked_cards.get(s.key) %}
-    <div class="ki-row" data-link="{{ s.key }}"><dt>{{ s.label }}</dt><dd>
+    <div class="ki-row" data-link="{{ s.key }}"><dt>{{ "검토한 솔루션" if s.key == "solution" else s.label }}</dt><dd>
       {% if s["items"] %}<ul>{% for it in s["items"][:5] %}<li><a href="{{ it.url }}">{{ it.name }}</a></li>{% endfor %}</ul>
       {% if s["items"] | length > 5 %}<details class="lk-more"><summary>외 {{ s["items"] | length - 5 }}건</summary><ul>{% for it in s["items"][5:] %}<li><a href="{{ it.url }}">{{ it.name }}</a></li>{% endfor %}</ul></details>{% endif %}
       {% elif not (s.key == "solution" and old) %}<span class="muted">아직 없음</span>{% endif %}
