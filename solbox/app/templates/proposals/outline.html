@@ -3,7 +3,7 @@
 {% from "proposals/_slide_pic.html" import slide_pic %}
 {% block title %}구성안 · {{ title }}{% endblock %}
 {% block content %}
-{# 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-5·7-9): 지금 할 일 → 단계 길 → 꼭 읽을 안내 → 장을 한 줄씩 → 더 보기. 편 장은 왼쪽이 그림과 글, 오른쪽이 확인할 곳 #}
+{# 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-5·7-9): 지금 할 일 → 단계 길 → 꼭 읽을 안내 → 장을 한 줄씩 → 더 보기. 편 장은 왼쪽이 그림과 글, 오른쪽이 확인할 곳. 확인할 곳은 버튼이 곧 답이다 (7-10 가) #}
 <div class="detail-look outline-look">
 {{ page_header(title, crumbs=[("제안", "/proposals"), (target_name(proposal), "/customers/" ~ proposal.customer_id if proposal.customer_id else none)], cls="detail") }}
 {% set job = proposal.active_job %}
@@ -17,6 +17,7 @@
 {% include "proposals/_to_check.html" %}
 {% include "proposals/_stepbar.html" %}
 {% macro done_line(d) %}<div class="just-done" role="status"><span>{{ d.text }}</span>{% if d.action %} <form method="post" action="{{ d.action }}"{% if d.check %} data-ajax-check data-card="slide-{{ d.index }}"{% endif %}>{% for name, value in d.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div>{% endmacro %}
+{% macro spot_fields(it, rev="") %}<input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}">{% if rev %}<input type="hidden" name="rev" value="{{ rev }}">{% endif %}{% endmacro %}
 <section id="slides" aria-labelledby="h-slides">
 <div class="card-head"><h2 id="h-slides">구성안 {{ cards | length }}장</h2>{% if proposal.outline_updated_at %}<span class="muted saved-at">마지막 저장 {{ kdatetime(proposal.outline_updated_at) }}</span>{% endif %}</div>
 <div class="slide-list">
@@ -34,7 +35,8 @@
     <span class="slide-tog" aria-hidden="true"><span class="when-shut">펴기</span><span class="when-open">접기</span></span>
   </summary>
   <div class="slide-body">
-  {% if not busy and undo.get("index") == card.index and card.index > 0 %}
+  {% if late and open_index == card.index %}<div class="error" role="alert"><p><b>그사이 이 장이 바뀌어 저장하지 않았어요.</b> 지금 글을 보고 다시 해 주세요.{% if late != "-" %} 적은 글: "{{ late }}"{% endif %}</p></div>{% endif %}
+  {% if not busy and undo.get("index") == card.index and card.index > 0 and not undo.get("act") %}
   <form method="post" action="{{ slide_url }}/undo" class="slide-undo">
     <span>AI가 이 장을 고쳤어요.</span> <button type="submit" class="linklike">되돌리기</button>
   </form>
@@ -53,30 +55,34 @@
   <div class="slide-do">
   {% if card.checks %}
   <div class="checks">
-    <div class="card-head checks-head">
-      <h4>확인할 곳{% if left %} {{ left }}곳{% endif %}</h4>
-      {% if not busy %}
-      {% if card.unchecked >= 3 %}
-      <form method="post" action="{{ slide_url }}/check-all" data-ajax-check><input type="hidden" name="done" value="1">{% for it in card.by_index %}<input type="hidden" name="seen" value="{{ it.text }}">{% endfor %}<button type="submit" class="linklike">모두 확인했어요</button></form>
-      {% elif card.unchecked == 0 and card.checks | length >= 2 %}
-      <form method="post" action="{{ slide_url }}/check-all" data-ajax-check><input type="hidden" name="done" value="0"><button type="submit" class="linklike">모두 되돌리기</button></form>
-      {% endif %}
-      {% endif %}
-    </div>
-    <ul class="checklist">
-      {% for it in card.checks %}
-      <li class="{{ it.kind }}{% if it.checked %} done{% endif %}">
-        {% if not busy %}
-        <form method="post" action="{{ slide_url }}/check" class="tick-form" data-ajax-check>
-          <input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}"><input type="hidden" name="done" value="{{ 0 if it.checked else 1 }}">
-          <button type="submit" class="tick" aria-label="확인함" aria-pressed="{{ 'true' if it.checked else 'false' }}" aria-describedby="s{{ card.index }}-c{{ it.index }}" title="{{ '다시 누르면 되돌려요' if it.checked else '맞으면 눌러요' }}">{% if it.checked %}<span aria-hidden="true">&#10003;</span>{% endif %}</button>
-        </form>
+    <h4>확인할 곳{% if left %} {{ left }}곳{% endif %}</h4>
+    {% if just_done and just_done.index == card.index and open_index == card.index %}{{ done_line(just_done) }}{% endif %}
+    <ul class="spots">
+      {% for it in card.checks %}{% set g = it.guide %}{% set cid = "s" ~ card.index ~ "-c" ~ it.index %}{% set head = g.head if g else it.text %}
+      <li class="{{ "done" if it.checked else "open" }}">
+        <span class="spot-no" aria-hidden="true">{% if it.checked %}&#10003;{% else %}{{ loop.index }}{% endif %}</span>
+        <div class="spot-say">
+        {% if it.checked %}
+          <div class="spot-line"><b class="spot-ok">{{ g.done if g else "맞다고 확인했어요" }}</b>{% if not busy %}<form method="post" action="{{ slide_url }}/check" data-ajax-check>{{ spot_fields(it) }}<input type="hidden" name="done" value="0"><button type="submit" class="linklike" aria-describedby="{{ cid }}">되돌리기</button></form>{% endif %}</div>
+          <small id="{{ cid }}">{{ g.what or g.head if g else it.text }}</small>
+        {% else %}
+          <p class="spot-head" id="{{ cid }}">{% if it.unsupported and not (g and g.shape == "match" and g.url) %}{{ unsourced(head, "본문 미확인" if is_unopened(it.text) else "근거 없음") }}{% else %}{{ head }}{% endif %}</p>
+          {% if it.noted %}<small class="check-note">{{ it.text }}</small>{% endif %}
+          {% if g %}<div class="spot-line"><small class="check-how{% if g.warn %} warn{% endif %}">{% if g.url %}<a href="{{ g.url }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}{{ g.how }}</small>{% if it.at and m.drew(it.at) %}<a class="see-text" href="#{{ it.at }}">이 장에서 보기</a>{% endif %}</div>{% endif %}
+          {% if not busy %}{% set blank = g and g.shape == "blank" %}
+          <div class="spot-acts">
+            {% if not blank %}<form method="post" action="{{ slide_url }}/check" data-ajax-check>{{ spot_fields(it) }}<input type="hidden" name="done" value="1"><button type="submit" aria-describedby="{{ cid }}">{{ "넘어가기" if g and g.shape == "gone" else "맞아요" }}</button></form>{% endif %}
+            {% if g and g.edit is not none %}
+            <details class="spot-edit"><summary class="button" aria-describedby="{{ cid }}">{{ g.label if blank else "고치기" }}</summary>
+              <form method="post" action="{{ slide_url }}/spot" data-ajax-check>{{ spot_fields(it, card.rev) }}<input type="hidden" name="act" value="{{ "add" if blank else "fix" }}">
+                <label class="fld"><span>{{ g.label if blank else "고칠 글" }}</span><textarea name="value" rows="2" maxlength="500" required{% if blank and not g.edit %} placeholder="고객에게 보일 글로 적어요"{% endif %}>{{ g.edit }}</textarea></label>
+                <button type="submit">저장</button></form></details>
+            {% elif not (g and g.shape == "gone") %}<a class="button" href="/proposals/{{ proposal.id }}/outline?open={{ card.index }}&amp;edit=1#s{{ card.index }}-title" data-edit-slide aria-describedby="{{ cid }}">고치기</a>{% endif %}
+            {% if g and g.cut %}<form method="post" action="{{ slide_url }}/spot" data-ajax-check>{{ spot_fields(it, card.rev) }}<input type="hidden" name="act" value="cut"><button type="submit" class="linklike" aria-describedby="{{ cid }}">이 문장 빼기</button></form>{% endif %}
+            {% if blank %}<form method="post" action="{{ slide_url }}/check" data-ajax-check>{{ spot_fields(it) }}<input type="hidden" name="done" value="1"><button type="submit" class="linklike" aria-describedby="{{ cid }}">비워 두고 넘어가기</button></form>{% endif %}
+          </div>{% endif %}
         {% endif %}
-        {% set said = (it.guide.sentence if it.guide else "") or it.text %}
-        <div class="check-say"><span class="check-text" id="s{{ card.index }}-c{{ it.index }}">{% if it.unsupported and not it.checked %}{{ unsourced(said, "본문 미확인" if is_unopened(it.text) else "근거 없음") }}{% else %}{{ said }}{% endif %}</span>
-        {% if it.noted %}<small class="check-note">{{ it.text }}</small>{% endif %}
-        {% if it.checked %}<small>확인했어요{% if not busy %} · <form method="post" action="{{ slide_url }}/check" class="inline-form" data-ajax-check><input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}"><input type="hidden" name="done" value="0"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}</small>
-        {% elif it.guide %}<small class="check-how">{{ it.guide.before }}{% if it.guide.url %}<a href="{{ it.guide.url }}">{{ it.guide.name }}</a>{% else %}{{ it.guide.name }}{% endif %}{{ it.guide.after }}{% if it.at and m.drew(it.at) %} · <a class="see-text" href="#{{ it.at }}">글 보기</a>{% endif %}{% if it.guide.fix and not busy %} · <a href="/proposals/{{ proposal.id }}/outline?open={{ card.index }}&amp;edit=1#s{{ card.index }}-title" data-edit-slide>{{ it.guide.fix }}</a>{% endif %}</small>{% endif %}</div>
+        </div>
       </li>
       {% endfor %}
     </ul>
@@ -111,7 +117,7 @@
   {% endif %}
   </div>
 </details>
-{% if just_done and just_done.index == card.index %}{{ done_line(just_done) }}{% endif %}
+{% if just_done and just_done.index == card.index and open_index != card.index %}{{ done_line(just_done) }}{% endif %}
 {% endfor %}
 </div>
 </section>

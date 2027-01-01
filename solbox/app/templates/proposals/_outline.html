@@ -23,5 +23,5 @@
 </section>
 {% elif busy and job.kind == "proposal_outline" %}{% include "proposals/_job_box.html" %}
 {% else %}
-<div class="empty"><p class="muted">대화를 마치고 맨 위의 "구성안 만들기"를 누르면 장마다 들어갈 글을 만들어요.</p></div>
+<div class="empty"><p class="muted">{% if busy %}다른 AI 작업이 끝난 뒤 만들 수 있어요.{% else %}대화를 마치고 맨 위의 "구성안 만들기"를 누르면 장마다 들어갈 글을 만들어요.{% endif %}</p></div>
 {% endif %}

@@ -405,6 +405,7 @@ def _by_hand(w) -> dict[str, tuple]:
         "opportunities.save_win_date": (f"/opportunities/{w.won.id}/win-date", {"data": {"_rev": _own_old(w.won), "won_approved_on": "2027-01-05"}}, 409),
         "opportunities.convert": (f"/opportunities/{w.lead.id}/convert", {}, 400),
         "partners.link_same_company": (f"/partners/{i['/partners']}/same-company", {"data": {"customer_id": "999"}}, 400),
+        "proposal_outline.answer_spot": (f"/proposals/{i['/proposals']}/outline/slides/0/spot", {"data": {"act": "fix", "value": TYPED, "rev": "old.old"}}, 409),
         "proposals.build": (f"/proposals/{i['/proposals']}/deck", {}, 400),
         "proposals.make_outline": (f"/proposals/{i['/proposals']}/outline", {"data": {"instruction": TYPED}, "ai_off": True}, 409),
         "reports.apply_draft": (f"/reports/{i['/reports']}/plan/apply-draft", {"data": {"_rev": _own_old(w.ours.report)}}, 409),

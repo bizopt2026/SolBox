@@ -1491,13 +1491,19 @@ def check_items(texts: list[str] | None, checked: list[str] | None = None) -> li
     return sorted(items, key=lambda i: (i["checked"], i["kind"] != "evidence"))
 
 
+def handled(slide: dict) -> int:
+    """고치거나 빼거나 적어 넣어 항목이 없어진 확인할 곳의 수: 본 것으로 센다 (2027-01-01)."""
+    n = slide.get("handled")
+    return n if isinstance(n, int) and n > 0 else 0
+
+
 def slide_check_state(slide: dict) -> dict:
     """한 장의 확인 현황: 안 한 근거 문제·확인할 점 개수, 확인한 개수, 카드에 쓸 단계(evidence / decide / clear)."""
     items = check_items(slide.get("needs_check"), slide.get("checked"))
     evidence = sum(1 for i in items if not i["checked"] and i["kind"] == "evidence")
     decide = sum(1 for i in items if not i["checked"] and i["kind"] == "decide")
     level = "evidence" if evidence else "decide" if decide else "clear"
-    return {"evidence": evidence, "decide": decide, "done": sum(1 for i in items if i["checked"]), "level": level}
+    return {"evidence": evidence, "decide": decide, "done": sum(1 for i in items if i["checked"]) + handled(slide), "level": level}
 
 
 def check_progress(outline: dict | None) -> dict:
@@ -1551,12 +1557,12 @@ def internal_deck_path(path: Path) -> Path:
 def keep_checked(old: dict, new: dict) -> dict:
     """고친 장에서 더 이상 없는 문구는 확인 목록에서도 뺀다."""
     wanted = new.get("needs_check") or []
-    return {**new, "checked": [t for t in old.get("checked") or [] if t in wanted]}
+    return {**new, "checked": [t for t in old.get("checked") or [] if t in wanted], **({"handled": n} if (n := handled(old)) else {})}
 
 
 def save_outline(db: Session, p: Proposal, slides: list[dict], undo: dict | None = None) -> None:
     """구성안의 장 목록을 저장한다. 저장 시각은 늘 이전보다 커진다.
-    `undo`(한 장 AI 다시 쓰기의 옛 장 `{"index", "slide"}`)를 주면 "되돌리기" 용으로 남기고, 주지 않으면(다른 모든 저장) 지운다: 장 번호·내용이 바뀌면 옛 장이 맞지 않는다."""
+    `undo`(한 장을 바꾸기 전의 옛 장 `{"index", "slide"}`. AI 다시 쓰기가 아니라 사람이 문장 하나를 고치거나 뺀 것이면 `act` 가 함께 있다)를 주면 "되돌리기" 용으로 남기고, 주지 않으면(다른 모든 저장) 지운다: 장 번호·내용이 바뀌면 옛 장이 맞지 않는다."""
     now = datetime.now()
     if p.outline_updated_at is not None and now <= p.outline_updated_at:
         now = p.outline_updated_at + timedelta(microseconds=1)
