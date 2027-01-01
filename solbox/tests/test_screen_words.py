@@ -2,6 +2,7 @@
 목표의 지난 기한·지난해, 메뉴를 하는 일로 나누기. 이름은 모두 지어낸 것이다."""
 import re
 from datetime import date, timedelta
+from pathlib import Path
 
 from app import deck_gates, goals, ontology
 from app.models import Activity, BidNotice, CustomerNeed, Opportunity, Proposal, User
@@ -172,7 +173,7 @@ def test_deck_findings_are_one_line_per_page():
     assert rows == [{"slide": 2, "texts": ["글자나 색이 다른 장과 조금 달라요. 그대로 써도 돼요"]}, {"slide": 4, "texts": ["글이 많아서 넘쳐요. 줄이면 맞아요", "긴 줄이 있어요"]}, {"slide": None, "texts": ["로고"]}]
     assert deck_gates.by_slide([f("warn", "빈 카드", 3, "가"), f("warn", "글이 적은 장", 3, "나")]) == [{"slide": 3, "texts": ["빈 곳이 많아요. 글을 더하거나 앞뒤 장과 합쳐요"]}]
     assert deck_gates.by_slide([f("warn", "빈 카드", 3, "가"), f("warn", "글 분량", 3, "나")])[0]["texts"] == ["글이 많아서 넘쳐요. 줄이면 맞아요"] and deck_gates.by_slide(None) == []
-    source = (deck_gates.__file__ and open(deck_gates.__file__, encoding="utf-8").read())
+    source = Path(deck_gates.__file__).read_text(encoding="utf-8")
     for gate in deck_gates._PLAIN_OF:
         head = gate if not gate.startswith("최소 글자") else "최소 글자 {deck.MIN_FONT_PT}pt"
         assert source.count(head) >= 2, gate  # 이름이 바뀐 검사가 모음에 남지 않게
