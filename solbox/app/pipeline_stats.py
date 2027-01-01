@@ -337,7 +337,7 @@ def month_chart(months: list[dict], width: int = 560, height: int = 210) -> dict
         h = plot_h * v / top_v
         bars.append({"x": round(x, 1), "w": round(w, 1), "y": round(height - bottom - h, 1), "h": round(h, 1), "cx": round(x + w / 2, 1),
                      "name": m["label"], "label": "" if (n - 1 - i) % every else m["label"].split("년 ")[-1] if short else m["label"],
-                     "value": "" if not m["won_amount"] else f"{v:.1f}".removesuffix(".0") if short and v >= 0.05 else money.format_amount(m["won_amount"]),
+                     "value": "" if not m["won_amount"] else f"{v:.1f}".removesuffix(".0") if short and v >= 0.05 else money.chart_amount(m["won_amount"]),
                      "sub": f"수주 {m['won']} · 실패 {m['lost']}" if n <= 6 and cell >= 72 else "",  # 달이 많으면 겹치므로 빼고 툴팁·표로
                      "title": f"{m['label']} 수주 {money.format_amount(m['won_amount']) or '0원'} · 수주 {m['won']}건 · 실패 {m['lost']}건"})
     ticks = [{"y": round(height - bottom - plot_h * t, 1), "label": f"{top_v * t:g}억"} for t in (0, 0.5, 1)]

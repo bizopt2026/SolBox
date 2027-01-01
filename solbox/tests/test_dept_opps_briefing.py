@@ -94,7 +94,7 @@ def test_briefing_material_changes_only(db):
     assert [(d.id, ch) for d, ch in rows] == [(a.id, {"amount": [1_000_000_000, 2_000_000_000], "expected_date": ["2026-12-01", "2027-03-01"]}), (b.id, None)]
     assert c.id not in {d.id for d, _ in rows}
     text = dept_opps.briefing_text(rows)
-    assert "금액: 10억 → 20억" in text and "예상수주일: 2026-12-01 → 2027-03-01" in text
+    assert "금액: 10억 원 → 20억 원" in text and "예상수주일: 2026-12-01 → 2027-03-01" in text
     assert f"번호 {b.id}" in text and "신규" in text and "후보 있음" in text and "솔루션" in text
 
 

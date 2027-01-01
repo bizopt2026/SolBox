@@ -139,7 +139,7 @@ def test_tells_when_the_contract_amount_differs(user_client, db, w):
     w.o.won_approved_on = date(2026, 12, 1)  # 결재일이 비었으면 그것이 먼저다 (`next_step.win_tasks` 의 차례)
     c = _contract(db, w)
     html = section(user_client.get(f"/opportunities/{w.o.id}").text, "amount-note")
-    assert "수주 확정 금액 3억, 계약 금액 3.2억으로 서로 달라요" in html and f"/contracts/{c.id}" in html
+    assert "수주 확정 금액 3억 원, 계약 금액 3억 2천만 원으로 서로 달라요" in html and f"/contracts/{c.id}" in html
     strip = section(user_client.get(f"/opportunities/{w.o.id}").text, "next-step")
     assert "수주 금액과 계약 금액이 달라요" in strip and "금액 고치기" in strip
     assert "병동 냉방" in section(user_client.get("/opportunities/analysis").text, "win-gaps")
@@ -177,7 +177,7 @@ def test_says_nothing_for_shared_or_changed_and_adds_up_several_contracts(db, w)
     child.opportunities = [w.o]
     db.commit()
     note = lineage.amount_notes(db, None, [w.o])[w.o.id]  # 계약이 둘이면 합계와 견준다
-    assert note.sure and note.contracts == (c, child) and "계약 2건의 합계 4.2억" in note.text
+    assert note.sure and note.contracts == (c, child) and "계약 2건의 합계 4억 2천만 원" in note.text
 
 
 # ---- 팀 보기 범위 ----

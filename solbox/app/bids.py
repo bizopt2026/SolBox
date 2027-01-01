@@ -84,8 +84,10 @@ def save_config(db: Session, cfg: BidConfig) -> None:
 
 
 def eok(v: int | None) -> str:
-    """금액을 억 단위 소수 한 자리로 ("32.5억"). 없으면 빈 글자 (화면·AI 대화 맥락이 같이 쓴다)."""
-    return "" if v is None else f"{v / EOK:.1f}억"
+    """금액 글 ("32억 5천만 원"). 없으면 빈 글자. 적는 법은 money.format_amount 한 곳이 정한다 (화면·AI 대화 맥락이 같이 쓴다)."""
+    from app.money import format_amount
+
+    return format_amount(v)
 
 
 def key_tail(key: str) -> str:
@@ -865,7 +867,7 @@ def partner_memo(notice: BidNotice, c: dict, today: date) -> str:
     if licenses:
         lines.append("업종: " + ", ".join(licenses))
     if c.get("last_title"):
-        amount = f", {c['last_amount'] / EOK:.1f}억" if c.get("last_amount") is not None else ""
+        amount = f", {eok(c['last_amount'])}" if c.get("last_amount") is not None else ""
         lines.append(f"최근 낙찰: {c['last_title']} ({c.get('last_date') or '날짜 모름'}{amount})")
     lines.append(f"입찰 공고 \"{notice.title}\"({notice.no})의 파트너 후보로 찾음 ({today.isoformat()})")
     return "\n".join(lines)

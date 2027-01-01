@@ -14,7 +14,7 @@ def test_manual_activity_form_marks_the_raw_memo_field(user_client):
     r = user_client.post("/activities", data={"kind": "meeting", "date": "2026-11-27", "title": "제목만", "summary_md": "정리본만", "raw_text": ""})
     assert r.status_code == 400
     memo = r.text.split('<section class="formsec" id="raw-memo">')[1].split("</section>")[0]  # 필수 칸은 접지 않는다 (6차 비평 F13)
-    assert 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">원문 메모를 적어 주세요. 짧아도 괜찮아요.' in memo  # 파일 칸이 없는 폼의 문구 (F12)
+    assert 'aria-invalid="true"' in memo and 'class="field-err" id="e-raw_text">어떤 이야기를 했는지 적어 주세요. 짧아도 괜찮아요.' in memo  # 파일 칸이 없는 폼의 문구 (F12)
 
 
 def test_report_confirm_warns_about_an_unapplied_ai_draft(user_client, db):

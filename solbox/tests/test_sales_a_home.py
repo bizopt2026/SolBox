@@ -81,7 +81,7 @@ def test_opportunity_card_shows_open_amount_sum(user_client, db):
     page = user_client.get("/").text
     sec = re.search(r'aria-labelledby="h-opp">.*?</section>', page, re.S).group(0)
     # 진행 중: 1억 + 1억 + 0.5억 + (금액 없음) + 2.3억 = 4.8억, 금액 없는 진행 중 1건
-    assert "합계 <b" in sec and "4.8억" in sec and "금액 미입력 1건" in sec
+    assert "합계 <b" in sec and "4억 8천만 원" in sec and "금액 미입력 1건" in sec
     assert "10억" in sec  # 수주 막대 옆 금액
 
 
