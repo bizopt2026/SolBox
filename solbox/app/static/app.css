@@ -3285,6 +3285,17 @@ a.fl-v:hover { color: var(--brand); }
 .ki-row .muted + .lk-add { margin-left: var(--s2); }
 .ki-row ul + .lk-add, .ki-row .lk-more + .lk-add { margin-top: var(--s2); }
 .ki-row .lk-more { margin-top: var(--s15); }
+/* 바로 고치기: 값 아래 1px 점선과 늘 보이는 연필 */
+.ki-quick > dd > [data-quick-show] { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s05) var(--s2); }
+.ki-val { border-bottom: 1px dashed var(--ink-3); }
+.ki-pen { display: inline-flex; align-items: center; gap: var(--s1); margin-left: auto; color: var(--ink-3); }
+.ki-pen:hover { color: var(--brand); }
+.ki-undo { flex: 1 1 100%; margin: 0; color: var(--ink-2); font-size: var(--fs-note); font-weight: var(--fw-text); }
+.ki-undo > b { color: var(--ok); font-weight: var(--fw-strong); }
+.ki-quick:has(> dd > .ki-form:not([hidden])) { display: block; }
+.ki-form:not([hidden]) { display: grid; gap: var(--s2); margin: var(--s15) 0 0; }
+.ki-form > input, .ki-form > select { width: 100%; }
+.ki-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .detail-look .key-info > .props-blank { margin-top: var(--s3); }
 .ki-edit { display: none; }
 @media (max-width: 759px) {
@@ -3311,8 +3322,9 @@ a.fl-v:hover { color: var(--brand); }
   .look-rows > li { gap: var(--s3); }
   .look-rows > li > time, .look-rows > li > .lr-key { width: 84px; }
   .ki-row dd a, .look-rows > li > div > a { display: inline-block; min-height: 28px; }
-  .side-stages .button { min-height: var(--tap); }
   .people-rows p + p a, .look-rest a { display: inline-flex; align-items: center; min-height: var(--tap); }
   .people-rows p:first-child a { display: inline-block; min-height: 32px; line-height: 32px; }
   .people-rows p + p { margin-top: 0; }
+  .side-stages .button, .ki-form > input, .ki-form > select, .ki-acts > button { min-height: var(--tap); }
+  .ki-pen { min-width: var(--tap); min-height: var(--tap); margin-block: -14px; justify-content: flex-end; }
 }
