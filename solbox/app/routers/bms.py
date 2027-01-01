@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
 from app import business_types as bts, candidates, next_step, next_step_sources, ontology, opportunities as opps, relations, ui
-from app import alignment, bm_plan, guards, money, notices
+from app import alignment, bm_plan, guards, history, money, notices, said
 from app.ai import gate
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
@@ -48,7 +48,7 @@ def _detail_page(request: Request, db: Session, user: User, bm: BM, error: str |
     needs = {n.id: n for n in db.scalars(select(CustomerNeed).where(CustomerNeed.id.in_(need_ids)))} if need_ids else {}
     ns = next_step_sources.for_bm(db, user, bm, next_step.for_bms(db, user, [bm], ai_off=gate.ai_is_off(request)).get(bm.id), date.today())
     return render(
-        request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error,
+        request, "bms/detail.html", status_code=400 if error else 200, bm=bm, error=error, **said.for_stage(request, db, user, bm, ontology.BM_DEV_STAGES),
         is_new=bm_plan.is_new(bm), summary=None if bm_plan.is_new(bm) else bm_plan.op_summary(db, bm), job=job,
         position=queue_position(db, job) if job is not None and job.status in ontology.JOB_ACTIVE else 0, next=f"/bms/{bm.id}",
         idea_solutions=sols, idea_needs=needs, money=money, idea_sig=bm_plan.idea_sig, idea_materials=bm_plan.idea_materials, crumbs=bm_plan.crumbs(bm, bm.kind, (bm.name, None)), nav_item=bm_plan.nav_item(bm),
@@ -224,22 +224,27 @@ def apply_idea(
 
 
 @router.post("/{bm_id}/stage")
-def change_stage(bm_id: int, request: Request, stage: str = Form(""), seen: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+def change_stage(bm_id: int, request: Request, stage: str = Form(""), undo: str = Form(""), seen: str = Form(""), change: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
                  mirror: KnowledgeMirror = Depends(get_mirror)):
     bm = get_or_404(db, BM, bm_id)
     if not bm_plan.is_new(bm):
         raise HTTPException(status_code=400, detail=bm_plan.NOT_NEW)
     if stage not in ontology.BM_DEV_STAGES:
         raise HTTPException(status_code=400, detail=BAD_DEV_STAGE)
-    if guards.stage_moved(db, bm, "dev_stage", seen, stage):
+    if guards.stage_moved(db, bm, "dev_stage", seen, stage) or history.undo_moved(db, bm, stage, undo, change, user.id):
         return notices.redirect(f"/bms/{bm_id}", "stage_moved")
     before = bm.dev_stage
     if bm.dev_stage != stage:
         bm.dev_stage = stage
         db.commit()
+        undone = bool(undo) and history.cancel_stage_round_trip(db, bm, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (영업기회·솔루션과 같은 규칙)
+        if undone:
+            db.commit()
         mirror.sync(bm)
-        alignment.request(db, bm, user.id, request)  # 개발 단계가 바뀌면 정렬 점검 (영업기회 단계와 같은 규칙, 2026-12-02)
-    return notices.redirect(f"/bms/{bm.id}" + (f"?prev={before}" if before in ontology.BM_DEV_STAGES and before != stage else ""), f"bm_dev_stage.{stage}")
+        if not undone:
+            alignment.request(db, bm, user.id, request)  # 개발 단계가 바뀌면 정렬 점검 (영업기회 단계와 같은 규칙, 2026-12-02)
+    back = f"/bms/{bm.id}" + (f"?prev={before}" if before in ontology.BM_DEV_STAGES and before != stage and not undo else "")  # 되돌린 결과에는 되돌리기를 또 달지 않는다
+    return notices.redirect(back, f"bm_dev_stage{'_undone' if undo else ''}.{stage}")
 
 
 @router.post("/{bm_id}/launch")

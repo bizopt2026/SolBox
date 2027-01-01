@@ -12,7 +12,7 @@ from app import follow_ups as fu_lib
 from app import bid_plans, bids, candidates, goals, labels, money, next_step, notices, ontology, opportunities as opps, research, team_chat, today_work, ui
 from app.db import get_db
 from app.main import render
-from app.models import AIJob, Activity, Customer, CustomerNeed, FollowUp, Intake, IntakeFile, Opportunity, Proposal, ResearchRun, Solution, User
+from app.models import AIJob, Activity, Customer, CustomerNeed, FollowUp, Intake, IntakeFile, Opportunity, Proposal, ResearchRun, Solution, SolutionFile, User
 from app.routers._common import proposal_title_of
 from app.security import require_user
 from app.today_work import upcoming_follow_ups  # noqa: F401  (예전부터 여기서 불러 쓰던 이름)
@@ -154,7 +154,7 @@ def business_results(db: Session, user: User, now: date) -> dict | None:
     if data is None:
         return None
     m = {x.code: x for x in data["metrics"]}
-    return {"year": year, "won": m.get("won"), "joint": m.get("joint"), "proposal": m.get("proposal"), "gaps": len(m["won"].gaps) if "won" in m else 0}
+    return {"year": year, "won": m.get("won"), "joint": m.get("joint"), "proposal": m.get("proposal"), "why": goals.won_why(m["won"], year, now) if "won" in m else []}
 
 
 def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> str:
@@ -174,6 +174,7 @@ def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> st
     return ", ".join(parts) + ("가 있어요" if parts[-1].endswith("개") else "이 있어요") if parts else "지금 처리할 급한 일은 없어요"
 
 
+NO_FILE = ("파일 없이 시작하기", "/solutions/new")  # 첫 단계 밑의 작은 링크: 올릴 파일이 없는 사람은 솔루션의 이름과 한 줄 소개부터 적는다 (모양 규칙 7-10 나)
 GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이어지는 순서 그대로. 막 설치한 서버는 1번만 할 수 있어 나머지는 흐린 글로 보인다
     ("자료 올리기", "솔루션 소개서를 올리면 AI가 정리해요.", "/intake/new"),
     ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
@@ -183,16 +184,17 @@ GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이
 
 
 def guide_steps(db: Session, user: User) -> list[dict]:
-    """처음 안내의 네 단계와 이 사람이 끝낸 것: [{"name", "text", "href", "done", "now"}]. `now` 는 아직 안 한 첫 단계다. 남이 한 일은 세지 않는다. 질의 한 번."""
+    """처음 안내의 네 단계와 이 사람이 끝낸 것: [{"name", "text", "href", "done", "now", "skip"}]. `now` 는 아직 안 한 첫 단계다. 남이 한 일은 세지 않는다. 질의 한 번.
+    "자료 올리기" 는 올린 파일이 있을 때만 끝낸 것이다. 파일 없이 기록이나 솔루션부터 만든 사람에게는 끝냈다고 하지 않고(`skip`) 다음 단계를 권한다 (2027-01-01)."""
     def mine(model, *more):
         who = (model.created_by_id == user.id) | (model.owner_user_id == user.id) if model is Opportunity else model.created_by_id == user.id
         return select(model.id).where(who, *more).limit(1).scalar_subquery()
 
-    row = db.execute(select(mine(Activity), mine(Solution), mine(Intake, Intake.status == "applied"), mine(Proposal), mine(Opportunity),
+    row = db.execute(select(mine(Activity), mine(Solution), mine(Intake, Intake.status != "discarded"), mine(SolutionFile), mine(Proposal), mine(Opportunity),
                             mine(Opportunity, Opportunity.stage == ontology.OPPORTUNITY_STAGE_WON, Opportunity.won_approved_on.is_not(None)))).one()
-    done = [any(x is not None for x in row[:3]), *(x is not None for x in row[3:])]
-    now = next((i for i, d in enumerate(done) if not d), None)
-    return [{"name": name, "text": text, "href": href, "done": done[i], "now": i == now} for i, (name, text, href) in enumerate(GUIDE_STEPS)]
+    started, done = any(x is not None for x in row[:2]), [any(x is not None for x in row[2:4]), *(x is not None for x in row[4:])]
+    now = next((i for i, d in enumerate(done) if not d and not (i == 0 and started)), None)
+    return [{"name": name, "text": text, "href": href, "done": done[i], "now": i == now, "skip": i == 0 and started and not done[0]} for i, (name, text, href) in enumerate(GUIDE_STEPS)]
 
 
 def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool = False, step: dict | None = None) -> dict:
@@ -269,7 +271,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
     return render(
         request, "home.html", every=every and not fresh_install, sent=sent, now_do=do_now(todo, ui.today_line(now), fresh_install, sent, bool(intake["ready"]), None if fu_toggled else next((s for s in guide or [] if s["now"]), None)), next_rows=today_work.next_rows(todo),
         today=now, date_line=ui.today_line(now), summary=summary_sentence(todo["late_n"], intake["ready_count"], called, todo["today_n"]), fresh_install=fresh_install,
-        guide=guide,
+        guide=guide, no_file=NO_FILE,
         results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS,
         take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),

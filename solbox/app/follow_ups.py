@@ -50,19 +50,19 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int, mine: str = ""
     record = re.fullmatch(r"/activities/[1-9][0-9]{0,17}", parts.path, re.ASCII)  # 활동 기록 상세: 띠의 "완료" (2027-01-01). 안내가 맨 위에 있어 줄로 내려가지 않는다
     if parts.path not in NOTICE_PAGES and not record:
         return None
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM, TAKEN_PARAM, BLANK_PARAM, "notice", "nt")]  # 방금 받은 일을 바로 끝내도 되돌리기는 하나
     return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, f"{follow_up_id}.{mine}" if mine else str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id and not record else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
 
 
 def back_to_page(referer: str | None, follow_up_id: int) -> str | None:
-    """되돌리지 않았을 때 돌아갈 주소: 누른 화면의 고르기는 그대로, 완료 안내와 지난 알림만 뺀다."""
+    """되돌리지 않았을 때 돌아갈 주소: 누른 화면의 고르기는 그대로, 완료 안내만 뺀다 (지난 알림은 `redirect_after_toggle` 이 뺀다)."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
 
     back = redirect_after_toggle(referer, follow_up_id)
     if back is None:
         return None
     parts = urlsplit(back)
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, "notice", "nt")]
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k != NOTICE_PARAM]
     return parts.path + ("?" + urlencode(query) if query else "") + (f"#{parts.fragment}" if parts.fragment else "")
 
 

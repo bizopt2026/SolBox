@@ -88,8 +88,8 @@ def test_old_outline_without_checked_key_renders(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert 'aria-label="확인함"' in page
-    assert "확인할 곳 1곳을 봐요<" in page and "0/1 확인함" in page
+    assert page.count('<li class="open">') == 1
+    assert "남은 1곳을 봐요<" in page and "1곳 가운데 0곳을 봤어요" in page
 
 
 def test_edit_drops_checked_for_removed_text(user_client, db, settings):
@@ -114,10 +114,10 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     text = re.sub(r"<[^>]+>", "", page)
-    assert "1/5 확인함" in text and "확인할 곳 4곳을 봐요" in text and not re.search(r"(근거 문제|확인할 점|확인 끝) \d", text)  # 수는 한 가지로만
+    assert "5곳 가운데 1곳을 봤어요" in text and "남은 4곳을 봐요" in text and not re.search(r"(근거 문제|확인할 점|확인 끝) \d", text)  # 수는 한 가지로만
     card = lambda i: re.search(rf'<details class="card slide-card([^"]*)" id="slide-{i}"', page).group(1)
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
-    assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
+    assert page.count('<li class="open">') == 4 and page.count('<li class="done">') == 1
     assert "남은 장만 보기" in page
     assert re.findall(r"(\d)곳 남음", text) == ["1", "1", "2"] and "보내기 전에 확인해 주세요." in text
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
@@ -138,7 +138,7 @@ def test_direction_and_trend_colors(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
     assert page.index("근거 자료 없음: x") < page.index("값 정하기")
-    assert 'class="evidence"' in page and 'class="decide"' in page and 'aria-label="확인함"' not in page
+    assert 'class="evidence"' in page and 'class="decide"' in page and 'class="spot-acts"' not in page
 
 
 # ---------------------------------------------------------------- deck notes
@@ -164,7 +164,7 @@ def test_deck_route_writes_names_and_checked(user_client, db, settings):
     db.refresh(p)
     notes = _notes(settings.decks_dir / str(p.id) / p.deck_name.replace(".pptx", "-internal.pptx"))  # 노트는 내부 검토용 파일에만 있다
     assert all(n == "" for n in _notes(settings.decks_dir / str(p.id) / p.deck_name))
-    assert any("[출처]\nAI 에너지 절감" in n and "[확인함]\n절감률 수치" in n for n in notes)
+    assert any("[출처]\nAI 에너지 절감" in n and "[비워 둔 것]\n절감률 수치" in n for n in notes)
     assert not any("solutions/1/card.md" in n for n in notes)
 
 
@@ -315,11 +315,11 @@ def test_mixed_slide_shown_consistently(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     text = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}/outline").text)
-    assert "확인할 곳 1곳을 봐요" in text and "1/2 확인함" in text
+    assert "남은 1곳을 봐요" in text and "2곳 가운데 1곳을 봤어요" in text
     assert "check-decide" in re.search(r'<details class="card slide-card([^"]*)" id="slide-2"', user_client.get(f"/proposals/{p.id}/outline").text).group(1)
     assert section_summaries(p, [])["outline"] == "8장 · 1/2 확인함"
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
-    assert detail.count("1곳 남음") == 1 and "1/2 확인함" in detail and "8장 미리 보기" in detail
+    assert detail.count("1곳 남음") == 1 and "2곳 가운데 1곳을 봤어요" in detail and "8장 미리 보기" in detail
 
 
 # ---------------------------------------------------------------- 4묶음: 방향 카드와 출처 번호

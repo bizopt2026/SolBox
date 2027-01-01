@@ -105,7 +105,7 @@ def test_solution_without_types_has_no_line_and_no_rows(user_client, db, setting
     s = db.query(Solution).one()
     assert _rows(db, s) == []
     assert "가능한 사업방식" not in (settings.knowledge_dir / "solutions" / str(s.id) / "card.md").read_text(encoding="utf-8")
-    assert "가능한 사업방식: " not in user_client.get(f"/solutions/{s.id}").text.split("아직 입력하지 않은 항목")[0]
+    assert "가능한 사업방식: " not in user_client.get(f"/solutions/{s.id}").text.split("아직 안 적은 것")[0]
 
 
 def test_solution_edit_changes_removes_and_keeps(user_client, db, settings):
@@ -391,6 +391,8 @@ def test_new_proposal_form_defaults_from_opportunity_then_bm(user_client, db):
 
 
 def test_create_proposal_defaults_and_explicit_choice(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, bm, bm2, pr, opp, opp_bm, opp_none = _world(db)
 
     def create(**data):
@@ -413,6 +415,8 @@ def test_create_proposal_defaults_and_explicit_choice(user_client, db):
 
 
 def test_create_group_proposal_defaults_from_new_business_bm(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, bm, bm2, *_ = _world(db)
     data = {"target_kind": "group", "group_name": "전국 지자체"}
     assert user_client.post("/proposals", data={**data, "bm_id": str(bm.id)}, follow_redirects=False).status_code == 303
@@ -463,6 +467,8 @@ def test_proposal_guard_detects_concurrent_type_change(user_client, db, settings
 
 
 def test_group_proposal_target_form_edits_types(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c, bm, *_ = _world(db)
     user_client.post("/proposals", data={"target_kind": "group", "group_name": "지자체", "bm_id": str(bm.id)}, follow_redirects=False)
     p = db.query(Proposal).one()

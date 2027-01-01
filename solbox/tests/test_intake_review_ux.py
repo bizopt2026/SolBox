@@ -52,7 +52,7 @@ def test_activity_summary_shows_key_facts(app, user_client, db, settings):
     page = user_client.get(f"/intake/{it.id}").text
     head, edit = _split(_card(page, "act1"))
     assert "한빛병원 통화" in head and ui.short_date(date(2026, 11, 17), date.today()) in head and "고객 반응 확인" in head  # 날짜는 화면의 한 가지 모양
-    assert "후속 조치 0" in head and "고객 니즈 0" in head
+    assert "할 일 0" in head and "고객 니즈 0" in head
     assert "한빛병원" in head and "AI 공조 최적제어" in head  # 연결된 이름 칩
     assert "미등록 후보: 스마트 조명 제어" in head and "새로 만들기:" not in head  # AI가 제안했지만 아직 체크하지 않은 이름
     assert "전력비 문의" in head  # 정리본 앞부분 (글자만)
@@ -269,7 +269,7 @@ def test_review_card_shows_dup_note_and_summary(app, user_client, db, settings):
     head1, edit1 = _split(_card(page, "act1"))
     head2, edit2 = _split(_card(page, "act2"))
     assert "비슷한 할 일" not in head1 and "항목에도 비슷한 할 일이 있어요" not in edit1
-    assert "비슷한 할 일 1건 확인" in head2 and "후속 조치 2" in head2
+    assert "비슷한 할 일 1건 확인" in head2 and "할 일 2" in head2
     assert edit2.count("「1차」 항목에도 비슷한 할 일이 있어요") == 1
     assert 'name="act2__fu_task" value="견적서를 재송부"' in edit2  # 저절로 지우지 않는다
     # 칸을 비우고 다시 보내면 안내가 사라진다

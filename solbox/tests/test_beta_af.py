@@ -421,7 +421,7 @@ def test_customer_deck_has_no_notes_or_internal_paths_and_internal_keeps_notes(t
         assert not deck.has_internal_mark(text) and "card.md" not in text and "app.db" not in text and "Source:" not in text and "절감률 수치" not in text
     assert "전력비 절감" in _texts(customer.slides[1]) and "kim@example.com" in _texts(customer.slides[3])
     note = _notes(internal.slides[1])
-    assert "[출처]\nAI 공조 최적제어\nactivities/2026/1.md" in note and "[확인 항목]\n절감률 수치" in note and "[확인함]\n확인한 것" in note
+    assert "[출처]\nAI 공조 최적제어\nactivities/2026/1.md" in note and "[확인 항목]\n절감률 수치" in note and "[비워 둔 것]\n확인한 것" in note
     body = _texts(internal.slides[1])
     assert "02  근거\nsolutions/1/card.md 참고" in body and "절감률 수치" not in body  # 번호 카드: 번호·굵은 머리말 한 줄, 설명 아래 줄 (2026-11-26)
     source = next(sh for sh in internal.slides[1].shapes if sh.name == "출처")

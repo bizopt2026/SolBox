@@ -104,7 +104,7 @@ def test_detail_has_outline_controls(app, user_client, db, settings, fake_claude
     user_client.post(f"/proposals/{p.id}/outline")
     _run(app, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    assert "구성안 검토·수정" in html and f'href="/proposals/{p.id}/outline"' in html and "다시 만들기" in html
+    assert "구성안 고치기" in html and f'href="/proposals/{p.id}/outline"' in html and "다시 만들기" in html
 
 
 def test_failed_outline_offers_retry(app, user_client, db, settings, fake_claude):

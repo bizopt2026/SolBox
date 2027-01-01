@@ -627,11 +627,12 @@ def _mine(f, me: User | None) -> bool:
     return f.owner_user_id is None and owner_matches_name(f.owner, (me.name or me.username or "").strip())
 
 
-def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None, me: User | None = None) -> NextStep | None:
+def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None, me: User | None = None, writer: str = "") -> NextStep | None:
     """활동 기록 하나 (볼 수 있는 기록만 넘긴다). 위에서부터 처음 맞는 줄. `choices` = 이 기록을 붙일 수 있는 영업기회(`activity_attach.choices`),
     `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만. 남은 할 일은 내 것 중 기한이 빠른 것 하나를 "끝냈어요" 버튼과 함께 말하고, 그동안 할 수 있는 다른 일은 보조 버튼에 둔다.
     내 것이 없으면 담당이 없는 일을 "내 담당으로 받기" 와 함께 말한다 (받으면 "끝냈어요" 로 바뀐다. 홈의 받기와 같은 길이라 그 사이 남이 받은 줄은 건드리지 않는다).
-    남의 할 일(`me` 가 아닌 사람이 담당)은 내가 할 일이 더 없을 때만 누구 것인지와 함께 보이고, 버튼은 보통 버튼이며 누르면 한 번 묻는다."""
+    남의 할 일(`me` 가 아닌 사람이 담당)은 내가 할 일이 더 없을 때만 누구 것인지와 함께 보이고, 버튼은 보통 버튼이며 누르면 한 번 묻는다.
+    `writer` = 기록한 사람의 이름 (확인 전 회의록을 남이 열었을 때 누가 확인할 차례인지)."""
     from app import ui
     from app.activity_attach import no_customer, waiting
 
@@ -639,8 +640,8 @@ def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportun
     who = Action("고객 고르기", f"{url}?do=customer#next-step", form="customer")
     if mine_to_review:  # 파란 버튼은 본문의 "확인함" 하나
         return NextStep("review", Say("AI가 정리했어요.", "읽고 맞으면 아래 \"확인함\"을 눌러요."), "확인하기", url)
-    if activity.review_state == "pending":
-        return None
+    if activity.review_state == "pending":  # 남이 확인할 차례: 누구를 기다리는지 말하고 버튼은 두지 않는다
+        return NextStep("waiting", Say(f"{writer}님이 확인할 차례예요." if writer else "기록한 사람이 확인할 차례예요.", "확인하면 할 일과 고객 니즈가 나와요."), "확인 기다리는 중", url)
     if needs:
         n, make = len(needs), f"/opportunities/new?customer_id={needs[0].customer_id}" + "".join(f"&need_id={x.id}" for x in needs)
         if not choices:

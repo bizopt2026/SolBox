@@ -53,6 +53,14 @@ def years() -> list[int]:
     return sorted(ontology.GOAL_TARGETS)
 
 
+def link_years(db: Session, picked: int | None, now: date) -> list[int]:
+    """제목 오른쪽의 다른 해: 목표가 있는 해와, 결재한 수주가 있는 지난해 (실적만 본다)."""
+    ys, last = set(years()), now.year - 1
+    if last not in ys and db.scalar(select(Opportunity.id).where(Opportunity.won_approved_on >= date(last, 1, 1), Opportunity.won_approved_on <= date(last, 12, 31)).limit(1)) is not None:
+        ys.add(last)
+    return sorted(ys - {picked})
+
+
 def default_year(today: date) -> int | None:
     """처음 보일 해: 올해 목표가 있으면 올해, 없으면 올해 뒤 가장 가까운 해, 그것도 없으면 가장 최근 해. 목표가 하나도 없으면 None."""
     ys = years()
@@ -140,7 +148,7 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -
             won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": amount_say(differ[o.id]), "lost": False})
         if o.stage != ontology.OPPORTUNITY_STAGE_WON:
             stage = ontology.OPPORTUNITY_STAGES.get(o.stage, o.stage)
-            won.gaps.append({"id": o.id, "name": o.name, "url": f"/opportunities/{o.id}", "why": f"결재일로 셌는데 아직 '{stage}' 단계예요", "lost": False})
+            won.gaps.append({"id": o.id, "name": o.name, "url": f"/opportunities/{o.id}", "why": f"결재일로 셌는데 아직 '{stage}' 단계예요", "lost": False, "kind": "stage"})
         if joint is not None and o.joint_win:
             joint.rows.append(row)
     won.count = len(won.rows)
@@ -153,10 +161,13 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -
 
 
 def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None = None, user=None) -> dict | None:
-    """그해 지표들. 목표가 없는 해면 None. elapsed = 그해가 지난 비율(%) — 올해면 오늘까지, 지난해 100, 앞으로의 해 0.
+    """그해 지표들. 목표를 정하지 않은 지난해는 실적만 세고(`results`, 2027-01-01), 아직 안 끝난 해에 목표가 없으면 None. elapsed = 그해가 지난 비율(%) — 올해면 오늘까지, 지난해 100, 앞으로의 해 0.
     `only` 는 그 지표들만 센다 (홈의 성과 한 줄: 세는 법은 같고 쓰지 않는 지표의 질의만 뺀다).
     `user` 를 주면 계약과 금액이 다른 수주도 알린다 (그 사람이 볼 수 있는 계약만)."""
     targets = {code: v for code, v in ontology.GOAL_TARGETS.get(year, {}).items() if only is None or code in only}
+    bare = not targets and year < today.year  # 목표 없는 지난해: 견줄 값 없이 그해 실적만
+    if bare:
+        targets = {code: (0, None) for code in ontology.GOAL_METRICS if only is None or code in only}
     if not targets:
         return None
     metrics = {code: Metric(code, label, ontology.GOAL_METRIC_RULES[code], targets[code][0], _due(year, targets[code][1]),
@@ -176,7 +187,10 @@ def progress(db: Session, year: int, today: date, only: tuple[str, ...] | None =
         elapsed = 0
     else:
         elapsed = (today - date(year, 1, 1)).days * 100 // ((date(year + 1, 1, 1) - date(year, 1, 1)).days)
-    return {"year": year, "team": ontology.GOAL_TEAM_NAME, "metrics": list(metrics.values()), "elapsed": elapsed}
+    if bare:  # 결재일이 빈 수주는 어느 해 것인지 모르므로 목표가 없는 지난해에서는 말하지 않는다 (올해 화면이 알린다)
+        for m in metrics.values():
+            m.gaps = [g for g in m.gaps if g.get("kind") != "date"]
+    return {"year": year, "team": ontology.GOAL_TEAM_NAME, "metrics": list(metrics.values()), "elapsed": elapsed, "results": bare}
 
 
 class Ask(NamedTuple):
@@ -254,9 +268,29 @@ FIX = {  # 빠진 것 -> (큰 글, 버튼). 앞의 것부터 챙긴다: 결재�
 }
 
 
+WON_WHY = {  # 수주 금액 아래의 까닭 -> (실적이 있을 때, 0원일 때, 버튼). 버튼은 첫 기록의 그 칸을 연다
+    "date": ("결재일이 빠진 수주 {n}건", "결재일이 빠진 수주 {n}건이 아직 안 들어갔어요", FIX["date"][1]),
+    "amount": ("금액이 빠진 수주 {n}건", "금액이 빠진 수주 {n}건이 0원으로 들어갔어요", FIX["amount"][1]),
+    "stage": ("수주가 아닌데 실적에 든 것 {n}건", "수주가 아닌데 실적에 든 것 {n}건", "열어 보기"),
+}
+
+
 def fix_label(gap: dict) -> str:
     """고칠 기록 한 줄의 버튼: 빠진 것이 무엇인지 알면 맨 위 띠와 같은 말, 맞지 않는 기록이면 "고치기"."""
     return FIX[gap["kind"]][1] if gap.get("kind") in FIX else "고치기"
+
+
+def won_why(won: Metric, year: int, today: date) -> list[dict]:
+    """수주 금액 바로 아래의 까닭 (홈과 목표 화면이 같은 말, 모양 규칙 7-10 나): [{"say", "label", "href"}]. 실적에서 빠졌거나 맞지 않는 수주를 까닭마다 한 줄,
+    빠진 것이 없는데 0건이면 결재된 수주가 없다고 말한다. 계약과 금액이 다른 것은 상세의 띠가 말하므로 여기서는 뺀다."""
+    by = {kind: [g for g in won.gaps if g.get("kind") == kind] for kind in WON_WHY}
+    out = []
+    for kind, (say, zero, label) in WON_WHY.items():
+        if n := len(by[kind]):
+            out.append({"say": (zero if not won.done else say).format(n=n), "label": label, "href": by[kind][0]["url"]})
+    if not out and not won.count:
+        out.append({"say": "올해 결재된 수주가 아직 없어요" if year == today.year else f"{year}년에 결재된 수주가 없어요", "label": "", "href": ""})
+    return out
 
 
 def band(db: Session, data: dict, today: date):
@@ -297,6 +331,8 @@ def year_line(data: dict, today: date) -> str:
     year = data["year"]
     if today.year < year:
         return f"{year}년은 아직 시작 전이에요."
+    if data.get("results"):
+        return f"{year}년에는 정해 둔 목표가 없어서 실적만 보여요."
     return f"{year}년이 끝났어요." if today.year > year else ""
 
 

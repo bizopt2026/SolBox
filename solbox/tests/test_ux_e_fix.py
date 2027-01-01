@@ -421,5 +421,5 @@ def test_outline_wording_matches_slide_badges(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert re.search(r'class="ns-head check">0/3 확인함', page) and page.count('class="slide-left">1곳 남음</span>') == 3
+    assert re.search(r'class="ns-head check">3곳 가운데 0곳을 봤어요', page) and page.count('class="slide-left">1곳 남음</span>') == 3
     assert page.count('<span class="unsourced">근거 자료 없음: 값</span> <b class="no-src">근거 없음</b>') == 1 and page.count('class="no-src"') == 1  # 보통의 확인할 곳에는 이름표를 되풀이하지 않고, 근거 문제만 표시한다

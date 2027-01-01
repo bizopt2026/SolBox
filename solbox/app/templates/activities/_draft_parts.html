@@ -2,15 +2,18 @@
    규칙: AI가 채운 값은 접힌 채로도 줄에 모두 보인다 (사람이 보지 못한 값이 저장되지 않게). 오류로 다시 그린 폼은 접지 않는다 (`compact` 는 draft.html 만 켠다). #}
 
 {# 연결 한 줄 (입력 쉽게 3): 고른 것의 이름을 글로 읽고 "바꾸기"를 누르면 그 자리에 고르기가 열린다. 곁에 둘 것(near: 고른 고객의 진행 중 영업기회·프로젝트)은 안 골랐어도 줄에서 이름을 말한다.
-   차례: 고른 것 → near → 나머지 → closed(끝난 건의 번호, 맨 밑). picked_note: 미리 고른 까닭 #}
-{% macro link_picker(field, title, options, selected, near=(), near_label="", closed=(), picked_note="") %}
+   차례: 고른 것 → near → 나머지 → closed(끝난 건의 번호, 맨 밑). picked_note: 미리 고른 까닭.
+   asks(고객 줄만): 맨 위 "처음 보는 고객" 물음. 거기서 고른 것도 이 줄이 말한다: "새 고객 (이름) · 저장하면 만들어요" (2027-01-01). 고르기를 바꾸면 app.js(data-ask-line)가 글을 다시 쓴다 #}
+{% macro link_picker(field, title, options, selected, near=(), near_label="", closed=(), picked_note="", asks=()) %}
 {% set picked = options | selectattr("id", "in", selected) | list %}
 {% set close = options | rejectattr("id", "in", selected) | rejectattr("id", "in", closed) | selectattr("id", "in", near) | list %}
 {% set over = options | rejectattr("id", "in", selected) | selectattr("id", "in", closed) | list %}
 {% set rest = options | rejectattr("id", "in", selected) | rejectattr("id", "in", near) | rejectattr("id", "in", closed) | list %}
 {% macro item(o) %}<label class="check"><input type="checkbox" name="{{ field }}" value="{{ o.id }}"{% if o.id in selected %} checked{% endif %}> <span class="pname">{{ o.name }}{% if o.stage is defined and o.closed is defined %} <small class="muted">{{ o.stage }}</small>{% endif %}</span></label>{% endmacro %}
+{% set ask_ids = asks | map(attribute="pick") | reject("in", ("", "new")) | list %}{% set ask_new = asks | selectattr("pick", "equalto", "new") | map(attribute="name") | join(", ") %}
+{% set ask_names = options | selectattr("id", "in", selected) | map(attribute="name") | list %}{% for o in options if o.id | string in ask_ids and o.name not in ask_names %}{% set _ = ask_names.append(o.name) %}{% endfor %}
 <details class="known" data-known>
-  <summary><span class="known-l">{{ title }}</span> <span class="known-v">{% if picked %}{{ picked | map(attribute="name") | join(", ") }}{% if picked_note %}<small>{{ picked_note }}</small>{% endif %}{% else %}<span class="muted">안 골랐어요</span>{% endif %}{% if close %}<small>{{ near_label }}: {{ close | map(attribute="name") | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if picked else "고르기" }}</span></summary>
+  <summary><span class="known-l">{{ title }}</span> <span class="known-v">{% if asks %}<span data-ask-line{% if not (ask_names or ask_new) %} class="muted"{% endif %}>{{ [ask_names | join(", "), ("새 고객 " ~ ask_new ~ " · 저장하면 만들어요") if ask_new else ""] | select | join(", ") or "안 골랐어요" }}</span>{% elif picked %}{{ picked | map(attribute="name") | join(", ") }}{% if picked_note %}<small>{{ picked_note }}</small>{% endif %}{% else %}<span class="muted">안 골랐어요</span>{% endif %}{% if close %}<small>{{ near_label }}: {{ close | map(attribute="name") | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if picked else "다른 고객 고르기" if asks else "고르기" }}</span></summary>
 <fieldset class="picker fold" data-field="{{ field }}">
   <legend>{{ title }}<span class="picked-count muted" data-count>{% if picked %} · {{ picked | length }}개 선택{% endif %}</span></legend>
   {% if rest | length > 4 %}<input type="search" class="picker-filter" placeholder="이름으로 찾기" aria-label="{{ title }} 찾기" hidden>{% endif %}

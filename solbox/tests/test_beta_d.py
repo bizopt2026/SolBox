@@ -196,7 +196,7 @@ def test_ai_off_proposal_buttons_disabled_but_deck_stays(admin_client, db, setti
     assert len(re.findall(r'<button type="submit"[^>]* disabled aria-disabled="true"[^>]*>방향 만들기', page)) == 1  # 띠의 파란 버튼 하나 (방향 구역에 같은 버튼을 또 두지 않는다)
     o = outlined_proposal(db, settings)
     page = admin_client.get(f"/proposals/{o.id}").text
-    assert re.search(r'<button type="submit" class="button"(?![^>]*disabled)[^>]*>PPT 만들기', page)  # PPT 만들기는 AI가 아니다
+    assert re.search(r'<button type="submit" class="button"(?![^>]*disabled)[^>]*>남겨 두고 PPT 만들기', page)  # PPT 만들기는 AI가 아니다
 
 
 def test_ai_gate_states_share_the_top_bar_status(app, admin_client, db, worker_on):
@@ -324,7 +324,7 @@ def test_deck_box_merges_old_outline_and_open_checks(admin_client, db, settings,
         assert ("구성안을 먼저 다시 만들어야 새 품질이 들어가요" in box) == old == ("직접 고친 내용과 확인 표시는 없어져요" in box)
         assert box.count(before) == (1 if checks else 0)
         page = admin_client.get(url).text  # 어느 장에 남았는지는 그 장의 줄과 작은 그림이 말한다
-        assert page.count('class="slide-left">1곳 남음') == (1 if checks else 0) and (f'/proposals/{p.id}/outline?open=2#slide-2' in page) == (checks or not url.endswith("/outline"))
+        assert page.count('class="slide-left">1곳 남음') == (1 if checks else 0) and (f'/proposals/{p.id}/outline?open=2#slide-2' in page) == (not url.endswith("/outline"))  # 구성안 화면에는 그 장이 이미 펴져 있다
 
 
 def test_research_run_has_at_most_one_banner(admin_client, db, settings):

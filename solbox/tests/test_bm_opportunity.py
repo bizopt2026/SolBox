@@ -307,7 +307,7 @@ def test_stage_any_to_any_and_bad_value(user_client, db):
         assert o.stage == stage
     assert user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "nope"}).status_code == 400
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert 'class="stagebar"' in page and 'name="stage" value="won"' in page and 'name="stage" value="lost"' in page
+    assert 'class="stagebar"' in page and f'/opportunities/{o.id}/close?to=won"' in page and f'/opportunities/{o.id}/close?to=lost"' in page and 'name="stage" value="hold"' in page
     row = user_client.get("/opportunities").text.split('class="col-sec c-stage"')[1].split("</td>")[0]
     assert row.count('class="on"') == 2 and "제안 중" in row  # 목록의 단계는 배지 대신 네 칸 막대와 글자 (2027-01-01)
 
@@ -601,6 +601,8 @@ def test_home_open_opportunity_line(user_client, db):
 # ---- 제안 ----
 
 def test_proposal_opportunity_must_belong_to_customer(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c1, c2 = _customer(db), _customer(db, "남도물산")
     p1 = Project(name="한빛 프로젝트", customer_id=c1.id)
     db.add(p1)
@@ -635,6 +637,8 @@ def test_proposal_opportunity_must_belong_to_customer(user_client, db):
 
 
 def test_proposal_form_prefills_project_from_opportunity(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c = _customer(db)
     p = Project(name="한빛 프로젝트", customer_id=c.id)
     db.add(p)

@@ -197,10 +197,10 @@
 {% macro meta_rows(meta, extra="") %}
 <dl class="props compact">
   {{ extra }}
-  {% if meta.author %}<dt>작성자</dt><dd>{{ meta.author }}</dd>{% endif %}
+  {% if meta.author %}<dt>적은 사람</dt><dd>{{ meta.author }}</dd>{% endif %}
   <dt>만든 날</dt><dd>{{ time_tag(meta.created) }}</dd>
   {% if meta.editor %}<dt>고친 사람</dt><dd>{{ meta.editor }}</dd>{% endif %}
-  <dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>
+  {% if meta.updated %}<dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>{% endif %}
 </dl>
 {% endmacro %}
 
@@ -394,7 +394,7 @@
 {% macro late_mark(days) %}<span class="late"><i aria-hidden="true">!</i>{{ days }}일 지남</span>{% endmacro %}
 {% macro opportunity_badge(code) %}{{ pill("opportunity_stage", code) }}{% endmacro %}
 
-{# 정보 카드: 값이 있는 줄만 보이고, 빈 항목은 한 줄로 "아직 입력하지 않은 항목: 업종, 연락처 · 수정" (줄마다 "없음" 을 되풀이하지 않는다).
+{# 정보 카드: 값이 있는 줄만 보이고, 빈 항목은 한 줄로 "아직 안 적은 것: 업종, 연락처 · 수정" (줄마다 "없음" 을 되풀이하지 않는다).
    rows = [(이름, 값)] — 값은 글 또는 안전한 HTML(Markup), 비어 있으면 빈 항목. edit_url 은 "수정" 링크, 호출 본문은 값 줄 뒤에 덧붙는 내용. #}
 {% macro props_card(title, rows, edit_url, hint=none) %}
 {% set filled = rows | selectattr(1) | list %}
@@ -403,7 +403,7 @@
   <div class="card-head"><h2>{{ title }}</h2></div>
   {% if filled %}<dl class="props">{% for label, value in filled %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
   {% if caller is defined %}{{ caller() }}{% endif %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | map(attribute=0) | join(", ") }} · <a href="{{ edit_url }}">고치기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | map(attribute=0) | join(", ") }} · <a href="{{ edit_url }}">고치기</a></p>{% endif %}
 </section>
 {% endmacro %}
 

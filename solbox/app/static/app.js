@@ -762,7 +762,19 @@
     window.addEventListener("hashchange", revealSlide);
     revealSlide();
 
-    // 확인함 표시는 화면을 다시 불러오지 않고 그 장만 바꾼다. 장의 항목을 다 확인하면 접고 다음 남은 장을 연다
+    // 남은 곳이 있는 장을 모두 접었을 때만 맨 위에 "남은 곳 보기" 를 둔다 (펴져 있으면 바로 아래에 있다. 서버도 같은 규칙으로 그린다)
+    var syncLook = function () {
+      var acts = document.querySelector("#to-check .ns-acts"), left = getCards().filter(function (c) { return c.dataset.remaining; }), made = document.getElementById("look-left");
+      if (!acts || !left.length || left.some(function (c) { return c.open; })) { if (made) made.remove(); return; }
+      if (acts.querySelector(".primary")) return;
+      var a = document.createElement("a");
+      a.id = "look-left"; a.className = "button primary"; a.textContent = "남은 곳 보기"; a.href = "#" + left[0].id;
+      a.addEventListener("click", function () { left[0].open = true; });
+      acts.insertBefore(a, acts.firstChild);
+    };
+    document.addEventListener("toggle", function (e) { if (e.target.matches && e.target.matches("details.slide-card")) syncLook(); }, true);
+    syncLook();
+    // 확인할 곳의 버튼은 화면을 다시 불러오지 않고 그 장만 바꾼다. 한 장을 다 보면 접고 다음 남은 장을 연다
     var swapChecked = function (form) {
       var card = form.closest("details.slide-card") || document.getElementById(form.dataset.card), undoing = !!form.dataset.card; // 접힌 장 밑의 "되돌리기" 는 장 밖에 있다: 그 장을 다시 편다
       return fetch(form.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
@@ -774,10 +786,10 @@
           if (!fresh || !card) throw new Error("no card");
           var wasOpen = card.open;
           fresh.open = wasOpen || undoing;
+          document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
           card.replaceWith(fresh);
           syncRemaining();
-          document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
-          var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 확인했어요 · 되돌리기"
+          var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 봤어요 · 되돌리기". 남은 곳이 있는 장이면 그 줄은 새 장 안에 있다
           if (line) fresh.after(line);
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
           if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
@@ -793,9 +805,10 @@
             else if (curTodo) curTodo.scrollIntoView({ block: "nearest" }); // 다 봤다: 맨 위에 "PPT 만들기"가 있다
           }
           saveOpen();
+          syncLook();
         });
     };
-    // "이 말 고치기": 화면을 다시 불러오지 않고 그 장의 글 고치기를 편다
+    // 장 전체의 "고치기": 화면을 다시 불러오지 않고 그 장의 글 고치기를 편다
     document.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[data-edit-slide]"), box = a && a.closest("details.slide-card").querySelector(".slide-edit");
       if (!box) return;
@@ -1262,15 +1275,16 @@
     var only = el.getAttribute("data-count-only");
     return function (f) { return f.checked && (!only || f.getAttribute("data-" + only) === "1"); };
   }
-  function summaryCounts(form, root) {
+  function summaryCounts(form, root, one) { // one: 줄의 버튼으로 그 한 건만 보낼 때. 고른 것 대신 그 한 건을 센다
+    var picked = function (name) { return one ? [one] : summaryFields(form, name); };
     root.querySelectorAll("[data-count-checked]").forEach(function (b) {
-      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
+      b.textContent = picked(b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
     });
     root.querySelectorAll("[data-count-filled]").forEach(function (b) {
       b.textContent = summaryFields(form, b.getAttribute("data-count-filled")).filter(function (f) { return (f.value || "").trim(); }).length;
     });
     root.querySelectorAll("[data-show-checked]").forEach(function (li) {
-      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(summaryOnly(li));
+      li.hidden = !picked(li.getAttribute("data-show-checked")).some(summaryOnly(li));
     });
     root.querySelectorAll("[data-need-checked]").forEach(function (b) { // 셀 것이 0건이면 누를 수 없다
       b.disabled = !summaryFields(form, b.getAttribute("data-need-checked")).some(summaryOnly(b));
@@ -1296,7 +1310,9 @@
     dlg.className = "summary-dialog";
     var inner = box.cloneNode(true);
     inner.removeAttribute("data-summary-box");
-    summaryCounts(form, inner);
+    var kind = submitter && submitter.getAttribute("data-summary-one"), one = null; // 한 건만 보내는 버튼 (받은 메모의 짧은 메모): 값은 data-count-only 의 갈래
+    if (kind) { one = document.createElement("input"); one.type = "checkbox"; one.checked = true; one.setAttribute("data-" + kind, "1"); }
+    summaryCounts(form, inner, one);
     dlg.appendChild(inner);
     var bar = document.createElement("div");
     bar.className = "row summary-actions";
@@ -1776,6 +1792,7 @@
     var base = forms.map(snap);
     var submitting = false;
     forms.forEach(function (f) { f.addEventListener("submit", function () { submitting = true; }); });
+    document.querySelectorAll("[data-keep-go]").forEach(function (a) { a.addEventListener("click", function () { submitting = true; }); }); // 적은 값을 기억하고 가는 링크는 묻지 않는다 (아래 data-keep-form)
     window.addEventListener("pageshow", function () { submitting = false; });
     window.addEventListener("beforeunload", function (e) {
       if (submitting || !forms.some(function (f, i) { return snap(f) !== base[i]; })) return;
@@ -1808,6 +1825,30 @@
     });
   });
 
+  // AI 초안의 고객 줄: 맨 위 "처음 보는 고객" 에서 고른 것과 이 줄에서 고른 것을 한 줄로 말한다. 고르기를 바꾸면 글도 바뀐다 (처음 글은 서버가 쓴다: _draft_parts.html)
+  document.querySelectorAll("[data-ask-line]").forEach(function (line) {
+    var form = line.closest("form"), row = line.closest("details");
+    if (!form || !row) return;
+    var asks = form.querySelectorAll('select[name^="cust_pick_"]');
+    var draw = function () {
+      var names = [], made = [];
+      var put = function (list, text) { if (text && list.indexOf(text) < 0) list.push(text); };
+      row.querySelectorAll('input[name="customer_ids"]:checked').forEach(function (c) { put(names, c.parentNode.querySelector(".pname").textContent.trim()); });
+      asks.forEach(function (sel) {
+        if (!sel.value) return;
+        if (sel.value === "new") { put(made, form.querySelector('[name="' + sel.name.replace("pick", "name") + '"]').value); return; }
+        var same = row.querySelector('input[name="customer_ids"][value="' + sel.value + '"]');
+        put(names, (same ? same.parentNode.querySelector(".pname") : sel.options[sel.selectedIndex]).textContent.trim());
+      });
+      if (made.length) names.push("새 고객 " + made.join(", ") + " · 저장하면 만들어요");
+      line.textContent = names.join(", ") || "안 골랐어요";
+      line.classList.toggle("muted", !names.length);
+    };
+    asks.forEach(function (sel) { sel.addEventListener("change", draw); });
+    row.addEventListener("change", draw);
+    draw();
+  });
+
   // 만들기 화면의 고객 칸: 고르기와 "+ 고객 만들기"의 이름 중 하나만 남긴다 (스크립트가 없으면 서버가 묻는다: app/new_customer.py)
   document.querySelectorAll("[data-new-customer]").forEach(function (box) {
     var sel = box.querySelector("select"), name = box.querySelector('input[name="new_customer"]'), kept = "";
@@ -1824,6 +1865,36 @@
     sel.addEventListener("change", function () {
       if (isNew()) { if (!name.value) name.value = kept; if (!name.value) box.querySelector("details").open = true; }
       else if (sel.value && name.value) { kept = name.value; name.value = ""; }
+    });
+  });
+
+  // 만들던 폼을 두고 다른 것을 먼저 만들러 갈 때 (제안 만들기의 "솔루션 먼저 만들기"): 고르고 적은 값을 이 창에만 기억했다가, 같은 화면으로 돌아오면 한 번 되살린다.
+  // 30분이 지났거나 다른 고객으로 열었으면 버린다. 스크립트가 없으면 기억하지 않을 뿐 만들기는 그대로다
+  document.querySelectorAll("form[data-keep-form]").forEach(function (form) {
+    var KEY = "keep-form-" + form.getAttribute("data-keep-form"), go = form.querySelector("[data-keep-go]");
+    var fields = function () { return Array.prototype.filter.call(form.elements, function (f) { return f.name && f.type !== "hidden" && !/^(submit|button|file|password)$/.test(f.type); }); };
+    if (go) {
+      go.addEventListener("click", function () {
+        var values = fields().filter(function (f) { return f.type === "checkbox" || f.type === "radio" ? f.checked : f.value; }).map(function (f) { return [f.name, f.value]; });
+        try { if (values.length) sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), values: values })); } catch (e) { /* 기억은 선택 사항 */ }
+      });
+      return; // 아직 만들지 못하는 화면에서는 되살리지 않는다: 만들고 돌아온 화면의 몫이다
+    }
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || "null"); sessionStorage.removeItem(KEY); } catch (e) { saved = null; }
+    if (!saved || !saved.values || Date.now() - saved.at > 30 * 60 * 1000) return;
+    var kept = {}, given = fields().filter(function (f) { return !/^(checkbox|radio)$/.test(f.type) && f.value; }), cust = form.elements.namedItem("customer_id");
+    saved.values.forEach(function (v) { (kept[v[0]] = kept[v[0]] || []).push(v[1]); });
+    if (cust && cust.value && kept.customer_id && cust.value !== kept.customer_id[0]) return;
+    fields().sort(function (a, b) { return (b.name === "customer_id") - (a.name === "customer_id"); }).forEach(function (f) { // 고객이 먼저: 고객을 바꾸면 영업기회 칸이 다시 채워진다
+      var want = kept[f.name];
+      if (!want || given.indexOf(f) >= 0) return; // 지금 화면이 이미 채운 칸(방금 만든 솔루션)은 그대로
+      if (f.type === "checkbox" || f.type === "radio") { if (want.indexOf(f.value) < 0 || f.checked) return; f.checked = true; }
+      else { f.value = want[0]; if (f.tagName === "SELECT" && f.selectedIndex < 0) { f.value = ""; return; } }
+      var fold = f.closest("details.known, details.add-fold, details.form-more");
+      if (fold) fold.open = true;
+      f.dispatchEvent(new Event("input", { bubbles: true }));
+      f.dispatchEvent(new Event("change", { bubbles: true }));
     });
   });
 

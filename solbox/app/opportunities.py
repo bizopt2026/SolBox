@@ -483,7 +483,7 @@ def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str, join
     return values, None
 
 
-WIN_AMOUNT_REQUIRED = FieldError("확정 금액을 적어 주세요.", "won_amount")
+WIN_AMOUNT_REQUIRED = FieldError("수주 금액을 적어 주세요.", "won_amount")
 
 
 def parse_win_amount(won_amount: str) -> tuple[dict, str | None]:

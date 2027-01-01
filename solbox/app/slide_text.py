@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from app import checks, money
 from app.proposals import NO_SOURCE_NOTE, _numbers, _visible_texts
 
+_BLANK = re.compile(r"(?:(?<![가-힣])미정|추후\s*(?:확정|결정|협의|기재|작성)|(?:작성|확인|입력)\s*(?:예정|필요)|(?<![A-Za-z])TB[DC]|[○□]{2,}|_{2,}|\?{2,})\s*[.)\]]?\s*$", re.IGNORECASE)  # 값 대신 자리만 적은 문장
 QUOTE_MAX = 40  # 따옴표에 넣는 문장의 길이 (넘으면 그 낱말 앞뒤만)
 WORD_MAX = 20  # "이 장에 … 이 아직 없어요" 에 넣는 말의 길이
 
@@ -33,11 +34,13 @@ _VALUES = (
 @dataclass(frozen=True)
 class Spot:
     """`kind`: found = `text` 문장이 이 장에 있다, missing = `text` 라는 말이 이 장에 없다, gone = 있던 숫자를 그사이 고쳐 이제 없다, whole = 장 전체 이야기라 문장을 고르지 않는다(`text` 는 장 제목).
-    `at` 은 화면에서 그 글이 그려지는 칸의 원글 ("글 보기" 가 가리킬 자리, 없으면 빈 글). `more` 면 같은 항목이 다른 문장도 가리킨다."""
+    missing 에 `piece` 가 있으면 "설치 일정: 미정" 처럼 자리만 적힌 문장이다. `piece` 는 줄이지 않은 그 문장.
+    `at` 은 화면에서 그 글이 그려지는 칸의 원글 ("이 장에서 보기" 가 가리킬 자리, 없으면 빈 글). `more` 면 같은 항목이 다른 문장도 가리킨다."""
     kind: str
     text: str = ""
     at: str = ""
     more: bool = False
+    piece: str = ""
 
 
 def body(text: str) -> str:
@@ -181,18 +184,24 @@ def find(slide: dict, text: str) -> Spot:
         return whole
     lines = units(slide)
     if (dropped := _DROPPED.search(text)) is not None:
-        return Spot(MISSING, dropped[1] if len(dropped[1]) <= WORD_MAX else "뺀 것")
+        return Spot(MISSING, dropped[1] if len(dropped[1]) <= WORD_MAX else "뺀 내용")
     if text.startswith(checks.NUMBER_UNVERIFIED) or checks.is_price_mixed(text):
         said = checks.price_mixed_value(text) if checks.is_price_mixed(text) else text.partition(":")[2].replace(", ", " ")
         numbers = _numbers([said]) | {n.strip() for n in said.split()}
         hits = [(s, at) for s, at in lines if numbers & _numbers([s])]
         if not hits:
             return Spot(GONE)
-        return Spot(FOUND, clip(hits[0][0], [], numbers), hits[0][1], more=any(at and at != hits[0][1] for _, at in hits[1:]))
+        return Spot(FOUND, clip(hits[0][0], [], numbers), hits[0][1], more=any(at and at != hits[0][1] for _, at in hits[1:]), piece=hits[0][0])
     said = body(text)
+
+    def there(sentence: str, at: str, wanted: list[str], numbers=()) -> Spot:
+        if _BLANK.search(sentence):
+            return Spot(MISSING, phrase(said, words(said)) or "이 내용", at, piece=sentence)
+        return Spot(FOUND, clip(sentence, wanted, numbers), at, piece=sentence)
+
     exact = next(((s, at) for s, at in lines if _squash(said) and (_squash(said) in _squash(at) or _squash(said) in _squash(s))), None)
     if exact is not None and len(said) >= 2:
-        return Spot(FOUND, clip(exact[0], [said, *words(said)]), exact[1])
+        return there(*exact, [said, *words(said)])
     wanted = words(said)
     numbers = {n for n in _numbers([said]) if len(n.replace(".", "")) >= 2 and not re.fullmatch(r"20\d\d", n)}
     if not wanted and not numbers:
@@ -200,5 +209,5 @@ def find(slide: dict, text: str) -> Spot:
     scored = [(_score(s, wanted, numbers), -i, s, at) for i, (s, at) in enumerate(lines)]
     best = max(scored, default=(0.0, 0, "", ""))
     if best[0] > 0:
-        return Spot(FOUND, clip(best[2], wanted, numbers), best[3])
+        return there(best[2], best[3], wanted, numbers)
     return Spot(MISSING, phrase(said, wanted)) if wanted else whole

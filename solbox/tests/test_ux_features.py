@@ -367,7 +367,7 @@ def test_detail_pages_keep_the_hidden_blank_summary_line(user_client, db):
     db.add(c)
     db.commit()
     page = user_client.get(f"/customers/{c.id}").text
-    assert "아직 입력하지 않은 항목: 업종, 연락처 메모, 메모" in page
+    assert "아직 안 적은 것: 업종, 연락처 메모, 메모" in page
 
 
 # ---- 11·12. 스크립트 보강 (브라우저에서 확인한 동작의 표식) ----
@@ -409,7 +409,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "사업 모델"):
         assert label in flow
     how = page.split('id="h-how"')[1]
-    for title in ("자료를 올려 솔루션 만들기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (품의 결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
+    for title in ("자료를 올려 솔루션 만들기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
         assert title in how
     # 안내가 가리키는 화면은 실제로 열린다
     for href in sorted(set(re.findall(r'href="(/[^"#]*)"', page))):

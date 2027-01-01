@@ -15,5 +15,5 @@
     {{ row("tags", "태그", tags_v) }}
   </dl>
   {% set blank = [] %}{% for name, v in (("한 줄 소개", solution.summary), ("상세 설명", solution.description), (ont.prop("solution", "field"), field_v | trim), ("파트너", partner_v | trim), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), types_v | trim), ("태그", tags_v)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
 </section>

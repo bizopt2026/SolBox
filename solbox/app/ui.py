@@ -189,7 +189,8 @@ def summary_line(md: str | None, limit: int = 100) -> str:
     AI 정리본은 `## 참석자` 로 시작해 `first_line` 으로는 모든 기록이 "참석자" 로 보였다 (UX 1순위 2026-11-27). 본문이 없으면 `first_line`."""
     lines = plain_lines(md or "", 1)
     if not lines:
-        return first_line(md, limit)
+        head = first_line(md, limit)
+        return "" if head.startswith("참석자") else head  # 참석자 목록만 있는 정리본: 구역 이름을 내용처럼 보이지 않는다
     line = lines[0]
     return line if len(line) <= limit else line[:limit].rstrip() + "…"
 
@@ -258,13 +259,15 @@ def current_sort(request) -> str:
 
 
 def stamp_info(db, obj) -> dict:
-    """상세 화면 옆 칸의 "작성자·수정일": 작성자 이름(없으면 None), 만든 때, 고친 때."""
-    from app.models import User
+    """상세 화면 옆 칸의 "작성자·수정일": 작성자 이름(없으면 None), 만든 때, 고친 때.
+    활동 기록과 니즈는 마지막 고침이 이력에서 뺀 저장이면 고친 사람과 고친 때가 비어 있다 (`history.last_save_hidden`)."""
+    from app import history
+    from app.models import Activity, CustomerNeed, User
 
     author = db.get(User, obj.created_by_id) if getattr(obj, "created_by_id", None) else None
     editor = db.get(User, obj.updated_by_id) if getattr(obj, "updated_by_id", None) else None  # 옛 기록·시스템이 고친 기록은 없다
     return {"author": (author.name or author.username) if author else None, "created": obj.created_at, "updated": obj.updated_at,
-            "editor": (editor.name or editor.username) if editor else None}
+            "editor": (editor.name or editor.username) if editor else None} | ({"editor": None, "updated": None} if isinstance(obj, (Activity, CustomerNeed)) and history.last_save_hidden(db, obj) else {})
 
 
 class FieldError(str):

@@ -17,6 +17,7 @@
 {% if not pg.total %}{{ empty_list(narrowed, "아직 " ~ ont.label("opportunity") ~ "가 없어요. 만들면 단계마다 카드로 보여요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities?view=board") }}
 {% else %}
 {% macro moves(m) %}최근 7일: 들어옴 {{ m["in"] }} · 나감 {{ m["out"] }}{% endmacro %}
+{% if fu_late %}<p class="muted fu-late-too"><a href="{{ fu_late.href }}">활동 기록의 지난 할 일 {{ fu_late.n }}건도 있어요</a></p>{% endif %}
 <div class="board" data-board data-qs="{{ view_qs }}">
   {# 휴대폰의 건수 고르기. 방금 카드를 옮겼으면 그 카드가 있던 단계를, 아니면 카드가 있는 첫 단계를 연다 #}
   <div class="board-pick-stage" role="radiogroup" aria-label="볼 단계">{% for col in columns %}<label><input type="radio" name="board-stage" value="{{ col.stage }}"{% if col.stage == open_stage %} checked{% endif %}><span>{{ col.name }}</span><b>{{ col.n }}건</b></label>{% endfor %}<label><input type="radio" name="board-stage" value="closed"{% if open_stage == "closed" %} checked{% endif %}><span>닫힘</span><b>{{ closed | length }}건</b></label></div>

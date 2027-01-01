@@ -90,8 +90,8 @@ def test_create_group_when_ai_is_off(app, user_client, db):
 
 
 @pytest.mark.parametrize("over,needle", [
-    ({"group_name": ""}, "대상 그룹 이름을 입력해 주세요"),
-    ({"group_name": " \n\t "}, "대상 그룹 이름을 입력해 주세요"),
+    ({"group_name": ""}, "대상 그룹 이름을 적어 주세요"),
+    ({"group_name": " \n\t "}, "대상 그룹 이름을 적어 주세요"),
     ({"group_name": "가" * 61}, "60자까지"),
     ({"target_kind": "everyone"}, "대상 종류를 선택해 주세요"),
     ({"group_customer_ids": ["999999"]}, "등록되지 않은 고객"),
@@ -186,7 +186,7 @@ def test_edit_group_target(user_client, db):
 
 
 @pytest.mark.parametrize("over,needle", [
-    ({"group_name": ""}, "대상 그룹 이름을 입력해 주세요"),
+    ({"group_name": ""}, "대상 그룹 이름을 적어 주세요"),
     ({"group_name": "나" * 61}, "60자까지"),
     ({"group_customer_ids": ["424242"]}, "등록되지 않은 고객"),
     ({"bm_id": "424242"}, "BM 이 없어요"),

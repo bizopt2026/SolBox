@@ -344,6 +344,8 @@ def test_other_creates_use_the_token(user_client, db, url, data, model):
 
 
 def test_project_opportunity_proposal_activity_and_intake_creates_use_the_token(user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     c = _customer(db)
     for url, data in (("/projects", {"name": "프로젝트", "customer_id": c.id}), ("/opportunities", {"name": "기회", "customer_id": c.id}),
                       ("/proposals", {"customer_id": c.id}), ("/activities", {"raw_text": "원문", "title": "제목", "kind": "meeting", "date": "2026-11-01"})):
