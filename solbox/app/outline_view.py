@@ -149,7 +149,7 @@ class Guide:
         head = f'"{spot.text}"'
         if found is None:
             return Line(MATCH, head, not_found(cut), warn=True, edit=edit, cut=cut, spot=spot)
-        return Line(MATCH, head, f"에 이 {josa(claim.what, '이/가')} 있어요. 같은지 보세요", _short(found[0]), found[1], edit=edit, cut=cut, spot=spot)
+        return Line(MATCH, head, f"에 같은 {josa(claim.what, '이/가')} 있어요. 열어서 맞는지 보세요", _short(found[0]), found[1], edit=edit, cut=cut, spot=spot)
 
     def _blank(self, text: str, spot: Spot, edit: str | None, cut: bool) -> Line:
         said = slide_text.body(text)

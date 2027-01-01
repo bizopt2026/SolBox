@@ -70,7 +70,7 @@ def test_the_line_says_where_the_sentence_came_from():
     one = {"label": "아주 긴 이름의 가상 주차장 요금표.pdf (가상 태양광)", "url": "/solutions/1"}
     two = {"label": "전력 사용량 조사 · 11월 2일", "url": "/activities/3"}
     line = _guide([two, one], {"k1": "임대료 월 120만 원"})("임대료 월 120만 원")
-    assert (line.head, line.text, line.url, line.warn) == ('"임대료 월 120만 원"', "아주 긴 이름의 가상 주차장 요금표.…에 이 금액이 있어요. 같은지 보세요", "/solutions/1", False) and line.cut and line.edit == "임대료 월 120만 원"
+    assert (line.head, line.text, line.url, line.warn) == ('"임대료 월 120만 원"', "아주 긴 이름의 가상 주차장 요금표.…에 같은 금액이 있어요. 열어서 맞는지 보세요", "/solutions/1", False) and line.cut and line.edit == "임대료 월 120만 원"
     lost = _guide([one, two])("절감률 18%")  # 그 말이 없는 자료는 이름이 적혀 있거나 하나뿐이어도 권하지 않는다
     assert (lost.text, lost.url, lost.warn) == (outline_view.not_found(True), "", True)
     assert _guide([one])(checks.source_unverified("solutions/99.md")).text == outline_view.ASK_WHOLE == _guide([one])(checks.NO_EVIDENCE_NOTE).text
@@ -164,7 +164,7 @@ def test_other_teams_records_stay_out_of_the_line(user_client, db, settings):
     other.team_id = a.id  # 같은 팀이 되면 보인다
     act.team_id = a.id
     db.commit()
-    assert _hows(user_client.get(url).text) == ["숨은 기회에 이 금액이 있어요. 같은지 보세요", "숨은 방문에 이 내용이 있어요. 같은지 보세요", "숨은 방문에 이 숫자가 있어요. 같은지 보세요"]
+    assert _hows(user_client.get(url).text) == ["숨은 기회에 같은 금액이 있어요. 열어서 맞는지 보세요", "숨은 방문에 같은 내용이 있어요. 열어서 맞는지 보세요", "숨은 방문에 같은 숫자가 있어요. 열어서 맞는지 보세요"]
     o.amount = 300_000_000  # 금액이 다르면 권하지 않는다: 영업기회의 예상 금액을 늘 대지 않는다
     act.review_state = "pending"  # 아직 확인하지 않은 회의록도
     db.commit()
@@ -471,3 +471,29 @@ def test_words_about_buttons_name_real_ones(user_client, db, settings):
     from app import notices
     from app.routers.proposals import DECK_BUSY
     assert "'PDF로 받기'" in notices.NOTICES["pdf_built"][1] and "'PPT 만들기'" in DECK_BUSY
+
+
+@pytest.mark.parametrize("sentence, record, what", [("전기료가 3년 사이 28% 올랐어요", "전기료가 28% 늘었다고 함", "숫자가"), ("공사비는 1억 2천만 원이에요", "공사비 1.2억 원", "금액이"), ("3월에 설치를 시작해요", "설치는 3월 10일부터", "날짜가"), ("주차장에 그늘막이 먼저 필요해요", "주차장 그늘막 민원이 많음", "내용이")])
+def test_a_record_that_was_found_asks_to_be_opened(sentence, record, what):
+    line = _guide([{"label": "첫 방문", "url": "/activities/1"}], {"k0": record})(checks.no_evidence(sentence))
+    assert (line.name, line.url, line.how) == ("첫 방문", "/activities/1", f"에 같은 {what} 있어요. 열어서 맞는지 보세요")
+
+
+@pytest.mark.parametrize("note, label", [(checks.number_unverified(["28"]), "근거 없음"), (checks.no_evidence("전기료가 3년 사이 28% 올랐어요"), "근거 없음"), (f"{checks.UNOPENED}: 전기료가 3년 사이 28% 올랐어요", "본문 미확인")])
+def test_finding_the_same_number_does_not_take_the_mark_away(user_client, db, settings, note, label):
+    """같은 숫자가 든 자료를 찾아도 사람이 "맞아요" 를 누르기 전까지는 표시도, 남은 곳의 수도 그대로다."""
+    p = _answers(db, settings)
+    p.outline = {**p.outline, "slides": [{**s, "needs_check": [note] if i == 1 else []} for i, s in enumerate(p.outline["slides"])]}
+    act = Activity(title="첫 방문", raw_text="전기료가 28% 늘었다고 함", date=date(2026, 12, 30))
+    act.customers = [p.customer]
+    db.add(act)
+    db.commit()
+    url = f"/proposals/{p.id}/outline"
+    html = user_client.get(url).text
+    card = html.split('id="slide-1"')[1].split('id="slide-2"')[0]
+    assert _hows(card) == ["첫 방문에 같은 숫자가 있어요. 열어서 맞는지 보세요"] and f'href="/activities/{act.id}"' in card
+    assert _spots(html, 1)[0][0].endswith(f" {label}") and "근거 없음</b>" in card.split('class="slide-text"')[1].split('class="slide-sources"')[0]  # 확인할 곳과 장의 글
+    assert "1곳 가운데 0곳을 봤어요" in _strip(html) and "1곳 남음" in card and 'data-remaining="1"' in card
+    done = user_client.post(f"{url}/slides/1/check", data={"item": "0", "text": note, "done": "1"}).text
+    card = done.split('id="slide-1"')[1].split('id="slide-2"')[0]
+    assert "no-src" not in card and "곳 남음" not in card and "1곳을 모두 봤어요" in _strip(done) and _spots(done, 1)[0][0] == "맞다고 확인했어요"
