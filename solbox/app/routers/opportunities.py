@@ -179,14 +179,15 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
 
 def _board_undo(db: Session, request: Request, user_id: int):
-    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계) 또는 None. 틀린 값은 무시."""
+    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계, 단계 이력 번호) 또는 None. 틀린 값은 무시."""
     oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
     if oid is None or prev not in ontology.OPPORTUNITY_STAGES:
         return None
     opp = db.get(Opportunity, oid)
     if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user_id) is None):
         return None
-    return opp, prev
+    change = opps.undo_from(db, opp, prev, user_id)
+    return (opp, prev, change) if change is not None else None
 
 
 @router.get("")
@@ -587,7 +588,7 @@ def update(
 
 @router.post("/{opportunity_id}/stage")
 def change_stage(
-    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), seen: str = Form(""),
+    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), seen: str = Form(""), change: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -596,12 +597,19 @@ def change_stage(
         raise HTTPException(status_code=400, detail=error)
     if guards.stage_moved(db, opp, "stage", seen, stage):
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
+    mine = opps.undo_from(db, opp, stage, user.id) if undo and opp.stage != stage else None  # 되돌리기: 내가 본 그 단계 변경이 아직 마지막이고 내가 한 것일 때만
+    if undo and opp.stage != stage and change and change != str(mine):
+        db.rollback()
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
     if opp.stage != stage and opps.needs_reason(stage) and was is None:  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
 
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
+    if undo and opp.stage != stage and mine is None:
+        db.rollback()
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     code = f"opportunity_stage{'_undone' if undo else ''}.{stage}"
     prev = opp.stage
     with_win = said.saved_with_win(db, opp, user) if undo and prev == ontology.OPPORTUNITY_STAGE_WON else []  # 수주로 바꾸면서 함께 적은 결재일과 금액도 전으로

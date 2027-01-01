@@ -579,6 +579,13 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
         opp.close_note = ""
 
 
+def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
+    """알림 옆 "되돌리기"를 낼 수 있으면 그 단계 변경의 이력 번호, 아니면 None: 마지막 단계 변경이 내가 `prev` 에서 지금 단계로 옮긴 것일 때만.
+    화면은 이 번호를 `change` 로 보내고, 저장은 그 번호가 아직 마지막인지 다시 본다 (단계 이름이 같아도 그 사이 다시 바뀐 것이면 멈춘다)."""
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
+
+
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
     """방금 내가 `stage`(수주·실패)에서 옮긴 건이면 그때의 (사유, 메모), 아니면 None. 되돌리기가 사유 화면을 다시 거치지 않고 옛 글을 살린다.
     단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다."""

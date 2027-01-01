@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import money, notices, ontology
+from app import money, notices, ontology, opportunities as opps
 from app.history import UNDO_WINDOW_MINUTES
 from app.korean import josa
 from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
@@ -149,7 +149,7 @@ def _win(opp: Opportunity) -> str:
 
 def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_tasks: list, today: date) -> dict:
     """상세 화면의 알림을 이 영업기회의 값으로 다시 쓴다: {"flash", "undo"}. 알림이 없거나 더 말할 것이 없으면 빈 dict (표의 글 그대로).
-    `undo` = {"action", "key"}: 되돌리기 폼이 보낼 주소와 값."""
+    `said_undo` = {"action", "key"}: 되돌리기 폼이 보낼 주소와 값. `stage_undo` = {"stage", "change"}: 단계 되돌리기가 갈 단계와 그 단계 변경의 이력 번호."""
     flash = notices.from_request(request) if request.method == "GET" else None
     if flash is None:
         return {}
@@ -195,7 +195,10 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         text = f"{who.name or who.username} 님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." if who is not None else ""
     out: dict = {"flash": {**flash, "tone": tone, "text": text}} if text else {}
     back_to = request.query_params.get("prev", "")
-    if opp.stage == ontology.OPPORTUNITY_STAGE_WON and back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage:
+    change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage else None
+    if change is not None:
+        out["stage_undo"] = {"stage": back_to, "change": change}
+    if change is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON:
         out["undo_ask"] = ask_undo_win(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))
     if undoing and undoing[1]:
         out["said_undo"] = {"action": f"/opportunities/{opp.id}/{undoing[0]}", "key": undo_key(undoing[1])}

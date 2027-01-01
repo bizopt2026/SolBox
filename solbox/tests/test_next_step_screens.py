@@ -282,7 +282,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     assert "방금 끝낸 일: 현장 방문" in done and (f["next_step"], f["next_step_due"], f["which"]) == ([""], [""], ["done"])
     r = me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-05-01"}, follow_redirects=False)
     db.refresh(o)
-    assert nloc(r) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)
+    assert re.sub(r"saved=\d+&", "", nloc(r)) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)
     assert world["other"].post(f"{url}/next-step", data={"next_step": "남의 것"}).status_code == 404
 
 

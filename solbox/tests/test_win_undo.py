@@ -6,7 +6,9 @@ from datetime import timedelta
 import pytest
 
 from app.models import Opportunity, OpportunityStageChange, Project, User
+from tests.conftest import make_user
 from tests.test_next_step_screens import _opp, world  # noqa: F401  (world 는 고정 장치)
+from tests.test_team_visibility import _login
 
 
 def _win(me, o, **kw):
@@ -29,6 +31,20 @@ def _state(db, o):
     return o.stage, o.won_approved_on, o.won_amount, o.joint_win, o.joint_with or "", o.close_reason or "", o.close_note or ""
 
 
+def _last(db, o):
+    """마지막 단계 변경의 이력 번호."""
+    return max(ch.id for ch in db.query(OpportunityStageChange).filter_by(opportunity_id=o.id))
+
+
+@pytest.fixture
+def mate(app, db, world):  # noqa: F811
+    """같은 팀이라 이 영업기회를 볼 수 있는 다른 사람."""
+    u = make_user(db, "dana")
+    u.team_id = world["hana"].team_id
+    db.commit()
+    return _login(app, "dana")
+
+
 PLAIN = ("negotiating", None, None, False, "", "", "")
 PROJECT = {"project_offer": "1", "make_project": "1", "project_name": "주차장 구축"}
 
@@ -45,7 +61,7 @@ def test_win_can_be_undone_after_one_question(world, db, typed, ask):
     page = me.get(_win(me, o, **typed)).text
     assert "수주는 저장됐어요." in page and _state(db, o)[0] == "won"
     said, fields = _undo(page)
-    assert said == ask and fields == {"stage": "negotiating", "undo": "1", "seen": "won"}
+    assert said == ask and fields == {"stage": "negotiating", "undo": "1", "seen": "won", "change": str(_last(db, o))}
     r = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False)
     done = me.get(r.headers["location"]).text
     assert _state(db, o) == PLAIN and "협상으로 되돌렸어요." in done and _undo(done) is None  # 되돌린 결과에는 다시 달지 않는다
@@ -132,3 +148,36 @@ def test_fixing_a_won_record_has_no_stage_undo(world, db):
     me, o = world["me"], _opp(db, world, stage="negotiating")
     _win(me, o)
     assert _undo(me.get(_win(me, o, reason="price")).text) is None
+
+
+@pytest.mark.parametrize("who", ["other", "me"])
+@pytest.mark.parametrize("stage", ["won", "proposing"])
+def test_undo_stops_when_the_stage_moved_again_to_the_same_name(world, mate, db, who, stage):
+    """화면을 연 뒤 단계가 다시 바뀌었으면, 이름이 같은 단계로 돌아와 있어도 되돌리지 않고 알린다."""
+    me, other, o = world["me"], mate if who == "other" else world["me"], _opp(db, world, stage="negotiating")
+    url = _win(me, o, won_approved_on="2027-01-04", won_amount="3.2억") if stage == "won" else \
+        me.post(f"/opportunities/{o.id}/stage", data={"stage": stage}, follow_redirects=False).headers["location"]
+    _, fields = _undo(me.get(url).text)
+    other.post(f"/opportunities/{o.id}/stage", data={"stage": "hold", "seen": stage})
+    if stage == "won":
+        _win(other, o)
+    else:
+        other.post(f"/opportunities/{o.id}/stage", data={"stage": stage, "seen": "hold"})
+    before = _state(db, o)
+    assert before[0] == stage
+    r = me.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False)
+    assert "notice=stage_moved" in r.headers["location"] and _state(db, o) == before
+    if who == "other":
+        assert "먼저 단계를 바꿨어요" in me.get(r.headers["location"]).text
+
+
+@pytest.mark.parametrize("back", ["", "board"])
+@pytest.mark.parametrize("stage", ["won", "proposing"])
+def test_undo_is_shown_and_run_only_for_the_one_who_moved_it(world, mate, db, stage, back):
+    """같은 주소를 연 다른 사람에게는 되돌리기가 없고, 보내도 바뀌지 않는다."""
+    me, other, o = world["me"], mate, _opp(db, world, stage="negotiating")
+    url = _win(me, o) if stage == "won" else me.post(f"/opportunities/{o.id}/stage", data={"stage": stage, "back": back}, follow_redirects=False).headers["location"]
+    assert 'class="stage-undo"' in me.get(url).text and 'class="stage-undo"' not in other.get(url).text
+    for change in (str(_last(db, o)), ""):
+        r = other.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "undo": "1", "seen": stage, "change": change, "back": back}, follow_redirects=False)
+        assert "notice=stage_moved" in r.headers["location"] and _state(db, o)[0] == stage
