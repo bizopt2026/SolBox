@@ -3185,20 +3185,20 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .dgrid > .more-fold { grid-column: 1; grid-row: 3; }  /* 왼쪽 단의 맨 아래. 휴대폰에서는 화면의 맨 아래 */
 }
 .detail-look .dgrid > .more-fold { min-width: 0; }
-/* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.flow): 첫 구역 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
-.detail-look .dgrid.flow > :is(.dmain, .daside) { display: contents; }
-.detail-look .dgrid.flow > * > * { min-width: 0; order: 3; }
-.detail-look .dgrid.flow > .dmain > :first-child { order: 1; }
-.detail-look .dgrid.flow > .daside > * { order: 4; }
-.detail-look .dgrid.flow > .daside > :is(.key-info, .people) { order: 2; }
-.detail-look .dgrid.flow > .more-fold { order: 5; }
+/* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.mix): 첫 구역 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
+.detail-look .dgrid.mix > :is(.dmain, .daside) { display: contents; }
+.detail-look .dgrid.mix > * > * { min-width: 0; order: 3; }
+.detail-look .dgrid.mix > .dmain > :first-child { order: 1; }
+.detail-look .dgrid.mix > .daside > * { order: 4; }
+.detail-look .dgrid.mix > .daside > :is(.key-info, .people) { order: 2; }
+.detail-look .dgrid.mix > .more-fold { order: 5; }
 @media (min-width: 1100px) {
-  .detail-look .dgrid.flow { grid-template-rows: auto 1fr; }
-  .detail-look .dgrid.flow > :is(.dmain, .daside) { display: flex; }
-  .detail-look .dgrid.flow > * > * { order: 0; }
-  .detail-look .dgrid.flow > .dmain { grid-row: 1; }
-  .detail-look .dgrid.flow > .daside { grid-row: 1 / span 2; }
-  .detail-look .dgrid.flow > .more-fold { grid-row: 2; }
+  .detail-look .dgrid.mix { grid-template-rows: auto 1fr; }
+  .detail-look .dgrid.mix > :is(.dmain, .daside) { display: flex; }
+  .detail-look .dgrid.mix > * > * { order: 0; }
+  .detail-look .dgrid.mix > .dmain { grid-row: 1; }
+  .detail-look .dgrid.mix > .daside { grid-row: 1 / span 2; }
+  .detail-look .dgrid.mix > .more-fold { grid-row: 2; }
   .detail-look .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }  /* 같은 링크가 접촉 이력과 위 줄에 있다. w 키는 이 링크의 주소를 그대로 쓴다 */
 }
 .detail-look:has(> .nextstep) > .page-header h1 { font-size: var(--fs-name); }

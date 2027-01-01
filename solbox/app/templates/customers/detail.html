@@ -13,7 +13,7 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% include "_next_step.html" %}{# 진행 중 영업기회 → 니즈 → 활동 기록 차례로 하나 #}
 {% set opps_card, needs_card = cards.get("R27:opportunity"), cards.get("R10:customer_need") %}
-<div class="dgrid flow">
+<div class="dgrid mix">
   <div class="dmain">
     {% include "customers/_met.html" %}
     {{ main_cards([cards["D6"]] if cards.get("D6") else [], fu_rows, show_empty=false) }}{# 남은 후속 조치: 홈과 같은 완료 체크 #}
