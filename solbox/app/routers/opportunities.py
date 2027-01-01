@@ -42,7 +42,7 @@ def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | Non
     customer = db.get(Customer, cid) if cid is not None else None
     needs = [SimpleNamespace(id=n.id, name=opps.need_label(n)) for n in opps.bundlable_needs(db, cid, opp)]
     return render(
-        request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
+        request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200, note_max=opps.NOTE_MAX,
         form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, handover=handover, dup_ok=dup_ok, source=source, more=more, from_needs=from_needs, customer=customer, customers=search_by_name(db, Customer),
         bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
@@ -73,8 +73,8 @@ class WinForm:
     """폼의 수주 확정 칸 ('27 목표). `present` 는 숨은 칸 win=1 이 왔는지: 고치기 폼만 보낸다 (새로 만들 때는 아직 수주가 아니다)."""
 
     def __init__(self, win: str = Form(""), won_approved_on: str = Form(""), won_amount: str = Form(""), won_approval_ref: str = Form(""),
-                 joint_win: str = Form(""), joint_with: str = Form("")):
-        self.present = bool(win)
+                 joint_win: str = Form(""), joint_with: str = Form(""), note: str | None = Form(None)):
+        self.present, self.note = bool(win), note  # note = 이긴 까닭의 메모. 수주로 바꾸는 화면과 같은 이름이고, 칸이 오지 않은 폼은 적어 둔 메모를 건드리지 않는다
         self.typed = {"won_approved_on": won_approved_on.strip(), "won_amount": won_amount.strip(), "won_approval_ref": won_approval_ref.strip(),
                       "joint_win": bool(joint_win), "joint_with": joint_with.strip()}
 
@@ -490,7 +490,7 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
 def _stored_form(db: Session, opp: Opportunity) -> dict:
     """저장된 값으로 채운 폼 값: 수정 화면과 바로 고치기가 같은 것을 쓴다."""
     return {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
-            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
+            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp), "close_note": opp.close_note or ""}
 
 
 @router.get("/{opportunity_id}/edit")
@@ -523,7 +523,8 @@ def update(
     values, error = _parse(db, name, customer_id, bm_id, memo)
     values["memo"] = opps.same_lines(values["memo"], opp.memo)
     form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp)),
-            **(wf.typed if wf.present else opps.win_form(opp))}
+            **(wf.typed if wf.present else opps.win_form(opp)), "close_note": opp.close_note or ""}
+    win_note = opps.same_lines(wf.note.strip(), opp.close_note) if wf.present and wf.note is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON else None
     typed = {**values, "business_types": ontology.business_types_text(bt.codes)} if bt.present else dict(values)
     stored = {**{f: getattr(opp, f) for f in values}, "business_types": ontology.business_types_text(opp.business_types)}
     if pf.present:  # 진행 칸도 견준다 (담당은 이름표가 없는 번호 칸이라 diff_fields 가 건너뛴다)
@@ -532,6 +533,9 @@ def update(
     if wf.present:  # 수주 확정 칸도 견준다 (공동 수주 체크는 예/아니요 글로)
         typed.update({**wf.typed, "joint_win": "예" if wf.typed["joint_win"] else "아니요"})
         stored.update({**opps.win_form(opp), "joint_win": "예" if opp.joint_win else "아니요"})
+    if win_note is not None:
+        form["close_note"] = typed["close_note"] = win_note
+        stored["close_note"] = opp.close_note or ""
     if conflict := guards.check_rev(opp, rev, values=typed, stored=stored):
         return _form_page(request, db, form, opp, conflict=conflict)
     error = error or (bts.codes_problem(bt.codes) if bt.present else None)
@@ -547,6 +551,8 @@ def update(
         return _form_page(request, db, form, opp, duplicate=dup)
     before = opps.dependents(db, opp)
     needs_before = {n.id for n in opps.needs_of(db, opp)}
+    if win_note is not None:
+        opp.close_note = win_note[:opps.NOTE_MAX]
     for field, value in {**values, **progress, **win}.items():
         setattr(opp, field, value)
     if bt.present:
@@ -788,7 +794,7 @@ def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = ""
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
         make_project=make_project, project_name=opp.name if project_name is None else project_name,
-        win={**(win := {**opps.win_form(opp), "won_amount": opps.won_amount_first(opp)["text"], **(win or {})}), "guess": opps.is_guess(opp, win["won_amount"])}, WON_GUESS=opps.WON_GUESS,
+        win={**(win := {**opps.win_form(opp), "won_amount": opps.won_amount_first(opp)["text"], **(win or {})}), "guess": opps.is_guess(opp, win["won_amount"]), "as_first": opps.untouched_amount(opp, win["won_amount"])}, WON_GUESS=opps.WON_GUESS, this_year=_today().year,
     )
 
 

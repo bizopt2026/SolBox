@@ -1882,6 +1882,19 @@
     day.addEventListener("change", draw);
     draw();
   });
+  // 올해가 아닌 결재일이면 어느 해 실적인지 그 칸 밑에서 말한다
+  document.querySelectorAll("[data-year-of]").forEach(function (say) {
+    var day = document.getElementById(say.getAttribute("data-year-of"));
+    if (!day) return;
+    function draw() {
+      var year = day.value.slice(0, 4), other = /^[12]\d{3}$/.test(year) && year !== say.getAttribute("data-year");
+      say.textContent = other ? year + "년 실적이에요." : "";
+      say.hidden = !other;
+    }
+    day.addEventListener("input", draw);
+    day.addEventListener("change", draw);
+    draw();
+  });
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
   }, true);
