@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, confirm_link, same_name_hint, meta_card %}
 {% from "_related.html" import related_card %}
-{% from "_followups.html" import fu_item %}
+{% from "_followups.html" import fu_item, fu_notice %}
 {% from "_look_rows.html" import rows_of %}
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
 {% set edit = "/customers/" ~ customer.id ~ "/edit" %}
+{{ fu_notice(toggled, "/customers/" ~ customer.id) }}
 {# 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-3): 지금 할 일 → 접촉 이력(휴대폰은 이것이 먼저) → 기본 정보·담당자(PC 는 오른쪽) → 영업기회·니즈 → 이어진 것·팀 대화 → 더 보기 하나 #}
 <div class="detail-look">
 {% call page_header(customer.name, crumbs=ui.crumbs("customer", customer.name), cls="detail") %}

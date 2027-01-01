@@ -275,7 +275,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
         results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS,
         take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
-        taken_undo=fu_lib.taken_undo(request), cont_max=today_work.CONTINUE_SHOWN,
+        taken_undo=fu_lib.taken_undo(request, db, user), cont_max=today_work.CONTINUE_SHOWN,
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM)), user) if fu_toggled else None,
         work=[w for w in work if w["n"]],
         nav_called_count=lambda: called,

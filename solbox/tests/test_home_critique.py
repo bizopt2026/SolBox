@@ -120,7 +120,7 @@ def test_take_notice_has_count_and_undo(user_client, db):
     ids = [f.id for f in a.follow_ups]
     r = user_client.post("/follow-ups/bulk", data={"ids": ids, "action": "mine"}, headers={"referer": "http://testserver/"}, follow_redirects=False)
     loc = r.headers["location"]
-    assert r.status_code == 303 and "notice=fu_mine_n.2" in loc and f"fu_taken={ids[0]}.{ids[1]}" in loc and f"fu_blank={ids[0]}" in loc
+    assert r.status_code == 303 and "notice=fu_mine_n.2" in loc and f"fu_taken={ids[0]}.{ids[1]}" in loc and "kim" not in loc and "fu_blank" not in loc  # 받기 전의 담당은 주소에 싣지 않는다
     page = user_client.get(loc).text
     assert "할 일 2건을 내 담당으로 받았어요." in page
     flash = page.split('<div class="flash ok"', 1)[1].split("</div>", 1)[0]  # 알림 한 줄 안에 되돌리기까지 (2027-01-01)
@@ -130,7 +130,7 @@ def test_take_notice_has_count_and_undo(user_client, db):
     assert page.index("flash-undo") < page.index('id="do-now"')  # 알림 자리는 제목 위 한 곳 (F9)
     db.expire_all()
     assert a.follow_ups[1].owner == "kim 과장" and a.follow_ups[1].owner_user_id is not None  # 내 이름 글은 그대로, 계정만 잇는다
-    r = user_client.post("/follow-ups/bulk", data={"ids": ids, "blank": [ids[0]], "action": "unmine"}, follow_redirects=False)
+    r = user_client.post("/follow-ups/bulk", data={"ids": ids, "action": "unmine"}, follow_redirects=False)
     assert "notice=fu_unmine" in r.headers["location"]
     db.expire_all()
     assert [(f.owner, f.owner_user_id) for f in a.follow_ups] == [("", None), ("kim 과장", None)]
@@ -143,7 +143,7 @@ def test_unmine_leaves_rows_of_others(user_client, db):
     a.follow_ups[0].owner_user_id = other.id
     db.commit()
     r = user_client.post("/follow-ups/bulk", data={"ids": [a.follow_ups[0].id], "action": "unmine"}, follow_redirects=False)
-    assert "notice=fu_mine_none" in r.headers["location"]
+    assert "notice=fu_unmine_none" in r.headers["location"]
     db.expire_all()
     assert a.follow_ups[0].owner_user_id == other.id
 
@@ -184,7 +184,7 @@ def test_first_taker_keeps_the_row(app, user_client, db):
     page = park.get(late).text
     assert "그 사이 다른 사람이 받았어요." in page and "data-flash-undo" not in page
     some = _take(park, ids)  # 하나는 먼저 받은 사람 것, 하나는 비었고, 하나는 남의 이름이 적힌 것
-    assert "fu_mine_part.1.2" in some and f"fu_taken={ids[1]}&" in some + "&" and f"fu_blank={ids[1]}" in some
+    assert "fu_mine_part.1.2" in some and f"fu_taken={ids[1]}&" in some + "&"
     assert "할 일 1건을 받았어요. 2건은 다른 사람이 먼저 받았어요." in park.get(some).text
     assert _owners(db, a) == [("kim", "kim"), ("park", "park"), ("kim 과장", None)]
     assert "notice=fu_mine&" in _take(user_client, ids[:1]) + "&"  # 두 번 눌러도 내 것 그대로
@@ -208,10 +208,10 @@ def test_take_at_the_same_time_has_one_winner(app, user_client, db):
             user = s.scalar(select(User).where(User.username == username))
             rows = [s.get(FollowUp, i) for i in ids]
             ready.wait(10)
-            taken, blank = fu_lib.take_free(s, user, rows)
+            taken = fu_lib.take_free(s, user, rows)
             s.commit()
             got[username] = [f.id for f in taken]
-            assert blank == got[username]
+            assert sorted(i for (who, i), old in fu_lib._before(s).items() if who == user.id and old[:2] == ("", None)) == sorted(got[username])  # 받은 줄만 전 담당을 기억한다
 
     threads = [threading.Thread(target=run, args=(p,)) for p in people]
     [t.start() for t in threads]
@@ -240,7 +240,7 @@ def test_undo_does_not_take_back_a_row_someone_else_took_meanwhile(app, user_cli
             fu.owner_user_id, fu.owner = park, "park"
             other.get(FollowUp, ids[2]).done = True
             other.commit()
-        given = fu_lib.give_back(mine, kim, rows, ids)
+        given = fu_lib.give_back(mine, kim, rows)
         mine.commit()
         assert [f.id for f in given] == ids[:1]
     assert _owners(db, a) == [("", None), ("park", "park"), ("kim", "kim")]
@@ -252,7 +252,7 @@ def test_late_undo_leaves_the_first_taker(app, user_client, db):
     _take(user_client, ids)
     _take(park, ids)
     r = park.post("/follow-ups/bulk", data={"ids": ids, "blank": ids, "action": "unmine"}, follow_redirects=False)
-    assert "fu_mine_none" in r.headers["location"] and _owners(db, a) == [("kim", "kim")]
+    assert "fu_unmine_none" in r.headers["location"] and _owners(db, a) == [("kim", "kim")]
     user_client.post("/follow-ups/bulk", data={"ids": ids, "blank": ids, "action": "unmine"})
     assert _owners(db, a) == [("", None)]
     _take(park, ids)

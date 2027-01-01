@@ -208,6 +208,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "fu_bulk_none": ("warn", "고른 것 가운데 남은 할 일이 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
     "fu_mine_all": ("ok", "내 할 일로 가져왔어요."),
     "fu_unmine": ("ok", "되돌렸어요. 담당이 처음대로 돌아왔어요."),
+    "fu_unmine_none": ("warn", "되돌리지 않았어요. 그사이 담당이 바뀌었거나, 끝났거나, 되돌릴 수 있는 때가 지났어요. 담당을 확인해 주세요."),
     "fu_mine_none": ("warn", "받을 할 일이 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
     # AI 동료 칸 (AI 코워크 ②)
@@ -380,6 +381,12 @@ def _taken_part_notice(value: str) -> Notice | None:
     return Notice("warn", "그 사이 다른 사람이 받았어요." if missed == 1 else f"{missed}건 모두 그 사이 다른 사람이 받았어요.")
 
 
+def _unmine_part_notice(value: str) -> Notice | None:
+    """`<되돌린 수>.<그대로 둔 수>`: 여러 건을 되돌릴 때 못 되돌린 줄이 있으면 몇 건인지 말한다 (2027-01-01)."""
+    n = _numbers(value, 2)
+    return Notice("warn", f"할 일 {n[0]}건은 처음 담당으로 되돌렸어요. {n[1]}건은 그사이 바뀌었거나 끝나서 그대로 두었어요.") if n and all(n) else None
+
+
 def _bulk_notice(value: str) -> Notice | None:
     """`<반영 수>.<건너뛴 수>` → "고른 제안 3건을 반영했어요. 1건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요." (AI 제안함 "고른 n건 반영", 클릭 줄이기 2026-12-21)"""
     parts = value.split(".")
@@ -482,6 +489,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요. 다시 남은 할 일이에요.", "done": "되돌렸어요. 다시 끝낸 일이에요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": _fu_mine_notice,
     "fu_mine_part": _taken_part_notice,
+    "fu_unmine_part": _unmine_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
