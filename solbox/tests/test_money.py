@@ -112,3 +112,12 @@ def test_every_shown_amount_reads_as_one_number():
     for value in (1_234_500_000_00, 70_000_000, 120_000_000, 25_000_000, 9_000, 3_456_780_000, 100_000_000, 999_990_000):
         plain = money.one_number(money.format_amount(value))
         assert len(re.findall(r"\d+(?:[.,]\d+)*", plain)) == 1 and money.parse_amount(plain) == money.parse_amount(money.format_amount(value)), plain
+
+
+@pytest.mark.parametrize("piece", ["1천", "1천 1", "1억1천", "1조 1억 ", "1천2백3십4천", "1,", "1 "])
+def test_a_long_repeated_text_is_read_at_once(piece):
+    import time
+
+    start = time.perf_counter()
+    money.one_number(piece * 4000)
+    assert time.perf_counter() - start < 1  # 길이만큼만 걸린다 (보통 0.1초 안)

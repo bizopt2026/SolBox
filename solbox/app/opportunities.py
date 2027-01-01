@@ -633,6 +633,11 @@ def stale_reasons(opp, today, last_touch) -> list[str]:
     return found
 
 
+def care_chip(reasons) -> str:
+    """멈춘 까닭들이 드는 칩의 주소 값 ("late" 날짜 지남 / "none" 할 일 없음, 어느 칩에도 안 들면 ""). 한 건은 한 칩에만 든다."""
+    return next((code for code, (_, picks) in ontology.OPPORTUNITY_CARE_CHIPS.items() if any(r in picks for r in reasons)), "")
+
+
 def stale_text(code: str, opp, today, last_touch) -> str:
     from app.ui import short_date
 
@@ -882,7 +887,7 @@ def week_moved_ids(db: Session, today) -> set[int]:
 
 def urgent_key(opp, today, last_touch) -> tuple:
     """목록의 "급한 순". 진행 중이 위이고, 그 안에서 챙겨야 할 건(`stale_reasons` 가 있는 건)이 모두 먼저: 할 일 날짜가 지난 건(오래된 것부터) → 예상 수주일이 지난 건 →
-    할 일이 없는 건 → 소식만 없는 건(오래된 것부터). 그다음 오늘 → 앞날 → 날짜 없는 할 일. 같으면 받은 순서 그대로."""
+    할 일이 없는 건 → 연락만 없는 건(오래된 것부터). 그다음 오늘 → 앞날 → 날짜 없는 할 일. 같으면 받은 순서 그대로."""
     if opp.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return (9, 0)
     reasons = stale_reasons(opp, today, last_touch)

@@ -1284,6 +1284,13 @@ details.dir-rest > ul { margin-top: 0; }
 .known + .known { margin-top: calc(-1 * var(--s5)); }
 .fgrid > :has(> .known):not([hidden]) + .known { margin-top: calc(-1 * var(--s5)); }
 .fgrid > .known + :has(> .known) { margin-top: calc(-1 * var(--s5)); }
+.fgrid > :has(> .known) + :has(> .known) { margin-top: calc(-1 * var(--s5)); }
+.fgrid > :has(> .known) + [hidden] + .known { margin-top: calc(-1 * var(--s5)); }
+/* 펴진 줄은 칸이므로 위아래를 칸 사이만큼 띄운다 */
+.fgrid > .known.known[open], .fgrid > .known[open] + .known { margin-top: 0; }
+.fgrid > :has(> .known[open]) { margin-top: 0; }
+.fgrid > :has(> .known[open]) + .known { margin-top: 0; }
+.fgrid > :has(> .known[open]) + :has(> .known) { margin-top: 0; }
 /* 칸 옆에 적힌 오류를 화면 맨 위에서 되풀이하지 않는다 (스크립트 없이도. 화면 읽기에는 알린다) */
 .page:has(.form-page .field-err) > p.error[role="alert"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip: rect(0 0 0 0); white-space: nowrap; }
 .form-page > .savebar.go { position: static; flex-wrap: wrap; gap: var(--s3); padding: 0; background: none; border: 0; box-shadow: none; }
@@ -1321,7 +1328,8 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 .dropzone { display: flex; flex-direction: column; gap: var(--s2); }
 .dropzone-area { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s15); min-height: 200px; padding: 28px var(--s4); text-align: center; word-break: keep-all; color: var(--ink-2); background: var(--sunken); border: 1.5px dashed var(--line-2); border-radius: var(--r); cursor: pointer; }
 .dropzone-main { font-size: var(--fs-section); font-weight: var(--fw-display); color: var(--ink); text-wrap: balance; }
-.dropzone-types { font-size: var(--fs-note); color: var(--ink-3); }
+.dropzone-types { display: block; font-size: var(--fs-note); color: var(--ink-3); }
+.drop-max { color: var(--ink-2); }  /* 개수와 크기, 음성 안내는 한 줄에 하나씩 */
 .dropzone-area:hover { border-color: var(--brand); }
 .dropzone.over .dropzone-area { border-style: solid; border-color: var(--brand); background: var(--brand-soft); }
 .dropzone-area:focus-within { border-color: var(--brand); outline: 3px solid var(--brand-soft); outline-offset: 2px; }
@@ -1374,6 +1382,8 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 
 /* 올리기 정리안 확인 */
 .plan-form { margin: 0; }
+.plan-item, .plan-item :is(input, select, textarea, summary) { scroll-margin-bottom: 110px; }  /* 고치던 칸이 휴대폰 아래 탭에 가리지 않게 */
+.plan-form { padding-bottom: 0; }  /* 저장 막대는 흐름 안의 마지막 칸이라 아래 여백을 따로 두지 않는다 */
 .plan-item { position: relative; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s4) 0; border-top: 1px solid var(--line); }  /* 상자 대신 줄: 상자는 펴서 고치는 칸에만 (입력 쉽게 3) */
 #plan-cards > .plan-item:first-child { border-top-color: var(--line-2); }
 .plan-item .plan-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); padding-right: 92px; }
@@ -1840,7 +1850,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 
 /* ---- 영업 A 단계: 영업기회 목록·상세 ---- */
 .stale-chip { display: inline-flex; align-items: center; gap: var(--s1); }
-/* 도구줄에 늘 보이는 걸러 보기 칩 둘(내 담당·챙겨야 할 건, 2027-01-01). 나머지는 "조건 고르기" 안 */
+/* 도구줄에 늘 보이는 걸러 보기 칩(내 담당·날짜 지남·할 일 없음, 2027-01-01). 나머지는 "조건 고르기" 안 */
 .tools > .tool-chips { display: inline-flex; flex-wrap: wrap; gap: var(--s2); }
 .tool-chips .chip { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--ctl); padding: 0 var(--s3); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-sm); font-weight: var(--fw-mid); }
 .tool-chips .chip.on { border-color: var(--brand); background: var(--surface); color: var(--brand-deep); font-weight: var(--fw-strong); }
@@ -2192,6 +2202,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .step-list > li { display: flex; align-items: center; gap: var(--s4); min-height: 60px; padding: var(--s25) 0; border-bottom: 1px solid var(--line); }
 .step-list b { font-weight: var(--fw-strong); } .step-list p { margin: var(--s05) 0 0; font-size: var(--fs-note); }
 .guide-flow { margin: 0 0 var(--gap); }
+.guide-memo { margin: var(--s4) 0 0; font-size: var(--fs-note); }
 .guide-flow .hsec-head { align-items: center; margin-bottom: var(--s4); padding-bottom: var(--s1); }
 .guide-flow .guide-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-flow .guide-steps a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
@@ -3216,8 +3227,6 @@ details.more-fold > summary { display: flex; flex-wrap: wrap; align-items: cente
 details.more-fold > summary > .muted { font-size: var(--fs-note); font-weight: var(--fw-text); }
 .more-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .more-body > * { margin: 0; }
-.close-too { margin: 0; }
-.close-form:has([name="make_project"]:not(:checked)) .close-too { display: none; }
 .from-note { margin: 0 0 var(--s4); padding: var(--s2) var(--s35); border: 0; word-break: keep-all; border-left: 4px solid var(--brand); }
 .bizflow { margin: 0 0 var(--gap); }
 .fl-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: var(--s3) 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
@@ -3303,16 +3312,20 @@ a.fl-v:hover { color: var(--brand); }
 .tools-plain .tool-more:not([data-active]) > summary { padding: 0 var(--s2); border-color: transparent; background: none; color: var(--brand); }
 .tools-plain .tool-more > summary { gap: 0; }
 .tools-plain .tool-more > summary::after { margin-left: var(--s2); }
-.tools-plain > .sortbar.sort-select { order: 0; margin-left: auto; }  /* 지금 순서를 적은 글자 버튼 ("급한 순"). 누르면 다른 순서가 나온다 */
-.tools-plain > .sort-select .sort-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.tools-plain > .sort-select select { min-height: var(--ctl); padding-left: var(--s2); border-color: transparent; background-color: transparent; color: var(--brand); font-weight: var(--fw-mid); cursor: pointer; }
-@media (min-width: 1100px) { .tools-plain > .sort-select ~ .tool-more:not([open]) { margin-left: 0; } }
+.tools-plain .tool-more > summary { white-space: nowrap; }
+.tools-plain .tool-more[open] > summary { width: fit-content; margin-left: auto; }  /* 펴도 오른쪽 끝에 있게 */
 .only-phone { display: none; }
-.tools-plain > .fu-bulk-mode { margin: 0; }
-.tools-plain > .fu-bulk-mode > summary { padding: 0 var(--s2); white-space: nowrap; }
-.tools-plain:has(> .fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
-.tools-plain:has(> .fu-bulk-mode[open]) > :not(.fu-bulk-mode) { display: none; }  /* 고르는 동안은 고르기 줄 하나만 */
-.tools-plain > .fu-bulk-mode[open] { position: relative; flex: 1 1 100%; }
+.tools-plain .fu-bulk-mode { margin: 0; }
+.tools-plain .fu-bulk-mode > summary { padding: 0 var(--s2); white-space: nowrap; }
+.tools-plain:has(.fu-bulk-mode[open]) { position: sticky; top: calc(var(--top-h, 0px) + var(--s1)); z-index: 15; background: var(--bg); }
+.tools-plain:has(.fu-bulk-mode[open]) > :not(.tool-more) { display: none; }  /* 고르는 동안은 고르기 줄 하나만 */
+.tools-plain .tool-more:has(.fu-bulk-mode[open]) > summary { display: none; }
+.tools-plain .tool-more-body:has(.fu-bulk-mode[open]) { margin: 0; padding: 0; background: none; }
+.tools-plain .tool-more-body:has(.fu-bulk-mode[open]) > :not(.fu-bulk-mode) { display: none; }
+.tools-plain .fu-bulk-mode[open] { position: relative; top: 0; flex: 1 1 100%; }
+.pick-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s4); margin: 0 0 var(--s4); }
+.pick-say b { font-size: var(--fs-card); font-weight: var(--fw-strong); }
+.line-table td.c-pick { width: 1%; text-align: right; white-space: nowrap; }
 
 .stage-mark { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; }
 .stage-mark.off { color: var(--ink-3); }
@@ -3354,10 +3367,11 @@ a.fl-v:hover { color: var(--brand); }
   .count-pick.six { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* 여섯 칸이면 세 칸씩 두 줄, 이름과 건수를 한 줄에 */
   .count-pick.six .cp-name { display: inline; }
   .tools-plain .tool-more:not([open]) { flex: 0 0 auto; }
+  .tools-plain > .tool-chips { gap: var(--s1); }
+  .tools-plain .tool-chips .chip { padding: 0 var(--s2); }  /* 칩 셋과 "급한 순 · 조건" 이 390px 에서 한 줄. 건수가 길면 "조건"이 통째로 내려간다 */
+  .tools-plain .tool-more:not([data-active]) > summary { padding: 0; }
   .only-phone { display: inline; }
-  .tools-plain .sort-narrow-label { display: none; }
-  .tools-plain:has(> .tool-more:not([open])) > .fu-bulk-mode:not([open]) { display: none; }
-  .tools-plain:has(> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기·정렬·여러 개 고르기는 "조건 고르기" 를 누르면 나온다 */
+  .tools-plain:has(> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }  /* 찾기 칸은 화면에 하나 (맨 위의 전체 찾기). 이 목록의 찾기 칸은 "조건" 을 누르면 나온다 */
   .tablewrap > table.line-table { table-layout: fixed; }  /* 한 줄로 줄인 이름이 표를 넓히지 않게 */
   .line-table td { padding: var(--s25) 0; }
   .line-table .lt-top { gap: var(--s3); }
