@@ -95,6 +95,7 @@ ANSWERED = {MATCH: "맞다고 확인했어요", BLANK: "비워 뒀어요", WHOLE
 FILL_IT = "이 문장을 채워 주세요"
 CAN_BE_BLANK = "아직 모르면 비워 두어도 PPT를 만들 수 있어요"
 LEFT_BLANK_AS_IS = '지금은 "{}"로 적혀 있고, 비워 두면 그대로 나가요'
+OTHER_SAY = "다른 기록의 이름이 있어 고객용 PPT에서는 이 글을 빼요. 이 제안에 맞게 고치세요"
 GONE_SAY = "글을 고쳐서 이 말은 이제 이 장에 없어요"
 ASK_WHOLE = "아는 내용이 아니면 글을 고치세요"
 _ASKS = re.compile(r"(?:여부|\?|나요|까요|는지)\s*[.?]?\s*$")
@@ -159,6 +160,8 @@ class Guide:
         if spot.kind == slide_text.WHOLE:
             named = self._named(text, sources)
             return Line(WHOLE, text, "의 원문을 열어 이 장의 내용과 같은지 보세요", *named, spot=spot) if named else Line(WHOLE, text, ASK_WHOLE, warn=True, spot=spot)
+        if checks.is_other_record(text):
+            return Line(MATCH, f'"{spot.text}"', OTHER_SAY, warn=True, edit=edit, cut=cut, spot=spot)
         asked = [n.strip() for n in text.partition(":")[2].split(",")] if text.startswith(checks.NUMBER_UNVERIFIED) else ()
         claim = slide_match.claim(spot.piece, asked)
         found = self.records.where(claim, self._open(sources))

@@ -1013,6 +1013,7 @@ class Proposal(Stamped, Base):
     group_name: Mapped[str] = mapped_column(String, default="")  # 여러 고객 제안의 대상 그룹 이름 (예: 전국 지자체)
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 여러 고객 제안의 신규 사업 (BM)
     business_types: Mapped[str] = mapped_column(String, default="")  # 검토 사업방식 (0..3, 쉼표로 이은 코드). 만들 때 영업기회·BM 에서 가져오고 바꿀 수 있다. 베타 Y
+    past_refs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # AI 가 참고한 지난 제안과, 글에서 가려낼 이름의 기록 (번호만: app/past_proposals.py). 옛 제안 건은 비어 있다
     feasibility_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 사업성 검토 완료일 ('27 목표 제안사업 기획 건수, app/goals.py)
     source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
     source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)

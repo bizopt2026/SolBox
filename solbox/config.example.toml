@@ -89,6 +89,9 @@ proposal_review = true
 # 끄려면 false. 고르기가 실패하면 지침 없이 기본 구성으로 만든다.
 proposal_skills = true
 
+# 제안을 만드는 AI 가 지난 제안의 방향과 장 순서를 참고한다 (그 제안을 보는 사람이 모두 볼 수 있는 제안만). 끄려면 false.
+proposal_past = true
+
 # 제안서 PDF 만들기 (미리보기·고객 전달용). 서버 PC 에 있는 프로그램으로 바꾼다: auto(기본) | powerpoint | libreoffice | none
 # auto 는 Windows 에서 PowerPoint 를 먼저, 안 되면 LibreOffice 를 쓴다. 둘 다 없으면 화면에 PDF 버튼이 나오지 않는다.
 # pdf_converter = "auto"

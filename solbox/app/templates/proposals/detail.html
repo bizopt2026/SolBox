@@ -158,6 +158,7 @@
   </section>
   {% endif %}
   {{ material_card("proposal", proposal, add=false) }}
+  {% if past_shown %}<section class="card hist-card" aria-labelledby="h-past"><details><summary><h2 id="h-past">AI가 참고한 지난 제안</h2> <span class="count">{{ past_shown | length }}</span></summary><ul class="sub-list">{% for x in past_shown %}<li><a href="/proposals/{{ x.id }}">{{ display_title(x) }}</a> <small class="muted">{{ target_name(x) }}</small></li>{% endfor %}</ul></details></section>{% endif %}
   {% if related %}{{ related_card(related) }}{% endif %}
   {% include "_link_history.html" %}{% include "_text_history.html" %}
   {% if can_delete %}<p class="more-delete">{{ confirm_link("/proposals/" ~ proposal.id ~ "/delete", label="지우기", cls="ghost danger", ask="이 제안을 지울까요? 만든 PPT 파일도 지워져요. 되돌릴 수 없어요.", ok="지우기") }}</p>{% endif %}
