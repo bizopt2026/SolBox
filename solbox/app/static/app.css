@@ -3369,7 +3369,7 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .dgrid.mix > .dmain { grid-row: 1; }
   .detail-look .dgrid.mix > .daside { grid-row: 1 / span 2; }
   .detail-look .dgrid.mix > .more-fold { grid-row: 2; }
-  .detail-look .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }  /* 같은 링크가 접촉 이력과 위 줄에 있다. w 키는 이 링크의 주소를 그대로 쓴다 */
+  .detail-look:has(.met-write) .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }  /* 같은 링크가 접촉 이력에 있을 때만 (고객). 없는 화면(영업기회·프로젝트)에서는 띠의 것이 유일하다. w 키는 이 링크의 주소를 그대로 쓴다 */
 }
 .detail-look .page-header .actions > .ghost:last-child { margin-right: calc(-1 * var(--s35)); }  /* 테두리 없는 "수정" 의 글자 끝을 아래 파란 버튼의 오른쪽 끝에 맞춘다 */
 .detail-look:has(> .nextstep) > .page-header h1 { font-size: var(--fs-name); }
