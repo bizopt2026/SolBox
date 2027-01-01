@@ -197,8 +197,10 @@ def test_new_page_has_multiple_file_input(user_client):
 
 def test_nav_has_upload_first(user_client, admin_client):
     for c in (user_client, admin_client):
-        side = re.search(r'<aside class="side".*?</aside>', c.get("/").text, re.S).group(0)
-        assert side.index('href="/intake/new">+ 파일 올리기') < side.index('href="/memos"')  # 올리기 버튼이 메뉴보다 먼저, 항상 보인다
+        page = c.get("/customers").text
+        side, menu = re.search(r'<aside class="side".*?</aside>', page, re.S).group(0), page.split('class="m-menu-panel"')[1]
+        assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page and "/intake/new" not in side  # 넓은 화면은 위쪽 줄에 늘 보인다 (모양 규칙 7-1)
+        assert menu.index('href="/intake/new">파일 올리기') < menu.index('href="/memos"')  # 휴대폰은 "메뉴" 맨 위
         assert re.search(r'<svg class="ni"[^>]*>.*?</svg>받은 함', side, re.S)  # 올린 파일은 받은 함 메뉴의 탭 (2026-12-21)
     html = user_client.get("/intake/new").text
     assert re.search(r'<a href="/memos" aria-current="page" title="[^"]+"><svg class="ni".*?</svg>받은 함', html, re.S)

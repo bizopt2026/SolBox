@@ -243,6 +243,17 @@ def search(db: Session, q: str) -> dict:
 
 
 # 바로 만들기 (UX 개선 2026-11-26): 검색어가 이 낱말들에 들어 있거나 이름과 맞으면 검색 결과 위에 만들기 동작을 보인다 (Ctrl+K 로 검색칸)
+def marked(label: str, q: str) -> list[tuple[str, bool]]:
+    """이름을 (글, 찾은 글자인가) 조각으로 나눈다: 미리보기가 찾은 글자만 굵게 보인다. 이름에 없으면(담당자·메모에서 찾음) 통째로 한 조각."""
+    out, words = [], [w for w in (q or "").split() if w]
+    if not words:
+        return [(label, False)]
+    for i, piece in enumerate(re.split("(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + ")", label or "", flags=re.I)):
+        if piece:
+            out.append((piece, i % 2 == 1))
+    return out or [(label, False)]
+
+
 def quick_actions(q: str, with_name: bool = False) -> list[tuple[str, str]]:
     """검색어가 동작 낱말과 맞으면 그 만들기 동작. `with_name` 이면(찾은 것이 없을 때) "'검색어'로 새 고객·솔루션·파트너" 를 함께 (UX 2026-12-02 F18)."""
     from urllib.parse import quote
