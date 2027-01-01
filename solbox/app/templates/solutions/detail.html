@@ -55,7 +55,7 @@
     {% if solution.origin_type is none and can_delete %}{# 유래가 없는 옛 등록: 리서치에서 온 것이면 사람이 옮긴다 (app/candidates.py) #}
     <form method="post" action="/research/candidates/{{ solution.id }}/move" class="to-candidate" data-confirm="이 솔루션을 리서치 자료로 옮길까요? AI 대화, 자료, 연결은 그대로 남아요."><button type="submit" class="ghost small">리서치 자료로 옮기기</button></form>
     {% endif %}
-    {% if can_delete %}<p class="more-delete"><span class="actions-danger">{{ confirm_link("/solutions/" ~ solution.id ~ "/delete", "지우기", ask=((delete_impact(solution) ~ " ") if delete_impact(solution) else "") ~ josa(solution.name, "을/를") ~ " 지울까요?") }}</span></p>{% endif %}
+    {% if can_delete %}<p class="more-delete"><span class="actions-danger">{{ confirm_link("/solutions/" ~ solution.id ~ "/delete", "지우기", ask=((delete_impact(solution) ~ " ") if delete_impact(solution) else "") ~ backup_left_note() ~ " " ~ josa(solution.name, "을/를") ~ " 지울까요?") }}</span></p>{% endif %}
     </div>
   </details>
 </div>
