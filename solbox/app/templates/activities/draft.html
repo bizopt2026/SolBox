@@ -18,7 +18,7 @@
     {{ form_token() }}
     <input type="hidden" name="raw_text" value="{{ raw_text }}">
     {% if memo_id %}<input type="hidden" name="memo_id" value="{{ memo_id }}">{% endif %}{% if chat_message %}<input type="hidden" name="chat_message" value="{{ chat_message }}">{% endif %}
-    <button type="submit">기다리지 않고 그대로 저장</button>
+    <button type="submit">정리하지 않고 저장</button>
   </form>
 </div>
 {% else %}

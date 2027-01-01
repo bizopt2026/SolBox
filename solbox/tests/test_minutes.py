@@ -314,7 +314,8 @@ def test_keep_original_only_never_reaches_ai_or_team(app, user_client, db, setti
     others = _team_world(app, db)
     m = _memo(db, notes=notes)
     assert f'name="keep" value="{m.id}"' in user_client.get("/memos").text
-    user_client.post("/memos/record", data={"keep": str(m.id), f"customer_{m.id}": "가나시청"})
+    r = user_client.post("/memos/record", data={"keep": str(m.id), f"customer_{m.id}": "가나시청"}, follow_redirects=False)
+    assert nloc(r) == "/memos?notice=memo_kept.0" and "원문은 나만 볼 수 있어요" in user_client.get(r.headers["location"]).text
     db.expire_all()
     a = db.get(Activity, m.activity_id)
     assert a.review_state == "kept" and a.raw_text == a.summary_md == "" and [x.id for x in a.customers] == [c.id]

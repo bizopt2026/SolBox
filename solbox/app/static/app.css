@@ -1307,6 +1307,7 @@ details.dir-rest > ul { margin-top: 0; }
 .savebar.go > .after-save { flex: 1 0 100%; margin: 0; color: var(--ink-3); font-size: var(--fs-note); word-break: keep-all; }
 .savebar.go > :is(.primary, .danger-fill) { min-height: var(--ctl-big); padding: 0 var(--s5); font-size: var(--fs-lead); }
 .savebar.go > .ghost { color: var(--brand); }
+.savebar.go > .linklike { min-height: var(--ctl); font-size: var(--fs-note); }  /* 둘째 길은 글자 링크로 작게: 파란 버튼과 견주지 않는다 */
 .add-fold > summary { color: var(--brand); font-weight: var(--fw-mid); cursor: pointer; min-height: 28px; }
 .add-fold[open] > summary { margin-bottom: var(--s2); }
 .new-cust { display: grid; gap: var(--s2); align-content: start; min-width: 0; }
@@ -1316,6 +1317,7 @@ details.dir-rest > ul { margin-top: 0; }
   .known > summary { min-height: var(--tap); align-items: center; }
   .form-page > .savebar.go > * { flex: none; width: 100%; justify-content: center; text-align: center; }
   .form-page > .savebar.go > .after-save { text-align: left; }
+  .savebar.go > .linklike { min-height: var(--tap); }
 }
 /* 폼 구역 */
 .formsec { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding-top: var(--s4); border-top: 1px solid var(--line); }
