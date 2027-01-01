@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from markupsafe import Markup, escape
 from sqlalchemy.orm import Session
 
-from app import checks, slide_edit, slide_match, slide_text
+from app import checks, past_proposals, slide_edit, slide_match, slide_text
 from app.korean import josa
 from app.models import Proposal, User
 from app.next_step import Action, NextStep, Say
@@ -47,6 +47,8 @@ def how_to(line: Line | None) -> str:
     """지금 펴진 첫 확인할 곳에서 누를 것: 그 줄에 있는 버튼의 이름만 말한다."""
     if line is None:
         return '맞으면 "맞아요", 다르면 "고치기"를 눌러요.'
+    if line.do:
+        return line.do
     if line.shape == GONE:
         return '"넘어가기"를 눌러요.'
     if line.shape == BLANK:
@@ -95,7 +97,9 @@ ANSWERED = {MATCH: "맞다고 확인했어요", BLANK: "비워 뒀어요", WHOLE
 FILL_IT = "이 문장을 채워 주세요"
 CAN_BE_BLANK = "아직 모르면 비워 두어도 PPT를 만들 수 있어요"
 LEFT_BLANK_AS_IS = '지금은 "{}"로 적혀 있고, 비워 두면 그대로 나가요'
-OTHER_SAY = "다른 기록의 이름이 있어 고객용 PPT에서는 이 글을 빼요. 이 제안에 맞게 고치세요"
+OTHER_SAY = '"{}" 이름이 있어 고객용 PPT에서 이 글이 빠져요. 이름을 빼고 다시 적어요'
+OTHER_DO = '"고치기"를 눌러 이름을 빼고 다시 적어요.'
+OURS_SAY = "이 제안이나 우리 회사의 이름이라 고객용 PPT에서 빠지지 않아요"
 GONE_SAY = "글을 고쳐서 이 말은 이제 이 장에 없어요"
 ASK_WHOLE = "아는 내용이 아니면 글을 고치세요"
 _ASKS = re.compile(r"(?:여부|\?|나요|까요|는지)\s*[.?]?\s*$")
@@ -123,6 +127,7 @@ class Line:
     edit: str | None = None
     cut: bool = False
     spot: Spot = Spot(slide_text.WHOLE)
+    do: str = ""  # 무엇을 누를지가 보통과 다를 때
 
     @property
     def text(self) -> str:
@@ -146,22 +151,31 @@ class Guide:
 
     def __init__(self, db: Session, user: User | None, p: Proposal, src, knowledge_dir=None):
         self.src, self.records = src, slide_match.Records(db, user, p, knowledge_dir)
+        self._db, self._p, self._others = db, p, None
+
+    def _find(self, slide: dict, text: str) -> Spot:
+        if not checks.is_other_record(text):
+            return slide_text.find(slide, text)
+        if self._others is None:
+            self._others = past_proposals.names(self._db, self._p)
+        return slide_text.find(slide, text, others=self._others)
 
     def line(self, text: str, slide: dict, sources: list[str]) -> Line:
         if text in _PLAIN:
             return Line(WHOLE, text, _PLAIN[text])
-        spot = slide_text.find(slide, text)
+        spot = self._find(slide, text)
         if spot.kind == slide_text.GONE:
-            return Line(GONE, text, GONE_SAY, spot=spot)
+            return Line(GONE, text, OURS_SAY if checks.is_other_record(text) else GONE_SAY, spot=spot)
         place = slide_edit.find(slide, spot.at, spot.piece) if spot.piece else None
         edit, cut = (place[1], slide_edit.can_cut(slide, *place)) if place is not None else (None, False)
         if spot.kind == slide_text.MISSING:
             return self._blank(text, spot, edit, cut)
+        if checks.is_other_record(text):
+            say = OTHER_SAY.format(checks.other_record_name(text))
+            return Line(MATCH, f'"{spot.text}"', say, warn=True, edit=edit, cut=cut, spot=spot, do=OTHER_DO) if spot.piece else Line(WHOLE, say, warn=True, spot=spot, do=OTHER_DO)
         if spot.kind == slide_text.WHOLE:
             named = self._named(text, sources)
             return Line(WHOLE, text, "의 원문을 열어 이 장의 내용과 같은지 보세요", *named, spot=spot) if named else Line(WHOLE, text, ASK_WHOLE, warn=True, spot=spot)
-        if checks.is_other_record(text):
-            return Line(MATCH, f'"{spot.text}"', OTHER_SAY, warn=True, edit=edit, cut=cut, spot=spot)
         asked = [n.strip() for n in text.partition(":")[2].split(",")] if text.startswith(checks.NUMBER_UNVERIFIED) else ()
         claim = slide_match.claim(spot.piece, asked)
         found = self.records.where(claim, self._open(sources))
@@ -202,8 +216,11 @@ def asks(text: str) -> bool:
     return bool(_ASKS.search(slide_text.body(text)))
 
 
-def still_there(slide: dict, text: str, typed: str = "") -> bool:
-    """문장 하나를 고치거나 뺀 뒤에도 이 항목이 가리키는 다른 문장이 남았는가: 출처에 없는 숫자가 여러 곳에 적힌 때. 방금 적은 글은 세지 않는다."""
+def still_there(slide: dict, text: str, typed: str = "", others=None) -> bool:
+    """문장 하나를 고치거나 뺀 뒤에도 이 항목이 가리키는 다른 문장이 남았는가: 출처에 없는 숫자가 여러 곳에 적힌 때. 방금 적은 글은 세지 않는다.
+    다른 기록의 이름은 방금 적은 글에 있어도 남은 것이다."""
+    if checks.is_other_record(text):
+        return slide_text.find(slide, text, others=others).kind != slide_text.GONE
     if not (text.startswith(checks.NUMBER_UNVERIFIED) or checks.is_price_mixed(text)):
         return False
     spot = slide_text.find(slide, text)
@@ -270,7 +287,7 @@ def noted(text: str, line: Line | None) -> str:
     if line is None:
         return ""
     if line.shape == MATCH:
-        return text if line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text)) else ""
+        return text if line.spot.text != text and not checks.is_other_record(text) and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text)) else ""
     if line.shape == BLANK and not asks(text):
         said = slide_text.body(text)
         return f'원래 글: "{said}"' if line.what != said and slide_text.dropped_from(text) else ""

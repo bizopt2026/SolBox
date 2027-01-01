@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from functools import lru_cache
 
-from app import checks, money
+from app import checks, money, past_proposals
 from app.korean import final_consonant
 from app.proposals import NO_SOURCE_NOTE, PAST_RESULT_CHECK, SECTION_MOVE_CHECK, SKILL_LEAK_CHECK, _numbers, _visible_texts
 
@@ -280,13 +280,24 @@ def phrase(text: str) -> str:
     return short if _is_name(short) and all(w in whole for w in short.split()) else ""  # 원래 글에 온전한 낱말로 있는 것만: "미확인" 을 "미" 로 자르지 않는다
 
 
-def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> Spot:
-    """확인 항목 `text` 가 가리키는 이 장의 글. `lines` 는 미리 센 `units(slide)`."""
+def name_gone(slide: dict, text: str) -> bool:
+    """다른 기록의 이름을 가리키는 항목인데 그 이름이 이 장에 이제 없는가: 남은 곳으로 세지 않는다 (표시는 다음 저장 때 떨어진다, `past_proposals.settle_notes`)."""
+    name = checks.other_record_name(text)
+    return bool(name) and not any(past_proposals.named(t, name) for t in _visible_texts(slide))
+
+
+def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None, others: past_proposals.Names | None = None) -> Spot:
+    """확인 항목 `text` 가 가리키는 이 장의 글. `lines` 는 미리 센 `units(slide)`. `others` 를 주면 이름이 누구의 것인지까지 본다."""
     text, title = str(text or "").strip(), _t(slide.get("title")) or "(제목 없음)"
     whole = Spot(WHOLE, clip(title, []))
     if text in (NO_SOURCE_NOTE, checks.NO_FIGURE_SOURCE_NOTE, checks.CHART_TO_TABLE_NOTE, checks.WEB_RESEARCH_CHECK) or text.startswith(checks.SOURCE_UNVERIFIED) or checks.is_material_unverified(text):
         return whole
     lines = units(slide) if lines is None else lines
+    if (name := checks.other_record_name(text)):
+        others = others or past_proposals.Names()
+        if hits := [(s, at) for s, at in lines if others.has(s, name)]:
+            return Spot(FOUND, clip(hits[0][0], [name]), hits[0][1], more=any(at != hits[0][1] for _, at in hits[1:]), piece=hits[0][0])
+        return whole if any(others.has(t, name) for t in _visible_texts(slide)) else Spot(GONE)  # 표의 머리처럼 문장으로 세지 않는 칸에 있을 수 있다
     if (dropped := dropped_from(text)):
         return Spot(MISSING, phrase(dropped))
     if text.startswith(checks.NUMBER_UNVERIFIED) or checks.is_price_mixed(text):
@@ -325,7 +336,7 @@ _PLAIN = frozenset((SECTION_MOVE_CHECK, SKILL_LEAK_CHECK, PAST_RESULT_CHECK, che
 
 def _same_as(slide: dict, text: str, lines: list[tuple[str, str]]):
     """한 번에 확인해도 되는 항목끼리 같은 값: 이 장의 같은 문장 하나를 가리키거나, 비어 있는 같은 것을 가리킬 때. 여러 문장을 가리키는 항목과 장 전체 이야기는 혼자다."""
-    if text in _PLAIN:
+    if text in _PLAIN or checks.is_other_record(text):  # 이름은 고치는 까닭이 달라 같은 문장이어도 따로 본다
         return text
     spot = find(slide, text, lines)
     if spot.piece and not spot.more:

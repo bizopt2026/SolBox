@@ -74,6 +74,11 @@ def is_other_record(text: str) -> bool:
     return str(text or "").startswith(f"{OTHER_RECORD}: ")
 
 
+def other_record_name(text: str) -> str:
+    """`other_record` 문구가 가리키는 이름. 그런 문구가 아니면 빈 글."""
+    return str(text).removeprefix(f"{OTHER_RECORD}: ").strip() if is_other_record(text) else ""
+
+
 def past_number(numbers) -> str:
     return f"{PAST_NUMBER}: {', '.join(numbers)}. 지금도 맞는지 확인해 주세요"
 

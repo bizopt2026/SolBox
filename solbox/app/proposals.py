@@ -1503,7 +1503,7 @@ def check_groups(slide: dict) -> list[list[dict]]:
     """확인할 곳마다 그 항목들(`check_items` 의 꼴과 차례). 이 장의 같은 문장을 가리키는 항목은 한 곳이다 (`slide_text.groups`). 묶음의 차례는 그 안의 첫 항목의 차례."""
     from app import slide_text
 
-    items = check_items(slide.get("needs_check"), slide.get("checked"))
+    items = [i for i in check_items(slide.get("needs_check"), slide.get("checked")) if not slide_text.name_gone(slide, i["text"])]
     if len(items) < 2:
         return [[i] for i in items]
     at = {text: n for n, texts in enumerate(slide_text.groups(slide)) for text in texts}
@@ -1579,6 +1579,10 @@ def keep_checked(old: dict, new: dict) -> dict:
 def save_outline(db: Session, p: Proposal, slides: list[dict], undo: dict | None = None) -> None:
     """구성안의 장 목록을 저장한다. 저장 시각은 늘 이전보다 커진다.
     `undo`(한 장을 바꾸기 전의 옛 장 `{"index", "slide"}`. AI 다시 쓰기가 아니라 사람이 문장 하나를 고치거나 뺀 것이면 `act` 가 함께 있다)를 주면 "되돌리기" 용으로 남기고, 주지 않으면(다른 모든 저장) 지운다: 장 번호·내용이 바뀌면 옛 장이 맞지 않는다."""
+    from app import past_proposals
+
+    if any(checks.is_other_record(n) for s in slides if isinstance(s, dict) for n in s.get("needs_check") or []):
+        slides = past_proposals.settle_notes(past_proposals.names(db, p), slides)
     now = datetime.now()
     if p.outline_updated_at is not None and now <= p.outline_updated_at:
         now = p.outline_updated_at + timedelta(microseconds=1)
