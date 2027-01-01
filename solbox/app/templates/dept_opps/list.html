@@ -12,7 +12,7 @@
 {% endset %}
 {% if notes %}<div class="filter-chips">{% for n in notes %}<a class="chip chip-x" href="{{ n["clear"] }}">{{ n.label }} <span class="chip-close" aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span></a>{% endfor %}</div>{% endif %}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "상태", params.q, none, "이름, 발주처, 담당, 팀, 비고로 찾기", outside=chip_tabs(tabs, "상태"), extra=chip_html, extra_on=extra_on, plain=true, now="사업분류로 묶음" if grouped else none) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
-{% macro head() %}<thead><tr><th>이름</th><th class="col-sec">팀·담당</th><th class="col-sec num amt">금액</th><th class="col-sec">예상 수주월</th><th class="col-sec">제안할 솔루션</th></tr></thead>{% endmacro %}
+{% macro head() %}<thead><tr><th>이름</th><th class="col-sec">팀·담당</th><th class="col-sec num amt">금액</th><th class="col-sec">예상 수주월</th><th class="col-sec">함께 제안할 것</th></tr></thead>{% endmacro %}
 {% macro row(d, cat) %}
     {% set up = upsell[d.id] %}
     {% set late = d.expected_date and d.expected_date < today and d.status_bucket == "open" %}
@@ -31,7 +31,7 @@
 {% set aig = ai_gate() %}
 {% if batch_count %}<div class="dept-ai-batch row">
   <form method="post" action="/dept-opportunities/ai-batch"><button type="submit" class="ghost"{{ ai_attrs(aig, "dept-batch-note") }}>미검토 건 AI 추천 ({{ batch_count }}건)</button></form>
-  <small class="muted">최근 생긴 순으로 한 번에 {{ batch_max }}건까지 제안할 솔루션을 찾아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
+  <small class="muted">최근 생긴 순으로 한 번에 {{ batch_max }}건까지 함께 제안할 솔루션을 찾아요. 결과는 각 건의 "AI 추천"에 초안으로 보여요.</small>
 </div>
 {% call ai_note(aig, id="dept-batch-note") %}솔루션은 각 건 상세에서 직접 붙일 수 있어요.{% endcall %}{% endif %}
 {% if pg.items and grouped %}

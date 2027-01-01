@@ -124,7 +124,7 @@ def test_dashboard_page(user_client, admin_client, db):
     _seed(db)
     r = user_client.get("/dept-opportunities")
     assert r.status_code == 200
-    for text in ("영업중", "먼저 볼 건", "솔루션별 업셀링 후보", "아직 어느 건에도 후보로 붙지 않은 솔루션 1개", "사업분류", "예상수주일 없음", "지난 날짜", "새 6", "dept-briefing"):
+    for text in ("영업중", "먼저 볼 건", "솔루션마다 함께 제안할 건", "아직 어느 건에도 후보로 붙지 않은 솔루션 1개", "사업분류", "예상수주일 없음", "지난 날짜", "새 6", "dept-briefing"):
         assert text in r.text, text
     assert 'href="/dept-opportunities/import"' not in r.text and 'href="/dept-opportunities/import"' in admin_client.get("/dept-opportunities").text
     assert "엑셀을 가져왔어요." in user_client.get(notices.with_notice("/dept-opportunities", "dept_import.done")).text

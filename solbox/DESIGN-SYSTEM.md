@@ -163,7 +163,7 @@
 | 자료 고르는 칸 | 있는 고르기 목록(`check_picker` 와 같은 `.picker`) + 근거 배지(본문 미확인 `tone-warn`, 출처 없음 `tone-bad`) + 오른쪽 "12/28 조사" 12px. 최대 높이 236, 고른 것이 맨 위 | 휴대폰 줄 높이 44 | `material_picker()` (`_materials.html`) |
 | 접은 초안 줄 | 글 한 줄(굵은 내용 + 흐린 담당·기한) 아래 "고치기" 펼침, 연결은 고른 것 아래 "바꾸기 (다른 솔루션 30개)" 펼침 | AI가 채운 값은 접힌 채로도 글로 보인다. 휴대폰 펼침 줄 높이 40 | `.row-item`, `.row-line`, `.pick-more` (`activities/_draft_parts.html`) |
 | 참고한 리서치 자료 카드 | 오른쪽 칸 카드. 줄: 이름 500 + 배지, 아래 13px 날짜와 "방향 1에 인용"/"붙여 둠", 오른쪽 `빼기`. 밑에 "맞는 자료"(`붙이기`)와 접힌 "자료 고르기" | 없음 | `material_card()` |
-| AI 업셀링 포인트 | 권할 말 15px(`--fs-card`) → 근거 자료 칩·확신 배지·솔루션 → 반영/버리기. 줄 사이 1px `--line` | 근거 자료가 없으면 '근거 없음' 모양 | `.dept-points` (`dept_opps/detail.html`) |
+| 함께 제안할 것 (AI 추천) | 권할 말 15px(`--fs-card`) → 근거 자료 칩·확신 배지·솔루션 → 반영/버리기. 줄 사이 1px `--line` | 근거 자료가 없으면 '근거 없음' 모양 | `.dept-points` (`dept_opps/detail.html`) |
 | 지금 해야 하는 이유 · 근거 자료 | AI 초안 카드 안. 문장 끝 번호(위첨자 `--brand`) → 번호 목록의 자료 칩과 근거 배지 | 자료를 쓰지 않았으면 두 칸 모두 없음 | `.why-now`, `.why-src` (`bms/detail.html`) |
 | AI 상태 | 메뉴 맨 아래 한 줄: 켜짐 8px `--ok` 점, 일하는 중 `--brand` 점, 꺼짐·실패 16px `--bad` 느낌표와 빨간 글자. 늘 글자를 함께 | 일하는 중은 점이 깜빡임. 자세한 글은 title | `_ai_status.html`, `.aistat`, `main._ai_status`, `ontology.AI_STATUS_SAY` |
 | 진행 상자 | `--sunken` 바탕, 왼쪽 4px `--brand` 띠, 깜빡이는 남색 점, 제안 작업은 진행 막대(`.progress`, 최대 480px)와 단계 줄(`.job-box-step`) | AI 작업이 끝나면 사라짐 | `.job-box` |

@@ -97,3 +97,15 @@ def test_department_list_marks_only_what_needs_a_look(user_client, db):
     _add(db, DeptOpportunity(code="D1", name="지난 건", expected_date=date(TODAY.year - 1, 3, 1), client="가나공단"), DeptOpportunity(code="D2", name="앞으로", expected_date=TODAY + timedelta(days=40)))
     rows = {re.search(r'class="row-title"[^>]*>([^<]+)', r).group(1): r for r in _rows(user_client.get("/dept-opportunities/list").text)}
     assert "지남" in rows["지난 건"] and "가나공단" in rows["지난 건"] and "지남" not in rows["앞으로"] and "발주처 없음" in rows["앞으로"]
+
+
+def test_upsell_word_is_gone_from_the_dept_screens(admin_client, db):
+    """본부 영업기회는 어디서나 "함께 제안할" 로 말한다 (2027-01-01). 저장된 자리 이름은 그대로 두고 화면의 말만 바꾼다."""
+    from app import dept_opps, materials, notices, ontology
+    _add(db, DeptOpportunity(code="U1", name="건", status_bucket="open"))
+    for url in ("/dept-opportunities", "/dept-opportunities/list", "/dept-opportunities/list?cand=1", "/dept-opportunities/themes", "/help", "/admin/jobs"):
+        page = admin_client.get(url).text
+        assert "업셀링" not in page, url
+    assert "함께 제안할 테마" in admin_client.get("/dept-opportunities").text
+    assert materials.place_names([dept_opps.CITED_PLACE, "방향 1"]) == ["함께 제안할 것", "방향 1"]
+    assert not [k for k, v in ontology.JOB_KINDS.items() if "업셀링" in v] and "업셀링" not in str(notices.NOTICES)

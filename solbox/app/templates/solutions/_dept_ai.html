@@ -10,7 +10,7 @@
     {% if user.role == "admin" or job.requester_id == user.id %}{% include "jobs/_status.html" %}{% endif %}
   {% endif %}
   {% if dv.drafts %}
-  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 본부 건의 업셀링 후보로 저장돼요.</span></p>
+  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 본부 건에 함께 제안할 솔루션으로 저장돼요.</span></p>
   <ul class="rel-list dept-ai-list">
     {% for d, x in dv.drafts %}
     <li><span class="rel-main"><a href="/dept-opportunities/{{ d.id }}">{{ d.name or d.code }}</a></span>

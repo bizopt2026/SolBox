@@ -126,9 +126,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
     "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
-    "dept_briefing_started": ("ok", "AI 업셀링 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
+    "dept_briefing_started": ("ok", "AI 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
-    "dept_themes_started": ("ok", "업셀링 테마 찾기를 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
+    "dept_themes_started": ("ok", "함께 제안할 테마를 찾기 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
     "dept_theme_drafted": ("ok", "AI 추천 초안에 담았어요. 각 건의 상세에서 확인하고 반영해 주세요."),
     "dept_theme_none": ("warn", "담을 건이 없어요 (이미 후보로 붙었거나 솔루션을 쓸 수 없게 된 건이에요)."),
     "dept_pick_drafted": ("ok", "AI 추천 초안에 담았어요. 그 건의 상세에서 확인하고 반영해 주세요."),
@@ -356,7 +356,7 @@ def _ai_stage_open_notice(value: str) -> Notice | None:
 def _dept_import_notice(value: str) -> Notice | None:
     """`dept_import.done`: 건수는 글에 넣지 않는다 (가져오기 화면의 이력과 대시보드가 가져오기 기록에서 읽어 보인다)."""
     if value == "done":
-        return Notice("ok", "엑셀을 가져왔어요. AI 업셀링 브리핑을 만들고 있어요.")
+        return Notice("ok", "엑셀을 가져왔어요. AI 브리핑을 만들고 있어요.")
     if value == "done_noai":
         return Notice("ok", "엑셀을 가져왔어요. AI가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
     return None

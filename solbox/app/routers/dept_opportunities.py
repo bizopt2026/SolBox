@@ -279,11 +279,11 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         notes.append({"label": f"후보 솔루션 '{sol.name}'" if sol else "후보 솔루션 (없는 항목)", "clear": _href(request, solution_id=None)})
     if params.month not in ("", "late", "none"):
         notes.append({"label": f"예상수주월 {params.month}", "clear": _href(request, month=None)})
-    for on, label, key in ((params.closing, "곧 마감 (3개월 안)", "closing"), (params.cand, "업셀링 후보 있음", "cand"), (params.act, "활동 기록 있음", "act")):
+    for on, label, key in ((params.closing, "곧 마감 (3개월 안)", "closing"), (params.cand, "함께 제안할 것 있음", "cand"), (params.act, "활동 기록 있음", "act")):
         if on:
             notes.append({"label": label, "clear": _href(request, **{key: None})})
     if params.theme and (found := dept_opps.theme_of(db, params.theme)) is not None:
-        notes.append({"label": f"업셀링 테마 '{found[2].get('name') or ''}'", "clear": _href(request, theme=None)})
+        notes.append({"label": f"함께 제안할 테마 '{found[2].get('name') or ''}'", "clear": _href(request, theme=None)})
     latest = dept_opps.latest_import(db)
     default = (params.bucket == "all") if params.gone else (params.bucket == "open")
     searching = not default or any((params.q, params.amt, params.review, params.ai, params.new, params.dept, params.category, params.month,

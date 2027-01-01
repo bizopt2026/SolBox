@@ -151,7 +151,7 @@ def _load_dept_point(db, user, p):
     d, sid = get_or_404(db, DeptOpportunity, _num(p["obj_id"])), _num(p["sid"])
     item = next((x for x in dept_opps.shown_suggestions(db, d) if x["lead"] == sid), None)
     if item is None:
-        raise HTTPException(status_code=404, detail="없는 AI 업셀링 포인트예요.")
+        raise HTTPException(status_code=404, detail="없는 AI 추천이에요.")
     return d, item
 
 
@@ -202,8 +202,8 @@ SPECS: tuple[Spec, ...] = (
          lambda o: f"/dept-opportunities/{o[0].id}#ai", lambda o, name: ui.crumbs("dept_opportunity", o[0].name or o[0].code, f"/dept-opportunities/{o[0].id}", "AI 추천 버리기"),
          "AI 추천", verb="버리기"),
     Spec("/dept-opportunities/{obj_id}/points/{sid}/discard", "dept_suggestion", _load_dept_point, lambda o: o[1]["materials"][0].name,
-         lambda o: f"/dept-opportunities/{o[0].id}#ai", lambda o, name: ui.crumbs("dept_opportunity", o[0].name or o[0].code, f"/dept-opportunities/{o[0].id}", "AI 업셀링 포인트 버리기"),
-         "AI 업셀링 포인트", verb="버리기"),
+         lambda o: f"/dept-opportunities/{o[0].id}#ai", lambda o, name: ui.crumbs("dept_opportunity", o[0].name or o[0].code, f"/dept-opportunities/{o[0].id}", "AI 추천 버리기"),
+         "AI 추천", verb="버리기"),
     Spec("/research/runs/{obj_id}/delete", "research_run", _load_admin(ResearchRun, "조사 실행을 찾을 수 없어요."),
          lambda o: f"{ui.short_date(o.started_at, date.today())} 조사 결과", lambda o: f"/research/runs/{o.id}",
          lambda o, name: ui.crumbs("research_run", name, f"/research/runs/{o.id}", "지우기"), "조사 결과", blocker=_run_blocker),
