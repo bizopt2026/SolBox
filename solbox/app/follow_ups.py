@@ -5,7 +5,7 @@ import re
 from datetime import date
 from typing import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import ui
@@ -69,6 +69,32 @@ def taken_undo(request) -> dict | None:
     """주소의 받은 줄 번호들 -> 되돌리기 폼에 넣을 {"ids", "blank"} (없으면 None)."""
     ids = split_ids(request.query_params.get(TAKEN_PARAM, ""))
     return {"ids": ids, "blank": [i for i in split_ids(request.query_params.get(BLANK_PARAM, "")) if i in ids]} if ids else None
+
+
+def take_free(db: Session, user, rows: Sequence[FollowUp]) -> tuple[list[FollowUp], list[int]]:
+    """아직 담당이 없는 줄만 내 담당으로 한다: 계정 담당이 없고, 담당 글이 비었거나 내 이름이다. (받은 줄, 그중 담당 글이 비어 있던 번호)를 돌려준다.
+    조건을 붙인 UPDATE 로 정하므로 두 사람이 함께 눌러도 먼저 받은 사람의 것이 그대로 남는다 (2027-01-01). 저장(commit)은 부른 쪽이 한다."""
+    from app import guards
+    from app.activity_rows import owner_matches_name
+
+    name = (user.name or user.username).strip()
+    taken, blank = [], []
+    for fu in rows:
+        text = fu.owner or ""
+        empty = not text.strip()
+        if not empty and not owner_matches_name(text, name):
+            continue
+        done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None), FollowUp.owner == text)
+                          .values(owner_user_id=user.id, owner=name if empty else text).execution_options(synchronize_session=False))
+        if done.rowcount:
+            taken.append(fu)
+            if empty:
+                blank.append(fu.id)
+    for fu in rows:
+        db.expire(fu)
+    for a in {fu.activity_id: fu.activity for fu in taken}.values():  # 바로 고친 줄은 flush 처리기가 못 본다: 활동 기록의 고친 때·사람을 여기서
+        guards.touch(a, user)
+    return taken, blank
 
 
 UNDO_PARAM = "fu_undo"  # 되돌린 뒤: 같은 자리 같은 모양의 안내를 "되돌렸어요" 로, 되돌리기 버튼 없이 (8차 비평 F13)

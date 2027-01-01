@@ -68,7 +68,7 @@ def test_deck_routes_serve_two_versions(user_client, db, settings):
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요." in page
+    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요<" in page
     c = user_client.get(f"/proposals/{p.id}/deck")
     i = user_client.get(f"/proposals/{p.id}/deck?version=internal")
     assert "_%EA%B3%A0%EA%B0%9D%EC%9A%A9.pptx" in c.headers["content-disposition"]
@@ -1068,8 +1068,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
                            ("먼 일", "", (date.today() + timedelta(days=60)).isoformat(), False))
     db.add(a)
     db.commit()
-    home = user_client.get("/?opp=all").text.split('id="h-fu"')[1].split("</section>")[0]
-    assert "전체<b>0</b>" in home and "곧 할 일 1건" in home and "(14일 이내)" in home and 'href="/follow-ups?status=soon"' in home  # 홈은 14일 안만 (1건)
+    home = user_client.get("/?opp=all").text.split('aria-labelledby="h-fu"')[1].split("</section>")[0]
+    soon = user_client.get("/?opp=all").text.split('id="h-soon"')[1]
+    assert "전체<b>0</b>" in home and "1건, 14일 이내" in soon.split("</h2>")[0] and 'href="/follow-ups?status=soon"' in soon  # 홈은 14일 안만 (1건)
     assert '내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
     page = user_client.get("/follow-ups").text
     assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)

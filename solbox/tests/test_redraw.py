@@ -442,7 +442,7 @@ def test_pages_redrawn_by_hand_stay_in_scope(app, world, desk, monkeypatch):
 def _cards(html: str) -> dict[str, list[str]]:
     """상세 화면의 "연결된 것" 카드, 속성 칸, 연결 이력 카드."""
     return {name: re.findall(rx, html, re.S) for name, rx in {
-        "related": r'<section class="card related.*?</section>', "props": r'<dl class="props">.*?</dl>', "history": r'<h2 id="h-link-hist">.*?</details>'}.items()}
+        "related": r'<section class="card related.*?</section>', "props": r'<dl class="(?:props|ki)">.*?</dl>', "history": r'<h2 id="h-link-hist">.*?</details>'}.items()}
 
 
 def test_cards_of_a_redrawn_detail_page_are_those_of_the_page_itself(app, db, world, desk):

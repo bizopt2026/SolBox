@@ -467,10 +467,6 @@ BUSINESS_TYPE_LISTS = ("solution", "bm", "opportunity")  # 위 걸러 보기가 
 SOLUTION_FIELD_SEED = ("에너지 효율", "신재생·발전", "안전·방재", "통신·네트워크", "시설 관리", "환경")  # 표가 처음 만들어질 때 이 순서로 한 번만 채운다 (관리자가 지운 값을 다시 넣지 않는다)
 SOLUTION_FIELD_NAME_MAX = 30  # 분야 이름 길이
 SOLUTION_FIELD_NONE = "분야 미지정"  # 분야가 없는 솔루션의 묶음 이름
-# 목록 화면 제목 밑 "도움말" 링크가 여는 도움말 항목 (help.html 의 details id, UX 2026-12-02 F21)
-HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "upsell", "contact": "contacts", "report": "report", "strategy": "work",
-                "initiative": "work", "bm": "work", "customer": "merge", "partner": "merge", "solution": "solution-fields", "customer_need": "needs",
-                "follow_up": "my-work", "proposal": "proposal", "activity": "memo", "intake": "upload"}
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
 # 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
 CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
@@ -552,6 +548,8 @@ ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화�
 # 직접 입력·유래 모름은 붙이지 않는다. 유래 열이 있는 유형(솔루션·활동 기록·고객·파트너)에만 해당한다. 사람이 직접 만든 기록을 "AI 초안 받기"·"AI 정리"
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
 AI_UNCHECKED = "AI가 썼어요 · 아직 확인 안 함"  # 사람이 아직 확인하지 않은 AI 글의 맨 위 줄 (app.css `.ai-draft`: 왼쪽 점선). 문구는 여기 한 곳
+AI_UNCHECKED_OPP = "AI가 썼어요 · 활동 기록과 맞는지 보고 쓰세요"  # 영업기회 상세: 확인할 거리가 바로 옆에 있어 무엇을 하면 되는지를 말한다
+AI_SUGGEST_ASK = "반영할지 골라 주세요"  # 영업기회 상세의 접힌 "AI 제안 n건"
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
 AI_GENERATED_HELP = "올리기로 AI가 정리했거나 리서치 보고서에서 AI가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
@@ -1709,7 +1707,8 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
         MainGroup("R55:initiative"),
     ),
     "opportunity": (
-        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
+        MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?opportunity_id={id}"), True),
+        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit"), True),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
         MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),
@@ -1789,7 +1788,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "bm": (("name", "이름순"), ("recent", "최근 수정순")),
-    "opportunity": (("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
     "proposal": (("recent", "최근 수정순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 수정순"), ("name", "제목순")),
     "strategy": (("recent", "최근 수정순"), ("name", "제목순")),

@@ -108,7 +108,7 @@ def create(
     mirror: KnowledgeMirror = Depends(get_mirror), fields: frozenset = Depends(submitted_fields), once: Once = Depends(form_once),
     typed: new_customer.Typed = Depends(new_customer.typed),
 ):
-    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="프로젝트 만들기")
     values, error = _parse(name, customer_id, description, period, status, memo, db, bm_id if "bm_id" in fields else None, new=nc.wanted)
     form = {**{f: "" for f in FIELDS}, **values, "customer_id": nc.pick, "new_customer": nc}
     if nc.error or error:

@@ -1,24 +1,26 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning %}
+{% from "_macros.html" import later, known, page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token, dup_warning %}
 {% block title %}파트너 {{ "수정" if partner else "만들기" }}{% endblock %}
 {% block content %}
-{{ page_header("파트너 " ~ ("수정" if partner else "만들기"), crumbs=ui.crumbs("partner", partner.name if partner else none, ("/partners/" ~ partner.id) if partner else none, "수정" if partner else "만들기"), sub=(partner.name if partner else ont.TYPES["partner"].description)) }}
+{{ page_header("파트너 " ~ ("수정" if partner else "만들기"), crumbs=ui.crumbs("partner", partner.name if partner else none, ("/partners/" ~ partner.id) if partner else none, "수정" if partner else "만들기"), sub=(partner.name if partner else none)) }}
 {{ form_error(error) }}
-<form method="post" action="{{ "/partners/" ~ partner.id if partner else "/partners" }}" class="form-page">
+<form method="post" action="{{ "/partners/" ~ partner.id if partner else "/partners" }}" class="form-page ask">
   {% if partner %}{{ rev_fields(partner, conflict, "/partners/" ~ partner.id) }}{% else %}{{ form_token() }}{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if partner else "그래도 새로 만들기") }}
-  <section class="card boxed">
-    <div class="fgrid">
-      {{ text_field("이름", "name", form.name, required=true, native_required=true, wide=true, error=error) }}
-      {{ text_field(ont.prop("partner", "aliases") ~ " (한 줄에 하나)", "aliases", form.aliases, rows=2, help="같은 회사의 영문·한글 표기나 옛 이름을 적어요 (예: SOLUM). 검색과 중복 확인에 같이 쓰여요.", error=error) }}
+  <div class="fgrid">
+    {{ text_field("이름" if partner else "어느 회사인가요?", "name", form.name, required=true, native_required=true, error=error, placeholder="예: 가나에너지") }}
+  </div>
+  {% set rest %}<div class="fgrid">
+      {{ text_field(ont.prop("partner", "aliases") ~ " (한 줄에 하나)", "aliases", form.aliases, rows=2, help="영문·한글 표기나 옛 이름. 검색과 중복 확인에 쓰여요.", error=error) }}
       {{ text_field("소개", "description", form.description, rows=3) }}
-      {{ text_field(ont.prop("partner", "contact"), "contact", form.contact, rows=3, help="대표번호·주소처럼 사람이 아닌 연락처를 적어요. 사람은 상세 화면의 담당자 카드에 더해요.") }}
+      {{ text_field(ont.prop("partner", "contact"), "contact", form.contact, rows=3, help="대표번호·주소만 적어요. 사람은 상세 화면의 담당자에 더해요.") }}
       {{ text_field("메모", "memo", form.memo, rows=3) }}
       {% set opts = [("", "없음")] %}
       {% for c in customers %}{% set _ = opts.append((c.id, c.name ~ (" (이미 연결: 파트너 " ~ c.taken_by ~ ")" if c.taken_by else ""))) %}{% endfor %}
-      {{ select_field(ont.prop("partner", "customer"), "customer_id", opts, form.customer_id) }}
-    </div>
-  </section>
-  {{ save_bar("/partners/" ~ partner.id if partner else "/partners") }}
+      {{ select_field(ont.prop("partner", "customer"), "customer_id", opts, form.customer_id, error=error) }}
+    </div>{% endset %}
+  {% set filled = ["다른 이름" if form.aliases else "", "소개" if form.description else "", "연락처" if form.contact else "", "메모" if form.memo else "", "같은 회사 고객" if form.customer_id else ""] | select | list %}
+  {{ later("다른 이름 · 소개 · 연락처 · 메모 · 같은 회사", rest, filled, ("name",), error, edit=partner) }}
+  {{ save_bar("/partners/" ~ partner.id if partner else "/partners", "저장" if partner else "파트너 만들기", after=none if partner else "만들면 이 파트너의 솔루션을 더할 수 있어요.") }}
 </form>
 {% endblock %}

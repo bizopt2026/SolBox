@@ -18,7 +18,8 @@
 {% endcall %}{% endmacro %}
 {% macro done_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "done" else none %}{% set err = ns_error if ns_error is defined and ns_open == "done" else none %}
 {% call small_form("done", "next-step") %}
-<p class="ns-hint ns-was">방금 끝낸 일: {{ opp.next_step }}</p>
+{% set was = (v.was if v else "") or opp.next_step or "" %}<input type="hidden" name="was" value="{{ was }}">
+<p class="ns-hint ns-was">방금 끝낸 일: {{ was }}{% if was != (opp.next_step or "") %}<br><b>그 사이 할 일이 바뀌었어요:</b> {{ opp.next_step or "(비움)" }}{% endif %}</p>{# 끝냈다고 누른 그 일을 말한다: 저장하는 사이 다른 사람이 할 일을 바꿨으면 바뀐 것은 따로 #}
 <div class="grow-2">{{ text_field("다음에 할 일은?", "next_step", v.next_step if v else "", error=err, placeholder="예: 수정 견적 회신", help="더 할 일이 없으면 비운 채 저장해요.") }}</div>
 {{ text_field("날짜", "next_step_due", v.next_step_due if v else "", type="date", error=err) }}
 {% endcall %}{% endmacro %}
@@ -26,7 +27,7 @@
 {% call small_form("due", "next-step") %}
 <input type="hidden" name="next_step" value="{{ v.next_step if v else (opp.next_step or "") }}">
 <div class="fld{{ ' has-error' if err }}">{# "끝냈어요" 폼의 날짜 칸과 id 가 겹치지 않게 따로 적는다 #}
-  <label for="f-new_due">새 날짜<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
+  <label for="f-new_due">새 날짜 <span class="req">꼭 적기</span></label>
   <input id="f-new_due" name="next_step_due" type="date" value="{{ v.next_step_due if v else (opp.next_step_due.isoformat() if opp.next_step_due else "") }}" required aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-new_due"{% endif %}>
   {% if err %}<p class="field-err" id="e-new_due">{{ err }}</p>{% endif %}
 </div>

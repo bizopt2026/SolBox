@@ -214,7 +214,8 @@ def test_composer_has_the_shortcut_hint(user_client, db, settings):
 # ---- 7. 홈 내 할 일 ----
 
 def _home_fu(page):
-    return page.split('id="h-fu"')[1].split("</section>")[0]
+    """모두 보기의 할 일: 오늘 할 일 구역과 곧 할 일 구역 (2027-01-01)."""
+    return page.split('aria-labelledby="h-fu"')[1].split('class="muted todo-foot"')[0]
 
 
 def test_home_my_follow_ups_switch(user_client, db, kim):
@@ -228,18 +229,18 @@ def test_home_my_follow_ups_switch(user_client, db, kim):
     db.commit()
     all_card = _home_fu(user_client.get("/?opp=all").text)
     assert "내 일" in all_card and "남의 일" in all_card and "담당 없음" in all_card
-    assert re.search(r'<a href="/" class="is-empty">내 할 일<b>0</b></a>', all_card) and re.search(r'<a href="/\?opp=all" aria-current="page">전체<b>0</b></a>', all_card)
-    mine = _home_fu(user_client.get("/?fu=mine").text)
-    rows = mine.split('class="todo-soon"')[1]
+    assert re.search(r'<a href="/\?rows=all" class="is-empty">내 할 일<b>0</b></a>', all_card) and re.search(r'<a href="/\?opp=all" aria-current="page">전체<b>0</b></a>', all_card)
+    mine = _home_fu(user_client.get("/?rows=all").text)
+    rows = mine.split('id="h-soon"')[1]
     assert "내 일" in rows and "남의 일" not in mine and "담당 없음" not in rows and "담당 없음" in mine.split("</form>")[0]  # 담당 없는 것은 받기 띠에만
-    assert re.search(r'<a href="/" aria-current="page">내 할 일<b>0</b></a>', mine)
+    assert re.search(r'<a href="/\?rows=all" aria-current="page">내 할 일<b>0</b></a>', mine)
 
 
 def test_home_my_follow_ups_empty_state_explains_how_to_become_mine(user_client, db):
     a = Activity(kind="meeting", title="회의", raw_text="r", follow_ups=[FollowUp(position=0, task="남의 일", owner="lee", due=date.today() + timedelta(days=1))])
     db.add(a)
     db.commit()
-    mine = _home_fu(user_client.get("/?fu=mine").text)
+    mine = _home_fu(user_client.get("/?rows=all").text)
     assert "담당에 내 이름을 적으면 여기에 모여요." in mine
     assert "남의 일" not in mine
 
@@ -248,7 +249,7 @@ def test_home_summary_sentence_follows_the_switch(user_client, db):
     a = Activity(kind="meeting", title="회의", raw_text="r", follow_ups=[FollowUp(position=0, task="늦은 일", owner="lee", due=date.today() - timedelta(days=3))])
     db.add(a)
     db.commit()
-    assert "기한이 지난 일 1건" in user_client.get("/?opp=all").text and "급한 일은 없어요" in user_client.get("/").text  # 지금 보는 목록과 같은 셈
+    assert "기한이 지난 일 1건" in user_client.get("/?opp=all").text and "급한 일은 없어요" in user_client.get("/?rows=all").text  # 지금 보는 목록과 같은 셈
 
 
 # ---- 8. 올리기 요약 ----
@@ -308,7 +309,7 @@ def test_sort_options_default_to_todays_order_and_whitelist(user_client, db):
 
 
 def test_default_sorts_match_the_lists_current_order():
-    assert ontology.LIST_SORTS["opportunity"][0][0] == "recent" and ontology.LIST_SORTS["proposal"][0][0] == "recent"
+    assert ontology.LIST_SORTS["opportunity"][0][0] == "urgent" and "recent" in dict(ontology.LIST_SORTS["opportunity"]) and ontology.LIST_SORTS["proposal"][0][0] == "recent"
     assert ontology.LIST_SORTS["activity"][0][0] == "date" and [c for c, _ in ontology.LIST_SORTS["activity"]] == ["date", "recent", "name"]
     for t in ("solution", "customer", "partner", "project", "bm"):
         assert ontology.LIST_SORTS[t][0][0] == "name"
