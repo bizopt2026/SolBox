@@ -894,10 +894,12 @@ def take_follow_up(
         return notices.redirect(back, "fu_mine")  # 두 번 눌렀으면 이미 내 것이다
     if fu.done or fu.owner_user_id is not None:
         return notices.redirect(back, "fu_mine_none" if fu.done else "fu_mine_part.0.1")
-    fu_lib.take(db, user, fu)
+    taken = fu_lib.take(db, user, [fu])
     db.commit()
+    if not taken:  # 읽은 뒤에 다른 사람이 먼저 받았다
+        return notices.redirect(back, "fu_mine_part.0.1")
     mirror.sync(fu.activity)
-    return _taken_redirect(back, [fu])
+    return _taken_redirect(back, taken)
 
 
 def _my_todos(db: Session, activity: Activity, user: User) -> tuple[int, bool]:
@@ -918,6 +920,12 @@ def _taken_redirect(back: str, rows: list[FollowUp], missed: int = 0):
     query.append((fu_lib.TAKEN_PARAM, fu_lib.join_ids(fu.id for fu in rows)))
     due = f".{rows[0].due:%Y%m%d}" if len(rows) == 1 and rows[0].due else ""  # 지난 날짜도 넘긴다: 날짜가 있는 일에 "언제 할지 적어요" 라고 하지 않는다 ("까지였어요")
     return notices.redirect(parts.path + "?" + urlencode(query) + (f"#{parts.fragment}" if parts.fragment else ""), f"fu_mine_part.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}{due}")
+
+
+def _taken_or_missed(back: str, taken: list[FollowUp], wanted: int):
+    """받으려던 줄 중 받은 것과, 다른 사람이 먼저 받아 못 받은 것의 수를 말한다."""
+    missed = wanted - len(taken)
+    return _taken_redirect(back, taken, missed) if taken else notices.redirect(back, f"fu_mine_part.0.{missed}")
 
 
 @follow_up_router.post("/bulk")
@@ -960,21 +968,21 @@ def bulk_follow_ups(
         db.commit()
         for a in {fu.activity.id: fu.activity for fu in taken if fu.activity is not None}.values():
             mirror.sync(a)
-        missed = len(free) - len(taken)
-        return _taken_redirect(back, taken, missed) if taken else notices.redirect(back, f"fu_mine_part.0.{missed}")
+        return _taken_or_missed(back, taken, len(free))
     if action == "mine":
         rows = [fu for fu in rows if fu.owner_user_id != user.id]  # 이미 내 것인 줄은 받은 수에 세지 않는다
     if not rows:
         return notices.redirect(back, "fu_bulk_none")
-    for fu in rows:
-        if action == "done":
+    wanted = len(rows)
+    if action == "mine":
+        rows = fu_lib.take(db, user, rows)  # 함께 누른 다른 사람이 먼저 받은 줄은 빠진다
+    else:
+        for fu in rows:
             fu.done = True
-        else:
-            fu_lib.take(db, user, fu)
     db.commit()
     for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
         mirror.sync(a)
-    return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_redirect(back, rows)
+    return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_or_missed(back, rows, wanted)
 
 
 @follow_up_router.post("/mine-all")
@@ -987,14 +995,14 @@ def take_unowned_follow_ups(
     담당 글이 있는 줄(다른 사람일 수 있다)은 건드리지 않는다."""
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(real_ids(ids)[:200]), FollowUp.done.is_(False), FollowUp.owner_user_id.is_(None)))) if ids else []
     rows = [fu for fu in visibility.visible_rows(db, user, rows) if not (fu.owner or "").strip()]  # 다른 팀 할 일은 받지 않는다
-    for fu in rows:
-        fu_lib.take(db, user, fu)
+    wanted = len(rows)
+    rows = fu_lib.take_free(db, user, rows)
     db.commit()
     for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
         mirror.sync(a)
     referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), 0)
     back = referer.split("?")[0] if referer else "/"
-    return _taken_redirect(back, rows) if rows else notices.redirect(back, "fu_mine_none")
+    return _taken_or_missed(back, rows, wanted) if wanted else notices.redirect(back, "fu_mine_none")
 
 
 @follow_up_router.post("/{follow_up_id}/toggle")
