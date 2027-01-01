@@ -110,7 +110,7 @@ def test_follow_up_bulk_done_and_mine(user_client, db):
 
 def test_help_has_toc_find_and_list_heads_link_to_it(user_client):
     page = user_client.get("/help").text
-    assert 'class="help-toc"' in page and 'id="help-find"' in page
+    assert 'id="help-find"' in page and "무엇이 궁금한가요?" in page
     from app import ontology
     for anchor in {*ontology.NAV_HELP.values(), "report", "merge", "upload", "contacts", "my-work", "memo"}:
         assert f'id="{anchor}"' in page, anchor

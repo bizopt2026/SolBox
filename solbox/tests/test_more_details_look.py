@@ -1,4 +1,5 @@
 """입찰 공고·본부 영업기회·사업 모델·사업 방향·리서치 자료 상세의 새 모양 (2027-01-01, 모양 규칙 7-8): 지금 할 일의 큰 글과 버튼, 핵심 정보, "더 보기" 하나, 되돌리기, 보기 범위. 팀 대화의 빈 화면."""
+import json
 import re
 from datetime import datetime, timedelta
 
@@ -269,6 +270,18 @@ def test_team_chat_empty_screens_say_what_to_do(app, db, world):
     alone = _page(_login(app, "noteam"), "/team-chat")
     main = re.search(r"<main.*?</main>", alone, re.S).group(0)
     assert main.count("소속 팀이 정해지면 팀 대화를 쓸 수 있어요") == 1 and "관리자에게 팀을 정해 달라고 해 주세요" in main and "<textarea" not in main and "영업기회 보기" not in main
+
+
+# ---- 도움말 ----
+
+def test_help_starts_with_a_question_and_hides_the_rest(app, db, world):
+    html = _page(world["me"], "/help")
+    main = re.search(r"<main.*?</main>", html, re.S).group(0)
+    assert main.index("무엇이 궁금한가요?") < main.index('id="help-find"') < main.index("자주 묻는 다섯 가지") and _blue(html) == []
+    assert re.findall(r'<details class="help-sec"><summary><h2 id="[^"]+">([^<]+)<', main) == ["일이 이어지는 차례", "말 뜻", "화면마다 도움말"]
+    names = json.loads(re.search(r"data-names='([^']+)'", main).group(1))
+    assert names["opportunities"] == ["sales", "영업기회"] and all(f'id="{at}"' in main for at, _name in names.values())
+    assert "찾는 말이 없어요. 다른 말로 찾아 보세요." in main and "업셀링 후보 솔루션" not in main
 
 
 def test_reading_these_pages_changes_nothing(db, world):

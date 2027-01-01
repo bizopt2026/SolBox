@@ -438,7 +438,28 @@
       for (var up = d; up; up = up.parentElement) { if (up.tagName === "DETAILS") up.open = true; }  // 묶음 안의 항목이면 묶음도 편다 (2027-01-01)
       if (d.tagName === "DETAILS") d.scrollIntoView({ block: "start" });
     };
-    openHash();
+    // 다른 화면의 "도움말"로 왔으면 그 화면의 안내를 맨 위로 옮겨 펴 둔다 (새 모양 2027-01-01)
+    var here = document.getElementById("help-here"), moved = null;
+    var bringHere = function () {
+      var id = decodeURIComponent((location.hash || "").slice(1)), d = id && document.getElementById(id), from = null;
+      if (!here || !d || howto.indexOf(d) < 0) return false;
+      try { from = new URL(document.referrer); } catch (e) { return false; }
+      if (from.origin !== location.origin) return false;
+      var names = JSON.parse(here.getAttribute("data-names")), at = from.pathname.replace(/^\/+/, ""), best = null;
+      Object.keys(names).forEach(function (key) {
+        var on = key ? at === key || at.indexOf(key + "/") === 0 : at === "";
+        if (on && names[key][0] === id && (best === null || key.length > best.length)) best = key;
+      });
+      if (best === null) return false;
+      document.getElementById("h-here").textContent = names[best][1] + " 화면의 도움말";
+      here.appendChild(d);
+      here.hidden = false;
+      d.open = true;
+      moved = d;
+      window.scrollTo(0, 0);
+      return true;
+    };
+    if (!bringHere()) openHash();
     window.addEventListener("hashchange", openHash);
     helpFind.closest("label").hidden = false;
     var none = document.getElementById("help-find-none");
@@ -446,7 +467,7 @@
     // 용어·단계 표의 줄도 거르고, 맞는 것이 없는 구역은 숨긴다. 맞은 수를 알린다 (4차 개선: "이럴 땐 이렇게"만 걸렀다)
     var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
     var flowCard = document.querySelector(".help-flow"), faqCard = document.querySelector(".help-faq");
-    var folds = Array.prototype.slice.call(document.querySelectorAll("details.help-group, details.help-sec"));  // 찾는 동안만 펴고, 지우면 다시 접는다
+    var folds = Array.prototype.slice.call(document.querySelectorAll("details.help-group, details.help-sec, details.help-keys"));  // 찾는 동안만 펴고, 지우면 다시 접는다
     var countBox = document.getElementById("help-find-count");
     var keyRows = Array.prototype.slice.call(document.querySelectorAll("dl.keys > div"));  // 단축키 표도 거른다 (7차 비평 F18)
     var findSearch = document.getElementById("help-find-search");
@@ -513,22 +534,24 @@
         r.hidden = !hit;
         if (hit && q) keyHits++;
       });
-      ["h-terms", "h-stages", "h-how", "h-keys"].forEach(function (id) {
+      ["h-terms", "h-how"].forEach(function (id) {
         var el = document.getElementById(id);
         var sec = el && el.closest("section");
         if (!sec) return;
-        var shown = id === "h-how" ? hits > 0 : id === "h-keys" ? keyHits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
+        var shown = id === "h-how" ? hits > 0 || keyHits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
         sec.hidden = !!q && !shown;
       });
       if (flowCard) flowCard.hidden = !!q;
-      if (faqCard) faqCard.hidden = !!q;
       folds.forEach(function (g) {
         if (g.classList.contains("help-group")) g.hidden = !!q && !g.querySelector(".howto-list > details:not([hidden])");
+        if (g.classList.contains("help-keys")) g.hidden = !!q && !keyHits;
         g.open = !!q;
       });
-      if (!q) howto.forEach(function (d) { d.open = false; });
+      if (!q) howto.forEach(function (d) { d.open = d === moved; });
+      if (moved) here.hidden = !!q && moved.hidden;
       var nothing = q && hits === 0 && rowHits === 0 && keyHits === 0;
-      if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
+      if (faqCard) faqCard.hidden = !!q && !nothing;  // 못 찾았으면 자주 묻는 것을 다시 보인다
+      if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 말 뜻 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
       if (none) none.hidden = !nothing;
       if (findSearch) findSearch.href = "/search?q=" + encodeURIComponent(helpFind.value.trim());
       var first = q && !nothing ? markAll(q) : null;

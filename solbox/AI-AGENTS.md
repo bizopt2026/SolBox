@@ -190,7 +190,7 @@ solbox/
 - 미리 채우기(상세 화면의 "+ …" 동작): `/activities/new?customer_id=|partner_id=|project_id=|solution_id=|opportunity_id=|dept_opportunity_id=`(`ontology.ACTIVITY_PREFILL`; 본부 영업기회는 후보 솔루션이 하나면 그 솔루션·이어진 고객도 함께; 메모 화면의 저장·AI 정리가 연결을 이어받고 `?manual=1` 은 직접 입력 폼), `/proposals/new?customer_id=|project_id=|opportunity_id=|solution_id=`(보류 솔루션이면 "직접 추가" 칸에 미리 체크, 아니면 이미 후보이므로 요청 메모에 "<이름> 중심으로 제안"), `/opportunities/new?customer_id=&need_id=`, `/projects/new?customer_id=`, `/solutions/new?partner_id=`. 모두 있는 기록일 때만 채우고 틀린 값은 무시해요. 관계 카드의 동작 주소는 `ontology.MAIN_GROUPS` 한 곳이에요(`item_action` 은 항목마다 붙는 동작).
 - 따라가서 얻는 관계는 "A 빼기 B"(`Derived.minus`)로도 정의해요(D14 "아직 제안하지 않은 솔루션" = (D1 ∪ 영업기회 검토 솔루션) − D2; 고객 상세).
 - 줄 전체 누르기·글 칸 자동 높이·저장하지 않은 변경 경고·제안 대화 Ctrl+Enter 는 `app.js` 의 JS 보강이고 없어도 동작해요.
-- 도움말 `/help`(`routers/help.py`, `help.html`): 업무 흐름 그림과 용어 풀이는 온톨로지(`HELP_GLOSSARY` 의 유형 이름·`description`)에서 만들고 "이럴 땐 이렇게"만 손으로 쓴 글이에요. 화면 동작이 바뀌면 그 글도 고쳐요. 올리기 확인 화면 맨 위 한 줄은 `intake.plan_summary`, 저장 뒤 결과 줄은 `plan["outcome"]`(`intake.outcome_text`)이에요.
+- 도움말 `/help`(`routers/help.py`, `help.html`): 일이 이어지는 차례와 말 뜻은 온톨로지(`HELP_GLOSSARY` 의 유형 이름·`description`)에서 만들고 "화면마다 도움말"만 손으로 쓴 글이에요. 화면 동작이 바뀌면 그 글도 고쳐요. 올리기 확인 화면 맨 위 한 줄은 `intake.plan_summary`, 저장 뒤 결과 줄은 `plan["outcome"]`(`intake.outcome_text`)이에요.
 
 ### 올리기 구조
 
