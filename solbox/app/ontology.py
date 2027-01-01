@@ -1178,7 +1178,7 @@ NAV_HINTS = {
 
 
 # 메뉴 이름 오른쪽에 늘 보이는 작은 글: 서로 헷갈리는 두 화면에만 둔다 (모양 규칙 7-10 다, 2027-01-01 처음 쓰는 사람 시험). 키 = NavItem.path
-NAV_SAYS = {"opportunities": "수주할 때까지", "projects": "수주한 뒤"}
+NAV_SAYS = {"opportunities": "진행 중인 건", "projects": "수주한 건"}
 
 
 # 왼쪽 메뉴 맨 아래 "도움말"이 여는 자리: 지금 메뉴에 맞는 안내 (없으면 도움말 맨 위). 키 = NavItem.path

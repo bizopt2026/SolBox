@@ -289,6 +289,7 @@ def _flow_action(o: Opportunity, proposals: list[Proposal]) -> tuple[str, str, s
 
 WHEN = {  # 보조 버튼이 단계를 바꾸는 일이면 언제 누르는지 작은 글로 알린다
     "to_proposing": "제안서를 고객에게 전했으면 제안 중으로 바꿔요.", "proposal_done": "조건을 맞추기 시작했으면 협상으로 바꿔요.", "negotiating": "결과가 나왔으면 수주로 바꿔요."}
+FINISH_AND_NEXT = "끝내고 다음 할 일 적기"  # 누르면 다음 할 일 칸이 펴진다. 바로 끝나는 활동 기록의 할 일은 "끝냈어요" (같은 이름이면 무엇이 일어날지 모른다, 2027-01-01)
 TASK_SHOWN = 40  # 띠에 보이는 할 일의 글자 수
 
 
@@ -314,7 +315,7 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     if o.stage not in ontology.OPPORTUNITY_OPEN_STAGES:
         return step("closed", Say("지금은 멈춘 건이에요.", "다시 하려면 아래에서 단계를 골라요."), "진행하지 않음")
     write = Action("할 일 적기", f"{url}?do=next#next-step", form="next")
-    finished = Action("끝냈어요", f"{url}?do=done#next-step", form="done")
+    finished = Action(FINISH_AND_NEXT, f"{url}?do=done#next-step", form="done")
     code, text, short, action = _flow_action(o, proposals)
     if o.next_step:
         task = ui.first_line(o.next_step, TASK_SHOWN) or o.next_step

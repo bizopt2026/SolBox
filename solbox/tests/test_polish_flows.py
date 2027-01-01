@@ -27,4 +27,4 @@ def test_opportunity_primary_continues_unfinished_proposal(db, user_client):
     opp.next_step = "견적 보내기"  # 적어 둔 할 일이 있으면 그것이 먼저이고, 만들던 제안은 옆 버튼에 남는다 (2027-01-01)
     db.commit()
     page = user_client.get(f"/opportunities/{opp.id}").text
-    assert "끝냈어요" in _primary(page) and f'<a class="button" href="/proposals/{open_.id}">제안 이어 하기</a>' in page
+    assert "끝내고 다음 할 일 적기" in _primary(page) and f'<a class="button" href="/proposals/{open_.id}">제안 이어 하기</a>' in page

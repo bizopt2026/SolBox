@@ -449,7 +449,7 @@ NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due"
 
 
 def parse_next_step(next_step: str, next_step_due: str, may_clear: bool = False, need_due: bool = False) -> tuple[dict, str | None]:
-    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝냈어요" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
+    """띠의 두 칸(할 일, 날짜). 할 일은 꼭 적는다. `may_clear`("끝내고 다음 할 일 적기" 폼)면 비운 채 저장할 수 있고 날짜도 함께 비운다 (날짜만 남지 않게).
     `need_due`("날짜 바꾸기" 폼)면 날짜가 비었을 때 저장하지 않고 다시 묻는다."""
     values: dict = {"next_step": " ".join((next_step or "").split())}
     if not values["next_step"] and may_clear:
@@ -704,7 +704,7 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 
 
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
-STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
+STALE_FIX = {"overdue": ("끝내고 다음 할 일 적기", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
              "no_next": ("할 일 적기", "/opportunities/{id}?do=next#next-step"),
              "close_past": ("결정될 날 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}

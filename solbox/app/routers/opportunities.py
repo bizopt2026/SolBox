@@ -120,7 +120,7 @@ def _today():
 OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 
 
-STRIP_FORMS = {"next": "할 일 바꾸기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기", "joint": "공동 수주 표시하기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`). joint 는 결재일 폼을 공동 수주를 적으러 연 것
+STRIP_FORMS = {"next": "할 일 바꾸기", "done": next_steps.FINISH_AND_NEXT, "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기", "joint": "공동 수주 표시하기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`). joint 는 결재일 폼을 공동 수주를 적으러 연 것
 NO_STEP_YET = "할 일 적기"  # 아직 할 일이 없는 건의 "next" 폼
 
 
@@ -265,7 +265,7 @@ def list_opportunities(
                   for c, label in [(c, label) for c, (label, _) in ontology.OPPORTUNITY_CARE_CHIPS.items()] + ([("1", "챙겨야 할 건")] if stale == "1" else [])]
     care_chips = [c for c in care_chips if c["count"] or c["on"]]  # 0건이면 그리지 않는다
     fu_late = _late_follow_ups(db, user, who, now) if stale == "late" and not (q.strip() or flt or type_now or ai_on or align_on or moved_on) else None
-    picking = pick == "won" and view != "board"  # 홈의 "수주 적기"로 온 때: 줄마다 "수주로 바꾸기"
+    picking = pick == "won" and view != "board"  # 홈 처음 안내의 "수주로 바꾸기"로 온 때: 줄마다 "수주로 바꾸기"
     keep_ai = [(k, v) for k, v in request.query_params.multi_items() if k not in ("ai", "page", "notice", "nt", "undo_id", "prev")]
     ai_href = ("/opportunities?" + urlencode(keep_ai + ([] if ai_on else [("ai", "1")]))).rstrip("?")
     ai_n = sum(1 for o in found if ai_all.get(o.id))
@@ -694,7 +694,7 @@ def save_next_step(
     opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""), was: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
-    """띠의 "할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
+    """띠의 "할 일 적기"·"끝내고 다음 할 일 적기"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
     `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다. `was` 는 그 폼이 본 할 일이다: 다시 그릴 때 "방금 끝낸 일" 로 말한다 (저장하지 않는다)."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     if undo:
