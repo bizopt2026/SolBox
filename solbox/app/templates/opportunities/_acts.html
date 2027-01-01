@@ -6,6 +6,5 @@
   {% set gist = ui.first_line(i.obj.summary_md, 60) if not i.badge else "" %}<small>{{ [ont.ACTIVITY_KINDS.get(i.obj.kind, ""), gist] | select | join(" · ") }}</small></div>
 {% endcall %}
 {% call(i) rows_of(needs, "rel-R26-customer_need", "아직 없어요. 고객이 필요하다고 한 것을 골라 묶어요.") %}
-  <span class="lr-key">{{ i.obj.field.name if i.obj.field else "분야 없음" }}</span>
-  <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.note %}<small>{{ i.note }}</small>{% endif %}</div>
+  <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.note and i.note != ont.NEED_SOURCE_DIRECT %}<small>{{ i.note }}</small>{% endif %}</div>
 {% endcall %}

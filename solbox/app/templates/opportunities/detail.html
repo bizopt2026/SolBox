@@ -8,7 +8,7 @@
 {# 새 모양 (2027-01-01, 디자인팀 모양 규칙): 지금 할 일 → 단계 길 → 핵심 정보(PC 는 오른쪽) → 내용 → 이어진 것·팀 대화. 자주 안 쓰는 것과 실패·보류·삭제는 "더 보기" 안 #}
 <div class="detail-look">
 {% call page_header(opp.name, crumbs=[(ont.label("opportunity"), "/opportunities"), (opp.customer.name, "/customers/" ~ opp.customer_id)], cls="detail") %}
-  <a class="button ghost" href="/opportunities/{{ opp.id }}/edit">수정</a>
+  <a class="button ghost" href="/opportunities/{{ opp.id }}/edit">고치기</a>
 {% endcall %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% set ns_forms = {"next": next_form(), "done": done_form(), "due": due_form(), "win": win_form(), "amount": amount_form()} %}
@@ -47,8 +47,13 @@
   </aside>
     {# 자주 보지 않는 것은 한곳에 접는다 (직관성 개선 2027-01-01). 스크립트 없이 펴지고, 이 안을 가리키는 주소(#checks, #origin)로 오면 브라우저가 편다 #}
     <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
-      <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 {{ checks.done }}/{{ checks.total }} · {% endif %}변경 이력 · AI 대화 · 다른 단계로 · 삭제</span></summary>
+      <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 · {% endif %}변경 이력 · AI 대화 · 다른 단계로{% if can_delete %} · 지우기{% endif %}</span></summary>
       <div class="more-body">
+    {% set types_v %}{% for code in opp.business_type_codes %}{{ ont.BUSINESS_TYPES[code] }}{{ " · " if not loop.last }}{% endfor %}{% endset %}{% set types_v = types_v | trim %}{% set make = linked_cards["proposal"].action if linked_cards["proposal"] and opp.stage != ont.OPPORTUNITY_STAGE_WON else none %}{% set blank = [] %}{% for name, v in (("contacts", opp.contacts), ("business_types", types_v), ("bm", opp.bm), ("memo", opp.memo)) if not v %}{% set _ = blank.append(ont.prop("opportunity", name)) %}{% endfor %}
+    {% if types_v or make or blank %}<section class="card more-facts" aria-label="그 밖의 정보"><dl class="ki">
+      {% if types_v %}<div class="ki-row" data-row="business_types"><dt>{{ ont.prop("opportunity", "business_types") }}</dt><dd>{{ types_v }}</dd></div>{% endif %}
+      {% if make %}<div class="ki-row"><dt>{{ ont.label("proposal") }}</dt><dd><a href="{{ make[1] }}">{{ make[0] }}</a></dd></div>{% endif %}
+    </dl>{% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% include "opportunities/_lineage.html" %}
@@ -70,7 +75,7 @@
     {{ related_card(related, hide_empty=true) }}
     {{ side_stages() }}
     {{ meta_card(meta) }}
-    {% if can_delete %}<p class="more-delete">{{ confirm_link("/opportunities/" ~ opp.id ~ "/delete", cls="ghost danger", ask=((delete_impact(opp) ~ " ") if delete_impact(opp) else "") ~ "정말 삭제할까요?") }}</p>{% endif %}
+    {% if can_delete %}<p class="more-delete">{{ confirm_link("/opportunities/" ~ opp.id ~ "/delete", "지우기", cls="ghost danger", ask=((delete_impact(opp) ~ " ") if delete_impact(opp) else "") ~ josa(opp.name, "을/를") ~ " 지울까요?") }}</p>{% endif %}
       </div>
     </details>
 </div>

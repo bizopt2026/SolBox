@@ -3335,3 +3335,8 @@ a.fl-v:hover { color: var(--brand); }
 .detail-look .dir-card.selected { padding-top: 0; border-top: 0; }
 .detail-look .ctx-direction .dir { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .detail-look .flow-hint { margin-top: 0; }
+/* 팀 대화: 글이 없으면 칸 하나만. '보내기'와 쓰는 법은 글을 쓰기 시작하면 보인다 (PC 의 옆 칸에서만. 휴대폰은 화면 전체로 열리므로 그대로) */
+@media (min-width: 1100px) {
+  .detail-look .t-card .t-list:not(:has(.t-m)) { display: none; }
+  .detail-look .t-card .t-comp:not(:focus-within):has(textarea:placeholder-shown) > .row { display: none; }
+}
