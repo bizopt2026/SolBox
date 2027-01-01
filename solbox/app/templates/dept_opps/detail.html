@@ -61,7 +61,7 @@
 {% set amount %}{{ money.format_amount(d.amount) }}{% if d.won_amount %} <small class="muted">{{ P.won_amount }} {{ money.format_amount(d.won_amount) }}</small>{% endif %}{% endset %}
 {% set side_material = has_materials("dept_opportunity", d) | trim %}
 <div class="dgrid">
-  {{ key_info([(P.client, d.client), (P.amount, amount), (P.expected_date, expected), (P.dept, [d.dept, d.team] | select | join(" · ")), (P.owner, d.owner), ("본부 상태", ont.DEPT_OPP_BUCKETS.get(d.status_bucket)), (P.review_status, ont.DEPT_OPP_JOINED if our_opps else ont.DEPT_OPP_REVIEW.get(d.review_status)), (P.memo, d.memo)], edit=base ~ "/edit") }}
+  {{ key_info([(P.client, d.client), (P.amount, amount), (P.expected_date, expected), (P.dept, [d.dept, d.team] | select | join(" · ")), (P.owner, d.owner), ("본부 상태", ont.DEPT_OPP_BUCKETS.get(d.status_bucket)), (P.review_status, ([ont.DEPT_OPP_JOINED if our_opps, ont.DEPT_OPP_REVIEW.get(d.review_status) if not our_opps or d.review_status != ont.DEPT_OPP_REVIEW_DEFAULT] | select | join(" · "))), (P.memo, d.memo)], edit=base ~ "/edit") }}
   <div class="dmain">
     <section class="card stack" id="candidates" aria-labelledby="h-cand">
       <div class="card-head"><h2 id="h-cand">함께 제안할 것{% if d.candidates %} <span class="count">{{ d.candidates | length }}</span>{% endif %}</h2></div>
@@ -86,24 +86,21 @@
     {% endif %}
   </div>
   {% set hint = hints if not our_opps and not d.customer else [] %}
-  {% if our_opps or d.customer or hint or closed or related or side_material %}
   <aside class="daside" aria-label="이어진 것">
-    {% if our_opps or d.customer or hint or closed %}
     <section class="card linked" aria-labelledby="h-linked">
       <h2 id="h-linked">이어진 것</h2>
       <dl class="ki">
         {% if our_opps %}{% call ki_row("영업기회", key="opportunity") %}<ul>{% for o in our_opps %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <small class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</small></li>{% endfor %}</ul>{% endcall %}
-        {% elif closed %}{% call ki_row("영업기회", key="opportunity") %}<a class="lk-add" href="/opportunities/new?dept_opportunity_id={{ d.id }}">영업기회 만들기</a>{% endcall %}{% endif %}
+        {% elif not (ns and ns.code == "make") %}{% call ki_row("영업기회", key="opportunity") %}<a class="lk-add" href="/opportunities/new?dept_opportunity_id={{ d.id }}">영업기회 만들기</a>{% endcall %}{% endif %}
         {% set who = d.customer or (our_opps[-1].customer if our_opps else none) %}
         {% if who %}{% call ki_row(P.customer, key="customer") %}<a href="/customers/{{ who.id }}">{{ who.name }}</a>{% endcall %}
         {% elif hint %}{% call ki_row("이 고객인가요?", key="hint") %}<ul class="dept-hints">{% for c in hint %}<li><a href="/customers/{{ c.id }}">{{ c.name }}</a> <form method="post" action="{{ base }}/customer" class="inline"><input type="hidden" name="customer_id" value="{{ c.id }}"><button type="submit" class="small" aria-label="{{ c.name }} 잇기">잇기</button></form></li>{% endfor %}</ul>{% endcall %}{% endif %}
+        {% call ki_row("활동 기록", key="activity") %}<a class="lk-add" href="/activities/new?dept_opportunity_id={{ d.id }}" data-write-here>활동 기록 쓰기</a>{% endcall %}
       </dl>
     </section>
-    {% endif %}
     {{ related_card(related, hide_empty=true) }}
     {% if side_material %}{{ material_card("dept_opportunity", d, help="붙인 자료는 AI가 추천할 때 먼저 읽어요.") }}{% endif %}
   </aside>
-  {% endif %}
   {% call more(["엑셀 원본 값", "참고할 리서치 자료" if not side_material, "이력" if link_history or text_history, "기록 정보"]) %}
     <section class="card" aria-labelledby="h-src">
       <h2 id="h-src">원본 정보 <small class="muted">(SAP, 읽기 전용)</small></h2>

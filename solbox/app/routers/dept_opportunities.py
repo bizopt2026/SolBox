@@ -300,7 +300,7 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
 
 
 # ---- 상세·수정·업셀링 후보·고객 잇기 ----
-NO_SOLUTION = ui.FieldError("업셀링 후보로 붙일 솔루션을 골라 주세요. 보류 솔루션은 고를 수 없어요.", "solution_id")
+NO_SOLUTION = ui.FieldError("함께 제안할 솔루션을 골라 주세요. 보류 솔루션은 고를 수 없어요.", "solution_id")
 NO_CUSTOMER = "고객을 찾을 수 없어요. 목록에서 다시 골라 주세요."
 BAD_REVIEW = ui.FieldError("검토 상태를 목록에서 골라 주세요.", "review_status")
 
@@ -327,7 +327,7 @@ def _detail_page(request: Request, db: Session, user: User, d: DeptOpportunity, 
         request, "dept_opps/detail.html", status_code=400 if error else 200, d=d, error=error, form=form or {"solution_id": "", "reason": ""},
         job=job, ai_running=running, position=queue_position(db, job) if running else 0, next=f"/dept-opportunities/{d.id}#ai",
         can_watch=running and (user.role == "admin" or job.requester_id == user.id),  # 진행 조각(/jobs/…/status)은 요청한 사람·관리자만 볼 수 있다
-        suggestions=suggestions, our_opps=our_opps, closed=next_step_sources.dept_closed(d),
+        suggestions=suggestions, our_opps=our_opps,
         ns=next_step_sources.for_dept(d, our_opps, len(suggestions), running, gate.ai_is_off(request), _today()),
         solutions=_solution_choices(db, d), hints=dept_opps.customer_hints(db, d),
         related=relations.related_for_page(db, d, user), meta=ui.stamp_info(db, d), today=_today(), money=money,

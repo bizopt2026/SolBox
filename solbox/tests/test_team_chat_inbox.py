@@ -43,7 +43,7 @@ def test_three_views(app, db, world):
     assert len(_rows(lee, "joined")) == 1 and "둘째 부름" in _rows(lee, "joined")[0]  # 대화마다 한 줄 (마지막 글)
     assert len(_rows(lee, "team")) == 2 and "기회 이야기" in _rows(lee, "team")[0]
     kim = _login(app, "kim")
-    assert _rows(kim) == [] and "나를 부른 글이 없어요." in kim.get("/team-chat").text
+    assert _rows(kim) == [] and "아직 온 글이 없어요" in kim.get("/team-chat").text
     assert len(_rows(kim, "joined")) == 1 and "나: @lee 둘째 부름" in _rows(kim, "joined")[0] and "새 글" not in _rows(kim, "joined")[0]  # 내가 쓴 대화
     boss = _login(app, "boss")
     assert ["기회 이야기" in r for r in _rows(boss, "joined")] == [True]
@@ -52,11 +52,12 @@ def test_three_views(app, db, world):
 
 def test_empty_words_and_no_team(app, db, world):
     lee = _login(app, "lee")
-    assert "아직 낀 대화가 없어요." in lee.get("/team-chat?view=joined").text
-    assert "우리 팀 대화가 아직 없어요. 영업기회나 고객을 열어 첫 글을 남겨 보세요." in lee.get("/team-chat?view=team").text
+    assert "아직 낀 대화가 없어요" in lee.get("/team-chat?view=joined").text
+    team = lee.get("/team-chat?view=team").text
+    assert "우리 팀 대화가 아직 없어요" in team and "고객이나 영업기회 화면에서 팀에 글을 남길 수 있어요." in team
     none = _login(app, "choi").get("/team-chat").text
     assert team_chat.NO_TEAM in none and "모두 읽음" not in none
-    assert re.search(r"<button[^>]* disabled>모두 읽음", lee.get("/team-chat").text)
+    assert "모두 읽음" not in lee.get("/team-chat").text  # 읽을 글이 없으면 버튼도 없다 (새 모양 2027-01-01)
 
 
 def test_numbers_on_the_menu_tab_and_home(app, db, world):

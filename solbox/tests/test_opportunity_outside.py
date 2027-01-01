@@ -118,7 +118,7 @@ def test_dept_opportunity_marks_fit_the_viewer(db, world, customer):
         assert "물류센터 구축" not in now_["dash"] and "남은 건" in now_["dash"] and "미검토</small><strong>1건" in now_["dash"]
         assert "물류센터 구축" not in now_["todo"] and "남은 건" in now_["todo"]
         assert "물류센터 구축" in now_["list"] and ontology.DEPT_OPP_JOINED in now_["list"] and "미검토 1" in now_["group"]
-        box = now_["detail"][now_["detail"].index('id="h-mine"'):]
+        box = now_["detail"][now_["detail"].index('id="h-key"'):]
         assert ontology.DEPT_OPP_JOINED in box[:box.index("</section>")] and "미검토" not in box[:box.index("</section>")] and f"/opportunities/{o.id}" in box
 
 

@@ -48,7 +48,7 @@
       {% endfor %}
       </div>
     {% endmacro %}
-    {% macro again() %}{% if not ns or ns.code not in ("ideas", "choose") %}<form method="post" action="{{ url }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>{{ "AI 안 다시 만들기" if bm.ideas else "AI 안 받기" }}</button></form>{% endif %}{% endmacro %}
+    {% macro again() %}{% if not ns or ns.code != "ideas" %}<form method="post" action="{{ url }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>{{ "AI 안 다시 만들기" if bm.ideas else "AI 안 받기" }}</button></form>{% endif %}{% endmacro %}
     {% macro plan() %}{% if filled %}
     <section class="card" aria-labelledby="h-plan">
       <div class="card-head"><h2 id="h-plan">어떻게 버는지</h2></div>

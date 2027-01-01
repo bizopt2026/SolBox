@@ -83,6 +83,12 @@ def test_bid_page(db, world):
     assert "공고번호" in more and "배정예산 2.5억" in more
 
 
+def test_late_bid_can_still_become_an_opportunity(db, world):
+    n = _bid(db, closes_at=datetime.now() - timedelta(days=2))
+    html = _page(world["me"], f"/bids/{n.id}")
+    assert _strip(html) == "" and "에 마감했어요" in html and _blue(html) == [] and f'<a class="lk-add" href="/opportunities/new?bid_notice_id={n.id}">' in html
+
+
 def test_star_is_before_the_name_and_works_without_a_script(db, world):
     n = _bid(db)
     html = _page(world["me"], f"/bids/{n.id}")
@@ -206,7 +212,7 @@ def test_business_model_counts_only_what_i_can_see(db, world):
     db.commit()
     _opp(db, world, by="sechan", name="비공개 건", bm_id=b.id)
     mine, theirs = _page(world["me"], f"/bms/{b.id}"), _page(world["other"], f"/bms/{b.id}")
-    assert "아직 쓴 곳이 없어요" in _strip(mine) and "비공개 건" not in mine
+    assert "아직 쓴 곳이 없어요" in _strip(mine) and "비공개 건" not in mine and "진행 중 영업기회" not in mine
     assert "영업기회 1건에서 쓰는 중" in _text(_strip(theirs))
 
 
