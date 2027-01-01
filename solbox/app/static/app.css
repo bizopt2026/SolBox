@@ -2637,6 +2637,8 @@ button.star { border: 0; background: none; box-shadow: none; min-width: 2.25rem;
 button.star:hover { color: var(--warn); background: none; }
 button.star.on { color: var(--warn); }
 .bid-status .bad { color: var(--bad); }
+.cand-how { color: var(--ink-2); font-size: var(--fs-note); }
+.cand-how > .help { margin: var(--s2) 0 0; }
 .cand-list { list-style: none; margin: 0; padding: 0; }
 /* 파트너 후보 줄: 접힌 두 줄(이름·낙찰 수 / 지역·최근 낙찰) + 오른쪽 등록. 이름을 누르면 회사 정보와 최근 낙찰을 펼친다 */
 .cand-list > li { border-top: 1px solid var(--line); }
@@ -3129,6 +3131,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 /* 받은 함 › 팀 대화 */
 .t-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: 0 0 var(--s3); }
 .t-inbox-tools .seg { margin: 0; }
+.t-todo { margin: 0 0 var(--s4); color: var(--ink-2); }
+.t-todo > b { color: var(--ink); font-size: var(--fs-card); font-weight: var(--fw-strong); }
 .t-inbox { list-style: none; margin: 0 0 var(--gap); padding: 0; border: 0; border-top: 1px solid var(--line-2); }
 .t-inbox > li + li { border-top: 1px solid var(--line); }
 .t-inbox a { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 var(--s3); align-items: center; min-height: 64px; padding: var(--s25) var(--s35); color: var(--ink); }

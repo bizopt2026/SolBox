@@ -28,7 +28,7 @@
     <p class="muted" role="status">AI가 함께 제안할 것을 찾고 있어요 (보통 1분 안에). 끝나면 여기에 보여요.</p>
     {% if can_watch %}{% include "jobs/_status.html" %}{% endif %}
   {% else %}
-    {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 추천을 받지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 적은 내용은 그대로 있어요. 다시 받아 주세요.</p>{% endif %}
+    {% if job and job.status == "failed" %}<p class="error" role="alert"><b>AI 추천을 받지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 적은 내용은 그대로 있어요.</p>{% endif %}
     {% if suggestions %}
     <div class="ai-draft"><h3 id="h-ai" class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">근거 자료를 보고 골라 주세요.</span></h3>
     <ul class="dept-points">
@@ -57,7 +57,7 @@
 {% if finding %}{% set pick_html %}{{ pick_form() }}{% endset %}{% set ns_forms, ns_open = {"pick": pick_html}, "pick" if pick_open else none %}{% endif %}
 {% include "_next_step.html" %}
 {% if flash and request.query_params.get("undo_id") and not our_opps %}{% for c in d.candidates if c.solution_id | string == request.query_params.get("undo_id") and c.source != "ai" %}<form method="post" action="{{ base }}/candidates/{{ c.solution_id }}/remove" class="stage-undo" data-flash-undo><span class="muted">방금 {{ josa(c.solution.name, "을/를") }} 골랐어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endfor %}{% endif %}
-{% if not ns %}<p class="stage-side-now"><b>{% if d.review_status == "skip" %}함께 제안할 것이 없다고 표시했어요{% elif not d.active %}본부 엑셀에서 빠진 건이에요{% elif d.status_bucket == "won" %}본부가 수주했어요{% else %}본부가 제외했어요{% endif %}</b>{% if d.review_status == "skip" %} 다시 보려면 "고치기"에서 {{ P.review_status }}를 바꿔요{% endif %}</p>{% endif %}
+{% if not ns %}<p class="stage-side-now"><b>{% if d.review_status == "skip" %}함께 제안할 것이 없다고 표시했어요{% elif not d.active %}본부 엑셀에서 빠진 건이에요{% elif d.status_bucket == "won" %}본부가 수주했어요{% else %}본부가 제외했어요{% endif %}</b>{% if d.review_status != "skip" %} 지금 할 일은 없어요{% endif %}{% if d.review_status == "skip" %} 다시 보려면 "고치기"에서 {{ P.review_status }}를 바꿔요{% endif %}</p>{% endif %}
 {% set expected %}{% if d.expected_date %}{{ kdate(d.expected_date) }}{% if d.expected_date < today and d.status_bucket == "open" %} <small class="late">지났어요</small>{% endif %}{% endif %}{% endset %}
 {% set amount %}{{ money.format_amount(d.amount) }}{% if d.won_amount %} <small class="muted">{{ P.won_amount }} {{ money.format_amount(d.won_amount) }}</small>{% endif %}{% endset %}
 {% set side_material = has_materials("dept_opportunity", d) | trim %}
@@ -76,7 +76,7 @@
         {% endfor %}
       </ul>
       {% endif %}
-      {% if our_opps %}<details class="r-write"><summary class="button small ghost">다른 솔루션 더 찾기{% if suggestions %} · AI 추천 {{ suggestions | length }}개{% endif %}</summary>{{ ai_part() }}</details>
+      {% if our_opps or d.candidates or not ns %}{# 이미 골랐거나 본부가 끝낸 건: 더 찾는 일은 접어 둔다. 오류나 진행 중, "직접 고르기"로 왔을 때는 편다 #}<details class="r-write"{% if pick_open or ai_running or (job and job.status == "failed") %} open{% endif %}><summary class="button small ghost">{{ "다른 솔루션 더 찾기" if d.candidates else "그래도 찾아보기" }}{% if suggestions %} · AI 추천 {{ suggestions | length }}개{% endif %}</summary>{{ ai_part() }}</details>
       {% else %}{{ ai_part() }}{% endif %}
     </section>
     {% endif %}
@@ -106,7 +106,7 @@
   </aside>
   {% call more(["엑셀 원본 값", "참고할 리서치 자료" if not side_material, "이력" if link_history or text_history, "기록 정보"]) %}
     <section class="card" aria-labelledby="h-src">
-      <h2 id="h-src">원본 정보 <small class="muted">(SAP, 읽기 전용)</small></h2>
+      <h2 id="h-src">엑셀 원본 값 <small class="muted">SAP에서 온 값이라 여기서는 못 고쳐요</small></h2>
       <dl class="ki">
         {{ ki_row("관리코드", d.code) }}
         {{ ki_row(P.client, d.client or "–") }}
@@ -115,18 +115,18 @@
         {{ ki_row(P.status_raw, (d.status_raw or "–") ~ " · " ~ ont.DEPT_OPP_BUCKETS.get(d.status_bucket, "")) }}
         {{ ki_row(P.amount, money.format_amount(d.amount) or "–") }}
         {% if d.won_amount %}{{ ki_row(P.won_amount, money.format_amount(d.won_amount)) }}{% endif %}
-        {{ ki_row(P.expected_date, d.expected_date.isoformat() if d.expected_date else "–") }}
-        {% if d.won_date %}{{ ki_row(P.won_date, d.won_date.isoformat()) }}{% endif %}
+        {{ ki_row(P.expected_date, kdate(d.expected_date) if d.expected_date else "–") }}
+        {% if d.won_date %}{{ ki_row(P.won_date, kdate(d.won_date)) }}{% endif %}
         {{ ki_row(P.progress, (d.progress ~ "%") if d.progress is not none else "–") }}
         {{ ki_row(P.owner, d.owner or "–") }}
-        {% if d.source_updated %}{{ ki_row(P.source_updated, d.source_updated.isoformat()) }}{% endif %}
+        {% if d.source_updated %}{{ ki_row(P.source_updated, kdate(d.source_updated)) }}{% endif %}
       </dl>
     </section>
     {% if not side_material %}{{ material_card("dept_opportunity", d, help="붙인 자료는 AI가 추천할 때 먼저 읽어요.") }}{% endif %}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% call meta_card(meta) %}
-      <dt>처음 본 날</dt><dd>{{ d.first_seen_at.date().isoformat() }}</dd>
-      <dt>마지막 본 날</dt><dd>{{ d.last_seen_at.date().isoformat() }}</dd>
+      <dt>엑셀에 처음 나온 날</dt><dd>{{ kdate(d.first_seen_at) }}</dd>
+      <dt>엑셀에 마지막으로 나온 날</dt><dd>{{ kdate(d.last_seen_at) }}</dd>
     {% endcall %}
   {% endcall %}
 </div>

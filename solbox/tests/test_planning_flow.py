@@ -144,12 +144,12 @@ def test_saving_new_bm_queues_check_and_card_shows(user_client, db, worker_on):
     jobs = db.scalars(select(AIJob).where(AIJob.kind == "alignment_check")).all()
     assert [j.input for j in jobs] == [{"target_type": "bm", "target_id": b.id}]
     page = user_client.get(f"/bms/{b.id}").text
-    assert "방향과의 정렬" in page and "점검 대기 중" in page
+    assert "사업 방향과 맞는지" in page and "점검 대기 중" in page
     # 개발 단계를 바꾸면 (대기 작업이 있으니) 더 넣지 않는다, 사업 모델에는 카드가 없다
     user_client.post(f"/bms/{b.id}/stage", data={"stage": "review"})
     assert len(db.scalars(select(AIJob).where(AIJob.kind == "alignment_check")).all()) == 1
     model = BM(name="운영 BM"); db.add(model); db.commit()
-    assert "방향과의 정렬" not in user_client.get(f"/bms/{model.id}").text
+    assert "사업 방향과 맞는지" not in user_client.get(f"/bms/{model.id}").text
     edit = user_client.get(f"/bms/{model.id}/edit").text
     user_client.post(f"/bms/{model.id}", data={"_rev": _rev(edit), "name": "운영 BM", "summary": "", "target_customers": "", "revenue_model": "", "memo": ""})
     assert len(db.scalars(select(AIJob).where(AIJob.kind == "alignment_check")).all()) == 1, "사업 모델은 점검하지 않는다"

@@ -9,11 +9,12 @@
 {% block content %}
 {% set s = solution %}
 <div class="detail-look">
-{% call page_header(solution.name, crumbs=ui.candidate_crumbs(solution.name), sub=solution.summary or none, status=candidate_badge() ~ (flag(info.state) if info is defined and info else ""), cls="detail") %}<a class="button ghost" href="/solutions/{{ solution.id }}/edit">고치기</a>{% endcall %}{# 확인 안 된 자료 표시(본문 미확인·출처 없음)는 이름 옆에 늘 둔다 #}
+{% call page_header(solution.name, crumbs=ui.candidate_crumbs(solution.name), sub=(solution.summary if solution.summary not in (found[0].body if found else solution.description or "") else none), status=candidate_badge() ~ (flag(info.state) if info is defined and info else ""), cls="detail") %}<a class="button ghost" href="/solutions/{{ solution.id }}/edit">고치기</a>{% endcall %}{# 확인 안 된 자료 표시(본문 미확인·출처 없음)는 이름 옆에 늘 둔다 #}
 {# 띠의 "쓸 곳 고르기"가 그 자리에서 고르는 칸을 편다. 스크립트가 없으면 칸의 탭이 주소(?use=)로 다시 연다 #}
 {% if use is defined and use %}{% set use_box %}<div class="r-use" id="r-use" role="group" aria-label="어디에 쓸까요">{% include "research/_use.html" %}</div><p><a class="button small ghost" href="/research/candidates/{{ s.id }}">닫기</a></p>{% endset %}
 {% set ns_forms, ns_open = {"use": use_box}, ("use" if use_open else "") %}{% endif %}
 {% include "_next_step.html" %}
+{% if not ns and uses %}<p class="stage-side-now"><b>{{ uses | length }}곳에 쓰고 있어요</b> 더 붙일 곳이 있으면 "쓸 곳 고르기"를 눌러요</p>{% endif %}
 {% if chat.count %}{% include "team_chat/_entry.html" %}{% endif %}{# 리서치 자료로 옮기기 전에 솔루션에서 나눈 대화가 있을 때만 #}
 {% set partner_link %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
 {% set tag_chips %}{% if solution.tags %}<span class="chips">{% for t in solution.tags.split(",") if t.strip() %}<span class="tag">{{ t.strip() }}</span>{% endfor %}</span>{% endif %}{% endset %}
@@ -22,7 +23,7 @@
 <div class="dgrid">
   {{ key_info([("종류", info.kind if info is defined and info else ""), ("조사한 날", kdate(info.day) if info is defined and info and info.day else ""), ("근거", ont.MATERIAL_STATES.get(info.state) if info is defined and info else ""), (ont.prop("solution", "field"), solution.field.name if solution.field else ""), ("파트너", partner_link)], edit="/solutions/" ~ solution.id ~ "/edit") }}
   <div class="dmain">
-    {% set content_first = true %}
+    {% set content_first = true %}{% set added = added | rejectattr(0, "equalto", "고친 한 줄 소개") | list %}{# 한 줄 소개는 제목 밑에 이미 있다 #}
     <section class="card r-body" id="content">{% include "research/_material_body.html" %}
       <details class="r-write" id="memo"><summary class="button small ghost">메모 {{ "고치기" if solution.candidate_memo else "쓰기" }}</summary>
         <form method="post" action="/research/candidates/{{ solution.id }}/memo" class="stack"><input type="hidden" name="was" value="{{ solution.candidate_memo }}">

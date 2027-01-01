@@ -102,7 +102,7 @@ def test_ai_plan_creates_new_bm_and_ideas_can_be_applied(app, user_client, db, s
     assert b.ideas[0]["solution_ids"] == [s1.id, s2.id] and b.ideas[0]["need_ids"] == [n.id] and b.ideas[1]["business_type"] == ""
     assert b.summary == "" and b.solutions == []  # AI 결과는 초안: 쓰기 전에는 BM 칸이 그대로
     page = user_client.get(f"/bms/{b.id}").text
-    assert "이 안 쓰기" in page and "지붕 태양광 + ESS 투자형" in page and "개발 단계" in page
+    assert "이 초안 쓰기" in page and "지붕 태양광 + ESS 투자형" in page and "개발 단계" in page
     r = user_client.post(f"/bms/{b.id}/ideas/0/apply", follow_redirects=False)
     assert "notice=bm_idea_applied" in nloc(r)
     db.expire_all()
@@ -200,7 +200,7 @@ def test_failed_job_keeps_showing_earlier_ideas(user_client, db):
     job = AIJob(kind="bm_ideas", input={}, status="failed", error="시간 초과"); db.add(job); db.flush()
     b = BM(name="실패 뒤", kind="new", dev_stage="idea", ideas=[idea], active_job_id=job.id); db.add(b); db.commit()
     page = user_client.get(f"/bms/{b.id}").text
-    assert "AI 초안을 만들지 못했어요" in page and "전의 안" in page and "이 안 쓰기" in page
+    assert "AI 초안을 만들지 못했어요" in page and "전의 안" in page and "이 초안 쓰기" in page
 
 
 def test_bm_copy_tells_kind_and_stage(db, settings):

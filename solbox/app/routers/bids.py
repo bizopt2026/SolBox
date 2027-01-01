@@ -227,7 +227,7 @@ def bid_candidates(request: Request, notice_id: int, user: User = Depends(requir
 def bid_candidates_status(request: Request, notice_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
     """찾는 동안 2초마다 다시 받는 조각. 끝나면 결과를 그리고 더는 다시 받지 않는다."""
     row = get_or_404(db, BidNotice, notice_id)
-    return render(request, "bids/_candidates.html", n=row, **_cand_ctx(db, row))
+    return render(request, "bids/_candidates.html", n=row, eok=eok, **_cand_ctx(db, row))
 
 
 @router.post("/bids/{notice_id}/partner")

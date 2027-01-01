@@ -71,7 +71,8 @@ def test_page_loads_shared_script(user_client, db, settings):
 def test_insights_come_before_items(user_client, db, settings):
     run = finished_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert page.index('id="h-ins"') < page.index("설비 운영 고객에 제안 기회", page.index('id="h-ins"')) < page.index("AI 공조 제어 확산")
+    assert page.index("<h1>설비 운영 고객에 제안 기회") < page.index("AI 공조 제어 확산")  # 첫 시사점이 제목이다
+    assert 'id="h-ins"' not in page and page.count("설비 운영 고객에 제안 기회</") <= 2  # 제목과 같은 시사점은 아래에 되풀이하지 않는다
 
 
 def test_humanize_ids_drops_reference_right_after_the_name(db):

@@ -7,6 +7,7 @@
 {% if team %}
 <div class="t-inbox-tools">{{ seg(tabs, "팀 대화") }}
   {% if new or pg.items %}<form method="post" action="/team-chat/read-all" class="inline-form"><button type="submit" class="ghost"{% if not new %} disabled{% endif %}>모두 읽음</button></form>{% endif %}</div>
+{% if new and view == "me" %}<p class="t-todo"><b>나를 부른 새 글 {{ new }}건이 있어요.</b> 줄을 누르면 그 글이 열려요.</p>{% endif %}
 {% if pg.items %}
 <ul class="t-inbox">
   {% for r in pg.items %}<li><a href="{{ r.href }}">
@@ -16,7 +17,7 @@
   </a></li>{% endfor %}
 </ul>
 {{ pager(pg, request) }}
-{% else %}<div class="empty t-empty"><p><b>{{ {"me": "아직 온 글이 없어요", "joined": "아직 낀 대화가 없어요", "team": "우리 팀 대화가 아직 없어요"}[view] }}</b></p><p class="muted">고객이나 영업기회 화면에서 팀에 글을 남길 수 있어요.</p><a class="button" href="/opportunities">영업기회 보기</a></div>{% endif %}
-{% else %}<div class="empty t-empty"><p><b>{{ no_team }}</b></p><p class="muted">관리자에게 팀을 정해 달라고 해 주세요.</p></div>
+{% else %}<div class="empty t-empty"><p><b>{{ {"me": "아직 온 글이 없어요", "joined": "아직 글을 쓴 대화가 없어요", "team": "우리 팀 대화가 아직 없어요"}[view] }}</b></p><p class="muted">고객이나 영업기회 화면에서 팀에 글을 남길 수 있어요.</p><a class="button" href="/opportunities">영업기회 보기</a></div>{% endif %}
+{% else %}<div class="empty t-empty"><p><b>{{ no_team }}</b></p><p class="muted">{% if user.role == "admin" %}<a href="/admin/users">관리 › 사용자</a>에서 내 팀을 정하면 돼요.{% else %}관리자에게 팀을 정해 달라고 해 주세요.{% endif %}</p></div>
 {% endif %}
 {% endblock %}

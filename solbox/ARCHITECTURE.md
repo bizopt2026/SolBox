@@ -204,6 +204,7 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | 알림 `created.bm_new`(신규 사업을 만든 뒤), `next_step_sources.for_bm(failed=)`, 본부 상세의 `?pick=1#candidates`, 팀 대화의 직접 친 "@이름"은 `app.js` `callTyped` 가 번호로 바꿔 보냄(서버 규칙 그대로). 주소·저장 값·DB 변경 없음 | 상세와 만들기 더 쉽게 PR |
 | 2027-01-01 | `next_step_sources.py`, 틀 `_look.html`(상세들이 함께 쓰는 핵심 정보·더 보기·지우기)과 `research/_material_places.html`. 신규 사업의 단계 길은 `_look_stage.html`, 입찰 공고의 이어진 것은 `_look_linked.html`. 화면 안내용 주소 값 `?prev=`(사업 모델 단계)·`?undo_id=`(본부 건 솔루션)는 되돌리기 버튼만 그림. DB·주소 변경 없음 | 나머지 상세 새 모양 PR |
 | 2027-01-01 | 3번 `slide_match.py`·`slide_edit.py`, 주소 `/proposals/{번호}/outline/slides/{장}/spot`(문장 하나 고치기·빼기·적기), 구성안 JSON 의 장에 `handled`(고치거나 뺀 곳의 수)와 `slide_undo` 에 `act`. `…/check-all` 은 없앰. DB 변경 없음 | 구성안 확인 쉽게 PR |
 | 2027-01-01 | 3번 `outline_view.py`·`slide_text.py`. 구성안 화면 주소의 `did`(방금 한 일)와 `edit`(글 고치기를 편 채로). `proposals/` 틀에 `_slide_pic`·`_slide_content`·`_deck_notes`·`_deck_more`·`_regen`·`_linked` 더함, `_job_failed` 없앰. DB 변경 없음 | 구성안과 PPT 새 모양 PR |

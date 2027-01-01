@@ -68,7 +68,7 @@ def test_new_business_without_materials_has_no_market_story(app, user_client, db
 def test_new_business_picker_keeps_choice(user_client, db):
     m = found(db)
     page = user_client.get(f"/bm-lab/new?name=기획&material_ids={m.id}").text  # "분야로 좁혀 보기"도 같은 주소
-    assert f'name="material_ids" value="{m.id}" checked' in page and "고르지 않으면 AI가 리서치 자료를 쓰지 않아요" in page
+    assert f'name="material_ids" value="{m.id}" checked' in page and "리서치 자료는 고른 것만 읽어요" in page
     bad = user_client.post("/bm-lab", data={"name": "", "material_ids": [m.id]})
     assert bad.status_code == 400 and f'value="{m.id}" checked' in bad.text
 
@@ -105,7 +105,7 @@ def test_business_model_chat_reads_market_evidence(app, user_client, db, setting
     db.add(b)
     db.commit()
     page = user_client.get(f"/bms/{b.id}").text
-    assert "맞는 자료" in page and m.name in page and "새 수익모델을 제안해 줘" in page
+    assert "맞는 자료" in page and m.name in page and "붙인 자료는 AI 대화가 먼저 읽어요." in page
     fake_claude.set(mode="ok", result=f"구독료 모델을 권해요 ({materials.path_of(m.id)}).")
     user_client.post(f"/cowork/bm/{b.id}/threads", data={"message": "리서치 자료를 근거로 새 수익모델을 제안해 줘"})
     work(app, settings, db)
@@ -134,7 +134,7 @@ def test_next_actions_cite_recent_materials(app, user_client, db, settings, fake
     b = opportunity_ai.latest_insight(db, o.id).briefing
     assert b["next_actions"] == ["교체 시기를 묻는다", "견적을 보낸다"] and b["action_materials"] == [[m.id], []]
     part = user_client.get(f"/opportunities/{o.id}").text.split('id="brief"')[1].split("</section>")[0]
-    assert f'href="/research/candidates/{m.id}"' in part and "12/28 조사" in part
+    assert f'href="/research/candidates/{m.id}"' in part and "26.12.28 조사" in part
     assert places(db, m) == [("opportunity", "ai", "다음 행동 1")] and places(db, far) == []
 
 
