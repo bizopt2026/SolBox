@@ -145,7 +145,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "need_field_set": ("ok", "분야를 적었어요."),
     "need_field_taken": ("warn", "그 사이 분야가 적혀 있어 그대로 두었어요."),
     "direction_selected": ("ok", "방향을 골랐어요."),
-    "deck_built": ("ok", "PPT 파일을 만들었어요."),
+    "deck_built": ("ok", "PPT가 나왔어요. 내려받아 고객에게 전해요."),
     "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중이에요. 끝나면 'PPT 만들기'를 다시 눌러 주세요."),
     "deck_old": ("warn", "이 PPT 파일은 고객용·내부 검토용으로 나누기 전에 만든 것이라 내려받을 수 없어요. 아래에서 '다시 만들기'를 눌러 주세요."),
     "target_saved": ("ok", "제안 대상을 저장했어요."),

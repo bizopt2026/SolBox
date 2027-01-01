@@ -1,106 +1,65 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, source_chip, check_badge, confirm_link, ai_attrs, ai_note %}
+{% from "_macros.html" import page_header, source_chip, confirm_link, ai_attrs, ai_note, unsourced, no_source %}
+{% from "proposals/_slide_pic.html" import slide_pic %}
 {% block title %}구성안 · {{ title }}{% endblock %}
 {% block content %}
-{{ page_header("구성안 검토·수정", crumbs=ui.crumbs("proposal", title, "/proposals/" ~ proposal.id, "구성안"), sub="읽고 맞으면 \"확인함\"을 눌러요. 다음 장이 열려요.") }}
+{# 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-5·7-9): 지금 할 일 → 단계 길 → 꼭 읽을 안내 → 장을 한 줄씩 → 더 보기. 편 장은 왼쪽이 그림과 글, 오른쪽이 확인할 곳 #}
+<div class="detail-look outline-look">
+{{ page_header(title, crumbs=[("제안", "/proposals"), (target_name(proposal), "/customers/" ~ proposal.customer_id if proposal.customer_id else none)], cls="detail") }}
 {% set job = proposal.active_job %}
 {% if busy and job.kind == "proposal_slide" %}{% with section="outline" %}{% include "proposals/_job_box.html" %}{% endwith %}
-{% elif busy %}<p class="error" role="alert">AI 작업이 진행 중이에요. 끝난 뒤에 수정해 주세요.</p>
+{% elif busy %}<p class="error" role="alert">AI 작업이 진행 중이에요. 끝난 뒤에 고쳐 주세요.</p>
 {% elif job is not none and job.status == "failed" and job.kind == "proposal_slide" %}{% set failed_slide = job %}
 <div class="error job-failed" role="alert"><p><b>AI가 {{ (job.input or {}).get("index", 0) + 1 }}번 장을 다시 쓰지 못했어요.</b> {{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }} 장은 그대로예요.</p><form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ (job.input or {}).get("index", 0) }}/ai"><input type="hidden" name="instruction" value="{{ (job.input or {}).get("instruction", "") }}"><button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="보내는 중…">다시 시도</button></form></div>
 {% endif %}
 {% set aig = ai_gate() %}{% if not busy %}{{ ai_note(aig, id="slide-ai-note") }}{% endif %}
 {% set undo = proposal.outline.get("slide_undo") or {} %}
-<div class="outline-bar">
-  <div class="outline-summary">
-    <p class="ob-total"><strong>{{ cards | length }}장</strong>{% if proposal.outline_updated_at %} <span class="muted">· 마지막 저장 {{ kdatetime(proposal.outline_updated_at) }}</span>{% endif %}</p>
-    {% set checks = check_progress(proposal.outline) %}<p class="check-progress"{% if not checks.total %} hidden{% endif %}>{{ checks.text }}</p>
-  </div>
-  <div class="outline-tools">
-    <button type="button" class="small remaining-toggle" aria-pressed="false" hidden>남은 장만 보기</button>
-    <span class="toggle-slides" hidden>
-      <button type="button" class="small" data-open="1">모두 펼치기</button>
-      <button type="button" class="small" data-open="0">모두 접기</button>
-    </span>
-  </div>
-</div>
 {% include "proposals/_to_check.html" %}
+{% include "proposals/_stepbar.html" %}
+{% macro done_line(d) %}<div class="just-done" role="status"><span>{{ d.text }}</span>{% if d.action %} <form method="post" action="{{ d.action }}"{% if d.check %} data-ajax-check data-card="slide-{{ d.index }}"{% endif %}>{% for name, value in d.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div>{% endmacro %}
+<section id="slides" aria-labelledby="h-slides">
+<div class="card-head"><h2 id="h-slides">구성안 {{ cards | length }}장</h2>{% if proposal.outline_updated_at %}<span class="muted saved-at">마지막 저장 {{ kdatetime(proposal.outline_updated_at) }}</span>{% endif %}</div>
 <div class="slide-list">
 {% for card in cards %}
-{% set s = card.slide %}
-{% set st = card.state %}
-<details class="card slide-card boxed{% if st.level != "clear" %} check-{{ st.level }}{% endif %}" id="slide-{{ card.index }}"{% if st.level != "clear" %} data-remaining="1"{% endif %}{% if open_index == card.index %} open{% endif %}>
+{% set s, st, m = card.slide, card.state, card.mark %}{% set left = st.evidence + st.decide %}{% set slide_url = "/proposals/" ~ proposal.id ~ "/outline/slides/" ~ card.index %}
+<details class="card slide-card{% if st.level != "clear" %} check-{{ st.level }}{% endif %}" id="slide-{{ card.index }}"{% if st.level != "clear" %} data-remaining="1"{% endif %}{% if open_index == card.index %} open{% endif %}>
   <summary class="slide-summary">
-    <span class="slide-no" aria-label="{{ card.index + 1 }}번 슬라이드">{{ card.index + 1 }}</span>
+    <span class="slide-no" aria-label="{{ card.index + 1 }}번 장">{{ card.index + 1 }}</span>
+    {{ slide_pic(s, "small") }}
     <span class="slide-main">
-      <h2 class="slide-title">{{ s.title or "(제목 없음)" }}</h2>
-      {% if s.key_message %}<span class="slide-msg muted">{{ s.key_message }}</span>{% endif %}
+      <h3 class="slide-title">{{ s.title or "(제목 없음)" }}</h3>
+      {% if s.section %}<span class="slide-sec">{{ s.section }}</span>{% endif %}
     </span>
-    <span class="slide-badges">
-      <span class="badge tone-slate">{{ slide_kinds.get(s.kind, s.kind) }}</span>
-      {% if st.evidence %}<span class="badge tone-bad">{{ ont.CHECK_KINDS.evidence }}</span>{% endif %}
-      {% if st.evidence or st.decide %}<span class="badge tone-{{ "bad" if st.evidence else "warn" }}">확인할 곳 {{ st.evidence + st.decide }}곳</span>{% endif %}
-      {% if not st.evidence and not st.decide and st.done %}<span class="badge tone-ok">확인 끝</span>{% endif %}
-    </span>
+    {% if left %}<span class="slide-left">{{ left }}곳 남음</span>{% endif %}
+    <span class="slide-tog" aria-hidden="true"><span class="when-shut">펴기</span><span class="when-open">접기</span></span>
   </summary>
   <div class="slide-body">
-  {% if not busy and card.index > 0 %}
-  <div class="slide-actions">
-    {% if card.index > 1 %}<form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/move"><input type="hidden" name="dir" value="up"><button type="submit" title="위로" aria-label="위로" class="small">&uarr;</button></form>{% endif %}
-    {% if card.index < cards | length - 1 %}<form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/move"><input type="hidden" name="dir" value="down"><button type="submit" title="아래로" aria-label="아래로" class="small">&darr;</button></form>{% endif %}
-    {{ confirm_link("/proposals/" ~ proposal.id ~ "/outline/slides/" ~ card.index ~ "/delete", cls="small danger", ask="이 슬라이드를 지울까요?", ok="지우기", aria="슬라이드 " ~ (card.index + 1) ~ " 삭제") }}
+  {% if not busy and undo.get("index") == card.index and card.index > 0 %}
+  <form method="post" action="{{ slide_url }}/undo" class="slide-undo">
+    <span>AI가 이 장을 고쳤어요.</span> <button type="submit" class="linklike">되돌리기</button>
+  </form>
+  {% endif %}
+  <div class="slide-cols">
+  <div class="slide-read">
+    <figure class="slide-fig">{{ slide_pic(s, "big") }}<figcaption>실제 PPT와 모양이 조금 달라요</figcaption></figure>
+    <div class="slide-text">{% include "proposals/_slide_content.html" %}</div>
+    <div class="slide-sources">
+      <span class="muted">출처</span>
+      {% if card.sources %}<ol class="source-list">{% for path in card.sources %}<li id="s{{ card.index }}-src-{{ loop.index }}">{{ source_chip(src, path) }}</li>{% endfor %}</ol>
+      {% elif s.kind in ("cover", "closing") %}<span class="muted">없음</span>
+      {% else %}{{ no_source("근거 없음") }}{% endif %}
+    </div>
   </div>
-  {% endif %}
-  {% if s.key_message %}<p><strong>{{ s.key_message }}</strong></p>{% endif %}
-  {% if s.subtitle %}<p>{{ s.subtitle }}</p>{% endif %}
-  {% if s.kind in ("bullets", "closing") and s.bullets %}<ul>{% for b in s.bullets %}<li>{{ b }}{% if s.kind == "closing" and s.how and loop.index0 < s.how | length and s.how[loop.index0] %} <span class="muted">{{ s.how[loop.index0] }}</span>{% endif %}{% if s.remains and loop.index0 < s.remains | length and s.remains[loop.index0] %} <span class="muted">남는 문제: {{ s.remains[loop.index0] }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if s.kind in ("kpi", "bullets", "steps") and s.kpis %}{% if s.kind != "kpi" %}<p class="muted">카드 아래 숫자 띠</p>{% endif %}<ul>{% for k in s.kpis %}<li><strong>{{ k.value }}{{ k.unit }}</strong> {{ k.label }}{% if k.note %} <span class="muted">{{ k.note }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  {% if s.categories and s.series %}
-  <p class="muted">{% if s.kind != "chart" %}카드 아래 {% endif %}{{ ont.CHART_TYPES.get(s.chart_type, "") }} 그래프{% if s.unit %} · 단위 {{ s.unit }}{% endif %}</p>
-  <div class="tablewrap"><table>
-    <thead><tr><th>항목</th>{% for x in s.series %}<th>{{ x.name }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for c in s.categories %}{% set r = loop.index0 %}<tr><td>{{ c }}</td>{% for x in s.series %}<td>{{ x["values"][r] if r < x["values"] | length else "" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-  </table></div>
-  {% endif %}
-  {% if s.kind == "diagram" %}
-  <p class="muted">{{ ont.DIAGRAM_TYPES.get(s.diagram_type, "") }} 도식{% if s.center %} · 가운데 {{ s.center }}{% endif %}{% if s.axis_x or s.axis_y %} · 가로축 {{ s.axis_x }} / 세로축 {{ s.axis_y }}{% endif %}</p>
-  {% if s.nodes %}<ol>{% for n in s.nodes %}<li><strong>{{ n.label }}</strong>{% if n.group %} <span class="muted">({{ n.group }})</span>{% endif %}{% if n.detail %} — {{ n.detail }}{% endif %}</li>{% endfor %}</ol>{% endif %}
-  {% endif %}
-  {% if s.note %}<p class="muted">{{ s.note }}</p>{% endif %}
-  {% if s.kind == "two_column" or (s.kind == "diagram" and s.diagram_type == "before_after") %}
-  <div class="twocol">
-    <div><h3>{{ s.left_title }}</h3><ul>{% for b in s.left %}<li>{{ b }}</li>{% endfor %}</ul></div>
-    <div><h3>{{ s.right_title }}</h3><ul>{% for b in s.right %}<li>{{ b }}</li>{% endfor %}</ul></div>
-  </div>
-  {% if s.kind == "diagram" and s.how %}<p class="muted">줄마다 굵은 결론</p><ul>{% for h in s.how if h %}<li>{{ h }}</li>{% endfor %}</ul>{% elif s.decide or s.how %}<ul>{% for b in s.left %}{% set d = (s.decide or [])[loop.index0] | default("") %}{% set h = (s.how or [])[loop.index0] | default("") %}{% if d or h %}<li><strong>{{ b }}</strong>{% if d %} <span class="muted">정할 것: {{ d }}</span>{% endif %}{% if h %} <span class="muted">정하는 방법: {{ h }}</span>{% endif %}</li>{% endif %}{% endfor %}</ul>{% endif %}
-  {% endif %}
-  {% if s.kind == "table" and s.columns %}
-  <div class="tablewrap"><table>
-    <thead><tr>{% for c in s.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
-    <tbody>{% for row in s.rows %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
-  </table></div>
-  {% if s.center %}<p class="muted">추천 열: {{ s.center }}</p>{% endif %}
-  {% endif %}
-  {% if s.kind == "bullets" and s.rows %}<p class="muted">카드 안 항목</p><ul>{% for row in s.rows %}{% if row %}<li>{{ row | join(" · ") }}</li>{% endif %}{% endfor %}</ul>{% endif %}
-  {% if s.kind == "steps" and s.steps %}<ol>{% for st in s.steps %}<li><strong>{{ st.name }}</strong>{% if st.detail %} — {{ st.detail }}{% endif %}{% if st.tasks %} <span class="muted">하는 일: {{ st.tasks | join(", ") }}</span>{% endif %}{% if st.output %} <span class="muted">결과물: {{ st.output }}</span>{% endif %}</li>{% endfor %}</ol>{% endif %}
-  {% if s.variant in ("chart_reasons", "steps_evidence") and s.left_title %}<p class="muted">그래프 제목: {{ s.left_title }}</p>{% endif %}
-  {% if s.variant == "steps_evidence" and s.right %}<p class="muted">{{ s.right_title or "오른쪽 목록" }}</p><ul>{% for b in s.right %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
-  {% if s.variant == "split_causes" and s.nodes %}<p class="muted">두 구간</p><ul>{% for n in s.nodes %}<li><strong>{{ n.label }}</strong>{% if n.group %} {{ n.group }}{% endif %}{% if n.detail %} <span class="muted">{{ n.detail }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
-  <div class="slide-sources">
-    <strong>출처</strong>
-    {% if card.sources %}<ol class="source-list">{% for path in card.sources %}<li id="s{{ card.index }}-src-{{ loop.index }}">{{ source_chip(src, path) }}</li>{% endfor %}</ol>
-    {% elif s.kind in ("cover", "closing") %}<span class="muted">없음</span>
-    {% else %}<b class="no-src alone">출처 없음</b>{% endif %}
-  </div>
+  <div class="slide-do">
   {% if card.checks %}
-  <div class="checks check-{{ st.level }}">
-    <div class="checks-head">
-      <strong>확인할 곳</strong>
+  <div class="checks">
+    <div class="card-head checks-head">
+      <h4>확인할 곳{% if left %} {{ left }}곳{% endif %}</h4>
       {% if not busy %}
-      {% if card.unchecked >= 2 %}
-      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="1">{% for it in card.checks %}<input type="hidden" name="seen" value="{{ it.text }}">{% endfor %}<button type="submit" class="small">이 장 모두 확인함</button></form>
+      {% if card.unchecked >= 3 %}
+      <form method="post" action="{{ slide_url }}/check-all" data-ajax-check><input type="hidden" name="done" value="1">{% for it in card.by_index %}<input type="hidden" name="seen" value="{{ it.text }}">{% endfor %}<button type="submit" class="linklike">모두 확인했어요</button></form>
       {% elif card.unchecked == 0 and card.checks | length >= 2 %}
-      <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check-all" data-ajax-check><input type="hidden" name="done" value="0"><button type="submit" class="small linklike">확인 모두 취소</button></form>
+      <form method="post" action="{{ slide_url }}/check-all" data-ajax-check><input type="hidden" name="done" value="0"><button type="submit" class="linklike">모두 되돌리기</button></form>
       {% endif %}
       {% endif %}
     </div>
@@ -108,62 +67,84 @@
       {% for it in card.checks %}
       <li class="{{ it.kind }}{% if it.checked %} done{% endif %}">
         {% if not busy %}
-        <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/check" class="tick-form" data-ajax-check>
+        <form method="post" action="{{ slide_url }}/check" class="tick-form" data-ajax-check>
           <input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}"><input type="hidden" name="done" value="{{ 0 if it.checked else 1 }}">
-          <button type="submit" class="tick" aria-label="확인함" aria-pressed="{{ 'true' if it.checked else 'false' }}" title="{{ '다시 누르면 취소돼요' if it.checked else '맞으면 눌러요' }}">{% if it.checked %}<span aria-hidden="true">&#10003;</span> {% endif %}확인함</button>
+          <button type="submit" class="tick" aria-label="확인함" aria-pressed="{{ 'true' if it.checked else 'false' }}" aria-describedby="s{{ card.index }}-c{{ it.index }}" title="{{ '다시 누르면 되돌려요' if it.checked else '맞으면 눌러요' }}">{% if it.checked %}<span aria-hidden="true">&#10003;</span>{% endif %}</button>
         </form>
         {% endif %}
-        {% if it.kind == "evidence" %}{{ check_badge(it.kind, it.text) }} {% endif %}<span class="check-text">{{ it.text }}</span>
+        {% set said = (it.guide.sentence if it.guide else "") or it.text %}
+        <div class="check-say"><span class="check-text" id="s{{ card.index }}-c{{ it.index }}">{% if it.unsupported and not it.checked %}{{ unsourced(said, "본문 미확인" if is_unopened(it.text) else "근거 없음") }}{% else %}{{ said }}{% endif %}</span>
+        {% if it.noted %}<small class="check-note">{{ it.text }}</small>{% endif %}
+        {% if it.checked %}<small>확인했어요{% if not busy %} · <form method="post" action="{{ slide_url }}/check" class="inline-form" data-ajax-check><input type="hidden" name="item" value="{{ it.index }}"><input type="hidden" name="text" value="{{ it.text }}"><input type="hidden" name="done" value="0"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}</small>
+        {% elif it.guide %}<small class="check-how">{{ it.guide.before }}{% if it.guide.url %}<a href="{{ it.guide.url }}">{{ it.guide.name }}</a>{% else %}{{ it.guide.name }}{% endif %}{{ it.guide.after }}{% if it.at and m.drew(it.at) %} · <a class="see-text" href="#{{ it.at }}">글 보기</a>{% endif %}{% if it.guide.fix and not busy %} · <a href="/proposals/{{ proposal.id }}/outline?open={{ card.index }}&amp;edit=1#s{{ card.index }}-title" data-edit-slide>{{ it.guide.fix }}</a>{% endif %}</small>{% endif %}</div>
       </li>
       {% endfor %}
     </ul>
   </div>
   {% endif %}
   {% if not busy and card.index > 0 %}
-  {% if undo.get("index") == card.index %}
-  <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/undo" class="slide-undo">
-    <span class="muted">AI가 다시 쓴 장이에요.</span> <button type="submit" class="small">다시 쓰기 전으로 되돌리기</button>
+  <form method="post" action="{{ slide_url }}/ai" class="slide-ai">
+    <label class="fld"><span>AI에게 고쳐 달라고 하기</span><input type="text" name="instruction" maxlength="300" placeholder="예: 더 짧게, 표로 바꿔 줘"{% if failed_slide and (failed_slide.input or {}).get("index") == card.index and (failed_slide.input or {}).get("instruction") %} value="{{ failed_slide.input.instruction }}"{% endif %}></label>
+    <button type="submit"{{ ai_attrs(aig, by="slide-ai-note") }} data-busy-label="보내는 중…">고쳐 줘</button>
   </form>
   {% endif %}
-  <form method="post" action="/proposals/{{ proposal.id }}/outline/slides/{{ card.index }}/ai" class="slide-ai">
-    <label class="fld"><span>AI로 이 장 다시 쓰기 (요청은 선택)</span><input type="text" name="instruction" maxlength="300" placeholder="예: 표로 바꿔 줘, 더 짧게, 효과를 앞에"{% if failed_slide and (failed_slide.input or {}).get("index") == card.index and (failed_slide.input or {}).get("instruction") %} value="{{ failed_slide.input.instruction }}"{% endif %}></label>
-    <button type="submit"{{ ai_attrs(aig, by="slide-ai-note") }} data-busy-label="보내는 중…">AI로 다시 쓰기</button>
-  </form>
-  {% endif %}
+  </div>
+  </div>
   {% if not busy %}
-  <details class="slide-edit">
-    <summary>편집</summary>
+  <div class="slide-foot">
+  <details class="slide-edit"{% if open_index == card.index and (edit_open or card.conflict) %} open{% endif %}>
+    <summary>글 고치기</summary>
     {% include "proposals/_slide_form.html" %}
   </details>
-  {% if can_add %}
-  <form method="post" action="/proposals/{{ proposal.id }}/outline/slides">
-    <input type="hidden" name="after" value="{{ card.index }}"><button type="submit">+ 이 뒤에 슬라이드 추가</button>
-  </form>
+  {% if card.index > 0 or can_add %}
+  <details class="slide-more">
+    <summary>장 {% if card.index > 0 %}옮기기·지우기{% else %}더하기{% endif %}</summary>
+    <div class="slide-actions">
+    {% if card.index > 1 %}<form method="post" action="{{ slide_url }}/move"><input type="hidden" name="dir" value="up"><button type="submit" class="linklike">위로</button></form>{% endif %}
+    {% if 0 < card.index < cards | length - 1 %}<form method="post" action="{{ slide_url }}/move"><input type="hidden" name="dir" value="down"><button type="submit" class="linklike">아래로</button></form>{% endif %}
+    {% if can_add %}<form method="post" action="/proposals/{{ proposal.id }}/outline/slides"><input type="hidden" name="after" value="{{ card.index }}"><button type="submit" class="linklike">뒤에 장 넣기</button></form>{% endif %}
+    {% if card.index > 0 %}{{ confirm_link(slide_url ~ "/delete", label="지우기", cls="ghost danger", ask="이 장을 지울까요? 되돌릴 수 없어요.", ok="지우기", aria=(card.index + 1) ~ "번 장 지우기") }}{% endif %}
+    </div>
+  </details>
   {% endif %}
+  </div>
   {% endif %}
   </div>
 </details>
+{% if just_done and just_done.index == card.index %}{{ done_line(just_done) }}{% endif %}
 {% endfor %}
 </div>
-{% if not can_add %}<p class="muted">슬라이드는 16장까지 만들 수 있어요.</p>{% endif %}
-{# 순서: 확인할 장 → 장 목록 → PPT (2027-01-01). 장을 확인할 차례인데 PPT 상자가 먼저 나왔다 #}
-<section class="card stack" id="deck">
-  <div class="card-head"><h2>{{ ont.term("proposal_deck") }}</h2></div>
-  {% with back="outline" %}{% include "proposals/_deck.html" %}{% endwith %}
 </section>
-{% if export_text %}
-<details class="card stack" id="export">
-  <summary><h2>Claude로 디자인하기</h2></summary>
-  <p class="help muted">이 구성안을 Claude(데스크톱 앱·claude.ai)에 붙여 넣으면 PPT 스킬로 디자인된 제안서를 만들 수 있어요. 글에는 내용과 디자인 규칙(색·글꼴·글자 크기)이 함께 들어 있고, 내부 경로와 출처는 빠져 있어요. 확인하지 않은 항목은 맨 아래 "작성자 확인 사항"으로 따로 붙어요.</p>
-  {% include "proposals/_unverified.html" %}
-  <div class="export-actions">
-    <button type="button" class="primary" data-copy="#export-text" data-copied="복사했어요" hidden>글 복사</button>
-    <a class="button" href="/proposals/{{ proposal.id }}/outline/export">파일로 받기 (.md)</a>
+{% if not can_add %}<p class="muted">장은 16장까지 만들 수 있어요.</p>{% endif %}
+<details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
+  <summary>더 보기 <span class="muted">남은 장만 보기 · 대화로 다듬기 · 구성안 다시 만들기{% if export_text %} · Claude로 디자인하기{% endif %}</span></summary>
+  <div class="more-body">
+    <div class="outline-tools">
+      <button type="button" class="small remaining-toggle" aria-pressed="false" hidden>남은 장만 보기</button>
+      <span class="toggle-slides" hidden>
+        <button type="button" class="small" data-open="1">모두 펴기</button>
+        <button type="button" class="small" data-open="0">모두 접기</button>
+      </span>
+      <a class="button small" href="/proposals/{{ proposal.id }}#chat">대화로 다듬기</a>
+      <a class="button small" href="/proposals/{{ proposal.id }}#deck">PPT 파일과 이력 보기</a>
+    </div>
+    {% if not busy %}{% include "proposals/_regen.html" %}{% endif %}
+    {% if export_text %}
+    <details class="card stack" id="export">
+      <summary><h2>Claude로 디자인하기</h2></summary>
+      <p class="help muted">이 구성안을 Claude(데스크톱 앱·claude.ai)에 붙여 넣으면 PPT 스킬로 디자인된 제안서를 만들 수 있어요. 글에는 내용과 디자인 규칙(색·글꼴·글자 크기)이 함께 들어 있고, 내부 경로와 출처는 빠져 있어요. 확인하지 않은 항목은 맨 아래 "작성자 확인 사항"으로 따로 붙어요.</p>
+      {% include "proposals/_unverified.html" %}
+      <div class="export-actions">
+        <button type="button" data-copy="#export-text" data-copied="복사했어요" hidden>글 복사</button>
+        <a class="button" href="/proposals/{{ proposal.id }}/outline/export">파일로 받기 (.md)</a>
+      </div>
+      <details class="export-preview">
+        <summary>내보낼 글 보기</summary>
+        <textarea id="export-text" class="export-text" readonly rows="16" aria-label="Claude 에 붙여 넣을 구성안 글">{{ export_text }}</textarea>
+      </details>
+    </details>
+    {% endif %}
   </div>
-  <details class="export-preview">
-    <summary>내보낼 글 보기</summary>
-    <textarea id="export-text" class="export-text" readonly rows="16" aria-label="Claude 에 붙여 넣을 구성안 글">{{ export_text }}</textarea>
-  </details>
 </details>
-{% endif %}
+</div>
 {% endblock %}

@@ -50,7 +50,7 @@ BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸
     "auth/login.html": 1, "activities/new.html": 1, "bms/form.html": 2, "contacts/form.html": 1, "contracts/form.html": 6, "customers/form.html": 1,
     "initiatives/form.html": 2, "intake/cards.html": 1, "intake/new.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
     "merge/preview.html": 2, "needs/form.html": 1, "opportunities/close.html": 1, "opportunities/convert.html": 1, "partners/form.html": 1,
-    "projects/form.html": 1, "proposals/_directions.html": 1, "proposals/new.html": 1, "proposals/outline.html": 1, "reports/new.html": 1,
+    "projects/form.html": 1, "proposals/new.html": 1, "reports/new.html": 1,
     "reports/_plan.html": 1, "solutions/form.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}
 
 

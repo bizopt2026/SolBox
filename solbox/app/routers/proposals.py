@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, relations, ui, visibility
+from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, outline_view, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -361,7 +361,7 @@ def _detail_page(
     open_key = ("chat" if extra.get("chat_error") or extra.get("chat_text") else "outline" if extra.get("instruction_text") else "deck" if extra.get("deck_error") else "target" if extra.get("target_conflict") or extra.get("target_error")
                 else "target" if ask_date else open_section(proposal))
     settings = request.app.state.settings
-    ns = next_step.for_proposals(db, user, [proposal], settings.decks_dir, ai_off=not settings.ai_worker_enabled).get(proposal.id)
+    ns = _strip(db, user, proposal, settings)
     return render(
         request, "proposals/detail.html", status_code=status_code, proposal=proposal, title=display_title(proposal),
         candidates=candidates, extra_candidates=_extra_candidates(db),
@@ -374,6 +374,12 @@ def _detail_page(
         summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True),
         **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},
     )
+
+
+def _strip(db: Session, user: User, proposal: Proposal, settings):
+    """맨 위 지금 할 일 (구성안 화면과 같은 띠)."""
+    ai_off = not settings.ai_worker_enabled
+    return outline_view.strip(next_step.for_proposals(db, user, [proposal], settings.decks_dir, ai_off=ai_off).get(proposal.id), proposal, ai_off)
 
 
 def _position(db: Session, proposal: Proposal) -> int:
@@ -426,7 +432,7 @@ def chat_live(
         return render(request, "proposals/_chat_tail.html", proposal=proposal, src=SourceLookup(db, ui=True))
     settings = request.app.state.settings
     extra = dict(steps=step_states(proposal), summaries=section_summaries(proposal, candidate_solutions(db, proposal)),
-                 ns=next_step.for_proposals(db, user, [proposal], settings.decks_dir, ai_off=not settings.ai_worker_enabled).get(proposal.id))
+                 ns=_strip(db, user, proposal, settings))
     response = render(request, "proposals/_chat_live.html", proposal=proposal, oob_done=True, src=SourceLookup(db, ui=True), **extra)
     # 끝났다: 대화 구역 전체(입력칸 켜짐·최종 말풍선)로 바꾸고, 위쪽 안내·단계 표시줄·요약도 같은 응답으로 바꾼다
     response.headers["HX-Retarget"] = "#chat-live"

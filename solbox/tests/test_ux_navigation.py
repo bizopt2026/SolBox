@@ -82,8 +82,8 @@ def test_outline_breadcrumb_links_back_to_the_proposal(user_client, db, settings
     p.outline = {"title": "t", "slides": [{"kind": "cover", "title": "표지"}]}
     db.commit()
     html = user_client.get(f"/proposals/{p.id}/outline").text
-    assert _crumbs(html).startswith("영업 › 제안 › ") and _crumbs(html).endswith("› 구성안")
-    assert f'<a href="/proposals/{p.id}">' in html
+    assert _crumbs(html).startswith("제안 › ") and re.search(r'<p class="ns-head">구성안', html)  # 경로는 제안 상세와 같고, 단계 길과 더 보기로 돌아간다
+    assert re.search(rf'<a href="/proposals/{p.id}#target">', html) and f'href="/proposals/{p.id}#chat"' in html
 
 
 # ---- 현재 위치 표시를 구역마다 확인 (관리 화면·제안·후속 조치·검색) ----

@@ -717,8 +717,8 @@
       }
     })();
     // 주소의 ?open=, ?renumber= 는 한 번 쓰고 지운다. 새로고침하면 기억해 둔 상태를 따른다
-    if (params.has("open") || params.has("renumber") || params.has("notice")) {
-      params.delete("open"); params.delete("renumber"); params.delete("notice");
+    if (["open", "renumber", "notice", "edit", "did"].some(function (k) { return params.has(k); })) {
+      ["open", "renumber", "notice", "edit", "did"].forEach(function (k) { params.delete(k); });
       var rest = params.toString();
       try { history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash); } catch (e) { /* 그대로 둔다 */ }
     }
@@ -741,7 +741,7 @@
 
     // 확인함 표시는 화면을 다시 불러오지 않고 그 장만 바꾼다. 장의 항목을 다 확인하면 접고 다음 남은 장을 연다
     var swapChecked = function (form) {
-      var card = form.closest("details.slide-card");
+      var card = form.closest("details.slide-card") || document.getElementById(form.dataset.card), undoing = !!form.dataset.card; // 접힌 장 밑의 "되돌리기" 는 장 밖에 있다: 그 장을 다시 편다
       return fetch(form.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
         .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.text(); })
         .then(function (html) {
@@ -750,14 +750,13 @@
           card = document.getElementById(card.id); // 응답을 기다리는 사이 다른 확인이 카드를 바꿨을 수 있어 바꿀 때 다시 찾는다
           if (!fresh || !card) throw new Error("no card");
           var wasOpen = card.open;
-          fresh.open = wasOpen;
+          fresh.open = wasOpen || undoing;
           var pressed = document.querySelector(".remaining-toggle[aria-pressed=true]");
           fresh.hidden = !!pressed && !fresh.dataset.remaining;
           card.replaceWith(fresh);
-          var from = doc.querySelector(".check-progress"), to = document.querySelector(".check-progress"); // 위에 붙은 막대의 "3/8 확인함"
-          if (from && to) { to.textContent = from.textContent; to.hidden = from.hidden; }
-          var deck = doc.getElementById("deck"), curDeck = document.getElementById("deck");
-          if (deck && curDeck) curDeck.innerHTML = deck.innerHTML;
+          document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
+          var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 확인했어요 · 되돌리기"
+          if (line) fresh.after(line);
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
           if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
           var said = doc.querySelector("main > .flash"), main = document.querySelector("main"), old = main && main.querySelector(":scope > .flash"); // 확인할 곳이 그사이 바뀌었을 때의 안내
@@ -768,12 +767,21 @@
             fresh.open = false;
             var all = getCards(), at = all.indexOf(fresh);
             var next = all.slice(at + 1).concat(all.slice(0, at)).filter(function (c) { return c.dataset.remaining; })[0];
-            if (next) { next.open = true; next.scrollIntoView({ block: "nearest" }); }
+            if (next) { next.open = true; (line || next).scrollIntoView({ block: "nearest" }); }
             else if (curTodo) curTodo.scrollIntoView({ block: "nearest" }); // 다 봤다: 맨 위에 "PPT 만들기"가 있다
           }
           saveOpen();
         });
     };
+    // "이 말 고치기": 화면을 다시 불러오지 않고 그 장의 글 고치기를 편다
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[data-edit-slide]"), box = a && a.closest("details.slide-card").querySelector(".slide-edit");
+      if (!box) return;
+      e.preventDefault();
+      box.open = true;
+      var first = box.querySelector("input[name=title]");
+      if (first) first.focus();
+    });
     // 확인 요청은 하나씩 차례로 보낸다 (서버의 읽고-고치고-쓰기와 화면 바꾸기가 겹쳐 한 쪽 확인이 사라지지 않게)
     var checkQueue = Promise.resolve();
     document.addEventListener("submit", function (e) {

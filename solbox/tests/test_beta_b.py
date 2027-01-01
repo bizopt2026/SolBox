@@ -726,7 +726,7 @@ def test_proposal_page_names_the_three_numbers_distinctly(user_client, db, setti
 
     q = refining_proposal(db, settings)
     page = user_client.get(f"/proposals/{q.id}").text
-    assert "선택한 방향의 솔루션 2개" in page
+    assert "솔루션 2개</span>" in page
 
 
 # ---- B9 ----
@@ -996,11 +996,11 @@ def test_outline_anchor_script_and_counts_agree(user_client, db, settings):
     js = (Path(__file__).parent.parent / "app/static/app.js").read_text(encoding="utf-8")
     assert "scrollIntoView({ block: \"start\" })" in js  # 펼친 뒤 방금 만진 장으로 다시 맞춘다
     page = user_client.get(r.headers["location"]).text
-    assert page.count('class="badge tone-ok">확인 끝') == 0 and re.search(r'class="check-progress">0/1 확인함', page)
+    assert page.count('class="slide-left">1곳 남음') == 1 and re.search(r'class="ns-head check">0/1 확인함', page)
     # 확인을 모두 하면 위쪽 수가 바로 맞는다 (같은 응답 안에서)
     user_client.post(f"/proposals/{p.id}/outline/slides/3/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert page.count('class="badge tone-ok">확인 끝') == 1 and re.search(r'class="check-progress">1/1 확인함', page)
+    assert "곳 남음" not in page and "구성안을 모두 확인했어요" in page and page.count('aria-pressed="true"') == 1
 
 
 def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_client):

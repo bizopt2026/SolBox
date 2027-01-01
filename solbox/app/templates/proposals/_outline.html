@@ -1,36 +1,27 @@
-{% from "_macros.html" import ai_attrs %}
+{# 구성안: 만들기 전에는 진행과 안내, 만든 뒤에는 장 미리 보기 (작은 그림은 구성안 화면과 같다: _slide_pic.html) #}
 {% set job = proposal.active_job %}
 {% set busy = job is not none and job.status in ontology.JOB_ACTIVE %}
 {% set section = "outline" %}
-{% if busy and job.kind == "proposal_outline" %}{% include "proposals/_job_box.html" %}
-{% elif job is not none and job.status == "failed" and job.kind == "proposal_outline" %}{% include "proposals/_job_failed.html" %}{% endif %}
-{% if proposal.outline %}
-{% set slides = proposal.outline.slides %}
-<div class="outline-lead">
-  <p><strong>{{ slides | length }}장</strong>{% set shown = slides | selectattr("variant", "in", ontology.EVIDENCE_VARIANTS) | list | length %}{% if shown %} <span class="muted">· 숫자나 근거를 함께 보이는 장 {{ shown }}장</span>{% endif %}{% if proposal.outline_updated_at %} <span class="muted">· 마지막 저장 {{ kdatetime(proposal.outline_updated_at) }}</span>{% endif %}</p>
-  <a class="button" href="/proposals/{{ proposal.id }}/outline">구성안 검토·수정</a>
-</div>
-{% set review = proposal.outline.get("review") or {} %}
-{% if review.get("status") == "applied" and review.get("changes") %}
-<details class="outline-review">
-  <summary>AI 검토에서 고친 점 {{ review.changes | length }}가지</summary>
-  <ul>{% for c in review.changes %}<li>{{ c }}</li>{% endfor %}</ul>
-</details>
-{% elif review.get("status") == "applied" %}
-<p class="outline-review muted">AI 검토: 고칠 점이 없었어요.</p>
-{% elif review.get("status") in ("rejected", "failed") %}
-<p class="outline-review muted">AI 검토 결과를 쓰지 않고 초안을 그대로 두었어요{% if review.get("status") == "rejected" %} (검토가 규칙을 어겼어요){% endif %}.</p>
-{% endif %}
-<ol class="slide-mini">
-  {% for s in slides[:8] %}<li><span class="no">{{ loop.index }}</span><span class="t">{{ s.title or "(제목 없음)" }}</span></li>{% endfor %}
-  {% if slides | length > 8 %}<li class="more muted">외 {{ slides | length - 8 }}장</li>{% endif %}
-</ol>
-{% if not busy %}
-<form method="post" action="/proposals/{{ proposal.id }}/outline" class="regen">
-  <label class="fld"><span>추가 지시 (선택)</span><input type="text" name="instruction" maxlength="500" placeholder="예: 가격 슬라이드를 앞으로"{% set aj = proposal.active_job %}{% set failed_instr = (aj.input or {}).get("instruction", "") if aj is not none and aj.status == "failed" and aj.kind == "proposal_outline" else "" %}{% if instruction_text is defined and instruction_text %} value="{{ instruction_text }}"{% elif failed_instr %} value="{{ failed_instr }}"{% endif %}></label>
-  <button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="만드는 중…">다시 만들기</button>
-</form>
-{% endif %}
-{% elif not (busy and job.kind == "proposal_outline") %}
-<div class="empty"><p class="muted">대화를 마치고 "구성안 만들기"를 누르면 슬라이드 구성안을 만들어요.</p></div>
+{% if has_outline %}
+<section class="card slide-view" id="outline" aria-labelledby="h-outline">
+  {% if busy and job.kind == "proposal_outline" %}{% include "proposals/_job_box.html" %}{% endif %}
+  {% set slides = proposal.outline.slides %}
+  <div class="card-head"><h2 id="h-outline">{{ slides | length }}장 미리 보기</h2><a href="/proposals/{{ proposal.id }}/outline">구성안 고치기</a></div>
+  <ol class="pic-grid">
+    {% for s in slides %}{% set left = slide_open_count(s) %}<li><a href="/proposals/{{ proposal.id }}/outline?open={{ loop.index0 }}#slide-{{ loop.index0 }}">{{ slide_pic(s) }}<span class="pic-name"><b>{{ loop.index }}</b> {{ s.title or "(제목 없음)" }}</span>{% if left %}<span class="slide-left">{{ left }}곳 남음</span>{% endif %}</a></li>{% endfor %}
+  </ol>
+  <p class="muted small">실제 PPT와 모양이 조금 달라요.</p>
+  {% set review = proposal.outline.get("review") or {} %}
+  {% if review.get("status") == "applied" and review.get("changes") %}
+  <details class="outline-review">
+    <summary>AI 검토에서 고친 점 {{ review.changes | length }}가지</summary>
+    <ul>{% for c in review.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+  </details>
+  {% elif review.get("status") in ("rejected", "failed") %}
+  <p class="outline-review muted">AI 검토 결과를 쓰지 않고 초안을 그대로 두었어요{% if review.get("status") == "rejected" %} (검토가 규칙을 어겼어요){% endif %}.</p>
+  {% endif %}
+</section>
+{% elif busy and job.kind == "proposal_outline" %}{% include "proposals/_job_box.html" %}
+{% else %}
+<div class="empty"><p class="muted">대화를 마치고 맨 위의 "구성안 만들기"를 누르면 장마다 들어갈 글을 만들어요.</p></div>
 {% endif %}

@@ -31,8 +31,9 @@ def test_header_primary_directions_ready_points_to_choice(user_client, db, setti
     p = refining_proposal(db, settings)
     p.selected_index, p.status = None, "directions"
     db.commit()
-    block = _primary(user_client.get(f"/proposals/{p.id}").text)
-    assert 'href="#directions"' in block and "방향 고르기" in block
+    html = user_client.get(f"/proposals/{p.id}").text
+    assert "마음에 드는 방향 하나를 골라요" in html and 'button primary' not in html.split('id="primary-action"')[1].split("</section>")[0]
+    assert html.count(">이 방향 고르기</button>") == len(p.directions)
 
 
 def test_header_primary_refining_makes_outline(user_client, db, settings):
@@ -87,10 +88,10 @@ def test_stepper_steps_are_in_page_anchors_with_state(user_client, db, settings)
 def test_context_cards_when_a_direction_is_selected(user_client, db, settings):
     p = refining_proposal(db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
-    for label in ("선택한 방향", "연결된 것"):
+    for label in ("고른 방향", "연결된 것"):
         assert f'aria-label="{label}"' in html
-    side = html.split('<aside class="daside"', 1)[1]
-    assert "전력비 절감 패키지" in side and 'href="#directions"' in side and "바꾸기" in side and "근거 0 · 확인할 점 0" in side
+    side = html.split('<aside class="daside"', 1)[1].split("</aside>")[0]
+    assert "전력비 절감 패키지" in side and 'href="#directions"' in side and "바꾸기" in side and "근거 0건" in side
 
 
 def test_context_cards_without_selection_have_no_direction_card(user_client, db, settings):

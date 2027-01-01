@@ -135,7 +135,7 @@ def _dir_page(user_client, db, settings, n_rationale, n_checks):
 
 def test_long_direction_card_folds_after_five(app, user_client, db, settings):
     card = _dir_page(user_client, db, settings, 8, 7)
-    inner = card.split("<summary>근거와 확인할 점 보기</summary>")[1]
+    inner = card.split("<summary>근거와 확인할 곳 보기</summary>")[1]
     assert inner.count('<details class="dir-rest">') == 2
     assert "나머지 3개 더 보기" in inner and "나머지 2개 더 보기" in inner
     rest_r = inner.split("나머지 3개 더 보기")[1].split("</details>")[0]

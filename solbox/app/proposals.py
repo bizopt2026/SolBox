@@ -1723,20 +1723,20 @@ def section_summaries(p: Proposal, candidates: list[Solution]) -> dict[str, str]
                 else:
                     names.append(extra)
         who = " · ".join(n for n in names if n)
-    # 세 숫자는 따로 부른다: "후보 솔루션 n개"(AI에 주는 후보), "선택한 방향의 솔루션 n개"(조합). 방향을 고르기 전에는 조합 이야기를 하지 않는다
-    target = f"{who} — 후보 솔루션 {len(candidates)}개" if candidates else who
+    # 숫자는 따로 부른다: 대상 줄은 "후보 솔루션 n개"(AI에 주는 후보), 방향 줄은 고른 방향의 "솔루션 n개"(조합). 방향을 고르기 전에는 조합 이야기를 하지 않는다
+    target = f"{who} · 후보 솔루션 {len(candidates)}개" if candidates else who
     directions = p.directions or []
     if _has_selection(p):
         chosen = directions[p.selected_index]
-        direction = f"선택한 방향: {chosen['title']} · 선택한 방향의 솔루션 {len(chosen.get('solutions') or [])}개"
+        direction = f"{chosen['title']} · 솔루션 {len(chosen.get('solutions') or [])}개"
     else:
         direction = f"방향 {len(directions)}개" if directions else "아직 만들지 않음"
     if not _has_selection(p):
-        chat = "방향을 선택하면 시작할 수 있어요"
+        chat = "방향을 고르면 시작할 수 있어요"
     elif p.messages:
         chat = f"대화 {len(p.messages)}개 · 마지막 메시지 {ui.short_datetime(p.messages[-1].created_at, date.today())}"
     else:
-        chat = "대화 없음"
+        chat = "아직 나눈 대화가 없어요"
     if _has_outline(p):
         slides = p.outline["slides"]
         checks = check_progress(p.outline)["text"]

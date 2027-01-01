@@ -357,11 +357,16 @@ def test_feasibility_line_opens_the_date_field(db, settings, world):
     p = _finished(db, settings, world)
     me = world["me"]
     html = me.get(f"/proposals/{p.id}").text
-    assert "사업성 검토를 마친 날을 적으면" in html and f'href="/proposals/{p.id}?do=date#f-feasibility_done_on"' in html
+    assert "사업성 검토를 마쳤나요?" in html
     assert re.search(r'<details class="edit-target" open>', me.get(f"/proposals/{p.id}?do=date").text)
-    p.feasibility_done_on = date(2027, 1, 2)
+    p.request_memo, memo = "줄이\n둘인 메모", "줄이\n둘인 메모"
     db.commit()
-    assert "사업성 검토를 마친 날을 적으면" not in me.get(f"/proposals/{p.id}").text
+    box = re.search(r'<details class="flow-hint".*?</details>', me.get(f"/proposals/{p.id}").text, re.S).group(0)
+    sent = {n: unescape(v) for n, v in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', box)}
+    assert me.post(f"/proposals/{p.id}/target", data={**sent, "feasibility_done_on": "2027-01-02"}).status_code == 200
+    db.refresh(p)
+    assert p.feasibility_done_on == date(2027, 1, 2) and p.request_memo.replace("\r\n", "\n") == memo  # 날짜만 바뀌고 다른 칸은 그대로
+    assert "사업성 검토를 마쳤나요?" not in me.get(f"/proposals/{p.id}").text
 
 
 # ---- 파란 버튼 하나 ----
@@ -375,8 +380,8 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
         html = me.get(url).text
         found = _blue(html)
         assert len(found) == n, (label, found)
-        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n else html.index('class="stage-path"'), html.index('class="bizflow"')]
-        assert order == sorted(order) and bool(_strip(html)) == bool(n), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
+        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n or "/proposals/" in url else html.index('class="stage-path"'), html.index('class="bizflow"')]
+        assert order == sorted(order) and bool(_strip(html)) == (bool(n) or "/proposals/" in url), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
         seen[label] = _text(_strip(html))
 
     check("솔루션", f"/solutions/{s.id}")
@@ -394,7 +399,7 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
     check("방향 고름", f"/proposals/{p.id}")
     p.selected_index, p.status = None, "directions"
     db.commit()
-    check("방향 고르기", f"/proposals/{p.id}")
+    check("방향 고르기", f"/proposals/{p.id}", 0)  # 방향마다 "이 방향 고르기": 큰 버튼은 없다
     p.directions, p.status = [], "new"
     db.commit()
     check("방향 없음", f"/proposals/{p.id}")
@@ -413,7 +418,7 @@ def test_chat_end_swaps_the_whole_strip(app, db, settings, worker_on):
     p = outlined_proposal(db, settings)
     html = _login(app, "kim").get(f"/proposals/{p.id}/chat/live").text
     m = re.search(r'<section class="nextstep[^>]*>', html).group(0)
-    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "확인할 곳 1곳을 봐요<" in html
+    assert 'id="primary-action"' in m and 'hx-swap-oob="true"' in m and "구성안을 다시 만들어요<" in html and "확인하기" in html  # 예전 양식: 다시 만들기를 먼저
 
 
 # ---- 스크립트 없이 처음부터 끝까지 ----
@@ -442,7 +447,7 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     p.status = "directions"
     db.commit()
     html = me.get(f"/proposals/{p.id}").text
-    assert 'href="#directions"' in _strip(html)
+    assert "마음에 드는 방향 하나를 골라요" in _strip(html) and "<button" not in _strip(html)
     choose = re.search(r'<form[^>]*action="(/proposals/\d+/select[^"]*)"[^>]*>(.*?)</form>', html, re.S)
     r = me.post(choose.group(1), data=dict(re.findall(r'name="([^"]+)" value="([^"]*)"', choose.group(2))))
     assert "구성안 만들기" in _strip(r.text)
