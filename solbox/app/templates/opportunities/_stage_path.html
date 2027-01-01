@@ -15,8 +15,8 @@
     {% endfor %}
   </div>
 </form>
-{% set undo = request.query_params.get("prev") if flash else none %}
-{% if undo and undo != opp.stage and undo in names %}<form method="post" action="/opportunities/{{ opp.id }}/stage" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ undo }}"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ opp.stage or "-" }}"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
+{% set undo = stage_undo.stage if flash and stage_undo is defined and stage_undo else none %}
+{% if undo in names %}<form method="post" action="/opportunities/{{ opp.id }}/stage" class="stage-undo" data-flash-undo{% if undo_ask %} data-confirm="{{ undo_ask }}" data-ok="되돌리기"{% endif %}><input type="hidden" name="stage" value="{{ undo }}"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ opp.stage or "-" }}"><input type="hidden" name="change" value="{{ stage_undo.change }}"><span class="muted">방금 ‘{{ names[undo] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
 </div>
 {% endmacro %}
 {% macro side_stages() %}{# "더 보기" 의 단계 구역: 덜 누르는 두 단계와 단계 설명 #}

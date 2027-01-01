@@ -179,14 +179,15 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
 
 def _board_undo(db: Session, request: Request, user_id: int):
-    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계) 또는 None. 틀린 값은 무시."""
+    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계, 단계 이력 번호) 또는 None. 틀린 값은 무시."""
     oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
     if oid is None or prev not in ontology.OPPORTUNITY_STAGES:
         return None
     opp = db.get(Opportunity, oid)
     if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user_id) is None):
         return None
-    return opp, prev
+    change = opps.undo_from(db, opp, prev, user_id)
+    return (opp, prev, change) if change is not None else None
 
 
 @router.get("")
@@ -276,7 +277,9 @@ def list_opportunities(
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=columns, closed=closed, open_stage=open_stage,
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=undo_opp, **common)
-    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
+    told = request.query_params.get("undo_id", "") if request.query_params.get(notices.PARAM, "").startswith("opp_bulk_stage.") else ""
+    said_undo = {"action": "/opportunities/bulk-stage", "key": told} if any(o is not None for _, _, o in opps.bulk_moves(db, user, told)) else None
+    return render(request, "opportunities/list.html", said_undo=said_undo, **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
                   who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips, picking=picking,
                   why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                   align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids,
@@ -461,16 +464,22 @@ def create(
 
 @router.post("/bulk-stage")
 def bulk_stage(
-    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""),
+    request: Request, ids: list[int] = Form(default=[]), stage: str = Form(""), undo: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     """목록의 "여러 개 고르기" (4차 개선): 고른 영업기회들의 단계를 한 번에. 수주·실패는 사유 화면을 거쳐야 하므로 받지 않는다.
-    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다."""
+    이미 그 단계인 건은 건드리지 않는다. 바꾼 건마다 이력은 guards 가 남기고, 사본과 고객·BM 사본을 갱신한다.
+    `undo` 는 알림의 "되돌리기"가 보내는 묶음의 열쇠: 그 묶음에서 아직 내가 바꾼 그대로인 건만 전 단계로 돌린다."""
+    if undo:
+        return _undo_bulk(db, user, mirror, undo)
     if opps.stage_problem(stage) or opps.needs_reason(stage) or not ids:
         return notices.redirect("/opportunities", "opp_bulk_none")
     # 볼 수 없는 영업기회(다른 팀)는 번호가 와도 건드리지 않는다: 주소로 열면 404 인 기록 (2026-12-15 검토)
-    rows = [o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(real_ids(ids)[:200])))) if o.stage != stage]
+    numbers = real_ids(ids)[:200]
+    guards.lock_rows(db, Opportunity, numbers)
+    picked = visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_(numbers))))
+    rows = [o for o in picked if o.stage != stage]
     if not rows:
         return notices.redirect("/opportunities", "opp_bulk_none")
     for o in rows:
@@ -479,7 +488,25 @@ def bulk_stage(
     for o in rows:
         mirror.sync(o)
     resync_objects(db, mirror, [x for o in rows for x in (o.customer, o.bm)])
-    return notices.redirect("/opportunities", f"opp_bulk_stage.{stage}")
+    return notices.redirect(f"/opportunities?undo_id={opps.bulk_key(db, rows, user.id)}", f"opp_bulk_stage.{stage}-{len(rows)}-{len(picked) - len(rows)}")
+
+
+def _undo_bulk(db: Session, user: User, mirror: KnowledgeMirror, key: str):
+    """한꺼번에 바꾼 단계를 되돌린다. 그 사이 단계가 다시 바뀐 건은 두고, 몇 건을 되돌리고 몇 건을 뒀는지 말한다."""
+    guards.lock_rows(db, Opportunity, [i for i, _, _ in opps.bulk_moves(db, user, key)])
+    moves = opps.bulk_moves(db, user, key)  # 잠근 뒤에 다시 본다
+    back = [(o, was) for _, was, o in moves if o is not None]
+    for o, was in back:
+        opps.apply_stage(o, was, *(opps.just_left(db, o, was, user.id, any_time=True) or ()))
+    db.flush()
+    for o, _ in back:
+        history.cancel_stage_round_trip(db, o, user.id)
+    db.commit()
+    for o, _ in back:
+        db.refresh(o)
+        mirror.sync(o)
+    resync_objects(db, mirror, [x for o, _ in back for x in (o.customer, o.bm)])
+    return notices.redirect("/opportunities", f"opp_bulk_undone.{len(back)}-{len(moves) - len(back)}")
 
 
 @router.get("/{opportunity_id}")
@@ -587,7 +614,7 @@ def update(
 
 @router.post("/{opportunity_id}/stage")
 def change_stage(
-    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), seen: str = Form(""),
+    opportunity_id: int, request: Request, stage: str = Form(""), back: str = Form(""), qs: str = Form(""), undo: str = Form(""), seen: str = Form(""), change: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -596,17 +623,26 @@ def change_stage(
         raise HTTPException(status_code=400, detail=error)
     if guards.stage_moved(db, opp, "stage", seen, stage):
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
+    mine = opps.undo_from(db, opp, stage, user.id) if undo and opp.stage != stage else None  # 되돌리기: 내가 본 그 단계 변경이 아직 마지막이고 내가 한 것일 때만
+    if undo and opp.stage != stage and change and change != str(mine):
+        db.rollback()
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
     if opp.stage != stage and opps.needs_reason(stage) and was is None:  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
 
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
         return RedirectResponse(f"/opportunities/{opp.id}/close?to={stage}{tail}", status_code=303)
+    if undo and opp.stage != stage and mine is None:
+        db.rollback()
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     code = f"opportunity_stage{'_undone' if undo else ''}.{stage}"
     prev = opp.stage
+    with_win = said.saved_with_win(db, opp, user) if undo and prev == ontology.OPPORTUNITY_STAGE_WON else []  # 수주로 바꾸면서 함께 적은 결재일과 금액도 전으로
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = (None if undo else oai.leftovers_notice(opp, opp.stage, stage)) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
         opps.apply_stage(opp, stage, *(was or ()))
+        said.put_back(opp, with_win)
         db.commit()
         undone = bool(undo) and history.cancel_stage_round_trip(db, opp, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
         if undone:
@@ -636,14 +672,15 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
         return _detail_page(request, db, user, opp, status_code=409, ns_conflict=conflict, **shown)
     if problem:
         return _detail_page(request, db, user, opp, status_code=400, ns_error=problem, **shown)
-    before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
+    before, mark = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}, said.newest(db, opp)
+    same = all((getattr(opp, name) or None) == (value or None) for name, value in values.items())  # 그대로 다시 저장했다
     for name, value in values.items():
         setattr(opp, name, value)
     db.commit()
     db.refresh(opp)
     mirror.sync(opp)
     resync_objects(db, mirror, opps.dependents(db, opp))
-    return notices.redirect(f"/opportunities/{opp.id}", notice if isinstance(notice, str) else notice(before))
+    return notices.redirect(said.saved_url(db, opp, user, mark), "opp_same" if same else notice if isinstance(notice, str) else notice(before))
 
 
 def _undo_small(db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, fields: tuple[str, ...], key: str):
@@ -841,6 +878,7 @@ def close(
         return _close_page(request, opp, stage, reason, note, problem, back=back, qs=qs, **keep)
     guess = "won_amount" in won and opps.is_guess(opp, won_amount)
     before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
+    here = f"/opportunities/{opp.id}" + (f"?prev={opp.stage}" if opp.stage != stage else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
     opps.apply_stage(opp, stage, reason, note)
     for field, value in won.items():
         setattr(opp, field, value)
@@ -852,15 +890,15 @@ def close(
         project = opps.convert_create(db, opp, name, user)
         if project is None:  # 그 사이 다른 요청이 먼저 전환했다: 수주는 저장됐고 있던 프로젝트를 보여 준다
             db.refresh(opp)
-            return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "won", guess))
+            return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
         db.commit()
         db.refresh(opp)
         mirror.sync(project)
         mirror.sync(opp)
         resync_objects(db, mirror, [opp.customer, opp.bm])
-        return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
+        return notices.redirect(here, opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
     if winning:
-        return notices.redirect(f"/opportunities/{opp.id}", opps.win_notice(opp, before, _today(), "won", guess))
+        return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
     return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
 
 

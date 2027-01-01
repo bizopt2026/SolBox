@@ -13,8 +13,7 @@
     {% endfor %}
     </div>
     {% if ai_notes %}<p class="notice" role="note" data-ai-notes="{{ ai_notes | length }}">AI가 쓴 문구가 {{ ai_notes | length }}구역 있어요. 파일을 만들기 전에 확인해 주세요. 확인할 구역: {% for key in ai_notes %}<a href="/reports/{{ report.id }}?step={{ {"check": "check", "plan": "plan"}.get(key, "result") }}#notes-{{ key }}">{{ note_names.get(key, "활동 기록 정리") }}</a>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
-    {% if files %}<p><button type="submit" class="button">다른 형식으로 만들기</button></p>{% endif %}{# 아직 없을 때는 맨 위의 "파일 만들기" 가 이 폼을 보낸다 #}
-    {% if busy %}<p class="muted small">보고 문구를 쓰는 중이에요. 끝난 뒤 만들면 다듬어진 문구가 들어가요.</p>{% endif %}
+    {% if files or busy %}<p><button type="submit" class="button{{ " ghost" if busy }}">{{ "다른 형식으로 만들기" if files else "지금 만들기" }}</button>{% if busy %} <span class="muted small">다듬기 전 문구가 들어가요.</span>{% endif %}</p>{% endif %}{# 아직 없을 때는 맨 위의 "파일 만들기" 가 이 폼을 보낸다. 문구를 다듬는 동안에는 맨 위에 그 버튼이 없어 여기서 만든다 #}
   </form>
   {% if files %}
   <table class="list-table">

@@ -38,7 +38,7 @@ def test_board_columns_totals_and_order(user_client, db):
     disc = _col(page, "discovery")
     assert "2건" in disc and "4억" in disc and disc.index("발굴B") < disc.index("발굴A")  # 다음 할 일 빠른 순
     prop = _col(page, "proposing")
-    assert "제안C" in prop and prop.count(">금액 없음<") == 2 and "수주F" not in prop
+    assert "제안C" in prop and prop.count(">금액 안 적음<") == 2 and "수주F" not in prop
     assert "협상D" in _col(page, "negotiating") and "12억" in _col(page, "negotiating")
     closed = page.split('class="board-closed"')[1].split("</aside>")[0]
     assert "수주F" in closed and "관계·신뢰" in closed
@@ -77,7 +77,7 @@ def test_won_from_board_goes_through_reason_page_and_back(user_client, db):
     page = user_client.get(r.headers["location"]).text
     assert 'name="back" value="board"' in page and 'name="qs" value="who=mine"' in page
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "price", "back": "board", "qs": "who=mine"}, follow_redirects=False)
-    assert nloc(r) == f"/opportunities/{o.id}?notice=opportunity_stage.won"  # 수주는 마무리할 일이 이어지므로 그 건으로 간다 (2027-01-01)
+    assert nloc(r) == f"/opportunities/{o.id}?prev=negotiating&notice=opportunity_stage.won"  # 수주는 마무리할 일이 이어지므로 그 건으로 간다 (2027-01-01)
     lost = rows["발굴A"] if "발굴A" in rows else next(x for x in rows.values() if x.stage == "discovery")
     r = user_client.post(f"/opportunities/{lost.id}/close", data={"stage": "lost", "reason": "price", "back": "board", "qs": "who=mine"}, follow_redirects=False)
     assert nloc(r) == "/opportunities?view=board&who=mine&notice=opportunity_stage.lost"  # 실패는 보드로

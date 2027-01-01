@@ -40,7 +40,7 @@
 | `customer` | 고객 | 솔루션을 제안받는 회사 | `Customer` / `customers` | `/customers` · `/customers/{id}` | `customers/{id}.md` | 영업 › 고객 |
 | `project` | 프로젝트 | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요 | `Project` / `businesses` | `/projects` · `/projects/{id}` | `projects/{id}.md` | 영업 › 프로젝트 |
 | `opportunity` | 영업기회 | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요 | `Opportunity` / `opportunities` | `/opportunities` · `/opportunities/{id}` | `opportunities/{id}.md` | 영업 › 영업기회 |
-| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 소스 › 본부 영업기회 |
+| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션 가운데 함께 제안할 것을 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 소스 › 본부 영업기회 |
 | `bm` | 사업 모델 | 고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭) | `BM` / `bms` | `/bms` · `/bms/{id}` | `bms/{id}.md` | 소스 › 사업 모델 |
 | `activity` | 활동 기록 | 회의, 통화, 태핑, 수요조사 등 한 번의 활동 | `Activity` / `activities` | `/activities` · `/activities/{id}` | `activities/{year}/{id}.md` | 오늘 › 활동 기록 |
 | `proposal` | 제안 건 | 특정 고객(과 프로젝트·영업기회) 또는 여러 고객(대상 그룹)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` | `/proposals` · `/proposals/{id}` | 없음 | 영업 › 제안 |
@@ -473,7 +473,7 @@
 |---|---|---|
 | 사업 방향 | 상태·합의 내용 (`STRATEGY_TRACKED_FIELDS`) | `workspace_changes` |
 | 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
-| 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
+| 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
 | 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
 | 솔루션 | 준비 단계·분야(그때의 이름) | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |

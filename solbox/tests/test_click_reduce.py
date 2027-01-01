@@ -41,7 +41,7 @@ def test_won_with_project_creates_and_links_project(user_client, db):
     db.refresh(o)
     p = db.get(Project, o.project_id)
     assert o.stage == "won" and p is not None and p.name == "가나 주차장 구축" and p.customer_id == o.customer_id
-    assert nloc(r) == f"/opportunities/{o.id}?notice=won_converted"
+    assert nloc(r) == f"/opportunities/{o.id}?prev=proposing&notice=won_converted"
 
 
 def test_won_without_check_or_old_form_keeps_old_flow(user_client, db):

@@ -138,7 +138,14 @@ def test_files_come_first_after_confirm(user_client, db):
     rep = _report(db, W2)
     user_client.post(f"/reports/{rep.id}/confirm")
     html = user_client.get(f"/reports/{rep.id}").text
-    assert primaries(html) == ["파일 만들기"] and html.index('id="report-do"') < html.index('id="confirm"') < html.index('id="report-notes"')
+    assert primaries(html) == [] and "AI가 보고 문구를 다듬고 있어요" in html, "다듬는 동안에는 파란 버튼을 두지 않는다"
+    form = html.split('id="report-build"')[1].split("</form>")[0]
+    assert '<button type="submit" class="button ghost">지금 만들기</button>' in form and "확정 풀고 고치기" in html
+    db.expire_all()
+    db.get(Report, rep.id).active_job.status = "done"
+    db.commit()
+    html = user_client.get(f"/reports/{rep.id}").text
+    assert primaries(html) == ["파일 만들기"] and "지금 만들기" not in html and html.index('id="report-do"') < html.index('id="confirm"') < html.index('id="report-notes"')
     r = user_client.post(f"/reports/{rep.id}/files", data={"fmt": "md"})
     assert primaries(r.text) == ["보고서 내려받기"]
 

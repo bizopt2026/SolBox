@@ -62,8 +62,8 @@ def test_mention_is_stored_by_number_and_shown(app, db, world):
     assert '<span class="t-at">@lee</span> 이거 봐 주세요 &lt;b&gt;' in kim.get(page).text
     html = lee.get(page).text
     assert '<span class="t-me">@lee</span>' in html
-    assert html.count("data-chat-task>후속 조치로 만들기") == 2  # 나를 부른 글: 바로 보이는 작은 버튼 + 글 메뉴
-    assert kim.get(page).text.count("data-chat-task>후속 조치로 만들기") == 1
+    assert html.count("data-chat-task>할 일로 만들기") == 2  # 나를 부른 글: 바로 보이는 작은 버튼 + 글 메뉴
+    assert kim.get(page).text.count("data-chat-task>할 일로 만들기") == 1
 
 
 def test_only_teammates_still_named_in_the_text_are_called(app, db, world):

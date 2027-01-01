@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, none_dash, seg %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, none_dash, seg %}
 {% block title %}AI 대화{% endblock %}
 {% block content %}
-{{ list_head("AI 대화", pg, searching) }}
+{{ list_head("AI 대화", pg, searching, counted=true, words=q) }}
 {% if pg.total or searching %}
 {% set k_extra %}<span class="sort-label">대상</span>{{ seg(kind_tabs, "대상 종류") }}{% endset %}
-{{ list_tools(request, tabs, "대화 구분", q, none, "대화 제목으로 찾기", extra=(k_extra if kind_tabs | length > 1 else none), extra_on=1 if kind_now else 0) }}
+{{ list_tools(request, none, "대화 구분", q, none, "대화 제목으로 찾기", outside=chip_tabs(tabs, "대화 구분"), plain=true, extra=(k_extra if kind_tabs | length > 1 else none), extra_on=1 if kind_now else 0) }}
 {% endif %}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>대화</th><th class="col-sec">대상</th><th class="col-sec">만든 사람</th><th class="col-sec">마지막 메시지</th><th class="col-sec">반영 대기</th></tr></thead>
+<div class="tablewrap"><table class="list-table line-table">
+  <thead><tr><th>대화</th><th class="col-sec">만든 사람</th><th class="col-sec">마지막 글</th><th class="col-sec">반영 대기</th></tr></thead>
   <tbody>
   {% for r in pg.items %}
-    {% set t = r.thread %}
+    {% set t = r.thread %}{% set about = ont.label(t.target_type) ~ " " ~ target_name(r) %}
+    {% set busy %}{% if r.running %}<b class="tell">답하는 중</b>{% endif %}{% endset %}
     <tr>
-      {% call title_cell(thread_url(r), t.title or "(제목 없음)") %}<span class="badge tone-slate">{{ ont.label(t.target_type) }}</span><span>{{ target_name(r) }}</span>{% if r.running %}<span class="badge tone-brand">답하는 중</span>{% endif %}{% endcall %}
-      <td class="col-sec"><span class="badge tone-slate">{{ ont.label(t.target_type) }}</span> {{ target_name(r) }}{% if r.running %} <span class="badge tone-brand">답하는 중</span>{% endif %}</td>
+      {% call line_cell(thread_url(r), t.title or "(제목 없음)", sub=[about, busy] | select | join(" · "), side=kdate(r.last)) %}<span>{{ about }}</span>{% if r.running %}<span>{{ busy }}</span>{% elif r.pending %}<span>반영 대기 {{ r.pending }}</span>{% endif %}{% endcall %}
       <td class="col-sec">{% if t.creator %}{{ t.creator.name or t.creator.username }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec num">{{ kdatetime(r.last) }}</td>
-      <td class="col-sec num">{% if r.pending %}<b>{{ r.pending }}</b>{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec num" title="{{ kdatetime(r.last) }}">{{ kdate(r.last) }}</td>
+      <td class="col-sec num">{% if r.pending %}<b>{{ r.pending }}건</b>{% else %}{{ none_dash() }}{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

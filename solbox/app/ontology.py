@@ -206,10 +206,10 @@ JOB_KINDS = {
     "contract_extract": "계약서 읽기 (계약 기록 자동 입력)",
     "pipeline_insight": "영업기회 분석 AI 해석",
     "bm_ideas": "신규 사업 안 만들기",
-    "dept_opp_upsell": "본부 영업기회 업셀링 후보 찾기",
+    "dept_opp_upsell": "본부 영업기회에 함께 제안할 것 찾기",
     "dept_opp_for_solution": "솔루션을 붙일 본부 영업기회 찾기",
-    "dept_opp_briefing": "본부 영업기회 업셀링 브리핑",
-    "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
+    "dept_opp_briefing": "본부 영업기회 브리핑",
+    "dept_opp_themes": "본부 영업기회에 함께 제안할 테마 찾기",
 }
 
 # 대상 이름 뒤에 붙이는 짧은 말: "다라시 가로등 교체 제안 방향 만들기" (위쪽 줄 "AI 작업", app/job_tray.py). 여기에 없는 종류는 JOB_KINDS 의 이름만 보인다
@@ -231,7 +231,7 @@ JOB_ACTS = {
     "report_notes": "보고 문구 쓰기",
     "opportunity_review": "AI 분석",
     "bm_ideas": "안 만들기",
-    "dept_opp_upsell": "업셀링 후보 찾기",
+    "dept_opp_upsell": "함께 제안할 것 찾기",
     "dept_opp_for_solution": "붙일 본부 영업기회 찾기",
 }
 
@@ -357,7 +357,7 @@ def close_reasons(stage: str) -> dict[str, str]:
 
 # 영업기회 진행 칸 중 바뀌면 이력(opportunity_field_changes)에 남는 칸 (메모·이름 같은 자유 글은 넣지 않는다)
 OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
-                              "won_approved_on", "won_amount", "joint_win")  # 뒤 셋: '27 목표 수주 확정 칸 (2026-12-15)
+                              "won_approved_on", "won_amount", "joint_win", "joint_with")  # 뒤 넷: '27 목표 수주 확정 칸 (2026-12-15, 함께한 곳은 2027-01-01)
 
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
 GOAL_TEAM_NAME = "사업개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
@@ -416,7 +416,7 @@ NEED_STATUS_DEFAULT = "new"
 NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 나온 활동 기록이 지워진) 니즈의 "나온 곳"
 NEED_SOURCE_HIDDEN = "다른 팀 활동 기록"  # 나온 활동 기록이 있지만 보는 사람이 볼 수 없는(팀 보기 범위 밖) 니즈의 "나온 곳"
 
-OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 건"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
+OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 담당"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
 
 # 사업방식 (사용자 결정 2026-11-23, 베타 Y): 정확히 세 값이고 이 순서다. 하위 유형은 두지 않는다. 솔루션=가능한 방식, BM=대표 방식(하나), 영업기회·제안 건=검토하는 방식.
 # 화면 이름·한 줄 뜻·AI에 주는 설명은 모두 이 목록 하나에서 읽는다 (다른 곳에 다시 적지 않는다).
@@ -963,8 +963,8 @@ _TYPE_LIST = [
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
-               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "업셀링 후보 솔루션", "activities": "활동 기록"},
-        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
+               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "함께 제안할 솔루션", "activities": "활동 기록"},
+        description="사업부서가 진행 중인 영업기회. 우리 솔루션 가운데 함께 제안할 것을 찾아요",
     ),
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
@@ -1610,7 +1610,7 @@ for _key, _pairs in {
     "R51": {("contact", "partner"): "파트너", ("partner", "contact"): "담당자"},
     "R52": {("contact", "opportunity"): "영업기회", ("opportunity", "contact"): "담당자"},
     "R53": {("contact", "activity"): "참석한 활동 기록", ("activity", "contact"): "참석한 담당자"},
-    "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 본부 영업기회"},
+    "R56": {("dept_opportunity", "solution"): "함께 제안할 솔루션", ("solution", "dept_opportunity"): "함께 제안할 본부 영업기회"},
     "R57": {("activity", "dept_opportunity"): "본부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
     "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "본부 영업기회"},
     "R59": {("contract", "customer"): "상대방(고객)", ("customer", "contract"): "계약 기록"},
@@ -1814,7 +1814,7 @@ LIST_FILTERS: dict[tuple[str, str], tuple[str, str]] = {
 # 코드 뜻: name 이름(제목)순, recent 최근 고친 순, date 활동 일자순, active 최근 활동순 (표의 "최근 활동" 칸) (최근 것이 위). 표에 보이는 칸이 있는 정렬은 그 칸 머리에 방향 표시가 붙는다.
 LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "solution": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
-    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 접촉 오래된 순"), ("recent", "최근 고친 순")),
+    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 연락 오래된 순"), ("recent", "최근 고친 순")),
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "bm": (("name", "이름순"), ("recent", "최근 고친 순")),
@@ -2011,7 +2011,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "이 기록을 만든 올린 원본 파일은 남아요."),
     "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(보낼 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
-    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
+    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "이미 고른 솔루션은 그대로이고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
     "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "담은 리서치 자료는 내용과 출처까지 그대로 남아요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),

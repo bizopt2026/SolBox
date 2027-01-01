@@ -505,7 +505,7 @@ def win_notice(opp: Opportunity, before: dict, today, head: str = "", guess: boo
     if head and (year is None or year == today.year or "won_approved_on" not in changed) and not guess:
         return "won_converted" if head == "project" else f"opportunity_stage.{opp.stage}"
     if not head:
-        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "joint" if opp.joint_win else "alone"
+        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "partner" if "joint_win" not in changed else "joint" if opp.joint_win else "alone"
         if head == "date" and year == today.year and not guess:
             return "opp_win_saved"
     return "opp_win." + "-".join([head, str(year) if year and year != today.year else "now" if year else "wait", *(["guess"] if guess else [])])
@@ -579,21 +579,58 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
         opp.close_note = ""
 
 
-def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
+def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
+    """알림 옆 "되돌리기"를 낼 수 있으면 그 단계 변경의 이력 번호, 아니면 None: 마지막 단계 변경이 내가 `prev` 에서 지금 단계로 옮긴 것일 때만.
+    화면은 이 번호를 `change` 로 보내고, 저장은 그 번호가 아직 마지막인지 다시 본다 (단계 이름이 같아도 그 사이 다시 바뀐 것이면 멈춘다)."""
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
+
+
+def just_left(db: Session, opp: Opportunity, stage: str, user_id, any_time: bool = False) -> tuple[str, str] | None:
     """방금 내가 `stage`(수주·실패)에서 옮긴 건이면 그때의 (사유, 메모), 아니면 None. 되돌리기가 사유 화면을 다시 거치지 않고 옛 글을 살린다.
-    단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다."""
+    단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다.
+    `any_time` 은 시간을 보지 않는다 (여러 건을 한꺼번에 바꾼 것의 되돌리기: 건마다 사유를 다시 물을 수 없다)."""
     from app import history
 
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
     if last is None or not needs_reason(stage) or (last.from_stage, last.to_stage) != (stage, opp.stage) or last.changed_by_id != user_id:
         return None
-    if datetime.now() - last.changed_at > timedelta(minutes=history.UNDO_WINDOW_MINUTES):
+    if not any_time and datetime.now() - last.changed_at > timedelta(minutes=history.UNDO_WINDOW_MINUTES):
         return None
     reason = db.scalar(select(OpportunityFieldChange.old_value).where(
         OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field == "close_reason", OpportunityFieldChange.changed_at == last.changed_at))
     note = db.scalar(select(TextChange.old_value).where(
         TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at == last.changed_at))
     return (opp.close_reason or "") if reason is None else reason, (opp.close_note or "") if note is None else note
+
+
+# ---- 목록에서 여러 건의 단계를 한꺼번에 바꾼 것과 되돌리기 (2027-01-01) ----
+# 한 번에 바꾼 건들은 이력의 바꾼 때가 같다: 그 때가 이번 묶음의 열쇠다 (칸을 더하지 않는다)
+
+_BULK_KEY = "%Y%m%d%H%M%S%f"
+
+
+def bulk_key(db: Session, rows: list[Opportunity], user_id) -> str:
+    """방금 바꾼 묶음의 열쇠 (되돌리기가 보낸다)."""
+    at = db.scalar(select(func.max(OpportunityStageChange.changed_at)).where(
+        OpportunityStageChange.opportunity_id.in_([o.id for o in rows]), OpportunityStageChange.changed_by_id == user_id))
+    return at.strftime(_BULK_KEY) if at is not None else ""
+
+
+def bulk_moves(db: Session, user: User, key: str) -> list[tuple[int, str, Opportunity | None]]:
+    """그 묶음에서 내가 옮긴 것들: (영업기회 번호, 떠난 단계, 지금 되돌릴 수 있으면 그 영업기회).
+    그 뒤 단계가 다시 바뀌었거나 이제 내가 볼 수 없는 건은 셋째가 None 이다."""
+    if not (key.isascii() and key.isdecimal() and len(key) == 20):
+        return []
+    try:
+        at = datetime.strptime(key, _BULK_KEY)
+    except ValueError:
+        return []
+    moves = db.execute(select(OpportunityStageChange.opportunity_id, OpportunityStageChange.from_stage).where(
+        OpportunityStageChange.changed_at == at, OpportunityStageChange.changed_by_id == user.id, OpportunityStageChange.from_stage != "")
+        .order_by(OpportunityStageChange.id)).all()
+    seen = {o.id: o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_([i for i, _ in moves]))))} if moves else {}
+    return [(i, was, seen[i] if i in seen and undo_from(db, seen[i], was, user.id) is not None else None) for i, was in moves]
 
 
 def close_reason_label(opp: Opportunity) -> str:
@@ -728,7 +765,7 @@ def team_id_of(opp: Opportunity) -> int | None:
 
 
 def who_filter(rows: list[Opportunity], user: User, who: str) -> tuple[list[Opportunity], str]:
-    """담당 걸러 보기: "" 전체 / "team" 우리 팀(담당의 팀이 내 팀) / "mine" 내 건. 팀이 없으면 "team" 은 전체로 본다."""
+    """담당 걸러 보기: "" 전체 / "team" 우리 팀(담당의 팀이 내 팀) / "mine" 내 담당. 팀이 없으면 "team" 은 전체로 본다."""
     if who == "mine":
         return [o for o in rows if o.owner_user_id == user.id], who
     if who == "team" and user.team_id is not None:

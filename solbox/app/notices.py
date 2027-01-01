@@ -126,9 +126,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
     "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
-    "dept_briefing_started": ("ok", "AI 업셀링 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
+    "dept_briefing_started": ("ok", "AI 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
-    "dept_themes_started": ("ok", "업셀링 테마 찾기를 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
+    "dept_themes_started": ("ok", "함께 제안할 테마를 찾기 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
     "dept_theme_drafted": ("ok", "AI 추천 초안에 담았어요. 각 건의 상세에서 확인하고 반영해 주세요."),
     "dept_theme_none": ("warn", "담을 건이 없어요 (이미 후보로 붙었거나 솔루션을 쓸 수 없게 된 건이에요)."),
     "dept_pick_drafted": ("ok", "AI 추천 초안에 담았어요. 그 건의 상세에서 확인하고 반영해 주세요."),
@@ -193,6 +193,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "할 일을 적었어요."),
     "opp_next_done": ("ok", "할 일을 끝냈어요."),
+    "opp_same": ("ok", "바뀐 것이 없어요. 적어 둔 그대로예요."),
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),
@@ -311,8 +312,34 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
     return make
 
 
+def _counts(raw: str) -> list[int] | None:
+    parts = raw.split("-")
+    return [int(p) for p in parts] if all(p.isascii() and p.isdecimal() and len(p) <= 3 for p in parts) else None
+
+
+def _bulk_stage_notice(value: str) -> Notice | None:
+    """목록에서 한꺼번에 바꾼 뒤: 몇 건을 어디로. 값은 `<단계>-<바꾼 수>-<이미 그 단계인 수>`."""
+    from app import ontology
+
+    stage, _, raw = value.partition("-")
+    name, n = ontology.OPPORTUNITY_STAGES.get(stage), _counts(raw)
+    if not name or n is None or len(n) != 2 or not n[0]:
+        return None
+    return Notice("ok", f"영업기회 {n[0]}건을 {name}{_ro(name)} 바꿨어요." + (f" {n[1]}건은 이미 그 단계였어요." if n[1] else ""))
+
+
+def _bulk_stage_undone(value: str) -> Notice | None:
+    """한꺼번에 바꾼 것을 되돌린 뒤: 값은 `<되돌린 수>-<그대로 둔 수>`."""
+    n = _counts(value)
+    if n is None or len(n) != 2:
+        return None
+    if not n[0]:
+        return Notice("warn", "되돌릴 것이 없어요. 이미 되돌렸거나 그 사이 단계가 바뀌었어요.")
+    return Notice("ok", f"영업기회 {n[0]}건을 전 단계로 되돌렸어요." + (f" {n[1]}건은 그 사이 바뀌어 그대로 뒀어요." if n[1] else ""))
+
+
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
-              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요."}
+              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요.", "partner": "함께한 곳을 고쳤어요."}
 WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
 
 
@@ -328,7 +355,7 @@ def _win_notice(value: str) -> Notice | None:
         say, tone = {"now": " 올해 실적에 들어가요.", "wait": " 결재일을 적으면 실적에 들어가요."}[when], "ok"
     else:
         return None
-    if head == "alone":
+    if head in ("alone", "partner"):
         say, tone = "", "ok"
     if guess and when == "now" and head in ("won", "project"):
         say = ""  # 확인할 것(금액)이 있으면 그것만 덧붙인다
@@ -356,7 +383,7 @@ def _ai_stage_open_notice(value: str) -> Notice | None:
 def _dept_import_notice(value: str) -> Notice | None:
     """`dept_import.done`: 건수는 글에 넣지 않는다 (가져오기 화면의 이력과 대시보드가 가져오기 기록에서 읽어 보인다)."""
     if value == "done":
-        return Notice("ok", "엑셀을 가져왔어요. AI 업셀링 브리핑을 만들고 있어요.")
+        return Notice("ok", "엑셀을 가져왔어요. AI 브리핑을 만들고 있어요.")
     if value == "done_noai":
         return Notice("ok", "엑셀을 가져왔어요. AI가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
     return None
@@ -482,8 +509,10 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
-    "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_stage": _bulk_stage_notice,  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_undone": _bulk_stage_undone,
     "bm_dev_stage": _stage_notice("bm_dev_stage"),
+    "bm_dev_stage_undone": _undone_notice("bm_dev_stage"),
 }
 
 
@@ -504,7 +533,7 @@ def lookup(code: str) -> Notice | None:
 
 def dismiss_url(request) -> str:
     """알림 닫기 링크: 지금 화면에서 `notice` 만 뺀 주소 (스크립트 없이 동작)."""
-    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev")]
+    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev", "saved")]
     return request.url.path + (f"?{urlencode(rest)}" if rest else "")
 
 

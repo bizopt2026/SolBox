@@ -286,3 +286,7 @@ flowchart LR
 | 2027-01-01 | 상세의 단계 길 조각 `_look_stage.html`(솔루션), `solutions/_key_info.html`·`_dept_ai.html`, `contracts/_key_info.html`. DB 변경 없음 | 솔루션·계약 상세 새 모양 PR |
 | 2027-01-01 | `projects/`·`partners/`·`needs/` 의 `_key_info.html`, 프로젝트 상세가 `next_step.won_state` 를 같이 씀, 파트너 띠의 주소 `#solutions`. DB 변경 없음 | 프로젝트·파트너·니즈 상세 새 모양 PR |
 | 2027-01-01 | 제안 만들기 `POST /proposals` 의 `opportunity_id` 가 `new`("새로 시작하는 제안이에요")도 받음. 칸이 비어 오고 진행 중인 건이 둘 이상이면 되묻고, 칸이 없으면 전과 같음. 새 모듈·DB 변경 없음 | 처음 쓰는 사람 네 줄 PR |
+| 2027-01-01 | `said.saved_with_win`·`ask_undo_win`: 수주로 바꾼 뒤 되돌리기의 물음과 함께 적은 값. 주소는 단계 버튼의 되돌리기와 같음. DB 변경 없음 | 수주 되돌리기 PR |
+| 2027-01-01 | `said.saved_url`·`newest`: `/next-step`·`/win-date` 가 이번 저장의 이력 번호를 `?saved=` 로 넘기고 알림은 그 저장만 되돌림. 칸 이력에 `joint_with` 를 더함(표 구조는 그대로) | 이번 저장만 되돌리기 PR |
+| 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
+| 2027-01-01 | `opportunities.bulk_key`·`bulk_moves`: 한꺼번에 바꾼 묶음을 단계 이력의 바꾼 때로 알아봄. `POST /opportunities/bulk-stage` 가 `undo` 를 더 받음. `guards.lock_rows`(여러 줄 잠그기, 고친 때는 그대로), `bids.first_up`. DB 변경 없음 | 목록 다듬기 PR |

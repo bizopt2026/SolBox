@@ -244,6 +244,29 @@ def test_solution_uses_only_my_proposals(db, world):
     assert ns.for_solutions(db, world["hana"], [s])[s.id].code == "propose"
 
 
+def test_a_held_solution_does_not_ask_for_a_new_proposal(db, world):
+    """보류한 솔루션: 만들던 제안만 이어 하고, 없으면 멈춘 것이라고만 말한다 (파란 버튼 없음). 단계를 되돌리면 다시 제안을 권한다."""
+    s = world["solution"]
+    s.stage = "hold"
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.primary, step.secondary, step.when, step.short) == ("closed", None, None, "보류", "보류")
+    assert step.parts == ("지금은 멈춘 솔루션이에요", "다시 쓰려면 아래에서 준비 단계를 골라요.")
+    p = _prop(db, world)
+    p.solutions = [s]
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.primary.href, step.secondary) == ("proposal_open", f"/proposals/{p.id}", None)
+    p.status = "deck"
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.secondary) == ("no_opportunity", None)
+    s.stage = "survey"
+    p.opportunity_id = _opp(db, world).id
+    db.commit()
+    assert ns.for_solutions(db, world["hana"], [s])[s.id].code == "propose"
+
+
 def test_contract_rows(db, world):
     c = Contract(name="가나시 계약", customer_id=world["customer"].id, created_by_id=world["hana"].id)
     db.add(c)
