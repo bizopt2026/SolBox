@@ -198,7 +198,7 @@ def guide_steps(db: Session, user: User) -> list[dict]:
 
 def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool = False, step: dict | None = None) -> dict:
     """홈 맨 위 "지금 할 일" 하나: {"when", "late", "text", "href", "more", "note", "primary", "second"} (`_donow.html`). 화면의 파란 버튼은 여기 하나다.
-    첫날(자료 없음) → 오늘 할 일의 첫 줄 → 처음 안내가 열려 있으면 그 다음 단계(`step`) → 다 했으면 활동 기록 쓰기. 영업기회의 글과 버튼, 때와 할 일을 나누는 법(`NextStep.when`·`parts`)은 상세의 띠와 같다."""
+    첫날(자료 없음) → 오늘 할 일의 첫 줄 → 처음 안내가 열려 있으면 그 안내의 지금 단계(`step`: 곧 할 일이나 남의 일이 있어도) → 다 했으면 활동 기록 쓰기. 영업기회의 글과 버튼, 때와 할 일을 나누는 법(`NextStep.when`·`parts`)은 상세의 띠와 같다."""
     write = {"label": "활동 기록 쓰기", "href": "/activities/new", "key": "w"}
     if fresh and sent is not None:
         words = ("올린 파일의 정리안을 확인해 주세요", "저장하면 솔루션과 고객이 등록돼요", "정리안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 정리안을 확인하고 저장해요", "정리하는 모습 보기")
@@ -210,8 +210,9 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
         soon = todo["soon"][0] if todo["soon"] else None
         what = (soon["fu"]["task"] if soon["type"] == "follow_up" else soon["title"]) if soon else ""
         others = todo["counts"]["all"] - todo["counts"]["mine"]
-        if step is not None and soon is None and not others:  # 아직 할 일이 생기기 전: "다 했어요"가 아니라 안내의 다음 단계를 권한다
-            return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]}, "second": None}
+        if step is not None:  # 안내가 열려 있으면 파란 버튼은 안내의 지금 단계다: 한 단계를 끝낸 뒤에도, 남의 자료가 이미 있는 서버에 처음 온 사람에게도
+            return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]},
+                    "second": {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None}
         note = f"다음은 {soon['due'].text} \"{what}\"" if soon else "담당에 내 이름을 적으면 여기에 모여요" if others or todo["others_soon"] else "만난 고객이 있으면 기록해요"
         second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else {"label": "다른 사람의 곧 할 일 보기", "href": "/?opp=all"} if todo["others_soon"] else None
         return {"when": date_line, "late": False, "text": "오늘 할 일을 다 했어요" if not others else "내가 할 일은 없어요", "href": "", "note": note, "primary": write, "second": second}
@@ -219,7 +220,8 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
     days = -(r["day"] - today()).days if r["day"] else 0
     late = r["group"] == today_work.LATE
     ago = f"{days}일 지났어요"
-    when = (f"예상 수주일이 {ago}" if r["type"] == "opportunity" and r["code"] in ("close_past", "no_next") and r["day"] == r["opp"].expected_close else ago) if late else f"{date_line} · 오늘까지" if r["day"] else date_line
+    what = "" if r["type"] == "follow_up" else "적어 둔 날짜가 " if r["passed"] else "예상 수주일이 " if r["code"] in ("close_past", "no_next") and r["day"] == r["opp"].expected_close else ""
+    when = what + ago if late else f"{date_line} · 오늘까지" if r["day"] else date_line
     out = {"when": when, "late": late, "note": r["source"] + (f" · AI 제안 {r['ai']}건" if r.get("ai") else ""), "second": None}
     if r["type"] == "follow_up":
         f = r["fu"]

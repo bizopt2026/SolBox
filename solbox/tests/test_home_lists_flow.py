@@ -331,6 +331,9 @@ def test_a_finished_day_says_so_and_names_the_next(user_client, db, monkeypatch)
     _today(monkeypatch)
     c, me = _cust(db), _kim(db)
     _add(db, Opportunity(name="다음 건", customer_id=c.id, stage="proposing", owner_user_id=me.id, created_at=datetime(2027, 3, 25), next_step="방문하기", next_step_due=TODAY + timedelta(days=4)))
+    assert _blue(user_client.get("/").text) == ["자료 올리기"]  # 처음 안내가 열려 있으면 안내의 지금 단계
+    me.guide_closed_at = datetime.now()
+    db.commit()
     page = user_client.get("/").text
     assert "오늘 할 일을 다 했어요" in _now(page) and "방문하기" in _now(page) and _blue(page) == ["활동 기록 쓰기"] and "곧 할 일" in _part(page, "h-fu")
 
