@@ -1218,6 +1218,7 @@ details.dir-rest > ul { margin-top: 0; }
 .form-more[open] > summary::after { content: "접기"; }
 .form-more > summary .muted { flex-basis: 100%; font-size: var(--fs-note); font-weight: var(--fw-text); color: var(--ink-3); word-break: keep-all; overflow-wrap: anywhere; }
 .form-page .form-more[open] > summary { margin-bottom: var(--s5); }
+.form-more[open] > summary .muted { display: none; }  /* 펴면 칸이 보이므로 이름을 되풀이하지 않는다 */
 .more-fix { color: var(--bad); font-size: var(--fs-note); }
 .known > summary { flex-wrap: nowrap; padding: var(--s3) 0; border-bottom: 1px solid var(--line); list-style: none; }
 .known > summary::-webkit-details-marker { display: none; }
@@ -1226,8 +1227,12 @@ details.dir-rest > ul { margin-top: 0; }
 .known-v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .known-go { flex: none; color: var(--brand); font-size: var(--fs-note); font-weight: var(--fw-strong); }
 .known + .known { margin-top: calc(-1 * var(--s5)); }
+.fgrid > :has(> .known):not([hidden]) + .known { margin-top: calc(-1 * var(--s5)); }
+.fgrid > .known + :has(> .known) { margin-top: calc(-1 * var(--s5)); }
+/* 칸 옆에 적힌 오류를 화면 맨 위에서 되풀이하지 않는다 (스크립트 없이도. 화면 읽기에는 알린다) */
+.page:has(.form-page .field-err) > p.error[role="alert"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip: rect(0 0 0 0); white-space: nowrap; }
 .form-page > .savebar.go { position: static; flex-wrap: wrap; gap: var(--s3); padding: 0; background: none; border: 0; box-shadow: none; }
-.savebar.go > .after-save { flex: 1 0 100%; margin: 0; color: var(--ink-3); font-size: var(--fs-small); word-break: keep-all; }
+.savebar.go > .after-save { flex: 1 0 100%; margin: 0; color: var(--ink-3); font-size: var(--fs-note); word-break: keep-all; }
 .savebar.go > .primary { min-height: var(--ctl-big); padding: 0 var(--s5); font-size: var(--fs-lead); }
 .savebar.go > .ghost { color: var(--brand); }
 .add-fold > summary { color: var(--brand); font-weight: var(--fw-mid); cursor: pointer; min-height: 28px; }
@@ -1630,7 +1635,8 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 var(--s
 .kind-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
 .target-form:has(input[name="target_kind"][value="group"]:checked) .only-customer { display: none; }
 .target-form:not(:has(input[name="target_kind"][value="group"]:checked)) .only-group { display: none; }
-.ask-none, .new-cust-none { margin: 0; }
+.first-do { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.first-do > p { flex: 1 1 260px; margin: 0; }
 .biz-pick { padding: var(--s25) var(--s3); border: 1px solid var(--brand); border-radius: var(--r-sm); background: var(--brand-soft); }
 .biz-pick select { background: var(--surface); }
 dd.new-biz strong { color: var(--brand-deep); }
@@ -1640,8 +1646,9 @@ dd.new-biz strong { color: var(--brand-deep); }
 .bt-picker legend { padding: 0; margin-bottom: var(--s1); font-weight: var(--fw-strong); }
 .bt-picker.has-error { outline: 1px solid var(--bad-line); border-radius: var(--r-sm); padding: var(--s15); }
 .bt-opt { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s25); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
-.bt-opt label.check { flex-wrap: wrap; align-items: baseline; row-gap: var(--s05); }
-.bt-opt .bt-desc { flex: 1 1 100%; font-size: var(--fs-note); padding-left: var(--s5); }
+.bt-opt label.check { flex-wrap: nowrap; align-items: baseline; }
+.bt-opt label.check > :is(input, b, .badge) { flex: none; }
+.bt-opt .bt-desc { flex: 1 1 0; min-width: 0; font-size: var(--fs-note); }
 .bt-why { margin: 0; padding-left: var(--s5); font-size: var(--fs-note); }
 .bt-memo { width: 100%; min-width: 0; margin-left: var(--s5); max-width: calc(100% - 24px); }
 .bt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s1); }
@@ -1722,7 +1729,7 @@ ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s1); }
 .report-notes textarea::placeholder { color: var(--ink-3); }
 .edit-summary > summary { cursor: pointer; color: var(--brand); font-size: var(--fs-note); }
 .edit-summary form { margin-top: var(--s2); }
-.seg-radio { width: fit-content; }
+.seg-radio { width: fit-content; align-self: flex-start; }
 .seg-radio label { display: inline-flex; align-items: center; margin: 0; min-height: 32px; padding: 0 var(--s3); border-radius: var(--r-xs); color: var(--ink-2); font-size: var(--fs-note); cursor: pointer; }
 .seg-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg-radio label:has(input:checked) { background: var(--surface); color: var(--ink); font-weight: var(--fw-display); box-shadow: var(--shadow-on); }  /* .seg 와 같은 모양 */

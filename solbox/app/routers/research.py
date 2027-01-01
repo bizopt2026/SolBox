@@ -182,14 +182,18 @@ def ask(
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once),
 ):
     """질문 리서치 의뢰를 받는다 (명령줄 `research-ask` 와 같은 `start_question`: 같은 글 검사·남용 제한, 의뢰한 사람 이름으로 남는다)."""
-    topic = topic.strip() or next((q for q in map(str.strip, questions.splitlines()) if q), "")[:QUESTION_TOPIC_MAX]  # 주제를 비우면 첫 질문이 주제다 (입력 쉽게 2027-01-01)
+    typed = {"topic": topic, "questions": questions, "due": due}  # 오류로 다시 그릴 때는 적은 그대로 (비운 주제를 채워 돌려주지 않는다)
+    first = next((q for q in map(str.strip, questions.splitlines()) if q), "")
+    if not first or (len(first) < 2 and not topic.strip()):  # 질문이 주제가 될 때 "주제를 적어 주세요" 라고 말하지 않는다
+        return _ask_page(request, status_code=400, error=ui.FieldError("질문은 2글자 이상 적어 주세요." if first else "질문을 적어 주세요.", "questions"), form=typed)
+    topic = topic.strip() or first[:QUESTION_TOPIC_MAX]  # 주제를 비우면 첫 질문이 주제다 (입력 쉽게 2027-01-01)
     try:
         report = start_question(db, user.id, topic, questions, due, via=QUESTION_VIA_WEB,
                                 internal_domains=request.app.state.settings.research_internal_domains)
     except QuestionProblem as e:
         said = str(e)  # 고칠 칸을 가리킨다: 접힌 칸이면 화면이 그 줄을 펴서 보낸다
-        field = next((f for word, f in (("질문", "questions"), ("주제는", "topic"), ("기한", "due")) if said.startswith(word)), None)
-        return _ask_page(request, status_code=400, error=ui.FieldError(said, field) if field else said, form={"topic": topic, "questions": questions, "due": due})
+        field = next((f for word, f in (("질문", "questions"), ("주제", "topic"), ("기한", "due")) if said.startswith(word)), None)
+        return _ask_page(request, status_code=400, error=ui.FieldError(said, field) if field else said, form=typed)
     return once.done(notices.redirect(f"/research/runs/{report.run_id}", "question_started"))
 
 
