@@ -254,6 +254,11 @@ FIX = {  # 빠진 것 -> (큰 글, 버튼). 앞의 것부터 챙긴다: 결재�
 }
 
 
+def fix_label(gap: dict) -> str:
+    """고칠 기록 한 줄의 버튼: 빠진 것이 무엇인지 알면 맨 위 띠와 같은 말, 맞지 않는 기록이면 "고치기"."""
+    return FIX[gap["kind"]][1] if gap.get("kind") in FIX else "고치기"
+
+
 def band(db: Session, data: dict, today: date):
     """화면 맨 위 띠 하나 (`next_step.NextStep`, 없으면 None): 실적에서 빠진 수주 → 맞지 않는 수주 기록 → 검토 날짜가 빠진 제안 → 올해 첫 수주.
     큰 글의 건수는 그 버튼이 말하는 것만 센다 (나머지는 각 줄 아래 "고치기"에 있다)."""

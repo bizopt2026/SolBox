@@ -179,7 +179,7 @@ def test_finished_proposals_without_a_review_date_are_named(user_client, db, mon
     last = max(p.id for p in db.scalars(select(Proposal)) if p.title == "끝난 안 4")
     assert "아직 실적에 안 들어갔어요" in _band(html) and "검토 날짜가 빠진 제안 5건<" in _band(html) and f'href="/proposals/{last}?do=date#f-feasibility_done_on">검토 날짜 적기<' in _band(html)
     row = _card(html, "proposal")
-    assert row.count(">고치기</a>") == 5 and "고칠 기록 2건 더" in row and "만들던 안" not in row and "goal-ask" not in row
+    assert row.count(">검토 날짜 적기</a>") + row.count(">수주 금액 적기</a>") + row.count(">결재일 적기</a>") + row.count(">고치기</a>") == 5 and "고칠 기록 2건 더" in row and "만들던 안" not in row and "goal-ask" not in row
     assert 'name="feasibility_done_on"' in user_client.get(f"/proposals/{last}?do=date").text
     late = _page(user_client, monkeypatch, today=date(2027, 9, 1))
     assert "검토 날짜가 빠진" not in late and "6월 30일까지 · 지났어요" in _card(late, "proposal")
@@ -194,7 +194,7 @@ def test_records_to_fix_come_first_and_open_where_the_date_is_typed(user_client,
     html = _page(user_client, monkeypatch)
     assert "결재일이 빠진 수주 1건<" in _band(html) and ">결재일 적기<" in _band(html) and "ns-note" not in _band(html) and f'href="/opportunities/{o.id}?do=win#next-step"' in _band(html)
     won = _card(html, "won")
-    assert "라 건" in won and "결재일이 비어 세지 않았어요" in won and ">고치기</a>" in won
+    assert "라 건" in won and "결재일이 비어 세지 않았어요" in won and ">결재일 적기</a>" in won
     assert 'name="won_approved_on"' in user_client.get(f"/opportunities/{o.id}?do=win").text
     o.won_approved_on, o.won_amount = date(2027, 3, 2), 100_000_000
     db.commit()
