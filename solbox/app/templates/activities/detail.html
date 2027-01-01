@@ -29,7 +29,7 @@
     <section class="card stack" aria-labelledby="h-tasks">
       <div class="card-head"><h2 id="h-tasks">할 일<span class="count">{{ activity.follow_ups | length }}건</span></h2></div>
       <ul class="fu-list">
-        {% for f in fu_rows %}{{ fu_item(f, show_source=false) }}{% endfor %}
+        {% for f in fu_rows %}{{ fu_item(f, show_source=false, taken=(ns.task,) if ns else ()) }}{# 띠가 말하는 줄에는 같은 버튼을 또 두지 않는다 #}{% endfor %}
       </ul>
     </section>
     {% endif %}

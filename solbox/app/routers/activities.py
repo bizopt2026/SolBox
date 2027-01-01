@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import replace
 
 from collections import Counter
@@ -696,7 +697,7 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
                   ns=ns, ns_open="customer" if customer is not None or request.query_params.get("do") == "customer" else "",
                   nc=(customer or new_customer.offer(db, names[0] if names else "")) if asks else None,
                   customer_options=[("", "선택해 주세요"), *((c.id, c.name) for c in db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id)))] if asks else [],
-                  toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
+                  taken_undo=fu_lib.taken_undo(request), toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 
@@ -903,6 +904,8 @@ def bulk_follow_ups(
     if urlsplit(referer).path == "/":  # 홈과 모두 보기: 보던 목록으로 돌아간다
         seen = [p for p in urlsplit(referer).query.split("&") if p in ("rows=all", "opp=team", "opp=all")]
         back = "/?" + seen[0] if seen else "/"
+    elif re.fullmatch(r"/activities/[1-9][0-9]{0,17}", urlsplit(referer).path, re.ASCII):  # 활동 기록 상세의 "내 담당으로 받기": 그 화면에 남아 되돌릴 수 있다
+        back = urlsplit(referer).path
     elif urlsplit(referer).path == "/follow-ups" and urlsplit(referer).query:
         back = "/follow-ups?" + "&".join(p for p in urlsplit(referer).query.split("&") if not p.startswith(("notice=", "nt=", "fu_toggled=", "fu_taken=", "fu_blank=")))
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(real_ids(ids)[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []

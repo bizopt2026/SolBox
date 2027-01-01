@@ -34,6 +34,9 @@ def _page(w, a, tail=""):
 
 def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     a = _record(db, world, [("자료 정리", None), ("견적 보내기", TODAY - timedelta(days=3)), ("전화하기", TODAY + timedelta(days=2))], customers=[world["customer"]])
+    for f in a.follow_ups:
+        f.owner_user_id = world["hana"].id
+    db.commit()
     page = _page(world, a)
     assert "견적 보내기" in _strip(page) and "3일 지났어요" in _strip(page) and "할 일이 3건 남았어요" in _strip(page)
     f = a.follow_ups[1]
@@ -50,6 +53,42 @@ def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     r = world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     db.expire_all()
     assert not f.done and "되돌렸어요" in world["me"].get(r.headers["location"]).text
+
+
+def test_task_without_an_owner_is_taken_first(world, db):
+    """담당이 없는 일: 띠는 "내 담당으로 받기" 를 권하고, 받으면 같은 일의 "끝냈어요" 로 바뀐다. 그 화면에 남고 되돌릴 수 있다. 아래 줄에 같은 버튼이 또 없다."""
+    a = _record(db, world, [("견적 보내기", TODAY - timedelta(days=3)), ("자료 정리", None)], customers=[world["customer"]])
+    f, url = a.follow_ups[0], f"/activities/{a.id}"
+    page = _page(world, a)
+    strip = _strip(page)
+    assert "담당 없음 · 3일 지났어요" in strip and ">내 담당으로 받기</button>" in strip and "끝냈어요" not in strip and _blue(page) == [("button", "")]
+    assert page.count(f'name="ids" value="{f.id}"') == 1 and f"/follow-ups/{f.id}/mine" not in page  # 이 일을 받는 버튼은 화면에 하나
+    assert "내 담당으로" in page.split(f'id="fu-{a.follow_ups[1].id}"', 1)[1].split("</li>", 1)[0]
+    send = {"ids": str(f.id), "action": "mine", "unowned": "1"}
+    assert all(f'name="{k}" value="{v}"' in strip for k, v in send.items())
+    r = world["me"].post("/follow-ups/bulk", data=send, headers={"referer": f"http://testserver{url}?notice=saved"}, follow_redirects=False)
+    assert r.headers["location"].startswith(f"{url}?") and "fu_mine_n.1" in r.headers["location"]
+    page = world["me"].get(r.headers["location"]).text
+    assert "후속 조치 1건을 내 담당으로 받았어요." in page and ">되돌리기</button>" in page and ">끝냈어요</button>" in _strip(page) and "견적 보내기" in _strip(page)
+    world["me"].post("/follow-ups/bulk", data={"ids": str(f.id), "blank": str(f.id), "action": "unmine"}, headers={"referer": f"http://testserver{url}"})
+    db.expire_all()
+    assert (f.owner, f.owner_user_id) == ("", None)
+
+
+def test_my_task_is_said_before_one_without_an_owner_and_a_taken_one_is_kept(world, db):
+    a = _record(db, world, [("담당 없는 급한 일", TODAY - timedelta(days=5)), ("내 일", TODAY + timedelta(days=3))], customers=[world["customer"]])
+    a.follow_ups[1].owner_user_id = world["hana"].id
+    db.commit()
+    assert "내 일" in _strip(_page(world, a)) and ">끝냈어요</button>" in _strip(_page(world, a))
+    f = a.follow_ups[0]
+    f.owner_user_id = world["sechan"].id  # 화면을 연 뒤에 다른 사람이 받았다 (담당 글은 비어 있어도 그 사람 것이다)
+    db.commit()
+    r = world["me"].post("/follow-ups/bulk", data={"ids": str(f.id), "action": "mine", "unowned": "1"}, headers={"referer": f"http://testserver/activities/{a.id}"}, follow_redirects=False)
+    db.expire_all()
+    assert f.owner_user_id == world["sechan"].id and "fu_mine_part.0.1" in r.headers["location"]
+    a.follow_ups[1].done = True
+    db.commit()
+    assert "다른 사람 담당" in _strip(_page(world, a)) and "내 담당으로" not in _page(world, a)
 
 
 def test_undo_always_means_left_to_do(world, db):
@@ -95,8 +134,8 @@ def test_another_records_task_is_not_announced(world, db):
 def test_strip_and_list_name_the_same_day_alike(world, db):
     """내일 할 일: 띠는 "1월 2일까지", 아래 목록은 "내일" 이라고 적어 다른 날처럼 보였다."""
     for due, said in ((TODAY, "오늘"), (TODAY + timedelta(days=1), "내일"), (TODAY + timedelta(days=9), ui.short_date(TODAY + timedelta(days=9), TODAY))):
-        page = _page(world, _record(db, world, [("견적 보내기", due)], customers=[world["customer"]]))
-        assert f"{said}까지" in _strip(page) and re.search(rf'<span class="due[^"]*"[^>]*>{said}</span>', page), said
+        page = _page(world, _record(db, world, [("견적 보내기", due), ("전화하기", due)], customers=[world["customer"]]))
+        assert f"{said}까지" in _strip(page) and re.search(rf'<span class="(todo-)?due[^"]*"[^>]*>{said}</span>', page), said
 
 
 def test_open_task_does_not_hide_the_opportunity(world, db):
