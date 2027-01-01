@@ -2,17 +2,16 @@
    값: flow_steps (`next_step.flow`), linked_cards = {열쇠: MainCard} (띠와 같은 일을 하는 링크는 이미 빠졌다: `_without_strip_actions`) #}
 {% set won = opp.stage == ont.OPPORTUNITY_STAGE_WON %}
 {% from "_macros.html" import candidate_badge %}{% set sol = linked_cards.get("solution") %}{% set old = [] %}{% for x in (sol.group["items"] if sol and sol.group else []) if x.obj and is_candidate(x.obj) %}{% set _ = old.append(x) %}{% endfor %}{# 리서치 자료로 옮긴 솔루션은 흐름(솔루션만)에 없으므로 여기서 이름과 표시를 잇는다 #}
-{% set later = {"contract": "수주 뒤에 올려요", "project": "수주 뒤에 만들어요"} %}
 <section class="card linked" aria-labelledby="h-linked">
   <h2 id="h-linked">이어진 것</h2>
   <nav class="bizflow" aria-label="사업 흐름"><dl class="ki">
-    {% for s in flow_steps if s.key in ("solution", "proposal", "contract", "project") %}{% set card = linked_cards.get(s.key) %}
+    {% for s in flow_steps if s.key in ("solution", "proposal", "contract", "project") and (s["items"] or won or s.key in ("solution", "proposal")) %}{# 계약과 프로젝트는 수주한 뒤의 일이다: 그 전에는 있을 때만 #}{% set card = linked_cards.get(s.key) %}
     <div class="ki-row" data-link="{{ s.key }}"><dt>{{ s.label }}</dt><dd>
       {% if s["items"] %}<ul>{% for it in s["items"][:5] %}<li><a href="{{ it.url }}">{{ it.name }}</a></li>{% endfor %}</ul>
       {% if s["items"] | length > 5 %}<details class="lk-more"><summary>외 {{ s["items"] | length - 5 }}건</summary><ul>{% for it in s["items"][5:] %}<li><a href="{{ it.url }}">{{ it.name }}</a></li>{% endfor %}</ul></details>{% endif %}
-      {% elif not (s.key == "solution" and old) %}<span class="muted">{{ later[s.key] if s.key in later and not won else "아직 없음" }}</span>{% endif %}
+      {% elif not (s.key == "solution" and old) %}<span class="muted">아직 없음</span>{% endif %}
       {% if s.key == "solution" and old %}<ul>{% for x in old %}<li><a href="{{ x.url }}">{{ x.label }}</a> {{ candidate_badge() }}</li>{% endfor %}</ul>{% endif %}
-      {% if card and card.action %}<a class="lk-add" href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}
+      {% if card and card.action and (won or s.key != "proposal") %}<a class="lk-add" href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}
     </dd></div>
     {% endfor %}
   </dl></nav>

@@ -119,7 +119,7 @@ def test_legacy_value_is_displayed_with_marker_on_screens_but_not_in_the_knowled
     db.commit()
     marked = f"{LEGACY} (이전 입력)"
     detail = user_client.get(f"/projects/{p.id}").text
-    assert detail.count(marked) >= 2  # 제목 줄 배지 + 정보 카드
+    assert detail.split('id="h-key"')[1].split("</section>")[0].count(marked) == 1  # 핵심 정보 (새 모양 2027-01-01: 제목 옆 배지는 없다)
     listing = user_client.get("/projects").text
     assert marked in listing
     assert "진행 (이전 입력)" not in listing and "진행 (이전 입력)" not in user_client.get(f"/projects/{ok.id}").text

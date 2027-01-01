@@ -28,7 +28,7 @@ from app.knowledge import KnowledgeMirror, get_mirror, safe_name
 from app.main import render
 from app.models import BM, Customer, Opportunity, Project, Proposal, ProposalMessage, Solution, User
 from app.proposals import (
-    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
+    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_check_slides, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
 from app.redraw import redraws
@@ -637,7 +637,7 @@ def build(
             except OSError:
                 log.warning("이전 제안서 파일을 지우지 못했어요 (열려 있을 수 있음, 새 파일은 정상): %s", old, exc_info=True)
     suffix = "/outline#deck" if back == "outline" else "#deck"
-    return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built")
+    return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built_check" if open_check_slides(p.outline) else "deck_built")  # 확인할 곳이 남았으면 전하라고 하지 않는다
 
 
 def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settings=None) -> tuple[int, list | None]:

@@ -1,0 +1,19 @@
+{# 고객 니즈 상세의 핵심 정보 (새 모양 2027-01-01). 값: need, customer, opp, status, source, edit #}
+{% macro row(name, label, value) %}{% if value %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endmacro %}
+{% set cust_v %}{% if customer %}<a href="/customers/{{ customer.id }}">{{ customer.name }}</a>{% elif need.customer_name %}{{ need.customer_name }} <small class="muted">등록된 고객과 아직 안 이어짐</small>{% endif %}{% endset %}
+{% set src_v %}{% if need.activity %}<a href="/activities/{{ need.activity_id }}">{{ source }}</a>{% else %}{{ source }}{% endif %}{% endset %}
+{% set opp_v %}{% if opp %}<a href="/opportunities/{{ opp.id }}">{{ opp.name }}</a> <small class="muted">{{ ont.OPPORTUNITY_STAGES.get(opp.stage, "") }}</small>{% endif %}{% endset %}
+{% set field_v = (need.field.name ~ ((" " ~ ont.SOLUTION_FIELD_INACTIVE) if not need.field.active else "")) if need.field else "" %}
+<section class="card key-info" aria-labelledby="h-key">
+  <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">고치기</a></div>
+  <dl class="ki">
+    {{ row("customer", ont.prop("customer_need", "customer"), cust_v | trim) }}
+    {{ row("field", ont.prop("customer_need", "field"), field_v) }}
+    {{ row("status", ont.prop("customer_need", "status"), ont.NEED_STATUSES.get(status, "")) }}
+    {{ row("activity", ont.prop("customer_need", "activity"), src_v | trim) }}
+    {{ row("opportunity", ont.prop("customer_need", "opportunity"), opp_v | trim) }}
+    {{ row("memo", ont.prop("customer_need", "memo"), need.memo) }}
+  </dl>
+  {% set blank = [] %}{% for name, v in ((ont.prop("customer_need", "customer"), cust_v | trim), (ont.prop("customer_need", "field"), field_v), (ont.prop("customer_need", "memo"), need.memo)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
+  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+</section>

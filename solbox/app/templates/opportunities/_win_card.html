@@ -2,7 +2,7 @@
    끝난 줄은 체크와 값, 남은 줄은 이름이 링크다: 띠가 하나씩 권하므로 버튼을 또 두지 않고, 차례를 바꿔 할 수는 있게 한다 #}
 {% set left = win_tasks | rejectattr("done") | list %}{% set checks = win_tasks | selectattr("check") | list %}{# 고칠 일이 아니라 확인할 일 (계약이 여럿인 금액) #}
 <section class="card win-card" id="win" aria-labelledby="h-win">
-  <header class="card-head"><h2 id="h-win">수주 마무리</h2><span class="muted">{{ ("금액만 확인해 주세요" if checks else "모두 끝났어요") if not left else (win_tasks | length - left | length - checks | length) ~ "/" ~ (win_tasks | length - checks | length) ~ " 끝남" }}</span></header>
+  <header class="card-head"><h2 id="h-win">{{ "이어서 할 것" if left or checks else "수주 마무리" }}</h2>{% if not left %}<span class="muted">{{ "금액만 확인해 주세요" if checks else "모두 끝났어요" }}</span>{% endif %}</header>
   <ol class="win-tasks">
     {% for t in win_tasks %}
     <li class="{{ "check" if t.check else "done" if t.done else "todo" }}" data-task="{{ t.code }}">
@@ -14,12 +14,12 @@
         {% elif t.code == "amount" %}
         <p class="win-value" id="amount-note">{{ t.detail }}{% for c in t.records %}{{ " ·" if not loop.first }} <a href="/contracts/{{ c.id }}">{{ "계약 보기" if t.records | length == 1 else c.name }}</a>{% endfor %}</p>
         {% elif t.code == "contract" %}
-        <p class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. <a href="/contracts/new?opportunity_id={{ opp.id }}">직접 적기</a>할 수도 있어요.{% endif %}</p>
+        <p class="win-value">{% if t.done %}{% for c in t.records %}<a href="/contracts/{{ c.id }}">{{ c.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}올리면 AI가 기본 항목을 채워요. <a href="/contracts/new?opportunity_id={{ opp.id }}">직접 적을</a> 수도 있어요.{% endif %}</p>
         {% else %}
         <p class="win-value">{% if t.done %}{% for p in t.records %}<a href="/projects/{{ p.id }}">{{ p.name }}</a>{% endfor %}{% else %}새로 만들거나 있던 {{ josa(ont.label("project"), "을/를") }} 이어요.{% endif %}</p>
         {% endif %}
       </div>
-      {% if t.done and t.code == "date" %}<a class="win-act" href="/opportunities/{{ opp.id }}/edit#win">수정</a>{% endif %}
+      {% if t.done and t.code == "date" %}<a class="win-act" href="/opportunities/{{ opp.id }}/edit#win">고치기</a>{% endif %}
     </li>
     {% endfor %}
   </ol>

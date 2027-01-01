@@ -7,7 +7,7 @@ from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import contact_history, customer_links, next_step
+from app import contact_history, customer_links, needs as needs_lib, next_step
 from app import contacts, ontology, opportunities as opps, origin, proposals, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
@@ -54,7 +54,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
     fus = [i.obj for i in d6.items if i.obj is not None] if d6 else []
     fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], now) if fus else []
     return render(
-        request, "customers/detail.html", status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
+        request, "customers/detail.html", need_status=needs_lib.effective_status, status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
         customer=customer, **rel, cards={c.key: c for c in rel["main"]}, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer), ns=ns, today=now, money=money, last_contact=ui.days_ago(next_step.last_contacts(db, user, [customer.id]).get(customer.id), now),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
