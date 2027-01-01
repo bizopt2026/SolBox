@@ -1809,6 +1809,15 @@
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
+  // 수주로 바꾸기: 결재일의 해에 맞춰 어느 해 실적인지 말한다
+  (function () {
+    var day = document.querySelector(".close-form #f-won_approved_on"), say = document.getElementById("h-won_approved_on");
+    if (!day || !say) return;
+    day.addEventListener("change", function () {
+      var year = (day.value || "").slice(0, 4), now = String(new Date().getFullYear());
+      say.textContent = "적으면 " + (/^\d{4}$/.test(year) && year !== now ? year + "년" : "올해") + " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.";
+    });
+  })();
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
   }, true);

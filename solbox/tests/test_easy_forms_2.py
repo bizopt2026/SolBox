@@ -97,20 +97,46 @@ def test_a_need_to_attach_is_seen_already_ticked(world, db):
 
 # ---- 수주·실패로 바꾸기 ----
 
-def test_winning_asks_only_why(world, db):
+def test_winning_keeps_what_counts_in_sight(world, db):
+    """꼭 적는 것은 까닭 하나, 실적에 걸리는 결재일과 공동 수주는 접지 않는다. 금액과 프로젝트는 글로 말한다."""
     o = _opp(db, world, amount=35 * EOK // 10)
-    form = _form(world["me"].get(f"/opportunities/{o.id}/close?to=won").text)
-    assert _shown(form) == ["reason"] and _known(form) == {"won_amount": "3.5억 (예상 금액)", "won_approved_on": "아직이에요. 적으면 그해 실적에 들어가요", "joint_win": "아니에요"}
-    assert "저장하면 프로젝트도 함께 만들어요." in form and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
-    lost = _form(world["me"].get(f"/opportunities/{o.id}/close?to=lost").text)
+    me, url = world["me"], f"/opportunities/{o.id}"
+    form = _form(me.get(f"{url}/close?to=won").text)
+    assert _shown(form) == ["reason", "won_approved_on", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
+    assert _known(form) == {"won_amount": "3.5억 (예상 금액)", "make_project": "함께 만들어요"}
+    assert "적으면 올해 실적에 들어가요. 비워 두면 금액은 예상으로 남아요." in form
+    assert form.index('name="make_project"') > form.index('id="more"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
+    lost = _form(me.get(f"{url}/close?to=lost").text)
     assert _shown(lost) == ["reason", "note"] and "danger-fill" in lost
+    r = me.post(f"{url}/close", data={**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "", "won_approved_on": "2020-12-30"})
+    assert "적으면 2020년 실적에 들어가요." in r.text  # 어느 해에 들어가는지 그 해로 말한다
+
+
+def test_leaving_the_date_blank_keeps_the_amount_as_a_guess(world, db):
+    o = _opp(db, world, amount=35 * EOK // 10)
+    me, url = world["me"], f"/opportunities/{o.id}/close"
+    me.post(url, data={**_fields(me.get(f"{url}?to=won").text, url), "reason": "other"})
+    db.refresh(o)
+    assert (o.stage, o.won_amount, o.amount) == ("won", None, 35 * EOK // 10) and o.project_id
+
+
+def test_switching_the_project_off_is_seen_again(world, db):
+    o = _opp(db, world)
+    me, url = world["me"], f"/opportunities/{o.id}/close"
+    f = _fields(me.get(f"{url}?to=won").text, url)
+    f.pop("make_project")
+    r = me.post(url, data={**f, "reason": ""})
+    assert r.status_code == 400 and "make_project" not in _known(_form(r.text)) and not re.search(r'name="make_project"[^>]*checked', r.text)
+    me.post(url, data={**f, "reason": "other"})
+    db.refresh(o)
+    assert o.stage == "won" and o.project_id is None
 
 
 def test_winning_without_opening_anything_keeps_what_was_known(world, db):
     o = _opp(db, world, amount=35 * EOK // 10, won_approved_on=date(2027, 1, 5), won_amount=3 * EOK, joint_win=True, joint_with="협력사")
     me, url = world["me"], f"/opportunities/{o.id}/close"
     page = me.get(f"{url}?to=won").text
-    assert _known(_form(page))["joint_win"] == "네. 협력사"
+    assert re.search(r'name="joint_win"[^>]*checked', page) and 'value="협력사"' in page
     assert me.post(url, data={**_fields(page, url), "reason": "other"}, follow_redirects=False).status_code == 303
     db.refresh(o)
     assert (o.stage, o.won_amount, o.won_approved_on, o.joint_win, o.joint_with) == ("won", 3 * EOK, date(2027, 1, 5), True, "협력사")
