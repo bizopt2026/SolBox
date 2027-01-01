@@ -36,11 +36,11 @@ def _add(db, name, partner=None, **kw):
 
 
 def _items(html):
-    """[(이름, 옆 칸, 흐린가)] — 화면에 놓인 차례대로."""
+    """[(이름, 옆 칸)] — 화면에 놓인 차례대로."""
     out = []
-    for cls, body in re.findall(r'<a class="ov-item([^"]*)"[^>]*>(.*?)</a>', html, re.S):
+    for body in re.findall(r'<a class="ov-item"[^>]*>(.*?)</a>', html, re.S):
         side = re.search(r'<span class="ov-side"[^>]*>(?:<span class="dash-none[^>]*>)?([^<]*)', body).group(1)
-        out.append((re.search(r'<span class="ov-name"[^>]*>([^<]*)', body).group(1), side, "dim" in cls))
+        out.append((re.search(r'<span class="ov-name"[^>]*>([^<]*)', body).group(1), side))
     return out
 
 
@@ -81,7 +81,7 @@ def test_conditions_carry_between_board_and_table(user_client, db):
     to_table = re.search(r'<a class="button ghost" href="([^"]+)">표로 보기</a>', page).group(1).replace("&amp;", "&")
     for keep in ("q=%EC%86%94", "stage=boxed", "origin=intake", "sort=active", "view=table"):
         assert keep in to_table
-    assert [x[0] for x in _items(page) if not x[2]] == ["가 솔루션"]
+    assert [n for n, _p in _items(page)] == ["가 솔루션"]
     table = user_client.get(to_table).text
     assert re.findall(r'class="row-title"[^>]*>([^<]*)', table) == ["가 솔루션"] and "검색 결과 1건" in table and "검색 결과 1건" in page
     back = re.search(r'<a class="button ghost" href="([^"]+)">카드로 보기</a>', table).group(1).replace("&amp;", "&")
@@ -119,12 +119,11 @@ def test_items_follow_partner_name_then_solution_name_and_no_partner_last(user_c
                           ("표지 앞", "(주)나루"), ("원", "㈜가람"), ("하 솔루션", "가람 주식회사"), ("Zoom 솔루션", "(주)나루"), ("5번 솔루션", "(주)나루"), ("파트너 없음 가", None)]:
         _add(db, name, partner, field_id=field)
     page = user_client.get("/solutions").text
-    assert [(n, p) for n, p, _d in _items(page)] == [
+    assert [(n, p) for n, p in _items(page)] == [
         ("원", "가람"), ("하 솔루션", "가람"), ("표지 앞", "나루"), ("Zoom 솔루션", "나루"), ("5번 솔루션", "나루"), ("표지 뒤", "다솜"),
         ("영문 소", "alpha"), ("영문 대", "Zeta"), ("숫자", "3대엔진"), ("기호", "[별표]"), ("파트너 없음 가", "–"), ("파트너 없음 나", "–")]
     assert 'title="(주)나루">나루</span>' in page and 'aria-label="파트너 없음">–</span>' in page
-    dimmed = user_client.get("/solutions?q=영문").text
-    assert [n for n, *_ in _items(dimmed)] == [n for n, *_ in _items(page)], "찾아도 자리는 그대로"
+    assert [n for n, *_ in _items(user_client.get("/solutions?q=영문").text)] == ["영문 소", "영문 대"], "찾으면 맞는 것만, 차례는 그대로"
     table = re.findall(r'class="row-title"[^>]*>([^<]*)', user_client.get("/solutions?view=table").text)
     assert table == sorted(table), "표 보기의 이름순은 그대로"
     assert "(주)나루" in user_client.get("/solutions").text
@@ -146,7 +145,7 @@ def test_grouped_by_partner_cards_follow_partner_name_and_show_the_field(user_cl
     page = user_client.get("/solutions?group=partner").text
     assert _cards(page) == {"가온": (1, ["마"]), "하늘": (2, ["가", "나"]), "Beta": (1, ["다"]), "7호기": (1, ["라"]), "파트너 없음": (1, ["바"])}
     assert list(_cards(page)) == ["가온", "하늘", "Beta", "7호기", "파트너 없음"]
-    assert {n: side for n, side, _d in _items(page)}["나"] == "환경" and {n: side for n, side, _d in _items(page)}["다"] == ontology.SOLUTION_FIELD_NONE
+    assert {n: side for n, side in _items(page)}["나"] == "환경" and {n: side for n, side in _items(page)}["다"] == ontology.SOLUTION_FIELD_NONE
 
 
 def test_cards_go_to_the_shortest_column():
@@ -157,17 +156,18 @@ def test_cards_go_to_the_shortest_column():
     assert [len(c) for c in solution_board.spread([])] == [0, 0, 0]
 
 
-# ---- 흐리게·찾기·건수 ----
+# ---- 고르기·찾기·건수 ----
 
-def test_stage_dims_the_rest_and_counts_only_matches(user_client, db):
+def test_stage_leaves_only_that_stage(user_client, db):
     field = _field(db)
     _add(db, "맞음", stage="boxed", field_id=field)
     _add(db, "안 맞음", stage="hold", field_id=field)
     _add(db, "다른 분야", stage="hold")
     page = user_client.get("/solutions?stage=boxed").text
-    assert {n: d for n, _p, d in _items(page)} == {"맞음": False, "안 맞음": True, "다른 분야": True}
-    assert _cards(page)["환경"][0] == 1 and _cards(page)[ontology.SOLUTION_FIELD_NONE][0] == 0
-    assert page.count('class="ov-card is-miss"') == 1 and page.count("(조건에 맞지 않음)") == 2 and "검색 결과 1건" in page
+    assert _cards(page) == {"환경": (1, ["맞음"])} and '<span class="count">1건</span>' in page and "검색 결과" not in page
+    held = user_client.get("/solutions?stage=hold").text
+    assert sorted(n for n, *_ in _items(held)) == ["다른 분야", "안 맞음"] and "맞음" not in [n for n, *_ in _items(held)], "보류를 누르면 보류만"
+    assert "그 밖의 분야" in page and "솔루션이 없는 분야" in user_client.get("/solutions").text and "솔루션이 없는 분야" not in page
     tabs = re.search(r'<nav class="count-pick" aria-label="준비 단계">(.*?)</nav>', page, re.S).group(1)
     picks = {re.sub("<[^>]+>", "", name): (name.count('class="on"'), name.count("<i"), int(n)) for name, n in re.findall(r'<span class="cp-name">(.*?)</span> <b>(\d+)건</b>', tabs)}
     assert picks == {"전체": (0, 0, 3), "제안 준비됨": (4, 4, 1), "보류": (0, 0, 2)}, "이름 앞 막대로 어디까지 왔는지, 보류는 막대 없이. 0건 단계는 그리지 않는다"
@@ -182,7 +182,7 @@ def test_search_finds_partner_names_in_both_views(user_client, db):
     db.scalars(select(Partner).where(Partner.name == "라온라이팅")).one().aliases = "빛나라"
     db.commit()
     for q, found in (("가온", "실내 공기질"), ("빛나라", "조명 제어")):
-        assert [n for n, _p, d in _items(user_client.get(f"/solutions?view=board&q={q}").text) if not d] == [found]
+        assert [n for n, _p in _items(user_client.get(f"/solutions?view=board&q={q}").text)] == [found]
         assert re.findall(r'class="row-title"[^>]*>([^<]*)', user_client.get(f"/solutions?view=table&q={q}").text) == [found]
     assert "조건에 맞는 항목이 없어요" in user_client.get("/solutions?view=board&q=%25").text, "찾는 글의 % 는 글자 그대로"
 
@@ -191,7 +191,7 @@ def test_partner_filter_link_works_on_the_board(user_client, db):
     s = _add(db, "하나", "가온전기")
     _add(db, "둘", "라온라이팅")
     page = user_client.get(f"/solutions?partner_id={s.partner_id}").text
-    assert {n: d for n, _p, d in _items(page)} == {"하나": False, "둘": True} and "에 연결된 것만 보는 중" in page
+    assert [n for n, *_ in _items(page)] == ["하나"] and "에 연결된 것만 보는 중" in page
 
 
 def test_empty_board(user_client):

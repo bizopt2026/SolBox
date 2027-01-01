@@ -20,7 +20,7 @@ from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
 from app.knowledge import KnowledgeMirror, get_mirror
 from app.main import render
-from app.opportunity_sources import made_from
+from app.opportunity_sources import joined, made_from
 from app.models import BidNotice, BidNoticeMark, BidPlan, BidPlanMark, Partner, User
 from app.redraw import redraws
 from app.routers._common import get_or_404, paginate
@@ -53,6 +53,25 @@ eok = bids.eok  # 금액을 억 단위로 ("32.5억")
 
 def price_of(n: BidNotice) -> int | None:
     return n.est_price if n.est_price is not None else n.budget
+
+
+SOON_DAYS = 7  # 목록 맨 위에 두는 공고: 마감이 이만큼 안으로 남은 것만
+
+
+def first_up(db: Session, user: User, rows: list[BidNotice], marks: dict, now: datetime) -> dict | None:
+    """목록 맨 위의 공고 하나 (모양 규칙 7-9 라): 일주일 안에 마감하는 것 가운데 내가 별표한 것 먼저, 그다음 마감이 가까운 순.
+    이미 영업기회로 만든 것은 뺀다. 없으면 None 이고 띠를 그리지 않는다."""
+    near = [r for r in rows if r.closes_at is not None and now < r.closes_at and (r.closes_at.date() - now.date()).days <= SOON_DAYS and not r.result]
+    made = joined(db, user, "bid_notice") if near else set()
+    near = [r for r in near if r.id not in made]
+    if not near:
+        return None
+    star = lambda r: marks.get(r.id) is not None and marks[r.id].starred  # noqa: E731
+    row = min(near, key=lambda r: (not star(r), r.closes_at, r.id))
+    days = (row.closes_at.date() - now.date()).days
+    left = f"{days}일 뒤 마감" if days > 1 else "내일 마감" if days else f"오늘 {row.closes_at:%H:%M} 마감"
+    price = price_of(row)
+    return {"row": row, "when": left + (" · 별표한 공고" if star(row) else ""), "note": " · ".join(x for x in (row.demand_agency or row.agency, eok(price) if price is not None else "") if x)}
 
 
 def status_line(db: Session) -> dict:
@@ -114,7 +133,8 @@ def bid_list(request: Request, view: str = "", past: str = "", q: str = "", page
     past_href = ui_toggle(request, "past", "" if show_past else "1")
     return render(request, "bids/list.html", today=now.date(), now=now, pg=pg, q=q, view=view, tabs=tabs, marks=marks, show_past=show_past, past_href=past_href,
                   is_new=lambda r: bids.is_new(r, seen_before), status=status_line(db), gaps=bids.gaps(db, now), description=DESCRIPTION,
-                  kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin")
+                  kinds=g2b.KINDS, eok=eok, price_of=price_of, is_admin=user.role == "admin",
+                  first=first_up(db, user, rows, marks, now) if not (q or view or show_past) and pg.page == 1 else None)
 
 
 def ui_toggle(request: Request, param: str, value: str) -> str:

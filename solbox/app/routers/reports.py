@@ -234,7 +234,9 @@ def _do_now(db: Session, r: Report, step: str, user: User, check: list, plan: li
         if files:
             newest = max(files, key=lambda f: f["built_at"])
             return say("보고서가 나왔어요", "고치려면 확정을 먼저 풀어요.", {"label": "보고서 내려받기", "href": f"/reports/{r.id}/files/{newest['fmt']}"}, back, when)
-        return say("보고서 파일을 만들어요", "보고 문구를 다듬는 중이에요. 끝난 뒤 만들면 다듬은 문구가 들어가요." if writing else "확정한 숫자와 글이 들어가요.", build, back, when)
+        if writing:  # 지금 만들면 다듬기 전 글이 들어간다: 파란 버튼을 두지 않고, 그래도 만들 사람의 버튼은 "보고서 파일" 안에 둔다
+            return say("AI가 보고 문구를 다듬고 있어요", "끝나면 파일을 만들어요. 다른 화면에 가도 계속돼요.", None, back, when)
+        return say("보고서 파일을 만들어요", "확정한 숫자와 글이 들어가요.", build, back, when)
     if r.created_by_id is not None and r.created_by_id != user.id and (author := db.get(User, r.created_by_id)) is not None:
         when = f"{author.name or author.username} 님이 쓰는 중 · {when}"
     if writing:

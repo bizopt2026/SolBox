@@ -5,7 +5,7 @@
    PC 는 네 열을 나란히 놓고 끌어 옮긴다. 휴대폰은 위의 건수 고르기에서 한 단계씩 본다 (라디오와 CSS 만: 스크립트 없이 된다) #}
 {% block content %}
 {% set narrowed = q or flt or type_now or who or stale_on or ai_on %}
-{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed else none) %}
+{% call page_header(ont.label("opportunity"), count=(("검색 결과 " if q else "") ~ pg.total ~ "건") if narrowed else none) %}
 {% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>
 {% endcall %}
 {% macro toggle(on, href, label, n, cls="", title="") %}<a class="chip{{ " " ~ cls if cls }}{{ " on" if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}{% if title %} title="{{ title }}"{% endif %}>{{ label }} <b>{{ n }}</b>{% if on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endmacro %}
@@ -24,14 +24,14 @@
   {% for col in columns %}
   <section class="board-col" data-stage="{{ col.stage }}" aria-labelledby="col-{{ col.stage }}">
     <header class="board-head" title="{{ moves(col.moves) }}"><h2 id="col-{{ col.stage }}">{{ col.name }}</h2><b class="num">{{ col.n }}건</b>
-      <span class="num board-sum"{% if col.missing %} title="금액 없는 {{ col.missing }}건 빼고"{% endif %}>{{ money.format_amount(col.amount) if col.amount else ("금액 없음" if col.n else "") }}{% if col.missing and col.amount %}<span class="sr-only"> (금액 없는 {{ col.missing }}건 빼고)</span>{% endif %}</span></header>
+      <span class="num board-sum"{% if col.missing %} title="금액 없는 {{ col.missing }}건 빼고"{% endif %}>{{ money.format_amount(col.amount) if col.amount else ("금액 안 적음" if col.n else "") }}{% if col.missing and col.amount %}<span class="sr-only"> (금액 없는 {{ col.missing }}건 빼고)</span>{% endif %}</span></header>
     {% for o in col.cards %}{% set due = o.next_step_due if o.next_step else none %}{% set tells = stale[o.id] %}
     <article class="kcard" draggable="true" data-id="{{ o.id }}" data-stage="{{ o.stage }}" title="{{ ("마지막 연락 " ~ ui.days_ago(touches[o.id], today)) if touches[o.id] else "연락 기록 없음" }}">
       <a class="kcard-t" href="/opportunities/{{ o.id }}">{{ o.name }}</a>
       <small class="kcard-c">{{ o.customer.name }}</small>
       <p class="kcard-next">{% if o.next_step %}<span class="next-text">{{ o.next_step }}</span>{% if due %}{% set when = ui.relative_due(due, today) %} · <span class="num due{{ " overdue" if due < today }}">{{ when.text }}</span>{% endif %}{% else %}<a class="next-link next-text" href="/opportunities/{{ o.id }}?do=next#next-step" aria-label="할 일 적기: {{ o.name | truncate(60) }}">할 일 적기</a>{% endif %}</p>
       {% if tells or ai_counts.get(o.id) %}<p class="kcard-tell">{% for t in tells %}<span class="warn-text">{{ t }}</span>{{ " · " if not loop.last or ai_counts.get(o.id) }}{% endfor %}{% if ai_counts.get(o.id) %}<span class="kcard-ai">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}</p>{% endif %}
-      <p class="kcard-m"><b class="num">{{ money.format_amount(o.amount) if o.amount else "금액 없음" }}</b><span>{% if o.owner %}{{ o.owner.name or o.owner.username }}{% endif %}</span></p>
+      <p class="kcard-m"><b class="num">{{ money.format_amount(o.amount) if o.amount else "금액 안 적음" }}</b><span>{% if o.owner %}{{ o.owner.name or o.owner.username }}{% endif %}</span></p>
       <details class="kcard-move"><summary aria-label="단계 바꾸기: {{ o.name | truncate(60) }}">단계 바꾸기</summary>
         <form method="post" action="/opportunities/{{ o.id }}/stage" class="kcard-btns">
           <input type="hidden" name="seen" value="{{ o.stage }}"><input type="hidden" name="back" value="board"><input type="hidden" name="qs" value="{{ view_qs }}">

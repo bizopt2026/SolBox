@@ -299,6 +299,13 @@ def stage_moved(db: Session, obj, field: str, seen: str, wanted: str) -> bool:
     return True
 
 
+def lock_rows(db: Session, model, numbers: list[int]) -> None:
+    """여러 줄을 한꺼번에 바꾸기 전에 쓰기 잠금을 잡고, 그 뒤에 읽는 값이 저장된 것이 되게 한다.
+    고친 때는 그대로 둔다: 잠그기만 하고 바꾸지 않는 줄의 고침 표시가 달라지면 안 된다."""
+    db.execute(sa_update(model).where(model.id.in_(numbers)).values(id=model.id, updated_at=model.updated_at).execution_options(synchronize_session=False))
+    db.expire_all()
+
+
 def touch(obj, user: User | None = None) -> None:
     """이 기록이 바뀌었다고 표시한다 (칸 값이 그대로여도 연결·줄이 바뀐 경우). 고친 사람도 적는다."""
     obj.updated_at = datetime.now()

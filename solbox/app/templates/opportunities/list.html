@@ -7,8 +7,8 @@
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {% set narrowed = q or stage or flt or type_now or who or stale_on or ai_on or align_on or moved_on %}
-{# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만 #}
-{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed and not picking else none) %}
+{# 건수는 아래 "건수 고르기"가 말하므로 제목 옆에는 조건을 걸었을 때만. 낱말로 찾았을 때만 "검색 결과" #}
+{% call page_header(ont.label("opportunity"), count=(("검색 결과 " if q else "") ~ pg.total ~ "건") if narrowed and not picking else none) %}
 {% if not picking %}{% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>{% endif %}
 {% endcall %}
 {% set hide_owner = who == "mine" %}{# 내 담당만 볼 때는 모든 줄이 같은 이름이라 담당 칸을 뺀다 (모양 규칙 7-9 가) #}

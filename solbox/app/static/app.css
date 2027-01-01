@@ -2811,13 +2811,10 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .ov-item.on { background: var(--brand-soft); color: var(--brand-deep); }
 .ov-item.on .ov-name { font-weight: var(--fw-strong); }
 .ov-item.on .ov-side { color: inherit; }
-.ov-item.dim { opacity: .28; }
-.ov-item.dim:is(:hover, :focus-visible, .on) { opacity: 1; }
 @media (max-width: 1099px) { .ov-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .ov-board { display: flex; flex-direction: column; align-items: stretch; }
   .ov-col { display: contents; }  /* 세로줄을 풀고 카드의 order(묶음 차례)로 한 줄로 잇는다 */
-  .ov-card.is-miss, .ov-item.dim { display: none; }
   .ov-card > summary { min-height: 40px; padding-bottom: 0; }
   .ov-item { height: 40px; }
   .tools > .board-pick { order: -2; flex: 0 0 auto; margin: 0; }  /* 첫 줄: 찾기 + 묶는 기준 + 걸러 보기, 둘째 줄: 단계 탭이 한 줄을 다 쓴다 (디자인팀 의견 2026-12-31) */
@@ -2915,7 +2912,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .r-narrow { display: none; }
 .r-tools { margin-bottom: var(--s35); }
 .r-tools > .tool-search { flex: 1 1 200px; max-width: 300px; }
-.r-now .ns-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* 첫 시사점이 길면 두 줄까지 (전체는 title 과 그 화면) */
+.r-now .ns-text, .bid-now .ns-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* 첫 시사점이 길면 두 줄까지 (전체는 title 과 그 화면) */
 .r-mon { margin-bottom: var(--s4); }
 .r-mon h2 { margin: 0 0 var(--s15); font-size: var(--fs-note); color: var(--ink-3); }
 .r-list { border: 0; overflow: hidden; border-top: 1px solid var(--line-2); }

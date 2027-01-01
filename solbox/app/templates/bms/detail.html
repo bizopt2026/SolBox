@@ -88,7 +88,6 @@
   {% set late_draft = is_new and not ideas_open and not (ns and ns.code in ("ideas", "write")) %}
   {% call more(["AI 초안" if late_draft, "AI 대화", "사업 방향과 맞는지" if is_new, "참고할 리서치 자료" if not side_material, "이력" if changes or link_history or text_history, "기록 정보", "지우기" if can_delete and not has_dependents]) %}
     {% if late_draft %}<section class="card stack" id="ai-ideas" aria-labelledby="h-ideas"><div class="card-head"><h2 id="h-ideas">AI 초안</h2>{{ again() }}</div><p class="muted">고객 니즈와 솔루션을 읽고, 무엇을 묶어 어떻게 팔지 초안을 만들어요. 적은 내용은 그대로예요.</p>{{ ai_note(ai_gate(), id="bm-ai-note") }}</section>{% endif %}
-    {% if is_new %}{{ side_stages(url ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), "bm_dev_stage", "bm_dev_stage") }}{% endif %}
     {% if is_new %}{% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# 신규 사업은 사업 방향과의 정렬을 점검한다 (2026-12-02 사업기획 업무 절차) #}
       <p class="ai-dock-head"><b>AI</b> <a href="/ai/inbox">제안함 보기</a></p>
     {% set al, al_obj = alignment_view(bm), bm %}{% include "alignment/_card.html" %}

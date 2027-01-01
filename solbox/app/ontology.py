@@ -417,7 +417,7 @@ NEED_STATUS_DEFAULT = "new"
 NEED_SOURCE_DIRECT = "직접 입력"  # 활동 기록 없이 추가한(또는 나온 활동 기록이 지워진) 니즈의 "나온 곳"
 NEED_SOURCE_HIDDEN = "다른 팀 활동 기록"  # 나온 활동 기록이 있지만 보는 사람이 볼 수 없는(팀 보기 범위 밖) 니즈의 "나온 곳"
 
-OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 건"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
+OPPORTUNITY_WHO = (("team", "우리 팀"), ("mine", "내 담당"))  # 영업기회 목록·홈의 담당 걸러 보기 (?who=)
 
 # 사업방식 (사용자 결정 2026-11-23, 베타 Y): 정확히 세 값이고 이 순서다. 하위 유형은 두지 않는다. 솔루션=가능한 방식, BM=대표 방식(하나), 영업기회·제안 건=검토하는 방식.
 # 화면 이름·한 줄 뜻·AI에 주는 설명은 모두 이 목록 하나에서 읽는다 (다른 곳에 다시 적지 않는다).
@@ -1819,7 +1819,7 @@ LIST_FILTERS: dict[tuple[str, str], tuple[str, str]] = {
 # 코드 뜻: name 이름(제목)순, recent 최근 고친 순, date 활동 일자순, active 최근 활동순 (표의 "최근 활동" 칸) (최근 것이 위). 표에 보이는 칸이 있는 정렬은 그 칸 머리에 방향 표시가 붙는다.
 LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "solution": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
-    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 접촉 오래된 순"), ("recent", "최근 고친 순")),
+    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 연락 오래된 순"), ("recent", "최근 고친 순")),
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "bm": (("name", "이름순"), ("recent", "최근 고친 순")),

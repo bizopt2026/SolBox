@@ -16,8 +16,8 @@
     <li class="kpi"><b class="kpi-n" data-kpi="won">{{ k.won }}</b><span>수주</span></li>
     <li class="kpi"><b class="kpi-n" data-kpi="proposals_active">{{ k.proposals_active }}</b><span>제안 진행 (새 제안 {{ k.proposals_new }} · 제안서 {{ k.decks_built }}건 작성)</span></li>
     <li class="kpi"><b class="kpi-n" data-kpi="solutions_new">{{ k.solutions_new }}</b><span>새 솔루션 · 고객 {{ k.customers_new }} · 파트너 {{ k.partners_new }}</span></li>
-    <li class="kpi"><b class="kpi-n" data-kpi="followups_done">{{ k.followups_done }}</b><span>후속 조치 완료</span></li>
-    <li class="kpi{{ ' kpi-bad' if k.followups_overdue }}"><b class="kpi-n" data-kpi="followups_overdue">{{ k.followups_overdue }}</b>{% if k.followups_overdue %} <small class="kpi-diff down">지연</small>{% endif %}<span>기한 지난 후속 조치</span></li>
+    <li class="kpi"><b class="kpi-n" data-kpi="followups_done">{{ k.followups_done }}</b><span>끝낸 할 일</span></li>
+    <li class="kpi{{ ' kpi-bad' if k.followups_overdue }}"><b class="kpi-n" data-kpi="followups_overdue">{{ k.followups_overdue }}</b>{% if k.followups_overdue %} <small class="kpi-diff down">지연</small>{% endif %}<span>기한 지난 할 일</span></li>
   </ul>
   {{ notes_box("kpi", "요약 숫자") }}
 </section>
