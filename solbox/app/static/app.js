@@ -1633,7 +1633,7 @@
           hit = hit.filter(function (p) { return p.dataset.name.length === size; }); // 긴 이름부터: "@김가람님"을 "김가"로 읽지 않는다
           if (hit.some(function (p) { return picked[p.dataset.id]; })) return;
           if (hit.length === 1) picked[hit[0].dataset.id] = "@" + hit[0].dataset.name;
-          else if (!said) said = "글은 보냈지만 @" + (hit.length ? hit[0].dataset.name + " 님은 부르지 못했어요. 이름이 같은 사람이 있으니 목록에서 골라 주세요." : w + " 은(는) 부르지 못했어요. 우리 팀 목록에 없는 이름이에요.");
+          else if (!said) said = "글은 보냈어요. " + (hit.length ? "이름이 같은 사람이 있어 부르지 못했으니 목록에서 골라 주세요: @" + hit[0].dataset.name : "우리 팀 목록에 없는 이름이라 부르지 못했어요: @" + w);
         });
         return said;
       }
