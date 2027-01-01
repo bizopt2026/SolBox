@@ -60,7 +60,8 @@ def test_save_links_contacts_spreads_to_opportunity_and_creates_new_person(user_
     assert (park.customer_id, park.title, park.origin_type) == (c.id, "대리", "manual")
     assert sorted(p.name for p in o.contacts) == ["박도윤", "최현수"]
     detail = user_client.get(f"/activities/{a.id}").text
-    assert "참석한 담당자" in detail and f'href="/contacts/{choi.id}"' in detail
+    key = detail.split('id="h-key"')[1].split("</section>")[0]  # 핵심 정보의 "만난 사람" (새 모양 2027-01-01)
+    assert "만난 사람" in key and f'href="/contacts/{choi.id}"' in key
 
 
 def test_new_person_needs_exactly_one_company(user_client, db):
