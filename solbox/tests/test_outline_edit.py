@@ -194,7 +194,7 @@ def test_redirects_open_the_touched_slide(user_client, db, settings):
     base = f"/proposals/{p.id}/outline/slides"
     loc = nloc
     r = user_client.post(f"{base}/3/move", data={"dir": "up"}, follow_redirects=False)
-    assert loc(r) == f"/proposals/{p.id}/outline?open=2&renumber=1&did=2.up#slide-2"
+    assert re.fullmatch(rf"/proposals/{p.id}/outline\?open=2&renumber=1&did=2\.up\.\d{{20}}#slide-2", loc(r))
     r = user_client.post(f"{base}/3/delete", follow_redirects=False)
     assert loc(r) == f"/proposals/{p.id}/outline?open=3&renumber=1&notice=slide_deleted#slide-3"
     r = user_client.post(f"{base}/6/delete", follow_redirects=False)  # 마지막 장이면 이전 장

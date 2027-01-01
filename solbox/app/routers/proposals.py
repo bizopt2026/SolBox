@@ -28,7 +28,7 @@ from app.knowledge import KnowledgeMirror, get_mirror, safe_name
 from app.main import render
 from app.models import BM, Customer, Opportunity, Project, Proposal, ProposalMessage, Solution, User
 from app.proposals import (
-    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_check_slides, open_section, reset_for_new_direction,
+    candidate_solutions, contact_lines, deck_is_stale, deck_rev, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_check_slides, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
 from app.redraw import redraws
@@ -613,7 +613,7 @@ def build(
         return notices.redirect(f"/proposals/{p.id}#outline", "deck_restyle")
     folder = request.app.state.settings.decks_dir / str(p.id)
     now = datetime.now()
-    name = f"deck-{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}.pptx"
+    name = f"deck-{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}{deck_rev(p.outline)}.pptx"  # 끝의 열 글자로 그 뒤에 구성안의 글이 바뀌었는지 안다 (`deck_is_stale`)
     temp, final = folder / f"{name}.tmp", folder / name
     internal_temp = internal_deck_path(temp)
     old_name = p.deck_name

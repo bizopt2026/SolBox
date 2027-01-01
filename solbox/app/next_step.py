@@ -192,7 +192,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
     left, stale, old = checks["left"], bool(p.deck_name) and deck_is_stale(p), bool(p.deck_name) and deck_is_old(p, decks_dir)
     build = Action("PPT 다시 만들기" if p.deck_name else "PPT 만들기", f"{url}#deck", post=f"{url}/deck", confirm=confirm)
     download = Action("고객용 PPT 내려받기", f"{url}/deck")
-    if left:  # 확인하다 만 곳부터 이어서 본다. 확인할 때마다 구성안이 바뀐 것이 되므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
+    if left:  # 확인하다 만 곳부터 이어서 본다. 확인하다 글을 고칠 수 있으므로 다시 만들기보다 먼저다. 만들기와 내려받기는 막지 않는다 (보조 버튼)
         ready = bool(p.deck_name) and not stale and not old
         text = Say(f"보내기 전에 {left}곳을 확인해요.", "확인하지 않은 말이 PPT에 들어 있어요.") if ready else Say(f"확인할 곳 {left}곳을 봐요.", f"다 보면 PPT를 {'다시 ' if p.deck_name else ''}만들어요. 지금 만들면 확인하지 않은 말이 들어갈 수 있어요.")
         when = "PPT가 나왔어요" if ready else f"{len(p.outline['slides'])}장 가운데 {len(open_check_slides(p.outline))}장이 남았어요"

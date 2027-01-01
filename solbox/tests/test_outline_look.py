@@ -1,7 +1,7 @@
 """구성안·PPT 화면의 새 모양 (2027-01-01, app/outline_view.py): 확인하는 법 한 줄, 근거 없는 말 표시, 되돌리기, 작은 그림, 예전 양식. 이름은 모두 지어낸 것이다."""
 import re
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, timedelta
 from html import unescape
 from types import SimpleNamespace
 
@@ -9,7 +9,7 @@ import pytest
 
 from app import checks, ontology, outline_view, slide_edit, slide_match, slide_text
 from app.models import Activity, Opportunity, Team, User
-from app.proposals import OUTLINE_STANDARD
+from app.proposals import OUTLINE_STANDARD, deck_is_stale, deck_rev
 from tests.conftest import outlined_proposal
 from tests.test_next_step_screens import _blue, _strip
 
@@ -212,7 +212,7 @@ def test_what_was_done_can_be_undone_in_place(user_client, db, settings):
     assert [s["title"] for s in p.outline["slides"]] == order
 
 
-@pytest.mark.parametrize("did", ["1.0", "1.cut", "1.fix", "99.0", "x", "1.", "1.9", "-1.0", "²·0", "0.up", "1.<b>"])
+@pytest.mark.parametrize("did", ["1.0.20990101000000000000", "1.cut.20200101", "1.up.가", "1.x.20200101000000000000", "99.cut.20200101000000000000", "1.0", "1.cut", "1.fix", "99.0", "x", "1.", "1.9", "-1.0", "²·0", "0.up", "1.<b>"])
 def test_a_made_up_address_says_nothing(user_client, db, settings, did):
     p = _now(db, outlined_proposal(db, settings), {1: ["가"]})
     r = user_client.get(f"/proposals/{p.id}/outline", params={"did": did})
@@ -585,3 +585,123 @@ def test_cutting_it_settles_every_note_about_it(user_client, db, settings):
 def test_different_things_stay_apart(notes):
     slide = {"kind": "bullets", "title": "장", "bullets": [SAME, "수요가 31% 늘었어요"], "needs_check": notes}
     assert slide_text.groups(slide) == [[t] for t in notes]
+
+
+def test_every_note_of_one_line_is_shown_before_it_is_settled(user_client, db, settings):
+    """한 줄로 묶인 항목은 함께 확인되므로, 누르기 전에 그 글이 모두 보인다."""
+    p = _answers(db, settings)
+    notes = [checks.price_mixed("1억 2천만 원", ["1억 원", "1억 5천만 원"]), checks.no_evidence("공사비는 1억 2천만 원이에요"), "공사비에 철거비가 들어 있는지 확인"]
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1].update(bullets=["공사비는 1억 2천만 원이에요", "낮에도 불을 켜요"], needs_check=notes)
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    grouped = slide_text.groups(p.outline["slides"][1])
+    html = unescape(user_client.get(f"/proposals/{p.id}/outline").text)
+    assert len(grouped) < len(notes) and len(_spots(html, 1)) == len(grouped)
+    rows = re.findall(r'<li class="open">(.*?)</li>', html.split('id="slide-1"')[1].split('<div class="slide-foot">')[0], re.S)
+    for texts, row in zip(grouped, rows):
+        before = row.split('<div class="spot-acts">')[0]
+        assert len(texts) == 1 or all(f'<small class="check-note">{t}</small>' in before for t in texts)
+
+
+# ---- 되돌리기는 화면이 본 구성안일 때만, 맨 위의 말은 있는 버튼만 ----
+
+def _done_line(html):
+    m = re.search(r'<div class="just-done" role="status"><span>(.*?)</span>(.*?)</div>', html, re.S)
+    return (m[1], "되돌리기" in m[2]) if m else None
+
+
+@pytest.mark.parametrize("how", ["cut", "check", "move"])
+def test_undo_stops_when_someone_saved_after(user_client, db, settings, how):
+    p = _answers(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    if how == "cut":
+        r = _press(user_client, p, 1, 0, "cut")
+    elif how == "check":
+        r = user_client.post(f"{url}/slides/2/check", data={"item": "0", "text": checks.NO_EVIDENCE_NOTE, "done": "1"})
+    else:
+        r = user_client.post(f"{url}/slides/3/move", data={"dir": "up"})
+    said, can = _done_line(r.text)
+    assert can and said in ("뺐어요", "3장을 다 봤어요", "3번째로 옮겼어요")
+    user_client.post(f"{url}/slides/5/move", data={"dir": "up"})  # 그사이 동료가 차례를 바꿨다
+    if how == "move":
+        user_client.post(f"{url}/slides/3/move", data={"dir": "up"})
+    db.refresh(p)
+    kept = p.outline
+    late = _undo(user_client, r.text)
+    db.refresh(p)
+    assert "그사이 구성안이 바뀌어 되돌릴 수 없어요" in late.text and p.outline == kept
+    assert _done_line(user_client.get(str(r.url)).text) == ("그사이 구성안이 바뀌어 되돌릴 수 없어요", False)  # 같은 주소를 다시 열어도 단추 대신 까닭
+
+
+@pytest.mark.parametrize("at", ["", "2020-01-01T00:00:00", "아무 글"])
+@pytest.mark.parametrize("path, data", [("2/check", {"item": "0", "text": checks.NO_EVIDENCE_NOTE, "done": "0"}), ("2/move", {"dir": "down"}), ("1/undo", {})])
+def test_undo_needs_the_saved_time(user_client, db, settings, at, path, data):
+    p = _answers(db, settings)
+    _press(user_client, p, 1, 0, "cut")
+    db.refresh(p)
+    kept = p.outline
+    r = user_client.post(f"/proposals/{p.id}/outline/slides/{path}", data={**data, "undo": "1", "at": at}, follow_redirects=False)
+    db.refresh(p)
+    assert "notice=slide_undo_late" in r.headers["location"] and p.outline == kept
+
+
+def test_the_top_line_names_only_the_buttons_that_are_open(user_client, db, settings):
+    p = _answers(db, settings)
+    url = f"/proposals/{p.id}/outline"
+    html = user_client.get(url).text
+    assert '맞으면 "맞아요", 다르면 "고치기"나 "이 문장 빼기"를 눌러요.' in unescape(_strip(html)) and html.count("모르면 빼 두세요. 뺀 바로 뒤에는 되돌릴 수 있어요") == 1
+    html = _press(user_client, p, 1, 0, "cut").text
+    assert '알면 "설치 일정 적기", 모르면 "비워 두고 넘어가기"를 눌러요.' in unescape(_strip(html)) and "모르면 빼 두세요" not in html
+    html = user_client.get(f"{url}?open=2").text
+    assert '맞으면 "맞아요", 다르면 "고치기"를 눌러요.' in unescape(_strip(html)) and "이 문장 빼기" not in html.split('id="slide-2"')[1].split('id="slide-3"')[0]
+    for tail in ("", "/outline?open=5"):  # 펴진 곳이 없으면 버튼 이름을 말하지 않는다
+        strip = unescape(_strip(user_client.get(f"/proposals/{p.id}{tail}").text))
+        assert "맞는지 보고, 빈 곳은 적거나 비워 둬요." in strip and '"맞아요"' not in strip
+
+
+# ---- 글이 그대로면 PPT 는 바뀌지 않았다 ----
+
+def _made(client, db, settings):
+    p = _answers(db, settings)
+    assert client.post(f"/proposals/{p.id}/deck").status_code == 200
+    db.refresh(p)
+    assert p.status == "deck"
+    return p
+
+
+def test_only_saying_it_is_right_does_not_make_the_file_old(user_client, db, settings):
+    p = _made(user_client, db, settings)
+    url = f"/proposals/{p.id}/outline"
+    assert "확인 전 내용이 고객용에 들어 있을 수 있어요" in user_client.get(url).text
+    for i, item, text in ((1, 0, checks.number_unverified(["28"])), (1, 1, "설치 일정"), (2, 0, checks.NO_EVIDENCE_NOTE)):
+        html = user_client.post(f"{url}/slides/{i}/check", data={"item": str(item), "text": text, "done": "1"}).text
+    db.refresh(p)
+    assert p.status == "deck" and "구성안이 바뀌었어요" not in html and "고객용 PPT 내려받기" in _strip(html)
+    assert "구성안이 바뀌었어요" not in user_client.get(f"/proposals/{p.id}").text
+
+
+def test_changed_words_make_the_file_old_and_undo_makes_it_right_again(user_client, db, settings):
+    p = _made(user_client, db, settings)
+    html = _press(user_client, p, 1, 0, "cut").text
+    db.refresh(p)
+    assert p.status == "outlined" and "구성안이 바뀌었어요" in user_client.get(f"/proposals/{p.id}").text
+    _undo(user_client, html)
+    db.refresh(p)
+    assert p.status == "deck" and "구성안이 바뀌었어요" not in user_client.get(f"/proposals/{p.id}").text
+
+
+def test_checking_held_research_still_asks_to_make_it_again(db, settings):
+    """확인해야 고객용에 들어가는 장은, 확인하면 PPT 가 달라진다."""
+    note = checks.material_unverified("가상 시장 조사", True)
+    slide = {"kind": "bullets", "title": "장", "bullets": ["글"], "needs_check": [note, "설치 일정"]}
+    rev = lambda **kw: deck_rev({"slides": [{**slide, **kw}]})  # noqa: E731
+    assert rev(checked=["설치 일정"], handled=2) == rev() != rev(checked=[note]) and rev(title="다른 장") != rev()
+
+
+def test_a_file_made_before_the_mark_goes_by_time(db, settings):
+    p = _answers(db, settings)
+    p.deck_name, p.deck_built_at = "deck-20270101-090000-abc123.pptx", p.outline_updated_at
+    assert not deck_is_stale(p)
+    p.outline_updated_at = p.deck_built_at + timedelta(seconds=1)
+    assert deck_is_stale(p)

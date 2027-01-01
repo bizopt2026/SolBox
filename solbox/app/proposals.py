@@ -1,6 +1,8 @@
 """제안 건 도우미."""
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import math
 import re
@@ -1584,8 +1586,8 @@ def save_outline(db: Session, p: Proposal, slides: list[dict], undo: dict | None
     rest["made"] = {**(rest.get("made") or {}), "standard": outline_standard(p.outline)}  # 손으로 고쳐도 만든 기준은 그대로다 (고친 장에는 새 칸이 생겨 칸만으로는 가릴 수 없다)
     p.outline = {**rest, "slides": slides, **({"slide_undo": undo} if undo else {})}
     p.outline_updated_at = now
-    if p.status == "deck":
-        p.status = "outlined"  # 만든 제안서가 구성안과 달라졌다. 다시 만들어야 하는 건으로 되돌린다
+    if p.deck_name and p.status in ("deck", "outlined"):
+        p.status = "outlined" if deck_is_stale(p) else "deck"  # 만든 제안서가 구성안과 달라졌으면 다시 만들어야 하는 건으로 되돌린다
     from app import materials
 
     materials.record_proposal(db, p)
@@ -1632,8 +1634,27 @@ def outline_is_old(outline: dict | None) -> bool:
     return bool((outline or {}).get("slides")) and outline_standard(outline) < OUTLINE_STANDARD
 
 
+_DECK_REV = re.compile(r"-[0-9a-f]{6}([0-9a-f]{10})\.pptx$")
+
+
+def deck_rev(outline: dict | None) -> str:
+    """고객용 PPT에 들어가는 구성안의 표시: PPT 파일 이름에 함께 적어 둔다. 확인 표시는 넣지 않는다.
+    다만 확인하지 않은 리서치 자료는 확인해야 그 장이 들어가므로(`materials.withheld`) 그 확인은 넣는다."""
+    def body(s):
+        if not isinstance(s, dict):
+            return s
+        seen = s.get("checked") or []
+        held = [[n, n in seen] for n in s.get("needs_check") or [] if checks.is_material_unverified(n)]
+        return {**{k: v for k, v in s.items() if k not in ("checked", "handled", "needs_check")}, "_held": held}
+
+    data = {**{k: v for k, v in (outline or {}).items() if k not in ("slide_undo", "made")}, "slides": [body(s) for s in (outline or {}).get("slides") or []]}
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:10]
+
+
 def deck_is_stale(p: Proposal) -> bool:
-    """만든 PPT 보다 구성안이 나중에 바뀌었으면 True."""
+    """만든 PPT 와 지금 구성안의 글이 다르면 True. "맞아요"만 눌렀으면 글은 그대로다. 표시가 없는 옛 파일은 구성안이 나중에 저장됐으면 True."""
+    if (made := _DECK_REV.search(p.deck_name or "")) is not None and p.outline:
+        return made[1] != deck_rev(p.outline)
     return p.deck_built_at is not None and p.outline_updated_at is not None and p.outline_updated_at > p.deck_built_at
 
 

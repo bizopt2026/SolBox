@@ -80,7 +80,7 @@
             {% elif not (g and g.shape == "gone") %}<a class="button" href="/proposals/{{ proposal.id }}/outline?open={{ card.index }}&amp;edit=1#s{{ card.index }}-title" data-edit-slide aria-describedby="{{ cid }}">고치기</a>{% endif %}
             {% if g and g.cut %}<form method="post" action="{{ slide_url }}/spot" data-ajax-check>{{ spot_fields(it, card.rev) }}<input type="hidden" name="act" value="cut"><button type="submit" class="linklike" aria-describedby="{{ cid }}">이 문장 빼기</button></form>{% endif %}
             {% if blank %}<form method="post" action="{{ slide_url }}/check" data-ajax-check>{{ spot_fields(it) }}<input type="hidden" name="done" value="1"><button type="submit" class="linklike" aria-describedby="{{ cid }}">비워 두고 넘어가기</button></form>{% endif %}
-          </div>{% endif %}
+          </div>{% if it.hint %}<small class="check-note">{{ it.hint }}</small>{% endif %}{% endif %}
         {% endif %}
         </div>
       </li>
@@ -117,7 +117,7 @@
   {% endif %}
   </div>
 </details>
-{% if just_done and just_done.index == card.index and open_index != card.index %}{{ done_line(just_done) }}{% endif %}
+{% if just_done and just_done.index == card.index and (open_index != card.index or not card.checks) %}{{ done_line(just_done) }}{% endif %}
 {% endfor %}
 </div>
 </section>

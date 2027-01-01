@@ -53,7 +53,7 @@ def test_check_route_toggles_and_redirects(user_client, db, settings):
     before = p.outline_updated_at
     url = f"/proposals/{p.id}/outline/slides/2/check"
     r = user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?did=2.0#to-check"  # 하나뿐인 곳을 다 봤다: 맨 위의 "PPT 만들기"로
+    assert r.status_code == 303 and re.fullmatch(rf"/proposals/{p.id}/outline\?did=2\.0\.\d{{20}}#to-check", r.headers["location"])  # 하나뿐인 곳을 다 봤다: 맨 위의 "PPT 만들기"로
     db.refresh(p)
     assert p.outline["slides"][2]["checked"] == ["절감률 수치"] and p.outline_updated_at > before
     user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"})
