@@ -518,6 +518,7 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
 
 
 WON_GUESS = "지금은 예상 금액이에요. 결재된 금액으로 고쳐 주세요."
+WON_GUESS_WAITS = "결재일을 적으면 이 금액도 함께 저장해요."  # 결재일이 비어 있으면 채워 둔 예상 금액은 저장하지 않는다 (`parse_win_date`): 그 칸 바로 아래에서 말한다
 
 
 def won_amount_first(opp: Opportunity) -> dict:
@@ -579,6 +580,17 @@ def undo_from(db: Session, opp: Opportunity, prev: str, user_id) -> int | None:
     화면은 이 번호를 `change` 로 보내고, 저장은 그 번호가 아직 마지막인지 다시 본다 (단계 이름이 같아도 그 사이 다시 바뀐 것이면 멈춘다)."""
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
     return last.id if last is not None and user_id is not None and (last.from_stage, last.to_stage, last.changed_by_id) == (prev, opp.stage, user_id) else None
+
+
+def edited_since_stage(db: Session, opp: Opportunity) -> bool:
+    """마지막으로 단계를 바꾼 뒤에 까닭·메모나 수주 확정 칸(결재일·금액·공동 수주)이 바뀌었나.
+    단계를 되돌리면 이 글은 지워지거나 옛 값으로 바뀌므로, 그 뒤에 누가 고쳤으면 되돌리지 않는다 (2027-01-01)."""
+    last = db.scalar(select(OpportunityStageChange.changed_at).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None:
+        return False
+    return db.scalar(select(OpportunityFieldChange.id).where(
+        OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field.in_(("close_reason", *WIN_SMALL_FIELDS)), OpportunityFieldChange.changed_at > last).limit(1)) is not None or \
+        db.scalar(select(TextChange.id).where(TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at > last).limit(1)) is not None
 
 
 def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:

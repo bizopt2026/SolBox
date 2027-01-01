@@ -180,16 +180,16 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
     )
 
 
-def _board_undo(db: Session, request: Request, user_id: int):
+def _board_undo(db: Session, request: Request, user: User):
     """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계, 단계 이력 번호) 또는 None. 틀린 값은 무시."""
     oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
     if oid is None or prev not in ontology.OPPORTUNITY_STAGES:
         return None
     opp = db.get(Opportunity, oid)
-    if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user_id) is None):
+    if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user.id) is None):
         return None
-    change = opps.undo_from(db, opp, prev, user_id)
-    return (opp, prev, change) if change is not None else None
+    change = opps.undo_from(db, opp, prev, user.id)
+    return (opp, prev, change) if change is not None and not said.stage_kept(db, opp, user) else None
 
 
 def _late_follow_ups(db: Session, user: User, who: str, now: date) -> dict | None:
@@ -284,7 +284,7 @@ def list_opportunities(
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href, fu_late=fu_late)
     if board:
-        undo_opp, closed = _board_undo(db, request, user.id), opps.recent_closes(board_rows, now, db)
+        undo_opp, closed = _board_undo(db, request, user), opps.recent_closes(board_rows, now, db)
         open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "closed" if undo_opp and closed else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips,
@@ -615,6 +615,9 @@ def change_stage(
     if undo and opp.stage != stage and change and change != str(mine):
         db.rollback()
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
+    if undo and opp.stage != stage and mine is not None and said.stage_kept(db, opp, user):
+        db.rollback()
+        return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_kept")
     was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
     if opp.stage != stage and opps.needs_reason(stage) and was is None:  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
@@ -819,7 +822,7 @@ def _close_page(request: Request, opp: Opportunity, stage: str, reason: str = ""
         opp=opp, stage=stage, reasons=ontology.close_reasons(stage), reason=reason, note=note, error=error, note_max=opps.NOTE_MAX, conflict=conflict,
         back=back, qs=qs if back else "", cancel_url=opps.back_url(back, qs, opp.id),
         make_project=make_project, drop_win=drop_win, project_name=opp.name if project_name is None else project_name,
-        win={**(win := {**opps.win_form(opp), "won_amount": opps.won_amount_first(opp)["text"], **(win or {})}), "guess": opps.is_guess(opp, win["won_amount"])}, WON_GUESS=opps.WON_GUESS, this_year=_today().year,
+        win={**(win := {**opps.win_form(opp), "won_amount": opps.won_amount_first(opp)["text"], **(win or {})}), "guess": opps.is_guess(opp, win["won_amount"])}, WON_GUESS=f"{opps.WON_GUESS} {opps.WON_GUESS_WAITS}", this_year=_today().year,
     )
 
 
