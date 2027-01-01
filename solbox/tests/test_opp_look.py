@@ -231,3 +231,43 @@ def test_the_line_runs_through_the_middle_of_the_dots():
     assert "box-sizing: border-box" in dot
     size, top, thick = (float(re.search(rf"(?<![-\w]){k}: ([\d.]+)px", v).group(1)) for k, v in (("width", dot), ("top", line), ("height", line)))
     assert abs(top + thick / 2 - size / 2) <= 0.5
+
+
+def test_failed_analysis_is_one_line_and_opens_nothing(db, world):
+    from app.models import AIJob
+
+    o = _opp(db, world, next_step="견적 보내기")
+    db.add(AIJob(kind=oai.REVIEW_KIND, input={"opportunity_id": o.id}, status="failed", error_kind="auth", error="x", finished_at=datetime.now()))
+    db.commit()
+    html = _page(world, o)
+    brief = html.split('id="brief"', 1)[1].split("</section>", 1)[0]
+    assert brief.count('role="alert"') == 1 and "AI 분석을 하지 못했어요." in brief and ">다시 분석</button>" in brief
+    assert "아직 분석이 없어요" not in brief and 'id="more" open' not in html
+
+
+def test_skipped_stage_is_grey_and_says_so(db, world):
+    o = _opp(db, world, stage="negotiating")
+    db.add(OpportunityStageChange(opportunity_id=o.id, from_stage="discovery", to_stage="negotiating"))
+    db.commit()
+    path = _page(world, o).split('class="stage-path', 1)[1].split("</ol>", 1)[0]
+    assert "건너뜀" in path and "–" in path
+    css = (ROOT / "app/static/app.css").read_text(encoding="utf-8")
+    assert ".stage-path .step.skipped > .sp-dot { color: var(--ink-3); }" in css
+    assert ".detail-look .stage-path .step.skipped .step-note { display: block; }" in css  # 휴대폰에서도 말한다
+
+
+def test_finished_work_keeps_its_name_when_someone_else_saved_first(db, world):
+    from tests.test_next_step_screens import _fields
+
+    o = _opp(db, world, next_step="견적 보내기")
+    me, url = world["me"], f"/opportunities/{o.id}"
+    form = re.search(r'<details class="ns-form" id="ns-done".*?</details>', me.get(f"{url}?do=done").text, re.S).group(0)
+    f = _fields(form, f"{url}/next-step")
+    assert f["was"] == ["견적 보내기"]
+    other = _fields(re.search(r'<details class="ns-form" id="ns-due".*?</details>', me.get(f"{url}?do=due").text, re.S).group(0), f"{url}/next-step")
+    assert me.post(f"{url}/next-step", data={**other, "next_step": "현장 방문", "next_step_due": "2099-03-02"}, follow_redirects=False).status_code == 303
+    r = me.post(f"{url}/next-step", data={**f, "next_step": "계약서 보내기"})
+    db.refresh(o)
+    was = re.search(r'<p class="ns-hint ns-was">.*?</p>', r.text, re.S).group(0)
+    assert r.status_code == 409 and o.next_step == "현장 방문"
+    assert "방금 끝낸 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was

@@ -3130,13 +3130,13 @@ a.fl-v:hover { color: var(--brand); }
 .detail-look .stage-path { margin-bottom: var(--gap); }
 .detail-look .stage-path .stagebar { margin: 0; }
 .stage-path .sp-dot { position: absolute; z-index: 2; top: 0; left: 0; display: grid; place-items: center; width: 19px; height: 19px; color: var(--brand-ink); font-size: var(--fs-mini); font-weight: var(--fw-strong); line-height: 1; }
-.stage-path .step.skipped > .sp-dot { color: var(--brand); }
-.stagebar .steps .step.skipped::before { border-color: var(--brand); }
+.stage-path .step.skipped > .sp-dot { color: var(--ink-3); }
+.stagebar .steps .step.skipped::before { border-color: var(--bar); background: var(--surface); }  /* 들어간 적 없는 지난 단계: 회색 빈 동그라미에 –, 이름 밑에 "건너뜀". 지금 단계(파란 테두리)와 헷갈리지 않게 */
 .stagebar .steps .step.current.finished::before { background: var(--brand); }
 .stagebar .steps .step.skipped::after { background: var(--brand); }
 .detail-look .stage-path .step.skipped { text-decoration: none; }
 .detail-look .stage-path .step-note { margin-top: var(--s05); color: var(--ink-3); font-weight: var(--fw-text); opacity: 1; }
-@media (max-width: 759px) { .detail-look .stage-path .steps .step { flex: 1 1 0; min-width: 0; padding: 0 var(--s1) var(--s1) 0; } }
+@media (max-width: 759px) { .detail-look .stage-path .step.skipped .step-note { display: block; } .detail-look .stage-path .steps .step { flex: 1 1 0; min-width: 0; padding: 0 var(--s1) var(--s1) 0; } }
 .stage-side-now { margin: 0 0 var(--s4); color: var(--ink-2); }
 .stage-side-now > b { margin-right: var(--s15); color: var(--ink); font-size: var(--fs-card); font-weight: var(--fw-strong); }
 .side-stages > form { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s3) 0; }
