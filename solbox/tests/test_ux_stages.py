@@ -35,7 +35,7 @@ def test_partner_detail_lists_solution_stage(user_client, db):
     s = _make(db, "tapping")
     s.partner_id = p.id
     db.commit()
-    assert 'class="badge tone-warn quiet"' in user_client.get(f"/partners/{p.id}").text
+    assert '<span class="lr-key">고객 반응 확인</span>' in user_client.get(f"/partners/{p.id}").text
 
 
 def test_detail_stage_bar_marks_current_and_past(user_client, db):
