@@ -97,6 +97,7 @@ flowchart LR
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
 | `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것과 그 뒤 사람이 더하고 뺀 것). 조합(`pipeline_stats.combos`), 지난 사유(`past_results.py`), 지식 사본(`knowledge.py`)이 함께 쓰는 기준 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
+| `app/past_proposals.py` | 지난 제안의 방향과 장 순서를 작업 때 DB 에서 골라 제안 지시문에, 참고한 번호 기록(`proposals.past_refs`), 결과에서 다른 기록의 이름 거르기 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 할 일 목록(후속 조치·영업기회를 한 목록으로)과 만들던 제안은 `today_work`(그다음 다섯 줄은 `next_rows`), 맨 위 "지금 할 일" 하나는 `home.do_now`, 올해 수주는 `goals.progress` 그대로, 다음 할 일과 영업기회 줄의 말은 `next_step`(`todo_line`, `NextStep.when`·`parts`). 질의 수는 기록 수와 무관 |
@@ -244,6 +245,7 @@ flowchart LR
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |
 | 2026-12-31 | 리서치 자료 쓰기: 3번 `materials.py`, 5번 새 표 `material_uses`(시작 때 만들어짐), 주소 `POST /materials/{유형}/{번호}/add·remove`, `/dept-opportunities/{번호}/points/{자료}/apply·discard`. 제안·본부 영업기회·AI 대화 프롬프트에 자료 구역 | 리서치 자료 쓰기 PR |
 | 2027-01-01 | 3번 `past_results.py`. DB 변경 없음 | 지난 결과 PR |
+| 2027-01-01 | 3번 `past_proposals.py`, 5번 새 칸 `proposals.past_refs`(JSON, 비어 있을 수 있음, 시작 때 `migrate` 가 더함. 옛 코드는 읽지 않음), 설정 `proposal_past`. 옛 자료 변환 없음 | 지난 제안 참고 PR |
 | 2026-12-31 | 리서치 자료 쓰기 2: 새 표·주소 없음. `BM.ideas[].why_now`, `opportunity_insights.briefing.action_materials`, `reports.snapshot.market_trend` 칸(JSON 안, 옛 값에는 없음), `bm_ideas`·`opportunity_review` 프롬프트의 자료 구역 | 리서치 자료 쓰기 2 PR |
 | 2026-12-31 | 리서치 화면: 3번 `research_materials.py`·`research_view.py`, 5번 새 표 `candidate_items`(표 `material_uses` 의 틀도 함께)와 새 칸 둘(시작 때 저절로), 주소 `/research/runs/{번호}/read`, `…/candidate/undo`, `/research/candidates/{번호}/preview·use·shelf·memo` | 리서치 화면 PR |
 | 2027-01-01 | 3번 `need_texts.py`: 사본 형식 22(시작 때 한 번 다시 만듦). DB 변경 없음 | AI 재료 PR |

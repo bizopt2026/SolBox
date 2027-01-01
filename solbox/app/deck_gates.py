@@ -484,7 +484,8 @@ def _check_internal_words(slide_no: int, text: str, out: list[dict]):
         out.append(_finding("warn", "내부 상태 표현", slide_no, f"'{m.group().strip()}'은 우리끼리 쓰는 말이에요. 무엇을 어떻게 정할지로 바꿔요: “{_quote(text)}”"))
 
 
-CUT_GATES = {"number": ("확인하지 않은 숫자", "본문을 확인하지 않은 자료의 숫자가 든"), "contact": ("연락처", "전화번호나 이메일이 든")}  # 고객용에서 뺀 까닭 (`materials.customer_outline`)
+CUT_GATES = {"number": ("확인하지 않은 숫자", "본문을 확인하지 않은 자료의 숫자가 든"), "contact": ("연락처", "전화번호나 이메일이 든"),
+             "other": ("다른 기록의 이름", "다른 기록의 이름이 든")}  # 고객용에서 뺀 까닭 (`materials.customer_outline`)
 
 
 def check_presentation(prs, *, kinds: list | None = None, background_missing: bool = False, logo_missing: bool = False, art_missing: bool = False,

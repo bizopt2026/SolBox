@@ -135,7 +135,7 @@
 | 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
 | 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 여러 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
 | 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 등록 경로 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
-| 제안 건 (`proposal`) | 제목 `title`, 요청 메모 `request_memo`, 진행 단계 `status`, 고객 `customer`, 프로젝트 `project`, 영업기회 `opportunity`, 제안 방향 `directions`, 구성안 `outline`, 대상 종류 `target_kind`, 대상 그룹 `group_name`, 보낼 고객 `group_customers`, 신규 사업 (사업 모델) `bm`, 검토 사업방식 `business_types` |
+| 제안 건 (`proposal`) | 제목 `title`, 요청 메모 `request_memo`, 진행 단계 `status`, 고객 `customer`, 프로젝트 `project`, 영업기회 `opportunity`, 제안 방향 `directions`, 구성안 `outline`, 대상 종류 `target_kind`, 대상 그룹 `group_name`, 보낼 고객 `group_customers`, 신규 사업 (사업 모델) `bm`, 검토 사업방식 `business_types`, AI가 참고한 지난 제안 `past_refs` |
 | 업무 보고 (`report`) | 단위 `unit`, 기간 `period`, 진행 상태 `status`, 실적 요약 `summary_md`, 이슈·건의 `highlights_md`, 보고 문구 `section_notes`, 계획 항목 `plan_items`, 계획 방향 `direction`, 계획 대화 `messages`, 보고서 파일 `files` |
 | 사업 방향 (`strategy`) | 제목 `title`, 내용 `body`, 합의 내용 `consensus`, AI 지침 `instructions`, 기간 `period`, 상태 `status`, 과제 `initiatives`, 자료 `files` |
 | 과제 (`initiative`) | 제목 `title`, 종류 `kind`, 상태 `status`, 담당 `owner`, 기한 `due`, 사업 방향 `strategy`, 설명 `description`, AI 지침 `instructions`, 진행 메모 `progress`, 솔루션 `solutions`, 파트너 `partners`, 고객 `customers`, 영업기회 `opportunities`, 프로젝트 `projects`, 신규 사업 `bms`, 자료 `files` |
@@ -513,6 +513,7 @@
 - **거르는 곳**: 팀 공유 기록 주소는 볼 수 없으면 GET·POST 모두 404, GET 세션의 ORM 읽기는 저절로 걸러진다. 코어 질의(연결 따라가기 걸음 `relations.Edge.pairs` 등)는 `visibility.current`·`visible_ids` 로 직접 거른다. 그래서 "연결된 것"의 건수·목록 "연결" 건수·따라가서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 연결 목록을 통째로 바꾸는 폼은 `visibility.relink`(볼 수 없는 연결은 남긴다). POST·AI 작업·예약 작업은 거르지 않는다.
 - **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R63 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
 - **지식 사본은 팀 간 공유한다** (사용자 결정 2026-12-11). AI 가 읽는 `knowledge/` 사본은 거르지 않는 회사 공용 자산이고, 대신 팀 공유 기록 사본 머리에 `- 팀: B팀` 줄, 연결 줄과 "## 연결" 줄 괄호에 `(opportunities/2.md, B팀)` 처럼 팀을 적어 출처를 밝힌다 (`knowledge.KnowledgeMirror._where`, `visibility.team_name`, 사본 형식 21). 그래서 AI 답과 초안에는 다른 팀 기록 내용이 들어갈 수 있다.
+- **지난 제안의 참고** (`app/past_proposals.py`, 2027-01-01): 제안 건은 사본을 만들지 않고, 제안 방향·대화·구성안 작업이 도는 때 그 제안을 보는 사람이 모두 볼 수 있는 제안(`past_results.scope`)에서만 고른다. 다른 고객의 제안은 장 종류와 순서·솔루션 번호·사업방식·수주나 실패만, 같은 고객의 제안은 고른 방향의 제목과 한 줄 소개까지, 구성안에는 장 종류와 순서만 넘긴다. 참고한 것은 번호로 `proposals.past_refs` 에 남는다(관계가 아니라 기록). 설정 `proposal_past` 로 끈다.
 - **사본이 있는 유형**: `mirror_path` 가 있는 유형(2장 표)만 사본이 있다. 제안 건·업무 보고·본부 영업기회·입찰 공고·담당자(회사 사본의 "## 담당자" 구역)·고객 니즈(고객 사본 안)는 자기 사본이 없다. 올리기 묶음은 열 수 있는 사람이 정해져 있어 적지 않는다.
 - **"## 연결" 갱신**: 솔루션·고객·파트너·프로젝트·영업기회·사업 모델·사업 방향·과제 카드는 맨 아래 "## 연결" 에 저장된 관계와 건너서 연결된 것을 그룹마다 8개까지 경로와 함께 적는다. 관계가 바뀌면 `resync_related` 가 한 걸음 닿는 사본을 다시 쓰고, 따라가서 얻는 구역은 그 카드가 다시 쓰일 때와 `rebuild-knowledge` 때 맞춰진다. 사본 형식이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올린다.
 
@@ -525,7 +526,7 @@
 - **태그·적용 가능 유형**은 쉼표·자유 글이라 글자 검색만 된다. 독립 대상으로 묶어 보기는 하지 않았다.
 - **이름 중복**: 직접 등록 화면은 이름 중복을 확인하지 않는다 (같은 회사는 다른 이름·중복 정리·합치기로 사람이 정리한다). 리서치 주제에도 중복 규칙이 없다.
 - **입찰 공고·발주계획은 잇지 못한다**: 관계·지식 사본이 없어 다른 기록과 이어지지 않고, AI 는 그 공고의 대화 밖에서 읽지 못한다.
-- **지난 제안의 내용이 사본에 없다**: 다음 제안을 만드는 AI 가 지난 제안의 방향·구성안을 읽지 못한다.
+- **지난 제안은 사본이 없다**: 다음 제안을 만드는 AI 는 작업 때 DB 에서 고른 것만 지시문으로 받는다(8장). 다른 AI 작업(영업기회 정리, AI 대화)은 지난 제안을 읽지 못한다.
 - **AI 초안으로 채운 칸의 출처**: 솔루션 소개 초안·신규 사업 안·메모 정리를 그대로 저장하면 사람이 쓴 글과 구분되지 않는다 (AI 생성 표시는 등록 경로 기준이다).
 - **조직 대상 없음**: 같은 회사는 파트너 ↔ 고객 한 쌍(R25)뿐이다.
 - **프로젝트 상태의 옛 자유 글**은 화면에 "(이전 입력)" 으로만 보이고 한꺼번에 옮기지 않는다 (사람이 정해야 한다).

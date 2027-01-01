@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.ai import gate
 from app.ai.gate import keeps_text, require_ai_on
 from app.idparse import parse_id
-from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, outline_view, relations, ui, visibility
+from app import business_types as bts, candidates, deck_sources, labels, materials, new_customer, next_step, ontology, opportunities as opps, outline_view, past_proposals, relations, ui, visibility
 from app.ai.queue import queue_position
 from app import guards, notices
 from app.db import get_db
@@ -391,7 +391,7 @@ def _detail_page(
         related=relations.related_for_page(db, proposal, user), ns=ns, flow_steps=next_step.flow(db, user, proposal),
         edit_target=bool(ask_date or extra.get("target_conflict") or extra.get("target_error")),
         summaries=section_summaries(proposal, candidates), src=SourceLookup(db, ui=True),
-        **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},
+        past_shown=past_proposals.shown(db, user, proposal), **{"opp_solutions": opps.proposal_solutions_view(db, user, proposal), **extra},
     )
 
 

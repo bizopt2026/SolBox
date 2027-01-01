@@ -986,7 +986,7 @@ _TYPE_LIST = [
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
                "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "보낼 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
-               "feasibility_done_on": "사업성 검토 완료일"},
+               "feasibility_done_on": "사업성 검토 완료일", "past_refs": "AI가 참고한 지난 제안"},
         description="특정 고객(과 프로젝트·영업기회) 또는 여러 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
     ObjectType(

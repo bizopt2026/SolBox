@@ -838,10 +838,11 @@ def _held_numbers(outline: dict | None) -> set[str]:
     return _numbers([t for n, s in slides if n in held for t in _visible_texts(s)]) - _numbers([t for n, s in slides if n not in held and _confirmed(s) for t in _visible_texts(s)])
 
 
-def customer_outline(outline: dict) -> dict:
-    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 고객에게 보이는 모든 글과 섹션 이름·요약에서 두 가지를 뺀다 (`customer_text.filtered`). 뺄 것이 없으면 그대로.
+def customer_outline(outline: dict, other=None) -> dict:
+    """고객용 파일과 내보내기에 쓰는 구성안: `withheld` 장을 빼고, 고객에게 보이는 모든 글과 섹션 이름·요약에서 아래를 뺀다 (`customer_text.filtered`). 뺄 것이 없으면 그대로.
     - 숫자: 확인한 장이 아닌 장에서, `withheld` 장에만 있던 숫자가 든 글.
     - 연락처: 모든 장에서. 우리 쪽 연락처는 파일을 만들 때 서버가 마무리 장에 따로 채우므로 남는다.
+    - 다른 기록의 이름: `other`(`past_proposals.Names`)를 주면 모든 장에서.
     글을 뺀 장에는 `_cut`, 그래서 넣지 못한 장의 번호는 구성안의 `_left_out` 에 까닭별로 남긴다 (품질 검사가 알린다)."""
     from app import customer_text
     from app.proposals import _numbers, clean_cover_facts, has_contact
@@ -852,7 +853,7 @@ def customer_outline(outline: dict) -> dict:
         return bool(only and _numbers([str(text or "")]) & only)
 
     def bad(text) -> bool:
-        return unchecked(text) or has_contact(text)
+        return unchecked(text) or has_contact(text) or bool(other and other(text))
 
     out, left_out = [], {}
     for n, slide in enumerate((outline or {}).get("slides") or []):
@@ -862,7 +863,7 @@ def customer_outline(outline: dict) -> dict:
             out.append(slide)
             continue
         s = {**slide, "section": ""} if bad(slide.get("section")) else slide  # 먼저: 거른 제목의 자리에 섹션 이름이 들어간다
-        for why, test in (("number", unchecked if only and not _confirmed(slide) else None), ("contact", has_contact)):
+        for why, test in (("number", unchecked if only and not _confirmed(slide) else None), ("contact", has_contact), ("other", other or None)):
             if test is None:
                 continue
             s = customer_text.filtered(s, test, why)
@@ -901,19 +902,24 @@ def _customer_title(db: Session, p, title: str, shut: set[str]) -> str:
 def customer_title(db: Session, p) -> str:
     """고객에게 가는 파일의 이름과 제목. AI가 지은 제목에 확인하지 않은 자료에만 나오는 숫자가 있으면 표지 제목(그 숫자가 없을 때)이나 대상 이름으로 지은 제목을 쓴다.
     제목은 장이 아니라 "확인함"을 따로 누를 수 없으므로 표지를 따른다: 표지의 확인할 점을 모두 확인했고 같은 숫자가 표지 제목에 있으면 원래 제목을 쓴다."""
-    from app.proposals import display_title
+    from app.past_proposals import names
+    from app.proposals import display_title, plain_title
 
-    return _customer_title(db, p, display_title(p), set().union(*(n for _m, n in _shut_numbers(db, p).values())))
+    title = _customer_title(db, p, display_title(p), set().union(*(n for _m, n in _shut_numbers(db, p).values())))
+    return plain_title(p) if names(db, p)(title) else title
 
 
 def customer_deck(db: Session, p) -> dict:
     """고객용 파일과 내보내기에 쓰는 구성안: `customer_outline` 에 더해, 장이 아닌 자리에 보이는 글(제안서 제목, 섹션 요약)도 같은 기준으로 본다."""
-    from app.proposals import _visible_texts
+    from app.past_proposals import names
+    from app.proposals import _visible_texts, plain_title
 
-    out, shut = customer_outline(p.outline), set().union(*(n for _m, n in _shut_numbers(db, p).values()))
+    other = names(db, p)
+    out, shut = customer_outline(p.outline, other), set().union(*(n for _m, n in _shut_numbers(db, p).values()))
     held = _claim_numbers(t for n in withheld(p.outline) for t in _visible_texts(p.outline["slides"][n]))
     bad = (shut | held) - _claim_numbers(t for s in out["slides"] if isinstance(s, dict) for t in _visible_texts(s))  # 고객용에 남는 장에 있는 숫자는 확인한 것이다
     title = _customer_title(db, p, str(out.get("title") or ""), shut)
+    title = plain_title(p) if other(title) else title
     sections = [{**x, "summary": "" if _claim_numbers([str(x.get("summary") or "")]) & bad else x.get("summary") or ""} if isinstance(x, dict) else x for x in out.get("sections") or []]
     slides = [{**s, "title": title} if isinstance(s, dict) and s.get("kind") == "cover" and s.get("_cut") and not s.get("title") else s for s in out["slides"]]
     return {**out, "title": title, "slides": slides, **({"sections": sections} if sections else {})}
