@@ -28,6 +28,10 @@ def test_home_opens_on_my_work_and_points_to_the_rest(user_client, db, monkeypat
     _today(monkeypatch)
     lee = make_user(db, "lee")
     his = _opp(db, "동료 건", owner_user_id=lee.id, created_by_id=lee.id)
+    page = user_client.get("/").text  # 남의 자료가 있는 서버에 처음 온 사람: 안내의 지금 단계, 전체 할 일은 옆 글자 버튼
+    assert "다음은 자료 올리기예요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 1건 보기</a>' in _now(page)
+    _kim(db).guide_closed_at = datetime.now()
+    db.commit()
     page = user_client.get("/").text
     assert "동료 건" not in page and "내가 할 일은 없어요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 1건 보기</a>' in _now(page)
     assert 'aria-current="page">내 할 일<b>0</b>' in user_client.get(ALL).text
@@ -130,14 +134,36 @@ def test_take_band_sits_under_my_list(user_client, db, monkeypatch):
     _today(monkeypatch)
     _opp(db, next_step="전화", next_step_due=TODAY)
     _add(db, Activity(raw_text="x", title="회의", follow_ups=fu_rows(("담당 없는 일", "", date(2027, 4, 1).isoformat(), False))))
-    card = _part(user_client.get(ALL).text, "h-fu")
-    assert card.index("todo-list") < card.index("fu-bulk")  # 첫 할 일이 먼저 보인다
+    page = user_client.get(ALL).text
+    assert page.index('id="h-fu"') < page.index("전화") < page.index('id="h-take"') < page.index("담당 없는 일")  # 내 할 일이 먼저 보인다
+
+
+def test_taking_returns_to_the_list_i_was_reading(user_client, db):
+    a = _add(db, Activity(raw_text="x", title="회의", follow_ups=fu_rows(("담당 없는 일", "", TODAY.isoformat(), False))))
+    for query, back in (("rows=all", "/?rows=all&"), ("opp=all", "/?opp=all&"), ("x=1&rows=//evil", "/?")):
+        a.follow_ups[0].owner, a.follow_ups[0].owner_user_id = "", None
+        db.commit()
+        r = user_client.post("/follow-ups/bulk", data={"ids": [a.follow_ups[0].id], "action": "mine"}, headers={"referer": f"http://testserver/?{query}"}, follow_redirects=False)
+        assert r.headers["location"].startswith(back) and "evil" not in r.headers["location"] and "notice=fu_mine_n.1" in r.headers["location"]
+        db.expire_all()
+
+
+def test_a_date_without_a_task_says_what_has_passed(user_client, db, monkeypatch):
+    """할 일이 빈 건의 "6일 지남"은 무엇이 지났는지 함께 말한다: 맨 위는 작은 글, 줄은 밑의 글."""
+    _today(monkeypatch)
+    _opp(db, "빈 건", next_step="", next_step_due=TODAY - timedelta(days=6))
+    _opp(db, "또 빈 건", next_step="", next_step_due=TODAY - timedelta(days=5))
+    page = user_client.get("/").text
+    assert "적어 둔 날짜가 6일 지났어요" in _now(page)
+    row = _part(page, "h-fu")
+    assert "5일 지남" in row and "할 일은 비었고 적어 둔 날짜가 5일 지났어요" in row
 
 
 def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch):
     """탭의 수, "전체 할 일 n건 보기"의 수, 누른 뒤 제목의 수가 모두 같다. 곧 할 일은 세지 않는다."""
     _today(monkeypatch)
     lee = make_user(db, "lee")
+    _kim(db).guide_closed_at = datetime.now()
     _opp(db, "내 다음 주", next_step="방문", next_step_due=TODAY + timedelta(days=5))
     assert "오늘 할 일 <span class=\"count\">0건</span>" in user_client.get(ALL).text and "다른 사람의 곧 할 일" not in _now(user_client.get("/").text)
     _opp(db, "동료 다음 주", owner_user_id=lee.id, next_step="방문", next_step_due=TODAY + timedelta(days=5))
