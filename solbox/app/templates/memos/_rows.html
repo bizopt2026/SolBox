@@ -22,7 +22,7 @@
   </button>
   <div class="memo-act">
     {% if edit %}
-    <button type="submit" class="memo-go" form="memo-bulk" formaction="/memos/record" name="only" value="{{ m.id }}" data-summary-skip{{ ai_attrs(aig) if r.long }}>{{ "다시 하기" if s == "failed" else "기록" }}<span class="sr-only">: {{ r.title }}</span></button>
+    <button type="submit" class="memo-go" form="memo-bulk" formaction="/memos/record" name="only" value="{{ m.id }}"{% if r.long %} data-summary-skip{{ ai_attrs(aig) }}{% else %} data-summary-one="short" data-summary-ok="기록"{% endif %}>{{ "다시 하기" if s == "failed" else "기록" }}<span class="sr-only">: {{ r.title }}</span></button>
     {% elif s == "review" %}<a class="button memo-go" href="/activities/{{ a.id }}" data-memo-open>확인하기<span class="sr-only">: {{ r.title }}</span></a>
     {% elif a %}<a class="button memo-go" href="/activities/{{ a.id }}">기록 보기<span class="sr-only">: {{ r.title }}</span></a>
     {% elif s == "skipped" %}<button type="submit" class="memo-go" form="memo-bulk" formaction="/memos/unskip" name="only" value="{{ m.id }}" data-summary-skip>되돌리기<span class="sr-only">: {{ r.title }}</span></button>{% endif %}
