@@ -5,9 +5,9 @@
 
 ## 숫자 (JSON)
 
-- tiles: 수주·실패 건수(won, lost), 수주 금액(won_amount, 원), 수주율(win_rate, 0~1), 평균 수주 기간(avg_win_days, 일)
+- tiles: 수주·실패 건수(won, lost), 수주 금액(won_amount, 원), 그 가운데 수주 금액을 아직 적지 않아 예상 금액으로 더한 건수(won_guess. 0이 아니면 금액을 말할 때 예상이 섞였다고 밝힙니다), 수주율(win_rate, 0~1), 평균 수주 기간(avg_win_days, 일)
 - stages: 단계별 평균 체류일(avg)·중앙값(median)·지금 머무는 건수와 평균 경과일(current_n, current_avg)·다음 단계로 간 비율(forward)·실패로 간 비율(lost)·떠난 건수(n)
-- months: 달별 수주 건수·금액, 실패 건수
+- months: 달별 수주 건수·금액(won_guess 는 위와 같음), 실패 건수
 - reasons: 수주·실패 사유별 건수
 - teams: 팀별 진행 중 건수·금액, 수주·실패, 수주율, 단계별 평균 체류, 멈춘 건 수 (팀을 고르지 않았을 때만)
 - excluded: 이력이 없어 체류일에서 뺀 구간 수

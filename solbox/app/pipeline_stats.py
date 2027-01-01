@@ -1,7 +1,7 @@
 """영업기회 파이프라인 숫자 (영업 C): 기간·단계 구간·체류·전환·닫은 일·월별·사유·팀별. 정의는 이 한 곳이고 화면과 AI 해석이 같이 쓴다.
 
 - 수주·실패는 영업기회마다 **마지막 결과 하나**로 센다(`last_result`): 지금 수주·실패인 건을 그 단계로 닫은 마지막 날. 되돌렸다가 다시 닫은 건을 두 번 세지 않고, 진행 중으로 되돌린 건은 세지 않는다 (팀 업무 보고 `reports.py` 와 같은 기준).
-  그 일의 사유는 같은 시각의 필드 이력 `close_reason`, 금액은 그 시각의 금액(`amount_at`).
+  그 일의 사유는 같은 시각의 필드 이력 `close_reason`, 수주한 건의 금액은 **수주 금액**(`won_amount`)이고, 비었을 때만 그 시각의 예상 금액(`amount_at`)으로 세며 그런 건수(`won_guess`)를 함께 준다 (2027-01-01).
 - 단계에 머문 구간은 단계 이력을 시간순(같은 시각은 번호순)으로 이어 만든다. 만든 줄(`from_stage` 빈 글)이 없으면 첫 구간의 시작을 모른다
   (이력 기능 전) → 체류일에서 빼고 몇 건을 뺐는지 알린다.
 - 팀은 지금 담당의 팀이다.
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from statistics import median
 
@@ -92,6 +92,7 @@ class Close:
     reason: str
     amount: int | None
     days: int | None  # 만든 날부터 닫은 날까지
+    guess: bool = False  # 수주 금액을 아직 적지 않아 예상 금액으로 센 수주
 
 
 def amount_at(opp: Opportunity, at: datetime) -> int | None:
@@ -125,7 +126,12 @@ def last_result(opp: Opportunity):
 
 def closes(opp: Opportunity) -> list[Close]:
     """이 영업기회의 결과: 지금 수주·실패인 건의 마지막 것 하나, 진행 중으로 되돌린 건은 없음. 되돌렸다가 다시 수주한 건을 두 번 세지 않는다 (2027-01-01)."""
-    return every_close(opp)[-1:] if last_result(opp) is not None else []
+    if last_result(opp) is None:
+        return []
+    last = every_close(opp)[-1]
+    if last.stage == ontology.OPPORTUNITY_STAGE_WON:
+        last = replace(last, amount=opp.won_amount) if opp.won_amount is not None else replace(last, guess=bool(last.amount))
+    return [last]
 
 
 def every_close(opp: Opportunity) -> list[Close]:
@@ -177,7 +183,7 @@ def _tiles(cl: list[Close]) -> dict:
     won = [c for c in cl if c.stage == ontology.OPPORTUNITY_STAGE_WON]
     lost = [c for c in cl if c.stage == ontology.OPPORTUNITY_STAGE_LOST]
     days = [c.days for c in won if c.days is not None]
-    return {"won": len(won), "lost": len(lost), "won_amount": sum(c.amount or 0 for c in won),
+    return {"won": len(won), "lost": len(lost), "won_amount": sum(c.amount or 0 for c in won), "won_guess": sum(c.guess for c in won),
             "win_rate": (len(won) / (len(won) + len(lost))) if (won or lost) else None,
             "avg_win_days": round(sum(days) / len(days)) if days else None}
 
@@ -211,7 +217,7 @@ def compute(db: Session, period: str, team, today: date) -> dict:
         mc = [c for c in cl if a <= c.at < b]
         label = f"{m_start.month}월" if start.year == end.year else f"{m_start.year % 100}년 {m_start.month}월"
         won = [c for c in mc if c.stage == ontology.OPPORTUNITY_STAGE_WON]
-        months.append({"label": label, "won": len(won), "won_amount": sum(c.amount or 0 for c in won),
+        months.append({"label": label, "won": len(won), "won_amount": sum(c.amount or 0 for c in won), "won_guess": sum(c.guess for c in won),
                        "lost": sum(1 for c in mc if c.stage == ontology.OPPORTUNITY_STAGE_LOST)})
     reasons = {}
     for stage, key in ((ontology.OPPORTUNITY_STAGE_WON, "won"), (ontology.OPPORTUNITY_STAGE_LOST, "lost")):
@@ -242,8 +248,11 @@ def compute(db: Session, period: str, team, today: date) -> dict:
                               "stale": sum(1 for o in opened if opps_lib.stale_reasons(o, today, touches.get(o.id)))})
     result = {"period": period, "period_label": PERIODS[period], "range": (start, end), "tiles": _tiles(cl), "stages": stages,
               "excluded": excluded, "months": months, "reasons": reasons, "teams": team_rows}
+    def known(row: dict) -> dict:  # 예상 금액으로 센 건이 없으면 그 칸 없이: 전에 받은 해석이 까닭 없이 "숫자가 바뀌었어요"가 되지 않게
+        return {k: v for k, v in row.items() if k != "won_guess" or v}
+
     # 해석에 쓴 숫자와 지금 숫자가 다른지 볼 해시: 날이 지나기만 해도 바뀌는 값(지금 머무는 건의 경과일, 멈춘 건 수)은 넣지 않는다
-    steady = {"tiles": result["tiles"], "excluded": excluded, "months": months, "reasons": reasons,
+    steady = {"tiles": known(result["tiles"]), "excluded": excluded, "months": [known(m) for m in months], "reasons": reasons,
               "stages": [{k: v for k, v in r.items() if k != "current_avg"} for r in stages],
               "teams": [{k: v for k, v in r.items() if k != "stale"} for r in team_rows]}
     result["numbers_hash"] = hashlib.sha256(json.dumps(steady, default=str, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()[:16]

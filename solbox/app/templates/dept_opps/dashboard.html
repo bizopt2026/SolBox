@@ -31,7 +31,7 @@
     {% endfor %}
   </ul>
   {% else %}<p class="muted">지금 먼저 볼 건이 없어요.</p>{% endif %}
-  <p class="dept-pick-all">{% for label, g in (("곧 마감하는 큰 건", dash.closing_big.total), ("이번에 새로 온 건", dash.new_big.total), ("AI 추천 있는 건", dash.ai_waiting.total)) if g.count %}<a href="{{ g.url }}">{{ label }} {{ g.count }}건</a> · {% endfor %}<a href="{{ t.unreviewed.url if t.unreviewed.count else t.open.url }}">{{ "검토 안 한 건 " ~ t.unreviewed.count if t.unreviewed.count else "영업중 " ~ t.open.count }}건 모두 보기</a></p>
+  <p class="dept-pick-all">{% for label, g in (("3개월 안에 마감하는 큰 건", dash.closing_big.total), ("이번에 새로 온 건", dash.new_big.total), ("AI 추천 있는 건", dash.ai_waiting.total)) if g.count %}<a href="{{ g.url }}">{{ label }} {{ g.count }}건</a> · {% endfor %}<a href="{{ t.unreviewed.url if t.unreviewed.count else t.open.url }}">{{ "검토 안 한 건 " ~ t.unreviewed.count if t.unreviewed.count else "영업중 " ~ t.open.count }}건 모두 보기</a></p>
 </section>
 
 <details class="formsec more-fold dept-fold" id="numbers" data-remember="dept-numbers">

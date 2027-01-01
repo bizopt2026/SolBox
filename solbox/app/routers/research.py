@@ -541,15 +541,19 @@ def _shelf_back(request: Request, solution_id: int) -> str:
 
 
 @router.post("/candidates/{solution_id}/shelf")
-def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), seen: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
                     mirror: KnowledgeMirror = Depends(get_mirror)):
-    """보관하기(on=1)·다시 꺼내기. 지우지 않으므로 묻지 않고, 보관한 뒤에는 되돌리기를 준다."""
+    """보관하기(on=1)·다시 꺼내기. 지우지 않으므로 묻지 않고, 내가 보관했으면 되돌리기를 준다 (동료가 먼저 보관해 둔 것에는 주지 않는다).
+    되돌리기는 `seen`(내가 보관한 때)을 함께 보낸다: 그사이 꺼냈다가 다시 보관했으면 그대로 둔다 (2027-01-01)."""
     solution = _candidate(db, solution_id)
-    if materials.shelve(db, solution, on == "1"):
+    back = _shelf_back(request, solution_id)
+    if seen and (solution.candidate_shelved_at is None or solution.candidate_shelved_at.isoformat() != seen):
+        return notices.redirect(back, "candidate_shelf_kept" if solution.candidate_shelved_at is not None else "candidate_unshelved")
+    changed = materials.shelve(db, solution, on == "1")
+    if changed:
         db.commit()
         mirror.sync(solution)
-    back = _shelf_back(request, solution_id)
-    if on == "1":
+    if on == "1" and changed:
         back += ("&" if "?" in back else "?") + f"undo_id={solution_id}"
     return notices.redirect(back, "candidate_shelved" if on == "1" else "candidate_unshelved")
 
