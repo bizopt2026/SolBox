@@ -3,10 +3,10 @@
 {% macro rows_of(card, id, empty="아직 없어요.", note="") %}{% if card and (card.group or card.action) %}
 <section class="card rows-card" id="{{ id }}" aria-label="{{ card.label }}">
   <div class="card-head"><h2>{{ card.label }}{% if card.group %}<span class="count">{{ note or (card.group.total ~ "건") }}</span>{% endif %}</h2>
-    <span class="head-actions">{% if card.group and card.group.more_url %}<a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}{% if card.action %}<a href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}</span></div>
+    <span class="head-actions">{% if card.group and card.group.hidden and card.group.more_url %}<a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}{% if card.action %}<a href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}</span></div>
   {% if card.group %}<ul class="look-rows">
     {% for i in card.group["items"] %}<li>{{ caller(i) }}</li>{% endfor %}
   </ul>
-  {% if card.group.hidden %}<p class="muted rel-more">외 {{ card.group.hidden }}건{% if card.group.more_url %} · <a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}</p>{% endif %}
+  {% if card.group.hidden and not card.group.more_url %}<p class="muted rel-more">외 {{ card.group.hidden }}건</p>{% endif %}
   {% else %}<p class="muted look-none">{{ empty }}</p>{% endif %}
 </section>{% endif %}{% endmacro %}

@@ -3172,6 +3172,7 @@ a.fl-v:hover { color: var(--brand); }
 .ki-row ul { margin: 0; padding: 0; list-style: none; }
 .ki-row li + li { margin-top: var(--s15); }
 .ki-row .lk-add { display: inline-block; font-size: var(--fs-note); }
+.ki-row .muted + .lk-add { margin-left: var(--s2); }
 .ki-row ul + .lk-add, .ki-row .lk-more + .lk-add { margin-top: var(--s2); }
 .ki-row .lk-more { margin-top: var(--s15); }
 .detail-look .key-info > .props-blank { margin-top: var(--s3); }
@@ -3201,6 +3202,7 @@ a.fl-v:hover { color: var(--brand); }
   .look-rows > li > time, .look-rows > li > .lr-key { width: 84px; }
   .ki-row dd a, .look-rows > li > div > a { display: inline-block; min-height: 28px; }
   .side-stages .button { min-height: var(--tap); }
-  .people-rows p a, .look-rest a { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .people-rows p + p a, .look-rest a { display: inline-flex; align-items: center; min-height: var(--tap); }
+  .people-rows p:first-child a { display: inline-block; min-height: 32px; line-height: 32px; }
   .people-rows p + p { margin-top: 0; }
 }
