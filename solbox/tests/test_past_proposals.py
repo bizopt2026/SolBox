@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from pptx import Presentation
 
-from app import checks, materials, ontology, past_proposals as pp
+from app import checks, materials, ontology, our_name, past_proposals as pp
 from app.config import load_settings
 from app.models import Contact, Customer, Opportunity, Partner, Proposal, ProposalMessage, Solution
 from app.proposals import internal_deck_path
@@ -346,3 +346,100 @@ def test_late_proposal_does_not_take_the_result(db, settings):
     db.add(OpportunityStageChange(opportunity_id=q.opportunity_id, from_stage="proposing", to_stage="lost", changed_at=datetime.now() - timedelta(days=3)))
     db.commit()
     assert "실패 ·" not in pp.for_directions(db, p, [s.id for s in p.solutions]).text
+
+
+# ---- 우리 회사 이름과 이쪽 이름의 끝 ----
+
+@pytest.mark.parametrize("name, same", [
+    ("xq engineering", ["XQ엔지니어링", "엑스큐 엔지니어링", "엑스큐엔지니어링", "XQ Engineering"]), ("XQ엔지니어링", ["xq engineering", "엑스큐엔지니어링"]), ("엑스큐엔지니어링", ["XQ engineering", "XQ엔지니어링"]),
+    ("(주)다솜 Energy Systems", ["다솜에너지시스템즈", "다솜 energy systems"]), ("DX Tech Co., Ltd.", ["디엑스테크", "DX테크"]), ("가온 전력", ["가온전력"]),
+])
+def test_our_name_is_known_in_both_scripts(name, same):
+    made = our_name.spellings(name)
+    flat = {x.replace(" ", "").casefold() for x in made}
+    assert {x.replace(" ", "").casefold() for x in same} <= flat and len(made) <= our_name.MAX
+    first = name.replace("(주)", "").split()[0].casefold()
+    assert len(made[0].split()) == 1 or first not in flat  # 앞 낱말만 따로 내지 않는다
+
+
+def test_our_name_falls_back_and_takes_more_spellings():
+    assert our_name.spellings("") == our_name.spellings(our_name.COMPANY) and "다른 표기" in our_name.spellings("가온 전력", ["다른 표기", " "])
+
+
+def test_our_company_stays_while_the_customer_with_its_first_word_is_cut(app, db, settings):
+    p = outlined_proposal(db, settings)
+    other = Customer(name="XQ")
+    db.add(other)
+    db.flush()
+    p.past_refs = {"proposals": [], "records": [["customer", other.id]]}
+    db.commit()
+    db.info["our_names"] = our_name.spellings("xq engineering")
+    names = pp.names(db, p)
+    for text in ("XQ엔지니어링은 현장을 압니다", "XQ Engineering 소개", "xq 엔지니어링의 실적"):
+        assert not names(text)
+    for text in ("XQ 도입 사례", "XQ의 사례", "XQ 엔지니어링센터 사례"):
+        assert names(text)
+
+
+def test_sessions_know_the_company_from_the_settings(app, db):
+    with app.state.session_factory() as s:
+        assert s.info["our_names"] == our_name.spellings(app.state.settings.deck_company)
+
+
+@pytest.mark.parametrize("own, other, text, found", [
+    ("가온 전력", "가온", "가온 전력비 30% 절감 사례", ["가온"]), ("가온 전력", "가온", "가온 전력의 현장", []), ("가온 전력", "가온", "가온전력에서는 씁니다", []), ("가온 전력", "가온", "가온 전력, 다시", []),
+    ("가온 전력", "가온", "가온 전력입니다", []), ("누리시", "누리시설", "누리시설팀 사례", ["누리시설"]), ("다솜 공장", "다솜", "다솜 공장장 사례", ["다솜"]), ("다솜 공장", "다솜", "다솜 공장과 다솜의 사례", ["다솜"]),
+])
+def test_own_name_is_read_only_to_its_end(own, other, text, found):
+    assert pp.Names([other], own=[own]).found(text) == found
+
+
+# ---- 만들기 전에 알리기 ----
+
+def test_cuts_are_told_before_the_file_is_made(app, db, team):
+    p, a, b, boss = team
+    lee = make_user(db, "lee")
+    lee.team_id = a.id
+    q = past(db, p.solutions, customer=Customer(name="가온시"))
+    q.team_id, q.title = a.id, "지난 제안 제목"
+    slides = sample_outline(8)["slides"]
+    slides[1] = {"kind": "bullets", "variant": "icon_cards", "title": "도입 사례", "bullets": ["가온시의 사례", "전력비 절감"], "remains": ["남는 문제 하나", "남는 문제 둘"], "sources": [], "needs_check": []}
+    slides[2] = {"kind": "bullets", "title": "다른 사례", "bullets": ["가온시와 함께"], "sources": [], "needs_check": []}
+    p.outline, p.outline_updated_at, p.status = {"title": "제안", "slides": slides, "sections": [{"name": "과제", "summary": "가온시처럼"}]}, datetime.now(), "outlined"
+    pp.remember(db, p, pp.for_outline(db, p, [s.id for s in p.solutions]))
+    db.commit()
+    got = pp.cuts(db, p)
+    assert [(c.index, c.names, c.texts, c.whole, c.more) for c in got.slides] == [(1, ("가온시",), ("가온시의 사례",), False, 1), (2, ("가온시",), ("가온시와 함께",), True, 0)] and got.sections == ("가온시처럼",)
+    me = login(app, "lee")
+    for url in (f"/proposals/{p.id}", f"/proposals/{p.id}/outline"):
+        page = me.get(url).text
+        box = page.split('class="deck-cut"')[1].split("</div>")[0]
+        assert '2장 "가온시의 사례"' in box and "이 장이 통째로 빠져요" in box and f'href="/proposals/{p.id}/outline?open=1&amp;edit=1#s1-title"' in box and "지난 제안 제목" not in box
+    assert "고객용 PPT에서 빠지는 글" not in me.get(f"/proposals/{p.id}/outline/export").text
+    left = materials.customer_deck(db, p)["slides"]
+    assert len(left) == 7 and left[1]["bullets"] == ["전력비 절감"]  # 알린 것과 실제로 빠진 것이 같다
+    p.outline = {**p.outline, "sections": [], "slides": [{**s, "bullets": ["전력비 절감"]} if s.get("kind") == "bullets" else s for s in slides]}
+    db.commit()
+    assert not pp.cuts(db, p) and "deck-cut" not in me.get(f"/proposals/{p.id}").text
+
+
+def test_title_tells_why_it_changes(app, db, settings):
+    p = outlined_proposal(db, settings)
+    other = Customer(name="가온시")
+    db.add(other)
+    db.flush()
+    p.title, p.past_refs = "가온시 방식 제안", {"proposals": [], "records": [["customer", other.id]]}
+    db.commit()
+    make_user(db, "lee")
+    page = login(app, "lee").get(f"/proposals/{p.id}").text
+    assert '제안 제목에 다른 기록의 이름(가온시)이 있어요' in page and "리서치 자료의 숫자가 있어요" not in page
+
+
+def test_company_aliases_setting(tmp_path):
+    cfg = tmp_path / "config.toml"
+    base = f'data_dir = "{(tmp_path / "d").as_posix()}"\nsecret_key = "kkkkkkkkkkkkkkkkkkkk"\n'
+    cfg.write_text(base + 'deck_company_aliases = ["다른 표기"]\n', encoding="utf-8")
+    assert load_settings(cfg).deck_company_aliases == ["다른 표기"]
+    cfg.write_text(base + 'deck_company_aliases = "다른 표기"\n', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        load_settings(cfg)

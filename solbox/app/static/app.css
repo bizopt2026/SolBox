@@ -1679,6 +1679,7 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 var(--s
 .job-failed p { margin: 0 0 var(--s2); }
 .deck-notes { display: grid; gap: var(--s2); }
 .deck-notes p { margin: 0; }
+.deck-cut ul { display: grid; gap: var(--s2); margin: var(--s2) 0 0; padding-left: var(--s4); }
 .deck-outline-old p { margin: 0 0 var(--s15); }
 .deck-outline-old form { margin: 0; }
 .job-steps { display: block; white-space: normal; }

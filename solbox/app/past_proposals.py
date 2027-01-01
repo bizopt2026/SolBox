@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import checks, ontology, past_results, sent_solutions, visibility
+from app import checks, ontology, our_name, past_results, sent_solutions, visibility
 from app.models import (Activity, Contact, Customer, DeletionLog, DeptOpportunity, Opportunity, Partner, Project, Proposal, Solution, User, proposal_customers,
                         proposal_solutions)
 
@@ -177,15 +178,19 @@ _NAMED = {"customer": (Customer.name, 2), "partner": (Partner.name, 2), "contact
 _COMPANY = re.compile(r"\(주\)|㈜|주식회사|\(유\)|유한회사|\s+")
 _AFTER = r"(?=$|[^가-힣A-Za-z0-9]|(?:은|는|이|가|을|를|의|에|과|와|도|로|으로|만|측|님|씨|사|께|에서|에게|처럼|보다|부터|까지)(?:[^가-힣A-Za-z0-9]|$|는|도|의))"
 
+# 이쪽 이름(이 제안과 우리 회사)은 뒤가 조사나 부호일 때만: 글자가 더 있으면 다른 낱말이다
+_OWN_AFTER = (r"(?:은|는|이|가|을|를|의|에|과|와|도|로|으로|만|께|나|이나|랑|이랑|하고|마다|조차|뿐|처럼|보다|부터|까지|라는|이라는|란|이란|라고|이라고|이며|이고|이자|입니다|에서|에게|에는|에도|에서는|에서도|에서의|에게는|에게도|에게서"
+              r"|과는|와는|과의|와의|과도|와도|로는|으로는|로서|으로서|로써|으로써|로의|으로의|만의|만이|부터의|까지의|까지도|측|측은|측이|측의|측에|측에서|님|님은|님이|님의|님께)?(?![가-힣A-Za-z0-9])")
+
 
 def _plain(text) -> str:
     return _COMPANY.sub("", unicodedata.normalize("NFKC", str(text or "")))
 
 
-def _pattern(names) -> re.Pattern | None:
-    """이름 찾기: 띄어쓰기와 "(주)"를 가리지 않고, 낱말의 앞에서부터. 두 글자 이름은 뒤에 조사나 부호가 올 때만 (다른 낱말의 앞부분일 수 있다)."""
+def _pattern(names, own: bool = False) -> re.Pattern | None:
+    """이름 찾기: 띄어쓰기와 "(주)"를 가리지 않고, 낱말의 앞에서부터. 두 글자 이름과 이쪽 이름(`own`)은 뒤에 조사나 부호가 올 때만 (다른 낱말의 앞부분일 수 있다)."""
     plain = sorted({n for n in map(_plain, names) if len(n) >= 2}, key=len, reverse=True)
-    parts = [r"\s*".join(map(re.escape, n)) + (_AFTER if len(n) == 2 else "") for n in plain]
+    parts = [r"\s*".join(map(re.escape, n)) + (f"(?={_OWN_AFTER})" if own else _AFTER if len(n) == 2 else "") for n in plain]
     return re.compile(rf"(?<![가-힣A-Za-z0-9])(?:{'|'.join(parts)})", re.I) if parts else None
 
 
@@ -198,11 +203,11 @@ def _each(pattern: re.Pattern, text: str):
 
 
 class Names:
-    """참고한 것에서 올 수 있는 다른 기록의 이름. 이 제안 자신의 것(고객, 프로젝트, 영업기회, 솔루션과 그 파트너)은 가리지 않는다.
+    """참고한 것에서 올 수 있는 다른 기록의 이름. 이 제안 자신의 것(고객, 프로젝트, 영업기회, 솔루션과 그 파트너)과 우리 회사 이름은 가리지 않는다.
     두 이름이 겹치면 긴 쪽으로 읽는다."""
 
     def __init__(self, names=(), own=()):
-        self._bad, self._own = _pattern(names), _pattern(own)
+        self._bad, self._own = _pattern(names), _pattern(own, own=True)
 
     def __bool__(self) -> bool:
         return self._bad is not None
@@ -299,7 +304,8 @@ def names(db: Session, p: Proposal) -> Names:
 
 def _own(db: Session, p: Proposal) -> list[str]:
     sids = {s.id for s in p.solutions} | {s["solution_id"] for d in p.directions or [] if isinstance(d, dict) for s in d.get("solutions") or [] if isinstance(s, dict) and isinstance(s.get("solution_id"), int)}
-    own = [x.name for x in (p.customer, p.project, p.opportunity, p.bm, *p.group_customers) if x is not None]
+    own = list(db.info.get("our_names") or our_name.spellings(""))
+    own += [x.name for x in (p.customer, p.project, p.opportunity, p.bm, *p.group_customers) if x is not None]
     if sids:
         for name, partner in db.execute(select(Solution.name, Partner.name).outerjoin(Partner, Solution.partner_id == Partner.id).where(Solution.id.in_(sids))):
             own += [name, partner or ""]
@@ -350,6 +356,51 @@ def flag_slides(bad: Names, slides: list[dict]) -> list[dict]:
         notes = [checks.other_record(n) for n in bad.found("\n".join(_visible_texts(s)))] if bad and isinstance(s, dict) else []
         out.append({**s, "needs_check": list(dict.fromkeys([*(s.get("needs_check") or []), *notes]))} if notes else s)
     return out
+
+
+@dataclass(frozen=True)
+class Cut:
+    """고객용 파일에서 이름 때문에 빠지는 것 하나: `index` 장의 글들. `whole` 이면 남는 것이 없어 장이 통째로 빠진다. `more` 는 짝이라 함께 빠지는 글 수."""
+    index: int
+    names: tuple[str, ...]
+    texts: tuple[str, ...]
+    whole: bool = False
+    more: int = 0
+
+
+@dataclass(frozen=True)
+class Cuts:
+    slides: tuple[Cut, ...] = ()
+    sections: tuple[str, ...] = ()  # 목차의 섹션 글
+    title: tuple[str, ...] = ()  # 제안 제목에 든 이름
+
+    def __bool__(self) -> bool:
+        return bool(self.slides or self.sections)
+
+
+def cuts(db: Session, p: Proposal) -> Cuts:
+    """지금 구성안으로 고객용 파일을 만들면 이름 때문에 빠질 글 (`materials.customer_outline` 의 `other` 와 같은 기준). 만들기 전에 화면이 알린다.
+    안쪽 화면에만 쓴다. 이미 빼 둔 장(`materials.withheld`)은 따로 알리므로 세지 않는다."""
+    from app import customer_text, materials
+    from app.proposals import _visible_texts, display_title
+
+    bad = names(db, p)
+    if not bad or not p.outline:
+        return Cuts()
+    held, out = set(materials.withheld(p.outline)), []
+    for i, s in enumerate(p.outline.get("slides") or []):
+        if i in held or not isinstance(s, dict):
+            continue
+        texts = _visible_texts(s)
+        hit = list(dict.fromkeys(t for t in texts if bad(t)))
+        if not hit:
+            continue
+        s = {**s, "section": ""} if bad(s.get("section")) else s
+        left = customer_text.filtered(s, bad, "other")
+        gone = Counter(t for t in texts if t.strip()) - Counter(_visible_texts(left) if left else [])
+        out.append(Cut(i, tuple(dict.fromkeys(n for t in hit for n in bad.found(t))), tuple(hit), left is None, sum(n for t, n in gone.items() if t not in hit) if left else 0))
+    sections = [str(t) for x in p.outline.get("sections") or [] if isinstance(x, dict) for t in (x.get("name"), x.get("summary")) if bad(t)]
+    return Cuts(tuple(out), tuple(sections), tuple(bad.found(display_title(p))))
 
 
 _CITED = re.compile(r"(?<![\w/])(?!proposals/)[a-z_]+/[\w./-]*\d")  # 근거 괄호의 사본 경로 (제안은 사본이 없다)
