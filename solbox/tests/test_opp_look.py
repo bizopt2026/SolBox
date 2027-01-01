@@ -89,7 +89,7 @@ def test_the_path_says_done_now_and_when(db, world):
     steps = re.findall(r'<button type="submit" class="step([^"]*)"([^>]*)>(.*?)</button>', path, re.S)
     assert [c.strip() for c, _, _ in steps] == ["done", "skipped", "current", ""]
     assert ["✓" in t for _, _, t in steps] == [True, False, False, False]
-    assert "12월 2일" in steps[0][2] and "건너뜀" in steps[1][2] and "12월 30일부터" in steps[2][2] and "step-note" not in steps[3][2]
+    assert "26.12.2" in steps[0][2] and "건너뜀" in steps[1][2] and "26.12.30부터" in steps[2][2] and "step-note" not in steps[3][2]
     assert 'aria-current="step"' in steps[2][1] and "disabled" in steps[2][1]
     assert 'name="seen" value="negotiating"' in path and "현재 단계: <strong>협상" in path  # 다른 화면에서 먼저 바뀌었으면 알리는 확인은 그대로
     assert "실패" not in path and "보류" not in path
@@ -147,7 +147,7 @@ def test_a_won_one_shows_only_what_was_settled(db, world):
     o.won_amount, o.won_approved_on = 250_000_000, T - timedelta(days=1)
     db.commit()
     row = _key(_page(world, o))
-    assert (row["won_amount"], row["won_approved_on"]) == ("2.5억", "1월 3일")
+    assert (row["won_amount"], row["won_approved_on"]) == ("2억 5천만 원", "1월 3일")
 
 
 def test_the_last_dot_is_ticked_when_the_wrap_up_is_done(db, world, monkeypatch):

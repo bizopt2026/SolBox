@@ -115,6 +115,11 @@ def iso_date_text(text, today: date) -> str:
     return raw
 
 
+def full_datetime(d) -> str:
+    """"2027년 1월 5일 14:00". 칸에 글로 저장해 해가 바뀐 뒤에도 읽는 날짜는 연도를 늘 붙인다."""
+    return f"{d.year}년 {d.month}월 {d.day}일 {d:%H:%M}"
+
+
 def short_datetime(d, today: date) -> str:
     """"11월 24일 14:30" (연도는 short_date 와 같은 규칙). 시각이 없는 날짜(date)면 날짜만."""
     if d is None:

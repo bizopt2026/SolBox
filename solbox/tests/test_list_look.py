@@ -98,7 +98,7 @@ def test_count_pick_says_count_and_amount_per_stage(world):
     assert {k: v[0] for k, v in cells.items()} == {"전체": 9, "발굴": 3, "제안 중": 3, "협상": 1, "수주": 1}
     assert cells["전체"][1].startswith("진행 중 4억") and "금액 없는 4건 빼고" in cells["전체"][1]  # 끝난 건의 금액은 더하지 않는다
     assert cells["전체"][1].endswith("실패 1건 포함") and cells["전체"][0] == sum(v[0] for k, v in cells.items() if k != "전체") + 1  # 칸이 없는 건은 전체 칸이 말한다
-    assert cells["수주"][1] == "9억" and cells["협상"][1] == "2.5억"
+    assert cells["수주"][1] == "9억 원" and cells["협상"][1] == "2억 5천만 원"
     nav = re.search(r'<nav class="count-pick.*?</nav>', page, re.S)[0]
     for href, name in re.findall(r'<a href="([^"]+)"[^>]*><span class="cp-name">([^<]+)', nav):
         assert len(_names(kim.get(href.replace("&amp;", "&")).text)) == cells[name][0], name

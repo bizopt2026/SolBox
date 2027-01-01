@@ -250,7 +250,7 @@ def test_edit_saves_win_fields_and_history(user_client, db):
     fields = {ch.field for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == o.id))}
     assert {"won_approved_on", "won_amount", "joint_win"} <= fields
     page = user_client.get(f"/opportunities/{opp.id}").text
-    assert "품의 결재일이 없어" not in page and "3.5억" in page
+    assert "품의 결재일이 없어" not in page and "3억 5천만 원" in page
 
 
 def test_edit_without_win_marker_keeps_win_fields(user_client, db):

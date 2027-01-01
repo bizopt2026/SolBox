@@ -94,7 +94,7 @@ def test_amount_can_be_saved_before_the_date_and_is_not_counted_yet(db, world):
     r = _save(world["me"], o, won_amount="3억")
     db.refresh(o)
     assert (o.won_amount, o.won_approved_on) == (3 * EOK, None) and _said(r) == "확정 금액을 저장했어요. 품의 결재일을 적으면 실적에 들어가요."
-    assert "확정 금액 3억은 적어 두었어요" in world["me"].get(f"/opportunities/{o.id}").text
+    assert "확정 금액 3억 원은 적어 두었어요" in world["me"].get(f"/opportunities/{o.id}").text
     won = next(m for m in goals.progress(db, 2027, date(2027, 6, 1))["metrics"] if m.code == "won")
     assert won.done == 0 and won.gaps[0]["id"] == o.id
     r = _save(world["me"], o)  # 바꾼 것이 없으면 결재일을 묻는다

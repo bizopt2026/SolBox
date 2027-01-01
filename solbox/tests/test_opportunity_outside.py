@@ -46,7 +46,7 @@ def test_bid_fills_the_form_and_is_remembered(db, world):
     page = kim.get(_new(world, "bid_notice")).text
     f = _fields(page, "/opportunities")
     assert (f["name"], f["customer_id"], f["bid_notice_id"]) == (["청사 조명 교체 공사"], [str(world["cust"].id)], [str(bid.id)])
-    assert f["amount"] == ["3.5억"] and "N1-001" in f["memo"][0] and "가나공사" in f["memo"][0] and "3월 2일 10:00" in f["memo"][0]
+    assert f["amount"] == ["3.5억"] and "N1-001" in f["memo"][0] and "가나공사" in f["memo"][0] and "2027년 3월 2일 10:00" in f["memo"][0]
     r = kim.post("/opportunities", data=f, follow_redirects=False)
     [o] = _all(db)
     assert nloc(r) == f"/opportunities/{o.id}?notice=opp_from_outside"
