@@ -1,4 +1,4 @@
-"""소스 › 고객니즈 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-customer-needs-design.md).
+"""기회 찾기 › 고객 니즈 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-customer-needs-design.md).
 니즈 한 줄을 상태·분야·메모와 함께 고객별·분야별로 본다. 활동 기록 없이 직접 추가할 수 있다. 행위 규칙은 `app/needs.py`."""
 from __future__ import annotations
 
@@ -179,7 +179,7 @@ def create(
     db.commit()
     db.refresh(need)
     resync_objects(db, mirror, _related_objects(db, need))
-    return once.done(notices.redirect(f"/needs/{need.id}", "created" if need.field_id is not None else "need_created_no_field"))
+    return once.done(notices.redirect(f"/needs/{need.id}", "created.customer_need" if need.field_id is not None else "need_created_no_field"))
 
 
 @router.get("/{need_id}")

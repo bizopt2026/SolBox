@@ -68,10 +68,10 @@ def matrix_quadrant(text: str) -> str | None:
     return _QUADRANT_ALIASES.get(key)
 
 
-# ---- 대상 종류 (베타 W): 특정 고객 / 다수 고객(대상 그룹). 규칙은 여기 한 곳이고 라우터·프롬프트·제안서·목록이 이 함수들을 쓴다 ----
+# ---- 대상 종류 (베타 W): 특정 고객 / 여러 고객(대상 그룹). 규칙은 여기 한 곳이고 라우터·프롬프트·제안서·목록이 이 함수들을 쓴다 ----
 
 def is_group(p: Proposal) -> bool:
-    """다수 고객 제안인가. (모르는 값은 특정 고객으로 본다: 옛 행·깨진 값)"""
+    """여러 고객 제안인가. (모르는 값은 특정 고객으로 본다: 옛 행·깨진 값)"""
     return p.target_kind == ontology.PROPOSAL_TARGET_GROUP
 
 
@@ -81,14 +81,14 @@ def normalize_group_name(raw: str) -> str:
 
 
 def target_name(p: Proposal) -> str:
-    """제안서 표지·제목·목록·AI 프롬프트에 쓰는 대상 이름: 특정 고객은 고객 이름, 다수 고객은 대상 그룹 이름. 비어 있거나 None 이 되는 일이 없다."""
+    """제안서 표지·제목·목록·AI 프롬프트에 쓰는 대상 이름: 특정 고객은 고객 이름, 여러 고객은 대상 그룹 이름. 비어 있거나 None 이 되는 일이 없다."""
     if is_group(p):
         return normalize_group_name(p.group_name) or "(대상 그룹 이름 없음)"
     return p.customer.name if p.customer is not None and p.customer.name else "(고객 없음)"
 
 
 def target_search_names(p: Proposal) -> list[str]:
-    """목록 검색이 보는 이름들: 특정 고객은 고객 이름, 다수 고객은 그룹 이름과 붙인 고객들의 이름."""
+    """목록 검색이 보는 이름들: 특정 고객은 고객 이름, 여러 고객은 그룹 이름과 붙인 고객들의 이름."""
     if is_group(p):
         return [normalize_group_name(p.group_name), *(c.name for c in p.group_customers)]
     return [p.customer.name] if p.customer is not None else []
@@ -111,13 +111,13 @@ SAME_FIELD_CAP = 10  # 우선 검토 묶음에 넣는 "니즈와 분야가 같�
 
 def priority_groups(db: Session, p: Proposal, candidates: list[Solution] | None = None) -> list[dict]:
     """제안 후보 중 앞에 둘 솔루션 묶음 (순서대로): 영업기회의 검토 솔루션, 그 영업기회의 BM 의 솔루션
-    (영업기회가 없으면 프로젝트가 따르는 BM 의 솔루션). 다수 고객 제안은 신규 사업으로 삼은 BM 의 솔루션 한 묶음뿐이다.
+    (영업기회가 없으면 프로젝트가 따르는 BM 의 솔루션). 여러 고객 제안은 신규 사업으로 삼은 BM 의 솔루션 한 묶음뿐이다.
     영업기회가 있으면 마지막에 그 영업기회에 묶은 고객 니즈와 분야가 같은 솔루션이 온다. 각 묶음은 {"reason": 글, "solutions": [...]} (이름순, 앞 묶음에 든 것은 뺀다).
     후보가 아닌 솔루션(보류인데 직접 추가하지 않은 것)은 넣지 않는다: 후보의 집합은 `candidate_condition` 그대로다."""
     pool = {s.id: s for s in (candidates if candidates is not None else _base_candidates(db, p))}
     wanted = p.business_type_codes
     group = is_group(p)
-    opp = None if group else p.opportunity  # 다수 고객 제안은 영업기회·프로젝트가 없고, 신규 사업(BM)의 솔루션이 앞선다
+    opp = None if group else p.opportunity  # 여러 고객 제안은 영업기회·프로젝트가 없고, 신규 사업(BM)의 솔루션이 앞선다
     bm = p.bm if group else (opp.bm if opp is not None else (p.project.bm if p.project is not None else None))
     sources = []
     if group:
@@ -181,7 +181,7 @@ KEYWORDS_SHOWN = 3  # 고객 목록 "제안한 솔루션" 칸에 이름으로 �
 def keywords_by_customer(db: Session, customer_ids) -> dict[int, list[str]]:
     """고객마다 제안한 것의 짧은 이름표 (고객 목록 "제안한 솔루션" 칸). 질의 둘.
 
-    특정 고객 제안(R12)과 그 고객이 든 다수 고객 제안의 솔루션(R14) 이름을 최근 제안 건부터, 겹치지 않게 모은다.
+    특정 고객 제안(R12)과 그 고객이 든 여러 고객 제안의 솔루션(R14) 이름을 최근 제안 건부터, 겹치지 않게 모은다.
     아직 방향을 고르지 않아 솔루션이 비어 있는 제안 건은 제안 건 이름으로 대신한다 (무엇을 제안했는지 최소한은 남도록)."""
     from app.models import proposal_customers
 

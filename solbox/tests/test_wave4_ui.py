@@ -31,9 +31,8 @@ def test_header_primary_directions_ready_points_to_choice(user_client, db, setti
     p = refining_proposal(db, settings)
     p.selected_index, p.status = None, "directions"
     db.commit()
-    html = user_client.get(f"/proposals/{p.id}").text
-    assert "마음에 드는 방향 하나를 골라요" in html and 'button primary' not in html.split('id="primary-action"')[1].split("</section>")[0]
-    assert html.count(">이 방향 고르기</button>") == len(p.directions)
+    block = _primary(user_client.get(f"/proposals/{p.id}").text)
+    assert "마음에 드는 방향 하나를 골라요" in block and "<a " not in block and "<button" not in block  # 바로 밑 카드마다 "이 방향 고르기" 가 있다
 
 
 def test_header_primary_refining_makes_outline(user_client, db, settings):

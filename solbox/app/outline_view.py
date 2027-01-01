@@ -34,8 +34,6 @@ def strip(ns: NextStep | None, p: Proposal, ai_off: bool = False) -> NextStep | 
     """제안 상세와 구성안 화면의 띠. 홈과 목록이 쓰는 할 일은 그대로이고, 이 두 화면에서만 작은 글과 버튼을 맞춘다."""
     if ns is None:
         return None
-    if ns.code == "pick":  # 방향마다 "이 방향 고르기" 가 있다: 큰 버튼을 또 두지 않는다
-        return replace(ns, primary=None)
     if ns.code != "check":
         return ns
     if is_old_form(p.outline) and not ai_off:

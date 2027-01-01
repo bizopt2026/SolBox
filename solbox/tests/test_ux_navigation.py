@@ -41,14 +41,14 @@ def test_breadcrumbs_on_detail_and_form_pages(user_client, db):
     db.add(s)
     db.commit()
     html = user_client.get(f"/solutions/{s.id}").text
-    assert _crumbs(html) == "재료 모으기 › 솔루션 › (예시) AI 공조"
+    assert _crumbs(html) == "솔루션 준비 › 솔루션 › (예시) AI 공조"
     assert '<a href="/solutions">솔루션</a>' in html
     assert "&larr; 목록" not in html
-    assert _crumbs(user_client.get(f"/solutions/{s.id}/edit").text) == "재료 모으기 › 솔루션 › (예시) AI 공조 › 수정"
-    assert _crumbs(user_client.get("/solutions/new").text) == "재료 모으기 › 솔루션 › 만들기"
+    assert _crumbs(user_client.get(f"/solutions/{s.id}/edit").text) == "솔루션 준비 › 솔루션 › (예시) AI 공조 › 수정"
+    assert _crumbs(user_client.get("/solutions/new").text) == "솔루션 준비 › 솔루션 › 만들기"
     assert _crumbs(user_client.get("/customers/new").text) == "영업 › 고객 › 만들기"
-    assert _crumbs(user_client.get("/bms/new").text) == "재료 모으기 › 사업 모델 › 만들기"
-    assert _crumbs(user_client.get("/bms/new?kind=new").text) == "재료 모으기 › 사업 모델 › 신규 사업 › 만들기"
+    assert _crumbs(user_client.get("/bms/new").text) == "솔루션 준비 › 사업 모델 › 만들기"
+    assert _crumbs(user_client.get("/bms/new?kind=new").text) == "솔루션 준비 › 사업 모델 › 신규 사업 › 만들기"
     assert _crumbs(user_client.get("/activities/new").text) == "활동 기록 › 쓰기"  # 위쪽 줄 탭 묶음은 묶음 이름 없이
 
 
@@ -67,14 +67,14 @@ def test_one_segment_breadcrumbs_are_not_drawn(user_client):
 
 
 def test_proposal_outline_research_and_admin_breadcrumbs(admin_client, db):
-    assert _crumbs(admin_client.get("/admin/research").text) == "재료 모으기 › 리서치 › 설정"  # 기능 설정은 그 기능 아래 (2026-11-27)
-    assert _crumbs(admin_client.get("/admin/solution-fields").text) == "재료 모으기 › 솔루션 › 분야 관리"
+    assert _crumbs(admin_client.get("/admin/research").text) == "기회 찾기 › 리서치 › 설정"  # 기능 설정은 그 기능 아래 (2026-11-27)
+    assert _crumbs(admin_client.get("/admin/solution-fields").text) == "솔루션 준비 › 솔루션 › 분야 관리"
     assert _crumbs(admin_client.get("/admin/users").text) == "관리 › 사용자"
     run = ResearchRun(status="done", trigger="manual")
     db.add(run)
     db.commit()
     day = f"{run.started_at.month}/{run.started_at.day} 정기 조사"
-    assert _crumbs(admin_client.get(f"/research/runs/{run.id}").text) == f"재료 모으기 › 리서치 › 조사 내용 › {day}"
+    assert _crumbs(admin_client.get(f"/research/runs/{run.id}").text) == f"기회 찾기 › 리서치 › 조사 내용 › {day}"
 
 
 def test_outline_breadcrumb_links_back_to_the_proposal(user_client, db, settings):
@@ -114,13 +114,13 @@ def test_sidebar_group_titles_are_not_headings(user_client):
     html = user_client.get("/").text
     nav = _nav(html)
     assert "<h3" not in nav and "<h2" not in nav and 'class="navg-title"' in nav
-    assert 'aria-label="재료 모으기"' in nav  # 이름은 메뉴의 aria-label 로 남는다
+    assert 'aria-label="기회 찾기"' in nav and 'aria-label="솔루션 준비"' in nav  # 이름은 메뉴의 aria-label 로 남는다
 
 
 def test_breadcrumb_group_comes_from_the_nav_definition(user_client, db):
     from app import ontology
 
     # "오늘" 묶음은 넓은 화면에서 위쪽 줄 탭이라 경로에 묶음 이름을 쓰지 않는다 (2026-11-27 메뉴 개편). 다른 묶음은 정의의 이름
-    assert ontology.nav_group_label("intake") == "" and ontology.nav_group_label("solutions") == "재료 모으기"
+    assert ontology.nav_group_label("intake") == "" and ontology.nav_group_label("solutions") == "솔루션 준비"
     assert _crumbs(user_client.get("/intake/new").text).startswith("올린 파일 ›")
     assert "breadcrumb" not in user_client.get("/follow-ups").text  # 한 마디짜리 경로는 그리지 않는다 (재비평 F7)

@@ -37,7 +37,7 @@ PROJECT_TAKEN = f"이미 다른 {josa(L_OPP, '와/과')} 이어진 {L_PROJECT}�
 PROJECT_HAS_OPPORTUNITY = f"이 {josa(L_PROJECT, '은/는')} {josa(L_OPP, '와/과')} 이어져 있어 고객을 바꿀 수 없어요."
 HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 삭제할 수 없어요. {josa(L_OPP, '을/를')} 먼저 삭제해 주세요."
 BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 삭제할 수 없어요. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
-BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 다수 고객 제안 건이 있어 삭제할 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 여러 고객 제안 건이 있어 삭제할 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
 OPPORTUNITY_MISMATCH = f"선택한 고객의 {josa(L_OPP, '이/가')} 아니에요."
 NO_OPPORTUNITY = f"존재하지 않는 {L_OPP}입니다."
 
@@ -280,7 +280,7 @@ def project_customer_problem(db: Session, project: Project, new_customer_id: int
 
 def bm_delete_problem(db: Session, bm: BM) -> str | None:
     """BM 을 따르는 프로젝트나 영업기회가 있으면 삭제할 수 없다. 지워도 다른 것은 지우지 않는다.
-    다수 고객 제안 건이 신규 사업으로 삼은 BM 도 같다 (베타 W: 그 연결은 외래 키 제약이 없는 옛 DB 도 있어, 몰래 비우지 않고 막는다)."""
+    여러 고객 제안 건이 신규 사업으로 삼은 BM 도 같다 (베타 W: 그 연결은 외래 키 제약이 없는 옛 DB 도 있어, 몰래 비우지 않고 막는다)."""
     follows = db.scalar(select(func.count()).select_from(Project).where(Project.bm_id == bm.id)) \
         or db.scalar(select(func.count()).select_from(Opportunity).where(Opportunity.bm_id == bm.id))
     if follows:
@@ -641,7 +641,7 @@ def stale_text(code: str, opp, today, last_touch) -> str:
     if code == "close_past":
         return f"예상 수주일 지남 ({short_date(opp.expected_close, today)})"
     if code == "quiet":
-        return f"{(today - last_touch).days}일째 소식 없음"  # 기준일은 마지막 활동(없으면 만든 날)
+        return f"{(today - last_touch).days}일째 연락 없음"  # 기준일은 마지막 활동(없으면 만든 날)
     if code == "no_next" and not opp.next_step and getattr(opp, "next_step_due", None) is not None:
         return f"다음 할 일 없음 (날짜만 {short_date(opp.next_step_due, today)})"  # 옛 자료: 날짜만 저장된 건 (F1)
     return ontology.OPPORTUNITY_STALE_REASONS[code]
@@ -657,7 +657,7 @@ def activity_touches(db: Session, opps: Iterable[Opportunity]) -> dict[int, obje
 
 
 def last_touches(db: Session, opps: Iterable[Opportunity], activity: dict | None = None) -> dict[int, object]:
-    """멈춘 사유("N일째 소식 없음")를 세는 기준일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다.
+    """멈춘 사유("N일째 연락 없음")를 세는 기준일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다.
     `activity` 는 이미 구한 `activity_touches` (다시 묻지 않게)."""
     opps = list(opps)
     latest = activity if activity is not None else activity_touches(db, opps)
@@ -768,6 +768,31 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
         r["when"] = short_date(r["at"].date(), today) if r["at"] else ""
     rows.sort(key=lambda r: (r["at"] or 0), reverse=True)
     return rows
+
+
+QUICK_FIELDS = ("amount", "expected_close", "owner_user_id")  # 상세의 핵심 정보에서 바로 고치는 칸 (2027-01-01)
+
+
+def stored_text(opp: Opportunity, field: str) -> str:
+    """이력(`opportunity_field_changes`)과 같은 글로 쓴 지금 값. 없으면 빈 글."""
+    value = getattr(opp, field)
+    return "" if value is None else value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def same_lines(typed: str, stored: str | None) -> str:
+    """여러 줄 글의 줄바꿈 모양을 맞춘다. 브라우저가 줄바꿈만 다르게 보낸 글은 저장된 글 그대로 돌려줘서, 고치지 않은 칸에 변경 이력이 남지 않게 한다."""
+    plain = typed.replace("\r\n", "\n").replace("\r", "\n")
+    return stored if stored is not None and stored.replace("\r\n", "\n").replace("\r", "\n").strip() == plain.strip() else plain
+
+
+def quick_undo(opp: Opportunity, field: str, user: User) -> tuple[str, str] | None:
+    """방금 바로 고친 칸의 "되돌리기": (칸, 폼에 넣을 옛 값). 그 칸의 마지막 이력이 내가 바꾼 것이고 지금 값과 같을 때만."""
+    if field not in QUICK_FIELDS:
+        return None
+    last = max((ch for ch in opp.field_changes if ch.field == field), key=lambda ch: (ch.changed_at, ch.id), default=None)
+    if last is None or last.changed_by_id != user.id or last.new_value != stored_text(opp, field):
+        return None
+    return field, last.old_value
 
 
 def stage_dates(opp: Opportunity) -> dict:

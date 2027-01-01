@@ -1,4 +1,4 @@
-"""베타 W: 다수 고객 제안 (2026-11-23 결정). 특정 고객 제안은 그대로이고, 다수 고객 제안은 대상 그룹 이름·보낼 고객 0..n·신규 사업(BM)을 가진다.
+"""베타 W: 여러 고객 제안 (2026-11-23 결정). 특정 고객 제안은 그대로이고, 여러 고객 제안은 대상 그룹 이름·보낼 고객 0..n·신규 사업(BM)을 가진다.
 `proposals.customer_id` NOT NULL 풀기(표 다시 만들기) 이관, 프롬프트·제안서·목록·연결·사본에서 그룹 이름이 대상 이름으로 쓰이는지를 본다."""
 import json
 import sqlite3
@@ -60,7 +60,7 @@ def test_create_group_proposal(user_client, db):
     c1, c2, c3, bm, s1, s2, s3, s4 = _world(db)
     r = user_client.post("/proposals", data=_form(c1, c2, bm), follow_redirects=False)
     p = db.query(Proposal).one()
-    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=created"
+    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=created.proposal"
     assert (p.target_kind, p.customer_id, p.group_name, p.bm_id, p.project_id, p.opportunity_id) == ("group", None, GROUP, bm.id, None, None)
     assert sorted(c.id for c in p.group_customers) == sorted([c1.id, c2.id])
     assert p.request_memo == "지자체 공공건물 위주로" and p.created_by_id is not None
@@ -239,7 +239,7 @@ def test_group_detail_page(user_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     p = _group(db, c1, c2, bm)
     page = user_client.get(f"/proposals/{p.id}").text
-    assert page.count(GROUP) >= 3 and "다수 고객" in page
+    assert page.count(GROUP) >= 3 and "여러 고객" in page
     for c in (c1, c2):
         assert f'href="/customers/{c.id}"' in page
     assert f'href="/bms/{bm.id}"' in page and "신규 사업" in page
@@ -255,7 +255,7 @@ def test_list_shows_badge_group_name_and_customer_count(user_client, db):
     db.add(Proposal(customer_id=c3.id))
     db.commit()
     page = user_client.get("/proposals").text
-    assert page.count("다수 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
+    assert page.count("여러 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
     assert "None" not in page
     assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
     assert GROUP not in user_client.get("/proposals?q=" + quote("한빛병원")).text
@@ -266,7 +266,7 @@ def test_global_search_finds_group_name(user_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     _group(db, c1, c2, bm)
     page = user_client.get("/search?q=" + quote("스마트 에너지")).text
-    assert GROUP in page and "다수 고객" in page and "None" not in page
+    assert GROUP in page and "여러 고객" in page and "None" not in page
 
 
 def test_home_open_proposals_use_group_name(user_client, db):
@@ -295,12 +295,12 @@ def test_attached_customer_and_bm_detail_show_the_group_proposal(user_client, db
     p = _group(db, c1, c2, bm)
     for c in (c1, c2):
         page = user_client.get(f"/customers/{c.id}").text
-        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "이 고객에게 보낼 다수 고객 제안 건" in page, c.name
+        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "이 고객에게 보낼 여러 고객 제안 건" in page, c.name
     assert f"{GROUP} 제안" not in user_client.get(f"/customers/{c3.id}").text
     page = user_client.get(f"/bms/{bm.id}").text
-    assert f"{GROUP} 제안" in page and "신규 사업으로 삼은 다수 고객 제안 건" in page
+    assert f"{GROUP} 제안" in page and "신규 사업으로 삼은 여러 고객 제안 건" in page
     # 목록의 "연결" 칸과 "모두 보기"
-    assert "다수 고객 제안 1" in user_client.get("/customers").text
+    assert "여러 고객 제안 1" in user_client.get("/customers").text
     assert GROUP in user_client.get(f"/proposals?member_customer_id={c1.id}").text
     assert GROUP not in user_client.get(f"/proposals?member_customer_id={c3.id}").text
     assert GROUP in user_client.get(f"/proposals?bm_id={bm.id}").text
@@ -309,7 +309,7 @@ def test_attached_customer_and_bm_detail_show_the_group_proposal(user_client, db
 def test_proposal_detail_does_not_list_its_own_customers_twice_in_related(user_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     p = _group(db, c1, c2, bm)
-    assert "붙은 다수 고객 제안 건" not in user_client.get(f"/proposals/{p.id}").text
+    assert "붙은 여러 고객 제안 건" not in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_deleting_attached_customer_or_proposal(admin_client, db, app):
@@ -320,7 +320,7 @@ def test_deleting_attached_customer_or_proposal(admin_client, db, app):
     assert r.status_code == 303  # 붙은 것만 빠진다 (제안 건은 남는다)
     db.expire_all()
     assert [c.id for c in db.get(Proposal, p.id).group_customers] == [c2.id]
-    assert "다수 고객 제안 건에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
+    assert "여러 고객 제안 건에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
     r = user_client.post(f"/proposals/{p.id}/delete", follow_redirects=False)
     assert r.status_code == 303
     db.expire_all()
@@ -333,7 +333,7 @@ def test_bm_used_as_new_business_cannot_be_deleted(admin_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     _group(db, c1, c2, bm)
     r = user_client.post(f"/bms/{bm.id}/delete")
-    assert r.status_code == 400 and "다수 고객 제안 건" in r.text and db.get(BM, bm.id) is not None
+    assert r.status_code == 400 and "여러 고객 제안 건" in r.text and db.get(BM, bm.id) is not None
 
 
 def test_customer_with_only_group_attachment_can_be_deleted_but_with_own_proposal_cannot(admin_client, db):
@@ -505,13 +505,13 @@ def test_ontology_registers_group_fields_and_relations():
     assert (rels["R35"].source, rels["R35"].target, rels["R35"].cardinality, rels["R35"].storage, rels["R35"].physical) == (("proposal",), ("bm",), "N:1", "fk", "proposals.bm_id")
     props = ontology.TYPES["proposal"].props
     assert props["target_kind"] == "대상 종류" and props["group_name"] == "대상 그룹" and props["group_customers"] and props["bm"]
-    assert ontology.PROPOSAL_TARGETS == {"customer": "특정 고객", "group": "다수 고객"}
+    assert ontology.PROPOSAL_TARGETS == {"customer": "특정 고객", "group": "여러 고객"}
     assert ontology.COLUMN_CODES[("proposals", "target_kind")] == "proposal_target"
     assert ontology.VIEW_LABELS[("R34", "customer", "proposal")] and ontology.VIEW_LABELS[("R35", "bm", "proposal")]
     doc = (Path(__file__).resolve().parent.parent / "docs" / "ontology.md").read_text(encoding="utf-8")
     for key in ("R34", "R35"):
         assert f"| {key} |" in doc
-    assert "2026-11-23" in doc and "다수 고객" in doc and "표 다시 만들기" in doc
+    assert "2026-11-23" in doc and "여러 고객" in doc and "표 다시 만들기" in doc
 
 
 # ---- 이관: customer_id NOT NULL 풀기 (옛 구조 DB) ----
@@ -613,7 +613,7 @@ def test_migration_rebuilds_proposals_with_nullable_customer(tmp_path):
     # 트리거가 살아 있다
     con.execute("UPDATE proposals SET title = '바꿈' WHERE id = 9")
     assert con.execute("SELECT n FROM proposal_log").fetchall() == [(9,)]
-    # 이제 다수 고객 제안 행(고객 없음)과 연결 표 행을 넣을 수 있다
+    # 이제 여러 고객 제안 행(고객 없음)과 연결 표 행을 넣을 수 있다
     con.execute("INSERT INTO proposals (title, customer_id, target_kind, group_name, request_memo, status, extra_solution_ids, directions, deck_name) "
                 "VALUES ('', NULL, 'group', '전국 지자체', '', 'new', '[]', '[]', '')")
     gid = con.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -710,7 +710,7 @@ def test_real_start_on_old_database_keeps_proposals_working(settings):
         c = TestClient(app)
         assert c.post("/login", data={"username": "kim", "password": "pw1234"}, follow_redirects=False).status_code == 303
         page = c.get("/proposals/1")
-        assert page.status_code == 200 and "한빛 에너지 제안" in page.text and "다수 고객" not in page.text.split("대상 고치기</summary>")[0]
+        assert page.status_code == 200 and "한빛 에너지 제안" in page.text and "여러 고객" not in page.text.split("대상 고치기</summary>")[0]
         listing = c.get("/proposals").text
         assert "한빛 에너지 제안" in listing and "대성 제안" in listing and "대성물류 제안" in listing  # 제목이 빈 줄은 고객 이름으로
         assert db.get(Proposal, 1).target_kind == "customer" and db.get(Proposal, 1).customer.name == "한빛병원"

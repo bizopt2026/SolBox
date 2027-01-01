@@ -46,10 +46,10 @@ def test_a_section_has_no_box_and_a_boxed_card_does():
     assert not re.search(r"border|background|shadow", _rule(".tablewrap"))
 
 
-BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸 (만들기 화면은 상자 없이 한 단: tests/test_easy_forms.py)
-    "auth/login.html": 1, "activities/new.html": 1, "bms/form.html": 2, "contacts/form.html": 1, "contracts/form.html": 6, 
-    "intake/cards.html": 1, "intake/new.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
-    "merge/preview.html": 2, "opportunities/close.html": 1, "opportunities/convert.html": 1, 
+BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸 (만들기 화면은 상자 없이 한 단: tests/test_easy_forms*.py)
+    "auth/login.html": 1, "bms/form.html": 2, "contacts/form.html": 1, 
+    "intake/cards.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
+    "merge/preview.html": 2, "opportunities/convert.html": 1, 
     "reports/_plan.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}
 
 
@@ -122,7 +122,7 @@ def test_the_thing_to_do_is_the_biggest_text_and_has_no_box():
     sizes = {k: float(v[:-2]) for k, v in tokens(css).items() if k.startswith("--fs-") and v.endswith("px")}
     assert sizes["--fs-do"] > sizes["--fs-title"] > sizes["--fs-name"] and ".page:has(.nextstep) > .page-header h1 { font-size: var(--fs-name); }" in css
     others = re.findall(r"\n([^{}\n]+) \{[^}]*2px solid #151a26", CSS)
-    assert others == [".nextstep"], "굵은 검은 선은 지금 할 일에만"
+    assert others == [".past-pipe", ".nextstep"], "굵은 검은 선은 지금 할 일과, 분석 화면의 지금·지난 기간 사이에만"
 
 
 def test_late_is_said_with_a_shape_not_only_red():

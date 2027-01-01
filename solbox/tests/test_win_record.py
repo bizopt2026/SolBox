@@ -216,7 +216,7 @@ def test_goal_screen_lists_recent_wins_to_mark_as_joint(db, world):
     rows = [_opp(db, world, name=f"수주 {i}", stage="won", won_approved_on=date(2027, 3, i + 1), won_amount=EOK) for i in range(4)]
     html = world["me"].get("/goals?year=2027").text
     picks = re.search(r'<ul class="goal-picks">.*?</ul>', html, re.S).group(0)
-    assert re.findall(r'href="([^"]+)"', picks) == [f"/opportunities/{o.id}?do=win#next-step" for o in reversed(rows[1:])]
+    assert re.findall(r'href="([^"]+)"', picks) == [f"/opportunities/{o.id}?do=joint#next-step" for o in reversed(rows[1:])]
     rows[0].joint_win = True
     db.commit()
     assert "goal-picks" not in world["me"].get("/goals?year=2027").text

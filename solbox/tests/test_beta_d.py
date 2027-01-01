@@ -175,13 +175,13 @@ def test_ai_off_every_ai_action_says_so(admin_client, db):
     s = _make_solution_with_file(db)
     page = admin_client.get("/activities/new").text
     assert 'data-ai-blocked="off"' in page and "AI 꺼짐" in page
-    assert re.search(r'class="primary">원문만 저장</button>', page)
+    assert re.search(r'class="primary">그대로 저장</button>', page)
     assert re.search(r'formaction="/activities/draft" disabled aria-disabled="true"[^>]*>AI로 정리', page)
     page = admin_client.get(f"/solutions/{s.id}").text
     assert re.search(r'<button type="submit" disabled aria-disabled="true"[^>]*>AI로 소개 초안 만들기', page) and 'data-ai-blocked="off"' in page
     page = admin_client.get("/intake/new").text
     assert 'data-ai-blocked="off"' in page and "정리는 시작되지 않아요" in page and "그대로 보관돼요" in page
-    assert re.search(r'<button type="submit" class="primary">올리기</button>', page)  # 올리기는 막지 않는다 (파일은 보관된다)
+    assert re.search(r'<button type="submit" class="primary">올려 두기</button>', page)  # 올리기는 막지 않는다 (파일은 보관된다)
     page = admin_client.get("/admin/research").text
     assert re.search(r'class="primary" disabled aria-disabled="true"[^>]*>지금 조사', page) and 'data-ai-blocked="off"' in page
 
@@ -391,8 +391,8 @@ def test_intake_review_redo_is_collapsed_disclosure(user_client, db, settings):
 
     it = ready_bundle(db, settings, [("a.txt", b"x")])
     page = user_client.get(f"/intake/{it.id}").text
-    assert '<details class="card redo-box boxed">' in page and "<summary>다시 정리하거나 버리기</summary>" in page
-    assert ".plan-form { padding-bottom: 0; }" in user_client.get("/static/app.css").text
+    assert '<section class="side-sec redo-box"' in page and '<details class="text-act"><summary>메모를 적고 다시 정리</summary>' in page  # 접혀 있다
+    assert "다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고" in page and ">이 묶음 버리기</a>" in page
 
 
 # ---- D13 계정 화면 ----

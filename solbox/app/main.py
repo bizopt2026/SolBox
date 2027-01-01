@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import candidates as candidate_rules, guards, job_progress as _job_progress, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, job_progress as _job_progress, job_tray, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui, visibility  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -262,10 +262,16 @@ def _my_jobs(session_factory, user) -> list[dict]:
                                                   or_(AIJob.kind != "intake_analyze", active, intake_failed))
                               .order_by(case((active, 0), else_=1), AIJob.id.desc()).limit(TRAY_LIMIT)).all()
             # 음성을 받아쓰지 못한 정리는 작업이 "완료" 로 끝나고 묶음만 실패다: 끝난 채 여기 남은 정리는 모두 실패로 적는다
-            jobs = [{"id": j.id, "kind": labels.JOB_KINDS.get(j.kind, "AI 작업"), "finished_at": j.finished_at, "job": j,
+            visibility.scope_reads(db, user)  # 대상 이름은 볼 수 있는 기록만 (app/job_tray.py)
+            names, current = job_tray.names(db, user, rows), job_tray.current_jobs(db, [j for j in rows if j.status == ontology.JOB_FAILED or j.kind == "intake_analyze"])
+            jobs = [{"id": j.id, "text": job_tray.text(j, names.get(j.id)), "finished_at": j.finished_at, "job": j, "hidden": j.id in names and names[j.id] is None,
                      "status": ontology.JOB_FAILED if j.kind == "intake_analyze" and j.status not in ontology.JOB_ACTIVE else j.status} for j in rows]
+            for j in jobs:
+                j["again"] = job_tray.again(user, j["job"], current) if j["status"] == ontology.JOB_FAILED and not j["hidden"] else None
         for j in jobs:
             href = job_link(session_factory, j.pop("job"))
+            if j.pop("hidden") and href != "/research":  # 볼 수 없거나 지워진 기록으로는 보내지 않는다
+                href = None
             if href:  # "?from=tray" 를 붙인다: 화면의 링크 수를 세는 곳(목록·연결 카드)과 섞이지 않게 (조각 `#…` 앞에)
                 base, _, frag = href.partition("#")
                 href = base + ("&" if "?" in base else "?") + "from=tray" + (f"#{frag}" if frag else "")
@@ -624,7 +630,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
     app.state.templates.env.globals["display_title"] = display_title
-    app.state.templates.env.globals["target_name"] = target_name  # 제안 건의 대상 이름 (특정 고객은 고객 이름, 다수 고객은 대상 그룹 이름)
+    app.state.templates.env.globals["target_name"] = target_name  # 제안 건의 대상 이름 (특정 고객은 고객 이름, 여러 고객은 대상 그룹 이름)
     app.state.templates.env.globals["is_group"] = is_group
     app.state.templates.env.globals["deck_is_stale"] = deck_is_stale
     app.state.templates.env.globals["deck_is_old"] = deck_is_old
@@ -636,9 +642,9 @@ def create_app(settings: Settings) -> FastAPI:
         return {"can": bool(pdf_export.methods(settings)), "exists": exists}
 
     app.state.templates.env.globals["deck_pdf"] = _deck_pdf
-    from app.deck_gates import counts as _deck_quality_counts
+    from app.deck_gates import by_slide as _deck_by_slide
 
-    app.state.templates.env.globals["deck_quality_counts"] = _deck_quality_counts  # 제안서 상자의 "품질 검사: 경고 N건"
+    app.state.templates.env.globals["deck_by_slide"] = _deck_by_slide  # PPT 상자의 "모양을 손볼 장 N장"
     app.state.templates.env.globals["check_items"] = check_items
     app.state.templates.env.globals["number_sources"] = number_sources
     app.state.templates.env.globals["unresolved_check_count"] = unresolved_check_count
@@ -753,7 +759,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(dept_opportunities.solution_router)
     app.include_router(bms.router)
     app.include_router(bm_lab.router)  # 사업기획 › 신규 사업 (2026-11-27)
-    app.include_router(needs_router.router)  # 소스 › 고객니즈 (2026-11-27)
+    app.include_router(needs_router.router)  # 기회 찾기 › 고객 니즈 (2026-11-27)
     app.include_router(strategies.router)
     app.include_router(initiatives.router)
     app.include_router(goals_router.router)  # 사업기획 › 목표 진척 ('27 목표, 2026-12-15)

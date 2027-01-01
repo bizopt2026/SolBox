@@ -37,7 +37,7 @@ def test_create_with_partner_and_links(user_client, db):
                 amount="3.5억", vat_included="no", notice_days="90", end_on="2027-12-31", start_on="2027-01-01",
                 xp_party=[f"customer:{c.id}", ""], xp_role=["최종 고객", ""])
     contract = db.scalars(select(Contract)).one()
-    assert nloc(r) == f"/contracts/{contract.id}?notice=created"
+    assert nloc(r) == f"/contracts/{contract.id}?notice=created.contract"
     assert contract.partner_id == p.id and contract.customer_id is None and contract.amount == 350_000_000 and contract.vat_included is False
     assert [x.id for x in contract.opportunities] == [o.id] and [x.id for x in contract.projects] == [pr.id]
     assert contract.extra_parties == [{"id": 1, "kind": "customer", "ref": c.id, "name": "가나전자", "role": "최종 고객"}]

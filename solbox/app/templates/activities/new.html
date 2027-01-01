@@ -1,37 +1,46 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, text_field, select_field, filepick, form_token, ai_note, ai_attrs, ai_off_line %}
+{% from "_macros.html" import page_header, form_error, text_field, known, select_field, filepick, form_token, ai_note, ai_attrs, ai_off_line %}
 {% block title %}활동 기록 쓰기{% endblock %}
 {% block content %}
 {% set aig = ai_gate() %}
-{{ page_header("활동 기록 쓰기", crumbs=ui.crumbs("activity", last="쓰기"), sub="미팅·통화 메모를 붙여 넣거나 텍스트 파일(.txt, .md)을 선택해 주세요.") }}
-{% if not (aig and aig.blocked) %}{% call ai_note(aig, down='"원문만 저장"으로도 기록을 남길 수 있어요.') %}"원문만 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI가 꺼진 날은 메모 칸이 첫 화면에 오게 카드 밑 흐린 한 줄로 (6차 F1) #}
-{% if error %}<p class="error{{ " sr-only" if ui.error_field(error) == "raw_text" }}" role="alert">{{ error }}</p>{% endif %}{# 칸이 하나뿐인 메모 오류는 화면에는 칸 옆에만 (같은 말을 두 번 보이지 않는다, 화면 읽기에는 알린다. UX 2026-12-02 F17) #}
-<form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page memo-form">
+{% set off = aig and aig.blocked %}{% set fixed = chips | selectattr("param", "equalto", "customer_id") | first if customer_fixed else none %}
+{{ page_header("활동 기록 쓰기", crumbs=ui.crumbs("activity", last="쓰기")) }}
+{% if not off %}{% call ai_note(aig, down='"그대로 저장"으로도 기록을 남길 수 있어요.') %}"그대로 저장"으로 기록은 그대로 남아요.{% endcall %}{% endif %}{# AI가 꺼진 날은 글 칸이 첫 화면에 오도록 안내를 폼 안 한 줄로만 #}
+{{ form_error(error) }}
+<form method="post" action="/activities/raw" enctype="multipart/form-data" class="form-page ask memo-form">
   {{ form_token() }}
-  {% for c in chips %}<input type="hidden" name="{{ c.param }}" value="{{ c.value }}">{% endfor %}
+  {# 묻는 것은 글 하나 (입력 쉽게 3, 2027-01-01). 고객은 아는 값이면 글로, 모르면 AI가 찾는다고 말하고 "고르기"로 고른다. AI가 꺼져 있으면 찾아 줄 수 없으므로 고객을 바로 묻는다 #}
+  {% for c in chips if c.param != "customer_id" %}<input type="hidden" name="{{ c.param }}" value="{{ c.value }}">{% endfor %}
   {% if memo %}<input type="hidden" name="memo_id" value="{{ memo.id }}"><p class="notice" role="status">받은 메모에서 채웠어요: <b>{{ memo.title or "(제목 없음)" }}</b>. 고친 뒤 아래에서 저장하면 활동 기록이 되고, 메모는 받은 메모의 "기록함"으로 옮겨요.</p>{% endif %}{# 메모함에서 시작 (2026-12-08) #}
   {% if chat %}<input type="hidden" name="chat_message" value="{{ chat.id }}"><p class="notice" role="status">팀 대화의 글로 채웠어요. 저장하면 보통 활동 기록이 되고, 활동 기록을 볼 수 있는 사람과 AI도 읽어요. 팀에서만 볼 내용은 빼고 저장해 주세요.</p>{% endif %}
-  {% if chips %}<p class="prefill-chips">이 기록은 {% for c in chips %}<span class="chip">{{ c.label }} {{ c.name }}<button type="button" class="unchip" data-unchip="{{ c.param }}" aria-label="{{ c.label }} {{ c.name }} 연결 빼기" hidden>×</button></span> {% endfor %}에 연결해 저장해요.</p>{% endif %}{# ×로 뺄 수 있다 (6차 비평 F32, 스크립트가 있을 때) #}
-  <section class="card boxed">
-    <div class="fgrid">
-      {% if customer_options %}{% if customer_fixed %}<fieldset class="cust-swap" hidden disabled>{% endif %}{# 숨긴 동안은 보내지 않는다 #}{% if recent_customers %}<div class="fld wide recent-cust" role="group" aria-labelledby="recent-cust-h"><span class="lbl" id="recent-cust-h">고객 (선택)</span>{% for cid, name in recent_customers %}<button type="button" class="chip pick-cust" data-cust="{{ cid }}" aria-pressed="false">{{ name }}</button>{% endfor %}
-<details class="cust-more"><summary>다른 고객 고르기</summary>{{ select_field("다른 고객", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}</details></div>{# 최근 고객 칩이 고객 칸이고 고르기 칸은 접힌 "다른 고객" (8차 비평 F22: 둘이 메모 칸을 밀어냈다) #}
-{% else %}{{ select_field("고객 (선택)", "customer_id", customer_options, "", help="고르면 이 기록이 그 고객에 바로 연결돼요. AI가 꺼져 \"원문만 저장\"해도 고객에 이어져요.", wide=true) }}{% endif %}{% if customer_fixed %}</fieldset>{% endif %}{% endif %}
-      {{ text_field("메모", "raw_text", raw_text, rows=10, help="미팅·통화 메모를 붙여 넣어 주세요. 한글 약 30만 자까지 쓸 수 있고, 더 긴 녹취록은 .txt 파일로 올려 주세요.", error=error) }}
-      {% if long_memo %}<p class="fld wide memo-shared-note">여기에 저장한 글은 팀이 함께 봐요. 원문을 나만 보려면 <a href="/memos">받은 메모</a>에서 기록해 주세요.</p>{% endif %}
-
-      <div class="fld wide"><label for="f-memo_file">텍스트 파일</label>{{ filepick("memo_file", id="f-memo_file", accept=".txt,.md", describedby="h-memo_file") }}<p class="help" id="h-memo_file">.txt, .md 파일만 올릴 수 있어요. 메모 칸의 글과 파일 내용이 이어 붙어요.</p></div>
-    </div>
-    {# 다른 길 안내는 노란 알림 대신 카드 밑 한 줄 (휴대폰에서 메모 칸이 첫 화면에 보이게, UX 1순위 2026-11-27) #}
-    <p class="memo-alt help">녹취록·사진·자료는 올리기에서 한 번에 정리할 수 있어요. <a href="/intake/new">올리기로 가기</a> · 칸마다 손으로 쓰려면 <a href="{{ manual_url }}">칸을 직접 채우기</a></p>
-    {{ ai_off_line(aig, "AI로 정리") }}
-  </section>
-  <div class="row savebar">
-    {% if aig and aig.blocked %}<button type="submit" class="primary">원문만 저장</button>
-    <button type="submit" formaction="/activities/draft"{{ ai_attrs(aig) }}>AI로 정리</button>
-    {% else %}<button type="submit" formaction="/activities/draft" class="primary">AI로 정리</button>
-    <button type="submit">원문만 저장</button>{% endif %}
-    <a class="button ghost" href="/activities">취소</a>
+  {% set others = chips | rejectattr("param", "equalto", "customer_id") | list %}
+  {% if others %}<p class="prefill-chips">이 기록은 {% for c in others %}<span class="chip">{{ c.label }} {{ c.name }}<button type="button" class="unchip" data-unchip="{{ c.param }}" aria-label="{{ c.label }} {{ c.name }} 연결 빼기" hidden>×</button></span>{% endfor %}에 이어져요.</p>{% endif %}
+  <div class="fgrid">
+    {{ text_field("어떤 이야기를 했나요?", "raw_text", raw_text, required=true, rows=10, help="녹취를 그대로 붙여 넣어도 돼요. 30만 자가 넘으면 텍스트 파일로 붙여요.", error=error) }}
+    {% if long_memo %}<p class="fld wide memo-shared-note">여기에 저장한 글은 팀이 함께 봐요. 원문을 나만 보려면 <a href="/memos">받은 메모</a>에서 기록해 주세요.</p>{% endif %}
+  </div>
+  {# 다른 길은 글자 버튼으로 칸 밑 한 줄 #}
+  <div class="memo-alt">
+    <details class="text-act"{% if error and ui.error_field(error) != "raw_text" %} open{% endif %}><summary>텍스트 파일 붙이기</summary>
+      <div class="fld wide"><label for="f-memo_file" class="sr-only">텍스트 파일</label>{{ filepick("memo_file", id="f-memo_file", accept=".txt,.md", describedby="h-memo_file") }}<p class="help" id="h-memo_file">.txt, .md 파일이에요. 위의 글과 이어 붙어요.</p></div></details>
+    <a href="{{ manual_url }}">칸마다 직접 적기</a>
+    <a href="/intake/new">녹취록·사진·자료 올리기</a>
+  </div>
+  {% macro customer_pick(picked="") %}<div class="cust-pick">{% if recent_customers %}<div class="recent-cust" role="group" aria-label="최근 고객">{% for cid, name in recent_customers %}<button type="button" class="chip pick-cust" data-cust="{{ cid }}" aria-pressed="false">{{ name }}</button>{% endfor %}</div>{% endif %}
+    {% set opts = customer_options if not fixed or fixed.value in customer_options | map(attribute=0) | list else [customer_options[0], (fixed.value, fixed.name)] + customer_options[1:] %}
+    {{ select_field("고객", "customer_id", opts, picked, help="고르면 이 기록이 그 고객에 이어져요.", wide=true) }}</div>{% endmacro %}
+  <div class="fgrid">
+    {% if customer_options %}{% call known("고객", fixed.name if fixed else (none if off else "AI가 글에서 찾아요"), "customer_id", none, "바꾸기" if fixed else "고르기") %}{{ customer_pick(fixed.value if fixed else "") }}{% endcall %}{% endif %}
+    <p class="known still"><span class="known-l">{{ "날짜" if off else "날짜, 할 일" }}</span> <span class="known-v">{{ "오늘" if off else "AI가 글에서 찾아요" }}</span></p>
+  </div>
+  {{ ai_off_line(aig, "AI로 정리") }}
+  <div class="row savebar go">
+    <p class="after-save">{{ "글 그대로 저장하고 기록 화면이 열려요." if off else "AI가 요약과 할 일을 뽑아 보여 드려요. 확인하고 저장하면 팀이 함께 봐요." }}</p>
+    {% if off %}<button type="submit" class="primary">그대로 저장</button>
+    <button type="submit" formaction="/activities/draft"{{ ai_attrs(aig) }}>AI로 정리하기</button>
+    {% else %}<button type="submit" formaction="/activities/draft" class="primary">AI로 정리하기</button>
+    <button type="submit">그대로 저장</button>{% endif %}
+    <a class="button ghost" href="/activities">그만두기</a>
   </div>
 </form>
 {% endblock %}

@@ -308,7 +308,7 @@ def test_gate_internal_state_words(text, bad):
 def test_gate_internal_state_reports_slide(tmp_path):
     _, quality = _build(tmp_path, [{"kind": "bullets", "title": "일정입니다", "key_message": KM, "bullets": ["설치 날짜: 미정", "보관 기간: 협의"]}])
     [f] = _gate(quality, "내부 상태 표현")
-    assert f["slide"] == 2 and "정할 것" in f["text"] and f["level"] == "warn"
+    assert f["slide"] == 2 and "어떻게 정할지" in f["text"] and f["level"] == "warn"
 
 
 # ---------------------------------------------------------------- 5) 프롬프트
@@ -512,7 +512,7 @@ def test_sparse_rows_shrink_to_the_text(tmp_path):
     cells = _named(body, "줄 설명 칸")
     assert all(c.height / EMU < 0.95 for c in cells) and max(c.left + c.width for c in cells) / EMU < deck.RIGHT - 2
     (few,) = [f for f in quality if f["gate"] == "글이 적은 장"]
-    assert "합치세요" in few["text"] and "지어내지 마세요" in few["text"]
+    assert "앞뒤 장과 합치거나" in few["text"] and "자료에 있는 숫자" in few["text"]
     assert not [f for f in quality if f["gate"].startswith("#21")]
 
 

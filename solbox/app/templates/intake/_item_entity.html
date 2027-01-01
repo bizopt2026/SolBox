@@ -1,7 +1,7 @@
 {# 새 고객 · 새 파트너 카드. 컨텍스트: card #}
 {% from "_macros.html" import plan_head, plan_meta %}
 {% set k = card.item.key %}{% set v = card.v %}{% set b = card.brief %}
-<section class="card plan-item boxed" id="item-{{ k }}">
+<section class="plan-item" id="item-{{ k }}">
   {{ plan_head(card) }}
   {% if card.item.from_cards %}
   <div class="plan-kind"><label>분류
@@ -14,7 +14,7 @@
   {{ plan_meta(card) }}
   <details class="plan-edit"{% if card.open %} open{% endif %}>
     <summary aria-label="{{ card.brief.title }} 고치기">고치기</summary>
-    <div class="plan-edit-body">
+    <div class="card plan-edit-body boxed">
       <label>이름 <input name="{{ k }}__name" value="{{ v.name }}"></label>
       {% if card.item.from_cards %}
       <label>연락처 (한 줄에 한 명)<textarea name="{{ k }}__contact" rows="{{ [3, [v.contact.splitlines() | length, 8] | min] | max }}">{{ v.contact }}</textarea></label>

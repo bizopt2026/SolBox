@@ -121,6 +121,26 @@ def choices(db: Session, user: User, activity: Activity) -> list[Opportunity]:
     return visibility.visible_rows(db, user, list(rows))
 
 
+def bind_needs(db: Session, user: User, activity: Activity) -> Attached | None:
+    """새로 만든 기록: 사람이 고른 영업기회에 그 고객의 니즈를 함께 잇는다 (커밋 전, 커밋은 부르는 쪽이 한다). 볼 수 있는 진행 중 영업기회이고,
+    같은 고객의 것이 둘 이상이면 어느 건의 니즈인지 몰라 잇지 않는다: 띠가 묻는다. 한 번에 한 고객만 다룬다 (`waiting` 과 같다)."""
+    db.flush()
+    needs = waiting(activity)
+    if not needs:
+        return None
+    fits = [o for o in activity.opportunities if o.customer_id == needs[0].customer_id and o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
+    if len(fits) != 1 or not visibility.sees(db, user, fits[0]):
+        return None
+    opp = fits[0]
+    guards.touch(opp, user)
+    fresh = [n.id for n in needs if (n.status or needs_lib.STATUS_NEW) == needs_lib.STATUS_NEW]
+    for n in needs:
+        needs_lib.mark_bound(n)
+        n.opportunity_id = opp.id
+    db.flush()
+    return Attached(opp.id, False, tuple(n.id for n in needs), tuple(fresh))
+
+
 def attach(db: Session, user: User, activity: Activity, opportunity_id: int | None) -> Attached | None:
     """`opportunity_id` 에 이 기록과 기다리는 니즈를 잇는다. 고를 수 없는 번호이거나 그 사이 다른 사람이 이었으면 None. 커밋은 부르는 쪽이 한다."""
     opp = next((o for o in choices(db, user, activity) if o.id == opportunity_id), None)

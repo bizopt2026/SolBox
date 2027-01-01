@@ -30,7 +30,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "project": ("name", "description", "memo"),
     "opportunity": ("name", "next_step", "memo"),  # 다음 할 일 (영업 A)
     "bm": ("name", "summary"),
-    "proposal": ("title", "group_name"),  # 다수 고객 제안은 대상 그룹 이름도 본다
+    "proposal": ("title", "group_name"),  # 여러 고객 제안은 대상 그룹 이름도 본다
     "activity": ("title", "summary_md", "raw_text"),
     "follow_up": ("task",),
     "customer_need": ("content", "customer_name"),

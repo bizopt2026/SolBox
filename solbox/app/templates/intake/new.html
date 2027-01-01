@@ -2,38 +2,39 @@
 {% from "_macros.html" import page_header, pill, intake_pill, save_bar %}
 {% block title %}파일 올리기{% endblock %}
 {% block content %}
-{{ page_header("파일 올리기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("파일 올리기", none)], sub="문서·사진·음성 파일을 한꺼번에 올리거나, 메일·회의 메모 같은 글을 그대로 붙여넣어 주세요. 한 번에 " ~ max_files ~ "개까지, 파일 하나는 " ~ max_mb ~ "MB까지 올릴 수 있어요.") }}
+{% set aig = ai_gate() %}{% set off = (aig and aig.blocked) or ai_problem %}
+{{ page_header("파일 올리기", crumbs=[(ont.TERMS["intake_nav"], "/intake"), ("파일 올리기", none)]) }}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<div class="dgrid">
+<div class="dgrid up-grid">
   <div class="dmain">
-    <form method="post" action="/intake" enctype="multipart/form-data" class="card stack upload-card boxed">
+    {# 묻는 것은 파일 하나 (입력 쉽게 3, 2027-01-01). 글 붙여넣기와 목록에서 알아볼 이름은 접힌 줄 하나에 있고, 접혀 있어도 그대로 보낸다 #}
+    <form method="post" action="/intake" enctype="multipart/form-data" class="form-page ask upload-form">
       <input type="hidden" name="_tok" value="{{ new_token() }}">
       {% set zone_id = "intake" %}{% include "intake/_dropzone.html" %}
-      {{ save_bar("/intake", "올리기") }}{# 저장 막대는 다른 폼과 같은 모양 (5차 F17) #}
+      {{ save_bar("/intake", "올려 두기" if off else "올리고 정리하기", after="파일을 보관해 둬요. AI가 켜진 뒤에 정리를 시작할 수 있어요." if off else "AI가 읽고 정리안을 보여 드려요. 확인하고 저장해야 등록해요.") }}
     </form>
-    <p class="muted cards-link">명함 앱에서 내보낸 엑셀·CSV·vCard 파일이 있나요? <a href="/intake/cards">명함 파일 가져오기</a></p>
-    <section class="card stack" aria-label="이렇게 정리돼요">
-      <h2>이런 걸 올리면 이렇게 정리돼요</h2>
-      <ul class="examples">
-        <li><span class="ex-in">제품 소개서·스펙</span><span class="ex-arrow" aria-hidden="true">→</span><span class="ex-out">{{ pill("plan_item_kind", "new_solution") }}</span></li>
-        <li><span class="ex-in">미팅 녹취록·현장 사진</span><span class="ex-arrow" aria-hidden="true">→</span><span class="ex-out">{{ pill("plan_item_kind", "activity") }}</span></li>
-        <li><span class="ex-in">명함·회사 소개</span><span class="ex-arrow" aria-hidden="true">→</span><span class="ex-out">{{ pill("plan_item_kind", "new_customer") }} {{ pill("plan_item_kind", "new_partner") }}</span></li>
-        <li><span class="ex-in">메일·회의 메모 붙여넣기</span><span class="ex-arrow" aria-hidden="true">→</span><span class="ex-out">{{ pill("plan_item_kind", "activity") }}</span></li>
-      </ul>
-      <p class="muted help">AI가 정리안을 만들고, 사용자가 확인해 저장해야 기록이 만들어져요.</p>
-    </section>
   </div>
-  <aside class="daside" aria-label="최근 올린 파일">
-    <section class="card stack">
-      <div class="card-head"><h2>최근 올린 파일</h2><a href="/intake">모두 보기</a></div>
-      {% if recent %}
+  <aside class="daside" aria-label="도움이 되는 것">
+    <section class="side-sec" aria-labelledby="h-examples">
+      <h2 id="h-examples">올리면 이렇게 돼요</h2>
+      <dl class="up-to">
+        <div><dt>제품 소개서·스펙</dt><dd>{{ pill("plan_item_kind", "new_solution") }}</dd></div>
+        <div><dt>미팅 녹취록·현장 사진</dt><dd>{{ pill("plan_item_kind", "activity") }}</dd></div>
+        <div><dt>명함·회사 소개</dt><dd>{{ pill("plan_item_kind", "new_customer") }} {{ pill("plan_item_kind", "new_partner") }}</dd></div>
+        <div><dt>메일·회의 메모 붙여넣기</dt><dd>{{ pill("plan_item_kind", "activity") }}</dd></div>
+      </dl>
+    </section>
+    {% if recent %}
+    <section class="side-sec" aria-labelledby="h-recent">
+      <div class="card-head"><h2 id="h-recent">최근 올린 파일</h2><a href="/intake">모두 보기</a></div>
       <div class="queue">
         {% for it in recent %}
         <a class="queue-row" href="/intake/{{ it.id }}"><span class="queue-main"><b>{{ it.note or (kdatetime(it.created_at) ~ " 올림") }}</b><small>{{ it.files | length }}개 · {{ kdatetime(it.created_at) }}</small></span>{{ intake_pill(it) }}</a>
         {% endfor %}
       </div>
-      {% else %}<p class="muted">아직 올린 파일이 없어요. 첫 파일을 올려 보세요.</p>{% endif %}
     </section>
+    {% endif %}
+    <p class="cards-link"><a href="/intake/cards">명함 앱에서 내보낸 파일 가져오기</a></p>
   </aside>
 </div>
 {% endblock %}

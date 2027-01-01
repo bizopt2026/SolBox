@@ -109,7 +109,7 @@ def test_job_tray_lists_my_recent_jobs_with_links(user_client, db):
     db.commit()
     html = user_client.get("/").text
     tray = html.split('class="jobtray"')[1].split("</details>")[0]
-    assert "사업 방향 정렬 점검" in tray and f'href="/opportunities/{o.id}?from=tray"' in tray and "진행 중 1개" in tray
+    assert "한빛 ESS 정렬 점검" in tray and f'href="/opportunities/{o.id}?from=tray"' in tray and "진행 중 1개" in tray
     assert "업무 보고" not in tray  # 남이 시작한 작업은 없다
 
 
@@ -147,8 +147,7 @@ def test_long_detail_pages_get_jump_nav_and_compact_empty_cards(user_client, db)
     db.add(c)
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    # UX 2026-12-02 F8: 빈 카드는 한 장("아직 없는 것")에 줄마다 이름·0건·"+ …", 바로 가기는 내용 있는 카드가 넷 이상일 때만
-    assert 'class="jumpnav"' not in html and 'id="rel-R27-opportunity"' in html
-    empty = html.split('class="card empty-rels"')[1].split("</section>")[0]
-    side_empty = html.split('<aside class="daside"', 1)[1].split('class="card empty-rels"')[1].split("</section>")[0]
-    assert "+ 영업기회 만들기" in side_empty and "main-rel" not in html  # 영업기회는 옆 칸의 빈 카드 묶음 (4차 개선)
+    # 새 모양 2027-01-01: 비어 있는 것은 "이어진 것" 한 구역에 이름과 "+ …" 만. 바로 가기는 없다
+    assert 'class="jumpnav"' not in html and html.count(f'href="/opportunities/new?customer_id={c.id}"') == 1
+    linked = html.split('<aside class="daside"', 1)[1].split('class="card linked"')[1].split("</section>")[0]
+    assert "+ 프로젝트 만들기" in linked and "+ 제안 만들기" in linked and "main-rel" not in html and "empty-rels" not in html and "없음" not in linked
