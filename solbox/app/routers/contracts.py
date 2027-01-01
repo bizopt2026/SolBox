@@ -130,7 +130,7 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     raw = await _read_form(request)
     job = _usable_draft(db, user, parse_id(raw["draft_job"]))
     nc = new_customer.read(db, raw["party"], raw["typed"].name, raw["typed"].seen, "party", CUSTOMER_PARTY)
-    values, error = ct.parse_form(db, raw, new_party=nc.wanted)
+    values, error = ct.parse_form(db, raw, new_party=nc.wanted, user=user)
     error, customer = nc.error or error, None
     if not error and nc.wanted:
         customer, error = nc.make(db, user, "party")
@@ -151,7 +151,7 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     db.commit()
     if customer is not None:
         mirror.sync(customer)
-    return once.done(notices.redirect(f"/contracts/{c.id}", "created"))
+    return once.done(notices.redirect(f"/contracts/{c.id}", "created.contract"))
 
 
 # ---- 계약서 올리기 (2026-12-21): 올림 → AI 작업 → 확인 화면 → 저장 ----
@@ -268,7 +268,7 @@ def edit_form(contract_id: int, request: Request, user: User = Depends(require_u
 async def update(contract_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), rev: Rev = Depends(rev_form)):
     c = get_or_404(db, Contract, contract_id)
     raw = await _read_form(request)
-    values, error = ct.parse_form(db, raw, c)
+    values, error = ct.parse_form(db, raw, c, user=user)
     if conflict := guards.check_rev(c, rev):
         return _form_page(request, db, user, raw, c, conflict=conflict)
     if error:

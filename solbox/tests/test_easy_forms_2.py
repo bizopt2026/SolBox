@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from app import notices
 from app.models import BM, Contact, Contract, CustomerNeed, Opportunity, Partner, Project, Team, User
 from tests.test_easy_forms import _known, _shown
 from tests.test_next_step_screens import _fields, _opp, world  # noqa: F401  (world 는 고정 장치)
@@ -216,6 +217,30 @@ def test_values_the_editor_cannot_pick_are_not_wiped(world, db):
     assert (c.memo, c.owner_user_id, c.parent_id) == ("고침", gone.id, base.id)
 
 
+def test_the_parent_contract_must_be_one_the_editor_can_pick(world, db):
+    """원 계약은 목록에서 고를 수 있던 것만 받는다. 고를 수 없는 번호는 없는 번호와 같은 답이다."""
+    other = Team(name="다른 팀")
+    db.add(other)
+    db.flush()
+    mine = Contract(name="우리 원 계약", customer_id=world["customer"].id, team_id=world["hana"].team_id, created_by_id=world["hana"].id)
+    base = Contract(name="남의 원 계약", customer_id=world["customer"].id, team_id=other.id)
+    db.add_all([mine, base])
+    db.commit()
+    me, party = world["me"], f"customer:{world['customer'].id}"
+    c = _full_contract(db, world, team_id=world["hana"].team_id)
+    url = f"/contracts/{c.id}"
+    new, edit = _fields(me.get("/contracts/new").text, "/contracts"), _fields(me.get(f"{url}/edit").text, url)
+    for to, data in (("/contracts", {**new, "name": "변경 계약", "party": party}), (url, edit)):
+        said = [re.findall(r'id="e-parent_id">([^<]+)<', r.text) for r in (me.post(to, data={**data, "parent_id": str(n)}) for n in (base.id, 99999)) if r.status_code == 400]
+        assert len(said) == 2 and said[0] == said[1] != [], to
+    assert "남의 원 계약" not in me.post(url, data={**edit, "parent_id": str(base.id)}).text
+    db.expire_all()
+    assert c.parent_id is None and db.query(Contract).filter_by(name="변경 계약").count() == 0
+    assert me.post(url, data={**edit, "parent_id": str(mine.id)}, follow_redirects=False).status_code == 303
+    db.expire_all()
+    assert c.parent_id == mine.id
+
+
 @pytest.mark.parametrize("name, typed, fold", [("signed_on", "언젠가", "terms"), ("notice_days", "많이", "terms"), ("waiting_since", "어제쯤", "waiting"), ("name", "", None)])
 def test_an_error_in_a_contract_group_opens_it(world, name, typed, fold):
     me = world["me"]
@@ -231,3 +256,16 @@ def test_uploading_a_contract_is_one_box(world):
 def test_uploading_a_contract_says_what_happens_next(world, worker_on):
     form = _form(world["me"].get("/contracts/upload").text)
     assert _shown(form) == ["file"] and "AI가 금액과 기간을 읽어 채워요. 확인하고 저장해요." in form and ">계약서 없이 직접 적기</a>" in form and ">그만두기</a>" in form
+
+
+@pytest.mark.parametrize("kind, said", [("opportunity", "영업기회를 만들었어요. 이어서 할 일은 아래에 있어요."), ("customer", "고객을 만들었어요. 이어서 할 일은 아래에 있어요."),
+                                        ("initiative", "과제를 만들었어요. 업무 보고에도 함께 실려요.")])
+def test_making_something_says_what_was_made_and_what_is_next(kind, said):
+    assert notices.lookup(f"created.{kind}") == notices.Notice("ok", said)
+    assert notices.lookup("created.nothing") is None and notices.lookup("created").text == "등록했어요."
+
+
+def test_the_page_after_making_shows_it_with_the_next_step(world):
+    me = world["me"]
+    r = me.post("/opportunities", data={**_fields(me.get("/opportunities/new").text, "/opportunities"), "name": "옥상 태양광", "customer_id": str(world["customer"].id)}, follow_redirects=True)
+    assert "영업기회를 만들었어요." in r.text and 'id="next-step"' in r.text

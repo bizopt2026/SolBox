@@ -306,7 +306,7 @@ def create(
     start_job(db, proposal, "proposal_directions", user, new=True)  # 제안 건과 작업을 한 번에 커밋한다
     if nc.wanted:
         mirror.sync(customer)
-    return once.done(notices.redirect(f"/proposals/{proposal.id}", "created"))
+    return once.done(notices.redirect(f"/proposals/{proposal.id}", "created.proposal"))
 
 
 def _create_group(request: Request, db: Session, form: dict, saved: dict, user: User, once: Once, mirror: KnowledgeMirror, use_default: bool = False):
@@ -336,7 +336,7 @@ def _create_group(request: Request, db: Session, form: dict, saved: dict, user: 
         notice = "created_ai_off"
     else:
         start_job(db, proposal, "proposal_directions", user, new=True)
-        notice = "created"
+        notice = "created.proposal"
     resync_objects(db, mirror, [*customers, bm])  # 붙은 고객·신규 사업의 지식 사본 "연결" 에 이 제안 건(그룹 이름)이 적히도록
     return once.done(notices.redirect(f"/proposals/{proposal.id}", notice))
 
