@@ -276,8 +276,9 @@ def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
     steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")
     assert [main.index(f"<b>{x}</b>") for x in steps] == sorted(main.index(f"<b>{x}</b>") for x in steps)
     assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/activities/new"}
-    for gone in ('id="h-fu"', 'id="h-won"', 'id="h-open"', "그 밖의 현황", "활동 기록 쓰기"):
+    for gone in ('id="h-fu"', 'id="h-won"', 'id="h-open"', "그 밖의 현황"):
         assert gone not in main, gone
+    assert main.count("활동 기록 쓰기") == 1 and "회의 메모는 활동 기록에 적어요." in main and "솔루션 소개서를 올리면 AI가 정리해요." in main  # 회의 메모의 자리는 한 곳
 
 
 def test_empty_server_leads_to_the_upload_that_is_waiting(user_client, db):

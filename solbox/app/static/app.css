@@ -1252,6 +1252,13 @@ details.dir-rest > ul { margin-top: 0; }
 .known + .known { margin-top: calc(-1 * var(--s5)); }
 .fgrid > :has(> .known):not([hidden]) + .known { margin-top: calc(-1 * var(--s5)); }
 .fgrid > .known + :has(> .known) { margin-top: calc(-1 * var(--s5)); }
+.fgrid > :has(> .known) + :has(> .known) { margin-top: calc(-1 * var(--s5)); }
+.fgrid > :has(> .known) + [hidden] + .known { margin-top: calc(-1 * var(--s5)); }
+/* 펴진 줄은 칸이므로 위아래를 칸 사이만큼 띄운다 */
+.fgrid > .known.known[open], .fgrid > .known[open] + .known { margin-top: 0; }
+.fgrid > :has(> .known[open]) { margin-top: 0; }
+.fgrid > :has(> .known[open]) + .known { margin-top: 0; }
+.fgrid > :has(> .known[open]) + :has(> .known) { margin-top: 0; }
 /* 칸 옆에 적힌 오류를 화면 맨 위에서 되풀이하지 않는다 (스크립트 없이도. 화면 읽기에는 알린다) */
 .page:has(.form-page .field-err) > p.error[role="alert"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; border: 0; clip: rect(0 0 0 0); white-space: nowrap; }
 .form-page > .savebar.go { position: static; flex-wrap: wrap; gap: var(--s3); padding: 0; background: none; border: 0; box-shadow: none; }
@@ -1289,7 +1296,8 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 .dropzone { display: flex; flex-direction: column; gap: var(--s2); }
 .dropzone-area { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s15); min-height: 200px; padding: 28px var(--s4); text-align: center; word-break: keep-all; color: var(--ink-2); background: var(--sunken); border: 1.5px dashed var(--line-2); border-radius: var(--r); cursor: pointer; }
 .dropzone-main { font-size: var(--fs-section); font-weight: var(--fw-display); color: var(--ink); text-wrap: balance; }
-.dropzone-types { font-size: var(--fs-note); color: var(--ink-3); }
+.dropzone-types { display: block; font-size: var(--fs-note); color: var(--ink-3); }
+.drop-max { color: var(--ink-2); }  /* 개수와 크기, 음성 안내는 한 줄에 하나씩 */
 .dropzone-area:hover { border-color: var(--brand); }
 .dropzone.over .dropzone-area { border-style: solid; border-color: var(--brand); background: var(--brand-soft); }
 .dropzone-area:focus-within { border-color: var(--brand); outline: 3px solid var(--brand-soft); outline-offset: 2px; }
@@ -2104,6 +2112,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .step-list > li { display: flex; align-items: center; gap: var(--s4); min-height: 60px; padding: var(--s25) 0; border-bottom: 1px solid var(--line); }
 .step-list b { font-weight: var(--fw-strong); } .step-list p { margin: var(--s05) 0 0; font-size: var(--fs-note); }
 .guide-flow { margin: 0 0 var(--gap); }
+.guide-memo { margin: var(--s4) 0 0; font-size: var(--fs-note); }
 .guide-flow .hsec-head { align-items: center; margin-bottom: var(--s4); padding-bottom: var(--s1); }
 .guide-flow .guide-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-flow .guide-steps a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
@@ -3095,8 +3104,6 @@ details.more-fold > summary { display: flex; flex-wrap: wrap; align-items: cente
 details.more-fold > summary > .muted { font-size: var(--fs-note); font-weight: var(--fw-text); }
 .more-body { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .more-body > * { margin: 0; }
-.close-too { margin: 0; }
-.close-form:has([name="make_project"]:not(:checked)) .close-too { display: none; }
 .from-note { margin: 0 0 var(--s4); padding: var(--s2) var(--s35); border: 0; word-break: keep-all; border-left: 4px solid var(--brand); }
 .bizflow { margin: 0 0 var(--gap); }
 .fl-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: var(--s3) 0; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }

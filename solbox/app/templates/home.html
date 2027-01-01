@@ -48,6 +48,7 @@
     {% for s in guide %}<li><span class="ord-no{{ ' did' if loop.first and sent }}" aria-hidden="true">{{ "✓" if loop.first and sent else loop.index }}</span><div><b>{{ s.name }}</b>{% if loop.first and sent %}<p class="guide-did">파일을 올렸어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}</div></li>
     {% endfor %}
   </ol>
+  <p class="muted guide-memo">회의 메모는 활동 기록에 적어요.</p>
 </section>
 {% else %}
 {% if guide %}{# 처음 안내: 자료가 있어도 처음 들어온 사람에게 보인다. 내가 끝낸 단계에는 ✓, 다음 단계는 진하게. "닫기"를 누르거나 네 단계를 다 하면 그 사람에게만 사라진다 (users.guide_closed_at) #}
@@ -57,6 +58,7 @@
     {% for s in guide %}<li class="{{ "did" if s.done else "now" if s.now else "later" }}"{% if s.now %} aria-current="step"{% endif %}><span class="ord-no{{ ' did' if s.done }}" aria-hidden="true">{{ "✓" if s.done else loop.index }}</span><div><a href="{{ s.href }}"><b>{{ s.name }}</b></a>{% if s.done %}<p class="guide-did">끝냈어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}</div></li>
     {% endfor %}
   </ol>
+  <p class="muted guide-memo">회의 메모는 활동 기록에 적어요. <a href="/activities/new">활동 기록 쓰기</a></p>
 </section>
 {% endif %}
 <div class="home-cols{{ " only-side" if not (next_rows.rows or take or todo.any or my_proposals or intake.ready_count or intake.analyzing_count) }}">{# 왼쪽에 둘 것이 없으면 오른쪽 두 구역을 나란히 #}

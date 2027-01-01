@@ -176,7 +176,7 @@ def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> st
 
 
 GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이어지는 순서 그대로. 막 설치한 서버는 1번만 할 수 있어 나머지는 흐린 글로 보인다
-    ("자료 올리기", "솔루션 소개서나 회의 메모를 올리면 AI가 정리해요.", "/intake/new"),
+    ("자료 올리기", "솔루션 소개서를 올리면 AI가 정리해요.", "/intake/new"),
     ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
     ("영업기회로 관리하기", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
     ("수주 적기", "품의 결재일을 적으면 목표 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"),
@@ -205,7 +205,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
         return {"when": "처음 오셨네요", "late": False, "text": words[0], "href": "", "note": words[1], "primary": {"label": words[2], "href": f"/intake/{sent.id}"}, "second": None}
     if fresh:
         return {"when": "처음 오셨네요", "late": False, "text": "가진 파일부터 올려 주세요", "href": "", "note": "제안서나 소개 자료를 올리면 AI가 솔루션과 고객을 찾아 적어 드려요",
-                "primary": {"label": "파일 올리기", "href": "/intake/new"}, "second": {"label": "직접 적기", "href": "/activities/new", "aria": "파일 없이 직접 적기"}}
+                "primary": {"label": "파일 올리기", "href": "/intake/new"}, "second": {"label": "활동 기록 쓰기", "href": "/activities/new"}}
     if not todo["today"]:
         soon = todo["soon"][0] if todo["soon"] else None
         what = (soon["fu"]["task"] if soon["type"] == "follow_up" else soon["title"]) if soon else ""

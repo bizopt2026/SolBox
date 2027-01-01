@@ -121,7 +121,7 @@
   {% endif %}
   <h3>이렇게 할 수 있어요</h3>
   <ol class="next-steps">
-    <li><b>글자로 풀어 다시 올리기</b> — 회의 내용을 메모나 문서로 옮겨 올리면 바로 정리해요. <a class="button small" href="/intake/new">올리기</a></li>
+    <li><b>글자로 풀어 다시 올리기</b> — 말한 내용을 글로 옮겨 올리면 바로 정리해요. <a class="button small" href="/intake/new">올리기</a> 회의 이야기라면 <a href="/activities/new">활동 기록 쓰기</a>에 적어요.</li>
     <li><b>관리자에게 받아쓰기 켜기를 요청</b> — {% if user.role == "admin" %}<a href="/admin/system#transcriber">시스템 화면의 음성 받아쓰기 항목</a>에서 켜는 방법을 볼 수 있어요.{% else %}받아쓰기가 켜지면 이 화면에서 정리를 다시 시작할 수 있어요.{% endif %}</li>
   </ol>
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}

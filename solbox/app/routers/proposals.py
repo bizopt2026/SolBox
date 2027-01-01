@@ -46,6 +46,8 @@ GROUP_BM_INVALID = ui.FieldError("선택한 BM 이 없어요. 목록에서 다�
 BAD_FEASIBILITY_DATE = ui.FieldError("사업성 검토 완료일은 2027-03-31 처럼 적어 주세요.", "feasibility_done_on")
 PROJECT_MISMATCH = ui.FieldError("선택한 고객의 프로젝트가 아니에요.", "project_id")
 OPPORTUNITY_MISMATCH = ui.FieldError(opps.OPPORTUNITY_MISMATCH, "opportunity_id")
+OPPORTUNITY_PICK = ui.FieldError("어느 영업기회의 제안인지 골라 주세요. 새로 시작하는 제안이면 맨 아래 줄을 골라요.", "opportunity_id")
+FRESH = "new"  # "어느 영업기회의 제안인가요?" 의 마지막 줄 "새로 시작하는 제안이에요": 진행 중인 건이 있어도 잇지 않는다고 사람이 고른 것
 SOLUTION_GONE = ui.FieldError("고른 솔루션을 찾지 못했어요. 다시 골라 주세요.", "solution_id")
 NO_DIRECTION = "먼저 제안 방향을 선택해 주세요."
 EMPTY_MESSAGE = "메시지를 입력해 주세요."
@@ -144,8 +146,13 @@ def _with_focus(form: dict, focus: Solution | None) -> dict:
 
 
 def _opportunity_text(o: Opportunity) -> str:
-    """제안 만들기의 "이어 갈 영업기회" 한 줄. 고른 고객의 것만 보이므로 고객 이름은 붙이지 않는다."""
-    return o.name + (f" ({ontology.OPPORTUNITY_STAGES['lost']}한 건)" if o.stage == "lost" else "")
+    """제안 만들기의 영업기회 고르기 한 줄: 이름과 단계. 고른 고객의 것만 보이므로 고객 이름은 붙이지 않는다."""
+    return o.name + (f" ({ontology.OPPORTUNITY_STAGES['lost']}한 건)" if o.stage == "lost" else f" ({ontology.OPPORTUNITY_STAGES[o.stage]})")
+
+
+def _open_of(db: Session, customer_id: int) -> list[Opportunity]:
+    """이 고객의 진행 중인 영업기회 (보는 사람의 범위 안에서). 하나면 미리 고르고, 둘 이상이면 꼭 고르게 한다 (처음 쓰는 사람 시험 2027-01-01)."""
+    return [o for o in opps.opportunities_of_customer(db, customer_id) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
 
 
 @redraws
@@ -155,12 +162,15 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
     form = {"target_kind": ontology.PROPOSAL_TARGET_DEFAULT, "group_name": "", "group_customer_ids": [], "bm_id": "", "business_types": [], "business_types_auto": True, "material_ids": [], "solution_id": "", **form}
     form["group_customer_ids"] = _id_list(form["group_customer_ids"])
     form.setdefault("new_customer", new_customer.Draft(str(form.get("customer_id") or "")))
+    cid = _parse_id(str(form.get("customer_id") or ""))
+    if not form.get("opportunity_id") and cid is not None and form["target_kind"] != ontology.PROPOSAL_TARGET_GROUP and len(only := _open_of(db, cid)) == 1:
+        form["opportunity_id"] = str(only[0].id)  # 하나면 글로 보이고 "바꾸기"로 바꾼다
     chosen = str(form.get("opportunity_id") or "")
     all_opportunities = [o for o in opps.opportunities_of_customer(db, None) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES or str(o.id) == chosen]  # 진행 중인 건과 이미 고른 건
     mine = [o for o in all_opportunities if str(o.customer_id) == str(form.get("customer_id") or "")]  # 고른 고객의 것만 고르기 칸에 그린다
     by_customer: dict[str, list] = {}  # 고객을 바꾸면 app.js 가 이 자료로 칸을 다시 채운다. 모두 이 사람이 볼 수 있는 건이다
     for o in all_opportunities:
-        by_customer.setdefault(str(o.customer_id), []).append([str(o.id), _opportunity_text(o)])
+        by_customer.setdefault(str(o.customer_id), []).append([str(o.id), _opportunity_text(o), o.name])
     all_bms = search_by_name(db, BM)
     # 사업방식 기본값을 폼에서 바로 따라가게 하는 자료 (JS 보강용. 서버도 같은 규칙으로 정한다: bts.proposal_default)
     bt_defaults = {"opportunities": {str(o.id): {"types": o.business_type_codes, "bm": str(o.bm_id or "")} for o in all_opportunities},
@@ -220,7 +230,11 @@ def new_form(
     form["material_ids"] = [s.id for s in materials.by_ids(db, [_parse_id(material_id)])]  # 리서치 자료의 "+ 이 자료로 새 제안 만들기"
     oid = _parse_id(opportunity_id)
     opp = db.get(Opportunity, oid) if oid is not None else None
-    if opp is not None and (not customer_id.strip() or customer_id.strip() == str(opp.customer_id)):
+    if opp is not None and customer_id.strip() and customer_id.strip() != str(opp.customer_id):
+        opp = None
+    if opp is None and form["customer_id"] and len(only := _open_of(db, int(form["customer_id"]))) == 1:
+        opp = only[0]
+    if opp is not None:
         # 영업기회에서 만들기: 고객을 채우고, 프로젝트가 이어져 있으면 미리 채운다 (고칠 수 있다)
         form.update(customer_id=str(opp.customer_id), opportunity_id=str(opp.id))
         if not form["project_id"] and opp.project_id:
@@ -239,7 +253,7 @@ def create(
     target_kind: str = Form(ontology.PROPOSAL_TARGET_DEFAULT), group_name: str = Form(""), group_customer_ids: list[str] = Form([]), bm_id: str = Form(""),
     material_ids: list[str] = Form([]), solution_id: str = Form(""), reload: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), once: Once = Depends(form_once), mirror: KnowledgeMirror = Depends(get_mirror),
-    bt: bts.BTForm = Depends(bts.bt_form), typed: new_customer.Typed = Depends(new_customer.typed),
+    bt: bts.BTForm = Depends(bts.bt_form), typed: new_customer.Typed = Depends(new_customer.typed), fields: frozenset = Depends(submitted_fields),
 ):
     nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="제안 만들기")
     form = {
@@ -279,7 +293,9 @@ def create(
         if not visibility.sees(db, user, project) or project.customer_id != owner:  # 다른 팀 프로젝트는 고를 수 없다
             return _new_page(request, db, form, PROJECT_MISMATCH)
     opportunity = None
-    if form["opportunity_id"]:
+    if not form["opportunity_id"] and "opportunity_id" in fields and customer is not None and len(_open_of(db, customer.id)) > 1:
+        return _new_page(request, db, form, OPPORTUNITY_PICK)  # 화면에서 고르지 않고 보냈다. 칸 없이 부르는 다른 프로그램은 전처럼 막지 않는다
+    if form["opportunity_id"] and form["opportunity_id"] != FRESH:
         oid = _parse_id(form["opportunity_id"])
         opportunity = db.get(Opportunity, oid) if oid is not None else None
         if not visibility.sees(db, user, opportunity) or opportunity.customer_id != owner:  # 다른 팀 영업기회는 고를 수 없다 (2026-12-15 검토)

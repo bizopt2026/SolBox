@@ -39,7 +39,7 @@
     {{ more_summary("메모") }}
     <div class="fgrid">{{ note_field() }}</div>
   </details>
-  {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 켜져 있다는 것을 버튼 위에서 말하고 "바꾸기"로 끄거나 이름을 고친다. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}
+  {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 켜져 있다는 것을 이 줄이 말하고 "바꾸기"로 끄거나 이름을 고친다. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}
   <div class="fgrid">
     {% call known(ont.label("project"), "함께 만들어요" if make_project else none, "project_name", error) %}
     <div class="fld wide project-too">
@@ -51,7 +51,7 @@
   </div>{% endif %}
   {% endif %}
   <div class="row savebar go">
-    <p class="after-save">{% if winning %}{% if offer_project %}<span class="close-too">저장하면 {{ ont.label("project") }}도 함께 만들어요.</span> {% endif %}다음은 계약서를 준비해요.{% else %}까닭을 남기고 진행 중인 영업기회에서 빼요.{% endif %}</p>
+    <p class="after-save">{% if winning %}바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요.{% else %}까닭을 남기고 진행 중인 영업기회에서 빼요.{% endif %}</p>
     <button type="submit" class="{{ 'danger danger-fill' if stage == ont.OPPORTUNITY_STAGE_LOST else 'primary' }}">{{ action_name }}</button> <a class="button ghost" href="{{ cancel_url }}">그만두기</a></div>
 </form>
 {% endblock %}
