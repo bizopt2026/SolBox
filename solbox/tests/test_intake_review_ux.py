@@ -3,7 +3,7 @@ import re
 from datetime import date
 from pathlib import Path
 
-from app import intake as intake_lib
+from app import intake as intake_lib, ui
 from app.ai.intake_tasks import IntakePlanOut
 from app.models import Intake, Solution
 from tests.conftest import form_from_page, ready_bundle, ready_intake
@@ -12,7 +12,7 @@ APP_JS = Path(__file__).resolve().parent.parent / "app" / "static" / "app.js"
 
 
 def _cards(page: str) -> list[str]:
-    return re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S)
+    return re.findall(r'<section class="plan-item".*?</section>', page, re.S)
 
 
 def _card(page: str, key: str) -> str:
@@ -51,7 +51,7 @@ def test_activity_summary_shows_key_facts(app, user_client, db, settings):
     it, s1, c1 = ready_intake(db, settings)
     page = user_client.get(f"/intake/{it.id}").text
     head, edit = _split(_card(page, "act1"))
-    assert "한빛병원 통화" in head and re.search(r"(2026년 )?11월 17일", head) and "고객 반응 확인" in head  # 날짜는 화면의 한 가지 모양
+    assert "한빛병원 통화" in head and ui.short_date(date(2026, 11, 17), date.today()) in head and "고객 반응 확인" in head  # 날짜는 화면의 한 가지 모양
     assert "후속 조치 0" in head and "고객 니즈 0" in head
     assert "한빛병원" in head and "AI 공조 최적제어" in head  # 연결된 이름 칩
     assert "미등록 후보: 스마트 조명 제어" in head and "새로 등록:" not in head  # AI가 제안했지만 아직 체크하지 않은 이름
@@ -126,11 +126,14 @@ def test_toggle_all_buttons_and_script(app, user_client, db, settings):
 def test_savebar_counts_and_placement(app, user_client, db, settings):
     it, s1, c1 = ready_intake(db, settings)
     page = user_client.get(f"/intake/{it.id}").text
-    bar = re.search(r'<div class="row savebar plan-savebar".*?</div>', page, re.S).group(0)
-    assert "이대로 저장 (3건)" in bar and "3건 저장" in bar and "제외" not in bar.replace("제외하", "")
-    assert 'class="primary"' in bar and "다시 정리" not in bar and "버리기" not in bar
-    # 저장 막대는 쪽 맨 끝(폼 밖, form= 으로 연결): "다시 정리하거나 버리기" 위에 떠 있는 자리의 빈틈이 없다
-    assert page.index("plan-savebar") > page.index("다시 정리") > page.index('id="item-act1"')
+    bar = re.search(r'<div class="row plan-savebar".*?</div>', page, re.S).group(0)
+    assert ">3건 저장하기</button>" in bar and "3건 저장" in bar and "제외" not in bar.replace("제외하", "")
+    assert "다시 정리" not in bar and "버리기" not in bar
+    # 파란 버튼은 맨 위 띠의 하나이고 같은 건수를 말한다. 항목을 다 읽은 자리의 버튼은 보통 버튼이고, 그다음이 "다르게 하기" (입력 쉽게 3)
+    band = page.split('id="next-step"', 1)[1].split("</section>", 1)[0]
+    assert re.search(r'<button type="submit" class="primary" form="plan-form" data-save-button>3건 저장하기</button>', band) and page.count('class="primary"') == 1
+    assert "3건이 맞는지 보고 저장해요" in band and "저장하기 전에는 아무것도 등록되지 않아요" in band
+    assert page.index('id="item-act1"') < page.index("plan-savebar") < page.index("메모를 적고 다시 정리")
     assert 'form="plan-form"' in bar and 'data-total="3"' in bar
 
 
@@ -140,13 +143,13 @@ def test_savebar_counts_excluded_on_rerender(app, user_client, db, settings):
     form["skip_a1"] = ["on"]
     form["act1__summary_md"], form["act1__raw_text"] = [""], [""]
     page = _post(user_client, it, form).text
-    bar = re.search(r'<div class="row savebar plan-savebar".*?</div>', page, re.S).group(0)
-    assert "이대로 저장 (2건)" in bar and "2건 저장 · 1건 제외" in bar
+    bar = re.search(r'<div class="row plan-savebar".*?</div>', page, re.S).group(0)
+    assert ">2건 저장하기</button>" in bar and "2건 저장 · 1건 제외" in bar
 
 
 def test_script_updates_counts_live():
     js = APP_JS.read_text(encoding="utf-8")
-    assert "plan-savebar" in js and "건 제외" in js and "이대로 저장 (" in js
+    assert "plan-savebar" in js and "건 제외" in js and "건 저장하기" in js
 
 
 # ---- U2 저장하지 않은 파일 ----

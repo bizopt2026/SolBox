@@ -58,8 +58,8 @@
 {% macro sort_box(sorts, cls="") %}{% if cls == "sort-wide" %}{# 넓은 화면 정렬은 고르기 칸 하나 (5차 F2: 정렬 링크 다섯 개가 도구줄을 채웠다). 고르면 app.js 가 그 주소로 간다. 스크립트가 없으면 링크 #}
 <label class="sortbar sort-wide sort-select"><span class="sort-label">정렬</span><select data-nav aria-label="정렬">{% for s in sorts %}<option value="{{ s.href }}"{% if s.active %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></label><noscript><nav class="sortbar sort-wide" aria-label="정렬">{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav></noscript>
 {%- else %}<nav class="sortbar{{ " " ~ cls if cls }}" aria-label="정렬"><span class="sort-label">정렬</span>{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
-{% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0, dots=none, pick=none, outside=none, plain=false, tail=none) %}{# outside: 도구줄에 늘 보이는 걸러 보기 칩 (영업기회의 내 담당·챙겨야 할 건). 펼침 안의 켜진 수(extra_on)에는 넣지 않는다 #}
-{% set sorts = [] if pick else ui.sort_options(request) %}
+{% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0, dots=none, pick=none, outside=none, plain=false, tail=none, sortable=true) %}{# outside: 도구줄에 늘 보이는 걸러 보기 칩 (영업기회의 내 담당·챙겨야 할 건). 펼침 안의 켜진 수(extra_on)에는 넣지 않는다 #}
+{% set sorts = [] if pick or not sortable else ui.sort_options(request) %}{# sortable=false: 순서가 정해진 화면(보드)은 고를 정렬이 없다 #}
 {# 도구줄은 한 줄: 구분 탭 + 검색 + "조건 고르기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다
    (UX 개선 2026-11-26: 탭·칩이 세 줄로 쌓이던 것을 접는다). 기본이 아닌 걸러 보기·정렬이 걸려 있으면 펼친 채로 두고 이름 옆에 개수를 보인다.
    `extra_on` 은 extra 안에서 켜진 걸러 보기 수 (부르는 쪽이 센다). 스크립트 없이 <details> 로 동작한다.
@@ -126,7 +126,7 @@
 {% macro links_text(info) %}{% if info and info.links %}{% for text, n in info.links %}{{ text }} {{ n }}{{ " · " if not loop.last }}{% endfor %}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 {# 목록 표의 빈 선택 칸: 흐린 "–" (화면 읽기 프로그램에는 "없음"). 상세 화면의 빈 항목은 이 표시를 쓰지 않고 props_card 가 한 줄로 모은다. #}
 {% macro none_dash() %}<span class="dash-none muted" role="img" aria-label="없음">–</span>{% endmacro %}
-{# 날짜(시각) 글 + 기계가 읽는 <time datetime>. 한 곳의 날짜 모양: "11월 14일", 올해가 아니면 "2025년 11월 14일", 시각이 있으면 "11월 14일 14:30" #}
+{# 날짜(시각) 글 + 기계가 읽는 <time datetime>. 한 곳의 날짜 모양: "11월 14일", 다른 해는 "25.11.14", 시각이 있으면 "11월 14일 14:30" #}
 {% macro time_tag(d, clock=false) %}{% if d %}<time datetime="{{ d.isoformat() }}">{{ kdatetime(d) if clock else kdate(d) }}</time>{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 {% macro date_text(d) %}{% if d %}{{ kdate(d) }}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 
@@ -283,7 +283,7 @@
 
 {# 만들기 화면의 접힌 줄 "나중에 채워도 돼요" (입력 쉽게 2027-01-01, 그전 이름은 "더 적기"). 접혀 있어도 안의 값은 그대로 보낸다. 채워진 값이 있으면 펴는 대신
    "채운 칸 N개: 금액 3억 · 고객 니즈 2건" 으로 말한다. 접힌 안을 고치면 app.js 가 이 줄을 다시 센다 (낡은 값을 말하지 않게). fix = 이 안에서 고칠 칸 수 #}
-{% macro more_summary(names, filled=(), fix=0) %}<summary><span class="more-t">나중에 채워도 돼요</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+{% macro more_summary(names, filled=(), fix=0, title="나중에 채워도 돼요") %}<summary><span class="more-t">{{ title }}</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
 
 {# 그 접힌 줄과 안의 칸. body = {% set rest %}…{% endset %} 로 모은 칸들, first = 접히지 않고 보이는 칸의 이름들 (오류가 그 밖의 칸이면 서버가 펴서 보낸다: 스크립트가 없어도 고칠 칸이 보인다).
    edit = 고치기 화면이면 접지 않고 그대로 보인다 #}
@@ -293,6 +293,16 @@
     {{ more_summary(names, () if is_open else filled, 1 if at and at not in first else 0) }}
     {{ body }}
   </details>{% endif %}
+{% endmacro %}
+
+{# 긴 화면(고치기, 계약)의 접힌 묶음 (입력 쉽게 2, 2027-01-01): 줄에 묶음 이름과 채워진 값을 말하고, 접혀 있어도 안의 값은 그대로 보낸다 (고치기에서 접힌 칸의 값이 저장 때 지워지지 않는다).
+   fields = 안의 칸 이름들. 오류가 그 칸이면 서버가 펴서 보낸다 (어느 칸인지 모르는 오류도). open = 펴서 여는 다른 까닭 (남이 먼저 고쳤을 때처럼 값을 봐야 할 때) #}
+{% macro fold(title, names, body, filled=(), fields=(), error=none, open=false, id=none) %}
+{% set at = error_field(error) if error else none %}{% set bad = error and (at in fields or not at) %}
+<details class="formsec form-more"{% if id %} id="{{ id }}"{% endif %}{% if open or bad %} open{% endif %}>
+    {{ more_summary(names, () if open or bad else filled, 1 if bad and at else 0, title) }}
+    {{ body }}
+  </details>
 {% endmacro %}
 
 {# 이미 아는 값 (고객·담당·날짜): 묻지 않고 글로 보이고 "바꾸기" 를 누르면 그 줄이 칸으로 바뀐다. 칸은 늘 이 안에 있어 접혀 있어도 그대로 보낸다 (스크립트 없이도 펴진다).

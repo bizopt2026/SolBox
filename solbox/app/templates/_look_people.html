@@ -1,0 +1,14 @@
+{# 상세의 새 모양 (2027-01-01): 오른쪽 칸의 담당자. 이름과 직함, 전화(누르면 바로 걸기)와 이메일. 고객·파트너 상세가 같이 쓴다. company_code·company 를 넘겨받는다 #}
+<section class="card people" id="contacts" aria-labelledby="h-people">
+  <div class="card-head"><h2 id="h-people">담당자{% if company.contacts %}<span class="count">{{ company.contacts | length }}명</span>{% endif %}</h2>
+    <span class="head-actions"><a href="/contacts/new?{{ company_code }}_id={{ company.id }}">+ 담당자 만들기</a></span></div>
+  {% if company.contacts %}<ul class="people-rows">
+    {% for p in company.contacts %}<li>
+      <p><a href="/contacts/{{ p.id }}">{{ p.name }}</a> <span class="muted">{{ [p.title, ont.CONTACT_ROLES[p.role] if p.role else ""] | select | join(" · ") }}</span> <a class="pp-edit" href="/contacts/{{ p.id }}/edit" aria-label="{{ p.name }} 고치기">고치기</a></p>
+      {% if p.phone or p.office_phone %}{% set tel = p.phone or p.office_phone %}<p><a class="num" href="tel:{{ tel | replace(" ", "") }}">{{ tel }}</a></p>{% endif %}
+      {% if p.email %}<p><a href="mailto:{{ p.email.split(",")[0].strip() }}">{{ p.email }}</a></p>{% endif %}
+    </li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted look-none">아직 없어요. <a href="/intake/new">명함을 올려도</a> 돼요.</p>{% endif %}
+  {% if contact_split %}<p class="contact-split"><a href="/{{ company_code }}s/{{ company.id }}/contacts/split">연락처 메모를 담당자로 나누기 ({{ contact_split }}줄)</a></p>{% endif %}
+</section>

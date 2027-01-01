@@ -1,12 +1,12 @@
 """화면 재디자인 4차: 제안 작업 화면의 제목 줄 동작·단계 막대·맥락 카드, 올리기 진행 띠·받아쓰기 진행, 리서치 실행 화면, 로그인·오류 화면."""
 import io
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 from fastapi import UploadFile
 
-from app import intake as intake_lib
+from app import intake as intake_lib, ui
 from app.models import AIJob, Intake, User
 from tests.conftest import finished_run, make_research_world, outlined_proposal, refining_proposal, ready_intake
 
@@ -32,7 +32,7 @@ def test_header_primary_directions_ready_points_to_choice(user_client, db, setti
     p.selected_index, p.status = None, "directions"
     db.commit()
     block = _primary(user_client.get(f"/proposals/{p.id}").text)
-    assert 'href="#directions"' in block and "방향 고르기" in block
+    assert "마음에 드는 방향 하나를 골라요" in block and "<a " not in block and "<button" not in block  # 바로 밑 카드마다 "이 방향 고르기" 가 있다
 
 
 def test_header_primary_refining_makes_outline(user_client, db, settings):
@@ -107,7 +107,7 @@ def test_chat_bubbles_carry_time_meta(user_client, db, settings):
     db.add(ProposalMessage(proposal_id=p.id, role="user", content="공조만 하자", created_at=datetime(2026, 11, 20, 14, 14)))
     db.commit()
     html = user_client.get(f"/proposals/{p.id}").text
-    assert re.search(r"나 · (2026년 )?11월 20일 14:14", html) and "data-chat-scroll" in html
+    assert f"나 · {ui.short_datetime(datetime(2026, 11, 20, 14, 14), date.today())}" in html and "data-chat-scroll" in html
 
 
 # ---- 올리기 ----

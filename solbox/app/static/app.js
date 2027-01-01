@@ -242,10 +242,6 @@
       var box = chip && chip.parentElement;
       if (chip) chip.remove();
       if (box && !box.querySelector(".chip")) box.remove();
-      if (param === "customer_id") {
-        var swap = document.querySelector(".cust-swap");
-        if (swap) { swap.hidden = false; swap.disabled = false; var sel = swap.querySelector("select"); if (sel) sel.focus(); }
-      }
     });
   });
 
@@ -287,8 +283,6 @@
     });
     sel.addEventListener("change", sync);
     sync();
-    var more = sel.closest("details.cust-more");  // 칩에 없는 고객이 골라져 있으면 (오류로 다시 그린 화면) 접힌 칸을 편다
-    if (more && sel.value && !Array.prototype.some.call(chips, function (c) { return c.getAttribute("data-cust") === sel.value; })) more.open = true;
   })();
   // 메모 칸은 쓰는 만큼 늘어난다 (화면 높이의 60% 까지, 5차 F9)
   (function () {
@@ -810,6 +804,7 @@
   initSlideForms(document);
 
   // 리서치 상세: 모두 펼치기/접기, 분야 탭
+  document.querySelectorAll(".plan-all").forEach(function (d) { d.hidden = false; }); // 안의 버튼이 스크립트로만 움직인다
   document.querySelectorAll(".toggle-all").forEach(function (box) {
     box.hidden = false;
     box.addEventListener("click", function (e) {
@@ -819,12 +814,13 @@
       target.querySelectorAll("details.trend-card, details.plan-edit").forEach(function (d) { d.open = b.dataset.open === "1"; });
     });
   });
-  // 날짜 글: "2026-11-17" -> "11월 17일" (올해가 아니면 "2025년 11월 17일"). 서버의 ui.short_date 와 같은 모양
+  // 날짜 글: "2026-11-17" -> "11월 17일" (다른 해는 "25.11.17", 앞으로 1년 안이면 연도를 뺌). 서버의 ui.short_date 와 같은 규칙
   function kdateText(text) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((text || "").trim());
     if (!m) return text;
-    var day = (+m[2]) + "월 " + (+m[3]) + "일";
-    return +m[1] === new Date().getFullYear() ? day : m[1] + "년 " + day;
+    var now = new Date(), ahead = +m[1] - now.getFullYear(), day = (+m[2]) + "월 " + (+m[3]) + "일";
+    var near = ahead === 0 || (ahead === 1 && +m[2] * 100 + +m[3] < (now.getMonth() + 1) * 100 + now.getDate());
+    return near ? day : m[1].slice(2) + "." + (+m[2]) + "." + (+m[3]);
   }
   // 올리기 확인 화면: 고치기를 닫을 때 요약 갱신, 제외 체크에 따라 저장 막대의 건수 갱신
   document.querySelectorAll(".plan-item").forEach(function (card) {
@@ -859,8 +855,8 @@
       var total = parseInt(planBar.dataset.total, 10) || 0;
       var skipped = planForm.querySelectorAll(".plan-skip input:checked").length;
       var saved = total - skipped;
-      planBar.querySelector("[data-save-button]").textContent = "이대로 저장 (" + saved + "건)";
-      planBar.querySelector("[data-save-count]").textContent = saved + "건 저장" + (skipped ? " · " + skipped + "건 제외" : "");
+      document.querySelectorAll("[data-save-button]").forEach(function (b) { b.textContent = saved + "건 저장하기"; });
+      planBar.querySelector("[data-save-count]").textContent = skipped ? saved + "건 저장 · " + skipped + "건 제외" : "";
     };
     var markSkipped = function () {
       planForm.querySelectorAll(".plan-item").forEach(function (card) {
@@ -1807,11 +1803,20 @@
   document.querySelectorAll("details[data-known]").forEach(function (row) {
     var el = row.querySelector("select, input:not([type=hidden]), textarea");
     if (!el) return;
-    var same = function () { return el.tagName === "SELECT" ? !el.options.length || !!(el.options[el.selectedIndex] || {}).defaultSelected || (el.selectedIndex === 0 && !el.querySelector("option[selected]")) : el.value === el.defaultValue; };
+    var same = function () { return el.type === "checkbox" ? el.checked === el.defaultChecked : el.tagName === "SELECT" ? !el.options.length || !!(el.options[el.selectedIndex] || {}).defaultSelected || (el.selectedIndex === 0 && !el.querySelector("option[selected]")) : el.value === el.defaultValue; };
     if (!same()) row.open = true;
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
+  // 수주로 바꾸기: 결재일의 해에 맞춰 어느 해 실적인지 말한다
+  (function () {
+    var day = document.querySelector(".close-form #f-won_approved_on"), say = document.getElementById("h-won_approved_on");
+    if (!day || !say) return;
+    day.addEventListener("change", function () {
+      var year = (day.value || "").slice(0, 4), now = String(new Date().getFullYear());
+      say.textContent = "적으면 " + (/^\d{4}$/.test(year) && year !== now ? year + "년" : "올해") + " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.";
+    });
+  })();
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
   }, true);
@@ -2293,5 +2298,37 @@
     if (!e.target || e.target.id !== "r-toast") return;
     clearTimeout(gone);
     gone = setTimeout(function () { var t = document.getElementById("r-toast"); if (t) t.textContent = ""; }, 10000);
+  });
+})();
+
+// 핵심 정보에서 바로 고치기: 연필을 누르면 그 줄만 입력 칸으로 바뀐다. Enter 는 저장(폼 그대로), Esc 와 "그만두기" 는 처음 값으로
+(function () {
+  function part(el, name) { var row = el.closest(".ki-quick"); return row && row.querySelector(name); }
+  function shut(el, focus) {
+    var form = part(el, "[data-quick-form]"), show = part(el, "[data-quick-show]");
+    if (!form || form.hidden) return;
+    form.reset();
+    form.hidden = true;
+    show.hidden = false;
+    if (focus) show.querySelector("[data-quick]").focus();
+  }
+  document.addEventListener("click", function (e) {
+    var pen = e.target.closest("[data-quick]"), stop = e.target.closest("[data-quick-close]");
+    if (stop) { shut(stop, true); return; }
+    if (!pen || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var form = part(pen, "[data-quick-form]");
+    if (!form) return;
+    e.preventDefault();
+    document.querySelectorAll("[data-quick-form]:not([hidden])").forEach(function (f) { shut(f, false); });
+    part(pen, "[data-quick-show]").hidden = true;
+    form.hidden = false;
+    var field = form.querySelector("select, input:not([type=hidden])");
+    field.focus();
+    if (field.type === "text") field.select();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.defaultPrevented || !e.target.closest || !e.target.closest("[data-quick-form]")) return;
+    e.preventDefault();
+    shut(e.target, true);
   });
 })();

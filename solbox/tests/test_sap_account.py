@@ -6,12 +6,12 @@ import shutil
 import subprocess
 import sys
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
 
-from app import dept_inbox, sap_account, wincred
+from app import dept_inbox, sap_account, ui, wincred
 
 ROOT = Path(__file__).parent.parent
 FAKE_USER, FAKE_PW = "TESTUSER01", "Fake-Pw|한글#9 "
@@ -61,7 +61,7 @@ def test_save_shows_only_that_it_is_saved(admin_client, vault, here, caplog, set
     assert vault["SolBox/sap"].user == FAKE_USER and vault["SolBox/sap"].blob.decode("utf-16-le") == FAKE_PW  # 앞뒤 빈칸도 그대로
     page = admin_client.get("/admin/system").text
     card = page.split('id="sap-account"')[1].split("</section>")[0]
-    assert "저장됨" in card and "12월 23일" in card and "바꾸기" in card
+    assert "저장됨" in card and ui.short_date(date(2026, 12, 23), date.today()) in card and "바꾸기" in card
     assert FAKE_PW not in page and FAKE_USER not in page, "아이디·비밀번호는 다시 그리지 않는다"
     assert FAKE_PW not in caplog.text and FAKE_USER not in caplog.text and FAKE_PW not in r.headers["location"]
     for f in settings.data_dir.rglob("*"):  # DB·로그·백업 재료에 없다

@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
-from app import materials, ontology, report_periods
+from app import materials, money, ontology, report_periods
 from app.visibility import belongs
 from app.models import (
     AIJob, Activity, Customer, CustomerNeed, FollowUp, Opportunity, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, User,
@@ -1108,7 +1108,7 @@ def _note_numbers(data: dict, check, plan, issues_text: str = "") -> dict[str, t
 
 def _numbers_in(text: str) -> list[tuple[str, bool]]:
     """글 속 숫자 (날짜·시각 꼴을 뺀): (쉼표를 뺀 숫자 글, 퍼센트인가)."""
-    return [(m.group(1).replace(",", ""), bool(m.group(2))) for m in _NUMBER.finditer(_DATEISH.sub(" ", text or ""))]
+    return [(m.group(1).replace(",", ""), bool(m.group(2))) for m in _NUMBER.finditer(_DATEISH.sub(" ", money.one_number(text or "")))]
 
 
 def _bad_numbers(text: str, allowed: tuple[set[int], set[int]]) -> list[str]:

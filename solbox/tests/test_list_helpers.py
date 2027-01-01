@@ -110,7 +110,8 @@ TODAY = date(2026, 11, 20)
     (TODAY, "오늘", "today"),
     (date(2026, 11, 21), "내일", ""),
     (date(2026, 11, 24), "11월 24일", ""),
-    (date(2027, 1, 5), "2027년 1월 5일", ""),
+    (date(2027, 1, 5), "1월 5일", ""),  # 1년 안이면 해가 바뀌어도 연도를 붙이지 않는다
+    (date(2028, 1, 5), "28.1.5", ""),
     (date(2025, 12, 31), "324일 지남", "bad"),  # 오래 지난 것도 며칠 지났는지
 ])
 def test_relative_due(due, text, tone):
@@ -127,7 +128,7 @@ def test_relative_due_done_and_none():
 def test_today_line_and_short_date():
     assert ui.today_line(date(2026, 11, 20)) == "11월 20일 금요일"
     assert ui.short_date(date(2026, 11, 18), TODAY) == "11월 18일"
-    assert ui.short_date(date(2025, 3, 2), TODAY) == "2025년 3월 2일"
+    assert ui.short_date(date(2025, 3, 2), TODAY) == "25.3.2"
     assert ui.short_date(None, TODAY) == ""
 
 

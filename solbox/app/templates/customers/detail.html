@@ -1,38 +1,67 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, props_card, same_name_hint, meta_card, pill %}
-{% from "_related.html" import related_card, main_cards %}
+{% from "_macros.html" import page_header, confirm_link, same_name_hint, meta_card %}
+{% from "_related.html" import related_card %}
+{% from "_followups.html" import fu_item %}
+{% from "_look_rows.html" import rows_of %}
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
-{{ detail_head(customer.name, "/customers", customer, can_delete, crumbs=ui.crumbs("customer", customer.name), sub=customer.industry or none) }}
-{% include "_next_step.html" %}{# 진행 중 영업기회 → 니즈 → 활동 기록 차례로 하나 (직관성 개선 2027-01-01). 활동 기록 쓰기는 늘 띠에 있다 #}
-{% include "team_chat/_entry.html" %}
-{% if contact_line %}<p class="contact-line muted">{{ contact_line }}</p>{% endif %}
+{% set edit = "/customers/" ~ customer.id ~ "/edit" %}
+{# 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-3): 지금 할 일 → 접촉 이력(휴대폰은 이것이 먼저) → 기본 정보·담당자(PC 는 오른쪽) → 영업기회·니즈 → 이어진 것·팀 대화 → 더 보기 하나 #}
+<div class="detail-look">
+{% call page_header(customer.name, crumbs=ui.crumbs("customer", customer.name), cls="detail") %}
+  <a class="button ghost" href="{{ edit }}">고치기</a>
+{% endcall %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if name_needs[0] and not name_needs[1] %}<form method="post" action="/customers/{{ customer.id }}/link-needs" class="card stack need-join" aria-labelledby="h-need-join">
-  <h2 id="h-need-join">이름이 같은 고객 니즈가 {{ name_needs[0] | length }}건 있어요</h2>
-  <p class="help">고객이 비어 있던 니즈예요. 이으면 이 고객의 니즈로 보이고 영업기회로 묶을 수 있어요.</p>
-  <ul class="plain">{% for n in name_needs[0] %}<li><input type="hidden" name="need_ids" value="{{ n.id }}"><a href="/needs/{{ n.id }}">{{ n.content | truncate(80) }}</a></li>{% endfor %}</ul>
-  <div><button type="submit">이름이 같은 니즈 {{ name_needs[0] | length }}건 잇기</button></div>
-</form>
-{% elif name_needs[0] %}<p class="notice">이름이 같은 고객이 또 있어서, 고객이 비어 있는 니즈 {{ name_needs[0] | length }}건을 한 번에 잇지 않았어요. 니즈에서 고객을 하나씩 골라 주세요: {% for n in name_needs[0][:5] %}<a href="/needs/{{ n.id }}/edit">{{ n.content | truncate(30) }}</a>{{ ", " if not loop.last }}{% endfor %}{% if name_needs[0] | length > 5 %} 외 {{ name_needs[0] | length - 5 }}건{% endif %}</p>{% endif %}
-{% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
-<div class="dgrid">
+{% include "_next_step.html" %}{# 진행 중 영업기회 → 니즈 → 활동 기록 차례로 하나 #}
+{% set opps_card, needs_card = cards.get("R27:opportunity"), cards.get("R10:customer_need") %}
+<div class="dgrid mix">
   <div class="dmain">
-    {% set memo_cell %}{% if contact_memo[0] %}<span class="memo-text">{{ contact_memo[0] | tel_links }}</span>{% endif %}{% if contact_memo[1] %}<details class="memo-moved"><summary class="muted">담당자로 옮긴 {{ contact_memo[1] | length }}줄 보기</summary><span class="memo-text muted">{{ contact_memo[1] | join("\n") }}</span></details>{% endif %}{% endset %}
-    {{ props_card("기본 정보", (([("다른 이름", customer.aliases | replace("\n", ", "))] if customer.aliases else []) + [("업종", customer.industry), (ont.prop("customer", "contact"), memo_cell | trim), ("메모", customer.memo)]), "/customers/" ~ customer.id ~ "/edit") }}
-    {# 미팅 전에 먼저 보는 것: 최근 접촉 → 지금 할 것(남은 후속 조치·영업기회) → 담당자 (UX 2026-12-02 재비평 F4) #}
-    {% set hrows, htotal = history %}{% set full = false %}{% include "customers/_history.html" %}
-    {{ main_cards(main | rejectattr("aside") | list, fu_rows, show_empty=false) }}
+    {% include "customers/_met.html" %}
+    {% set todo = cards.get("D6") %}{% if todo and todo.group and fu_rows %}<section class="card main-rel" id="rel-D6" aria-label="{{ todo.label }}">{# 남은 후속 조치: 홈과 같은 줄 #}
+      <div class="card-head"><h2>{{ todo.label }}<span class="count">{{ todo.group.total }}건</span></h2>{% if todo.group.hidden and todo.group.more_url %}<span class="head-actions"><a href="{{ todo.group.more_url }}">모두 보기</a></span>{% endif %}</div>
+      <ul class="fu-list">{% for f in fu_rows %}{{ fu_item(f, show_source=true) }}{% endfor %}</ul>
+    </section>{% endif %}
+    {% if opps_card and opps_card.group %}{% call(i) rows_of(opps_card, "rel-R27-opportunity") %}
+      <span class="lr-key">{{ ont.OPPORTUNITY_STAGES.get(i.obj.stage, "") }}</span>
+      <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.obj.stage in ont.OPPORTUNITY_OPEN_STAGES and i.obj.next_step %}<small>{{ i.obj.next_step }}</small>{% endif %}</div>
+      {% if i.obj.amount %}<b class="lr-end num">{{ money.format_amount(i.obj.amount) }}</b>{% endif %}
+    {% endcall %}{% endif %}
+    {% if needs_card and needs_card.group %}{% call(i) rows_of(needs_card, "rel-R10-customer_need") %}
+      <span class="lr-key">{{ ont.NEED_STATUSES.get(i.obj.status, "") }}</span>
+      {% set say = [i.obj.field.name if i.obj.field else "", i.badge[1] if i.badge else "", i.note if i.note != ont.NEED_SOURCE_DIRECT else ""] | select | join(" · ") %}<div><a href="{{ i.url }}">{{ i.label }}</a>{% if say %}<small>{{ say }}</small>{% endif %}</div>
+    {% endcall %}{% endif %}
+    {% set idle = cards.get("D14") %}{% if idle and idle.group %}{% call(i) rows_of(idle, "rel-D14") %}
+      <div><a href="{{ i.url }}">{{ i.label }}</a></div>
+      {% if idle.item_action %}<a class="lk-act" href="{{ idle.item_action[1].replace('{item}', i.id | string) }}">{{ idle.item_action[0] }}</a>{% endif %}
+    {% endcall %}{% endif %}
   </div>
-  <aside class="daside" aria-label="연결과 기록 정보">
+  <aside class="daside" aria-label="기본 정보와 이어진 것">
+    {% include "customers/_key_info.html" %}
+    {% set company_code, company = "customer", customer %}{% include "_look_people.html" %}
+    {% set linked_cards = [] %}{% for c in main if c.key not in ("D6", "D14") and not (c.group and c.key in ("R27:opportunity", "R10:customer_need")) %}{% set _ = linked_cards.append(c) %}{% endfor %}
+    {% include "_look_linked.html" %}
+    {% include "team_chat/_entry.html" %}
     {% include "team_chat/_card.html" %}
-    {# 짧은 목록(영업기회·프로젝트·제안 건·담당자)은 옆 칸 (4차 개선: 왼쪽 한 줄에 카드 9장이 쌓여 2,000px 가까이 길었다) #}
-    {{ main_cards(main | selectattr("aside") | list, fu_rows, more_empty=(main | rejectattr("aside") | rejectattr("group") | list)) }}
-    {% set company_code, company = "customer", customer %}{% include "contacts/_card.html" %}
-    {{ related_card(related, [("명함·연락처 올리기", "/intake/new")] if related else [], hide_empty=true) }}{# 건너서 이어진 것이 없으면 카드를 그리지 않는다 (재비평 F4: "아직 연결된 것이 없어요"가 왼쪽 카드와 모순돼 보였다) #}
+  </aside>
+  {# 자주 보지 않는 것은 한곳에 접는다. 스크립트 없이 펴지고, 이 안을 가리키는 주소로 오면 브라우저가 편다 #}
+  <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
+    <summary>더 보기 <span class="muted">{% if name_needs[0] %}이름이 같은 니즈 {{ name_needs[0] | length }}건 잇기 · {% endif %}{% if same_name %}같은 회사 잇기 · {% endif %}변경 이력 · AI 대화 · 기록 정보{% if user.role == "admin" %} · 합치기{% endif %}{% if can_delete %} · 지우기{% endif %}</span></summary>
+    <div class="more-body">
+    {% if name_needs[0] and not name_needs[1] %}<form method="post" action="/customers/{{ customer.id }}/link-needs" class="card stack need-join" aria-labelledby="h-need-join">
+      <h2 id="h-need-join">이름이 같은 고객 니즈가 {{ name_needs[0] | length }}건 있어요</h2>
+      <p class="help">고객이 비어 있던 니즈예요. 이으면 이 고객의 니즈로 보이고 영업기회로 묶을 수 있어요.</p>
+      <ul class="plain">{% for n in name_needs[0] %}<li><input type="hidden" name="need_ids" value="{{ n.id }}"><a href="/needs/{{ n.id }}">{{ n.content | truncate(80) }}</a></li>{% endfor %}</ul>
+      <div><button type="submit">이름이 같은 니즈 {{ name_needs[0] | length }}건 잇기</button></div>
+    </form>
+    {% elif name_needs[0] %}<p class="notice">이름이 같은 고객이 또 있어서, 고객이 비어 있는 니즈 {{ name_needs[0] | length }}건을 한 번에 잇지 않았어요. 니즈에서 고객을 하나씩 골라 주세요: {% for n in name_needs[0][:5] %}<a href="/needs/{{ n.id }}/edit">{{ n.content | truncate(30) }}</a>{{ ", " if not loop.last }}{% endfor %}{% if name_needs[0] | length > 5 %} 외 {{ name_needs[0] | length - 5 }}건{% endif %}</p>{% endif %}
+    {% if same_name %}{{ same_name_hint("파트너", same_name.name, "/customers/" ~ customer.id ~ "/same-company", "partner_id", same_name.id) }}{% endif %}
+    {{ related_card(related, [("명함·연락처 올리기", "/intake/new")] if related else [], hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% set cw_code, cw_obj = "customer", customer %}{% include "cowork/_entry.html" %}
-    {% call meta_card(meta, origin) %}{% if customer.partner %}<dt>같은 회사</dt><dd>파트너 <a href="/partners/{{ customer.partner.id }}">{{ customer.partner.name }}</a></dd>{% endif %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}
-  </aside>
+    {% call meta_card(meta, origin) %}{% if user.role == "admin" %}<dt>정리</dt><dd><a href="/customers/{{ customer.id }}/merge">다른 {{ josa("고객", "와/과") }} 합치기</a></dd>{% endif %}{% endcall %}
+    {% if can_delete %}<p class="more-delete"><span class="actions-danger">{{ confirm_link("/customers/" ~ customer.id ~ "/delete", "지우기", cls="ghost danger", ask=((delete_impact(customer) ~ " ") if delete_impact(customer) else "") ~ josa(customer.name, "을/를") ~ " 지울까요?") }}</span></p>{% endif %}
+    </div>
+  </details>
+</div>
 </div>
 {% endblock %}

@@ -177,7 +177,7 @@ def test_related_dates_use_the_screen_format_but_the_mirror_stays_iso(db):
     db.add_all([c, a])
     db.commit()
     ui_note = next(i.note for g in relations.related_for_page(db, c, None) for i in g.items if i.label == "회의")
-    assert ui_note == "2025년 11월 14일"
+    assert ui_note == "25.11.14"
     iso_note = next(i.note for g in relations.related(db, c, viewer=None) for i in g.items if i.label == "회의")
     assert iso_note == "2025-11-14"
 
@@ -189,9 +189,16 @@ def test_short_date_shows_the_year_only_when_not_current():
 
     today = date(2026, 11, 20)
     assert ui.short_date(date(2026, 11, 14), today) == "11월 14일"
-    assert ui.short_date(date(2025, 11, 14), today) == "2025년 11월 14일"
-    assert ui.short_date(datetime(2025, 11, 14, 9, 5), today) == "2025년 11월 14일"
+    assert ui.short_date(date(2025, 11, 14), today) == "25.11.14"
+    assert ui.short_date(datetime(2025, 11, 14, 9, 5), today) == "25.11.14"
     assert ui.short_datetime(datetime(2026, 11, 14, 9, 5), today) == "11월 14일 09:05"
+    assert ui.short_datetime(datetime(2025, 11, 4, 9, 5), today) == "25.11.4 09:05"
+    # 앞으로 1년 안은 해가 바뀌어도 연도를 뺀다. 꼭 1년 뒤부터는 지난 그날과 헷갈리므로 붙인다
+    assert ui.short_date(date(2027, 1, 30), today) == "1월 30일" and ui.short_date(date(2027, 11, 19), today) == "11월 19일"
+    assert ui.short_date(date(2027, 11, 20), today) == "27.11.20" and ui.short_date(date(2028, 1, 30), today) == "28.1.30"
+    assert ui.short_date(date(2026, 1, 2), today) == "1월 2일" and ui.short_date(date(2025, 12, 31), today) == "25.12.31"
+    assert ui.short_month(date(2027, 1, 1), today) == "1월" and ui.short_month(date(2025, 12, 1), today) == "2025년 12월"
+    assert ui.full_datetime(datetime(2027, 1, 5, 14, 0)) == "2027년 1월 5일 14:00"
 
 
 # ---- I2: 대화는 맨 끝 말풍선만 갱신한다 ----
@@ -316,7 +323,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
     if path == "customers":  # 고객 상세는 빈 관계 카드를 왼쪽에 늘어놓지 않는다 (8차 비평): 접촉 안내 한 줄 + 옆 칸 카드
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
-        assert "아직 접촉 기록이 없어요" in main and "main-rel" in aside and "+ " in html
+        assert "아직 접촉 기록이 없어요" in main and 'class="card linked"' in aside and "+ " in html
     elif path in ("partners", "projects"):
         assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in main
@@ -348,13 +355,17 @@ def test_customer_main_column_lists_projects_and_counts(user_client, db):
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
     main = html.split('<aside class="daside"', 1)[1]  # 프로젝트 같은 짧은 목록은 옆 칸 (4차 개선)
-    assert "설비 유지보수" in main and re.search(r"<h2>프로젝트<span class=\"count\">1건</span></h2>", main)
-    assert f"/projects?customer_id={c.id}" in main  # 모두 보기
+    assert "설비 유지보수" in main and re.search(r"<dt>프로젝트</dt>", main)
+    assert f"/projects?customer_id={c.id}" not in main  # 다 보이면 "모두 보기" 를 두지 않는다 (2027-01-01)
     aside = html.split('<aside class="daside"', 1)[1]
     aside = re.sub(r'<section class="card hist-card link-hist".*?</section>', "", aside, flags=re.S)  # 접힌 연결 이력 카드(2026-12-02)는 이력이라 뺀다
     related = aside.split('class="card related stack"')[1].split("</section>")[0] if 'class="card related stack"' in aside else ""
     assert "설비 유지보수" not in related, "\"연결된 것\" 카드에 프로젝트 카드의 프로젝트가 다시 나오지 않는다"
     assert aside.count("설비 유지보수") == 1
+    db.add_all([Project(name=f"둘째 사업 {i}", customer_id=c.id) for i in range(5)])
+    db.commit()
+    aside = user_client.get(f"/customers/{c.id}").text.split('<aside class="daside"', 1)[1]
+    assert f'href="/projects?customer_id={c.id}">모두 보기</a>' in aside and "<dt>프로젝트 6건</dt>" in aside
 
 
 # ---- 오류가 가리키는 칸: 라우터가 이름을 직접 건넨다 ----
@@ -499,7 +510,7 @@ def test_source_chips_use_the_screen_date_but_the_deck_labels_stay_iso(db, setti
     db.add(a)
     db.commit()
     path = f"activities/2025/{a.id}.md"
-    assert SourceLookup(db, ui=True)(path)["label"] == "미팅 (2025년 11월 14일)"
+    assert SourceLookup(db, ui=True)(path)["label"] == "미팅 (25.11.14)"
     assert SourceLookup(db)(path)["label"] == "미팅 (2025-11-14)"  # 제안서 파일의 출처 글
 
 
@@ -509,5 +520,5 @@ def test_iso_date_text_helper():
     from app import ui
 
     today = date(2026, 11, 20)
-    assert ui.iso_date_text("2026-11-17", today) == "11월 17일" and ui.iso_date_text("2025-01-02", today) == "2025년 1월 2일"
+    assert ui.iso_date_text("2026-11-17", today) == "11월 17일" and ui.iso_date_text("2025-01-02", today) == "25.1.2"
     assert ui.iso_date_text("내일 오후", today) == "내일 오후" and ui.iso_date_text("2026-13-40", today) == "2026-13-40" and ui.iso_date_text(None, today) == ""

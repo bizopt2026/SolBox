@@ -27,25 +27,19 @@ def asset_versions(static_dir: Path, names=("app.css", "app.js", "htmx.min.js", 
     return out
 
 
+def _this_year(d: date, today: date) -> bool:
+    """연도를 빼는 날인가: 올해이거나, 앞으로 1년 안이다 (연말에 적는 다음 달 일에 연도를 붙이지 않게)."""
+    return d.year == today.year or (d.year == today.year + 1 and (d.month, d.day) < (today.month, today.day))
+
+
 def short_date(d: date | None, today: date) -> str:
-    """"11월 24일". 올해가 아니면 연도를 붙인다."""
+    """"11월 24일". 지난해처럼 다른 해의 날짜는 "26.12.28" (모양 규칙 7-9 라, 2027-01-01). 앞으로 1년 안이면 해가 바뀌어도 "1월 30일".
+    날짜를 짧게 적는 곳은 모두 이 함수를 쓴다. 화면에서 바로 바뀌는 글은 app.js 의 kdateText 가 같은 규칙으로 적는다."""
     if d is None:
         return ""
     if hasattr(d, "hour"):  # datetime 이 와도 날짜만
         d = d.date()
-    return f"{d.month}월 {d.day}일" if d.year == today.year else f"{d.year}년 {d.month}월 {d.day}일"
-
-
-NEAR_DAYS = 183
-
-
-def near_date(d: date | None, today: date) -> str:
-    """상세 화면의 날짜 칸과 단계 길: 반년 안이면 해가 바뀌었어도 "12월 30일", 더 멀면 연도를 붙인다."""
-    if d is None:
-        return ""
-    if hasattr(d, "hour"):
-        d = d.date()
-    return f"{d.month}월 {d.day}일" if abs((d - today).days) <= NEAR_DAYS else f"{d.year}년 {d.month}월 {d.day}일"
+    return f"{d.month}월 {d.day}일" if _this_year(d, today) else f"{d.year % 100:02d}.{d.month}.{d.day}"
 
 
 _PHONE = None
@@ -90,10 +84,10 @@ def period_text(text: str | None) -> str:
 
 
 def short_month(d: date | None, today: date) -> str:
-    """"3월" (올해가 아니면 "2027년 3월"). 날짜 표기 규칙은 short_date 와 같다 (5차 F14)."""
+    """"3월" (다른 해는 "2028년 3월"). 연도를 빼는 때는 short_date 와 같다 (5차 F14)."""
     if d is None:
         return ""
-    return f"{d.month}월" if d.year == today.year else f"{d.year}년 {d.month}월"
+    return f"{d.month}월" if _this_year(d, today) else f"{d.year}년 {d.month}월"
 
 
 def days_ago(d: date | None, today: date) -> str:
@@ -121,8 +115,13 @@ def iso_date_text(text, today: date) -> str:
     return raw
 
 
+def full_datetime(d) -> str:
+    """"2027년 1월 5일 14:00". 칸에 글로 저장해 해가 바뀐 뒤에도 읽는 날짜는 연도를 늘 붙인다."""
+    return f"{d.year}년 {d.month}월 {d.day}일 {d:%H:%M}"
+
+
 def short_datetime(d, today: date) -> str:
-    """"11월 24일 14:30" (올해가 아니면 연도도). 시각이 없는 날짜(date)면 날짜만."""
+    """"11월 24일 14:30" (연도는 short_date 와 같은 규칙). 시각이 없는 날짜(date)면 날짜만."""
     if d is None:
         return ""
     if hasattr(d, "hour"):
@@ -318,7 +317,7 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
 
 
 def candidate_crumbs(title: str, obj_url: str | None = None, last: str | None = None) -> list[tuple[str, str | None]]:
-    """리서치 자료 화면의 경로: 소스 › 리서치 › 리서치 자료 › 이름 [› 수정 …]."""
+    """리서치 자료 화면의 경로: 기회 찾기 › 리서치 › 리서치 자료 › 이름 [› 수정 …]."""
     out = [*crumbs("research_run"), ("리서치 자료", "/research/candidates")]
     return [*out, (title, obj_url), (last, None)] if last else [*out, (title, None)]
 

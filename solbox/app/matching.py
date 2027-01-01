@@ -91,7 +91,7 @@ def gaps(db: Session, counts: dict[int, int] | None = None) -> list[Gap]:
 # ---- 볼 수 있는 기록으로만 보는 사실 ----
 
 def _proposed_solutions(db: Session, user: User | None, customer_id: int) -> set[int]:
-    """이 고객에게 한 제안(다수 고객 제안에 붙은 것 포함)에 든 솔루션."""
+    """이 고객에게 한 제안(여러 고객 제안에 붙은 것 포함)에 든 솔루션."""
     group = select(proposal_customers.c.proposal_id).where(proposal_customers.c.customer_id == customer_id)
     return set(db.scalars(select(proposal_solutions.c.solution_id).join(Proposal, Proposal.id == proposal_solutions.c.proposal_id)
                           .where(or_(Proposal.customer_id == customer_id, Proposal.id.in_(group)), _seen(Proposal, user))))

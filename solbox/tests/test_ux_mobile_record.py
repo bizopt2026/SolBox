@@ -26,7 +26,7 @@ def test_sticky_save_bars_sit_above_the_phone_tab_bar():
     assert m, "아래 탭 구역"
     assert ":root:has(.tabbar) { --tab-h:" in m.group(0), "탭이 보이는 폭에서 탭 높이를 정한다"
     assert "body.shell { padding-bottom: var(--tab-h); }" in m.group(0)
-    for sel in (".form-page > .savebar {", ".plan-savebar { flex-wrap", ".card.stack > .savebar, .plan-savebar {"):
+    for sel in (".form-page > .savebar {", ".card.stack > .savebar {"):
         rule = CSS.split(sel, 1)[1].split("}", 1)[0]
         assert "var(--tab-h)" in rule, f"{sel} 의 bottom 이 탭 높이만큼 올라선다"
 
@@ -94,19 +94,19 @@ def test_locked_user_keeps_side_row_and_has_no_menu(user_client, db):
 
 # ④ 활동 기록 쓰기
 def _bar(page):
-    return page.split('<div class="row savebar">', 1)[1].split("</div>", 1)[0]
+    return page.split('<div class="row savebar go">', 1)[1].split("</div>", 1)[0]
 
 
 def test_new_activity_page_has_one_notice_and_three_buttons(user_client, worker_on):
     page = user_client.get("/activities/new").text
     body = page.split('id="main"', 1)[1]
     assert 'class="notice' not in body, "AI가 되면 노란 안내가 없다"
-    alt = body.split('class="memo-alt help"', 1)[1].split("</p>", 1)[0]
+    alt = body.split('class="memo-alt"', 1)[1].split("</div>", 1)[0] + body.split('class="memo-alt"', 1)[1].split("</details>", 1)[1].split("</div>", 1)[0]
     assert 'href="/intake/new"' in alt and 'href="/activities/new?manual=1"' in alt
     bar = _bar(page)
     assert bar.count("<button") + bar.count("<a ") == 3
     assert re.search(r'formaction="/activities/draft" class="primary">AI로 정리', bar)
-    assert 'class="button ghost" href="/activities">취소' in bar
+    assert 'class="button ghost" href="/activities">그만두기' in bar
 
 
 def test_new_activity_page_when_ai_is_off(user_client):
@@ -115,4 +115,4 @@ def test_new_activity_page_when_ai_is_off(user_client):
     assert body.count('class="notice') == 0 and body.count('class="ai-off-line"') == 1  # 6차 F1: 꺼진 날은 노란 상자 대신 카드 밑 흐린 한 줄
     assert body.index('name="raw_text"') < body.index('class="ai-off-line"')
     bar = _bar(page)
-    assert re.search(r'class="primary">원문만 저장', bar) and "disabled" in bar
+    assert re.search(r'class="primary">그대로 저장', bar) and "disabled" in bar

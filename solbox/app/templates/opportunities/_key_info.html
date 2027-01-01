@@ -1,8 +1,25 @@
 {# 핵심 정보 (새 모양 2027-01-01): 요약 띠와 "기본 정보" 카드를 한 구역으로. 앞의 셋(예상 금액·예상 수주일·담당)은 비어도 늘 보이고 적는 칸으로 이어진다.
-   값: opp, owner_team, close_reason, came_from, today #}
+   바로 고치기: 그 셋은(수주한 건은 담당만) 연필을 누르면 그 줄만 입력 칸으로 바뀐다 (`data-quick`, app.js). 수정 화면과 같은 주소에 저장된 값을 모두 함께 보내므로 겹침 확인(`_rev`)과 변경 이력이 그대로다.
+   스크립트가 꺼져 있으면 연필은 수정 화면의 그 칸으로 가는 링크다.
+   값: opp, owner_team, close_reason, came_from, today, quick (저장된 폼 값), owners, quick_undo #}
 {% set edit = "/opportunities/" ~ opp.id ~ "/edit" %}
+{% macro quick_fields(field, value=none) %}{# 수정 화면이 보내는 칸을 저장된 값으로. field 칸은 여기서 빼거나(입력 칸이 따로 있다) value 로 바꾼다 #}
+<input type="hidden" name="_rev" value="{{ rev_of(opp) }}"><input type="hidden" name="quick" value="{{ field }}"><input type="hidden" name="progress" value="1">
+{%- for k in ("name", "customer_id", "bm_id", "memo", "amount", "expected_close", "owner_user_id", "next_step", "next_step_due") if k != field or value is not none %}<input type="hidden" name="{{ k }}" value="{{ value if k == field else quick[k] }}">{% endfor %}
+{%- for k in ("need_ids", "solution_ids") %}{% for v in quick[k] %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{% endfor %}{% endmacro %}
+{% macro quick_row(name, label, value) %}
+<div class="ki-row ki-quick" data-row="{{ name }}" id="ki-{{ name }}"><dt id="kl-{{ name }}">{{ label }}</dt><dd>
+  <div data-quick-show>{% if value %}<span class="ki-val">{{ value }}</span>{% else %}<span class="muted">안 적음</span>{% endif %} <a class="ki-pen" href="{{ edit }}#f-{{ name }}" data-quick="{{ name }}" aria-label="{{ label }} {{ "고치기" if value else "적기" }}">{% if not value %}적기{% endif %}<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 13l.6-2.8 7-7a1.3 1.3 0 0 1 1.9 0l.3.3a1.3 1.3 0 0 1 0 1.9l-7 7L3 13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></a>
+  {% if quick_undo and quick_undo[0] == name %}<form method="post" action="/opportunities/{{ opp.id }}" class="ki-undo" role="status">{{ quick_fields(name, quick_undo[1]) }}<b>바꿨어요</b> · <button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div>
+  <form method="post" action="/opportunities/{{ opp.id }}" class="ki-form" data-quick-form hidden>{{ quick_fields(name) }}
+    {% if name == "owner_user_id" %}<select name="owner_user_id" aria-labelledby="kl-{{ name }}"><option value="">담당 없음</option>{% for group, members in owners %}<optgroup label="{{ group }}">{% for u in members %}<option value="{{ u.id }}"{{ " selected" if quick.owner_user_id | string == u.id | string }}>{{ u.name or u.username }}{% if not u.is_active %} (사용 중지){% endif %}</option>{% endfor %}</optgroup>{% endfor %}</select>
+    {% elif name == "expected_close" %}<input type="date" name="expected_close" value="{{ quick.expected_close }}" aria-labelledby="kl-{{ name }}">
+    {% else %}<input type="text" name="amount" value="{{ quick.amount }}" placeholder="예: 3.5억" autocomplete="off" aria-labelledby="kl-{{ name }}">{% endif %}
+    <span class="ki-acts"><button type="submit">저장</button> <button type="button" class="ghost" data-quick-close>그만두기</button>{% if name == "amount" %} <small class="muted">3.5억, 5천만처럼 적어요</small>{% endif %}</span></form>
+</dd></div>
+{% endmacro %}
 {% macro row(name, label, value, always=false, at="") %}{% if value or always %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="muted">안 적음</span> <a href="{{ edit }}{{ at or "#f-" ~ name }}">적기</a>{% endif %}</dd></div>{% endif %}{% endmacro %}
-{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.near_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
+{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.short_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
 {% set owner_v %}{% if opp.owner %}{{ opp.owner.name or opp.owner.username }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} <small class="muted">{{ owner_team }}</small>{% endif %}{% endif %}{% endset %}
 {% set contacts_v %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
 {% set bm_v %}{% if opp.bm %}<a href="/bms/{{ opp.bm_id }}">{{ opp.bm.name }}</a>{% endif %}{% endset %}
@@ -13,12 +30,12 @@
   <dl class="ki">
     {% if opp.stage == ont.OPPORTUNITY_STAGE_WON %}{# 수주한 건은 확정된 값만. 비었으면 예상 값으로 채우지 않고 비었다고 말한다 #}
     {{ row("won_amount", "수주 금액", money.format_amount(opp.won_amount) if opp.won_amount else "", true, "#win") }}
-    {{ row("won_approved_on", "수주일", ui.near_date(opp.won_approved_on, today), true, "#win") }}
+    {{ row("won_approved_on", "수주일", ui.short_date(opp.won_approved_on, today), true, "#win") }}
     {% else %}
-    {{ row("amount", ont.prop("opportunity", "amount"), money.format_amount(opp.amount), true) }}
-    {{ row("expected_close", ont.prop("opportunity", "expected_close"), close_v | trim, true) }}
+    {{ quick_row("amount", ont.prop("opportunity", "amount"), money.format_amount(opp.amount)) }}
+    {{ quick_row("expected_close", ont.prop("opportunity", "expected_close"), close_v | trim) }}
     {% endif %}
-    {{ row("owner_user_id", ont.prop("opportunity", "owner"), owner_v | trim, true) }}
+    {{ quick_row("owner_user_id", ont.prop("opportunity", "owner"), owner_v | trim) }}
     <div class="ki-row"><dt>{{ ont.prop("opportunity", "customer") }}</dt><dd><a href="/customers/{{ opp.customer_id }}">{{ opp.customer.name }}</a></dd></div>
     {{ row("contacts", ont.prop("opportunity", "contacts"), contacts_v | trim) }}
     {{ row("business_types", ont.prop("opportunity", "business_types"), types_v) }}

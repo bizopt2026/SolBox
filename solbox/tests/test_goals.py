@@ -89,7 +89,7 @@ def test_goal_screen_shows_numbers_and_rules(user_client, db):
     page = user_client.get("/goals?year=2027")
     assert page.status_code == 200
     html = page.text
-    assert "목표 진척" in html and re.search(r"2027년이 (\d+% 지났|막 시작됐)어요|아직 시작 전이에요", html)
+    assert '목표 진척 <span class="count">2027년</span>' in html and "지났어요</p>" not in html  # 올해가 얼마나 지났는지는 막대의 검은 줄이 말한다
     for label in ontology.GOAL_METRICS.values():
         assert label in html
     assert "가 건" in html and 'role="progressbar"' in html
@@ -98,7 +98,7 @@ def test_goal_screen_shows_numbers_and_rules(user_client, db):
 
 
 def _card(html, code):
-    """그 지표 카드 하나의 HTML."""
+    """그 지표 줄 하나의 HTML."""
     return html.split(f'id="goal-{code}"', 1)[1].split("</section>", 1)[0]
 
 
@@ -111,19 +111,19 @@ def test_pending_target_hides_value_and_percent_but_keeps_actuals(user_client, d
     assert [m.code for m in data["metrics"] if m.pending] == ["won"]
     html = user_client.get("/goals?year=2027").text
     won = _card(html, "won")
-    assert "목표를 다시 정하고 있어요" in won and "15억" in won and "1건" in won
+    assert "목표를 다시 정하고 있어요" in won and "15억" in won and "센 기록 1건" in won
     assert "%" not in won and "progressbar" not in won
     assert money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0]) not in html  # 목표 값은 화면 어디에도 없다
     for code in ("discovery", "proposal", "joint"):
         cell = _card(html, code)
-        assert "다시 정하고" not in cell and "progressbar" in cell and "%" in cell and f"/ {ontology.GOAL_TARGETS[2027][code][0]}건" in cell
+        assert "다시 정하고" not in cell and "progressbar" in cell and "%</" not in cell and f"/ {ontology.GOAL_TARGETS[2027][code][0]}건" in cell
 
 
 def test_pending_mark_removed_brings_target_back(user_client, db, monkeypatch):
     monkeypatch.setattr(ontology, "GOAL_PENDING", {})
     html = user_client.get("/goals?year=2027").text
     won = _card(html, "won")
-    assert money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0]) in won and "progressbar" in won and "%" in won
+    assert money.format_amount(ontology.GOAL_TARGETS[2027]["won"][0]) in won and "progressbar" in won
     assert "다시 정하고" not in html
 
 
@@ -142,8 +142,8 @@ def _band(html):
 
 
 def _ask(html, code):
-    """0건 카드의 (글, 버튼 이름, 주소)."""
-    m = re.search(r'<div class="goal-ask"><p>(.*?)</p>(?:<a class="button small" href="([^"]+)">(.*?)</a>)?', _card(html, code), re.S)
+    """0건인 줄의 (글, 버튼 이름, 주소)."""
+    m = re.search(r'<div class="goal-ask"><p>(.*?)</p>(?:<a class="button" href="([^"]+)">(.*?)</a>)?', _card(html, code), re.S)
     return (m[1], m[3], m[2]) if m else None
 
 
@@ -161,16 +161,29 @@ def test_empty_start_says_one_thing_and_each_row_has_its_own_button(user_client,
 def test_rows_lead_to_the_nearest_record(user_client, db, monkeypatch):
     c = _customer(db)
     db.add_all([Solution(name="접수한 것", stage="intake"), Solution(name="조사한 것", stage="survey"),
-                Proposal(title="만들던 안", customer_id=c.id), Proposal(title="끝난 안", customer_id=c.id, status="deck"),
+                Proposal(title="만들던 안", customer_id=c.id),
                 Opportunity(name="발굴 건", customer_id=c.id, stage="discovery"), Opportunity(name="협상 건", customer_id=c.id, stage="negotiating")])
     db.commit()
-    deck = db.scalar(select(Proposal).where(Proposal.title == "끝난 안"))
-    near = db.scalar(select(Opportunity).where(Opportunity.name == "협상 건"))
     html = _page(user_client, monkeypatch)
-    assert "올해 첫 수주를 챙겨요<" in _band(html) and f'href="/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"' in _band(html)
-    assert _ask(html, "discovery")[2] == "/solutions?stage=survey" and _ask(html, "won")[2] == f"/opportunities/{near.id}"
-    assert _ask(html, "proposal")[1:] == ("날짜 적기", f"/proposals/{deck.id}?do=date#f-feasibility_done_on")
-    assert 'name="feasibility_done_on"' in user_client.get(f"/proposals/{deck.id}?do=date").text
+    assert "올해 첫 수주를 챙겨요<" in _band(html) and "지금 진행 중인 영업기회가 2건 있어요." in _band(html) and f'href="/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"' in _band(html)
+    assert _ask(html, "discovery")[2] == "/solutions?stage=survey" and _ask(html, "proposal")[2] == "/proposals/new"
+    assert _ask(html, "won")[1:] == (None, None)  # 위 큰 버튼과 같은 일이라 글만
+
+
+def test_finished_proposals_without_a_review_date_are_named(user_client, db, monkeypatch):
+    """PPT 까지 만든 제안에 검토 날짜가 없으면: 위에서 몇 건인지 말하고, 그 줄 아래에서 하나씩 고친다. 기한이 지나면 큰 버튼 자리에 올리지 않는다."""
+    c = _customer(db)
+    db.add_all([Proposal(title=f"끝난 안 {i}", customer_id=c.id, status="deck") for i in range(5)] + [Proposal(title="만들던 안", customer_id=c.id)])
+    db.commit()
+    html = _page(user_client, monkeypatch)
+    last = max(p.id for p in db.scalars(select(Proposal)) if p.title == "끝난 안 4")
+    assert "아직 실적에 안 들어갔어요" in _band(html) and "검토 날짜가 빠진 제안 5건<" in _band(html) and f'href="/proposals/{last}?do=date#f-feasibility_done_on">검토 날짜 적기<' in _band(html)
+    row = _card(html, "proposal")
+    assert row.count(">검토 날짜 적기</a>") + row.count(">수주 금액 적기</a>") + row.count(">결재일 적기</a>") + row.count(">고치기</a>") == 5 and "고칠 기록 2건 더" in row and "만들던 안" not in row and "goal-ask" not in row
+    assert 'name="feasibility_done_on"' in user_client.get(f"/proposals/{last}?do=date").text
+    late = _page(user_client, monkeypatch, today=date(2027, 9, 1))
+    assert "검토 날짜가 빠진" not in late and "6월 30일까지 · 지났어요" in _card(late, "proposal")
+    assert _ask(late, "proposal") == ("기한이 지났어요. 6월 30일까지의 날짜만 더 셀 수 있어요.", "날짜 적기", f"/proposals/{last}?do=date#f-feasibility_done_on")
 
 
 def test_records_to_fix_come_first_and_open_where_the_date_is_typed(user_client, db, monkeypatch):
@@ -179,16 +192,17 @@ def test_records_to_fix_come_first_and_open_where_the_date_is_typed(user_client,
     db.add(o)
     db.commit()
     html = _page(user_client, monkeypatch)
-    assert "1건만 고치면 실적에 들어가요<" in _band(html) and f'href="/opportunities/{o.id}?do=win#next-step"' in _band(html)
+    assert "결재일이 빠진 수주 1건<" in _band(html) and ">결재일 적기<" in _band(html) and "ns-note" not in _band(html) and f'href="/opportunities/{o.id}?do=win#next-step"' in _band(html)
     won = _card(html, "won")
-    assert "라 건" in won and "품의 결재일이 비어 세지 않았어요" in won and ">고치기</a>" in won
+    assert "라 건" in won and "결재일이 비어 세지 않았어요" in won and ">결재일 적기</a>" in won
     assert 'name="won_approved_on"' in user_client.get(f"/opportunities/{o.id}?do=win").text
     o.won_approved_on, o.won_amount = date(2027, 3, 2), 100_000_000
     db.commit()
     html = _page(user_client, monkeypatch)
     assert _band(html) == "" and "센 기록 1건" in _card(html, "won")
-    assert _ask(html, "joint")[1:] == ("공동 수주 표시하기", f"/opportunities/{o.id}?do=win#next-step")
-    assert 'name="joint_win"' in user_client.get(f"/opportunities/{o.id}?do=win").text
+    assert _ask(html, "joint")[1:] == ("공동 수주 표시하기", f"/opportunities/{o.id}?do=joint#next-step")
+    page = user_client.get(f"/opportunities/{o.id}?do=joint").text
+    assert 'name="joint_win"' in page and '>공동 수주 표시하기</summary>' in page and "함께 수주한 곳을 적어요<" in page  # 누른 말이 제목 (2027-01-01)
 
 
 def test_counted_but_mismatched_record_is_not_called_missing(user_client, db, monkeypatch):
@@ -205,6 +219,15 @@ def test_past_year_asks_nothing(user_client, monkeypatch):
     assert _band(html) == "" and "goal-ask" not in html and "2027년이 끝났어요" in html
 
 
+def test_black_line_shows_how_much_of_the_year_is_gone(user_client, monkeypatch):
+    """검은 줄은 올해 지난 만큼: 한 해를 다 쓰는 목표에만, 올해가 10% 넘게 지났을 때만. 설명은 첫 줄에 한 번."""
+    html = _page(user_client, monkeypatch, today=date(2027, 7, 2))
+    assert _card(html, "discovery").count("<u ") == 1 and "left:49%" in _card(html, "discovery") and html.count("검은 줄은 올해 지난 만큼") == 1
+    assert "<u " not in _card(html, "won") and "<u " not in _card(html, "proposal")  # 다시 정하는 목표, 앞당긴 기한
+    for day in (date(2027, 1, 20), date(2026, 12, 1), date(2028, 1, 5)):
+        assert "<u " not in _page(user_client, monkeypatch, today=day)
+
+
 def test_goal_buttons_never_point_at_other_teams_records(app, db, monkeypatch):
     """다른 팀의 영업기회·제안은 띠에도 줄 버튼에도 나오지 않는다."""
     from tests.test_team_visibility import _login, _world
@@ -216,7 +239,7 @@ def test_goal_buttons_never_point_at_other_teams_records(app, db, monkeypatch):
     db.commit()
     html = _page(_login(app, "kim"), monkeypatch)
     assert "B팀" not in html and f"/opportunities/{b['opportunity'].id}" not in html and f"/proposals/{b['proposal'].id}?" not in html
-    assert "올해 첫 수주를 챙겨요<" in _band(html) and _ask(html, "won")[2] == f"/opportunities/{w['A']['opportunity'].id}"
+    assert "올해 첫 수주를 챙겨요<" in _band(html) and "영업기회가 1건 있어요" in _band(html)
 
 
 def test_pending_marks_name_real_metrics():
@@ -250,7 +273,7 @@ def test_edit_saves_win_fields_and_history(user_client, db):
     fields = {ch.field for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == o.id))}
     assert {"won_approved_on", "won_amount", "joint_win"} <= fields
     page = user_client.get(f"/opportunities/{opp.id}").text
-    assert "품의 결재일이 없어" not in page and "3.5억" in page
+    assert "품의 결재일이 없어" not in page and "3억 5천만 원" in page
 
 
 def test_edit_without_win_marker_keeps_win_fields(user_client, db):

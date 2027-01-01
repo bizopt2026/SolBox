@@ -313,7 +313,7 @@ def test_gate_text_amount(tmp_path):
     short = {"kind": "bullets", "title": "짧은 장", "key_message": "결론", "bullets": ["항목: 짧은 설명", "항목: 짧은 설명"]}
     prs, stats = _build(tmp_path, {"title": "t", "slides": [{"kind": "cover", "title": "x"}, long, short]})
     found = [f for f in stats["quality"] if f["gate"] == "글 분량"]
-    assert [f["slide"] for f in found] == [2] and "자입니다" in found[0]["text"]
+    assert [f["slide"] for f in found] == [2] and "자라 많아요" in found[0]["text"]
     assert [f["slide"] for f in stats["quality"] if f["gate"] == "글이 적은 장"] == [3]  # 60자보다 적은 장 (2026-12-30)
 
 

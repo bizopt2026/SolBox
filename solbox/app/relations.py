@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import contextvars
 import dataclasses
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace, field
 from functools import lru_cache
 from datetime import date
 
@@ -437,7 +437,7 @@ def _iso(d) -> str:
 
 
 def ui_date(d) -> str:
-    """화면용 날짜 글 ("11월 14일", 올해가 아니면 "2025년 11월 14일"). 지식 사본은 `related()` 의 기본 ISO 글을 그대로 쓴다."""
+    """화면용 날짜 글 ("11월 14일", 다른 해는 "25.11.14"). 지식 사본은 `related()` 의 기본 ISO 글을 그대로 쓴다."""
     from datetime import date as _date
 
     from app import ui
@@ -705,6 +705,12 @@ def page_related(db: Session, obj, viewer, **kw) -> dict:
 
     return {"main": main, "related": [g for g in groups if g.key not in taken], "link_history": link_history.rows_for(db, obj),
             "text_history": history.text_rows(db, obj)}
+
+
+def without_strip_actions(related: dict, ns) -> dict:
+    """띠(`next_step.NextStep`)에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
+    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
+    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
 
 
 # ======================================================================================

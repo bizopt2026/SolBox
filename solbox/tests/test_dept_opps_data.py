@@ -40,7 +40,7 @@ def test_ontology_registration():
     assert "opportunities" not in ontology.NAV_SCOPES and "dept-opportunities" not in ontology.NAV_ALIASES
     for url in ("/dept-opportunities", "/dept-opportunities/list", "/dept-opportunities/themes", "/dept-opportunities/import", "/dept-opportunities/7", "/dept-opportunities/7/edit"):
         assert ontology.nav_current(url) == "dept-opportunities", url
-    assert ontology.nav_current("/opportunities") == "opportunities" and ontology.nav_group_label("dept-opportunities") == "재료 모으기"
+    assert ontology.nav_current("/opportunities") == "opportunities" and ontology.nav_group_label("dept-opportunities") == "기회 찾기"
     assert "dept-opportunities" in ontology.NAV_ICONS
     for k in ("dept_opp_upsell", "dept_opp_for_solution", "dept_opp_briefing", "dept_opp_themes"):
         assert k in ontology.JOB_KINDS and k in ontology.JOB_EXPECTED
