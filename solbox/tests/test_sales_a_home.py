@@ -1,4 +1,4 @@
-"""영업 A 단계: 홈의 챙겨야 할 영업기회(2027-01-01 부터 "오늘 할 일" 카드 안)와 영업기회 카드의 금액 합계."""
+"""영업 A 단계: 챙겨야 할 영업기회(2027-01-01 부터 홈의 할 일과 "모두 보기" 안)와 영업기회 카드의 금액 합계."""
 import re
 from datetime import date, timedelta
 
@@ -32,24 +32,25 @@ def _world(db, n_mine=2):
     return me
 
 
-def _card(page):
-    return re.search(r'<section class="card[^"]*" aria-labelledby="h-fu">.*?</section>', page, re.S).group(0)
+def _card(page, hid="h-fu"):
+    return re.search(rf'<section class="hsec" aria-labelledby="{hid}">.*?</section>', page, re.S).group(0)
 
 
 def test_card_shows_everything_with_mine_first_and_tab_counts(user_client, db):
     _world(db)
-    card = _card(user_client.get("/?opp=all").text)
+    page = user_client.get("/?opp=all").text
+    card = _card(page)
     assert all(x in card for x in ("내 멈춘 건 0", "내 멈춘 건 1", "팀 멈춘 건", "남의 멈춘 건")) and "수주 건" not in card
     assert max(card.index("내 멈춘 건 0"), card.index("내 멈춘 건 1")) < min(card.index("팀 멈춘 건"), card.index("남의 멈춘 건"))  # 내 것이 먼저
     # 건수는 14일 안의 다음 할 일(괜찮은 건, 3일 뒤)은 세지 않는다: 제목의 "오늘 할 일 n건"과 같은 수
     assert re.search(r"내 할 일<b>2</b>", card) and re.search(r"우리 팀<b>3</b>", card) and re.search(r"전체<b>4</b>", card)
     assert "고객에게 보일 제안을 만들어요." in card and "1억" in card  # 상세의 띠와 같은 말
-    assert "괜찮은 건" not in card.split('class="todo-soon"')[0] and "괜찮은 건" in card.split('class="todo-soon"')[1]  # 앞으로의 일은 접힌 줄에
+    assert "괜찮은 건" not in card and "괜찮은 건" in _card(page, "h-soon")  # 앞으로의 일은 "곧 할 일"에
 
 
 def test_card_mine_team_and_all_views(user_client, db):
     _world(db)
-    mine = _card(user_client.get("/?fu=mine").text)
+    mine = _card(user_client.get("/?rows=all").text)
     assert "내 멈춘 건 0" in mine and "팀 멈춘 건" not in mine and "남의 멈춘 건" not in mine
     team = _card(user_client.get("/?opp=team").text)
     assert "팀 멈춘 건" in team and "남의 멈춘 건" not in team
@@ -62,15 +63,17 @@ def test_card_empty_mine_message(user_client, db):
     ok = db.scalar(select(Opportunity).where(Opportunity.name == "괜찮은 건"))
     ok.next_step_due = TODAY + timedelta(days=60)
     db.commit()
-    card = _card(user_client.get("/?fu=mine").text)
+    card = _card(user_client.get("/?rows=all").text)
     assert "담당에 내 이름을 적으면 여기에 모여요." in card and "data-opp=" not in card
 
 
 def test_card_shows_at_most_five_and_links_to_list(user_client, db):
     _world(db, n_mine=12)
-    card = _card(user_client.get("/?fu=mine").text)
-    assert card.split('class="todo-soon"')[0].count("data-opp=") == today_work.TODAY_SHOWN == 5 and "오늘 할 일 12건 모두 보기" in card
-    assert 'href="/opportunities?stale=1&amp;who=mine"' in card
+    page = user_client.get("/").text
+    card = _card(page)
+    assert card.count("data-opp=") == today_work.NEXT_SHOWN == 5 and '<a href="/?rows=all">모두 보기</a>' in card and page.count("내 멈춘 건 ") >= 6  # 맨 위 하나와 다섯 줄
+    every = user_client.get("/?rows=all").text
+    assert _card(every).count("data-opp=") == 12 and 'href="/opportunities?stale=1&amp;who=mine"' in every
 
 
 def test_opportunity_card_shows_open_amount_sum(user_client, db):

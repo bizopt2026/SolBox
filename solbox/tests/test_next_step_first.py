@@ -141,7 +141,7 @@ def test_waiting_ai_suggestions_fold_into_one_line(db, world):
         {"id": 1, "kind": "field", "field": "amount", "value": 3 * EOK, "evidence": "3억이라고 했다", "state": "pending", "verified": True}]))
     db.commit()
     html = me.get(url).text
-    assert '<details class="ai-band ai-draft" id="ai-band">' in html and '<summary>AI 제안 1건 보기 <span class="muted">아직 확인 안 함</span></summary>' in html
+    assert '<details class="ai-band ai-draft" id="ai-band">' in html and '<summary>AI 제안 1건 · 반영할지 골라 주세요</summary>' in html
 
 
 @pytest.mark.parametrize("name", ["app.main", "app.next_step", "app.lineage", "app.opportunity_sources"])
