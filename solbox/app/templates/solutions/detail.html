@@ -24,7 +24,8 @@
     {# AI ②: 이 솔루션을 붙일 만한 본부 영업기회 초안 (반영·버리기는 본부 영업기회 상세와 같은 경로) #}
     {% set dv = dept_search_view(solution) %}{% set aig = ai_gate() %}{% set job = dv.job %}
     {% set dept_off = aig and aig.blocked and not dv.drafts and not job %}{# AI가 꺼졌고 초안도 없으면 카드 대신 본문 아래 흐린 한 줄 (5차 F5) #}
-    {% if not dept_off %}<section class="card stack" id="dept-ai" aria-labelledby="h-dept-ai">
+    {% set dept_fold = not dv.drafts and not job %}{# 이어진 것도 찾는 중인 것도 없으면 접어 둔다 (2027-01-01) #}
+    {% if not dept_off %}{% if dept_fold %}<details class="formsec more-fold" id="dept-fold"><summary>본부 영업기회에서 찾기 <span class="muted">아직 찾은 것이 없어요</span></summary><div class="more-body">{% endif %}<section class="card stack" id="dept-ai" aria-labelledby="h-dept-ai">
       <div class="card-head"><h2 id="h-dept-ai">AI가 찾은 본부 건{% if dv.drafts %} <span class="count">{{ dv.drafts | length }}</span>{% endif %}</h2>
         <form method="post" action="/solutions/{{ solution.id }}/dept-search" class="head-actions"><button type="submit" class="small"{% if job %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-search-note") }}{% endif %}>본부 건 찾기</button></form></div>
       {% call ai_note(aig, id="dept-search-note") %}본부 영업기회 상세에서 후보를 직접 붙일 수도 있어요.{% endcall %}
@@ -47,7 +48,7 @@
         {% endfor %}
       </ul></div>
       {% elif not job %}<p class="muted">아직 찾은 본부 건이 없어요. {% if aig and aig.blocked %}AI가 켜지면 "본부 건 찾기"로 찾을 수 있어요.{% else %}"본부 건 찾기"를 눌러 보세요.{% endif %}</p>{% endif %}
-    </section>{% endif %}
+    </section>{% if dept_fold %}</div></details>{% endif %}{% endif %}
     {% endif %}
     {% if solution.stage != ontology.STAGE_HOLD and dept_off %}{{ ai_off_line(aig, "본부 건 찾기") }}{% endif %}
   </div>

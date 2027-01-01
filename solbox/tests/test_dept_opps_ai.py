@@ -280,6 +280,16 @@ def test_ai_off(app, user_client, db):
 
 
 # ---- AI ② 솔루션 기준 역방향 찾기 ----
+def test_the_place_for_found_records_is_folded_while_there_is_nothing(app, user_client, db):
+    """찾은 것도 찾는 중인 것도 없으면 접힌 한 줄이다. 펴면 찾는 버튼이 그대로 있다 (2027-01-01)."""
+    app.state.settings.ai_worker_enabled = True  # AI 가 켜진 날
+    s = _sol(db, "순찰 로봇")
+    page = user_client.get(f"/solutions/{s.id}").text
+    fold = page.split('id="dept-fold"')[1].split("</details>")[0]
+    assert not fold.startswith(" open") and "본부 영업기회에서 찾기" in fold.split("</summary>")[0]
+    assert 'id="dept-ai"' in fold and f'action="/solutions/{s.id}/dept-search"' in fold
+
+
 def test_reverse_flow(app, user_client, db, settings, fake_claude):
     s = _sol(db, "AI 영상분석", summary="CCTV 영상 분석")
     a = _opp(db, code="R1", name="관제 센터 구축", amount=3_000_000_000)
@@ -326,6 +336,7 @@ def test_reverse_flow(app, user_client, db, settings, fake_claude):
 
     page = user_client.get(f"/solutions/{s.id}").text
     card = page.split('id="dept-ai"')[1].split("</section>")[0]
+    assert 'id="dept-fold"' not in page  # 찾은 것이 있으면 접지 않는다 (없을 때는 위 시험이 본다)
     assert "관제 센터 구축" in card and "영상 감시 확대" in card and "관제 영상 활용" in card and "본부 건을 찾는 중" not in card
     assert f'action="/dept-opportunities/{a.id}/suggestions/{s.id}/apply"' in card and f"/dept-opportunities/{b.id}/suggestions/{s.id}/discard" in card
     assert card.index("관제 센터 구축") < card.index("영상 감시 확대") and 'class="count">2<' in card
