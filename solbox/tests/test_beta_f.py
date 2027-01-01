@@ -376,7 +376,7 @@ def test_f6_activity_draft_while_off_rerenders_form_with_memo(app, user_client, 
     tok = _tok(user_client, f"/activities/new?customer_id={c.id}")
     r = user_client.post("/activities/draft", data={"raw_text": memo, "_tok": tok, "customer_id": str(c.id)}, follow_redirects=False)
     assert r.status_code == 409 and "AI가 꺼져 있어 시작하지 못했어요" in r.text
-    assert memo.strip() in unescape(r.text) and 'name="customer_id" value="%d"' % c.id in r.text  # 메모와 연결 칩이 그대로
+    assert memo.strip() in unescape(r.text) and '<option value="%d" selected>' % c.id in r.text  # 메모와 연결 칩이 그대로
     db.expire_all()
     assert db.query(AIJob).count() == 0 and db.query(FormToken).count() == 0  # 폼 표를 쓰지 않았다
     ok = user_client.post("/activities/raw", data={"raw_text": memo, "_tok": tok}, follow_redirects=False)  # 같은 표로 원문 저장

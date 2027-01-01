@@ -2,7 +2,7 @@
 {% from "_macros.html" import page_header, form_error, text_field, later, save_bar, form_token, ai_note, ai_attrs %}
 {% block title %}질문 리서치 맡기기{% endblock %}
 {% block content %}
-{{ page_header("질문 리서치 맡기기", crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("리서치", "/research"), ("질문 리서치 맡기기", none)], sub="AI가 웹에서 질문마다 조사해 출처와 함께 남겨요.") }}
+{{ page_header("질문 리서치 맡기기", crumbs=[(ont.nav_group_label("research"), none), ("리서치", "/research"), ("질문 리서치 맡기기", none)], sub="AI가 웹에서 질문마다 조사해 출처와 함께 남겨요.") }}
 {% set aig = ai_gate() %}{% set off = aig and aig.blocked %}
 {{ ai_note(aig, id="ai-note-ask") }}
 {{ form_error(error) }}

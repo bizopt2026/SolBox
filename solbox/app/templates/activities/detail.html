@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, confirm_link, meta_rows, origin_line, candidate_badge %}
-{% from "_followups.html" import fu_taken_undo %}
 {% from "_meeting_todo.html" import task_row, done_notice with context %}
 {% from "_new_customer.html" import customer_select %}
 {% block title %}{{ shown_title if activity.title else "활동 기록" }}{% endblock %}
@@ -13,7 +12,6 @@
   <a class="button ghost" href="/activities/{{ activity.id }}/edit">고치기</a>
 {% endcall %}
 {{ done_notice(toggled, "/activities/" ~ activity.id, ns.parts[0] if ns and ns.code == "tasks" else "") }}
-{{ fu_taken_undo(taken_undo, flash) }}
 {% if attach_undo and flash %}<form method="post" action="/activities/{{ activity.id }}/attach/undo" class="stage-undo" data-flash-undo><input type="hidden" name="attached" value="{{ attach_undo.value }}"><span class="muted">붙인 곳: {{ attach_undo.to.name }}</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}
 {% set pick_form %}<form method="post" action="/activities/{{ activity.id }}/attach"><div class="fld grow"><label for="f-attach">{{ ont.label("opportunity") }}</label><select id="f-attach" name="opportunity_id">{% for o in attach_choices %}<option value="{{ o.id }}">{{ o.name }} · {{ ont.OPPORTUNITY_STAGES[o.stage] }}</option>{% endfor %}</select></div><button type="submit" class="primary">붙이기</button></form>{% endset %}
 {% set who_form %}{% if nc %}<form method="post" action="/activities/{{ activity.id }}/customer"><div class="fld grow">{{ customer_select("고객", customer_options, nc, error=nc.error, no_customers=customer_options | length < 2) }}</div><button type="submit"{% if strip_asks %} class="primary"{% endif %}>저장</button></form>{% endif %}{% endset %}

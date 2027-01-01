@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
 MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
-RAW_REQUIRED = ui.FieldError("원문 메모를 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
+RAW_REQUIRED = ui.FieldError("어떤 이야기를 했는지 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
@@ -182,7 +182,7 @@ def _form_page(request: Request, db: Session, values: dict, activity: Activity |
     apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict,
+        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict, today_iso=date.today().isoformat(),
         transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, rows_locked=minutes.rows_locked(request.state.user, activity), need_fields=sfields.active_fields(db),
     )
 
@@ -300,13 +300,15 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     spread_contacts(activity)
     if minutes.can_review(user, activity) or (activity.review_state == ontology.REVIEW_KEPT and activity.summary_md):  # 본인이 고쳐 저장하면 읽고 확인한 것, "원문만" 기록에 정리본을 쓰면 회의록이 된 것
         minutes.mark_reviewed(activity)
+    bound = activity_attach.bind_needs(db, user, activity) if is_new else None  # 새 기록: 고른 영업기회에 그 고객의 니즈도 함께 잇는다
     db.commit()
     if is_new:
         _link_memo(db, user, memo_id, activity)
         _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
-    response = notices.redirect(f"/activities/{activity.id}", "created" if is_new else "saved")
+    response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
+                                f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -442,7 +444,7 @@ def save_raw(
     _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity)
     review_linked(db, activity, user, request)
-    return once.done(notices.redirect(f"/activities/{activity.id}", "created"))
+    return once.done(notices.redirect(f"/activities/{activity.id}", "activity_created.0.0"))
 
 
 def _own_memo(db: Session, user: User, memo_id):
@@ -684,11 +686,11 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.with_who(fu_lib.rows(db, [(fu, a) for fu in ordered], date.today()), user)  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today())
+    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user)
     strip_asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
     asks = strip_asks or activity_attach.can_name(db, user, a)  # 띠가 묻지 않아도 핵심 정보의 고객 줄에서 고를 수 있다 (새 모양 2027-01-01)
-    on_strip = ns.primary.post if ns is not None and ns.primary is not None else ""
-    spoken = next((f for f in fu_rows if on_strip == f"/follow-ups/{f['id']}/toggle"), None)
+    on_strip = {x.post for x in (ns.primary, ns.secondary) if x is not None and x.post} if ns is not None else set()  # 내 할 일은 큰 버튼, 남의 할 일은 보통 버튼
+    spoken = next((f for f in fu_rows if f"/follow-ups/{f['id']}/toggle" in on_strip), None)
     if spoken is not None and spoken["who_kind"] == "none":  # 담당이 없는 일은 아래에도 둔다: 띠에는 끝내기만 있어 "내 담당으로 받기" 를 누를 자리가 필요하다
         spoken = None
     left = [f for f in fu_rows if not f["done"] and f is not spoken]  # 띠가 큰 글로 말하는 할 일은 아래에 다시 적지 않는다
@@ -839,7 +841,7 @@ def delete(
 
 def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
     fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
-    # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
+    # `only_done`: 띠의 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)

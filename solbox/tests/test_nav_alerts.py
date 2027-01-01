@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app import ontology
-from app.models import AIJob, Intake, User
+from app.models import AIJob, Intake, Solution, User
 
 
 def _kim(db):
@@ -84,6 +84,7 @@ def test_other_finished_jobs_keep_their_way_to_the_result(user_client, db):
     for _ in range(_tray_limit()):  # 끝난 정리가 자리를 차지하지 않는다
         _intake(db, kim, "ready", "done")
     _job(db, "research_question", "running", kim)
+    db.add(Solution(id=3, name="옥상 태양광"))
     _job(db, "solution_draft", "done", kim, solution_id=3)
     for _ in range(3):
         _intake(db, kim, "ready", "done")

@@ -12,16 +12,17 @@ def test_memo_page_offers_customer_and_raw_save_links_it(user_client, db):
     db.add(c)
     db.commit()
     page = user_client.get("/activities/new").text
-    assert 'name="customer_id"' in page and "고객 (선택)" in page and f'<option value="{c.id}">한빛에너지</option>' in page
-    assert page.index('name="customer_id"') < page.index('name="raw_text"'), "고객 칸이 메모 위 (5차 F9: 휴대폰에서 저장 막대 뒤로 숨었다)"
+    assert 'name="customer_id"' in page and "AI가 글에서 찾아요" not in page and f'<option value="{c.id}">한빛에너지</option>' in page
+    form = page[page.index('class="form-page ask memo-form"'):]
+    assert form.index('name="raw_text"') < form.index('name="customer_id"') < form.index('class="row savebar go"'), "고객은 글 바로 밑, 붙박이가 아닌 저장 버튼 위라 숨지 않는다 (5차 F9)"
     r = user_client.post("/activities/raw", data={"raw_text": "현장 메모", "customer_id": str(c.id)}, follow_redirects=False)
     assert r.status_code == 303
     a = db.scalars(select(Activity)).one()
     db.refresh(a)
     assert [x.id for x in a.customers] == [c.id]
-    # 상세에서 시작해 고객이 이미 정해졌으면 칸 대신 칩
+    # 상세에서 시작해 고객이 이미 정해졌으면 칸 대신 글로 보이고 "바꾸기"로 고친다
     page = user_client.get(f"/activities/new?customer_id={c.id}").text
-    assert 'class="cust-swap" hidden disabled' in page and "한빛에너지" in page  # 칩 × 를 누르면 고객 칸이 열린다 (7차 F32)
+    assert re.search(r'known-l">고객</span> <span class="known-v">한빛에너지</span> <span class="known-go">바꾸기', page) and f'<option value="{c.id}" selected>' in page
 
 
 def test_memo_error_keeps_chips_and_says_alternative(user_client, db):
@@ -29,12 +30,12 @@ def test_memo_error_keeps_chips_and_says_alternative(user_client, db):
     db.add(c)
     db.commit()
     r = user_client.post("/activities/raw", data={"raw_text": " ", "customer_id": str(c.id)})
-    assert r.status_code == 400 and ".txt, .md)을 골라" in r.text and 'class="chip">고객 가람' in r.text.replace("고객 가람", "고객 가람")
+    assert r.status_code == 400 and ".txt, .md)을 골라" in r.text and f'<option value="{c.id}" selected>가람</option>' in r.text
 
 
-def test_manual_form_puts_raw_memo_right_after_basic_info(user_client):
+def test_manual_form_asks_for_the_memo_first(user_client):
     page = user_client.get("/activities/new?manual=1").text
-    assert page.index("기본 정보") < page.index('id="raw-memo"') < page.index('name="summary_md"')
+    assert page.index('id="raw-memo"') < page.index('name="kind"') < page.index('name="summary_md"')
 
 
 def test_activity_detail_follow_up_rows_match_home(user_client, db):
@@ -238,5 +239,5 @@ def test_memo_page_recent_customers_and_customer_write_button(user_client, db):
 def test_intake_paste_offers_activity_route_and_save_bar(user_client):
     """5차 F17: 올리기 화면은 다른 폼과 같은 저장 막대, 글만 붙였을 때 활동 기록으로 바로 쓰는 길(스크립트가 보인다)."""
     page = user_client.get("/intake/new").text
-    assert 'class="row savebar"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
+    assert 'class="row savebar go"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
     assert 'formaction="/activities/raw"' in page and re.search(r"data-paste-route[^>]* hidden>", page)

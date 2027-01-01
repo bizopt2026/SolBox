@@ -10,7 +10,15 @@
 {% set at = ({"uploaded": 0, "ready": 1, "applying": 2, "applied": 3, "discarded": -1} if is_cards else {"uploaded": 0, "analyzing": 1, "failed": 1, "ready": 2, "applying": 3, "applied": 4, "discarded": -1}).get(st, 0) %}
 {% call page_header(ont.label("intake") ~ " " ~ intake.id ~ "번", crumbs=[(ont.TERMS["intake_nav"], "/intake"), (ont.label("intake") ~ " " ~ intake.id, none)], sub=(intake.note or none), count=ont.label("intake_file") ~ " " ~ (intake.files | length) ~ "개", status=intake_pill(intake), cls="detail") %}
 {% endcall %}
-{% include "_next_step.html" %}
+{% set saveable = cards | rejectattr("item.kind", "equalto", "unplaced") | list if st == "ready" else [] %}
+{% set save_count = saveable | rejectattr("v.skip") | list | length %}{% set skip_count = saveable | length - save_count %}
+{% if st == "ready" %}{# 확인할 정리안: 큰 글이 몇 건인지 말하고 파란 버튼이 바로 저장한다 (입력 쉽게 3). 건수는 "이 항목 제외"를 누를 때마다 바뀐다 (app.js) #}
+<section class="nextstep" id="next-step" aria-label="다음 할 일" data-next="ready">
+  <div class="ns-say"><p class="ns-head">{{ "명함 파일을 읽었어요" if is_cards else "AI가 파일 " ~ (intake.files | length) ~ "개를 읽었어요" }}</p>
+    {% if saveable %}<p class="ns-text">{{ saveable | length }}건이 맞는지 보고 저장해요</p><p class="ns-note">뺄 것은 "이 항목 제외"에 체크해요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
+    {% else %}<p class="ns-text">정리할 내용을 찾지 못했어요</p><p class="ns-note">{{ "회사 이름이 있는 다른 파일을 올려 보세요." if is_cards else "파일을 더 올리거나, 메모를 적고 다시 정리해 보세요." }}</p>{% endif %}</div>
+  <div class="ns-acts">{% if saveable %}<button type="submit" class="primary" form="plan-form" data-save-button>{{ save_count }}건 저장하기</button>{% else %}<a class="button primary" href="/intake/new">파일 더 올리기</a>{% endif %}</div>
+</section>{% else %}{% include "_next_step.html" %}{% endif %}
 <ol class="timeline" aria-label="진행 단계" data-status="{{ st }}">
   {% for code, name in flow %}
   {% set state = "failed" if (st == "failed" and not archived and loop.index0 == 1) else "done" if loop.index0 < at else "current" if loop.index0 == at else "todo" %}
@@ -27,14 +35,14 @@
 </div>
 {% endif %}
 {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
-<section class="card stack">
+{% if st != "ready" %}<section class="card stack">
   <dl class="props">
     <dt>메모</dt><dd>{% if intake.note %}{{ intake.note }}{% else %}<span class="muted">없음</span>{% endif %}</dd>
     <dt>올린 때</dt><dd>{{ kdatetime(intake.created_at) }}</dd>
     {% if is_cards %}<dt>정리 방법</dt><dd>명함 파일을 프로그램이 읽어 정리했어요 <span class="muted">(AI를 쓰지 않았어요)</span></dd>{% endif %}
   </dl>
-  <details class="file-list"{% if intake.status != "ready" %} open{% endif %}>
-  <summary>{{ ont.label("intake_file") }} {{ intake.files | length }}개{% if intake.status == "ready" %} (표로 보기){% endif %}</summary>
+  <details class="file-list" open>
+  <summary>{{ ont.label("intake_file") }} {{ intake.files | length }}개</summary>
   <div class="tablewrap"><table class="file-table">
     <thead><tr><th class="col-num">번호</th><th>이름</th><th>종류</th><th class="col-size">크기</th><th class="col-status">읽기 상태</th><th></th></tr></thead>
     <tbody>
@@ -59,7 +67,7 @@
     </tbody>
   </table></div>
   </details>
-</section>
+</section>{% endif %}
 {% if intake.status == "analyzing" %}
 <section class="card stack" aria-label="정리 진행">
   <h2>AI가 파일을 정리하고 있어요</h2>
@@ -138,11 +146,15 @@
 </section>
 {% elif intake.status == "ready" %}
 {% if intake.error %}<p class="error" role="alert">{{ intake.error }}</p>{% endif %}
-{% set saveable = cards | rejectattr("item.kind", "equalto", "unplaced") | list %}
-<p class="plan-summary" id="plan-summary"><b>{{ plan_summary }}</b></p>
-{% if is_cards %}
-{% set plan = intake.plan or {} %}
-<section class="card stack cards-mapinfo" id="cards-mapinfo" aria-label="읽은 열">
+<div class="dgrid plan-grid">
+<div class="dmain">
+{% if saveable %}
+<div class="plan-top"><p class="plan-summary" id="plan-summary">{{ plan_summary }}</p>
+  <details class="text-act plan-all" hidden><summary>한꺼번에</summary>
+  <span class="toggle-all plan-toggle" data-target="plan-cards" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>
+  <span class="skip-all plan-toggle" data-target="plan-form" hidden><button type="button" class="small" data-skip="0">모두 포함</button> <button type="button" class="small" data-skip="1">모두 제외</button></span></details></div>
+{% if is_cards %}{% set plan = intake.plan or {} %}
+<section class="side-sec cards-mapinfo" id="cards-mapinfo" aria-label="읽은 열">
   <h2>읽은 방법</h2>
   {% if plan.format == "vcf" %}
   <p>vCard 파일이라 이름(FN·N)·회사와 부서(ORG)·직함(TITLE)·전화(TEL)·이메일(EMAIL)·주소(ADR)·메모(NOTE)를 읽었어요.</p>
@@ -157,16 +169,12 @@
   <form method="post" action="/intake/{{ intake.id }}/cards-remap"><button type="submit" class="small">열 다시 고르기</button></form>
   {% endif %}
 </section>
+<p class="muted">명함 파일을 프로그램이 읽었어요 (AI를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요.</p>
 {% endif %}
-{% if saveable %}
-<p class="muted">{% if is_cards %}명함 파일을 읽어 만든 정리안이에요 (AI를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요. {% else %}<b>{{ ont.AI_UNCHECKED }}</b> · AI가 제안한 정리안이에요. {% endif %}저장하기 전에는 아무것도 등록되지 않아요. 고칠 곳은 "고치기", 뺄 항목은 "이 항목 제외"를 쓰세요.</p>
-{% set save_count = saveable | rejectattr("v.skip") | list | length %}
-{% set skip_count = saveable | length - save_count %}
-<span class="toggle-all plan-toggle" data-target="plan-cards" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>
-<span class="skip-all plan-toggle" data-target="plan-form" hidden><button type="button" class="small" data-skip="0">모두 포함</button> <button type="button" class="small" data-skip="1">모두 제외</button></span>
-<form method="post" action="/intake/{{ intake.id }}/apply" class="stack plan-form{% if not is_cards %} ai-draft{% endif %}" id="plan-form">
+<form method="post" action="/intake/{{ intake.id }}/apply" class="plan-form{% if not is_cards %} ai-draft{% endif %}" id="plan-form">
   <input type="hidden" name="_tok" value="{{ new_token() }}">
-  <div class="stack" id="plan-cards">
+  {% if not is_cards %}<p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b></p>{% endif %}
+  <div id="plan-cards">
   {% for card in cards %}
   {% with item = card.item, v = card.v %}
   {% if item.kind == "new_solution" %}{% include "intake/_item_solution.html" %}
@@ -179,31 +187,35 @@
   {% endfor %}
   </div>
 </form>
-{% else %}
-<section class="card state-card stack boxed"><h2>정리안</h2><p class="muted">정리할 내용을 찾지 못했어요. 파일을 더 올리거나, 아래에서 다시 정리해 보세요.</p></section>
+{# 긴 화면을 다 읽은 자리에서도 저장할 수 있게 같은 일을 하는 보통 버튼 (파란 버튼은 위의 하나) #}
+<div class="row plan-savebar" data-total="{{ saveable | length }}" data-form="plan-form">
+  <button type="submit" form="plan-form" data-save-button>{{ save_count }}건 저장하기</button>
+  <span class="muted" data-save-count aria-live="polite">{% if skip_count %}{{ save_count }}건 저장 · {{ skip_count }}건 제외{% endif %}</span>
+</div>
+{% else %}<p class="plan-summary" id="plan-summary">{{ plan_summary }}</p>
 {% for card in cards %}{% include "intake/_item_unplaced.html" %}{% endfor %}
 {% endif %}
-<details class="card redo-box boxed">
-  <summary>{{ "버리기" if is_cards else "다시 정리하거나 버리기" }}</summary>
-  <div class="row redo-row">
-    {% if not is_cards %}<form method="post" action="/intake/{{ intake.id }}/analyze" class="row grow">
-      <label class="grow"><span>메모 (선택, {{ max_note }}자까지)</span>
-        <input type="text" name="note" value="{{ note_value if note_value is not none else intake.note }}" maxlength="{{ max_note }}">
-      </label>
-      <button type="submit"{{ ai_attrs(aig) }}>다시 정리</button>
-    </form>{% endif %}
-    {% if not is_cards and intake.plan %}<p class="help redo-warn">다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고 새로 만들어요. 다시 정리가 실패하면 정리안 없이 "다시 정리"부터 해야 해요.</p>{% endif %}{# 베타 점검 2026-11-27: 경고 없이 정리안이 사라졌다 #}
-    {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
-  </div>
-</details>
-{# 저장 막대는 맨 끝(폼 밖, form= 으로 plan-form 에 연결): 떠 있는 동안 흐름 안의 자리가 비어 보이는 틈이 "다시 정리하거나 버리기" 위가 아니라 쪽 맨 끝에 놓이게 한다 #}
-<p><a class="button" href="/intake/new">+ 더 올리기</a></p>
-{% if saveable %}
-<div class="row savebar plan-savebar" data-total="{{ saveable | length }}" data-form="plan-form">
-  <button type="submit" class="primary" form="plan-form" data-save-button>이대로 저장 ({{ save_count }}건)</button>
-  <span class="muted" data-save-count aria-live="polite">{{ save_count }}건 저장{% if skip_count %} · {{ skip_count }}건 제외{% endif %}</span>
 </div>
-{% endif %}
+<aside class="daside" aria-label="올린 파일과 다르게 하기">
+  <section class="side-sec" aria-labelledby="h-files"><h2 id="h-files">{{ ont.label("intake_file") }} {{ intake.files | length }}</h2>
+    <ul class="plan-files-side">{% for f in intake.files %}{% set audio = f.read_status == "needs_transcript" %}
+      <li><a href="/intake/files/{{ f.id }}/download" title="내려받기">{{ f.original_name }}</a> {{ pill("read_status", f.read_status) }}
+        {% if audio %}<small class="file-note">{{ "이제 음성을 받아쓸 수 있어요. 다시 정리를 눌러 주세요." if can_transcribe else "받아쓰기 필요 · 글자로 풀어 올려 주세요" }}</small>{% elif f.kind == "audio" and f.read_status == "failed" %}<small class="file-note">{{ f.read_error or "" }}{% if f.read_error %} · {% endif %}다시 정리를 누르면 다시 받아써요.</small>{% endif %}</li>{% endfor %}</ul>
+    <p class="muted">{{ kdatetime(intake.created_at) }}에 올렸어요</p>
+  </section>
+    <section class="side-sec redo-box" aria-labelledby="h-redo"><h2 id="h-redo">다르게 하기</h2>
+    {% if not is_cards %}<details class="text-act"><summary>메모를 적고 다시 정리</summary>
+      <form method="post" action="/intake/{{ intake.id }}/analyze" class="stack">
+        <label><span>메모 ({{ max_note }}자까지)</span>
+          <input type="text" name="note" value="{{ note_value if note_value is not none else intake.note }}" maxlength="{{ max_note }}"></label>
+        {% if intake.plan %}<p class="help redo-warn">다시 정리하면 지금 정리안(고친 내용 포함)은 지워지고 새로 만들어요. 다시 정리가 실패하면 정리안 없이 "다시 정리"부터 해야 해요.</p>{% endif %}{# 베타 점검 2026-11-27: 경고 없이 정리안이 사라졌다 #}
+        <div class="row"><button type="submit"{{ ai_attrs(aig) }}>다시 정리</button></div>
+      </form></details>{% endif %}
+    {% if saveable %}<a href="/intake/new">파일 더 올리기</a>{% endif %}
+    {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
+  </section>
+</aside>
+</div>
 {% elif intake.status == "applying" %}
 <section class="card" aria-label="저장 중"><h2>저장하고 있어요</h2><p class="muted">저장이 끝나면 이 화면에 만들어진 기록이 나타나요. 잠시 뒤 새로 고침하세요.</p>
   {% if stale_applying %}
