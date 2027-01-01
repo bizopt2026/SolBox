@@ -69,7 +69,7 @@ def test_results_use_the_goal_screen_numbers(user_client, db, monkeypatch):
              Proposal(title="기획", customer_id=c.id, feasibility_done_on=date(2027, 2, 1)))
     page = user_client.get("/").text
     assert "3억" in _part(page, "h-won") and "내가 볼 수 있는" not in _part(page, "h-won") and "공동 수주" not in _part(page, "h-won")
-    assert '결재일이 빠진 수주 1건 · <a href="/opportunities/' in _part(page, "h-won") and "고쳐야 셀 수 있는" not in page  # 결재일이 빈 수주: 까닭과 그 칸을 여는 버튼
+    assert '결재일을 적어야 올해 수주에 들어가요<br><a href="/opportunities/' in _part(page, "h-won") and "고쳐야 셀 수 있는" not in page  # 결재일이 빈 수주: 까닭과 그 칸을 여는 버튼
     o.won_approved_on = date(2027, 3, 30)
     db.commit()
     page = user_client.get("/").text
@@ -244,7 +244,7 @@ def test_guide_closes_for_the_person_who_pressed(app, user_client, db):
     page = user_client.get("/").text
     guide = _part(page, "h-guide")
     assert "처음 오셨나요?" in guide and 'action="/home/guide/close"' in guide and "가진 파일부터" not in page and "button primary" not in guide
-    assert [guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")] == sorted(guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기"))
+    assert [guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주로 바꾸기")] == sorted(guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주로 바꾸기"))
     for href in re.findall(r'href="([^"]+)"', guide):
         assert user_client.get(href).status_code == 200, href
     r = user_client.post("/home/guide/close", follow_redirects=False)
@@ -273,7 +273,7 @@ def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
     page = user_client.get("/").text
     main = _main(page)
     assert _blue(page) == ["파일 올리기"] and "가진 파일부터 올려 주세요</h1>" in main and "이 순서로 하면 돼요" in main
-    steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")
+    steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주로 바꾸기")
     assert [main.index(f"<b>{x}</b>") for x in steps] == sorted(main.index(f"<b>{x}</b>") for x in steps)
     assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/activities/new", "/solutions/new"} and ">파일 없이 시작하기</a>" in main
     for gone in ('id="h-fu"', 'id="h-won"', 'id="h-open"', "그 밖의 현황"):
@@ -304,7 +304,7 @@ def test_one_blue_button_and_the_first_work_on_top(user_client, db, monkeypatch)
     kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": _kim(db).id, "created_at": datetime(2027, 3, 25)}
     _add(db, *[Opportunity(name=f"건{i}", next_step="방문", next_step_due=TODAY, **kw) for i in range(7)])
     page = user_client.get("/").text
-    assert _blue(page) == ["끝냈어요"] and "4월 1일 목요일 · 오늘까지" in _now(page) and page.count("<h1") == 1
+    assert _blue(page) == ["끝내고 다음 할 일 적기"] and "4월 1일 목요일 · 오늘까지" in _now(page) and page.count("<h1") == 1
     assert "그다음 할 일" in _part(page, "h-fu") and _part(page, "h-fu").count("data-opp=") == today_work.NEXT_SHOWN == 5
     more = re.search(r'<a href="([^"]+)">모두 보기</a>', _part(page, "h-fu"))[1]
     every = user_client.get(more).text
@@ -350,7 +350,7 @@ def test_dates_are_words_and_amber_is_not_used_for_them():
 
 
 def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypatch):
-    """적어 둔 할 일은 "끝냈어요", 비었으면 단계의 다음 일(협상 중이면 결과를 적는 화면): 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
+    """적어 둔 할 일은 "끝내고 다음 할 일 적기", 비었으면 단계의 다음 일(협상 중이면 결과를 적는 화면): 긴 수정 화면이 아니라 상세의 띠에서 그 폼이 펴진다. 미루려는 사람은 그 안의 "날짜 바꾸기"로."""
     _today(monkeypatch)
     c, me = _cust(db), _kim(db)
     kw = {"customer_id": c.id, "stage": "proposing", "owner_user_id": me.id, "created_at": datetime(2027, 3, 25)}
@@ -359,7 +359,7 @@ def test_row_buttons_open_the_small_form_on_the_detail(user_client, db, monkeypa
     none = _add(db, Opportunity(name="빈 건", next_step="", **kw | {"stage": "negotiating"}))
     _add(db, Proposal(title="끝낸 제안", customer_id=c.id, opportunity_id=none.id, status="deck", created_by_id=me.id))
     card = _main(user_client.get("/?rows=all").text)
-    for o, do, label in ((late, "done", "끝냈어요"), (soon, "done", "끝냈어요"), (none, "next", "")):
+    for o, do, label in ((late, "done", "끝내고 다음 할 일 적기"), (soon, "done", "끝내고 다음 할 일 적기"), (none, "next", "")):
         href = rf"/opportunities/{o.id}\?do={do}#next-step" if label else rf"/opportunities/{o.id}/close\?to=won"
         assert re.search(rf'href="{href}"[^>]*>{label or "수주로 바꾸기"}</a>', card), o.name
         page = user_client.get(f"/opportunities/{o.id}?do={do}").text

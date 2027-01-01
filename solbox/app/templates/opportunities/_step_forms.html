@@ -1,4 +1,4 @@
-{# 띠 안에서 펴는 작은 폼: "다음 할 일"(할 일, 날짜), "끝냈어요"(비운 두 칸, 비운 채 저장할 수 있다), "날짜 바꾸기"(날짜만), "결재일"(날짜, 확정 금액, 공동 수주), "금액"(확정 금액만). 스크립트 없이 <details> 로 펴진다.
+{# 띠 안에서 펴는 작은 폼: "다음 할 일"(할 일, 날짜), "끝내고 다음 할 일 적기"(비운 두 칸, 비운 채 저장할 수 있다), "날짜 바꾸기"(날짜만), "결재일"(날짜, 확정 금액, 공동 수주), "금액"(확정 금액만). 스크립트 없이 <details> 로 펴진다.
    값: opp, ns_open, ns_typed(방금 쓴 값), ns_error, ns_conflict #}
 {% from "_macros.html" import rev_fields, text_field %}
 {% from "opportunities/_joint.html" import joint_fields with context %}
@@ -26,7 +26,7 @@
 {% macro due_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "due" else none %}{% set err = ns_error if ns_error is defined and ns_open == "due" else none %}
 {% call small_form("due", "next-step") %}
 <input type="hidden" name="next_step" value="{{ v.next_step if v else (opp.next_step or "") }}">
-<div class="fld{{ ' has-error' if err }}">{# "끝냈어요" 폼의 날짜 칸과 id 가 겹치지 않게 따로 적는다 #}
+<div class="fld{{ ' has-error' if err }}">{# "끝내고 다음 할 일 적기" 폼의 날짜 칸과 id 가 겹치지 않게 따로 적는다 #}
   <label for="f-new_due">새 날짜 <span class="req">꼭 적기</span></label>
   <input id="f-new_due" name="next_step_due" type="date" value="{{ v.next_step_due if v else (opp.next_step_due.isoformat() if opp.next_step_due else "") }}" required aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-new_due"{% endif %}>
   {% if err %}<p class="field-err" id="e-new_due">{{ err }}</p>{% endif %}

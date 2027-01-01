@@ -67,7 +67,7 @@ def test_stale_row_shows_one_badge_and_a_fix_link(user_client, db):
     assert row.count('class="todo-due') == 1 and 'class="todo-due late"' in row and "3일 지남" in row  # 가장 심한 사유 하나만 배지
     small = row.split('class="fu-src"', 1)[1].split("</small>", 1)[0]
     assert small.endswith("관제 도입 · 적어 둔 날짜가 지났어요")  # 줄 아래 글은 이름과 무엇이 지났는지만 (모양 규칙 7-9 가)
-    assert f'href="/opportunities/{o.id}?do=done#next-step" aria-label="끝냈어요: 관제 도입">끝냈어요</a>' in row
+    assert f'href="/opportunities/{o.id}?do=done#next-step" aria-label="끝내고 다음 할 일 적기: 관제 도입">끝내고 다음 할 일 적기</a>' in row
 
 
 def test_warn_only_reason_is_text_not_badge(user_client, db):

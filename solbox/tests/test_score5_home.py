@@ -3,7 +3,8 @@ import re
 from datetime import date, timedelta
 
 from app import goals, ontology
-from app.models import Activity, FollowUp, Opportunity, Solution
+from app.models import Activity, FollowUp, Intake, Opportunity, Solution
+from app.next_step import FINISH_AND_NEXT
 from tests.conftest import fu_rows
 from tests.test_home_lists_flow import TODAY, _add, _blue, _cust, _kim, _now, _part, _today
 from tests.test_team_visibility import _login, _world
@@ -46,7 +47,7 @@ def test_late_filter_tells_about_late_follow_ups(app, db):
     for query, n, view in (("", 2, "all"), ("&who=mine", 1, "mine"), ("&who=team", 2, "team"), ("&view=board", 2, "all")):
         page = c.get(f"/opportunities?stale=late{query}").text
         href = f"/follow-ups?view={view}&amp;status=overdue"
-        assert f'<a href="{href}">활동 기록의 지난 할 일 {n}건도 있어요</a>' in page, query
+        assert f'<a href="{href}">활동 기록의 지난 할 일 {n}건도 있어요</a> 영업기회가 아니라 회의에서 정한 할 일이에요</p>' in page, query
         listed = c.get(href.replace("&amp;", "&")).text
         assert listed.count('data-fu="') == n or listed.count("fu todo") == n, query
         assert "B팀할일" not in listed
@@ -61,16 +62,59 @@ def test_home_says_why_this_years_wins_are_zero(user_client, db, monkeypatch):
     c = _cust(db)
     o = _add(db, Opportunity(name="가 건", customer_id=c.id, stage="won", won_amount=100_000_000))
     page = user_client.get("/").text
-    assert f'결재일이 빠진 수주 1건이 아직 안 들어갔어요 · <a href="/opportunities/{o.id}?do=win#next-step">결재일 적기</a>' in _won(page) and "아직 없어요" not in _won(page)
+    assert f'결재일을 적어야 올해 수주에 들어가요<br><a href="/opportunities/{o.id}?do=win#next-step" aria-label="결재일 적기: 가 건">가 건 결재일 적기</a>' in _won(page) and "아직 없어요" not in _won(page)
     o.won_approved_on, o.won_amount = TODAY, None
     db.commit()
-    assert "금액이 빠진 수주 1건이 0원으로 들어갔어요 · <a" in _won(user_client.get("/").text)
+    assert "금액이 빠진 수주 1건이 0원으로 들어갔어요<br><a" in _won(page := user_client.get("/").text) and ">가 건 수주 금액 적기</a>" in page
     o.won_amount = 50_000_000
     db.commit()
     assert "won-why" not in _won(user_client.get("/").text)
     o.stage = "negotiating"
     db.commit()
-    assert "수주가 아닌데 실적에 든 것 1건 · <a" in _won(user_client.get("/").text)
+    assert "수주가 아닌데 실적에 든 것 1건<br><a" in _won(user_client.get("/").text)
+
+
+def test_last_guide_step_is_called_what_its_button_is_called(user_client, db, monkeypatch):
+    """같은 일을 두 이름으로 부르지 않는다: 진행 중이면 "수주로 바꾸기", 수주로 바꿨는데 결재일이 없으면 올해 수주 아래와 같은 "결재일 적기"로 그 건을 연다."""
+    _today(monkeypatch)
+    o = _add(db, Opportunity(name="가 건", customer_id=_cust(db).id, stage="negotiating", created_by_id=_kim(db).id))
+    guide = _part(user_client.get("/").text, "h-guide")
+    assert "<b>수주로 바꾸기</b>" in guide and "결재일 적기" not in guide
+    o.stage = "won"
+    db.commit()
+    guide = _part(user_client.get("/").text, "h-guide")
+    assert f'<a href="/opportunities/{o.id}?do=win#next-step"><b>결재일 적기</b></a>' in guide and "수주로 바꾸기" not in guide
+
+
+def test_failed_upload_is_not_a_finished_step(user_client, db, monkeypatch):
+    """올린 파일을 정리하지 못했으면 "자료 올리기"에 ✓ 하지 않고 다시 올리라고 말한다."""
+    _today(monkeypatch)
+    it = _add(db, Intake(note="소개서", status="failed", created_by_id=_kim(db).id))
+    assert "지난번 파일은 정리하지 못했어요. 다시 올려 주세요." in user_client.get("/").text  # 막 설치한 서버
+    _cust(db)
+    page = user_client.get("/").text
+    guide = _part(page, "h-guide")
+    assert "✓" not in guide and "지난번 파일은 정리하지 못했어요" in guide and _blue(page) == ["자료 올리기"]
+    it.status = "ready"
+    db.commit()
+    guide = _part(user_client.get("/").text, "h-guide")
+    assert "✓" in guide and "지난번 파일은" not in guide
+
+
+def test_button_that_opens_a_form_says_so(user_client, db, monkeypatch):
+    """바로 끝나는 할 일은 "끝냈어요", 칸이 열리는 영업기회는 "끝내고 다음 할 일 적기". 홈의 맨 위, 줄, 상세의 띠와 편 폼이 같은 말이다."""
+    _today(monkeypatch)
+    me = _kim(db)
+    o = _add(db, Opportunity(name="가 건", customer_id=_cust(db).id, stage="proposing", owner_user_id=me.id, next_step="전화하기", next_step_due=TODAY - timedelta(days=3)))
+    assert _blue(user_client.get("/").text) == [FINISH_AND_NEXT]
+    for query in ("", "?do=done"):
+        page = user_client.get(f"/opportunities/{o.id}{query}").text
+        assert f">{FINISH_AND_NEXT}</summary>" in page and ">끝냈어요</summary>" not in page, query
+    a = _add(db, Activity(raw_text="x", title="회의", follow_ups=fu_rows(("자료 보내기", me.name, (TODAY - timedelta(days=9)).isoformat(), False))))
+    a.follow_ups[0].owner_user_id = me.id
+    db.commit()
+    page = user_client.get("/").text
+    assert _blue(page) == ["끝냈어요"] and f">{FINISH_AND_NEXT}</a>" in page
 
 
 def test_first_guide_checks_uploads_only(user_client, db, monkeypatch):
@@ -87,7 +131,7 @@ def test_first_guide_checks_uploads_only(user_client, db, monkeypatch):
 
 def test_menu_tells_the_two_apart(user_client):
     page = user_client.get("/").text
-    for path, say in (("/opportunities", "수주할 때까지"), ("/projects", "수주한 뒤")):
+    for path, say in (("/opportunities", "진행 중인 건"), ("/projects", "수주한 건")):
         links = re.findall(rf'<a href="{path}"[^>]*>.*?</a>', page, re.S)
         assert [x for x in links if f'<small class="nav-say">{say}</small>' in x], path
     assert set(ontology.NAV_SAYS) <= {i.path for i in ontology.NAV_ITEMS}
