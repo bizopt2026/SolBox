@@ -90,3 +90,9 @@ def short_period(unit: str, start: date, end: date) -> str:
     if unit == "day" or start == end:
         return _d(start, with_year=False)
     return f"{start:%m-%d} ~ {end:%m-%d}"
+
+
+def spoken(start: date, end: date) -> str:
+    """만들기 화면에서 읽는 기간: "12월 28일(월)~1월 3일(일)", 하루면 "1월 1일(금)"."""
+    first, last = (f"{d.month}월 {d.day}일({_WEEKDAYS[d.weekday()]})" for d in (start, end))
+    return first if start == end else f"{first}~{last}"
