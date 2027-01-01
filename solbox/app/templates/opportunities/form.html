@@ -70,6 +70,7 @@
   {% endset %}
   {{ fold("이어진 것", "고객 니즈 · 솔루션 · 담당자", links, ["고객 니즈 " ~ picked_needs ~ "건" if picked_needs else "", "솔루션 " ~ picked_sols ~ "개" if picked_sols else "", "담당자 " ~ picked_people ~ "명" if picked_people else ""] | select | list,
     ("need_ids", "solution_ids", "contact_ids"), error, open=seen or more, id="links") }}
+  {% set winning = opp.stage == ont.OPPORTUNITY_STAGE_WON %}
   {% set won %}
     <input type="hidden" name="win" value="1">
     <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
@@ -81,10 +82,11 @@
       <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if form.joint_win %} checked{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-joint_win"{% else %} aria-describedby="h-joint_win"{% endif %}> 공동 수주예요</label>
       {% endcall %}
       {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
+      {% if winning %}<div class="fld wide"><label for="f-note">{{ ont.prop("opportunity", "close_note") }}</label><textarea id="f-note" name="note" rows="3" maxlength="{{ note_max }}">{{ form.close_note }}</textarea></div>{% endif %}{# 수주로 바꾸는 화면에서 옮겨 온 자리 (모양 규칙 7-9 가). 저장 칸은 사유 메모 그대로 #}
     </div>
   {% endset %}
-  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주", won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
-    "공동 수주" if form.joint_win else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
+  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주" ~ (" · " ~ ont.prop("opportunity", "close_note") if winning else ""), won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
+    "공동 수주" if form.joint_win else "", ont.prop("opportunity", "close_note") if winning and form.close_note else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
   </div>
   <p class="after-save">저장하면 {{ label }} 화면으로 돌아가요.</p>
   {% else %}

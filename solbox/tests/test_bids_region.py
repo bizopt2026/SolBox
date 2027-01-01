@@ -310,10 +310,10 @@ def test_ai_text_names_region_and_tier(db):
 
 
 def test_detail_ai_card_under_memo_left_column(db, user_client):
-    """12/16 실장님: 입찰 상세의 AI 대화 카드는 왼쪽 '내 메모' 바로 아래, 오른쪽은 파트너 후보만."""
+    """12/16 사용자 결정: 입찰 상세의 AI 대화 카드는 왼쪽 '내 메모' 바로 아래 (파트너 후보도 왼쪽으로: 새 모양 2027-01-01)."""
     row = add_notice(db)
     html = user_client.get(f"/bids/{row.id}").text
-    main, aside = html.split('<aside class="daside"', 1)
-    assert 'id="h-cowork"' in main and 'id="h-cowork"' not in aside
+    main = html.split('<div class="dmain">', 1)[1].split('id="more"')[0].split('<aside class="daside"')[0]
+    assert 'id="h-cowork"' in main and html.count('id="h-cowork"') == 1
     assert main.index('id="h-memo"') < main.index('id="h-cowork"')
-    assert 'aria-label="파트너 후보"' in html and "파트너 후보와 AI 대화" not in html
+    assert 'id="h-cand">파트너 후보' in main and "파트너 후보와 AI 대화" not in html

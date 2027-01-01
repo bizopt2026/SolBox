@@ -27,7 +27,7 @@ def test_strategy_create_detail_edit_delete(user_client, db):
     assert r.status_code == 303
     s = db.scalars(select(Strategy)).one()
     page = user_client.get(f"/strategies/{s.id}").text
-    assert "지자체 우선" in page and "잣대로 쓰는 중" in page and "+ 과제 만들기" in page
+    assert "지자체 우선" in page and "잣대로 쓰는 중" in page and "과제 만들기" in page
     # 목록의 상태 탭
     lst = user_client.get("/strategies?status=agreed").text
     assert "공공 에너지 우선" in lst

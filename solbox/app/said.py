@@ -111,6 +111,12 @@ def _after_win(left) -> str:
     return " 계약서는 나중에 올려도 돼요." if left.code == "contract" else f" 다음은 {left.label}예요." if left.label.endswith("기") else ""
 
 
+def _other_year(opp: Opportunity, today: date) -> str:
+    """올해가 아닌 해에 결재한 수주면 어느 해 실적인지."""
+    year = opp.won_approved_on.year if opp.won_approved_on else today.year
+    return f" {year}년 실적이에요." if year != today.year else ""
+
+
 def _win(opp: Opportunity) -> str:
     """결재일을 적은 뒤: 어느 해 실적에 얼마가 들어갔는지."""
     year = opp.won_approved_on.year
@@ -144,7 +150,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
     elif (kind == "opportunity_stage" and value == ontology.OPPORTUNITY_STAGE_WON) or code == "won_converted" or kind == "opp_win" and value.partition("-")[0] in ("won", "project"):
         left = next((t for t in win_tasks if not t.done), None)
         made = code == "won_converted" or value.startswith("project")
-        text = "수주를 축하해요!" + (" 프로젝트도 만들었어요." if made else "") + " 수주는 저장됐어요." + _after_win(left) + (notices.WIN_GUESS if value.endswith("-guess") else "")
+        text = "수주를 축하해요!" + (" 프로젝트도 만들었어요." if made else "") + " 수주는 저장됐어요." + _other_year(opp, today) + _after_win(left) + (notices.WIN_GUESS if value.endswith("-guess") else "")
     elif kind in ("opportunity_stage", "opportunity_stage_open") and opp.stage in ontology.OPPORTUNITY_OPEN_STAGES:
         text = flash["text"] + _next(opp, ns)
     elif kind in ("opp_win_saved", "opp_win"):

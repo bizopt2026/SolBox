@@ -2,33 +2,88 @@
 {% from "_macros.html" import page_header %}
 {% block title %}도움말{% endblock %}
 {% block content %}
-{# 이름·단계·용어는 온톨로지(ont)에서 읽는다. 아래 "모든 안내" 의 글만 손으로 쓴 안내다 (화면 이름은 ont.label 로 붙인다). #}
-{{ page_header("도움말", crumbs=[("도움말", none)], sub="궁금한 것을 고르거나 찾아보세요.") }}
-{# 목차와 찾기 (UX 2026-12-02 F21): 찾기는 "모든 안내" 항목 중 글이 맞는 것만 펼쳐 보인다 (스크립트가 없으면 칸이 숨어 있고 목차만 쓴다) #}
-<nav class="help-toc" aria-label="도움말 목차">
-  <a href="#h-faq">자주 묻는 것</a><a href="#h-how">모든 안내</a><a href="#h-flow">업무 흐름</a><a href="#h-terms">용어</a>
-  <label class="help-find" hidden><span class="sr-only">도움말에서 찾기</span><input type="search" id="help-find" placeholder="도움말에서 찾기 (예: 담당, 제안서, 업데이트)" autocomplete="off"></label>
-</nav>
+{# 새 모양 (2027-01-01, 모양 규칙 7-8 라): 큰 글 "무엇이 궁금한가요?"와 찾기 칸 → (화면에서 왔으면 그 화면의 도움말) → 자주 묻는 다섯 가지 → 접힌 줄 셋(일이 이어지는 차례, 말 뜻, 화면마다 도움말).
+   이름·단계·용어는 온톨로지(ont)에서 읽는다. "화면마다 도움말" 의 글만 손으로 쓴 안내다 (화면 이름은 ont.label 로 붙인다). #}
+<div class="help-page">
+{{ page_header("도움말", crumbs=[("도움말", none)], cls="detail") }}
+<div class="help-ask">
+  <p class="ns-text" id="help-q">무엇이 궁금한가요?</p>
+  {# 찾기 (UX 2026-12-02 F21): 글이 맞는 안내만 펼쳐 보인다 (스크립트가 없으면 칸이 숨어 있다) #}
+  <label class="help-find" hidden><span class="sr-only">도움말에서 찾기</span><input type="search" id="help-find" aria-describedby="help-q" placeholder="예: 담당, 제안서, 업데이트" autocomplete="off"></label>
+</div>
 <p class="muted help-find-count" id="help-find-count" role="status" aria-live="polite"></p>
-<p class="muted help-find-none" id="help-find-none" role="status" hidden>도움말에 맞는 안내가 없어요. <a id="help-find-search" href="/search">기록 전체에서 찾기</a></p>{# 0건이면 다음 길 (7차 비평 F18) #}
+<p class="help-find-none" id="help-find-none" role="status" hidden>찾는 말이 없어요. 다른 말로 찾아 보세요. <a id="help-find-search" href="/search">기록 전체에서 찾기</a></p>{# 0건이면 다음 길 (7차 비평 F18) #}
 
-{# 자주 묻는 다섯 가지 (직관성 개선 2027-01-01): 처음 온 사람은 여기까지만 봐도 된다. 나머지는 아래에 묶음별로 접는다. 다섯 개를 넘기지 않는다 #}
-<section class="card stack help-faq" aria-labelledby="h-faq">
+{# 다른 화면의 "도움말"에서 왔으면 그 화면의 안내를 app.js 가 여기로 옮겨 펴 둔다. 스크립트가 없으면 주소의 #… 자리로 간다 #}
+<section class="howto help-here" id="help-here" aria-labelledby="h-here" data-names='{{ here | tojson }}' hidden><p class="help-here-when" id="h-here"></p></section>
+
+{# 자주 묻는 다섯 가지: 줄을 누르면 그 자리에 답이 펴진다. 답은 세 줄 안쪽이고 끝에 그 화면으로 가는 링크 하나. 다섯 개를 넘기지 않는다 #}
+<section class="card help-faq" aria-labelledby="h-faq">
   <h2 id="h-faq">자주 묻는 다섯 가지</h2>
-  <ol class="faq">
-    {% for q, a, label, href, more in (
-      ("미팅한 내용은 어디에 적나요?", "활동 기록에 메모를 붙여 넣어요. AI가 고객과 할 일을 정리해 주고, 확인한 뒤 저장해요.", "활동 기록 쓰기", "/activities/new", "memo"),
-      ("오늘은 무엇부터 하나요?", "홈 맨 위의 큰 글씨가 지금 할 일이에요. 기록을 열면 제목 밑의 \"다음 할 일\"이 이어서 할 일을 알려 줘요.", "홈 열기", "/", "next-step-help"),
-      ("제안서는 어떻게 만드나요?", "고객을 고르면 AI가 제안 방향을 내요. 하나를 고르고 구성안을 확인하면 PPT를 만들 수 있어요.", "제안 만들기", "/proposals/new", "proposal"),
-      ("수주하면 무엇을 적나요?", "영업기회의 단계를 수주로 바꾸고 품의 결재일을 적어요. 그래야 목표 실적에 들어가요.", "영업기회 보기", "/opportunities", "win"),
-      ("찾는 기록이 안 보여요", "활동 기록, 영업기회, 제안은 같은 팀끼리만 보여요. 같은 팀 것인데 안 보이면 이름으로 찾아보고, 그래도 없으면 관리자에게 내 팀을 확인해요.", "이름으로 찾기", "/search", "find")) %}
-    <li><div class="faq-main"><h3>{{ q }}</h3><p>{{ a }} <a href="#{{ more }}">자세히<span class="sr-only">: {{ q }}</span></a></p></div><a class="button small" href="{{ href }}">{{ label }}</a></li>
+  <div class="howto">
+    {% for q, a, label, href in (
+      ("미팅한 내용은 어디에 적나요?", "활동 기록에 메모를 붙여 넣어요. AI가 고객과 할 일을 정리해 주고, 확인한 뒤 저장해요.", "활동 기록 쓰기", "/activities/new"),
+      ("오늘은 무엇부터 하나요?", "홈 맨 위의 큰 글씨가 지금 할 일이에요. 기록을 열면 제목 밑의 큰 글씨가 이어서 할 일을 알려 줘요.", "홈 열기", "/"),
+      ("제안서는 어떻게 만드나요?", "고객을 고르면 AI가 제안 방향을 내요. 하나를 고르고 구성안을 확인하면 PPT를 만들 수 있어요.", "제안 만들기", "/proposals/new"),
+      ("수주하면 무엇을 적나요?", "영업기회의 단계를 수주로 바꾸고 품의 결재일을 적어요. 그래야 목표 실적에 들어가요.", "영업기회 보기", "/opportunities"),
+      ("찾는 기록이 안 보여요", "활동 기록, 영업기회, 제안은 같은 팀끼리만 보여요. 같은 팀 것인데 안 보이면 이름으로 찾아보고, 그래도 없으면 관리자에게 내 팀을 확인해요.", "이름으로 찾기", "/search")) %}
+    <details class="faq-q"><summary>{{ q }}</summary><p>{{ a }} <a href="{{ href }}">{{ label }}</a></p></details>
     {% endfor %}
-  </ol>
+  </div>
+</section>
+
+<section class="card stack help-flow" aria-labelledby="h-flow">
+  <details class="help-sec"><summary><h2 id="h-flow">일이 이어지는 차례</h2> <span class="muted">솔루션, 제안, 영업기회, 수주, 계약, 프로젝트</span></summary>
+  <p class="muted">위 줄은 솔루션을 찾아 제안에 쓸 수 있게 준비하는 흐름, 아래 줄은 고객과 이야기해 수주와 사업까지 가는 흐름이에요. 두 줄은 솔루션에서 만나요.</p>
+  <div class="flowrow" role="group" aria-label="솔루션 준비 흐름">
+    <span class="flow-title">준비</span>
+    <ol class="flowline">
+      <li><a class="fnode" href="/partners">{{ ont.label("partner") }}</a></li>
+      <li><a class="fnode" href="/solutions">{{ ont.label("solution") }}</a>
+        <ol class="substeps" aria-label="준비 단계">{% for code in ont.STAGE_FLOW %}<li><a href="/solutions?stage={{ code }}">{{ ont.STAGES[code] }}</a></li>{% endfor %}</ol></li>
+    </ol>
+  </div>
+  <div class="flowrow" role="group" aria-label="영업 흐름">
+    <span class="flow-title">영업</span>
+    <ol class="flowline">
+      <li><a class="fnode" href="/activities">{{ ont.label("activity") }}</a></li>
+      <li><a class="fnode" href="/needs">{{ ont.label("customer_need") }}</a></li>
+      <li><a class="fnode" href="/opportunities">{{ ont.label("opportunity") }}</a></li>
+      <li><a class="fnode" href="/proposals">{{ ont.label("proposal") }}</a></li>
+      <li><a class="fnode" href="/opportunities?stage=won">{{ ont.OPPORTUNITY_STAGES["won"] }}</a></li>
+      <li><a class="fnode" href="/contracts">{{ ont.label("contract") }}</a></li>
+      <li><a class="fnode" href="/projects">{{ ont.label("project") }}</a></li>
+    </ol>
+  </div>
+  <p class="flow-bm"><a class="fnode alt" href="/bms">{{ ont.label("bm") }}</a>
+    <span class="muted">{{ ont.TYPES["bm"].description }}. {{ ont.label("solution") }}·{{ ont.label("opportunity") }}·{{ josa(ont.label("project"), "와/과") }} 이어 둘 수 있어요.</span></p>
+  <p class="muted flow-sum">{{ josa(ont.label("opportunity"), "이/가") }} 수주되면 품의 결재일을 적고, 계약서를 올리고, {{ josa(ont.label("project"), "을/를") }} 만들어요. 순서를 꼭 지킬 필요는 없어요. {{ josa(ont.label("proposal"), "은/는") }} 고객(과 {{ ont.label("opportunity") }}·{{ ont.label("project") }})을 대상으로 만들어요. {{ josa(ont.label("solution"), "은/는") }} {{ ont.label("activity") }}·{{ ont.label("opportunity") }}·{{ ont.label("proposal") }}에서 다시 만나요.</p>
+  </details>
+</section>
+
+<section class="card stack" aria-labelledby="h-terms">
+  <details class="help-sec"><summary><h2 id="h-terms">말 뜻</h2> <span class="muted">기록의 이름, 단계, 사업방식</span></summary>
+  <dl class="glossary">
+    {% for g in glossary %}
+    <div class="gl-row"><dt>{% if g.url %}<a href="{{ g.url }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</dt><dd>{{ g.text }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% for b in stage_blocks %}
+  <h3>{{ b.title }}</h3>
+  <dl class="glossary" id="help-{{ b.key }}">
+    {% for name, text in b.rows %}<div class="gl-row"><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}
+  </dl>
+  {% if b.key == "business_type" %}<p class="muted help">{{ ont.label("solution") }}에는 가능한 방식을 모두(방식마다 메모 가능), {{ ont.label("bm") }}에는 대표 방식 하나를, {{ ont.label("opportunity") }}와 {{ ont.label("proposal") }}에는 고객과 검토하는 방식을 골라요. AI가 소개 초안·올리기 정리에서 사업방식을 제안하면 미리 체크되어 보이고, 저장은 사람이 해요.</p>{% endif %}
+  {% endfor %}
+  <h3>"이야기된 / 검토한 / 제안된"</h3>
+  <dl class="glossary" id="help-relation-words">
+    {% for name, text in relation_words %}<div class="gl-row"><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}
+  </dl>
+  </details>
 </section>
 
 <section class="card stack" aria-labelledby="h-how">
-  <h2 id="h-how">모든 안내</h2>
+  <details class="help-sec"><summary><h2 id="h-how">화면마다 도움말</h2> <span class="muted">기록하기, 영업기회, 제안, 보고, 단축키</span></summary>
   <div class="howto">
     {# 묶음별로 (5차 F20: 34개 항목이 한 줄로 늘어서 있었다). 묶음 안에서는 자주 하는 일이 앞. 찾기는 묶음과 상관없이 모든 항목에서 #}
     <details class="help-group" id="g-record"><summary>기록하기 <span class="muted">미팅 메모 · 파일 올리기 · 명함 · 할 일 · 검색</span></summary><div class="howto-list">
@@ -127,10 +182,10 @@
         <li><b>자동으로 받기:</b> 서버 담당자가 SAP 받기 작업을 등록해 두면 매주 목요일 영업기회 파이프라인 앱이 SAP에서 받은 엑셀을 저절로 가져와요. 가져오기 화면의 "자동 가져오기 (SAP)"에서 마지막 받기 결과를 볼 수 있어요. 실패했으면 그 주는 위 방법으로 손으로 올려 주세요.</li>
       </ol>
     </details>{% endif %}
-    <details id="upsell"><summary>본부 영업기회에서 업셀링 포인트 찾기</summary>
+    <details id="upsell"><summary>본부 영업기회에서 함께 제안할 것 찾기</summary>
       <ol>
         <li>왼쪽 메뉴 {{ ont.nav_group_label("dept-opportunities") }} › <a href="/dept-opportunities">본부 영업기회</a>에서 시작해요. <b>먼저 볼 건</b>에 아직 검토하지 않은 건이 다섯 줄까지 까닭(곧 마감, 새로 온 건, AI 추천 있음)과 함께 나와요. 첫 줄부터 열어요. 영업기회로 만든 건은 "{{ ont.DEPT_OPP_JOINED }}"으로 바뀌고 이 줄에서 빠져요. "AI 업셀링 브리핑"과 "숫자와 표"는 그 아래에 접혀 있고, 숫자를 누르면 그 조건의 목록이 열려요. 목록의 "사업분류로 묶기"는 사업분류별로 접어 보여 줘요.</li>
-        <li>건을 열어 <b>업셀링 후보 솔루션</b>을 붙여요. "+ 후보 추가"로 고르고 이유를 한 줄 적거나, "AI 업셀링 포인트"(목록의 "미검토 건 AI 추천"은 한 번에 30건)가 낸 초안에서 <b>반영</b>을 눌러요. AI는 초안만 내고, 반영해야 후보가 돼요. 반대로 솔루션 상세의 "본부 건 찾기"는 그 솔루션을 붙일 만한 건을 찾아 줘요.</li>
+        <li>건을 열어 <b>함께 제안할 솔루션</b>을 골라요. "AI에게 추천받기"(목록의 "미검토 건 AI 추천"은 한 번에 30건)가 낸 것에서 <b>이걸로</b>를 누르거나, "직접 고르기"로 고르고 이유를 한 줄 적어요. AI는 초안만 내고, 눌러야 골라져요. 반대로 솔루션 상세의 "본부 건 찾기"는 그 솔루션을 붙일 만한 건을 찾아 줘요.</li>
         <li>맞는 건이 있으면 건 상세의 <b>영업기회 만들기</b>로 우리 영업기회를 만들어요. 이름·금액·발주처가 채워져 있어요. 금액처럼 접힌 값은 "나중에 채워도 돼요" 줄에 "채운 칸"으로 보여요. 저장해도 본부 건의 검토 상태와 고객은 바뀌지 않아요. 이야기만 나눴으면 <b>활동 기록 쓰기</b>로 그 건과 솔루션이 미리 이어진 활동 기록을 남겨요. 해당 없는 건은 검토 상태를 "해당 없음"으로 둬요. 발주처와 이름이 비슷한 고객은 안내만 하니 맞으면 [잇기]를 눌러요.</li>
         <li><b>업셀링 테마</b> 탭의 "테마 다시 찾기"는 영업중 건 전체에서 비슷한 흐름을 묶어 줘요. 우리 솔루션이 없는 테마는 "발굴 아이디어"로 나오고, <b>솔루션 접수로 보내기</b>는 솔루션 만들기 화면을, <b>리서치 키워드에 더하기</b>(관리자)는 리서치 설정의 "주제 추가"를 미리 채워 열어 줘요. 저장은 사람이 해요.</li>
         <li>본부 영업기회는 본부가 영업하는 건이라 우리 {{ ont.label("opportunity") }} 숫자와 업무 보고에 세지 않아요. "영업기회 만들기"로 만든 우리 {{ ont.label("opportunity") }}부터 세요.</li>
@@ -383,66 +438,7 @@
     </details>{% endif %}
     {% endif %}
     </div></details>
-  </div>
-</section>
-
-<section class="card stack help-flow" aria-labelledby="h-flow">
-  <details class="help-sec"><summary><h2 id="h-flow">업무 흐름</h2> <span class="muted">파트너에서 프로젝트까지</span></summary>
-  <p class="muted">위 줄은 솔루션을 찾아 제안에 쓸 수 있게 준비하는 흐름, 아래 줄은 고객과 이야기해 수주와 사업까지 가는 흐름이에요. 두 줄은 솔루션에서 만나요.</p>
-  <div class="flowrow" role="group" aria-label="솔루션 준비 흐름">
-    <span class="flow-title">준비</span>
-    <ol class="flowline">
-      <li><a class="fnode" href="/partners">{{ ont.label("partner") }}</a></li>
-      <li><a class="fnode" href="/solutions">{{ ont.label("solution") }}</a>
-        <ol class="substeps" aria-label="준비 단계">{% for code in ont.STAGE_FLOW %}<li><a href="/solutions?stage={{ code }}">{{ ont.STAGES[code] }}</a></li>{% endfor %}</ol></li>
-    </ol>
-  </div>
-  <div class="flowrow" role="group" aria-label="영업 흐름">
-    <span class="flow-title">영업</span>
-    <ol class="flowline">
-      <li><a class="fnode" href="/activities">{{ ont.label("activity") }}</a></li>
-      <li><a class="fnode" href="/needs">{{ ont.label("customer_need") }}</a></li>
-      <li><a class="fnode" href="/opportunities">{{ ont.label("opportunity") }}</a></li>
-      <li><a class="fnode" href="/proposals">{{ ont.label("proposal") }}</a></li>
-      <li><a class="fnode" href="/opportunities?stage=won">{{ ont.OPPORTUNITY_STAGES["won"] }}</a></li>
-      <li><a class="fnode" href="/contracts">{{ ont.label("contract") }}</a></li>
-      <li><a class="fnode" href="/projects">{{ ont.label("project") }}</a></li>
-    </ol>
-  </div>
-  <p class="flow-bm"><a class="fnode alt" href="/bms">{{ ont.label("bm") }}</a>
-    <span class="muted">{{ ont.TYPES["bm"].description }}. {{ ont.label("solution") }}·{{ ont.label("opportunity") }}·{{ josa(ont.label("project"), "와/과") }} 이어 둘 수 있어요.</span></p>
-  <p class="muted flow-sum">{{ josa(ont.label("opportunity"), "이/가") }} 수주되면 품의 결재일을 적고, 계약서를 올리고, {{ josa(ont.label("project"), "을/를") }} 만들어요. 순서를 꼭 지킬 필요는 없어요. {{ josa(ont.label("proposal"), "은/는") }} 고객(과 {{ ont.label("opportunity") }}·{{ ont.label("project") }})을 대상으로 만들어요. {{ josa(ont.label("solution"), "은/는") }} {{ ont.label("activity") }}·{{ ont.label("opportunity") }}·{{ ont.label("proposal") }}에서 다시 만나요.</p>
-  </details>
-</section>
-
-<section class="card stack" aria-labelledby="h-terms">
-  <details class="help-sec"><summary><h2 id="h-terms">용어</h2> <span class="muted">솔루션, 영업기회, 제안 건</span></summary>
-  <dl class="glossary">
-    {% for g in glossary %}
-    <div class="gl-row"><dt>{% if g.url %}<a href="{{ g.url }}">{{ g.label }}</a>{% else %}{{ g.label }}{% endif %}</dt><dd>{{ g.text }}</dd></div>
-    {% endfor %}
-  </dl>
-  </details>
-</section>
-
-<section class="card stack" aria-labelledby="h-stages">
-  <details class="help-sec"><summary><h2 id="h-stages">단계</h2> <span class="muted">준비 단계, 영업 단계, 사업방식</span></summary>
-  {% for b in stage_blocks %}
-  <h3>{{ b.title }}</h3>
-  <dl class="glossary" id="help-{{ b.key }}">
-    {% for name, text in b.rows %}<div class="gl-row"><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}
-  </dl>
-  {% if b.key == "business_type" %}<p class="muted help">{{ ont.label("solution") }}에는 가능한 방식을 모두(방식마다 메모 가능), {{ ont.label("bm") }}에는 대표 방식 하나를, {{ ont.label("opportunity") }}와 {{ ont.label("proposal") }}에는 고객과 검토하는 방식을 골라요. AI가 소개 초안·올리기 정리에서 사업방식을 제안하면 미리 체크되어 보이고, 저장은 사람이 해요.</p>{% endif %}
-  {% endfor %}
-  <h3>"이야기된 / 검토한 / 제안된"</h3>
-  <dl class="glossary" id="help-relation-words">
-    {% for name, text in relation_words %}<div class="gl-row"><dt>{{ name }}</dt><dd>{{ text }}</dd></div>{% endfor %}
-  </dl>
-  </details>
-</section>
-
-<section class="card stack" aria-labelledby="h-keys">
-  <details class="help-sec"><summary><h2 id="h-keys">단축키</h2> <span class="muted">키보드로 빠르게</span></summary>
+    <details class="help-keys"><summary id="h-keys">단축키 <span class="muted">키보드로 빠르게</span></summary>
   <dl class="keys">
     <div><dt><kbd>/</kbd></dt><dd>전체 검색칸으로 이동 (입력칸 밖에서)</dd></div>
     <div><dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>어디서든 전체 검색칸으로 이동 (Mac은 <kbd>⌘</kbd> + <kbd>K</kbd>). "과제", "보고"처럼 적으면 검색 미리보기 맨 아래에 "+ 과제 만들기", "+ 업무 보고 만들기" 같은 줄이 나와요</dd></div>
@@ -455,5 +451,8 @@
     <div><dt><kbd>?</kbd></dt><dd>어디서든 단축키 표 열기</dd></div>
   </dl>
   </details>
+  </div>
+  </details>
 </section>
+</div>
 {% endblock %}

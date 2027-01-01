@@ -102,6 +102,63 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     assert (p.won_amount, p.won_approved_on) == (35 * EOK // 10, date(2027, 1, 5))
 
 
+def test_an_amount_changed_by_hand_is_never_hidden(db, world):
+    """금액 줄은 채워 둔 예상 금액 그대로일 때만 결재일을 적기 전까지 감춘다. 고친 금액은 결재일 없이도 저장되므로, 까닭을 빠뜨려 다시 그린 화면에서도 보인다."""
+    o = _opp(db, world, amount=35 * EOK // 10)
+    me, url = world["me"], f"/opportunities/{o.id}/close"
+    first = me.get(f"{url}?to=won").text
+    f = _fields(first, url)
+    again = me.post(url, data={**f, "reason": ""}).text
+    changed = me.post(url, data={**f, "won_amount": "3.2억", "reason": ""})
+    assert "data-with-day" in first and "data-with-day" in again
+    assert changed.status_code == 400 and "data-with-day" not in changed.text and "3억 2천만 원" in changed.text and _fields(changed.text, url)["won_amount"] == ["3.2억"]
+    assert "data-with-day" not in me.post(url, data={**f, "won_amount": "", "reason": ""}).text  # 지운 것도 고친 것
+    o.won_amount = 3 * EOK  # 이미 적어 둔 수주 금액도 보인다
+    db.commit()
+    assert "data-with-day" not in me.get(f"{url}?to=won").text
+
+
+def test_win_page_says_which_year_when_it_is_not_this_one(db, world):
+    o = _opp(db, world, amount=35 * EOK // 10)
+    me, url = world["me"], f"/opportunities/{o.id}/close"
+    f = _fields(me.get(f"{url}?to=won").text, url)
+    line = re.compile(r'<p class="muted help wide" data-year-of="f-won_approved_on" data-year="(\d{4})" aria-live="polite"( hidden)?>([^<]*)</p>')
+    year, hidden, say = line.search(me.get(f"{url}?to=won").text).groups()
+    assert hidden and not say
+    last = int(year) - 1
+    assert line.search(me.post(url, data={**f, "won_approved_on": f"{last}-12-20", "reason": ""}).text).groups() == (year, None, f"{last}년 실적이에요.")
+    r = me.post(url, data={**f, "won_approved_on": f"{last}-12-20", "reason": "other"})
+    assert f"수주는 저장됐어요. {last}년 실적이에요." in r.text
+
+
+def test_the_reason_note_is_written_in_the_edit_screen(db, world):
+    """이긴 까닭의 메모: 수주로 바꾸는 화면에서 뺀 칸이 고치기의 "수주 확정" 묶음에 있다. 칸이 없는 폼은 적어 둔 메모를 건드리지 않는다."""
+    o = _opp(db, world, stage="won", close_reason="other", close_note="처음 메모")
+    me, url = world["me"], f"/opportunities/{o.id}"
+    page = me.get(f"{url}/edit").text
+    fold = page.split('id="win"', 1)[1].split("</details>", 1)[0]
+    f = _fields(page, url)
+    assert 'name="note"' in fold and f["note"] == ["처음 메모"]
+    me.post(url, data={k: v for k, v in f.items() if k != "note"})
+    db.refresh(o)
+    assert o.close_note == "처음 메모"
+    me.post(url, data={**_fields(me.get(f"{url}/edit").text, url), "note": " 끝까지 믿고 맡김 "})
+    db.refresh(o)
+    assert (o.stage, o.close_reason, o.close_note) == ("won", "other", "끝까지 믿고 맡김")
+    wrong = me.post(url, data={**_fields(me.get(f"{url}/edit").text, url), "note": "쓰던 메모", "name": ""})
+    assert wrong.status_code == 400 and _fields(wrong.text, url)["note"] == ["쓰던 메모"]
+    clash = me.post(url, data={**f, "note": "늦은 메모"})  # 먼저 열어 둔 화면: 덮지 않고 견주어 보인다
+    db.refresh(o)
+    assert clash.status_code == 409 and o.close_note == "끝까지 믿고 맡김" and _fields(clash.text, url)["note"] == ["늦은 메모"]
+    o.stage, o.close_reason, o.close_note = "proposing", "", ""
+    db.commit()
+    page = me.get(f"{url}/edit").text
+    assert 'name="note"' not in page
+    me.post(url, data={**_fields(page, url), "note": "끼워 넣은 글"})  # 진행 중인 건에는 사유 메모가 없다
+    db.refresh(o)
+    assert o.close_note == ""
+
+
 def test_losing_page_keeps_the_note_open(db, world):
     o = _opp(db, world)
     page = world["me"].get(f"/opportunities/{o.id}/close?to=lost").text

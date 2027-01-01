@@ -75,9 +75,6 @@ def test_undo_from_an_old_screen_is_refused(world, db, case):
     r = _press(world, url, wanted, seen)
     page = world["me"].get(r.headers["location"]).text
     undo = re.search(r'<form[^>]*class="stage-undo".*?</form>', page, re.S)
-    if "/bms/" in url:  # 신규 사업에는 단계 되돌리기가 없다
-        assert undo is None
-        return
     assert f'name="seen" value="{wanted}"' in undo.group(0)
     setattr(obj, field, moved)
     db.commit()

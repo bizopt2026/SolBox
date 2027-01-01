@@ -517,6 +517,11 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
     return first["guess"] and (won_amount or "").strip() == first["text"]
 
 
+def untouched_amount(opp: Opportunity, won_amount: str) -> bool:
+    """수주로 바꾸는 화면의 금액이 저장할 것이 없는 처음 그대로인가 (채워 둔 예상 금액이거나 빈 칸). 이때만 결재일을 적기 전까지 감춘다."""
+    return opp.won_amount is None and (won_amount or "").strip() == won_amount_first(opp)["text"]
+
+
 WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
 
 
