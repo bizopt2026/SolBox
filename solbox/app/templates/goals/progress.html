@@ -30,7 +30,7 @@
   <details class="goal-fold">
     <summary>센 기록 {{ m.count }}건</summary>
     <div class="tablewrap"><table class="list-table">
-      <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("검토 완료일" if m.code == "proposal" else "준비된 날") }}</th>{% if m.code == "won" %}<th class="col-sec">확정 금액</th>{% elif m.code == "joint" %}<th class="col-sec">함께한 곳</th>{% endif %}</tr></thead>
+      <thead><tr><th>기록</th><th class="col-sec">{{ "결재일" if m.code in ("won", "joint") else ("검토 완료일" if m.code == "proposal" else "준비된 날") }}</th>{% if m.code == "won" %}<th class="col-sec">수주 금액</th>{% elif m.code == "joint" %}<th class="col-sec">함께한 곳</th>{% endif %}</tr></thead>
       <tbody>
       {% for r in m.rows %}
         <tr>
