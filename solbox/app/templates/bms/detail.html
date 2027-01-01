@@ -15,7 +15,7 @@
 {% set ns_stage = bm.dev_stage or "-" %}
 {% include "_next_step.html" %}
 {% if is_new %}
-{{ stage_path(url ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), "bm_dev_stage", ont.prop("bm", "dev_stage"), ns=ns, undo=request.query_params.get("prev") if flash else none) }}
+{{ stage_path(url ~ "/stage", ont.BM_DEV_FLOW, ont.BM_DEV_STAGES, bm.dev_stage, ("dropped",), "bm_dev_stage", ont.prop("bm", "dev_stage"), ns=ns, undo=stage_undo | default(none)) }}
 {% endif %}
 {% set btype %}{% if bm.business_type in ont.BUSINESS_TYPES %}{{ ont.BUSINESS_TYPES[bm.business_type] }}{% endif %}{% endset %}
 {% set now %}{% if summary and summary.open %}{{ summary.open }}건{% if summary.open_amount %} · {{ money.format_amount(summary.open_amount) }}{% endif %}{% endif %}{% endset %}

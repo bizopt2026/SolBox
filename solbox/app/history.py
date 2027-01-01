@@ -223,19 +223,48 @@ def _drop_pair(db: Session, rows, old_of, new_of, user_id) -> bool:
     return True
 
 
-def _solution_round_trip(db: Session, solution: Solution, field: str, user_id) -> bool:
-    rows = db.scalars(select(SolutionChange).where(SolutionChange.solution_id == solution.id, SolutionChange.field == field)
-                      .order_by(SolutionChange.id.desc()).limit(2)).all()
-    return _drop_pair(db, rows, lambda r: r.old_value, lambda r: r.new_value, user_id)
+def _field_round_trip(db: Session, obj, field: str, user_id) -> bool:
+    return _drop_pair(db, _last_changes(db, obj, field, 2), lambda r: r.old_value, lambda r: r.new_value, user_id)
 
 
 def cancel_field_round_trip(db: Session, solution: Solution, user_id) -> bool:
     """한눈판의 되돌리기로 분야가 돌아왔으면 그 왕복 두 줄을 지운다 (단계와 같은 규칙). 커밋은 부르는 쪽."""
-    return _solution_round_trip(db, solution, "field_id", user_id)
+    return _field_round_trip(db, solution, "field_id", user_id)
+
+
+STAGE_FIELDS = {BM: "dev_stage", Solution: "stage"}  # 단계 버튼과 되돌리기가 바꾸는 칸 (영업기회는 단계 이력 표가 따로다: `opportunities.undo_from`)
+
+
+def _last_changes(db: Session, obj, field: str, limit: int) -> list:
+    """이 기록의 칸 하나가 바뀐 이력, 최신부터."""
+    _, model, _, key = TARGETS[type(obj)]
+    return list(db.scalars(select(model).where(getattr(model, key) == obj.id, model.field == field).order_by(model.id.desc()).limit(limit)))
+
+
+def last_stage_change(db: Session, obj):
+    return next(iter(_last_changes(db, obj, STAGE_FIELDS[type(obj)], 1)), None)
+
+
+def undo_from(db: Session, obj, prev: str, user_id) -> int | None:
+    """솔루션과 신규 사업의 단계 되돌리기를 낼 수 있으면 그 이력 번호, 아니면 None (영업기회와 같은 규칙):
+    마지막 단계 변경이 내가 `prev` 에서 지금 단계로 옮긴 것일 때만. 화면은 이 번호를 `change` 로 보낸다."""
+    last, now = last_stage_change(db, obj), getattr(obj, STAGE_FIELDS[type(obj)])
+    return last.id if last is not None and user_id is not None and (last.old_value, last.new_value, last.changed_by_id) == (prev, now, user_id) else None
+
+
+def undo_moved(db: Session, obj, stage: str, undo: str, change: str, user_id) -> bool:
+    """누른 되돌리기가 이제 맞지 않나: 내가 본 그 단계 변경이 마지막이 아니거나 내가 한 것이 아니면 참이고, 부르는 쪽은 바꾸지 않고 `stage_moved` 로 알린다."""
+    if not undo or getattr(obj, STAGE_FIELDS[type(obj)]) == stage:
+        return False
+    mine = undo_from(db, obj, stage, user_id)
+    if mine is not None and change in ("", str(mine)):
+        return False
+    db.rollback()
+    return True
 
 
 def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
-    """되돌리기로 단계가 처음 값으로 돌아왔으면 그 왕복 두 줄을 이력에서 지운다 (솔루션 발굴 단계·영업기회 단계).
+    """되돌리기로 단계가 처음 값으로 돌아왔으면 그 왕복 두 줄을 이력에서 지운다 (솔루션 준비 단계·신규 사업 단계·영업기회 단계).
     영업기회는 "이번 주 움직임"(`opportunities.week_moves`)이 이 표를 세므로 왕복이 +1 −1 로 남지 않는다. 커밋은 부르는 쪽."""
     from app.models import OpportunityStageChange
 
@@ -243,6 +272,6 @@ def cancel_stage_round_trip(db: Session, obj, user_id) -> bool:
         rows = db.scalars(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == obj.id)
                           .order_by(OpportunityStageChange.id.desc()).limit(2)).all()
         return _drop_pair(db, rows, lambda r: r.from_stage, lambda r: r.to_stage, user_id)
-    if isinstance(obj, Solution):
-        return _solution_round_trip(db, obj, "stage", user_id)
+    if type(obj) in STAGE_FIELDS:
+        return _field_round_trip(db, obj, STAGE_FIELDS[type(obj)], user_id)
     return False

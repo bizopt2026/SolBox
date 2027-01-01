@@ -289,3 +289,4 @@ flowchart LR
 | 2027-01-01 | `said.saved_with_win`·`ask_undo_win`: 수주로 바꾼 뒤 되돌리기의 물음과 함께 적은 값. 주소는 단계 버튼의 되돌리기와 같음. DB 변경 없음 | 수주 되돌리기 PR |
 | 2027-01-01 | `said.saved_url`·`newest`: `/next-step`·`/win-date` 가 이번 저장의 이력 번호를 `?saved=` 로 넘기고 알림은 그 저장만 되돌림. 칸 이력에 `joint_with` 를 더함(표 구조는 그대로) | 이번 저장만 되돌리기 PR |
 | 2027-01-01 | 상세의 단계 길을 `_look_stage.html` `stage_path` 하나로 모으고 `opportunities/_stage_path.html` 을 지움. `new_customer.missing`, `proposals.SOLUTION_FIRST`, `app.js` 의 `data-keep-form`(적던 값을 그 창에만 기억). 주소·폼 이름·DB 변경 없음 | 다섯 번째 채점 고침 (단계·만들기) PR |
+| 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
