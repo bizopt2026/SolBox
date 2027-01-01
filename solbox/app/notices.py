@@ -485,6 +485,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
     "bm_dev_stage": _stage_notice("bm_dev_stage"),
+    "bm_dev_stage_undone": _undone_notice("bm_dev_stage"),
 }
 
 

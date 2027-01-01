@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import money, notices, ontology, opportunities as opps
+from app import history, money, notices, ontology, opportunities as opps
 from app.history import UNDO_WINDOW_MINUTES
 from app.korean import josa
 from app.models import Opportunity, OpportunityFieldChange, OpportunityStageChange, User
@@ -148,6 +148,23 @@ def _win(opp: Opportunity) -> str:
     return f"결재일을 적었어요. {year}년 수주에 {josa(money.format_amount(opp.won_amount), '이/가')} 들어갔어요."
 
 
+def _moved_first(db: Session, user: User, last) -> str:
+    """누른 것보다 먼저 단계를 바꾼 사람이 있으면 그 말, 내가 바꾼 것이면 빈 글 (표의 글 그대로)."""
+    who = db.get(User, last.changed_by_id) if last is not None and last.changed_by_id and last.changed_by_id != user.id else None
+    return f"{who.name or who.username} 님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." if who is not None else ""
+
+
+def for_stage(request, db: Session, user: User, obj, names) -> dict:
+    """솔루션과 신규 사업 상세의 단계 알림: {"flash", "stage_undo"} 가운데 있는 것만. 되돌리기는 내가 한 마지막 단계 변경일 때만 (`history.undo_from`)."""
+    flash = notices.from_request(request) if request.method == "GET" else None
+    if flash is None:
+        return {}
+    text = _moved_first(db, user, history.last_stage_change(db, obj)) if request.query_params.get(notices.PARAM, "") == "stage_moved" else ""
+    back_to = request.query_params.get("prev", "")
+    change = history.undo_from(db, obj, back_to, user.id) if back_to in names else None
+    return {**({"flash": {**flash, "text": text}} if text else {}), **({"stage_undo": {"stage": back_to, "change": change}} if change is not None else {})}
+
+
 def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_tasks: list, today: date) -> dict:
     """상세 화면의 알림을 이 영업기회의 값으로 다시 쓴다: {"flash", "undo"}. 알림이 없거나 더 말할 것이 없으면 빈 dict (표의 글 그대로).
     `said_undo` = {"action", "key"}: 되돌리기 폼이 보낼 주소와 값. `stage_undo` = {"stage", "change"}: 단계 되돌리기가 갈 단계와 그 단계 변경의 이력 번호."""
@@ -192,8 +209,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         text = f"그사이 {who.name or who.username} 님이 고쳐서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요." if who is not None else ""
     elif code == "stage_moved":
         last = max(opp.stage_changes, key=lambda ch: (ch.changed_at, ch.id), default=None)
-        who = db.get(User, last.changed_by_id) if last is not None and last.changed_by_id and last.changed_by_id != user.id else None
-        text = f"{who.name or who.username} 님이 먼저 단계를 바꿨어요. 지금 내용을 보여 드려요." if who is not None else ""
+        text = _moved_first(db, user, last)
     out: dict = {"flash": {**flash, "tone": tone, "text": text}} if text else {}
     back_to = request.query_params.get("prev", "")
     change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage else None
