@@ -137,14 +137,14 @@ def test_bid_memo_names_the_right_office(db):
 
 def test_past_deadline_no_longer_promises_a_result(user_client, db, monkeypatch):
     html = _goal_page(user_client, monkeypatch, today=date(2027, 9, 1))
-    assert _ask(html, "proposal") == ("기한이 지났어요. 6월 30일까지의 날짜만 더 셀 수 있어요.", None, None) and "6월 30일에 끝났어요" in _card(html, "proposal")
+    assert _ask(html, "proposal") == ("기한이 지났어요. 6월 30일까지의 날짜만 더 셀 수 있어요.", None, None) and "6월 30일까지 · 지났어요" in _card(html, "proposal")
     assert "실적에 들어가요" in _ask(html, "won")[0]  # 기한이 남은 지표는 그대로
 
 
 def test_a_year_opens_as_itself(user_client, monkeypatch):
     html = _goal_page(user_client, monkeypatch, url="/goals?year=2026")
-    assert "2026년에는 정해 둔 목표가 없어요." in html and 'href="/goals?year=2027"' in html and "goal-card" not in html
-    assert "goal-card" in _goal_page(user_client, monkeypatch, url="/goals?year=99999") and "goal-card" in _goal_page(user_client, monkeypatch, url="/goals")
+    assert "2026년에는 정해 둔 목표가 없어요." in html and 'href="/goals?year=2027"' in html and "goal-row" not in html
+    assert "goal-row" in _goal_page(user_client, monkeypatch, url="/goals?year=99999") and "goal-row" in _goal_page(user_client, monkeypatch, url="/goals")
 
 
 def test_review_date_says_whether_it_counted(world, db):

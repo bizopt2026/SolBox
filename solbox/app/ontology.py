@@ -384,7 +384,7 @@ GOAL_PENDING_TEXT = "재설정 중"
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "챙겨야 할 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
-OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "소식 없음"}
+OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
 OPPORTUNITY_STALE_TONES = {"overdue": "bad", "close_past": "bad", "no_next": "warn", "quiet": "warn"}
 # 단계별 확인 항목 (영업 B, 사용자 확정 2026-11-26). 코드는 운영 뒤 바꾸지 않는다 (이름만 고친다). 순서 그대로 보인다
 OPPORTUNITY_CHECKLIST: dict[str, tuple[tuple[str, str], ...]] = {

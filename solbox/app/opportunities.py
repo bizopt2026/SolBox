@@ -641,7 +641,7 @@ def stale_text(code: str, opp, today, last_touch) -> str:
     if code == "close_past":
         return f"예상 수주일 지남 ({short_date(opp.expected_close, today)})"
     if code == "quiet":
-        return f"{(today - last_touch).days}일째 소식 없음"  # 기준일은 마지막 활동(없으면 만든 날)
+        return f"{(today - last_touch).days}일째 연락 없음"  # 기준일은 마지막 활동(없으면 만든 날)
     if code == "no_next" and not opp.next_step and getattr(opp, "next_step_due", None) is not None:
         return f"다음 할 일 없음 (날짜만 {short_date(opp.next_step_due, today)})"  # 옛 자료: 날짜만 저장된 건 (F1)
     return ontology.OPPORTUNITY_STALE_REASONS[code]
@@ -657,7 +657,7 @@ def activity_touches(db: Session, opps: Iterable[Opportunity]) -> dict[int, obje
 
 
 def last_touches(db: Session, opps: Iterable[Opportunity], activity: dict | None = None) -> dict[int, object]:
-    """멈춘 사유("N일째 소식 없음")를 세는 기준일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다.
+    """멈춘 사유("N일째 연락 없음")를 세는 기준일: max(연결된 활동 기록 일자, 만든 날). 질의 수는 건수와 무관하다.
     `activity` 는 이미 구한 `activity_touches` (다시 묻지 않게)."""
     opps = list(opps)
     latest = activity if activity is not None else activity_touches(db, opps)

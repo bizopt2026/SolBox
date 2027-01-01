@@ -76,8 +76,8 @@ def test_customer_detail_primary_is_activity_and_follow_ups_are_rows(user_client
 def test_analysis_shows_current_pipeline(user_client, db):
     _opp(db, amount=1000)
     page = user_client.get("/opportunities/analysis").text
-    assert "지금 파이프라인" in page and "지난 기간 돌아보기" in page
-    assert page.index("지금 파이프라인") < page.index("지난 기간 돌아보기")
+    assert "먼저 볼 건" in page and "지난 기간 돌아보기" in page
+    assert page.index("먼저 볼 건") < page.index("수주 예정 달") < page.index("지난 기간 돌아보기")
 
 
 def test_prefill_chip_can_be_removed(user_client, db):

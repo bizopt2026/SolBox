@@ -179,7 +179,7 @@ GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이
     ("자료 올리기", "솔루션 소개서나 회의 메모를 올리면 AI가 정리해요.", "/intake/new"),
     ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
     ("영업기회로 관리하기", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
-    ("수주 적기", "품의 결재일을 적으면 목표 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"),
+    ("수주 적기", "수주한 건을 골라 결재일을 적으면 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}&pick=won"),  # pick=won: 수주할 건을 고르는 목록
 )
 
 

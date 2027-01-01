@@ -255,20 +255,22 @@ def list_opportunities(
     moved_href = ("/opportunities?" + urlencode(keep_mv + ([] if moved_on else [("moved", "week")]))).rstrip("?")
     board = view == "board"
     columns = opps.board_columns(board_rows, now, opps.week_moves(db, now)) if board else []
-    nexts = next_step.for_opportunities(db, user, [o for col in columns for o in col["cards"]] if board else pg.items, now)  # 그리는 줄만 한 번에
+    nexts = {} if board else next_step.for_opportunities(db, user, pg.items, now)  # 그리는 줄만 한 번에. 보드 카드는 적어 둔 할 일만 말한다
     why = {o.id: {c: opps.stale_text(c, o, now, touches[o.id]) for c in opps.stale_reasons(o, now, touches[o.id])} for o in pg.items}  # 표: 까닭마다 그 칸에서 글자로 말한다
-    # 보드 카드의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
-    shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
-                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else [])}
+    # 보드 카드의 둘째 줄: 할 일 줄이 이미 말한 까닭(날짜 지남, 할 일 없음)은 뺀다. 걸러 보기와 건수는 모든 까닭 그대로다
+    shown_stale = {o.id: [opps.stale_text(c, o, now, touches[o.id]) for c in opps.stale_reasons(o, now, touches[o.id]) if c not in ("overdue", "no_next")]
+                   for o in (board_rows if board else [])}
     view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
     if board:
+        undo_opp, closed = _board_undo(db, request), opps.recent_closes(board_rows, now, db)
+        open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
-                      columns=columns, closed=opps.recent_closes(board_rows, now, db),
-                      hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=_board_undo(db, request), **common)
+                      columns=columns, closed=closed, open_stage=open_stage,
+                      hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=undo_opp, **common)
     return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
                   who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
                   why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
@@ -303,12 +305,14 @@ def analysis(request: Request, period: str = "", team: str = "", user: User = De
     team_raw = "" if team_key is None else str(team_key)
     ai_job, ai_done = pipeline_tasks.find_jobs(db, stats["period"], team_raw)
     team_name = "전체" if team_key is None else (ps.NO_TEAM if team_key == ps.TEAM_NONE else next(t.name for t in team_list if t.id == team_key))
-    now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 파이프라인 (6차 비평 F29)
+    now_pipe = ps.current_pipeline(db, team_key, now)  # 기간과 상관없는 지금 (6차 비평 F29)
+    # 위 숫자를 누르면 그 단계의 표로: 표에서 같은 팀만 볼 수 있을 때만 (전체, 내 팀). 다른 팀을 골랐으면 글로만 보인다 (누른 곳의 건수가 다르지 않게)
+    now_who = "" if team_key is None else "&who=team" if team_key == user.team_id else None
     won = ps.wins(db, user, stats["period"], team_key, now)  # 이긴 건의 솔루션 조합과 출발점 (2027-01-01). AI 해석에 주는 숫자(stats)에는 넣지 않는다
     wins = {"combos": ps.combos(db, won, user), "rows": won[:ps.WINS_SHOWN], "origins": lineage.origins(db, user, won[:ps.WINS_SHOWN]), "gaps": {i: n for i, n in lineage.amount_notes(db, user, won).items() if n.sure},
             "names": {o.id: o.name for o in won}, "shown": ps.COMBOS_SHOWN, "amount": ps.won_amount, "day": lineage.activity_day}
-    return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), period_tabs=period_tabs, now_pipe=now_pipe,
-                  team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now,
+    return render(request, "opportunities/analysis.html", wins=wins, stats=stats, chart=ps.month_chart(stats["months"]), chart_narrow=ps.month_chart(stats["months"], width=340, height=230), period_tabs=period_tabs, now_pipe=now_pipe,
+                  team_tabs=team_tabs, team_key=team_key, team_name=team_name, money=money, generated=datetime.now(), today=now, now_who=now_who, read=ps.readings(stats, now_pipe),
                   team_raw=team_raw, ai_job=ai_job, ai_done=ai_done)
 
 
