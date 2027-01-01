@@ -3,10 +3,10 @@
 {% block title %}팀 대화{% endblock %}
 {# 받은 함 › 팀 대화 (2026-12-31, 디자인팀 기준 5번). 줄을 누르면 그 기록이 열리고 그 글이 옅은 바탕으로 보인다 (주소의 #chat-m-번호). 글은 글자 그대로 그린다 (|safe 금지) #}
 {% block content %}
-{{ list_head("팀 대화", pg, "", sub=(team.name ~ "만 봐요.") if team else no_team) }}
+{{ list_head("팀 대화", pg, "", sub=(team.name ~ "만 봐요.") if team else none) }}
 {% if team %}
 <div class="t-inbox-tools">{{ seg(tabs, "팀 대화") }}
-  <form method="post" action="/team-chat/read-all" class="inline-form"><button type="submit" class="ghost"{% if not new %} disabled{% endif %}>모두 읽음</button></form></div>
+  {% if new or pg.items %}<form method="post" action="/team-chat/read-all" class="inline-form"><button type="submit" class="ghost"{% if not new %} disabled{% endif %}>모두 읽음</button></form>{% endif %}</div>
 {% if pg.items %}
 <ul class="t-inbox">
   {% for r in pg.items %}<li><a href="{{ r.href }}">
@@ -16,6 +16,7 @@
   </a></li>{% endfor %}
 </ul>
 {{ pager(pg, request) }}
-{% else %}<div class="empty"><p class="muted">{{ {"me": "나를 부른 글이 없어요.", "joined": "아직 낀 대화가 없어요.", "team": "우리 팀 대화가 아직 없어요. 영업기회나 고객을 열어 첫 글을 남겨 보세요."}[view] }}</p></div>{% endif %}
+{% else %}<div class="empty t-empty"><p><b>{{ {"me": "아직 온 글이 없어요", "joined": "아직 낀 대화가 없어요", "team": "우리 팀 대화가 아직 없어요"}[view] }}</b></p><p class="muted">고객이나 영업기회 화면에서 팀에 글을 남길 수 있어요.</p><a class="button" href="/opportunities">영업기회 보기</a></div>{% endif %}
+{% else %}<div class="empty t-empty"><p><b>{{ no_team }}</b></p><p class="muted">관리자에게 팀을 정해 달라고 해 주세요.</p></div>
 {% endif %}
 {% endblock %}

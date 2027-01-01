@@ -1,39 +1,43 @@
 {% extends "base.html" %}
-{% from "_macros.html" import detail_head, meta_card, pill %}
+{% from "_macros.html" import page_header, meta_card, pill %}
+{% from "_look.html" import key_info, more, delete_line, has_materials with context %}
 {% from "_related.html" import related_card, main_cards %}
-{% from "_materials.html" import material_card %}
+{% from "_materials.html" import material_card with context %}
 {% block title %}{{ s.title }}{% endblock %}
+{# 사업 방향 상세. 새 모양 (2027-01-01, 모양 규칙 7-8 다): 지금 할 일(남은 과제) → 왼쪽(합의 내용 · 배경 · 과제 · AI 대화), 오른쪽(핵심 정보 · 이어진 것 · 자료) → 더 보기 #}
 {% block content %}
-{% set status_badges %}{{ pill("strategy_status", s.status) }}{% if active %} <span class="badge tone-ok">잣대로 쓰는 중</span>{% endif %}{% endset %}
-{{ detail_head(s.title, "/strategies", s, can_delete, crumbs=ui.crumbs("strategy", s.title), status=status_badges) }}
+<div class="detail-look">
+{% call page_header(s.title, crumbs=ui.crumbs("strategy", s.title), cls="detail") %}<a class="button ghost" href="/strategies/{{ s.id }}/edit">고치기</a>{% endcall %}
 {% include "_next_step.html" %}
+{% set state %}{{ ont.STRATEGY_STATUSES.get(s.status, s.status) }}{% if active %} <small class="muted">AI가 이 방향을 잣대로 쓰는 중</small>{% elif s.status == "agreed" %} <small class="muted">기간 밖이라 지금은 잣대로 쓰지 않아요</small>{% endif %}{% endset %}
+{% set period %}{% if s.period_start or s.period_end %}{{ kdate(s.period_start) if s.period_start else "" }} ~ {{ kdate(s.period_end) if s.period_end else "" }}{% else %}기간 없음{% endif %}{% endset %}
+{% set side_material = has_materials("strategy", s) | trim %}
+{% set owner_url = "/strategies/" ~ s.id %}
 <div class="dgrid">
+  {{ key_info([(ont.prop("strategy", "status"), state), (ont.prop("strategy", "period"), period), (ont.prop("strategy", "instructions"), s.instructions)], edit="/strategies/" ~ s.id ~ "/edit") }}
   <div class="dmain">
-    {% set cw_code, cw_obj = "strategy", s %}{% include "cowork/_panel.html" %}
     <section class="card stack" aria-labelledby="h-consensus">
-      <header class="card-head"><h2 id="h-consensus">{{ ont.prop("strategy", "consensus") }}</h2><a class="button small ghost" href="/strategies/{{ s.id }}/edit">고치기</a></header>
-      {% if s.consensus %}<div class="md">{{ s.consensus | md }}</div>{% else %}<p class="muted">아직 합의 내용이 없어요. AI가 이 방향을 잣대로 쓰려면 합의 내용을 적고 상태를 "합의"로 바꿔 주세요.</p>{% endif %}
-      {% if not active and s.status == "agreed" %}<p class="muted help">기간 밖이라 지금은 잣대로 쓰지 않아요.</p>{% endif %}
+      <header class="card-head"><h2 id="h-consensus">{{ ont.prop("strategy", "consensus") }}</h2></header>
+      {% if s.consensus %}<div class="md">{{ s.consensus | md }}</div>{% else %}<p class="muted">아직 합의 내용이 없어요. "고치기"에서 합의 내용을 적고 상태를 "합의"로 바꾸면 AI가 이 방향을 잣대로 써요.</p>{% endif %}
     </section>
     {% if s.body %}
     <section class="card stack" aria-labelledby="h-body"><h2 id="h-body">{{ ont.prop("strategy", "body") }}</h2><div class="md">{{ s.body | md }}</div></section>
     {% endif %}
-    {{ main_cards(main) }}
+    {{ main_cards(main, show_empty=false) }}
+    {% set cw_code, cw_obj = "strategy", s %}{% include "cowork/_panel.html" %}
   </div>
-  <aside class="daside" aria-label="공간 정보">
-    <section class="card stack" aria-labelledby="h-props">
-      <h2 id="h-props">공간 정보</h2>
-      <dl class="props compact">
-        <dt>{{ ont.prop("strategy", "period") }}</dt><dd>{% if s.period_start or s.period_end %}{{ kdate(s.period_start) if s.period_start else "" }} ~ {{ kdate(s.period_end) if s.period_end else "" }}{% else %}기간 없음{% endif %}</dd>
-        <dt>{{ ont.prop("strategy", "instructions") }}</dt><dd>{{ s.instructions or "–" }}</dd>
-      </dl>
-    </section>
-    {{ material_card("strategy", s, help="붙인 자료는 이 방향의 AI 대화가 먼저 읽고, 쓴 문장마다 출처를 달아요.") }}
-    {% set owner_url = "/strategies/" ~ s.id %}{% include "_workspace_files.html" %}
-    {% include "_workspace_changes.html" %}
+  <aside class="daside" aria-label="이어진 것과 자료">
     {{ related_card(related, hide_empty=true) }}
+    {% if side_material %}{{ material_card("strategy", s, help="붙인 자료는 이 방향의 AI 대화가 먼저 읽고, 쓴 문장마다 출처를 달아요.") }}{% endif %}
+    {% include "_workspace_files.html" %}
+  </aside>
+  {% call more(["참고할 리서치 자료" if not side_material, "이력" if changes or link_history or text_history, "기록 정보", "지우기" if can_delete]) %}
+    {% if not side_material %}{{ material_card("strategy", s, help="붙인 자료는 이 방향의 AI 대화가 먼저 읽고, 쓴 문장마다 출처를 달아요.") }}{% endif %}
+    {% include "_workspace_changes.html" %}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {{ meta_card(meta) }}
-  </aside>
+    {% if can_delete %}{{ delete_line("/strategies", s, delete_impact(s), backup_left_note()) }}{% endif %}
+  {% endcall %}
+</div>
 </div>
 {% endblock %}

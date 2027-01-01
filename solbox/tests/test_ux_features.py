@@ -408,7 +408,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
         assert ontology.STAGES[stage] in flow
     for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "사업 모델"):
         assert label in flow
-    how = page.split('class="howto"')[1]
+    how = page.split('id="h-how"')[1]
     for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (품의 결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
         assert title in how
     # 안내가 가리키는 화면은 실제로 열린다
@@ -423,9 +423,10 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
 def test_help_starts_with_five_questions(user_client, admin_client):
     """도움말은 자주 묻는 다섯 가지만 먼저, 나머지는 접는다 (2027-01-01). 접힌 것은 스크립트 없이도 펴진다."""
     page = user_client.get("/help").text
-    faq = page[page.index('class="card stack help-faq"'):]
+    faq = page[page.index('class="card help-faq"'):]
     faq = faq[:faq.index("</section>")]
-    assert faq.count("<h3>") == 5 and page.index("help-faq") < page.index('id="h-how"') < page.index("help-flow")
+    assert faq.count('<details class="faq-q">') == 5 and page.index("help-faq") < page.index("help-flow") < page.index('id="h-terms"') < page.index('id="h-how"') < page.index('id="h-keys"')
+    assert all(x.count("<a ") == 1 for x in faq.split("<details")[1:])  # 답마다 링크는 하나
     for target in re.findall(r'href="#([^"]+)"', page):
         assert f'id="{target}"' in page, target
     main = page[page.index('<main id="main"'):]

@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import candidates, cowork, lineage, materials as using, next_step, ontology, origin, research_materials as materials, research_view as view, ui
+from app import candidates, cowork, lineage, materials as using, next_step, next_step_sources, ontology, origin, research_materials as materials, research_view as view, ui
 from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
@@ -580,6 +580,9 @@ def detail_ctx(db: Session, user: User, solution: Solution, use: str = "", uq: s
     """리서치 자료 상세가 더 받는 값. 자료를 올린 뒤처럼 다른 라우터가 다시 그릴 때도 같다 (`solutions.detail_page` 가 부른다)."""
     ctx = _candidate_ctx(db, user, solution, use, uq)
     ns = next_step.for_materials(db, user, [solution], {solution.id: len(ctx["uses"])}).get(solution.id)
+    first = ctx["info"].found or (ctx["found"][0] if ctx["found"] else None)
+    source = next((href for x in (first.sources if first else []) if (href := _link(x.get("url") or "")["href"])), "")
+    ns = next_step_sources.for_material(solution, ns, ctx["info"].state, len(ctx["uses"]), source)
     return {**{k: v for k, v in ctx.items() if k != "s"}, "use_open": bool(use) and ctx["use"] is not None, "ns": ns}
 
 

@@ -105,10 +105,10 @@ def test_new_business_says_write_it_yourself_when_ai_is_off(world, db, monkeypat
     assert 'data-next="choose"' in _strip(_page(world, f"/bms/{b.id}"))  # 이미 받은 초안은 AI 가 꺼져 있어도 고른다
 
 
-def test_new_business_with_drafts_points_at_them_with_one_blue_button(world, db):
+def test_new_business_with_drafts_is_chosen_line_by_line(world, db):
     b = _new(db, world, ideas=[IDEA, {**IDEA, "name": "구독형"}])
     page = _page(world, f"/bms/{b.id}")
-    assert _blue(page) == [("a", "#ai-ideas")] and 'id="ai-ideas"' in page and page.count("이 안 쓰기</button>") == 2
+    assert _blue(page) == [] and 'id="ai-ideas"' in page and page.count("이 안 쓰기</button>") == 2
     assert world["me"].post(f"/bms/{b.id}/ideas/0/apply", follow_redirects=False).status_code == 303
     assert 'data-next="stage"' in _strip(_page(world, f"/bms/{b.id}"))
 
@@ -140,12 +140,12 @@ def test_running_model_shows_its_numbers_only_when_there_are_some(world, db):
     db.add(b)
     db.commit()
     page = _page(world, f"/bms/{b.id}")
-    assert "운영 현황" not in page and "삭제할 수 없" not in page
+    assert "진행 중 영업기회" not in page and "삭제할 수 없" not in page
     top, fold = _split(page)
     assert "변경 이력" in fold and "AI와 대화" in fold and "변경 이력" not in top
     _opp(db, world, bm_id=b.id)
     page = _page(world, f"/bms/{b.id}")
-    assert "운영 현황" in page and "진행 중 영업기회" in page
+    assert "진행 중 영업기회" in page
 
 
 def test_a_hidden_opportunity_never_wakes_the_numbers(world, db):
@@ -154,7 +154,7 @@ def test_a_hidden_opportunity_never_wakes_the_numbers(world, db):
     db.commit()
     _opp(db, world, by="sechan", name="비밀 사업", bm_id=b.id)
     page = _page(world, f"/bms/{b.id}")
-    assert "비밀 사업" not in page and "운영 현황" not in page
+    assert "비밀 사업" not in page and "진행 중 영업기회" not in page
 
 
 # ---- 리서치 자료 ----
@@ -181,7 +181,7 @@ def test_material_opens_the_place_picker_in_the_strip(world, db):
     r = world["me"].post(f"/materials/proposal/{ids['proposal']}/add", data={"material_ids": s.id, "back": "material"}, follow_redirects=False)
     assert r.status_code == 303
     page = _page(world, url)
-    assert "1곳에 쓰고 있어요" in _strip(page) and "<h3>쓰인 곳" in page
+    assert _strip(page) == "" and re.search(r"<h3>쓰인 곳.{0,40}1", page, re.S) and "쓸 곳 고르기" in page  # 쓰는 자료에는 할 일을 권하지 않는다 (새 모양 2027-01-01)
 
 
 @pytest.mark.parametrize("opened,url,label", [(False, "https://a.example.test/1", "본문 미확인"), (True, "", "출처 없음")])

@@ -1,4 +1,4 @@
-"""도움말 화면: 업무 흐름 그림, 용어 풀이(온톨로지에서 만든다), 이럴 땐 이렇게, 단축키."""
+"""도움말 화면: 자주 묻는 다섯 가지, 일이 이어지는 차례, 말 뜻(온톨로지에서 만든다), 화면마다 도움말, 단축키."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
@@ -34,4 +34,5 @@ def stage_blocks() -> list[dict]:
 
 @router.get("/help")
 def help_page(request: Request, user: User = Depends(require_user)):
-    return render(request, "help.html", glossary=glossary(), stage_blocks=stage_blocks(), relation_words=ontology.RELATION_WORDS, is_admin=user.role == "admin", max_files=intake_lib.MAX_FILES)
+    return render(request, "help.html", glossary=glossary(), stage_blocks=stage_blocks(), relation_words=ontology.RELATION_WORDS, is_admin=user.role == "admin", max_files=intake_lib.MAX_FILES,
+                  here={i.path: [ontology.NAV_HELP[i.path], i.label] for i in ontology.NAV_ITEMS if i.path in ontology.NAV_HELP})  # 그 화면에서 왔을 때 맨 위에 펴 둘 안내와 화면 이름
