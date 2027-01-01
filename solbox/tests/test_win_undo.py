@@ -38,7 +38,7 @@ PROJECT = {"project_offer": "1", "make_project": "1", "project_name": "주차장
     (PROJECT, "협상으로 되돌릴까요? 함께 만든 프로젝트는 남아요."),
     ({"won_approved_on": "2027-01-04", "won_amount": "3.2억"}, "협상으로 되돌릴까요? 방금 적은 결재일, 금액은 지워져요."),
     ({**PROJECT, "won_approved_on": "2027-01-04", "won_amount": "3.2억", "joint_win": "on", "joint_with": "협력사", "note": "메모"},
-     "협상으로 되돌릴까요? 방금 적은 결재일, 금액, 공동 수주 표시는 지워지고 함께 만든 프로젝트는 남아요."),
+     "협상으로 되돌릴까요? 방금 적은 결재일, 금액, 공동 수주 표시는 지워져요. 함께 만든 프로젝트는 남아요."),
 ])
 def test_win_can_be_undone_after_one_question(world, db, typed, ask):
     me, o = world["me"], _opp(db, world, stage="negotiating", amount=350000000)
@@ -56,9 +56,27 @@ def test_win_can_be_undone_after_one_question(world, db, typed, ask):
 def test_values_from_before_come_back(world, db):
     """전에 적어 둔 확정 금액이 있었으면 그 값으로 돌아간다."""
     me, o = world["me"], _opp(db, world, stage="negotiating", won_amount=100000000)
-    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    ask, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    assert ask == "협상으로 되돌릴까요? 방금 적은 결재일은 지워지고 금액은 적기 전 값으로 돌아가요."
     me.post(f"/opportunities/{o.id}/stage", data=fields)
     assert _state(db, o)[:3] == ("negotiating", None, 100000000)
+
+
+def test_joint_mark_turned_off_while_winning_comes_back(world, db):
+    """수주로 바꾸며 공동 수주 표시를 껐으면 표시와 금액이 함께 돌아온다. 함께한 곳의 이름은 이력에 없어 다시 적어야 한다고 미리 말한다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating", won_amount=100000000, joint_win=True, joint_with="협력사")
+    ask, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
+    assert _state(db, o)[3:5] == (False, "")
+    assert ask == "협상으로 되돌릴까요? 방금 적은 결재일은 지워지고 금액, 공동 수주 표시는 적기 전 값으로 돌아가요. 함께한 곳을 적어 뒀으면 다시 적어야 해요."
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o)[:5] == ("negotiating", None, 100000000, True, "")
+
+
+def test_joint_partner_stays_when_the_mark_was_not_touched(world, db):
+    me, o = world["me"], _opp(db, world, stage="negotiating", joint_win=True, joint_with="협력사")
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억", joint_win="on", joint_with="협력사")).text)
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o)[:5] == ("negotiating", None, None, True, "협력사")
 
 
 def test_what_was_changed_later_is_kept(world, db):
