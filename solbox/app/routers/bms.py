@@ -231,6 +231,8 @@ def change_stage(bm_id: int, request: Request, stage: str = Form(""), undo: str 
         raise HTTPException(status_code=400, detail=bm_plan.NOT_NEW)
     if stage not in ontology.BM_DEV_STAGES:
         raise HTTPException(status_code=400, detail=BAD_DEV_STAGE)
+    if undo:
+        guards.hold(db, bm)
     if guards.stage_moved(db, bm, "dev_stage", seen, stage) or history.undo_moved(db, bm, stage, undo, change, user.id):
         return notices.redirect(f"/bms/{bm_id}", "stage_moved")
     before = bm.dev_stage

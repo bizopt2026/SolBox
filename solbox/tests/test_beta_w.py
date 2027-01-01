@@ -27,7 +27,7 @@ GROUP = "전국 지자체 스마트 에너지 진단"
 
 
 def _world(db):
-    c1, c2, c3 = Customer(name="강릉시청"), Customer(name="전주시청"), Customer(name="한빛병원")
+    c1, c2, c3 = Customer(name="가나시청"), Customer(name="다라시청"), Customer(name="한빛병원")
     bm = BM(name="지자체 에너지 진단 구독", summary="공공건물 전력 진단")
     s1 = Solution(name="AI 에너지 절감", stage="boxed", summary="전력 절감")
     s2 = Solution(name="스마트 조명", stage="boxed", summary="조명")
@@ -257,7 +257,7 @@ def test_list_shows_badge_group_name_and_customer_count(user_client, db):
     page = user_client.get("/proposals").text
     assert page.count("여러 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
     assert "None" not in page
-    assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
+    assert user_client.get("/proposals?q=" + quote("다라시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
     assert GROUP not in user_client.get("/proposals?q=" + quote("한빛병원")).text
     assert GROUP in user_client.get("/proposals?q=" + quote("전국 지자체")).text
 

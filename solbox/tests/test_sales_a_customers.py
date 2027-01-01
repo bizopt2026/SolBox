@@ -73,8 +73,8 @@ def test_detail_line_is_quiet_without_contact_or_open_opportunities(user_client,
 def test_proposed_solutions_column(user_client, db):
     from app.models import Proposal, Solution
 
-    c = _customer(db, "강릉시청")
-    other = _customer(db, "부산시청")
+    c = _customer(db, "가나시청")
+    other = _customer(db, "마바시청")
     s1, s2, s3, s4 = (Solution(name=n) for n in ("스마트 가로등", "AI CCTV", "드론 순찰", "침수 센서"))
     db.add_all([s1, s2, s3, s4])
     db.commit()
@@ -88,9 +88,9 @@ def test_proposed_solutions_column(user_client, db):
     db.commit()
     page = user_client.get("/customers").text
     assert "제안한 솔루션" in page.split("<thead>")[1].split("</thead>")[0]
-    row = _row(page, "강릉시청")
+    row = _row(page, "가나시청")
     for word in ("스마트 가로등", "AI CCTV", "드론 순찰", "침수 센서", "방향 고르기 전"):
         assert word in row
     assert "외 2개" in row
     assert row.count("스마트 가로등") == 1  # 겹친 솔루션은 한 번만. 휴대폰의 두 줄에는 영업기회와 업종만 (2027-01-01)
-    assert "제안:" not in _row(page, "부산시청")
+    assert "제안:" not in _row(page, "마바시청")

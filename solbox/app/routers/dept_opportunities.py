@@ -403,6 +403,7 @@ def remove_candidate(dept_id: int, solution_id: int, undo: str = Form(""), user:
     """업셀링 후보 빼기: 다시 더할 수 있어 확인 화면을 거치지 않는다. 이미 빠졌어도 같은 알림.
     `undo` = 방금 고른 것의 되돌리기: 그 사이 다른 사람이 빼고 다시 골랐으면 그 사람의 것을 빼지 않고 알린다."""
     d = _get(db, dept_id)
+    guards.hold(db, d)
     if undo and not dept_opps.picked_by(db, d, solution_id, user):
         return notices.redirect(f"/dept-opportunities/{d.id}", "link_undo_gone")
     dept_opps.remove_candidate(db, d, solution_id)

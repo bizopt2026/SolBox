@@ -635,6 +635,8 @@ def change_stage(
     opp = get_or_404(db, Opportunity, opportunity_id)
     if error := opps.stage_problem(stage):
         raise HTTPException(status_code=400, detail=error)
+    if undo:
+        guards.hold(db, opp)
     if guards.stage_moved(db, opp, "stage", seen, stage):
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
     mine = opps.undo_from(db, opp, stage, user.id) if undo and opp.stage != stage else None  # 되돌리기: 내가 본 그 단계 변경이 아직 마지막이고 내가 한 것일 때만

@@ -156,9 +156,11 @@ class GoneWrite(StaleWrite):
 
 def is_gone_error(exc: BaseException) -> bool:
     """저장하거나 저장한 것을 다시 읽는 순간 그 줄이 없을 때 SQLAlchemy 가 내는 오류인가."""
-    from sqlalchemy.exc import InvalidRequestError
+    from sqlalchemy.exc import IntegrityError, InvalidRequestError
     from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
+    if isinstance(exc, IntegrityError):  # 방금 지워진 기록에 잇거나 덧붙이는 저장: 가리키는 줄이 없다 (지우기가 막힌 것은 아니다)
+        return "FOREIGN KEY constraint failed" in str(exc.orig) and not str(exc.statement or "").lstrip().upper().startswith("DELETE")
     return isinstance(exc, (ObjectDeletedError, StaleDataError)) or (isinstance(exc, InvalidRequestError) and "Could not refresh instance" in str(exc))
 
 
@@ -274,6 +276,20 @@ def _row_view(model, row) -> SimpleNamespace:
     """표에서 읽은 줄을 기록처럼 읽을 수 있게 한다 (열 이름 -> 모델 속성 이름: 프로젝트의 `business_id` 가 `project_id` 인 식)."""
     mapper = sa_inspect(model)
     return SimpleNamespace(**{mapper.get_property_by_column(col).key: row._mapping[col] for col in model.__table__.columns})
+
+
+def hold(session: Session, obj) -> None:
+    """되돌리기가 "아직 그대로인가"를 보기 전에 부른다: 쓰기 잠금을 먼저 잡고 읽은 것을 모두 버린다. 그래서 이 뒤에 읽는 값은 저장할 때까지 바뀌지 않고,
+    보는 것과 지우는 것 사이에 다른 사람의 저장이 끼어들지 못한다. 앞서 바꿔 둔 것은 버려지므로 바꾸기 전에 부른다. 그사이 지워졌으면 `GoneWrite`."""
+    table, ident = type(obj).__table__, obj.id
+    session.rollback()  # 읽던 때의 스냅숏을 놓는다
+    try:
+        found = session.connection().execute(text(f'UPDATE "{table.name}" SET id = id WHERE id = :id'), {"id": ident}).rowcount
+    except OperationalError as e:
+        raise lock_failure(e) from None
+    session.expire_all()
+    if not found:
+        raise GoneWrite()
 
 
 def _verify_checks(session: Session) -> None:
