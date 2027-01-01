@@ -116,6 +116,23 @@ def ask_undo_win(db: Session, opp: Opportunity, user: User, back_to: str, made: 
     return " ".join(parts)
 
 
+def ask_undo(db: Session, opp: Opportunity, user: User, back_to: str, made: bool = False) -> str:
+    """단계를 되돌리기 전에 물을 글. 지워지는 것이 없는 단계는 묻지 않는다(빈 글)."""
+    if opp.stage == ontology.OPPORTUNITY_STAGE_WON:
+        return ask_undo_win(db, opp, user, back_to, made)
+    return ask_undo_loss(db, opp, user, back_to) if opp.stage == ontology.OPPORTUNITY_STAGE_LOST else ""
+
+
+def ask_undo_loss(db: Session, opp: Opportunity, user: User, back_to: str) -> str:
+    """실패를 되돌리기 전의 물음: 방금 적은 까닭과 메모가 어떻게 되는지, 함께 비운 결재일이 돌아오는지."""
+    wrote = josa("까닭과 메모" if opp.close_note else "까닭", "은/는")
+    parts = [f"{josa(ontology.OPPORTUNITY_STAGES[back_to], '으로/로')} 되돌릴까요?",
+             f"방금 적은 {wrote} " + ("적기 전 값으로 돌아가요." if opps.needs_reason(back_to) else "지워져요.")]
+    if any(ch.field == "won_approved_on" and ch.old_value for ch in saved_with_win(db, opp, user)):
+        parts.append("비운 결재일은 돌아와요.")
+    return " ".join(parts)
+
+
 def _next(opp: Opportunity, ns) -> str:
     """다음 할 일 한 문장: 화면의 지금 할 일과 같은 말. 없으면 빈 글."""
     if opp.next_step:
@@ -215,8 +232,8 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
     change = opps.undo_from(db, opp, back_to, user.id) if back_to in ontology.OPPORTUNITY_STAGES and back_to != opp.stage else None
     if change is not None:
         out["stage_undo"] = {"stage": back_to, "change": change}
-    if change is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON:
-        out["undo_ask"] = ask_undo_win(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))
+    if change is not None and (ask := ask_undo(db, opp, user, back_to, made=code == "won_converted" or value.startswith("project"))):
+        out["undo_ask"] = ask
     if undoing and undoing[1]:
         out["said_undo"] = {"action": f"/opportunities/{opp.id}/{undoing[0]}", "key": undo_key(undoing[1])}
     return out
