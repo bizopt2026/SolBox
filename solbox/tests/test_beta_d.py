@@ -292,8 +292,8 @@ def test_follow_up_check_is_empty_until_done(user_client, db):
     a = Activity(title="활동", raw_text="x", follow_ups=[FollowUp(position=0, task="열린 일"), FollowUp(position=1, task="끝난 일", done=True)])
     db.add(a)
     db.commit()
-    page = user_client.get("/follow-ups").text
-    assert 'class="check" role="checkbox" aria-checked="false" aria-label="완료로 표시: ' in page
+    page = user_client.get("/follow-ups?view=all").text  # 목록은 글자 버튼이다 (새 모양 2027-01-01): 체크 네모는 고객 상세의 줄에만
+    assert "열린 일" in page and "끝난 일" not in page and 'role="checkbox"' not in page
 
 
 # ---- D8 알림 합치기 ----

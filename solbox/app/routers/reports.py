@@ -187,6 +187,64 @@ def _steps(r: Report, current: str) -> list[dict]:
     ]
 
 
+def _spoken_days(unit: str, start: date, end: date, now: date) -> str:
+    """"1월 4일 ~ 1월 10일", 월간 "2027년 1월": 화면에서 읽는 기간."""
+    if unit == "month":
+        return f"{start.year}년 {start.month}월"
+    return ui.short_date(start, now) + (f" ~ {ui.short_date(end, now)}" if end != start else "")
+
+
+def _spoken_period(r: Report, now: date) -> str:
+    """"주간 · 12월 28일(월) ~ 1월 3일(일)": 큰 글 위의 작은 글에 쓰는 기간 (기계가 읽는 기간은 `period_text`)."""
+    day = lambda d: f"{ui.short_date(d, now)}({ui.WEEKDAYS[d.weekday()]})"  # noqa: E731
+    unit = ontology.REPORT_UNITS.get(r.unit, "")
+    if r.unit == "month":
+        return f"{unit} · {r.period_start.year}년 {r.period_start.month}월"
+    return f"{unit} · {day(r.period_start)}" + (f" ~ {day(r.period_end)}" if r.period_end != r.period_start else "")
+
+
+def _blanks(r: Report, check: list, plan: list) -> list[str]:
+    """아직 안 채운 곳으로 바로 가는 주소들, 화면의 차례대로: 결과를 안 고른 지난 계획, 비어 있는 다음 계획, 비어 있는 실적 요약 글."""
+    out = [f"?step=overview#ov-r-{i.id}" for i in check if not i.result]
+    if not plan:
+        out.append("?step=overview#ov-new")
+    if not (r.summary_md or "").strip():
+        out.append("?step=result#summary")
+    return out
+
+
+def _do_now(db: Session, r: Report, step: str, user: User, check: list, plan: list, files: list, file_error: str, unlock: bool) -> dict | None:
+    """보고 쓰는 화면의 큰 글 (모양 규칙 7-7 다). {"when", "hue", "text", "note", "act", "second"} 이고 버튼은 {"label", 그리고 "href" | "form"(그 폼을 보낸다) | "post"}.
+    "한눈에" 와 "확정·파일" 에서만 보인다: 나머지 단계는 그 표의 저장 버튼이 할 일이다. 확정과 파일 만들기는 지금처럼 따로다."""
+    if step not in ("overview", "files"):
+        return None
+    now, when = date.today(), _spoken_period(r, date.today())
+    job = r.active_job
+    writing = job is not None and job.status in ontology.JOB_ACTIVE
+
+    def say(text: str, note: str = "", act=None, second=None, when=when, hue="") -> dict:
+        return {"when": when, "hue": hue, "text": text, "note": note, "act": act, "second": second}
+
+    if r.status == ontology.REPORT_STATUS_CONFIRMED:
+        when = f"{ui.short_date(r.confirmed_at, now)}에 확정" if r.confirmed_at else "확정했어요"
+        back = {"label": "확정 풀고 고치기", "post": f"/reports/{r.id}/unconfirm", "ask": "확정을 풀면 만든 파일이 지워져요. 다시 확정한 뒤 새로 만들어야 해요. 풀까요?" if files else ""} if unlock else None
+        build = {"label": "파일 만들기", "form": "report-build"} if step == "files" else {"label": "파일 만들기", "href": "?step=files#report-files"}
+        if file_error:
+            return say("파일만 다시 만들어요", "적은 내용은 그대로 있어요.", build | {"label": "파일 다시 만들기" if step == "files" else "파일 만들기"}, back, when, "warn")
+        if files:
+            newest = max(files, key=lambda f: f["built_at"])
+            return say("보고서가 나왔어요", "고치려면 확정을 먼저 풀어요.", {"label": "보고서 내려받기", "href": f"/reports/{r.id}/files/{newest['fmt']}"}, back, when)
+        return say("보고서 파일을 만들어요", "보고 문구를 다듬는 중이에요. 끝난 뒤 만들면 다듬은 문구가 들어가요." if writing else "확정한 숫자와 글이 들어가요.", build, back, when)
+    if r.created_by_id is not None and r.created_by_id != user.id and (author := db.get(User, r.created_by_id)) is not None:
+        when = f"{author.name or author.username} 님이 쓰는 중 · {when}"
+    if writing:
+        return say("AI가 초안을 쓰고 있어요", "다른 화면에 가도 계속돼요.", None, None, when)
+    done = {"label": "저장하고 확정", "form": "report-quick"} if step == "overview" else {"label": "확정하기", "post": f"/reports/{r.id}/confirm"}
+    if blanks := _blanks(r, check, plan):
+        return say(f"빈 곳 {len(blanks)}곳을 채워요", "비워 둔 채로도 확정할 수 있어요.", {"label": "빈 곳 채우기", "href": blanks[0]}, done, when)
+    return say("읽고 맞으면 보고를 확정해요", "확정하면 숫자가 고정되고 보고서 파일을 만들 수 있어요.", done, None, f"{when} · {ui.short_datetime(r.updated_at, now)}에 저장됨")
+
+
 def _folder(request: Request, r: Report):
     return request.app.state.settings.reports_dir / str(r.id)
 
@@ -204,6 +262,9 @@ def _detail_page(request: Request, db: Session, r: Report, step: str, status_cod
     title = f"{ontology.REPORT_UNITS.get(r.unit, '')} 업무 보고"
     notes = reports.notes_of(r)
     author = db.get(User, r.created_by_id) if r.created_by_id else None
+    made = report_files.listing(_folder(request, r), r.file_names) if r.status == ontology.REPORT_STATUS_CONFIRMED else []
+    locked = reports.unconfirm_problem(db, r) if r.status == ontology.REPORT_STATUS_CONFIRMED else None
+    now_do = _do_now(db, r, step, request.state.user, check, plan, made, extra.get("file_error", ""), not locked)
     sub = f"{period_text(r.unit, r.period_start, r.period_end)} · 다음 기간 {short_period(r.unit, *nxt)}"
     if teams.ordered(db):  # 팀이 있으면 어느 팀 보고인지 (팀 단위 보고 2026-12-11)
         sub += f" · {_team_name(db, r.team_id)}"
@@ -212,14 +273,15 @@ def _detail_page(request: Request, db: Session, r: Report, step: str, status_cod
     return render(
         request, "reports/detail.html", status_code=status_code,
         report=r, title=title, page_title=label, crumbs=ui.crumbs("report", label), sub=sub, step=step, steps=_steps(r, step), stepbar_label="업무 보고 단계",
-        data=data, prev=prev, check=check, plan=plan, next_text=short_period(r.unit, *nxt), period=period_text(r.unit, r.period_start, r.period_end),
+        data=data, prev=prev, check=check, plan=plan, next_text=short_period(r.unit, *nxt), next_days=_spoken_days(r.unit, *nxt, date.today()), period=period_text(r.unit, r.period_start, r.period_end),
         notes=notes, default_notes=reports.default_notes(data, check, plan), note_flags=reports.note_line_warnings(notes, data, check, plan, r.highlights_md or ""),
         ai_notes=reports.ai_note_keys(r), summary_flags=reports.summary_warnings(r.summary_md or "", data, check, plan, r.highlights_md or ""),
-        summary_job=reports.last_summary_job(db, r) if step == "result" else None, draft_changes=reports.draft_changes(r) if r.plan_draft else None,
+        now_do=now_do, today=date.today(), parse_date=lambda d: date.fromisoformat(str(d)[:10]), can_drop=request.state.user.role == "admin" or r.created_by_id == request.state.user.id, team_name=_team_name(db, r.team_id) if teams.ordered(db) else "",
+        summary_job=reports.last_summary_job(db, r) if step in ("result", "overview") else None, draft_changes=reports.draft_changes(r) if r.plan_draft else None,
         plan_open=PLAN_OPEN,
-        unconfirm_problem=reports.unconfirm_problem(db, r) if r.status == ontology.REPORT_STATUS_CONFIRMED else None,
+        unconfirm_problem=locked,
         activity_preview=ACTIVITY_PREVIEW, form=form or {}, meta=ui.stamp_info(db, r),
-        files=report_files.listing(_folder(request, r), r.file_names) if step == "files" and r.status == ontology.REPORT_STATUS_CONFIRMED else [], file_formats=report_files.FORMATS,
+        files=made, file_formats=report_files.FORMATS,
         customer_names=list(db.scalars(select(Customer.name).order_by(Customer.name))) if step == "plan" else [],  # 계획 표의 고객 칸 고르기 목록
         **extra,
     )

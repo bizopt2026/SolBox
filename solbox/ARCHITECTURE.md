@@ -202,6 +202,7 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2027-01-01 | 3번 `outline_view.py`·`slide_text.py`. 구성안 화면 주소의 `did`(방금 한 일)와 `edit`(글 고치기를 편 채로). `proposals/` 틀에 `_slide_pic`·`_slide_content`·`_deck_notes`·`_deck_more`·`_regen`·`_linked` 더함, `_job_failed` 없앰. DB 변경 없음 | 구성안과 PPT 새 모양 PR |
+| 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
 | 2027-01-01 | 메뉴 묶음 `source` 를 `source`(기회 찾기)·`prep`(솔루션 준비)로 나눔, `activity_attach.bind_needs`, `goals.asked_year`·`proposal_counts`, `deck_gates.by_slide`, `/opportunities/{번호}?do=joint`. DB·주소·권한 변경 없음 | 화면 글과 동작 PR |
 | 2027-01-01 | 상세가 같이 쓰는 조각: `_look_rows.html`(`rows_of`), `_look_linked.html`, `_look_people.html`. 고객은 `customers/_met.html`·`_key_info.html`. `next_step.for_customers(…, today)`·`last_contacts`, `relations.without_strip_actions`. DB·주소 변경 없음 | 고객 상세 새 모양 PR |

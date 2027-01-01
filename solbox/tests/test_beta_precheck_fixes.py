@@ -23,7 +23,7 @@ def test_report_confirm_warns_about_an_unapplied_ai_draft(user_client, db):
     db.add(r)
     db.commit()
     page = user_client.get(f"/reports/{r.id}?step=plan").text
-    head = page.split('<header class="page-header')[1].split("</header>")[0]
+    head = page.split('<header class="page-header')[1].split('<div class="dgrid')[0]  # 제목 줄 바로 밑 한 줄 (새 모양 2027-01-01)
     assert "표에 옮기지 않은 AI 초안이 있어요" in head and "계획 확정" in head
     assert "\"계획 확정\"은 아래 표대로만 확정해요" in page
     r.plan_draft = None

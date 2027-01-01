@@ -339,13 +339,14 @@ def test_mine_button_for_unlinked_rows_sets_owner_and_links(user_client, db):
     db.commit()
     fid = a.follow_ups[0].id
     page = user_client.get(f"/activities/{a.id}").text
-    assert f'action="/follow-ups/{fid}/mine"' in page and "내 담당으로" in page
+    assert "내 담당으로 받기" in page and f'name="ids" value="{fid}"' in page  # 띠가 먼저 말하는 일
     r = user_client.post(f"/follow-ups/{fid}/mine", follow_redirects=False)
     assert r.status_code == 303 and "notice=fu_mine" in r.headers["location"]
     db.expire_all()
     fu = db.get(FollowUp, fid)
     assert (fu.owner, fu.owner_user_id) == ("김민수", me.id)
-    assert f'action="/follow-ups/{fid}/mine"' not in user_client.get(f"/activities/{a.id}").text
+    page = user_client.get(f"/activities/{a.id}").text
+    assert f'name="ids" value="{fid}"' not in page and f'action="/follow-ups/{fid}/mine"' not in page
     assert user_client.get("/?fu=mine").status_code == 200
 
 
@@ -976,11 +977,15 @@ def test_follow_up_done_button_has_name_tooltip_and_visible_check(user_client, d
     from tests.conftest import fu_rows
 
     a = Activity(title="회의", raw_text="x")
-    a.follow_ups = fu_rows(("견적", "", "", False))
+    a.follow_ups = fu_rows(("견적", "", "", False), ("남의 일", "이대리", "", False))
     db.add(a)
     db.commit()
+    from tests.conftest import make_user
+
+    a.follow_ups[1].owner_user_id = make_user(db, "lee", name="이대리").id
+    db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    assert 'aria-label="완료로 표시: ' in page
+    assert 'aria-label="끝냈어요: 남의 일"' in page  # 글자가 있는 버튼이고, 무엇을 끝내는지 이름에 있다 (새 모양 2027-01-01)
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
     assert "button.check:not(.on)::before" not in css and "button.check.on::before" in css  # 남은 일은 빈 상자, 끝낸 일에만 체크 표시
 
@@ -1073,8 +1078,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
     soon = user_client.get("/?opp=all").text.split('id="h-soon"')[1]
     assert "전체<b>0</b>" in home and "1건, 14일 이내" in soon.split("</h2>")[0] and 'href="/follow-ups?status=soon"' in soon  # 홈은 14일 안만 (1건)
     assert '내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
-    page = user_client.get("/follow-ups").text
-    assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
+    page = user_client.get("/follow-ups?status=soon").text  # 홈의 링크로 오면 같은 기준으로 좁혀 보인다 (4차 개선, 새 모양 2027-01-01)
+    assert "14일 이내만 보는 중" in page and "가까운 일" in page and "먼 일" not in page and "기한 없는 일" not in page
+    assert re.search(r"전체<b>3</b>", user_client.get("/follow-ups?view=all").text)
 
 
 # ---- B14 ----

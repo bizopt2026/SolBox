@@ -44,9 +44,14 @@ def test_activity_detail_follow_up_rows_match_home(user_client, db):
         FollowUp(task="끝난 일", due=date.today() - timedelta(days=3), done=True, position=1)])
     db.add(a)
     db.commit()
+    from app.models import User
+    a.follow_ups[0].owner_user_id = db.query(User).filter_by(username="kim").one().id  # 내 할 일
+    db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    card = page.split('<ul class="fu-list">')[1].split("</ul>")[0]
-    assert 'class="due late"' in card and "2일 지남" in card and "fu-state" not in card and f'href="/activities/{a.id}"' not in card
+    strip = page.split('<section class="nextstep')[1].split("</section>")[0]  # 남은 일 하나는 띠가 말하고 아래에는 끝낸 일만 (새 모양 2027-01-01)
+    card = page.split('<ul class="fu-list todo-list">')[1].split("</ul>")[0]
+    assert "지난 일" in strip and "2일 지났어요" in strip and "지난 일" not in card
+    assert "끝난 일" in card and "fu-state" not in card and f'href="/activities/{a.id}"' not in card
 
 
 def test_customer_page_marks_overdue_follow_ups(user_client, db):
@@ -94,7 +99,7 @@ def test_follow_up_bulk_done_and_mine(user_client, db):
         FollowUp(task="하나", position=0), FollowUp(task="둘", position=1, owner="박과장"), FollowUp(task="셋", position=2)])
     db.add(a)
     db.commit()
-    page = user_client.get("/follow-ups").text
+    page = user_client.get("/follow-ups?view=all").text
     assert 'id="fu-bulk"' in page and page.count('form="fu-bulk"') == 3
     ids = [f.id for f in a.follow_ups]
     r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine"}, follow_redirects=False)
@@ -157,7 +162,7 @@ def test_follow_up_undo_does_not_ping_pong(user_client, db):
     fid = a.follow_ups[0].id
     r = user_client.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/follow-ups"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert 'class="flash ok fu-notice"' in page and 'name="undo" value="1"' in page
+    assert 'class="flash ok fu-notice"' not in page and "data-just-done" in page and 'name="undo" value="1"' in page  # 있던 자리에 "끝냈어요 · 되돌리기" (새 모양 2027-01-01)
     r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     loc = r.headers["location"]
     assert "fu_undo=1" in loc
