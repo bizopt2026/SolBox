@@ -20,10 +20,10 @@
   </section>
   <section class="card stack boxed">
     <h2>조건</h2>
-    <div class="fld wide"><label for="f-keywords">검색어<span class="req" aria-hidden="true"> *</span></label>
+    <div class="fld wide"><label for="f-keywords">검색어 <span class="req">꼭 적기</span></label>
       <input id="f-keywords" name="keywords" value="{{ form.keywords }}" aria-describedby="h-keywords">
       <p class="help" id="h-keywords">쉼표로 나눠요. 공고명에 하나라도 들어가면 모아요 (예: 전기, 통신).</p></div>
-    <div class="fld"><label for="f-min">최소 금액 (억 원)<span class="req" aria-hidden="true"> *</span></label>
+    <div class="fld"><label for="f-min">최소 금액 (억 원) <span class="req">꼭 적기</span></label>
       <input id="f-min" name="min_eok" type="number" min="{{ min_eok_range[0] }}" max="{{ min_eok_range[1] }}" value="{{ form.min_eok }}" aria-describedby="h-min">
       <p class="help" id="h-min">추정가격(부가세 제외), 없으면 배정예산으로 봐요. 둘 다 없는 공고는 놓치지 않게 모아요.</p></div>
     <fieldset class="area-checks"><legend>종류</legend>

@@ -490,10 +490,6 @@ BUSINESS_TYPE_LISTS = ("solution", "bm", "opportunity")  # 위 걸러 보기가 
 SOLUTION_FIELD_SEED = ("에너지 효율", "신재생·발전", "안전·방재", "통신·네트워크", "시설 관리", "환경")  # 표가 처음 만들어질 때 이 순서로 한 번만 채운다 (관리자가 지운 값을 다시 넣지 않는다)
 SOLUTION_FIELD_NAME_MAX = 30  # 분야 이름 길이
 SOLUTION_FIELD_NONE = "분야 미지정"  # 분야가 없는 솔루션의 묶음 이름
-# 목록 화면 제목 밑 "도움말" 링크가 여는 도움말 항목 (help.html 의 details id, UX 2026-12-02 F21)
-HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "upsell", "contact": "contacts", "report": "report", "strategy": "work",
-                "initiative": "work", "bm": "work", "customer": "merge", "partner": "merge", "solution": "solution-fields", "customer_need": "needs",
-                "follow_up": "my-work", "proposal": "proposal", "activity": "memo", "intake": "upload"}
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
 # 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
 CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
@@ -1815,7 +1811,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "bm": (("name", "이름순"), ("recent", "최근 수정순")),
-    "opportunity": (("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
     "proposal": (("recent", "최근 수정순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 수정순"), ("name", "제목순")),
     "strategy": (("recent", "최근 수정순"), ("name", "제목순")),

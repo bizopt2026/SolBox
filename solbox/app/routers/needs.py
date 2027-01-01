@@ -163,7 +163,7 @@ def create(
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), once: Once = Depends(form_once),
     typed: new_customer.Typed = Depends(new_customer.typed),
 ):
-    nc = new_customer.read(db, customer_id, typed.name, typed.seen)
+    nc = new_customer.read(db, customer_id, typed.name, typed.seen, button="고객 니즈 만들기")
     form = {"customer_id": nc.pick, "new_customer": nc, "content": content, "field_id": field_id, "status": status, "memo": memo}
     if nc.error or not content.strip():
         return _form(request, db, form, error=nc.error or CONTENT_REQUIRED)

@@ -341,6 +341,17 @@ def _dept_import_notice(value: str) -> Notice | None:
     return None
 
 
+def _taken_part_notice(value: str) -> Notice | None:
+    """`<받은 수>.<못 받은 수>` → "후속 조치 2건을 내 담당으로 받았어요. 1건은 그 사이 다른 사람이 받았어요." (먼저 받은 사람 기준, 2027-01-01)"""
+    parts = value.split(".")
+    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts) or not int(parts[1]):
+        return None
+    took, missed = int(parts[0]), int(parts[1])
+    if took:
+        return Notice("warn", f"후속 조치 {took}건을 내 담당으로 받았어요. {missed}건은 그 사이 다른 사람이 받았어요.")
+    return Notice("warn", "그 사이 다른 사람이 받았어요." if missed == 1 else f"{missed}건 모두 그 사이 다른 사람이 받았어요.")
+
+
 def _bulk_notice(value: str) -> Notice | None:
     """`<반영 수>.<건너뛴 수>` → "고른 제안 3건을 반영했어요. 1건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요." (AI 제안함 "고른 n건 반영", 클릭 줄이기 2026-12-21)"""
     parts = value.split(".")
@@ -414,6 +425,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "opportunity_stage": _stage_notice("opportunity_stage", "영업기회 단계를"),
     "fu_undone": lambda v: Notice("ok", {"open": "되돌렸어요: 후속 조치를 다시 남은 일로 표시했어요.", "done": "되돌렸어요: 후속 조치를 다시 완료로 표시했어요."}[v]) if v in ("open", "done") else None,  # 7차 F14
     "fu_mine_n": lambda v: Notice("ok", f"후속 조치 {int(v)}건을 내 담당으로 받았어요. 내 할 일에서 볼 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 홈 비평 2026-12-04 F7: 몇 건인지 말한다
+    "fu_mine_part": _taken_part_notice,
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,

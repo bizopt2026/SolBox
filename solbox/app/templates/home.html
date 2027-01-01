@@ -28,7 +28,7 @@
   {{ section_head("h-take", "담당이 정해지지 않은 후속 조치", take | length ~ "건") }}
   <ul class="fu-list todo-list">{% for f in take[:20] %}{{ take_row(f) }}{% endfor %}</ul>
   {% if take | length > 20 %}<p class="muted card-foot">외 {{ take | length - 20 }}건</p>{% endif %}
-  {% if take | length > 1 %}<form method="post" action="/follow-ups/bulk" class="take-all">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine"><button type="submit" class="button">내 담당으로 {{ take | length }}건 모두 받기</button></form>{% endif %}
+  {% if take | length > 1 %}<form method="post" action="/follow-ups/bulk" class="take-all">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine"><input type="hidden" name="unowned" value="1"><button type="submit" class="button">내 담당으로 {{ take | length }}건 모두 받기</button></form>{% endif %}
 </section>{% endif %}
 {% if todo.soon %}
 <section class="hsec" aria-labelledby="h-soon">

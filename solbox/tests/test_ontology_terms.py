@@ -49,7 +49,8 @@ def test_nav_and_pages_use_new_terms(user_client, db):
     for url in ("/projects", f"/projects/{p.id}", f"/customers/{c.id}", "/projects/new", f"/projects/{p.id}/edit", "/proposals/new"):
         t = user_client.get(url).text
         assert "기존 사업" not in t and "프로젝트" in t, url
-    assert "프로젝트명" in user_client.get("/projects/new").text
+    assert "무슨 프로젝트인가요?" in user_client.get("/projects/new").text  # 만들기는 묻는 말로 (입력 쉽게 1, 2027-01-01)
+    assert "프로젝트명" in user_client.get(f"/projects/{p.id}/edit").text
 
 
 def test_activity_pages_say_customer_needs(user_client, db):

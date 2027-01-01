@@ -56,7 +56,7 @@ def _preview(db: Session, unit: str, day: date, team_id: int | None) -> dict:
     nxt = report_periods.next_period(unit, start, end)
     prev = reports.previous_report(db, SimpleNamespace(id=None, unit=unit, period_start=start, team_id=team_id))
     existing = reports.find_existing(db, team_id, unit, start)
-    return {"period": period_text(unit, start, end), "next": short_period(unit, *nxt), "prev": prev, "existing": existing}
+    return {"period": report_periods.spoken(start, end), "next": report_periods.spoken(*nxt), "prev": prev, "existing": existing}
 
 
 # ---- 팀 (팀 단위 보고 2026-12-11) ----
@@ -132,7 +132,7 @@ def list_reports(request: Request, unit: str = "", page: str = "1", user: User =
 
 @redraws
 def _new_page(request: Request, db: Session, user: User, unit: str, day: date, team_id: int | None, error: str | None = None, status_code: int = 200):
-    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, error=error, preview=_preview(db, unit, day, team_id),
+    return render(request, "reports/new.html", status_code=status_code, unit=unit, day=day, today=date.today(), error=error, preview=_preview(db, unit, day, team_id),
                   team_choices=_team_choices(db, user), team_value=TEAM_NONE if team_id is None else str(team_id), team_name=_team_name(db, team_id))
 
 

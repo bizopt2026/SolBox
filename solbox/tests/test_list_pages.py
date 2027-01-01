@@ -15,6 +15,9 @@ def world(db, user_client):
 
 
 def seg(html):
+    pick = re.search(r'<nav class="count-pick.*?</nav>', html, re.S)  # 건수 고르기 (2027-01-01)
+    if pick:
+        return re.findall(r'<a href="([^"]*)"( aria-current="page")?><span class="cp-name">([^<]*)</span> <b>(\d+)건</b>', pick.group(0))
     nav = re.search(r'<nav class="seg".*?</nav>', html, re.S).group(0)
     return re.findall(r'<a href="([^"]*)"( aria-current="page")?(?: class="is-empty")?>([^<]*)<b>(\d+)</b>', nav)
 
@@ -36,12 +39,13 @@ def test_tab_counts_equal_list_totals(user_client, world, url, param):
     assert sum(1 for t in tabs if t[1]) == 1
 
 
-def test_opportunity_tabs_open_is_sum_of_open_stages(user_client, world):
-    tabs = {t[2]: int(t[3]) for t in seg(user_client.get("/opportunities").text)}
-    assert "발굴" not in tabs and "수주" in tabs  # 진행 중 세부 단계는 탭이 아니다 (재비평 F16)
-    sub = sum(int(t[3]) for code in ("discovery", "proposing", "negotiating")
-              for t in seg(user_client.get(f"/opportunities?stage={code}").text) if t[1])
-    assert tabs["진행 중"] == sub
+def test_opportunity_open_count_is_sum_of_open_stages(user_client, world):
+    """건수 고르기에는 단계마다의 건수가, "진행 중" 은 조건 고르기 안에. 진행 중 = 발굴·제안 중·협상의 합."""
+    page = user_client.get("/opportunities").text
+    cells = {t[2]: int(t[3]) for t in seg(page)}
+    assert "수주" in cells and "진행 중" not in cells
+    open_n = int(re.search(r'href="[^"]*stage=open[^"]*">진행 중 <b>(\d+)</b>', page)[1])
+    assert open_n == sum(cells.get(n, 0) for n in ("발굴", "제안 중", "협상")) == rows(user_client.get("/opportunities?stage=open").text)
 
 
 def test_tab_links_keep_search_and_filters(user_client, world):
