@@ -488,10 +488,23 @@ def from_request(request) -> dict | None:
     """화면에 그릴 알림 {"tone", "text", "dismiss"} 또는 None. GET 화면에서만 쓴다. 시각 표시가 없거나 오래됐으면 그리지 않는다."""
     if not fresh(request.query_params.get(STAMP_PARAM)):
         return None
-    found = lookup(request.query_params.get(PARAM, ""))
+    code = request.query_params.get(PARAM, "")
+    found = _handed_notice(request, code) if code.startswith("opp_handed.") else lookup(code)
     if found is None or not found.text:
         return None
     return {"tone": found.tone, "text": found.text, "dismiss": dismiss_url(request)}
+
+
+def _handed_notice(request, code: str) -> Notice | None:
+    """`opp_handed.<새 담당 번호>` → "김하나님에게 넘겼어요." 이름은 주소에 적지 않고 번호로 찾는다."""
+    value = code.partition(".")[2]
+    if not (value.isascii() and value.isdecimal() and len(value) <= 9):
+        return None
+    from app.models import User
+
+    with request.app.state.session_factory() as db:
+        who = db.get(User, int(value))
+        return Notice("ok", f"{who.name or who.username}님에게 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요.") if who is not None else None
 
 
 def inline(code: str, dismiss: str) -> dict | None:

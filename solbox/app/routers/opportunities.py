@@ -37,13 +37,13 @@ router = APIRouter(prefix="/opportunities")
 
 
 @redraws
-def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False, from_needs=()):
+def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False, handover: str = "", dup_ok: bool = False, from_needs=()):
     cid = opps.parse_id(form.get("customer_id"))
     customer = db.get(Customer, cid) if cid is not None else None
     needs = [SimpleNamespace(id=n.id, name=opps.need_label(n)) for n in opps.bundlable_needs(db, cid, opp)]
     return render(
         request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
-        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, more=more, from_needs=from_needs, customer=customer, customers=search_by_name(db, Customer),
+        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, handover=handover, dup_ok=dup_ok, source=source, more=more, from_needs=from_needs, customer=customer, customers=search_by_name(db, Customer),
         bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
         owners=teams.grouped_users(db, keep=opp.owner if opp is not None else None),
@@ -134,12 +134,6 @@ def _asked_form(request: Request, opp: Opportunity) -> str:
     return asked if fits.get(asked) else ""
 
 
-def _without_strip_actions(related: dict, ns) -> dict:
-    """띠에 있는 버튼과 같은 일을 하는 카드의 링크는 뺀다 (한 화면에 같은 버튼 하나)."""
-    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
-    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
-
-
 @redraws
 def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, error: str | None = None, status_code: int | None = None, **extra):
     now = _today()
@@ -159,12 +153,13 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **(related := _without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **(related := relations.without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
         decision_gaps=opps.decision_gaps(db, opp, now),
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
+        quick=_stored_form(db, opp), owners=teams.grouped_users(db, keep=opp.owner), quick_undo=opps.quick_undo(opp, request.query_params.get("did", "") if request.method == "GET" else "", user),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
         step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
@@ -474,11 +469,16 @@ def detail(opportunity_id: int, request: Request, user: User = Depends(require_u
     return _detail_page(request, db, user, get_or_404(db, Opportunity, opportunity_id))
 
 
+def _stored_form(db: Session, opp: Opportunity) -> dict:
+    """저장된 값으로 채운 폼 값: 수정 화면과 바로 고치기가 같은 것을 쓴다."""
+    return {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
+            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
+
+
 @router.get("/{opportunity_id}/edit")
 def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     opp = get_or_404(db, Opportunity, opportunity_id)
-    form = {"name": opp.name, "customer_id": opp.customer_id, "bm_id": opp.bm_id or "", "memo": opp.memo, "business_types": opp.business_type_codes,
-            "need_ids": [n.id for n in opps.needs_of(db, opp)], "solution_ids": [s.id for s in opp.solutions], "contact_ids": [c.id for c in opp.contacts], **opps.progress_form(opp), **opps.win_form(opp)}
+    form = _stored_form(db, opp)
     # 활동 기록의 "영업기회에 붙이기" (UX 2026-12-02 F12): 같은 고객의 아직 묶이지 않은 니즈면 미리 체크해 둔다 (저장해야 묶인다, 틀린 값은 무시)
     nid = opps.parse_id(need_id)
     need = db.get(CustomerNeed, nid) if nid is not None else None
@@ -496,10 +496,14 @@ def update(
     contact_ids: list[str] = Form([]), contact_field: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(), wf: WinForm = Depends(),
+    pf: ProgressForm = Depends(), wf: WinForm = Depends(), quick: str = Form(""), confirm_hand: str = Form(""),
 ):
+    """수정 화면과 상세의 "핵심 정보에서 바로 고치기"(`quick` = 고친 칸 이름)가 함께 쓰는 저장. `quick` 은 저장한 뒤 돌아갈 자리만 정한다.
+    담당을 다른 팀 사람으로 바꿔 내가 볼 수 없게 되면 저장하기 전에 한 번 묻고(`confirm_hand`), 저장한 뒤에는 목록으로 간다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
+    before_quick = opps.stored_text(opp, quick) if quick in opps.QUICK_FIELDS else None
     values, error = _parse(db, name, customer_id, bm_id, memo)
+    values["memo"] = opps.same_lines(values["memo"], opp.memo)
     form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp)),
             **(wf.typed if wf.present else opps.win_form(opp))}
     typed = {**values, "business_types": ontology.business_types_text(bt.codes)} if bt.present else dict(values)
@@ -530,6 +534,10 @@ def update(
     if bt.present:
         opp.business_types = ",".join(ontology.clean_business_types(bt.codes))
     db.flush()
+    gone = not visibility.sees(db, user, opp)  # 저장하면 내 목록에서 사라지나 (담당의 팀이 바뀜)
+    if gone and not confirm_hand:
+        db.rollback()
+        return _form_page(request, db, form, opp, handover=next((u.name or u.username for u in [db.get(User, progress.get("owner_user_id") or 0)] if u), ""), dup_ok=bool(confirm_dup))
     if error := opps.apply_needs(db, opp, need_ids):
         db.rollback()
         return _form_page(request, db, form, opp, error)
@@ -546,6 +554,10 @@ def update(
     mirror.sync(opp)
     resync_objects(db, mirror, [*before, *opps.dependents(db, opp)])
     alignment.request(db, opp, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
+    if gone:
+        return notices.redirect("/opportunities", f"opp_handed.{opp.owner_user_id}")
+    if before_quick is not None and before_quick != opps.stored_text(opp, quick):  # 바뀐 줄에서 "바꿨어요 · 되돌리기" 를 보인다
+        return RedirectResponse(f"/opportunities/{opp.id}?did={quick}#ki-{quick}", status_code=303)
     return notices.redirect(f"/opportunities/{opp.id}", "saved")
 
 
