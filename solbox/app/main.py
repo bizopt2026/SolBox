@@ -549,6 +549,7 @@ def create_app(settings: Settings) -> FastAPI:
     from app import update as update_lib
 
     update_lib.remember_boot_commit()  # 지금 돌고 있는 코드의 커밋 (업데이트 뒤 다시 시작했는지 /healthz 가 알린다)
+    guards.use_key(settings.secret_key)
     engine = make_engine(settings.db_path)
     Base.metadata.create_all(engine)
     run_startup_migrations(engine, settings.db_path)
