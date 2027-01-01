@@ -3474,7 +3474,7 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .review-table, .detail-look .review-table tbody { display: block; min-width: 0; }
   .detail-look .review-table thead { display: none; }
   .detail-look .review-table tr { display: block; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
-  .detail-look .review-table td { display: block; min-width: 0; padding: 0 0 var(--s2); border: 0; }
+  .detail-look .review-table tr > td:nth-child(n) { display: block; min-width: 0; padding: 0 0 var(--s2); border: 0; }
   .detail-look .review-table td :is(input:not([type="hidden"]), select) { width: 100%; }
 }
 .need-say { margin: 0; font-size: var(--fs-card); line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }  /* 니즈 상세의 첫 글: 고객이 말한 그대로 */
