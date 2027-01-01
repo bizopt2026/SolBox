@@ -1860,7 +1860,8 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .won-more { margin-top: var(--s2); }
 .won-more > summary { color: var(--brand); font-size: var(--fs-note); cursor: pointer; }
 .won-more .picker { margin-top: var(--s2); }
-.won-sure { flex: 1 1 100%; margin: var(--s1) 0 0; font-size: var(--fs-note); font-weight: var(--fw-text); }
+.ki-row[data-row="won_solutions"] > dd { white-space: normal; }  /* 공통 dd 의 pre-wrap 이면 틀의 줄바꿈이 빈 줄로 보인다 */
+.won-sure { margin: var(--s1) 0 0; font-size: var(--fs-note); font-weight: var(--fw-text); }
 @media (max-width: 600px) { .won-pick .reason-chips label, .won-sure button.linklike { min-height: var(--tap); } .won-more > summary { padding: var(--s3) 0; } }
 
 /* ---- 영업 A 단계: 영업기회 목록·상세 ---- */
