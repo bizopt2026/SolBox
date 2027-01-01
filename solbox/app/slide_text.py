@@ -17,7 +17,7 @@ FOUND, MISSING, GONE, WHOLE = "found", "missing", "gone", "whole"
 
 _PREFIX = re.compile(r"^(?:%s)\s*[:,]?\s*" % "|".join(re.escape(x) for x in (*checks.EVIDENCE_PREFIXES, checks.NUMBER_UNVERIFIED, checks.EFFECT_UNVERIFIED, checks.PRICE_MIXED)))
 _DROPPED = re.compile(r"(?:빠진 \w+|강조하지 않았어요): (.+)$")
-_TAIL = re.compile(r"\s*(?:(?:[을를이가은는]\s*)?(?:확인|검토)?\s*(?:[이가]\s*)?필요(?:해요|합니다|함)?|(?:[을를]\s*)?확인(?:해 주세요|하기|할 것)?|여부|[.?])\s*$")
+_TAIL = re.compile(r"\s*(?:미정|[을를]\s*\S+할 것|(?:[을를이가은는]\s*)?(?:확인|검토)?\s*(?:[이가]\s*)?필요(?:해요|합니다|함)?|(?:[을를]\s*)?확인(?:해 주세요|하기|할 것)?|여부|[.?])\s*$")
 _CLAUSE = re.compile(r"[을를은는]\s|는지|인지|한지|나요|까요|[요다]$|,")
 _VERB = re.compile(r"(?:는지|인지|한지|나요|까요|[어아해예]요|세요|니다|하는|있는|없는|되는|맞는|했는|하기|하고|하여|해야|으면|다면)$")
 _JOSA = re.compile(r"(?:에서는|에서|에게|으로|까지|부터|처럼|보다|마다|이나|과의|와의|[은는이가을를의에로와과도만])$")
@@ -170,7 +170,7 @@ def find(slide: dict, text: str) -> Spot:
         hits = [(s, at) for s, at in lines if numbers & _numbers([s])]
         if not hits:
             return Spot(GONE)
-        return Spot(FOUND, clip(hits[0][0], sorted(numbers, key=len, reverse=True)), hits[0][1], more=any(at != hits[0][1] for _, at in hits[1:]))
+        return Spot(FOUND, clip(hits[0][0], sorted(numbers, key=len, reverse=True)), hits[0][1], more=any(at and at != hits[0][1] for _, at in hits[1:]))
     said = body(text)
     exact = next(((s, at) for s, at in lines if _squash(said) and (_squash(said) in _squash(at) or _squash(said) in _squash(s))), None)
     if exact is not None and len(said) >= 2:

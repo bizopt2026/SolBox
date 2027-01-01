@@ -71,7 +71,7 @@ def test_the_word_to_check_is_shown_as_the_sentence_that_holds_it(text, sentence
 
 
 @pytest.mark.parametrize("text, said", [
-    ("지원금 신청 자격", "이 장에 지원금 신청 자격이 아직 없어요. 아는 사람에게 물어 적어요"), ("유지보수 일정 확인 필요", "이 장에 유지보수 일정이 아직 없어요. 아는 사람에게 물어 적어요"), ("담당 부서 여부", "이 장에 담당 부서가 아직 없어요. 고객에게 물어 적어요"),
+    ("지원금 신청 자격", "이 장에 지원금 신청 자격이 아직 없어요. 아는 사람에게 물어 적어요"), ("유지보수 일정 확인 필요", "이 장에 유지보수 일정이 아직 없어요. 아는 사람에게 물어 적어요"), ("설비 금액 미정", "이 장에 설비 금액이 아직 없어요. 아는 사람에게 물어 적어요"), ("보증 기간을 작성할 것", "이 장에 보증 기간이 아직 없어요. 아는 사람에게 물어 적어요"), ("담당 부서 여부", "이 장에 담당 부서가 아직 없어요. 고객에게 물어 적어요"),
     (checks.number_unverified(["777"]), outline_view.GONE), ("핵심 수치가 많아 앞의 4개만 담았어요. 빠진 수치: 면적 30㎡", f"이 장에 면적 30㎡가 없어요. {outline_view.IF_NEEDED}")])
 def test_a_word_that_is_not_on_the_slide_is_said_to_be_missing(text, said):
     line = _guide()(text, PLAN)
