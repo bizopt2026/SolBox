@@ -15,7 +15,7 @@
 {% if st == "ready" %}{# 확인할 정리안: 큰 글이 몇 건인지 말하고 파란 버튼이 바로 저장한다 (입력 쉽게 3). 건수는 "이 항목 제외"를 누를 때마다 바뀐다 (app.js) #}
 <section class="nextstep" id="next-step" aria-label="다음 할 일" data-next="ready">
   <div class="ns-say"><p class="ns-head">{{ "명함 파일을 읽었어요" if is_cards else "AI가 파일 " ~ (intake.files | length) ~ "개를 읽었어요" }}</p>
-    {% if saveable %}<p class="ns-text">{{ saveable | length }}건이 맞는지 보고 저장해요</p><p class="ns-note">뺄 것은 "이 항목 제외"에 체크해요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
+    {% if saveable %}<p class="ns-text">{{ saveable | length }}건이 맞는지 보고 저장해요</p><p class="ns-note">뺄 것은 "이 항목 제외"에 체크해요. 저장하기 전에는 아무것도 만들지 않아요.</p>
     {% else %}<p class="ns-text">정리할 내용을 찾지 못했어요</p><p class="ns-note">{{ "회사 이름이 있는 다른 파일을 올려 보세요." if is_cards else "파일을 더 올리거나, 메모를 적고 다시 정리해 보세요." }}</p>{% endif %}</div>
   <div class="ns-acts">{% if saveable %}<button type="submit" class="primary" form="plan-form" data-save-button>{{ save_count }}건 저장하기</button>{% else %}<a class="button primary" href="/intake/new">파일 더 올리기</a>{% endif %}</div>
 </section>{% else %}{% include "_next_step.html" %}{% endif %}
@@ -129,7 +129,7 @@
 {% elif intake.status == "uploaded" and not is_cards %}
 <section class="card state-card stack boxed">
   <h2>아직 정리를 시작하지 않았어요</h2>
-  <p class="muted">위의 "정리 시작"을 누르면 AI가 파일을 읽고 정리안을 만들어요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
+  <p class="muted">위의 "정리 시작"을 누르면 AI가 파일을 읽고 정리안을 만들어요. 저장하기 전에는 아무것도 만들지 않아요.</p>
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "failed" and not archived %}
@@ -242,11 +242,11 @@
 {% if unsaved_files %}
 <section class="card stack" id="unsaved-files">
   <h2>저장하지 않은 파일</h2>
-  <p class="muted">아래 파일은 기록으로 저장되지 않았어요. 올린 원본은 남아 있어요. 필요하면 직접 등록에 쓰세요.</p>
+  <p class="muted">아래 파일은 기록으로 저장되지 않았어요. 올린 원본은 남아 있어요. 필요하면 직접 만들 때 쓰세요.</p>
   <ul>
     {% for e in unsaved_files %}
     <li>{{ e.label }} <span class="muted">— {{ e.reason }}</span><br>
-      <a href="/solutions/new">솔루션 직접 등록</a> · <a href="/activities/new">활동 기록 직접 등록</a> · <a href="/intake/files/{{ e.file_id }}/download">내려받기</a></li>
+      <a href="/solutions/new">솔루션 직접 만들기</a> · <a href="/activities/new">활동 기록 직접 만들기</a> · <a href="/intake/files/{{ e.file_id }}/download">내려받기</a></li>
     {% endfor %}
   </ul>
 </section>

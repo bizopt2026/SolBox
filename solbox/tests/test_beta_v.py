@@ -37,7 +37,7 @@ def kw_result(*items):
 
 def test_v1_form_shows_three_checked_boxes_and_no_select(admin_client):
     html = admin_client.get("/admin/research").text
-    add = html.split("<h2>주제 추가</h2>")[1].split("</section>")[0]
+    add = html.split("<h2>주제 만들기</h2>")[1].split("</section>")[0]
     assert '<select' not in add
     for code in ("market", "tech", "policy"):
         assert f'name="area" value="{code}" checked' in add
@@ -61,7 +61,7 @@ def test_v1_none_checked_is_400_and_keeps_inputs(admin_client, db):
     assert r.status_code == 400
     assert "분야를 하나 이상 골라 주세요." in r.text
     assert 'value="BEMS, 공조"' in r.text and "에너지 &lt;b&gt;효율&lt;/b&gt;" in r.text
-    add = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]
+    add = r.text.split("<h2>주제 만들기</h2>")[1].split("</section>")[0]
     assert " checked" not in add  # 아무것도 안 골랐으니 그대로 비어 있다
     assert topics(db) == []
 
@@ -173,7 +173,7 @@ def test_v2_result_parsed_stored_and_rendered_grouped(app, admin_client, db, set
     assert "건물 에너지 AI 제어" in card and "BEMS, AI 공조" in card and "AI 공조 최적제어와 한빛병원" in card
     assert "에 받은 추천" in card and "AI 추천 받기" in card  # 끝났으니 단추가 다시 있다
     assert card.index("<h3>시장</h3>") < card.index("<h3>기술</h3>") < card.index("<h3>정책</h3>")
-    assert card.count(">주제로 추가<") == 3
+    assert card.count(">주제로 만들기<") == 3
     assert 'name="area" value="tech" checked' in card.split("건물 에너지 AI 제어</strong>")[1].split("</li>")[0]
     assert 'value="market" checked' not in card.split("건물 에너지 AI 제어</strong>")[1].split("</li>")[0]
     assert "etc/passwd" not in html
@@ -314,6 +314,6 @@ def test_v2_add_from_suggestion_none_checked_keeps_that_form(app, admin_client, 
     assert r.status_code == 400 and "분야를 하나 이상 골라 주세요." in r.text
     item = r.text.split("건물 에너지 AI 제어</strong>")[1].split("</li>")[0]
     assert 'value="내가 고침"' in item and 'value="k1, k2"' in item and " checked" not in item
-    top = r.text.split("<h2>주제 추가</h2>")[1].split("</section>")[0]
+    top = r.text.split("<h2>주제 만들기</h2>")[1].split("</section>")[0]
     assert "내가 고침" not in top and top.count("checked") == 3  # 위 폼은 기본값 그대로
     assert len(topics(db)) == 3

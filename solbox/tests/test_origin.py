@@ -242,7 +242,7 @@ def test_deleting_research_run_clears_origin_ids_and_shows_deleted(user_client, 
     assert db.query(ResearchRun).count() == 0
     assert (sol.origin_type, sol.origin_id) == ("research", None)  # 유형은 남기고 번호만 비운다
     assert kept.origin_id == 99999  # 다른 보고서를 가리키는 값은 건드리지 않는다
-    assert _line(user_client.get(f"/solutions/{sol.id}").text) == "등록 경로: 리서치 (조사 삭제됨)"
+    assert _line(user_client.get(f"/solutions/{sol.id}").text) == "등록 경로: 리서치 (지운 조사)"
     listed = user_client.get("/research/candidates").text  # 조사를 지워도 담은 자료는 남고 AI 대화도 열린다
     assert sol.name in listed and user_client.get(f"/ai/solution/{sol.id}").status_code == 200
     preview = user_client.get(f"/research/candidates/{sol.id}/preview").text
@@ -253,7 +253,7 @@ def test_dangling_research_origin_without_clearing_still_reads_as_deleted(user_c
     s = Solution(name="x", origin_type="research", origin_id=424242)
     db.add(s)
     db.commit()
-    assert _line(user_client.get(f"/solutions/{s.id}").text) == "등록 경로: 리서치 (조사 삭제됨)"
+    assert _line(user_client.get(f"/solutions/{s.id}").text) == "등록 경로: 리서치 (지운 조사)"
 
 
 def test_clear_dangling_for_intake_rows(user_client, db):
@@ -270,7 +270,7 @@ def test_clear_dangling_for_intake_rows(user_client, db):
     assert all((o.origin_type, o.origin_id) == ("intake", None) for o in pages.values())
     assert other.origin_id == 6
     url = next(iter(pages))
-    assert _line(user_client.get(url).text) == "등록 경로: 올리기 (묶음 삭제됨)"
+    assert _line(user_client.get(url).text) == "등록 경로: 올리기 (지운 묶음)"
 
 
 def test_no_intake_delete_route_exists(app):

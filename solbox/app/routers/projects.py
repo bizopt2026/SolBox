@@ -89,7 +89,7 @@ def list_projects(
     projects = search_by_name(db, Project, q, Customer.name, joins=(Project.customer,), loaders=(selectinload(Project.customer),))
     projects, flt = list_filter(db, request, "project", sort_rows(request, "project", projects, db=db))
     pg = paginate(projects, page)
-    return render(request, "projects/list.html", pg=pg, q=q.strip(), flt=flt, info=row_info(db, "project", pg.items))
+    return render(request, "projects/list.html", today=date.today(), pg=pg, q=q.strip(), flt=flt, info=row_info(db, "project", pg.items))
 
 
 @router.get("/new")

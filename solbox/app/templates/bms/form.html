@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token, dup_warning %}
-{% block title %}{{ ont.label("bm") }} {{ "수정" if bm else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("bm") }} {{ "고치기" if bm else "만들기" }}{% endblock %}
 {% block content %}
 {% set new_kind = kind == "new" %}
-{{ page_header(ont.BM_KINDS[kind] ~ " " ~ ("수정" if bm else "만들기"), crumbs=crumbs, sub=(bm.name if bm else ont.TYPES["bm"].description)) }}
+{{ page_header(ont.BM_KINDS[kind] ~ " " ~ ("고치기" if bm else "만들기"), crumbs=crumbs, sub=(bm.name if bm else ont.TYPES["bm"].description)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/bms/" ~ bm.id if bm else "/bms" }}" class="form-page">
   {% if bm %}{{ rev_fields(bm, conflict, "/bms/" ~ bm.id) }}{% else %}{{ form_token() }}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 새로 만들기") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if bm else "그래도 만들기") }}
   <section class="card boxed">
     <h2>기본 정보</h2>
     <div class="fgrid">

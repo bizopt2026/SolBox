@@ -877,11 +877,11 @@ APPLY_FAILED = "저장하지 못했어요. 아무것도 저장되지 않았으�
 APPLY_INTERRUPTED = "저장하는 도중 서버가 멈췄어요. 아무것도 저장되지 않았으니 다시 저장해 주세요."
 SAVE_SUPERSEDED = "다른 저장이나 다시 정리가 먼저 시작되어 이 저장은 취소했어요. 화면을 새로 고쳐 확인해 주세요."
 PLAN_CHANGED = "정리안이 그 사이 바뀌었어요."
-TARGET_GONE = "대상 솔루션이 삭제되어 자료를 추가하지 못했어요."
-CONTACT_TARGET_GONE = {"partner": "대상 파트너가 삭제되어 연락처를 추가하지 못했어요.",
-                       "customer": "대상 고객이 삭제되어 연락처를 추가하지 못했어요."}
-TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 자료를 추가하지 못했어요. 대상을 다시 골라 주세요."
-CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 삭제되어 연락처를 추가하지 못했어요. 대상을 다시 골라 주세요."
+TARGET_GONE = "대상 솔루션이 지워져 자료를 더하지 못했어요."
+CONTACT_TARGET_GONE = {"partner": "대상 파트너가 지워져 연락처를 더하지 못했어요.",
+                       "customer": "대상 고객이 지워져 연락처를 더하지 못했어요."}
+TARGET_CHANGED = "대상이 바뀌었거나 지워져 자료를 더하지 못했어요. 대상을 다시 골라 주세요."
+CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 지워져 연락처를 더하지 못했어요. 대상을 다시 골라 주세요."
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"

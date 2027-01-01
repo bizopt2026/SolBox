@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from app.models import AIJob, Proposal
+from app.proposals import open_check_slides
 from tests.conftest import nloc, outlined_proposal, refining_proposal
 
 
@@ -109,17 +110,34 @@ def test_u2_success_line_inside_deck_box(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
     page = user_client.get(r.headers["location"])
     sec = _section(page.text, "deck")
-    assert "PPT가 나왔어요. 내려받아" in page.text and re.search(r"고객용</b> <span class=\"muted\">8장 · \d", sec) and "PPT 다시 만들기</button>" in page.text  # 만든 때는 파일 줄이 늘 말한다
+    assert "PPT가 나왔어요. 확인하고 보내요." in page.text and re.search(r"고객용</b> <span class=\"muted\">8장 · \d", sec) and "PPT 다시 만들기</button>" in page.text  # 만든 때는 파일 줄이 늘 말한다
     assert "고객용 PPT 내려받기" in page.text and "고객용 PPT 내려받기" not in sec  # 내려받기는 띠에 하나
     # 알림 없이 다시 열면 성공 알림은 없다
-    assert "PPT가 나왔어요. 내려받아" not in user_client.get(f"/proposals/{p.id}").text
+    assert "PPT가 나왔어요. 확인하고 보내요." not in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_u2_success_line_on_outline_page(user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/deck", data={"back": "outline"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert "PPT가 나왔어요. 내려받아" in page and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
+    assert "PPT가 나왔어요. 확인하고 보내요." in page and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
+
+
+def test_built_notice_says_send_only_when_nothing_is_left_to_check(user_client, db, settings):
+    """PPT가 나온 뒤의 알림: 확인할 곳이 남았으면 확인하라고, 모두 확인했으면 전하라고 한다. 남았는지는 구성안 화면이 세는 것과 같다."""
+    p = outlined_proposal(db, settings)  # 한 장에 확인할 곳 하나
+    for back, path in (("", ""), ("outline", "/outline")):
+        r = user_client.post(f"/proposals/{p.id}/deck", data={"back": back}, follow_redirects=False)
+        page = user_client.get(r.headers["location"]).text
+        assert nloc(r) == f"/proposals/{p.id}{path}?notice=deck_built_check#deck" and "PPT가 나왔어요. 확인하고 보내요." in page and "내려받아 고객에게 전해요" not in page
+    db.refresh(p)
+    p.outline = {**p.outline, "slides": [{**s, "checked": list(s.get("needs_check") or [])} for s in p.outline["slides"]]}
+    db.commit()
+    assert open_check_slides(p.outline) == []
+    for back, path in (("", ""), ("outline", "/outline")):
+        r = user_client.post(f"/proposals/{p.id}/deck", data={"back": back}, follow_redirects=False)
+        page = user_client.get(r.headers["location"]).text
+        assert nloc(r) == f"/proposals/{p.id}{path}?notice=deck_built#deck" and "PPT가 나왔어요. 내려받아 고객에게 전해요." in page and "확인하고 보내요" not in page
 
 
 def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, monkeypatch, caplog):
@@ -137,7 +155,7 @@ def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, mo
     monkeypatch.setattr(Path, "unlink", locked)
     with caplog.at_level("WARNING"):
         r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
-    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=deck_built#deck"
+    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=deck_built_check#deck"
     db.refresh(p)
     assert p.deck_name != first and (settings.decks_dir / str(p.id) / p.deck_name).is_file()
     assert "이전 제안서 파일을 지우지 못했어요" in caplog.text

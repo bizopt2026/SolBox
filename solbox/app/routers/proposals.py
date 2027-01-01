@@ -28,7 +28,7 @@ from app.knowledge import KnowledgeMirror, get_mirror, safe_name
 from app.main import render
 from app.models import BM, Customer, Opportunity, Project, Proposal, ProposalMessage, Solution, User
 from app.proposals import (
-    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_section, reset_for_new_direction,
+    candidate_solutions, contact_lines, deck_is_stale, display_title, internal_deck_path, outline_is_legacy, is_group, normalize_group_name, open_check_slides, open_section, reset_for_new_direction,
     section_summaries, start_job, step_states, target_name, target_search_names,
 )
 from app.redraw import redraws
@@ -210,7 +210,7 @@ def list_proposals(
     pg = paginate(proposals, page)
     settings = request.app.state.settings
     nexts = next_step.for_proposals(db, user, pg.items, settings.decks_dir, ai_off=not settings.ai_worker_enabled)  # 이 쪽의 줄만 한 번에 (질의 수는 줄 수와 무관)
-    return render(request, "proposals/list.html", pg=pg, nexts=nexts, next_href=next_href, title_of=title_of, q=q, flt=flt, status=status, tabs=tabs)
+    return render(request, "proposals/list.html", today=date.today(), pg=pg, nexts=nexts, next_href=next_href, title_of=title_of, q=q, flt=flt, status=status, tabs=tabs)
 
 
 @router.get("/new")
@@ -503,6 +503,8 @@ def select_direction(
     db.commit()
     if added:
         resync_objects(db, mirror, [opp, *opps.dependents(db, opp)])
+    else:
+        resync_objects(db, mirror, [proposal.opportunity])  # 더한 것이 없어도 낸 솔루션은 바뀐다 (사본의 "제안한 솔루션")
     return notices.redirect(f"/proposals/{proposal.id}", f"direction_linked.{added}" if added else "direction_selected")
 
 
@@ -637,7 +639,7 @@ def build(
             except OSError:
                 log.warning("이전 제안서 파일을 지우지 못했어요 (열려 있을 수 있음, 새 파일은 정상): %s", old, exc_info=True)
     suffix = "/outline#deck" if back == "outline" else "#deck"
-    return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built")
+    return notices.redirect(f"/proposals/{p.id}{suffix}", "deck_built_check" if open_check_slides(p.outline) else "deck_built")  # 확인할 곳이 남았으면 전하라고 하지 않는다
 
 
 def _write_deck_pair(db: Session, p: Proposal, customer_path, user: User, settings=None) -> tuple[int, list | None]:
@@ -744,6 +746,7 @@ def update_target(
     proposal = get_or_404(db, Proposal, proposal_id)
     group = is_group(proposal)
     shown_types = ontology.clean_business_types(bt.codes) if bt.present else proposal.business_type_codes
+    linked_before = proposal.opportunity_id
     before = [*proposal.group_customers, proposal.bm] if group else []  # 대상 종류는 만든 뒤 바꾸지 않는다 (방향·구성안·제안서가 대상에 묶여 있어 바꾸면 무엇을 지킬지 정할 수 없다). 폼의 종류 칸은 읽지 않는다
     typed = {"request_memo": request_memo, **({"group_name": group_name} if group else {}), **({"business_types": ontology.business_types_text(bt.codes)} if bt.present else {})}
     stored = {"request_memo": proposal.request_memo, "group_name": proposal.group_name, "business_types": ontology.business_types_text(proposal.business_types)}
@@ -816,6 +819,8 @@ def update_target(
     db.commit()
     if group:
         resync_objects(db, mirror, [*before, *proposal.group_customers, proposal.bm])
+    elif proposal.opportunity_id != linked_before:
+        resync_objects(db, mirror, [db.get(Opportunity, i) for i in (linked_before, proposal.opportunity_id) if i is not None])
     from app import goals
 
     counted = goals.proposal_counts(done_on) if dated else None  # 날짜를 새로 적었으면 목표 실적에 들어갔는지도 말한다
@@ -829,7 +834,7 @@ def delete(
 ):
     proposal = get_deletable_or_404(db, Proposal, proposal_id, user)
     pid = proposal.id
-    linked = [*proposal.group_customers, proposal.bm] if is_group(proposal) else []
+    linked = [*proposal.group_customers, proposal.bm] if is_group(proposal) else [proposal.opportunity]
     db.delete(proposal)
     db.commit()
     resync_objects(db, mirror, linked)

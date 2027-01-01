@@ -8,7 +8,7 @@
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "", q, none, "이름, 설명으로 찾기", extra=bt_extra, extra_on=1 if type_now else 0) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
-  <thead><tr><th>{{ ont.TYPES["bm"].nav }}</th><th class="col-sec">{{ ont.prop("bm", "dept") }}</th><th class="col-sec">{{ ont.prop("bm", "op_status") }}</th><th class="col-sec">{{ ont.prop("bm", "business_type") }}</th><th class="col-sec">연결</th><th class="col-sec">수정일</th></tr></thead>
+  <thead><tr><th>{{ ont.TYPES["bm"].nav }}</th><th class="col-sec">{{ ont.prop("bm", "dept") }}</th><th class="col-sec">{{ ont.prop("bm", "op_status") }}</th><th class="col-sec">{{ ont.prop("bm", "business_type") }}</th><th class="col-sec">연결</th><th class="col-sec">고친 날</th></tr></thead>
   <tbody>
   {% for b in pg.items %}
     {% set i = info[b.id] %}
@@ -24,5 +24,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or type_now, "아직 등록된 사업 모델이 없어요. 운영 중인 사업 모델을 등록해 두면 따르는 프로젝트·영업기회가 함께 모여요.", "/bms/new", "+ 사업 모델 만들기", clear_url="/bms") }}{% endif %}
+{% else %}{{ empty_list(q or type_now, "아직 사업 모델이 없어요. 운영 중인 사업 모델을 만들어 두면 따르는 프로젝트·영업기회가 함께 모여요.", "/bms/new", "+ 사업 모델 만들기", clear_url="/bms") }}{% endif %}
 {% endblock %}

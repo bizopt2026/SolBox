@@ -210,7 +210,7 @@ def test_renamed_target_is_skipped_with_changed_reason_and_warned(app, user_clie
     db.expire_all()
     assert db.get(Partner, p.id).contact == ""
     reason = db.get(Intake, it.id).result[0]["reason"]
-    assert "대상이 바뀌었거나 삭제되어" in reason
+    assert "대상이 바뀌었거나 지워져" in reason
 
 
 def test_renamed_target_can_be_confirmed_by_the_user(app, user_client, db, settings):
@@ -284,9 +284,9 @@ def test_list_pages_show_first_contact_line_only(user_client, db):
     db.add_all([p, c])
     db.commit()
     page = user_client.get("/partners").text
-    assert "첫째 줄 02-1" in page and "둘째 줄" not in page and "외 2줄" in page
+    assert "첫째 줄 02-1" in page and "둘째 줄" not in page
     page = user_client.get("/customers").text
-    assert "고객 첫줄" in page and "고객 둘째" not in page and "외 1줄" in page
+    assert "고객 첫줄" in page and "고객 둘째" not in page
 
 
 # ---- M6 메뉴 배지: 따로 연 짧은 세션 ----

@@ -52,12 +52,12 @@ def test_common_words_and_endings_are_not_a_reason(db, w):
     assert "가상 농장" not in fields_of(db, "주차 시스템 관리가 필요해요")
 
 
-@pytest.mark.parametrize("word", "줄이고 줄이는 줄이려고 줄이기 늘리고 낮추고 나오는 있는 없어서 하는데 맞추고 만들고 더워요 너무 많이".split())
+@pytest.mark.parametrize("word", "줄이고 줄이는 줄이려고 줄이기 늘리고 낮추고 나오는 있는 없어서 하는데 맞추고 만들고 더워요 너무 많이 늘었다 늘어났다 줄었다 늘었음 필요하다 필요했다 필요함 부족하다 어렵다 높다 쓴다 아니다 된다 싶다".split())
 def test_verbs_are_not_a_reason(word):
     assert need_fields.Text(word).terms == []
 
 
-@pytest.mark.parametrize("word", "창고 사고 재고 광고 보고서 계약서 안내서 화면 도면 무게 냉방비 승강기 분리기 용접기 쓰레기 화물창고 안전사고 지게차 순서".split())
+@pytest.mark.parametrize("word", "창고 사고 재고 광고 보고서 계약서 안내서 화면 도면 무게 냉방비 승강기 분리기 용접기 쓰레기 화물창고 안전사고 지게차 순서 수요 전력수요 바다 소다 사이다 베란다 캐나다".split())
 def test_names_that_only_look_like_verbs_stay(word):
     assert need_fields.Text(word).terms == [word]
 

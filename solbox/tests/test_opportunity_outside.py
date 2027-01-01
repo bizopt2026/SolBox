@@ -185,7 +185,7 @@ def test_started_elsewhere_still_shows_two_boxes_and_one_line(db, world):
         assert 'placeholder="예: 가나시 공영주차장 태양광"' in top
         line[kind] = _filled(page)
         if kind == "bid_notice":
-            assert ">새 고객으로 등록: 새솔군청</option>" in top and "새 고객 이름 고치기" in top and _fields(page, "/opportunities")["new_customer"] == ["새솔군청"]
+            assert ">새 고객으로 만들기: 새솔군청</option>" in top and "새 고객 이름 고치기" in top and _fields(page, "/opportunities")["new_customer"] == ["새솔군청"]
     assert line == {"bid_notice": "금액 3억 5천만 원 · 메모", "dept_opportunity": f"금액 12억 원 · {ontology.TERMS['expected_close_short']} {ui.short_date(SOON, date.today())} · 솔루션 1개"}
 
 

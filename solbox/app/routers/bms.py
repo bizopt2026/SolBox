@@ -36,7 +36,7 @@ def _form_page(request: Request, db: Session, form: dict, bm: BM | None = None, 
     return render(
         request, "bms/form.html", status_code=409 if conflict else 400 if error else 200,
         form=form, bm=bm, error=error, solutions=candidates.choices(db, form.get("solution_ids")), conflict=conflict, duplicate=duplicate,
-        kind=kind, nav_item=bm_plan.nav_item(bm, kind), crumbs=bm_plan.crumbs(bm, kind, (bm.name, f"/bms/{bm.id}") if bm else ("", None), ("수정" if bm else "만들기", None)),
+        kind=kind, nav_item=bm_plan.nav_item(bm, kind), crumbs=bm_plan.crumbs(bm, kind, (bm.name, f"/bms/{bm.id}") if bm else ("", None), ("고치기" if bm else "만들기", None)),
     )
 
 

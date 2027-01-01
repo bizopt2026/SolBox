@@ -14,11 +14,11 @@
         <legend>등록된 곳에 없는 회사는 먼저 이렇게 둘게요</legend>
         <label class="check"><input type="radio" name="default_kind" value="customer"{% if default_kind != "partner" %} checked{% endif %}> 고객</label>
         <label class="check"><input type="radio" name="default_kind" value="partner"{% if default_kind == "partner" %} checked{% endif %}> 파트너</label>
-        <p class="help">확인 화면에서 회사마다 바꾸거나 뺄 수 있어요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
+        <p class="help">확인 화면에서 회사마다 바꾸거나 뺄 수 있어요. 저장하기 전에는 아무것도 만들지 않아요.</p>
       </fieldset>
       <div class="row savebar-inline">
         <button type="submit" class="primary" data-busy-label="읽는 중…">가져오기</button>
-        <a class="button" href="/intake/new">취소</a>
+        <a class="button" href="/intake/new">그만두기</a>
       </div>
     </form>
     <section class="card stack" aria-label="이렇게 정리돼요">

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, rev_fields, text_field, more_summary, known %}
+{% from "_macros.html" import page_header, form_error, rev_fields, text_field, known %}
 {% from "opportunities/_joint.html" import joint_fields with context %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
 {% block title %}{{ action_name }}{% endblock %}
 {% block content %}
-{{ page_header(action_name, crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, action_name), sub=opp.name ~ " · " ~ opp.customer.name) }}
+{{ page_header(action_name, sub=opp.name ~ " · " ~ opp.customer.name) }}
 {{ form_error(error) }}
 {% set winning = stage == ont.OPPORTUNITY_STAGE_WON %}
 {% set offer_project = winning and opp.project_id is none %}
@@ -26,20 +26,18 @@
       </div>
       {% if err_at == 'reason' %}<p class="field-err" id="e-reason">{{ error }}</p>{% endif %}
     </fieldset>
-    {% if winning %}{# 결재일과 공동 수주는 실적에 바로 걸리므로 접지 않는다 (입력 쉽게 2, 디자인 규칙 7-4). 금액은 아는 값이라 글로 보인다. 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
-    {% set typed_year = (win.won_approved_on | string)[:4] %}
+    {% if winning %}{# 차례는 까닭 → 결재일 → (결재일을 적으면) 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-9 가). 금액은 아는 값이라 글로 보이고, 예상 금액 그대로이고 결재일이 비어 있는 동안만 app.js 가 감춘다
+       (`data-with-day`. 고친 금액은 결재일 없이도 저장되므로 다시 그린 화면에서도 늘 보인다). 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help=("적으면 " ~ (typed_year ~ "년" if typed_year.isdigit() and typed_year != this_year | string else "올해") ~ " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.")) }}
+      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="비워 두면 금액은 예상으로 남아요.") }}
+      {% set typed_year = (win.won_approved_on | string)[:4] %}{% set other = typed_year.isdigit() and typed_year != this_year | string %}<p class="muted help wide" data-year-of="f-won_approved_on" data-year="{{ this_year }}" aria-live="polite"{% if not other %} hidden{% endif %}>{% if other %}{{ typed_year }}년 실적이에요.{% endif %}</p>{# 올해가 아닐 때만 #}
+      <div{% if win.as_first %} data-with-day="f-won_approved_on"{% endif %}>{% call known("수주 금액", ((win.won_amount | amount_text) ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}</div>
       {{ joint_fields(win.joint_win, win.joint_with, error) }}
-      {% call known("수주 금액", ((win.won_amount | amount_text) ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}
     </div>
+    {% if note %}{{ note_field() }}{% endif %}{# 적어 둔 메모가 있을 때만. 새 메모는 영업기회 "고치기"의 "수주 확정"에서 (7-9 가) #}
     {% else %}{{ note_field() }}{% endif %}
   {% if winning %}
-  <details class="formsec form-more" id="more"{% if note %} open{% endif %}>
-    {{ more_summary("메모") }}
-    <div class="fgrid">{{ note_field() }}</div>
-  </details>
-  {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 켜져 있다는 것을 이 줄이 말하고 "바꾸기"로 끄거나 이름을 고친다. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}
+  {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 켜져 있다는 것을 버튼 위에서 말하고 "바꾸기"로 끄거나 이름을 고친다. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}
   <div class="fgrid">
     {% call known(ont.label("project"), "함께 만들어요" if make_project else none, "project_name", error) %}
     <div class="fld wide project-too">
@@ -51,7 +49,7 @@
   </div>{% endif %}
   {% endif %}
   <div class="row savebar go">
-    <p class="after-save">{% if winning %}바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요.{% else %}까닭을 남기고 진행 중인 영업기회에서 빼요.{% endif %}</p>
+    <p class="after-save">{{ "바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요." if winning else "까닭을 남기고 진행 중인 영업기회에서 빼요." }}</p>
     <button type="submit" class="{{ 'danger danger-fill' if stage == ont.OPPORTUNITY_STAGE_LOST else 'primary' }}">{{ action_name }}</button> <a class="button ghost" href="{{ cancel_url }}">그만두기</a></div>
 </form>
 {% endblock %}

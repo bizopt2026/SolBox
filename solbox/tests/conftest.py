@@ -23,6 +23,24 @@ FAKE_CLAUDE = Path(__file__).parent / "fake_claude.py"
 
 
 @pytest.fixture(autouse=True)
+def _today_is_today():
+    """전체 시험이 자정을 넘기면 시험 파일의 `TODAY` 를 새 날로 (tests/new_day.py)."""
+    from tests import new_day
+
+    new_day.check()
+
+
+@pytest.fixture(autouse=True)
+def _no_old_checks():
+    """관리 › 시스템의 점검 결과는 1분 동안 다시 쓴다. 앞 시험의 결과를 이어받지 않게 시험마다 비운다."""
+    import sys
+
+    page = sys.modules.get("app.routers.admin")
+    if page is not None:
+        page._CHECK_CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_daily_jobs(monkeypatch):
     """일일 작업 목록은 테스트마다 비운 채로 시작한다 (백업 등은 scheduler.start 가 등록한다)."""
     from app import scheduler

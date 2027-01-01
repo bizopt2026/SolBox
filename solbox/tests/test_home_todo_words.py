@@ -29,11 +29,11 @@ def test_home_opens_on_my_work_and_points_to_the_rest(user_client, db, monkeypat
     lee = make_user(db, "lee")
     his = _opp(db, "동료 건", owner_user_id=lee.id, created_by_id=lee.id)
     page = user_client.get("/").text  # 남의 자료가 있는 서버에 처음 온 사람: 안내의 지금 단계, 전체 할 일은 옆 글자 버튼
-    assert "다음은 자료 올리기예요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 1건 보기</a>' in _now(page)
+    assert "다음은 자료 올리기예요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 보기</a>' in _now(page)
     _kim(db).guide_closed_at = datetime.now()
     db.commit()
     page = user_client.get("/").text
-    assert "동료 건" not in page and "내가 할 일은 없어요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 1건 보기</a>' in _now(page)
+    assert "동료 건" not in page and "내가 할 일은 없어요" in _now(page) and '<a class="button ghost" href="/?opp=all">전체 할 일 보기</a>' in _now(page)
     assert 'aria-current="page">내 할 일<b>0</b>' in user_client.get(ALL).text
     assert _row(user_client.get("/?opp=all").text, his)
     mine = _opp(db, "내 건")
@@ -70,7 +70,7 @@ def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck
     if deck:
         _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=_kim(db).id))
     row, strip = _row(user_client.get(ALL).text, o), _strip(user_client.get(f"/opportunities/{o.id}").text)
-    assert words in row and words.rstrip(".") in strip and f">{button}</" in row and button in strip and "예상 수주일 지남" in row
+    assert words in row and words.split(". ")[0].rstrip(".") in strip and f">{button}</" in row and button in strip and "예상 수주일이 지났어요" in row
     top = _now(user_client.get("/").text)  # 맨 위로 올라가도 같은 말과 버튼
     big, rest = next_step.for_opportunities(db, _kim(db), [o], TODAY)[o.id].parts
     assert f">{big}</a></h1>" in top and rest in top and f">{button}</" in top and "4일 지났어요" in top
@@ -156,11 +156,11 @@ def test_a_date_without_a_task_says_what_has_passed(user_client, db, monkeypatch
     page = user_client.get("/").text
     assert "적어 둔 날짜가 6일 지났어요" in _now(page)
     row = _part(page, "h-fu")
-    assert "5일 지남" in row and "할 일은 비었고 적어 둔 날짜가 5일 지났어요" in row
+    assert "5일 지남" in row and "적어 둔 날짜가 지났어요" in row
 
 
 def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch):
-    """탭의 수, "전체 할 일 n건 보기"의 수, 누른 뒤 제목의 수가 모두 같다. 곧 할 일은 세지 않는다."""
+    """탭의 수, 누른 뒤 제목의 수가 모두 같다. 곧 할 일은 세지 않는다."""
     _today(monkeypatch)
     lee = make_user(db, "lee")
     _kim(db).guide_closed_at = datetime.now()
@@ -170,9 +170,9 @@ def test_tab_counts_equal_the_title_after_the_press(user_client, db, monkeypatch
     assert "다른 사람의 곧 할 일" not in _now(user_client.get("/").text)  # 내 일을 다 한 날 남의 곧 할 일을 권하지 않는다 (디자인팀 2027-01-01)
     for n in (1, 2):
         _opp(db, f"동료 {n}", owner_user_id=lee.id)
-    said = re.search(r"전체 할 일 (\d+)건 보기", _now(user_client.get("/").text))[1]
+    assert ">전체 할 일 보기</a>" in _now(user_client.get("/").text)
     for url in (ALL, "/?opp=all"):
         card = _main(user_client.get(url).text)
         title, tab = re.search(r'<span class="count">(\d+)건', card)[1], re.search(r'aria-current="page"[^>]*>[^<]*<b>(\d+)</b>', card)[1]
         assert title == tab, url
-    assert title == said == "2"
+    assert title == "2"

@@ -69,7 +69,7 @@ def test_task_without_an_owner_is_taken_first(world, db):
     r = world["me"].post("/follow-ups/bulk", data=send, headers={"referer": f"http://testserver{url}?notice=saved"}, follow_redirects=False)
     assert r.headers["location"].startswith(f"{url}?") and "fu_mine_n.1" in r.headers["location"]
     page = world["me"].get(r.headers["location"]).text
-    assert "후속 조치 1건을 내 담당으로 받았어요." in page and ">되돌리기</button>" in page and ">끝냈어요</button>" in _strip(page) and "견적 보내기" in _strip(page)
+    assert "내 담당으로 받았어요." in page and ">되돌리기</button>" in page and ">끝냈어요</button>" in _strip(page) and "견적 보내기" in _strip(page)
     world["me"].post("/follow-ups/bulk", data={"ids": str(f.id), "blank": str(f.id), "action": "unmine"}, headers={"referer": f"http://testserver{url}"})
     db.expire_all()
     assert (f.owner, f.owner_user_id) == ("", None)

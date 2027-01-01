@@ -1,33 +1,32 @@
 {% extends "base.html" %}
-{% from "_macros.html" import sort_th, list_head, list_tools, origin_cell, origin_note, empty_list, pager, stage_badge, title_cell, links_text, date_text, none_dash, bt_badges, type_box, group_box, confirm_link, view_toggle %}
+{% from "_macros.html" import sort_th, list_head, list_tools, empty_list, pager, links_text, none_dash, type_box, group_box, confirm_link, view_toggle, count_pick, flow_mark, line_cell, made_by %}
 {% block title %}솔루션{% endblock %}
-{% macro thead(cur_sort) %}<colgroup><col class="c-title"><col class="c-stage"><col class="c-bt"><col class="c-field"><col class="c-partner"><col class="c-active"><col class="c-links"><col class="c-origin">{% if dels %}<col class="c-act">{% endif %}</colgroup><thead><tr>{{ sort_th("솔루션", "name", cur_sort, "") }}<th class="col-sec">준비 단계</th><th class="col-sec">{{ ont.prop("solution", "business_types") }}</th><th class="col-sec">{{ ont.prop("solution", "field") }}</th><th class="col-sec">파트너</th>{{ sort_th("최근 활동", "active", cur_sort) }}<th class="col-sec">연결</th><th class="col-sec">등록 경로</th>{% if dels %}<th class="c-act"><span class="sr-only">삭제</span></th>{% endif %}</tr></thead>{% endmacro %}
-{# 한 줄의 모양은 묶지 않은 목록과 묶어 본 목록이 같다 #}
+{% macro thead(cur_sort) %}<colgroup><col class="c-title"><col class="c-stage"><col class="c-bt"><col class="c-field"><col class="c-partner"><col class="c-active">{% if dels %}<col class="c-act">{% endif %}</colgroup><thead><tr>{{ sort_th("솔루션", "name", cur_sort, "") }}<th class="col-sec">준비 단계</th><th class="col-sec">{{ ont.prop("solution", "business_types") }}</th><th class="col-sec">{{ ont.prop("solution", "field") }}</th><th class="col-sec">파트너</th>{{ sort_th("최근 활동", "active", cur_sort) }}{% if dels %}<th class="c-act"><span class="sr-only">지우기</span></th>{% endif %}</tr></thead>{% endmacro %}
+{# 한 줄의 모양은 묶지 않은 목록과 묶어 본 목록이 같다. 이어진 것의 건수는 최근 활동 칸의 title 과 상세에 있다 #}
 {% macro rows(items, info) %}
   {% for s in items %}
-    {% set i = info[s.id] %}
+    {% set i = info[s.id] %}{% set seen = ui.days_ago(i.latest, today) %}
+    {% set mark = flow_mark(ont.STAGE_FLOW, s.stage, labels.STAGES.get(s.stage, s.stage)) %}
+    {% set tags = (s.tags or "").split(",") | map("trim") | select | join(", ") %}
+    {% set types %}{% for c in s.business_type_codes %}{{ ont.BUSINESS_TYPES.get(c, c) }}{{ ", " if not loop.last }}{% endfor %}{% endset %}
     <tr>
-      {% call title_cell("/solutions/" ~ s.id, s.name, s.summary, (s.tags or "").split(",") | map("trim") | select | list) %}
-        {{ stage_badge(s.stage) }}{{ bt_badges(s.business_type_codes) }}{% if s.field %}<span>{{ s.field.name }}{% if not s.field.active %} {{ ont.SOLUTION_FIELD_INACTIVE }}{% endif %}</span>{% endif %}{% if s.partner %}<span>{{ s.partner.name }}</span>{% endif %}<span>{{ links_text(i) }}</span>{{ origin_note(s) }}
-      {% endcall %}
-      <td class="col-sec">{{ stage_badge(s.stage) }}</td>
-      <td class="col-sec">{% if s.business_type_codes %}{{ bt_badges(s.business_type_codes) }}{% else %}{{ none_dash() }}{% endif %}</td>
+      {% call line_cell("/solutions/" ~ s.id, s.name, sub=[(s.summary or "") | first_line(80) or tags, made_by(s)] | select | join(" · "), side=mark) %}<span>{{ [s.partner.name if s.partner else "", s.field.name if s.field else "", made_by(s)] | select | join(" · ") or ont.SOLUTION_FIELD_NONE }}</span><span>{{ seen or "활동 없음" }}</span>{% endcall %}
+      <td class="col-sec c-one">{{ mark }}</td>
+      <td class="col-sec">{{ types or none_dash() }}</td>
       <td class="col-sec">{% if s.field %}{{ s.field.name }}{% if not s.field.active %} <span class="muted">{{ ont.SOLUTION_FIELD_INACTIVE }}</span>{% endif %}{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec">{% if s.partner %}{{ s.partner.name }}{% else %}{{ none_dash() }}{% endif %}</td>
-      <td class="col-sec num">{{ date_text(i.latest) }}</td>
-      <td class="col-sec num">{{ links_text(i) }}</td>
-      <td class="col-sec">{{ origin_cell(s) }}</td>
-      {% if dels %}<td class="c-act">{% if s.id in dels %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ dels[s.id] ~ " " ~ backup_left_note() ~ " 정말 삭제할까요?", aria=s.name ~ " 삭제") }}{% endif %}</td>{% endif %}{# 줄마다 삭제 (2026-12-23 사용자 요청): 본인이 등록한 줄·관리자만. 되묻기는 줄 밑 한 줄로 (app.js askInline) #}
+      <td class="col-sec num" title="{{ [kdate(i.latest) if i.latest else "", links_text(i) | striptags if i.links else ""] | select | join(" · ") }}">{{ seen or none_dash() }}</td>
+      {% if dels %}<td class="c-act">{% if s.id in dels %}{{ confirm_link("/solutions/" ~ s.id ~ "/delete", cls="small ghost danger", ask="‘" ~ s.name ~ "’ · " ~ dels[s.id] ~ " " ~ backup_left_note() ~ " 정말 지울까요?", aria=s.name ~ " 지우기") }}{% endif %}</td>{% endif %}{# 줄마다 삭제 (2026-12-23 사용자 요청): 본인이 등록한 줄·관리자만. 되묻기는 줄 밑 한 줄로 (app.js askInline) #}
     </tr>
   {% endfor %}
 {% endmacro %}
 {% block content %}
 {% set cur_sort = current_sort(request) %}
 {% set searching = q or stage or flt or origin_now or type_now %}
-{# 이 목록의 주 동작은 새 솔루션, 올리기는 보조 (활동 기록 목록과 같은 틀, 2026-11-27 사용자 요청) #}
-{{ list_head("솔루션", pg, searching, "/solutions/new", type="solution", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), view=view_toggle(view_links)) }}
+{# 이 목록의 주 동작은 솔루션 만들기 (2026-11-27 사용자 요청). 파일 올리기는 모든 화면의 위쪽 줄에 있다 #}
+{{ list_head("솔루션", pg, searching, "/solutions/new", type="solution", counted=true, setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), view=view_toggle(view_links)) }}
 {% set bt_extra %}{{ type_box(type_tabs) }}{{ group_box(group_choices) }}{% endset %}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, "준비 단계", q, flt, "이름, 태그, 파트너로 찾기", origin_tabs=origin_tabs, extra=bt_extra, extra_on=1 if type_now else 0) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ count_pick(tabs, "준비 단계", ont.STAGE_FLOW) }}{{ list_tools(request, none, "", q, flt, "이름, 태그, 파트너로 찾기", origin_tabs=origin_tabs, extra=bt_extra, extra_on=1 if type_now else 0, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if groups is not none %}
 {% if groups %}
 <p class="muted group-note" data-group-note>
@@ -37,18 +36,18 @@
 {% for g in groups %}
 <details class="group-sec" open id="{{ group }}-{{ g.key or "none" }}" data-group="{{ group }}:{{ g.key }}">
   <summary><b class="group-name{{ ' muted' if g.muted }}">{{ g.label }}</b> <span class="group-count">{{ g.items | length }}건</span></summary>
-  <div class="tablewrap"><table class="list-table grouped">
+  <div class="tablewrap"><table class="list-table line-table grouped">
     {{ thead(cur_sort) }}
     <tbody>{{ rows(g.items, info) }}</tbody>
   </table></div>
 </details>
 {% endfor %}
-{% else %}{{ empty_list(searching, "아직 등록된 솔루션이 없어요. 소개서·스펙 파일을 올리면 AI가 정리해 드려요.", "/intake/new", "+ 파일 올리기", "/solutions/new", "+ 솔루션 만들기", clear_url="/solutions") }}{% endif %}
+{% else %}{{ empty_list(searching, "아직 솔루션이 없어요. 소개서·스펙 파일을 올리면 AI가 정리해 드려요.", "/intake/new", "파일 올리기", "/solutions/new", "솔루션 만들기", clear_url="/solutions") }}{% endif %}
 {% elif pg.items %}
-<div class="tablewrap"><table class="list-table">
+<div class="tablewrap"><table class="list-table line-table">
   {{ thead(cur_sort) }}
   <tbody>{{ rows(pg.items, info) }}</tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(searching, "아직 등록된 솔루션이 없어요. 소개서·스펙 파일을 올리면 AI가 정리해 드려요.", "/intake/new", "+ 파일 올리기", "/solutions/new", "+ 솔루션 만들기", clear_url="/solutions") }}{% endif %}
+{% else %}{{ empty_list(searching, "아직 솔루션이 없어요. 소개서·스펙 파일을 올리면 AI가 정리해 드려요.", "/intake/new", "파일 올리기", "/solutions/new", "솔루션 만들기", clear_url="/solutions") }}{% endif %}
 {% endblock %}

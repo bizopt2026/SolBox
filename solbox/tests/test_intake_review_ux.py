@@ -54,7 +54,7 @@ def test_activity_summary_shows_key_facts(app, user_client, db, settings):
     assert "한빛병원 통화" in head and ui.short_date(date(2026, 11, 17), date.today()) in head and "고객 반응 확인" in head  # 날짜는 화면의 한 가지 모양
     assert "후속 조치 0" in head and "고객 니즈 0" in head
     assert "한빛병원" in head and "AI 공조 최적제어" in head  # 연결된 이름 칩
-    assert "미등록 후보: 스마트 조명 제어" in head and "새로 등록:" not in head  # AI가 제안했지만 아직 체크하지 않은 이름
+    assert "미등록 후보: 스마트 조명 제어" in head and "새로 만들기:" not in head  # AI가 제안했지만 아직 체크하지 않은 이름
     assert "전력비 문의" in head  # 정리본 앞부분 (글자만)
     assert "<textarea" not in head and "<input" not in head.replace('name="skip_act1"', "").replace("<input type=\"checkbox\"", "")
 
@@ -74,7 +74,7 @@ def test_new_name_inputs_nested_closed(app, user_client, db, settings):
     _, edit = _split(_card(user_client.get(f"/intake/{it.id}").text, "act1"))
     assert '<details class="plan-newnames"' in edit
     nested = edit[edit.index('<details class="plan-newnames"'):]
-    assert re.match(r'<details class="plan-newnames"\s*>', nested) and "새 이름 직접 추가" in nested
+    assert re.match(r'<details class="plan-newnames"\s*>', nested) and "새 이름 직접 적기" in nested
     assert 'name="act1__new_solutions" placeholder' in nested
     assert nested.index("</details>") > nested.index('name="act1__new_partners"')  # 세 칸 모두 안에 있다
     # AI가 제안한 이름의 체크 칸은 고치기 안에 그대로 있다
@@ -106,7 +106,7 @@ def test_failed_apply_opens_only_cards_with_errors_or_edits(app, user_client, db
     page = r.text
     assert re.search(r'<details class="plan-edit"\s+open', _card(page, "act1"))
     assert re.search(r'<details class="plan-edit"\s+open', _card(page, "s1"))
-    assert "새로 등록: 스마트 조명 제어" in _card(page, "act1") and "새로 등록: 직접 쓴 이름" in _card(page, "act1")
+    assert "새로 만들기: 스마트 조명 제어" in _card(page, "act1") and "새로 만들기: 직접 쓴 이름" in _card(page, "act1")
     assert 'class="plan-edit" open' in _card(page, "s1") and "내가 고친 소개" in _card(page, "s1")
     assert re.search(r'<details class="plan-edit"\s*>', _card(page, "a1"))  # 건드리지 않은 카드는 접힌 채
 
@@ -132,7 +132,7 @@ def test_savebar_counts_and_placement(app, user_client, db, settings):
     # 파란 버튼은 맨 위 띠의 하나이고 같은 건수를 말한다. 항목을 다 읽은 자리의 버튼은 보통 버튼이고, 그다음이 "다르게 하기" (입력 쉽게 3)
     band = page.split('id="next-step"', 1)[1].split("</section>", 1)[0]
     assert re.search(r'<button type="submit" class="primary" form="plan-form" data-save-button>3건 저장하기</button>', band) and page.count('class="primary"') == 1
-    assert "3건이 맞는지 보고 저장해요" in band and "저장하기 전에는 아무것도 등록되지 않아요" in band
+    assert "3건이 맞는지 보고 저장해요" in band and "저장하기 전에는 아무것도 만들지 않아요" in band
     assert page.index('id="item-act1"') < page.index("plan-savebar") < page.index("메모를 적고 다시 정리")
     assert 'form="plan-form"' in bar and 'data-total="3"' in bar
 
@@ -208,7 +208,7 @@ def test_skipped_item_keeps_reason_and_files(app, user_client, db, settings):
     _post(user_client, it, form)
     db.expire_all()
     skipped = [e for e in it.result if e["type"] == "skipped"][0]
-    assert "삭제" in skipped["reason"] and [f["name"] for f in skipped["files"]] == ["스펙.txt"]
+    assert "지워져" in skipped["reason"] and [f["name"] for f in skipped["files"]] == ["스펙.txt"]
     page = user_client.get(f"/intake/{it.id}").text
     assert "저장하지 못한 항목" in page and "스펙.txt" in page
 

@@ -308,7 +308,7 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
     response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
-                                f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
+                                f"activity_created.{_my_todos(activity, user)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -880,6 +880,11 @@ def take_follow_up(
     return notices.redirect(back, "fu_mine")
 
 
+def _my_todos(activity: Activity, user: User) -> int:
+    """활동 기록을 저장한 뒤의 알림: 이 기록에서 내가 맡은 남은 할 일이 몇 건인지 (홈에 보이는 것만 센다)."""
+    return min(9999, sum(1 for fu in activity.follow_ups if not fu.done and fu.owner_user_id == user.id))
+
+
 def _taken_redirect(back: str, rows: list[FollowUp], blank: list[int], missed: int = 0):
     """"내 담당으로 받기" 뒤: 몇 건 받았는지 알리고, 알림 안의 "되돌리기"가 쓸 줄 번호를 주소에 싣는다 (홈 비평 2026-12-04 F7)."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -889,7 +894,8 @@ def _taken_redirect(back: str, rows: list[FollowUp], blank: list[int], missed: i
     query.append((fu_lib.TAKEN_PARAM, fu_lib.join_ids(fu.id for fu in rows)))
     if blank:
         query.append((fu_lib.BLANK_PARAM, fu_lib.join_ids(blank)))
-    return notices.redirect(parts.path + "?" + urlencode(query), f"fu_mine_part.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}")
+    due = f".{rows[0].due:%Y%m%d}" if len(rows) == 1 and rows[0].due and rows[0].due >= date.today() else ""  # 지난 날짜는 "까지 하면 돼요" 라고 하지 않는다
+    return notices.redirect(parts.path + "?" + urlencode(query), f"fu_mine_part.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}{due}")
 
 
 @follow_up_router.post("/bulk")

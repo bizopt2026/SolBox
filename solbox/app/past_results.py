@@ -57,24 +57,33 @@ def scope(p: Proposal, model=Opportunity):
     return shared if p.team_id is None else or_(shared, visibility.belongs(model, p.team_id))
 
 
+def _gone_scope(p: Proposal):
+    """지운 제안에도 같은 조건: 지울 때 모두가 보던 것과 이 제안의 팀 것."""
+    return lambda was: was.get("team_id") in (None, p.team_id)
+
+
 def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[str]]]:
     """솔루션마다 {"won": [사유 이름 …], "lost": […]} (많이 나온 순서). 이 제안이 위한 영업기회는 실패였을 때만 넣는다."""
     ids = list(dict.fromkeys(solution_ids))
     if not ids:
         return {}
-    link, part = opportunity_solutions.c, proposal_solutions.c
+    link, part, past = opportunity_solutions.c, proposal_solutions.c, LinkChange
     seen = scope(p, Proposal)
     reviewed = select(link.opportunity_id).where(link.solution_id.in_(ids))
+    # 닫은 뒤에 솔루션을 빼거나 제안을 지우고 푼 것도 그때의 답에 든다: 이력에서 이어진 적이 있는 것까지 읽고, 무엇을 냈는지는 아래에서 가린다
+    was_reviewed = select(past.a_id).where(past.relation == "R28", past.b_type == "solution", past.b_id.in_(ids))
+    had = select(past.a_id).where(past.relation == "R14", past.b_type == "solution", past.b_id.in_(ids))
+    was_proposed = select(past.b_id).where(past.relation == "R29", past.a_type == "proposal", past.a_id.in_(had))
     proposed = select(Proposal.opportunity_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(part.solution_id.in_(ids), Proposal.opportunity_id.is_not(None), seen)
     query = select(Opportunity.id, Opportunity.stage, Opportunity.close_reason).where(
-        Opportunity.stage.in_(STAGES), scope(p), or_(Opportunity.id.in_(reviewed), Opportunity.id.in_(proposed)))
+        Opportunity.stage.in_(STAGES), scope(p), or_(*(Opportunity.id.in_(x) for x in (reviewed, proposed, was_reviewed, was_proposed))))
     if p.opportunity_id is not None:
         query = query.where(or_(Opportunity.id != p.opportunity_id, Opportunity.stage == LOST))
     closed = db.execute(query).all()
-    sent = sent_solutions.of(db, {o.id: o.stage for o in closed}, seen)
-    talked: dict[int, set[int]] = {}
-    for oid, sid in db.execute(select(link.opportunity_id, link.solution_id).where(link.opportunity_id.in_([o.id for o in closed if o.id not in sent]), link.solution_id.in_(ids))):
-        talked.setdefault(oid, set()).add(sid)
+    stages = {o.id: o.stage for o in closed}
+    at = sent_solutions.closed_at(db, stages)
+    sent = sent_solutions.of(db, stages, seen, at, _gone_scope(p))
+    talked = sent_solutions.reviewed(db, {oid: stage for oid, stage in stages.items() if oid not in sent}, at)
     counts: dict[tuple[int, str], Counter] = {}
     found = [(sid, o.stage, o.close_reason) for o in closed for sid in sent.get(o.id, talked.get(o.id, ())) if sid in ids]
     for sid, stage, code in [*found, *_reopened(db, p, ids)]:
@@ -94,19 +103,17 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
 
 def _reopened(db: Session, p: Proposal, ids: list[int]) -> list[tuple[int, str, str]]:
     """이 제안의 영업기회가 실패했다가 다시 열렸으면 (솔루션, 실패, 마지막 실패 사유). 단계를 되돌리면 사유 칸이 비워지므로 이력에서 읽는다.
-    실패할 때 고른 방향이 있었으면 그 방향의 솔루션만, 없었으면 검토 솔루션에서 실패한 뒤에 이은 것을 뺀다 (그 솔루션이 실패한 것이 아니다)."""
+    실패할 때 고른 방향이 있었으면 그 방향의 솔루션만, 없었으면 실패할 때의 검토 솔루션만 (뒤에 이은 솔루션이 실패한 것이 아니다)."""
     if p.opportunity_id is None:
         return []
     opp = db.scalar(select(Opportunity).where(Opportunity.id == p.opportunity_id, Opportunity.stage.not_in(STAGES), scope(p)))
-    lost = [c for c in pipeline_stats.closes(opp) if c.stage == LOST] if opp is not None else []
+    lost = [c for c in pipeline_stats.every_close(opp) if c.stage == LOST] if opp is not None else []
     if not lost or not (code := next((c for c, name in ontology.close_reasons(LOST).items() if name == lost[-1].reason), "")):
         return []
-    sent = sent_solutions.of(db, {opp.id: LOST}, scope(p, Proposal), {opp.id: lost[-1].at})
-    if opp.id in sent:
-        return [(sid, LOST, code) for sid in ids if sid in sent[opp.id]]
-    later = set(db.scalars(select(LinkChange.b_id).where(LinkChange.relation == "R28", LinkChange.a_id == opp.id, LinkChange.action == "added", LinkChange.changed_at > lost[-1].at)))
-    linked = set(db.scalars(select(opportunity_solutions.c.solution_id).where(opportunity_solutions.c.opportunity_id == opp.id)))
-    return [(sid, LOST, code) for sid in ids if sid in linked - later]
+    again = min((c.changed_at for c in opp.stage_changes if c.changed_at > lost[-1].at), default=lost[-1].at + sent_solutions.SAME_SAVE)
+    stages, at = {opp.id: LOST}, {opp.id: min(lost[-1].at, again - sent_solutions.SAME_SAVE)}  # 실패하자마자 다시 열었으면 다시 연 뒤에 이은 것이 섞이지 않게
+    sent = sent_solutions.of(db, stages, scope(p, Proposal), at, _gone_scope(p)) or sent_solutions.reviewed(db, stages, at)
+    return [(sid, LOST, code) for sid in ids if sid in sent.get(opp.id, ())]
 
 
 def prompt_section(db: Session, p: Proposal, solutions) -> str:

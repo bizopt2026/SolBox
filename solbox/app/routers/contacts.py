@@ -65,7 +65,7 @@ def _form_page(request, company, form: dict, person: Contact | None = None, erro
     return render(
         request, "contacts/form.html", status_code=409 if conflict else 400 if error else 200,
         company=company, company_code=_code(company), company_url=_url(company), form=form, person=person, error=error, conflict=conflict, same=same,
-        roles=_role_options(), crumbs=_crumbs(company, "담당자 " + ("수정" if person else "추가")),
+        roles=_role_options(), crumbs=_crumbs(company, "담당자 " + ("고치기" if person else "만들기")),
     )
 
 

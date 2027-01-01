@@ -5,11 +5,11 @@
 {% block content %}
 {{ page_header("AI로 신규 사업 기획", crumbs=crumbs, sub="고른 재료로 AI가 솔루션 패키지 + 사업방식 조합 안을 2~3개 만들어요. 안은 초안이고, 고른 안만 이 신규 사업에 옮겨져요.") }}
 {{ form_error(error) }}
-{% set aig = ai_gate() %}{% call ai_note(aig, id="bm-plan-note") %}지금은 기획만 등록하고, AI가 켜진 뒤 그 사업 모델 화면에서 "AI 초안 받기"를 누를 수 있어요.{% endcall %}{# 6차 F2: 안내는 폼 맨 위 #}
+{% set aig = ai_gate() %}{% call ai_note(aig, id="bm-plan-note") %}지금은 기획만 만들고, AI가 켜진 뒤 그 사업 모델 화면에서 "AI 초안 받기"를 누를 수 있어요.{% endcall %}{# 6차 F2: 안내는 폼 맨 위 #}
 <form method="post" action="/bm-lab" class="form-page">
   {{ form_token() }}
   {% if initiative %}<input type="hidden" name="initiative_id" value="{{ initiative.id }}">
-  <p class="notice" role="status">과제 <a href="/initiatives/{{ initiative.id }}">{{ initiative.title }}</a>에서 기획해요{% if initiative.strategy %} (사업 방향: <a href="/strategies/{{ initiative.strategy.id }}">{{ initiative.strategy.title }}</a>){% endif %}. 등록하면 이 과제에 이어지고, AI는 과제 설명과 합의된 사업 방향도 재료로 써요.</p>{% endif %}
+  <p class="notice" role="status">과제 <a href="/initiatives/{{ initiative.id }}">{{ initiative.title }}</a>에서 기획해요{% if initiative.strategy %} (사업 방향: <a href="/strategies/{{ initiative.strategy.id }}">{{ initiative.strategy.title }}</a>){% endif %}. 만들면 이 과제에 이어지고, AI는 과제 설명과 합의된 사업 방향도 재료로 써요.</p>{% endif %}
   <section class="card row field-filter">
     {{ select_field(ont.prop("customer_need", "field"), "field_id", field_opts, form.field_id, help="분야를 고르면 아래 니즈·솔루션이 그 분야로 좁혀져요. 쓴 제목·메모·고른 것은 그대로 남아요.") }}
     <button type="submit" formmethod="get" formaction="/bm-lab/new" formnovalidate>분야로 좁혀 보기</button>
@@ -29,6 +29,6 @@
     {{ check_picker("need_ids", ont.label("customer_need"), needs, form.need_ids) }}
     {{ check_picker("solution_ids", "솔루션", solutions, form.solution_ids, show_stage=True) }}
   </section>
-  {{ save_bar("/bm-lab", "기획만 등록" if aig and aig.blocked else "기획 등록하고 AI 초안 받기") }}{# 6차 F2: "AI 안 만들기"가 "만들지 않음"으로 읽혔다 #}
+  {{ save_bar("/bm-lab", "기획만 만들기" if aig and aig.blocked else "기획 만들고 AI 초안 받기") }}{# 6차 F2: "AI 안 만들기"가 "만들지 않음"으로 읽혔다 #}
 </form>
 {% endblock %}

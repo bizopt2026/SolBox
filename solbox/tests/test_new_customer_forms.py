@@ -155,7 +155,7 @@ def test_an_error_in_another_box_keeps_the_new_name(me, db):
     assert me.post("/opportunities", data={**again, "amount": "3억"}, follow_redirects=False).status_code == 303
     r = me.post("/opportunities", data={**_open(me, "/opportunities"), **_typed("/opportunities", new_customer="다솜전자")})  # 같은 이름의 영업기회가 있다는 안내
     again = _fields(r.text, "/opportunities")
-    assert "그래도 새로 만들기" in r.text and again["new_customer"] == ["다솜전자"] and _count(db, Customer, Opportunity) == (2, 1)
+    assert "그래도 만들기" in r.text and again["new_customer"] == ["다솜전자"] and _count(db, Customer, Opportunity) == (2, 1)
     assert me.post("/opportunities", data={**again, "confirm_dup": "1"}, follow_redirects=False).status_code == 303
     assert _count(db, Customer, Opportunity) == (3, 2)
 
@@ -315,7 +315,7 @@ def test_words_name_the_button_that_is_there(me, db):
 def test_empty_solbox_says_what_to_do(app, db):
     make_user(db, "lee")
     page = _login(app, "lee").get("/proposals/new").text
-    assert "아직 등록된 고객이 없어요." in page and page.index("제안할 솔루션이 없어요.") < page.index('name="new_customer"') and "제안할 솔루션이 없어요. 먼저 등록해요." in page and 'href="/solutions/new"' in page
+    assert "아직 고객이 없어요." in page and page.index("제안할 솔루션이 없어요.") < page.index('name="new_customer"') and "제안할 솔루션이 없어요. 먼저 만들어요." in page and 'href="/solutions/new"' in page
     assert re.search(r'<label for="f-new_customer">새 고객 이름을 적어 주세요', page) and 'name="customer_id"' not in page
     r = _login(app, "lee").post("/proposals", data={**_fields(page, "/proposals")})
     assert r.status_code == 400 and "고객을 선택해 주세요." in r.text

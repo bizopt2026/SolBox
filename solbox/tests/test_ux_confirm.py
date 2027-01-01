@@ -32,7 +32,7 @@ def test_confirm_page_names_the_object_and_posts_to_the_same_address(user_client
     db.commit()
     cid = c.id
     page = user_client.get(f"/customers/{cid}/delete").text
-    assert "한빛병원" in page and "삭제할까요?" in page
+    assert "한빛병원" in page and "지울까요?" in page
     assert re.search(r'<form method="post" action="/customers/%d/delete"' % cid, page)
     assert "같은 회사로 이은 파트너 연결이 풀려요" in page and f'href="/customers/{cid}"' in page  # 지울 때의 규칙과 취소 링크
     # 확인 화면을 열어 본다고 지워지지 않는다
@@ -50,7 +50,7 @@ def test_blocked_delete_shows_the_reason_without_a_delete_button(user_client, db
     db.add(Project(name="프로젝트", customer_id=c.id))
     db.commit()
     page = user_client.get(f"/customers/{c.id}/delete").text
-    assert "프로젝트가 있어 삭제할 수 없어요" in page and "<form method=\"post\" action=\"/customers" not in page
+    assert "프로젝트가 있어 지울 수 없어요" in page and "<form method=\"post\" action=\"/customers" not in page
 
 
 def test_confirm_respects_permissions_and_missing_objects(app, user_client, db):
@@ -77,7 +77,7 @@ def test_admin_only_confirms(user_client, admin_client, db):
     assert "보고서" in admin_client.get(f"/research/runs/{run.id}/delete").text
     run.status = "running"
     db.commit()
-    assert "진행 중인 조사는 삭제할 수 없어요" in admin_client.get(f"/research/runs/{run.id}/delete").text
+    assert "진행 중인 조사는 지울 수 없어요" in admin_client.get(f"/research/runs/{run.id}/delete").text
 
 
 def test_other_object_confirms(user_client, db):

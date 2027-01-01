@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, save_bar, rev_fields, form_token %}
-{% block title %}활동 기록 {{ "수정" if activity else "쓰기" }}{% endblock %}
+{% block title %}활동 기록 {{ "고치기" if activity else "쓰기" }}{% endblock %}
 {% block content %}
 {% set title = (activity.title or "(제목 없음)") if activity else none %}
-{{ page_header("활동 기록 " ~ ("수정" if activity else "쓰기"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "수정" if activity else "쓰기"), sub=(title if activity else none)) }}
+{{ page_header("활동 기록 " ~ ("고치기" if activity else "쓰기"), crumbs=ui.crumbs("activity", title, ("/activities/" ~ activity.id) if activity else none, "고치기" if activity else "쓰기"), sub=(title if activity else none)) }}
 {{ form_error(error) }}
 {% if not activity and request.query_params.get("manual") %}{% set back = request.query_params.multi_items() | rejectattr(0, "in", ["manual", "notice", "nt"]) | list %}<p class="memo-back"><a href="/activities/new{{ ("?" ~ (back | urlencode)) if back }}">글만 적고 AI에게 맡기기</a></p>{% endif %}{# 8차 비평 F17: 직접 채우기에서 글만 적는 화면으로 돌아갈 길. 이어 둔 고객·영업기회는 그대로 따라간다 #}
 {% block form_intro %}{% endblock %}

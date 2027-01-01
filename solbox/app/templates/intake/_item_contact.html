@@ -14,11 +14,11 @@
     <div class="card plan-edit-body boxed">
       {% if card.item.from_cards and not b.target_changed and known %}
       <input type="hidden" name="{{ k }}__target" value="{{ v.target }}">
-      <p class="muted">덧붙일 {{ b.type_label }}: <b>{{ b.title }}</b> (다른 곳에 넣으려면 이 항목을 제외하고 직접 등록해 주세요)</p>
+      <p class="muted">덧붙일 {{ b.type_label }}: <b>{{ b.title }}</b> (다른 곳에 넣으려면 이 항목을 제외하고 직접 만들어 주세요)</p>
       {% else %}
       <label>덧붙일 {{ b.type_label }}
         <select name="{{ k }}__target">
-          {% if b.target_changed %}<option value="" selected>(선택해 주세요 — 정리안의 {{ b.type_label }} 이름이 바뀌었어요)</option>{% elif not known %}<option value="" selected>(선택해 주세요 — 정리안의 {{ josa(b.type_label, "이/가") }} 삭제되었어요)</option>{% endif %}
+          {% if b.target_changed %}<option value="" selected>(선택해 주세요 — 정리안의 {{ b.type_label }} 이름이 바뀌었어요)</option>{% elif not known %}<option value="" selected>(선택해 주세요 — 정리안의 {{ josa(b.type_label, "이/가") }} 지워졌어요)</option>{% endif %}
           {% for t in targets %}<option value="{{ t.id }}"{% if t.id == v.target | int and not b.target_changed %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
         </select>
       </label>

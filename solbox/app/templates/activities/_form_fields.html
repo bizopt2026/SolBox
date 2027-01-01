@@ -37,16 +37,16 @@
     <input type="hidden" name="cust_name_{{ loop.index0 }}" value="{{ q.name }}">
     <select id="f-cust_pick_{{ loop.index0 }}" name="cust_pick_{{ loop.index0 }}" aria-describedby="h-cust_pick_{{ loop.index0 }}">
       <option value="">고르지 않음 (잇지 않아요)</option>
-      <option value="new"{% if q.pick == "new" %} selected{% endif %}>새 고객으로 등록</option>
+      <option value="new"{% if q.pick == "new" %} selected{% endif %}>새 고객으로 만들기</option>
       {% if q.choices %}<optgroup label="이름이 {{ "같은" if q.same else "비슷한" }} 고객">{% for id, name in q.choices %}<option value="{{ id }}"{% if q.pick == id | string %} selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endif %}
       {% if choices.customer | length > ids | length %}<optgroup label="다른 고객">{% for c in choices.customer if c.id not in ids %}<option value="{{ c.id }}"{% if q.pick == c.id | string %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</optgroup>{% endif %}
     </select>
     <p class="help" id="h-cust_pick_{{ loop.index0 }}">
       {%- if q.same %}이름이 같은 고객이 여럿이에요. 맞는 고객을 골라 주세요.
-      {%- elif q.choices | length > 1 %}여러 항목과 비슷해요: {{ q.choices | map(attribute=1) | join(", ") }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 등록해 주세요.
-      {%- elif q.choices %}이름이 비슷한 고객이 있어요: {{ q.choices[0][1] }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 등록해 주세요.
-      {%- elif q.partner %}이 이름은 파트너로 등록돼 있어요. 고객이기도 하면 새 고객으로 등록해 주세요.
-      {%- elif q.pick == "new" %}저장하면 고객으로 등록하고 {% if q.needs %}이 기록과 고객 니즈 {{ q.needs }}건을 이어요{% else %}이 기록을 이어요{% endif %}. 저장하기 전에는 등록되지 않아요.
+      {%- elif q.choices | length > 1 %}여러 항목과 비슷해요: {{ q.choices | map(attribute=1) | join(", ") }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 만들어 주세요.
+      {%- elif q.choices %}이름이 비슷한 고객이 있어요: {{ q.choices[0][1] }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 만들어 주세요.
+      {%- elif q.partner %}이 이름은 파트너로 등록돼 있어요. 고객이기도 하면 새 고객으로 만들어 주세요.
+      {%- elif q.pick == "new" %}저장하면 고객을 만들고 {% if q.needs %}이 기록과 고객 니즈 {{ q.needs }}건을 이어요{% else %}이 기록을 이어요{% endif %}. 저장하기 전에는 만들지 않아요.
       {%- else %}고르지 않고 저장하면 이 이름은 고객에 이어지지 않아요.{% endif %}</p>
   </div>
   {% endfor %}
@@ -134,7 +134,7 @@
       {% for name in (f.new_candidates or {}).get(rel, []) %}
       <label class="check"><input type="checkbox" name="new_{{ rel }}" value="{{ name }}"> {{ name }} 새로 만들기</label>
       {% endfor %}
-      <label>직접 추가 <input name="new_{{ rel }}" placeholder="새로 만들 {{ title }} 이름"></label>
+      <label>직접 적기 <input name="new_{{ rel }}" placeholder="새로 만들 {{ title }} 이름"></label>
     </div>
     {% endfor %}
     </div>
@@ -163,7 +163,7 @@
       <label>할 일 <input name="fu_task" value="{{ fu.task }}"></label>
       <label>담당 <input name="fu_owner" value="{{ fu.owner }}" list="fu-owner-list" autocomplete="off">{% if fu.owner and fu.linked is defined %}<span class="{{ 'fu-linked' if fu.linked else 'fu-unlinked' }}">{{ "계정과 이어짐" if fu.linked else "담당 계정 없음" }}</span>{% endif %}</label>
       <label>기한 <input type="date" name="fu_due" value="{{ fu.due }}"></label>
-      <label class="check"><input type="checkbox" name="fu_done" value="{{ idx }}" {{ "checked" if fu.done }}> 완료</label>
+      <label class="check"><input type="checkbox" name="fu_done" value="{{ idx }}" {{ "checked" if fu.done }}> 끝냈어요</label>
     </div>{% endcall %}
     {% else %}
     <div class="gridrow fu-row">
@@ -171,23 +171,23 @@
       <label>할 일 <input name="fu_task" value="{{ fu.task }}"></label>
       <label>담당 <input name="fu_owner" value="{{ fu.owner }}" list="fu-owner-list" autocomplete="off">{% if fu.owner and fu.linked is defined %}<span class="{{ 'fu-linked' if fu.linked else 'fu-unlinked' }}">{{ "계정과 이어짐" if fu.linked else "담당 계정 없음" }}</span>{% endif %}</label>
       <label>기한 <input type="date" name="fu_due" value="{{ fu.due }}"></label>
-      <label class="check"><input type="checkbox" name="fu_done" value="{{ loop.index0 }}" {{ "checked" if fu.done }}> 완료</label>
+      <label class="check"><input type="checkbox" name="fu_done" value="{{ loop.index0 }}" {{ "checked" if fu.done }}> 끝냈어요</label>
     </div>
     {% endif %}
     {% endfor %}
-    {% if compact %}<details class="row-new"><summary>+ 후속 조치 추가</summary>{% endif %}
+    {% if compact %}<details class="row-new"><summary>+ 후속 조치 적기</summary>{% endif %}
     <div class="gridrow fu-row">
       <input type="hidden" name="fu_id" value="">
       <label>할 일 <input name="fu_task"></label>
       {% set _me = (user.name or user.username) if user else "" %}<label>담당 <input name="fu_owner" value="{{ _me }}" data-default="{{ _me }}" list="fu-owner-list" autocomplete="off"></label>{# 새 줄의 기본 담당은 나 #}
       <label>기한 <input type="date" name="fu_due"></label>
-      <label class="check"><input type="checkbox" name="fu_done" value="{{ fus|length }}"> 완료</label>
+      <label class="check"><input type="checkbox" name="fu_done" value="{{ fus|length }}"> 끝냈어요</label>
     </div>
     {% if compact %}</details>{% endif %}
   </div>
   {% if not compact %}<p class="help muted">담당은 목록에서 고르면 그 사람의 "내 할 일"에 모여요. 회사 밖 사람은 이름을 그대로 적어요.</p>{% endif %}
   <datalist id="fu-owner-list">{% for n in choices.user or [] %}<option value="{{ n }}">{% endfor %}</datalist>
-  <div><button type="button" class="small" data-add-row="fu-rows"{% if compact %} hidden{% endif %}>+ 후속 조치 추가</button></div>
+  <div><button type="button" class="small" data-add-row="fu-rows"{% if compact %} hidden{% endif %}>+ 후속 조치 적기</button></div>
 </section>
 
 {% set open_needs = compact and dss %}{% if open_needs %}<section class="formsec" id="needs-sec">
@@ -212,7 +212,7 @@
     </div>
     {% endif %}
     {% endfor %}
-    {% if compact %}<details class="row-new"><summary>+ {{ ont.prop("activity", "demand_signals") }} 추가</summary>{% endif %}
+    {% if compact %}<details class="row-new"><summary>+ {{ ont.prop("activity", "demand_signals") }} 적기</summary>{% endif %}
     <div class="gridrow ds-row">
       <input type="hidden" name="ds_id" value="">
       {% set _picked = choices.customer | selectattr("id", "in", f.selected.get("customer", [])) | list %}{% set _one = f.sole_customer or (_picked[0].name if _picked | length == 1 else "") %}
@@ -224,7 +224,7 @@
   </div>
   {# 고른 고객이 목록 맨 앞에 오게 (고르기 쉬움) #}
   <datalist id="ds-customer-list">{% for c in _picked %}<option value="{{ c.name }}">{% endfor %}{% for c in choices.customer if c not in _picked %}<option value="{{ c.name }}">{% endfor %}</datalist>
-  <div><button type="button" class="small" data-add-row="ds-rows"{% if compact %} hidden{% endif %}>+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
+  <div><button type="button" class="small" data-add-row="ds-rows"{% if compact %} hidden{% endif %}>+ {{ ont.prop("activity", "demand_signals") }} 적기</button></div>
 {{ "</section>" | safe if open_needs else "</details>" | safe }}{% endif %}
 {% endset %}
 {% set who_names = choices.customer | selectattr("id", "in", f.selected.customer) | map(attribute="name") | join(", ") %}

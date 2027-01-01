@@ -124,14 +124,14 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{page}"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}#fu-{fu.id}")
     html = user_client.get(r.headers["location"]).text
-    assert ("완료로 표시했어요" if page == "/" else "끝냈어요") in html and "견적 보내기" in html
+    assert "끝냈어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
     # 되돌리기는 같은 토글: 다시 남은 일이 된다
     r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert ("다시 남은 일로 표시했어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
+    assert ("다시 남은 할 일로 돌렸어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_offers_undo(user_client, db):

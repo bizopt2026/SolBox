@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import later, known, page_header, form_error, text_field, select_field, check_picker, save_bar, rev_fields, form_token %}
-{% block title %}{{ ont.label("initiative") }} {{ "수정" if item else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("initiative") }} {{ "고치기" if item else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("initiative") %}
-{{ page_header(label ~ " " ~ ("수정" if item else "만들기"), crumbs=ui.crumbs("initiative", item.title if item else none, ("/initiatives/" ~ item.id) if item else none, "수정" if item else "만들기"), sub=(item.title if item else none)) }}
+{{ page_header(label ~ " " ~ ("고치기" if item else "만들기"), crumbs=ui.crumbs("initiative", item.title if item else none, ("/initiatives/" ~ item.id) if item else none, "고치기" if item else "만들기"), sub=(item.title if item else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/initiatives/" ~ item.id if item else "/initiatives" }}" class="form-page ask">
   {% if item %}{{ rev_fields(item, conflict, "/initiatives/" ~ item.id) }}{% else %}{{ form_token() }}{% endif %}

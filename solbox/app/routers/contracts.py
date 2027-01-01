@@ -103,7 +103,7 @@ def list_contracts(request: Request, q: str = "", tab: str = "", page: str = "1"
     pg = paginate(shown, page)
     tabs = ui.seg_tabs(request, "tab", list(STATUS_TABS), counts, tab, len(rows))
     return render(request, "contracts/list.html", pg=pg, q=q, flt=flt, tabs=tabs, info=row_info(db, "contract", pg.items),
-                  counterparty=ct.counterparty, amount_text=ct.amount_text)
+                  counterparty=ct.counterparty, amount_text=ct.amount_text, status_note=ct.status_note)
 
 
 # ---- 만들기 ----

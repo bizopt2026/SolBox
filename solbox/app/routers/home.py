@@ -9,7 +9,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import follow_ups as fu_lib
-from app import bid_plans, bids, candidates, goals, labels, money, next_step, notices, ontology, opportunities as opps, research, team_chat, today_work, ui, visibility
+from app import bid_plans, bids, candidates, goals, labels, money, next_step, notices, ontology, opportunities as opps, research, team_chat, today_work, ui
 from app.db import get_db
 from app.main import render
 from app.models import AIJob, Activity, Customer, CustomerNeed, FollowUp, Intake, IntakeFile, Opportunity, Proposal, ResearchRun, Solution, User
@@ -148,14 +148,13 @@ def is_fresh_install(db: Session) -> bool:
 
 def business_results(db: Session, user: User, now: date) -> dict | None:
     """홈 "사업 성과 한 줄": 목표 진척 화면(`/goals`)과 같은 해·같은 계산(`goals.progress`)에서 수주·공동 수주·제안 기획만 뽑는다. 목표가 없으면 None.
-    세는 기록은 보는 사람의 범위라 `scope` 글로 그 점을 밝힌다."""
+    세는 기록은 보는 사람의 범위이고, 그 점은 목표 화면이 말한다."""
     year = goals.default_year(now)
     data = goals.progress(db, year, now, GOAL_METRICS_SHOWN) if year is not None else None
     if data is None:
         return None
     m = {x.code: x for x in data["metrics"]}
-    return {"year": year, "won": m.get("won"), "joint": m.get("joint"), "proposal": m.get("proposal"), "gaps": len(m["won"].gaps) if "won" in m else 0,
-            "scope": "모든 팀의 기록 기준" if visibility.sees_all(user) else "내가 볼 수 있는 기록 기준"}
+    return {"year": year, "won": m.get("won"), "joint": m.get("joint"), "proposal": m.get("proposal"), "gaps": len(m["won"].gaps) if "won" in m else 0}
 
 
 def summary_sentence(late: int, ready: int, called: int = 0, now: int = 0) -> str:
@@ -201,7 +200,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
     첫날(자료 없음) → 오늘 할 일의 첫 줄 → 처음 안내가 열려 있으면 그 안내의 지금 단계(`step`: 곧 할 일이나 남의 일이 있어도) → 다 했으면 활동 기록 쓰기. 영업기회의 글과 버튼, 때와 할 일을 나누는 법(`NextStep.when`·`parts`)은 상세의 띠와 같다."""
     write = {"label": "활동 기록 쓰기", "href": "/activities/new", "key": "w"}
     if fresh and sent is not None:
-        words = ("올린 파일의 정리안을 확인해 주세요", "저장하면 솔루션과 고객이 등록돼요", "정리안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 정리안을 확인하고 저장해요", "정리하는 모습 보기")
+        words = ("올린 파일의 정리안을 확인해 주세요", "저장하면 솔루션과 고객이 만들어져요", "정리안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 정리안을 확인하고 저장해요", "정리하는 모습 보기")
         return {"when": "처음 오셨네요", "late": False, "text": words[0], "href": "", "note": words[1], "primary": {"label": words[2], "href": f"/intake/{sent.id}"}, "second": None}
     if fresh:
         return {"when": "처음 오셨네요", "late": False, "text": "가진 파일부터 올려 주세요", "href": "", "note": "제안서나 소개 자료를 올리면 AI가 솔루션과 고객을 찾아 적어 드려요",
@@ -212,17 +211,17 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
         others = todo["counts"]["all"] - todo["counts"]["mine"]
         if step is not None:  # 안내가 열려 있으면 파란 버튼은 안내의 지금 단계다: 한 단계를 끝낸 뒤에도, 남의 자료가 이미 있는 서버에 처음 온 사람에게도
             return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]},
-                    "second": {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None}
+                    "second": {"label": "전체 할 일 보기", "href": "/?opp=all"} if others else None}
         note = f"다음은 {soon['due'].text} \"{what}\"" if soon else "담당에 내 이름을 적으면 여기에 모여요" if others or todo["others_soon"] else "만난 고객이 있으면 기록해요"
-        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None
+        second = {"label": "전체 할 일 보기", "href": "/?opp=all"} if others else None
         return {"when": date_line, "late": False, "text": "오늘 할 일을 다 했어요" if not others else "내가 할 일은 없어요", "href": "", "note": note, "primary": write, "second": second}
     r = todo["today"][0]
     days = -(r["day"] - today()).days if r["day"] else 0
     late = r["group"] == today_work.LATE
     ago = f"{days}일 지났어요"
-    what = "" if r["type"] == "follow_up" else "적어 둔 날짜가 " if r["passed"] else "예상 수주일이 " if r["code"] in ("close_past", "no_next") and r["day"] == r["opp"].expected_close else ""
+    what = "" if r["type"] == "follow_up" else "예상 수주일이 " if r["past"] == "close" else "적어 둔 날짜가 " if r["code"] == "no_next" and r["past"] else ""  # 적어 둔 할 일이 큰 글이면 무엇이 지났는지 이미 안다
     when = what + ago if late else f"{date_line} · 오늘까지" if r["day"] else date_line
-    out = {"when": when, "late": late, "note": r["source"] + (f" · AI 제안 {r['ai']}건" if r.get("ai") else ""), "second": None}
+    out = {"when": when, "late": late, "note": r["source"] + (f" · {r['passed']}" if r["type"] != "follow_up" and not late and r["passed"] else ""), "second": None}
     if r["type"] == "follow_up":
         f = r["fu"]
         return {**out, "text": f["task"], "href": f"/activities/{f['activity'].id}", "primary": {"label": "끝냈어요", "post": f"/follow-ups/{f['id']}/toggle", "fields": (), "toggle": True, "aria": f"끝냈어요: {f['task'][:60]}"}}
@@ -262,7 +261,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
     # 담당이 비었거나, 담당 글은 내 이름인데 계정과 이어지지 않은 줄. "내 할 일" 탭에서만 무엇인지 보여 주고 한 번에 받는다 (2027-01-01)
     take = [f for f in todo["unlinked"] if not (f["owner"] or "").strip() or owner_matches_name(f["owner"], user.name or user.username)] if view == "mine" else []
     work = my_work(db, user, now, todo["ai_n"], bids_new := bids.new_count(db, user), bid_plans.noticed_count(db, user), called := team_chat.called_count(db, user))
-    fresh_install, mine, opened, settings = is_fresh_install(db), today_work.my_proposals(db, user), open_proposals(db), request.app.state.settings
+    fresh_install, mine, opened, settings = is_fresh_install(db), today_work.my_proposals(db, user, skip=today_work.said_proposals(todo)), open_proposals(db), request.app.state.settings
     guide = guide_steps(db, user) if fresh_install or user.guide_closed_at is None else None
     if guide and not fresh_install and all(s["done"] for s in guide):  # 네 단계를 다 해 본 사람에게는 안내가 더 할 말이 없다
         guide = None
@@ -274,7 +273,7 @@ def home(request: Request, fu_toggled: str = "", fu: str = "", opp: str = "", ro
         results=business_results(db, user, now), money=money, todo=todo, todo_tabs=todo_tabs, soon_days=today_work.SOON_DAYS,
         take=take, intake=intake, my_proposals=mine, my_next=next_step.for_proposals(db, user, mine, settings.decks_dir, ai_off=not settings.ai_worker_enabled) if mine else {},
         recent=recent_activities(db), flow=flow, opp=bars, research=latest_research(db), proposals=opened, title_of=proposal_title_of(db, user, [*mine, *opened]), ai_problem=ai_problem(db),
-        taken_undo=fu_lib.taken_undo(request),
+        taken_undo=fu_lib.taken_undo(request), cont_max=today_work.CONTINUE_SHOWN,
         toggled=fu_lib.toggled_notice(db, fu_toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if fu_toggled else None,
         work=[w for w in work if w["n"]],
         nav_called_count=lambda: called,

@@ -149,7 +149,7 @@ def test_no_list_explains_itself_under_the_title(user_client, url):
 
 
 def test_phone_shows_two_lines_per_row():
-    phone = CSS[CSS.index("\n.count-pick {"):].split("@media (max-width: 600px)")[1]
+    phone = next(x for x in CSS[CSS.index("\n.count-pick {"):].split("@media (max-width: 600px)")[1:] if ".count-pick small" in x)
     assert ".count-pick small { display: none; }" in phone and "repeat(3, minmax(0, 1fr))" in phone
     assert re.search(r"\.line-table \.lt-low \{ display: flex;", phone) and ".line-table .lt-side { display: block;" in phone
     assert "> .tool-more:not([open])) > .tool-search:not(.has-q) { display: none; }" in phone  # 찾기 칸은 화면에 하나 (여러 개 고르기는 어느 폭에서나 조건 안)

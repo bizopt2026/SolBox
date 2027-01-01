@@ -119,7 +119,7 @@ def test_winning_says_it_is_saved_and_the_contract_can_wait(world, db):
         text = notices.lookup(code).text
         assert text.startswith("수주는 저장됐어요.") and "계약서는 나중에 올려도 돼요." in text, code
     assert "프로젝트도 만들었어요." in notices.lookup("won_converted").text
-    assert notices.lookup("opportunity_stage.proposing").text == "영업기회 단계를 '제안 중'으로 바꿨어요."
+    assert notices.lookup("opportunity_stage.proposing").text == "제안 중으로 바꿨어요."
 
 
 # ---- 활동 기록 ----

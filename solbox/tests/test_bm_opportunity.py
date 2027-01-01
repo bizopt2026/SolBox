@@ -392,7 +392,7 @@ def test_customer_delete_blocked_by_opportunity(user_client, db):
     db.commit()
     admin = _admin(user_client.app, db)
     r = admin.post(f"/customers/{c.id}/delete")
-    assert r.status_code == 400 and "영업기회" in r.text and "삭제할 수 없어요" in r.text
+    assert r.status_code == 400 and "영업기회" in r.text and "지울 수 없어요" in r.text
     assert db.get(Customer, c.id) is not None
     db.delete(o)
     db.commit()
@@ -506,7 +506,7 @@ def test_bm_delete_blocked_while_followed(user_client, db, settings):
     db.add(p)
     db.commit()
     r = admin.post(f"/bms/{bm.id}/delete")
-    assert r.status_code == 400 and "삭제할 수 없어요" in r.text and "프로젝트" in r.text
+    assert r.status_code == 400 and "지울 수 없어요" in r.text and "프로젝트" in r.text
     assert db.get(BM, bm.id) is not None
     p.bm_id = None
     o = Opportunity(name="기회", customer_id=c.id, bm_id=bm.id)

@@ -38,7 +38,7 @@ STAGES = {  # 준비 단계 (솔루션. 화면 이름은 2027-01-01 에 바꿨�
 }
 # 준비 단계의 뜻: 이 앱이 단계로 무엇을 하는지만 적는다 (설계 문서 docs/superpowers/specs/2026-11-18-solution-box-design.md 의 말을 따른다)
 STAGE_DESCRIPTIONS = {
-    "intake": "파트너에게서 받은 아이템을 처음 등록한 상태예요.",
+    "intake": "파트너에게서 받은 아이템을 처음 적은 상태예요.",
     "tapping": "기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요.",
     "survey": "고객들이 실제로 필요로 하는지 조사하는 단계예요.",
     "boxed": "검토를 마쳐 제안에 바로 쓸 수 있는 상태예요.",
@@ -385,6 +385,7 @@ GOAL_PENDING_TEXT = "재설정 중"
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "챙겨야 할 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
+OPPORTUNITY_SENT_LABEL, OPPORTUNITY_NOT_SENT_LABEL = "제안한 솔루션", "검토만 한 솔루션"  # 지식 사본: 고른 방향이 있는 제안이 있을 때 검토 솔루션을 둘로 (app/sent_solutions.py)
 OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
 # 목록의 걸러 보기 칩 (`?stale=`, 모양 규칙 7-2): 주소 값 → (칩 글, 이 까닭이 하나라도 있으면 드는 건). 두 칩에 다 맞으면 앞의 것에만 센다. 오래 연락이 없는 건은 줄의 글로만 말한다
 OPPORTUNITY_CARE_CHIPS = {"late": ("날짜 지남", ("overdue", "close_past")), "none": ("할 일 없음", ("no_next",))}
@@ -1038,7 +1039,7 @@ _TYPE_LIST = [
     ObjectType("customer_need", TERMS["customer_need"], "부속", "CustomerNeed", "customer_needs", "/needs", "/needs/{id}",
                nav="고객 니즈", nav_group="source",
                props={"customer": "고객", "content": "내용", "opportunity": "영업기회", "status": "상태", "field": "분야", "memo": "메모", "activity": "나온 곳"},
-               description="고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 추가하고, 상태와 분야로 챙기며 영업기회로 묶어요"),
+               description="고객이 보인 필요 한 줄. 활동 기록에서 나오거나 직접 만들고, 상태와 분야로 챙기며 영업기회로 묶어요"),
     ObjectType("direction", "제안 방향", "부속", embedded_in="proposals.directions",
                props={"title": "제목", "summary": "한 줄 소개", "solutions": "솔루션", "rationale": "근거", "effects": "기대 효과", "business_type": "사업방식"}),
     ObjectType("slide", "구성안 장", "부속", embedded_in="proposals.outline",
@@ -1810,21 +1811,21 @@ LIST_FILTERS: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 # 목록의 `?sort=` 정렬: 유형 -> ((코드, 이름), …). 첫 항목이 지금의 기본 순서이고 (`?sort` 가 없거나 틀리면 이것), 나머지는 고르는 순서다.
-# 코드 뜻: name 이름(제목)순, recent 최근 수정순, date 활동 일자순, active 최근 활동순 (표의 "최근 활동" 칸) (최근 것이 위). 표에 보이는 칸이 있는 정렬은 그 칸 머리에 방향 표시가 붙는다.
+# 코드 뜻: name 이름(제목)순, recent 최근 고친 순, date 활동 일자순, active 최근 활동순 (표의 "최근 활동" 칸) (최근 것이 위). 표에 보이는 칸이 있는 정렬은 그 칸 머리에 방향 표시가 붙는다.
 LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
-    "solution": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
-    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 접촉 오래된 순"), ("recent", "최근 수정순")),
-    "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
-    "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
-    "bm": (("name", "이름순"), ("recent", "최근 수정순")),
-    "opportunity": (("urgent", "급한 순"), ("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
-    "proposal": (("recent", "최근 수정순"), ("name", "이름순")),
-    "activity": (("date", "일자순"), ("recent", "최근 수정순"), ("name", "제목순")),
-    "strategy": (("recent", "최근 수정순"), ("name", "제목순")),
-    "initiative": (("recent", "최근 수정순"), ("due", "기한순"), ("name", "제목순")),
+    "solution": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
+    "customer": (("name", "이름순"), ("active", "최근 활동순"), ("quiet", "마지막 접촉 오래된 순"), ("recent", "최근 고친 순")),
+    "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
+    "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
+    "bm": (("name", "이름순"), ("recent", "최근 고친 순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 고친 순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "proposal": (("recent", "최근 고친 순"), ("name", "이름순")),
+    "activity": (("date", "일자순"), ("recent", "최근 고친 순"), ("name", "제목순")),
+    "strategy": (("recent", "최근 고친 순"), ("name", "제목순")),
+    "initiative": (("recent", "최근 고친 순"), ("due", "기한순"), ("name", "제목순")),
     "dept_opportunity": (("amount", "금액 큰 순"), ("expected", "예상수주일 가까운 순"), ("recent", "최근 생긴 순")),
-    "customer_need": (("created", "최신순"), ("customer", "고객 이름순"), ("recent", "최근 수정순")),
-    "contract": (("recent", "최근 수정순"), ("name", "이름순")),
+    "customer_need": (("created", "최신순"), ("customer", "고객 이름순"), ("recent", "최근 고친 순")),
+    "contract": (("recent", "최근 고친 순"), ("name", "이름순")),
     "ai_thread": (("recent", "최근 대화순"), ("created", "만든 순")),  # 유형이 아니라 주소(SORT_PATHS)로 찾는다
 }
 SORT_PATHS = {"/ai/threads": "ai_thread"}  # 유형 목록이 아닌데 정렬이 있는 화면: 주소 -> LIST_SORTS 키
@@ -1969,7 +1970,7 @@ def path_query(db, start, keys):
 
 def proposal_candidate_rule_text() -> str:
     """제안 후보 규칙 설명 (화면·프롬프트가 같은 말을 쓴다)."""
-    return f"{STAGES[STAGE_HOLD]} 단계를 뺀 모든 솔루션과, 제안 건에 직접 추가한 솔루션"
+    return f"{STAGES[STAGE_HOLD]} 단계를 뺀 모든 솔루션과, 제안 건에 직접 더한 솔루션"
 
 
 # ---- 영업기회·BM 행위 조건 (조건 코드는 app/opportunities.py, 화면 안내 글은 여기 한 곳) ----
@@ -1978,9 +1979,9 @@ AI_ONLY_CHECKS = ("Claude CLI",)  # 관리 › 시스템: AI가 꺼진 날에는
 OPPORTUNITY_RULES = {
     "bundle": "묶을 수 있는 니즈: 이 영업기회의 고객에 연결된 니즈 중 아직 다른 영업기회에 묶이지 않은 것",
     "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",
-    "convert": "프로젝트로 전환: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
-    "delete": "삭제하면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
-    "bm_delete": "프로젝트·영업기회가 따르거나 여러 고객 제안 건이 신규 사업으로 삼은 사업 모델은 삭제할 수 없어요",
+    "convert": "프로젝트 만들기: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
+    "delete": "지우면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
+    "bm_delete": "프로젝트·영업기회가 따르거나 여러 고객 제안 건이 신규 사업으로 삼은 사업 모델은 지울 수 없어요",
 }
 
 

@@ -44,7 +44,7 @@ def test_breadcrumbs_on_detail_and_form_pages(user_client, db):
     assert _crumbs(html) == "솔루션 준비 › 솔루션 › (예시) AI 공조"
     assert '<a href="/solutions">솔루션</a>' in html
     assert "&larr; 목록" not in html
-    assert _crumbs(user_client.get(f"/solutions/{s.id}/edit").text) == "솔루션 준비 › 솔루션 › (예시) AI 공조 › 수정"
+    assert _crumbs(user_client.get(f"/solutions/{s.id}/edit").text) == "솔루션 준비 › 솔루션 › (예시) AI 공조 › 고치기"
     assert _crumbs(user_client.get("/solutions/new").text) == "솔루션 준비 › 솔루션 › 만들기"
     assert _crumbs(user_client.get("/customers/new").text) == "영업 › 고객 › 만들기"
     assert _crumbs(user_client.get("/bms/new").text) == "솔루션 준비 › 사업 모델 › 만들기"

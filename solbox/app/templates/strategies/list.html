@@ -6,7 +6,7 @@
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.prop("strategy", "status"), q, none, "제목, 합의 내용으로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}
 <div class="tablewrap"><table class="list-table">
-  <thead><tr><th>{{ ont.label("strategy") }}</th><th class="col-sec">{{ ont.prop("strategy", "status") }}</th><th class="col-sec">{{ ont.prop("strategy", "period") }}</th><th class="col-sec">연결</th><th class="col-sec">수정일</th></tr></thead>
+  <thead><tr><th>{{ ont.label("strategy") }}</th><th class="col-sec">{{ ont.prop("strategy", "status") }}</th><th class="col-sec">{{ ont.prop("strategy", "period") }}</th><th class="col-sec">연결</th><th class="col-sec">고친 날</th></tr></thead>
   <tbody>
   {% for s in pg.items %}
     {% set i = info[s.id] %}
@@ -21,5 +21,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(q or status, "아직 등록된 " ~ ont.label("strategy") ~ "이 없어요. 팀이 합의한 방향을 적어 두면 과제와 AI가 그 방향을 기준으로 일해요.", "/strategies/new", "+ " ~ ont.label("strategy") ~ " 만들기", clear_url="/strategies") }}{% endif %}
+{% else %}{{ empty_list(q or status, "아직 " ~ ont.label("strategy") ~ "이 없어요. 팀이 합의한 방향을 적어 두면 과제와 AI가 그 방향을 기준으로 일해요.", "/strategies/new", "+ " ~ ont.label("strategy") ~ " 만들기", clear_url="/strategies") }}{% endif %}
 {% endblock %}

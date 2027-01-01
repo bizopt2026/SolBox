@@ -200,7 +200,8 @@ def test_when_ai_is_off_the_forms_say_what_still_works(world):
     assert re.search(r'class="primary" disabled[^>]*aria-describedby="ai-note-ask"[^>]*>질문 맡기기<', page) and "AI가 켜지면 맡길 수 있어요." in page and 'id="ai-note-ask"' in page
     assert page.count("모두가 볼 수 있어요") == 1 and page.count("고객사명·개인정보는 넣지 마세요") == 1
     page = me.get("/proposals/new").text
-    assert "만들면 제안 화면이 열려요. 방향은 AI가 켜지면 받아요." in page and 'class="primary">제안 만들기' in page
+    assert page[page.index("<main"):].count("AI가 켜지면") == 1  # AI가 꺼졌다는 말은 한 번만 (모양 규칙 7-9 가)
+    assert 'class="primary">제안 만들기' in page
 
 
 def test_when_ai_is_on_a_question_can_be_sent(world, worker_on):

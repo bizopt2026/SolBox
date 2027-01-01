@@ -133,7 +133,7 @@ def test_phone_opens_one_stage_and_stays_where_the_card_was(user_client, db):
 
 def test_board_without_cards_shows_the_way(user_client, db):
     page = user_client.get("/opportunities?view=board").text
-    assert "data-board" not in page and "아직 등록된 영업기회가 없어요" in page and 'href="/opportunities/new"' in page
+    assert "data-board" not in page and "아직 영업기회가 없어요" in page and 'href="/opportunities/new"' in page
     _add(db, {"name": "가 건"})
     page = user_client.get("/opportunities?view=board&q=없는말").text
     assert "조건에 맞는 항목이 없어요." in page and 'href="/opportunities?view=board">조건 지우기' in page

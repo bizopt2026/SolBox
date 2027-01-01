@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import Request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, object_session
 
 from app import aliases, business_types as bts, candidates, checks, file_texts, labels, need_texts, ontology, relations, solution_fields as sfields, visibility
@@ -18,7 +18,7 @@ from app.extract import DRM_HEADERS, extract_text, extract_text_limited
 from app.ontology import mirror_folder, parse_rel, prop as P, rel_path  # noqa: F401  (경로 형식은 ontology 가 정의한다)
 from app.db import AppSession
 from app.models import (
-    BM, Activity, AppSetting, Customer, CustomerNeed, DeletionLog, Opportunity, Partner, Project, ResearchReport, Solution, SolutionFile, Strategy, Initiative, WorkspaceFile, activity_light,
+    BM, Activity, AppSetting, Customer, CustomerNeed, DeletionLog, Opportunity, Partner, Project, Proposal, ResearchReport, Solution, SolutionFile, Strategy, Initiative, User, WorkspaceFile, activity_light,
 )
 
 log = logging.getLogger(__name__)
@@ -499,10 +499,30 @@ class KnowledgeMirror:
             out += ["", f"## {P('opportunity', 'needs')}", ""]
             for n in needs:
                 out.append(f"- {' '.join(n.content.split())} ({self._need_source(n)})")
-        if o.solutions:
-            out += ["", f"## {P('opportunity', 'solutions')}", ""]
-            out += [f"- {self._ref(s.name, s)}" for s in sorted(o.solutions, key=lambda s: s.id)]
+        sent, only_reviewed = self._sent_and_reviewed(o)
+        for heading, rows in ((ontology.OPPORTUNITY_SENT_LABEL, sent), (ontology.OPPORTUNITY_NOT_SENT_LABEL if sent else P("opportunity", "solutions"), only_reviewed)):
+            if rows:
+                out += ["", f"## {heading}", "", *(f"- {self._ref(s.name, s)}" for s in sorted(rows, key=lambda s: s.id))]
         return out
+
+    @staticmethod
+    def _sent_and_reviewed(o: Opportunity) -> tuple[list[Solution], list[Solution]]:
+        """(고른 방향으로 제안한 솔루션, 검토만 한 솔루션). 고른 방향이 없으면 앞은 비고 뒤는 검토 솔루션 모두다. 세는 기준은 `sent_solutions.of` 하나 (닫힌 건은 닫을 때, 진행 중인 건은 지금).
+        제안은 이 영업기회를 보는 사람이면 모두 볼 수 있는 것만 쓴다: 팀이 정해지지 않은 제안과, 담당과 만든 사람이 한 팀일 때 그 팀의 제안."""
+        from app import sent_solutions
+
+        session = object_session(o)
+        if session is None or o.id is None:
+            return [], list(o.solutions)
+        maker = session.get(User, o.created_by_id) if o.created_by_id is not None else None
+        team = o.owner.team_id if o.owner is not None else None
+        if maker is not None and maker.team_id != team:
+            team = None
+        seen = visibility.belongs(Proposal, None) if team is None else or_(visibility.belongs(Proposal, None), visibility.belongs(Proposal, team))
+        at = None if o.stage in ontology.OPPORTUNITY_CLOSED_STAGES else {}
+        ids = sent_solutions.of(session, {o.id: o.stage}, seen, at, lambda was: was.get("team_id") in (None, team)).get(o.id, set())
+        sent = list(session.scalars(select(Solution).where(Solution.id.in_(ids), Solution.candidate_since.is_(None)))) if ids else []
+        return sent, [s for s in o.solutions if s.id not in ids]
 
     @staticmethod
     def _opportunity_progress(o: Opportunity) -> list[str | None]:

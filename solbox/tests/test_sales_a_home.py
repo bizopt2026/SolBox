@@ -44,7 +44,7 @@ def test_card_shows_everything_with_mine_first_and_tab_counts(user_client, db):
     assert max(card.index("내 멈춘 건 0"), card.index("내 멈춘 건 1")) < min(card.index("팀 멈춘 건"), card.index("남의 멈춘 건"))  # 내 것이 먼저
     # 건수는 14일 안의 다음 할 일(괜찮은 건, 3일 뒤)은 세지 않는다: 제목의 "오늘 할 일 n건"과 같은 수
     assert re.search(r"내 할 일<b>2</b>", card) and re.search(r"우리 팀<b>3</b>", card) and re.search(r"전체<b>4</b>", card)
-    assert "고객에게 보일 제안을 만들어요." in card and "1억" in card  # 상세의 띠와 같은 말
+    assert "고객에게 보일 제안을 만들어요." in card and "1억" not in card  # 상세의 띠와 같은 말
     assert "괜찮은 건" not in card and "괜찮은 건" in _card(page, "h-soon")  # 앞으로의 일은 "곧 할 일"에
 
 
@@ -73,7 +73,7 @@ def test_card_shows_at_most_five_and_links_to_list(user_client, db):
     card = _card(page)
     assert card.count("data-opp=") == today_work.NEXT_SHOWN == 5 and '<a href="/?rows=all">모두 보기</a>' in card and page.count("내 멈춘 건 ") >= 6  # 맨 위 하나와 다섯 줄
     every = user_client.get("/?rows=all").text
-    assert _card(every).count("data-opp=") == 12 and 'href="/opportunities?stale=1&amp;who=mine"' in every
+    assert _card(every).count("data-opp=") == 12 and "챙겨야 할" not in every  # 챙길 건은 영업기회 목록의 칩에 (모양 규칙 7-9 가)
 
 
 def test_opportunity_card_shows_open_amount_sum(user_client, db):
@@ -114,4 +114,4 @@ def test_today_build_counts(db):
     me = _world(db)
     got = today_work.build(db, me, TODAY, "all")
     assert got["counts"] == {"mine": 2, "team": 3, "all": 4} and got["view"] == "all" and len(got["today"]) == 4 and len(got["soon"]) == 1
-    assert got["stale_n"] == 4 and got["today_n"] == 4 and got["soon_n"] == 1
+    assert got["today_n"] == 4 and got["soon_n"] == 1
