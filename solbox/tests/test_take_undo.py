@@ -33,7 +33,15 @@ def _owners(db, fus):
     return [(f.owner, f.owner_user_id) for f in fus]
 
 
+def _saw(client, ids):
+    """방금 연 화면이 줄마다 보내는 담당 표시."""
+    with client.app.state.session_factory() as s:
+        return [f"{i}.{fu_lib.owner_mark(s.get(FollowUp, i))}" for i in ids]
+
+
 def _bulk(client, ids, action, here="/follow-ups?view=all", **more):
+    if action == "mine":
+        more.setdefault("saw", _saw(client, ids))
     return client.post("/follow-ups/bulk", data={"ids": ids, "action": action, **more}, headers={"referer": HOST + here}, follow_redirects=False).headers["location"]
 
 
@@ -138,9 +146,10 @@ def test_one_row_button_stays_on_the_screen_and_can_be_undone(world, mate, db, p
     fus = _rows(db, world)
     f, before = fus[1], _owners(db, fus)
     here = {"customer": f"/customers/{world['customer'].id}", "activity": f"/activities/{f.activity_id}", "list": "/follow-ups?view=all"}[place]
+    mark = fu_lib.owner_mark(f)
     if place == "customer":
-        assert f'action="/follow-ups/{f.id}/mine"' in world["me"].get(here).text
-    url = world["me"].post(f"/follow-ups/{f.id}/mine", headers={"referer": HOST + here}, follow_redirects=False).headers["location"]
+        assert f'action="/follow-ups/{f.id}/mine" class="fu-mine"><input type="hidden" name="saw" value="{mark}">' in world["me"].get(here).text
+    url = world["me"].post(f"/follow-ups/{f.id}/mine", data={"saw": mark}, headers={"referer": HOST + here}, follow_redirects=False).headers["location"]
     assert url.startswith(here) and _owners(db, fus)[1][1] == world["hana"].id
     page = world["me"].get(url).text
     assert "내 담당으로 받았어요" in page
@@ -151,7 +160,7 @@ def test_one_row_button_stays_on_the_screen_and_can_be_undone(world, mate, db, p
 def test_one_row_button_leaves_a_row_taken_meanwhile(world, mate, db):  # noqa: F811
     fus = _rows(db, world)
     here = f"/customers/{world['customer'].id}"
-    mate.post(f"/follow-ups/{fus[1].id}/mine")
+    mate.post(f"/follow-ups/{fus[1].id}/mine", data={"saw": fu_lib.owner_mark(fus[1])})
     fus[2].done = True
     db.commit()
     now = _owners(db, fus)
@@ -202,7 +211,7 @@ def test_two_people_taking_together_leave_one_owner_each(world, mate, db, monkey
     for k, c in people.items():
         mine = got.get(world["hana"].id, []) if k == "hana" else next(v for who, v in got.items() if who != world["hana"].id)
         page = c.get(went[k]).text
-        assert ("다른 사람이" in page) is (len(mine) < len(ids)) and (_undo(page) or {"ids": []})["ids"] == [str(i) for i in mine]
+        assert ("다른 사람이" in page or "그 사이 담당이 바뀌어" in page) is (len(mine) < len(ids)) and (_undo(page) or {"ids": []})["ids"] == [str(i) for i in mine]
 
 
 def test_a_row_finished_or_rewritten_while_taking_stays(app, world, mate, db):  # noqa: F811
@@ -219,3 +228,53 @@ def test_a_row_finished_or_rewritten_while_taking_stays(app, world, mate, db):  
         s.commit()
         assert {i for who, i in fu_lib._before(s) if who == me.id} == set(ids[2:])
     assert _owners(db, fus)[1] == ("이 대리", None)
+
+
+def _list_saw(page: str) -> list[str]:
+    bar = page.split('id="fu-bulk"', 1)[1].split("</form>", 1)[0]
+    return re.findall(r'name="saw" value="([^"]+)"', bar)
+
+
+def test_picking_from_the_list_leaves_rows_whose_owner_changed(world, mate, db):  # noqa: F811
+    """목록을 연 뒤 담당(계정이나 글)이 달라진 줄은 두고 몇 건인지 말한다. 그대로인 줄은 동료의 것이라도 고른 대로 받는다."""
+    fus = _rows(db, world)
+    ids, before = [f.id for f in fus], _owners(db, fus)
+    page = world["me"].get("/follow-ups?view=all").text
+    saw = _list_saw(page)
+    assert sorted(saw) == sorted(_saw(world["me"], ids)) and not any("다나" in x or "박" in x for x in saw)
+    _bulk(mate, ids[2:3], "mine")
+    fus[1].owner = "이 대리"
+    db.commit()
+    now = _owners(db, fus)
+    url = _bulk(world["me"], ids, "mine", saw=saw)
+    assert "fu_mine_kept.2.2" in url and "대리" not in unquote(url) and _owners(db, fus)[1:3] == now[1:3]
+    assert [u for _, u in _owners(db, fus)][::3] == [world["hana"].id] * 2
+    page = world["me"].get(url).text
+    assert "할 일 2건을 받았어요. 2건은 그 사이 담당이 바뀌어 그대로 두었어요." in page
+    _bulk(world["me"], _undo(page)["ids"], "unmine", url)
+    assert _owners(db, fus) == [before[0], *now[1:3], before[3]]
+    url = _bulk(world["me"], ids[1:2], "mine", saw=saw)
+    assert "fu_mine_kept.0.1" in url and "fu_taken" not in url and "그 사이 담당이 바뀌어 그대로 두었어요" in world["me"].get(url).text
+
+
+@pytest.mark.parametrize("sent", [[], [""], ["x"], ["1"], [".", "1.", "0.0.x"]])
+def test_a_list_without_what_was_seen_takes_only_free_rows(world, mate, db, sent):  # noqa: F811
+    """본 담당이 오지 않은 옛 화면은 아직 담당이 없거나 내 이름만 적힌 줄만 받는다."""
+    fus = _rows(db, world)
+    ids, before = [f.id for f in fus], _owners(db, fus)
+    url = _bulk(world["me"], ids, "mine", saw=sent)
+    assert "fu_mine_kept.2.2" in url and _owners(db, fus)[:2] == before[:2] and {u for _, u in _owners(db, fus)[2:]} == {world["hana"].id}
+
+
+def test_one_row_button_checks_the_owner_it_showed(world, mate, db):  # noqa: F811
+    fus = _rows(db, world)
+    f, mark = fus[1], fu_lib.owner_mark(fus[1])
+    f.owner = "이 대리"
+    db.commit()
+    now = _owners(db, fus)
+    for data in ({"saw": mark}, {}):  # 본 담당이 다르거나, 오지 않았다
+        r = world["me"].post(f"/follow-ups/{f.id}/mine", data=data, follow_redirects=False)
+        assert "fu_mine_kept.0.1" in r.headers["location"] and _owners(db, fus) == now
+    world["me"].post(f"/follow-ups/{f.id}/mine", data={"saw": fu_lib.owner_mark(f)})
+    world["me"].post(f"/follow-ups/{fus[2].id}/mine")  # 담당이 없는 줄은 옛 화면에서도
+    assert {u for _, u in _owners(db, fus)[1:3]} == {world["hana"].id}

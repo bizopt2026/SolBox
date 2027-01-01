@@ -851,9 +851,12 @@ def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request
         code = "fu_undo_gone" if fu.done else "fu_undo_open"
         db.rollback()
         return notices.redirect(fu_lib.back_to_page(request.headers.get("referer"), fu.id) or f"/activities/{fu.activity_id}", code)
+    if fu.done and not undo and not only_done:  # 무엇을 하려는지 말하지 않는 옛 화면의 체크: 이미 끝난 일을 다시 열지 않는다
+        db.rollback()
+        return notices.redirect(fu_lib.back_to_page(request.headers.get("referer"), fu.id) or f"/activities/{fu.activity_id}", "fu_done_already")
     was = fu.done
-    fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
-    # `only_done`: 띠의 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
+    fu.done = not undo  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
+    # `only_done`: 화면의 체크와 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     mine = f"{user.id}.{fu_lib.done_mark(fu)}" if fu.done and not was else ""  # 내가 방금 끝낸 것만 되돌리기를 단다
@@ -882,7 +885,7 @@ follow_up_router = APIRouter(prefix="/follow-ups")
 
 @follow_up_router.post("/{follow_up_id}/mine")
 def take_follow_up(
-    follow_up_id: int, request: Request,
+    follow_up_id: int, request: Request, saw: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -894,6 +897,8 @@ def take_follow_up(
         return notices.redirect(back, "fu_mine")  # 두 번 눌렀으면 이미 내 것이다
     if fu.done or fu.owner_user_id is not None:
         return notices.redirect(back, "fu_mine_none" if fu.done else "fu_mine_part.0.1")
+    if not fu_lib.as_seen(fu, user, saw):  # 화면을 연 뒤 담당 글이 바뀌었다
+        return notices.redirect(back, "fu_mine_kept.0.1")
     taken = fu_lib.take(db, user, [fu])
     db.commit()
     if not taken:  # 읽은 뒤에 다른 사람이 먼저 받았거나 지웠다
@@ -913,7 +918,7 @@ def _my_todos(db: Session, activity: Activity, user: User) -> tuple[int, bool]:
     return min(9999, len(mine)), bool(mine) and mine <= today_work.home_follow_ups(db, user, date.today())
 
 
-def _taken_redirect(back: str, rows: list[FollowUp], missed: int = 0):
+def _taken_redirect(back: str, rows: list[FollowUp], missed: int = 0, code: str = "fu_mine_part"):
     """"내 담당으로 받기" 뒤: 몇 건 받았는지 알리고, 알림 안의 "되돌리기"가 쓸 줄 번호를 주소에 싣는다 (홈 비평 2026-12-04 F7)."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -921,24 +926,25 @@ def _taken_redirect(back: str, rows: list[FollowUp], missed: int = 0):
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (fu_lib.TAKEN_PARAM, fu_lib.BLANK_PARAM)]
     query.append((fu_lib.TAKEN_PARAM, fu_lib.join_ids(fu.id for fu in rows)))
     due = f".{rows[0].due:%Y%m%d}" if len(rows) == 1 and rows[0].due else ""  # 지난 날짜도 넘긴다: 날짜가 있는 일에 "언제 할지 적어요" 라고 하지 않는다 ("까지였어요")
-    return notices.redirect(parts.path + "?" + urlencode(query) + (f"#{parts.fragment}" if parts.fragment else ""), f"fu_mine_part.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}{due}")
+    return notices.redirect(parts.path + "?" + urlencode(query) + (f"#{parts.fragment}" if parts.fragment else ""), f"{code}.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}{due}")
 
 
-def _taken_or_missed(back: str, taken: list[FollowUp], wanted: int):
-    """받으려던 줄 중 받은 것과, 다른 사람이 먼저 받아 못 받은 것의 수를 말한다."""
+def _taken_or_missed(back: str, taken: list[FollowUp], wanted: int, code: str = "fu_mine_part"):
+    """받으려던 줄 중 받은 것과 못 받은 것의 수를 말한다: 다른 사람이 먼저 받았거나(`fu_mine_part`), 화면이 본 담당과 달라졌다(`fu_mine_kept`)."""
     missed = wanted - len(taken)
-    return _taken_redirect(back, taken, missed) if taken else notices.redirect(back, f"fu_mine_part.0.{missed}")
+    return _taken_redirect(back, taken, missed, code) if taken else notices.redirect(back, f"{code}.0.{missed}")
 
 
 @follow_up_router.post("/bulk")
 def bulk_follow_ups(
-    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""), unowned: str = Form(""),
+    request: Request, ids: list[int] = Form(default=[]), action: str = Form(""), unowned: str = Form(""), saw: list[str] = Form(default=[]),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
     """후속 조치 목록의 "여러 개 고르기" (UX 2026-12-02 F15): done = 고른 남은 일을 완료로, mine = 고른 남은 일의 담당을 나로,
     unmine = 방금 받은 줄을 받기 전의 담당으로 되돌린다 (서버가 기억하는 것만, `follow_ups.give_back`. 되돌리지 못한 줄은 그대로 두고 몇 건인지 말한다).
     mine 에 `unowned` 가 함께 오면(홈의 "내 담당으로 받기"·"모두 받기") 아직 담당이 없는 줄만 받고, 그 사이 다른 사람이 받은 줄은 그렇다고 알린다 (2027-01-01).
+    목록의 mine 은 화면이 본 담당(`saw` = "줄 번호.표시", `follow_ups.owner_mark`)이 아직 그대로인 줄만 받고, 달라진 줄은 두고 몇 건인지 알린다 (2027-01-01).
     끝난 줄은 건드리지 않는다. 고른 것이 없거나 모르는 동작이면 바꾸지 않고 알린다."""
     back = "/follow-ups"
     referer = request.headers.get("referer") or ""
@@ -977,14 +983,15 @@ def bulk_follow_ups(
         return notices.redirect(back, "fu_bulk_none")
     wanted = len(rows)
     if action == "mine":
-        rows = fu_lib.take(db, user, rows)  # 함께 누른 다른 사람이 먼저 받은 줄은 빠진다
+        seen = dict(x.split(".", 1) for x in saw if "." in x)
+        rows = fu_lib.take(db, user, [fu for fu in rows if fu_lib.as_seen(fu, user, seen.get(str(fu.id), ""))])  # 화면이 본 담당과 달라진 줄과, 함께 누른 다른 사람이 먼저 받은 줄은 빠진다
     else:
         for fu in rows:
             fu.done = True
     db.commit()
     for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
         mirror.sync(a)
-    return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_or_missed(back, rows, wanted)
+    return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_or_missed(back, rows, wanted, "fu_mine_kept")
 
 
 @follow_up_router.post("/mine-all")

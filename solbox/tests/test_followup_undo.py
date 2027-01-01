@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app import notices
+from app import follow_ups as fu_lib, notices
 from app.models import FollowUp
 from tests.test_activity_strip import _record
 from tests.test_next_step_screens import world  # noqa: F401  (world 는 고정 장치)
@@ -19,6 +19,13 @@ def _fu(db, w):
 
 def _post(client, f, here, **data):
     return client.post(f"/follow-ups/{f.id}/toggle", data=data, headers={"referer": HOST + here}, follow_redirects=False).headers["location"]
+
+
+def _reopen(client, db, f):
+    """지금 화면을 보고 끝난 일을 남은 일로 돌린다."""
+    db.expire_all()
+    _post(client, f, "/follow-ups", undo="1", seen=fu_lib.done_mark(db.get(FollowUp, f.id)))
+    assert _state(db, f) == (False, None)
 
 
 def _undo(page: str) -> dict | None:
@@ -57,7 +64,7 @@ def test_undo_stops_when_it_was_finished_again_since(world, mate, db, place, who
     me, other = world["me"], mate if who == "other" else world["me"]
     url = _post(me, f, _places(f)[place], done="1")
     fields = _undo(me.get(url).text)
-    _post(other, f, "/follow-ups")
+    _reopen(other, db, f)
     _post(other, f, "/follow-ups", done="1")
     before = _state(db, f)
     assert before[0] is True
@@ -85,7 +92,7 @@ def test_undo_says_it_is_already_open(world, mate, db):  # noqa: F811
     f = _fu(db, world)
     url = _post(world["me"], f, "/follow-ups", done="1")
     fields = _undo(world["me"].get(url).text)
-    _post(mate, f, "/follow-ups")
+    _reopen(mate, db, f)
     back = _post(world["me"], f, url, **fields)
     assert _state(db, f) == (False, None) and OPEN in world["me"].get(back).text
 
@@ -115,11 +122,41 @@ def test_done_button_never_reopens(world, mate, db):  # noqa: F811
     assert _state(db, f)[0] is True
 
 
+@pytest.mark.parametrize("place", ["customer", "home", "list", "activity"])
+def test_every_check_says_what_it_does(world, mate, db, place):  # noqa: F811
+    """줄의 체크는 끝내는 것인지 되돌리는 것인지를 보낸다. 화면을 연 뒤 동료가 바꾼 표시를 뒤집지 않는다."""
+    f = _fu(db, world)
+    f.owner, f.owner_user_id = "hana", world["hana"].id  # 담당이 없는 줄에는 "끝냈어요" 대신 받기가 있다
+    db.commit()
+    here = {"customer": f"/customers/{world['customer'].id}", "home": "/?rows=all", "list": "/follow-ups?view=all", "activity": f"/activities/{f.activity_id}"}[place]
+    forms = lambda c: [dict(re.findall(r'name="(\w+)" value="([^"]*)"', x)) for x in re.findall(rf'<form method="post" action="/follow-ups/{f.id}/toggle".*?</form>', c.get(here).text, re.S)]  # noqa: E731
+    stale = forms(world["me"])
+    assert stale and all(x == {"done": "1"} for x in stale)
+    _post(mate, f, here, done="1")
+    done = _state(db, f)
+    _post(world["me"], f, here, **stale[0])
+    assert _state(db, f) == done and done[0] is True
+    for sent in forms(world["me"]):  # 끝난 줄이 보이는 화면이면 본 완료를 함께 보낸다
+        assert sent == {"undo": "1", "seen": fu_lib.done_mark(db.get(FollowUp, f.id))}
+
+
+def test_a_check_from_an_old_screen_never_reopens(world, mate, db):  # noqa: F811
+    """무엇을 하려는지 보내지 않는 옛 화면의 체크: 남은 일은 끝내고, 이미 끝난 일은 그대로 두고 말한다."""
+    f = _fu(db, world)
+    here = f"/customers/{world['customer'].id}"
+    _post(world["me"], f, here)
+    done = _state(db, f)
+    back = _post(mate, f, here)
+    r = mate.post(f"/activities/{f.activity_id}/followups/0/toggle", follow_redirects=False)
+    assert _state(db, f) == done and done[0] is True and back.startswith(here) and "fu_done_already" in r.headers["location"]
+    assert "이미 끝낸 일로 되어 있어서 바꾼 것이 없어요." in mate.get(back).text
+
+
 def test_reopening_from_the_done_list_checks_what_was_seen(world, mate, db):  # noqa: F811
     f = _fu(db, world)
     _post(mate, f, "/follow-ups", done="1")
     fields = _undo(world["me"].get("/follow-ups?view=done").text)
-    _post(mate, f, "/follow-ups")
+    _reopen(mate, db, f)
     _post(mate, f, "/follow-ups", done="1")
     before = _state(db, f)
     assert "fu_undo_gone" in _post(world["me"], f, "/follow-ups?view=done", **fields) and _state(db, f) == before

@@ -3,6 +3,7 @@ import re
 
 import pytest
 
+from app.follow_ups import done_mark
 from app.idparse import parse_id
 from app.models import Partner, Solution
 from tests.css_tokens import expand
@@ -126,12 +127,13 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     html = user_client.get(r.headers["location"]).text
     assert "끝냈어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
-    # 되돌리기는 같은 토글: 다시 남은 일이 된다
-    r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
+    # 되돌리기는 같은 주소로, 화면이 본 완료를 함께 보낸다: 다시 남은 일이 된다
+    db.expire_all()
+    r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", data={"undo": "1", "seen": done_mark(db.get(type(fu), fu.id))}, headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert ("다시 남은 할 일로 돌렸어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
+    assert ("다시 남은 할 일이에요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_offers_undo(user_client, db):

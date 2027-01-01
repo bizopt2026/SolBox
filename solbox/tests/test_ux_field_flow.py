@@ -102,7 +102,7 @@ def test_follow_up_bulk_done_and_mine(user_client, db):
     page = user_client.get("/follow-ups?view=all").text
     assert 'id="fu-bulk"' in page and page.count('form="fu-bulk"') == 3
     ids = [f.id for f in a.follow_ups]
-    r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine"}, follow_redirects=False)
+    r = user_client.post("/follow-ups/bulk", data={"ids": ids[:2], "action": "mine", "saw": re.findall(r'name="saw" value="([^"]+)"', page)}, follow_redirects=False)
     assert "notice=fu_mine_n." in r.headers["location"]
     r = user_client.post("/follow-ups/bulk", data={"ids": [ids[2]], "action": "done"}, follow_redirects=False)
     assert "notice=fu_bulk_done" in r.headers["location"]
