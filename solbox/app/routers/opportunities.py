@@ -37,13 +37,13 @@ router = APIRouter(prefix="/opportunities")
 
 
 @redraws
-def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False):
+def _form_page(request: Request, db: Session, form: dict, opp: Opportunity | None = None, error: str | None = None, conflict=None, duplicate=None, source: "sources.Source | None" = None, more: bool = False, handover: str = "", dup_ok: bool = False):
     cid = opps.parse_id(form.get("customer_id"))
     customer = db.get(Customer, cid) if cid is not None else None
     needs = [SimpleNamespace(id=n.id, name=opps.need_label(n)) for n in opps.bundlable_needs(db, cid, opp)]
     return render(
         request, "opportunities/form.html", status_code=409 if conflict else 400 if error else 200,
-        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, source=source, more=more, customer=customer, customers=search_by_name(db, Customer),
+        form=form, opp=opp, error=error, conflict=conflict, duplicate=duplicate, handover=handover, dup_ok=dup_ok, source=source, more=more, customer=customer, customers=search_by_name(db, Customer),
         bms=search_by_name(db, BM), solutions=candidates.choices(db, form.get("solution_ids")), needs=needs, contact_options=opps.contact_choices(db, cid),
         unlinked_needs=opps.unlinked_same_name_needs(db, customer),
         owners=teams.grouped_users(db, keep=opp.owner if opp is not None else None),
@@ -503,12 +503,14 @@ def update(
     contact_ids: list[str] = Form([]), contact_field: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form), bt: bts.BTForm = Depends(bts.bt_form),
-    pf: ProgressForm = Depends(), wf: WinForm = Depends(), quick: str = Form(""),
+    pf: ProgressForm = Depends(), wf: WinForm = Depends(), quick: str = Form(""), confirm_hand: str = Form(""),
 ):
-    """수정 화면과 상세의 "핵심 정보에서 바로 고치기"(`quick` = 고친 칸 이름)가 함께 쓰는 저장. `quick` 은 저장한 뒤 돌아갈 자리만 정한다."""
+    """수정 화면과 상세의 "핵심 정보에서 바로 고치기"(`quick` = 고친 칸 이름)가 함께 쓰는 저장. `quick` 은 저장한 뒤 돌아갈 자리만 정한다.
+    담당을 다른 팀 사람으로 바꿔 내가 볼 수 없게 되면 저장하기 전에 한 번 묻고(`confirm_hand`), 저장한 뒤에는 목록으로 간다."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     before_quick = opps.stored_text(opp, quick) if quick in opps.QUICK_FIELDS else None
     values, error = _parse(db, name, customer_id, bm_id, memo)
+    values["memo"] = opps.same_lines(values["memo"], opp.memo)
     form = {**_submitted(values, need_ids, solution_ids, bt, opp, contact_ids if contact_field else None), **(pf.typed if pf.present else opps.progress_form(opp)),
             **(wf.typed if wf.present else opps.win_form(opp))}
     typed = {**values, "business_types": ontology.business_types_text(bt.codes)} if bt.present else dict(values)
@@ -539,6 +541,10 @@ def update(
     if bt.present:
         opp.business_types = ",".join(ontology.clean_business_types(bt.codes))
     db.flush()
+    gone = not visibility.sees(db, user, opp)  # 저장하면 내 목록에서 사라지나 (담당의 팀이 바뀜)
+    if gone and not confirm_hand:
+        db.rollback()
+        return _form_page(request, db, form, opp, handover=next((u.name or u.username for u in [db.get(User, progress.get("owner_user_id") or 0)] if u), ""), dup_ok=bool(confirm_dup))
     if error := opps.apply_needs(db, opp, need_ids):
         db.rollback()
         return _form_page(request, db, form, opp, error)
@@ -555,6 +561,8 @@ def update(
     mirror.sync(opp)
     resync_objects(db, mirror, [*before, *opps.dependents(db, opp)])
     alignment.request(db, opp, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
+    if gone:
+        return notices.redirect("/opportunities", f"opp_handed.{opp.owner_user_id}")
     if before_quick is not None and before_quick != opps.stored_text(opp, quick):  # 바뀐 줄에서 "바꿨어요 · 되돌리기" 를 보인다
         return RedirectResponse(f"/opportunities/{opp.id}?did={quick}#ki-{quick}", status_code=303)
     return notices.redirect(f"/opportunities/{opp.id}", "saved")
@@ -602,10 +610,10 @@ def _yes_no(value):
 
 
 def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, rev: Rev, which: str, typed: dict, stored: dict,
-                values: dict, problem: str | None, notice):
+                values: dict, problem: str | None, notice, **kept):
     """띠에서 펴는 작은 폼 하나를 저장한다 (다른 칸은 그대로). 오류나 충돌이면 폼을 편 채 쓴 값을 돌려준다.
-    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다)."""
-    shown = {"ns_open": which, "ns_typed": typed}
+    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다). `kept` 는 다시 그릴 폼에 그대로 돌려줄 것이다."""
+    shown = {"ns_open": which, "ns_typed": {**typed, **kept}}
     if conflict := guards.check_rev(opp, rev, values={k: _yes_no(v) for k, v in typed.items()}, stored={k: _yes_no(stored[k]) for k in typed}):
         return _detail_page(request, db, user, opp, status_code=409, ns_conflict=conflict, **shown)
     if problem:
@@ -622,16 +630,16 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 @router.post("/{opportunity_id}/next-step")
 def save_next_step(
-    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""),
+    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""), was: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
     """띠의 "다음 할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
-    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
+    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다. `was` 는 그 폼이 본 할 일이다: 다시 그릴 때 "방금 끝낸 일" 로 말한다 (저장하지 않는다)."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     which = which if which in ("done", "due") else "next"
     values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done", need_due=which == "due")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
-    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
+    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done", was=was.strip()[:500])
 
 
 @router.post("/{opportunity_id}/win-date")

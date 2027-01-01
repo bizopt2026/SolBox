@@ -117,3 +117,63 @@ def test_a_won_one_keeps_its_guesses_out_of_the_way(db, world):
     me.post(url, data={**_form(html, "owner_user_id"), "owner_user_id": str(other)})
     db.expire_all()
     assert _all(o) == {**before, "owner_user_id": other}
+
+
+@pytest.mark.parametrize("screen", ["quick", "edit"])
+def test_handing_over_to_another_team_asks_once_then_goes_to_the_list(app, db, world, screen):
+    """넘기면 내가 볼 수 없게 된다: 저장 전에 한 번 묻고(스크립트 없이), 저장한 뒤에는 목록에서 누구에게 넘겼는지 말한다."""
+    o = _rich(db, world)
+    me, url, other = world["me"], f"/opportunities/{o.id}", world["sechan"]
+    o.created_by_id = other.id  # 내가 만든 것이면 넘겨도 계속 보인다 (묻지 않는다)
+    db.commit()
+    data = {**_form(me.get(url).text, "owner_user_id"), "owner_user_id": str(other.id), "amount": "3억"}
+    if screen == "edit":
+        data.pop("quick")
+    before = _all(o)
+    r = me.post(url, data=data, follow_redirects=False)
+    db.expire_all()
+    assert r.status_code == 200 and _all(o) == before and not [c for c in o.field_changes if c.field == "owner_user_id" and c.new_value == str(other.id)]
+    ask = r.text.split('data-handover="1"')[1].split("</div>")[0]
+    assert "다른 팀으로 넘기면 내 목록에서 사라져요." in ask and "sechan님에게 넘기기" in ask and 'name="confirm_hand" value="1"' in ask
+    assert f'value="{other.id}" selected' in r.text and re.search(r'name="amount"[^>]*value="3억"', r.text)  # 고른 값은 그대로 남는다
+    data["_rev"] = re.search(r'name="_rev" value="([^"]+)"', r.text).group(1)
+    r = me.post(url, data={**data, "confirm_hand": "1"}, follow_redirects=False)
+    db.expire_all()
+    assert nloc(r) == f"/opportunities?notice=opp_handed.{other.id}" and (o.owner_user_id, o.amount) == (other.id, 3 * EOK)
+    page = me.get(r.headers["location"]).text
+    assert "sechan님에게 넘겼어요." in page and me.get(url).status_code == 404 and world["other"].get(url).status_code == 200
+
+
+def test_who_can_still_see_it_is_not_asked(app, db, world):
+    from tests.test_next_step_screens import _login
+
+    o = _rich(db, world)
+    make_user(db, "boss", role="admin")
+    boss, url = _login(app, "boss"), f"/opportunities/{o.id}"
+    r = boss.post(url, data={**_form(boss.get(url).text, "owner_user_id"), "owner_user_id": str(world["sechan"].id)}, follow_redirects=False)
+    db.expire_all()
+    assert r.headers["location"] == f"{url}?did=owner_user_id#ki-owner_user_id" and o.owner_user_id == world["sechan"].id
+
+
+def test_handed_notice_ignores_unknown_numbers(world):
+    from app import notices
+
+    for code in ("opp_handed.", "opp_handed.x", "opp_handed.999999", "opp_handed.<b>"):
+        assert "넘겼어요" not in world["me"].get(notices.with_notice("/opportunities", code)).text
+
+
+@pytest.mark.parametrize("stored", ["첫 줄\n둘째 줄", "첫 줄\r\n둘째 줄"])
+def test_line_breaks_alone_are_not_a_change(db, world, stored):
+    """브라우저는 숨은 칸의 줄바꿈을 바꿔 보낸다. 금액만 고쳤으면 메모와 메모 이력은 그대로다. 새로 쓴 메모는 한 가지 줄바꿈으로 남는다."""
+    from app.models import TextChange
+
+    o = _opp(db, world, amount=2 * EOK, memo=stored)
+    me, url = world["me"], f"/opportunities/{o.id}"
+    for memo, amount in (("첫 줄\r\n둘째 줄", "3억"), ("첫 줄\n둘째 줄", "4억")):
+        me.post(url, data={**_form(me.get(url).text, "amount"), "amount": amount, "memo": memo})
+        db.expire_all()
+        assert o.memo == stored and db.query(TextChange).filter_by(target_type="opportunity", target_id=o.id, field="memo").count() == 0
+    assert o.amount == 4 * EOK
+    me.post(url, data={**_form(me.get(url).text, "amount"), "memo": "첫 줄\r\n고친 줄"})
+    db.expire_all()
+    assert o.memo == "첫 줄\n고친 줄" and db.query(TextChange).filter_by(target_type="opportunity", target_id=o.id, field="memo").count() == 1

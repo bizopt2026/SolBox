@@ -311,7 +311,7 @@ def _win_notice(value: str) -> Notice | None:
 
 
 def _stage_open_notice(value: str) -> Notice | None:
-    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요." (영업 B)"""
+    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 확인 항목 3개는 아래 "더 보기"에 있어요." 막는 일이 아니므로 주황으로 알리지 않는다 (2027-01-01)"""
     from app import ontology
 
     parts = value.split(".")
@@ -320,16 +320,12 @@ def _stage_open_notice(value: str) -> Notice | None:
     old, new = (ontology.OPPORTUNITY_STAGES.get(parts[0]), ontology.OPPORTUNITY_STAGES.get(parts[1]))
     if not old or not new:
         return None
-    flow = list(ontology.OPPORTUNITY_OPEN_STAGES)
-    if parts[0] in flow and parts[1] in flow and flow.index(parts[1]) - flow.index(parts[0]) > 1:  # 건너뛴 단계까지 (6차 비평 F3)
-        passed = "·".join(ontology.OPPORTUNITY_STAGES[s] for s in flow[flow.index(parts[0]):flow.index(parts[1])])
-        return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. 지나온 단계({passed})의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
-    return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. {old} 단계의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
+    return Notice("ok", f"단계를 '{new}'{_ro(new)} 바꿨어요." + (f" 확인 항목 {int(parts[2])}개는 아래 \"더 보기\"에 있어요." if int(parts[2]) else ""))
 
 
 def _ai_stage_open_notice(value: str) -> Notice | None:
     base = _stage_open_notice(value)
-    return Notice("warn", "AI 제안대로 " + base.text) if base else None
+    return Notice("ok", "AI 제안대로 " + base.text) if base else None
 
 
 def _dept_import_notice(value: str) -> Notice | None:
@@ -458,10 +454,23 @@ def from_request(request) -> dict | None:
     """화면에 그릴 알림 {"tone", "text", "dismiss"} 또는 None. GET 화면에서만 쓴다. 시각 표시가 없거나 오래됐으면 그리지 않는다."""
     if not fresh(request.query_params.get(STAMP_PARAM)):
         return None
-    found = lookup(request.query_params.get(PARAM, ""))
+    code = request.query_params.get(PARAM, "")
+    found = _handed_notice(request, code) if code.startswith("opp_handed.") else lookup(code)
     if found is None or not found.text:
         return None
     return {"tone": found.tone, "text": found.text, "dismiss": dismiss_url(request)}
+
+
+def _handed_notice(request, code: str) -> Notice | None:
+    """`opp_handed.<새 담당 번호>` → "김하나님에게 넘겼어요." 이름은 주소에 적지 않고 번호로 찾는다."""
+    value = code.partition(".")[2]
+    if not (value.isascii() and value.isdecimal() and len(value) <= 9):
+        return None
+    from app.models import User
+
+    with request.app.state.session_factory() as db:
+        who = db.get(User, int(value))
+        return Notice("ok", f"{who.name or who.username}님에게 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요.") if who is not None else None
 
 
 def inline(code: str, dismiss: str) -> dict | None:

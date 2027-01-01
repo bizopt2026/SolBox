@@ -104,12 +104,14 @@ def _blank_fu(db, *owners):
 
 
 def test_take_band_says_what_it_does_and_shows_the_rows(user_client, db):
-    """받기 띠는 "내 할 일" 탭에만 있고, 무엇을 받는지 펴서 볼 수 있다. 남의 이름이 적힌 것은 넣지 않는다."""
+    """담당 없는 일은 "내 할 일" 탭에 접지 않고 줄마다 "담당 없음"과 받기 버튼으로. 남의 이름이 적힌 것은 넣지 않는다 (디자인팀 2027-01-01)."""
     _blank_fu(db, "", "kim", "lee")
-    assert "건 받기</button>" not in user_client.get("/?opp=all").text  # 전체 보기의 줄은 읽기 쉽게 둔다
+    every = user_client.get("/?opp=all").text
+    assert "건 모두 받기</button>" not in every and every.count("담당 없음") == 1 and every.count("내 담당으로 받기</button>") == 1 and "담당 lee" in every  # 다른 보기에서도 담당 없는 줄은 받을 수 있다
     page = user_client.get(ALL).text
-    assert "내 담당으로 2건 받기</button>" in page and "담당이 정해지지 않은 후속 조치 2건" in page
-    band = page.split('class="fu-bulk"', 1)[1].split("</form>", 1)[0]
+    assert "내 담당으로 2건 모두 받기</button>" in page
+    band = page.split('aria-labelledby="h-take"', 1)[1].split("</section>", 1)[0]
+    assert '<span class="count">2건</span>' in band and "<details" not in band and band.count("내 담당으로 받기</button>") == 2 and "담당 없음 · " in band and "담당 kim · " in band
     assert "일 0" in band and "일 1" in band and "일 2" not in band
 
 
@@ -182,7 +184,7 @@ def test_toggle_returns_to_the_row(user_client, db):
 
 
 def test_task_text_links_to_activity_and_check_names_the_task(user_client, db):
-    a = _blank_fu(db, "")
+    a = _blank_fu(db, "lee")
     page = user_client.get("/?opp=all").text
     assert f'<a class="fu-task" href="/activities/{a.id}">일 0</a>' in page
     assert 'aria-label="끝냈어요: 일 0"' in page

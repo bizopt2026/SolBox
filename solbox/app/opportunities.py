@@ -779,6 +779,12 @@ def stored_text(opp: Opportunity, field: str) -> str:
     return "" if value is None else value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
+def same_lines(typed: str, stored: str | None) -> str:
+    """여러 줄 글의 줄바꿈 모양을 맞춘다. 브라우저가 줄바꿈만 다르게 보낸 글은 저장된 글 그대로 돌려줘서, 고치지 않은 칸에 변경 이력이 남지 않게 한다."""
+    plain = typed.replace("\r\n", "\n").replace("\r", "\n")
+    return stored if stored is not None and stored.replace("\r\n", "\n").replace("\r", "\n").strip() == plain.strip() else plain
+
+
 def quick_undo(opp: Opportunity, field: str, user: User) -> tuple[str, str] | None:
     """방금 바로 고친 칸의 "되돌리기": (칸, 폼에 넣을 옛 값). 그 칸의 마지막 이력이 내가 바꾼 것이고 지금 값과 같을 때만."""
     if field not in QUICK_FIELDS:
