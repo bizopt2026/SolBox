@@ -243,7 +243,7 @@ def test_group_detail_page(user_client, db):
     for c in (c1, c2):
         assert f'href="/customers/{c.id}"' in page
     assert f'href="/bms/{bm.id}"' in page and "신규 사업" in page
-    assert c3.name not in page.split("대상 고치기")[0]
+    assert c3.name not in page.split("대상 수정")[0]
     assert 'name="opportunity_id"' not in page and 'name="group_name"' in page and 'name="bm_id"' in page and 'name="group_customer_ids"' in page
     assert "None" not in page
     assert '<title>' in page and f"{GROUP} 제안" in page.split("</title>")[0]  # 제목·이동 경로가 그룹 이름이다
@@ -710,7 +710,7 @@ def test_real_start_on_old_database_keeps_proposals_working(settings):
         c = TestClient(app)
         assert c.post("/login", data={"username": "kim", "password": "pw1234"}, follow_redirects=False).status_code == 303
         page = c.get("/proposals/1")
-        assert page.status_code == 200 and "한빛 에너지 제안" in page.text and "여러 고객" not in page.text.split("대상 고치기")[0]
+        assert page.status_code == 200 and "한빛 에너지 제안" in page.text and "여러 고객" not in page.text.split("대상 수정")[0]
         listing = c.get("/proposals").text
         assert "한빛 에너지 제안" in listing and "대성 제안" in listing and "대성물류 제안" in listing  # 제목이 빈 줄은 고객 이름으로
         assert db.get(Proposal, 1).target_kind == "customer" and db.get(Proposal, 1).customer.name == "한빛병원"

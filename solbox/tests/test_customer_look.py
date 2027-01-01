@@ -52,6 +52,19 @@ def test_the_big_words_of_each_state(db, world):
     assert _says(html) == ("진행 중 2건 · 4억", "진행 중인 영업기회를 이어 가요") and len(_blue(html)) == 1
 
 
+def test_one_button_for_making_an_opportunity_and_the_word_for_a_tied_need(db, world):
+    """니즈를 담은 만들기가 할 일에 있으면 같은 일을 하는 링크를 아래에 또 두지 않는다. 묶인 니즈의 상태는 "영업기회로 만듦"."""
+    need = CustomerNeed(customer_id=world["customer"].id, content="전기료")
+    db.add(need)
+    db.commit()
+    html = _page(world)
+    assert f"need_id={need.id}" in _strip(html) and html.count("/opportunities/new?customer_id=") == 1
+    need.opportunity_id = _opp(db, world, name="태양광").id
+    db.commit()
+    html = _page(world)
+    assert "영업기회로 만듦" in html and "+ 영업기회 만들기" in html  # 할 일이 "영업기회 보기" 면 더 만드는 링크는 남는다
+
+
 def test_the_days_never_come_from_a_record_the_viewer_cannot_see(db, world):
     """다른 팀의 비공개 기록에서 나온 날짜는 띠에도 기본 정보에도 나오지 않는다."""
     from app.next_step import last_contacts

@@ -3355,17 +3355,17 @@ a.fl-v:hover { color: var(--brand); }
 }
 .detail-look .dgrid > .more-fold { min-width: 0; }
 /* 한 단일 때 왼쪽 칸과 옆 칸의 구역을 섞어 세우는 화면 (.mix): 첫 구역 → 영업기회 → 기본 정보·담당자 → 왼쪽의 나머지 → 이어진 것·팀 대화 → 더 보기 */
-.detail-look .dgrid.mix > :is(.dmain, .daside) { display: contents; }
-.detail-look .dgrid.mix > * > * { min-width: 0; order: 3; }
-.detail-look .dgrid.mix > .dmain > :first-child { order: 1; }
-.detail-look .dgrid.mix > .daside > * { order: 4; }
-.detail-look .dgrid.mix > .dmain > #rel-R27-opportunity, .detail-look .dgrid.mix > .daside > :is(.key-info, .people) { order: 2; }  /* 영업기회가 기본 정보보다 먼저 */
-@media (max-width: 1099px) { .detail-look:has([data-write-here]) .met-write { display: none; } }  /* 한 단에서는 띠의 "활동 기록 쓰기" 하나만 */
-.detail-look .dgrid.mix > .more-fold { order: 5; }
+@media (max-width: 1099px) {
+  .detail-look .dgrid.mix > :is(.dmain, .daside) { display: contents; }
+  .detail-look .dgrid.mix > * > * { min-width: 0; order: 3; }
+  .detail-look .dgrid.mix > .dmain > :first-child { order: 1; }
+  .detail-look .dgrid.mix > .daside > * { order: 4; }
+  .detail-look .dgrid.mix > .dmain > #rel-R27-opportunity, .detail-look .dgrid.mix > .daside > :is(.key-info, .people) { order: 2; }
+  .detail-look .dgrid.mix > .more-fold { order: 5; }
+  .detail-look:has([data-write-here]) .met-write { display: none; }  /* 한 단에서는 띠의 "활동 기록 쓰기" 하나만 */
+}
 @media (min-width: 1100px) {
   .detail-look .dgrid.mix { grid-template-rows: auto 1fr; }
-  .detail-look .dgrid.mix > :is(.dmain, .daside) { display: flex; }
-  .detail-look .dgrid.mix > * > * { order: 0; }
   .detail-look .dgrid.mix > .dmain { grid-row: 1; }
   .detail-look .dgrid.mix > .daside { grid-row: 1 / span 2; }
   .detail-look .dgrid.mix > .more-fold { grid-row: 2; }
@@ -3446,12 +3446,6 @@ a.fl-v:hover { color: var(--brand); }
   .ki-pen { min-width: var(--tap); min-height: var(--tap); margin-block: -14px; justify-content: flex-end; }
 }
 /* 제안 상세: 지금 단계만 편 구역들. 방향 세 안은 상자 없이 위 선으로 나누고 버튼 높이를 맞춘다 */
-@media (min-width: 1100px) { .detail-look .dgrid.solo { grid-template-columns: minmax(0, 1fr); } }
-.detail-look .dir-grid { gap: var(--s5) var(--s6); }
-.detail-look .dir-card { padding: var(--s4) 0 var(--s2); border: 0; border-top: 1px solid var(--line-2); border-radius: 0; box-shadow: none; }
-.detail-look .dir-card.selected { padding-top: 0; border-top: 0; }
-.detail-look .ctx-direction .dir { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
-.detail-look .flow-hint { margin-top: 0; }
 /* 팀 대화: 글이 없으면 칸 하나만. '보내기'와 쓰는 법은 글을 쓰기 시작하면 보인다 (PC 의 옆 칸에서만. 휴대폰은 화면 전체로 열리므로 그대로) */
 @media (min-width: 1100px) {
   .detail-look .t-card .t-list:not(:has(.t-m)) { display: none; }

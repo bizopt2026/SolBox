@@ -10,7 +10,7 @@
   {% set num = number_sources(d) %}
   {% set checks = check_items(d.needs_check) %}
   {% set bad = checks | selectattr("kind", "equalto", "evidence") | list | length %}
-  <article class="card dir-card{% if proposal.selected_index == i %} selected{% endif %}">
+  <article class="card dir-card boxed{% if proposal.selected_index == i %} selected{% endif %}">
     <h3>{{ d.title }}{% if proposal.selected_index == i %} <span class="badge tone-brand">선택됨</span>{% endif %}</h3>
     {% if d.business_type in ont.BUSINESS_TYPES %}<p class="dir-bt">{{ pill("business_type", d.business_type) }}</p>{% endif %}
     {% if d.summary %}<p class="dir-summary" title="{{ d.summary }}">{{ d.summary }}</p>{% endif %}
@@ -92,6 +92,6 @@
 {% endif %}
 {% if directions and not busy %}
 <form method="post" action="/proposals/{{ proposal.id }}/directions" class="dir-rebuild"{% if confirm_change %} data-confirm="{{ confirm_change }}" data-ok="다시 만들기"{% endif %}>
-  <button type="submit" class="ghost small"{{ ai_attrs(aig) }} data-busy-label="만드는 중…">방향 다시 만들기</button>
+  <button type="submit" class="small"{{ ai_attrs(aig) }} data-busy-label="만드는 중…">방향 다시 만들기</button>
 </form>
 {% endif %}

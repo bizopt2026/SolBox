@@ -357,11 +357,11 @@ def test_feasibility_line_opens_the_date_field(db, settings, world):
     p = _finished(db, settings, world)
     me = world["me"]
     html = me.get(f"/proposals/{p.id}").text
-    assert "사업성 검토를 마쳤나요?" in html and f'href="/proposals/{p.id}?do=date#f-feasibility_done_on"' in html
+    assert "사업성 검토를 마친 날을 적으면" in html and f'href="/proposals/{p.id}?do=date#f-feasibility_done_on"' in html
     assert re.search(r'<details class="edit-target" open>', me.get(f"/proposals/{p.id}?do=date").text)
     p.feasibility_done_on = date(2027, 1, 2)
     db.commit()
-    assert "사업성 검토를 마쳤나요?" not in me.get(f"/proposals/{p.id}").text
+    assert "사업성 검토를 마친 날을 적으면" not in me.get(f"/proposals/{p.id}").text
 
 
 # ---- 파란 버튼 하나 ----
@@ -375,7 +375,7 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
         html = me.get(url).text
         found = _blue(html)
         assert len(found) == n, (label, found)
-        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n or strip else html.index('class="stage-path"'), html.index('class="stepbar"' if "/proposals/" in url else 'class="bizflow"')]
+        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n or strip else html.index('class="stage-path"'), html.index('class="bizflow"')]
         assert order == sorted(order) and bool(_strip(html)) == bool(n or strip), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
         seen[label] = _text(_strip(html))
 
