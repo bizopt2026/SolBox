@@ -365,7 +365,7 @@ def test_directions_grid_before_selection_and_flat_after(user_client, db, settin
     p.selected_index, p.status = None, "directions"
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert page.count('class="dir-grid"') == 1 and page.count("이 방향으로 다듬기") == 2
+    assert page.count('class="dir-grid"') == 1 and page.count("이 방향으로</button>") == 2
     assert page.count("근거와 확인할 점 보기") == 2 and "근거 5건" not in page
     assert "근거 3건 · 확인할 점 2건" in re.sub(r"<[^>]+>", "", page) and "근거 문제 1건" in page
     p.selected_index, p.status = 0, "refining"

@@ -92,8 +92,11 @@ def test_detail_page_opens_only_current_section(user_client, db, settings):
     html = user_client.get(f"/proposals/{p.id}").text
     assert _open_ids(html) == {"chat"}
     assert 'aria-current="step"' in html and 'class="stepbar"' in html
-    for key in ("target", "directions", "chat", "outline", "deck"):
+    for key in ("target", "directions", "chat"):
         assert f'id="{key}"' in html
+    bar = html.split('class="stepbar"')[1].split("</nav>")[0]
+    for key, name in (("outline", "구성안"), ("deck", "PPT")):  # 아직 못 가는 단계는 단계 길이 이름만 말하고 빈 구역을 두지 않는다 (2027-01-01)
+        assert f'id="{key}"' not in html and name in bar
     assert "선택한 방향: 전력비 절감 패키지" in html
     assert "다른 방향 1개 보기" in html
 
