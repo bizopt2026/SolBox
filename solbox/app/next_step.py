@@ -256,7 +256,7 @@ def amount_label(won: int | None) -> str:
 
 def _win_when(first: WinTask, done: int, total: int) -> str:
     """수주 마무리 띠의 위 작은 글 (영업기회와 그 프로젝트 화면이 같이 쓴다)."""
-    return f"{'수주를 축하해요 · ' if first.code == 'date' else ''}수주 마무리 {done}/{total}"
+    return f"{'수주를 축하해요' if first.code == 'date' else '수주는 저장됐어요'} · 이어서 할 것"
 
 
 def _stage_action(o: Opportunity, label: str, code: str) -> Action:

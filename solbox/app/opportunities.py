@@ -517,12 +517,7 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
     return first["guess"] and (won_amount or "").strip() == first["text"]
 
 
-def untouched_amount(opp: Opportunity, won_amount: str) -> bool:
-    """수주로 바꾸는 화면의 금액이 저장할 것이 없는 처음 그대로인가 (채워 둔 예상 금액이거나 빈 칸). 이때만 결재일을 적기 전까지 감춘다."""
-    return opp.won_amount is None and (won_amount or "").strip() == won_amount_first(opp)["text"]
-
-
-WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
+WON_GUESS = "지금은 예상 금액이에요. 결재된 금액으로 고쳐 주세요."
 
 
 def won_amount_first(opp: Opportunity) -> dict:
@@ -550,8 +545,8 @@ def win_missing(opp: Opportunity) -> bool:
 
 # ---- 영업 A 단계: 수주·실패 사유 ----
 
-REASON_REQUIRED = FieldError("사유를 골라 주세요.", "reason")
-NOT_CLOSING = "수주나 실패로 바꿀 때만 사유를 받아요."
+REASON_REQUIRED = FieldError("까닭을 골라 주세요.", "reason")
+NOT_CLOSING = "수주나 실패로 바꿀 때만 까닭을 받아요."
 NOTE_MAX = 500
 
 

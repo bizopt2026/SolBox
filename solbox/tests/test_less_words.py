@@ -86,13 +86,12 @@ def test_new_proposal_says_ai_is_off_once(user_client, app, db, world):
     assert "breadcrumb" not in page and page.count("AI가 켜지면") + page.count("AI가 꺼") <= 1
 
 
-def test_win_page_order_and_amount_after_the_day(user_client, db, world):
+def test_win_page_order_and_amount_from_the_start(user_client, db, world):
     _, _, o = world
     page = _main(user_client.get(f"/opportunities/{o.id}/close?to=won").text)
-    marks = ["왜 이겼나요?", 'name="won_approved_on"', "비워 두면 금액은 예상으로 남아요.", "data-with-day", 'name="joint_win"', 'name="make_project"', "바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요."]
+    marks = ["왜 이겼나요?", 'name="won_approved_on"', "비워 두면 올해 실적에 아직 들어가지 않아요.", 'name="won_amount"', 'name="joint_win"', 'name="make_project"', "바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요."]
     at = [page.index(m) for m in marks]
     assert at == sorted(at) and "breadcrumb" not in page and 'name="note"' not in page
-    js = user_client.get("/static/app.js").text
-    assert 'querySelectorAll("[data-with-day]")' in js
+    assert "사내 결재가 난 날" in page and "수주한 뒤의 일을 적을 프로젝트도 만들어요" in page
     lost = _main(user_client.get(f"/opportunities/{o.id}/close?to=lost").text)
     assert 'name="note"' in lost

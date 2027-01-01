@@ -370,7 +370,7 @@ GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
 GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
     "discovery": "솔루션이 '제안 준비됨(박스 등록)' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
     "proposal": "제안 건의 사업성 검토 완료일로 세요.",
-    "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
+    "won": "영업기회의 수주 품의 결재일로 세고, 수주 금액을 더해요. 공동 수주도 금액 전부를 세요.",
     "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
 }
 GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 건수
@@ -952,8 +952,8 @@ _TYPE_LIST = [
         props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
-               "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
-               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "close_reason": "까닭", "close_note": "까닭 메모", "checks": "확인 항목", "contacts": "고객 담당자",
+               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
                "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),

@@ -135,7 +135,7 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -
         won.rows.append(row)
         won.done += o.won_amount or 0
         if o.won_amount is None:
-            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": "수주 확정 금액이 비어 0원으로 셌어요", "lost": True, "kind": "amount"})
+            won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": "수주 금액이 비어 0원으로 셌어요", "lost": True, "kind": "amount"})
         elif o.id in differ:
             won.gaps.append({"id": o.id, "name": o.name, "url": _win_url(o, "amount"), "why": amount_say(differ[o.id]), "lost": False})
         if o.stage != ontology.OPPORTUNITY_STAGE_WON:

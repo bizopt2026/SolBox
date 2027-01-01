@@ -314,7 +314,7 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
 
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
               "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요.", "partner": "함께한 곳을 고쳤어요."}
-WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
+WIN_GUESS = " 금액은 예상 금액 그대로예요. 결재된 금액과 다르면 고쳐 주세요."
 
 
 def _win_notice(value: str) -> Notice | None:
