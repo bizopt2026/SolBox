@@ -140,7 +140,7 @@ def detail(project_id: int, request: Request, user: User = Depends(require_user)
     return render(
         request, "projects/detail.html", project=project, today=date.today(), money=money,
         **relations.without_strip_actions(relations.page_related(db, project, user), ns),
-        opportunity=opp, win_tasks=next_step.won_state(db, user, opp) if opp is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],  # 볼 수 없는 영업기회면 빈 목록
+        opportunity=opp, win_tasks=[t for t in next_step.won_state(db, user, opp) if t.code != "project"] if opp is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],  # 볼 수 없는 영업기회면 빈 목록
         can_delete=can_delete(user, project), meta=ui.stamp_info(db, project),
         ns=ns,
     )

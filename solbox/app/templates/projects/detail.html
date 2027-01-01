@@ -23,7 +23,7 @@
     {% endcall %}
   </div>
   <aside class="daside" aria-label="이어진 것">
-    {% set linked_cards = [] %}{% for c in main if c.key != "R6:activity" %}{% set _ = linked_cards.append(c) %}{% endfor %}
+    {% set linked_cards = [] %}{% for c in main if c.key != "R6:activity" %}{% set _ = linked_cards.append({"key": c.key, "label": {"R30:opportunity": "영업기회"}.get(c.key, c.label), "group": c.group, "action": c.action, "item_action": c.item_action}) %}{% endfor %}
     {% include "_look_linked.html" %}
   </aside>
   <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
