@@ -445,7 +445,7 @@ def create(
     mirror.sync(opp)
     resync_objects(db, mirror, opps.dependents(db, opp))
     alignment.request(db, opp, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
-    return once.done(notices.redirect(f"/opportunities/{opp.id}", source.notice if source is not None else "created"))
+    return once.done(notices.redirect(f"/opportunities/{opp.id}", source.notice if source is not None else "created.opportunity"))
 
 
 @router.post("/bulk-stage")

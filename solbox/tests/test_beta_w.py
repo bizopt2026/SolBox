@@ -60,7 +60,7 @@ def test_create_group_proposal(user_client, db):
     c1, c2, c3, bm, s1, s2, s3, s4 = _world(db)
     r = user_client.post("/proposals", data=_form(c1, c2, bm), follow_redirects=False)
     p = db.query(Proposal).one()
-    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=created"
+    assert r.status_code == 303 and nloc(r) == f"/proposals/{p.id}?notice=created.proposal"
     assert (p.target_kind, p.customer_id, p.group_name, p.bm_id, p.project_id, p.opportunity_id) == ("group", None, GROUP, bm.id, None, None)
     assert sorted(c.id for c in p.group_customers) == sorted([c1.id, c2.id])
     assert p.request_memo == "지자체 공공건물 위주로" and p.created_by_id is not None

@@ -128,7 +128,7 @@ def create(
     mirror.sync(customer)
     if customer.partner is not None:
         mirror.sync(customer.partner)
-    return once.done(notices.redirect(f"/customers/{customer.id}", "created"))
+    return once.done(notices.redirect(f"/customers/{customer.id}", "created.customer"))
 
 
 @router.get("/{customer_id}")

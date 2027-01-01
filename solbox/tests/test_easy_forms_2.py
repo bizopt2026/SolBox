@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from app import notices
 from app.models import BM, Contact, Contract, CustomerNeed, Opportunity, Partner, Project, Team, User
 from tests.test_easy_forms import _known, _shown
 from tests.test_next_step_screens import _fields, _opp, world  # noqa: F401  (world 는 고정 장치)
@@ -255,3 +256,16 @@ def test_uploading_a_contract_is_one_box(world):
 def test_uploading_a_contract_says_what_happens_next(world, worker_on):
     form = _form(world["me"].get("/contracts/upload").text)
     assert _shown(form) == ["file"] and "AI가 금액과 기간을 읽어 채워요. 확인하고 저장해요." in form and ">계약서 없이 직접 적기</a>" in form and ">그만두기</a>" in form
+
+
+@pytest.mark.parametrize("kind, said", [("opportunity", "영업기회를 만들었어요. 이어서 할 일은 아래에 있어요."), ("customer", "고객을 만들었어요. 이어서 할 일은 아래에 있어요."),
+                                        ("initiative", "과제를 만들었어요. 업무 보고에도 함께 실려요.")])
+def test_making_something_says_what_was_made_and_what_is_next(kind, said):
+    assert notices.lookup(f"created.{kind}") == notices.Notice("ok", said)
+    assert notices.lookup("created.nothing") is None and notices.lookup("created").text == "등록했어요."
+
+
+def test_the_page_after_making_shows_it_with_the_next_step(world):
+    me = world["me"]
+    r = me.post("/opportunities", data={**_fields(me.get("/opportunities/new").text, "/opportunities"), "name": "옥상 태양광", "customer_id": str(world["customer"].id)}, follow_redirects=True)
+    assert "영업기회를 만들었어요." in r.text and 'id="next-step"' in r.text

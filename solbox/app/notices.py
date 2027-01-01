@@ -401,7 +401,19 @@ def _review_done_notice(value: str) -> Notice | None:
     return Notice("ok", "확인했어요." + (f" {', '.join(parts)}을 저장했어요." if parts else ""))
 
 
+def _created_notice(kind: str) -> Notice | None:
+    """만들기 화면에서 만든 것(`created.<유형>`): 무엇을 만들었는지와 이어서 할 일이 어디 있는지 (입력 쉽게 2)."""
+    from app import ontology
+    from app.korean import josa
+
+    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "strategy", "initiative"):
+        return None
+    more = "업무 보고에도 함께 실려요." if kind == "initiative" else "이어서 할 일은 아래에 있어요."  # 과제 화면에는 다음 할 일 띠가 없다
+    return Notice("ok", f"{josa(ontology.label(kind), '을/를')} 만들었어요. {more}")
+
+
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
+    "created": _created_notice,
     "dept_import": _dept_import_notice,
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,

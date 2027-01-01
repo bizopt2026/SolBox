@@ -151,7 +151,7 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     db.commit()
     if customer is not None:
         mirror.sync(customer)
-    return once.done(notices.redirect(f"/contracts/{c.id}", "created"))
+    return once.done(notices.redirect(f"/contracts/{c.id}", "created.contract"))
 
 
 # ---- 계약서 올리기 (2026-12-21): 올림 → AI 작업 → 확인 화면 → 저장 ----
