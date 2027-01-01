@@ -98,9 +98,7 @@ def test_materials_and_group_proposals_are_not_linked(user_client, db, settings)
 
 def test_reason_of_the_very_deal_being_proposed_again(user_client, db, settings):
     p, s1, s2 = _with_directions(db, settings)
-    o = _opp(db, p, stage="lost", close_reason="price")
-    o.solutions = [s1]
-    db.commit()
+    o = _opp(db, p, stage="lost", close_reason="price", solutions=[s1])  # 한 저장으로: 따로 저장하면 느린 컴퓨터에서 실패한 뒤에 이은 것이 된다
     assert past_results.reasons(db, p, [s1.id, s2.id]) == {s1.id: {"lost": ["가격"]}}
     form = user_client.get(f"/proposals/new?opportunity_id={o.id}").text
     assert "(실패한 건)" in form and "까닭: 가격" in section(form, "lost-opportunity")
@@ -129,9 +127,7 @@ def test_reason_of_another_teams_deal_is_not_read(db, settings):
     p, s1, s2 = _with_directions(db, settings)
     park = make_user(db, "park")
     park.team_id, p.team_id = _team(db, "B팀").id, _team(db, "A팀").id
-    o = _opp(db, p, stage="lost", close_reason="price", owner_user_id=park.id)
-    o.solutions = [s1]
-    db.commit()
+    _opp(db, p, stage="lost", close_reason="price", owner_user_id=park.id, solutions=[s1])
     assert past_results.reasons(db, p, [s1.id]) == {}
 
 
