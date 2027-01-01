@@ -1,23 +1,36 @@
 {# 홈 할 일 한 줄 (today_work.build 의 줄): 때 · 할 일(누르면 그 기록)과 어디서 나온 일인지 · 할 동작 하나.
    후속 조치의 "끝냈어요"는 후속 조치 목록의 "완료"와 같은 토글 경로(POST)라 되돌리기가 같이 붙는다. 영업기회의 글과 버튼은 상세의 띠와 같다 (next_step.todo_line): 폼을 펴는 것은 그 띠로 가는 링크, 단계를 옮기는 것은 띠처럼 바로 보낸다 (되돌리기는 상세에서).
    파란 버튼은 맨 위 "지금 할 일" 하나뿐이라 줄의 버튼은 모두 보통이다. 이름이 같은 버튼이 여럿이라 읽기용 이름에 대상을 붙인다. 담당 받기는 모두 보기 화면이 맡는다 #}
+{% macro take_form(f) %}<form method="post" action="/follow-ups/bulk" class="todo-act"><input type="hidden" name="ids" value="{{ f.id }}"><input type="hidden" name="action" value="mine"><button type="submit" class="button" aria-label="내 담당으로 받기: {{ f.task | truncate(60) }}">내 담당으로 받기</button></form>{% endmacro %}
+{# 담당이 정해지지 않은 후속 조치 한 줄 (모두 보기의 "내 할 일"): 줄마다 "담당 없음"과 받기 버튼. 내 이름 글만 있고 계정이 안 이어진 것은 그 글을 보인다 #}
+{% macro take_row(f) %}
+<li class="fu todo long-act" id="take-{{ f.id }}">
+  <span class="todo-due{{ ' late' if f.rel.tone == 'bad' }}" title="{{ f.due.isoformat() }}">{{ f.rel.text }}</span>
+  <div class="fu-body">
+    <a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>
+    <small class="fu-src">{{ "담당 " ~ f.owner if (f.owner or "").strip() else "담당 없음" }} · {{ f.activity.title or "활동 기록" }}에서 정한 일</small>
+  </div>
+  {{ take_form(f) }}
+</li>
+{% endmacro %}
 {% macro todo_row(r) %}
 {% set late = r.due.tone == "bad" %}
 {% if r.type == "follow_up" %}{% set f = r.fu %}
-<li class="fu todo" id="fu-{{ f.id }}">
+<li class="fu todo{{ " long-act" if not (f.owner or "").strip() and f.owner_user_id is none }}" id="fu-{{ f.id }}">
   <span class="todo-due{{ ' late' if late }}" title="{{ f.due.isoformat() }}">{{ r.due.text }}</span>
   <div class="fu-body">
     <a class="fu-task" href="/activities/{{ f.activity.id }}">{{ f.task }}</a>
-    <small class="fu-src">{{ r.source }}{% if f.owner and not r.mine %} · 담당 {{ f.owner }}{% endif %}</small>
+    <small class="fu-src">{{ r.source }}{% if not r.mine %} · {{ "담당 " ~ f.owner if f.owner else "담당 없음" }}{% endif %}</small>
   </div>
-  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="button" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>
+  {% if not (f.owner or "").strip() and f.owner_user_id is none %}{{ take_form(f) }}{% else %}
+  <form method="post" action="/follow-ups/{{ f.id }}/toggle" class="todo-act"><button type="submit" class="button" aria-label="끝냈어요: {{ f.task | truncate(60) }}" data-fu-toggle>끝냈어요</button></form>{% endif %}
 </li>
 {% else %}{% set o = r.opp %}
 <li class="fu todo{{ " long-act" if r.short | length > 5 }}" data-opp="{{ o.id }}">
   <span class="todo-due{{ ' late' if late }}{{ ' none' if not r.day }}"{% if r.day %} title="{{ r.day.isoformat() }}"{% endif %}>{{ r.due.text }}</span>
   <div class="fu-body">
     <a class="fu-task" href="/opportunities/{{ o.id }}">{{ r.title }}</a>
-    <small class="fu-src">{{ r.source }}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}{% if r.ai %} · AI 제안 {{ r.ai }}건{% endif %}</small>
+    <small class="fu-src">{{ r.source }}{% if r.passed %} · {{ r.passed }}{% endif %}{% if not r.mine and o.owner %} · 담당 {{ o.owner.name or o.owner.username }}{% endif %}{% if r.ai %} · AI 제안 {{ r.ai }}건{% endif %}</small>
   </div>
   {% if r.act.post %}<form method="post" action="{{ r.act.post }}" class="todo-act">{% for name, value in r.act.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="seen" value="{{ o.stage }}"><button type="submit" class="button" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</button></form>
   {% else %}<span class="todo-act"><a class="button" href="{{ r.act.href }}" aria-label="{{ r.act.label }}: {{ o.name | truncate(60) }}">{{ r.short }}</a></span>{% endif %}

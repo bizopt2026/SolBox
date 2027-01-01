@@ -1992,7 +1992,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .work-chip[class*="tone-"] b { color: inherit; }
 .card-head h2 .badge { margin-left: var(--s15); vertical-align: 1px; }
 .card-head h2 a.badge:hover { text-decoration: none; filter: brightness(.97); }
-.fu-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--sunken); font-size: var(--fs-note); }
 .sb-key { margin: var(--s2) 0 0; font-size: var(--fs-small); }
 .home-more { margin-top: var(--s5); }
 .home-more > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); min-height: var(--tap); padding: var(--s25) 0; border-top: 1px solid var(--line); cursor: pointer; list-style: none; }
@@ -2010,6 +2009,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 #do-now > div:first-child { flex: 1 1 auto; min-width: 0; }
 /* 구역: 상자 없이 제목 아래 선 하나 */
 .hsec { margin: 0 0 var(--gap); }
+.hsec-head > form, .hsec-head > a { flex: none; white-space: nowrap; }
 .hsec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding-bottom: var(--s25); border-bottom: 1px solid var(--line-2); }
 .hsec-head h2 { margin: 0; font-size: var(--fs-section); }
 .hsec-head .count { margin-left: var(--s1); color: var(--ink-3); font-size: var(--fs-note); font-weight: var(--fw-text); }
@@ -2057,12 +2057,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .todo-due.none { color: var(--ink-3); font-weight: var(--fw-text); }
 .todo-act { position: relative; margin: 0; }
 .todo-act .button { min-height: var(--ctl); white-space: nowrap; }
+.take-all { margin: var(--s3) 0 0; }
 .todo-foot { word-break: keep-all; font-size: var(--fs-note); } .todo-foot > a { margin-right: var(--s3); }
 @media (max-width: 1099px) { .guide-flow .guide-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .home-cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 860px) {
-  .fu-bulk > details { flex: 1 1 100%; }
-}
 @media (max-width: 600px) {
   .guide-flow .guide-steps { grid-template-columns: 1fr; gap: var(--s2); }
   .fu.todo { grid-template-columns: 68px minmax(0, 1fr) auto; gap: var(--s1) var(--s2); }
@@ -2239,8 +2237,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
   .tool-more.only-sort { display: none; }
   .sort-narrow-label { display: none; }
 }
-.fu-bulk + .fu-bulk { margin-top: var(--s15); }
-.card > .fu-bulk + .fu-list { margin-top: var(--s3); }
 .fu-linked { display: inline-block; margin-left: var(--s15); padding: 0 var(--s15); border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); font-size: var(--fs-small); line-height: 1.6; }
 .fu-row label .fu-unlinked, .fu-row label .fu-linked { align-self: flex-start; margin-left: 0; } /* 칸 밑 표시는 글자만큼만 (입력칸 너비로 늘어났다) */
 /* 단계 막대 되묻기·되돌리기 (재비평 3차 F7) */

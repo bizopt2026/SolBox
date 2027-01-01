@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, pill, seg, week_move %}
 {% from "_followups.html" import fu_notice, fu_taken_undo %}
-{% from "_todo.html" import todo_row %}
+{% from "_todo.html" import take_row, todo_row %}
 {% from "_donow.html" import do_now %}
 {% block title %}홈{% endblock %}
 {% block content %}
@@ -23,11 +23,14 @@
   {% elif todo.others_soon %}<p class="muted">오늘 할 일이 없어요. 담당에 내 이름을 적으면 여기에 모여요. <a href="/?opp=all">다른 사람의 곧 할 일 보기</a></p>
   {% else %}<p class="muted">오늘 할 일이 없어요. 만난 고객이 있으면 기록해요.</p>{% endif %}
   {% if todo.today_n > todo.today | length %}<p class="muted card-foot">외 {{ todo.today_n - todo.today | length }}건</p>{% endif %}
-  {% if take %}{# "내 할 일"에서만: 담당이 비었거나 내 이름만 적힌 후속 조치를 한 번에 받는다. 무엇인지 펴서 볼 수 있고, 받은 뒤 되돌릴 수 있다 #}
-  <form method="post" action="/follow-ups/bulk" class="fu-bulk">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine">
-    <details><summary>담당이 정해지지 않은 후속 조치 {{ take | length }}건</summary><ul class="fu-mini">{% for f in take[:20] %}<li><a href="/activities/{{ f.activity.id }}">{{ f.task }}</a> <span class="muted">· {{ f.rel.text }}</span></li>{% endfor %}{% if take | length > 20 %}<li class="muted">외 {{ take | length - 20 }}건</li>{% endif %}</ul></details>
-    <button type="submit" class="button">내 담당으로 {{ take | length }}건 받기</button></form>{% endif %}
 </section>
+{% if take %}{# "내 할 일"에서만: 담당이 비었거나 내 이름만 적힌 후속 조치. 줄마다 받거나 한 번에 받고, 받은 뒤 되돌릴 수 있다. 접지 않는다 (디자인팀 2027-01-01) #}
+<section class="hsec" aria-labelledby="h-take">
+  {{ section_head("h-take", "담당이 정해지지 않은 후속 조치", take | length ~ "건") }}
+  <ul class="fu-list todo-list">{% for f in take[:20] %}{{ take_row(f) }}{% endfor %}</ul>
+  {% if take | length > 20 %}<p class="muted card-foot">외 {{ take | length - 20 }}건</p>{% endif %}
+  {% if take | length > 1 %}<form method="post" action="/follow-ups/bulk" class="take-all">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine"><button type="submit" class="button">내 담당으로 {{ take | length }}건 모두 받기</button></form>{% endif %}
+</section>{% endif %}
 {% if todo.soon %}
 <section class="hsec" aria-labelledby="h-soon">
   {{ section_head("h-soon", "곧 할 일", todo.soon_n ~ "건, " ~ soon_days ~ "일 이내") }}
@@ -67,7 +70,7 @@
   {% if next_rows.more %}<p class="hsec-foot"><a href="/?rows=all">나머지 {{ next_rows.more }}건 보기</a></p>{% endif %}
 </section>
 {% endif %}
-{% if take or (todo.any and not next_rows.rows) %}<p class="hsec-foot muted">{% if take %}담당이 정해지지 않은 후속 조치가 {{ take | length }}건 있어요. <a href="/?rows=all">보고 내 담당으로 받기</a>{% else %}<a href="/?rows=all">할 일 모두 보기</a>{% endif %}</p>{% endif %}
+{% if take or (todo.any and not next_rows.rows) %}<p class="hsec-foot muted">{% if take %}담당이 정해지지 않은 후속 조치가 {{ take | length }}건 있어요. <a href="/?rows=all#h-take">보고 내 담당으로 받기</a>{% else %}<a href="/?rows=all">할 일 모두 보기</a>{% endif %}</p>{% endif %}
 {% if my_proposals or intake.ready_count or intake.analyzing_count %}
 <section class="hsec" aria-labelledby="h-cont">
   {{ section_head("h-cont", "만들던 것") }}
