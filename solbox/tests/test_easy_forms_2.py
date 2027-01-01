@@ -216,6 +216,30 @@ def test_values_the_editor_cannot_pick_are_not_wiped(world, db):
     assert (c.memo, c.owner_user_id, c.parent_id) == ("고침", gone.id, base.id)
 
 
+def test_the_parent_contract_must_be_one_the_editor_can_pick(world, db):
+    """원 계약은 목록에서 고를 수 있던 것만 받는다. 고를 수 없는 번호는 없는 번호와 같은 답이다."""
+    other = Team(name="다른 팀")
+    db.add(other)
+    db.flush()
+    mine = Contract(name="우리 원 계약", customer_id=world["customer"].id, team_id=world["hana"].team_id, created_by_id=world["hana"].id)
+    base = Contract(name="남의 원 계약", customer_id=world["customer"].id, team_id=other.id)
+    db.add_all([mine, base])
+    db.commit()
+    me, party = world["me"], f"customer:{world['customer'].id}"
+    c = _full_contract(db, world, team_id=world["hana"].team_id)
+    url = f"/contracts/{c.id}"
+    new, edit = _fields(me.get("/contracts/new").text, "/contracts"), _fields(me.get(f"{url}/edit").text, url)
+    for to, data in (("/contracts", {**new, "name": "변경 계약", "party": party}), (url, edit)):
+        said = [re.findall(r'id="e-parent_id">([^<]+)<', r.text) for r in (me.post(to, data={**data, "parent_id": str(n)}) for n in (base.id, 99999)) if r.status_code == 400]
+        assert len(said) == 2 and said[0] == said[1] != [], to
+    assert "남의 원 계약" not in me.post(url, data={**edit, "parent_id": str(base.id)}).text
+    db.expire_all()
+    assert c.parent_id is None and db.query(Contract).filter_by(name="변경 계약").count() == 0
+    assert me.post(url, data={**edit, "parent_id": str(mine.id)}, follow_redirects=False).status_code == 303
+    db.expire_all()
+    assert c.parent_id == mine.id
+
+
 @pytest.mark.parametrize("name, typed, fold", [("signed_on", "언젠가", "terms"), ("notice_days", "많이", "terms"), ("waiting_since", "어제쯤", "waiting"), ("name", "", None)])
 def test_an_error_in_a_contract_group_opens_it(world, name, typed, fold):
     me = world["me"]
