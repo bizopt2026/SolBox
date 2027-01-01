@@ -80,9 +80,10 @@ def for_dept(d: DeptOpportunity, opps: Sequence[Opportunity], suggestions: int, 
 
 
 def without_strip_links(related: dict, ns: NextStep | None) -> dict:
-    """띠에 있는 버튼과 같은 곳으로 가는 카드의 링크는 뺀다 (`relations.page_related` 의 값, 한 화면에 같은 버튼 하나)."""
+    """띠에 있는 버튼과 같은 곳으로 가는 카드의 링크는 빼고, "모두 보기"는 가려진 것이 있을 때만 둔다 (`relations.page_related` 의 값)."""
     strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
-    return {**related, "main": [replace(c, action=None) if c.action and c.action[1] in strip else c for c in related["main"]]}
+    return {**related, "main": [replace(c, action=None if c.action and c.action[1] in strip else c.action, group=replace(c.group, more_url=None) if c.group and not c.group.hidden else c.group)
+                                for c in related["main"]]}
 
 
 def _open_tasks(db: Session, user: User, rows: Iterable[Initiative]) -> list[Initiative]:

@@ -1,28 +1,27 @@
 {# 화면 제목 줄 (모든 화면이 하나만 쓴다): 위에 경로, 제목(+ 건수·배지), 부제, 오른쪽 끝에 동작.
    crumbs = [(이름, 주소), …, (이름, None)], count = 제목 옆 작은 글, sub = 제목 밑 한 줄, status = 제목 옆 배지(안전한 HTML).
    동작 버튼은 {% call page_header(...) %}…{% endcall %} 의 본문으로 넣는다. #}
-{% macro page_header(title, crumbs=none, sub=none, count=none, status=none, cls="", help=none) %}
+{% macro page_header(title, crumbs=none, sub=none, count=none, status=none, cls="") %}
 <header class="page-header{{ " " ~ cls if cls }}">
   <div class="ph-main">
     {% if crumbs and (crumbs | selectattr(0) | list | length) > 1 %}{{ breadcrumb(*crumbs) }}{% endif %}{# 한 마디짜리 경로는 그리지 않는다 (재비평 F7: 제목과 같은 말이나 링크 아닌 묶음 이름만 떠 있었다) #}
     <h1>{{ title }}{% if count %} <span class="count">{{ count }}</span>{% endif %}{% if status %} {{ status }}{% endif %}</h1>
-    {% if sub or help %}<p class="ph-sub">{{ sub or "" }}{% if help %} <a class="ph-help" href="{{ help }}">도움말</a>{% endif %}</p>{% endif %}{# 그 화면의 도움말 항목 (UX 2026-12-02 F21) #}
+    {% if sub %}<p class="ph-sub">{{ sub }}</p>{% endif %}
   </div>
   {% if caller is defined %}<div class="actions">{{ caller() }}</div>{% endif %}
 </header>
 {% endmacro %}
 
-{# 목록 제목 줄: 제목 + 건수, 한 줄 설명(온톨로지의 뜻), 오른쪽 끝에 주 버튼. searching 이 참이면 "검색 결과 N건".
+{# 목록 제목 줄: 제목 + 건수, 오른쪽 끝에 주 버튼. searching 이 참이면 "검색 결과 N건".
    type 은 대상 유형 코드(없으면 sub 를 직접). 주 버튼은 new_url, 보조는 alt_url (기본 "+ 등록": 손으로 만들기. 주 버튼이 "올리기"인 목록에서도 모든 목록이 같은 말). #}
 {# 만들기 버튼 이름은 어디서나 "+ <대상> 만들기" 하나로 (7차 비평 F10: 목록 "+ 새 X"·카드 "+ X 만들기"·폼 "X 등록"이 갈렸다). 글을 쓰는 활동 기록만 "쓰기", 파일은 "+ 파일 올리기". 대상 유형(type)이 없으면 "+ 새로 만들기" #}
 {# setting=(글, 주소): 그 기능의 설정 입구 (부르는 쪽이 관리자일 때만 넘긴다) (조용한 버튼, 맨 앞. 리서치 설정·분야 관리, 2026-11-27) #}
-{% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none, view=none, brief=false) %}
+{% macro list_head(title, pg, searching, new_url=None, new_label=none, alt_url=None, alt_label=none, crumbs=none, sub=none, type=none, setting=none, view=none) %}
 {% set new_label = new_label or ("+ " ~ ont.label(type) ~ " 만들기" if type else "+ 새로 만들기") %}
 {% set alt_label = alt_label or ("+ " ~ ont.label(type) ~ " 만들기" if type else "+ 새로 만들기") %}
-{% set help = ("/help#" ~ ont.HELP_ANCHORS[type]) if type in ont.HELP_ANCHORS else none %}{# brief: 한 줄 설명 없이 도움말도 제목 줄 오른쪽의 조용한 버튼으로 (솔루션 한눈판: 첫 화면에 한 줄이라도 더) #}
-{% call page_header(title, crumbs=crumbs, help=none if brief else help, sub=none if brief else (sub or (ont.TYPES[type].description if type else none)), count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
+{# 화면 설명 글과 "도움말"은 두지 않는다 (모양 규칙 7-0): 도움말은 왼쪽 메뉴 맨 아래에서 그 화면의 자리로 간다. sub 는 그때그때 바뀌는 상태를 말할 때만 #}
+{% call page_header(title, crumbs=crumbs, sub=sub, count=("검색 결과 " if searching else "") ~ pg.total ~ "건") %}
 {% if view %}{{ view }}{% endif %}{# 보기 전환(표·보드·분석)은 제목 줄 오른쪽 (5차 F2: 목록 위 조작 줄 줄이기) #}
-{% if brief and help %}<a class="button ghost help-link" href="{{ help }}">도움말</a>{% endif %}
 {% if setting %}<a class="button ghost setting-link" href="{{ setting[1] }}">{{ setting[0] }}</a>{% endif %}
 {% if new_url %}{% if alt_url %}<a class="button" href="{{ alt_url }}">{{ alt_label }}</a>{% endif %}<a class="button primary{{ ' to-intake' if new_url == '/intake/new' }}" href="{{ new_url }}">{{ new_label }}</a>{% endif %}
 {% endcall %}
@@ -59,18 +58,19 @@
 {% macro sort_box(sorts, cls="") %}{% if cls == "sort-wide" %}{# 넓은 화면 정렬은 고르기 칸 하나 (5차 F2: 정렬 링크 다섯 개가 도구줄을 채웠다). 고르면 app.js 가 그 주소로 간다. 스크립트가 없으면 링크 #}
 <label class="sortbar sort-wide sort-select"><span class="sort-label">정렬</span><select data-nav aria-label="정렬">{% for s in sorts %}<option value="{{ s.href }}"{% if s.active %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select></label><noscript><nav class="sortbar sort-wide" aria-label="정렬">{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav></noscript>
 {%- else %}<nav class="sortbar{{ " " ~ cls if cls }}" aria-label="정렬"><span class="sort-label">정렬</span>{% for s in sorts %}<a href="{{ s.href }}"{% if s.active %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endif %}{% endmacro %}
-{% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0, dots=none, pick=none, outside=none) %}{# outside: 도구줄에 늘 보이는 걸러 보기 칩 (영업기회의 내 담당·챙겨야 할 건). 펼침 안의 켜진 수(extra_on)에는 넣지 않는다 #}
+{% macro list_tools(request, tabs=none, tab_label="구분", q="", flt=none, placeholder="이름으로 찾기", search=true, extra=none, origin_tabs=none, extra_on=0, dots=none, pick=none, outside=none, plain=false, tail=none) %}{# outside: 도구줄에 늘 보이는 걸러 보기 칩 (영업기회의 내 담당·챙겨야 할 건). 펼침 안의 켜진 수(extra_on)에는 넣지 않는다 #}
 {% set sorts = [] if pick else ui.sort_options(request) %}
 {# 도구줄은 한 줄: 구분 탭 + 검색 + "조건 고르기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다
    (UX 개선 2026-11-26: 탭·칩이 세 줄로 쌓이던 것을 접는다). 기본이 아닌 걸러 보기·정렬이 걸려 있으면 펼친 채로 두고 이름 옆에 개수를 보인다.
    `extra_on` 은 extra 안에서 켜진 걸러 보기 수 (부르는 쪽이 센다). 스크립트 없이 <details> 로 동작한다.
+   `plain`: 새 모양의 찾기 줄 (모양 규칙 7-2). 찾기 → 칩 → 오른쪽 끝에 글자 버튼(지금 정렬 "급한 순", 조건 고르기). 휴대폰은 찾기·정렬·`tail` 이 조건 고르기 안에 든다. `tail`: 도구줄 오른쪽 끝에 더 놓을 것 (영업기회의 여러 개 고르기).
    `pick` 은 도구줄에 늘 보일 고르기 칸(한눈판의 "묶는 기준"): 순서가 하나라 정렬 칸은 그리지 않는다. `dots` 는 구분 탭의 색 점 (seg). #}
 {% set more_n = ((1 if origin_tabs and not origin_tabs[0].active else 0) + (1 if sorts and not sorts[0].active else 0) + (extra_on or 0)) %}
-<div class="tools">
+<div class="tools{{ " tools-plain" if plain }}">
   {% if tabs %}{{ seg(tabs, tab_label, dots) }}{% endif %}
   {% if outside %}<div class="tool-chips">{{ outside }}</div>{% endif %}
   {% if search %}
-  <form class="search tool-search" method="get" action="{{ request.url.path }}" role="search" aria-label="목록 검색">
+  <form class="search tool-search{{ " has-q" if q and plain }}" method="get" action="{{ request.url.path }}" role="search" aria-label="목록 검색">
     {% for k, v in request.query_params.multi_items() if k not in ("q", "page", "notice", "nt", "undo_id", "prev") %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
     <label class="sr-only" for="list-q">검색</label>
     <input id="list-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" autocomplete="off">
@@ -79,7 +79,7 @@
   {% if pick %}{{ pick }}{% elif sorts %}{{ sort_box(sorts, "sort-wide") }}{% endif %}{# 넓은 화면은 정렬을 늘 보인다 (재비평 F17), 좁은 화면은 아래 펼침 안 #}
   {% if origin_tabs or sorts or extra %}
   <details class="tool-more{{ " only-sort" if sorts and not (origin_tabs or extra) }}"{% if more_n %} data-active="{{ more_n }}" open{% endif %}>
-    <summary>조건 고르기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
+    <summary>조건 고르기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if plain and search %}<span class="only-phone">·찾기</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
     <div class="tool-more-body">
       {% if origin_tabs %}{{ origin_box(origin_tabs) }}{% endif %}
       {% if sorts %}{{ sort_box(sorts, "sort-narrow") }}{% endif %}
@@ -87,6 +87,7 @@
     </div>
   </details>
   {% endif %}
+  {% if tail %}{{ tail }}{% endif %}
 </div>
 {{ filter_note(flt) }}
 {% endmacro %}
@@ -206,9 +207,9 @@
 {% macro field_shell(label, name, required=false, help=none, wide=false, error=none, label_sr=false) %}
 {% set err = error if error and error_field(error) == name else none %}
 <div class="fld{{ ' wide' if wide }}{{ ' has-error' if err }}">
-  <label for="f-{{ name }}"{% if label_sr %} class="sr-only"{% endif %}>{{ label }}{% if required %}<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span>{% endif %}</label>
+  <label for="f-{{ name }}"{% if label_sr %} class="sr-only"{% endif %}>{{ label }}{% if required %} <span class="req">꼭 적기</span>{% endif %}</label>
   {{ caller(err) }}
-  {% if help %}<p class="help" id="h-{{ name }}">{{ help }}</p>{% endif %}
+  {% if help and not err %}<p class="help" id="h-{{ name }}">{{ help }}</p>{% endif %}{# 오류인 칸은 도움말 대신 빨간 글만 #}
   {% if err %}<p class="field-err" id="e-{{ name }}">{{ err }}</p>{% endif %}
 </div>
 {% endmacro %}
@@ -230,7 +231,7 @@
 {% endcall %}
 {% endmacro %}
 
-{# 폼 맨 위 오류 알림 #}
+{# 폼 맨 위 오류 알림. 칸 옆에도 같은 말이 있으면 app.css 가 눈에서만 감춘다 (`.page:has(.form-page .field-err)`, 스크립트 없이도): 화면 읽기에는 그대로 알리고, 어느 칸인지 모르는 오류는 여기에 남는다 #}
 {% macro form_error(error) %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
 
 {# 고치기 폼 맨 위(폼 안): 이 기록의 숨은 고침 표시 + 충돌 알림. conflict = guards.Conflict (저장하지 않고 다시 그린 폼), view_url = 지금 기록을 여는 주소.
@@ -267,16 +268,38 @@
 
 {% macro form_token() %}<input type="hidden" name="_tok" value="{{ new_token() }}">{% endmacro %}
 
-{# 맨 밑 저장 막대: 저장(주) + 취소. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다 #}
-{% macro save_bar(cancel_url, save_label="저장", sticky=true) %}
-<div class="row savebar{{ "" if sticky else " static" }}">
-  <button type="submit" class="primary">{{ save_label }}</button>
-  <a class="button" href="{{ cancel_url }}">취소</a>
+{# 맨 밑 저장 막대: 하는 일(주) + 그만두기. 지우기 같은 되돌릴 수 없는 동작은 폼 안에 두지 않는다.
+   after = 저장 뒤에 일어날 일 한 줄. 만들기 화면은 이 줄을 주고, 그러면 막대가 떠 있지 않고 칸 바로 밑에 큰 버튼으로 놓인다 (입력 쉽게 2027-01-01) #}
+{% macro save_bar(cancel_url, save_label="저장", sticky=true, after=none, attrs="") %}
+<div class="row savebar{{ " go" if after else ("" if sticky else " static") }}">
+  {% if after %}<p class="after-save">{{ after }}</p>{% endif %}
+  <button type="submit" class="primary"{{ attrs }}>{{ save_label }}</button>
+  <a class="button{{ " ghost" if after }}" href="{{ cancel_url }}">그만두기</a>
 </div>
 {% endmacro %}
 
-{# 만들기 화면의 "더 적기" 접힘 제목 (직관성 개선 2027-01-01). 채워진 값이 있으면 펴는 대신 한 줄로 말한다: filled = ["금액 3억", "고객 니즈 2건"]. 접힌 안을 고치면 app.js 가 이 줄을 바꾼다 (낡은 값을 말하지 않게) #}
-{% macro more_summary(names, filled=()) %}<summary>더 적기 {% if filled %}<span class="muted more-filled">채워 둔 값: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+{# 만들기 화면의 접힌 줄 "나중에 채워도 돼요" (입력 쉽게 2027-01-01, 그전 이름은 "더 적기"). 접혀 있어도 안의 값은 그대로 보낸다. 채워진 값이 있으면 펴는 대신
+   "채운 칸 N개: 금액 3억 · 고객 니즈 2건" 으로 말한다. 접힌 안을 고치면 app.js 가 이 줄을 다시 센다 (낡은 값을 말하지 않게). fix = 이 안에서 고칠 칸 수 #}
+{% macro more_summary(names, filled=(), fix=0) %}<summary><span class="more-t">나중에 채워도 돼요</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+
+{# 그 접힌 줄과 안의 칸. body = {% set rest %}…{% endset %} 로 모은 칸들, first = 접히지 않고 보이는 칸의 이름들 (오류가 그 밖의 칸이면 서버가 펴서 보낸다: 스크립트가 없어도 고칠 칸이 보인다).
+   edit = 고치기 화면이면 접지 않고 그대로 보인다 #}
+{% macro later(names, body, filled=(), first=(), error=none, more=false, edit=false) %}
+{% set at = error_field(error) if error else none %}{% set is_open = more or (error and at not in first) %}
+{% if edit %}{{ body }}{% else %}<details class="formsec form-more" id="more"{% if is_open %} open{% endif %}>
+    {{ more_summary(names, () if is_open else filled, 1 if at and at not in first else 0) }}
+    {{ body }}
+  </details>{% endif %}
+{% endmacro %}
+
+{# 이미 아는 값 (고객·담당·날짜): 묻지 않고 글로 보이고 "바꾸기" 를 누르면 그 줄이 칸으로 바뀐다. 칸은 늘 이 안에 있어 접혀 있어도 그대로 보낸다 (스크립트 없이도 펴진다).
+   value 가 비었거나 오류가 이 칸이면 처음부터 칸으로 보인다 #}
+{% macro known(label, value, name, error=none, go="바꾸기") %}
+{% if value and not (error and error_field(error) == name) %}<details class="known" data-known>
+  <summary><span class="known-l">{{ label }}</span> <span class="known-v">{{ value }}</span> <span class="known-go">{{ go }}</span></summary>
+  {{ caller() }}
+</details>{% else %}{{ caller() }}{% endif %}
+{% endmacro %}
 
 {# 같은 이름이 이미 있다는 경고 (폼 안, 맨 위): 기존 것 열기(링크) / 그래도 등록(같은 폼을 확인 칸과 함께 다시 보냄). duplicate = _common.duplicate_warning 의 결과 #}
 {% macro dup_warning(duplicate, go_label="그래도 새로 등록") %}
@@ -338,6 +361,10 @@
 </fieldset>
 {% endmacro %}
 {% macro stage_badge(code) %}{{ pill("stage", code) }}{% endmacro %}
+{# 목록의 단계 표시 (2027-01-01 모양 규칙): 네 칸 막대 + 글자. 막대는 눈으로만 보는 것이라 읽기 프로그램에서 숨긴다. 실패·보류는 막대 없이 회색 글자 #}
+{% macro stage_mark(code) %}{% set at = ont.OPPORTUNITY_FLOW.index(code) if code in ont.OPPORTUNITY_FLOW else -1 %}<span class="stage-mark{{ " off" if at < 0 }}">{% if at >= 0 %}<span class="stage-cells" aria-hidden="true">{% for c in ont.OPPORTUNITY_FLOW %}<i{% if loop.index0 <= at %} class="on"{% endif %}></i>{% endfor %}</span>{% endif %}<span>{{ ont.OPPORTUNITY_STAGES.get(code, code) }}</span></span>{% endmacro %}
+{# 늦음: 빨간 동그라미 안 느낌표 + "2일 지남" (색만으로 말하지 않는다) #}
+{% macro late_mark(days) %}<span class="late"><i aria-hidden="true">!</i>{{ days }}일 지남</span>{% endmacro %}
 {% macro opportunity_badge(code) %}{{ pill("opportunity_stage", code) }}{% endmacro %}
 
 {# 정보 카드: 값이 있는 줄만 보이고, 빈 항목은 한 줄로 "아직 입력하지 않은 항목: 업종, 연락처 · 수정" (줄마다 "없음" 을 되풀이하지 않는다).
