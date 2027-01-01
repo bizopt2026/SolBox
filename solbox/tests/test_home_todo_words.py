@@ -110,7 +110,10 @@ def test_guide_checks_what_i_finished_and_points_at_the_next(user_client, db, mo
     assert _steps(user_client.get("/").text)[0] == ["now", "later", "later", "later"]  # 동료가 한 일은 내가 끝낸 것이 아니다
     _add(db, Activity(raw_text="x", title="내 기록", created_by_id=me.id))
     kinds, guide = _steps(user_client.get("/").text)
-    assert kinds == ["did", "now", "later", "later"] and "✓" in guide and "끝냈어요" in guide and "4단계 중 1단계 끝" in guide and guide.count('aria-current="step"') == 1
+    assert kinds == ["later", "now", "later", "later"] and "✓" not in guide and "파일 없이 시작하기" not in guide  # 올린 파일이 없으면 끝냈다고 하지 않는다. 파일 없이 시작했으니 다음 단계를 권한다
+    it = _add(db, Intake(note="소개서", status="ready", created_by_id=me.id))
+    kinds, guide = _steps(user_client.get("/").text)
+    assert it.id and kinds == ["did", "now", "later", "later"] and "✓" in guide and "끝냈어요" in guide and "4단계 중 1단계 끝" in guide and guide.count('aria-current="step"') == 1
     o = _opp(db)
     assert _steps(user_client.get("/").text)[0] == ["did", "now", "did", "later"]  # 순서를 바꿔 해도 한 것은 한 것이다
     _add(db, Proposal(title="내 제안", customer_id=c.id, created_by_id=me.id))

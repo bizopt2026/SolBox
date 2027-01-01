@@ -138,6 +138,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
     radial-gradient(farthest-side at 50% 0, var(--line-2), transparent) center top / 100% 8px no-repeat scroll, radial-gradient(farthest-side at 50% 100%, var(--line-2), transparent) center bottom / 100% 8px no-repeat scroll; }
 .navg-title { display: block; margin: 0; padding: var(--s4) var(--s25) var(--s1); font-size: var(--fs-mini); font-weight: var(--fw-text); line-height: 20px; color: var(--ink-3); }
 .navg a, .navg-fold summary { display: flex; align-items: center; gap: var(--s25); min-height: 36px; padding: 0 var(--s25); border: 1px solid transparent; border-radius: var(--r-sm); color: var(--ink-2); font-weight: var(--fw-mid); line-height: 20px; }
+.nav-say { flex: none; color: var(--ink-3); font-size: var(--fs-mini); font-weight: var(--fw-text); white-space: nowrap; }  /* 이름 오른쪽에 늘 보이는 작은 글 (`ontology.NAV_SAYS`, 모양 규칙 7-10 다) */
 .navg a:hover, .navg-fold summary:hover { background: var(--line); color: var(--ink); text-decoration: none; }
 .navg a[aria-current="page"] { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-strong); }
 .ni { width: 18px; height: 18px; flex: none; color: var(--ink-3); }
@@ -2203,6 +2204,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .guide-flow .guide-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-flow .guide-steps a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
 .guide-steps .guide-did, .step-list .guide-did { color: var(--ok); }
+.guide-nofile, .guide-flow .guide-steps .guide-nofile { display: inline-flex; align-items: center; min-height: 28px; color: var(--brand); font-size: var(--fs-note); }
 .guide-flow .later b { font-weight: var(--fw-text); color: var(--ink-2); } .guide-flow .later .ord-no { border-color: var(--line-2); color: var(--ink-3); }
 /* 할 일 한 줄: 때 · 할 일 · 동작 하나. 느낌표는 맨 위 하나에만, 줄은 빨간 굵은 글자로 */
 .fu.todo { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: var(--s1) var(--s3); min-height: 60px; padding: var(--s25) 0; border-top: 0; border-bottom: 1px solid var(--line); }

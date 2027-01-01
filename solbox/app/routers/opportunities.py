@@ -3,13 +3,13 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import replace
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import urlencode
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id, real_ids
@@ -189,6 +189,17 @@ def _board_undo(db: Session, request: Request, user_id: int):
     return opp, prev
 
 
+def _late_follow_ups(db: Session, user: User, who: str, now: date) -> dict | None:
+    """"날짜 지남" 으로 거른 영업기회 아래의 한 줄: 활동 기록에서 나온 지난 할 일은 여기 없다고 알리고 그 목록으로 보낸다 (2027-01-01 처음 쓰는 사람 시험).
+    담당 고르기를 따라가고, 누르면 열리는 목록과 같은 셈이다 (볼 수 있는 활동 기록의 것만). 없으면 None."""
+    from app.models import Activity, FollowUp
+    from app.routers.follow_ups import _view_condition
+
+    view = who or "all"
+    n = db.scalar(select(func.count(FollowUp.id)).join(Activity, FollowUp.activity_id == Activity.id).where(_view_condition(view, user), FollowUp.due < now))
+    return {"n": n, "href": f"/follow-ups?view={view}&status=overdue"} if n else None
+
+
 @router.get("")
 def list_opportunities(
     request: Request, q: str = "", stage: str = "", page: str = "1", who: str = "", stale: str = "", ai: str = "", align: str = "", view: str = "", moved: str = "", pick: str = "",
@@ -250,6 +261,7 @@ def list_opportunities(
     care_chips = [{"label": label, "count": sum(1 for o in rest if care_in[c](o)), "on": stale == c, "href": ("/opportunities?" + urlencode(keep + ([] if stale == c else [("stale", c)]))).rstrip("?")}
                   for c, label in [(c, label) for c, (label, _) in ontology.OPPORTUNITY_CARE_CHIPS.items()] + ([("1", "챙겨야 할 건")] if stale == "1" else [])]
     care_chips = [c for c in care_chips if c["count"] or c["on"]]  # 0건이면 그리지 않는다
+    fu_late = _late_follow_ups(db, user, who, now) if stale == "late" and not (q.strip() or flt or type_now or ai_on or align_on or moved_on) else None
     picking = pick == "won" and view != "board"  # 홈의 "수주 적기"로 온 때: 줄마다 "수주로 바꾸기"
     keep_ai = [(k, v) for k, v in request.query_params.multi_items() if k not in ("ai", "page", "notice", "nt", "undo_id", "prev")]
     ai_href = ("/opportunities?" + urlencode(keep_ai + ([] if ai_on else [("ai", "1")]))).rstrip("?")
@@ -267,7 +279,7 @@ def list_opportunities(
                    for o in (board_rows if board else [])}
     view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
     common = dict(view_qs=view_qs, board=board)
-    common |= dict(nexts=nexts, next_href=next_href)
+    common |= dict(nexts=nexts, next_href=next_href, fu_late=fu_late)
     if board:
         undo_opp, closed = _board_undo(db, request, user.id), opps.recent_closes(board_rows, now, db)
         open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "closed" if undo_opp and closed else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계

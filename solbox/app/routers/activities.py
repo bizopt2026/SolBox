@@ -894,7 +894,7 @@ def _taken_redirect(back: str, rows: list[FollowUp], blank: list[int], missed: i
     query.append((fu_lib.TAKEN_PARAM, fu_lib.join_ids(fu.id for fu in rows)))
     if blank:
         query.append((fu_lib.BLANK_PARAM, fu_lib.join_ids(blank)))
-    due = f".{rows[0].due:%Y%m%d}" if len(rows) == 1 and rows[0].due and rows[0].due >= date.today() else ""  # 지난 날짜는 "까지 하면 돼요" 라고 하지 않는다
+    due = f".{rows[0].due:%Y%m%d}" if len(rows) == 1 and rows[0].due else ""  # 지난 날짜도 넘긴다: 날짜가 있는 일에 "언제 할지 적어요" 라고 하지 않는다 ("까지였어요")
     return notices.redirect(parts.path + "?" + urlencode(query), f"fu_mine_part.{len(rows)}.{missed}" if missed else f"fu_mine_n.{len(rows)}{due}")
 
 

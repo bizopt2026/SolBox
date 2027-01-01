@@ -43,7 +43,7 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
     record = re.fullmatch(r"/activities/[1-9][0-9]{0,17}", parts.path, re.ASCII)  # 활동 기록 상세: 띠의 "완료" (2027-01-01). 안내가 맨 위에 있어 줄로 내려가지 않는다
     if parts.path not in NOTICE_PAGES and not record:
         return None
-    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM, TAKEN_PARAM, BLANK_PARAM, "notice", "nt")]  # 방금 받은 일을 바로 끝내도 되돌리기는 하나
     return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id and not record else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
 
 

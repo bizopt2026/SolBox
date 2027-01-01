@@ -25,7 +25,7 @@
 </section>
 {% if take %}{# "내 할 일"에서만: 담당이 비었거나 내 이름만 적힌 후속 조치. 줄마다 받거나 한 번에 받고, 받은 뒤 되돌릴 수 있다. 접지 않는다 (디자인팀 2027-01-01) #}
 <section class="hsec" aria-labelledby="h-take">
-  {{ section_head("h-take", "담당이 정해지지 않은 후속 조치", take | length ~ "건") }}
+  {{ section_head("h-take", "담당이 정해지지 않은 할 일", take | length ~ "건") }}
   <ul class="fu-list todo-list">{% for f in take[:20] %}{{ take_row(f) }}{% endfor %}</ul>
   {% if take | length > 20 %}<p class="muted card-foot">외 {{ take | length - 20 }}건</p>{% endif %}
   {% if take | length > 1 %}<form method="post" action="/follow-ups/bulk" class="take-all">{% for f in take %}<input type="hidden" name="ids" value="{{ f.id }}">{% endfor %}<input type="hidden" name="action" value="mine"><input type="hidden" name="unowned" value="1"><button type="submit" class="button">내 담당으로 {{ take | length }}건 모두 받기</button></form>{% endif %}
@@ -37,14 +37,14 @@
     {% for r in todo.soon %}{{ todo_row(r) }}{% endfor %}
   </ul>
 </section>{% endif %}
-<p class="muted todo-foot"><a href="/">홈으로</a> <a href="/follow-ups?status=soon">후속 조치 목록</a></p>
+<p class="muted todo-foot"><a href="/">홈으로</a> <a href="/follow-ups?status=soon">회의에서 정한 할 일 보기</a></p>
 {% else %}
 {{ do_now(now_do) }}
 {% if fresh_install %}{# 막 설치한 서버: 할 일은 올리기 하나. 숫자와 다른 구역은 모두 뺀다 (디자인팀 기준 2027-01-01) #}
 <section class="hsec first-steps" aria-labelledby="h-guide">
   {{ section_head("h-guide", "이 순서로 하면 돼요") }}
   <ol class="step-list">
-    {% for s in guide %}<li><span class="ord-no{{ ' did' if loop.first and sent }}" aria-hidden="true">{{ "✓" if loop.first and sent else loop.index }}</span><div><b>{{ s.name }}</b>{% if loop.first and sent %}<p class="guide-did">파일을 올렸어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}</div></li>
+    {% for s in guide %}<li><span class="ord-no{{ ' did' if loop.first and sent }}" aria-hidden="true">{{ "✓" if loop.first and sent else loop.index }}</span><div><b>{{ s.name }}</b>{% if loop.first and sent %}<p class="guide-did">파일을 올렸어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% if loop.first %}<a class="guide-nofile" href="{{ no_file[1] }}">{{ no_file[0] }}</a>{% endif %}{% endif %}</div></li>
     {% endfor %}
   </ol>
   <p class="muted guide-memo">회의 메모는 활동 기록에 적어요.</p>
@@ -54,7 +54,7 @@
 <section class="hsec guide guide-flow" aria-labelledby="h-guide">
   <header class="hsec-head"><h2 id="h-guide">처음 오셨나요? 이 순서로 하면 돼요{% set did = guide | selectattr("done") | list | length %}{% if did %} <span class="count">{{ guide | length }}단계 중 {{ did }}단계 끝</span>{% endif %}</h2><form method="post" action="/home/guide/close"><button type="submit" class="button ghost" aria-label="처음 안내 닫기">닫기</button></form></header>
   <ol class="guide-steps">
-    {% for s in guide %}<li class="{{ "did" if s.done else "now" if s.now else "later" }}"{% if s.now %} aria-current="step"{% endif %}><span class="ord-no{{ ' did' if s.done }}" aria-hidden="true">{{ "✓" if s.done else loop.index }}</span><div><a href="{{ s.href }}"><b>{{ s.name }}</b></a>{% if s.done %}<p class="guide-did">끝냈어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% endif %}</div></li>
+    {% for s in guide %}<li class="{{ "did" if s.done else "now" if s.now else "later" }}"{% if s.now %} aria-current="step"{% endif %}><span class="ord-no{{ ' did' if s.done }}" aria-hidden="true">{{ "✓" if s.done else loop.index }}</span><div><a href="{{ s.href }}"><b>{{ s.name }}</b></a>{% if s.done %}<p class="guide-did">끝냈어요</p>{% else %}<p class="muted">{{ s.text }}</p>{% if loop.first and not s.skip %}<a class="guide-nofile" href="{{ no_file[1] }}">{{ no_file[0] }}</a>{% endif %}{% endif %}</div></li>
     {% endfor %}
   </ol>
   <p class="muted guide-memo">회의 메모는 활동 기록에 적어요. <a href="/activities/new">활동 기록 쓰기</a></p>
@@ -99,9 +99,9 @@
   {% set won = results.won %}{% set g = "/goals?year=" ~ results.year %}
   {{ section_head("h-won", "올해 수주" if results.year == today.year else results.year ~ "년 수주", none, g, "목표") }}
   <p class="big-num"><a href="{{ g }}#goal-won" data-result="won">{{ money.format_amount(won.done) }}</a></p>
+  {% for w in results.why %}<p class="side-note won-why">{{ w.say }}{% if w.href %} · <a href="{{ w.href }}">{{ w.label }}</a>{% endif %}</p>{% endfor %}
   {% if not won.pending %}{% set pct = [won.percent, 100] | min %}<span class="goalbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ won.label }} 목표 대비"><i style="width:{{ pct }}%"></i></span>{% endif %}
   <p class="side-note">{% if won.pending %}목표 재설정 중{% else %}목표 {{ money.format_amount(won.target) }}의 {{ won.percent }}%{% endif %} · {{ won.count }}건{% if results.joint and results.joint.count %} · 공동 수주 {{ results.joint.count }}건{% endif %}</p>
-  {% if results.gaps %}<p class="side-note"><a href="{{ g }}#goal-won">고쳐야 셀 수 있는 수주 {{ results.gaps }}건</a></p>{% endif %}
 </section>
 {% endif %}
 <section class="hsec" aria-labelledby="h-open">
@@ -137,7 +137,7 @@
     </div>
     <p class="muted sb-key">막대는 {{ "금액이에요" if opp.by_amount else "건수예요" }}.</p>
     {% else %}<p class="muted">아직 {{ josa(ont.label("opportunity"), "이/가") }} 없어요.</p>{% endif %}
-    <p class="muted open-opps card-foot">진행 중인 {{ ont.label("opportunity") }} <a href="/opportunities?stage={{ ont.OPPORTUNITY_FILTER_OPEN }}">{{ opp.open }}건</a>{% if opp.open_amount %} · 합계 <b class="num">{{ opp.open_amount }}</b>{% endif %}{% if opp.open_missing %} (금액 미입력 {{ opp.open_missing }}건){% endif %}</p>
+    <p class="muted open-opps card-foot">진행 중인 {{ ont.label("opportunity") }} <a href="/opportunities?stage={{ ont.OPPORTUNITY_FILTER_OPEN }}">{{ opp.open }}건</a>{% if opp.open_amount %} · 합계 <b class="num">{{ opp.open_amount }}</b>{% endif %}{% if opp.open_missing %} (금액 안 적음 {{ opp.open_missing }}건){% endif %}</p>
   </section>
   <section class="card o4" aria-labelledby="h-act">
     <header class="card-head"><h2 id="h-act">최근 활동 기록</h2><a href="/activities">모두 보기</a></header>
@@ -145,8 +145,8 @@
     <div class="feed">
       {% for r in recent %}
       <a href="/activities/{{ r.a.id }}">
-        <time datetime="{{ r.a.date.isoformat() if r.a.date }}">{{ kdate(r.a.date) if r.a.date else "일자 없음" }}</time>
-        <span><b>{{ r.a.title or "(제목 없음)" }}</b>{% if r.a.review_state == "pending" %} {{ pill("activity_review", "pending") }}{% endif %}{% if r.needs or r.follow_ups %}<small>{% if r.needs %}{{ ont.TERMS["customer_need"] }} {{ r.needs }}건{% endif %}{% if r.needs and r.follow_ups %} · {% endif %}{% if r.follow_ups %}후속 조치 {{ r.follow_ups }}건{% endif %}</small>{% endif %}</span>
+        <time datetime="{{ r.a.date.isoformat() if r.a.date }}">{{ kdate(r.a.date) if r.a.date else "날짜 없음" }}</time>
+        <span><b>{{ r.a.title or "(제목 없음)" }}</b>{% if r.a.review_state == "pending" %} {{ pill("activity_review", "pending") }}{% endif %}{% if r.needs or r.follow_ups %}<small>{% if r.needs %}{{ ont.TERMS["customer_need"] }} {{ r.needs }}건{% endif %}{% if r.needs and r.follow_ups %} · {% endif %}{% if r.follow_ups %}할 일 {{ r.follow_ups }}건{% endif %}</small>{% endif %}</span>
         {{ pill("activity_kind", r.a.kind) }}
       </a>
       {% endfor %}
@@ -167,7 +167,7 @@
       </a>
       {% endfor %}
     </div>
-    {% else %}<p class="muted">진행 중인 제안이 없어요. <a href="/proposals/new">+ 제안 만들기</a></p>{% endif %}
+    {% else %}<p class="muted">진행 중인 제안이 없어요. <a href="/proposals/new">제안 만들기</a></p>{% endif %}
   </section>
   </div>
   {% if research %}
