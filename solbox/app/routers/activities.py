@@ -702,7 +702,7 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
                   ns=ns, ns_open="customer" if customer is not None or request.query_params.get("do") == "customer" else "",
                   nc=(customer or new_customer.offer(db, names[0] if names else "")) if asks else None,
                   customer_options=[("", "선택해 주세요"), *((c.id, c.name) for c in db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id)))] if asks else [],
-                  taken_undo=fu_lib.taken_undo(request), toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
+                  taken_undo=fu_lib.taken_undo(request), toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM)), user) if toggled and fu_lib.toggled_id(toggled) in {f.id for f in a.follow_ups} else None,
                   related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
 
 
@@ -836,12 +836,19 @@ def delete(
     return notices.redirect("/activities", "deleted")
 
 
-def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
+def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, user: User, undo: bool = False, only_done: bool = False, seen: str = "") -> RedirectResponse:
+    """완료 표시를 바꾼다. 되돌리기는 화면이 본 완료(`seen`, `follow_ups.done_mark`)가 아직 그대로일 때만 한다: 그 사이 바뀌었으면 그대로 두고 까닭을 말한다."""
+    if undo and (not fu.done or (seen and seen != fu_lib.done_mark(fu))):
+        code = "fu_undo_gone" if fu.done else "fu_undo_open"
+        db.rollback()
+        return notices.redirect(fu_lib.back_to_page(request.headers.get("referer"), fu.id) or f"/activities/{fu.activity_id}", code)
+    was = fu.done
     fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
     # `only_done`: 띠의 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
-    back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
+    mine = f"{user.id}.{fu_lib.done_mark(fu)}" if fu.done and not was else ""  # 내가 방금 끝낸 것만 되돌리기를 단다
+    back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id, mine)
     if undo and back:  # 되돌리기: 결과만 알리고 또 되돌리기를 달지 않는다 (5차 F7: 핑퐁). 완료 안내와 같은 자리·모양 (8차 F13)
         path, _, frag = back.partition("#")
         return RedirectResponse(path + f"&{fu_lib.UNDO_PARAM}=1" + (f"#{frag}" if frag else ""), status_code=303)
@@ -858,7 +865,7 @@ def toggle_follow_up_by_index(
     a = get_or_404(db, Activity, activity_id)
     if not 0 <= index < len(a.follow_ups):
         raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없어요.")
-    return _toggle(db, mirror, a.follow_ups[index], request)
+    return _toggle(db, mirror, a.follow_ups[index], request, user)
 
 
 follow_up_router = APIRouter(prefix="/follow-ups")
@@ -983,8 +990,8 @@ def take_unowned_follow_ups(
 
 @follow_up_router.post("/{follow_up_id}/toggle")
 def toggle_follow_up(
-    follow_up_id: int, request: Request, undo: str = Form(""), done: str = Form(""),
+    follow_up_id: int, request: Request, undo: str = Form(""), done: str = Form(""), seen: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
-    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request, undo=bool(undo), only_done=bool(done))
+    return _toggle(db, mirror, get_or_404(db, FollowUp, follow_up_id), request, user, undo=bool(undo), only_done=bool(done), seen=seen)

@@ -44,7 +44,7 @@ def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     assert _blue(page) == [("button", "")]
     here = {"referer": f"http://testserver/activities/{a.id}"}
     r = world["me"].post(f"/follow-ups/{f.id}/toggle", data=send | {"done": "1"}, headers=here, follow_redirects=False)
-    assert r.headers["location"] == f"/activities/{a.id}?fu_toggled={f.id}"
+    assert re.sub(r"(fu_toggled=\d+)\.\d+\.\d{20}", r"\1", r.headers["location"]) == f"/activities/{a.id}?fu_toggled={f.id}"  # 번호 뒤에는 누가 언제 끝냈는지
     page = world["me"].get(r.headers["location"]).text
     assert "</b> 끝냈어요. 다음 할 일: " in page and ">되돌리기</button>" in page and "전화하기" in _strip(page) and "할 일이 2건 남았어요" in _strip(page)
     world["me"].post(f"/follow-ups/{f.id}/toggle", data={"done": "1"}, headers=here)  # 옛 화면에서 한 번 더 눌러도 남은 일로 돌아가지 않는다

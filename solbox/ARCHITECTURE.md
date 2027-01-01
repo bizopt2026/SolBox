@@ -290,3 +290,4 @@ flowchart LR
 | 2027-01-01 | `said.saved_url`·`newest`: `/next-step`·`/win-date` 가 이번 저장의 이력 번호를 `?saved=` 로 넘기고 알림은 그 저장만 되돌림. 칸 이력에 `joint_with` 를 더함(표 구조는 그대로) | 이번 저장만 되돌리기 PR |
 | 2027-01-01 | AI가 읽는 사본의 이름표 "사유"를 "까닭"으로(`KNOWLEDGE_FORMAT` 24, 사본을 한 번 다시 만듦). 수주로 바꾸는 화면의 금액 감추기 스크립트를 뺌. DB 변경 없음 | 수주로 바꾸기 말 맞춤 PR |
 | 2027-01-01 | `lineage.compare`(견줄 수 없는 계약도 함께), `pipeline_stats.counted_solutions`·`added_after_win`, `sent_solutions.added_since`, `guards.GoneWrite` 와 `main._gone_handler`. AI가 읽는 사본의 날짜 이름 바꿈(`KNOWLEDGE_FORMAT` 25). DB 변경 없음 | 수주 뒤 안내 PR |
+| 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |

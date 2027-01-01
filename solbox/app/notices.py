@@ -184,6 +184,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_made": ("ok", "이미 여기서 만든 영업기회가 있어요. 새로 만들지 않았어요."),
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
     "need_attach_gone": ("warn", "붙이지 못했어요. 그 사이 다른 곳에 이어졌거나 바뀌었어요. 아래에서 다시 골라 주세요."),
+    "fu_undo_gone": ("warn", "되돌리지 않았어요. 그사이 다시 끝낸 일로 바뀌었어요. 지금 상태를 확인해 주세요."),
+    "fu_undo_open": ("ok", "이미 남은 일로 되어 있어서 바꾼 것이 없어요."),
     "need_attach_undo_gone": ("warn", "되돌리지 않았어요. 그 사이 풀렸거나 다른 사람이 다시 이었어요. 지금 연결을 확인해 주세요."),
     "opp_handed": ("ok", "다른 팀에 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요."),
     "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),

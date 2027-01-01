@@ -33,8 +33,15 @@ NOTICE_PARAM = "fu_toggled"  # 방금 완료 표시를 바꾼 후속 조치 번�
 NOTICE_PAGES = ("/", "/follow-ups")
 
 
-def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
-    """완료 표시를 바꾼 요청이 홈·후속 조치 목록·활동 기록 상세에서 왔으면 그 화면으로 돌아갈 주소(안내 번호 포함), 아니면 None."""
+def done_mark(fu: FollowUp) -> str:
+    """이 줄이 언제 끝난 일이 됐는지를 적은 숫자. 그 사이 남은 일로 돌아갔다가 다시 끝났으면 달라진다. 남은 일이면 빈 글.
+    되돌리기 폼이 `seen` 으로 보내고, 저장은 그 완료가 아직 그대로인지 다시 본다 (끝낸 때를 모르는 옛 줄은 "0")."""
+    return "" if not fu.done else f"{fu.done_at:%Y%m%d%H%M%S%f}" if fu.done_at is not None else "0"
+
+
+def redirect_after_toggle(referer: str | None, follow_up_id: int, mine: str = "") -> str | None:
+    """완료 표시를 바꾼 요청이 홈·후속 조치 목록·활동 기록 상세에서 왔으면 그 화면으로 돌아갈 주소(안내 번호 포함), 아니면 None.
+    `mine`: 방금 내가 끝냈다는 표시(`<내 번호>.<done_mark>`). 안내가 되돌리기를 낼지 이것으로 정한다."""
     from urllib.parse import parse_qsl, urlencode, urlsplit
 
     if not referer:
@@ -44,7 +51,19 @@ def redirect_after_toggle(referer: str | None, follow_up_id: int) -> str | None:
     if parts.path not in NOTICE_PAGES and not record:
         return None
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, UNDO_PARAM)]
-    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id and not record else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
+    return parts.path + "?" + urlencode(query + [(NOTICE_PARAM, f"{follow_up_id}.{mine}" if mine else str(follow_up_id))]) + (f"#fu-{follow_up_id}" if follow_up_id and not record else "")  # 그 줄로 돌아온다 (홈 비평 2026-12-04 F4)
+
+
+def back_to_page(referer: str | None, follow_up_id: int) -> str | None:
+    """되돌리지 않았을 때 돌아갈 주소: 누른 화면의 고르기는 그대로, 완료 안내와 지난 알림만 뺀다."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+
+    back = redirect_after_toggle(referer, follow_up_id)
+    if back is None:
+        return None
+    parts = urlsplit(back)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k not in (NOTICE_PARAM, "notice", "nt")]
+    return parts.path + ("?" + urlencode(query) if query else "") + (f"#{parts.fragment}" if parts.fragment else "")
 
 
 TAKEN_PARAM = "fu_taken"  # "내 담당으로 받기" 뒤: 방금 받은 줄 번호들 (점으로 잇는다). 알림의 "되돌리기"가 쓴다 (홈 비평 2026-12-04 F7)
@@ -118,12 +137,23 @@ def give_back(db: Session, user, rows: Sequence[FollowUp], blank: Sequence[int])
 UNDO_PARAM = "fu_undo"  # 되돌린 뒤: 같은 자리 같은 모양의 안내를 "되돌렸어요" 로, 되돌리기 버튼 없이 (8차 비평 F13)
 
 
-def toggled_notice(db: Session, raw: str, undone: bool = False) -> dict | None:
-    """`?fu_toggled=<번호>` 가 가리키는 후속 조치의 안내: {"id", "task", "done", "undone"}. 없는 번호면 None."""
+def toggled_id(raw: str) -> int | None:
+    """`fu_toggled` 값의 후속 조치 번호 (뒤에 붙은 표시는 뺀다)."""
     from app.idparse import parse_id
 
-    fu = db.get(FollowUp, parse_id(raw)) if parse_id(raw) is not None else None
-    return {"id": fu.id, "task": fu.task, "done": fu.done, "undone": undone} if fu is not None else None
+    return parse_id((raw or "").partition(".")[0])
+
+
+def toggled_notice(db: Session, raw: str, undone: bool = False, user: User | None = None) -> dict | None:
+    """`?fu_toggled=<번호>.<표시>` 가 가리키는 후속 조치의 안내: {"id", "task", "done", "undone", "mark"}. 없는 번호면 None.
+    `mark` 는 되돌리기 폼이 보낼 값이다. 내가 방금 끝낸 것이 아직 그대로일 때만 있고, 비면 되돌리기를 내지 않는다."""
+    number = toggled_id(raw)
+    fu = db.get(FollowUp, number) if number is not None else None
+    if fu is None:
+        return None
+    mark = done_mark(fu)
+    mine = bool(mark) and user is not None and raw == f"{fu.id}.{user.id}.{mark}"
+    return {"id": fu.id, "task": fu.task, "done": fu.done, "undone": undone, "mark": mark if mine and not undone else ""}
 
 
 def customers_of(db: Session, activity_ids: Sequence[int]) -> dict[int, list[tuple[int, str]]]:
@@ -145,7 +175,7 @@ def rows(db: Session, pairs: Sequence[tuple[FollowUp, Activity]], today: date, w
     out = []
     for fu, a in pairs:
         out.append({
-            "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "activity": a,
+            "id": fu.id, "task": fu.task, "owner": fu.owner, "owner_user_id": fu.owner_user_id, "due": fu.due, "done": fu.done, "mark": done_mark(fu), "activity": a,
             "overdue": bool(fu.due and fu.due < today and not fu.done),
             "rel": ui.relative_due(fu.due, today, fu.done), "customers": customers.get(a.id, []),
             "when": "날짜 없음" if fu.due is None else ui.short_date(fu.due, today) if fu.done or abs((fu.due - today).days) > 1 and fu.due > today else ui.relative_due(fu.due, today).text,  # 좁은 날짜 칸

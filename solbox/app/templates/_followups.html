@@ -5,7 +5,7 @@
 <div class="flash ok fu-notice" role="status">{# 결과 알림과 같은 모양 (5차 F7) #}
   {% if toggled.undone %}<span class="flash-text">되돌렸어요. {{ josa("\"" ~ (toggled.task | truncate(40)) ~ "\"", "은/는") }} 다시 {{ "끝낸 일" if toggled.done else "남은 할 일" }}이에요.</span>{# 되돌린 뒤에는 또 되돌리기를 달지 않는다 (5차 F7) #}
   {% else %}<span class="flash-text">{{ josa("\"" ~ (toggled.task | truncate(40)) ~ "\"", "을/를") }} {{ "끝냈어요." if toggled.done else "다시 남은 할 일로 돌렸어요." }}</span>
-  {% if toggled.done %}<form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}{% endif %}{# 되돌리기는 늘 "남은 일"로 정한다. 남은 일로 돌린 뒤에는 그 줄의 체크를 다시 누르면 된다 #}
+  {% if toggled.mark %}<form method="post" action="/follow-ups/{{ toggled.id }}/toggle" class="inline-form flash-undo"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ toggled.mark }}"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}{% endif %}{# 되돌리기는 늘 "남은 일"로 정한다. 남은 일로 돌린 뒤에는 그 줄의 체크를 다시 누르면 된다 #}
   {% if dismiss %}<a class="flash-x" href="{{ dismiss }}" aria-label="알림 닫기">닫기</a>{% endif %}{# 되돌리기가 있는 알림은 모두 닫기도 (6차 비평 F22) #}
 </div>{% endif %}{% endmacro %}
 
