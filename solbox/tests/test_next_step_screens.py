@@ -481,3 +481,16 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     assert me.get(unescape(re.search(r'href="(/projects/[^"]+)"', flow).group(1))).status_code == 200
     flow = _text(flow)
     assert "아직 없음" not in flow and "주차장 태양광" in flow and "가나시 계약" in flow
+
+
+def test_held_solution_page_has_no_new_proposal_button(world, db):
+    """보류한 솔루션 화면: 띠가 새 제안을 권하지 않고, 준비 단계를 고르는 자리는 그대로다."""
+    s = world["solution"]
+    url = f"/solutions/{s.id}"
+    assert f'href="/proposals/new?solution_id={s.id}"' in _strip(world["me"].get(url).text)
+    s.stage = "hold"
+    db.commit()
+    html = world["me"].get(url).text
+    strip = _strip(html)
+    assert "/proposals/new" not in strip and "제안해요" not in strip and "button" not in strip
+    assert f'action="{url}/stage"' in html

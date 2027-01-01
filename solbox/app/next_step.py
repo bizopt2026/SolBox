@@ -388,15 +388,19 @@ def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Ac
 # ---- 솔루션 ----
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
-    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다."""
+    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다.
+    보류한 솔루션은 새 제안을 권하지 않는다: 만들던 것만 이어서 하고, 없으면 멈춘 것이라고 말한다 (제안 후보에서도 빠진다, `proposals.candidate_condition`)."""
     url = f"/solutions/{s.id}"
-    new = Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    held = s.stage == ontology.STAGE_HOLD
+    new = None if held else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
     making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
         return NextStep("proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new, when=f"만들던 제안 {len(making)}건")
     ready = [p for p in mine if p.opportunity_id is None and not is_group(p)]
     if ready:
         return NextStep("no_opportunity", Say("영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new, when=ontology.PROPOSAL_STATUSES[ontology.PROPOSAL_STATUS_DECK])
+    if held:
+        return NextStep("closed", Say("지금은 멈춘 솔루션이에요.", "다시 쓰려면 아래에서 준비 단계를 골라요."), ontology.STAGES[s.stage], url, when=ontology.STAGES[s.stage])
     return NextStep("propose", Say("필요한 고객에게 제안해요.", "고객을 고르면 AI가 제안 방향을 만들어요."), "제안 만들기", url, replace(new, label="제안 만들기"), when=ontology.STAGES.get(s.stage, ""))
 
 
