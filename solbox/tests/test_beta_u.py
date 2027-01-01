@@ -1,4 +1,5 @@
 """베타 U: 제안 화면 — 구역 안 진행 상자(구성안·방향), PPT 만들기 성공 표시, 옛 파일 지우기 실패 허용, 확인 항목이 남은 장 바로가기."""
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -74,8 +75,9 @@ def test_u1_failed_outline_shows_reason_and_retry_in_section(app, user_client, d
     job = _outline_job(user_client, db, p)
     job.status, job.error_kind = "failed", "timeout"
     db.commit()
-    sec = _section(user_client.get(f"/proposals/{p.id}").text, "outline")
-    assert 'class="error job-failed"' in sec and "슬라이드 구성안을 만들지 못했어요" in sec
+    page = user_client.get(f"/proposals/{p.id}").text
+    sec = page.split('<div id="ai-status"')[-1].split('class="stepbar"')[0]  # 까닭과 다시 시도는 한 번만, 띠 밑에
+    assert 'class="error job-failed"' in sec and "구성안을 만들지 못했어요" in sec and page.count("job-failed") == 1
     assert f'action="/proposals/{p.id}/outline"' in sec and "다시 시도" in sec
 
 
@@ -107,17 +109,17 @@ def test_u2_success_line_inside_deck_box(user_client, db, settings):
     r = user_client.post(f"/proposals/{p.id}/deck", follow_redirects=False)
     page = user_client.get(r.headers["location"])
     sec = _section(page.text, "deck")
-    assert "PPT 파일을 만들었어요" in page.text and "에 만들었어요" in sec and "다른 파일과 다시 만들기" in sec  # 만든 때는 파일 줄이 늘 말한다
+    assert "PPT가 나왔어요. 내려받아" in page.text and re.search(r"고객용</b> <span class=\"muted\">8장 · \d", sec) and "PPT 다시 만들기</button>" in page.text  # 만든 때는 파일 줄이 늘 말한다
     assert "고객용 PPT 내려받기" in page.text and "고객용 PPT 내려받기" not in sec  # 내려받기는 띠에 하나
     # 알림 없이 다시 열면 성공 알림은 없다
-    assert "PPT 파일을 만들었어요" not in _section(user_client.get(f"/proposals/{p.id}").text, "deck")
+    assert "PPT가 나왔어요. 내려받아" not in user_client.get(f"/proposals/{p.id}").text
 
 
 def test_u2_success_line_on_outline_page(user_client, db, settings):
     p = outlined_proposal(db, settings)
     r = user_client.post(f"/proposals/{p.id}/deck", data={"back": "outline"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
-    assert "PPT 파일을 만들었어요" in page and "에 만들었어요" in page.split('id="deck"')[1] and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
+    assert "PPT가 나왔어요. 내려받아" in page and page.count("고객용 PPT 내려받기") == 1  # 버튼은 맨 위 띠에 한 번
 
 
 def test_u2_old_file_unlink_failure_is_best_effort(user_client, db, settings, monkeypatch, caplog):
@@ -147,7 +149,7 @@ def test_u2_warning_links_to_slides_with_open_checks(user_client, db, settings):
     p = outlined_proposal(db, settings)  # 2번 장(색인 2)에만 확인할 점 하나
     html = user_client.get(f"/proposals/{p.id}").text
     assert "확인할 곳 1곳을 봐요<" in html
-    assert f'href="/proposals/{p.id}/outline?open=2#slide-2"' in html and "3장 1곳" in html
+    assert f'href="/proposals/{p.id}/outline?open=2#slide-2"' in html and html.count('class="slide-left">1곳 남음') == 1
     page = user_client.get(f"/proposals/{p.id}/outline?open=2")
     assert 'id="slide-2"' in page.text
 

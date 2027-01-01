@@ -636,7 +636,7 @@ def test_busy_part_changes_only_finished_rows(app, user_client, db, settings, fa
 
 def test_tabs_groups_and_badge(app, made, user_client, db):
     page = user_client.get("/memos").text
-    assert "기록 안 함" in page and 'aria-label="확인 전 1건"' in page and "남길 메모가 없어요" in page
+    assert "기록 안 함" in page and 'aria-label="확인 전 1건"' in page and "회의록 1건을 확인해요" in page
     page = user_client.get("/memos?box=recorded").text
     assert "확인 전 <b>1</b>" in page and f'hx-get="/activities/{made[1].id}/review"' in page
     assert "기록하지 않기로 한 메모가 없어요" in user_client.get("/memos?box=skipped").text

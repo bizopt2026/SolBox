@@ -625,6 +625,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["code_changed_on_disk"] = code_changed_on_disk
     from app.markdown_lite import render_markdown
     from app.sources import SourceLookup
+    from app import outline_view
     from app.proposals import check_items, check_progress, number_sources, deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, outline_is_old, target_name, unresolved_check_count
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
@@ -673,6 +674,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["job_times"] = _job_progress.times_text  # 관리 › AI 작업의 단계별 시간
     app.state.templates.env.globals["outline_is_old"] = outline_is_old
     app.state.templates.env.globals["outline_is_legacy"] = outline_is_legacy
+    app.state.templates.env.globals["slide_open_count"] = outline_view.open_count  # 한 장에 남은 확인할 곳
+    app.state.templates.env.globals["rebuilds_outline"] = outline_view.rebuilds_outline  # 띠의 큰 버튼이 이미 "구성안 다시 만들기" 인가
     from app.proposals import open_check_slides
     app.state.templates.env.globals["open_check_slides"] = open_check_slides
     app.state.templates.env.globals["kdate"] = lambda d: ui.short_date(d, date.today())  # "11월 24일", 다른 해는 "26.12.28"

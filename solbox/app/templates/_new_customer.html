@@ -3,7 +3,7 @@
 {% from "_macros.html" import field_shell, known %}
 {# 열고 온 고객을 이미 알면 묻지 않고 글로 보인다 (이름이 새것이거나 비슷한 고객이 있으면 그대로 묻는다) #}
 {% macro known_customer(options, nc, error=none, name="customer_id") %}{% if nc.pick and not nc.name and not nc.similar and not (error and error_field(error) in (name, "new_customer")) %}{% for value, text in options if value | string == nc.pick | string %}{{ text }}{% endfor %}{% endif %}{% endmacro %}
-{% macro customer_row(label, options, nc, name="customer_id", error=none, no_customers=false) %}{% call known("고객", known_customer(options, nc, error, name) | trim, name, error) %}{{ customer_select(label, options, nc, name=name, wide=true, error=error, no_customers=no_customers) }}{% endcall %}{% endmacro %}
+{% macro customer_row(label, options, nc, name="customer_id", error=none, no_customers=false, help=none) %}{% call known("고객", known_customer(options, nc, error, name) | trim, name, error) %}{{ customer_select(label, options, nc, name=name, help=help, wide=true, error=error, no_customers=no_customers) }}{% endcall %}{% endmacro %}
 {% macro customer_select(label, options, nc, name="customer_id", help=none, wide=false, error=none, no_customers=false) %}
 {% set near = nc.similar %}{% set near_ids = near | map(attribute=0) | list %}
 {% set failed = error and error_field(error) == name %}
