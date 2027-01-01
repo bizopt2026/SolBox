@@ -2,7 +2,7 @@
 {% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, none_dash %}
 {% block title %}{{ ont.label("report") }}{% endblock %}
 {% block content %}
-{{ list_head(ont.label("report"), pg, "", "/reports/new", type="report", counted=true) }}
+{{ list_head(ont.label("report"), pg, unit, "/reports/new", type="report", counted=true, words="") }}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, outside=chip_tabs(tabs, ont.CODE_LISTS["report_unit"].label), search=false, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if resume %}<p class="notice next-line" role="note" id="report-resume">아직 확정하지 않은 보고가 있어요: {{ report_label(resume) }} <a class="button small" href="/reports/{{ resume.id }}">이어서 쓰기</a></p>{% endif %}
 {% if pg.items %}

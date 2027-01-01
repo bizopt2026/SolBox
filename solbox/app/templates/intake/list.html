@@ -2,7 +2,7 @@
 {% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs %}
 {% block title %}{{ ont.TERMS["intake_nav"] }}{% endblock %}{# 메뉴·제목·경로가 같은 이름 "올린 파일", 동작은 "올리기" (재비평 F5) #}
 {% block content %}
-{{ list_head(ont.TERMS["intake_nav"], pg, "", "/intake/new", "파일 올리기", "/intake/cards", "명함 파일 가져오기", type="intake", counted=true) }}
+{{ list_head(ont.TERMS["intake_nav"], pg, status, "/intake/new", "파일 올리기", "/intake/cards", "명함 파일 가져오기", type="intake", counted=true, words="") }}
 {% if user.role != "admin" %}<p class="muted list-scope" id="intake-scope">내가 올린 묶음만 보여요.</p>{% endif %}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, outside=chip_tabs(tabs, "상태"), search=false, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if pg.items %}

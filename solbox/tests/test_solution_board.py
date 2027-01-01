@@ -164,7 +164,7 @@ def test_stage_leaves_only_that_stage(user_client, db):
     _add(db, "안 맞음", stage="hold", field_id=field)
     _add(db, "다른 분야", stage="hold")
     page = user_client.get("/solutions?stage=boxed").text
-    assert _cards(page) == {"환경": (1, ["맞음"])} and "검색 결과" not in page  # 단계 칸이 이미 건수를 말한다 (2027-01-01)
+    assert _cards(page) == {"환경": (1, ["맞음"])} and "1건</span>" in page and "검색 결과" not in page
     held = user_client.get("/solutions?stage=hold").text
     assert sorted(n for n, *_ in _items(held)) == ["다른 분야", "안 맞음"] and "맞음" not in [n for n, *_ in _items(held)], "보류를 누르면 보류만"
     assert "그 밖의 분야" in page and "솔루션이 없는 분야" in user_client.get("/solutions").text and "솔루션이 없는 분야" not in page

@@ -286,16 +286,15 @@ def list_page(request: Request, db: Session = Depends(get_db), user: User = Depe
         notes.append({"label": f"함께 제안할 테마 '{found[2].get('name') or ''}'", "clear": _href(request, theme=None)})
     latest = dept_opps.latest_import(db)
     default = (params.bucket == "all") if params.gone else (params.bucket == "open")
-    found = any((params.q, params.amt, params.review, params.ai, params.new, params.dept, params.category, params.month,
-                                    params.solution_id is not None, params.theme, params.gone, params.closing, params.cand, params.act))  # 찾는 말이나 조건. 상태(영업중·수주…)를 고른 것은 건수가 그 칸에 있어 찾은 것으로 치지 않는다
-    searching = not default or found
+    searching = not default or any((params.q, params.amt, params.review, params.ai, params.new, params.dept, params.category, params.month,
+                                    params.solution_id is not None, params.theme, params.gone, params.closing, params.cand, params.act))
     groups = _chip_groups(request, params, depts, cats)
     return render(
         request, "dept_opps/list.html", pg=pg, params=params, tabs=tabs, chip_groups=groups, notes=notes,
         extra_on=sum(1 for g in groups for c in g["chips"] if c["on"]),
         upsell={d.id: _upsell(d, usable, mine) for d in shown}, grouped=grouped, group_list=group_list,
         view_links=[("표", _href(request, view=None), not grouped), ("사업분류로 묶기", _href(request, view="group"), grouped)],
-        today=today, money=money, searching=searching, found=found, new_at=latest.created_at if latest else None,
+        today=today, money=money, searching=searching, new_at=latest.created_at if latest else None,
         batch_count=len(dept_opps.batch_targets(db)), batch_max=dept_opps.BATCH_MAX,
     )
 

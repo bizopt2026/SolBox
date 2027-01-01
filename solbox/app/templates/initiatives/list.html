@@ -2,7 +2,7 @@
 {% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, links_text, late_mark, none_dash, seg %}
 {% block title %}{{ ont.label("initiative") }}{% endblock %}
 {% block content %}
-{{ list_head(ont.label("initiative"), pg, q or kind or flt or mine_on or align_on, "/initiatives/new", type="initiative", alt_url="/initiatives/new?kind=issue", alt_label="이슈 만들기") }}
+{{ list_head(ont.label("initiative"), pg, q or kind or flt or mine_on or align_on or not open_on, "/initiatives/new", type="initiative", alt_url="/initiatives/new?kind=issue", alt_label="이슈 만들기", words=q) }}
 {% macro pick(label, n, on, href) %}<a class="chip{{ ' on' if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ label }} <b>{{ n }}</b>{% if on %} <span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endmacro %}
 {% set chips %}{{ pick("열린 것", open_n, open_on, open_href) }}{% if mine_n or mine_on %}{{ pick("내 담당", mine_n, mine_on, mine_href) }}{% endif %}{% if align_n or align_on %}{{ pick("사업 방향과 다름", align_n, align_on, align_href) }}{% endif %}{% endset %}
 {% set kinds_extra %}<span class="sort-label">{{ ont.prop("initiative", "kind") }}</span>{{ seg(tabs, ont.prop("initiative", "kind")) }}{% endset %}

@@ -14,18 +14,18 @@ def _head(page):
 
 
 @pytest.mark.parametrize("url", ["/activities?kind=meeting", "/solutions?stage=boxed", "/solutions?stage=boxed&view=table", "/proposals?status=new", "/opportunities?stage=discovery", "/needs?status=new", "/strategies?status=draft",
-                                 "/bm-lab?stage=idea", "/reports?unit=weekly", "/intake?status=ready", "/ai/threads?tab=mine", "/initiatives?open=0", "/dept-opportunities/list?bucket=all", "/dept-opportunities/list?bucket=won", "/dept-opportunities/list"])
-def test_picking_a_counted_tab_is_not_a_search(user_client, db, url):
-    """종류·상태·단계를 고른 것은 찾은 것이 아니다: 그 칸에 건수가 있다."""
+                                 "/bm-lab?stage=idea", "/reports?unit=weekly", "/intake?status=ready", "/ai/threads?tab=mine", "/initiatives?open=0", "/dept-opportunities/list?bucket=all", "/dept-opportunities/list?bucket=won", "/dept-opportunities/list", "/activities?origin=manual", "/opportunities?stale=none", "/dept-opportunities/list?amt=big"])
+def test_picking_a_kind_or_condition_is_not_a_search(user_client, db, url):
+    """종류·상태·단계나 조건을 고른 것은 찾은 것이 아니다: 건수만 말한다."""
     c = _cust(db)
     _add(db, Activity(raw_text="x", title="회의", kind="meeting"), Solution(name="가", stage="boxed"), Opportunity(name="나", customer_id=c.id, stage="discovery"), Proposal(title="다", customer_id=c.id, status="new"),
          DeptOpportunity(code="A1", name="라", status_raw="영업기회", amount=5_000_000_000, status_bucket="open", active=True))
     assert "검색 결과" not in _head(user_client.get(url).text)
 
 
-@pytest.mark.parametrize("url", ["/activities?q=회의", "/activities?kind=meeting&q=회의", "/activities?origin=manual", "/solutions?q=가", "/proposals?q=다", "/opportunities?q=나", "/opportunities?stale=none", "/dept-opportunities/list?q=라",
-                                 "/dept-opportunities/list?amt=big", "/dept-opportunities/list?review=unreviewed", "/customers?q=가"])
-def test_words_and_conditions_are_a_search(user_client, db, url):
+@pytest.mark.parametrize("url", ["/activities?q=회의", "/activities?kind=meeting&q=회의", "/solutions?q=가", "/proposals?q=다", "/opportunities?q=나", "/dept-opportunities/list?q=라",
+                                 "/customers?q=가", "/needs?q=가", "/strategies?q=가", "/bm-lab?q=가", "/bms?q=가", "/ai/threads?q=가", "/initiatives?q=가", "/partners?q=가", "/contracts?q=가", "/projects?q=가", "/solutions?view=table&q=가"])
+def test_words_are_a_search(user_client, db, url):
     c = _cust(db)
     _add(db, Activity(raw_text="x", title="회의", kind="meeting"), Solution(name="가", stage="boxed"), Opportunity(name="나", customer_id=c.id, stage="discovery"), Proposal(title="다", customer_id=c.id, status="new"),
          DeptOpportunity(code="A1", name="라", status_raw="영업기회", amount=5_000_000_000, status_bucket="open", active=True))

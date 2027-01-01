@@ -19,7 +19,7 @@
   {% endfor %}
 {% endmacro %}
 {% block content %}
-{{ list_head(ont.TYPES["customer_need"].nav, pg, found, "/needs/new", new_label="니즈 만들기", counted=true, type="customer_need", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none)) }}
+{{ list_head(ont.TYPES["customer_need"].nav, pg, searching, "/needs/new", new_label="니즈 만들기", counted=true, type="customer_need", setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), words=q) }}
 {% set g_extra %}{{ group_box(group_choices) }}{% endset %}
 {% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, none, "상태", q, none, "내용, 고객 이름, 메모로 찾기", extra=g_extra, extra_on=1 if group_now else 0, outside=chip_tabs(tabs, "상태"), plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% include "needs/_gaps.html" %}
