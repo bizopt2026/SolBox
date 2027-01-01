@@ -283,7 +283,7 @@ def _need_page(app, w, who):
 
 def test_need_lines_saved_together_while_linked(app, db, saves):
     page = _need_page(app, saves, "kim")
-    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친 사람" not in _meta(page)
+    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친" not in _meta(page)
     saves["kim"].view_all_teams = True
     db.commit()
     page = _need_page(app, saves, "kim")
@@ -293,7 +293,7 @@ def test_need_lines_saved_together_while_linked(app, db, saves):
 def test_need_lines_saved_together_after_unlinking(app, db, saves):
     saves["save"](saves["park"], 3, status="new", opportunity_id=None)
     page = _need_page(app, saves, "kim")
-    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친 사람" not in _meta(page)
+    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친" not in _meta(page)
     saves["kim"].view_all_teams = True
     db.commit()
     page = _need_page(app, saves, "kim")
@@ -327,3 +327,80 @@ def test_hidden_saves_do_not_use_up_the_line_limit(app, db, saves):
         saves["save"](saves["park"], i, **({"status": "new", "opportunity_id": None} if i % 2 else {"status": "reviewing", "opportunity_id": other}))
     page = _need_page(app, saves, "kim")
     assert "이에이" in _history(page) and "박비팀" not in _history(page)
+
+
+# ---- 활동 기록의 기록 정보 ----
+
+def _edited(page: str) -> str:
+    """기록 정보에서 고친 사람과 고친 날 (없으면 빈 글)."""
+    card = page.split('id="h-info"')[1].split("</section>")[0]
+    return "<dt>고친" + card.split("<dt>고친", 1)[1] if "<dt>고친" in card else ""
+
+
+@pytest.fixture
+def record(app, db):
+    """A팀의 활동 기록 하나와 니즈 하나. `save(누가, 몇 분, 바꾸기)` 는 한 번 저장한 것으로 남긴다."""
+    w = _world(app, db)
+    w["park"].name, w["lee"].name = "박비팀", "이에이"
+    act = w["A"]["activity"]
+    n = CustomerNeed(position=0, customer_id=w["cust"].id, content="공용니즈", activity_id=act.id)
+    db.add(n)
+    db.commit()
+
+    def save(who, minutes, work):
+        old = {r.id for r in db.query(LinkChange)}, {r.id for r in db.query(CustomerNeedChange)}
+        _by(db, who, work)
+        when = datetime(2026, 12, 1, 9, minutes)
+        for seen, model in zip(old, (LinkChange, CustomerNeedChange)):
+            for r in db.query(model):
+                if r.id not in seen:
+                    r.changed_at = when
+        db.execute(update(Activity).where(Activity.id == act.id).values(updated_at=when, updated_by_id=who.id))
+        db.commit()
+        db.expire_all()
+
+    return w | {"act": act, "need": n, "save": save, "url": f"/activities/{act.id}"}
+
+
+@pytest.mark.parametrize("by_need", [False, True])  # 기록을 바로 이은 저장, 그 기록의 니즈를 묶은 저장
+@pytest.mark.parametrize("undone", [False, True])
+def test_activity_info_after_a_linking_save(app, db, record, by_need, undone):
+    w, opp = record, record["B"]["opportunity"]
+    join = (lambda: setattr(w["need"], "opportunity_id", opp.id)) if by_need else (lambda: w["act"].opportunities.append(opp))
+    part = (lambda: setattr(w["need"], "opportunity_id", None)) if by_need else (lambda: w["act"].opportunities.remove(opp))
+    w["save"](w["park"], 1, join)
+    if undone:
+        w["save"](w["park"], 2, part)
+    page = _login(app, "kim").get(w["url"]).text
+    assert _edited(page) == "" and "박비팀" not in page and "만든 날" in page
+    w["kim"].view_all_teams = True
+    db.commit()
+    shown = _edited(_login(app, "kim").get(w["url"]).text)
+    assert "박비팀" in shown and "고친 날" in shown
+
+
+def test_activity_info_after_another_save(app, db, record):
+    """잇는 저장 뒤에 따로 고친 것, 볼 수 있는 영업기회에 이은 것, 같은 때 다른 사람이 고친 것은 그대로 보인다."""
+    w = record
+    w["save"](w["park"], 1, lambda: w["act"].opportunities.append(w["B"]["opportunity"]))
+    w["save"](w["lee"], 1, lambda: setattr(w["act"], "title", "고친 제목"))
+    assert "이에이" in _edited(_login(app, "kim").get(w["url"]).text)
+    w["save"](w["park"], 3, lambda: setattr(w["act"], "title", "또 고친 제목"))
+    assert "박비팀" in _edited(_login(app, "kim").get(w["url"]).text)
+    w["save"](w["lee"], 4, lambda: w["act"].opportunities.append(w["A"]["opportunity"]))
+    assert "이에이" in _edited(_login(app, "kim").get(w["url"]).text)
+
+
+def test_activity_screens_do_not_name_the_editor_elsewhere(app, db, record, settings):
+    """활동 기록의 고친 사람은 기록 정보에만 나온다: 목록과 지식 사본에는 없다."""
+    w = record
+    w["save"](w["lee"], 1, lambda: setattr(w["act"], "title", "고친 제목"))
+    w["save"](w["park"], 2, lambda: w["act"].opportunities.append(w["B"]["opportunity"]))
+    kim = _login(app, "kim")
+    for url in ("/activities", "/follow-ups", f"/customers/{w['cust'].id}", "/"):
+        assert "박비팀" not in kim.get(url).text, url
+    from app.knowledge import KnowledgeMirror
+
+    KnowledgeMirror(settings.knowledge_dir).sync(w["act"])
+    copies = "".join(p.read_text(encoding="utf-8") for p in settings.knowledge_dir.rglob("*.md"))
+    assert "고친 제목" in copies and "박비팀" not in copies
