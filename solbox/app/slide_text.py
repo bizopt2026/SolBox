@@ -198,15 +198,27 @@ def _value(word: str) -> re.Pattern | None:
     return next((pattern for names, pattern in _VALUES if word.endswith(names)), None)
 
 
-def _score(sentence: str, wanted: list[str], asked: dict) -> float:
-    """얼마나 그 말인가. 수가 적힌 항목은 그 수가 단위까지 같아야 한다: 같은 단위의 다른 수만 있으면 다른 말이다. 값을 묻는 낱말(일정·금액 …)이 있으면 그 말이나 그런 값이 꼭 있어야 하고, 낱말의 절반은 맞아야 한다. 아니면 0."""
+_ABSENT = re.compile(r"(?:(?:자료|출처|근거|본문|원문|문서|기록)에(?:는|서|서는|도)?\s*)?(?:없|뺐|뺌|넣지\s*(?:않|못)|찾지\s*못|못\s*찾|나오지\s*않|적혀\s*있지\s*않)")
+_PROOF = re.compile(r"(?:근거|출처|자료|증빙)(?:가|는|도|를)?\s*$")
+
+
+def _absent(said: str) -> str:
+    """"전력비 단가가 자료에 없습니다" 처럼 값이 없다거나 뺐다고 말하는 항목에서 그 값의 마지막 낱말("단가"). 그런 항목이 아니면 빈 글. "근거가 없다" 는 값이 없다는 말이 아니다."""
+    m = _ABSENT.search(said)
+    before = words(said[:m.start()]) if m and not _PROOF.search(said[:m.start()]) else []
+    return before[-1] if before else ""
+
+
+def _score(sentence: str, wanted: list[str], asked: dict, absent: str = "") -> float:
+    """얼마나 그 말인가. 수가 적힌 항목은 그 수가 단위까지 같아야 한다: 같은 단위의 다른 수만 있으면 다른 말이다. 값을 묻는 낱말(일정·금액 …)이 있으면 그 말이나 그런 값이 꼭 있어야 하고, 낱말의 절반은 맞아야 한다. 아니면 0.
+    수가 단위까지 적힌 항목과 값이 없다고 말하는 항목(`absent` = 그 값의 낱말)은 값의 꼴만 닮은 것을 세지 않는다: 그 낱말이 문장에 실제로 있어야 한다."""
     flat, got, valued, asks = _squash(sentence), 0.0, False, False
     for w in wanted:
         pattern = _value(w)
         asks = asks or pattern is not None
         if _squash(w) in flat:
             got, valued = got + 1, valued or pattern is not None
-        elif pattern is not None and pattern.search(sentence):
+        elif pattern is not None and not absent and not any(u for u, _ in asked) and pattern.search(sentence):
             got, valued = got + .6, True
     if asked:
         same, other = _meet(asked, quantities(sentence))
@@ -214,6 +226,8 @@ def _score(sentence: str, wanted: list[str], asked: dict) -> float:
             return got + 3 * same
         if other:
             return 0.0
+    if absent and _squash(absent) not in flat:
+        return 0.0
     return got if wanted and got * 2 >= len(wanted) and (valued or not asks) else 0.0
 
 
@@ -296,7 +310,8 @@ def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> 
         asked = {k: v for k, v in asked.items() if k[0] != "월"}
     if not wanted and not asked:
         return whole
-    scored = [(_score(s, wanted, asked), -i, s, at) for i, (s, at) in enumerate(lines)]
+    absent = _absent(said)
+    scored = [(_score(s, wanted, asked, absent), -i, s, at) for i, (s, at) in enumerate(lines)]
     best = max(scored, default=(0.0, 0, "", ""))
     if best[0] > 0:
         return there(best[2], best[3], wanted, _numbers([said]))

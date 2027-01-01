@@ -769,3 +769,17 @@ def test_what_is_written_is_what_the_customer_reads(app, user_client, db, settin
     db.refresh(p)
     said = _customer_words(app, p)
     assert all(x in said for x in want.split(": ")) and item not in said and not re.search(r"(?:원은|유효기간이|이용료 원)", said) and (want != value or f": {value}" not in said)
+
+
+@pytest.mark.parametrize("item, lines, found", [
+    # 수가 단위까지 적힌 항목: 같은 수가 없으면 그 낱말이 문장에 있어야 한다. 값의 꼴만 닮은 문장은 아니다
+    ("면적 1,200㎡는 확인 필요", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("이용 요금 180만 원은 추정", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("설치 기간 90일은 협의 전", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("수량 24대는 확인 필요", ["공사는 6개월"], ""),
+    ("면적 1,200㎡는 확인 필요", ["전력비 3억 원 절감", "대상 면적이 넓어요"], "대상 면적이 넓어요"), ("면적 1,200㎡는 확인 필요", ["대상은 1,200㎡예요"], "대상은 1,200㎡예요"),
+    # 값이 없다거나 뺐다고 말하는 항목: 그 값의 낱말이 문장에 있어야 한다
+    ("전력비 단가가 자료에 없습니다", ["전력비 3억 원 절감", "공사는 6개월"], ""), ("전력비 단가를 뺐습니다", ["전력비 3억 원 절감"], ""), ("전력비 상승률은 자료에 없어 넣지 않았습니다", ["전력비 3억 원 절감"], ""), ("공사 일정을 찾지 못했어요", ["공사는 6개월"], ""), ("공사 기간 없음", ["공사는 6개월"], ""),
+    ("전력비 단가가 자료에 없습니다", ["전력비 3억 원 절감", "전력비 단가가 올랐어요"], "전력비 단가가 올랐어요"),
+    ("전력비 절감의 근거가 없어요", ["전력비 3억 원 절감"], "전력비 3억 원 절감"),  # 근거가 없다는 말은 값이 없다는 말이 아니다
+    ("설치 일정", ["설치는 3월이에요"], "설치는 3월이에요")])
+def test_a_line_that_only_looks_alike_is_not_pointed_at(item, lines, found):
+    spot = slide_text.find({"kind": "bullets", "title": "장", "bullets": lines}, item)
+    assert (spot.kind, spot.piece) == ((slide_text.FOUND, found) if found else (slide_text.MISSING, "")) and (found or not spot.text or spot.text == slide_text.phrase(item))
