@@ -641,10 +641,11 @@ def change_stage(
     if undo and opp.stage != stage and change and change != str(mine):
         db.rollback()
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
-    if undo and opp.stage != stage and mine is not None and said.stage_kept(db, opp, user):
+    was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
+    # 수주·실패로 되돌리는데 때가 지났으면 사유 화면이 열리므로(아래) 여기서 막지 않는다
+    if undo and opp.stage != stage and mine is not None and (was is not None or not opps.needs_reason(stage)) and said.stage_kept(db, opp, user):
         db.rollback()
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_kept")
-    was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
     if opp.stage != stage and opps.needs_reason(stage) and was is None:  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
 
