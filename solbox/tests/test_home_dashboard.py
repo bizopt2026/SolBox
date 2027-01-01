@@ -37,7 +37,7 @@ def test_home_numbers_match_direct_counts(user_client, db, world, monkeypatch):
     db.add(Intake(note="정리중", status="analyzing", created_by_id=kim.id))
     db.add(FollowUp(activity_id=world.a_kick.id, task="지난 일", due=TODAY - timedelta(days=4), position=9))
     db.commit()
-    page = user_client.get("/?opp=all").text
+    page, every = user_client.get("/").text, user_client.get("/?opp=all").text
     for code in ontology.STAGE_FLOW:
         n = db.scalar(select(func.count()).select_from(Solution).where(Solution.stage == code))
         cell = re.search(rf'<a class="flow-cell[^"]*" href="/solutions\?stage={code}".*?</a>', page, re.S).group(0)
@@ -51,8 +51,8 @@ def test_home_numbers_match_direct_counts(user_client, db, world, monkeypatch):
     open_n = db.scalar(select(func.count()).select_from(Opportunity).where(Opportunity.stage.in_(ontology.OPPORTUNITY_OPEN_STAGES)))
     assert f'?stage=open">{open_n}건' in page
     overdue = db.scalar(select(func.count()).select_from(FollowUp).where(FollowUp.done.is_(False), FollowUp.due < TODAY))
-    assert f"기한이 지난 일 {overdue}건, 확인할 파일 1건" in page and "11월 20일 금요일" in page
-    assert "4일 지남" in page and "정리 중 1건" in page
+    assert f"기한이 지난 일 {overdue}건, 확인할 파일 1건" in every and "4일 지남" in every
+    assert "11월 20일 금요일" in page and "내 묶음" in page.split('id="h-cont"')[1]
 
 
 def test_home_flow_week_sublines_are_truthful(user_client, db):
@@ -94,11 +94,14 @@ def test_home_query_count_is_bounded(app, user_client, db, world):
 
 def test_home_empty_database_renders_intentionally(user_client, db):
     page = user_client.get("/").text
-    assert "소개서 하나만 올리면 시작할 수 있어요." in page and "급한 일" not in page
+    assert "가진 파일부터 올려 주세요" in page and "다 했어요" not in page
     db.add(Solution(name="첫 솔루션"))
     db.commit()
     page = user_client.get("/").text
-    assert "급한 일은 없어요" in page and "오늘 할 일이 없어요." in page and "<b>0</b>" in page
+    assert "다음은 자료 올리기예요" in page and "다 했어요" not in page and "<b>0</b>" in page  # 처음 온 사람에게는 안내의 다음 단계
+    user_client.post("/home/guide/close")
+    page = user_client.get("/").text
+    assert "오늘 할 일을 다 했어요" in page and "만난 고객이 있으면 기록해요" in page
 
 
 class _Links(HTMLParser):

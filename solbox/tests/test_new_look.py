@@ -163,10 +163,10 @@ def test_step_paths_fit_five_names_and_keep_the_line_on_the_circle():
 
 def test_strip_splits_when_and_what():
     """띠: 때는 위 작은 글, 할 일만 큰 글, 까닭은 밑. 확인이 필요한 때는 주황, 늦은 때는 빨강."""
-    from app.next_step import NextStep
+    from app.next_step import NextStep, Say
 
-    s = NextStep("check", "확인할 곳 1곳을 봐요. 다 보면 PPT를 만들어요. 지금 만들면 안 돼요.", "", "/x")
-    assert s.parts == ("확인할 곳 1곳을 봐요.", "다 보면 PPT를 만들어요. 지금 만들면 안 돼요.")
+    s = NextStep("check", Say("확인할 곳 1곳을 봐요.", "다 보면 PPT를 만들어요. 지금 만들면 안 돼요."), "", "/x")
+    assert s.parts == ("확인할 곳 1곳을 봐요", "다 보면 PPT를 만들어요. 지금 만들면 안 돼요.")
     assert NextStep("mine", "먼저 봐요. 그리고 적어요.", "", "/x").parts == ("먼저 봐요. 그리고 적어요.", "")  # 사람이 쓴 할 일은 나누지 않는다
     assert TOK["--warn"] in _rule(".ns-head.check") and TOK["--bad"] in _rule(".nextstep.warn .ns-head")
 

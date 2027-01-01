@@ -36,6 +36,18 @@ def short_date(d: date | None, today: date) -> str:
     return f"{d.month}월 {d.day}일" if d.year == today.year else f"{d.year}년 {d.month}월 {d.day}일"
 
 
+NEAR_DAYS = 183
+
+
+def near_date(d: date | None, today: date) -> str:
+    """상세 화면의 날짜 칸과 단계 길: 반년 안이면 해가 바뀌었어도 "12월 30일", 더 멀면 연도를 붙인다."""
+    if d is None:
+        return ""
+    if hasattr(d, "hour"):
+        d = d.date()
+    return f"{d.month}월 {d.day}일" if abs((d - today).days) <= NEAR_DAYS else f"{d.year}년 {d.month}월 {d.day}일"
+
+
 _PHONE = None
 
 

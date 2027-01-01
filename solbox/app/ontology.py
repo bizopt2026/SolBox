@@ -174,6 +174,8 @@ USER_ROLE_DEFAULT = "user"
 USER_ROLE_ADMIN = "admin"
 
 JOB_STATUSES = {"pending": "대기", "running": "진행", "done": "완료", "failed": "실패"}  # AI 작업 상태
+JOB_SAY = {"pending": "차례 기다림", "running": "만드는 중", "done": "끝남"}  # 위쪽 줄 "AI 작업" 펼침의 상태 글 (모양 규칙 7-1, 2027-01-01)
+AI_STATUS_SAY = {"ok": "AI 켜짐", "busy": "AI가 일하는 중", "off": "AI가 꺼져 있어요", "down": "AI를 쓸 수 없어요", "warn": "마지막 AI 작업 실패"}  # 메뉴 맨 아래의 AI 상태 한 줄
 JOB_PENDING, JOB_RUNNING, JOB_DONE, JOB_FAILED = "pending", "running", "done", "failed"
 JOB_ACTIVE = (JOB_PENDING, JOB_RUNNING)  # 아직 끝나지 않은 상태
 
@@ -465,10 +467,6 @@ BUSINESS_TYPE_LISTS = ("solution", "bm", "opportunity")  # 위 걸러 보기가 
 SOLUTION_FIELD_SEED = ("에너지 효율", "신재생·발전", "안전·방재", "통신·네트워크", "시설 관리", "환경")  # 표가 처음 만들어질 때 이 순서로 한 번만 채운다 (관리자가 지운 값을 다시 넣지 않는다)
 SOLUTION_FIELD_NAME_MAX = 30  # 분야 이름 길이
 SOLUTION_FIELD_NONE = "분야 미지정"  # 분야가 없는 솔루션의 묶음 이름
-# 목록 화면 제목 밑 "도움말" 링크가 여는 도움말 항목 (help.html 의 details id, UX 2026-12-02 F21)
-HELP_ANCHORS = {"opportunity": "sales", "dept_opportunity": "upsell", "contact": "contacts", "report": "report", "strategy": "work",
-                "initiative": "work", "bm": "work", "customer": "merge", "partner": "merge", "solution": "solution-fields", "customer_need": "needs",
-                "follow_up": "my-work", "proposal": "proposal", "activity": "memo", "intake": "upload"}
 CHECK_OFF = "사용 안 함"  # 서버 점검에서 꺼 둔 선택 기능의 값 (관리 › 시스템은 중립 배지 "꺼짐"으로 보인다)
 # 솔루션과 리서치 자료의 구분 (사용자 결정 2026-12-31): 같은 표(solutions)의 `candidate_since` 가 있으면 리서치 자료. 규칙은 app/candidates.py
 CANDIDATE_PLACES = {"solution": "솔루션", "candidate": "리서치 자료"}
@@ -550,6 +548,8 @@ ORIGIN_FILTER_PARAM = "origin"  # 목록 `?origin=intake|research|manual` (화�
 # 직접 입력·유래 모름은 붙이지 않는다. 유래 열이 있는 유형(솔루션·활동 기록·고객·파트너)에만 해당한다. 사람이 직접 만든 기록을 "AI 초안 받기"·"AI 정리"
 # 로 채운 것은 따라가지 않으므로 표기되지 않는다 (알려진 한계). 화면·지식 사본·도움말은 이 이름과 함수 하나만 쓴다.
 AI_UNCHECKED = "AI가 썼어요 · 아직 확인 안 함"  # 사람이 아직 확인하지 않은 AI 글의 맨 위 줄 (app.css `.ai-draft`: 왼쪽 점선). 문구는 여기 한 곳
+AI_UNCHECKED_OPP = "AI가 썼어요 · 활동 기록과 맞는지 보고 쓰세요"  # 영업기회 상세: 확인할 거리가 바로 옆에 있어 무엇을 하면 되는지를 말한다
+AI_SUGGEST_ASK = "반영할지 골라 주세요"  # 영업기회 상세의 접힌 "AI 제안 n건"
 AI_GENERATED_LABEL = "AI 생성"
 AI_GENERATED_TONE = "violet"
 AI_GENERATED_HELP = "올리기로 AI가 정리했거나 리서치 보고서에서 AI가 제안해 만든 기록이에요. 사람이 확인하기 전의 내용일 수 있어요"
@@ -1058,11 +1058,12 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 # 메뉴: 묶음(NAV_GROUPS) 안의 항목. 대상 유형의 `nav`·`nav_group` 에서 만들고, 대상이 아닌 항목(홈·올리기 묶음)과 관리 항목만 여기서 적는다.
 # 사이드 메뉴(base.html)는 이 정의만 그린다: 새 항목은 묶음이 없으면 안 된다 (tests/test_shell.py).
 # 메뉴 재편 (2026-11-27): 발굴 → 소스, BM 은 새 묶음 사업기획으로, 영업의 고객은 메뉴 이름만 "고객관리" (대상 이름은 "고객")
-NAV_GROUPS = (("today", "오늘"), ("planning", "사업기획"), ("source", "재료 모으기"), ("sales", "영업"), ("admin", "관리"))  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로. "소스" → 하는 일로 (2027-01-01 직관성)
+NAV_GROUPS = (("today", "오늘"), ("sales", "영업"), ("source", "재료 모으기"), ("planning", "사업기획"), ("admin", "관리"))  # 펴 두는 묶음이 먼저, 접는 묶음이 그 아래 (모양 규칙 7-1, 2027-01-01)  # 2026-12-02: 과제 묶음을 사업기획에 합치고 사업 모델은 소스로. "소스" → 하는 일로 (2027-01-01 직관성)
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
-NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·솔루션·공고", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름 옆의 흐린 한마디 (2027-01-01)
+NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·솔루션·공고", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름에 올리면 나오는 한마디 (2027-01-01)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
+NAV_FOLD_TITLE = "자료와 계획"  # 접는 묶음들 위의 이름
 CRUMBLESS_NAV_GROUP = "today"
 # 메뉴 항목이 아닌 화면이 어느 항목에 속하는지: 주소 앞 조각 -> 항목의 path (후속 조치 목록은 "오늘" 의 홈 구역)
 NAV_ALIASES = {"follow-ups": "", "bm-lab": "bms", "bid-plans": "bids",  # 신규 사업은 사업 모델, 발주계획은 입찰 공고 메뉴 안 (4차 개선). 본부 영업기회는 2026-12-21 다시 메뉴 항목
@@ -1117,7 +1118,7 @@ NAV_ITEMS = (
     # 오늘 묶음 7개 → 4개 (2026-12-21 사용자 결정, 디자인팀 정리안): 홈 · 받은 함 · 기록·보고 · AI 대화. 묶인 화면은 메뉴 안 탭(NAV_SCOPES)
     NavItem("memos", "받은 함", "today", badge="ready"),  # 받은 메모(띵즈 업무 할 일, 2026-12-08) / 올린 파일 / 팀 대화. 배지 = 올린 파일 확인 대기 + 나를 부른 새 글
     NavItem("activities", "기록·보고", "today"),  # 기록(활동 기록) / 보고(업무 보고, 기록을 모아 쓴다)
-    NavItem("ai/threads", "AI 대화", "today"),  # 이름은 "AI" → "AI 대화" (2026-12-23, 위쪽 줄 "AI 진행"·AI 상태와 겹쳐 보였다). 대화(모든 대상의 AI 대화, 2026-12-10) / 반영 대기(AI 제안함). 상세 화면의 AI 대화 입구는 그대로
+    NavItem("ai/threads", "AI 대화", "today"),  # 이름은 "AI" → "AI 대화" (2026-12-23, 위쪽 줄 "AI 작업"·AI 상태와 겹쳐 보였다). 대화(모든 대상의 AI 대화, 2026-12-10) / 반영 대기(AI 제안함). 상세 화면의 AI 대화 입구는 그대로
     _type_nav_item("strategy"), _type_nav_item("initiative"),  # 신규 사업은 소스 › 사업 모델의 탭 (4차 개선 메뉴 정리)
     NavItem("goals", "목표 진척", "planning"),  # 연간 목표 대비 실적 ('27 목표, 2026-12-15, app/goals.py)
     # 소스 순서 (2026-12-02): 수요(고객니즈) → 공급(솔루션·파트너) → 엮기(사업 모델) → 찾기(리서치)
@@ -1144,6 +1145,12 @@ NAV_HINTS = {
     "customers": "고객과 만난 이력을 봐요", "opportunities": "수주할 때까지 챙겨요", "proposals": "AI와 제안서를 만들어요", "projects": "수주한 일을 이어 가요", "contracts": "계약서와 날짜를 챙겨요",
     "admin/users": "사용자와 팀을 정해요", "admin/system": "서버와 백업을 봐요", "admin/jobs": "AI가 한 일을 봐요", "admin/duplicates": "겹친 기록을 합쳐요", "admin/deletions": "지운 기록을 봐요",
 }
+
+
+# 왼쪽 메뉴 맨 아래 "도움말"이 여는 자리: 지금 메뉴에 맞는 안내 (없으면 도움말 맨 위). 키 = NavItem.path
+NAV_HELP = {"": "my-work", "memos": "thingz", "activities": "memo", "ai/threads": "ai-chat", "strategies": "work", "initiatives": "work", "needs": "needs",
+            "solutions": "solution-fields", "partners": "contacts", "research": "research-candidates", "bids": "bids", "dept-opportunities": "upsell",
+            "customers": "contacts", "opportunities": "sales", "proposals": "proposal", "projects": "win", "contracts": "contracts"}
 
 
 # 메뉴 항목마다 다른 작은 선 그림 (24×24, 외부 파일 없이 SVG 조각 그대로). 키 = NavItem.path. 새 메뉴 항목은 여기에도 더한다 (tests/test_beta_d.py 가 빠짐·겹침을 본다).
@@ -1208,7 +1215,7 @@ def nav_groups(is_admin: bool = False) -> list[NavGroup]:
 
 
 # 접어 두는 메뉴 묶음 (그 묶음 화면에 있으면 펼침, 펼친 상태는 브라우저가 기억). 재비평 F8: 현장 영업이 매일 쓰지 않는 사업기획도 관리처럼 접는다
-FOLDED_NAV_GROUPS = ("planning", "source", "admin")  # 펼쳐 두는 묶음은 매일 쓰는 오늘·영업 (4차 개선: 보이는 메뉴 19개 → 9개, 나머지는 펼치면 기억)
+FOLDED_NAV_GROUPS = ("source", "planning", "admin")  # 펼쳐 두는 묶음은 매일 쓰는 오늘·영업 (4차 개선: 보이는 메뉴 19개 → 9개, 나머지는 펼치면 기억)
 
 
 def nav_group_label(first: str) -> str:
@@ -1700,7 +1707,8 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
         MainGroup("R55:initiative"),
     ),
     "opportunity": (
-        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit")),
+        MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?opportunity_id={id}"), True),
+        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit"), True),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
         MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),
@@ -1780,7 +1788,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 수정순")),
     "bm": (("name", "이름순"), ("recent", "최근 수정순")),
-    "opportunity": (("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 수정순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
     "proposal": (("recent", "최근 수정순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 수정순"), ("name", "제목순")),
     "strategy": (("recent", "최근 수정순"), ("name", "제목순")),

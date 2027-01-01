@@ -27,7 +27,7 @@ from app.records import pick
 from app.redraw import redraws
 from app.routers._common import (
     list_filter, next_href,
-    get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, row_info, search_by_name, sort_rows,
+    get_deletable_or_404, get_or_404, newest_first, duplicate_warning, paginate, resync_objects, search_by_name, sort_rows,
 )
 from app.ai.gate import require_ai_on
 from app import lineage
@@ -123,7 +123,7 @@ OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
 
 
-STRIP_SAYS = {"win": "수주 확정 내용을 적어요. 결재한 해의 실적에 들어가요.", "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
+STRIP_SAYS = {"win": next_steps.Say("수주 확정 내용을 적어요.", "결재한 해의 실적에 들어가요."), "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
@@ -148,7 +148,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     ns = next_steps.for_opportunities(db, user, [opp], now).get(opp.id)
     # 띠가 이미 말한 까닭(날짜 지남, 할 일 없음)은 빼고, 남은 까닭만 띠의 작은 글로 보인다
-    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next")]
+    stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next") and not (code == "close_past" and ns.code == "negotiating")]
     ns_open = extra.pop("ns_open", "") or _asked_form(request, opp)
     if ns is not None and ns_open:
         # 폼을 펴서 열면 그 폼만 띠에 놓는다: 파란 버튼은 하나이고, 충돌로 그 사이 띠가 바뀌었어도 쓴 값은 그대로
@@ -159,7 +159,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
 
     return render(
         request, "opportunities/detail.html", status_code=status_code or (400 if error else 200), **extra, chat=view_for(request, db, user, "opportunity", opp),
-        opp=opp, error=error, **_without_strip_actions(relations.page_related(db, opp, user), ns), ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
+        opp=opp, error=error, **(related := _without_strip_actions(relations.page_related(db, opp, user), ns)), cards={c.key: c for c in related["main"]}, ns=ns, won_amount_first=opps.won_amount_first, WON_GUESS=opps.WON_GUESS, ns_open=ns_open, stale_rest=stale_rest, flow_steps=next_steps.flow(db, user, opp),
         win_tasks=next_steps.won_state(db, user, opp) if opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],
         can_delete=can_delete(user, opp), can_convert=opps.can_convert(opp), meta=ui.stamp_info(db, opp),
         close_reason=opps.close_reason_label(opp), today=now, money=money, came_from=sources.origin_of(db, opp),
@@ -167,9 +167,9 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
-        step_notes={s: f"확인 {d}/{t}" for s, (d, t) in oai.stage_counts(opp).items()},
+        step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
-        contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
+        contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN, outside=opp) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,
         origin=lineage.origins(db, user, [opp])[opp.id] if opp.stage == lineage.WON else None, amount_note=lineage.amount_notes(db, user, [opp]).get(opp.id), origin_shown=lineage.SHOWN, origin_day=lineage.activity_day, proposal_title=display_title,
     )
@@ -193,14 +193,14 @@ def list_opportunities(
                            loaders=(selectinload(Opportunity.customer), selectinload(Opportunity.owner).selectinload(User.team)))
     found.sort(key=lambda o: (o.updated_at, o.id), reverse=True)  # 기본(최근 수정순)
     found, flt = list_filter(db, request, "opportunity", sort_rows(request, "opportunity", found, db=db))
-    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
-        # 기본 순서는 진행 중(발굴·제안·협상)이 위, 그 안에서 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
-        found.sort(key=lambda o: o.stage not in ontology.OPPORTUNITY_OPEN_STAGES)
     found, type_tabs, type_now = bts.type_tabs(request, found, lambda o: o.business_type_codes)
     now = _today()
     contacts = opps.activity_touches(db, found)  # 목록·보드의 "마지막 접촉" = 활동 기록 일자만 (6차 F4, 8차 F2)
     touches = opps.last_touches(db, found, contacts)  # 멈춘 사유의 기준일 (활동이 없으면 만든 날)
     stale_all = {o.id: opps.stale_badges(o, now, touches[o.id]) for o in found}  # 멈춘 사유 (걸러 보기 칩 건수와 줄 배지)
+    if ui.current_sort(request) == ontology.LIST_SORTS["opportunity"][0][0]:
+        # 기본 순서는 진행 중이 위이고 급한 건부터 (2027-01-01), 같으면 최근 수정순 (닫힌 수주·실패·보류가 맨 위에 오지 않게. UX 2순위 2026-11-27)
+        found.sort(key=lambda o: opps.urgent_key(o, now, touches[o.id]))
     stale_on = stale == "1"
     if stale_on:
         found = [o for o in found if stale_all[o.id]]
@@ -232,14 +232,11 @@ def list_opportunities(
         found = [o for o in found if o.stage == stage]
     else:
         stage = ""
-    open_rows = [o for o in found if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
-    open_sum = {"n": len(open_rows), "amount": sum(o.amount or 0 for o in open_rows), "unpriced": sum(1 for o in open_rows if not o.amount)}  # 보이는 목록 중 진행 중 건의 합계 (표 위 한 줄)
     pg = paginate(found, page)
-    # 탭은 전체·진행 중·닫힌 단계만 (재비평 F16: 단계 탭 8개가 보드와 같은 정보를 다시 보였다). 진행 중의 세부 단계(발굴·제안 중·협상)는
-    # 그 단계를 보고 있을 때만 탭으로 보인다 (홈의 단계 막대·보드가 그 주소로 연다)
-    choices = [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"),
-               *((c, n) for c, n in ontology.OPPORTUNITY_STAGES.items() if c not in ontology.OPPORTUNITY_OPEN_STAGES or c == stage)]
-    tabs = ui.seg_tabs(request, "stage", choices, counts, stage, total)
+    # 단계는 목록 위 "건수 고르기" 한 줄에서 고른다 (2027-01-01: 탭 줄과 합계 줄을 하나로). 진행 중·실패·보류는 "조건 고르기" 안
+    tabs = ui.seg_tabs(request, "stage", [(ontology.OPPORTUNITY_FILTER_OPEN, "진행 중"), *ontology.OPPORTUNITY_STAGES.items()], counts, stage, total)
+    cells = opps.stage_cells(tabs, board_rows)
+    other_tabs = [t for t in tabs if t.code and t.code not in ontology.OPPORTUNITY_FLOW and (t.count or t.active)]
     stale_n = sum(1 for o in found if stale_all.get(o.id))
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("stale", "page", "notice", "nt", "undo_id", "prev")]
     from urllib.parse import urlencode
@@ -255,9 +252,10 @@ def list_opportunities(
     board = view == "board"
     columns = opps.board_columns(board_rows, now, opps.week_moves(db, now)) if board else []
     nexts = next_step.for_opportunities(db, user, [o for col in columns for o in col["cards"]] if board else pg.items, now)  # 그리는 줄만 한 번에
-    # 줄의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
+    why = {o.id: {c: opps.stale_text(c, o, now, touches[o.id]) for c in opps.stale_reasons(o, now, touches[o.id])} for o in pg.items}  # 표: 까닭마다 그 칸에서 글자로 말한다
+    # 보드 카드의 배지는 "다음 할 일" 칸이 이미 말한 까닭(날짜 지남·없음)을 빼고 보인다. 걸러 보기와 건수는 모든 까닭 그대로다
     shown_stale = {o.id: [(ontology.OPPORTUNITY_STALE_TONES[c], opps.stale_text(c, o, now, touches[o.id])) for c in opps.stale_reasons(o, now, touches[o.id])
-                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else pg.items)}
+                          if c != "overdue" and not (c == "no_next" and (n := nexts.get(o.id)) is not None and n.code == "no_next")] for o in (board_rows if board else [])}
     view_qs = urlencode([(k, v) for k, v in request.query_params.multi_items() if k in opps.BOARD_QS_KEYS])
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
@@ -267,10 +265,10 @@ def list_opportunities(
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
                       columns=columns, closed=opps.recent_closes(board_rows, now, db),
                       hold_n=sum(1 for o in board_rows if o.stage == "hold"), undo_opp=_board_undo(db, request), **common)
-    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, tabs=tabs, type_tabs=type_tabs, type_now=type_now,
-                  info=row_info(db, "opportunity", pg.items), who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
-                  stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
-                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids, open_sum=open_sum,
+    return render(request, "opportunities/list.html", **common, pg=pg, q=q.strip(), stage=stage, flt=flt, cells=cells, other_tabs=other_tabs, type_tabs=type_tabs, type_now=type_now,
+                  who_tabs=who_tabs, who=who, stale_on=stale_on, stale_n=stale_n, stale_href=stale_href.rstrip("?"),
+                  why=why, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
+                  align_on=align_on, align_n=align_n, align_href=align_href, off_ids=off_ids,
                   moved_on=moved_on, moved_n=moved_n, moved_href=moved_href, moved_ids=moved_ids)
 
 
@@ -593,10 +591,10 @@ def _yes_no(value):
 
 
 def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, rev: Rev, which: str, typed: dict, stored: dict,
-                values: dict, problem: str | None, notice):
+                values: dict, problem: str | None, notice, **kept):
     """띠에서 펴는 작은 폼 하나를 저장한다 (다른 칸은 그대로). 오류나 충돌이면 폼을 편 채 쓴 값을 돌려준다.
-    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다)."""
-    shown = {"ns_open": which, "ns_typed": typed}
+    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다). `kept` 는 다시 그릴 폼에 그대로 돌려줄 것이다."""
+    shown = {"ns_open": which, "ns_typed": {**typed, **kept}}
     if conflict := guards.check_rev(opp, rev, values={k: _yes_no(v) for k, v in typed.items()}, stored={k: _yes_no(stored[k]) for k in typed}):
         return _detail_page(request, db, user, opp, status_code=409, ns_conflict=conflict, **shown)
     if problem:
@@ -613,16 +611,16 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 @router.post("/{opportunity_id}/next-step")
 def save_next_step(
-    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""),
+    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""), was: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
     """띠의 "다음 할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
-    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
+    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다. `was` 는 그 폼이 본 할 일이다: 다시 그릴 때 "방금 끝낸 일" 로 말한다 (저장하지 않는다)."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     which = which if which in ("done", "due") else "next"
     values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done", need_due=which == "due")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
-    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
+    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done", was=was.strip()[:500])
 
 
 @router.post("/{opportunity_id}/win-date")

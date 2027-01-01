@@ -150,7 +150,7 @@ def _ask(html, code):
 def test_empty_start_says_one_thing_and_each_row_has_its_own_button(user_client, monkeypatch):
     """아무 기록도 없을 때: 띠는 영업기회부터, 줄마다 다른 버튼 하나. 버튼은 모두 열린다."""
     html = _page(user_client, monkeypatch)
-    assert "아직 올해 수주가 없어요" in _band(html) and "영업기회부터 만들어요." in _band(html) and html.count('class="button primary"') == 1
+    assert "아직 올해 수주가 없어요" in _band(html) and "영업기회부터 만들어요<" in _band(html) and html.count('class="button primary"') == 1
     assert _ask(html, "discovery")[1:] == ("솔루션 자료 올리기", "/intake/new") and _ask(html, "proposal")[1:] == ("제안 만들기", "/proposals/new")
     assert _ask(html, "won") == ("수주한 영업기회에 품의 결재일을 적으면 실적에 들어가요.", None, None)  # 띠의 버튼과 같은 곳이라 줄에는 글만
     assert _ask(html, "joint")[1:] == ("함께할 파트너 보기", "/partners")
@@ -167,7 +167,7 @@ def test_rows_lead_to_the_nearest_record(user_client, db, monkeypatch):
     deck = db.scalar(select(Proposal).where(Proposal.title == "끝난 안"))
     near = db.scalar(select(Opportunity).where(Opportunity.name == "협상 건"))
     html = _page(user_client, monkeypatch)
-    assert "올해 첫 수주를 챙겨요." in _band(html) and f'href="/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"' in _band(html)
+    assert "올해 첫 수주를 챙겨요<" in _band(html) and f'href="/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"' in _band(html)
     assert _ask(html, "discovery")[2] == "/solutions?stage=survey" and _ask(html, "won")[2] == f"/opportunities/{near.id}"
     assert _ask(html, "proposal")[1:] == ("날짜 적기", f"/proposals/{deck.id}?do=date#f-feasibility_done_on")
     assert 'name="feasibility_done_on"' in user_client.get(f"/proposals/{deck.id}?do=date").text
@@ -179,7 +179,7 @@ def test_records_to_fix_come_first_and_open_where_the_date_is_typed(user_client,
     db.add(o)
     db.commit()
     html = _page(user_client, monkeypatch)
-    assert "1건만 고치면 실적에 들어가요." in _band(html) and f'href="/opportunities/{o.id}?do=win#next-step"' in _band(html)
+    assert "1건만 고치면 실적에 들어가요<" in _band(html) and f'href="/opportunities/{o.id}?do=win#next-step"' in _band(html)
     won = _card(html, "won")
     assert "라 건" in won and "품의 결재일이 비어 세지 않았어요" in won and ">고치기</a>" in won
     assert 'name="won_approved_on"' in user_client.get(f"/opportunities/{o.id}?do=win").text
@@ -197,7 +197,7 @@ def test_counted_but_mismatched_record_is_not_called_missing(user_client, db, mo
     db.add(Opportunity(name="마 건", customer_id=c.id, stage="proposing", won_approved_on=date(2027, 3, 20), won_amount=100_000_000))
     db.commit()
     band = _band(_page(user_client, monkeypatch))
-    assert "맞지 않는 수주 기록 1건을 고쳐요." in band and "실적에 들어" not in band
+    assert "맞지 않는 수주 기록 1건을 고쳐요<" in band and "실적에 들어" not in band
 
 
 def test_past_year_asks_nothing(user_client, monkeypatch):
@@ -216,7 +216,7 @@ def test_goal_buttons_never_point_at_other_teams_records(app, db, monkeypatch):
     db.commit()
     html = _page(_login(app, "kim"), monkeypatch)
     assert "B팀" not in html and f"/opportunities/{b['opportunity'].id}" not in html and f"/proposals/{b['proposal'].id}?" not in html
-    assert "올해 첫 수주를 챙겨요." in _band(html) and _ask(html, "won")[2] == f"/opportunities/{w['A']['opportunity'].id}"
+    assert "올해 첫 수주를 챙겨요<" in _band(html) and _ask(html, "won")[2] == f"/opportunities/{w['A']['opportunity'].id}"
 
 
 def test_pending_marks_name_real_metrics():
