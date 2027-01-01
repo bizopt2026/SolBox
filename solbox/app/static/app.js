@@ -1873,15 +1873,6 @@
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
-  // 수주로 바꾸기: 금액 줄은 결재일을 적으면 펴진다 (결재일이 비면 채워 둔 금액은 저장하지 않는다). 이미 고쳐 적은 금액과 오류가 난 칸은 감추지 않는다
-  document.querySelectorAll("[data-with-day]").forEach(function (box) {
-    var day = document.getElementById(box.getAttribute("data-with-day")), field = box.querySelector("input:not([type=hidden])");
-    if (!day) return;
-    function draw() { box.hidden = !day.value && !(field && field.value !== field.defaultValue) && !box.querySelector("[aria-invalid]"); }
-    day.addEventListener("input", draw);
-    day.addEventListener("change", draw);
-    draw();
-  });
   // 올해가 아닌 결재일이면 어느 해 실적인지 그 칸 밑에서 말한다
   document.querySelectorAll("[data-year-of]").forEach(function (say) {
     var day = document.getElementById(say.getAttribute("data-year-of"));

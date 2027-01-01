@@ -66,11 +66,11 @@ def test_longest_overdue_comes_first_in_every_view(user_client, db, monkeypatch)
 ])
 def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck, words, button):
     _today(monkeypatch)
-    o = _opp(db, stage=stage, expected_close=TODAY - timedelta(days=4))  # 예상 수주일이 지났어도 띠의 말이 먼저다
+    o = _opp(db, stage=stage, expected_close=TODAY - timedelta(days=4))  # 결정될 날이 지났어도 띠의 말이 먼저다
     if deck:
         _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=_kim(db).id))
     row, strip = _row(user_client.get(ALL).text, o), _strip(user_client.get(f"/opportunities/{o.id}").text)
-    assert words in row and words.split(". ")[0].rstrip(".") in strip and f">{button}</" in row and button in strip and "예상 수주일이 지났어요" in row
+    assert words in row and words.split(". ")[0].rstrip(".") in strip and f">{button}</" in row and button in strip and "결정될 날이 지났어요" in row
     top = _now(user_client.get("/").text)  # 맨 위로 올라가도 같은 말과 버튼
     big, rest = next_step.for_opportunities(db, _kim(db), [o], TODAY)[o.id].parts
     assert f">{big}</a></h1>" in top and rest in top and f">{button}</" in top and "4일 지났어요" in top

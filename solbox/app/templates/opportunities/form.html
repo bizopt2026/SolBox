@@ -27,7 +27,7 @@
     <input type="hidden" name="progress" value="1">
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만, 350000000 처럼 적어요.", placeholder="예: 3.5억") }}
-      {{ text_field(ont.TERMS.expected_close_ask, "expected_close", form.expected_close, type="date", error=error, help="목록에는 " ~ ont.prop("opportunity", "expected_close") ~ "로 보여요.") }}
+      {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error, help="고객이 결정할 것 같은 날이에요.") }}
       {{ text_field(ont.prop("opportunity", "next_step"), "next_step", form.next_step, error=error, placeholder="예: 수정 견적 회신") }}
       {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
       {% call(err) field_shell(ont.prop("opportunity", "owner"), "owner_user_id", error=error) %}
@@ -75,7 +75,7 @@
     <input type="hidden" name="win" value="1">
     <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", form.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 이 날짜가 있어야 '27 목표 수주 실적에 들어가요.") }}
+      {{ text_field(ont.TERMS.won_approved_ask, "won_approved_on", form.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 이 날짜가 있어야 '27 목표 수주 실적에 들어가요.") }}
       {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", form.won_amount, error=error, help="품의에 적힌 금액이에요. 3.5억, 5천만 처럼 적어요.", placeholder="예: 3.5억") }}
       {{ text_field(ont.prop("opportunity", "won_approval_ref"), "won_approval_ref", form.won_approval_ref, error=error, placeholder="예: 품의 번호", wide=true) }}
       {% call(err) field_shell(ont.prop("opportunity", "joint_win"), "joint_win", help="다른 곳과 함께 수주했으면 체크해요. 금액은 나누지 않고 모두 실적에 넣어요.", error=error) %}
@@ -85,7 +85,7 @@
       {% if winning %}<div class="fld wide"><label for="f-note">{{ ont.prop("opportunity", "close_note") }}</label><textarea id="f-note" name="note" rows="3" maxlength="{{ note_max }}">{{ form.close_note }}</textarea></div>{% endif %}{# 수주로 바꾸는 화면에서 옮겨 온 자리 (모양 규칙 7-9 가). 저장 칸은 사유 메모 그대로 #}
     </div>
   {% endset %}
-  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주" ~ (" · " ~ ont.prop("opportunity", "close_note") if winning else ""), won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
+  {{ fold("수주 확정", "결재일 · 수주 금액 · 품의 근거 · 공동 수주" ~ (" · " ~ ont.prop("opportunity", "close_note") if winning else ""), won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
     "공동 수주" if form.joint_win else "", ont.prop("opportunity", "close_note") if winning and form.close_note else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
   </div>
   <p class="after-save">저장하면 {{ label }} 화면으로 돌아가요.</p>
@@ -94,7 +94,7 @@
      접힌 칸에 오류가 있거나 니즈를 불러온 뒤에만 펴서 연다 (입력 쉽게 2027-01-01) #}
   {% set who = namespace(name="담당 없음") %}{% for _g, members in owners %}{% for u in members if u.id | string == form.owner_user_id | string %}{% set who.name = (u.name or u.username) ~ (" (나)" if u.id == user.id else "") %}{% endfor %}{% endfor %}
   {% set filled = [
-    "금액 " ~ (form.amount | amount_text) if form.amount else "", ont.TERMS.expected_close_short ~ " " ~ (form.expected_close | kdate_text) if form.expected_close else "",
+    "금액 " ~ (form.amount | amount_text) if form.amount else "", ont.prop("opportunity", "expected_close") ~ " " ~ (form.expected_close | kdate_text) if form.expected_close else "",
     "다음 할 일 " ~ form.next_step if form.next_step else "", "날짜 " ~ (form.next_step_due | kdate_text) if form.next_step_due else "",
     ont.label("bm") if form.bm_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types else "",
     "솔루션 " ~ (form.solution_ids | length) ~ "개" if form.solution_ids else "", "고객 니즈 " ~ (form.need_ids | length) ~ "건" if form.need_ids else "",
@@ -121,7 +121,7 @@
   </div>
   {% set rest %}<div class="fgrid">
       {{ text_field(ont.prop("opportunity", "amount"), "amount", form.amount, error=error, help="3.5억, 5천만처럼 적어요.", placeholder="예: 3.5억") }}
-      {{ text_field(ont.TERMS.expected_close_ask, "expected_close", form.expected_close, type="date", error=error, help="목록에는 " ~ ont.prop("opportunity", "expected_close") ~ "로 보여요.") }}
+      {{ text_field(ont.prop("opportunity", "expected_close"), "expected_close", form.expected_close, type="date", error=error, help="고객이 결정할 것 같은 날이에요.") }}
       {{ text_field(ont.prop("opportunity", "next_step"), "next_step", form.next_step, error=error, placeholder="예: 수정 견적 회신") }}
       {{ text_field(ont.prop("opportunity", "next_step_due"), "next_step_due", form.next_step_due, type="date", error=error) }}
       {% set bopts = [("", "선택 안 함")] %}{% for b in bms %}{% set _ = bopts.append((b.id, b.pick_label)) %}{% endfor %}
@@ -142,7 +142,7 @@
         <p class="muted help picker-hint">이 고객의 담당자만 고를 수 있어요. 담당자는 <a href="/customers/{{ customer.id }}#contacts">고객 상세</a>에서 더해요.</p></div>{% endif %}
       {{ text_field(ont.prop("opportunity", "memo"), "memo", form.memo, rows=3) }}
     </div>{% endset %}
-  {{ later("금액 · " ~ ont.TERMS.expected_close_short ~ " · 다음 할 일 · " ~ ont.label("bm") ~ " · 사업방식 · 솔루션 · 니즈 · 담당자 · 메모", rest, filled, ("name", "customer_id", "new_customer", "owner_user_id"), error, more) }}
+  {{ later("금액 · " ~ ont.prop("opportunity", "expected_close") ~ " · 다음 할 일 · " ~ ont.label("bm") ~ " · 사업방식 · 솔루션 · 니즈 · 담당자 · 메모", rest, filled, ("name", "customer_id", "new_customer", "owner_user_id"), error, more) }}
   {% endif %}
   {{ save_bar("/opportunities/" ~ opp.id if opp else (source.url if source else "/opportunities"), "저장" if opp else label ~ " 만들기", after=none if opp else "만들면 " ~ label ~ " 화면이 열리고, 다음에 할 일을 알려 드려요.") }}
 </form>

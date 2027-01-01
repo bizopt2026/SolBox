@@ -96,7 +96,7 @@ def test_won_opportunity_leads_to_convert_and_works(user_client, db):
     from app.models import Contract
     o.won_approved_on = date(2027, 1, 5)
     o.contracts = [Contract(name="계약", customer_id=o.customer_id)]
-    db.commit()  # 품의 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
+    db.commit()  # 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
     assert f'class="button primary" href="/opportunities/{o.id}/convert"' in user_client.get(f"/opportunities/{o.id}").text
     assert user_client.get(f"/opportunities/{o.id}/convert").status_code == 200
 

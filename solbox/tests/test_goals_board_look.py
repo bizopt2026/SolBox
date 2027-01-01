@@ -117,7 +117,7 @@ def test_card_holds_five_things_and_says_trouble_in_words(user_client, db):
     card = _card(page, late)
     assert "견적 보내기" in card and '<span class="num due overdue">2일 지남</span>' in card and "한빛물류" in card and "<b class=\"num\">3억 원</b>" in card and "badge" not in card and "kcard-tell" not in card
     assert '<span class="warn-text">32일째 연락 없음</span>' in _card(page, quiet) and f'href="/opportunities/{quiet.id}?do=next#next-step"' in _card(page, quiet)
-    assert "예상 수주일 지남" in _card(page, past)  # "챙겨야 할 건"에 드는 까닭은 카드에도 적는다
+    assert "결정될 날 지남" in _card(page, past)  # "챙겨야 할 건"에 드는 까닭은 카드에도 적는다
 
 
 def test_phone_opens_one_stage_and_stays_where_the_card_was(user_client, db):
