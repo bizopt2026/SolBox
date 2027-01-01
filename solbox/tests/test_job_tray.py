@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app import job_tray, ontology
-from app.models import AIJob, AIThread, Intake, Opportunity, ResearchReport, ResearchRun
+from app.models import AIJob, AIThread, Intake, Opportunity, ResearchReport, ResearchRun, Solution
 from tests.test_nav_alerts import _job
 from tests.test_team_visibility import _login, _world
 
@@ -82,6 +82,32 @@ def test_failed_work_can_be_done_again_right_there(app, db, world):
     db.expire_all()
     assert p.active_job_id > old.id + 1 and db.get(AIJob, p.active_job_id).status == "pending"
     assert "다시 하기" not in _tray(client)  # 다시 시작했으면 쉰다
+
+
+def test_old_failure_rests_once_the_same_work_was_asked_again(app, db, world, admin_client):
+    """솔루션 소개 초안과 활동 기록 정리: 같은 일을 다시 맡겼으면 옛 실패 줄에는 "다시 하기"가 없다. 다른 솔루션이나 다른 메모의 실패는 그대로 다시 할 수 있다."""
+    kim = world["kim"]
+    app.state.settings.ai_worker_enabled = True
+    one, two = Solution(name="가상 솔루션"), Solution(name="둘째 솔루션")
+    db.add_all([one, two])
+    db.flush()
+    first = _job(db, "solution_draft", "failed", kim, solution_id=one.id)
+    memo = _job(db, "activity_structure", "failed", kim, raw_text="가상 메모")
+    db.commit()
+    client = _login(app, "kim")
+    posts = lambda: re.findall(r'<form method="post" action="([^"]+)">', _tray(client))  # noqa: E731
+    assert sorted(posts()) == [f"/activities/draft/{memo.id}/retry", f"/solutions/{one.id}/draft"]
+    other = _job(db, "solution_draft", "failed", kim, solution_id=two.id)
+    _job(db, "activity_structure", "failed", kim, raw_text="다른 메모")
+    db.commit()
+    assert f"/solutions/{one.id}/draft" in posts() and f"/activities/draft/{memo.id}/retry" in posts() and len(posts()) == 4
+    _job(db, "solution_draft", "done", kim, solution_id=one.id)
+    again = _job(db, "activity_structure", "failed", kim, raw_text="가상 메모")
+    db.commit()
+    assert f"/solutions/{one.id}/draft" not in posts() and f"/solutions/{two.id}/draft" in posts()
+    assert f"/activities/draft/{memo.id}/retry" not in posts() and f"/activities/draft/{again.id}/retry" in posts()
+    page = admin_client.get("/admin/jobs").text
+    assert f"/solutions/{one.id}/draft" not in page and f"/solutions/{two.id}/draft" in page and first.id < other.id
 
 
 def test_again_keeps_the_instruction_and_rests_while_ai_is_off(app, db, world):
