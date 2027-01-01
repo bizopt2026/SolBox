@@ -1844,8 +1844,18 @@
       line.textContent = names.join(", ") || "안 골랐어요";
       line.classList.toggle("muted", !names.length);
     };
-    asks.forEach(function (sel) { sel.addEventListener("change", draw); });
-    row.addEventListener("change", draw);
+    // 새 고객이 미리 골라져 있었으면(cust_auto "1") 이 줄에서 있는 고객을 고를 때 그쪽을 따른다: 새로 만들지 않는다. 모두 풀면 위의 답으로 돌아간다. 나중에 고른 쪽이 이긴다 (서버도 같은 규칙: customer_links.answers)
+    var sole = asks.length === 1 ? asks[0] : null, auto = sole && form.querySelector('[name="' + sole.name.replace("pick", "auto") + '"]');
+    var follow = auto && auto.value === "1", said = sole && sole.value, first = auto && auto.value;
+    asks.forEach(function (sel) { sel.addEventListener("change", function () { if (follow) { auto.value = first = ""; said = sole.value; } draw(); }); });
+    row.addEventListener("change", function () {
+      if (follow) {
+        var on = row.querySelectorAll('input[name="customer_ids"]:checked');
+        sole.value = !on.length ? said : on.length === 1 ? on[0].value : "";
+        auto.value = on.length ? "1" : first;
+      }
+      draw();
+    });
     draw();
   });
 

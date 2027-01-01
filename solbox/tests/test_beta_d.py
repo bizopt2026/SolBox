@@ -175,7 +175,7 @@ def test_ai_off_every_ai_action_says_so(admin_client, db):
     s = _make_solution_with_file(db)
     page = admin_client.get("/activities/new").text
     assert 'data-ai-blocked="off"' in page and "AI 꺼짐" in page
-    assert re.search(r'class="primary">그대로 저장</button>', page)
+    assert re.search(r'class="primary">정리하지 않고 저장</button>', page)
     assert re.search(r'formaction="/activities/draft" disabled aria-disabled="true"[^>]*>AI로 정리', page)
     page = admin_client.get(f"/solutions/{s.id}").text
     assert re.search(r'<button type="submit" disabled aria-disabled="true"[^>]*>AI로 소개 초안 만들기', page) and 'data-ai-blocked="off"' in page

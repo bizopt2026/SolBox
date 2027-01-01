@@ -35,6 +35,7 @@
   <div class="fld cust-ask">
     <label for="f-cust_pick_{{ loop.index0 }}">{{ q.name }}</label>
     <input type="hidden" name="cust_name_{{ loop.index0 }}" value="{{ q.name }}">
+    <input type="hidden" name="cust_auto_{{ loop.index0 }}" value="{{ "1" if q.pick == "new" and f.customer_asks | length == 1 and not f.selected.customer }}">{# "새 고객으로 만들기"를 화면이 미리 골랐다: 아래 고객 줄에서 있는 고객을 고르면 그 고객으로 바뀐다 (customer_links.answers) #}
     <select id="f-cust_pick_{{ loop.index0 }}" name="cust_pick_{{ loop.index0 }}" aria-describedby="h-cust_pick_{{ loop.index0 }}">
       <option value="">고르지 않음 (잇지 않아요)</option>
       <option value="new"{% if q.pick == "new" %} selected{% endif %}>새 고객으로 만들기</option>
@@ -101,7 +102,7 @@
   {% endfor %}
   {% if f.contacts is not none %}
   {% if compact %}{% set here = (f.contacts.options | selectattr("checked") | map(attribute="label") | list) + (f.contacts.new_people | selectattr("checked") | map(attribute="label") | list) %}{% set more_people = f.contacts.new_people | rejectattr("checked") | map(attribute="label") | list %}<details class="known" data-known{% if f.contacts.ambiguous %} open{% endif %}>
-  <summary><span class="known-l">{{ ont.prop("activity", "contacts") }}</span> <span class="known-v">{% if here %}{{ here | join(", ") }}{% else %}<span class="muted">안 골랐어요</span>{% endif %}{% if f.contacts.new_people | selectattr("checked") | list %}<small>{{ f.contacts.new_people | selectattr("checked") | map(attribute="label") | join(", ") }}: 저장하면 새 담당자로 더해요</small>{% endif %}{% if more_people %}<small>회의에 나온 새 사람: {{ more_people | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if here else "고르기" }}</span></summary>{% endif %}
+  <summary><span class="known-l">{{ ont.prop("activity", "contacts") }}</span> <span class="known-v">{% if here %}{{ here | join(", ") }}{% else %}<span class="muted">비워 두어도 돼요</span>{% endif %}{% if f.contacts.new_people | selectattr("checked") | list %}<small>{{ f.contacts.new_people | selectattr("checked") | map(attribute="label") | join(", ") }}: 저장하면 새 담당자로 더해요</small>{% endif %}{% if more_people %}<small>회의에 나온 새 사람: {{ more_people | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if here else "고르기" }}</span></summary>{% endif %}
   <div class="attendee-picker" id="attendees">
     <input type="hidden" name="contact_field" value="1">
     <fieldset class="picker" data-field="contact_ids">

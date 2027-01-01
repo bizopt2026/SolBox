@@ -115,4 +115,4 @@ def test_new_activity_page_when_ai_is_off(user_client):
     assert body.count('class="notice') == 0 and body.count('class="ai-off-line"') == 1  # 6차 F1: 꺼진 날은 노란 상자 대신 카드 밑 흐린 한 줄
     assert body.index('name="raw_text"') < body.index('class="ai-off-line"')
     bar = _bar(page)
-    assert re.search(r'class="primary">그대로 저장', bar) and "disabled" in bar
+    assert re.search(r'class="primary">정리하지 않고 저장', bar) and "disabled" in bar

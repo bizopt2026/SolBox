@@ -433,6 +433,14 @@ def _memo_batch_notice(value: str) -> Notice | None:
     return Notice("warn" if unlinked or off or unseen else "ok", " ".join(parts)) if parts else None
 
 
+def _memo_kept_notice(value: str) -> Notice | None:
+    """`<잇지 못한 고객 이름>` → "원문만 보관"을 누른 뒤: 누가 무엇을 보는지 함께 말한다 (2027-01-01)."""
+    n = _numbers(value, 1)
+    if n is None:
+        return None
+    return Notice("warn" if n[0] else "ok", "원문만 보관했어요. 원문은 나만 볼 수 있어요. 팀에게는 제목, 고객, 날짜만 보여요." + (" 적은 고객은 등록된 고객이 아니라 잇지 않았어요." if n[0] else ""))
+
+
 def _memo_skipped_notice(value: str) -> Notice | None:
     n = _numbers(value, 1)
     if not n or not n[0]:
@@ -482,6 +490,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "ai_bulk": _bulk_notice,
     "bm_idea_held": _idea_held_notice,
     "memo_batch": _memo_batch_notice,
+    "memo_kept": _memo_kept_notice,
     "memo_skipped": _memo_skipped_notice,
     "review_done": _review_done_notice,
     "stage": _stage_notice("stage"),
