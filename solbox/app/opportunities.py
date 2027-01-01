@@ -505,7 +505,7 @@ def win_notice(opp: Opportunity, before: dict, today, head: str = "", guess: boo
     if head and (year is None or year == today.year or "won_approved_on" not in changed) and not guess:
         return "won_converted" if head == "project" else f"opportunity_stage.{opp.stage}"
     if not head:
-        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "joint" if opp.joint_win else "alone"
+        head = "date" if "won_approved_on" in changed or not changed else "amount" if "won_amount" in changed else "partner" if "joint_win" not in changed else "joint" if opp.joint_win else "alone"
         if head == "date" and year == today.year and not guess:
             return "opp_win_saved"
     return "opp_win." + "-".join([head, str(year) if year and year != today.year else "now" if year else "wait", *(["guess"] if guess else [])])

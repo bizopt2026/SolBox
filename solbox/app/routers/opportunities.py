@@ -638,14 +638,15 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
         return _detail_page(request, db, user, opp, status_code=409, ns_conflict=conflict, **shown)
     if problem:
         return _detail_page(request, db, user, opp, status_code=400, ns_error=problem, **shown)
-    before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
+    before, mark = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}, said.newest(db, opp)
+    same = all((getattr(opp, name) or None) == (value or None) for name, value in values.items())  # 그대로 다시 저장했다
     for name, value in values.items():
         setattr(opp, name, value)
     db.commit()
     db.refresh(opp)
     mirror.sync(opp)
     resync_objects(db, mirror, opps.dependents(db, opp))
-    return notices.redirect(f"/opportunities/{opp.id}", notice if isinstance(notice, str) else notice(before))
+    return notices.redirect(said.saved_url(db, opp, user, mark), "opp_same" if same else notice if isinstance(notice, str) else notice(before))
 
 
 def _undo_small(db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, fields: tuple[str, ...], key: str):

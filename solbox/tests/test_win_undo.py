@@ -63,13 +63,26 @@ def test_values_from_before_come_back(world, db):
 
 
 def test_joint_mark_turned_off_while_winning_comes_back(world, db):
-    """수주로 바꾸며 공동 수주 표시를 껐으면 표시와 금액이 함께 돌아온다. 함께한 곳의 이름은 이력에 없어 다시 적어야 한다고 미리 말한다."""
+    """수주로 바꾸며 공동 수주 표시를 껐으면 표시와 함께한 곳, 금액이 함께 돌아온다."""
     me, o = world["me"], _opp(db, world, stage="negotiating", won_amount=100000000, joint_win=True, joint_with="협력사")
     ask, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억")).text)
     assert _state(db, o)[3:5] == (False, "")
-    assert ask == "협상으로 되돌릴까요? 방금 적은 결재일은 지워지고 금액, 공동 수주 표시는 적기 전 값으로 돌아가요. 함께한 곳을 적어 뒀으면 다시 적어야 해요."
+    assert ask == "협상으로 되돌릴까요? 방금 적은 결재일은 지워지고 금액, 공동 수주 표시, 함께한 곳은 적기 전 값으로 돌아가요."
     me.post(f"/opportunities/{o.id}/stage", data=fields)
-    assert _state(db, o)[:5] == ("negotiating", None, 100000000, True, "")
+    assert _state(db, o)[:5] == ("negotiating", None, 100000000, True, "협력사")
+
+
+def test_partner_changed_while_winning_comes_back_and_later_edits_stay(world, db):
+    me, o = world["me"], _opp(db, world, stage="negotiating", joint_win=True, joint_with="협력사")
+    ask, fields = _undo(me.get(_win(me, o, joint_win="on", joint_with="다른 협력사")).text)
+    assert ask == "협상으로 되돌릴까요? 함께한 곳은 적기 전 값으로 돌아가요."
+    me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o)[:5] == ("negotiating", None, None, True, "협력사")
+    _, fields = _undo(me.get(_win(me, o, won_approved_on="2027-01-04", won_amount="3.2억", joint_win="on", joint_with="협력사")).text)
+    me.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-04", "won_amount": "3.2억", "joint": "1", "joint_win": "on", "joint_with": "나중 협력사"})
+    me.post(f"/opportunities/{o.id}/stage", data=fields)  # 수주 뒤에 함께한 곳만 고쳤으면 단계만 돌아가고 적힌 값은 모두 둔다
+    s = _state(db, o)
+    assert (s[0], str(s[1]), s[2], s[4]) == ("negotiating", "2027-01-04", 320000000, "나중 협력사")
 
 
 def test_joint_partner_stays_when_the_mark_was_not_touched(world, db):

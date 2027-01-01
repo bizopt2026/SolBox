@@ -357,7 +357,7 @@ def close_reasons(stage: str) -> dict[str, str]:
 
 # 영업기회 진행 칸 중 바뀌면 이력(opportunity_field_changes)에 남는 칸 (메모·이름 같은 자유 글은 넣지 않는다)
 OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
-                              "won_approved_on", "won_amount", "joint_win")  # 뒤 셋: '27 목표 수주 확정 칸 (2026-12-15)
+                              "won_approved_on", "won_amount", "joint_win", "joint_with")  # 뒤 넷: '27 목표 수주 확정 칸 (2026-12-15, 함께한 곳은 2027-01-01)
 
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
 GOAL_TEAM_NAME = "사업개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)

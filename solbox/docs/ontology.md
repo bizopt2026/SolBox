@@ -473,7 +473,7 @@
 |---|---|---|
 | 사업 방향 | 상태·합의 내용 (`STRATEGY_TRACKED_FIELDS`) | `workspace_changes` |
 | 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
-| 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
+| 영업기회 | 단계 / 금액·예상 수주일·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
 | 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
 | 솔루션 | 준비 단계·분야(그때의 이름) | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
