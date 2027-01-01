@@ -88,7 +88,7 @@ def test_the_dotted_line_means_only_unchecked_ai_text():
 
 
 UNCHECKED = ["opportunities/_brief.html", "opportunities/_ai.html", "opportunities/analysis.html", "bms/detail.html", "dept_opps/detail.html", "dept_opps/themes.html",
-             "solutions/detail.html", "solutions/form.html", "activities/draft.html", "activities/_review.html", "proposals/_directions.html", "reports/_draft.html",
+             "solutions/_dept_ai.html", "solutions/form.html", "activities/draft.html", "activities/_review.html", "proposals/_directions.html", "reports/_draft.html",
              "reports/_notes.html", "reports/_result.html", "intake/detail.html"]
 
 
