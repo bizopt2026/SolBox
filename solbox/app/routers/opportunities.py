@@ -167,7 +167,7 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
         history=opps.history_rows(db, opp, now), history_shown=opps.HISTORY_SHOWN, open_fus=opps.open_follow_ups(opp),
         owner_team=teams.team_name(opp.owner), checks=oai.check_view(opp), ai_job=oai.pending_job(db, opp.id), insight=(insight := oai.latest_insight(db, opp.id)), ai_failed=oai.failed_review(db, opp.id, insight),
         ai_rows=oai.suggestion_rows(db, opp, insight, now),
-        step_dates={s: ui.near_date(d, now) for s, d in opps.stage_dates(opp).items()},
+        step_dates={s: ui.short_date(d, now) for s, d in opps.stage_dates(opp).items()},
         step_skipped=opps.skipped_stages(opp),  # 단계 이력에 없는 지난 단계만 "건너뜀" (8차 비평 F1; 확인 0개는 "확인 0/n" 으로만)
         contact=contact_history.history(db, opp.customer, limit=OPP_CONTACT_SHOWN) if opp.customer else ([], 0),  # 그 고객의 최근 접촉 (6차 F4)
         last_touch=touch,

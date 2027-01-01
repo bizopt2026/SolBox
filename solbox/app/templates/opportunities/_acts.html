@@ -10,7 +10,7 @@
   {% else %}<p class="muted look-none">아직 없어요.</p>{% endif %}
 </section>{% endif %}{% endmacro %}
 {% call(i) rows_of(acts, "rel-R6-activity") %}
-  <time>{{ ui.near_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
+  <time>{{ ui.short_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.badge %} <span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}
   {% set gist = ui.first_line(i.obj.summary_md, 60) if not i.badge else "" %}<small>{{ [ont.ACTIVITY_KINDS.get(i.obj.kind, ""), gist] | select | join(" · ") }}</small></div>
 {% endcall %}

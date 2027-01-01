@@ -41,15 +41,22 @@ def _eok_text(value: int) -> str:
 
 
 def format_amount(value: int | None) -> str:
-    """표시: 1억 이상 "3.5억"(소수 둘째 자리까지), 1만 이상 "5,000만", 그 밑 "9,000원". None 이면 빈 글."""
+    """표시: 소리 내어 읽는 대로 "1,234억 5천만 원", "7천만 원", "2,500만 원". 1만 원 밑 자리는 반올림하고, 1만 원보다 작으면 "9,000원". None 이면 빈 글.
+
+    화면, AI 에게 보내는 글, 지식 사본이 같이 쓴다. 만 원 단위로 떨어지는 금액은 이 글을 parse_amount 로 다시 읽으면 같은 값이다."""
     if value is None:
         return ""
-    if value >= _MAN:
-        man = int((Decimal(value) / _MAN).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-        if value >= _EOK or man >= _MAN:
-            return _eok_text(value)
-        return f"{man:,}만"
-    return f"{value:,}원"
+    man = int((Decimal(value) / _MAN).quantize(Decimal(1), rounding=ROUND_HALF_UP)) if value >= _MAN else 0
+    if not man:
+        return f"{value:,}원"
+    eok, rest = divmod(man, _EOK // _MAN)
+    small = "" if not rest else f"{rest // 1000}천만" if rest % 1000 == 0 else f"{rest:,}만"
+    return " ".join(x for x in (f"{eok:,}억" if eok else "", small, "원") if x)
+
+
+def chart_amount(value: int | None) -> str:
+    """그래프 막대 위처럼 자리가 좁은 곳의 짧은 글: "12.35억"(소수 둘째 자리까지). 눈금("5억")과 같은 단위. 정확한 금액은 풍선말과 표에 format_amount 로 있다."""
+    return _eok_text(value) if value and value >= _EOK else format_amount(value)
 
 
 def edit_text(value: int | None) -> str:

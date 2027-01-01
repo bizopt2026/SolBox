@@ -2,7 +2,7 @@
    값: opp, owner_team, close_reason, came_from, today #}
 {% set edit = "/opportunities/" ~ opp.id ~ "/edit" %}
 {% macro row(name, label, value, always=false) %}{% if value or always %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="muted">안 적음</span> <a href="{{ edit }}#f-{{ name }}">적기</a>{% endif %}</dd></div>{% endif %}{% endmacro %}
-{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.near_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
+{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.short_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
 {% set owner_v %}{% if opp.owner %}{{ opp.owner.name or opp.owner.username }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} <small class="muted">{{ owner_team }}</small>{% endif %}{% endif %}{% endset %}
 {% set contacts_v %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
 {% set bm_v %}{% if opp.bm %}<a href="/bms/{{ opp.bm_id }}">{{ opp.bm.name }}</a>{% endif %}{% endset %}

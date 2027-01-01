@@ -40,7 +40,7 @@ def _form_page(request: Request, db: Session, form: dict, customer: Customer | N
 
 
 def _contact_line(db: Session, customer: Customer, today) -> str:
-    """상세 제목 밑 한 줄: "마지막 접촉 24일 전 · 진행 중 영업기회 2건 (합계 4억)" (영업 A 단계). 둘 다 없으면 빈 글 (줄을 그리지 않는다)."""
+    """상세 제목 밑 한 줄: "마지막 접촉 24일 전 · 진행 중 영업기회 2건 (합계 4억 원)" (영업 A 단계). 둘 다 없으면 빈 글 (줄을 그리지 않는다)."""
     from app import money
 
     last = relations.latest_activity_dates(db, "customer", [customer.id]).get(customer.id)
