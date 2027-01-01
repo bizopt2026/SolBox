@@ -46,7 +46,7 @@ def test_late_filter_tells_about_late_follow_ups(app, db):
     for query, n, view in (("", 2, "all"), ("&who=mine", 1, "mine"), ("&who=team", 2, "team"), ("&view=board", 2, "all")):
         page = c.get(f"/opportunities?stale=late{query}").text
         href = f"/follow-ups?view={view}&amp;status=overdue"
-        assert f'<a href="{href}">활동 기록의 지난 할 일 {n}건</a>도 있어요.' in page, query
+        assert f'<a href="{href}">활동 기록의 지난 할 일 {n}건도 있어요</a>' in page, query
         listed = c.get(href.replace("&amp;", "&")).text
         assert listed.count('data-fu="') == n or listed.count("fu todo") == n, query
         assert "B팀할일" not in listed

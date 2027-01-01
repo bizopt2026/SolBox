@@ -17,7 +17,7 @@
 <section class="goal-row" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
   <div class="goal-line">
   <div class="goal-name"><h2 id="h-goal-{{ m.code }}">{{ m.label }}</h2>{% if (m.due.month, m.due.day) != (12, 31) %}<small>{{ m.due.month }}월 {{ m.due.day }}일까지{% if m.due < today %} · 지났어요{% endif %}</small>{% endif %}</div>
-  <p class="goal-now"><b class="num">{{ m.done if not m.money and not m.pending else shown(m, m.done) }}</b>{% if not m.pending and not data.results %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}</p>
+  <p class="goal-now"><b class="num">{{ m.done if not (m.money or m.pending or data.results) else shown(m, m.done) }}</b>{% if not m.pending and not data.results %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}</p>
   {% if data.results %}{# 목표가 없는 지난해: 견줄 값이 없어 막대도 글도 없이 실적만 #}
   {% elif m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대를 빼고 실적만 보인다 #}
   <p class="goal-bar muted">목표를 다시 정하고 있어요</p>
