@@ -3353,3 +3353,4 @@ a.fl-v:hover { color: var(--brand); }
 .detail-look .about > * + * { margin-top: var(--s2); }
 .why-these { margin-top: var(--s2); }
 .need-it { color: var(--warn); }  /* 계약의 빈 값: 계약서를 보고 채울 칸 */
+.need-say { margin: 0; font-size: var(--fs-card); line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }  /* 니즈 상세의 첫 글: 고객이 말한 그대로 */

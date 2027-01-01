@@ -215,7 +215,7 @@ def test_project_leads_with_writing_a_record(world, db):
     page = world["me"].get(f"/projects/{p.id}").text
     strip = _strip(page)
     assert f'class="button primary" href="/activities/new?project_id={p.id}"' in strip and "제안 만들기" in strip
-    assert len(_blue(page)) == 1 and 'class="bizflow"' in page
+    assert len(_blue(page)) == 1 and 'id="h-key"' in page
 
 
 def _contract(db, w, **kw):

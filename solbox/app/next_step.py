@@ -533,7 +533,7 @@ def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, 
         elif len(have) == 1:
             out[p.id] = NextStep("propose", "이 솔루션으로 제안해요.", "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={have[0].id}"), add, when="솔루션 1개")
         else:
-            out[p.id] = NextStep("pick", "제안할 솔루션을 골라요.", "솔루션 고르기", url, Action("솔루션 고르기", f"/solutions?view=table&partner_id={p.id}"), add, when=f"솔루션 {len(have)}개")
+            out[p.id] = NextStep("pick", "제안할 솔루션을 골라요.", "솔루션 고르기", url, Action("솔루션 고르기", f"{url}#solutions"), add, when=f"솔루션 {len(have)}개")
     return out
 
 
