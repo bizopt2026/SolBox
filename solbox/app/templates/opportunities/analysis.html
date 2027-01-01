@@ -77,10 +77,10 @@
 <section class="stage-stay" aria-labelledby="h-stages">
   <div class="hsec-head"><h2 id="h-stages">어디서 오래 걸리나</h2></div>
   {{ say(read.stage) }}
-  <div class="tablewrap"><table class="list-table keep-head">
+  <div class="tablewrap"><table class="list-table label-table">
     <thead><tr><th>단계</th><th class="num">평균 머문 날 (가운데 값)</th><th class="num">지금 머무는 건</th><th class="num">다음 단계로</th><th class="num">실패로</th><th class="num">떠난 건수</th></tr></thead>
-    <tbody>{% for r in s.stages %}<tr><td>{{ stage_mark(r.stage) }}</td><td class="num">{% if r.stage == read.stage.at %}<b>{{ days(r.avg) }}</b>{% else %}{{ days(r.avg) }}{% endif %}{% if r.median is not none %} ({{ days(r.median) }}){% endif %}</td>
-      <td class="num">{% if r.current_n %}{{ days(r.current_avg) }} · {{ r.current_n }}건{% else %}–{% endif %}</td><td class="num">{{ pct(r.forward) }}</td><td class="num">{{ pct(r.lost) }}</td><td class="num">{{ r.n }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in s.stages %}<tr><td>{{ stage_mark(r.stage) }}</td><td class="num" data-l="평균">{% if r.stage == read.stage.at %}<b>{{ days(r.avg) }}</b>{% else %}{{ days(r.avg) }}{% endif %}{% if r.median is not none %} ({{ days(r.median) }}){% endif %}</td>
+      <td class="num" data-l="지금">{% if r.current_n %}{{ days(r.current_avg) }} · {{ r.current_n }}건{% else %}–{% endif %}</td><td class="num" data-l="다음 단계로">{{ pct(r.forward) }}</td><td class="num" data-l="실패로">{{ pct(r.lost) }}</td><td class="num" data-l="떠난 건수">{{ r.n }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if s.excluded %}<p class="muted small">단계 이력이 쌓이기 전 구간 {{ s.excluded }}건은 머문 날에서 뺐어요.</p>{% endif %}
 </section>
@@ -94,12 +94,12 @@
   {% if ai_job %}{% with job = ai_job, period = s.period %}{% include "opportunities/_insight_job.html" %}{% endwith %}{% endif %}
   {% if ai_done and (ai_done.failed_only or ai_done.failed_after) and not ai_job %}<p class="error">지난 AI 해석이 실패했어요. 다시 받아 주세요 (계속 실패하면 관리 › AI 작업에서 까닭을 볼 수 있어요).</p>{% endif %}
   {% if read_done %}
-  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b></p>
+  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED_NUMBERS }}</b></p>
   {% if ai_done.numbers_hash != s.numbers_hash %}<p class="warn-text">그 뒤 숫자가 바뀌었어요. 다시 받으면 지금 숫자로 정리해요.</p>{% endif %}
   {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
   {% for key, title in (("highlights", "주목할 점"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
   {% if ai_done.causes %}<details class="ai-causes"><summary>원인 추정 보기</summary><ul>{% for x in ai_done.causes %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
-  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{{ ai_done.start }} ~ {{ ai_done.end }} 숫자만 썼어요</p></div>
+  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{% if ai_done.start and ai_done.end %}{{ ui.iso_date_text(ai_done.start, today) }} ~ {{ ui.iso_date_text(ai_done.end, today) }} 숫자만 썼어요{% else %}위의 숫자만 썼어요{% endif %}</p></div>
   {% elif not ai_job %}<div class="ai-ask"><p class="muted">이 숫자를 AI가 읽고 주목할 점을 정리해요.</p>{{ ask_ai("AI 해석 받기", "") }}</div>{% endif %}
 </section>{% endif %}
 
@@ -111,10 +111,10 @@
 {% if show_teams %}
 <section class="card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀별 비교</h2>
-  <div class="tablewrap"><table class="list-table team-table keep-head">
+  <div class="tablewrap"><table class="list-table team-table label-table">
     <thead><tr><th>팀</th><th class="num">진행 중</th><th class="num">수주 / 실패</th><th class="num">수주율</th>{% for st in ont.OPPORTUNITY_OPEN_STAGES %}<th class="num">{{ ont.OPPORTUNITY_STAGES[st] }}에 머문 날</th>{% endfor %}<th class="num">챙겨야 할 건</th></tr></thead>
-    <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num">{{ t.won }} / {{ t.lost }}</td><td class="num">{{ pct(t.win_rate) }}</td>
-      {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num">{{ t.stale }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num" data-l="진행 중">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num" data-l="수주 / 실패">{{ t.won }} / {{ t.lost }}</td><td class="num" data-l="수주율">{{ pct(t.win_rate) }}</td>
+      {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num" data-l="{{ ont.OPPORTUNITY_STAGES[st] }}에 머문 날">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num" data-l="챙겨야 할 건">{{ t.stale }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="muted small">팀은 지금 담당의 팀으로 세요. 사람이 팀을 옮기면 그 사람의 옛 건도 함께 옮겨 가요.</p>
 </section>

@@ -76,3 +76,34 @@ def shown_text(text: str | None) -> str:
         return format_amount(parse_amount(text))
     except ValueError:
         return text or ""
+
+
+_COEF = r"(?=\d)(?:\d{1,4}[ \t]*[천백십][ \t]*)*(?:\d[\d,]*(?:\.\d+)?)?"  # 단위 앞의 수: "3,500", "1.2", "5천", "1천 2백"
+_SPOKEN = re.compile(rf"(?<![\d.,])(?:({_COEF})[ \t]*조)?[ \t]*(?:({_COEF})[ \t]*억(?:[ \t]*(\d)[ \t]*천(?![ \t]*(?:[만원명개건대곳]|\d)))?)?[ \t]*(?:({_COEF})[ \t]*만)?(?:[ \t]*({_COEF})(?=[ \t]*원))?")
+_TENS = {"천": 1000, "백": 100, "십": 10}
+
+
+def _coef(text: str) -> Decimal:
+    total, rest = Decimal(0), re.sub(r"[ \t,]", "", text)
+    for n, unit in re.findall(r"(\d+)([천백십])", rest):
+        total += int(n) * _TENS[unit]
+    tail = re.sub(r"\d+[천백십]", "", rest)
+    return total + Decimal(tail) if tail else total
+
+
+def one_number(text: str) -> str:
+    """글 속의 읽는 대로 적은 금액을 숫자 하나로: "1억 2천만 원" → "1.2억 원", "7천만 원" → "7000만 원", "3만 5천 원" → "35000 원". 가장 큰 단위로 적는다.
+    이미 숫자 하나인 것("1.2억", "3,500만 원")은 그대로 둔다. 숫자를 견주는 검사는 먼저 이것을 거친다: 거치지 않으면 "1"과 "2"로 따로 읽혀 확인하지 않은 금액이 지나간다."""
+    def plain(m: re.Match) -> str:
+        jo, eok, cheon, man, won = m.groups()
+        parts = [(x, u) for x, u in ((jo, 10 ** 12), (eok, _EOK), (f"{cheon}000" if cheon else None, _MAN), (man, _MAN), (won, 1)) if x]
+        if not parts or (len(parts) == 1 and not re.search("[천백십]", parts[0][0])):
+            return m[0]
+        total = sum(_coef(x) * u for x, u in parts)
+        unit, name = next((u, n) for u, n in ((10 ** 12, "조"), (_EOK, "억"), (_MAN, "만"), (1, "")) if any(u == p for _x, p in parts))
+        if unit == _MAN and won:
+            unit, name = 1, ""
+        body = m[0].strip(" \t")  # 앞뒤 빈칸은 그대로
+        return m[0].replace(body, f"{(total / unit).normalize():f}{name}")
+
+    return _SPOKEN.sub(plain, text or "")

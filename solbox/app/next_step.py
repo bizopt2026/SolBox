@@ -627,7 +627,7 @@ def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportun
         return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, who)
     def by_day(first) -> tuple[str, str, bool]:
         late = first.due is not None and first.due < today
-        when = "" if first.due is None else f"{(today - first.due).days}일 지났어요" if late else "오늘까지" if first.due == today else f"{ui.short_date(first.due, today)}까지"
+        when = "" if first.due is None else f"{(today - first.due).days}일 지났어요" if late else f"{ui.relative_due(first.due, today).text}까지"  # 아래 할 일 목록의 배지와 같은 말: 오늘·내일·1월 4일
         return ui.first_line(first.task, TASK_SHOWN) or first.task, when, late
 
     def finish(f, confirm: str = "") -> Action:

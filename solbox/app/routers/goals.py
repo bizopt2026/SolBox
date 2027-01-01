@@ -34,5 +34,5 @@ def goal_progress(request: Request, year: str = "", user: User = Depends(require
         same = {"won"} if band.code.startswith("goal_first_") else set()
         asks = {code: a._replace(label="", href="") if code in same or a.href == band.primary.href else a for code, a in asks.items()}
     marks = {m.code: at for m in (data["metrics"] if data else []) if (at := goals.mark(data, m, now)) is not None}
-    return render(request, "goals/progress.html", data=data, year=picked, home_year=goals.default_year(now), other_years=[y for y in ys if y != picked], gaps_shown=goals.GAPS_SHOWN, marks=marks, money=money, today=now,
+    return render(request, "goals/progress.html", data=data, year=picked, home_year=goals.default_year(now), other_years=[y for y in ys if y != picked], gaps_shown=goals.GAPS_SHOWN, fix_label=goals.fix_label, marks=marks, money=money, today=now,
                   ns=band, asks=asks, year_line=goals.year_line(data, now) if data else "", partial=not visibility.sees_all(user), team=ontology.GOAL_TEAM_NAME)

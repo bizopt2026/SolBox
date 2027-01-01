@@ -91,3 +91,24 @@ def test_edit_text_round_trips(value, text):
 def test_a_typed_amount_is_shown_the_same_way_outside_its_box(typed, shown):
     """접힌 줄과 글로 보이는 값도 같은 글이고, 읽을 수 없는 글은 적은 그대로 보인다."""
     assert money.shown_text(typed) == shown
+
+
+@pytest.mark.parametrize("text, plain", [
+    ("1억 2천만 원", "1.2억 원"), ("7천만 원", "7000만 원"), ("1,234억 5천만 원", "1234.5억 원"), ("3억 4,567만 원", "3.4567억 원"), ("1억2천만원", "1.2억원"), ("2억 5천 정도", "2.5억 정도"),
+    ("1조 2천억 원", "1.2조 원"), ("2백만 원", "200만 원"), ("1천 2백만 원", "1200만 원"), ("3만 5천 원", "35000 원"), ("7천 원", "7000 원"), ("10억 원", "10억 원"),
+    # 이미 숫자 하나인 것과 금액이 아닌 것은 그대로
+    ("1.2억", "1.2억"), ("3,500만 원", "3,500만 원"), ("350,000,000원", "350,000,000원"), ("12,000만 원", "12,000만 원"), ("2027년 3월 2일 10:00", "2027년 3월 2일 10:00"), ("차 120대, 3곳", "차 120대, 3곳"),
+    ("", ""), ("만 원", "만 원"), ("억 소리", "억 소리"),
+    ("설치비 1억 2천만 원~1억 5천만 원", "설치비 1.2억 원~1.5억 원"), ("첫 줄 3\n2천만 원", "첫 줄 3\n2000만 원"),
+])
+def test_a_spoken_amount_becomes_one_number(text, plain):
+    """숫자 검사는 "1억 2천만 원" 과 "1.2억" 을 같은 값으로 본다. 두 번 바꿔도 같다."""
+    assert money.one_number(text) == plain and money.one_number(plain) == plain
+
+
+def test_every_shown_amount_reads_as_one_number():
+    import re
+
+    for value in (1_234_500_000_00, 70_000_000, 120_000_000, 25_000_000, 9_000, 3_456_780_000, 100_000_000, 999_990_000):
+        plain = money.one_number(money.format_amount(value))
+        assert len(re.findall(r"\d+(?:[.,]\d+)*", plain)) == 1 and money.parse_amount(plain) == money.parse_amount(money.format_amount(value)), plain

@@ -11,7 +11,7 @@
 {% else %}
 {% include "_next_step.html" %}
 {% macro shown(m, v) %}{% if m.money %}{{ money.format_amount(v) or "0원" }}{% else %}{{ v }}건{% endif %}{% endmacro %}
-{% macro gap(g) %}<li><span><b>{{ g.name }}</b> <span class="warn-text">{{ g.why }}</span></span> <a href="{{ g.url }}" aria-label="고치기: {{ g.name | truncate(60) }}">고치기</a></li>{% endmacro %}
+{% macro gap(g) %}<li><span><b>{{ g.name }}</b> <span class="warn-text">{{ g.why }}</span></span> <a href="{{ g.url }}" aria-label="{{ fix_label(g) }}: {{ g.name | truncate(60) }}">{{ fix_label(g) }}</a></li>{% endmacro %}
 <div class="goal-rows">
 {% for m in data.metrics %}{% set ask, at = asks.get(m.code), marks.get(m.code) %}
 <section class="goal-row" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">

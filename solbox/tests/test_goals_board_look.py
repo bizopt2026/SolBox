@@ -138,3 +138,20 @@ def test_board_without_cards_shows_the_way(user_client, db):
     page = user_client.get("/opportunities?view=board&q=없는말").text
     assert "조건에 맞는 항목이 없어요." in page and 'href="/opportunities?view=board">조건 지우기' in page
     assert ">급한 순<" not in user_client.get("/opportunities?view=board").text  # 보드는 순서가 정해져 있어 고를 정렬이 없다
+
+
+def test_analysis_tables_name_their_cells_and_ai_says_what_to_check(user_client, db):
+    """휴대폰에서 접히는 숫자 표는 칸마다 이름을 들고 있고, AI 해석은 어느 기간의 숫자인지 화면의 날짜 모양으로 적는다."""
+    import json
+
+    from app.ai import pipeline_tasks
+    from app.models import AIJob
+
+    o, = _add(db, {"name": "이긴 건", "stage": "won"})
+    db.add(AIJob(kind=pipeline_tasks.JOB_KIND, status="done", input={"period": "90d", "team": ""}, result=json.dumps({"summary": "요약", "start": "2026-01-05", "end": "2026-04-04"})))
+    db.commit()
+    page = user_client.get("/opportunities/analysis?period=90d").text
+    draft = page.split('class="ai-draft"', 1)[1].split("</section>", 1)[0]
+    assert "AI가 썼어요 · 숫자와 맞는지 보고 쓰세요" in draft and "2026-01-05" not in draft and "1월 5일 ~" in draft and "4월 4일 숫자만 썼어요" in draft
+    for table in re.findall(r'<table class="list-table[^"]*label-table".*?</table>', page, re.S):
+        assert all("data-l=" in td for td in re.findall(r'<td class="num"[^>]*>', table))

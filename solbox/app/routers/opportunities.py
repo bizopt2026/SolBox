@@ -563,7 +563,7 @@ def update(
     resync_objects(db, mirror, [*before, *opps.dependents(db, opp)])
     alignment.request(db, opp, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
     if gone:
-        return notices.redirect("/opportunities", f"opp_handed.{opp.owner_user_id}")
+        return notices.redirect("/opportunities", "opp_handed")
     if before_quick is not None and before_quick != opps.stored_text(opp, quick):  # 바뀐 줄에서 "바꿨어요 · 되돌리기" 를 보인다
         return RedirectResponse(f"/opportunities/{opp.id}?did={quick}#ki-{quick}", status_code=303)
     return notices.redirect(f"/opportunities/{opp.id}", "saved")
