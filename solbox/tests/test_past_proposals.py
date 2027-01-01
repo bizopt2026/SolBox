@@ -9,7 +9,7 @@ from pptx import Presentation
 from app import checks, materials, ontology, our_name, past_proposals as pp
 from app.config import load_settings
 from app.models import Contact, Customer, Opportunity, Partner, Proposal, ProposalMessage, Solution
-from app.proposals import internal_deck_path
+from app.proposals import OUTLINE_STANDARD, internal_deck_path
 from tests.conftest import make_user, outlined_proposal, refining_proposal, sample_outline
 from tests.test_proposal_directions import _run, _set
 from tests.test_team_visibility import _login as login, _team
@@ -443,3 +443,162 @@ def test_company_aliases_setting(tmp_path):
     cfg.write_text(base + 'deck_company_aliases = "다른 표기"\n', encoding="utf-8")
     with pytest.raises(SystemExit):
         load_settings(cfg)
+
+
+# ---- 이름이 걸린 확인할 곳 (구성안 화면) ----
+
+@pytest.fixture
+def named(app, db, settings):
+    """다른 고객의 이름이 든 문장이 있는 장 하나: 그 문장에는 숫자 확인도 붙어 있다."""
+    p = outlined_proposal(db, settings)
+    other = Customer(name="누리온시")
+    db.add(other)
+    db.flush()
+    p.past_refs = {"proposals": [], "records": [["customer", other.id]]}
+    slides = [dict(s) for s in p.outline["slides"]]
+    for s in slides:
+        s["needs_check"] = []
+    slides[1] = {"kind": "bullets", "title": "도입 사례", "bullets": ["누리온시에서 전력비를 37% 줄였습니다", "점검 시간을 줄입니다"], "sources": ["solutions/1/card.md"],
+                 "needs_check": [checks.number_unverified(["37"]), checks.other_record("누리온시")]}
+    p.outline = {**p.outline, "slides": slides, "made": {"standard": OUTLINE_STANDARD}}
+    db.commit()
+    make_user(db, "lee")
+    return p, login(app, "lee")
+
+
+def _left(p):
+    from app.proposals import check_progress
+
+    return check_progress(p.outline)["left"]
+
+
+def _fields(p, note, **kw):
+    from app import guards
+
+    s = p.outline["slides"][1]
+    return {"item": str(s["needs_check"].index(note)), "text": note, "rev": guards.slide_rev(p, s), **kw}
+
+
+def _form(p, **kw):
+    from app.proposals import slide_to_form
+
+    f = slide_to_form(p.outline["slides"][1])
+    return {**{k: v for k, v in f.items() if isinstance(v, str)}, "kind": "bullets", **kw}
+
+
+@pytest.mark.parametrize("old_form", [False, True])
+def test_name_note_says_which_name_and_what_to_do(db, named, old_form):
+    p, me = named
+    if old_form:
+        p.outline = {k: v for k, v in p.outline.items() if k != "made"}
+        db.commit()
+    page = me.get(f"/proposals/{p.id}/outline?open=1").text
+    card = page.split('id="slide-1"')[1].split('id="slide-2"')[0]
+    assert "채워 주세요" not in card and "비워 두고 넘어가기" not in card
+    assert '"누리온시" 이름이 있어 고객용 PPT에서 이 글이 빠져요. 이름을 빼고 다시 적어요' in card.replace("&#34;", '"') and card.count("누리온시에서 전력비를 37% 줄였습니다") >= 2
+    assert _left(p) == 2  # 숫자와 이름은 따로 본다
+
+
+def test_rewriting_without_the_name_leaves_only_the_other_note(db, named):
+    p, me = named
+    note, number = checks.other_record("누리온시"), checks.number_unverified(["37"])
+    r = me.post(f"/proposals/{p.id}/outline/slides/1/spot", data=_fields(p, note, act="fix", value="같은 규모에서 전력비를 37% 줄였습니다"), follow_redirects=False)
+    db.expire_all()
+    s = p.outline["slides"][1]
+    assert r.status_code == 303 and s["needs_check"] == [number] and s.get("checked", []) == [] and _left(p) == 1 and s["bullets"][0] == "같은 규모에서 전력비를 37% 줄였습니다"
+
+
+@pytest.mark.parametrize("typed", ["누리온시에서 전력비를 줄였습니다", "누리온 시의 사례", "앞선 누리온시 사례"])
+def test_note_stays_while_the_name_is_there(db, named, typed):
+    p, me = named
+    me.post(f"/proposals/{p.id}/outline/slides/1/spot", data=_fields(p, checks.other_record("누리온시"), act="fix", value=typed))
+    db.expire_all()
+    left = [n for n in p.outline["slides"][1]["needs_check"] if checks.is_other_record(n)]
+    assert len(left) == 1 and pp.cuts(db, p).slides[0].index == 1 and "이름이 있어 고객용 PPT에서 이 글이 빠져요" in me.get(f"/proposals/{p.id}/outline?open=1").text
+
+
+def test_fixing_the_number_keeps_the_name_note(db, named):
+    p, me = named
+    me.post(f"/proposals/{p.id}/outline/slides/1/spot", data=_fields(p, checks.number_unverified(["37"]), act="fix", value="누리온시에서 전력비를 줄였습니다"))
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == [checks.other_record("누리온시")] and _left(p) == 1
+    me.post(f"/proposals/{p.id}/outline/slides/1/check", data={**_fields(p, checks.other_record("누리온시")), "done": "1"})
+    db.expire_all()
+    assert p.outline["slides"][1]["checked"] == [checks.other_record("누리온시")] and pp.cuts(db, p)  # 맞다고 해도 고객용에서는 빠진다
+
+
+def test_saving_the_whole_form_without_the_name_clears_it(db, named):
+    p, me = named
+    from app import guards
+
+    s = p.outline["slides"][1]
+    data = _form(p, bullets="같은 규모에서 전력비를 37% 줄였습니다\n점검 시간을 줄입니다", _rev=guards.slide_rev(p, s))
+    r = me.post(f"/proposals/{p.id}/outline/slides/1", data=data, follow_redirects=False)
+    db.expire_all()
+    assert r.status_code == 303 and p.outline["slides"][1]["needs_check"] == [checks.number_unverified(["37"])] and _left(p) == 1
+
+
+def test_undo_brings_the_note_back(db, named):
+    p, me = named
+    before = p.outline["slides"][1]
+    me.post(f"/proposals/{p.id}/outline/slides/1/spot", data=_fields(p, checks.other_record("누리온시"), act="cut"))
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == [checks.number_unverified(["37"])] and _left(p) == 1
+    me.post(f"/proposals/{p.id}/outline/slides/1/undo", data={"at": p.outline_updated_at.isoformat()})
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == before["needs_check"] and _left(p) == 2
+
+
+def test_old_outline_with_a_leftover_note(db, named):
+    """전에 이름을 이미 뺀 구성안: 표시만 남아 있어도 남은 곳으로 세지 않는다. 그 글이 다시 저장되면 표시도 없어진다."""
+    p, me = named
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1] = {**slides[1], "bullets": ["전력비를 37% 줄였습니다", "점검 시간을 줄입니다"]}
+    slides[2] = {**slides[2], "needs_check": [checks.other_record("누리온시"), "일정 확인"]}
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    assert _left(p) == 2
+    page = me.get(f"/proposals/{p.id}/outline?open=1").text
+    assert "채워 주세요" not in page.split('id="slide-1"')[1].split('id="slide-2"')[0]
+    me.post(f"/proposals/{p.id}/outline/slides/1/check", data={**_fields(p, checks.number_unverified(["37"])), "done": "1"})
+    db.expire_all()
+    assert not any(checks.is_other_record(n) for s in p.outline["slides"] for n in s.get("needs_check") or []) and "일정 확인" in p.outline["slides"][2]["needs_check"] and _left(p) == 1
+
+
+def test_note_on_our_own_name_can_be_passed(db, named):
+    """예전 기준이 이쪽 이름의 앞부분에 남긴 표시: 빠지지 않는다고 말하고, 누르면 없어진다."""
+    p, me = named
+    p.customer.name = "누리온시 전력"
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1] = {**slides[1], "bullets": ["누리온시 전력의 현장"], "needs_check": [checks.other_record("누리온시")]}
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    card = me.get(f"/proposals/{p.id}/outline?open=1").text.split('id="slide-1"')[1].split('id="slide-2"')[0]
+    assert "고객용 PPT에서 빠지지 않아요" in card and "넘어가기" in card and "채워 주세요" not in card
+    me.post(f"/proposals/{p.id}/outline/slides/1/check", data={**_fields(p, checks.other_record("누리온시")), "done": "1"})
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == [] and _left(p) == 0
+
+
+def test_note_stays_until_every_place_is_clean(db, named):
+    """같은 이름이 두 문장에 있으면 둘 다 고쳐야, 이름이 둘이면 이름마다 따로 없어진다. 표의 머리에 있는 이름도 놓치지 않는다."""
+    p, me = named
+    note, second = checks.other_record("누리온시"), checks.other_record("온새로군")
+    other = Customer(name="온새로군")
+    db.add(other)
+    db.flush()
+    p.past_refs = {"proposals": [], "records": [*p.past_refs["records"], ["customer", other.id]]}
+    slides = [dict(s) for s in p.outline["slides"]]
+    slides[1] = {**slides[1], "bullets": ["누리온시 사례", "온새로군 사례", "누리온시 일정"], "needs_check": [note, second, "일정 확인"]}
+    slides[2] = {"kind": "table", "title": "견줌", "columns": ["항목", "누리온시"], "rows": [["비용", "낮음"]], "sources": ["solutions/1/card.md"], "needs_check": [note]}
+    p.outline = {**p.outline, "slides": slides}
+    db.commit()
+    send = lambda value: me.post(f"/proposals/{p.id}/outline/slides/1/spot", data=_fields(p, note, act="fix", value=value))  # noqa: E731
+    send("같은 규모의 사례")
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == [note, second, "일정 확인"]
+    send("첫 해의 일정")
+    db.expire_all()
+    assert p.outline["slides"][1]["needs_check"] == [second, "일정 확인"] and p.outline["slides"][2]["needs_check"] == [note]
+    card = me.get(f"/proposals/{p.id}/outline?open=2").text.split('id="slide-2"')[1].split('id="slide-3"')[0].replace("&#34;", '"')
+    assert '"누리온시" 이름이 있어 고객용 PPT에서 이 글이 빠져요' in card and "빠지지 않아요" not in card and "채워 주세요" not in card

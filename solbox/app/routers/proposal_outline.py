@@ -10,8 +10,9 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import deck_art, guards, labels, materials, next_step, ontology, outline_export, outline_view, slide_edit, slide_text
+from app import deck_art, guards, labels, materials, next_step, ontology, outline_export, outline_view, past_proposals, slide_edit, slide_text
 from app import notices
+from app.checks import is_other_record
 from app.guards import Rev, rev_form
 from app.db import get_db
 from app.idparse import real_ids
@@ -123,13 +124,13 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
     busy = p.active_job is not None and p.active_job.status in ontology.JOB_ACTIVE
     cards = []
     user, src = getattr(request.state, "user", None), SourceLookup(db, ui=True)
-    guide = None if outline_view.is_old_form(p.outline) else outline_view.Guide(db, user, p, src, request.app.state.settings.knowledge_dir)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다
+    old_form, guide = outline_view.is_old_form(p.outline), outline_view.Guide(db, user, p, src, request.app.state.settings.knowledge_dir)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다 (걸린 이름만은 말한다)
     for i, s in enumerate(slides):
         groups = check_groups(s)
         checks = [next((c for c in g if not c["checked"]), g[0]) for g in groups]  # 한 곳에 한 줄
         spots: dict[str, str] = {}  # {칸의 원글: 자리 이름}: "이 장에서 보기" 가 가리키는 곳
         for c, group in zip(checks, groups):
-            line = guide.line(c["text"], s, slide_sources(s)) if guide is not None else None
+            line = guide.line(c["text"], s, slide_sources(s)) if not old_form or is_other_record(c["text"]) else None
             at = line.spot.at if line is not None else ""
             c.update(unsupported=any(outline_view.unsupported(x["text"]) for x in group), guide=line, at=spots.setdefault(at, f"s{i}-at{len(spots)}") if at else "", noted=outline_view.notes([x["text"] for x in group], line))
         if (hint := next((c for c in checks if not c["checked"] and c["guide"] is not None and c["guide"].shape == outline_view.MATCH and c["guide"].cut), None)) is not None:
@@ -253,7 +254,8 @@ def answer_spot(
         return _back(p, index, notice="slide_spot_empty")
     if len(typed) > slide_edit.VALUE_MAX:
         raise HTTPException(status_code=400, detail=f"한 번에 {slide_edit.VALUE_MAX}자까지 적을 수 있어요.")
-    spot = slide_text.find(old, note)
+    others = past_proposals.names(db, p) if is_other_record(note) else None
+    spot = slide_text.find(old, note, others=others)
     place = slide_edit.find(old, spot.at, spot.piece) if spot.piece else None
     if act == "add" and place is None and spot.kind == slide_text.MISSING:
         new = slide_edit.add(old, "" if outline_view.asks(note) else spot.text, typed)
@@ -262,7 +264,7 @@ def answer_spot(
     else:
         new = slide_edit.cut(old, *place) if act == "cut" else slide_edit.fix(old, *place, typed)
     texts = slide_text.together(old, note)
-    if not any(outline_view.still_there(new, t, typed) for t in texts):
+    if not any(outline_view.still_there(new, t, typed, others) for t in texts):
         new["needs_check"] = [t for t in old["needs_check"] if t not in texts]
         new["handled"] = handled(old) + 1
     slides[index] = {**materials.recheck(old, new), **({"handled": new["handled"]} if "handled" in new else {})}

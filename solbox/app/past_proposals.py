@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -226,6 +227,12 @@ class Names:
     def __call__(self, text) -> bool:
         return bool(self.found(text))
 
+    def has(self, text, name: str) -> bool:
+        """`text` 에 이 이름이 다른 기록의 것으로 있는가. 모르는 이름이면 이름만으로 본다."""
+        if self._bad is None or not self._bad.search(unicodedata.normalize("NFKC", name)):
+            return named(text, name)
+        return any(_plain(n).casefold().startswith(_plain(name).casefold()) for n in self.found(text))
+
     def without(self, text) -> str:
         """이름만 지운 글 (제목처럼 통째로 뺄 수 없는 자리)."""
         text = unicodedata.normalize("NFKC", str(text or ""))
@@ -236,6 +243,16 @@ class Names:
     def cut(self, text) -> str:
         """이름이 든 문장을 뺀 글."""
         return " ".join(s for s in re.split(r"(?<=[.!?。])\s+|\n+", str(text or "")) if not self(s)).strip()
+
+
+@lru_cache(maxsize=256)
+def _one(name: str) -> Names:
+    return Names([name])
+
+
+def named(text, name: str) -> bool:
+    """`text` 에 `name` 이 낱말로 있는가 (누구의 이름인지는 보지 않는다)."""
+    return _one(name)(text)
 
 
 def _records_in(db: Session, p: Proposal, texts: list[str]) -> list[list]:
@@ -355,6 +372,27 @@ def flag_slides(bad: Names, slides: list[dict]) -> list[dict]:
     for s in slides:
         notes = [checks.other_record(n) for n in bad.found("\n".join(_visible_texts(s)))] if bad and isinstance(s, dict) else []
         out.append({**s, "needs_check": list(dict.fromkeys([*(s.get("needs_check") or []), *notes]))} if notes else s)
+    return out
+
+
+def settle_notes(bad: Names, slides: list[dict]) -> list[dict]:
+    """저장할 때: 이름의 확인할 점을 지금 글에 맞춘다. 이름이 없어졌으면 떼고, 그 장에 걸린 이름이 남아 있으면 둔다 (다르게 적은 것도). 표시가 없던 장과 다른 확인할 점은 그대로. 새 목록."""
+    from app.proposals import _visible_texts
+
+    out = []
+    for s in slides:
+        notes = s.get("needs_check") or [] if isinstance(s, dict) else []
+        if not any(checks.is_other_record(n) for n in notes):
+            out.append(s)
+            continue
+        texts = _visible_texts(s)
+        kept = [n for n in notes if not checks.is_other_record(n) or any(bad.has(t, checks.other_record_name(n)) for t in texts)]
+        have = {_plain(checks.other_record_name(n)).casefold() for n in kept if checks.is_other_record(n)}
+        for name in dict.fromkeys(n for t in texts for n in bad.found(t)):
+            if _plain(name).casefold() not in have:
+                have.add(_plain(name).casefold())
+                kept.append(checks.other_record(name))
+        out.append({**s, "needs_check": kept, "checked": [c for c in s.get("checked") or [] if c in kept]} if kept != notes else s)
     return out
 
 
