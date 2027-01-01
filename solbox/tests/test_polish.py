@@ -306,7 +306,7 @@ def test_page_related_splits_main_cards_from_the_aside(db):
     db.commit()
     page = relations.page_related(db, c, None)
     labels = [m.label for m in page["main"]]
-    assert labels[:3] == ["영업기회", "프로젝트", "제안 건"]  # 비어 있어도 "+ …" 동작이 있는 카드는 남는다
+    assert labels[:3] == ["영업기회", "프로젝트", "제안"]  # 비어 있어도 "+ …" 동작이 있는 카드는 남는다
     by = {m.label: m for m in page["main"]}
     assert by["영업기회"].group.total == 1 and by["프로젝트"].group is None
     assert by["프로젝트"].action == ("+ 프로젝트 만들기", f"/projects/new?customer_id={c.id}")

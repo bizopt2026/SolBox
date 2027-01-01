@@ -7,11 +7,14 @@
 """
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, object_session
 
 from app import ontology
 from app.models import Activity, AIThread, CustomerNeed, User
+from app.ui import short_date
 
 STATUS_NEW = "new"
 STATUS_REVIEWING = "reviewing"
@@ -84,5 +87,5 @@ def source_label(need: CustomerNeed) -> str:
     a = need.activity
     if a is None:  # 번호가 남았는데 읽지 못했으면 보는 사람이 볼 수 없는 활동 기록이다 (지운 활동 기록은 번호가 비워진다)
         return ontology.NEED_SOURCE_HIDDEN if need.activity_id is not None else ontology.NEED_SOURCE_DIRECT
-    when = f"{a.date.month}월 {a.date.day}일 " if a.date else ""  # 화면 날짜 규칙 (8차 F5: "11/23" 대신)
+    when = f"{short_date(a.date, date.today())} " if a.date else ""  # 화면 날짜 규칙: 지난해는 해까지 ("26.12.31")
     return f"{when}{a.title or '제목 없음'}"

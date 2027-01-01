@@ -139,7 +139,7 @@ def _pick(rows) -> dict[int, Row]:
 
 def _lost_mark(opp: Row, whose: str = "") -> str:
     reason = ontology.close_reasons(LOST).get(opp.close_reason, "")
-    return f"{whose}실패한 영업기회에서 검토했어요" + (f" (사유: {reason})" if reason else "")
+    return f"{whose}실패한 영업기회에서 검토했어요" + (f" (까닭: {reason})" if reason else "")
 
 
 def won_combos(db: Session, user: User | None, field_id: int) -> list[pipeline_stats.Combo]:

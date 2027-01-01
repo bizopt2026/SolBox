@@ -24,7 +24,7 @@ PERIODS = {"90d": "최근 90일", "q": "이번 분기", "lq": "지난 분기", "
 PERIOD_DEFAULT = "90d"
 TEAM_NONE = "none"
 NO_TEAM = "팀 없음"
-NO_REASON = "사유 없음"
+NO_REASON = "까닭 없음"
 
 
 def _quarter_start(d: date) -> date:
