@@ -12,5 +12,5 @@
     {{ row("memo", "메모", partner.memo) }}
   </dl>
   {% set blank = [] %}{% for name, v in (("소개", partner.description), (ont.prop("partner", "contact"), memo_cell | trim), ("메모", partner.memo)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
 </section>

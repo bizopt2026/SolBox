@@ -41,7 +41,7 @@ def test_a_long_introduction_is_folded_and_nothing_is_lost(db, world):
     about = html.split('id="about"')[1].split("</section>")[0]
     assert "그늘에서 전기를" in about and '<details class="about-more"><summary>' in about and "셋째 줄 끝말" in about
     assert _row(html, "usage_direction") == "공영주차장" and _row(html, "tags") == "태양광, 그늘" and _row(html, "applicable_types") is None
-    assert "아직 입력하지 않은 항목: 분야, 파트너" in _text(html)
+    assert "아직 안 적은 것: 분야, 파트너" in _text(html)
     s.description = "짧은 글"
     db.commit()
     assert "about-more" not in world["me"].get(f"/solutions/{s.id}").text
