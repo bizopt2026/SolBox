@@ -34,7 +34,7 @@ def test_different_amounts_are_the_next_thing_to_do_on_every_screen(db, world):
     o, c, j = _won(db, world)
     me = world["me"]
     html = me.get(f"/opportunities/{o.id}").text
-    assert f"{DIFFER} 맞는 금액으로 고쳐요." in _text(_strip(html)) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
+    assert re.search(rf"{DIFFER} 수주 [23]억 원, 계약 [23]억 원\. 맞는 금액으로 고쳐요\.", _text(_strip(html))) and "마무리가 끝났어요" not in html and "금액 고치기" in _strip(html)
     assert "2억" in html and "3억" in html and _text(html).count(DIFFER) == 1  # 두 금액은 카드에, 같은 말은 한 번
     assert DIFFER in _text(_strip(me.get(f"/contracts/{c.id}").text)) and DIFFER in _text(_strip(me.get(f"/projects/{j.id}").text))
     assert DIFFER in me.get("/goals?year=2027").text

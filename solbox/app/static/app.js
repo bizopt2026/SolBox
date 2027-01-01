@@ -341,8 +341,8 @@
   // 체크 상자 목록: 선택 수 표시와 걸러 보기
   document.querySelectorAll(".picker").forEach(function (box) {
     var count = box.querySelector("[data-count]");
-    var scope = box.querySelector(".pick-more") || box; // AI 초안: 고른 것은 그대로 두고 접힌 "바꾸기" 안만 걸러 본다
-    var items = scope.querySelectorAll(".picker-list label");
+    var over = box.querySelector(".pick-more"); // 접힌 "끝난 건": 찾을 때는 함께 찾고, 찾지 않을 때는 접힌 그대로 둔다
+    var items = box.querySelectorAll(".picker-list label");
     var filter = box.querySelector(".picker-filter");
     box.addEventListener("change", function () {
       var n = box.querySelectorAll(".picker-list input:checked").length;
@@ -362,8 +362,8 @@
     allBtn.type = "button";
     allBtn.className = "linklike";
     allBtn.addEventListener("click", function () { showAll = !showAll; apply(); });
-    var list = scope.querySelector(".picker-list");
-    list.insertAdjacentElement("afterend", hint);
+    var lists = box.querySelectorAll(".picker-list");
+    lists[0].insertAdjacentElement("afterend", hint);
     var apply = function () {
       var q = filter.value.trim().toLowerCase();
       var shown = 0;
@@ -371,10 +371,11 @@
         var name = l.querySelector(".pname");
         var input = l.querySelector("input");
         var hit = (name ? name.textContent : l.textContent).toLowerCase().indexOf(q) >= 0;
-        l.hidden = q !== "" ? !hit : !(showAll || (input && input.checked));
+        l.hidden = q !== "" ? !hit : !(showAll || (input && input.checked) || (over && over.contains(l)));
         if (!l.hidden) shown++;
       });
-      list.hidden = shown === 0;
+      lists.forEach(function (box) { box.hidden = !box.querySelector("label:not([hidden])"); });
+      if (over) { over.hidden = lists[lists.length - 1].hidden; if (q !== "") over.open = true; }
       hint.textContent = q !== "" ? (shown ? "" : "맞는 이름이 없어요. ") : (showAll ? "" : "이름을 입력해 찾아요 (전체 " + items.length + "개). ");
       allBtn.textContent = showAll ? "고른 것만 보기" : "모두 보기";
       if (q === "") hint.appendChild(allBtn);

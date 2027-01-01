@@ -1742,7 +1742,7 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     ),
     "opportunity": (
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?opportunity_id={id}"), True),
-        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit"), True),
+        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit?open=links#links"), True),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
         MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),

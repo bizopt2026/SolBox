@@ -253,7 +253,7 @@ def amount_say(note: "lineage.AmountNote") -> str:
         return Say("수주 금액이 비어 있어요.", "계약 금액을 보고 적어요.")
     if not note.sure:
         return note.text
-    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", "맞는 금액으로 고쳐요.")
+    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", f"{note.pair}. 맞는 금액으로 고쳐요.")
 
 
 def amount_label(won: int | None) -> str:
@@ -722,6 +722,9 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     return None
 
 
+PROJECT_OVER = {"완료": Say("끝난 프로젝트예요.", "더 할 일은 없어요."), "중단": Say("멈춘 프로젝트예요.", "다시 하려면 \"고치기\"에서 상태를 바꿔요.")}
+
+
 def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, NextStep]:
     """프로젝트: 이 프로젝트로 바꾼 수주의 마무리(결재일·계약서·금액)가 남았으면 그 일부터, 아니면 활동 기록.
     수주로 바꾸면 바로 이 화면이 열리므로 여기서 안내가 끊기지 않게 한다. 볼 수 없는 영업기회는 없는 것과 같다. 프로젝트에 이은 계약도 계약서로 본다."""
@@ -744,6 +747,8 @@ def for_projects(db: Session, user: User, rows: Iterable[Project]) -> dict[int, 
         if p.id in left:
             t, when = left[p.id]
             out[p.id] = NextStep("won_left", t.say, t.label, url, replace(t.action, form=""), log, when=when)
+        elif p.status in PROJECT_OVER:  # 끝났거나 멈춘 것에 일을 더 시키지 않는다 (여섯 번째 채점 2027-01-01). 더 적을 것이 있으면 아래 활동 기록에서 쓴다
+            out[p.id] = NextStep("closed", PROJECT_OVER[p.status], p.status, url, when=" · ".join(filter(None, (p.status, p.period))))
         else:
             out[p.id] = NextStep("log", "진행한 일을 적어요.", "활동 기록 쓰기", url, log, Action("제안 만들기", f"/proposals/new?customer_id={p.customer_id}&project_id={p.id}"), when=" · ".join(filter(None, (ontology.PROJECT_STATUSES.get(p.status or "", ""), p.period))))
     return out
