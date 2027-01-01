@@ -14,7 +14,9 @@ def _rows(db):
 
 def test_every_link_relation_is_tracked():
     links = {t for r in ontology.RELATIONS if r.storage == "link" for t in r.physical.split()}
-    assert set(link_history.TABLE_RELATIONS) == links
+    own = {t for r in ontology.RELATIONS if r.key in ontology.OWN_LINK_HISTORY for t in r.physical.split()}
+    assert own == {"opportunity_won_solutions"}, "제 이력 표가 있는 관계만 뺀다 (수주한 솔루션: tests/test_won_solutions.py 가 그 이력을 본다)"
+    assert set(link_history.TABLE_RELATIONS) == links - own
     from app.models import Base
 
     seen = {p.secondary.name for m in Base.registry.mappers for p in m.relationships if p.secondary is not None}

@@ -116,7 +116,7 @@
 | 입찰 공고 곁 기록 | `BidPlan`·`BidPlanMark`·`BidNoticeMark`·`BidCorp`·`BidSeen` | 발주계획, 사람마다의 별표·메모, 조달업체 정보(30일 보관), 마지막으로 본 때 | 별표·메모는 개인이고 AI 가 읽지 않는다 |
 | 본부 영업기회 가져오기 | `DeptOpportunityImport`·`DeptOppThemeRun` | 가져오기 이력(덮어쓰기 전 값 `changes`), 업셀링 테마 결과 | |
 | 명함 수신함 등록 대기 | `PendingCard` (`pending_cards`) | 바깥 명함 수신함에서 가져와 사람 확인을 기다리는 명함 (`app/card_inbox.py`). 처리하면 내용을 지우고 결과 한 줄만, 30일 지나면 만료, 90일 뒤 줄 삭제 | AI 가 읽지 않는다 (확인 전 받은 글) |
-| 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
+| 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`opportunity_won_solution_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
 | 그 밖 | `DuplicateDismissal`·`AppSetting`·`FormToken`·`IdMark` | "다른 회사임" 쌍, 설정, 폼 표, 지운 번호 표시 | 시스템 |
 
 ## 3. 속성
@@ -252,7 +252,7 @@
 
 ## 4. 관계
 
-`ontology.RELATIONS` 의 63개 관계다 (R1~R63, 키는 코드와 같다). 방향은 출발 → 도착, 수도 그 방향으로 읽는다. 저장: **키** = 외래 키 칸, **연결 표** = N:M 표, **JSON** = JSON 안의 번호, **글** = 경로·종류+번호 글자. 비고의 "사본에 적지 않는다"는 `UNMIRRORED`, "따라가지 않는다"는 `UNTRAVERSED` 다.
+`ontology.RELATIONS` 의 64개 관계다 (R1~R64, 키는 코드와 같다). 방향은 출발 → 도착, 수도 그 방향으로 읽는다. 저장: **키** = 외래 키 칸, **연결 표** = N:M 표, **JSON** = JSON 안의 번호, **글** = 경로·종류+번호 글자. 비고의 "사본에 적지 않는다"는 `UNMIRRORED`, "따라가지 않는다"는 `UNTRAVERSED` 다.
 
 | # | 출발 | 관계 | 도착 | 수 | 저장 | 물리 위치 | 비고 |
 |---|---|---|---|---|---|---|---|
@@ -319,6 +319,7 @@
 | R61 | 영업기회 | 관련된다 | 계약 기록 | N:M | 연결 표 | `opportunity_contracts` | 기본 계약 하나를 영업기회 여러 건이 함께 가리킬 수 있다. 사본에 적지 않는다 |
 | R62 | 프로젝트 | 맺었다 | 계약 기록 | N:M | 연결 표 | `project_contracts` | 물리 열은 `business_id`. 사본에 적지 않는다 |
 | R63 | 계약 기록 | 바꾼다 | 계약 기록 | N:1 | 키 | `contracts.parent_id` | 변경 계약 → 원 계약. 원 계약을 지우면 비운다. 따라가지 않는다 |
+| R64 | 영업기회 | 수주했다 | 솔루션 | N:M | 연결 표 | `opportunity_won_solutions` | 수주할 때 실제로 들어간 솔루션. 사람이 확인했는지는 `opportunities.won_solutions_state` (비면 안 적음). 따라가지 않는다 |
 
 **관계 표에 없는 저장된 연결**: 리서치 자료가 쓰인 곳은 `material_uses`(자료, 대상 유형, 대상 번호, 붙인 때 `attached_at`, AI 가 근거로 든 때 `cited_at`, 뺀 때 `excluded_at`)에 있다. 대상 유형이 여럿(`ontology.MATERIAL_TARGETS`)이라 관계 번호를 두지 않고 `app/materials.py` 가 읽고 쓴다.
 
@@ -340,6 +341,7 @@
   - R36: 분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다
   - R54: R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다
   - R63: 변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다
+  - R64: 사람이 확인했는지(`won_solutions_state`)와 지금 수주인지를 함께 봐야 뜻이 있어 `app/won_solutions.py` 로만 읽는다. 영업기회 상세의 '수주 확정' 에 보인다
 - **연결 목록에서 빼는 관계**: R24 작성자 (`QUIET_RELATIONS`, `path_query` 로는 따라간다). 상세 화면이 속성 줄·특수 구역으로 이미 보이는 그룹은 `RELATED_EXCLUDE`, 왼쪽 내용 칸으로 올라오는 카드와 "+ …" 동작은 `MAIN_GROUPS`, 그룹 순서는 `GROUP_ORDER`. 상세 화면은 바로 이어진 카드에 나온 기록을 따라가서 얻는 카드에서 뺀다(`related(once=True)`: 수주로 생긴 프로젝트의 제안). 지식 사본은 그대로 모두 적는다 (2027-01-01).
 - **지식 사본의 "## 연결" 에 적지 않는 관계** (`UNMIRRORED`): R37~R40(업무 보고는 팀 내부 보고), R56~R58(다른 부서 영업 데이터), R59~R62(계약 기록은 보안팀 검토 전이라 사본을 만들지 않는다). 사본 카드는 R3·R19·R21·R22 도 따로 적거나 빼고 적는다 (`knowledge.CARD_EXCLUDE`).
 - **화면 동작**: 상세 화면의 "연결된 것"(`templates/_related.html`, `relations.related_for_page`)과 사본의 "## 연결" 이 같은 조회 `ontology.related(db, 대상, viewer=…)` 를 쓴다 (보는 이름 `VIEW_LABELS`, 그룹마다 10개와 전체 건수, "모두 보기" 주소). 목록 걸러 보기 `?customer_id=` 등은 `LIST_FILTERS`(어느 관계 그룹과 뜻이 같은지, 틀린 번호는 빈 목록), 목록의 "연결" 칸은 `LIST_LINKS`(쪽의 번호만 묶어 센다), "최근 활동" 칸은 `LIST_LATEST_ACTIVITY`. 올리기 묶음에 닿는 그룹은 열 수 있는 사람만 (`origin.can_open_intake`), 팀 공유 기록은 볼 수 있는 것만 센다 (8장).
@@ -495,7 +497,7 @@
 | 검사 | `tests/test_ontology.py`(정의가 모델·표·주소·코드와 맞는지, 목록 중복 정의가 없는지), `tests/test_related.py`(양방향 따라가기·보는 이름·경로 방향·확인 질문) |
 
 - **하지 않은 것 (의도)**: 물리 표·열 이름 바꾸기, 방향 JSON 의 솔루션 번호를 표로 옮기기, 따라가서 얻는 관계 저장, 이름 중복 확인(직접 등록 화면은 확인하지 않는다).
-- **새 기술은 쓰지 않는다**: 유형 34개·관계 63개·따라가서 얻는 관계 18개이고 걸음마다 SQLite IN 질의 하나라 기록 수가 늘어도 질의 수는 늘지 않는다 (시험이 본다). 그래프 DB 는 도입하지 않았다.
+- **새 기술은 쓰지 않는다**: 유형 34개·관계 64개·따라가서 얻는 관계 18개이고 걸음마다 SQLite IN 질의 하나라 기록 수가 늘어도 질의 수는 늘지 않는다 (시험이 본다). 그래프 DB 는 도입하지 않았다.
 
 ## 8. 팀 보기 범위와 지식 사본
 
@@ -511,7 +513,7 @@
 - **누가 보나**: 관리자와 "다른 팀 보기"(`users.view_all_teams`)를 켠 사람은 모두. 그 밖에는 팀이 정해지지 않은 기록 + 내 팀 기록 + 내가 만든(영업기회는 담당인, 후속 조치는 담당이 나인) 기록. 딸린 기록(AI 대화·영업기회 분석, 보고 계획 항목)은 대상 기록을 따른다.
 - **팀 대화만 다르다** (사용자 결정 2026-12-31): 관리자와 "다른 팀 보기"를 켠 사람도 자기 팀 대화만 보고, 팀이 빈 대화는 아무도 못 본다. 대화에서 만든 활동 기록(`activities.from_team_chat`)과 그 후속 조치도 같다 (`visibility.chat_work_visible`, 모든 세션에서 기본으로 뺀다).
 - **거르는 곳**: 팀 공유 기록 주소는 볼 수 없으면 GET·POST 모두 404, GET 세션의 ORM 읽기는 저절로 걸러진다. 코어 질의(연결 따라가기 걸음 `relations.Edge.pairs` 등)는 `visibility.current`·`visible_ids` 로 직접 거른다. 그래서 "연결된 것"의 건수·목록 "연결" 건수·따라가서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 연결 목록을 통째로 바꾸는 폼은 `visibility.relink`(볼 수 없는 연결은 남긴다). POST·AI 작업·예약 작업은 거르지 않는다.
-- **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R63 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
+- **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R64 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
 - **지식 사본은 팀 간 공유한다** (사용자 결정 2026-12-11). AI 가 읽는 `knowledge/` 사본은 거르지 않는 회사 공용 자산이고, 대신 팀 공유 기록 사본 머리에 `- 팀: B팀` 줄, 연결 줄과 "## 연결" 줄 괄호에 `(opportunities/2.md, B팀)` 처럼 팀을 적어 출처를 밝힌다 (`knowledge.KnowledgeMirror._where`, `visibility.team_name`, 사본 형식 21). 그래서 AI 답과 초안에는 다른 팀 기록 내용이 들어갈 수 있다.
 - **사본이 있는 유형**: `mirror_path` 가 있는 유형(2장 표)만 사본이 있다. 제안 건·업무 보고·본부 영업기회·입찰 공고·담당자(회사 사본의 "## 담당자" 구역)·고객 니즈(고객 사본 안)는 자기 사본이 없다. 올리기 묶음은 열 수 있는 사람이 정해져 있어 적지 않는다.
 - **"## 연결" 갱신**: 솔루션·고객·파트너·프로젝트·영업기회·사업 모델·사업 방향·과제 카드는 맨 아래 "## 연결" 에 저장된 관계와 건너서 연결된 것을 그룹마다 8개까지 경로와 함께 적는다. 관계가 바뀌면 `resync_related` 가 한 걸음 닿는 사본을 다시 쓰고, 따라가서 얻는 구역은 그 카드가 다시 쓰일 때와 `rebuild-knowledge` 때 맞춰진다. 사본 형식이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올린다.
