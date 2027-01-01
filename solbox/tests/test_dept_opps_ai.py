@@ -284,6 +284,7 @@ def test_the_place_for_found_records_is_folded_while_there_is_nothing(app, user_
     """찾은 것도 찾는 중인 것도 없으면 접힌 한 줄이다. 펴면 찾는 버튼이 그대로 있다 (2027-01-01)."""
     app.state.settings.ai_worker_enabled = True  # AI 가 켜진 날
     s = _sol(db, "순찰 로봇")
+    db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
     fold = page.split('id="dept-fold"')[1].split("</details>")[0]
     assert not fold.startswith(" open") and "본부 영업기회에서 찾기" in fold.split("</summary>")[0]
