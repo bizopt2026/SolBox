@@ -84,7 +84,7 @@ def test_win_page_starts_with_the_expected_amount_and_says_so(db, world):
     r = me.post(f"{url}/close", data={**f, "reason": "other"}, follow_redirects=False)  # 결재일이 없으면 채워 둔 금액은 확정 금액이 아니다
     db.refresh(o)
     assert (o.stage, o.won_amount, o.won_approved_on) == ("won", None, None) and o.project_id
-    assert nloc(r) == f"{url}?prev=proposing&notice=won_converted" and "수주를 축하해요" in _strip(me.get(url).text)
+    assert nloc(r) == f"{url}?prev=discovery&notice=won_converted" and "수주를 축하해요" in _strip(me.get(url).text)
 
 
 def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
