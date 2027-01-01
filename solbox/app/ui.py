@@ -189,7 +189,8 @@ def summary_line(md: str | None, limit: int = 100) -> str:
     AI 정리본은 `## 참석자` 로 시작해 `first_line` 으로는 모든 기록이 "참석자" 로 보였다 (UX 1순위 2026-11-27). 본문이 없으면 `first_line`."""
     lines = plain_lines(md or "", 1)
     if not lines:
-        return first_line(md, limit)
+        head = first_line(md, limit)
+        return "" if head.startswith("참석자") else head  # 참석자 목록만 있는 정리본: 구역 이름을 내용처럼 보이지 않는다
     line = lines[0]
     return line if len(line) <= limit else line[:limit].rstrip() + "…"
 

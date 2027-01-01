@@ -46,7 +46,7 @@
       {%- elif q.choices | length > 1 %}여러 항목과 비슷해요: {{ q.choices | map(attribute=1) | join(", ") }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 만들어 주세요.
       {%- elif q.choices %}이름이 비슷한 고객이 있어요: {{ q.choices[0][1] }}. 같은 회사면 골라 주시고, 아니면 새 고객으로 만들어 주세요.
       {%- elif q.partner %}이 이름은 파트너로 등록돼 있어요. 고객이기도 하면 새 고객으로 만들어 주세요.
-      {%- elif q.pick == "new" %}저장하면 고객을 만들고 {% if q.needs %}이 기록과 고객 니즈 {{ q.needs }}건을 이어요{% else %}이 기록을 이어요{% endif %}. 저장하기 전에는 만들지 않아요.
+      {%- elif q.pick == "new" %}고른 고객에 이 기록{% if q.needs %}과 고객 니즈 {{ q.needs }}건{% endif %}을 이어요.
       {%- else %}고르지 않고 저장하면 이 이름은 고객에 이어지지 않아요.{% endif %}</p>
   </div>
   {% endfor %}
@@ -247,7 +247,7 @@
 {{ asks_part }}
 <section class="formsec" id="basics"><h2 class="sr-only">기본 정보</h2>
 <div class="fgrid">
-  {{ link_picker("customer_ids", ont.label("customer"), choices.customer, f.selected.customer) }}{% for amb in (f.ambiguous or {}).get("customer", []) %}<p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 고객에서 맞는 항목을 직접 선택해 주세요.</p>{% endfor %}
+  {{ link_picker("customer_ids", ont.label("customer"), choices.customer, f.selected.customer, asks=f.customer_asks or ()) }}{% for amb in (f.ambiguous or {}).get("customer", []) %}<p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 고객에서 맞는 항목을 직접 선택해 주세요.</p>{% endfor %}
   {% call known("날짜", f.date | kdate_text if f.date else "", "date") %}{{ date_box }}{% endcall %}
   {% call known("종류", labels.ACTIVITY_KINDS.get(f.kind), "kind") %}{{ kind_box }}{% endcall %}
   {% call known("제목", f.title or "(제목 없음)", "title") %}{{ title_box }}{% endcall %}

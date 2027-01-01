@@ -6,7 +6,7 @@
     {% for r in hrows %}{% set a = r.activity %}{% set before = a.review_state in ont.REVIEW_NOT_FOR_AI %}
     <li><time>{{ ui.short_date(a.date, today) if a.date else "날짜 없음" }}</time>
       <div><a href="/activities/{{ a.id }}">{{ a.title or "(제목 없음)" }}</a>{% if before %} <span class="badge">{{ ont.CODE_LISTS["activity_review"].items.get(a.review_state, "") }}</span>{% endif %}
-        <small>{{ [ont.ACTIVITY_KINDS.get(a.kind, ""), "" if before else ui.first_line(a.summary_md, 60)] | select | join(" · ") }}</small>
+        <small>{{ [ont.ACTIVITY_KINDS.get(a.kind, ""), "" if before else ui.summary_line(a.summary_md, 60)] | select | join(" · ") }}</small>
         {% if r.attendees or r.opportunities %}<small>{% if r.attendees %}참석 {% for p in r.attendees %}<a href="/contacts/{{ p.id }}">{{ p.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}{% if r.attendees and r.opportunities %} · {% endif %}{% if r.opportunities %}{{ ont.label("opportunity") }} {% for o in r.opportunities %}<a href="/opportunities/{{ o.id }}">{{ o.name }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}</small>{% endif %}</div></li>
     {% endfor %}
   </ul>

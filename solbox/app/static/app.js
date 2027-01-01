@@ -1811,6 +1811,30 @@
     });
   });
 
+  // AI 초안의 고객 줄: 맨 위 "처음 보는 고객" 에서 고른 것과 이 줄에서 고른 것을 한 줄로 말한다. 고르기를 바꾸면 글도 바뀐다 (처음 글은 서버가 쓴다: _draft_parts.html)
+  document.querySelectorAll("[data-ask-line]").forEach(function (line) {
+    var form = line.closest("form"), row = line.closest("details");
+    if (!form || !row) return;
+    var asks = form.querySelectorAll('select[name^="cust_pick_"]');
+    var draw = function () {
+      var names = [], made = [];
+      var put = function (list, text) { if (text && list.indexOf(text) < 0) list.push(text); };
+      row.querySelectorAll('input[name="customer_ids"]:checked').forEach(function (c) { put(names, c.parentNode.querySelector(".pname").textContent.trim()); });
+      asks.forEach(function (sel) {
+        if (!sel.value) return;
+        if (sel.value === "new") { put(made, form.querySelector('[name="' + sel.name.replace("pick", "name") + '"]').value); return; }
+        var same = row.querySelector('input[name="customer_ids"][value="' + sel.value + '"]');
+        put(names, (same ? same.parentNode.querySelector(".pname") : sel.options[sel.selectedIndex]).textContent.trim());
+      });
+      if (made.length) names.push("새 고객 " + made.join(", ") + " · 저장하면 만들어요");
+      line.textContent = names.join(", ") || "안 골랐어요";
+      line.classList.toggle("muted", !names.length);
+    };
+    asks.forEach(function (sel) { sel.addEventListener("change", draw); });
+    row.addEventListener("change", draw);
+    draw();
+  });
+
   // 만들기 화면의 고객 칸: 고르기와 "+ 고객 만들기"의 이름 중 하나만 남긴다 (스크립트가 없으면 서버가 묻는다: app/new_customer.py)
   document.querySelectorAll("[data-new-customer]").forEach(function (box) {
     var sel = box.querySelector("select"), name = box.querySelector('input[name="new_customer"]'), kept = "";

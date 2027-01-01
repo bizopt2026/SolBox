@@ -61,27 +61,33 @@ def read_memo(raw_text: str, memo_file: UploadFile | None, required: ui.FieldErr
     return text
 
 
-def prefill_from(db: Session, params) -> dict[str, list[int]]:
-    """`?customer_id=` 같은 미리 고르기 값 중 실제로 있는 기록만 {유형: [번호]} 로 (숫자가 아니거나 없는 번호는 무시한다)."""
+def prefill_from(db: Session, params, user: User | None) -> dict[str, list[int]]:
+    """`?customer_id=` 같은 미리 고르기 값 중 `user` 가 볼 수 있는 기록만 {유형: [번호]} 로 (숫자가 아니거나 없는 번호는 무시한다).
+    영업기회·프로젝트·본부 영업기회에서 시작했으면 그 고객도 채운다 (2027-01-01: 고객 없이 남아 그 고객의 접촉 이력에 안 나왔다).
+    고객 칸이 온 폼이면 그 답이 먼저다: 사람이 비우거나 바꾼 고객을 되살리지 않는다."""
+    if user is None:
+        return {}
     out: dict[str, list[int]] = {}
     for param, code in ontology.ACTIVITY_PREFILL.items():
         n = parse_id(params.get(param))
         found = db.get(ontology.TYPES[code].model, n) if n is not None else None
-        if found is not None and not candidates.is_candidate(found):
+        if found is not None and not candidates.is_candidate(found) and visibility.visible_rows(db, user, [found]):
             out[code] = [n]
-    if "dept_opportunity" in out:  # 본부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션, 이어진 고객이 있으면 그 고객도 (직접 준 값이 먼저)
+    if "dept_opportunity" in out:  # 본부 영업기회에서 시작: 후보 솔루션이 하나뿐이면 그 솔루션도 (직접 준 값이 먼저)
         d = db.get(DeptOpportunity, out["dept_opportunity"][0])
         if len(d.candidates) == 1:
             out.setdefault("solution", [d.candidates[0].solution_id])
-        if d.customer_id is not None:
-            out.setdefault("customer", [d.customer_id])
+    if "customer_id" not in params:
+        for code in ("opportunity", "project", "dept_opportunity"):
+            if code in out and "customer" not in out and (cid := db.get(ontology.TYPES[code].model, out[code][0]).customer_id) is not None:
+                out["customer"] = [cid]
     return out
 
 
 def prefill_form(customer_id: str = Form(""), partner_id: str = Form(""), project_id: str = Form(""), solution_id: str = Form(""),
-                 opportunity_id: str = Form(""), dept_opportunity_id: str = Form("")) -> dict[str, str]:
-    """등록 화면이 숨은 칸으로 다시 보내는 미리 고르기 값."""
-    return {"customer_id": customer_id, "partner_id": partner_id, "project_id": project_id, "solution_id": solution_id, "opportunity_id": opportunity_id,
+                 opportunity_id: str = Form(""), dept_opportunity_id: str = Form(""), fields: frozenset = Depends(submitted_fields)) -> dict[str, str]:
+    """등록 화면이 숨은 칸으로 다시 보내는 미리 고르기 값. 고객 칸이 없던 폼이면 `customer_id` 를 넣지 않는다 (비운 것과 가른다)."""
+    return {**({"customer_id": customer_id} if "customer_id" in fields else {}), "partner_id": partner_id, "project_id": project_id, "solution_id": solution_id, "opportunity_id": opportunity_id,
             "dept_opportunity_id": dept_opportunity_id}
 
 
@@ -307,8 +313,9 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
+    todos, on_home = _my_todos(db, activity, user) if is_new else (0, False)
     response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
-                                f"activity_created.{_my_todos(activity, user)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
+                                f"{'activity_created' if on_home or not todos else 'activity_created_list'}.{todos}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -359,7 +366,7 @@ def new_form(request: Request, user: User = Depends(require_user), db: Session =
     chat = _chat_message(db, user, request.query_params.get("chat_message"))
     if chat is not None and chat.activity_id is not None:  # 이미 남긴 글: 그 기록으로
         return RedirectResponse(f"/activities/{chat.activity_id}", status_code=303)
-    selected = prefill_from(db, {**request.query_params, **_chat_target(db, chat)})
+    selected = prefill_from(db, {**request.query_params, **_chat_target(db, chat)}, user)
     if request.query_params.get("manual") == "1":
         values = blank_values()
         values["selected"].update(selected)
@@ -428,13 +435,13 @@ def save_raw(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id), chat=_chat_message(db, user, chat_message))
+        return _memo_page(request, db, prefill_from(db, pre, user), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id), chat=_chat_message(db, user, chat_message))
     activity = Activity(
         kind=ontology.ACTIVITY_KIND_DEFAULT, date=date.today(), title=first_line(text), raw_text=text, summary_md="",
         created_by_id=user.id, origin_type=ontology.ORIGIN_MANUAL,
     )
     db.add(activity)  # 연결을 붙이기 전에 세션에 넣는다 (다음 연결을 읽을 때의 자동 flush 가 세션 밖 기록을 만나지 않게)
-    for code, ids in prefill_from(db, pre).items():  # 상세 화면에서 시작했으면 그 연결을 이어받는다
+    for code, ids in prefill_from(db, pre, user).items():  # 상세 화면에서 시작했으면 그 연결을 이어받는다
         rel = LINK_TYPES[code][1] if code in LINK_TYPES else ontology.ACTIVITY_MANUAL_LINKS[code]
         getattr(activity, rel).append(db.get(ontology.TYPES[code].model, ids[0]))
     auto_link_contacts(db, activity)  # 메모 "저장": 확인 화면이 없으니 글에 이름이 정확히 나온 담당자만 잇는다
@@ -557,12 +564,12 @@ def _draft_ai_off(request: Request, exc) -> Response:
     """AI 꺼짐: 쓴 메모와 연결 칩을 그대로 채운 메모 화면을 다시 그린다 (알림 `ai_off`). 폼 표는 쓰지 않았다 (새 화면의 새 표)."""
     if not exc.first("raw_text").strip():
         return None  # 쓴 글이 없으면 보통의 돌려보내기
-    pre = {param: exc.first(param) for param in ontology.ACTIVITY_PREFILL}
+    pre = {param: value for param in ontology.ACTIVITY_PREFILL if (value := exc.first(param, None)) is not None}
     with request.app.state.session_factory() as db:
         user = db.get(User, request.session.get("user_id")) if request.session.get("user_id") else None
         memo = _own_memo(db, user, exc.first("memo_id")) if user is not None else None
         chat = _chat_message(db, user, exc.first("chat_message")) if user is not None else None
-        return _memo_page(request, db, prefill_from(db, pre), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"), memo=memo, chat=chat)
+        return _memo_page(request, db, prefill_from(db, pre, user), status_code=409, raw_text=exc.first("raw_text"), flash=notices.inline("ai_off", "/activities/new"), memo=memo, chat=chat)
 
 
 @router.post("/draft", dependencies=[Depends(require_ai_on)])
@@ -574,8 +581,8 @@ def start_draft(
     try:
         text = read_memo(raw_text, memo_file)
     except HTTPException as e:
-        return _memo_page(request, db, prefill_from(db, pre), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id), chat=_chat_message(db, user, chat_message))
-    prefill = prefill_from(db, pre)
+        return _memo_page(request, db, prefill_from(db, pre, user), status_code=400, error=e.detail, raw_text=raw_text, memo=_own_memo(db, user, memo_id), chat=_chat_message(db, user, chat_message))
+    prefill = prefill_from(db, pre, user)
     memo, chat = _own_memo(db, user, memo_id), _chat_message(db, user, chat_message)
     if memo is not None and (memo.activity_id is not None or memo.record_job_id is not None):  # 이미 기록했거나 정리 중인 메모를 옛 화면에서 다시 보냈다: AI 에 보내지 않는다 ("원문만" 보관한 글이 나가지 않게)
         return once.done(RedirectResponse(f"/activities/{memo.activity_id}" if memo.activity_id is not None else "/memos", status_code=303))
@@ -686,7 +693,8 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.with_who(fu_lib.rows(db, [(fu, a) for fu in ordered], date.today()), user)  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user)
+    meta = ui.stamp_info(db, a)
+    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user, writer=meta["author"] or "")
     strip_asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
     asks = strip_asks or activity_attach.can_name(db, user, a)  # 띠가 묻지 않아도 핵심 정보의 고객 줄에서 고를 수 있다 (새 모양 2027-01-01)
     spoken = next((f for f in fu_rows if ns is not None and f["id"] == ns.task), None)
@@ -703,7 +711,7 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
                   nc=(customer or new_customer.offer(db, names[0] if names else "")) if asks else None,
                   customer_options=[("", "선택해 주세요"), *((c.id, c.name) for c in db.execute(select(Customer.id, Customer.name).order_by(Customer.name, Customer.id)))] if asks else [],
                   taken_undo=fu_lib.taken_undo(request), toggled=fu_lib.toggled_notice(db, toggled, bool(request.query_params.get(fu_lib.UNDO_PARAM))) if toggled and parse_id(toggled) in {f.id for f in a.follow_ups} else None,
-                  related=relations.related_for_page(db, a, user), meta=ui.stamp_info(db, a))
+                  related=relations.related_for_page(db, a, user), meta=meta)
 
 
 @router.get("/{activity_id}/edit")
@@ -880,9 +888,13 @@ def take_follow_up(
     return notices.redirect(back, "fu_mine")
 
 
-def _my_todos(activity: Activity, user: User) -> int:
-    """활동 기록을 저장한 뒤의 알림: 이 기록에서 내가 맡은 남은 할 일이 몇 건인지 (홈에 보이는 것만 센다)."""
-    return min(9999, sum(1 for fu in activity.follow_ups if not fu.done and fu.owner_user_id == user.id))
+def _my_todos(db: Session, activity: Activity, user: User) -> tuple[int, bool]:
+    """활동 기록을 저장한 뒤의 알림: 이 기록에서 내가 맡은 남은 할 일이 몇 건인지와, 그것이 모두 홈 첫 화면에 보이는지.
+    날짜가 없거나 먼 일은 홈에 없고, 먼저 할 일이 많으면 "모두 보기"에만 있다: 그때는 후속 조치에 있다고 말한다 (2027-01-01)."""
+    from app import today_work
+
+    mine = {fu.id for fu in activity.follow_ups if not fu.done and fu.owner_user_id == user.id}
+    return min(9999, len(mine)), bool(mine) and mine <= today_work.home_follow_ups(db, user, date.today())
 
 
 def _taken_redirect(back: str, rows: list[FollowUp], blank: list[int], missed: int = 0):
