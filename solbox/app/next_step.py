@@ -688,13 +688,13 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "uploaded":
         if intake.source == "cards":
             return NextStep("columns", "어느 열이 이름과 회사인지 골라요.", "열 고르기", url, Action("열 고르기", f"{url}#cards-map"))
-        return NextStep("start", "올린 파일을 AI가 읽고 정리안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+        return NextStep("start", "올린 파일을 읽고 AI 초안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
     if intake.status == "failed" and (said := intake_lib.unreadable_advice(intake)):  # 읽을 수 없는 형식뿐이면 다시 정리해도 같다: 바꿔서 올리게 한다
         return NextStep("unreadable", Say("파일을 바꿔서 다시 올려요.", said), "다시 올리기", url, Action("다시 올리기", "/intake/new"), tone="warn")
     if intake.status == "failed":
         return NextStep("failed", Say("정리하지 못했어요.", "까닭을 보고 다시 해요."), "다시 정리", url, Action("다시 정리", f"{url}#retry"), tone="warn")
     if intake.status == "ready":
-        return NextStep("ready", Say("정리안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "정리안 확인", url, Action("정리안 확인", f"{url}#plan-cards"))
+        return NextStep("ready", Say("AI 초안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "AI 초안 확인", url, Action("AI 초안 확인", f"{url}#plan-cards"))
     if intake.status == "applied":
         left = intake_lib.left_out(intake)
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))

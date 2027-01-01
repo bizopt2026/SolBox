@@ -309,7 +309,7 @@
       dlg.id = "keys-dialog";
       dlg.className = "keys-dialog";
       dlg.setAttribute("aria-labelledby", "keys-dialog-h");
-      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "후속 조치 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
+      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "할 일 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
       var html = '<h2 id="keys-dialog-h">단축키</h2><dl class="keys">';
       rows.forEach(function (r) { html += "<div><dt><kbd>" + r[0] + "</kbd></dt><dd>" + r[1] + "</dd></div>"; });
       html += '</dl><p class="keys-foot"><a href="/help#h-keys">도움말에서 보기</a> <button type="button" class="small" data-close>닫기</button></p>';

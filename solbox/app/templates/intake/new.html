@@ -11,7 +11,7 @@
     <form method="post" action="/intake" enctype="multipart/form-data" class="form-page ask upload-form">
       <input type="hidden" name="_tok" value="{{ new_token() }}">
       {% set zone_id = "intake" %}{% include "intake/_dropzone.html" %}
-      {{ save_bar("/intake", "올려 두기" if off else "올리고 정리하기", after="파일을 보관해 둬요. AI가 켜진 뒤에 정리를 시작할 수 있어요." if off else "AI가 읽고 정리안을 보여 드려요. 확인하고 저장해야 만들어요.") }}
+      {{ save_bar("/intake", "올려 두기" if off else "올리고 정리하기", after="파일을 보관해 둬요. AI가 켜진 뒤에 정리를 시작할 수 있어요." if off else "다 읽으면 AI 초안을 보여 드려요. 확인하고 저장해야 만들어요.") }}
     </form>
   </div>
   <aside class="daside" aria-label="도움이 되는 것">

@@ -876,7 +876,7 @@ NOTHING_TO_SAVE = "저장할 항목이 없어요."
 APPLY_FAILED = "저장하지 못했어요. 아무것도 저장되지 않았으니 잠시 후 다시 저장해 주세요. 계속 안 되면 관리자에게 알려 주세요."
 APPLY_INTERRUPTED = "저장하는 도중 서버가 멈췄어요. 아무것도 저장되지 않았으니 다시 저장해 주세요."
 SAVE_SUPERSEDED = "다른 저장이나 다시 정리가 먼저 시작되어 이 저장은 취소했어요. 화면을 새로 고쳐 확인해 주세요."
-PLAN_CHANGED = "정리안이 그 사이 바뀌었어요."
+PLAN_CHANGED = "AI 초안이 그 사이 바뀌었어요."
 TARGET_GONE = "대상 솔루션이 지워져 자료를 더하지 못했어요."
 CONTACT_TARGET_GONE = {"partner": "대상 파트너가 지워져 연락처를 더하지 못했어요.",
                        "customer": "대상 고객이 지워져 연락처를 더하지 못했어요."}
@@ -885,7 +885,7 @@ CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 지워져 연락처를 더�
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"
-NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력해 주세요."
+NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 적어 주세요."
 _FILE_KIND_HINTS = (("intro", ("소개", "intro", "brochure", "카탈로그", "catalog")), ("spec", ("스펙", "spec", "사양", "규격", "datasheet")))
 
 
@@ -1050,11 +1050,11 @@ def item_error(item: dict, v: dict) -> str | None:
     """저장할 수 없는 입력이면 화면에 보일 문구."""
     label = labels.INTAKE_ITEM_KINDS.get(item["kind"], item["kind"])
     if item["kind"] in ("new_partner", "new_customer", "new_solution") and not v["name"].strip():
-        return f"{label}: 이름을 입력해 주세요."
+        return f"{label}: 이름을 적어 주세요."
     if item["kind"] == "add_contact" and not any(v[f].strip() for f in USABLE_CONTACT_FIELDS):
         return f"{label}: {NO_CONTACT_FIELD}"
     if item["kind"] == "activity" and not v["raw_text"].strip() and not v["summary_md"].strip():
-        return f"{label}: 메모(원문)나 정리본을 입력해 주세요."
+        return f"{label}: 원문 메모나 정리한 내용을 적어 주세요."
     return None
 
 

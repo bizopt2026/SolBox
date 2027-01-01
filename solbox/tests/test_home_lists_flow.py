@@ -284,8 +284,8 @@ def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
 def test_empty_server_leads_to_the_upload_that_is_waiting(user_client, db):
     it = _add(db, Intake(note="소개서", status="ready", created_by_id=_kim(db).id))
     page = user_client.get("/").text
-    assert _blue(page) == ["정리안 확인하기"] and f'href="/intake/{it.id}"' in _main(page)
-    assert '<p class="guide-did">파일을 올렸어요</p>' in _main(page) and "올린 파일의 정리안을 확인해 주세요" in _now(page)  # 끝낸 일은 끝냈다고 말한다
+    assert _blue(page) == ["AI 초안 확인하기"] and f'href="/intake/{it.id}"' in _main(page)
+    assert '<p class="guide-did">파일을 올렸어요</p>' in _main(page) and "올린 파일의 AI 초안을 확인해 주세요" in _now(page)  # 끝낸 일은 끝냈다고 말한다
     it.status = "analyzing"
     db.commit()
     page = user_client.get("/").text
