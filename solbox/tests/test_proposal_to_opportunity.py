@@ -200,7 +200,7 @@ def test_need_recommends_a_combo_with_its_wins(user_client, db, m):
     m.light.stage = "hold"
     db.commit()
     html = user_client.get(f"/needs/{m.need.id}").text
-    assert "won-combos" not in html and "이 분야의 수주 조합은 아직 없어요." in html  # 없으면 없다고 말한다
+    assert "won-combos" not in html and "내가 볼 수 있는 수주에는 권할 조합이 없어요." in html  # 없으면 없다고 말한다
 
 
 # ---- 실패한 건임을 보이기 ----

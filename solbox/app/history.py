@@ -7,7 +7,7 @@ from __future__ import annotations
 from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
-from app import ontology, visibility
+from app import ontology, ui, visibility
 from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
@@ -71,6 +71,23 @@ def _value(db: Session, code: str, field: str, value: str, opps: dict) -> str:
     return ontology.HISTORY_CODES.get(code, {}).get(field, {}).get(value, value)
 
 
+def _hidden_links(db: Session, need: CustomerNeed) -> list[CustomerNeedChange]:
+    """이 니즈의 영업기회 줄 가운데 지금 보는 사람에게 보이지 않을 것 (최신이 위)."""
+    c = CustomerNeedChange
+    rows = list(db.scalars(select(c).where(c.need_id == need.id, c.field == "opportunity_id").order_by(c.id.desc())))
+    ids = {r.id: {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} for r in rows}
+    hidden = visibility.history_hidden(db, Opportunity, set().union(*ids.values()))
+    return [r for r in rows if ids[r.id] & hidden]
+
+
+def need_stamp(db: Session, need: CustomerNeed) -> dict:
+    """니즈 상세의 기록 정보 (`ui.stamp_info`): 마지막 고침이 이력에서 뺀 영업기회 줄이면 고친 사람도 뺀다."""
+    meta = ui.stamp_info(db, need)
+    if any(r.changed_by_id == need.updated_by_id and r.changed_at == need.updated_at for r in _hidden_links(db, need)):
+        meta["editor"] = None
+    return meta
+
+
 def change_rows(db: Session, obj, limit: int = RECENT) -> list[dict]:
     """최근 칸 이력 (최신이 위): [{"when", "field", "old", "new", "by", "source", "evidence"}].
     볼 수 없는 영업기회로 묶거나 뺀 줄은 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""
@@ -79,9 +96,11 @@ def change_rows(db: Session, obj, limit: int = RECENT) -> list[dict]:
     def linked(r) -> set[int]:
         return {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} if r.field == "opportunity_id" else set()
 
+    apart = {(r.changed_at, r.changed_by_id) for r in _hidden_links(db, obj)} if change_model is CustomerNeedChange else set()
+
     def shown(batch) -> list:
         hidden = visibility.history_hidden(db, Opportunity, {i for r in batch for i in linked(r)})
-        return [r for r in batch if not linked(r) & hidden]
+        return [r for r in batch if not linked(r) & hidden and not (r.field == "status" and (r.changed_at, r.changed_by_id) in apart)]  # 함께 바뀐 상태 줄도
 
     rows = visibility.recent_shown(db, select(change_model).where(getattr(change_model, col) == obj.id).order_by(change_model.id.desc()), change_model, limit, shown)
     if not rows:

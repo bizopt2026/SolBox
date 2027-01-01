@@ -1,6 +1,6 @@
 """영업기회 파이프라인 숫자 (영업 C): 기간·단계 구간·체류·전환·닫은 일·월별·사유·팀별. 정의는 이 한 곳이고 화면과 AI 해석이 같이 쓴다.
 
-- 수주·실패는 **닫은 일** 단위로 센다: 단계 이력에서 `to_stage` 가 won·lost 인 줄 (팀 업무 보고 `reports.py` 와 같은 기준).
+- 수주·실패는 영업기회마다 **마지막 결과 하나**로 센다(`last_result`): 지금 수주·실패인 건을 그 단계로 닫은 마지막 날. 되돌렸다가 다시 닫은 건을 두 번 세지 않고, 진행 중으로 되돌린 건은 세지 않는다 (팀 업무 보고 `reports.py` 와 같은 기준).
   그 일의 사유는 같은 시각의 필드 이력 `close_reason`, 금액은 그 시각의 금액(`amount_at`).
 - 단계에 머문 구간은 단계 이력을 시간순(같은 시각은 번호순)으로 이어 만든다. 만든 줄(`from_stage` 빈 글)이 없으면 첫 구간의 시작을 모른다
   (이력 기능 전) → 체류일에서 빼고 몇 건을 뺐는지 알린다.
@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app import ontology
-from app.models import Opportunity, Proposal, Solution, User, opportunity_solutions, proposal_solutions
+from app.models import Opportunity, Proposal, Solution, User, proposal_solutions
 
 PERIODS = {"90d": "최근 90일", "q": "이번 분기", "lq": "지난 분기", "y": "올해", "12m": "최근 12개월"}
 PERIOD_DEFAULT = "90d"
@@ -117,7 +117,19 @@ def _created(opp: Opportunity) -> datetime | None:
     return opp.created_at
 
 
+def last_result(opp: Opportunity):
+    """지금 수주·실패인 건을 그 단계로 닫은 마지막 변경 줄, 진행 중이면 None. 업무 보고의 수주 건수도 이것으로 센다."""
+    rows = [c for c in _changes(opp) if c.to_stage in ontology.OPPORTUNITY_CLOSED_STAGES]
+    return rows[-1] if rows and rows[-1].to_stage == opp.stage else None
+
+
 def closes(opp: Opportunity) -> list[Close]:
+    """이 영업기회의 결과: 지금 수주·실패인 건의 마지막 것 하나, 진행 중으로 되돌린 건은 없음. 되돌렸다가 다시 수주한 건을 두 번 세지 않는다 (2027-01-01)."""
+    return every_close(opp)[-1:] if last_result(opp) is not None else []
+
+
+def every_close(opp: Opportunity) -> list[Close]:
+    """수주·실패로 닫은 일 모두, 오래된 것부터 (다시 연 건이 앞서 왜 졌는지를 읽을 때)."""
     made = _created(opp)
     return [Close(opp.id, c.to_stage, c.changed_at, _reason_at(opp, c.changed_at, c.to_stage), amount_at(opp, c.changed_at),
                   (c.changed_at - made).days if made else None)
@@ -272,7 +284,7 @@ def wins(db: Session, user: User | None, period: str, team, today: date) -> list
 
 def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dict:
     """함께 수주된 솔루션 조합 (둘씩). 고른 방향이 있는 제안이 있으면 **실제로 낸 그 방향의 솔루션만** 센다 (`sent_solutions.of`: 버린 방향이나 버린 제안의 것은 뺀다).
-    고른 방향이 없으면 그 영업기회에서 **함께 검토한 솔루션**(R28)과 마지막 제안의 솔루션(R29→R14)을 합쳐 한 번씩만 센다.
+    고른 방향이 없으면 닫을 때 그 영업기회에서 **함께 검토한 솔루션**(`sent_solutions.reviewed`)과 마지막 제안의 솔루션(R29→R14)을 합쳐 한 번씩만 센다.
     제안은 `user` 가 볼 수 있는 것만 쓴다. 실제로 납품한 것인지는 기록에 없어 화면이 그렇게 밝힌다.
     리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 수는 수주 건수와 상관없이 같다."""
     from itertools import combinations
@@ -281,14 +293,15 @@ def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dic
 
     by: dict[int, list] = {o.id: [] for o in won}
     if by:
-        link = opportunity_solutions.c
         part = proposal_solutions.c
-        seen = visibility.visible(Proposal, visibility.viewer_of(user) if user is not None else None)
-        sent = sent_solutions.of(db, {o.id: o.stage for o in won}, seen)
+        viewer = visibility.viewer_of(user) if user is not None else None
+        seen, stages = visibility.visible(Proposal, viewer), {o.id: o.stage for o in won}
+        at = sent_solutions.closed_at(db, stages)
+        sent = sent_solutions.of(db, stages, seen, at, visibility.could_see(viewer))
         rest = [oid for oid in by if oid not in sent]
         last = select(func.max(Proposal.id)).where(Proposal.opportunity_id.in_(rest), Proposal.id.in_(select(part.proposal_id)), seen).group_by(Proposal.opportunity_id)
         pairs = {*((oid, sid) for oid, ids in sent.items() for sid in ids),
-                 *(tuple(r) for r in db.execute(select(link.opportunity_id, link.solution_id).where(link.opportunity_id.in_(rest)))),
+                 *((oid, sid) for oid, ids in sent_solutions.reviewed(db, {oid: stages[oid] for oid in rest}, at).items() for sid in ids),
                  *(tuple(r) for r in db.execute(select(Proposal.opportunity_id, part.solution_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(Proposal.id.in_(last))))}
         where: dict[int, list[int]] = {}
         for oid, sid in pairs:

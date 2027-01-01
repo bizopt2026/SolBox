@@ -209,3 +209,34 @@ def test_every_record_with_a_viewing_rule_that_can_be_linked_is_covered():
     team = {code for code, m in visibility._scoped_codes().items() if code in _linkable()}
     assert team | {"report_item"} == set(FILTERED_CODES)
     assert set(_linkable()) - set(FILTERED_CODES) == {"bm", "contact", "customer", "customer_need", "dept_opportunity", "initiative", "partner", "solution", "strategy"}
+
+
+def _info(page: str) -> str:
+    return page.split("<dt>고친 날</dt>")[0].rsplit("<dl", 1)[1]
+
+
+def test_need_screen_follows_the_hidden_link(app, db, five):
+    """볼 수 없는 영업기회에 묶이고 풀릴 때 함께 바뀐 상태 줄과 고친 사람도 그 줄을 따른다. 사람이 직접 바꾼 것은 그대로 보인다."""
+    from app import needs as needs_lib
+
+    n = CustomerNeed(position=0, customer_id=five["cust"].id, content="새 니즈", status="new")
+    _by(db, five["lee"], lambda: db.add(n))
+    url, other = f"/needs/{n.id}", five["B"]["opportunity"]
+    kim, park = _login(app, "kim"), _login(app, "park")
+
+    def bind():
+        n.opportunity_id = other.id
+        needs_lib.mark_bound(n)
+
+    _by(db, five["park"], bind)
+    assert n.status == "reviewing"
+    seen, hidden = park.get(url).text, kim.get(url).text
+    assert "검토 중" in _history(seen) and "B팀" in _history(seen) and "박비팀" in _info(seen)
+    assert "검토 중" not in _history(hidden) and "박비팀" not in _history(hidden) and "박비팀" not in _info(hidden)
+    _by(db, five["park"], lambda: setattr(n, "opportunity_id", None))  # 풀기
+    seen, hidden = park.get(url).text, kim.get(url).text
+    assert "박비팀" in _history(seen) and "박비팀" in _info(seen)
+    assert "박비팀" not in _history(hidden) and "박비팀" not in _info(hidden)
+    _by(db, five["park"], lambda: setattr(n, "status", "hold" if "hold" in needs_lib.STORED_STATUSES else needs_lib.STORED_STATUSES[-1]))  # 직접 바꿈
+    hidden = kim.get(url).text
+    assert _history(hidden).count("박비팀") == 1 and "박비팀" in _info(hidden)

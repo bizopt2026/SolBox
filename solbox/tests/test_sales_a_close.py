@@ -1,4 +1,5 @@
 """영업 A 단계: 수주·실패로 바꿀 때 사유 받기 (사유 화면, 단계 막대, 되돌리면 비움)."""
+import pytest
 from sqlalchemy import select
 
 from app import opportunities as opps
@@ -99,3 +100,80 @@ def test_close_from_a_stale_tab_shows_the_conflict_screen(user_client, db):
     assert r.status_code == 409
     db.expire_all()
     assert db.get(type(o), o.id).stage == "won"
+
+
+# ---- 되돌리기 (2027-01-01) ----
+
+def _closed(client, db, stage="won", reason="trust", note="끝까지 믿고 맡김"):
+    o = _opp(db)
+    client.post(f"/opportunities/{o.id}/close", data={"stage": stage, "reason": reason, "note": note})
+    return _fresh(db, o)
+
+
+@pytest.mark.parametrize("stage, reason", [("won", "trust"), ("lost", "competitor")])
+@pytest.mark.parametrize("back", ["", "board"])
+def test_undo_brings_the_reason_and_the_note_back(user_client, db, stage, reason, back):
+    """수주·실패를 잘못 눌러 진행 중으로 옮겼다가 되돌리면 사유 화면을 다시 거치지 않고 옛 사유와 메모가 돌아온다."""
+    o = _closed(user_client, db, stage, reason)
+    closed = [c.changed_at for c in o.stage_changes if c.to_stage == stage]
+    r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating", "back": back}, follow_redirects=False)
+    assert (_fresh(db, o).close_reason, _fresh(db, o).close_note) == ("", "")
+    page = user_client.get(r.headers["location"]).text
+    form = page.split("data-flash-undo", 1)[1].split("</form>", 1)[0]
+    assert f'name="stage" value="{stage}"' in form and 'name="undo" value="1"' in form
+    r = user_client.post(f"/opportunities/{o.id}/stage", data={"stage": stage, "undo": "1", "seen": "negotiating", "back": back}, follow_redirects=False)
+    assert "/close" not in r.headers["location"] and "stage_undone" in r.headers["location"]
+    o = _fresh(db, o)
+    assert (o.stage, o.close_reason, o.close_note) == (stage, reason, "끝까지 믿고 맡김")
+    assert [c.changed_at for c in o.stage_changes if c.to_stage == stage] == closed  # 닫은 날도 그대로
+
+
+def test_undo_after_changing_the_result_returns_to_the_old_one(user_client, db):
+    """실패를 수주로 잘못 바꿨다: 되돌리면 실패 때의 사유와 메모."""
+    o = _closed(user_client, db, "lost", "competitor", "값 차이")
+    user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "trust", "note": "잘못 누름"})
+    user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "lost", "undo": "1"})
+    o = _fresh(db, o)
+    assert (o.stage, o.close_reason, o.close_note) == ("lost", "competitor", "값 차이")
+
+
+def test_only_my_own_press_of_just_now_is_undone_without_the_reason_page(app, user_client, db):
+    from datetime import timedelta
+
+    from tests.conftest import make_user
+    from tests.test_team_visibility import _login
+
+    o = _closed(user_client, db)
+    user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"})
+    data = {"stage": "won", "undo": "1"}
+    make_user(db, "other")
+    assert _login(app, "other").post(f"/opportunities/{o.id}/stage", data=data, follow_redirects=False).headers["location"] == f"/opportunities/{o.id}/close?to=won"
+    last = max(_fresh(db, o).stage_changes, key=lambda c: c.id)
+    last.changed_at -= timedelta(minutes=30)
+    db.commit()
+    assert user_client.post(f"/opportunities/{o.id}/stage", data=data, follow_redirects=False).headers["location"] == f"/opportunities/{o.id}/close?to=won"
+    assert user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "won"}, follow_redirects=False).headers["location"] == f"/opportunities/{o.id}/close?to=won"
+
+
+def test_one_deal_counts_once_with_its_last_result(user_client, db):
+    """수주 → 되돌림 → 다시 수주는 수주 하나, 실패 → 다시 해서 수주도 수주 하나, 진행 중으로 되돌린 건은 결과가 없다."""
+    from datetime import date, timedelta
+
+    from app import pipeline_stats as ps
+
+    def results():
+        db.expire_all()
+        got = ps.compute(db, "90d", None, date.today())["tiles"]
+        return got["won"], got["lost"]
+
+    o = _closed(user_client, db)
+    for c in _fresh(db, o).stage_changes:
+        c.changed_at -= timedelta(minutes=30)  # 바로 되돌린 것이 아니다
+    db.commit()
+    user_client.post(f"/opportunities/{o.id}/stage", data={"stage": "negotiating"})
+    assert results() == (0, 0)
+    user_client.post(f"/opportunities/{o.id}/close", data={"stage": "lost", "reason": "competitor"})
+    assert results() == (0, 1)
+    user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "trust"})
+    assert results() == (1, 0)
+    assert [c.stage for c in ps.every_close(_fresh(db, o))] == ["won", "lost", "won"]

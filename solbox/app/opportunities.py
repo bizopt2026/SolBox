@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app import candidates, needs as needs_lib, ontology, visibility
 from app.ai.tasks import aliases_of, normalize_name
 from app.korean import josa
-from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, Project, Proposal, User
+from app.models import BM, Activity, Customer, CustomerNeed, Opportunity, OpportunityFieldChange, OpportunityStageChange, Project, Proposal, TextChange, User
 from app.ui import FieldError
 
 L_OPP, L_BM, L_PROJECT, L_NEED = (ontology.label("opportunity"), ontology.label("bm"), ontology.label("project"), ontology.term("customer_need"))
@@ -572,6 +572,23 @@ def apply_stage(opp: Opportunity, stage: str, reason: str = "", note: str = "") 
     else:
         opp.close_reason = ""
         opp.close_note = ""
+
+
+def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
+    """방금 내가 `stage`(수주·실패)에서 옮긴 건이면 그때의 (사유, 메모), 아니면 None. 되돌리기가 사유 화면을 다시 거치지 않고 옛 글을 살린다.
+    단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다."""
+    from app import history
+
+    last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
+    if last is None or not needs_reason(stage) or (last.from_stage, last.to_stage) != (stage, opp.stage) or last.changed_by_id != user_id:
+        return None
+    if datetime.now() - last.changed_at > timedelta(minutes=history.UNDO_WINDOW_MINUTES):
+        return None
+    reason = db.scalar(select(OpportunityFieldChange.old_value).where(
+        OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field == "close_reason", OpportunityFieldChange.changed_at == last.changed_at))
+    note = db.scalar(select(TextChange.old_value).where(
+        TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at == last.changed_at))
+    return (opp.close_reason or "") if reason is None else reason, (opp.close_note or "") if note is None else note
 
 
 def close_reason_label(opp: Opportunity) -> str:

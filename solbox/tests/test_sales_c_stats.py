@@ -78,7 +78,7 @@ def test_stage_dwell_conversion_and_exclusions(db):
     assert (neg["n"], neg["current_n"]) == (0, 1) and neg["avg"] is None
 
 
-def test_closes_counted_per_event_with_reason_and_amount_at_that_time(db):
+def test_closes_counted_once_per_deal_with_reason_and_amount_at_that_time(db):
     o = _opp(db, "재수주", D(9, 1), stage="won", amount=500_000_000, close_reason="trust",
              history=[(D(9, 10), "discovery", "lost"), (D(10, 1), "lost", "discovery"), (D(11, 1), "discovery", "won")],
              fields=[(D(9, 10), "close_reason", "", "price"), (D(10, 1), "close_reason", "price", ""), (D(11, 1), "close_reason", "", "trust"),
@@ -87,12 +87,12 @@ def test_closes_counted_per_event_with_reason_and_amount_at_that_time(db):
          fields=[(D(10, 20), "close_reason", "", "competitor")])
     r = ps.compute(db, "90d", None, TODAY)
     t = r["tiles"]
-    assert (t["won"], t["lost"], t["won_amount"]) == (1, 2, 500_000_000)
-    assert t["win_rate"] == pytest.approx(1 / 3)
+    assert (t["won"], t["lost"], t["won_amount"]) == (1, 1, 500_000_000)  # 실패했다 다시 수주한 건은 마지막 결과인 수주 하나 (2027-01-01)
+    assert t["win_rate"] == pytest.approx(1 / 2)
     assert t["avg_win_days"] == 61  # 9/1 → 11/1
-    assert dict(r["reasons"]["lost"]) == {"가격": 1, "경쟁사 선택": 1} and dict(r["reasons"]["won"]) == {"관계·신뢰": 1}
+    assert dict(r["reasons"]["lost"]) == {"경쟁사 선택": 1} and dict(r["reasons"]["won"]) == {"관계·신뢰": 1}
     assert [(m["label"], m["won"], m["won_amount"], m["lost"]) for m in r["months"]] == [
-        ("8월", 0, 0, 0), ("9월", 0, 0, 1), ("10월", 0, 0, 1), ("11월", 1, 500_000_000, 0)]
+        ("8월", 0, 0, 0), ("9월", 0, 0, 0), ("10월", 0, 0, 1), ("11월", 1, 500_000_000, 0)]
     assert ps.amount_at(o, D(9, 30)) == 300_000_000 and ps.amount_at(o, D(11, 2)) == 500_000_000
 
 

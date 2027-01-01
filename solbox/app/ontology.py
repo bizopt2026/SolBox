@@ -384,6 +384,7 @@ GOAL_PENDING_TEXT = "재설정 중"
 OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활동 기록이 없으면 "챙겨야 할 건"
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
+OPPORTUNITY_SENT_LABEL, OPPORTUNITY_NOT_SENT_LABEL = "제안한 솔루션", "검토만 한 솔루션"  # 지식 사본: 고른 방향이 있는 제안이 있을 때 검토 솔루션을 둘로 (app/sent_solutions.py)
 OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
 # 목록의 걸러 보기 칩 (`?stale=`, 모양 규칙 7-2): 주소 값 → (칩 글, 이 까닭이 하나라도 있으면 드는 건). 두 칩에 다 맞으면 앞의 것에만 센다. 오래 연락이 없는 건은 줄의 글로만 말한다
 OPPORTUNITY_CARE_CHIPS = {"late": ("날짜 지남", ("overdue", "close_past")), "none": ("할 일 없음", ("no_next",))}
