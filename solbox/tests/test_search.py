@@ -30,7 +30,7 @@ def test_search_requires_login(client):
 def test_groups_by_type_with_ontology_labels_and_detail_urls(user_client, db):
     c, p, s = _world(db)
     html = user_client.get("/search?q=한빛").text
-    for label in ("고객", "파트너", "프로젝트", "영업기회", "제안 건", "활동 기록"):
+    for label in ("고객", "파트너", "프로젝트", "영업기회", "제안", "활동 기록"):
         assert f'<h2>{label}' in html, label
     assert f'href="/customers/{c.id}"' in html and f'href="/partners/{p.id}"' in html
     assert "AI 공조" not in html and "설비 관제 구독형" not in html

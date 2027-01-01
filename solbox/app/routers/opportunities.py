@@ -544,7 +544,7 @@ def edit_form(opportunity_id: int, request: Request, need_id: str = "", user: Us
     if need is not None and need.customer_id == opp.customer_id and need.opportunity_id is None and need.id not in form["need_ids"]:
         form["need_ids"] = [*form["need_ids"], need.id]
         return _form_page(request, db, form, opp, more=True)  # 미리 체크한 니즈가 보이게 "이어진 것"을 펴서 연다
-    return _form_page(request, db, form, opp)
+    return _form_page(request, db, form, opp, more=request.query_params.get("open") == "links")  # 상세의 "고객 니즈 고르기" 로 왔으면 그 칸이 든 묶음을 편다
 
 
 @router.post("/{opportunity_id}")

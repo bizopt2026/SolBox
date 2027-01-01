@@ -108,7 +108,7 @@ def _discovery(db: Session, m: Metric, year: int) -> None:
 
 
 def _proposal_name(p: Proposal) -> str:
-    return p.title or (p.group_name if p.target_kind == ontology.PROPOSAL_TARGET_GROUP else (p.customer.name if p.customer else "")) or f"제안 건 {p.id}"
+    return p.title or (p.group_name if p.target_kind == ontology.PROPOSAL_TARGET_GROUP else (p.customer.name if p.customer else "")) or f"제안 {p.id}"
 
 
 def _proposal(db: Session, m: Metric, year: int, today: date) -> None:

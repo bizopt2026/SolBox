@@ -55,7 +55,7 @@
     {% if types_v or make or blank %}<section class="card more-facts" aria-label="그 밖의 정보"><dl class="ki">
       {% if types_v %}<div class="ki-row" data-row="business_types"><dt>{{ ont.prop("opportunity", "business_types") }}</dt><dd>{{ types_v }}</dd></div>{% endif %}
       {% if make %}<div class="ki-row"><dt>{{ ont.TERMS.proposal_nav }}</dt><dd><a href="{{ make[1] }}">{{ make[0] }}</a></dd></div>{% endif %}
-    </dl>{% if blank %}<p class="muted props-blank">안 적음: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
+    </dl>{% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% include "opportunities/_lineage.html" %}

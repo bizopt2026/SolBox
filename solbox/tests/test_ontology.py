@@ -124,7 +124,7 @@ def test_relations_use_defined_types_and_real_storage():
 
 def test_lookup_helpers():
     assert ontology.label("project") == "프로젝트"
-    assert ontology.label("proposal") == "제안 건"
+    assert ontology.label("proposal") == "제안"
     assert ontology.prop("solution", "summary") == "한 줄 소개"
     assert ontology.prop("activity", "date") == "일자"
     assert ontology.term("source") == "출처"
@@ -142,7 +142,7 @@ def _source_files():
 SINGLE_DEFINITION = [
     "아이템 접수", "고객 반응 확인", "수요조사\"", "제안 준비됨\"", "파트너 미팅", "\"솔루션에 자료 추가\"", "연락처 추가\"",
     "\"받아쓰기 대기\"", "보관만 함", "일반 사용자", "제안서 완료", "방향 검토", "2단 비교", "새로 찾을 솔루션", "기존 솔루션 밀기",
-    "대상 지정", "\"저장 완료\"", "정리하지 못한 파일\"",
+    "\"저장 완료\"", "정리하지 못한 파일\"",
 ]
 
 

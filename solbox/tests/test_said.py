@@ -39,7 +39,7 @@ def _day(d):
 def test_done_says_what_was_finished_and_can_be_undone(user_client, db):
     o = _opp(db, next_step="견적 보내기", next_step_due=SOON)
     text, key, url = _save(user_client, db, o, "next-step", which="done", next_step="", next_step_due="")
-    assert text == '"견적 보내기"를 끝냈어요. 다음에 할 일을 적어요.' and key and "견적" not in url, "주소에는 쓴 글이 없다"
+    assert text == '"견적 보내기"를 끝냈어요. 다음은 제안 만들기예요.' and key and "견적" not in url, "주소에는 쓴 글이 없다"
     assert o.next_step == "" and o.next_step_due is None
     text, again, _ = _save(user_client, db, o, "next-step", undo=key)
     assert text == "되돌렸어요. 바꾸기 전 값으로 돌아왔어요." and again is None

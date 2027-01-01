@@ -1,6 +1,6 @@
 {# 낱말이 비슷한 니즈 (app/need_fields.py). similar = (줄, 모두 몇 곳) #}
 {% if similar and similar[0] %}
-<div class="same-field" id="similar-needs"><h3>{{ similar_title }} <span class="count">{{ similar[1] }}곳</span></h3>
+<div class="same-field" id="similar-needs"><h3>{{ similar_title }} <span class="count">{{ similar[1] }}곳{% if similar[1] > similar[0] | length %} 중 {{ similar[0] | length }}곳{% endif %}</span></h3>
 <ul class="sub-list">{% for s in similar[0] %}
   <li><div class="li-row"><span class="grow"><a href="/customers/{{ s.customer_id }}">{{ s.customer }}</a></span>{% if s.action %}<a class="button small item-act" href="{{ s.action[1] }}" aria-label="{{ s.customer }} · {{ s.action[0] }}">{{ s.action[0] }}</a>{% endif %}</div>
     <small class="li-meta">니즈: <a href="/needs/{{ s.id }}">{{ s.content | replace("\n", " ") | truncate(60, true) }}</a> · 겹치는 낱말: {{ s.why | join(", ") }}</small></li>{% endfor %}

@@ -424,7 +424,7 @@ def test_customer_needs_show_opportunity_state(admin_client, world):
 def test_partner_page(admin_client, world):
     html = admin_client.get(f"/partners/{world.p_green.id}").text
     assert 'class="card related stack"' in html
-    for text in ("솔루션이 들어간 제안 건", "한빛 에너지 절감 제안", "솔루션이 닿은 고객", "한빛병원", "AI 공조 최적제어", "그린 파트너 미팅", "한빛 킥오프",
+    for text in ("솔루션이 들어간 제안", "한빛 에너지 절감 제안", "솔루션이 닿은 고객", "한빛병원", "AI 공조 최적제어", "그린 파트너 미팅", "한빛 킥오프",
                  "같은 회사 고객의 프로젝트"):
         assert text in html, text
 
@@ -489,7 +489,7 @@ def test_mirror_cards_have_connections_section(db, world, settings):
         card = mirror.path_for(obj).read_text(encoding="utf-8")
         assert "\n## 연결\n" in card, obj
     partner = mirror.path_for(world.p_green).read_text(encoding="utf-8").split("\n## 연결\n")[1]
-    assert "솔루션이 들어간 제안 건" in partner and "솔루션이 닿은 고객" in partner and f"({mirror.rel_path(world.c_hanbit)})" in partner
+    assert "솔루션이 들어간 제안" in partner and "솔루션이 닿은 고객" in partner and f"({mirror.rel_path(world.c_hanbit)})" in partner
     assert "올린 파일" not in text  # 올린 파일은 사본에 없다 (열 수 있는 사람만 보이는 정보)
     assert "(" in section and "추가" not in section
 

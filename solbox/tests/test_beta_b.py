@@ -398,7 +398,7 @@ def test_delete_impact_counts_for_solution(user_client, db):
 
     me = db.query(User).filter_by(username="kim").one()
     s, _ = _impact_world(db, me)
-    expect = "영업기회 1건, 사업 모델 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 건 1건의 방향에 이 솔루션이 들어 있어요."
+    expect = "영업기회 1건, 사업 모델 1건, 활동 기록 3건과의 연결이 끊겨요. 제안 1건의 방향에 이 솔루션이 들어 있어요."
     page = user_client.get(f"/solutions/{s.id}").text  # JS 가 있을 때 그 자리에서 묻는 글
     assert expect in page.split("data-ask=")[1].split(" data-ok")[0]
     confirm = user_client.get(f"/solutions/{s.id}/delete").text  # JS 없이 서버가 그린 확인 화면
@@ -685,7 +685,7 @@ def test_convert_gives_the_project_to_proposals_without_one(user_client, db):
     assert new_project is not None and db.get(Proposal, p1.id).project_id == new_project.id
     assert db.get(Proposal, p2.id).project_id == kept.id  # 이미 프로젝트가 있는 제안 건은 그대로
     page = user_client.get(f"/projects/{new_project.id}").text
-    assert "영업기회의 제안 건" in page
+    assert "영업기회의 제안" in page
 
 
 def test_project_page_shows_discussed_solutions_and_their_partners(user_client, db):

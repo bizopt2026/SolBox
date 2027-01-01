@@ -273,7 +273,7 @@ def test_help_flow_has_win_and_contract_and_clean_particles(world):
     page = world["me"].get("/help").text
     flow = page.split('class="card stack help-flow"')[1].split("</section>")[0]
     names = re.findall(r'class="fnode" href="[^"]*">([^<]+)<', flow)
-    assert names[names.index("제안 건"):names.index("제안 건") + 4] == ["제안 건", "수주", "계약 기록", "프로젝트"]
+    assert names[names.index("제안"):names.index("제안") + 4] == ["제안", "수주", "계약 기록", "프로젝트"]
     for wrong in ("영업기회을", "솔루션를", "프로젝트을", "유래", "박스 등록에", "사전 태핑", "고객 태핑"):
         assert wrong not in page
 
