@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -120,7 +121,7 @@ def list_solutions(
     tabs = ui.seg_tabs(request, "stage", list(labels.STAGES.items()), counts, stage, total)
     group, explicit = sfields.group_param(request)
     view, view_explicit = sfields.view_param(request)
-    ctx = dict(q=q.strip(), stage=stage, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, type_tabs=type_tabs, type_now=type_now,
+    ctx = dict(today=date.today(), q=q.strip(), stage=stage, flt=flt, tabs=tabs, origin_tabs=origin_tabs, origin_now=origin_now, type_tabs=type_tabs, type_now=type_now,
                view=view, view_links=_view_links(request, view))
 
     def dels(shown) -> dict[int, str]:

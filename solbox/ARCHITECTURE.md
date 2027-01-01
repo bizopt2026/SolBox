@@ -95,7 +95,7 @@ flowchart LR
 | `app/solution_board.py` | 솔루션 카드 보기: 카드 묶기, 파트너사명 순서, 회사 꼴 떼기, 열에 고루 나누기 |
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
-| `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것). 조합(`pipeline_stats.combos`)과 지난 사유(`past_results.py`)가 함께 쓰는 기준 |
+| `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것과 그 뒤 사람이 더하고 뺀 것). 조합(`pipeline_stats.combos`), 지난 사유(`past_results.py`), 지식 사본(`knowledge.py`)이 함께 쓰는 기준 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
@@ -276,6 +276,7 @@ flowchart LR
 | 2027-01-01 | `dept_opps.with_activity`, `activity_attach.hold`, `check-all` 의 `seen` 칸. DB 변경 없음 | 건수 기준 정리 PR |
 | 2027-01-01 | `dept_opp_stats.first`, `opportunity_sources.joined`(보는 사람의 영업기회로 이어진 본부 건), `main._team_name`(메뉴의 팀 이름). DB 변경 없음 | 본부 영업기회·메뉴·도움말 PR |
 | 2027-01-01 | 3번 `sent_solutions.py`. DB 변경 없음 | 실제로 낸 솔루션만 세기 PR |
+| 2027-01-01 | `sent_solutions.reviewed`, `pipeline_stats.last_result`·`every_close`, `opportunities.just_left`, `knowledge._sent_and_reviewed`. DB 변경 없음 | 자료를 세는 법 맞춤 PR |
 | 2026-12-13 | 처음 작성 (1.0.0, 커밋 `e6a9749` 기준, `solbox/CLAUDE.md` "폴더"·`README.md`·`docs/rules/시스템-업데이트.md` 이어받음) | 이 문서를 만든 PR |
 | 2027-01-01 | `opportunities.stage_cells`·`urgent_key`, 정렬 `urgent`. DB 변경 없음 | 영업기회 목록 새 모양 PR |
 | 2027-01-01 | `proposals.check_progress`(확인할 곳을 세는 한 곳)·`next_open_slide`(다음 확인할 장). 구성안 화면도 `next_step.for_proposals` 의 띠를 쓴다. `outline_check_summary`·`check_summary_text` 는 없앰. 새 주소·DB 변경 없음 | 구성안과 PPT 4점 PR |

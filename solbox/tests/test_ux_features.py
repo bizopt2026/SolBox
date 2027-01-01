@@ -304,10 +304,10 @@ def test_sort_options_default_to_todays_order_and_whitelist(user_client, db):
     db.commit()
     names_ = ["가", "나", "다"]
     default = user_client.get("/customers").text
-    assert _order(default, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">가", "row-title\">나", "row-title\">다"]
-    assert _order(user_client.get("/customers?sort=recent").text, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">나", "row-title\">다", "row-title\">가"]
+    assert _order(default, [">가</a>", ">나</a>", ">다</a>"]) == [">가</a>", ">나</a>", ">다</a>"]
+    assert _order(user_client.get("/customers?sort=recent").text, [">가</a>", ">나</a>", ">다</a>"]) == [">나</a>", ">다</a>", ">가</a>"]
     assert user_client.get("/customers?sort=<bad>").text.count("row-title") == default.count("row-title")
-    assert _order(user_client.get("/customers?sort=bad").text, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">가", "row-title\">나", "row-title\">다"]
+    assert _order(user_client.get("/customers?sort=bad").text, [">가</a>", ">나</a>", ">다</a>"]) == [">가</a>", ">나</a>", ">다</a>"]
     assert names_  # noqa
 
 
@@ -322,10 +322,10 @@ def test_sort_control_links_keep_other_conditions(user_client, db):
     db.add(Solution(name="가 솔루션", stage="tapping"))
     db.commit()
     page = user_client.get("/solutions?view=table&stage=tapping&q=가&sort=recent").text
-    nav = page.split('class="sortbar sort-wide"')[1].split("</nav>")[0]
+    nav = page.split('class="sortbar')[1].split("</nav>")[0]
     assert 'href="/solutions?view=table&amp;stage=tapping&amp;q=%EA%B0%80"' in nav  # 기본(이름순) 링크에는 sort 가 없다
     assert re.search(r'href="/solutions\?view=table&amp;stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 고친 순', nav)
-    tabs = page.split('class="seg"')[1].split("</nav>")[0]
+    tabs = page.split('class="count-pick"')[1].split("</nav>")[0]
     assert "sort=recent" in tabs  # 구분 탭으로 옮겨도 정렬이 남는다
     assert 'name="sort" value="recent"' in page  # 목록 검색도
 
@@ -359,7 +359,7 @@ def test_empty_optional_cells_show_a_muted_dash(user_client, db):
     db.commit()
     row = user_client.get("/solutions?view=table").text.split("<tbody>")[1]
     assert '<span class="dash-none muted" role="img" aria-label="없음">–</span>' in row
-    assert "없음</span>" not in row.replace('aria-label="없음">–</span>', "")
+    assert "없음</span>" not in row.replace('aria-label="없음">–</span>', "").replace("<span>활동 없음</span>", "")
 
 
 def test_detail_pages_keep_the_hidden_blank_summary_line(user_client, db):

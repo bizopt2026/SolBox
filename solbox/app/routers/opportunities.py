@@ -178,13 +178,15 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
     )
 
 
-def _board_undo(db: Session, request: Request):
+def _board_undo(db: Session, request: Request, user_id: int):
     """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계) 또는 None. 틀린 값은 무시."""
     oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
-    if oid is None or prev not in ontology.OPPORTUNITY_STAGES or opps.needs_reason(prev):
+    if oid is None or prev not in ontology.OPPORTUNITY_STAGES:
         return None
     opp = db.get(Opportunity, oid)
-    return (opp, prev) if opp and opp.stage != prev else None
+    if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user_id) is None):
+        return None
+    return opp, prev
 
 
 @router.get("")
@@ -267,8 +269,8 @@ def list_opportunities(
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href)
     if board:
-        undo_opp, closed = _board_undo(db, request), opps.recent_closes(board_rows, now, db)
-        open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
+        undo_opp, closed = _board_undo(db, request, user.id), opps.recent_closes(board_rows, now, db)
+        open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "closed" if undo_opp and closed else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips,
                       stale=shown_stale, touches=contacts, today=now, money=money, ai_counts=ai_all, ai_on=ai_on, ai_href=ai_href, ai_n=ai_n,
@@ -588,7 +590,8 @@ def change_stage(
         raise HTTPException(status_code=400, detail=error)
     if guards.stage_moved(db, opp, "stage", seen, stage):
         return notices.redirect(opps.back_url(back, qs, opportunity_id), "stage_moved")
-    if opp.stage != stage and opps.needs_reason(stage):  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
+    was = opps.just_left(db, opp, stage, user.id) if undo else None  # 방금 수주·실패에서 옮긴 것을 되돌린다: 옛 사유와 메모 그대로
+    if opp.stage != stage and opps.needs_reason(stage) and was is None:  # 수주·실패는 사유 화면을 거친다 (스크립트 없이도 같은 길)
         from urllib.parse import quote
 
         tail = f"&back=board&qs={quote(qs)}" if back == "board" else ""
@@ -597,7 +600,7 @@ def change_stage(
     prev = opp.stage
     if opp.stage != stage:  # 어디서 어디로든 바꿀 수 있다
         code = (None if undo else oai.leftovers_notice(opp, opp.stage, stage)) or code  # 앞으로 넘기면 떠난 단계의 남은 확인 항목을 알린다 (막지 않는다)
-        opps.apply_stage(opp, stage)
+        opps.apply_stage(opp, stage, *(was or ()))
         db.commit()
         undone = bool(undo) and history.cancel_stage_round_trip(db, opp, user.id)  # 되돌리기는 취소: 왕복 이력 두 줄을 지운다 (6차 F5)
         if undone:

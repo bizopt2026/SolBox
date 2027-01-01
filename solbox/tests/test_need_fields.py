@@ -52,12 +52,12 @@ def test_common_words_and_endings_are_not_a_reason(db, w):
     assert "가상 농장" not in fields_of(db, "주차 시스템 관리가 필요해요")
 
 
-@pytest.mark.parametrize("word", "줄이고 줄이는 줄이려고 줄이기 늘리고 낮추고 나오는 있는 없어서 하는데 맞추고 만들고 더워요 너무 많이".split())
+@pytest.mark.parametrize("word", "줄이고 줄이는 줄이려고 줄이기 늘리고 낮추고 나오는 있는 없어서 하는데 맞추고 만들고 더워요 너무 많이 늘었다 늘어났다 줄었다 늘었음 필요하다 필요했다 필요함 부족하다 어렵다 높다 쓴다 아니다 된다 싶다".split())
 def test_verbs_are_not_a_reason(word):
     assert need_fields.Text(word).terms == []
 
 
-@pytest.mark.parametrize("word", "창고 사고 재고 광고 보고서 계약서 안내서 화면 도면 무게 냉방비 승강기 분리기 용접기 쓰레기 화물창고 안전사고 지게차 순서".split())
+@pytest.mark.parametrize("word", "창고 사고 재고 광고 보고서 계약서 안내서 화면 도면 무게 냉방비 승강기 분리기 용접기 쓰레기 화물창고 안전사고 지게차 순서 수요 전력수요 바다 소다 사이다 베란다 캐나다".split())
 def test_names_that_only_look_like_verbs_stay(word):
     assert need_fields.Text(word).terms == [word]
 
@@ -142,7 +142,7 @@ def test_list_of_blank_needs_matches_the_count(user_client, db, w):
     n = matching.blank_needs(db)
     assert n == 3
     for url in (f"/needs/{w.blank.id}", f"/solutions/{w.box.id}", f"/solutions/{w.none.id}"):
-        assert f'분야를 안 적은 니즈 {n}건 · <a href="/needs?field_id=none">모두 보기</a>' in card(user_client.get(url).text), url
+        assert f'<a href="/needs?field_id=none">분야를 안 적은 니즈 {n}건 보기</a>' in card(user_client.get(url).text), url
     html = user_client.get("/needs?field_id=none").text
     assert all(t in html for t in ("여름에 냉방비가", "창고 냉방비를", "회의실 예약이")) and "냉방비가 문제였어요" not in html
     assert f'action="/needs/{w.blank.id}/field"' in html and f'action="/needs/{w.odd.id}/field"' not in html

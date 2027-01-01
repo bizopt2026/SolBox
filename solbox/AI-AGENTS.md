@@ -62,6 +62,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - GitHub Actions(`.github/workflows/solbox-tests.yml`)도 파이썬 3.11 로 같은 명령을 돌려요. `solbox/**` 나 그 워크플로 파일이 바뀐 push·PR 에서만 돌아요. 그래서 `solbox/` 안의 문서만 바꿔도 돌고, 루트 파일(`CLAUDE.md`·`README.md`)만 바꾸면 돌지 않아요.
 - 느린 시험(`@pytest.mark.slow`: 성능·시간 제한·경합, 한 개에 몇 초 이상)은 개발 중에 뺄 수 있어요. 새 시험이 몇 초 이상 걸리면 `slow` 를 달아요.
 - 시험에서는 `tests/conftest.py` 의 `_fast_password_hash` 가 argon2 를 가장 가벼운 값으로 바꿔요(운영 코드는 그대로). 시험끼리는 `tmp_path` 로 데이터 폴더가 따로라 병렬로 돌아도 돼요. 새 시험도 저장소·전역 경로에 쓰지 말고 `tmp_path`·`settings` 를 써요.
+- 시험 파일의 `TODAY = date.today()` 는 전체 시험이 자정(클라우드는 한국 오전 9시)을 넘기면 `tests/new_day.py` 가 새 날로 다시 정해요. 화면의 날짜를 견줄 때는 글을 적어 두지 말고 `ui.short_date(날짜, TODAY)` 로 만들어요.
 - Actions 의 `scripts-windows` 작업은 PowerShell 스크립트(`run_server.ps1`·`server_control.ps1` 등)를 회사 PC 와 같은 Windows PowerShell 5.1 로 `tests/windows/scripts_smoke.ps1` 에서 돌려 봐요. 스크립트를 고치면 이 시험도 맞춰요.
 - 경고도 오류예요. 실제 `claude` 는 시험에서 부르지 않아요(가짜 CLI `tests/fake_claude.py`). starlette 의 "httpx2 를 설치하라" TestClient 경고(`StarletteDeprecationWarning`)만 `tests/conftest.py` 맨 위에서 종류·문구를 지정해 넘겨요(pyproject 의 `filterwarnings` 는 `-W error` 에 밀려요).
 

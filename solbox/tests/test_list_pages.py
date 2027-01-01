@@ -55,7 +55,7 @@ def test_tab_links_keep_search_and_filters(user_client, world):
     assert int(seg(html)[0][3]) == rows(html) == 2
     # 검색 칸은 지금의 구분·걸러 보기를 숨은 칸으로 들고 간다
     html = user_client.get("/solutions?view=table&stage=boxed&q=AI").text
-    form = re.search(r'<form class="search tool-search".*?</form>', html, re.S).group(0)
+    form = re.search(r'<form class="search tool-search has-q".*?</form>', html, re.S).group(0)
     assert 'name="stage" value="boxed"' in form and 'for="list-q"' in form and 'class="sr-only"' in form and 'name="page"' not in form
 
 
@@ -75,11 +75,11 @@ def test_filter_chip_is_removable(user_client, world):
 
 def test_connection_column_has_real_counts(user_client, world):
     html = user_client.get("/solutions?view=table").text
-    row = re.search(rf'<tr>\s*<td class="c-title"><a href="/solutions/{world.s_hvac.id}".*?</tr>', html, re.S).group(0)
-    assert "고객 1 · 제안 1 · 영업기회 1" in row and "26.11.14" in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
+    row = re.search(rf'<tr>\s*<td class="c-title"><div class="lt-top"><a href="/solutions/{world.s_hvac.id}".*?</tr>', html, re.S).group(0)
+    assert 'title="26.11.14 · 고객 1 · 제안 1 · 영업기회 1"' in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
     html = user_client.get("/customers").text
-    row = re.search(rf'<tr>\s*<td class="c-title"><a href="/customers/{world.c_hanbit.id}".*?</tr>', html, re.S).group(0)
-    assert "프로젝트 1 · 제안 1" in row and "영업기회 1" not in row  # 영업기회는 "진행 중 영업기회" 칸 (6차 F27)
+    row = re.search(rf'<tr>\s*<td class="c-title"><div class="lt-top"><a href="/customers/{world.c_hanbit.id}".*?</tr>', html, re.S).group(0)
+    assert "프로젝트 1 · 제안 1" in row and "영업기회 1" not in row.split('class="col-sec c-links">')[1].split("</td>")[0]  # 영업기회는 "진행 중 영업기회" 칸 (6차 F27)
     assert "솔루션 2" in user_client.get("/partners").text
     html = user_client.get("/bms").text
     assert "솔루션 3 · 프로젝트 1 · 영업기회 1" in html
@@ -90,7 +90,10 @@ def test_titles_have_secondary_text_and_tags(user_client, world, db):
     world.s_hvac.summary, world.s_hvac.tags = "냉난방 자동 제어", "에너지,공조"
     db.commit()
     html = user_client.get("/solutions?view=table").text
-    assert "냉난방 자동 제어" in html and '<span class="tag">에너지</span>' in html
+    assert "냉난방 자동 제어" in html and "에너지, 공조" not in html
+    world.s_hvac.summary = ""
+    db.commit()
+    assert "에너지, 공조" in user_client.get("/solutions?view=table").text  # 한 줄 소개가 없으면 태그
     assert "한빛병원" in user_client.get("/proposals").text and "한빛병원" in user_client.get("/projects").text
 
 

@@ -1859,8 +1859,10 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 /* 도구줄의 글자는 꺾지 않는다: 좁으면 칸이 줄어들지 않고 통째로 다음 줄로 넘어간다 (2027-01-01) */
 .tool-chips .chip, .tool-extra > .chip, .tool-more > summary, .tools .sort-label, .tools .sortbar a { white-space: nowrap; }
 .tools > .tool-chips, .tools > .sort-select { flex: 0 0 auto; max-width: 100%; }
+.tool-chips > nav { display: flex; flex-wrap: wrap; gap: inherit; }
 .tools > .tool-more:not([open]) { flex-shrink: 0; }
 @media (min-width: 601px) { .tools > .tool-chips { flex-wrap: nowrap; } }  /* 넓은 화면은 칩 둘이 늘 나란히. 휴대폰은 글자를 키우면 둘째 칩이 통째로 내려간다 */
+.tools > .tool-chips:has(> nav) { flex: 0 1 auto; flex-wrap: wrap; }  /* 고르는 칩이 여섯인 목록(고객 니즈)은 좁으면 다음 줄로 */
 /* 목록·보드의 "다음 할 일" (_next_cell.html) */
 .next-link { display: inline-flex; align-items: center; min-height: 28px; font-weight: var(--fw-mid); }
 .next-link.warn { color: var(--bad); }
@@ -2395,7 +2397,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 @media (min-width: 1100px) {
   .sortbar.sort-wide { display: flex; }
   .tool-more .sortbar.sort-narrow { display: none; }
-  .tool-more.only-sort { display: none; }
+  .tools:not(.tools-plain) > .tool-more.only-sort { display: none; }
   .sort-narrow-label { display: none; }
 }
 .fu-linked { display: inline-block; margin-left: var(--s15); padding: 0 var(--s15); border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); font-size: var(--fs-small); line-height: 1.6; }
@@ -2807,11 +2809,6 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
   .tools:has(> .board-pick) > .tool-more:not([open]) { order: -1; flex: 0 0 auto; }
   .tools:has(> .board-pick) > .tool-more > summary { gap: var(--s15); white-space: nowrap; }
   .board-pick select { min-height: 42px; field-sizing: content; }  /* 고른 글만큼만 넓게: 찾기 칸 자리를 남긴다 (모르는 브라우저는 가장 긴 글만큼) */
-  /* 솔루션 제목 줄: 제목 + 만들기, 그 밑에 보기 전환. "+ 파일 올리기"·도움말은 메뉴 펼침에 있어 뺀다. 버튼이 셋 이상이면 한 칸에 겹쳐 놓이던 틀이라 자리를 따로 정한다 */
-  .page-header:not(.detail):has(> .actions > .view-solution) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "crumb crumb" "title actions" "view view" "sub sub"; }
-  .page-header:not(.detail):has(> .actions > .view-solution):has(> .actions > .setting-link) { grid-template-areas: "crumb crumb" "title actions" "view setting" "sub sub"; }
-  .page-header .actions:has(> .view-solution) > .button:not(.primary):not(.setting-link) { display: none; }
-  .page-header:not(.detail) .actions:has(> .view-solution) > .setting-link { grid-area: setting; margin-top: var(--s2); }
 }
 /* 끌어서 분야 옮기기 (사용자 요청 2026-12-31, app.js): 놓을 칸(.drop-on)과 끄는 줄(.dragging)은 영업기회 보드와 같은 모양 */
 @media (hover: hover) and (min-width: 601px) {
@@ -3313,6 +3310,29 @@ a.fl-v:hover { color: var(--brand); }
 .late { display: inline-flex; align-items: center; gap: var(--s15); color: var(--bad); white-space: nowrap; }
 .late i { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: var(--r-pill); background: var(--bad); color: var(--brand-ink); font-size: var(--fs-mini); font-style: normal; font-weight: var(--fw-strong); line-height: 1; }
 
+.stage-cells.small i { width: 8px; }
+.count-pick .stage-cells { margin-right: var(--s2); vertical-align: 1px; }
+
+/* 솔루션 카드 (모양 규칙 7-2): 바깥 상자 없이 묶음 이름 아래 선과 줄만. 한 줄 = 막대 네 칸 · 이름 · 파트너사, 보류는 막대 대신 글자 */
+.ov-look { gap: var(--s5) var(--s6); }
+.ov-look .ov-col { gap: var(--s5); }
+.ov-look .ov-card { padding: 0; border: 0; border-radius: var(--r-sm); background: none; }
+.ov-look .ov-card > summary { min-height: 40px; padding: 0; border-bottom: 1px solid var(--head-line); border-radius: 0; }
+.ov-look .ov-card > summary h2 { flex: 0 1 auto; }
+.ov-look .ov-card > summary::after { margin-left: auto; margin-right: var(--s1); }
+.ov-look .ov-item { grid-template-columns: 48px minmax(0, 1fr) minmax(0, max-content); height: 34px; padding: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.ov-look .ov-side { max-width: 12em; text-align: right; color: var(--ink-3); }
+.tool-extra .board-pick { margin: 0; }
+.tool-extra .board-pick .sort-label { position: static; width: auto; height: auto; clip: auto; }
+.ov-stage { color: var(--ink-3); font-size: var(--fs-small); white-space: nowrap; }
+.ov-look .ov-item.dragging { opacity: .4; }
+.ov-look .ov-card.drop-on { outline: 2px solid var(--brand); outline-offset: var(--s2); background: var(--sunken); box-shadow: 0 0 0 var(--s2) var(--sunken); }
+@media (hover: hover) and (min-width: 601px) { .ov-look.can-drag .ov-item:hover::before { left: -11px; } }
+@media (max-width: 600px) {
+  .ov-look .ov-item { height: var(--tap); }
+  .count-pick .stage-cells { display: none; }  /* 좁으면 이름과 건수만: 한 칸에 셋이 들어가지 않는다 */
+}
+
 /* 표: 이름과 다음 할 일은 한 줄에서 줄임표(전체 이름은 title 과 상세), 금액·날짜·담당은 줄바꿈하지 않는다. .lt-side·.lt-low = 휴대폰에서만 보이는 두 줄 글 */
 .line-table th, .line-table td { padding-left: 0; padding-right: var(--s3); }
 .line-table th:last-child, .line-table td:last-child { padding-right: 0; }
@@ -3335,6 +3355,12 @@ a.fl-v:hover { color: var(--brand); }
 .line-table td.c-stage { min-width: 136px; }
 .line-table .c-stage .stage-mark { display: flex; }
 .line-table .c-one small { color: var(--ink-3); }
+.line-table .c-links { color: var(--ink-3); white-space: nowrap; }
+.line-table .warn-text, .line-table .c-one small.warn-text { color: var(--warn); font-weight: var(--fw-strong); }
+.line-table .lt-low > :last-child:not(:first-child) { flex: none; }
+.line-table .lt-low > :first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.line-table .lt-low > .lt-full { flex: 1 0 100%; }
+.line-table .lt-low:has(> .lt-full) { flex-wrap: wrap; }
 @media (max-width: 600px) {
   .count-pick a, .count-pick .cp-cell { min-height: var(--tap); padding-top: var(--s1); }
   .count-pick .cp-name { display: block; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -230,10 +230,10 @@ def test_list_tools_narrow_disclosure_and_indicator(user_client, db):
     db.add(Solution(name="가", origin_type="intake"))
     db.commit()
     html = user_client.get("/solutions?view=table").text
-    assert '<details class="tool-more">' in html and "조건 고르기<span class=\"sort-narrow-label\">·정렬</span>" in html and 'class="more-dot"' not in html
-    assert html.count('class="sortbar') == 3 and html.count('class="origin-tools') == 1  # 정렬은 넓은 화면용(도구줄 고르기 칸 + JS 없을 때 링크)·좁은 화면용(펼침 안) (재비평 F17, 5차 F2)
+    assert '<details class="tool-more">' in html and "<summary>이름순 · 조건</summary>" in html and 'class="more-dot"' not in html
+    assert html.count('class="sortbar') == 1 and html.count('class="origin-tools') == 1  # 정렬과 걸러 보기는 펼침 하나에 (새 모양 2027-01-01)
     html = user_client.get("/solutions?view=table&origin=intake&sort=recent").text
-    assert 'data-active="2" open' in html and 'aria-label="적용 중 2개"' in html  # 걸러 보기가 켜져 있으면 펼친 채로
+    assert 'data-active="1" open' in html and 'aria-label="적용 중 1개"' in html and "최근 고친 순 · 조건" in html  # 정렬은 이름으로 말하므로 세지 않는다. 걸러 보기가 켜져 있으면 펼친 채로
     css = user_client.get("/static/app.css").text
     assert ".tool-more { flex: 1 1 100%; }" in css
 
@@ -374,12 +374,11 @@ def test_phone_css_ai_label_scroll_fade_and_edit_delete_row(user_client):
 
 # ---- D11 목록 밀도 ----
 
-def test_title_cell_two_lines_with_tag_count(user_client, db):
+def test_title_says_the_summary_on_a_second_line(user_client, db):
     db.add(Solution(name="조명", summary="한 줄 소개", tags="a,b,c,d"))
     db.commit()
     html = user_client.get("/solutions?view=table").text
-    assert '<div class="row-line"><small class="row-sub"' in html and 'class="tag tag-more"' in html and ">+2<" in html
-    assert html.count('<span class="tag">') == 2
+    assert '<small class="row-sub">한 줄 소개</small>' in html and 'class="tag' not in html  # 태그는 찾기와 상세에서 (새 모양 2027-01-01)
     css = user_client.get("/static/app.css").text
     assert "text-overflow: ellipsis" in css
 
@@ -410,7 +409,7 @@ def test_list_header_labels_and_connection_title(user_client, db):
     for url in ("/solutions", "/activities"):
         page = user_client.get(url).text
         head = re.search(r'<header class="page-header">.*?</header>', page, re.S).group(0)
-        assert (">+ 솔루션 만들기<" in head or ">+ 활동 기록 쓰기<" in head) and "파일 올리기" not in head and "직접 입력" not in head
+        assert ('aria-label="솔루션 만들기"' in head or 'aria-label="활동 기록 쓰기"' in head) and "파일 올리기" not in head and "직접 입력" not in head
         assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page  # 올리기는 어느 화면에서나 위쪽 줄에 (모양 규칙 7-0, 2027-01-01)
     s = Solution(name="s")
     db.add(s)

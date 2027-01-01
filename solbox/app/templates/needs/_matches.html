@@ -45,7 +45,7 @@
   {# 어떻게 골랐는지와 빠진 것은 접어 둔다 (규칙 7-9) #}
   {% if matches.field or blank_needs %}<details class="why-these"><summary>어떻게 골랐나요?</summary>
   {% if matches.field %}<p class="muted">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니에요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>{% endif %}
-  {% if matches.total and not matches.combos %}<p class="muted" id="no-combos">이 분야의 수주 조합은 아직 없어요.</p>{% endif %}
+  {% if matches.total and not matches.combos %}<p class="muted" id="no-combos">내가 볼 수 있는 수주에는 권할 조합이 없어요.</p>{% endif %}
   {% if blank_needs %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ blank_needs }}건 보기</a></p>{% endif %}
   </details>{% endif %}
 </section>

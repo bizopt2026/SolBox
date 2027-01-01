@@ -79,6 +79,8 @@ def test_counts_match_independent_queries(db):
     ])
     o1 = _opp(db, c, "A")
     o2 = _opp(db, c, "B", at=PREV)
+    o2.stage = "won"  # 이력의 마지막과 같은 지금 단계 (수주는 지금도 수주인 건만 센다, 2027-01-01)
+    db.flush()
     _set_changes(db, o1, ("", "discovery", IN))
     _set_changes(db, o2, ("", "discovery", PREV), ("discovery", "won", datetime(2026, 11, 26, 9, 0)))
     pr1 = Proposal(title="제안1", customer_id=c.id, created_at=IN, updated_at=IN, deck_built_at=IN)
@@ -276,3 +278,14 @@ def test_activities_prev_is_previous_period_of_same_unit(db):
     assert _agg(db, "month", date(2026, 3, 1), date(2026, 3, 31))["kpis"]["activities_prev"] == 2
     _activity(db, "금요일", day=date(2026, 11, 27))
     assert _agg(db, "day", date(2026, 11, 30), date(2026, 11, 30))["kpis"]["activities_prev"] == 1
+
+
+def test_a_deal_won_again_is_one_win_and_a_reopened_deal_is_none(db):
+    """되돌렸다가 다시 수주한 건은 수주 하나, 수주했다가 진행 중으로 되돌린 건은 0 (영업기회 분석과 같은 기준)."""
+    c = _customer(db)
+    again, back = _opp(db, c, "다시", at=PREV), _opp(db, c, "되돌림", at=PREV)
+    again.stage = "won"
+    db.flush()
+    _set_changes(db, again, ("discovery", "won", datetime(2026, 11, 24, 9)), ("won", "negotiating", datetime(2026, 11, 25, 9)), ("negotiating", "won", datetime(2026, 11, 26, 9)))
+    _set_changes(db, back, ("discovery", "won", datetime(2026, 11, 24, 9)), ("won", "discovery", datetime(2026, 11, 25, 9)))
+    assert _agg(db)["kpis"]["won"] == 1

@@ -2,6 +2,7 @@
 니즈 한 줄을 상태·분야·메모와 함께 고객별·분야별로 본다. 활동 기록 없이 직접 추가할 수 있다. 행위 규칙은 `app/needs.py`."""
 from __future__ import annotations
 
+from datetime import date
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -143,11 +144,11 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     counts_by_field = matching.solution_counts(db)
     plain = not (q.strip() or status_now or cid or fid or blank or bad_filter)  # 찾거나 걸러 본 목록에는 알림을 그리지 않는다 (그 조건의 수가 아니다)
     fields = need_fields.Fields(db) if blank and pg.items else None  # 분야를 안 적은 것만 볼 때: 줄마다 맞을 것 같은 분야를 권한다
-    return render(request, "needs/list.html", blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
+    return render(request, "needs/list.html", today=date.today(), blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
                   gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
                   solution_counts=counts_by_field, pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
                   group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or blank or bad_filter),
-                  source_label=needs_lib.source_label, effective_status=needs_lib.effective_status, title_of=title_of)
+                  nexts=next_step.for_needs(db, user, pg.items), source_label=needs_lib.source_label, effective_status=needs_lib.effective_status, title_of=title_of)
 
 
 @router.get("/new")

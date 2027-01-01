@@ -240,13 +240,13 @@ _COMMON = frozenset("""사업 솔루션 제안 고객 시장 기술 정책 조�
 방향 목표 배경 합의 연간 지난 이번 예정 대비 이상 이하 http https www com net org html""".split())
 
 
-def words(text: str | None) -> list[str]:
-    """견줄 낱말 (나온 순서, 중복 없이). 두 글자 이상, 흔한 말과 조사는 뺀다."""
+def words(text: str | None, keep: frozenset[str] = frozenset()) -> list[str]:
+    """견줄 낱말 (나온 순서, 중복 없이). 두 글자 이상, 흔한 말(`keep` 에 든 것은 남김)과 조사는 뺀다."""
     out = {}
     for w in _WORD.findall((text or "").lower()):
         if "가" <= w[0] <= "힣" and len(w) > 2:
             w = _JOSA.sub("", w) if len(_JOSA.sub("", w)) >= 2 else w
-        if w not in _COMMON:
+        if w not in _COMMON or w in keep:
             out[w] = None
     return list(out)
 

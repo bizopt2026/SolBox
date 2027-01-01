@@ -2062,7 +2062,7 @@
     if (now.open) card.dataset.drop = now.field; else delete card.dataset.drop;
     h.textContent = h.title = now.label;
     h.classList.toggle("muted", !now.field);
-    var tall = live.map(function (c) { return Array.prototype.reduce.call(c.children, function (sum, x) { return sum + 62 + 26 * x.dataset.rows; }, 0); });
+    var tall = live.map(function (c) { return Array.prototype.reduce.call(c.children, function (sum, x) { return sum + 68 + 34 * x.dataset.rows; }, 0); });
     live[tall.indexOf(Math.min.apply(null, tall))].appendChild(card);
     cards.push(card);
     return card;
