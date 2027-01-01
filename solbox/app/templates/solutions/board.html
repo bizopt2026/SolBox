@@ -1,27 +1,27 @@
 {# 솔루션 한눈판 (사용자 결정 2026-12-31): 묶음(기본 분야) 카드마다 준비 단계 막대 네 칸 + 솔루션 이름 + 파트너사 이름을 한 줄씩 펼친다. 순서·이름 규칙은 app/solution_board.py.
-   조건에 맞지 않는 솔루션은 자리를 지키고 흐려지고(.dim) 휴대폰에서는 빠진다. 누르면 미리보기(app.js, 조각 /solutions/<번호>/preview), 스크립트가 없으면 상세로 간다. #}
+   조건을 걸면 맞는 솔루션만 남는다. 누르면 미리보기(app.js, 조각 /solutions/<번호>/preview), 스크립트가 없으면 상세로 간다. #}
 {% extends "base.html" %}
 {% from "_macros.html" import list_head, list_tools, empty_list, type_box, board_pick, view_toggle, count_pick, flow_cells %}
 {% block title %}솔루션{% endblock %}
 {% set flow = ont.STAGE_FLOW | list %}
-{% macro row(s) %}{% set miss = s.id not in hits %}{% set stage_name = labels.STAGES.get(s.stage, s.stage) %}
-<a class="ov-item{{ " dim" if miss }}" href="/solutions/{{ s.id }}" data-preview="/solutions/{{ s.id }}/preview" data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}"><span class="ov-stage" title="{{ stage_name }}" aria-hidden="true">{% if s.stage in flow %}{{ flow_cells(flow, flow.index(s.stage), small=true) }}{% else %}{{ stage_name }}{% endif %}</span><span class="ov-name" title="{{ s.name }}">{{ s.name }}</span>
+{% macro row(s) %}{% set stage_name = labels.STAGES.get(s.stage, s.stage) %}
+<a class="ov-item" href="/solutions/{{ s.id }}" data-preview="/solutions/{{ s.id }}/preview" data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}"><span class="ov-stage" title="{{ stage_name }}" aria-hidden="true">{% if s.stage in flow %}{{ flow_cells(flow, flow.index(s.stage), small=true) }}{% else %}{{ stage_name }}{% endif %}</span><span class="ov-name" title="{{ s.name }}">{{ s.name }}</span>
   {%- if group == "partner" %}<span class="ov-side">{{ s.field.name if s.field else ont.SOLUTION_FIELD_NONE }}</span>{# 카드 이름이 파트너라 옆에는 분야를 #}
   {%- elif s.partner %}<span class="ov-side" title="{{ s.partner.name }}">{{ partner_label(s.partner) }}</span>
   {%- else %}<span class="ov-side"><span class="dash-none muted" role="img" aria-label="파트너 없음">–</span></span>{% endif %}
-  <span class="sr-only">{{ stage_name }}{% if miss %} (조건에 맞지 않음){% endif %}</span></a>{% endmacro %}
+  <span class="sr-only">{{ stage_name }}</span></a>{% endmacro %}
 {% block content %}
 {% set searching = q or stage or flt or origin_now or type_now %}
 {{ list_head("솔루션", pg, searching, "/solutions/new", type="solution", counted=true, setting=(("분야 관리", "/admin/solution-fields") if user.role == "admin" else none), view=view_toggle(view_links)) }}
 {% if columns[0] or searching %}{{ count_pick(tabs, "준비 단계", flow) }}{% set extra %}{{ board_pick(group_choices) }}{{ type_box(type_tabs) }}{% endset %}{{ list_tools(request, none, "", q, flt, "이름, 태그, 파트너로 찾기", origin_tabs=origin_tabs, extra=extra, extra_on=1 if type_now else 0, plain=true, sortable=false, now=(group_choices | selectattr("active") | first).label) }}{% endif %}
-{% if hits %}
+{% if columns[0] %}
 {% if group == "business_type" %}<p class="muted group-note">여러 사업방식을 가진 솔루션은 해당하는 카드마다 나와서, 카드별 건수를 더하면 전체 건수보다 클 수 있어요.</p>{% endif %}
 <div class="ov-board ov-look" data-solution-board data-group="{{ group }}">
 {% for cards in columns %}
 <div class="ov-col">
-{% for n, g in cards %}{% set found = g.items | selectattr("id", "in", hits) | list | length %}
-<details class="ov-card{{ " is-miss" if not found }}" open id="{{ group }}-{{ g.key or "none" }}" style="order:{{ n }}" data-order="{{ n }}" data-rows="{{ g.items | length }}"{% if group == "field" and g.key in drops %} data-drop="{{ g.key }}"{% endif %}>
-  <summary><h2{% if g.muted %} class="muted"{% endif %} title="{{ g.label }}">{{ g.label }}</h2><span class="ov-count">{{ found }}<span class="sr-only">건</span></span></summary>
+{% for n, g in cards %}
+<details class="ov-card" open id="{{ group }}-{{ g.key or "none" }}" style="order:{{ n }}" data-order="{{ n }}" data-rows="{{ g.items | length }}"{% if group == "field" and g.key in drops %} data-drop="{{ g.key }}"{% endif %}>
+  <summary><h2{% if g.muted %} class="muted"{% endif %} title="{{ g.label }}">{{ g.label }}</h2><span class="ov-count">{{ g.items | length }}<span class="sr-only">건</span></span></summary>
   {% for s in g.items %}{{ row(s) }}{% endfor %}
 </details>
 {% endfor %}
@@ -29,7 +29,7 @@
 {% endfor %}
 </div>
 {% if group == "field" %}{# 끄는 동안만 보이는 놓을 칸: 카드가 없는 분야 (사용을 끈 분야는 받지 않는다) #}
-<div class="ov-bar" data-ov-bar hidden><span class="ov-bar-t">솔루션이 없는 분야</span><div class="ov-bar-list">{% for key, label in drops.items() if key %}<span class="ov-slot" data-drop="{{ key }}"{% if key in shown_keys %} hidden{% endif %} title="{{ label }}">{{ label }}</span>{% endfor %}<span class="ov-slot" data-drop=""{% if "" in shown_keys %} hidden{% endif %}>{{ drops[""] }}</span></div></div>{% endif %}
+<div class="ov-bar" data-ov-bar hidden><span class="ov-bar-t">{{ "그 밖의 분야" if searching else "솔루션이 없는 분야" }}</span><div class="ov-bar-list">{% for key, label in drops.items() if key %}<span class="ov-slot" data-drop="{{ key }}"{% if key in shown_keys %} hidden{% endif %} title="{{ label }}">{{ label }}</span>{% endfor %}<span class="ov-slot" data-drop=""{% if "" in shown_keys %} hidden{% endif %}>{{ drops[""] }}</span></div></div>{% endif %}
 <div class="ov-toast" data-ov-toast role="status"></div>
 <div class="ov-scrim" data-ov-scrim hidden></div>
 <aside class="ov-prev" id="solution-preview" aria-label="솔루션 미리보기" tabindex="-1" hidden></aside>

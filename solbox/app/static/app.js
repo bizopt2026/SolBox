@@ -151,7 +151,7 @@
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
     var key = e.key;
     if (key === "j" || key === "k") {
-      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title, .ov-board a.ov-item:not(.dim), .r-list a.r-row"))
+      var links = Array.prototype.slice.call(document.querySelectorAll("table.list-table tbody tr td:first-child a, .fu-list .fu-task, ul.result-list a.row-title, .ov-board a.ov-item, .r-list a.r-row"))
         .filter(function (a) { return a.tagName === "A" && a.offsetParent !== null; });
       if (!links.length) return;
       e.preventDefault();
@@ -2148,11 +2148,10 @@
     box.addEventListener("mouseleave", wait);
     wait();
   }
-  function count(card) {  // 건수는 조건에 맞는 줄만 (서버가 그릴 때와 같다)
-    var all = card.querySelectorAll("a.ov-item"), hit = card.querySelectorAll("a.ov-item:not(.dim)").length, none = card.querySelector(".ov-none");
+  function count(card) {
+    var all = card.querySelectorAll("a.ov-item"), none = card.querySelector(".ov-none");
     card.dataset.rows = all.length;
-    card.querySelector(".ov-count").firstChild.nodeValue = hit;
-    card.classList.toggle("is-miss", !hit && all.length > 0);
+    card.querySelector(".ov-count").firstChild.nodeValue = all.length;
     if (none) card.removeChild(none);
     if (!all.length) {
       none = document.createElement("p");
@@ -2166,7 +2165,7 @@
     card.querySelectorAll("a.ov-item, .ov-none").forEach(function (x) { card.removeChild(x); });
     card.id = "field-" + (now.field || "none");
     card.open = true;
-    card.classList.remove("drop-on", "is-miss");
+    card.classList.remove("drop-on");
     card.dataset.order = card.style.order = Math.max.apply(null, cards.map(function (c) { return +c.dataset.order; })) + 1;
     if (now.open) card.dataset.drop = now.field; else delete card.dataset.drop;
     h.textContent = h.title = now.label;
@@ -2344,7 +2343,7 @@
   });
   board.addEventListener("keydown", function (e) {
     if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.ctrlKey || e.metaKey || e.altKey || !e.target.matches("a.ov-item")) return;
-    var items = Array.prototype.filter.call(board.querySelectorAll("a.ov-item:not(.dim)"), function (a) { return a.offsetParent !== null; });
+    var items = Array.prototype.filter.call(board.querySelectorAll("a.ov-item"), function (a) { return a.offsetParent !== null; });
     var next = items[items.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)];
     e.preventDefault();
     if (!next) return;
