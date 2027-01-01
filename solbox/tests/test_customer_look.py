@@ -129,4 +129,4 @@ def test_wide_screens_hide_only_the_second_write_button():
 
     css = (Path(__file__).resolve().parent.parent / "app/static/app.css").read_text(encoding="utf-8")
     wide = css.split("/* 한 단일 때")[1].split("@media (min-width: 1100px) {")[1].split("\n}\n")[0]
-    assert ".detail-look .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }" in wide
+    assert ".detail-look:has(.met-write) .ns-acts > a.button:not(.primary)[data-write-here] { display: none; }" in wide  # 접촉 이력에 같은 링크가 있는 화면에서만

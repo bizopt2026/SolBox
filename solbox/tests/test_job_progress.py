@@ -355,6 +355,13 @@ def test_old_outline_shows_notice_and_asks_before_remaking(user_client, db, sett
     assert not outline_is_old(p.outline) and "deck-outline-old" not in user_client.get(page).text 
     p.outline = _aged(p.outline)
     db.commit()
+    for url in (page, page + "/outline"):  # 확인할 곳이 남았으면 띠가 다시 만들기를 먼저 권하고, 안내에는 같은 버튼을 또 두지 않는다
+        html = user_client.get(url).text
+        strip = html[html.index('class="nextstep'):]
+        strip = strip[:strip.index("</section>")]
+        assert "구성안을 다시 만들어요<" in strip and f'action="{page}/outline"' in strip and "data-confirm=" in strip and "확인 표시는 없어져요" in strip and "deck-outline-old" not in html
+    p.outline = {**p.outline, "slides": [{**x, "needs_check": []} for x in p.outline["slides"]]}
+    db.commit()
     for url in (page, page + "/outline"):
         html = user_client.get(url).text
         box = html[html.index("deck-outline-old"):]

@@ -53,8 +53,7 @@ def test_slide_badges_use_check_wording(user_client, db, settings):
     _mark(db, p, {1: ["근거 자료 없음: x", "값 a", "값 b"], 3: ["c"]}, {3: ["c"]})
     page = _page(user_client, p)
     s = re.findall(r'<summary class="slide-summary">(.*?)</summary>', page, re.S)
-    assert "근거 문제" in s[1] and "확인할 곳 3곳" in s[1]
-    assert "확인 끝" in s[3] and "확인할 곳" not in s[3]
+    assert "3곳 남음" in s[1] and "남음" not in s[3]
 
 
 def test_check_all_requires_login(client, db, settings):
@@ -108,8 +107,8 @@ def test_slide_without_sources_shows_red_marker(user_client, db, settings):
     p.outline = {**p.outline, "slides": slides}
     db.commit()
     page = _page(user_client, p)
-    assert 'class="no-src alone">출처 없음' in page.split('id="slide-3"')[1].split("</details>")[0]
-    assert "출처 없음" not in page.split('id="slide-0"')[1].split('id="slide-1"')[0]  # 표지는 해당 없음
+    assert 'class="no-src alone">근거 없음' in page.split('id="slide-3"')[1].split("</details>")[0]
+    assert "근거 없음" not in page.split('id="slide-0"')[1].split('id="slide-1"')[0]  # 표지는 해당 없음
 
 
 def _directions_page(user_client, db, p):
@@ -138,10 +137,10 @@ def test_direction_anchors_are_per_card(user_client, db, settings):
 def test_direction_summary_markup(user_client, db, settings):
     p = outlined_proposal(db, settings)
     page = _directions_page(user_client, db, p)
-    assert page.count("근거와 확인할 점 보기") == len(p.directions)
+    assert len(re.findall("<summary>근거(?:와 확인할 곳)? 보기</summary>", page)) == len(p.directions)
     assert 'class="dir-grid"' in page
     css = user_client.get("/static/app.css").text
-    grid = css.split("제안 방향 카드")[1].split("}")[0]
+    grid = css.split("제안 방향: 넓은")[1].split("}")[0]
     assert "repeat(auto-fit" in grid  # 칸이 넓으면 나란히, 좁아지면 알아서 줄을 바꾼다
 
 

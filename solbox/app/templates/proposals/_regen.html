@@ -1,0 +1,7 @@
+{# 구성안 다시 만들기: 바라는 점 한 줄과 버튼 (제안 상세와 구성안 화면의 "더 보기") #}
+{% from "_macros.html" import ai_attrs %}{% set aj = proposal.active_job %}{% set failed_instr = (aj.input or {}).get("instruction", "") if aj is not none and aj.status == "failed" and aj.kind == "proposal_outline" else "" %}
+<form method="post" action="/proposals/{{ proposal.id }}/outline" class="regen" data-confirm="구성안을 다시 만들까요? 직접 고친 내용과 확인 표시는 없어져요." data-ok="다시 만들기">
+  <label class="fld"><span>구성안 다시 만들기: 바라는 점 (선택)</span><input type="text" name="instruction" maxlength="500" placeholder="예: 가격 장을 앞으로"{% if instruction_text is defined and instruction_text %} value="{{ instruction_text }}"{% elif failed_instr %} value="{{ failed_instr }}"{% endif %}></label>
+  <button type="submit"{{ ai_attrs(ai_gate()) }} data-busy-label="만드는 중…">다시 만들기</button>
+</form>
+{% set shown = proposal.outline.slides | selectattr("variant", "in", ontology.EVIDENCE_VARIANTS) | list | length %}{% if shown %}<p class="muted">숫자나 근거를 함께 보이는 장 {{ shown }}장</p>{% endif %}

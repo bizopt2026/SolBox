@@ -111,12 +111,12 @@ def test_error_page_and_other_forms_are_not_folded(user_client, db):
     assert "fu_task" in [n for n, _ in shown(r.text)[1]]
 
 
-def test_outline_order_is_check_then_slides_then_ppt(user_client, db, settings):
+def test_outline_order_is_check_then_slides_then_more(user_client, db, settings):
     from tests.conftest import outlined_proposal
 
     p = outlined_proposal(db, settings)
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    at = [page.index(s) for s in ('id="to-check"', 'class="slide-list"', 'id="deck"', 'id="export"')]
+    at = [page.index(s) for s in ('id="to-check"', 'class="stepbar"', 'class="slide-list"', 'id="more"', 'id="export"')]
     assert at == sorted(at)
     box = page[at[0]:at[1]]
     links = re.findall(r'href="(/proposals/\d+/outline\?open=(\d+)#slide-\2)"', box)

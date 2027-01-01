@@ -37,6 +37,11 @@ def source_unverified(path: str) -> str:
     return f"{SOURCE_UNVERIFIED}: {path}"
 
 
+def is_source_unverified(text: str) -> bool:
+    """`source_unverified` 문구인가 (적힌 출처를 찾지 못한 경우)."""
+    return str(text or "").startswith(SOURCE_UNVERIFIED)
+
+
 def no_evidence(text: str = "") -> str:
     return f"{NO_EVIDENCE}: {text}" if text else NO_EVIDENCE
 

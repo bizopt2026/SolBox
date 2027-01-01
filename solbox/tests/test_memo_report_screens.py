@@ -26,10 +26,10 @@ def primaries(html: str) -> list[str]:
 
 def test_empty_memo_screen_has_one_next_step(user_client, client, db):
     html = user_client.get("/memos").text
-    assert primaries(html) == ["띵즈 연결하기"] and 'href="/account#thingz"' in html and html.count("내 정보 › 띵즈 연결") == 1
+    assert primaries(html) == ["띵즈 연결하기"] and 'href="/account#thingz"' in html and html.count("띵즈와 이어요") == 1
     _key(db)
     html = user_client.get("/memos").text
-    assert primaries(html) == ["활동 기록 직접 쓰기"] and "남길 메모가 없어요" in html
+    assert primaries(html) == [] and "새로 온 메모가 없어요" in html
     assert primaries(user_client.get("/memos?box=recorded").text) == []
 
 
@@ -55,18 +55,18 @@ def _waiting(db, owner="kim"):
 def test_waiting_minutes_are_the_next_step(user_client, client, db):
     _waiting(db)
     html = user_client.get("/memos").text
-    assert primaries(html) == ["회의록 확인하기"] and "회의록 1건이 확인을 기다려요" in html and 'href="/memos?box=recorded"' in html
+    assert primaries(html) == ["확인하기"] and "회의록 1건을 확인해요" in html and re.search(r'href="/memos\?box=recorded#memo-\d+" id="memo-waiting"', html)
     _send(client, _key(db), [TODO])
     html = user_client.get("/memos").text
-    assert 'id="memo-waiting"' in html and "1건이 확인을 기다려요" in html
-    assert 'id="memo-waiting"' not in user_client.get("/memos?box=recorded").text
+    assert 'id="memo-waiting"' in html and "회의록 1건을 확인해요" in html
+    assert re.search(r'href="#memo-\d+" id="memo-waiting"', user_client.get("/memos?box=recorded").text)  # 기록함에서는 그 줄로 바로
 
 
 def test_waiting_count_is_only_mine(app, user_client, db):
     make_user(db, "lee")
     _waiting(db, "lee")
-    assert "확인을 기다려요" not in user_client.get("/memos").text
-    assert "1건이 확인을 기다려요" in _login(app, "lee").get("/memos").text
+    assert "건을 확인해요" not in user_client.get("/memos").text
+    assert "회의록 1건을 확인해요" in _login(app, "lee").get("/memos").text
 
 
 # ---- 업무 보고: 화면마다 큰 버튼 하나 ----
@@ -75,9 +75,11 @@ def test_each_report_step_has_one_main_button(user_client, db):
     _prev_with_items(db, 2)
     r = user_client.post("/reports", data={"unit": "week", "day": "2026-11-24"}, follow_redirects=False)
     rid = int(re.search(r"/reports/(\d+)", r.headers["location"]).group(1))
-    want = {"overview": "검토한 것 모두 저장하고 확정", "result": "지난 계획 점검으로 →", "check": "저장하고 다음 계획으로", "plan": "저장하고 계획 확정", "files": "계획 확정 →"}
+    want = {"overview": "빈 곳 채우기", "result": "지난 계획 점검으로 →", "check": "저장하고 다음 계획으로", "plan": "저장하고 계획 확정", "files": "빈 곳 채우기"}
     for step, label in want.items():
-        assert primaries(user_client.get(f"/reports/{rid}?step={step}").text) == [label], step
+        html = user_client.get(f"/reports/{rid}?step={step}").text
+        assert primaries(html) == [label], step
+    assert "저장하고 확정" in user_client.get(f"/reports/{rid}").text  # 빈 곳이 있어도 확정할 수 있다 (보통 버튼)
 
 
 def test_draft_is_the_main_button_until_it_is_used(user_client, db):
@@ -136,9 +138,9 @@ def test_files_come_first_after_confirm(user_client, db):
     rep = _report(db, W2)
     user_client.post(f"/reports/{rep.id}/confirm")
     html = user_client.get(f"/reports/{rep.id}").text
-    assert primaries(html) == ["파일 만들기"] and html.index('id="report-files"') < html.index('id="confirm"') < html.index('id="report-notes"')
+    assert primaries(html) == ["파일 만들기"] and html.index('id="report-do"') < html.index('id="confirm"') < html.index('id="report-notes"')
     r = user_client.post(f"/reports/{rep.id}/files", data={"fmt": "md"})
-    assert primaries(r.text) == ["내려받기"]
+    assert primaries(r.text) == ["보고서 내려받기"]
 
 
 # ---- 만들기·목록 ----

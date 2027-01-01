@@ -64,7 +64,7 @@ def test_lists_show_only_my_team_open_and_own_records(app, db):
     kim = _login(app, "kim")
     for url, mine, other in (
         ("/activities", "A팀미팅", "B팀미팅"), ("/opportunities", "A팀기회", "B팀기회"), ("/proposals", "A팀제안", "B팀제안"),
-        ("/projects", "A팀프로젝트", "B팀프로젝트"), ("/follow-ups", "A팀할일", "B팀할일"),
+        ("/projects", "A팀프로젝트", "B팀프로젝트"), ("/follow-ups?view=all", "A팀할일", "B팀할일"),
     ):
         html = kim.get(url).text
         assert mine in html and other not in html, url

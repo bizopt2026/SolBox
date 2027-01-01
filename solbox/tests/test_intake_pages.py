@@ -16,11 +16,12 @@ def test_list_primary_is_upload_and_manual_stays(user_client, url, manual):
     assert user_client.get(manual).status_code == 200
 
 
-@pytest.mark.parametrize("url,manual", [("/solutions", "/solutions/new"), ("/activities", "/activities/new")])
-def test_empty_list_suggests_upload_first(user_client, url, manual):
+@pytest.mark.parametrize("url,first,then", [("/solutions", "/intake/new", "/solutions/new"), ("/activities", "/activities/new", "/intake/new")])
+def test_empty_list_suggests_the_first_way_in(user_client, url, first, then):
+    """솔루션은 소개서를 올리는 것이 먼저, 활동 기록은 회의 메모를 적는 것이 먼저다 (회의 메모의 자리는 한 곳, 2027-01-01)."""
     empty = re.search(r'<div class="empty">.*?</div>', user_client.get(url).text, re.S).group(0)
-    assert 'href="/intake/new"' in empty and f'href="{manual}"' in empty
-    assert empty.index("/intake/new") < empty.index(manual) and empty.count("primary") == 1
+    assert f'href="{first}"' in empty and f'href="{then}"' in empty
+    assert empty.index(first) < empty.index(then) and empty.count("primary") == 1
 
 
 def test_searching_empty_list_has_no_upload_prompt(user_client):

@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import deck_art, guards, labels, materials, next_step, ontology, outline_export
+from app import deck_art, guards, labels, materials, next_step, ontology, outline_export, outline_view
 from app import notices
 from app.guards import Rev, rev_form
 from app.db import get_db
@@ -20,7 +20,7 @@ from app.models import Proposal, User
 from app.redraw import redraws
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
-from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, next_open_slide, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines
+from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, next_open_slide, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines, step_states
 from app.routers._common import NOT_FOUND, get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
@@ -74,19 +74,28 @@ def _back(p: Proposal, index: int, renumber: bool = False, notice: str = "") -> 
     return RedirectResponse(notices.with_notice(url, notice) if notice else url, status_code=303)
 
 
-def _after_check(p: Proposal, index: int, done: str) -> RedirectResponse:
+def _after_check(p: Proposal, index: int, done: str, what: str = "") -> RedirectResponse:
     """확인함을 누른 뒤: 그 장에 남은 것이 없으면 다음 확인할 장을 펴고, 다 확인했으면 맨 위의 다음 할 일(PPT 만들기)로. 확인을 취소했으면 그 장에 머문다."""
     target = next_open_slide(p.outline, index) if done == "1" else index
-    return _back(p, target) if target is not None else RedirectResponse(f"/proposals/{p.id}/outline#to-check", status_code=303)
+    did = f"did={index}.{what}" if what and target != index else ""  # 그 장이 접히므로, 접힌 줄 밑에 "되돌리기" 를 보인다
+    if target is None:
+        return RedirectResponse(f"/proposals/{p.id}/outline{'?' + did if did else ''}#to-check", status_code=303)
+    return RedirectResponse(f"/proposals/{p.id}/outline?open={target}{'&' + did if did else ''}#slide-{target}", status_code=303)
 
 
 def _next(request: Request, db: Session, p: Proposal):
-    """맨 위 다음 할 일 띠: 제안 상세와 같은 규칙과 같은 말. 이 화면을 여는 버튼(구성안 보기)은 뺀다."""
+    """맨 위 지금 할 일: 제안 상세와 같은 띠 (`outline_view.strip`). 이 화면을 여는 버튼(구성안 보기)은 뺀다."""
     settings, user = request.app.state.settings, getattr(request.state, "user", None)
     if user is None:
         return None
-    ns = next_step.for_proposals(db, user, [p], settings.decks_dir, ai_off=not settings.ai_worker_enabled).get(p.id)
+    ai_off = not settings.ai_worker_enabled
+    ns = outline_view.strip(next_step.for_proposals(db, user, [p], settings.decks_dir, ai_off=ai_off).get(p.id), p, ai_off)
     return replace(ns, secondary=None) if ns is not None and ns.secondary is not None and ns.secondary.href == f"/proposals/{p.id}/outline" else ns
+
+
+def _steps(p: Proposal) -> list[dict]:
+    """단계 길: 제안 상세의 것과 같고, 구성안 칸만 이 화면의 장 목록으로, 나머지는 제안 상세로 잇는다."""
+    return [{**st, "href": st["href"] and ("#slides" if st["key"] == "outline" else f"/proposals/{p.id}{st['href']}")} for st in step_states(p)]
 
 
 def _export_text(db: Session, p: Proposal, user: User) -> str:
@@ -95,15 +104,23 @@ def _export_text(db: Session, p: Proposal, user: User) -> str:
 
 
 @redraws
-def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None):
+def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None, edit: bool = False, did: str = ""):
     """구성안 화면. `conflict`·`submitted` 가 있으면 그 장의 폼은 저장하지 않은 충돌 상태(쓴 값 그대로 + 알림)로 그린다."""
     slides = p.outline["slides"]
     busy = p.active_job is not None and p.active_job.status in ontology.JOB_ACTIVE
     cards = []
+    user, src = getattr(request.state, "user", None), SourceLookup(db, ui=True)
+    guide = None if outline_view.is_old_form(p.outline) else outline_view.Guide(db, user, p, src)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다
     for i, s in enumerate(slides):
         checks = check_items(s.get("needs_check"), s.get("checked"))
+        spots: dict[str, str] = {}  # {칸의 원글: 자리 이름}: "글 보기" 가 가리키는 곳
+        for c in checks:
+            line = guide.line(c["text"], s, slide_sources(s)) if guide is not None else None
+            at = line.spot.at if line is not None else ""
+            c.update(unsupported=outline_view.unsupported(c["text"]), guide=line, at=spots.setdefault(at, f"s{i}-at{len(spots)}") if at else "", noted=outline_view.noted(c["text"], line))
         card = {"index": i, "slide": s, "form": slide_to_form(s), "state": slide_check_state(s), "rev": guards.slide_rev(p, s),
-                "checks": checks, "unchecked": sum(1 for c in checks if not c["checked"]), "sources": slide_sources(s)}
+                "checks": checks, "by_index": sorted(checks, key=lambda c: c["index"]), "unchecked": sum(1 for c in checks if not c["checked"]), "sources": slide_sources(s),
+                "mark": outline_view.Marker([c["text"] for c in checks if not c["checked"]], spots)}
         if conflict is not None and i == open_index and submitted is not None:
             card.update(form=submitted, conflict=conflict)
         cards.append(card)
@@ -113,7 +130,7 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
         request, "proposals/outline.html", status_code=status_code, proposal=p, title=display_title(p), cards=cards, open_index=open_index, busy=busy,
         position=queue_position(db, p.active_job) if busy else 0,
         export_text=_export_text(db, p, request.state.user) if getattr(request.state, "user", None) is not None else "",
-        ns=_next(request, db, p) if not busy else None, src=SourceLookup(db), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
+        ns=_next(request, db, p) if not busy else None, steps=_steps(p), src=src, edit_open=edit, just_done=outline_view.done(p, did), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
         cover_arts=[(a.id, a.name) for a in deck_art.ARTS], chart_types=ontology.CHART_TYPES, slide_variants=ontology.SLIDE_VARIANTS,
         variant_help=ontology.SLIDE_VARIANT_HELP, deck_sections=[x.get("name") for x in (p.outline or {}).get("sections") or [] if isinstance(x, dict)] or list(ontology.DEFAULT_SECTIONS), diagram_types=ontology.DIAGRAM_TYPES, diagram_help=ontology.DIAGRAM_TYPE_DESCRIPTIONS, quadrants=list(ontology.MATRIX_QUADRANTS),
     )
@@ -121,13 +138,13 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
 
 @router.get("")
 def outline_page(
-    proposal_id: int, request: Request, open: str = "",
+    proposal_id: int, request: Request, open: str = "", edit: str = "", did: str = "",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     p = _load(db, proposal_id)
     slides = p.outline["slides"]
     open_index = int(open) if open.isascii() and open.isdigit() and len(open) <= 6 and int(open) < len(slides) else None
-    return _outline_page(request, db, p, open_index)
+    return _outline_page(request, db, p, open_index, edit=edit == "1", did=did)
 
 
 @router.post("/slides/{index}")
@@ -196,7 +213,7 @@ def check_item(
     checked = [t for t in slide.get("checked") or [] if t != text]
     slides[index] = {**slide, "checked": checked + [text] if done == "1" else checked}
     save_outline(db, p, slides)
-    return _after_check(p, index, done)
+    return _after_check(p, index, done, str(n))
 
 
 @router.post("/slides/{index}/check-all")
@@ -213,9 +230,10 @@ def check_all(
     if done == "1" and [t.replace("\r\n", "\n") for t in seen] != [t.replace("\r\n", "\n") for t in notes]:
         db.rollback()
         return _back(p, index, notice="slide_checks_changed")
+    before = any(t in (slide.get("checked") or []) for t in notes)
     slides[index] = {**slide, "checked": list(dict.fromkeys(notes)) if done == "1" else []}
     save_outline(db, p, slides)
-    return _after_check(p, index, done)
+    return _after_check(p, index, done, "rest" if before else "all")
 
 
 @router.post("/slides/{index}/delete")
@@ -244,7 +262,7 @@ def move_slide(
         raise HTTPException(status_code=400, detail="더 옮길 수 없어요.")
     slides[index], slides[target] = slides[target], slides[index]
     save_outline(db, p, slides)
-    return _back(p, target, renumber=True, notice="slide_moved")
+    return RedirectResponse(f"/proposals/{p.id}/outline?open={target}&renumber=1&did={target}.{dir}#slide-{target}", status_code=303)
 
 
 @router.post("/slides")

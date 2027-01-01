@@ -23,7 +23,7 @@ def _make(db, owner_id):
     return {"/solutions": s, "/partners": p, "/customers": c, "/projects": pr, "/opportunities": o, "/bms": bm, "/activities": a}
 
 
-NEW_LOOK = {"/partners": "고치기", "/projects": "고치기", "/needs": "고치기", "/opportunities": "고치기", "/customers": "고치기", "/solutions": "고치기"}  # 새 모양으로 바꾼 상세: 지우기와 기록 정보가 "더 보기" 안에 있다. 값은 제목 줄의 고치는 버튼 말
+NEW_LOOK = {"/partners": "고치기", "/projects": "고치기", "/needs": "고치기", "/opportunities": "고치기", "/customers": "고치기", "/activities": "고치기", "/solutions": "고치기"}  # 새 모양으로 바꾼 상세: 지우기와 기록 정보가 "더 보기" 안에 있다. 값은 제목 줄의 고치는 버튼 말
 
 
 def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client, db):
