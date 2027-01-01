@@ -2,6 +2,8 @@
 import json
 import re
 
+import pytest
+
 from app import notices, ontology
 from app.models import Opportunity, Proposal
 from tests.test_easy_forms import _known, _shown
@@ -83,16 +85,28 @@ def test_no_open_opportunity_draws_no_row_and_the_link_wins(world, db):
     assert sorted(n for _i, _t, n in data[str(c.id)]) == sorted([a.name, b.name])
 
 
-def test_only_what_i_can_see_is_counted(app, db):
+@pytest.mark.parametrize("more", [0, 1])
+@pytest.mark.parametrize("mine_open", [True, False])
+def test_saving_counts_only_what_i_can_see(app, db, more, mine_open):
+    """저장할 때도 화면과 같은 보기 범위로 센다: 화면에 없는 건 때문에 되묻지 않는다."""
     w = _world(app, db)
-    kim = _login(app, "kim")
-    mine, theirs = w["A"]["opportunity"], w["B"]["opportunity"]
-    mine.stage = theirs.stage = "discovery"
+    kim, mine, theirs, c = _login(app, "kim"), w["A"]["opportunity"], w["B"]["opportunity"], w["cust"]
+    if not mine_open:
+        mine.stage = "hold"
+    for n in range(more):
+        db.add(Opportunity(name=f"B팀다른건{n}", customer_id=c.id, owner_user_id=w["park"].id, created_by_id=w["park"].id))
     db.commit()
-    page = _new(kim, customer_id=mine.customer_id)
-    assert _known(_form(page))["opportunity_id"] == mine.name and theirs.name not in page
-    sent = {**_fields(_form(page), "/proposals"), "opportunity_id": ""}
-    assert kim.post("/proposals", data=sent, follow_redirects=False).status_code == 303  # 볼 수 없는 건 때문에 되묻지 않는다
+    page = _new(kim, customer_id=c.id)
+    assert _known(_form(page)).get("opportunity_id") == (mine.name if mine_open else None) and theirs.name not in page and "B팀다른건" not in page
+    sent = {**_fields(_form(_new(kim)), "/proposals"), "customer_id": str(c.id)}
+    for picked, linked in (("", None), ("new", None), *([(str(mine.id), mine.id)] if mine_open else [])):
+        r = kim.post("/proposals", data={**sent, "_tok": f"t-{picked}", "opportunity_id": picked}, follow_redirects=False)
+        assert r.status_code == 303 and _last(db).opportunity_id == linked, picked
+    bad = kim.post("/proposals", data={**sent, "_tok": "t-bad", "opportunity_id": "", "solution_id": "9999"})  # 다시 그린 화면도 같다
+    assert bad.status_code == 400 and theirs.name not in bad.text and "B팀다른건" not in bad.text
+    park = _login(app, "park")
+    r = park.post("/proposals", data={**_fields(_form(_new(park)), "/proposals"), "customer_id": str(c.id), "opportunity_id": ""}, follow_redirects=False)
+    assert r.status_code == (400 if more else 303)  # 볼 수 있는 사람에게는 묻는다
 
 
 # ---- 수주로 바꾼 뒤 ----
@@ -141,6 +155,6 @@ def test_the_date_is_asked_in_plain_words_and_listed_as_before(world, db):
     form = _form(me.get("/opportunities/new").text)
     assert f"금액 · {short} · 다음 할 일" in form and form.index('name="amount"') < form.index('name="expected_close"') < form.index('name="next_step"')
     assert prop in me.get("/opportunities").text and prop in me.get(f"/opportunities/{o.id}").text
-    me.post(f"/opportunities/{o.id}/edit", data={**_fields(_form(me.get(f"/opportunities/{o.id}/edit").text), f"/opportunities/{o.id}/edit"), "expected_close": "2027-03-02"})
+    me.post(f"/opportunities/{o.id}", data={**_fields(me.get(f"/opportunities/{o.id}/edit").text, f"/opportunities/{o.id}"), "expected_close": "2027-03-02"})
     db.expire_all()
     assert str(db.get(Opportunity, o.id).expected_close) == "2027-03-02"

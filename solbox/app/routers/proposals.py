@@ -150,9 +150,9 @@ def _opportunity_text(o: Opportunity) -> str:
     return o.name + (f" ({ontology.OPPORTUNITY_STAGES['lost']}한 건)" if o.stage == "lost" else f" ({ontology.OPPORTUNITY_STAGES[o.stage]})")
 
 
-def _open_of(db: Session, customer_id: int) -> list[Opportunity]:
-    """이 고객의 진행 중인 영업기회 (보는 사람의 범위 안에서). 하나면 미리 고르고, 둘 이상이면 꼭 고르게 한다 (처음 쓰는 사람 시험 2027-01-01)."""
-    return [o for o in opps.opportunities_of_customer(db, customer_id) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
+def _open_of(db: Session, user: User, customer_id: int) -> list[Opportunity]:
+    """이 고객의 진행 중인 영업기회. 저장(POST)에서도 화면과 같은 보기 범위로 센다. 하나면 미리 고르고, 둘 이상이면 꼭 고르게 한다 (처음 쓰는 사람 시험 2027-01-01)."""
+    return [o for o in visibility.visible_rows(db, user, opps.opportunities_of_customer(db, customer_id)) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES]
 
 
 @redraws
@@ -163,7 +163,7 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
     form["group_customer_ids"] = _id_list(form["group_customer_ids"])
     form.setdefault("new_customer", new_customer.Draft(str(form.get("customer_id") or "")))
     cid = _parse_id(str(form.get("customer_id") or ""))
-    if not form.get("opportunity_id") and cid is not None and form["target_kind"] != ontology.PROPOSAL_TARGET_GROUP and len(only := _open_of(db, cid)) == 1:
+    if not form.get("opportunity_id") and cid is not None and form["target_kind"] != ontology.PROPOSAL_TARGET_GROUP and len(only := _open_of(db, request.state.user, cid)) == 1:
         form["opportunity_id"] = str(only[0].id)  # 하나면 글로 보이고 "바꾸기"로 바꾼다
     chosen = str(form.get("opportunity_id") or "")
     all_opportunities = [o for o in opps.opportunities_of_customer(db, None) if o.stage in ontology.OPPORTUNITY_OPEN_STAGES or str(o.id) == chosen]  # 진행 중인 건과 이미 고른 건
@@ -232,7 +232,7 @@ def new_form(
     opp = db.get(Opportunity, oid) if oid is not None else None
     if opp is not None and customer_id.strip() and customer_id.strip() != str(opp.customer_id):
         opp = None
-    if opp is None and form["customer_id"] and len(only := _open_of(db, int(form["customer_id"]))) == 1:
+    if opp is None and form["customer_id"] and len(only := _open_of(db, user, int(form["customer_id"]))) == 1:
         opp = only[0]
     if opp is not None:
         # 영업기회에서 만들기: 고객을 채우고, 프로젝트가 이어져 있으면 미리 채운다 (고칠 수 있다)
@@ -293,7 +293,7 @@ def create(
         if not visibility.sees(db, user, project) or project.customer_id != owner:  # 다른 팀 프로젝트는 고를 수 없다
             return _new_page(request, db, form, PROJECT_MISMATCH)
     opportunity = None
-    if not form["opportunity_id"] and "opportunity_id" in fields and customer is not None and len(_open_of(db, customer.id)) > 1:
+    if not form["opportunity_id"] and "opportunity_id" in fields and customer is not None and len(_open_of(db, user, customer.id)) > 1:
         return _new_page(request, db, form, OPPORTUNITY_PICK)  # 화면에서 고르지 않고 보냈다. 칸 없이 부르는 다른 프로그램은 전처럼 막지 않는다
     if form["opportunity_id"] and form["opportunity_id"] != FRESH:
         oid = _parse_id(form["opportunity_id"])
