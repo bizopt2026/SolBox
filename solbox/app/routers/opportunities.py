@@ -180,16 +180,16 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
     )
 
 
-def _board_undo(db: Session, request: Request, user_id: int):
-    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계, 단계 이력 번호) 또는 None. 틀린 값은 무시."""
+def _board_undo(db: Session, request: Request, user: User):
+    """보드에서 단계를 옮긴 직후의 "되돌리기" 대상 (6차 F16): (영업기회, 이전 단계, 단계 이력 번호, 물을 글) 또는 None. 틀린 값은 무시."""
     oid, prev = parse_id(request.query_params.get("undo_id", "")), request.query_params.get("prev", "")
     if oid is None or prev not in ontology.OPPORTUNITY_STAGES:
         return None
     opp = db.get(Opportunity, oid)
-    if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user_id) is None):
+    if opp is None or opp.stage == prev or (opps.needs_reason(prev) and opps.just_left(db, opp, prev, user.id) is None):
         return None
-    change = opps.undo_from(db, opp, prev, user_id)
-    return (opp, prev, change) if change is not None else None
+    change = opps.undo_from(db, opp, prev, user.id)
+    return (opp, prev, change, said.ask_undo(db, opp, user, prev)) if change is not None else None
 
 
 def _late_follow_ups(db: Session, user: User, who: str, now: date) -> dict | None:
@@ -284,7 +284,7 @@ def list_opportunities(
     common = dict(view_qs=view_qs, board=board)
     common |= dict(nexts=nexts, next_href=next_href, fu_late=fu_late)
     if board:
-        undo_opp, closed = _board_undo(db, request, user.id), opps.recent_closes(board_rows, now, db)
+        undo_opp, closed = _board_undo(db, request, user), opps.recent_closes(board_rows, now, db)
         open_stage = (undo_opp[1] if undo_opp and undo_opp[1] in ontology.OPPORTUNITY_OPEN_STAGES else "closed" if undo_opp and closed else "") or next((col["stage"] for col in columns if col["n"]), "closed" if closed else columns[0]["stage"])  # 휴대폰에서 먼저 펴는 단계
         return render(request, "opportunities/board.html", pg=pg, q=q.strip(), flt=flt, type_tabs=type_tabs, type_now=type_now,
                       who_tabs=who_tabs, who=who, stale_on=bool(stale), care_chips=care_chips,
@@ -641,9 +641,12 @@ def change_stage(
         if not undone:
             alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③). 취소한 왕복은 다시 점검하지 않는다
     url = opps.back_url(back, qs, opp.id)
-    if prev != stage and not undo:  # 알림 옆 "되돌리기" (재비평 3차 F7). 보드에서 옮겨도 단다 (6차 F16). 되돌린 결과에는 달지 않는다 (5차 F7)
-        url += ("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}"
-    return notices.redirect(url, code)
+    return notices.redirect(_with_undo(url, opp, back, prev if prev != stage and not undo else ""), code)  # 되돌린 결과에는 달지 않는다 (5차 F7)
+
+
+def _with_undo(url: str, opp: Opportunity, back: str, prev: str) -> str:
+    """단계를 바꾼 뒤의 주소에 알림 옆 "되돌리기"가 볼 떠난 단계를 싣는다 (재비평 3차 F7). 보드에서 옮겼으면 어느 건인지도 (6차 F16)."""
+    return url + (("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}" if prev else "")
 
 
 def _yes_no(value):
@@ -867,7 +870,8 @@ def close(
         return _close_page(request, opp, stage, reason, note, problem, back=back, qs=qs, **keep)
     guess = "won_amount" in won and opps.is_guess(opp, won_amount)
     before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
-    here = f"/opportunities/{opp.id}" + (f"?prev={opp.stage}" if opp.stage != stage else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
+    prev = opp.stage
+    here = f"/opportunities/{opp.id}" + (f"?prev={prev}" if prev != stage else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
     opps.apply_stage(opp, stage, reason, note)
     if drop_win and not winning:
         opp.won_approved_on = None
@@ -890,7 +894,7 @@ def close(
         return notices.redirect(here, opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
     if winning:
         return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
-    return notices.redirect(opps.back_url(back, qs, opp.id), f"opportunity_stage.{stage}")
+    return notices.redirect(_with_undo(opps.back_url(back, qs, opp.id), opp, back, prev if prev != stage else ""), f"opportunity_stage.{stage}")
 
 
 @redraws

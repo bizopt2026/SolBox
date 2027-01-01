@@ -296,3 +296,4 @@ flowchart LR
 | 2027-01-01 | `lineage.compare`(견줄 수 없는 계약도 함께), `pipeline_stats.counted_solutions`·`added_after_win`, `sent_solutions.added_since`, `guards.GoneWrite` 와 `main._gone_handler`. AI가 읽는 사본의 날짜 이름 바꿈(`KNOWLEDGE_FORMAT` 25). DB 변경 없음 | 수주 뒤 안내 PR |
 | 2027-01-01 | 상세의 단계 길을 `_look_stage.html` `stage_path` 하나로 모으고 `opportunities/_stage_path.html` 을 지움. `new_customer.missing`, `proposals.SOLUTION_FIRST`, `app.js` 의 `data-keep-form`(적던 값을 그 창에만 기억). 주소·폼 이름·DB 변경 없음 | 다섯 번째 채점 고침 (단계·만들기) PR |
 | 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
+| 2027-01-01 | 실패로 바꾼 주소에도 `prev`(보드는 `undo_id` 도)를 실어 알림에 "되돌리기"를 보임. `said.ask_undo`·`ask_undo_loss`. `app.js` 의 `forgetTyped` 가 로그아웃할 때와 로그인 화면에서 sessionStorage 를 비움. 주소·폼 이름·DB 변경 없음 | 실패 되돌리기 PR |
