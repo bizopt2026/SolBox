@@ -122,6 +122,7 @@ flowchart LR
 | `app/deck.py`, `deck_layouts.py`, `deck_evidence.py`, `deck_promote.py`(AI가 옛 모양으로 쓴 장을 새 모양으로 올리기), `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py`, `customer_text.py`(고객용 글 거르기), `deck_sources.py`(고객용 "자료:" 줄에 쓸 이름) | 제안서 PPT: 뼈대, 장 모양 7종과 근거를 함께 보이는 모양 4종(`deck_evidence.py`), 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
 | `app/ai/review_merge.py` | 구성안 AI 검토가 고친 장만 적은 답을 초안과 맞추기 |
 | `app/job_progress.py` | 제안 AI 작업의 진행 표시: 단계 기록, 흘러오는 글에서 장 세기, 지난 시간으로 어림 비율 |
+| `app/job_tray.py` | 위쪽 줄 "AI 작업"의 줄: 작업이 다루는 기록의 이름(보기 범위를 단 세션으로만), 실패한 작업을 다시 하는 주소(관리 › AI 작업과 함께 씀) |
 | `app/internal_net.py` | 사내망 주소 찾기(사설·IPv6·숫자 IP 변형·점 없는 호스트·사내 이름·설정 도메인): 질문 리서치 의뢰 거절, 리서치 출처·답 걸러내기 (보안팀 2026-12-21) |
 | `app/research.py` | 주간 웹 리서치, 질문 리서치 의뢰(`start_question`: 웹 `/research/ask` `via="web"`, 명령줄 `research-ask` `via="cli"`), 이어서 묻기(`start_follow_up`: 원래 보고서 번호 `follow_up_of`·앞선 질문과 답 `context` 를 의뢰에 담은 새 질문 리서치) |
 | `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`, 공고서 첨부 링크 `bids.doc_files` — 서버는 받지 않고 브라우저가 나라장터 주소를 바로 엶), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
@@ -257,6 +258,7 @@ flowchart LR
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |
 | 2027-01-01 | `opportunities.add_proposal_solutions`, `matching.won_combos`, `opportunity_sources.origins_of`. `/opportunities/new` 가 `solution_id` 를 여러 개 받음. DB 변경 없음 | 제안 솔루션 잇기 PR |
+| 2027-01-01 | "AI 작업"의 줄에 대상 이름과 "다시 하기": `app/job_tray.py`, `ontology.JOB_ACTS`. `admin._retry_target` 을 이리로 옮김. DB 변경 없음 | AI 작업 이름 PR |
 | 2027-01-01 | 틀 새 모양: `_ai_status.html`(메뉴 맨 아래 두 자리)과 `_top_status.html`("AI 작업")로 나누고 `GET /ui/top-status` 가 함께 바꿈. `ontology.NAV_FOLD_TITLE`·`NAV_HELP`·`AI_STATUS_SAY`·`JOB_SAY`, `search.marked`. DB 변경 없음 | 틀과 메뉴 모양 PR |
 | 2027-01-01 | 홈 새 모양: `_donow.html`, `home.do_now`, `today_work.next_rows`. `/?rows=all` 이 할 일 모두 보기 화면. DB·주소 변경 없음 | 홈 모양 PR |
 | 2027-01-01 | `dept_opps.with_activity`, `activity_attach.hold`, `check-all` 의 `seen` 칸. DB 변경 없음 | 건수 기준 정리 PR |

@@ -25,7 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.ai.gate import AIOff
-from app import candidates as candidate_rules, guards, job_progress as _job_progress, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
+from app import candidates as candidate_rules, guards, job_progress as _job_progress, job_tray, labels, leftovers, materials, models, notices, ontology, redraw, scheduler, security, ui, visibility  # noqa: F401  (모델을 메타데이터에 등록, guards 는 flush 처리기를 단다)
 from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
@@ -262,10 +262,16 @@ def _my_jobs(session_factory, user) -> list[dict]:
                                                   or_(AIJob.kind != "intake_analyze", active, intake_failed))
                               .order_by(case((active, 0), else_=1), AIJob.id.desc()).limit(TRAY_LIMIT)).all()
             # 음성을 받아쓰지 못한 정리는 작업이 "완료" 로 끝나고 묶음만 실패다: 끝난 채 여기 남은 정리는 모두 실패로 적는다
-            jobs = [{"id": j.id, "kind": labels.JOB_KINDS.get(j.kind, "AI 작업"), "finished_at": j.finished_at, "job": j,
+            visibility.scope_reads(db, user)  # 대상 이름은 볼 수 있는 기록만 (app/job_tray.py)
+            names, current = job_tray.names(db, user, rows), job_tray.current_jobs(db, [j for j in rows if j.status == ontology.JOB_FAILED or j.kind == "intake_analyze"])
+            jobs = [{"id": j.id, "text": job_tray.text(j, names.get(j.id)), "finished_at": j.finished_at, "job": j, "hidden": j.id in names and names[j.id] is None,
                      "status": ontology.JOB_FAILED if j.kind == "intake_analyze" and j.status not in ontology.JOB_ACTIVE else j.status} for j in rows]
+            for j in jobs:
+                j["again"] = job_tray.again(user, j["job"], current) if j["status"] == ontology.JOB_FAILED and not j["hidden"] else None
         for j in jobs:
             href = job_link(session_factory, j.pop("job"))
+            if j.pop("hidden") and href != "/research":  # 볼 수 없거나 지워진 기록으로는 보내지 않는다
+                href = None
             if href:  # "?from=tray" 를 붙인다: 화면의 링크 수를 세는 곳(목록·연결 카드)과 섞이지 않게 (조각 `#…` 앞에)
                 base, _, frag = href.partition("#")
                 href = base + ("&" if "?" in base else "?") + "from=tray" + (f"#{frag}" if frag else "")
