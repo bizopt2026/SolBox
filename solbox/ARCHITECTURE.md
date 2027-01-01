@@ -299,3 +299,4 @@ flowchart LR
 | 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |
 | 2027-01-01 | `follow_ups.take`·`give_back`·`taken_undo`: 받기 전의 담당을 서버 메모리에만 기억해 되돌림(다시 켜면 잊고, 그때는 되돌리지 않고 알림). 주소와 폼에는 줄 번호만. 받기는 모두 `take` 하나가 읽은 담당이 그대로인 줄만 바꾸고, 받은 줄만 기억. DB 변경 없음 | 담당 되돌리기 PR |
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
+| 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
