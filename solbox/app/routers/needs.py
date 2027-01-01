@@ -147,7 +147,7 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     return render(request, "needs/list.html", today=date.today(), blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
                   gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
                   solution_counts=counts_by_field, pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
-                  group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or blank or bad_filter),
+                  group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or blank or bad_filter), found=bool(q.strip() or cid or fid or blank or bad_filter),
                   source_label=needs_lib.source_label, effective_status=needs_lib.effective_status, title_of=title_of)
 
 

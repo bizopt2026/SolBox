@@ -2,7 +2,7 @@
 {% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, none_dash, seg %}
 {% block title %}AI 대화{% endblock %}
 {% block content %}
-{{ list_head("AI 대화", pg, searching, counted=true) }}
+{{ list_head("AI 대화", pg, q or kind_now, counted=true) }}
 {% if pg.total or searching %}
 {% set k_extra %}<span class="sort-label">대상</span>{{ seg(kind_tabs, "대상 종류") }}{% endset %}
 {{ list_tools(request, none, "대화 구분", q, none, "대화 제목으로 찾기", outside=chip_tabs(tabs, "대화 구분"), plain=true, extra=(k_extra if kind_tabs | length > 1 else none), extra_on=1 if kind_now else 0) }}

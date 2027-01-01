@@ -340,7 +340,7 @@
   - R36: 분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다
   - R54: R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다
   - R63: 변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다
-- **연결 목록에서 빼는 관계**: R24 작성자 (`QUIET_RELATIONS`, `path_query` 로는 따라간다). 상세 화면이 속성 줄·특수 구역으로 이미 보이는 그룹은 `RELATED_EXCLUDE`, 왼쪽 내용 칸으로 올라오는 카드와 "+ …" 동작은 `MAIN_GROUPS`, 그룹 순서는 `GROUP_ORDER`.
+- **연결 목록에서 빼는 관계**: R24 작성자 (`QUIET_RELATIONS`, `path_query` 로는 따라간다). 상세 화면이 속성 줄·특수 구역으로 이미 보이는 그룹은 `RELATED_EXCLUDE`, 왼쪽 내용 칸으로 올라오는 카드와 "+ …" 동작은 `MAIN_GROUPS`, 그룹 순서는 `GROUP_ORDER`. 상세 화면은 바로 이어진 카드에 나온 기록을 따라가서 얻는 카드에서 뺀다(`related(once=True)`: 수주로 생긴 프로젝트의 제안). 지식 사본은 그대로 모두 적는다 (2027-01-01).
 - **지식 사본의 "## 연결" 에 적지 않는 관계** (`UNMIRRORED`): R37~R40(업무 보고는 팀 내부 보고), R56~R58(다른 부서 영업 데이터), R59~R62(계약 기록은 보안팀 검토 전이라 사본을 만들지 않는다). 사본 카드는 R3·R19·R21·R22 도 따로 적거나 빼고 적는다 (`knowledge.CARD_EXCLUDE`).
 - **화면 동작**: 상세 화면의 "연결된 것"(`templates/_related.html`, `relations.related_for_page`)과 사본의 "## 연결" 이 같은 조회 `ontology.related(db, 대상, viewer=…)` 를 쓴다 (보는 이름 `VIEW_LABELS`, 그룹마다 10개와 전체 건수, "모두 보기" 주소). 목록 걸러 보기 `?customer_id=` 등은 `LIST_FILTERS`(어느 관계 그룹과 뜻이 같은지, 틀린 번호는 빈 목록), 목록의 "연결" 칸은 `LIST_LINKS`(쪽의 번호만 묶어 센다), "최근 활동" 칸은 `LIST_LATEST_ACTIVITY`. 올리기 묶음에 닿는 그룹은 열 수 있는 사람만 (`origin.can_open_intake`), 팀 공유 기록은 볼 수 있는 것만 센다 (8장).
 - **새 유형·관계를 더하는 법**: ① `_TYPE_LIST`·`RELATIONS`(`physical` 을 정확히) ② `VIEW_LABELS` 양방향 ③ JSON·글이면 `RESOLVERS`, 따라가지 않으면 `UNTRAVERSED` 에 이유 ④ 건너서 얻는 관계는 `DERIVED`. 빠뜨리면 `tests/test_related.py` 가 깨진다. 이 문서의 4·5장 표도 고친다.
