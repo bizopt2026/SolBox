@@ -3,7 +3,7 @@
 <div class="ov-prev-head"><h2>{{ s.name }}</h2><button type="button" class="ghost ov-x" data-ov-close aria-label="미리보기 닫기">✕</button></div>
 {% if s.summary %}<p class="ov-sum">{{ s.summary }}</p>{% endif %}
 <p class="ov-tags">{{ stage_badge(s.stage) }}</p>
-<div class="ov-acts"><a class="button ov-go" href="/solutions/{{ s.id }}">상세 열기</a><a class="button" href="/proposals/new?solution_id={{ s.id }}">제안 만들기</a></div>
+<div class="ov-acts"><a class="button ov-go" href="/solutions/{{ s.id }}">상세 열기</a>{% if s.stage not in ont.STAGES_NOT_TO_OFFER %}<a class="button" href="/proposals/new?solution_id={{ s.id }}">제안 만들기</a>{% endif %}</div>
 <dl>
   <dt><label for="ov-field">{{ ont.prop("solution", "field") }}</label></dt><dd><select id="ov-field" data-ov-field data-id="{{ s.id }}" data-rev="{{ rev_of(s) }}" data-saved="{{ s.field_id or "" }}">{% for value, label in field_options %}<option value="{{ value }}"{% if value == (s.field_id or "") | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></dd>{# 고르고 아래 "수정"을 눌러야 저장 (사용자 요청 2026-12-31, app.js). 다른 값은 상세의 "수정"에서 고친다 #}
   <dt>파트너</dt><dd>{% if s.partner %}<a href="/partners/{{ s.partner.id }}">{{ s.partner.name }}</a>{% else %}<span class="muted">없음</span>{% endif %}</dd>

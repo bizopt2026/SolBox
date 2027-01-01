@@ -390,10 +390,10 @@ def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Ac
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
     """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다.
-    보류한 솔루션은 새 제안을 권하지 않는다: 만들던 것만 이어서 하고, 없으면 멈춘 것이라고 말한다 (제안 후보에서도 빠진다, `proposals.candidate_condition`)."""
+    보류했거나 막 접수한 솔루션은 새 제안을 권하지 않는다(`ontology.STAGES_NOT_TO_OFFER`): 만들던 것만 이어서 하고, 없으면 보류는 멈춘 것이라고 말하고 접수는 고객 반응부터 묻게 한다."""
     url = f"/solutions/{s.id}"
     held = s.stage == ontology.STAGE_HOLD
-    new = None if held else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    new = None if s.stage in ontology.STAGES_NOT_TO_OFFER else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
     making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
         return NextStep("proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new, when=f"만들던 제안 {len(making)}건")
@@ -402,6 +402,8 @@ def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
         return NextStep("no_opportunity", Say("영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new, when=ontology.PROPOSAL_STATUSES[ontology.PROPOSAL_STATUS_DECK])
     if held:
         return NextStep("closed", Say("지금은 멈춘 솔루션이에요.", "다시 쓰려면 아래에서 준비 단계를 골라요."), ontology.STAGES[s.stage], url, when=ontology.STAGES[s.stage])
+    if new is None:
+        return NextStep("ask", Say("관심 있을 고객에게 먼저 물어봐요.", "들은 이야기를 적고, 아래에서 준비 단계를 올려요."), "고객 반응 묻기", url, Action("활동 기록 쓰기", f"/activities/new?solution_id={s.id}"), when=ontology.STAGES[s.stage])
     return NextStep("propose", Say("필요한 고객에게 제안해요.", "고객을 고르면 AI가 제안 방향을 만들어요."), "제안 만들기", url, replace(new, label="제안 만들기"), when=ontology.STAGES.get(s.stage, ""))
 
 
@@ -533,10 +535,17 @@ def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, 
     out = {}
     for p in _seen(db, user, rows):
         url, have, add = f"/partners/{p.id}", [s for s in p.solutions if s.candidate_since is None], Action("+ 솔루션 만들기", f"/solutions/new?partner_id={p.id}")
+        ready = [s for s in have if s.stage not in ontology.STAGES_NOT_TO_OFFER]
         if not have:
             out[p.id] = NextStep("solution", Say("솔루션을 등록해요.", "그래야 제안에 쓸 수 있어요."), "솔루션 등록", url, add, when="솔루션 0개")
-        elif len(have) == 1:
-            out[p.id] = NextStep("propose", "이 솔루션으로 제안해요.", "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={have[0].id}"), add, when="솔루션 1개")
+        elif not ready:  # 모두 막 접수했거나 멈춘 것: 제안을 권하지 않는다
+            fresh = [s for s in have if s.stage != ontology.STAGE_HOLD]
+            look = Action("솔루션 보기", f"/solutions/{(fresh or have)[0].id}" if len(fresh or have) == 1 else f"{url}#solutions")
+            say = Say("관심 있을 고객에게 먼저 물어봐요.", "솔루션의 준비 단계를 올리면 제안할 수 있어요.") if fresh else Say("지금은 모두 멈춘 솔루션이에요.", "다시 쓰려면 솔루션을 열어 준비 단계를 골라요.")
+            out[p.id] = NextStep("prepare", say, "솔루션 보기", url, look, add, when=f"솔루션 {len(have)}개")
+        elif len(ready) == 1:
+            say = "이 솔루션으로 제안해요." if len(have) == 1 else Say(f'"{ready[0].name}"{josa(ready[0].name, "으로/로")[len(ready[0].name):]} 제안해요.', "")
+            out[p.id] = NextStep("propose", say, "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={ready[0].id}"), add, when=f"솔루션 {len(have)}개")
         else:
             out[p.id] = NextStep("pick", "제안할 솔루션을 골라요.", "솔루션 고르기", url, Action("솔루션 고르기", f"{url}#solutions"), add, when=f"솔루션 {len(have)}개")
     return out
@@ -693,7 +702,7 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "applied":
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
         if made:
-            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 제안을 만들어요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 제안을 만들어요.")
+            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 내용을 확인해요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 내용을 확인해요.")
             return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
         return NextStep("done", Say("모두 저장했어요.", "더 올릴 자료가 있으면 이어서 올려요."), "더 올리기", url, more)
     if intake.status == "discarded":

@@ -22,7 +22,7 @@ def world(db):
     db.commit()
     hana, duri, sechan = (make_user(db, n) for n in ("hana", "duri", "sechan"))
     hana.team_id, duri.team_id, sechan.team_id = a.id, a.id, b.id
-    c, s = Customer(name="가나시"), Solution(name="주차장 태양광")
+    c, s = Customer(name="가나시"), Solution(name="주차장 태양광", stage="tapping")
     db.add_all([c, s])
     db.commit()
     return {"hana": hana, "duri": duri, "sechan": sechan, "customer": c, "solution": s}
