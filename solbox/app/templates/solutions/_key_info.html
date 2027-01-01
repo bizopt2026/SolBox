@@ -1,0 +1,19 @@
+{# 솔루션 상세의 핵심 정보 (새 모양 2027-01-01): 적은 값만 줄로. 값: solution, edit #}
+{% macro row(name, label, value) %}{% if value %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endmacro %}
+{% set partner_v %}{% if solution.partner %}<a href="/partners/{{ solution.partner.id }}">{{ solution.partner.name }}</a>{% endif %}{% endset %}
+{% set field_v %}{% if solution.field %}{{ solution.field.name }}{% if not solution.field.active %} <span class="muted">{{ ont.SOLUTION_FIELD_INACTIVE }}</span>{% endif %}{% endif %}{% endset %}
+{% set types_v %}{% for r in solution.business_type_rows %}<div>{{ ont.BUSINESS_TYPES[r.business_type] }}{% if r.memo %} <small class="muted">{{ r.memo }}</small>{% endif %}</div>{% endfor %}{% endset %}
+{% set tags_v = (solution.tags or "").split(",") | map("trim") | select | join(", ") %}
+<section class="card key-info" aria-labelledby="h-key">
+  <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">고치기</a></div>
+  <dl class="ki">
+    {{ row("field", ont.prop("solution", "field"), field_v | trim) }}
+    {{ row("partner", "파트너", partner_v | trim) }}
+    {{ row("business_types", ont.prop("solution", "business_types"), types_v | trim) }}
+    {{ row("usage_direction", "활용 방향", solution.usage_direction) }}
+    {{ row("applicable_types", "적용 가능 유형", solution.applicable_types) }}
+    {{ row("tags", "태그", tags_v) }}
+  </dl>
+  {% set blank = [] %}{% for name, v in (("한 줄 소개", solution.summary), ("상세 설명", solution.description), (ont.prop("solution", "field"), field_v | trim), ("파트너", partner_v | trim), ("활용 방향", solution.usage_direction), ("적용 가능 유형", solution.applicable_types), (ont.prop("solution", "business_types"), types_v | trim), ("태그", tags_v)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
+  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+</section>

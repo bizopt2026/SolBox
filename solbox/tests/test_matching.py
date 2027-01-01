@@ -124,7 +124,7 @@ def test_solution_shows_customers_not_yet_proposed(user_client, db, w):
     assert html.index("가상병원") < html.index("가상제조") and "가상물류" not in html
     assert "병동이 더워요" in html and "활동 기록에서 이야기했어요" in html
     assert "이미 제안한 고객 1곳은 뺐어요" in html and "이어지지 않은 니즈가 1건" in html and "견주지 못한 니즈가 1건" in html
-    assert "니즈는 분야로만 맞춘 것이니" in html and "내가 볼 수 있는 것만" in html
+    assert "분야로만 맞췄으니" in html and "내가 볼 수 있는 것만" in html
     assert f"/opportunities/new?customer_id={w.a.id}&amp;need_id={w.na.id}&amp;solution_id={w.box.id}" in html
     assert f"/proposals/new?customer_id={w.c.id}&amp;solution_id={w.box.id}" in html  # 니즈가 없으면 그 고객에게 바로 제안
 

@@ -3340,3 +3340,16 @@ a.fl-v:hover { color: var(--brand); }
   .detail-look .t-card .t-list:not(:has(.t-m)) { display: none; }
   .detail-look .t-card .t-comp:not(:focus-within):has(textarea:placeholder-shown) > .row { display: none; }
 }
+/* 솔루션 상세의 소개: 긴 설명은 두 줄만 보이고 누르면 펴진다 */
+.about-one { margin: 0; font-size: var(--fs-card); font-weight: var(--fw-mid); word-break: keep-all; overflow-wrap: anywhere; }
+.about-text { margin: 0; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
+.detail-look .about .about-more > summary { display: block; list-style: none; cursor: pointer; }
+.detail-look .about .about-more > summary::before { content: none; }
+.about-more > summary::-webkit-details-marker { display: none; }
+.about-more > summary > .about-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.about-more[open] > summary > .about-text { display: block; }
+.about-open { color: var(--brand); font-size: var(--fs-note); }
+.about-more[open] .about-open { display: none; }
+.detail-look .about > * + * { margin-top: var(--s2); }
+.why-these { margin-top: var(--s2); }
+.need-it { color: var(--warn); }  /* 계약의 빈 값: 계약서를 보고 채울 칸 */

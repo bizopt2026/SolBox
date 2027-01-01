@@ -375,7 +375,7 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
         html = me.get(url).text
         found = _blue(html)
         assert len(found) == n, (label, found)
-        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n else html.index('class="stage-path"'), html.index('class="stepbar"' if "/proposals/" in url else 'class="bizflow"')]
+        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n else html.index('class="stage-path"'), html.index('class="stepbar"' if "/proposals/" in url else 'class="card linked"')]
         assert order == sorted(order) and bool(_strip(html)) == bool(n), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
         seen[label] = _text(_strip(html))
 

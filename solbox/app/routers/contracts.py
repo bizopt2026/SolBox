@@ -243,7 +243,7 @@ def _detail_page(request: Request, db: Session, user: User, c: Contract, status_
         versions=ct.versions(c), waiting=ct.waiting_days(c), alerts=ct.alerts(c), amount=ct.amount_text(c), user_names=names,
         children=visibility.visible_rows(db, user, children), parties=[{**p, "name": ct.party_name(db, p.get("kind"), p.get("ref")) or p.get("name", "")} for p in c.extra_parties or []],
         review_summary=ct.review_summary, iso_day=ct.iso_day, form=form or {}, **relations.page_related(db, c, user),
-        can_delete=can_delete(user, c), meta=ui.stamp_info(db, c),
+        can_delete=can_delete(user, c), meta=ui.stamp_info(db, c), today=date.today(),
         ns=next_step.for_contracts(db, user, [c], date.today()).get(c.id), flow_steps=next_step.flow(db, user, c),
         ask=request.query_params.get("do", "") if request.method == "GET" else "",  # 띠의 버튼이 펴 달라는 입력 칸 (version · review)
     )
@@ -316,7 +316,7 @@ async def add_version(contract_id: int, request: Request, user: User = Depends(r
     except ValueError:
         return _detail_page(request, db, user, c, 400, {"which": "version", "error": ct.BAD_DATE, "values": values})
     if not name:
-        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "버전 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
+        return _detail_page(request, db, user, c, 400, {"which": "version", "error": "계약서 이름을 적어 주세요 (예: 26.10.22안).", "values": values})
     n = int(clauses) if clauses.isascii() and clauses.isdigit() and len(clauses) <= 5 else None
     ct.add_version(c, name, received, n, values["v_annex"])
     db.commit()
