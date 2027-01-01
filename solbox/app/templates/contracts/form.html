@@ -52,8 +52,8 @@
       {{ text_field(ont.prop("contract", "termination_note"), "termination_note", form.termination_note, rows=2, placeholder="예: 33.4조 상대방 90일 임의해지, 18.6조 해지 시 S/W 사용권 종료") }}
     </div>
   {% endset %}
-  {{ fold("기간·금액·조건", "계약일 · 기간 · 금액 · 부가세 · 대금 조건 · 자동 갱신 · 해지 통지", body, ["계약일 " ~ form.signed_on if form.signed_on else "", "시작 " ~ form.start_on if form.start_on else "", "종료 " ~ form.end_on if form.end_on else "",
-    "금액 " ~ form.amount if form.amount else "", "부가세" if form.vat_included else "", "대금 조건" if form.payment_terms else "", ont.prop("contract", "unit_price") if form.unit_price else "", "자동 갱신" if form.auto_renew else "",
+  {{ fold("기간·금액·조건", "계약일 · 기간 · 금액 · 부가세 · 대금 조건 · 자동 갱신 · 해지 통지", body, ["계약일 " ~ (form.signed_on | kdate_text) if form.signed_on else "", "시작 " ~ (form.start_on | kdate_text) if form.start_on else "", "종료 " ~ (form.end_on | kdate_text) if form.end_on else "",
+    "금액 " ~ (form.amount | amount_text) if form.amount else "", "부가세" if form.vat_included else "", "대금 조건" if form.payment_terms else "", ont.prop("contract", "unit_price") if form.unit_price else "", "자동 갱신" if form.auto_renew else "",
     "해지 통지 " ~ form.notice_days ~ "일" if form.notice_days else "", ont.prop("contract", "termination_note") if form.termination_note else ""] | select | list,
     ("signed_on", "start_on", "end_on", "amount", "currency", "vat_included", "payment_terms", "unit_price", "auto_renew", "notice_days", "termination_note"), error, open=seen or draft or contract, id="terms") }}
   {% set body %}

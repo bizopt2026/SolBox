@@ -139,9 +139,9 @@ def test_handing_over_to_another_team_asks_once_then_goes_to_the_list(app, db, w
     data["_rev"] = re.search(r'name="_rev" value="([^"]+)"', r.text).group(1)
     r = me.post(url, data={**data, "confirm_hand": "1"}, follow_redirects=False)
     db.expire_all()
-    assert nloc(r) == f"/opportunities?notice=opp_handed.{other.id}" and (o.owner_user_id, o.amount) == (other.id, 3 * EOK)
+    assert nloc(r) == "/opportunities?notice=opp_handed" and (o.owner_user_id, o.amount) == (other.id, 3 * EOK)
     page = me.get(r.headers["location"]).text
-    assert "sechan님에게 넘겼어요." in page and me.get(url).status_code == 404 and world["other"].get(url).status_code == 200
+    assert "다른 팀에 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요." in page and "sechan" not in page.split("data-flash")[1].split("</div>")[0] and me.get(url).status_code == 404 and world["other"].get(url).status_code == 200
 
 
 def test_who_can_still_see_it_is_not_asked(app, db, world):
@@ -155,10 +155,10 @@ def test_who_can_still_see_it_is_not_asked(app, db, world):
     assert r.headers["location"] == f"{url}?did=owner_user_id#ki-owner_user_id" and o.owner_user_id == world["sechan"].id
 
 
-def test_handed_notice_ignores_unknown_numbers(world):
+def test_handed_notice_says_no_name_whatever_the_address_says(world):
     from app import notices
 
-    for code in ("opp_handed.", "opp_handed.x", "opp_handed.999999", "opp_handed.<b>"):
+    for code in ("opp_handed.", "opp_handed.x", f"opp_handed.{world['sechan'].id}", "opp_handed.<b>"):
         assert "넘겼어요" not in world["me"].get(notices.with_notice("/opportunities", code)).text
 
 

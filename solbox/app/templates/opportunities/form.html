@@ -83,7 +83,7 @@
       {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
     </div>
   {% endset %}
-  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주", won, ["결재일 " ~ form.won_approved_on if form.won_approved_on else "", "금액 " ~ form.won_amount if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
+  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주", won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
     "공동 수주" if form.joint_win else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
   </div>
   <p class="after-save">저장하면 {{ label }} 화면으로 돌아가요.</p>
@@ -92,8 +92,8 @@
      접힌 칸에 오류가 있거나 니즈를 불러온 뒤에만 펴서 연다 (입력 쉽게 2027-01-01) #}
   {% set who = namespace(name="담당 없음") %}{% for _g, members in owners %}{% for u in members if u.id | string == form.owner_user_id | string %}{% set who.name = (u.name or u.username) ~ (" (나)" if u.id == user.id else "") %}{% endfor %}{% endfor %}
   {% set filled = [
-    "다음 할 일 " ~ form.next_step if form.next_step else "", "날짜 " ~ form.next_step_due if form.next_step_due else "",
-    "금액 " ~ form.amount if form.amount else "", "예상 수주일 " ~ form.expected_close if form.expected_close else "",
+    "다음 할 일 " ~ form.next_step if form.next_step else "", "날짜 " ~ (form.next_step_due | kdate_text) if form.next_step_due else "",
+    "금액 " ~ (form.amount | amount_text) if form.amount else "", "예상 수주일 " ~ (form.expected_close | kdate_text) if form.expected_close else "",
     ont.label("bm") if form.bm_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types else "",
     "솔루션 " ~ (form.solution_ids | length) ~ "개" if form.solution_ids else "", "고객 니즈 " ~ (form.need_ids | length) ~ "건" if form.need_ids else "",
     "담당자 " ~ (form.contact_ids | length) ~ "명" if form.contact_ids else "", "메모" if form.memo else ""] | select | list %}

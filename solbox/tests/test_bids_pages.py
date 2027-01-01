@@ -38,7 +38,7 @@ def test_list_shows_open_notices_newest_first(user_client, db):
     html = user_client.get("/bids").text
     assert "지난 전기공사" not in html
     assert html.index("새 통신공사") < html.index("옛 전기공사")
-    assert "32.5억" in html and "14.0억" in html
+    assert "32억 5천만 원" in html and "14억 원" in html
     assert "공사" in html and "용역" in html
     assert re.search(r'href="https://www\.g2b\.go\.kr/n/NEW"[^>]*target="_blank"[^>]*rel="noopener', html)
     assert "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요" in html
@@ -133,7 +133,7 @@ def test_status_line(user_client, admin_client, db):
 def test_detail_shows_fields(user_client, db):
     row = add(db, "R26BK01234567")
     html = user_client.get(f"/bids/{row.id}").text
-    assert "R26BK01234567" in html and "32.5억" in html and "○○시 도로과" in html
+    assert "R26BK01234567" in html and "32억 5천만 원" in html and "○○시 도로과" in html
     assert "파트너 후보" in html
     assert user_client.get("/bids/999999").status_code == 404
 

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import ontology, pipeline_stats as ps
+from app import ontology, pipeline_stats as ps, ui
 from app.models import Customer, Opportunity, Team, User
 
 TODAY = date.today()
@@ -39,7 +39,7 @@ def _now(*months):
 def test_first_line_names_the_one_biggest_value():
     got = ps.readings(_stats([("5월", 180_000_000), ("6월", 300_000_000)], 3, [("discovery", 21.0, 5), ("proposing", 33.6, 4)], [("관계·신뢰", 3), ("가격", 1)], [("예산 없음", 2), ("가격", 1)]),
                       _now(("1월", 100_000_000, 1), ("3월", 400_000_000, 2)))
-    assert got["won"] == {"at": 1, "say": "6월이 3억으로 가장 많아요."} and got["close"] == {"at": 1, "say": "3월이 4억으로 가장 많아요."}
+    assert got["won"] == {"at": 1, "say": "6월이 3억 원으로 가장 많아요."} and got["close"] == {"at": 1, "say": "3월이 4억 원으로 가장 많아요."}
     assert got["stage"] == {"at": "proposing", "say": "제안 중에 가장 오래 머물러요. 평균 34일이에요."}
     assert got["reason"] == {"at": 0, "say": "이긴 까닭은 관계·신뢰가, 진 까닭은 예산 없음이 가장 많아요."}
 
@@ -99,8 +99,8 @@ def test_month_chart_has_a_narrow_twin_with_fewer_names():
     months = [{"label": f"26년 {i}월", "won": 1, "lost": 0, "won_amount": i * 30_000_000} for i in range(1, 13)]
     wide, narrow = ps.month_chart(months), ps.month_chart(months, width=340, height=230)
     assert [b["label"] for b in wide["bars"]] == [f"{i}월" for i in range(1, 13)] and [b["label"] for b in narrow["bars"]].count("") == 6
-    assert narrow["bars"][-1]["label"] == "12월" and wide["bars"][4]["value"] == "1.5" and wide["bars"][4]["title"].startswith("26년 5월 수주 1.5억")
-    assert ps.month_chart(months[:3])["bars"][0]["value"] == "3,000만"  # 달이 적으면 단위까지
+    assert narrow["bars"][-1]["label"] == "12월" and wide["bars"][4]["value"] == "1.5" and wide["bars"][4]["title"].startswith("26년 5월 수주 1억 5천만 원 ·")
+    assert ps.month_chart(months[:3])["bars"][0]["value"] == "3천만 원"  # 달이 적으면 단위까지
 
 
 # ---- 보드 ----
@@ -115,7 +115,7 @@ def test_card_holds_five_things_and_says_trouble_in_words(user_client, db):
     db.commit()
     page = user_client.get("/opportunities?view=board").text
     card = _card(page, late)
-    assert "견적 보내기" in card and '<span class="num due overdue">2일 지남</span>' in card and "한빛물류" in card and "<b class=\"num\">3억</b>" in card and "badge" not in card and "kcard-tell" not in card
+    assert "견적 보내기" in card and '<span class="num due overdue">2일 지남</span>' in card and "한빛물류" in card and "<b class=\"num\">3억 원</b>" in card and "badge" not in card and "kcard-tell" not in card
     assert '<span class="warn-text">32일째 연락 없음</span>' in _card(page, quiet) and f'href="/opportunities/{quiet.id}?do=next#next-step"' in _card(page, quiet)
     assert "예상 수주일 지남" in _card(page, past)  # "챙겨야 할 건"에 드는 까닭은 카드에도 적는다
 
@@ -152,6 +152,6 @@ def test_analysis_tables_name_their_cells_and_ai_says_what_to_check(user_client,
     db.commit()
     page = user_client.get("/opportunities/analysis?period=90d").text
     draft = page.split('class="ai-draft"', 1)[1].split("</section>", 1)[0]
-    assert "AI가 썼어요 · 숫자와 맞는지 보고 쓰세요" in draft and "2026-01-05" not in draft and "1월 5일 ~" in draft and "4월 4일 숫자만 썼어요" in draft
+    assert "AI가 썼어요 · 숫자와 맞는지 보고 쓰세요" in draft and "2026-01-05" not in draft and f"{ui.short_date(date(2026, 1, 5), TODAY)} ~ {ui.short_date(date(2026, 4, 4), TODAY)} 숫자만 썼어요" in draft
     for table in re.findall(r'<table class="list-table[^"]*label-table".*?</table>', page, re.S):
         assert all("data-l=" in td for td in re.findall(r'<td class="num"[^>]*>', table))
