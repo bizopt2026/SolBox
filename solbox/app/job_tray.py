@@ -4,6 +4,7 @@
 - 다시 하는 주소는 각 화면의 "다시 시도"와 같은 것이다. 새 규칙을 만들지 않고, 지금 그 대상의 현재 작업일 때만 준다. 관리 › AI 작업도 여기 것을 쓴다."""
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 
 from sqlalchemy import select
@@ -88,11 +89,35 @@ def text(job: AIJob, name: str | None) -> str:
 # ---- 다시 하기 ----
 
 def current_jobs(db: Session, jobs: list[AIJob]) -> dict[str, dict[int, int | None]]:
-    """대상마다 지금의 작업 번호: 옛 실패를 다시 돌리지 않게 견준다. 보기 범위를 단 세션이면 볼 수 없는 제안은 없다."""
+    """대상마다 지금의 작업 번호(와 `redone`: 같은 일을 다시 맡긴 옛 실패): 옛 실패를 다시 돌리지 않게 견준다. 보기 범위를 단 세션이면 볼 수 없는 제안은 없다."""
     ids = lambda key: {i for j in jobs if isinstance(i := (j.input or {}).get(key), int)}  # noqa: E731
     pairs = lambda a, b, key: {i: n for i, n in db.execute(select(a, b).where(a.in_(ids(key))))} if ids(key) else {}  # noqa: E731
     return {"proposal": pairs(Proposal.id, Proposal.active_job_id, "proposal_id"), "intake": pairs(Intake.id, Intake.job_id, "intake_id"),
-            "report": pairs(ResearchReport.id, ResearchReport.job_id, "report_id")}
+            "report": pairs(ResearchReport.id, ResearchReport.job_id, "report_id"), "redone": _redone(db, jobs)}
+
+
+def _same(job) -> tuple | None:
+    """지금의 작업을 기록이 적어 두지 않는 종류의 "같은 일": 솔루션 소개 초안은 그 솔루션, 활동 기록 정리는 같은 사람이 맡긴 같은 메모."""
+    inp = job.input or {}
+    if job.kind == "solution_draft":
+        return job.kind, inp.get("solution_id")
+    if job.kind == "activity_structure":
+        return job.kind, job.requester_id, json.dumps(inp, sort_keys=True, ensure_ascii=False)
+    return None
+
+
+def _redone(db: Session, jobs: list[AIJob]) -> dict[int, int]:
+    """실패한 작업 번호 -> 그 뒤에 같은 일을 다시 맡긴 작업 번호 (끝났든 도는 중이든). 질의는 많아야 둘."""
+    old = [j for j in jobs if j.status == ontology.JOB_FAILED and _same(j) is not None]
+    out: dict[int, int] = {}
+    for kind in sorted({j.kind for j in old}):
+        mine = [j for j in old if j.kind == kind]
+        stmt = select(AIJob.id, AIJob.kind, AIJob.requester_id, AIJob.input).where(AIJob.kind == kind, AIJob.id > min(j.id for j in mine))
+        if kind == "activity_structure":
+            stmt = stmt.where(AIJob.requester_id.in_({j.requester_id for j in mine}))
+        last = {_same(row): row.id for row in db.execute(stmt.order_by(AIJob.id))}
+        out.update({j.id: last[_same(j)] for j in mine if last.get(_same(j), 0) > j.id})
+    return out
 
 
 def again(user: User, job: AIJob, current: dict[str, dict[int, int | None]]) -> dict | None:
@@ -100,6 +125,8 @@ def again(user: User, job: AIJob, current: dict[str, dict[int, int | None]]) -> 
     inp = job.input or {}
     pid, iid, rid = inp.get("proposal_id"), inp.get("intake_id"), inp.get("report_id")
     url, fields = None, ()
+    if job.id in current["redone"]:  # 옛 실패: 같은 일을 이미 다시 맡겼다
+        return None
     if job.kind == "activity_structure":  # 활동 기록 초안은 요청한 본인만 (메모 내용이 든 작업이라 남의 것은 열지 않는다)
         url = f"/activities/draft/{job.id}/retry" if job.requester_id == user.id else None
     elif job.kind == "solution_draft" and isinstance(inp.get("solution_id"), int):
