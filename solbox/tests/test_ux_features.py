@@ -406,7 +406,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
     flow = page.split('class="card stack help-flow"')[1].split("</section>")[0]
     for stage in ontology.STAGE_FLOW:
         assert ontology.STAGES[stage] in flow
-    for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "사업 모델"):
+    for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안", "프로젝트", "사업 모델"):
         assert label in flow
     how = page.split('id="h-how"')[1]
     for title in ("자료를 올려 솔루션 만들기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):

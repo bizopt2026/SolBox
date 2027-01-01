@@ -116,7 +116,7 @@ def test_validation_error_rerenders_chat_page_with_text(user_client, db):
     r = user_client.post(f"/cowork/threads/{t.id}/messages", data={"message": long})
     assert r.status_code == 400 and long in r.text and "기록으로 돌아가기" in r.text and 'id="cowork-thread"' in r.text
     r = user_client.post(f"/cowork/solution/{s.id}/threads", data={"message": "  ", "_tok": _tok(user_client, f"/ai/solution/{s.id}?thread=new")})
-    assert r.status_code == 400 and "메시지를 입력해 주세요" in r.text and "기록으로 돌아가기" in r.text
+    assert r.status_code == 400 and "메시지를 적어 주세요" in r.text and "기록으로 돌아가기" in r.text
 
 
 @pytest.mark.ai_gate

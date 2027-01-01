@@ -320,7 +320,7 @@ def test_deleting_attached_customer_or_proposal(admin_client, db, app):
     assert r.status_code == 303  # 붙은 것만 빠진다 (제안 건은 남는다)
     db.expire_all()
     assert [c.id for c in db.get(Proposal, p.id).group_customers] == [c2.id]
-    assert "여러 고객 제안 건에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
+    assert "여러 고객 제안에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
     r = user_client.post(f"/proposals/{p.id}/delete", follow_redirects=False)
     assert r.status_code == 303
     db.expire_all()

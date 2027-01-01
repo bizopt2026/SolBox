@@ -54,7 +54,7 @@
     {% set types_v %}{% for code in opp.business_type_codes %}{{ ont.BUSINESS_TYPES[code] }}{{ " · " if not loop.last }}{% endfor %}{% endset %}{% set types_v = types_v | trim %}{% set make = linked_cards["proposal"].action if linked_cards["proposal"] and opp.stage != ont.OPPORTUNITY_STAGE_WON else none %}{% set blank = [] %}{% for name, v in (("contacts", opp.contacts), ("business_types", types_v), ("bm", opp.bm), ("memo", opp.memo)) if not v %}{% set _ = blank.append(ont.prop("opportunity", name)) %}{% endfor %}
     {% if types_v or make or blank %}<section class="card more-facts" aria-label="그 밖의 정보"><dl class="ki">
       {% if types_v %}<div class="ki-row" data-row="business_types"><dt>{{ ont.prop("opportunity", "business_types") }}</dt><dd>{{ types_v }}</dd></div>{% endif %}
-      {% if make %}<div class="ki-row"><dt>{{ ont.label("proposal") }}</dt><dd><a href="{{ make[1] }}">{{ make[0] }}</a></dd></div>{% endif %}
+      {% if make %}<div class="ki-row"><dt>{{ ont.TERMS.proposal_nav }}</dt><dd><a href="{{ make[1] }}">{{ make[0] }}</a></dd></div>{% endif %}
     </dl>{% if blank %}<p class="muted props-blank">안 적음: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}

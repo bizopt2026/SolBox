@@ -69,7 +69,7 @@ def test_partner_folds_what_is_seldom_read(world, db):
     page = _page(world, f"/partners/{p.id}")
     top, fold = _split(page)
     assert "AI와 대화" in fold and "AI와 대화" not in top and "기록 정보" in fold
-    assert "담당자" in top and 'href="/intake/new"' in top and "연결된 것</h2>" not in page  # 이어진 것이 없으면 빈 카드를 두지 않는다
+    assert "담당자" in top and 'href="/intake/new"' in top and "이어진 것</h2>" not in page  # 이어진 것이 없으면 빈 카드를 두지 않는다
 
 
 # ---- 사업 모델 ----

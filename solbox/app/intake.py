@@ -885,7 +885,7 @@ CONTACT_TARGET_CHANGED = "대상이 바뀌었거나 지워져 연락처를 더�
 CONTACT_EXISTS = "이미 있는 연락처"
 CONTACT_PERSON_EXISTS = "이미 있는 담당자"
 CONTACT_NAME_TWIN = "같은 이름의 담당자가 있어 같은 사람인지 제안으로 물어요"
-NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 입력해 주세요."
+NO_CONTACT_FIELD = "담당자·전화·이메일·주소 중 하나는 적어 주세요."
 _FILE_KIND_HINTS = (("intro", ("소개", "intro", "brochure", "카탈로그", "catalog")), ("spec", ("스펙", "spec", "사양", "규격", "datasheet")))
 
 
@@ -1050,11 +1050,11 @@ def item_error(item: dict, v: dict) -> str | None:
     """저장할 수 없는 입력이면 화면에 보일 문구."""
     label = labels.INTAKE_ITEM_KINDS.get(item["kind"], item["kind"])
     if item["kind"] in ("new_partner", "new_customer", "new_solution") and not v["name"].strip():
-        return f"{label}: 이름을 입력해 주세요."
+        return f"{label}: 이름을 적어 주세요."
     if item["kind"] == "add_contact" and not any(v[f].strip() for f in USABLE_CONTACT_FIELDS):
         return f"{label}: {NO_CONTACT_FIELD}"
     if item["kind"] == "activity" and not v["raw_text"].strip() and not v["summary_md"].strip():
-        return f"{label}: 메모(원문)나 정리본을 입력해 주세요."
+        return f"{label}: 메모(원문)나 정리한 내용을 적어 주세요."
     return None
 
 

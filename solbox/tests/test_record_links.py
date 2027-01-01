@@ -178,7 +178,7 @@ def test_the_notice_matches_the_home_screen(world, db):
     old.follow_ups = [FollowUp(position=i, task=f"밀린 일 {i}", owner_user_id=world["hana"].id, due=date.today() - timedelta(days=i + 1)) for i in range(8)]
     db.add(old)
     db.commit()
-    assert _save(world, date.today()).endswith("후속 조치에 있어요.")
+    assert _save(world, date.today()).endswith("할 일 목록에 있어요.")
 
 
 # ---- 확인 전 회의록: 누구 차례인지 ----

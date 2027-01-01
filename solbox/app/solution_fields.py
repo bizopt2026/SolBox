@@ -19,7 +19,7 @@ from app.models import AppSetting, Customer, CustomerNeed, Solution, SolutionFie
 
 SEEDED_KEY = "solution_fields_seeded"  # AppSetting 표시: 처음 채우기를 이미 했다
 
-NAME_REQUIRED = ui.FieldError("분야 이름을 입력해 주세요.", "name")
+NAME_REQUIRED = ui.FieldError("분야 이름을 적어 주세요.", "name")
 NAME_TOO_LONG = ui.FieldError(f"분야 이름은 {ontology.SOLUTION_FIELD_NAME_MAX}자까지 쓸 수 있어요.", "name")
 NAME_TAKEN = ui.FieldError("이미 있는 분야 이름이에요.", "name")
 BAD_FIELD = ui.FieldError("알 수 없는 분야예요. 목록에서 다시 골라 주세요.", "field_id")

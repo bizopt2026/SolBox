@@ -191,7 +191,7 @@ def test_partner_filter_link_works_on_the_board(user_client, db):
     s = _add(db, "하나", "가온전기")
     _add(db, "둘", "라온라이팅")
     page = user_client.get(f"/solutions?partner_id={s.partner_id}").text
-    assert [n for n, *_ in _items(page)] == ["하나"] and "에 연결된 것만 보는 중" in page
+    assert [n for n, *_ in _items(page)] == ["하나"] and "에 이어진 것만 보는 중" in page
 
 
 def test_empty_board(user_client):

@@ -488,7 +488,7 @@ def _created_notice(kind: str) -> Notice | None:
         return None
     # 과제 화면에는 다음 할 일 띠가 없고, 영업기회의 다음 할 일은 상세가 그 이름으로 붙인다 (`said.py`)
     more = {"initiative": " 업무 보고에도 함께 실려요.", "proposal": " AI가 방향 세 가지를 찾고 있어요.", "opportunity": ""}.get(kind, " 이어서 할 일은 아래에 있어요.")
-    name = ontology.BM_KINDS[ontology.BM_KIND_NEW] if kind == "bm_new" else ontology.label(kind)
+    name = ontology.BM_KINDS[ontology.BM_KIND_NEW] if kind == "bm_new" else ontology.TERMS["proposal_nav"] if kind == "proposal" else ontology.label(kind)
     return Notice("ok", f"{josa(name, '을/를')} 만들었어요.{more}")
 
 
@@ -512,7 +512,7 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수(.영업기회에 이은 니즈 수)
-    "activity_created_list": lambda v: _activity_created(v, "은 후속 조치에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
+    "activity_created_list": lambda v: _activity_created(v, "은 할 일 목록에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),

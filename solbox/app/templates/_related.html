@@ -21,9 +21,9 @@
 {% if groups or actions or not hide_empty %}
 {% set stored = groups | rejectattr("derived") | list %}
 {% set via = groups | selectattr("derived") | list %}
-<section class="card related stack" aria-label="연결된 것">
+<section class="card related stack" aria-label="이어진 것">
   {% set only_via = not stored and via and via | length <= 3 %}
-  <h2>연결된 것</h2>
+  <h2>이어진 것</h2>
   {% if via and not stored %}<p class="muted related-hint">활동 기록처럼 다른 기록에 함께 나와 이어진 것이에요.</p>{% endif %}
   {% for g in stored %}{{ rel_group(g) }}{% endfor %}
   {% if via %}
@@ -41,7 +41,7 @@
     </div>
     {% endif %}
   {% endif %}
-  {% if not groups %}<p class="muted rel-empty">아직 연결된 것이 없어요.</p>{% endif %}
+  {% if not groups %}<p class="muted rel-empty">아직 이어진 것이 없어요.</p>{% endif %}
   {% if actions %}<p class="related-actions">{% for label, url in actions %}<a href="{{ url }}">{{ label }}</a>{% endfor %}</p>{% endif %}
 </section>
 {% endif %}
