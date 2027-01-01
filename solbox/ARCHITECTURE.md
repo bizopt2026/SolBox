@@ -303,5 +303,6 @@ flowchart LR
 | 2027-01-01 | `lineage.AmountNote.pair`(견주는 두 금액), `next_step.BLANK_FIELDS`. 온톨로지의 이름표 "제안", "대상", "까닭". 지식 사본 형식 26(이름표만). 주소·DB 변경 없음 | 다섯 번째 채점 고침 (니즈·계약·말) PR |
 | 2027-01-01 | 실패로 바꾼 주소에도 `prev`(보드는 `undo_id` 도)를 실어 알림에 "되돌리기"를 보임. `said.ask_undo`·`ask_undo_loss`. `app.js` 의 `forgetTyped` 가 로그아웃할 때와 로그인 화면에서 sessionStorage 를 비움. 주소·폼 이름·DB 변경 없음 | 실패 되돌리기 PR |
 | 2027-01-01 | `follow_ups.take`·`give_back`·`taken_undo`: 받기 전의 담당을 서버 메모리에만 기억해 되돌림(다시 켜면 잊고, 그때는 되돌리지 않고 알림). 주소와 폼에는 줄 번호만. 받기는 모두 `take` 하나가 읽은 담당이 그대로인 줄만 바꾸고, 받은 줄만 기억. DB 변경 없음 | 담당 되돌리기 PR |
+| 2027-01-01 | `follow_ups.owner_mark`·`is_free`·`as_seen`: 받기가 화면이 본 담당과 견줌. 할 일 체크는 `done`·`undo` 를 늘 보냄. DB 변경 없음 | 화면이 본 값 맞춤 PR |
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
