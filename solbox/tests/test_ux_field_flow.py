@@ -12,7 +12,7 @@ def test_memo_page_offers_customer_and_raw_save_links_it(user_client, db):
     db.add(c)
     db.commit()
     page = user_client.get("/activities/new").text
-    assert 'name="customer_id"' in page and "AI가 글에서 찾아요" not in page and f'<option value="{c.id}">한빛에너지</option>' in page
+    assert 'name="customer_id"' in page and "AI가 메모에서 찾아요" not in page and f'<option value="{c.id}">한빛에너지</option>' in page
     form = page[page.index('class="form-page ask memo-form"'):]
     assert form.index('name="raw_text"') < form.index('name="customer_id"') < form.index('class="row savebar go"'), "고객은 글 바로 밑, 붙박이가 아닌 저장 버튼 위라 숨지 않는다 (5차 F9)"
     r = user_client.post("/activities/raw", data={"raw_text": "현장 메모", "customer_id": str(c.id)}, follow_redirects=False)

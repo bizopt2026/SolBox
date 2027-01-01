@@ -1796,13 +1796,17 @@
     var cust = document.getElementById(sel.getAttribute("data-of-customer")), src = document.getElementById("opps-by-customer"), byCust = {};
     if (!cust || !src) return;
     try { byCust = JSON.parse(src.textContent) || {}; } catch (e) { return; }
-    var fill = function () {
-      while (sel.options.length > 1) sel.remove(1);
-      (byCust[cust.value] || []).forEach(function (o) { sel.add(new Option(o[1], o[0])); });
-      sel.value = "";
+    var row = sel.closest("[data-hide-empty]"), line = sel.closest("details"), head = line && line.querySelector("summary"), fresh = sel.options[sel.options.length - 1].textContent, tip = document.getElementById("h-customer_id");
+    var fill = function () { // 없으면 줄을 감추고, 하나면 미리 골라 글로 보이고, 둘 이상이면 펴서 꼭 고르게 한다
+      var list = byCust[cust.value] || [], one = list.length === 1;
+      while (sel.options.length) sel.remove(0);
+      if (!one) sel.add(new Option("영업기회를 골라 주세요", ""));
+      list.forEach(function (o) { sel.add(new Option(o[1], o[0], one, one)); });
+      if (list.length) sel.add(new Option(fresh, "new"));
       sel.dispatchEvent(new Event("change", { bubbles: true }));
-      var row = sel.closest("[data-hide-empty]");
-      if (row) row.hidden = sel.options.length < 2; // 고를 것이 없으면 칸도 감춘다
+      if (row) row.hidden = !list.length; // 고를 것이 없으면 칸도 감춘다
+      if (head) { head.querySelector(".known-v").textContent = one ? list[0][2] : ""; line.open = !one; }
+      if (tip) tip.hidden = !!cust.value; // "고르면 이어 드려요" 는 고르기 전에만
     };
     cust.addEventListener("change", fill);
     var drawn = Array.prototype.filter.call(cust.options, function (o) { return o.defaultSelected; })[0];
