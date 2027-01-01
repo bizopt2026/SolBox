@@ -837,8 +837,8 @@ def delete(
 
 
 def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, user: User, undo: bool = False, only_done: bool = False, seen: str = "") -> RedirectResponse:
-    """완료 표시를 바꾼다. 되돌리기는 화면이 본 완료(`seen`, `follow_ups.done_mark`)가 아직 그대로일 때만 한다: 그 사이 바뀌었으면 그대로 두고 까닭을 말한다."""
-    if undo and (not fu.done or (seen and seen != fu_lib.done_mark(fu))):
+    """완료 표시를 바꾼다. 되돌리기는 화면이 본 완료(`seen`, `follow_ups.done_mark`)가 아직 그대로일 때만 한다: 그 사이 바뀌었거나 본 값이 없으면 그대로 두고 까닭을 말한다."""
+    if undo and (not fu.done or seen != fu_lib.done_mark(fu)):
         code = "fu_undo_gone" if fu.done else "fu_undo_open"
         db.rollback()
         return notices.redirect(fu_lib.back_to_page(request.headers.get("referer"), fu.id) or f"/activities/{fu.activity_id}", code)

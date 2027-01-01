@@ -70,6 +70,16 @@ def test_undo_stops_when_it_was_finished_again_since(world, mate, db, place, who
     assert "data-just-done" not in old and ("fu-notice" not in old or 'name="undo"' not in old.split("fu-notice")[1].split("</div>")[0])
 
 
+@pytest.mark.parametrize("sent", [{}, {"seen": ""}, {"seen": " "}, {"seen": "0"}, {"seen": "x"}])
+def test_undo_without_what_was_seen_changes_nothing(world, db, sent):  # noqa: F811
+    """무엇을 보고 눌렀는지 모르면 되돌리지 않고 까닭을 말한다."""
+    f = _fu(db, world)
+    _post(world["me"], f, "/follow-ups", done="1")
+    before = _state(db, f)
+    back = _post(world["me"], f, "/follow-ups", undo="1", **sent)
+    assert _state(db, f) == before and GONE in world["me"].get(back).text
+
+
 def test_undo_says_it_is_already_open(world, mate, db):  # noqa: F811
     """그 사이 남은 일이 됐으면 바꿀 것이 없다: 내가 되돌린 것처럼 말하지 않는다."""
     f = _fu(db, world)

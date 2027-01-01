@@ -164,7 +164,8 @@ def test_follow_up_undo_does_not_ping_pong(user_client, db):
     r = user_client.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/follow-ups"}, follow_redirects=False)
     page = user_client.get(r.headers["location"]).text
     assert 'class="flash ok fu-notice"' not in page and "data-just-done" in page and 'name="undo" value="1"' in page  # 있던 자리에 "끝냈어요 · 되돌리기" (새 모양 2027-01-01)
-    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
+    seen = re.search(r'name="seen" value="(\d+)"', page).group(1)
+    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1", "seen": seen}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     loc = r.headers["location"]
     assert "fu_undo=1" in loc
     undone = user_client.get(loc).text

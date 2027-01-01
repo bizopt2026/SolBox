@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import activity_attach, ui
+from app import activity_attach, follow_ups as fu_lib, ui
 from app.models import Activity, AIJob, Customer, CustomerNeed, FollowUp, Opportunity, Partner
 from tests.conftest import nloc
 from tests.test_next_step_screens import _blue, _fields, _opp, _strip, world  # noqa: F401  (world 는 고정 장치)
@@ -50,7 +50,7 @@ def test_strip_finishes_the_most_urgent_task_and_can_be_undone(world, db):
     world["me"].post(f"/follow-ups/{f.id}/toggle", data={"done": "1"}, headers=here)  # 옛 화면에서 한 번 더 눌러도 남은 일로 돌아가지 않는다
     db.expire_all()
     assert f.done
-    r = world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
+    r = world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1", "seen": fu_lib.done_mark(f)}, headers={"referer": "http://testserver" + r.headers["location"]}, follow_redirects=False)
     db.expire_all()
     assert not f.done and "되돌렸어요" in world["me"].get(r.headers["location"]).text
 
@@ -96,8 +96,10 @@ def test_undo_always_means_left_to_do(world, db):
     a = _record(db, world, [("견적 보내기", TODAY)], customers=[world["customer"]])
     f, here = a.follow_ups[0], {"referer": "http://testserver/follow-ups"}
     world["me"].post(f"/follow-ups/{f.id}/toggle", data={"done": "1"}, headers=here)
+    db.expire_all()
+    seen = fu_lib.done_mark(f)
     for _ in range(2):
-        world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1"}, headers=here)
+        world["me"].post(f"/follow-ups/{f.id}/toggle", data={"undo": "1", "seen": seen}, headers=here)
         db.expire_all()
         assert f.done is False
     page = world["me"].get(f"/follow-ups?fu_toggled={f.id}").text

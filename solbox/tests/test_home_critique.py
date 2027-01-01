@@ -307,11 +307,15 @@ def _js():
 
 
 def test_toggle_returns_to_the_row(user_client, db):
+    from app import follow_ups as fu_lib
+    from app.models import FollowUp
+
     a = _blank_fu(db, "")
     fid = a.follow_ups[0].id
     r = user_client.post(f"/follow-ups/{fid}/toggle", headers={"referer": "http://testserver/"}, follow_redirects=False)
     assert r.headers["location"].endswith(f"#fu-{fid}")
-    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1"}, headers={"referer": "http://testserver/?fu_toggled=1"}, follow_redirects=False)
+    db.expire_all()
+    r = user_client.post(f"/follow-ups/{fid}/toggle", data={"undo": "1", "seen": fu_lib.done_mark(db.get(FollowUp, fid))}, headers={"referer": "http://testserver/?fu_toggled=1"}, follow_redirects=False)
     assert r.headers["location"].endswith(f"&fu_undo=1#fu-{fid}")
     assert f'id="fu-{fid}"' in user_client.get("/?opp=all").text
     assert 'sessionStorage.setItem("fu-scroll"' in _js() and ".fu-notice.is-floating" in _css()
