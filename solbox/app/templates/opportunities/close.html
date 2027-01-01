@@ -31,7 +31,7 @@
     <div class="fgrid">
       {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help=("적으면 " ~ (typed_year ~ "년" if typed_year.isdigit() and typed_year != this_year | string else "올해") ~ " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.")) }}
       {{ joint_fields(win.joint_win, win.joint_with, error) }}
-      {% call known("수주 금액", (win.won_amount ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}
+      {% call known("수주 금액", ((win.won_amount | amount_text) ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}
     </div>
     {% else %}{{ note_field() }}{% endif %}
   {% if winning %}

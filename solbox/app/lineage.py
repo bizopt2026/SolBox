@@ -128,7 +128,7 @@ class AmountNote:
 
     @property
     def text(self) -> str:
-        """"수주 확정 금액 3억, 계약 금액 3.2억으로 서로 달라요" (고치지 않고 알리기만 한다)."""
+        """"수주 확정 금액 3억 원, 계약 금액 3억 2천만 원으로 서로 달라요" (고치지 않고 알리기만 한다)."""
         n, total = len(self.contracts), self.total
         name = "계약 금액" if n == 1 else f"계약 {n}건의 합계"
         amount = _exact(total, self.won) + (" (부가세 포함)" if any(c.vat_included for c in self.contracts) else "")

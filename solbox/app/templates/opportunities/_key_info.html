@@ -19,7 +19,7 @@
 </dd></div>
 {% endmacro %}
 {% macro row(name, label, value, always=false, at="") %}{% if value or always %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="muted">안 적음</span> <a href="{{ edit }}{{ at or "#f-" ~ name }}">적기</a>{% endif %}</dd></div>{% endif %}{% endmacro %}
-{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.near_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
+{% set close_v %}{% if opp.expected_close %}{% set left = (opp.expected_close - today).days %}{{ ui.short_date(opp.expected_close, today) }}{% if opp.stage in ont.OPPORTUNITY_OPEN_STAGES %} <small class="{{ "late" if left < 0 else "muted" }}">{{ "오늘" if left == 0 else (left ~ "일 뒤") if left > 0 else ((-left) ~ "일 지남") }}</small>{% endif %}{% endif %}{% endset %}
 {% set owner_v %}{% if opp.owner %}{{ opp.owner.name or opp.owner.username }}{% if not opp.owner.is_active %} (사용 중지){% endif %}{% if owner_team %} <small class="muted">{{ owner_team }}</small>{% endif %}{% endif %}{% endset %}
 {% set contacts_v %}{% for c in opp.contacts %}<a href="/contacts/{{ c.id }}">{{ c.name }}</a>{% if c.role %}({{ ont.CONTACT_ROLES[c.role] }}){% endif %}{{ " · " if not loop.last }}{% endfor %}{% endset %}
 {% set bm_v %}{% if opp.bm %}<a href="/bms/{{ opp.bm_id }}">{{ opp.bm.name }}</a>{% endif %}{% endset %}
@@ -30,7 +30,7 @@
   <dl class="ki">
     {% if opp.stage == ont.OPPORTUNITY_STAGE_WON %}{# 수주한 건은 확정된 값만. 비었으면 예상 값으로 채우지 않고 비었다고 말한다 #}
     {{ row("won_amount", "수주 금액", money.format_amount(opp.won_amount) if opp.won_amount else "", true, "#win") }}
-    {{ row("won_approved_on", "수주일", ui.near_date(opp.won_approved_on, today), true, "#win") }}
+    {{ row("won_approved_on", "수주일", ui.short_date(opp.won_approved_on, today), true, "#win") }}
     {% else %}
     {{ quick_row("amount", ont.prop("opportunity", "amount"), money.format_amount(opp.amount)) }}
     {{ quick_row("expected_close", ont.prop("opportunity", "expected_close"), close_v | trim) }}
