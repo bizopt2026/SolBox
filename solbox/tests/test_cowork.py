@@ -205,7 +205,7 @@ def _thread_with(db, code, target, sugs, source=""):
     db.add(t)
     db.flush()
     m = AIMessage(thread_id=t.id, role="assistant", content="a",
-                  suggestions=cowork.clean_suggestions(sugs, code, source, "", guards.rev_of(target), target))
+                  suggestions=cowork.clean_suggestions(sugs, code, source, "", guards.kept_rev(target), target))
     db.add(m)
     db.commit()
     return t, m

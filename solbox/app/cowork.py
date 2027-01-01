@@ -252,7 +252,7 @@ def basis_rev(target) -> str:
     """AI가 읽은 때의 기록 고침 표시. 리서치 항목은 ""."""
     from app import guards
 
-    return guards.rev_of(target) if has_rev(target) else ""
+    return guards.kept_rev(target) if has_rev(target) else ""
 
 
 def chat_url(code: str, target_id: int, item: str = "", thread: int | str | None = None) -> str:
