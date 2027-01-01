@@ -250,3 +250,33 @@ def test_values_put_back_do_not_block_the_stage(world, mate, db, with_win):  # n
     assert _state(db, o) == start and _undo(me.get(url).text)[1] == fields
     me.post(f"/opportunities/{o.id}/stage", data=fields)
     assert _state(db, o) == PLAIN
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+@pytest.mark.parametrize("what", ["amount", "note", "date"])
+def test_putting_my_value_back_does_not_hide_a_colleagues_edit(world, mate, db, when, what):  # noqa: F811
+    """내가 결재일을 고쳤다가 돌려놓아도, 그 앞이나 뒤에 동료가 고친 금액·메모·결재일이 있으면 수주를 되돌리지 않고 버튼도 내지 않는다."""
+    me, o = world["me"], _opp(db, world, stage="negotiating")
+    url = _win(me, o, won_approved_on="2027-01-04", won_amount="3.2억", note="처음 메모")
+    _, fields = _undo(me.get(url).text)
+    start = _state(db, o)
+
+    def other():
+        if what == "note":
+            _win(mate, o, note="동료 메모", won_approved_on="2027-01-04", won_amount="3.2억")
+        else:
+            mate.post(f"/opportunities/{o.id}/win-date", data={"won_approved_on": "2027-01-06" if what == "date" else str(_state(db, o)[1]), "won_amount": "7억" if what == "amount" else "3.2억"})
+        assert _state(db, o) != start
+
+    if when == "before":
+        other()
+    mine = {"won_approved_on": "2027-01-05", "won_amount": "7억" if (what, when) == ("amount", "before") else "3.2억"}
+    later = me.post(f"/opportunities/{o.id}/win-date", data=mine, follow_redirects=False).headers["location"]
+    key = re.search(r'action="/opportunities/\d+/win-date"[^>]*>.*?name="undo" value="(\d+)"', me.get(later).text, re.S).group(1)
+    if when == "after":
+        other()
+    me.post(f"/opportunities/{o.id}/win-date", data={"undo": key})
+    before = _state(db, o)
+    assert before[0] == "won" and before != start
+    r = me.post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o) == before and KEPT in r.text and _undo(me.get(url).text) is None

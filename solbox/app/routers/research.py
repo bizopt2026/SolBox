@@ -15,6 +15,7 @@ from app.ai.gate import keeps_text, require_ai_on
 from app.ai.queue import queue_position
 from app import notices
 from app.db import get_db
+from app import guards
 from app.guards import Once, form_once
 from app.idparse import parse_id
 from app.knowledge import KnowledgeMirror, get_mirror
@@ -413,6 +414,7 @@ def undo_candidate(
     rid, key = parse_id(report_id), rest.replace("-", ":", 1)
     if rid is None or not candidates.is_candidate(material):
         raise HTTPException(status_code=404, detail="되돌릴 자료를 찾을 수 없어요.")
+    guards.hold(db, material)  # 아래에서 본 것이 지울 때까지 그대로이게
     code = "candidate_unpicked"
     if materials.joined(db, material, rid, key) is not None:
         if materials.unjoin(db, material, rid, key, user.id, shelve_again=bool(shelf)):
@@ -556,6 +558,7 @@ def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), undo
     solution = _candidate(db, solution_id)
     back = _shelf_back(request, solution_id)
     if undo or seen:
+        guards.hold(db, solution)
         if solution.candidate_shelved_at is None:
             return notices.redirect(back, "candidate_unshelved")
         if solution.candidate_shelved_at.isoformat() != seen or not materials.still_mine(solution, user.id):

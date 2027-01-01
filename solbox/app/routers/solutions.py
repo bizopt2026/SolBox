@@ -311,6 +311,8 @@ def change_stage(
         raise HTTPException(status_code=400, detail=BAD_STAGE)
     if candidates.is_candidate(solution):
         raise HTTPException(status_code=400, detail=NO_STAGE)
+    if undo:
+        guards.hold(db, solution)
     if guards.stage_moved(db, solution, "stage", seen, stage) or history.undo_moved(db, solution, stage, undo, change, user.id):
         return notices.redirect(f"/solutions/{solution_id}", "stage_moved")
     prev = solution.stage
