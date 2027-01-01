@@ -39,8 +39,13 @@ def _memo(db, sid="a", title="[회의] 2026-12-30 10:58", notes=TALK, owner="kim
     return m
 
 
+def _saw(*memos):
+    """화면의 줄이 함께 보내는 값: 긴 메모로 보였는지 짧은 메모로 보였는지."""
+    return {f"saw_{m.id}": "long" if minutes.needs_ai(m) else "short" for m in memos}
+
+
 def _record(client, m, **data):
-    return client.post("/memos/record", data={"only": str(m.id), **data}, follow_redirects=False)
+    return client.post("/memos/record", data={"only": str(m.id), **_saw(m), **data}, follow_redirects=False)
 
 
 def _work(app, settings):
@@ -139,7 +144,7 @@ def test_two_windows_at_once_make_one_record(app, user_client, db, notes):
         with app.state.session_factory() as s:
             user = s.get(User, kim_id)
             gate.wait()
-            done = minutes.press(s, user, [m.id], {}, ai_off=False)
+            done = minutes.press(s, user, [m.id], {m.id: {"saw": "long" if notes == TALK else "short"}}, ai_off=False)
             results.append((len(done.saved) + done.queued, done.again))
 
     threads = [threading.Thread(target=go) for _ in range(4)]
@@ -152,7 +157,7 @@ def test_two_windows_at_once_make_one_record(app, user_client, db, notes):
 def test_one_of_many_fails_and_the_rest_are_saved(app, user_client, db, settings, fake_claude, monkeypatch):
     fake_claude.set(mode="ok", result=json.dumps(DRAFT))
     ms = [_memo(db, sid=str(i), title=f"[회의] 2026-12-30 1{i}:00") for i in range(3)]
-    user_client.post("/memos/record", data={"pick": [str(m.id) for m in ms]})
+    user_client.post("/memos/record", data={"pick": [str(m.id) for m in ms], **_saw(*ms)})
     real = minutes.save_minutes
 
     def save(session, job_input, draft):
@@ -291,7 +296,7 @@ def test_ai_off_keeps_long_memos_and_saves_short_ones(app, user_client, db):
     page = user_client.get("/memos").text
     assert f'name="only" value="{long.id}" data-summary-skip disabled' in page and f'name="only" value="{short.id}" data-summary-skip>기록' in page
     assert "긴 메모 기록" in page and "지금 기록할 수 없어요" in page
-    r = user_client.post("/memos/record", data={"pick": [str(long.id), str(short.id)]}, follow_redirects=False)
+    r = user_client.post("/memos/record", data={"pick": [str(long.id), str(short.id)], **_saw(long, short)}, follow_redirects=False)
     assert nloc(r) == "/memos?notice=memo_batch.1.0.0.1"
     db.expire_all()
     assert long.activity_id is None and long.record_job_id is None and short.activity_id is not None and db.scalars(select(AIJob)).all() == []
@@ -838,3 +843,65 @@ def test_the_memo_note_matches_who_can_read_it(app, user_client, db, settings, f
     lee = _team_world(app, db)["lee"]
     assert "내일 오전에 다시 통화" in lee.get(f"/activities/{short.activity_id}").text
     assert "길게 나눴어요" not in lee.get(f"/activities/{long.activity_id}").text and "길게 나눴어요" in user_client.get(f"/activities/{long.activity_id}").text
+
+
+# ---------- 안내와 저장 맞춤: 본 대로만 저장한다 ----------
+
+LONGER = "가나다 이야기를 길게 나눴어요. " * 20
+
+
+def _shown(page, m) -> str:
+    return re.search(rf'<input type="hidden" name="saw_{m.id}" value="(\w+)" form="memo-bulk">', page)[1]
+
+
+def test_rows_send_how_they_were_shown(user_client, db):
+    long, short = _memo(db, "l", notes=LONGER), _memo(db, "s", notes="다시 통화")
+    page = user_client.get("/memos").text
+    assert (_shown(page, long), _shown(page, short)) == ("long", "short")
+
+
+@pytest.mark.parametrize("how", ["only", "pick"])
+def test_a_memo_that_became_short_is_shown_again_not_saved(user_client, db, how):
+    m = _memo(db, notes=LONGER)
+    saw = _shown(user_client.get("/memos").text, m)
+    m.notes = "짧게 고친 글"
+    db.commit()
+    r = user_client.post("/memos/record", data={how: str(m.id), f"saw_{m.id}": saw}, follow_redirects=False)
+    assert nloc(r) == "/memos?notice=memo_now_short"
+    db.expire_all()
+    assert m.activity_id is None and m.record_job_id is None and db.scalar(select(Activity)) is None and db.scalar(select(AIJob)) is None
+    page = user_client.get(r.headers["location"]).text
+    assert "그사이 메모가 짧아졌어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요." in page
+    _record(user_client, m, **{f"saw_{m.id}": _shown(page, m)})  # 다시 보고 누르면 저장한다
+    db.expire_all()
+    assert db.get(Activity, m.activity_id).raw_text == thingz.memo_text(m)
+
+
+@pytest.mark.parametrize("saw", [None, "", "x", "SHORT"])
+def test_an_old_screen_without_the_value_does_not_share_a_short_memo(user_client, db, saw):
+    m = _memo(db, notes="다시 통화")
+    r = user_client.post("/memos/record", data={"only": str(m.id), **({} if saw is None else {f"saw_{m.id}": saw})}, follow_redirects=False)
+    db.expire_all()
+    assert "notice=memo_" in nloc(r) and m.activity_id is None and db.scalar(select(Activity)) is None
+    assert "다시 보고 눌러 주세요." in user_client.get(r.headers["location"]).text
+
+
+def test_an_old_screen_still_keeps_long_memos_and_private_ones(app, user_client, db, settings, fake_claude):
+    long, short = _memo(db, "l", notes=LONGER), _memo(db, "s", notes="다시 통화")
+    assert nloc(user_client.post("/memos/record", data={"only": str(long.id)}, follow_redirects=False)) == "/memos?notice=memo_batch.0.1.0.0"
+    user_client.post("/memos/record", data={"keep": str(short.id)})
+    db.expire_all()
+    a = db.get(Activity, short.activity_id)
+    assert long.record_job_id is not None and a.raw_text == "" and a.review_state == "kept" and db.get(ActivityTranscript, a.id).text == thingz.memo_text(short)
+
+
+def test_the_rest_of_a_batch_is_saved_and_the_changed_one_is_told(user_client, db):
+    long, changed, short = _memo(db, "l", notes=LONGER), _memo(db, "c", notes=LONGER), _memo(db, "s", notes="다시 통화")
+    page = user_client.get("/memos").text
+    changed.notes = "짧게 고친 글"
+    db.commit()
+    r = user_client.post("/memos/record", data={"pick": [str(m.id) for m in (long, changed, short)], **{f"saw_{m.id}": _shown(page, m) for m in (long, changed, short)}}, follow_redirects=False)
+    assert nloc(r) == "/memos?notice=memo_batch.1.1.0.0.1"
+    db.expire_all()
+    assert changed.activity_id is None and short.activity_id and long.record_job_id
+    assert "짧은 메모 1건은 아직 저장하지 않았어요." in user_client.get(r.headers["location"]).text

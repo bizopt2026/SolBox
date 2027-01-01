@@ -34,6 +34,7 @@
     <div class="memo-body">{% if s == "kept" %}<p class="memo-only">원문은 나만 봐요. 팀에게는 제목, 고객, 날짜만 보여요.</p>{% endif %}{{ memo_body(m) }}</div>
     <div class="memo-side">
       {% if edit %}
+      <input type="hidden" name="saw_{{ m.id }}" value="{{ "long" if r.long else "short" }}" form="memo-bulk">{# 이 줄을 어떻게 보였는지: 누르는 사이 메모가 짧아졌으면 저장하지 않고 다시 보여 준다 (minutes.press) #}
       <label class="memo-cust">고객<input class="memo-f" name="customer_{{ m.id }}" value="{{ who }}" list="memo-customers" autocomplete="off" maxlength="200" form="memo-bulk" placeholder="{{ "AI가 찾아요" if r.long else "고객 없음" }}" data-memo-customer aria-describedby="memo-w-{{ m.id }}"><small class="memo-warn" id="memo-w-{{ m.id }}" hidden>등록된 고객이 아니에요</small></label>
       <div class="memo-two"><label>날짜<input class="memo-f" type="date" name="date_{{ m.id }}" value="{{ r.day.isoformat() }}" form="memo-bulk" data-memo-date></label>
       <label>종류<select class="memo-f" name="kind_{{ m.id }}" form="memo-bulk">{% for code, text in kinds.items() %}<option value="{{ code }}"{{ " selected" if r.draft and code == r.draft.kind }}>{{ text }}</option>{% endfor %}</select></label></div>{% endif %}

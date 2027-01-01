@@ -169,22 +169,24 @@ def _picked(form) -> list[str]:
 @router.post("/memos/record")
 async def record_memos(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror)):
     """`기록`: 긴 메모(전사록)는 메모마다 AI 정리에 걸고, 짧은 메모는 바로 저장한다. `keep=<번호>` 는 그 메모의 `원문만 보관`(AI에 보내지 않음).
-    줄마다 `customer_<번호>`·`kind_<번호>`·`date_<번호>`. 같은 메모를 두 번 보내도 한 건이다 (`minutes.press`: 메모의 상태로 가린다)."""
+    줄마다 `customer_<번호>`·`kind_<번호>`·`date_<번호>`, 그 줄을 긴 메모로 보였는지 짧은 메모로 보였는지 `saw_<번호>`(안내와 저장이 어긋나지 않게: `minutes.press`). 같은 메모를 두 번 보내도 한 건이다 (`minutes.press`: 메모의 상태로 가린다)."""
     from app.records import sync_all
     from app.routers.activities import review_linked
 
     form = await request.form()
     ids = _picked(form)
-    values = {n: {k: str(form.get(f"{k}_{n}") or "") for k in ("customer", "kind", "date")} for i in ids if (n := parse_id(i)) is not None}
+    values = {n: {k: str(form.get(f"{k}_{n}") or "") for k in ("customer", "kind", "date", "saw")} for i in ids if (n := parse_id(i)) is not None}
     done = minutes.press(db, user, ids, values, ai_off=gate.ai_is_off(request), keep_only=bool(form.get("keep")))
     for a in done.saved:
         db.refresh(a)
         sync_all(mirror, a)
         if minutes.for_ai(a):
             review_linked(db, a, user, request)
+    if done.unseen and not (done.saved or done.queued or done.off):
+        return _back(form, "memo_now_short" if all(v["saw"] for v in values.values()) else "memo_see_short")
     if not (done.saved or done.queued or done.off):
         return _back(form, "memo_again" if done.again else "memo_batch_none")
-    return _back(form, f"memo_batch.{len(done.saved)}.{done.queued}.{done.unlinked}.{done.off}")
+    return _back(form, f"memo_batch.{len(done.saved)}.{done.queued}.{done.unlinked}.{done.off}" + (f".{done.unseen}" if done.unseen else ""))
 
 
 @router.post("/memos/skip")
