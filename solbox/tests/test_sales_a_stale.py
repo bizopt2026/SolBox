@@ -60,7 +60,7 @@ def test_reason_texts():
     o = _o(due=TODAY - timedelta(days=3), close=date(2026, 11, 15))
     last = TODAY - timedelta(days=42)
     assert opps.stale_text("overdue", o, TODAY, last) == "다음 할 일 3일 지남"
-    assert opps.stale_text("close_past", o, TODAY, last) == "예상 수주일 지남 (11월 15일)"
+    assert opps.stale_text("close_past", o, TODAY, last) == "결정될 날 지남 (11월 15일)"
     assert opps.stale_text("no_next", o, TODAY, last) == "다음 할 일 없음"
     assert opps.stale_text("quiet", o, TODAY, last) == "42일째 연락 없음"
 
@@ -116,7 +116,7 @@ def test_list_has_progress_columns_and_no_bm_column(user_client, db):
     me, rows = _world(db)
     page = user_client.get("/opportunities").text
     head = page.split("<thead>")[1].split("</thead>")[0]
-    for label in ("예상 금액", "예상 수주일", "담당", "다음 할 일"):
+    for label in ("예상 금액", "결정될 날", "담당", "다음 할 일"):
         assert label in head
     for gone in ("BM", "프로젝트", "검토 사업방식", "연결"):
         assert gone not in head
@@ -167,7 +167,7 @@ def test_detail_shows_summary_alert_history_and_open_follow_ups(user_client, db)
     assert "끝냈어요" in page and "날짜 바꾸기" in page and "400일 지났어요" in page  # 멈춘 까닭은 띠가 말한다 (직관성 개선 2027-01-01)
     assert "구조 진단 업체 섭외" in page and "끝난 일" not in page
     info = page.split('class="card key-info"')[1].split("</section>")[0]  # 요약 띠의 값은 핵심 정보로 옮겼다 (새 모양 2027-01-01)
-    assert "예상 금액" in info and "15억" in info and "담당" in info and "예상 수주일" in info
+    assert "예상 금액" in info and "15억" in info and "담당" in info and "결정될 날" in info
 
 
 def test_detail_without_problems_has_no_alert(user_client, db):

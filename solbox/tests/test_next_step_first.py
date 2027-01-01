@@ -93,7 +93,7 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     r = me.post(f"{url}/close", data={**f, "won_amount": "3.2억"})  # 고쳐 쓴 금액은 말없이 버리지 않는다
     db.refresh(o)
-    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "품의 결재일을 적어요 적으면 실적에 들어가요." in _text(_strip(r.text))
+    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "결재일을 적어요 적으면 실적에 들어가요." in _text(_strip(r.text))
     p = _opp(db, world, name="다른 건", amount=35 * EOK // 10)
     url = f"/opportunities/{p.id}"
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}

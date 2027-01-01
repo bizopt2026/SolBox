@@ -29,13 +29,17 @@
     {% if winning %}{# 차례는 까닭 → 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-10 나). 금액은 처음부터 칸으로 보이고 예상 금액을 채워 둔다.
        결재일이 비면 손대지 않은 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
-      {{ text_field("사내 결재가 난 날", "won_approved_on", win.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 비워 두면 올해 실적에 아직 들어가지 않아요.") }}
+      {{ text_field(ont.TERMS.won_approved_ask, "won_approved_on", win.won_approved_on, type="date", error=error, help="수주 품의가 결재된 날이에요. 비워 두면 올해 실적에 아직 들어가지 않아요.") }}
       {% set typed_year = (win.won_approved_on | string)[:4] %}{% set other = typed_year.isdigit() and typed_year != this_year | string %}<p class="muted help wide" data-year-of="f-won_approved_on" data-year="{{ this_year }}" aria-live="polite"{% if not other %} hidden{% endif %}>{% if other %}{{ typed_year }}년 실적이에요.{% endif %}</p>{# 올해가 아닐 때만 #}
       {{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}
       {{ joint_fields(win.joint_win, win.joint_with, error) }}
     </div>
     {% if note %}{{ note_field() }}{% endif %}{# 적어 둔 메모가 있을 때만. 새 메모는 영업기회 "고치기"의 "수주 확정"에서 (7-9 가) #}
-    {% else %}{{ note_field() }}{% endif %}
+    {% else %}{{ note_field() }}
+    {% if opp.won_approved_on %}{# 실적은 결재일로 센다: 실패로 바꿔도 결재일이 남으면 실적에도 남으므로 여기서 묻는다 #}<div class="fld wide" id="lost-win">
+      <p class="muted help">결재일({{ kdate(opp.won_approved_on) }})이 적혀 있어서, 실패로 바꿔도 {{ opp.won_approved_on.year }}년 수주 실적에는 그대로 남아요.</p>
+      <label class="check"><input type="checkbox" name="drop_win" value="1"{% if drop_win %} checked{% endif %}> 실적에서도 빼기 (결재일을 비워요)</label>
+    </div>{% endif %}{% endif %}
   {% if winning %}
   {% if offer_project %}{# 수주 → 프로젝트 한 흐름 (클릭 줄이기 2026-12-21): 기본 켬. 켜져 있다는 것을 버튼 위에서 말하고 "바꾸기"로 끄거나 이름을 고친다. 끄면 수주만 저장하고, 나중에 "수주 마무리" 에서 새로 만들거나 있던 것에 잇는다 #}
   <div class="fgrid">

@@ -47,8 +47,8 @@ def _insight(db, o, verified=False):
     ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"stage": "proposing"}, "outlined", "제안 중", "만들던 제안을 이어서 써요", ["제안 이어 하기", "할 일 적기"]),
-    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 예상 수주일까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
-    ({"expected_close": T - timedelta(days=3)}, "deck", "예상 수주일이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
+    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 결정될 날까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
+    ({"expected_close": T - timedelta(days=3)}, "deck", "결정될 날이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
     ({"stage": "discovery"}, None, "발굴", "고객에게 보일 제안을 만들어요", ["제안 만들기", "할 일 적기"]),
 ])
 def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big, labels):

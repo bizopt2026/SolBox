@@ -37,7 +37,7 @@
     {% endif %}
     {% if not win_tasks and opp.won_approved_on %}{# 수주 단계가 아닌데 결재일이 적힌 건: 목표 집계는 결재일만 보므로 값을 보인다 #}
     {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
-    {{ props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
+    {{ props_card("수주 확정", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
     {% endif %}
   </div>
   <aside class="daside" aria-label="이어진 것과 팀 대화">

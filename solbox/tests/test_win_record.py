@@ -98,7 +98,7 @@ def test_amount_can_be_saved_before_the_date_and_is_not_counted_yet(db, world):
     won = next(m for m in goals.progress(db, 2027, date(2027, 6, 1))["metrics"] if m.code == "won")
     assert won.done == 0 and won.gaps[0]["id"] == o.id
     r = _save(world["me"], o)  # 바꾼 것이 없으면 결재일을 묻는다
-    assert r.status_code == 400 and "품의 결재일을 적어 주세요" in r.text
+    assert r.status_code == 400 and "결재일을 적어 주세요" in r.text
 
 
 def test_edit_screen_saves_a_won_record_with_only_the_amount(db, world):

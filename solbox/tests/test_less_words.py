@@ -53,7 +53,7 @@ def test_home_says_the_name_and_what_has_passed(user_client, db, world):
     p = Proposal(customer_id=c.id, created_by_id=kim.id); db.add(p); db.commit()
     page = _main(user_client.get("/").text)
     rows = re.findall(r'<small class="fu-src">(.*?)</small>', page)
-    assert any(re.fullmatch(r"사아공단 \d · 예상 수주일이 지났어요", r) for r in rows) and not any("만 원" in r or "1,000만" in r for r in rows)
+    assert any(re.fullmatch(r"사아공단 \d · 결정될 날이 지났어요", r) for r in rows) and not any("만 원" in r or "1,000만" in r for r in rows)
     assert "볼 수 있는 기록" not in page and "챙겨야 할" not in page and "건 보기" not in page
     assert "모두 보기 · 담당 없음 1" in page
     fold = page[page.index('id="h-cont"'):]; fold = fold[:fold.index("</details>")]

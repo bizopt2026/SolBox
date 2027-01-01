@@ -62,7 +62,7 @@ def test_urgent_rows_come_first_and_other_sorts_stay(world):
 
 
 def test_urgent_order_and_needs_care_are_one_judgement(world, db):
-    """급한 순의 맨 위 묶음 = "챙겨야 할 건". 둘 다 stale_reasons 로 판단한다: 지난 할 일 → 지난 예상 수주일 → 할 일 없음 → 소식만 없음 → 오늘 → 앞날."""
+    """급한 순의 맨 위 묶음 = "챙겨야 할 건". 둘 다 stale_reasons 로 판단한다: 지난 할 일 → 지난 결정될 날 → 할 일 없음 → 소식만 없음 → 오늘 → 앞날."""
     kim = world["kim"]
     kim_id = db.scalar(select(User.id).where(User.username == "kim"))
 
@@ -173,7 +173,7 @@ def _chips(page: str) -> dict[str, tuple[int, str, bool]]:
 
 
 def test_two_chips_split_late_from_no_task_and_count_what_they_open(world, db):
-    """칩은 "날짜 지남"(할 일이나 예상 수주일)과 "할 일 없음" 둘. 둘 다 맞는 건은 날짜 지남에만 세고, 칩의 수 = 누르면 나오는 줄 수. 켜진 칩이 있어도, 다른 조건을 함께 걸어도 같다."""
+    """칩은 "날짜 지남"(할 일이나 결정될 날)과 "할 일 없음" 둘. 둘 다 맞는 건은 날짜 지남에만 세고, 칩의 수 = 누르면 나오는 줄 수. 켜진 칩이 있어도, 다른 조건을 함께 걸어도 같다."""
     kim, kim_id = world["kim"], db.scalar(select(User.id).where(User.username == "kim"))
     c = Customer(name="다라시")
     db.add(c)

@@ -282,6 +282,38 @@ def wins(db: Session, user: User | None, period: str, team, today: date) -> list
     return [o for at, o in sorted(((at, o) for at, o in dated if at is not None and lo <= at < hi), key=lambda x: (x[0], x[1].id), reverse=True)]
 
 
+def counted_solutions(db: Session, won: list[Opportunity], user: User | None = None) -> dict[int, set[int]]:
+    """{수주한 영업기회 번호: 조합에 세는 솔루션 번호들} (`combos` 의 세는 법. 리서치 자료도 들어 있다: 부르는 쪽이 뺀다)."""
+    from app import sent_solutions, visibility
+
+    part = proposal_solutions.c
+    viewer = visibility.viewer_of(user) if user is not None else None
+    seen, stages = visibility.visible(Proposal, viewer), {o.id: o.stage for o in won}
+    at = sent_solutions.closed_at(db, stages)
+    sent = sent_solutions.of(db, stages, seen, at, visibility.could_see(viewer))
+    rest = [oid for oid in stages if oid not in sent]
+    last = select(func.max(Proposal.id)).where(Proposal.opportunity_id.in_(rest), Proposal.id.in_(select(part.proposal_id)), seen).group_by(Proposal.opportunity_id)
+    pairs = {*((oid, sid) for oid, ids in sent.items() for sid in ids),
+             *((oid, sid) for oid, ids in sent_solutions.reviewed(db, {oid: stages[oid] for oid in rest}, at).items() for sid in ids),
+             *(tuple(r) for r in db.execute(select(Proposal.opportunity_id, part.solution_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(Proposal.id.in_(last))))}
+    out: dict[int, set[int]] = {}
+    for oid, sid in pairs:
+        out.setdefault(oid, set()).add(sid)
+    return out
+
+
+def added_after_win(db: Session, opp: Opportunity, user: User | None = None) -> list[Solution]:
+    """수주한 뒤에 더해서 솔루션 조합에 세지 않는 솔루션 (상세가 그 까닭을 말한다). 아무것도 없이 수주했다가 나중에 이은 것은 세므로 들어가지 않는다."""
+    from app import candidates, sent_solutions
+
+    at = sent_solutions.closed_at(db, {opp.id: opp.stage}).get(opp.id)
+    late = sent_solutions.added_since(db, opp.id, at) if at is not None and opp.solutions else set()
+    if not late:
+        return []
+    counted = counted_solutions(db, [opp], user).get(opp.id, set())
+    return [x for x in sorted(opp.solutions, key=lambda x: (x.name, x.id)) if x.id in late and x.id not in counted and not candidates.is_candidate(x)]
+
+
 def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dict:
     """함께 수주된 솔루션 조합 (둘씩). 고른 방향이 있는 제안이 있으면 **실제로 낸 그 방향의 솔루션만** 센다 (`sent_solutions.of`: 버린 방향이나 버린 제안의 것은 뺀다).
     고른 방향이 없으면 닫을 때 그 영업기회에서 **함께 검토한 솔루션**(`sent_solutions.reviewed`)과 마지막 제안의 솔루션(R29→R14)을 합쳐 한 번씩만 센다.
@@ -289,20 +321,9 @@ def combos(db: Session, won: list[Opportunity], user: User | None = None) -> dic
     리서치 자료는 솔루션으로 세지 않는다. 많이 수주한 조합, 금액이 큰 조합 순. 질의 수는 수주 건수와 상관없이 같다."""
     from itertools import combinations
 
-    from app import sent_solutions, visibility
-
     by: dict[int, list] = {o.id: [] for o in won}
     if by:
-        part = proposal_solutions.c
-        viewer = visibility.viewer_of(user) if user is not None else None
-        seen, stages = visibility.visible(Proposal, viewer), {o.id: o.stage for o in won}
-        at = sent_solutions.closed_at(db, stages)
-        sent = sent_solutions.of(db, stages, seen, at, visibility.could_see(viewer))
-        rest = [oid for oid in by if oid not in sent]
-        last = select(func.max(Proposal.id)).where(Proposal.opportunity_id.in_(rest), Proposal.id.in_(select(part.proposal_id)), seen).group_by(Proposal.opportunity_id)
-        pairs = {*((oid, sid) for oid, ids in sent.items() for sid in ids),
-                 *((oid, sid) for oid, ids in sent_solutions.reviewed(db, {oid: stages[oid] for oid in rest}, at).items() for sid in ids),
-                 *(tuple(r) for r in db.execute(select(Proposal.opportunity_id, part.solution_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(Proposal.id.in_(last))))}
+        pairs = {(oid, sid) for oid, ids in counted_solutions(db, won, user).items() for sid in ids}
         where: dict[int, list[int]] = {}
         for oid, sid in pairs:
             where.setdefault(sid, []).append(oid)

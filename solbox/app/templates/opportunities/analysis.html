@@ -26,7 +26,7 @@
       <div class="hsec-head"><h2 id="h-close">수주 예정 달</h2></div>
       {{ say(read.close) }}
       {% if np.months | selectattr("n") | list or np.past.n %}<div class="hbars">{% for b in np.months + [np.past, np.undated] if b.n %}{{ hbar(b.label, b.pct, b in np.months and np.months.index(b) == read.close.at, money.format_amount(b.amount) if b.amount else (b.n ~ "건")) }}{% endfor %}</div>
-      {% else %}<p class="muted">예상 수주일을 적으면 달마다 얼마인지 보여요.</p>{% endif %}
+      {% else %}<p class="muted">결정될 날을 적으면 달마다 얼마인지 보여요.</p>{% endif %}
     </section>
   </div>
   {% else %}<p class="now-none muted">진행 중인 {{ ont.label("opportunity") }}가 없어요. <a class="button" href="/opportunities/new">{{ ont.label("opportunity") }} 만들기</a></p>{% endif %}

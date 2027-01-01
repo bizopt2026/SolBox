@@ -224,14 +224,21 @@ def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_
 
 # ---- 영업기회 ----
 
-def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None) -> list[WinTask]:
+FROM_PROJECT = "프로젝트에 이어 둔 계약이에요. 이 수주에도 이으면 금액을 견줘 드려요."
+NOT_COMPARED = "이 계약은 수주 금액과 견줄 수 없어요. 금액이 맞는지 직접 확인해 주세요."
+
+
+def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None, project_contracts: Iterable[Contract] = (), blind: bool = False) -> list[WinTask]:
     """수주한 뒤 마무리할 일, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다).
-    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다."""
+    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다.
+    `project_contracts`: 이 수주에는 잇지 않고 프로젝트에만 이은 계약 (이어진 계약이 없을 때만 쓴다: 이미 있는 계약서를 다시 올리라고 하지 않는다). `blind`: 계약이 있지만 금액을 견줄 수 없다."""
     url = f"/opportunities/{opp.id}"
+    kept = tuple(contracts) or tuple(project_contracts)
     win = f"{url}?do=win#next-step"
     out = [
-        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say=Say("품의 결재일을 적어요.", "적으면 실적에 들어가요.")),
-        WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts), say=Say("계약서를 올려요.", "AI가 기본 항목을 채워요.")),
+        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say=Say("결재일을 적어요.", "적으면 실적에 들어가요.")),
+        WinTask("contract", "계약서 올리기", bool(kept), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), kept, say=Say("계약서를 올려요.", "AI가 기본 항목을 채워요."),
+                detail=NOT_COMPARED if blind else FROM_PROJECT if kept and not contracts else ""),
     ]
     if amount is not None and (opp.won_approved_on is not None or amount.won is not None):
         out.append(WinTask("amount", "금액 맞추기" if amount.sure else "금액 확인하기", not amount.sure, Action(amount_label(amount.won), f"{url}?do=amount#next-step", form="amount"), amount.contracts, say=amount_say(amount), detail=amount.text, check=not amount.sure))
@@ -321,8 +328,8 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     left = (o.expected_close - today).days if o.expected_close is not None else None
     note = "수주로 바꾸면 계약서와 프로젝트를 이어서 준비해요."
     if left is not None and left < 0:  # 예상 수주일이 지났으면 두 결과를 나란히 묻는다
-        return step(code, text, short, action, _stage_action(o, "실패로 바꾸기", "lost"), "warn", note=note, when=f"예상 수주일이 {-left}일 지났어요")
-    when = "협상 중" if left is None else "협상 중 · 오늘이 예상 수주일이에요" if left == 0 else f"협상 중 · 예상 수주일까지 {left}일"
+        return step(code, text, short, action, _stage_action(o, "실패로 바꾸기", "lost"), "warn", note=note, when=f"결정될 날이 {-left}일 지났어요")
+    when = "협상 중" if left is None else "협상 중 · 오늘이 결정될 날이에요" if left == 0 else f"협상 중 · 결정될 날까지 {left}일"
     return step(code, text, short, action, write, note=note, when=when)
 
 
@@ -354,8 +361,21 @@ def won_state(db: Session, user: User, opp: Opportunity) -> list[WinTask]:
 
 def _win_tasks_of(db: Session, user: User, won: list[Opportunity], projects: dict) -> dict[int, list[WinTask]]:
     """수주한 (볼 수 있는) 영업기회들의 마무리 목록. 질의 수는 건수와 무관하다."""
-    contracts, amounts = _contracts_of(db, user, [o.id for o in won]), lineage.amount_notes(db, user, won)
-    return {o.id: win_tasks(o, contracts.get(o.id, []), _project_of(o, projects), amounts.get(o.id)) for o in won}
+    contracts, (amounts, blind) = _contracts_of(db, user, [o.id for o in won]), lineage.compare(db, user, won)
+    theirs = _project_contracts_of(db, user, won, projects)
+    return {o.id: win_tasks(o, contracts.get(o.id, []), _project_of(o, projects), amounts.get(o.id), theirs.get(o.id, ()), o.id in blind) for o in won}
+
+
+def _project_contracts_of(db: Session, user: User, won: list[Opportunity], projects: dict) -> dict[int, list[Contract]]:
+    """{영업기회 번호: 그 프로젝트에만 이은 같은 고객의 계약}. 어느 영업기회에든 이은 계약은 뺀다 (다른 수주의 계약일 수 있다). 볼 수 있는 프로젝트와 계약만."""
+    here = {o.project_id for o in won if o.project_id in projects}
+    if not here:
+        return {}
+    cols = project_contracts.c
+    pairs = [tuple(r) for chunk in _chunks(here) for r in db.execute(select(cols.business_id, cols.contract_id).where(
+        cols.business_id.in_(chunk), cols.contract_id.not_in(select(opportunity_contracts.c.contract_id))))]
+    seen = _by_ids(db, user, Contract, [c for _, c in pairs])
+    return {o.id: [seen[c] for p, c in sorted(pairs) if p == o.project_id and c in seen and seen[c].customer_id == o.customer_id] for o in won if o.project_id in here}
 
 
 def _project_of(o: Opportunity, seen: dict):
@@ -372,7 +392,7 @@ def for_opportunities(db: Session, user: User, opportunities: Iterable[Opportuni
 
 
 STALE_SAY = {  # 띠가 말하지 않는 두 까닭. 홈 "오늘 할 일" 의 줄만 쓴다: (글, 버튼에 보일 짧은 이름)
-    "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
+    "close_past": ("결정될 날을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
 
 
 def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Action]:

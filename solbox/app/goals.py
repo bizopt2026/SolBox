@@ -228,7 +228,7 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
         else:
             out["proposal"] = Ask(say, "", "") if "proposal" in over else Ask(say, "제안 만들기", "/proposals/new")
     if "won" in empty:
-        say, first = "수주한 영업기회에 품의 결재일을 적으면 실적에 들어가요.", _first_open(db)
+        say, first = "수주한 영업기회에 결재일을 적으면 실적에 들어가요.", _first_open(db)
         if "won" in over:
             out["won"] = Ask(f"기한이 지났어요. {over['won']}까지의 결재일만 더 셀 수 있어요.", "수주한 건 보기", f"/opportunities?stage={ontology.OPPORTUNITY_STAGE_WON}")
         else:
