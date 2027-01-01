@@ -193,6 +193,10 @@
 </section>
 {% endmacro %}
 
+{# 나온 곳 (app/record_sources.py 의 `view`): 기록에서 나왔으면 핵심 정보의 줄 값, 아니면(직접 입력·모름) 기록 정보의 줄. 볼 수 없는 기록은 이름도 링크도 없다 #}
+{% macro source_value(s) %}{% if s.record %}{% if s.label %}<span class="muted">{{ s.label }}</span> {% endif %}{% if s.url %}<a href="{{ s.url }}">{{ s.name }}</a>{% else %}<span class="muted">{{ s.name }}</span>{% endif %}{% endif %}{% endmacro %}
+{% macro source_meta(s) %}{% if not s.top %}<dt>나온 곳</dt><dd>{{ source_value(s) if s.record else s.name }}</dd>{% endif %}{% endmacro %}
+
 {# 작성자·만든 날·고친 사람·고친 날 줄 (meta_card 와 접힌 "기록 정보" 가 같이 쓴다). extra = 앞에 붙일 <dt>·<dd> #}
 {% macro meta_rows(meta, extra="") %}
 <dl class="props compact">

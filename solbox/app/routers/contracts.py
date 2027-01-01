@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import contract_upload as cu, contracts as ct, guards, new_customer, next_step, notices, ontology, relations, ui, visibility
+from app import contract_upload as cu, contracts as ct, guards, new_customer, next_step, notices, ontology, record_sources, relations, ui, visibility
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue, queue_position
 from app.db import get_db
@@ -74,6 +74,7 @@ async def _read_form(request: Request) -> dict:
     raw["party_roles"] = [str(x) for x in data.getlist("xp_role")]
     raw["parties"] = [{"value": k, "role": r} for k, r in zip(raw["party_kinds"], raw["party_roles"])]
     raw["draft_job"] = str(data.get("draft_job") or "")
+    raw[record_sources.FIELD] = str(data.get(record_sources.FIELD) or "")
     raw["typed"] = new_customer.Typed(str(data.get("new_customer") or ""), str(data.get("new_customer_seen") or ""))
     return raw
 
@@ -121,7 +122,8 @@ def new_form(request: Request, opportunity_id: str = "", project_id: str = "", c
             form["party"] = ct.party_value("customer", n)
         elif (n := parse_id(partner_id)) is not None and db.get(Partner, n) is not None:
             form["party"] = ct.party_value("partner", n)
-    return _form_page(request, db, user, {**form, "new_customer": new_customer.Draft(form.get("party") or "", prefix=CUSTOMER_PARTY)})
+    return _form_page(request, db, user, {**form, "new_customer": new_customer.Draft(form.get("party") or "", prefix=CUSTOMER_PARTY),
+                                                 record_sources.FIELD: record_sources.start(db, user, request.query_params)})
 
 
 @router.post("")
@@ -140,6 +142,10 @@ async def create(request: Request, user: User = Depends(require_user), db: Sessi
     if customer is not None:
         values["customer_id"] = customer.id
     c = Contract(created_by_id=user.id)
+    kept = {"opportunity": raw["opportunity_ids"], "project": raw["project_ids"], "customer": [values.get("customer_id")], "partner": [values.get("partner_id")]}
+    c.source_type, c.source_id = record_sources.read(db, user, raw[record_sources.FIELD], kept).values()
+    if job is not None and c.source_type == record_sources.MANUAL:
+        c.source_type = record_sources.UPLOAD
     db.add(c)
     ct.apply_values(c, values, user)
     c.extra_parties = ct.parse_parties(db, raw["party_kinds"], raw["party_roles"])
@@ -233,6 +239,7 @@ def draft_page(job_id: int, request: Request, user: User = Depends(require_user)
     form, _marks, _lines = cu.draft_form(db, data, opp)
     orderer = form.pop("new_party_name", "")
     form["new_customer"] = new_customer.offer(db, orderer, CUSTOMER_PARTY, choose=False) if orderer else new_customer.Draft(form.get("party") or "", prefix=CUSTOMER_PARTY)
+    form[record_sources.FIELD] = record_sources.start(db, user, {"opportunity_id": opp.id if opp is not None else ""})
     return _form_page(request, db, user, form, draft=_draft_ctx(db, job, opp))
 
 
@@ -247,7 +254,7 @@ def _detail_page(request: Request, db: Session, user: User, c: Contract, status_
         versions=ct.versions(c), waiting=ct.waiting_days(c), alerts=ct.alerts(c), amount=ct.amount_text(c), user_names=names,
         children=visibility.visible_rows(db, user, children), parties=[{**p, "name": ct.party_name(db, p.get("kind"), p.get("ref")) or p.get("name", "")} for p in c.extra_parties or []],
         review_summary=ct.review_summary, iso_day=ct.iso_day, form=form or {}, **relations.page_related(db, c, user),
-        can_delete=can_delete(user, c), meta=ui.stamp_info(db, c), today=date.today(),
+        can_delete=can_delete(user, c), meta=ui.stamp_info(db, c), source=record_sources.view(db, user, c), today=date.today(),
         ns=next_step.for_contracts(db, user, [c], date.today()).get(c.id), flow_steps=next_step.flow(db, user, c),
         ask=request.query_params.get("do", "") if request.method == "GET" else "",  # 띠의 버튼이 펴 달라는 입력 칸 (version · review)
     )

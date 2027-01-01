@@ -21,7 +21,7 @@ from app.ai.tasks import HANDLERS, MEMO_CLOSE, MEMO_OPEN, STREAM_FALLBACK_KINDS,
 from app.config import Settings
 from app.job_progress import StepProgress
 from app.korean import josa
-from app import past_results
+from app import past_proposals, past_results
 from app.models import AIJob, Proposal, ProposalMessage
 from app.proposals import (OUTLINE_STANDARD, accept_review, candidate_solutions, clean_directions, clean_outline, flag_past_results, flag_skill_leaks, is_group, priority_groups, reset_for_new_direction,
                            review_changes, save_outline, target_name)
@@ -185,8 +185,8 @@ def _unverified_rule(found: list[materials.Info]) -> str:
     return rule + (" 다음 파일이 그런 자료이므로 근거로 쓰지 마세요: " + ", ".join(f"`{i.path}`" for i in bad) if bad else "")
 
 
-def directions_prompt(db: Session, p: Proposal) -> str:
-    """제안 방향 만들기 프롬프트. 후보 솔루션은 영업기회의 검토 솔루션 → BM 의 솔루션 → 나머지 순서다."""
+def directions_prompt(db: Session, p: Proposal, past: past_proposals.Past = past_proposals.NOTHING) -> str:
+    """제안 방향 만들기 프롬프트. 후보 솔루션은 영업기회의 검토 솔루션 → BM 의 솔루션 → 나머지 순서다. `past` 는 참고할 지난 제안."""
     candidates = candidate_solutions(db, p)
     memo = (p.request_memo or "").replace(MEMO_CLOSE, "MEMO> >>").replace(MEMO_OPEN, "<<< MEMO")
     return load_prompt(
@@ -199,6 +199,7 @@ def directions_prompt(db: Session, p: Proposal) -> str:
         solutions=_candidate_lines(candidates),
         priority_section=_priority_section(db, p),
         past_results=past_results.prompt_section(db, p, [(s.id, s.name) for s in candidates]),
+        past_proposals=past.text,
         business_type_section=_business_type_section(p, directions=True),
         research_materials=materials.prompt_block(_materials(db, p)),
     )
@@ -349,9 +350,11 @@ def _directions(db: Session, input: dict, runner: ClaudeRunner, settings: Settin
     p = db.get(Proposal, input.get("proposal_id"))
     if p is None:
         return "deleted"
-    if not candidate_solutions(db, p):
+    candidates = candidate_solutions(db, p)
+    if not candidates:
         raise ClaudeError("bad_output", "제안 후보가 될 솔루션이 없어요. 보류가 아닌 솔루션이 있거나 제안 건에 직접 추가해야 해요.")
-    prompt = directions_prompt(db, p)
+    past = past_proposals.for_directions(db, p, [s.id for s in candidates], on=settings.proposal_past)
+    prompt = directions_prompt(db, p, past)
     pid = p.id
     out = run_json(db, runner, prompt, DirectionsOut, settings)  # 읽기 트랜잭션은 여기서 끝난다
     p = db.get(Proposal, pid)
@@ -364,6 +367,8 @@ def _directions(db: Session, input: dict, runner: ClaudeRunner, settings: Settin
         raise ClaudeError("bad_output", "제안 방향을 충분히 만들지 못했어요.")
     reset_for_new_direction(p, settings.decks_dir)
     p.directions = materials.flag_directions(db, materials.drop_unpicked(db, p, cleaned))
+    past_proposals.remember(db, p, past, fresh=True)
+    p.directions = past_proposals.flag_directions(db, p, p.directions, past, settings.knowledge_dir)
     p.selected_index = None
     p.solutions = []
     p.status = "directions"
@@ -438,6 +443,8 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         f"[{ROLE_LABELS.get(m.role, m.role)}]\n" + (m.content or "").replace(CHAT_CLOSE, "CHAT> >>").replace(CHAT_OPEN, "<<< CHAT")
         for m in recent
     )
+    past = past_proposals.for_directions(db, p, [i for i, _name in _direction_solutions(direction)], on=settings.proposal_past, cite="근거 괄호에",
+                                         check='"확인할 점"이라고 밝히세요')
     prompt = load_prompt(
         "proposal_chat",
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
@@ -449,6 +456,7 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         research_materials=materials.prompt_block(_materials(db, p)),
         conversation=conversation or "(없음)",
         past_results=past_results.prompt_section(db, p, _direction_solutions(direction)),
+        past_proposals=past.text,
     )
     pid, job_id, bind = p.id, input.get("_job_id"), db.get_bind()
     db.rollback()  # 긴 실행 동안 읽기 트랜잭션을 잡고 있지 않는다
@@ -460,6 +468,8 @@ def _chat(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) ->
         return "deleted"
     if p.active_job_id != job_id:
         return "superseded"
+    past_proposals.remember(db, p, past)
+    text += past_proposals.chat_note(past_proposals.names(db, p), past, text)
     db.add(ProposalMessage(proposal_id=pid, role="assistant", content=text))
     p.active_job_id = None
     db.flush()
@@ -481,9 +491,9 @@ def deck_sections(chosen: list) -> tuple[str, ...]:
 
 
 def _outline_prompt(db: Session, p: Proposal, direction: dict, conversation: str, instruction: str, skills_text: str = "(없음)",
-                    sections: tuple[str, ...] | None = None) -> str:
-    """구성안 프롬프트."""
-    return load_prompt("proposal_outline", **_outline_values(db, p, direction, conversation, instruction, skills_text, sections))
+                    sections: tuple[str, ...] | None = None, past: past_proposals.Past = past_proposals.NOTHING) -> str:
+    """구성안 프롬프트. `past` 는 지난 구성안의 장 순서."""
+    return load_prompt("proposal_outline", **{**_outline_values(db, p, direction, conversation, instruction, skills_text, sections), "past_outlines": past.text})
 
 
 def _outline_values(db: Session, p: Proposal, direction: dict, conversation: str = "", instruction: str = "", skills_text: str = "(없음)",
@@ -508,6 +518,7 @@ def _outline_values(db: Session, p: Proposal, direction: dict, conversation: str
         skills_section=skills_text,
         sections=" → ".join(sections or ontology.DEFAULT_SECTIONS),
         summary_section=ontology.SUMMARY_SECTION,
+        past_outlines="",  # 한 장 다시 쓰기는 장 순서를 정하지 않는다
     )
 
 
@@ -604,9 +615,11 @@ def _outline(db: Session, input: dict, runner: ClaudeRunner, settings: Settings)
     i = p.selected_index
     if i is None or not 0 <= i < len(directions):
         raise ClaudeError("bad_output", "먼저 제안 방향을 선택해 주세요.")
-    direction = materials.customer_direction(db, directions[i])
+    others = past_proposals.names(db, p)  # 다른 기록의 이름은 구성안에 넘기지 않는다
+    direction = past_proposals.customer_direction(others, materials.customer_direction(db, directions[i]))
     recent = _recent_messages(db, p)
     said = materials.customer_messages(db, p, [(m.role, m.content or "") for m in recent])  # 확인하지 않은 자료를 근거로 한 말은 구성안에 넘기지 않는다
+    said = past_proposals.customer_messages(others, said)
     conversation = "\n\n".join(f"[{ROLE_LABELS.get(role, role)}]\n{_material(text)}" for role, text in said)
     instruction = str(input.get("instruction") or "").strip()
     ask = skill_ask(p, direction, conversation, instruction, settings)
@@ -637,7 +650,8 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
     chosen = skill_files.skills_by_id([x["id"] for x in skills_record["items"]])
     skills_text = skill_files.skills_section(chosen)
     sections = deck_sections(chosen)
-    prompt = _outline_prompt(db, p, direction, conversation, instruction, skills_text, sections)
+    past = past_proposals.for_outline(db, p, [i for i, _name in _direction_solutions(direction)], on=settings.proposal_past)
+    prompt = _outline_prompt(db, p, direction, conversation, instruction, skills_text, sections, past)
     steps.start("draft")
     out = run_json(db, runner, prompt, Outline, settings, on_text=steps.on_text, on_retry=steps.on_retry)  # 읽기 트랜잭션은 여기서 끝난다
     p = db.get(Proposal, pid)
@@ -658,6 +672,8 @@ def _write_outline(db: Session, p: Proposal, direction: dict, conversation: str,
         if p.active_job_id != job_id:
             return "superseded"
     outline = flag_past_results(flag_skill_leaks(outline, skills_record["items"]))
+    past_proposals.remember(db, p, past)
+    outline["slides"] = past_proposals.flag_slides(past_proposals.names(db, p), outline["slides"])
     slides, raised = deck_promote.promote(materials.flag_ai_slides(db, p, outline["slides"]))  # 글을 다 확인한 뒤 한 번 (검토를 쓰든 버리든): 이미 있는 내용으로 새 모양을 그릴 수 있으면 모양만 바꾼다
     log.info("outline layouts: %d raised, %d with evidence (job %s)", raised, deck_promote.evidence_count(slides), job_id)
     outline = {**outline, "slides": slides}
@@ -755,7 +771,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
     slides = list((p.outline or {}).get("slides") or [])
     if not isinstance(index, int) or not 0 < index < len(slides) or slides[index] != base:
         raise ClaudeError("bad_output", SLIDE_CHANGED)
-    direction = materials.customer_direction(db, directions[i])
+    direction = past_proposals.customer_direction(past_proposals.names(db, p), materials.customer_direction(db, directions[i]))
     material_part, rules = slide_prompt_parts(db, p, direction)
     skill_items = [x for x in ((p.outline or {}).get("skills") or {}).get("items") or [] if isinstance(x, dict) and x.get("id")]
     skills_text = skill_files.skills_section(skill_files.skills_by_id([x["id"] for x in skill_items]))  # 다시 고르지 않는다: 구성안을 만들 때 고른 것
@@ -785,6 +801,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         raise ClaudeError("bad_output", SLIDE_CHANGED)
     new = clean_outline(Outline(title=title, slides=[AISlide(kind="cover", title=title), out]), settings.knowledge_dir)["slides"][1]
     new = flag_past_results(flag_skill_leaks({"slides": [new]}, skill_items))["slides"][0]
+    new = past_proposals.flag_slides(past_proposals.names(db, p), [new])[0]
     new["section"] = base.get("section") or ""  # 한 장 다시 쓰기는 섹션을 바꾸지 않는다 (프롬프트에 섹션 목록이 없다)
     if (new["kind"] == "closing") != closing:
         raise ClaudeError("bad_output", "AI가 이 장을 다른 자리의 종류(마무리)로 썼어요. 다시 시도해 주세요." if not closing else "마무리 장을 다른 종류로 썼어요. 다시 시도해 주세요.")

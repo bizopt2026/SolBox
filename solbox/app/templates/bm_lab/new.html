@@ -7,7 +7,7 @@
 {{ form_error(error) }}
 {% set aig = ai_gate() %}{% call ai_note(aig, id="bm-plan-note") %}지금은 기획만 만들고, AI가 켜진 뒤 그 사업 모델 화면에서 "AI 초안 받기"를 누를 수 있어요.{% endcall %}{# 6차 F2: 안내는 폼 맨 위 #}
 <form method="post" action="/bm-lab" class="form-page">
-  {{ form_token() }}
+  {{ form_token() }}{% if form.from_source %}<input type="hidden" name="from_source" value="{{ form.from_source }}">{% endif %}{# 어느 화면에서 왔는지: 저장할 때 나온 곳으로 적는다 #}
   {% if initiative %}<input type="hidden" name="initiative_id" value="{{ initiative.id }}">
   <p class="notice" role="status">과제 <a href="/initiatives/{{ initiative.id }}">{{ initiative.title }}</a>에서 기획해요{% if initiative.strategy %} (사업 방향: <a href="/strategies/{{ initiative.strategy.id }}">{{ initiative.strategy.title }}</a>){% endif %}. 만들면 이 과제에 이어지고, AI는 과제 설명과 합의된 사업 방향도 재료로 써요.</p>{% endif %}
   <section class="card row field-filter">

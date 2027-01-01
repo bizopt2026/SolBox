@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, rev_fields, save_bar %}
+{% from "opportunities/_won_solutions.html" import won_fields with context %}
+{% set name = ont.prop("opportunity", "won_solutions") %}
+{% set title = name ~ (" 고치기" if pick.state else " 적기") %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ page_header(title, crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, title), sub=opp.name ~ " · " ~ opp.customer.name) }}
+<form method="post" action="/opportunities/{{ opp.id }}/won-solutions" class="form-page">
+  {{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}
+  {{ won_fields(pick, closing=false) }}
+  <p class="muted help">분석의 "함께 수주된 솔루션"에 쓰여요. 아무것도 고르지 않으면 들어간 솔루션이 없는 수주로 적어요.</p>
+  {{ save_bar("/opportunities/" ~ opp.id, "저장") }}
+</form>
+{% endblock %}

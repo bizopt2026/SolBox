@@ -14,7 +14,7 @@ from app.idparse import parse_id
 from app import business_types as bts, candidates, file_texts, impact, labels, next_step, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
-from app import guards, leftovers, notices, said
+from app import guards, leftovers, notices, said, won_solutions
 from app import alignment, history
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -75,6 +75,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         similar=([], 0) if candidates.is_candidate(solution) else need_fields.for_solution(db, user, solution),  # 분야를 안 적은 니즈 가운데 낱말이 비슷한 것
         matches=None if candidates.is_candidate(solution) else matching.for_solution(db, user, solution),  # 리서치 자료는 솔루션으로 맞춰 보지 않는다
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),
+        won_deals=[] if candidates.is_candidate(solution) else won_solutions.wins_of(db, user, solution.id),
         changes=changes, can_undo_move=can_delete(user, solution) and candidates.can_undo_one(db, solution),
     )
 
@@ -448,7 +449,7 @@ def delete(
     solution = get_deletable_or_404(db, Solution, solution_id, user)
     activities = activities_linked_to(db, Activity.solutions, solution)
     partner = solution.partner
-    review_links = [*solution.bms, *solution.opportunities]  # 이 솔루션이 적힌 BM·영업기회 사본 (연결 행은 함께 지워진다)
+    review_links = [*solution.bms, *solution.opportunities, *won_solutions.deals_with(db, solution.id)]  # 이 솔루션이 적힌 BM·영업기회 사본 (연결 행은 함께 지워진다)
     names = [f.stored_name for f in solution.files]
     back = "/research/candidates" if candidates.is_candidate(solution) else _list_back(request)
     mirror.remove(solution)

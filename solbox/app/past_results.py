@@ -6,6 +6,7 @@
 - **다시 제안하는 그 실패 건**도 본다: 이 제안이 이어진 영업기회가 실패였으면 (지금 실패이거나, 실패했다가 다시 연 것이면) 그 사유가 가장 먼저 풀 점이다.
   이 제안으로 수주한 결과는 스스로를 가리키므로 넣지 않는다.
 - **실제로 낸 솔루션에만** 사유를 붙인다 (`sent_solutions.of`): 고른 방향이 있던 제안이 있으면 그 방향의 솔루션, 없으면 검토 솔루션. 버린 방향의 솔루션은 이기거나 진 적이 없다.
+  수주한 건에서 사람이 수주한 솔루션을 직접 확인했으면 수주 사유는 그 솔루션에만 붙인다 (`won_solutions`). 실패한 건은 언제나 낸 솔루션이다: 수주한 것이 없다.
 - 제안 방향과 대화의 지시문에만 넣고, 고객에게 가는 구성안에는 넣지 않는다. 대화나 방향을 거쳐 온 말은 `mentions` 로 고객용 파일에서 빼고, 애매한 말은 `maybe` 로 확인할 점에 적는다.
 """
 from __future__ import annotations
@@ -16,8 +17,8 @@ from collections import Counter
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app import ontology, pipeline_stats, sent_solutions, visibility
-from app.models import LinkChange, Opportunity, Proposal, opportunity_solutions, proposal_solutions
+from app import ontology, pipeline_stats, sent_solutions, visibility, won_solutions
+from app.models import LinkChange, Opportunity, Proposal, opportunity_solutions, opportunity_won_solutions, proposal_solutions
 
 MAX_SOLUTIONS = 12  # 지시문에 적는 솔루션 수 (후보가 많아도 길이가 정해지게)
 SKIP = ("other",)  # 기타: 배울 것이 없는 사유
@@ -75,8 +76,10 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
     had = select(past.a_id).where(past.relation == "R14", past.b_type == "solution", past.b_id.in_(ids))
     was_proposed = select(past.b_id).where(past.relation == "R29", past.a_type == "proposal", past.a_id.in_(had))
     proposed = select(Proposal.opportunity_id).join(part.proposal_id.table, part.proposal_id == Proposal.id).where(part.solution_id.in_(ids), Proposal.opportunity_id.is_not(None), seen)
+    got = opportunity_won_solutions.c
+    was_won = select(got.opportunity_id).where(got.solution_id.in_(ids))
     query = select(Opportunity.id, Opportunity.stage, Opportunity.close_reason).where(
-        Opportunity.stage.in_(STAGES), scope(p), or_(*(Opportunity.id.in_(x) for x in (reviewed, proposed, was_reviewed, was_proposed))))
+        Opportunity.stage.in_(STAGES), scope(p), or_(*(Opportunity.id.in_(x) for x in (reviewed, proposed, was_reviewed, was_proposed, was_won))))
     if p.opportunity_id is not None:
         query = query.where(or_(Opportunity.id != p.opportunity_id, Opportunity.stage == LOST))
     closed = db.execute(query).all()
@@ -84,8 +87,9 @@ def reasons(db: Session, p: Proposal, solution_ids) -> dict[int, dict[str, list[
     at = sent_solutions.closed_at(db, stages)
     sent = sent_solutions.of(db, stages, seen, at, _gone_scope(p))
     talked = sent_solutions.reviewed(db, {oid: stage for oid, stage in stages.items() if oid not in sent}, at)
+    sure = {oid: got for oid, (state, got) in won_solutions.recorded(db, stages, at).items() if state == won_solutions.PICKED}  # 수주한 건에만 있다
     counts: dict[tuple[int, str], Counter] = {}
-    found = [(sid, o.stage, o.close_reason) for o in closed for sid in sent.get(o.id, talked.get(o.id, ())) if sid in ids]
+    found = [(sid, o.stage, o.close_reason) for o in closed for sid in sure.get(o.id, sent.get(o.id, talked.get(o.id, ()))) if sid in ids]
     for sid, stage, code in [*found, *_reopened(db, p, ids)]:
         if code in ontology.close_reasons(stage) and code not in SKIP:
             counts.setdefault((sid, stage), Counter())[code] += 1

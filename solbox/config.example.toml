@@ -80,6 +80,8 @@ backup_keep_days = 14
 # deck_logo_white = "C:/solbox/brand/kteng-logo-white.png"
 # 표지 "제안" 칸에 팀 이름 앞에 붙는 회사 이름. 팀은 PPT 를 만든 사람의 팀(관리 › 팀)이다.
 # deck_company = "kt engineering"
+# 회사 이름의 영문과 한글 표기는 위 이름에서 저절로 만든다 (고객용 PPT 에서 우리 이름이 든 글이 빠지지 않게). 저절로 되지 않는 다른 표기가 있을 때만 적는다.
+# deck_company_aliases = ["다른 표기"]
 
 # 제안서 구성안을 만든 뒤 AI 가 한 번 더 검토해 고친다 (이야기 흐름·핵심 요약 장·결론 제목·장 종류). AI 호출이 한 번 늘어 1분쯤 더 걸린다.
 # 끄려면 false. 검토가 실패하거나 초안에 없는 숫자를 넣으면 초안을 그대로 쓴다.
@@ -88,6 +90,9 @@ proposal_review = true
 # 제안서 구성안을 만들기 전에 AI 가 작성 지침(app/ai/skills/ 의 .md 파일)에서 이 제안에 맞는 것을 1~3개 골라 적용한다.
 # 끄려면 false. 고르기가 실패하면 지침 없이 기본 구성으로 만든다.
 proposal_skills = true
+
+# 제안을 만드는 AI 가 지난 제안의 방향과 장 순서를 참고한다 (그 제안을 보는 사람이 모두 볼 수 있는 제안만). 끄려면 false.
+proposal_past = true
 
 # 제안서 PDF 만들기 (미리보기·고객 전달용). 서버 PC 에 있는 프로그램으로 바꾼다: auto(기본) | powerpoint | libreoffice | none
 # auto 는 Windows 에서 PowerPoint 를 먼저, 안 되면 LibreOffice 를 쓴다. 둘 다 없으면 화면에 PDF 버튼이 나오지 않는다.

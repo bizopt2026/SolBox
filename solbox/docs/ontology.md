@@ -116,7 +116,7 @@
 | 입찰 공고 곁 기록 | `BidPlan`·`BidPlanMark`·`BidNoticeMark`·`BidCorp`·`BidSeen` | 발주계획, 사람마다의 별표·메모, 조달업체 정보(30일 보관), 마지막으로 본 때 | 별표·메모는 개인이고 AI 가 읽지 않는다 |
 | 본부 영업기회 가져오기 | `DeptOpportunityImport`·`DeptOppThemeRun` | 가져오기 이력(덮어쓰기 전 값 `changes`), 업셀링 테마 결과 | |
 | 명함 수신함 등록 대기 | `PendingCard` (`pending_cards`) | 바깥 명함 수신함에서 가져와 사람 확인을 기다리는 명함 (`app/card_inbox.py`). 처리하면 내용을 지우고 결과 한 줄만, 30일 지나면 만료, 90일 뒤 줄 삭제 | AI 가 읽지 않는다 (확인 전 받은 글) |
-| 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
+| 이력 | `opportunity_stage_changes`·`opportunity_field_changes`·`opportunity_won_solution_changes`·`bm_changes`·`solution_changes`·`customer_need_changes`·`workspace_changes`·`link_changes`·`text_changes`·`deletion_logs` | 칸·연결·글 이력과 삭제 기록 (6.3) | |
 | 그 밖 | `DuplicateDismissal`·`AppSetting`·`FormToken`·`IdMark` | "다른 회사임" 쌍, 설정, 폼 표, 지운 번호 표시 | 시스템 |
 
 ## 3. 속성
@@ -130,12 +130,12 @@
 | 솔루션 (`solution`) | 이름 `name`, 한 줄 소개 `summary`, 상세 설명 `description`, 파트너 `partner`, 준비 단계 `stage`, 활용 방향 `usage_direction`, 적용 가능 유형 `applicable_types`, 가능한 사업방식 `business_types`, 분야 `field`, 태그 `tags`, 자료 `files`, 등록 경로 `origin` |
 | 파트너 (`partner`) | 이름 `name`, 다른 이름 `aliases`, 연락처 메모 `contact`, 소개 `description`, 메모 `memo`, 솔루션 `solutions`, 등록 경로 `origin`, 담당자 `contacts`, 같은 회사인 고객 `customer` |
 | 고객 (`customer`) | 이름 `name`, 다른 이름 `aliases`, 업종 `industry`, 연락처 메모 `contact`, 메모 `memo`, 프로젝트 `projects`, 등록 경로 `origin`, 담당자 `contacts`, 같은 회사인 파트너 `partner`, 영업기회 `opportunities` |
-| 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity` |
-| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 결정될 날 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 까닭 `close_reason`, 까닭 메모 `close_note`, 결재일 `won_approved_on`, 수주 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts`, 나온 곳 `source`(입찰 공고나 본부 영업기회에서 만들었을 때만: 유형 코드와 번호) |
+| 프로젝트 (`project`) | 프로젝트명 `name`, 고객 `customer`, 설명 `description`, 기간 `period`, 상태 `status`, 메모 `memo`, 사업 모델 `bm`, 영업기회 `opportunity`, 나온 곳 `source` |
+| 영업기회 (`opportunity`) | 이름 `name`, 고객 `customer`, 단계 `stage`, 사업 모델 `bm`, 프로젝트 `project`, 메모 `memo`, 고객 니즈 `needs`, 검토 솔루션 `solutions`, 수주한 솔루션 `won_solutions`, 활동 기록 `activities`, 제안 건 `proposals`, 검토 사업방식 `business_types`, 예상 금액 `amount`, 결정될 날 `expected_close`, 담당 `owner`, 다음 할 일 `next_step`, 다음 할 일 날짜 `next_step_due`, 까닭 `close_reason`, 까닭 메모 `close_note`, 결재일 `won_approved_on`, 수주 금액 `won_amount`, 품의 근거 `won_approval_ref`, 공동 수주 `joint_win`, 함께 수주한 곳 `joint_with`, 확인 항목 `checks`, 고객 담당자 `contacts`, 나온 곳 `source`(입찰 공고나 본부 영업기회에서 만들었을 때만: 유형 코드와 번호) |
 | 본부 영업기회 (`dept_opportunity`) | 관리코드 `code`, 이름 `name`, 본부 `dept`, 영업부서 `team`, 사업분류 `category`, 상태 `status_raw`, 상태 구분 `status_bucket`, 진행률 `progress`, 예상 금액 `amount`, 수주 금액 `won_amount`, 예상 수주일 `expected_date`, 수주일 `won_date`, 담당자 `owner`, 발주처 `client`, 참여 형태 `participation`, 비고 `remark`, 원본 수정일 `source_updated`, 고객 `customer`, 검토 상태 `review_status`, 메모 `memo`, 업셀링 후보 솔루션 `candidates`, 활동 기록 `activities` |
-| 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 여러 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas` |
+| 사업 모델 (`bm`) | 이름 `name`, 한 줄 설명 `summary`, 대상 고객 유형 `target_customers`, 수익 구조 `revenue_model`, 대표 사업방식 `business_type`, 메모 `memo`, 솔루션 `solutions`, 프로젝트 `projects`, 영업기회 `opportunities`, 여러 고객 제안 건 `proposals`, 과제 `initiatives`, 구분 `kind`, 담당 부서 `dept`, 운영 상태 `op_status`, 개발 단계 `dev_stage`, AI 안 `ideas`, 나온 곳 `source` |
 | 활동 기록 (`activity`) | 종류 `kind`, 일자 `date`, 제목 `title`, 원문 `raw_text`, 정리본 `summary_md`, 후속 조치 `follow_ups`, 고객 니즈 `demand_signals`, 솔루션 `solutions`, 고객 `customers`, 프로젝트 `projects`, 파트너 `partners`, 등록 경로 `origin`, 영업기회 `opportunities`, 참석한 담당자 `contacts` |
-| 제안 건 (`proposal`) | 제목 `title`, 요청 메모 `request_memo`, 진행 단계 `status`, 고객 `customer`, 프로젝트 `project`, 영업기회 `opportunity`, 제안 방향 `directions`, 구성안 `outline`, 대상 종류 `target_kind`, 대상 그룹 `group_name`, 보낼 고객 `group_customers`, 신규 사업 (사업 모델) `bm`, 검토 사업방식 `business_types` |
+| 제안 건 (`proposal`) | 제목 `title`, 요청 메모 `request_memo`, 진행 단계 `status`, 고객 `customer`, 프로젝트 `project`, 영업기회 `opportunity`, 제안 방향 `directions`, 구성안 `outline`, 대상 종류 `target_kind`, 대상 그룹 `group_name`, 보낼 고객 `group_customers`, 신규 사업 (사업 모델) `bm`, 검토 사업방식 `business_types`, 나온 곳 `source`, AI가 참고한 지난 제안 `past_refs` |
 | 업무 보고 (`report`) | 단위 `unit`, 기간 `period`, 진행 상태 `status`, 실적 요약 `summary_md`, 이슈·건의 `highlights_md`, 보고 문구 `section_notes`, 계획 항목 `plan_items`, 계획 방향 `direction`, 계획 대화 `messages`, 보고서 파일 `files` |
 | 사업 방향 (`strategy`) | 제목 `title`, 내용 `body`, 합의 내용 `consensus`, AI 지침 `instructions`, 기간 `period`, 상태 `status`, 과제 `initiatives`, 자료 `files` |
 | 과제 (`initiative`) | 제목 `title`, 종류 `kind`, 상태 `status`, 담당 `owner`, 기한 `due`, 사업 방향 `strategy`, 설명 `description`, AI 지침 `instructions`, 진행 메모 `progress`, 솔루션 `solutions`, 파트너 `partners`, 고객 `customers`, 영업기회 `opportunities`, 프로젝트 `projects`, 신규 사업 `bms`, 자료 `files` |
@@ -172,7 +172,7 @@
 - **프로젝트**: 이름 ●, 고객 ●(R2), 상태 ○(`PROJECT_STATUSES`, 목록 밖 옛 글은 바꾸지 않고 화면에만 " (이전 입력)", 사본에는 글 그대로), 사업 모델 ○(R31), 기간 ○(글), 팀 `team_id`(만들 때).
 - **영업기회**: 이름 ●, 고객 ●(R27), 단계 ●(`opportunity_stage`, 기본 발굴, 순서 강제 없음), 검토 사업방식 ○(`business_types`, 0..3개를 정의 순서로 쉼표로 이은 코드). 진행 칸 ○: 예상 금액 `amount`(원 정수, `app/money.py`), 결정될 날, 담당 `owner_user_id`(팀은 담당의 지금 팀), 다음 할 일·날짜, 수주·실패 사유 `close_reason`(둘 다 필수, 보류는 없음)·까닭 메모. 확인 항목은 단계별 12개 고정(`OPPORTUNITY_CHECKLIST`).
 - **본부 영업기회**: 원본 칸(관리코드 `code`·이름·본부·영업부서·사업분류·상태·진행률·금액·날짜·담당자·발주처·참여 형태·비고·원본 수정일)은 엑셀이 덮어쓰고, 사람 칸(고객 R58·검토 상태 `review_status`(`dept_opp_review`)·메모·후보 R56·활동 기록 R57)은 보존한다. 파일에서 빠진 건은 `active=False`. 상태 구분은 원문 상태에서 계산한다(`DEPT_OPP_STATUS_TO_BUCKET`).
-- **계약 기록**: 이름 ●, 주 상대방 ●(고객 R59 또는 파트너 R60 중 하나, 폼 값 `customer:N`·`partner:N`), 종류 ○(`contract_kind`), 우리 쪽 입장 ○(`contract_role`), 상태 ●(`contract_status`, 기본 검토 중, 순서 강제 없음, 바꾸면 `status_log` 에 한 줄), 기간·금액(원 정수)·통화·부가세·단가형·자동 갱신·해지 통지 기한(일)·갱신·해지 조건 ○, BD 담당·검토자·회신 대기(받을 곳·보낸 것·보낸 날)·보관 조건·메모 ○, 원 계약 ○(R63, 변경 계약일 때), 계약일·대금 지급 조건·특이사항(기본 항목 밖 조항의 요약)·계약서 파일 이름 ○(계약서 올리기, 2026-12-21). 추가 당사자(3자 계약, `extra_parties`)·계약서 버전(`versions`, 판마다 받은 날·조 수·별첨·검토 의견 줄: 조항·요약·등급 `contract_grade`·요청)·요청 자료·첨부(주소나 보관 위치 글, 파일은 올리지 않는다)·검토 이력은 JSON 줄. 팀 `team_id`(만들 때 만든 사람의 팀). 지식 사본은 만들지 않는다.
+- **계약 기록**: 이름 ●, 주 상대방 ●(고객 R59 또는 파트너 R60 중 하나, 폼 값 `customer:N`·`partner:N`), 종류 ○(`contract_kind`), 우리 쪽 입장 ○(`contract_role`), 상태 ●(`contract_status`, 기본 검토 중, 순서 강제 없음, 바꾸면 `status_log` 에 한 줄), 기간·금액(원 정수)·통화·부가세·단가형·자동 갱신·해지 통지 기한(일)·갱신·해지 조건 ○, BD 담당·검토자·회신 대기(받을 곳·보낸 것·보낸 날)·보관 조건·메모 ○, 원 계약 ○(R63, 변경 계약일 때), 계약일·대금 지급 조건·특이사항(기본 항목 밖 조항의 요약)·계약서 파일 이름 ○(계약서 올리기, 2026-12-21). 추가 당사자(3자 계약, `extra_parties`)·계약서 버전(`versions`, 판마다 받은 날·조 수·별첨·검토 의견 줄: 조항·요약·등급 `contract_grade`·요청)·요청 자료·첨부(주소나 보관 위치 글, 파일은 올리지 않는다)·검토 이력은 JSON 줄. 팀 `team_id`(만들 때 만든 사람의 팀). 지식 사본은 만들지 않는다. 나온 곳(`source_type`·`source_id`)은 저절로 남는다 (`app/record_sources.py`).
 - **사업 모델**: 이름 ●, 구분 ●(`bm_kind`), 대표 사업방식 ○(하나), 사업 모델(`existing`)은 담당 부서·운영 상태(`bm_op_status`), 신규 사업(`new`)은 개발 단계(`bm_dev_stage`)·AI 기획 입력·AI 안(`ideas`, 초안). 사업화한 신규 사업은 사업 모델로 옮긴다 (`app/bm_plan.py`). 등록 경로 열은 없다.
 - **활동 기록**: 종류 ●(`activity_kind`), 원문 ●(받은 메모에서 만든 회의록은 비어 있고 원문은 `activity_transcripts` 에), 확인 상태 `review_state`(`activity_review`: 확인 전·확인함·원문만), 일자·제목·정리본 ○, 팀 `team_id`(만들 때 만든 사람의 팀), 등록 경로. 후속 조치·고객 니즈는 별도 표가 원본이고 옛 JSON 열(`legacy_*`)은 읽지도 쓰지도 않는다. 화면 저장은 숨은 줄 번호(`fu_id`·`ds_id`)로 행을 맞춘다.
 - **후속 조치**: 할 일 ●, 담당 ○(글 + R11), 기한 ○, 완료 ●와 완료 시각 `done_at`(보고 집계용, 옛 기록은 비어 있다). 활동 기록 안 순서는 `position`.
@@ -252,7 +252,7 @@
 
 ## 4. 관계
 
-`ontology.RELATIONS` 의 63개 관계다 (R1~R63, 키는 코드와 같다). 방향은 출발 → 도착, 수도 그 방향으로 읽는다. 저장: **키** = 외래 키 칸, **연결 표** = N:M 표, **JSON** = JSON 안의 번호, **글** = 경로·종류+번호 글자. 비고의 "사본에 적지 않는다"는 `UNMIRRORED`, "따라가지 않는다"는 `UNTRAVERSED` 다.
+`ontology.RELATIONS` 의 64개 관계다 (R1~R64, 키는 코드와 같다). 방향은 출발 → 도착, 수도 그 방향으로 읽는다. 저장: **키** = 외래 키 칸, **연결 표** = N:M 표, **JSON** = JSON 안의 번호, **글** = 경로·종류+번호 글자. 비고의 "사본에 적지 않는다"는 `UNMIRRORED`, "따라가지 않는다"는 `UNTRAVERSED` 다.
 
 | # | 출발 | 관계 | 도착 | 수 | 저장 | 물리 위치 | 비고 |
 |---|---|---|---|---|---|---|---|
@@ -319,6 +319,7 @@
 | R61 | 영업기회 | 관련된다 | 계약 기록 | N:M | 연결 표 | `opportunity_contracts` | 기본 계약 하나를 영업기회 여러 건이 함께 가리킬 수 있다. 사본에 적지 않는다 |
 | R62 | 프로젝트 | 맺었다 | 계약 기록 | N:M | 연결 표 | `project_contracts` | 물리 열은 `business_id`. 사본에 적지 않는다 |
 | R63 | 계약 기록 | 바꾼다 | 계약 기록 | N:1 | 키 | `contracts.parent_id` | 변경 계약 → 원 계약. 원 계약을 지우면 비운다. 따라가지 않는다 |
+| R64 | 영업기회 | 수주했다 | 솔루션 | N:M | 연결 표 | `opportunity_won_solutions` | 수주할 때 실제로 들어간 솔루션. 사람이 확인했는지는 `opportunities.won_solutions_state` (비면 안 적음). 따라가지 않는다 |
 
 **관계 표에 없는 저장된 연결**: 리서치 자료가 쓰인 곳은 `material_uses`(자료, 대상 유형, 대상 번호, 붙인 때 `attached_at`, AI 가 근거로 든 때 `cited_at`, 뺀 때 `excluded_at`)에 있다. 대상 유형이 여럿(`ontology.MATERIAL_TARGETS`)이라 관계 번호를 두지 않고 `app/materials.py` 가 읽고 쓴다.
 
@@ -328,8 +329,9 @@
 |---|---|---|
 | 이 수주는 어느 활동에서 시작됐나? | 영업기회 ←R26— 니즈 ←R9— 활동 기록 ∪ 영업기회 ←R6— 활동 기록, 가장 이른 것 | 영업기회 상세 "이 수주의 출발점", 분석 |
 | 이 리서치 자료가 수주로 이어졌나? | 자료 → (`material_uses` ∪ R14 ∪ R28) → 제안 건 —R29→ 영업기회 ∪ 영업기회, 수주만 | 리서치 자료의 "쓰인 곳" 아래 |
-| 함께 수주된 솔루션 조합은? | 수주한 영업기회 ←R29— 고른 방향이 있는 제안 건 하나 —R14→ 솔루션, 둘씩 (`sent_solutions.of`). 고른 방향이 없으면 —R28→ 솔루션 ∪ 마지막 제안 건의 솔루션 | 분석 "함께 수주된 솔루션 조합", 니즈 상세 "함께 수주된 조합" |
+| 함께 수주된 솔루션 조합은? | 수주한 영업기회 —R64→ 솔루션, 둘씩 (`won_solutions.recorded`). 안 적은 건은 수주한 영업기회 ←R29— 고른 방향이 있는 제안 건 하나 —R14→ 솔루션, 둘씩 (`sent_solutions.of`). 고른 방향이 없으면 —R28→ 솔루션 ∪ 마지막 제안 건의 솔루션 | 분석 "함께 수주된 솔루션 조합", 니즈 상세 "함께 수주된 조합" |
 | 이 수주는 어느 공고·본부 건에서 왔나? | 영업기회의 `source_type`·`source_id` | 영업기회 상세 "이 수주의 출발점", 분석 |
+| 이 제안·프로젝트·사업 모델·계약은 무엇에서 시작됐나? | 그 기록의 `source_type`·`source_id` (`app/record_sources.py`) | 상세의 "나온 곳" |
 
 ### 4.1 따라가기 규칙
 
@@ -340,6 +342,7 @@
   - R36: 분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다
   - R54: R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다
   - R63: 변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다
+  - R64: 사람이 확인했는지(`won_solutions_state`)와 지금 수주인지를 함께 봐야 뜻이 있어 `app/won_solutions.py` 로만 읽는다. 영업기회 상세의 핵심 정보와 솔루션 상세의 '수주한 영업기회' 에 보인다
 - **연결 목록에서 빼는 관계**: R24 작성자 (`QUIET_RELATIONS`, `path_query` 로는 따라간다). 상세 화면이 속성 줄·특수 구역으로 이미 보이는 그룹은 `RELATED_EXCLUDE`, 왼쪽 내용 칸으로 올라오는 카드와 "+ …" 동작은 `MAIN_GROUPS`, 그룹 순서는 `GROUP_ORDER`. 상세 화면은 바로 이어진 카드에 나온 기록을 따라가서 얻는 카드에서 뺀다(`related(once=True)`: 수주로 생긴 프로젝트의 제안). 지식 사본은 그대로 모두 적는다 (2027-01-01).
 - **지식 사본의 "## 연결" 에 적지 않는 관계** (`UNMIRRORED`): R37~R40(업무 보고는 팀 내부 보고), R56~R58(다른 부서 영업 데이터), R59~R62(계약 기록은 보안팀 검토 전이라 사본을 만들지 않는다). 사본 카드는 R3·R19·R21·R22 도 따로 적거나 빼고 적는다 (`knowledge.CARD_EXCLUDE`).
 - **화면 동작**: 상세 화면의 "연결된 것"(`templates/_related.html`, `relations.related_for_page`)과 사본의 "## 연결" 이 같은 조회 `ontology.related(db, 대상, viewer=…)` 를 쓴다 (보는 이름 `VIEW_LABELS`, 그룹마다 10개와 전체 건수, "모두 보기" 주소). 목록 걸러 보기 `?customer_id=` 등은 `LIST_FILTERS`(어느 관계 그룹과 뜻이 같은지, 틀린 번호는 빈 목록), 목록의 "연결" 칸은 `LIST_LINKS`(쪽의 번호만 묶어 센다), "최근 활동" 칸은 `LIST_LATEST_ACTIVITY`. 올리기 묶음에 닿는 그룹은 열 수 있는 사람만 (`origin.can_open_intake`), 팀 공유 기록은 볼 수 있는 것만 센다 (8장).
@@ -473,7 +476,7 @@
 |---|---|---|
 | 사업 방향 | 상태·합의 내용 (`STRATEGY_TRACKED_FIELDS`) | `workspace_changes` |
 | 과제 | 상태·종류·담당·기한·사업 방향 (`INITIATIVE_TRACKED_FIELDS`) | `workspace_changes` |
-| 영업기회 | 단계 / 금액·결정될 날·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) | `opportunity_stage_changes`·`opportunity_field_changes` |
+| 영업기회 | 단계 / 금액·결정될 날·담당·다음 할 일·기한·사유·수주 결재일·확정 금액·공동 수주·함께한 곳·확인 항목 (`OPPORTUNITY_TRACKED_FIELDS`) / 수주한 솔루션 | `opportunity_stage_changes`·`opportunity_field_changes`·`opportunity_won_solution_changes` |
 | 사업 모델 | 구분·개발 단계·운영 상태 (`BM_TRACKED_FIELDS`) | `bm_changes` |
 | 솔루션 | 준비 단계·분야(그때의 이름) | `solution_changes` |
 | 고객 니즈 | 상태·묶인 영업기회 | `customer_need_changes` |
@@ -495,7 +498,7 @@
 | 검사 | `tests/test_ontology.py`(정의가 모델·표·주소·코드와 맞는지, 목록 중복 정의가 없는지), `tests/test_related.py`(양방향 따라가기·보는 이름·경로 방향·확인 질문) |
 
 - **하지 않은 것 (의도)**: 물리 표·열 이름 바꾸기, 방향 JSON 의 솔루션 번호를 표로 옮기기, 따라가서 얻는 관계 저장, 이름 중복 확인(직접 등록 화면은 확인하지 않는다).
-- **새 기술은 쓰지 않는다**: 유형 34개·관계 63개·따라가서 얻는 관계 18개이고 걸음마다 SQLite IN 질의 하나라 기록 수가 늘어도 질의 수는 늘지 않는다 (시험이 본다). 그래프 DB 는 도입하지 않았다.
+- **새 기술은 쓰지 않는다**: 유형 34개·관계 64개·따라가서 얻는 관계 18개이고 걸음마다 SQLite IN 질의 하나라 기록 수가 늘어도 질의 수는 늘지 않는다 (시험이 본다). 그래프 DB 는 도입하지 않았다.
 
 ## 8. 팀 보기 범위와 지식 사본
 
@@ -511,8 +514,9 @@
 - **누가 보나**: 관리자와 "다른 팀 보기"(`users.view_all_teams`)를 켠 사람은 모두. 그 밖에는 팀이 정해지지 않은 기록 + 내 팀 기록 + 내가 만든(영업기회는 담당인, 후속 조치는 담당이 나인) 기록. 딸린 기록(AI 대화·영업기회 분석, 보고 계획 항목)은 대상 기록을 따른다.
 - **팀 대화만 다르다** (사용자 결정 2026-12-31): 관리자와 "다른 팀 보기"를 켠 사람도 자기 팀 대화만 보고, 팀이 빈 대화는 아무도 못 본다. 대화에서 만든 활동 기록(`activities.from_team_chat`)과 그 후속 조치도 같다 (`visibility.chat_work_visible`, 모든 세션에서 기본으로 뺀다).
 - **거르는 곳**: 팀 공유 기록 주소는 볼 수 없으면 GET·POST 모두 404, GET 세션의 ORM 읽기는 저절로 걸러진다. 코어 질의(연결 따라가기 걸음 `relations.Edge.pairs` 등)는 `visibility.current`·`visible_ids` 로 직접 거른다. 그래서 "연결된 것"의 건수·목록 "연결" 건수·따라가서 얻는 관계가 다른 팀 기록을 세거나 거치지 않는다. 연결 목록을 통째로 바꾸는 폼은 `visibility.relink`(볼 수 없는 연결은 남긴다). POST·AI 작업·예약 작업은 거르지 않는다.
-- **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R63 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
+- **관계·유형은 바뀌지 않는다**: 팀 보기 범위는 보는 사람 조건이지 관계가 아니다. R1~R64 과 따라가서 얻는 관계는 그대로이고 보는 사람마다 결과만 걸러진다.
 - **지식 사본은 팀 간 공유한다** (사용자 결정 2026-12-11). AI 가 읽는 `knowledge/` 사본은 거르지 않는 회사 공용 자산이고, 대신 팀 공유 기록 사본 머리에 `- 팀: B팀` 줄, 연결 줄과 "## 연결" 줄 괄호에 `(opportunities/2.md, B팀)` 처럼 팀을 적어 출처를 밝힌다 (`knowledge.KnowledgeMirror._where`, `visibility.team_name`, 사본 형식 21). 그래서 AI 답과 초안에는 다른 팀 기록 내용이 들어갈 수 있다.
+- **지난 제안의 참고** (`app/past_proposals.py`, 2027-01-01): 제안 건은 사본을 만들지 않고, 제안 방향·대화·구성안 작업이 도는 때 그 제안을 보는 사람이 모두 볼 수 있는 제안(`past_results.scope`)에서만 고른다. 다른 고객의 제안은 장 종류와 순서·솔루션 번호·사업방식·수주나 실패만, 같은 고객의 제안은 고른 방향의 제목과 한 줄 소개까지, 구성안에는 장 종류와 순서만 넘긴다. 참고한 것은 번호로 `proposals.past_refs` 에 남는다(관계가 아니라 기록). 설정 `proposal_past` 로 끈다.
 - **사본이 있는 유형**: `mirror_path` 가 있는 유형(2장 표)만 사본이 있다. 제안 건·업무 보고·본부 영업기회·입찰 공고·담당자(회사 사본의 "## 담당자" 구역)·고객 니즈(고객 사본 안)는 자기 사본이 없다. 올리기 묶음은 열 수 있는 사람이 정해져 있어 적지 않는다.
 - **"## 연결" 갱신**: 솔루션·고객·파트너·프로젝트·영업기회·사업 모델·사업 방향·과제 카드는 맨 아래 "## 연결" 에 저장된 관계와 건너서 연결된 것을 그룹마다 8개까지 경로와 함께 적는다. 관계가 바뀌면 `resync_related` 가 한 걸음 닿는 사본을 다시 쓰고, 따라가서 얻는 구역은 그 카드가 다시 쓰일 때와 `rebuild-knowledge` 때 맞춰진다. 사본 형식이 바뀌면 `knowledge.KNOWLEDGE_FORMAT` 을 올린다.
 
@@ -525,7 +529,7 @@
 - **태그·적용 가능 유형**은 쉼표·자유 글이라 글자 검색만 된다. 독립 대상으로 묶어 보기는 하지 않았다.
 - **이름 중복**: 직접 등록 화면은 이름 중복을 확인하지 않는다 (같은 회사는 다른 이름·중복 정리·합치기로 사람이 정리한다). 리서치 주제에도 중복 규칙이 없다.
 - **입찰 공고·발주계획은 잇지 못한다**: 관계·지식 사본이 없어 다른 기록과 이어지지 않고, AI 는 그 공고의 대화 밖에서 읽지 못한다.
-- **지난 제안의 내용이 사본에 없다**: 다음 제안을 만드는 AI 가 지난 제안의 방향·구성안을 읽지 못한다.
+- **지난 제안은 사본이 없다**: 다음 제안을 만드는 AI 는 작업 때 DB 에서 고른 것만 지시문으로 받는다(8장). 다른 AI 작업(영업기회 정리, AI 대화)은 지난 제안을 읽지 못한다.
 - **AI 초안으로 채운 칸의 출처**: 솔루션 소개 초안·신규 사업 안·메모 정리를 그대로 저장하면 사람이 쓴 글과 구분되지 않는다 (AI 생성 표시는 등록 경로 기준이다).
 - **조직 대상 없음**: 같은 회사는 파트너 ↔ 고객 한 쌍(R25)뿐이다.
 - **프로젝트 상태의 옛 자유 글**은 화면에 "(이전 입력)" 으로만 보이고 한꺼번에 옮기지 않는다 (사람이 정해야 한다).
@@ -580,3 +584,5 @@
 | 2027-01-01 | 여러 고객 제안에 붙인 고객도 제안한 고객으로 본다(D2·D7, 따라서 D14 "아직 제안하지 않은 솔루션"에서 빠진다). 영업기회의 니즈가 나온 활동 기록(D9)도 접촉이다. 고객 사본에 고객 니즈를 빠짐없이 적는다(사본 형식 22) |
 | 2026-12-31 | 받은 메모는 회의 전사록: 기록하면 AI가 회의록으로 보관하고, 원문은 기록한 사람만 본다 (유형 아님, `activity_transcripts`) |
 | 2027-01-01 | 영업기회 속성 **나온 곳**: 입찰 공고·본부 영업기회에서 영업기회를 만들면 유형 코드와 번호를 적는다. 관계(R)로 올리지 않는다: 두 유형은 관계·사본이 없거나 남의 건이라 연결 건수와 AI 지식 사본에 섞지 않는다. 만드는 것은 사람이고 자동으로 만들지 않는다 |
+| 2027-01-01 | **수주한 솔루션**(R64, 영업기회 → 솔루션): 검토한 솔루션(R28)과 제안한 솔루션(R14)만으로는 실제로 팔린 조합을 알 수 없어 따로 남긴다 (사용자 결정). 사람이 확인했는지를 함께 적고, 확인하지 않은 것은 그렇게 말한다. 옛 기록은 짐작해 채우지 않는다. 확인 여부와 지금 수주인지를 함께 봐야 해서 따라가지 않는 관계로 둔다. 제 이력 표가 있어 연결 이력에는 남기지 않는다 |
+| 2027-01-01 | 제안 건·프로젝트·사업 모델·계약에도 속성 **나온 곳**: 다른 기록의 "만들기"에서 시작했으면 유형 코드와 번호, 직접 만들었으면 `manual`, 계약서를 올려 만들었으면 `upload` 를 적는다. 사람에게 묻지 않고, 전에 만든 기록은 비워 두고 "모름"으로 보인다. 관계(R)로 올리지 않고 지식 사본과 AI 지시문에도 넣지 않는다: 출발한 기록은 보는 사람마다 볼 수 있는지가 다르다 |

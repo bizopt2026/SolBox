@@ -7,7 +7,7 @@
 솔박스는 회사 PC 한 대(Windows)에서 도는 파이썬 웹 서버(FastAPI)예요. 직원은 사내망에서 브라우저로 접속하고, 데이터는 그 PC 의 SQLite 파일과 `data_dir` 폴더에 있어요. AI 는 같은 PC 에 설치한 Claude CLI 를 불러서 써요. 회사 PC 는 저장소 `main` 을 pull 만 해서 새 판을 받아요.
 
 - 무엇을 하는 앱인지는 [`PRODUCT-REQUIREMENTS.md`](PRODUCT-REQUIREMENTS.md), 화면 값은 [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), 작업 규칙은 [`AI-AGENTS.md`](AI-AGENTS.md)에 있어요.
-- 업무 대상과 관계(R1~R63)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
+- 업무 대상과 관계(R1~R64)의 정의·결정 기록은 [`docs/ontology.md`](docs/ontology.md), 설치·업데이트·백업 순서는 [`docs/운영가이드.md`](docs/운영가이드.md), 업데이트 규칙은 [`docs/rules/시스템-업데이트.md`](docs/rules/시스템-업데이트.md)에 있어요.
 
 ## 1. 한눈에 보기
 
@@ -75,7 +75,7 @@ flowchart LR
 | `app/templates/` | 화면 틀 (매크로 `_macros.html`, 연결 카드 `_related.html`, 셸 `base.html`) |
 | `app/static/` | `app.css` 하나·`app.js`·`htmx.min.js`, 글꼴 Pretendard Variable 은 `static/fonts/` 에 OFL 글과 함께. 바깥 주소·CDN 을 부르지 않아요 |
 | `app/ui.py`, `notices.py`, `said.py`, `search.py`, `web_perf.py` | 화면 도우미, 결과 알림 표, 영업기회 알림을 그 기록의 값으로 쓰기와 되돌리기, 전체 검색, 캐시·압축 |
-| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R63 의 단일 정의 |
+| `app/ontology.py` (`labels.py` 는 다시 내보내기) | 대상 유형·코드 값·관계 R1~R64 의 단일 정의 |
 | `app/relations.py`, `knowledge.py`, `sources.py` | 연결 따라가기, 지식 사본, 출처 경로 → 이름·주소 |
 | `app/file_texts.py` | 솔루션·사업 방향·과제 자료에서 뽑은 글의 보관본(대상마다 하나인 `자료글.md`) 읽기·쓰기·빼기 |
 | `app/leftovers.py` | 통째로 지운 솔루션·사업 방향·과제의 올린 원본 지우기: 지울 때(`after_delete`, 파일마다 따로)와 시작할 때(`clean_at_start`, 삭제 기록과 꼭 맞는 것만). 남은 것은 `AppSetting` `leftover_originals` → 운영 경고 줄 |
@@ -96,13 +96,17 @@ flowchart LR
 | `app/candidates.py` | 리서치 자료: 솔루션 조회에서 자동으로 빼기(`do_orm_execute`), 함께 읽기(`WITH`·`included`), 목록, 미리 세기·한꺼번에 옮기기·되돌리기 |
 | `app/materials.py`, `routers/materials.py` | 리서치 자료 쓰기: 관련 자료 고르기(AI 호출 없음), 붙이기·빼기, AI 인용 기록, 쓰인 곳, 근거 상태, 고객용 제안서에서 확인하지 않은 자료 빼기, 프롬프트 울타리 |
 | `app/sent_solutions.py` | 끝난 영업기회에서 실제로 낸 솔루션(닫을 때 고른 방향의 것과 그 뒤 사람이 더하고 뺀 것). 조합(`pipeline_stats.combos`), 지난 사유(`past_results.py`), 지식 사본(`knowledge.py`)이 함께 쓰는 기준 |
+| `app/won_solutions.py` | 수주한 솔루션(R64): 이번 수주에서 남긴 것만 읽기, 미리 고르기, 저장, 되돌리기, 변경 이력 글 |
 | `app/past_results.py` | 같은 솔루션의 지난 수주·실패 사유(정해진 이름만)를 제안 지시문에, 고객용 파일에서는 뺌 |
+| `app/past_proposals.py` | 지난 제안의 방향과 장 순서를 작업 때 DB 에서 골라 제안 지시문에, 참고한 번호 기록(`proposals.past_refs`), 결과에서 다른 기록의 이름 거르기 |
+| `app/our_name.py` | 우리 회사 이름의 영문과 한글 표기 (`deck_company` 하나에서). 이름을 거를 때 우리 이름을 남기는 데 씀 |
 | `app/research_materials.py` | 리서치 자료의 나온 조사(`seen`), 비슷한 자료 찾기와 묶기, 보관, 담기 되돌리기, 조사를 지우기 전에 항목 글 떠 두기(`keep_items`) |
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 할 일 목록(후속 조치·영업기회를 한 목록으로)과 만들던 제안은 `today_work`(그다음 다섯 줄은 `next_rows`), 맨 위 "지금 할 일" 하나는 `home.do_now`, 올해 수주는 `goals.progress` 그대로, 다음 할 일과 영업기회 줄의 말은 `next_step`(`todo_line`, `NextStep.when`·`parts`). 질의 수는 기록 수와 무관 |
 | `app/proposals.py` | 제안 건 |
 | `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 비었을 때의 말(`missing`). 화면은 `_new_customer.html` |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
+| `app/record_sources.py` | 제안·프로젝트·사업 모델·계약의 "나온 곳": 만들기 화면이 나를 값(`start`), 저장할 때 확인(`read`), 보는 사람이 볼 수 있을 때만 이름과 링크(`view`), 지우기·합치기 때 번호 정리(`forget`·`merge`) |
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델(신규 사업 포함)·리서치 자료·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/next_step_sources.py` | 입찰 공고·본부 영업기회의 지금 할 일(`for_bid`·`for_dept`)과, 사업 모델·사업 방향·리서치 자료 상세가 띠를 더 자세히 말하는 규칙(`for_bm`·`for_strategy`·`for_material`: `next_step.for_*` 의 값을 받아 바꿈). `NextStep` 과 `_next_step.html` 을 그대로 씀. 과제와 영업기회는 `visibility.visible_rows` 로 거른 것만 셈. 읽기만 함 |
@@ -177,6 +181,7 @@ flowchart LR
 | `backup_dir` (기본 `data_dir` 옆 `backups`) | 매일·업데이트마다 백업: `app.db`(SQLite 온라인 백업) + `uploads/` + `decks/` + `reports/`, `backup_keep_days`(기본 14일) 보관 |
 | `app.db` 의 '27 목표 칸 (2026-12-15) | 영업기회 결재일·확정 금액·품의 근거·공동 수주·함께 수주한 곳, 제안 건 사업성 검토 완료일 (`opportunities`·`proposals`, 시작 때 `migrate` 가 더함) |
 | `opportunities.source_type`·`source_id` (2027-01-01) | 영업기회가 나온 입찰 공고나 본부 영업기회 (유형 코드와 번호, 제약 없음). 비어도 되는 칸이고 시작 때 `migrate` 가 더해요. 85번 코드로도 열려요 |
+| `proposals`·`projects`·`bms`·`contracts` 의 `source_type`·`source_id` (2027-01-01) | 그 기록이 시작된 곳 (유형 코드와 번호, 또는 `manual`·`upload`, 제약 없음). 비어도 되는 칸이고 시작 때 `migrate` 가 더해요. 전에 만든 기록은 비어 있어요. 85번 코드로도 열리고 저장돼요 |
 | `solutions.candidate_since` (2026-12-31) | 비면 솔루션, 날짜가 있으면 리서치 자료(그때부터). 표를 나누지 않아 번호·연결·자료·대화가 그대로예요. 시작 때 `migrate.add_missing_columns` 가 더하고 값은 건드리지 않아요. 한꺼번에 옮긴 기록(번호들·시각·복사본 위치)은 `app_settings` 의 `candidates_moved` |
 | `material_uses` (2026-12-31) | 리서치 자료 하나와 쓰는 기록 하나가 한 줄 (`target_type`·`target_id`, 제약 없는 번호). `attached_at` 사람이 붙임, `cited_at`·`cited_places` AI 가 인용한 때와 자리, `excluded_at` 사람이 뺌, `note` 붙인 이유. 자료를 지우면 함께, 대상을 지우면 `materials` 의 flush 처리기가 지워요. 옛 버전은 읽지 않아요. |
 | `solutions.candidate_shelved_at`·`candidate_memo` (2026-12-31) | 리서치 자료를 보관한 때(비면 쓰는 자료)와 사람이 덧붙인 메모. 시작 때 `migrate.add_missing_columns` 가 더해요 |
@@ -244,6 +249,7 @@ flowchart LR
 | 2026-12-31 | 리서치 자료: 3번 `candidates.py`, 5번 새 칸 `solutions.candidate_since`(시작 때 `migrate` 가 더함, 되돌린 옛 버전에서는 읽지 않아 다시 솔루션으로 보임), 화면 `/research/candidates…`, 명령줄 `candidates-undo` | 리서치 자료 PR |
 | 2026-12-31 | 리서치 자료 쓰기: 3번 `materials.py`, 5번 새 표 `material_uses`(시작 때 만들어짐), 주소 `POST /materials/{유형}/{번호}/add·remove`, `/dept-opportunities/{번호}/points/{자료}/apply·discard`. 제안·본부 영업기회·AI 대화 프롬프트에 자료 구역 | 리서치 자료 쓰기 PR |
 | 2027-01-01 | 3번 `past_results.py`. DB 변경 없음 | 지난 결과 PR |
+| 2027-01-01 | 3번 `past_proposals.py`, 5번 새 칸 `proposals.past_refs`(JSON, 비어 있을 수 있음, 시작 때 `migrate` 가 더함. 옛 코드는 읽지 않음), 설정 `proposal_past`. 옛 자료 변환 없음 | 지난 제안 참고 PR |
 | 2026-12-31 | 리서치 자료 쓰기 2: 새 표·주소 없음. `BM.ideas[].why_now`, `opportunity_insights.briefing.action_materials`, `reports.snapshot.market_trend` 칸(JSON 안, 옛 값에는 없음), `bm_ideas`·`opportunity_review` 프롬프트의 자료 구역 | 리서치 자료 쓰기 2 PR |
 | 2026-12-31 | 리서치 화면: 3번 `research_materials.py`·`research_view.py`, 5번 새 표 `candidate_items`(표 `material_uses` 의 틀도 함께)와 새 칸 둘(시작 때 저절로), 주소 `/research/runs/{번호}/read`, `…/candidate/undo`, `/research/candidates/{번호}/preview·use·shelf·memo` | 리서치 화면 PR |
 | 2027-01-01 | 3번 `need_texts.py`: 사본 형식 22(시작 때 한 번 다시 만듦). DB 변경 없음 | AI 재료 PR |
@@ -303,3 +309,6 @@ flowchart LR
 | 2027-01-01 | `guards.hold`: 되돌리기가 쓰기 잠금을 먼저 잡고 다시 읽은 뒤 판단함(보는 것과 지우는 것 사이에 다른 저장이 끼지 못함). 지워진 기록에 잇는 저장도 "지운 기록" 안내(`guards.is_gone_error`). DB 변경 없음 | 되돌리기와 저장이 겹칠 때 PR |
 | 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |
 | 2027-01-01 | `next_step.PROJECT_OVER`, `lineage.AmountNote.pair`, `/opportunities/{id}/edit?open=links`, `_form_fields.html` 의 `editing`(고치기도 `link_picker`), `app.js` 의 체크 목록 찾기가 접힌 목록까지 찾음. DB·폼 이름 변경 없음 | 여섯 번째 채점 작은 고침 PR |
+| 2027-01-01 | 3번 `won_solutions.py`, `GET·POST /opportunities/{번호}/won-solutions`, `/close` 의 `won_pick`·`won_first`·`won_solution_ids`. 표 `opportunity_won_solutions`·`opportunity_won_solution_changes` 와 빈 값 허용 칸 `opportunities.won_solutions_state` 를 더함 | 수주한 솔루션 PR |
+| 2027-01-01 | 3번 `record_sources.py`, 5번 네 표의 `source_type`·`source_id`(비어도 되는 칸), 만들기 폼의 숨은 칸 `from_source`. 주소는 그대로 | 제안·프로젝트·사업 모델·계약의 나온 곳 PR |
+| 2027-01-01 | `won_solutions.wins_of`: 솔루션 상세가 이번 수주에서 이 솔루션을 남긴 영업기회를 볼 수 있는 것만 보임. DB 변경 없음 | 200번 글 고침 PR |

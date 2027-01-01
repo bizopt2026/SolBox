@@ -64,6 +64,14 @@ opportunity_solutions = Table(
     Column("solution_id", ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True),
 )
 
+# 수주할 때 실제로 들어간 솔루션 (2027-01-01, R64). 검토한 솔루션(R28)과 따로 둔다: 읽고 쓰는 법은 app/won_solutions.py
+opportunity_won_solutions = Table(
+    "opportunity_won_solutions",
+    Base.metadata,
+    Column("opportunity_id", ForeignKey("opportunities.id", ondelete="CASCADE"), primary_key=True),
+    Column("solution_id", ForeignKey("solutions.id", ondelete="CASCADE"), primary_key=True),
+)
+
 # 영업기회에 이어진 담당자 (영업 D, R52). 같은 고객의 담당자만 잇는다 (응용 규칙: app/contacts.py)
 opportunity_contacts = Table(
     "opportunity_contacts",
@@ -287,6 +295,8 @@ class Project(Stamped, Base):
     memo: Mapped[str] = mapped_column(String, default="")
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id"), nullable=True)  # 프로젝트가 따르는 BM (옛 DB 에는 migrate 가 제약 없이 더한다)
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만들 때 만든 사람의 팀, guards 가 채운다. 비면 모두가 본다: app/visibility.py)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     customer: Mapped[Customer] = relationship(back_populates="projects")
     bm: Mapped[BM | None] = relationship(back_populates="projects")
@@ -314,6 +324,8 @@ class BM(Stamped, Base):
     plan_input: Mapped[dict] = mapped_column(JSON, default=dict)  # AI 기획 입력 (분야·니즈·솔루션·사업방식·요청 메모)
     ideas: Mapped[list] = mapped_column(JSON, default=list)  # AI 안 목록 (app/bm_plan.py 가 다듬어 넣는다)
     active_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 진행 중인 AI 안 만들기 작업 (끝나면 비운다)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     @property
     def pick_label(self) -> str:
@@ -378,6 +390,9 @@ class Opportunity(Stamped, Base):
     won_approval_ref: Mapped[str] = mapped_column(String, default="", server_default="")  # 품의 근거 (문서 이름·번호 메모)
     joint_win: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", active_history=True)  # 공동 수주 표시
     joint_with: Mapped[str] = mapped_column(String, default="", server_default="", active_history=True)  # 함께 수주한 곳 (부서·영업채널 이름)
+    # 수주한 솔루션(`won_solutions`)을 남겼는가 (2027-01-01, ontology.WON_SOLUTION_STATES). 비어 있으면 안 적은 것이다 (옛 기록은 짐작해 채우지 않는다)
+    won_solutions_state: Mapped[str | None] = mapped_column(String, nullable=True, active_history=True)
+    won_solutions_saved = False  # 이번에 저장하는 중인가 (칸이 아니다: `won_solutions.save` 가 켜고 guards 가 이력을 남긴 뒤 끈다)
     # 이 영업기회가 나온 바깥 정보 (2027-01-01, app/opportunity_sources.py): 유형 코드 "bid_notice"·"dept_opportunity" 와 그 번호. 직접 만들었거나 옛 기록이면 비어 있다
     source_type: Mapped[str | None] = mapped_column(String, nullable=True)
     source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 응용 수준 키 (유형이 둘이라 제약이 없다)
@@ -390,6 +405,7 @@ class Opportunity(Stamped, Base):
     bm: Mapped[BM | None] = relationship(back_populates="opportunities")
     project: Mapped[Project | None] = relationship()
     solutions: Mapped[list[Solution]] = relationship(secondary=opportunity_solutions, back_populates="opportunities")
+    won_solutions: Mapped[list[Solution]] = relationship(secondary=opportunity_won_solutions)  # 수주한 솔루션 (R64). `won_solutions_state` 와 함께 읽는다
     activities: Mapped[list[Activity]] = relationship(secondary=activity_opportunities, back_populates="opportunities")
     proposals: Mapped[list[Proposal]] = relationship(back_populates="opportunity")
     contracts: Mapped[list[Contract]] = relationship(secondary="opportunity_contracts", back_populates="opportunities")  # 관련 계약 (R61, 2026-12-21)
@@ -532,6 +548,21 @@ class OpportunityFieldChange(Base):
     evidence: Mapped[str] = mapped_column(Text, default="", server_default="")  # AI 제안을 반영한 줄의 근거 문장 (영업 B). 옛 DB 는 migrate 가 칸을 더한다
 
     opportunity: Mapped[Opportunity] = relationship(back_populates="field_changes")
+
+
+class OpportunityWonSolutionChange(Base):
+    """수주한 솔루션(R64)을 남기거나 고친 저장 한 번 (2027-01-01). guards 가 단계 이력과 같은 때로 남긴다.
+    값은 "남긴 방식:솔루션 번호들"(예: picked:3,7), 안 적은 것은 빈 글 (`won_solutions.parse`). 이름은 넣지 않는다."""
+
+    __tablename__ = "opportunity_won_solution_changes"
+    field = "won_solutions"  # `history.differs` 가 묶는 이름 (칸이 아니다)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    opportunity_id: Mapped[int] = mapped_column(ForeignKey("opportunities.id", ondelete="CASCADE"), index=True)
+    old_value: Mapped[str] = mapped_column(Text, default="", server_default="")
+    new_value: Mapped[str] = mapped_column(Text, default="", server_default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    changed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
 
 class OpportunityCheck(Base):
@@ -982,7 +1013,10 @@ class Proposal(Stamped, Base):
     group_name: Mapped[str] = mapped_column(String, default="")  # 여러 고객 제안의 대상 그룹 이름 (예: 전국 지자체)
     bm_id: Mapped[int | None] = mapped_column(ForeignKey("bms.id", ondelete="SET NULL"), nullable=True)  # 여러 고객 제안의 신규 사업 (BM)
     business_types: Mapped[str] = mapped_column(String, default="")  # 검토 사업방식 (0..3, 쉼표로 이은 코드). 만들 때 영업기회·BM 에서 가져오고 바꿀 수 있다. 베타 Y
+    past_refs: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # AI 가 참고한 지난 제안과, 글에서 가려낼 이름의 기록 (번호만: app/past_proposals.py). 옛 제안 건은 비어 있다
     feasibility_done_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # 사업성 검토 완료일 ('27 목표 제안사업 기획 건수, app/goals.py)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     @property
     def business_type_codes(self) -> list[str]:
@@ -1646,6 +1680,8 @@ class Contract(Stamped, Base):
     review_log: Mapped[list] = mapped_column(JSON, default=list)  # 검토 이력 (검토 의견 저장 때 저절로) [{at, by, version, version_name, summary}]
     status_log: Mapped[list] = mapped_column(JSON, default=list)  # 상태 이력 [{at, by, from, to}]
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True)  # 팀 공유 기록의 팀 (만든 사람의 팀, guards 가 채운다)
+    source_type: Mapped[str | None] = mapped_column(String, nullable=True)  # 나온 곳의 종류 (비면 모름, app/record_sources.py)
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 그 기록의 번호 (직접 입력이거나 지워졌으면 비어 있다)
 
     customer: Mapped[Customer | None] = relationship()
     partner: Mapped[Partner | None] = relationship()

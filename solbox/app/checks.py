@@ -20,6 +20,8 @@ NO_LINK_NOTE = f"{NO_LINK}, 확인 필요"  # 링크 없는 동향
 NUMBER_UNVERIFIED = "출처 자료에서 확인되지 않은 숫자"
 EFFECT_UNVERIFIED = "출처 자료에서 확인되지 않은 기대 효과"
 PRICE_MIXED = "규격별 가격 확인"  # 두 규격의 가격을 섞은 범위, 다른 규격의 가격 (`proposals.price_spec_notes`)
+OTHER_RECORD = "다른 기록의 이름"  # 참고한 지난 제안에서 왔을 수 있는 이름 (`past_proposals.Names`)
+PAST_NUMBER = "지난 제안의 숫자"
 WEB_RESEARCH_CHECK = "웹 조사 자료: 원문 확인"  # 출처에 웹 리서치 사본이 있는 장 (웹 숫자가 고객용 장에 그대로 들어가지 않게)
 
 
@@ -62,6 +64,18 @@ def is_price_mixed(text: str) -> bool:
 def price_mixed_value(text: str) -> str:
     """`price_mixed` 문구가 가리키는 가격."""
     return str(text or "").partition("'")[2].partition("'")[0]
+
+
+def other_record(name: str) -> str:
+    return f"{OTHER_RECORD}: {name}"
+
+
+def is_other_record(text: str) -> bool:
+    return str(text or "").startswith(f"{OTHER_RECORD}: ")
+
+
+def past_number(numbers) -> str:
+    return f"{PAST_NUMBER}: {', '.join(numbers)}. 지금도 맞는지 확인해 주세요"
 
 
 def effect_unverified(text: str) -> str:

@@ -53,7 +53,7 @@ WON_SAVED_PROJECT = WON_SAVED.replace("저장됐어요. ", "저장됐어요. 프
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "만들었어요."),
-    "stage_kept": ("warn", "되돌리지 않았어요. 단계를 바꾼 뒤에 메모나 결재일, 금액이 바뀌었어요. 그래도 바꾸려면 단계를 직접 골라 주세요."),
+    "stage_kept": ("warn", "되돌리지 않았어요. 단계를 바꾼 뒤에 메모나 결재일, 금액, 수주한 솔루션이 바뀌었어요. 그래도 바꾸려면 단계를 직접 골라 주세요."),
     "stage_moved": ("warn", "그 사이 단계가 바뀌어 옮기지 않았어요. 지금 단계를 보고 다시 골라 주세요."),
     "thingz_disconnected": ("ok", "띵즈 연결을 끊었어요. 띵즈가 더는 메모를 보낼 수 없어요."),
     # 사업기획 (2026-11-27)
@@ -203,6 +203,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_next_saved": ("ok", "할 일을 적었어요."),
     "opp_next_done": ("ok", "할 일을 끝냈어요."),
     "opp_same": ("ok", "바뀐 것이 없어요. 적어 둔 그대로예요."),
+    "opp_won_solutions": ("ok", "수주한 솔루션을 남겼어요. 분석의 \"함께 수주된 솔루션\"에 쓰여요."),
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),

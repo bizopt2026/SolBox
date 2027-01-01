@@ -3,6 +3,7 @@
 <section class="card linked" aria-labelledby="h-linked">
   <h2 id="h-linked">이어진 것</h2>
   <nav class="bizflow" aria-label="사업 흐름"><dl class="ki">
+    <div class="ki-row" data-row="source"><dt>{{ ont.prop("proposal", "source") }}</dt><dd>{{ source_value(source) if source.record else source.name }}</dd></div>
     {% if grp %}<div class="ki-row"><dt>대상</dt><dd>{{ target_name(proposal) }}{% if proposal.group_customers %} · 보낼 고객 {{ proposal.group_customers | length }}곳{% endif %}</dd></div>
     {% if proposal.bm %}<div class="ki-row"><dt>신규 사업</dt><dd><a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a></dd></div>{% endif %}
     {% elif proposal.customer_id %}<div class="ki-row"><dt>고객</dt><dd><a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a></dd></div>{% endif %}

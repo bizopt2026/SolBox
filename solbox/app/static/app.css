@@ -1679,6 +1679,7 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 var(--s
 .job-failed p { margin: 0 0 var(--s2); }
 .deck-notes { display: grid; gap: var(--s2); }
 .deck-notes p { margin: 0; }
+.deck-cut ul { display: grid; gap: var(--s2); margin: var(--s2) 0 0; padding-left: var(--s4); }
 .deck-outline-old p { margin: 0 0 var(--s15); }
 .deck-outline-old form { margin: 0; }
 .job-steps { display: block; white-space: normal; }
@@ -1854,6 +1855,15 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .reason-chips label:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-deep); font-weight: var(--fw-strong); }
 .reason-chips label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .reason-pick.has-error .reason-chips label { border-color: var(--bad-line); }
+/* 수주한 솔루션 (2027-01-01): 수주 화면과 고치는 화면의 고르는 칸, 상세의 "맞아요" 한 줄 */
+.won-pick .help { margin: 0 0 var(--s2); }
+.won-pick .reason-chips label { max-width: 100%; overflow-wrap: anywhere; }
+.won-more { margin-top: var(--s2); }
+.won-more > summary { color: var(--brand); font-size: var(--fs-note); cursor: pointer; }
+.won-more .picker { margin-top: var(--s2); }
+.ki-row[data-row="won_solutions"] > dd { white-space: normal; }  /* 공통 dd 의 pre-wrap 이면 틀의 줄바꿈이 빈 줄로 보인다 */
+.won-sure { margin: var(--s1) 0 0; font-size: var(--fs-note); font-weight: var(--fw-text); }
+@media (max-width: 600px) { .won-pick .reason-chips label, .won-sure button.linklike { min-height: var(--tap); } .won-more > summary { padding: var(--s3) 0; } }
 
 /* ---- 영업 A 단계: 영업기회 목록·상세 ---- */
 .stale-chip { display: inline-flex; align-items: center; gap: var(--s1); }

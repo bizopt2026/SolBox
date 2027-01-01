@@ -31,6 +31,7 @@ from sqlalchemy.orm import object_session
 from app.ai.queue import fail_stale_running, jobs_ahead, start_workers, stop_workers
 from app.ai.runner import ClaudeRunner
 from app.config import Settings
+from app import our_name, past_proposals
 from app.db import Base, make_engine, make_session_factory
 from app.knowledge import KnowledgeMirror, rebuild_if_stale
 from app.models import AIJob, Intake, Team
@@ -596,7 +597,7 @@ def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(title="솔박스", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)  # 주소 목록 화면은 열지 않는다 (2027-01-01). 시험은 `app.openapi()` 를 바로 부른다
     app.state.settings = settings
     app.state.engine = engine
-    app.state.session_factory = make_session_factory(engine)
+    app.state.session_factory = make_session_factory(engine, {"our_names": our_name.spellings(settings.deck_company, settings.deck_company_aliases)})
     app.state.mirror = KnowledgeMirror(settings.knowledge_dir)
     app.state.runner = ClaudeRunner(settings.claude_cmd, settings.knowledge_dir)
 
@@ -719,6 +720,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.templates.env.globals["material_infos"] = lambda obj, ids: materials.infos(object_session(obj), ids)
     app.state.templates.env.globals["withheld_slides"] = materials.withheld
     app.state.templates.env.globals["leans_unverified"] = lambda p: materials.leans_unverified(object_session(p), p)
+    app.state.templates.env.globals["customer_cuts"] = lambda p: past_proposals.cuts(object_session(p), p)
     app.state.templates.env.globals["customer_title"] = lambda p: materials.customer_title(object_session(p), p)
     app.state.templates.env.globals["dept_search_view"] = lambda sol: _dept_search_view(object_session(sol), sol)  # 솔루션 상세 "AI가 찾은 본부 건" 카드
     app.state.templates.env.globals["alignment_view"] = lambda obj: alignment_rules.view(object_session(obj), obj)

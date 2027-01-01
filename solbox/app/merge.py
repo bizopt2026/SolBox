@@ -20,7 +20,7 @@ from datetime import date, datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app import aliases, backup, candidates, same_company, team_chat
+from app import aliases, backup, candidates, record_sources, same_company, team_chat
 from app.models import (
     Contact,
     Activity, Contract, Customer, CustomerNeed, DuplicateDismissal, DeptOpportunity, IntakeFile, Opportunity, Partner, Project, Proposal, ReportPlanItem, Solution, User, AIThread,
@@ -384,6 +384,7 @@ def _move(db: Session, kind: str, keep, absorb) -> None:
             partner.customer = keep
     db.execute(update(IntakeFile).where(IntakeFile.target_type == kind, IntakeFile.target_id == absorb.id).values(target_id=keep.id))
     db.execute(update(AIThread).where(AIThread.target_type == kind, AIThread.target_id == absorb.id).values(target_id=keep.id))  # AI 동료 대화도 남는 쪽으로
+    record_sources.merge(db, kind, keep.id, absorb.id)
     if kind in team_chat.TARGETS:
         team_chat.merge_targets(db, kind, keep.id, absorb.id)
     db.flush()
