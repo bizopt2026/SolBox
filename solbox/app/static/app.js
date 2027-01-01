@@ -1804,7 +1804,7 @@
   document.querySelectorAll("details[data-known]").forEach(function (row) {
     var el = row.querySelector("select, input:not([type=hidden]), textarea");
     if (!el) return;
-    var same = function () { return el.tagName === "SELECT" ? !el.options.length || !!(el.options[el.selectedIndex] || {}).defaultSelected || (el.selectedIndex === 0 && !el.querySelector("option[selected]")) : el.value === el.defaultValue; };
+    var same = function () { return el.type === "checkbox" ? el.checked === el.defaultChecked : el.tagName === "SELECT" ? !el.options.length || !!(el.options[el.selectedIndex] || {}).defaultSelected || (el.selectedIndex === 0 && !el.querySelector("option[selected]")) : el.value === el.defaultValue; };
     if (!same()) row.open = true;
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });

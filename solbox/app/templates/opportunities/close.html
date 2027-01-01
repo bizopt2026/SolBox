@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, form_error, rev_fields, text_field, more_summary %}
+{% from "_macros.html" import page_header, form_error, rev_fields, text_field, more_summary, known %}
 {% from "opportunities/_joint.html" import joint_fields with context %}
 {% set stage_name = ont.OPPORTUNITY_STAGES[stage] %}
 {% set action_name = josa(stage_name, "으로/로") ~ " 바꾸기" %}
@@ -14,11 +14,10 @@
       <label for="f-note">{{ ont.prop("opportunity", "close_note") }} <span class="muted">(선택)</span></label>
       <textarea id="f-note" name="note" rows="3" maxlength="{{ note_max }}">{{ note }}</textarea>
     </div>{% endmacro %}
-<form method="post" action="/opportunities/{{ opp.id }}/close" class="form-page close-form">
+<form method="post" action="/opportunities/{{ opp.id }}/close" class="form-page ask close-form">
   {{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}
   <input type="hidden" name="stage" value="{{ stage }}">
   {% if back %}<input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="qs" value="{{ qs }}">{% endif %}
-  <section class="card stack close-card boxed">
     <fieldset class="reason-pick{{ ' has-error' if err_at == 'reason' }}"{% if err_at == 'reason' %} aria-invalid="true" aria-describedby="e-reason"{% endif %}>
       <legend>{{ "왜 이겼나요?" if winning else "왜 놓쳤나요?" }} <span class="req">꼭 적기</span></legend>
       {% if not winning %}<p class="muted help">다음 제안에서 참고해요.</p>{% endif %}
@@ -27,14 +26,13 @@
       </div>
       {% if err_at == 'reason' %}<p class="field-err" id="e-reason">{{ error }}</p>{% endif %}
     </fieldset>
-    {% if winning %}{# 결재일과 금액을 여기서 같이 적으면 한 번에 끝난다. 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
+    {% if winning %}{# 묻는 것은 까닭 하나다. 아는 금액과 아직 모를 수 있는 결재일·공동 수주는 글로 보이고 누르면 칸이 된다 (입력 쉽게 2). 결재일이 비면 채워 둔 예상 금액은 저장하지 않고, 고쳐 쓴 금액은 저장한다 (`opps.parse_win_date`) #}
     <div class="fgrid">
-      {{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="결재한 해의 실적에 들어가요. 아직이면 비워 둬요.") }}
-      {{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}
-      {{ joint_fields(win.joint_win, win.joint_with, error) }}
+      {% call known("수주 금액", (win.won_amount ~ (" (예상 금액)" if win.guess else "")) if win.won_amount else "아직 안 적었어요", "won_amount", error, "바꾸기" if win.won_amount else "적기") %}{{ text_field("수주 금액", "won_amount", win.won_amount, error=error, placeholder="예: 3.5억", help=WON_GUESS if win.guess else none) }}{% endcall %}
+      {% call known("결재일", (win.won_approved_on | string) if win.won_approved_on else "아직이에요. 적으면 그해 실적에 들어가요", "won_approved_on", error, "바꾸기" if win.won_approved_on else "적기") %}{{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", win.won_approved_on, type="date", error=error, help="결재한 해의 실적에 들어가요. 아직이면 비워 둬요.") }}{% endcall %}
+      {% call known("공동 수주", ("네. " ~ win.joint_with) if win.joint_win and win.joint_with else ("네" if win.joint_win else "아니에요"), "joint_with", error) %}{{ joint_fields(win.joint_win, win.joint_with, error) }}{% endcall %}
     </div>
     {% else %}{{ note_field() }}{% endif %}
-  </section>
   {% if winning %}
   <details class="formsec form-more" id="more"{% if note or err_at == "project_name" or (offer_project and not make_project) %} open{% endif %}>
     {{ more_summary("메모" ~ ((" · " ~ ont.label("project")) if offer_project else "")) }}
@@ -49,8 +47,9 @@
     {% endif %}
     </div>
   </details>
-  {% if offer_project %}<p class="muted close-too">저장하면 {{ ont.label("project") }}도 함께 만들어요.</p>{% endif %}
   {% endif %}
-  <div class="row savebar"><button type="submit" class="{{ 'danger danger-fill' if stage == ont.OPPORTUNITY_STAGE_LOST else 'primary' }}">{{ action_name }}</button> <a class="button" href="{{ cancel_url }}">취소</a></div>
+  <div class="row savebar go">
+    <p class="after-save">{% if winning %}{% if offer_project %}<span class="close-too">저장하면 {{ ont.label("project") }}도 함께 만들어요.</span> {% endif %}다음은 계약서를 준비해요.{% else %}까닭을 남기고 진행 중인 영업기회에서 빼요.{% endif %}</p>
+    <button type="submit" class="{{ 'danger danger-fill' if stage == ont.OPPORTUNITY_STAGE_LOST else 'primary' }}">{{ action_name }}</button> <a class="button ghost" href="{{ cancel_url }}">그만두기</a></div>
 </form>
 {% endblock %}
