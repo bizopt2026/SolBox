@@ -1,7 +1,7 @@
 {# 홈 할 일 한 줄 (today_work.build 의 줄): 때 · 할 일(누르면 그 기록)과 어디서 나온 일인지 · 할 동작 하나.
    후속 조치의 "끝냈어요"는 후속 조치 목록의 "완료"와 같은 토글 경로(POST)라 되돌리기가 같이 붙는다. 영업기회의 글과 버튼은 상세의 띠와 같다 (next_step.todo_line): 폼을 펴는 것은 그 띠로 가는 링크, 단계를 옮기는 것은 띠처럼 바로 보낸다 (되돌리기는 상세에서).
    파란 버튼은 맨 위 "지금 할 일" 하나뿐이라 줄의 버튼은 모두 보통이다. 이름이 같은 버튼이 여럿이라 읽기용 이름에 대상을 붙인다. 담당 받기는 모두 보기 화면이 맡는다 #}
-{% macro take_form(f) %}<form method="post" action="/follow-ups/bulk" class="todo-act"><input type="hidden" name="ids" value="{{ f.id }}"><input type="hidden" name="action" value="mine"><button type="submit" class="button" aria-label="내 담당으로 받기: {{ f.task | truncate(60) }}">내 담당으로 받기</button></form>{% endmacro %}
+{% macro take_form(f) %}<form method="post" action="/follow-ups/bulk" class="todo-act"><input type="hidden" name="ids" value="{{ f.id }}"><input type="hidden" name="action" value="mine"><input type="hidden" name="unowned" value="1"><button type="submit" class="button" aria-label="내 담당으로 받기: {{ f.task | truncate(60) }}">내 담당으로 받기</button></form>{% endmacro %}
 {# 담당이 정해지지 않은 후속 조치 한 줄 (모두 보기의 "내 할 일"): 줄마다 "담당 없음"과 받기 버튼. 내 이름 글만 있고 계정이 안 이어진 것은 그 글을 보인다 #}
 {% macro take_row(f) %}
 <li class="fu todo long-act" id="take-{{ f.id }}">
