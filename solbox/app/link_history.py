@@ -227,6 +227,13 @@ def _other(r: LinkChange, code: str, oid: int) -> tuple[str, int]:
     return (r.b_type, r.b_id) if (r.a_type, r.a_id) == (code, oid) else (r.a_type, r.a_id)
 
 
+def opportunity_rows(db: Session, code: str, oid: int) -> list[tuple[LinkChange, int]]:
+    """이 기록을 영업기회와 잇거나 뺀 이력 줄 모두: [(줄, 영업기회 번호)]."""
+    rows = db.scalars(select(LinkChange).where(or_((LinkChange.a_type == code) & (LinkChange.a_id == oid) & (LinkChange.b_type == "opportunity"),
+                                                   (LinkChange.b_type == code) & (LinkChange.b_id == oid) & (LinkChange.a_type == "opportunity"))))
+    return [(r, _other(r, code, oid)[1]) for r in rows]
+
+
 def rows_for(db: Session, obj, limit: int = ontology.LINK_HISTORY_RECENT) -> list[dict]:
     """이 기록이 낀 연결 이력 (최신이 위): [{"when", "action", "label", "other", "url", "by", "source"}].
     상대를 볼 수 없는 줄은 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""

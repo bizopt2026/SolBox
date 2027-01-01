@@ -5,7 +5,7 @@ import re
 import pytest
 
 from app import notices, ontology
-from app.models import Opportunity, Proposal
+from app.models import Opportunity, Proposal, Solution
 from tests.test_easy_forms import _known, _shown
 from tests.test_easy_forms_2 import _form
 from tests.test_next_step_screens import _fields, _opp, world  # noqa: F401  (world 는 고정 장치)
@@ -89,6 +89,8 @@ def test_no_open_opportunity_draws_no_row_and_the_link_wins(world, db):
 @pytest.mark.parametrize("mine_open", [True, False])
 def test_saving_counts_only_what_i_can_see(app, db, more, mine_open):
     """저장할 때도 화면과 같은 보기 범위로 센다: 화면에 없는 건 때문에 되묻지 않는다."""
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     w = _world(app, db)
     kim, mine, theirs, c = _login(app, "kim"), w["A"]["opportunity"], w["B"]["opportunity"], w["cust"]
     if not mine_open:
@@ -143,17 +145,17 @@ def test_upload_says_one_thing_a_line(world):
     assert len(lines) == 3 and re.fullmatch(r"한 번에 \d+개, 하나에 \d+MB까지", lines[1]) and lines[2].startswith("음성 파일은")
 
 
-# ---- 결정될 것 같은 날 ----
+# ---- 결정될 날 ----
 
-def test_the_date_is_asked_in_plain_words_and_listed_as_before(world, db):
+def test_the_date_has_one_plain_name_everywhere(world, db):
     me, o = world["me"], _opp(db, world, next_step="")
-    ask, short, prop = ontology.TERMS["expected_close_ask"], ontology.TERMS["expected_close_short"], ontology.prop("opportunity", "expected_close")
-    assert (ask, short, prop) == ("결정될 것 같은 날", "예상 날짜", "예상 수주일")
+    prop = ontology.prop("opportunity", "expected_close")
+    assert prop == ontology.TERMS["expected_close_ask"] == "결정될 날"
     for url in ("/opportunities/new", f"/opportunities/{o.id}/edit"):
         form = _form(me.get(url).text)
-        assert re.search(rf'<label for="f-expected_close">{ask}', form) and f"목록에는 {prop}로 보여요." in form, url
+        assert re.search(rf'<label for="f-expected_close">{prop}', form) and "고객이 결정할 것 같은 날이에요." in form, url
     form = _form(me.get("/opportunities/new").text)
-    assert f"금액 · {short} · 다음 할 일" in form and form.index('name="amount"') < form.index('name="expected_close"') < form.index('name="next_step"')
+    assert f"금액 · {prop} · 다음 할 일" in form and form.index('name="amount"') < form.index('name="expected_close"') < form.index('name="next_step"')
     assert prop in me.get("/opportunities").text and prop in me.get(f"/opportunities/{o.id}").text
     me.post(f"/opportunities/{o.id}", data={**_fields(me.get(f"/opportunities/{o.id}/edit").text, f"/opportunities/{o.id}"), "expected_close": "2027-03-02"})
     db.expire_all()

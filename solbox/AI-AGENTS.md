@@ -80,7 +80,7 @@ AI 코딩 에이전트(Claude Code 등)가 이 저장소에서 솔박스를 고�
 - 한 묶음은 한 번만 저장돼요(두 번 눌러도, 동시에 눌러도 기록이 한 벌만).
 - 고객·파트너를 이름으로 찾거나 새로 만들 때는 `ai.tasks.name_key(이름, 모델)`(언급 종류로는 `rel_key`)로 견줘요: ㈜·(주)·주식회사·공백·기호·대소문자를 무시해요. `normalize_name(이름)` 만 쓰면 "㈜한빛"이 새 고객이 돼요.
 - 메모의 고객 이름을 잇는 화면·저장은 `app/customer_links.py` 를 써요: 비슷하거나 둘 이상과 맞는 이름은 저절로 잇지 않고 사람이 고르게 해요.
-- 만들기 화면에서 고객을 새로 등록하는 칸은 `_new_customer.html` 의 `customer_select` 와 `app/new_customer.py` 를 써요. `read` 로 읽고, 다른 칸의 검사가 모두 끝난 뒤 마지막에 `make` 를 부르고 한 번에 커밋해요. 돌아올 주소를 받는 방식은 쓰지 않아요.
+- 만들기 화면에서 고객을 새로 등록하는 칸은 `_new_customer.html` 의 `customer_select` 와 `app/new_customer.py` 를 써요. `read` 로 읽고, 다른 칸의 검사가 모두 끝난 뒤 마지막에 `make` 를 부르고 한 번에 커밋해요. 돌아올 주소를 받는 방식은 쓰지 않아요. 고객이 비었을 때의 말은 `new_customer.missing` 으로 만들어요.
 - 기록을 통째로 지울 때 올린 원본은 커밋한 뒤 `leftovers.after_delete` 로만 지워요(예외 없이 알림 코드를 돌려줘요). 라우터에서 원본을 직접 `unlink`·`rmtree` 하지 않아요. 시작 때 저절로 지우는 조건은 `app/leftovers.py` 맨 위 글과 `docs/rules/대상과-데이터.md` 에 있고, 느슨하게 바꾸지 않아요.
 - DB가 원본, `knowledge/` 는 사본이에요. 저장·수정·삭제 뒤에는 커밋 후 사본을 갱신해요(`KnowledgeMirror`). 단 솔루션·사업 방향·과제 자료에서 뽑은 글은 원본 옆의 `자료글.md`(`uploads/solutions/<번호>/`, `uploads/workspaces/<종류>/<번호>/`, `app/file_texts.py`)가 원본이에요: 자료 파일에는 나중에 DRM 이 걸릴 수 있으니 다시 읽지 말고 `KnowledgeMirror.keep_file_text` 로 남긴 글을 써요.
 - AI 도구 분리: 지식 폴더를 읽는 작업은 `Read/Glob/Grep` 만, 웹 조사는 `WebSearch/WebFetch` 만 쓰고, 한 작업에 둘을 섞지 않아요(`assert_tool_separation`). 웹 조사의 작업 폴더는 빈 `research_work` 예요.

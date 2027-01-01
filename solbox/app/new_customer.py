@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from fastapi import Form
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import customer_links, korean
@@ -85,6 +86,11 @@ def read(db: Session, pick: str, name: str, seen: str, field: str = "customer_id
     if not pick and name == seen:  # "새 고객으로 만들기"를 골라 둔 것을 사람이 풀었다: 고객을 고르지 않은 것이다
         return Draft("", name, ask, prefix=prefix)
     return Draft(new, name, ask, wanted=True, prefix=prefix)
+
+
+def missing(db: Session, error: FieldError) -> FieldError:
+    """고객을 정하지 않고 저장했을 때의 오류: 고를 고객이 한 곳도 없으면 고르라고 하지 않고 이름을 적으라고 한다."""
+    return NAME_MISSING if db.scalar(select(Customer.id).limit(1)) is None else error
 
 
 @dataclass(frozen=True)

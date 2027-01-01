@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import deck_art, guards, labels, materials, next_step, ontology, outline_export, outline_view
+from app import deck_art, guards, labels, materials, next_step, ontology, outline_export, outline_view, slide_edit, slide_text
 from app import notices
 from app.guards import Rev, rev_form
 from app.db import get_db
@@ -20,7 +20,7 @@ from app.models import Proposal, User
 from app.redraw import redraws
 from app.ai.gate import require_ai_on
 from app.ai.queue import queue_position
-from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, next_open_slide, slide_sources, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines, step_states
+from app.proposals import MAX_SLIDES, NO_SOURCE_NOTE, contact_lines, start_job, target_name, check_items, display_title, next_open_slide, slide_sources, handled, save_outline, slide_check_state, slide_from_form, slide_to_form, changed_lines, step_states
 from app.routers._common import NOT_FOUND, get_or_404
 from app.sources import SourceLookup
 from app.security import require_user
@@ -74,8 +74,16 @@ def _back(p: Proposal, index: int, renumber: bool = False, notice: str = "") -> 
     return RedirectResponse(notices.with_notice(url, notice) if notice else url, status_code=303)
 
 
+def _note(slide: dict, item: str, text: str) -> str | None:
+    """화면이 보낸 확인 항목. 화면이 낡아 번호와 글이 맞지 않으면 None: 엉뚱한 항목을 바꾸지 않는다."""
+    notes = slide.get("needs_check") or []
+    n = int(item) if item.isascii() and item.isdigit() and len(item) <= 6 else -1
+    # 브라우저는 폼 값의 줄바꿈을 CRLF 로 보내므로 줄바꿈을 맞춰 비교한다
+    return notes[n] if 0 <= n < len(notes) and notes[n].replace("\r\n", "\n") == text.replace("\r\n", "\n") else None
+
+
 def _after_check(p: Proposal, index: int, done: str, what: str = "") -> RedirectResponse:
-    """확인함을 누른 뒤: 그 장에 남은 것이 없으면 다음 확인할 장을 펴고, 다 확인했으면 맨 위의 다음 할 일(PPT 만들기)로. 확인을 취소했으면 그 장에 머문다."""
+    """맞아요, 비워 두고 넘어가기를 누른 뒤: 그 장에 남은 것이 없으면 다음 확인할 장을 펴고, 다 확인했으면 맨 위의 다음 할 일(PPT 만들기)로. 확인을 취소했으면 그 장에 머문다."""
     target = next_open_slide(p.outline, index) if done == "1" else index
     did = f"did={index}.{what}" if what and target != index else ""  # 그 장이 접히므로, 접힌 줄 밑에 "되돌리기" 를 보인다
     if target is None:
@@ -83,13 +91,13 @@ def _after_check(p: Proposal, index: int, done: str, what: str = "") -> Redirect
     return RedirectResponse(f"/proposals/{p.id}/outline?open={target}{'&' + did if did else ''}#slide-{target}", status_code=303)
 
 
-def _next(request: Request, db: Session, p: Proposal):
-    """맨 위 지금 할 일: 제안 상세와 같은 띠 (`outline_view.strip`). 이 화면을 여는 버튼(구성안 보기)은 뺀다."""
+def _next(request: Request, db: Session, p: Proposal, here: bool):
+    """맨 위 지금 할 일: 제안 상세와 같은 띠 (`outline_view.strip`). 이 화면을 여는 버튼(구성안 보기)은 뺀다. `here`: 확인할 곳이 이미 펴져 있다."""
     settings, user = request.app.state.settings, getattr(request.state, "user", None)
     if user is None:
         return None
     ai_off = not settings.ai_worker_enabled
-    ns = outline_view.strip(next_step.for_proposals(db, user, [p], settings.decks_dir, ai_off=ai_off).get(p.id), p, ai_off)
+    ns = outline_view.strip(next_step.for_proposals(db, user, [p], settings.decks_dir, ai_off=ai_off).get(p.id), p, ai_off, here)
     return replace(ns, secondary=None) if ns is not None and ns.secondary is not None and ns.secondary.href == f"/proposals/{p.id}/outline" else ns
 
 
@@ -104,22 +112,22 @@ def _export_text(db: Session, p: Proposal, user: User) -> str:
 
 
 @redraws
-def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None, edit: bool = False, did: str = ""):
-    """구성안 화면. `conflict`·`submitted` 가 있으면 그 장의 폼은 저장하지 않은 충돌 상태(쓴 값 그대로 + 알림)로 그린다."""
+def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | None, status_code: int = 200, conflict=None, submitted: dict | None = None, edit: bool = False, did: str = "", late: str = ""):
+    """구성안 화면. `late` 는 그사이 장이 바뀌어 저장하지 못한 글 (고친 장 위에 보인다). `conflict`·`submitted` 가 있으면 그 장의 폼은 저장하지 않은 충돌 상태(쓴 값 그대로 + 알림)로 그린다."""
     slides = p.outline["slides"]
     busy = p.active_job is not None and p.active_job.status in ontology.JOB_ACTIVE
     cards = []
     user, src = getattr(request.state, "user", None), SourceLookup(db, ui=True)
-    guide = None if outline_view.is_old_form(p.outline) else outline_view.Guide(db, user, p, src)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다
+    guide = None if outline_view.is_old_form(p.outline) else outline_view.Guide(db, user, p, src, request.app.state.settings.knowledge_dir)  # 예전 양식은 다시 만들기를 먼저 권한다: 확인하는 법을 적지 않는다
     for i, s in enumerate(slides):
         checks = check_items(s.get("needs_check"), s.get("checked"))
-        spots: dict[str, str] = {}  # {칸의 원글: 자리 이름}: "글 보기" 가 가리키는 곳
+        spots: dict[str, str] = {}  # {칸의 원글: 자리 이름}: "이 장에서 보기" 가 가리키는 곳
         for c in checks:
             line = guide.line(c["text"], s, slide_sources(s)) if guide is not None else None
             at = line.spot.at if line is not None else ""
             c.update(unsupported=outline_view.unsupported(c["text"]), guide=line, at=spots.setdefault(at, f"s{i}-at{len(spots)}") if at else "", noted=outline_view.noted(c["text"], line))
         card = {"index": i, "slide": s, "form": slide_to_form(s), "state": slide_check_state(s), "rev": guards.slide_rev(p, s),
-                "checks": checks, "by_index": sorted(checks, key=lambda c: c["index"]), "unchecked": sum(1 for c in checks if not c["checked"]), "sources": slide_sources(s),
+                "checks": checks, "unchecked": sum(1 for c in checks if not c["checked"]), "sources": slide_sources(s),
                 "mark": outline_view.Marker([c["text"] for c in checks if not c["checked"]], spots)}
         if conflict is not None and i == open_index and submitted is not None:
             card.update(form=submitted, conflict=conflict)
@@ -130,7 +138,7 @@ def _outline_page(request: Request, db: Session, p: Proposal, open_index: int | 
         request, "proposals/outline.html", status_code=status_code, proposal=p, title=display_title(p), cards=cards, open_index=open_index, busy=busy,
         position=queue_position(db, p.active_job) if busy else 0,
         export_text=_export_text(db, p, request.state.user) if getattr(request.state, "user", None) is not None else "",
-        ns=_next(request, db, p) if not busy else None, steps=_steps(p), src=src, edit_open=edit, just_done=outline_view.done(p, did), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
+        late=late, ns=_next(request, db, p, open_index is not None and open_index < len(cards) and cards[open_index]["unchecked"] > 0) if not busy else None, steps=_steps(p), src=src, edit_open=edit, just_done=outline_view.done(p, did), can_add=len(slides) < MAX_SLIDES, slide_kinds=labels.SLIDE_KINDS,
         cover_arts=[(a.id, a.name) for a in deck_art.ARTS], chart_types=ontology.CHART_TYPES, slide_variants=ontology.SLIDE_VARIANTS,
         variant_help=ontology.SLIDE_VARIANT_HELP, deck_sections=[x.get("name") for x in (p.outline or {}).get("sections") or [] if isinstance(x, dict)] or list(ontology.DEFAULT_SECTIONS), diagram_types=ontology.DIAGRAM_TYPES, diagram_help=ontology.DIAGRAM_TYPE_DESCRIPTIONS, quadrants=list(ontology.MATRIX_QUADRANTS),
     )
@@ -204,36 +212,50 @@ def check_item(
     if done not in ("0", "1"):
         raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않아요.")
     slide = slides[index]
-    notes = slide.get("needs_check") or []
-    n = int(item) if item.isascii() and item.isdigit() and len(item) <= 6 else -1
-    # 브라우저는 폼 값의 줄바꿈을 CRLF 로 보내므로 줄바꿈을 맞춰 비교한다
-    if not 0 <= n < len(notes) or notes[n].replace("\r\n", "\n") != text.replace("\r\n", "\n"):  # 화면이 낡았으면 엉뚱한 항목을 바꾸지 않는다
+    text = _note(slide, item, text)
+    if text is None:
         raise HTTPException(status_code=404, detail="없는 확인 항목이에요.")
-    text = notes[n]
     checked = [t for t in slide.get("checked") or [] if t != text]
     slides[index] = {**slide, "checked": checked + [text] if done == "1" else checked}
     save_outline(db, p, slides)
-    return _after_check(p, index, done, str(n))
+    return _after_check(p, index, done, item)
 
 
-@router.post("/slides/{index}/check-all")
-def check_all(
-    proposal_id: int, index: int, done: str = Form("1"), seen: list[str] = Form(default=[]),
+@router.post("/slides/{index}/spot")
+def answer_spot(
+    proposal_id: int, index: int, request: Request, item: str = Form(""), text: str = Form(""), act: str = Form(""), value: str = Form(""), rev: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    """한 장의 확인 항목을 모두 확인함으로 표시하거나 모두 비운다. `seen` 은 화면에서 본 항목들: 지금과 다르면 표시하지 않고 그 장을 다시 보인다."""
+    """확인할 곳 하나를 그 자리에서 고치거나(fix) 빼거나(cut) 적는다(add). 저장하면 그곳은 본 것으로 센다. 바꾸기 전의 장은 "되돌리기" 용으로 남는다 (`save_outline` 의 `undo`).
+    화면에서 본 장(`rev`)이 그사이 바뀌었으면 저장하지 않고, 적은 글을 보여 준다."""
     p, slides = _load_for_edit(db, proposal_id, index)
-    if done not in ("0", "1"):
-        raise HTTPException(status_code=400, detail="확인 여부가 올바르지 않아요.")
-    slide = slides[index]
-    notes = [t for t in slide.get("needs_check") or [] if isinstance(t, str)]
-    if done == "1" and [t.replace("\r\n", "\n") for t in seen] != [t.replace("\r\n", "\n") for t in notes]:
+    if act not in outline_view.ACTS:
+        raise HTTPException(status_code=400, detail="무엇을 할지 올바르지 않아요.")
+    old, typed = slides[index], slide_edit.clean(value)
+    note = _note(old, item, text)
+    if note is None or rev != guards.slide_rev(p, old):
         db.rollback()
-        return _back(p, index, notice="slide_checks_changed")
-    before = any(t in (slide.get("checked") or []) for t in notes)
-    slides[index] = {**slide, "checked": list(dict.fromkeys(notes)) if done == "1" else []}
-    save_outline(db, p, slides)
-    return _after_check(p, index, done, "rest" if before else "all")
+        return _outline_page(request, db, p, index, status_code=409, late=typed or "-")
+    if act != "cut" and not typed:
+        return _back(p, index, notice="slide_spot_empty")
+    if len(typed) > slide_edit.VALUE_MAX:
+        raise HTTPException(status_code=400, detail=f"한 번에 {slide_edit.VALUE_MAX}자까지 적을 수 있어요.")
+    spot = slide_text.find(old, note)
+    place = slide_edit.find(old, spot.at, spot.piece) if spot.piece else None
+    if act == "add" and place is None and spot.kind == slide_text.MISSING:
+        new = slide_edit.add(old, "" if outline_view.asks(note) else spot.text, typed)
+    elif place is None or (act == "cut" and not slide_edit.can_cut(old, *place)):
+        raise HTTPException(status_code=400, detail="이 문장만 바꿀 수 없어요. 글 고치기에서 고쳐 주세요.")
+    else:
+        new = slide_edit.cut(old, *place) if act == "cut" else slide_edit.fix(old, *place, typed)
+    if not outline_view.still_there(new, note, typed):
+        new["needs_check"] = [t for t in old["needs_check"] if t != note]
+        new["handled"] = handled(old) + 1
+    slides[index] = {**materials.recheck(old, new), **({"handled": new["handled"]} if "handled" in new else {})}
+    save_outline(db, p, slides, undo={"index": index, "slide": old, "act": act})
+    target = index if slide_check_state(slides[index])["level"] != "clear" else next_open_slide(p.outline, index)
+    page = f"/proposals/{p.id}/outline?" + (f"open={target}&" if target is not None else "") + f"did={index}.{act}"
+    return RedirectResponse(page + (f"#slide-{target}" if target is not None else "#to-check"), status_code=303)
 
 
 @router.post("/slides/{index}/delete")
@@ -304,17 +326,20 @@ def rewrite_slide(
 
 @router.post("/slides/{index}/undo")
 def undo_slide(
-    proposal_id: int, index: int,
+    proposal_id: int, index: int, at: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    """마지막 한 장 AI 다시 쓰기를 되돌린다. 그 뒤에 구성안을 다른 방법으로 저장했으면 되돌릴 것이 없다 (`save_outline` 이 지운다)."""
+    """마지막으로 바꾼 한 장(AI 다시 쓰기, 문장 하나 고치기·빼기·적기)을 되돌린다. `at` 은 화면이 본 저장 시각: 지금 것과 같을 때만 되돌린다."""
     p, slides = _load_for_edit(db, proposal_id, index)
     undo = p.outline.get("slide_undo") or {}
+    if p.outline_updated_at is None or at != p.outline_updated_at.isoformat():
+        db.rollback()
+        return _back(p, index, notice="slide_undo_late")
     if undo.get("index") != index or not isinstance(undo.get("slide"), dict):
         raise HTTPException(status_code=400, detail=NO_UNDO)
     slides[index] = undo["slide"]
     save_outline(db, p, slides)
-    return _back(p, index, notice="slide_restored")
+    return _back(p, index, notice="slide_put_back" if undo.get("act") else "slide_restored")
 
 
 @router.get("/export")

@@ -11,7 +11,7 @@ from pptx import Presentation
 from app import checks, materials, ontology
 from app.ai.proposal_tasks import directions_prompt
 from app.knowledge import KnowledgeMirror
-from app.models import Proposal, ProposalMessage
+from app.models import Proposal, ProposalMessage, Solution
 from app.proposals import internal_deck_path, plain_title
 from tests.conftest import make_proposal_world, outlined_proposal, refining_proposal, sample_outline
 from tests.test_materials import OPEN, SHUT, material, survey
@@ -60,6 +60,8 @@ def test_picker_on_new_and_edit_forms(app, user_client, db, settings, world):
 
 
 def test_group_proposal_keeps_picked_materials(app, user_client, db, world):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     user_client.post("/proposals", data={"target_kind": "group", "group_name": "가상 그룹", "material_ids": [world[0].id]})
     assert materials.attached_ids(db, "proposal", db.query(Proposal).one().id) == [world[0].id]
 
@@ -320,7 +322,7 @@ def checked_slide(client, db, settings, world):
     path = materials.path_of(world[1].id)
     client.post(f"/proposals/{p.id}/outline/slides/1", data={"kind": "bullets", "title": "제목", "bullets": "가: 나", "sources": path})
     db.expire_all()
-    client.post(f"/proposals/{p.id}/outline/slides/1/check-all", data={"done": "1", "seen": p.outline["slides"][1]["needs_check"]})
+    client.post(f"/proposals/{p.id}/outline/slides/1/check", data={"item": "0", "text": p.outline["slides"][1]["needs_check"][0], "done": "1"})
     db.expire_all()
     assert materials.withheld(p.outline) == []
     return p, path
@@ -459,7 +461,7 @@ def test_checked_cover_or_a_new_cover_title_gives_the_title(app, user_client, db
     db.commit()
     assert materials.withheld(p.outline) == [0]
     assert materials.customer_title(db, p) == plain_title(p)
-    user_client.post(f"/proposals/{p.id}/outline/slides/0/check-all", data={"done": "1", "seen": p.outline["slides"][0]["needs_check"]})
+    user_client.post(f"/proposals/{p.id}/outline/slides/0/check", data={"item": "0", "text": p.outline["slides"][0]["needs_check"][0], "done": "1"})
     db.expire_all()
     assert materials.customer_title(db, p) == BAD_TITLE and all("31.7" in text for text in customer_files(user_client, db, settings, p)[0])
     user_client.post(f"/proposals/{p.id}/outline/slides/0", data={"kind": "cover", "title": "요금 인상에 대비하는 제안", "needs_check": ""})

@@ -31,7 +31,7 @@ def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client
         html = user_client.get(f"{path}/{obj.id}").text
         assert re.search(r'<div class="dgrid(?: mix)?">', html) and '<div class="dmain">' in html, path
         if path == "/bms":  # 새 모양 (2027-01-01): 이어진 것이 없으면 옆 단은 핵심 정보만이고, 기록 정보는 "더 보기" 안
-            assert 'class="card key-info"' in html and "main-rel" in html and "작성자" in html.split('id="more"')[1]
+            assert 'class="card key-info"' in html and "main-rel" in html and "적은 사람" in html.split('id="more"')[1]
             continue
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         # 연결 그룹은 왼쪽 내용 칸의 카드(main-rel, 빈 것은 한 장 empty-rels)가 맡고, 옆 칸 "연결된 것" 은 다른 기록으로 이어진 것이 있을 때만 있다
@@ -39,7 +39,7 @@ def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client
         assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or path in ("/customers", "/activities", "/bms", "/solutions", "/opportunities", "/partners", "/projects", "/needs"), path
         if path in NEW_LOOK:  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
             aside = html.split('id="more"')[1]
-        assert "기록 정보" in aside and "작성자" in aside
+        assert "기록 정보" in aside and "적은 사람" in aside
 
 
 def test_header_actions_respect_delete_permission(user_client, db):
@@ -96,7 +96,7 @@ def test_won_opportunity_leads_to_convert_and_works(user_client, db):
     from app.models import Contract
     o.won_approved_on = date(2027, 1, 5)
     o.contracts = [Contract(name="계약", customer_id=o.customer_id)]
-    db.commit()  # 품의 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
+    db.commit()  # 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
     assert f'class="button primary" href="/opportunities/{o.id}/convert"' in user_client.get(f"/opportunities/{o.id}").text
     assert user_client.get(f"/opportunities/{o.id}/convert").status_code == 200
 

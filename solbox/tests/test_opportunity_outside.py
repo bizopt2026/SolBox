@@ -139,7 +139,7 @@ def test_dept_activity_counts_fit_the_viewer(app, db, world):
     def count(c) -> tuple[int, int, int]:
         s = screens(c)
         tile = int(re.search(r'act=1"[^>]*>.*?<strong>(\d+)건', s["dash"], re.S)[1])
-        tab = re.sub(r"<[^>]+>", " ", re.search(r'<nav class="seg" aria-label="상태">(.*?)</nav>', s["act"], re.S)[1]) if 'aria-label="상태"' in s["act"] else ""
+        tab = re.sub(r"<[^>]+>", " ", re.search(r'<nav aria-label="상태">(.*?)</nav>', s["act"], re.S)[1]) if 'aria-label="상태"' in s["act"] else ""
         return tile, s["act"].count("물류센터 구축</a>"), int((re.search(r"영업중\s+(\d+)", tab) or [0, 0])[1])
 
     before = {n: screens(c) for n, c in (("park", park), ("solo", solo))}
@@ -186,7 +186,7 @@ def test_started_elsewhere_still_shows_two_boxes_and_one_line(db, world):
         line[kind] = _filled(page)
         if kind == "bid_notice":
             assert ">새 고객으로 만들기: 새솔군청</option>" in top and "새 고객 이름 고치기" in top and _fields(page, "/opportunities")["new_customer"] == ["새솔군청"]
-    assert line == {"bid_notice": "금액 3억 5천만 원 · 메모", "dept_opportunity": f"금액 12억 원 · {ontology.TERMS['expected_close_short']} {ui.short_date(SOON, date.today())} · 솔루션 1개"}
+    assert line == {"bid_notice": "금액 3억 5천만 원 · 메모", "dept_opportunity": f"금액 12억 원 · {ontology.prop('opportunity', 'expected_close')} {ui.short_date(SOON, date.today())} · 솔루션 1개"}
 
 
 def test_dept_opportunity_memo_fill(db, settings, world):

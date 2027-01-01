@@ -53,7 +53,7 @@ def test_home_says_the_name_and_what_has_passed(user_client, db, world):
     p = Proposal(customer_id=c.id, created_by_id=kim.id); db.add(p); db.commit()
     page = _main(user_client.get("/").text)
     rows = re.findall(r'<small class="fu-src">(.*?)</small>', page)
-    assert any(re.fullmatch(r"사아공단 \d · 예상 수주일이 지났어요", r) for r in rows) and not any("만 원" in r or "1,000만" in r for r in rows)
+    assert any(re.fullmatch(r"사아공단 \d · 결정될 날이 지났어요", r) for r in rows) and not any("만 원" in r or "1,000만" in r for r in rows)
     assert "볼 수 있는 기록" not in page and "챙겨야 할" not in page and "건 보기" not in page
     assert "모두 보기 · 담당 없음 1" in page
     fold = page[page.index('id="h-cont"'):]; fold = fold[:fold.index("</details>")]
@@ -86,13 +86,12 @@ def test_new_proposal_says_ai_is_off_once(user_client, app, db, world):
     assert "breadcrumb" not in page and page.count("AI가 켜지면") + page.count("AI가 꺼") <= 1
 
 
-def test_win_page_order_and_amount_after_the_day(user_client, db, world):
+def test_win_page_order_and_amount_from_the_start(user_client, db, world):
     _, _, o = world
     page = _main(user_client.get(f"/opportunities/{o.id}/close?to=won").text)
-    marks = ["왜 이겼나요?", 'name="won_approved_on"', "비워 두면 금액은 예상으로 남아요.", "data-with-day", 'name="joint_win"', 'name="make_project"', "바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요."]
+    marks = ["왜 이겼나요?", 'name="won_approved_on"', "비워 두면 올해 실적에 아직 들어가지 않아요.", 'name="won_amount"', 'name="joint_win"', 'name="make_project"', "바꾸면 바로 저장돼요. 계약서는 나중에 올려도 돼요."]
     at = [page.index(m) for m in marks]
     assert at == sorted(at) and "breadcrumb" not in page and 'name="note"' not in page
-    js = user_client.get("/static/app.js").text
-    assert 'querySelectorAll("[data-with-day]")' in js
+    assert "사내 결재가 난 날" in page and "수주한 뒤의 일을 적을 프로젝트도 만들어요" in page
     lost = _main(user_client.get(f"/opportunities/{o.id}/close?to=lost").text)
     assert 'name="note"' in lost

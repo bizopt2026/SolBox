@@ -166,10 +166,10 @@ def test_opportunity_rows_in_order(db, world):
     s = _o(db, world, o)
     assert (s.code, s.text, s.primary.href, s.secondary.form, s.when) == ("negotiating", "결과가 나왔나요?", f"{u}/close?to=won", "next", "협상 중")
     o.expected_close = TODAY + timedelta(days=25)
-    assert _o(db, world, o).when == "협상 중 · 예상 수주일까지 25일"
-    o.expected_close = TODAY - timedelta(days=3)  # 예상 수주일이 지났으면 두 결과를 나란히 묻는다
+    assert _o(db, world, o).when == "협상 중 · 결정될 날까지 25일"
+    o.expected_close = TODAY - timedelta(days=3)  # 결정될 날이 지났으면 두 결과를 나란히 묻는다
     s = _o(db, world, o)
-    assert (s.tone, s.when, s.primary.href, s.secondary.href) == ("warn", "예상 수주일이 3일 지났어요", f"{u}/close?to=won", f"{u}/close?to=lost")
+    assert (s.tone, s.when, s.primary.href, s.secondary.href) == ("warn", "결정될 날이 3일 지났어요", f"{u}/close?to=won", f"{u}/close?to=lost")
     o.expected_close = None
     o.next_step = "가격 맞추기"
     s = _o(db, world, o)
@@ -183,7 +183,7 @@ def test_opportunity_rows_in_order(db, world):
 def test_won_tasks_shrink_as_they_are_done(db, world):
     o = _opp(db, world, stage="won")
     s = _o(db, world, o)
-    assert s.code == "won_left" and s.when == "수주를 축하해요 · 수주 마무리 0/3" and s.parts == ("품의 결재일을 적어요", "적으면 실적에 들어가요.") and s.primary.form == "win"
+    assert s.code == "won_left" and s.when == "수주를 축하해요 · 이어서 할 것" and s.parts == ("결재일을 적어요", "적으면 실적에 들어가요.") and s.primary.form == "win"
     assert [t.done for t in ns.won_state(db, world["hana"], o)] == [False, False, False]
     o.won_approved_on = TODAY
     assert _o(db, world, o).primary.href == f"/contracts/upload?opportunity_id={o.id}"
@@ -239,6 +239,29 @@ def test_solution_uses_only_my_proposals(db, world):
     db.commit()
     step = ns.for_solutions(db, world["hana"], [s])[s.id]
     assert (step.code, step.primary.href) == ("no_opportunity", f"/opportunities/new?proposal_id={p.id}")
+    p.opportunity_id = _opp(db, world).id
+    db.commit()
+    assert ns.for_solutions(db, world["hana"], [s])[s.id].code == "propose"
+
+
+def test_a_held_solution_does_not_ask_for_a_new_proposal(db, world):
+    """보류한 솔루션: 만들던 제안만 이어 하고, 없으면 멈춘 것이라고만 말한다 (파란 버튼 없음). 단계를 되돌리면 다시 제안을 권한다."""
+    s = world["solution"]
+    s.stage = "hold"
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.primary, step.secondary, step.when, step.short) == ("closed", None, None, "보류", "보류")
+    assert step.parts == ("지금은 멈춘 솔루션이에요", "다시 쓰려면 아래에서 준비 단계를 골라요.")
+    p = _prop(db, world)
+    p.solutions = [s]
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.primary.href, step.secondary) == ("proposal_open", f"/proposals/{p.id}", None)
+    p.status = "deck"
+    db.commit()
+    step = ns.for_solutions(db, world["hana"], [s])[s.id]
+    assert (step.code, step.secondary) == ("no_opportunity", None)
+    s.stage = "survey"
     p.opportunity_id = _opp(db, world).id
     db.commit()
     assert ns.for_solutions(db, world["hana"], [s])[s.id].code == "propose"

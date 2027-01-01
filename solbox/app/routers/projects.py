@@ -68,7 +68,7 @@ def _parse(
         return values, BAD_STATUS
     cid = parse_id(values["customer_id"])
     if not new and (cid is None or db.get(Customer, cid) is None):
-        return values, CUSTOMER_REQUIRED
+        return values, new_customer.missing(db, CUSTOMER_REQUIRED)
     values["customer_id"] = None if new else cid
     if bm_id is not None:
         values["bm_id"] = bm_id.strip()

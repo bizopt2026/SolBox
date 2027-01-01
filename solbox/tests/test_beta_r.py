@@ -22,7 +22,7 @@ TYPES = {  # 경로, 모델, 이름 칸
     "partner": ("/partners", Partner, {"name": "{n}"}),
 }
 
-LINE_LISTS = ("customer", "partner", "solution")
+LINE_LISTS = ("customer", "partner", "solution", "activity")
 
 
 def _make(db, kind, name, origin_type, origin_id=None):

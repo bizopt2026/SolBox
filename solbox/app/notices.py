@@ -38,12 +38,12 @@ def _ro(word: str) -> str:
     return "으로"
 
 
-def _activity_created(value: str) -> Notice | None:
-    """활동 기록을 저장한 뒤 (모양 규칙 7-9 다의 4): 내가 맡은 할 일이 홈에 몇 건 보이는지와, 고른 영업기회에 이은 니즈. 값 = 내 할 일 수.니즈 수(.이은 니즈 수)."""
+def _activity_created(value: str, where: str = "은 홈에 보여요.") -> Notice | None:
+    """활동 기록을 저장한 뒤 (모양 규칙 7-9 다의 4): 내가 맡은 할 일이 몇 건이고 어디에서 보는지(`where`: 홈에 보이지 않으면 후속 조치)와, 고른 영업기회에 이은 니즈. 값 = 내 할 일 수.니즈 수(.이은 니즈 수)."""
     parts = value.split(".")
     if len(parts) not in (2, 3) or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
         return None
-    todo = f" 할 일 {int(parts[0])}건은 홈에 보여요." if int(parts[0]) else ""
+    todo = f" 할 일 {int(parts[0])}건{where}" if int(parts[0]) else ""
     joined = f" 니즈 {int(parts[2])}건은 고른 영업기회에 붙였어요." if len(parts) == 3 and int(parts[2]) else ""  # 저장한 것과 이은 것을 한 알림에서 말한다
     return Notice("ok", "기록을 저장했어요." + todo + joined)
 
@@ -126,9 +126,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
     "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
-    "dept_briefing_started": ("ok", "AI 업셀링 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
+    "dept_briefing_started": ("ok", "AI 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
-    "dept_themes_started": ("ok", "업셀링 테마 찾기를 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
+    "dept_themes_started": ("ok", "함께 제안할 테마를 찾기 시작했어요. 보통 1~2분 안에 끝나고, 결과는 이 화면에 보여요."),
     "dept_theme_drafted": ("ok", "AI 추천 초안에 담았어요. 각 건의 상세에서 확인하고 반영해 주세요."),
     "dept_theme_none": ("warn", "담을 건이 없어요 (이미 후보로 붙었거나 솔루션을 쓸 수 없게 된 건이에요)."),
     "dept_pick_drafted": ("ok", "AI 추천 초안에 담았어요. 그 건의 상세에서 확인하고 반영해 주세요."),
@@ -145,6 +145,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "memo_again": ("warn", "이미 정리 중이거나 기록한 메모예요. 새로 만들지 않았어요."),
     "review_already": ("ok", "이미 확인한 회의록이에요."),
     "review_changed": ("warn", "그 사이 회의록이 바뀌었어요. 다시 읽고 확인함을 눌러 주세요."),
+    "memo_now_short": ("warn", "그사이 메모가 짧아졌어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
+    "memo_see_short": ("warn", "아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
@@ -164,15 +166,15 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "direction_selected": ("ok", "방향을 골랐어요."),
     "deck_built": ("ok", "PPT가 나왔어요. 내려받아 고객에게 전해요."),
     "deck_built_check": ("ok", "PPT가 나왔어요. 확인하고 보내요."),  # 확인할 곳이 남아 있을 때
-    "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중이에요. 끝나면 'PPT 만들기'를 다시 눌러 주세요."),
-    "deck_old": ("warn", "이 PPT 파일은 고객용·내부 검토용으로 나누기 전에 만든 것이라 내려받을 수 없어요. 아래에서 '다시 만들기'를 눌러 주세요."),
+    "deck_restyle": ("warn", "이 구성안은 새 양식(섹션·목차·장 모양·아이콘) 이전에 만든 것이라, 새 양식으로 구성안을 다시 만드는 중이에요. 끝나면 맨 위에서 PPT를 만들어 주세요."),
+    "deck_old": ("warn", "이 PPT 파일은 고객용·내부 검토용으로 나누기 전에 만든 것이라 내려받을 수 없어요. 맨 위의 'PPT 다시 만들기'를 눌러 주세요."),
     "target_saved": ("ok", "제안 대상을 저장했어요."),
     "slide_saved": ("ok", "슬라이드를 저장했어요."),
     "slide_added": ("ok", "슬라이드를 만들었어요."),
     "slide_moved": ("ok", "슬라이드 순서를 바꿨어요."),
     "slide_deleted": ("ok", "슬라이드를 지웠어요."),
     "slide_restored": ("ok", "AI가 다시 쓰기 전의 장으로 되돌렸어요."),
-    "pdf_built": ("ok", "PDF 를 만들었어요. 'PDF 미리보기'로 열어 보세요."),
+    "pdf_built": ("ok", "PDF 를 만들었어요. 'PDF로 받기'를 누르세요."),
     "pdf_failed": ("error", "PDF 를 만들지 못했어요. PPT 는 그대로 쓸 수 있어요 (관리자는 logs\\app.log 에서 원인을 볼 수 있어요)."),
     "pdf_unavailable": ("warn", "이 서버 PC 에는 PDF 로 바꿀 프로그램(PowerPoint 또는 LibreOffice)이 없어요."),
     "guide_closed": ("ok", "처음 안내를 닫았어요. 쓰는 법은 도움말에서 언제든 볼 수 있어요."),  # 홈 (2027-01-01)
@@ -188,20 +190,23 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_handed": ("ok", "다른 팀에 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요."),
     "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),
     "activity_customer": ("ok", "고객을 정했어요."),
-    "slide_checks_changed": ("warn", "그 사이 확인할 곳이 바뀌었어요. 아래에서 다시 읽고 눌러 주세요."),
+    "slide_spot_empty": ("warn", "적은 글이 없어요. 글을 적고 저장해 주세요."),
+    "slide_put_back": ("ok", "되돌렸어요."),
+    "slide_undo_late": ("warn", "그사이 구성안이 바뀌어 되돌릴 수 없어요."),
     "activity_customer_gone": ("warn", "그 사이 고객이 정해졌어요. 바꾸려면 고치기에서 바꿔 주세요."),
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "할 일을 적었어요."),
     "opp_next_done": ("ok", "할 일을 끝냈어요."),
+    "opp_same": ("ok", "바뀐 것이 없어요. 적어 둔 그대로예요."),
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),
     "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 할 일을 끝냈어요."),
-    "fu_bulk_none": ("warn", "고른 남은 후속 조치가 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
-    "fu_mine_all": ("ok", "후속 조치를 내 할 일로 가져왔어요."),
+    "fu_bulk_none": ("warn", "고른 것 가운데 남은 할 일이 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
+    "fu_mine_all": ("ok", "내 할 일로 가져왔어요."),
     "fu_unmine": ("ok", "되돌렸어요. 담당이 처음대로 돌아왔어요."),
-    "fu_mine_none": ("warn", "바꿀 후속 조치가 없어요. 이미 담당이 정해졌을 수 있어요."),
+    "fu_mine_none": ("warn", "받을 할 일이 없어요. 이미 담당이 정해졌을 수 있어요."),
     "busy": ("warn", "이미 AI 작업이 진행 중이에요."),
     # AI 동료 칸 (AI 코워크 ②)
     "cowork_applied": ("ok", "AI 제안을 반영했어요."),
@@ -312,8 +317,8 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
 
 
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
-              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요."}
-WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
+              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요.", "partner": "함께한 곳을 고쳤어요."}
+WIN_GUESS = " 금액은 예상 금액 그대로예요. 결재된 금액과 다르면 고쳐 주세요."
 
 
 def _win_notice(value: str) -> Notice | None:
@@ -328,7 +333,7 @@ def _win_notice(value: str) -> Notice | None:
         say, tone = {"now": " 올해 실적에 들어가요.", "wait": " 결재일을 적으면 실적에 들어가요."}[when], "ok"
     else:
         return None
-    if head == "alone":
+    if head in ("alone", "partner"):
         say, tone = "", "ok"
     if guess and when == "now" and head in ("won", "project"):
         say = ""  # 확인할 것(금액)이 있으면 그것만 덧붙인다
@@ -356,7 +361,7 @@ def _ai_stage_open_notice(value: str) -> Notice | None:
 def _dept_import_notice(value: str) -> Notice | None:
     """`dept_import.done`: 건수는 글에 넣지 않는다 (가져오기 화면의 이력과 대시보드가 가져오기 기록에서 읽어 보인다)."""
     if value == "done":
-        return Notice("ok", "엑셀을 가져왔어요. AI 업셀링 브리핑을 만들고 있어요.")
+        return Notice("ok", "엑셀을 가져왔어요. AI 브리핑을 만들고 있어요.")
     if value == "done_noai":
         return Notice("ok", "엑셀을 가져왔어요. AI가 꺼져 있거나 브리핑할 바뀐 건이 없어 브리핑은 만들지 않았어요.")
     return None
@@ -400,11 +405,11 @@ def _numbers(value: str, count: int) -> list[int] | None:
 
 
 def _memo_batch_notice(value: str) -> Notice | None:
-    """`<바로 저장>.<AI 정리에 건 수>.<잇지 못한 고객 이름>.<AI가 꺼져 남긴 수>` (받은 메모의 기록, 2026-12-31)."""
-    n = _numbers(value, 4)
+    """`<바로 저장>.<AI 정리에 건 수>.<잇지 못한 고객 이름>.<AI가 꺼져 남긴 수>[.<다시 볼 짧은 메모>]` (받은 메모의 기록, 2026-12-31)."""
+    n = _numbers(value, 4) or _numbers(value, 5)
     if n is None:
         return None
-    saved, queued, unlinked, off = n
+    saved, queued, unlinked, off, unseen = (*n, 0)[:5]
     parts = []
     if queued:
         parts.append(f"메모 {queued}건을 AI가 회의록으로 정리하고 있어요. 창을 닫아도 저장돼요.")
@@ -414,7 +419,9 @@ def _memo_batch_notice(value: str) -> Notice | None:
         parts.append(f"고객 이름 {unlinked}건은 등록된 고객이 아니라 잇지 않았어요.")
     if off:
         parts.append(f"AI가 꺼져 있어 긴 메모 {off}건은 기록하지 않았어요.")
-    return Notice("warn" if unlinked or off else "ok", " ".join(parts)) if parts else None
+    if unseen:
+        parts.append(f"짧은 메모 {unseen}건은 아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요.")
+    return Notice("warn" if unlinked or off or unseen else "ok", " ".join(parts)) if parts else None
 
 
 def _memo_skipped_notice(value: str) -> Notice | None:
@@ -438,11 +445,11 @@ def _fu_mine_notice(value: str) -> Notice | None:
 
 
 def _review_done_notice(value: str) -> Notice | None:
-    """`<후속 조치>.<고객 니즈>` → "확인했어요. 후속 조치 2건을 저장했어요." """
+    """`<후속 조치>.<고객 니즈>` → "확인했어요. 할 일 2건을 저장했어요." """
     n = _numbers(value, 2)
     if n is None:
         return None
-    parts = [f"{name} {k}건" for name, k in (("후속 조치", n[0]), ("고객 니즈", n[1])) if k]
+    parts = [f"{name} {k}건" for name, k in (("할 일", n[0]), ("고객 니즈", n[1])) if k]
     return Notice("ok", "확인했어요." + (f" {', '.join(parts)}을 저장했어요." if parts else ""))
 
 
@@ -478,12 +485,14 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수(.영업기회에 이은 니즈 수)
+    "activity_created_list": lambda v: _activity_created(v, "은 후속 조치에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
     "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
     "bm_dev_stage": _stage_notice("bm_dev_stage"),
+    "bm_dev_stage_undone": _undone_notice("bm_dev_stage"),
 }
 
 
@@ -504,7 +513,7 @@ def lookup(code: str) -> Notice | None:
 
 def dismiss_url(request) -> str:
     """알림 닫기 링크: 지금 화면에서 `notice` 만 뺀 주소 (스크립트 없이 동작)."""
-    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev")]
+    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev", "saved")]
     return request.url.path + (f"?{urlencode(rest)}" if rest else "")
 
 

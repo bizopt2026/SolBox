@@ -14,7 +14,7 @@ from app.idparse import parse_id
 from app import business_types as bts, candidates, file_texts, impact, labels, next_step, ontology, origin, relations, solution_board, solution_fields as sfields, ui
 from app.ai.queue import enqueue, queue_position
 from app.ai.tasks import NO_READABLE_FILES_TEXTS, SolutionDraft
-from app import guards, leftovers, notices
+from app import guards, leftovers, notices, said
 from app import alignment, history
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -65,8 +65,9 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         steps = {} if "ns" in extra else detail_ctx(db, user, solution)
     else:
         steps = {"ns": next_step.for_solutions(db, user, [solution]).get(solution.id), "flow_steps": next_step.flow(db, user, solution)}
+    told = {} if candidates.is_candidate(solution) else said.for_stage(request, db, user, solution, labels.STAGES)
     return render(
-        request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra, **steps,
+        request, "research/candidate.html" if candidates.is_candidate(solution) else "solutions/detail.html", status_code=status_code, **extra, **steps, **told,
         nav_item="research" if candidates.is_candidate(solution) else None,
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
@@ -302,7 +303,7 @@ def edit_form(
 
 @router.post("/{solution_id}/stage")
 def change_stage(
-    solution_id: int, stage: str = Form(""), undo: str = Form(""), seen: str = Form(""),
+    solution_id: int, stage: str = Form(""), undo: str = Form(""), seen: str = Form(""), change: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db),
     mirror: KnowledgeMirror = Depends(get_mirror),
 ):
@@ -311,7 +312,7 @@ def change_stage(
         raise HTTPException(status_code=400, detail=BAD_STAGE)
     if candidates.is_candidate(solution):
         raise HTTPException(status_code=400, detail=NO_STAGE)
-    if guards.stage_moved(db, solution, "stage", seen, stage):
+    if guards.stage_moved(db, solution, "stage", seen, stage) or history.undo_moved(db, solution, stage, undo, change, user.id):
         return notices.redirect(f"/solutions/{solution_id}", "stage_moved")
     prev = solution.stage
     if solution.stage != stage:  # 같은 단계로 바꾸는 요청은 쓰지 않는다

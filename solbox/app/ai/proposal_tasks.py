@@ -767,7 +767,7 @@ def _slide(db: Session, input: dict, runner: ClaudeRunner, settings: Settings) -
         count=str(len(slides)), number=str(index + 1),
         direction=json.dumps(direction, ensure_ascii=False, indent=2),
         materials=material_part, rules=rules, titles=_material(titles),
-        slide=_material(json.dumps({k: v for k, v in base.items() if k != "checked"}, ensure_ascii=False, indent=1)),
+        slide=_material(json.dumps({k: v for k, v in base.items() if k not in ("checked", "handled")}, ensure_ascii=False, indent=1)),
         instruction=_material(instruction) if instruction else "(없음)",
         skills_section=skills_text,
         kind_rule=("이 장은 마무리 장입니다. `kind` 는 `closing` 그대로 쓰세요." if closing else

@@ -47,8 +47,8 @@ def _insight(db, o, verified=False):
     ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"stage": "proposing"}, "outlined", "제안 중", "만들던 제안을 이어서 써요", ["제안 이어 하기", "할 일 적기"]),
-    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 예상 수주일까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
-    ({"expected_close": T - timedelta(days=3)}, "deck", "예상 수주일이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
+    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 결정될 날까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
+    ({"expected_close": T - timedelta(days=3)}, "deck", "결정될 날이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
     ({"stage": "discovery"}, None, "발굴", "고객에게 보일 제안을 만들어요", ["제안 만들기", "할 일 적기"]),
 ])
 def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big, labels):
@@ -71,9 +71,11 @@ def test_a_stopped_one_has_no_strip_but_can_start_again(db, world, stage):
     html = _page(world, o)
     assert _strip(html) == "" and _blue(html) == []
     line = re.search(r'<p class="stage-side-now">.*?</p>', html).group(0)
-    assert _text(line) == {"lost": f"실패했어요 · 까닭: {opps.close_reason_label(o)} 다시 하려면 아래에서 단계를 누르세요", "hold": "잠시 멈췄어요 다시 하려면 아래에서 단계를 누르세요"}[stage]
+    assert _text(line) == {"lost": f"실패했어요 · 까닭: {opps.close_reason_label(o)} 다시 하려면 \"다른 단계로 바꾸기\"를 누르세요", "hold": "잠시 멈췄어요 다시 하려면 \"다른 단계로 바꾸기\"를 누르세요"}[stage]
     assert html.index("</header>") < html.index(line) < html.index('class="stage-path"')
-    assert html.split('class="stage-path"')[1].split("</form>")[0].count('name="stage" value=') == 4  # 네 단계 모두 고를 수 있다
+    other = html.split('class="stage-other"')[1].split("</form>")[0]
+    assert re.findall(r'name="stage" value="(\w+)"', other) == ["discovery", "proposing", "negotiating", *(["hold"] if stage == "lost" else [])] and "/close?to=won" in other  # 네 단계 모두 고를 수 있다
+    assert 'class="stage-next"' not in html and "data-confirm-step" not in other.split('value="hold"')[0]  # 다음 칸이 없다. 다시 하는 것은 되묻지 않는다
 
 
 # ---- 단계 길 ----
@@ -85,13 +87,14 @@ def test_the_path_says_done_now_and_when(db, world):
     db.add_all([OpportunityStageChange(opportunity_id=o.id, from_stage="", to_stage="discovery", changed_at=datetime(2026, 12, 2)),
                 OpportunityStageChange(opportunity_id=o.id, from_stage="discovery", to_stage="negotiating", changed_at=datetime(2026, 12, 30))])
     db.commit()
-    path = _page(world, o).split('class="stage-path"')[1].split("</form>")[0]
-    steps = re.findall(r'<button type="submit" class="step([^"]*)"([^>]*)>(.*?)</button>', path, re.S)
+    html = _page(world, o)
+    path = html.split('class="stage-path"')[1].split("</ol>")[0]
+    steps = re.findall(r'<li class="step([^"]*)"([^>]*)>(.*?)</li>', path, re.S)
     assert [c.strip() for c, _, _ in steps] == ["done", "skipped", "current", ""]
     assert ["✓" in t for _, _, t in steps] == [True, False, False, False]
     assert "26.12.2" in steps[0][2] and "건너뜀" in steps[1][2] and "26.12.30부터" in steps[2][2] and "step-note" not in steps[3][2]
-    assert 'aria-current="step"' in steps[2][1] and "disabled" in steps[2][1]
-    assert 'name="seen" value="negotiating"' in path and "현재 단계: <strong>협상" in path  # 다른 화면에서 먼저 바뀌었으면 알리는 확인은 그대로
+    assert 'aria-current="step"' in steps[2][1] and "<button" not in path and "<a " not in path  # 단계 이름은 누르지 못하는 글 (7-10 다)
+    assert html.split('class="stage-other"')[1].split("</form>")[0].count('name="seen" value="negotiating"') == 1 and "현재 단계: <strong>협상" in path  # 다른 화면에서 먼저 바뀌었으면 알리는 확인은 그대로
     assert "실패" not in path and "보류" not in path
 
 
@@ -100,9 +103,9 @@ def test_other_stages_and_delete_live_in_the_only_more(db, world):
     html = _page(world, o)
     assert html.count('id="more"') == 1 and "더 보기" not in html.split('class="page-header detail"')[1].split("</header>")[0]
     more = _more(html)
-    side = more.split('class="card side-stages"')[1].split("</section>")[0]
-    assert 'value="lost"' in side and 'value="hold"' in side and "data-confirm-step" in side and 'name="seen"' in side and "단계 설명" in side
-    assert more.index("변경 이력") < more.index("side-stages") < more.index("기록 정보") < more.index(f"/opportunities/{o.id}/delete")
+    side = html.split('class="stage-other"')[1].split("</section>")[0].split('class="dgrid"')[0]
+    assert f'/opportunities/{o.id}/close?to=lost"' in side and 'value="hold"' in side and "data-confirm-step" in side and 'name="seen"' in side and "단계 설명" in side
+    assert "다른 단계로" not in more and more.index("변경 이력") < more.index("기록 정보") < more.index(f"/opportunities/{o.id}/delete")
     assert "/delete" not in world["other"].get(f"/opportunities/{o.id}").text
 
 
@@ -278,9 +281,9 @@ def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):
     o = _opp(db, world, next_step="견적 보내기", business_types="lease")
     html = _page(world, o)
     key, more = html.split('class="card key-info"')[1].split("</section>")[0], _more(html)
-    assert "사업방식" not in key and "아직 입력하지 않은 항목" not in key and f'href="/customers/{o.customer_id}"' not in key
+    assert "사업방식" not in key and "안 적음: " not in key and f'href="/customers/{o.customer_id}"' not in key
     assert f'href="/customers/{o.customer_id}"' in html.split('class="breadcrumb"')[1].split("</nav>")[0]  # 고객은 경로에서 간다
-    assert 'data-row="business_types"' in more and "아직 입력하지 않은 항목" in more
+    assert 'data-row="business_types"' in more and "안 적음: " in more
     assert html.count(f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}"') == 1  # 지우지 않고 한 곳에만
     summary = _text(more.split("</summary>")[0])
     assert "확인 항목" in summary and "0/" not in summary and "지우기" in summary

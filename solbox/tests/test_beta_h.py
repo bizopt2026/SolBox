@@ -6,6 +6,7 @@ import time
 import pytest
 
 from app.deck import has_internal_mark
+from app.models import Solution
 
 
 # ---- H1: 번호 뒤 단위는 낱말 끝일 때만 단위다 ----
@@ -99,6 +100,8 @@ def _form_token(client, url):
 
 
 def test_h6_create_proposal_busy_leaves_nothing_and_retry_makes_one(app, user_client, db):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     from app.models import AIJob, Customer, Proposal, User
 
     kim = db.query(User).filter_by(username="kim").one()
@@ -125,6 +128,8 @@ def test_h6_create_proposal_busy_leaves_nothing_and_retry_makes_one(app, user_cl
 
 
 def test_h6_create_proposal_ai_off_saves_without_job(app, user_client, db, monkeypatch):
+    db.add(Solution(name="제안할 솔루션"))  # 솔루션이 하나도 없으면 제안을 만들지 않는다 (2027-01-01)
+    db.commit()
     from app.ai import gate
     from app.models import AIJob, Customer, Proposal, User
 
