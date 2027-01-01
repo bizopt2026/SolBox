@@ -29,7 +29,7 @@ def test_won_form_offers_project_checked(user_client, db):
     o = _opp(db)
     page = user_client.get(f"/opportunities/{o.id}/close?to=won").text
     assert 'name="make_project" value="1" checked' in page and 'name="project_offer"' in page
-    assert 'value="가나 주차장 태양광"' in page and '<span class="known-l">프로젝트</span> <span class="known-v">함께 만들어요</span>' in page  # 무엇이 만들어지는지 버튼 위의 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
+    assert 'value="가나 주차장 태양광"' in page and '<span class="known-l">프로젝트</span> <span class="known-v">수주한 뒤의 일을 적을 프로젝트도 만들어요</span>' in page  # 무엇이 만들어지는지 버튼 위의 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
     lost = user_client.get(f"/opportunities/{o.id}/close?to=lost").text
     assert "make_project" not in lost and "data-summary" not in lost
 
@@ -147,7 +147,7 @@ def test_memo_record_creates_activities_and_links(user_client, db):
     b = _memo(db, kim, "b", "견적 다시 보내기")
     other = make_other_memo(db)
     r = user_client.post("/memos/record", data={"pick": [str(a.id), str(b.id), str(other.id), "x"], f"customer_{a.id}": "가나시청", f"kind_{a.id}": "meeting",
-                                                f"date_{a.id}": "2026-12-15", f"customer_{b.id}": "없는 고객", f"kind_{b.id}": "nope", f"date_{b.id}": "bad"},
+                                                f"date_{a.id}": "2026-12-15", f"customer_{b.id}": "없는 고객", f"saw_{a.id}": "short", f"saw_{b.id}": "short", f"kind_{b.id}": "nope", f"date_{b.id}": "bad"},
                          follow_redirects=False)
     assert nloc(r) == "/memos?notice=memo_batch.2.0.1.0"  # 바로 저장 2, AI 0, 등록되지 않은 고객 이름 1
     for m in (a, b, other):

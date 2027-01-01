@@ -1,4 +1,4 @@
-"""직관성 개선 PR 3 (2027-01-01): 만들기 화면의 접힌 줄("나중에 채워도 돼요"), 수주로 바꾸며 품의 결재일 적기, 계약·프로젝트·고객 니즈의 띠. 이름은 모두 지어낸 것이다."""
+"""직관성 개선 PR 3 (2027-01-01): 만들기 화면의 접힌 줄("나중에 채워도 돼요"), 수주로 바꾸며 결재일 적기, 계약·프로젝트·고객 니즈의 띠. 이름은 모두 지어낸 것이다."""
 import re
 from datetime import date
 
@@ -68,7 +68,7 @@ def test_more_opens_only_for_an_error_inside_and_says_its_values_in_one_line(wor
     r = world["me"].post("/opportunities", data={**base, "name": ""})
     assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == ""
     r = world["me"].post("/opportunities", data={**base, "name": "", "amount": "3억", "expected_close": "2027-05-01", "owner_user_id": "", "memo": "메모", "solution_ids": [world["solution"].id]})
-    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 원 · 예상 날짜 5월 1일 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
+    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 원 · 결정될 날 5월 1일 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
     assert _fields(r.text, "/opportunities")["amount"] == ["3억"]
     r = world["me"].post("/opportunities", data={**base, "name": "가", "expected_close": "언젠가"})
     assert r.status_code == 400 and _more(r.text)[0] and 'id="e-expected_close"' in _more(r.text)[1] and _filled(r.text) == ""  # 펴져 있으면 칸이 말한다
@@ -162,7 +162,7 @@ def test_win_page_leaves_the_boxes_optional_and_never_wipes(world, db):
     reason = re.search(r'name="reason" value="(\w+)"', page).group(1)
     form = {**_fields(page, url), "reason": reason}
     r = world["me"].post(url, data={**form, "won_approved_on": "", "won_amount": "3억"})
-    assert r.status_code == 400 and "품의 결재일을 적어 주세요" in r.text and 'value="3억"' in r.text
+    assert r.status_code == 400 and "결재일을 적어 주세요" in r.text and 'value="3억"' in r.text
     db.refresh(o)
     assert o.stage == "negotiating"
     r = world["me"].post(url, data={**form, "won_approved_on": "", "won_amount": ""}, follow_redirects=False)

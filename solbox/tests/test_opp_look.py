@@ -47,8 +47,8 @@ def _insight(db, o, verified=False):
     ({"next_step": "견적 보내기", "next_step_due": T + timedelta(days=4)}, "deck", "다음 할 일 · 1월 8일까지", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"next_step": "견적 보내기"}, "deck", "다음 할 일", "견적 보내기", ["끝냈어요", "수주로 바꾸기"]),
     ({"stage": "proposing"}, "outlined", "제안 중", "만들던 제안을 이어서 써요", ["제안 이어 하기", "할 일 적기"]),
-    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 예상 수주일까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
-    ({"expected_close": T - timedelta(days=3)}, "deck", "예상 수주일이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
+    ({"expected_close": T + timedelta(days=25)}, "deck", "협상 중 · 결정될 날까지 25일", "결과가 나왔나요?", ["수주로 바꾸기", "할 일 적기"]),
+    ({"expected_close": T - timedelta(days=3)}, "deck", "결정될 날이 3일 지났어요", "결과가 나왔나요?", ["수주로 바꾸기", "실패로 바꾸기"]),
     ({"stage": "discovery"}, None, "발굴", "고객에게 보일 제안을 만들어요", ["제안 만들기", "할 일 적기"]),
 ])
 def test_the_big_words_and_buttons_of_each_state(db, world, kw, deck, when, big, labels):
@@ -281,9 +281,9 @@ def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):
     o = _opp(db, world, next_step="견적 보내기", business_types="lease")
     html = _page(world, o)
     key, more = html.split('class="card key-info"')[1].split("</section>")[0], _more(html)
-    assert "사업방식" not in key and "안 적음: " not in key and f'href="/customers/{o.customer_id}"' not in key
+    assert "사업방식" not in key and "아직 안 적은 것: " not in key and f'href="/customers/{o.customer_id}"' not in key
     assert f'href="/customers/{o.customer_id}"' in html.split('class="breadcrumb"')[1].split("</nav>")[0]  # 고객은 경로에서 간다
-    assert 'data-row="business_types"' in more and "안 적음: " in more
+    assert 'data-row="business_types"' in more and "아직 안 적은 것: " in more
     assert html.count(f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}"') == 1  # 지우지 않고 한 곳에만
     summary = _text(more.split("</summary>")[0])
     assert "확인 항목" in summary and "0/" not in summary and "지우기" in summary

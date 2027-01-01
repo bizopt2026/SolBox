@@ -368,9 +368,9 @@ GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
     "joint": "공동 수주",
 }
 GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
-    "discovery": "솔루션이 '제안 준비됨(박스 등록)' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
+    "discovery": "솔루션이 '제안 준비됨' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
     "proposal": "제안의 사업성 검토 완료일로 세요.",
-    "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
+    "won": "영업기회의 결재일로 세고, 수주 금액을 더해요. 공동 수주도 금액 전부를 세요.",
     "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
 }
 GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 건수
@@ -386,7 +386,7 @@ OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활�
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
 OPPORTUNITY_SENT_LABEL, OPPORTUNITY_NOT_SENT_LABEL = "제안한 솔루션", "검토만 한 솔루션"  # 지식 사본: 고른 방향이 있는 제안이 있을 때 검토 솔루션을 둘로 (app/sent_solutions.py)
-OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
+OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "결정될 날 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
 # 목록의 걸러 보기 칩 (`?stale=`, 모양 규칙 7-2): 주소 값 → (칩 글, 이 까닭이 하나라도 있으면 드는 건). 두 칩에 다 맞으면 앞의 것에만 센다. 오래 연락이 없는 건은 줄의 글로만 말한다
 OPPORTUNITY_CARE_CHIPS = {"late": ("날짜 지남", ("overdue", "close_past")), "none": ("할 일 없음", ("no_next",))}
 OPPORTUNITY_STALE_TONES = {"overdue": "bad", "close_past": "bad", "no_next": "warn", "quiet": "warn"}
@@ -858,8 +858,8 @@ TERMS = {
     "intake_short": "묶음",
     "customer_need": "고객 니즈",
     "same_company": "같은 회사",
-    "expected_close_ask": "결정될 것 같은 날",  # 영업기회를 만들고 고치는 칸의 이름. 목록과 상세는 속성 이름 "예상 수주일" 그대로 (처음 쓰는 사람 시험 2027-01-01)
-    "expected_close_short": "예상 날짜",  # 접힌 줄에서 부르는 짧은 이름
+    "expected_close_ask": "결정될 날",  # 도움말이 부르는 이름. 속성 이름과 같다
+    "won_approved_ask": "사내 결재가 난 날",  # 결재일을 적는 칸의 이름 (모양 규칙 7-10 나). 적은 뒤에는 어디서나 속성 이름 "결재일"
 }
 
 # ======================================================================================
@@ -951,9 +951,9 @@ _TYPE_LIST = [
         "opportunities/{id}.md", mirror_dir_format="opportunities/", nav="영업기회", nav_group="sales",
         props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안", "business_types": "검토 사업방식",
-               "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
+               "amount": "예상 금액", "expected_close": "결정될 날", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
                "close_reason": "까닭", "close_note": "까닭 메모", "checks": "확인 항목", "contacts": "고객 담당자",
-               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "won_approved_on": "결재일", "won_amount": "수주 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
                "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
@@ -1175,6 +1175,10 @@ NAV_HINTS = {
     "customers": "고객과 만난 이력을 봐요", "opportunities": "수주할 때까지 챙겨요", "proposals": "AI와 제안서를 만들어요", "projects": "수주한 일을 이어 가요", "contracts": "계약서와 날짜를 챙겨요",
     "admin/users": "사용자와 팀을 정해요", "admin/system": "서버와 백업을 봐요", "admin/jobs": "AI가 한 일을 봐요", "admin/duplicates": "겹친 기록을 합쳐요", "admin/deletions": "지운 기록을 봐요",
 }
+
+
+# 메뉴 이름 오른쪽에 늘 보이는 작은 글: 서로 헷갈리는 두 화면에만 둔다 (모양 규칙 7-10 다, 2027-01-01 처음 쓰는 사람 시험). 키 = NavItem.path
+NAV_SAYS = {"opportunities": "수주할 때까지", "projects": "수주한 뒤"}
 
 
 # 왼쪽 메뉴 맨 아래 "도움말"이 여는 자리: 지금 메뉴에 맞는 안내 (없으면 도움말 맨 위). 키 = NavItem.path
@@ -1818,7 +1822,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "bm": (("name", "이름순"), ("recent", "최근 고친 순")),
-    "opportunity": (("urgent", "급한 순"), ("recent", "최근 고친 순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 고친 순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "결정될 날이 가까운 순"), ("name", "이름순")),
     "proposal": (("recent", "최근 고친 순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 고친 순"), ("name", "제목순")),
     "strategy": (("recent", "최근 고친 순"), ("name", "제목순")),

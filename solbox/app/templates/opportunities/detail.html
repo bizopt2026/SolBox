@@ -39,7 +39,7 @@
     {% endif %}
     {% if not win_tasks and opp.won_approved_on %}{# 수주 단계가 아닌데 결재일이 적힌 건: 목표 집계는 결재일만 보므로 값을 보인다 #}
     {% set joint_cell %}{% if opp.joint_win %}예{% if opp.joint_with %} · {{ opp.joint_with }}{% endif %}{% endif %}{% endset %}
-    {{ props_card("수주 확정 (품의 결재)", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
+    {{ props_card("수주 확정", [(ont.prop("opportunity", "won_approved_on"), kdate(opp.won_approved_on)), (ont.prop("opportunity", "won_amount"), money.format_amount(opp.won_amount) if opp.won_amount else ""), (ont.prop("opportunity", "won_approval_ref"), opp.won_approval_ref), (ont.prop("opportunity", "joint_win"), joint_cell | trim)], "/opportunities/" ~ opp.id ~ "/edit#win") }}
     {% endif %}
   </div>
   <aside class="daside" aria-label="이어진 것과 팀 대화">
@@ -55,7 +55,7 @@
     {% if types_v or make or blank %}<section class="card more-facts" aria-label="그 밖의 정보"><dl class="ki">
       {% if types_v %}<div class="ki-row" data-row="business_types"><dt>{{ ont.prop("opportunity", "business_types") }}</dt><dd>{{ types_v }}</dd></div>{% endif %}
       {% if make %}<div class="ki-row"><dt>{{ ont.label("proposal") }}</dt><dd><a href="{{ make[1] }}">{{ make[0] }}</a></dd></div>{% endif %}
-    </dl>{% if blank %}<p class="muted props-blank">안 적음: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
+    </dl>{% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | join(", ") }}</p>{% endif %}</section>{% endif %}
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}
     {% if checks %}{% include "opportunities/_checks.html" %}{% endif %}
     {% include "opportunities/_lineage.html" %}

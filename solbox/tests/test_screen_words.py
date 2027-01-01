@@ -144,7 +144,8 @@ def test_past_deadline_no_longer_promises_a_result(user_client, db, monkeypatch)
 
 def test_a_year_opens_as_itself(user_client, monkeypatch):
     html = _goal_page(user_client, monkeypatch, url="/goals?year=2026")
-    assert "2026년에는 정해 둔 목표가 없어요." in html and 'href="/goals?year=2027"' in html and "goal-row" not in html
+    assert "2026년에는 정해 둔 목표가 없어서 실적만 보여요." in html and 'href="/goals?year=2027"' in html and "progressbar" not in html
+    assert "2030년에는 정해 둔 목표가 없어요." in _goal_page(user_client, monkeypatch, today=date(2030, 1, 5), url="/goals?year=2030")
     assert "goal-row" in _goal_page(user_client, monkeypatch, url="/goals?year=99999") and "goal-row" in _goal_page(user_client, monkeypatch, url="/goals")
 
 

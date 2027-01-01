@@ -135,4 +135,4 @@ def test_outline_box_sends_to_ppt_when_all_checked(user_client, db, settings):
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     box = page[page.index('id="to-check"'):page.index('class="slide-list"')]
-    assert "구성안을 모두 확인했어요" in box and "PPT를 만들어요<" in box and f'action="/proposals/{p.id}/deck"' in box and "?open=" not in box
+    assert "곳을 모두 봤어요" in box and "PPT를 만들어요<" in box and f'action="/proposals/{p.id}/deck"' in box and "남은 곳 보기" not in box

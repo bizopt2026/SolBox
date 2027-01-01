@@ -327,7 +327,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     elif path in ("partners", "projects"):
         assert ("rows-card" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in html  # 띠에 있는 버튼은 구역에 다시 두지 않는다 (새 모양 2027-01-01)
-    assert "안 적음" not in main or "· <a href" in main
+    assert "아직 안 적은 것" not in main or "· <a href" in main
 
 
 def test_customer_empty_properties_collapse_into_one_quiet_line(user_client, db):
@@ -337,12 +337,12 @@ def test_customer_empty_properties_collapse_into_one_quiet_line(user_client, db)
     db.add(c)
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    assert "안 적음: 업종, 연락처 메모, 메모 · " in html and f'href="/customers/{c.id}/edit"' in html
+    assert "아직 안 적은 것: 업종, 연락처 메모, 메모 · " in html and f'href="/customers/{c.id}/edit"' in html
     assert "<dt>업종</dt>" not in html and html.count("없음") == 0
     c.industry = "물류"
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    assert "<dt>업종</dt><dd>물류</dd>" in html and "안 적음: 연락처 메모, 메모" in html
+    assert "<dt>업종</dt><dd>물류</dd>" in html and "아직 안 적은 것: 연락처 메모, 메모" in html
 
 
 def test_customer_main_column_lists_projects_and_counts(user_client, db):

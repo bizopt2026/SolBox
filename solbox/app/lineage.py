@@ -134,13 +134,13 @@ class AmountNote:
 
     @property
     def text(self) -> str:
-        """"수주 확정 금액 3억 원, 계약 금액 3억 2천만 원으로 서로 달라요" (고치지 않고 알리기만 한다)."""
+        """"수주 금액 3억 원, 계약 금액 3억 2천만 원으로 서로 달라요" (고치지 않고 알리기만 한다)."""
         n, total = len(self.contracts), self.total
         name = "계약 금액" if n == 1 else f"계약 {n}건의 합계"
         amount = _exact(total, self.won) + (" (부가세 포함)" if any(c.vat_included for c in self.contracts) else "")
         if self.won is None:
-            return f"{name}{'은' if n == 1 else '는'} {amount}인데 수주 확정 금액이 비어 있어요."
-        both = f"수주 확정 금액 {_exact(self.won, total)}, {name} {amount}"
+            return f"{name}{'은' if n == 1 else '는'} {amount}인데 수주 금액이 비어 있어요."
+        both = f"수주 금액 {_exact(self.won, total)}, {name} {amount}"
         if self.sure:
             return f"{both}으로 서로 달라요."
         return f"{both}이에요. " + (f"금액을 견줄 수 없는 계약이 {self.blind}건 더 있어요. " if self.blind else "") + "수주 금액이 맞는지 확인해 주세요."
@@ -178,9 +178,14 @@ def _amount_note(group: list[Contract], blind: int, won: int | None) -> AmountNo
 
 def amount_notes(db: Session, user: User | None, opps) -> dict[int, AmountNote]:
     """영업기회 번호 -> 계약과 다르거나 확인할 금액 (`AmountNote`). 수주한 건만 보고, 견줄 수 없거나 같으면 빠진다. 볼 수 없는 계약은 있다는 것도 말하지 않는다."""
+    return compare(db, user, opps)[0]
+
+
+def compare(db: Session, user: User | None, opps) -> tuple[dict[int, AmountNote], set[int]]:
+    """(`amount_notes`, 금액이 적힌 계약이 있지만 하나도 견줄 수 없는 영업기회 번호들). 뒤의 것은 "모두 끝났어요" 대신 직접 확인하라고 말할 때 쓴다."""
     won = {o.id: o for o in opps if o.stage == WON}
     if not won:
-        return {}
+        return {}, set()
     link = opportunity_contracts.c
     pairs = db.execute(select(link.opportunity_id, link.contract_id).where(link.opportunity_id.in_(won))).all()
     linked = {c for _, c in pairs}
@@ -189,10 +194,13 @@ def amount_notes(db: Session, user: User | None, opps) -> dict[int, AmountNote]:
     found = {c.id: c for c in db.scalars(select(Contract).where(Contract.id.in_(linked), _seen(Contract, user), Contract.status.in_(ontology.CONTRACT_STATUS_GROUPS["active"])))}
     fits = {i for i, c in found.items() if i not in shared and i not in changed and c.parent_id is None and not c.unit_price and c.amount is not None
             and c.currency == ontology.CONTRACT_CURRENCY_DEFAULT}
-    out = {}
+    out, blind = {}, set()
     for oid, group in _group(pairs).items():
         mine = [found[c] for c in sorted(group) if c in found and found[c].customer_id == won[oid].customer_id and found[c].kind not in NO_AMOUNT_KINDS]
-        note = _amount_note([c for c in mine if c.id in fits], sum(c.id not in fits and (c.unit_price or c.amount is not None) for c in mine), won[oid].won_amount)
+        clear, dim = [c for c in mine if c.id in fits], sum(c.id not in fits and (c.unit_price or c.amount is not None) for c in mine)
+        note = _amount_note(clear, dim, won[oid].won_amount)
         if note is not None:
             out[oid] = note
-    return out
+        elif dim and not clear:
+            blind.add(oid)
+    return out, blind

@@ -415,7 +415,7 @@ def progress_form(opp: Opportunity | None, default_owner_id: int | None = None) 
 # 수주 확정 = 수주 품의 결재 (2026-12-15 결정). 목표 집계는 app/goals.py 가 이 칸만 읽는다
 WIN_FIELDS = ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with")
 WIN_SMALL_FIELDS = ("won_approved_on", "won_amount", "joint_win", "joint_with")  # 수주로 바꾸는 화면과 상세의 띠가 받는 칸 (품의 근거는 수정 화면에서)
-WIN_DATE_REQUIRED = FieldError("확정 금액이나 품의 근거를 적었으면 품의 결재일도 적어 주세요.", "won_approved_on")
+WIN_DATE_REQUIRED = FieldError("수주 금액이나 품의 근거를 적었으면 결재일도 적어 주세요.", "won_approved_on")
 JOINT_CHECK_REQUIRED = FieldError("함께 수주한 곳을 적었으면 공동 수주에도 체크해 주세요.", "joint_win")
 WIN_REF_MAX = 200
 
@@ -442,7 +442,7 @@ def parse_win(won_approved_on: str, won_amount: str, won_approval_ref: str, join
 
 
 NEXT_STEP_REQUIRED = FieldError("다음에 할 일을 적어 주세요.", "next_step")
-WIN_DATE_ONLY_REQUIRED = FieldError("품의 결재일을 적어 주세요.", "won_approved_on")
+WIN_DATE_ONLY_REQUIRED = FieldError("결재일을 적어 주세요.", "won_approved_on")
 
 
 NEW_DUE_REQUIRED = FieldError("새 날짜를 적어 주세요.", "next_step_due")
@@ -483,7 +483,7 @@ def parse_win_date(opp: Opportunity, won_approved_on: str, won_amount: str, join
     return values, None
 
 
-WIN_AMOUNT_REQUIRED = FieldError("확정 금액을 적어 주세요.", "won_amount")
+WIN_AMOUNT_REQUIRED = FieldError("수주 금액을 적어 주세요.", "won_amount")
 
 
 def parse_win_amount(won_amount: str) -> tuple[dict, str | None]:
@@ -517,12 +517,7 @@ def is_guess(opp: Opportunity, won_amount: str) -> bool:
     return first["guess"] and (won_amount or "").strip() == first["text"]
 
 
-def untouched_amount(opp: Opportunity, won_amount: str) -> bool:
-    """수주로 바꾸는 화면의 금액이 저장할 것이 없는 처음 그대로인가 (채워 둔 예상 금액이거나 빈 칸). 이때만 결재일을 적기 전까지 감춘다."""
-    return opp.won_amount is None and (won_amount or "").strip() == won_amount_first(opp)["text"]
-
-
-WON_GUESS = "예상 금액이에요. 품의 금액으로 고쳐 주세요."
+WON_GUESS = "지금은 예상 금액이에요. 결재된 금액으로 고쳐 주세요."
 
 
 def won_amount_first(opp: Opportunity) -> dict:
@@ -673,7 +668,7 @@ def stale_text(code: str, opp, today, last_touch) -> str:
     if code == "overdue":
         return f"다음 할 일 {(today - opp.next_step_due).days}일 지남"
     if code == "close_past":
-        return f"예상 수주일 지남 ({short_date(opp.expected_close, today)})"
+        return f"결정될 날 지남 ({short_date(opp.expected_close, today)})"
     if code == "quiet":
         return f"{(today - last_touch).days}일째 연락 없음"  # 기준일은 마지막 활동(없으면 만든 날)
     if code == "no_next" and not opp.next_step and getattr(opp, "next_step_due", None) is not None:
@@ -711,7 +706,7 @@ def stale_badges(opp, today, last_touch) -> list[tuple[str, str]]:
 # 멈춘 사유마다 고칠 곳 (홈 "챙길 영업기회"의 줄 끝 링크, 홈 비평 2026-12-04 F16)
 STALE_FIX = {"overdue": ("끝냈어요", "/opportunities/{id}?do=done#next-step"),  # 상세의 띠에서 그 폼이 펴진다. 날짜만 미루는 "날짜 바꾸기"도 그 안에 있다
              "no_next": ("할 일 적기", "/opportunities/{id}?do=next#next-step"),
-             "close_past": ("예상 수주일 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
+             "close_past": ("결정될 날 바꾸기", "/opportunities/{id}/edit#f-expected_close"),
              "quiet": ("활동 기록 쓰기", "/activities/new?opportunity_id={id}")}
 
 

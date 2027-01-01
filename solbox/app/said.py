@@ -90,9 +90,10 @@ def put_back(opp: Opportunity, batch: list[OpportunityFieldChange]) -> None:
 
 def saved_with_win(db: Session, opp: Opportunity, user: User) -> list[OpportunityFieldChange]:
     """방금 내가 수주로 바꾸면서 함께 적은 결재일·금액·공동 수주의 이력 줄들. 그 뒤 고쳤거나 시간이 지났으면 빈 목록.
-    수주를 되돌릴 때 이것도 전으로 돌린다: 남겨 두면 다음에 수주로 바꿀 때 지난번 금액이 확정 금액처럼 채워진다."""
+    수주를 되돌릴 때 이것도 전으로 돌린다: 남겨 두면 다음에 수주로 바꿀 때 지난번 금액이 확정 금액처럼 채워진다.
+    실패로 바꾸면서 결재일을 비운 것도 같다: 되돌리면 비운 결재일이 돌아온다."""
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
-    if last is None or last.to_stage != ontology.OPPORTUNITY_STAGE_WON or last.changed_by_id != user.id or datetime.now() - last.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
+    if last is None or last.to_stage not in (ontology.OPPORTUNITY_STAGE_WON, ontology.OPPORTUNITY_STAGE_LOST) or last.changed_by_id != user.id or datetime.now() - last.changed_at > timedelta(minutes=UNDO_WINDOW_MINUTES):
         return []
     batch = last_save(opp, user, WIN_FIELDS)
     return batch if batch and batch[0].changed_at == last.changed_at else []

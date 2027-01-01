@@ -37,8 +37,8 @@ def test_what_is_left_to_check_comes_before_the_customer_file(user_client, db, s
     p = _built(user_client, db, settings)
     html = user_client.get(f"/proposals/{p.id}").text
     strip = _strip(html)
-    assert "보내기 전에 1곳을 확인해요<" in strip and "PPT가 나왔어요" in strip and len(_blue(html)) == 1 and "flow-hint" not in html
-    r = _press(user_client, html, "확인하기")
+    assert "남은 1곳을 봐요<" in strip and ">확인 안 한 1곳이 들어 있어요<" in strip and len(_blue(html)) == 1 and "flow-hint" not in html
+    r = _press(user_client, html, "남은 곳 보기")
     assert r.status_code == 200 and 'id="to-check"' in r.text and re.search(r'<details[^>]*id="slide-2"[^>]*open', r.text)
     assert _press(user_client, html, "고객용 PPT 내려받기").content[:2] == b"PK"  # 막지는 않는다
 
@@ -69,7 +69,10 @@ def test_both_screens_put_checking_before_sending(user_client, db, settings, che
     detail, outline = (user_client.get(f"/proposals/{p.id}{tail}").text for tail in ("", "/outline"))
     first = f"/proposals/{p.id}/outline?open=2#slide-2"
     assert _blue(detail) == [("a", first if checks else f"/proposals/{p.id}/deck")]
-    assert _blue(outline) == _blue(detail) and _label(outline) == ("확인하기" if checks else "고객용 PPT 내려받기")
+    if checks:  # 확인할 곳이 이미 펴져 있으므로 구성안 화면에는 그리로 가는 큰 버튼이 없다
+        assert _blue(outline) == [] and _label(detail) == "남은 곳 보기" and _open_slides(outline) == [2]
+    else:
+        assert _blue(outline) == _blue(detail) and _label(outline) == "고객용 PPT 내려받기"
     assert outline.count("고객용 PPT 내려받기") == 1  # 확인할 곳이 남아도 내려받기는 있다
     for html in (detail, outline):
         assert _notes(html).count(BEFORE_SENDING) == (1 if checks else 0)
@@ -77,11 +80,12 @@ def test_both_screens_put_checking_before_sending(user_client, db, settings, che
 
 def test_outline_page_asks_to_check_before_making_too(user_client, db, settings):
     p = outlined_proposal(db, settings)
-    assert _label(user_client.get(f"/proposals/{p.id}/outline").text) == "확인하기"
+    page = user_client.get(f"/proposals/{p.id}/outline").text
+    assert _blue(page) == [] and _open_slides(page) == [2] and _label(user_client.get(f"/proposals/{p.id}/outline?open=4").text) == "남은 곳 보기"
     p.outline = {**p.outline, "slides": [{**s, "needs_check": []} for s in p.outline["slides"]]}
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert _label(page) == "PPT 만들기" and "확인함" not in page.split('class="slide-list"')[0].split("page-header")[1].split("</header>")[-1] and "구성안 보기" not in page
+    assert _label(page) == "PPT 만들기" and "봤어요" not in page.split('class="slide-list"')[0].split("page-header")[1].split("</header>")[-1] and "구성안 보기" not in page
 
 
 def _marked(db, p, notes: dict[int, list[str]]):
@@ -90,7 +94,7 @@ def _marked(db, p, notes: dict[int, list[str]]):
 
 
 def _check(client, page):
-    """펴진 장의 첫 "확인함"을 스크립트 없이 누른다. 돌아온 화면."""
+    """펴진 장의 첫 "맞아요"(비어 있으면 "비워 두고 넘어가기")를 스크립트 없이 누른다. 돌아온 화면."""
     card = re.search(r'<details class="card slide-card[^>]* open>.*?</details>', page, re.S).group(0)
     form = next(f for f in re.findall(r'<form method="post" action="([^"]+/check)"[^>]*>(.*?)</form>', card, re.S) if 'name="done" value="1"' in f[1])
     return client.post(form[0], data=dict(re.findall(r'name="(\w+)" value="([^"]*)"', form[1])))
@@ -101,7 +105,7 @@ def _open_slides(page):
 
 
 def test_checking_opens_the_next_slide_until_the_deck_is_made(user_client, db, settings):
-    """"확인함"만 누르면 다음 장이 열리고, "3/4 확인함"처럼 이어지다가, 다 보면 그 자리의 파란 버튼으로 PPT 를 만든다 (스크립트 없이)."""
+    """답만 누르면 다음 장이 열리고, "4곳 가운데 3곳을 봤어요"처럼 이어지다가, 다 보면 그 자리의 파란 버튼으로 PPT 를 만든다 (스크립트 없이)."""
     p = outlined_proposal(db, settings)
     _marked(db, p, {1: ["가", "나"], 3: ["다"], 5: ["라"]})
     page = user_client.get(f"/proposals/{p.id}/outline?open=3").text  # 가운데 장부터 시작해도 뒤, 그다음 앞의 남은 장으로 간다
@@ -109,9 +113,9 @@ def test_checking_opens_the_next_slide_until_the_deck_is_made(user_client, db, s
     for done in range(1, 5):
         r = _check(user_client, page)
         page = r.text
-        seen.append((_open_slides(page), re.search(r'class="ns-head[^"]*">([^<]*)<', page).group(1), _label(page)))
-    assert seen == [([5], "1/4 확인함", "이어서 확인하기"), ([1], "2/4 확인함", "이어서 확인하기"), ([1], "3/4 확인함", "이어서 확인하기"), ([], "구성안을 모두 확인했어요", "PPT 만들기")]
-    assert "구성안을 모두 확인했어요" in _strip(page) and "PPT를 만들어요<" in _strip(page) and not re.search(r"확인할 곳 \d|\d곳을 확인해요|남은 장:", page)
+        seen.append((_open_slides(page), re.search(r'class="ns-head[^"]*">([^<]*)<', page).group(1), _label(page) if _blue(page) else ""))
+    assert seen == [([5], "4곳 가운데 1곳을 봤어요", ""), ([1], "4곳 가운데 2곳을 봤어요", ""), ([1], "4곳 가운데 3곳을 봤어요", ""), ([], "4곳을 모두 봤어요", "PPT 만들기")]
+    assert "PPT를 만들어요<" in _strip(page) and not re.search(r"확인할 곳 \d|\d곳을 확인해요|남은 장:", page)
     r = _press(user_client, page, "PPT 만들기")
     assert r.status_code == 200 and _label(r.text) == "고객용 PPT 내려받기"
 
@@ -122,8 +126,8 @@ def test_leaving_midway_and_coming_back_continues(user_client, db, settings):
     _check(user_client, user_client.get(f"/proposals/{p.id}/outline").text)
     html = user_client.get(f"/proposals/{p.id}").text  # 만든 뒤에 확인해 구성안이 바뀐 것이 되어도, 남은 곳을 먼저 이어서 본다
     strip = _strip(html)
-    assert _label(html) == "이어서 확인하기" and "1/2 확인함" in strip and "확인할 곳 1곳을 봐요<" in strip and "장이 남았어요" not in strip and "PPT 다시 만들기" in strip
-    page = _check(user_client, _press(user_client, html, "이어서 확인하기").text).text
+    assert _label(html) == "남은 곳 보기" and "2곳 가운데 1곳을 봤어요" in strip and "남은 1곳을 봐요<" in strip and "장이 남았어요" not in strip and "PPT 다시 만들기" in strip
+    page = _check(user_client, _press(user_client, html, "남은 곳 보기").text).text
     assert _label(page) == "PPT 다시 만들기" and _open_slides(page) == []
 
 
@@ -131,10 +135,10 @@ def test_taking_a_check_back_stays_on_the_slide(user_client, db, settings):
     p = outlined_proposal(db, settings)
     _marked(db, p, {1: ["가"], 3: ["다"]})
     base = f"/proposals/{p.id}/outline"
-    to = lambda i, **d: user_client.post(f"{base}/slides/{i}/{'check' if d.get('text') else 'check-all'}", data=d, follow_redirects=False).headers["location"]
+    to = lambda i, **d: user_client.post(f"{base}/slides/{i}/check", data=d, follow_redirects=False).headers["location"]
     assert to(1, item="0", text="가", done="1") == f"{base}?open=3&did=1.0#slide-3"  # 다 본 장은 접히므로 그 밑에 되돌리기
     assert to(1, item="0", text="가", done="0") == f"{base}?open=1#slide-1"
-    assert to(3, done="1", seen=["다"]) == f"{base}?open=1&did=3.all#slide-1" and to(1, done="1", seen=["가"]) == f"{base}?did=1.all#to-check" and to(3, done="0") == f"{base}?open=3#slide-3"
+    assert to(3, item="0", text="다", done="1") == f"{base}?open=1&did=3.0#slide-1" and to(1, item="0", text="가", done="1") == f"{base}?did=1.0#to-check" and to(3, item="0", text="다", done="0") == f"{base}?open=3#slide-3"
 
 
 def test_a_changed_outline_leaves_one_way_to_rebuild(user_client, db, settings):

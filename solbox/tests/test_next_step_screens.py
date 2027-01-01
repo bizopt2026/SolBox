@@ -350,7 +350,7 @@ def test_only_reasons_missing_from_the_sentence_are_added_small(db, world):
     o = _opp(db, world, next_step="견적", next_step_due=today - timedelta(days=3), expected_close=today - timedelta(days=9))
     html = world["me"].get(f"/opportunities/{o.id}").text
     strip = _strip(html)
-    assert "3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
+    assert "3일 지났어요" in strip and "결정될 날 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
 
 
 def test_feasibility_line_opens_the_date_field(db, settings, world):

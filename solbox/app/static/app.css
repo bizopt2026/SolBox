@@ -138,6 +138,7 @@ body.shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr);
     radial-gradient(farthest-side at 50% 0, var(--line-2), transparent) center top / 100% 8px no-repeat scroll, radial-gradient(farthest-side at 50% 100%, var(--line-2), transparent) center bottom / 100% 8px no-repeat scroll; }
 .navg-title { display: block; margin: 0; padding: var(--s4) var(--s25) var(--s1); font-size: var(--fs-mini); font-weight: var(--fw-text); line-height: 20px; color: var(--ink-3); }
 .navg a, .navg-fold summary { display: flex; align-items: center; gap: var(--s25); min-height: 36px; padding: 0 var(--s25); border: 1px solid transparent; border-radius: var(--r-sm); color: var(--ink-2); font-weight: var(--fw-mid); line-height: 20px; }
+.nav-say { flex: none; color: var(--ink-3); font-size: var(--fs-mini); font-weight: var(--fw-text); white-space: nowrap; }  /* 이름 오른쪽에 늘 보이는 작은 글 (`ontology.NAV_SAYS`, 모양 규칙 7-10 다) */
 .navg a:hover, .navg-fold summary:hover { background: var(--line); color: var(--ink); text-decoration: none; }
 .navg a[aria-current="page"] { background: var(--surface); border-color: var(--line-2); color: var(--ink); font-weight: var(--fw-strong); }
 .ni { width: 18px; height: 18px; flex: none; color: var(--ink-3); }
@@ -1047,14 +1048,7 @@ dd .button + .muted { margin-left: var(--s2); }
 .checklist li { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s1) 0; }
 .checklist li .badge { flex: none; margin-top: var(--s05); }
 .checklist .check-text { flex: 1; min-width: 0; }
-.checklist li.done .check-text { text-decoration: line-through; color: var(--ink-3); }
-.checks-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
-.checks-head form { margin: 0; }
-.tick-form { display: inline-flex; margin: 0; }
-/* 체크: 22px 네모, 누르는 곳은 더 넓게 (좁은 화면의 ::after) */
-button.tick { display: grid; place-items: center; flex: none; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1.5px solid var(--field-line); border-radius: var(--r-2xs); background: var(--surface); color: var(--brand-ink); font-size: var(--fs-small); font-weight: var(--fw-strong); line-height: 1; }
-button.tick:hover { border-color: var(--brand); }
-button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); }
+
 
 /* 구성안 (새 모양 2027-01-01, 모양 규칙 7-5·7-9): 장마다 한 줄 (번호 · 작은 그림 · 제목과 섹션 · 남은 곳 · 펴기). 편 장은 왼쪽이 그림과 글, 오른쪽이 확인할 곳 */
 #to-check { scroll-margin-top: calc(var(--top-h) + var(--s4)); }
@@ -1093,19 +1087,35 @@ button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(-
 .slide-sources { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); margin-top: var(--s3); font-size: var(--fs-note); }
 .slide-sources .source-list { margin-top: 0; }
 .slide-do { display: grid; gap: var(--s5); min-width: 0; }
-.checks-head h4 { margin: 0; font-size: var(--fs-card); }
-.checks .checklist { margin: 0; }
-.checks .checklist li { gap: var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
-.checks .checklist li.done .check-text { text-decoration: none; }
-.check-say { flex: 1; min-width: 0; }
-.check-say > small { display: block; margin-top: var(--s1); color: var(--ink-2); font-size: var(--fs-note); }
-.check-how > a { white-space: nowrap; }
-.check-say > .check-note { color: var(--ink-3); }
+.checks > h4 { margin: 0 0 var(--s2); font-size: var(--fs-card); }
+/* 확인할 곳 (모양 규칙 7-10 가, 그림 33): 네모 체크 대신 버튼이 곧 답. 번호 동그라미는 남은 곳, 초록 ✓ 는 끝난 곳 */
+.spots { list-style: none; margin: 0; padding: 0; }
+.spots > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 0 var(--s25); padding: var(--s35) 0; border-bottom: 1px solid var(--line); }
+.spot-no { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--warn); border-radius: 50%; color: var(--warn); font-size: var(--fs-small); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+.spots > .done > .spot-no { border-color: var(--ok); background: var(--ok); color: var(--surface); }
+.spot-say { display: grid; gap: var(--s1); min-width: 0; }
+.spot-say form { margin: 0; }
+.spot-head { margin: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.spot-ok { color: var(--ok); }
+.spot-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s05) var(--s4); }
+.spot-say small { color: var(--ink-2); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.spot-say small.warn { color: var(--warn); }
+.spot-say .see-text { font-size: var(--fs-note); white-space: nowrap; }
+.spot-say .check-note { color: var(--ink-3); }
+.spot-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s2); }
+.spot-acts .linklike { min-height: var(--ctl); text-decoration: none; }
+.spot-edit > summary { list-style: none; cursor: pointer; }
+.spot-edit > summary::-webkit-details-marker, .spot-edit > summary::before { display: none !important; }
+.spot-edit[open] { flex: 1 1 100%; order: -1; }  /* 펴면 칸이 한 줄을 다 쓰고, 나머지 버튼은 그 아래 */
+.spot-edit[open] > summary { display: none; }
+.spot-edit > form { display: grid; justify-items: start; gap: var(--s2); }
+.spot-edit .fld { width: 100%; margin: 0; }
+#to-check .ns-acts > form:only-child > .button:not(.primary) { border-color: transparent; background: none; color: var(--brand); }  /* "남겨 두고 PPT 만들기" 는 혼자여도 글자 버튼 */
 .slide-text .at { scroll-margin-top: 30vh; border-radius: var(--r-2xs); }
-.slide-text .at:target { animation: see-text 2s ease-out; }  /* "글 보기": 그 자리를 2초 동안 옅은 주황으로 */
+.slide-text .at:target { animation: see-text 2s ease-out; }  /* "이 장에서 보기": 그 자리를 2초 동안 옅은 주황으로 */
 @keyframes see-text { 0%, 60% { background: var(--warn-line); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .slide-text .at:target { animation: none; background: var(--warn-soft); } }
-.check-say .inline-form, .just-done form { display: inline; margin: 0; }
+.just-done form { display: inline; margin: 0; }
 .slide-ai { display: flex; align-items: flex-end; gap: var(--s2); margin: 0; }
 .slide-ai .fld { flex: 1 1 auto; min-width: 0; margin: 0; }
 .slide-undo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); }
@@ -1134,7 +1144,7 @@ button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(-
   .slide-card > .slide-summary:not(:has(.slide-left)) > .slide-main { grid-row: 1 / span 2; }
   .slide-tog { grid-column: 4; }
   .slide-fig { display: none; }
-  .checks .linklike, .just-done .linklike { min-height: var(--tap); }
+  .spot-acts :is(button, .button, .linklike), .just-done .linklike { min-height: var(--tap); }
 }
 /* 장의 작은 그림 (_slide_pic.html): 색은 토큰으로만 */
 .sv-ink { fill: var(--brand-deep); } .sv-blue { fill: var(--brand); } .sv-bar { fill: var(--bar); } .sv-line { fill: var(--line-2); } .sv-soft { fill: var(--track); } .sv-pale { fill: var(--brand-soft); } .sv-paper { fill: var(--surface); } .sv-deep { fill: var(--ink); }
@@ -1495,7 +1505,7 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 
 /* 좁은 화면: 누르는 곳은 높이 40px 안팎 */
 @media (max-width: 1099px) {
-  button:not(.tick):not(.check):not(.small), .button:not(.small) { min-height: 40px; }
+  button:not(.check):not(.small), .button:not(.small) { min-height: 40px; }
   button.small, .button.small { min-height: 34px; }
   input, select { min-height: 42px; }
   input[type=checkbox], input[type=radio] { min-height: 0; }
@@ -1504,8 +1514,8 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
   .empty a:not(.button), .page-header .actions a:not(.button) { display: inline-flex; align-items: center; min-height: 36px; }
   summary:not(.slide-summary) { padding-top: var(--s2); padding-bottom: var(--s2); }
   .checklist li, .fu { min-height: 36px; }
-  button.tick, button.check { position: relative; }
-  button.tick::after, button.check::after { content: ""; position: absolute; inset: -12px; }
+  button.check { position: relative; }
+  button.check::after { content: ""; position: absolute; inset: -12px; }
   .stepbar { top: 0; position: static; }
   .section, .chat-msg { scroll-margin-top: var(--s4); }
   .slide-card { scroll-margin-top: var(--s4); }
@@ -2204,6 +2214,7 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .guide-flow .guide-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .guide-flow .guide-steps a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
 .guide-steps .guide-did, .step-list .guide-did { color: var(--ok); }
+.guide-nofile, .guide-flow .guide-steps .guide-nofile { display: inline-flex; align-items: center; min-height: 28px; color: var(--brand); font-size: var(--fs-note); }
 .guide-flow .later b { font-weight: var(--fw-text); color: var(--ink-2); } .guide-flow .later .ord-no { border-color: var(--line-2); color: var(--ink-3); }
 /* 할 일 한 줄: 때 · 할 일 · 동작 하나. 느낌표는 맨 위 하나에만, 줄은 빨간 굵은 글자로 */
 .fu.todo { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: var(--s1) var(--s3); min-height: 60px; padding: var(--s25) 0; border-top: 0; border-bottom: 1px solid var(--line); }

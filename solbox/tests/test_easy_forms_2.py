@@ -99,13 +99,13 @@ def test_a_need_to_attach_is_seen_already_ticked(world, db):
 # ---- 수주·실패로 바꾸기 ----
 
 def test_winning_keeps_what_counts_in_sight(world, db):
-    """꼭 적는 것은 까닭 하나, 실적에 걸리는 결재일과 공동 수주는 접지 않는다. 금액과 프로젝트는 글로 말한다."""
+    """꼭 적는 것은 까닭 하나, 실적에 걸리는 결재일, 금액, 공동 수주는 접지 않는다. 프로젝트는 글로 말한다."""
     o = _opp(db, world, amount=35 * EOK // 10)
     me, url = world["me"], f"/opportunities/{o.id}"
     form = _form(me.get(f"{url}/close?to=won").text)
-    assert _shown(form) == ["reason", "won_approved_on", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
-    assert _known(form) == {"won_amount": "3억 5천만 원 (예상 금액)", "make_project": "함께 만들어요"}
-    assert "비워 두면 금액은 예상으로 남아요." in form
+    assert _shown(form) == ["reason", "won_approved_on", "won_amount", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
+    assert _known(form) == {"make_project": "수주한 뒤의 일을 적을 프로젝트도 만들어요"}
+    assert "비워 두면 올해 실적에 아직 들어가지 않아요." in form
     assert form.index('name="make_project"') > form.index('name="joint_win"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
     lost = _form(me.get(f"{url}/close?to=lost").text)
     assert _shown(lost) == ["reason", "note"] and "danger-fill" in lost

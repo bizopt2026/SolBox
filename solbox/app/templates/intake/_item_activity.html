@@ -5,7 +5,7 @@
   {{ plan_head(card) }}
   <p class="plan-facts">
     <span data-sum="date">{{ b.date | kdate_text }}</span> · <span data-sum="kind">{{ b.kind_label }}</span>
-    · 후속 조치 {{ b.fu_count }} · {{ ont.prop('activity', 'demand_signals') }} {{ b.ds_count }}
+    · 할 일 {{ b.fu_count }} · {{ ont.prop('activity', 'demand_signals') }} {{ b.ds_count }}
     {% if b.dup_count %}<span class="badge tone-warn">비슷한 할 일 {{ b.dup_count }}건 확인</span>{% endif %}
   </p>
   {% if b.dup_rows %}
@@ -31,17 +31,17 @@
             {% for code, name in labels.ACTIVITY_KINDS.items() %}<option value="{{ code }}"{% if v.kind == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
           </select>
         </label>
-        <label>일자 <input type="date" name="{{ k }}__date" value="{{ v.date }}"></label>
+        <label>날짜 <input type="date" name="{{ k }}__date" value="{{ v.date }}"></label>
         <label class="grow">제목 <input name="{{ k }}__title" value="{{ v.title }}"></label>
       </div>
       <details class="plan-part"{% if card.open %} open{% endif %}><summary>정리한 글</summary>
-      <label>정리본 <textarea name="{{ k }}__summary_md" rows="8">{{ v.summary_md }}</textarea></label></details>
+      <label>정리한 내용 <textarea name="{{ k }}__summary_md" rows="8">{{ v.summary_md }}</textarea></label></details>
       <details class="plan-part">
         <summary>원문</summary>
         <label>원문 메모 <textarea name="{{ k }}__raw_text" rows="8">{{ v.raw_text }}</textarea></label>
       </details>
       <fieldset class="plan-rows">
-        <legend>후속 조치</legend>
+        <legend>할 일</legend>
         {% for row in v.fu_rows + [{"task": "", "owner": "", "due": ""}] %}
         <div class="row">
           <label>할 일 <input name="{{ k }}__fu_task" value="{{ row.task }}"></label>

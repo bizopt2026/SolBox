@@ -3,7 +3,7 @@
 {% from "memos/_rows.html" import memo_row with context %}
 {% block title %}받은 메모{% endblock %}
 {# 받은 메모 (2026-12-31, 디자인팀 추천안 "한 줄 목록"): 받은 메모는 회의 전사록이라 `기록`을 누르면 AI가 회의록으로 정리해 활동 기록으로 저장한다 (app/minutes.py).
-   처음에는 아무것도 고르지 않는다. 고른 것이 있을 때만 아래 막대가 보이고(CSS :has), 여러 건은 한 번 묻는다(data-summary). 한 건은 묻지 않는다. #}
+   처음에는 아무것도 고르지 않는다. 고른 것이 있을 때만 아래 막대가 보이고(CSS :has), 여러 건은 한 번 묻는다(data-summary). 긴 메모 한 건은 묻지 않고, 짧은 메모 한 건은 내용 그대로 팀이 보므로 같은 물음을 쓴다(data-summary-one). #}
 {% set aig = ai_gate() %}
 {% set off = aig and aig.blocked %}
 {% set can %}{% if off %} data-count-only="short"{% endif %}{% endset %}{# 지금 기록할 수 있는 것만 센다: AI가 꺼졌으면 짧은 메모만 #}

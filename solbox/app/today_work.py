@@ -28,7 +28,7 @@ ALL_SHOWN = 100  # "모두 보기"에서도 이만큼까지
 CONTINUE_SHOWN = 20  # 접힌 줄 "만들던 것" 안의 제안
 VIEWS = ("mine", "team", "all")  # 첫 번째가 기본
 LATE, TODAY, UNDATED, SOON = range(4)  # 줄의 묶음 (보이는 순서)
-PAST_SAYS = {"close": "예상 수주일이 지났어요", "due": "적어 둔 날짜가 지났어요"}  # 영업기회 줄에서 무엇이 지났는지
+PAST_SAYS = {"close": "결정될 날이 지났어요", "due": "적어 둔 날짜가 지났어요"}  # 영업기회 줄에서 무엇이 지났는지
 KIND_FOLLOW_UP, KIND_OPPORTUNITY = "후속 조치", ontology.label("opportunity")
 
 
@@ -159,6 +159,12 @@ def next_rows(todo: dict) -> dict:
     if rest:
         return {"title": "그다음 할 일", "count": _count(todo["today_n"] - 1), "rows": rest[:NEXT_SHOWN]}
     return {"title": "곧 할 일", "count": _count(todo["soon_n"]), "rows": todo["soon"][:NEXT_SHOWN]}
+
+
+def home_follow_ups(db: Session, user: User, today: date) -> set[int]:
+    """홈 첫 화면(맨 위 하나와 그 밑 줄)에 지금 보이는 내 후속 조치의 번호. "홈에 보여요" 라고 말해도 되는지 가릴 때 쓴다."""
+    todo = build(db, user, today)
+    return {r["fu"]["id"] for r in [*todo["today"][:1], *next_rows(todo)["rows"]] if r["type"] == "follow_up"}
 
 
 def _count(n: int) -> str | None:

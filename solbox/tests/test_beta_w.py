@@ -492,7 +492,7 @@ def test_knowledge_copies_of_attached_customer_and_bm_name_the_group(app, user_c
     p = db.query(Proposal).one()
     user_client.post(f"/proposals/{p.id}/target", data={"group_name": "새 이름", "group_customer_ids": [str(c2.id)], "bm_id": "", "request_memo": ""})
     assert "새 이름 제안" in (settings.knowledge_dir / "customers" / f"{c2.id}.md").read_text(encoding="utf-8")
-    assert "제안 건" not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8").split("## 연결")[-1] or GROUP not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8")
+    assert "고객에게 보낼 여러 고객 제안" not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8").split("## 연결")[-1] or GROUP not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8")
     user_client.post(f"/proposals/{p.id}/delete")
     assert "새 이름" not in (settings.knowledge_dir / "customers" / f"{c2.id}.md").read_text(encoding="utf-8")
 

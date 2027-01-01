@@ -15,5 +15,5 @@
     {{ row("memo", ont.prop("customer_need", "memo"), need.memo) }}
   </dl>
   {% set blank = [] %}{% for name, v in ((ont.prop("customer_need", "customer"), cust_v | trim), (ont.prop("customer_need", "field"), field_v), (ont.prop("customer_need", "memo"), need.memo)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
-  {% if blank %}<p class="muted props-blank">안 적음: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">아직 안 적은 것: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
 </section>

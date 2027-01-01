@@ -31,10 +31,10 @@
 {% else %}
 <p class="ai-line ai-draft"><b>{{ ont.AI_UNCHECKED }}</b></p>
 {% endif %}
-<form method="post" action="/activities" class="form-page{{ " ask reading" if reading }}" id="draft-form">
+<form method="post" action="/activities" class="form-page{{ " ask reading" if reading else " ask" }}" id="draft-form">
   {{ form_token() }}
   {% if memo_id %}<input type="hidden" name="memo_id" value="{{ memo_id }}">{% endif %}{% if chat_message %}<input type="hidden" name="chat_message" value="{{ chat_message }}">{% endif %}{# 메모함에서 시작한 기록: 저장하면 그 메모에 잇는다 #}
-  {% set raw_collapsed = not error_kind %}{% set compact = not error_kind %}
+  {% set raw_collapsed = not error_kind %}{% set compact = not error_kind %}{% set ask = error_kind | length > 0 %}{# AI가 실패했을 때도 글 하나만 보이고 나머지는 접는다 #}
   {% include "activities/_form_fields.html" %}
   {% if reading %}<div class="row savebar go"><p class="after-save">저장하면 팀이 함께 봐요.</p><button type="submit">저장하기</button><a class="button ghost" href="/activities">그만두기</a></div>
   {% else %}{{ save_bar("/activities") }}{% endif %}
