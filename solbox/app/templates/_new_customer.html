@@ -8,7 +8,7 @@
 {% set near = nc.similar %}{% set near_ids = near | map(attribute=0) | list %}
 {% set failed = error and error_field(error) == name %}
 {% set hint = none if failed or not nc.name else (("이름이 " ~ ("같은" if nc.ask.same else "비슷한") ~ " 고객이 있어요: " ~ (near[:3] | map(attribute=1) | join(", "))) if near else (("파트너로 등록된 이름이에요: " ~ nc.ask.partner) if nc.ask and nc.ask.partner else none)) %}
-<div class="new-cust{{ " wide" if wide }}" data-new-customer>
+<div class="new-cust{{ " wide" if wide }}{{ " one-way" if not near }}" data-new-customer>{# one-way: 새 이름을 적는 동안 고르기 칸을 접는다 (app.css). 비슷한 고객을 보여 줄 때는 골라야 하므로 접지 않는다 #}
   {% if no_customers and not nc.name %}{# 고를 고객이 하나도 없으면 고르기 대신 이름을 바로 묻는다 #}
   {% set told = error if error and error_field(error) in (name, "new_customer") else none %}
   <div class="fld wide{{ " has-error" if told }}"><label for="f-new_customer">새 고객 이름을 적어 주세요 <span class="req">꼭 적기</span></label>
@@ -27,8 +27,8 @@
   {% endcall %}
   <details class="add-fold"{% if error and error_field(error) == "new_customer" %} open{% endif %}>
     <summary>{{ "새 고객 이름 고치기" if nc.name else "+ 고객 만들기" }}</summary>
-    {% call(err) field_shell("새 고객 이름", "new_customer", help="고객으로도 함께 만들어요.", error=error) %}
-    <input id="f-new_customer" name="new_customer" value="{{ nc.name }}" maxlength="200" autocomplete="off"{% if err %} aria-invalid="true" aria-describedby="e-new_customer"{% else %} aria-describedby="h-new_customer"{% endif %}>
+    {% call(err) field_shell("새 고객 이름", "new_customer", help="고객으로도 함께 만들어요. 있는 고객을 고르려면 이름을 지우세요.", error=error) %}
+    <input id="f-new_customer" name="new_customer" value="{{ nc.name }}" maxlength="200" autocomplete="off" placeholder="예: 가나시"{% if err %} aria-invalid="true" aria-describedby="e-new_customer"{% else %} aria-describedby="h-new_customer"{% endif %}>
     {% endcall %}
     <input type="hidden" name="new_customer_seen" value="{{ nc.name }}">
   </details>

@@ -771,7 +771,7 @@ def pick_customer(
         return notices.redirect(url, "activity_customer_gone")
     nc = new_customer.read(db, customer_id, typed.name, typed.seen)
     if nc.error is None and not nc.wanted and (parse_id(nc.pick) is None or db.get(Customer, parse_id(nc.pick)) is None):
-        nc = replace(nc, error=ui.FieldError("고객을 골라 주세요.", "customer_id"))
+        nc = replace(nc, error=new_customer.missing(db, ui.FieldError("고객을 골라 주세요.", "customer_id")))
     if nc.error is not None:
         return _detail_page(request, db, user, a, status_code=400, customer=nc)
     if not activity_attach.hold(db, user, a):  # 쓰기 잠금을 잡고 다시 본다: 그 사이 다른 사람이 정했으면 새 고객도 만들지 않는다

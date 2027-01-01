@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, meta_card, ai_note, ai_attrs, pill, confirm_link, ai_off_line %}
 {% from "_related.html" import related_card %}
-{% from "_look_stage.html" import stage_path, side_stages with context %}
+{% from "_look_stage.html" import stage_path with context %}
 {% block title %}{{ solution.name }}{% endblock %}
 {% block content %}
 {% set edit, act = "/solutions/" ~ solution.id ~ "/edit", "/solutions/" ~ solution.id ~ "/stage" %}
@@ -12,8 +12,8 @@
 {% endcall %}
 {% set ns_stage = solution.stage %}
 {% if ns and ns.code != "closed" %}{% include "_next_step.html" %}{% endif %}{# 보류했고 이어 할 제안이 없으면 띠를 두지 않는다: 바로 아래 "잠시 멈췄어요" 줄이 같은 말을 한다 (영업기회 상세와 같다) #}
-{% if solution.stage == ontology.STAGE_HOLD %}<p class="stage-side-now"><b>잠시 멈췄어요</b> 다시 하려면 아래에서 단계를 누르세요</p>{% endif %}
-{{ stage_path(act, ontology.STAGE_FLOW, labels.STAGES, solution.stage, "stage", "준비 단계", undo=stage_undo | default(none), short=ontology.STAGE_SHORT) }}
+{% if solution.stage == ontology.STAGE_HOLD %}<p class="stage-side-now"><b>잠시 멈췄어요</b> 다시 하려면 "다른 단계로 바꾸기"를 누르세요</p>{% endif %}
+{{ stage_path(act, ontology.STAGE_FLOW, labels.STAGES, solution.stage, (ontology.STAGE_HOLD,), "stage", "준비 단계", ns=ns, undo=stage_undo | default(none), short=ontology.STAGE_SHORT) }}
 {% set held = solution.stage == ontology.STAGE_HOLD %}
 {% if not held %}{% set dv = dept_search_view(solution) %}{% set aig = ai_gate() %}{% set job = dv.job %}{% endif %}
 {% set dept_now = not held and (dv.drafts or job) %}{# 찾은 것이 있거나 찾는 중일 때만 왼쪽에 (규칙 7-9: 이어진 것이 없으면 접는다) #}
@@ -39,10 +39,9 @@
   </aside>
   {# 자주 보지 않는 것은 한곳에 접는다. 스크립트 없이 펴지고, 이 안을 가리키는 주소(#dept-ai 등)로 오면 브라우저가 편다 #}
   <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
-    <summary>더 보기 <span class="muted">{% if not held and not dept_now %}본부 영업기회에서 찾기 · {% endif %}다른 단계로 · 변경 이력 · AI 대화 · 기록 정보{% if can_delete %} · 지우기{% endif %}</span></summary>
+    <summary>더 보기 <span class="muted">{% if not held and not dept_now %}본부 영업기회에서 찾기 · {% endif %}변경 이력 · AI 대화 · 기록 정보{% if can_delete %} · 지우기{% endif %}</span></summary>
     <div class="more-body">
     {% if not held and not dept_now %}{% if aig and aig.blocked %}{{ ai_off_line(aig, "본부 건 찾기") }}{% else %}{% include "solutions/_dept_ai.html" %}{% endif %}{% endif %}
-    {{ side_stages(act, ontology.STAGE_FLOW, labels.STAGES, solution.stage, (ontology.STAGE_HOLD,), "stage", "stage") }}
     {{ related_card(related, hide_empty=true) }}
     {% include "_link_history.html" %}{% include "_text_history.html" %}
     {% set _aig = ai_gate() %}<details class="ai-dock" aria-label="AI"{% if not (_aig and _aig.blocked) %} open{% endif %}><summary class="ai-dock-sum{{ " off" if _aig and _aig.blocked }}">AI{% if _aig and _aig.blocked %} <span class="muted">(꺼짐)</span>{% endif %}</summary>{# AI가 꺼진 날은 접어 둔다 (재비평 F12: 상세 화면의 1/3을 차지했다) #}{# AI 칸 하나 (UX 개선 2026-11-26): 정렬 판단·AI 동료를 한데 둔다. 연결된 것 밑 (UX 2순위 2026-11-27: 옆 칸 맨 위는 이 기록과 이어진 것) #}

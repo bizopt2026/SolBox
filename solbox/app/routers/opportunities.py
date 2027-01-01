@@ -91,7 +91,7 @@ def _parse(db: Session, name: str, customer_id: str, bm_id: str, memo: str, new:
         return values, opps.NAME_REQUIRED
     cid = opps.parse_id(values["customer_id"])
     if not new and (cid is None or db.get(Customer, cid) is None):
-        return values, opps.CUSTOMER_REQUIRED
+        return values, new_customer.missing(db, opps.CUSTOMER_REQUIRED)
     values["customer_id"] = None if new else cid
     if values["bm_id"]:
         bid = opps.parse_id(values["bm_id"])

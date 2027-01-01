@@ -139,10 +139,10 @@ def test_stage_jump_asks_and_change_offers_undo(user_client, db):
     db.add(s)
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    bar = page.split('class="stagebar"')[1].split("</form>")[0]
-    assert 'value="tapping"' in bar and 'value="tapping" class="step" data-confirm-step' not in bar, "바로 옆 단계는 바로"
-    side = page.split('id="h-side"')[1].split("</form>")[0]  # 보류는 "더 보기" 의 "다른 단계로" 에 (새 모양 2027-01-01)
-    assert 'data-confirm-step="수요조사"' in bar and 'data-confirm-step="보류"' in side, "건너뛰기·보류는 되묻는다"
+    near = page.split('class="nextstep')[1].split("</section>")[0] + page.split('class="stage-path"')[1].split('class="stage-other"')[0]
+    assert 'value="tapping"' in near and "data-confirm-step" not in near, "바로 옆 단계는 바로"
+    side = page.split('class="stage-other"')[1].split("</form>")[0]  # 나머지는 "다른 단계로 바꾸기" 에 (7-10 다)
+    assert 'data-confirm-step="수요조사"' in side and 'data-confirm-step="보류"' in side, "건너뛰기·보류는 되묻는다"
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "survey"}, follow_redirects=False)
     loc = r.headers["location"]
     assert "prev=intake" in loc and "notice=stage.survey" in loc

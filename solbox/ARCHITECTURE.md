@@ -101,7 +101,7 @@ flowchart LR
 | `app/research_view.py` | 리서치 화면이 쓰는 모양: 조사 제목(핵심 한 줄), 목차 항목, 자료를 종류·조사로 묶기 |
 | `app/today_work.py`, `routers/home.py` | 홈: 할 일 목록(후속 조치·영업기회를 한 목록으로)과 만들던 제안은 `today_work`(그다음 다섯 줄은 `next_rows`), 맨 위 "지금 할 일" 하나는 `home.do_now`, 올해 수주는 `goals.progress` 그대로, 다음 할 일과 영업기회 줄의 말은 `next_step`(`todo_line`, `NextStep.when`·`parts`). 질의 수는 기록 수와 무관 |
 | `app/proposals.py` | 제안 건 |
-| `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 화면은 `_new_customer.html` |
+| `app/new_customer.py` | 만들기 화면 다섯 곳의 고객 칸에서 새 고객을 함께 등록: 읽기(`read`), 이름 채우기(`offer`), 만들기(`Draft.make`, `customer_links.resolve` 를 씀). 비었을 때의 말(`missing`). 화면은 `_new_customer.html` |
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델(신규 사업 포함)·리서치 자료·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
@@ -294,4 +294,5 @@ flowchart LR
 | 2027-01-01 | `said.saved_url`·`newest`: `/next-step`·`/win-date` 가 이번 저장의 이력 번호를 `?saved=` 로 넘기고 알림은 그 저장만 되돌림. 칸 이력에 `joint_with` 를 더함(표 구조는 그대로) | 이번 저장만 되돌리기 PR |
 | 2027-01-01 | AI가 읽는 사본의 이름표 "사유"를 "까닭"으로(`KNOWLEDGE_FORMAT` 24, 사본을 한 번 다시 만듦). 수주로 바꾸는 화면의 금액 감추기 스크립트를 뺌. DB 변경 없음 | 수주로 바꾸기 말 맞춤 PR |
 | 2027-01-01 | `lineage.compare`(견줄 수 없는 계약도 함께), `pipeline_stats.counted_solutions`·`added_after_win`, `sent_solutions.added_since`, `guards.GoneWrite` 와 `main._gone_handler`. AI가 읽는 사본의 날짜 이름 바꿈(`KNOWLEDGE_FORMAT` 25). DB 변경 없음 | 수주 뒤 안내 PR |
+| 2027-01-01 | 상세의 단계 길을 `_look_stage.html` `stage_path` 하나로 모으고 `opportunities/_stage_path.html` 을 지움. `new_customer.missing`, `proposals.SOLUTION_FIRST`, `app.js` 의 `data-keep-form`(적던 값을 그 창에만 기억). 주소·폼 이름·DB 변경 없음 | 다섯 번째 채점 고침 (단계·만들기) PR |
 | 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |

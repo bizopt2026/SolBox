@@ -315,10 +315,10 @@ def test_words_name_the_button_that_is_there(me, db):
 def test_empty_solbox_says_what_to_do(app, db):
     make_user(db, "lee")
     page = _login(app, "lee").get("/proposals/new").text
-    assert "아직 고객이 없어요." in page and page.index("제안할 솔루션이 없어요.") < page.index('name="new_customer"') and "제안할 솔루션이 없어요. 먼저 만들어요." in page and 'href="/solutions/new"' in page
+    assert "아직 고객이 없어요." in page and page.index("제안할 솔루션이 아직 없어요.") < page.index('name="new_customer"') and 'href="/solutions/new"' in page
     assert re.search(r'<label for="f-new_customer">새 고객 이름을 적어 주세요', page) and 'name="customer_id"' not in page
     r = _login(app, "lee").post("/proposals", data={**_fields(page, "/proposals")})
-    assert r.status_code == 400 and "고객을 선택해 주세요." in r.text
+    assert r.status_code == 400 and "솔루션을 먼저 만들어 주세요." in r.text
 
 
 def test_group_proposal_ignores_the_new_name(me, db):

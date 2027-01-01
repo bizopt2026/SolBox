@@ -300,14 +300,15 @@ def test_linked_rows_do_not_show_template_line_breaks():
 
 
 def test_new_business_stage_path_keeps_stop_in_more(user_client, db):
-    """신규 사업의 단계 길: 네 단계만 줄에 있고, "중단"은 "더 보기"의 "다른 단계로"에서 같은 주소로 보낸다."""
+    """신규 사업의 단계 길: 네 단계만 줄에 있고, "중단"은 "다른 단계로 바꾸기"에서 같은 주소로 보낸다."""
     b = BM(name="충전 구독", kind="new", dev_stage="review", summary="달마다 이용료")
     db.add(b)
     db.commit()
     html = _page(user_client, f"/bms/{b.id}")
     path, more = html[html.index('class="stage-path"'):html.index('class="dgrid')], html[html.index('id="more"'):]
-    assert path.count('name="stage" value="') == 4 and "중단" not in path
-    assert f'action="/bms/{b.id}/stage"' in more and 'value="dropped"' in more and "다른 단계로" in more
+    line, other = path.split("</ol>")[0], path.split('class="stage-other"')[1]
+    assert line.count('<li class="step') == 4 and "중단" not in line and "<button" not in line
+    assert f'action="/bms/{b.id}/stage"' in other and 'value="dropped"' in other and "다른 단계로" not in more
     r = user_client.post(f"/bms/{b.id}/stage", data={"stage": "dropped", "seen": "review"}, follow_redirects=False)
     db.refresh(b)
     assert r.status_code == 303 and b.dev_stage == "dropped"
