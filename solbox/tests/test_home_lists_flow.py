@@ -69,14 +69,14 @@ def test_results_use_the_goal_screen_numbers(user_client, db, monkeypatch):
              Proposal(title="기획", customer_id=c.id, feasibility_done_on=date(2027, 2, 1)))
     page = user_client.get("/").text
     assert "3억" in _part(page, "h-won") and "내가 볼 수 있는" not in _part(page, "h-won") and "공동 수주" not in _part(page, "h-won")
-    assert "고쳐야 셀 수 있는 수주 1건" in page  # 결재일이 빈 수주
+    assert '결재일이 빠진 수주 1건 · <a href="/opportunities/' in _part(page, "h-won") and "고쳐야 셀 수 있는" not in page  # 결재일이 빈 수주: 까닭과 그 칸을 여는 버튼
     o.won_approved_on = date(2027, 3, 30)
     db.commit()
     page = user_client.get("/").text
     m = {x.code: x for x in goals.progress(db, 2027, TODAY)["metrics"]}
     assert m["won"].done == 1_800_000_000 and m["won"].count == 2 and m["joint"].count == 1
     assert money.format_amount(m["won"].done) in _part(page, "h-won") and "2건 · 공동 수주 1건" in _part(page, "h-won")
-    assert "고쳐야 셀 수 있는 수주" not in page
+    assert "won-why" not in page
     assert 'href="/goals?year=2027#goal-won"' in page and 'id="goal-won"' in user_client.get("/goals?year=2027").text
 
 
@@ -275,7 +275,7 @@ def test_empty_server_shows_one_card_with_one_thing_to_do(user_client, db):
     assert _blue(page) == ["파일 올리기"] and "가진 파일부터 올려 주세요</h1>" in main and "이 순서로 하면 돼요" in main
     steps = ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주 적기")
     assert [main.index(f"<b>{x}</b>") for x in steps] == sorted(main.index(f"<b>{x}</b>") for x in steps)
-    assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/activities/new"}
+    assert set(re.findall(r'href="([^"]+)"', main)) == {"/intake/new", "/activities/new", "/solutions/new"} and ">파일 없이 시작하기</a>" in main
     for gone in ('id="h-fu"', 'id="h-won"', 'id="h-open"', "그 밖의 현황"):
         assert gone not in main, gone
     assert main.count("활동 기록 쓰기") == 1 and "회의 메모는 활동 기록에 적어요." in main and "솔루션 소개서를 올리면 AI가 정리해요." in main  # 회의 메모의 자리는 한 곳
