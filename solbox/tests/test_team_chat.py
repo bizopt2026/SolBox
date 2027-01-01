@@ -458,7 +458,12 @@ def _partner(db):
 def test_card_is_first_in_the_side_column_and_entry_is_under_the_title(app, db, world):
     w = world
     kim = _login(app, "kim")
-    for url in (f"/customers/{w['cust'].id}", f"/opportunities/{w['A']['opportunity'].id}", f"/solutions/{w['sol'].id}"):
+    for url in (f"/opportunities/{w['A']['opportunity'].id}",):  # 새 모양 (2027-01-01): 이어진 것 다음에 입구 한 줄(휴대폰)과 대화 칸
+        side = kim.get(url).text.split('<aside class="daside"')[1].split("</aside>")[0]
+        assert side.index('class="card linked"') < side.index("data-chat-open") < side.index('<section class="card t-card boxed" id="team-chat"'), url
+        card = side.split('id="team-chat"')[1].split("</section>")[0]
+        assert '<button type="submit">보내기</button>' in card and "data-chat-at-open hidden" in card
+    for url in (f"/customers/{w['cust'].id}", f"/solutions/{w['sol'].id}"):
         html = kim.get(url).text
         side = html.split('<aside class="daside"')[1]
         assert re.match(r'[^>]*>\s*<section class="card t-card boxed" id="team-chat"', side), url
