@@ -106,8 +106,10 @@ flowchart LR
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델(신규 사업 포함)·리서치 자료·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
 | `app/next_step_sources.py` | 입찰 공고·본부 영업기회의 지금 할 일(`for_bid`·`for_dept`)과, 사업 모델·사업 방향·리서치 자료 상세가 띠를 더 자세히 말하는 규칙(`for_bm`·`for_strategy`·`for_material`: `next_step.for_*` 의 값을 받아 바꿈). `NextStep` 과 `_next_step.html` 을 그대로 씀. 과제와 영업기회는 `visibility.visible_rows` 로 거른 것만 셈. 읽기만 함 |
-| `app/outline_view.py` | 제안·구성안 화면이 서버에서 만드는 글: 띠를 두 화면에 맞추기(`strip`), 확인할 곳마다 무엇을 무엇과 맞춰 볼지 한 줄(`Guide`, 보는 사람이 열 수 있는 근거만), 근거 없는 말 표시(`Marker`), 방금 한 일과 되돌리기(`done`). AI 를 부르지 않고 저장하지 않음 |
+| `app/outline_view.py` | 제안·구성안 화면이 서버에서 만드는 글: 띠를 두 화면에 맞추기(`strip`), 확인할 곳의 모양 셋(`Guide`: 맞춰 보는 것·비어 있는 것·끝난 것), 몇 곳을 봤는지(`seen_text`), 근거 없는 말 표시(`Marker`), 방금 한 일과 되돌리기(`done`). AI 를 부르지 않고 저장하지 않음 |
 | `app/slide_text.py` | 구성안 한 장에서 확인 항목이 가리키는 문장과 그 자리 찾기(`find`), 없으면 없다고 말하기. AI 를 부르지 않음 |
+| `app/slide_match.py` | 그 문장의 금액·숫자·날짜·낱말이 실제로 든 자료 찾기(`Records.where`). 보는 사람이 열 수 있는 기록의, 화면에 보이는 글만 읽음. AI 를 부르지 않음 |
+| `app/slide_edit.py` | 한 장에서 문장 하나만 고치기·빼기·적기(`fix`·`cut`·`add`)와 뺄 수 있는 자리인지(`can_cut`). 새 장을 돌려줄 뿐 저장하지 않음 |
 | `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`, 0건인 지표의 할 일(`asks`), 맨 위 띠(`band`), 막대의 검은 줄(`mark`). 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/lineage.py` | 수주의 출발점: 이긴 영업기회가 온 활동·니즈·조사·솔루션·제안(`origins`), 리서치 자료가 이어진 수주(`material_wins`), 계약과 다른 수주 금액(`amount_notes`). 저장된 연결만 따라가고 저장하지 않음 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
@@ -203,6 +205,7 @@ flowchart LR
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
 | 2027-01-01 | `next_step_sources.py`, 틀 `_look.html`(상세들이 함께 쓰는 핵심 정보·더 보기·지우기)과 `research/_material_places.html`. 신규 사업의 단계 길은 `_look_stage.html`, 입찰 공고의 이어진 것은 `_look_linked.html`. 화면 안내용 주소 값 `?prev=`(사업 모델 단계)·`?undo_id=`(본부 건 솔루션)는 되돌리기 버튼만 그림. DB·주소 변경 없음 | 나머지 상세 새 모양 PR |
+| 2027-01-01 | 3번 `slide_match.py`·`slide_edit.py`, 주소 `/proposals/{번호}/outline/slides/{장}/spot`(문장 하나 고치기·빼기·적기), 구성안 JSON 의 장에 `handled`(고치거나 뺀 곳의 수)와 `slide_undo` 에 `act`. `…/check-all` 은 없앰. DB 변경 없음 | 구성안 확인 쉽게 PR |
 | 2027-01-01 | 3번 `outline_view.py`·`slide_text.py`. 구성안 화면 주소의 `did`(방금 한 일)와 `edit`(글 고치기를 편 채로). `proposals/` 틀에 `_slide_pic`·`_slide_content`·`_deck_notes`·`_deck_more`·`_regen`·`_linked` 더함, `_job_failed` 없앰. DB 변경 없음 | 구성안과 PPT 새 모양 PR |
 | 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |

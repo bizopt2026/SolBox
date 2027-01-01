@@ -63,7 +63,7 @@ def test_stale_after_outline_edit(user_client, db, settings):
     assert STALE in page and "PPT 내려받기" not in page
     db.refresh(p)
     assert deck_is_stale(p)
-    assert "다 보면 PPT를 다시 만들어요" in user_client.get(f"/proposals/{p.id}/outline").text
+    assert ">남겨 두고 PPT 다시 만들기<" in user_client.get(f"/proposals/{p.id}/outline").text
     assert user_client.get(f"/proposals/{p.id}/deck").content[:2] == b"PK"  # 직접 요청하면 낡은 파일도 내려간다
     user_client.post(f"/proposals/{p.id}/deck")
     again = user_client.get(f"/proposals/{p.id}").text
@@ -109,7 +109,7 @@ def test_deck_refused_while_ai_busy(user_client, db, settings):
     p.active_job_id = job.id
     db.commit()
     r = user_client.post(f"/proposals/{p.id}/deck")
-    assert r.status_code == 400 and "AI 작업이 끝난 뒤 생성하세요." in r.text
+    assert r.status_code == 400 and "AI 작업이 끝난 뒤 &#39;PPT 만들기&#39;를 눌러 주세요." in r.text
     assert _files(settings, p) == []
 
 
@@ -117,7 +117,7 @@ def test_needs_check_notice(user_client, db, settings):
     p = outlined_proposal(db, settings)
     warn = "확인 전 내용이 고객용에 들어 있을 수 있어요. 보내기 전에 확인해 주세요."
     for page in (user_client.get(f"/proposals/{p.id}").text, user_client.get(f"/proposals/{p.id}/outline").text):
-        assert "확인할 곳 1곳을 봐요<" in page and warn in page.split('id="to-check"' if 'id="to-check"' in page else 'id="primary-action"')[1].split('class="stepbar"')[0]  # 띠 바로 밑
+        assert "남은 1곳을 봐요<" in page and warn in page.split('id="to-check"' if 'id="to-check"' in page else 'id="primary-action"')[1].split('class="stepbar"')[0]  # 띠 바로 밑
     slides = [dict(s, needs_check=[]) for s in p.outline["slides"]]
     p.outline = {**p.outline, "slides": slides}
     db.commit()

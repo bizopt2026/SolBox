@@ -68,7 +68,7 @@ def test_deck_routes_serve_two_versions(user_client, db, settings):
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요<" in page
+    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "남은 1곳을 봐요<" in page
     c = user_client.get(f"/proposals/{p.id}/deck")
     i = user_client.get(f"/proposals/{p.id}/deck?version=internal")
     assert "_%EA%B3%A0%EA%B0%9D%EC%9A%A9.pptx" in c.headers["content-disposition"]
@@ -1001,11 +1001,11 @@ def test_outline_anchor_script_and_counts_agree(user_client, db, settings):
     js = (Path(__file__).parent.parent / "app/static/app.js").read_text(encoding="utf-8")
     assert "scrollIntoView({ block: \"start\" })" in js  # 펼친 뒤 방금 만진 장으로 다시 맞춘다
     page = user_client.get(r.headers["location"]).text
-    assert page.count('class="slide-left">1곳 남음') == 1 and re.search(r'class="ns-head check">0/1 확인함', page)
+    assert page.count('class="slide-left">1곳 남음') == 1 and re.search(r'class="ns-head check">1곳 가운데 0곳을 봤어요', page)
     # 확인을 모두 하면 위쪽 수가 바로 맞는다 (같은 응답 안에서)
     user_client.post(f"/proposals/{p.id}/outline/slides/3/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert "곳 남음" not in page and "구성안을 모두 확인했어요" in page and page.count('aria-pressed="true"') == 1
+    assert "곳 남음" not in page and ">1곳을 모두 봤어요 · 비워 둔 곳 1<" in page and page.count('<b class="spot-ok">') == 1
 
 
 def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_client):

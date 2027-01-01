@@ -762,7 +762,19 @@
     window.addEventListener("hashchange", revealSlide);
     revealSlide();
 
-    // 확인함 표시는 화면을 다시 불러오지 않고 그 장만 바꾼다. 장의 항목을 다 확인하면 접고 다음 남은 장을 연다
+    // 남은 곳이 있는 장을 모두 접었을 때만 맨 위에 "남은 곳 보기" 를 둔다 (펴져 있으면 바로 아래에 있다. 서버도 같은 규칙으로 그린다)
+    var syncLook = function () {
+      var acts = document.querySelector("#to-check .ns-acts"), left = getCards().filter(function (c) { return c.dataset.remaining; }), made = document.getElementById("look-left");
+      if (!acts || !left.length || left.some(function (c) { return c.open; })) { if (made) made.remove(); return; }
+      if (acts.querySelector(".primary")) return;
+      var a = document.createElement("a");
+      a.id = "look-left"; a.className = "button primary"; a.textContent = "남은 곳 보기"; a.href = "#" + left[0].id;
+      a.addEventListener("click", function () { left[0].open = true; });
+      acts.insertBefore(a, acts.firstChild);
+    };
+    document.addEventListener("toggle", function (e) { if (e.target.matches && e.target.matches("details.slide-card")) syncLook(); }, true);
+    syncLook();
+    // 확인할 곳의 버튼은 화면을 다시 불러오지 않고 그 장만 바꾼다. 한 장을 다 보면 접고 다음 남은 장을 연다
     var swapChecked = function (form) {
       var card = form.closest("details.slide-card") || document.getElementById(form.dataset.card), undoing = !!form.dataset.card; // 접힌 장 밑의 "되돌리기" 는 장 밖에 있다: 그 장을 다시 편다
       return fetch(form.action, { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(form)) })
@@ -774,10 +786,10 @@
           if (!fresh || !card) throw new Error("no card");
           var wasOpen = card.open;
           fresh.open = wasOpen || undoing;
+          document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
           card.replaceWith(fresh);
           syncRemaining();
-          document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
-          var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 확인했어요 · 되돌리기"
+          var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 봤어요 · 되돌리기". 남은 곳이 있는 장이면 그 줄은 새 장 안에 있다
           if (line) fresh.after(line);
           var todo = doc.getElementById("to-check"), curTodo = document.getElementById("to-check");
           if (todo && curTodo) curTodo.innerHTML = todo.innerHTML;
@@ -793,9 +805,10 @@
             else if (curTodo) curTodo.scrollIntoView({ block: "nearest" }); // 다 봤다: 맨 위에 "PPT 만들기"가 있다
           }
           saveOpen();
+          syncLook();
         });
     };
-    // "이 말 고치기": 화면을 다시 불러오지 않고 그 장의 글 고치기를 편다
+    // 장 전체의 "고치기": 화면을 다시 불러오지 않고 그 장의 글 고치기를 편다
     document.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[data-edit-slide]"), box = a && a.closest("details.slide-card").querySelector(".slide-edit");
       if (!box) return;

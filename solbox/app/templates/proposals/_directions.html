@@ -84,8 +84,7 @@
 </div>
 {% else %}
 <div class="empty">
-  <p class="muted">아직 만든 방향이 없어요. 맨 위의 "방향 만들기"를 누르면 AI가 후보 솔루션과 자료를 보고 세 가지를 만들어요.</p>
-  {% if busy and job.kind != "proposal_directions" %}<p class="muted">다른 AI 작업이 끝난 뒤 만들 수 있어요.</p>{% endif %}
+  <p class="muted">아직 만든 방향이 없어요. {% if not busy %}맨 위의 "방향 만들기"를 누르면 AI가 후보 솔루션과 자료를 보고 세 가지를 만들어요.{% elif job.kind == "proposal_directions" %}다 되면 여기에 세 가지가 나와요.{% else %}다른 AI 작업이 끝난 뒤 만들 수 있어요.{% endif %}</p>
 </div>
 {% endif %}
 {% if directions and not busy %}

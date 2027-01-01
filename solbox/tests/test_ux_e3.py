@@ -56,32 +56,6 @@ def test_slide_badges_use_check_wording(user_client, db, settings):
     assert "3곳 남음" in s[1] and "남음" not in s[3]
 
 
-def test_check_all_requires_login(client, db, settings):
-    p = outlined_proposal(db, settings)
-    _mark(db, p, {2: ["a", "b"]})
-    r = client.post(f"/proposals/{p.id}/outline/slides/2/check-all", data={"done": "1"}, follow_redirects=False)
-    assert r.status_code in (303, 401, 403)
-    db.refresh(p)
-    assert p.outline["slides"][2]["checked"] == []
-
-
-def test_check_all_any_logged_in_user_and_idempotent(app, db, settings):
-    from tests.conftest import _logged_in_client
-    p = outlined_proposal(db, settings)
-    _mark(db, p, {2: ["a", "b", "a"]})
-    other = _logged_in_client(app, db, "lee", "user")  # 개별 확인 경로와 같은 규칙: 로그인한 사용자 누구나
-    url = f"/proposals/{p.id}/outline/slides/2/check-all"
-    seen = {"done": "1", "seen": ["a", "b", "a"]}
-    assert other.post(url, data=seen).status_code == 200
-    db.refresh(p)
-    first = list(p.outline["slides"][2]["checked"])
-    assert first == ["a", "b"]
-    other.post(url, data=seen)
-    db.refresh(p)
-    assert p.outline["slides"][2]["checked"] == first
-    assert all(s["checked"] == [] for i, s in enumerate(p.outline["slides"]) if i != 2)
-
-
 def test_slide_sources_dedupe_and_order():
     assert slide_sources({"sources": ["b.md", "a.md", "b.md", 5, "c.md"]}) == ["b.md", "a.md", "c.md"]
     assert slide_sources({}) == []

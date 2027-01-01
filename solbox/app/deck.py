@@ -3007,8 +3007,10 @@ def _notes(slide, data: dict, source_labels: dict[str, str] | None = None):
         blocks.append("\n".join(["[출처]", *sources]))
     if [c for c in checks if c not in done]:
         blocks.append("\n".join([f"[{ontology.term('check_item')}]", *[c for c in checks if c not in done]]))
-    if [c for c in checks if c in done]:
-        blocks.append("\n".join(["[확인함]", *[c for c in checks if c in done]]))
+    blank = {_clean(s) for s in _list(data, "_blank")}  # 확인했지만 그 말이 장에 없는 것: 비워 두고 넘어갔다 (2027-01-01)
+    for name, rows in (("[확인함]", [c for c in checks if c in done and c not in blank]), ("[비워 둔 것]", [c for c in checks if c in done and c in blank])):
+        if rows:
+            blocks.append("\n".join([name, *rows]))
     if data.get("variant") == "risk_cards":
         from app import deck_layouts
 
@@ -3120,6 +3122,10 @@ def build_deck(
     stats["removed"] = 0
     stats["quality"] = None
     slides = [s if s.get("variant") == "dark" else _with_contact(s, contact) for s in source if isinstance(s, dict)]  # 짙은 마무리는 연락처를 따로 그린다
+    if audience == "internal":
+        from app.outline_view import left_blank
+
+        slides = [{**s, "_blank": left_blank(s)} for s in slides]  # 쪽을 나누기 전에: 나눈 쪽에는 글이 일부만 있다
     if audience == "customer":
         slides = [_scrub_customer(s, stats) for s in slides]  # 쪽을 나누기 전에 한 번: 줄 수가 쪽마다 겹쳐 세어지지 않는다
     settled = [settle_message(s) for s in slides]  # 띠를 두지 않는 장의 결론 문장은 부제로 옮긴다 (쪽을 나누기 전에: 부제 자리만큼 본문이 내려간다)
