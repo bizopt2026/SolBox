@@ -14,7 +14,7 @@ SHOWN = {  # 화면: (처음 보이는 칸, 글로 보이는 칸, 큰 버튼)
     "/customers/new": (["name"], [], "고객 만들기"),
     "/partners/new": (["name"], [], "파트너 만들기"),
     "/solutions/new": (["name", "summary"], ["stage"], "솔루션 만들기"),
-    "/needs/new": (["content", "customer_id"], ["status"], "고객 니즈 만들기"),
+    "/needs/new": (["content", "customer_id"], [], "고객 니즈 만들기"),
     "/projects/new": (["name", "customer_id"], [], "프로젝트 만들기"),
     "/initiatives/new": (["title"], ["owner_user_id", "status"], "과제 만들기"),
     "/proposals/new": (["customer_id"], ["solution_id"], "제안 만들기"),
@@ -221,3 +221,33 @@ def test_report_period_is_read_in_words(world):
 def test_create_screens_have_no_line_under_the_title(world, url):
     sub = re.search(r'<p class="ph-sub">(.*?)</p>', world["me"].get(url).text, re.S)
     assert (sub is None) == (url != "/research/ask")
+
+
+@pytest.mark.parametrize("url, action", [("/opportunities/new", "/opportunities"), ("/needs/new", "/needs"), ("/projects/new", "/projects"), ("/proposals/new", "/proposals")])
+def test_with_no_customer_yet_the_name_is_asked_directly(user_client, db, url, action):
+    """고를 고객이 하나도 없으면 고르기 칸 대신 새 고객 이름을 바로 묻고, 적으면 고객과 기록이 함께 생긴다."""
+    page = user_client.get(url).text
+    form = _form(page)
+    assert "new_customer" in _shown(form) and "customer_id" not in _shown(form) and "새 고객 이름을 적어 주세요" in form and "+ 고객 만들기" not in form
+    f = {**_fields(page, action), "name": "그늘막", "content": "그늘막이 필요해요"}
+    r = user_client.post(action, data={**f, "new_customer": ""})
+    assert r.status_code == 400 and re.search(r'id="f-new_customer"[^>]*aria-describedby="(e-\w+)">\s*<p class="field-err" id="\1">', r.text) and db.scalars(select(Customer)).all() == []
+    assert user_client.post(action, data={**f, "new_customer": "새솔시"}, follow_redirects=False).status_code == 303
+    assert [c.name for c in db.scalars(select(Customer))] == ["새솔시"]
+
+
+def test_with_a_solution_a_proposal_does_not_ask_for_one(world):
+    page = world["me"].get("/proposals/new").text
+    assert "first-do" not in page  # 솔루션이 있으면 말하지 않는다
+
+
+def test_a_need_says_when_solutions_can_be_matched(world, db):
+    """분야가 없으면 솔루션을 맞춰 볼 수 없으므로 약속하지 않는다."""
+    page = world["me"].get("/needs/new").text
+    assert "분야를 고르면 맞는 솔루션도 보여 드려요." in page and "<h1>고객 니즈 만들기</h1>" in page and "추가" not in _form(page)
+    f = _fields(page, "/needs")
+    world["me"].post("/needs", data={**f, "content": "그늘막", "customer_id": str(world["customer"].id), "status": "hold"})
+    n = db.scalars(select(CustomerNeed).where(CustomerNeed.content == "그늘막")).one()
+    assert n.status == "hold"
+    r = world["me"].post("/needs", data={**f, "content": "", "status": "hold"})
+    assert "채운 칸 1개: 상태 보류" in r.text

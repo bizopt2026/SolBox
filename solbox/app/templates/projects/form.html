@@ -11,7 +11,7 @@
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if project else "그래도 새로 만들기") }}
   {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
   <div class="fgrid">
-    {{ text_field(ont.prop("project", "name"), "name", form.name, required=true, native_required=true, error=error, placeholder="예: 가나시 공영주차장 그늘막 공사" if not project else none) }}
+    {{ text_field(ont.prop("project", "name") if project else "무슨 프로젝트인가요?", "name", form.name, required=true, native_required=true, error=error, placeholder="예: 가나시 공영주차장 그늘막 공사" if not project else none) }}
     {% if project %}{{ select_field("고객", "customer_id", copts, form.customer_id, required=true, error=error) }}
     {% else %}{{ customer_row("어느 고객인가요?", copts, form.new_customer, error=error, no_customers=not customers) }}{% endif %}
   </div>

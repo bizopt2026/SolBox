@@ -1662,7 +1662,8 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 var(--s
 .kind-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
 .target-form:has(input[name="target_kind"][value="group"]:checked) .only-customer { display: none; }
 .target-form:not(:has(input[name="target_kind"][value="group"]:checked)) .only-group { display: none; }
-.ask-none, .new-cust-none { margin: 0; }
+.first-do { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.first-do > p { flex: 1 1 260px; margin: 0; }
 .biz-pick { padding: var(--s25) var(--s3); border: 1px solid var(--brand); border-radius: var(--r-sm); background: var(--brand-soft); }
 .biz-pick select { background: var(--surface); }
 dd.new-biz strong { color: var(--brand-deep); }
