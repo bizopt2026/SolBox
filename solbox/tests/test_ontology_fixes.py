@@ -107,7 +107,7 @@ def test_need_row_delete_leaves_nothing_dangling(user_client, db):
     kept = db.query(CustomerNeed).one()
     assert kept.activity_id is None and kept.opportunity_id == o.id
     page = user_client.get(f"/opportunities/{o.id}")
-    assert page.status_code == 200 and "직접 입력" in page.text
+    assert page.status_code == 200 and kept.content in page.text  # 나온 곳(직접 입력)은 니즈 화면에만 적는다 (규칙 7-9, 2027-01-01)
 
 
 # ---- I3 ----

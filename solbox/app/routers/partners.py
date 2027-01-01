@@ -1,6 +1,8 @@
 """파트너 화면."""
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -34,9 +36,10 @@ def _form_page(request: Request, db: Session, form: dict, partner: Partner | Non
 
 @redraws
 def _detail_page(request: Request, db: Session, user: User, partner: Partner, error: str | None = None, status_code: int | None = None, **extra):
+    ns = next_step.for_partners(db, user, [partner]).get(partner.id)
     return render(
         request, "partners/detail.html", status_code=status_code or (400 if error else 200), partner=partner, **extra,
-        **relations.page_related(db, partner, user), ns=next_step.for_partners(db, user, [partner]).get(partner.id),
+        **relations.without_strip_actions(relations.page_related(db, partner, user), ns), ns=ns, today=date.today(),
         can_delete=can_delete(user, partner), error=error, origin=origin.view(db, user, partner), meta=ui.stamp_info(db, partner),
         same_name=same_company.candidate_customer(db, partner), contact_split=contacts.pending_split_count(partner), contact_memo=contacts.memo_view(partner),
     )

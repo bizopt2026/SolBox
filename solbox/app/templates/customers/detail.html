@@ -27,7 +27,7 @@
       {% if i.obj.amount %}<b class="lr-end num">{{ money.format_amount(i.obj.amount) }}</b>{% endif %}
     {% endcall %}{% endif %}
     {% if needs_card and needs_card.group %}{% call(i) rows_of(needs_card, "rel-R10-customer_need") %}
-      <span class="lr-key">{{ ont.NEED_STATUSES.get(i.obj.status, "") }}</span>
+      <span class="lr-key">{{ ont.NEED_STATUSES.get(need_status(i.obj), "") }}</span>
       {% set say = [i.obj.field.name if i.obj.field else "", i.badge[1] if i.badge else "", i.note if i.note != ont.NEED_SOURCE_DIRECT else ""] | select | join(" · ") %}<div><a href="{{ i.url }}">{{ i.label }}</a>{% if say %}<small>{{ say }}</small>{% endif %}</div>
     {% endcall %}{% endif %}
     {% set idle = cards.get("D14") %}{% if idle and idle.group %}{% call(i) rows_of(idle, "rel-D14") %}

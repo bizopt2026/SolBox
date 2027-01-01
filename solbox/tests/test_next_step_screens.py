@@ -314,7 +314,7 @@ def test_win_card_collects_the_three_leftovers(db, world):
     me, url = world["me"], f"/opportunities/{o.id}"
     card = lambda: re.search(r'<section class="card win-card".*?</section>', me.get(url).text, re.S).group(0)  # noqa: E731
     html = card()
-    assert html.count('class="todo"') == 3 and "primary" not in html and "0/3 끝남" in html
+    assert html.count('class="todo"') == 3 and "primary" not in html and "이어서 할 것" in html and "끝남" not in html
     assert re.findall(r'<b><a href="([^"]+)"', html) == [f"{url}?do=win#next-step", f"/contracts/upload?opportunity_id={o.id}", f"{url}/convert"]
     o.won_approved_on = date(2027, 2, 10)
     j, c = Project(name="가나시 사업", customer_id=o.customer_id, created_by_id=world["hana"].id), Contract(name="가나시 계약", customer_id=o.customer_id, created_by_id=world["hana"].id)
@@ -380,7 +380,7 @@ def test_one_blue_button_on_every_detail_state(db, settings, world):
         html = me.get(url).text
         found = _blue(html)
         assert len(found) == n, (label, found)
-        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n or strip else html.index('class="stage-path"'), html.index('class="bizflow"')]
+        order = [html.index('class="page-header detail"'), html.index('class="nextstep') if n or strip else html.index('class="stage-path"'), html.index('class="bizflow"' if "/proposals/" in url else 'class="card linked"')]
         assert order == sorted(order) and bool(_strip(html)) == bool(n or strip), label  # 할 일이 없는 건(실패·보류)에는 띠가 없다 (새 모양 2027-01-01)
         seen[label] = _text(_strip(html))
 
@@ -468,7 +468,7 @@ def test_whole_way_with_strip_buttons_only(db, settings, world):
     r = _press(me, r.text, "수주로 바꾸기")
     f = {k: v for k, v in _fields(r.text, f"{url}/close").items() if k != "make_project"}
     r = me.post(f"{url}/close", data={**f, "reason": "other"})
-    assert "수주를 축하해요" in _strip(r.text) and "0/3 끝남" in r.text
+    assert "수주를 축하해요" in _strip(r.text) and "이어서 할 것" in r.text
     r = me.post(f"{url}/win-date", data={**_fields(r.text, f"{url}/win-date"), "won_approved_on": "2027-02-10", "won_amount": "3억"})
     assert _press(me, r.text, "계약서 올리기").status_code == 200
     db.refresh(o)

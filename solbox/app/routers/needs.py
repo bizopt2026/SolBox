@@ -189,7 +189,7 @@ def detail(need_id: int, request: Request, user: User = Depends(require_user), d
     customer = db.get(Customer, need.customer_id) if need.customer_id is not None else None
     return render(request, "needs/detail.html", picks=need_fields.Fields(db).suggest(need.content) if need.field_id is None else [], similar=need_fields.for_need(db, need), blank_needs=matching.blank_needs(db), need=need, opp=opp, customer=customer, title=title_of(need), matches=matching.for_need(db, user, need),
                   status=needs_lib.effective_status(need), source=needs_lib.source_label(need),
-                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user),
+                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need) | ({"editor": None} if history.last_save_hidden(db, need) else {}), **relations.page_related(db, need, user),
                   changes=history.change_rows(db, need), ns=next_step.for_needs(db, user, [need]).get(need.id))  # 상태·영업기회 이력 (2026-12-02)
 
 

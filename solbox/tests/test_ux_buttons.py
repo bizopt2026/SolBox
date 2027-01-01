@@ -11,8 +11,9 @@ def test_detail_head_orders_delete_edit_then_primary_in_title_row(user_client, d
     html = user_client.get(f"/solutions/{s.id}").text
     head = re.search(r'<header class="page-header detail">(.*?)</header>', html, re.S).group(1)
     assert "<h1>AI 에너지 절감</h1>" in head and "badge" not in head.split("<h1>")[1].split("</h1>")[0]  # 단계는 단계 막대가 보여 준다 (재비평 F10)
-    # 삭제(조용한 위험) → 수정 → 다음 동작(주 버튼) 차례
-    assert head.index('class="button ghost danger"') < head.index(f'class="button" href="/solutions/{s.id}/edit"') 
+    # 제목 줄에는 고치기만, 지우기는 "더 보기" 의 맨 끝 (새 모양 2027-01-01)
+    assert f'class="button ghost" href="/solutions/{s.id}/edit">고치기' in head and "danger" not in head
+    assert f'data-confirm-post="/solutions/{s.id}/delete"' in html.split('id="more"')[1]
     assert "primary" not in head and html.index("</header>", html.index('class="page-header detail"')) < html.index('class="button primary"')  # 다음 동작은 제목 줄 밑의 띠에 (직관성 개선 2027-01-01)
 
 

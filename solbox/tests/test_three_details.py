@@ -46,9 +46,10 @@ def test_partner_goes_from_solution_to_proposal(world, db):
     db.add(Solution(name="저장 장치", partner_id=p.id))
     db.commit()
     page = _page(world, f"/partners/{p.id}")
-    [(_, href)] = _blue(page)
-    listed = _page(world, href)
-    assert "충전기" in listed and "저장 장치" in listed
+    assert _blue(page) == [("a", "#solutions")]  # 여럿이면 같은 화면의 솔루션 줄로 (새 모양 2027-01-01)
+    listed = page.split('id="solutions"')[1].split("</section>")[0]
+    for row in p.solutions:
+        assert row.name in listed and f'href="/proposals/new?solution_id={row.id}"' in listed
 
 
 def test_partner_counts_only_solutions_not_research_materials(world, db):
@@ -67,7 +68,7 @@ def test_partner_folds_what_is_seldom_read(world, db):
     db.commit()
     page = _page(world, f"/partners/{p.id}")
     top, fold = _split(page)
-    assert "AI와 대화" in fold and "AI와 대화" not in top and "기록 정보" in top
+    assert "AI와 대화" in fold and "AI와 대화" not in top and "기록 정보" in fold
     assert "담당자" in top and 'href="/intake/new"' in top and "연결된 것</h2>" not in page  # 이어진 것이 없으면 빈 카드를 두지 않는다
 
 

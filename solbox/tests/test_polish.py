@@ -325,8 +325,8 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         assert "아직 접촉 기록이 없어요" in main and 'class="card linked"' in aside and "+ " in html
     elif path in ("partners", "projects"):
-        assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
-        assert "+ " in main
+        assert ("rows-card" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
+        assert "+ " in html  # 띠에 있는 버튼은 구역에 다시 두지 않는다 (새 모양 2027-01-01)
     assert "아직 입력하지 않은 항목" not in main or "· <a href" in main
 
 

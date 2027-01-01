@@ -215,7 +215,7 @@ def test_project_leads_with_writing_a_record(world, db):
     page = world["me"].get(f"/projects/{p.id}").text
     strip = _strip(page)
     assert f'class="button primary" href="/activities/new?project_id={p.id}"' in strip and "제안 만들기" in strip
-    assert len(_blue(page)) == 1 and 'class="bizflow"' in page
+    assert len(_blue(page)) == 1 and 'id="h-key"' in page
 
 
 def _contract(db, w, **kw):
@@ -232,8 +232,8 @@ FULL = {"kind": "purchase", "our_role": "buyer", "signed_on": date(2027, 1, 1), 
 def test_contract_has_one_blue_button_and_folded_boxes(world, db):
     c = _contract(db, world)
     page = world["me"].get(f"/contracts/{c.id}").text
-    assert "빈 값 채우기" in _strip(page) and len(_blue(page)) == 1 and 'class="bizflow"' in page
-    assert re.search(r'<details class="add-fold" id="version-add"><summary>\+ 계약서 버전 추가', page)
+    assert "빈 값 채우기" in _strip(page) and len(_blue(page)) == 1 and 'id="c-basic"' in page
+    assert re.search(r'<details class="add-fold" id="version-add"><summary>\+ 계약서 더하기', page)
     assert page.count('<details class="add-fold"') == 3 and '<details class="add-fold" open' not in page
 
 
@@ -254,7 +254,7 @@ def test_contract_buttons_open_the_box_they_name(world, db):
     page = world["me"].get(f"/contracts/{c.id}").text
     href = re.search(r'class="button primary" href="([^"]+)"', _strip(page)).group(1)
     opened = world["me"].get(href.split("#")[0]).text
-    assert "+ 검토 의견 추가" in opened and '<details class="add-fold" open><summary>+ 검토 의견 추가' in opened
+    assert "+ 검토 의견 더하기" in opened and '<details class="add-fold" open><summary>+ 검토 의견 더하기' in opened
     vid = c.versions[0]["id"]
     r = world["me"].post(f"/contracts/{c.id}/versions/{vid}/reviews", data={"_rev": rev_of(c), "rv_id": "", "rv_clause": "3조", "rv_summary": "지체상금", "rv_grade": "high", "rv_ask": "낮추기"}, follow_redirects=False)
     assert r.status_code == 303

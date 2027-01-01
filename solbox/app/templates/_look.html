@@ -11,7 +11,7 @@
 
 {# "더 보기" 는 화면에 하나: 안에 든 것의 이름을 접힌 줄에 적는다. 주소(#…)가 안을 가리키면 브라우저가 편다 #}
 {% macro more(names) %}
-<details class="formsec more-fold" id="more"{% if request_open_more is defined and request_open_more %} open{% endif %}>
+<details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
   <summary>더 보기 <span class="muted">{{ names | select | join(" · ") }}</span></summary>
   <div class="more-body">{{ caller() }}</div>
 </details>

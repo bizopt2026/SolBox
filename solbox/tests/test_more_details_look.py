@@ -2,6 +2,7 @@
 import json
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -290,3 +291,23 @@ def test_reading_these_pages_changes_nothing(db, world):
     _page(world["me"], f"/dept-opportunities/{d.id}?undo_id=1&pick=1")
     db.expire_all()
     assert (d.updated_at if hasattr(d, "updated_at") else None, len(db.scalars(select(DeptOppSolution)).all())) == before
+
+
+def test_linked_rows_do_not_show_template_line_breaks():
+    """"이어진 것" 줄은 여러 상세가 같이 쓴다. 공통 `dd` 가 줄바꿈을 살려서, 틀의 줄바꿈이 빈 줄로 보이면 안 된다."""
+    css = (Path(__file__).resolve().parent.parent / "app/static/app.css").read_text(encoding="utf-8")
+    assert "\ndd { margin: 0; white-space: pre-wrap; }" in css and ".linked .ki-row > dd { white-space: normal; }" in css
+
+
+def test_new_business_stage_path_keeps_stop_in_more(user_client, db):
+    """신규 사업의 단계 길: 네 단계만 줄에 있고, "중단"은 "더 보기"의 "다른 단계로"에서 같은 주소로 보낸다."""
+    b = BM(name="충전 구독", kind="new", dev_stage="review", summary="달마다 이용료")
+    db.add(b)
+    db.commit()
+    html = _page(user_client, f"/bms/{b.id}")
+    path, more = html[html.index('class="stage-path"'):html.index('class="dgrid')], html[html.index('id="more"'):]
+    assert path.count('name="stage" value="') == 4 and "중단" not in path
+    assert f'action="/bms/{b.id}/stage"' in more and 'value="dropped"' in more and "다른 단계로" in more
+    r = user_client.post(f"/bms/{b.id}/stage", data={"stage": "dropped", "seen": "review"}, follow_redirects=False)
+    db.refresh(b)
+    assert r.status_code == 303 and b.dev_stage == "dropped"

@@ -66,15 +66,12 @@
   </div>
   {% if our_opps or plans or side_material or not ns %}
   <aside class="daside" aria-label="이어진 것">
-    {% if our_opps or plans or not ns %}
-    <section class="card linked" aria-labelledby="h-linked">
-      <h2 id="h-linked">이어진 것</h2>
-      <dl class="ki">
-        {% if our_opps %}{% call ki_row("영업기회", key="opportunity") %}<ul>{% for o in our_opps %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a> <small class="muted">{{ ont.OPPORTUNITY_STAGES[o.stage] }}</small></li>{% endfor %}</ul>{% endcall %}{% elif not ns %}{% call ki_row("영업기회", key="opportunity") %}<a class="lk-add" href="/opportunities/new?bid_notice_id={{ n.id }}">영업기회 만들기</a>{% endcall %}{% endif %}{# 마감한 뒤에도 참여한 공고를 늦게 적을 수 있다 #}
-        {% if plans %}{% call ki_row("발주계획", key="plan") %}<ul>{% for p in plans %}<li><a href="/bid-plans/{{ p.id }}">{{ p.title }}</a>{% if when_text(p) %} <small class="muted">{{ when_text(p) }} 계획{% if p.amount is not none %}, {{ eok(p.amount) }}{% endif %}</small>{% endif %}</li>{% endfor %}</ul>{% endcall %}{% endif %}
-      </dl>
-    </section>
-    {% endif %}
+    {% set linked_cards = [] %}
+    {% set rows = [] %}{% for o in our_opps %}{% set _ = rows.append({"id": o.id, "url": "/opportunities/" ~ o.id, "label": o.name, "note": ont.OPPORTUNITY_STAGES[o.stage]}) %}{% endfor %}
+    {% set _ = linked_cards.append({"key": "opportunity", "label": "영업기회", "group": {"items": rows, "total": rows | length} if rows else none, "action": ("영업기회 만들기", "/opportunities/new?bid_notice_id=" ~ n.id) if not rows and not ns else none}) %}{# 마감한 뒤에도 참여한 공고를 늦게 적을 수 있다 #}
+    {% set rows = [] %}{% for p in plans %}{% set _ = rows.append({"id": p.id, "url": "/bid-plans/" ~ p.id, "label": p.title, "note": (when_text(p) ~ " 계획" ~ (", " ~ eok(p.amount) if p.amount is not none else "")) if when_text(p) else ""}) %}{% endfor %}
+    {% set _ = linked_cards.append({"key": "plan", "label": "발주계획", "group": {"items": rows, "total": rows | length} if rows else none}) %}
+    {% include "_look_linked.html" %}
     {% if side_material %}{{ material_card("bid_notice", n, help="공고와 낱말이 맞는 자료예요. 붙인 자료는 AI 대화가 함께 읽어요.") }}{% endif %}
   </aside>
   {% endif %}
