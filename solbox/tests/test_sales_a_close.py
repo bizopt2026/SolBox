@@ -60,7 +60,7 @@ def test_close_saves_stage_reason_note_and_history(user_client, db):
     assert db.scalar(select(OpportunityStageChange.to_stage).order_by(OpportunityStageChange.id.desc())) == "lost"
     assert db.scalar(select(OpportunityFieldChange.new_value).where(OpportunityFieldChange.field == "close_reason")) == "competitor"
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert "실패 사유" in page and "경쟁사 선택" in page and "A사가 8원 낮게" in page
+    assert "실패 까닭" in page and "경쟁사 선택" in page and "A사가 8원 낮게" in page
 
 
 def test_reopening_clears_reason_but_history_keeps_it(user_client, db):
@@ -81,7 +81,7 @@ def test_switching_between_won_and_lost_goes_through_reason_page(user_client, db
     user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "trust"})
     f = _fresh(db, o)
     assert (f.stage, f.close_reason) == ("won", "trust")
-    assert "수주 사유" in user_client.get(f"/opportunities/{o.id}").text
+    assert "수주 까닭" in user_client.get(f"/opportunities/{o.id}").text
 
 
 def test_close_from_a_stale_tab_shows_the_conflict_screen(user_client, db):

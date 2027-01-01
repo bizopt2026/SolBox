@@ -177,6 +177,11 @@ def _as_people_left_it(chosen: set[int], deal: _Deal, edits, end: datetime | Non
     return out
 
 
+def added_since(db: Session, opportunity_id: int, end: datetime) -> set[int]:
+    """`end` 뒤에 영업기회에 더한 솔루션 번호들 (그 뒤 뺀 것도 들어 있다)."""
+    return {c.b_id for c in _history(db, "R28", LinkChange.a_id, {opportunity_id}).get(opportunity_id, ()) if c.action == "added" and c.changed_at > end + SAME_SAVE}
+
+
 def reviewed(db: Session, stages: Mapping[int, str], at: Mapping[int, datetime] | None = None) -> dict[int, set[int]]:
     """{영업기회 번호: 닫을 때 검토하던 솔루션(R28)}. 닫은 뒤에 더하거나 뺀 것은 되돌린다. 닫은 때를 모르면 지금 것.
     수주한 건에서 닫을 때 하나도 없었으면 지금 것으로 본다 (수주를 먼저 적고 솔루션을 나중에 이은 것이다)."""

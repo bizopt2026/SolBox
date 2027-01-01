@@ -193,6 +193,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "record_attached": ("ok", "이 기록을 영업기회에 붙였어요."),
     "opp_next_saved": ("ok", "할 일을 적었어요."),
     "opp_next_done": ("ok", "할 일을 끝냈어요."),
+    "opp_same": ("ok", "바뀐 것이 없어요. 적어 둔 그대로예요."),
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),
@@ -312,8 +313,8 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
 
 
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
-              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요."}
-WIN_GUESS = " 금액은 예상 금액 그대로예요. 품의 금액과 다르면 고쳐 주세요."
+              "joint": "공동 수주로 표시했어요.", "alone": "공동 수주 표시를 풀었어요.", "partner": "함께한 곳을 고쳤어요."}
+WIN_GUESS = " 금액은 예상 금액 그대로예요. 결재된 금액과 다르면 고쳐 주세요."
 
 
 def _win_notice(value: str) -> Notice | None:
@@ -328,7 +329,7 @@ def _win_notice(value: str) -> Notice | None:
         say, tone = {"now": " 올해 실적에 들어가요.", "wait": " 결재일을 적으면 실적에 들어가요."}[when], "ok"
     else:
         return None
-    if head == "alone":
+    if head in ("alone", "partner"):
         say, tone = "", "ok"
     if guess and when == "now" and head in ("won", "project"):
         say = ""  # 확인할 것(금액)이 있으면 그것만 덧붙인다
@@ -504,7 +505,7 @@ def lookup(code: str) -> Notice | None:
 
 def dismiss_url(request) -> str:
     """알림 닫기 링크: 지금 화면에서 `notice` 만 뺀 주소 (스크립트 없이 동작)."""
-    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev")]
+    rest = [(k, v) for k, v in request.query_params.multi_items() if k not in (PARAM, STAMP_PARAM, "undo_id", "prev", "saved")]
     return request.url.path + (f"?{urlencode(rest)}" if rest else "")
 
 

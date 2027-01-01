@@ -255,7 +255,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     assert r.status_code == 400 and "다음에 할 일을 적어" in r.text and 'value="2027-03-02"' in r.text and 'id="ns-next" open' in r.text
     r = me.post(f"{url}/next-step", data={**f, "next_step": " 현장  방문 ", "next_step_due": "2099-03-02"}, follow_redirects=False)
     db.refresh(o)
-    assert nloc(r) == f"{url}?notice=opp_next_saved" and (o.next_step, o.next_step_due) == ("현장 방문", date(2099, 3, 2)) and o.amount is None
+    assert re.sub(r"saved=\d+&", "", nloc(r)) == f"{url}?notice=opp_next_saved" and (o.next_step, o.next_step_due) == ("현장 방문", date(2099, 3, 2)) and o.amount is None
     r = me.post(f"{url}/next-step", data={**f, "next_step": "늦은 저장"})  # 그 사이 바뀌었다
     db.refresh(o)
     assert r.status_code == 409 and "늦은 저장" in r.text and o.next_step == "현장 방문"
@@ -282,7 +282,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     assert "방금 끝낸 일: 현장 방문" in done and (f["next_step"], f["next_step_due"], f["which"]) == ([""], [""], ["done"])
     r = me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-05-01"}, follow_redirects=False)
     db.refresh(o)
-    assert nloc(r) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)
+    assert re.sub(r"saved=\d+&", "", nloc(r)) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)
     assert world["other"].post(f"{url}/next-step", data={"next_step": "남의 것"}).status_code == 404
 
 
@@ -296,7 +296,7 @@ def test_win_date_in_the_strip_moves_the_goal(db, world, monkeypatch):
     assert me.post(f"{url}/win-date", data={**f, "won_approved_on": ""}).status_code == 400
     r = me.post(f"{url}/win-date", data={**f, "won_approved_on": "2027-02-10", "won_amount": "3.5억"}, follow_redirects=False)
     db.refresh(o)
-    assert nloc(r) == f"{url}?notice=opp_win_saved" and (o.won_approved_on, o.won_amount) == (date(2027, 2, 10), 350_000_000)
+    assert re.sub(r"saved=\d+&", "", nloc(r)) == f"{url}?notice=opp_win_saved" and (o.won_approved_on, o.won_amount) == (date(2027, 2, 10), 350_000_000)
     assert (o.won_approval_ref, o.joint_win, o.joint_with) == ("품의 7", True, "협력사")
     db.expire_all()
     assert won().done == 350_000_000
@@ -350,7 +350,7 @@ def test_only_reasons_missing_from_the_sentence_are_added_small(db, world):
     o = _opp(db, world, next_step="견적", next_step_due=today - timedelta(days=3), expected_close=today - timedelta(days=9))
     html = world["me"].get(f"/opportunities/{o.id}").text
     strip = _strip(html)
-    assert "3일 지났어요" in strip and "예상 수주일 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
+    assert "3일 지났어요" in strip and "결정될 날 지남" in strip and "다음 할 일 3일 지남" not in html and "stale-alert" not in html
 
 
 def test_feasibility_line_opens_the_date_field(db, settings, world):

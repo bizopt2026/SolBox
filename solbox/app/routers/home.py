@@ -221,7 +221,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
     days = -(r["day"] - today()).days if r["day"] else 0
     late = r["group"] == today_work.LATE
     ago = f"{days}일 지났어요"
-    what = "" if r["type"] == "follow_up" else "예상 수주일이 " if r["past"] == "close" else "적어 둔 날짜가 " if r["code"] == "no_next" and r["past"] else ""  # 적어 둔 할 일이 큰 글이면 무엇이 지났는지 이미 안다
+    what = "" if r["type"] == "follow_up" else "결정될 날이 " if r["past"] == "close" else "적어 둔 날짜가 " if r["code"] == "no_next" and r["past"] else ""  # 적어 둔 할 일이 큰 글이면 무엇이 지났는지 이미 안다
     when = what + ago if late else f"{date_line} · 오늘까지" if r["day"] else date_line
     out = {"when": when, "late": late, "note": r["source"] + (f" · {r['passed']}" if r["type"] != "follow_up" and not late and r["passed"] else ""), "second": None}
     if r["type"] == "follow_up":

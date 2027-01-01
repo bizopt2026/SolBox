@@ -20,7 +20,8 @@ from jinja2 import pass_context
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import InvalidRequestError, OperationalError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -456,6 +457,14 @@ def _operational_error_handler(request: Request, exc: OperationalError) -> Respo
     return _server_error_handler(request, exc)
 
 
+def _gone_handler(request: Request, exc: Exception) -> Response:
+    """저장하는 순간 다른 사람이 그 기록을 지웠으면 500 이 아니라 "지운 기록이에요"(409). 같은 종류의 다른 오류는 500 화면."""
+    if guards.is_gone_error(exc):
+        logging.getLogger("app").warning("저장하는 사이에 지워진 기록 %s %s", request.method, request.url.path)
+        return _http_error_handler(request, guards.GoneWrite())
+    return _server_error_handler(request, exc)
+
+
 def _load_viewer(request: Request) -> None:
     """오류 화면용: 세션의 로그인이 유효하면 `request.state.user` 를 채운다 (`security.current_user` 와 같은 조건, 실패해도 조용히 지나간다)."""
     from app.models import User
@@ -608,6 +617,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_exception_handler(RequestValidationError, _validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, _http_error_handler)
     app.add_exception_handler(OperationalError, _operational_error_handler)
+    app.add_exception_handler(InvalidRequestError, _gone_handler)
+    app.add_exception_handler(StaleDataError, _gone_handler)
     app.add_exception_handler(Exception, _server_error_handler)
 
     static_dir = APP_DIR / "static"

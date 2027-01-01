@@ -34,7 +34,7 @@
 {% endcall %}{% endmacro %}
 {% macro win_form() %}{% set won_first = won_amount_first(opp) %}{% set v = ns_typed if ns_typed is defined and ns_open == "win" else none %}{% set err = ns_error if ns_error is defined and ns_open == "win" else none %}
 {% call small_form("win", "win-date") %}
-{{ text_field(ont.prop("opportunity", "won_approved_on"), "won_approved_on", v.won_approved_on if v else (opp.won_approved_on.isoformat() if opp.won_approved_on else ""), type="date", error=err, help="결재한 해의 실적에 들어가요.") }}
+{{ text_field(ont.TERMS.won_approved_ask, "won_approved_on", v.won_approved_on if v else (opp.won_approved_on.isoformat() if opp.won_approved_on else ""), type="date", error=err, help="결재한 해의 실적에 들어가요.") }}
 {{ text_field(ont.prop("opportunity", "won_amount"), "won_amount", v.won_amount if v else won_first.text, error=err, placeholder="예: 3.5억", help=WON_GUESS if won_first.guess and (not v or v.won_amount == won_first.text) else none) }}
 {{ joint_fields(v.joint_win if v and "joint_win" in v else opp.joint_win, v.joint_with if v and "joint_with" in v else (opp.joint_with or ""), err) }}
 <p class="muted ns-hint">금액을 비우면 실적에 0원으로 들어가요.</p>
