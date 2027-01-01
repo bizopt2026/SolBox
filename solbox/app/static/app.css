@@ -3353,3 +3353,15 @@ a.fl-v:hover { color: var(--brand); }
 .detail-look .about > * + * { margin-top: var(--s2); }
 .why-these { margin-top: var(--s2); }
 .need-it { color: var(--warn); }  /* 계약의 빈 값: 계약서를 보고 채울 칸 */
+.detail-look .contract-version > form > * + * { margin-top: var(--s2); }
+/* 휴대폰: 단계 이름은 짧은 말로, 계약 의견 한 줄은 조항 / 요약 / 등급 / 우리 요구를 위에서 아래로 쌓는다 (옆으로 밀지 않는다) */
+.sp-short { display: none; }
+@media (max-width: 759px) {
+  .stage-path .sp-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stage-path .sp-short { display: inline; }
+  .detail-look .review-table, .detail-look .review-table tbody { display: block; min-width: 0; }
+  .detail-look .review-table thead { display: none; }
+  .detail-look .review-table tr { display: block; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+  .detail-look .review-table td { display: block; min-width: 0; padding: 0 0 var(--s2); border: 0; }
+  .detail-look .review-table td :is(input:not([type="hidden"]), select) { width: 100%; }
+}

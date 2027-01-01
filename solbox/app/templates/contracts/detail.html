@@ -33,9 +33,9 @@
             <tbody id="rv-rows-{{ v.id }}">
             {% for r in rv_rows %}
               <tr><td><input type="hidden" name="rv_id" value="{{ r.id }}"><input name="rv_clause" value="{{ r.clause }}" aria-label="조항" class="narrow"></td>
-                <td><input name="rv_summary" value="{{ r.summary }}" aria-label="요약"></td>
+                <td><input name="rv_summary" value="{{ r.summary }}" aria-label="요약" placeholder="요약"></td>
                 <td><select name="rv_grade" aria-label="등급"><option value="">-</option>{% for code, text in ont.CONTRACT_GRADES.items() %}<option value="{{ code }}"{{ " selected" if r.grade == code }}>{{ text }}</option>{% endfor %}</select></td>
-                <td><input name="rv_ask" value="{{ r.ask }}" aria-label="우리 요구"></td></tr>
+                <td><input name="rv_ask" value="{{ r.ask }}" aria-label="우리 요구" placeholder="우리 요구"></td></tr>
             {% endfor %}
             </tbody>
           </table></div>

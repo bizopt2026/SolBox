@@ -48,6 +48,7 @@ STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
 STAGE_HOLD = "hold"
 STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가는 단계 (보류는 따로)
+STAGE_SHORT = {"intake": "접수", "tapping": "반응 확인", "survey": "수요조사", "boxed": "준비됨"}  # 휴대폰의 단계 길에만 쓰는 짧은 이름
 
 ACTIVITY_KINDS = {  # 활동 종류
     "meeting": "회의",

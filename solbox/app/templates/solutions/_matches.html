@@ -1,7 +1,7 @@
 {# 솔루션 상세의 "제안해 볼 고객" 카드 (app/matching.py `for_solution`). 보류 솔루션이면 그리지 않는다. 스크립트 없이 링크만으로 움직인다 #}
 {% if matches %}
 <section class="card stack main-rel" id="matches" aria-labelledby="h-matches">
-  <div class="card-head"><h2 id="h-matches">제안해 볼 고객<span class="count">{{ matches.total }}곳</span></h2></div>
+  <div class="card-head"><h2 id="h-matches">제안해 볼 고객{% if matches.total %}<span class="count">{{ matches.total }}곳</span>{% endif %}</h2></div>
   {% if matches.field %}
   {% if matches.items %}<p class="muted help">분야로만 맞췄으니 내용을 확인해 주세요.</p>{% endif %}
   {% else %}
