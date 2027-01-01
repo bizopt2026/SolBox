@@ -138,6 +138,8 @@ def test_only_ready_solutions_are_offered(world, db):
     page = _page(world, f"/solutions/{new.id}")
     assert _blue(page) == [("a", f"/activities/new?solution_id={new.id}")] and "관심 있을 고객에게 먼저 물어봐요" in _strip(page)
     assert "가 접수" in world["me"].get(f"/activities/new?solution_id={new.id}").text
+    main = page.split("<main", 1)[1]
+    assert main.count(f'href="/activities/new?solution_id={new.id}"') == 1  # 같은 버튼은 한 화면에 하나
     db.add(ready)
     db.commit()
     page = _page(world, f"/partners/{p.id}")
@@ -147,5 +149,5 @@ def test_only_ready_solutions_are_offered(world, db):
     db.commit()
     page = _page(world, f"/partners/{p.id}")
     part = page.split('id="solutions"', 1)[1].split("</section>", 1)[0]
-    assert part.count(">제안 만들기</a>") == 2 and max(part.index("다 준비"), part.index("라 준비")) < min(part.index("가 접수"), part.index("나 보류"))  # 제안할 수 있는 것이 위
+    assert part.count(">제안 만들기</a>") == 2 and max(part.index("다 준비"), part.index("라 준비")) < part.index("가 접수") < part.index("나 보류")  # 제안할 수 있는 것이 위
     assert ">제안 만들기</a>" in world["me"].get(f"/solutions/{ready.id}/preview").text
