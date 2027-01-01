@@ -98,7 +98,7 @@ def test_related_card_comes_before_ai_dock(user_client, db):
     db.commit()
     for url in (f"/opportunities/{o.id}", f"/solutions/{s.id}", f"/partners/{p.id}"):  # 영업기회·솔루션·파트너의 AI 칸은 접힌 "더 보기" 안이고, 옆 칸에는 연결된 것이 있다 (2027-01-01)
         html = user_client.get(url).text
-        assert 'class="ai-dock"' in html.split('id="more"')[1].split('<aside class="daside"')[0] and ("연결된 것" if "/partners/" in url else "이어진 것") in _aside(html) and 'class="ai-dock"' not in _aside(html), url
+        assert 'class="ai-dock"' in html.split('id="more"')[1].split('<aside class="daside"')[0] and ("담당자" if "/partners/" in url else "이어진 것") in _aside(html) and 'class="ai-dock"' not in _aside(html), url
 
 
 # ⑤ 활동 기록 상세 (UX 다듬기 2026-11-27): 제목 밑 한 줄과 겹치는 "기본 정보" 카드 없음, 다음 동작 하나
