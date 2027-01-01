@@ -949,7 +949,7 @@ def bulk_follow_ups(
         left = len(set(ids)) - len(rows)
         if not rows:
             return notices.redirect(back, "fu_unmine_none")
-        for a in {fu.activity.id: fu.activity for fu in rows}.values():
+        for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
             mirror.sync(a)
         return notices.redirect(back, f"fu_unmine_part.{len(rows)}.{min(left, 9999)}" if left else "fu_unmine")
     if action == "mine" and unowned:
@@ -958,7 +958,7 @@ def bulk_follow_ups(
             return notices.redirect(back, "fu_mine" if rows else "fu_mine_none")  # 두 번 눌렀으면 이미 내 것이다
         taken = fu_lib.take_free(db, user, free)
         db.commit()
-        for a in {fu.activity.id: fu.activity for fu in taken}.values():
+        for a in {fu.activity.id: fu.activity for fu in taken if fu.activity is not None}.values():
             mirror.sync(a)
         missed = len(free) - len(taken)
         return _taken_redirect(back, taken, missed) if taken else notices.redirect(back, f"fu_mine_part.0.{missed}")
@@ -972,7 +972,7 @@ def bulk_follow_ups(
         else:
             fu_lib.take(db, user, fu)
     db.commit()
-    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+    for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
         mirror.sync(a)
     return notices.redirect(back, "fu_bulk_done") if action == "done" else _taken_redirect(back, rows)
 
@@ -990,7 +990,7 @@ def take_unowned_follow_ups(
     for fu in rows:
         fu_lib.take(db, user, fu)
     db.commit()
-    for a in {fu.activity.id: fu.activity for fu in rows}.values():
+    for a in {fu.activity.id: fu.activity for fu in rows if fu.activity is not None}.values():
         mirror.sync(a)
     referer = fu_lib.redirect_after_toggle(request.headers.get("referer"), 0)
     back = referer.split("?")[0] if referer else "/"

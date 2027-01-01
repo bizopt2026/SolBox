@@ -96,6 +96,30 @@ def test_closes_counted_once_per_deal_with_reason_and_amount_at_that_time(db):
     assert ps.amount_at(o, D(9, 30)) == 300_000_000 and ps.amount_at(o, D(11, 2)) == 500_000_000
 
 
+def test_won_amount_is_what_was_won_and_guesses_are_counted(db):
+    """수주 금액은 수주한 건에 적은 금액이다. 비었을 때만 수주할 때의 예상 금액으로 세고 몇 건인지 함께 준다. 실패의 예상 금액은 더하지 않는다."""
+    team = Team(name="영업1팀", position=1)
+    db.add(team)
+    db.commit()
+    who = make_user(db, "a")
+    who.team_id = team.id
+    sure = _opp(db, "적은 건", D(9, 1), owner=who, stage="won", amount=900_000_000, history=[(D(11, 1), "discovery", "won")])
+    guess = _opp(db, "빈 건", D(9, 1), owner=who, stage="won", amount=200_000_000, history=[(D(11, 2), "discovery", "won")],
+                 fields=[(D(11, 20), "amount", "100000000", "200000000")])
+    none = _opp(db, "둘 다 빈 건", D(9, 1), stage="won", history=[(D(10, 5), "discovery", "won")])
+    _opp(db, "진 건", D(9, 1), stage="lost", amount=700_000_000, history=[(D(10, 20), "discovery", "lost")])
+    sure.won_amount = 300_000_000
+    db.commit()
+    before = ps.compute(db, "90d", None, TODAY)
+    assert (before["tiles"]["won"], before["tiles"]["won_amount"], before["tiles"]["won_guess"]) == (3, 400_000_000, 1)
+    assert [(m["label"], m["won_amount"], m["won_guess"]) for m in before["months"]][-2:] == [("10월", 0, 0), ("11월", 400_000_000, 1)]
+    assert [c.amount for o in (sure, guess, none) for c in ps.closes(o)] == [300_000_000, 100_000_000, None]
+    guess.won_amount = 0  # 0원이라고 적은 것은 빈 값이 아니다
+    db.commit()
+    after = ps.compute(db, "90d", None, TODAY)
+    assert (after["tiles"]["won_amount"], after["tiles"]["won_guess"]) == (300_000_000, 0) and after["numbers_hash"] != before["numbers_hash"]
+
+
 def test_period_boundaries(db):
     _opp(db, "시작날", D(8, 29, 0), stage="won", history=[(datetime(2026, 8, 29, 0, 0), "discovery", "won")])
     _opp(db, "전날", D(8, 1), stage="won", history=[(datetime(2026, 8, 28, 23, 59), "discovery", "won")])

@@ -61,9 +61,12 @@ def get_db(request: Request) -> Iterator[Session]:
 
 def _keep_user_loaded(request: Request, session: Session) -> None:
     """요청이 `db.rollback()` 한 뒤(저장 실패·잠금)에는 로그인한 사용자 줄의 값이 모두 낡은 것으로 표시된다. 세션이 닫힌 뒤 오류 화면(503·409 …)이 사용자 이름을 읽으면
-    `DetachedInstanceError` 로 500 이 되므로, 닫기 전에 한 번 다시 읽어 둔다 (읽기는 쓰기 잠금에 막히지 않는다. 못 읽어도 요청은 그대로 끝낸다)."""
+    `DetachedInstanceError` 로 500 이 되므로, 닫기 전에 한 번 다시 읽어 둔다 (읽기는 쓰기 잠금에 막히지 않는다. 못 읽어도 요청은 그대로 끝낸다).
+    저장하다 오류가 나면 세션은 되돌리기 전까지 아무것도 읽지 못한다: 그때는 먼저 되돌린다 (그 사이 지워진 기록을 저장한 때, 2027-01-01)."""
     user = getattr(request.state, "user", None)
     try:
+        if not session.is_active:
+            session.rollback()
         if user is not None and user in session and inspect(user).expired_attributes:
             with session.no_autoflush:  # 롤백 뒤 세션에 남은 새 줄이 이 읽기에서 INSERT 되지 않게 (잠금에 막히지도 않게)
                 session.refresh(user)

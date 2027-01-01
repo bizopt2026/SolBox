@@ -25,7 +25,7 @@ def world(app, db):
     boss, wide = make_user(db, "boss", role="admin"), make_user(db, "wide")
     boss.team_id = wide.team_id = w["a"].id
     wide.view_all_teams = True
-    w["sol"] = Solution(name="공용솔루션")
+    w["sol"] = Solution(name="공용솔루션", stage="tapping")
     db.add(w["sol"])
     db.commit()
     w.update(boss=boss, wide=wide)

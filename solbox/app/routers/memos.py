@@ -204,8 +204,7 @@ async def skip_memos(request: Request, user: User = Depends(require_user), db: S
 @router.post("/memos/unskip")
 async def unskip_memos(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     form = await request.form()
-    minutes.unskip(db, user, _picked(form))
-    return _back(form, "memo_unskipped")
+    return _back(form, "memo_unskipped" if minutes.unskip(db, user, _picked(form)) else "memo_unskip_none")
 
 
 # ---------- 내 정보 › 띵즈 연결 ----------
