@@ -1,8 +1,7 @@
-{# 분석 화면의 "이긴 건 살펴보기" (app/pipeline_stats.py `wins`·`combos`, app/lineage.py): 기간·팀은 위에서 고른 그대로. 수주가 없으면 그리지 않는다 #}
+{# 분석 화면의 "더 보기" 안, 이긴 건 살펴보기 (app/pipeline_stats.py `wins`·`combos`, app/lineage.py): 기간·팀은 위에서 고른 그대로. 금액이 맞지 않는 건은 숫자 넷 바로 아래에서 말한다 (analysis.html). 수주가 없으면 그리지 않는다 #}
 {% if wins.rows %}
-{% if wins.gaps %}<p class="notice" role="note" id="win-gaps">수주 금액이 계약과 다르거나 비어 있는 건이 {{ wins.gaps | length }}건 있어요: {% for oid in (wins.gaps | list)[:wins.shown] %}<a href="/opportunities/{{ oid }}#amount-note">{{ wins.names[oid] }}</a>{{ ", " if not loop.last }}{% endfor %}{% if wins.gaps | length > wins.shown %} 외 {{ wins.gaps | length - wins.shown }}건{% endif %}</p>{% endif %}
 <section class="card stack" id="combos" aria-labelledby="h-combos">
-  <h2 id="h-combos">함께 수주된 솔루션 조합</h2>
+  <h2 id="h-combos">함께 수주된 솔루션</h2>
   {% set c = wins.combos %}
   <p class="muted help">제안에서 고른 방향의 솔루션으로 세고, 고른 방향이 없으면 함께 검토한 솔루션 기준이에요. 실제로 납품한 솔루션과 다를 수 있고, 금액은 그 영업기회 전체 금액이에요.</p>
   {% if c.rows %}

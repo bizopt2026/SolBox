@@ -1,4 +1,4 @@
-"""활동 상세의 "완료"와 "고객 고르기", AI 초안이 미리 고르는 영업기회 (직관성 개선 2027-01-01). 이름은 모두 지어낸 것이다."""
+"""활동 상세의 "끝냈어요"와 "고객 고르기", AI 초안이 미리 고르는 영업기회 (직관성 개선 2027-01-01). 이름은 모두 지어낸 것이다."""
 import json
 import re
 from datetime import date, timedelta
@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import activity_attach
+from app import activity_attach, ui
 from app.models import Activity, AIJob, Customer, CustomerNeed, FollowUp, Opportunity, Partner
 from tests.conftest import nloc
 from tests.test_next_step_screens import _blue, _fields, _opp, _strip, world  # noqa: F401  (world 는 고정 장치)
@@ -90,6 +90,13 @@ def test_customer_picked_meanwhile_is_kept(world, db, monkeypatch):
 def test_another_records_task_is_not_announced(world, db):
     a, b = _record(db, world, customers=[world["customer"]]), _record(db, world, [("남의 할 일", None)], customers=[world["customer"]])
     assert "표시했어요" not in _page(world, a, f"?fu_toggled={b.follow_ups[0].id}")
+
+
+def test_strip_and_list_name_the_same_day_alike(world, db):
+    """내일 할 일: 띠는 "1월 2일까지", 아래 목록은 "내일" 이라고 적어 다른 날처럼 보였다."""
+    for due, said in ((TODAY, "오늘"), (TODAY + timedelta(days=1), "내일"), (TODAY + timedelta(days=9), ui.short_date(TODAY + timedelta(days=9), TODAY))):
+        page = _page(world, _record(db, world, [("견적 보내기", due)], customers=[world["customer"]]))
+        assert f"{said}까지" in _strip(page) and re.search(rf'<span class="due[^"]*"[^>]*>{said}</span>', page), said
 
 
 def test_open_task_does_not_hide_the_opportunity(world, db):
@@ -191,7 +198,7 @@ def test_draft_picks_the_only_open_opportunity_and_says_so(world, db):
     db.commit()
     page = _draft(db, world, world["customer"].name)
     shown, box = _open_text(page)
-    assert re.search(rf'value="{o.id}" checked', shown) and "하나라 골라 두었어요" in shown
+    assert re.search(rf'value="{o.id}" checked', shown) and "하나라 골라 두었어요" in page.split('data-field="opportunity_ids"', 1)[0].rsplit("<summary>", 1)[1]  # 접힌 줄에서 까닭까지 읽힌다
     assert "지난 건" not in shown and "지난 건" in box and "끝난 건" in box and not re.search(rf'value="{lost.id}" checked', box)
     assert f'name="auto_opportunity" value="{o.id}"' in page
 

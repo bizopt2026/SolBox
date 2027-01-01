@@ -39,7 +39,7 @@ def test_list_moved_filter_and_board_badge(user_client, db):
     page = user_client.get("/opportunities?moved=week").text
     assert "움직인A" in page and "조용한B" not in page
     board = user_client.get("/opportunities?view=board").text
-    assert 'class="wk-move"' in board and "+1" in board
+    assert 'title="최근 7일: 들어옴 1 · 나감 0"' in board and "wk-move" not in board
 
 
 def test_help_groups_and_keys(user_client):

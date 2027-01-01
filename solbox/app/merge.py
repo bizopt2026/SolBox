@@ -5,7 +5,7 @@
 
 옮기는 연결 (온톨로지 관계 번호):
 - 파트너: 솔루션의 파트너 칸 R1, 활동 기록 R7(겹치면 하나로), 같은 회사 고객 R25, 올린 파일의 대상 표시 R21.
-- 고객: 프로젝트 R2, 영업기회 R27, 제안 건의 고객 R12, 다수 고객 제안에 붙인 고객 R34(겹치면 하나로), 활동 기록 R5(겹치면 하나로),
+- 고객: 프로젝트 R2, 영업기회 R27, 제안 건의 고객 R12, 여러 고객 제안에 붙인 고객 R34(겹치면 하나로), 활동 기록 R5(겹치면 하나로),
   고객 니즈 R10, 같은 회사 파트너 R25, 올린 파일의 대상 표시 R21.
 - 팀 대화: 팀마다 한 대화로 모은다 (`team_chat.merge_targets`). 건수에는 넣지 않는다: 합치는 관리자도 다른 팀 대화가 있는지 볼 수 없고, 건수는 메모에 남는다.
 - 옮기지 않고 없어지는 것: 사라지는 기록의 유래(R22, 한 기록에 유래 하나)와 만든 사람(R24). 이름과 다른 이름은 남는 기록의 다른 이름이 된다.
@@ -83,7 +83,7 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
         ("영업기회", "R27", Opportunity.customer_id, ()),
         ("본부 영업기회", "R58", DeptOpportunity.customer_id, ()),
         ("제안 건", "R12", Proposal.customer_id, ()),
-        ("다수 고객 제안의 보낼 고객", "R34", proposal_customers.c.customer_id, ()),
+        ("여러 고객 제안의 보낼 고객", "R34", proposal_customers.c.customer_id, ()),
         ("활동 기록", "R5", activity_customers.c.customer_id, (_no_chat_work(activity_customers),)),
         ("고객 니즈", "R10", CustomerNeed.customer_id, ()),
         ("같은 회사 파트너", "R25", Partner.customer_id, ()),

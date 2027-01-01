@@ -1,14 +1,5 @@
 {# 활동 기록과 고객 니즈 (새 모양 2027-01-01): 날짜 · 제목 · 작은 글 한 줄. 상자 없이 줄로 놓는다. acts·needs = relations.MainCard (볼 수 있는 것만) #}
-{% macro rows_of(card, id, empty) %}{% if card and (card.group or card.action) %}
-<section class="card rows-card" id="{{ id }}" aria-label="{{ card.label }}">
-  <div class="card-head"><h2>{{ card.label }}{% if card.group %}<span class="count">{{ card.group.total }}건</span>{% endif %}</h2>
-    <span class="head-actions">{% if card.group and card.group.more_url %}<a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}{% if card.action %}<a href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}</span></div>
-  {% if card.group %}<ul class="look-rows">
-    {% for i in card.group["items"] %}<li>{{ caller(i) }}</li>{% endfor %}
-  </ul>
-  {% if card.group.hidden %}<p class="muted rel-more">외 {{ card.group.hidden }}건{% if card.group.more_url %} · <a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}</p>{% endif %}
-  {% else %}<p class="muted look-none">{{ empty }}</p>{% endif %}
-</section>{% endif %}{% endmacro %}
+{% from "_look_rows.html" import rows_of %}
 {% call(i) rows_of(acts, "rel-R6-activity", "아직 없어요. 만나거나 통화한 이야기를 적으면 여기에 모여요.") %}
   <time>{{ ui.short_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
   <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.badge %} <span class="badge {{ i.badge[0] }}">{{ i.badge[1] }}</span>{% endif %}

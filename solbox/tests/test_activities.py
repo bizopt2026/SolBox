@@ -9,7 +9,7 @@ def test_save_raw_only(user_client, db, settings):
     assert r.status_code == 303
     a = db.query(Activity).one()
     assert a.title == "한빛병원 미팅" and a.kind == "meeting" and a.date == date.today() and a.summary_md == ""
-    assert nloc(r) == f"/activities/{a.id}?notice=created"
+    assert nloc(r) == f"/activities/{a.id}?notice=activity_created.0.0"
     assert (settings.knowledge_dir / "activities" / str(a.date.year) / f"{a.id}.md").exists()
 
 
@@ -143,7 +143,7 @@ def test_new_memo_prefills_text_from_query(user_client, db):
     r = user_client.get("/activities/new", params={"text": "견적서 보내기\n<b>완료</b> 2026-12-08", "customer_id": str(c.id)})
     assert r.status_code == 200
     assert "견적서 보내기\n&lt;b&gt;완료&lt;/b&gt; 2026-12-08</textarea>" in r.text  # 이스케이프해서 채운다
-    assert f'name="customer_id" value="{c.id}"' in r.text  # 다른 미리 고르기와 함께 쓸 수 있다
+    assert f'<option value="{c.id}" selected>한빛병원</option>' in r.text  # 다른 미리 고르기와 함께 쓸 수 있다
     long = user_client.get("/activities/new", params={"text": "가" * 5000}).text
     assert "가" * 4000 in long and "가" * 4001 not in long
     assert db.query(Activity).count() == 0  # 열기만 해서는 저장되지 않는다

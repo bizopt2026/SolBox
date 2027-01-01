@@ -62,7 +62,7 @@ def test_reason_texts():
     assert opps.stale_text("overdue", o, TODAY, last) == "다음 할 일 3일 지남"
     assert opps.stale_text("close_past", o, TODAY, last) == "예상 수주일 지남 (11월 15일)"
     assert opps.stale_text("no_next", o, TODAY, last) == "다음 할 일 없음"
-    assert opps.stale_text("quiet", o, TODAY, last) == "42일째 소식 없음"
+    assert opps.stale_text("quiet", o, TODAY, last) == "42일째 연락 없음"
 
 
 def test_short_date():

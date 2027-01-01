@@ -43,7 +43,7 @@ def test_start_runs_and_shows_interpretation(app, user_client, db, settings, fak
     assert '"win_rate": 0.5' in sent["stdin"] and "지어내지" in sent["stdin"]
     page = user_client.get("/opportunities/analysis?period=q").text
     card = page.split('id="pipeline-ai"')[1].split("</section>")[0]
-    assert "수주율은 50% 입니다." in card and "협상 30일 넘은 건 점검" in card and "AI가 썼어요 · 아직 확인 안 함" in card and "숫자가 바뀌었" not in card
+    assert "수주율은 50% 입니다." in card and "협상 30일 넘은 건 점검" in card and "AI가 썼어요 · 숫자와 맞는지 보고 쓰세요" in card and "숫자가 바뀌었" not in card
     assert "수주율은 50% 입니다." not in user_client.get("/opportunities/analysis?period=y").text  # 다른 기간에는 보이지 않는다
 
 
@@ -81,4 +81,4 @@ def test_ai_off(user_client, db):
     assert "notice=ai_off" in r.headers["location"]
     page = user_client.get("/opportunities/analysis").text
     assert 'id="pipeline-ai"' not in page and 'class="ai-off-line"' in page  # 5차 F5: AI가 꺼졌고 해석도 없으면 카드 대신 본문 아래 흐린 한 줄
-    assert page.index('class="ai-off-line"') > page.index("숫자는 이렇게 세요")
+    assert page.index('class="ai-off-line"') > page.index("숫자를 세는 법")

@@ -219,7 +219,7 @@ def create(
     if solution.partner:
         mirror.sync(solution.partner)
     alignment.request(db, solution, user.id, request)  # 합의된 방향이 있으면 정렬 점검을 뒤에 넣는다 (AI 코워크 ③)
-    return once.done(notices.redirect(f"/solutions/{solution.id}", "created"))
+    return once.done(notices.redirect(f"/solutions/{solution.id}", "created.solution"))
 
 
 @router.get("/{solution_id}")

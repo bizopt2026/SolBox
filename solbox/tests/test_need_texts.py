@@ -1,5 +1,5 @@
 """AI 재료와 접촉 기록 바로잡기 (2027-01-01): 고객 사본에 니즈를 빠짐없이, 제안 지시문에는 진행 중인 니즈를 정해진 길이까지,
-다수 고객 제안에 붙인 고객도 제안한 곳으로, 니즈가 나온 활동 기록도 접촉으로 (app/need_texts.py, app/ontology.py)."""
+여러 고객 제안에 붙인 고객도 제안한 곳으로, 니즈가 나온 활동 기록도 접촉으로 (app/need_texts.py, app/ontology.py)."""
 from datetime import date
 from pathlib import Path
 
@@ -129,7 +129,7 @@ def test_outline_prompt_has_the_needs_too(db, settings):
         assert (prompts / f"{name}.md").read_text(encoding="utf-8").count("{{customer_needs}}") == 1
 
 
-# ---- 접촉 기록과 다수 고객 제안 ----
+# ---- 접촉 기록과 여러 고객 제안 ----
 
 def test_group_proposal_counts_as_proposed(db):
     a, b, s, other = Customer(name="가시청"), Customer(name="나시청"), Solution(name="그늘막"), Solution(name="충전기")

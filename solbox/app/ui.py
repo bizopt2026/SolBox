@@ -317,7 +317,7 @@ def crumbs(code: str, title: str | None = None, obj_url: str | None = None, last
 
 
 def candidate_crumbs(title: str, obj_url: str | None = None, last: str | None = None) -> list[tuple[str, str | None]]:
-    """리서치 자료 화면의 경로: 소스 › 리서치 › 리서치 자료 › 이름 [› 수정 …]."""
+    """리서치 자료 화면의 경로: 기회 찾기 › 리서치 › 리서치 자료 › 이름 [› 수정 …]."""
     out = [*crumbs("research_run"), ("리서치 자료", "/research/candidates")]
     return [*out, (title, obj_url), (last, None)] if last else [*out, (title, None)]
 

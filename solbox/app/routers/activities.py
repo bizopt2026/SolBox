@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
 MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
-RAW_REQUIRED = ui.FieldError("원문 메모를 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
+RAW_REQUIRED = ui.FieldError("어떤 이야기를 했는지 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
@@ -181,7 +181,7 @@ def _form_page(request: Request, db: Session, values: dict, activity: Activity |
     apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict,
+        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict, today_iso=date.today().isoformat(),
         transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, rows_locked=minutes.rows_locked(request.state.user, activity), need_fields=sfields.active_fields(db),
     )
 
@@ -299,13 +299,15 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     spread_contacts(activity)
     if minutes.can_review(user, activity) or (activity.review_state == ontology.REVIEW_KEPT and activity.summary_md):  # 본인이 고쳐 저장하면 읽고 확인한 것, "원문만" 기록에 정리본을 쓰면 회의록이 된 것
         minutes.mark_reviewed(activity)
+    bound = activity_attach.bind_needs(db, user, activity) if is_new else None  # 새 기록: 고른 영업기회에 그 고객의 니즈도 함께 잇는다
     db.commit()
     if is_new:
         _link_memo(db, user, memo_id, activity)
         _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
-    response = notices.redirect(f"/activities/{activity.id}", "created" if is_new else "saved")
+    response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
+                                f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -441,7 +443,7 @@ def save_raw(
     _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity)
     review_linked(db, activity, user, request)
-    return once.done(notices.redirect(f"/activities/{activity.id}", "created"))
+    return once.done(notices.redirect(f"/activities/{activity.id}", "activity_created.0.0"))
 
 
 def _own_memo(db: Session, user: User, memo_id):
@@ -683,7 +685,7 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today())
+    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user)
     asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
     names = [n.customer_name for n in activity_attach.nameless(a) if (n.customer_name or "").strip()]
     toggled = request.query_params.get(fu_lib.NOTICE_PARAM, "")
@@ -830,7 +832,7 @@ def delete(
 
 def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
     fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
-    # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
+    # `only_done`: 띠의 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
@@ -906,14 +908,10 @@ def bulk_follow_ups(
     rows = list(db.scalars(select(FollowUp).where(FollowUp.id.in_(real_ids(ids)[:500]), FollowUp.done.is_(False)))) if ids and action in ("done", "mine", "unmine") else []
     rows = visibility.visible_rows(db, user, rows)  # 볼 수 없는 할 일(다른 팀 활동 기록의 것)은 번호가 와도 건드리지 않는다 (2026-12-15 검토)
     if action == "unmine":
-        rows = [fu for fu in rows if fu.owner_user_id == user.id]
+        rows = fu_lib.give_back(db, user, rows, blank)  # 아직 내 것인 줄만
+        db.commit()
         if not rows:
             return notices.redirect(back, "fu_mine_none")
-        for fu in rows:
-            fu.owner_user_id = None
-            if fu.id in blank:
-                fu.owner = ""
-        db.commit()
         for a in {fu.activity.id: fu.activity for fu in rows}.values():
             mirror.sync(a)
         return notices.redirect(back, "fu_unmine")
