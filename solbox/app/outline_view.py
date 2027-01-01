@@ -92,6 +92,7 @@ def open_count(slide: dict) -> int:
 
 MATCH, BLANK, WHOLE, GONE = "match", "blank", "whole", "gone"
 ANSWERED = {MATCH: "맞다고 확인했어요", BLANK: "비워 뒀어요", WHOLE: "맞다고 확인했어요", GONE: "확인했어요"}
+FILL_IT = "이 문장을 채워 주세요"
 CAN_BE_BLANK = "아직 모르면 비워 두어도 PPT를 만들 수 있어요"
 LEFT_BLANK_AS_IS = '지금은 "{}"로 적혀 있고, 비워 두면 그대로 나가요'
 GONE_SAY = "글을 고쳐서 이 말은 이제 이 장에 없어요"
@@ -167,12 +168,17 @@ class Guide:
         return Line(MATCH, head, f"에 같은 {josa(claim.what, '이/가')} 있어요. 열어서 맞는지 보세요", _short(found[0]), found[1], edit=edit, cut=cut, spot=spot)
 
     def _blank(self, text: str, spot: Spot, edit: str | None, cut: bool) -> Line:
-        said = slide_text.body(text)
+        said, how = slide_text.body(text), CAN_BE_BLANK
         if asks(text):  # 묻는 말: 답이 비어 있다
             what, head, label = said, f'"{said}"의 답이 비어 있어요', "답 적기"
-        else:
-            what, label, head = spot.text, f"{spot.text} 적기", f"{josa(spot.text, '이/가')} {'빠졌어요' if '빠진 ' in text or '강조하지 않았어요' in text else '비어 있어요'}"
-        return Line(BLANK, head, LEFT_BLANK_AS_IS.format(slide_text.clip(spot.piece, [])) if spot.piece else CAN_BE_BLANK, what=what, label=label, edit=edit or "", cut=cut, spot=spot)
+        elif spot.text:
+            what, label, head = spot.text, f"{spot.text} 적기", f"{josa(spot.text, '이/가')} {'빠졌어요' if slide_text.dropped_from(text) else '비어 있어요'}"
+        elif slide_text.dropped_from(text):
+            what = slide_text.dropped_from(text)
+            head, label = f"빠진 것: {what}", "빠진 것 적기"
+        else:  # 이름을 깔끔하게 만들 수 없다: 원래 문장을 그대로 보인다
+            what, head, label, how = said, f'"{said}"', "이 문장 채우기", f"{FILL_IT}. {CAN_BE_BLANK}"
+        return Line(BLANK, head, LEFT_BLANK_AS_IS.format(slide_text.clip(spot.piece, [])) if spot.piece else how, what=what, label=label, edit=edit or "", cut=cut, spot=spot)
 
     def _open(self, sources: list[str]) -> list[tuple[str, str, str]]:
         """이 장의 출처 가운데 보는 사람이 열 수 있는 것 [(이름, 주소, 경로)]."""
@@ -257,15 +263,14 @@ class Marker:
 
 def noted(text: str, line: Line | None) -> str:
     """굵은 글 밑에 작게 남길 원래 항목의 글 (없으면 빈 글). 문장을 보일 때는 사람이 답할 것이 적힌 글이거나 한 항목이 여러 문장을 가리킬 때: 시스템이 붙인 말은 "근거 없음" 표시가 대신한다.
-    비어 있는 것은 이름만 보이므로, 원래 글에 그 이름보다 많은 말이나 숫자가 있으면 그 글을 그대로 보인다."""
+    비어 있는 것은 이름이 확실하지 않으면 굵은 글이 이미 원래 글이다. 서버가 뺀 것이면 왜 뺐는지 적힌 원래 글을 보인다."""
     if line is None:
         return ""
     if line.shape == MATCH:
         return text if line.spot.text != text and (line.spot.more or not unsupported(text) or checks.is_price_mixed(text)) else ""
     if line.shape == BLANK and not asks(text):
-        said, name = slide_text.body(text), line.what
-        more = set(slide_text.words(said)) - set(slide_text.words(name)) or set(re.findall(r"\d+", said)) - set(re.findall(r"\d+", name))
-        return f'원래 글: "{said}"' if more else ""
+        said = slide_text.body(text)
+        return f'원래 글: "{said}"' if line.what != said and slide_text.dropped_from(text) else ""
     return ""
 
 
