@@ -282,6 +282,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "candidate_joined": ("ok", "이 자료에 묶었어요. 나온 조사가 하나 늘었어요."),
     "candidate_unpicked": ("ok", "되돌렸어요. 담기 전으로 돌아왔어요."),
     "candidate_unpick_kept": ("warn", "되돌리지 않았어요. 그사이 누가 고쳤거나 메모나 연결이 생겼어요. 자료는 그대로 있어요."),
+    "link_undo_gone": ("warn", "되돌리지 않았어요. 그사이 빠졌거나 다른 사람이 다시 골랐어요. 지금 연결을 확인해 주세요."),
     "candidate_shelf_kept": ("warn", "되돌리지 않았어요. 그사이 다른 사람이 이 자료를 고쳤어요. 지금 상태를 확인해 주세요."),
     "candidate_shelved": ("ok", "보관했어요. '보관'에서 다시 꺼낼 수 있어요."),
     "candidate_unshelved": ("ok", "보관한 자료를 다시 꺼냈어요."),

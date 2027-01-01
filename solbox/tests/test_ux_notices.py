@@ -143,7 +143,7 @@ POST_NOTICES = {
     "/dept-opportunities/import": "dept_import.done, dept_import.done_noai, (파일이 틀리면 가져오기 화면에 오류)",
     "/dept-opportunities/{dept_id}/points/{material_id}/apply": "dept_point_applied, dept_suggestion_gone", "/dept-opportunities/{dept_id}/points/{material_id}/discard": "dept_suggestion_discarded",
     "/dept-opportunities/{dept_id}/edit": "saved", "/dept-opportunities/{dept_id}/candidates": "dept_candidate_added, (솔루션이 틀리면 상세 화면에 오류)",
-    "/dept-opportunities/{dept_id}/candidates/{solution_id}/remove": "dept_candidate_removed",
+    "/dept-opportunities/{dept_id}/candidates/{solution_id}/remove": "dept_candidate_removed, link_undo_gone",
     "/dept-opportunities/{dept_id}/customer": "dept_customer_linked, saved, (고객이 틀리면 상세 화면에 오류)",
     "/dept-opportunities/{dept_id}/ai": "dept_ai_started, busy, ai_off", "/dept-opportunities/ai-batch": "dept_ai_started, dept_ai_none, ai_off",
     "/dept-opportunities/imports/{imp_id}/briefing": "dept_briefing_started, dept_briefing_none, busy, ai_off",

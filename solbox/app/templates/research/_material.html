@@ -17,5 +17,5 @@
 {% if done %}{# 붙인 뒤: 목록 줄의 "N곳에 씀"과 알림도 함께 바꾼다 #}
 <span class="r-u" id="r-u-{{ s.id }}" hx-swap-oob="true">{% if uses %}{{ uses | length }}곳에 씀{% endif %}</span>
 <div id="r-toast" hx-swap-oob="true" role="status"><div class="flash {{ done.tone }} fu-notice is-floating"><span class="flash-text">{{ done.text }}</span>{% if put %}{% set undo_url = "/materials/" ~ put[0] ~ "/" ~ put[1] ~ "/remove" %}
-  <form method="post" action="{{ undo_url }}" hx-post="{{ undo_url }}" hx-target="[data-ov-panel]" hx-headers='{"X-In-Panel": "1", "X-Used": "{{ put[0] }}:{{ put[1] }}"}' class="inline-form flash-undo"><input type="hidden" name="material_id" value="{{ s.id }}"><input type="hidden" name="back" value="material"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div></div>
+  <form method="post" action="{{ undo_url }}" hx-post="{{ undo_url }}" hx-target="[data-ov-panel]" hx-headers='{"X-In-Panel": "1", "X-Used": "{{ put[0] }}:{{ put[1] }}"}' class="inline-form flash-undo"><input type="hidden" name="material_id" value="{{ s.id }}"><input type="hidden" name="back" value="material"><input type="hidden" name="undo" value="1"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}</div></div>
 {% endif %}
