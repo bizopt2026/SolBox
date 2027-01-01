@@ -46,7 +46,7 @@
     {% include "team_chat/_card.html" %}
   </aside>
     {# 자주 보지 않는 것은 한곳에 접는다 (직관성 개선 2027-01-01). 스크립트 없이 펴지고, 이 안을 가리키는 주소(#checks, #origin)로 오면 브라우저가 편다 #}
-    <details class="formsec more-fold" id="more"{% if request.query_params.get("more") or ai_failed %} open{% endif %}>
+    <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
       <summary>더 보기 <span class="muted">{% if win_tasks %}이 수주의 출발점 · {% elif checks %}확인 항목 {{ checks.done }}/{{ checks.total }} · {% endif %}변경 이력 · AI 대화 · 다른 단계로 · 삭제</span></summary>
       <div class="more-body">
     {% if not brief_top %}{% include "opportunities/_brief.html" %}{% endif %}

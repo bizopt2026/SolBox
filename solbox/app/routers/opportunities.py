@@ -590,10 +590,10 @@ def _yes_no(value):
 
 
 def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirror, opp: Opportunity, rev: Rev, which: str, typed: dict, stored: dict,
-                values: dict, problem: str | None, notice):
+                values: dict, problem: str | None, notice, **kept):
     """띠에서 펴는 작은 폼 하나를 저장한다 (다른 칸은 그대로). 오류나 충돌이면 폼을 편 채 쓴 값을 돌려준다.
-    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다)."""
-    shown = {"ns_open": which, "ns_typed": typed}
+    `notice` 는 알림 코드이거나, 저장한 뒤 코드를 정하는 함수다 (저장하기 전의 값을 받는다). `kept` 는 다시 그릴 폼에 그대로 돌려줄 것이다."""
+    shown = {"ns_open": which, "ns_typed": {**typed, **kept}}
     if conflict := guards.check_rev(opp, rev, values={k: _yes_no(v) for k, v in typed.items()}, stored={k: _yes_no(stored[k]) for k in typed}):
         return _detail_page(request, db, user, opp, status_code=409, ns_conflict=conflict, **shown)
     if problem:
@@ -610,16 +610,16 @@ def _save_small(request: Request, db: Session, user: User, mirror: KnowledgeMirr
 
 @router.post("/{opportunity_id}/next-step")
 def save_next_step(
-    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""),
+    opportunity_id: int, request: Request, next_step: str = Form(""), next_step_due: str = Form(""), which: str = Form(""), was: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror), rev: Rev = Depends(rev_form),
 ):
     """띠의 "다음 할 일 적기"·"끝냈어요"·"날짜 바꾸기" (직관성 개선 2027-01-01): 할 일과 날짜만 바꾼다. 옛 할 일은 변경 이력에 남는다.
-    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다."""
+    `which` 는 어느 폼에서 왔는지다: "done" 만 비운 채 저장할 수 있다. `was` 는 그 폼이 본 할 일이다: 다시 그릴 때 "방금 끝낸 일" 로 말한다 (저장하지 않는다)."""
     opp = get_or_404(db, Opportunity, opportunity_id)
     which = which if which in ("done", "due") else "next"
     values, problem = opps.parse_next_step(next_step, next_step_due, may_clear=which == "done", need_due=which == "due")
     typed = {"next_step": next_step.strip(), "next_step_due": next_step_due.strip()}
-    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done")
+    return _save_small(request, db, user, mirror, opp, rev, which, typed, opps.progress_form(opp), values, problem, "opp_next_saved" if values.get("next_step") else "opp_next_done", was=was.strip()[:500])
 
 
 @router.post("/{opportunity_id}/win-date")
