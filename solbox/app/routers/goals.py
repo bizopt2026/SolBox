@@ -26,12 +26,12 @@ def _today() -> date:
 def goal_progress(request: Request, year: str = "", user: User = Depends(require_user), db: Session = Depends(get_db)):
     now = _today()
     ys = goals.years()
-    picked = n if (n := parse_id(year)) in ys else goals.default_year(now)
+    picked = goals.asked_year(parse_id(year), now)
     data = goals.progress(db, picked, now, user=user) if picked is not None else None
     band = goals.band(db, data, now) if data else None
     asks = goals.asks(db, data, now) if data else {}
     if band is not None:  # 띠의 버튼과 같은 곳으로 가는 줄 버튼은 두지 않는다 (같은 버튼은 한 화면에 한 번)
         asks = {code: a._replace(label="", href="") if a.href == band.primary.href else a for code, a in asks.items()}
-    tabs = [ui.SegTab(str(y), f"{y}년", None, f"/goals?year={y}", y == picked) for y in ys]
-    return render(request, "goals/progress.html", data=data, tabs=tabs, money=money, today=now,
+    tabs = [ui.SegTab(str(y), f"{y}년", None, f"/goals?year={y}", y == picked) for y in sorted({*ys, *([picked] if picked else [])})]
+    return render(request, "goals/progress.html", data=data, year=picked, home_year=goals.default_year(now), tabs=tabs, money=money, today=now,
                   ns=band, asks=asks, year_line=goals.year_line(data, now) if data else "", partial=not visibility.sees_all(user), team=ontology.GOAL_TEAM_NAME)

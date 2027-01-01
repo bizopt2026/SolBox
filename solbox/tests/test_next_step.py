@@ -115,7 +115,7 @@ def test_proposal_busy_waiting_old_deck_group(db, settings, world):
     g = _prop(db, world, target_kind="group", group_name="여러 지자체", customer_id=None, directions=DIRS, selected_index=0, outline=OUTLINE)
     _deck(settings, g)
     s = _p(db, settings, world, g)
-    assert s.code == "deliver" and "영업기회" not in s.text + s.secondary.label  # 다수 고객 제안은 한 영업기회에 잇지 않는다
+    assert s.code == "deliver" and "영업기회" not in s.text + s.secondary.label  # 여러 고객 제안은 한 영업기회에 잇지 않는다
 
 
 def test_legacy_outline_asks_before_restyle(db, settings, world):

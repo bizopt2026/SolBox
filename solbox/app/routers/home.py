@@ -214,7 +214,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
             return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]},
                     "second": {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None}
         note = f"다음은 {soon['due'].text} \"{what}\"" if soon else "담당에 내 이름을 적으면 여기에 모여요" if others or todo["others_soon"] else "만난 고객이 있으면 기록해요"
-        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else {"label": "다른 사람의 곧 할 일 보기", "href": "/?opp=all"} if todo["others_soon"] else None
+        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None
         return {"when": date_line, "late": False, "text": "오늘 할 일을 다 했어요" if not others else "내가 할 일은 없어요", "href": "", "note": note, "primary": write, "second": second}
     r = todo["today"][0]
     days = -(r["day"] - today()).days if r["day"] else 0

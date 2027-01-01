@@ -629,7 +629,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     app.state.templates.env.globals["instance_label"] = settings.instance_label  # 운영·베타 구분 표시 (config.toml, 비면 없음)
     app.state.templates.env.globals["display_title"] = display_title
-    app.state.templates.env.globals["target_name"] = target_name  # 제안 건의 대상 이름 (특정 고객은 고객 이름, 다수 고객은 대상 그룹 이름)
+    app.state.templates.env.globals["target_name"] = target_name  # 제안 건의 대상 이름 (특정 고객은 고객 이름, 여러 고객은 대상 그룹 이름)
     app.state.templates.env.globals["is_group"] = is_group
     app.state.templates.env.globals["deck_is_stale"] = deck_is_stale
     app.state.templates.env.globals["deck_is_old"] = deck_is_old
@@ -641,9 +641,9 @@ def create_app(settings: Settings) -> FastAPI:
         return {"can": bool(pdf_export.methods(settings)), "exists": exists}
 
     app.state.templates.env.globals["deck_pdf"] = _deck_pdf
-    from app.deck_gates import counts as _deck_quality_counts
+    from app.deck_gates import by_slide as _deck_by_slide
 
-    app.state.templates.env.globals["deck_quality_counts"] = _deck_quality_counts  # 제안서 상자의 "품질 검사: 경고 N건"
+    app.state.templates.env.globals["deck_by_slide"] = _deck_by_slide  # PPT 상자의 "모양을 손볼 장 N장"
     app.state.templates.env.globals["check_items"] = check_items
     app.state.templates.env.globals["number_sources"] = number_sources
     app.state.templates.env.globals["unresolved_check_count"] = unresolved_check_count

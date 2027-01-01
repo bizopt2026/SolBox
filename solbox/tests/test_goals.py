@@ -187,8 +187,9 @@ def test_records_to_fix_come_first_and_open_where_the_date_is_typed(user_client,
     db.commit()
     html = _page(user_client, monkeypatch)
     assert _band(html) == "" and "센 기록 1건" in _card(html, "won")
-    assert _ask(html, "joint")[1:] == ("공동 수주 표시하기", f"/opportunities/{o.id}?do=win#next-step")
-    assert 'name="joint_win"' in user_client.get(f"/opportunities/{o.id}?do=win").text
+    assert _ask(html, "joint")[1:] == ("공동 수주 표시하기", f"/opportunities/{o.id}?do=joint#next-step")
+    page = user_client.get(f"/opportunities/{o.id}?do=joint").text
+    assert 'name="joint_win"' in page and '>공동 수주 표시하기</summary>' in page and "함께 수주한 곳을 적어요<" in page  # 누른 말이 제목 (2027-01-01)
 
 
 def test_counted_but_mismatched_record_is_not_called_missing(user_client, db, monkeypatch):

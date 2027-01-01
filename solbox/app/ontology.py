@@ -75,11 +75,11 @@ PROPOSAL_STATUSES = {  # 제안 진행 단계
     "deck": "제안서 완료",
 }
 PROPOSAL_STATUS_DEFAULT = "new"
-PROPOSAL_TARGETS = {"customer": "특정 고객", "group": "다수 고객"}  # 제안 건의 대상 종류 (베타 W). 만든 뒤 바꾸지 않는다
+PROPOSAL_TARGETS = {"customer": "특정 고객", "group": "여러 고객"}  # 제안 건의 대상 종류 (베타 W). 만든 뒤 바꾸지 않는다
 PROPOSAL_TARGET_DEFAULT = "customer"
 PROPOSAL_TARGET_GROUP = "group"
 PROPOSAL_GROUP_NAME_MAX = 60
-PROPOSAL_GROUP_BADGE = "다수 고객"  # 목록·검색 결과의 작은 배지 글
+PROPOSAL_GROUP_BADGE = "여러 고객"  # 목록·검색 결과의 작은 배지 글
 PROPOSAL_STATUS_DECK = "deck"
 PROPOSAL_STEPS = {  # 제안 화면의 단계 표시줄 (진행 단계에서 매긴다)
     "target": "대상", "directions": "방향", "chat": "다듬기", "outline": "구성안", "deck": "PPT",  # 메뉴가 "제안서"라 마지막 단계는 "PPT" (2026-11-27)
@@ -966,7 +966,7 @@ _TYPE_LIST = [
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
-               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "다수 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
+               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "여러 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
         description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (솔루션 준비 › 사업 모델의 두 탭)",
     ),
     ObjectType(
@@ -983,7 +983,7 @@ _TYPE_LIST = [
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
                "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "보낼 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
                "feasibility_done_on": "사업성 검토 완료일"},
-        description="특정 고객(과 프로젝트·영업기회) 또는 다수 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
+        description="특정 고객(과 프로젝트·영업기회) 또는 여러 고객(대상 그룹)을 대상으로 한 제안 작업 한 건",
     ),
     ObjectType(
         "report", "업무 보고", "작업", "Report", "reports", "/reports", "/reports/{id}", nav="업무 보고", nav_group="today",
@@ -1086,7 +1086,7 @@ TYPES: dict[str, ObjectType] = {t.code: t for t in _TYPE_LIST}
 # 사이드 메뉴(base.html)는 이 정의만 그린다: 새 항목은 묶음이 없으면 안 된다 (tests/test_shell.py).
 NAV_GROUPS = (("today", "오늘"), ("sales", "영업"), ("source", "기회 찾기"), ("prep", "솔루션 준비"), ("planning", "사업기획"), ("admin", "관리"))  # 펴 두는 묶음이 먼저, 접는 묶음이 그 아래 (모양 규칙 7-1, 2027-01-01). 이름은 하는 일로 짓는다: 기회를 찾는 곳과 팔 것을 준비하는 곳
 NAV_GROUP_LABELS = dict(NAV_GROUPS)  # 묶음 코드 -> 이름 (화면 제목 위 경로가 읽는다)
-NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·공고·리서치", "prep": "솔루션·파트너·사업 모델", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름에 올리면 나오는 한마디 (2027-01-01)
+NAV_GROUP_HINTS = {"today": "매일 여는 화면", "planning": "방향과 목표", "source": "니즈·공고·리서치", "prep": "팔 것과 함께할 곳", "sales": "고객부터 계약까지", "admin": "관리자만"}  # 묶음 이름에 올리면 나오는 한마디 (2027-01-01)
 # 경로 첫 마디에 묶음 이름을 쓰지 않는 묶음 ("오늘 › 활동 기록 › 등록" 이 아니라 "활동 기록 › 등록").
 # 메뉴는 모든 화면 폭에서 사이드 한 곳에 묶음 순서대로 그린다 (2026-11-30 메뉴 한곳 모으기, 관리 묶음은 접어 둔다)
 NAV_FOLD_TITLE = "자료와 계획"  # 접는 묶음들 위의 이름
@@ -1437,7 +1437,7 @@ RELATIONS: tuple[Relation, ...] = (
        "선택. 쓴 이름 글자도 남기고, 고객을 지우면 연결만 풀린다. 이름이 등록된 고객과 정확히 하나로 맞을 때만 연결한다"),
     _r("R11", "맡는다", "follow_up", "user", "N:1", "fk", "follow_ups.owner_user_id follow_ups.owner",
        "선택. 쓴 담당 글자도 남긴다. 활성 사용자 이름과 정확히 같을 때만 연결한다"),
-    _r("R12", "대상으로 한다", "proposal", "customer", "N:1", "fk", "proposals.customer_id", "특정 고객 제안은 필수, 다수 고객 제안은 비어 있다 (target_kind)"),
+    _r("R12", "대상으로 한다", "proposal", "customer", "N:1", "fk", "proposals.customer_id", "특정 고객 제안은 필수, 여러 고객 제안은 비어 있다 (target_kind)"),
     _r("R13", "발판으로 한다", "proposal", "project", "N:1", "fk", "proposals.business_id", "선택. 그 고객의 프로젝트여야 한다"),
     _r("R14", "조합한다", "proposal", "solution", "N:M", "link", "proposal_solutions", "방향을 고른 뒤에만 채워진다"),
     _r("R15", "후보에 더한다", "proposal", "solution", "N:M", "json", "proposals.extra_solution_ids", "직접 추가한 후보"),
@@ -1470,11 +1470,11 @@ RELATIONS: tuple[Relation, ...] = (
     _r("R31", "따른다", "project", "bm", "N:1", "fk", "businesses.bm_id", "선택"),
     _r("R32", "접근한다", "opportunity", "bm", "N:1", "fk", "opportunities.bm_id", "선택"),
     _r("R33", "구성된다", "bm", "solution", "N:M", "link", "bm_solutions", "제안 후보를 정렬할 때 영업기회 다음에 둔다"),
-    # 베타 W: 다수 고객 제안 (2026-11-23 결정). 대상 그룹은 이름 글(group_name)이고, 등록된 고객은 0..n 개 붙일 수 있다. 고객별 진행 상태는 두지 않는다
+    # 베타 W: 여러 고객 제안 (2026-11-23 결정). 대상 그룹은 이름 글(group_name)이고, 등록된 고객은 0..n 개 붙일 수 있다. 고객별 진행 상태는 두지 않는다
     _r("R34", "고객을 붙인다", "proposal", "customer", "N:M", "link", "proposal_customers",
-       "다수 고객 제안에만. 선택(0..n). 예시로 읽을 고객이다. 고객을 지우면 붙임만 풀린다"),
+       "여러 고객 제안에만. 선택(0..n). 예시로 읽을 고객이다. 고객을 지우면 붙임만 풀린다"),
     _r("R35", "신규 사업으로 삼는다", "proposal", "bm", "N:1", "fk", "proposals.bm_id",
-       "다수 고객 제안에만. 선택이지만 화면에서 눈에 띄게 보인다. 후보 솔루션은 그 사업 모델의 솔루션이 앞선다"),
+       "여러 고객 제안에만. 선택이지만 화면에서 눈에 띄게 보인다. 후보 솔루션은 그 사업 모델의 솔루션이 앞선다"),
     # 베타 AD: 솔루션 분야 (2026-11-24 결정). 분야 목록은 관리자가 고치는 데이터다
     _r("R36", "묶는다", "solution_field", "solution", "1:N", "fk", "solutions.field_id",
        "선택 (비면 분야 미지정). 분야를 지울 수 있는 것은 쓰는 솔루션이 없을 때뿐이고, 사용을 끈 분야는 새로 고를 수 없지만 붙은 솔루션은 그대로 가진다"),
@@ -1587,8 +1587,8 @@ for _key, _pairs in {
     "R31": {("project", "bm"): "사업 모델", ("bm", "project"): "따르는 프로젝트"},
     "R32": {("opportunity", "bm"): "사업 모델", ("bm", "opportunity"): "이 사업 모델로 진행하는 영업기회"},
     "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "사업 모델"},
-    "R34": {("proposal", "customer"): "보낼 고객", ("customer", "proposal"): "이 고객에게 보낼 다수 고객 제안 건"},
-    "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 다수 고객 제안 건"},
+    "R34": {("proposal", "customer"): "보낼 고객", ("customer", "proposal"): "이 고객에게 보낼 여러 고객 제안 건"},
+    "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 여러 고객 제안 건"},
     "R37": {("report", "report_item"): "계획 항목", ("report_item", "report"): "세운 업무 보고"},
     "R38": {("report_item", "customer"): "고객", ("customer", "report_item"): "업무 보고 계획"},
     "R39": {("report_item", "opportunity"): "영업기회", ("opportunity", "report_item"): "업무 보고 계획"},
@@ -1650,7 +1650,7 @@ class Derived:
 
 DERIVED: tuple[Derived, ...] = (
     Derived("D1", "이야기된 솔루션", "customer", "solution", ((_b("R5"), _f("R4")),)),
-    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")), (_b("R34"), _f("R14")))),  # 다수 고객 제안에 붙인 고객도 제안한 곳이다
+    Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")), (_b("R34"), _f("R14")))),  # 여러 고객 제안에 붙인 고객도 제안한 곳이다
     Derived("D3", "솔루션이 들어간 제안 건", "partner", "proposal", ((_f("R1"), _b("R14")),)),
     Derived("D4", "솔루션이 닿은 고객", "partner", "customer", ((_f("R1"), "D7"),)),
     Derived("D5", "이야기된 프로젝트", "solution", "project", ((_b("R4"), _f("R6", "project")),)),
@@ -1835,9 +1835,9 @@ MORE_LINKS: dict[tuple[str, str], str] = {
 # 목록의 "연결" 칸: 유형 -> [(보이는 이름, 관계 키 또는 따라가서 얻는 관계 키, 도착 유형)]. 건수는 relations.link_counts 가 쪽의 번호들만 묶어서 센다.
 LIST_LINKS: dict[str, tuple[tuple[str, str, str], ...]] = {
     "solution": (("고객", "D7", "customer"), ("제안", "R14", "proposal"), ("영업기회", "R28", "opportunity")),
-    "customer": (("프로젝트", "R2", "project"), ("제안", "R12", "proposal"), ("다수 고객 제안", "R34", "proposal")),  # 영업기회는 "진행 중 영업기회" 칸이 따로 보인다 (6차 F27)
+    "customer": (("프로젝트", "R2", "project"), ("제안", "R12", "proposal"), ("여러 고객 제안", "R34", "proposal")),  # 영업기회는 "진행 중 영업기회" 칸이 따로 보인다 (6차 F27)
     "partner": (("솔루션", "R1", "solution"),),
-    "bm": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("다수 고객 제안", "R35", "proposal")),
+    "bm": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("여러 고객 제안", "R35", "proposal")),
     "project": (("제안", "R13", "proposal"), ("활동", "R6", "activity")),
     "opportunity": (("니즈", "R26", "customer_need"), ("제안", "R29", "proposal"), ("솔루션", "R28", "solution")),
     "activity": (("고객", "R5", "customer"), ("솔루션", "R4", "solution"), ("후속 조치", "R8", "follow_up")),
@@ -1978,7 +1978,7 @@ OPPORTUNITY_RULES = {
     "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",
     "convert": "프로젝트로 전환: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
     "delete": "삭제하면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
-    "bm_delete": "프로젝트·영업기회가 따르거나 다수 고객 제안 건이 신규 사업으로 삼은 사업 모델은 삭제할 수 없어요",
+    "bm_delete": "프로젝트·영업기회가 따르거나 여러 고객 제안 건이 신규 사업으로 삼은 사업 모델은 삭제할 수 없어요",
 }
 
 
@@ -1993,7 +1993,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                 "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
                 "활동 기록과의 연결이 풀려요."),
     "customer": ("고객 니즈 줄은 남고 고객 연결만 풀려요 (적힌 고객 이름은 그대로).",
-                 "다수 고객 제안 건에 붙은 것이 빠져요 (제안 건은 남아요).",
+                 "여러 고객 제안 건에 붙은 것이 빠져요 (제안 건은 남아요).",
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
@@ -2037,7 +2037,7 @@ DELETE_IMPACT: dict[str, dict] = {
     "partner": {"cut": (("솔루션의 파트너 칸", "R1", "solution"), ("활동 기록", "R7", "activity"), ("같은 회사 고객", "R25", "customer")),
                 "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없어요" 뒤에 "담당자가 함께 지워져요"가 나왔다)
     "customer": {"cut": (("활동 기록", "R5", "activity"), ("고객 니즈", "R10", "customer_need"), ("같은 회사 파트너", "R25", "partner"),
-                         ("다수 고객 제안 건", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
+                         ("여러 고객 제안 건", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
                  "gone": (("담당자", "R50", "contact"),)},
     "project": {"cut": (("영업기회", "R30", "opportunity"), ("활동 기록", "R6", "activity"), ("제안 건", "R13", "proposal"), ("사업 모델", "R31", "bm"), ("업무 보고 계획 항목", "R40", "report_item"))},
     "bm": {"cut": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("과제", "R55", "initiative"))},

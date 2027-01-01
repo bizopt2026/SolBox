@@ -64,7 +64,7 @@
   <div class="link-pickers">
   {% for key, title, field in ont.activity_form_link_fields() %}
   <div class="link-picker">
-  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "고른 고객의 " ~ ("진행 중인 " if key == "opportunity") ~ title ~ "예요", (choices.opportunity | selectattr("closed") | map(attribute="id") | list) if key == "opportunity" else (), "이 고객의 진행 중인 건이 하나라 골라 두었어요. 아니면 체크를 빼 주세요." if key == "opportunity" and f.auto_opportunity else "") }}
+  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "고른 고객의 " ~ ("진행 중인 " if key == "opportunity") ~ title ~ "예요", (choices.opportunity | selectattr("closed") | map(attribute="id") | list) if key == "opportunity" else (), "이 고객의 진행 중인 건이 하나라 골라 두었어요. " ~ ("니즈 " ~ f.demand_signals | length ~ "건도 함께 붙어요. " if f.demand_signals else "") ~ "아니면 체크를 빼 주세요." if key == "opportunity" and f.auto_opportunity else "") }}
   {% else %}{{ check_picker(field, title, choices[key], f.selected[key]) }}{% endif %}
   {% for amb in (f.ambiguous or {}).get(key, []) %}
   <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>

@@ -120,10 +120,12 @@ def _today():
 OPP_CONTACT_SHOWN = 3  # 영업기회 상세의 "고객 최근 접촉" 줄 수
 
 
-STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`)
+STRIP_FORMS = {"next": "다음 할 일 고치기", "done": "끝냈어요", "due": "날짜 바꾸기", "win": "결재일 적기", "amount": "금액 고치기", "joint": "공동 수주 표시하기"}  # 띠 안에서 펴는 폼 (`opportunities/_step_forms.html`). joint 는 결재일 폼을 공동 수주를 적으러 연 것
+NO_STEP_YET = "다음 할 일 적기"  # 아직 할 일이 없는 건의 "next" 폼
 
 
-STRIP_SAYS = {"win": next_steps.Say("수주 확정 내용을 적어요.", "결재한 해의 실적에 들어가요."), "amount": "품의에 적힌 확정 금액을 적어요."}  # 수주 확정 칸을 편 폼의 문장
+STRIP_SAYS = {"win": next_steps.Say("수주 확정 내용을 적어요.", "결재한 해의 실적에 들어가요."), "amount": "품의에 적힌 확정 금액을 적어요.",
+              "joint": next_steps.Say("함께 수주한 곳을 적어요.", "\"공동 수주\"를 켜면 공동 수주 실적에도 들어가요."), "next": next_steps.Say("다음 할 일을 적어요.", "날짜까지 적으면 그날 홈에서 먼저 보여요.")}  # 수주 확정 칸을 편 폼의 문장
 
 
 def _asked_form(request: Request, opp: Opportunity) -> str:
@@ -131,6 +133,7 @@ def _asked_form(request: Request, opp: Opportunity) -> str:
     asked = request.query_params.get("do", "") if request.method == "GET" else ""
     going = opp.stage in ontology.OPPORTUNITY_OPEN_STAGES
     fits = {"next": going, "done": going and bool(opp.next_step), "due": going and bool(opp.next_step), "win": opp.stage == ontology.OPPORTUNITY_STAGE_WON, "amount": opp.stage == ontology.OPPORTUNITY_STAGE_WON}
+    fits["joint"] = fits["win"]
     return asked if fits.get(asked) else ""
 
 
@@ -150,11 +153,12 @@ def _detail_page(request: Request, db: Session, user: User, opp: Opportunity, er
     # 띠가 이미 말한 까닭(날짜 지남, 할 일 없음)은 빼고, 남은 까닭만 띠의 작은 글로 보인다
     stale_rest = [opps.stale_text(code, opp, now, touch) for code in opps.stale_reasons(opp, now, touch) if ns is None or code not in ("overdue", "no_next") and not (code == "close_past" and ns.code == "negotiating")]
     ns_open = extra.pop("ns_open", "") or _asked_form(request, opp)
+    why_open, ns_open = ns_open, "win" if ns_open == "joint" else ns_open  # 공동 수주를 적으러 열어도 폼은 결재일 폼 하나다
     if ns is not None and ns_open:
         # 폼을 펴서 열면 그 폼만 띠에 놓는다: 파란 버튼은 하나이고, 충돌로 그 사이 띠가 바뀌었어도 쓴 값은 그대로
-        label = next_steps.amount_label(opp.won_amount) if ns_open == "amount" else STRIP_FORMS[ns_open]
-        if ns_open in STRIP_SAYS and (ns.primary is None or ns.primary.form != ns_open):  # 띠가 다른 일을 권하던 중이면 문장도 편 폼의 것으로
-            ns = replace(ns, text=STRIP_SAYS[ns_open])
+        label = next_steps.amount_label(opp.won_amount) if ns_open == "amount" else NO_STEP_YET if ns_open == "next" and not opp.next_step else STRIP_FORMS[why_open]
+        if why_open in STRIP_SAYS and (why_open == "joint" or ns.primary is None or ns.primary.form != ns_open) and not (ns_open == "next" and opp.next_step):  # 띠가 다른 일을 권하던 중이면 문장도 편 폼의 것으로
+            ns = replace(ns, text=STRIP_SAYS[why_open])
         ns = replace(ns, primary=next_steps.Action(label, f"/opportunities/{opp.id}?do={ns_open}#next-step", form=ns_open), secondary=None, note="")
 
     return render(

@@ -201,7 +201,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
         return step("deck_stale", Say("PPT를 다시 만들어요.", "지금 파일은 바뀌기 전 내용이에요."), "PPT 다시 만들기", build, outline, when="구성안이 바뀌었어요", hue="check")
     if old:  # 고객용·내부 검토용으로 나누기 전의 파일은 내려받을 수 없다
         return step("deck_old", Say("PPT를 다시 만들어요.", "예전 파일은 내려받을 수 없어요."), "PPT 다시 만들기", build, outline, when="예전에 만든 파일이에요", hue="check")
-    if is_group(p):  # 다수 고객 제안은 한 고객의 영업기회에 잇지 않는다
+    if is_group(p):  # 여러 고객 제안은 한 고객의 영업기회에 잇지 않는다
         return step("deliver", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 활동 기록에 적어요."), "고객에게 전하기", download, Action("활동 기록 쓰기", "/activities/new"), when=seen_all)
     if opportunity is HIDDEN:
         return step("deliver", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 활동 기록에 적어요."), "고객에게 전하기", download, Action("활동 기록 쓰기", f"/activities/new?customer_id={p.customer_id}"), when=seen_all)
@@ -496,7 +496,7 @@ def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int
             out[c.id] = NextStep("opportunity", say, "영업기회 보기", url, Action("영업기회 보기", href), log, when=when)
         elif want:
             out[c.id] = NextStep("make", Say("니즈를 영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url,
-                                 Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}&need_id={want[0].id}"), log, when=f"니즈 {len(want)}건")
+                                 Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}" + "".join(f"&need_id={n.id}" for n in want)), log, when=f"니즈 {len(want)}건")
         else:
             out[c.id] = NextStep("log", Say("만난 이야기를 적어요.", "AI가 니즈와 할 일을 뽑아 드려요."), "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"))
     return out
@@ -571,9 +571,19 @@ def for_strategies(db: Session, user: User, rows: Iterable[Strategy]) -> dict[in
             for s in _seen(db, user, rows)}
 
 
-def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None) -> NextStep | None:
+def _mine(f, me: User | None) -> bool:
+    """이 후속 조치가 내 것인가: 계정이 이어졌으면 그 계정, 아니면 담당 글이 내 이름인가. 누가 보는지 모르면 모두 내 것으로 본다."""
+    from app.activity_rows import owner_matches_name
+
+    if me is None or f.owner_user_id == me.id:
+        return True
+    return f.owner_user_id is None and owner_matches_name(f.owner, (me.name or me.username or "").strip())
+
+
+def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportunity], mine_to_review: bool = False, today: date | None = None, me: User | None = None) -> NextStep | None:
     """활동 기록 하나 (볼 수 있는 기록만 넘긴다). 위에서부터 처음 맞는 줄. `choices` = 이 기록을 붙일 수 있는 영업기회(`activity_attach.choices`),
-    `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만. 남은 할 일은 기한이 빠른 것 하나를 "완료" 버튼과 함께 말하고, 그동안 할 수 있는 다른 일은 보조 버튼에 둔다."""
+    `linked` = 이 기록이나 그 니즈가 이미 이어진 영업기회. 둘 다 볼 수 있는 것만. 남은 할 일은 내 것(담당이 빈 것 포함) 중 기한이 빠른 것 하나를 "끝냈어요" 버튼과 함께 말하고, 그동안 할 수 있는 다른 일은 보조 버튼에 둔다.
+    남의 할 일(`me` 가 아닌 사람이 담당)은 내가 할 일이 더 없을 때만 누구 것인지와 함께 보이고, 버튼은 보통 버튼이며 누르면 한 번 묻는다."""
     from app import ui
     from app.activity_attach import no_customer, waiting
 
@@ -593,18 +603,32 @@ def for_activity(activity, choices: list[Opportunity], linked: Iterable[Opportun
         return NextStep("attach_pick", f"니즈 {n}건을 어느 영업기회에 붙일까요?", "영업기회에 붙이기", url, Action("붙이기", f"{url}#next-step", form="attach"), new)
     if any(x.customer_id is None for x in activity.needs):
         return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, who)
-    if left := sorted((f for f in activity.follow_ups if not f.done), key=lambda f: (f.due is None, f.due or date.max, f.id)):
-        first, late = left[0], left[0].due is not None and left[0].due < today
-        task = ui.first_line(first.task, TASK_SHOWN) or first.task
-        by = "" if first.due is None else f"{(today - first.due).days}일 지났어요" if late else "오늘까지" if first.due == today else f"{ui.short_date(first.due, today)}까지"
+    def by_day(first) -> tuple[str, str, bool]:
+        late = first.due is not None and first.due < today
+        when = "" if first.due is None else f"{(today - first.due).days}일 지났어요" if late else "오늘까지" if first.due == today else f"{ui.short_date(first.due, today)}까지"
+        return ui.first_line(first.task, TASK_SHOWN) or first.task, when, late
+
+    def finish(f, confirm: str = "") -> Action:
+        return Action("끝냈어요", url, post=f"/follow-ups/{f.id}/toggle", fields=(("done", "1"),), confirm=confirm)
+
+    open_ = sorted((f for f in activity.follow_ups if not f.done), key=lambda f: (f.due is None, f.due or date.max, f.id))
+    theirs = [f for f in open_ if (f.owner or "").strip() and not _mine(f, me)]
+    if left := [f for f in open_ if f not in theirs]:
+        first = left[0]
+        task, by, late = by_day(first)
         also = who if no_customer(activity) else None
         if also is None and choices:
             also = replace(_attach(url, choices[0]), label="영업기회에 붙이기") if len(choices) == 1 else Action("영업기회에 붙이기", f"{url}#next-step", form="attach")
         return NextStep("tasks", task, "할 일 끝내기", url,
-                        Action("완료", url, post=f"/follow-ups/{first.id}/toggle", fields=(("done", "1"),)), also, "warn" if late else "", note=f"할 일이 {len(left)}건 남았어요." if len(left) > 1 else "",
+                        finish(first), also, "warn" if late else "", note=f"할 일이 {len(left)}건 남았어요." if len(left) > 1 else "",
                         when=by if late else " · ".join(filter(None, ("남은 할 일", by))))
     if no_customer(activity):
         return NextStep("customer", "어느 고객의 이야기인지 골라요.", "고객 고르기", url, who, note="고객 이야기가 아니면 그대로 두어도 돼요.")
+    if theirs and not choices:
+        task, by, _late = by_day(theirs[0])
+        name = theirs[0].owner.strip()
+        return NextStep("tasks", task, "할 일 보기", url, None, finish(theirs[0], f"{name} 담당의 할 일이에요. 끝낸 것으로 표시할까요?"),
+                        when=" · ".join(filter(None, (f"{name} 담당", by))), note=f"다른 할 일이 {len(theirs) - 1}건 더 있어요." if len(theirs) > 1 else "")
     if to := next(iter(linked), None):
         return NextStep("linked", "니즈가 영업기회에 이어졌어요." if activity.needs else "이 기록은 영업기회에 이어져 있어요.", "영업기회 보기", url, Action("영업기회 보기", f"/opportunities/{to.id}"))
     if len(choices) == 1:

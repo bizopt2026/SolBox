@@ -255,7 +255,7 @@ def _check_layout(slide_no: int, shapes: list[_Shape], is_cover: bool, out: list
         if high and any(s.name == "대제목" for s in shapes if s.y < 1.0):
             out.append(_finding("error", "헤더 띠 침범", slide_no, f"내용이 제목 자리까지 올라왔어요 ({high[0].name})"))
         if band is not None and (abs(band.x - deck.MARGIN) > 0.01 or abs(band.w - deck.CONTENT_W) > 0.01 or abs(band.bottom - (deck.BAND_Y + deck.BAND_H)) > 0.01):
-            out.append(_finding("warn", "#13 결론 띠", slide_no, "맨 아래 결론 문장의 자리나 크기가 다른 장과 달라요"))
+            out.append(_finding("warn", "#13 결론 띠 자리", slide_no, "맨 아래 결론 문장의 자리나 크기가 다른 장과 달라요"))
     # 텍스트 박스끼리 겹침 (#25-b): 가로 겹침이 좁은 쪽 폭의 25% 초과이고 세로 겹침이 0.05in 초과
     boxes = [s for s in shapes if s.is_textbox and s.text.strip()]
     for i, a in enumerate(boxes):
@@ -571,6 +571,33 @@ def dedupe(findings: list[dict]) -> list[dict]:
             seen.add(key)
             result.append(f)
     return sorted(result, key=lambda f: (f["level"] != "error", f["slide"] or 0))
+
+
+# 화면은 까닭을 쉬운 말 몇 가지로 모아 장마다 한 줄로 보인다 (모양 규칙 7-9 라, 2027-01-01). 여기 없는 검사(문구·숫자·빠진 내용)는 무엇을 고칠지가 저마다 달라 그 글을 그대로 보인다
+_TOO_LONG = "글이 많아서 넘쳐요. 줄이면 맞아요"
+_TOO_SMALL = "글자가 작아졌어요. 글을 줄이면 커져요"
+_OUT_OF_SHAPE = "모양이 조금 어긋났어요. PPT에서 살짝 옮겨 주세요"
+_ODD_LETTERS = "글자나 색이 다른 장과 조금 달라요. 그대로 써도 돼요"
+PLAIN = {
+    _TOO_LONG: ("#28-W 글자 넘침", "본문 최대 y", "글 분량", "헤더 띠 침범", "#10 헤드라인 폰트", "헤드라인 30자"),
+    _TOO_SMALL: (f"최소 글자 {deck.MIN_FONT_PT}pt", "역할별 글자 크기", "글자 크기 체계"),
+    _OUT_OF_SHAPE: ("슬라이드 밖 도형", "#13 결론 띠 자리", "#25-b 텍스트 박스 겹침", "#28-b 세로 가운데 아님", "#28-c 위아래 여백 비대칭", "#9 카드 라인", "#15 세로 컬러바",
+                    "#21 좌우 라인 정렬", "#12 헤더 챕터 형식", "차트 눈금", "차트 제목"),
+    _ODD_LETTERS: ("#5b-1 승인 외 폰트", "#5b-2 굵게 속성", "#5b-3 차트 굵기 플래그", "#5c-2 윤곽선 없는 텍스트 런", "#5c-3 윤곽선 규격", "#8f 강조색 글자", "#6b-2·#8b 폐기 팔레트",
+                   "#14 팔레트 밖 파란 계열", "#14-W 팔레트 밖 중립색", "차트 색 위계", "면 색 5종 초과"),
+}
+_PLAIN_OF = {gate: text for text, gates in PLAIN.items() for gate in gates}
+
+
+def by_slide(findings) -> list[dict]:
+    """화면의 "모양을 손볼 장": 장마다 한 줄 `{"slide": 쪽 번호 또는 None(제안서 전체), "texts": 까닭들}`, 쪽 번호 순 (전체는 맨 뒤). 목록이 아니면 빈 목록."""
+    rows: dict[int | None, list[str]] = {}
+    for f in findings if isinstance(findings, list) else []:
+        if isinstance(f, dict) and (text := _PLAIN_OF.get(f.get("gate"), f.get("text") or "")):
+            texts = rows.setdefault(f.get("slide"), [])
+            if text not in texts:
+                texts.append(text)
+    return [{"slide": n, "texts": rows[n]} for n in sorted(rows, key=lambda n: (n is None, n or 0))]
 
 
 def counts(findings) -> dict:

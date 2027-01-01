@@ -1592,7 +1592,7 @@ code { font-family: var(--mono); font-size: max(.92em, 12px); padding: 0 var(--s
 .kw-item .kw-add { margin-top: var(--s2); }
 .kw-card h3 { margin: 0; font-size: var(--fs-body); }
 
-/* 제안 만들기: 대상 종류(특정 고객 / 다수 고객). 라디오에 따라 맞는 칸만 보인다 (:has 를 못 쓰는 브라우저는 두 칸 모두 보인다) */
+/* 제안 만들기: 대상 종류(특정 고객 / 여러 고객). 라디오에 따라 맞는 칸만 보인다 (:has 를 못 쓰는 브라우저는 두 칸 모두 보인다) */
 .kind-opts { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s3); }  /* 업무 보고 파일 형식 고르기: 칸 사이·버튼과 간격 (베타 사전 점검 2026-11-27) */
 .kind-opts .kind-opt { flex: 1 1 200px; margin: 0; gap: var(--s25); padding: var(--s25) var(--s3); align-items: flex-start; }  /* label.check 의 padding: 4px 0 을 이긴다 (라디오가 테두리에 걸쳤다) */
 .kind-opts .kind-opt input { flex: none; margin: 3px 0 0; }

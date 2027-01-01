@@ -64,6 +64,17 @@ def default_year(today: date) -> int | None:
     return later[0] if later else ys[-1]
 
 
+def asked_year(raw: int | None, today: date) -> int | None:
+    """주소가 물은 해. 목표를 정하지 않은 해도 그 해로 연다 (다른 해를 대신 보이지 않는다). 말이 되지 않는 해는 `default_year`."""
+    return raw if raw is not None and (raw in ontology.GOAL_TARGETS or 2000 <= raw <= today.year + 1) else default_year(today)
+
+
+def proposal_counts(done_on: date) -> bool | None:
+    """이 사업성 검토 완료일이 그 해의 제안 실적에 들어가나. 그 해에 제안 목표가 없으면 None."""
+    target = ontology.GOAL_TARGETS.get(done_on.year, {}).get("proposal")
+    return None if target is None else done_on <= _due(done_on.year, target[1])
+
+
 def _due(year: int, raw: str | None) -> date:
     if not raw:
         return date(year, 12, 31)
@@ -99,7 +110,7 @@ def _proposal(db: Session, m: Metric, year: int) -> None:
 
 
 def _win_url(o: Opportunity, form: str = "win") -> str:
-    """수주 확정 칸을 적는 곳: 수주한 건은 상세의 띠에서 바로(`win` 결재일·금액·공동 수주, `amount` 금액만), 아직 수주 단계가 아니면 수정 화면."""
+    """수주 확정 칸을 적는 곳: 수주한 건은 상세의 띠에서 바로(`win` 결재일·금액·공동 수주, `joint` 같은 폼을 공동 수주로, `amount` 금액만), 아직 수주 단계가 아니면 수정 화면."""
     return f"/opportunities/{o.id}?do={form}#next-step" if o.stage == ontology.OPPORTUNITY_STAGE_WON else f"/opportunities/{o.id}/edit#win"
 
 
@@ -113,7 +124,7 @@ def _won(db: Session, won: Metric, joint: Metric | None, year: int, user=None) -
     differ = {i: n for i, n in lineage.amount_notes(db, user, opps).items() if n.sure} if user is not None else {}  # 볼 수 있는 계약과만 견준다. 누가 보는지 모르면 (홈의 한 줄) 견주지 않는다
     for o in opps:
         row = {"name": o.name, "url": f"/opportunities/{o.id}", "on": o.won_approved_on, "amount": o.won_amount,
-               "customer": o.customer.name if o.customer else "", "joint": bool(o.joint_win), "joint_with": o.joint_with or "", "win_url": _win_url(o)}
+               "customer": o.customer.name if o.customer else "", "joint": bool(o.joint_win), "joint_with": o.joint_with or "", "win_url": _win_url(o, "joint")}
         won.rows.append(row)
         won.done += o.won_amount or 0
         if o.won_amount is None:
@@ -187,21 +198,33 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
     if data["year"] < today.year:
         return {}
     empty = {m.code for m in data["metrics"] if not m.count}
+    over = {m.code: f"{m.due.month}월 {m.due.day}일" for m in data["metrics"] if m.due < today}  # 기한이 지난 지표: 그날까지의 것만 센다
     out: dict[str, Ask] = {}
     if "discovery" in empty:
         say = f'솔루션을 "{ontology.STAGES[ontology.STAGE_BOXED]}"으로 바꾸면 실적에 들어가요.'
         ready = [s for s in ontology.STAGE_FLOW if s != ontology.STAGE_BOXED]
         found = set(db.scalars(select(Solution.stage).where(Solution.stage.in_(ready)).distinct()))
         near = next((s for s in reversed(ready) if s in found), None)  # 준비에 가장 가까운 단계의 목록
-        out["discovery"] = Ask(say, "준비할 솔루션 보기", f"/solutions?stage={near}") if near else Ask(say, "솔루션 자료 올리기", "/intake/new")
+        if "discovery" in over:
+            out["discovery"] = Ask(f"기한이 지났어요. {over['discovery']}까지 준비한 솔루션만 세요.", "", "")
+        else:
+            out["discovery"] = Ask(say, "준비할 솔루션 보기", f"/solutions?stage={near}") if near else Ask(say, "솔루션 자료 올리기", "/intake/new")
     if "proposal" in empty:
         say = "제안서를 만들고 사업성 검토 완료일을 적으면 실적에 들어가요."
         pid = db.scalar(select(Proposal.id).where(Proposal.status == ontology.PROPOSAL_STATUS_DECK, Proposal.feasibility_done_on.is_(None))
                         .order_by(Proposal.updated_at.desc(), Proposal.id.desc()).limit(1))
-        out["proposal"] = Ask(say, "날짜 적기", f"/proposals/{pid}?do=date#f-feasibility_done_on") if pid is not None else Ask(say, "제안 만들기", "/proposals/new")
+        if "proposal" in over:  # 지금 만드는 제안은 들어가지 않는다: 그때 끝낸 검토의 날짜를 빠뜨렸을 때만 할 일이 있다
+            say = f"기한이 지났어요. {over['proposal']}까지의 날짜만 더 셀 수 있어요."
+        if pid is not None:
+            out["proposal"] = Ask(say, "날짜 적기", f"/proposals/{pid}?do=date#f-feasibility_done_on")
+        else:
+            out["proposal"] = Ask(say, "", "") if "proposal" in over else Ask(say, "제안 만들기", "/proposals/new")
     if "won" in empty:
         say, first = "수주한 영업기회에 품의 결재일을 적으면 실적에 들어가요.", _first_open(db)
-        out["won"] = Ask(say, "수주에 가장 가까운 건 열기", f"/opportunities/{first.id}") if first is not None else Ask(say, "영업기회 만들기", "/opportunities/new")
+        if "won" in over:
+            out["won"] = Ask(f"기한이 지났어요. {over['won']}까지의 결재일만 더 셀 수 있어요.", "수주한 건 보기", f"/opportunities?stage={ontology.OPPORTUNITY_STAGE_WON}")
+        else:
+            out["won"] = Ask(say, "수주에 가장 가까운 건 열기", f"/opportunities/{first.id}") if first is not None else Ask(say, "영업기회 만들기", "/opportunities/new")
     if "joint" in empty:
         counted = next((m.rows for m in data["metrics"] if m.code == "won"), [])  # 결재일 순서: 최근 것부터 보인다
         picks = tuple((r["name"], r["win_url"]) for r in reversed(counted[-PICKS_SHOWN:]))
@@ -209,6 +232,8 @@ def asks(db: Session, data: dict, today: date) -> dict[str, Ask]:
             out["joint"] = Ask('함께 수주한 건이면 "공동 수주"를 표시해요. 실적에 들어가요.', "공동 수주 표시하기", picks[0][1])
         elif counted:
             out["joint"] = Ask('함께 수주한 건을 골라 "공동 수주"를 표시해요. 실적에 들어가요.', "수주한 건 모두 보기", f"/opportunities?stage={ontology.OPPORTUNITY_STAGE_WON}", picks)
+        elif {"won", "joint"} & set(over):
+            out["joint"] = Ask(f"기한이 지났어요. {over.get('won') or over['joint']}까지 결재한 수주만 세요.", "", "")
         else:
             out["joint"] = Ask('수주로 바꿀 때 "공동 수주"를 표시하면 실적에 들어가요.', "함께할 파트너 보기", "/partners")
     return out
@@ -223,7 +248,7 @@ def band(db: Session, data: dict, today: date):
     fix = lost or {g["id"]: g for g in reversed(gaps)}
     if fix:
         first = next(g for g in gaps if g["id"] in fix and (not lost or g["lost"]))
-        text = Say(f"{len(fix)}건만 고치면 실적에 들어가요.", "빈 날짜를 적으면 바로 세요.") if lost else Say(f"맞지 않는 수주 기록 {len(fix)}건을 고쳐요.", "첫 기록부터 열어요.")
+        text = Say(f"{len(fix)}건만 고치면 실적에 들어가요.", "빈 날짜나 금액만 적으면 돼요.") if lost else Say(f"맞지 않는 수주 기록 {len(fix)}건을 고쳐요.", "첫 기록부터 열어요.")
         return NextStep("goal_fix", text, "고치러 가기", "/goals", Action("고치러 가기", first["url"]), when="고칠 기록이 있어요", hue="check")
     won = next((m for m in data["metrics"] if m.code == "won"), None)
     if won is not None and not won.count and data["year"] == today.year:
