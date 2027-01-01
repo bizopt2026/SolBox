@@ -47,6 +47,7 @@ STAGE_DESCRIPTIONS = {
 STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
 STAGE_HOLD = "hold"
+STAGES_NOT_TO_OFFER = (STAGE_DEFAULT, STAGE_HOLD)  # 화면이 먼저 "제안 만들기"를 권하지 않는 단계: 막 적은 것과 멈춘 것 (2027-01-01 다섯 번째 채점). 제안에서 직접 고르는 것은 막지 않는다
 STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가는 단계 (보류는 따로)
 STAGE_SHORT = {"intake": "접수", "tapping": "반응 확인", "survey": "수요조사", "boxed": "준비됨"}  # 휴대폰의 단계 길에만 쓰는 짧은 이름
 

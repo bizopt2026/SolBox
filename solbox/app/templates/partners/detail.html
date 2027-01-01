@@ -21,7 +21,7 @@
     {% set sols = cards.get("R1:solution") %}{% set pick = ns and ns.code == "pick" %}{% call(i) rows_of(sols, "solutions", note=(sols.group.total ~ "개") if sols.group else "", empty="아직 솔루션이 없어요. 등록하면 제안에 쓸 수 있어요.", always=true) %}
       <span class="lr-key">{{ i.badge[1] if i.badge and i.obj.candidate_since else ont.STAGES.get(i.obj.stage, "") }}</span>
       <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.obj.summary %}<small>{{ i.obj.summary }}</small>{% endif %}</div>
-      {% if pick and not i.obj.candidate_since %}<a class="lk-act" href="/proposals/new?solution_id={{ i.obj.id }}" aria-label="{{ i.label }} · 제안 만들기">제안 만들기</a>{% endif %}
+      {% if pick and not i.obj.candidate_since and i.obj.stage not in ont.STAGES_NOT_TO_OFFER %}<a class="lk-act" href="/proposals/new?solution_id={{ i.obj.id }}" aria-label="{{ i.label }} · 제안 만들기">제안 만들기</a>{% endif %}
     {% endcall %}
     {% set acts = cards.get("R7:activity") %}{% if acts and acts.group %}{% call(i) rows_of(cards.get("R7:activity"), "rel-R7-activity") %}
       <time>{{ ui.short_date(i.obj.date, today) if i.obj.date else "날짜 없음" }}</time>
