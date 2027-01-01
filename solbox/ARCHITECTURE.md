@@ -298,3 +298,4 @@ flowchart LR
 | 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
 | 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |
 | 2027-01-01 | `follow_ups.take`·`give_back`·`taken_undo`: 받기 전의 담당을 서버 메모리에만 기억해 되돌림(다시 켜면 잊고, 그때는 되돌리지 않고 알림). 주소와 폼에는 줄 번호만. DB 변경 없음 | 담당 되돌리기 PR |
+| 2027-01-01 | `said.stage_kept`·`opportunities.edited_since_stage`(단계만 되돌아가거나 그 뒤에 쓴 글이 지워지는 되돌리기를 멈춤), `research_materials.still_mine`·`joined`. DB 변경 없음 | 나머지 되돌리기 맞춤 PR |

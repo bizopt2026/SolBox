@@ -421,6 +421,11 @@ def attach(db: Session, target_type: str, target_id: int, ids, user: User | None
     return done
 
 
+def attached_by(db: Session, target_type: str, target_id: int, solution_id: int, user: User) -> bool:
+    """지금 붙어 있는 그 자료를 붙인 사람이 나인가 ("붙였어요 · 되돌리기"가 남이 붙인 것을 빼지 않게)."""
+    return any(u.solution_id == solution_id and u.attached_at and u.attached_by_id == user.id for u in _uses(db, target_type, target_id))
+
+
 def remove(db: Session, target_type: str, target_id: int, solution_id: int) -> bool:
     """사람이 자료를 뺀다: 붙인 것을 풀고, 이 기록의 AI 작업이 저절로 다시 고르지 않게 표시한다. 이미 만든 글의 인용은 그대로 남는다. 커밋은 부르는 쪽."""
     if not by_ids(db, [solution_id]):

@@ -317,9 +317,12 @@ def _asking(request: Request, db: Session, ctx: dict) -> dict | None:
 
 
 def _undo_pick(request: Request, db: Session, ctx: dict) -> dict | None:
-    """방금 담은 것의 "되돌리기" (알림이 보이는 동안만): 담기가 돌려보낸 주소의 `undo_id` 가 이 항목의 자료일 때."""
+    """방금 담은 것의 "되돌리기" (알림이 보이는 동안만): 담기가 돌려보낸 주소의 `undo_id` 가 이 항목의 자료이고, 그 뒤 다른 사람이 손대지 않았을 때."""
     entry, raw = ctx["entry"], request.query_params.get("undo_id", "")
     if entry is None or entry.material is None or str(entry.material.id) != raw.partition("-")[0]:
+        return None
+    row, user = materials.joined(db, entry.material, entry.report_id, entry.key), request.state.user
+    if user is None or (row.created_by_id != user.id if row is not None else not materials.still_mine(entry.material, user.id)):
         return None
     return {"material": entry.material, "entry": entry, "shelf": raw.endswith("-shelf")}
 
@@ -404,20 +407,24 @@ def undo_candidate(
     run_id: int, request: Request, material_id: int = Form(...), item: str = Form(""), shelf: str = Form(""),
     user: User = Depends(require_user), db: Session = Depends(get_db), mirror: KnowledgeMirror = Depends(get_mirror),
 ):
-    """방금 담은 것을 되돌린다: 묶었으면 풀고, 다시 꺼낸 것이면 도로 보관하고, 새로 만들었으면 지운다(그 사이 메모·첨부·연결이 생겼으면 지우지 않는다)."""
+    """방금 담은 것을 되돌린다: 묶었으면 풀고, 다시 꺼낸 것이면 도로 보관하고, 새로 만들었으면 지운다(그 사이 누가 고쳤거나 메모·첨부·연결이 생겼으면 그대로 두고 알린다)."""
     material = get_or_404(db, Solution, material_id)
     report_id, _, rest = item.partition("-")
     rid, key = parse_id(report_id), rest.replace("-", ":", 1)
     if rid is None or not candidates.is_candidate(material):
         raise HTTPException(status_code=404, detail="되돌릴 자료를 찾을 수 없어요.")
     code = "candidate_unpicked"
-    if materials.unjoin(db, material, rid, key, shelve_again=bool(shelf)):
+    if materials.joined(db, material, rid, key) is not None:
+        if materials.unjoin(db, material, rid, key, user.id, shelve_again=bool(shelf)):
+            db.commit()
+            mirror.sync(material)
+        else:
+            db.rollback()
+            code = "candidate_unpick_kept"
+    elif shelf and materials.still_mine(material, user.id) and materials.shelve(db, material, True):
         db.commit()
         mirror.sync(material)
-    elif shelf and materials.shelve(db, material, True):
-        db.commit()
-        mirror.sync(material)
-    elif can_delete(user, material) and materials.can_unpick(db, material, rid, key):
+    elif can_delete(user, material) and materials.can_unpick(db, material, rid, key, user.id):
         materials.threads_back(db, material)
         db.flush()
         mirror.remove(material)
@@ -473,7 +480,7 @@ def list_candidates(request: Request, q: str = "", show: str = "", group: str = 
     tabs = _keep_tabs(ui.seg_tabs(request, "show", list(view.MATERIAL_SHOW.items()), {k: len(v) for k, v in lists.items()}, show, len(active)))
     admin = user.role == ontology.USER_ROLE_ADMIN
     undo = request.query_params.get("undo_id", "")
-    undo = next((s for s in everything if str(s.id) == undo and s.candidate_shelved_at is not None), None)
+    undo = next((s for s in everything if str(s.id) == undo and s.candidate_shelved_at is not None and materials.still_mine(s, user.id)), None)
     return render(request, "research/candidates.html", total=len(everything), shown=lists[show], columns=view.spread(view.material_groups(group, lists[show], seen)), seen=seen, uses=uses, infos=infos,
                   q=q, show=show, tabs=tabs, group=group, group_choices=_group_choices(request, group), only=only, view=view, undo=undo,
                   moved=len(candidates.undoable(db)) if state.get("moved") and request.cookies.get(MOVED_SEEN_COOKIE) != state.get("at") else 0,
@@ -541,14 +548,18 @@ def _shelf_back(request: Request, solution_id: int) -> str:
 
 
 @router.post("/candidates/{solution_id}/shelf")
-def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), seen: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
+def shelf_candidate(solution_id: int, request: Request, on: str = Form(""), undo: str = Form(""), seen: str = Form(""), user: User = Depends(require_user), db: Session = Depends(get_db),
                     mirror: KnowledgeMirror = Depends(get_mirror)):
     """보관하기(on=1)·다시 꺼내기. 지우지 않으므로 묻지 않고, 내가 보관했으면 되돌리기를 준다 (동료가 먼저 보관해 둔 것에는 주지 않는다).
-    되돌리기는 `seen`(내가 보관한 때)을 함께 보낸다: 그사이 꺼냈다가 다시 보관했으면 그대로 둔다 (2027-01-01)."""
+    되돌리기는 `undo` 와 `seen`(내가 보관한 때)을 함께 보낸다: 마지막으로 고친 사람이 나이고 보관한 때가 그대로일 때만 꺼낸다.
+    그사이 다른 사람이 고쳤거나 꺼냈다가 다시 보관했으면, 또는 `seen` 이 비었으면 그대로 두고 알린다 (2027-01-01)."""
     solution = _candidate(db, solution_id)
     back = _shelf_back(request, solution_id)
-    if seen and (solution.candidate_shelved_at is None or solution.candidate_shelved_at.isoformat() != seen):
-        return notices.redirect(back, "candidate_shelf_kept" if solution.candidate_shelved_at is not None else "candidate_unshelved")
+    if undo or seen:
+        if solution.candidate_shelved_at is None:
+            return notices.redirect(back, "candidate_unshelved")
+        if solution.candidate_shelved_at.isoformat() != seen or not materials.still_mine(solution, user.id):
+            return notices.redirect(back, "candidate_shelf_kept")
     changed = materials.shelve(db, solution, on == "1")
     if changed:
         db.commit()

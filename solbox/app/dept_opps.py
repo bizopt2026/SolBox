@@ -422,6 +422,14 @@ def add_candidate(db: Session, opp: DeptOpportunity, solution_id: int, reason: s
     return True
 
 
+def picked_by(db: Session, opp: DeptOpportunity, solution_id: int, user: User) -> bool:
+    """지금 후보로 있는 그 솔루션을 마지막으로 고른 사람이 나인가 (연결 이력 R56): 아니면 "방금 고른 것 되돌리기"를 내거나 하지 않는다."""
+    from app import link_history
+
+    last = link_history.last_change(db, "R56", "dept_opportunity", [opp.id], "solution", solution_id).get(opp.id)
+    return last is not None and last.action == "added" and last.changed_by_id == user.id and any(c.solution_id == solution_id for c in opp.candidates)
+
+
 def remove_candidate(db: Session, opp: DeptOpportunity, solution_id: int) -> bool:
     """업셀링 후보를 뺀다 (커밋은 부른 쪽). 없으면 False. 검토 상태는 사람이 정한 것이라 그대로 둔다."""
     for c in list(opp.candidates):

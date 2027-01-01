@@ -53,6 +53,7 @@ WON_SAVED_PROJECT = WON_SAVED.replace("저장됐어요. ", "저장됐어요. 프
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "만들었어요."),
+    "stage_kept": ("warn", "되돌리지 않았어요. 단계를 바꾼 뒤에 메모나 결재일, 금액이 바뀌었어요. 그래도 바꾸려면 단계를 직접 골라 주세요."),
     "stage_moved": ("warn", "그 사이 단계가 바뀌어 옮기지 않았어요. 지금 단계를 보고 다시 골라 주세요."),
     "thingz_disconnected": ("ok", "띵즈 연결을 끊었어요. 띵즈가 더는 메모를 보낼 수 없어요."),
     # 사업기획 (2026-11-27)
@@ -281,9 +282,10 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "candidate_registered": ("ok", "자료로 담았어요. '리서치 자료'에 있어요."),
     "candidate_joined": ("ok", "이 자료에 묶었어요. 나온 조사가 하나 늘었어요."),
     "candidate_unpicked": ("ok", "되돌렸어요. 담기 전으로 돌아왔어요."),
-    "candidate_unpick_kept": ("warn", "그 사이 메모나 연결이 생겨 되돌리지 않았어요. 자료는 그대로 있어요."),
+    "candidate_unpick_kept": ("warn", "되돌리지 않았어요. 그사이 누가 고쳤거나 메모나 연결이 생겼어요. 자료는 그대로 있어요."),
+    "link_undo_gone": ("warn", "되돌리지 않았어요. 그사이 빠졌거나 다른 사람이 다시 골랐어요. 지금 연결을 확인해 주세요."),
+    "candidate_shelf_kept": ("warn", "되돌리지 않았어요. 그사이 다른 사람이 이 자료를 고쳤어요. 지금 상태를 확인해 주세요."),
     "candidate_shelved": ("ok", "보관했어요. '보관'에서 다시 꺼낼 수 있어요."),
-    "candidate_shelf_kept": ("warn", "그 사이 다시 보관해서 그대로 뒀어요."),
     "candidate_unshelved": ("ok", "보관한 자료를 다시 꺼냈어요."),
     "already_registered": ("warn", "이미 담은 자료예요."),
     "cowork_registered": ("ok", "AI 제안대로 자료로 담았어요. 이 항목의 대화도 자료를 따라가요."),
