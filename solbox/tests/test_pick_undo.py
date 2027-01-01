@@ -105,12 +105,13 @@ def test_shelf_undo_stops_after_a_colleague_changed_it(user_client, mate, db):
     shelve = lambda c: nloc(c.post(f"/research/candidates/{s.id}/shelf", data={"on": "1"}, headers=here, follow_redirects=False))  # noqa: E731
     url = shelve(user_client)
     page = user_client.get(url + "&nt=" + str(int(__import__("time").time()))).text
-    assert _fields(page) == {"undo": "1"}
+    form = _fields(page)
+    assert form == {"undo": "1", "seen": _all(db)[0].candidate_shelved_at.isoformat()}
     mate.post(f"/research/candidates/{s.id}/shelf")
     shelve(mate)
-    r = user_client.post(f"/research/candidates/{s.id}/shelf", data={"undo": "1"}, headers=here, follow_redirects=False)
+    r = user_client.post(f"/research/candidates/{s.id}/shelf", data=form, headers=here, follow_redirects=False)
     assert _all(db)[0].candidate_shelved_at is not None and SHELF_KEPT in user_client.get(r.headers["location"]).text
-    r = mate.post(f"/research/candidates/{s.id}/shelf", data={"undo": "1"}, headers=here, follow_redirects=False)
+    r = mate.post(f"/research/candidates/{s.id}/shelf", data={"undo": "1", "seen": _all(db)[0].candidate_shelved_at.isoformat()}, headers=here, follow_redirects=False)
     assert "candidate_unshelved" in nloc(r) and _all(db)[0].candidate_shelved_at is None
 
 

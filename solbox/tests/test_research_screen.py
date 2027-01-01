@@ -214,7 +214,7 @@ def test_shelf_undo_takes_back_only_my_own_press(app, user_client, db):
     url, board = f"/research/candidates/{s.id}/shelf", {"referer": "http://testserver/research/candidates"}
     mine = user_client.post(url, data={"on": "1"}, headers=board, follow_redirects=False)
     form = _undo_form(user_client.get(mine.headers["location"]).text)
-    assert list(form) == ["seen"]
+    assert list(form) == ["undo", "seen"]
     make_user(db, "other")
     other = TestClient(app)
     other.post("/login", data={"username": "other", "password": "pw1234"})
@@ -225,7 +225,12 @@ def test_shelf_undo_takes_back_only_my_own_press(app, user_client, db):
     again = _all(db)[0].candidate_shelved_at
     r = user_client.post(url, data=form, headers=board, follow_redirects=False)
     assert nloc(r) == "/research/candidates?notice=candidate_shelf_kept" and _all(db)[0].candidate_shelved_at == again
-    r = user_client.post(url, data={"seen": again.isoformat()}, headers=board, follow_redirects=False)
+    now = {"undo": "1", "seen": again.isoformat()}
+    r = user_client.post(url, data=now, headers=board, follow_redirects=False)  # 때가 맞아도 마지막으로 고친 사람이 내가 아니다
+    assert nloc(r) == "/research/candidates?notice=candidate_shelf_kept" and _all(db)[0].candidate_shelved_at == again
+    r = other.post(url, data={"undo": "1"}, headers=board, follow_redirects=False)  # 보관한 때가 비었다
+    assert nloc(r) == "/research/candidates?notice=candidate_shelf_kept" and _all(db)[0].candidate_shelved_at == again
+    r = other.post(url, data=now, headers=board, follow_redirects=False)
     assert nloc(r) == "/research/candidates?notice=candidate_unshelved" and _all(db)[0].candidate_shelved_at is None
 
 

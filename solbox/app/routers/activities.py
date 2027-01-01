@@ -896,7 +896,9 @@ def take_follow_up(
         return notices.redirect(back, "fu_mine_none" if fu.done else "fu_mine_part.0.1")
     taken = fu_lib.take(db, user, [fu])
     db.commit()
-    if not taken:  # 읽은 뒤에 다른 사람이 먼저 받았다
+    if not taken:  # 읽은 뒤에 다른 사람이 먼저 받았거나 지웠다
+        if db.get(FollowUp, follow_up_id, populate_existing=True) is None:
+            raise guards.GoneWrite()
         return notices.redirect(back, "fu_mine_part.0.1")
     mirror.sync(fu.activity)
     return _taken_redirect(back, taken)
