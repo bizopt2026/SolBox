@@ -10,7 +10,7 @@ from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
 from app import ontology, visibility
-from app.models import BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
+from app.models import Activity, BM, Base, BMChange, CustomerNeed, CustomerNeedChange, Opportunity, Solution, SolutionChange, SolutionField, TextChange, User
 
 RECENT = 12  # 카드에 보이는 줄 수
 
@@ -80,8 +80,19 @@ def _linked(r) -> set[int]:
     return {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} if r.field == "opportunity_id" else set()
 
 
+def _hidden_link_saves(db: Session, activity: Activity) -> list[tuple]:
+    """활동 기록을 볼 수 없는 영업기회에 잇거나 뺀 저장들: 이 기록의 연결 이력과 이 기록의 니즈 이력 (니즈가 바뀌면 활동 기록의 고친 표시도 오른다: `guards`)."""
+    from app import link_history
+
+    rows = link_history.opportunity_rows(db, "activity", activity.id)
+    hidden = visibility.history_hidden(db, Opportunity, {i for _r, i in rows})
+    return [(r.changed_at, r.changed_by_id) for r, i in rows if i in hidden] + [s for n in activity.needs for s in _hidden_saves(db, n)]
+
+
 def _hidden_saves(db: Session, obj) -> list[tuple]:
     """볼 수 없는 영업기회로 묶거나 뺀 저장들: [(바꾼 때, 바꾼 사람)]. 영업기회 칸이 없는 유형은 빈 목록."""
+    if isinstance(obj, Activity):
+        return _hidden_link_saves(db, obj)
     code, change_model, _rel, col = TARGETS[type(obj)]
     if "opportunity_id" not in ontology.HISTORY_FIELDS[code]:
         return []
@@ -95,7 +106,7 @@ def _in_saves(saves, when, by) -> bool:
 
 
 def last_save_hidden(db: Session, obj) -> bool:
-    """마지막 고침이 이력에서 뺀 저장인가: 그러면 기록 정보의 "고친 사람"도 비운다."""
+    """마지막 고침이 이력에서 뺀 저장인가: 그러면 기록 정보의 "고친 사람"과 "고친 날"을 비운다 (`ui.stamp_info`)."""
     return obj.updated_at is not None and _in_saves(_hidden_saves(db, obj), obj.updated_at, obj.updated_by_id)
 
 

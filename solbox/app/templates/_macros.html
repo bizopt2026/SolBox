@@ -200,7 +200,7 @@
   {% if meta.author %}<dt>작성자</dt><dd>{{ meta.author }}</dd>{% endif %}
   <dt>만든 날</dt><dd>{{ time_tag(meta.created) }}</dd>
   {% if meta.editor %}<dt>고친 사람</dt><dd>{{ meta.editor }}</dd>{% endif %}
-  <dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>
+  {% if meta.updated %}<dt>고친 날</dt><dd>{{ time_tag(meta.updated) }}</dd>{% endif %}
 </dl>
 {% endmacro %}
 
