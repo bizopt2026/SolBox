@@ -1352,6 +1352,7 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 
 /* 올리기 정리안 확인 */
 .plan-form { margin: 0; }
+.plan-form { padding-bottom: 0; }  /* 저장 막대는 흐름 안의 마지막 칸이라 아래 여백을 따로 두지 않는다 */
 .plan-item { position: relative; display: flex; flex-direction: column; gap: var(--s1); padding: var(--s4) 0; border-top: 1px solid var(--line); }  /* 상자 대신 줄: 상자는 펴서 고치는 칸에만 (입력 쉽게 3) */
 #plan-cards > .plan-item:first-child { border-top-color: var(--line-2); }
 .plan-item .plan-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); padding-right: 92px; }
