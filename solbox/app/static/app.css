@@ -3463,7 +3463,6 @@ a.fl-v:hover { color: var(--brand); }
   .side-stages .button, .ki-form > input, .ki-form > select, .ki-acts > button { min-height: var(--tap); }
   .ki-pen { min-width: var(--tap); min-height: var(--tap); margin-block: -14px; justify-content: flex-end; }
 }
-/* 제안 상세: 지금 단계만 편 구역들. 방향 세 안은 상자 없이 위 선으로 나누고 버튼 높이를 맞춘다 */
 /* 팀 대화: 글이 없으면 칸 하나만. '보내기'와 쓰는 법은 글을 쓰기 시작하면 보인다 (PC 의 옆 칸에서만. 휴대폰은 화면 전체로 열리므로 그대로) */
 @media (min-width: 1100px) {
   .detail-look .t-card .t-list:not(:has(.t-m)) { display: none; }
