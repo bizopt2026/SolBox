@@ -73,7 +73,7 @@ def test_proposal_outline_research_and_admin_breadcrumbs(admin_client, db):
     run = ResearchRun(status="done", trigger="manual")
     db.add(run)
     db.commit()
-    day = f"{run.started_at.month}/{run.started_at.day} 정기 조사"
+    day = f"{run.started_at.month}월 {run.started_at.day}일 정기 조사"
     assert _crumbs(admin_client.get(f"/research/runs/{run.id}").text) == f"기회 찾기 › 리서치 › 조사 내용 › {day}"
 
 

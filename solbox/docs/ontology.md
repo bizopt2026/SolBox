@@ -40,7 +40,7 @@
 | `customer` | 고객 | 솔루션을 제안받는 회사 | `Customer` / `customers` | `/customers` · `/customers/{id}` | `customers/{id}.md` | 영업 › 고객 |
 | `project` | 프로젝트 | 특정 고객과 하는(하게 된) 사업 한 건. 제안의 발판이 돼요 | `Project` / `businesses` | `/projects` · `/projects/{id}` | `projects/{id}.md` | 영업 › 프로젝트 |
 | `opportunity` | 영업기회 | 한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요 | `Opportunity` / `opportunities` | `/opportunities` · `/opportunities/{id}` | `opportunities/{id}.md` | 영업 › 영업기회 |
-| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 소스 › 본부 영업기회 |
+| `dept_opportunity` | 본부 영업기회 | 사업부서가 진행 중인 영업기회. 우리 솔루션 가운데 함께 제안할 것을 찾아요 | `DeptOpportunity` / `dept_opportunities` | `/dept-opportunities/list` · `/dept-opportunities/{id}` | 없음 | 소스 › 본부 영업기회 |
 | `bm` | 사업 모델 | 고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (소스 › 사업 모델의 두 탭) | `BM` / `bms` | `/bms` · `/bms/{id}` | `bms/{id}.md` | 소스 › 사업 모델 |
 | `activity` | 활동 기록 | 회의, 통화, 태핑, 수요조사 등 한 번의 활동 | `Activity` / `activities` | `/activities` · `/activities/{id}` | `activities/{year}/{id}.md` | 오늘 › 활동 기록 |
 | `proposal` | 제안 건 | 특정 고객(과 프로젝트·영업기회) 또는 여러 고객(대상 그룹)을 대상으로 한 제안 작업 한 건 | `Proposal` / `proposals` | `/proposals` · `/proposals/{id}` | 없음 | 영업 › 제안 |
@@ -224,7 +224,7 @@
 | `research_area` | 리서치 분야 | 시장 / 기술 / 정책 |
 | `suggestion_kind` | 리서치 제안 종류 | 새로 찾을 솔루션 / 기존 솔루션 밀기 |
 | `report_kind` | 리서치 보고서 종류 | 분야 동향 / 발굴 방향 제안 / 질문 리서치 |
-| `run_trigger` | 리서치 실행 방식 | 예약 / 수동 / 질문 의뢰 |
+| `run_trigger` | 리서치 실행 방식 | 예약 / 수동 / 질문 맡기기 |
 | `run_status` | 실행 상태 | 진행 / 완료 / 일부 실패 / 실패 |
 | `user_role` | 사용자 역할 | 관리자 / 일반 사용자 |
 | `job_status` | AI 작업 상태 | 대기 / 진행 / 완료 / 실패 |

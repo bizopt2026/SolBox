@@ -34,7 +34,7 @@ def test_admin_sees_retry_on_failed_area(admin_client, db, settings):
     policy = next(r for r in run.reports if r.area == "policy")
     page = admin_client.get(f"/research/runs/{run.id}").text
     assert ">다시 시도</button>" in page and f'action="/research/reports/{policy.id}/retry"' in page
-    assert "이 조사 삭제" in page
+    assert f'data-confirm-post="/research/runs/{run.id}/delete"' in page and "이 조사 삭제" not in page  # 지우는 말은 어디나 "지우기"
 
 
 def test_push_suggestion_links_solution_not_candidate(user_client, db, settings):

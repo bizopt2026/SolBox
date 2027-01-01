@@ -16,7 +16,7 @@
   {% if at_source %}<a class="button ghost" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
 {% endcall %}
 {% include "_next_step.html" %}
-{% if not ns %}<p class="stage-side-now"><b>{{ kdatetime(n.closes_at) }}에 마감했어요</b></p>{% endif %}
+{% if not ns %}<p class="stage-side-now"><b>{{ kdatetime(n.closes_at) }}에 마감했어요</b>{% if not our_opps %} 참여했으면 "이어진 것"에서 영업기회로 만들어 둬요{% endif %}</p>{% endif %}
 {% set price %}{% if n.est_price is not none %}{{ eok(n.est_price) }} <small class="muted">부가세 제외</small>{% endif %}{% endset %}
 {% set budget %}{% if n.budget is not none %}{{ eok(n.budget) }} <small class="muted">{{ "{:,}".format(n.budget) }}원</small>{% endif %}{% endset %}
 {% set closes %}{% if n.closes_at %}{{ time_tag(n.closes_at, clock=true) }}{% if left and not left.startswith("오늘") %} <small class="muted">{{ left }}</small>{% endif %}{% endif %}{% endset %}
@@ -72,7 +72,7 @@
     {% set rows = [] %}{% for p in plans %}{% set _ = rows.append({"id": p.id, "url": "/bid-plans/" ~ p.id, "label": p.title, "note": (when_text(p) ~ " 계획" ~ (", " ~ eok(p.amount) if p.amount is not none else "")) if when_text(p) else ""}) %}{% endfor %}
     {% set _ = linked_cards.append({"key": "plan", "label": "발주계획", "group": {"items": rows, "total": rows | length} if rows else none}) %}
     {% include "_look_linked.html" %}
-    {% if side_material %}{{ material_card("bid_notice", n, help="공고와 낱말이 맞는 자료예요. 붙인 자료는 AI 대화가 함께 읽어요.") }}{% endif %}
+    {% if side_material %}{{ material_card("bid_notice", n, help="붙인 자료는 AI 대화가 함께 읽어요.") }}{% endif %}
   </aside>
   {% endif %}
   {% call more(["공고번호 · 정확한 금액 · 날짜", "참고할 리서치 자료" if not side_material]) %}
@@ -84,7 +84,7 @@
         {% if price | trim and budget | trim %}{{ ki_row("배정예산", budget) }}{% endif %}
         {{ ki_row("게시", time_tag(n.posted_at, clock=true)) }}
         {% if n.opens_at %}{{ ki_row("개찰", time_tag(n.opens_at, clock=true)) }}{% endif %}
-        {{ ki_row("걸린 검색어", n.keyword) }}
+        {{ ki_row("찾은 검색어", n.keyword) }}
       </dl>
     </section>
     {% if not side_material %}{{ material_card("bid_notice", n, help="붙인 자료는 AI 대화가 함께 읽어요.") }}{% endif %}

@@ -187,7 +187,7 @@ def test_panel_limit_notice_and_badges(db, user_client):
     row.candidates = bids.candidates_for(row, [award("부산통신", "부산광역시 중구"), award("울산통신", "울산광역시 남구"), award("주소없음", "")])
     db.commit()
     html = user_client.get(f"/bids/{row.id}").text
-    assert 'data-code="region-limit"' in html and "지역 제한 입찰이에요: 부산광역시 (본사 소재지)" in html
+    assert 'data-code="region-limit"' in html and "<b>부산광역시</b> 업체만 들어갈 수 있는 지역 제한 입찰이에요 (본사 소재지)" in html
     assert 'data-code="region-out"' in html and 'data-code="region-unknown"' in html
     assert html.index("부산통신") < html.index("주소없음") < html.index("울산통신")
     assert "지역 제한: 부산광역시" in cowork.cowork_items.bid_text(row)

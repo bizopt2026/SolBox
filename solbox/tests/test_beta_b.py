@@ -645,7 +645,7 @@ def _all_unopened_run(db, settings, others=False):
 def test_research_run_shows_one_banner_when_every_trend_is_unopened(user_client, db, settings):
     run = _all_unopened_run(db, settings)
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert "이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요" in page
+    assert "이번 조사는 모두 본문 미확인이에요." in page
     assert 'data-code="unopened"' not in page and page.count("본문을 열어 확인하지 못함") == 0  # 줄마다 배지를 달지 않는다
     assert 'class="r-warn"' not in page  # 안내는 하나만
 

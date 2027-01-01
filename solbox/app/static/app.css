@@ -2297,7 +2297,6 @@ button.danger-fill:hover { background: var(--bad-deep); border-color: var(--bad-
 .brief-gap { margin: 0 0 var(--s2); padding: var(--s15) var(--s25); border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-note); }
 
 /* --- 사업부 영업기회 묶어 보기 --- */
-.dept-view { margin: 0 0 var(--s2); }
 .dept-group { margin-bottom: var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); }
 .dept-group > summary { padding: var(--s25) var(--s3); cursor: pointer; }
 .dept-group-meta { color: var(--ink-2); font-size: var(--fs-note); margin-left: var(--s2); }
@@ -2437,6 +2436,12 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .flash .flash-undo { display: inline-flex; margin: 0 0 0 auto; }
 .flash .flash-undo + .flash-x { margin-left: var(--s3); }
 .flash .flash-undo button.linklike { font-weight: var(--fw-strong); color: inherit; text-decoration: underline; }
+.flash .flash-undo .confirm-q { white-space: normal; }  /* 되돌리기 전의 물음은 길면 꺾인다 */
+@media (max-width: 720px) {  /* 좁은 화면: 글은 한 줄을 다 쓰고 되돌리기와 닫기는 아랫줄 */
+  .flash:has(.flash-undo) { flex-wrap: wrap; row-gap: var(--s1); }
+  .flash:has(.flash-undo) .flash-text { flex-basis: calc(100% - 32px); }
+  .flash .flash-undo { max-width: 100%; }
+}
 /* 5차 F22: 고르는 상태를 보이게 */
 .fu-bulk-mode .when-open { display: none; }
 .fu-bulk-mode[open] .when-open { display: inline; }
@@ -2620,6 +2625,8 @@ button.star { border: 0; background: none; box-shadow: none; min-width: 2.25rem;
 button.star:hover { color: var(--warn); background: none; }
 button.star.on { color: var(--warn); }
 .bid-status .bad { color: var(--bad); }
+.cand-how { color: var(--ink-2); font-size: var(--fs-note); }
+.cand-how > .help { margin: var(--s2) 0 0; }
 .cand-list { list-style: none; margin: 0; padding: 0; }
 /* 파트너 후보 줄: 접힌 두 줄(이름·낙찰 수 / 지역·최근 낙찰) + 오른쪽 등록. 이름을 누르면 회사 정보와 최근 낙찰을 펼친다 */
 .cand-list > li { border-top: 1px solid var(--line); }
@@ -3112,6 +3119,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 /* 받은 함 › 팀 대화 */
 .t-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: 0 0 var(--s3); }
 .t-inbox-tools .seg { margin: 0; }
+.t-todo { margin: 0 0 var(--s4); color: var(--ink-2); }
+.t-todo > b { color: var(--ink); font-size: var(--fs-card); font-weight: var(--fw-strong); }
 .t-inbox { list-style: none; margin: 0 0 var(--gap); padding: 0; border: 0; border-top: 1px solid var(--line-2); }
 .t-inbox > li + li { border-top: 1px solid var(--line); }
 .t-inbox a { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 var(--s3); align-items: center; min-height: 64px; padding: var(--s25) var(--s35); color: var(--ink); }
@@ -3341,6 +3350,7 @@ a.fl-v:hover { color: var(--brand); }
 .line-table a.row-title, .line-table .next-text { display: block; min-width: 0; overflow: hidden; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
 .line-table .row-sub { max-width: none; color: var(--ink-3); }
 .line-table .row-sub a { text-decoration: none; }
+.line-table b.bad { color: var(--bad); font-weight: var(--fw-mid); }
 .line-table .tell { color: var(--ink); font-weight: var(--fw-mid); }
 .line-table .lt-side, .line-table .lt-low { display: none; }
 .line-table td.c-next { width: 24%; min-width: 170px; max-width: 0; }

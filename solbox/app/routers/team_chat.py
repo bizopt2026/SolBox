@@ -67,7 +67,7 @@ def _failed(request: Request, db: Session, user: User, code: str, target_id: int
 
 @router.get("")
 def inbox(request: Request, view: str = "me", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """받은 함 › 팀 대화: 나를 부른 글(처음) / 내가 낀 대화 / 우리 팀 전체."""
+    """받은 함 › 팀 대화: 나를 부른 글(처음) / 내가 있는 대화 / 우리 팀 전체."""
     view = view if view in dict(team_chat.INBOX_VIEWS) else "me"
     counts = team_chat.inbox_counts(db, user)
     new = team_chat.called_count(db, user)
@@ -132,7 +132,7 @@ def read(code: str, target_id: int, last: str = Form(""), user: User = Depends(r
 
 @router.get("/messages/{message_id}/task")
 def task_form(message_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    """"후속 조치로 만들기" 폼. 스크립트에는 폼 조각만, 없으면 그 글 아래에 폼을 펼친 상세 화면으로."""
+    """"할 일로 만들기" 폼. 스크립트에는 폼 조각만, 없으면 그 글 아래에 폼을 펼친 상세 화면으로."""
     m = team_chat.message(db, user, message_id)
     if m is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)

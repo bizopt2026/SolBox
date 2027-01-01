@@ -15,6 +15,6 @@
     <div class="row">{% if chat.mates %}<button type="button" class="ghost" data-chat-at-open hidden>@ 부르기</button>{% endif %}<span class="muted" data-chat-hint>Enter로 보내기<br>Shift+Enter 줄바꿈</span><button type="submit">보내기</button></div>
   </form>
   {% else %}
-  <p class="t-no">소속 팀이 정해지면 팀 대화를 쓸 수 있어요.<small>관리자에게 팀을 정해 달라고 해 주세요.</small></p>
+  <p class="t-no">소속 팀이 정해지면 팀 대화를 쓸 수 있어요.<small>{% if user.role == "admin" %}<a href="/admin/users">관리 › 사용자</a>에서 내 팀을 정하면 돼요.{% else %}관리자에게 팀을 정해 달라고 해 주세요.{% endif %}</small></p>
   {% endif %}
 </section>

@@ -299,7 +299,8 @@ def test_bm_list_badge_and_filter(user_client, db):
     for name, t in (("가 BM", "build"), ("나 BM", "invest"), ("다 BM", "")):
         user_client.post("/bms", data={"name": name, "business_type": t}, follow_redirects=False)
     page = user_client.get("/bms").text
-    assert 'data-code="build"' in page and 'data-code="invest"' in page
+    table = page[page.index("<tbody>"):]
+    assert "구축형" in table and "투자형" in table  # 새 모양은 배지 대신 글자 (2027-01-01)
     page = user_client.get("/bms?business_type=invest").text
     assert ">나 BM</a>" in page and ">가 BM</a>" not in page and ">다 BM</a>" not in page
 

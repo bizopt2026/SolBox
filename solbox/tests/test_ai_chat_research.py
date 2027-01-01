@@ -223,9 +223,9 @@ def test_run_page_links_to_item_chat(user_client, db, settings):
     def read(report, key):
         return user_client.get(f"/research/runs/{run.id}/read?item={report.id}-{key}").text
 
-    assert f'href="{_item_url(rep)}">AI와 검토</a>' in read(rep, "suggestion-0")
+    assert f'href="{_item_url(rep)}">AI와 대화</a>' in read(rep, "suggestion-0")
     assert f'href="{_item_url(tech, "trend:1")}">AI 대화 2</a>' in read(tech, "trend-1")
-    assert f'href="{_item_url(tech, "trend:0")}">AI와 검토</a>' in read(tech, "trend-0")
+    assert f'href="{_item_url(tech, "trend:0")}">AI와 대화</a>' in read(tech, "trend-0")
     _post(user_client, run, rep)
     sol = db.scalars(select(Solution).where(Solution.origin_id == rep.id).execution_options(**candidates.WITH)).one()
     page = read(rep, "suggestion-0")

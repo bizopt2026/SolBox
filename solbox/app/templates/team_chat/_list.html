@@ -8,10 +8,11 @@
   <article class="t-m" id="chat-m-{{ m.id }}">
     <span class="av" aria-hidden="true">{{ m.initial }}</span>
     <div class="t-b"><div class="t-h"><b>{{ m.name }}</b><time>{{ m.time }}</time></div><p class="t-x">{% for part, kind in m.parts %}{% if kind %}<span class="t-{{ kind }}">{{ part }}</span>{% else %}{{ part }}{% endif %}{% endfor %}</p>
-      {% if m.task %}<p class="t-made"><span class="badge tone-ok">후속 조치</span> {% if m.task.url %}<a href="{{ m.task.url }}">{{ m.task.text }}</a>{% else %}{{ m.task.text }}{% endif %}{% if m.task.done %} <span class="muted">완료</span>{% endif %}</p>{% endif %}
+      {% if m.task %}<p class="t-made"><span class="badge tone-ok">할 일</span> {% if m.task.url %}<a href="{{ m.task.url }}">{{ m.task.text }}</a>{% else %}{{ m.task.text }}{% endif %}{% if m.task.done %} <span class="muted">완료</span>{% endif %}</p>{% endif %}
       {% if m.record %}<p class="t-made"><span class="badge tone-ok">활동 기록</span> {% if m.record.url %}<a href="{{ m.record.url }}">{{ m.record.title }}</a>{% else %}{{ m.record.title }}{% endif %}</p>{% endif %}
-      {% if m.called and not m.task and not m.record and not m.form %}<p class="t-made"><a class="button small" href="/team-chat/messages/{{ m.id }}/task" data-chat-task>후속 조치로 만들기</a></p>{% endif %}
-      {% if m.mine or not m.task or not m.record %}<details class="t-more"><summary aria-label="글 메뉴">⋯</summary><div class="t-menu">{% if not m.task %}<a class="button ghost" href="/team-chat/messages/{{ m.id }}/task" data-chat-task>후속 조치로 만들기</a>{% endif %}{% if not m.record %}<a class="button ghost" href="/activities/new?chat_message={{ m.id }}">활동 기록으로 남기기</a>{% endif %}{% if m.mine %}{{ confirm_link("/team-chat/messages/" ~ m.id ~ "/delete", "내 글 지우기", "이 글을 지울까요?", ok="지우기") }}{% endif %}</div></details>{% endif %}
+      {% if m.called and not m.task and not m.record and not m.form %}<p class="t-made"><a class="button small" href="/team-chat/messages/{{ m.id }}/task" data-chat-task>할 일로 만들기</a></p>{% endif %}
+      {% set shown_task = m.called and not m.task and not m.record and not m.form %}{# 밖에 나와 있는 버튼은 메뉴에 또 두지 않는다 #}
+      {% if m.mine or not m.task or not m.record %}<details class="t-more"><summary aria-label="글 메뉴">⋯</summary><div class="t-menu">{% if not m.task and not shown_task %}<a class="button ghost" href="/team-chat/messages/{{ m.id }}/task" data-chat-task>할 일로 만들기</a>{% endif %}{% if not m.record %}<a class="button ghost" href="/activities/new?chat_message={{ m.id }}">활동 기록으로 남기기</a>{% endif %}{% if m.mine %}{{ confirm_link("/team-chat/messages/" ~ m.id ~ "/delete", "내 글 지우기", "이 글을 지울까요?", ok="지우기") }}{% endif %}</div></details>{% endif %}
       {% if m.form %}{% with form = m.form %}{% include "team_chat/_task_form.html" %}{% endwith %}{% endif %}
     </div>
   </article>

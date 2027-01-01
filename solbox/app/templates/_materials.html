@@ -35,7 +35,7 @@
       {% if r.attached %}<form method="post" action="/materials/{{ code }}/{{ obj.id }}/remove"><input type="hidden" name="material_id" value="{{ r.info.id }}"><button type="submit" class="small" aria-label="{{ r.info.name }} 빼기">빼기</button></form>{% endif %}</li>
     {% endfor %}
   </ul>
-  {% elif not add %}{% else %}<p class="muted">아직 붙인 자료가 없어요.</p>{% endif %}
+  {% elif not add %}{% elif not material_matches(code, obj, []) %}<p class="muted">아직 붙인 자료가 없어요.</p>{% endif %}
   {% if add %}{{ material_add(code, obj, rows, help) }}{% endif %}
 </section>
 {% endif %}

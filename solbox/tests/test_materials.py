@@ -133,7 +133,7 @@ def test_material_path_becomes_a_chip_to_the_material(app, db):
     d = describe_source(db, materials.path_of(m.id))
     assert (d["label"], d["url"], d["kind"], d["flag"], d["tone"]) == ("노후 변압기 · 2026-12-28 조사", candidates.url(m.id), "리서치 자료", "본문 미확인", "tone-warn")
     html = str(render_markdown(f"수요가 늘어요 ({materials.path_of(m.id)})", SourceLookup(db, ui=True)))
-    assert f'href="{candidates.url(m.id)}"' in html and "12/28 조사" in html and "본문 미확인" in html
+    assert f'href="{candidates.url(m.id)}"' in html and "26.12.28 조사" in html and "본문 미확인" in html
     plain = Solution(name="가상 솔루션", stage="intake")
     db.add(plain)
     db.commit()

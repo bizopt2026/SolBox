@@ -5,14 +5,14 @@
 {% from "research/_parts.html" import flag, mark %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-{% set name = view.run_name(run) %}{% set day = view.short_day(run.started_at) %}{% set is_q = question is not none %}{% set admin = user.role == "admin" %}
+{% set name = view.run_name(run) %}{% set day = kdate(run.started_at) %}{% set is_q = question is not none %}{% set admin = user.role == "admin" %}
 {% set sub = kdate(run.started_at) ~ " " ~ name ~ (" · " ~ counts if counts else "") ~ ((" · " ~ (requester.name or requester.username)) if requester and is_q else "") ~ ((" · 기한 " ~ question.due) if is_q and question.due else "") %}
 {% call page_header(title, crumbs=ui.crumbs("research_run") + [(ont.RESEARCH_RUNS_LABEL, "/research"), (day ~ " " ~ name, none)], sub=sub, status=(pill("run_status", run.status) if run.status != "done" else none), cls="r-rh") %}
-{% if admin and run.status != "running" %}<span class="actions-danger r-wide">{{ confirm_link("/research/runs/" ~ run.id ~ "/delete", label="이 조사 삭제", ask="이 조사 결과를 삭제할까요? 담은 자료는 남아요.", ok="삭제") }}</span>{% endif %}
 <span id="r-picked">{% if picked %}<a class="button" href="/research/candidates?run={{ run.id }}">이 조사의 {{ ont.CANDIDATE_SHORT }} {{ picked }}건</a>{% endif %}</span>
 {% endcall %}
 {% if undo and flash %}<form method="post" action="/research/runs/{{ run.id }}/candidate/undo" class="inline-form stage-undo" data-flash-undo><input type="hidden" name="material_id" value="{{ undo.material.id }}"><input type="hidden" name="item" value="{{ undo.entry.param }}">{% if undo.shelf %}<input type="hidden" name="shelf" value="1">{% endif %}<button type="submit" class="linklike">되돌리기</button></form>{% endif %}
 <div id="r-toast" role="status"></div>
+{% set insights = insights | rejectattr(1, "in", (title, title ~ ".")) | list %}{# 제목이 첫 시사점이면 아래에 또 적지 않는다 #}
 {% if insights %}
 <section class="card r-ins" aria-labelledby="h-ins"><h2 id="h-ins">시사점</h2><ul>{% for area, text in insights %}<li>{% if area %}<b>{{ area }}</b> {% endif %}<span>{{ text }}</span></li>{% endfor %}</ul></section>
 {% endif %}
@@ -28,11 +28,11 @@
   {% if admin %}{{ ai_note(ai_gate(), id="ai-note") }}<form method="post" action="/research/reports/{{ question.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note") }}>다시 시도</button></form>{% else %}<p class="help">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}</section>
 {% endif %}
 {% if unopened_all %}
-<p class="notice research-unopened" role="status"><b>이번 조사의 동향은 모두 출처 본문을 열어 확인하지 못했어요.</b> 서버가 웹 페이지를 열 수 없으면 이렇게 되고, 검색 결과의 제목·요약만 근거예요. AI가 웹에서 모은 내용이니 링크를 열어 직접 확인해 주세요.</p>
+<p class="notice research-unopened" role="status"><b>이번 조사는 모두 본문 미확인이에요.</b> 출처 글을 열지 못해 검색 결과의 제목과 요약만 보고 정리했어요. 쓰기 전에 출처를 열어 확인해 주세요.</p>
 {% elif rows %}{% set unsure = rows | selectattr("flag") | list | length %}
 <p class="r-warn">AI가 웹에서 모은 내용이에요. <span class="r-wide">쓰기 전에 출처를 열어 확인해 주세요.</span><span class="r-narrow">출처를 확인해 주세요.</span>{% if unsure %} <b>{{ unsure }}건은 <span class="r-wide">본문을 확인하지 못했거나 출처가 없어요.</span><span class="r-narrow">미확인이에요.</span></b>{% endif %}</p>
 {% endif %}
-{% if rows or failed or waiting or (is_q and question.report.status == "done") %}
+{% if rows or failed or (is_q and question.report.status == "done") %}
 <div class="r-split" data-reader>
   <div class="r-idx">
     {% if failed and admin and run.status != "running" %}{% call ai_note(ai_gate(), id="ai-note") %}{% endcall %}{% endif %}{# 진행 중이면 위의 진행 조각이 같은 안내를 그린다 #}
@@ -44,7 +44,7 @@
     <section{% if code == "follow" %} id="follow-ups"{% elif code == "question" %} id="answers"{% endif %}><h2><span>{{ label }}</span>{% if found %}<b>{{ found | length }}</b>{% endif %}</h2>
       {% for e in found %}<a class="r-i{{ " on" if entry and e.param == entry.param }}" href="/research/runs/{{ run.id }}?item={{ e.param }}" data-read="/research/runs/{{ run.id }}/read?item={{ e.param }}" data-key="{{ e.param }}"{% if entry and e.param == entry.param %} aria-current="true"{% endif %}{% if code == "follow" and (loop.first or loop.previtem.report_id != e.report_id) %} id="fu-{{ e.report_id }}"{% endif %}><span title="{{ e.title }}">{{ e.title }}</span>{% if e.push %}<span class="badge tone-slate">기존 솔루션</span>{% endif %}{% if not (unopened_all and e.flag == "unopened") %}{{ flag(e.flag) }}{% endif %}<span class="r-mark" id="mark-{{ e.param }}">{{ mark(e.material) }}</span></a>{% endfor %}
       {% for f in pending %}<div class="r-wait" id="fu-{{ f.report.id }}">{% if f.report.status == "failed" %}<p class="r-fail"><span>조사하지 못했어요. {{ f.report.error }}</span></p>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note") }}>다시 시도</button></form>{% endif %}{% else %}<p class="muted">조사 중이에요. 끝나면 이 자리에 답이 나타나요.</p>{% endif %}<ol>{% for q in f.questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endfor %}
-      {% for f in lost %}<div class="r-fail" role="alert"><span>AI가 조사를 끝내지 못했어요.{% if f.report.error %} <small>{{ f.report.error }}</small>{% endif %}</span>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note-run" if run.status == "running" else "ai-note") }}>다시 시도</button></form>{% endif %}</div>{% endfor %}
+      {% for f in lost %}<div class="r-fail" role="alert"><span>{% if not (f.report.error or "").startswith("AI가 ") %}AI가 조사를 끝내지 못했어요.{% endif %}{% if f.report.error %} {{ f.report.error }}{% endif %}</span>{% if admin %}<form method="post" action="/research/reports/{{ f.report.id }}/retry"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "ai-note-run" if run.status == "running" else "ai-note") }}>다시 시도</button></form>{% endif %}</div>{% endfor %}
     </section>
     {% endif %}{% endfor %}
     {% if failed and not admin %}<p class="help r-pad">다시 시도는 관리자가 할 수 있어요.</p>{% endif %}
@@ -54,7 +54,7 @@
       <form method="post" action="/research/runs/{{ run.id }}/follow-up">
         {{ form_token() }}<input type="hidden" name="csrf" value="{{ csrf }}">
         {{ text_field("후속 질문", "questions", fu_text, required=true, rows=3, label_sr=true, placeholder="더 알고 싶은 것을 한 줄에 하나씩") }}
-        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과는 솔박스 사용자 모두가 봐요, 외부에서 검색돼요). 사내망 주소가 든 질문은 받지 않아요. {{ fu_limits.count }}개까지, 한 사람 하루 {{ fu_limits.daily }}건·동시 {{ fu_limits.open }}건이에요.</p>
+        <p class="muted"><b>고객사명·개인정보는 넣지 마세요</b> (결과는 솔박스 사용자 모두가 봐요, 외부에서 검색돼요). 회사 안에서만 열리는 주소가 든 질문은 받지 않아요. 한 번에 {{ fu_limits.count }}개, 하루 {{ fu_limits.daily }}건, 동시에 {{ fu_limits.open }}건까지예요.</p>
         <button type="submit" class="small"{{ ai_attrs(ai_gate()) }}>이어서 조사</button>
       </form>
     </section>
@@ -62,5 +62,6 @@
   </div>
   <div class="r-slot">{% include "research/_reader.html" %}</div>
 </div>
-{% elif run.status != "running" and not is_q %}<div class="empty"><p class="muted">이 조사에서 찾은 동향이 없어요.</p></div>{% endif %}
+{% elif run.status != "running" and not is_q %}<div class="empty"><p class="muted">이 조사에서 찾은 동향이 없어요. 궁금한 것이 있으면 질문을 맡겨 보세요.</p><a class="button" href="/research/ask">질문 리서치 맡기기</a></div>{% endif %}
+{% if admin and run.status != "running" %}<details class="formsec more-fold" id="more"><summary>더 보기 <span class="muted">지우기</span></summary><p class="more-delete">{{ confirm_link("/research/runs/" ~ run.id ~ "/delete", label="지우기", ask="이 조사 결과를 지울까요? 담은 자료는 남아요.", ok="지우기", cls="ghost danger") }}</p></details>{% endif %}
 {% endblock %}

@@ -27,13 +27,13 @@ def test_activity_list_link_cell_names_customers(user_client, db):
     db.add_all([a, b])
     db.commit()
     page = user_client.get("/activities").text
-    row = page.split('class="row-title">세 고객 미팅</a>')[1].split("</tr>")[0]
+    row = page.split('title="세 고객 미팅">세 고객 미팅</a>')[1].split("</tr>")[0]
     cell = row.split("</td>")[-3]  # 끝에서 둘째 칸이 "연결" (마지막은 일자)
     assert f'<a href="/customers/{cs[1].id}">가람</a>, <a href="/customers/{cs[2].id}">다솜</a> 외 1' in cell, "이름순 둘 + 외 n"
     assert "고객 3" not in cell and "솔루션 1" in cell
-    meta = row.split('class="row-meta"')[1].split("</div>")[0]
+    meta = row.split('class="lt-low"')[1].split("</div>")[0]
     assert "가람, 다솜 외 1" in meta and "<a href=\"/customers" not in meta, "휴대폰 보조 줄은 글자만"
-    empty = page.split('class="row-title">연결 없는 통화</a>')[1].split("</tr>")[0]
+    empty = page.split('title="연결 없는 통화">연결 없는 통화</a>')[1].split("</tr>")[0]
     assert 'aria-label="없음"' in empty
 
 

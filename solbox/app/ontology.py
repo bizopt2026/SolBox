@@ -167,7 +167,7 @@ MATRIX_QUADRANTS = {"왼쪽 위": 0, "오른쪽 위": 1, "왼쪽 아래": 2, "�
 RESEARCH_AREAS = {"market": "시장", "tech": "기술", "policy": "정책"}  # 리서치 분야
 SUGGESTION_KINDS = {"new": "새로 찾을 솔루션", "push": "기존 솔루션 밀기"}  # 리서치 제안 종류
 REPORT_KINDS = {"area": "분야 동향", "suggest": "발굴 방향 제안", "question": "질문 리서치"}  # 리서치 보고서 종류 (question: 명령줄로 의뢰한 질문별 웹 조사)
-RUN_TRIGGERS = {"schedule": "예약", "manual": "수동", "question": "질문 의뢰"}  # 리서치 실행을 시작한 방식 (question: 질문 리서치 의뢰 한 건, 주간 조사와 따로 돈다)
+RUN_TRIGGERS = {"schedule": "예약", "manual": "수동", "question": "질문 맡기기"}  # 리서치 실행을 시작한 방식 (question: 질문 리서치 의뢰 한 건, 주간 조사와 따로 돈다)
 RUN_STATUSES = {"running": "진행", "done": "완료", "partial": "일부 실패", "failed": "실패"}  # 실행 상태
 
 USER_ROLES = {"admin": "관리자", "user": "일반 사용자"}  # 사용자 역할
@@ -193,7 +193,7 @@ JOB_KINDS = {
     "proposal_slide": "구성안 한 장 AI 다시 쓰기",
     "research_area": "리서치 분야 조사",
     "research_suggest": "리서치 발굴 방향 제안",
-    "research_question": "질문 리서치 (의뢰)",
+    "research_question": "질문 리서치",
     "research_keywords": "리서치 주제·키워드 추천",
     "intake_analyze": "올린 파일 정리",
     "ai_ping": "AI 연결 확인",
@@ -206,10 +206,10 @@ JOB_KINDS = {
     "contract_extract": "계약서 읽기 (계약 기록 자동 입력)",
     "pipeline_insight": "영업기회 분석 AI 해석",
     "bm_ideas": "신규 사업 안 만들기",
-    "dept_opp_upsell": "본부 영업기회 업셀링 후보 찾기",
+    "dept_opp_upsell": "본부 영업기회에 함께 제안할 것 찾기",
     "dept_opp_for_solution": "솔루션을 붙일 본부 영업기회 찾기",
-    "dept_opp_briefing": "본부 영업기회 업셀링 브리핑",
-    "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
+    "dept_opp_briefing": "본부 영업기회 브리핑",
+    "dept_opp_themes": "본부 영업기회에 함께 제안할 테마 찾기",
 }
 
 # 대상 이름 뒤에 붙이는 짧은 말: "다라시 가로등 교체 제안 방향 만들기" (위쪽 줄 "AI 작업", app/job_tray.py). 여기에 없는 종류는 JOB_KINDS 의 이름만 보인다
@@ -231,7 +231,7 @@ JOB_ACTS = {
     "report_notes": "보고 문구 쓰기",
     "opportunity_review": "AI 분석",
     "bm_ideas": "안 만들기",
-    "dept_opp_upsell": "업셀링 후보 찾기",
+    "dept_opp_upsell": "함께 제안할 것 찾기",
     "dept_opp_for_solution": "붙일 본부 영업기회 찾기",
 }
 
@@ -434,7 +434,7 @@ BM_OP_STATUSES = {"running": "운영 중", "expanding": "확대", "shrinking": "
 BM_DEV_STAGES = {"idea": "아이디어", "review": "검토", "pilot": "파일럿", "launch": "사업화", "dropped": "중단"}
 BM_DEV_STAGE_DEFAULT = "idea"
 BM_DEV_STAGE_DESCRIPTIONS = {
-    "idea": "AI 안이나 직접 쓴 생각을 모으는 단계예요.",
+    "idea": "AI 초안이나 직접 쓴 생각을 모으는 단계예요.",
     "review": "솔루션 조합·사업방식·대상 고객을 따져 보는 단계예요.",
     "pilot": "고객 한두 곳과 시범으로 해 보는 단계예요.",
     "launch": "사업으로 굳힌 상태예요. 사업 모델로 옮겨 영업에 쓸 수 있어요.",
@@ -963,8 +963,8 @@ _TYPE_LIST = [
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
-               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "업셀링 후보 솔루션", "activities": "활동 기록"},
-        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
+               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "함께 제안할 솔루션", "activities": "활동 기록"},
+        description="사업부서가 진행 중인 영업기회. 우리 솔루션 가운데 함께 제안할 것을 찾아요",
     ),
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
@@ -1065,7 +1065,7 @@ _TYPE_LIST = [
         "research_report", "리서치 보고서", "작업", "ResearchReport", "research_reports",
         mirror_path="research/{day}-{tag}-{id}.md", source_kind="리서치", parent=("research_run", "run_id"),
         props={"kind": "종류", "area": "분야", "title": "제목", "trends": "동향", "insights": "시사점", "suggestions": "발굴 방향 제안",
-               "request": "의뢰", "answers": "질문별 답"},
+               "request": "맡긴 질문", "answers": "질문별 답"},
     ),
     ObjectType("suggestion", "리서치 제안", "작업", embedded_in="research_reports.suggestions",
                props={"title": "제목", "detail": "내용", "reason": TERMS["reason"], "sources": TERMS["source"], "kind": "종류",
@@ -1610,7 +1610,7 @@ for _key, _pairs in {
     "R51": {("contact", "partner"): "파트너", ("partner", "contact"): "담당자"},
     "R52": {("contact", "opportunity"): "영업기회", ("opportunity", "contact"): "담당자"},
     "R53": {("contact", "activity"): "참석한 활동 기록", ("activity", "contact"): "참석한 담당자"},
-    "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 본부 영업기회"},
+    "R56": {("dept_opportunity", "solution"): "함께 제안할 솔루션", ("solution", "dept_opportunity"): "함께 제안할 본부 영업기회"},
     "R57": {("activity", "dept_opportunity"): "본부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
     "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "본부 영업기회"},
     "R59": {("contract", "customer"): "상대방(고객)", ("customer", "contract"): "계약 기록"},
@@ -2011,7 +2011,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "이 기록을 만든 올린 원본 파일은 남아요."),
     "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(보낼 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
-    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
+    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "이미 고른 솔루션은 그대로이고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
     "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "담은 리서치 자료는 내용과 출처까지 그대로 남아요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),

@@ -606,7 +606,7 @@ def clean_question_request(topic, questions, due, today: date | None = None, int
     if not items:
         raise QuestionProblem("질문을 하나 이상 적어 주세요.")
     if len(items) > QUESTION_MAX_COUNT:
-        raise QuestionProblem(f"질문은 한 번에 {QUESTION_MAX_COUNT}개까지예요. 나눠서 의뢰해 주세요.")
+        raise QuestionProblem(f"질문은 한 번에 {QUESTION_MAX_COUNT}개까지예요. 나눠서 맡겨 주세요.")
     if any(len(q) < 2 for q in items):
         raise QuestionProblem("질문은 2글자 이상 적어 주세요.")
     if any(len(q) > QUESTION_TEXT_MAX for q in items):
@@ -693,16 +693,16 @@ def start_question(db: Session, user_id: int, topic, questions, due="", via: str
     open_runs = db.query(ResearchRun).filter(ResearchRun.trigger == QUESTION_TRIGGER, ResearchRun.status == "running")
     if open_runs.count() > QUESTION_OPEN_TOTAL:
         db.rollback()
-        raise QuestionProblem(f"진행 중인 질문 리서치가 이미 {QUESTION_OPEN_TOTAL}건이에요. 끝난 뒤 다시 의뢰해 주세요.")
+        raise QuestionProblem(f"진행 중인 질문 리서치가 이미 {QUESTION_OPEN_TOTAL}건이에요. 끝난 뒤 다시 맡겨 주세요.")
     if open_runs.filter(ResearchRun.requester_id == user_id).count() > QUESTION_OPEN_PER_USER:
         db.rollback()
-        raise QuestionProblem(f"내 질문 리서치가 이미 {QUESTION_OPEN_PER_USER}건 진행 중이에요. 끝난 뒤 다시 의뢰해 주세요.")
+        raise QuestionProblem(f"내 질문 리서치가 이미 {QUESTION_OPEN_PER_USER}건 진행 중이에요. 끝난 뒤 다시 맡겨 주세요.")
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     today_runs = db.query(ResearchRun).filter(ResearchRun.trigger == QUESTION_TRIGGER, ResearchRun.requester_id == user_id,
                                               ResearchRun.started_at >= midnight)
     if today_runs.count() > QUESTION_DAILY_PER_USER:
         db.rollback()
-        raise QuestionProblem(f"질문 리서치는 한 사람이 하루 {QUESTION_DAILY_PER_USER}건까지 의뢰할 수 있어요.")
+        raise QuestionProblem(f"질문 리서치는 한 사람이 하루 {QUESTION_DAILY_PER_USER}건까지 맡길 수 있어요.")
     report = ResearchReport(run_id=run.id, kind=QUESTION_KIND, status="pending", title=request["topic"],
                             request={**request, "via": via, **(extra or {})}, created_at=now)
     db.add(report)

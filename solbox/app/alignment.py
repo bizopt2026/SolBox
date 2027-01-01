@@ -120,7 +120,7 @@ def save(db: Session, code: str, target_id: int, out: dict, record_text: str, st
 
 
 def view(db: Session, obj) -> dict:
-    """상세 화면의 "방향과의 정렬" 카드 값."""
+    """상세 화면의 "사업 방향과 맞는지" 카드 값."""
     code = ontology.type_of(obj)
     note = latest(db, code, obj.id)
     strategies = workspaces.active_strategies(db, date.today())
