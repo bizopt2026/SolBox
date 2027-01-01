@@ -173,7 +173,7 @@ def _from_bid(db: Session, user: User | None, number: int) -> Source | None:
         return None
     price = n.est_price if n.est_price is not None else n.budget
     buyer = n.demand_agency or n.agency
-    memo = " · ".join(x for x in (f"입찰 공고 {n.no}-{n.ord}", f"수요기관 {buyer}" if buyer else "", f"마감 {ui.short_datetime(n.closes_at, date.today())}" if n.closes_at else "") if x)
+    memo = " · ".join(x for x in (f"입찰 공고 {n.no}-{n.ord}", f"{'수요기관' if n.demand_agency else '공고기관'} {buyer}" if buyer else "", f"마감 {ui.short_datetime(n.closes_at, date.today())}" if n.closes_at else "") if x)
     return _outside(db, user, "bid_notice", n, {
         "name": n.title.strip(), "customer_id": str(_customer_named(db, n.demand_agency, n.agency) or ""), "amount": money.edit_text(price), "memo": memo}, buyer or "")
 

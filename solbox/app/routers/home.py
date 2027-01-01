@@ -179,7 +179,7 @@ GUIDE_STEPS = (  # 홈 "처음 안내": (이름, 한 줄, 주소). 사업이 이
     ("자료 올리기", "솔루션 소개서를 올리면 AI가 정리해요.", "/intake/new"),
     ("제안 만들기", "고객과 솔루션을 고르면 AI가 제안서를 만들어요.", "/proposals/new"),
     ("영업기회로 관리하기", "다음에 할 일과 날짜를 적어요.", "/opportunities"),
-    ("수주 적기", "품의 결재일을 적으면 목표 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}"),
+    ("수주 적기", "수주한 건을 골라 결재일을 적으면 실적에 들어가요.", f"/opportunities?stage={ontology.OPPORTUNITY_FILTER_OPEN}&pick=won"),  # pick=won: 수주할 건을 고르는 목록
 )
 
 
@@ -214,7 +214,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
             return {"when": date_line, "late": False, "text": f"다음은 {step['name']}예요", "href": "", "note": step["text"], "primary": {"label": step["name"], "href": step["href"]},
                     "second": {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None}
         note = f"다음은 {soon['due'].text} \"{what}\"" if soon else "담당에 내 이름을 적으면 여기에 모여요" if others or todo["others_soon"] else "만난 고객이 있으면 기록해요"
-        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else {"label": "다른 사람의 곧 할 일 보기", "href": "/?opp=all"} if todo["others_soon"] else None
+        second = {"label": f"전체 할 일 {todo['counts']['all']}건 보기", "href": "/?opp=all"} if others else None
         return {"when": date_line, "late": False, "text": "오늘 할 일을 다 했어요" if not others else "내가 할 일은 없어요", "href": "", "note": note, "primary": write, "second": second}
     r = todo["today"][0]
     days = -(r["day"] - today()).days if r["day"] else 0

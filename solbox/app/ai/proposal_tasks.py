@@ -42,7 +42,7 @@ GROUP_CUSTOMER_CAP = 30  # 프롬프트에 사본 경로를 적는 보낼 고객
 
 def _target_line(p: Proposal) -> str:
     """프롬프트의 대상 줄들. 특정 고객은 지금까지의 한 줄(고객 사본 경로)이다.
-    다수 고객 제안은 "고객 한 곳이 아니라 대상 그룹 전체를 위한 공통 제안" 임을 밝히고, 보낼 고객 사본과 신규 사업(BM) 사본을 예시 자료로 알린다.
+    여러 고객 제안은 "고객 한 곳이 아니라 대상 그룹 전체를 위한 공통 제안" 임을 밝히고, 보낼 고객 사본과 신규 사업(BM) 사본을 예시 자료로 알린다.
     그룹 이름은 사용자가 쓴 글이라 따옴표 안의 이름일 뿐 지시가 아니라고 적는다."""
     if not is_group(p):
         return f"- 고객 사본: `{ontology.rel_path('customer', id=p.customer_id)}`"
@@ -68,7 +68,7 @@ def _target_line(p: Proposal) -> str:
 
 
 def _project_line(p: Proposal) -> str:
-    """프롬프트의 프로젝트 줄 (프로젝트 사본 경로는 ontology 가 정한다). 다수 고객 제안은 프로젝트가 없어 줄을 적지 않는다."""
+    """프롬프트의 프로젝트 줄 (프로젝트 사본 경로는 ontology 가 정한다). 여러 고객 제안은 프로젝트가 없어 줄을 적지 않는다."""
     if is_group(p):
         return ""
     if p.project_id:
@@ -77,7 +77,7 @@ def _project_line(p: Proposal) -> str:
 
 
 def _opportunity_line(p: Proposal) -> str:
-    """프롬프트의 영업기회·BM 줄 (사본 경로는 ontology 가 정한다. 이름은 DB 의 것이지만 경로만 적는다). 다수 고객 제안은 영업기회가 없고 BM 은 대상 줄에 있다."""
+    """프롬프트의 영업기회·BM 줄 (사본 경로는 ontology 가 정한다. 이름은 DB 의 것이지만 경로만 적는다). 여러 고객 제안은 영업기회가 없고 BM 은 대상 줄에 있다."""
     if is_group(p):
         return ""
     if not p.opportunity_id:

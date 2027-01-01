@@ -9,7 +9,10 @@
 <span id="top-status" class="top-status"{% if live %} hx-get="/ui/top-status" hx-trigger="every 15s [!document.querySelector('.jobtray[open]')]" hx-swap="outerHTML"{% endif %}>{# 펼쳐 보는 동안은 바꾸지 않는다 #}
     {% if mj %}
     <details class="jobtray"><summary class="button ghost">AI 작업{% if active_n %} <span role="img" aria-label="진행 중 {{ active_n }}개">{{ active_n }}</span>{% endif %}</summary>
-      <ul>{% for j in mj %}{% if loop.first or loop.index0 == active_n %}<li class="jobtray-head">{{ "진행 중" if loop.index0 < active_n else "최근 끝난 것" }}</li>{% endif %}<li>{% if j.href %}<a href="{{ j.href }}" data-tray>{{ j.kind }}</a>{% else %}<span>{{ j.kind }}</span>{% endif %}{% if j.status == ont.JOB_FAILED %}{% if j.href %}<a class="job-say bad" href="{{ j.href }}" aria-label="{{ j.kind }} 실패, 확인하기">실패 · 확인하기</a>{% else %}<span class="job-say bad">실패</span>{% endif %}{% else %}<span class="job-say{{ ' now' if j.status == 'running' }}">{{ ont.JOB_SAY.get(j.status) or ont.JOB_STATUSES.get(j.status, j.status) }}{% if j.finished_at %} · {{ kdatetime(j.finished_at) }}{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
+      <ul>{% for j in mj %}{% if loop.first or loop.index0 == active_n %}<li class="jobtray-head">{{ "진행 중" if loop.index0 < active_n else "최근 끝난 것" }}</li>{% endif %}<li>{% if j.href %}<a class="job-what" href="{{ j.href }}" data-tray>{{ j.text }}</a>{% else %}<span class="job-what">{{ j.text }}</span>{% endif %}
+        {% if j.status == ont.JOB_FAILED %}{% if j.href and not (j.again and not (ai and ai.state == "off")) %}<a class="job-say bad" href="{{ j.href }}" aria-label="{{ j.text }} 실패, 확인하기">실패 · 확인하기</a>{% else %}<span class="job-say bad">실패</span>{% endif %}
+        {% if j.again and not (ai and ai.state == "off") %}<form method="post" action="{{ j.again.post }}">{% for name, value in j.again.fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button type="submit" class="small" aria-label="다시 하기: {{ j.text | truncate(60) }}">다시 하기</button></form>{% endif %}
+        {% else %}<span class="job-say{{ ' now' if j.status == 'running' }}">{{ ont.JOB_SAY.get(j.status) or ont.JOB_STATUSES.get(j.status, j.status) }}{% if j.finished_at %} · {{ kdatetime(j.finished_at) }}{% endif %}</span>{% endif %}</li>{% endfor %}</ul>
     </details>
     {% endif %}
 </span>

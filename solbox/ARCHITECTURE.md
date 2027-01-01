@@ -105,7 +105,7 @@ flowchart LR
 | `app/opportunity_sources.py` | 다른 기록에서 영업기회 만들기: 출처(제안, 사업 모델, 입찰 공고, 본부 영업기회)를 찾아 폼의 처음 값·막힌 까닭·저장할 때 잇는 법을 줌. 만들기 화면과 저장이 함께 씀 |
 | `app/activity_attach.py` | 활동 기록과 그 니즈를 영업기회에 한 번에 붙이고 되돌리기. 고를 수 있는 영업기회를 화면과 저장이 같은 함수로 찾음 |
 | `app/next_step.py` | 다음 할 일 띠와 사업 흐름 줄의 규칙 한 곳: 제안·영업기회·솔루션·계약·프로젝트·고객 니즈·고객·파트너·사업 모델(신규 사업 포함)·리서치 자료·사업 방향·활동 기록·올린 파일의 다음 할 일(`for_*`, 여러 건을 한 번에), 수주 마무리(`win_tasks`·`won_state`, 계약과 다른 금액은 `lineage.amount_notes` 로 견줌), 저장된 연결만 따라가는 흐름(`flow`). 읽기만 하고, 볼 수 없는 기록은 이름·건수·주소를 내지 않음 |
-| `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`, 0건인 지표의 할 일(`asks`)과 맨 위 띠(`band`). 목표 값은 `ontology.GOAL_TARGETS` |
+| `app/goals.py`, `routers/goals.py` | 연간 목표 진척('27 목표): 세는 법 한 곳(발굴·제안·수주·공동 수주)과 읽기 전용 화면 `/goals`, 0건인 지표의 할 일(`asks`), 맨 위 띠(`band`), 막대의 검은 줄(`mark`). 목표 값은 `ontology.GOAL_TARGETS` |
 | `app/lineage.py` | 수주의 출발점: 이긴 영업기회가 온 활동·니즈·조사·솔루션·제안(`origins`), 리서치 자료가 이어진 수주(`material_wins`), 계약과 다른 수주 금액(`amount_notes`). 저장된 연결만 따라가고 저장하지 않음 |
 | `app/contacts.py`, `contact_history.py`, `contact_suggestions.py` | 담당자 |
 | `app/aliases.py`, `same_company.py`, `merge.py`, `duplicates.py` | 다른 이름, 같은 회사, 합치기, 중복 정리 (고객·파트너 이름 비교 키는 `ai/tasks.py` 의 `name_key`·`rel_key`: 회사 표지 무시) |
@@ -122,6 +122,7 @@ flowchart LR
 | `app/deck.py`, `deck_layouts.py`, `deck_evidence.py`, `deck_promote.py`(AI가 옛 모양으로 쓴 장을 새 모양으로 올리기), `deck_art.py`, `deck_icons.py`, `deck_gates.py`, `pptx_template.py`, `pdf_export.py`, `outline_export.py`, `customer_text.py`(고객용 글 거르기), `deck_sources.py`(고객용 "자료:" 줄에 쓸 이름) | 제안서 PPT: 뼈대, 장 모양 7종과 근거를 함께 보이는 모양 4종(`deck_evidence.py`), 표지 그림, 아이콘, 품질 검사, 틀, PDF, 구성안 내보내기 |
 | `app/ai/review_merge.py` | 구성안 AI 검토가 고친 장만 적은 답을 초안과 맞추기 |
 | `app/job_progress.py` | 제안 AI 작업의 진행 표시: 단계 기록, 흘러오는 글에서 장 세기, 지난 시간으로 어림 비율 |
+| `app/job_tray.py` | 위쪽 줄 "AI 작업"의 줄: 작업이 다루는 기록의 이름(보기 범위를 단 세션으로만), 실패한 작업을 다시 하는 주소(관리 › AI 작업과 함께 씀) |
 | `app/internal_net.py` | 사내망 주소 찾기(사설·IPv6·숫자 IP 변형·점 없는 호스트·사내 이름·설정 도메인): 질문 리서치 의뢰 거절, 리서치 출처·답 걸러내기 (보안팀 2026-12-21) |
 | `app/research.py` | 주간 웹 리서치, 질문 리서치 의뢰(`start_question`: 웹 `/research/ask` `via="web"`, 명령줄 `research-ask` `via="cli"`), 이어서 묻기(`start_follow_up`: 원래 보고서 번호 `follow_up_of`·앞선 질문과 답 `context` 를 의뢰에 담은 새 질문 리서치) |
 | `app/g2b.py`, `bids.py`, `bid_plans.py`, `regions.py` | 조달청 API, 입찰 공고(업체 정보 `bid_corps` 30일 보관, 파트너 후보의 발주 지역 우선 정렬 `bids.bid_region`·`rank_by_region`, 공고서 첨부 링크 `bids.doc_files` — 서버는 받지 않고 브라우저가 나라장터 주소를 바로 엶), 발주계획(`/bid-plans`), 시·도 이름 읽기와 이웃 시·도(`regions.py`, DB 를 모름) |
@@ -198,6 +199,8 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
+| 2027-01-01 | 메뉴 묶음 `source` 를 `source`(기회 찾기)·`prep`(솔루션 준비)로 나눔, `activity_attach.bind_needs`, `goals.asked_year`·`proposal_counts`, `deck_gates.by_slide`, `/opportunities/{번호}?do=joint`. DB·주소·권한 변경 없음 | 화면 글과 동작 PR |
 | 2027-01-01 | 상세가 같이 쓰는 조각: `_look_rows.html`(`rows_of`), `_look_linked.html`, `_look_people.html`. 고객은 `customers/_met.html`·`_key_info.html`. `next_step.for_customers(…, today)`·`last_contacts`, `relations.without_strip_actions`. DB·주소 변경 없음 | 고객 상세 새 모양 PR |
 | 2027-01-01 | `POST /opportunities/{번호}` 의 `quick`(선택: 바로 고친 칸 이름, 저장 뒤 `?did=` 로 그 줄에 돌아감), `opps.QUICK_FIELDS`·`stored_text`·`quick_undo`, 라우터의 `_stored_form`(수정 화면과 같은 폼 값), `confirm_hand`(다른 팀으로 넘길 때의 확인), 알림 `opp_handed.<번호>`(이름은 `notices.from_request` 가 찾음), `opps.same_lines`. 새 주소·DB 변경 없음 | 핵심 정보에서 바로 고치기 PR |
 | 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리)·`parts`(큰 글과 작은 글), `opps.stage_dates`, `ui.near_date`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |
@@ -261,6 +264,7 @@ flowchart LR
 | 2026-12-15 | main 병합(#20 로컬 MCP, #23 일반 권한 서버·`server_control.ps1`) 반영: 1번 그림, 3번 모듈·스크립트, 4번 10·11, 6번 MCP | #21 |
 | 2027-01-01 | 3번 `matching.py`. DB 변경 없음 | 니즈·솔루션 맞추기 PR |
 | 2027-01-01 | `opportunities.add_proposal_solutions`, `matching.won_combos`, `opportunity_sources.origins_of`. `/opportunities/new` 가 `solution_id` 를 여러 개 받음. DB 변경 없음 | 제안 솔루션 잇기 PR |
+| 2027-01-01 | "AI 작업"의 줄에 대상 이름과 "다시 하기": `app/job_tray.py`, `ontology.JOB_ACTS`. `admin._retry_target` 을 이리로 옮김. DB 변경 없음 | AI 작업 이름 PR |
 | 2027-01-01 | 틀 새 모양: `_ai_status.html`(메뉴 맨 아래 두 자리)과 `_top_status.html`("AI 작업")로 나누고 `GET /ui/top-status` 가 함께 바꿈. `ontology.NAV_FOLD_TITLE`·`NAV_HELP`·`AI_STATUS_SAY`·`JOB_SAY`, `search.marked`. DB 변경 없음 | 틀과 메뉴 모양 PR |
 | 2027-01-01 | 홈 새 모양: `_donow.html`, `home.do_now`, `today_work.next_rows`. `/?rows=all` 이 할 일 모두 보기 화면. DB·주소 변경 없음 | 홈 모양 PR |
 | 2027-01-01 | `dept_opps.with_activity`, `activity_attach.hold`, `check-all` 의 `seen` 칸. DB 변경 없음 | 건수 기준 정리 PR |

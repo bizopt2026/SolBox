@@ -109,7 +109,7 @@ def test_my_team_is_in_the_name_menu(app, user_client, client, db):
 def test_side_has_every_group_in_order(user_client):
     side = _side(user_client.get("/activities").text)
     groups = re.findall(r'<nav class="navg[^"]*" data-group="([^"]+)"', side)
-    assert groups == ["today", "sales", "source", "planning"], "직원에게는 관리 묶음이 없다"
+    assert groups == ["today", "sales", "source", "prep", "planning"], "직원에게는 관리 묶음이 없다"
     today = side.split('data-group="today"')[1].split("</nav>")[0]
     assert re.findall(r'href="([^"]*)"', today) == ["/", "/memos", "/activities", "/ai/threads"]  # 홈 · 받은 함 · 기록·보고 · AI 대화 (2026-12-21)
     assert side.count('aria-current="page"') == 1 and 'href="/activities" aria-current="page"' in side

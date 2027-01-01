@@ -17,7 +17,7 @@
     "솔루션 " ~ (form.extra_solution_ids | length) ~ "개" if form.extra_solution_ids else ""] | select | list %}
   {% set copts = [("", "고객을 골라 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
   {% set sopts = [("", "AI가 골라 주기")] %}{% for x in focus_options %}{% set _ = sopts.append((x.id, x.name ~ (" (" ~ ont.STAGES[ont.STAGE_HOLD] ~ ")" if x.stage == ont.STAGE_HOLD else ""))) %}{% endfor %}
-  {% set sol = namespace(name="AI가 골라 줘요") %}{% for v, t in sopts if v and v | string == form.solution_id | string %}{% set sol.name = t %}{% endfor %}
+  {% set sol = namespace(name="AI가 켜지면 골라 줘요" if aig and aig.blocked else "AI가 골라 줘요") %}{% for v, t in sopts if v and v | string == form.solution_id | string %}{% set sol.name = t %}{% endfor %}
   {% if not focus_options %}<div class="notice first-do" role="note"><p>제안할 솔루션이 없어요. 먼저 등록해요. 등록하면 AI가 맞는 것을 골라 줘요.</p><a class="button" href="/solutions/new">+ {{ ont.label("solution") }} 만들기</a></div>{% endif %}{# 솔루션이 하나도 없으면 등록부터 권한다 #}
   <div class="fgrid">
     <div class="wide only-customer">{{ customer_row("누구에게 제안하나요?", copts, form.new_customer, error=error, no_customers=not customers, help="고르면 진행 중인 영업기회에 이어 드려요." if opps_by_customer and not form.customer_id else none) }}</div>

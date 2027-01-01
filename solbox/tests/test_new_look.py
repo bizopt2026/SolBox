@@ -123,7 +123,7 @@ def test_the_thing_to_do_is_the_biggest_text_and_has_no_box():
     sizes = {k: float(v[:-2]) for k, v in tokens(css).items() if k.startswith("--fs-") and v.endswith("px")}
     assert sizes["--fs-do"] > sizes["--fs-title"] > sizes["--fs-name"] and ".page:has(.nextstep) > .page-header h1 { font-size: var(--fs-name); }" in css
     others = re.findall(r"\n([^{}\n]+) \{[^}]*2px solid #151a26", CSS)
-    assert others == [".nextstep"], "굵은 검은 선은 지금 할 일에만"
+    assert others == [".past-pipe", ".nextstep"], "굵은 검은 선은 지금 할 일과, 분석 화면의 지금·지난 기간 사이에만"
 
 
 def test_late_is_said_with_a_shape_not_only_red():

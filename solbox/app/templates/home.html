@@ -1,17 +1,16 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, pill, seg, week_move %}
-{% from "_followups.html" import fu_notice, fu_taken_undo %}
+{% from "_followups.html" import fu_notice %}
 {% from "_todo.html" import take_row, todo_row %}
 {% from "_donow.html" import do_now %}
 {% block title %}홈{% endblock %}
 {% block content %}
 {# 알림은 모두 쪽 맨 위 한 자리에 (홈 비평 2026-12-04 F9: 결과 알림은 제목 위, 완료 안내는 제목 아래였다) #}
 {{ fu_notice(toggled, request.url.path ~ (("?" ~ (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list | urlencode)) if (request.query_params.multi_items() | rejectattr(0, "equalto", "fu_toggled") | list) else "")) }}
-{{ fu_taken_undo(taken_undo, flash) }}
 {% if ai_problem %}<p class="error">AI 상태: {{ ai_problem }}</p>{% endif %}
 {% macro section_head(id, title, count=none, href=none, label="모두 보기") %}<header class="hsec-head"><h2 id="{{ id }}">{{ title }}{% if count is not none %} <span class="count">{{ count }}</span>{% endif %}</h2>{% if href %}<a href="{{ href }}">{{ label }}</a>{% endif %}</header>{% endmacro %}
 {% if every %}{# 모두 보기 (`/?rows=all`, `/?opp=team`, `/?opp=all`): 내 할 일·우리 팀·전체 고르기와 담당 받기는 여기 둔다 (모양 규칙 4장 나) #}
-{{ page_header("할 일", sub=summary ~ ".") }}
+{{ page_header("할 일", crumbs=[("홈", "/"), ("할 일", none)], sub=summary ~ ".") }}
 <section class="hsec" aria-labelledby="h-fu">
   {{ seg(todo_tabs, "할 일 보기", always=true) }}
   {{ section_head("h-fu", "오늘 할 일", todo.today_n ~ "건") }}
@@ -86,7 +85,7 @@
     {% endif %}
     {% for p in my_proposals[:3 - (1 if intake.ready_count else 0)] %}
     <li class="fu todo"><span class="todo-due none">제안</span><div class="fu-body"><a class="fu-task" href="/proposals/{{ p.id }}">{{ title_of(p) }}</a>
-      <small class="fu-src">{% set n = my_next.get(p.id) %}{% if n %}{% if n.primary %}다음은 {% endif %}{{ n.short }}{% else %}{{ target_name(p) }}{% endif %}</small></div>
+      <small class="fu-src">{% set n = my_next.get(p.id) %}{% if n %}{% if n.primary or n.go %}다음은 {% endif %}{{ n.short }}{% else %}{{ target_name(p) }}{% endif %}</small></div>
       <span class="todo-act"><a class="button" href="/proposals/{{ p.id }}" aria-label="이어 하기: {{ title_of(p) | truncate(60) }}">이어 하기</a></span></li>
     {% endfor %}
   </ul>

@@ -299,13 +299,15 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
     spread_contacts(activity)
     if minutes.can_review(user, activity) or (activity.review_state == ontology.REVIEW_KEPT and activity.summary_md):  # 본인이 고쳐 저장하면 읽고 확인한 것, "원문만" 기록에 정리본을 쓰면 회의록이 된 것
         minutes.mark_reviewed(activity)
+    bound = activity_attach.bind_needs(db, user, activity) if is_new else None  # 새 기록: 고른 영업기회에 그 고객의 니즈도 함께 잇는다
     db.commit()
     if is_new:
         _link_memo(db, user, memo_id, activity)
         _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
-    response = notices.redirect(f"/activities/{activity.id}", f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" if is_new else "saved")
+    response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
+                                f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -683,7 +685,7 @@ def _detail_page(request: Request, db: Session, user: User, a: Activity, *, stat
     ordered = sorted(a.follow_ups, key=lambda f: (f.done, f.due is None, f.due or date.max, f.id or 0))  # 남은 일 → 기한 빠른 순 (홈·후속 조치 목록과 같게, 8차 F14)
     fu_rows = fu_lib.rows(db, [(fu, a) for fu in ordered], date.today())  # 홈·후속 조치 목록과 같은 줄 (기한 지남 빨강, UX 2026-12-02 F6)
     apart = minutes.has_transcript(db, a)
-    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today())
+    ns = next_step.for_activity(a, attachable, [*bundled.values(), *a.opportunities], minutes.can_review(user, a), date.today(), user)
     asks = ns is not None and any(x is not None and x.form == "customer" for x in (ns.primary, ns.secondary))
     names = [n.customer_name for n in activity_attach.nameless(a) if (n.customer_name or "").strip()]
     toggled = request.query_params.get(fu_lib.NOTICE_PARAM, "")
@@ -830,7 +832,7 @@ def delete(
 
 def _toggle(db: Session, mirror: KnowledgeMirror, fu: FollowUp, request: Request, undo: bool = False, only_done: bool = False) -> RedirectResponse:
     fu.done = only_done or (not undo and not fu.done)  # `undo`: 완료 알림의 "되돌리기"는 늘 남은 일로 (두 번 누르거나 그 사이 누가 되돌렸어도 다시 완료가 되지 않는다).
-    # `only_done`: 띠의 "완료". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
+    # `only_done`: 띠의 "끝냈어요". 그 사이 누가 끝냈어도 다시 남은 일로 돌리지 않는다
     db.commit()
     mirror.sync(fu.activity)
     back = fu_lib.redirect_after_toggle(request.headers.get("referer"), fu.id)
