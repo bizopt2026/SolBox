@@ -43,7 +43,7 @@ def test_board_columns_totals_and_order(user_client, db):
     closed = page.split('class="board-closed"')[1].split("</aside>")[0]
     assert "수주F" in closed and "관계·신뢰" in closed
     assert "보류 1건" in page and 'href="/opportunities?stage=hold"' in page
-    assert 'aria-current="page">보드' in page or 'aria-current="page" >보드' in page or ">보드</a>" in page
+    assert ">표</a>" in page and ">분석</a>" in page and ">보드</a>" not in page  # 지금 보는 것은 적지 않는다 (2027-01-01)
 
 
 def test_board_keeps_filters(user_client, db):

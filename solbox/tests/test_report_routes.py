@@ -59,7 +59,7 @@ def test_list_and_tabs(user_client, db):
 def test_create_week_report(user_client, db):
     page = user_client.get("/reports/new?unit=week&day=2026-11-25")
     assert page.status_code == 200
-    assert "2026-11-23(월) ~ 11-29(일)" in page.text and "11-30 ~ 12-06" in page.text  # 기간 미리보기
+    assert "11월 23일(월)~11월 29일(일)" in page.text and "11월 30일(월)~12월 6일(일)" in page.text  # 기간 미리보기
     tok = TOK.search(page.text).group(1)
     r = user_client.post("/reports", data={"unit": "week", "day": "2026-11-25", "_tok": tok}, follow_redirects=False)
     assert r.status_code == 303

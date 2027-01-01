@@ -20,9 +20,10 @@
 {% include "proposals/_stepbar.html" %}
 {% if notice %}<p class="error" role="alert">{{ notice }}</p>{% endif %}
 {% include "proposals/_ai_status.html" %}
+{% set fj = proposal.active_job %}{% set failed = ont.JOB_KIND_STEP.get(fj.kind) if fj is not none and fj.status == "failed" else none %}{# 실패한 까닭과 다시 시도는 그 구역 안에 있다 #}
 {% macro section(key, title, rebuild=False) %}
 {% set st = steps | selectattr("key", "equalto", key) | first %}
-{% if st.state != "locked" or open_key == key or st.busy %}{# 아직 못 가는 단계는 단계 길이 이름만 말한다: 빈 구역을 늘어놓지 않는다 #}
+{% if st.state != "locked" or open_key == key or st.busy or failed == key %}{# 아직 못 가는 단계는 단계 길이 이름만 말한다: 빈 구역을 늘어놓지 않는다 #}
 <details class="card section" id="{{ key }}"{% if open_key == key %} open data-current{% endif %}{% if rebuild %} data-rebuild{% endif %} data-step="{{ st.state }}">
   <summary><span class="sec-no" aria-hidden="true">{{ "✓" if st.state == "done" else loop_no(key) }}</span><h2>{{ title }}</h2><span class="summary-line muted" id="summary-{{ key }}">{{ summaries[key] }}</span></summary>
   <div class="sec-body">{{ caller() }}</div>

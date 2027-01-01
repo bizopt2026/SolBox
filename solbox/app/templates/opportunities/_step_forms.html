@@ -27,7 +27,7 @@
 {% call small_form("due", "next-step") %}
 <input type="hidden" name="next_step" value="{{ v.next_step if v else (opp.next_step or "") }}">
 <div class="fld{{ ' has-error' if err }}">{# "끝냈어요" 폼의 날짜 칸과 id 가 겹치지 않게 따로 적는다 #}
-  <label for="f-new_due">새 날짜<span class="req" aria-hidden="true"> *</span><span class="sr-only"> (필수)</span></label>
+  <label for="f-new_due">새 날짜 <span class="req">꼭 적기</span></label>
   <input id="f-new_due" name="next_step_due" type="date" value="{{ v.next_step_due if v else (opp.next_step_due.isoformat() if opp.next_step_due else "") }}" required aria-required="true"{% if err %} aria-invalid="true" aria-describedby="e-new_due"{% endif %}>
   {% if err %}<p class="field-err" id="e-new_due">{{ err }}</p>{% endif %}
 </div>
