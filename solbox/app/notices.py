@@ -145,6 +145,8 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "memo_again": ("warn", "이미 정리 중이거나 기록한 메모예요. 새로 만들지 않았어요."),
     "review_already": ("ok", "이미 확인한 회의록이에요."),
     "review_changed": ("warn", "그 사이 회의록이 바뀌었어요. 다시 읽고 확인함을 눌러 주세요."),
+    "memo_now_short": ("warn", "그사이 메모가 짧아졌어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
+    "memo_see_short": ("warn", "아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
     "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
@@ -401,11 +403,11 @@ def _numbers(value: str, count: int) -> list[int] | None:
 
 
 def _memo_batch_notice(value: str) -> Notice | None:
-    """`<바로 저장>.<AI 정리에 건 수>.<잇지 못한 고객 이름>.<AI가 꺼져 남긴 수>` (받은 메모의 기록, 2026-12-31)."""
-    n = _numbers(value, 4)
+    """`<바로 저장>.<AI 정리에 건 수>.<잇지 못한 고객 이름>.<AI가 꺼져 남긴 수>[.<다시 볼 짧은 메모>]` (받은 메모의 기록, 2026-12-31)."""
+    n = _numbers(value, 4) or _numbers(value, 5)
     if n is None:
         return None
-    saved, queued, unlinked, off = n
+    saved, queued, unlinked, off, unseen = (*n, 0)[:5]
     parts = []
     if queued:
         parts.append(f"메모 {queued}건을 AI가 회의록으로 정리하고 있어요. 창을 닫아도 저장돼요.")
@@ -415,7 +417,9 @@ def _memo_batch_notice(value: str) -> Notice | None:
         parts.append(f"고객 이름 {unlinked}건은 등록된 고객이 아니라 잇지 않았어요.")
     if off:
         parts.append(f"AI가 꺼져 있어 긴 메모 {off}건은 기록하지 않았어요.")
-    return Notice("warn" if unlinked or off else "ok", " ".join(parts)) if parts else None
+    if unseen:
+        parts.append(f"짧은 메모 {unseen}건은 아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요.")
+    return Notice("warn" if unlinked or off or unseen else "ok", " ".join(parts)) if parts else None
 
 
 def _memo_skipped_notice(value: str) -> Notice | None:
