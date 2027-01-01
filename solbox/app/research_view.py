@@ -107,6 +107,25 @@ def run_row(db: Session, run: ResearchRun, picked: int, q: str = "") -> dict:
             "counts": counts_text(run) or ("조사하고 있어요" if run.status == "running" else "찾은 동향이 없어요")}
 
 
+FRESH_DAYS = 14  # 이보다 오래된 결과는 "이번에 볼 조사"로 올리지 않는다
+
+
+def done_at(run: ResearchRun):
+    """결과가 나온 때. 도는 중이거나 읽을 것이 없으면 None."""
+    if run.status == "running" or not any(r.status == "done" for r in run.reports):
+        return None
+    return run.finished_at or run.started_at
+
+
+def to_read(db: Session, runs: list[ResearchRun], read_until, now) -> dict | None:
+    """목록 맨 위의 "이번에 볼 조사" 하나: 가장 최근에 결과가 나왔고 아직 열지 않은 조사. 이미 열었거나 오래됐으면 None (그 앞의 것을 대신 올리지 않는다)."""
+    run = max((r for r in runs if done_at(r) is not None), key=lambda r: (done_at(r), r.id), default=None)
+    if run is None or (read_until is not None and done_at(run) <= read_until) or (now.date() - done_at(run).date()).days > FRESH_DAYS:
+        return None
+    days = ui.days_ago(done_at(run).date(), now.date())
+    return {"run": run, "when": f"{days}{'에' if days.endswith('전') else ''} 나왔어요", "title": headline(db, run), "note": " · ".join(x for x in (run_name(run), counts_text(run)) if x)}
+
+
 # ---- 조사 상세 ----
 
 @dataclass

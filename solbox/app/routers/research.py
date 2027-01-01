@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -103,6 +103,25 @@ def _keep_tabs(tabs):
     return [t._replace(keep=True) for t in tabs]  # 0건이어도 늘 같은 자리에 (휴대폰은 칸을 똑같이 나눈다)
 
 
+READ_COOKIE = "research_read"  # 이 사람이 연 조사 가운데 가장 늦게 나온 것의 때 ("사람번호:때"). 읽음 표시는 이 브라우저에만 남긴다 (DB 에 두지 않는다)
+
+
+def _read_until(request: Request, user: User) -> datetime | None:
+    who, _, when = request.cookies.get(READ_COOKIE, "").partition(":")
+    if who != str(user.id):  # 같은 컴퓨터를 다른 사람이 썼다
+        return None
+    try:
+        return datetime.fromisoformat(when).replace(tzinfo=None)
+    except ValueError:
+        return None
+
+
+def _mark_read(request: Request, response: Response, user: User, run: ResearchRun) -> None:
+    done, before = view.done_at(run), _read_until(request, user)
+    if done is not None and (before is None or done > before):
+        response.set_cookie(READ_COOKIE, f"{user.id}:{done.isoformat()}", max_age=60 * 60 * 24 * 400, path="/research", httponly=True, samesite="lax")
+
+
 @router.get("")
 def list_runs(request: Request, q: str = "", kind: str = "", page: str = "1", user: User = Depends(require_user), db: Session = Depends(get_db)):
     """리서치 › 조사 내용: 핵심 한 줄이 제목인 조사 목록 (시안 2026-12-31)."""
@@ -110,6 +129,7 @@ def list_runs(request: Request, q: str = "", kind: str = "", page: str = "1", us
     runs = _without_follow_ups(db, runs)  # 후속 질문은 원래 조사 화면에 이어 붙어 보인다 (2026-12-21)
     everything = len(runs)
     q = q.strip()
+    fresh = view.to_read(db, runs, _read_until(request, user), datetime.now()) if not q and not kind and page in ("", "1") else None  # 찾거나 걸러 볼 때는 목록만
     if q:
         runs = [r for r in runs if q.lower() in _search_text(r) or q.casefold() in view.headline(db, r).casefold()]
     counts = {code: sum(1 for r in runs if view.run_kind(r) == code) for code in view.RUN_KINDS}  # 구분 탭의 건수: 검색어를 적용한 목록 기준
@@ -121,7 +141,7 @@ def list_runs(request: Request, q: str = "", kind: str = "", page: str = "1", us
     picked = materials.counts_by_run(db, [r.id for r in pg.items])
     schedule = get_schedule(db)
     return render(request, "research/list.html", pg=pg, months=view.by_month([view.run_row(db, r, picked.get(r.id, 0), q) for r in pg.items]), q=q, kind=kind,
-                  tabs=_keep_tabs(ui.seg_tabs(request, "kind", list(view.RUN_KINDS.items()), counts, kind, total)), everything=everything, view=view,
+                  tabs=_keep_tabs(ui.seg_tabs(request, "kind", list(view.RUN_KINDS.items()), counts, kind, total)), everything=everything, view=view, fresh=fresh,
                   schedule_day=WEEKDAYS[schedule.weekday] if schedule.enabled else None, scope_counts=_tab_counts(db), scope_in_page=True)
 
 
@@ -249,7 +269,9 @@ def run_page(run_id: int, request: Request, user: User = Depends(require_user), 
         if not query and rep is not None and rep.status == "done":  # 끝난 답은 읽기 칸에 바로 편다
             query = f"?item={rep.id}-answer-0"
         return RedirectResponse(f"/research/runs/{root.run_id}{query}#fu-{rep.id if rep else ''}", status_code=303)
-    return _run_page(request, db, run)
+    response = _run_page(request, db, run)
+    _mark_read(request, response, user, run)
+    return response
 
 
 def _run_ctx(db: Session, run: ResearchRun, item: str = "") -> dict:

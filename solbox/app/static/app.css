@@ -2896,6 +2896,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .r-narrow { display: none; }
 .r-tools { margin-bottom: var(--s35); }
 .r-tools > .tool-search { flex: 1 1 200px; max-width: 300px; }
+.r-now .ns-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* 첫 시사점이 길면 두 줄까지 (전체는 title 과 그 화면) */
 .r-mon { margin-bottom: var(--s4); }
 .r-mon h2 { margin: 0 0 var(--s15); font-size: var(--fs-note); color: var(--ink-3); }
 .r-list { border: 0; overflow: hidden; border-top: 1px solid var(--line-2); }
