@@ -110,7 +110,7 @@ def test_winning_keeps_what_counts_in_sight(world, db):
     lost = _form(me.get(f"{url}/close?to=lost").text)
     assert _shown(lost) == ["reason", "note"] and "danger-fill" in lost
     r = me.post(f"{url}/close", data={**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "", "won_approved_on": "2020-12-30"})
-    assert "적으면 2020년 실적에 들어가요." in r.text  # 어느 해에 들어가는지 그 해로 말한다
+    assert r.status_code == 400 and 'value="2020-12-30"' in r.text  # 적은 날은 남는다. 어느 해 실적인지는 저장한 뒤의 알림이 말한다 (test_win_record)
 
 
 def test_leaving_the_date_blank_keeps_the_amount_as_a_guess(world, db):

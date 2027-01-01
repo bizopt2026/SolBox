@@ -135,7 +135,7 @@ def test_other_teams_records_leak_nowhere_on_home(app, db, monkeypatch):
     page = kim.get("/?opp=all").text
     assert "A팀할일" in page and "A팀기회" in page and re.search(r"전체<b>2</b>", page)
     page = kim.get("/").text
-    assert ">1억</a>" in _part(page, "h-won") and "모두 보기" in _part(page, "h-open") and re.search(r"1건</", _part(page, "h-open"))
+    assert ">1억 원</a>" in _part(page, "h-won") and "모두 보기" in _part(page, "h-open") and re.search(r"1건</", _part(page, "h-open"))
     boss = make_user(db, "boss", role="admin")
     boss_client = _login(app, boss.username)
     page = boss_client.get("/?opp=all").text

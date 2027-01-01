@@ -36,7 +36,7 @@ router = APIRouter(prefix="/research")
 
 ADMIN_PAGE = "/admin/research"
 JOB_KINDS = {"area": "research_area", "suggest": "research_suggest", QUESTION_KIND: QUESTION_JOB_KIND}  # 보고서 종류 -> 다시 시도할 AI 작업
-RUNNING_DELETE = "진행 중인 조사는 삭제할 수 없어요."
+RUNNING_DELETE = "진행 중인 조사는 지울 수 없어요."
 
 
 def _link(url: str) -> dict:
