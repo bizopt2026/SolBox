@@ -128,7 +128,7 @@ def create(
     mirror.sync(project)
     mirror.sync(project.customer)  # 고객 사본의 프로젝트 목록
     resync_objects(db, mirror, [project.bm])  # BM 사본의 따르는 프로젝트 목록
-    return once.done(notices.redirect(f"/projects/{project.id}", "created"))
+    return once.done(notices.redirect(f"/projects/{project.id}", "created.project"))
 
 
 @router.get("/{project_id}")

@@ -98,19 +98,22 @@ def test_manual_activity_form_preselects_the_link(user_client, world, param, fie
     assert _selected(page, field) == [obj.id]
     # 메모 화면은 같은 연결을 칩으로 보이고 숨은 칸으로 이어 보낸다
     memo = user_client.get(f"/activities/new?{param}={obj.id}").text
-    assert f'<input type="hidden" name="{param}" value="{obj.id}">' in memo and "에 연결해 저장해요" in memo
+    if param == "customer_id":  # 고객은 글로 보이고 "바꾸기"로 고친다 (입력 쉽게 3)
+        assert f'<option value="{obj.id}" selected>{obj.name}</option>' in memo and f'<span class="known-v">{obj.name}</span>' in memo
+    else:
+        assert f'<input type="hidden" name="{param}" value="{obj.id}">' in memo and "이 기록은 <span" in memo
 
 
 def test_invalid_prefill_is_ignored(user_client, world):
     for bad in ("abc", "99999", "-1", "1;2", ""):
         page = user_client.get(f"/activities/new?manual=1&customer_id={bad}&solution_id={bad}").text
         assert _selected(page, "customer_ids") == [] and _selected(page, "solution_ids") == []
-        assert "에 연결해 저장해요" not in user_client.get(f"/activities/new?customer_id={bad}").text
+        assert "이 기록은 <span" not in user_client.get(f"/activities/new?customer_id={bad}").text
 
 
 def test_save_raw_keeps_the_prefilled_link(user_client, db, world):
     r = user_client.post("/activities/raw", data={"raw_text": "메모", "customer_id": str(world.c_green.id), "solution_id": "99999"}, follow_redirects=False)
-    assert r.status_code == 303 and "notice=created" in nloc(r)
+    assert r.status_code == 303 and "notice=activity_created.0.0" in nloc(r)
     a = db.query(Activity).order_by(Activity.id.desc()).first()
     assert [c.id for c in a.customers] == [world.c_green.id] and a.solutions == []
 

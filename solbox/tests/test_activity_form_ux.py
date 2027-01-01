@@ -72,7 +72,7 @@ def test_draft_page_collapses_raw_memo(app, user_client, db, settings, fake_clau
     _run(app, settings)
     html = user_client.get(url).text
     assert re.search(r'<details class="formsec" id="raw-memo">', html)
-    assert "메모 원문" in html and 'class="row savebar"' in html
+    assert "메모 원문" in html and 'class="row savebar go"' in html
 
 
 def test_proposal_target_uses_same_picker(user_client, db):

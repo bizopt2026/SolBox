@@ -4,10 +4,28 @@
 {# 정리 폼 필드. 컨텍스트: f (값 묶음: kind, date, title, raw_text, summary_md, follow_ups, demand_signals,
    selected{solution,customer,project,partner: id 목록}, new_names{solutions,customers,partners: 이름 목록}),
    choices (연결 후보: solution, customer, project, partner 목록). #}
-{% from "_macros.html" import check_picker, text_field %}
+{% from "_macros.html" import check_picker, text_field, known, later %}
 {% from "activities/_draft_parts.html" import link_picker, fold_row %}{# compact: AI 초안은 고른 것과 AI가 채운 값만 글로 보이고 고치는 칸은 접는다 #}
 {% set fus = f.follow_ups or [] %}
 {% set dss = f.demand_signals or [] %}
+{# 칸을 놓는 차례 셋 (입력 쉽게 3, 2027-01-01). 칸은 모두 같고 놓는 자리만 다르다:
+   ask(칸마다 직접 적기) = 글 하나만 묻고 종류·날짜·고객은 글로, 나머지는 접힌 줄 / compact(AI 정리 확인) = 요약·할 일·니즈를 먼저 읽고 줄마다 고치기 / 고치기·오류로 다시 그린 초안 = 모두 펴서 #}
+{% set ask = ask | default(false) %}{% set compact = compact | default(false) %}
+{% set kind_box %}
+    <div class="fld"><label for="f-kind">종류</label>
+      <select id="f-kind" name="kind">
+        {% for code, name in labels.ACTIVITY_KINDS.items() %}<option value="{{ code }}" {{ "selected" if f.kind == code }}>{{ name }}</option>{% endfor %}
+      </select></div>
+{% endset %}
+{% set date_box %}
+    <div class="fld"><label for="f-date">{{ ont.prop("activity", "date") }}</label><input id="f-date" type="date" name="date" value="{{ f.date }}"></div>
+{% endset %}
+{% set title_box %}
+    <div class="fld grow"><label for="f-title">제목</label><input id="f-title" name="title" value="{{ f.title }}"></div>
+{% endset %}
+{% macro customer_box() %}{{ check_picker("customer_ids", ont.label("customer"), choices.customer, f.selected.customer) }}{% for amb in (f.ambiguous or {}).get("customer", []) %}
+  <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>{% endfor %}{% endmacro %}
+{% set asks_part %}
 {# 처음 보는 고객 (2027-01-01): 등록된 고객과 이어지지 않은 이름을 맨 위에서 묻는다. 스크립트 없이 고르기 칸 하나로 답한다. 규칙은 app/customer_links.py #}
 {% if f.customer_asks %}
 <section class="formsec cust-asks" id="new-customer" aria-labelledby="h-new-customer">
@@ -34,17 +52,18 @@
   {% endfor %}
 </section>
 {% endif %}
+{% endset %}
+{% set basic_part %}
 <section class="formsec">
   <h2>기본 정보</h2>
   <div class="fgrid three">
-    <div class="fld"><label for="f-kind">종류</label>
-      <select id="f-kind" name="kind">
-        {% for code, name in labels.ACTIVITY_KINDS.items() %}<option value="{{ code }}" {{ "selected" if f.kind == code }}>{{ name }}</option>{% endfor %}
-      </select></div>
-    <div class="fld"><label for="f-date">{{ ont.prop("activity", "date") }}</label><input id="f-date" type="date" name="date" value="{{ f.date }}"></div>
-    <div class="fld grow"><label for="f-title">제목</label><input id="f-title" name="title" value="{{ f.title }}"></div>
+    {{ kind_box }}
+    {{ date_box }}
+    {{ title_box }}
   </div>
 </section>
+{% endset %}
+{% set raw_part %}
 {# 원문 메모(필수)는 기본 정보 바로 밑 (UX 2026-12-02 F10: 맨 아래라 휴대폰에서 3천 px 아래에 있었다) #}
 {# 원문 메모 칸도 다른 칸처럼 오류를 칸 옆에 보인다 (베타 사전 점검 2026-11-27: 위쪽 알림만 뜨고 접힌 칸에는 표시가 없었다). 오류가 있으면 펼친다 #}
 {% set raw_err = error if (error is defined and error and error_field(error) == "raw_text") else none %}
@@ -54,17 +73,23 @@
   <summary><h2>원문 메모</h2></summary>
   {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, rows=10, wide=true, error=raw_err, label_sr=true, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
 </details>{% else %}<section class="formsec" id="raw-memo">
-  <h2>원문 메모 <span class="req">꼭 적기</span></h2>{# 필수 표시는 text_field 와 같은 빨간 * (6차 비평 F14) #}
-  {{ text_field("원문 메모", "raw_text", f.raw_text, required=true, native_required=true, rows=10, wide=true, error=raw_err, label_sr=true, help="미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
+  {% if not ask %}<h2>원문 메모 <span class="req">꼭 적기</span></h2>{% endif %}{# 필수 표시는 text_field 와 같은 빨간 * (6차 비평 F14) #}
+  {{ text_field("어떤 이야기를 했나요?" if ask else "원문 메모", "raw_text", f.raw_text, required=true, native_required=true, rows=10, wide=true, error=raw_err, label_sr=not ask, help="짧아도 괜찮아요. 나중에 AI가 이 글로 정리해요." if ask else "미팅·통화에서 적은 메모 그대로예요. 칸을 직접 채워도 원문은 짧게라도 남겨 주세요 (나중에 정리본을 다시 만들 때 써요).") }}
 </section>{% endif %}
+{% endset %}
+{% set links_part %}
 {# 연결(고객·솔루션·영업기회 …)은 원문 메모 바로 밑: 누구와의 기록인지 먼저 정한다 (재비평 F11: 폼 맨 끝에 있었다) #}
 <section class="formsec">
-  <h2>연결</h2>
+  <h2>{{ "이어질 것" if ask or compact else "연결" }}</h2>
   {% if compact %}{% set who = choices.customer | selectattr("id", "in", f.selected.customer) | list %}{% set near_ids = {"opportunity": who | map(attribute="opportunities") | sum(start=[]) | map(attribute="id") | list, "project": who | map(attribute="projects") | sum(start=[]) | map(attribute="id") | list} %}{% endif %}
+  {% set fields = ont.activity_form_link_fields() | rejectattr(0, "equalto", "customer" if ask or compact else "") | list %}
+  {% set told = namespace(now=[], later=[]) %}{% for x in fields %}{% if not compact or f.selected[x[0]] or near_ids.get(x[0]) or (f.ambiguous or {}).get(x[0]) %}{% set told.now = told.now + [x] %}{% else %}{% set told.later = told.later + [x] %}{% endif %}{% endfor %}{# AI 정리 확인: 고른 것이 없고 알릴 것도 없는 연결은 한 줄에 모은다 #}
+  {% for group in (told.now, told.later) if group %}
+  {% if loop.index == 2 or (compact and not told.now) %}<details class="known more-links" data-known><summary><span class="known-l">더 잇기</span> <span class="known-v muted">{{ group | map(attribute=1) | join(" · ") }}</span> <span class="known-go">고르기</span></summary>{% endif %}
   <div class="link-pickers">
-  {% for key, title, field in ont.activity_form_link_fields() %}
+  {% for key, title, field in group %}
   <div class="link-picker">
-  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "고른 고객의 " ~ ("진행 중인 " if key == "opportunity") ~ title ~ "예요", (choices.opportunity | selectattr("closed") | map(attribute="id") | list) if key == "opportunity" else (), "이 고객의 진행 중인 건이 하나라 골라 두었어요. " ~ ("니즈 " ~ f.demand_signals | length ~ "건도 함께 붙어요. " if f.demand_signals else "") ~ "아니면 체크를 빼 주세요." if key == "opportunity" and f.auto_opportunity else "") }}
+  {% if compact %}{% set near = near_ids[key] if key in near_ids else [] %}{{ link_picker(field, title, choices[key], f.selected[key], near, "이 고객의 " ~ ("진행 중인 " if key == "opportunity") ~ title, (choices.opportunity | selectattr("closed") | map(attribute="id") | list) if key == "opportunity" else (), "이 고객의 진행 중인 건이 하나라 골라 두었어요. " ~ ("니즈 " ~ f.demand_signals | length ~ "건도 함께 붙어요. " if f.demand_signals else "") ~ "아니면 체크를 빼 주세요." if key == "opportunity" and f.auto_opportunity else "") }}
   {% else %}{{ check_picker(field, title, choices[key], f.selected[key]) }}{% endif %}
   {% for amb in (f.ambiguous or {}).get(key, []) %}
   <p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 위 목록에서 맞는 항목을 직접 선택해 주세요.</p>
@@ -72,7 +97,11 @@
   </div>
   {% endfor %}
   </div>
+  {% if loop.index == 2 or (compact and not told.now) %}</details>{% endif %}
+  {% endfor %}
   {% if f.contacts is not none %}
+  {% if compact %}{% set here = (f.contacts.options | selectattr("checked") | map(attribute="label") | list) + (f.contacts.new_people | selectattr("checked") | map(attribute="label") | list) %}{% set more_people = f.contacts.new_people | rejectattr("checked") | map(attribute="label") | list %}<details class="known" data-known{% if f.contacts.ambiguous %} open{% endif %}>
+  <summary><span class="known-l">{{ ont.prop("activity", "contacts") }}</span> <span class="known-v">{% if here %}{{ here | join(", ") }}{% else %}<span class="muted">안 골랐어요</span>{% endif %}{% if f.contacts.new_people | selectattr("checked") | list %}<small>{{ f.contacts.new_people | selectattr("checked") | map(attribute="label") | join(", ") }}: 저장하면 새 담당자로 더해요</small>{% endif %}{% if more_people %}<small>회의에 나온 새 사람: {{ more_people | join(", ") }}</small>{% endif %}</span> <span class="known-go">{{ "바꾸기" if here else "고르기" }}</span></summary>{% endif %}
   <div class="attendee-picker" id="attendees">
     <input type="hidden" name="contact_field" value="1">
     <fieldset class="picker" data-field="contact_ids">
@@ -86,7 +115,7 @@
     {% if f.contacts.new_people %}<div class="new-people"><p class="muted">회의에 나왔지만 아직 담당자가 아닌 사람이에요. 체크하면 담당자로 더하고 이어요.</p>
       {% for p in f.contacts.new_people %}<label class="check"><input type="checkbox" name="new_people" value="{{ p.value }}"{% if p.checked %} checked{% endif %}> + {{ p.label }} <span class="muted">(새 담당자: {{ p.company }})</span></label>{% endfor %}</div>{% endif %}
     {% if f.contacts.options or f.contacts.new_people %}<p class="muted help">{% if f.contacts.draft %}AI가 회의 메모에서 찾은 참석자 중 이 회사 담당자와 이름이 정확히 맞는 사람은 미리 골라 두었어요. {% endif %}저장하면 이 활동 기록에 이어진 {{ ont.label("opportunity") }}에도 담당자로 이어져요. 고객을 바꿨다면 저장할 때 그 고객의 담당자만 남아요.</p>{% endif %}
-  </div>
+  </div>{% if compact %}</details>{% endif %}
   {% endif %}
   {% if f.auto_opportunity %}<input type="hidden" name="auto_opportunity" value="{{ f.auto_opportunity }}">{% endif %}
   <input type="hidden" name="opportunity_ids" value=""><!-- 영업기회를 모두 풀어도 이 칸은 온다: 칸이 아예 안 오면 (이 칸이 없던 옛 화면) 연결을 그대로 둔다 -->
@@ -111,14 +140,18 @@
     </div>
   </details>
 </section>
+{% endset %}
+{% set summary_part %}
 {# 정리본·고객 니즈는 비어 있으면 접는다 (6차 F25: 손으로 쓰는 폼이 길었다). 원문 메모 칸의 이름은 펼침 제목과 겹쳐 화면 읽기용으로만 #}
-{% if compact and f.summary_md %}<section class="formsec" id="summary-read" aria-labelledby="h-summary-read"><h2 id="h-summary-read">{{ ont.prop("activity", "summary_md") }}</h2><div class="md">{{ f.summary_md | md }}</div></section>{% endif %}
-<details class="formsec" id="summary-sec"{% if f.summary_md and not compact %} open{% endif %}>
-  <summary><h2>{{ ont.prop("activity", "summary_md") }} {{ "고치기" if compact and f.summary_md else "(선택)" }}</h2></summary>
+{% set read = compact and f.summary_md %}
+{% if read %}<section class="formsec read-sec" id="summary-read" aria-labelledby="h-summary-read"><h2 id="h-summary-read">{{ ont.prop("activity", "summary_md") }}</h2><div class="md">{{ f.summary_md | md }}</div>{% endif %}
+<details class="{{ "row-edit" if read else "formsec" }}" id="summary-sec"{% if f.summary_md and not compact %} open{% endif %}>
+  <summary{% if read %} aria-label="{{ ont.prop("activity", "summary_md") }} 고치기"{% endif %}>{% if read %}고치기{% else %}<h2>{{ ont.prop("activity", "summary_md") }} (선택)</h2>{% endif %}</summary>
   <textarea name="summary_md" rows="10" aria-label="{{ ont.prop('activity', 'summary_md') }}">{{ f.summary_md }}</textarea>
   <p class="help muted">마크다운으로 적을 수 있어요 (## 제목, - 목록).</p>
-</details>
-
+</details>{% if read %}</section>{% endif %}
+{% endset %}
+{% set rows_part %}
 {% if rows_locked %}<p class="help">후속 조치와 고객 니즈는 기록한 사람이 회의록을 확인할 때 저장돼요.</p>{% else %}
 <section class="formsec">
   <h2>후속 조치</h2>
@@ -152,13 +185,15 @@
     </div>
     {% if compact %}</details>{% endif %}
   </div>
-  <p class="help muted">담당은 목록에서 고르면 그 사람의 "내 할 일"에 모여요. 회사 밖 사람은 이름을 그대로 적어요.</p>
+  {% if not compact %}<p class="help muted">담당은 목록에서 고르면 그 사람의 "내 할 일"에 모여요. 회사 밖 사람은 이름을 그대로 적어요.</p>{% endif %}
   <datalist id="fu-owner-list">{% for n in choices.user or [] %}<option value="{{ n }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="fu-rows"{% if compact %} hidden{% endif %}>+ 후속 조치 추가</button></div>
 </section>
 
-<details class="formsec" id="needs-sec"{% if dss %} open{% endif %}>
-  <summary><h2>{{ ont.prop("activity", "demand_signals") }} (선택)</h2></summary>
+{% set open_needs = compact and dss %}{% if open_needs %}<section class="formsec" id="needs-sec">
+  <h2>{{ ont.prop("activity", "demand_signals") }}</h2>
+{% else %}<details class="formsec" id="needs-sec"{% if dss %} open{% endif %}>
+  <summary><h2>{{ ont.prop("activity", "demand_signals") }} (선택)</h2></summary>{% endif %}
   <div id="ds-rows" class="rows">
     {% for ds in dss %}
     {% if compact %}{% call fold_row("ds_content", ds.content, [("ds_customer", "고객", ds.customer, "적지 않음"), ("ds_field", "분야", need_field_name(ds.field_id), "정하지 않음")]) %}
@@ -190,9 +225,42 @@
   {# 고른 고객이 목록 맨 앞에 오게 (고르기 쉬움) #}
   <datalist id="ds-customer-list">{% for c in _picked %}<option value="{{ c.name }}">{% endfor %}{% for c in choices.customer if c not in _picked %}<option value="{{ c.name }}">{% endfor %}</datalist>
   <div><button type="button" class="small" data-add-row="ds-rows"{% if compact %} hidden{% endif %}>+ {{ ont.prop("activity", "demand_signals") }} 추가</button></div>
-</details>{% endif %}
-
-
-
-
-
+{{ "</section>" | safe if open_needs else "</details>" | safe }}{% endif %}
+{% endset %}
+{% set who_names = choices.customer | selectattr("id", "in", f.selected.customer) | map(attribute="name") | join(", ") %}
+{% if ask %}
+{{ asks_part }}
+{{ raw_part }}
+<div class="fgrid">
+  {% call known("종류", labels.ACTIVITY_KINDS.get(f.kind), "kind") %}{{ kind_box }}{% endcall %}
+  {% call known("날짜", (f.date | kdate_text) ~ (" (오늘)" if f.date == today_iso else "") if f.date else "", "date") %}{{ date_box }}{% endcall %}
+  {% call known("고객", who_names or "아직 안 골랐어요", "customer_ids", none, "바꾸기" if who_names else "고르기") %}{{ customer_box() }}{% endcall %}
+</div>
+{% set ns = namespace(filled=["제목 " ~ f.title if f.title else ""]) %}{% for key, title, field in ont.activity_form_link_fields() if key != "customer" and f.selected[key] %}{% set ns.filled = ns.filled + [title ~ " " ~ (f.selected[key] | length) ~ "건"] %}{% endfor %}
+{% set filled = ns.filled + [ont.prop("activity", "summary_md") if f.summary_md else "", "후속 조치 " ~ (fus | length) ~ "건" if fus else "", ont.prop("activity", "demand_signals") ~ " " ~ (dss | length) ~ "건" if dss else ""] %}
+{% set rest %}<div class="more-secs"><div class="fgrid">{{ title_box }}</div>
+{{ links_part }}
+{{ summary_part }}
+{{ rows_part }}</div>{% endset %}
+{{ later("제목 · 이어질 것 · " ~ ont.prop("activity", "summary_md") ~ " · 후속 조치 · " ~ ont.prop("activity", "demand_signals"), rest, filled | select | list, (), none, error is defined and error) }}
+{% elif compact %}
+{{ asks_part }}
+<section class="formsec" id="basics"><h2 class="sr-only">기본 정보</h2>
+<div class="fgrid">
+  {{ link_picker("customer_ids", ont.label("customer"), choices.customer, f.selected.customer) }}{% for amb in (f.ambiguous or {}).get("customer", []) %}<p class="muted ambiguous-hint">“{{ amb.name }}”: 여러 항목과 비슷해요: {{ amb.candidates | join(", ") }} — 고객에서 맞는 항목을 직접 선택해 주세요.</p>{% endfor %}
+  {% call known("날짜", f.date | kdate_text if f.date else "", "date") %}{{ date_box }}{% endcall %}
+  {% call known("종류", labels.ACTIVITY_KINDS.get(f.kind), "kind") %}{{ kind_box }}{% endcall %}
+  {% call known("제목", f.title or "(제목 없음)", "title") %}{{ title_box }}{% endcall %}
+</div></section>
+{{ summary_part }}
+{{ rows_part }}
+{{ links_part }}
+{{ raw_part }}
+{% else %}
+{{ asks_part }}
+{{ basic_part }}
+{{ raw_part }}
+{{ links_part }}
+{{ summary_part }}
+{{ rows_part }}
+{% endif %}

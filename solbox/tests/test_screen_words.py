@@ -79,12 +79,12 @@ def _create(w, opps=(), needs=("전기료를 줄이고 싶다",), customer=None)
 def test_needs_of_a_new_record_follow_the_picked_opportunity(world, db):
     o = _opp(db, world)
     r = _create(world, [o], ("전기료", "주차"))
-    assert "created_needs.2" in nloc(r)
+    assert "activity_created.0.2.2" in nloc(r)
     db.expire_all()
     a = db.query(Activity).one()
     assert [n.opportunity_id for n in a.needs] == [o.id, o.id]
     page = world["me"].get(r.headers["location"]).text
-    assert "니즈 2건도 고른 영업기회에 붙였어요." in page and ">되돌리기</button>" in page and "영업기회에 이어졌어요" in _strip(page)
+    assert "활동 기록과 고객 니즈 2건을 저장했어요. 니즈 2건은 고른 영업기회에 붙였어요. 이어서 할 일은 아래에 있어요." in page and ">되돌리기</button>" in page and "영업기회에 이어졌어요" in _strip(page)
     undo = _fields(page, f"/activities/{a.id}/attach/undo")
     world["me"].post(f"/activities/{a.id}/attach/undo", data=undo)
     db.expire_all()
@@ -98,7 +98,7 @@ def test_needs_wait_when_it_is_not_clear_which(world, db):
     db.commit()
     for picked in ([one, two], [], [lost]):
         r = _create(world, picked)
-        assert "created_needs" not in nloc(r) and "created" in nloc(r)
+        assert nloc(r).endswith("activity_created.0.1")
     db.expire_all()
     assert [n.opportunity_id for n in db.query(CustomerNeed)] == [None, None, None]
 
@@ -111,7 +111,7 @@ def test_hidden_opportunity_is_never_bound(world, db):
     db.commit()
     r = _create(world, [o])
     db.expire_all()
-    assert "created_needs" not in (r.headers.get("location") or "") and all(n.opportunity_id is None for n in db.query(CustomerNeed))
+    assert not re.search(r"activity_created\.0\.1\.\d", r.headers.get("location") or "") and all(n.opportunity_id is None for n in db.query(CustomerNeed))
 
 
 # ---- 고객 상세의 니즈, 공고 기관 ----

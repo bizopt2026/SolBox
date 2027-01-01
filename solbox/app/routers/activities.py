@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/activities")
 
 MEMO_REQUIRED = ui.FieldError("메모를 쓰거나 텍스트 파일(.txt, .md)을 골라 주세요.", "raw_text")  # 다른 길도 알린다 (UX 2026-12-02 F17)
-RAW_REQUIRED = ui.FieldError("원문 메모를 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
+RAW_REQUIRED = ui.FieldError("어떤 이야기를 했는지 적어 주세요. 짧아도 괜찮아요.", "raw_text")  # 칸을 직접 채우는 폼에는 파일 칸이 없다 (6차 비평 F12)
 BAD_MEMO_FILE = "텍스트 파일(.txt, .md)만 올릴 수 있어요."
 
 
@@ -181,7 +181,7 @@ def _form_page(request: Request, db: Session, values: dict, activity: Activity |
     apart = activity is not None and minutes.has_transcript(db, activity)  # 전사록을 본인만 보게 따로 둔 기록: 원문 칸을 그리지 않는다
     return render(
         request, "activities/form.html", status_code=409 if conflict else 400 if error else 200,
-        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict,
+        activity=activity, f=values, choices=_choices(db, request.state.user, values["selected"]), error=error, conflict=conflict, today_iso=date.today().isoformat(),
         transcript_apart=apart, transcript_mine=apart and activity.created_by_id == request.state.user.id, reviewing=minutes.can_review(request.state.user, activity) if activity is not None else False, rows_locked=minutes.rows_locked(request.state.user, activity), need_fields=sfields.active_fields(db),
     )
 
@@ -306,7 +306,8 @@ def _save(request, db, user, mirror, activity: Activity | None, raw_text, memo_f
         _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity, old)
     review_linked(db, activity, user, request)
-    response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""), f"created_needs.{len(bound.needs)}" if bound else "created" if is_new else "saved")
+    response = notices.redirect(f"/activities/{activity.id}" + (f"?{activity_attach.PARAM}={bound.text()}" if bound else ""),
+                                f"activity_created.{len(activity.follow_ups)}.{len(activity.needs)}" + (f".{len(bound.needs)}" if bound else "") if is_new else "saved")
     return once.done(response) if once is not None else response
 
 
@@ -442,7 +443,7 @@ def save_raw(
     _link_chat(db, user, chat_message, activity)
     sync_all(mirror, activity)
     review_linked(db, activity, user, request)
-    return once.done(notices.redirect(f"/activities/{activity.id}", "created"))
+    return once.done(notices.redirect(f"/activities/{activity.id}", "activity_created.0.0"))
 
 
 def _own_memo(db: Session, user: User, memo_id):

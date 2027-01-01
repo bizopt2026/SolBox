@@ -770,6 +770,31 @@ def history_rows(db: Session, opp: Opportunity, today) -> list[dict]:
     return rows
 
 
+QUICK_FIELDS = ("amount", "expected_close", "owner_user_id")  # 상세의 핵심 정보에서 바로 고치는 칸 (2027-01-01)
+
+
+def stored_text(opp: Opportunity, field: str) -> str:
+    """이력(`opportunity_field_changes`)과 같은 글로 쓴 지금 값. 없으면 빈 글."""
+    value = getattr(opp, field)
+    return "" if value is None else value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def same_lines(typed: str, stored: str | None) -> str:
+    """여러 줄 글의 줄바꿈 모양을 맞춘다. 브라우저가 줄바꿈만 다르게 보낸 글은 저장된 글 그대로 돌려줘서, 고치지 않은 칸에 변경 이력이 남지 않게 한다."""
+    plain = typed.replace("\r\n", "\n").replace("\r", "\n")
+    return stored if stored is not None and stored.replace("\r\n", "\n").replace("\r", "\n").strip() == plain.strip() else plain
+
+
+def quick_undo(opp: Opportunity, field: str, user: User) -> tuple[str, str] | None:
+    """방금 바로 고친 칸의 "되돌리기": (칸, 폼에 넣을 옛 값). 그 칸의 마지막 이력이 내가 바꾼 것이고 지금 값과 같을 때만."""
+    if field not in QUICK_FIELDS:
+        return None
+    last = max((ch for ch in opp.field_changes if ch.field == field), key=lambda ch: (ch.changed_at, ch.id), default=None)
+    if last is None or last.changed_by_id != user.id or last.new_value != stored_text(opp, field):
+        return None
+    return field, last.old_value
+
+
 def stage_dates(opp: Opportunity) -> dict:
     """단계마다 마지막으로 들어간 날 {단계: 날짜} (단계 길의 작은 글). 만들 때의 첫 단계는 만든 날의 이력 줄에서 나온다. 이력이 없는 옛 기록은 비어 있다."""
     return {ch.to_stage: ch.changed_at.date() for ch in sorted(opp.stage_changes, key=lambda c: (c.changed_at, c.id)) if ch.to_stage and ch.changed_at}

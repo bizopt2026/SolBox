@@ -283,7 +283,7 @@
 
 {# 만들기 화면의 접힌 줄 "나중에 채워도 돼요" (입력 쉽게 2027-01-01, 그전 이름은 "더 적기"). 접혀 있어도 안의 값은 그대로 보낸다. 채워진 값이 있으면 펴는 대신
    "채운 칸 N개: 금액 3억 · 고객 니즈 2건" 으로 말한다. 접힌 안을 고치면 app.js 가 이 줄을 다시 센다 (낡은 값을 말하지 않게). fix = 이 안에서 고칠 칸 수 #}
-{% macro more_summary(names, filled=(), fix=0) %}<summary><span class="more-t">나중에 채워도 돼요</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
+{% macro more_summary(names, filled=(), fix=0, title="나중에 채워도 돼요") %}<summary><span class="more-t">{{ title }}</span>{% if fix %} <b class="more-fix">고칠 칸 {{ fix }}곳</b>{% endif %} {% if filled %}<span class="muted more-filled">채운 칸 {{ filled | length }}개: {{ filled | join(" · ") }}</span>{% else %}<span class="muted">{{ names }}</span>{% endif %}</summary>{% endmacro %}
 
 {# 그 접힌 줄과 안의 칸. body = {% set rest %}…{% endset %} 로 모은 칸들, first = 접히지 않고 보이는 칸의 이름들 (오류가 그 밖의 칸이면 서버가 펴서 보낸다: 스크립트가 없어도 고칠 칸이 보인다).
    edit = 고치기 화면이면 접지 않고 그대로 보인다 #}
@@ -293,6 +293,16 @@
     {{ more_summary(names, () if is_open else filled, 1 if at and at not in first else 0) }}
     {{ body }}
   </details>{% endif %}
+{% endmacro %}
+
+{# 긴 화면(고치기, 계약)의 접힌 묶음 (입력 쉽게 2, 2027-01-01): 줄에 묶음 이름과 채워진 값을 말하고, 접혀 있어도 안의 값은 그대로 보낸다 (고치기에서 접힌 칸의 값이 저장 때 지워지지 않는다).
+   fields = 안의 칸 이름들. 오류가 그 칸이면 서버가 펴서 보낸다 (어느 칸인지 모르는 오류도). open = 펴서 여는 다른 까닭 (남이 먼저 고쳤을 때처럼 값을 봐야 할 때) #}
+{% macro fold(title, names, body, filled=(), fields=(), error=none, open=false, id=none) %}
+{% set at = error_field(error) if error else none %}{% set bad = error and (at in fields or not at) %}
+<details class="formsec form-more"{% if id %} id="{{ id }}"{% endif %}{% if open or bad %} open{% endif %}>
+    {{ more_summary(names, () if open or bad else filled, 1 if bad and at else 0, title) }}
+    {{ body }}
+  </details>
 {% endmacro %}
 
 {# 이미 아는 값 (고객·담당·날짜): 묻지 않고 글로 보이고 "바꾸기" 를 누르면 그 줄이 칸으로 바뀐다. 칸은 늘 이 안에 있어 접혀 있어도 그대로 보낸다 (스크립트 없이도 펴진다).

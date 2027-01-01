@@ -191,7 +191,7 @@ def test_draft_picks_the_only_open_opportunity_and_says_so(world, db):
     db.commit()
     page = _draft(db, world, world["customer"].name)
     shown, box = _open_text(page)
-    assert re.search(rf'value="{o.id}" checked', shown) and "하나라 골라 두었어요" in shown
+    assert re.search(rf'value="{o.id}" checked', shown) and "하나라 골라 두었어요" in page.split('data-field="opportunity_ids"', 1)[0].rsplit("<summary>", 1)[1]  # 접힌 줄에서 까닭까지 읽힌다
     assert "지난 건" not in shown and "지난 건" in box and "끝난 건" in box and not re.search(rf'value="{lost.id}" checked', box)
     assert f'name="auto_opportunity" value="{o.id}"' in page
 
