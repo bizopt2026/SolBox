@@ -422,7 +422,7 @@ def test_preview_picks_the_field(user_client, db):
     assert f'data-rev="{guards.rev_of(s)}"' in pick and f'<option value="{a}" selected>환경' in pick and f'value="{empty}">빈 분야' in pick
     assert f'data-saved="{a}"' in pick
     assert re.search(r"<button[^>]* data-ov-save disabled>수정</button>", page) and f"/solutions/{s.id}/edit" not in page, "미리보기의 수정은 그 자리에서 저장한다 (바꾼 것이 없으면 잠김)"
-    assert f'href="/solutions/{s.id}"' in page and f'href="/solutions/{s.id}/edit">수정</a>' in user_client.get(f"/solutions/{s.id}").text, "다른 값은 상세 → 수정"
+    assert f'href="/solutions/{s.id}"' in page and f'href="/solutions/{s.id}/edit">고치기</a>' in user_client.get(f"/solutions/{s.id}").text, "다른 값은 상세 → 고치기"
     assert "옛 분야" not in pick and '<option value="">(분야 미지정)' in pick and '<label for="ov-field">' in page
 
 

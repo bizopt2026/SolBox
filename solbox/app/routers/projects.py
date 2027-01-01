@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, selectinload
 
 from app.idparse import parse_id
-from app import new_customer, next_step, ontology, opportunities as opps, relations, ui
+from app import money, new_customer, next_step, ontology, opportunities as opps, relations, ui
 from app import guards, notices
 from app.db import get_db
 from app.guards import Once, Rev, form_once, rev_form
@@ -136,12 +136,13 @@ def create(
 @router.get("/{project_id}")
 def detail(project_id: int, request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     project = get_or_404(db, Project, project_id)
+    ns, opp = next_step.for_projects(db, user, [project]).get(project.id), opps.opportunity_of_project(db, project)
     return render(
-        request, "projects/detail.html", project=project,
-        **relations.page_related(db, project, user),
-        opportunity=opps.opportunity_of_project(db, project),
+        request, "projects/detail.html", project=project, today=date.today(), money=money,
+        **relations.without_strip_actions(relations.page_related(db, project, user), ns),
+        opportunity=opp, win_tasks=[t for t in next_step.won_state(db, user, opp) if t.code != "project"] if opp is not None and opp.stage == ontology.OPPORTUNITY_STAGE_WON else [],  # 볼 수 없는 영업기회면 빈 목록
         can_delete=can_delete(user, project), meta=ui.stamp_info(db, project),
-        ns=next_step.for_projects(db, user, [project]).get(project.id), flow_steps=next_step.flow(db, user, project),
+        ns=ns,
     )
 
 

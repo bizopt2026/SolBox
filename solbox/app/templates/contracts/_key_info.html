@@ -1,0 +1,23 @@
+{# 계약 상세의 핵심 정보 (새 모양 2027-01-01). 빈 값은 빼지 않고 주황 "확인 필요"로: 계약서를 보고 채워야 하는 칸이다. 값: c, counterparty, parties, amount, user_names, edit, today #}
+{% macro row(name, label, value, must=true) %}{% if value or must %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="need-it">확인 필요</span>{% endif %}</dd></div>{% endif %}{% endmacro %}
+{% set party_v %}{% if c.customer %}<a href="/customers/{{ c.customer_id }}">{{ c.customer.name }}</a> <small class="muted">고객</small>{% elif c.partner %}<a href="/partners/{{ c.partner_id }}">{{ c.partner.name }}</a> <small class="muted">파트너</small>{% endif %}{% endset %}
+{% set others_v %}{% for p in parties %}<a href="/{{ "customers" if p.kind == "customer" else "partners" }}/{{ p.ref }}">{{ p.name or "(지워진 기록)" }}</a>{% if p.role %} <small class="muted">{{ p.role }}</small>{% endif %}{{ ", " if not loop.last }}{% endfor %}{% endset %}
+{% set signed = c.status in ont.CONTRACT_STATUS_GROUPS["active"] %}
+<section class="card key-info" aria-labelledby="c-basic">
+  <div class="card-head"><h2 id="c-basic">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">고치기</a></div>
+  <dl class="ki">
+    {{ row("status", ont.prop("contract", "status"), ont.CONTRACT_STATUSES.get(c.status, c.status)) }}
+    {{ row("party", ont.prop("contract", "party"), party_v | trim) }}
+    {{ row("extra_parties", ont.prop("contract", "extra_parties"), others_v | trim, false) }}
+    {{ row("amount", ont.prop("contract", "amount"), amount) }}
+    {{ row("period", "기간", (ui.short_date(c.start_on, today) ~ " ~ " ~ ui.short_date(c.end_on, today)) if c.start_on and c.end_on else (ui.short_date(c.start_on, today) ~ "부터") if c.start_on else ("~ " ~ ui.short_date(c.end_on, today)) if c.end_on else "") }}
+    {{ row("signed_on", ont.prop("contract", "signed_on"), ui.short_date(c.signed_on, today) if c.signed_on else "", signed) }}
+    {{ row("kind", ont.prop("contract", "kind"), ont.CONTRACT_KINDS.get(c.kind)) }}
+    {{ row("our_role", ont.prop("contract", "our_role"), ont.CONTRACT_ROLES.get(c.our_role)) }}
+    {{ row("payment_terms", ont.prop("contract", "payment_terms"), c.payment_terms) }}
+    {{ row("auto_renew", ont.prop("contract", "auto_renew"), {true: "자동 갱신", false: "자동 갱신 아님"}.get(c.auto_renew, "") ~ ((" · 해지 통지 " ~ c.notice_days ~ "일 전") if c.notice_days is not none else "")) }}
+    {{ row("termination_note", ont.prop("contract", "termination_note"), c.termination_note, false) }}
+    {{ row("owner", ont.prop("contract", "owner"), (user_names.get(c.owner_user_id) or "") ~ ((" · 검토 " ~ c.reviewers) if c.reviewers else "")) }}
+    {{ row("memo", ont.prop("contract", "memo"), c.memo, false) }}
+  </dl>
+</section>

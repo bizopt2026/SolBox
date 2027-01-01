@@ -48,6 +48,7 @@ STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
 STAGE_HOLD = "hold"
 STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가는 단계 (보류는 따로)
+STAGE_SHORT = {"intake": "접수", "tapping": "반응 확인", "survey": "수요조사", "boxed": "준비됨"}  # 휴대폰의 단계 길에만 쓰는 짧은 이름
 
 ACTIVITY_KINDS = {  # 활동 종류
     "meeting": "회의",
@@ -942,7 +943,7 @@ _TYPE_LIST = [
                "termination_note": "갱신·해지 조건", "owner": "BD 담당", "reviewers": "법무·기술 검토자", "waiting_to": "회신 받을 곳",
                "waiting_what": "보낸 것", "waiting_since": "보낸 날", "storage_note": "보관 조건", "memo": "메모", "parent": "원 계약",
                "signed_on": "계약일", "payment_terms": "대금 지급 조건", "special_notes": "특이사항", "source_file": "계약서 파일", "orderer": "발주처",
-               "versions": "계약서 버전", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
+               "versions": "받은 계약서", "requests": "요청 자료", "attachments": "첨부", "review_log": "검토 이력", "opportunities": "영업기회", "projects": "프로젝트"},
         description="파트너·고객과 맺는 계약 한 건을 담아요. 수주한 뒤 계약서를 올리면 기본 항목은 채우고 특이사항은 요약해요. 견적·정산은 담지 않아요",
     ),
     ObjectType(
@@ -1999,7 +2000,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
-    "contract": ("계약서 버전·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
+    "contract": ("받은 계약서·검토 의견·요청 자료·첨부·이력이 함께 지워져요.", "영업기회·프로젝트와의 연결이 풀려요 (그 기록들은 남아요).",
                  "이 계약을 원 계약으로 가리키던 변경 계약은 남고 원 계약 칸만 비워져요."),
     "bm": ("솔루션과의 연결이 풀려요 (솔루션은 남아요).", "변경 이력(구분·개발 단계·운영 상태)이 함께 지워져요."),
     "customer_need": ("이 니즈 한 줄과 상태 이력이 지워져요. 묶여 있던 영업기회에서도 빠져요 (영업기회는 남아요).",

@@ -13,7 +13,7 @@
       <td class="col-sec">{{ picks }}</td>
       <td class="col-sec c-one">{{ ont.NEED_STATUSES.get(st, st) }}</td>
       <td class="col-sec">{% if n.activity %}<a href="/activities/{{ n.activity_id }}">{{ source_label(n) }}</a>{% else %}<span class="muted">{{ source_label(n) }}</span>{% endif %}</td>
-      <td class="col-sec">{% if n.opportunity_id and opp_names.get(n.opportunity_id) %}<a href="/opportunities/{{ n.opportunity_id }}">{{ opp_names[n.opportunity_id] }}</a>{% elif nexts.get(n.id) and nexts[n.id].code == "make" and st in ("new", "reviewing") %}<a class="next-link" href="{{ nexts[n.id].primary.href }}" aria-label="영업기회 만들기: {{ title_of(n) | truncate(60) }}">영업기회 만들기</a>{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec">{% if n.opportunity_id and opp_names.get(n.opportunity_id) %}<a href="/opportunities/{{ n.opportunity_id }}">{{ opp_names[n.opportunity_id] }}</a>{% elif n.opportunity_id is none and n.customer_id and st in ("new", "reviewing") %}<a href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}" aria-label="{{ title_of(n) }} · 영업기회 만들기">영업기회 만들기</a>{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num" title="{{ kdate(n.created_at.date()) }}">{{ ui.short_date(n.created_at.date(), today) }}</td>
     </tr>
   {% endfor %}
