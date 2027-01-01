@@ -145,7 +145,7 @@ def stored(db):
 def test_list_detail_and_links(db, user_client):
     lamp, net = stored(db)
     html = user_client.get("/bid-plans").text
-    assert "○○시 스마트 가로등 전기공사" in html and "2027.03" in html and "32.5억" in html
+    assert "○○시 스마트 가로등 전기공사" in html and "2027.03" in html and "32억 5천만 원" in html
     assert 'href="/bids/' in html and 'data-code="noticed"' in html
     assert 'aria-current="page"' in html and "/bid-plans" in html  # 입찰 공고 ↔ 발주계획 보기 전환
     assert "가로등" not in user_client.get("/bid-plans?view=noticed").text

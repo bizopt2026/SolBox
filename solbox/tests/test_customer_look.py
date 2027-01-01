@@ -46,10 +46,10 @@ def test_the_big_words_of_each_state(db, world):
     db.commit()
     assert _says(_page(world)) == ("니즈 2건", "니즈를 영업기회로 만들어요")
     _opp(db, world, name="좋아요. 가자", amount=EOK, stage="negotiating")
-    assert _says(_page(world)) == ("진행 중 1건 · 협상 · 1억", '"좋아요. 가자"를 이어 가요')
+    assert _says(_page(world)) == ("진행 중 1건 · 협상 · 1억 원", '"좋아요. 가자"를 이어 가요')
     _opp(db, world, name="둘째", amount=3 * EOK)
     html = _page(world)
-    assert _says(html) == ("진행 중 2건 · 4억", "진행 중인 영업기회를 이어 가요") and len(_blue(html)) == 1
+    assert _says(html) == ("진행 중 2건 · 4억 원", "진행 중인 영업기회를 이어 가요") and len(_blue(html)) == 1
 
 
 def test_one_button_for_making_an_opportunity_and_the_word_for_a_tied_need(db, world):
