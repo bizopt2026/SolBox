@@ -23,7 +23,7 @@ FOUND, MISSING, GONE, WHOLE = "found", "missing", "gone", "whole"
 
 _PREFIX = re.compile(r"^(?:%s)\s*[:,]?\s*" % "|".join(re.escape(x) for x in (*checks.EVIDENCE_PREFIXES, checks.NUMBER_UNVERIFIED, checks.EFFECT_UNVERIFIED, checks.PRICE_MIXED)))
 _DROPPED = re.compile(r"(?:빠진 \w+|강조하지 않았어요): (.+)$")
-_TAIL = re.compile(r"\s*(?:미정|(?<=[을를])\s*\S+할 것|(?:(?:확인|검토)\s*(?:[이가]\s*)?)?필요(?:해요|합니다|함)?|확인(?:해 주세요|하기|할 것)?|여부|[.?])\s*$")  # 그 앞의 조사는 `_bare` 가 뗀다
+_TAIL = re.compile(r"(?:\s*[.?]|(?<=[을를])\s+\S+할 것|(?:^|\s+)(?:미정|(?:(?:확인|검토)\s*(?:[이가]\s*)?)?필요(?:해요|합니다|함)?|확인(?:해 주세요|하기|할 것)?|여부))\s*$")  # 그 앞의 조사는 `_bare` 가 뗀다
 _CLAUSE = re.compile(r"[을를은는]\s|는지|인지|한지|나요|까요|[요다]$|,")
 _VERB = re.compile(r"(?:는지|인지|한지|나요|까요|[어아해예]요|세요|니다|하는|있는|없는|되는|맞는|했는|하기|하고|하여|해야|으면|다면)$")
 _JOSA = re.compile(r"(?:에서는|에서|에게|으로|까지|부터|처럼|보다|마다|이나|과의|와의|[은는이가을를의에로와과도만])$")
@@ -59,7 +59,7 @@ _SPELLED = r"(?:수|몇\s?)?[일이삼사오육칠팔구]?[십백천만억][일�
 _SAID_NUMBER = re.compile(rf"(?<![가-힣]){_SPELLED}\s*원(?![장본문인칙단료격자활래])[가-힣]*")
 _UNIT_WORD = re.compile(rf"(?:{_UNITS}|{_SPELLED})", re.IGNORECASE)
 # 이름이 아니라 처지를 말하는 끝말: "단가 모름", "자료 없음", "금액 추정"
-_STATE = re.compile(r"(?:없음|있음|모름|않음|안됨|못함|미정|미확정|미확인|미상|불명|불가|가능|예정|추정|예상|가정|보류|누락|제외|삭제|부족|(?:추정|예정|예상|가정|미정)임|[가-힣](?<![전관거자결포])함|(?<![가-힣])(?:전|후|중|것|수|등|안|못|뺌|됨|함|임))$")
+_STATE = re.compile(r"(?:없음|있음|모름|않음|안됨|못함|미정|미상|(?<![가-힣])미(?:확인|확정|결정|제출|기재|작성|포함|반영|검증|공개|입력|제공|협의|산정)|(?<![가-힣])재(?:확인|검토|산정|협의|계산|작성|조사|측정|논의|요청|견적)|요망|바람|추가|별도|최종|다시|직접|불명|불가|가능|예정|추정|예상|가정|보류|누락|제외|삭제|부족|(?:추정|예정|예상|가정|미정)임|[가-힣](?<![전관거자결포])함|(?<![가-힣])(?:전|후|중|것|수|등|안|못|뺌|됨|함|임))$")
 
 
 @dataclass(frozen=True)
@@ -275,7 +275,9 @@ def phrase(text: str) -> str:
         head, _, last = cut.rpartition(" ")
         short = f"{head} {_bare(last, _SUBJECT)}".strip()
     short = short.rstrip(" :·-")
-    return short if _is_name(short) else ""
+    whole = {w.strip(".,?:·-") for w in text.split()}
+    whole |= {_bare(w, _SUBJECT) for w in whole}
+    return short if _is_name(short) and all(w in whole for w in short.split()) else ""  # 원래 글에 온전한 낱말로 있는 것만: "미확인" 을 "미" 로 자르지 않는다
 
 
 def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> Spot:
