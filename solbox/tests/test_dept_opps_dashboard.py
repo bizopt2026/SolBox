@@ -91,7 +91,8 @@ def test_closing_window(db):
 def _total(client, url):
     r = client.get(url)
     assert r.status_code == 200, url
-    return int(re.search(r'<span class="count">(?:검색 결과 )?(\d+)건', r.text).group(1))
+    found = re.search(r'<span class="count">(?:검색 결과 )?(\d+)건', r.text) or re.search(r'aria-current="page">[^<]* <b>(\d+)</b>', r.text)  # 조건이 없으면 건수는 고른 상태 칩에
+    return int(found.group(1))
 
 
 def test_links_filter_consistent(user_client, db):
@@ -123,7 +124,7 @@ def test_dashboard_page(user_client, admin_client, db):
     _seed(db)
     r = user_client.get("/dept-opportunities")
     assert r.status_code == 200
-    for text in ("영업중", "먼저 볼 건", "솔루션별 업셀링 후보", "아직 어느 건에도 후보로 붙지 않은 솔루션 1개", "사업분류", "예상수주일 없음", "지난 날짜", "새 6", "dept-briefing"):
+    for text in ("영업중", "먼저 볼 건", "솔루션마다 함께 제안할 건", "아직 어느 건에도 후보로 붙지 않은 솔루션 1개", "사업분류", "예상수주일 없음", "지난 날짜", "새 6", "dept-briefing"):
         assert text in r.text, text
     assert 'href="/dept-opportunities/import"' not in r.text and 'href="/dept-opportunities/import"' in admin_client.get("/dept-opportunities").text
     assert "엑셀을 가져왔어요." in user_client.get(notices.with_notice("/dept-opportunities", "dept_import.done")).text
@@ -133,7 +134,7 @@ def test_dashboard_page(user_client, admin_client, db):
 def test_what_to_look_at_comes_first(user_client, db):
     _seed(db)
     page = user_client.get("/dept-opportunities").text
-    at = [page.index(x) for x in ('id="dept-first"', 'id="dept-briefing"', "dept-tiles", 'id="dept-sol"', 'id="dept-matrix"')]
+    at = [page.index(x) for x in ('id="dept-first"', "dept-tiles", 'id="dept-sol"', 'id="dept-briefing"', 'id="dept-matrix"')]
     assert at == sorted(at) and page.count('id="dept-first"') == 1 and "먼저 볼 건이 없어요" not in page
 
 
@@ -158,7 +159,7 @@ def test_numbers_and_briefing_are_folded(user_client, db):
     _seed(db)
     page = user_client.get("/dept-opportunities").text
     folds = dict(re.findall(r'<details class="formsec more-fold dept-fold" id="(\w+)"([^>]*)>', page))
-    assert set(folds) == {"briefing", "numbers"} and all(" open" not in x for x in folds.values())
+    assert set(folds) == {"briefing", "numbers", "matrix"} and all(" open" not in x for x in folds.values())
     assert page.index('id="numbers"') < page.index("dept-tiles") and "바뀜 2 · 빠짐 1 · 건너뜀 3" in page[page.index('id="numbers"'):]
     imp = db.scalar(select(DeptOpportunityImport))
     assert ' id="briefing" open>' in user_client.get(f"/dept-opportunities?imp={imp.id}").text  # 브리핑을 보러 온 주소

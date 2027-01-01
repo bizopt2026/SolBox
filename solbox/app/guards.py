@@ -121,6 +121,25 @@ class StaleWrite(HTTPException):
         super().__init__(status_code=409, detail="저장하는 사이에 다른 곳에서 이 기록이 바뀌었어요. 저장하지 않았으니 화면을 새로 열어 다시 고쳐 주세요.")
 
 
+GONE_TEXT = "그사이 다른 사람이 지운 기록이에요. 목록에서 다시 찾아 주세요."
+
+
+class GoneWrite(StaleWrite):
+    """저장하는 사이에 그 기록이 지워졌다: 저장할 곳이 없다."""
+
+    def __init__(self):
+        super().__init__()
+        self.detail = GONE_TEXT
+
+
+def is_gone_error(exc: BaseException) -> bool:
+    """저장하거나 저장한 것을 다시 읽는 순간 그 줄이 없을 때 SQLAlchemy 가 내는 오류인가."""
+    from sqlalchemy.exc import InvalidRequestError
+    from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
+
+    return isinstance(exc, (ObjectDeletedError, StaleDataError)) or (isinstance(exc, InvalidRequestError) and "Could not refresh instance" in str(exc))
+
+
 LOCK_BUSY_TEXT = "다른 사람이 저장하는 중이라 지금은 저장하지 못했어요. 잠시 후 다시 시도해 주세요. 저장하지 않았으니 입력한 내용은 브라우저의 뒤로 가기로 다시 볼 수 있어요."
 
 
@@ -250,7 +269,7 @@ def _verify_checks(session: Session) -> None:
         except OperationalError as e:  # 읽은 뒤 다른 쓰기가 커밋됐으면 바뀐 것, 잠금 대기 초과면 "잠시 후 다시"
             raise lock_failure(e) from None
         if row is None:
-            raise StaleWrite()
+            raise GoneWrite()
         try:
             view = _row_view(model, row)
             now = fresh(view) if fresh is not None else rev_of(view, model)

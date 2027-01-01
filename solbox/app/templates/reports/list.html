@@ -1,19 +1,20 @@
 {% extends "base.html" %}
-{% from "_macros.html" import list_head, list_tools, empty_list, pager, title_cell, pill, none_dash %}
+{% from "_macros.html" import list_head, list_tools, empty_list, pager, line_cell, chip_tabs, none_dash %}
 {% block title %}{{ ont.label("report") }}{% endblock %}
 {% block content %}
-{{ list_head(ont.label("report"), pg, unit, "/reports/new", type="report") }}
-{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, tabs, ont.CODE_LISTS["report_unit"].label, search=false) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
+{{ list_head(ont.label("report"), pg, unit, "/reports/new", type="report", counted=true) }}
+{% if pg is not defined or pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | list) %}{{ list_tools(request, outside=chip_tabs(tabs, ont.CODE_LISTS["report_unit"].label), search=false, plain=true) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
 {% if resume %}<p class="notice next-line" role="note" id="report-resume">아직 확정하지 않은 보고가 있어요: {{ report_label(resume) }} <a class="button small" href="/reports/{{ resume.id }}">이어서 쓰기</a></p>{% endif %}
 {% if pg.items %}
-<div class="tablewrap"><table class="list-table">
-  <thead><tr><th>{{ ont.label("report") }}</th>{% if team_names %}<th class="col-sec">팀</th>{% endif %}<th class="col-sec">{{ ont.prop("report", "status") }}</th><th class="col-sec">만든 사람</th><th class="col-sec">수정일</th></tr></thead>
+<div class="tablewrap"><table class="list-table line-table">
+  <thead><tr><th>{{ ont.label("report") }}</th>{% if team_names %}<th class="col-sec">팀</th>{% endif %}<th class="col-sec">{{ ont.prop("report", "status") }}</th><th class="col-sec">만든 사람</th><th class="col-sec">고친 날</th></tr></thead>
   <tbody>
   {% for r in pg.items %}
+    {% set st = ont.REPORT_STATUSES.get(r.status, r.status) %}
     <tr>
-      {% call title_cell("/reports/" ~ r.id, report_label(r), row_summary(r)) %}<span>{{ ont.REPORT_STATUSES.get(r.status, r.status) }}</span><span>{{ kdate(r.updated_at.date()) }}</span>{% endcall %}
+      {% call line_cell("/reports/" ~ r.id, report_label(r), sub=row_summary(r), side=kdate(r.updated_at.date())) %}<span>{{ st }}</span>{% endcall %}
       {% if team_names %}<td class="col-sec">{{ team_names.get(r.team_id) or no_team }}</td>{% endif %}
-      <td class="col-sec">{{ pill("report_status", r.status) }}</td>
+      <td class="col-sec c-one">{{ st }}</td>
       <td class="col-sec">{{ authors.get(r.created_by_id) or none_dash() }}</td>
       <td class="col-sec num" title="{{ kdatetime(r.updated_at) }}">{{ kdate(r.updated_at.date()) }}</td>
     </tr>
@@ -21,5 +22,5 @@
   </tbody>
 </table></div>
 {{ pager(pg, request) }}
-{% else %}{{ empty_list(unit, "아직 만든 " ~ ont.label("report") ~ "가 없어요.", "/reports/new", "+ " ~ ont.label("report") ~ " 만들기", clear_url="/reports") }}{% endif %}
+{% else %}{{ empty_list(unit, "아직 만든 " ~ ont.label("report") ~ "가 없어요.", "/reports/new", ont.label("report") ~ " 만들기", clear_url="/reports") }}{% endif %}
 {% endblock %}

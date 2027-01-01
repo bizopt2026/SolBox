@@ -47,6 +47,7 @@ STAGE_DESCRIPTIONS = {
 STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
 STAGE_HOLD = "hold"
+STAGES_NOT_TO_OFFER = (STAGE_DEFAULT, STAGE_HOLD)  # 화면이 먼저 "제안 만들기"를 권하지 않는 단계: 막 적은 것과 멈춘 것 (2027-01-01 다섯 번째 채점). 제안에서 직접 고르는 것은 막지 않는다
 STAGE_FLOW = ("intake", "tapping", "survey", "boxed")  # 순서대로 나아가는 단계 (보류는 따로)
 STAGE_SHORT = {"intake": "접수", "tapping": "반응 확인", "survey": "수요조사", "boxed": "준비됨"}  # 휴대폰의 단계 길에만 쓰는 짧은 이름
 
@@ -206,10 +207,10 @@ JOB_KINDS = {
     "contract_extract": "계약서 읽기 (계약 기록 자동 입력)",
     "pipeline_insight": "영업기회 분석 AI 해석",
     "bm_ideas": "신규 사업 안 만들기",
-    "dept_opp_upsell": "본부 영업기회 업셀링 후보 찾기",
+    "dept_opp_upsell": "본부 영업기회에 함께 제안할 것 찾기",
     "dept_opp_for_solution": "솔루션을 붙일 본부 영업기회 찾기",
-    "dept_opp_briefing": "본부 영업기회 업셀링 브리핑",
-    "dept_opp_themes": "본부 영업기회 업셀링 테마 발굴",
+    "dept_opp_briefing": "본부 영업기회 브리핑",
+    "dept_opp_themes": "본부 영업기회에 함께 제안할 테마 찾기",
 }
 
 # 대상 이름 뒤에 붙이는 짧은 말: "다라시 가로등 교체 제안 방향 만들기" (위쪽 줄 "AI 작업", app/job_tray.py). 여기에 없는 종류는 JOB_KINDS 의 이름만 보인다
@@ -231,7 +232,7 @@ JOB_ACTS = {
     "report_notes": "보고 문구 쓰기",
     "opportunity_review": "AI 분석",
     "bm_ideas": "안 만들기",
-    "dept_opp_upsell": "업셀링 후보 찾기",
+    "dept_opp_upsell": "함께 제안할 것 찾기",
     "dept_opp_for_solution": "붙일 본부 영업기회 찾기",
 }
 
@@ -357,7 +358,7 @@ def close_reasons(stage: str) -> dict[str, str]:
 
 # 영업기회 진행 칸 중 바뀌면 이력(opportunity_field_changes)에 남는 칸 (메모·이름 같은 자유 글은 넣지 않는다)
 OPPORTUNITY_TRACKED_FIELDS = ("amount", "expected_close", "owner_user_id", "next_step", "next_step_due", "close_reason",
-                              "won_approved_on", "won_amount", "joint_win")  # 뒤 셋: '27 목표 수주 확정 칸 (2026-12-15)
+                              "won_approved_on", "won_amount", "joint_win", "joint_with")  # 뒤 넷: '27 목표 수주 확정 칸 (2026-12-15, 함께한 곳은 2027-01-01)
 
 # ---- 연간 목표 ('27 목표, 2026-12-15 사용자 결정). 세는 법은 app/goals.py 한 곳, 화면은 사업기획 › 목표 진척 (/goals) ----
 GOAL_TEAM_NAME = "사업개발팀"  # 실적을 가져가는 팀 이름 (수주 전부가 이 팀의 재계실적, 배분 칸 없음)
@@ -368,9 +369,9 @@ GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
     "joint": "공동 수주",
 }
 GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
-    "discovery": "솔루션이 '제안 준비됨(박스 등록)' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
+    "discovery": "솔루션이 '제안 준비됨' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
     "proposal": "제안 건의 사업성 검토 완료일로 세요.",
-    "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
+    "won": "영업기회의 결재일로 세고, 수주 금액을 더해요. 공동 수주도 금액 전부를 세요.",
     "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
 }
 GOAL_MONEY_METRICS = ("won",)  # 금액(원)으로 세는 지표. 나머지는 건수
@@ -386,7 +387,7 @@ OPPORTUNITY_QUIET_DAYS = 30  # 진행 중 영업기회가 이 날수 넘게 활�
 CUSTOMER_QUIET_DAYS = 90  # 고객 목록 "오래 연락 없음" 기준
 # 멈춘 건 사유 (보이는 순서 그대로). 화면 글은 opportunities.stale_text 가 숫자를 넣어 만든다
 OPPORTUNITY_SENT_LABEL, OPPORTUNITY_NOT_SENT_LABEL = "제안한 솔루션", "검토만 한 솔루션"  # 지식 사본: 고른 방향이 있는 제안이 있을 때 검토 솔루션을 둘로 (app/sent_solutions.py)
-OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "예상 수주일 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
+OPPORTUNITY_STALE_REASONS = {"overdue": "다음 할 일 날짜 지남", "close_past": "결정될 날 지남", "no_next": "다음 할 일 없음", "quiet": "연락 없음"}
 # 목록의 걸러 보기 칩 (`?stale=`, 모양 규칙 7-2): 주소 값 → (칩 글, 이 까닭이 하나라도 있으면 드는 건). 두 칩에 다 맞으면 앞의 것에만 센다. 오래 연락이 없는 건은 줄의 글로만 말한다
 OPPORTUNITY_CARE_CHIPS = {"late": ("날짜 지남", ("overdue", "close_past")), "none": ("할 일 없음", ("no_next",))}
 OPPORTUNITY_STALE_TONES = {"overdue": "bad", "close_past": "bad", "no_next": "warn", "quiet": "warn"}
@@ -858,8 +859,8 @@ TERMS = {
     "intake_short": "묶음",
     "customer_need": "고객 니즈",
     "same_company": "같은 회사",
-    "expected_close_ask": "결정될 것 같은 날",  # 영업기회를 만들고 고치는 칸의 이름. 목록과 상세는 속성 이름 "예상 수주일" 그대로 (처음 쓰는 사람 시험 2027-01-01)
-    "expected_close_short": "예상 날짜",  # 접힌 줄에서 부르는 짧은 이름
+    "expected_close_ask": "결정될 날",  # 도움말이 부르는 이름. 속성 이름과 같다
+    "won_approved_ask": "사내 결재가 난 날",  # 결재일을 적는 칸의 이름 (모양 규칙 7-10 나). 적은 뒤에는 어디서나 속성 이름 "결재일"
 }
 
 # ======================================================================================
@@ -951,9 +952,9 @@ _TYPE_LIST = [
         "opportunities/{id}.md", mirror_dir_format="opportunities/", nav="영업기회", nav_group="sales",
         props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
                "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
-               "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
-               "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
-               "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
+               "amount": "예상 금액", "expected_close": "결정될 날", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
+               "close_reason": "까닭", "close_note": "까닭 메모", "checks": "확인 항목", "contacts": "고객 담당자",
+               "won_approved_on": "결재일", "won_amount": "수주 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
                "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
     ),
@@ -963,8 +964,8 @@ _TYPE_LIST = [
         props={"code": "관리코드", "name": "이름", "dept": "본부", "team": "영업부서", "category": "사업분류", "status_raw": "상태", "status_bucket": "상태 구분",
                "progress": "진행률", "amount": "예상 금액", "won_amount": "수주 금액", "expected_date": "예상 수주일", "won_date": "수주일",
                "owner": "담당자", "client": "발주처", "participation": "참여 형태", "remark": "비고", "source_updated": "원본 수정일",
-               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "업셀링 후보 솔루션", "activities": "활동 기록"},
-        description="사업부서가 진행 중인 영업기회. 우리 솔루션의 업셀링 포인트를 찾아요",
+               "customer": "고객", "review_status": "검토 상태", "memo": "메모", "candidates": "함께 제안할 솔루션", "activities": "활동 기록"},
+        description="사업부서가 진행 중인 영업기회. 우리 솔루션 가운데 함께 제안할 것을 찾아요",
     ),
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
@@ -1175,6 +1176,10 @@ NAV_HINTS = {
     "customers": "고객과 만난 이력을 봐요", "opportunities": "수주할 때까지 챙겨요", "proposals": "AI와 제안서를 만들어요", "projects": "수주한 일을 이어 가요", "contracts": "계약서와 날짜를 챙겨요",
     "admin/users": "사용자와 팀을 정해요", "admin/system": "서버와 백업을 봐요", "admin/jobs": "AI가 한 일을 봐요", "admin/duplicates": "겹친 기록을 합쳐요", "admin/deletions": "지운 기록을 봐요",
 }
+
+
+# 메뉴 이름 오른쪽에 늘 보이는 작은 글: 서로 헷갈리는 두 화면에만 둔다 (모양 규칙 7-10 다, 2027-01-01 처음 쓰는 사람 시험). 키 = NavItem.path
+NAV_SAYS = {"opportunities": "수주할 때까지", "projects": "수주한 뒤"}
 
 
 # 왼쪽 메뉴 맨 아래 "도움말"이 여는 자리: 지금 메뉴에 맞는 안내 (없으면 도움말 맨 위). 키 = NavItem.path
@@ -1610,7 +1615,7 @@ for _key, _pairs in {
     "R51": {("contact", "partner"): "파트너", ("partner", "contact"): "담당자"},
     "R52": {("contact", "opportunity"): "영업기회", ("opportunity", "contact"): "담당자"},
     "R53": {("contact", "activity"): "참석한 활동 기록", ("activity", "contact"): "참석한 담당자"},
-    "R56": {("dept_opportunity", "solution"): "업셀링 후보 솔루션", ("solution", "dept_opportunity"): "업셀링 후보 본부 영업기회"},
+    "R56": {("dept_opportunity", "solution"): "함께 제안할 솔루션", ("solution", "dept_opportunity"): "함께 제안할 본부 영업기회"},
     "R57": {("activity", "dept_opportunity"): "본부 영업기회", ("dept_opportunity", "activity"): "활동 기록"},
     "R58": {("dept_opportunity", "customer"): "고객", ("customer", "dept_opportunity"): "본부 영업기회"},
     "R59": {("contract", "customer"): "상대방(고객)", ("customer", "contract"): "계약 기록"},
@@ -1818,7 +1823,7 @@ LIST_SORTS: dict[str, tuple[tuple[str, str], ...]] = {
     "partner": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "project": (("name", "이름순"), ("active", "최근 활동순"), ("recent", "최근 고친 순")),
     "bm": (("name", "이름순"), ("recent", "최근 고친 순")),
-    "opportunity": (("urgent", "급한 순"), ("recent", "최근 고친 순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "예상 수주일순"), ("name", "이름순")),
+    "opportunity": (("urgent", "급한 순"), ("recent", "최근 고친 순"), ("active", "최근 활동순"), ("amount", "금액순"), ("close", "결정될 날이 가까운 순"), ("name", "이름순")),
     "proposal": (("recent", "최근 고친 순"), ("name", "이름순")),
     "activity": (("date", "일자순"), ("recent", "최근 고친 순"), ("name", "제목순")),
     "strategy": (("recent", "최근 고친 순"), ("name", "제목순")),
@@ -2011,7 +2016,7 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
                  "이 기록을 만든 올린 원본 파일은 남아요."),
     "proposal": ("대화·방향·구성안과 만든 제안서 파일이 함께 지워져요.", "대상 고객(보낼 고객)·신규 사업(사업 모델)·솔루션 기록은 남아요."),
     "solution_file": ("올린 자료 파일과 뽑아 둔 글이 지워지고 지식 사본에서도 빠져요.", "솔루션 기록은 남아요."),
-    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "업셀링 후보에는 영향이 없고, AI 추천을 다시 받으면 또 나올 수 있어요."),
+    "dept_suggestion": ("AI 추천 초안에서 이 항목을 빼요.", "이미 고른 솔루션은 그대로이고, AI 추천을 다시 받으면 또 나올 수 있어요."),
     "intake_discard": ("정리안은 버려지고 저장되지 않아요 (아무 기록도 만들어지지 않아요).", "올린 원본 파일은 남아요."),
     "research_run": ("이 조사의 보고서(동향·제안)가 모두 지워져요.", "담은 리서치 자료는 내용과 출처까지 그대로 남아요."),
     "solution_field": ("이 분야는 목록에서 사라져요 (쓰는 솔루션이 없을 때만 지울 수 있어요).",),

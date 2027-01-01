@@ -2,10 +2,11 @@
 import json
 
 import pytest
+from sqlalchemy import select
 
 from app import dept_opps, materials
 from app.ai.queue import process_next
-from app.models import DeptOpportunity, Solution
+from app.models import DeptOpportunity, MaterialUse, Solution
 from tests.conftest import make_user
 from tests.test_materials import OPEN, SHUT, material, survey
 
@@ -44,8 +45,9 @@ def test_point_with_solution_and_material(app, user_client, db, settings, fake_c
     assert f"번호: {m.id}" in prompt and prompt.count("<<<MATERIAL\n") == 1 and "본문 미확인" in prompt
     assert d.ai_suggestions == [{"solution_id": s.id, "reason": "교체 전에 진단부터 권해요", "confidence": "high", "material_ids": [m.id]}]
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "AI 업셀링 포인트" in page and f'href="/research/candidates/{m.id}"' in page and "본문 미확인" in page and "출처 없음" not in page
-    assert [(u.by, u.where) for u in materials.uses(db, [m])[m.id]] == [("ai", dept_opps.CITED_PLACE)]
+    assert "함께 제안할 것" in page and f'href="/research/candidates/{m.id}"' in page and "본문 미확인" in page and "출처 없음" not in page
+    assert [(u.by, u.where) for u in materials.uses(db, [m])[m.id]] == [("ai", "함께 제안할 것")]
+    assert db.scalars(select(MaterialUse)).one().cited_places == [dept_opps.CITED_PLACE]  # 저장 값은 그대로, 화면의 말만 다르다 (2027-01-01)
     user_client.post(f"/dept-opportunities/{d.id}/suggestions/{s.id}/apply")
     db.expire_all()
     assert d.candidates[0].reason == f"교체 전에 진단부터 권해요 {materials.MARK}"  # 근거를 확인하지 않은 말은 표시째 옮긴다

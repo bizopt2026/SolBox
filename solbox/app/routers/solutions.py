@@ -70,7 +70,7 @@ def detail_page(request: Request, db: Session, user: User, solution: Solution, n
         nav_item="research" if candidates.is_candidate(solution) else None,
         solution=solution, notice=notice, chat=view_for(request, db, user, "solution", solution),
         can_delete_files={f.id: can_delete(user, f) for f in solution.files},
-        **relations.page_related(db, solution, user),
+        **relations.without_strip_actions(relations.page_related(db, solution, user), None if candidates.is_candidate(solution) else steps["ns"]),
         similar=([], 0) if candidates.is_candidate(solution) else need_fields.for_solution(db, user, solution),  # 분야를 안 적은 니즈 가운데 낱말이 비슷한 것
         matches=None if candidates.is_candidate(solution) else matching.for_solution(db, user, solution),  # 리서치 자료는 솔루션으로 맞춰 보지 않는다
         can_delete=can_delete(user, solution), origin=origin.view(db, user, solution), meta=ui.stamp_info(db, solution),

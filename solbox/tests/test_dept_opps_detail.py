@@ -192,5 +192,5 @@ def test_solution_detail_shows_dept_candidates(user_client, db):
     db.add_all([DeptOppSolution(dept_opportunity_id=won.id, solution_id=s.id), DeptOppSolution(dept_opportunity_id=d.id, solution_id=s.id)])
     db.commit()
     page = user_client.get(f"/solutions/{s.id}").text
-    assert "업셀링 후보 본부 영업기회" in page
+    assert "함께 제안할 본부 영업기회" in page
     assert page.index(f'href="/dept-opportunities/{d.id}"') < page.index(f'href="/dept-opportunities/{won.id}"')  # 진행 중인 것 먼저

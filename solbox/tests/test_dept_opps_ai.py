@@ -77,7 +77,7 @@ def test_single_flow(app, user_client, db, settings, fake_claude):
     assert "관제 영상 활용" in page and "높음" in page and "보통" in page
     assert f'action="/dept-opportunities/{d.id}/suggestions/{s1.id}/apply"' in page
     assert f"/dept-opportunities/{d.id}/suggestions/{s2.id}/discard" in page
-    assert d.code in user_client.get("/dept-opportunities/list?ai=1").text
+    assert f'href="/dept-opportunities/{d.id}"' in user_client.get("/dept-opportunities/list?ai=1").text
 
     r = user_client.post(f"/dept-opportunities/{d.id}/suggestions/{s1.id}/apply", follow_redirects=False)
     assert "notice=dept_suggestion_applied" in nloc(r)
@@ -179,7 +179,7 @@ def test_batch_targets_skip_drafted(app, user_client, db, settings, fake_claude)
 def test_batch_none(user_client, db):
     db.commit()
     page = user_client.get("/dept-opportunities/list").text
-    assert "대상 없음" in page
+    assert 'action="/dept-opportunities/ai-batch"' not in page  # 추천할 건이 없으면 누를 수 없는 버튼을 그리지 않는다 (2027-01-01)
     r = user_client.post("/dept-opportunities/ai-batch", follow_redirects=False)
     assert "notice=dept_ai_none" in nloc(r)
     assert db.query(AIJob).count() == 0

@@ -14,7 +14,7 @@ def _make(db, owner_id):
     bm = BM(name="BM-A", summary="구독형", created_by_id=owner_id)
     db.add(bm)
     db.flush()
-    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, created_by_id=owner_id)
+    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, stage="tapping", created_by_id=owner_id)
     pr = Project(name="프로젝트A", customer_id=c.id, period="2026", status="진행", created_by_id=owner_id)
     o = Opportunity(name="기회A", customer_id=c.id, bm_id=bm.id, created_by_id=owner_id)
     a = Activity(title="활동A", raw_text="원문", created_by_id=owner_id)
@@ -96,7 +96,7 @@ def test_won_opportunity_leads_to_convert_and_works(user_client, db):
     from app.models import Contract
     o.won_approved_on = date(2027, 1, 5)
     o.contracts = [Contract(name="계약", customer_id=o.customer_id)]
-    db.commit()  # 품의 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
+    db.commit()  # 결재일과 계약서가 끝나면 프로젝트 만들기가 파란 버튼이다
     assert f'class="button primary" href="/opportunities/{o.id}/convert"' in user_client.get(f"/opportunities/{o.id}").text
     assert user_client.get(f"/opportunities/{o.id}/convert").status_code == 200
 

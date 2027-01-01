@@ -452,6 +452,13 @@ def cited_ids(text) -> list[int]:
     return list(dict.fromkeys(int(m.group(1)) for m in PATH.finditer(joined)))
 
 
+PLACE_SHOWN = {"AI 업셀링 포인트": "함께 제안할 것"}  # 저장된 자리 이름(`dept_opps.CITED_PLACE`)은 그대로 두고 화면의 말만 바꾼다 (2027-01-01)
+
+
+def place_names(places) -> list[str]:
+    return [PLACE_SHOWN.get(p, p) for p in places or ()]
+
+
 def record_citations(db: Session, target_type: str, target_id: int, places: dict[int, list[str]], *, merge: bool = False) -> None:
     """AI 가 근거로 인용한 자료를 남긴다: `{자료 번호: ["방향 1", …]}`. 기본은 이 기록의 인용을 통째로 바꾸고(다시 만든 글), `merge` 면 더한다(대화). 커밋은 부르는 쪽."""
     keep = {s.id for s in by_ids(db, places)}
@@ -532,7 +539,7 @@ def uses(db: Session, solutions, user: User | None = None) -> dict[int, list[Use
             at = (u.cited_at or u.attached_at) if u is not None else None
             rows.append(((order.get(key[0], len(order)), -(at or datetime.min).toordinal(), -key[1]), Use(
                 key[0], ontology.TYPES[key[0]].label, key[1] if obj is not None else None, title_of(key[0], obj) if obj is not None else None,
-                ontology.TYPES[key[0]].url(key[1]) if obj is not None else None, "ai" if cited else "user", ", ".join(u.cited_places or ()) if cited and obj is not None else "")))
+                ontology.TYPES[key[0]].url(key[1]) if obj is not None else None, "ai" if cited else "user", ", ".join(place_names(u.cited_places)) if cited and obj is not None else "")))
         out[sid] = [row for _k, row in sorted(rows, key=lambda r: r[0])]
     return out
 
@@ -552,7 +559,7 @@ def view(db: Session, target_type: str, target_id: int) -> list[Attached]:
     uses = {u.solution_id: u for u in _uses(db, target_type, target_id) if _live(u)}
     rows = by_ids(db, uses)
     infos = describe(db, rows)
-    out = [Attached(infos[s.id], uses[s.id].attached_at is not None, uses[s.id].cited_at is not None, tuple(uses[s.id].cited_places or ()), uses[s.id].note) for s in rows]
+    out = [Attached(infos[s.id], uses[s.id].attached_at is not None, uses[s.id].cited_at is not None, tuple(place_names(uses[s.id].cited_places)), uses[s.id].note) for s in rows]
     return sorted(out, key=lambda a: (not a.cited, a.info.name, a.info.id))
 
 

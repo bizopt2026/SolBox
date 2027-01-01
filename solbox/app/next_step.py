@@ -224,14 +224,21 @@ def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_
 
 # ---- 영업기회 ----
 
-def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None) -> list[WinTask]:
+FROM_PROJECT = "프로젝트에 이어 둔 계약이에요. 이 수주에도 이으면 금액을 견줘 드려요."
+NOT_COMPARED = "이 계약은 수주 금액과 견줄 수 없어요. 금액이 맞는지 직접 확인해 주세요."
+
+
+def win_tasks(opp: Opportunity, contracts: list[Contract], project, amount: "lineage.AmountNote | None" = None, project_contracts: Iterable[Contract] = (), blind: bool = False) -> list[WinTask]:
     """수주한 뒤 마무리할 일, 하는 순서대로. `project` 는 Project·None·HIDDEN (볼 수 없는 프로젝트에 이어졌으면 그 줄을 넣지 않는다).
-    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다."""
+    `amount`: 계약과 다른 금액. 결재일도 금액도 비었으면 결재일 폼에서 함께 적으므로 따로 넣지 않는다. 다르다고 말할 수 없으면(`AmountNote.sure`) 확인할 일로만 넣는다.
+    `project_contracts`: 이 수주에는 잇지 않고 프로젝트에만 이은 계약 (이어진 계약이 없을 때만 쓴다: 이미 있는 계약서를 다시 올리라고 하지 않는다). `blind`: 계약이 있지만 금액을 견줄 수 없다."""
     url = f"/opportunities/{opp.id}"
+    kept = tuple(contracts) or tuple(project_contracts)
     win = f"{url}?do=win#next-step"
     out = [
-        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say=Say("품의 결재일을 적어요.", "적으면 실적에 들어가요.")),
-        WinTask("contract", "계약서 올리기", bool(contracts), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), tuple(contracts), say=Say("계약서를 올려요.", "AI가 기본 항목을 채워요.")),
+        WinTask("date", "결재일 적기", opp.won_approved_on is not None, Action("결재일 적기", win, form="win"), say=Say("결재일을 적어요.", "적으면 실적에 들어가요.")),
+        WinTask("contract", "계약서 올리기", bool(kept), Action("계약서 올리기", f"/contracts/upload?opportunity_id={opp.id}"), kept, say=Say("계약서를 올려요.", "AI가 기본 항목을 채워요."),
+                detail=NOT_COMPARED if blind else FROM_PROJECT if kept and not contracts else ""),
     ]
     if amount is not None and (opp.won_approved_on is not None or amount.won is not None):
         out.append(WinTask("amount", "금액 맞추기" if amount.sure else "금액 확인하기", not amount.sure, Action(amount_label(amount.won), f"{url}?do=amount#next-step", form="amount"), amount.contracts, say=amount_say(amount), detail=amount.text, check=not amount.sure))
@@ -256,7 +263,7 @@ def amount_label(won: int | None) -> str:
 
 def _win_when(first: WinTask, done: int, total: int) -> str:
     """수주 마무리 띠의 위 작은 글 (영업기회와 그 프로젝트 화면이 같이 쓴다)."""
-    return f"{'수주를 축하해요 · ' if first.code == 'date' else ''}수주 마무리 {done}/{total}"
+    return f"{'수주를 축하해요' if first.code == 'date' else '수주는 저장됐어요'} · 이어서 할 것"
 
 
 def _stage_action(o: Opportunity, label: str, code: str) -> Action:
@@ -321,8 +328,8 @@ def _opportunity(o: Opportunity, proposals: list[Proposal], tasks: list[WinTask]
     left = (o.expected_close - today).days if o.expected_close is not None else None
     note = "수주로 바꾸면 계약서와 프로젝트를 이어서 준비해요."
     if left is not None and left < 0:  # 예상 수주일이 지났으면 두 결과를 나란히 묻는다
-        return step(code, text, short, action, _stage_action(o, "실패로 바꾸기", "lost"), "warn", note=note, when=f"예상 수주일이 {-left}일 지났어요")
-    when = "협상 중" if left is None else "협상 중 · 오늘이 예상 수주일이에요" if left == 0 else f"협상 중 · 예상 수주일까지 {left}일"
+        return step(code, text, short, action, _stage_action(o, "실패로 바꾸기", "lost"), "warn", note=note, when=f"결정될 날이 {-left}일 지났어요")
+    when = "협상 중" if left is None else "협상 중 · 오늘이 결정될 날이에요" if left == 0 else f"협상 중 · 결정될 날까지 {left}일"
     return step(code, text, short, action, write, note=note, when=when)
 
 
@@ -354,8 +361,21 @@ def won_state(db: Session, user: User, opp: Opportunity) -> list[WinTask]:
 
 def _win_tasks_of(db: Session, user: User, won: list[Opportunity], projects: dict) -> dict[int, list[WinTask]]:
     """수주한 (볼 수 있는) 영업기회들의 마무리 목록. 질의 수는 건수와 무관하다."""
-    contracts, amounts = _contracts_of(db, user, [o.id for o in won]), lineage.amount_notes(db, user, won)
-    return {o.id: win_tasks(o, contracts.get(o.id, []), _project_of(o, projects), amounts.get(o.id)) for o in won}
+    contracts, (amounts, blind) = _contracts_of(db, user, [o.id for o in won]), lineage.compare(db, user, won)
+    theirs = _project_contracts_of(db, user, won, projects)
+    return {o.id: win_tasks(o, contracts.get(o.id, []), _project_of(o, projects), amounts.get(o.id), theirs.get(o.id, ()), o.id in blind) for o in won}
+
+
+def _project_contracts_of(db: Session, user: User, won: list[Opportunity], projects: dict) -> dict[int, list[Contract]]:
+    """{영업기회 번호: 그 프로젝트에만 이은 같은 고객의 계약}. 어느 영업기회에든 이은 계약은 뺀다 (다른 수주의 계약일 수 있다). 볼 수 있는 프로젝트와 계약만."""
+    here = {o.project_id for o in won if o.project_id in projects}
+    if not here:
+        return {}
+    cols = project_contracts.c
+    pairs = [tuple(r) for chunk in _chunks(here) for r in db.execute(select(cols.business_id, cols.contract_id).where(
+        cols.business_id.in_(chunk), cols.contract_id.not_in(select(opportunity_contracts.c.contract_id))))]
+    seen = _by_ids(db, user, Contract, [c for _, c in pairs])
+    return {o.id: [seen[c] for p, c in sorted(pairs) if p == o.project_id and c in seen and seen[c].customer_id == o.customer_id] for o in won if o.project_id in here}
 
 
 def _project_of(o: Opportunity, seen: dict):
@@ -372,7 +392,7 @@ def for_opportunities(db: Session, user: User, opportunities: Iterable[Opportuni
 
 
 STALE_SAY = {  # 띠가 말하지 않는 두 까닭. 홈 "오늘 할 일" 의 줄만 쓴다: (글, 버튼에 보일 짧은 이름)
-    "close_past": ("예상 수주일을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
+    "close_past": ("결정될 날을 다시 정해 주세요", "날짜 고치기"), "quiet": ("고객 소식을 확인하고 기록해 주세요", "기록 쓰기")}
 
 
 def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Action]:
@@ -389,15 +409,21 @@ def todo_line(o: Opportunity, step: NextStep | None, code: str) -> tuple[str, Ac
 # ---- 솔루션 ----
 
 def _solution(s: Solution, mine: list[Proposal]) -> NextStep:
-    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다."""
+    """`mine`: 이 사람이 만든, 이 솔루션이 든 제안 (번호순). 남이 만들던 제안을 "이어서 완성해요" 라고 하지 않는다.
+    보류했거나 막 접수한 솔루션은 새 제안을 권하지 않는다(`ontology.STAGES_NOT_TO_OFFER`): 만들던 것만 이어서 하고, 없으면 보류는 멈춘 것이라고 말하고 접수는 고객 반응부터 묻게 한다."""
     url = f"/solutions/{s.id}"
-    new = Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
+    held = s.stage == ontology.STAGE_HOLD
+    new = None if s.stage in ontology.STAGES_NOT_TO_OFFER else Action("새 제안 만들기", f"/proposals/new?solution_id={s.id}")
     making = [p for p in mine if p.status != ontology.PROPOSAL_STATUS_DECK]
     if making:
         return NextStep("proposal_open", "만들던 제안을 이어서 써요.", "제안 이어 하기", url, Action("제안 이어 하기", f"/proposals/{making[-1].id}"), new, when=f"만들던 제안 {len(making)}건")
     ready = [p for p in mine if p.opportunity_id is None and not is_group(p)]
     if ready:
         return NextStep("no_opportunity", Say("영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url, Action("영업기회 만들기", f"/opportunities/new?proposal_id={ready[-1].id}"), new, when=ontology.PROPOSAL_STATUSES[ontology.PROPOSAL_STATUS_DECK])
+    if held:
+        return NextStep("closed", Say("지금은 멈춘 솔루션이에요.", "다시 쓰려면 아래에서 준비 단계를 골라요."), ontology.STAGES[s.stage], url, when=ontology.STAGES[s.stage])
+    if new is None:
+        return NextStep("ask", Say("관심 있을 고객에게 먼저 물어봐요.", "들은 이야기를 적고, 아래에서 준비 단계를 올려요."), "고객 반응 묻기", url, Action("활동 기록 쓰기", f"/activities/new?solution_id={s.id}"), when=ontology.STAGES[s.stage])
     return NextStep("propose", Say("필요한 고객에게 제안해요.", "고객을 고르면 AI가 제안 방향을 만들어요."), "제안 만들기", url, replace(new, label="제안 만들기"), when=ontology.STAGES.get(s.stage, ""))
 
 
@@ -529,10 +555,17 @@ def for_partners(db: Session, user: User, rows: Iterable[Partner]) -> dict[int, 
     out = {}
     for p in _seen(db, user, rows):
         url, have, add = f"/partners/{p.id}", [s for s in p.solutions if s.candidate_since is None], Action("+ 솔루션 만들기", f"/solutions/new?partner_id={p.id}")
+        ready = [s for s in have if s.stage not in ontology.STAGES_NOT_TO_OFFER]
         if not have:
             out[p.id] = NextStep("solution", Say("솔루션을 등록해요.", "그래야 제안에 쓸 수 있어요."), "솔루션 등록", url, add, when="솔루션 0개")
-        elif len(have) == 1:
-            out[p.id] = NextStep("propose", "이 솔루션으로 제안해요.", "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={have[0].id}"), add, when="솔루션 1개")
+        elif not ready:  # 모두 막 접수했거나 멈춘 것: 제안을 권하지 않는다
+            fresh = [s for s in have if s.stage != ontology.STAGE_HOLD]
+            look = Action("솔루션 보기", f"/solutions/{(fresh or have)[0].id}" if len(fresh or have) == 1 else f"{url}#solutions")
+            say = Say("관심 있을 고객에게 먼저 물어봐요.", "솔루션의 준비 단계를 올리면 제안할 수 있어요.") if fresh else Say("지금은 모두 멈춘 솔루션이에요.", "다시 쓰려면 솔루션을 열어 준비 단계를 골라요.")
+            out[p.id] = NextStep("prepare", say, "솔루션 보기", url, look, add, when=f"솔루션 {len(have)}개")
+        elif len(ready) == 1:
+            say = "이 솔루션으로 제안해요." if len(have) == 1 else Say(f'"{ready[0].name}"{josa(ready[0].name, "으로/로")[len(ready[0].name):]} 제안해요.', "")
+            out[p.id] = NextStep("propose", say, "제안 만들기", url, Action("제안 만들기", f"/proposals/new?solution_id={ready[0].id}"), add, when=f"솔루션 {len(have)}개")
         else:
             out[p.id] = NextStep("pick", "제안할 솔루션을 골라요.", "솔루션 고르기", url, Action("솔루션 고르기", f"{url}#solutions"), add, when=f"솔루션 {len(have)}개")
     return out
@@ -689,7 +722,7 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "applied":
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
         if made:
-            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 제안을 만들어요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 제안을 만들어요.")
+            say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 내용을 확인해요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 내용을 확인해요.")
             return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
         return NextStep("done", Say("모두 저장했어요.", "더 올릴 자료가 있으면 이어서 올려요."), "더 올리기", url, more)
     if intake.status == "discarded":

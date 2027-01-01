@@ -29,7 +29,7 @@ def test_won_form_offers_project_checked(user_client, db):
     o = _opp(db)
     page = user_client.get(f"/opportunities/{o.id}/close?to=won").text
     assert 'name="make_project" value="1" checked' in page and 'name="project_offer"' in page
-    assert 'value="가나 주차장 태양광"' in page and '<span class="known-l">프로젝트</span> <span class="known-v">함께 만들어요</span>' in page  # 무엇이 만들어지는지 버튼 위의 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
+    assert 'value="가나 주차장 태양광"' in page and '<span class="known-l">프로젝트</span> <span class="known-v">수주한 뒤의 일을 적을 프로젝트도 만들어요</span>' in page  # 무엇이 만들어지는지 버튼 위의 줄이 말한다 (확인 창은 없앴다, 2027-01-01)
     lost = user_client.get(f"/opportunities/{o.id}/close?to=lost").text
     assert "make_project" not in lost and "data-summary" not in lost
 
@@ -41,7 +41,7 @@ def test_won_with_project_creates_and_links_project(user_client, db):
     db.refresh(o)
     p = db.get(Project, o.project_id)
     assert o.stage == "won" and p is not None and p.name == "가나 주차장 구축" and p.customer_id == o.customer_id
-    assert nloc(r) == f"/opportunities/{o.id}?notice=won_converted"
+    assert nloc(r) == f"/opportunities/{o.id}?prev=proposing&notice=won_converted"
 
 
 def test_won_without_check_or_old_form_keeps_old_flow(user_client, db):

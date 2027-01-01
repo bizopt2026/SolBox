@@ -79,12 +79,12 @@ def test_win_page_starts_with_the_expected_amount_and_says_so(db, world):
     f = _fields(page, f"{url}/close")
     assert f["won_amount"] == ["3.5억"] and WON_GUESS in page and "왜 이겼나요?" in page and len(_blue(page)) == 1
     form = page[page.index(f'action="{url}/close"'):]
-    assert form.index('name="won_approved_on"') < form.index("data-with-day") < form.index('name="won_amount"') < form.index('name="joint_win"') < form.index('name="project_name"')  # 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-9 가)
+    assert form.index('name="won_approved_on"') < form.index('name="won_amount"') < form.index('name="joint_win"') < form.index('name="project_name"')  # 결재일 → 금액 → 공동 수주 → 프로젝트 (모양 규칙 7-10 나)
     assert 'id="more"' not in form and 'name="note"' not in form  # 메모는 영업기회 "고치기"에서
     r = me.post(f"{url}/close", data={**f, "reason": "other"}, follow_redirects=False)  # 결재일이 없으면 채워 둔 금액은 확정 금액이 아니다
     db.refresh(o)
     assert (o.stage, o.won_amount, o.won_approved_on) == ("won", None, None) and o.project_id
-    assert nloc(r) == f"{url}?notice=won_converted" and "수주를 축하해요" in _strip(me.get(url).text)
+    assert nloc(r) == f"{url}?prev=discovery&notice=won_converted" and "수주를 축하해요" in _strip(me.get(url).text)
 
 
 def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
@@ -93,7 +93,7 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
     r = me.post(f"{url}/close", data={**f, "won_amount": "3.2억"})  # 고쳐 쓴 금액은 말없이 버리지 않는다
     db.refresh(o)
-    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "품의 결재일을 적어요 적으면 실적에 들어가요." in _text(_strip(r.text))
+    assert (o.stage, o.won_amount, o.won_approved_on) == ("won", 32 * EOK // 10, None) and "결재일을 적어요 적으면 실적에 들어가요." in _text(_strip(r.text))
     p = _opp(db, world, name="다른 건", amount=35 * EOK // 10)
     url = f"/opportunities/{p.id}"
     f = {**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "other"}
@@ -102,20 +102,18 @@ def test_win_page_saves_the_amount_with_or_without_the_date(db, world):
     assert (p.won_amount, p.won_approved_on) == (35 * EOK // 10, date(2027, 1, 5))
 
 
-def test_an_amount_changed_by_hand_is_never_hidden(db, world):
-    """금액 줄은 채워 둔 예상 금액 그대로일 때만 결재일을 적기 전까지 감춘다. 고친 금액은 결재일 없이도 저장되므로, 까닭을 빠뜨려 다시 그린 화면에서도 보인다."""
+def test_the_amount_is_in_sight_from_the_start(db, world):
+    """금액 칸은 결재일과 상관없이 처음부터 보이고, 까닭을 빠뜨려 다시 그린 화면에도 적은 그대로 남는다."""
     o = _opp(db, world, amount=35 * EOK // 10)
     me, url = world["me"], f"/opportunities/{o.id}/close"
     first = me.get(f"{url}?to=won").text
     f = _fields(first, url)
-    again = me.post(url, data={**f, "reason": ""}).text
-    changed = me.post(url, data={**f, "won_amount": "3.2억", "reason": ""})
-    assert "data-with-day" in first and "data-with-day" in again
-    assert changed.status_code == 400 and "data-with-day" not in changed.text and "3억 2천만 원" in changed.text and _fields(changed.text, url)["won_amount"] == ["3.2억"]
-    assert "data-with-day" not in me.post(url, data={**f, "won_amount": "", "reason": ""}).text  # 지운 것도 고친 것
-    o.won_amount = 3 * EOK  # 이미 적어 둔 수주 금액도 보인다
-    db.commit()
-    assert "data-with-day" not in me.get(f"{url}?to=won").text
+    for page in (first, me.post(url, data={**f, "reason": ""}).text, me.post(url, data={**f, "won_amount": "3.2억", "reason": ""}).text, me.post(url, data={**f, "won_amount": "", "reason": ""}).text):
+        box = page[:page.index('name="won_amount"')]
+        assert box.rfind("<details") <= box.rfind("</details>") and "data-with-day" not in page
+    assert _fields(me.post(url, data={**f, "won_amount": "3.2억", "reason": ""}).text, url)["won_amount"] == ["3.2억"]
+    assert _fields(me.post(url, data={**f, "won_amount": "", "reason": ""}).text, url)["won_amount"] == [""]
+
 
 
 def test_win_page_says_which_year_when_it_is_not_this_one(db, world):

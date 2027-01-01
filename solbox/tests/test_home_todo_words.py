@@ -66,11 +66,11 @@ def test_longest_overdue_comes_first_in_every_view(user_client, db, monkeypatch)
 ])
 def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck, words, button):
     _today(monkeypatch)
-    o = _opp(db, stage=stage, expected_close=TODAY - timedelta(days=4))  # 예상 수주일이 지났어도 띠의 말이 먼저다
+    o = _opp(db, stage=stage, expected_close=TODAY - timedelta(days=4))  # 결정될 날이 지났어도 띠의 말이 먼저다
     if deck:
         _add(db, Proposal(title="제안", customer_id=o.customer_id, opportunity_id=o.id, status=deck, created_by_id=_kim(db).id))
     row, strip = _row(user_client.get(ALL).text, o), _strip(user_client.get(f"/opportunities/{o.id}").text)
-    assert words in row and words.split(". ")[0].rstrip(".") in strip and f">{button}</" in row and button in strip and "예상 수주일이 지났어요" in row
+    assert words in row and words.split(". ")[0].rstrip(".") in strip and f">{button}</" in row and button in strip and "결정될 날이 지났어요" in row
     top = _now(user_client.get("/").text)  # 맨 위로 올라가도 같은 말과 버튼
     big, rest = next_step.for_opportunities(db, _kim(db), [o], TODAY)[o.id].parts
     assert f">{big}</a></h1>" in top and rest in top and f">{button}</" in top and "4일 지났어요" in top
@@ -110,7 +110,10 @@ def test_guide_checks_what_i_finished_and_points_at_the_next(user_client, db, mo
     assert _steps(user_client.get("/").text)[0] == ["now", "later", "later", "later"]  # 동료가 한 일은 내가 끝낸 것이 아니다
     _add(db, Activity(raw_text="x", title="내 기록", created_by_id=me.id))
     kinds, guide = _steps(user_client.get("/").text)
-    assert kinds == ["did", "now", "later", "later"] and "✓" in guide and "끝냈어요" in guide and "4단계 중 1단계 끝" in guide and guide.count('aria-current="step"') == 1
+    assert kinds == ["later", "now", "later", "later"] and "✓" not in guide and "파일 없이 시작하기" not in guide  # 올린 파일이 없으면 끝냈다고 하지 않는다. 파일 없이 시작했으니 다음 단계를 권한다
+    it = _add(db, Intake(note="소개서", status="ready", created_by_id=me.id))
+    kinds, guide = _steps(user_client.get("/").text)
+    assert it.id and kinds == ["did", "now", "later", "later"] and "✓" in guide and "끝냈어요" in guide and "4단계 중 1단계 끝" in guide and guide.count('aria-current="step"') == 1
     o = _opp(db)
     assert _steps(user_client.get("/").text)[0] == ["did", "now", "did", "later"]  # 순서를 바꿔 해도 한 것은 한 것이다
     _add(db, Proposal(title="내 제안", customer_id=c.id, created_by_id=me.id))

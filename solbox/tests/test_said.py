@@ -88,7 +88,7 @@ def test_win_date_says_the_year_and_the_amount(user_client, db):
     assert f"{last.year}년 수주에" in text
 
 
-def test_joint_mark_undo_clears_the_partner_and_unmarking_has_no_undo(user_client, db):
+def test_joint_mark_and_partner_come_back_both_ways(user_client, db):
     o = _opp(db, stage="won", won_approved_on=date.today(), won_amount=100_000_000)
     base = {"won_approved_on": date.today().isoformat(), "won_amount": "1억", "joint": "1"}
     _, key, _ = _save(user_client, db, o, "win-date", **base, joint_win="1", joint_with="가온")
@@ -97,7 +97,85 @@ def test_joint_mark_undo_clears_the_partner_and_unmarking_has_no_undo(user_clien
     assert not o.joint_win and not o.joint_with
     _save(user_client, db, o, "win-date", **base, joint_win="1", joint_with="가온")
     _, key, _ = _save(user_client, db, o, "win-date", **base)
-    assert not o.joint_win and key is None
+    assert not o.joint_win and not o.joint_with and key
+    _save(user_client, db, o, "win-date", undo=key)
+    assert o.joint_win and o.joint_with == "가온", "푼 표시를 되돌리면 함께한 곳의 이름도 돌아온다"
+
+
+def _won(client, db):
+    """결재일과 금액, 공동 수주를 막 적은 수주 건 (앞 저장이 방금이다)."""
+    o = _opp(db, stage="won")
+    base = {"won_approved_on": date.today().isoformat(), "won_amount": "2억", "joint": "1", "joint_win": "1"}
+    _, key, _ = _save(client, db, o, "win-date", **base, joint_with="가온")
+    assert key and o.won_amount == 200_000_000
+    return o, base
+
+
+def test_only_the_partner_changed(user_client, db):
+    o, base = _won(user_client, db)
+    text, key, _ = _save(user_client, db, o, "win-date", **base, joint_with="나래")
+    assert text == "함께한 곳을 고쳤어요." and key
+    _save(user_client, db, o, "win-date", undo=key)
+    assert (o.won_approved_on, o.won_amount, o.joint_win, o.joint_with) == (date.today(), 200_000_000, True, "가온")
+
+
+def test_saving_the_same_win_again_offers_nothing_to_undo(user_client, db):
+    o, base = _won(user_client, db)
+    text, key, url = _save(user_client, db, o, "win-date", **base, joint_with="가온")
+    assert text == "바뀐 것이 없어요. 적어 둔 그대로예요." and key is None and "saved=" not in url
+    text, key, _ = _save(user_client, db, o, "win-date", which="amount", won_amount="2억")
+    assert text == "바뀐 것이 없어요. 적어 둔 그대로예요." and key is None
+    assert (o.won_approved_on, o.won_amount) == (date.today(), 200_000_000)
+
+
+def test_saving_the_same_task_again_offers_nothing_to_undo(user_client, db):
+    o = _opp(db)
+    task = {"next_step": "견적 보내기", "next_step_due": SOON.isoformat()}
+    _, key, _ = _save(user_client, db, o, "next-step", **task)
+    assert key
+    for which in ("next", "due"):
+        text, key, _ = _save(user_client, db, o, "next-step", which=which, **task)
+        assert text == "바뀐 것이 없어요. 적어 둔 그대로예요." and key is None
+
+
+def test_two_saves_in_a_row_undo_only_the_second(user_client, db):
+    o, _ = _won(user_client, db)
+    _, key, _ = _save(user_client, db, o, "win-date", which="amount", won_amount="3억")
+    _save(user_client, db, o, "win-date", undo=key)
+    assert (o.won_approved_on, o.won_amount, o.joint_with) == (date.today(), 200_000_000, "가온")
+    day = {"next_step_due": SOON.isoformat()}
+    _save(user_client, db, o, "next-step", next_step="견적 보내기", **day)
+    _, key, _ = _save(user_client, db, o, "next-step", next_step="회신 받기", **day)
+    _save(user_client, db, o, "next-step", undo=key)
+    assert (o.next_step, o.next_step_due) == ("견적 보내기", SOON)
+
+
+def test_the_number_in_the_address_is_checked(user_client, admin_client, db):
+    """주소의 번호는 그대로 믿지 않는다: 마지막이 아니거나, 내 저장이 아니거나, 없는 번호면 되돌리기를 그리지 않는다."""
+    o, base = _won(user_client, db)
+    first = max(ch.id for ch in o.field_changes)
+    _, key, url = _save(user_client, db, o, "win-date", which="amount", won_amount="3억")
+    assert f"saved={key}" in url and f'name="undo" value="{key}"' in user_client.get(url).text
+    for other in (str(first), "", "x", "999999"):
+        assert 'name="undo" value="' not in user_client.get(url.replace(f"saved={key}", f"saved={other}")).text
+    assert f'name="undo" value="{key}"' not in admin_client.get(url).text
+
+
+def test_partner_is_in_the_history_of_that_record_only(app, db):
+    """함께한 곳의 이력은 그 영업기회의 변경 이력에 보이고, 그 영업기회를 볼 수 없는 사람에게는 화면이 열리지 않는다."""
+    from app.models import OpportunityFieldChange
+    from tests.test_team_visibility import _login, _world
+    w = _world(app, db)
+    o = w["B"]["opportunity"]
+    o.stage = "won"; db.commit()
+    park = _login(app, "park")
+    _save(park, db, o, "win-date", won_approved_on=date.today().isoformat(), won_amount="1억", joint="1", joint_win="1", joint_with="가온이음")
+    assert [(ch.old_value, ch.new_value) for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.field == "joint_with"))] == [("", "가온이음")]
+    assert "함께 수주한 곳" in park.get(f"/opportunities/{o.id}").text
+    kim = _login(app, "kim")
+    assert kim.get(f"/opportunities/{o.id}").status_code == 404
+    for url in ("/opportunities", "/opportunities/analysis", "/", "/search?q=가온이음"):
+        assert "가온이음</" not in kim.get(url).text
 
 
 def test_stage_and_win_say_what_comes_next(user_client, db):

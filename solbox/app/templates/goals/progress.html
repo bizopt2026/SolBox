@@ -17,13 +17,15 @@
 <section class="goal-row" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
   <div class="goal-line">
   <div class="goal-name"><h2 id="h-goal-{{ m.code }}">{{ m.label }}</h2>{% if (m.due.month, m.due.day) != (12, 31) %}<small>{{ m.due.month }}월 {{ m.due.day }}일까지{% if m.due < today %} · 지났어요{% endif %}</small>{% endif %}</div>
-  <p class="goal-now"><b class="num">{{ m.done if not m.money and not m.pending else shown(m, m.done) }}</b>{% if not m.pending %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}</p>
-  {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대를 빼고 실적만 보인다 #}
+  <p class="goal-now"><b class="num">{{ m.done if not (m.money or m.pending or data.results) else shown(m, m.done) }}</b>{% if not m.pending and not data.results %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}</p>
+  {% if data.results %}{# 목표가 없는 지난해: 견줄 값이 없어 막대도 글도 없이 실적만 #}
+  {% elif m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대를 빼고 실적만 보인다 #}
   <p class="goal-bar muted">목표를 다시 정하고 있어요</p>
   {% else %}{% set pct = [m.percent, 100] | min %}
   <div class="goal-bar"><div class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비{% if at %}, 올해는 {{ at }}% 지났어요{% endif %}"><i style="width:{{ pct }}%"></i>{% if at %}<u style="left:{{ at }}%"></u>{% endif %}</div>{% if at and m.code == (marks | list)[0] %}<small>검은 줄은 올해 지난 만큼</small>{% endif %}</div>
   {% endif %}
   </div>
+  {% if m.code == "won" and not m.count and not m.gaps %}<p class="goal-none muted">{{ why[0].say }}.</p>{% endif %}{# 0원이면 까닭을 바로 아래에: 빠진 것이 있으면 밑의 고칠 기록 줄이 까닭과 버튼이다 #}
   {% if m.rows %}
   <details class="goal-fold">
     <summary>센 기록 {{ m.count }}건</summary>
@@ -47,7 +49,7 @@
   {% if m.gaps | length > gaps_shown %}<details class="goal-more"><summary>고칠 기록 {{ m.gaps | length - gaps_shown }}건 더</summary><ul class="goal-gaps">{% for g in m.gaps[gaps_shown:] %}{{ gap(g) }}{% endfor %}</ul></details>{% endif %}
   {% elif ask %}
   <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.picks %}<ul class="goal-picks">{% for name, href in ask.picks %}<li><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}{% if ask.href %}<a class="button" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
-  {% elif not m.rows %}
+  {% elif not m.rows and m.code != "won" %}
   <p class="goal-none muted">센 기록이 없어요.</p>
   {% endif %}
 </section>

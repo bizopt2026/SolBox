@@ -46,11 +46,11 @@ def test_partner_strip_registers_and_shows_solutions(world, db):
     db.commit()
     page = _page(world, f"/partners/{p.id}")
     assert _blue(page) == [("a", f"/solutions/new?partner_id={p.id}")] and "제안 만들기" not in _strip(page)
-    s = Solution(name="충전기", partner_id=p.id)
+    s = Solution(name="충전기", partner_id=p.id, stage="tapping")
     db.add(s)
     db.commit()
     assert _blue(_page(world, f"/partners/{p.id}")) == [("a", f"/proposals/new?solution_id={s.id}")]  # 솔루션이 있으면 제안으로 이어진다
-    db.add(Solution(name="저장 장치", partner_id=p.id))
+    db.add(Solution(name="저장 장치", partner_id=p.id, stage="boxed"))
     db.commit()
     assert "partner_id" in _strip(_page(world, f"/partners/{p.id}"))
     assert "저장 장치" in _page(world, f"/solutions?view=table&partner_id={p.id}")
@@ -67,7 +67,7 @@ def test_intake_leads_to_the_solution_it_made(world, db):
     db.commit()
     page = _page(world, f"/intake/{it.id}")
     assert _blue(page) == [("a", f"/solutions/{s.id}")] and 'href="/intake/new"' in _strip(page)
-    assert "제안 만들기" in _strip(_page(world, f"/solutions/{s.id}"))
+    assert "관심 있을 고객에게 먼저 물어봐요" in _strip(_page(world, f"/solutions/{s.id}"))
 
 
 def test_strategy_strip(world, db):
@@ -117,3 +117,37 @@ def test_new_business_keeps_its_own_steps(world, db):
     b = _bm(db, world, name="새 구독", kind="new", dev_stage="idea")
     strip = _strip(_page(world, f"/bms/{b.id}"))
     assert "/opportunities/new" not in strip and 'data-next="stage"' in strip  # 영업기회가 아니라 개발 단계를 하나씩
+
+
+def test_only_ready_solutions_are_offered(world, db):
+    """막 접수했거나 멈춘 솔루션에는 "제안 만들기"를 권하지 않는다: 솔루션 상세와 미리보기, 파트너 상세 (2027-01-01 다섯 번째 채점). 제안에서 직접 고르는 것은 막지 않는다."""
+    p = Partner(name="가상 파트너")
+    db.add(p)
+    db.flush()
+    new, held, ready = (Solution(name=n, partner_id=p.id, stage=s) for n, s in (("가 접수", "intake"), ("나 보류", "hold"), ("다 준비", "boxed")))
+    db.add(held)
+    db.commit()
+    page = _page(world, f"/partners/{p.id}")
+    assert "모두 멈춘 솔루션이에요" in _strip(page) and _blue(page) == [("a", f"/solutions/{held.id}")] and "/proposals/new?solution_id" not in page
+    db.add(new)
+    db.commit()
+    page = _page(world, f"/partners/{p.id}")
+    assert "관심 있을 고객에게 먼저 물어봐요" in _strip(page) and _blue(page) == [("a", f"/solutions/{new.id}")] and "/proposals/new?solution_id" not in page
+    for s in (new, held):
+        assert "제안 만들기" not in world["me"].get(f"/solutions/{s.id}/preview").text
+    page = _page(world, f"/solutions/{new.id}")
+    assert _blue(page) == [("a", f"/activities/new?solution_id={new.id}")] and "관심 있을 고객에게 먼저 물어봐요" in _strip(page)
+    assert "가 접수" in world["me"].get(f"/activities/new?solution_id={new.id}").text
+    main = page.split("<main", 1)[1]
+    assert main.count(f'href="/activities/new?solution_id={new.id}"') == 1  # 같은 버튼은 한 화면에 하나
+    db.add(ready)
+    db.commit()
+    page = _page(world, f"/partners/{p.id}")
+    assert _blue(page) == [("a", f"/proposals/new?solution_id={ready.id}")] and "&#34;다 준비&#34;로 제안해요" in _strip(page) and "솔루션 3개" in _strip(page)
+    ready2 = Solution(name="라 준비", partner_id=p.id, stage="survey")
+    db.add(ready2)
+    db.commit()
+    page = _page(world, f"/partners/{p.id}")
+    part = page.split('id="solutions"', 1)[1].split("</section>", 1)[0]
+    assert part.count(">제안 만들기</a>") == 2 and max(part.index("다 준비"), part.index("라 준비")) < part.index("가 접수") < part.index("나 보류")  # 제안할 수 있는 것이 위
+    assert ">제안 만들기</a>" in world["me"].get(f"/solutions/{ready.id}/preview").text

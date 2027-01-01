@@ -152,7 +152,7 @@ def test_empty_start_says_one_thing_and_each_row_has_its_own_button(user_client,
     html = _page(user_client, monkeypatch)
     assert "아직 올해 수주가 없어요" in _band(html) and "영업기회부터 만들어요<" in _band(html) and html.count('class="button primary"') == 1
     assert _ask(html, "discovery")[1:] == ("솔루션 자료 올리기", "/intake/new") and _ask(html, "proposal")[1:] == ("제안 만들기", "/proposals/new")
-    assert _ask(html, "won") == ("수주한 영업기회에 품의 결재일을 적으면 실적에 들어가요.", None, None)  # 띠의 버튼과 같은 곳이라 줄에는 글만
+    assert _ask(html, "won") == ("수주한 영업기회에 결재일을 적으면 실적에 들어가요.", None, None)  # 띠의 버튼과 같은 곳이라 줄에는 글만
     assert _ask(html, "joint")[1:] == ("함께할 파트너 보기", "/partners")
     for code in ("discovery", "proposal", "joint"):
         assert user_client.get(_ask(html, code)[2]).status_code == 200
@@ -273,7 +273,7 @@ def test_edit_saves_win_fields_and_history(user_client, db):
     fields = {ch.field for ch in db.scalars(select(OpportunityFieldChange).where(OpportunityFieldChange.opportunity_id == o.id))}
     assert {"won_approved_on", "won_amount", "joint_win"} <= fields
     page = user_client.get(f"/opportunities/{opp.id}").text
-    assert "품의 결재일이 없어" not in page and "3억 5천만 원" in page
+    assert "결재일이 없어" not in page and "3억 5천만 원" in page
 
 
 def test_edit_without_win_marker_keeps_win_fields(user_client, db):
@@ -295,7 +295,7 @@ def test_win_amount_without_date_is_refused(user_client, db):
     db.commit()
     data = {"name": "건", "customer_id": str(c.id), "_rev": rev_of(opp), "win": "1", "won_amount": "1억"}
     r = user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False)
-    assert r.status_code == 400 and "품의 결재일도 적어 주세요" in r.text
+    assert r.status_code == 400 and "결재일도 적어 주세요" in r.text
     data = {**data, "won_amount": "", "joint_with": "협력사"}
     r = user_client.post(f"/opportunities/{opp.id}", data=data, follow_redirects=False)
     assert r.status_code == 400 and "공동 수주에도 체크" in r.text
