@@ -25,7 +25,7 @@ def test_solution_draft_prefills_form_without_saving(app, user_client, db, setti
     assert f"/jobs/" in pending and "next=" in pending and "전력 사용을 줄이는 AI" not in pending
     _run(app, settings)
     page = user_client.get(url).text
-    assert "전력 사용을 줄이는 AI" in page and "에너지,AI" in page and "AI 초안이에요" in page
+    assert "전력 사용을 줄이는 AI" in page and "에너지,AI" in page and "AI가 썼어요 · 아직 확인 안 함" in page
     db.refresh(s); assert s.summary == "기존 소개"
     assert f"solutions/{s.id}/files" in fake_claude.calls()[0]["stdin"]
 
@@ -63,7 +63,7 @@ def test_failed_draft_shows_error_retry_and_existing_values(app, user_client, db
     url = user_client.post(f"/solutions/{s.id}/draft", follow_redirects=False).headers["location"]
     _run(app, settings)
     page = user_client.get(url).text
-    assert "다시 로그인" in page and "기존 소개" in page and "AI 초안이에요" not in page
+    assert "다시 로그인" in page and "기존 소개" in page and "AI가 썼어요 · 아직 확인 안 함" not in page
     assert f'action="/solutions/{s.id}/draft"' in page and "다시 시도" in page
 
 

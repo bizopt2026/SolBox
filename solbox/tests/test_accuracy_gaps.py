@@ -119,7 +119,7 @@ def test_direction_card_shows_badge_on_unverified_effect(user_client, db, settin
     p.status = "directions"
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert '<li>운영비 40% 절감 <span class="badge tone-bad">출처 없음</span></li>' in page
+    assert '<li><span class="unsourced">운영비 40% 절감</span> <b class="no-src">출처 없음</b></li>' in page
     assert "<li>전력비 18% 절감</li>" in page
 
 
@@ -171,7 +171,7 @@ def test_unresolved_mirror_path_is_marked():
 
     html = str(render_markdown("근거 solutions/2/card.md 와 customers/99.md, solutions/9 그리고 `customers/98.md`", resolve))
     assert html.count('class="chip"') == 1
-    assert html.count(f'<span class="badge tone-bad">{checks.SOURCE_UNVERIFIED}</span>') == 3
+    assert html.count(f'<b class="no-src alone">{checks.SOURCE_UNVERIFIED}</b>') == 3
     assert "customers/99.md" in html and "solutions/9" in html and "customers/98.md" in html
     assert checks.SOURCE_UNVERIFIED not in str(render_markdown("customers/99.md"))  # 출처 조회가 없는 화면은 그대로
 

@@ -248,6 +248,6 @@ def close_guide(user: User = Depends(require_user), db: Session = Depends(get_db
 
 @router.get("/ui/top-status")
 def top_status(request: Request, user: User = Depends(require_user)):
-    """위쪽 줄의 "AI 진행"·AI 상태 조각 (`_top_status.html`): 작업이 진행 중일 때 화면이 15초마다 다시 받는다."""
-    return render(request, "_top_status.html", user=user)
+    """위쪽 줄의 "AI 작업" 조각 (`_top_status.html`)과 메뉴 맨 아래의 AI 상태 두 자리(`_ai_status.html`, 함께 바꾼다): 작업이 진행 중일 때 화면이 15초마다 다시 받는다."""
+    return render(request, "_top_status.html", user=user, poll=True)
 

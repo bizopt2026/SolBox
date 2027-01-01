@@ -68,7 +68,7 @@
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 정리 중인 작업 결과는 저장되지 않고 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif is_cards and st == "uploaded" %}
-<section class="card state-card stack" id="cards-map">
+<section class="card state-card stack boxed" id="cards-map">
   <h2>어느 열이 무엇인지 골라 주세요</h2>
   {% if ci.mapping_error %}
   <p class="error" role="alert">{{ ci.mapping_error }}</p>
@@ -104,7 +104,7 @@
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif archived %}
-<section class="card state-card archived stack" id="archived">
+<section class="card state-card archived stack boxed" id="archived">
   <h2>음성 파일을 보관했어요</h2>
   <p>이 묶음에는 글자로 읽을 수 있는 파일이 없고, 음성 파일은 받아쓰기가 꺼져 있어 정리하지 않았어요. 실패한 것이 아니에요. 올린 원본은 그대로 보관되어 있고 위 표에서 내려받을 수 있어요.</p>
   {% if can_transcribe %}
@@ -119,13 +119,13 @@
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "uploaded" and not is_cards %}
-<section class="card state-card stack">
+<section class="card state-card stack boxed">
   <h2>아직 정리를 시작하지 않았어요</h2>
   <p class="muted">위의 "정리 시작"을 누르면 AI가 파일을 읽고 정리안을 만들어요. 저장하기 전에는 아무것도 등록되지 않아요.</p>
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
 {% elif intake.status == "failed" and not archived %}
-<section class="card state-card failed stack" id="retry">
+<section class="card state-card failed stack boxed" id="retry">
   <h2>정리하지 못했어요</h2>
   <p class="error" role="alert">{{ intake.error or labels.ERROR_KINDS["unknown"] }}</p>
   <form method="post" action="/intake/{{ intake.id }}/analyze" class="stack">
@@ -159,12 +159,12 @@
 </section>
 {% endif %}
 {% if saveable %}
-<p class="muted">{% if is_cards %}명함 파일을 읽어 만든 정리안이에요 (AI를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요. {% else %}AI가 제안한 정리안이에요. {% endif %}저장하기 전에는 아무것도 등록되지 않아요. 고칠 곳은 "고치기", 뺄 항목은 "이 항목 제외"를 쓰세요.</p>
+<p class="muted">{% if is_cards %}명함 파일을 읽어 만든 정리안이에요 (AI를 쓰지 않았어요). 새 회사는 "분류"에서 고객·파트너를 바꿀 수 있어요. {% else %}<b>{{ ont.AI_UNCHECKED }}</b> · AI가 제안한 정리안이에요. {% endif %}저장하기 전에는 아무것도 등록되지 않아요. 고칠 곳은 "고치기", 뺄 항목은 "이 항목 제외"를 쓰세요.</p>
 {% set save_count = saveable | rejectattr("v.skip") | list | length %}
 {% set skip_count = saveable | length - save_count %}
 <span class="toggle-all plan-toggle" data-target="plan-cards" hidden><button type="button" class="small" data-open="1">모두 펼치기</button> <button type="button" class="small" data-open="0">모두 접기</button></span>
 <span class="skip-all plan-toggle" data-target="plan-form" hidden><button type="button" class="small" data-skip="0">모두 포함</button> <button type="button" class="small" data-skip="1">모두 제외</button></span>
-<form method="post" action="/intake/{{ intake.id }}/apply" class="stack plan-form" id="plan-form">
+<form method="post" action="/intake/{{ intake.id }}/apply" class="stack plan-form{% if not is_cards %} ai-draft{% endif %}" id="plan-form">
   <input type="hidden" name="_tok" value="{{ new_token() }}">
   <div class="stack" id="plan-cards">
   {% for card in cards %}
@@ -180,10 +180,10 @@
   </div>
 </form>
 {% else %}
-<section class="card state-card stack"><h2>정리안</h2><p class="muted">정리할 내용을 찾지 못했어요. 파일을 더 올리거나, 아래에서 다시 정리해 보세요.</p></section>
+<section class="card state-card stack boxed"><h2>정리안</h2><p class="muted">정리할 내용을 찾지 못했어요. 파일을 더 올리거나, 아래에서 다시 정리해 보세요.</p></section>
 {% for card in cards %}{% include "intake/_item_unplaced.html" %}{% endfor %}
 {% endif %}
-<details class="card redo-box">
+<details class="card redo-box boxed">
   <summary>{{ "버리기" if is_cards else "다시 정리하거나 버리기" }}</summary>
   <div class="row redo-row">
     {% if not is_cards %}<form method="post" action="/intake/{{ intake.id }}/analyze" class="row grow">
@@ -240,7 +240,7 @@
 </section>
 {% endif %}
 {% elif intake.status == "discarded" %}
-<section class="card state-card stack"><h2>버린 묶음이에요</h2><p class="muted">정리 결과는 저장하지 않았어요. 올린 원본 파일은 남아 있어 위 표에서 내려받을 수 있어요.</p></section>
+<section class="card state-card stack boxed"><h2>버린 묶음이에요</h2><p class="muted">정리 결과는 저장하지 않았어요. 올린 원본 파일은 남아 있어 위 표에서 내려받을 수 있어요.</p></section>
 {% endif %}
 {% if st not in ("applied", "discarded", "ready") %}<p><a class="button" href="/intake/new">+ 더 올리기</a></p>{% endif %}
 {% endblock %}

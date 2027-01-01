@@ -384,6 +384,12 @@
 {# 출처 한 건: `종류 · 이름` 칩 링크. 링크가 없으면 글자만. src 는 요청마다 만든 조회 함수(app.sources.SourceLookup). #}
 {% macro source_chip(src, path) %}{% set d = src(path) %}{% if d.url %}<a class="chip" href="{{ d.url }}">{% if d.kind and not d.label.startswith(d.kind) %}<span class="chip-kind">{{ d.kind }}</span>{% endif %}{{ d.label }}</a>{% if d.flag %} <span class="badge {{ d.tone }}">{{ d.flag }}</span>{% endif %}{% else %}<span class="chip raw">{{ d.label }}</span>{% endif %}{% endmacro %}
 
+{# 확인하지 않은 AI 글의 표시 (모양 규칙 2판, 2027-01-01): 글을 감싼 칸에 `ai-draft`(왼쪽 점선), 맨 위에 이 줄. 색이 아니라 선 모양과 글자로 알린다 #}
+{% macro ai_line(note="") %}<p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b>{% if note %} <span class="muted">{{ note }}</span>{% endif %}</p>{% endmacro %}
+{# 근거 없는 문장: 앞에 물음표 동그라미, 물결 밑줄, 끝에 글자. 문장 없이 표시만 둘 때는 `no_source()` #}
+{% macro unsourced(text, label="출처 없음") %}<span class="unsourced">{{ text }}</span> <b class="no-src">{{ label }}</b>{% endmacro %}
+{% macro no_source(label="출처 없음") %}<b class="no-src alone">{{ label }}</b>{% endmacro %}
+
 {# 확인 항목 배지: 종류에 따라 빨강(근거 문제) / 노랑(확인할 점) #}
 {% macro check_badge(kind, text=none) %}{% if kind == "evidence" and text and is_unopened(text) %}<span class="badge tone-warn" data-code="unopened" title="{{ ont.code_help('check_kind', 'evidence') }}">본문 미확인</span>{% else %}{{ pill("check_kind", kind) }}{% endif %}{% endmacro %}
 

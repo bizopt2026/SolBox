@@ -16,7 +16,7 @@
     ont.label("project") if form.project_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types and not form.business_types_auto else "",
     "요청 메모" if form.request_memo else "", "참고 자료 " ~ (form.material_ids | length) ~ "건" if form.material_ids else "",
     "솔루션 " ~ (form.extra_solution_ids | length) ~ "개" if form.extra_solution_ids else ""] | select | list %}
-  <section class="card">
+  <section class="card boxed">
     <div class="fgrid ask-steps">
       {% set copts = [("", "선택해 주세요")] %}{% for c in customers %}{% set _ = copts.append((c.id, c.name)) %}{% endfor %}
       <div class="wide only-customer ask-step">{{ customer_select("누구에게 제안하나요?", copts, form.new_customer, wide=true, error=error, no_customers=not customers) }}</div>

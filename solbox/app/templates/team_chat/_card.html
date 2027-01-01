@@ -1,6 +1,6 @@
 {# 팀 대화 칸 (규칙 app/team_chat.py). PC 는 옆 칸 맨 위 카드, 휴대폰은 _entry.html 을 누르면 이 칸이 화면 전체로 열린다 (app.js). chat = team_chat.View #}
 {% from "_macros.html" import form_token %}
-<section class="card t-card" id="team-chat" aria-labelledby="h-chat"{% if chat.team_id %} data-chat="{{ chat.url }}" data-team="{{ chat.team_id }}"{% endif %}>
+<section class="card t-card boxed" id="team-chat" aria-labelledby="h-chat"{% if chat.team_id %} data-chat="{{ chat.url }}" data-team="{{ chat.team_id }}"{% endif %}>
   <div class="t-top"><button type="button" class="t-back" data-chat-back aria-label="뒤로">‹</button><div><b>{{ chat.name }}</b><small>팀 대화{% if chat.team_id %} · {{ chat.team }}만 봐요.{% endif %}</small></div></div>
   <div class="card-head"><h2 id="h-chat">팀 대화 <span class="count" data-chat-count{% if not chat.count %} hidden{% endif %}>{{ chat.count }}</span></h2></div>
   {% if chat.team_id %}

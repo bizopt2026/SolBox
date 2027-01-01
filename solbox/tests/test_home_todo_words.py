@@ -52,9 +52,9 @@ def test_longest_overdue_comes_first_in_every_view(user_client, db, monkeypatch)
 
 @pytest.mark.parametrize("stage,deck,words,button", [
     ("discovery", None, "고객에게 보일 제안을 만들어요.", "제안 만들기"),
-    ("discovery", "direction", "만들던 제안이 있어요.", "제안 이어 하기"),
+    ("discovery", "direction", "만들던 제안을 이어서 써요.", "제안 이어 하기"),
     ("discovery", "deck", "제안서를 고객에게 전했나요?", "제안 중으로 바꾸기"),
-    ("proposing", "deck", "다음에 할 일과 날짜를 적어요.", "다음 할 일 적기"),
+    ("proposing", "deck", "조건을 맞추기 시작했으면 협상으로 바꿔요.", "협상으로 바꾸기"),
 ])
 def test_row_says_what_the_detail_says(user_client, db, monkeypatch, stage, deck, words, button):
     _today(monkeypatch)

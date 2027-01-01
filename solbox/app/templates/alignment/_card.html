@@ -6,8 +6,8 @@
   <h2 id="h-align">방향과의 정렬</h2>
   {% if note %}
   <p>{{ pill("alignment_verdict", note.verdict) }}{% if al.strategy %} <span class="muted">가장 가까운 방향</span> <a href="/strategies/{{ al.strategy.id }}">{{ al.strategy.title }}</a>{% endif %}</p>
-  {% if note.reason %}<p>{{ note.reason }}</p>{% endif %}
-  {% if note.evidence %}<p class="muted small">근거: “{{ note.evidence }}”{% if not note.verified %} · <span class="warn">원문에서 근거를 찾지 못했어요</span>{% endif %}</p>{% endif %}
+  {% if note.reason %}<p{% if note.evidence and not note.verified %} class="unsourced"{% endif %}>{{ note.reason }}</p>{% endif %}
+  {% if note.evidence %}<p class="muted small">근거: “{{ note.evidence }}”{% if not note.verified %} <b class="no-src">원문에서 근거를 찾지 못했어요</b>{% endif %}</p>{% endif %}
   <p class="muted small">{{ kdatetime(note.created_at) }} 점검 · AI 판단이니 참고로만 보세요</p>
   {% if al.stale %}<p class="notice" role="status">사업 방향이 바뀌어 다시 점검이 필요해요.</p>{% endif %}
   {% elif not al.has_strategies %}

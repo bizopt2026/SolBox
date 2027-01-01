@@ -22,7 +22,7 @@
 <form method="post" action="{{ "/contracts/" ~ contract.id if contract else "/contracts" }}" class="form-page"{% if draft %} data-summary="이대로 저장"{% endif %}>
   {% if contract %}{{ rev_fields(contract, conflict, "/contracts/" ~ contract.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if draft %}<input type="hidden" name="draft_job" value="{{ draft.job.id }}">{% endif %}
-  <section class="card">
+  <section class="card boxed">
     <h2>기본</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "name"), "name", form.name, required=true, native_required=true, wide=true, error=error, placeholder="예: 가나 ESL 파트너 계약", help=mk.get("name")) }}
@@ -37,7 +37,7 @@
       {{ text_field(ont.prop("contract", "reviewers"), "reviewers", form.reviewers, placeholder="법무·기술 검토자") }}
     </div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>기간·금액·조건</h2>
     <p class="help">모르는 칸은 비워 두면 화면에 "확인 필요"로 보여요.</p>
     <div class="fgrid">
@@ -54,12 +54,12 @@
       {{ text_field(ont.prop("contract", "termination_note"), "termination_note", form.termination_note, rows=2, placeholder="예: 33.4조 상대방 90일 임의해지, 18.6조 해지 시 S/W 사용권 종료") }}
     </div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>{{ ont.prop("contract", "special_notes") }}</h2>
     <p class="help">기본 항목 밖에서 알아야 할 조항(지체상금·하자보수·보증·손해배상·해지 등)을 한 줄에 하나씩 적어요{% if draft %}. AI가 계약서에서 요약한 줄이에요. 계약서와 다르면 고쳐 주세요{% endif %}.</p>
     <div class="fgrid">{{ text_field(ont.prop("contract", "special_notes"), "special_notes", form.special_notes, rows=6, label_sr=true, placeholder="- 제12조 지체상금: 지체 1일당 계약금액의 0.075%") }}</div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>회신 대기</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "waiting_to"), "waiting_to", form.waiting_to, placeholder="누구에게") }}
@@ -67,7 +67,7 @@
       {{ text_field(ont.prop("contract", "waiting_what"), "waiting_what", form.waiting_what, rows=2, placeholder="무엇을 보냈는지") }}
     </div>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>연결</h2>
     {{ check_picker("opportunity_ids", ont.label("opportunity"), opportunity_options, form.opportunity_ids) }}
     {{ check_picker("project_ids", ont.label("project"), project_options, form.project_ids) }}
@@ -84,7 +84,7 @@
       <p class="help">고르지 않은 줄은 저장하지 않아요. 더 필요하면 저장한 뒤 다시 고치기에서 한 줄씩 더해요.</p>
     </fieldset>
   </section>
-  <section class="card">
+  <section class="card boxed">
     <h2>메모·보관</h2>
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "memo"), "memo", form.memo, rows=3) }}

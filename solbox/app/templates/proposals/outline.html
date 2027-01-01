@@ -29,7 +29,7 @@
 {% for card in cards %}
 {% set s = card.slide %}
 {% set st = card.state %}
-<details class="card slide-card{% if st.level != "clear" %} check-{{ st.level }}{% endif %}" id="slide-{{ card.index }}"{% if st.level != "clear" %} data-remaining="1"{% endif %}{% if open_index == card.index %} open{% endif %}>
+<details class="card slide-card boxed{% if st.level != "clear" %} check-{{ st.level }}{% endif %}" id="slide-{{ card.index }}"{% if st.level != "clear" %} data-remaining="1"{% endif %}{% if open_index == card.index %} open{% endif %}>
   <summary class="slide-summary">
     <span class="slide-no" aria-label="{{ card.index + 1 }}번 슬라이드">{{ card.index + 1 }}</span>
     <span class="slide-main">
@@ -90,7 +90,7 @@
     <strong>출처</strong>
     {% if card.sources %}<ol class="source-list">{% for path in card.sources %}<li id="s{{ card.index }}-src-{{ loop.index }}">{{ source_chip(src, path) }}</li>{% endfor %}</ol>
     {% elif s.kind in ("cover", "closing") %}<span class="muted">없음</span>
-    {% else %}<span class="badge tone-bad">출처 없음</span>{% endif %}
+    {% else %}<b class="no-src alone">출처 없음</b>{% endif %}
   </div>
   {% if card.checks %}
   <div class="checks check-{{ st.level }}">

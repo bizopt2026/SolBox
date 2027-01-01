@@ -1,5 +1,5 @@
 {# 다음 할 일 띠 (app/next_step.py 의 NextStep 하나): 문장 하나, 파란 버튼 하나, 보조 버튼 최대 하나. 스크립트 없이도 동작한다.
-   ns = NextStep, ns_id = 띠의 id (htmx 가 제자리에서 바꾸는 화면), oob = 그때 참, ns_note = 문장 밑 작은 글(안전한 HTML),
+   ns = NextStep (`when` 이 있으면 "다음 할 일" 대신 그 때를 말한다), ns_id = 띠의 id (htmx 가 제자리에서 바꾸는 화면), oob = 그때 참, ns_note = 문장 밑 작은 글(안전한 HTML),
    ns_forms = {이름: 폼 HTML} 띠 안에서 펴는 작은 폼 (없으면 그 버튼은 링크), ns_open = 처음부터 펴 둘 폼 이름,
    ns_stage = 단계를 옮기는 버튼이 함께 보낼, 화면이 본 단계 (단계를 안 골랐으면 "-") #}
 {% from "_macros.html" import ai_attrs %}
@@ -14,8 +14,9 @@
 {% if ns %}{% set _aig = ai_gate() %}
 <section class="nextstep{{ " " ~ ns.tone if ns.tone }}" id="{{ ns_id if ns_id is defined and ns_id else "next-step" }}"{% if oob is defined and oob %} hx-swap-oob="true"{% endif %} aria-label="다음 할 일" data-next="{{ ns.code }}">
   <div class="ns-say">
-    <p class="ns-head">다음 할 일</p>
-    <p class="ns-text">{{ ns.text }}</p>
+    <p class="ns-head{{ " check" if ns.hue == "check" and not ns.tone }}">{{ ns.when or "다음 할 일" }}</p>
+    {% set big, rest = ns.parts %}<p class="ns-text">{{ big }}</p>
+    {% if rest %}<p class="ns-note">{{ rest }}</p>{% endif %}
     {% if ns.note %}<p class="ns-note">{{ ns.note }}</p>{% endif %}
     {% if ns_note is defined and ns_note %}<p class="ns-note">{{ ns_note }}</p>{% endif %}
   </div>

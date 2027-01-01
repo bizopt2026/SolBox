@@ -304,7 +304,7 @@ def test_deck_box_has_one_merged_yellow_notice(admin_client, db, settings):
     p = outlined_proposal(db, settings)
     box = admin_client.get(f"/proposals/{p.id}").text.split('id="deck"')[1]
     assert box.count('class="notice') <= 1
-    assert box.count("확인할 곳이") <= 1
+    assert len(re.findall(r"확인할 곳 \d|\d곳을 확인해요", box)) <= 1
 
 
 @pytest.mark.parametrize("old, checks", [(True, False), (False, True), (True, True), (False, False)])
@@ -366,9 +366,8 @@ def test_diff_fields_labels_codes_and_skips_unlabelled(db):
 
 def test_phone_css_ai_label_scroll_fade_and_edit_delete_row(user_client):
     css = user_client.get("/static/app.css").text
-    # 베타 점검 4차(2026-11-27): 휴대폰은 정상이 아닐 때도 글 대신 점 색·테두리 색으로 알린다 (긴 상태 글이 메뉴 단추를 밀어냈다)
-    assert ".aistat:not(.ok) .aistat-text { position: static;" not in css and ".aistat.down { border-color: var(--bad-line);" in css
-    assert ".fade-x.can-right" in css and "overflow-y: hidden; background: var(--surface); }" in css
+    assert ".aistat.down, .aistat.off, .aistat.warn { color: var(--bad);" in css  # 정상이 아니면 느낌표와 빨간 글자 (모양 규칙 7-1)
+    assert ".fade-x.can-right" in css and "overflow-y: hidden; align-items: flex-start; }" in css
     assert ".page-header.detail .actions .actions-danger { order: 2; flex: 0 0 auto;" in css
     js = user_client.get("/static/app.js").text
     assert "initScrollers" in js and 'el.querySelector(\'[aria-current], .current\')' in js
@@ -393,7 +392,7 @@ def test_intake_review_redo_is_collapsed_disclosure(user_client, db, settings):
 
     it = ready_bundle(db, settings, [("a.txt", b"x")])
     page = user_client.get(f"/intake/{it.id}").text
-    assert '<details class="card redo-box">' in page and "<summary>다시 정리하거나 버리기</summary>" in page
+    assert '<details class="card redo-box boxed">' in page and "<summary>다시 정리하거나 버리기</summary>" in page
     assert ".plan-form { padding-bottom: 0; }" in user_client.get("/static/app.css").text
 
 
@@ -410,8 +409,10 @@ def test_account_save_bars_inside_their_cards(user_client):
 
 def test_list_header_labels_and_connection_title(user_client, db):
     for url in ("/solutions", "/activities"):
-        head = re.search(r'<header class="page-header">.*?</header>', user_client.get(url).text, re.S).group(0)
-        assert (">+ 솔루션 만들기<" in head or ">+ 활동 기록 쓰기<" in head) and ">+ 파일 올리기</a>" in head and "직접 입력" not in head
+        page = user_client.get(url).text
+        head = re.search(r'<header class="page-header">.*?</header>', page, re.S).group(0)
+        assert (">+ 솔루션 만들기<" in head or ">+ 활동 기록 쓰기<" in head) and "파일 올리기" not in head and "직접 입력" not in head
+        assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page  # 올리기는 어느 화면에서나 위쪽 줄에 (모양 규칙 7-0, 2027-01-01)
     s = Solution(name="s")
     db.add(s)
     db.commit()

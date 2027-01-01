@@ -68,7 +68,7 @@ def test_deck_routes_serve_two_versions(user_client, db, settings):
     db.commit()
     user_client.post(f"/proposals/{p.id}/deck")
     page = user_client.get(f"/proposals/{p.id}").text
-    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "확인할 곳이 1곳" in page
+    assert "고객용 PPT 내려받기" in page and "내부 검토용 PPT" in page and "보내기 전에 1곳을 확인해요." in page
     c = user_client.get(f"/proposals/{p.id}/deck")
     i = user_client.get(f"/proposals/{p.id}/deck?version=internal")
     assert "_%EA%B3%A0%EA%B0%9D%EC%9A%A9.pptx" in c.headers["content-disposition"]
@@ -654,7 +654,7 @@ def test_unopened_is_yellow_and_no_source_stays_red(user_client, db, settings):
     page = user_client.get(f"/research/runs/{run.id}").text
     assert "이번 조사의 동향은 모두" not in page
     assert 'class="badge tone-warn" data-code="unopened"' in page
-    assert re.search(r'<span class="badge tone-bad" data-code="nolink"[^>]*>출처 없음</span>', page)
+    assert re.search(r'<b class="no-src alone" data-code="nolink"[^>]*>출처 없음</b>', page)
 
 
 # ---- B8 ----
@@ -1007,10 +1007,11 @@ def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_clien
     from pathlib import Path
 
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
-    # 휴대폰은 사이드 줄의 올리기가 "메뉴" 펼침 안으로 들어가므로 제목 줄의 올리기를 감추지 않는다 (UX 2순위 2026-11-27)
+    # 휴대폰의 올리기는 "메뉴" 펼침 맨 위, 넓은 화면은 위쪽 줄. 올린 파일 목록의 주 버튼은 감추지 않는다
     assert ".page-header .actions a.to-intake { display: none; }" not in css
     assert ".plan-form { padding-bottom: 0; }" in css and "scroll-margin-bottom" in css
-    assert 'class="button" href="/intake/new">+ 파일 올리기</a>' in user_client.get("/solutions?view=table").text  # 솔루션 목록의 올리기는 보조 버튼 (2026-11-27, 이름은 7차 F10)
+    page = user_client.get("/solutions?view=table").text
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in page and '<a class="button" href="/intake/new">파일 올리기</a>' in page.split('class="m-menu-panel"')[1]  # 위쪽 줄과 휴대폰 메뉴 (모양 규칙 7-0, 2027-01-01)
 
 
 def test_research_source_chips_have_one_kind_word_and_their_own_anchor(user_client, db, settings):
