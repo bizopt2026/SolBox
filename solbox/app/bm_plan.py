@@ -1,6 +1,6 @@
 """사업기획의 행위 규칙 (2026-11-27, 설계 docs/superpowers/specs/2026-11-27-planning-bm-design.md).
 
-- 사업 모델(소스, `kind=existing`, 옛 이름 "운영 사업"): 이미 만들어져 영업이 조합해 쓰는 BM. 운영 현황은 이미 있는 프로젝트·영업기회로만 센다 (`op_summary`).
+- 사업 모델(솔루션 준비, `kind=existing`, 옛 이름 "운영 사업"): 이미 만들어져 영업이 조합해 쓰는 BM. 운영 현황은 이미 있는 프로젝트·영업기회로만 센다 (`op_summary`).
 - 신규 사업(사업기획, `kind=new`): 사업 방향 → 과제 → 신규 사업 절차의 끝. AI 안 만들기(`start_ideas` → 작업 `bm_ideas` → `clean_ideas`)와
   "이 안 쓰기"(`apply_idea`), 사업화되면 사업 모델로 옮긴다(`launch`). 과제와의 연결(R55)·AI 재료의 사업 방향은 2026-12-02 업무 절차 재편.
 AI 결과는 초안이다: 안은 `BM.ideas` 에만 두고, BM 칸은 사람이 "이 안 쓰기"를 눌러야 바뀐다."""
@@ -38,8 +38,8 @@ def _new(bm: BM | None, kind: str) -> bool:
 
 
 def crumbs(bm: BM | None, kind: str, *tail) -> list[tuple[str, str | None]]:
-    """경로 줄: 사업기획 › 신규 사업 › … 또는 소스 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
-    if _new(bm, kind):  # 신규 사업은 소스 › 사업 모델 › 신규 사업 (4차 개선 메뉴 정리)
+    """경로 줄: 사업기획 › 신규 사업 › … 또는 솔루션 준비 › 사업 모델 › … (같은 BM 표가 구분에 따라 두 묶음에 나뉜다)."""
+    if _new(bm, kind):  # 신규 사업은 솔루션 준비 › 사업 모델 › 신규 사업 (4차 개선 메뉴 정리)
         out = [(ontology.nav_group_label("bms"), None), (ontology.TYPES["bm"].nav, "/bms"), (ontology.BM_KINDS["new"], "/bm-lab")]
     else:
         out = [(ontology.nav_group_label("bms"), None), (ontology.BM_KINDS["existing"], "/bms")]
@@ -301,7 +301,7 @@ def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str |
 
 
 def launch(bm: BM) -> str | None:
-    """사업화된 신규 사업을 사업 모델(소스)로 옮긴다 (운영 상태: 운영 중). 기획한 과제와의 연결(R55)은 남는다."""
+    """사업화된 신규 사업을 사업 모델(솔루션 준비)로 옮긴다 (운영 상태: 운영 중). 기획한 과제와의 연결(R55)은 남는다."""
     if not is_new(bm):
         return NOT_NEW
     if bm.dev_stage != "launch":

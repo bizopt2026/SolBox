@@ -12,7 +12,7 @@
 {% set star %}<button type="submit" form="star-form" class="star-btn{{ ' on' if on }}" aria-pressed="{{ 'true' if on else 'false' }}" aria-label="{{ "별표 빼기" if on else "별표 달기" }}" title="{{ "별표 빼기" if on else "별표 달기" }}">{{ "★" if on else "☆" }}</button>{% endset %}
 {% set name %}{{ star }}{{ n.title }}{% endset %}
 {% set at_source = ("나라장터에서 보기", n.url) if n.url and not ns else none %}{# 할 일 띠가 없을 때만 제목 오른쪽에. 띠가 있으면 그 옆 버튼이다 #}
-{% call page_header(name, crumbs=[(ont.NAV_GROUP_LABELS["source"], none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", sub=('<b class="late-check" data-code="corrected">정정됨 · ' | safe ~ kdate(n.updated_at) ~ '</b>' | safe) if n.corrected else none) %}
+{% call page_header(name, crumbs=[(ont.nav_group_label("bids"), none), ("입찰 공고", "/bids"), (n.title, none)], cls="detail", sub=('<b class="late-check" data-code="corrected">정정됨 · ' | safe ~ kdate(n.updated_at) ~ '</b>' | safe) if n.corrected else none) %}
   {% if at_source %}<a class="button ghost" href="{{ n.url }}" target="_blank" rel="noopener noreferrer">나라장터에서 보기</a>{% endif %}
 {% endcall %}
 {% include "_next_step.html" %}

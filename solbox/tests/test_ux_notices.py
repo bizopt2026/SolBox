@@ -82,7 +82,7 @@ def _follow(client, r):
 def test_create_update_delete_show_notices(user_client, db):
     r = user_client.post("/customers", data={"name": "신규 고객"}, follow_redirects=False)
     assert "notice=created" in nloc(r)
-    assert "등록했어요." in _follow(user_client, r)
+    assert "고객을 만들었어요." in _follow(user_client, r)
     cid = db.query(Customer).one().id
     r = user_client.post(f"/customers/{cid}", data={"name": "신규 고객 2"}, follow_redirects=False)
     assert "저장했어요." in _follow(user_client, r)

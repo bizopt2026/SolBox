@@ -15,7 +15,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
-from app import ontology, ui, visibility
+from app import ontology, relations, ui, visibility
 from app.korean import josa
 from app.models import BM, BidNotice, DeptOpportunity, Initiative, Opportunity, Solution, Strategy, User
 from app.money import format_amount
@@ -41,7 +41,7 @@ def for_bid(n: BidNotice, opps: Sequence[Opportunity], now: datetime) -> NextSte
     url, left = f"/bids/{n.id}", bid_left(n, now)
     source = Action("나라장터에서 보기", n.url) if n.url else None
     if opps:
-        day = f"{ui.near_date(n.closes_at, now.date())}에 마감" if n.closes_at else ""
+        day = f"{ui.short_date(n.closes_at, now.date())}에 마감" if n.closes_at else ""
         return _made(url, opps, " · ".join(x for x in (day, left) if x) or "영업기회를 만들었어요", source)
     if n.closes_at is not None and not left:
         return None
@@ -60,7 +60,7 @@ def for_dept(d: DeptOpportunity, opps: Sequence[Opportunity], suggestions: int, 
     now = " · ".join(x for x in (f"본부 {ontology.DEPT_OPP_BUCKETS.get(d.status_bucket, '')}", format_amount(d.amount)) if x)
     pick = Action("직접 고르기", f"{url}?pick=1", form="pick")  # 띠 안에서 펴는 폼
     if opps:
-        return _made(url, opps, f"만든 때 · {ui.near_date(opps[-1].created_at, today)}")
+        return _made(url, opps, f"만든 때 · {ui.short_date(opps[-1].created_at, today)}")
     if dept_closed(d):
         return None
     if d.candidates:
@@ -80,10 +80,9 @@ def for_dept(d: DeptOpportunity, opps: Sequence[Opportunity], suggestions: int, 
 
 
 def without_strip_links(related: dict, ns: NextStep | None) -> dict:
-    """띠에 있는 버튼과 같은 곳으로 가는 카드의 링크는 빼고, "모두 보기"는 가려진 것이 있을 때만 둔다 (`relations.page_related` 의 값)."""
-    strip = {a.href for a in (ns.primary, ns.secondary) if a is not None} if ns is not None else set()
-    return {**related, "main": [replace(c, action=None if c.action and c.action[1] in strip else c.action, group=replace(c.group, more_url=None) if c.group and not c.group.hidden else c.group)
-                                for c in related["main"]]}
+    """띠와 같은 일을 하는 카드의 링크는 빼고(`relations.without_strip_actions`), "모두 보기"는 가려진 것이 있을 때만 둔다."""
+    related = relations.without_strip_actions(related, ns)
+    return {**related, "main": [replace(c, group=replace(c.group, more_url=None)) if c.group and not c.group.hidden else c for c in related["main"]]}
 
 
 def _open_tasks(db: Session, user: User, rows: Iterable[Initiative]) -> list[Initiative]:
@@ -95,7 +94,7 @@ def _open_tasks(db: Session, user: User, rows: Iterable[Initiative]) -> list[Ini
 def _task(url: str, tasks: list[Initiative], second: Action | None, today: date) -> NextStep:
     first, count = tasks[0], f"남은 과제 {len(tasks)}건"
     late = first.due is not None and first.due < today
-    when = f"기한이 {(today - first.due).days}일 지났어요 · {count}" if late else f"{count} · {'오늘' if first.due == today else ui.near_date(first.due, today)}까지" if first.due else count
+    when = f"기한이 {(today - first.due).days}일 지났어요 · {count}" if late else f"{count} · {'오늘' if first.due == today else ui.short_date(first.due, today)}까지" if first.due else count
     return NextStep("tasks", Say(first.title, f"담당 {first.owner.name or first.owner.username}" if first.owner else ""), "과제 보기", url, Action("과제 보기", f"/initiatives/{first.id}"), second,
                     tone="warn" if late else "", when=when)
 

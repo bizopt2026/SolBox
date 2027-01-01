@@ -24,6 +24,7 @@ PERIODS = {"90d": "최근 90일", "q": "이번 분기", "lq": "지난 분기", "
 PERIOD_DEFAULT = "90d"
 TEAM_NONE = "none"
 NO_TEAM = "팀 없음"
+NO_REASON = "사유 없음"
 
 
 def _quarter_start(d: date) -> date:
@@ -205,7 +206,7 @@ def compute(db: Session, period: str, team, today: date) -> dict:
         counts: dict[str, int] = {}
         for c in cl:
             if c.stage == stage:
-                counts[c.reason or "사유 없음"] = counts.get(c.reason or "사유 없음", 0) + 1
+                counts[c.reason or NO_REASON] = counts.get(c.reason or NO_REASON, 0) + 1
         reasons[key] = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     # 팀별 비교 (전체를 볼 때)
     team_rows = []
@@ -319,7 +320,8 @@ def _nice_max(v: float) -> float:
 
 
 def month_chart(months: list[dict], width: int = 560, height: int = 210) -> dict:
-    """월별 수주 금액 막대 (서버가 그리는 SVG 좌표, 억 단위 눈금). 막대 위 금액, 밑에 달·수주·실패 건수."""
+    """월별 수주 금액 막대 (서버가 그리는 SVG 좌표, 억 단위 눈금). 막대 위 금액(달이 많으면 억 단위 숫자만), 밑에 달·수주·실패 건수.
+    폭이 좁아 달 이름이 겹치면 하나 걸러 적는다. 정확한 금액과 해는 막대의 설명 글과 "표로 보기"에 있다."""
     from app import money
 
     left, right, top, bottom = 44, 10, 18, 40
@@ -327,26 +329,28 @@ def month_chart(months: list[dict], width: int = 560, height: int = 210) -> dict
     eok = [m["won_amount"] / 100_000_000 for m in months]
     top_v = _nice_max(max(eok, default=0))
     plot_h, cell = height - top - bottom, (width - left - right) / n
+    short, every = n > 6, 2 if cell < 32 and n > 1 else 1
     bars = []
     for i, (m, v) in enumerate(zip(months, eok)):
         w = cell * 0.56
         x = left + i * cell + (cell - w) / 2
         h = plot_h * v / top_v
         bars.append({"x": round(x, 1), "w": round(w, 1), "y": round(height - bottom - h, 1), "h": round(h, 1), "cx": round(x + w / 2, 1),
-                     "label": m["label"], "value": (money.format_amount(m["won_amount"]) if m["won_amount"] else "") if n <= 8 or m["won_amount"] == max(x["won_amount"] for x in months) else "",
-                     "sub": f"수주 {m['won']} · 실패 {m['lost']}" if n <= 6 else "",  # 달이 많으면 겹치므로 빼고 툴팁·표로
+                     "name": m["label"], "label": "" if (n - 1 - i) % every else m["label"].split("년 ")[-1] if short else m["label"],
+                     "value": "" if not m["won_amount"] else f"{v:.1f}".removesuffix(".0") if short and v >= 0.05 else money.format_amount(m["won_amount"]),
+                     "sub": f"수주 {m['won']} · 실패 {m['lost']}" if n <= 6 and cell >= 72 else "",  # 달이 많으면 겹치므로 빼고 툴팁·표로
                      "title": f"{m['label']} 수주 {money.format_amount(m['won_amount']) or '0원'} · 수주 {m['won']}건 · 실패 {m['lost']}건"})
     ticks = [{"y": round(height - bottom - plot_h * t, 1), "label": f"{top_v * t:g}억"} for t in (0, 0.5, 1)]
     return {"width": width, "height": height, "left": left, "right": width - right, "base": height - bottom, "bars": bars, "ticks": ticks}
 
 
-NOW_SHOWN = 5  # "지금 파이프라인"의 목록(기한 지난 다음 할 일·오래 연락 없는 건)은 이만큼
+NOW_SHOWN = 5  # "먼저 볼 건"(기한 지난 할 일·오래 연락 없는 건)은 이만큼
 NOW_MONTHS = 6  # 수주 예정 월 칸 수 (이번 달부터)
 
 
 def current_pipeline(db, team_key, today) -> dict:
     """기간과 상관없는 지금의 진행 중 영업기회 (6차 비평 F29: 닫힌 건·단계 이동이 없으면 분석 화면이 비어 팀장이 볼 것이 없었다).
-    단계별 건수·금액, 수주 예정 월별 금액(이번 달부터 NOW_MONTHS 칸 + 지난 예정 + 날짜 없음), 기한 지난 다음 할 일, 오래 연락 없는 건.
+    단계별 건수·금액, 수주 예정 월별 금액(이번 달부터 NOW_MONTHS 칸 + 지난 예정 + 날짜 없음), 먼저 볼 건(기한 지난 할 일이 많이 밀린 것부터, 그다음 오래 연락 없는 건).
     팀 걸러 보기는 compute 와 같은 기준(지금 담당의 팀). 질의 수는 건수와 무관하다."""
     from app import opportunities as opps
 
@@ -374,9 +378,50 @@ def current_pipeline(db, team_key, today) -> dict:
     top = max([b["amount"] for b in months + [past]] + [1])
     for b in months + [past, undated]:
         b["pct"] = round(100 * b["amount"] / top) if b["amount"] else 0
-    overdue = sorted((o for o in rows if o.next_step and o.next_step_due and o.next_step_due < today), key=lambda o: o.next_step_due)
-    touches = opps.last_touches(db, rows)
-    quiet = sorted(((o, (today - touches[o.id]).days) for o in rows if touches.get(o.id) and (today - touches[o.id]).days > ontology.OPPORTUNITY_QUIET_DAYS),
-                   key=lambda p: -p[1])
+    touches, first = opps.last_touches(db, rows), []
+    for o in rows:  # 한 건은 한 번만: 할 일이 밀렸으면 그것이 먼저다
+        why = opps.stale_reasons(o, today, touches.get(o.id))
+        if "overdue" in why:
+            first.append({"opp": o, "late": True, "days": (today - o.next_step_due).days})
+        elif "quiet" in why:
+            first.append({"opp": o, "late": False, "days": (today - touches[o.id]).days})
+    first.sort(key=lambda r: (not r["late"], -r["days"], r["opp"].id))
     return {"n": len(rows), "amount": sum(o.amount or 0 for o in rows), "stages": stages, "months": months, "past": past, "undated": undated,
-            "overdue": overdue[:NOW_SHOWN], "overdue_n": len(overdue), "quiet": quiet[:NOW_SHOWN], "quiet_n": len(quiet)}
+            "first": first[:NOW_SHOWN], "first_n": len(first)}
+
+
+# ---- 그림과 표를 읽어 주는 첫 줄 (모양 규칙 7-6): 서버가 채우는 정해진 글이고 AI 가 아니다 ----
+
+SAY_FROM = 3  # 이보다 적은 건수로는 "가장" 이라고 말하지 않는다
+
+
+def _top(values) -> int | None:
+    """가장 큰 값 하나의 자리. 같은 값이 둘 이상이거나 모두 0 이면 None (말하지 않고 막대도 모두 회청)."""
+    values = [v or 0 for v in values]
+    best = max(values, default=0)
+    return values.index(best) if best > 0 and values.count(best) == 1 else None
+
+
+def readings(stats: dict, now: dict) -> dict:
+    """그림·표마다 {"at": 파란 막대의 자리, "say": 첫 줄 문장}. 값은 화면이 그리는 `stats`·`now` 그대로라 보는 사람의 범위를 따른다.
+    건수가 SAY_FROM 보다 적거나 가장 큰 값이 하나가 아니면 둘 다 비운다."""
+    from app import money
+    from app.korean import josa
+
+    def month(rows, key, n) -> dict:
+        at = _top(r[key] for r in rows) if n >= SAY_FROM else None
+        return {"at": at, "say": f"{josa(rows[at]['label'], '이/가')} {josa(money.format_amount(rows[at][key]), '으로/로')} 가장 많아요." if at is not None else ""}
+
+    known = [(r, round(r["avg"])) for r in stats["stages"] if r["avg"] is not None]
+    at = _top(d for _, d in known)
+    slow = known[at] if at is not None and len(known) > 1 and known[at][0]["n"] >= SAY_FROM else None
+    why = []
+    for key, head in (("won", "이긴"), ("lost", "진")):
+        rows = stats["reasons"][key]
+        i = _top(n for _, n in rows) if sum(n for _, n in rows) >= SAY_FROM else None
+        why.append((i if i is not None and rows[i][0] != NO_REASON else None, head, rows))
+    said = [f"{head} 까닭은 {josa(rows[i][0], '이/가')}" for i, head, rows in why if i is not None]
+    return {"close": month(now["months"], "amount", sum(b["n"] for b in now["months"])),
+            "won": month(stats["months"], "won_amount", stats["tiles"]["won"]),
+            "stage": {"at": slow[0]["stage"] if slow else None, "say": f"{slow[0]['name']}에 가장 오래 머물러요. 평균 {slow[1]}일이에요." if slow else ""},
+            "reason": {"at": why[0][0], "say": f"{', '.join(said)} 가장 많아요." if said else ""}}

@@ -1,119 +1,139 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, seg, opportunity_badge, ai_attrs, ai_note, ai_off_line, none_dash %}
+{% from "_macros.html" import page_header, seg, stage_mark, ai_attrs, ai_note, ai_off_line, none_dash %}
 {% block title %}{{ ont.label("opportunity") }} 분석{% endblock %}
+{# 영업기회 분석 (모양 규칙 7-6): 위는 지금, 검은 선 아래는 지난 기간. 보는 화면이라 큰 파란 버튼이 없다.
+   그림과 표의 첫 줄(read, app/pipeline_stats.py readings)은 서버가 채우는 글이고 AI가 아니다. 말하는 값의 막대만 파랑 #}
 {% block content %}
 {% macro pct(v) %}{% if v is none %}–{% else %}{{ (v * 100) | round | int }}%{% endif %}{% endmacro %}
 {% macro days(v) %}{% if v is none %}–{% else %}{{ v | round | int }}일{% endif %}{% endmacro %}
+{% macro say(r) %}{% if r.say %}<p class="say">{{ r.say }}</p>{% endif %}{% endmacro %}
+{% macro hbar(name, width, on, value) %}<div class="hbar"><span>{{ name }}</span><i aria-hidden="true"><u{% if on %} class="on"{% endif %} style="width: {{ width }}%"></u></i><b class="num">{{ value }}</b></div>{% endmacro %}
 {% set s = stats %}
 {% set analysis = true %}{# 표·보드와 같이 경로 없이 (6차 F12: 세 보기 중 분석만 경로가 있었다) #}{% call page_header(ont.label("opportunity") ~ " 분석",
                sub=team_name ~ " · " ~ kdate(generated.date()) ~ " " ~ generated.strftime("%H:%M") ~ " 기준") %}{% include "opportunities/_viewbar.html" %}{% endcall %}
-{% set np = now_pipe %}{# 지금 파이프라인: 기간과 상관없이 늘 보인다 (6차 비평 F29: 닫힌 건이 없으면 빈 화면이었다). 팀 걸러 보기는 따른다 #}
-<section class="card now-pipe" aria-labelledby="h-now">
-  <header class="card-head"><h2 id="h-now">지금 파이프라인</h2><span class="muted">진행 중 {{ np.n }}건{% if np.amount %} · {{ money.format_amount(np.amount) }}{% endif %}</span></header>
+{% set np = now_pipe %}{# 지금: 기간과 상관없이 늘 보인다 (6차 비평 F29). 아래에서 고른 팀은 따르고, 그 이름은 제목 밑 기준 글에 있다 #}
+<section class="now-pipe" aria-label="지금 진행 중인 {{ ont.label("opportunity") }}">
   {% if np.n %}
-  <div class="now-grid">
-    <div><h3 class="now-h">단계별</h3>
-      <ul class="now-list">{% for r in np.stages %}<li>{{ opportunity_badge(r.stage) }}<span class="num">{{ r.n }}건</span><span class="num muted">{{ money.format_amount(r.amount) or "–" }}</span></li>{% endfor %}</ul></div>
-    <div><h3 class="now-h">수주 예정 월</h3>
-      <div class="hbars">{% for b in np.months + [np.past, np.undated] if b.n or b in np.months %}<div class="hbar"><span>{{ b.label }}</span><i aria-hidden="true"><u class="tone-bar-brand" style="width: {{ b.pct }}%"></u></i>{% if b.amount or b.n %}<b class="num">{{ money.format_amount(b.amount) or (b.n ~ "건") }}</b>{% else %}{{ none_dash() }}{% endif %}</div>{% endfor %}</div></div>
-    <div><h3 class="now-h">기한 지난 다음 할 일 <span class="count">{{ np.overdue_n }}건</span></h3>
-      {% if np.overdue %}<ul class="now-list">{% for o in np.overdue %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a><small class="muted">{{ o.customer.name }} · {{ o.next_step }} · <span class="overdue">{{ ui.short_date(o.next_step_due, today) }}</span></small></li>{% endfor %}</ul>{% else %}<p class="muted small">없어요.</p>{% endif %}</div>
-    <div><h3 class="now-h">{{ ont.OPPORTUNITY_QUIET_DAYS }}일 넘게 연락 없음 <span class="count">{{ np.quiet_n }}건</span></h3>
-      {% if np.quiet %}<ul class="now-list">{% for o, d in np.quiet %}<li><a href="/opportunities/{{ o.id }}">{{ o.name }}</a><small class="muted">{{ o.customer.name }} · {{ d }}일 전</small></li>{% endfor %}</ul>{% else %}<p class="muted small">없어요.</p>{% endif %}</div>
+  {% macro cell(name, n, amount, stage, on=false) %}{% set tag = "a" if now_who is not none else "span" %}<{{ tag }}{% if now_who is not none %} href="/opportunities?stage={{ stage }}{{ now_who }}"{% endif %} class="cp-cell{{ " on" if on }}"><span class="cp-name">{{ name }}</span> <b>{{ n }}건</b><small>{{ money.format_amount(amount) if amount else "금액 없음" if n else "" }}</small></{{ tag }}>{% endmacro %}
+  <div class="count-pick" role="group" aria-label="단계마다 건수">{{ cell("진행 중", np.n, np.amount, ont.OPPORTUNITY_FILTER_OPEN, true) }}{% for r in np.stages %}{{ cell(ont.OPPORTUNITY_STAGES[r.stage], r.n, r.amount, r.stage) }}{% endfor %}</div>
+  <div class="two-col">
+    <section class="narrow" aria-labelledby="h-first">
+      <div class="hsec-head"><h2 id="h-first">먼저 볼 건{% if np.first_n %} <span class="count">{{ np.first_n }}건</span>{% endif %}</h2>{% if np.first_n > np.first | length and now_who is not none %}<a href="/opportunities?stale=1{{ now_who }}">모두 보기</a>{% endif %}</div>
+      {% if np.first %}<ul class="first-list">{% for r in np.first %}<li><b class="{{ "late-text" if r.late else "warn-text" }}">{{ r.days }}일{{ " 지남" if r.late else "째" }}</b><span><a href="/opportunities/{{ r.opp.id }}">{{ r.opp.name }}</a><small>{{ r.opp.next_step if r.late else "연락이 없어요" }}</small></span></li>{% endfor %}</ul>
+      {% else %}<p class="muted">날짜가 지났거나 {{ ont.OPPORTUNITY_QUIET_DAYS }}일 넘게 조용한 건이 없어요.</p>{% endif %}
+    </section>
+    <section class="wide" aria-labelledby="h-close">
+      <div class="hsec-head"><h2 id="h-close">수주 예정 달</h2></div>
+      {{ say(read.close) }}
+      {% if np.months | selectattr("n") | list or np.past.n %}<div class="hbars">{% for b in np.months + [np.past, np.undated] if b.n %}{{ hbar(b.label, b.pct, b in np.months and np.months.index(b) == read.close.at, money.format_amount(b.amount) if b.amount else (b.n ~ "건")) }}{% endfor %}</div>
+      {% else %}<p class="muted">예상 수주일을 적으면 달마다 얼마인지 보여요.</p>{% endif %}
+    </section>
   </div>
-  {% else %}<p class="muted">진행 중인 {{ ont.label("opportunity") }}가 없어요.</p>{% endif %}
+  {% else %}<p class="now-none muted">진행 중인 {{ ont.label("opportunity") }}가 없어요. <a class="button" href="/opportunities/new">{{ ont.label("opportunity") }} 만들기</a></p>{% endif %}
 </section>
-<h2 class="analysis-sub">지난 기간 돌아보기 <small class="muted">{{ s.period_label }} ({{ kdate(s.range[0]) }} ~ {{ kdate(s.range[1]) }})</small></h2>{# 기간 설명은 기간을 따르는 구역 위에만 (7차 F5) #}
+<section class="past-pipe" aria-labelledby="h-past">
+<h2 id="h-past" class="past-h">지난 기간 돌아보기 <small class="muted">{{ s.period_label }} ({{ kdate(s.range[0]) }} ~ {{ kdate(s.range[1]) }})</small></h2>{# 기간 설명은 기간을 따르는 구역 위에만 (7차 F5) #}
 <div class="tools analysis-tools">{{ seg(period_tabs, "기간") }}{{ seg(team_tabs, "팀") }}</div>
 {% set _empty = not (s.tiles.won + s.tiles.lost) and not (s.stages | selectattr("n") | list) %}
-{% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율·단계 체류일·실패 사유가 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}
+{% if _empty %}<div class="empty"><p class="muted">이 기간에 닫힌 {{ ont.label("opportunity") }}도, 단계가 바뀐 기록도 아직 없어요. 수주·실패로 닫힌 건이 생기면 수주율, 단계마다 머문 날, 이기고 진 까닭이 여기에 보여요.</p></div>{# 빈 차트·"–" 표를 그리지 않는다 (재비평 F18) #}
 {% else %}
-{% if s.excluded %}<p class="notice">단계 이력이 쌓이기 전 구간 {{ s.excluded }}건은 체류일에서 뺐어요.</p>{% endif %}
-
-<div class="stat-tiles">
+<div class="stat-tiles past-tiles">
   <div class="stat-tile"><small>수주</small><strong class="num">{{ s.tiles.won }}건</strong><span class="muted">{{ money.format_amount(s.tiles.won_amount) or none_dash() }}</span></div>
   <div class="stat-tile"><small>실패</small><strong class="num">{{ s.tiles.lost }}건</strong><span class="muted">{% for name, n in s.reasons.lost[:2] %}{{ name }} {{ n }}{{ " · " if not loop.last }}{% endfor %}</span></div>
-  <div class="stat-tile"><small>수주율</small><strong class="num">{{ pct(s.tiles.win_rate) }}</strong><span class="muted">닫힌 {{ s.tiles.won + s.tiles.lost }}건 중</span></div>
-  <div class="stat-tile"><small>평균 수주 기간</small><strong class="num">{{ days(s.tiles.avg_win_days) }}</strong><span class="muted">만든 날 → 수주</span></div>
+  <div class="stat-tile"><small>수주율</small><strong class="num">{{ pct(s.tiles.win_rate) }}</strong><span class="muted">닫힌 {{ s.tiles.won + s.tiles.lost }}건 가운데</span></div>
+  <div class="stat-tile"><small>평균 수주 기간</small><strong class="num">{{ days(s.tiles.avg_win_days) }}</strong><span class="muted">만든 날부터 수주까지</span></div>
 </div>
+{% if wins.gaps %}<p class="notice" role="note" id="win-gaps">수주 금액이 계약과 다르거나 비어 있는 건이 {{ wins.gaps | length }}건 있어요: {% for oid in (wins.gaps | list)[:wins.shown] %}<a href="/opportunities/{{ oid }}#amount-note">{{ wins.names[oid] }}</a>{{ ", " if not loop.last }}{% endfor %}{% if wins.gaps | length > wins.shown %} 외 {{ wins.gaps | length - wins.shown }}건{% endif %}</p>{% endif %}
 
-<section class="card" aria-labelledby="h-stages">
-  <h2 id="h-stages">단계별 체류와 전환</h2>
-  <div class="tablewrap"><table class="list-table">
-    <thead><tr><th>단계</th><th class="num">평균 체류 (중앙값)</th><th class="num">지금 머무는 건</th><th class="num">다음 단계로</th><th class="num">실패로</th><th class="num">떠난 건수</th></tr></thead>
-    <tbody>{% for r in s.stages %}<tr><td>{{ opportunity_badge(r.stage) }}</td><td class="num">{{ days(r.avg) }}{% if r.median is not none %} ({{ days(r.median) }}){% endif %}</td>
-      <td class="num">{% if r.current_n %}{{ days(r.current_avg) }} · {{ r.current_n }}건{% else %}–{% endif %}</td><td class="num">{{ pct(r.forward) }}</td><td class="num">{{ pct(r.lost) }}</td><td class="num">{{ r.n }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
-
-<div class="analysis-grid">
-  <section class="card chart-card" aria-labelledby="h-months">
-    <h2 id="h-months">월별 수주 금액</h2>
-    {% set c = chart %}
-    <svg viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="월별 수주 금액: {% for b in c.bars %}{{ b.label }} {{ b.value or '0원' }}{{ ', ' if not loop.last }}{% endfor %}">
+<div class="two-col">
+  <section class="wide chart-card" aria-labelledby="h-months">
+    <div class="hsec-head"><h2 id="h-months">달마다 수주 금액</h2></div>
+    {{ say(read.won) }}
+    {% macro drawn(c, cls) %}
+    <svg viewBox="0 0 {{ c.width }} {{ c.height }}" class="{{ cls }}" role="img" aria-label="{{ c.bars | map(attribute="title") | join(", ") }}">
       {% for t in c.ticks %}<line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}" class="grid"/><text x="{{ c.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end" class="axis">{{ t.label }}</text>{% endfor %}
-      {% for b in c.bars %}<g class="bar"><title>{{ b.title }}</title>
+      {% for b in c.bars %}<g class="bar{{ " on" if loop.index0 == read.won.at }}"><title>{{ b.title }}</title>
         {% if b.h > 0 %}{% set r = [4, b.h] | min %}<path d="M{{ b.x }},{{ c.base }} V{{ b.y + r }} Q{{ b.x }},{{ b.y }} {{ b.x + r }},{{ b.y }} H{{ b.x + b.w - r }} Q{{ b.x + b.w }},{{ b.y }} {{ b.x + b.w }},{{ b.y + r }} V{{ c.base }} Z"/>
         <text x="{{ b.cx }}" y="{{ b.y - 5 }}" text-anchor="middle" class="val">{{ b.value }}</text>{% endif %}
         <rect x="{{ b.x - 6 }}" y="{{ 0 }}" width="{{ b.w + 12 }}" height="{{ c.base }}" class="hit"/>
         <text x="{{ b.cx }}" y="{{ c.base + 15 }}" text-anchor="middle" class="axis">{{ b.label }}</text>
         {% if b.sub %}<text x="{{ b.cx }}" y="{{ c.base + 30 }}" text-anchor="middle" class="axis sub">{{ b.sub }}</text>{% endif %}</g>{% endfor %}
     </svg>
-    <details class="chart-table"><summary>표로 보기</summary><table class="list-table"><thead><tr><th>달</th><th class="num">수주 금액</th><th class="num">수주</th><th class="num">실패</th></tr></thead>
+    {% endmacro %}{{ drawn(chart, "wide-chart") }}{{ drawn(chart_narrow, "narrow-chart") }}
+    <details class="chart-table"><summary>표로 보기</summary><table class="list-table keep-head"><thead><tr><th>달</th><th class="num">수주 금액</th><th class="num">수주</th><th class="num">실패</th></tr></thead>
       <tbody>{% for m in s.months %}<tr><td>{{ m.label }}</td><td class="num">{{ money.format_amount(m.won_amount) or none_dash() }}</td><td class="num">{{ m.won }}</td><td class="num">{{ m.lost }}</td></tr>{% endfor %}</tbody></table></details>
   </section>
-  <section class="card" aria-labelledby="h-reasons">
-    <h2 id="h-reasons">사유</h2>
-    {% for key, title, tone in (("won", "수주", "ok"), ("lost", "실패", "slate")) %}
-    {% set items = s.reasons[key] %}
+  <section class="narrow" aria-labelledby="h-reasons">
+    <div class="hsec-head"><h2 id="h-reasons">왜 이기고 졌나</h2></div>
+    {{ say(read.reason) }}
+    {% for key, title in (("won", "수주"), ("lost", "실패")) %}
+    {% set items = s.reasons[key] %}{% if items %}
     <p class="muted small">{{ title }} {{ items | sum(attribute=1) }}건</p>
-    {% if items %}{% set top = items[0][1] %}<div class="hbars">{% for name, n in items %}<div class="hbar"><span>{{ name }}</span><i aria-hidden="true"><u class="tone-bar-{{ tone }}" style="width: {{ (100 * n / top) | round | int }}%"></u></i><b class="num">{{ n }}</b></div>{% endfor %}</div>
-    {% else %}<p class="muted small">없음</p>{% endif %}
-    {% endfor %}
+    <div class="hbars">{% for name, n in items %}{{ hbar(name, (100 * n / items[0][1]) | round | int, key == "won" and loop.index0 == read.reason.at, n) }}{% endfor %}</div>
+    {% endif %}{% endfor %}
   </section>
 </div>
 
-{% include "opportunities/_wins.html" %}
-{% if team_key is none and s.teams %}
+<section class="stage-stay" aria-labelledby="h-stages">
+  <div class="hsec-head"><h2 id="h-stages">어디서 오래 걸리나</h2></div>
+  {{ say(read.stage) }}
+  <div class="tablewrap"><table class="list-table label-table">
+    <thead><tr><th>단계</th><th class="num">평균 머문 날 (가운데 값)</th><th class="num">지금 머무는 건</th><th class="num">다음 단계로</th><th class="num">실패로</th><th class="num">떠난 건수</th></tr></thead>
+    <tbody>{% for r in s.stages %}<tr><td>{{ stage_mark(r.stage) }}</td><td class="num" data-l="평균">{% if r.stage == read.stage.at %}<b>{{ days(r.avg) }}</b>{% else %}{{ days(r.avg) }}{% endif %}{% if r.median is not none %} ({{ days(r.median) }}){% endif %}</td>
+      <td class="num" data-l="지금">{% if r.current_n %}{{ days(r.current_avg) }} · {{ r.current_n }}건{% else %}–{% endif %}</td><td class="num" data-l="다음 단계로">{{ pct(r.forward) }}</td><td class="num" data-l="실패로">{{ pct(r.lost) }}</td><td class="num" data-l="떠난 건수">{{ r.n }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if s.excluded %}<p class="muted small">단계 이력이 쌓이기 전 구간 {{ s.excluded }}건은 머문 날에서 뺐어요.</p>{% endif %}
+</section>
+{% endif %}
+{% set aig = ai_gate() %}{% set ai_off_only = aig and aig.blocked and not ai_done and not ai_job %}
+{% if not ai_off_only and (not _empty or ai_done or ai_job) %}<section class="insight-card" id="pipeline-ai" aria-labelledby="h-pai">
+  {% set read_done = ai_done and not ai_done.failed_only %}
+  {% macro ask_ai(label, cls) %}<form method="post" action="/opportunities/analysis/ai" class="inline"><input type="hidden" name="period" value="{{ s.period }}"><input type="hidden" name="team" value="{{ team_raw }}"><button type="submit" class="{{ cls }}"{{ ai_attrs(aig, by="ai-note-pai") }}{% if ai_job %} disabled{% endif %}>{{ label }}</button></form>{% endmacro %}
+  <div class="hsec-head"><h2 id="h-pai">AI 해석</h2>{% if read_done %}{{ ask_ai("다시 받기", "ghost") }}{% endif %}</div>
+  {{ ai_note(aig, id="ai-note-pai") }}
+  {% if ai_job %}{% with job = ai_job, period = s.period %}{% include "opportunities/_insight_job.html" %}{% endwith %}{% endif %}
+  {% if ai_done and (ai_done.failed_only or ai_done.failed_after) and not ai_job %}<p class="error">지난 AI 해석이 실패했어요. 다시 받아 주세요 (계속 실패하면 관리 › AI 작업에서 까닭을 볼 수 있어요).</p>{% endif %}
+  {% if read_done %}
+  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED_NUMBERS }}</b></p>
+  {% if ai_done.numbers_hash != s.numbers_hash %}<p class="warn-text">그 뒤 숫자가 바뀌었어요. 다시 받으면 지금 숫자로 정리해요.</p>{% endif %}
+  {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
+  {% for key, title in (("highlights", "주목할 점"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+  {% if ai_done.causes %}<details class="ai-causes"><summary>원인 추정 보기</summary><ul>{% for x in ai_done.causes %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
+  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{% if ai_done.start and ai_done.end %}{{ ui.iso_date_text(ai_done.start, today) }} ~ {{ ui.iso_date_text(ai_done.end, today) }} 숫자만 썼어요{% else %}위의 숫자만 썼어요{% endif %}</p></div>
+  {% elif not ai_job %}<div class="ai-ask"><p class="muted">이 숫자를 AI가 읽고 주목할 점을 정리해요.</p>{{ ask_ai("AI 해석 받기", "") }}</div>{% endif %}
+</section>{% endif %}
+
+{% set show_teams = not _empty and team_key is none and s.teams %}{% set show_wins = not _empty and wins.rows %}
+<details class="formsec more-fold" id="more">
+  <summary>더 보기 <span class="muted">{% if show_wins %}함께 수주된 솔루션 · 수주는 어디서 시작됐나 · {% endif %}{% if show_teams %}팀별 비교 · {% endif %}숫자를 세는 법</span></summary>
+  <div class="more-body">
+{% if show_wins %}{% include "opportunities/_wins.html" %}{% endif %}
+{% if show_teams %}
 <section class="card" aria-labelledby="h-teams">
   <h2 id="h-teams">팀별 비교</h2>
-  <div class="tablewrap"><table class="list-table team-table">
-    <thead><tr><th>팀</th><th class="num">진행 중</th><th class="num">수주 / 실패</th><th class="num">수주율</th>{% for st in ont.OPPORTUNITY_OPEN_STAGES %}<th class="num">{{ ont.OPPORTUNITY_STAGES[st] }} 체류</th>{% endfor %}<th class="num">챙겨야 할 건</th></tr></thead>
-    <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num">{{ t.won }} / {{ t.lost }}</td><td class="num">{{ pct(t.win_rate) }}</td>
-      {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num">{{ t.stale }}</td></tr>{% endfor %}</tbody>
+  <div class="tablewrap"><table class="list-table team-table label-table">
+    <thead><tr><th>팀</th><th class="num">진행 중</th><th class="num">수주 / 실패</th><th class="num">수주율</th>{% for st in ont.OPPORTUNITY_OPEN_STAGES %}<th class="num">{{ ont.OPPORTUNITY_STAGES[st] }}에 머문 날</th>{% endfor %}<th class="num">챙겨야 할 건</th></tr></thead>
+    <tbody>{% for t in s.teams %}<tr><td>{{ t.name }}</td><td class="num" data-l="진행 중">{{ t.open_n }}건{% if t.open_amount %} · {{ money.format_amount(t.open_amount) }}{% endif %}</td><td class="num" data-l="수주 / 실패">{{ t.won }} / {{ t.lost }}</td><td class="num" data-l="수주율">{{ pct(t.win_rate) }}</td>
+      {% for st in ont.OPPORTUNITY_OPEN_STAGES %}<td class="num" data-l="{{ ont.OPPORTUNITY_STAGES[st] }}에 머문 날">{{ days(t.dwell[st]) }}</td>{% endfor %}<td class="num" data-l="챙겨야 할 건">{{ t.stale }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="muted small">팀은 지금 담당의 팀으로 세요. 사람이 팀을 옮기면 그 사람의 옛 건도 함께 옮겨 가요.</p>
 </section>
 {% endif %}
-
-{% endif %}{# 빈 화면이어도 AI 해석 칸은 남긴다 #}
-{% set aig = ai_gate() %}{% set ai_off_only = aig and aig.blocked and not ai_done and not ai_job %}
-{% if not ai_off_only %}<section class="card insight-card" id="pipeline-ai" aria-labelledby="h-pai">
-  <header class="card-head"><h2 id="h-pai">AI 해석</h2>
-    <form method="post" action="/opportunities/analysis/ai" class="inline"><input type="hidden" name="period" value="{{ s.period }}"><input type="hidden" name="team" value="{{ team_raw }}">
-      <button type="submit" class="small"{{ ai_attrs(aig, by="ai-note-pai") }}{% if ai_job %} disabled{% endif %}>{{ "다시 받기" if ai_done and not ai_done.failed_only else "AI 해석 받기" }}</button></form></header>
-  {{ ai_note(aig, id="ai-note-pai") }}
-  {% if ai_job %}{% with job = ai_job, period = s.period %}{% include "opportunities/_insight_job.html" %}{% endwith %}{% endif %}
-  {% if ai_done and (ai_done.failed_only or ai_done.failed_after) and not ai_job %}<p class="error">지난 AI 해석이 실패했어요. 다시 받기를 눌러 주세요 (계속 실패하면 관리 › AI 작업에서 까닭을 볼 수 있어요).</p>{% endif %}
-  {% if ai_done and not ai_done.failed_only %}
-  <p class="muted small">{% if ai_done.finished_at %}{{ kdate(ai_done.finished_at.date()) }} {{ ai_done.finished_at.strftime("%H:%M") }} · {% endif %}{{ ai_done.start }} ~ {{ ai_done.end }} 숫자 기준{% if ai_done.numbers_hash != s.numbers_hash %} · <b class="warn-text">그 뒤 숫자가 바뀌었어요. "다시 받기"로 새 숫자의 분석을 받을 수 있어요.</b>{% endif %}</p>
-  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b></p>
-  {% if ai_done.summary %}<p>{{ ai_done.summary }}</p>{% endif %}
-  {% for key, title in (("highlights", "주목할 점"), ("causes", "원인 추정"), ("actions", "권하는 행동")) %}{% if ai_done[key] %}<h3>{{ title }}</h3><ul>{% for x in ai_done[key] %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endfor %}</div>
-  {% elif not ai_job %}<p class="muted">위 숫자를 AI가 읽고 주목할 점·원인 추정·권하는 행동을 정리해요. AI는 이 화면의 숫자만 쓰고, 결과는 초안이에요.</p>{% endif %}
-</section>{% endif %}
-
-<details class="card stat-defs"><summary>숫자는 이렇게 세요</summary>
+<section class="card stat-defs" aria-labelledby="h-defs">
+  <h2 id="h-defs">숫자를 세는 법</h2>
   <ul>
     <li><b>수주·실패</b>: 기간 안에 단계를 수주·실패로 바꾼 일의 수예요. 실패한 건을 다시 열어 수주하면 둘 다 세요 (업무 보고와 같은 기준). 사유와 금액은 닫을 때의 값이에요.</li>
     <li><b>수주율</b>: 기간 안에 닫은 일 중 수주의 비율 (보류는 넣지 않아요).</li>
-    <li><b>평균 체류</b>: 기간 안에 그 단계를 떠난 건들이 그 단계에 머문 날의 평균(괄호는 중앙값). 단계 이력이 쌓이기 전 구간은 빼요.</li>
+    <li><b>평균 머문 날</b>: 기간 안에 그 단계를 떠난 건들이 그 단계에 머문 날의 평균(괄호는 가운데 값). 단계 이력이 쌓이기 전 구간은 빼요.</li>
     <li><b>다음 단계로 / 실패로</b>: 기간 안에 그 단계를 떠난 건 중 뒤 단계(협상은 수주)로 간 비율 / 실패로 간 비율. 나머지는 보류·되돌림이에요.</li>
     <li><b>지금 머무는 건</b>: 지금 그 단계에 있는 건이 들어온 지 지난 날의 평균.</li>
     <li><b>평균 수주 기간</b>: 기간 안에 수주한 건의 만든 날부터 수주한 날까지.</li>
     <li><b>솔루션 조합</b>: 기간 안에 수주해 지금도 수주인 건에서 함께 검토한 솔루션 둘씩. 금액은 수주 확정 금액이고, 비었으면 예상 금액이에요.</li>
     <li><b>팀</b>: 지금 담당의 팀.</li>
   </ul>
+</section>
+  </div>
 </details>
+</section>
 {% if ai_off_only %}{{ ai_off_line(aig, "AI 해석") }}{% endif %}
 {% endblock %}

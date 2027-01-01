@@ -23,18 +23,21 @@ def _make(db, owner_id):
     return {"/solutions": s, "/partners": p, "/customers": c, "/projects": pr, "/opportunities": o, "/bms": bm, "/activities": a}
 
 
+NEW_LOOK = {"/opportunities": "수정", "/customers": "고치기", "/bms": "고치기"}  # 새 모양으로 바꾼 상세: 지우기와 기록 정보가 "더 보기" 안에 있다. 값은 제목 줄의 고치는 버튼 말
+
+
 def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client, db):
     for path, obj in _make(db, 1).items():
         html = user_client.get(f"{path}/{obj.id}").text
-        assert '<div class="dgrid">' in html and '<div class="dmain">' in html, path
+        assert re.search(r'<div class="dgrid(?: mix)?">', html) and '<div class="dmain">' in html, path
         if path == "/bms":  # 새 모양 (2027-01-01): 이어진 것이 없으면 옆 단은 핵심 정보만이고, 기록 정보는 "더 보기" 안
             assert 'class="card key-info"' in html and "main-rel" in html and "작성자" in html.split('id="more"')[1]
             continue
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         # 연결 그룹은 왼쪽 내용 칸의 카드(main-rel, 빈 것은 한 장 empty-rels)가 맡고, 옆 칸 "연결된 것" 은 다른 기록으로 이어진 것이 있을 때만 있다
         main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
-        assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or ("main-rel" in aside and path == "/customers") or path in ("/activities", "/bms", "/solutions", "/opportunities"), path
-        if path == "/opportunities":  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
+        assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or path in ("/customers", "/activities", "/bms", "/solutions", "/opportunities"), path
+        if path in NEW_LOOK:  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
             aside = html.split('id="more"')[1]
         assert "기록 정보" in aside and "작성자" in aside
 
@@ -46,13 +49,9 @@ def test_header_actions_respect_delete_permission(user_client, db):
     for path in mine:
         page = user_client.get(f"{path}/{mine[path].id}").text
         head = re.search(r'<header class="page-header detail">.*?</header>', page, re.S).group(0)
-        if path == "/opportunities":  # 삭제는 "더 보기" 맨 아래로 (새 모양 2027-01-01)
-            assert "/delete" not in head and "수정" in head
+        if path in NEW_LOOK:  # 삭제는 "더 보기" 맨 아래로 (새 모양 2027-01-01)
+            assert "/delete" not in head and NEW_LOOK[path] in head
             assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in page.split('id="more"')[1].split('<aside class="daside"')[0]
-            assert "/delete" not in user_client.get(f"{path}/{others[path].id}").text
-            continue
-        if path == "/bms":  # 지우기는 "더 보기" 맨 아래로, 이름은 고치기·지우기 (새 모양 2027-01-01)
-            assert "/delete" not in head and "고치기" in head and f'data-confirm-post="{path}/{mine[path].id}/delete"' in page.split('id="more"')[1]
             assert "/delete" not in user_client.get(f"{path}/{others[path].id}").text
             continue
         assert f'data-confirm-post="{path}/{mine[path].id}/delete"' in head and head.index("ghost danger") < head.index("수정"), path

@@ -19,7 +19,7 @@
 {% set btype %}{% if bm.business_type in ont.BUSINESS_TYPES %}{{ ont.BUSINESS_TYPES[bm.business_type] }}{% endif %}{% endset %}
 {% set now %}{% if summary and summary.open %}{{ summary.open }}건{% if summary.open_amount %} · {{ money.format_amount(summary.open_amount) }}{% endif %}{% endif %}{% endset %}
 {% set side_material = has_materials("bm", bm) | trim %}
-{% set material_help = "붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"다시 만들기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요." %}
+{% set material_help = "붙인 자료만 AI 초안의 근거로 써요. 붙이거나 뺀 뒤 \"AI 초안 다시 받기\"를 누르면 반영돼요." if is_new else "시장 근거로 둘 자료예요. AI 대화에서 \"새 수익모델을 제안해 줘\"라고 물으면 이 자료를 먼저 읽어요." %}
 <div class="dgrid">
   {{ key_info([("구분", ont.BM_KINDS.get(bm.kind, bm.kind)), (ont.prop("bm", "business_type"), btype)] + ([] if is_new else [(ont.prop("bm", "op_status"), ont.BM_OP_STATUSES.get(bm.op_status, "")), (ont.prop("bm", "dept"), bm.dept), ("진행 중 영업기회", now), ("수주한 영업기회", (summary.won ~ "건") if summary.won else ""), ("따르는 프로젝트", (summary.projects ~ "건") if summary.projects else "")]) + [(ont.prop("bm", "memo"), bm.memo)], edit=url ~ "/edit") }}
   <div class="dmain">
@@ -48,7 +48,7 @@
       {% endfor %}
       </div>
     {% endmacro %}
-    {% macro again() %}{% if not ns or ns.code != "ideas" %}<form method="post" action="{{ url }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>{{ "AI 안 다시 만들기" if bm.ideas else "AI 안 받기" }}</button></form>{% endif %}{% endmacro %}
+    {% macro again() %}{% if not ns or ns.code != "ideas" %}<form method="post" action="{{ url }}/ideas" class="head-actions"><button type="submit" class="small"{{ ai_attrs(ai_gate(), "bm-ai-note") }}>{{ "AI 초안 다시 받기" if bm.ideas else "AI 초안 받기" }}</button></form>{% endif %}{% endmacro %}
     {% macro plan() %}{% if filled %}
     <section class="card" aria-labelledby="h-plan">
       <div class="card-head"><h2 id="h-plan">어떻게 버는지</h2></div>

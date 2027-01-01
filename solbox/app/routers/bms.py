@@ -133,7 +133,7 @@ def create(
     mirror.sync(bm)
     resync_objects(db, mirror, opps.dependents(db, bm))  # 솔루션 카드의 BM 줄
     alignment.request(db, bm, user.id, request)  # 신규 사업이고 합의된 방향이 있으면 정렬 점검 (2026-12-02)
-    return once.done(notices.redirect(f"/bms/{bm.id}", "created"))
+    return once.done(notices.redirect(f"/bms/{bm.id}", "created.bm"))
 
 
 @router.get("/{bm_id}")

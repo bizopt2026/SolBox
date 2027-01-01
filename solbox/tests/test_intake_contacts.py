@@ -114,7 +114,7 @@ def test_review_card_summary_and_form(app, user_client, db, settings):
     p, c = _world(db)
     it = _plan(db, settings, p)
     page = user_client.get(f"/intake/{it.id}").text
-    card = next(x for x in re.findall(r'<section class="card plan-item boxed".*?</section>', page, re.S) if 'id="item-ct1"' in x)
+    card = next(x for x in re.findall(r'<section class="plan-item".*?</section>', page, re.S) if 'id="item-ct1"' in x)
     head, edit = card[:card.index('<details class="plan-edit"')], card[card.index('<details class="plan-edit"'):]
     assert "연락처 추가" in head and "한빛센서테크(주)" in head
     assert "박서연 팀장 · 02-555-0142 · seoyeon@hanbit.example (" in head and "올리기)" in head

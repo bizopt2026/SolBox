@@ -392,7 +392,7 @@ def backfill_origins(engine: Engine, db_path: Path, backup: MigrationBackup | No
 
 
 # ---- 베타 W: `proposals.customer_id` 를 NOT NULL 에서 풀기 (표 다시 만들기, 한 번) ----
-# 다수 고객 제안은 고객 한 곳이 없다. SQLite 는 ALTER 로 NOT NULL 을 풀 수 없어 SQLite 문서의 12단계 방법(https://www.sqlite.org/lang_altertable.html#otheralter)으로 표를 다시 만든다.
+# 여러 고객 제안은 고객 한 곳이 없다. SQLite 는 ALTER 로 NOT NULL 을 풀 수 없어 SQLite 문서의 12단계 방법(https://www.sqlite.org/lang_altertable.html#otheralter)으로 표를 다시 만든다.
 # "이미 했는가" 는 표 구조로 가른다 (customer_id 열의 notnull 이 0 이면 한 것이다: 새로 만든 DB 도 처음부터 풀려 있다). 따로 표시를 두지 않는다.
 
 PROPOSALS_TABLE = "proposals"
@@ -619,7 +619,7 @@ def rebuild_reports_team(engine: Engine, db_path: Path, backup: MigrationBackup 
 def run_startup_migrations(engine: Engine, db_path: Path) -> MigrationBackup:
     """시작 때 이관 단계를 순서대로 한 번에 돌린다. DB 복사본은 모든 단계를 통틀어 (바꿀 것이 있을 때만) 하나다."""
     backup = MigrationBackup(db_path)
-    rebuild_proposals_nullable_customer(engine, db_path, backup=backup)  # 먼저: 다수 고객 제안 칸을 더하는 단계가 풀린 표 위에서 일한다
+    rebuild_proposals_nullable_customer(engine, db_path, backup=backup)  # 먼저: 여러 고객 제안 칸을 더하는 단계가 풀린 표 위에서 일한다
     rebuild_customer_needs(engine, db_path, backup=backup)  # 고객니즈 관리: 활동 칸 선택·새 칸 (새 표가 새 칸을 다 가진다)
     rebuild_reports_team(engine, db_path, backup=backup)  # 팀 단위 업무 보고 (2026-12-11): 유일 제약을 팀까지로
     add_missing_columns(engine, db_path, backup=backup)

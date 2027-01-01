@@ -1,7 +1,7 @@
 {# 새 솔루션 카드. 컨텍스트: card, choices #}
 {% from "_macros.html" import plan_head, plan_meta, file_kind_pickers %}
 {% set k = card.item.key %}{% set v = card.v %}{% set b = card.brief %}
-<section class="card plan-item boxed" id="item-{{ k }}">
+<section class="plan-item" id="item-{{ k }}">
   {{ plan_head(card) }}
   <p class="plan-facts">
     <span data-sum="summary" data-empty="한 줄 소개 없음">{{ b.summary or "한 줄 소개 없음" }}</span>
@@ -13,7 +13,7 @@
   {{ plan_meta(card) }}
   <details class="plan-edit"{% if card.open %} open{% endif %}>
     <summary aria-label="{{ card.brief.title }} 고치기">고치기</summary>
-    <div class="plan-edit-body">
+    <div class="card plan-edit-body boxed">
       <label>이름 <input name="{{ k }}__name" value="{{ v.name }}"></label>
       <label>한 줄 소개 <input name="{{ k }}__summary" value="{{ v.summary }}"></label>
       <label>설명 <textarea name="{{ k }}__description" rows="4">{{ v.description }}</textarea></label>

@@ -38,7 +38,7 @@ from app.security import can_delete, require_user
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/proposals")
 CUSTOMER_REQUIRED = ui.FieldError("고객을 선택해 주세요.", "customer_id")
-TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택해 주세요 (특정 고객 / 다수 고객).", "target_kind")
+TARGET_KIND_INVALID = ui.FieldError("대상 종류를 선택해 주세요 (특정 고객 / 여러 고객).", "target_kind")
 GROUP_NAME_REQUIRED = ui.FieldError("대상 그룹 이름을 입력해 주세요 (예: 전국 지자체).", "group_name")
 GROUP_NAME_TOO_LONG = ui.FieldError(f"대상 그룹 이름은 {ontology.PROPOSAL_GROUP_NAME_MAX}자까지 쓸 수 있어요.", "group_name")
 GROUP_CUSTOMER_INVALID = ui.FieldError("보낼 고객 중 등록되지 않은 고객이 있어요. 목록에서 다시 골라 주세요.", "group_customer_ids")
@@ -174,7 +174,7 @@ def _new_page(request: Request, db: Session, form: dict, error: str | None = Non
 
 
 def _default_types(db: Session, opportunity: Opportunity | None, project: Project | None, bm: BM | None = None) -> list[str]:
-    """제안 건의 검토 사업방식 기본값 (`bts.proposal_default`): 영업기회의 것 → 없으면 BM(영업기회의 BM, 없으면 프로젝트의 BM, 다수 고객 제안은 신규 사업 BM)의 대표 사업방식."""
+    """제안 건의 검토 사업방식 기본값 (`bts.proposal_default`): 영업기회의 것 → 없으면 BM(영업기회의 BM, 없으면 프로젝트의 BM, 여러 고객 제안은 신규 사업 BM)의 대표 사업방식."""
     if bm is None:
         bm = opportunity.bm if opportunity is not None else (project.bm if project is not None else None)
     return bts.proposal_default(opportunity, bm)
@@ -185,7 +185,7 @@ def list_proposals(
     request: Request, q: str = "", status: str = "", page: str = "1",
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
-    stmt = select(Proposal).options(selectinload(Proposal.customer), selectinload(Proposal.group_customers), selectinload(Proposal.bm))  # 다수 고객 제안은 고객이 없다 (join 하지 않는다)
+    stmt = select(Proposal).options(selectinload(Proposal.customer), selectinload(Proposal.group_customers), selectinload(Proposal.bm))  # 여러 고객 제안은 고객이 없다 (join 하지 않는다)
     proposals = list(db.scalars(stmt.order_by(Proposal.updated_at.desc(), Proposal.id.desc())))
     q, title_of = q.strip(), proposal_title_of(db, user, proposals)
     if q:
@@ -306,12 +306,12 @@ def create(
     start_job(db, proposal, "proposal_directions", user, new=True)  # 제안 건과 작업을 한 번에 커밋한다
     if nc.wanted:
         mirror.sync(customer)
-    return once.done(notices.redirect(f"/proposals/{proposal.id}", "created"))
+    return once.done(notices.redirect(f"/proposals/{proposal.id}", "created.proposal"))
 
 
 def _create_group(request: Request, db: Session, form: dict, saved: dict, user: User, once: Once, mirror: KnowledgeMirror, use_default: bool = False):
-    """다수 고객 제안 만들기: 대상 그룹 이름 필수(60자까지), 붙일 고객 0..n(모두 등록된 고객이어야 한다), 신규 사업 BM 선택.
-    특정 고객 칸(고객·프로젝트·영업기회)은 와도 무시한다: 영업기회·프로젝트는 한 고객의 것이라 다수 고객 제안에는 연결하지 않는다."""
+    """여러 고객 제안 만들기: 대상 그룹 이름 필수(60자까지), 붙일 고객 0..n(모두 등록된 고객이어야 한다), 신규 사업 BM 선택.
+    특정 고객 칸(고객·프로젝트·영업기회)은 와도 무시한다: 영업기회·프로젝트는 한 고객의 것이라 여러 고객 제안에는 연결하지 않는다."""
     name, problem = _group_name_problem(form["group_name"])
     form["group_name"] = name or form["group_name"]
     if problem:
@@ -322,7 +322,7 @@ def _create_group(request: Request, db: Session, form: dict, saved: dict, user: 
     bm, bad_bm = _group_bm(db, form["bm_id"])
     if bad_bm:
         return _new_page(request, db, form, GROUP_BM_INVALID)
-    types = bts.proposal_default(None, bm) if use_default else form["business_types"]  # 다수 고객 제안은 영업기회가 없다: 신규 사업 BM 의 대표 사업방식
+    types = bts.proposal_default(None, bm) if use_default else form["business_types"]  # 여러 고객 제안은 영업기회가 없다: 신규 사업 BM 의 대표 사업방식
     proposal = Proposal(
         target_kind=ontology.PROPOSAL_TARGET_GROUP, group_name=name, customer_id=None, bm_id=bm.id if bm else None,
         request_memo=saved["request_memo"], extra_solution_ids=saved["extra_solution_ids"], business_types=",".join(types), created_by_id=user.id,
@@ -336,7 +336,7 @@ def _create_group(request: Request, db: Session, form: dict, saved: dict, user: 
         notice = "created_ai_off"
     else:
         start_job(db, proposal, "proposal_directions", user, new=True)
-        notice = "created"
+        notice = "created.proposal"
     resync_objects(db, mirror, [*customers, bm])  # 붙은 고객·신규 사업의 지식 사본 "연결" 에 이 제안 건(그룹 이름)이 적히도록
     return once.done(notices.redirect(f"/proposals/{proposal.id}", notice))
 
@@ -750,7 +750,7 @@ def update_target(
                             target_form={"request_memo": request_memo, "opportunity_id": opportunity_id, "extra_solution_ids": _solution_ids(db, extra_solution_ids),
                                          "group_name": group_name, "group_customer_ids": _id_list(group_customer_ids), "bm_id": bm_id.strip(), "material_ids": _id_list(material_ids), "business_types": shown_types})
     if group:
-        # 다수 고객 제안: 그룹 이름(필수)·붙인 고객·신규 사업. 영업기회는 칸이 와도 무시한다 (이 제안은 한 고객의 영업기회에 묶이지 않는다)
+        # 여러 고객 제안: 그룹 이름(필수)·붙인 고객·신규 사업. 영업기회는 칸이 와도 무시한다 (이 제안은 한 고객의 영업기회에 묶이지 않는다)
         name, problem = _group_name_problem(group_name)
         customers, bad_customer = _group_customers(db, group_customer_ids)
         bm, bad_bm = _group_bm(db, bm_id)
@@ -786,6 +786,7 @@ def update_target(
     proposal.extra_solution_ids = ids
     if bt.present:  # 칸이 오지 않으면 그대로 둔다. 이미 만든 방향·구성안은 건드리지 않는다 (다음 방향 만들기·대화·구성안부터 새 사업방식이 쓰인다)
         proposal.business_types = ",".join(ontology.clean_business_types(bt.codes))
+    dated = feasibility and done_on is not None and done_on != proposal.feasibility_done_on
     if feasibility:
         proposal.feasibility_done_on = done_on
     if "materials_shown" in fields:  # 고르는 칸이 온 폼만 (없으면 붙인 자료를 그대로 둔다)
@@ -793,7 +794,10 @@ def update_target(
     db.commit()
     if group:
         resync_objects(db, mirror, [*before, *proposal.group_customers, proposal.bm])
-    return notices.redirect(f"/proposals/{proposal.id}", "target_saved")
+    from app import goals
+
+    counted = goals.proposal_counts(done_on) if dated else None  # 날짜를 새로 적었으면 목표 실적에 들어갔는지도 말한다
+    return notices.redirect(f"/proposals/{proposal.id}", "target_saved" if counted is None else f"feasibility_counted.{done_on.year}" if counted else f"feasibility_late.{done_on.year}")
 
 
 @router.post("/{proposal_id}/delete")

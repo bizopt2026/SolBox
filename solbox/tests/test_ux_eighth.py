@@ -45,7 +45,7 @@ def test_analysis_period_sits_by_the_period_tabs(user_client, db):
     head = re.search(r'<header class="page-header.*?</header>', page, re.S).group(0)
     assert "최근 90일" not in head and "기준" in head
     assert re.search(r"지난 기간 돌아보기 <small[^>]*>최근 90일", page)
-    assert "tone-bar-brand" in page and "tone-bar-ok" not in page.split("지금 파이프라인")[1].split("지난 기간")[0]
+    assert "tone-bar" not in page  # 막대는 회청, 첫 줄이 말하는 값 하나만 파랑 (2027-01-01)
 
 
 def test_follow_up_undo_notice_says_what():

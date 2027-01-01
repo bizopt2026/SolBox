@@ -1,0 +1,19 @@
+{# 상세의 새 모양 (2027-01-01): 오른쪽 칸의 "이어진 것". 연결 카드(relations.MainCard)를 줄 하나씩으로. 이어진 것도 할 동작도 없는 줄은 그리지 않는다.
+   linked_cards = [MainCard]. 다섯까지 보이고 나머지는 "모두 보기"나 펴기로 #}
+{% macro lk_items(card, items) %}<ul>{% for it in items %}<li>{% if it.url %}<a href="{{ it.url }}">{{ it.label }}</a>{% else %}{{ it.label }}{% endif %}{% set say = [it.badge[1] if it.badge else "", it.note] | select | join(" · ") %}{% if say %} <small class="muted">{{ say }}</small>{% endif %}{% if card.item_action %} <a class="lk-act" href="{{ card.item_action[1].replace('{item}', it.id | string) }}">{{ card.item_action[0] }}</a>{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+{% set shown = [] %}{% for c in linked_cards if c.group or c.action %}{% set _ = shown.append(c) %}{% endfor %}
+{% if shown %}
+<section class="card linked" aria-labelledby="h-linked">
+  <h2 id="h-linked">이어진 것</h2>
+  <dl class="ki">
+    {% for c in shown %}{% set g = c.group %}
+    <div class="ki-row" id="rel-{{ c.key | replace(':', '-') }}"><dt>{{ "제안" if c.label == "제안 건" else c.label }}{% if g and g.total > 5 %} {{ g.total }}건{% endif %}</dt><dd>
+      {% if g %}{{ lk_items(c, g["items"][:5]) }}
+      {% if g.total > 5 %}{% if g.more_url %}<a class="lk-add" href="{{ g.more_url }}">모두 보기</a>{% elif g["items"] | length > 5 %}<details class="lk-more"><summary>외 {{ g["items"] | length - 5 }}건</summary>{{ lk_items(c, g["items"][5:]) }}</details>{% endif %}{% endif %}
+      {% endif %}{# 비었으면 "없음" 이라 하지 않고 만드는 링크만 둔다 #}
+      {% if c.action %}<a class="lk-add" href="{{ c.action[1] }}">{{ c.action[0] }}</a>{% endif %}
+    </dd></div>
+    {% endfor %}
+  </dl>
+</section>
+{% endif %}

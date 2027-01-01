@@ -1,31 +1,29 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_header, seg %}
+{% from "_macros.html" import page_header %}
 {% block title %}목표 진척{% endblock %}
-{# 사업기획 › 목표 진척: 띠 하나(고칠 기록 → 올해 첫 수주) → 지표마다 카드 하나 (디자인팀 기준 2027-01-01).
-   카드: 실적/목표·막대·%·기한, 고칠 기록, 0건이면 할 일과 버튼 하나(app/goals.py asks), 아니면 접힌 "센 기록". 세는 법은 접어 둔다 #}
+{# 사업기획 › 목표 진척 (모양 규칙 7-6, 7-9): 할 일 하나 → 목표마다 한 줄(이름, 실적 / 목표, 막대, 센 기록) → 맨 아래 접힌 "세는 법".
+   줄 아래에는 고칠 기록, 0건이면 할 일 한 문장과 보통 버튼 하나(app/goals.py asks). 검은 세로줄은 올해 지난 만큼(goals.mark) #}
 {% block content %}
-{{ page_header("목표 진척", crumbs=[(ont.NAV_GROUP_LABELS["planning"], none), ("목표 진척", none)],
-               sub=(year_line ~ (" 내가 볼 수 있는 기록만 셌어요." if partial else "")) if data else "연간 목표 대비 실적을 보는 곳이에요.") }}
-{% if tabs | length > 1 %}{{ seg(tabs, "해") }}{% endif %}
+{% call page_header("목표 진척", count=year ~ "년" if year else none, crumbs=[(ont.NAV_GROUP_LABELS["planning"], none), ("목표 진척", none)],
+               sub=([year_line, "내가 볼 수 있는 기록만 셌어요." if partial else ""] | select | join(" ") or none) if data else "연간 목표 대비 실적을 보는 곳이에요.") %}{% if data and other_years %}<nav class="view-links" aria-label="다른 해">{% for y in other_years %}<a class="button ghost" href="/goals?year={{ y }}">{{ y }}년</a>{% endfor %}</nav>{% endif %}{% endcall %}
 {% if not data %}
-<p class="sumband-empty muted">아직 정해진 연간 목표가 없어요.</p>
+<p class="sumband-empty muted">{% if year and home_year and year != home_year %}{{ year }}년에는 정해 둔 목표가 없어요. <a href="/goals?year={{ home_year }}">{{ home_year }}년 목표 보기</a>{% else %}아직 정해진 연간 목표가 없어요.{% endif %}</p>
 {% else %}
 {% include "_next_step.html" %}
 {% macro shown(m, v) %}{% if m.money %}{{ money.format_amount(v) or "0원" }}{% else %}{{ v }}건{% endif %}{% endmacro %}
-<div class="goal-grid">
-{% for m in data.metrics %}{% set ask = asks.get(m.code) %}
-<section class="card goal-card" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
-  <h2 id="h-goal-{{ m.code }}">{{ m.label }}</h2>
-  <p class="goal-now"><b class="num">{{ shown(m, m.done) }}</b>{% if not m.pending %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}{% if m.money and m.count %} <span class="num">· {{ m.count }}건</span>{% endif %}</p>
-  {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대와 % 를 빼고 실적만 보인다 #}
-  <p class="muted goal-note">목표를 다시 정하고 있어요</p>
-  {% else %}
-  {% set pct = [m.percent, 100] | min %}<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비"><i style="width:{{ pct }}%"></i></div>
-  <p class="muted goal-note">{{ m.percent }}% · {{ m.due.month }}월 {{ m.due.day }}일까지</p>
+{% macro gap(g) %}<li><span><b>{{ g.name }}</b> <span class="warn-text">{{ g.why }}</span></span> <a href="{{ g.url }}" aria-label="{{ fix_label(g) }}: {{ g.name | truncate(60) }}">{{ fix_label(g) }}</a></li>{% endmacro %}
+<div class="goal-rows">
+{% for m in data.metrics %}{% set ask, at = asks.get(m.code), marks.get(m.code) %}
+<section class="goal-row" aria-labelledby="h-goal-{{ m.code }}" id="goal-{{ m.code }}">
+  <div class="goal-line">
+  <div class="goal-name"><h2 id="h-goal-{{ m.code }}">{{ m.label }}</h2>{% if (m.due.month, m.due.day) != (12, 31) %}<small>{{ m.due.month }}월 {{ m.due.day }}일까지{% if m.due < today %} · 지났어요{% endif %}</small>{% endif %}</div>
+  <p class="goal-now"><b class="num">{{ m.done if not m.money and not m.pending else shown(m, m.done) }}</b>{% if not m.pending %} <span class="num">/ {{ shown(m, m.target) }}</span>{% endif %}</p>
+  {% if m.pending %}{# 목표 값을 다시 정하는 중 (ontology.GOAL_PENDING): 견줄 값이 없어 막대를 빼고 실적만 보인다 #}
+  <p class="goal-bar muted">목표를 다시 정하고 있어요</p>
+  {% else %}{% set pct = [m.percent, 100] | min %}
+  <div class="goal-bar"><div class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ m.label }} 목표 대비{% if at %}, 올해는 {{ at }}% 지났어요{% endif %}"><i style="width:{{ pct }}%"></i>{% if at %}<u style="left:{{ at }}%"></u>{% endif %}</div>{% if at and m.code == (marks | list)[0] %}<small>검은 줄은 올해 지난 만큼</small>{% endif %}</div>
   {% endif %}
-  {% if m.gaps %}
-  <ul class="goal-gaps" aria-label="고칠 기록">{% for g in m.gaps %}<li><span><b>{{ g.name }}</b> <span class="muted">· {{ g.why }}</span></span> <a href="{{ g.url }}" aria-label="고치기: {{ g.name | truncate(60) }}">고치기</a></li>{% endfor %}</ul>
-  {% endif %}
+  </div>
   {% if m.rows %}
   <details class="goal-fold">
     <summary>센 기록 {{ m.count }}건</summary>
@@ -43,14 +41,18 @@
       </tbody>
     </table></div>
   </details>
-  {% elif ask %}
-  <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.picks %}<ul class="goal-picks">{% for name, href in ask.picks %}<li><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}{% if ask.href %}<a class="button small" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
-  {% else %}
-  <p class="muted goal-note">센 기록이 없어요.</p>
   {% endif %}
-  <details class="goal-fold"><summary>세는 법</summary><p class="muted">{{ m.rule }}</p></details>
+  {% if m.gaps %}
+  <ul class="goal-gaps" aria-label="고칠 기록">{% for g in m.gaps[:gaps_shown] %}{{ gap(g) }}{% endfor %}</ul>
+  {% if m.gaps | length > gaps_shown %}<details class="goal-more"><summary>고칠 기록 {{ m.gaps | length - gaps_shown }}건 더</summary><ul class="goal-gaps">{% for g in m.gaps[gaps_shown:] %}{{ gap(g) }}{% endfor %}</ul></details>{% endif %}
+  {% elif ask %}
+  <div class="goal-ask"><p>{{ ask.say }}</p>{% if ask.picks %}<ul class="goal-picks">{% for name, href in ask.picks %}<li><a href="{{ href }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}{% if ask.href %}<a class="button" href="{{ ask.href }}">{{ ask.label }}</a>{% endif %}</div>
+  {% elif not m.rows %}
+  <p class="goal-none muted">센 기록이 없어요.</p>
+  {% endif %}
 </section>
 {% endfor %}
 </div>
+<details class="goal-rules"><summary>세는 법</summary><dl>{% for m in data.metrics %}<dt>{{ m.label }}</dt><dd>{{ m.rule }}</dd>{% endfor %}</dl></details>
 {% endif %}
 {% endblock %}
