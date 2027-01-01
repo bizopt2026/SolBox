@@ -1262,15 +1262,16 @@
     var only = el.getAttribute("data-count-only");
     return function (f) { return f.checked && (!only || f.getAttribute("data-" + only) === "1"); };
   }
-  function summaryCounts(form, root) {
+  function summaryCounts(form, root, one) { // one: 줄의 버튼으로 그 한 건만 보낼 때. 고른 것 대신 그 한 건을 센다
+    var picked = function (name) { return one ? [one] : summaryFields(form, name); };
     root.querySelectorAll("[data-count-checked]").forEach(function (b) {
-      b.textContent = summaryFields(form, b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
+      b.textContent = picked(b.getAttribute("data-count-checked")).filter(summaryOnly(b)).length;
     });
     root.querySelectorAll("[data-count-filled]").forEach(function (b) {
       b.textContent = summaryFields(form, b.getAttribute("data-count-filled")).filter(function (f) { return (f.value || "").trim(); }).length;
     });
     root.querySelectorAll("[data-show-checked]").forEach(function (li) {
-      li.hidden = !summaryFields(form, li.getAttribute("data-show-checked")).some(summaryOnly(li));
+      li.hidden = !picked(li.getAttribute("data-show-checked")).some(summaryOnly(li));
     });
     root.querySelectorAll("[data-need-checked]").forEach(function (b) { // 셀 것이 0건이면 누를 수 없다
       b.disabled = !summaryFields(form, b.getAttribute("data-need-checked")).some(summaryOnly(b));
@@ -1296,7 +1297,9 @@
     dlg.className = "summary-dialog";
     var inner = box.cloneNode(true);
     inner.removeAttribute("data-summary-box");
-    summaryCounts(form, inner);
+    var kind = submitter && submitter.getAttribute("data-summary-one"), one = null; // 한 건만 보내는 버튼 (받은 메모의 짧은 메모): 값은 data-count-only 의 갈래
+    if (kind) { one = document.createElement("input"); one.type = "checkbox"; one.checked = true; one.setAttribute("data-" + kind, "1"); }
+    summaryCounts(form, inner, one);
     dlg.appendChild(inner);
     var bar = document.createElement("div");
     bar.className = "row summary-actions";

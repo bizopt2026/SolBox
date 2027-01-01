@@ -1,5 +1,6 @@
 """받은 메모 → 회의록 (2026-12-31): 기록·정리 중·확인 전·확인함·기록 안 함과, 전사록 원문은 기록한 본인만 보는 것."""
 import json
+import re
 import threading
 from datetime import date
 
@@ -821,3 +822,19 @@ def test_ai_off_bar_counts_only_what_can_be_recorded(app, user_client, db):
     assert 'data-need-checked="pick"><span><span data-count-checked="pick">0</span>건 기록</span>' in bar()
     app.state.settings.ai_worker_enabled = False
     assert 'data-need-checked="pick" data-count-only="short"><span><span data-count-checked="pick" data-count-only="short">0</span>건 기록</span>' in bar()
+
+
+def test_the_memo_note_matches_who_can_read_it(app, user_client, db, settings, fake_claude):
+    short, long = _memo(db, "s", title="짧은 것", notes="내일 오전에 다시 통화"), _memo(db, "l", notes="가나다 이야기를 길게 나눴어요. " * 20)
+    page = user_client.get("/memos").text
+    assert "긴 메모의 원문은 나만 봐요. 짧은 메모는 내용 그대로 팀이 봐요." in page
+    button = {m.id: re.search(rf'<button type="submit" class="memo-go"[^>]*name="only" value="{m.id}"[^>]*>', page)[0] for m in (short, long)}
+    assert 'data-summary-one="short"' in button[short.id] and "data-summary-skip" not in button[short.id]  # 한 건도 여러 건과 같은 물음
+    assert "data-summary-skip" in button[long.id] and "data-summary-one" not in button[long.id]
+    assert "짧은 메모라 내용 그대로 저장해요. 내용도 팀이 함께 봐요" in page
+    _record(user_client, short)
+    user_client.post("/memos/record", data={"keep": str(long.id)})
+    db.expire_all()
+    lee = _team_world(app, db)["lee"]
+    assert "내일 오전에 다시 통화" in lee.get(f"/activities/{short.activity_id}").text
+    assert "길게 나눴어요" not in lee.get(f"/activities/{long.activity_id}").text and "길게 나눴어요" in user_client.get(f"/activities/{long.activity_id}").text
