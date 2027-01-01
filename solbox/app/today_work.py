@@ -95,7 +95,7 @@ def _opportunity_row(o: Opportunity, detail: list[tuple[str, str, str]], touched
     if day is not None:
         badge = ui.relative_due(day, today)
     else:
-        badge = ui.RelDue("소식 없음" if code == "quiet" else "날짜 없음", "")
+        badge = ui.RelDue("연락 없음" if code == "quiet" else "날짜 없음", "")
     said = code in ("overdue", "no_next")  # 배지와 글이 이미 말한 까닭은 되풀이하지 않는다. 예상 수주일·소식 없음은 숫자가 든 글을 남긴다
     passed = f"할 일은 비었고 적어 둔 날짜가 {(today - day).days}일 지났어요" if code == "no_next" and group == LATE and day == due else ""  # "6일 지남"만으로는 무엇이 지났는지 모른다
     return {"type": "opportunity", "group": group, "day": day, "due": badge, "opp": o, "code": code, "title": o.next_step or "", "act": None,

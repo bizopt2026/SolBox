@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import backup, dept_inbox, ontology, research, sap_account, scheduler, teams, thingz, transcribe, ui, update
+from app import backup, dept_inbox, job_tray, ontology, research, sap_account, scheduler, teams, thingz, transcribe, ui, update
 from app.ai import failures
 from app.ai.gate import require_ai_on
 from app.ai.queue import enqueue
@@ -206,33 +206,8 @@ def _duration(seconds: float | None) -> str:
     return f"{sec}초"
 
 
-def _retry_target(admin: User, job: AIJob, proposals: dict, intakes: dict, reports: dict) -> str | None:
-    """실패한 작업을 다시 시도하는 기존 POST 경로 (새 작업 규칙을 만들지 않고 각 화면의 "다시 시도" 와 같은 주소를 쓴다). 지금 그 대상의 현재 작업이 아니면 None."""
-    inp = job.input or {}
-    pid, iid, rid = inp.get("proposal_id"), inp.get("intake_id"), inp.get("report_id")
-    if job.kind == "activity_structure":  # 활동 기록 초안은 요청한 본인만 다시 시도할 수 있다 (메모 내용이 든 작업이라 남의 것은 열지 않는다)
-        return f"/activities/draft/{job.id}/retry" if job.requester_id == admin.id else None
-    if job.kind == "solution_draft" and isinstance(inp.get("solution_id"), int):
-        return f"/solutions/{inp['solution_id']}/draft"
-    if job.kind == "proposal_directions" and proposals.get(pid) == job.id:
-        return f"/proposals/{pid}/directions"
-    if job.kind == "proposal_chat" and proposals.get(pid) == job.id:
-        return f"/proposals/{pid}/chat/retry"
-    if job.kind == "proposal_outline" and proposals.get(pid) == job.id:
-        return f"/proposals/{pid}/outline"
-    if job.kind in ("research_area", "research_suggest", "research_question") and reports.get(rid) == job.id:
-        return f"/research/reports/{rid}/retry"
-    if job.kind == "intake_analyze" and intakes.get(iid) == job.id:
-        return f"/intake/{iid}/analyze"
-    if job.kind == PING_KIND:
-        return "/admin/system/ai-check"
-    return None
-
-
 @router.get("/jobs")
 def jobs_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    from app.models import Intake, Proposal, ResearchReport
-
     status = request.query_params.get("status", "")
     kind = request.query_params.get("kind", "")
     counts = dict(db.execute(select(AIJob.status, func.count()).group_by(AIJob.status)).all())  # 구분 탭의 건수: 전체 작업 기준
@@ -247,17 +222,13 @@ def jobs_page(request: Request, admin: User = Depends(require_admin), db: Sessio
         kind = ""
     jobs = stmt.limit(100).all()
     requesters = {u.id: u.name or u.username for u in db.query(User).all()}
-    failed = [j for j in jobs if j.status == "failed"]
-    ids = lambda key: [j.input.get(key) for j in failed if isinstance((j.input or {}).get(key), int)]  # noqa: E731
-    proposals = dict(tuple(r) for r in db.execute(select(Proposal.id, Proposal.active_job_id).where(Proposal.id.in_(ids("proposal_id"))))) if failed else {}
-    intakes = dict(tuple(r) for r in db.execute(select(Intake.id, Intake.job_id).where(Intake.id.in_(ids("intake_id"))))) if failed else {}
-    reports = dict(tuple(r) for r in db.execute(select(ResearchReport.id, ResearchReport.job_id).where(ResearchReport.id.in_(ids("report_id"))))) if failed else {}
+    current = job_tray.current_jobs(db, [j for j in jobs if j.status == "failed"])
     rows = []
     for j in jobs:
         waited = (j.started_at - j.created_at).total_seconds() if j.started_at and j.created_at else None
         took = (j.finished_at - j.started_at).total_seconds() if j.finished_at and j.started_at else None
         rows.append({"job": j, "wait": _duration(waited), "took": _duration(took),
-                     "retry": _retry_target(admin, j, proposals, intakes, reports) if j.status == "failed" else None})
+                     "retry": job_tray.again(admin, j, current) if j.status == "failed" else None})
     tabs = ui.seg_tabs(request, "status", list(ontology.JOB_STATUSES.items()), counts, status, total=sum(counts.values()))
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("kind", "page", "notice", "nt", "undo_id", "prev")]
     return render(request, "admin/jobs.html", rows=rows, requesters=requesters, tabs=tabs, status=status, kind=kind, kinds=ontology.JOB_KINDS,

@@ -123,9 +123,11 @@ def test_take_notice_has_count_and_undo(user_client, db):
     assert r.status_code == 303 and "notice=fu_mine_n.2" in loc and f"fu_taken={ids[0]}.{ids[1]}" in loc and f"fu_blank={ids[0]}" in loc
     page = user_client.get(loc).text
     assert "후속 조치 2건을 내 담당으로 받았어요." in page
-    undo = page.split("data-flash-undo", 1)[1].split("</form>", 1)[0]
+    flash = page.split('<div class="flash ok"', 1)[1].split("</div>", 1)[0]  # 알림 한 줄 안에 되돌리기까지 (2027-01-01)
+    undo = flash.split("flash-undo", 1)[1].split("</form>", 1)[0]
+    assert page.count("내 담당으로 받았어요") == 1
     assert 'value="unmine"' in undo and "되돌리기" in undo
-    assert page.index("data-flash-undo") < page.index('id="do-now"')  # 알림 자리는 제목 위 한 곳 (F9)
+    assert page.index("flash-undo") < page.index('id="do-now"')  # 알림 자리는 제목 위 한 곳 (F9)
     db.expire_all()
     assert a.follow_ups[1].owner == "kim 과장" and a.follow_ups[1].owner_user_id is not None  # 내 이름 글은 그대로, 계정만 잇는다
     r = user_client.post("/follow-ups/bulk", data={"ids": ids, "blank": [ids[0]], "action": "unmine"}, follow_redirects=False)

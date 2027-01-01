@@ -42,7 +42,7 @@ def test_page_sections(user_client, db):
     db.commit()
     page = user_client.get("/opportunities/analysis").text
     assert "영업기회 분석" in page and "최근 90일" in page and "이번 분기" in page and "영업1팀" in page
-    for label in ("수주", "실패", "수주율", "평균 수주 기간", "단계별 체류와 전환", "월별 수주 금액", "사유", "팀별 비교", "숫자는 이렇게 세요"):
+    for label in ("수주", "실패", "수주율", "평균 수주 기간", "먼저 볼 건", "수주 예정 달", "어디서 오래 걸리나", "달마다 수주 금액", "왜 이기고 졌나", "팀별 비교", "숫자를 세는 법"):
         assert label in page, label
     assert "<svg" in page and "관계·신뢰" in page and "경쟁사 선택" in page
     assert "50%" in page  # 수주 1 · 실패 1
@@ -88,7 +88,7 @@ def test_excluded_notice(user_client, db):
     o.stage = "proposing"
     db.commit()
     page = user_client.get("/opportunities/analysis").text
-    assert "1건은 체류일에서 뺐어요" in page
+    assert "1건은 머문 날에서 뺐어요" in page
 
 
 def _count(app, fn):
