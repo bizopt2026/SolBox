@@ -62,7 +62,7 @@ def test_open_opportunity_column_and_detail_line(user_client, db):
     page = user_client.get("/customers").text
     assert "2건 · 4억" in _row(page, "한빛물류")
     detail = user_client.get(f"/customers/{c.id}").text
-    assert "진행 중 2건 · 4억" in detail and "24일 전" in detail.split("마지막 접촉</dt>")[1].split("</dd>")[0]
+    assert "진행 중 2건 · 4억 원" in detail and "24일 전" in detail.split("마지막 접촉</dt>")[1].split("</dd>")[0]
 
 
 def test_detail_line_is_quiet_without_contact_or_open_opportunities(user_client, db):

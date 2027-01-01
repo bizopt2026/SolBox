@@ -181,6 +181,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_from_blocked": ("warn", "이 제안으로는 영업기회를 새로 만들 수 없어요."),
     "need_attach_gone": ("warn", "붙이지 못했어요. 그 사이 다른 곳에 이어졌거나 바뀌었어요. 아래에서 다시 골라 주세요."),
     "need_attach_undo_gone": ("warn", "되돌리지 않았어요. 그 사이 풀렸거나 다른 사람이 다시 이었어요. 지금 연결을 확인해 주세요."),
+    "opp_handed": ("ok", "다른 팀에 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요."),
     "need_attach_undone": ("ok", "되돌렸어요. 붙이기 전으로 돌아왔어요."),
     "activity_customer": ("ok", "고객을 정했어요."),
     "slide_checks_changed": ("warn", "그 사이 확인할 곳이 바뀌었어요. 아래에서 다시 읽고 눌러 주세요."),
@@ -496,22 +497,10 @@ def from_request(request) -> dict | None:
     if not fresh(request.query_params.get(STAMP_PARAM)):
         return None
     code = request.query_params.get(PARAM, "")
-    found = _handed_notice(request, code) if code.startswith("opp_handed.") else lookup(code)
+    found = lookup(code)
     if found is None or not found.text:
         return None
     return {"tone": found.tone, "text": found.text, "dismiss": dismiss_url(request)}
-
-
-def _handed_notice(request, code: str) -> Notice | None:
-    """`opp_handed.<새 담당 번호>` → "김하나님에게 넘겼어요." 이름은 주소에 적지 않고 번호로 찾는다."""
-    value = code.partition(".")[2]
-    if not (value.isascii() and value.isdecimal() and len(value) <= 9):
-        return None
-    from app.models import User
-
-    with request.app.state.session_factory() as db:
-        who = db.get(User, int(value))
-        return Notice("ok", f"{who.name or who.username}님에게 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요.") if who is not None else None
 
 
 def inline(code: str, dismiss: str) -> dict | None:

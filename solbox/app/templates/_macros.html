@@ -126,7 +126,7 @@
 {% macro links_text(info) %}{% if info and info.links %}{% for text, n in info.links %}{{ text }} {{ n }}{{ " · " if not loop.last }}{% endfor %}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 {# 목록 표의 빈 선택 칸: 흐린 "–" (화면 읽기 프로그램에는 "없음"). 상세 화면의 빈 항목은 이 표시를 쓰지 않고 props_card 가 한 줄로 모은다. #}
 {% macro none_dash() %}<span class="dash-none muted" role="img" aria-label="없음">–</span>{% endmacro %}
-{# 날짜(시각) 글 + 기계가 읽는 <time datetime>. 한 곳의 날짜 모양: "11월 14일", 올해가 아니면 "2025년 11월 14일", 시각이 있으면 "11월 14일 14:30" #}
+{# 날짜(시각) 글 + 기계가 읽는 <time datetime>. 한 곳의 날짜 모양: "11월 14일", 다른 해는 "25.11.14", 시각이 있으면 "11월 14일 14:30" #}
 {% macro time_tag(d, clock=false) %}{% if d %}<time datetime="{{ d.isoformat() }}">{{ kdatetime(d) if clock else kdate(d) }}</time>{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 {% macro date_text(d) %}{% if d %}{{ kdate(d) }}{% else %}{{ none_dash() }}{% endif %}{% endmacro %}
 

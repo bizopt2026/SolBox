@@ -222,7 +222,7 @@ def test_preview_shows_what_the_list_shows(user_client, db):
     db.add(Activity(title="회의", raw_text="x", date=date(2026, 12, 3), solutions=[s]))
     db.commit()
     r = _preview(user_client, s)
-    for text in ("실내 공기질", "환기를 조절해요", "(주)가온전기", "제안 준비됨", "환경", "구축형", "건물에 제안", "오피스", "12월 3일", ">공기</span>", f'href="/solutions/{s.id}">상세 열기',
+    for text in ("실내 공기질", "환기를 조절해요", "(주)가온전기", "제안 준비됨", "환경", "구축형", "건물에 제안", "오피스", "26.12.3", ">공기</span>", f'href="/solutions/{s.id}">상세 열기',
                  f'href="/proposals/new?solution_id={s.id}">제안 만들기', "data-ov-save disabled>수정", "data-ov-close"):
         assert text in r.text, text
     assert "메모는 상세에서" not in r.text and "<html" not in r.text and "delete" not in r.text
@@ -266,7 +266,7 @@ def test_preview_does_not_count_other_teams_records(app, db, client):
         page = c.get("/solutions").text
         assert "가팀" not in page[page.index("<main"):]
         assert name == "team_a" or "가팀" not in page, "메뉴에는 내 팀 이름만 보인다"
-    assert "12월 7일" in seen["team_a"] and "12월 7일" not in seen["team_b"]
+    assert "26.12.7" in seen["team_a"] and "26.12.7" not in seen["team_b"]
     assert "영업기회 1" in seen["team_a"] and "영업기회" not in seen["team_b"]
 
 

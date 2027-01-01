@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app import bids, ontology, opportunity_sources
+from app import bids, ontology, opportunity_sources, ui
 from app.models import Activity, BidNotice, Customer, DeptOpportunity, DeptOpportunityImport, DeptOppSolution, LinkChange, Opportunity, Project, Solution, User
 from tests.conftest import make_user, nloc
 from tests.test_next_step_forms import _filled, _more
@@ -46,7 +46,7 @@ def test_bid_fills_the_form_and_is_remembered(db, world):
     page = kim.get(_new(world, "bid_notice")).text
     f = _fields(page, "/opportunities")
     assert (f["name"], f["customer_id"], f["bid_notice_id"]) == (["청사 조명 교체 공사"], [str(world["cust"].id)], [str(bid.id)])
-    assert f["amount"] == ["3.5억"] and "N1-001" in f["memo"][0] and "가나공사" in f["memo"][0] and "3월 2일 10:00" in f["memo"][0]
+    assert f["amount"] == ["3.5억"] and "N1-001" in f["memo"][0] and "가나공사" in f["memo"][0] and "2027년 3월 2일 10:00" in f["memo"][0]
     r = kim.post("/opportunities", data=f, follow_redirects=False)
     [o] = _all(db)
     assert nloc(r) == f"/opportunities/{o.id}?notice=opp_from_outside"
@@ -186,7 +186,7 @@ def test_started_elsewhere_still_shows_two_boxes_and_one_line(db, world):
         line[kind] = _filled(page)
         if kind == "bid_notice":
             assert ">새 고객으로 등록: 새솔군청</option>" in top and "새 고객 이름 고치기" in top and _fields(page, "/opportunities")["new_customer"] == ["새솔군청"]
-    assert line == {"bid_notice": "금액 3.5억 · 메모", "dept_opportunity": f"금액 12억 · 예상 수주일 {SOON.isoformat()} · 솔루션 1개"}
+    assert line == {"bid_notice": "금액 3억 5천만 원 · 메모", "dept_opportunity": f"금액 12억 원 · 예상 수주일 {ui.short_date(SOON, date.today())} · 솔루션 1개"}
 
 
 def test_dept_opportunity_memo_fill(db, settings, world):

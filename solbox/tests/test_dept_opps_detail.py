@@ -146,7 +146,7 @@ def test_activity_prefill(user_client, db):
     assert _selected(page, "dept_opportunity_ids") == [d.id]
     assert _selected(page, "solution_ids") == [s.id] and _selected(page, "customer_ids") == [c.id]
     memo = user_client.get(f"/activities/new?dept_opportunity_id={d.id}").text
-    assert f'<input type="hidden" name="dept_opportunity_id" value="{d.id}">' in memo and "에 연결해 저장해요" in memo
+    assert f'<input type="hidden" name="dept_opportunity_id" value="{d.id}">' in memo and "에 이어져요." in memo
     # 원문만 저장: 셋 다 이어받는다
     r = user_client.post("/activities/raw", data={"raw_text": "통화 메모", "dept_opportunity_id": str(d.id), "solution_id": str(s.id),
                                                   "customer_id": str(c.id), "_tok": "t-raw"}, follow_redirects=False)

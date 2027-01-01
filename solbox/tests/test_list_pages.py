@@ -76,7 +76,7 @@ def test_filter_chip_is_removable(user_client, world):
 def test_connection_column_has_real_counts(user_client, world):
     html = user_client.get("/solutions?view=table").text
     row = re.search(rf'<tr>\s*<td class="c-title"><a href="/solutions/{world.s_hvac.id}".*?</tr>', html, re.S).group(0)
-    assert "고객 1 · 제안 1 · 영업기회 1" in row and "11월 14일" in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
+    assert "고객 1 · 제안 1 · 영업기회 1" in row and "26.11.14" in row  # 최근 활동 = 연결된 활동 중 가장 늦은 일자
     html = user_client.get("/customers").text
     row = re.search(rf'<tr>\s*<td class="c-title"><a href="/customers/{world.c_hanbit.id}".*?</tr>', html, re.S).group(0)
     assert "프로젝트 1 · 제안 1" in row and "영업기회 1" not in row  # 영업기회는 "진행 중 영업기회" 칸 (6차 F27)
