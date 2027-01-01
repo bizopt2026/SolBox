@@ -50,7 +50,7 @@ def test_detail_shows_current_stage_items_counts_and_leftovers(user_client, db):
     card = page.split('id="checks"')[1].split("</section>")[0]
     assert "제안서 전달" in card and "현장 조사·기술 검토 완료" in card and "1/4" in card
     assert "발굴 단계에서 확인하지 않은 항목 3개" in card and "의사결정 구조(실무 담당·결재자) 파악" in card
-    assert "확인 1/4" in page.split('class="stagebar"')[1].split("</form>")[0]
+    assert "확인 항목 1/4" in page.split('id="more"')[1].split("</summary>")[0]  # 접힌 "더 보기" 의 제목에서 보인다 (새 모양 2027-01-01)
 
 
 def test_closed_opportunity_has_no_check_card(user_client, db):

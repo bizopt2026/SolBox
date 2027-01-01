@@ -134,7 +134,7 @@ def test_stale_chip_lists_only_stale(user_client, db):
     rows["팀 건"].stage = "negotiating"
     db.commit()
     page = user_client.get("/opportunities?stale=1").text
-    assert ">결과 적기</a>" in page and page.count("다음 할 일 없음") == 1  # 협상 중이면 칸은 결과를 묻고, 배지는 챙길 까닭을 말한다 (2027-01-01)
+    assert ">결과 적기</a>" in page and page.count("다음 할 일 없음") == 1  # 칸은 단계의 다음 일을, 배지는 할 일이 비었음을 말한다 (새 모양 2027-01-01)
 
 
 def test_amount_sort_puts_blank_last(user_client, db):
@@ -166,7 +166,8 @@ def test_detail_shows_summary_alert_history_and_open_follow_ups(user_client, db)
     assert "변경 이력" in page and "12억" in page and "15억" in page and "예상 금액" in page
     assert "끝냈어요" in page and "날짜 바꾸기" in page and "400일 지났어요" in page  # 멈춘 까닭은 띠가 말한다 (직관성 개선 2027-01-01)
     assert "구조 진단 업체 섭외" in page and "끝난 일" not in page
-    assert 'class="sumband"' in page
+    info = page.split('class="card key-info"')[1].split("</section>")[0]  # 요약 띠의 값은 핵심 정보로 옮겼다 (새 모양 2027-01-01)
+    assert "예상 금액" in info and "15억" in info and "담당" in info and "예상 수주일" in info
 
 
 def test_detail_without_problems_has_no_alert(user_client, db):
