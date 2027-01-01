@@ -48,6 +48,9 @@ def _post(w, db, case):
     if case.startswith("todo"):
         a = _todo(db, w)
         one, two = a.follow_ups
+        if case == "todo_mine":  # 아직 아무도 맡지 않은 할 일을 받는 중
+            one.owner, one.owner_user_id = "", None
+            db.commit()
         return {"todo_done": ("follow_ups", one.id, f"/follow-ups/{one.id}/toggle", {"done": "1"}),
                 "todo_undo": ("follow_ups", one.id, f"/follow-ups/{one.id}/toggle", {}),
                 "todo_mine": ("follow_ups", one.id, f"/follow-ups/{one.id}/mine", {}),
