@@ -170,12 +170,12 @@ def make_other_memo(db):
 
 # ---------- 업무 보고 한눈에 (A안) ----------
 
-def test_report_defaults_to_overview_with_three_columns(user_client, db):
+def test_report_defaults_to_overview_with_everything_on_one_screen(user_client, db):
     rep = _report(db, W2)
     page = user_client.get(f"/reports/{rep.id}").text
     assert 'aria-current="step"' in page and "한눈에" in page
-    assert 'action="/reports/%d/quick"' % rep.id in page and "검토한 것 모두 저장하고 확정" in page and "data-summary" in page
-    assert "지난 실적" in page and "지난 계획 점검" in page and "다음 계획" in page
+    assert 'action="/reports/%d/quick"' % rep.id in page and "저장하고 확정" in page and "data-summary" in page
+    assert "이 기간의 숫자" in page and "실적 요약 글" in page and "지난 계획 점검" in page and "다음 계획" in page
 
 
 def test_report_quick_saves_check_plan_and_confirms(user_client, db):
