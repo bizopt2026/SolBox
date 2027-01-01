@@ -138,3 +138,19 @@ def test_check_card_says_only_what_happens(user_client, db):
     o = _opp(db)
     page = user_client.get(f"/opportunities/{o.id}").text
     assert "다음 단계로 바꿀 수 있어요." in page and "남은 항목 수" not in page
+
+
+def test_typed_text_kept_in_the_window_is_cleared_on_the_way_out(app, user_client):
+    """창에 기억해 둔 글은 로그아웃할 때와 로그인 화면에서 지운다. 글을 다른 저장소(브라우저를 닫아도 남는 곳)에 두는 화면은 없다."""
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    js = (Path(__file__).resolve().parent.parent / "app" / "static" / "app.js").read_text(encoding="utf-8")
+    assert "function forgetTyped() { try { sessionStorage.clear(); }" in js
+    assert """querySelectorAll('form[action="/logout"]').forEach(function (f) { f.addEventListener("submit", forgetTyped); })""" in js
+    assert """if (document.querySelector('form[action="/login"]')) forgetTyped();""" in js
+    assert js.count("localStorage.setItem(") == 1 and 'localStorage.setItem(key, box.open ? "1" : "0")' in js  # 접고 편 것만
+    assert 'action="/logout"' in user_client.get("/").text
+    login = TestClient(app).get("/login").text
+    assert 'action="/login"' in login and "/static/app.js" in login

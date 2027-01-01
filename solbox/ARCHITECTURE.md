@@ -301,3 +301,4 @@ flowchart LR
 | 2027-01-01 | `opportunities.bulk_key`·`bulk_moves`: 한꺼번에 바꾼 묶음을 단계 이력의 바꾼 때로 알아봄. `POST /opportunities/bulk-stage` 가 `undo` 를 더 받음. `guards.lock_rows`(여러 줄 잠그기, 고친 때는 그대로), `bids.first_up`. DB 변경 없음 | 목록 다듬기 PR |
 | 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |
 | 2027-01-01 | `lineage.AmountNote.pair`(견주는 두 금액), `next_step.BLANK_FIELDS`. 온톨로지의 이름표 "제안", "대상", "까닭". 지식 사본 형식 26(이름표만). 주소·DB 변경 없음 | 다섯 번째 채점 고침 (니즈·계약·말) PR |
+| 2027-01-01 | 실패로 바꾼 주소에도 `prev`(보드는 `undo_id` 도)를 실어 알림에 "되돌리기"를 보임. `said.ask_undo`·`ask_undo_loss`. `app.js` 의 `forgetTyped` 가 로그아웃할 때와 로그인 화면에서 sessionStorage 를 비움. 주소·폼 이름·DB 변경 없음 | 실패 되돌리기 PR |

@@ -1884,6 +1884,11 @@
     });
   });
 
+  // 이 창에 기억해 둔 글(만들던 폼, 받은 메모의 적던 값)은 로그아웃하면 지운다. 로그인 화면에서도 지운다: 시간이 지나 풀렸거나 다른 창에서 로그아웃한 뒤에도 다음 사람에게 남지 않게
+  function forgetTyped() { try { sessionStorage.clear(); } catch (e) { /* 저장소를 못 쓰면 남은 것도 없다 */ } }
+  document.querySelectorAll('form[action="/logout"]').forEach(function (f) { f.addEventListener("submit", forgetTyped); });
+  if (document.querySelector('form[action="/login"]')) forgetTyped();
+
   // 만들던 폼을 두고 다른 것을 먼저 만들러 갈 때 (제안 만들기의 "솔루션 먼저 만들기"): 고르고 적은 값을 이 창에만 기억했다가, 같은 화면으로 돌아오면 한 번 되살린다.
   // 30분이 지났거나 다른 고객으로 열었으면 버린다. 스크립트가 없으면 기억하지 않을 뿐 만들기는 그대로다
   document.querySelectorAll("form[data-keep-form]").forEach(function (form) {
