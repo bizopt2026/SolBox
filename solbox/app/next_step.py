@@ -211,7 +211,8 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
         return step("deliver", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 활동 기록에 적어요."), "고객에게 전하기", download, Action("활동 기록 쓰기", f"/activities/new?customer_id={p.customer_id}"), when=seen_all)
     if opportunity is None:
         return step("no_opportunity", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 영업기회로 관리해요."), "영업기회 만들기", download, Action("영업기회 만들기", f"/opportunities/new?proposal_id={p.id}"), when=seen_all)
-    return step("done", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 영업기회에 적어요."), "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"), when=seen_all)
+    return step("done", Say("고객에게 전할 PPT가 나왔어요.", "전한 뒤에는 고객 반응을 영업기회에 적어요."), "고객 반응 적기", download, Action("영업기회 보기", f"/opportunities/{opportunity.id}"), when=seen_all,
+                go=Action("고객 반응 적기", f"/opportunities/{opportunity.id}#rel-R6-activity"))  # 목록에서는 반응을 적는 자리로
 
 
 def for_proposals(db: Session, user: User, proposals: Iterable[Proposal], decks_dir: Path, ai_off: bool = False) -> dict[int, NextStep]:

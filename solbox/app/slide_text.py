@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import lru_cache
 
 from app import checks, money
@@ -15,6 +16,7 @@ from app.proposals import NO_SOURCE_NOTE, PAST_RESULT_CHECK, SECTION_MOVE_CHECK,
 
 _BLANK = re.compile(r"(?:(?<![가-힣])미정|추후\s*(?:확정|결정|협의|기재|작성)|(?:작성|확인|입력)\s*(?:예정|필요)|(?<![A-Za-z])TB[DC]|[○□]{2,}|_{2,}|\?{2,})\s*[.)\]]?\s*$", re.IGNORECASE)  # 값 대신 자리만 적은 문장
 QUOTE_MAX = 40  # 따옴표에 넣는 문장의 길이 (넘으면 그 낱말 앞뒤만)
+NAME_WORDS = 4  # 이름의 낱말 수
 WORD_MAX = 20  # "이 장에 … 이 아직 없어요" 에 넣는 말의 길이
 
 FOUND, MISSING, GONE, WHOLE = "found", "missing", "gone", "whole"
@@ -45,9 +47,24 @@ _VALUES = (
 )
 
 
+# 수는 단위까지 하나로 읽는다: "3억 원", "30%", "12개월", "32면". 뒤에 붙은 조사와 말끝("원은", "%를", "개월입니다")도 그 수의 것이다
+# 그 글자로 시작하는 다른 낱말("3 일정", "2 원본")은 단위가 아니다
+_UNITS = (r"%p?|퍼센트|원(?![장본문인칙단료격자활래])|개월|달(?![러성])|년|월(?!세)|일(?![정반부괄])|주(?![민택차문요])|시간|분(?![기석류야])|kWh|MWh|GWh|kWp|kW|MW|GW|㎡|m²|m2|km|cm|mm|kg|톤|평(?![가균])|면(?![적담])"
+          r"|대(?![상안비책응출])|곳|개(?![선발요])|명(?!세)|건(?![물설축강])|배(?![터전관선수치])|장(?![비치소애기])|층|동(?![의작])|호|회(?![의사수선])|차(?![이량])|인(?![건허원])|가지|단계|세대|가구|기(?![간준술업])|식(?![당별])")
+_BIG = r"조(?![건사달정치명례직])|억(?!제)|만(?![족큼기료약성])"
+_QTY = re.compile(rf"(?<![A-Za-z\d.,])(\d[\d,]*(?:\.\d+)?)(?:\s*({_BIG}))?(?:\s*({_UNITS}))?", re.IGNORECASE)
+_DAY = re.compile(r"(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일")
+_SCALE = {"": 1, "만": 10 ** 4, "억": 10 ** 8, "조": 10 ** 12}
+_SPELLED = r"(?:수|몇\s?)?[일이삼사오육칠팔구]?[십백천만억][일이삼사오육칠팔구십백천만억]*"  # 숫자 없이 적은 수: "천만", "수천만"
+_SAID_NUMBER = re.compile(rf"(?<![가-힣]){_SPELLED}\s*원(?![장본문인칙단료격자활래])[가-힣]*")
+_UNIT_WORD = re.compile(rf"(?:{_UNITS}|{_SPELLED})", re.IGNORECASE)
+# 이름이 아니라 처지를 말하는 끝말: "단가 모름", "자료 없음", "금액 추정"
+_STATE = re.compile(r"(?:없음|있음|모름|않음|안됨|못함|미정|미확정|미확인|미상|불명|불가|가능|예정|추정|예상|가정|보류|누락|제외|삭제|부족|(?:추정|예정|예상|가정|미정)임|[가-힣](?<![전관거자결포])함|(?<![가-힣])(?:전|후|중|것|수|등|안|못|뺌|됨|함|임))$")
+
+
 @dataclass(frozen=True)
 class Spot:
-    """`kind`: found = `text` 문장이 이 장에 있다, missing = `text` 라는 말이 이 장에 없다, gone = 있던 숫자를 그사이 고쳐 이제 없다, whole = 장 전체 이야기라 문장을 고르지 않는다(`text` 는 장 제목).
+    """`kind`: found = `text` 문장이 이 장에 있다, missing = 이 장에 없다(`text` 는 그 이름. 이름을 깔끔하게 만들 수 없으면 빈 글), gone = 있던 숫자를 그사이 고쳐 이제 없다, whole = 장 전체 이야기라 문장을 고르지 않는다(`text` 는 장 제목).
     missing 에 `piece` 가 있으면 "설치 일정: 미정" 처럼 자리만 적힌 문장이다. `piece` 는 줄이지 않은 그 문장.
     `at` 은 화면에서 그 글이 그려지는 칸의 원글 ("이 장에서 보기" 가 가리킬 자리, 없으면 빈 글). `more` 면 같은 항목이 다른 문장도 가리킨다."""
     kind: str
@@ -60,6 +77,12 @@ class Spot:
 def body(text: str) -> str:
     """시스템이 붙인 앞말("근거 자료 없음: …")을 뗀 글."""
     return _PREFIX.sub("", str(text or "").strip())
+
+
+def dropped_from(text: str) -> str:
+    """"빠진 수치: …" 처럼 서버가 장에서 뺀 것의 글. 그런 항목이 아니면 빈 글."""
+    m = _DROPPED.search(str(text or ""))
+    return m[1] if m else ""
 
 
 def _t(value) -> str:
@@ -133,10 +156,35 @@ def _bare(word: str, josa: re.Pattern = _JOSA) -> str:
     return stem if fits and not (len(said) == 1 and len(word) > 2 and _NOUN.search(word)) else word
 
 
+def _without_numbers(text: str) -> str:
+    """수를 단위와 뒤에 붙은 말까지 통째로 뺀 글: "3억 원은 추정" → "추정"."""
+    return _SAID_NUMBER.sub(" ", re.sub(_QTY.pattern + r"[가-힣]*", " ", money.one_number(text), flags=re.IGNORECASE))
+
+
+def quantities(text: str) -> dict[tuple[str, Decimal], str]:
+    """글 속의 수 {(단위, 크기): 적힌 글}. "1억 2천만 원" 과 "1.2억원" 은 같고, 2년은 24개월이다. 단위를 적지 않았으면 단위가 빈 글이다. 날짜는 ("월일", 310), 달만 적었으면 ("월", 3)."""
+    text, out = money.one_number(text), {}
+    for m in _DAY.finditer(text):
+        out["월일", Decimal(int(m[1]) * 100 + int(m[2]))] = m[0]
+    for m in _QTY.finditer(_DAY.sub(lambda m: f"{m[1]}월", text)):
+        size, unit = Decimal(m[1].replace(",", "")) * _SCALE[m[2] or ""], (m[3] or "").lower()
+        unit = {"퍼센트": "%", "%p": "%", "달": "개월", "m2": "㎡", "m²": "㎡"}.get(unit, unit)
+        if unit == "년":
+            unit, size = ("연도", size) if size >= 1000 else ("개월", size * 12)
+        out[unit, size] = m[0].strip()
+    return out
+
+
+def _meet(asked: dict, here: dict) -> tuple[int, bool]:
+    """(같은 수가 몇 개인가, 같은 단위의 다른 수만 있는가). 한쪽이 단위를 적지 않았으면 크기만 견준다."""
+    same = sum(1 for unit, size in asked if any(size == s and (unit == u or not unit or not u) for u, s in here))
+    return same, not same and any(unit and unit == u for unit, _ in asked for u, _ in here)
+
+
 def words(text: str) -> list[str]:
     """찾을 낱말: 조사와 물음·풀이 끝을 떼고, 어느 글에나 있는 말은 뺀다."""
     out = []
-    for token in re.findall(r"[가-힣A-Za-z][가-힣A-Za-z0-9+-]*", text):
+    for token in re.findall(r"[가-힣A-Za-z][가-힣A-Za-z0-9+-]*", _without_numbers(text)):
         if token in _STOP or _VERB.search(token):
             continue
         if len(token) > 2 and "가" <= token[-1] <= "힣":
@@ -150,8 +198,8 @@ def _value(word: str) -> re.Pattern | None:
     return next((pattern for names, pattern in _VALUES if word.endswith(names)), None)
 
 
-def _score(sentence: str, wanted: list[str], numbers: set[str]) -> float:
-    """얼마나 그 말인가. 값을 묻는 낱말(일정·금액 …)이 있으면 그 말이나 그런 값이 꼭 있어야 하고, 낱말의 절반은 맞아야 한다. 아니면 0."""
+def _score(sentence: str, wanted: list[str], asked: dict) -> float:
+    """얼마나 그 말인가. 수가 적힌 항목은 그 수가 단위까지 같아야 한다: 같은 단위의 다른 수만 있으면 다른 말이다. 값을 묻는 낱말(일정·금액 …)이 있으면 그 말이나 그런 값이 꼭 있어야 하고, 낱말의 절반은 맞아야 한다. 아니면 0."""
     flat, got, valued, asks = _squash(sentence), 0.0, False, False
     for w in wanted:
         pattern = _value(w)
@@ -160,8 +208,12 @@ def _score(sentence: str, wanted: list[str], numbers: set[str]) -> float:
             got, valued = got + 1, valued or pattern is not None
         elif pattern is not None and pattern.search(sentence):
             got, valued = got + .6, True
-    if numbers and numbers & _numbers([sentence]):
-        return got + 3
+    if asked:
+        same, other = _meet(asked, quantities(sentence))
+        if same and (got or not wanted or any(u in ("원", "%", "월일") or s >= 10 for u, s in asked)):  # "1명", "2곳" 같은 작은 수는 낱말도 하나는 같아야 한다
+            return got + 3 * same
+        if other:
+            return 0.0
     return got if wanted and got * 2 >= len(wanted) and (valued or not asks) else 0.0
 
 
@@ -195,13 +247,21 @@ def clip(sentence: str, wanted: list[str], numbers=()) -> str:
     return ("…" if start else "") + piece + ("…" if start + QUOTE_MAX < len(sentence) else "")
 
 
-def phrase(text: str, wanted: list[str]) -> str:
-    """"이 장에 … 아직 없어요" 에 넣을 말: 항목이 짧은 이름이면 그대로("설치 일정"), 풀어 쓴 글이면 찾을 낱말 둘."""
+def _is_name(text: str) -> bool:
+    """"… 이 비어 있어요" 와 고객용 글의 "…: 값" 에 넣어도 되는 이름인가. 확실할 때만 참: 수나 단위, 조사, 문장의 끝이 하나라도 있으면 아니다."""
+    parts = text.split()
+    return (2 <= len(text) <= WORD_MAX and len(parts) <= NAME_WORDS and re.fullmatch(r"[가-힣A-Za-z0-9 ·/&+-]+", text) is not None and not quantities(text) and not _CLAUSE.search(text)
+            and not any(_VERB.search(w) or _bare(w) != w or re.fullmatch("원[은이을의도만]", w) or (len(w) == 1 or len(parts) == 1 or w[0] in "수몇십백천만억") and _UNIT_WORD.fullmatch(w) for w in parts) and not _STATE.search(parts[-1]) and bool(words(text)))
+
+
+def phrase(text: str) -> str:
+    """비어 있는 것의 이름: 항목에서 "확인 필요" 같은 끝말을 뗀 짧은 이름("설치 일정"). 이름으로 쓸 수 있다고 확실하지 않으면 빈 글: 화면은 원래 문장을 그대로 보인다."""
     short = text.strip()
     while (cut := _TAIL.sub("", short)) != short:
         head, _, last = cut.rpartition(" ")
         short = f"{head} {_bare(last, _SUBJECT)}".strip()
-    return short if 2 <= len(short) <= WORD_MAX and not _CLAUSE.search(short + " ") and wanted else " ".join(wanted[:2])[:WORD_MAX]
+    short = short.rstrip(" :·-")
+    return short if _is_name(short) else ""
 
 
 def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> Spot:
@@ -211,8 +271,8 @@ def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> 
     if text in (NO_SOURCE_NOTE, checks.NO_FIGURE_SOURCE_NOTE, checks.CHART_TO_TABLE_NOTE, checks.WEB_RESEARCH_CHECK) or text.startswith(checks.SOURCE_UNVERIFIED) or checks.is_material_unverified(text):
         return whole
     lines = units(slide) if lines is None else lines
-    if (dropped := _DROPPED.search(text)) is not None:
-        return Spot(MISSING, dropped[1] if len(dropped[1]) <= WORD_MAX else "뺀 내용")
+    if (dropped := dropped_from(text)):
+        return Spot(MISSING, phrase(dropped))
     if text.startswith(checks.NUMBER_UNVERIFIED) or checks.is_price_mixed(text):
         said = checks.price_mixed_value(text) if checks.is_price_mixed(text) else text.partition(":")[2].replace(", ", " ")
         numbers = _numbers([said]) | {n.strip() for n in said.split()}
@@ -224,21 +284,23 @@ def find(slide: dict, text: str, lines: list[tuple[str, str]] | None = None) -> 
 
     def there(sentence: str, at: str, wanted: list[str], numbers=()) -> Spot:
         if _BLANK.search(sentence):
-            return Spot(MISSING, phrase(said, words(said)) or "이 내용", at, piece=sentence)
+            return Spot(MISSING, phrase(said), at, piece=sentence)
         return Spot(FOUND, clip(sentence, wanted, numbers), at, piece=sentence)
 
     exact = next(((s, at) for s, at in lines if _squash(said) and (_squash(said) in _squash(at) or _squash(said) in _squash(s))), None)
     if exact is not None and len(said) >= 2:
         return there(*exact, [said, *words(said)])
     wanted = words(said)
-    numbers = {n for n in _numbers([said]) if len(n.replace(".", "")) >= 2 and not re.fullmatch(r"20\d\d", n)}
-    if not wanted and not numbers:
+    asked = quantities(said)
+    if any(u == "월일" for u, _ in asked):  # 날짜까지 적었으면 달만 같은 것은 같은 날이 아니다
+        asked = {k: v for k, v in asked.items() if k[0] != "월"}
+    if not wanted and not asked:
         return whole
-    scored = [(_score(s, wanted, numbers), -i, s, at) for i, (s, at) in enumerate(lines)]
+    scored = [(_score(s, wanted, asked), -i, s, at) for i, (s, at) in enumerate(lines)]
     best = max(scored, default=(0.0, 0, "", ""))
     if best[0] > 0:
-        return there(best[2], best[3], wanted, numbers)
-    return Spot(MISSING, phrase(said, wanted)) if wanted else whole
+        return there(best[2], best[3], wanted, _numbers([said]))
+    return Spot(MISSING, phrase(said))
 
 
 _PLAIN = frozenset((SECTION_MOVE_CHECK, SKILL_LEAK_CHECK, PAST_RESULT_CHECK, checks.AUX_CHART_DROPPED_NOTE))  # 문장을 가리키지 않는, 서버가 남긴 항목
@@ -251,8 +313,8 @@ def _same_as(slide: dict, text: str, lines: list[tuple[str, str]]):
     spot = find(slide, text, lines)
     if spot.piece and not spot.more:
         return (spot.at, spot.piece)
-    if spot.kind == MISSING and not spot.piece and (wanted := words(body(text))):
-        return (MISSING, *sorted(wanted), *sorted(_numbers([body(text)])))
+    if spot.kind == MISSING and not spot.piece and spot.text:  # 이름을 확실히 아는 것만
+        return (MISSING, spot.text)
     return text
 
 

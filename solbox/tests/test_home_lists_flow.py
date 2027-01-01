@@ -244,7 +244,8 @@ def test_guide_closes_for_the_person_who_pressed(app, user_client, db):
     page = user_client.get("/").text
     guide = _part(page, "h-guide")
     assert "처음 오셨나요?" in guide and 'action="/home/guide/close"' in guide and "가진 파일부터" not in page and "button primary" not in guide
-    assert [guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주로 바꾸기")] == sorted(guide.index(x) for x in ("자료 올리기", "제안 만들기", "영업기회로 관리하기", "수주로 바꾸기"))
+    steps = ("자료 올리기", "솔루션 만들기", "영업기회로 관리하기", "수주로 바꾸기")  # 제안할 솔루션이 아직 없다
+    assert [guide.index(x) for x in steps] == sorted(guide.index(x) for x in steps)
     for href in re.findall(r'href="([^"]+)"', guide):
         assert user_client.get(href).status_code == 200, href
     r = user_client.post("/home/guide/close", follow_redirects=False)
@@ -391,6 +392,8 @@ def test_opportunity_next_cell_shows_own_words_first(user_client, db):
 
 def test_next_href_never_downloads_from_a_list():
     deck = next_step.NextStep("done", "", "고객 반응 적기", "/proposals/3", next_step.Action("내려받기", "/proposals/3/deck"))
+    told = next_step.NextStep("done", "", "고객 반응 적기", "/proposals/3", next_step.Action("내려받기", "/proposals/3/deck"), go=next_step.Action("고객 반응 적기", "/opportunities/5#rel-R6-activity"))
+    assert next_href(told) == "/opportunities/5#rel-R6-activity"
     make = next_step.NextStep("propose", "", "제안 만들기", "/solutions/3", next_step.Action("제안 만들기", "/proposals/new?solution_id=3"))
     assert next_href(deck) == "/proposals/3" and next_href(make) == "/proposals/new?solution_id=3"
 

@@ -585,21 +585,22 @@ def _sorted_edges(start: str, edges: list[Edge]) -> list[Edge]:
     return sorted(edges, key=k)
 
 
-def related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso) -> list[RelatedGroup]:
+def related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso, once: bool = False) -> list[RelatedGroup]:
     """`obj` 에서 연결된 것: 저장된 관계(양방향) 그룹 다음에 따라가서 얻는 관계 그룹. 빈 그룹은 만들지 않는다.
     `exclude` 는 관계 키("R4") 또는 "관계 키:도착 유형"("R6:project") 목록. 올리기 묶음에 닿는 그룹은 `viewer` 가 열 수 있는 것만 보인다.
     한 번 부르는 동안은 같은 걸음의 질의 결과를 다시 쓴다 (`_PAIRS_MEMO`, 이 안에서는 DB 를 고치지 않는다)."""
     if _PAIRS_MEMO.get() is not None:
-        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt)
+        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt, once=once)
     token = _PAIRS_MEMO.set({})
     try:
-        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt)
+        return _related(db, obj, viewer=viewer, exclude=exclude, limit=limit, fmt=fmt, once=once)
     finally:
         _PAIRS_MEMO.reset(token)
 
 
-def _related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso) -> list[RelatedGroup]:
+def _related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fmt=_iso, once: bool = False) -> list[RelatedGroup]:
     start = ontology.type_of(obj)
+    cards, direct = {m.key for m in ontology.MAIN_GROUPS.get(start, ())} if once else set(), {}  # once: 카드로 이미 보인 바로 이어진 기록은 따라가서 얻는 카드에서 뺀다
     exclude = set(exclude or ())
     if start == "intake" and (viewer is None or not origin.can_open_intake(viewer, obj)):
         return []
@@ -611,6 +612,8 @@ def _related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fm
         if not hits:
             continue
         ids = list(dict.fromkeys(b for _, b, _m in hits))
+        if f"{e.rel}:{e.dst}" in cards:
+            direct.setdefault(e.dst, set()).update(ids)
         label = ontology.VIEW_LABELS.get((e.rel, e.src, e.dst), ontology.label(e.dst))
         more = _more_url(start, e.rel, e.dst, obj.id)
         if e.dst == "research_report" and e.rel == "R18":  # 리서치 제안: 제안 한 줄이 한 항목이다
@@ -640,6 +643,8 @@ def _related(db: Session, obj, *, viewer=None, exclude=None, limit: int = 10, fm
         if d.source != start or _excluded(exclude, d.key):
             continue
         found = _derived_ids(db, d, [obj.id])
+        if d.key in cards:
+            found = {i: prov for i, prov in found.items() if i not in direct.get(d.target, ())}
         if not found:
             continue
         objs = _load(db, d.target, list(found), limit=limit)
@@ -660,8 +665,9 @@ def via_text(prov: dict[str, set[int]], d: ontology.Derived) -> str:
 
 
 def related_for_page(db: Session, obj, viewer, **kw) -> list[RelatedGroup]:
-    """상세 화면용: 그 화면이 속성 줄·특수 구역으로 이미 보이는 그룹을 뺀다 (ontology.RELATED_EXCLUDE)."""
+    """상세 화면용: 그 화면이 속성 줄·특수 구역으로 이미 보이는 그룹을 뺀다 (ontology.RELATED_EXCLUDE). 같은 기록은 카드 하나에만 (`once`: 수주로 생긴 프로젝트의 제안, 2027-01-01)."""
     kw.setdefault("fmt", ui_date)
+    kw.setdefault("once", True)
     return related(db, obj, viewer=viewer, exclude=ontology.RELATED_EXCLUDE.get(ontology.type_of(obj), ()), **kw)
 
 

@@ -278,3 +278,24 @@ def test_one_row_button_checks_the_owner_it_showed(world, mate, db):  # noqa: F8
     world["me"].post(f"/follow-ups/{f.id}/mine", data={"saw": fu_lib.owner_mark(f)})
     world["me"].post(f"/follow-ups/{fus[2].id}/mine")  # 담당이 없는 줄은 옛 화면에서도
     assert {u for _, u in _owners(db, fus)[1:3]} == {world["hana"].id}
+
+
+@pytest.mark.parametrize("how", ["again", "due"])
+def test_a_row_given_to_me_again_is_not_sent_back(world, mate, db, how):  # noqa: F811
+    """받은 뒤 그 줄이 한 번이라도 바뀌었으면(다른 사람에게 갔다가 다시 나에게 온 것도) 옛 되돌리기가 처음 담당에게 돌려보내지 않는다."""
+    fus = _rows(db, world)
+    ids = [f.id for f in fus[:2]]
+    url = _bulk(world["me"], ids, "mine")
+    form = _undo(world["me"].get(url).text)["ids"]
+    f, text = db.get(FollowUp, ids[0]), _owners(db, fus)[0][0]
+    if how == "again":
+        f.owner, f.owner_user_id = "이 대리", None
+        db.commit()
+        f.owner, f.owner_user_id = text, world["hana"].id
+    else:
+        f.due = date(2027, 3, 2)
+    db.commit()
+    now = _owners(db, fus)
+    assert now[0] == (text, world["hana"].id) and _undo(world["me"].get(url).text)["ids"] == form[1:]
+    back = _bulk(world["me"], form, "unmine", url)
+    assert _owners(db, fus)[0] == now[0] and _owners(db, fus)[1] == ("박 과장", None) and "fu_unmine_part.1.1" in back

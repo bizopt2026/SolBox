@@ -671,12 +671,14 @@ def change_stage(
         if not undone:
             alignment.request(db, opp, user.id, request)  # 단계가 바뀌면 정렬 점검 (AI 코워크 ③). 취소한 왕복은 다시 점검하지 않는다
     url = opps.back_url(back, qs, opp.id)
-    return notices.redirect(_with_undo(url, opp, back, prev if prev != stage and not undo else ""), code)  # 되돌린 결과에는 달지 않는다 (5차 F7)
+    if prev != stage and not undo:  # 되돌린 결과에는 달지 않는다 (5차 F7)
+        url = _with_undo(url, opp, prev, back)
+    return notices.redirect(url, code)
 
 
-def _with_undo(url: str, opp: Opportunity, back: str, prev: str) -> str:
-    """단계를 바꾼 뒤의 주소에 알림 옆 "되돌리기"가 볼 떠난 단계를 싣는다 (재비평 3차 F7). 보드에서 옮겼으면 어느 건인지도 (6차 F16)."""
-    return url + (("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}" if prev else "")
+def _with_undo(url: str, opp: Opportunity, prev: str, back: str) -> str:
+    """단계를 바꾼 뒤 돌아갈 주소에 떠난 단계를 싣는다: 알림 옆 "되돌리기" (재비평 3차 F7). 보드에서 옮겨도, 실패로 바꿔도 단다 (6차 F16)."""
+    return url + ("&" if "?" in url else "?") + (f"undo_id={opp.id}&" if back == "board" else "") + f"prev={prev}" if prev else url
 
 
 def _yes_no(value):
@@ -900,8 +902,8 @@ def close(
         return _close_page(request, opp, stage, reason, note, problem, back=back, qs=qs, **keep)
     guess = "won_amount" in won and opps.is_guess(opp, won_amount)
     before = {f: getattr(opp, f) for f in opps.WIN_SMALL_FIELDS}
-    prev = opp.stage
-    here = f"/opportunities/{opp.id}" + (f"?prev={prev}" if prev != stage else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
+    left = opp.stage if opp.stage != stage else ""
+    here = f"/opportunities/{opp.id}" + (f"?prev={left}" if left else "")  # 수주로 바꾼 알림 옆 "되돌리기" (단계 버튼과 같은 길)
     opps.apply_stage(opp, stage, reason, note)
     if drop_win and not winning:
         opp.won_approved_on = None
@@ -924,7 +926,7 @@ def close(
         return notices.redirect(here, opps.win_notice(opp, before, _today(), "project", guess))  # 프로젝트가 아니라 여기로: 띠가 결재일과 계약서를 이어서 권한다 (직관성 개선 2027-01-01)
     if winning:
         return notices.redirect(here, opps.win_notice(opp, before, _today(), "won", guess))
-    return notices.redirect(_with_undo(opps.back_url(back, qs, opp.id), opp, back, prev if prev != stage else ""), f"opportunity_stage.{stage}")
+    return notices.redirect(_with_undo(opps.back_url(back, qs, opp.id), opp, left, back), f"opportunity_stage.{stage}")
 
 
 @redraws

@@ -162,6 +162,15 @@ def stamp_text(session: Session, uid, now) -> None:
                                    changed_at=now, changed_by_id=uid, source=source))
 
 
+def differs(rows) -> bool:
+    """이 이력 줄들(칸 이력이나 글 이력, 한 기록의 것)을 거친 뒤 값이 처음과 다른 칸이 있나. 고쳤다가 도로 돌려놓은 칸은 바뀐 것으로 보지 않는다. 길어서 줄인 글은 견줄 수 없으므로 바뀐 것으로 본다."""
+    first, last = {}, {}
+    for ch in sorted(rows, key=lambda ch: (ch.changed_at, ch.id)):
+        first.setdefault(ch.field, ch.old_value or "")
+        last[ch.field] = ch.new_value or ""
+    return any(first[f] != last[f] or first[f].endswith("…(줄임)") for f in last)
+
+
 def text_label(code: str, field: str) -> str:
     return ontology.TEXT_HISTORY_EXTRA_LABELS.get((code, field)) or ontology.TYPES[code].props.get(field, field)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
-from datetime import date
+from datetime import date, datetime
 from typing import Sequence
 from weakref import WeakKeyDictionary
 
@@ -106,8 +106,8 @@ def split_ids(raw: str) -> list[int]:
 
 
 # 받기 전의 담당: 서버만 들고 있다 (주소나 폼에 실으면 고쳐 보낸 값으로 아무나 담당으로 넣을 수 있다). 서버를 다시 켜면 잊고, 그때는 되돌리지 않고 알린다.
-# {DB: {(사람, 줄): (받기 전 담당 글, 받기 전 계정, 받으며 적은 담당 글)}}. 같은 줄을 다시 받으면 마지막 것만 남는다
-_BEFORE: "WeakKeyDictionary[object, dict[tuple[int, int], tuple[str, int | None, str]]]" = WeakKeyDictionary()
+# {DB: {(사람, 줄): (받기 전 담당 글, 받기 전 계정, 받으며 적은 담당 글, 받은 때)}}. 같은 줄을 다시 받으면 마지막 것만 남는다
+_BEFORE: "WeakKeyDictionary[object, dict[tuple[int, int], tuple[str, int | None, str, datetime]]]" = WeakKeyDictionary()
 _BEFORE_LOCK = threading.Lock()
 BEFORE_MAX = 5000
 
@@ -116,12 +116,12 @@ def _before(db: Session) -> dict:
     return _BEFORE.setdefault(db.get_bind(), {})
 
 
-def remember(db: Session, user, fu: FollowUp, text: str, account: int | None, now: str) -> None:
-    """이 줄을 내가 받기 전의 담당(글 `text`, 계정 `account`)과 받으며 적은 글 `now` 를 기억한다."""
+def remember(db: Session, user, fu: FollowUp, text: str, account: int | None, now: str, at: datetime) -> None:
+    """이 줄을 내가 받기 전의 담당(글 `text`, 계정 `account`)과 받으며 적은 글 `now`, 그때 줄에 적은 고친 때 `at` 을 기억한다."""
     with _BEFORE_LOCK:
         kept = _before(db)
         kept.pop((user.id, fu.id), None)
-        kept[(user.id, fu.id)] = (text, account, now)
+        kept[(user.id, fu.id)] = (text, account, now, at)
         while len(kept) > BEFORE_MAX:
             kept.pop(next(iter(kept)))
 
@@ -132,15 +132,15 @@ def take(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
     from app import guards
     from app.activity_rows import owner_matches_name
 
-    name, taken = (user.name or user.username).strip(), []
+    name, taken, at = (user.name or user.username).strip(), [], datetime.now()
     for fu in rows:
         text, account = fu.owner or "", fu.owner_user_id
         now = text if text.strip() and owner_matches_name(text, name) else name
         done = db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == account, FollowUp.owner == text)
-                          .values(owner_user_id=user.id, owner=now).execution_options(synchronize_session=False))
+                          .values(owner_user_id=user.id, owner=now, updated_at=at).execution_options(synchronize_session=False))
         if done.rowcount:
             taken.append(fu)
-            remember(db, user, fu, text, account, now)
+            remember(db, user, fu, text, account, now, at)
     for fu in rows:
         db.expire(fu)
     for a in {fu.activity_id: fu.activity for fu in taken}.values():  # 바로 고친 줄은 flush 처리기가 못 본다: 활동 기록의 고친 때·사람을 여기서
@@ -155,7 +155,7 @@ def taken_undo(request, db: Session, user) -> dict | None:
         kept = {i: _before(db)[(user.id, i)] for i in ids if (user.id, i) in _before(db)}
     if not kept:
         return None
-    mine = {i for i, text in db.execute(select(FollowUp.id, FollowUp.owner).where(FollowUp.id.in_(kept), FollowUp.done.is_(False), FollowUp.owner_user_id == user.id)) if text == kept[i][2]}
+    mine = {i for i, *now in db.execute(select(FollowUp.id, FollowUp.owner, FollowUp.updated_at).where(FollowUp.id.in_(kept), FollowUp.done.is_(False), FollowUp.owner_user_id == user.id)) if tuple(now) == kept[i][2:]}
     return {"ids": [i for i in ids if i in mine]} if mine else None
 
 
@@ -166,20 +166,20 @@ def take_free(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
 
 def give_back(db: Session, user, rows: Sequence[FollowUp]) -> list[FollowUp]:
     """방금 받은 줄을 받기 전의 담당(글과 계정)으로 되돌린다. 되돌린 줄을 돌려준다.
-    서버가 기억하는 줄만, 아직 내가 받은 그대로인 남은 일만 바꾼다: 그 사이 다른 사람이 받거나 담당을 고친 줄, 끝난 줄, 전 담당의 계정이 없어진 줄은 그대로 둔다 (2027-01-01).
+    서버가 기억하는 줄만, 아직 내가 받은 그대로인 남은 일만 바꾼다: 받은 뒤 한 번이라도 바뀐 줄(다시 나에게 맡긴 것도), 그 사이 다른 사람이 받거나 담당을 고친 줄, 끝난 줄, 전 담당의 계정이 없어진 줄은 그대로 둔다 (2027-01-01).
     받을 때처럼 조건을 붙인 UPDATE 로 정한다. 저장(commit)은 부른 쪽이 한다."""
     from app import guards
 
     with _BEFORE_LOCK:
         kept = {fu.id: _before(db)[(user.id, fu.id)] for fu in rows if (user.id, fu.id) in _before(db)}
-    people = {account for _, account, _ in kept.values() if account is not None}
+    people = {account for _, account, *_ in kept.values() if account is not None}
     here = set(db.scalars(select(User.id).where(User.id.in_(people)))) if people else set()
     given = []
     for fu in rows:
-        text, account, now = kept.get(fu.id, ("", None, None))
+        text, account, now, at = kept.get(fu.id, ("", None, None, None))
         if now is None or (account is not None and account not in here):
             continue
-        if db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == user.id, FollowUp.owner == now)
+        if db.execute(update(FollowUp).where(FollowUp.id == fu.id, FollowUp.done.is_(False), FollowUp.owner_user_id == user.id, FollowUp.owner == now, FollowUp.updated_at == at)
                       .values(owner=text, owner_user_id=account).execution_options(synchronize_session=False)).rowcount:
             given.append(fu)
     for fu in rows:
