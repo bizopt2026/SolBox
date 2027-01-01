@@ -3444,7 +3444,7 @@ a.fl-v:hover { color: var(--brand); }
 .stage-path li.step { display: flex; min-height: 0; }
 .stage-path li.step:hover { color: inherit; text-decoration: none; }
 .stage-path li.step.current:hover { color: var(--ink); } .stage-path li.step.done:hover { color: var(--ink-2); } .stage-path li.step:not(.current, .done):hover { color: var(--ink-3); }
-.stage-next { grid-column: 1; justify-self: start; margin: 0 0 0 calc(100% * var(--at) / var(--of)); white-space: nowrap; }
+.stage-next { --at: 0; --of: 1; grid-column: 1; justify-self: start; margin: 0 0 0 calc(100% * var(--at) / var(--of)); white-space: nowrap; }
 .stage-path > .stagebar { grid-column: 1; grid-row: 1; }
 .stage-other { position: relative; grid-column: 2; grid-row: 1; }
 .stage-other > summary { display: inline-flex; align-items: center; min-height: var(--ctl); cursor: pointer; color: var(--brand); font-weight: var(--fw-mid); list-style: none; white-space: nowrap; }

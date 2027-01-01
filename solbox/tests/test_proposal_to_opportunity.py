@@ -103,7 +103,7 @@ def test_reason_of_the_very_deal_being_proposed_again(user_client, db, settings)
     db.commit()
     assert past_results.reasons(db, p, [s1.id, s2.id]) == {s1.id: {"lost": ["가격"]}}
     form = user_client.get(f"/proposals/new?opportunity_id={o.id}").text
-    assert "(실패한 건)" in form and "사유: 가격" in section(form, "lost-opportunity")
+    assert "(실패한 건)" in form and "까닭: 가격" in section(form, "lost-opportunity")
     o.stage = "won"
     db.commit()
     assert past_results.reasons(db, p, [s1.id]) == {}  # 이 제안으로 이긴 결과는 스스로를 가리킨다

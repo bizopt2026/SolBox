@@ -387,6 +387,9 @@ def test_form_errors_show_beside_the_named_field(user_client):
     r = user_client.post("/solutions", data={"name": "A", "stage": "intake", "partner_id": "9999"})
     assert 'id="e-partner_id"' in r.text
     r = user_client.post("/projects", data={"name": "P"})
+    assert 'id="e-new_customer"' in r.text  # 고객이 한 곳도 없으면 새 이름을 적는 칸을 가리킨다
+    user_client.post("/customers", data={"name": "가나시"})
+    r = user_client.post("/projects", data={"name": "P"})
     assert 'id="e-customer_id"' in r.text
 
 
