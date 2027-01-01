@@ -5,7 +5,6 @@
   {{ plan_head(card) }}
   <p class="plan-facts">
     <span data-sum="date">{{ b.date | kdate_text }}</span> · <span data-sum="kind">{{ b.kind_label }}</span>
-    · 후속 조치 {{ b.fu_count }} · {{ ont.prop('activity', 'demand_signals') }} {{ b.ds_count }}
     {% if b.dup_count %}<span class="badge tone-warn">비슷한 할 일 {{ b.dup_count }}건 확인</span>{% endif %}
   </p>
   {% if b.dup_rows %}
@@ -14,6 +13,7 @@
   </div>
   {% endif %}
   {% if b.lines %}<ul class="plan-lines">{% for line in b.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% for head, rows in (("할 일", b.tasks), (ont.prop("activity", "demand_signals"), b.needs)) if rows %}<p class="plan-sub">{{ head }} {{ rows | length }}</p><ul class="plan-lines whole">{% for x in rows %}<li>{{ x }}</li>{% endfor %}</ul>{% endfor %}{# 저장될 것은 접힌 채로도 모두 보인다 #}
   {% if b.linked or b.new_names %}
   <p class="chips plan-links">
     {% for name in b.linked %}<span class="chip">{{ name }}</span>{% endfor %}

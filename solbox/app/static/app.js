@@ -971,14 +971,16 @@
     var warn = zone.querySelector(".dropzone-warn");
     var maxFiles = parseInt(zone.getAttribute("data-max-files"), 10) || 0;
     var maxMb = parseFloat(zone.getAttribute("data-max-mb")) || 0;
+    var unread = (zone.getAttribute("data-unread") || "").split(",").filter(Boolean); // 올려도 글을 읽지 못하는 파일 (한글): 올리기 전에 알린다. 막지는 않는다 (보관은 된다)
     var show = function () {
       var files = Array.prototype.slice.call(input.files || []);
       var total = 0;
-      var tooBig = [];
+      var tooBig = [], sealed = [];
       if (list) list.textContent = "";
       files.forEach(function (f, index) {
         total += f.size;
         if (maxMb && f.size > maxMb * 1024 * 1024) tooBig.push(f.name);
+        if (unread.some(function (ext) { return f.name.toLowerCase().slice(-ext.length) === ext; })) sealed.push(f.name);
         if (!list) return;
         var li = document.createElement("li");
         li.appendChild(document.createTextNode(f.name + " (" + sizeText(f.size) + ") "));
@@ -998,6 +1000,7 @@
       var messages = [];
       if (maxFiles && files.length > maxFiles) messages.push("한 번에 최대 " + maxFiles + "개까지 올릴 수 있어요. " + files.length + "개를 골랐으니 " + (files.length - maxFiles) + "개를 빼 주세요.");
       if (tooBig.length) messages.push("파일 하나는 최대 " + maxMb + "MB까지예요. 너무 큰 파일: " + tooBig.join(", "));
+      if (sealed.length) messages.push("한글 파일은 보관만 하고 글은 읽지 못해요. PDF로 저장해서 올려 주세요: " + sealed.join(", "));
       if (warn) {
         warn.hidden = messages.length === 0;
         warn.textContent = messages.join(" ");

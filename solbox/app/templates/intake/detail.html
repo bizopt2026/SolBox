@@ -140,7 +140,7 @@
     <label><span>메모 (선택, {{ max_note }}자까지)</span>
       <input type="text" name="note" value="{{ note_value if note_value is not none else intake.note }}" maxlength="{{ max_note }}">
     </label>
-    <div class="row"><button type="submit" class="primary"{{ ai_attrs(aig) }}>다시 정리</button></div>
+    <div class="row"><button type="submit"{% if not (ns and ns.code == "unreadable") %} class="primary"{% endif %}{{ ai_attrs(aig) }}>다시 정리</button></div>
   </form>
   {{ confirm_link("/intake/" ~ intake.id ~ "/discard", label="이 묶음 버리기", ask="이 묶음을 버릴까요? 올린 원본 파일은 남아요.", ok="버리기", cls="danger") }}
 </section>
@@ -224,7 +224,7 @@
   {% endif %}
 </section>
 {% elif intake.status == "applied" %}
-<section class="card stack">
+<section class="card stack" id="saved">
   <h2>저장한 기록{% if outcome %} <span class="count">{{ outcome }}</span>{% endif %}</h2>
   <ul class="result-rows">
     {% for e in saved %}

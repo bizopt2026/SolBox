@@ -30,7 +30,7 @@
       <div class="card-head"><h2 id="h-recent">최근 올린 파일</h2><a href="/intake">모두 보기</a></div>
       <div class="queue">
         {% for it in recent %}
-        <a class="queue-row" href="/intake/{{ it.id }}"><span class="queue-main"><b>{{ it.note or (kdatetime(it.created_at) ~ " 올림") }}</b><small>{{ it.files | length }}개 · {{ kdatetime(it.created_at) }}</small></span>{{ intake_pill(it) }}</a>
+        <a class="queue-row" href="/intake/{{ it.id }}"><span class="queue-main"><b>{{ it.note or ((it.files[0].original_name ~ (" 외 " ~ (it.files | length - 1) ~ "개" if it.files | length > 1 else "")) if it.files else kdatetime(it.created_at) ~ " 올림") }}</b><small>{{ it.files | length }}개 · {{ kdatetime(it.created_at) }}</small></span>{{ intake_pill(it) }}</a>
         {% endfor %}
       </div>
     </section>

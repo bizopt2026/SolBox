@@ -1396,6 +1396,9 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 .plan-item > p, .plan-item > ul { margin: 0; }
 .plan-item .plan-lines { margin: 0; padding: 0; list-style: none; color: var(--ink-3); }
 .plan-item .plan-lines li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-item .plan-lines.whole { color: var(--ink-2); }
+.plan-item .plan-lines.whole li { white-space: normal; overflow-wrap: anywhere; }
+.plan-item .plan-sub { margin: 0; color: var(--ink-3); font-size: var(--fs-note); }
 .plan-item .plan-dup { flex: 1 0 100%; margin: 0; padding: var(--s15) var(--s25); font-size: var(--fs-note); }
 .plan-item .plan-dup-drop { display: flex; flex-direction: column; gap: var(--s05); margin: 0 0 var(--s2); }
 .plan-item .plan-dup-drop label.check { align-items: flex-start; overflow-wrap: anywhere; }
