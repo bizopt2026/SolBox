@@ -212,6 +212,9 @@ def test_a_later_win_does_not_inherit_the_old_answer(world, db, s):  # noqa: F81
     assert [[x.name for x in c.solutions] for c in combo] == [["가 냉방", "나 주차"]] and combo[0].basis == "검토 기준"
     me.post(f"/opportunities/{o.id}/won-solutions", data={"won_pick": "1", "won_solution_ids": [str(s[2].id)]})
     assert _ids(o, db) == ("picked", {s[2].id})
+    key = str(max(r.id for r in db.query(OpportunityWonSolutionChange)))
+    me.post(f"/opportunities/{o.id}/won-solutions", data={"undo": key})
+    assert _ids(o, db) is None  # 되돌려도 앞 수주의 값이 이번 수주의 것이 되지 않는다
 
 
 def test_winning_again_with_the_same_solutions_counts_as_this_win(world, db, s):  # noqa: F811

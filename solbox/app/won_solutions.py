@@ -171,9 +171,20 @@ def last_save(db: Session, opp: Opportunity, user: User) -> Change | None:
     return None if joined is not None and joined.id == row.id else row
 
 
+def _in_this_win(db: Session, opp: Opportunity, row: Change) -> bool:
+    """그 저장이 바꾼 앞의 값도 이번 수주에서 남긴 것인가."""
+    from app import sent_solutions
+
+    at = sent_solutions.closed_at(db, {opp.id: opp.stage}).get(opp.id)
+    before = db.scalar(select(func.max(Change.changed_at)).where(Change.opportunity_id == opp.id, Change.id < row.id))
+    return before is not None and (at is None or before >= at)
+
+
 def put_back(db: Session, opp: Opportunity, row: Change) -> None:
     """그 저장이 바꾸기 전 값으로 (그사이 지워진 솔루션은 뺀다). 커밋은 부르는 쪽."""
     state, ids = parse(row.old_value)
+    if opp.stage == WON and not _in_this_win(db, opp, row):  # 앞 수주에서 남긴 값으로는 돌아가지 않는다: 이번 수주에서 확인한 것처럼 되기 때문이다
+        state, ids = None, set()
     with db.no_autoflush:
         rows = list(db.scalars(select(Solution).where(Solution.id.in_(ids)).execution_options(**candidates.WITH))) if ids else []
     save(db, opp, state, rows)
