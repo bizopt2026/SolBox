@@ -7,10 +7,10 @@
     <p class="error" role="alert">대화 답변을 만들지 못했어요. <a href="#chat">대화로 다듬기</a>에서 다시 시도할 수 있어요.</p>
   {% elif job is not none and job.status == "failed" %}
     {% set retry_paths = {"proposal_directions": "directions", "proposal_chat": "chat/retry", "proposal_outline": "outline"} %}
-    <div class="error" role="alert">
-      <p>{{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }}</p>
+    <div class="error job-failed" role="alert">{# 실패 안내는 여기 하나다: 구역 안에 또 적지 않는다 (2027-01-01) #}
+      <p>{% if job.kind in ("proposal_outline", "proposal_directions") %}<b>{{ "구성안을" if job.kind == "proposal_outline" else "제안 방향을" }} 만들지 못했어요.</b> {% endif %}{{ job.error if job.error_kind == "bad_output" and job.error else labels.ERROR_KINDS.get(job.shown_error_kind, labels.ERROR_KINDS["unknown"]) }}</p>
       {% if job.kind in retry_paths %}
-      <form method="post" action="/proposals/{{ proposal.id }}/{{ retry_paths[job.kind] }}">{% if job.kind == "proposal_outline" and (job.input or {}).get("instruction") %}<input type="hidden" name="instruction" value="{{ job.input.instruction }}">{% endif %}<button type="submit"{{ ai_attrs(aig) }}>다시 시도</button></form>
+      <form method="post" action="/proposals/{{ proposal.id }}/{{ retry_paths[job.kind] }}">{% if job.kind == "proposal_outline" and (job.input or {}).get("instruction") %}<input type="hidden" name="instruction" value="{{ job.input.instruction }}">{% endif %}<button type="submit"{{ ai_attrs(aig) }} data-busy-label="만드는 중…">다시 시도</button></form>
       {% endif %}
     </div>
   {% endif %}

@@ -12,7 +12,8 @@
 <div class="dropzone" data-dropzone data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
   <label class="dropzone-area" for="{{ zone_id }}-files">
     <span class="dropzone-main"><span class="for-mouse">파일을 여기에 끌어다 놓거나 눌러서 선택</span><span class="for-touch">눌러서 파일·사진 고르기</span></span>
-    <span class="dropzone-types">문서(pptx, pdf, docx, xlsx, txt, md, csv), 사진, 음성 · 한 번에 {{ max_files }}개, 하나에 {{ max_mb }}MB까지</span>
+    <span class="dropzone-types">문서(pptx, pdf, docx, xlsx, txt, md, csv), 사진, 음성</span>
+    <span class="dropzone-types drop-max">한 번에 {{ max_files }}개, 하나에 {{ max_mb }}MB까지</span>
     <span class="dropzone-types">{% if transcriber_ready %}음성 파일은 받아써서 정리해요 (길면 오래 걸려요){% else %}음성 파일은 보관만 돼요 (받아쓰기 준비 중){% endif %}</span>
     <input id="{{ zone_id }}-files" type="file" name="files" multiple>
   </label>
@@ -28,10 +29,10 @@
   <h2 id="{{ zone_id }}-paste-h">글 붙여넣기</h2>
   <p class="muted help">파일 없이 글만 올려도 돼요. 파일과 같은 방식으로 정리해요.</p>
   <label><span>글 제목 ({{ max_paste_title }}자까지)</span>
-    <input type="text" name="pasted_title" value="{{ pasted_title | default('') }}" maxlength="{{ max_paste_title }}" placeholder="예: 한빛병원 미팅 메모">
+    <input type="text" name="pasted_title" value="{{ pasted_title | default('') }}" maxlength="{{ max_paste_title }}" placeholder="예: 한빛병원 문의 메일">
   </label>
   <label for="{{ zone_id }}-paste"><span>붙여넣은 글</span></label>
-  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
+  <textarea id="{{ zone_id }}-paste" name="pasted_text" rows="8" placeholder="메일이나 웹페이지 글을 붙여넣어 주세요" data-paste-text>{{ paste_val }}</textarea>
   {{ paste_counter() }}
   {# 파일 없이 글만 붙였으면 활동 기록으로 바로 쓰기를 권한다 (5차 F17: 메모를 넣는 입구가 둘이었다). 스크립트가 글을 활동 기록 칸으로 옮겨 보낸다 #}
       <p class="paste-route" data-paste-route{{ " data-ai-blocked" if aig and aig.blocked }} hidden><span class="muted">미팅·통화 메모라면 정리를 기다리지 않고</span> <button type="submit" formaction="/activities/raw" class="{{ "is-strong" if aig and aig.blocked else "small" }}" data-paste-to-activity>활동 기록으로 바로 쓰기</button><input type="hidden" name="raw_text" value="" disabled></p>{# 6차 F9: 글자 수 바로 옆에. AI가 꺼진 날은 큰 버튼 (정리를 기다릴 수 없으니 바로 결과가 나는 길) #}

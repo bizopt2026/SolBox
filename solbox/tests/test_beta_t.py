@@ -147,11 +147,11 @@ def test_home_card_posts_text(user_client, db, settings):
 
 def test_new_page_has_paste_area_and_no_required_file_input(user_client):
     page = user_client.get("/intake/new").text
-    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "회의 메모, 메일, 웹페이지 글을 붙여넣어 주세요" in page
+    assert 'name="pasted_text"' in page and 'name="pasted_title"' in page and "메일이나 웹페이지 글을 붙여넣어 주세요" in page
     assert "0</span> / 200,000자" in page and 'for="intake-paste"' in page
     tag = re.search(r'<input[^>]*name="files"[^>]*>', page).group(0)
     assert "multiple" in tag and "required" not in tag
-    assert "붙여넣" in page and "메일·회의 메모 붙여넣기" in page
+    assert "붙여넣" in page and "메일 붙여넣기" in page and "회의 메모는 활동 기록에 적어요." in page  # 회의 메모의 자리는 한 곳 (2027-01-01)
 
 
 def test_error_page_keeps_typed_text_and_title(user_client):

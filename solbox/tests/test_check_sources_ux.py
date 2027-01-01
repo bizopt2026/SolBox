@@ -53,7 +53,7 @@ def test_check_route_toggles_and_redirects(user_client, db, settings):
     before = p.outline_updated_at
     url = f"/proposals/{p.id}/outline/slides/2/check"
     r = user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline#to-check"  # 하나뿐인 곳을 다 봤다: 맨 위의 "PPT 만들기"로
+    assert r.status_code == 303 and r.headers["location"] == f"/proposals/{p.id}/outline?did=2.0#to-check"  # 하나뿐인 곳을 다 봤다: 맨 위의 "PPT 만들기"로
     db.refresh(p)
     assert p.outline["slides"][2]["checked"] == ["절감률 수치"] and p.outline_updated_at > before
     user_client.post(url, data={"item": "0", "text": "절감률 수치", "done": "1"})
@@ -119,9 +119,9 @@ def test_outline_page_levels_and_summary(user_client, db, settings):
     assert "check-evidence" in card(1) and "check-decide" in card(2) and "check-decide" in card(3) and "check" not in card(4)
     assert page.count('aria-label="확인함"') == 5 and page.count('aria-pressed="true"') == 1 and page.count('aria-pressed="false"') >= 4
     assert "남은 장만 보기" in page
-    assert "남은 장: 2장 1곳, 3장 1곳, 4장 2곳" in text and "보내기 전에 확인해 주세요." in text
+    assert re.findall(r"(\d)곳 남음", text) == ["1", "1", "2"] and "보내기 전에 확인해 주세요." in text
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
-    assert "확인할 곳: 2장 1곳 (근거 문제), 3장 1곳, 4장 2곳." in detail and "보내기 전에 확인해 주세요." in detail  # 근거를 못 찾은 장도 그대로 알린다
+    assert re.findall(r"(\d)곳 남음", detail) == ["1", "1", "2"] and "보내기 전에 확인해 주세요." in detail
     assert section_summaries(p, [])["outline"] == "8장 · 1/5 확인함"
 
 
@@ -319,7 +319,7 @@ def test_mixed_slide_shown_consistently(user_client, db, settings):
     assert "check-decide" in re.search(r'<details class="card slide-card([^"]*)" id="slide-2"', user_client.get(f"/proposals/{p.id}/outline").text).group(1)
     assert section_summaries(p, [])["outline"] == "8장 · 1/2 확인함"
     detail = re.sub(r"<[^>]+>", "", user_client.get(f"/proposals/{p.id}").text)
-    assert "확인할 곳: 3장 1곳." in detail and "8장 · 1/2 확인함" in detail
+    assert detail.count("1곳 남음") == 1 and "1/2 확인함" in detail and "8장 미리 보기" in detail
 
 
 # ---------------------------------------------------------------- 4묶음: 방향 카드와 출처 번호
@@ -365,9 +365,9 @@ def test_directions_grid_before_selection_and_flat_after(user_client, db, settin
     p.selected_index, p.status = None, "directions"
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
-    assert page.count('class="dir-grid"') == 1 and page.count("이 방향 고르기") == 2
-    assert page.count("근거와 확인할 점 보기") == 2 and "근거 5건" not in page
-    assert "근거 3건 · 확인할 점 2건" in re.sub(r"<[^>]+>", "", page) and "근거 문제 1건" in page
+    assert page.count('class="dir-grid"') == 1 and page.count(">이 방향 고르기</button>") == 2
+    assert len(re.findall("<summary>근거(?:와 확인할 곳)? 보기</summary>", page)) == 2 and "근거 5건" not in page
+    assert "근거 3건 · 확인할 곳 2곳" in re.sub(r"<[^>]+>", "", page) and page.count(">근거 문제</span>") == 1
     p.selected_index, p.status = 0, "refining"
     db.commit()
     page = user_client.get(f"/proposals/{p.id}").text
@@ -397,7 +397,7 @@ def test_slide_summary_shows_one_count_and_the_evidence_mark(user_client, db, se
     db.commit()
     page = user_client.get(f"/proposals/{p.id}/outline").text
     s = re.findall(r'<summary class="slide-summary">(.*?)</summary>', page, re.S)[1]
-    assert "근거 문제" in s and "확인할 곳 3곳" in s
+    assert "3곳 남음" in s and page.split('id="slide-1"')[1].split("</ul>\n  </div>")[0].count('class="no-src">근거 없음') == 1  # 근거 없는 말은 그 말에 표시한다
 
 
 def test_rebuild_button_class_only_with_directions(user_client, db, settings):

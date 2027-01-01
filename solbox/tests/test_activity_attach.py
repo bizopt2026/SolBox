@@ -169,7 +169,7 @@ def test_strip_always_says_what_is_next(world, db):
     a.follow_ups = [FollowUp(task="견적 보내기", position=0)]
     db.commit()
     page = _page(world, a)
-    assert "견적 보내기" in _strip(page) and _blue(page) == [("button", "")] and "할 일<span" in page
+    assert "견적 보내기" in _strip(page) and _blue(page) == [("button", "")] and "내 담당으로 받기" in _strip(page) and page.count("견적 보내기") == _strip(page).count("견적 보내기")  # 띠가 말한 할 일은 아래에 다시 적지 않는다 (새 모양 2027-01-01)
     a.needs = [CustomerNeed(position=0, customer_name="모르는 곳", content="이름만 적은 니즈")]
     db.commit()
     assert 'id="ns-customer"' in _strip(_page(world, a)) and "모르는 곳" in _strip(_page(world, a))  # 띠 안에서 고객을 고른다
@@ -201,8 +201,8 @@ def test_making_a_new_opportunity_carries_every_need_of_that_customer(world, db)
 
 def test_detail_keeps_empty_cards_out_and_raw_text_folded(world, db):
     page = _page(world, _activity(db, world))
-    main = re.search(r'<div class="dmain">.*?<aside', page, re.S).group(0)
-    assert "후속 조치가 없어요" not in page and main.count("<section") == 1 and re.search(r"<details>\s*<summary><h2 id=\"h-raw\">원문과 파일", main)
+    main = page.split('<div class="dmain">')[1].split('<section class="card key-info"')[0]
+    assert "후속 조치가 없어요" not in page and "<section" not in main and re.search(r'<details class="[^"]*raw-fold">\s*<summary>원문과 파일', page)
 
 
 @pytest.mark.parametrize("raw", ["", "1", "1.1.2.3", "a.1...", "0.1...", "1-2.1...", "1.1.-1-x..", "1.1." + "9" * 30 + "..", "1.1...." ])

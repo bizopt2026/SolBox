@@ -9,7 +9,7 @@
 {{ ai_note(aig) }}
 <form method="post" action="/proposals" class="form-page ask target-form">
   {{ form_token() }}
-  {# 물음은 고객 하나. 솔루션과 이어 갈 영업기회는 AI가 고르거나 이미 아는 값이라 글로 보이고, 나머지는 "나중에 채워도 돼요" 에 접는다. 여러 고객 제안이거나 접힌 칸에 오류가 있을 때만 펴서 연다 (입력 쉽게 2027-01-01) #}
+  {# 물음은 고객 하나. 솔루션은 AI가 고르고 영업기회는 하나면 미리 골라 글로 보이고, 나머지는 "나중에 채워도 돼요" 에 접는다. 여러 고객 제안이거나 접힌 칸에 오류가 있을 때만 펴서 연다 (입력 쉽게 2027-01-01) #}
   {% set is_group_form = form.target_kind == "group" %}{% set ef = error_field(error) if error else none %}
   {% set filled = [
     ont.label("project") if form.project_id else "", "사업방식 " ~ (form.business_types | length) ~ "개" if form.business_types and not form.business_types_auto else "",
@@ -20,25 +20,28 @@
   {% set sol = namespace(name="AI가 켜지면 골라 줘요" if aig and aig.blocked else "AI가 골라 줘요") %}{% for v, t in sopts if v and v | string == form.solution_id | string %}{% set sol.name = t %}{% endfor %}
   {% if not focus_options %}<div class="notice first-do" role="note"><p>제안할 솔루션이 없어요. 먼저 등록해요. 등록하면 AI가 맞는 것을 골라 줘요.</p><a class="button" href="/solutions/new">+ {{ ont.label("solution") }} 만들기</a></div>{% endif %}{# 솔루션이 하나도 없으면 등록부터 권한다 #}
   <div class="fgrid">
-    <div class="wide only-customer">{{ customer_row("누구에게 제안하나요?", copts, form.new_customer, error=error, no_customers=not customers) }}</div>
-    {% if focus_options %}{% call known("솔루션", sol.name, "solution_id", error, "바꾸기" if form.solution_id else "고르기") %}{{ select_field("어떤 솔루션으로?", "solution_id", sopts, form.solution_id, wide=true, error=error) }}{% endcall %}
-    {% endif %}
-    {# 고른 고객의 영업기회만 보인다. 고객을 바꾸면 app.js 가 아래 자료(#opps-by-customer)로 바꾸고, 스크립트가 없으면 불러오기 버튼으로 다시 그린다 #}
-    {% if opps_by_customer %}<div class="wide only-customer" data-hide-empty="f-opportunity_id"{% if not opportunities %} hidden{% endif %}>
-    {% set oname = namespace(v=none) %}{% for o in opportunities if form.opportunity_id | string == o.id | string and o.stage != "lost" %}{% set oname.v = opp_text(o) %}{% endfor %}
-    {% call known("이어 갈 " ~ ont.label("opportunity"), oname.v, "opportunity_id", error) %}
-    {% call(err) field_shell("이어 갈 " ~ ont.label("opportunity"), "opportunity_id", error=error) %}
-    <select id="f-opportunity_id" name="opportunity_id" data-of-customer="f-customer_id"{% if err %} aria-invalid="true" aria-describedby="e-opportunity_id"{% endif %}>
-      <option value="">선택 안 함</option>
-      {% for o in opportunities %}<option value="{{ o.id }}"{{ " selected" if form.opportunity_id | string == o.id | string }}>{{ opp_text(o) }}</option>{% endfor %}
-    </select>
-    {% for o in opportunities if o.stage == "lost" and form.opportunity_id | string == o.id | string %}
-    <p class="notice" role="note" id="lost-opportunity">실패한 영업기회에 다시 제안해요{% set why = ont.close_reasons("lost").get(o.close_reason) %}{% if why %} (사유: {{ why }}){% endif %}.{% if why and o.close_reason != "other" %} AI가 그 사유를 이번에 미리 풀어 둘 점으로 읽어요.{% endif %} 영업을 다시 진행하려면 <a href="/opportunities/{{ o.id }}">영업기회</a>의 단계를 먼저 바꿔 주세요.</p>
-    {% endfor %}
-    {% endcall %}
-    {% endcall %}
+    <div class="wide only-customer">{{ customer_row("누구에게 제안하나요?", copts, form.new_customer, error=error, no_customers=not customers, help="고르면 진행 중인 영업기회에 이어 드려요." if opps_by_customer and not form.customer_id else none) }}</div>
+    {# 고른 고객의 진행 중인 영업기회: 없으면 줄이 없고, 하나면 글로 미리 골라 두고, 둘 이상이면 꼭 고르게 편다 (서버도 되묻는다). 고객을 바꾸면 app.js 가 아래 자료(#opps-by-customer)로 바꾸고, 스크립트가 없으면 불러오기 버튼으로 다시 그린다 #}
+    {% if opps_by_customer %}{% set fresh = "새로 시작하는 제안이에요" %}<div class="wide only-customer" data-hide-empty="f-opportunity_id"{% if not opportunities %} hidden{% endif %}>
+    {% set oname = namespace(v=fresh if form.opportunity_id == "new" else "") %}{% for o in opportunities if form.opportunity_id | string == o.id | string and o.stage != "lost" %}{% set oname.v = o.name %}{% endfor %}
+    {% if ef == "opportunity_id" %}{% set oname.v = "" %}{% endif %}
+    <details class="known" data-known{% if not oname.v %} open{% endif %}>
+      <summary><span class="known-l">{{ ont.label("opportunity") }}</span> <span class="known-v">{{ oname.v }}</span> <span class="known-go">바꾸기</span></summary>
+      {% call(err) field_shell("어느 " ~ ont.label("opportunity") ~ "의 제안인가요?", "opportunity_id", true, error=error) %}
+      <select id="f-opportunity_id" name="opportunity_id" aria-required="true" data-of-customer="f-customer_id"{% if err %} aria-invalid="true" aria-describedby="e-opportunity_id"{% endif %}>
+        {% if not form.opportunity_id %}<option value="">{{ ont.label("opportunity") }}를 골라 주세요</option>{% endif %}
+        {% for o in opportunities %}<option value="{{ o.id }}"{{ " selected" if form.opportunity_id | string == o.id | string }}>{{ opp_text(o) }}</option>{% endfor %}
+        <option value="new"{{ " selected" if form.opportunity_id == "new" }}>{{ fresh }}</option>
+      </select>
+      {% for o in opportunities if o.stage == "lost" and form.opportunity_id | string == o.id | string %}
+      <p class="notice" role="note" id="lost-opportunity">실패한 영업기회에 다시 제안해요{% set why = ont.close_reasons("lost").get(o.close_reason) %}{% if why %} (사유: {{ why }}){% endif %}.{% if why and o.close_reason != "other" %} AI가 그 사유를 이번에 미리 풀어 둘 점으로 읽어요.{% endif %} 영업을 다시 진행하려면 <a href="/opportunities/{{ o.id }}">영업기회</a>의 단계를 먼저 바꿔 주세요.</p>
+      {% endfor %}
+      {% endcall %}
+    </details>
     </div>
     <noscript><div class="wide only-customer"><button type="submit" class="small" name="reload" value="1" formnovalidate>고른 고객의 영업기회 불러오기</button></div></noscript>{% endif %}
+    {% if focus_options %}{% call known("솔루션", sol.name, "solution_id", error, "바꾸기" if form.solution_id else "고르기") %}{{ select_field("어떤 솔루션으로?", "solution_id", sopts, form.solution_id, wide=true, error=error) }}{% endcall %}
+    {% endif %}
   </div>
   {% set rest %}<div class="fgrid">
       <div class="fld wide">
