@@ -14,7 +14,7 @@ def _make(db, owner_id):
     bm = BM(name="BM-A", summary="구독형", created_by_id=owner_id)
     db.add(bm)
     db.flush()
-    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, created_by_id=owner_id)
+    s = Solution(name="솔루션A", summary="한 줄", partner_id=p.id, stage="tapping", created_by_id=owner_id)
     pr = Project(name="프로젝트A", customer_id=c.id, period="2026", status="진행", created_by_id=owner_id)
     o = Opportunity(name="기회A", customer_id=c.id, bm_id=bm.id, created_by_id=owner_id)
     a = Activity(title="활동A", raw_text="원문", created_by_id=owner_id)
