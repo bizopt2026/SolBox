@@ -120,7 +120,7 @@ def test_add_rename_validation_never_500(admin_client, db):
     r = admin_client.post("/admin/solution-fields", data={"name": "  스마트   팜 "}, follow_redirects=False)
     assert r.status_code == 303 and nloc(r) == "/admin/solution-fields?notice=field_created"
     assert _fields(db)[-1] == ("스마트 팜", 7, True)  # 맨 뒤, 공백 한 칸으로
-    for bad, text in (("", "입력"), ("   ", "입력"), ("가" * 31, "30자"), ("환경", "이미 있는"), (" 환경 ", "이미 있는"), ("스마트 팜", "이미 있는")):
+    for bad, text in (("", "적어"), ("   ", "적어"), ("가" * 31, "30자"), ("환경", "이미 있는"), (" 환경 ", "이미 있는"), ("스마트 팜", "이미 있는")):
         r = admin_client.post("/admin/solution-fields", data={"name": bad})
         assert r.status_code == 400 and text in r.text, bad
     assert admin_client.post("/admin/solution-fields", data={"name": "가" * 30}, follow_redirects=False).status_code == 303  # 30자는 된다

@@ -141,7 +141,7 @@ def test_long_parts_of_a_record_open_one_by_one(world, db, settings):
     it, _, _ = ready_intake(db, settings, "hana")
     page = world["me"].get(f"/intake/{it.id}").text
     act = next(r for r in re.findall(r'<section class="plan-item".*?</section>', page, re.S) if 'id="item-act1"' in r)
-    assert re.findall(r'<details class="plan-part"( open)?>\s*<summary>([^<]+)</summary>', act) == [("", "정리한 글"), ("", "원문"), ("", "고객 니즈 0"), ("", "이어질 것 2")]
+    assert re.findall(r'<details class="plan-part"( open)?>\s*<summary>([^<]+)</summary>', act) == [("", "정리한 내용"), ("", "원문"), ("", "고객 니즈 0"), ("", "이어질 것 2")]
     assert world["me"].post(f"/intake/{it.id}/apply", data=form_from_page(world["me"], it), follow_redirects=False).status_code == 303
     a = db.query(Activity).one()
     assert a.title == "한빛병원 통화" and a.summary_md and a.raw_text and [c.name for c in a.customers] == ["한빛병원"]  # 접힌 채로도 모두 저장된다

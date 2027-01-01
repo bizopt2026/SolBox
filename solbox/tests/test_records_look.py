@@ -134,6 +134,11 @@ def test_report_band_offers_to_confirm_when_filled(user_client, db):
     assert 'form="report-quick"' in band(html) and 'value="confirm"' in band(html)
     user_client.post(f"/reports/{rep.id}/confirm")
     html = user_client.get(f"/reports/{rep.id}?step=files").text
+    assert "AI가 보고 문구를 다듬고 있어요" in band(html) and "report-build" not in band(html) and "확정 풀고 고치기" in band(html)
+    db.expire_all()
+    db.get(Report, rep.id).active_job.status = "done"
+    db.commit()
+    html = user_client.get(f"/reports/{rep.id}?step=files").text
     assert "보고서 파일을 만들어요" in band(html) and 'form="report-build"' in band(html) and "확정 풀고 고치기" in band(html)
 
 

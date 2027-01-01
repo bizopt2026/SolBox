@@ -169,7 +169,7 @@ def test_home_upload_card_only_when_bundles_wait(user_client, db):
     kim = db.scalars(select(User).where(User.username == "kim")).one()
     one = _bundle(db, kim, "ready", note="한빛 자료")
     card = user_client.get("/").text.split('id="h-cont"')[1].split("</section>")[0]
-    assert "정리안" in card and "한빛 자료" in card and card.count(f'href="/intake/{one.id}"') == 2 and ">확인하기</a>" in card
+    assert "AI 초안" in card and "한빛 자료" in card and card.count(f'href="/intake/{one.id}"') == 2 and ">확인하기</a>" in card
     _bundle(db, kim, "ready")
     card = user_client.get("/").text.split('id="h-cont"')[1].split("</section>")[0]
     assert "올린 파일 2건" in card and 'href="/intake"' in card
@@ -211,14 +211,14 @@ def test_home_shows_pending_confirmation_links(user_client, db):
 
 def test_home_hides_counts_when_nothing_pending(user_client):
     page = user_client.get("/").text
-    assert "정리안" not in page and "정리하고 있어요" not in page
+    assert "AI 초안" not in page and "정리하고 있어요" not in page
 
 
 def test_admin_home_lists_only_own_bundles(admin_client, db):
     from tests.conftest import make_user
     _bundle(db, make_user(db, "park"), "ready", "남의 묶음")
     page = admin_client.get("/").text
-    assert "정리안" not in page and "남의 묶음" not in page
+    assert "AI 초안" not in page and "남의 묶음" not in page
 
 
 # UX 2026-12-02: 홈 "오늘 할 일" 중심 — 기한 지남은 카드 머리, 담당 빈 줄은 한 번에 내 할 일로, 영업기회 막대는 금액 기준

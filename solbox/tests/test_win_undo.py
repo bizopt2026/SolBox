@@ -220,6 +220,67 @@ def test_undo_is_shown_and_run_only_for_the_one_who_moved_it(world, mate, db, st
         assert "notice=stage_moved" in r.headers["location"] and _state(db, o)[0] == stage
 
 
+# ---- 실패로 바꾼 뒤에도 같은 길 (2027-01-01) ----
+
+def _lose(me, o, **kw):
+    return me.post(f"/opportunities/{o.id}/close", data={"stage": "lost", "reason": "price", "note": "", **kw}, follow_redirects=False).headers["location"]
+
+
+@pytest.mark.parametrize("before,typed,ask", [
+    ({}, {}, "협상으로 되돌릴까요? 방금 적은 까닭은 지워져요."),
+    ({}, {"note": "값이 높았어요"}, "협상으로 되돌릴까요? 방금 적은 까닭과 메모는 지워져요."),
+    ({"stage": "won", "close_reason": "trust", "close_note": "관계", "won_amount": 100_000_000}, {"note": "다시 살펴보니 진 건"}, "수주로 되돌릴까요? 방금 적은 까닭과 메모는 적기 전 값으로 돌아가요."),
+])
+def test_loss_can_be_undone_after_one_question(world, db, before, typed, ask):  # noqa: F811
+    o = _opp(db, world, **{"stage": "negotiating", "next_step": "", **before})
+    first = _state(db, o)
+    url = _lose(world["me"], o, **typed)
+    assert url.startswith(f"/opportunities/{o.id}?prev={first[0]}&notice=opportunity_stage.lost")
+    asked, fields = _undo(world["me"].get(url).text)
+    assert asked == ask and fields == {"stage": first[0], "undo": "1", "seen": "lost", "change": str(_last(db, o))}
+    world["me"].post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o) == first
+
+
+def test_a_cleared_approval_date_comes_back(world, db):  # noqa: F811
+    from datetime import date
+
+    o = _opp(db, world, stage="negotiating", next_step="", won_approved_on=date(2027, 1, 4), won_amount=100_000_000)
+    first = _state(db, o)
+    asked, fields = _undo(world["me"].get(_lose(world["me"], o, drop_win="1")).text)
+    assert asked.endswith("비운 결재일은 돌아와요.") and _state(db, o)[1] is None
+    world["me"].post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o) == first
+
+
+def test_loss_undo_is_only_for_my_last_move(world, mate, db):  # noqa: F811
+    o = _opp(db, world, stage="negotiating", next_step="")
+    url = _lose(world["me"], o)
+    asked, fields = _undo(world["me"].get(url).text)
+    assert asked and _undo(mate.get(url).text) is None  # 다른 사람의 화면에는 없다
+    assert "stage_moved" in mate.post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False).headers["location"]
+    mate.post(f"/opportunities/{o.id}/stage", data={"stage": "hold", "seen": "lost"})
+    assert _undo(world["me"].get(url).text) is None
+    world["me"].post(f"/opportunities/{o.id}/stage", data=fields)
+    assert _state(db, o)[0] == "hold"
+
+
+def test_loss_from_the_board_is_undone_on_the_board(world, db):  # noqa: F811
+    o = _opp(db, world, stage="negotiating", next_step="")
+    url = _lose(world["me"], o, back="board", note="값이 높았어요")
+    assert url.startswith("/opportunities?view=board") and f"undo_id={o.id}&prev=negotiating" in url
+    asked, fields = _undo(world["me"].get(url).text)
+    assert asked == "협상으로 되돌릴까요? 방금 적은 까닭과 메모는 지워져요." and fields["change"] == str(_last(db, o))
+    r = world["me"].post(f"/opportunities/{o.id}/stage", data=fields, follow_redirects=False)
+    assert r.headers["location"].startswith("/opportunities?view=board") and _state(db, o) == PLAIN
+
+
+def test_fixing_the_reason_of_a_lost_deal_has_no_stage_undo(world, db):  # noqa: F811
+    o = _opp(db, world, stage="lost", next_step="", close_reason="price")
+    url = _lose(world["me"], o, reason="competitor")
+    assert "prev=" not in url and _undo(world["me"].get(url).text) is None
+
+
 @pytest.mark.parametrize("back", ["", "board"])
 def test_lost_has_an_undo_too(world, mate, db, back):  # noqa: F811
     """실패로 바꾼 뒤에도 알림 옆에 되돌리기가 있다: 상세와 보드 모두, 바꾼 사람에게만."""

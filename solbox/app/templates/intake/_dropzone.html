@@ -9,7 +9,7 @@
 <p class="notice ai-down" role="note">지금은 AI 정리를 쓸 수 없어요. 파일은 올려 둘 수 있고, 급하면 직접 입력을 써 주세요.
   <a href="/solutions/new">솔루션 직접 만들기</a> · <a href="/activities/new">활동 기록 쓰기</a></p>
 {% endif %}{# 6차 F9: AI 상태는 칸 위에 (글을 다 붙인 뒤에야 보이지 않게) #}
-<div class="dropzone" data-dropzone data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
+<div class="dropzone" data-dropzone data-unread="{{ unread_exts | default(()) | join(",") }}" data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
   <label class="dropzone-area" for="{{ zone_id }}-files">
     <span class="dropzone-main"><span class="for-mouse">파일을 여기에 끌어다 놓거나 눌러서 선택</span><span class="for-touch">눌러서 파일·사진 고르기</span></span>
     <span class="dropzone-types">문서(pptx, pdf, docx, xlsx, txt, md, csv), 사진, 음성</span>
@@ -17,6 +17,7 @@
     <span class="dropzone-types">{% if transcriber_ready %}음성 파일은 받아써서 정리해요 (길면 오래 걸려요){% else %}음성 파일은 보관만 돼요 (받아쓰기 준비 중){% endif %}</span>
     <input id="{{ zone_id }}-files" type="file" name="files" multiple>
   </label>
+  {% if unread_advice is defined and unread_advice %}<p class="dropzone-hint muted">{{ unread_advice }}</p>{% endif %}
   <p class="dropzone-hint muted" data-dropzone-hint hidden><span class="for-mouse">사진을 복사(Ctrl+C)한 뒤 여기에서 붙여넣기(Ctrl+V)해도 돼요.</span><span class="for-touch">복사한 사진은 여기를 길게 눌러 붙여넣을 수 있어요.</span></p>
   <p class="dropzone-summary" aria-live="polite" hidden></p>
   <ul class="dropzone-list"></ul>

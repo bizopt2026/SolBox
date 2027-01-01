@@ -5,7 +5,7 @@
    PC 는 네 열을 나란히 놓고 끌어 옮긴다. 휴대폰은 위의 건수 고르기에서 한 단계씩 본다 (라디오와 CSS 만: 스크립트 없이 된다) #}
 {% block content %}
 {% set narrowed = q or flt or type_now or who or stale_on or ai_on %}
-{% call page_header(ont.label("opportunity"), count=("검색 결과 " ~ pg.total ~ "건") if narrowed else none) %}
+{% call page_header(ont.label("opportunity"), count=(("검색 결과 " if q else "") ~ pg.total ~ "건") if narrowed else none) %}
 {% include "opportunities/_viewbar.html" %}<a class="button primary" href="/opportunities/new" aria-label="{{ ont.label("opportunity") }} 만들기"><span><span class="hide-phone">{{ ont.label("opportunity") }} </span>만들기</span></a>
 {% endcall %}
 {% macro toggle(on, href, label, n, cls="", title="") %}<a class="chip{{ " " ~ cls if cls }}{{ " on" if on }}" href="{{ href }}"{% if on %} aria-current="true"{% endif %}{% if title %} title="{{ title }}"{% endif %}>{{ label }} <b>{{ n }}</b>{% if on %} <span aria-hidden="true">✕</span><span class="sr-only">(조건 끄기)</span>{% endif %}</a>{% endmacro %}
@@ -13,7 +13,7 @@
 {% set chips %}{{ toggle(mine_tab.active, all_tab.href if mine_tab.active else mine_tab.href, "내 담당", mine_tab.count) }}{% for c in care_chips %}{{ toggle(c.on, c.href, c.label, c.count, "stale-chip") }}{% endfor %}{% endset %}{# 늘 보이는 칩은 내 담당, 날짜 지남, 할 일 없음 (모양 규칙 7-2). 나머지는 "조건" 안 #}
 {% set bt_extra %}<span class="type-tools"><span class="sort-label">담당</span>{{ seg(who_tabs, "담당") }}</span>{{ type_box(type_tabs) }}{{ toggle(ai_on, ai_href, "AI 제안 있음", ai_n, "ai-chip") }}{% if hold_n %}<a class="chip" href="/opportunities?stage=hold">보류 {{ hold_n }}건</a>{% endif %}{% endset %}
 {% if pg.total or (request.query_params.keys() | reject("in", ("notice", "nt", "undo_id", "prev")) | reject("equalto", "view") | list) %}{{ list_tools(request, none, "", q, flt, "이름, 고객으로 찾기", extra=bt_extra, outside=chips, extra_on=[who == "team", type_now, ai_on] | select | list | length, plain=true, sortable=false) }}{% endif %}{# 아무것도 없는 목록에는 찾기·걸러 보기·정렬을 그리지 않는다 (6차 F14) #}
-{% if flash and undo_opp %}{% set uo, up, change = undo_opp %}<form method="post" action="/opportunities/{{ uo.id }}/stage" class="stage-undo" data-flash-undo><input type="hidden" name="stage" value="{{ up }}"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ uo.stage }}"><input type="hidden" name="change" value="{{ change }}"><input type="hidden" name="back" value="board"><input type="hidden" name="qs" value="{{ view_qs }}"><span class="muted">방금 {{ josa(uo.name | truncate(30), "을/를") }} ‘{{ ont.OPPORTUNITY_STAGES[up] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}{# 보드에서 옮겨도 되돌리기 (6차 F16). 스크립트가 있으면 맨 위 알림 안으로 #}
+{% if flash and undo_opp %}{% set uo, up, change, ask = undo_opp %}<form method="post" action="/opportunities/{{ uo.id }}/stage" class="stage-undo" data-flash-undo{% if ask %} data-confirm="{{ ask }}" data-ok="되돌리기"{% endif %}><input type="hidden" name="stage" value="{{ up }}"><input type="hidden" name="undo" value="1"><input type="hidden" name="seen" value="{{ uo.stage }}"><input type="hidden" name="change" value="{{ change }}"><input type="hidden" name="back" value="board"><input type="hidden" name="qs" value="{{ view_qs }}"><span class="muted">방금 {{ josa(uo.name | truncate(30), "을/를") }} ‘{{ ont.OPPORTUNITY_STAGES[up] }}’에서 옮겼어요.</span> <button type="submit" class="linklike">되돌리기</button></form>{% endif %}{# 보드에서 옮겨도 되돌리기 (6차 F16). 스크립트가 있으면 맨 위 알림 안으로 #}
 {% if not pg.total %}{{ empty_list(narrowed, "아직 " ~ ont.label("opportunity") ~ "가 없어요. 만들면 단계마다 카드로 보여요.", "/opportunities/new", "+ " ~ ont.label("opportunity") ~ " 만들기", clear_url="/opportunities?view=board") }}
 {% else %}
 {% macro moves(m) %}최근 7일: 들어옴 {{ m["in"] }} · 나감 {{ m["out"] }}{% endmacro %}
@@ -24,14 +24,14 @@
   {% for col in columns %}
   <section class="board-col" data-stage="{{ col.stage }}" aria-labelledby="col-{{ col.stage }}">
     <header class="board-head" title="{{ moves(col.moves) }}"><h2 id="col-{{ col.stage }}">{{ col.name }}</h2><b class="num">{{ col.n }}건</b>
-      <span class="num board-sum"{% if col.missing %} title="금액 없는 {{ col.missing }}건 빼고"{% endif %}>{{ money.format_amount(col.amount) if col.amount else ("금액 없음" if col.n else "") }}{% if col.missing and col.amount %}<span class="sr-only"> (금액 없는 {{ col.missing }}건 빼고)</span>{% endif %}</span></header>
+      <span class="num board-sum"{% if col.missing %} title="금액 없는 {{ col.missing }}건 빼고"{% endif %}>{{ money.format_amount(col.amount) if col.amount else ("금액 안 적음" if col.n else "") }}{% if col.missing and col.amount %}<span class="sr-only"> (금액 없는 {{ col.missing }}건 빼고)</span>{% endif %}</span></header>
     {% for o in col.cards %}{% set due = o.next_step_due if o.next_step else none %}{% set tells = stale[o.id] %}
     <article class="kcard" draggable="true" data-id="{{ o.id }}" data-stage="{{ o.stage }}" title="{{ ("마지막 연락 " ~ ui.days_ago(touches[o.id], today)) if touches[o.id] else "연락 기록 없음" }}">
       <a class="kcard-t" href="/opportunities/{{ o.id }}">{{ o.name }}</a>
       <small class="kcard-c">{{ o.customer.name }}</small>
       <p class="kcard-next">{% if o.next_step %}<span class="next-text">{{ o.next_step }}</span>{% if due %}{% set when = ui.relative_due(due, today) %} · <span class="num due{{ " overdue" if due < today }}">{{ when.text }}</span>{% endif %}{% else %}<a class="next-link next-text" href="/opportunities/{{ o.id }}?do=next#next-step" aria-label="할 일 적기: {{ o.name | truncate(60) }}">할 일 적기</a>{% endif %}</p>
       {% if tells or ai_counts.get(o.id) %}<p class="kcard-tell">{% for t in tells %}<span class="warn-text">{{ t }}</span>{{ " · " if not loop.last or ai_counts.get(o.id) }}{% endfor %}{% if ai_counts.get(o.id) %}<span class="kcard-ai">AI 제안 {{ ai_counts[o.id] }}</span>{% endif %}</p>{% endif %}
-      <p class="kcard-m"><b class="num">{{ money.format_amount(o.amount) if o.amount else "금액 없음" }}</b><span>{% if o.owner %}{{ o.owner.name or o.owner.username }}{% endif %}</span></p>
+      <p class="kcard-m"><b class="num">{{ money.format_amount(o.amount) if o.amount else "금액 안 적음" }}</b><span>{% if o.owner %}{{ o.owner.name or o.owner.username }}{% endif %}</span></p>
       <details class="kcard-move"><summary aria-label="단계 바꾸기: {{ o.name | truncate(60) }}">단계 바꾸기</summary>
         <form method="post" action="/opportunities/{{ o.id }}/stage" class="kcard-btns">
           <input type="hidden" name="seen" value="{{ o.stage }}"><input type="hidden" name="back" value="board"><input type="hidden" name="qs" value="{{ view_qs }}">

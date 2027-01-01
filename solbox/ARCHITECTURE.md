@@ -147,7 +147,7 @@ flowchart LR
 
 1. **요청:** 브라우저 → uvicorn → `routers/` 가 로그인(`security.current_user`)과 팀 보기 범위(`visibility`)를 거쳐 `templates/` 로 그려요. 화면 틀은 `_macros.html` 의 매크로 하나로 모여요(`AI-AGENTS.md` 7번 "화면 틀").
 2. **쓰기:** POST 는 고침 표시(`guards.check_rev`)·폼 표(`form_once`)를 거쳐 한 트랜잭션으로 저장하고, 커밋 뒤 `knowledge/` 사본을 갱신하고, `notices.redirect` 로 다음 화면에 결과 알림을 보내요.
-3. **연결 따라가기:** 상세 화면의 "연결된 것"과 사본의 "## 연결"은 `ontology` 의 관계 정의를 `relations.py` 가 따라가 만들어요.
+3. **연결 따라가기:** 상세 화면의 "이어진 것"과 사본의 "## 연결"은 `ontology` 의 관계 정의를 `relations.py` 가 따라가 만들어요.
 4. **AI 작업:** 화면이 작업을 `ai_jobs` 에 넣으면 작업자가 `ai/runner.py` 로 Claude CLI 를 띄워요. 지식 폴더를 읽는 작업은 파일 도구만, 웹 조사는 웹 도구만 써요. 결과는 초안·제안으로 저장되고 사람이 확인해야 기록이 돼요. AI 가 꺼져도 조회·직접 입력은 돼요.
 5. **올리기:** 파일 묶음 → `intake_analyze` 작업이 정리안을 만들고(음성은 이 작업 안에서 받아쓰기) → 사람이 확인하면 `intake.apply` 가 한 번만 저장해요.
 6. **정해진 때 도는 일:** 앱 안 스케줄러가 1분마다 주간 리서치, 일일 작업(백업, 폼 표 정리), 조달청 입찰 공고·발주계획(하루 한 번), 받는 폴더 확인(본부 영업기회 엑셀)을 봐요. 일일 작업이 실패하면 `daily_last_error` 를 적고, `app/ops_warnings.py` 가 그것과 백업 나이·입찰 공고 마지막 성공을 읽어 관리자의 홈·관리 화면에 운영 경고 줄을 보여요.
@@ -204,9 +204,11 @@ flowchart LR
 
 | 날짜 | 바뀐 것 | PR |
 | --- | --- | --- |
+| 2027-01-01 | 알림 `created.bm_new`(신규 사업을 만든 뒤), `next_step_sources.for_bm(failed=)`, 본부 상세의 `?pick=1#candidates`, 팀 대화의 직접 친 "@이름"은 `app.js` `callTyped` 가 번호로 바꿔 보냄(서버 규칙 그대로). 주소·저장 값·DB 변경 없음 | 상세와 만들기 더 쉽게 PR |
 | 2027-01-01 | `next_step_sources.py`, 틀 `_look.html`(상세들이 함께 쓰는 핵심 정보·더 보기·지우기)과 `research/_material_places.html`. 신규 사업의 단계 길은 `_look_stage.html`, 입찰 공고의 이어진 것은 `_look_linked.html`. 화면 안내용 주소 값 `?prev=`(사업 모델 단계)·`?undo_id=`(본부 건 솔루션)는 되돌리기 버튼만 그림. DB·주소 변경 없음 | 나머지 상세 새 모양 PR |
 | 2027-01-01 | 3번 `slide_match.py`·`slide_edit.py`, 주소 `/proposals/{번호}/outline/slides/{장}/spot`(문장 하나 고치기·빼기·적기), 구성안 JSON 의 장에 `handled`(고치거나 뺀 곳의 수)와 `slide_undo` 에 `act`. `…/check-all` 은 없앰. DB 변경 없음 | 구성안 확인 쉽게 PR |
 | 2027-01-01 | 3번 `outline_view.py`·`slide_text.py`. 구성안 화면 주소의 `did`(방금 한 일)와 `edit`(글 고치기를 편 채로). `proposals/` 틀에 `_slide_pic`·`_slide_content`·`_deck_notes`·`_deck_more`·`_regen`·`_linked` 더함, `_job_failed` 없앰. DB 변경 없음 | 구성안과 PPT 새 모양 PR |
+| 2027-01-01 | `intake.saved_count`·`left_out`·`unreadable_advice`, `HANGUL_EXTS`. DB·주소 변경 없음 | 올린 파일과 할 일의 말 맞춤 PR |
 | 2027-01-01 | `activities.prefill_from(…, user)` 가 시작한 기록의 고객까지 채움(볼 수 있는 기록에서만), `today_work.home_follow_ups`, 알림 코드 `activity_created_list`. DB·주소 변경 없음 | 활동 기록 잇기와 글 맞춤 PR |
 | 2027-01-01 | `_meeting_todo.html`(회의에서 정한 할 일 줄, 후속 조치 목록과 활동 상세가 같이 씀), `follow_ups.VIEWS`·`GROUPS`·`with_who`, 주소 `/follow-ups?view=`(옛 주소는 뜻 그대로), `memos._do_now`·`reports._do_now`. DB 변경 없음 | 기록 화면 넷 새 모양 PR |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
@@ -296,7 +298,10 @@ flowchart LR
 | 2027-01-01 | `lineage.compare`(견줄 수 없는 계약도 함께), `pipeline_stats.counted_solutions`·`added_after_win`, `sent_solutions.added_since`, `guards.GoneWrite` 와 `main._gone_handler`. AI가 읽는 사본의 날짜 이름 바꿈(`KNOWLEDGE_FORMAT` 25). DB 변경 없음 | 수주 뒤 안내 PR |
 | 2027-01-01 | 상세의 단계 길을 `_look_stage.html` `stage_path` 하나로 모으고 `opportunities/_stage_path.html` 을 지움. `new_customer.missing`, `proposals.SOLUTION_FIRST`, `app.js` 의 `data-keep-form`(적던 값을 그 창에만 기억). 주소·폼 이름·DB 변경 없음 | 다섯 번째 채점 고침 (단계·만들기) PR |
 | 2027-01-01 | `history.undo_from`·`undo_moved`, `said.for_stage`: 솔루션과 신규 사업의 단계 되돌리기가 있던 이력 표(`solution_changes`·`bm_changes`)로 마지막 변경을 봄. `/bms/{id}/stage` 가 `undo`·`change` 를 더 받음. DB 변경 없음 | 단계 되돌리기 조건 맞춤 PR |
+| 2027-01-01 | `opportunities.bulk_key`·`bulk_moves`: 한꺼번에 바꾼 묶음을 단계 이력의 바꾼 때로 알아봄. `POST /opportunities/bulk-stage` 가 `undo` 를 더 받음. `guards.lock_rows`(여러 줄 잠그기, 고친 때는 그대로), `bids.first_up`. DB 변경 없음 | 목록 다듬기 PR |
 | 2027-01-01 | `follow_ups.done_mark`·`toggled_id`·`back_to_page`: 후속 조치 되돌리기가 끝낸 때를 견줌. DB 변경 없음 | 후속 조치 되돌리기 조건 PR |
+| 2027-01-01 | `lineage.AmountNote.pair`(견주는 두 금액), `next_step.BLANK_FIELDS`. 온톨로지의 이름표 "제안", "대상", "까닭". 지식 사본 형식 26(이름표만). 주소·DB 변경 없음 | 다섯 번째 채점 고침 (니즈·계약·말) PR |
+| 2027-01-01 | 실패로 바꾼 주소에도 `prev`(보드는 `undo_id` 도)를 실어 알림에 "되돌리기"를 보임. `said.ask_undo`·`ask_undo_loss`. `app.js` 의 `forgetTyped` 가 로그아웃할 때와 로그인 화면에서 sessionStorage 를 비움. 주소·폼 이름·DB 변경 없음 | 실패 되돌리기 PR |
 | 2027-01-01 | `follow_ups.take`·`give_back`·`taken_undo`: 받기 전의 담당을 서버 메모리에만 기억해 되돌림(다시 켜면 잊고, 그때는 되돌리지 않고 알림). 주소와 폼에는 줄 번호만. 받기는 모두 `take` 하나가 읽은 담당이 그대로인 줄만 바꾸고, 받은 줄만 기억. DB 변경 없음 | 담당 되돌리기 PR |
 | 2027-01-01 | `follow_ups.owner_mark`·`is_free`·`as_seen`: 받기가 화면이 본 담당과 견줌. 할 일 체크는 `done`·`undo` 를 늘 보냄. DB 변경 없음 | 화면이 본 값 맞춤 PR |
 | 2027-01-01 | `history.differs`(이력 줄을 거친 뒤 값이 처음과 다른가), `opportunities._with_undo`(떠난 단계를 주소에 싣는 곳 하나), `follow_ups` 의 기억에 받은 때를 더함. DB 변경 없음 | 되돌리기 조건 손질 PR |

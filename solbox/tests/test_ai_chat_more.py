@@ -70,7 +70,7 @@ def test_need_targets_and_starters(db):
     c, energy, a, opp, n = _need_world(db)
     t = cowork.TARGETS["customer_need"]
     assert cowork.get_target(db, "customer_need", n.id) is n and t.name(n) == "전기요금 부담" and t.detail_url(n) == f"/needs/{n.id}"
-    assert cowork.basis_rev(n) == guards.rev_of(n) != ""
+    assert cowork.basis_rev(n) == guards.kept_rev(n) != ""
     facts = dict(t.facts(n))
     assert facts[ontology.prop("customer_need", "customer")] == "가나제지" and facts[ontology.prop("customer_need", "status")] == "새 니즈"
 
@@ -260,13 +260,13 @@ def test_one_answer_several_suggestions_apply_in_turn(user_client, db):
     assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 1))
     db.expire_all()
     got = db.get(AIMessage, m.id).suggestions
-    now = guards.rev_of(db.get(Solution, sol.id))
+    now = guards.kept_rev(db.get(Solution, sol.id))
     assert [(s["state"], s["basis_rev"]) for s in got[1:]] == [("pending", now), ("pending", now)]
     assert got[0]["basis_rev"] != now  # 반영한 제안은 그대로
     assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 2))
     db.expire_all()
     got = db.get(AIMessage, m.id).suggestions
-    assert got[2]["before"] == "옛 방향" and got[2]["basis_rev"] == guards.rev_of(db.get(Solution, sol.id))
+    assert got[2]["before"] == "옛 방향" and got[2]["basis_rev"] == guards.kept_rev(db.get(Solution, sol.id))
     assert "notice=cowork_applied" in nloc(_apply(user_client, t, m, 3))
     db.expire_all()
     s = db.get(Solution, sol.id)

@@ -1,6 +1,6 @@
-{# "후속 조치로 만들기" 폼: 글 바로 아래에 펼친다 (GET /team-chat/messages/{번호}/task). form = team_chat.TaskForm. 할 일·담당·기한은 글에서 미리 채운다 (AI 없음) #}
+{# "할 일로 만들기" 폼: 글 바로 아래에 펼친다 (GET /team-chat/messages/{번호}/task). form = team_chat.TaskForm. 할 일·담당·기한은 글에서 미리 채운다 (AI 없음) #}
 {% from "_macros.html" import form_token %}
-<form method="post" action="/team-chat/messages/{{ form.message_id }}/task" class="t-task" data-chat-task-form aria-label="후속 조치로 만들기">
+<form method="post" action="/team-chat/messages/{{ form.message_id }}/task" class="t-task" data-chat-task-form aria-label="할 일로 만들기">
   {{ form_token() }}
   <label for="t-task-{{ form.message_id }}">할 일</label>
   <textarea id="t-task-{{ form.message_id }}" name="task" rows="2" maxlength="300"{% if form.error %} aria-invalid="true" aria-describedby="t-err-{{ form.message_id }}"{% endif %}>{{ form.task }}</textarea>

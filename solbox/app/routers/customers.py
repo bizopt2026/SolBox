@@ -27,7 +27,7 @@ FIELDS = ("name", "aliases", "industry", "contact", "memo")
 HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 지울 수 없어요. 프로젝트를 먼저 지워 주세요."
 
 
-HAS_PROPOSALS = "제안 건이 있는 고객은 지울 수 없어요."
+HAS_PROPOSALS = "제안이 있는 고객은 지울 수 없어요."
 HAS_OPPORTUNITIES = opps.HAS_OPPORTUNITIES
 
 

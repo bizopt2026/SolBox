@@ -413,7 +413,7 @@ def status(
 ):
     proposal = db.get(Proposal, proposal_id)
     if proposal is None:  # 그 사이 지워졌다. 조회를 멈추고 목록으로 보낸다.
-        return Response("제안 건이 없어요.", headers={"HX-Redirect": "/proposals"})
+        return Response("제안이 없어요.", headers={"HX-Redirect": "/proposals"})
     job = proposal.active_job
     if job is not None and job.status in ontology.JOB_ACTIVE:
         return render(request, "proposals/_status.html", proposal=proposal, job=job, position=_position(db, proposal), poll=True)
@@ -428,7 +428,7 @@ def progress(
     """구역 안 진행 상자 조각 (`_job_box.html`). 그 구역의 작업이 끝나면 쪽을 새로 고쳐(HX-Refresh) 새 결과를 보인다."""
     proposal = db.get(Proposal, proposal_id)
     if proposal is None:
-        return Response("제안 건이 없어요.", headers={"HX-Redirect": "/proposals"})
+        return Response("제안이 없어요.", headers={"HX-Redirect": "/proposals"})
     section = section if section in ("outline", "directions") else "outline"
     job = proposal.active_job
     if job is not None and job.status in ontology.JOB_ACTIVE and ontology.JOB_KIND_STEP.get(job.kind) == section:

@@ -20,7 +20,7 @@ from tests.test_proposal_directions import _run, _set
 pytestmark = pytest.mark.usefixtures("worker_on")
 
 SECRET = "전력 요금이 31.7퍼센트 오른다"  # 확인하지 않은 자료의 주장
-SURVEYED = "12/28" if date.today().year == 2026 else "2026/12/28"  # `survey` 의 조사 날. 올해가 아니면 화면이 연도를 붙인다
+SURVEYED = "12월 28일" if date.today().year == 2026 else "26.12.28"  # `survey` 의 조사 날. 올해가 아니면 화면이 연도를 붙인다
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def test_picker_on_new_and_edit_forms(app, user_client, db, settings, world):
     good, shut = world
     p, c, *_ = make_proposal_world(db, settings)
     page = user_client.get(f"/proposals/new?material_id={shut.id}").text
-    assert "참고할 리서치 자료" in page and f'name="material_ids" value="{shut.id}" checked' in page and "본문 미확인" in page and "12/28 조사" in page
+    assert "참고할 리서치 자료" in page and f'name="material_ids" value="{shut.id}" checked' in page and "본문 미확인" in page and "26.12.28 조사" in page
     r = user_client.post("/proposals", data={"customer_id": c.id, "material_ids": [good.id, "없는값", 999]}, follow_redirects=False)
     made = db.query(Proposal).order_by(Proposal.id.desc()).first()
     assert r.status_code == 303 and materials.attached_ids(db, "proposal", made.id) == [good.id]

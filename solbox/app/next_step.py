@@ -442,6 +442,9 @@ def for_solutions(db: Session, user: User, solutions: Iterable[Solution]) -> dic
 
 # ---- 계약, 프로젝트 ----
 
+BLANK_FIELDS = {"owner": "owner_user_id"}  # 빈 값의 이름과 고치기 폼의 칸 이름이 다른 것
+
+
 def contract_blanks(c: Contract) -> list[str]:
     """계약 상세가 "확인 필요" 로 보이는 칸의 이름. 계약일은 체결한 뒤에만 빈 값으로 본다."""
     signed = c.status in ontology.CONTRACT_STATUS_GROUPS["active"]
@@ -461,7 +464,7 @@ def _contract(c: Contract, today: date, amount: "tuple[int, lineage.AmountNote] 
         fix = Action("수주 " + amount_label(note.won), f"/opportunities/{oid}?do=amount#next-step")
         return NextStep("amount", amount_say(note), "금액 맞추기", url, *((fix,) if note.won is None else (Action("계약 금액 고치기", f"{url}/edit"), fix)), when="금액 확인", hue="check")
     if blanks := contract_blanks(c):
-        return NextStep("blanks", "계약서를 보고 빈 값을 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit"), when=f"빈 값 {len(blanks)}개", hue="check")
+        return NextStep("blanks", "계약서를 보고 빈 값을 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit?fill=1#f-{BLANK_FIELDS.get(blanks[0], blanks[0])}"), when=f"빈 값 {len(blanks)}개", hue="check")
     if c.status == "waiting":
         days = (today - c.waiting_since).days if c.waiting_since else 0
         who = c.waiting_to.strip() or getattr(c.customer or c.partner, "name", "")
@@ -488,12 +491,14 @@ def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date
 
 def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int, NextStep]:
     """고객 니즈: 영업기회에 묶였으면 그 건으로, 아니면 만들기로. 볼 수 없는 건에 묶였으면 이름도 버튼도 내지 않는다."""
+    from app.needs import effective_status
+
     rows = _seen(db, user, rows)
     ids = {n.opportunity_id for n in rows if n.opportunity_id is not None}
     seen = _by_ids(db, user, Opportunity, ids)
     out = {}
     for n in rows:
-        url, state = f"/needs/{n.id}", ontology.NEED_STATUSES.get(n.status, "")
+        url, state = f"/needs/{n.id}", ontology.NEED_STATUSES.get(effective_status(n), "")  # 상태 칸과 같은 말: 묶인 니즈는 "영업기회로 만듦"
         if n.opportunity_id is not None:
             opp = seen.get(n.opportunity_id)
             if opp is not None:
@@ -707,7 +712,9 @@ def _attach(url: str, to: Opportunity) -> Action:
 
 
 def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool) -> NextStep | None:
-    """올린 파일 묶음 하나 (주인에게만 보이는 화면). 저장한 뒤에는 새로 생긴 솔루션으로 이어 준다."""
+    """올린 파일 묶음 하나 (주인에게만 보이는 화면). 저장한 뒤에는 새로 생긴 솔루션이나 저장한 기록으로 이어 주고, 뺀 것이 있으면 건수로 말한다 (2027-01-01)."""
+    from app import intake as intake_lib
+
     url = f"/intake/{intake.id}"
     analyze, more = f"{url}/analyze", Action("+ 더 올리기", "/intake/new")
     if archived:
@@ -717,17 +724,27 @@ def for_intake(db: Session, intake: Intake, archived: bool, can_transcribe: bool
     if intake.status == "uploaded":
         if intake.source == "cards":
             return NextStep("columns", "어느 열이 이름과 회사인지 골라요.", "열 고르기", url, Action("열 고르기", f"{url}#cards-map"))
-        return NextStep("start", "올린 파일을 AI가 읽고 정리안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+        return NextStep("start", "올린 파일을 읽고 AI 초안을 만들어요.", "정리 시작", url, Action("정리 시작", url, post=analyze, ai=True))
+    if intake.status == "failed" and (said := intake_lib.unreadable_advice(intake)):  # 읽을 수 없는 형식뿐이면 다시 정리해도 같다: 바꿔서 올리게 한다
+        return NextStep("unreadable", Say("파일을 바꿔서 다시 올려요.", said), "다시 올리기", url, Action("다시 올리기", "/intake/new"), tone="warn")
     if intake.status == "failed":
         return NextStep("failed", Say("정리하지 못했어요.", "까닭을 보고 다시 해요."), "다시 정리", url, Action("다시 정리", f"{url}#retry"), tone="warn")
     if intake.status == "ready":
-        return NextStep("ready", Say("정리안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "정리안 확인", url, Action("정리안 확인", f"{url}#plan-cards"))
+        return NextStep("ready", Say("AI 초안이 준비됐어요.", "확인하고 저장하면 등록돼요."), "AI 초안 확인", url, Action("AI 초안 확인", f"{url}#plan-cards"))
     if intake.status == "applied":
+        left = intake_lib.left_out(intake)
         made = list(db.scalars(select(Solution).where(Solution.origin_type == ontology.ORIGIN_INTAKE, Solution.origin_id == intake.id, Solution.candidate_since.is_(None)).order_by(Solution.id)))
         if made:
             say = Say(f"솔루션 {len(made)}개를 등록했어요.", "하나를 열어 내용을 확인해요.") if len(made) > 1 else Say("솔루션을 등록했어요.", "열어서 내용을 확인해요.")
-            return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more)
-        return NextStep("done", Say("모두 저장했어요.", "더 올릴 자료가 있으면 이어서 올려요."), "더 올리기", url, more)
+            return NextStep("made", say, "솔루션 보기", url, Action("등록한 솔루션 보기", f"/solutions/{made[0].id}"), more, note=left)
+        saved = [e for e in intake.result or [] if e.get("id") is not None and e.get("type") in ontology.TYPES and ontology.TYPES[e["type"]].detail_url]
+        if not saved:
+            return NextStep("none", Say("저장한 기록이 없어요.", "파일은 그대로 있어요."), "더 올리기", url, more, note=left)
+        count = intake_lib.saved_count(intake)
+        say = "모두 저장했어요." if count is None else f"{count[0]}건을 저장했어요." if count[0] == count[1] else f"{count[1]}건 가운데 {count[0]}건을 저장했어요."
+        if len(saved) == 1:
+            return NextStep("done", Say(say, "열어서 이어 가요."), "기록 보기", url, Action("저장한 기록 보기", ontology.detail_url(saved[0]["type"], saved[0]["id"])), more, note=left)
+        return NextStep("done", Say(say, "열어서 이어 가요."), "기록 보기", url, Action("저장한 기록 보기", f"{url}#saved"), more, note=left)
     if intake.status == "discarded":
         return NextStep("discarded", Say("버린 묶음이에요.", "파일은 그대로 있어요."), "버림", url, more)
     return None

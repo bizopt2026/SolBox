@@ -141,7 +141,7 @@ def upload_context(request: Request, db: Session) -> dict:
     """올리기 입력 영역(`_dropzone.html`)이 쓰는 값: 한도, 음성 받아쓰기 가능 여부, AI 사용 불가 안내."""
     settings = request.app.state.settings
     return dict(max_files=intake_lib.MAX_FILES, max_mb=settings.max_upload_mb, max_note=intake_lib.MAX_NOTE,
-                max_paste=intake_lib.MAX_PASTE, max_paste_title=intake_lib.MAX_PASTE_TITLE, transcriber_ready=transcribe.get(settings).available(), ai_problem=ai_problem(db))
+                unread_exts=intake_lib.HANGUL_EXTS, unread_advice=intake_lib.HANGUL_ADVICE, max_paste=intake_lib.MAX_PASTE, max_paste_title=intake_lib.MAX_PASTE_TITLE, transcriber_ready=transcribe.get(settings).available(), ai_problem=ai_problem(db))
 
 
 def _recent(db: Session, user: User, limit: int = 5) -> list[Intake]:

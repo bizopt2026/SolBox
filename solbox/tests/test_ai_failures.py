@@ -48,7 +48,7 @@ def test_only_failure_is_shown(admin_client, db):
     a, = _reports(db, "")
     _job(db, "research_question", "failed", report_id=a.id)
     page = admin_client.get("/admin/system").text
-    assert LINK in page and "질문 리서치 (의뢰)" in page
+    assert LINK in page and "질문 리서치" in page
     assert "같은 작업이 다시 성공하거나" in page and "이 줄에서 사라져요." in page
 
 
@@ -60,7 +60,7 @@ def test_later_success_of_the_same_work_clears_it_but_keeps_the_record(admin_cli
     assert LINK not in page and "같은 작업이 다시 성공하거나" not in page
     db.expire_all()
     assert db.get(AIJob, bad.id).status == "failed", "실패 기록은 지우거나 바꾸지 않는다"
-    assert "질문 리서치 (의뢰)" in admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1]
+    assert "질문 리서치" in admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1]
 
 
 def test_success_of_other_work_does_not_hide_it(admin_client, db):
@@ -135,7 +135,7 @@ def test_seen_button_closes_only_that_failure_and_keeps_the_record(admin_client,
     assert LINK not in page and "/ai-error/" not in page
     db.expire_all()
     assert [db.get(AIJob, j.id).status for j in (older, newer)] == ["failed", "failed"]
-    assert admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1].count("질문 리서치 (의뢰)") >= 2
+    assert admin_client.get("/admin/jobs?status=failed").text.split("<tbody>")[1].count("질문 리서치") >= 2
 
 
 def test_seen_failure_comes_back_when_the_same_work_fails_again(admin_client, db):

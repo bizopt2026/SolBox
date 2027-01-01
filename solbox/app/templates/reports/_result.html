@@ -16,8 +16,8 @@
     <li class="kpi"><b class="kpi-n" data-kpi="won">{{ k.won }}</b><span>수주</span></li>
     <li class="kpi"><b class="kpi-n" data-kpi="proposals_active">{{ k.proposals_active }}</b><span>제안 진행 (새 제안 {{ k.proposals_new }} · 제안서 {{ k.decks_built }}건 작성)</span></li>
     <li class="kpi"><b class="kpi-n" data-kpi="solutions_new">{{ k.solutions_new }}</b><span>새 솔루션 · 고객 {{ k.customers_new }} · 파트너 {{ k.partners_new }}</span></li>
-    <li class="kpi"><b class="kpi-n" data-kpi="followups_done">{{ k.followups_done }}</b><span>후속 조치 완료</span></li>
-    <li class="kpi{{ ' kpi-bad' if k.followups_overdue }}"><b class="kpi-n" data-kpi="followups_overdue">{{ k.followups_overdue }}</b>{% if k.followups_overdue %} <small class="kpi-diff down">지연</small>{% endif %}<span>기한 지난 후속 조치</span></li>
+    <li class="kpi"><b class="kpi-n" data-kpi="followups_done">{{ k.followups_done }}</b><span>끝낸 할 일</span></li>
+    <li class="kpi{{ ' kpi-bad' if k.followups_overdue }}"><b class="kpi-n" data-kpi="followups_overdue">{{ k.followups_overdue }}</b>{% if k.followups_overdue %} <small class="kpi-diff down">지연</small>{% endif %}<span>기한 지난 할 일</span></li>
   </ul>
   {{ notes_box("kpi", "요약 숫자") }}
 </section>
@@ -127,7 +127,7 @@
   {% endif %}
   {% set al = wsd.alignment or {} %}
   {% if al.checked or al.unchecked %}
-  <h3>방향과의 정렬</h3>
+  <h3>사업 방향과 맞는지</h3>
   <p class="muted small">이번 기간에 움직인 진행 중 영업기회·과제 중 AI 점검 {{ al.checked }}건, 점검 전 {{ al.unchecked }}건 (AI 판단이니 참고로만 보세요).</p>
   {% if al.misaligned %}<ul>{% for m in al.misaligned %}<li><span class="badge tone-bad">사업 방향과 다름</span> <a href="{{ ont.TYPES[m.type].url(m.id) }}">{{ m.title }}</a> <span class="muted">{{ m.reason }}</span></li>{% endfor %}</ul>{% else %}<p class="muted">사업 방향과 다름으로 본 기록이 없어요.</p>{% endif %}
   {% endif %}

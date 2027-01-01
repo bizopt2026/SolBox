@@ -72,7 +72,7 @@ def test_bid_notice_is_a_cowork_target(db):
     assert facts["공고명"] == n.title and facts["기관"] == "○○시" and facts["추정가격"] == "32억 5천만 원" and facts["차수"] == "000"
     assert facts["마감"].startswith(n.closes_at.date().isoformat())
     assert ontology.COWORK_CHAT_STARTERS["bid_notice"] == ("참여할 만한지 봐 줘", "맞는 솔루션·파트너는?", "지금까지 대화로 결론을 정리해 줘")
-    assert cowork.basis_rev(n) == guards.rev_of(n) != ""
+    assert cowork.basis_rev(n) == guards.kept_rev(n) != ""
 
 
 def test_bid_text_has_notice_fields_and_candidates(db):

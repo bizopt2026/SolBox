@@ -82,7 +82,7 @@ def _link_specs(kind: str) -> list[tuple[str, str, object, tuple]]:
         ("프로젝트", "R2", Project.customer_id, ()),
         ("영업기회", "R27", Opportunity.customer_id, ()),
         ("본부 영업기회", "R58", DeptOpportunity.customer_id, ()),
-        ("제안 건", "R12", Proposal.customer_id, ()),
+        ("제안", "R12", Proposal.customer_id, ()),
         ("여러 고객 제안의 보낼 고객", "R34", proposal_customers.c.customer_id, ()),
         ("활동 기록", "R5", activity_customers.c.customer_id, (_no_chat_work(activity_customers),)),
         ("고객 니즈", "R10", CustomerNeed.customer_id, ()),

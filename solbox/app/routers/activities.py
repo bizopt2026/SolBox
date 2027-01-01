@@ -879,7 +879,7 @@ def toggle_follow_up_by_index(
     """옛 주소: 열려 있던 화면이 순번으로 보내는 요청. 순번은 그 활동 기록 안의 위치(순서)로 행을 찾는다."""
     a = get_or_404(db, Activity, activity_id)
     if not 0 <= index < len(a.follow_ups):
-        raise HTTPException(status_code=404, detail="후속 조치를 찾을 수 없어요.")
+        raise HTTPException(status_code=404, detail="할 일을 찾을 수 없어요.")
     return _toggle(db, mirror, a.follow_ups[index], request, user)
 
 

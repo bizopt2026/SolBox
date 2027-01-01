@@ -27,7 +27,7 @@ GROUP = "전국 지자체 스마트 에너지 진단"
 
 
 def _world(db):
-    c1, c2, c3 = Customer(name="강릉시청"), Customer(name="전주시청"), Customer(name="한빛병원")
+    c1, c2, c3 = Customer(name="가나시청"), Customer(name="다라시청"), Customer(name="한빛병원")
     bm = BM(name="지자체 에너지 진단 구독", summary="공공건물 전력 진단")
     s1 = Solution(name="AI 에너지 절감", stage="boxed", summary="전력 절감")
     s2 = Solution(name="스마트 조명", stage="boxed", summary="조명")
@@ -257,7 +257,7 @@ def test_list_shows_badge_group_name_and_customer_count(user_client, db):
     page = user_client.get("/proposals").text
     assert page.count("여러 고객") >= 1 and f"{GROUP} 제안" in page and "보낼 고객 2곳" in page and bm.name in page
     assert "None" not in page
-    assert user_client.get("/proposals?q=" + quote("전주시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
+    assert user_client.get("/proposals?q=" + quote("다라시청")).text.count(GROUP) >= 1  # 보낼 고객 이름으로도 찾는다
     assert GROUP not in user_client.get("/proposals?q=" + quote("한빛병원")).text
     assert GROUP in user_client.get("/proposals?q=" + quote("전국 지자체")).text
 
@@ -295,10 +295,10 @@ def test_attached_customer_and_bm_detail_show_the_group_proposal(user_client, db
     p = _group(db, c1, c2, bm)
     for c in (c1, c2):
         page = user_client.get(f"/customers/{c.id}").text
-        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "이 고객에게 보낼 여러 고객 제안 건" in page, c.name
+        assert f"{GROUP} 제안" in page and f'href="/proposals/{p.id}"' in page and "이 고객에게 보낼 여러 고객 제안" in page, c.name
     assert f"{GROUP} 제안" not in user_client.get(f"/customers/{c3.id}").text
     page = user_client.get(f"/bms/{bm.id}").text
-    assert f"{GROUP} 제안" in page and "신규 사업으로 삼은 여러 고객 제안 건" in page
+    assert f"{GROUP} 제안" in page and "신규 사업으로 삼은 여러 고객 제안" in page
     # 목록의 "연결" 칸과 "모두 보기"
     assert "여러 고객 제안 1" in user_client.get("/customers").text
     assert GROUP in user_client.get(f"/proposals?member_customer_id={c1.id}").text
@@ -320,7 +320,7 @@ def test_deleting_attached_customer_or_proposal(admin_client, db, app):
     assert r.status_code == 303  # 붙은 것만 빠진다 (제안 건은 남는다)
     db.expire_all()
     assert [c.id for c in db.get(Proposal, p.id).group_customers] == [c2.id]
-    assert "여러 고객 제안 건에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
+    assert "여러 고객 제안에 붙은 것이 빠져요" in user_client.get(f"/customers/{c2.id}/delete").text
     r = user_client.post(f"/proposals/{p.id}/delete", follow_redirects=False)
     assert r.status_code == 303
     db.expire_all()
@@ -333,7 +333,7 @@ def test_bm_used_as_new_business_cannot_be_deleted(admin_client, db):
     c1, c2, c3, bm, *_ = _world(db)
     _group(db, c1, c2, bm)
     r = user_client.post(f"/bms/{bm.id}/delete")
-    assert r.status_code == 400 and "여러 고객 제안 건" in r.text and db.get(BM, bm.id) is not None
+    assert r.status_code == 400 and "여러 고객 제안" in r.text and db.get(BM, bm.id) is not None
 
 
 def test_customer_with_only_group_attachment_can_be_deleted_but_with_own_proposal_cannot(admin_client, db):
@@ -492,7 +492,7 @@ def test_knowledge_copies_of_attached_customer_and_bm_name_the_group(app, user_c
     p = db.query(Proposal).one()
     user_client.post(f"/proposals/{p.id}/target", data={"group_name": "새 이름", "group_customer_ids": [str(c2.id)], "bm_id": "", "request_memo": ""})
     assert "새 이름 제안" in (settings.knowledge_dir / "customers" / f"{c2.id}.md").read_text(encoding="utf-8")
-    assert "제안 건" not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8").split("## 연결")[-1] or GROUP not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8")
+    assert "고객에게 보낼 여러 고객 제안" not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8").split("## 연결")[-1] or GROUP not in (settings.knowledge_dir / "customers" / f"{c1.id}.md").read_text(encoding="utf-8")
     user_client.post(f"/proposals/{p.id}/delete")
     assert "새 이름" not in (settings.knowledge_dir / "customers" / f"{c2.id}.md").read_text(encoding="utf-8")
 

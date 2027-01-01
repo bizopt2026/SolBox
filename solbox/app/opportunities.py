@@ -23,13 +23,13 @@ from app.ui import FieldError
 
 L_OPP, L_BM, L_PROJECT, L_NEED = (ontology.label("opportunity"), ontology.label("bm"), ontology.label("project"), ontology.term("customer_need"))
 
-NAME_REQUIRED = FieldError("이름을 입력해 주세요.", "name")
+NAME_REQUIRED = FieldError("이름을 적어 주세요.", "name")
 CUSTOMER_REQUIRED = FieldError("고객을 선택해 주세요.", "customer_id")
 BAD_STAGE = FieldError("알 수 없는 단계예요.", "stage")
 BAD_BM = FieldError(f"존재하지 않는 {L_BM}입니다.", "bm_id")
 NEED_NOT_BUNDLABLE = f"묶을 수 없는 {josa(L_NEED, '이/가')} 있어요. 이 고객에 연결된 {L_NEED} 중 다른 {L_OPP}에 묶이지 않은 것만 고를 수 있어요."
 CHANGE_HAS_NEEDS = f"묶은 {josa(L_NEED, '이/가')} 있으면 고객을 바꿀 수 없어요. {L_NEED} 선택을 먼저 풀어 주세요."
-CHANGE_HAS_LINKS = f"{josa(L_PROJECT, '이나/나')} 제안 건이 이어진 {josa(L_OPP, '은/는')} 고객을 바꿀 수 없어요."
+CHANGE_HAS_LINKS = f"{josa(L_PROJECT, '이나/나')} 제안이 이어진 {josa(L_OPP, '은/는')} 고객을 바꿀 수 없어요."
 NOT_WON = f"{josa(L_PROJECT, '은/는')} 수주 단계에서만 만들 수 있어요."
 NO_PROJECT = f"존재하지 않는 {L_PROJECT}입니다."
 PROJECT_OTHER_CUSTOMER = f"선택한 고객의 {josa(L_PROJECT, '이/가')} 아니에요."
@@ -37,7 +37,7 @@ PROJECT_TAKEN = f"이미 다른 {josa(L_OPP, '와/과')} 이어진 {L_PROJECT}�
 PROJECT_HAS_OPPORTUNITY = f"이 {josa(L_PROJECT, '은/는')} {josa(L_OPP, '와/과')} 이어져 있어 고객을 바꿀 수 없어요."
 HAS_OPPORTUNITIES = f"{josa(L_OPP, '이/가')} 있는 고객은 지울 수 없어요. {josa(L_OPP, '을/를')} 먼저 지워 주세요."
 BM_IN_USE = f"이 {josa(L_BM, '을/를')} 따르는 {josa(L_PROJECT, '이나/나')} {josa(L_OPP, '이/가')} 있어 지울 수 없어요. {L_PROJECT}·{L_OPP}의 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
-BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 여러 고객 제안 건이 있어 지울 수 없어요. 제안 건에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
+BM_IN_USE_PROPOSAL = f"이 {josa(L_BM, '을/를')} 신규 사업으로 삼은 여러 고객 제안이 있어 지울 수 없어요. 제안에서 {josa(L_BM, '을/를')} 먼저 바꾸거나 비워 주세요."
 OPPORTUNITY_MISMATCH = f"선택한 고객의 {josa(L_OPP, '이/가')} 아니에요."
 NO_OPPORTUNITY = f"존재하지 않는 {L_OPP}입니다."
 
@@ -595,21 +595,51 @@ def edited_since_stage(db: Session, opp: Opportunity) -> bool:
     return history.differs(fields) or history.differs(notes)
 
 
-def just_left(db: Session, opp: Opportunity, stage: str, user_id) -> tuple[str, str] | None:
+def just_left(db: Session, opp: Opportunity, stage: str, user_id, any_time: bool = False) -> tuple[str, str] | None:
     """방금 내가 `stage`(수주·실패)에서 옮긴 건이면 그때의 (사유, 메모), 아니면 None. 되돌리기가 사유 화면을 다시 거치지 않고 옛 글을 살린다.
-    단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다."""
+    단계를 옮긴 그 저장에서 비워지거나 바뀐 값을 칸 이력과 글 이력의 옛 값으로 읽는다. 바뀐 줄이 없으면 그때도 지금 값이었다.
+    `any_time` 은 시간을 보지 않는다 (여러 건을 한꺼번에 바꾼 것의 되돌리기: 건마다 사유를 다시 물을 수 없다)."""
     from app import history
 
     last = db.scalar(select(OpportunityStageChange).where(OpportunityStageChange.opportunity_id == opp.id).order_by(OpportunityStageChange.id.desc()).limit(1))
     if last is None or not needs_reason(stage) or (last.from_stage, last.to_stage) != (stage, opp.stage) or last.changed_by_id != user_id:
         return None
-    if datetime.now() - last.changed_at > timedelta(minutes=history.UNDO_WINDOW_MINUTES):
+    if not any_time and datetime.now() - last.changed_at > timedelta(minutes=history.UNDO_WINDOW_MINUTES):
         return None
     reason = db.scalar(select(OpportunityFieldChange.old_value).where(
         OpportunityFieldChange.opportunity_id == opp.id, OpportunityFieldChange.field == "close_reason", OpportunityFieldChange.changed_at == last.changed_at))
     note = db.scalar(select(TextChange.old_value).where(
         TextChange.target_type == "opportunity", TextChange.target_id == opp.id, TextChange.field == "close_note", TextChange.changed_at == last.changed_at))
     return (opp.close_reason or "") if reason is None else reason, (opp.close_note or "") if note is None else note
+
+
+# ---- 목록에서 여러 건의 단계를 한꺼번에 바꾼 것과 되돌리기 (2027-01-01) ----
+# 한 번에 바꾼 건들은 이력의 바꾼 때가 같다: 그 때가 이번 묶음의 열쇠다 (칸을 더하지 않는다)
+
+_BULK_KEY = "%Y%m%d%H%M%S%f"
+
+
+def bulk_key(db: Session, rows: list[Opportunity], user_id) -> str:
+    """방금 바꾼 묶음의 열쇠 (되돌리기가 보낸다)."""
+    at = db.scalar(select(func.max(OpportunityStageChange.changed_at)).where(
+        OpportunityStageChange.opportunity_id.in_([o.id for o in rows]), OpportunityStageChange.changed_by_id == user_id))
+    return at.strftime(_BULK_KEY) if at is not None else ""
+
+
+def bulk_moves(db: Session, user: User, key: str) -> list[tuple[int, str, Opportunity | None]]:
+    """그 묶음에서 내가 옮긴 것들: (영업기회 번호, 떠난 단계, 지금 되돌릴 수 있으면 그 영업기회).
+    그 뒤 단계가 다시 바뀌었거나 까닭·결재일·금액을 고쳤거나 이제 내가 볼 수 없는 건은 셋째가 None 이다."""
+    if not (key.isascii() and key.isdecimal() and len(key) == 20):
+        return []
+    try:
+        at = datetime.strptime(key, _BULK_KEY)
+    except ValueError:
+        return []
+    moves = db.execute(select(OpportunityStageChange.opportunity_id, OpportunityStageChange.from_stage).where(
+        OpportunityStageChange.changed_at == at, OpportunityStageChange.changed_by_id == user.id, OpportunityStageChange.from_stage != "")
+        .order_by(OpportunityStageChange.id)).all()
+    seen = {o.id: o for o in visibility.visible_rows(db, user, db.scalars(select(Opportunity).where(Opportunity.id.in_([i for i, _ in moves]))))} if moves else {}
+    return [(i, was, seen[i] if i in seen and undo_from(db, seen[i], was, user.id) is not None and not edited_since_stage(db, seen[i]) else None) for i, was in moves]
 
 
 def close_reason_label(opp: Opportunity) -> str:
@@ -744,7 +774,7 @@ def team_id_of(opp: Opportunity) -> int | None:
 
 
 def who_filter(rows: list[Opportunity], user: User, who: str) -> tuple[list[Opportunity], str]:
-    """담당 걸러 보기: "" 전체 / "team" 우리 팀(담당의 팀이 내 팀) / "mine" 내 건. 팀이 없으면 "team" 은 전체로 본다."""
+    """담당 걸러 보기: "" 전체 / "team" 우리 팀(담당의 팀이 내 팀) / "mine" 내 담당. 팀이 없으면 "team" 은 전체로 본다."""
     if who == "mine":
         return [o for o in rows if o.owner_user_id == user.id], who
     if who == "team" and user.team_id is not None:

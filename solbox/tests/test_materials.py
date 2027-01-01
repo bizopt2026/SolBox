@@ -133,7 +133,7 @@ def test_material_path_becomes_a_chip_to_the_material(app, db):
     d = describe_source(db, materials.path_of(m.id))
     assert (d["label"], d["url"], d["kind"], d["flag"], d["tone"]) == ("노후 변압기 · 2026-12-28 조사", candidates.url(m.id), "리서치 자료", "본문 미확인", "tone-warn")
     html = str(render_markdown(f"수요가 늘어요 ({materials.path_of(m.id)})", SourceLookup(db, ui=True)))
-    assert f'href="{candidates.url(m.id)}"' in html and "12/28 조사" in html and "본문 미확인" in html
+    assert f'href="{candidates.url(m.id)}"' in html and "26.12.28 조사" in html and "본문 미확인" in html
     plain = Solution(name="가상 솔루션", stage="intake")
     db.add(plain)
     db.commit()
@@ -166,7 +166,7 @@ def test_uses_shows_cited_attached_and_old_links(app, db):
     db.commit()
     rows = materials.uses(db, [m], user)[m.id]
     assert [(u.label, u.name, u.by, u.where) for u in rows] == [
-        ("제안 건", "가상 제안", "ai", "방향 1, 구성안 3쪽"), ("사업 방향", "가상 방향", "user", ""), ("영업기회", "가상 영업", "user", "")]
+        ("제안", "가상 제안", "ai", "방향 1, 구성안 3쪽"), ("사업 방향", "가상 방향", "user", ""), ("영업기회", "가상 영업", "user", "")]
     assert rows[0].href == f"/proposals/{p.id}" and materials.use_counts(db, [m.id, other.id])[m.id] == 3
     assert db.scalar(select(MaterialUse).where(MaterialUse.solution_id == other.id)) is None  # 솔루션 인용은 자료의 쓰인 곳이 아니다
     materials.record_citations(db, "proposal", p.id, {})  # 다시 만든 글이 인용하지 않으면 사라진다
@@ -186,7 +186,7 @@ def test_uses_hides_other_teams_records(app, db):
     materials.record_citations(db, "proposal", p.id, {m.id: ["방향 1"]})
     db.commit()
     hidden = materials.uses(db, [m], lee)[m.id]
-    assert [(u.label, u.id, u.name, u.href, u.where) for u in hidden] == [("제안 건", None, None, None, "")]
+    assert [(u.label, u.id, u.name, u.href, u.where) for u in hidden] == [("제안", None, None, None, "")]
     assert materials.uses(db, [m], kim)[m.id][0].name == "비밀 제안"
     assert materials.targets(db, lee, m.id, "proposal") == [] and len(materials.targets(db, kim, m.id, "proposal")) == 1
 

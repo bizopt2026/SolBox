@@ -79,7 +79,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "chat_sent": ("ok", "팀 대화에 글을 남겼어요."),
     "chat_deleted": ("ok", "내 글을 지웠어요."),
     "chat_all_read": ("ok", "나를 부른 글을 모두 읽은 것으로 했어요."),
-    "chat_task": ("ok", "후속 조치로 만들었어요. 우리 팀만 봐요."),
+    "chat_task": ("ok", "할 일로 만들었어요. 우리 팀만 봐요."),
     "deleted": ("ok", "지웠어요. 지운 내용은 내 정보 › 내가 지운 기록에서 볼 수 있어요."),
     # SAP 계정 (2026-12-23, app/sap_account.py)
     "sap_saved": ("ok", "SAP 계정을 저장했어요. 다음 SAP 받기부터 써요."),
@@ -125,7 +125,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "dept_suggestion_applied": ("ok", "함께 제안할 솔루션을 골랐어요. 다음은 영업기회 만들기예요."),
     "dept_point_applied": ("ok", "근거 자료를 이 건에 붙였어요. 권할 말도 함께 남겼어요."),
     "dept_suggestion_discarded": ("ok", "AI 추천을 버렸어요."),
-    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 아래 'AI가 찾은 본부 건'에 초안으로 보여요."),
+    "dept_search_started": ("ok", "본부 건 찾기를 시작했어요. 보통 1분 안에 끝나고, 결과는 '본부 영업기회에서 찾기'에 초안으로 보여요."),
     "dept_search_hold": ("warn", "보류 솔루션은 본부 건을 찾지 않아요."),
     "dept_briefing_started": ("ok", "AI 브리핑을 만들기 시작했어요. 보통 1분 안에 끝나고, 결과는 이 카드에 보여요."),
     "dept_briefing_none": ("warn", "브리핑할 건이 없어요 (이번 가져오기에서 새로 생기거나 바뀐 영업중 건이나 솔루션이 없어요)."),
@@ -151,12 +151,12 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "memo_see_short": ("warn", "아직 저장하지 않았어요. 짧은 메모는 내용 그대로 팀이 봐요. 다시 보고 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
-    "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
+    "intake_uploaded": ("ok", "파일을 올렸어요. 다 읽으면 AI 초안을 보여 드려요."),
     "intake_analyzing": ("ok", "정리를 시작했어요. 다른 화면에 가도 계속돼요."),
-    "intake_applied": ("ok", "정리안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
+    "intake_applied": ("ok", "AI 초안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
     "intake_discarded": ("ok", "이 묶음을 버렸어요. 올린 원본 파일은 남아 있어요."),
     "intake_rechecked": ("ok", "다시 확인할 수 있게 풀었어요."),
-    "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
+    "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 내용을 확인한 뒤 저장해 주세요."),
     "cards_need_map": ("warn", "이름이나 회사 열을 찾지 못했어요. 어느 열인지 직접 골라 주세요."),
     "cards_remap": ("ok", "열을 다시 고를 수 있어요."),
     "already_applied": ("warn", "이미 저장된 묶음이에요."),
@@ -206,10 +206,10 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),
-    "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 사유와 함께 바꿔 주세요."),
+    "opp_bulk_none": ("warn", "바꿀 영업기회가 없어요. 줄 앞의 칸을 고르고, 수주·실패는 건마다 까닭과 함께 바꿔 주세요."),
     "fu_bulk_done": ("ok", "고른 할 일을 끝냈어요."),
     "fu_bulk_none": ("warn", "고른 것 가운데 남은 할 일이 없어요. 줄 앞의 칸을 고른 뒤 눌러 주세요."),
-    "fu_mine_all": ("ok", "내 할 일로 가져왔어요."),
+    "fu_mine_all": ("ok", "할 일을 내 담당으로 받았어요."),
     "fu_unmine": ("ok", "되돌렸어요. 담당이 처음대로 돌아왔어요."),
     "fu_unmine_none": ("warn", "되돌리지 않았어요. 그사이 담당이 바뀌었거나, 끝났거나, 되돌릴 수 있는 때가 지났어요. 담당을 확인해 주세요."),
     "fu_mine_none": ("warn", "받을 할 일이 없어요. 이미 담당이 정해졌을 수 있어요."),
@@ -248,7 +248,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "research_retry": ("ok", "다시 조사를 시작했어요."),
     "research_busy": ("warn", "이미 조사가 진행 중이에요."),
     "follow_up_started": ("ok", "이어서 물었어요. 서버의 AI가 앞선 답을 바탕으로 조사하고, 끝나면 아래 '이어서 묻기'에 답이 붙어요."),
-    "question_started": ("ok", "질문 리서치를 의뢰했어요. 서버의 AI가 웹에서 조사하고, 끝나면 이 화면에 답이 나타나요."),
+    "question_started": ("ok", "질문 리서치를 맡겼어요. AI가 웹에서 조사하고, 끝나면 이 화면에 답이 나와요."),
     "no_topics": ("warn", "사용 중인 리서치 주제가 없어요."),
     "field_created": ("ok", "분야를 더했어요."),
     "team_created": ("ok", "팀을 만들었어요."),
@@ -322,6 +322,32 @@ def _stage_notice(label_key: str, lead: str = "") -> Callable[[str], Notice | No
             return Notice("ok", WON_SAVED)
         return Notice("ok", f"{lead + ' ' if lead else ''}{name}{_ro(name)} 바꿨어요.") if name else None
     return make
+
+
+def _counts(raw: str) -> list[int] | None:
+    parts = raw.split("-")
+    return [int(p) for p in parts] if all(p.isascii() and p.isdecimal() and len(p) <= 3 for p in parts) else None
+
+
+def _bulk_stage_notice(value: str) -> Notice | None:
+    """목록에서 한꺼번에 바꾼 뒤: 몇 건을 어디로. 값은 `<단계>-<바꾼 수>-<이미 그 단계인 수>`."""
+    from app import ontology
+
+    stage, _, raw = value.partition("-")
+    name, n = ontology.OPPORTUNITY_STAGES.get(stage), _counts(raw)
+    if not name or n is None or len(n) != 2 or not n[0]:
+        return None
+    return Notice("ok", f"영업기회 {n[0]}건을 {name}{_ro(name)} 바꿨어요." + (f" {n[1]}건은 이미 그 단계였어요." if n[1] else ""))
+
+
+def _bulk_stage_undone(value: str) -> Notice | None:
+    """한꺼번에 바꾼 것을 되돌린 뒤: 값은 `<되돌린 수>-<그대로 둔 수>`."""
+    n = _counts(value)
+    if n is None or len(n) != 2:
+        return None
+    if not n[0]:
+        return Notice("warn", "되돌릴 것이 없어요. 이미 되돌렸거나 그 사이 단계가 바뀌었어요.")
+    return Notice("ok", f"영업기회 {n[0]}건을 전 단계로 되돌렸어요." + (f" {n[1]}건은 그 사이 바뀌어 그대로 뒀어요." if n[1] else ""))
 
 
 _WIN_HEADS = {"won": WON_SAVED, "project": WON_SAVED_PROJECT, "date": "결재일을 적었어요.", "amount": "수주 금액을 바꿨어요.",
@@ -414,7 +440,7 @@ def _bulk_notice(value: str) -> Notice | None:
 
 
 def _idea_held_notice(value: str) -> Notice | None:
-    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
+    """`<옮기지 않은 문장 수>`: 신규 사업의 "이 초안 쓰기"가 본문을 확인하지 않은 자료를 근거로 든 문장을 메모로 옮기지 않았다."""
     if not (value.isascii() and value.isdecimal() and 0 < len(value) <= 2 and int(value)):
         return None
     return Notice("warn", f"안을 골랐어요. 본문을 확인하지 않은 자료를 근거로 든 문장 {int(value)}개는 메모로 옮기지 않았어요.")
@@ -476,7 +502,7 @@ def _fu_mine_notice(value: str) -> Notice | None:
 
 
 def _review_done_notice(value: str) -> Notice | None:
-    """`<후속 조치>.<고객 니즈>` → "확인했어요. 할 일 2건을 저장했어요." """
+    """`<할 일>.<고객 니즈>` → "확인했어요. 할 일 2건을 저장했어요." """
     n = _numbers(value, 2)
     if n is None:
         return None
@@ -489,11 +515,12 @@ def _created_notice(kind: str) -> Notice | None:
     from app import ontology
     from app.korean import josa
 
-    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "strategy", "initiative"):
+    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "bm_new", "strategy", "initiative"):
         return None
     # 과제 화면에는 다음 할 일 띠가 없고, 영업기회의 다음 할 일은 상세가 그 이름으로 붙인다 (`said.py`)
     more = {"initiative": " 업무 보고에도 함께 실려요.", "proposal": " AI가 방향 세 가지를 찾고 있어요.", "opportunity": ""}.get(kind, " 이어서 할 일은 아래에 있어요.")
-    return Notice("ok", f"{josa(ontology.label(kind), '을/를')} 만들었어요.{more}")
+    name = ontology.BM_KINDS[ontology.BM_KIND_NEW] if kind == "bm_new" else ontology.TERMS["proposal_nav"] if kind == "proposal" else ontology.label(kind)
+    return Notice("ok", f"{josa(name, '을/를')} 만들었어요.{more}")
 
 
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
@@ -519,12 +546,13 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
     "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수(.영업기회에 이은 니즈 수)
-    "activity_created_list": lambda v: _activity_created(v, "은 후속 조치에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
+    "activity_created_list": lambda v: _activity_created(v, "은 할 일 목록에 있어요."),  # 홈 첫 화면에 다 보이지 않을 때 (2027-01-01)
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
     "opportunity_stage_undone": _undone_notice("opportunity_stage"),
-    "opp_bulk_stage": _stage_notice("opportunity_stage", "고른 영업기회의 단계를"),  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_stage": _bulk_stage_notice,  # 목록 "여러 개 고르기" (4차 개선)
+    "opp_bulk_undone": _bulk_stage_undone,
     "bm_dev_stage": _stage_notice("bm_dev_stage"),
     "bm_dev_stage_undone": _undone_notice("bm_dev_stage"),
 }

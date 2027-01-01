@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 
 from app import bids, g2b
-from app.models import AppSetting, BidNotice, Customer, User
+from app.models import AppSetting, BidNotice, Customer, Opportunity, User
 from tests.conftest import _logged_in_client
 
 
@@ -37,13 +37,47 @@ def test_list_shows_open_notices_newest_first(user_client, db):
     add(db, "PAST", title="지난 전기공사", closes=now - timedelta(days=1))
     html = user_client.get("/bids").text
     assert "지난 전기공사" not in html
-    assert html.index("새 통신공사") < html.index("옛 전기공사")
+    table = html.split("<tbody>")[1]
+    assert table.index("새 통신공사") < table.index("옛 전기공사")
     assert "32억 5천만 원" in html and "14억 원" in html
     assert "공사" in html and "용역" in html
     assert re.search(r'href="https://www\.g2b\.go\.kr/n/NEW"[^>]*target="_blank"[^>]*rel="noopener', html)
     assert "나라장터 공고 중 조건에 맞는 것을 하루 한 번 모아요" not in html  # 설명 글은 목록이 아니라 도움말에 (모양 규칙 7-0, 2027-01-01)
     assert "조달청 공고가 매일 새벽 모여요" in user_client.get("/help").text
     assert "지난 전기공사" in user_client.get("/bids?past=1").text
+
+
+def _first_up(html):
+    m = re.search(r'<section class="nextstep bid-now".*?</section>', html, re.S)
+    return m and re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", m.group(0))).strip()
+
+
+def test_the_nearest_deadline_comes_first(user_client, db):
+    """목록 맨 위의 공고 하나: 일주일 안에 마감하는 것 가운데 별표한 것 먼저, 그다음 가까운 순. 찾거나 걸러 볼 때와 없을 때는 그리지 않는다."""
+    now = datetime.now()
+    add(db, "FAR", title="석 달 뒤 전기공사", closes=now + timedelta(days=90))
+    add(db, "EIGHT", title="여드레 뒤 전기공사", closes=now + timedelta(days=8))
+    add(db, "PAST", title="지난 전기공사", closes=now - timedelta(hours=1))
+    assert _first_up(user_client.get("/bids").text) is None
+    five, two = add(db, "FIVE", title="닷새 뒤 전기공사", closes=now + timedelta(days=5)), add(db, "TWO", title="이틀 뒤 전기공사", closes=now + timedelta(days=2))
+    html = user_client.get("/bids").text
+    assert _first_up(html).startswith("2일 뒤 마감 이틀 뒤 전기공사") and "32억 5천만 원" in _first_up(html) and _first_up(html).endswith("공고 보기")
+    assert re.findall(r'class="button primary" href="([^"]+)"', html.split('<main id="main"')[1]) == [f"/bids/{two.id}"], "파란 버튼은 하나"
+    for url in ("/bids?q=공사", "/bids?view=starred", "/bids?past=1"):
+        assert _first_up(user_client.get(url).text) is None, url
+    user_client.post(f"/bids/{five.id}/star")
+    assert _first_up(user_client.get("/bids").text).startswith("5일 뒤 마감 · 별표한 공고 닷새 뒤 전기공사")
+
+
+def test_a_notice_already_made_into_an_opportunity_is_not_first(user_client, db):
+    row = add(db, "ONE", title="하루 뒤 전기공사", closes=datetime.now() + timedelta(days=1))
+    assert "내일 마감" in _first_up(user_client.get("/bids").text)
+    c = Customer(name="가상 기관")
+    db.add(c)
+    db.flush()
+    db.add(Opportunity(name="가상 건", customer_id=c.id, source_type="bid_notice", source_id=row.id))
+    db.commit()
+    assert _first_up(user_client.get("/bids").text) is None
 
 
 def test_new_label_and_seen(user_client, db):

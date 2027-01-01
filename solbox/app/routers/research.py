@@ -169,7 +169,7 @@ async def require_ask_csrf(request: Request, user: User = Depends(require_user))
     except Exception:  # noqa: BLE001  (폼이 아니면 토큰 없음)
         given = None
     if not isinstance(expected, str) or not isinstance(given, str) or not secrets.compare_digest(expected, given):
-        raise HTTPException(status_code=403, detail="의뢰 화면을 다시 열어 주세요 (보안 확인 값이 맞지 않아요).")
+        raise HTTPException(status_code=403, detail="질문 맡기기 화면을 다시 열어 주세요 (보안 확인 값이 맞지 않아요).")
 
 
 @redraws

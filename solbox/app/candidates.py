@@ -41,7 +41,7 @@ CHUNK = 500
 
 # 옮기기 전에 알려 줄 연결: (이름, 관계, 도착 유형). 관계의 물리 위치는 온톨로지가 정본이다
 LINKS = (
-    ("제안 건", "R14", "proposal"), ("제안 건에 직접 추가", "R15", "proposal"), ("영업기회", "R28", "opportunity"), ("활동 기록", "R4", "activity"),
+    ("제안", "R14", "proposal"), ("제안에 직접 추가", "R15", "proposal"), ("영업기회", "R28", "opportunity"), ("활동 기록", "R4", "activity"),
     ("사업 모델", "R33", "bm"), ("과제", "R42", "initiative"), ("본부 영업기회", "R56", "dept_opportunity"),
 )
 _REGISTERED_LINE = re.compile(r"(?m)^리서치\(\d{4}-\d{2}-\d{2}\)에서 등록\s*$")  # `research.register_item` 이 설명 끝에 적는 줄

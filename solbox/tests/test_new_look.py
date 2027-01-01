@@ -47,7 +47,7 @@ def test_a_section_has_no_box_and_a_boxed_card_does():
 
 
 BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸 (만들기 화면은 상자 없이 한 단: tests/test_easy_forms*.py)
-    "auth/login.html": 1, "bms/form.html": 2, "contacts/form.html": 1, 
+    "auth/login.html": 1, "contacts/form.html": 1, 
     "intake/cards.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
     "merge/preview.html": 2, "opportunities/convert.html": 1, 
     "reports/_plan.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}

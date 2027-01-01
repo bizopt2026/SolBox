@@ -34,9 +34,9 @@ def kim(db):
 @pytest.fixture
 def card_world(db, kim):
     kt = Customer(name="KT", aliases="케이티", industry="통신")
-    suwon = Customer(name="수원시청")
+    gana = Customer(name="가나시청")
     hanbit = Partner(name="㈜한빛테크", contact="대표 02-555-1234")
-    db.add_all([kt, suwon, hanbit])
+    db.add_all([kt, gana, hanbit])
     db.flush()
     hong = Contact(name="홍길동", title="에너지사업단 부장", phone=PHONE, email="hong.gd@kt.com", customer_id=kt.id)
     park = Contact(name="박영희", title="대리", phone="010-9999-0000", partner_id=hanbit.id)
@@ -50,14 +50,14 @@ def card_world(db, kim):
     older.customers = [kt]
     db.add_all([meet, older])
     db.commit()
-    return {"kt": kt, "suwon": suwon, "hanbit": hanbit, "hong": hong, "park": park, "meet": meet, "older": older}
+    return {"kt": kt, "gana": gana, "hanbit": hanbit, "hong": hong, "park": park, "meet": meet, "older": older}
 
 
 # ---------- 등록 구분 제안 ----------
 
 @pytest.mark.parametrize("company,email,expect", [
-    ("수원시청", "", "customer"),
-    ("수원시 기후에너지과", "", "customer"),
+    ("가나시청", "", "customer"),
+    ("가나시 기후에너지과", "", "customer"),
     ("가평군", "", "customer"),
     ("경기도 에너지산업과", "", "customer"),
     ("서울특별시", "", "customer"),

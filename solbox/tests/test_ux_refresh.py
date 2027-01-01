@@ -38,7 +38,7 @@ def _world(db):
     db.add(t)
     db.flush()
     m = AIMessage(thread_id=t.id, role="assistant", content="a",
-                  suggestions=cowork.clean_suggestions([{"kind": "status", "value": "doing", "evidence": ""}], "initiative", "", "", guards.rev_of(item), item))
+                  suggestions=cowork.clean_suggestions([{"kind": "status", "value": "doing", "evidence": ""}], "initiative", "", "", guards.kept_rev(item), item))
     db.add(m)
     db.commit()
     return o, item, t, m

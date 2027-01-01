@@ -1,4 +1,4 @@
-"""받은 함 › 팀 대화 (2026-12-31, 디자인팀 기준 5번): 나를 부른 글 / 내가 낀 대화 / 우리 팀 전체, 메뉴·탭·홈의 숫자, 모두 읽음.
+"""받은 함 › 팀 대화 (2026-12-31, 디자인팀 기준 5번): 나를 부른 글 / 내가 있는 대화 / 우리 팀 전체, 메뉴·탭·홈의 숫자, 모두 읽음.
 숫자와 줄은 `visibility.chat_visible` 을 거친다: 다른 팀 대화, 볼 수 없게 된 기록, 팀을 옮기거나 지운 뒤의 글은 줄에도 숫자에도 없다."""
 import re
 
@@ -52,7 +52,7 @@ def test_three_views(app, db, world):
 
 def test_empty_words_and_no_team(app, db, world):
     lee = _login(app, "lee")
-    assert "아직 낀 대화가 없어요" in lee.get("/team-chat?view=joined").text
+    assert "아직 글을 쓴 대화가 없어요" in lee.get("/team-chat?view=joined").text
     team = lee.get("/team-chat?view=team").text
     assert "우리 팀 대화가 아직 없어요" in team and "고객이나 영업기회 화면에서 팀에 글을 남길 수 있어요." in team
     none = _login(app, "choi").get("/team-chat").text

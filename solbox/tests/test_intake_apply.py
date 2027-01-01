@@ -73,7 +73,7 @@ def test_apply_twice_creates_once(app, user_client, db, settings):
     assert nloc(_apply(user_client, it, form)) == f"/intake/{it.id}?notice=intake_applied"
     r = _apply(user_client, it, form)  # 같은 폼 표로 다시 온 제출(연타): 성공 결과로 돌려보낸다 (실패처럼 읽히지 않게)
     assert r.status_code == 303 and nloc(r) == f"/intake/{it.id}?notice=intake_applied"
-    assert "정리안을 저장했어요." in user_client.get(r.headers["location"]).text
+    assert "AI 초안을 저장했어요." in user_client.get(r.headers["location"]).text
     # 폼 표가 다른 (나중에 연) 화면에서 이미 저장된 묶음을 저장하려 하면 중립 문구
     it.applied_at = datetime.now() - timedelta(minutes=10)
     db.commit()
@@ -263,7 +263,7 @@ def test_empty_name_rerenders_without_creating(app, user_client, db, settings):
     form["act1__title"] = ["입력 유지 제목"]
     form["s1__summary"] = ["유지할 소개"]
     r = _apply(user_client, it, form)
-    assert r.status_code == 400 and "이름을 입력해 주세요" in r.text
+    assert r.status_code == 400 and "이름을 적어 주세요" in r.text
     assert "입력 유지 제목" in r.text and "유지할 소개" in r.text
     db.expire_all()
     assert it.status == "ready" and db.query(Solution).count() == 1 and db.query(Partner).count() == 0 and db.query(Activity).count() == 0

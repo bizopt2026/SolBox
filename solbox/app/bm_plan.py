@@ -2,8 +2,8 @@
 
 - 사업 모델(솔루션 준비, `kind=existing`, 옛 이름 "운영 사업"): 이미 만들어져 영업이 조합해 쓰는 BM. 운영 현황은 이미 있는 프로젝트·영업기회로만 센다 (`op_summary`).
 - 신규 사업(사업기획, `kind=new`): 사업 방향 → 과제 → 신규 사업 절차의 끝. AI 안 만들기(`start_ideas` → 작업 `bm_ideas` → `clean_ideas`)와
-  "이 안 쓰기"(`apply_idea`), 사업화되면 사업 모델로 옮긴다(`launch`). 과제와의 연결(R55)·AI 재료의 사업 방향은 2026-12-02 업무 절차 재편.
-AI 결과는 초안이다: 안은 `BM.ideas` 에만 두고, BM 칸은 사람이 "이 안 쓰기"를 눌러야 바뀐다."""
+  "이 초안 쓰기"(`apply_idea`), 사업화되면 사업 모델로 옮긴다(`launch`). 과제와의 연결(R55)·AI 재료의 사업 방향은 2026-12-02 업무 절차 재편.
+AI 결과는 초안이다: 안은 `BM.ideas` 에만 두고, BM 칸은 사람이 "이 초안 쓰기"를 눌러야 바뀐다."""
 from __future__ import annotations
 
 from sqlalchemy import func, select
@@ -236,8 +236,8 @@ def start_ideas(db: Session, bm: BM, user: User):
     return job
 
 
-IDEA_CHANGED = "그 사이 AI 안이 바뀌었어요. 화면을 새로 고친 뒤 다시 골라 주세요."
-IDEAS_RUNNING = "새 AI 안을 만드는 중이에요. 끝난 뒤 다시 골라 주세요."
+IDEA_CHANGED = "그 사이 AI 초안이 바뀌었어요. 화면을 새로 고친 뒤 다시 골라 주세요."
+IDEAS_RUNNING = "새 AI 초안을 만드는 중이에요. 끝난 뒤 다시 골라 주세요."
 
 
 def idea_sig(idea: dict) -> str:
@@ -265,7 +265,7 @@ def held_reasons(db: Session, bm: BM, index: int) -> int:
 
 
 def apply_idea(db: Session, bm: BM, index: int, sig: str | None = None) -> str | None:
-    """"이 안 쓰기": 한 줄 설명·대상 고객·수익 구조·대표 사업방식·솔루션을 그 안으로, 이름이 비었으면 이름도, 이유는 메모 끝에. 오류면 글.
+    """"이 초안 쓰기": 한 줄 설명·대상 고객·수익 구조·대표 사업방식·솔루션을 그 안으로, 이름이 비었으면 이름도, 이유는 메모 끝에. 오류면 글.
     `sig` 는 화면에 보인 안의 지문: 그 사이 안이 바뀌었으면 쓰지 않는다. 새 안을 만드는 중이어도 쓰지 않는다."""
     from app.models import AIJob
 

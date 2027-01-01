@@ -214,7 +214,7 @@ def do_now(todo: dict, date_line: str, fresh: bool, sent=None, sent_ready: bool 
     첫날(자료 없음) → 오늘 할 일의 첫 줄 → 처음 안내가 열려 있으면 그 안내의 지금 단계(`step`: 곧 할 일이나 남의 일이 있어도) → 다 했으면 활동 기록 쓰기. 영업기회의 글과 버튼, 때와 할 일을 나누는 법(`NextStep.when`·`parts`)은 상세의 띠와 같다."""
     write = {"label": "활동 기록 쓰기", "href": "/activities/new", "key": "w"}
     if fresh and sent is not None:
-        words = ("올린 파일의 정리안을 확인해 주세요", "저장하면 솔루션과 고객이 만들어져요", "정리안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 정리안을 확인하고 저장해요", "정리하는 모습 보기")
+        words = ("올린 파일의 AI 초안을 확인해 주세요", "저장하면 솔루션과 고객이 만들어져요", "AI 초안 확인하기") if sent_ready else ("AI가 올린 파일을 정리하고 있어요", "끝나면 AI 초안을 확인하고 저장해요", "정리하는 모습 보기")
         return {"when": "처음 오셨네요", "late": False, "text": words[0], "href": "", "note": words[1], "primary": {"label": words[2], "href": f"/intake/{sent.id}"}, "second": None}
     if fresh:
         return {"when": "처음 오셨네요", "late": False, "text": "가진 파일부터 올려 주세요", "href": "", "note": "제안서나 소개 자료를 올리면 AI가 솔루션과 고객을 찾아 적어 드려요",

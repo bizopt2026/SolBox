@@ -309,7 +309,7 @@
       dlg.id = "keys-dialog";
       dlg.className = "keys-dialog";
       dlg.setAttribute("aria-labelledby", "keys-dialog-h");
-      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "후속 조치 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
+      var rows = [["/", "전체 검색칸으로"], ["Ctrl + K", "어디서든 전체 검색"], ["j · k", "목록에서 다음·앞 줄 (Enter 로 열기)"], ["x", "할 일 줄에서 완료로 표시"], ["n", "목록에서 새로 만들기"], ["w", "활동 기록 쓰기 (상세 화면이면 그 기록이 이어져요)"], ["Esc", "되묻기·이 창 닫기"], ["?", "이 표 열기"]];
       var html = '<h2 id="keys-dialog-h">단축키</h2><dl class="keys">';
       rows.forEach(function (r) { html += "<div><dt><kbd>" + r[0] + "</kbd></dt><dd>" + r[1] + "</dd></div>"; });
       html += '</dl><p class="keys-foot"><a href="/help#h-keys">도움말에서 보기</a> <button type="button" class="small" data-close>닫기</button></p>';
@@ -985,14 +985,16 @@
     var warn = zone.querySelector(".dropzone-warn");
     var maxFiles = parseInt(zone.getAttribute("data-max-files"), 10) || 0;
     var maxMb = parseFloat(zone.getAttribute("data-max-mb")) || 0;
+    var unread = (zone.getAttribute("data-unread") || "").split(",").filter(Boolean); // 올려도 글을 읽지 못하는 파일 (한글): 올리기 전에 알린다. 막지는 않는다 (보관은 된다)
     var show = function () {
       var files = Array.prototype.slice.call(input.files || []);
       var total = 0;
-      var tooBig = [];
+      var tooBig = [], sealed = [];
       if (list) list.textContent = "";
       files.forEach(function (f, index) {
         total += f.size;
         if (maxMb && f.size > maxMb * 1024 * 1024) tooBig.push(f.name);
+        if (unread.some(function (ext) { return f.name.toLowerCase().slice(-ext.length) === ext; })) sealed.push(f.name);
         if (!list) return;
         var li = document.createElement("li");
         li.appendChild(document.createTextNode(f.name + " (" + sizeText(f.size) + ") "));
@@ -1012,6 +1014,7 @@
       var messages = [];
       if (maxFiles && files.length > maxFiles) messages.push("한 번에 최대 " + maxFiles + "개까지 올릴 수 있어요. " + files.length + "개를 골랐으니 " + (files.length - maxFiles) + "개를 빼 주세요.");
       if (tooBig.length) messages.push("파일 하나는 최대 " + maxMb + "MB까지예요. 너무 큰 파일: " + tooBig.join(", "));
+      if (sealed.length) messages.push("한글 파일은 보관만 하고 글은 읽지 못해요. PDF로 저장해서 올려 주세요: " + sealed.join(", "));
       if (warn) {
         warn.hidden = messages.length === 0;
         warn.textContent = messages.join(" ");
@@ -1640,9 +1643,20 @@
     }
     if (form) {
       var area = form.querySelector("textarea"), button = form.querySelector('button[type="submit"]');
-      // @부르기: 목록에서 고른 사람만 부른다 (이름이 아니라 번호를 보낸다). 고른 뒤 글에서 이름을 지우면 부르지 않는다
+      // @부르기: 사람의 번호를 보낸다 (서버는 번호만 받는다). 고른 뒤 글에서 이름을 지우면 부르지 않는다. 목록에서 고르지 않고 직접 친 이름도 그 이름이 한 사람이면 고른 것과 같게 본다
       var atList = form.querySelector("[data-chat-at]"), atOpen = form.querySelector("[data-chat-at-open]"), picked = {}, at = -1;
       var people = atList ? Array.prototype.slice.call(atList.children) : [];
+      function callTyped(text) { // 직접 친 "@이름"을 고른 것으로 바꾸고, 부르지 못하는 이름이 있으면 보낸 뒤에 보일 말을 돌려준다 (우리 팀에 없거나, 이름이 같은 사람이 둘인데 고르지 않았다)
+        var said = "";
+        text.replace(/(^|\s)@([^\s@]+)/g, function (_all, _gap, w) {
+          var hit = people.filter(function (p) { return w.indexOf(p.dataset.name) === 0; }), size = Math.max.apply(null, hit.map(function (p) { return p.dataset.name.length; }));
+          hit = hit.filter(function (p) { return p.dataset.name.length === size; }); // 긴 이름부터: "@김가람님"을 "김가"로 읽지 않는다
+          if (hit.some(function (p) { return picked[p.dataset.id]; })) return;
+          if (hit.length === 1) picked[hit[0].dataset.id] = "@" + hit[0].dataset.name;
+          else if (!said) said = "글은 보냈어요. " + (hit.length ? "이름이 같은 사람이 있어 부르지 못했으니 목록에서 골라 주세요: @" + hit[0].dataset.name : "우리 팀 목록에 없는 이름이라 부르지 못했어요: @" + w);
+        });
+        return said;
+      }
       function shownPeople() { return people.filter(function (p) { return !p.hidden; }); }
       function mark(i) {
         var s = shownPeople();
@@ -1706,6 +1720,7 @@
         if (!sent.trim()) { area.focus(); return; }
         sending = true; button.disabled = true; say(""); closeAt();
         var body = new URLSearchParams(new FormData(form));
+        var missed = callTyped(sent);
         Object.keys(picked).forEach(function (id) { if (sent.indexOf(picked[id]) >= 0) body.append("to", id); });
         fetch(url + "?chat_n=" + list.dataset.n, { method: "POST", headers: HEAD, credentials: "same-origin", body: body }).then(function (r) {
           return r.text().then(function (html) {
@@ -1713,6 +1728,7 @@
             if (!put(html, "bottom")) { say("로그인이 끝났어요. 쓴 글을 복사해 둔 뒤 화면을 새로 고쳐 주세요."); return; }
             form.querySelector('[name="_tok"]').value = list.dataset.tok; // 다음 글은 새 폼 표로 (같은 말을 또 보내도 새 글)
             area.value = area.value.indexOf(sent) === 0 ? area.value.slice(sent.length) : area.value; // 보내는 사이 더 쓴 글은 남긴다
+            say(missed);
             Object.keys(picked).forEach(function (id) { if (area.value.indexOf(picked[id]) < 0) delete picked[id]; });
             area.dispatchEvent(new Event("input", { bubbles: true }));
             read();
@@ -1878,6 +1894,11 @@
       else if (sel.value && name.value) { kept = name.value; name.value = ""; }
     });
   });
+
+  // 이 창에 기억해 둔 글(만들던 폼, 받은 메모의 적던 값)은 로그아웃하면 지운다. 로그인 화면에서도 지운다: 시간이 지나 풀렸거나 다른 창에서 로그아웃한 뒤에도 다음 사람에게 남지 않게
+  function forgetTyped() { try { sessionStorage.clear(); } catch (e) { /* 저장소를 못 쓰면 남은 것도 없다 */ } }
+  document.querySelectorAll('form[action="/logout"]').forEach(function (f) { f.addEventListener("submit", forgetTyped); });
+  if (document.querySelector('form[action="/login"]')) forgetTyped();
 
   // 만들던 폼을 두고 다른 것을 먼저 만들러 갈 때 (제안 만들기의 "솔루션 먼저 만들기"): 고르고 적은 값을 이 창에만 기억했다가, 같은 화면으로 돌아오면 한 번 되살린다.
   // 30분이 지났거나 다른 고객으로 열었으면 버린다. 스크립트가 없으면 기억하지 않을 뿐 만들기는 그대로다

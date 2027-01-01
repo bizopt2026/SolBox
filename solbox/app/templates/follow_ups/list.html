@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, list_tools, empty_list, pager %}
 {% from "_meeting_todo.html" import task_row, just_done, done_notice with context %}
-{% block title %}{{ ont.label("follow_up") }}{% endblock %}
+{% block title %}{{ ont.TERMS.follow_up_page }}{% endblock %}
 {# 새 모양 (2027-01-01, 모양 규칙 7-7 나): 처음에는 내 것만, 밀린 일 → 오늘 → 앞으로 → 날짜 없음. 줄 모양과 버튼 이름은 홈의 "할 일" 화면과 같다.
    파란 버튼은 "내 것" 의 맨 위 줄 하나. 날짜·담당·글은 그 활동 기록의 "고치기" 에서 고친다 (할 일 글이 그 기록으로 가는 링크) #}
 {% block content %}
 {% set here %}{{ request.url.path ~ "?view=" ~ view }}{% endset %}
 {{ done_notice(toggled, here | trim) }}{# 알림은 쪽 맨 위 한 자리에 (홈 비평 2026-12-04 F9). 받은 뒤의 되돌리기는 base.html 의 알림 안 (taken_undo) #}
 {% set say %}{% if summary %}<b>{{ summary }}</b><br>{% endif %}회의에서 정한 일만 보여요 · <a href="/?rows=all">모든 할 일 보기</a>{% endset %}
-{{ page_header(ont.label("follow_up"), crumbs=[(ont.nav_group_label("follow-ups"), none), (ont.label("follow_up"), none)], sub=say) }}
+{{ page_header(ont.TERMS.follow_up_page, crumbs=[(ont.nav_group_label("follow-ups"), none), (ont.TERMS.follow_up_page, none)], sub=say) }}
 <div class="fu-tools">
 {% if counts.all or counts.done or filtered %}{{ list_tools(request, tabs, "누구의 할 일", q, none, "할 일로 찾기") }}{% endif %}{# 아무것도 없는 목록에는 찾기·고르기를 그리지 않는다 (6차 F14) #}
 {% if chips %}<p class="filter-chips">{% for f in chips %}<a class="chip chip-x filter-note" href="{{ f["clear"] }}"><span>{{ f.label }}만 보는 중</span><span class="chip-close" aria-hidden="true">×</span><span class="sr-only">조건 지우기</span></a>{% endfor %}</p>{% endif %}

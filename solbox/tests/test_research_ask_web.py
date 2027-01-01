@@ -49,7 +49,7 @@ def test_plain_user_can_ask_question_research(user_client, db):
     job = db.get(AIJob, report.job_id)
     assert job.kind == research.QUESTION_JOB_KIND and job.requester_id == kim.id
     page = user_client.get(r.headers["location"]).text
-    assert "질문 리서치를 의뢰했어요" in page
+    assert "질문 리서치를 맡겼어요" in page
 
 
 def test_bad_request_keeps_text_and_saves_nothing(user_client, db):

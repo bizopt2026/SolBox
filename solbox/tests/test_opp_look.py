@@ -273,7 +273,7 @@ def test_finished_work_keeps_its_name_when_someone_else_saved_first(db, world):
     db.refresh(o)
     was = re.search(r'<p class="ns-hint ns-was">.*?</p>', r.text, re.S).group(0)
     assert r.status_code == 409 and o.next_step == "현장 방문"
-    assert "방금 끝낸 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was
+    assert "끝낼 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was
 
 
 def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):
@@ -281,9 +281,9 @@ def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):
     o = _opp(db, world, next_step="견적 보내기", business_types="lease")
     html = _page(world, o)
     key, more = html.split('class="card key-info"')[1].split("</section>")[0], _more(html)
-    assert "사업방식" not in key and "안 적음: " not in key and f'href="/customers/{o.customer_id}"' not in key
+    assert "사업방식" not in key and "아직 안 적은 것: " not in key and f'href="/customers/{o.customer_id}"' not in key
     assert f'href="/customers/{o.customer_id}"' in html.split('class="breadcrumb"')[1].split("</nav>")[0]  # 고객은 경로에서 간다
-    assert 'data-row="business_types"' in more and "안 적음: " in more
+    assert 'data-row="business_types"' in more and "아직 안 적은 것: " in more
     assert html.count(f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}"') == 1  # 지우지 않고 한 곳에만
     summary = _text(more.split("</summary>")[0])
     assert "확인 항목" in summary and "0/" not in summary and "지우기" in summary

@@ -273,7 +273,7 @@ def quick_actions(q: str, with_name: bool = False) -> list[tuple[str, str]]:
         ("customer", "/customers/new", "+ " + ontology.label("customer") + " 만들기", "고객 회사"),
         ("partner", "/partners/new", "+ " + ontology.label("partner") + " 만들기", "파트너 공급사"),
         ("opportunity", "/opportunities/new", "+ " + ontology.label("opportunity") + " 만들기", "영업기회 기회 딜"),
-        ("proposal", "/proposals/new", "+ " + ontology.label("proposal") + " 만들기", "제안 제안서 ppt"),
+        ("proposal", "/proposals/new", "+ " + ontology.TERMS["proposal_nav"] + " 만들기", "제안 제안서 ppt"),
         ("report", "/reports/new", "+ " + ontology.label("report") + " 만들기", "보고 업무보고 주간"),
     ]
     low = q.casefold()

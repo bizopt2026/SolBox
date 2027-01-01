@@ -70,7 +70,7 @@ def test_read_fragment_has_no_layout_and_checks_the_item(user_client, db):
 def test_every_item_unopened_is_said_once(user_client, db):
     run, _rep = _run(db, _trend("가", opened=False), _trend("나", opened=False))
     page = user_client.get(f"/research/runs/{run.id}").text
-    assert "모두 출처 본문을 열어 확인하지 못했어요" in page and 'data-code="unopened"' not in page
+    assert "이번 조사는 모두 본문 미확인이에요." in page and 'data-code="unopened"' not in page
 
 
 # ---- 담기, 묶기, 되돌리기 ----

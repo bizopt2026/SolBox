@@ -69,7 +69,7 @@ def test_partner_folds_what_is_seldom_read(world, db):
     page = _page(world, f"/partners/{p.id}")
     top, fold = _split(page)
     assert "AI와 대화" in fold and "AI와 대화" not in top and "기록 정보" in fold
-    assert "담당자" in top and 'href="/intake/new"' in top and "연결된 것</h2>" not in page  # 이어진 것이 없으면 빈 카드를 두지 않는다
+    assert "담당자" in top and 'href="/intake/new"' in top and 'class="card related stack"' not in page  # 다른 기록으로 이어진 것이 없으면 빈 카드를 두지 않는다
 
 
 # ---- 사업 모델 ----
@@ -108,7 +108,7 @@ def test_new_business_says_write_it_yourself_when_ai_is_off(world, db, monkeypat
 def test_new_business_with_drafts_is_chosen_line_by_line(world, db):
     b = _new(db, world, ideas=[IDEA, {**IDEA, "name": "구독형"}])
     page = _page(world, f"/bms/{b.id}")
-    assert _blue(page) == [] and 'id="ai-ideas"' in page and page.count("이 안 쓰기</button>") == 2
+    assert _blue(page) == [] and 'id="ai-ideas"' in page and page.count("이 초안 쓰기</button>") == 2
     assert world["me"].post(f"/bms/{b.id}/ideas/0/apply", follow_redirects=False).status_code == 303
     assert 'data-next="stage"' in _strip(_page(world, f"/bms/{b.id}"))
 

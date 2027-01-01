@@ -1409,6 +1409,9 @@ details.formsec[open] > summary { margin-bottom: var(--s3); }
 .plan-item > p, .plan-item > ul { margin: 0; }
 .plan-item .plan-lines { margin: 0; padding: 0; list-style: none; color: var(--ink-3); }
 .plan-item .plan-lines li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-item .plan-lines.whole { color: var(--ink-2); }
+.plan-item .plan-lines.whole li { white-space: normal; overflow-wrap: anywhere; }
+.plan-item .plan-sub { margin: 0; color: var(--ink-3); font-size: var(--fs-note); }
 .plan-item .plan-dup { flex: 1 0 100%; margin: 0; padding: var(--s15) var(--s25); font-size: var(--fs-note); }
 .plan-item .plan-dup-drop { display: flex; flex-direction: column; gap: var(--s05); margin: 0 0 var(--s2); }
 .plan-item .plan-dup-drop label.check { align-items: flex-start; overflow-wrap: anywhere; }
@@ -2639,6 +2642,8 @@ button.star { border: 0; background: none; box-shadow: none; min-width: 2.25rem;
 button.star:hover { color: var(--warn); background: none; }
 button.star.on { color: var(--warn); }
 .bid-status .bad { color: var(--bad); }
+.cand-how { color: var(--ink-2); font-size: var(--fs-note); }
+.cand-how > .help { margin: var(--s2) 0 0; }
 .cand-list { list-style: none; margin: 0; padding: 0; }
 /* 파트너 후보 줄: 접힌 두 줄(이름·낙찰 수 / 지역·최근 낙찰) + 오른쪽 등록. 이름을 누르면 회사 정보와 최근 낙찰을 펼친다 */
 .cand-list > li { border-top: 1px solid var(--line); }
@@ -2912,7 +2917,7 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 .r-narrow { display: none; }
 .r-tools { margin-bottom: var(--s35); }
 .r-tools > .tool-search { flex: 1 1 200px; max-width: 300px; }
-.r-now .ns-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* 첫 시사점이 길면 두 줄까지 (전체는 title 과 그 화면) */
+.r-now .ns-text, .bid-now .ns-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }  /* 첫 시사점이 길면 두 줄까지 (전체는 title 과 그 화면) */
 .r-mon { margin-bottom: var(--s4); }
 .r-mon h2 { margin: 0 0 var(--s15); font-size: var(--fs-note); color: var(--ink-3); }
 .r-list { border: 0; overflow: hidden; border-top: 1px solid var(--line-2); }
@@ -3128,6 +3133,8 @@ body:has(.memo-list input[name="pick"]:checked) .memo-bar { display: block; }
 /* 받은 함 › 팀 대화 */
 .t-inbox-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); margin: 0 0 var(--s3); }
 .t-inbox-tools .seg { margin: 0; }
+.t-todo { margin: 0 0 var(--s4); color: var(--ink-2); }
+.t-todo > b { color: var(--ink); font-size: var(--fs-card); font-weight: var(--fw-strong); }
 .t-inbox { list-style: none; margin: 0 0 var(--gap); padding: 0; border: 0; border-top: 1px solid var(--line-2); }
 .t-inbox > li + li { border-top: 1px solid var(--line); }
 .t-inbox a { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 var(--s3); align-items: center; min-height: 64px; padding: var(--s25) var(--s35); color: var(--ink); }

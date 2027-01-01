@@ -148,7 +148,7 @@ def test_preview_counts_and_changes_nothing(admin_client, db, settings, monkeypa
     goal_this_year(monkeypatch)
     p = candidates.preview(db)
     assert (p.total, p.linked, p.boxed) == (2, 1, 1)
-    assert dict(p.by_link) == {"제안 건": 1, "제안 건에 직접 추가": 1, "영업기회": 1, "활동 기록": 1, "사업 모델": 1, "과제": 1, "본부 영업기회": 1}
+    assert dict(p.by_link) == {"제안": 1, "제안에 직접 추가": 1, "영업기회": 1, "활동 기록": 1, "사업 모델": 1, "과제": 1, "본부 영업기회": 1}
     page = admin_client.get("/research/candidates/move").text
     assert "옮길 것 2건" in page and "이어진 조사품" in page and "직접 만든 것" not in page
     assert snapshot(settings) == before and w["used"].candidate_since is None

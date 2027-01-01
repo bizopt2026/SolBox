@@ -291,7 +291,7 @@ def test_upload_card_uses_ontology_name(user_client, db):
     from app import ontology
     assert ontology.label("intake") == "올린 파일"
     tpl = (__import__("pathlib").Path(__file__).resolve().parents[1] / "app" / "templates" / "home.html").read_text(encoding="utf-8")
-    assert '{{ ont.label("intake") }} 정리안 확인하기' in tpl and "올리기 목록" not in tpl
+    assert '{{ ont.label("intake") }} AI 초안 확인하기' in tpl and "올리기 목록" not in tpl
 
 
 # ---- F4·F5·F6·F11·F19·F20·F22: 완료 뒤 자리·키보드·기한 지남 ----

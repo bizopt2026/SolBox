@@ -185,7 +185,7 @@ SPECS: tuple[Spec, ...] = (
          lambda o, name: ui.crumbs(o.company_type, o.company.name, ontology.detail_url(o.company_type, o.company.id), "담당자 지우기"), "담당자"),
     Spec("/opportunities/{obj_id}/delete", "opportunity", _owned(Opportunity), lambda o: o.name, lambda o: f"/opportunities/{o.id}", _crumb("opportunity"), "영업기회"),
     Spec("/activities/{obj_id}/delete", "activity", _owned(Activity), lambda o: o.title or "(제목 없음)", lambda o: f"/activities/{o.id}", _crumb("activity"), "활동 기록"),
-    Spec("/proposals/{obj_id}/delete", "proposal", _owned(Proposal), lambda o: _proposal_name(o), lambda o: f"/proposals/{o.id}", _crumb("proposal"), "제안 건"),
+    Spec("/proposals/{obj_id}/delete", "proposal", _owned(Proposal), lambda o: _proposal_name(o), lambda o: f"/proposals/{o.id}", _crumb("proposal"), "제안"),
     Spec("/reports/{obj_id}/delete", "report", _owned(Report), lambda o: _report_name(o), lambda o: f"/reports/{o.id}",
          _crumb("report"), "업무 보고"),  # 만든 사람과 관리자만 (2026-11-27 사용자 결정, 설계 §5.4b 를 바꿈)
     Spec("/files/{obj_id}/delete", "solution_file", _load_file, lambda o: o.original_name, lambda o: f"/solutions/{o.solution_id}",
