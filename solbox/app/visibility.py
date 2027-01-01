@@ -123,6 +123,13 @@ def visible(model, viewer: Viewer | None):
     return or_(*conds)
 
 
+def could_see(viewer: Viewer | None):
+    """지운 팀 공유 기록의 보기 조건: 삭제 기록에 남은 칸 값(`DeletionLog.snapshot`)을 받아 `visible` 과 같은 답을 내는 함수. 지울 때의 팀과 만든 사람으로 본다."""
+    if viewer is None:
+        return lambda was: True
+    return lambda was: was.get("team_id") in (None, viewer.team_id) or was.get("created_by_id") == viewer.user_id
+
+
 def _scoped_codes() -> dict[str, type]:
     from app import ontology
 

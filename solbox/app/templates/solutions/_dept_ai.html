@@ -1,0 +1,26 @@
+{# 솔루션 상세의 "본부 영업기회에서 찾기" (AI ②): 이 솔루션을 붙일 만한 본부 영업기회 초안. 반영·버리기는 본부 영업기회 상세와 같은 경로.
+   찾은 것이 있거나 찾는 중이면 왼쪽 칸, 아니면 "더 보기" 안에 둔다. 값: dv, aig, job #}
+<section class="card stack" id="dept-ai" aria-labelledby="h-dept-ai">
+  <div class="card-head"><h2 id="h-dept-ai">본부 영업기회에서 찾기{% if dv.drafts %} <span class="count">{{ dv.drafts | length }}</span>{% endif %}</h2>
+    <form method="post" action="/solutions/{{ solution.id }}/dept-search" class="head-actions"><button type="submit" class="small"{% if job %} disabled aria-disabled="true"{% else %}{{ ai_attrs(aig, "dept-search-note") }}{% endif %}>본부 건 찾기</button></form></div>
+  {% call ai_note(aig, id="dept-search-note") %}본부 영업기회 상세에서 후보를 직접 붙일 수도 있어요.{% endcall %}
+  {% if job %}
+    <p class="muted" role="status">본부 건을 찾는 중이에요 (보통 1분 안에). 끝나면 여기에 초안이 보여요.</p>
+    {% set position, next = dv.position, "/solutions/" ~ solution.id ~ "#dept-ai" %}
+    {% if user.role == "admin" or job.requester_id == user.id %}{% include "jobs/_status.html" %}{% endif %}
+  {% endif %}
+  {% if dv.drafts %}
+  <div class="ai-draft"><p class="ai-line"><b>{{ ont.AI_UNCHECKED }}</b> <span class="muted">이름이 짧아 짐작이니 확인한 뒤 "반영"하면 그 본부 건의 업셀링 후보로 저장돼요.</span></p>
+  <ul class="rel-list dept-ai-list">
+    {% for d, x in dv.drafts %}
+    <li><span class="rel-main"><a href="/dept-opportunities/{{ d.id }}">{{ d.name or d.code }}</a></span>
+      <small class="muted">{% if d.client %}{{ d.client }}{% endif %}{% if d.amount %}{{ " · " if d.client }}{{ dv.money.format_amount(d.amount) }}{% endif %}</small>
+      {% if x.reason %}<small class="muted rel-note">“{{ x.reason }}”</small>{% endif %}
+      <span class="sr-only">확신</span>{{ pill("confidence", x.confidence) }}
+      <form method="post" action="/dept-opportunities/{{ d.id }}/suggestions/{{ solution.id }}/apply" class="dept-inline"><button type="submit" class="small" aria-label="{{ d.name or d.code }} 반영">반영</button></form>
+      {{ confirm_link("/dept-opportunities/" ~ d.id ~ "/suggestions/" ~ solution.id ~ "/discard", "버리기", "이 AI 추천을 버릴까요?", cls="ghost small", aria=(d.name or d.code) ~ " AI 추천 버리기") }}
+    </li>
+    {% endfor %}
+  </ul></div>
+  {% elif not job %}<p class="muted">아직 찾은 본부 건이 없어요. {% if aig and aig.blocked %}AI가 켜지면 "본부 건 찾기"로 찾을 수 있어요.{% else %}"본부 건 찾기"를 눌러 보세요.{% endif %}</p>{% endif %}
+</section>

@@ -44,7 +44,7 @@ def test_name_only_twin_is_asked_not_created(user_client, db, settings):
     s = db.scalar(select(ContactSuggestion))
     assert s.field == "person" and "010-9999-0000" in s.new_value and len(db.scalars(select(Contact)).all()) == 1
     page = user_client.get("/ai/inbox").text
-    assert "같은 사람: 정보 반영" in page and "다른 사람: 새 담당자로 추가" in page
+    assert "같은 사람: 정보 반영" in page and "다른 사람: 새 담당자로 만들기" in page
     r = user_client.post(f"/contacts/suggestions/{s.id}/new", data={"back": "/ai/inbox"}, follow_redirects=False)
     assert nloc(r) == "/ai/inbox?notice=contact_suggestion_new"
     twin = db.scalar(select(Contact).where(Contact.id != p.id))

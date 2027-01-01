@@ -63,7 +63,7 @@ def test_need_shows_same_field_solutions_and_says_it_is_by_field(user_client, db
     html = card(user_client.get(f"/needs/{w.na.id}").text)
     assert html.index("냉방 최적화") < html.index("가 냉방 진단")  # 많이 진행된 단계가 먼저
     assert all(x not in html for x in ("멈춘 냉방", "분야 없는 것", "냉방 리서치 자료"))
-    assert "같은 분야(가상 냉방)" in html and "내용까지 견준 것은 아니니" in html and "분야가 비어 견주지 못한 솔루션이 1개" in html
+    assert "같은 분야(가상 냉방)" in html and "내용까지 견준 것은 아니에요" in html and "분야가 비어 견주지 못한 솔루션이 1개" in html
     assert f"/opportunities/new?customer_id={w.a.id}&amp;need_id={w.na.id}&amp;solution_id={w.box.id}" in html
     assert html.count("item-act") == 2 and "<script" not in html  # 결과마다 버튼 하나, 스크립트 없이
     assert "가상물류" in html and "가상제조" not in html  # 같은 분야의 니즈가 있는 다른 고객 (풀린 니즈는 세지 않는다)
@@ -124,7 +124,7 @@ def test_solution_shows_customers_not_yet_proposed(user_client, db, w):
     assert html.index("가상병원") < html.index("가상제조") and "가상물류" not in html
     assert "병동이 더워요" in html and "활동 기록에서 이야기했어요" in html
     assert "이미 제안한 고객 1곳은 뺐어요" in html and "이어지지 않은 니즈가 1건" in html and "견주지 못한 니즈가 1건" in html
-    assert "니즈는 분야로만 맞춘 것이니" in html and "내가 볼 수 있는 것만" in html
+    assert "분야로만 맞췄으니" in html and "내가 볼 수 있는 것만" in html
     assert f"/opportunities/new?customer_id={w.a.id}&amp;need_id={w.na.id}&amp;solution_id={w.box.id}" in html
     assert f"/proposals/new?customer_id={w.c.id}&amp;solution_id={w.box.id}" in html  # 니즈가 없으면 그 고객에게 바로 제안
 

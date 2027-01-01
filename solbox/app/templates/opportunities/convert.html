@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, save_bar %}
-{% block title %}{{ josa(ont.label("project"), "으로/로") }} 전환{% endblock %}
+{% block title %}{{ ont.label("project") }} 만들기{% endblock %}
 {% block content %}
-{{ page_header(ont.label("project") ~ "로 전환", crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, ont.label("project") ~ "로 전환"), sub=opp.name) }}
+{{ page_header(ont.label("project") ~ " 만들기", crumbs=ui.crumbs("opportunity", opp.name, "/opportunities/" ~ opp.id, ont.label("project") ~ " 만들기"), sub=opp.name) }}
 {{ form_error(error) }}
 <form method="post" action="/opportunities/{{ opp.id }}/convert" class="form-page">
   <section class="card stack boxed">
@@ -21,6 +21,6 @@
       {% if not projects %}<p class="muted">이을 수 있는 기존 {{ josa(ont.label("project"), "이/가") }} 없어요.</p>{% endif %}
     </fieldset>
   </section>
-  {{ save_bar("/opportunities/" ~ opp.id, "전환") }}
+  {{ save_bar("/opportunities/" ~ opp.id, "저장") }}
 </form>
 {% endblock %}

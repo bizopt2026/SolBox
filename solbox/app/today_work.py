@@ -17,7 +17,7 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import follow_ups as fu_lib, money, next_step, ontology, opportunities as opps, ui
+from app import follow_ups as fu_lib, next_step, ontology, opportunities as opps, ui
 from app.models import Activity, FollowUp, Opportunity, Proposal, User
 
 SOON_DAYS = fu_lib.SOON_DAYS  # 후속 조치 목록 "14일 이내" 탭과 같은 기준
@@ -25,9 +25,10 @@ NEXT_SHOWN = 5  # 홈 맨 위 "지금 할 일" 하나 아래에 보이는 줄 (�
 TODAY_SHOWN, SOON_SHOWN = 1 + NEXT_SHOWN, NEXT_SHOWN
 MANY_LATE = 5  # 맨 위 하나를 빼고도 이만큼 밀렸으면 아래 구역은 "밀린 일 n건"
 ALL_SHOWN = 100  # "모두 보기"에서도 이만큼까지
-CONTINUE_SHOWN = 3
+CONTINUE_SHOWN = 20  # 접힌 줄 "만들던 것" 안의 제안
 VIEWS = ("mine", "team", "all")  # 첫 번째가 기본
 LATE, TODAY, UNDATED, SOON = range(4)  # 줄의 묶음 (보이는 순서)
+PAST_SAYS = {"close": "예상 수주일이 지났어요", "due": "적어 둔 날짜가 지났어요"}  # 영업기회 줄에서 무엇이 지났는지
 KIND_FOLLOW_UP, KIND_OPPORTUNITY = "후속 조치", ontology.label("opportunity")
 
 
@@ -96,11 +97,10 @@ def _opportunity_row(o: Opportunity, detail: list[tuple[str, str, str]], touched
         badge = ui.relative_due(day, today)
     else:
         badge = ui.RelDue("연락 없음" if code == "quiet" else "날짜 없음", "")
-    said = code in ("overdue", "no_next")  # 배지와 글이 이미 말한 까닭은 되풀이하지 않는다. 예상 수주일·소식 없음은 숫자가 든 글을 남긴다
-    passed = f"할 일은 비었고 적어 둔 날짜가 {(today - day).days}일 지났어요" if code == "no_next" and group == LATE and day == due else ""  # "6일 지남"만으로는 무엇이 지났는지 모른다
+    past = "" if group != LATE else "close" if day == o.expected_close and code in ("close_past", "no_next") else "due"  # 무엇이 지났는지 (모양 규칙 7-9: "6일 지남"만으로는 모른다)
     return {"type": "opportunity", "group": group, "day": day, "due": badge, "opp": o, "code": code, "title": o.next_step or "", "act": None,
-            "why": [t for c, _, t in detail if not (said and c == code)], "passed": passed, "since": touched if group == UNDATED else day,
-            "amount": money.format_amount(o.amount), "mine": o.owner_user_id == user.id,
+            "past": past, "passed": PAST_SAYS.get(past, "") or (detail[codes.index("quiet")][2] if code == "quiet" else ""), "since": touched if group == UNDATED else day,
+            "mine": o.owner_user_id == user.id,
             "team": user.team_id is not None and opps.team_id_of(o) == user.team_id, "size": o.amount or 0, "ai": 0}
 
 
@@ -112,13 +112,12 @@ def _say(db: Session, user: User, rows: list[dict], today: date) -> None:
         r["title"], r["act"] = next_step.todo_line(r["opp"], steps.get(r["opp"].id), r["code"])
         r["step"] = step = steps.get(r["opp"].id)
         r["second"] = step.secondary if step is not None and r["act"] is step.primary and step.secondary is not None and not step.secondary.post else None  # 맨 위 "지금 할 일" 의 옆 글자 버튼
-        who = r["opp"].customer.name if r["opp"].customer is not None else ""
-        r["source"] = " · ".join(x for x in (r["opp"].name, who if who not in r["opp"].name else "", r["amount"], *r["why"]) if x)  # 고객 이름이 건 이름에 들어 있으면 되풀이하지 않는다
+        r["source"] = r["opp"].name  # 줄 아래 글은 이름과 무엇이 지났는지만. 고객·금액·다른 까닭은 누르면 열리는 상세에 (모양 규칙 7-9 가)
         r["short"] = next_step.STALE_SAY[r["code"]][1] if r["code"] in next_step.STALE_SAY else r["act"].label
 
 
 def build(db: Session, user: User, today: date, view: str = "mine", every_row: bool = False) -> dict:
-    """홈 "오늘 할 일" 카드에 그릴 것: {"today", "soon", "today_n", "soon_n", "counts", "stale_n", …}. 건수는 모두 보는 사람의 범위 안이다.
+    """홈 "오늘 할 일" 카드에 그릴 것: {"today", "soon", "today_n", "soon_n", "counts", …}. 건수는 모두 보는 사람의 범위 안이다.
     `every_row` 는 "모두 보기" (`ALL_SHOWN` 까지)."""
     from app import opportunity_ai
 
@@ -145,7 +144,6 @@ def build(db: Session, user: User, today: date, view: str = "mine", every_row: b
         "counts": {v: sum(1 for r in every if r["group"] != SOON and picks[v](r)) for v in VIEWS},  # 탭의 수: 누르면 나오는 "오늘 할 일 n건" 과 같다
         "any": bool(every), "others_soon": view == "mine" and sum(1 for r in every if r["group"] == SOON) > len(soon_rows), "has_team": user.team_id is not None,
         "ai_n": sum(pending.values()),  # 진행 중 영업기회의 반영 대기 AI 제안 (챙길 것 칩이 다시 묻지 않게)
-        "stale_n": sum(1 for o in rows if detail[o.id]),  # 성과 줄의 "챙겨야 할 건" (목록의 같은 걸러 보기와 같은 수)
         "unlinked": [f for f in follow_ups if f["owner_user_id"] is None],  # 담당 계정이 없는 후속 조치: "내 할 일" 탭이 받기를 권한다
         "follow_ups_n": len(follow_ups), "late_n": sum(1 for r in now_rows if r["group"] == LATE),  # 제목 밑 한 문장 (지금 보는 목록과 같은 셈)
         "overdue_n": sum(1 for r in picked if r["type"] == "follow_up" and r["fu"]["overdue"]),
@@ -153,18 +151,29 @@ def build(db: Session, user: User, today: date, view: str = "mine", every_row: b
 
 
 def next_rows(todo: dict) -> dict:
-    """홈 맨 위 하나를 뺀 다음 줄들: {"title", "count", "rows", "more"}. 많이 밀렸으면 밀린 것만 오래된 순으로, 오늘 것이 남았으면 그다음 할 일, 없으면 곧 할 일.
-    `more` 는 다섯 줄에 못 든 밀린 일의 수다 (다른 것은 "모두 보기"가 맡는다)."""
+    """홈 맨 위 하나를 뺀 다음 줄들: {"title", "count", "rows"}. 많이 밀렸으면 밀린 것만 오래된 순으로, 오늘 것이 남았으면 그다음 할 일, 없으면 곧 할 일.
+    가려진 줄이 있으면 제목 옆에 건수를 말하고, 누를 곳은 "모두 보기" 하나다 (모양 규칙 7-9 나)."""
     rest, late = todo["today"][1:], todo["late_n"] - (1 if todo["today"] and todo["today"][0]["group"] == LATE else 0)
     if late >= MANY_LATE:
-        return {"title": f"밀린 일 {late}건", "count": None, "rows": rest[:NEXT_SHOWN], "more": late - NEXT_SHOWN}
+        return {"title": f"밀린 일 {late}건", "count": None, "rows": rest[:NEXT_SHOWN]}
     if rest:
-        return {"title": "그다음 할 일", "count": None, "rows": rest[:NEXT_SHOWN], "more": 0}
-    return {"title": "곧 할 일", "count": None, "rows": todo["soon"][:NEXT_SHOWN], "more": 0}
+        return {"title": "그다음 할 일", "count": _count(todo["today_n"] - 1), "rows": rest[:NEXT_SHOWN]}
+    return {"title": "곧 할 일", "count": _count(todo["soon_n"]), "rows": todo["soon"][:NEXT_SHOWN]}
 
 
-def my_proposals(db: Session, user: User, limit: int = CONTINUE_SHOWN) -> list[Proposal]:
-    """내가 만들던(만든 사람이 나이고 PPT 를 아직 만들지 않은) 제안, 최근 고친 순. 다른 사람이 만든 것은 넣지 않는다."""
-    stmt = (select(Proposal).where(Proposal.created_by_id == user.id, Proposal.status != ontology.PROPOSAL_STATUS_DECK)
+def _count(n: int) -> str | None:
+    return f"{n}건" if n > NEXT_SHOWN else None  # 다 보이면 세지 않아도 안다
+
+
+def said_proposals(todo: dict) -> set[int]:
+    """홈의 큰 글이나 그 밑 줄이 이미 권하는 제안의 번호 (`/proposals/{번호}` 로 가는 버튼). "만들던 것" 에 또 적지 않는다."""
+    hrefs = [r["act"].href for r in [*todo["today"][:1], *next_rows(todo)["rows"]] if r.get("act") is not None]
+    ids = [h.removeprefix("/proposals/").split("/")[0].split("?")[0].split("#")[0] for h in hrefs if h.startswith("/proposals/")]
+    return {int(i) for i in ids if i.isascii() and i.isdecimal()}
+
+
+def my_proposals(db: Session, user: User, limit: int = CONTINUE_SHOWN, skip: set[int] = frozenset()) -> list[Proposal]:
+    """내가 만들던(만든 사람이 나이고 PPT 를 아직 만들지 않은) 제안, 최근 고친 순. 다른 사람이 만든 것과 `skip` 은 넣지 않는다."""
+    stmt = (select(Proposal).where(Proposal.created_by_id == user.id, Proposal.status != ontology.PROPOSAL_STATUS_DECK, Proposal.id.not_in(skip))
             .options(selectinload(Proposal.customer)).order_by(Proposal.updated_at.desc(), Proposal.id.desc()).limit(limit))
     return list(db.scalars(stmt))

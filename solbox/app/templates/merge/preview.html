@@ -68,7 +68,7 @@
   <label class="check"><input type="checkbox" name="confirm" value="1" required> 되돌릴 수 없다는 것을 알고 있어요</label>
   <div class="row savebar static">
     <button type="submit" class="primary">{{ josa("'" ~ keep.name ~ "'", "을/를") }} 남기고 {{ josa("'" ~ absorb.name ~ "'", "을/를") }} 합치기</button>
-    <a class="button" href="/{{ plural }}/{{ a.id }}">취소</a>
+    <a class="button" href="/{{ plural }}/{{ a.id }}">그만두기</a>
   </div>
 </form>
 {% else %}

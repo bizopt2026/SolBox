@@ -159,7 +159,7 @@ def test_solution_list_badges_and_filter(user_client, db):
     for name, types in (("A 솔루션", ["build"]), ("B 솔루션", ["build", "invest"]), ("C 솔루션", []), ("D 솔루션", ["lease"])):
         user_client.post("/solutions", data=_solution_form(name=name, types=types), follow_redirects=False)
     page = user_client.get("/solutions?view=table").text
-    assert "사업방식" in page and "구축형" in page and "투자형" in page and 'data-code="invest"' in page
+    assert "사업방식" in page and "<td class=\"col-sec\">구축형, 투자형</td>" in page
     for code, expect in (("build", {"A 솔루션", "B 솔루션"}), ("invest", {"B 솔루션"}), ("lease", {"D 솔루션"})):
         page = user_client.get(f"/solutions?view=table&business_type={code}").text
         assert {n for n in ("A 솔루션", "B 솔루션", "C 솔루션", "D 솔루션") if f">{n}</a>" in page} == expect, code

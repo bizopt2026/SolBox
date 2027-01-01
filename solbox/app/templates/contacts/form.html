@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields, form_token %}
-{% block title %}담당자 {{ "수정" if person else "추가" }}{% endblock %}
+{% block title %}담당자 {{ "고치기" if person else "만들기" }}{% endblock %}
 {% block content %}
-{{ page_header("담당자 " ~ ("수정" if person else "추가"), crumbs=crumbs, sub=ont.label(company_code) ~ " " ~ company.name) }}
+{{ page_header("담당자 " ~ ("고치기" if person else "만들기"), crumbs=crumbs, sub=ont.label(company_code) ~ " " ~ company.name) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/contacts/" ~ person.id if person else "/contacts" }}" class="form-page">
   {% if person %}{{ rev_fields(person, conflict, "/contacts/" ~ person.id) }}{% else %}{{ form_token() }}<input type="hidden" name="{{ company_code }}_id" value="{{ company.id }}">{% endif %}

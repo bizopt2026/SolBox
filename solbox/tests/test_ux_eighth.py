@@ -28,9 +28,9 @@ def test_current_stage_is_never_skipped(user_client, db):
 
 
 def test_create_labels_follow_one_rule(user_client):
-    for url, label in (("/customers", "+ 고객 만들기"), ("/proposals", "+ 제안 만들기"), ("/opportunities", "+ 영업기회 만들기")):
-        assert label in user_client.get(url).text, url
-    assert "+ 파일 올리기" in user_client.get("/solutions").text
+    for url, label in (("/customers", "고객 만들기"), ("/proposals", "제안 만들기"), ("/opportunities", "영업기회 만들기")):
+        assert f'aria-label="{label}"' in user_client.get(url).text, url  # 목록의 만들기 버튼은 앞의 "+" 없이 (2027-01-01)
+    assert 'href="/intake/new">파일 올리기</a>' in user_client.get("/solutions").text
     page = user_client.get("/customers/new").text
     assert "고객 만들기" in page and "고객 등록" not in page
 
@@ -49,8 +49,8 @@ def test_analysis_period_sits_by_the_period_tabs(user_client, db):
 
 
 def test_follow_up_undo_notice_says_what():
-    assert notices.lookup("fu_undone.open").text.startswith("되돌렸어요: ")
-    assert notices.lookup("fu_undone.done").text.startswith("되돌렸어요: ")
+    assert notices.lookup("fu_undone.open").text == "되돌렸어요. 다시 남은 할 일이에요."
+    assert notices.lookup("fu_undone.done").text == "되돌렸어요. 다시 끝낸 일이에요."
 
 
 def test_follow_up_list_offers_mine_on_unowned_rows(user_client, db):

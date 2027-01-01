@@ -25,8 +25,8 @@ NAME_MISSING = FieldError("새 고객 이름을 적어 주세요.", "new_custome
 BOTH = "고객을 골라 두고 새 고객 이름도 적었어요. 하나만 남겨 주세요."
 REGISTERED = "이미 등록된 고객이라 새로 만들지 않고 골라 두었어요. 맞으면 아래 \"{button}\"{josa} 눌러 주세요: {name}"
 SEVERAL = "이름이 같은 고객이 여럿이에요. 맞는 고객을 골라 주세요: {name}"
-SIMILAR = "비슷한 고객이 있어요. 같은 곳이면 고르고, 아니면 \"새 고객으로 등록\"을 골라 주세요: {name}"
-PARTNER = "파트너로 등록된 이름이에요. 고객이기도 하면 \"새 고객으로 등록\"을 골라 주세요: {name}"
+SIMILAR = "비슷한 고객이 있어요. 같은 곳이면 고르고, 아니면 \"새 고객으로 만들기\"를 골라 주세요: {name}"
+PARTNER = "파트너로 등록된 이름이에요. 고객이기도 하면 \"새 고객으로 만들기\"를 골라 주세요: {name}"
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ class Draft:
 
 
 def offer(db: Session, name: str, prefix: str = "", choose: bool = True) -> Draft:
-    """이름을 미리 채운 고객 칸 (입찰 공고의 기관, 본부 건의 발주처). 비슷한 고객도 같은 이름의 파트너도 없을 때만 "새 고객으로 등록"을 골라 둔다.
+    """이름을 미리 채운 고객 칸 (입찰 공고의 기관, 본부 건의 발주처). 비슷한 고객도 같은 이름의 파트너도 없을 때만 "새 고객으로 만들기"를 골라 둔다.
     `choose=False`: 골라 두지 않는다 (AI가 계약서에서 읽은 이름은 사람이 보고 고른다)."""
     name = (name or "").strip()[:NAME_MAX]
     if not name_key(name, Customer):
@@ -82,7 +82,7 @@ def read(db: Session, pick: str, name: str, seen: str, field: str = "customer_id
                      error=FieldError(text.format(name=ask.choices[0][1] if one else name, button=button, josa=korean.josa(button, "을/를")[len(button):]), field), prefix=prefix)
     if (ask.choices or ask.partner) and not (pick == new and name == seen):
         return Draft("", name, ask, error=FieldError((SIMILAR if ask.choices else PARTNER).format(name=", ".join(n for _i, n in ask.choices[:3]) or ask.partner), field), prefix=prefix)
-    if not pick and name == seen:  # "새 고객으로 등록"을 골라 둔 것을 사람이 풀었다: 고객을 고르지 않은 것이다
+    if not pick and name == seen:  # "새 고객으로 만들기"를 골라 둔 것을 사람이 풀었다: 고객을 고르지 않은 것이다
         return Draft("", name, ask, prefix=prefix)
     return Draft(new, name, ask, wanted=True, prefix=prefix)
 

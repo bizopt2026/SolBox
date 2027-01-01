@@ -11,7 +11,7 @@
       <option value="">전체</option>
       {% for code, name in kinds.items() %}<option value="{{ code }}"{% if kind == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
     </select>
-    <noscript><button type="submit" class="small">적용</button></noscript>
+    <noscript><button type="submit" class="small">보기</button></noscript>
   </form>
 </div>
 {% if rows %}

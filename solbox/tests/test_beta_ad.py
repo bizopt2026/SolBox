@@ -410,7 +410,7 @@ def _groups(html):
     for m in re.finditer(r'<details class="group-sec"[^>]*>(.*?)</details>', html, re.S):
         body = m.group(1)
         head = re.search(r'<b class="group-name[^"]*">(.*?)</b> <span class="group-count">(.*?)</span>', body)
-        out.append((head.group(1), head.group(2), re.findall(r'class="row-title">(.*?)</a>', body)))
+        out.append((head.group(1), head.group(2), re.findall(r'class="row-title"[^>]*>(.*?)</a>', body)))
     return out
 
 
@@ -464,8 +464,8 @@ def test_group_is_collapsible_details_open_without_js_and_same_row_markup(user_c
     html = user_client.get("/solutions?view=table&group=field").text
     assert html.count('<details class="group-sec" open') == 4
     flat = user_client.get("/solutions?view=table").text
-    assert 'class="list-table grouped"' in html and html.count('class="row-title"') == 5 == flat.count('class="row-title"')
-    assert 'class="row-meta"' in html  # 좁은 화면 카드 줄 (같은 title_cell)
+    assert 'class="list-table line-table grouped"' in html and html.count('class="row-title"') == 5 == flat.count('class="row-title"')
+    assert html.count('class="lt-low"') == 5  # 휴대폰의 둘째 줄 (같은 line_cell)
 
 
 def test_group_with_filters_search_and_sort(user_client, db):
@@ -554,7 +554,7 @@ def test_group_headings_and_list_escape_html(user_client, admin_client, db):
 
 def test_empty_solution_list_with_group_still_ok(user_client):
     r = user_client.get("/solutions?view=table&group=field")
-    assert r.status_code == 200 and "아직 등록된 솔루션이 없어요" in r.text
+    assert r.status_code == 200 and "아직 솔루션이 없어요" in r.text
 
 
 def test_list_shows_field_column(user_client, db):

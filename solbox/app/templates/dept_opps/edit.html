@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, save_bar, rev_fields %}
-{% block title %}{{ ont.label("dept_opportunity") }} 수정{% endblock %}
+{% block title %}{{ ont.label("dept_opportunity") }} 고치기{% endblock %}
 {% block content %}
 {% set url = "/dept-opportunities/" ~ d.id %}
-{{ page_header(ont.label("dept_opportunity") ~ " 수정", crumbs=ui.crumbs("dept_opportunity", d.name or d.code, url, "수정"), sub=d.name or d.code) }}
+{{ page_header(ont.label("dept_opportunity") ~ " 고치기", crumbs=ui.crumbs("dept_opportunity", d.name or d.code, url, "고치기"), sub=d.name or d.code) }}
 {{ form_error(error) }}
 <form method="post" action="{{ url }}/edit" class="form-page">
   {{ rev_fields(d, conflict, url) }}

@@ -92,7 +92,7 @@ def can_delete(user: User, obj) -> bool:
 
 def ensure_can_delete(user: User, obj) -> None:
     if not can_delete(user, obj):
-        raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있어요.")
+        raise HTTPException(status_code=403, detail="내가 만든 것만 지울 수 있어요.")
 
 
 NEXT_LIMIT = 40_000  # 로그인 뒤 돌아갈 주소의 최대 길이 (활동 기록 `?text=` 4,000자를 퍼센트 인코딩한 길이를 넉넉히 덮는다)

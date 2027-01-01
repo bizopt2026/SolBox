@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, form_error, text_field, select_field, field_shell, check_picker, save_bar, rev_fields, form_token, dup_warning, bt_picker, later, known, fold %}
 {% from "_new_customer.html" import customer_row, known_customer %}
-{% block title %}{{ ont.label("opportunity") }} {{ "수정" if opp else "만들기" }}{% endblock %}
+{% block title %}{{ ont.label("opportunity") }} {{ "고치기" if opp else "만들기" }}{% endblock %}
 {% block content %}
 {% set label = ont.label("opportunity") %}
-{{ page_header(label ~ " " ~ ("수정" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "수정" if opp else "만들기"), sub=(opp.name if opp else none)) }}
+{{ page_header(label ~ " " ~ ("고치기" if opp else "만들기"), crumbs=ui.crumbs("opportunity", opp.name if opp else none, ("/opportunities/" ~ opp.id) if opp else none, "고치기" if opp else "만들기"), sub=(opp.name if opp else none)) }}
 {{ form_error(error) }}
 <form method="post" action="{{ "/opportunities/" ~ opp.id if opp else "/opportunities" }}" class="form-page ask">
   {% if opp %}{{ rev_fields(opp, conflict, "/opportunities/" ~ opp.id) }}{% else %}{{ form_token() }}{% endif %}
   {% if source %}{# 다른 기록에서 만들기 (app/opportunity_sources.py): 저장하면 그 기록과 이어진다 #}<input type="hidden" name="{{ source.param }}" value="{{ source.id }}">
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 만들면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>
   {% elif from_needs %}<p class="from-note">{{ ont.label("customer_need") }} <a href="/needs/{{ from_needs[0].id }}">{{ ui.first_line(from_needs[0].content, 40) }}</a>{% if from_needs | length > 1 %} 외 {{ from_needs | length - 1 }}건{% endif %}에서 이어서 만들어요.</p>{% endif %}
-  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
+  {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 만들기") }}
   {% if handover %}<div class="dup-warning notice" role="alert" data-handover="1">{# 담당을 다른 팀으로 바꾸면 내가 볼 수 없게 된다: 저장하기 전에 한 번 묻는다 #}
     <p><b>다른 팀으로 넘기면 내 목록에서 사라져요.</b> {{ handover }}님에게 넘길까요?</p>
     {% if dup_ok %}<input type="hidden" name="confirm_dup" value="1">{% endif %}
@@ -70,6 +70,7 @@
   {% endset %}
   {{ fold("이어진 것", "고객 니즈 · 솔루션 · 담당자", links, ["고객 니즈 " ~ picked_needs ~ "건" if picked_needs else "", "솔루션 " ~ picked_sols ~ "개" if picked_sols else "", "담당자 " ~ picked_people ~ "명" if picked_people else ""] | select | list,
     ("need_ids", "solution_ids", "contact_ids"), error, open=seen or more, id="links") }}
+  {% set winning = opp.stage == ont.OPPORTUNITY_STAGE_WON %}
   {% set won %}
     <input type="hidden" name="win" value="1">
     <p class="muted help">{{ ont.GOAL_METRIC_RULES.won }}</p>
@@ -81,10 +82,11 @@
       <label class="check"><input id="f-joint_win" type="checkbox" name="joint_win" value="on"{% if form.joint_win %} checked{% endif %}{% if err %} aria-invalid="true" aria-describedby="e-joint_win"{% else %} aria-describedby="h-joint_win"{% endif %}> 공동 수주예요</label>
       {% endcall %}
       {{ text_field(ont.prop("opportunity", "joint_with"), "joint_with", form.joint_with, error=error, placeholder="예: 함께한 팀이나 회사") }}
+      {% if winning %}<div class="fld wide"><label for="f-note">{{ ont.prop("opportunity", "close_note") }}</label><textarea id="f-note" name="note" rows="3" maxlength="{{ note_max }}">{{ form.close_note }}</textarea></div>{% endif %}{# 수주로 바꾸는 화면에서 옮겨 온 자리 (모양 규칙 7-9 가). 저장 칸은 사유 메모 그대로 #}
     </div>
   {% endset %}
-  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주", won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
-    "공동 수주" if form.joint_win else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
+  {{ fold("수주 확정 (품의 결재)", "품의 결재일 · 수주 금액 · 품의 근거 · 공동 수주" ~ (" · " ~ ont.prop("opportunity", "close_note") if winning else ""), won, ["결재일 " ~ (form.won_approved_on | kdate_text) if form.won_approved_on else "", "금액 " ~ (form.won_amount | amount_text) if form.won_amount else "", "품의 근거" if form.won_approval_ref else "",
+    "공동 수주" if form.joint_win else "", ont.prop("opportunity", "close_note") if winning and form.close_note else ""] | select | list, ("won_approved_on", "won_amount", "won_approval_ref", "joint_win", "joint_with"), error, open=seen, id="win") }}
   </div>
   <p class="after-save">저장하면 {{ label }} 화면으로 돌아가요.</p>
   {% else %}

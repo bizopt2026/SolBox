@@ -230,7 +230,7 @@ def test_home_overdue_badge_and_bulk_take(user_client, db):
     db.add(a); db.commit()
     assert "건 모두 받기</button>" not in user_client.get("/?opp=all").text  # 한 번에 받기는 "내 할 일" 탭에서만 (2027-01-01)
     assert "기한이 지난 일 1건" in user_client.get("/?opp=all").text  # 모두 보기의 제목 밑 한 줄
-    assert '<a href="/?rows=all#h-take">보고 내 담당으로 받기</a>' in user_client.get("/").text  # 홈에서는 한 줄로 알리고
+    assert '<a href="/?rows=all">모두 보기 · 담당 없음 2</a>' in user_client.get("/").text  # 홈에서는 한 줄로 알리고
     page = user_client.get("/?rows=all").text  # 받기는 모두 보기의 "내 할 일"에서 (모양 규칙 4장 나, 2027-01-01)
     bulk = [f for f in page.split('action="/follow-ups/bulk"')[1:] if "건 모두 받기" in f.split("</form>")[0]][0].split("</form>")[0]  # 5차 F6: 담당 빈 줄·내 이름 줄을 한 띠로
     rows = page.split('aria-labelledby="h-take"')[1].split("</section>")[0]

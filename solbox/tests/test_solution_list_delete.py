@@ -44,8 +44,8 @@ def test_question_names_the_solution_and_what_goes_with_it(user_client, db):
     s = _solution(db, "조명 <제어>", _me(db), files=2, activities=3)
     page = user_client.get("/solutions?view=table").text
     ask = _asks(page)[f"/solutions/{s.id}/delete"]
-    assert ask == "‘조명 &lt;제어&gt;’ · 활동 기록 3건과의 연결이 끊겨요. 자료 파일 2건이 함께 지워져요. 이 기록에 팀 대화가 있으면 모든 팀 것이 함께 지워져요. 이미 만든 백업에는 최대 14일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요. 정말 삭제할까요?"
-    assert 'aria-label="조명 &lt;제어&gt; 삭제"' in page
+    assert ask == "‘조명 &lt;제어&gt;’ · 활동 기록 3건과의 연결이 끊겨요. 자료 파일 2건이 함께 지워져요. 이 기록에 팀 대화가 있으면 모든 팀 것이 함께 지워져요. 이미 만든 백업에는 최대 14일 동안 남을 수 있고, 마지막 백업에는 더 오래 남을 수 있어요. 정말 지울까요?"
+    assert 'aria-label="조명 &lt;제어&gt; 지우기"' in page
     assert "자료 파일 2건이 함께 지워져요" in user_client.get(f"/solutions/{s.id}/delete").text, "스크립트가 없는 확인 화면도 같은 글"
 
 

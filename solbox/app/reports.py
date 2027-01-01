@@ -8,7 +8,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 
-from app import materials, money, ontology, report_periods
+from app import materials, money, ontology, pipeline_stats, report_periods
 from app.visibility import belongs
 from app.models import (
     AIJob, Activity, Customer, CustomerNeed, FollowUp, Opportunity, OpportunityStageChange, Partner, Proposal, Report, ReportPlanItem, Solution, User,
@@ -106,8 +106,8 @@ def _aggregate(db: Session, unit: str, start: date, end: date, team_id: int | No
             "from_stage": mine[0].from_stage if mine else "", "to_stage": mine[-1].to_stage if mine else o.stage, "new": new,
             "date": (mine[-1].changed_at if mine else o.created_at).date(),
         })
-    won = _count(db, OpportunityStageChange, and_(OpportunityStageChange.to_stage == ontology.OPPORTUNITY_STAGE_WON, _in(OpportunityStageChange.changed_at, lo, hi),
-                                                  OpportunityStageChange.opportunity_id.in_(select(Opportunity.id).where(team(Opportunity)))))
+    last = [pipeline_stats.last_result(o) for o in opps]  # 한 건은 마지막 결과로 한 번: 되돌렸다가 다시 수주한 건을 두 번 세지 않는다
+    won = sum(1 for c in last if c is not None and c.to_stage == ontology.OPPORTUNITY_STAGE_WON and lo <= c.changed_at < hi)
 
     # 제안: 기간 중 만들거나 진행한(고친) 것, 제안서를 만든 것
     prop_in = and_(or_(_in(Proposal.created_at, lo, hi), _in(Proposal.updated_at, lo, hi), _in(Proposal.deck_built_at, lo, hi)), team(Proposal))

@@ -22,6 +22,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,6 +36,7 @@ NAME_MAX = 200
 TEXT_MAX = 4000
 ROWS_MAX = 200  # 한 목록의 줄 수 상한
 EXPIRY_ALERT_DAYS = 30  # 만료 며칠 전에 알릴지 (설계안 "만료 30일 전")
+WAITING_LONG_DAYS = 7  # 회신을 이만큼 넘게 기다리면 확인할 때 (상세의 다음 할 일과 같은 날수)
 NOTICE_DAYS_MAX = 3650
 
 NAME_REQUIRED = FieldError("계약 이름을 적어 주세요.", "name")
@@ -330,6 +332,22 @@ def alerts(c: Contract, today: date | None = None) -> list[Alert]:
         d = c.end_on - timedelta(days=EXPIRY_ALERT_DAYS)
         out.append(Alert(f"만료 {EXPIRY_ALERT_DAYS}일 전", d, d < today))
     return sorted(out, key=lambda a: a.day)
+
+
+class StatusNote(NamedTuple):
+    """목록의 상태 밑 작은 글: "9일째 기다림", "25일 뒤 끝남". warn = 확인할 때가 됨, ending = 종료일이 가까움."""
+    text: str = ""
+    warn: bool = False
+    ending: bool = False
+
+
+def status_note(c: Contract, today: date | None = None) -> StatusNote:
+    today = today or date.today()
+    if c.status == "waiting" and (days := waiting_days(c, today)):
+        return StatusNote(f"{days}일째 기다림", days > WAITING_LONG_DAYS)
+    if c.status in ("signed", "valid") and c.end_on and 0 <= (left := (c.end_on - today).days) <= EXPIRY_ALERT_DAYS:
+        return StatusNote("오늘 끝남" if left == 0 else f"{left}일 뒤 끝남", True, True)
+    return StatusNote()
 
 
 def amount_text(c: Contract) -> str:

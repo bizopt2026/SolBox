@@ -256,14 +256,14 @@ def test_origin_filter_counts_and_preserved_across_controls(user_client, db):
     assert "origin=research" in link and "q=" in link and "sort=name" in link and "page=" not in link
     # 검색 폼은 origin 을 숨은 칸으로 들고 간다
     assert 'name="origin" value="intake"' in page
-    stage_tabs = re.search(r'<nav class="seg" aria-label="준비 단계">.*?</nav>', page, re.S).group(0)
+    stage_tabs = re.search(r'<nav class="count-pick" aria-label="준비 단계">.*?</nav>', page, re.S).group(0)
     assert "origin=intake" in stage_tabs
 
 
-def test_origin_column_shown(user_client, db):
+def test_origin_is_told_under_the_name(user_client, db):
     _origin_world(db)
     page = user_client.get("/solutions?view=table").text
-    assert "<th class=\"col-sec\">등록 경로</th>" in page
+    assert "등록 경로</th>" not in page and page.count('title="등록 경로') >= 3  # 칸 대신 이름 밑 작은 글 (새 모양 2027-01-01)
 
 
 def test_intake_list_for_non_admin_says_own_only(user_client, admin_client):
@@ -444,7 +444,7 @@ def test_same_name_create_warns_then_confirms(user_client, db, path, label, name
     assert first.status_code == 303
     extra = {"customer_id": str(c.id)} if path == "/projects" else {}
     again = user_client.post(path, data={"name": f" {name.replace(' ', '')} ", **extra})  # 공백·표기만 다른 같은 이름
-    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 새로 만들기" in again.text
+    assert again.status_code == 200 and (f"비슷한 이름의 {label}" in again.text or f"같은 이름의 {label}" in again.text) and "기존 것 열기" in again.text and "그래도 만들기" in again.text
     assert 'name="confirm_dup" value="1"' in again.text and 'name="_tok"' in again.text and f"{path}/" in again.text
     from tests.test_beta_b import _count
 
@@ -1050,7 +1050,7 @@ def test_sort_options_match_visible_columns_and_mark_the_sorted_one(user_client,
     act.solutions = [b]
     db.commit()
     page = user_client.get("/solutions?view=table").text
-    assert "최근 활동순" in page and "최근 수정순" in page
+    assert "최근 활동순" in page and "최근 고친 순" in page
     page = user_client.get("/solutions?view=table&sort=active").text
     assert page.index("나솔") < page.index("가솔")  # 활동이 있는 줄이 위, 없는 줄이 뒤
     assert 'aria-sort="descending">최근 활동<' in page

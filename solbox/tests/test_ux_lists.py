@@ -30,18 +30,18 @@ def test_solution_list_header_count_and_register_button(user_client, db):
         db.add(Solution(name=f"S{i}", created_by_id=1))
     db.commit()
     html = user_client.get("/solutions").text
-    assert '<span class="count">3건</span>' in html
-    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in html and 'class="button primary" href="/solutions/new">+ 솔루션 만들기</a>' in html
+    assert '<span class="cp-name">전체</span> <b>3건</b>' in html  # 전체 건수는 건수 고르기가 말한다 (새 모양 2027-01-01)
+    assert '<a class="button top-up" href="/intake/new">파일 올리기</a>' in html and 'class="button primary" href="/solutions/new" aria-label="솔루션 만들기">' in html
     assert '<span class="count">검색 결과 1건</span>' in user_client.get("/solutions?q=S1").text
 
 
 def test_empty_states(user_client, db):
     html = user_client.get("/solutions").text
-    assert "아직 등록된 솔루션이 없어요." in html and "<table" not in html
+    assert "아직 솔루션이 없어요." in html and "<table" not in html
     db.add(Solution(name="A", created_by_id=1))
     db.commit()
     assert "조건에 맞는 항목이 없어요." in user_client.get("/solutions?q=zzz").text
-    assert "아직 등록된 고객이 없어요." in user_client.get("/customers").text
+    assert "아직 고객이 없어요." in user_client.get("/customers").text
     assert "아직 만든 제안이 없어요." in user_client.get("/proposals").text
 
 

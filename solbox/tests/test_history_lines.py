@@ -1,7 +1,8 @@
 """이력 표시 정리 (2027-01-01): 상세 화면의 연결 이력과 니즈의 상태·영업기회 이력이 줄을 고르고 세는 규칙."""
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from app import history, link_history, ontology, visibility
 from app.models import Activity, Contract, CustomerNeed, CustomerNeedChange, DeptOpportunity, LinkChange, Partner, Report, ReportPlanItem, Solution
@@ -209,3 +210,120 @@ def test_every_record_with_a_viewing_rule_that_can_be_linked_is_covered():
     team = {code for code, m in visibility._scoped_codes().items() if code in _linkable()}
     assert team | {"report_item"} == set(FILTERED_CODES)
     assert set(_linkable()) - set(FILTERED_CODES) == {"bm", "contact", "customer", "customer_need", "dept_opportunity", "initiative", "partner", "solution", "strategy"}
+
+
+def _info(page: str) -> str:
+    return page.split("<dt>고친 날</dt>")[0].rsplit("<dl", 1)[1]
+
+
+def test_need_screen_follows_the_hidden_link(app, db, five):
+    """볼 수 없는 영업기회에 묶이고 풀릴 때 함께 바뀐 상태 줄과 고친 사람도 그 줄을 따른다. 사람이 직접 바꾼 것은 그대로 보인다."""
+    from app import needs as needs_lib
+
+    n = CustomerNeed(position=0, customer_id=five["cust"].id, content="새 니즈", status="new")
+    _by(db, five["lee"], lambda: db.add(n))
+    url, other = f"/needs/{n.id}", five["B"]["opportunity"]
+    kim, park = _login(app, "kim"), _login(app, "park")
+
+    def bind():
+        n.opportunity_id = other.id
+        needs_lib.mark_bound(n)
+
+    _by(db, five["park"], bind)
+    assert n.status == "reviewing"
+    seen, hidden = park.get(url).text, kim.get(url).text
+    assert "검토 중" in _history(seen) and "B팀" in _history(seen) and "박비팀" in _info(seen)
+    assert "검토 중" not in _history(hidden) and "박비팀" not in _history(hidden) and "박비팀" not in _info(hidden)
+    _by(db, five["park"], lambda: setattr(n, "opportunity_id", None))  # 풀기
+    seen, hidden = park.get(url).text, kim.get(url).text
+    assert "박비팀" in _history(seen) and "박비팀" in _info(seen)
+    assert "박비팀" not in _history(hidden) and "박비팀" not in _info(hidden)
+    for r in db.query(CustomerNeedChange):  # 5분 전에 있던 일로: 이어서 하는 저장은 따로 한 저장이다
+        r.changed_at -= timedelta(minutes=5)
+    db.commit()
+    _by(db, five["park"], lambda: setattr(n, "status", "hold" if "hold" in needs_lib.STORED_STATUSES else needs_lib.STORED_STATUSES[-1]))  # 직접 바꿈
+    hidden = kim.get(url).text
+    assert _history(hidden).count("박비팀") == 1 and "박비팀" in _info(hidden)
+
+
+def _meta(page: str) -> str:
+    return page.split('aria-label="기록 정보"')[1].split("</section>")[0]
+
+
+@pytest.fixture
+def saves(app, db):
+    """한 니즈에 저장 셋: 이에이가 상태를 바꾸고, 박비팀이 상태와 B팀 영업기회를 함께 바꾼다. (세 번째는 시험마다)"""
+    w = _world(app, db)
+    w["park"].name, w["lee"].name = "박비팀", "이에이"
+    n = CustomerNeed(position=0, customer_id=w["cust"].id, content="공용니즈")
+    db.add(n)
+    db.commit()
+    db.query(CustomerNeedChange).delete()
+
+    def save(who, minutes, **values):
+        """`who` 가 `minutes` 분에 한 번 저장한 것으로 남긴다."""
+        seen = {r.id for r in db.query(CustomerNeedChange)}
+        _by(db, who, lambda: [setattr(n, k, v) for k, v in values.items()])
+        when = datetime(2026, 12, 1, 9, minutes)
+        for r in db.query(CustomerNeedChange):
+            if r.id not in seen:
+                r.changed_at = when
+        db.execute(update(CustomerNeed).where(CustomerNeed.id == n.id).values(updated_at=when, updated_by_id=who.id))
+        db.commit()
+        db.expire_all()
+
+    save(w["lee"], 1, status="resolved")
+    save(w["park"], 2, status="reviewing", opportunity_id=w["B"]["opportunity"].id)
+    return w | {"need": n, "save": save}
+
+
+def _need_page(app, w, who):
+    return _login(app, who).get(f"/needs/{w['need'].id}").text
+
+
+def test_need_lines_saved_together_while_linked(app, db, saves):
+    page = _need_page(app, saves, "kim")
+    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친 사람" not in _meta(page)
+    saves["kim"].view_all_teams = True
+    db.commit()
+    page = _need_page(app, saves, "kim")
+    assert _history(page).count("박비팀") >= 2 and "B팀" in _history(page) and "박비팀" in _meta(page)
+
+
+def test_need_lines_saved_together_after_unlinking(app, db, saves):
+    saves["save"](saves["park"], 3, status="new", opportunity_id=None)
+    page = _need_page(app, saves, "kim")
+    assert "이에이" in _history(page) and "박비팀" not in _history(page) + _meta(page) and "고친 사람" not in _meta(page)
+    saves["kim"].view_all_teams = True
+    db.commit()
+    page = _need_page(app, saves, "kim")
+    assert _history(page).count("박비팀") >= 4 and "박비팀" in _meta(page)
+
+
+def test_need_lines_of_another_save_stay(app, db, saves):
+    """같은 사람이 따로 한 저장과, 같은 때 다른 사람이 한 저장은 그대로 보인다."""
+    n = saves["need"]
+    saves["save"](saves["park"], 3, opportunity_id=None)
+    saves["save"](saves["park"], 4, status="new")
+    page = _need_page(app, saves, "kim")
+    assert _history(page).count("박비팀") == 1 and "박비팀" in _meta(page), "따로 한 상태 저장"
+    saves["save"](saves["lee"], 2, status="resolved")
+    db.refresh(n)
+    page = _need_page(app, saves, "kim")
+    assert _history(page).count("이에이") == 2 and "이에이" in _meta(page), "같은 때라도 다른 사람의 저장"
+
+
+def test_need_lines_of_my_own_team_stay(app, saves):
+    saves["save"](saves["park"], 3, status="new", opportunity_id=None)
+    saves["save"](saves["lee"], 5, status="reviewing", opportunity_id=saves["A"]["opportunity"].id)
+    page = _need_page(app, saves, "kim")
+    assert "A팀" in _history(page) and _history(page).count("이에이") >= 3 and "박비팀" not in _history(page) and "이에이" in _meta(page)
+
+
+def test_hidden_saves_do_not_use_up_the_line_limit(app, db, saves):
+    """뺀 저장이 많아도 그 밑의 보일 줄까지 읽는다."""
+    other = saves["B"]["opportunity"].id
+    for i in range(3, 3 + visibility.HISTORY_BATCH // 2 + 1):
+        saves["save"](saves["park"], i, **({"status": "new", "opportunity_id": None} if i % 2 else {"status": "reviewing", "opportunity_id": other}))
+    page = _need_page(app, saves, "kim")
+    assert "이에이" in _history(page) and "박비팀" not in _history(page)

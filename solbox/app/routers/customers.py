@@ -7,7 +7,7 @@ from sqlalchemy import update as sql_update
 from sqlalchemy.orm import Session
 
 from app.idparse import parse_id
-from app import contact_history, customer_links, next_step
+from app import contact_history, customer_links, needs as needs_lib, next_step
 from app import contacts, ontology, opportunities as opps, origin, proposals, relations, same_company, ui
 from app import aliases as alias_utils, guards, notices
 from app.db import get_db
@@ -24,10 +24,10 @@ from app.security import can_delete, require_user
 
 router = APIRouter(prefix="/customers")
 FIELDS = ("name", "aliases", "industry", "contact", "memo")
-HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 삭제할 수 없어요. 프로젝트를 먼저 삭제해 주세요."
+HAS_PROJECTS = "이 고객에 연결된 프로젝트가 있어 지울 수 없어요. 프로젝트를 먼저 지워 주세요."
 
 
-HAS_PROPOSALS = "제안 건이 있는 고객은 삭제할 수 없어요."
+HAS_PROPOSALS = "제안 건이 있는 고객은 지울 수 없어요."
 HAS_OPPORTUNITIES = opps.HAS_OPPORTUNITIES
 
 
@@ -54,7 +54,7 @@ def _detail_page(request: Request, db: Session, user: User, customer: Customer, 
     fus = [i.obj for i in d6.items if i.obj is not None] if d6 else []
     fu_rows = fu_lib.rows(db, [(f, f.activity) for f in fus], now) if fus else []
     return render(
-        request, "customers/detail.html", status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
+        request, "customers/detail.html", need_status=needs_lib.effective_status, status_code=400 if error else 200, chat=view_for(request, db, user, "customer", customer),
         customer=customer, **rel, cards={c.key: c for c in rel["main"]}, fu_rows=fu_rows, name_needs=customer_links.same_name_needs(db, customer), ns=ns, today=now, money=money, last_contact=ui.days_ago(next_step.last_contacts(db, user, [customer.id]).get(customer.id), now),
         can_delete=can_delete(user, customer), error=error, origin=origin.view(db, user, customer), meta=ui.stamp_info(db, customer),
         history=contact_history.history(db, customer, limit=contact_history.DETAIL_LIMIT),  # 맨 위 카드라 최근 몇 건만 (재비평 F4)
@@ -75,14 +75,15 @@ def list_customers(
     now = today()
     rows, origin_tabs, origin_now = origin_filter(request, sort_rows(request, "customer", search_by_name(db, Customer, q), db=db))
     quiet_on = quiet == "1"
-    if quiet_on:  # 마지막 접촉이 기준 날수보다 오래됐거나 한 번도 없는 고객 (영업 A)
-        latest = relations.latest_activity_dates(db, "customer", [c.id for c in rows])
-        rows = [c for c in rows if latest.get(c.id) is None or (now - latest[c.id]).days > ontology.CUSTOMER_QUIET_DAYS]
+    latest = relations.latest_activity_dates(db, "customer", [c.id for c in rows])
+    quiet = [c for c in rows if latest.get(c.id) is None or (now - latest[c.id]).days > ontology.CUSTOMER_QUIET_DAYS]  # 마지막 연락이 기준 날수보다 오래됐거나 한 번도 없는 고객 (영업 A)
+    if quiet_on:
+        rows = quiet
     pg = paginate(rows, page)
     keep = [(k, v) for k, v in request.query_params.multi_items() if k not in ("quiet", "page", "notice", "nt", "undo_id", "prev")]
     quiet_href = "/customers" + (f"?{urlencode(keep + ([] if quiet_on else [('quiet', '1')]))}" if keep or not quiet_on else "")
     return render(request, "customers/list.html", pg=pg, q=q.strip(), info=row_info(db, "customer", pg.items), origin_tabs=origin_tabs, origin_now=origin_now,
-                  quiet_on=quiet_on, quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,
+                  quiet_on=quiet_on, quiet_n=len(quiet), quiet_href=quiet_href, quiet_days=ontology.CUSTOMER_QUIET_DAYS, today=now, money=money,
                   open_opps=opps.open_by_customer(db, [c.id for c in pg.items]),
                   proposed=proposals.keywords_by_customer(db, [c.id for c in pg.items]), proposed_shown=proposals.KEYWORDS_SHOWN)
 

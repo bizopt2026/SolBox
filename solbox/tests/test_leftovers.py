@@ -86,7 +86,7 @@ def test_one_open_original_does_not_stop_the_rest(spot, monkeypatch, which):
         busy(m, paths[which])
         page = spot.delete()
     assert [p.exists() for p in paths] == [i == which for i in range(3)]
-    assert "원본 파일" in page and "아직 남아 있어요" in page and "삭제했어요. 지운 내용은" not in page
+    assert "원본 파일" in page and "아직 남아 있어요" in page and "지웠어요. 지운 내용은" not in page
     assert not (spot.folder / "자료글.md").exists()
     spot.start()
     assert not spot.folder.exists() and spot.told() == ""
@@ -94,7 +94,7 @@ def test_one_open_original_does_not_stop_the_rest(spot, monkeypatch, which):
 
 def test_nothing_left_says_deleted_and_removes_the_folder(spot):
     spot.upload(*THREE)
-    assert "삭제했어요. 지운 내용은" in spot.delete() and not spot.folder.exists()
+    assert "지웠어요. 지운 내용은" in spot.delete() and not spot.folder.exists()
 
 
 def test_linked_copies_are_refreshed_even_when_an_original_is_open(spot, monkeypatch):

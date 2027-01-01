@@ -156,7 +156,7 @@ def test_failed_opportunity_review_is_shown_on_the_briefing(user_client, db):
     db.add(AIJob(kind=oai.REVIEW_KIND, input={"opportunity_id": o.id}, status="failed", error_kind="auth", error="Invalid API key", finished_at=datetime.now()))
     db.commit()
     page = user_client.get(f"/opportunities/{o.id}").text
-    assert "AI 분석을 하지 못했어요." in page and "Invalid API key" not in page
+    assert "AI가 분석하지 못했어요." in page and "Invalid API key" not in page
 
 
 def test_delete_confirm_counts_contacts_and_does_not_repeat(admin_client, db):

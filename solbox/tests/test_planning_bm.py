@@ -68,7 +68,7 @@ def test_existing_bm_detail_shows_operation_summary(user_client, db):
     db.commit()
     assert bm_plan.op_summary(db, b) == {"projects": 1, "open": 1, "open_amount": 300_000_000, "won": 1}
     page = user_client.get(f"/bms/{b.id}").text
-    assert "운영 현황" in page and "따르는 프로젝트" in page and "3억" in page and "확대" in page
+    assert "수주한 영업기회" in page and "따르는 프로젝트" in page and "3억" in page and "확대" in page
 
 
 def test_existing_bm_form_saves_dept_and_status(user_client, db):

@@ -26,5 +26,5 @@
 {% else %}
 <div class="empty"><p class="muted">{% if q %}'{{ q }}'에 맞는 {{ josa(label, "이/가") }} 없어요.{% else %}합칠 수 있는 다른 {{ josa(label, "이/가") }} 없어요.{% endif %}</p></div>
 {% endif %}
-<p><a class="button" href="/{{ plural }}/{{ record.id }}">취소</a></p>
+<p><a class="button" href="/{{ plural }}/{{ record.id }}">그만두기</a></p>
 {% endblock %}

@@ -167,7 +167,7 @@ def test_delete_running_run_is_400(admin_client, db):
     run = ResearchRun(trigger="manual", status="running")
     db.add(run); db.commit()
     r = admin_client.post(f"/research/runs/{run.id}/delete")
-    assert r.status_code == 400 and "진행 중인 조사는 삭제할 수 없어요." in r.text
+    assert r.status_code == 400 and "진행 중인 조사는 지울 수 없어요." in r.text
     assert db.get(ResearchRun, run.id) is not None
     assert admin_client.post("/research/runs/999/delete").status_code == 404
 

@@ -1,0 +1,26 @@
+{# 상세의 새 모양 (2027-01-01, 디자인팀 모양 규칙 7-3·7-8)에서 영업기회 말고 다른 상세들이 함께 쓰는 조각. 모양은 app.css 의 .detail-look·.ki 를 그대로 쓴다 #}
+
+{# 핵심 정보: rows = [(이름, 값)] 에서 값이 있는 줄만. edit = 고치기 주소 (휴대폰에서는 제목 줄의 "고치기" 대신 여기), link = (글, 주소) 고치기가 없는 화면의 그 자리 #}
+{% macro key_info(rows, edit=none, link=none) %}
+<section class="card key-info" aria-labelledby="h-key">
+  <div class="card-head"><h2 id="h-key">핵심 정보</h2>{% if edit %}<a class="ki-edit" href="{{ edit }}">고치기</a>{% elif link %}<a class="ki-edit" href="{{ link[1] }}" target="_blank" rel="noopener noreferrer">{{ link[0] }}</a>{% endif %}</div>
+  <dl class="ki">{% for label, value in rows if value is not none and (value | string | trim) %}{{ ki_row(label, value) }}{% endfor %}{{ caller() if caller is defined }}</dl>
+</section>
+{% endmacro %}
+{% macro ki_row(label, value="", key="") %}<div class="ki-row"{% if key %} data-link="{{ key }}"{% endif %}><dt>{{ label }}</dt><dd>{{ caller() if caller is defined else value }}</dd></div>{% endmacro %}
+
+{# "더 보기" 는 화면에 하나: 안에 든 것의 이름을 접힌 줄에 적는다. 주소(#…)가 안을 가리키면 브라우저가 편다 #}
+{% macro more(names) %}
+<details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
+  <summary>더 보기 <span class="muted">{{ names | select | join(" · ") }}</span></summary>
+  <div class="more-body">{{ caller() }}</div>
+</details>
+{% endmacro %}
+
+{# 지우기: "더 보기" 안 맨 끝 (지울 수 있는 사람만). impact = delete_impact 의 글, note = 백업 안내 #}
+{% macro delete_line(path, obj, impact="", note="") %}{% from "_macros.html" import confirm_link %}
+<p class="more-delete">{{ confirm_link(path ~ "/" ~ obj.id ~ "/delete", "지우기", ask=(impact ~ " " if impact else "") ~ (note ~ " " if note else "") ~ "정말 지울까요?", cls="ghost danger") }}</p>
+{% endmacro %}
+
+{# 참고한 리서치 자료: 붙인 것이나 맞는 것이 있으면 옆 단에, 없으면 "더 보기" 안에 둔다. 부르는 쪽이 둘 중 하나만 그린다 #}
+{% macro has_materials(code, obj) %}{% set rows = material_rows(code, obj) %}{% if rows or material_matches(code, obj, []) %}1{% endif %}{% endmacro %}

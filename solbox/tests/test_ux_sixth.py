@@ -20,7 +20,7 @@ def test_home_lists_opportunity_next_steps_due_soon(user_client, db):
     _opp(db, next_step="견적 보내기", next_step_due=date.today() + timedelta(days=1))
     page = user_client.get("/?opp=all").text
     card = page.split('id="h-soon"', 1)[1].split("</section>", 1)[0]
-    assert 'data-opp="' in card and "내일" in card and "견적 보내기" in card and "한빛병원" in card
+    assert 'data-opp="' in card and "내일" in card and "견적 보내기" in card and "한빛병원" not in card
 
 
 def test_home_skips_far_or_missing_next_steps(user_client, db):

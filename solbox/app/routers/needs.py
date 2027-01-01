@@ -2,6 +2,7 @@
 니즈 한 줄을 상태·분야·메모와 함께 고객별·분야별로 본다. 활동 기록 없이 직접 추가할 수 있다. 행위 규칙은 `app/needs.py`."""
 from __future__ import annotations
 
+from datetime import date
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -23,7 +24,7 @@ from app.security import require_user
 router = APIRouter(prefix="/needs")
 
 CONTENT_REQUIRED = ui.FieldError("니즈 내용을 적어 주세요.", "content")
-CUSTOMER_REQUIRED = ui.FieldError("고객을 골라 주세요. 직접 추가하는 니즈는 등록된 고객이 있어야 해요.", "customer_id")
+CUSTOMER_REQUIRED = ui.FieldError("고객을 골라 주세요. 직접 만드는 니즈는 등록된 고객이 있어야 해요.", "customer_id")
 BAD_CUSTOMER = ui.FieldError("알 수 없는 고객이에요. 목록에서 다시 골라 주세요.", "customer_id")
 BAD_STATUS = ui.FieldError("알 수 없는 상태예요. 목록에서 다시 골라 주세요.", "status")
 GROUPS = {"customer": "고객", "field": "분야"}
@@ -143,7 +144,7 @@ def list_needs(request: Request, q: str = "", page: str = "1", status: str = "",
     counts_by_field = matching.solution_counts(db)
     plain = not (q.strip() or status_now or cid or fid or blank or bad_filter)  # 찾거나 걸러 본 목록에는 알림을 그리지 않는다 (그 조건의 수가 아니다)
     fields = need_fields.Fields(db) if blank and pg.items else None  # 분야를 안 적은 것만 볼 때: 줄마다 맞을 것 같은 분야를 권한다
-    return render(request, "needs/list.html", blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
+    return render(request, "needs/list.html", today=date.today(), blank_only=blank, picks_of={n.id: fields.suggest(n.content) for n in pg.items} if fields is not None else {},
                   gaps=matching.gaps(db, counts_by_field) if plain else [], blank_needs=matching.blank_needs(db) if plain else 0,
                   solution_counts=counts_by_field, pg=pg, q=q.strip(), tabs=tabs, status_now=status_now, groups=groups, group_now=group_now,
                   group_choices=group_links, names=names, opp_names=opp_names, searching=bool(q.strip() or status_now or cid or fid or blank or bad_filter),
@@ -189,7 +190,7 @@ def detail(need_id: int, request: Request, user: User = Depends(require_user), d
     customer = db.get(Customer, need.customer_id) if need.customer_id is not None else None
     return render(request, "needs/detail.html", picks=need_fields.Fields(db).suggest(need.content) if need.field_id is None else [], similar=need_fields.for_need(db, need), blank_needs=matching.blank_needs(db), need=need, opp=opp, customer=customer, title=title_of(need), matches=matching.for_need(db, user, need),
                   status=needs_lib.effective_status(need), source=needs_lib.source_label(need),
-                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need), **relations.page_related(db, need, user),
+                  can_delete=needs_lib.can_delete_need(user, need), meta=ui.stamp_info(db, need) | ({"editor": None} if history.last_save_hidden(db, need) else {}), **relations.page_related(db, need, user),
                   changes=history.change_rows(db, need), ns=next_step.for_needs(db, user, [need]).get(need.id))  # 상태·영업기회 이력 (2026-12-02)
 
 
@@ -272,7 +273,7 @@ def set_field(need_id: int, field_id: str = Form(""), back: str = Form(""), user
 def load_deletable(db: Session, user: User, need_id) -> CustomerNeed:
     need = get_or_404(db, CustomerNeed, need_id)
     if not needs_lib.can_delete_need(user, need):
-        raise HTTPException(status_code=403, detail="본인이 등록한 항목만 삭제할 수 있어요.")
+        raise HTTPException(status_code=403, detail="내가 만든 것만 지울 수 있어요.")
     return need
 
 

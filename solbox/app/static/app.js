@@ -438,7 +438,28 @@
       for (var up = d; up; up = up.parentElement) { if (up.tagName === "DETAILS") up.open = true; }  // 묶음 안의 항목이면 묶음도 편다 (2027-01-01)
       if (d.tagName === "DETAILS") d.scrollIntoView({ block: "start" });
     };
-    openHash();
+    // 다른 화면의 "도움말"로 왔으면 그 화면의 안내를 맨 위로 옮겨 펴 둔다 (새 모양 2027-01-01)
+    var here = document.getElementById("help-here"), moved = null;
+    var bringHere = function () {
+      var id = decodeURIComponent((location.hash || "").slice(1)), d = id && document.getElementById(id), from = null;
+      if (!here || !d || howto.indexOf(d) < 0) return false;
+      try { from = new URL(document.referrer); } catch (e) { return false; }
+      if (from.origin !== location.origin) return false;
+      var names = JSON.parse(here.getAttribute("data-names")), at = from.pathname.replace(/^\/+/, ""), best = null;
+      Object.keys(names).forEach(function (key) {
+        var on = key ? at === key || at.indexOf(key + "/") === 0 : at === "";
+        if (on && names[key][0] === id && (best === null || key.length > best.length)) best = key;
+      });
+      if (best === null) return false;
+      document.getElementById("h-here").textContent = names[best][1] + " 화면의 도움말";
+      here.appendChild(d);
+      here.hidden = false;
+      d.open = true;
+      moved = d;
+      window.scrollTo(0, 0);
+      return true;
+    };
+    if (!bringHere()) openHash();
     window.addEventListener("hashchange", openHash);
     helpFind.closest("label").hidden = false;
     var none = document.getElementById("help-find-none");
@@ -446,7 +467,7 @@
     // 용어·단계 표의 줄도 거르고, 맞는 것이 없는 구역은 숨긴다. 맞은 수를 알린다 (4차 개선: "이럴 땐 이렇게"만 걸렀다)
     var glRows = Array.prototype.slice.call(document.querySelectorAll("dl.glossary .gl-row"));
     var flowCard = document.querySelector(".help-flow"), faqCard = document.querySelector(".help-faq");
-    var folds = Array.prototype.slice.call(document.querySelectorAll("details.help-group, details.help-sec"));  // 찾는 동안만 펴고, 지우면 다시 접는다
+    var folds = Array.prototype.slice.call(document.querySelectorAll("details.help-group, details.help-sec, details.help-keys"));  // 찾는 동안만 펴고, 지우면 다시 접는다
     var countBox = document.getElementById("help-find-count");
     var keyRows = Array.prototype.slice.call(document.querySelectorAll("dl.keys > div"));  // 단축키 표도 거른다 (7차 비평 F18)
     var findSearch = document.getElementById("help-find-search");
@@ -513,22 +534,24 @@
         r.hidden = !hit;
         if (hit && q) keyHits++;
       });
-      ["h-terms", "h-stages", "h-how", "h-keys"].forEach(function (id) {
+      ["h-terms", "h-how"].forEach(function (id) {
         var el = document.getElementById(id);
         var sec = el && el.closest("section");
         if (!sec) return;
-        var shown = id === "h-how" ? hits > 0 : id === "h-keys" ? keyHits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
+        var shown = id === "h-how" ? hits > 0 || keyHits > 0 : sec.querySelector("dl.glossary:not([hidden])") !== null;
         sec.hidden = !!q && !shown;
       });
       if (flowCard) flowCard.hidden = !!q;
-      if (faqCard) faqCard.hidden = !!q;
       folds.forEach(function (g) {
         if (g.classList.contains("help-group")) g.hidden = !!q && !g.querySelector(".howto-list > details:not([hidden])");
+        if (g.classList.contains("help-keys")) g.hidden = !!q && !keyHits;
         g.open = !!q;
       });
-      if (!q) howto.forEach(function (d) { d.open = false; });
+      if (!q) howto.forEach(function (d) { d.open = d === moved; });
+      if (moved) here.hidden = !!q && moved.hidden;
       var nothing = q && hits === 0 && rowHits === 0 && keyHits === 0;
-      if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 용어·단계 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
+      if (faqCard) faqCard.hidden = !!q && !nothing;  // 못 찾았으면 자주 묻는 것을 다시 보인다
+      if (countBox) countBox.textContent = q && !nothing ? "맞는 안내 " + hits + "개 · 말 뜻 " + rowHits + "줄" + (keyHits ? " · 단축키 " + keyHits + "줄" : "") : "";  // 0건이면 아래 한 문장만
       if (none) none.hidden = !nothing;
       if (findSearch) findSearch.href = "/search?q=" + encodeURIComponent(helpFind.value.trim());
       var first = q && !nothing ? markAll(q) : null;
@@ -1157,7 +1180,7 @@
     }
     var x = flash.querySelector(".flash-x");
     if (x) x.addEventListener("click", function (e) { e.preventDefault(); hide(); });
-    if (flash.classList.contains("ok") && !reduceMotion && !flash.querySelector(".flash-undo")) setTimeout(hide, 6000);  // 되돌리기가 든 알림은 남긴다 (5차 F7)
+    // 저절로 사라지지 않는다 (2027-01-01, 모양 규칙 7-9 다): 닫거나, 다른 화면으로 가거나, 다음 일을 하면 없어진다
   })();
 
   // 되돌릴 수 없는 동작의 그 자리 되묻기: "정말 삭제할까요? [삭제] [취소]". 키보드로 쓸 수 있고(처음 초점은 취소, Esc 로 취소) 브라우저 기본 확인창을 쓰지 않는다.
@@ -1180,7 +1203,7 @@
     var no = document.createElement("button");
     no.type = "button";
     no.className = "small";
-    no.textContent = "취소";
+    no.textContent = "그만두기";
     box.appendChild(q); box.appendChild(yes); box.appendChild(no);
     trigger.hidden = true;
     var line = null;
@@ -1203,7 +1226,7 @@
     var a = e.target.closest && e.target.closest("a[data-confirm-post]");
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    askInline(a, a.dataset.ask || "정말 삭제할까요?", a.dataset.ok || "삭제", function () {
+    askInline(a, a.dataset.ask || "정말 지울까요?", a.dataset.ok || "지우기", function () {
       if (!a.dispatchEvent(new CustomEvent("confirm-post", { bubbles: true, cancelable: true }))) return; // 화면을 옮기지 않고 스스로 지우는 곳 (팀 대화)
       var f = document.createElement("form");
       f.method = "post";
@@ -1792,7 +1815,7 @@
     var isNew = function () { return /(^|:)new$/.test(sel.value); };
     name.addEventListener("input", function () {
       if (!name.value.trim()) return;
-      if (isNew()) { sel.options[sel.selectedIndex].textContent = "새 고객으로 등록: " + name.value.trim(); return; } // 고친 이름을 고르기 칸도 말한다
+      if (isNew()) { sel.options[sel.selectedIndex].textContent = "새 고객으로 만들기: " + name.value.trim(); return; } // 고친 이름을 고르기 칸도 말한다
       var made = Array.prototype.filter.call(sel.options, function (o) { return /(^|:)new$/.test(o.value); })[0];
       if (sel.value === "" && !made) return;
       sel.value = made ? made.value : "";
@@ -1850,15 +1873,28 @@
     el.addEventListener("change", function () { row.open = true; });
     row.addEventListener("toggle", function () { if (row.open && document.activeElement && row.contains(document.activeElement)) el.focus(); });
   });
-  // 수주로 바꾸기: 결재일의 해에 맞춰 어느 해 실적인지 말한다
-  (function () {
-    var day = document.querySelector(".close-form #f-won_approved_on"), say = document.getElementById("h-won_approved_on");
-    if (!day || !say) return;
-    day.addEventListener("change", function () {
-      var year = (day.value || "").slice(0, 4), now = String(new Date().getFullYear());
-      say.textContent = "적으면 " + (/^\d{4}$/.test(year) && year !== now ? year + "년" : "올해") + " 실적에 들어가요. 비워 두면 금액은 예상으로 남아요.";
-    });
-  })();
+  // 수주로 바꾸기: 금액 줄은 결재일을 적으면 펴진다 (결재일이 비면 채워 둔 금액은 저장하지 않는다). 이미 고쳐 적은 금액과 오류가 난 칸은 감추지 않는다
+  document.querySelectorAll("[data-with-day]").forEach(function (box) {
+    var day = document.getElementById(box.getAttribute("data-with-day")), field = box.querySelector("input:not([type=hidden])");
+    if (!day) return;
+    function draw() { box.hidden = !day.value && !(field && field.value !== field.defaultValue) && !box.querySelector("[aria-invalid]"); }
+    day.addEventListener("input", draw);
+    day.addEventListener("change", draw);
+    draw();
+  });
+  // 올해가 아닌 결재일이면 어느 해 실적인지 그 칸 밑에서 말한다
+  document.querySelectorAll("[data-year-of]").forEach(function (say) {
+    var day = document.getElementById(say.getAttribute("data-year-of"));
+    if (!day) return;
+    function draw() {
+      var year = day.value.slice(0, 4), other = /^[12]\d{3}$/.test(year) && year !== say.getAttribute("data-year");
+      say.textContent = other ? year + "년 실적이에요." : "";
+      say.hidden = !other;
+    }
+    day.addEventListener("input", draw);
+    day.addEventListener("change", draw);
+    draw();
+  });
   document.addEventListener("invalid", function (e) {
     for (var d = e.target.closest && e.target.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
   }, true);
@@ -2062,7 +2098,7 @@
     if (now.open) card.dataset.drop = now.field; else delete card.dataset.drop;
     h.textContent = h.title = now.label;
     h.classList.toggle("muted", !now.field);
-    var tall = live.map(function (c) { return Array.prototype.reduce.call(c.children, function (sum, x) { return sum + 62 + 26 * x.dataset.rows; }, 0); });
+    var tall = live.map(function (c) { return Array.prototype.reduce.call(c.children, function (sum, x) { return sum + 68 + 34 * x.dataset.rows; }, 0); });
     live[tall.indexOf(Math.min.apply(null, tall))].appendChild(card);
     cards.push(card);
     return card;

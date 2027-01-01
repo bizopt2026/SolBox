@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy.orm import Session
 
-from app import file_texts, guards, leftovers, materials, next_step, notices, ontology, relations, ui, workspaces as ws
+from app import file_texts, guards, leftovers, materials, next_step, next_step_sources, notices, ontology, relations, ui, workspaces as ws
 from app.db import get_db
 from app.idparse import parse_id
 from app.guards import Once, Rev, form_once, rev_form
@@ -31,10 +31,11 @@ def _form_page(request: Request, form: dict, strategy: Strategy | None = None, e
 
 @redraws
 def _detail_page(request: Request, db: Session, user: User, s: Strategy, status_code: int = 200, **extra):
+    ns = next_step_sources.for_strategy(db, user, s, next_step.for_strategies(db, user, [s]).get(s.id), date.today())
     return render(request, "strategies/detail.html", status_code=status_code, s=s, **extra, today=date.today(), changes=ws.change_rows(db, s),
                   active=ontology.strategy_is_active(s, date.today()), files=s.files,
                   file_del={f.id: can_delete(user, f) for f in s.files},
-                  **relations.page_related(db, s, user), ns=next_step.for_strategies(db, user, [s]).get(s.id), can_delete=can_delete(user, s), meta=ui.stamp_info(db, s))
+                  **next_step_sources.without_strip_links(relations.page_related(db, s, user), ns), ns=ns, can_delete=can_delete(user, s), meta=ui.stamp_info(db, s))
 
 
 def _values(title, body, consensus, instructions, period_start, period_end, status) -> dict:

@@ -105,12 +105,12 @@ def test_winning_keeps_what_counts_in_sight(world, db):
     form = _form(me.get(f"{url}/close?to=won").text)
     assert _shown(form) == ["reason", "won_approved_on", "joint_win", "joint_with"] and form.count('<span class="req">') == 1  # 함께한 곳은 체크했을 때만 보인다 (CSS)
     assert _known(form) == {"won_amount": "3억 5천만 원 (예상 금액)", "make_project": "함께 만들어요"}
-    assert "적으면 올해 실적에 들어가요. 비워 두면 금액은 예상으로 남아요." in form
-    assert form.index('name="make_project"') > form.index('id="more"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
+    assert "비워 두면 금액은 예상으로 남아요." in form
+    assert form.index('name="make_project"') > form.index('name="joint_win"') and form.index('class="after-save"') < form.index('class="primary"') and ">그만두기</a>" in form
     lost = _form(me.get(f"{url}/close?to=lost").text)
     assert _shown(lost) == ["reason", "note"] and "danger-fill" in lost
     r = me.post(f"{url}/close", data={**_fields(me.get(f"{url}/close?to=won").text, f"{url}/close"), "reason": "", "won_approved_on": "2020-12-30"})
-    assert "적으면 2020년 실적에 들어가요." in r.text  # 어느 해에 들어가는지 그 해로 말한다
+    assert r.status_code == 400 and 'value="2020-12-30"' in r.text  # 적은 날은 남는다. 어느 해 실적인지는 저장한 뒤의 알림이 말한다 (test_win_record)
 
 
 def test_leaving_the_date_blank_keeps_the_amount_as_a_guess(world, db):
@@ -258,11 +258,11 @@ def test_uploading_a_contract_says_what_happens_next(world, worker_on):
     assert _shown(form) == ["file"] and "AI가 금액과 기간을 읽어 채워요. 확인하고 저장해요." in form and ">계약서 없이 직접 적기</a>" in form and ">그만두기</a>" in form
 
 
-@pytest.mark.parametrize("kind, said", [("opportunity", "영업기회를 만들었어요. 이어서 할 일은 아래에 있어요."), ("customer", "고객을 만들었어요. 이어서 할 일은 아래에 있어요."),
+@pytest.mark.parametrize("kind, said", [("opportunity", "영업기회를 만들었어요."), ("customer", "고객을 만들었어요. 이어서 할 일은 아래에 있어요."),
                                         ("initiative", "과제를 만들었어요. 업무 보고에도 함께 실려요.")])
 def test_making_something_says_what_was_made_and_what_is_next(kind, said):
     assert notices.lookup(f"created.{kind}") == notices.Notice("ok", said)
-    assert notices.lookup("created.nothing") is None and notices.lookup("created").text == "등록했어요."
+    assert notices.lookup("created.nothing") is None and notices.lookup("created").text == "만들었어요."
 
 
 def test_the_page_after_making_shows_it_with_the_next_step(world):

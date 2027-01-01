@@ -15,7 +15,7 @@
           {% if corp.get("industries") %}{% if c.get("fit") %}<span class="badge tone-ok" data-code="license-fit">업종 맞음</span>{% else %}<span class="badge tone-warn" data-code="license-miss">업종 없음</span>{% endif %}{% endif %}</span>
         <small class="muted cand-sub">{% if region %}{{ region }} · {% endif %}{% if c.last_date %}최근 {{ c.last_date[2:] | replace("-", ".") }}{% else %}최근 날짜 모름{% endif %}{% if c.last_amount is not none %} · {{ eok_text(c.last_amount) }}{% endif %}</small>
       </span>
-      {% if p %}<a class="cand-done" href="/partners/{{ p.id }}" title="이미 등록된 파트너사 {{ p.name }}">등록됨</a>{% else %}<button type="submit" class="small" form="cand-reg-{{ i }}" aria-label="{{ c.name }} 파트너사로 등록">등록</button>{% endif %}
+      {% if p %}<a class="cand-done" href="/partners/{{ p.id }}" title="이미 등록된 파트너사 {{ p.name }}">등록됨</a>{% else %}<button type="submit" class="small" form="cand-reg-{{ i }}" aria-label="{{ c.name }} 파트너 만들기">파트너 만들기</button>{% endif %}
     </summary>
     <div class="cand-more">
       {% if p %}<p class="cand-h"><a href="/partners/{{ p.id }}">이미 등록됨 · {{ p.name }}</a></p>{% endif %}

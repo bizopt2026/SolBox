@@ -17,16 +17,16 @@ def nloc_s(url: str) -> str:
 
 def test_known_codes_have_korean_text_and_tone():
     assert notices.lookup("saved").text == "저장했어요."
-    assert notices.lookup("deleted").text.startswith("삭제했어요.")
+    assert notices.lookup("deleted").text.startswith("지웠어요.")
     for code, n in notices.NOTICES.items():
         assert n.tone in ("ok", "warn", "error") and n.text, code
 
 
 def test_valued_codes_use_the_ontology_labels():
-    assert notices.lookup("stage.tapping").text == "준비 단계를 '고객 반응 확인'으로 바꿨어요."
-    assert notices.lookup("stage.boxed").text == "준비 단계를 '제안 준비됨'으로 바꿨어요."
+    assert notices.lookup("stage.tapping").text == "고객 반응 확인으로 바꿨어요."
+    assert notices.lookup("stage.boxed").text == "제안 준비됨으로 바꿨어요."
     assert notices.lookup("opportunity_stage.won").text == "수주는 저장됐어요. 계약서는 나중에 올려도 돼요."
-    assert notices.lookup("opportunity_stage.negotiating").text == "영업기회 단계를 '협상'으로 바꿨어요."
+    assert notices.lookup("opportunity_stage.negotiating").text == "협상으로 바꿨어요."
 
 
 @pytest.mark.parametrize("bad", ["", "nope", "stage.", "stage.nope", "unknown.x", "stage.tapping.x", "x" * 100, "<script>", "stage.<b>"])
@@ -88,7 +88,7 @@ def test_create_update_delete_show_notices(user_client, db):
     assert "저장했어요." in _follow(user_client, r)
     r = user_client.post(f"/customers/{cid}/delete", follow_redirects=False)
     assert nloc(r) == "/customers?notice=deleted"
-    assert "삭제했어요." in _follow(user_client, r)
+    assert "지웠어요." in _follow(user_client, r)
 
 
 def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
@@ -100,9 +100,9 @@ def test_stage_change_notices_for_solution_and_opportunity(user_client, db):
     db.add(o)
     db.commit()
     r = user_client.post(f"/solutions/{s.id}/stage", data={"stage": "tapping"}, follow_redirects=False)
-    assert "준비 단계를 &#39;고객 반응 확인&#39;으로 바꿨어요." in _follow(user_client, r)
+    assert "고객 반응 확인으로 바꿨어요." in _follow(user_client, r)
     r = user_client.post(f"/opportunities/{o.id}/close", data={"stage": "won", "reason": "other"}, follow_redirects=False)
-    assert "수주는 저장됐어요. 계약서는 나중에 올려도 돼요." in _follow(user_client, r)
+    assert "수주를 축하해요! 수주는 저장됐어요." in _follow(user_client, r)
 
 
 def test_every_post_route_is_triaged_in_the_notice_table(app):
@@ -202,7 +202,7 @@ POST_NOTICES = {
     "/admin/system/update/check": "update_checked", "/admin/system/update/apply": "(진행 화면 /admin/system/update/progress 으로 이동)",
     "/proposals": "created, created_ai_off", "/proposals/{proposal_id}/directions": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/select": "direction_selected, direction_linked.2, busy",
     "/proposals/{proposal_id}/chat": "ai_off, (대화창에 내 글이 바로 보임)", "/proposals/{proposal_id}/chat/retry": "ai_off, (대화창에 진행이 보임)",
-    "/proposals/{proposal_id}/outline": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/deck": "deck_built, deck_restyle", "/proposals/{proposal_id}/target": "target_saved",
+    "/proposals/{proposal_id}/outline": "busy, ai_off, (작업이 시작되면 진행 표시)", "/proposals/{proposal_id}/deck": "deck_built, deck_built_check, deck_restyle", "/proposals/{proposal_id}/target": "target_saved",
     "/proposals/{proposal_id}/delete": "deleted",
     "/proposals/{proposal_id}/outline/slides/{index}": "slide_saved", "/proposals/{proposal_id}/outline/slides/{index}/check": "(칸 하나만 바뀌는 확인 표시: 알림 없음)",
     "/proposals/{proposal_id}/outline/slides/{index}/check-all": "(칸 하나만 바뀌는 확인 표시: 알림 없음)", "/proposals/{proposal_id}/outline/slides/{index}/delete": "slide_deleted",

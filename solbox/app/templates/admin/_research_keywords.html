@@ -1,7 +1,7 @@
 {% from "_macros.html" import ai_attrs %}{% set aig = ai_gate() %}{% set live = kw.active and not (ai_off and kw.active.status == "pending") %}
 <section class="card stack kw-card boxed" id="kw-card"{% if live %} hx-get="/admin/research/keywords/status" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <h2>AI 추천 주제·키워드</h2>
-  <p class="muted help">솔루션·파트너·제안 이력·영업기회·고객 니즈·사업 모델을 읽고 분야마다 3개쯤 조사할 만한 주제를 추천해요. 추천은 저장되지 않아요. 마음에 드는 것만 "주제로 추가"를 눌러 주세요.</p>
+  <p class="muted help">솔루션·파트너·제안 이력·영업기회·고객 니즈·사업 모델을 읽고 분야마다 3개쯤 조사할 만한 주제를 추천해요. 추천은 저장되지 않아요. 마음에 드는 것만 "주제로 만들기"를 눌러 주세요.</p>
   {% if kw.active %}
     <p class="job-status" role="status">
       {% if ai_off and kw.active.status == "pending" %}<span class="error">{{ labels.AI_OFF_NOTICE }}</span>
@@ -37,7 +37,7 @@
               <legend>분야</legend>
               {% for c, label in areas.items() %}<label class="check"><input type="checkbox" name="area" value="{{ c }}" {% if (c in form.areas if mine else c == s.area) %}checked{% endif %}> {{ label }}</label>{% endfor %}
             </fieldset>
-            <button type="submit" class="small">주제로 추가</button>
+            <button type="submit" class="small">주제로 만들기</button>
           </form>
         </li>
       {% endfor %}

@@ -22,6 +22,8 @@ TYPES = {  # 경로, 모델, 이름 칸
     "partner": ("/partners", Partner, {"name": "{n}"}),
 }
 
+LINE_LISTS = ("customer", "partner", "solution")
+
 
 def _make(db, kind, name, origin_type, origin_id=None):
     _, model, fields = TYPES[kind]
@@ -63,9 +65,12 @@ def test_badge_on_list_and_detail_for_ai_origin(user_client, db, kind, origin_ty
     obj = _make(db, kind, "AI기록", origin_type, intake.id if origin_type == "intake" else report.id)
     base = TYPES[kind][0]
     listing = user_client.get(base).text
-    assert listing.count(BADGE) == 2  # 좁은 화면의 보조 줄 + 넓은 화면의 등록 경로 칸
+    assert listing.count(BADGE) == 2  # 좁은 화면의 줄 + 넓은 화면의 칸
     assert listing.count(ontology.AI_GENERATED_LABEL) >= 2
-    assert f"{ontology.ORIGINS[origin_type]} <span class=\"badge" in listing  # 기존 등록 경로 글자 바로 옆
+    if kind in LINE_LISTS:  # 새 모양의 목록은 배지 대신 글자이고 등록 경로는 설명 글에 (2027-01-01)
+        assert listing.count(f'{BADGE} title="등록 경로 {ontology.ORIGINS[origin_type]}. ') == 2
+    else:
+        assert f"{ontology.ORIGINS[origin_type]} <span class=\"badge" in listing  # 기존 등록 경로 글자 바로 옆
     detail = user_client.get(f"{base.split('?')[0]}/{obj.id}").text
     assert detail.count(BADGE) == 1
     line = re.search(r'<p class="origin muted">(.*?)</p>', detail, re.S).group(1)
@@ -97,7 +102,7 @@ def test_only_marked_rows_get_badge_in_mixed_list(user_client, db):
     _make(db, "solution", "리서치솔", "research", report.id)
     _make(db, "solution", "직접솔", "manual")
     _make(db, "solution", "모름솔", None)
-    assert user_client.get("/solutions?view=table").text.count(BADGE) == 4  # 두 기록 x (보조 줄 + 칸)
+    assert user_client.get("/solutions?view=table").text.count(BADGE) == 4  # 두 기록 x (이름 밑 작은 글 + 휴대폰의 둘째 줄)
 
 
 def test_related_lists_do_not_show_the_badge(user_client, db):

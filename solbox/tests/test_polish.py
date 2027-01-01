@@ -124,14 +124,14 @@ def test_toggle_from_list_redirects_with_a_notice_and_undo(user_client, db, page
     r = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{page}"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith(f"fu_toggled={fu.id}#fu-{fu.id}")
     html = user_client.get(r.headers["location"]).text
-    assert ("완료로 표시했어요" if page == "/" else "끝냈어요") in html and "견적 보내기" in html
+    assert "끝냈어요" in html and "견적 보내기" in html
     assert f'action="/follow-ups/{fu.id}/toggle"' in html and "되돌리기" in html
     # 되돌리기는 같은 토글: 다시 남은 일이 된다
     r2 = user_client.post(f"/follow-ups/{fu.id}/toggle", headers={"referer": f"http://testserver{r.headers['location']}"}, follow_redirects=False)
     assert r2.headers["location"].count("fu_toggled") == 1
     db.expire_all()
     assert not db.get(type(fu), fu.id).done
-    assert ("다시 남은 일로 표시했어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
+    assert ("다시 남은 할 일로 돌렸어요" if page == "/" else "다시 남은 일이에요") in user_client.get(r2.headers["location"]).text
 
 
 def test_toggle_from_the_activity_page_offers_undo(user_client, db):
@@ -320,13 +320,13 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
 
     obj = _make(db, 1)["/" + path]
     html = user_client.get(f"/{path}/{obj.id}").text
-    main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
+    main = re.search(r'<div class="dmain">.*?(<aside|id="more")', html, re.S).group(0)
     if path == "customers":  # 고객 상세는 빈 관계 카드를 왼쪽에 늘어놓지 않는다 (8차 비평): 접촉 안내 한 줄 + 옆 칸 카드
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         assert "아직 접촉 기록이 없어요" in main and 'class="card linked"' in aside and "+ " in html
     elif path in ("partners", "projects"):
-        assert ("card stack main-rel" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
-        assert "+ " in main
+        assert ("rows-card" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
+        assert "+ " in html  # 띠에 있는 버튼은 구역에 다시 두지 않는다 (새 모양 2027-01-01)
     assert "아직 입력하지 않은 항목" not in main or "· <a href" in main
 
 

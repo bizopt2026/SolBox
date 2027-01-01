@@ -304,10 +304,10 @@ def test_sort_options_default_to_todays_order_and_whitelist(user_client, db):
     db.commit()
     names_ = ["가", "나", "다"]
     default = user_client.get("/customers").text
-    assert _order(default, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">가", "row-title\">나", "row-title\">다"]
-    assert _order(user_client.get("/customers?sort=recent").text, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">나", "row-title\">다", "row-title\">가"]
+    assert _order(default, [">가</a>", ">나</a>", ">다</a>"]) == [">가</a>", ">나</a>", ">다</a>"]
+    assert _order(user_client.get("/customers?sort=recent").text, [">가</a>", ">나</a>", ">다</a>"]) == [">나</a>", ">다</a>", ">가</a>"]
     assert user_client.get("/customers?sort=<bad>").text.count("row-title") == default.count("row-title")
-    assert _order(user_client.get("/customers?sort=bad").text, ["row-title\">가", "row-title\">나", "row-title\">다"]) == ["row-title\">가", "row-title\">나", "row-title\">다"]
+    assert _order(user_client.get("/customers?sort=bad").text, [">가</a>", ">나</a>", ">다</a>"]) == [">가</a>", ">나</a>", ">다</a>"]
     assert names_  # noqa
 
 
@@ -322,10 +322,10 @@ def test_sort_control_links_keep_other_conditions(user_client, db):
     db.add(Solution(name="가 솔루션", stage="tapping"))
     db.commit()
     page = user_client.get("/solutions?view=table&stage=tapping&q=가&sort=recent").text
-    nav = page.split('class="sortbar sort-wide"')[1].split("</nav>")[0]
+    nav = page.split('class="sortbar')[1].split("</nav>")[0]
     assert 'href="/solutions?view=table&amp;stage=tapping&amp;q=%EA%B0%80"' in nav  # 기본(이름순) 링크에는 sort 가 없다
-    assert re.search(r'href="/solutions\?view=table&amp;stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 수정순', nav)
-    tabs = page.split('class="seg"')[1].split("</nav>")[0]
+    assert re.search(r'href="/solutions\?view=table&amp;stage=tapping&amp;q=%EA%B0%80&amp;sort=recent" aria-current="true">최근 고친 순', nav)
+    tabs = page.split('class="count-pick"')[1].split("</nav>")[0]
     assert "sort=recent" in tabs  # 구분 탭으로 옮겨도 정렬이 남는다
     assert 'name="sort" value="recent"' in page  # 목록 검색도
 
@@ -359,7 +359,7 @@ def test_empty_optional_cells_show_a_muted_dash(user_client, db):
     db.commit()
     row = user_client.get("/solutions?view=table").text.split("<tbody>")[1]
     assert '<span class="dash-none muted" role="img" aria-label="없음">–</span>' in row
-    assert "없음</span>" not in row.replace('aria-label="없음">–</span>', "")
+    assert "없음</span>" not in row.replace('aria-label="없음">–</span>', "").replace("<span>활동 없음</span>", "")
 
 
 def test_detail_pages_keep_the_hidden_blank_summary_line(user_client, db):
@@ -408,7 +408,7 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
         assert ontology.STAGES[stage] in flow
     for label in ("파트너", "솔루션", "활동 기록", "고객 니즈", "영업기회", "제안 건", "프로젝트", "사업 모델"):
         assert label in flow
-    how = page.split('class="howto"')[1]
+    how = page.split('id="h-how"')[1]
     for title in ("자료를 올려 솔루션 등록하기", "미팅 메모 남기기", "니즈를 영업기회에 붙이기", "제안서 만들기", "수주 후 마무리하기 (품의 결재일·계약서·프로젝트)", "내 할 일 보기", "검색하기", "AI가 응답하지 않을 때 확인할 것"):
         assert title in how
     # 안내가 가리키는 화면은 실제로 열린다
@@ -423,9 +423,10 @@ def test_help_flow_howtos_and_shortcuts(user_client, admin_client):
 def test_help_starts_with_five_questions(user_client, admin_client):
     """도움말은 자주 묻는 다섯 가지만 먼저, 나머지는 접는다 (2027-01-01). 접힌 것은 스크립트 없이도 펴진다."""
     page = user_client.get("/help").text
-    faq = page[page.index('class="card stack help-faq"'):]
+    faq = page[page.index('class="card help-faq"'):]
     faq = faq[:faq.index("</section>")]
-    assert faq.count("<h3>") == 5 and page.index("help-faq") < page.index('id="h-how"') < page.index("help-flow")
+    assert faq.count('<details class="faq-q">') == 5 and page.index("help-faq") < page.index("help-flow") < page.index('id="h-terms"') < page.index('id="h-how"') < page.index('id="h-keys"')
+    assert all(x.count("<a ") == 1 for x in faq.split("<details")[1:])  # 답마다 링크는 하나
     for target in re.findall(r'href="#([^"]+)"', page):
         assert f'id="{target}"' in page, target
     main = page[page.index('<main id="main"'):]

@@ -35,7 +35,7 @@ def test_skipped_stage_is_marked(user_client, db):
 
 def test_undo_notice_says_undone():
     assert notices.lookup("stage_undone.tapping").text == "되돌렸어요: '태핑'" or "되돌렸어요" in notices.lookup("stage_undone.tapping").text
-    assert notices.lookup("opportunity_stage_undone.discovery").text == "되돌렸어요: '발굴'"
+    assert notices.lookup("opportunity_stage_undone.discovery").text == "발굴로 되돌렸어요."
 
 
 def test_undo_keeps_the_time_moving_forward(user_client, db):

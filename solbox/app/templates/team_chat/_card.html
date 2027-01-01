@@ -10,11 +10,11 @@
     {{ form_token() }}<input type="hidden" name="team" value="{{ chat.team_id }}">
     {% if chat.mates %}<div class="t-who" id="chat-at" role="listbox" aria-label="부를 사람" data-chat-at hidden>{% for id, label, name in chat.mates %}<div role="option" id="chat-at-{{ id }}" data-id="{{ id }}" data-name="{{ name }}" aria-selected="false">{{ label }}</div>{% endfor %}</div>{% endif %}
     <label class="sr-only" for="chat-text">팀에 남길 글</label>
-    <textarea id="chat-text" name="text" rows="2" maxlength="4000" placeholder="팀에 남길 글"{% if chat.error %} aria-invalid="true" aria-describedby="chat-error"{% endif %}>{{ chat.text }}</textarea>
+    <textarea id="chat-text" name="text" rows="2" maxlength="4000" placeholder="{{ chat.team }}에게 남길 말"{% if chat.error %} aria-invalid="true" aria-describedby="chat-error"{% endif %}>{{ chat.text }}</textarea>
     <p class="error" id="chat-error" role="alert" data-chat-error{% if not chat.error %} hidden{% endif %}>{{ chat.error }}</p>
     <div class="row">{% if chat.mates %}<button type="button" class="ghost" data-chat-at-open hidden>@ 부르기</button>{% endif %}<span class="muted" data-chat-hint>Enter로 보내기<br>Shift+Enter 줄바꿈</span><button type="submit">보내기</button></div>
   </form>
   {% else %}
-  <p class="t-no">소속 팀이 정해지면 팀 대화를 쓸 수 있어요.</p>
+  <p class="t-no">소속 팀이 정해지면 팀 대화를 쓸 수 있어요.<small>관리자에게 팀을 정해 달라고 해 주세요.</small></p>
   {% endif %}
 </section>

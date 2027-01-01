@@ -50,14 +50,14 @@ def test_single_flow(app, user_client, db, settings, fake_claude):
     _sol(db, "보류된 것", stage="hold")
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "AI 업셀링 포인트" in page
+    assert f'action="/dept-opportunities/{d.id}/ai"' in page and "함께 제안할 것을 찾아요" in page
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert nloc(r).startswith(f"/dept-opportunities/{d.id}?notice=dept_ai_started")
     db.expire_all()
     job = db.get(AIJob, db.get(DeptOpportunity, d.id).ai_job_id)
     assert job.kind == "dept_opp_upsell" and job.input == {"ids": [d.id]}
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "AI 업셀링 포인트를 만드는 중" in page and re.search(r'action="/dept-opportunities/%d/ai"[^>]*>\s*<button[^>]*disabled' % d.id, page)
+    assert "AI가 함께 제안할 것을 찾고 있어요" in page and f'action="/dept-opportunities/{d.id}/ai"' not in page  # 찾는 동안에는 버튼이 없다 (새 모양 2027-01-01)
     r = user_client.post(f"/dept-opportunities/{d.id}/ai", follow_redirects=False)
     assert "notice=busy" in nloc(r)  # 진행 중이면 새 작업을 넣지 않는다
 
@@ -106,7 +106,7 @@ def test_apply_drops_hold_or_deleted_solution(user_client, db):
     db.delete(s2)
     db.commit()
     page = user_client.get(f"/dept-opportunities/{d.id}").text
-    assert "곧 보류" not in page.split('id="ai"')[1].split("</section>")[0]  # 보류가 된 솔루션은 초안에 보이지 않는다
+    assert "곧 보류" not in page  # 보류가 된 솔루션은 초안에 보이지 않는다
     assert dept_opps.apply_suggestion(db, d, s1.id) == dept_opps.GONE
     db.commit()
     db.expire_all()
@@ -280,6 +280,17 @@ def test_ai_off(app, user_client, db):
 
 
 # ---- AI ② 솔루션 기준 역방향 찾기 ----
+def test_the_place_for_found_records_is_folded_while_there_is_nothing(app, user_client, db):
+    """찾은 것도 찾는 중인 것도 없으면 접힌 한 줄이다. 펴면 찾는 버튼이 그대로 있다 (2027-01-01)."""
+    app.state.settings.ai_worker_enabled = True  # AI 가 켜진 날
+    s = _sol(db, "순찰 로봇")
+    db.commit()
+    page = user_client.get(f"/solutions/{s.id}").text
+    left, fold = page.split('<div class="dmain">')[1].split("<aside")[0], page.split('<details class="formsec more-fold" id="more"')[1]
+    assert not fold.startswith(" open") and "본부 영업기회에서 찾기" in fold.split("</summary>")[0]
+    assert 'id="dept-ai"' not in left and 'id="dept-ai"' in fold and f'action="/solutions/{s.id}/dept-search"' in fold
+
+
 def test_reverse_flow(app, user_client, db, settings, fake_claude):
     s = _sol(db, "AI 영상분석", summary="CCTV 영상 분석")
     a = _opp(db, code="R1", name="관제 센터 구축", amount=3_000_000_000)
@@ -326,6 +337,7 @@ def test_reverse_flow(app, user_client, db, settings, fake_claude):
 
     page = user_client.get(f"/solutions/{s.id}").text
     card = page.split('id="dept-ai"')[1].split("</section>")[0]
+    assert 'id="dept-ai"' in page.split('<div class="dmain">')[1].split("<aside")[0]  # 찾은 것이 있으면 접지 않는다 (없을 때는 위 시험이 본다)
     assert "관제 센터 구축" in card and "영상 감시 확대" in card and "관제 영상 활용" in card and "본부 건을 찾는 중" not in card
     assert f'action="/dept-opportunities/{a.id}/suggestions/{s.id}/apply"' in card and f"/dept-opportunities/{b.id}/suggestions/{s.id}/discard" in card
     assert card.index("관제 센터 구축") < card.index("영상 감시 확대") and 'class="count">2<' in card

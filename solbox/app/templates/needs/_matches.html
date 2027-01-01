@@ -2,13 +2,13 @@
 {% from "_macros.html" import pill %}
 {% if matches %}
 <section class="card stack main-rel" id="matches" aria-labelledby="h-matches">
-  <div class="card-head"><h2 id="h-matches">맞춰 볼 솔루션{% if matches.field %}<span class="count">{{ matches.total }}개</span>{% endif %}</h2></div>
+  <div class="card-head"><h2 id="h-matches">맞춰 볼 솔루션{% if matches.field and matches.total %}<span class="count">{{ matches.total }}개</span>{% endif %}</h2></div>
   {% if not matches.field %}
   <p class="muted">이 니즈에 분야가 없어 맞춰 볼 솔루션을 찾지 못해요. {% if picks %}맞을 것 같은 분야를 누르면 바로 적어요.{% else %}<a href="/needs/{{ need.id }}/edit">분야 고르기</a>{% endif %}</p>
   {% if picks %}<div class="field-picks" id="field-picks">{% with need_id=need.id, back="" %}{% include "needs/_field_pick.html" %}{% endwith %}<a href="/needs/{{ need.id }}/edit">다른 분야 고르기</a></div>
   <p class="muted help">겹치는 낱말: {% for p in picks %}{{ p.field.name }}({{ p.why | join(", ") }}){{ " · " if not loop.last }}{% endfor %}</p>{% endif %}
   {% else %}
-  <p class="muted help">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니니 열어서 확인해 주세요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>
+  {% if matches.items %}<p class="muted help">분야로만 맞췄으니 내용을 확인해 주세요.</p>{% endif %}
   {% if matches.combos %}
   <div class="same-field" id="won-combos"><h3>함께 수주된 조합 <span class="count">{{ matches.combos_total }}개</span></h3>
   <ul class="sub-list">
@@ -20,8 +20,6 @@
     {% endfor %}
   </ul>
   <p class="muted help">내가 볼 수 있는 수주에서 함께 제안한 솔루션이에요. 고른 방향이 없으면 함께 검토한 솔루션이에요. 실제로 납품한 것과 다를 수 있어요.</p></div>
-  {% elif matches.total %}
-  <p class="muted" id="no-combos">이 분야의 수주 조합은 아직 없어요.</p>
   {% endif %}
   {% if matches.items %}
   <ul class="sub-list">
@@ -44,6 +42,11 @@
   {% endif %}
   {% endif %}
   {% with similar_title="낱말이 비슷한 다른 고객의 니즈" %}{% include "needs/_similar.html" %}{% endwith %}
+  {# 어떻게 골랐는지와 빠진 것은 접어 둔다 (규칙 7-9) #}
+  {% if matches.field or blank_needs %}<details class="why-these"><summary>어떻게 골랐나요?</summary>
+  {% if matches.field %}<p class="muted">같은 분야({{ matches.field.name }})의 솔루션이에요. 내용까지 견준 것은 아니에요.{% if matches.blank %} 분야가 비어 견주지 못한 솔루션이 {{ matches.blank }}개 있어요.{% endif %}</p>{% endif %}
+  {% if matches.total and not matches.combos %}<p class="muted" id="no-combos">내가 볼 수 있는 수주에는 권할 조합이 없어요.</p>{% endif %}
   {% if blank_needs %}<p class="muted rel-more"><a href="/needs?field_id=none">분야를 안 적은 니즈 {{ blank_needs }}건 보기</a></p>{% endif %}
+  </details>{% endif %}
 </section>
 {% endif %}

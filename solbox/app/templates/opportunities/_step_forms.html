@@ -8,7 +8,7 @@
   {% if which in ("done", "due", "amount") %}<input type="hidden" name="which" value="{{ which }}">{% endif %}
   {{ rev_fields(opp, ns_conflict if mine and ns_conflict is defined else none, "/opportunities/" ~ opp.id) }}
   {{ caller() }}
-  <div class="row"><button type="submit" class="primary">저장</button> <a class="button" href="/opportunities/{{ opp.id }}">취소</a>{% if which == "done" %} <a class="ns-later" href="/opportunities/{{ opp.id }}?do=due#next-step">아직이면 날짜 바꾸기</a>{% endif %}</div>{# 홈의 할 일에서 바로 이 폼이 열린다: 끝낸 것이 아니라 미루려는 사람의 길 (2027-01-01) #}
+  <div class="row"><button type="submit" class="primary">저장</button> <a class="button" href="/opportunities/{{ opp.id }}">그만두기</a>{% if which == "done" %} <a class="ns-later" href="/opportunities/{{ opp.id }}?do=due#next-step">아직이면 날짜 바꾸기</a>{% endif %}</div>{# 홈의 할 일에서 바로 이 폼이 열린다: 끝낸 것이 아니라 미루려는 사람의 길 (2027-01-01) #}
 </form>
 {% endmacro %}
 {% macro next_form() %}{% set v = ns_typed if ns_typed is defined and ns_open == "next" else none %}{% set err = ns_error if ns_error is defined and ns_open == "next" else none %}

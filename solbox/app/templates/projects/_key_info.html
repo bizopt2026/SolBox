@@ -1,0 +1,16 @@
+{# 프로젝트 상세의 핵심 정보 (새 모양 2027-01-01): 적은 값만 줄로. 값: project, edit #}
+{% macro row(name, label, value) %}{% if value %}<div class="ki-row" data-row="{{ name }}"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endif %}{% endmacro %}
+{% set customer_v %}<a href="/customers/{{ project.customer_id }}">{{ project.customer.name }}</a>{% endset %}
+{% set bm_v %}{% if project.bm %}<a href="/bms/{{ project.bm_id }}">{{ project.bm.name }}</a>{% endif %}{% endset %}
+<section class="card key-info" aria-labelledby="h-key">
+  <div class="card-head"><h2 id="h-key">핵심 정보</h2><a class="ki-edit" href="{{ edit }}">고치기</a></div>
+  <dl class="ki">
+    {{ row("customer", "고객", customer_v | trim) }}
+    {{ row("status", "상태", ont.project_status_text(project.status)) }}
+    {{ row("period", "기간", project.period | period_text) }}
+    {{ row("bm", ont.prop("project", "bm"), bm_v | trim) }}
+    {{ row("description", "설명", project.description) }}
+  </dl>
+  {% set blank = [] %}{% for name, v in (("상태", project.status), ("기간", project.period), (ont.prop("project", "bm"), bm_v | trim), ("설명", project.description)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
+  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+</section>

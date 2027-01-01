@@ -17,14 +17,14 @@
           <option value="{{ code }}" {{ "selected" if code == f.kind }}>{{ name }}</option>
           {% endfor %}
         </select>
-        <noscript><button type="submit" class="small">변경</button></noscript>
+        <noscript><button type="submit" class="small">바꾸기</button></noscript>
       </form>
       <a class="button small" href="/files/{{ f.id }}/download">내려받기</a>
       {% if can_delete_files[f.id] %}
-      {{ confirm_link("/files/" ~ f.id ~ "/delete", cls="small ghost danger", ask=backup_left_note() ~ " 정말 지울까요?", aria=f.original_name ~ " 삭제") }}
+      {{ confirm_link("/files/" ~ f.id ~ "/delete", cls="small ghost danger", ask=backup_left_note() ~ " 정말 지울까요?", aria=f.original_name ~ " 지우기") }}
       {% endif %}
     </div>
   </li>
   {% endfor %}
 </ul>
-{% else %}<p class="muted">올린 자료가 없어요. 오른쪽 위 “+ 자료 올리기”로 올릴 수 있어요.</p>{% endif %}
+{% else %}<p class="muted">아직 올린 자료가 없어요.</p>{% endif %}
