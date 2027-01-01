@@ -63,9 +63,9 @@
 {# 도구줄은 한 줄: 구분 탭 + 검색 + "조건 고르기·정렬" 펼침 하나. 유래 탭·정렬·목록마다의 걸러 보기(extra: 담당·사업방식·칩)는 모두 그 펼침 안에 둔다
    (UX 개선 2026-11-26: 탭·칩이 세 줄로 쌓이던 것을 접는다). 기본이 아닌 걸러 보기·정렬이 걸려 있으면 펼친 채로 두고 이름 옆에 개수를 보인다.
    `extra_on` 은 extra 안에서 켜진 걸러 보기 수 (부르는 쪽이 센다). 스크립트 없이 <details> 로 동작한다.
-   `plain`: 새 모양의 찾기 줄 (모양 규칙 7-2). 찾기 → 칩 → 오른쪽 끝에 글자 버튼(지금 정렬 "급한 순", 조건 고르기). 휴대폰은 찾기·정렬·`tail` 이 조건 고르기 안에 든다. `tail`: 도구줄 오른쪽 끝에 더 놓을 것 (영업기회의 여러 개 고르기).
+   `plain`: 새 모양의 찾기 줄 (모양 규칙 7-2, 7-9 가). 찾기 → 칩 → 오른쪽 끝의 글자 버튼 하나("급한 순 · 조건": 지금 순서가 보이고, 누르면 정렬·걸러 보기·`tail` 이 펴진다). 휴대폰은 찾기 칸도 그것을 펴야 보인다. `tail`: 그 안 맨 끝에 놓을 것 (영업기회의 여러 개 고르기).
    `pick` 은 도구줄에 늘 보일 고르기 칸(한눈판의 "묶는 기준"): 순서가 하나라 정렬 칸은 그리지 않는다. `dots` 는 구분 탭의 색 점 (seg). #}
-{% set more_n = ((1 if origin_tabs and not origin_tabs[0].active else 0) + (1 if sorts and not sorts[0].active else 0) + (extra_on or 0)) %}
+{% set more_n = ((1 if origin_tabs and not origin_tabs[0].active else 0) + (1 if sorts and not plain and not sorts[0].active else 0) + (extra_on or 0)) %}
 <div class="tools{{ " tools-plain" if plain }}">
   {% if tabs %}{{ seg(tabs, tab_label, dots) }}{% endif %}
   {% if outside %}<div class="tool-chips">{{ outside }}</div>{% endif %}
@@ -76,18 +76,18 @@
     <input id="list-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" autocomplete="off">
   </form>
   {% endif %}
-  {% if pick %}{{ pick }}{% elif sorts %}{{ sort_box(sorts, "sort-wide") }}{% endif %}{# 넓은 화면은 정렬을 늘 보인다 (재비평 F17), 좁은 화면은 아래 펼침 안 #}
+  {% if pick %}{{ pick }}{% elif sorts and not plain %}{{ sort_box(sorts, "sort-wide") }}{% endif %}{# 넓은 화면은 정렬을 늘 보인다 (재비평 F17), 좁은 화면은 아래 펼침 안 #}
   {% if origin_tabs or sorts or extra %}
   <details class="tool-more{{ " only-sort" if sorts and not (origin_tabs or extra) }}"{% if more_n %} data-active="{{ more_n }}" open{% endif %}>
-    <summary>조건 고르기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% if plain and search %}<span class="only-phone">·찾기</span>{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
+    <summary>{% if plain %}{% if sorts %}{{ (sorts | selectattr("active") | first).label }} · {% endif %}조건{% else %}조건 고르기{% if sorts %}<span class="sort-narrow-label">·정렬</span>{% endif %}{% endif %}{% if more_n %} <span class="more-dot" role="img" aria-label="적용 중 {{ more_n }}개">{{ more_n }}</span>{% endif %}</summary>
     <div class="tool-more-body">
       {% if origin_tabs %}{{ origin_box(origin_tabs) }}{% endif %}
-      {% if sorts %}{{ sort_box(sorts, "sort-narrow") }}{% endif %}
+      {% if sorts %}{{ sort_box(sorts, "" if plain else "sort-narrow") }}{% endif %}
       {% if extra %}<div class="tool-extra">{{ extra }}</div>{% endif %}
+      {% if tail %}{{ tail }}{% endif %}
     </div>
   </details>
   {% endif %}
-  {% if tail %}{{ tail }}{% endif %}
 </div>
 {{ filter_note(flt) }}
 {% endmacro %}

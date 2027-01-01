@@ -633,6 +633,11 @@ def stale_reasons(opp, today, last_touch) -> list[str]:
     return found
 
 
+def care_chip(reasons) -> str:
+    """멈춘 까닭들이 드는 칩의 주소 값 ("late" 날짜 지남 / "none" 할 일 없음, 어느 칩에도 안 들면 ""). 한 건은 한 칩에만 든다."""
+    return next((code for code, (_, picks) in ontology.OPPORTUNITY_CARE_CHIPS.items() if any(r in picks for r in reasons)), "")
+
+
 def stale_text(code: str, opp, today, last_touch) -> str:
     from app.ui import short_date
 
