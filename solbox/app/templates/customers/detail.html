@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_header, confirm_link, same_name_hint, meta_card %}
-{% from "_related.html" import related_card, main_cards %}
+{% from "_related.html" import related_card %}
+{% from "_followups.html" import fu_item %}
 {% from "_look_rows.html" import rows_of %}
 {% block title %}{{ customer.name }}{% endblock %}
 {% block content %}
@@ -16,15 +17,18 @@
 <div class="dgrid mix">
   <div class="dmain">
     {% include "customers/_met.html" %}
-    {{ main_cards([cards["D6"]] if cards.get("D6") else [], fu_rows, show_empty=false) }}{# 남은 후속 조치: 홈과 같은 완료 체크 #}
+    {% set todo = cards.get("D6") %}{% if todo and todo.group and fu_rows %}<section class="card main-rel" id="rel-D6" aria-label="{{ todo.label }}">{# 남은 후속 조치: 홈과 같은 줄 #}
+      <div class="card-head"><h2>{{ todo.label }}<span class="count">{{ todo.group.total }}건</span></h2>{% if todo.group.hidden and todo.group.more_url %}<span class="head-actions"><a href="{{ todo.group.more_url }}">모두 보기</a></span>{% endif %}</div>
+      <ul class="fu-list">{% for f in fu_rows %}{{ fu_item(f, show_source=true) }}{% endfor %}</ul>
+    </section>{% endif %}
     {% if opps_card and opps_card.group %}{% call(i) rows_of(opps_card, "rel-R27-opportunity") %}
       <span class="lr-key">{{ ont.OPPORTUNITY_STAGES.get(i.obj.stage, "") }}</span>
       <div><a href="{{ i.url }}">{{ i.label }}</a>{% if i.obj.stage in ont.OPPORTUNITY_OPEN_STAGES and i.obj.next_step %}<small>{{ i.obj.next_step }}</small>{% endif %}</div>
       {% if i.obj.amount %}<b class="lr-end num">{{ money.format_amount(i.obj.amount) }}</b>{% endif %}
     {% endcall %}{% endif %}
     {% if needs_card and needs_card.group %}{% call(i) rows_of(needs_card, "rel-R10-customer_need") %}
-      <span class="lr-key">{{ i.obj.field.name if i.obj.field else "분야 없음" }}</span>
-      <div><a href="{{ i.url }}">{{ i.label }}</a><small>{{ [ont.NEED_STATUSES.get(i.obj.status, ""), i.badge[1] if i.badge else "", i.note] | select | join(" · ") }}</small></div>
+      <span class="lr-key">{{ ont.NEED_STATUSES.get(i.obj.status, "") }}</span>
+      {% set say = [i.obj.field.name if i.obj.field else "", i.badge[1] if i.badge else "", i.note if i.note != ont.NEED_SOURCE_DIRECT else ""] | select | join(" · ") %}<div><a href="{{ i.url }}">{{ i.label }}</a>{% if say %}<small>{{ say }}</small>{% endif %}</div>
     {% endcall %}{% endif %}
     {% set idle = cards.get("D14") %}{% if idle and idle.group %}{% call(i) rows_of(idle, "rel-D14") %}
       <div><a href="{{ i.url }}">{{ i.label }}</a></div>
