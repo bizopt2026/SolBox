@@ -12,7 +12,7 @@
       <td class="col-sec">{% if n.field %}{{ n.field.name }}{% if not n.field.active %} <span class="muted">{{ ont.SOLUTION_FIELD_INACTIVE }}</span>{% endif %}{% elif picks_of.get(n.id) %}<div class="field-picks">{% with need_id=n.id, picks=picks_of[n.id], back="list" %}{% include "needs/_field_pick.html" %}{% endwith %}</div>{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec">{{ pill("need_status", st) }}</td>
       <td class="col-sec">{% if n.activity %}<a href="/activities/{{ n.activity_id }}">{{ source_label(n) }}</a>{% else %}<span class="muted">{{ source_label(n) }}</span>{% endif %}</td>
-      <td class="col-sec">{% if n.opportunity_id and opp_names.get(n.opportunity_id) %}<a href="/opportunities/{{ n.opportunity_id }}">{{ opp_names[n.opportunity_id] }}</a>{% else %}{{ none_dash() }}{% endif %}</td>
+      <td class="col-sec">{% if n.opportunity_id and opp_names.get(n.opportunity_id) %}<a href="/opportunities/{{ n.opportunity_id }}">{{ opp_names[n.opportunity_id] }}</a>{% elif n.opportunity_id is none and n.customer_id and st in ("new", "reviewing") %}<a href="/opportunities/new?customer_id={{ n.customer_id }}&amp;need_id={{ n.id }}" aria-label="{{ title_of(n) }} · 영업기회 만들기">영업기회 만들기</a>{% else %}{{ none_dash() }}{% endif %}</td>
       <td class="col-sec num">{{ kdate(n.created_at.date()) }}</td>
     </tr>
   {% endfor %}

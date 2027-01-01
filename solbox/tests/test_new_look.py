@@ -50,7 +50,6 @@ BOXED = {  # 입력 묶음, 고르는 카드, 확인을 기다리는 칸 (만들
     "auth/login.html": 1, "bms/form.html": 2, "contacts/form.html": 1, 
     "intake/cards.html": 1, "intake/_item_activity.html": 1, "intake/_item_solution.html": 1,
     "merge/preview.html": 2, "opportunities/convert.html": 1, 
-    "proposals/_directions.html": 1, "proposals/outline.html": 1, 
     "reports/_plan.html": 1, "strategies/form.html": 1, "activities/detail.html": 1, "team_chat/_card.html": 1}
 
 
@@ -88,7 +87,7 @@ def test_the_dotted_line_means_only_unchecked_ai_text():
 
 
 UNCHECKED = ["opportunities/_brief.html", "opportunities/_ai.html", "opportunities/analysis.html", "bms/detail.html", "dept_opps/detail.html", "dept_opps/themes.html",
-             "solutions/detail.html", "solutions/form.html", "activities/draft.html", "activities/_review.html", "proposals/_directions.html", "reports/_draft.html",
+             "solutions/_dept_ai.html", "solutions/form.html", "activities/draft.html", "activities/_review.html", "proposals/_directions.html", "reports/_draft.html",
              "reports/_notes.html", "reports/_result.html", "intake/detail.html"]
 
 

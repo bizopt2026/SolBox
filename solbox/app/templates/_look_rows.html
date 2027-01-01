@@ -1,6 +1,6 @@
 {# 상세의 새 모양 (2027-01-01): 왼쪽 칸의 줄 구역. 날짜(또는 상태) · 제목 · 작은 글 한 줄. 상자 없이 줄로 놓는다.
-   card = relations.MainCard, id = 구역 이름. 줄은 부르는 쪽이 `{% call(i) rows_of(card, id) %}` 안에서 그린다. empty = 비었을 때의 말, note = 제목 옆 작은 글 (없으면 건수) #}
-{% macro rows_of(card, id, empty="아직 없어요.", note="") %}{% if card and (card.group or card.action) %}
+   card = relations.MainCard, id = 구역 이름. 줄은 부르는 쪽이 `{% call(i) rows_of(card, id) %}` 안에서 그린다. empty = 비었을 때의 말 (always 면 더할 링크가 없어도 그린다: 왼쪽의 첫 구역), note = 제목 옆 작은 글 (없으면 건수) #}
+{% macro rows_of(card, id, empty="아직 없어요.", note="", always=false) %}{% if card and (card.group or card.action or always) %}
 <section class="card rows-card" id="{{ id }}" aria-label="{{ card.label }}">
   <div class="card-head"><h2>{{ card.label }}{% if card.group %}<span class="count">{{ note or (card.group.total ~ "건") }}</span>{% endif %}</h2>
     <span class="head-actions">{% if card.group and card.group.hidden and card.group.more_url %}<a href="{{ card.group.more_url }}">모두 보기</a>{% endif %}{% if card.action %}<a href="{{ card.action[1] }}">{{ card.action[0] }}</a>{% endif %}</span></div>

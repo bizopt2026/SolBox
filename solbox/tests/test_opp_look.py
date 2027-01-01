@@ -124,13 +124,13 @@ def test_the_three_key_values_show_even_when_empty(db, world):
     assert "25일 뒤" in _page(world, o)
 
 
-def test_linked_things_say_when_they_will_come(db, world):
+def test_contract_and_project_rows_wait_for_the_win(db, world):
     o = _opp(db, world)
     linked = lambda: _page(world, o).split('class="card linked"')[1].split("</section>")[0]  # noqa: E731
-    assert "수주 뒤에 올려요" in linked() and "수주 뒤에 만들어요" in linked()
+    assert 'data-link="contract"' not in linked() and 'data-link="project"' not in linked() and linked().count("아직 없음") == 2  # 수주한 뒤의 일은 그때 보인다
     o.stage = "won"
     db.commit()
-    assert "수주 뒤에" not in linked() and linked().count("아직 없음") == 4
+    assert 'data-link="contract"' in linked() and 'data-link="project"' in linked() and linked().count("아직 없음") == 4
 
 
 def _key(html):
@@ -241,7 +241,7 @@ def test_failed_analysis_is_one_line_and_opens_nothing(db, world):
     db.commit()
     html = _page(world, o)
     brief = html.split('id="brief"', 1)[1].split("</section>", 1)[0]
-    assert brief.count('role="alert"') == 1 and "AI 분석을 하지 못했어요." in brief and ">다시 분석</button>" in brief
+    assert brief.count('role="alert"') == 1 and "AI가 분석하지 못했어요." in brief and ">다시 하기</button>" in brief
     assert "아직 분석이 없어요" not in brief and 'id="more" open' not in html
 
 
@@ -271,3 +271,16 @@ def test_finished_work_keeps_its_name_when_someone_else_saved_first(db, world):
     was = re.search(r'<p class="ns-hint ns-was">.*?</p>', r.text, re.S).group(0)
     assert r.status_code == 409 and o.next_step == "현장 방문"
     assert "방금 끝낸 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was
+
+
+def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):
+    """규칙 7-9: 고객 줄, 사업방식, 안 적은 칸, 제안 만들기, 확인 항목의 셈은 핵심 정보에서 빼되 갈 곳은 남긴다."""
+    o = _opp(db, world, next_step="견적 보내기", business_types="lease")
+    html = _page(world, o)
+    key, more = html.split('class="card key-info"')[1].split("</section>")[0], _more(html)
+    assert "사업방식" not in key and "아직 입력하지 않은 항목" not in key and f'href="/customers/{o.customer_id}"' not in key
+    assert f'href="/customers/{o.customer_id}"' in html.split('class="breadcrumb"')[1].split("</nav>")[0]  # 고객은 경로에서 간다
+    assert 'data-row="business_types"' in more and "아직 입력하지 않은 항목" in more
+    assert html.count(f'href="/proposals/new?customer_id={o.customer_id}&amp;opportunity_id={o.id}"') == 1  # 지우지 않고 한 곳에만
+    summary = _text(more.split("</summary>")[0])
+    assert "확인 항목" in summary and "0/" not in summary and "지우기" in summary

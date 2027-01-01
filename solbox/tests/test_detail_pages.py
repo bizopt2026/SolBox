@@ -23,7 +23,7 @@ def _make(db, owner_id):
     return {"/solutions": s, "/partners": p, "/customers": c, "/projects": pr, "/opportunities": o, "/bms": bm, "/activities": a}
 
 
-NEW_LOOK = {"/opportunities": "수정", "/customers": "고치기"}  # 새 모양으로 바꾼 상세: 지우기와 기록 정보가 "더 보기" 안에 있다. 값은 제목 줄의 고치는 버튼 말
+NEW_LOOK = {"/partners": "고치기", "/projects": "고치기", "/needs": "고치기", "/opportunities": "고치기", "/customers": "고치기", "/activities": "고치기", "/solutions": "고치기"}  # 새 모양으로 바꾼 상세: 지우기와 기록 정보가 "더 보기" 안에 있다. 값은 제목 줄의 고치는 버튼 말
 
 
 def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client, db):
@@ -33,7 +33,7 @@ def test_every_detail_page_has_two_column_grid_with_related_in_aside(user_client
         aside = re.search(r'<aside class="daside".*?</aside>', html, re.S).group(0)
         # 연결 그룹은 왼쪽 내용 칸의 카드(main-rel, 빈 것은 한 장 empty-rels)가 맡고, 옆 칸 "연결된 것" 은 다른 기록으로 이어진 것이 있을 때만 있다
         main = re.search(r'<div class="dmain">.*?<aside', html, re.S).group(0)
-        assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or path in ("/customers", "/activities", "/bms", "/solutions", "/opportunities"), path
+        assert ("main-rel" in main) or ("empty-rels" in main) or 'class="card related stack"' in aside or path in ("/customers", "/activities", "/bms", "/solutions", "/opportunities", "/partners", "/projects", "/needs"), path
         if path in NEW_LOOK:  # 기록 정보는 접힌 "더 보기" 안에 있다 (디자인팀 4점안, 2027-01-01). 빠진 것이 아니라 자리만 옮겼다
             aside = html.split('id="more"')[1]
         assert "기록 정보" in aside and "작성자" in aside

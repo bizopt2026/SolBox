@@ -68,7 +68,7 @@ def test_more_opens_only_for_an_error_inside_and_says_its_values_in_one_line(wor
     r = world["me"].post("/opportunities", data={**base, "name": ""})
     assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == ""
     r = world["me"].post("/opportunities", data={**base, "name": "", "amount": "3억", "expected_close": "2027-05-01", "owner_user_id": "", "memo": "메모", "solution_ids": [world["solution"].id]})
-    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 원 · 예상 수주일 5월 1일 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
+    assert r.status_code == 400 and not _more(r.text)[0] and _filled(r.text) == "금액 3억 원 · 예상 날짜 5월 1일 · 솔루션 1개 · 메모"  # 접혀 있어도 적은 값을 말하고, 칸에 그대로 있다
     assert _fields(r.text, "/opportunities")["amount"] == ["3억"]
     r = world["me"].post("/opportunities", data={**base, "name": "가", "expected_close": "언젠가"})
     assert r.status_code == 400 and _more(r.text)[0] and 'id="e-expected_close"' in _more(r.text)[1] and _filled(r.text) == ""  # 펴져 있으면 칸이 말한다
@@ -89,7 +89,7 @@ def test_new_proposal_asks_customer_and_solution_first(world, db):
     top = page.split('id="more"')[0]
     for name in ("customer_id", "opportunity_id", "solution_id"):
         assert f'name="{name}"' in top and f'name="{name}"' not in inside
-    assert top.index('name="customer_id"') < top.index('name="solution_id"') < top.index('name="opportunity_id"')
+    assert top.index('name="customer_id"') < top.index('name="opportunity_id"') < top.index('name="solution_id"')  # 영업기회는 늘 고객 바로 아래 (모양 규칙 7-4)
     for name in ("target_kind", "project_id", "request_memo", "business_types"):
         assert f'name="{name}"' in inside
     assert not is_open
@@ -215,7 +215,7 @@ def test_project_leads_with_writing_a_record(world, db):
     page = world["me"].get(f"/projects/{p.id}").text
     strip = _strip(page)
     assert f'class="button primary" href="/activities/new?project_id={p.id}"' in strip and "제안 만들기" in strip
-    assert len(_blue(page)) == 1 and 'class="bizflow"' in page
+    assert len(_blue(page)) == 1 and 'id="h-key"' in page
 
 
 def _contract(db, w, **kw):
@@ -232,8 +232,8 @@ FULL = {"kind": "purchase", "our_role": "buyer", "signed_on": date(2027, 1, 1), 
 def test_contract_has_one_blue_button_and_folded_boxes(world, db):
     c = _contract(db, world)
     page = world["me"].get(f"/contracts/{c.id}").text
-    assert "빈 값 채우기" in _strip(page) and len(_blue(page)) == 1 and 'class="bizflow"' in page
-    assert re.search(r'<details class="add-fold" id="version-add"><summary>\+ 계약서 버전 추가', page)
+    assert "빈 값 채우기" in _strip(page) and len(_blue(page)) == 1 and 'id="c-basic"' in page
+    assert re.search(r'<details class="add-fold" id="version-add"><summary>\+ 계약서 더하기', page)
     assert page.count('<details class="add-fold"') == 3 and '<details class="add-fold" open' not in page
 
 
@@ -254,7 +254,7 @@ def test_contract_buttons_open_the_box_they_name(world, db):
     page = world["me"].get(f"/contracts/{c.id}").text
     href = re.search(r'class="button primary" href="([^"]+)"', _strip(page)).group(1)
     opened = world["me"].get(href.split("#")[0]).text
-    assert "+ 검토 의견 추가" in opened and '<details class="add-fold" open><summary>+ 검토 의견 추가' in opened
+    assert "+ 검토 의견 더하기" in opened and '<details class="add-fold" open><summary>+ 검토 의견 더하기' in opened
     vid = c.versions[0]["id"]
     r = world["me"].post(f"/contracts/{c.id}/versions/{vid}/reviews", data={"_rev": rev_of(c), "rv_id": "", "rv_clause": "3조", "rv_summary": "지체상금", "rv_grade": "high", "rv_ask": "낮추기"}, follow_redirects=False)
     assert r.status_code == 303
