@@ -4,6 +4,8 @@
 칸 목록·이름표·코드 이름은 `ontology.HISTORY_*`. 상세 화면 카드(`_workspace_changes.html`)는 `change_rows` 를 읽는다."""
 from __future__ import annotations
 
+from datetime import timedelta
+
 from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
@@ -71,24 +73,47 @@ def _value(db: Session, code: str, field: str, value: str, opps: dict) -> str:
     return ontology.HISTORY_CODES.get(code, {}).get(field, {}).get(value, value)
 
 
+SAME_SAVE = timedelta(seconds=1)  # 한 번의 저장이 나눠 써질 수 있어 같은 사람이 이 안에 남긴 줄은 한 저장으로 본다
+
+
+def _linked(r) -> set[int]:
+    return {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} if r.field == "opportunity_id" else set()
+
+
+def _hidden_saves(db: Session, obj) -> list[tuple]:
+    """볼 수 없는 영업기회로 묶거나 뺀 저장들: [(바꾼 때, 바꾼 사람)]. 영업기회 칸이 없는 유형은 빈 목록."""
+    code, change_model, _rel, col = TARGETS[type(obj)]
+    if "opportunity_id" not in ontology.HISTORY_FIELDS[code]:
+        return []
+    rows = db.scalars(select(change_model).where(getattr(change_model, col) == obj.id, change_model.field == "opportunity_id")).all()
+    hidden = visibility.history_hidden(db, Opportunity, {i for r in rows for i in _linked(r)})
+    return [(r.changed_at, r.changed_by_id) for r in rows if _linked(r) & hidden]
+
+
+def _in_saves(saves, when, by) -> bool:
+    return any(by == who and abs(when - at) <= SAME_SAVE for at, who in saves)
+
+
+def last_save_hidden(db: Session, obj) -> bool:
+    """마지막 고침이 이력에서 뺀 저장인가: 그러면 기록 정보의 "고친 사람"도 비운다."""
+    return obj.updated_at is not None and _in_saves(_hidden_saves(db, obj), obj.updated_at, obj.updated_by_id)
+
+
 def change_rows(db: Session, obj, limit: int = RECENT) -> list[dict]:
     """최근 칸 이력 (최신이 위): [{"when", "field", "old", "new", "by", "source", "evidence"}].
-    볼 수 없는 영업기회로 묶거나 뺀 줄은 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""
+    볼 수 없는 영업기회로 묶거나 뺀 저장은 함께 바뀐 줄까지 통째로 뺀다 (`visibility.history_hidden`). `limit` 은 뺀 뒤에 센다."""
     code, change_model, _rel, col = TARGETS[type(obj)]
-
-    def linked(r) -> set[int]:
-        return {int(v) for v in (r.old_value, r.new_value) if v.isdigit()} if r.field == "opportunity_id" else set()
+    saves = _hidden_saves(db, obj)
 
     def shown(batch) -> list:
-        hidden = visibility.history_hidden(db, Opportunity, {i for r in batch for i in linked(r)})
-        return [r for r in batch if not linked(r) & hidden]
+        return [r for r in batch if not _in_saves(saves, r.changed_at, r.changed_by_id)]
 
     rows = visibility.recent_shown(db, select(change_model).where(getattr(change_model, col) == obj.id).order_by(change_model.id.desc()), change_model, limit, shown)
     if not rows:
         return []
     uids = {r.changed_by_id for r in rows if r.changed_by_id}
     users = {u.id: (u.name or u.username) for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}
-    oids = {i for r in rows for i in linked(r)}
+    oids = {i for r in rows for i in _linked(r)}
     opps = {o.id: o.name for o in db.scalars(select(Opportunity).where(Opportunity.id.in_(oids)))} if oids else {}
     labels = ontology.HISTORY_LABELS[code]
     return [{"when": r.changed_at, "field": labels.get(r.field, r.field), "old": _value(db, code, r.field, r.old_value, opps),
@@ -173,8 +198,6 @@ UNDO_WINDOW_MINUTES = 10  # 이 안의 같은 사람의 왕복만 지운다 (알
 
 def _drop_pair(db: Session, rows, old_of, new_of, user_id) -> bool:
     """rows = 최신 두 줄. 마지막 줄이 바로 앞 줄을 정확히 거꾸로 했고 둘 다 같은 사람이 짧은 시간 안에 했으면 둘 다 지운다."""
-    from datetime import timedelta
-
     if len(rows) < 2:
         return False
     last, before = rows
