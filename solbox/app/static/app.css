@@ -2439,6 +2439,12 @@ details > summary > h2, details > summary > h3 { display: inline; margin: 0; }
 .flash .flash-undo { display: inline-flex; margin: 0 0 0 auto; }
 .flash .flash-undo + .flash-x { margin-left: var(--s3); }
 .flash .flash-undo button.linklike { font-weight: var(--fw-strong); color: inherit; text-decoration: underline; }
+.flash .flash-undo .confirm-q { white-space: normal; }  /* 되돌리기 전의 물음은 길면 꺾인다 */
+@media (max-width: 720px) {  /* 좁은 화면: 글은 한 줄을 다 쓰고 되돌리기와 닫기는 아랫줄 */
+  .flash:has(.flash-undo) { flex-wrap: wrap; row-gap: var(--s1); }
+  .flash:has(.flash-undo) .flash-text { flex-basis: calc(100% - 32px); }
+  .flash .flash-undo { max-width: 100%; }
+}
 /* 5차 F22: 고르는 상태를 보이게 */
 .fu-bulk-mode .when-open { display: none; }
 .fu-bulk-mode[open] .when-open { display: inline; }
