@@ -32,6 +32,7 @@
   </div>
   <aside class="daside" aria-label="이어진 것과 팀 대화">
     {% set linked_cards = [] %}{% set flow_of = {} %}{% for s in flow_steps if s["items"] and s.key in ("opportunity", "contract", "project") %}{% set _ = flow_of.update({s.key: s}) %}{% endfor %}
+    {% if won_deals %}{# 수주할 때 이 솔루션을 남긴 영업기회 (app/won_solutions.py): 검토만 한 것은 아래 "영업기회"에 있다 #}{% set rows = [] %}{% for o, sure in won_deals %}{% set _ = rows.append({"url": "/opportunities/" ~ o.id, "label": o.name, "note": "" if sure else "확인 전"}) %}{% endfor %}{% set _ = linked_cards.append({"key": "won:opportunity", "label": "수주한 영업기회", "group": {"items": rows, "total": rows | length}}) %}{% endif %}
     {% for c in main %}{% set _ = linked_cards.append({"key": c.key, "label": {"R14:proposal": "제안", "R4:activity": "활동 기록"}.get(c.key, c.label), "group": c.group, "action": c.action, "item_action": c.item_action}) %}{% if c.key == "R14:proposal" %}{% for k in ("opportunity", "contract", "project") if k in flow_of %}{% set rows = [] %}{% for it in flow_of[k]["items"] %}{% set _ = rows.append({"url": it.url, "label": it.name}) %}{% endfor %}{% set _ = linked_cards.append({"key": "flow:" ~ k, "label": flow_of[k].label, "group": {"items": rows, "total": rows | length}}) %}{% endfor %}{% endif %}{% endfor %}
     {% include "_look_linked.html" %}
     {% include "team_chat/_entry.html" %}

@@ -203,7 +203,7 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "opp_next_saved": ("ok", "할 일을 적었어요."),
     "opp_next_done": ("ok", "할 일을 끝냈어요."),
     "opp_same": ("ok", "바뀐 것이 없어요. 적어 둔 그대로예요."),
-    "opp_won_solutions": ("ok", "수주한 솔루션을 남겼어요. 함께 수주된 조합을 이것으로 세요."),
+    "opp_won_solutions": ("ok", "수주한 솔루션을 남겼어요. 분석의 \"함께 수주된 솔루션\"에 쓰여요."),
     "opp_undone": ("ok", "되돌렸어요. 바꾸기 전 값으로 돌아왔어요."),
     "opp_undo_gone": ("warn", "그사이 바뀌어서 되돌릴 수 없어요. 아래 \"더 보기\"의 변경 이력을 봐 주세요."),
     "opp_win_saved": ("ok", "결재일을 적었어요. 올해 실적에 들어가요."),
