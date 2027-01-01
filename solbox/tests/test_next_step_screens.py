@@ -279,7 +279,7 @@ def test_next_step_is_written_in_the_strip(db, world):
     html = me.get(f"{url}?do=done").text  # 끝냈어요: 두 칸이 비어 펴지고, 비운 채 저장하면 날짜도 함께 비운다
     done = re.search(r'<details class="ns-form" id="ns-done" open.*?</details>', html, re.S).group(0)
     f = _fields(done, f"{url}/next-step")
-    assert "방금 끝낸 일: 현장 방문" in done and (f["next_step"], f["next_step_due"], f["which"]) == ([""], [""], ["done"])
+    assert "끝낼 일: 현장 방문" in done and (f["next_step"], f["next_step_due"], f["which"]) == ([""], [""], ["done"])
     r = me.post(f"{url}/next-step", data={**f, "next_step_due": "2099-05-01"}, follow_redirects=False)
     db.refresh(o)
     assert re.sub(r"saved=\d+&", "", nloc(r)) == f"{url}?notice=opp_next_done" and (o.next_step, o.next_step_due) == ("", None)

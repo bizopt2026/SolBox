@@ -403,7 +403,7 @@
   <div class="card-head"><h2>{{ title }}</h2></div>
   {% if filled %}<dl class="props">{% for label, value in filled %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
   {% if caller is defined %}{{ caller() }}{% endif %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | map(attribute=0) | join(", ") }} · <a href="{{ edit_url }}">고치기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">안 적음: {{ blank | map(attribute=0) | join(", ") }} · <a href="{{ edit_url }}">고치기</a></p>{% endif %}
 </section>
 {% endmacro %}
 

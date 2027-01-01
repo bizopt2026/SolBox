@@ -179,7 +179,7 @@ def for_opportunity(request, db: Session, user: User, opp: Opportunity, ns, win_
         old = {ch.field: ch.old_value for ch in batch}
         if kind == "opp_next_done" and old.get("next_step"):
             quoted = f"\"{first_line(old['next_step'], TASK_SHOWN)}\""
-            text = f"{josa(quoted, '을/를')} 끝냈어요." + (_next(opp, ns) if opp.next_step else " 다음에 할 일을 적어요.")
+            text = f"{josa(quoted, '을/를')} 끝냈어요." + (_next(opp, ns) or " 다음에 할 일을 적어요.")
         elif kind == "opp_next_saved" and batch and "next_step" not in old and opp.next_step_due:
             text = f"날짜를 {josa(short_date(opp.next_step_due, today), '으로/로')} 바꿨어요."
         elif kind == "opp_next_saved" and opp.next_step_due and opp.owner_user_id == user.id:

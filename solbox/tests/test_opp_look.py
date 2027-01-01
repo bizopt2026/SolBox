@@ -273,7 +273,7 @@ def test_finished_work_keeps_its_name_when_someone_else_saved_first(db, world):
     db.refresh(o)
     was = re.search(r'<p class="ns-hint ns-was">.*?</p>', r.text, re.S).group(0)
     assert r.status_code == 409 and o.next_step == "현장 방문"
-    assert "방금 끝낸 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was
+    assert "끝낼 일: 견적 보내기" in was and "그 사이 할 일이 바뀌었어요:</b> 현장 방문" in was
 
 
 def test_what_was_taken_off_the_screen_is_still_one_fold_away(db, world):

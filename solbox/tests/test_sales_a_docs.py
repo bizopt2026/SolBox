@@ -23,7 +23,7 @@ def test_mirror_has_progress_and_reason_lines(user_client, db, settings):
     user_client.post(f"/opportunities/{o.id}/close", data={"stage": "lost", "reason": "competitor", "note": "A사 선택"})
     text = (settings.knowledge_dir / "opportunities" / f"{o.id}.md").read_text(encoding="utf-8")
     for line in ("- 예상 금액: 12억", "- 예상 수주일: 2026-12-20", "- 담당: 김영업 (영업1팀)", "- 다음 할 일: 수정 견적 회신 (2026-11-28)",
-                 "- 실패 사유: 경쟁사 선택", "- 사유 메모: A사 선택"):
+                 "- 실패 까닭: 경쟁사 선택", "- 까닭 메모: A사 선택"):
         assert line in text, line
     assert KNOWLEDGE_FORMAT >= 12
 

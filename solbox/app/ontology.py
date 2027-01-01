@@ -42,7 +42,7 @@ STAGE_DESCRIPTIONS = {
     "tapping": "기존 고객에게 이 솔루션에 관심이 있는지 미리 알아보는 단계예요.",
     "survey": "고객들이 실제로 필요로 하는지 조사하는 단계예요.",
     "boxed": "검토를 마쳐 제안에 바로 쓸 수 있는 상태예요.",
-    "hold": "지금은 진행하지 않는 상태예요. 제안 후보에는 자동으로 들어가지 않고, 제안 건에서 직접 더할 때만 후보가 돼요.",
+    "hold": "지금은 진행하지 않는 상태예요. 제안 후보에는 자동으로 들어가지 않고, 제안에서 직접 더할 때만 후보가 돼요.",
 }
 STAGE_DEFAULT = "intake"
 STAGE_BOXED = "boxed"
@@ -69,7 +69,7 @@ FILE_KINDS = {"intro": "소개", "spec": "스펙", "related": "관련"}  # 자�
 FILE_KIND_DEFAULT = "related"
 
 PROPOSAL_STATUSES = {  # 제안 진행 단계
-    "new": "대상 지정",
+    "new": "대상",
     "directions": "방향 검토",
     "refining": "다듬기",
     "outlined": "구성안",
@@ -369,7 +369,7 @@ GOAL_METRICS = {  # 지표 코드 -> 이름 (보이는 순서 그대로)
 }
 GOAL_METRIC_RULES = {  # 지표마다 무엇을 세는지 한 문장 (화면·도움말이 같은 글을 쓴다)
     "discovery": "솔루션이 '제안 준비됨(박스 등록)' 단계에 들어간 날로 세요. 같은 솔루션은 한 해에 한 번만 세요.",
-    "proposal": "제안 건의 사업성 검토 완료일로 세요.",
+    "proposal": "제안의 사업성 검토 완료일로 세요.",
     "won": "영업기회의 수주 품의 결재일로 세고, 수주 확정 금액을 더해요. 공동 수주도 금액 전부를 세요.",
     "joint": "수주로 센 영업기회 중 공동 수주로 표시한 건을 세요.",
 }
@@ -950,9 +950,9 @@ _TYPE_LIST = [
         "opportunity", "영업기회", "핵심", "Opportunity", "opportunities", "/opportunities", "/opportunities/{id}",
         "opportunities/{id}.md", mirror_dir_format="opportunities/", nav="영업기회", nav_group="sales",
         props={"name": "이름", "customer": "고객", "stage": "단계", "bm": "사업 모델", "project": "프로젝트", "memo": "메모",
-               "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안 건", "business_types": "검토 사업방식",
+               "needs": "고객 니즈", "solutions": "검토 솔루션", "activities": "활동 기록", "proposals": "제안", "business_types": "검토 사업방식",
                "amount": "예상 금액", "expected_close": "예상 수주일", "owner": "담당", "next_step": "다음 할 일", "next_step_due": "다음 할 일 날짜",
-               "close_reason": "사유", "close_note": "사유 메모", "checks": "확인 항목", "contacts": "고객 담당자",
+               "close_reason": "까닭", "close_note": "까닭 메모", "checks": "확인 항목", "contacts": "고객 담당자",
                "won_approved_on": "수주 품의 결재일", "won_amount": "수주 확정 금액", "won_approval_ref": "품의 근거", "joint_win": "공동 수주", "joint_with": "함께 수주한 곳",
                "source": "나온 곳"},
         description="한 고객의 니즈를 묶어 사업으로 만들어 가는 건. 수주하면 프로젝트가 돼요",
@@ -969,7 +969,7 @@ _TYPE_LIST = [
     ObjectType(
         "bm", "사업 모델", "핵심", "BM", "bms", "/bms", "/bms/{id}", "bms/{id}.md", mirror_dir_format="bms/", nav="사업 모델", nav_group="prep",
         props={"name": "이름", "summary": "한 줄 설명", "target_customers": "대상 고객 유형", "revenue_model": "수익 구조", "business_type": "대표 사업방식",
-               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "여러 고객 제안 건", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
+               "memo": "메모", "solutions": "솔루션", "projects": "프로젝트", "opportunities": "영업기회", "proposals": "여러 고객 제안", "initiatives": "과제", "kind": "구분", "dept": "담당 부서", "op_status": "운영 상태", "dev_stage": "개발 단계", "ideas": "AI 안"},
         description="고객에 묶이지 않는 사업의 틀이에요. 운영 중 사업 모델은 이미 만들어져 영업에 쓰는 것, 신규 사업은 새로 개발하는 것이에요 (솔루션 준비 › 사업 모델의 두 탭)",
     ),
     ObjectType(
@@ -981,7 +981,7 @@ _TYPE_LIST = [
         description="회의, 통화, 고객 반응 확인, 수요조사 같은 한 번의 활동",
     ),
     ObjectType(
-        "proposal", "제안 건", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
+        "proposal", "제안", "핵심", "Proposal", "proposals", "/proposals", "/proposals/{id}", nav=TERMS["proposal_nav"], nav_group="sales",
         props={"title": "제목", "request_memo": "요청 메모", "status": "진행 단계", "customer": "고객", "project": "프로젝트",
                "opportunity": "영업기회", "directions": "제안 방향", "outline": "구성안",
                "target_kind": "대상 종류", "group_name": "대상 그룹", "group_customers": "보낼 고객", "bm": "신규 사업 (사업 모델)", "business_types": "검토 사업방식",
@@ -1531,7 +1531,7 @@ HOLDERS = {"suggestion": "research_report", "direction": "proposal"}
 # 따라가지 않는 저장된 관계와 그 이유 (비어 있지 않아야 한다)
 UNTRAVERSED = {
     "R63": "변경 계약 → 원 계약은 같은 유형끼리라 계약 상세의 속성 줄('원 계약'·'변경 계약')로만 보인다",
-    "R16": "방향은 제안 건의 JSON 안에만 있어 따라갈 대상 기록이 없다 (선택한 방향의 솔루션은 R14 로 따라간다)",
+    "R16": "방향은 제안의 JSON 안에만 있어 따라갈 대상 기록이 없다 (선택한 방향의 솔루션은 R14 로 따라간다)",
     "R17": "근거는 방향·장·제안 안의 지식 사본 경로 글자라 대상 기록이 없다. 해석은 parse_rel / sources.py",
     "R36": "분야는 관리자가 고치는 분류 목록이라 상세 화면이 없다. 솔루션 화면의 속성 줄·목록의 묶어 보기로 보이고 연결 목록에는 올리지 않는다",
     "R54": "R36 과 같다: 분야는 상세 화면이 없다. 고객니즈 화면의 속성 줄·목록의 묶어 보기로 보인다",
@@ -1568,10 +1568,10 @@ for _key, _pairs in {
     "R9": {("activity", "customer_need"): "고객 니즈", ("customer_need", "activity"): "나온 활동 기록"},
     "R10": {("customer_need", "customer"): "고객", ("customer", "customer_need"): "고객 니즈"},
     "R11": {("follow_up", "user"): "담당 사용자", ("user", "follow_up"): "맡은 후속 조치"},
-    "R12": {("proposal", "customer"): "대상 고객", ("customer", "proposal"): "제안 건"},
-    "R13": {("proposal", "project"): "발판 프로젝트", ("project", "proposal"): "제안 건"},
-    "R14": {("proposal", "solution"): "선택한 방향의 솔루션", ("solution", "proposal"): "이 솔루션이 들어간 제안 건"},
-    "R15": {("proposal", "solution"): "후보에 더한 솔루션", ("solution", "proposal"): "후보로 더한 제안 건"},
+    "R12": {("proposal", "customer"): "대상 고객", ("customer", "proposal"): "제안"},
+    "R13": {("proposal", "project"): "발판 프로젝트", ("project", "proposal"): "제안"},
+    "R14": {("proposal", "solution"): "선택한 방향의 솔루션", ("solution", "proposal"): "이 솔루션이 들어간 제안"},
+    "R15": {("proposal", "solution"): "후보에 더한 솔루션", ("solution", "proposal"): "후보로 더한 제안"},
     "R18": {("research_report", "solution"): "민 솔루션", ("solution", "research_report"): "언급한 리서치 제안"},
     "R19": {("research_report", "solution"): "등록된 솔루션", ("solution", "research_report"): "등록된 리서치 보고서"},
     "R20": {("intake", "intake_file"): "올린 파일", ("intake_file", "intake"): "올린 파일"},
@@ -1585,13 +1585,13 @@ for _key, _pairs in {
     "R26": {("customer_need", "opportunity"): "영업기회", ("opportunity", "customer_need"): "고객 니즈"},
     "R27": {("opportunity", "customer"): "고객", ("customer", "opportunity"): "영업기회"},
     "R28": {("opportunity", "solution"): "검토한 솔루션", ("solution", "opportunity"): "이 솔루션을 검토한 영업기회"},
-    "R29": {("proposal", "opportunity"): "영업기회", ("opportunity", "proposal"): "제안 건"},
+    "R29": {("proposal", "opportunity"): "영업기회", ("opportunity", "proposal"): "제안"},
     "R30": {("opportunity", "project"): "이어진 프로젝트", ("project", "opportunity"): "이 프로젝트가 된 영업기회"},
     "R31": {("project", "bm"): "사업 모델", ("bm", "project"): "따르는 프로젝트"},
     "R32": {("opportunity", "bm"): "사업 모델", ("bm", "opportunity"): "이 사업 모델로 진행하는 영업기회"},
     "R33": {("bm", "solution"): "솔루션", ("solution", "bm"): "사업 모델"},
-    "R34": {("proposal", "customer"): "보낼 고객", ("customer", "proposal"): "이 고객에게 보낼 여러 고객 제안 건"},
-    "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 여러 고객 제안 건"},
+    "R34": {("proposal", "customer"): "보낼 고객", ("customer", "proposal"): "이 고객에게 보낼 여러 고객 제안"},
+    "R35": {("proposal", "bm"): "신규 사업 (사업 모델)", ("bm", "proposal"): "신규 사업으로 삼은 여러 고객 제안"},
     "R37": {("report", "report_item"): "계획 항목", ("report_item", "report"): "세운 업무 보고"},
     "R38": {("report_item", "customer"): "고객", ("customer", "report_item"): "업무 보고 계획"},
     "R39": {("report_item", "opportunity"): "영업기회", ("opportunity", "report_item"): "업무 보고 계획"},
@@ -1654,7 +1654,7 @@ class Derived:
 DERIVED: tuple[Derived, ...] = (
     Derived("D1", "이야기된 솔루션", "customer", "solution", ((_b("R5"), _f("R4")),)),
     Derived("D2", "제안된 솔루션", "customer", "solution", ((_b("R12"), _f("R14")), (_b("R34"), _f("R14")))),  # 여러 고객 제안에 붙인 고객도 제안한 곳이다
-    Derived("D3", "솔루션이 들어간 제안 건", "partner", "proposal", ((_f("R1"), _b("R14")),)),
+    Derived("D3", "솔루션이 들어간 제안", "partner", "proposal", ((_f("R1"), _b("R14")),)),
     Derived("D4", "솔루션이 닿은 고객", "partner", "customer", ((_f("R1"), "D7"),)),
     Derived("D5", "이야기된 프로젝트", "solution", "project", ((_b("R4"), _f("R6", "project")),)),
     Derived("D5b", "활동에서 이야기된 영업기회", "solution", "opportunity", ((_b("R4"), _f("R6", "opportunity")),)),
@@ -1665,12 +1665,12 @@ DERIVED: tuple[Derived, ...] = (
     Derived("D9", "니즈가 나온 활동 기록", "opportunity", "activity", ((_b("R26"), _b("R9")),)),
     Derived("D10", "같은 회사 고객의 프로젝트", "partner", "project", ((_f("R25"), _f("R2")),)),
     Derived("D11", "같은 회사 고객의 영업기회", "partner", "opportunity", ((_f("R25"), _b("R27")),)),
-    Derived("D12", "같은 회사 고객에게 한 제안 건", "partner", "proposal", ((_f("R25"), _b("R12")),)),
+    Derived("D12", "같은 회사 고객에게 한 제안", "partner", "proposal", ((_f("R25"), _b("R12")),)),
     Derived("D13", "같은 회사 파트너가 공급하는 솔루션", "customer", "solution", ((_b("R25"), _f("R1")),)),
     # 이 고객과 이야기했거나(활동 기록 D1) 영업기회에서 검토했지만(R27→R28) 아직 제안 건에 들어가지 않은(D2) 솔루션: 만들 제안의 후보
     Derived("D14", "아직 제안하지 않은 솔루션", "customer", "solution", (("D1",), (_b("R27"), _f("R28"))), minus=("D2",)),
     # 프로젝트 화면: 이 프로젝트가 된 영업기회의 제안 건 (제안 건이 프로젝트에 직접 이어지지 않았어도 영업기회를 통해 보인다), 이 프로젝트의 활동 기록에서 이야기된 솔루션과 그 솔루션의 파트너
-    Derived("D15", "영업기회의 제안 건", "project", "proposal", ((_b("R30"), _b("R29")),)),
+    Derived("D15", "영업기회의 제안", "project", "proposal", ((_b("R30"), _b("R29")),)),
     Derived("D16", "이야기된 솔루션", "project", "solution", ((_b("R6"), _f("R4")),)),
     Derived("D17", "이야기된 솔루션의 파트너", "project", "partner", (("D16", _b("R1")),)),
 )
@@ -1738,7 +1738,7 @@ MAIN_GROUPS: dict[str, tuple[MainGroup, ...]] = {
     ),
     "opportunity": (
         MainGroup("R6:activity", ("+ 활동 기록 쓰기", "/activities/new?opportunity_id={id}"), True),
-        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit"), True),
+        MainGroup("R26:customer_need", ("고객 니즈 고르기", "/opportunities/{id}/edit?open=links#links"), True),
         MainGroup("R28:solution"),
         MainGroup("R29:proposal", ("+ 제안 만들기", "/proposals/new?customer_id={customer_id}&opportunity_id={id}")),
         MainGroup("R61:contract", ("+ 계약 기록 만들기", "/contracts/new?opportunity_id={id}"), aside=True),
@@ -1970,7 +1970,7 @@ def path_query(db, start, keys):
 
 def proposal_candidate_rule_text() -> str:
     """제안 후보 규칙 설명 (화면·프롬프트가 같은 말을 쓴다)."""
-    return f"{STAGES[STAGE_HOLD]} 단계를 뺀 모든 솔루션과, 제안 건에 직접 더한 솔루션"
+    return f"{STAGES[STAGE_HOLD]} 단계를 뺀 모든 솔루션과, 제안에 직접 더한 솔루션"
 
 
 # ---- 영업기회·BM 행위 조건 (조건 코드는 app/opportunities.py, 화면 안내 글은 여기 한 곳) ----
@@ -1980,8 +1980,8 @@ OPPORTUNITY_RULES = {
     "bundle": "묶을 수 있는 니즈: 이 영업기회의 고객에 연결된 니즈 중 아직 다른 영업기회에 묶이지 않은 것",
     "unlinked_note": "고객에 연결되지 않은 니즈는 활동 기록에서 고객 이름을 등록된 이름으로 고치면 여기에 나와요",
     "convert": "프로젝트 만들기: 수주 단계이고 아직 프로젝트가 없을 때 한 번만. 같은 고객의 기존 프로젝트를 이을 수도 있어요",
-    "delete": "지우면 묶은 니즈는 풀리고(니즈는 남아요) 제안 건의 연결은 비워져요. 프로젝트는 지워지지 않아요",
-    "bm_delete": "프로젝트·영업기회가 따르거나 여러 고객 제안 건이 신규 사업으로 삼은 사업 모델은 지울 수 없어요",
+    "delete": "지우면 묶은 니즈는 풀리고(니즈는 남아요) 제안의 연결은 비워져요. 프로젝트는 지워지지 않아요",
+    "bm_delete": "프로젝트·영업기회가 따르거나 여러 고객 제안이 신규 사업으로 삼은 사업 모델은 지울 수 없어요",
 }
 
 
@@ -1991,12 +1991,12 @@ DELETE_KEEPS_BACKUP = ("solution", "solution_file", "strategy", "initiative", "w
 TEAM_CHAT_EFFECT = "이 기록에 팀 대화가 있으면 모든 팀 것이 함께 지워져요."  # 대화가 있든 없든 늘 같은 글 (다른 팀 대화가 있다는 것이 드러나지 않게, 보안팀 권고 2026-12-31). `app/impact.py` 가 확인 화면·목록·되묻기에 붙인다
 DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
     "solution": ("올린 자료 파일과 뽑아 둔 글, 지식 사본, 준비 단계 이력이 함께 지워져요.",
-                 "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안 건의 연결이 풀려요 (그 기록들은 남아요)."),
+                 "이 솔루션이 적힌 활동 기록·사업 모델·영업기회·제안의 연결이 풀려요 (그 기록들은 남아요)."),
     "partner": ("이 파트너의 솔루션은 남고 파트너 칸만 비워져요.",
                 "같은 회사로 이은 고객 연결이 풀려요 (고객 기록은 남아요).",
                 "활동 기록과의 연결이 풀려요."),
     "customer": ("고객 니즈 줄은 남고 고객 연결만 풀려요 (적힌 고객 이름은 그대로).",
-                 "여러 고객 제안 건에 붙은 것이 빠져요 (제안 건은 남아요).",
+                 "여러 고객 제안에 붙은 것이 빠져요 (제안은 남아요).",
                  "같은 회사로 이은 파트너 연결이 풀려요 (파트너 기록은 남아요).",
                  REPORT_PLAN_LINK_EFFECT),
     "project": ("이어진 영업기회는 남고 프로젝트 연결만 비워져요.", "활동 기록과의 연결이 풀려요 (활동 기록은 남아요).", REPORT_PLAN_LINK_EFFECT),
@@ -2036,15 +2036,15 @@ DELETE_EFFECTS: dict[str, tuple[str, ...]] = {
 DELETE_IMPACT: dict[str, dict] = {
     "solution": {"cut": (("영업기회", "R28", "opportunity"), ("사업 모델", "R33", "bm"), ("활동 기록", "R4", "activity")),
                  "gone": (("자료 파일", "R3", "solution_file"),),  # 목록에서도 지우므로 함께 지워지는 파일 수를 알린다 (2026-12-23)
-                 "inside": (("R14", "제안 건 {n}건의 방향에 이 솔루션이 들어 있어요."),)},
+                 "inside": (("R14", "제안 {n}건의 방향에 이 솔루션이 들어 있어요."),)},
     "partner": {"cut": (("솔루션의 파트너 칸", "R1", "solution"), ("활동 기록", "R7", "activity"), ("같은 회사 고객", "R25", "customer")),
                 "gone": (("담당자", "R51", "contact"),)},  # 담당자도 건수로 (베타 점검 2026-11-27: "영향이 없어요" 뒤에 "담당자가 함께 지워져요"가 나왔다)
     "customer": {"cut": (("활동 기록", "R5", "activity"), ("고객 니즈", "R10", "customer_need"), ("같은 회사 파트너", "R25", "partner"),
-                         ("여러 고객 제안 건", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
+                         ("여러 고객 제안", "R34", "proposal"), ("업무 보고 계획 항목", "R38", "report_item")),
                  "gone": (("담당자", "R50", "contact"),)},
-    "project": {"cut": (("영업기회", "R30", "opportunity"), ("활동 기록", "R6", "activity"), ("제안 건", "R13", "proposal"), ("사업 모델", "R31", "bm"), ("업무 보고 계획 항목", "R40", "report_item"))},
+    "project": {"cut": (("영업기회", "R30", "opportunity"), ("활동 기록", "R6", "activity"), ("제안", "R13", "proposal"), ("사업 모델", "R31", "bm"), ("업무 보고 계획 항목", "R40", "report_item"))},
     "bm": {"cut": (("솔루션", "R33", "solution"), ("프로젝트", "R31", "project"), ("영업기회", "R32", "opportunity"), ("과제", "R55", "initiative"))},
-    "opportunity": {"cut": (("고객 니즈", "R26", "customer_need"), ("제안 건", "R29", "proposal"), ("프로젝트", "R30", "project"),
+    "opportunity": {"cut": (("고객 니즈", "R26", "customer_need"), ("제안", "R29", "proposal"), ("프로젝트", "R30", "project"),
                             ("활동 기록", "R6", "activity"), ("솔루션", "R28", "solution"), ("사업 모델", "R32", "bm"), ("업무 보고 계획 항목", "R39", "report_item"))},
     "activity": {"cut": (("솔루션", "R4", "solution"), ("고객", "R5", "customer"), ("파트너", "R7", "partner"), ("프로젝트", "R6", "project"), ("영업기회", "R6", "opportunity"),
                          ("고객 니즈 (손댄 줄은 남음)", "R9", "customer_need")),
@@ -2075,7 +2075,7 @@ PROPOSAL_CHAT_STARTERS: tuple[str, ...] = (
 RELATION_WORDS: tuple[tuple[str, str], ...] = (
     ("이야기된", "활동 기록(미팅·통화 메모)에서 언급된 것이에요."),
     ("검토한", "영업기회에서 고객 니즈에 맞춰 검토한 것이에요."),
-    ("제안된", "제안 건의 방향에 들어가 고객에게 제안되는 것이에요 (제안 건 화면에서는 \"이 방향의 솔루션\"으로 보여요)."),
+    ("제안된", "제안의 방향에 들어가 고객에게 제안되는 것이에요 (제안 화면에서는 \"이 방향의 솔루션\"으로 보여요)."),
 )
 
 

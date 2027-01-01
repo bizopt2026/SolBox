@@ -127,6 +127,12 @@ class AmountNote:
         return sum(c.amount for c in self.contracts)
 
     @property
+    def pair(self) -> str:
+        """나란히 놓고 견주는 두 금액: "수주 3억 원, 계약 3억 2천만 원"."""
+        n, total = len(self.contracts), self.total
+        return f"수주 {_exact(self.won, total)}, 계약{'' if n == 1 else f' {n}건'} {_exact(total, self.won)}" + (" (부가세 포함)" if any(c.vat_included for c in self.contracts) else "")
+
+    @property
     def text(self) -> str:
         """"수주 확정 금액 3억 원, 계약 금액 3억 2천만 원으로 서로 달라요" (고치지 않고 알리기만 한다)."""
         n, total = len(self.contracts), self.total

@@ -246,7 +246,7 @@ def amount_say(note: "lineage.AmountNote") -> str:
         return Say("수주 금액이 비어 있어요.", "계약 금액을 보고 적어요.")
     if not note.sure:
         return note.text
-    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", "맞는 금액으로 고쳐요.")
+    return Say(f"수주 금액과 {'계약 금액이' if len(note.contracts) == 1 else f'계약 {len(note.contracts)}건의 합계가'} 달라요.", f"{note.pair}. 맞는 금액으로 고쳐요.")
 
 
 def amount_label(won: int | None) -> str:
@@ -418,6 +418,9 @@ def for_solutions(db: Session, user: User, solutions: Iterable[Solution]) -> dic
 
 # ---- 계약, 프로젝트 ----
 
+BLANK_FIELDS = {"owner": "owner_user_id"}  # 빈 값의 이름과 고치기 폼의 칸 이름이 다른 것
+
+
 def contract_blanks(c: Contract) -> list[str]:
     """계약 상세가 "확인 필요" 로 보이는 칸의 이름. 계약일은 체결한 뒤에만 빈 값으로 본다."""
     signed = c.status in ontology.CONTRACT_STATUS_GROUPS["active"]
@@ -437,7 +440,7 @@ def _contract(c: Contract, today: date, amount: "tuple[int, lineage.AmountNote] 
         fix = Action("수주 " + amount_label(note.won), f"/opportunities/{oid}?do=amount#next-step")
         return NextStep("amount", amount_say(note), "금액 맞추기", url, *((fix,) if note.won is None else (Action("계약 금액 고치기", f"{url}/edit"), fix)), when="금액 확인", hue="check")
     if blanks := contract_blanks(c):
-        return NextStep("blanks", "계약서를 보고 빈 값을 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit"), when=f"빈 값 {len(blanks)}개", hue="check")
+        return NextStep("blanks", "계약서를 보고 빈 값을 채워요.", f"빈 값 {len(blanks)}개", url, Action("빈 값 채우기", f"{url}/edit?fill=1#f-{BLANK_FIELDS.get(blanks[0], blanks[0])}"), when=f"빈 값 {len(blanks)}개", hue="check")
     if c.status == "waiting":
         days = (today - c.waiting_since).days if c.waiting_since else 0
         who = c.waiting_to.strip() or getattr(c.customer or c.partner, "name", "")
@@ -464,12 +467,14 @@ def for_contracts(db: Session, user: User, rows: Iterable[Contract], today: date
 
 def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int, NextStep]:
     """고객 니즈: 영업기회에 묶였으면 그 건으로, 아니면 만들기로. 볼 수 없는 건에 묶였으면 이름도 버튼도 내지 않는다."""
+    from app.needs import effective_status
+
     rows = _seen(db, user, rows)
     ids = {n.opportunity_id for n in rows if n.opportunity_id is not None}
     seen = _by_ids(db, user, Opportunity, ids)
     out = {}
     for n in rows:
-        url, state = f"/needs/{n.id}", ontology.NEED_STATUSES.get(n.status, "")
+        url, state = f"/needs/{n.id}", ontology.NEED_STATUSES.get(effective_status(n), "")  # 상태 칸과 같은 말: 묶인 니즈는 "영업기회로 만듦"
         if n.opportunity_id is not None:
             opp = seen.get(n.opportunity_id)
             if opp is not None:

@@ -306,7 +306,7 @@ def test_page_related_splits_main_cards_from_the_aside(db):
     db.commit()
     page = relations.page_related(db, c, None)
     labels = [m.label for m in page["main"]]
-    assert labels[:3] == ["영업기회", "프로젝트", "제안 건"]  # 비어 있어도 "+ …" 동작이 있는 카드는 남는다
+    assert labels[:3] == ["영업기회", "프로젝트", "제안"]  # 비어 있어도 "+ …" 동작이 있는 카드는 남는다
     by = {m.label: m for m in page["main"]}
     assert by["영업기회"].group.total == 1 and by["프로젝트"].group is None
     assert by["프로젝트"].action == ("+ 프로젝트 만들기", f"/projects/new?customer_id={c.id}")
@@ -327,7 +327,7 @@ def test_detail_main_column_carries_the_relation_cards(user_client, db, path):
     elif path in ("partners", "projects"):
         assert ("rows-card" in main and "head-actions" in main) or 'class="card empty-rels"' in main  # 빈 카드는 한 장에 모은다 (UX 2026-12-02)
         assert "+ " in html  # 띠에 있는 버튼은 구역에 다시 두지 않는다 (새 모양 2027-01-01)
-    assert "아직 입력하지 않은 항목" not in main or "· <a href" in main
+    assert "안 적음" not in main or "· <a href" in main
 
 
 def test_customer_empty_properties_collapse_into_one_quiet_line(user_client, db):
@@ -337,12 +337,12 @@ def test_customer_empty_properties_collapse_into_one_quiet_line(user_client, db)
     db.add(c)
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    assert "아직 입력하지 않은 항목: 업종, 연락처 메모, 메모 · " in html and f'href="/customers/{c.id}/edit"' in html
+    assert "안 적음: 업종, 연락처 메모, 메모 · " in html and f'href="/customers/{c.id}/edit"' in html
     assert "<dt>업종</dt>" not in html and html.count("없음") == 0
     c.industry = "물류"
     db.commit()
     html = user_client.get(f"/customers/{c.id}").text
-    assert "<dt>업종</dt><dd>물류</dd>" in html and "아직 입력하지 않은 항목: 연락처 메모, 메모" in html
+    assert "<dt>업종</dt><dd>물류</dd>" in html and "안 적음: 연락처 메모, 메모" in html
 
 
 def test_customer_main_column_lists_projects_and_counts(user_client, db):

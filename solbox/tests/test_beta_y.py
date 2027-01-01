@@ -105,7 +105,7 @@ def test_solution_without_types_has_no_line_and_no_rows(user_client, db, setting
     s = db.query(Solution).one()
     assert _rows(db, s) == []
     assert "가능한 사업방식" not in (settings.knowledge_dir / "solutions" / str(s.id) / "card.md").read_text(encoding="utf-8")
-    assert "가능한 사업방식: " not in user_client.get(f"/solutions/{s.id}").text.split("아직 입력하지 않은 항목")[0]
+    assert "가능한 사업방식: " not in user_client.get(f"/solutions/{s.id}").text.split("안 적음: ")[0]
 
 
 def test_solution_edit_changes_removes_and_keeps(user_client, db, settings):

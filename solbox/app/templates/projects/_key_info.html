@@ -12,5 +12,5 @@
     {{ row("description", "설명", project.description) }}
   </dl>
   {% set blank = [] %}{% for name, v in (("상태", project.status), ("기간", project.period), (ont.prop("project", "bm"), bm_v | trim), ("설명", project.description)) if not v %}{% set _ = blank.append(name) %}{% endfor %}
-  {% if blank %}<p class="muted props-blank">아직 입력하지 않은 항목: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
+  {% if blank %}<p class="muted props-blank">안 적음: {{ blank | join(", ") }} · <a href="{{ edit }}">적기</a></p>{% endif %}
 </section>

@@ -24,7 +24,7 @@
   {% if draft %}<input type="hidden" name="draft_job" value="{{ draft.job.id }}">{% endif %}
   {# 처음 묻는 것은 이름과 상대 둘이다. 상태와 담당은 글로 보이고, 나머지는 묶음마다 접힌 줄이며 채워진 값을 말한다 (입력 쉽게 2). 접혀 있어도 모두 보내므로 저장해도 값이 지워지지 않는다.
      계약서에서 읽은 값(draft)과 고치기의 기간·금액·조건은 봐야 하는 칸이라 펴서 연다 #}
-  {% set seen = conflict is not none %}
+  {% set seen = conflict is not none %}{% set fill = contract and request.query_params.get("fill") %}{# 상세의 "빈 값 채우기" 로 왔다: 빈 칸이 든 묶음을 펴서 연다 #}
   {% set who = namespace(name="담당 없음", parent="") %}{% for v, t in owner_choices if v and v | string == form.owner_user_id | string %}{% set who.name = t %}{% endfor %}{% for v, t in parent_choices if v and v | string == form.parent_id | string %}{% set who.parent = t %}{% endfor %}
   {% set picked_opps = opportunity_options | selectattr("id", "in", form.opportunity_ids or []) | list | length %}{% set picked_projects = project_options | selectattr("id", "in", form.project_ids or []) | list | length %}
   <div class="fgrid">
@@ -33,7 +33,7 @@
     {% if contract %}{{ select_field(plabel, "party", party_choices, form.party, required=true, error=error, help=phelp) }}
     {% else %}{% call known(plabel, none if draft else known_customer(party_choices, form.new_customer, error, "party") | trim, "party", error) %}{{ customer_select(plabel, party_choices, form.new_customer, name="party", help=phelp, error=error) }}{% endcall %}{% endif %}
     {% call known(ont.prop("contract", "status"), ont.CONTRACT_STATUSES.get(form.status), "status", error) %}{{ select_field(ont.prop("contract", "status"), "status", ont.CONTRACT_STATUSES.items() | list, form.status, required=true, error=error, help="바꾸면 상태 이력에 날짜가 남아요.") }}{% endcall %}
-    {% call known(ont.prop("contract", "owner"), who.name, "owner_user_id", error) %}{{ select_field(ont.prop("contract", "owner"), "owner_user_id", owner_choices, form.owner_user_id) }}{% endcall %}
+    {% call known(ont.prop("contract", "owner"), none if fill and not form.owner_user_id else who.name, "owner_user_id", error) %}{{ select_field(ont.prop("contract", "owner"), "owner_user_id", owner_choices, form.owner_user_id) }}{% endcall %}
   </div>
   <div class="folds">
   {% set body %}
@@ -69,7 +69,7 @@
       {{ text_field(ont.prop("contract", "reviewers"), "reviewers", form.reviewers, placeholder="법무·기술 검토자") }}
     </div>
   {% endset %}
-  {{ fold("종류와 검토", "계약 종류 · 우리 쪽 입장 · 검토자", body, [ont.CONTRACT_KINDS.get(form.kind) or "", ont.CONTRACT_ROLES.get(form.our_role) or "", "검토자 " ~ form.reviewers if form.reviewers else ""] | select | list, ("kind", "our_role", "reviewers"), error, open=seen, id="kind") }}
+  {{ fold("종류와 검토", "계약 종류 · 우리 쪽 입장 · 검토자", body, [ont.CONTRACT_KINDS.get(form.kind) or "", ont.CONTRACT_ROLES.get(form.our_role) or "", "검토자 " ~ form.reviewers if form.reviewers else ""] | select | list, ("kind", "our_role", "reviewers"), error, open=seen or fill, id="kind") }}
   {% set body %}
     <div class="fgrid">
       {{ text_field(ont.prop("contract", "waiting_to"), "waiting_to", form.waiting_to, placeholder="누구에게") }}
