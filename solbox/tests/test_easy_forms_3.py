@@ -64,7 +64,7 @@ def test_writing_by_hand_asks_for_the_memo_and_folds_the_rest(world, db):
     me = world["me"]
     form = _form(me.get("/activities/new?manual=1").text)
     assert _shown(form) == ["raw_text"] and set(_known(form)) == {"kind", "date", "customer_ids"}
-    assert _folds(form)["more"] == (False, "나중에 채워도 돼요 제목 · 이어질 것 · 정리본 · 후속 조치 · 고객 니즈")
+    assert _folds(form)["more"] == (False, "나중에 채워도 돼요 제목 · 이어질 것 · 정리한 내용 · 할 일 · 고객 니즈")
     r = me.post("/activities", data={"raw_text": "", "title": "회의", "kind": "meeting", "date": "2027-01-02", "fu_task": ["견적"], "fu_owner": [""], "fu_due": [""], "fu_id": [""]})
     assert r.status_code == 400 and "어떤 이야기를 했는지 적어 주세요" in r.text
     again = _form(r.text)
