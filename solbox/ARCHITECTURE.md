@@ -201,6 +201,8 @@ flowchart LR
 | --- | --- | --- |
 | 2027-01-01 | `goals.FIX`·`mark`, `pipeline_stats.readings`(그림의 첫 줄)·`current_pipeline` 의 `first`, `month_chart(width=)`. DB 변경 없음 | 목표·분석·보드 PR |
 | 2027-01-01 | 메뉴 묶음 `source` 를 `source`(기회 찾기)·`prep`(솔루션 준비)로 나눔, `activity_attach.bind_needs`, `goals.asked_year`·`proposal_counts`, `deck_gates.by_slide`, `/opportunities/{번호}?do=joint`. DB·주소·권한 변경 없음 | 화면 글과 동작 PR |
+| 2027-01-01 | 상세가 같이 쓰는 조각: `_look_rows.html`(`rows_of`), `_look_linked.html`, `_look_people.html`. 고객은 `customers/_met.html`·`_key_info.html`. `next_step.for_customers(…, today)`·`last_contacts`, `relations.without_strip_actions`. DB·주소 변경 없음 | 고객 상세 새 모양 PR |
+| 2027-01-01 | `POST /opportunities/{번호}` 의 `quick`(선택: 바로 고친 칸 이름, 저장 뒤 `?did=` 로 그 줄에 돌아감), `opps.QUICK_FIELDS`·`stored_text`·`quick_undo`, 라우터의 `_stored_form`(수정 화면과 같은 폼 값), `confirm_hand`(다른 팀으로 넘길 때의 확인), 알림 `opp_handed.<번호>`(이름은 `notices.from_request` 가 찾음), `opps.same_lines`. 새 주소·DB 변경 없음 | 핵심 정보에서 바로 고치기 PR |
 | 2027-01-01 | 영업기회 상세의 틀을 나눔: `opportunities/_stage_path.html`·`_key_info.html`·`_linked.html`·`_acts.html`. `NextStep.when`(때 자리)·`parts`(큰 글과 작은 글), `opps.stage_dates`, `ui.near_date`. 영업기회 단계의 다음 일이 "할 일 적기"보다 먼저(`no_next` 이름 없앰). DB·주소 변경 없음 | 영업기회 상세 새 모양 PR |
 | 2027-01-01 | `goals.asks`·`band`, 홈 `?rows=all`, `today_work.build(every_row=)`. DB 변경 없음 | 목표 진척·홈 PR |
 | 2027-01-01 | 3번 `activity_attach.py`, 주소 `POST /activities/{번호}/attach`·`/attach/undo`, `/opportunities/new` 의 `need_id` 를 여러 번 받음. DB 변경 없음 | 큰 버튼 하나로 PR |
@@ -239,6 +241,7 @@ flowchart LR
 | 2026-12-21 | 계약 기록: 3번 `contracts.py`·`routers/contracts.py`, 5번 새 표 `contracts`·`opportunity_contracts`·`project_contracts`(시작 때 `create_all` 이 만듦, 옛 표는 그대로) | 이 PR |
 | 2026-12-21 | 계약서 올리기: 3번 `contract_upload.py`·`ai/contract_tasks.py`, 5번 `contract_work/`, `contracts` 표에 칸 4개(`signed_on`·`payment_terms`·`special_notes`·`source_file`, 시작 때 `migrate.add_missing_columns` 가 더함) | 계약서 올리기 PR |
 | 2027-01-01 | 화면 조각 `activities/_draft_parts.html`(AI 초안 접기)·`proposals/_to_check.html`(확인할 장). 새 모듈·주소·DB 변경 없음 | 화면 줄이기 PR |
+| 2027-01-01 | `_macros.html` 의 `fold`(긴 화면의 접힌 묶음), `routers/contracts.py` 가 사용 중지된 담당을 고를 것에 남기고 볼 수 없는 원 계약을 저장 때 지키도록 고침. 새 경로·DB 변경 없음 | 입력 쉽게 2 PR |
 | 2027-01-01 | `_macros.html` 의 `known`(아는 값 줄)·`later`(나중에 채워도 돼요)와 `save_bar(after=…)`, `_new_customer.html` 의 `customer_row`. 질문 리서치 웹 폼은 주제가 비면 첫 질문을 주제로 넘긴다. 새 모듈·DB 변경 없음 | 입력 쉽게 1 PR |
 | 2027-01-01 | `_macros.html` 의 `more_summary`. `/proposals` POST 가 `reload=1`(스크립트가 없을 때 고른 고객의 영업기회 불러오기)을 받음. 새 모듈·DB 변경 없음 | 만들기 화면 4점 PR |
 | 2026-12-21 | 클릭 줄이기: 3번 `memo_batch.py`, `ai_inbox.py` 묶음·고른 제안, `routers/cowork.apply_one`. DB 변경 없음 | 이 PR |

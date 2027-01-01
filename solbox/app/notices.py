@@ -37,6 +37,16 @@ def _ro(word: str) -> str:
     return "으로"
 
 
+def _activity_created(value: str) -> Notice | None:
+    """활동 기록을 저장한 뒤: 무엇이 함께 담겼는지와 어디를 이어서 보면 되는지."""
+    parts = value.split(".")
+    if len(parts) not in (2, 3) or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
+        return None
+    kept = [f"{name} {int(n)}건" for name, n in zip(("할 일", "고객 니즈"), parts) if int(n)]
+    joined = f" 니즈 {int(parts[2])}건은 고른 영업기회에 붙였어요." if len(parts) == 3 and int(parts[2]) else ""  # 저장한 것과 이은 것을 한 알림에서 말한다
+    return Notice("ok", (f"활동 기록과 {', '.join(kept)}을 저장했어요." if kept else "활동 기록을 저장했어요.") + joined + " 이어서 할 일은 아래에 있어요.")
+
+
 NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     # 만들기·고치기·지우기
     "created": ("ok", "등록했어요."),
@@ -134,9 +144,9 @@ NOTICES: dict[str, Notice] = {c: Notice(t, m) for c, (t, m) in {
     "review_changed": ("warn", "그 사이 회의록이 바뀌었어요. 다시 읽고 확인함을 눌러 주세요."),
     "memo_batch_none": ("warn", "활동 기록으로 남길 메모를 골라 주세요."),  # 수주 화면의 "프로젝트도 만들기" (클릭 줄이기 2026-12-21)
     # 올리기
-    "intake_uploaded": ("ok", "파일을 올렸어요."),
-    "intake_analyzing": ("ok", "정리를 시작했어요."),
-    "intake_applied": ("ok", "정리안을 저장했어요."),
+    "intake_uploaded": ("ok", "파일을 올렸어요. AI가 다 읽으면 정리안을 보여 드려요."),
+    "intake_analyzing": ("ok", "정리를 시작했어요. 다른 화면에 가도 계속돼요."),
+    "intake_applied": ("ok", "정리안을 저장했어요. 만든 기록은 아래에서 바로 열 수 있어요."),
     "intake_discarded": ("ok", "이 묶음을 버렸어요. 올린 원본 파일은 남아 있어요."),
     "intake_rechecked": ("ok", "다시 확인할 수 있게 풀었어요."),
     "cards_read": ("ok", "명함 파일을 읽었어요. AI는 쓰지 않았어요. 아래 정리안을 확인한 뒤 저장해 주세요."),
@@ -344,7 +354,7 @@ def _dept_import_notice(value: str) -> Notice | None:
 def _taken_part_notice(value: str) -> Notice | None:
     """`<받은 수>.<못 받은 수>` → "후속 조치 2건을 내 담당으로 받았어요. 1건은 그 사이 다른 사람이 받았어요." (먼저 받은 사람 기준, 2027-01-01)"""
     parts = value.split(".")
-    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts) or not int(parts[1]):
+    if len(parts) not in (2, 3) or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts) or not int(parts[1]):
         return None
     took, missed = int(parts[0]), int(parts[1])
     if took:
@@ -355,7 +365,7 @@ def _taken_part_notice(value: str) -> Notice | None:
 def _bulk_notice(value: str) -> Notice | None:
     """`<반영 수>.<건너뛴 수>` → "고른 제안 3건을 반영했어요. 1건은 그 사이 바뀌었거나 이미 처리돼 건너뛰었어요." (AI 제안함 "고른 n건 반영", 클릭 줄이기 2026-12-21)"""
     parts = value.split(".")
-    if len(parts) != 2 or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
+    if len(parts) not in (2, 3) or not all(p.isascii() and p.isdecimal() and len(p) <= 4 for p in parts):
         return None
     done, skipped = int(parts[0]), int(parts[1])
     text = f"고른 제안 {done}건을 반영했어요." if done else "반영한 제안이 없어요."
@@ -412,7 +422,19 @@ def _review_done_notice(value: str) -> Notice | None:
     return Notice("ok", "확인했어요." + (f" {', '.join(parts)}을 저장했어요." if parts else ""))
 
 
+def _created_notice(kind: str) -> Notice | None:
+    """만들기 화면에서 만든 것(`created.<유형>`): 무엇을 만들었는지와 이어서 할 일이 어디 있는지 (입력 쉽게 2)."""
+    from app import ontology
+    from app.korean import josa
+
+    if kind not in ("opportunity", "proposal", "customer", "partner", "solution", "customer_need", "project", "contract", "bm", "strategy", "initiative"):
+        return None
+    more = "업무 보고에도 함께 실려요." if kind == "initiative" else "이어서 할 일은 아래에 있어요."  # 과제 화면에는 다음 할 일 띠가 없다
+    return Notice("ok", f"{josa(ontology.label(kind), '을/를')} 만들었어요. {more}")
+
+
 PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
+    "created": _created_notice,
     "dept_import": _dept_import_notice,
     "ai_stage_open": _ai_stage_open_notice,
     "opportunity_stage_open": _stage_open_notice,
@@ -429,8 +451,8 @@ PARAM_NOTICES: dict[str, Callable[[str], Notice | None]] = {
     "direction_linked": lambda v: Notice("ok", f"방향을 골랐어요. 이 방향의 솔루션 {int(v)}개를 이어진 영업기회의 검토 솔루션에 더했어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 and int(v) else None,
     "feasibility_counted": lambda v: Notice("ok", f"사업성 검토 완료일을 적었어요. {int(v)}년 제안 실적에 들어갔어요.") if _year(v) else None,
     "feasibility_late": lambda v: Notice("warn", f"사업성 검토 완료일을 적었어요. {int(v)}년 목표의 기한이 지난 날짜라 실적에는 들어가지 않아요.") if _year(v) else None,
-    "created_needs": lambda v: Notice("ok", f"등록했어요. 니즈 {int(v)}건도 고른 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 새 활동 기록 (2027-01-01)
     "needs_joined": lambda v: Notice("ok", f"고객 니즈 {int(v)}건을 이 고객에 이었어요. 영업기회로 묶을 수 있어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,
+    "activity_created": lambda v: _activity_created(v),  # 활동 기록 쓰기 (입력 쉽게 3): 할 일 수.니즈 수(.영업기회에 이은 니즈 수)
     "need_attached": lambda v: Notice("ok", f"니즈 {int(v)}건을 영업기회에 붙였어요.") if v.isascii() and v.isdecimal() and 0 < len(v) <= 4 else None,  # 활동 기록 상세의 "붙이기" (2027-01-01)
     "opp_win": _win_notice,
     "stage_undone": _undone_notice("stage"),
@@ -473,10 +495,23 @@ def from_request(request) -> dict | None:
     """화면에 그릴 알림 {"tone", "text", "dismiss"} 또는 None. GET 화면에서만 쓴다. 시각 표시가 없거나 오래됐으면 그리지 않는다."""
     if not fresh(request.query_params.get(STAMP_PARAM)):
         return None
-    found = lookup(request.query_params.get(PARAM, ""))
+    code = request.query_params.get(PARAM, "")
+    found = _handed_notice(request, code) if code.startswith("opp_handed.") else lookup(code)
     if found is None or not found.text:
         return None
     return {"tone": found.tone, "text": found.text, "dismiss": dismiss_url(request)}
+
+
+def _handed_notice(request, code: str) -> Notice | None:
+    """`opp_handed.<새 담당 번호>` → "김하나님에게 넘겼어요." 이름은 주소에 적지 않고 번호로 찾는다."""
+    value = code.partition(".")[2]
+    if not (value.isascii() and value.isdecimal() and len(value) <= 9):
+        return None
+    from app.models import User
+
+    with request.app.state.session_factory() as db:
+        who = db.get(User, int(value))
+        return Notice("ok", f"{who.name or who.username}님에게 넘겼어요. 이제 그 팀의 영업기회 목록에 있어요.") if who is not None else None
 
 
 def inline(code: str, dismiss: str) -> dict | None:

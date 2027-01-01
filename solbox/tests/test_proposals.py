@@ -37,7 +37,7 @@ def test_create_proposal(user_client, db):
     r = user_client.post("/proposals", data={"customer_id": c.id, "project_id": b.id, "request_memo": "에너지 절감 쪽으로"},
                          follow_redirects=False)
     p = db.query(Proposal).one()
-    assert nloc(r) == f"/proposals/{p.id}?notice=created"
+    assert nloc(r) == f"/proposals/{p.id}?notice=created.proposal"
     assert (p.status, p.directions, p.selected_index, p.outline, p.extra_solution_ids) == ("new", [], None, None, [])
     assert p.request_memo == "에너지 절감 쪽으로"
     assert p.created_by_id is not None

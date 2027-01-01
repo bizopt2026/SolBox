@@ -1,7 +1,7 @@
 {# 활동 기록 카드. 컨텍스트: card, choices #}
 {% from "_macros.html" import plan_head, plan_meta, check_picker %}
 {% set k = card.item.key %}{% set v = card.v %}{% set b = card.brief %}
-<section class="card plan-item boxed" id="item-{{ k }}">
+<section class="plan-item" id="item-{{ k }}">
   {{ plan_head(card) }}
   <p class="plan-facts">
     <span data-sum="date">{{ b.date | kdate_text }}</span> · <span data-sum="kind">{{ b.kind_label }}</span>
@@ -19,12 +19,12 @@
     {% for name in b.linked %}<span class="chip">{{ name }}</span>{% endfor %}
     {% for name in b.new_names %}<span class="chip new">새로 등록: {{ name }}</span>{% endfor %}
   </p>
-  {% if b.new_candidates %}<p class="muted plan-candidates">미등록 후보: {{ b.new_candidates | join(", ") }} (등록하려면 고치기에서 체크)</p>{% endif %}
+  {% if b.new_candidates %}<p class="muted plan-candidates">미등록 후보: {{ b.new_candidates | join(", ") }} (등록하려면 "고치기"의 "이어질 것"에서 체크)</p>{% endif %}
   {% endif %}
   {{ plan_meta(card) }}
   <details class="plan-edit"{% if card.open %} open{% endif %}>
     <summary aria-label="{{ card.brief.title }} 고치기">고치기</summary>
-    <div class="plan-edit-body">
+    <div class="card plan-edit-body boxed">
       <div class="row">
         <label>종류
           <select name="{{ k }}__kind">
@@ -34,9 +34,10 @@
         <label>일자 <input type="date" name="{{ k }}__date" value="{{ v.date }}"></label>
         <label class="grow">제목 <input name="{{ k }}__title" value="{{ v.title }}"></label>
       </div>
-      <label>정리본 <textarea name="{{ k }}__summary_md" rows="8">{{ v.summary_md }}</textarea></label>
-      <details>
-        <summary>원문 (접어 둠)</summary>
+      <details class="plan-part"{% if card.open %} open{% endif %}><summary>정리한 글</summary>
+      <label>정리본 <textarea name="{{ k }}__summary_md" rows="8">{{ v.summary_md }}</textarea></label></details>
+      <details class="plan-part">
+        <summary>원문</summary>
         <label>원문 메모 <textarea name="{{ k }}__raw_text" rows="8">{{ v.raw_text }}</textarea></label>
       </details>
       <fieldset class="plan-rows">
@@ -50,8 +51,9 @@
         </div>
         {% endfor %}
       </fieldset>
+      <details class="plan-part"{% if card.open %} open{% endif %}><summary>{{ ont.prop("activity", "demand_signals") }} {{ v.ds_rows | length }}</summary>
       <fieldset class="plan-rows">
-        <legend>{{ ont.prop("activity", "demand_signals") }}</legend>
+        <legend class="sr-only">{{ ont.prop("activity", "demand_signals") }}</legend>
         {% for row in v.ds_rows + [{"customer": "", "content": "", "field_id": none}] %}
         <div class="row">
           <label>고객 <input name="{{ k }}__ds_customer" value="{{ row.customer }}" list="ds-customer-list-{{ k }}" autocomplete="off"></label>
@@ -60,7 +62,8 @@
         </div>
         {% endfor %}
         <datalist id="ds-customer-list-{{ k }}">{% for c in choices.customer %}<option value="{{ c.name }}">{% endfor %}</datalist>
-      </fieldset>
+      </fieldset></details>
+      <details class="plan-part"{% if card.open %} open{% endif %}><summary>이어질 것 {{ b.linked | length + b.new_names | length }}</summary>
       {% for key, title, _field in ont.activity_link_fields() %}
       {{ check_picker(k ~ "__" ~ key ~ "_ids", title, choices[key], v.selected[key]) }}
       {% for amb in card.ambiguous.get(key, []) %}
@@ -86,7 +89,7 @@
           <label>{{ title }} 직접 추가 <input name="{{ k }}__new_{{ rel }}" placeholder="새로 등록할 {{ title }} 이름"></label>
           {% endfor %}
         </details>
-      </fieldset>
+      </fieldset></details>
     </div>
   </details>
 </section>

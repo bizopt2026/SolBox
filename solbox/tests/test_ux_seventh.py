@@ -55,9 +55,9 @@ def test_undo_keeps_the_time_moving_forward(user_client, db):
 
 def test_manual_form_requires_raw_memo_without_file_words(user_client):
     page = user_client.get("/activities/new?manual=1").text
-    assert 'id="raw-memo"' in page and "원문 메모" in page
+    assert 'id="raw-memo"' in page and "어떤 이야기를 했나요?" in page
     r = user_client.post("/activities", data={"raw_text": "", "title": "회의", "kind": "meeting", "date": date.today().isoformat()})
-    assert "원문 메모를 적어 주세요" in r.text and ".txt, .md" not in r.text.split("원문 메모를 적어 주세요")[1][:200]
+    assert "어떤 이야기를 했는지 적어 주세요" in r.text and ".txt, .md" not in r.text.split("어떤 이야기를 했는지 적어 주세요")[1][:200]
 
 
 def test_customer_detail_primary_is_activity_and_follow_ups_are_rows(user_client, db):
@@ -83,8 +83,9 @@ def test_analysis_shows_current_pipeline(user_client, db):
 def test_prefill_chip_can_be_removed(user_client, db):
     c = Customer(name="가람")
     db.add(c); db.commit()
-    page = user_client.get(f"/activities/new?customer_id={c.id}").text
-    assert f'data-unchip="customer_id"' in page and 'class="cust-swap" hidden disabled' in page
+    _, o = _opp(db)
+    page = user_client.get(f"/activities/new?customer_id={c.id}&opportunity_id={o.id}").text
+    assert 'data-unchip="opportunity_id"' in page and '<option value="">' in page.split('id="f-customer_id"')[1]  # 고객은 "바꾸기"를 누르면 비울 수 있다
 
 
 def test_admin_sees_how_to_turn_ai_on(admin_client):  # 시험 서버는 처리기가 꺼져 있다 (conftest)

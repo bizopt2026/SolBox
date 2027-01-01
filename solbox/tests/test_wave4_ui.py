@@ -32,7 +32,7 @@ def test_header_primary_directions_ready_points_to_choice(user_client, db, setti
     p.selected_index, p.status = None, "directions"
     db.commit()
     block = _primary(user_client.get(f"/proposals/{p.id}").text)
-    assert 'href="#directions"' in block and "방향 고르기" in block
+    assert "마음에 드는 방향 하나를 골라요" in block and "<a " not in block and "<button" not in block  # 바로 밑 카드마다 "이 방향 고르기" 가 있다
 
 
 def test_header_primary_refining_makes_outline(user_client, db, settings):

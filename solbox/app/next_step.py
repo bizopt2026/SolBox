@@ -33,6 +33,9 @@ from app.money import format_amount
 from app.proposals import deck_is_old, deck_is_stale, display_title, is_group, outline_is_legacy, target_name, open_check_slides, check_progress
 
 
+CONTACT_QUIET_DAYS = 30  # 고객 상세의 띠: 이보다 오래 연락이 없으면 며칠째인지 느낌표와 함께 말한다 (목록의 "오래 연락 없음" 거르기는 `ontology.CUSTOMER_QUIET_DAYS`)
+
+
 @dataclass(frozen=True)
 class Action:
     """버튼 하나. `post` 가 비면 링크(`href`), 있으면 그 주소로 보내는 버튼(숨은 칸 `fields`)이고 `href` 는 그 일을 하는 화면이다."""
@@ -166,8 +169,8 @@ def proposal_titles(db: Session, user: User, proposals: Iterable[Proposal]) -> d
 def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path, ai_off: bool) -> NextStep:
     url = f"/proposals/{p.id}"
 
-    def step(code, text, short, primary=None, secondary=None, when="", hue=""):
-        return NextStep(code, text, short, url, primary, secondary, when=when, hue=hue)
+    def step(code, text, short, primary=None, secondary=None, when="", hue="", go=None):
+        return NextStep(code, text, short, url, primary, secondary, when=when, hue=hue, go=go)
 
     if job_status in ontology.JOB_ACTIVE:
         if ai_off and job_status == ontology.JOB_PENDING:  # 작업 처리기가 꺼져 시작되지 않는다
@@ -181,7 +184,7 @@ def _proposal(p: Proposal, opportunity, job_status: str | None, decks_dir: Path,
         if picked:
             return step("outline", Say("더할 내용을 말로 적어요.", "다 됐으면 구성안을 만들어요."), "구성안 만들기", Action("구성안 만들기", f"{url}#outline", post=f"{url}/outline", ai=True), when="방향을 골랐어요")
         if directions:
-            return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", Action("방향 고르기", f"{url}#directions"), when=f"AI가 {len(directions)}가지를 만들었어요")
+            return step("pick", "마음에 드는 방향 하나를 골라요.", "방향 고르기", when=f"AI가 {len(directions)}가지를 만들었어요", go=Action("방향 고르기", f"{url}#directions"))  # 큰 버튼 없음: 바로 밑 방향 카드마다 고르는 버튼이 있다. 목록에서는 `go` 로 그 자리에 간다
         return step("directions", Say("제안 방향 3가지를 받아요.", "AI가 만들어 줘요."), "방향 만들기", Action("방향 만들기", f"{url}#directions", post=f"{url}/directions", ai=True), when="대상을 정했어요")
     confirm = RESTYLE_CONFIRM if outline_is_legacy(p.outline) and not ai_off else ""
     checks, first = check_progress(p.outline), next(iter(open_check_slides(p.outline)), None)
@@ -473,8 +476,23 @@ def for_needs(db: Session, user: User, rows: Iterable[CustomerNeed]) -> dict[int
     return out
 
 
-def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int, NextStep]:
-    """고객: 진행 중 영업기회 → 묶지 않은 니즈 → 활동 기록. 영업기회와 니즈는 볼 수 있는 것만 센다."""
+def last_contacts(db: Session, user: User, ids: list[int]) -> dict[int, date]:
+    """고객마다 마지막으로 만난 날: 볼 수 있는 활동 기록만 센다 (팀 대화에서 나온 일은 만난 기록이 아니다)."""
+    from app.models import Activity
+
+    acts = [a for chunk in _chunks(ids) for a in db.scalars(select(Activity).join(Activity.customers).where(Customer.id.in_(chunk), Activity.date.is_not(None), Activity.from_team_chat.is_not(True))
+                                                            .options(defer(Activity.raw_text), defer(Activity.summary_md), selectinload(Activity.customers)).distinct())]
+    out: dict[int, date] = {}
+    for a in _seen(db, user, acts):
+        for c in a.customers:
+            out[c.id] = max(a.date, out.get(c.id, a.date))
+    return out
+
+
+def for_customers(db: Session, user: User, rows: Iterable[Customer], today: date) -> dict[int, NextStep]:
+    """고객: 진행 중 영업기회 → 묶지 않은 니즈 → 활동 기록. 영업기회와 니즈, 만난 날은 볼 수 있는 것만 센다."""
+    from app.money import format_amount
+
     rows = _seen(db, user, rows)
     ids = [c.id for c in rows]
     opps, needs = {}, {}
@@ -483,22 +501,26 @@ def for_customers(db: Session, user: User, rows: Iterable[Customer]) -> dict[int
             opps.setdefault(o.customer_id, []).append(o)
         for n in _seen(db, user, db.scalars(select(CustomerNeed).where(CustomerNeed.customer_id.in_(chunk), CustomerNeed.opportunity_id.is_(None)))):
             needs.setdefault(n.customer_id, []).append(n)
+    met = last_contacts(db, user, [i for i in ids if i not in opps and i not in needs])
     out = {}
     for c in rows:
         url, log = f"/customers/{c.id}", Action("활동 기록 쓰기", f"/activities/new?customer_id={c.id}")
         mine, want = opps.get(c.id, []), needs.get(c.id, [])
         if mine:
             href = f"/opportunities/{mine[0].id}" if len(mine) == 1 else f"/opportunities?customer_id={c.id}&stage={ontology.OPPORTUNITY_FILTER_OPEN}"
-            when, say = f"진행 중 {len(mine)}건", "진행 중인 영업기회를 이어 가요."
+            when, say = " · ".join(filter(None, (f"진행 중 {len(mine)}건", format_amount(sum(o.amount or 0 for o in mine) or None)))), "진행 중인 영업기회를 이어 가요."
             if len(mine) == 1:
                 one = mine[0]
-                when, say = " · ".join(filter(None, (when, ontology.OPPORTUNITY_STAGES[one.stage], format_amount(one.amount)))), f'"{one.name}"{josa(one.name, "을/를")[len(one.name):]} 이어 가요.'
+                when, say = " · ".join(filter(None, ("진행 중 1건", ontology.OPPORTUNITY_STAGES[one.stage], format_amount(one.amount)))), f'"{one.name}"{josa(one.name, "을/를")[len(one.name):]} 이어 가요.'
             out[c.id] = NextStep("opportunity", say, "영업기회 보기", url, Action("영업기회 보기", href), log, when=when)
         elif want:
             out[c.id] = NextStep("make", Say("니즈를 영업기회로 만들어요.", "만들어 두면 진행을 관리할 수 있어요."), "영업기회 만들기", url,
                                  Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}" + "".join(f"&need_id={n.id}" for n in want)), log, when=f"니즈 {len(want)}건")
         else:
-            out[c.id] = NextStep("log", Say("만난 이야기를 적어요.", "AI가 니즈와 할 일을 뽑아 드려요."), "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"))
+            days = (today - met[c.id]).days if c.id in met else -1
+            quiet = days > CONTACT_QUIET_DAYS
+            when = f"{days}일째 연락 없음" if quiet else "" if days < 0 else "오늘 만났어요" if days == 0 else f"마지막 접촉 {days}일 전"
+            out[c.id] = NextStep("log", Say("만난 이야기를 적어요.", "AI가 니즈와 할 일을 뽑아 드려요."), "활동 기록 쓰기", url, log, Action("영업기회 만들기", f"/opportunities/new?customer_id={c.id}"), when=when, hue="check" if quiet else "")
     return out
 
 

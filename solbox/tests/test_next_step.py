@@ -68,7 +68,7 @@ def test_proposal_rows_in_order(db, settings, world):
     assert (s.code, s.primary.label, s.primary.post, s.primary.ai, s.secondary) == ("directions", "방향 만들기", f"{u}/directions", True, None)
     p.directions = DIRS
     s = _p(db, settings, world, p)
-    assert (s.code, s.primary.href, s.primary.post) == ("pick", f"{u}#directions", "")
+    assert (s.code, s.primary, s.link) == ("pick", None, f"{u}#directions")  # 상세에는 큰 버튼이 없고(카드마다 고른다), 목록의 짧은 말은 그 자리를 연다
     p.selected_index = 0
     s = _p(db, settings, world, p)
     assert (s.code, s.primary.post, s.primary.ai) == ("outline", f"{u}/outline", True)
@@ -329,7 +329,7 @@ def test_strip_markup(app, db, settings, world):
     blocked = {"blocked": True, "text": "AI 꺼짐", "reason": "관리자가 껐어요"}
     assert "disabled" in _html(app, "_next_step.html", ns=_p(db, settings, world, p), aig=blocked)
     p.directions = DIRS
-    assert 'href="#directions"' in _html(app, "_next_step.html", ns=_p(db, settings, world, p))
+    assert "primary" not in _html(app, "_next_step.html", ns=_p(db, settings, world, p))
     assert "ns-acts" not in _html(app, "_next_step.html", ns=_p(db, settings, world, p).without_buttons())
     o = _opp(db, world, next_step="", next_step_due=None)
     step = _o(db, world, o)

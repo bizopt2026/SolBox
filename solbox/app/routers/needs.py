@@ -179,7 +179,7 @@ def create(
     db.commit()
     db.refresh(need)
     resync_objects(db, mirror, _related_objects(db, need))
-    return once.done(notices.redirect(f"/needs/{need.id}", "created" if need.field_id is not None else "need_created_no_field"))
+    return once.done(notices.redirect(f"/needs/{need.id}", "created.customer_need" if need.field_id is not None else "need_created_no_field"))
 
 
 @router.get("/{need_id}")
