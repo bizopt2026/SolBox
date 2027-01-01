@@ -12,6 +12,11 @@
   <p class="from-note">{{ source.label }} <a href="{{ source.url }}">{{ source.name }}</a>의 내용으로 채웠어요. 만들면 이 {{ josa(source.label, "와/과") }} 이어져요.</p>
   {% elif from_needs %}<p class="from-note">{{ ont.label("customer_need") }} <a href="/needs/{{ from_needs[0].id }}">{{ ui.first_line(from_needs[0].content, 40) }}</a>{% if from_needs | length > 1 %} 외 {{ from_needs | length - 1 }}건{% endif %}에서 이어서 만들어요.</p>{% endif %}
   {{ dup_warning(duplicate, "그래도 이 이름으로 저장" if opp else "그래도 새로 만들기") }}
+  {% if handover %}<div class="dup-warning notice" role="alert" data-handover="1">{# 담당을 다른 팀으로 바꾸면 내가 볼 수 없게 된다: 저장하기 전에 한 번 묻는다 #}
+    <p><b>다른 팀으로 넘기면 내 목록에서 사라져요.</b> {{ handover }}님에게 넘길까요?</p>
+    {% if dup_ok %}<input type="hidden" name="confirm_dup" value="1">{% endif %}
+    <p class="dup-acts"><a class="button" href="/opportunities/{{ opp.id }}">그만두기</a> <button type="submit" name="confirm_hand" value="1" class="primary">{{ handover }}님에게 넘기기</button></p>
+  </div>{% endif %}
   {% if opp %}
   <section class="card boxed">
     <h2>기본 정보</h2>
