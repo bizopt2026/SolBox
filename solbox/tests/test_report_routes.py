@@ -266,7 +266,7 @@ def test_confirm_then_unconfirm(user_client, db):
     db.refresh(rep)
     assert rep.status == "confirmed" and rep.snapshot is not None
     assert all(isinstance(v, list) for v in rep.section_notes.values())
-    assert "확정 풀기" in user_client.get(f"/reports/{rep.id}").text
+    assert "확정 풀고 고치기" in user_client.get(f"/reports/{rep.id}").text
     r = user_client.post(f"/reports/{rep.id}/unconfirm", follow_redirects=False)
     assert nloc(r) == f"/reports/{rep.id}?step=files&notice=report_unconfirmed"
     db.refresh(rep)

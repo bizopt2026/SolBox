@@ -1,0 +1,13 @@
+{# 이어진 것 (새 모양 2027-01-01): 사업 흐름 줄(`_flow.html`)을 "더 보기" 안의 줄로. 고객은 경로에, 영업기회는 띠의 옆 버튼에 있어 여기서는 모두 모아 보인다.
+   값: flow_steps (`next_step.flow`, 볼 수 있는 것만), grp, proposal #}
+<section class="card linked" aria-labelledby="h-linked">
+  <h2 id="h-linked">이어진 것</h2>
+  <nav class="bizflow" aria-label="사업 흐름"><dl class="ki">
+    {% if grp %}<div class="ki-row"><dt>대상</dt><dd>{{ target_name(proposal) }}{% if proposal.group_customers %} · 보낼 고객 {{ proposal.group_customers | length }}곳{% endif %}</dd></div>
+    {% if proposal.bm %}<div class="ki-row"><dt>신규 사업</dt><dd><a href="/bms/{{ proposal.bm_id }}">{{ proposal.bm.name }}</a></dd></div>{% endif %}
+    {% elif proposal.customer_id %}<div class="ki-row"><dt>고객</dt><dd><a href="/customers/{{ proposal.customer_id }}">{{ target_name(proposal) }}</a></dd></div>{% endif %}
+    {% for s in flow_steps if s["items"] and not s.here %}
+    <div class="ki-row" data-link="{{ s.key }}"><dt>{{ s.label }}</dt><dd><ul>{% for it in s["items"] %}<li><a href="{{ it.url }}">{{ it.name }}</a></li>{% endfor %}</ul></dd></div>
+    {% endfor %}
+  </dl></nav>
+</section>

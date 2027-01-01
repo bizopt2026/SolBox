@@ -7,16 +7,18 @@
 {% set aig = ai_gate() %}
 {% set off = aig and aig.blocked %}
 {% set can %}{% if off %} data-count-only="short"{% endif %}{% endset %}{# 지금 기록할 수 있는 것만 센다: AI가 꺼졌으면 짧은 메모만 #}
-{% set desc %}<span class="memo-desc-wide">기록하면 AI가 회의록으로 정리해요. 회의록은 팀이 함께 보고, 전사록 원문은 나만 봐요.</span><span class="memo-desc-phone">회의록은 팀이 보고, 전사록 원문은 나만 봐요.</span>{% endset %}
 {% block content %}
-{{ list_head("받은 메모", pg, q, sub=desc) }}
-{% if not connected and pg.items %}<p class="notice" role="status">아직 띵즈와 연결하지 않았어요. <a href="/account#thingz">내 정보 › 띵즈 연결</a>에서 연결 열쇠를 만들어 띵즈 설정 › 솔박스에 넣어 주세요.</p>{% endif %}
+{{ list_head("받은 메모", pg, q) }}
 {% if undo and flash %}<form method="post" action="/memos/unskip" class="inline-form" data-flash-undo>{% for i in undo %}<input type="hidden" name="pick" value="{{ i }}">{% endfor %}<input type="hidden" name="box" value="{{ box }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="page" value="{{ pg.page }}"><button type="submit" class="linklike">되돌리기</button></form>{% endif %}
-<div class="memo-tools">{{ list_tools(request, tabs, "메모", q, none, "제목, 내용, 프로젝트로 찾기") }}</div>
-{% if waiting and box == "todo" and pg.items %}<p class="notice next-line" role="note" id="memo-waiting">AI가 정리한 회의록 {{ waiting }}건이 확인을 기다려요. <a class="button small" href="/memos?box=recorded">확인하러 가기</a></p>{% endif %}
+{% if not connected and pg.items %}<p class="notice next-line memo-cut" role="status"><b>띵즈와 이어져 있지 않아요.</b> 새 메모가 들어오지 않아요. <a class="button" href="/account#thingz">다시 잇기</a></p>{% endif %}
+{% if do %}{# 지금 할 일 (모양 규칙 7-7 라): 확인할 회의록 → 남길 메모 → 없음. 막대의 파란 버튼이 보이는 동안 이 버튼은 보통 모양이 된다 (app.css) #}
+<section class="nextstep memo-do" aria-label="지금 할 일">
+  <div class="ns-say"><p class="ns-text">{{ do.text }}</p>{% for line in do.notes %}<p class="ns-note">{{ line }}</p>{% endfor %}</div>
+  {% if do.act %}<div class="ns-acts"><a class="button primary" href="{{ do.act[1] }}"{% if do.act[1].startswith("#") or "#memo-" in do.act[1] %} id="memo-waiting"{% endif %}>{{ do.act[0] }}</a>{% if do.second %}<a class="button" href="{{ do.second[1] }}">{{ do.second[0] }}</a>{% endif %}</div>{% endif %}
+</section>{% endif %}
+{% if pg.total or q or counts_any %}<div class="memo-tools">{{ list_tools(request, tabs, "메모", q, none, "제목, 내용, 프로젝트로 찾기") }}</div>{% endif %}
 {% if pg.items %}
 <button type="submit" form="memo-bulk" disabled hidden></button>{# 칸에서 Enter 를 눌러도 첫 줄의 `기록`이 눌리지 않게: 폼의 첫 제출 단추가 꺼져 있으면 브라우저가 보내지 않는다 #}
-<div class="memo-head" aria-hidden="true"><span></span><span>{{ "기록" if box == "recorded" else "메모" }}</span><span>고객</span><span>날짜</span><span></span></div>
 <ul class="memo-list">
   {% set ns = namespace(group=none, grouped=false) %}
   {% for r in rows %}
@@ -43,12 +45,10 @@
 </form>
 {% with busy = rows | selectattr("state", "equalto", "busy") | list, changed = [], saved = 0 %}{% include "memos/_busy.html" %}{% endwith %}
 {{ pager(pg, request) }}
+{% if connected %}<p class="memo-link muted">띵즈와 이어져 있어요{% if last_seen %} · {{ kdatetime(last_seen) }}에 받음{% endif %} · <a href="/account#thingz">설정</a></p>{% endif %}
 {% if rows | selectattr("state", "in", ["todo", "failed"]) | selectattr("long") | list %}{{ ai_off_line(aig, "긴 메모 기록") }}{% endif %}
 {% elif q %}{{ empty_list(true, "", clear_url="/memos?box=" ~ box) }}
-{# 빈 화면마다 지금 할 일 하나 (2027-01-01): 확인할 회의록 → 띵즈 연결 → 남길 메모 → 직접 쓰기 #}
-{% elif box == "todo" and waiting %}{{ empty_list(false, "남길 메모가 없어요. AI가 정리한 회의록 " ~ waiting ~ "건이 확인을 기다려요.", "/memos?box=recorded", "회의록 확인하기") }}
-{% elif box in ("todo", "all") and not connected %}{{ empty_list(false, "띵즈와 연결하면 업무 할 일과 회의 메모가 여기에 저절로 모여요. 내 정보 › 띵즈 연결에서 연결 열쇠를 만들어 띵즈 설정 › 솔박스에 넣어 주세요.", "/account#thingz", "띵즈 연결하기", "/activities/new", "활동 기록 직접 쓰기") }}
-{% elif box in ("recorded", "skipped") and todo_count %}{{ empty_list(false, "아직 활동 기록으로 남긴 메모가 없어요." if box == "recorded" else "기록하지 않기로 한 메모가 없어요.", "/memos", "남길 메모 " ~ todo_count ~ "건 보기") }}
-{% elif box == "todo" %}{{ empty_list(false, "남길 메모가 없어요. 띵즈의 업무 할 일이 여기에 저절로 모여요.", "/activities/new", "활동 기록 직접 쓰기") }}
-{% else %}{{ empty_list(false, {"recorded": "아직 활동 기록으로 남긴 메모가 없어요.", "skipped": "기록하지 않기로 한 메모가 없어요."}.get(box, "아직 받은 메모가 없어요.")) }}{% endif %}
+{# 빈 화면의 할 일은 위의 큰 글이 말한다. 기록함·기록 안 함이 비었을 때만 한 줄 #}
+{% elif box in ("recorded", "skipped") %}{% set gone = "아직 활동 기록으로 남긴 메모가 없어요." if box == "recorded" else "기록하지 않기로 한 메모가 없어요." %}{% if todo_count %}{{ empty_list(false, gone, "/memos", "남길 메모 " ~ todo_count ~ "건 보기") }}{% else %}{{ empty_list(false, gone) }}{% endif %}
+{% endif %}
 {% endblock %}

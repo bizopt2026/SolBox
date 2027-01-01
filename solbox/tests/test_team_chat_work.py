@@ -230,8 +230,8 @@ def test_work_from_a_chat_is_hidden_from_admins_and_other_teams_everywhere(app, 
     park, _ = _made(app, db, w, code="customer", who="park", team="b", obj=w["cust"])
     a = _work(db)
     fu = next(f for f in _all(db, FollowUp) if f.activity_id == a.id)
-    pages = ("/", "/activities", "/follow-ups", f"/customers/{w['cust'].id}", f"/search?q={TASK}", "/search?q=나온")
-    assert TASK in park.get("/follow-ups").text and team_chat.WORK_TITLE in park.get("/activities").text
+    pages = ("/", "/activities", "/follow-ups?view=all", f"/customers/{w['cust'].id}", f"/search?q={TASK}", "/search?q=나온")
+    assert TASK in park.get("/follow-ups?view=all").text and team_chat.WORK_TITLE in park.get("/activities").text
     for who in ("kim", "boss", "wide", "choi"):
         c = _login(app, who)
         for url in pages:
@@ -284,7 +284,7 @@ def test_deleting_the_team_hides_it_from_everyone(app, db, world):
     for who in ("kim", "lee", "park", "boss", "wide", "choi"):  # 만든 사람도, 팀이 없는 사람도
         c = _login(app, who)
         assert c.get(f"/activities/{a.id}").status_code == 404
-        assert TASK not in c.get("/follow-ups").text and team_chat.WORK_TITLE not in c.get("/activities").text
+        assert TASK not in c.get("/follow-ups?view=all").text and team_chat.WORK_TITLE not in c.get("/activities").text
         assert TASK not in c.get(f"/opportunities/{w['A']['opportunity'].id}").text
     text = admin.get(f"/admin/teams/{w['b'].id}/delete").text
     assert "아무에게도 보이지 않게 돼요" in text
@@ -295,7 +295,7 @@ def test_leaving_the_team_leaves_the_work_behind(app, db, world):
     kim, _ = _made(app, db, w)
     db.get(User, w["kim"].id).team_id = w["b"].id
     db.commit()
-    assert TASK not in kim.get("/follow-ups").text and TASK in _login(app, "lee").get("/follow-ups").text
+    assert TASK not in kim.get("/follow-ups?view=all").text and TASK in _login(app, "lee").get("/follow-ups?view=all").text
 
 
 # ---- AI 와 밖으로 나가는 글 ----
@@ -448,7 +448,7 @@ def test_merging_customers_moves_every_teams_work(app, db, world, settings):
     a = next(x for x in _all(db, Activity) if x.id == a.id)
     with visibility.all_chat_work(db):
         assert [c.id for c in a.customers] == [w["cust"].id]
-    assert TASK in _login(app, "park").get("/follow-ups").text and TASK not in boss.get("/follow-ups").text
+    assert TASK in _login(app, "park").get("/follow-ups?view=all").text and TASK not in boss.get("/follow-ups?view=all").text
 
 
 # ---- 소속 팀을 바꾼 기록 ----

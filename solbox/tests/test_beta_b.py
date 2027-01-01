@@ -339,13 +339,14 @@ def test_mine_button_for_unlinked_rows_sets_owner_and_links(user_client, db):
     db.commit()
     fid = a.follow_ups[0].id
     page = user_client.get(f"/activities/{a.id}").text
-    assert f'action="/follow-ups/{fid}/mine"' in page and "내 담당으로" in page
+    assert "내 담당으로 받기" in page and f'name="ids" value="{fid}"' in page  # 띠가 먼저 말하는 일
     r = user_client.post(f"/follow-ups/{fid}/mine", follow_redirects=False)
     assert r.status_code == 303 and "notice=fu_mine" in r.headers["location"]
     db.expire_all()
     fu = db.get(FollowUp, fid)
     assert (fu.owner, fu.owner_user_id) == ("김민수", me.id)
-    assert f'action="/follow-ups/{fid}/mine"' not in user_client.get(f"/activities/{a.id}").text
+    page = user_client.get(f"/activities/{a.id}").text
+    assert f'name="ids" value="{fid}"' not in page and f'action="/follow-ups/{fid}/mine"' not in page
     assert user_client.get("/?fu=mine").status_code == 200
 
 
@@ -726,7 +727,7 @@ def test_proposal_page_names_the_three_numbers_distinctly(user_client, db, setti
 
     q = refining_proposal(db, settings)
     page = user_client.get(f"/proposals/{q.id}").text
-    assert "선택한 방향의 솔루션 2개" in page
+    assert "솔루션 2개</span>" in page
 
 
 # ---- B9 ----
@@ -976,11 +977,15 @@ def test_follow_up_done_button_has_name_tooltip_and_visible_check(user_client, d
     from tests.conftest import fu_rows
 
     a = Activity(title="회의", raw_text="x")
-    a.follow_ups = fu_rows(("견적", "", "", False))
+    a.follow_ups = fu_rows(("견적", "", "", False), ("남의 일", "이대리", "", False))
     db.add(a)
     db.commit()
+    from tests.conftest import make_user
+
+    a.follow_ups[1].owner_user_id = make_user(db, "lee", name="이대리").id
+    db.commit()
     page = user_client.get(f"/activities/{a.id}").text
-    assert 'aria-label="완료로 표시: ' in page
+    assert 'aria-label="끝냈어요: 남의 일"' in page  # 글자가 있는 버튼이고, 무엇을 끝내는지 이름에 있다 (새 모양 2027-01-01)
     css = (Path(__file__).parent.parent / "app/static/app.css").read_text(encoding="utf-8")
     assert "button.check:not(.on)::before" not in css and "button.check.on::before" in css  # 남은 일은 빈 상자, 끝낸 일에만 체크 표시
 
@@ -996,11 +1001,11 @@ def test_outline_anchor_script_and_counts_agree(user_client, db, settings):
     js = (Path(__file__).parent.parent / "app/static/app.js").read_text(encoding="utf-8")
     assert "scrollIntoView({ block: \"start\" })" in js  # 펼친 뒤 방금 만진 장으로 다시 맞춘다
     page = user_client.get(r.headers["location"]).text
-    assert page.count('class="badge tone-ok">확인 끝') == 0 and re.search(r'class="check-progress">0/1 확인함', page)
+    assert page.count('class="slide-left">1곳 남음') == 1 and re.search(r'class="ns-head check">0/1 확인함', page)
     # 확인을 모두 하면 위쪽 수가 바로 맞는다 (같은 응답 안에서)
     user_client.post(f"/proposals/{p.id}/outline/slides/3/check", data={"item": "0", "text": "절감률 수치", "done": "1"})
     page = user_client.get(f"/proposals/{p.id}/outline").text
-    assert page.count('class="badge tone-ok">확인 끝') == 1 and re.search(r'class="check-progress">1/1 확인함', page)
+    assert "곳 남음" not in page and "구성안을 모두 확인했어요" in page and page.count('aria-pressed="true"') == 1
 
 
 def test_mobile_css_keeps_one_upload_button_and_room_for_the_save_bar(user_client):
@@ -1073,8 +1078,9 @@ def test_home_and_follow_up_counts_are_labelled_by_their_window(user_client, db)
     soon = user_client.get("/?opp=all").text.split('id="h-soon"')[1]
     assert "전체<b>0</b>" in home and "1건, 14일 이내" in soon.split("</h2>")[0] and 'href="/follow-ups?status=soon"' in soon  # 홈은 14일 안만 (1건)
     assert '내 할 일<b>0</b>' in home  # 도움말이 안내하는 탭은 0건이어도 보인다 (6차 F8)
-    page = user_client.get("/follow-ups").text
-    assert re.search(r"남은 일<b>3</b>", page) and re.search(r"14일 이내<b>1</b>", page)  # 목록도 같은 기준의 탭 (4차 개선)
+    page = user_client.get("/follow-ups?status=soon").text  # 홈의 링크로 오면 같은 기준으로 좁혀 보인다 (4차 개선, 새 모양 2027-01-01)
+    assert "14일 이내만 보는 중" in page and "가까운 일" in page and "먼 일" not in page and "기한 없는 일" not in page
+    assert re.search(r"전체<b>3</b>", user_client.get("/follow-ups?view=all").text)
 
 
 # ---- B14 ----

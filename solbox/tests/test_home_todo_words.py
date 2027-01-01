@@ -127,7 +127,7 @@ def test_applied_upload_counts_as_the_first_step(user_client, db, monkeypatch):
 
 def test_writing_without_a_file_goes_to_the_activity_form(user_client, db):
     page = user_client.get("/").text
-    assert re.search(r'<a class="button ghost" href="/activities/new" aria-label="파일 없이 직접 적기">직접 적기</a>', _main(page)) and _blue(page) == ["파일 올리기"]
+    assert re.search(r'<a class="button ghost" href="/activities/new"[^>]*>활동 기록 쓰기</a>', _main(page)) and _blue(page) == ["파일 올리기"]
 
 
 def test_take_band_sits_under_my_list(user_client, db, monkeypatch):
