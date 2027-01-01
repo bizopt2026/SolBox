@@ -251,3 +251,13 @@ def test_fix_this_word_opens_the_form(user_client, db, settings):
     link = re.search(r'<a href="([^"]+)" data-edit-slide>이 말 고치기</a>', html).group(1).replace("&amp;", "&")
     opened = user_client.get(link).text
     assert opened.count('<details class="slide-edit" open>') == 1 and '<details class="slide-edit" open>' not in html and f'id="{link.split("#")[1]}"' in opened
+
+
+def test_only_the_left_slides_button_waits_for_something_left(user_client, db, settings):
+    """남은 곳이 없을 때 누르면 모든 장이 숨는다: 버튼과 그 글은 숨긴 채로 보내고, app.js 가 남은 장이 있을 때만 보인다."""
+    from pathlib import Path
+    p = _now(db, outlined_proposal(db, settings), {1: ["가"]})
+    html = user_client.get(f"/proposals/{p.id}/outline").text
+    assert '<button type="button" class="small remaining-toggle" aria-pressed="false" hidden>' in html and '<span class="remaining-word" hidden>남은 장만 보기 · </span>' in html
+    js = (Path(outline_view.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    assert "n.hidden = !left" in js and js.count("syncRemaining();") == 2  # 화면을 열 때와 확인한 뒤

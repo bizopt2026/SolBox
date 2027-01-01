@@ -117,7 +117,7 @@
 </section>
 {% if not can_add %}<p class="muted">장은 16장까지 만들 수 있어요.</p>{% endif %}
 <details class="formsec more-fold" id="more"{% if request.query_params.get("more") %} open{% endif %}>
-  <summary>더 보기 <span class="muted">남은 장만 보기 · 대화로 다듬기 · 구성안 다시 만들기{% if export_text %} · Claude로 디자인하기{% endif %}</span></summary>
+  <summary>더 보기 <span class="muted"><span class="remaining-word" hidden>남은 장만 보기 · </span>대화로 다듬기 · 구성안 다시 만들기{% if export_text %} · Claude로 디자인하기{% endif %}</span></summary>
   <div class="more-body">
     <div class="outline-tools">
       <button type="button" class="small remaining-toggle" aria-pressed="false" hidden>남은 장만 보기</button>

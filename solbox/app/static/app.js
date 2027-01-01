@@ -661,8 +661,8 @@
   });
 
   // 구성안: 확인이 남은 장만 보기
+  var syncRemaining = function () {}; // 확인한 뒤에도 부른다: 남은 곳이 없으면 버튼과 그 글을 빼고 모든 장을 보인다 (누르면 다 숨는다)
   document.querySelectorAll(".remaining-toggle").forEach(function (btn) {
-    btn.hidden = false;
     var KEY = "solbox.outline.remaining";
     var apply = function (on) {
       btn.setAttribute("aria-pressed", on ? "true" : "false");
@@ -674,7 +674,13 @@
       apply(on);
       try { sessionStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* 기억은 선택 사항 */ }
     });
-    try { if (sessionStorage.getItem(KEY) === "1") apply(true); } catch (e) { /* 저장소를 못 쓰면 전체 보기 */ }
+    syncRemaining = function () {
+      var left = !!document.querySelector(".slide-card[data-remaining]"), on = false;
+      document.querySelectorAll(".remaining-toggle, .remaining-word").forEach(function (n) { n.hidden = !left; });
+      try { on = sessionStorage.getItem(KEY) === "1"; } catch (e) { on = btn.getAttribute("aria-pressed") === "true"; /* 저장소를 못 쓰면 지금 눌린 대로 */ }
+      apply(left && on);
+    };
+    syncRemaining();
   });
 
   // 방향 카드: 출처 번호를 누르면 접힌 부분을 펼치고 그 출처로 이동한다
@@ -745,9 +751,8 @@
           if (!fresh || !card) throw new Error("no card");
           var wasOpen = card.open;
           fresh.open = wasOpen || undoing;
-          var pressed = document.querySelector(".remaining-toggle[aria-pressed=true]");
-          fresh.hidden = !!pressed && !fresh.dataset.remaining;
           card.replaceWith(fresh);
+          syncRemaining();
           document.querySelectorAll(".just-done").forEach(function (n) { n.remove(); });
           var line = doc.querySelector(".just-done"); // 다 본 장은 접히므로 그 밑에 "다 확인했어요 · 되돌리기"
           if (line) fresh.after(line);

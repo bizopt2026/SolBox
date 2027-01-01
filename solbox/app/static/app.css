@@ -1069,6 +1069,7 @@ button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(-
 .card.slide-card { margin: 0; border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--top-h) + 72px); }
 .slide-card[open] { border-top: 2px solid var(--brand); margin-top: -1px; }
 .slide-card > .slide-summary { display: grid; grid-template-columns: 20px 128px minmax(0, 1fr) auto auto; align-items: center; gap: var(--s4); min-height: 90px; padding: 9px 0; list-style: none; cursor: pointer; }
+.slide-no { grid-column: 1; } .slide-summary > .slide-pic { grid-column: 2; } .slide-main { grid-column: 3; } .slide-left { grid-column: 4; } .slide-tog { grid-column: 5; }  /* 남은 곳 글이 없는 줄도 "펴기" 가 같은 자리에 */
 .slide-card > .slide-summary::-webkit-details-marker { display: none; }
 .slide-card > .slide-summary:hover { background: var(--sunken); }
 .slide-no { color: var(--ink-2); font-weight: var(--fw-mid); font-variant-numeric: tabular-nums; }
@@ -1098,6 +1099,7 @@ button.tick[aria-pressed="true"] { background: var(--brand); border-color: var(-
 .checks .checklist li.done .check-text { text-decoration: none; }
 .check-say { flex: 1; min-width: 0; }
 .check-say > small { display: block; margin-top: var(--s1); color: var(--ink-2); font-size: var(--fs-note); }
+.check-how > a { white-space: nowrap; }
 .check-say > .check-note { color: var(--ink-3); }
 .slide-text .at { scroll-margin-top: 30vh; border-radius: var(--r-2xs); }
 .slide-text .at:target { animation: see-text 2s ease-out; }  /* "글 보기": 그 자리를 2초 동안 옅은 주황으로 */
