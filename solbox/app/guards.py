@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import logging
 import secrets
@@ -48,7 +49,20 @@ REPLACED = ("이 기록은 지워지고 같은 번호로 새 기록이 만들어
 
 # ---- 고침 표시 ----
 
+_form_key = b""  # 폼에 싣는 표시에 섞는 값: 서버가 뜰 때 설정의 `secret_key` 를 넣는다 (`use_key`)
+
+
+def use_key(secret_key: str) -> None:
+    """폼에 싣는 고침 표시를 만들 때 섞을 값. 앱을 만들 때 한 번 부른다 (`main.create_app`)."""
+    global _form_key
+    _form_key = secret_key.encode("utf-8")
+
+
 def _h(text: str) -> str:
+    return hmac.new(_form_key, text.encode("utf-8"), hashlib.sha256).hexdigest()[:10]
+
+
+def _plain(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
 
 
@@ -73,10 +87,18 @@ def _change_of(obj, model=None) -> str:
 
 
 def rev_of(obj, model=None) -> str:
-    """기록의 고침 표시: "<신원>.<마지막 변경>" (뜻을 알 수 없는 짧은 글). `model` 은 `_change_of` 와 같다."""
-    model = model or type(obj)
+    """폼에 싣는 고침 표시: "<신원>.<마지막 변경>" (뜻을 알 수 없는 짧은 글, 설정의 `secret_key` 를 섞는다). `model` 은 `_change_of` 와 같다."""
+    return _rev(obj, model or type(obj), _h)
+
+
+def kept_rev(obj) -> str:
+    """DB 에 적어 두는 고침 표시 (AI 제안의 `basis_rev`): 폼에 싣지 않으므로 전부터 저장해 온 모양 그대로 둔다. 그래야 이미 저장된 제안도 그대로 반영된다."""
+    return _rev(obj, type(obj), _plain)
+
+
+def _rev(obj, model, digest) -> str:
     ident = f"{model.__tablename__}:{obj.id}:{_iso(getattr(obj, 'created_at', None))}"
-    return f"{_h(ident)}.{_h(_change_of(obj, model))}"
+    return f"{digest(ident)}.{digest(_change_of(obj, model))}"
 
 
 def slide_rev(proposal: Proposal, slide: dict) -> str:
