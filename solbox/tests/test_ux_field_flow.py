@@ -234,5 +234,5 @@ def test_memo_page_recent_customers_and_customer_write_button(user_client, db):
 def test_intake_paste_offers_activity_route_and_save_bar(user_client):
     """5차 F17: 올리기 화면은 다른 폼과 같은 저장 막대, 글만 붙였을 때 활동 기록으로 바로 쓰는 길(스크립트가 보인다)."""
     page = user_client.get("/intake/new").text
-    assert 'class="row savebar"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
+    assert 'class="row savebar go"' in page and "savebar-inline" not in page.split('action="/intake"')[1].split("</form>")[0]
     assert 'formaction="/activities/raw"' in page and re.search(r"data-paste-route[^>]* hidden>", page)
