@@ -311,7 +311,7 @@ def _win_notice(value: str) -> Notice | None:
 
 
 def _stage_open_notice(value: str) -> Notice | None:
-    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 발굴 단계의 확인하지 않은 항목 3개가 남았어요." (영업 B)"""
+    """`<떠난 단계>.<새 단계>.<개수>` → "단계를 '제안 중'으로 바꿨어요. 확인 항목 3개는 아래 "더 보기"에 있어요." 막는 일이 아니므로 주황으로 알리지 않는다 (2027-01-01)"""
     from app import ontology
 
     parts = value.split(".")
@@ -320,16 +320,12 @@ def _stage_open_notice(value: str) -> Notice | None:
     old, new = (ontology.OPPORTUNITY_STAGES.get(parts[0]), ontology.OPPORTUNITY_STAGES.get(parts[1]))
     if not old or not new:
         return None
-    flow = list(ontology.OPPORTUNITY_OPEN_STAGES)
-    if parts[0] in flow and parts[1] in flow and flow.index(parts[1]) - flow.index(parts[0]) > 1:  # 건너뛴 단계까지 (6차 비평 F3)
-        passed = "·".join(ontology.OPPORTUNITY_STAGES[s] for s in flow[flow.index(parts[0]):flow.index(parts[1])])
-        return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. 지나온 단계({passed})의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
-    return Notice("warn", f"단계를 '{new}'{_ro(new)} 바꿨어요. {old} 단계의 확인하지 않은 항목 {int(parts[2])}개가 남았어요.")
+    return Notice("ok", f"단계를 '{new}'{_ro(new)} 바꿨어요." + (f" 확인 항목 {int(parts[2])}개는 아래 \"더 보기\"에 있어요." if int(parts[2]) else ""))
 
 
 def _ai_stage_open_notice(value: str) -> Notice | None:
     base = _stage_open_notice(value)
-    return Notice("warn", "AI 제안대로 " + base.text) if base else None
+    return Notice("ok", "AI 제안대로 " + base.text) if base else None
 
 
 def _dept_import_notice(value: str) -> Notice | None:
